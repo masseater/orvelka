@@ -1,0 +1,43 @@
+import { PerspectiveCamera, Vector3 } from "three/webgpu";
+import { rig, parse } from "../../tests/drive.ts";
+import { mechOf } from "../mech/index.ts";
+import { STAGES } from "../sim/stage.ts";
+import { stepWorld } from "../sim/world.ts";
+import { MACHINES } from "../tuning.ts";
+import { createArena, createRenderer } from "../view/arena.ts";
+import { Motion } from "../view/motion.ts";
+import { createPipeline, type Quality } from "../view/pipeline.ts";
+import { createRig } from "../view/rig.ts";
+
+export async function stage(q: URLSearchParams): Promise<void> {
+  const renderer = await createRenderer(false, q.has("gl"));
+  renderer.setPixelRatio(devicePixelRatio);
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.append(renderer.domElement);
+  const s = STAGES[Number(q.get("s") ?? 0)]!;
+  const t0 = performance.now();
+  const arena = createArena(renderer, s);
+  const t1 = performance.now();
+  const cam = new PerspectiveCamera(Number(q.get("fov") ?? 52), innerWidth / innerHeight, 0.5, 6000);
+  const from = (q.get("from") ?? "0,22,120").split(",").map(Number);
+  const to = (q.get("to") ?? "0,8,0").split(",").map(Number);
+  cam.position.set(from[0]!, from[1]!, from[2]!);
+  cam.lookAt(new Vector3(to[0], to[1], to[2]));
+  const { w } = rig([0, 1, 1, 0], { dist: 70 });
+  const words = parse("8*30");
+  const list = w.fighters.map((f) => ({ f, m: new Motion(createRig(mechOf(MACHINES[f.machine]!.id))) }));
+  for (let i = 0; i < 30; i++) {
+    stepWorld(w, [words[i]!, words[i]!, words[i]!, words[i]!]);
+    for (const e of list) e.m.tick(w, e.f);
+  }
+  for (const e of list) {
+    e.m.apply(1, e.f, w);
+    e.m.rig.mesh.position.set(e.f.x, e.f.y, e.f.z);
+    e.m.rig.mesh.rotation.y = e.f.yaw;
+    arena.scene.add(e.m.rig.mesh);
+  }
+  const p = createPipeline(renderer, arena.scene, cam, (q.get("quality") ?? "mid") as Quality);
+  p.render();
+  p.render();
+  (window as unknown as { benchInfo: unknown }).benchInfo = { build: Math.round(t1 - t0), tris: renderer.info.render.triangles, calls: renderer.info.render.drawCalls };
+}

@@ -1,6 +1,6 @@
 import { Color, MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import {
-  attribute, clamp, float, max, mix, mx_noise_float, normalView, positionGeometry, positionViewDirection, pow, smoothstep, uniform, vec3, dot,
+  attribute, cameraPosition, clamp, dot, float, max, mix, mx_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionGeometry, positionViewDirection, positionWorld, pow, sin, smoothstep, uniform, vec2, vec3,
 } from "three/tsl";
 
 export interface MechUniforms {
@@ -55,4 +55,54 @@ export function mechMaterial(): { material: MeshStandardNodeMaterial; uniforms: 
   const hot = mix(vec3(0.9, 0.16, 0.02), vec3(1.4, 0.95, 0.5), heat).mul(heat.mul(5).add(0.12));
   m.emissiveNode = base.mul(eyePart).mul(3.2).add(hot.mul(heatPart)).add(vec3(1, 0.95, 0.88).mul(flash).mul(0.55)).add(vec3(tint as unknown as Node<"vec3">).mul(rim).mul(burst).mul(1.5)) as unknown as Node<"vec3">;
   return { material: m, uniforms: { heat, flash, tint, burst, damage, dust } as unknown as MechUniforms };
+}
+
+export function propMaterial(dustColor: [number, number, number]): MeshStandardNodeMaterial {
+  const m = new MeshStandardNodeMaterial();
+  const base = attribute("aColor", "vec3") as unknown as Node<"vec3">;
+  const surf = attribute("aSurf", "vec4") as unknown as Node<"vec4">;
+  const wear = attribute("aWear", "vec2") as unknown as Node<"vec2">;
+  const p = positionWorld;
+  const broad = mx_noise_float(p.mul(0.09)).mul(0.5).add(0.5);
+  const grain = mx_noise_float(p.mul(0.7)).mul(0.5).add(0.5);
+  const streak = mx_noise_float(vec3(p.x.mul(0.9), p.y.mul(0.07), p.z.mul(0.9))).mul(0.5).add(0.5);
+  const up = clamp(normalWorld.y, 0, 1);
+  const chip = smoothstep(0.55, 0.66, grain).mul(wear.x);
+  let c: Node<"vec3"> = base.mul(mix(float(0.8), float(1.12), surf.w)).mul(mix(float(0.78), float(1.14), broad)) as unknown as Node<"vec3">;
+  c = c.mul(mix(vec3(1, 1, 1), vec3(0.34, 0.26, 0.2), clamp(wear.y.mul(0.9).add(smoothstep(0.52, 0.86, streak).mul(float(1).sub(up)).mul(0.55)), 0, 0.9))) as unknown as Node<"vec3">;
+  c = mix(c, c.mul(1.5).add(0.03), chip) as unknown as Node<"vec3">;
+  const settle = clamp(smoothstep(0.35, 0.95, up).mul(mix(float(0.35), float(0.9), broad)).add(smoothstep(4.5, 0, p.y).mul(0.55).mul(mix(float(0.5), float(1), grain))), 0, 0.88);
+  m.colorNode = mix(c, vec3(...dustColor), settle);
+  m.roughnessNode = clamp(surf.x.add(settle.mul(0.4)), 0.2, 1);
+  m.metalnessNode = surf.y.mul(float(1).sub(settle));
+  m.emissiveNode = base.mul(clamp(surf.z, 0, 1)).mul(2);
+  return m;
+}
+
+export function soilMaterial(o: { soil: [number, number, number][]; crack: number; crackScale: number; ripple: number }): MeshStandardNodeMaterial {
+  const m = new MeshStandardNodeMaterial();
+  const p = positionWorld.xz;
+  const [a, b, c] = o.soil as [[number, number, number], [number, number, number], [number, number, number]];
+  const broad = mx_noise_float(vec3(p.x.mul(0.011), 0.5, p.y.mul(0.011))).mul(0.5).add(0.5);
+  const mid = mx_noise_float(vec3(p.x.mul(0.07), 3.5, p.y.mul(0.07))).mul(0.5).add(0.5);
+  const fine = mx_noise_float(vec3(p.x.mul(0.9), 7.5, p.y.mul(0.9))).mul(0.5).add(0.5);
+  const near = smoothstep(420, 60, cameraPosition.distance(positionWorld));
+  let col = mix(vec3(...a), vec3(...b), smoothstep(0.35, 0.75, broad.mul(0.6).add(mid.mul(0.4))));
+  col = mix(col, vec3(...c), smoothstep(0.55, 0.8, mid.mul(0.7).add(fine.mul(0.3))).mul(0.6));
+  col = col.mul(mix(float(0.9), float(1.08), fine));
+  if (o.crack > 0) {
+    const warp = p.add(vec2(mid.mul(14), fine.mul(3)));
+    const cell = mx_worley_noise_vec2(warp.mul(o.crackScale));
+    const line = smoothstep(0.075, 0.0, cell.y.sub(cell.x)).mul(o.crack).mul(near);
+    const lip = smoothstep(0.2, 0.07, cell.y.sub(cell.x)).mul(o.crack).mul(0.35).mul(near);
+    col = mix(col, vec3(...c), lip).mul(float(1).sub(line.mul(0.72)));
+  }
+  if (o.ripple > 0) {
+    const w = sin(p.x.mul(0.9).add(p.y.mul(0.35)).add(mid.mul(16)).add(broad.mul(30))).mul(0.5).add(0.5);
+    col = col.mul(float(1).sub(w.mul(0.13 * o.ripple).mul(near)));
+  }
+  m.colorNode = col as unknown as Node<"vec3">;
+  m.roughnessNode = mix(float(0.98), float(0.82), mid);
+  m.metalnessNode = float(0);
+  return m;
 }

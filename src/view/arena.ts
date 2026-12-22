@@ -1,0 +1,59 @@
+import { ACESFilmicToneMapping, FogExp2, Color, Mesh, PCFShadowMap, Scene, WebGPURenderer } from "three/webgpu";
+import { type Stage } from "../sim/stage.ts";
+import { propMaterial, soilMaterial } from "./material.ts";
+import { environment, fill, skyDome, sunLight } from "./sky.ts";
+import { LOOKS, buildGround, buildStage, linear } from "./stagebuild.ts";
+
+export async function createRenderer(antialias = false, forceWebGL = false): Promise<WebGPURenderer> {
+  const r = new WebGPURenderer({ antialias, forceWebGL, powerPreference: "high-performance" });
+  r.toneMapping = ACESFilmicToneMapping;
+  r.toneMappingExposure = 0.78;
+  r.shadowMap.enabled = true;
+  r.shadowMap.type = PCFShadowMap;
+  await r.init();
+  return r;
+}
+
+const cache = new Map<string, { props: ReturnType<typeof buildStage>; ground: ReturnType<typeof buildGround> }>();
+
+export interface Arena {
+  scene: Scene;
+  dispose(): void;
+}
+
+export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 4096): Arena {
+  const look = LOOKS[stage.id]!;
+  const scene = new Scene();
+  scene.add(skyDome(look.sky, 3200, true));
+  const env = environment(renderer, look.sky);
+  scene.environment = env;
+  scene.environmentIntensity = 0.62;
+  scene.fog = new FogExp2(new Color(look.sky.haze).lerp(new Color(look.sky.mid), 0.35), 1.15 / look.sky.fogFar);
+  let g = cache.get(stage.id);
+  if (!g) {
+    g = { props: buildStage(stage), ground: buildGround(stage) };
+    cache.set(stage.id, g);
+  }
+  const props = new Mesh(g.props, propMaterial(linear(look.dust)));
+  props.castShadow = true;
+  props.receiveShadow = true;
+  const soil = soilMaterial({ soil: look.soil.map(linear), crack: look.crack, crackScale: look.crackScale, ripple: look.ripple });
+  const ground = new Mesh(g.ground, soil);
+  ground.receiveShadow = true;
+  scene.add(props, ground);
+  const sun = sunLight(look.sky, stage.half * 1.12, shadow);
+  sun.position.set(...look.sky.sunDir).normalize().multiplyScalar(stage.half * 2.4);
+  sun.shadow.camera.far = stage.half * 5;
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.2;
+  scene.add(sun, sun.target, fill(look.sky));
+  return {
+    scene,
+    dispose() {
+      (props.material as { dispose(): void }).dispose();
+      soil.dispose();
+      env.dispose();
+      sun.dispose();
+    },
+  };
+}
