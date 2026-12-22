@@ -38,13 +38,14 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     cache.set(stage.id, g);
   }
   const veil = propMaterial(linear(look.dust));
-  const props = new Mesh(g.props, veil.material);
+  const props = new Mesh(g.props.near, veil.material);
+  const distant = new Mesh(g.props.far, veil.material);
   props.castShadow = true;
   props.receiveShadow = true;
   const soil = soilMaterial({ soil: look.soil.map(linear), crack: look.crack, crackScale: look.crackScale, ripple: look.ripple, pool: look.pool, poolTint: linear(look.poolTint), pave: look.pave ?? 0 });
   const ground = new Mesh(g.ground, soil);
   ground.receiveShadow = true;
-  scene.add(props, ground);
+  scene.add(props, distant, ground);
   const sun = sunLight(look.sky, stage.half * 1.12, shadow);
   sun.position.set(...look.sky.sunDir).normalize().multiplyScalar(stage.half * 2.4);
   sun.shadow.camera.far = stage.half * 5;

@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color } from "three/webgpu";
+import { hulk, shed, vertebra } from "./hulk.ts";
 import { dress } from "./dressing.ts";
 import { type AddOptions, Builder, MAT, type Palette } from "../mech/build.ts";
 import { bolts, merge, rod } from "../mech/kit.ts";
@@ -289,17 +290,9 @@ function skull(b: StageBuilder, s: Extract<Solid, { t: "box" }>, big: boolean): 
     for (const i of [3]) p.recess(p.cell(1, i), 0.9, 2, deep);
     p.seam([0, 0, 1], [0, 0.1, 1], 0.24);
     p.seam([0.4, 0, 0], [1, 0, 0.05], 0.16, undefined, (n) => n[1] > 0.4);
-  } else {
-    for (const f of p.faces.slice()) if (f.tag === "cap0" || f.tag === "cap1") {
-      p.recess(f, hx * 0.24, 0.7, second);
-      p.plateau(f, hx * 0.14, 0.5, 0.6, main);
-    }
   }
+  for (const f of p.faces) if (f.tag[0] === "r" && f.mat === main) f.soft = true;
   b.place(p, at, s.yaw, { bevel: 0.35 });
-  if (!big) {
-    const fins = merge(...[-1, 1].map((e) => slab([[-2.6, h * 0.5], [2.6, h * 0.5], [1.6, h * 0.5 + 9], [-1.2, h * 0.5 + 10]], 1.8, second, { inset: 0.6 }).turn(0, 0, -e * 1.15).move(e * hx * 0.5, h * 0.24, 0)), slab([[-hz * 0.6, h - 1], [hz * 0.6, h - 1], [hz * 0.2, h + 8], [-hz * 0.5, h + 9.5]], 2, second, { inset: 0.6 }));
-    b.place(fins, at, s.yaw, { bevel: 0.2 });
-  }
 }
 
 function litter(b: StageBuilder, stage: Stage): void {
@@ -326,9 +319,11 @@ function litter(b: StageBuilder, stage: Stage): void {
 function horizon(b: StageBuilder, stage: Stage): void {
   const far = stage.half;
   if (stage.id === "drydock") {
+    hulk(b, [-60, -10, 430], 1.75, 0.1, 5);
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * 6.283 + 0.2;
       const r = far * span(1.7, 2.3);
+      if (Math.abs(a - 6.15) < 0.55 || a < 0.5) continue;
       const at: V3 = [Math.sin(a) * r, rim(stage, Math.sin(a) * r, Math.cos(a) * r) - 6, Math.cos(a) * r];
       const kind = i % 3;
       if (kind === 0) {
@@ -341,18 +336,7 @@ function horizon(b: StageBuilder, stage: Stage): void {
         }
         silo.push(hull([{ y: 58, w: 92, d: 5, c: 0.6 }, { y: 64, w: 92, d: 5, c: 0.6 }], accent), rod([-46, 0, 0], [-46, 74, 0], 2.4, trim, 10));
         b.place(merge(...silo), at, a, { bevel: 0.2 });
-      } else {
-        const bays = 4 + (i % 3);
-        const w = 21;
-        const wall = 17 + (i % 4) * 4;
-        const prof: V2[] = [[(-bays * w) / 2, 0]];
-        for (let k = 0; k < bays; k++) prof.push([(-bays * w) / 2 + k * w, wall], [(-bays * w) / 2 + k * w + 2.5, wall + 10]);
-        prof.push([(bays * w) / 2, wall], [(bays * w) / 2, 0]);
-        const shed = slab(prof.reverse(), 54, kind === 1 ? main : second, { axis: "z", inset: 0 });
-        const body = hull([{ y: 0, w: bays * w - 1, d: 56, c: 1 }, { y: wall - 3, w: bays * w - 1, d: 56, c: 1 }], kind === 1 ? main : second);
-        for (const d of [1, -1]) body.strips(body.pick([0, 0, d]), [1, 0, 0], bays * 2).forEach((q, k) => (k % 2 ? body.recess(q, 1.6, 1.4, deep) : body.panel(q, 0.8, 0.4)));
-        b.place(merge(shed, body), at, a, { bevel: 0.15 });
-      }
+      } else shed(b, at, a, i % 6 === 1 ? 0 : i % 6 === 4 ? 2 : i % 6 === 2 ? 1 : 0, i);
     }
     for (const [x, z] of [[-420, -260], [380, -390], [90, 470]] as V2[]) {
       const p = merge(rod([-9, 0, 0], [-3, 90, 0], 1.6, accent, 7), rod([9, 0, 0], [3, 90, 0], 1.6, accent, 7), rod([-34, 84, 0], [74, 104, 0], 2.2, accent, 7), rod([0, 90, 0], [0, 122, 0], 1.3, accent, 7), rod([0, 122, 0], [70, 103, 0], 0.4, frame, 6), rod([0, 122, 0], [-32, 85, 0], 0.4, frame, 6));
@@ -360,22 +344,14 @@ function horizon(b: StageBuilder, stage: Stage): void {
     }
     return;
   }
-  const ship = (x: number, z: number, yaw: number, k: number, roll: number): void => {
-    const sec = (q: number, w: number, lo: number, hi: number): V3[] => [[w * 0.4, lo, q], [w, lo + 9, q], [w * 1.06, hi, q], [-w * 1.06, hi, q], [-w, lo + 9, q], [-w * 0.4, lo, q]];
-    const p = loft([sec(-90, 13, 4, 34), sec(-60, 17, 0, 30), sec(30, 17, 0, 30), sec(66, 11, 0, 35), sec(92, 1.4, 5, 42)], main);
-    p.seam([0, 13, 0], [0, 1, 0], 8, second, (n) => Math.abs(n[1]) < 0.7);
-    const house = hull([{ y: 28, w: 27, d: 22, z: -58, c: 1 }, { y: 58, w: 25, d: 19, z: -58, c: 1 }], mark);
-    for (const f of [house.pick([0, 0, 1]), house.pick([1, 0, 0]), house.pick([-1, 0, 0])]) for (const q of house.strips(f, [0, 1, 0], 3)) house.recess(q, 2.4, 0.5, deep);
-    const mast = merge(rod([0, 30, 0], [0, 70, 0], 0.9, frame, 7), rod([0, 34, 0], [0, 62, 30], 0.6, frame, 7), rod([0, 30, 36], [0, 62, 36], 0.8, frame, 7), rod([0, 56, -62], [0, 82, -62], 1.6, accent, 9));
-    b.place(merge(p, house, mast).scale(k).turn(0, 0, roll), [x, rim(stage, x, z) - 20 * k, z], yaw, { bevel: 0.25 });
-  };
   if (stage.id === "saltpan") {
-    ship(-430, 200, 0.7, 1.2, 0.16);
-    ship(470, -260, 2.4, 1.4, -0.12);
-    ship(120, 560, 1.4, 1.1, 0.24);
-    ship(-190, -620, 4.4, 1.5, -0.2);
+    hulk(b, [-90, -12, 440], 1.2, 0.2, 2);
+    hulk(b, [330, -14, -400], 2.3, -0.24, 9);
+    hulk(b, [-520, -14, 60], 2.9, 0.16, 17);
   } else {
-    ship(-560, -220, 0.5, 1.3, 0.3);
+    hulk(b, [-520, -18, -250], 0.5, 0.26, 21);
+    hulk(b, [120, -16, 470], 1.9, -0.3, 4);
+    for (let i = 0; i < 6; i++) vertebra(b, [-150 + i * 52, rim(stage, -150 + i * 52, -330 - i * 9) - 3, -330 - i * 9], 1.4 + i * 0.05, 12, 12, 26);
     for (let i = 0; i < 11; i++) {
       const t = i / 10;
       for (const e of [-1, 1]) {
@@ -393,7 +369,15 @@ function rim(stage: Stage, x: number, z: number): number {
   return k * k * (12 * Math.sin(x * 0.007 + 1.3) * Math.cos(z * 0.006) + 7 * Math.sin(x * 0.013 + z * 0.011)) + (d > 700 ? (d - 700) * 0.045 * (1 + 0.7 * Math.sin(x * 0.0021 + z * 0.0033)) : 0);
 }
 
-export function buildStage(stage: Stage): BufferGeometry {
+function trimmed(b: StageBuilder): BufferGeometry {
+  const g = b.geometry();
+  g.deleteAttribute("skinIndex");
+  g.deleteAttribute("skinWeight");
+  g.computeBoundingSphere();
+  return g;
+}
+
+export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeometry } {
   salt = 97 + stage.id.length * 13;
   const look = LOOKS[stage.id]!;
   const b = new StageBuilder(stage.id, look.palette, 5);
@@ -412,7 +396,7 @@ export function buildStage(stage: Stage): BufferGeometry {
       else if (s.tag === "gantry") gantry(b, s, gantries.find((g) => g !== s)!);
       else if (s.tag === "container") crate(b, s, rnd() < 0.5 ? second : accent);
       else if (s.tag === "skull") skull(b, s, true);
-      else if (s.tag === "vertebra") skull(b, s, false);
+      else if (s.tag === "vertebra") vertebra(b, [s.x, 0, s.z], s.yaw, s.hx, s.hz, s.y1);
       else {
         const p = hull([{ y: s.y0, w: s.hx * 2, d: s.hz * 2, c: 0.5 }, { y: s.y1 - 0.7, w: s.hx * 2, d: s.hz * 2, c: 0.5 }, { y: s.y1, w: s.hx * 2 - 1, d: s.hz * 2 - 1, c: 0.5 }], s.tag === "deck" ? main : trim);
         for (const i of [0, 2, 4, 6]) for (const q of p.strips(p.cell(0, i), i % 4 ? [0, 0, 1] : [1, 0, 0], 4)) p.panel(q, 0.18, 0.14);
@@ -424,12 +408,10 @@ export function buildStage(stage: Stage): BufferGeometry {
   }
   dress(b, stage);
   litter(b, stage);
-  horizon(b, stage);
-  const g = b.geometry();
-  g.deleteAttribute("skinIndex");
-  g.deleteAttribute("skinWeight");
-  g.computeBoundingSphere();
-  return g;
+  const distant = new StageBuilder(`${stage.id}-far`, look.palette, 6);
+  distant.joint("root", null, [0, 0, 0]);
+  horizon(distant, stage);
+  return { near: trimmed(b), far: trimmed(distant) };
 }
 
 export function buildGround(stage: Stage): BufferGeometry {

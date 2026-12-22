@@ -1,5 +1,7 @@
-import { type CanvasTarget, Vector3, type WebGPURenderer } from "three/webgpu";
-import { type World, bySlot } from "../sim/state.ts";
+import { CircleGeometry, type CanvasTarget, Mesh, MeshBasicNodeMaterial, Vector3, type WebGPURenderer } from "three/webgpu";
+import { float, length, smoothstep, uniform, uv } from "three/tsl";
+import { groundAt } from "../sim/stage.ts";
+import { ST, type World, bySlot } from "../sim/state.ts";
 import { Actor } from "./actor.ts";
 import { type Arena, createArena } from "./arena.ts";
 import { Follow } from "./camera.ts";
@@ -21,11 +23,21 @@ export class BattleView {
   readonly effects: Effects;
   readonly viewers: Viewer[];
   private p = new Vector3();
+  private spots: { mesh: Mesh; k: { value: number } }[];
 
   constructor(readonly renderer: WebGPURenderer, readonly world: World, slots: { slot: number; target: CanvasTarget | null }[], quality: Quality) {
     this.arena = createArena(renderer, world.stage, quality === "low" ? 2048 : 4096);
     this.actors = world.fighters.map((f) => new Actor(f.slot, f));
     for (const a of this.actors) this.arena.scene.add(a.rig.mesh);
+    this.spots = this.actors.map(() => {
+      const k = uniform(0.5);
+      const m = new MeshBasicNodeMaterial({ color: 0x0b0708, transparent: true, depthWrite: false });
+      m.opacityNode = smoothstep(1, 0.15, length(uv().sub(0.5).mul(2))).mul(k).mul(float(1));
+      const mesh = new Mesh(new CircleGeometry(1, 40).rotateX(-Math.PI / 2), m);
+      mesh.renderOrder = 1;
+      this.arena.scene.add(mesh);
+      return { mesh, k };
+    });
     this.effects = new Effects(this.arena.scene, linear(LOOKS[world.stage.id]!.dust));
     this.viewers = slots.map(({ slot, target }) => {
       const follow = new Follow();
@@ -48,6 +60,19 @@ export class BattleView {
   frame(alpha: number, aspect: (i: number) => number): void {
     const w = this.world;
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
+    this.actors.forEach((a, i) => {
+      const f = bySlot(w, a.slot)!;
+      const { mesh, k } = this.spots[i]!;
+      const g = groundAt(w.stage, a.at.x, a.at.z, a.at.y + 2);
+      const up = Math.max(0, a.at.y - g);
+      mesh.visible = f.st !== ST.dead;
+      mesh.position.set(a.at.x, g + 0.22, a.at.z);
+      const e = 1.5;
+      this.p.set(groundAt(w.stage, a.at.x - e, a.at.z, g + 2) - groundAt(w.stage, a.at.x + e, a.at.z, g + 2), e * 2, groundAt(w.stage, a.at.x, a.at.z - e, g + 2) - groundAt(w.stage, a.at.x, a.at.z + e, g + 2)).normalize();
+      mesh.quaternion.setFromUnitVectors(mesh.up, this.p);
+      mesh.scale.setScalar(5.6 + Math.min(5, up * 0.05));
+      k.value = 0.62 * Math.max(0.35, 1 - up / 90);
+    });
     this.viewers.forEach((v, i) => {
       const a = this.actors.find((q) => q.slot === v.slot)!;
       v.follow.frame(alpha, a.at, w.stage, aspect(i));
