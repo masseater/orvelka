@@ -1,11 +1,13 @@
 import { model } from "./model.ts";
 import { sheet } from "./sheet.ts";
+import { strip } from "./strip.ts";
 
 const q = new URLSearchParams(location.search);
 const mode = q.get("mode") ?? "sheet";
 const run = async (): Promise<void> => {
   if (mode === "sheet") await sheet(q);
   if (mode === "model") await model(q);
+  if (mode === "strip") await strip(q);
   (window as unknown as { benchReady: boolean }).benchReady = true;
 };
 run().catch((e: unknown) => {

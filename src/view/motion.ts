@@ -1,0 +1,529 @@
+import { Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
+import { ST, type Fighter, type World, alive, spec } from "../sim/state.ts";
+import { groundAt } from "../sim/stage.ts";
+import { wrap } from "../sim/math.ts";
+import { ACTS, CHANNELS, type Channel, MOVES, type Part, type Pose, STYLES, SWINGS, type Style, zero } from "./pose.ts";
+import type { MechRig } from "./rig.ts";
+
+const SIDE = { L: 1, R: -1 } as const;
+const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
+const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+const ease = (t: number): number => {
+  const k = clamp(t, 0, 1);
+  return k * k * (3 - 2 * k);
+};
+
+const FOOT: ReadonlySet<Channel> = new Set(["Lx", "Ly", "Lz", "Lp", "Rx", "Ry", "Rz", "Rp", "py"] as Channel[]);
+const SOFT: ReadonlySet<Channel> = new Set(["sail", "sailUp", "sailBack", "skirt", "heat"] as Channel[]);
+
+export interface FootMark {
+  side: "L" | "R";
+  hard: number;
+}
+
+export class Motion {
+  readonly style: Style;
+  cur = zero();
+  prev = zero();
+  private vel = zero();
+  private phase = 0;
+  private idle: number;
+  private lastPlant = 0;
+  private spinAngle = 0;
+  marks: FootMark[] = [];
+  private tmp = { v: new Vector3(), q: new Quaternion(), q2: new Quaternion(), q3: new Quaternion(), e: new Euler(), m: new Matrix4() };
+  private legs: { thigh: number; shin: number; sole: number };
+
+  constructor(readonly rig: MechRig, seed = 0) {
+    this.style = STYLES[rig.model.id]!;
+    this.idle = seed * 1.7;
+    const at = (n: string) => rig.model.bones.find((b) => b.name === n)!.at;
+    const knee = at("kneeL");
+    const ankle = at("ankleL");
+    this.legs = { thigh: Math.hypot(knee[1], knee[2]), shin: Math.hypot(ankle[1], ankle[2]), sole: at("pelvis")[1] + at("hipL")[1] + knee[1] + ankle[1] };
+    this.cur.gun = 1;
+    this.prev.gun = 1;
+  }
+
+  kick(c: Channel, v: number): void {
+    this.vel[c] += v;
+  }
+
+  reset(): void {
+    this.vel = zero();
+  }
+
+  tick(w: World, f: Fighter): void {
+    this.prev = { ...this.cur };
+    this.marks.length = 0;
+    if (f.stop > 0) return;
+    const p = zero();
+    const s = this.style;
+    this.idle += 1 / 60;
+    let omega = 15;
+    let upper = 15;
+    const speed = Math.hypot(f.vx, f.vz);
+    const fx = Math.sin(f.yaw);
+    const fz = Math.cos(f.yaw);
+    const ahead = f.vx * fx + f.vz * fz;
+    const side = f.vx * fz - f.vz * fx;
+    const put = (o: Part): void => {
+      for (const k in o) p[k as Channel] = o[k as Channel]!;
+    };
+    put(s.carry);
+    const breath = Math.sin(this.idle * 1.7);
+    const st = s.stance;
+    put({ Lx: st, Rx: st, Lz: 0.55, Rz: -0.75, py: -0.45 - breath * 0.05 });
+    p.chestX += breath * 0.014 + 0.02;
+    p.headX = -p.chestX * 0.8 - p.waistX * 0.8;
+    p.Lk = 0.16;
+    p.Rk = 0.2;
+
+    const air = (o: Part): void => put({ py: 0, Lp: 0.5, Rp: 0.6, ...o });
+    switch (f.st) {
+      case ST.ground: {
+        const k = clamp(speed / 0.4, 0, 1);
+        if (k > 0.05 && !s.hover) {
+          this.phase = (this.phase + speed / s.stride) % 1;
+          this.gait(p, this.phase, k, s.stride);
+          omega = 34;
+        } else if (s.hover && k > 0.05) {
+          put({ pitch: 0.1 * k, Lz: 1.1, Rz: -1.2, py: -0.8 + Math.sin(this.idle * 5) * 0.06 });
+          p.pitch = 0.14 * k;
+        }
+        break;
+      }
+      case ST.rise: {
+        const k = clamp(f.sf / 10, 0, 1);
+        air({ pitch: 0.06 + ahead * 0.12, roll: -side * 0.1, Lz: mix(0.9, -0.5, k), Rz: mix(-0.4, -1.9, k), Ly: mix(0.6, 1.7, k) - 0.8, Ry: mix(0.4, 2.7, k) - 0.8, Lp: 0.75, Rp: 0.95, chestX: -0.08, headX: -0.18 });
+        p.rz += 0.16;
+        p.lz += 0.22;
+        p.le -= 0.2;
+        p.sail = 0.22;
+        p.sailBack = -0.1;
+        p.heat = 1;
+        break;
+      }
+      case ST.fall: {
+        const k = clamp(-f.vy / 1.2, 0, 1);
+        air({ pitch: -0.05, Lz: 1.5, Rz: -0.6, Ly: 0.9 * k + 0.4, Ry: 1.7 * k + 0.5, Lp: 0.25, Rp: 0.45, chestX: 0.12, headX: 0.12 });
+        p.rz += 0.3 * k;
+        p.lz += 0.4 * k;
+        p.lx -= 0.2 * k;
+        p.sail = 0.35 * k;
+        p.sailUp = 0.3 * k;
+        p.heat = 0.25;
+        omega = 10;
+        break;
+      }
+      case ST.dash: {
+        const burst = clamp(1 - f.sf / 14, 0, 1);
+        const gait = s.hover && f.grounded;
+        const lean = gait ? 0.3 : 0.62 + burst * 0.24;
+        air({
+          pitch: lean, yaw: 0, Lz: -1.6 - burst, Rz: -2.9 - burst, Ly: 1.2, Ry: 2.4, Lp: 1.0, Rp: 1.2, waistX: -0.1, chestX: -0.16, headX: -lean * 0.75,
+        });
+        if (gait) put({ Lz: 1.6, Rz: -1.8, Ly: 0.1, Ry: 0.1, Lp: 0, Rp: 0, py: -1.4 });
+        p.rx += 0.42;
+        p.lx += 0.55;
+        p.lz += 0.18;
+        p.roll = clamp(-wrap(Math.atan2(f.dirX, f.dirZ) - f.yaw) * 0.6, -0.5, 0.5);
+        p.sail = 0.12 + burst * 0.3;
+        p.sailBack = 0.35 + burst * 0.3;
+        p.heat = 1;
+        omega = f.sf < 8 ? 30 : 13;
+        upper = f.sf < 8 ? 24 : 13;
+        break;
+      }
+      case ST.dashEnd:
+      case ST.stepEnd:
+        air({ pitch: -0.2, Lz: 2.1, Rz: 0.4, Ly: 1.1, Ry: 1.6, Lp: -0.1, Rp: 0.2, chestX: 0.05, headX: 0.1 });
+        p.lz += 0.4;
+        p.rz += 0.25;
+        p.sail = 0.6;
+        p.sailUp = 0.2;
+        p.heat = 0.4;
+        break;
+      case ST.step: {
+        const dir = f.dirX * fz - f.dirZ * fx;
+        const fwd = f.dirX * fx + f.dirZ * fz;
+        const k = clamp(1 - f.sf / 22, 0, 1);
+        air({
+          roll: -dir * 0.52 * (0.35 + k), pitch: fwd * 0.42 * (0.35 + k), px: 0, py: f.grounded ? -1.6 : -0.4,
+          Lx: st + Math.max(0, -dir) * 2.6 * k, Rx: st + Math.max(0, dir) * 2.6 * k, Lz: -fwd * 2, Rz: -fwd * 2.8 - 0.6, Ly: dir > 0 ? 1.4 : 0.2, Ry: dir > 0 ? 0.2 : 1.4, Lp: 0.4, Rp: 0.5,
+          chestZ: dir * 0.2, headX: -0.05,
+        });
+        p.lz += 0.35;
+        p.rz += 0.3;
+        p.sail = 0.5 * k;
+        p.sailUp = 0.25;
+        p.heat = 1;
+        omega = 34;
+        upper = 26;
+        break;
+      }
+      case ST.slide:
+        put({ py: -2.3, pitch: -0.22, Lz: 2.6, Rz: -1.6, Lp: -0.05, Rp: 0.4, chestX: 0.3, headX: -0.1, yaw: -0.35 });
+        p.lz += 0.45;
+        p.sail = 0.7;
+        p.heat = 0.5;
+        omega = 24;
+        break;
+      case ST.land: {
+        const long = f.sd > 30 ? 1 : 0;
+        const hold = f.sd * (long ? 0.62 : 0.5);
+        const down = f.sf < hold ? 1 : 1 - ease((f.sf - hold) / Math.max(1, f.sd - hold));
+        const deep = mix(2.0, 3.2, clamp((f.sd - 18) / 22, 0, 1));
+        put({ py: mix(-0.45, -deep, down), Lz: 1.5, Rz: -1.7, Lx: st + 0.5, Rx: st + 0.5, Rp: 0.45 * down, chestX: 0.42 * down + 0.02, waistX: 0.24 * down, headX: -0.5 * down });
+        p.lz += 0.45 * down;
+        p.lx -= 0.3 * down;
+        p.rz += 0.24 * down;
+        p.sail = 0.25 * down;
+        p.sailUp = 0.45 * down;
+        omega = f.sf < 7 ? 38 : 16;
+        upper = 20;
+        break;
+      }
+      case ST.guard:
+      case ST.guardHit: {
+        const hit = f.st === ST.guardHit ? 1 : 0;
+        const y = f.grounded ? 0 : 1;
+        put({ py: -1.7 * (1 - y), Lz: 1.9, Rz: -2, Ly: y * 0.9, Ry: y * 1.5, Rp: 0.4, waistY: -0.4, chestY: -0.5, chestX: 0.25 - hit * 0.3, headY: 0.7, lx: -1.25, ly: 0.35, lz: 0.05, le: -1.35, lt: 0.5, rx: 0.4, rz: 0.3, re: -1.1 });
+        omega = 32;
+        upper = 40;
+        break;
+      }
+      case ST.burst: {
+        const k = clamp(f.sf / 10, 0, 1);
+        air({ py: f.grounded ? -0.8 : 0, Lz: 1.2, Rz: -1.2, Lx: st + 0.7, Rx: st + 0.7, Lp: 0, Rp: 0.1, chestX: mix(0.5, -0.34, k), waistX: mix(0.3, -0.12, k), headX: mix(0.3, -0.25, k) });
+        put(k < 0.6 ? { rx: -0.5, re: -1.8, lx: -0.5, le: -1.8 } : { rx: 0.35, rz: 0.95, re: -0.45, lx: 0.35, lz: 0.95, le: -0.45 });
+        p.sail = 1.1 * k;
+        p.sailUp = 0.6;
+        p.heat = 1;
+        omega = 26;
+        upper = 30;
+        break;
+      }
+      case ST.stagger:
+      case ST.recoil: {
+        const k = 1 - ease(f.sf / Math.max(1, f.sd));
+        const wob = Math.sin(f.sf * 0.42) * 0.1 * k;
+        put({ py: f.grounded ? -1.5 * k - 0.4 : 0, pitch: -0.24 * k, Lz: 2.0, Rz: -1.6, Ly: f.grounded ? 0 : 1, Ry: f.grounded ? 0 : 1.6, chestX: -0.42 * k + wob, waistX: -0.2 * k, chestZ: 0.16 * k + wob, headX: 0.5 * k, rx: -0.5 * k, rz: 0.7, re: -0.5, lx: -0.8 * k, lz: 0.8, le: -0.6 });
+        p.sail = 0.5 * k;
+        omega = f.sf < 6 ? 36 : 12;
+        upper = omega;
+        break;
+      }
+      case ST.stun: {
+        const j = Math.sin(f.sf * 1.9) * 0.07;
+        put({ py: f.grounded ? -1.5 : 0, Lz: 1.0, Rz: -0.9, Lx: st - 0.2, Rx: st - 0.2, Ly: f.grounded ? 0 : 1.2, Ry: f.grounded ? 0 : 1.6, chestX: 0.36 + j, waistX: 0.2, headX: 0.3 + j * 2, chestZ: j, rx: -0.3 + j * 2, rz: 0.35, re: -1.2 - j, lx: -0.3 - j * 2, lz: 0.35, le: -1.2 + j });
+        upper = 40;
+        break;
+      }
+      case ST.knock: {
+        const k = clamp(f.sf / 26, 0, 1);
+        air({ tumble: mix(0.5, 1.35, k), roll: Math.sin(f.sf * 0.09) * 0.35, Lz: 1.8, Rz: 0.2, Ly: 1.6, Ry: 2.4, Lx: st + 0.6, Rx: st + 0.9, chestX: 0.36, headX: 0.35, rx: -1.3, rz: 1.0, re: -0.5, lx: -1.0, lz: 1.2, le: -0.4, sail: 0.7, sailUp: 0.6 });
+        omega = 16;
+        upper = 12;
+        break;
+      }
+      case ST.down:
+        put({ tumble: 1.5, py: -this.legs.sole - 5.2, Lz: 0.6, Rz: 0.2, Ly: 0.2, Ry: 0.7, Lx: st + 0.7, Rx: st + 0.4, Lp: 0.4, Rp: 0.3, chestX: 0.06, headX: -0.1, rx: -0.3, rz: 0.9, re: -0.5, lx: -0.2, lz: 1.1, le: -0.3, sail: 1.0 });
+        omega = 24;
+        break;
+      case ST.getUp: {
+        const k = ease(f.sf / Math.max(1, f.sd));
+        const m = clamp(1 - k * 1.7, 0, 1);
+        put({ tumble: 1.5 * m, py: mix(-2.9, -0.5, clamp(k * 1.6 - 0.6, 0, 1)) - m * 5, Lz: 1.8, Rz: -1.8, Rp: 0.6, chestX: 0.5 * (1 - k), waistX: 0.3 * (1 - k), headX: -0.4 * (1 - k), rx: 0.2, rz: 0.5, re: -0.8 });
+        p.heat = 0.7;
+        omega = 16;
+        break;
+      }
+      case ST.ukemi: {
+        const k = clamp(f.sf / f.sd, 0, 1);
+        air({ tumble: 1.3 * (1 - k) - 0.5 * Math.sin(k * 3.1), Lz: 1.4, Rz: -1, Ly: 2.4, Ry: 2.8, chestX: 0.4 * (1 - k) });
+        p.lz += 0.7;
+        p.rz += 0.7;
+        p.sail = 0.8;
+        p.heat = 1;
+        omega = 20;
+        break;
+      }
+      case ST.enter:
+        air({ pitch: 0.12, Lz: 1.2, Rz: -1.2, Ly: 0.8, Ry: 1.4, Lp: 0.4, Rp: 0.5, sail: 0.5, sailUp: 0.4, heat: 1 });
+        break;
+      case ST.act:
+        if (!f.grounded) {
+          air({ pitch: 0.05, Lz: 1.6, Rz: -1.4, Ly: 0.6, Ry: 1.5, Lp: 0.3, Rp: 0.6 });
+          p.heat = 0.45;
+        }
+        break;
+      default:
+    }
+
+    if (f.burstLeft > 0) p.heat = Math.max(p.heat, 0.7);
+    if (f.mode === 1 && this.rig.model.id === "halyard") {
+      p.sail = Math.max(p.sail, 0) + 0.55;
+      p.sailUp += 0.25;
+    }
+    const t = w.fighters.find((o) => o.slot === f.target);
+    let aimY = 0;
+    let aimP = 0;
+    if (t && alive(t)) {
+      const dx = t.x - f.x;
+      const dz = t.z - f.z;
+      const d = Math.max(4, Math.hypot(dx, dz));
+      aimY = clamp(wrap(Math.atan2(dx, dz) - f.yaw), -1.9, 1.9);
+      aimP = Math.atan2(t.y - f.y, d);
+      if (f.st !== ST.down && f.st !== ST.knock && f.st !== ST.getUp) {
+        p.headY += clamp(aimY, -1.1, 1.1) * 0.8;
+        p.headX += -aimP * 0.6;
+      }
+    }
+
+    let twist = 0;
+    if (f.mk) {
+      const id = `${this.rig.model.id}.${f.mk}`;
+      const list = MOVES[id]!;
+      const sw = SWINGS[list[Math.min(f.mStage, list.length - 1)]!]!;
+      const stage = spec(f).melee[f.mk].stages[f.mStage]!;
+      this.swing(p, put, sw, f.mPhase === 0 ? -1 : f.af, stage.start, stage.active, stage.total, f.grounded === 1);
+      if (f.mPhase === 0) {
+        p.pitch = 0.5;
+        p.headX = -0.4;
+        put({ Lz: -1.4, Rz: -2.6, Ly: 0.9, Ry: 1.9, Lp: 0.9, Rp: 1.1, py: 0 });
+        p.heat = 1;
+        p.sailBack = 0.5;
+      }
+      if (sw.spin && f.mPhase === 1 && f.af >= stage.start - 3) twist = clamp((f.af - stage.start + 3) / (stage.active + 8), 0, 1) * Math.PI * 2 * (stage.hits ? 2 : 1);
+      upper = f.mPhase === 0 ? 24 : f.af < stage.start - 3 ? 30 : f.af < stage.start + stage.active + 4 ? 62 : 14;
+      omega = Math.max(omega, upper * 0.7);
+      if (this.rig.model.id === "halyard") put({ blade: 1, gun: 0 });
+    } else if (f.act) {
+      const a = f.act;
+      const d = ACTS[a.id];
+      if (d) {
+        const on = f.af < a.total - 6;
+        const heavy = a.move === "stop" || f.actTurned === 1;
+        if (d.swing) {
+          const spinning = a.id === "cutwater.super";
+          if (spinning && f.af >= a.start && f.af < a.start + 60) {
+            const n = Math.floor((f.af - a.start) / 5);
+            const q = SWINGS[n % 2 ? "slashLR" : "slashRL"]!;
+            this.swing(p, put, q, ((f.af - a.start) % 5) + 3, 4, 3, 30, f.grounded === 1);
+            twist = ((f.af - a.start) / 20) * Math.PI * 2;
+            upper = 70;
+          } else {
+            const strike = a.start;
+            this.swing(p, put, SWINGS[spinning ? "overhead" : d.swing]!, spinning && f.af > 60 ? f.af - 78 + strike : f.af, strike, 8, a.total, f.grounded === 1);
+            upper = f.af < strike - 4 ? 18 : f.af < strike + 10 ? 60 : 12;
+          }
+          if (this.rig.model.id === "halyard") put({ blade: 1, gun: 0 });
+        } else if (on) {
+          put(d.ready);
+          const fired = f.af >= a.start - 1;
+          if (d.fire && fired) put(d.fire);
+          upper = f.af < a.start ? 34 : 24;
+          if (d.aim) {
+            const lead = d.aim === "R" ? 1 : d.aim === "L" ? -1 : 0;
+            const body = clamp(aimY - lead * 0.45, -1.7, 1.7);
+            p.waistY = body * 0.42;
+            p.chestY = body * 0.5;
+            const rest = aimY - p.waistY - p.chestY;
+            p.headY = clamp(rest, -1, 1);
+            p.aimP = aimP;
+            const lift = -aimP - p.pitch - p.chestX - p.waistX;
+            if (d.aim === "R" || d.aim === "both") put({ rx: -1.54 + lift, ry: rest, rz: 0, re: -0.04, rw: this.style.aimWrist, rwy: 0 });
+            if (d.aim === "L" || d.aim === "both") put({ lx: -1.54 + lift, ly: rest, lz: 0, le: -0.04, lw: -1.35, lg: -0.3 });
+            if (d.aim === "both") put({ rw: 0 });
+            if (d.aim === "body") p.pack = 0;
+          }
+        }
+        if (heavy) {
+          const g = f.grounded === 1;
+          if (d.legs === "brace") put(g ? { Lz: 2.1, Rz: -2.3, Rp: 0.3, py: -1.7 } : { Lz: 1.8, Rz: -1.9, Ly: 0.5, Ry: 1.6 });
+          if (d.legs === "kneel") put(g ? { Lz: 2.4, Rz: -2.2, Rp: 0.9, py: -3.4 } : { Lz: 2.2, Rz: -1.8, Ly: 1.4, Ry: 2.2 });
+          if (d.legs === "charge") put({ Lz: 2.2, Rz: -3.2, Ly: 0.6, Ry: 1.2, Rp: 0.9, py: g ? -2 : -0.6 });
+          if (d.legs === "leap") put(f.af < a.start - 4 ? { Lz: 1.2, Rz: -2.2, Ly: 2.4, Ry: 2.8, Rp: 1 } : {});
+        }
+      }
+    }
+    p.pitch += s.lean * (f.st === ST.ground ? 0.5 : 0);
+    p.skirt = clamp(-f.vy * 0.3 + Math.abs(ahead) * 0.12, -0.1, 0.6);
+    p.sailBack += clamp(ahead * 0.05, -0.2, 0.25);
+    this.spinAngle = twist;
+
+    const heavy = s.heavy;
+    for (const c of CHANNELS) {
+      if (c === "gun" || c === "blade") {
+        this.cur[c] = p[c];
+        continue;
+      }
+      const w0 = (FOOT.has(c) ? omega * 1.15 : SOFT.has(c) ? 9 : c === "pitch" || c === "roll" || c === "tumble" || c === "yaw" || c === "bank" ? omega : upper) * heavy;
+      const dt = 1 / 60;
+      const e = Math.exp(-w0 * dt);
+      const x = this.cur[c] - p[c];
+      const v = this.vel[c];
+      const q = v + w0 * x;
+      this.cur[c] = p[c] + (x + q * dt) * e;
+      this.vel[c] = (v - w0 * q * dt) * e;
+    }
+  }
+
+  private gait(p: Pose, phase: number, k: number, stride: number): void {
+    const half = stride * 0.24 * k;
+    const foot = (ph: number): { z: number; y: number; pitch: number } => {
+      const u = ((ph % 1) + 1) % 1;
+      if (u < 0.52) {
+        const t = u / 0.52;
+        return { z: mix(half, -half, t), y: 0, pitch: t > 0.7 ? (t - 0.7) * 1.6 : 0 };
+      }
+      const t = (u - 0.52) / 0.48;
+      return { z: mix(-half, half, ease(t)), y: Math.sin(t * Math.PI) * 1.9 * k, pitch: mix(0.7, -0.22, ease(t)) };
+    };
+    const a = foot(phase);
+    const b = foot(phase + 0.5);
+    p.Lz = a.z;
+    p.Ly = a.y;
+    p.Lp = a.pitch;
+    p.Rz = b.z;
+    p.Ry = b.y;
+    p.Rp = b.pitch;
+    const beat = Math.floor(phase * 2);
+    if (beat !== this.lastPlant) {
+      this.lastPlant = beat;
+      this.marks.push({ side: beat ? "R" : "L", hard: 0.35 });
+    }
+    p.py = -0.95 * k - 0.2 + Math.abs(Math.cos(phase * Math.PI * 2)) * 0.34;
+    p.pitch = 0.16 * k;
+    p.roll = Math.cos(phase * Math.PI * 2) * 0.035;
+    p.waistY = -Math.cos(phase * Math.PI * 2) * 0.1 * k;
+    p.chestY = -Math.cos(phase * Math.PI * 2) * 0.12 * k;
+    p.lx += -Math.cos((phase + 0.5) * Math.PI * 2) * 0.42 * k;
+    p.rx += -Math.cos(phase * Math.PI * 2) * 0.2 * k;
+    p.le -= 0.25 * k;
+  }
+
+  private swing(p: Pose, put: (o: Part) => void, sw: { wind: Part; hit: Part }, af: number, start: number, active: number, total: number, ground: boolean): void {
+    const legs = { Ly: p.Ly, Ry: p.Ry, py: p.py };
+    if (af < start - 4) put(sw.wind);
+    else {
+      put(sw.hit);
+      const after = af - start - active;
+      if (after > 0) {
+        const k = ease(after / Math.max(1, total - start - active));
+        for (const c of ["rx", "ry", "re", "waistY", "chestY", "chestX", "py"] as Channel[]) p[c] = mix(p[c], this.style.carry[c] ?? (c === "py" ? -0.6 : 0), k * 0.7);
+      }
+    }
+    if (!ground) {
+      p.py = Math.max(p.py, -0.6);
+      p.Ly += legs.Ly;
+      p.Ry += legs.Ry;
+    }
+    p.headY = -(p.waistY + p.chestY) * 0.7;
+    p.sail = Math.max(p.sail, 0.35);
+    p.rg = 1;
+  }
+
+  apply(alpha: number, f: Fighter, w: World | null): void {
+    const { v, q, q2, q3, e } = this.tmp;
+    const b = this.rig.bones;
+    const g = (c: Channel): number => mix(this.prev[c], this.cur[c], alpha);
+    const set = (n: string, x: number, y: number, z: number, order: "XYZ" | "YXZ" | "ZXY" | "ZYX" = "YXZ"): void => {
+      b[n]?.rotation.set(x, y, z, order);
+    };
+    const model = this.rig.model;
+    const rest = (n: string) => model.bones.find((d) => d.name === n)!.at;
+    const pel = rest("pelvis");
+    const root = b["root"]!;
+    const tumble = g("tumble");
+    const mid = pel[1] + 1;
+    root.rotation.set(-tumble, this.spinAngle, 0, "YXZ");
+    root.position.set(0, mid - Math.cos(tumble) * mid + 0, Math.sin(tumble) * mid);
+    if (tumble > 0.9 && f.st === ST.down) root.position.y = 0;
+    const pelvis = b["pelvis"]!;
+    pelvis.position.set(pel[0] + g("px"), pel[1] + g("py"), pel[2] + g("pz"));
+    pelvis.rotation.set(g("pitch"), g("yaw"), g("roll"), "YXZ");
+    set("waist", g("waistX"), g("waistY"), g("waistZ"));
+    set("chest", g("chestX"), g("chestY"), g("chestZ"));
+    set("neck", g("headX") * 0.35, g("headY") * 0.35, 0);
+    set("head", g("headX") * 0.65, g("headY") * 0.65, 0);
+
+    for (const [k, n] of [["r", "R"], ["l", "L"]] as const) {
+      const s = SIDE[n];
+      const x = g(`${k}x` as Channel);
+      const y = g(`${k}y` as Channel);
+      const z = g(`${k}z` as Channel) * s;
+      set(`shoulder${n}`, x, y, z);
+      set(`elbow${n}`, g(`${k}e` as Channel), g(`${k}t` as Channel) * s, 0);
+      set(`wrist${n}`, g(`${k}w` as Channel), g(`${k}wy` as Channel), 0, "YXZ");
+      const grip = g(`${k}g` as Channel);
+      set(`fingers${n}`, 0, 0, -s * grip * 1.45);
+      set(`tips${n}`, 0, 0, -s * grip * 1.5);
+      const up = clamp(-x - 0.4, 0, 1.6);
+      const out = clamp(z * s - 0.2, 0, 1.4);
+      set(`pauldron${n}`, clamp(x * 0.28, -0.42, 0.3), y * 0.2, s * (out * 0.62 + up * 0.2));
+    }
+
+    const pq = pelvis.quaternion;
+    const pinv = q3.copy(pq).invert();
+    for (const n of ["L", "R"] as const) {
+      const s = SIDE[n];
+      const hip = rest(`hip${n}`);
+      let gy = 0;
+      if (w && f.grounded && f.st !== ST.down) {
+        const lx = s * (hip[0] * s + g(`${n}x`));
+        const lz = g(`${n}z`);
+        const c = Math.cos(f.yaw);
+        const sn = Math.sin(f.yaw);
+        gy = clamp(groundAt(w.stage, f.x + lx * c + lz * sn, f.z - lx * sn + lz * c, f.y + 2) - f.y, -1.6, 2.2);
+      }
+      v.set(s * (hip[0] * s + g(`${n}x`)), this.legs.sole + g(`${n}y`) + gy, g(`${n}z`));
+      v.sub(pelvis.position).applyQuaternion(pinv);
+      v.x -= hip[0];
+      v.y -= hip[1];
+      v.z -= hip[2];
+      const { thigh, shin } = this.legs;
+      const d = clamp(v.length(), Math.abs(thigh - shin) + 0.6, thigh + shin - 0.04);
+      v.normalize();
+      const inner = Math.acos(clamp((thigh * thigh + shin * shin - d * d) / (2 * thigh * shin), -1, 1));
+      const lead = Math.acos(clamp((thigh * thigh + d * d - shin * shin) / (2 * thigh * d), -1, 1));
+      const hx = -Math.asin(clamp(v.z, -1, 1)) - lead;
+      const hz = Math.atan2(v.x, -v.y);
+      const splay = g(`${n}k` as Channel) * s;
+      const hb = b[`hip${n}`]!;
+      hb.rotation.set(hx, 0, hz, "ZXY");
+      const kb = b[`knee${n}`]!;
+      kb.rotation.set(Math.PI - inner, 0, 0);
+      q.copy(pq).multiply(hb.quaternion).multiply(kb.quaternion).invert();
+      const fp = g(`${n}p`);
+      q2.setFromEuler(e.set(fp, splay, 0, "YXZ"));
+      const ab = b[`ankle${n}`]!;
+      ab.quaternion.copy(q.multiply(q2));
+      const ankleBend = clamp(ab.rotation.x, -1.1, 1.1);
+      if (ankleBend !== ab.rotation.x) ab.rotation.x = ankleBend;
+      set(`toe${n}`, f.grounded && fp > 0.05 ? -Math.min(0.7, fp * 0.9) : 0.12, 0, 0);
+      const sk = g("skirt");
+      set(`skirtF${n}`, clamp(hx * 0.92 - 0.06, -1.7, 0.05) - sk * 0.12, 0, hz * 0.4);
+      set(`skirtS${n}`, clamp(hx * 0.3, -0.5, 0.2), 0, s * (clamp(hz * s, 0, 0.9) * 0.85 + sk * 0.3 + clamp(-hx, 0, 1) * 0.12));
+    }
+    const rear = Math.max(b["hipL"]!.rotation.x, b["hipR"]!.rotation.x);
+    set("skirtB", clamp(rear * 0.8, 0, 0.9) + g("skirt") * 0.4, 0, 0);
+
+    const open = g("sail");
+    const up = g("sailUp");
+    const back = g("sailBack");
+    for (const n of ["L", "R"] as const) {
+      const s = SIDE[n];
+      set(`sail${n}`, back * 0.7, s * (-open * 0.35), s * (open * 0.75 + up * 0.5), "ZYX");
+      set(`jib${n}`, back * 0.25, s * open * 0.3, s * (open * 0.75), "ZYX");
+      set(`pack${n}`, -g("pack") * 0.5, 0, 0);
+    }
+    const scale = (n: string, k: number): void => {
+      b[n]?.scale.setScalar(k > 0.5 ? 1 : 0.0001);
+    };
+    scale("gun", g("gun"));
+    scale("blade", g("blade"));
+    this.rig.uniforms.heat.value = clamp(g("heat"), 0, 1);
+  }
+}
