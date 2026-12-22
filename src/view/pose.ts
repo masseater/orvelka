@@ -24,12 +24,12 @@ const L = { Lx: 0.5, Lz: 1.9, Rx: 0.7, Rz: -2.1, Ly: 0, Ry: 0, Lp: 0, Rp: 0.35, 
 
 export const SWINGS: Record<string, Swing> = {
   slashRL: {
-    wind: { waistY: -0.45, chestY: -0.55, chestX: 0.12, yaw: -0.25, rx: -1.35, ry: -1.05, re: -0.9, rw: 0.9, rwy: -1.5, lx: 0.35, lz: 0.45, le: -0.9, ...L, Lz: 0.6, Rz: -1.6 },
-    hit: { waistY: 0.5, chestY: 0.6, chestX: 0.22, yaw: 0.35, rx: -1.35, ry: 0.95, re: -0.1, rw: 1.45, rwy: -1.5, lx: 0.7, lz: 0.7, le: -0.5, ...L, Lz: -1.2, Rz: 2.4, Lp: 0.5, Rp: 0 },
+    wind: { waistY: -0.45, chestY: -0.55, chestX: 0.12, yaw: -0.25, rx: -2.3, ry: -0.85, re: -0.9, rw: 0.9, rwy: -1.5, lx: 0.35, lz: 0.45, le: -0.9, ...L, Lz: 0.6, Rz: -1.6 },
+    hit: { waistY: 0.5, chestY: 0.6, chestX: 0.22, yaw: 0.35, chestZ: -0.14, rx: -0.8, ry: 0.95, re: -0.1, rw: 1.45, rwy: -1.5, lx: 0.7, lz: 0.7, le: -0.5, ...L, Lz: -1.2, Rz: 2.4, Lp: 0.5, Rp: 0 },
   },
   slashLR: {
-    wind: { waistY: 0.5, chestY: 0.55, chestX: 0.18, yaw: 0.3, rx: -1.3, ry: 0.95, re: -1.5, rw: 0.7, rwy: 1.5, lx: 0.5, lz: 0.5, le: -0.7, ...L },
-    hit: { waistY: -0.5, chestY: -0.6, chestX: 0.18, yaw: -0.35, rx: -1.4, ry: -0.95, re: -0.1, rw: 1.45, rwy: 1.5, lx: -0.5, lz: 0.5, le: -1.0, ...L, Lz: 2.4, Rz: -2.2 },
+    wind: { waistY: 0.5, chestY: 0.55, chestX: 0.18, yaw: 0.3, rx: -0.75, ry: 0.95, re: -1.5, rw: 0.7, rwy: 1.5, lx: 0.5, lz: 0.5, le: -0.7, ...L },
+    hit: { waistY: -0.5, chestY: -0.6, chestX: 0.18, yaw: -0.35, chestZ: 0.14, rx: -2.2, ry: -0.85, re: -0.1, rw: 1.45, rwy: 1.5, lx: -0.5, lz: 0.5, le: -1.0, ...L, Lz: 2.4, Rz: -2.2 },
   },
   overhead: {
     wind: { waistX: -0.2, chestX: -0.35, chestY: -0.25, headX: 0.3, rx: -2.95, ry: 0.1, re: -0.8, rw: 0.4, rwy: 0, lx: -1.6, lz: 0.1, le: -1.2, ...L, py: -0.3, Lz: 0.8, Rz: -0.8 },
@@ -44,8 +44,8 @@ export const SWINGS: Record<string, Swing> = {
     hit: { waistY: 0.4, chestY: 0.45, chestX: -0.42, waistX: -0.2, headX: 0.1, rx: -2.8, ry: 0.2, re: -0.05, rw: 1.4, rwy: -3.1, lx: 0.9, lz: 0.6, le: -0.3, ...L, py: 0.2, Lz: 1.0, Rz: -1.4, Rp: 0.7 },
   },
   passing: {
-    wind: { waistY: -0.5, chestY: -0.6, chestX: 0.3, pitch: 0.3, rx: -0.5, ry: -1.1, re: -0.7, rw: 1.2, rwy: -1.5, lx: 0.6, lz: 0.6, le: -0.6, ...L, py: -1.9 },
-    hit: { waistY: 0.6, chestY: 0.7, chestX: 0.3, pitch: 0.4, yaw: 0.3, rx: -1.2, ry: 0.9, re: -0.05, rw: 1.5, rwy: -1.5, lx: 0.9, lz: 0.9, le: -0.2, ...L, py: -2.4, Lz: 3.2, Rz: -3.4, Rp: 0.8 },
+    wind: { waistY: -0.5, chestY: -0.6, chestX: 0.3, pitch: 0.24, rx: -2.5, ry: -0.8, re: -0.7, rw: 1.2, rwy: -1.5, lx: 0.6, lz: 0.6, le: -0.6, ...L, py: -1.9 },
+    hit: { waistY: 0.6, chestY: 0.7, chestX: 0.3, pitch: 0.4, yaw: 0.3, chestZ: -0.2, rx: -0.6, ry: 0.8, re: -0.05, rw: 1.5, rwy: -1.5, lx: 0.9, lz: 0.9, le: -0.2, ...L, py: -2.4, Lz: 3.2, Rz: -3.4, Rp: 0.8 },
   },
   punch: {
     wind: { waistY: -0.5, chestY: -0.6, rx: 0.7, ry: -0.2, re: -1.9, rw: 0, lx: -0.9, lz: 0.3, le: -1.2, ...L },
@@ -139,4 +139,18 @@ export const STYLES: Record<string, Style> = {
   cutwater: { carry: { rx: 0.24, rz: 0.42, re: -0.66, rw: -0.62, rwy: -3.0, lx: -0.12, lz: 0.42, le: -0.95, gun: 1, blade: 1, rg: 1, lg: 0.6, chestX: 0.14, waistX: 0.1 }, stance: 0.95, lean: 0.12, heavy: 0.92, stride: 13, hover: false, aimWrist: -1.35, gunBody: false },
   bollard: { carry: { rx: -0.2, rz: 0.42, re: -0.75, lx: -0.2, lz: 0.42, le: -0.75, gun: 1, blade: 1, rg: 0.8, lg: 0.8 }, stance: 0.9, lean: 0.08, heavy: 0.72, stride: 11, hover: true, aimWrist: 0, gunBody: true },
   kedge: { carry: { rx: -0.42, rz: 0.2, re: -1.15, rw: 0.2, lx: 0.05, lz: 0.3, le: -0.75, gun: 1, blade: 0, rg: 1, lg: 0.5 }, stance: 0.45, lean: 0.06, heavy: 1.12, stride: 11, hover: false, aimWrist: 0, gunBody: false },
+};
+
+export interface Arc {
+  tilt: number;
+  from: number;
+  to: number;
+}
+
+export const ARCS: Record<string, Arc> = {
+  slashRL: { tilt: 0.62, from: -1.9, to: 1.7 },
+  slashLR: { tilt: 0.62, from: 1.8, to: -1.8 },
+  overhead: { tilt: 1.45, from: -2.2, to: 1.1 },
+  upper: { tilt: 1.35, from: 1.2, to: -2.0 },
+  passing: { tilt: 0.8, from: -2.0, to: 1.9 },
 };

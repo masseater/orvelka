@@ -321,8 +321,10 @@ export class Jets {
     const face = abs(dot(normalize(out), normalize(vEye)));
     const rings2 = smoothstep(0.35, 0.9, sin(vt.mul(17).sub(0.6)).mul(0.5).add(0.5)).mul(smoothstep(0.75, 0.1, vt));
     const core = power(face, 2.2).mul(float(1).sub(vt));
-    m.colorNode = mix(tint, vec3(1, 0.93, 0.8), clamp(core.add(rings2.mul(0.5)), 0, 1)).mul(core.mul(3.4).add(rings2.mul(1.1)).add(0.5));
-    m.opacityNode = power(float(1).sub(vt), 0.8).mul(smoothstep(0.05, 0.55, face)).mul(0.92);
+    const hot = clamp(core.mul(1.15).add(rings2.mul(0.35)), 0, 1);
+    const mid = tint.mul(1.9).add(vec3(0.5, 0.42, 0.02));
+    m.colorNode = mix(mix(tint, mid, smoothstep(0, 0.45, hot)), vec3(3.2, 2.7, 1.7), smoothstep(0.5, 0.9, hot));
+    m.opacityNode = power(float(1).sub(vt), 0.8).mul(smoothstep(0.02, 0.4, face)).mul(0.96);
     m.mrtNode = silent();
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;

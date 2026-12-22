@@ -63,7 +63,7 @@ export class Follow {
       this.prev = { ...c };
     }
     const gap = wrap(yaw - c.yaw);
-    c.yaw += gap * clamp(CAMERA.turn * (1 - near * 0.62) + Math.abs(gap) * 0.03, 0, 0.3);
+    c.yaw += gap * clamp(CAMERA.turn * (1 - near * 0.9) + Math.abs(gap) * 0.03, 0, 0.3);
     c.pitch += (pitch - c.pitch) * CAMERA.tilt;
     const rush = f.st === ST.dash || (f.mk !== "" && f.mPhase === 0) ? 1 : 0;
     const strike = f.mk !== "" && f.mPhase === 1 ? 1 : 0;
@@ -107,7 +107,7 @@ export class Follow {
     const m = (k: keyof State): number => a[k] + (b[k] - a[k]) * alpha;
     const near = m("near");
     const yaw = a.yaw + wrap(b.yaw - a.yaw) * alpha;
-    const orbit = yaw + near * 0.62;
+    const orbit = yaw - near * 0.8;
     const pitch = m("pitch");
     const reach = m("reach");
     const s = Math.sin(orbit);
@@ -145,6 +145,6 @@ export class Follow {
   }
 
   get heading(): number {
-    return this.cur.yaw + this.cur.near * 0.62;
+    return this.cur.yaw - this.cur.near * 0.8;
   }
 }

@@ -19,7 +19,7 @@ const DULL: V = lin(0x8d857b);
 const RUST: V = lin(0x7a3b22);
 const IRON: V = lin(0x4a4340);
 const SEA: V = lin(0x63c7a6);
-const JET: V = [1.35, 0.3, 0.04];
+const JET: V = [1.0, 0.2, 0.015];
 export const BURST_TINT: readonly V[] = [lin(0xff5a26), lin(0x5fd0a8), lin(0xffb01e), lin(0xf2e6ff)];
 
 const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone" };
@@ -468,11 +468,11 @@ export class Effects {
       if (a.rig.model.id === "halyard" && a.motion.cur.blade > 0.5) {
         const p = a.point("blade");
         const e = a.point("blade", [0, 0, 10.6]);
-        this.beams.put([p.x, p.y, p.z], [e.x, e.y, e.z], 0.36, c, 1, 1);
+        this.beams.put([p.x, p.y, p.z], [e.x, e.y, e.z], 0.58, c, 1, 1);
       }
       if (a.blade.length > 2) {
         const rows = a.blade.slice().sort((x, y) => y.age - x.age);
-        this.arcs.sheet(rows, [c[0] * 1.25, c[1] * 1.25, c[2] * 1.25], [2.8, 2.5, 2.0], (k) => Math.min(1, k * 1.5));
+        this.arcs.sheet(rows, [c[0] * 1.3, c[1] * 1.3, c[2] * 1.3], [3.2, 2.9, 2.3], (k) => Math.min(1, k * 1.9));
       }
       if (f.act?.barrier && f.af >= f.act.barrier.from && f.af <= f.act.barrier.to) {
         const s = Math.sin(a.yaw);

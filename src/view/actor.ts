@@ -2,6 +2,7 @@ import { Vector3 } from "three/webgpu";
 import { mechOf } from "../mech/index.ts";
 import { ST, type Fighter, type World, spec } from "../sim/state.ts";
 import { Motion } from "./motion.ts";
+import { ACTS, ARCS, type Arc, MOVES } from "./pose.ts";
 import { type MechRig, createRig } from "./rig.ts";
 
 const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
@@ -56,16 +57,67 @@ export class Actor {
     const u = this.rig.uniforms;
     u.damage.value += ((1 - f.hp / f.hpMax) * 0.9 - u.damage.value) * 0.08;
     u.burst.value += ((f.burstLeft > 0 ? 1 : 0) - u.burst.value) * 0.14;
-    for (const r of this.blade) r.age++;
-    this.blade = this.blade.filter((r) => r.age < 12);
+    if (f.stop <= 0) for (const r of this.blade) r.age++;
+    this.blade = this.blade.filter((r) => r.age < 10);
     if (this.striking(f)) {
-      for (const a of [0.5, 1]) {
+      const arc = this.arc(f);
+      if (arc) this.sweep(...arc);
+      else for (const a of [0.5, 1]) {
         this.place(w, f, a);
         const m = this.rig.model.muzzles;
-        const tip = m["blade"] ? this.point("blade", m["blade"].bone === "blade" && this.rig.model.id === "halyard" ? [0, 0, 11] : [0, 0, 0]) : this.point(this.limb(f), [0, 0, 0.6]);
+        const tip = m["blade"] ? this.point("blade", this.rig.model.id === "halyard" ? [0, 0, 11] : [0, 0, 0]) : this.point(this.limb(f), [0, 0, 0.6]);
         const root = m["bladeRoot"] ? this.point("bladeRoot") : m["blade"] ? this.point("blade", [0, 0, 1.6]) : this.point(this.limb(f), [0, 0, -1.4]);
         this.blade.push({ a: [root.x, root.y, root.z], b: [tip.x, tip.y, tip.z], age: a === 1 ? 0 : 0.5 });
       }
+    }
+  }
+
+  private arc(f: Fighter): [Arc, number, number] | null {
+    const id = this.rig.model.id;
+    if (id !== "halyard" && id !== "cutwater") return null;
+    if (f.mk) {
+      const list = MOVES[`${id}.${f.mk}`]!;
+      const s = spec(f).melee[f.mk].stages[f.mStage]!;
+      const arc = ARCS[list[Math.min(f.mStage, list.length - 1)]!];
+      const span = s.active + 5;
+      return arc ? [arc, (f.af - 1 - s.start + 3) / span, (f.af - s.start + 3) / span] : null;
+    }
+    const a = f.act;
+    if (!a) return null;
+    if (a.id === "cutwater.super" && f.af < a.start + 60) {
+      const n = Math.floor((f.af - a.start) / 5);
+      const q = (f.af - a.start) - n * 5;
+      return [ARCS[n % 2 ? "slashLR" : "slashRL"]!, q / 5, (q + 1) / 5];
+    }
+    const at = a.id === "cutwater.super" ? a.start + 74 : a.start;
+    const arc = ARCS[ACTS[a.id]?.swing ?? ""];
+    return arc ? [arc, (f.af - at + 3) / 12, (f.af - at + 4) / 12] : null;
+  }
+
+  private sweep(arc: Arc, t0: number, t1: number): void {
+    if (t1 <= 0 || t0 >= 1) return;
+    const big = this.rig.model.id === "cutwater";
+    const outer = big ? 14.5 : 12.5;
+    const inner = big ? 7 : 5.4;
+    const ease = (t: number): number => {
+      const u = Math.min(1, Math.max(0, t));
+      return u * u * (3 - 2 * u);
+    };
+    const steps = 6;
+    for (let i = 1; i <= steps; i++) {
+      const k = i / steps;
+      const g = arc.from + (arc.to - arc.from) * ease(t0 + (t1 - t0) * k);
+      this.at.lerpVectors(this.from, this.to, k);
+      const s = Math.sin(this.yawTo);
+      const c = Math.cos(this.yawTo);
+      const row = (r: number): [number, number, number] => {
+        const fwd = Math.cos(g) * r + 1.5;
+        const side = Math.sin(g) * r;
+        const lx = side * Math.cos(arc.tilt);
+        const ly = -side * Math.sin(arc.tilt);
+        return [this.at.x + s * fwd + c * lx, this.at.y + 9.5 + ly, this.at.z + c * fwd - s * lx];
+      };
+      this.blade.push({ a: row(inner), b: row(outer), age: 1 - k });
     }
   }
 
