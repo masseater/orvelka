@@ -52,7 +52,7 @@ interface Habit {
 const o = (btn: number, slot: number, min: number, max: number, weight: number, when: When = "any", hold = 1): Option => ({ btn, slot, min, max, weight, when, hold });
 
 const HABITS: Record<string, Habit> = {
-  halyard: { range: [78, 128], melee: 0.32, high: 0.3, list: [o(BTN.shot, 0, 24, 172, 5), o(BTN.sub, 2, 30, 130, 2.2), o(BTN.spShot, 4, 60, 190, 2.6, "punish"), o(BTN.shot, 6, 70, 172, 1.8, "punish", 92), o(BTN.spMelee, 5, 14, 60, 0.9, "near"), o(BTN.melee, 7, 60, 400, 1.6, "far", 112)] },
+  halyard: { range: [78, 128], melee: 0.32, high: 0.3, list: [o(BTN.shot, 0, 24, 172, 5), o(BTN.sub, 2, 30, 130, 3.4), o(BTN.spShot, 4, 60, 190, 2.6, "punish"), o(BTN.shot, 6, 70, 172, 1.8, "punish", 92), o(BTN.spMelee, 5, 14, 60, 0.9, "near"), o(BTN.melee, 7, 60, 400, 1.6, "far", 112)] },
   cutwater: { range: [34, 72], melee: 0.95, high: 0.2, list: [o(BTN.shot, 0, 18, 130, 4), o(BTN.sub, 2, 20, 80, 2.4), o(BTN.spShot, 4, 40, 130, 2), o(BTN.spMelee, 5, 34, 105, 2.8), o(BTN.shot, 6, 12, 60, 1.4, "near", 82), o(BTN.melee, 7, 20, 62, 0.8, "punish", 102)] },
   bollard: { range: [118, 172], melee: 0.1, high: 0.12, list: [o(BTN.shot, 0, 24, 205, 5), o(BTN.sub, 2, 60, 205, 2.6), o(BTN.spShot, 4, 70, 180, 1.6), o(BTN.spMelee, 5, 50, 170, 0.8), o(BTN.shot, 6, 80, 230, 2.4, "punish", 112)] },
   kedge: { range: [92, 148], melee: 0.16, high: 0.3, list: [o(BTN.shot, 0, 24, 160, 5), o(BTN.sub, 2, 20, 120, 2), o(BTN.shot, 6, 60, 170, 1.8, "any", 102), o(BTN.spMelee, 5, 0, 400, 0.5)] },
@@ -369,7 +369,7 @@ export class Cpu {
         this.chargeFor = 0;
         return this.pad();
       }
-      this.wait = Math.round((punish || early ? 20 : 95) + this.r() * 80 * (1.3 - L.aggression) + L.noise * 50);
+      this.wait = Math.round((punish || early ? 24 : 120) + this.r() * 80 * (1.3 - L.aggression) + L.noise * 50);
       return this.pad(q.btn);
     }
     return undefined;
