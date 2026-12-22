@@ -1,5 +1,5 @@
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, NormalBlending, type Node, DoubleSide, Vector3,
+  BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, NormalBlending, type Node, DoubleSide, Vector3,
 } from "three/webgpu";
 import {
   abs, atan, attribute, cameraPosition, cameraWorldMatrix, clamp, cos, cross, dot, float, floor, length, max as larger, mix, mrt, mx_noise_float, normalize, positionGeometry, pow, select, sin, smoothstep, time, uniform, uv, varying, vec3, vec4, vertexStage,
@@ -69,7 +69,7 @@ export class Sprites {
     ["iA", "iB", "iC", "iD"].forEach((n, i) => g.setAttribute(n, this.attrs[i]!));
     g.instanceCount = 0;
     this.geometry = g;
-    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, blending: additive ? AdditiveBlending : NormalBlending });
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, blending: NormalBlending });
     const A = attribute("iA", "vec4") as unknown as Node<"vec4">;
     const B = attribute("iB", "vec4") as unknown as Node<"vec4">;
     const C = attribute("iC", "vec4") as unknown as Node<"vec4">;
@@ -301,7 +301,7 @@ export class Jets {
     ["iA", "iB", "iC"].forEach((n, i) => g.setAttribute(n, this.attrs[i]!));
     g.instanceCount = 0;
     this.geometry = g;
-    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: DoubleSide, blending: AdditiveBlending });
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false, side: DoubleSide, blending: NormalBlending });
     const A = attribute("iA", "vec4") as unknown as Node<"vec4">;
     const B = attribute("iB", "vec4") as unknown as Node<"vec4">;
     const C = attribute("iC", "vec4") as unknown as Node<"vec4">;
@@ -322,7 +322,7 @@ export class Jets {
     const rings2 = smoothstep(0.35, 0.9, sin(vt.mul(17).sub(0.6)).mul(0.5).add(0.5)).mul(smoothstep(0.75, 0.1, vt));
     const core = power(face, 2.2).mul(float(1).sub(vt));
     m.colorNode = mix(tint, vec3(1, 0.93, 0.8), clamp(core.add(rings2.mul(0.5)), 0, 1)).mul(core.mul(3.4).add(rings2.mul(1.1)).add(0.5));
-    m.opacityNode = power(float(1).sub(vt), 1.3).mul(smoothstep(0, 0.5, face));
+    m.opacityNode = power(float(1).sub(vt), 0.8).mul(smoothstep(0.05, 0.55, face)).mul(0.92);
     m.mrtNode = silent();
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;
@@ -383,7 +383,7 @@ export class Ribbons {
     this.index = new BufferAttribute(this.idx, 1);
     this.index.setUsage(DynamicDrawUsage);
     g.setIndex(this.index);
-    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, blending: additive ? AdditiveBlending : NormalBlending });
+    const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false, blending: NormalBlending });
     const A = attribute("rA", "vec4") as unknown as Node<"vec4">;
     const B = attribute("rB", "vec4") as unknown as Node<"vec4">;
     const eye = cameraPosition.sub(A.xyz);
@@ -437,7 +437,7 @@ export class Ribbons {
       const k = alpha(t);
       const m = 0.62;
       const q = this.vert(r.a[0], r.a[1], r.a[2], 0, 0, 1, 0, 0, color, 0);
-      this.vert(r.a[0] + (r.b[0] - r.a[0]) * m, r.a[1] + (r.b[1] - r.a[1]) * m, r.a[2] + (r.b[2] - r.a[2]) * m, 0, 0, 1, 0, 0, color, k * 0.5);
+      this.vert(r.a[0] + (r.b[0] - r.a[0]) * m, r.a[1] + (r.b[1] - r.a[1]) * m, r.a[2] + (r.b[2] - r.a[2]) * m, 0, 0, 1, 0, 0, color, k * 0.85);
       this.vert(r.b[0], r.b[1], r.b[2], 0, 0, 1, 0, 0, tip, k);
       if (i) {
         this.quad(q - 3, q - 2, q, q + 1);

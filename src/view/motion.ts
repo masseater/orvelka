@@ -117,22 +117,24 @@ export class Motion {
         break;
       }
       case ST.dash: {
-        const burst = clamp(1 - f.sf / 14, 0, 1);
+        const burst = clamp(1 - (f.sf - 4) / 12, 0, 1);
+        const gather = f.sf < 4;
         const gait = s.hover && f.grounded;
-        const lean = gait ? 0.3 : 0.98 + burst * 0.22;
-        air({
-          pitch: lean, yaw: 0, Lz: -1.6 - burst, Rz: -2.9 - burst, Ly: 1.2, Ry: 2.4, Lp: 1.0, Rp: 1.2, waistX: -0.1, chestX: -0.16, headX: -lean * 0.75,
-        });
+        const sway = Math.sin(f.sf * 0.16) * 0.06;
+        const lean = gait ? 0.3 + burst * 0.2 : gather ? 0.42 : 1.08 + burst * 0.24;
+        air(gather
+          ? { pitch: lean, py: -0.6, Lz: 1.6, Rz: -0.6, Ly: 3.1, Ry: 3.6, Lp: 0.3, Rp: 0.9, waistX: 0.2, chestX: 0.3, headX: -0.5 }
+          : { pitch: lean, yaw: sway, Lz: -2.4 - burst * 3.2, Rz: -5.6 - burst * 0.8, Ly: 4.7 - burst * 0.6, Ry: 3.6 + burst * 0.4, Lx: st + 0.5, Rx: st + 0.3, Lp: 1.0, Rp: 1.5, waistX: -0.12, chestX: -0.2, chestZ: sway, headX: -lean * 0.78 });
         if (gait) put({ Lz: 1.6, Rz: -1.8, Ly: 0.1, Ry: 0.1, Lp: 0, Rp: 0, py: -1.4 });
         p.rx += 0.42;
         p.lx += 0.55;
         p.lz += 0.18;
         p.roll = clamp(-wrap(Math.atan2(f.dirX, f.dirZ) - f.yaw) * 0.6, -0.5, 0.5);
         p.sail = 0.12 + burst * 0.3;
-        p.sailBack = 0.35 + burst * 0.3;
+        p.sailBack = 0.5 + burst * 0.35;
         p.heat = 1;
-        omega = f.sf < 8 ? 30 : 13;
-        upper = f.sf < 8 ? 24 : 13;
+        omega = f.sf < 10 ? 38 : 12;
+        upper = f.sf < 10 ? 30 : 12;
         break;
       }
       case ST.dashEnd:
@@ -171,17 +173,26 @@ export class Motion {
         break;
       case ST.land: {
         const long = f.sd > 30 ? 1 : 0;
-        const hold = f.sd * (long ? 0.62 : 0.5);
+        const hold = f.sd * (long ? 0.7 : 0.55);
         const down = f.sf < hold ? 1 : 1 - ease((f.sf - hold) / Math.max(1, f.sd - hold));
-        const deep = mix(2.0, 3.2, clamp((f.sd - 18) / 22, 0, 1));
-        put({ py: mix(-0.45, -deep, down), Lz: 1.5, Rz: -1.7, Lx: st + 0.5, Rx: st + 0.5, Rp: 0.45 * down, chestX: 0.42 * down + 0.02, waistX: 0.24 * down, headX: -0.5 * down });
-        p.lz += 0.45 * down;
-        p.lx -= 0.3 * down;
-        p.rz += 0.24 * down;
+        const deep = mix(2.9, 4.1, clamp((f.sd - 18) / 22, 0, 1));
+        const late = f.sf < 4 ? 0.25 : 1;
+        put({ py: mix(-0.45, -deep, down), Lz: 1.7, Rz: -2.0, Lx: st + 0.6, Rx: st + 0.6, Rp: 0.6 * down, chestX: 0.62 * down * late + 0.02, waistX: 0.32 * down * late, headX: -0.62 * down * late });
+        if (long) {
+          put({ Lz: 2.4, Rz: -2.7, Rp: 1.05 * down, chestY: 0.3 * down, chestZ: 0.14 * down, lx: -0.75 * down, lz: 0.35, le: -0.25, lg: -0.2 });
+          p.rx += 0.5 * down;
+          p.rz += 0.35 * down;
+        }
+        this.cur.heat = Math.min(this.cur.heat, 0.05);
+        if (!long) {
+          p.lz += 0.55 * down;
+          p.lx -= 0.3 * down;
+          p.rz += 0.3 * down;
+        }
         p.sail = 0.25 * down;
         p.sailUp = 0.45 * down;
-        omega = f.sf < 7 ? 38 : 16;
-        upper = 20;
+        omega = f.sf < 7 ? 46 : 15;
+        upper = f.sf < 10 ? 26 : 14;
         break;
       }
       case ST.guard:
@@ -291,7 +302,7 @@ export class Motion {
       if (f.mPhase === 0) {
         p.pitch = 0.78;
         p.headX = -0.6;
-        put({ Lz: -1.4, Rz: -2.6, Ly: 0.9, Ry: 1.9, Lp: 0.9, Rp: 1.1, py: 0 });
+        put({ Lz: -1.6, Rz: -5.0, Ly: 3.8, Ry: 3.0, Lp: 0.9, Rp: 1.4, py: 0 });
         p.heat = 1;
         p.sailBack = 0.5;
       }

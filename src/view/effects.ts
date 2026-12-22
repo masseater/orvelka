@@ -19,7 +19,7 @@ const DULL: V = lin(0x8d857b);
 const RUST: V = lin(0x7a3b22);
 const IRON: V = lin(0x4a4340);
 const SEA: V = lin(0x63c7a6);
-const JET: V = lin(0xff8a3a);
+const JET: V = [1.35, 0.3, 0.04];
 export const BURST_TINT: readonly V[] = [lin(0xff5a26), lin(0x5fd0a8), lin(0xffb01e), lin(0xf2e6ff)];
 
 const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone" };
@@ -60,7 +60,7 @@ export class Effects {
   readonly beams = new Beams(220);
   readonly jets = new Jets(160);
   readonly lines = new Ribbons(9000, false);
-  readonly arcs = new Ribbons(5000, true);
+  readonly arcs = new Ribbons(6000, true);
   shakes: Shake[] = [];
   private tracks = new Map<number, Track>();
   private solids: Record<string, InstancedMesh> = {};
@@ -177,8 +177,8 @@ export class Effects {
         const c = by ? TEAM[by.team]! : TEAM[1]!;
         const melee = e.s.includes(".") && /\.(n|f|s|b|d|cm|spmelee)$/.test(e.s) && !e.s.startsWith("kedge.spmelee");
         const k = Math.min(1.5, Math.max(0.5, e.v / 75));
-        this.glow.add(SPRITE.flash, { at, size: 4.6 * k, color: [3.6, 3.1, 2.3], life: 6 });
-        this.glow.add(SPRITE.ring, { at, size: 1.6, grow: 1.25 * k, color: [c[0] * 1.8, c[1] * 1.8, c[2] * 1.8], life: 11, spin: 0 });
+        this.glow.add(SPRITE.flash, { at, size: 3.1 * k, color: [3.6, 3.1, 2.3], life: 5 });
+        this.glow.add(SPRITE.ring, { at, size: 1.4, grow: 0.95 * k, color: [c[0] * 1.8, c[1] * 1.8, c[2] * 1.8], life: 11, spin: 0 });
         this.burstOut(at, Math.round((melee ? 20 : 12) * k), melee ? 2.3 : 1.6, [2.8, 1.7, 0.8], 0.17, 16, 2.6);
         this.flakes(at, Math.round(5 * k), 0.62, f ? groundAt(w.stage, f.x, f.z, f.y + 3) : -999);
         this.puff(at, Math.round(2 * k), 0.16, 1.6 * k, [0.36, 0.3, 0.27], 0.42, 24, -999, 0.08);
@@ -247,11 +247,12 @@ export class Effects {
         break;
       case "land":
         if (f) {
-          const hard = e.v ? 1.5 : 1;
-          this.puff([f.x, f.y, f.z], Math.round(13 * hard), 0.95 * hard, 2.2 * hard, this.dust, 0.55, 36 * hard, f.y, 0.05);
+          const hard = e.v ? 1.6 : 1.1;
+          this.puff([f.x, f.y, f.z], Math.round(16 * hard), 1.5 * hard, 1.8 * hard, this.dust, 0.72, 34 * hard, f.y, 0.03);
+          this.flakes([f.x, f.y + 0.4, f.z], Math.round(6 * hard), 0.45, f.y);
           this.smoke.add(SPRITE.ground, { at: [f.x, f.y + 0.3, f.z], size: 3, grow: 1.1 * hard, color: PALE, alpha: 0.55, life: 16, spin: 0 });
           if (e.v) this.flakes([f.x, f.y + 0.6, f.z], 8, 0.5, f.y);
-          this.shakes.push({ x: f.x, y: f.y, z: f.z, power: 0.42 * hard, slot: e.a });
+          this.shakes.push({ x: f.x, y: f.y, z: f.z, power: 0.62 * hard, slot: e.a });
         }
         break;
       case "down":
@@ -346,7 +347,18 @@ export class Effects {
       const side = (m.side === "L" ? 1 : -1) * 2.2;
       this.puff([f.x + Math.cos(f.yaw) * side, f.y, f.z - Math.sin(f.yaw) * side], 2, 0.18, 1.1, this.dust, 0.34, 20, f.y);
     }
-    if ((f.st === ST.dash || f.st === ST.rise) && f.y - g < 14 && w.frame % 3 === 0) {
+    if (f.st === ST.dash && f.sf > 3 && w.frame % 2 === 0) {
+      const v: V = [f.vx, 0, f.vz];
+      for (let i = 0; i < (f.sf < 16 ? 3 : 1); i++) {
+        const o = this.r(7);
+        this.glow.add(SPRITE.streak, { at: [f.x + f.dirZ * o + f.dirX * 4, f.y + this.r(17, 0), f.z - f.dirX * o + f.dirZ * 4], vel: [-v[0] * 0.12, 0, -v[2] * 0.12], size: 0.09, color: [1.5, 1.42, 1.25], alpha: 0.6, life: 13, drag: 0.98, stretch: 26 });
+      }
+      if (f.y - g < 16) {
+        const k = 1 - (f.y - g) / 16;
+        for (const s of [-1, 1]) this.puff([f.x + f.dirZ * s * 2.4, g, f.z - f.dirX * s * 2.4], 1, 0.4, 1.4 + 1.5 * k, this.dust, 0.5 * k + 0.08, 40, g, 0.07);
+      }
+    }
+    if (f.st === ST.rise && f.y - g < 14 && w.frame % 3 === 0) {
       const k = 1 - (f.y - g) / 14;
       this.puff([f.x + this.r(2), g, f.z + this.r(2)], 2, 0.5, 1.8 * k + 0.4, this.dust, 0.36 * k, 26, g, 0.05);
     }
@@ -381,7 +393,7 @@ export class Effects {
       const r = s.spec.radius;
       if (t.look === "beam" || t.look === "lance" || t.look === "tracer") {
         const L = t.look === "lance" ? 17 : t.look === "tracer" ? 5.5 : 9.5;
-        const R = t.look === "lance" ? r * 0.72 : t.look === "tracer" ? 0.26 : 0.62;
+        const R = t.look === "lance" ? r * 0.72 : t.look === "tracer" ? 0.34 : 0.85;
         const born = Math.min(L, s.age * s.spec.speed);
         this.beams.put([p.x - t.dir.x * born, p.y - t.dir.y * born, p.z - t.dir.z * born], [p.x + t.dir.x * 1.5, p.y + t.dir.y * 1.5, p.z + t.dir.z * 1.5], R, c, 0);
         continue;
@@ -398,7 +410,7 @@ export class Effects {
       const mesh = this.solids[name]!;
       if (i >= LIMIT[name]!) continue;
       counts[name] = i + 1;
-      let scale = 1;
+      let scale = t.look === "fin" ? 1.7 : t.look === "hook" ? 1.6 : t.look === "shell" ? 1.35 : t.look === "missile" ? 1.25 : 1;
       if (t.look === "wall") {
         const up = Math.min(1, s.age / 12);
         const out = Math.min(1, (s.spec.life - s.age) / 14);
@@ -426,7 +438,8 @@ export class Effects {
             const h = o.point("palm");
             const chain = [];
             for (let k = 0; k <= 14; k++) chain.push({ x: h.x + (p.x - h.x) * (k / 14), y: h.y + (p.y - h.y) * (k / 14) - Math.sin((k / 14) * Math.PI) * 0.8 + (k % 2) * 0.18, z: h.z + (p.z - h.z) * (k / 14) });
-            this.lines.trail(chain, () => 0.26, IRON, () => 1);
+            this.lines.trail(chain, () => 0.62, [0.1, 0.07, 0.09], () => 1);
+            this.lines.trail(chain, (u) => (Math.floor(u * 28) % 2 ? 0.42 : 0.2), [1.1, 0.95, 0.7], () => 1);
           }
         }
       }
@@ -449,7 +462,7 @@ export class Effects {
         const b = a.rig.bones[z.bone]!;
         const at = b.localToWorld(new Vector3(...z.at));
         n.set(...z.dir).normalize().transformDirection(b.matrixWorld);
-        const len = z.r * (4 + 15 * k) * (f.st === ST.dash ? 1.35 : 1);
+        const len = z.r * (4 + 15 * k) * (f.st === ST.dash ? (f.sf < 4 ? 0.5 : f.sf < 13 ? 2.5 : 1.45) : 1);
         this.jets.put(at, n, z.r * 0.92, len, f.burstLeft > 0 ? BURST_TINT[f.burstType]! : JET, i + a.slot * 7);
       });
       if (a.rig.model.id === "halyard" && a.motion.cur.blade > 0.5) {
@@ -459,7 +472,7 @@ export class Effects {
       }
       if (a.blade.length > 2) {
         const rows = a.blade.slice().sort((x, y) => y.age - x.age);
-        this.arcs.sheet(rows, [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8], [2.2, 1.9, 1.5], (k) => k ** 1.6 * 0.95);
+        this.arcs.sheet(rows, [c[0] * 1.25, c[1] * 1.25, c[2] * 1.25], [2.8, 2.5, 2.0], (k) => Math.min(1, k * 1.5));
       }
       if (f.act?.barrier && f.af >= f.act.barrier.from && f.af <= f.act.barrier.to) {
         const s = Math.sin(a.yaw);

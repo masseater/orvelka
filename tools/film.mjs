@@ -27,6 +27,6 @@ for (let i = 0; i < +count; i++) {
     const m = window.orvelka.match;
     return { frame: m.world.frame, words: m.words?.length, f: m.world.fighters.map((f) => ({ slot: f.slot, st: f.st, mk: f.mk, hp: f.hp, boost: Math.round(f.boost), x: Math.round(f.x), y: Math.round(f.y), z: Math.round(f.z), ex: Math.round(f.ex) })) };
   }));
+  writeFileSync(`${out}/log.json`, JSON.stringify(log));
 }
-writeFileSync(`${out}/log.json`, JSON.stringify(log));
 await browser.close();

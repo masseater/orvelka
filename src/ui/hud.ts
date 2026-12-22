@@ -71,6 +71,7 @@ export class Hud {
   private hpGhost = 0;
   private hurt = 0;
   private lockAge = 0;
+  private ring = { x: 0, y: 0 };
   private lastTarget = -1;
   private frames = 0;
   private gaugeGhost: [number, number] = [6000, 6000];
@@ -285,18 +286,18 @@ export class Hud {
     const list = actionsOf(spec(me));
     const alt = me.mode === 1 && spec(me).id === "kedge";
     const rows = [alt ? 1 : 0, alt ? 3 : 2, 4, 5, 6, 7].filter((i) => list[i]).reverse();
-    const rw = 268;
-    const rh = 41;
+    const rw = 292;
+    const rh = 46;
     const x = vw - rw - 34;
     let y = vh - 30 - rows.length * (rh + 5);
     for (const i of rows) {
       const a = list[i]!;
       const has = !a.ammo || me.ammo[i]! >= (a.ammo.use ?? 1);
       this.plate(x, y, rw, rh, alpha(INK, has ? 0.78 : 0.6), 0.12);
-      this.text(SLOT_LABEL[i]!, x + 12, y + 27, 15, has ? GOLD : alpha(SALT, 0.45), "left", 700, i > 5 ? BODY : "Orvelka");
-      this.text(a.label, x + 62, y + 26, 16, has ? SALT : alpha(SALT, 0.45), "left", 700, BODY);
+      this.text(SLOT_LABEL[i]!, x + 12, y + 31, 19, has ? GOLD : alpha(SALT, 0.45), "left", 700, i > 5 ? BODY : "Orvelka");
+      this.text(a.label, x + 78, y + 30, 18, has ? SALT : alpha(SALT, 0.45), "left", 700, BODY);
       if (a.ammo) {
-        this.text(String(me.ammo[i]), x + rw - 8, y + 31, 32, has ? SALT : ROSE, "right");
+        this.text(String(me.ammo[i]), x + rw - 8, y + 36, 38, has ? SALT : ROSE, "right");
         const load = me.ammo[i]! >= a.ammo.max ? 1 : me.reload[i]! / a.ammo.reload;
         g.fillStyle = alpha(SALT, 0.16);
         g.fillRect(x + 4, y + rh - 5, rw - 8, 4);
@@ -315,7 +316,7 @@ export class Hud {
 
   private boost(me: Fighter, vw: number, vh: number): void {
     const g = this.g;
-    const x = vw / 2 + Math.min(210, vw * 0.17);
+    const x = vw / 2 + Math.min(170, vw * 0.14);
     const y0 = vh * 0.6;
     const h = vh * 0.28;
     const k = me.boost / SYSTEM.boostMax;
@@ -370,18 +371,19 @@ export class Hud {
     const g = this.g;
     g.save();
     g.translate(x, y);
-    for (const [w, col] of [[8, alpha(INK, 0.7)], [4, color]] as const) {
+    for (const [w, col] of [[7, alpha(INK, 0.6)], [3.2, color]] as const) {
       g.lineWidth = w;
       g.strokeStyle = col;
       for (let i = 0; i < 2; i++) {
         g.save();
         g.rotate(spin + i * Math.PI);
         g.beginPath();
-        g.arc(0, 0, r, red ? -1.28 : -0.95, red ? 1.28 : 0.95);
+        g.arc(0, 0, r, red ? -0.98 : -0.7, red ? 0.98 : 0.7);
         g.stroke();
         g.beginPath();
-        g.moveTo(r * Math.cos(1.28) * (red ? 1 : 1.9), r * 0.955 * (red ? 1 : 0.85));
-        g.lineTo(r * Math.cos(1.28) * (red ? 1 : 1.9), r * (red ? 1.22 : 1.1));
+        const e = red ? 0.98 : 0.7;
+        g.moveTo(r * Math.cos(e), r * Math.sin(e));
+        g.lineTo(r * Math.cos(e) * 0.86, r * Math.sin(e) * 1.16);
         g.stroke();
         g.restore();
       }
@@ -405,16 +407,17 @@ export class Hud {
         const m = spot(f, SYSTEM.body.center);
         if (!m.front) continue;
         const l = lockState(w, me);
-        const d = l.dist;
-        const r = Math.min(120, Math.max(30, 3400 / Math.max(20, d))) * (1 + Math.max(0, 1 - this.lockAge / 9) * 0.9);
+        const tall = Math.abs(spot(f, 0).y - spot(f, 17).y);
+        const r = Math.min(vh * 0.2, Math.max(34, tall * 0.82)) * (1 + Math.max(0, 1 - this.lockAge / 9) * 0.9);
         const down = f.yellow > 0;
         this.shackle(m.x, m.y, r, l.red, down ? GOLD : l.red ? ROSE : SEA, l.red ? 0 : Math.PI / 2);
         g.strokeStyle = alpha(INK, 0.85);
         g.lineWidth = 6;
         g.font = "700 30px Orvelka";
-        g.textAlign = "center";
-        g.strokeText(String(f.hp), m.x, m.y + r + 40);
-        this.text(String(f.hp), m.x, m.y + r + 40, 30, down ? GOLD : SALT, "center");
+        g.textAlign = "left";
+        this.ring = { x: m.x + r + 16, y: m.y - r * 0.5 };
+        g.strokeText(String(f.hp), m.x + r + 14, m.y + 11);
+        this.text(String(f.hp), m.x + r + 14, m.y + 11, 30, down ? GOLD : SALT, "left");
         if (down) this.text("ムテキ", m.x, m.y - r - 12, 17, GOLD, "center");
         continue;
       }
@@ -566,8 +569,8 @@ export class Hud {
     if (c.age > 95 || c.hits === 0) return;
     const g = this.g;
     g.globalAlpha = Math.min(1, (95 - c.age) / 18);
-    const x = vw * 0.735;
-    const y = vh * 0.36;
+    const x = Math.min(vw - 230, Math.max(40, this.ring.x + 20));
+    const y = Math.min(vh * 0.7, Math.max(170, this.ring.y - 14));
     const pop = Math.max(0, 1 - c.age / 7) * 10;
     this.plate(x - 6, y - 44, 196, 62, alpha(INK, 0.78), 0.12);
     this.text(String(c.dmg), x + 10, y + 5, 50 + pop, SALT);

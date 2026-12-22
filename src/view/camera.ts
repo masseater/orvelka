@@ -14,13 +14,20 @@ interface State {
   reach: number;
   fov: number;
   lift: number;
-  side: number;
   near: number;
+  far: number;
+  mx: number;
+  my: number;
+  mz: number;
+  vx: number;
+  vz: number;
+  wx: number;
+  wz: number;
 }
 
 export class Follow {
   readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.6, 5200);
-  private cur: State = { yaw: 0, pitch: 0, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, side: 0, near: 0 };
+  private cur: State = { yaw: 0, pitch: 0, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, near: 0, far: 0, mx: 0, my: 0, mz: 0, vx: 0, vz: 0, wx: 0, wz: 0 };
   private prev: State = { ...this.cur };
   private trauma = 0;
   private clock = 0;
@@ -36,14 +43,18 @@ export class Follow {
     let yaw = f.yaw;
     let pitch = 0;
     let near = 0;
+    let far = 0;
+    let mid = [0, 0, 0];
     if (t) {
       const dx = t.x - f.x;
       const dz = t.z - f.z;
       const d = Math.hypot(dx, dz);
       if (d > 3) yaw = Math.atan2(dx, dz);
       else yaw = c.yaw;
-      pitch = clamp(Math.atan2(t.y - f.y, Math.max(26, d)), -0.62, 0.72);
+      pitch = clamp(Math.atan2(t.y - f.y, Math.max(26, d)), -0.6, 0.34);
       near = clamp((44 - d) / 22, 0, 1) * (Math.abs(t.y - f.y) < 40 ? 1 : 0);
+      far = clamp((d - 95) / 130, 0, 1);
+      if (near > 0) mid = [dx * 0.5, (t.y - f.y) * 0.5, dz * 0.5];
     }
     if (!this.ready) {
       c.yaw = yaw;
@@ -56,11 +67,16 @@ export class Follow {
     c.pitch += (pitch - c.pitch) * CAMERA.tilt;
     const rush = f.st === ST.dash || (f.mk !== "" && f.mPhase === 0) ? 1 : 0;
     const strike = f.mk !== "" && f.mPhase === 1 ? 1 : 0;
-    c.fov += (CAMERA.fov + rush * 4.5 - strike * 2 - c.fov) * (rush ? 0.2 : 0.09);
-    c.lift += ((f.st === ST.land ? -1.1 : 0) + clamp(-f.vy * 0.5, -0.9, 0.9) - c.lift) * 0.2;
+    c.fov += (CAMERA.fov - c.far * 14 + (f.st === ST.dash && f.sf < 16 ? 7 : rush * 3.5) - strike * 2 - c.fov) * (rush ? 0.2 : 0.09);
+    c.lift += ((f.st === ST.land && f.sf < 8 ? -3.2 : 0) + clamp(-f.vy * 0.5, -0.9, 0.9) - c.lift) * 0.3;
     const brawl = near * (f.mk !== "" || t?.mk ? 1 : 0.4);
     c.near += (brawl - c.near) * (brawl > c.near ? 0.1 : 0.045);
-    c.side = c.near * 34;
+    for (const [k, v] of [["mx", mid[0]!], ["my", mid[1]!], ["mz", mid[2]!]] as const) c[k] += (v - c[k]) * 0.16;
+    c.far += (far - c.far) * 0.05;
+    c.vx = f.vx;
+    c.vz = f.vz;
+    c.wx += (f.vx - c.wx) * 0.09;
+    c.wz += (f.vz - c.wz) * 0.09;
     const reach = this.clear(stage, f.x, f.y + 13, f.z, c);
     c.reach += (reach - c.reach) * (reach < c.reach ? 0.45 : 0.06);
     for (const s of shakes) {
@@ -89,23 +105,30 @@ export class Follow {
     const a = this.prev;
     const b = this.cur;
     const m = (k: keyof State): number => a[k] + (b[k] - a[k]) * alpha;
+    const near = m("near");
     const yaw = a.yaw + wrap(b.yaw - a.yaw) * alpha;
+    const orbit = yaw + near * 0.62;
     const pitch = m("pitch");
     const reach = m("reach");
-    const s = Math.sin(yaw);
-    const c = Math.cos(yaw);
+    const s = Math.sin(orbit);
+    const c = Math.cos(orbit);
     const cam = this.camera;
     const tight = 1 - (CAMERA.distance - reach) / 60;
     const wide = clamp(1.5 / aspect, 0.9, 1.35);
-    const R = reach * wide * (1 - m("near") * 0.34);
+    const R = reach * wide * (1 - near * 0.3) * (1 + m("far") * 0.16);
     const ph = pitch * 0.72;
-    const side = m("side");
-    cam.position.set(at.x - s * Math.cos(ph) * R - c * side, at.y + CAMERA.height * tight * (1 - m("near") * 0.3) - Math.sin(ph) * R + m("lift"), at.z - c * Math.cos(ph) * R + s * side);
+    const slip = 2.4;
+    const lx = clamp((m("wx") - m("vx")) * slip, -7, 7);
+    const lz = clamp((m("wz") - m("vz")) * slip, -7, 7);
+    const ox = m("mx") * near;
+    const oy = m("my") * near;
+    const oz = m("mz") * near;
+    cam.position.set(at.x + ox + lx - s * Math.cos(ph) * R, at.y + oy + CAMERA.height * tight * (1 - near * 0.3) - Math.sin(ph) * R + m("lift"), at.z + oz + lz - c * Math.cos(ph) * R);
     const floor = surfaceAt(stage, cam.position.x, cam.position.z);
     const lowest = floor > at.y + 9 ? -999 : floor + 3;
     if (cam.position.y < lowest) cam.position.y = lowest;
-    const ahead = 74 - m("near") * 60;
-    this.look.set(at.x + s * Math.cos(pitch) * ahead, at.y + 11.5 + Math.sin(pitch) * ahead, at.z + c * Math.cos(pitch) * ahead);
+    const ahead = 74 - near * 68;
+    this.look.set(at.x + ox + lx + s * Math.cos(pitch) * ahead, at.y + oy + 11.5 + Math.sin(pitch) * ahead, at.z + oz + lz + c * Math.cos(pitch) * ahead);
     const t = this.trauma ** 1.6 * this.shake;
     const n = this.clock + alpha;
     cam.position.addScaledVector(this.push, this.shake);
@@ -122,6 +145,6 @@ export class Follow {
   }
 
   get heading(): number {
-    return this.cur.yaw;
+    return this.cur.yaw + this.cur.near * 0.62;
   }
 }

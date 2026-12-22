@@ -41,7 +41,7 @@ export class Actor {
 
   hit(x: number, z: number, k: number): void {
     this.jolt.set(x, 0, z).multiplyScalar(k);
-    this.flash = Math.min(1, 0.35 + k * 0.4);
+    this.flash = 1;
   }
 
   tick(w: World, f: Fighter): void {
@@ -52,12 +52,12 @@ export class Actor {
     this.yawTo = this.yawFrom + wrap(f.yaw - this.yawFrom);
     this.motion.tick(w, f);
     this.jolt.multiplyScalar(-0.62);
-    this.flash *= 0.72;
+    this.flash *= f.stop > 0 ? 0.55 : 0.4;
     const u = this.rig.uniforms;
     u.damage.value += ((1 - f.hp / f.hpMax) * 0.9 - u.damage.value) * 0.08;
     u.burst.value += ((f.burstLeft > 0 ? 1 : 0) - u.burst.value) * 0.14;
     for (const r of this.blade) r.age++;
-    this.blade = this.blade.filter((r) => r.age < 9);
+    this.blade = this.blade.filter((r) => r.age < 12);
     if (this.striking(f)) {
       for (const a of [0.5, 1]) {
         this.place(w, f, a);
