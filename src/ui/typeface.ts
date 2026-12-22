@@ -1,0 +1,131 @@
+import { glyphs } from "./strokes.ts";
+
+const EM = 1000;
+const UNIT = 86;
+
+function outline(line: readonly [number, number][], half: number): [number, number][] {
+  const pts = line.filter((p, i) => i === 0 || Math.hypot(p[0] - line[i - 1]![0], p[1] - line[i - 1]![1]) > 0.01);
+  const closed = pts.length > 3 && Math.hypot(pts[0]![0] - pts.at(-1)![0], pts[0]![1] - pts.at(-1)![1]) < 0.01;
+  const left: [number, number][] = [];
+  const right: [number, number][] = [];
+  const dir = (a: readonly [number, number], b: readonly [number, number]): [number, number] => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+  };
+  pts.forEach((p, i) => {
+    const prev = i ? dir(pts[i - 1]!, p) : closed ? dir(pts.at(-2)!, p) : null;
+    const next = i + 1 < pts.length ? dir(p, pts[i + 1]!) : closed ? dir(p, pts[1]!) : null;
+    const a = prev ?? next!;
+    const b = next ?? prev!;
+    const nx = -(a[1] + b[1]);
+    const ny = a[0] + b[0];
+    const l = Math.hypot(nx, ny) || 1;
+    const c = Math.max(0.42, (nx / l) * -a[1] + (ny / l) * a[0]);
+    const k = half / c;
+    left.push([p[0] + (nx / l) * k, p[1] + (ny / l) * k]);
+    right.push([p[0] - (nx / l) * k, p[1] - (ny / l) * k]);
+  });
+  return [...left, ...right.reverse()];
+}
+
+class Bytes {
+  data: number[] = [];
+  u8(v: number): this { this.data.push(v & 255); return this; }
+  u16(v: number): this { return this.u8(v >> 8).u8(v); }
+  u32(v: number): this { return this.u16(v >>> 16).u16(v & 65535); }
+  tag(s: string): this { for (const c of s) this.u8(c.charCodeAt(0)); return this; }
+  pad(): this { while (this.data.length % 4) this.u8(0); return this; }
+}
+
+export function buildFont(weight: number): ArrayBuffer {
+  const half = weight / 2 / UNIT;
+  const side = weight * 0.7;
+  const list = glyphs().sort((a, b) => a.code - b.code);
+  const lower = list.filter((g) => g.code >= 65 && g.code <= 90).map((g) => ({ ...g, code: g.code + 32 }));
+  const full = [...list, ...lower].sort((a, b) => a.code - b.code);
+  const glyf = new Bytes();
+  const loca: number[] = [0];
+  const widths: [number, number][] = [[600, 0]];
+  let maxPoints = 0;
+  let maxContours = 0;
+  loca.push(0, 0);
+  widths.push([300, 0]);
+  for (const g of full) {
+    const contours = g.strokes.map((s, i) => outline(s, i >= g.strokes.length - g.thin ? Math.min(half, 0.52) * 0.8 : half).map(([x, y]) => [Math.round(side + x * UNIT), Math.round(y * UNIT)] as [number, number]));
+    const all = contours.flat();
+    const x0 = Math.min(...all.map((p) => p[0]));
+    const x1 = Math.max(...all.map((p) => p[0]));
+    const y0 = Math.min(...all.map((p) => p[1]));
+    const y1 = Math.max(...all.map((p) => p[1]));
+    glyf.u16(contours.length).u16(x0).u16(y0).u16(x1).u16(y1);
+    let n = -1;
+    for (const c of contours) glyf.u16((n += c.length));
+    glyf.u16(0);
+    for (const _ of all) glyf.u8(1);
+    let q = 0;
+    for (const p of all) { glyf.u16(p[0] - q); q = p[0]; }
+    q = 0;
+    for (const p of all) { glyf.u16(p[1] - q); q = p[1]; }
+    glyf.pad();
+    loca.push(glyf.data.length);
+    const tab = g.code >= 48 && g.code <= 57;
+    widths.push([Math.round((tab ? 5.1 : g.width) * UNIT + side * 2), x0]);
+    maxPoints = Math.max(maxPoints, all.length);
+    maxContours = Math.max(maxContours, contours.length);
+  }
+  const count = widths.length;
+  const map: [number, number][] = [[32, 1], ...full.map((g, i) => [g.code, i + 2] as [number, number])];
+  const groups: [number, number, number][] = [];
+  for (const [c, i] of map) {
+    const last = groups.at(-1);
+    if (last && last[1] + 1 === c && last[2] + (c - last[0]) === i) last[1] = c;
+    else groups.push([c, c, i]);
+  }
+  const cmap = new Bytes().u16(0).u16(1).u16(3).u16(10).u32(12).u16(12).u16(0).u32(16 + groups.length * 12).u32(0).u32(groups.length);
+  for (const [a, b, i] of groups) cmap.u32(a).u32(b).u32(i);
+  const asc = 860;
+  const desc = -160;
+  const head = new Bytes().u32(0x10000).u32(0x10000).u32(0).u32(0x5f0f3cf5).u16(3).u16(EM).u32(0).u32(0).u32(0).u32(0).u16(-200).u16(-200).u16(1000).u16(900).u16(0).u16(8).u16(2).u16(1).u16(0);
+  const hhea = new Bytes().u32(0x10000).u16(asc).u16(desc).u16(0).u16(1000).u16(0).u16(0).u16(1000).u16(1).u16(0).u16(0).u16(0).u16(0).u16(0).u16(0).u16(0).u16(count);
+  const hmtx = new Bytes();
+  for (const [w, l] of widths) hmtx.u16(w).u16(l);
+  const maxp = new Bytes().u32(0x10000).u16(count).u16(maxPoints).u16(maxContours).u16(0).u16(0).u16(1).u16(0).u16(0).u16(0).u16(0).u16(0).u16(0).u16(0).u16(0);
+  const locaB = new Bytes();
+  for (const v of loca) locaB.u32(v);
+  const os2 = new Bytes().u16(4).u16(560).u16(700).u16(5).u16(0);
+  for (let i = 0; i < 10; i++) os2.u16(i === 9 ? 50 : i === 8 ? 300 : 0);
+  os2.u16(0);
+  for (let i = 0; i < 10; i++) os2.u8(0);
+  os2.u32(0).u32(0).u32(0).u32(0).tag("ORVK").u16(0x40).u16(32).u16(0xffff).u16(asc).u16(desc).u16(0).u16(asc).u16(-desc).u32(1).u32(0).u16(500).u16(688).u16(0).u16(32).u16(0);
+  const names: [number, string][] = [[1, "Orvelka Draft"], [2, "Regular"], [4, "Orvelka Draft"], [6, "OrvelkaDraft"]];
+  const store = new Bytes();
+  const name = new Bytes().u16(0).u16(names.length).u16(6 + names.length * 12);
+  for (const [id, s] of names) {
+    name.u16(3).u16(1).u16(0x409).u16(id).u16(s.length * 2).u16(store.data.length);
+    for (const c of s) store.u16(c.charCodeAt(0));
+  }
+  name.data.push(...store.data);
+  const post = new Bytes().u32(0x30000).u32(0).u16(-80).u16(60).u32(0).u32(0).u32(0).u32(0).u32(0);
+  const tables: [string, Bytes][] = [["OS/2", os2], ["cmap", cmap], ["glyf", glyf], ["head", head], ["hhea", hhea], ["hmtx", hmtx], ["loca", locaB], ["maxp", maxp], ["name", name], ["post", post]];
+  const file = new Bytes().u32(0x10000).u16(tables.length).u16(128).u16(3).u16(tables.length * 16 - 128);
+  let at = 12 + tables.length * 16;
+  const body: number[] = [];
+  for (const [tag, b] of tables) {
+    const len = b.data.length;
+    b.pad();
+    let sum = 0;
+    for (let i = 0; i < b.data.length; i += 4) sum = (sum + ((b.data[i]! << 24) | (b.data[i + 1]! << 16) | (b.data[i + 2]! << 8) | b.data[i + 3]!)) >>> 0;
+    file.tag(tag).u32(sum).u32(at).u32(len);
+    for (const v of b.data) body.push(v);
+    at += b.data.length;
+  }
+  return new Uint8Array([...file.data, ...body]).buffer;
+}
+
+export async function loadTypeface(): Promise<void> {
+  for (const [w, t] of [["400", 88], ["700", 132]] as const) {
+    const f = new FontFace("Orvelka", buildFont(t), { weight: w });
+    await f.load();
+    document.fonts.add(f);
+  }
+}
