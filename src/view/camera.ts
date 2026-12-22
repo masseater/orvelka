@@ -9,6 +9,9 @@ const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(
 export const CAMERA = { distance: 76, height: 37, fov: 48, turn: 0.17, tilt: 0.12, shake: 1 };
 
 const SHOULDER = 0.44;
+const BRAWL = 1.12;
+const HEAD = 0.56;
+const FEET = 0.83;
 
 interface State {
   yaw: number;
@@ -18,7 +21,9 @@ interface State {
   lift: number;
   near: number;
   side: number;
-  tall: number;
+  tx: number;
+  ty: number;
+  tz: number;
   far: number;
   mx: number;
   my: number;
@@ -31,7 +36,7 @@ interface State {
 
 export class Follow {
   readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.6, 5200);
-  private cur: State = { yaw: 0, pitch: 0, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, near: 0, side: 0, tall: 0, far: 0, mx: 0, my: 0, mz: 0, vx: 0, vz: 0, wx: 0, wz: 0 };
+  private cur: State = { yaw: 0, pitch: 0, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, near: 0, side: 0, tx: 0, ty: 0, tz: 0, far: 0, mx: 0, my: 0, mz: 0, vx: 0, vz: 0, wx: 0, wz: 0 };
   private prev: State = { ...this.cur };
   private trauma = 0;
   private clock = 0;
@@ -50,7 +55,7 @@ export class Follow {
     let far = 0;
     let mid = [0, 0, 0];
     let side = 0;
-    let tall = 0;
+    let foe = [Math.sin(c.yaw) * 60, 0, Math.cos(c.yaw) * 60];
     if (t) {
       const dx = t.x - f.x;
       const dz = t.z - f.z;
@@ -62,7 +67,7 @@ export class Follow {
       far = clamp((d - 70) / 90, 0, 1);
       const over = t.y - f.y;
       side = clamp((104 - d) / 50, 0, 1) * clamp(1.4 - Math.abs(over - 4) / 34, 0, 1);
-      tall = clamp((over - 14) / 44, 0, 1) * clamp((120 - d) / 60, 0, 1);
+      foe = [dx, Math.max(0, over), dz];
       if (near > 0) mid = [dx * 0.5, (t.y - f.y) * 0.5, dz * 0.5];
     }
     if (!this.ready) {
@@ -80,7 +85,7 @@ export class Follow {
     c.lift += ((f.st === ST.land && f.sf < 8 ? -3.2 : 0) + clamp(-f.vy * 0.5, -0.9, 0.9) - c.lift) * 0.3;
     const brawl = near * (f.mk !== "" || t?.mk ? 1 : 0.4);
     c.side += (side - c.side) * 0.11;
-    c.tall += (tall - c.tall) * 0.12;
+    for (const [k, v] of [["tx", foe[0]!], ["ty", foe[1]!], ["tz", foe[2]!]] as const) c[k] += (v - c[k]) * 0.2;
     c.near += (brawl - c.near) * (brawl > c.near ? 0.1 : 0.045);
     for (const [k, v] of [["mx", mid[0]!], ["my", mid[1]!], ["mz", mid[2]!]] as const) c[k] += (v - c[k]) * 0.16;
     c.far += (far - c.far) * 0.05;
@@ -118,7 +123,7 @@ export class Follow {
     const m = (k: keyof State): number => a[k] + (b[k] - a[k]) * alpha;
     const near = m("near");
     const yaw = a.yaw + wrap(b.yaw - a.yaw) * alpha;
-    const orbit = yaw - Math.max(near * 0.8, m("side") * SHOULDER);
+    const orbit = yaw - Math.max(near * BRAWL, m("side") * SHOULDER);
     const pitch = m("pitch");
     const reach = m("reach");
     const s = Math.sin(orbit);
@@ -126,7 +131,6 @@ export class Follow {
     const cam = this.camera;
     const tight = 1 - (CAMERA.distance - reach) / 60;
     const wide = clamp(1.5 / aspect, 0.9, 1.35);
-    const R = reach * wide * (1 - near * 0.24) * (1 + m("far") * 0.1 + m("tall") * 0.34);
     const ph = pitch * 0.72;
     const slip = 2.4;
     const lx = clamp((m("wx") - m("vx")) * slip, -7, 7);
@@ -134,12 +138,36 @@ export class Follow {
     const ox = m("mx") * near;
     const oy = m("my") * near;
     const oz = m("mz") * near;
-    cam.position.set(at.x + ox + lx - s * Math.cos(ph) * R, at.y + oy + CAMERA.height * tight * (1 - near * 0.3) - Math.sin(ph) * R + m("lift"), at.z + oz + lz - c * Math.cos(ph) * R);
+    const px = at.x + ox + lx;
+    const py = at.y + oy + CAMERA.height * tight * (1 - near * 0.42) + m("lift");
+    const pz = at.z + oz + lz;
+    const place = (r: number): Vector3 => cam.position.set(px - s * Math.cos(ph) * r, py - Math.sin(ph) * r, pz - c * Math.cos(ph) * r);
+    const base = reach * wide * (1 - near * 0.2) * (1 + m("far") * 0.1);
+    const half = Math.tan((m("fov") * Math.PI) / 360);
+    const span = Math.atan(HEAD * half) + Math.atan(FEET * half);
+    const tx = at.x + m("tx");
+    const ty = at.y + m("ty") + 19;
+    const tz = at.z + m("tz");
+    const need = (r: number): number => {
+      const p = place(r);
+      return Math.atan2(ty - p.y, Math.hypot(tx - p.x, tz - p.z)) + Math.atan2(p.y - at.y + 1, Math.hypot(at.x - p.x, at.z - p.z));
+    };
+    let grow = 1;
+    if (need(base) > span) {
+      let hi = 1.9;
+      for (let i = 0; i < 8; i++) {
+        const mid = (grow + hi) / 2;
+        if (need(base * mid) > span) grow = mid;
+        else hi = mid;
+      }
+    }
+    place(base * grow);
     const floor = surfaceAt(stage, cam.position.x, cam.position.z);
     const lowest = floor > at.y + 9 ? -999 : floor + 3;
     if (cam.position.y < lowest) cam.position.y = lowest;
     const ahead = 74 - near * 68;
     this.look.set(at.x + ox + lx + s * Math.cos(pitch) * ahead, at.y + oy + 11.5 + Math.sin(pitch) * ahead, at.z + oz + lz + c * Math.cos(pitch) * ahead);
+    this.frameTop(tx, ty, tz, half);
     this.frameFeet(at, m("fov"));
     const t = this.trauma ** 1.6 * this.shake;
     const n = this.clock + alpha;
@@ -156,16 +184,25 @@ export class Follow {
     cam.updateMatrixWorld(true);
   }
 
+  private frameTop(x: number, y: number, z: number, half: number): void {
+    const p = this.camera.position;
+    const flat = Math.hypot(this.look.x - p.x, this.look.z - p.z);
+    const top = Math.atan2(y - p.y, Math.hypot(x - p.x, z - p.z));
+    const gaze = Math.atan2(this.look.y - p.y, flat);
+    const room = Math.atan(HEAD * half);
+    if (top - gaze > room) this.look.y = p.y + Math.tan(top - room) * flat;
+  }
+
   private frameFeet(at: Vector3, fov: number): void {
     const p = this.camera.position;
     const down = Math.atan2(p.y - at.y + 1, Math.hypot(at.x - p.x, at.z - p.z));
     const flat = Math.hypot(this.look.x - p.x, this.look.z - p.z);
     const gaze = Math.atan2(this.look.y - p.y, flat);
-    const room = Math.atan(0.83 * Math.tan((fov * Math.PI) / 360));
+    const room = Math.atan(FEET * Math.tan((fov * Math.PI) / 360));
     if (gaze + down > room) this.look.y = p.y + Math.tan(room - down) * flat;
   }
 
   get heading(): number {
-    return this.cur.yaw - Math.max(this.cur.near * 0.8, this.cur.side * SHOULDER);
+    return this.cur.yaw - Math.max(this.cur.near * BRAWL, this.cur.side * SHOULDER);
   }
 }

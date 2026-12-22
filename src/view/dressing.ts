@@ -112,6 +112,28 @@ function track(b: StageBuilder, x: number, z0: number, z1: number): void {
   b.place(merge(...list), [0, 0, 0], 0, { bevel: 0.02 });
 }
 
+function screw(r: number): Poly[] {
+  const list: Poly[] = [lathe([[r * 0.1, -r * 0.2], [r * 0.2, -r * 0.16], [r * 0.22, r * 0.14], [r * 0.1, r * 0.3]], 16, accent, "z")];
+  for (let i = 0; i < 4; i++) {
+    const blade = slab([[-r * 0.08, r * 0.16], [r * 0.1, r * 0.16], [r * 0.42, r * 0.55], [r * 0.34, r * 0.92], [0, r], [-r * 0.24, r * 0.78], [-r * 0.2, r * 0.42]], r * 0.05, accent, { axis: "z", inset: r * 0.02 });
+    list.push(blade.turn(0, 0.42, 0).turn(0, 0, (i * Math.PI) / 2 + 0.4));
+  }
+  return [merge(...list).turn(-0.3, 0, 0).move(0, r * 0.82, 0), merge(block(-r * 0.5, 0, 0, r * 0.3, r * 0.22, r * 0.9, main), block(r * 0.5, 0, 0, r * 0.3, r * 0.22, r * 0.9, main))];
+}
+
+function hatch(): Poly[] {
+  const n = 1 + Math.floor(rnd() * 3);
+  return [merge(...Array.from({ length: n }, (_, i) => {
+    const p = block(span(-0.3, 0.3), i * 0.44, span(-0.3, 0.3), 6.4, 0.4, 4.2, [second, trim, accent][Math.floor(rnd() * 3)]!, 0.2);
+    for (const q of p.strips(p.pick([0, 1, 0]), [1, 0, 0], 5)) p.panel(q, 0.14, 0.05, 0.03);
+    return p;
+  }))];
+}
+
+function vent(): Poly[] {
+  return [merge(lathe([[0.5, 0], [0.5, 0.2], [0.34, 0.3], [0.34, 1.1]], 12, second, "y"), lathe([[0.36, 0], [0.62, 0.5], [0.58, 0.52], [0.3, 0.06]], 14, accent, "z").move(0, 1.2, 0))];
+}
+
 export function dress(b: StageBuilder, stage: Stage): void {
   salt = 401 + stage.id.length * 77;
   const free = (x: number, z: number, r: number): boolean => stage.solids.every((s) => (s.t === "hill" ? true : Math.hypot(x - s.x, z - s.z) > r + ("r" in s ? s.r : Math.hypot(s.hx, s.hz)))) && stage.spawns.every((q) => Math.hypot(x - q[0], z - q[1]) > r + 7);
@@ -174,7 +196,23 @@ export function dress(b: StageBuilder, stage: Stage): void {
     for (let q = -e; q < e; q += step) for (const [x, z, yaw] of [[q, -e, 0], [q, e, 0], [-e, q, Math.PI / 2], [e, q, Math.PI / 2]] as V3[]) put(make(i++), x + span(-1.5, 1.5), z + span(-1.5, 1.5), yaw, 0.06);
   };
 
+  const onto = (tag: string, n: number, make: () => Poly[], rim = 0.8): void => {
+    const hosts = stage.solids.filter((s) => s.t === "box" && s.tag === tag) as Extract<Stage["solids"][number], { t: "box" }>[];
+    for (let i = 0; i < n * hosts.length; i++) {
+      const s = hosts[i % hosts.length]!;
+      const e = rnd() < 0.5 ? 1 : -1;
+      const side = rnd() < 0.6;
+      const lx = side ? e * s.hx * rim : span(-rim, rim) * s.hx;
+      const lz = side ? span(-rim, rim) * s.hz : e * s.hz * rim;
+      const x = s.x + lx * Math.cos(s.yaw) + lz * Math.sin(s.yaw);
+      const z = s.z - lx * Math.sin(s.yaw) + lz * Math.cos(s.yaw);
+      for (const p of make()) b.place(p, [x, s.y1, z], s.yaw + (side ? 0 : Math.PI / 2) + span(-0.08, 0.08), { bevel: 0.025 });
+    }
+  };
+
   if (stage.id === "saltpan") {
+    onto("hull", 5, vent, 0.7);
+    for (const [x, z, yaw] of [[-252, -60, 1.3], [250, 90, -1.8]] as V3[]) put(screw(15), x, z, yaw, 0.08);
     bounds(19, (i) => (i % 9 === 4 ? lamp(10) : [heap(span(5, 8.5), span(2, 4.2), mark)]));
     wire([[-205, 40], [-172, 66], [-128, 82], [-92, 104], [-60, 160], [-30, 212]], 11);
     wire([[206, -30], [170, -8], [138, 26], [116, 62], [110, 118], [122, 190]], 11);
@@ -192,6 +230,12 @@ export function dress(b: StageBuilder, stage: Stage): void {
     loose(6, drums, 6);
   } else if (stage.id === "drydock") {
     track(b, -62, -206, -152);
+    onto("quay", 5, hatch);
+    onto("quay", 3, () => pipes(17).map((p) => p.turn(0, Math.PI / 2, 0)));
+    onto("quay", 5, spool, 0.86);
+    onto("quay", 5, drums, 0.86);
+    onto("quay", 3, vent, 0.6);
+    for (const [x, z, yaw] of [[-60, 232, 2.9], [64, -232, 0.2], [-14, 236, 3.3]] as V3[]) put(screw(x === -14 ? 11 : 17), x, z, yaw, 0.08);
     track(b, 0, -200, -20);
     track(b, 0, 20, 200);
     bounds(24, (i) => (i % 4 === 1 ? lamp(11) : [block(0, 0, 0, 14, 1.3, 1.4, i % 2 ? main : trim, 0.2)]));

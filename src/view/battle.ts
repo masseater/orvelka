@@ -17,6 +17,13 @@ export interface Viewer {
   hurt: number;
 }
 
+const RIVAL: Record<string, { hue: number; alt: [number, number, number] }> = {
+  halyard: { hue: 0.62, alt: [0.2, 0.15, 0.22] },
+  cutwater: { hue: -2.3, alt: [1, 1, 1] },
+  bollard: { hue: -0.62, alt: [1.6, 1.4, 1.3] },
+  kedge: { hue: -1.75, alt: [1, 0.9, 0.8] },
+};
+
 export class BattleView {
   readonly arena: Arena;
   readonly actors: Actor[];
@@ -33,6 +40,13 @@ export class BattleView {
       this.arena.scene.add(a.rig.mesh);
       const own = world.fighters.find((f) => f.slot === a.slot)!.team === mine;
       a.rig.uniforms.side.value.set(own ? 0xb3b39f : 0xf9628c);
+      const id = a.rig.model.id;
+      if (!own && this.actors.some((q) => q.rig.model.id === id && world.fighters.find((f) => f.slot === q.slot)!.team === mine)) {
+        const r = RIVAL[id]!;
+        a.rig.uniforms.swap.value = 1;
+        a.rig.uniforms.hue.value = r.hue;
+        a.rig.uniforms.alt.value.set(...r.alt);
+      }
     }
     this.spots = this.actors.map(() => {
       const k = uniform(0.5);
@@ -83,7 +97,8 @@ export class BattleView {
       v.follow.frame(alpha, a.at, w.stage, aspect(i));
       if (i === 0) this.effects.frame(w, this.actors, alpha, v.follow.camera.position);
       else this.effects.eye(alpha, v.follow.camera.position);
-      this.arena.focus(a.at);
+      const mark = bySlot(w, bySlot(w, v.slot)!.target);
+      this.arena.focus(a.at, mark && mark.st !== ST.dead ? this.actors.find((q) => q.slot === mark.slot)!.at : null);
       this.arena.refreshShadow(i === 0);
       v.pipe.hurt.value = v.hurt;
       if (v.target) this.renderer.setCanvasTarget(v.target);

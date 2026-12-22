@@ -39,13 +39,13 @@ canvas.hud { pointer-events: none; }
 .help kbd { font: 700 0.95em var(--body); color: var(--ink); background: var(--salt); padding: 0 0.5em; margin-right: 0.5em; }
 
 .spec { position: absolute; right: 0; top: 0; bottom: 0; width: calc(var(--u) * 47); padding: calc(var(--u) * 6) calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 3.4); background: var(--ink); font-size: calc(var(--u) * 2); overflow: hidden; }
-.spec header { display: flex; align-items: baseline; gap: calc(var(--u) * 2); }
+.spec header { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(var(--u) * 2); }
 .spec header b { font-size: calc(var(--u) * 4.4); }
 .spec header span { font-size: calc(var(--u) * 3); color: var(--gold); }
 .spec p { margin-top: calc(var(--u) * 0.4); }
 .spec dl { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--u) * 0.9) calc(var(--u) * 1.6); margin-top: calc(var(--u) * 2.4); line-height: 1.45; }
-.spec dd small { display: block; font-size: 0.89em; color: color-mix(in srgb, var(--salt) 74%, var(--ink)); }
-.spec header small { margin-left: auto; }
+.spec dd small { display: block; text-wrap: balance; word-break: auto-phrase; font-size: 0.89em; color: color-mix(in srgb, var(--salt) 74%, var(--ink)); }
+.spec header small { flex-basis: 100%; }
 .spec dt { color: var(--gold); }
 .spec dd { margin: 0; }
 .bars { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 1) calc(var(--u) * 2.6); margin-top: calc(var(--u) * 1.6); }

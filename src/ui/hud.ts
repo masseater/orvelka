@@ -1,6 +1,7 @@
 import { dashCost } from "../sim/fighter.ts";
 import { ST, type Fighter, type Shot, type World, actionsOf, alive, allyOf, bySlot, spec } from "../sim/state.ts";
 import { lockState } from "../sim/shots.ts";
+import { segmentHit } from "../sim/stage.ts";
 import { BURSTS, SYSTEM } from "../tuning.ts";
 import type { BattleView } from "../view/battle.ts";
 import { BODY, BURST, GOLD, INK, ROSE, SALT, SEA, SIDE, alpha } from "./palette.ts";
@@ -431,15 +432,28 @@ export class Hud {
         const tall = Math.abs(spot(f, 0).y - spot(f, 17).y);
         const r = Math.min(vh * 0.2, Math.max(34, tall * 0.82)) * (1 + Math.max(0, 1 - this.lockAge / 9) * 0.9);
         const down = f.yellow > 0;
+        const wall = segmentHit(w.stage, me.x, me.y + 11, me.z, f.x, f.y + SYSTEM.body.center, f.z) >= 0;
+        if (wall) g.setLineDash([9, 9]);
         this.shackle(m.x, m.y, r, l.red, down ? GOLD : l.red ? ROSE : SEA, l.red ? 0 : Math.PI / 2);
+        g.setLineDash([]);
         g.strokeStyle = alpha(INK, 0.85);
         g.lineWidth = 6;
         g.font = "700 30px Orvelka";
         g.textAlign = "left";
         this.ring = { x: m.x + r + 16, y: m.y - r * 0.5 };
-        g.strokeText(String(f.hp), m.x + r + 14, m.y + 11);
-        this.text(String(f.hp), m.x + r + 14, m.y + 11, 30, down ? GOLD : SALT, "left");
-        if (down) this.text("ムテキ", m.x, m.y - r - 12, 17, GOLD, "center");
+        const mine = spot(me, 9);
+        const flip = mine.x > m.x && mine.x - m.x < r * 2.4 && Math.abs(mine.y - m.y) < r * 1.6;
+        const hx = flip ? m.x - r - 14 : m.x + r + 14;
+        g.textAlign = flip ? "right" : "left";
+        g.strokeText(String(f.hp), hx, m.y + 11);
+        this.text(String(f.hp), hx, m.y + 11, 30, down ? GOLD : SALT, flip ? "right" : "left");
+        const tag = down ? "ムテキ" : wall ? "シャヘイ" : "";
+        if (tag) {
+          g.font = "700 20px Orvelka";
+          g.textAlign = "center";
+          g.strokeText(tag, m.x, m.y - r - 12);
+          this.text(tag, m.x, m.y - r - 12, 20, down ? GOLD : SALT, "center");
+        }
         continue;
       }
       if (!p.front || p.x < 20 || p.x > vw - 20) continue;

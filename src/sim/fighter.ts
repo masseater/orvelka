@@ -429,7 +429,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
       const dz = t.z - f.z;
       const dd = Math.max(0.01, len2(dx, dz));
       f.yaw = turnTo(f.yaw, atan2(dx, dz), 0.16);
-      const close = clamp((dd - s.reach * 0.62) / Math.max(1, at - f.af + 1), -0.4, s.lunge * 1.6);
+      const close = clamp((dd - d.hold) / Math.max(1, at - f.af + 1), -0.9, s.lunge * 1.6);
       f.vx = sin(f.yaw) * close;
       f.vz = cos(f.yaw) * close;
       f.vy = clamp((t.y - f.y) * 0.2, -2, 2);

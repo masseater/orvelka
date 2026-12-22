@@ -85,7 +85,8 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
     const c = MACHINES[f.machine]!.charge;
     readInput(f.input, inputs[f.slot] ?? NEUTRAL, c.shot, c.melee);
   }
-  for (const f of w.fighters) stepFighter(w, f, hits);
+  const order = w.frame % 2 ? w.fighters : w.fighters.slice().reverse();
+  for (const f of order) stepFighter(w, f, hits);
   separate(w);
   for (const f of w.fighters) {
     if (f.st === ST.dead) continue;

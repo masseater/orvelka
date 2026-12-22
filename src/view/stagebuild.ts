@@ -216,6 +216,34 @@ function crate(b: StageBuilder, s: Extract<Solid, { t: "box" }>, mat: number): v
   b.place(merge(...f), [s.x, 0, s.z], s.yaw, { bevel: 0.05 });
 }
 
+function crib(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
+  const cap = 1.5;
+  const rows = Math.max(3, Math.round((s.y1 - cap) / 1.5));
+  const h = (s.y1 - cap) / rows;
+  const logs: Poly[] = [];
+  for (let i = 0; i < rows; i++) {
+    const along = i % 2 === 0;
+    const len = along ? s.hz : s.hx;
+    const wide = along ? s.hx : s.hz;
+    const n = Math.max(3, Math.round(wide / 1.9));
+    for (let k = 0; k < n; k++) {
+      const o = -wide + 0.85 + (k * (wide * 2 - 1.7)) / (n - 1);
+      const w = 1.62 + rnd() * 0.1;
+      const l = len * 2 - rnd() * 0.5;
+      const ring = (y: number) => ({ y, w: along ? w : l, d: along ? l : w, x: along ? o : 0, z: along ? 0 : o, c: 0.16 });
+      logs.push(hull([ring(i * h + 0.02), ring((i + 1) * h - 0.04)], rnd() < 0.22 ? second : main));
+    }
+  }
+  b.place(merge(...logs), [s.x, 0, s.z], s.yaw, { bevel: 0.06 });
+  const top = hull([{ y: s.y1 - cap, w: s.hx * 2, d: s.hz * 2, c: 0.4 }, { y: s.y1, w: s.hx * 2, d: s.hz * 2, c: 0.4 }], accent);
+  for (const q of top.strips(top.pick([0, 1, 0]), [0, 0, 1], 5)) top.panel(q, 0.3, 0.12, 0.05);
+  for (const d of [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0]] as V3[]) top.strips(top.pick(d), d[2] ? [1, 0, 0] : [0, 0, 1], 6).forEach((q) => top.recess(q, 0.2, 0.4));
+  b.place(top, [s.x, 0, s.z], s.yaw, { bevel: 0.07 });
+  const ties: Poly[] = [];
+  for (const x of [-1, 1]) for (const z of [-1, 1]) ties.push(tube([[x * s.hx * 0.62, s.y1 - cap, z * (s.hz + 0.12)], [x * s.hx * 0.62, 0, z * (s.hz + 0.12)]], 0.16, steel, 6), tube([[x * (s.hx + 0.12), s.y1 - cap, z * s.hz * 0.6], [x * (s.hx + 0.12), 0, z * s.hz * 0.6]], 0.16, steel, 6));
+  b.place(merge(...ties), [s.x, 0, s.z], s.yaw, { bevel: 0.01 });
+}
+
 function quay(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
   const at: V3 = [s.x, 0, s.z];
   const p = hull([{ y: 0, w: s.hx * 2, d: s.hz * 2, c: 1.2 }, { y: s.y1 * 0.33, w: s.hx * 2, d: s.hz * 2, c: 1.2 }, { y: s.y1 * 0.66, w: s.hx * 2, d: s.hz * 2, c: 1.2 }, { y: s.y1, w: s.hx * 2, d: s.hz * 2, c: 1.2 }], main);
@@ -492,6 +520,7 @@ export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeo
       else if (s.tag === "quay") quay(b, s);
       else if (s.tag === "gantry") gantry(b, s, gantries.find((g) => g !== s)!);
       else if (s.tag === "container") crate(b, s, rnd() < 0.5 ? second : accent);
+      else if (s.tag === "block") crib(b, s);
       else if (s.tag === "skull") skull(b, s);
       else if (s.tag === "vertebra") vertebra(b, [s.x, 0, s.z], s.yaw, s.hx, s.hz, s.y1);
       else {

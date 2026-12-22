@@ -35,7 +35,7 @@ export function bollard(): MechModel {
   b.pair("wrist", "elbow", [0, -2.65, 0.02]);
   b.pair("fingers", "wrist", [-0.078, -1.17, 0]);
   b.pair("tips", "fingers", [0, -0.91, 0]);
-  b.pair("cannon", "chest", [3.55, 4.65, -0.7]);
+  b.pair("cannon", "chest", [3.6, 6.05, -1.5]);
   b.pair("pack", "chest", [1.35, 3.1, -2.35]);
   b.pair("hip", "pelvis", [1.85, -0.45, 0]);
   b.pair("knee", "hip", [0.15, -2.55, 0.05]);
@@ -222,8 +222,8 @@ function arms(b: Builder): void {
 
 function battery(b: Builder): void {
   b.sides("chest", () => merge(
-    hull([{ y: 2.6, w: 1.0, d: 1.3, x: 3.0, z: -0.7, c: 0.2 }, { y: 3.6, w: 0.9, d: 1.1, x: 3.3, z: -0.7, c: 0.2 }, { y: 4.4, w: 0.6, d: 0.9, x: 3.5, z: -0.7, c: 0.16 }], frame),
-    piston([2.5, 2.9, -1.3], [3.4, 4.3, -1.1], 0.18),
+    hull([{ y: 2.6, w: 1.0, d: 1.3, x: 3.0, z: -0.7, c: 0.2 }, { y: 4.4, w: 1.0, d: 1.2, x: 3.4, z: -1.2, c: 0.22 }, { y: 5.8, w: 0.66, d: 1.0, x: 3.55, z: -1.5, c: 0.18 }], frame),
+    piston([2.5, 2.9, -1.5], [3.3, 5.5, -2.0], 0.2),
   ), {}, false);
   b.sides("cannon", () => lathe([[0.4, -0.95], [0.66, -0.85], [0.66, 0.85], [0.4, 0.95]], 20, frame, "x"), {}, false);
   b.sides("cannon", () => {
@@ -295,7 +295,7 @@ function legs(b: Builder): void {
       sym(-0.75, [[0, 1.75], [0.62, 1.62], [0.78, 1.0], [0, 0.9]]),
       sym(0.1, [[0, 2.05], [0.8, 1.86], [0.98, 1.0], [0, 0.9]]),
       sym(0.72, [[0, 1.6], [0.7, 1.46], [0.86, 0.95], [0, 0.88]]),
-    ], accent);
+    ], second);
     for (const i of [0, 5]) p.panel(p.cell(0, i), 0.12, 0.05, 0.03);
     return p;
   }, { bevel: 0.05 });

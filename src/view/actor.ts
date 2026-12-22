@@ -57,7 +57,7 @@ export class Actor {
     u.damage.value += ((1 - f.hp / f.hpMax) * 0.9 - u.damage.value) * 0.08;
     u.burst.value += ((f.burstLeft > 0 ? 1 : 0) - u.burst.value) * 0.14;
     if (f.stop <= 0) for (const r of this.blade) r.age++;
-    this.blade = this.blade.filter((r) => r.age < 4.5);
+    this.blade = this.blade.filter((r) => r.age < 7);
     if (this.striking(f)) {
       for (let i = 1; i <= 6; i++) {
         const k = i / 6;

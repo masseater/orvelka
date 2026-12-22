@@ -270,8 +270,8 @@ export class Effects {
       case "land":
         if (f) {
           const hard = e.v ? 1.6 : 1.1;
-          this.puff([f.x, f.y, f.z], Math.round(16 * hard), 1.5 * hard, 1.8 * hard, this.dust, 0.72, 34 * hard, f.y, 0.03);
-          this.flakes([f.x, f.y + 0.4, f.z], Math.round(6 * hard), 0.45, f.y);
+          this.puff([f.x, f.y, f.z], Math.round(24 * hard), 1.9 * hard, 2.3 * hard, [this.dust[0] * 1.7, this.dust[1] * 1.7, this.dust[2] * 1.7], 0.86, 38 * hard, f.y, 0.03);
+          this.flakes([f.x, f.y + 0.4, f.z], Math.round(9 * hard), 0.55, f.y);
           this.smoke.add(SPRITE.ground, { at: [f.x, f.y + 0.3, f.z], size: 3, grow: 1.1 * hard, color: PALE, alpha: 0.55, life: 16, spin: 0 });
           if (e.v) this.flakes([f.x, f.y + 0.6, f.z], 8, 0.5, f.y);
           this.shakes.push({ x: f.x, y: f.y, z: f.z, power: 0.62 * hard, slot: e.a });
@@ -505,9 +505,9 @@ export class Effects {
       if (a.blade.length > 2) {
         const rows = a.blade.slice().sort((x, y) => y.age - x.age);
         const sail = a.rig.model.id === "halyard";
-        const root = sail ? 0.62 : 0.42;
+        const root = sail ? 0.3 : 0.2;
         const edge = rows.map((r) => ({ a: [r.a[0] + (r.b[0] - r.a[0]) * root, r.a[1] + (r.b[1] - r.a[1]) * root, r.a[2] + (r.b[2] - r.a[2]) * root] as V, b: r.b }));
-        this.arcs.sheet(edge, sail ? [0.7, 1.15, 1.1] : [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7], sail ? [2.4, 3, 2.9] : [3.4, 1.9, 0.8], (k) => k * k * 0.9);
+        this.arcs.sheet(edge, sail ? [0.7, 1.15, 1.1] : [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7], sail ? [2.4, 3, 2.9] : [3.4, 1.9, 0.8], (k) => Math.min(1, k * 1.5) ** 1.4 * 0.95);
       }
       if (f.act?.barrier && f.af >= f.act.barrier.from && f.af <= f.act.barrier.to) {
         const s = Math.sin(a.yaw);

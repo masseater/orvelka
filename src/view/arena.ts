@@ -18,7 +18,7 @@ const cache = new Map<string, { props: ReturnType<typeof buildStage>; ground: Re
 
 export interface Arena {
   scene: Scene;
-  focus(at: Vector3): void;
+  focus(at: Vector3, foe: Vector3 | null): void;
   refreshShadow(on: boolean): void;
   tighten(x: number, z: number, r: number): void;
   dispose(): void;
@@ -54,7 +54,11 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   scene.add(sun, sun.target, fill(look.sky));
   return {
     scene,
-    focus: (at) => veil.focus.value.set(at.x, at.y + 9, at.z),
+    focus: (at, foe) => {
+      veil.focus.value.set(at.x, at.y + 9, at.z);
+      if (foe) veil.foe.value.set(foe.x, foe.y + 9, foe.z);
+      else veil.foe.value.set(0, -900, 0);
+    },
     refreshShadow(on) {
       sun.shadow.autoUpdate = on;
     },

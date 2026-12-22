@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3, type WebGPURenderer } from "three/webgpu";
 import { NEUTRAL, packPad, BTN } from "../sim/input.ts";
-import { STAGES } from "../sim/stage.ts";
+import { STAGES, groundAt } from "../sim/stage.ts";
 import { type World, createWorld } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
 import { Actor } from "../view/actor.ts";
@@ -41,11 +41,12 @@ export class Showroom {
     const f = this.world.fighters[0]!;
     const g = this.world.fighters[1]!;
     f.x = 24; f.z = 48; f.yaw = 0.5;
-    f.y = 7;
-    f.grounded = 0;
-    f.st = 2;
+    f.y = groundAt(this.world.stage, 24, 48, 20);
+    f.grounded = 1;
+    f.st = 0;
     g.x = 24 + 160 * Math.sin(0.5); g.z = 48 + 160 * Math.cos(0.5);
     this.actor = new Actor(0, f);
+    for (let i = 0; i < 40; i++) this.actor.motion.tick(this.world, f);
     this.arena.scene.add(this.actor.rig.mesh);
     this.effects.clear();
     this.clock = 0;
@@ -75,7 +76,7 @@ export class Showroom {
       this.turn += 0.0011;
     }
     this.actor.place(this.world, f, this.bank / (1000 / 60));
-    const a = 0.5 + 0.62 + Math.sin(this.turn) * 0.5;
+    const a = 0.5 + (this.machine === 1 ? -0.5 : 0.62) + Math.sin(this.turn) * 0.42;
     const look = new Vector3(f.x, 9.4, f.z);
     this.camera.position.set(f.x + Math.sin(a) * this.near, 7.2, f.z + Math.cos(a) * this.near);
     this.camera.lookAt(look);

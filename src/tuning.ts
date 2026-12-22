@@ -231,6 +231,7 @@ export interface MeleeDef {
   speed: number;
   bend: number;
   approach: number;
+  hold: number;
   stages: MeleeStage[];
   into?: Cmd[];
   finisher?: MeleeStage;
@@ -264,11 +265,11 @@ const shot = (o: Partial<ShotSpec> & Pick<ShotSpec, "look" | "dmg">): ShotSpec =
 });
 
 const stage = (o: Partial<MeleeStage> & Pick<MeleeStage, "dmg">): MeleeStage => ({
-  start: 9, active: 4, total: 34, reach: 11, arc: 70 * DEG, lunge: 1.3, corr: 0.15, down: 0.3, hit: "stagger", launch: [0.5, 0.1], ...o,
+  start: 9, active: 4, total: 34, reach: 14.5, arc: 70 * DEG, lunge: 1.3, corr: 0.15, down: 0.3, hit: "stagger", launch: [0.5, 0.1], ...o,
 });
 
 const swing = (id: string, label: string, stages: MeleeStage[], o: Partial<MeleeDef> = {}): MeleeDef => ({
-  id, label, rush: 26, speed: 2.9, bend: 3.2 * DEG, approach: 8.5, stages, ...o,
+  id, label, rush: 26, speed: 2.9, bend: 3.2 * DEG, approach: 14.5, hold: 11.5, stages, ...o,
 });
 
 const FROM_BEAM = [CMD.sub, CMD.spShot, CMD.spMelee] as Cmd[];
@@ -276,7 +277,7 @@ const FROM_BEAM = [CMD.sub, CMD.spShot, CMD.spMelee] as Cmd[];
 const halyard: MachineSpec = {
   id: "halyard", name: "HALYARD", kana: "ハリヤード", cost: 3000, role: "万能・前衛",
   creed: "帆を張るあいだだけ、誰よりも遠くへ走る",
-  hp: 760, dashes: 8, lock: 172, walk: 0.46, rise: 1.12, dash: 3.62, cruise: 2.0, turn: 5 * DEG, crawler: false,
+  hp: 780, dashes: 8, lock: 172, walk: 0.46, rise: 1.12, dash: 3.62, cruise: 2.0, turn: 5 * DEG, crawler: false,
   modes: [{ name: "巻帆", speed: 1, dashes: 8 }, { name: "展帆", speed: 1.1, dashes: 9 }],
   charge: { shot: 90, melee: 110 },
   actions: {
@@ -324,7 +325,7 @@ const halyard: MachineSpec = {
       stage({ dmg: 60, corr: 0.15, down: 0.3, start: 9 }),
       stage({ dmg: 85, corr: 0.13, down: 1, start: 12, total: 46, hit: "knock", launch: [2.1, 0.75] }),
     ]),
-    f: swing("halyard.f", "突き", [stage({ dmg: 36, corr: 0.1, down: 1.2, start: 12, reach: 13, arc: 34 * DEG, lunge: 2.2 }), stage({ dmg: 75, corr: 0.18, down: 1.2, start: 7, total: 48, hit: "knock", launch: [2.6, 0.4], reach: 14, lunge: 2 })], { rush: 28, speed: 3.1 }),
+    f: swing("halyard.f", "突き", [stage({ dmg: 36, corr: 0.1, down: 1.2, start: 12, reach: 16.5, arc: 34 * DEG, lunge: 2.2 }), stage({ dmg: 75, corr: 0.18, down: 1.2, start: 7, total: 48, hit: "knock", launch: [2.6, 0.4], reach: 17.5, lunge: 2 })], { rush: 28, speed: 3.1 }),
     s: swing("halyard.s", "回り込み", [stage({ dmg: 65, corr: 0.18, down: 1.7, start: 12, arc: 95 * DEG }), stage({ dmg: 75, corr: 0.17, down: 1, start: 10, total: 44, hit: "knock", launch: [1.1, 1.15] })], { bend: 5 * DEG, rush: 26 }),
     b: swing("halyard.b", "斬り上げ", [stage({ dmg: 75, corr: 0.2, down: 1.7, start: 13, total: 40, hit: "knock", launch: [0.35, 1.75] })], { rush: 18 }),
     d: swing("halyard.d", "抜き胴", [stage({ dmg: 80, corr: 0.2, down: 1.7, start: 11, total: 38, arc: 80 * DEG, lunge: 3, hit: "knock", launch: [0.6, 1.25] })], { rush: 34, speed: 3.5 }),
@@ -334,7 +335,7 @@ const halyard: MachineSpec = {
 const cutwater: MachineSpec = {
   id: "cutwater", name: "CUTWATER", kana: "カットウォーター", cost: 2500, role: "格闘・切り込み",
   creed: "舳先は波を割るためにある",
-  hp: 660, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
+  hp: 630, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 80, melee: 100 },
   actions: {
@@ -376,15 +377,15 @@ const cutwater: MachineSpec = {
   },
   melee: {
     n: swing("cutwater.n", "竜骨 四段", [
-      stage({ dmg: 70, corr: 0.18, down: 1.7, start: 8, reach: 12 }),
-      stage({ dmg: 58, corr: 0.12, down: 0.3, start: 8, reach: 12 }),
-      stage({ dmg: 62, corr: 0.12, down: 0.3, start: 9, reach: 12 }),
-      stage({ dmg: 95, corr: 0.12, down: 1, start: 13, total: 48, hit: "hard", launch: [1.2, -1.2], reach: 13 }),
+      stage({ dmg: 70, corr: 0.18, down: 1.7, start: 8, reach: 15.5 }),
+      stage({ dmg: 58, corr: 0.12, down: 0.3, start: 8, reach: 15.5 }),
+      stage({ dmg: 62, corr: 0.12, down: 0.3, start: 9, reach: 15.5 }),
+      stage({ dmg: 95, corr: 0.12, down: 1, start: 13, total: 48, hit: "hard", launch: [1.2, -1.2], reach: 16.5 }),
     ], { rush: 32, speed: 3.3, bend: 4 * DEG }),
-    f: swing("cutwater.f", "舳先突き", [stage({ dmg: 30, corr: 0.08, down: 0.9, start: 11, reach: 14, arc: 36 * DEG, lunge: 2.4 }), stage({ dmg: 22, corr: 0.03, down: 0.2, start: 6, hits: 4, every: 4, active: 18, total: 38, lunge: 1.8, reach: 14 }), stage({ dmg: 80, corr: 0.13, down: 1.2, start: 10, total: 46, hit: "knock", launch: [2.8, 0.5], reach: 14 })], { rush: 36, speed: 3.6 }),
-    s: swing("cutwater.s", "払い", [stage({ dmg: 68, corr: 0.18, down: 1.7, start: 10, arc: 115 * DEG, reach: 12 }), stage({ dmg: 56, corr: 0.12, down: 0.3, start: 8, arc: 115 * DEG, reach: 12 }), stage({ dmg: 80, corr: 0.13, down: 1, start: 11, total: 44, hit: "knock", launch: [1, 1.2], arc: 115 * DEG, reach: 12 })], { rush: 30, speed: 3.35, bend: 6 * DEG }),
-    b: swing("cutwater.b", "錨上げ", [stage({ dmg: 80, corr: 0.18, down: 1.7, start: 11, total: 38, hit: "knock", launch: [0.3, 1.9], reach: 12 })], { rush: 22 }),
-    d: swing("cutwater.d", "通り波", [stage({ dmg: 85, corr: 0.18, down: 1.7, start: 9, total: 36, lunge: 3.4, arc: 85 * DEG, hit: "knock", launch: [0.7, 1.2], reach: 12 })], { rush: 40, speed: 3.9 }),
+    f: swing("cutwater.f", "舳先突き", [stage({ dmg: 30, corr: 0.08, down: 0.9, start: 11, reach: 17.5, arc: 36 * DEG, lunge: 2.4 }), stage({ dmg: 22, corr: 0.03, down: 0.2, start: 6, hits: 4, every: 4, active: 18, total: 38, lunge: 1.8, reach: 17.5 }), stage({ dmg: 80, corr: 0.13, down: 1.2, start: 10, total: 46, hit: "knock", launch: [2.8, 0.5], reach: 17.5 })], { rush: 36, speed: 3.6 }),
+    s: swing("cutwater.s", "払い", [stage({ dmg: 68, corr: 0.18, down: 1.7, start: 10, arc: 115 * DEG, reach: 15.5 }), stage({ dmg: 56, corr: 0.12, down: 0.3, start: 8, arc: 115 * DEG, reach: 15.5 }), stage({ dmg: 80, corr: 0.13, down: 1, start: 11, total: 44, hit: "knock", launch: [1, 1.2], arc: 115 * DEG, reach: 15.5 })], { rush: 30, speed: 3.35, bend: 6 * DEG }),
+    b: swing("cutwater.b", "錨上げ", [stage({ dmg: 80, corr: 0.18, down: 1.7, start: 11, total: 38, hit: "knock", launch: [0.3, 1.9], reach: 15.5 })], { rush: 22 }),
+    d: swing("cutwater.d", "通り波", [stage({ dmg: 85, corr: 0.18, down: 1.7, start: 9, total: 36, lunge: 3.4, arc: 85 * DEG, hit: "knock", launch: [0.7, 1.2], reach: 15.5 })], { rush: 40, speed: 3.9 }),
   },
   counterBack: undefined,
 };
@@ -434,11 +435,11 @@ const bollard: MachineSpec = {
     },
   },
   melee: {
-    n: swing("bollard.n", "砲身打ち", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 15 }), stage({ dmg: 80, corr: 0.2, down: 1.3, start: 14, total: 48, hit: "knock", launch: [2.2, 0.6] })], { rush: 18, speed: 2.5 }),
-    f: swing("bollard.f", "体当たり", [stage({ dmg: 85, corr: 0.25, down: 2, start: 14, total: 48, hit: "knock", launch: [2.6, 0.5], lunge: 2.4 })], { rush: 26, speed: 2.9 }),
-    s: swing("bollard.s", "振り回し", [stage({ dmg: 75, corr: 0.22, down: 1.8, start: 16, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1] })], { rush: 18, speed: 2.5 }),
-    b: swing("bollard.b", "踏みつけ", [stage({ dmg: 80, corr: 0.22, down: 2, start: 17, total: 48, hit: "hard", launch: [0.4, -1] })], { rush: 14, speed: 2.4 }),
-    d: swing("bollard.d", "轢き", [stage({ dmg: 78, corr: 0.22, down: 1.8, start: 13, total: 44, hit: "knock", launch: [1, 1.1], lunge: 2.6 })], { rush: 26, speed: 3 }),
+    n: swing("bollard.n", "砲身打ち", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 15 }), stage({ dmg: 80, corr: 0.2, down: 1.3, start: 14, total: 48, hit: "knock", launch: [2.2, 0.6] })], { approach: 12, hold: 9, rush: 18, speed: 2.5 }),
+    f: swing("bollard.f", "体当たり", [stage({ dmg: 85, corr: 0.25, down: 2, start: 14, total: 48, hit: "knock", launch: [2.6, 0.5], lunge: 2.4 })], { approach: 12, hold: 9, rush: 26, speed: 2.9 }),
+    s: swing("bollard.s", "振り回し", [stage({ dmg: 75, corr: 0.22, down: 1.8, start: 16, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1] })], { approach: 12, hold: 9, rush: 18, speed: 2.5 }),
+    b: swing("bollard.b", "踏みつけ", [stage({ dmg: 80, corr: 0.22, down: 2, start: 17, total: 48, hit: "hard", launch: [0.4, -1] })], { approach: 12, hold: 9, rush: 14, speed: 2.4 }),
+    d: swing("bollard.d", "轢き", [stage({ dmg: 78, corr: 0.22, down: 1.8, start: 13, total: 44, hit: "knock", launch: [1, 1.1], lunge: 2.6 })], { approach: 12, hold: 9, rush: 26, speed: 3 }),
   },
 };
 
@@ -488,20 +489,20 @@ const kedge: MachineSpec = {
     },
   },
   melee: {
-    n: swing("kedge.n", "銃床 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 13 }), stage({ dmg: 75, corr: 0.18, down: 1.3, start: 11, total: 44, hit: "knock", launch: [2, 0.8] })], { rush: 22, speed: 2.7 }),
-    f: swing("kedge.f", "錨突き", [stage({ dmg: 78, corr: 0.22, down: 1.9, start: 14, total: 44, hit: "knock", launch: [2.4, 0.5], reach: 13, lunge: 2.1 })], { rush: 26, speed: 2.9 }),
-    s: swing("kedge.s", "鎖回し", [stage({ dmg: 28, corr: 0.07, down: 0.6, start: 15, hits: 3, every: 6, active: 20, total: 50, arc: 180 * DEG, reach: 15, hit: "stun" })], { rush: 14, speed: 2.4 }),
-    b: swing("kedge.b", "跳ね上げ", [stage({ dmg: 70, corr: 0.2, down: 1.7, start: 15, total: 42, hit: "knock", launch: [0.3, 1.7] })], { rush: 16 }),
-    d: swing("kedge.d", "蹴り抜け", [stage({ dmg: 72, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.9, 1], lunge: 2.7 })], { rush: 28, speed: 3.1 }),
+    n: swing("kedge.n", "銃床 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 13 }), stage({ dmg: 75, corr: 0.18, down: 1.3, start: 11, total: 44, hit: "knock", launch: [2, 0.8] })], { approach: 12, hold: 9, rush: 22, speed: 2.7 }),
+    f: swing("kedge.f", "錨突き", [stage({ dmg: 78, corr: 0.22, down: 1.9, start: 14, total: 44, hit: "knock", launch: [2.4, 0.5], reach: 16.5, lunge: 2.1 })], { approach: 12, hold: 9, rush: 26, speed: 2.9 }),
+    s: swing("kedge.s", "鎖回し", [stage({ dmg: 28, corr: 0.07, down: 0.6, start: 15, hits: 3, every: 6, active: 20, total: 50, arc: 180 * DEG, reach: 18.5, hit: "stun" })], { approach: 12, hold: 9, rush: 14, speed: 2.4 }),
+    b: swing("kedge.b", "跳ね上げ", [stage({ dmg: 70, corr: 0.2, down: 1.7, start: 15, total: 42, hit: "knock", launch: [0.3, 1.7] })], { approach: 12, hold: 9, rush: 16 }),
+    d: swing("kedge.d", "蹴り抜け", [stage({ dmg: 72, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.9, 1], lunge: 2.7 })], { approach: 12, hold: 9, rush: 28, speed: 3.1 }),
   },
 };
 
 export const MACHINES: readonly MachineSpec[] = [halyard, cutwater, bollard, kedge];
 
 export const HEAVY: Record<string, MeleeStage> = {
-  "halyard.spmelee": stage({ dmg: 85, corr: 0.2, down: 1.8, start: 24, active: 8, hit: "knock", launch: [0.5, 1], reach: 12, arc: 80 * DEG }),
-  "cutwater.cm": stage({ dmg: 150, corr: 0.4, down: 5, start: 30, active: 6, hit: "hard", launch: [2.6, 0.7], reach: 14, arc: 95 * DEG }),
-  "cutwater.super": stage({ dmg: 30, corr: 0.05, down: 0.35, start: 26, active: 60, hits: 12, every: 5, hit: "stagger", launch: [0.6, 0.15], reach: 14, arc: 120 * DEG }),
+  "halyard.spmelee": stage({ dmg: 85, corr: 0.2, down: 1.8, start: 24, active: 8, hit: "knock", launch: [0.5, 1], reach: 15.5, arc: 80 * DEG }),
+  "cutwater.cm": stage({ dmg: 150, corr: 0.4, down: 5, start: 30, active: 6, hit: "hard", launch: [2.6, 0.7], reach: 17.5, arc: 95 * DEG }),
+  "cutwater.super": stage({ dmg: 30, corr: 0.05, down: 0.35, start: 26, active: 60, hits: 12, every: 5, hit: "stagger", launch: [0.6, 0.15], reach: 17.5, arc: 120 * DEG }),
 };
 
 export const CPU = {

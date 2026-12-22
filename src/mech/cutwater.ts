@@ -28,7 +28,7 @@ export function cutwater(): MechModel {
   b.joint("pelvis", "root", [0, 9, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 1, 0.05]);
-  b.joint("neck", "chest", [0, 3.05, 0.8]);
+  b.joint("neck", "chest", [0, 3.7, 1.0]);
   b.joint("head", "neck", [0, 0.42, 0.28]);
   b.pair("pauldron", "chest", [2.25, 2.3, -0.1]);
   b.pair("shoulder", "chest", [3.25, 1.95, -0.1]);
@@ -150,7 +150,7 @@ function body(b: Builder): void {
 }
 
 function face(b: Builder): void {
-  b.frame("neck", lathe([[0.5, -0.4], [0.5, -0.05], [0.4, 0], [0.4, 0.2], [0.46, 0.25], [0.46, 0.5]], 20, frame, "y").turn(0.35, 0, 0));
+  b.frame("neck", lathe([[0.5, -1.1], [0.5, -0.05], [0.4, 0], [0.4, 0.2], [0.46, 0.25], [0.46, 0.5]], 20, frame, "y").turn(0.35, 0, 0));
   b.frame("head", hull([{ y: -0.2, w: 0.8, d: 0.9, c: 0.2 }, { y: 0.4, w: 1.05, d: 1.15, c: 0.24 }, { y: 0.8, w: 0.95, d: 1.05, c: 0.24 }], deep));
   b.sides("head", () => slab([[-0.36, -0.05], [0.38, -0.05], [0.42, 0.1], [-0.36, 0.19]], 0.12, eye, { inset: 0.02 }).turn(0, 0.95 - Math.PI / 2, 0).move(0.42, 0.02, 0.6), { bevel: 0.01 }, false);
   const mask = loft([
@@ -170,7 +170,7 @@ function face(b: Builder): void {
   helm.seam([0, 0.62, 0], [0, 1, 0.18], 0.06, accent, (n) => n[2] > -0.4);
   b.armor("head", hollow(helm, 0.1, 0.05, ["cap0"]), { bevel: 0.03 });
   b.sides("head", () => {
-    const p = slab([[0.75, 0.1], [0.6, 0.6], [-0.3, 1.1], [-2.4, 1.7], [-3.7, 1.95], [-2.1, 1.0], [-0.7, 0.16], [0.1, -0.14]], 0.24, accent, { inset: 0.07 });
+    const p = slab([[0.75, 0.1], [0.6, 0.6], [-0.3, 1.16], [-2.1, 2.05], [-3.1, 2.6], [-1.9, 1.3], [-0.7, 0.16], [0.1, -0.14]], 0.24, accent, { inset: 0.07 });
     p.seam([0, 0, -0.8], [0, 0.4, 1], 0.03);
     p.seam([0, 0, -1.5], [0, 0.4, 1], 0.03);
     return p.turn(0, -0.22, 0).turn(0, 0, -0.1).move(0.72, 0.12, 0.05);

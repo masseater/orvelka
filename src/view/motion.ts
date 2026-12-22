@@ -157,8 +157,17 @@ export class Motion {
           ? { pitch: lean, py: -0.6, Lz: 1.6, Rz: -0.6, Ly: 3.1, Ry: 3.6, Lp: 0.3, Rp: 0.9, waistX: 0.2, chestX: 0.3, headX: -0.5 }
           : { pitch: lean, yaw: sway + 0.3, Lz: 0.6 - burst * 1.4, Rz: -6.4 - burst * 0.8 + swim * 0.9, Ly: 5.2 - burst * 0.4 + swim * 0.5, Ry: 3.4 + burst * 0.5 - swim * 0.6, Lx: st + 0.7, Rx: st + 0.9, Lp: 0.75, Rp: 1.6, waistX: -0.12, waistY: -0.1, chestY: -0.16, chestX: -0.2, chestZ: sway, headX: -lean * 0.78 });
         if (gait) put({ pitch: 0.16 + burst * 0.14, yaw: sway * 0.5, Lz: 2.7, Rz: 0.7, Lx: 1.7, Rx: 1.9, Ly: 0.1, Ry: 0.1, Lp: -0.12, Rp: -0.08, py: -1.9, chestX: 0.16, headX: -0.3 });
-        p.rx += 0.42;
-        p.lx += 0.55;
+        const cruise = gait ? 0 : ease((f.sf - 11) / 12);
+        p.pitch = mix(p.pitch, p.pitch * 0.78, cruise);
+        p.headX = mix(p.headX, p.headX * 0.8, cruise);
+        p.waistY += 0.16 * cruise;
+        p.Lz += (1.9 + swim * 0.9) * cruise;
+        p.Ry += 0.8 * cruise;
+        p.rx = mix(p.rx + 0.42, -1.12 - swim * 0.08, cruise);
+        p.re = mix(p.re, -0.62, cruise);
+        p.rw = mix(p.rw, p.rw * 0.4, cruise);
+        p.lx += mix(0.55, 0.12, cruise);
+        p.le -= 0.4 * cruise;
         p.lz += 0.18;
         p.roll = clamp(-wrap(Math.atan2(f.dirX, f.dirZ) - f.yaw) * 0.6, -0.5, 0.5);
         p.sail = 0.42 + burst * 0.2;
@@ -210,9 +219,9 @@ export class Motion {
         const long = f.sd > 30 ? 1 : 0;
         const hold = f.sd * (long ? 0.7 : 0.55);
         const down = f.sf < hold ? 1 : 1 - ease((f.sf - hold) / Math.max(1, f.sd - hold));
-        const deep = mix(2.9, 4.1, clamp((f.sd - 18) / 22, 0, 1));
+        const deep = mix(3.5, 4.8, clamp((f.sd - 18) / 22, 0, 1));
         const late = f.sf < 4 ? 0.25 : 1;
-        put({ py: mix(-0.45, -deep, down), Lz: 1.7, Rz: -2.0, Lx: st + 0.6, Rx: st + 0.6, Rp: 0.6 * down, chestX: 0.5 * down * late * s.heavy + 0.02, waistX: 0.3 * s.heavy * down * late, headX: -0.62 * down * late });
+        put({ py: mix(-0.45, -deep, down), Lz: 1.7, Rz: -2.0, Lx: st + 0.6, Rx: st + 0.6, Rp: 0.6 * down, chestX: 0.56 * down * late * s.heavy + 0.02, waistX: 0.3 * s.heavy * down * late, headX: -0.62 * down * late });
         if (long) {
           put({ Lz: 2.4, Rz: -2.7, Rp: 1.05 * down, chestY: 0.3 * down, chestZ: 0.14 * down, lx: -0.75 * down, lz: 0.35, le: -0.25, lg: -0.2 });
           p.rx += 0.5 * down;
@@ -350,7 +359,7 @@ export class Motion {
         p.sailBack = 0.5;
       }
       if (sw.spin && f.mPhase === 1 && f.af >= stage.start - 3) twist = clamp((f.af - stage.start + 3) / (stage.active + 8), 0, 1) * Math.PI * 2 * (stage.hits ? 2 : 1);
-      upper = f.mPhase === 0 ? 24 : f.af < stage.start - 4 ? 30 : f.af < stage.start + stage.active + 5 ? 74 : 14;
+      upper = f.mPhase === 0 ? 24 : f.af < stage.start - 4 ? 30 : f.af < stage.start + stage.active + 4 ? 74 : 24;
       omega = Math.max(omega, upper * 0.7);
       if (this.rig.model.id === "halyard") put({ blade: 1, gun: 0 });
     } else if (f.act) {
@@ -370,7 +379,7 @@ export class Motion {
           } else {
             const strike = a.start;
             this.swing(p, put, SWINGS[spinning ? "overhead" : d.swing]!, spinning && f.af > 60 ? f.af - 78 + strike : f.af, strike, 8, a.total, f.grounded === 1);
-            upper = f.af < strike - 4 ? 18 : f.af < strike + 10 ? 60 : 12;
+            upper = f.af < strike - 4 ? 18 : f.af < strike + 10 ? 60 : 22;
           }
           if (this.rig.model.id === "halyard") put({ blade: 1, gun: 0 });
         } else if (on) {
@@ -473,12 +482,18 @@ export class Motion {
         to(af < start - 3 ? THRUST.wind : THRUST.hit, af < start - 3 ? 0.4 : 0.55);
         return;
       }
+      const over = af - start - active - 4;
+      if (over > 0) {
+        to(KEEL.guard, 0.1 + 0.16 * clamp(over / 8, 0, 1));
+        this.angle = arc.to;
+        return;
+      }
       const t = sweep(af, start, active);
       if (af < start - 5) {
         this.angle += (arc.from - this.angle) * 0.42;
         this.tilt += (arc.tilt - this.tilt) * 0.42;
       } else {
-        this.angle = arc.from + (arc.to - arc.from) * t - Math.sign(arc.to - arc.from) * 0.45 * ease((af - start - active - 5) / 14);
+        this.angle = arc.from + (arc.to - arc.from) * t;
         this.tilt = arc.tilt;
       }
       const way = Math.sign(arc.to - arc.from);
@@ -592,8 +607,19 @@ export class Motion {
       }
       const after = af - start - active - 3;
       if (after > 0) {
-        const k = ease(after / Math.max(1, total - start - active - 3));
-        for (const c of ["rx", "ry", "re", "waistY", "chestY", "chestX", "py"] as Channel[]) p[c] = mix(p[c], this.style.carry[c] ?? (c === "py" ? -0.6 : 0), k * 0.7);
+        const span = Math.min(15, Math.max(8, total - start - active - 5));
+        const k = ease(after / span);
+        const home: Part = { ...this.style.carry, ...this.style.rest };
+        for (const c in sw.hit) {
+          const n = c as Channel;
+          const late = n === "chestY" || n === "waistY" ? ease((after - 2) / span) : n[0] === "R" ? ease((after - span * 0.45) / (span * 0.55)) : n[0] === "L" ? ease(after / (span * 0.55)) : k;
+          p[n] = mix(p[n], home[n] ?? 0, late);
+        }
+        if (ground) {
+          p.Ly += Math.sin(Math.PI * clamp(after / (span * 0.55), 0, 1)) * 2;
+          p.Ry += Math.sin(Math.PI * clamp((after - span * 0.45) / (span * 0.55), 0, 1)) * 2.2;
+          p.py += Math.sin(Math.PI * k) * 0.35;
+        }
       }
     }
     if (!ground) {

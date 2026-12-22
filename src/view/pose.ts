@@ -168,7 +168,8 @@ export const THRUST: { wind: Hold; hit: Hold } = {
   hit: { h: [-0.7, 1.5, 6.4], d: [0.06, -0.02, 1], e: [0, -1, 0] },
 };
 
-export const KEEL: Record<"rest" | "trail" | "side", Hold> = {
+export const KEEL: Record<"rest" | "trail" | "side" | "guard", Hold> = {
+  guard: { h: [-2.6, -0.6, 5.2], d: [0.2, 0.5, 0.84], e: [0, -0.86, 0.5] },
   rest: { h: [-3.5, 0.6, 2.9], d: [-0.12, 0.62, -0.78], e: [0.1, 0.78, 0.62] },
   trail: { h: [-4.9, -1.2, -1.9], d: [-0.42, -0.1, -0.9], e: [0.1, -1, 0.1] },
   side: { h: [-4.8, -0.9, 1.6], d: [-0.9, -0.4, 0.16], e: [0, -1, -0.4] },
