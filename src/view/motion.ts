@@ -459,6 +459,7 @@ export class Motion {
     let af = 0;
     let start = 0;
     let active = 4;
+    let total = 24;
     if (f.mk) {
       const list = MOVES[`${id}.${f.mk}`]!;
       name = list[Math.min(f.mStage, list.length - 1)]!;
@@ -466,6 +467,7 @@ export class Motion {
       af = f.mPhase === 0 ? -9 : f.af;
       start = s.start;
       active = s.active;
+      total = s.total;
     } else if (f.act && ACTS[f.act.id]?.swing) {
       const a = f.act;
       af = f.af;
@@ -491,7 +493,7 @@ export class Motion {
         to(af < start - 3 ? THRUST.wind : THRUST.hit, af < start - 3 ? 0.4 : 0.55);
         return;
       }
-      const over = af - start - active - 4;
+      const over = af - start - active - Math.min(9, Math.max(4, (total - start - active) * 0.4 + 1));
       if (over > 0) {
         to(KEEL.guard, 0.1 + 0.16 * clamp(over / 8, 0, 1));
         this.angle = arc.to;
@@ -512,7 +514,7 @@ export class Motion {
       const reach = id === "cutwater" ? 6.6 : 6.1;
       const q = this.angle;
       const e: [number, number, number] = [Math.cos(q) * Math.cos(this.tilt) * way, -Math.cos(q) * Math.sin(this.tilt) * way, -Math.sin(q) * way];
-      to({ h: [r[0] * reach - 0.8, r[1] * reach + 1.4, r[2] * reach + 0.6], d: ray(q), e }, af < start - 5 ? 0.55 : 1);
+      to({ h: [r[0] * reach - 2.4, r[1] * reach + 1.4, r[2] * reach + 0.6], d: ray(q), e }, af < start - 5 ? 0.55 : 1);
       return;
     }
     if (id === "halyard") {
@@ -614,7 +616,7 @@ export class Motion {
         const k = ease(((af - start + 5) / (active + 6)) * (LEAD[c as Channel] ?? 1.1));
         p[c as Channel] = mix(sw.wind[c as Channel] ?? p[c as Channel], sw.hit[c as Channel]!, k);
       }
-      const after = af - start - active - 3;
+      const after = af - start - active - Math.min(8, Math.max(3, (total - start - active) * 0.4));
       if (after > 0) {
         const span = Math.min(15, Math.max(8, total - start - active - 5));
         const k = ease(after / span);

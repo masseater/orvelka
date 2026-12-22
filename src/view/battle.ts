@@ -101,8 +101,12 @@ export class BattleView {
       else this.effects.eye(alpha, v.follow.camera.position);
       const mark = bySlot(w, bySlot(w, v.slot)!.target);
       const seen = mark && mark.st !== ST.dead ? this.actors.find((q) => q.slot === mark.slot)!.at : null;
-      for (const q of this.actors) q.rig.uniforms.peek.value.set(0, -900, 0);
-      if (seen) a.rig.uniforms.peek.value.set(seen.x, seen.y + 9, seen.z);
+      for (const q of this.actors) {
+        const target = q.slot === mark?.slot;
+        q.rig.edge.visible = target && !!seen;
+        if (seen && !target) q.rig.uniforms.peek.value.set(seen.x, seen.y + 9, seen.z);
+        else q.rig.uniforms.peek.value.set(0, -900, 0);
+      }
       this.arena.focus(a.at, seen);
       this.arena.refreshShadow(i === 0);
       v.pipe.hurt.value = v.hurt;

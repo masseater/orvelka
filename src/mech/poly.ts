@@ -156,6 +156,24 @@ export class Poly {
     return f;
   }
 
+  clad(f: Face, margin: number, height: number, dark: number): Face {
+    const base = f.mat;
+    this.inset(f, margin);
+    const wall = this.faces.length;
+    this.inset(f, 0.006, -0.12);
+    this.inset(f, 0.05);
+    this.inset(f, 0.006, 0.12 + height);
+    for (let i = wall; i < this.faces.length; i++) {
+      const g = this.faces[i]!;
+      g.cav = i < this.faces.length - f.v.length ? 1 : 0;
+      g.mat = i < this.faces.length - f.v.length ? dark : base;
+    }
+    this.inset(f, height * 0.7, height * 0.55);
+    f.mat = base;
+    f.rnd = rnd();
+    return f;
+  }
+
   plateau(f: Face, margin: number, height: number, slope = 0.5, mat?: number): Face {
     this.inset(f, margin);
     this.inset(f, height * slope, height);

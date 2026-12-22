@@ -190,6 +190,11 @@ export class Effects {
         const c = by ? TEAM[by.team]! : TEAM[1]!;
         const melee = e.s.includes(".") && /\.(n|f|s|b|d|cm|spmelee)$/.test(e.s) && !e.s.startsWith("kedge.spmelee");
         const k = Math.min(1.5, Math.max(0.5, e.v / 75));
+        if (melee && by) {
+          const l = Math.hypot(e.x - by.x, e.z - by.z) || 1;
+          at[0] -= ((e.x - by.x) / l) * 2.4;
+          at[2] -= ((e.z - by.z) / l) * 2.4;
+        }
         this.glow.add(SPRITE.flash, { at, size: (melee ? 1.9 : 2.6) * k, color: [6, 5.4, 4.4], life: 3 });
         this.glow.add(SPRITE.flash, { at, size: (melee ? 3.2 : 4) * k, color: [2.6, 1.1, 0.3], alpha: melee ? 0.5 : 0.7, life: melee ? 4 : 6 });
         this.glow.add(SPRITE.ring, { at, size: 1.4, grow: 0.7 * k, color: [c[0] * 1.8, c[1] * 1.8, c[2] * 1.8], alpha: 0.7, life: 8, spin: 0 });
@@ -202,7 +207,7 @@ export class Effects {
           const l = Math.hypot(dx, dz) || 1;
           this.glow.add(SPRITE.streak, { at, vel: [(dz / l) * 0.5, this.r(0.5), (-dx / l) * 0.5], size: 0.6, color: [3.4, 3.0, 2.3], life: 8, drag: 0.9, stretch: 22 });
           const cut = this.cutOf(actors.find((q) => q.slot === e.b), dx / l, dz / l);
-          for (let i = 0; i < 18 * k; i++) {
+          for (let i = 0; i < 10 * k; i++) {
             const u = this.r(2.6, 1.1);
             this.glow.add(SPRITE.streak, { at, vel: [cut[0] * u + this.r(0.35), cut[1] * u + this.r(0.35) + 0.1, cut[2] * u + this.r(0.35)], size: 0.24, color: i % 3 ? [4.2, 1.9, 0.5] : [6, 5, 3.6], life: this.r(17, 9), drag: 0.93, fall: 0.03, stretch: 5 });
           }
@@ -213,7 +218,7 @@ export class Effects {
           const dx = f.x - by.x;
           const dz = f.z - by.z;
           const l = Math.hypot(dx, dz) || 1;
-          actor.hit(dx / l, dz / l, 0.7 * k);
+          actor.hit(dx / l, dz / l, 0.7 * k, at);
           const ahead = (dx / l) * Math.sin(f.yaw) + (dz / l) * Math.cos(f.yaw);
           const across = (dx / l) * Math.cos(f.yaw) - (dz / l) * Math.sin(f.yaw);
           let lean = across;
@@ -517,7 +522,7 @@ export class Effects {
       if (a.rig.model.id === "halyard" && a.motion.cur.blade > 0.5) {
         const p = a.point("blade");
         const e = a.point("blade", [0, 0, 10.6]);
-        this.beams.put([p.x, p.y, p.z], [e.x, e.y, e.z], 0.58, c, 1, 1);
+        this.beams.put([p.x, p.y, p.z], [e.x, e.y, e.z], 0.86, c, 1, 1);
       }
       if (a.blade.length > 2) {
         const rows = a.blade.slice().sort((x, y) => y.age - x.age);

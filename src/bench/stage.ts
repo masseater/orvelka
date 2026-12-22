@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
 import { rig, parse } from "../../tests/drive.ts";
 import { mechOf } from "../mech/index.ts";
-import { STAGES } from "../sim/stage.ts";
+import { STAGES, groundAt } from "../sim/stage.ts";
 import { stepWorld } from "../sim/world.ts";
 import { MACHINES } from "../tuning.ts";
 import { createArena, createRenderer } from "../view/arena.ts";
@@ -32,7 +32,7 @@ export async function stage(q: URLSearchParams): Promise<void> {
   }
   for (const e of list) {
     e.m.apply(1, e.f, w);
-    e.m.rig.mesh.position.set(e.f.x, e.f.y, e.f.z);
+    e.m.rig.mesh.position.set(e.f.x, groundAt(s, e.f.x, e.f.z, 60), e.f.z);
     e.m.rig.mesh.rotation.y = e.f.yaw;
     arena.scene.add(e.m.rig.mesh);
   }

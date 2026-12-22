@@ -143,7 +143,7 @@ export class Training {
     const foe = bySlot(w, this.foe)!;
     if (o.stun) {
       const x = vw / 2 - 440;
-      const y = 122;
+      const y = height / s - 158;
       g.fillStyle = alpha(INK, 0.84);
       g.fillRect(x - 12, y - 8, 908, 92);
       this.rows.forEach((r, i) => r.forEach((p, k) => {

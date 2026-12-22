@@ -101,6 +101,7 @@ function body(b: Builder): void {
   ], main);
   for (const i of [2, 7]) c.recess(c.cell(2, i), 0.12, 0.2, deep);
   for (const i of [1, 8]) c.vent(c.cell(1, i), [0, 1, 0], 4, 0.12, trim, deep);
+  for (const i of [0, 9]) c.clad(c.cell(2, i), 0.12, 0.08, deep);
   c.seam([0, 0.32, 0], [0, 1, 0.08], 0.16, second, (n) => n[2] > -0.8);
   b.armor("chest", hollow(c, 0.14, 0.18, ["cap0"]), { bevel: 0.05 });
   b.armor("chest", loft([
@@ -190,6 +191,7 @@ function arms(b: Builder): void {
     const at = (x: number, k: number, lo: number, hi: number): V3[] => [[x, lo, 0.9 * k], [x, (lo + hi) / 2, 1.2 * k], [x, hi, 0.75 * k], [x, hi, -0.85 * k], [x, (lo + hi) / 2, -1.3 * k], [x, lo, -1.0 * k]];
     const p = loft([at(0.15, 0.7, -0.3, 0.7), at(0.85, 0.95, -0.7, 0.85), at(1.5, 0.92, -1.0, 0.6), at(1.85, 0.66, -0.85, 0.2)], main);
     for (const k of [0, 1]) p.recess(p.cell(k, 5), 0.1, 0.3, deep);
+    p.clad(p.cell(1, 0), 0.13, 0.08, deep);
     p.seam([1.42, 0, 0], [1, 0.35, 0], 0.16, second);
     return p;
   }, { bevel: 0.05 });
@@ -259,6 +261,7 @@ function legs(b: Builder): void {
     for (let i = 0; i < 10; i++) p.cell(0, i).mat = second;
     p.seam([0, -2.72, 0], [0, 1, 0], 0.14, second);
     p.seam([0, -1.5, 0], [0, 1, -0.2], 0.04);
+    for (const i of [2, 7]) p.clad(p.cell(3, i), 0.13, 0.08, deep);
     p.wedge(0, -1, 0.62, 0.2);
     return hollow(p, 0.16, 0.34);
   }, { bevel: 0.05 });

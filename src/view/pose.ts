@@ -25,11 +25,11 @@ const L = { Lx: 0.5, Lz: 1.9, Rx: 0.7, Rz: -2.1, Ly: 0, Ry: 0, Lp: 0, Rp: 0.35, 
 export const SWINGS: Record<string, Swing> = {
   slashRL: {
     wind: { waistY: -0.6, chestY: -0.75, chestX: -0.04, waistX: 0.08, yaw: -0.4, pitch: -0.1, rx: -2.3, ry: -0.85, re: -0.9, rw: 0.9, rwy: -1.5, lx: -0.5, lz: 0.4, le: -0.9, ...L, Lz: 2.6, Rz: -2.6, py: -1.9, Rp: 0.2 },
-    hit: { waistY: 0.6, chestY: 0.72, chestX: 0.4, waistX: 0.2, yaw: 0.45, pitch: 0.16, chestZ: -0.2, rx: -0.8, ry: 0.95, re: -0.1, rw: 1.45, rwy: -1.5, lx: 1.0, lz: 0.85, le: -0.4, ...L, Lz: -2.9, Rz: 3.3, Lp: 0.95, Rp: 0, py: -2.9 },
+    hit: { waistY: 0.6, chestY: 0.72, chestX: 0.4, waistX: 0.2, yaw: 0.6, pitch: 0.3, roll: -0.12, chestZ: -0.34, rx: -0.8, ry: 0.95, re: -0.1, rw: 1.45, rwy: -1.5, lx: 1.0, lz: 0.85, le: -0.4, ...L, Lz: -3.7, Rz: 3.4, Lp: 1.1, Rp: 0, py: -3.1 },
   },
   slashLR: {
     wind: { waistY: 0.6, chestY: 0.7, chestX: 0.5, waistX: 0.3, yaw: 0.4, pitch: 0.12, rx: -0.75, ry: 0.95, re: -1.5, rw: 0.7, rwy: 1.5, lx: 0.5, lz: 0.5, le: -0.7, ...L, Lz: -1.9, Rz: 2.4, Lp: 0.6, Rp: 0, py: -3.4 },
-    hit: { waistY: -0.6, chestY: -0.75, chestX: 0.06, waistX: -0.04, yaw: -0.5, pitch: -0.04, chestZ: 0.2, rx: -2.2, ry: -0.85, re: -0.1, rw: 1.45, rwy: 1.5, lx: -0.9, lz: 0.75, le: -0.8, ...L, Lz: 3.4, Rz: -2.8, Rp: 0.9, py: -2.2 },
+    hit: { waistY: -0.6, chestY: -0.75, chestX: 0.06, waistX: -0.04, yaw: -0.7, pitch: 0.14, roll: 0.1, chestZ: 0.3, rx: -2.2, ry: -0.85, re: -0.1, rw: 1.45, rwy: 1.5, lx: -0.9, lz: 0.75, le: -0.8, ...L, Lz: 3.5, Rz: -3.6, Rp: 1.1, py: -2.6 },
   },
   overhead: {
     wind: { waistX: -0.3, chestX: -0.52, chestY: -0.25, headX: 0.45, pitch: -0.16, rx: -2.95, ry: 0.1, re: -0.8, rw: 0.4, rwy: 0, lx: -1.9, lz: 0.2, le: -1.0, ...L, py: -0.5, Lz: 1.6, Rz: -1.6, Lp: -0.2, Rp: 0.9 },
@@ -150,8 +150,8 @@ export interface Arc {
 }
 
 export const ARCS: Record<string, Arc> = {
-  slashRL: { tilt: 0.62, from: -1.9, to: 1.7 },
-  slashLR: { tilt: 0.62, from: 1.8, to: -1.8 },
+  slashRL: { tilt: 0.98, from: -2.0, to: 1.5 },
+  slashLR: { tilt: 0.16, from: 1.8, to: -1.7 },
   overhead: { tilt: 1.45, from: -2.2, to: 1.1 },
   upper: { tilt: 1.35, from: 1.2, to: -2.0 },
   passing: { tilt: 0.8, from: -2.0, to: 1.9 },

@@ -125,13 +125,13 @@ function body(b: Builder): void {
     c.panel(c.cell(1, i), 0.13);
   }
   for (const i of [0, 9]) {
-    c.panel(c.cell(2, i), 0.17, 0.06);
+    c.panel(c.clad(c.cell(2, i), 0.15, 0.1, deep), 0.14, 0.05);
     c.vent(c.cell(1, i), [0, 1, 0], 4, 0.12, trim, deep);
     c.cell(4, i).mat = second;
   }
   for (const i of [1, 8]) {
     c.panel(c.cell(3, i), 0.1);
-    c.plateau(c.cell(1, i), 0.12, 0.05);
+    c.clad(c.cell(1, i), 0.1, 0.08, deep);
   }
   for (const i of [3, 6]) c.panel(c.cell(2, i), 0.12);
   c.seam([0, 2.44, 0], [0, 1, 0.16]);
@@ -346,8 +346,8 @@ function legs(b: Builder): void {
       { y: -0.55, w: 1.84, d: 2.2, x: 0.08, z: -0.34, c: 0.44, cb: 0.52, k: 0.14 },
       { y: -0.3, w: 1.5, d: 1.7, x: 0.06, z: -0.3, c: 0.38, cb: 0.44, k: 0.08, tilt: 0.2 },
     ], main);
-    p.panel(p.cell(2, 7), 0.17, 0.06);
-    p.panel(p.cell(2, 2), 0.17, 0.06);
+    p.panel(p.clad(p.cell(2, 7), 0.15, 0.08, deep), 0.13, 0.05);
+    p.panel(p.clad(p.cell(2, 2), 0.15, 0.08, deep), 0.13, 0.05);
     for (const i of [4, 5]) p.vent(p.cell(2, i), [0, 1, 0], 4, 0.14, trim, deep);
     for (let i = 0; i < 10; i++) p.cell(0, i).mat = second;
     p.seam([0, -2.62, 0], [0, 1, 0.24], 0.13, accent, (n) => n[2] > -0.7);

@@ -39,7 +39,8 @@ export class Actor {
     this.yawTo = f.yaw;
   }
 
-  hit(x: number, z: number, k: number): void {
+  hit(x: number, z: number, k: number, at: readonly [number, number, number]): void {
+    this.rig.uniforms.wound.value.set(...at);
     this.jolt.set(x, 0, z).multiplyScalar(k);
     this.flash = 1;
   }

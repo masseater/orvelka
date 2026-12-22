@@ -70,7 +70,7 @@ export class Follow {
       near = clamp((58 - d) / 30, 0, 1) * (Math.abs(t.y - f.y) < 40 ? 1 : 0);
       far = clamp((d - 70) / 90, 0, 1);
       const over = t.y - f.y;
-      side = clamp((104 - d) / 50, 0, 1) * (1 + clamp((66 - d) / 40, 0, 1) * 0.45) * clamp(1.4 - Math.abs(over - 4) / (over < 4 ? 70 : 34), 0, 1);
+      side = clamp((160 - d) / 80, 0.55, 1) * (1 + clamp((66 - d) / 40, 0, 1) * 0.45) * clamp(1.4 - Math.abs(over - 4) / (over < 4 ? 70 : 34), 0, 1);
       foe = [dx, Math.max(0, over), dz];
       if (near > 0) mid = [dx * 0.5, (t.y - f.y) * 0.5, dz * 0.5];
     }

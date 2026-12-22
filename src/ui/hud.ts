@@ -242,7 +242,7 @@ export class Hud {
         g.fillStyle = q.burstLeft > 0 ? BURST[q.burstType]! : SALT;
         g.fillRect(px + 12, py + 34, (pw - 24) * (dead ? 0 : q.hp / q.hpMax), 3);
       });
-      if (i === 0 && allyOf(w, me)) this.text(`シジ ${ORDER[me.order] ?? ""}`, 38, 96 + list.length * 52 + 26, 19, SALT);
+      if (i === 0 && allyOf(w, me)) this.text(`シジ ${ORDER[me.order] ?? ""}`, 38, 96 + list.length * 52 + 30, 24, SALT);
     });
     const sec = Math.ceil(w.timeLeft / 60);
     this.plate(mid - 66, y - 10, 132, 56, alpha(INK, 0.88), 0.14);
@@ -332,7 +332,7 @@ export class Hud {
     const g = this.g;
     this.dim += ((this.crossed ? 0.45 : 1) - this.dim) * 0.2;
     g.globalAlpha = this.dim;
-    const x = vw / 2 - Math.min(262, vw * 0.2) - 15;
+    const x = vw / 2 - Math.min(316, vw * 0.24) - 15;
     const y0 = vh * 0.6;
     const h = vh * 0.28;
     const k = me.boost / SYSTEM.boostMax;
@@ -421,7 +421,7 @@ export class Hud {
       const p = spot(f, 9);
       return p.front && p.x > vw - 300 && p.x < vw + 40 && p.y > vh - 390;
     });
-    const bar = vw / 2 - Math.min(262, vw * 0.2) - 14;
+    const bar = vw / 2 - Math.min(316, vw * 0.24) - 14;
     this.crossed = w.fighters.some((f) => {
       if (f === me || !alive(f)) return false;
       const p = spot(f, 9);

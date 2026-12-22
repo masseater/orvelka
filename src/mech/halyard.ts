@@ -139,7 +139,7 @@ function torso(b: Builder): void {
     core.panel(core.cell(1, i), 0.12, 0.05, 0.05);
   }
   for (const i of [3, 6]) core.panel(core.cell(2, i), 0.12, 0.05, 0.05);
-  for (const i of [0, 9]) core.panel(core.cell(3, i), 0.1, 0.05, 0.05);
+  for (const i of [0, 9]) core.clad(core.cell(3, i), 0.09, 0.07, deep);
   for (const i of [1, 8]) core.panel(core.cell(3, i), 0.09, 0.05, 0.05);
   for (const i of [0, 9]) core.panel(core.cell(0, i), 0.09, 0.05, 0.05, second);
   core.seam([0, 0.98, 0], [0, 1, 0.12]);
@@ -262,7 +262,7 @@ function arm(b: Builder): void {
       at(2.16, [[-0.66, -0.98], [0.44, -0.9], [0.66, -0.22], [0.3, 0.86], [-0.92, 1.1], [-1.06, 0.0]]),
     ], main);
     for (const k of [0, 1]) p.recess(p.cell(k, 0), 0.1, 0.5, deep);
-    p.panel(p.pick([1, 0, 0], "cap1"), 0.13, 0.045);
+    p.panel(p.clad(p.pick([1, 0, 0], "cap1"), 0.14, 0.1, deep), 0.12, 0.05);
     p.seam([0, -0.5, 0], [0.12, 1, 0], 0.16, accent, (n) => Math.abs(n[2]) > 0.5 || n[0] > 0.8);
     return p;
   }, { bevel: 0.04 });
@@ -302,7 +302,7 @@ function arm(b: Builder): void {
     const p = keel([
       { y: -2.46, w: 0.74, d: 0.8, c: 0.18, k: 0.05 }, { y: -2.12, w: 0.84, d: 0.94, c: 0.2, k: 0.08 }, { y: -1.3, w: 1.24, d: 1.52, x: 0.06, z: -0.08, c: 0.3, k: 0.14 }, { y: -0.6, w: 1.56, d: 1.92, x: 0.1, z: -0.14, c: 0.36, k: 0.16, tilt: 0.12 }, { y: -0.2, w: 1.42, d: 1.7, x: 0.1, z: -0.2, c: 0.34, k: 0.12, tilt: 0.34 },
     ], main);
-    p.panel(p.cell(2, 7), 0.16, 0.06, 0.06);
+    p.panel(p.clad(p.cell(2, 7), 0.13, 0.06, deep), 0.1, 0.05);
     for (let i = 0; i < 10; i++) p.cell(0, i).mat = second;
     return hollow(p, 0.1, 0.18);
   });
@@ -364,6 +364,7 @@ function leg(b: Builder): void {
       { y: -0.75, w: 1.7, d: 2.12, x: 0.08, z: -0.44, c: 0.36, cb: 0.5, k: 0.16 },
       { y: -0.3, w: 1.36, d: 1.6, x: 0.05, z: -0.4, c: 0.3, cb: 0.42, k: 0.08, tilt: 0.2 },
     ], main);
+    p.panel(p.clad(p.cell(2, 2), 0.13, 0.08, deep), 0.12, 0.05);
     p.panel(p.cell(3, 2), 0.16, 0.06);
     for (const i of [0, 9]) p.panel(p.cell(2, i), 0.13, 0.06, 0.05);
     for (const i of [0, 9]) p.cell(0, i).mat = second;

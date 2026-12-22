@@ -1,6 +1,6 @@
-import { Color, MeshStandardNodeMaterial, type Node, Vector3 } from "three/webgpu";
+import { BackSide, Color, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node, Vector3 } from "three/webgpu";
 import {
-  abs, attribute, bool, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, fract, length, max, min, mix, normalize, positionView, sign, mx_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionGeometry, positionViewDirection, positionWorld, pow, screenCoordinate, sin, smoothstep, uniform, vec2, vec3,
+  modelWorldMatrixInverse, normalLocal, positionLocal, vec4, abs, attribute, bool, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, fract, length, max, min, mix, normalize, positionView, sign, mx_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionGeometry, positionViewDirection, positionWorld, pow, screenCoordinate, sin, smoothstep, uniform, vec2, vec3,
 } from "three/tsl";
 
 export interface MechUniforms {
@@ -16,6 +16,7 @@ export interface MechUniforms {
   keep: { value: number };
   swap: { value: number };
   ink: { value: number };
+  wound: { value: Vector3 };
   peek: { value: Vector3 };
 }
 
@@ -33,6 +34,7 @@ export function mechMaterial(): { material: MeshStandardNodeMaterial; uniforms: 
   const keep = uniform(0);
   const swap = uniform(0);
   const ink = uniform(0);
+  const wound = uniform(new Vector3());
   const peek = uniform(new Vector3(0, -900, 0));
   const own = attribute("aColor", "vec3") as unknown as Node<"vec3">;
   const surf = attribute("aSurf", "vec4") as unknown as Node<"vec4">;
@@ -77,17 +79,25 @@ export function mechMaterial(): { material: MeshStandardNodeMaterial; uniforms: 
   const heatPart = smoothstep(1.5, 1.6, glow);
   const eyePart = lit.sub(heatPart);
   const hot = mix(vec3(0.9, 0.16, 0.02), vec3(1.4, 0.95, 0.5), heat).mul(heat.mul(5).add(0.12));
-  m.emissiveNode = base.mul(eyePart).mul(3.2).add(hot.mul(heatPart)).add(vec3(1, 0.86, 0.62).mul(flash).mul(mix(float(0.03), float(0.16), smoothstep(0.35, 0.95, facing)))).add(vec3(tint as unknown as Node<"vec3">).mul(rim).mul(burst).mul(1.5)).add(c.mul(lift).mul(float(1).sub(lit)).mul(paint).mul(float(1).sub(max(edge, pale.mul(0.7))))).add(vec3(side as unknown as Node<"vec3">).mul(pow(float(1).sub(facing), mix(float(2.6), float(1.9), afar)).mul(mix(float(1), float(1.35), afar)).mul(float(1).sub(pale))).mul(clamp(normalWorld.y.mul(0.6).add(0.6), 0, 1))) as unknown as Node<"vec3">;
+  m.emissiveNode = base.mul(eyePart).mul(3.2).add(hot.mul(heatPart)).add(vec3(1, 0.86, 0.62).mul(flash).mul(mix(float(0.06), float(0.34), smoothstep(0.35, 0.95, facing)).mul(smoothstep(6.5, 1, length(positionWorld.sub(wound)))))).add(vec3(tint as unknown as Node<"vec3">).mul(rim).mul(burst).mul(1.5)).add(c.mul(lift).mul(float(1).sub(lit)).mul(paint).mul(float(1).sub(max(edge, pale.mul(0.7))))).add(vec3(side as unknown as Node<"vec3">).mul(pow(float(1).sub(facing), mix(float(2.6), float(1.9), afar)).mul(mix(float(1), float(1.35), afar)).mul(float(1).sub(pale))).mul(clamp(normalWorld.y.mul(0.6).add(0.6), 0, 1))) as unknown as Node<"vec3">;
   const rel = positionWorld.sub(cameraPosition);
   const to = peek.sub(cameraPosition);
   const span = length(to);
   const ray = to.div(max(span, 0.01));
   const along = dot(rel, ray);
-  const open = smoothstep(10, 6, length(rel.sub(ray.mul(along)))).mul(smoothstep(span.sub(16), span.sub(26), along)).mul(0.55);
+  const open = smoothstep(10, 6, length(rel.sub(ray.mul(along)))).mul(smoothstep(span.sub(16), span.sub(26), along)).mul(0.4);
   const grid = screenCoordinate.xy.floor();
   m.maskNode = fract(fract(grid.x.mul(0.06711056).add(grid.y.mul(0.00583715))).mul(52.9829189)).greaterThanEqual(open) as unknown as Node<"bool">;
   m.maskShadowNode = bool(true) as unknown as Node<"bool">;
-  return { material: m, uniforms: { heat, flash, tint, burst, damage, dust, side, alt, wash, keep, swap, ink, peek } as unknown as MechUniforms };
+  return { material: m, uniforms: { heat, flash, tint, burst, damage, dust, side, alt, wash, keep, swap, ink, peek, wound } as unknown as MechUniforms };
+}
+
+export function outlineMaterial(): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial({ color: 0x1c0a1b, side: BackSide, fog: false });
+  const away = positionLocal.sub(modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz);
+  const far = length(away);
+  m.positionNode = positionLocal.add(normalLocal.mul(clamp(far.mul(0.0019), 0.04, 0.4))).add(away.div(far).mul(5));
+  return m;
 }
 
 export function propMaterial(dustColor: [number, number, number]): { material: MeshStandardNodeMaterial; focus: { value: Vector3 }; foe: { value: Vector3 } } {
