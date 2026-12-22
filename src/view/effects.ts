@@ -1,0 +1,513 @@
+import { type BufferGeometry, Color, Group, InstancedMesh, Matrix4, Quaternion, type Scene, Vector3 } from "three/webgpu";
+import { munition } from "../mech/munition.ts";
+import { groundAt } from "../sim/stage.ts";
+import { ST, type Fighter, type Shot, type SimEvent, type World, alive, bySlot } from "../sim/state.ts";
+import type { Look } from "../tuning.ts";
+import type { Actor } from "./actor.ts";
+import { mechMaterial } from "./material.ts";
+import { Beams, Jets, Ribbons, SPRITE, Sprites } from "./particles.ts";
+
+type V = [number, number, number];
+const lin = (hex: number): V => {
+  const c = new Color(hex);
+  return [c.r, c.g, c.b];
+};
+
+export const TEAM: readonly V[] = [lin(0xff9a14), lin(0xe0184e)];
+const PALE: V = [1, 0.95, 0.84];
+const DULL: V = lin(0x8d857b);
+const RUST: V = lin(0x7a3b22);
+const IRON: V = lin(0x4a4340);
+const SEA: V = lin(0x63c7a6);
+const JET: V = lin(0xff8a3a);
+export const BURST_TINT: readonly V[] = [lin(0xff5a26), lin(0x5fd0a8), lin(0xffb01e), lin(0xf2e6ff)];
+
+const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone" };
+const LIMIT: Record<string, number> = { shell: 40, bolt: 40, missile: 48, lob: 12, mine: 24, hook: 4, blade: 4, fin: 8, wall: 4, drone: 24 };
+
+const MUZZLES: Record<string, string[]> = {
+  "halyard.main": ["gun"], "halyard.spshot": ["gun"], "halyard.cs": ["gun"], "halyard.super": ["gun"],
+  "cutwater.main": ["palm"], "cutwater.sub": ["palm"], "cutwater.cs": ["palm", "palmR"],
+  "bollard.main": ["cannonL", "cannonR"], "bollard.super": ["cannonL", "cannonR"], "bollard.cs": ["cannonL"], "bollard.sub": ["podL", "podR"], "bollard.spshot": ["mortar"],
+  "kedge.main.a": ["gun"], "kedge.main.b": ["gun"], "kedge.sub.b": ["gun"], "kedge.sub.a": ["packL", "packR"],
+};
+
+interface Track {
+  id: number;
+  look: Look;
+  team: number;
+  pts: { x: number; y: number; z: number }[];
+  off: Vector3;
+  roll: number;
+  dying: number;
+  homing: number;
+  shot: Shot | null;
+  prev: Vector3;
+  now: Vector3;
+  dir: Vector3;
+}
+
+export interface Shake {
+  x: number; y: number; z: number;
+  power: number;
+  slot: number;
+}
+
+export class Effects {
+  readonly group = new Group();
+  readonly smoke = new Sprites(900, false);
+  readonly glow = new Sprites(700, true);
+  readonly beams = new Beams(220);
+  readonly jets = new Jets(160);
+  readonly lines = new Ribbons(9000, false);
+  readonly arcs = new Ribbons(5000, true);
+  shakes: Shake[] = [];
+  private tracks = new Map<number, Track>();
+  private solids: Record<string, InstancedMesh> = {};
+  private seed = 7;
+  private m = new Matrix4();
+  private q = new Quaternion();
+  private v = new Vector3();
+  private s = new Vector3();
+  private z = new Vector3(0, 0, 1);
+  private counter = new Map<number, number>();
+
+  constructor(scene: Scene, private dust: V) {
+    const { material, uniforms } = mechMaterial();
+    uniforms.dust.value = 0;
+    uniforms.heat.value = 1;
+    for (const name of Object.values(SOLID)) {
+      const g: BufferGeometry = munition(name);
+      const mesh = new InstancedMesh(g, material, LIMIT[name]!);
+      mesh.count = 0;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.solids[name] = mesh;
+      this.group.add(mesh);
+    }
+    this.group.add(this.smoke.mesh, this.glow.mesh, this.beams.mesh, this.jets.mesh, this.lines.mesh, this.arcs.mesh);
+    scene.add(this.group);
+  }
+
+  private r(a = 1, b = -a): number {
+    this.seed = (this.seed * 48271) % 2147483647;
+    return b + (a - b) * (this.seed / 2147483647);
+  }
+
+  private burstOut(at: V, n: number, speed: number, color: V, size: number, life: number, stretch = 2.2): void {
+    for (let i = 0; i < n; i++) {
+      const a = this.r(Math.PI);
+      const e = this.r(1, -0.6);
+      const k = speed * this.r(1, 0.35);
+      this.glow.add(SPRITE.streak, { at, vel: [Math.cos(a) * Math.cos(e) * k, Math.sin(e) * k, Math.sin(a) * Math.cos(e) * k], size, color, life: life * this.r(1.2, 0.6), drag: 0.86, fall: 0.03, stretch });
+    }
+  }
+
+  private flakes(at: V, n: number, speed: number, floor: number): void {
+    for (let i = 0; i < n; i++) {
+      const a = this.r(Math.PI);
+      const k = speed * this.r(1, 0.3);
+      this.smoke.add(SPRITE.flake, { at, vel: [Math.cos(a) * k, this.r(1.1, 0.2) * speed, Math.sin(a) * k], size: this.r(0.7, 0.22), color: this.r() > 0.2 ? RUST : IRON, life: this.r(70, 34), drag: 0.965, fall: 0.055, spin: this.r(0.5, 0.15), floor });
+    }
+  }
+
+  private puff(at: V, n: number, spread: number, size: number, color: V, alpha: number, life: number, floor: number, lift = 0.05): void {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + this.r(0.4);
+      const k = spread * this.r(1, 0.55);
+      this.smoke.add(SPRITE.smoke, { at: [at[0] + Math.cos(a) * size * 0.4, at[1] + this.r(0.6, 0), at[2] + Math.sin(a) * size * 0.4], vel: [Math.cos(a) * k, lift * this.r(1.4, 0.5), Math.sin(a) * k], size: size * this.r(1.2, 0.75), grow: size * 0.05, color, alpha, life: life * this.r(1.2, 0.8), drag: 0.9, floor });
+    }
+  }
+
+  private explode(w: World, x: number, y: number, z: number, k: number, color: V): void {
+    const f = groundAt(w.stage, x, z, y + 4);
+    const at: V = [x, y, z];
+    this.glow.add(SPRITE.flash, { at, size: 7 * k, grow: 0.7 * k, color: [3.4, 2.9, 2.1], life: 7 });
+    this.glow.add(SPRITE.flash, { at, size: 11 * k, grow: 0.3, color: [color[0] * 1.6, color[1] * 1.6, color[2] * 1.6], life: 11, alpha: 0.8 });
+    this.glow.add(SPRITE.ring, { at, size: 4 * k, grow: 1.5 * k, color: [color[0] * 1.6 + 0.4, color[1] * 1.6 + 0.3, color[2] * 1.6 + 0.2], life: 15, spin: 0 });
+    this.burstOut(at, Math.round(14 * k), 1.7 * Math.sqrt(k), [2.6, 1.5, 0.7], 0.2, 20, 2.6);
+    this.puff(at, Math.round(6 * k), 0.34 * k, 3.4 * k, [0.34, 0.27, 0.23], 0.62, 34, -999, 0.09);
+    this.puff([x, y + k, z], Math.round(3 * k), 0.16 * k, 2.6 * k, [0.8, 0.42, 0.18], 0.7, 15, -999, 0.12);
+    this.flakes(at, Math.round(7 * k), 0.8 * Math.sqrt(k), f);
+    if (y - f < 9) {
+      this.puff([x, f, z], Math.round(9 * k), 0.95 * k, 2.4 * k, this.dust, 0.5, 38, f, 0.04);
+      this.smoke.add(SPRITE.ground, { at: [x, f + 0.35, z], size: 4 * k, grow: 1.4 * k, color: PALE, alpha: 0.5, life: 20, spin: 0 });
+    }
+  }
+
+  private onEvent(w: World, e: SimEvent, actors: Actor[]): void {
+    const f = e.a >= 0 ? bySlot(w, e.a) : undefined;
+    const actor = actors.find((a) => a.slot === e.a);
+    const at: V = [e.x, e.y, e.z];
+    const team = f ? TEAM[f.team]! : TEAM[0]!;
+    switch (e.t) {
+      case "shoot": {
+        const [source, look] = e.s.split("|") as [string, Look];
+        const shot = w.shots.find((s) => s.id === e.b);
+        const names = MUZZLES[source];
+        const n = this.counter.get(e.a) ?? 0;
+        this.counter.set(e.a, n + 1);
+        const off = new Vector3();
+        let pos = new Vector3(...at);
+        if (actor && f && names) {
+          const name = names[n % names.length]!;
+          if (actor.rig.model.muzzles[name]) {
+            actor.place(w, f, 1);
+            pos = actor.point(name);
+            off.copy(pos).sub(new Vector3(...at));
+          }
+        }
+        if (shot) {
+          const p = new Vector3(shot.x, shot.y, shot.z);
+          this.tracks.set(shot.id, { id: shot.id, look, team: shot.team, pts: [], off, roll: 0, dying: 0, homing: 1, shot, prev: p.clone(), now: p, dir: new Vector3(shot.vx, shot.vy, shot.vz).normalize() });
+        }
+        if (look === "drone" || look === "wall" || look === "mine") break;
+        const big = look === "laser" ? 2.4 : look === "lance" ? 1.9 : look === "bolt" ? 1.5 : look === "tracer" ? 0.6 : look === "missile" ? 0.7 : 1;
+        const p: V = [pos.x, pos.y, pos.z];
+        this.glow.add(SPRITE.flash, { at: p, size: 2.6 * big, color: [2.8, 2.2, 1.4], life: 5 });
+        this.glow.add(SPRITE.flash, { at: p, size: 3.6 * big, color: [team[0] * 1.8, team[1] * 1.8, team[2] * 1.8], life: 7, alpha: 0.7 });
+        if (look === "shell" || look === "bolt" || look === "lance" || look === "lob") this.puff(p, look === "shell" ? 2 : 5, 0.22 * big, 1.1 * big, [0.62, 0.55, 0.47], 0.42, 22, -999, 0.05);
+        if (f && f.y - groundAt(w.stage, f.x, f.z, f.y) < 2 && big > 1.2) this.puff([f.x, f.y, f.z], 8, 0.7, 2.2, this.dust, 0.42, 30, f.y, 0.03);
+        if (big > 1.2) this.shakes.push({ x: at[0], y: at[1], z: at[2], power: 0.35 * big, slot: e.a });
+        break;
+      }
+      case "hit": {
+        const by = bySlot(w, e.b);
+        const c = by ? TEAM[by.team]! : TEAM[1]!;
+        const melee = e.s.includes(".") && /\.(n|f|s|b|d|cm|spmelee)$/.test(e.s) && !e.s.startsWith("kedge.spmelee");
+        const k = Math.min(1.5, Math.max(0.5, e.v / 75));
+        this.glow.add(SPRITE.flash, { at, size: 4.6 * k, color: [3.6, 3.1, 2.3], life: 6 });
+        this.glow.add(SPRITE.ring, { at, size: 1.6, grow: 1.25 * k, color: [c[0] * 1.8, c[1] * 1.8, c[2] * 1.8], life: 11, spin: 0 });
+        this.burstOut(at, Math.round((melee ? 20 : 12) * k), melee ? 2.3 : 1.6, [2.8, 1.7, 0.8], 0.17, 16, 2.6);
+        this.flakes(at, Math.round(5 * k), 0.62, f ? groundAt(w.stage, f.x, f.z, f.y + 3) : -999);
+        this.puff(at, Math.round(2 * k), 0.16, 1.6 * k, [0.36, 0.3, 0.27], 0.42, 24, -999, 0.08);
+        if (melee && by) {
+          const dx = e.x - by.x;
+          const dz = e.z - by.z;
+          const l = Math.hypot(dx, dz) || 1;
+          this.glow.add(SPRITE.streak, { at, vel: [(dz / l) * 0.5, this.r(0.5), (-dx / l) * 0.5], size: 0.6, color: [3.4, 3.0, 2.3], life: 8, drag: 0.9, stretch: 22 });
+        }
+        if (actor && by && f) {
+          const dx = f.x - by.x;
+          const dz = f.z - by.z;
+          const l = Math.hypot(dx, dz) || 1;
+          actor.hit(dx / l, dz / l, 0.7 * k);
+          actor.motion.kick("chestX", -7 * k);
+          actor.motion.kick("headX", 9 * k);
+        }
+        this.shakes.push({ x: e.x, y: e.y, z: e.z, power: (melee ? 1.1 : 0.8) * k, slot: e.a }, { x: e.x, y: e.y, z: e.z, power: melee ? 0.6 * k : 0.12, slot: e.b });
+        break;
+      }
+      case "guard":
+      case "deflect":
+        this.glow.add(SPRITE.ring, { at, size: 2.4, grow: 0.9, color: [1.2, 2.6, 2.1], life: 12, spin: 0 });
+        this.glow.add(SPRITE.flash, { at, size: 4, color: [1.8, 3, 2.6], life: 7 });
+        this.burstOut(at, 14, 1.9, [1.4, 2.6, 2.2], 0.14, 14);
+        this.shakes.push({ x: e.x, y: e.y, z: e.z, power: 0.5, slot: e.a });
+        break;
+      case "blast":
+        this.explode(w, e.x, e.y, e.z, Math.max(0.6, e.v / 5.5), TEAM[bySlot(w, e.b)?.team ?? 0]!);
+        this.shakes.push({ x: e.x, y: e.y, z: e.z, power: 0.6, slot: -1 });
+        break;
+      case "wall": {
+        this.glow.add(SPRITE.flash, { at, size: 3, color: [2.4, 1.9, 1.3], life: 6 });
+        this.burstOut(at, 8, 1.1, [2.2, 1.4, 0.7], 0.13, 12);
+        this.puff(at, 4, 0.3, 1.6, this.dust, 0.5, 26, -999, 0.08);
+        break;
+      }
+      case "fizzle":
+        this.flakes(at, 22, 0.8, groundAt(w.stage, e.x, e.z, e.y + 2));
+        this.puff(at, 10, 0.5, 3, this.dust, 0.5, 30, groundAt(w.stage, e.x, e.z, e.y + 2));
+        break;
+      case "dash": {
+        if (!f) break;
+        const g = groundAt(w.stage, f.x, f.z, f.y + 2);
+        const near = f.y - g < 9;
+        if (near) this.puff([f.x, g, f.z], 9, 0.9, 2.3, this.dust, 0.5, 30, g, 0.05);
+        const c: V = [f.x - f.dirX * 3, f.y + 9, f.z - f.dirZ * 3];
+        this.glow.add(SPRITE.ring, { at: c, size: 2.2, grow: 0.8, color: [1.5, 1.1, 0.7], life: 11, alpha: 0.5, normal: [f.dirX, 0.05, f.dirZ], spin: 0 });
+        break;
+      }
+      case "step": {
+        if (!f) break;
+        const g = groundAt(w.stage, f.x, f.z, f.y + 2);
+        const c = e.v ? team : SEA;
+        this.smoke.add(SPRITE.ground, { at: [f.x, Math.max(g + 0.3, f.y + 0.4), f.z], size: 3, grow: 0.95, color: [c[0] * 1.2, c[1] * 1.2, c[2] * 1.2], alpha: 0.85, life: 17, spin: 0 });
+        if (e.v) this.smoke.add(SPRITE.ground, { at: [f.x, f.y + 9, f.z], size: 4, grow: 0.8, color: [2, 1.8, 1.4], alpha: 0.9, life: 14, spin: 0 });
+        for (let i = 0; i < 9; i++) this.glow.add(SPRITE.streak, { at: [f.x + this.r(3), f.y + this.r(16, 2), f.z + this.r(3)], vel: [-f.dirX * 0.9, 0, -f.dirZ * 0.9], size: 0.12, color: e.v ? [2.6, 2, 1.1] : [c[0] * 2, c[1] * 2, c[2] * 2], life: 12, drag: 0.9, stretch: 5 });
+        if (f.y - g < 3) this.puff([f.x, g, f.z], 6, 0.7, 1.9, this.dust, 0.45, 24, g);
+        break;
+      }
+      case "jump":
+        if (f) {
+          const g = groundAt(w.stage, f.x, f.z, f.y + 2);
+          if (f.y - g < 5) this.puff([f.x, g, f.z], 10, 0.75, 2.2, this.dust, 0.5, 32, g, 0.05);
+        }
+        break;
+      case "land":
+        if (f) {
+          const hard = e.v ? 1.5 : 1;
+          this.puff([f.x, f.y, f.z], Math.round(13 * hard), 0.95 * hard, 2.2 * hard, this.dust, 0.55, 36 * hard, f.y, 0.05);
+          this.smoke.add(SPRITE.ground, { at: [f.x, f.y + 0.3, f.z], size: 3, grow: 1.1 * hard, color: PALE, alpha: 0.55, life: 16, spin: 0 });
+          if (e.v) this.flakes([f.x, f.y + 0.6, f.z], 8, 0.5, f.y);
+          this.shakes.push({ x: f.x, y: f.y, z: f.z, power: 0.42 * hard, slot: e.a });
+        }
+        break;
+      case "down":
+        if (f) {
+          this.puff([f.x, f.y, f.z], 16, 1.1, 2.8, this.dust, 0.6, 42, f.y, 0.06);
+          this.flakes([f.x, f.y + 1, f.z], 9, 0.6, f.y);
+          this.shakes.push({ x: f.x, y: f.y, z: f.z, power: 0.9, slot: e.a });
+        }
+        break;
+      case "kill":
+        this.explode(w, e.x, e.y, e.z, 2.3, team);
+        this.explode(w, e.x + 2, e.y + 4, e.z - 1, 1.4, team);
+        this.shakes.push({ x: e.x, y: e.y, z: e.z, power: 2.2, slot: e.a });
+        break;
+      case "burst": {
+        const c = BURST_TINT[f?.burstType ?? 0]!;
+        this.glow.add(SPRITE.ring, { at, size: 4, grow: 2.6, color: [c[0] * 2, c[1] * 2, c[2] * 2], life: 22, spin: 0 });
+        this.glow.add(SPRITE.flash, { at, size: 16, grow: 0.6, color: [c[0] * 2.4, c[1] * 2.4, c[2] * 2.4], life: 14 });
+        this.burstOut(at, 26, 2.4, [c[0] * 2.4, c[1] * 2.4, c[2] * 2.4], 0.2, 26);
+        if (actor) actor.rig.uniforms.tint.value.setRGB(...c);
+        this.shakes.push({ x: e.x, y: e.y, z: e.z, power: 0.9, slot: e.a });
+        break;
+      }
+      case "counter":
+      case "clash":
+      case "splice":
+        this.glow.add(SPRITE.ring, { at, size: 3, grow: 1.6, color: [2.2, 2.4, 1.4], life: 16, spin: 0 });
+        this.burstOut(at, 14, 2, [2.4, 2.4, 1.4], 0.16, 18);
+        break;
+      case "mode":
+      case "tow":
+        this.glow.add(SPRITE.ring, { at, size: 2, grow: 1.1, color: [SEA[0] * 2, SEA[1] * 2, SEA[2] * 2], life: 16, spin: 0 });
+        break;
+      case "spawn":
+        if (f) actor?.snap(f);
+        break;
+      default:
+    }
+  }
+
+  tick(w: World, actors: Actor[]): void {
+    this.shakes.length = 0;
+    this.smoke.tick();
+    this.glow.tick();
+    for (const e of w.events) this.onEvent(w, e, actors);
+    const live = new Set<number>();
+    for (const s of w.shots) {
+      live.add(s.id);
+      let t = this.tracks.get(s.id);
+      if (!t) {
+        const p = new Vector3(s.x, s.y, s.z);
+        t = { id: s.id, look: s.spec.look, team: s.team, pts: [], off: new Vector3(), roll: 0, dying: 0, homing: s.track, shot: s, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize() };
+        this.tracks.set(s.id, t);
+      }
+      t.shot = s;
+      t.prev.copy(t.now);
+      t.now.set(s.x, s.y, s.z);
+      if (t.off.lengthSq() > 0) t.off.multiplyScalar(s.spec.kind === "laser" ? 1 : 0.8);
+      if (s.vx || s.vy || s.vz) t.dir.set(s.vx, s.vy, s.vz).normalize();
+      t.roll += t.look === "blade" ? 0.52 : t.look === "lob" ? 0.16 : 0.03;
+      t.homing += ((s.track ? 1 : 0) - t.homing) * 0.3;
+      t.pts.push({ x: s.x + t.off.x, y: s.y + t.off.y, z: s.z + t.off.z });
+      const keep = t.look === "missile" ? 26 : t.look === "lob" ? 20 : t.look === "tracer" ? 5 : 11;
+      if (t.pts.length > keep) t.pts.shift();
+      if (t.look === "missile" && s.age % 3 === 0) this.smoke.add(SPRITE.smoke, { at: [s.x, s.y, s.z], size: 0.7, grow: 0.09, color: [0.72, 0.66, 0.58], alpha: 0.3, life: 22 });
+      if (t.look === "mine" && s.age > 24 && s.age % 40 === 0) this.glow.add(SPRITE.ring, { at: [s.x, s.y, s.z], size: 2, grow: 0.42, color: TEAM[s.team]!, alpha: 0.7, life: 22, spin: 0 });
+      if (t.look === "laser" && s.age % 2 === 0) {
+        const e: V = [s.x + s.vx * s.length, s.y + s.vy * s.length, s.z + s.vz * s.length];
+        if (s.length < 425) {
+          this.glow.add(SPRITE.flash, { at: e, size: 4 + s.spec.radius * 1.6, color: [2.6, 1.9, 1.2], life: 5 });
+          this.burstOut(e, 3, 1.6, [2.6, 1.5, 0.7], 0.15, 14);
+          if (s.age % 6 === 0) this.puff(e, 3, 0.5, 2.2, this.dust, 0.42, 28, -999, 0.12);
+        }
+      }
+    }
+    for (const [id, t] of this.tracks) {
+      if (live.has(id)) continue;
+      t.shot = null;
+      t.dying++;
+      t.pts.shift();
+      if (t.dying > 6 && t.pts.length < 2) this.tracks.delete(id);
+    }
+    for (const a of actors) {
+      const f = bySlot(w, a.slot)!;
+      this.around(w, f, a);
+    }
+  }
+
+  private around(w: World, f: Fighter, a: Actor): void {
+    const g = groundAt(w.stage, f.x, f.z, f.y + 2);
+    for (const m of a.motion.marks) {
+      const side = (m.side === "L" ? 1 : -1) * 2.2;
+      this.puff([f.x + Math.cos(f.yaw) * side, f.y, f.z - Math.sin(f.yaw) * side], 2, 0.18, 1.1, this.dust, 0.34, 20, f.y);
+    }
+    if ((f.st === ST.dash || f.st === ST.rise) && f.y - g < 14 && w.frame % 3 === 0) {
+      const k = 1 - (f.y - g) / 14;
+      this.puff([f.x + this.r(2), g, f.z + this.r(2)], 2, 0.5, 1.8 * k + 0.4, this.dust, 0.36 * k, 26, g, 0.05);
+    }
+    if (f.st === ST.slide && w.frame % 2 === 0) this.puff([f.x, f.y, f.z], 2, 0.5, 1.6, this.dust, 0.45, 24, f.y, 0.06);
+    if (f.st === ST.knock && w.frame % 4 === 0) this.smoke.add(SPRITE.smoke, { at: [f.x, f.y + 8, f.z], size: 1.5, grow: 0.1, color: [0.4, 0.34, 0.3], alpha: 0.4, life: 26 });
+    if (f.hp / f.hpMax < 0.3 && alive(f) && w.frame % 7 === 0) this.smoke.add(SPRITE.smoke, { at: [f.x + this.r(1.4), f.y + this.r(13, 8), f.z + this.r(1.4)], vel: [0, 0.16, 0], size: 0.9, grow: 0.07, color: [0.2, 0.17, 0.16], alpha: 0.38, life: 34 });
+    if (f.yellow && w.frame % 5 === 0) this.glow.add(SPRITE.streak, { at: [f.x + this.r(2.6), f.y + this.r(15, 1), f.z + this.r(2.6)], vel: [0, 0.3, 0], size: 0.12, color: [1.4, 1.2, 0.4], life: 16, stretch: 6 });
+    if (f.st === ST.stun && w.frame % 3 === 0) this.glow.add(SPRITE.streak, { at: [f.x + this.r(2.6), f.y + this.r(15, 4), f.z + this.r(2.6)], vel: [this.r(1), this.r(1), this.r(1)], size: 0.12, color: [1.2, 2.6, 2.2], life: 6, stretch: 3 });
+    if (f.burstLeft > 0 && w.frame % 2 === 0) {
+      const c = BURST_TINT[f.burstType]!;
+      this.glow.add(SPRITE.streak, { at: [f.x + this.r(3.4), f.y + this.r(12, 0), f.z + this.r(3.4)], vel: [0, this.r(0.7, 0.3), 0], size: 0.15, color: [c[0] * 2.2, c[1] * 2.2, c[2] * 2.2], life: 20, drag: 0.98, stretch: 4 });
+    }
+  }
+
+  frame(w: World, actors: Actor[], alpha: number, eye: Vector3): void {
+    const counts: Record<string, number> = {};
+    this.beams.begin();
+    this.jets.begin();
+    this.lines.begin();
+    this.arcs.begin();
+    for (const t of this.tracks.values()) {
+      const c = TEAM[t.team]!;
+      const tail: V = [DULL[0] + (c[0] - DULL[0]) * t.homing, DULL[1] + (c[1] - DULL[1]) * t.homing, DULL[2] + (c[2] - DULL[2]) * t.homing];
+      const s = t.shot;
+      const p = this.v.lerpVectors(t.prev, t.now, alpha).add(t.off).clone();
+      const pts = s && t.pts.length ? [...t.pts.slice(0, -1), { x: p.x, y: p.y, z: p.z }] : t.pts;
+      const fade = s ? 1 : Math.max(0, 1 - t.dying / 7);
+      if (t.look === "missile") this.lines.trail(pts, (k) => 0.18 + k * 0.42, tail, (k) => k * 0.62 * fade);
+      else if (t.look === "beam" || t.look === "lance" || t.look === "tracer") this.lines.trail(pts, (k) => k * (t.look === "lance" ? 0.62 : t.look === "tracer" ? 0.16 : 0.34), tail, (k) => k * k * 0.75 * fade);
+      else if (t.look === "shell" || t.look === "bolt" || t.look === "fin" || t.look === "lob") this.lines.trail(pts, (k) => 0.1 + k * (t.look === "bolt" ? 0.55 : 0.34), tail, (k) => k * 0.72 * fade);
+      if (!s) continue;
+      const r = s.spec.radius;
+      if (t.look === "beam" || t.look === "lance" || t.look === "tracer") {
+        const L = t.look === "lance" ? 17 : t.look === "tracer" ? 5.5 : 9.5;
+        const R = t.look === "lance" ? r * 0.72 : t.look === "tracer" ? 0.26 : 0.62;
+        const born = Math.min(L, s.age * s.spec.speed);
+        this.beams.put([p.x - t.dir.x * born, p.y - t.dir.y * born, p.z - t.dir.z * born], [p.x + t.dir.x * 1.5, p.y + t.dir.y * 1.5, p.z + t.dir.z * 1.5], R, c, 0);
+        continue;
+      }
+      if (t.look === "laser") {
+        const k = Math.min(1, s.age / 5) * Math.min(1, (s.spec.life - s.age) / 8 + 0.12);
+        const e: V = [s.x + s.vx * s.length, s.y + s.vy * s.length, s.z + s.vz * s.length];
+        this.beams.put([p.x, p.y, p.z], e, r * 0.9 * k, c, 2, 1.1);
+        this.beams.put([p.x, p.y, p.z], [p.x + t.dir.x * 5, p.y + t.dir.y * 5, p.z + t.dir.z * 5], r * 1.25 * k, c, 0, 1);
+        continue;
+      }
+      const name = SOLID[t.look]!;
+      const i = counts[name] ?? 0;
+      const mesh = this.solids[name]!;
+      if (i >= LIMIT[name]!) continue;
+      counts[name] = i + 1;
+      let scale = 1;
+      if (t.look === "wall") {
+        const up = Math.min(1, s.age / 12);
+        const out = Math.min(1, (s.spec.life - s.age) / 14);
+        this.q.setFromAxisAngle(this.s.set(0, 1, 0), s.length);
+        p.y -= (1 - Math.min(up, out) ** 0.6) * 21;
+      } else if (t.look === "drone") {
+        this.q.setFromAxisAngle(this.s.set(0, 1, 0), s.length || bySlot(w, s.owner)!.yaw);
+        p.y += Math.sin((w.frame + alpha) * 0.07 + s.id) * 0.5;
+        scale = Math.min(1, s.age / 10, (s.spec.life - s.age) / 8 + 0.01);
+        this.jets.put(p.clone().add(new Vector3(0, -0.6, 0)), new Vector3(0, -1, 0), 0.4, 2.4, JET, s.id);
+      } else if (t.look === "mine") {
+        this.q.setFromAxisAngle(this.s.set(0, 1, 0), w.frame * 0.012 + s.id);
+        p.y += Math.sin((w.frame + alpha) * 0.05 + s.id) * 0.35;
+        scale = Math.min(1, 0.3 + s.age / 14);
+        if ((w.frame + s.id * 7) % (s.age > 24 ? 18 : 60) < 5) this.glow.add(SPRITE.flash, { at: [p.x, p.y + 2.7, p.z], size: 1.3, color: [c[0] * 3, c[1] * 3, c[2] * 3], life: 2 });
+      } else {
+        this.q.setFromUnitVectors(this.z, t.dir);
+        if (t.look === "blade") this.q.multiply(new Quaternion().setFromAxisAngle(this.s.set(1, 0, 0), t.roll + alpha * 0.52)).premultiply(new Quaternion().setFromAxisAngle(t.dir, 1.35));
+        else this.q.multiply(new Quaternion().setFromAxisAngle(t.look === "lob" ? this.s.set(1, 0, 0) : this.z, t.roll));
+        if (t.look === "missile") this.jets.put(p.clone().addScaledVector(t.dir, -1.9), t.dir.clone().negate(), 0.34, 3.4, JET, s.id);
+        if (t.look === "fin") this.jets.put(p.clone().addScaledVector(t.dir, -1.7), t.dir.clone().negate(), 0.28, 3, JET, s.id);
+        if (t.look === "hook") {
+          const o = actors.find((a) => a.slot === s.owner);
+          if (o?.rig.model.muzzles["palm"]) {
+            const h = o.point("palm");
+            const chain = [];
+            for (let k = 0; k <= 14; k++) chain.push({ x: h.x + (p.x - h.x) * (k / 14), y: h.y + (p.y - h.y) * (k / 14) - Math.sin((k / 14) * Math.PI) * 0.8 + (k % 2) * 0.18, z: h.z + (p.z - h.z) * (k / 14) });
+            this.lines.trail(chain, () => 0.26, IRON, () => 1);
+          }
+        }
+      }
+      mesh.setMatrixAt(i, this.m.compose(p, this.q, this.s.setScalar(scale)));
+    }
+    for (const [name, mesh] of Object.entries(this.solids)) {
+      mesh.count = counts[name] ?? 0;
+      mesh.visible = mesh.count > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    for (const a of actors) {
+      const f = bySlot(w, a.slot)!;
+      if (f.st === ST.dead) continue;
+      const c = TEAM[f.team]!;
+      const heat = Math.max(0, a.motion.cur.heat);
+      const n = new Vector3();
+      a.rig.model.nozzles.forEach((z, i) => {
+        const k = z.group === "sail" ? Math.max(0, heat - 0.25) * Math.min(1, Math.max(0, a.motion.cur.sail) * 1.6) : z.group === "leg" ? Math.max(0, heat - 0.45) * 1.5 : heat;
+        if (k < 0.12) return;
+        const b = a.rig.bones[z.bone]!;
+        const at = b.localToWorld(new Vector3(...z.at));
+        n.set(...z.dir).normalize().transformDirection(b.matrixWorld);
+        const len = z.r * (4 + 15 * k) * (f.st === ST.dash ? 1.35 : 1);
+        this.jets.put(at, n, z.r * 0.92, len, f.burstLeft > 0 ? BURST_TINT[f.burstType]! : JET, i + a.slot * 7);
+      });
+      if (a.rig.model.id === "halyard" && a.motion.cur.blade > 0.5) {
+        const p = a.point("blade");
+        const e = a.point("blade", [0, 0, 10.6]);
+        this.beams.put([p.x, p.y, p.z], [e.x, e.y, e.z], 0.36, c, 1, 1);
+      }
+      if (a.blade.length > 2) {
+        const rows = a.blade.slice().sort((x, y) => y.age - x.age);
+        this.arcs.sheet(rows, [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8], [2.2, 1.9, 1.5], (k) => k ** 1.6 * 0.95);
+      }
+      if (f.act?.barrier && f.af >= f.act.barrier.from && f.af <= f.act.barrier.to) {
+        const s = Math.sin(a.yaw);
+        const k = Math.cos(a.yaw);
+        for (const side of [-1, 1]) {
+          const rows: { a: V; b: V }[] = [];
+          for (let i = 0; i <= 10; i++) {
+            const u = i / 10;
+            const y = a.at.y + 1 + u * 17;
+            const sx = side * (0.6 + u * 1.6);
+            const fz = 8.5 - (u - 0.45) ** 2 * 7;
+            const wide = side * (4.6 + Math.sin(u * 9 + w.frame * 0.7) * 0.6);
+            rows.push({ a: [a.at.x + s * (fz - 7) + k * wide, y, a.at.z + k * (fz - 7) - s * wide], b: [a.at.x + s * fz + k * sx * 0.3, y, a.at.z + k * fz - s * sx * 0.3] });
+          }
+          this.arcs.sheet(rows, [0.5, 1.3, 1.05], [1.6, 2.6, 2.2], (u) => Math.sin(u * Math.PI) * 0.8);
+        }
+      }
+      if (f.st === ST.guard || f.st === ST.guardHit) {
+        const s = Math.sin(a.yaw);
+        const k = Math.cos(a.yaw);
+        const rows: { a: V; b: V }[] = [];
+        for (let i = 0; i <= 12; i++) {
+          const u = (i / 12) * 2 - 1;
+          const o = u * 6.4;
+          const z = 6.5 - u * u * 3.2;
+          const x0 = a.at.x + s * z + k * o;
+          const z0 = a.at.z + k * z - s * o;
+          rows.push({ a: [x0, a.at.y + 2, z0], b: [x0, a.at.y + 17, z0] });
+        }
+        const hot = f.st === ST.guardHit ? 2.4 : 1;
+        this.arcs.sheet(rows, [0.35 * hot, 0.9 * hot, 0.72 * hot], [0.7 * hot, 1.6 * hot, 1.3 * hot], (u) => Math.sin(u * Math.PI) * 0.5);
+      }
+    }
+    this.beams.end();
+    this.jets.end();
+    this.lines.end();
+    this.arcs.end();
+    this.eye(alpha, eye);
+  }
+
+  eye(alpha: number, eye: Vector3): void {
+    this.smoke.write(alpha, eye);
+    this.glow.write(alpha, eye);
+  }
+
+  clear(): void {
+    this.tracks.clear();
+    this.smoke.clear();
+    this.glow.clear();
+  }
+}

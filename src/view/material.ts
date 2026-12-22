@@ -1,6 +1,6 @@
-import { Color, MeshStandardNodeMaterial, type Node } from "three/webgpu";
+import { Color, MeshStandardNodeMaterial, type Node, Vector3 } from "three/webgpu";
 import {
-  attribute, cameraPosition, clamp, dot, float, max, mix, mx_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionGeometry, positionViewDirection, positionWorld, pow, sin, smoothstep, uniform, vec2, vec3,
+  attribute, bool, cameraPosition, clamp, dot, float, fract, length, max, mix, mx_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionGeometry, positionViewDirection, positionWorld, pow, screenCoordinate, sin, smoothstep, uniform, vec2, vec3,
 } from "three/tsl";
 
 export interface MechUniforms {
@@ -57,7 +57,8 @@ export function mechMaterial(): { material: MeshStandardNodeMaterial; uniforms: 
   return { material: m, uniforms: { heat, flash, tint, burst, damage, dust } as unknown as MechUniforms };
 }
 
-export function propMaterial(dustColor: [number, number, number]): MeshStandardNodeMaterial {
+export function propMaterial(dustColor: [number, number, number]): { material: MeshStandardNodeMaterial; focus: { value: Vector3 } } {
+  const focus = uniform(new Vector3(0, -900, 0));
   const m = new MeshStandardNodeMaterial();
   const base = attribute("aColor", "vec3") as unknown as Node<"vec3">;
   const surf = attribute("aSurf", "vec4") as unknown as Node<"vec4">;
@@ -76,10 +77,22 @@ export function propMaterial(dustColor: [number, number, number]): MeshStandardN
   m.roughnessNode = clamp(surf.x.add(settle.mul(0.4)), 0.2, 1);
   m.metalnessNode = surf.y.mul(float(1).sub(settle));
   m.emissiveNode = base.mul(clamp(surf.z, 0, 1)).mul(2);
-  return m;
+  const toFocus = focus.sub(cameraPosition);
+  const span = length(toFocus);
+  const ray = toFocus.div(max(span, 0.01));
+  const rel = p.sub(cameraPosition);
+  const along = dot(rel, ray);
+  const off = length(rel.sub(ray.mul(along)));
+  const open = mix(float(5), float(12), clamp(along.div(span), 0, 1));
+  const veil = smoothstep(open, open.mul(0.62), off).mul(smoothstep(span.sub(3), span.sub(9), along));
+  const grid = screenCoordinate.xy.floor();
+  const dither = fract(grid.x.mul(0.7548776662).add(grid.y.mul(0.569840296)));
+  m.maskNode = dither.greaterThan(veil.mul(0.93)) as unknown as Node<"bool">;
+  m.maskShadowNode = bool(true) as unknown as Node<"bool">;
+  return { material: m, focus: focus as unknown as { value: Vector3 } };
 }
 
-export function soilMaterial(o: { soil: [number, number, number][]; crack: number; crackScale: number; ripple: number }): MeshStandardNodeMaterial {
+export function soilMaterial(o: { soil: [number, number, number][]; crack: number; crackScale: number; ripple: number; pool: number; poolTint: [number, number, number] }): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial();
   const p = positionWorld.xz;
   const [a, b, c] = o.soil as [[number, number, number], [number, number, number], [number, number, number]];
@@ -101,8 +114,14 @@ export function soilMaterial(o: { soil: [number, number, number][]; crack: numbe
     const w = sin(p.x.mul(0.9).add(p.y.mul(0.35)).add(mid.mul(16)).add(broad.mul(30))).mul(0.5).add(0.5);
     col = col.mul(float(1).sub(w.mul(0.13 * o.ripple).mul(near)));
   }
+  const wet = mx_noise_float(vec3(p.x.mul(0.017), 11.5, p.y.mul(0.017))).mul(0.5).add(0.5).add(mid.sub(0.5).mul(0.16)).add(fine.sub(0.5).mul(0.02));
+  const flat = smoothstep(1.4, 0.2, positionWorld.y);
+  const shore = smoothstep(0.6, 0.66, wet).mul(flat);
+  const pool = smoothstep(0.655, 0.675, wet).mul(flat);
+  col = col.mul(float(1).sub(shore.mul(0.3 * o.pool)));
+  col = mix(col, vec3(...o.poolTint), pool.mul(o.pool));
   m.colorNode = col as unknown as Node<"vec3">;
-  m.roughnessNode = mix(float(0.98), float(0.82), mid);
+  m.roughnessNode = mix(mix(float(0.98), float(0.82), mid), float(0.06), pool);
   m.metalnessNode = float(0);
   return m;
 }

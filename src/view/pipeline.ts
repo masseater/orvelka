@@ -30,15 +30,15 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
     gtao.scale.value = 1.25;
     if (gtao.samples) gtao.samples.value = quality === "high" ? 12 : 8;
     const shade = gtao.getTextureNode().r;
-    lit = lit.mul(mix(vec3(0.3, 0.26, 0.28), vec3(1, 1, 1), shade)) as unknown as Node<"vec3">;
+    lit = lit.mul(mix(vec3(0.34, 0.29, 0.36), vec3(1, 1, 1), shade)) as unknown as Node<"vec3">;
   }
   const glow = bloom(color as unknown as Node<"vec4">, 0.42, 0.55, 1.05);
   let c: Node<"vec3"> = lit.add(vec3(glow.rgb)) as unknown as Node<"vec3">;
   const toned = renderOutput(vec4(c, 1), renderer.toneMapping, renderer.outputColorSpace);
   c = toned.rgb as unknown as Node<"vec3">;
   const l = luminance(c);
-  c = mix(vec3(l), c, float(1.1)) as unknown as Node<"vec3">;
-  c = c.mul(mix(vec3(0.96, 0.93, 1.02), vec3(1.02, 1.0, 0.965), smoothstep(0.08, 0.7, l))) as unknown as Node<"vec3">;
+  c = mix(vec3(l), c, float(1.06)) as unknown as Node<"vec3">;
+  c = c.mul(mix(vec3(0.97, 0.94, 1.04), vec3(1.01, 1.0, 0.985), smoothstep(0.08, 0.7, l))) as unknown as Node<"vec3">;
   const aa = fxaa(convertToTexture(vec4(clamp(c, 0, 1), 1))) as unknown as Node<"vec4">;
   const d = screenUV.sub(vec2(0.5, 0.5));
   const v = smoothstep(0.32, 0.86, dot(d, d).mul(2).sqrt());

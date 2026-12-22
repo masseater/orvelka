@@ -12,6 +12,8 @@ export interface StageLook {
   crack: number;
   crackScale: number;
   ripple: number;
+  pool: number;
+  poolTint: number;
   palette: Palette;
   dust: number;
 }
@@ -26,18 +28,18 @@ const paint = (c: Record<string, number>): Palette => ({
 
 export const LOOKS: Record<string, StageLook> = {
   saltpan: {
-    sky: { zenith: 0x5f9196, mid: 0xa9c0ae, haze: 0xe9d9ae, ground: 0xb7a179, sun: 0xffe9c4, sunPower: 5.2, sunDir: [-0.62, 0.55, 0.5], ambient: 0.35, fogNear: 180, fogFar: 1250, cloud: 0.55 },
-    soil: [0xd9ccb0, 0xb89b74, 0xefe8d6], crack: 0.5, crackScale: 0.055, ripple: 0.4, dust: 0xd8c8a6,
-    palette: paint({ main: 0x8d4a32, second: 0x5c6f6a, accent: 0xd6a53c, frame: 0x4a3a32, trim: 0xb9a98c }),
+    sky: { zenith: 0x2f7f9c, mid: 0x86c0c6, haze: 0xf6e3c4, ground: 0xcbb8a4, sun: 0xffefd2, sunPower: 4.6, sunDir: [-0.62, 0.55, 0.5], ambient: 0.4, fogNear: 180, fogFar: 1250, cloud: 0.55 },
+    soil: [0xe9e1d3, 0xd3a795, 0xf6f1e6], crack: 0.55, crackScale: 0.055, ripple: 0.25, pool: 0.75, poolTint: 0xb4596a, dust: 0xe6dccb,
+    palette: paint({ main: 0x9c4a30, second: 0x3f7f86, accent: 0xe0a02c, frame: 0x4a3a34, trim: 0xe4d8c6 }),
   },
   drydock: {
-    sky: { zenith: 0x6f8aa0, mid: 0xc7b7a2, haze: 0xf0c99a, ground: 0x8b7f70, sun: 0xffd6a0, sunPower: 5.0, sunDir: [0.72, 0.42, 0.38], ambient: 0.34, fogNear: 200, fogFar: 1300, cloud: 0.7 },
-    soil: [0x9d9382, 0x776c5e, 0xb9ad98], crack: 0.16, crackScale: 0.03, ripple: 0.1, dust: 0xbfae92,
-    palette: paint({ main: 0xb3a893, second: 0x3e6f6a, accent: 0xc8542e, frame: 0x5a5148, trim: 0xd9b04a }),
+    sky: { zenith: 0x4b6c9c, mid: 0xd0a8a0, haze: 0xffcf96, ground: 0x8f8078, sun: 0xffd9a8, sunPower: 5.6, sunDir: [0.72, 0.5, 0.38], ambient: 0.75, fogNear: 200, fogFar: 1300, cloud: 0.7 },
+    soil: [0xb9b8b2, 0x8c9092, 0xd2cbbd], crack: 0.16, crackScale: 0.03, ripple: 0.05, pool: 0.5, poolTint: 0x39514f, dust: 0xc4b6a2,
+    palette: paint({ main: 0xb4b0a6, second: 0x2f7272, accent: 0xd8552a, frame: 0x545054, trim: 0xe6b23a }),
   },
   whalefall: {
-    sky: { zenith: 0x7d8f8a, mid: 0xb7bba3, haze: 0xdfd6b8, ground: 0x7f7466, sun: 0xfff2d6, sunPower: 4.2, sunDir: [-0.35, 0.7, -0.55], ambient: 0.5, fogNear: 120, fogFar: 950, cloud: 0.9 },
-    soil: [0x9b8a78, 0x6f6157, 0xb9ab92], crack: 0, crackScale: 0.05, ripple: 1, dust: 0xa79780,
+    sky: { zenith: 0x6f97a0, mid: 0xb4ccbe, haze: 0xeceacb, ground: 0x86877a, sun: 0xfff4da, sunPower: 5.0, sunDir: [-0.35, 0.7, -0.55], ambient: 0.5, fogNear: 120, fogFar: 950, cloud: 0.9 },
+    soil: [0x97a08d, 0x66736d, 0xc8c5a8], crack: 0, crackScale: 0.05, ripple: 1, pool: 0.4, poolTint: 0x3e5c55, dust: 0xaeb09a,
     palette: paint({ main: 0xe2d8bf, second: 0xc4b596, accent: 0x7fa58c, frame: 0x8b7a62, trim: 0x9db39a }),
   },
 };
@@ -125,22 +127,29 @@ function wreck(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
 }
 
 function rock(b: StageBuilder, s: Extract<Solid, { t: "cyl" }>, a: number, c: number): void {
-  const n = 18;
-  const rows = 11;
+  const n = 30;
+  const rows = 26;
   const phase = span(0, 9);
+  const ledge = Array.from({ length: rows + 1 }, () => span(-0.05, 0.05));
   const rings: V3[][] = [];
   for (let k = 0; k <= rows; k++) {
     const t = k / rows;
-    const bulge = (k % 2 ? 1.03 : 0.93) * (0.94 + 0.08 * Math.sin(t * 9 + phase)) * (t > 0.92 ? 0.8 : 1);
+    const waist = 1.06 - 0.36 * Math.exp(-(((t - 0.4) / 0.24) ** 2)) + 0.1 * Math.exp(-(((t - 0.8) / 0.12) ** 2)) - (t > 0.86 ? ((t - 0.86) / 0.14) ** 2 * 0.55 : 0);
     rings.push(Array.from({ length: n }, (_, i): V3 => {
       const u = (i / n) * Math.PI * 2;
-      const r = s.r * bulge * (0.95 + 0.06 * Math.sin(u * 3 + phase + k * 0.35) + 0.035 * Math.sin(u * 7 + k));
-      return [Math.cos(u) * r, t * s.y1 + Math.sin(u * 2 + k) * 0.18 * (t > 0 && t < 1 ? 1 : 0), Math.sin(u) * r];
+      const lobes = 0.07 * Math.sin(u * 2 + phase + t * 1.6) + 0.045 * Math.sin(u * 5 + phase * 2 - t * 3) + 0.03 * Math.sin(u * 11 + k * 0.7);
+      const r = s.r * (waist + ledge[k]! + lobes);
+      return [Math.cos(u) * r + Math.sin(phase + t * 2) * s.r * 0.06, t * s.y1 + Math.sin(u * 2 + phase) * 0.5 * Math.sin(t * Math.PI), Math.sin(u) * r + Math.cos(phase + t * 2) * s.r * 0.06];
     }));
   }
   const p = loft(rings, a);
-  for (const f of p.faces) if (/r\d+/.test(f.tag) && Number(f.tag.slice(1)) % 3 === 1) f.mat = c;
-  b.place(p, [s.x, 0, s.z], 0, { bevel: 0.22 });
+  for (const f of p.faces) {
+    if (f.tag[0] !== "r") continue;
+    f.soft = true;
+    const k = Number(f.tag.slice(1));
+    if (Math.sin(k * 1.9 + phase) > 0.55) f.mat = c;
+  }
+  b.place(p, [s.x, 0, s.z], 0, { bevel: 0.12 });
   const crust: Poly[] = [];
   for (let i = 0; i < 9; i++) {
     const u = span(0, 6.28);
@@ -328,18 +337,37 @@ function litter(b: StageBuilder, stage: Stage): void {
 function horizon(b: StageBuilder, stage: Stage): void {
   const far = stage.half;
   if (stage.id === "drydock") {
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * 6.283 + 0.2;
-      const r = far * span(1.75, 2.5);
-      const h = span(26, 76);
-      const w = span(26, 60);
-      const p = hull([{ y: 0, w, d: w * 0.6, c: 1 }, { y: h, w, d: w * 0.6, c: 1 }], rnd() < 0.5 ? main : second);
-      for (const d of [[0, 0, 1], [0, 0, -1]] as V3[]) for (const q of p.strips(p.pick(d), [1, 0, 0], 6)) p.recess(q, 1.1, 0.8);
-      b.place(p, [Math.sin(a) * r, 0, Math.cos(a) * r], a, { bevel: 0.2 });
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * 6.283 + 0.2;
+      const r = far * span(1.7, 2.3);
+      const at: V3 = [Math.sin(a) * r, rim(stage, Math.sin(a) * r, Math.cos(a) * r) - 6, Math.cos(a) * r];
+      const kind = i % 3;
+      if (kind === 0) {
+        const silo: Poly[] = [];
+        for (let k = 0; k < 4; k++) {
+          const h = 46 + (k % 2) * 7;
+          const c = lathe([[11, 0], [11, h], [9.6, h + 3.4], [3, h + 6.4], [2.6, h + 9]], 20, k % 2 ? second : main, "y");
+          for (let q = 1; q < 6; q++) c.seam([0, (h * q) / 6, 0], [0, 1, 0], 0.5);
+          silo.push(c.move(-36 + k * 24, 0, 0));
+        }
+        silo.push(hull([{ y: 58, w: 92, d: 5, c: 0.6 }, { y: 64, w: 92, d: 5, c: 0.6 }], accent), rod([-46, 0, 0], [-46, 74, 0], 2.4, trim, 10));
+        b.place(merge(...silo), at, a, { bevel: 0.2 });
+      } else {
+        const bays = 4 + (i % 3);
+        const w = 21;
+        const wall = 17 + (i % 4) * 4;
+        const prof: V2[] = [[(-bays * w) / 2, 0]];
+        for (let k = 0; k < bays; k++) prof.push([(-bays * w) / 2 + k * w, wall], [(-bays * w) / 2 + k * w + 2.5, wall + 10]);
+        prof.push([(bays * w) / 2, wall], [(bays * w) / 2, 0]);
+        const shed = slab(prof.reverse(), 54, kind === 1 ? main : second, { axis: "z", inset: 0 });
+        const body = hull([{ y: 0, w: bays * w - 1, d: 56, c: 1 }, { y: wall - 3, w: bays * w - 1, d: 56, c: 1 }], kind === 1 ? main : second);
+        for (const d of [1, -1]) body.strips(body.pick([0, 0, d]), [1, 0, 0], bays * 2).forEach((q, k) => (k % 2 ? body.recess(q, 1.6, 1.4, deep) : body.panel(q, 0.8, 0.4)));
+        b.place(merge(shed, body), at, a, { bevel: 0.15 });
+      }
     }
     for (const [x, z] of [[-420, -260], [380, -390], [90, 470]] as V2[]) {
       const p = merge(rod([-9, 0, 0], [-3, 90, 0], 1.6, accent, 7), rod([9, 0, 0], [3, 90, 0], 1.6, accent, 7), rod([-34, 84, 0], [74, 104, 0], 2.2, accent, 7), rod([0, 90, 0], [0, 122, 0], 1.3, accent, 7), rod([0, 122, 0], [70, 103, 0], 0.4, frame, 6), rod([0, 122, 0], [-32, 85, 0], 0.4, frame, 6));
-      b.place(p, [x, 0, z], span(0, 6), { bevel: 0.1 });
+      b.place(p, [x, rim(stage, x, z) - 3, z], span(0, 6), { bevel: 0.1 });
     }
     return;
   }
@@ -350,7 +378,7 @@ function horizon(b: StageBuilder, stage: Stage): void {
     const house = hull([{ y: 28, w: 27, d: 22, z: -58, c: 1 }, { y: 58, w: 25, d: 19, z: -58, c: 1 }], mark);
     for (const f of [house.pick([0, 0, 1]), house.pick([1, 0, 0]), house.pick([-1, 0, 0])]) for (const q of house.strips(f, [0, 1, 0], 6)) house.recess(q, 1.1, 0.5, deep);
     const mast = merge(rod([0, 30, 0], [0, 70, 0], 0.9, frame, 7), rod([0, 34, 0], [0, 62, 30], 0.6, frame, 7), rod([0, 30, 36], [0, 62, 36], 0.8, frame, 7), rod([0, 56, -62], [0, 82, -62], 1.6, accent, 9));
-    b.place(merge(p, house, mast).scale(k).turn(0, 0, roll), [x, -4, z], yaw, { bevel: 0.25 });
+    b.place(merge(p, house, mast).scale(k).turn(0, 0, roll), [x, rim(stage, x, z) - 20 * k, z], yaw, { bevel: 0.25 });
   };
   if (stage.id === "saltpan") {
     ship(-430, 200, 0.7, 1.2, 0.16);
@@ -367,6 +395,13 @@ function horizon(b: StageBuilder, stage: Stage): void {
       }
     }
   }
+}
+
+function rim(stage: Stage, x: number, z: number): number {
+  const d = Math.max(Math.abs(x), Math.abs(z)) - (stage.half + 12);
+  if (d <= 0) return 0;
+  const k = Math.min(1, d / 260);
+  return k * k * (12 * Math.sin(x * 0.007 + 1.3) * Math.cos(z * 0.006) + 7 * Math.sin(x * 0.013 + z * 0.011)) + (d > 700 ? (d - 700) * 0.045 * (1 + 0.7 * Math.sin(x * 0.0021 + z * 0.0033)) : 0);
 }
 
 export function buildStage(stage: Stage): BufferGeometry {
@@ -412,23 +447,19 @@ export function buildGround(stage: Stage): BufferGeometry {
   const inner = 150;
   const e = stage.half + 12;
   const coords: number[] = [];
-  for (const r of [2600, 1500, 900, 600, 430, 330, 280]) if (r > e + 14) coords.push(-r);
+  const outer: number[] = [];
+  for (let r = e + 14; r < 2700; r *= 1.075) outer.push(r);
+  for (const r of outer.slice().reverse()) coords.push(-r);
   for (let i = 0; i <= inner; i++) coords.push(-e + (2 * e * i) / inner);
-  for (const r of [280, 330, 430, 600, 900, 1500, 2600]) if (r > e + 14) coords.push(r);
+  coords.push(...outer);
   const n = coords.length;
   const pos = new Float32Array(n * n * 3);
   const idx: number[] = [];
-  const far = (x: number, z: number): number => {
-    const d = Math.max(Math.abs(x), Math.abs(z)) - e;
-    if (d <= 0) return 0;
-    const k = Math.min(1, d / 260);
-    return k * k * (12 * Math.sin(x * 0.007 + 1.3) * Math.cos(z * 0.006) + 7 * Math.sin(x * 0.013 + z * 0.011)) + (d > 700 ? (d - 700) * 0.045 * (1 + 0.7 * Math.sin(x * 0.0021 + z * 0.0033)) : 0);
-  };
   coords.forEach((z, j) => coords.forEach((x, i) => {
     const k = j * n + i;
     pos[k * 3] = x;
     const hill = stage.solids.reduce((h, s) => (s.t === "hill" ? Math.max(h, surfaceAt({ ...stage, solids: [s] }, x, z)) : h), 0);
-    pos[k * 3 + 1] = hill + far(x, z);
+    pos[k * 3 + 1] = hill + rim(stage, x, z);
     pos[k * 3 + 2] = z;
     if (i && j) idx.push(k - n - 1, k - 1, k, k - n - 1, k, k - n);
   }));

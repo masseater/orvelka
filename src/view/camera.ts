@@ -1,0 +1,124 @@
+import { PerspectiveCamera, Vector3 } from "three/webgpu";
+import { segmentHit, surfaceAt, type Stage } from "../sim/stage.ts";
+import { ST, type Fighter } from "../sim/state.ts";
+import type { Shake } from "./effects.ts";
+
+const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
+
+export const CAMERA = { distance: 57, height: 27, fov: 48, turn: 0.17, tilt: 0.12, shake: 1 };
+
+interface State {
+  yaw: number;
+  pitch: number;
+  reach: number;
+  fov: number;
+  lift: number;
+  side: number;
+}
+
+export class Follow {
+  readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.6, 5200);
+  private cur: State = { yaw: 0, pitch: 0, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, side: 0 };
+  private prev: State = { ...this.cur };
+  private trauma = 0;
+  private clock = 0;
+  private push = new Vector3();
+  private ready = false;
+  private v = new Vector3();
+  private look = new Vector3();
+  shake = 1;
+
+  tick(stage: Stage, f: Fighter, t: Fighter | undefined, shakes: Shake[]): void {
+    this.prev = { ...this.cur };
+    const c = this.cur;
+    let yaw = f.yaw;
+    let pitch = 0;
+    let near = 0;
+    if (t) {
+      const dx = t.x - f.x;
+      const dz = t.z - f.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 3) yaw = Math.atan2(dx, dz);
+      else yaw = c.yaw;
+      pitch = clamp(Math.atan2(t.y - f.y, Math.max(26, d)), -0.62, 0.72);
+      near = clamp(1 - d / 34, 0, 1);
+    }
+    if (!this.ready) {
+      c.yaw = yaw;
+      c.pitch = pitch;
+      this.ready = true;
+      this.prev = { ...c };
+    }
+    const gap = wrap(yaw - c.yaw);
+    c.yaw += gap * clamp(CAMERA.turn * (1 - near * 0.62) + Math.abs(gap) * 0.03, 0, 0.3);
+    c.pitch += (pitch - c.pitch) * CAMERA.tilt;
+    const rush = f.st === ST.dash || (f.mk !== "" && f.mPhase === 0) ? 1 : 0;
+    const strike = f.mk !== "" && f.mPhase === 1 ? 1 : 0;
+    c.fov += (CAMERA.fov + rush * 4.5 - strike * 2 - c.fov) * (rush ? 0.2 : 0.09);
+    c.lift += ((f.st === ST.land ? -1.1 : 0) + clamp(-f.vy * 0.5, -0.9, 0.9) - c.lift) * 0.2;
+    c.side += (near * 9 - c.side) * 0.07;
+    const reach = this.clear(stage, f.x, f.y + 13, f.z, c);
+    c.reach += (reach - c.reach) * (reach < c.reach ? 0.45 : 0.06);
+    for (const s of shakes) {
+      const d = Math.hypot(s.x - f.x, s.y - f.y, s.z - f.z);
+      const own = s.slot === f.slot ? 1 : 0.42;
+      const k = s.power * own * clamp(1.15 - d / 170, 0, 1);
+      this.trauma = Math.min(1.5, this.trauma + k * 0.42);
+      if (d > 1) this.push.add(this.v.set((f.x - s.x) / d, 0.2, (f.z - s.z) / d).multiplyScalar(k * 0.5));
+    }
+    this.trauma *= 0.87;
+    this.push.multiplyScalar(0.76);
+    this.clock++;
+  }
+
+  private clear(stage: Stage, x: number, y: number, z: number, c: State): number {
+    const s = Math.sin(c.yaw);
+    const k = Math.cos(c.yaw);
+    const p = Math.cos(c.pitch * 0.72);
+    const q = Math.sin(c.pitch * 0.72);
+    const D = CAMERA.distance;
+    const hit = segmentHit(stage, x, y, z, x - s * p * D, y - q * D + CAMERA.height - 13, z - k * p * D);
+    return hit < 0 ? D : clamp(D * hit * 0.92, 24, D);
+  }
+
+  frame(alpha: number, at: Vector3, stage: Stage, aspect: number): void {
+    const a = this.prev;
+    const b = this.cur;
+    const m = (k: keyof State): number => a[k] + (b[k] - a[k]) * alpha;
+    const yaw = a.yaw + wrap(b.yaw - a.yaw) * alpha;
+    const pitch = m("pitch");
+    const reach = m("reach");
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
+    const cam = this.camera;
+    const tight = 1 - (CAMERA.distance - reach) / 60;
+    const wide = clamp(1.5 / aspect, 0.9, 1.35);
+    const R = reach * wide;
+    const ph = pitch * 0.72;
+    const side = m("side");
+    cam.position.set(at.x - s * Math.cos(ph) * R - c * side, at.y + CAMERA.height * tight - Math.sin(ph) * R + m("lift"), at.z - c * Math.cos(ph) * R + s * side);
+    const floor = surfaceAt(stage, cam.position.x, cam.position.z);
+    const lowest = floor > at.y + 9 ? -999 : floor + 3;
+    if (cam.position.y < lowest) cam.position.y = lowest;
+    const ahead = 74;
+    this.look.set(at.x + s * Math.cos(pitch) * ahead, at.y + 11.5 + Math.sin(pitch) * ahead, at.z + c * Math.cos(pitch) * ahead);
+    const t = this.trauma ** 1.6 * this.shake;
+    const n = this.clock + alpha;
+    cam.position.addScaledVector(this.push, this.shake);
+    this.look.x += Math.sin(n * 1.9) * t * 1.5;
+    this.look.y += Math.sin(n * 2.35 + 1) * t * 1.9;
+    this.look.z += Math.sin(n * 2.1 + 2) * t * 1.5;
+    cam.up.set(0, 1, 0);
+    cam.lookAt(this.look);
+    cam.rotateZ(Math.sin(n * 1.55) * t * 0.022);
+    cam.fov = m("fov") * (aspect < 1.2 ? 1.12 : 1);
+    cam.aspect = aspect;
+    cam.updateProjectionMatrix();
+    cam.updateMatrixWorld(true);
+  }
+
+  get heading(): number {
+    return this.cur.yaw;
+  }
+}

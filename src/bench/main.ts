@@ -1,6 +1,7 @@
 import { model } from "./model.ts";
 import { sheet } from "./sheet.ts";
 import { stage } from "./stage.ts";
+import { duel } from "./duel.ts";
 import { strip } from "./strip.ts";
 
 const q = new URLSearchParams(location.search);
@@ -9,6 +10,7 @@ const run = async (): Promise<void> => {
   if (mode === "sheet") await sheet(q);
   if (mode === "model") await model(q);
   if (mode === "stage") await stage(q);
+  if (mode === "duel") await duel(q);
   if (mode === "strip") await strip(q);
   (window as unknown as { benchReady: boolean }).benchReady = true;
 };

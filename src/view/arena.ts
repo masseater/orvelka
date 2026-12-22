@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, FogExp2, Color, Mesh, PCFShadowMap, Scene, WebGPURenderer } from "three/webgpu";
+import { NeutralToneMapping, FogExp2, Color, Mesh, PCFShadowMap, Scene, type Vector3, WebGPURenderer } from "three/webgpu";
 import { type Stage } from "../sim/stage.ts";
 import { propMaterial, soilMaterial } from "./material.ts";
 import { environment, fill, skyDome, sunLight } from "./sky.ts";
@@ -6,8 +6,8 @@ import { LOOKS, buildGround, buildStage, linear } from "./stagebuild.ts";
 
 export async function createRenderer(antialias = false, forceWebGL = false): Promise<WebGPURenderer> {
   const r = new WebGPURenderer({ antialias, forceWebGL, powerPreference: "high-performance" });
-  r.toneMapping = ACESFilmicToneMapping;
-  r.toneMappingExposure = 0.78;
+  r.toneMapping = NeutralToneMapping;
+  r.toneMappingExposure = 0.92;
   r.shadowMap.enabled = true;
   r.shadowMap.type = PCFShadowMap;
   await r.init();
@@ -18,6 +18,8 @@ const cache = new Map<string, { props: ReturnType<typeof buildStage>; ground: Re
 
 export interface Arena {
   scene: Scene;
+  focus(at: Vector3): void;
+  refreshShadow(on: boolean): void;
   dispose(): void;
 }
 
@@ -34,10 +36,11 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     g = { props: buildStage(stage), ground: buildGround(stage) };
     cache.set(stage.id, g);
   }
-  const props = new Mesh(g.props, propMaterial(linear(look.dust)));
+  const veil = propMaterial(linear(look.dust));
+  const props = new Mesh(g.props, veil.material);
   props.castShadow = true;
   props.receiveShadow = true;
-  const soil = soilMaterial({ soil: look.soil.map(linear), crack: look.crack, crackScale: look.crackScale, ripple: look.ripple });
+  const soil = soilMaterial({ soil: look.soil.map(linear), crack: look.crack, crackScale: look.crackScale, ripple: look.ripple, pool: look.pool, poolTint: linear(look.poolTint) });
   const ground = new Mesh(g.ground, soil);
   ground.receiveShadow = true;
   scene.add(props, ground);
@@ -49,6 +52,10 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   scene.add(sun, sun.target, fill(look.sky));
   return {
     scene,
+    focus: (at) => veil.focus.value.set(at.x, at.y + 9, at.z),
+    refreshShadow(on) {
+      sun.shadow.autoUpdate = on;
+    },
     dispose() {
       (props.material as { dispose(): void }).dispose();
       soil.dispose();
