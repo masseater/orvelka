@@ -263,7 +263,7 @@ export class Hud {
     this.text(String(me.hp), x + 4 + shake, y - 18, 84, color);
     this.text(m.name, x + 206, y - 60, 20, SALT);
     this.text(String(m.cost), x + 206, y - 34, 26, GOLD);
-    if (m.modes.length > 1 && (me.mode || m.id === "kedge")) this.text(m.modes[me.mode]!.name, x + 206, y - 14, 15, SEA, "left", 700, BODY);
+    if (m.modes.length > 1 && (me.mode || m.actions.main.length > 1)) this.text(m.modes[me.mode]!.name, x + 206, y - 14, 15, SEA, "left", 700, BODY);
     g.fillStyle = alpha(SALT, 0.2);
     g.fillRect(x + 4, y - 8, 292, 6);
     g.fillStyle = ROSE;
@@ -298,7 +298,7 @@ export class Hud {
     this.veil += ((this.covered ? 1 : 0) - this.veil) * 0.2;
     const thin = 1 - this.veil * 0.78;
     const list = actionsOf(spec(me));
-    const alt = me.mode === 1 && spec(me).id === "kedge";
+    const alt = me.mode === 1 && spec(me).actions.main.length > 1;
     const rows = [alt ? 1 : 0, alt ? 3 : 2, 4, 5, 6, 7].filter((i) => list[i]).reverse();
     const rw = 214;
     const rh = 42;

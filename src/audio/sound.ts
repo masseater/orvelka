@@ -183,6 +183,37 @@ export class Sound {
         this.tone(to, "triangle", 190, 40, 0.26, 0.95);
         if (look !== "shell") this.tone(to, "sine", 80, 30, 0.4, 0.7);
         break;
+      case "wave":
+        this.tone(to, "sawtooth", 116, 104, 0.62, 0.34, 0, 0.03);
+        this.tone(to, "sawtooth", 174, 155, 0.62, 0.2, 0, 0.03);
+        this.tone(to, "square", 58, 52, 0.7, 0.26, 0, 0.03);
+        this.hiss(to, "bandpass", 520, 300, 1.4, 0.5, 0.3, 0, 0.03);
+        break;
+      case "fog":
+        this.hiss(to, "lowpass", 1400, 260, 0.4, 1.1, 0.7, 0, 0.12);
+        break;
+      case "needle":
+        this.hiss(to, "highpass", 5200, 2600, 0.9, 0.1, 0.5);
+        this.clang(to, 2100, 0.22, 0.1);
+        break;
+      case "spear":
+        this.hiss(to, "bandpass", 1500, 420, 0.8, 0.26, 0.8);
+        this.tone(to, "triangle", 230, 60, 0.2, 0.6);
+        this.clang(to, 820, 0.34, 0.1);
+        break;
+      case "buoy":
+        this.tone(to, "sine", 210, 78, 0.26, 0.9);
+        this.hiss(to, "lowpass", 900, 200, 0.6, 0.18, 0.5);
+        break;
+      case "lens":
+      case "dart":
+        this.clang(to, 1760, 0.6, 0.12);
+        this.tone(to, "sine", 880, 1320, 0.18, 0.2);
+        break;
+      case "barnacle":
+        this.clang(to, 340, 0.2, 0.16);
+        this.tone(to, "triangle", 150, 70, 0.14, 0.4);
+        break;
       case "tracer":
         this.hiss(to, "bandpass", 2600, 1100, 1.4, 0.06, 0.6);
         this.tone(to, "triangle", 330, 120, 0.06, 0.4);

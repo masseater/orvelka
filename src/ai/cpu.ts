@@ -56,6 +56,14 @@ const HABITS: Record<string, Habit> = {
   cutwater: { range: [34, 72], melee: 0.95, high: 0.2, list: [o(BTN.shot, 0, 18, 130, 4), o(BTN.sub, 2, 20, 80, 2.4), o(BTN.spShot, 4, 40, 130, 2), o(BTN.spMelee, 5, 34, 105, 2.8), o(BTN.shot, 6, 12, 60, 1.4, "near", 82), o(BTN.melee, 7, 20, 62, 0.8, "punish", 102)] },
   bollard: { range: [118, 172], melee: 0.1, high: 0.12, list: [o(BTN.shot, 0, 24, 205, 5), o(BTN.sub, 2, 60, 205, 2.6), o(BTN.spShot, 4, 70, 180, 1.6), o(BTN.spMelee, 5, 50, 170, 0.8), o(BTN.shot, 6, 80, 230, 2.4, "punish", 112)] },
   kedge: { range: [92, 148], melee: 0.16, high: 0.3, list: [o(BTN.shot, 0, 24, 160, 5), o(BTN.sub, 2, 20, 120, 2), o(BTN.shot, 6, 60, 170, 1.8, "any", 102), o(BTN.spMelee, 5, 0, 400, 0.5)] },
+  fresnel: { range: [104, 160], melee: 0.14, high: 0.34, list: [o(BTN.shot, 0, 24, 190, 5), o(BTN.sub, 2, 40, 190, 3.2), o(BTN.spShot, 4, 60, 210, 2.6, "punish"), o(BTN.spMelee, 5, 0, 46, 2, "near"), o(BTN.shot, 6, 70, 190, 2, "punish", 97)] },
+  fid: { range: [30, 66], melee: 0.95, high: 0.24, list: [o(BTN.shot, 0, 16, 125, 4), o(BTN.sub, 2, 18, 110, 2.8), o(BTN.spShot, 4, 24, 120, 2.2), o(BTN.spMelee, 5, 26, 110, 2.4), o(BTN.shot, 6, 40, 125, 1.4, "punish", 87)] },
+  sextant: { range: [96, 150], melee: 0.2, high: 0.4, list: [o(BTN.shot, 0, 24, 176, 5), o(BTN.sub, 2, 30, 170, 3.4), o(BTN.spShot, 4, 40, 150, 2.2), o(BTN.spMelee, 5, 0, 70, 1, "near"), o(BTN.shot, 6, 70, 176, 1.8, "punish", 97)] },
+  harpoon: { range: [44, 92], melee: 0.75, high: 0.22, list: [o(BTN.shot, 0, 20, 140, 4.4), o(BTN.sub, 2, 14, 92, 2.4), o(BTN.spShot, 4, 40, 135, 2.6, "punish"), o(BTN.spMelee, 5, 0, 140, 1.2), o(BTN.shot, 6, 40, 135, 1.6, "punish", 87)] },
+  fender: { range: [40, 86], melee: 0.72, high: 0.18, list: [o(BTN.shot, 0, 18, 136, 5), o(BTN.sub, 2, 24, 120, 2.6), o(BTN.spShot, 4, 24, 110, 2), o(BTN.shot, 6, 20, 90, 1.6, "punish", 92)] },
+  foghorn: { range: [84, 136], melee: 0.12, high: 0.22, list: [o(BTN.shot, 0, 20, 182, 5), o(BTN.sub, 2, 50, 200, 1.6), o(BTN.spShot, 4, 20, 120, 2.6), o(BTN.spMelee, 5, 0, 26, 3, "near"), o(BTN.shot, 6, 40, 182, 2, "punish", 102)] },
+  limpet: { range: [92, 146], melee: 0.12, high: 0.1, list: [o(BTN.shot, 0, 20, 156, 5), o(BTN.sub, 2, 10, 110, 2.6), o(BTN.spShot, 4, 50, 156, 2.2), o(BTN.shot, 6, 30, 156, 1.8, "any", 107)] },
+  semaphore: { range: [90, 148], melee: 0.22, high: 0.36, list: [o(BTN.shot, 0, 24, 166, 5), o(BTN.sub, 2, 20, 166, 3.2), o(BTN.spMelee, 5, 0, 80, 1, "near"), o(BTN.shot, 6, 30, 166, 2, "punish", 102)] },
 };
 
 const len = (x: number, y: number, z = 0): number => Math.sqrt(x * x + y * y + z * z);
@@ -115,7 +123,7 @@ export class Cpu {
         slot: f.slot, team: f.team, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, rush: f.st === ST.act && (f.mk !== "" || f.act?.weapon === "melee") ? 1 : 0,
         busy: f.st === ST.act && f.act && f.act.move === "stop" ? f.act.total - f.af : 0, hp: f.hp, yellow: f.yellow, target: f.target,
       })),
-      shots: w.shots.filter((s) => s.team !== me.team && s.spec.kind !== "drone" && s.spec.kind !== "wall").map((s) => ({
+      shots: w.shots.filter((s) => s.team !== me.team && s.spec.kind !== "drone" && s.spec.kind !== "wall" && s.spec.kind !== "fog").map((s) => ({
         id: s.id, kind: s.spec.kind, target: s.target, team: s.team, x: s.x, y: s.y, z: s.z, vx: s.spec.kind === "laser" ? s.vx * 40 : s.vx, vy: s.vy, vz: s.spec.kind === "laser" ? s.vz * 40 : s.vz, r: s.spec.radius,
       })),
     });
@@ -204,6 +212,8 @@ export class Cpu {
       const key = `r${foe.slot}.${Math.floor((this.memory.length + me.sf) / 1e9)}.${Math.round(foe.x / 14)}.${Math.round(foe.z / 14)}`;
       if (d < 36 && this.roll(key, 0.35 + L.step * 0.5)) {
         const k = this.r();
+        const turn = spec(me).actions.spMelee;
+        if (turn.counter && me.ammo[5]! > 0 && me.st !== ST.act && d < 30 && k < 0.2 + L.guard) return [packPad({ x: 0, y: 0, btn: BTN.spMelee }), NEUTRAL, NEUTRAL, NEUTRAL];
         if (k < L.guard * 1.5 && me.guardCool === 0 && me.st !== ST.act) return [packPad({ x: 0, y: -1, btn: 0 }), packPad({ x: 0, y: -1, btn: 0 }), ...Array.from({ length: 22 }, () => packPad({ x: 0, y: 1, btn: 0 }))];
         if (k < 0.72) return this.step(k < 0.45 ? 1 : -1, 0);
         return this.step(0, -1);
@@ -339,24 +349,29 @@ export class Cpu {
       return this.pad(BTN.melee, x, y);
     }
     const blocked = segmentHit(w.stage, me.x, me.y + 12, me.z, foe.x, foe.y + 9, foe.z) >= 0;
+    const swapped = me.mode === 1 && spec(me).actions.main.length > 1;
+    const held = (k: number): number => (swapped && (k === 0 || k === 2) ? k + 1 : k);
     const usable = h.list.filter((q) => {
-      const def = list[q.slot] ?? list[q.slot + 1];
+      const def = list[held(q.slot)] ?? list[q.slot];
       if (!def || d < q.min || d > q.max) return false;
-      const slot = me.mode === 1 && spec(me).id === "kedge" && (q.slot === 0 || q.slot === 2) ? q.slot + 1 : q.slot;
+      const slot = held(q.slot);
       const a = list[slot] ?? def;
       if (a.ammo && me.ammo[slot]! < (a.ammo.use ?? 1)) return false;
       if (q.when === "punish" && !punish) return (q.hold ?? 1) > 1 && this.r() < 0.4;
       if (q.when === "far" && d < 85) return false;
       if (q.when === "near" && d > 62) return false;
       if (hot && def.move === "stop" && (q.hold ?? 1) === 1 && !def.barrier) return false;
-      if (blocked && def.weapon === "shot" && def.id !== "bollard.spshot" && def.id !== "bollard.sub") return false;
+      if (blocked && def.weapon === "shot" && !def.spawns?.some((v) => v.shot.kind === "lob" || v.shot.kind === "drone" || v.shot.look === "missile" || v.over)) return false;
       if (q.when !== "far" && !lock.red && def.weapon === "shot") return false;
-      if (def.id.startsWith("kedge.spmelee")) return (d < 70 && me.mode === 1) || (d > 125 && me.mode === 0);
+      if (def.mode?.toggle) return (d < 70 && me.mode === 1) || (d > 125 && me.mode === 0);
+      if (def.mode?.set === 0 && me.mode === 0 && d > 60) return false;
       return true;
     });
-    if (spec(me).id === "kedge" && mate && alive(mate) && mate.st >= ST.stagger && mate.st <= ST.stun && me.ammo[4]! > 0 && this.r() < 0.2 * L.focus) return this.pad(BTN.spShot);
+    if (spec(me).actions.spShot.aid && mate && alive(mate) && me.ammo[4]! > 0 && mate.boost < SYSTEM.boostMax * 0.45 && !mate.grounded && !hot && this.r() < 0.12 * (0.4 + L.focus)) return this.pad(BTN.spShot);
+    if (spec(me).actions.spMelee.barrier?.around && hot && me.ammo[5]! > 0 && this.r() < 0.3 * L.step) return this.pad(BTN.spMelee);
+    if (spec(me).actions.spShot.tow && mate && alive(mate) && mate.st >= ST.stagger && mate.st <= ST.stun && me.ammo[4]! > 0 && this.r() < 0.2 * L.focus) return this.pad(BTN.spShot);
     const value = (q: Option): number => {
-      const def = list[me.mode === 1 && spec(me).id === "kedge" && (q.slot === 0 || q.slot === 2) ? q.slot + 1 : q.slot] ?? list[q.slot + 1]!;
+      const def = list[held(q.slot)] ?? list[q.slot + 1]!;
       const stuck = def.move === "stop" && def.weapon === "shot" && (q.hold ?? 1) === 1;
       return q.weight * (punish ? (q.when.includes("punish") ? 2.4 : 1) : stuck ? 1 - 0.75 * L.thrift : 1);
     };
@@ -379,7 +394,7 @@ export class Cpu {
 
   private readLanding(w: World, me: Fighter, foe: Seen, d: number): boolean {
     const L = CPU.levels[this.level]!;
-    const def = actionsOf(spec(me))[me.mode === 1 && spec(me).id === "kedge" ? 1 : 0]!;
+    const def = actionsOf(spec(me))[me.mode === 1 && spec(me).actions.main.length > 1 ? 1 : 0]!;
     const shot = def.spawns?.[0];
     if (!shot || foe.vy >= 0) return false;
     let y = foe.y - groundAt(w.stage, foe.x, foe.z, foe.y);

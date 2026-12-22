@@ -2,6 +2,7 @@ import { Vector3 } from "three/webgpu";
 import { mechOf } from "../mech/index.ts";
 import { ST, type Fighter, type World, spec } from "../sim/state.ts";
 import { Motion } from "./motion.ts";
+import { ACTS, MOVES } from "./pose.ts";
 import { type MechRig, createRig } from "./rig.ts";
 
 const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
@@ -65,17 +66,18 @@ export class Actor {
         this.place(w, f, k);
         const m = this.rig.model.muzzles;
         const halyard = this.rig.model.id === "halyard";
-        const tip = m["blade"] ? this.point("blade", halyard ? [0, 0, 11] : [0, 0, 0]) : this.point(this.limb(f), [0, 0, 0.6]);
-        const root = m["bladeRoot"] ? this.point("bladeRoot", [0, 0, 4]) : m["blade"] ? this.point("blade", [0, 0, 4.4]) : this.point(this.limb(f), [0, 0, -1.4]);
+        const armed = m["blade"] && this.motion.cur.blade > 0.5;
+        const tip = armed ? this.point("blade", halyard ? [0, 0, 11] : [0, 0, 0]) : this.point(this.limb(f), [0, 0, 0.6]);
+        const root = armed && m["bladeRoot"] ? this.point("bladeRoot", [0, 0, 4]) : armed ? this.point("blade", [0, 0, 4.4]) : this.point(this.limb(f), [0, 0, -1.4]);
         this.blade.push({ a: [root.x, root.y, root.z], b: [tip.x, tip.y, tip.z], age: 1 - k });
       }
     }
   }
 
   private limb(f: Fighter): string {
-    const kick = this.rig.model.id === "kedge" && ((f.mk === "n" && f.mStage === 1) || f.mk === "b" || f.mk === "d");
-    const stomp = this.rig.model.id === "bollard" && f.mk === "b";
-    return kick || stomp ? "@toeR" : this.rig.model.id === "bollard" && f.mk === "n" && f.mStage === 1 ? "@wristL" : "@wristR";
+    const list = MOVES[`${this.rig.model.id}.${f.mk}`];
+    const name = f.mk && list ? list[Math.min(f.mStage, list.length - 1)]! : (f.act && ACTS[f.act.id]?.swing) || "punch";
+    return name === "kick" || name === "stomp" ? "@toeR" : name === "hook" ? "@wristL" : name === "butt" ? "@head" : "@wristR";
   }
 
   private striking(f: Fighter): boolean {

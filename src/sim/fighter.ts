@@ -5,7 +5,7 @@ import { endAction, setState, type Hit } from "./hit.ts";
 import { fire, lockState } from "./shots.ts";
 import { groundAt } from "./stage.ts";
 import {
-  ST, type Fighter, type MeleeKey, type World, alive, allyOf, ammoSlot, burstOf, emit, isFree, isReacting, noCmd, pickTarget, spec,
+  ST, type Fighter, type MeleeKey, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, emit, isFree, isReacting, noCmd, pickTarget, spec,
 } from "./state.ts";
 
 const M = SYSTEM.move;
@@ -198,9 +198,10 @@ function startAction(w: World, f: Fighter, a: ActionDef, cancelled: boolean): bo
   if (a.cost) spend(f, a.cost);
   if (f.inv > 0 && f.st !== ST.enter) f.inv = Math.min(f.inv, SYSTEM.react.wakeInvincibleAttack);
   if (a.move === "stop" || turned) {
-    if (a.glide?.toward === "lever" && (lx || lz)) {
-      f.dirX = lx;
-      f.dirZ = lz;
+    if (a.glide?.toward === "lever") {
+      const b = basis(w, f);
+      f.dirX = lx || lz ? lx : b.fx;
+      f.dirZ = lx || lz ? lz : b.fz;
     }
     setState(f, ST.act);
     f.vy *= 0.2;
@@ -485,6 +486,17 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     f.modeLeft = a.mode.frames ?? 0;
     emit(w, "mode", f, f.mode);
   }
+  if (a.aid && f.af >= a.start && f.af - (quick ? 2 : 1) < a.start) {
+    const m = allyOf(w, f);
+    if (m && alive(m)) {
+      m.boost = Math.min(SYSTEM.boostMax, m.boost + SYSTEM.boostMax * a.aid.boost);
+      actionsOf(spec(m)).forEach((q, i) => {
+        if (q?.ammo) m.ammo[i] = Math.min(q.ammo.max, m.ammo[i]! + (i < 2 ? a.aid!.ammo : 1));
+      });
+      emit(w, "tow", f, 2, "", m.slot);
+      emit(w, "mode", m, 0, "aid");
+    }
+  }
   if (a.tow && f.af === a.start) {
     const m = allyOf(w, f);
     if (m && isReacting(m) && !m.yellow) {
@@ -508,7 +520,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     if (heavy.hits ? (f.af - heavy.start) % every === 0 && f.mHits < heavy.hits : f.mHits === 0) {
       if (f.af === heavy.start || heavy.hits) emit(w, "swing", f, 3, a.id);
       const last = heavy.hits !== undefined && f.mHits === heavy.hits - 1;
-      if (swingHit(w, f, last ? { ...heavy, dmg: 90, down: 5, hit: "hard", launch: [2.8, 0.9] } : heavy, hits, true, a.id)) f.mHits++;
+      if (swingHit(w, f, last ? { ...heavy, dmg: heavy.dmg * 3, down: 5, hit: "hard", launch: [2.8, 0.9] } : heavy, hits, true, a.id)) f.mHits++;
     }
   }
   const stopped = a.move === "stop" || f.actTurned === 1;
@@ -534,6 +546,14 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
           f.vx = lx * g.speed;
           f.vz = lz * g.speed;
         }
+      } else if (g.toward === "lever") {
+        const k = (f.af - g.from) / (g.to - g.from);
+        const v = g.speed * speedRate(f) * (1 - k * k * 0.55);
+        f.vx = f.dirX * v;
+        f.vz = f.dirZ * v;
+        f.vy = g.lift * (1 - k);
+        if (g.lift) f.grounded = 0;
+        if (lock.target) f.yaw = turnTo(f.yaw, atan2(lock.target.x - f.x, lock.target.z - f.z), 0.3);
       } else {
         if (f.af === g.from) {
           const b = basis(w, f);

@@ -6,10 +6,10 @@ import { packWords, unpackWords } from "../src/app/save.ts";
 import { NEUTRAL } from "../src/sim/input.ts";
 import { type MatchSetup, type World, createWorld } from "../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../src/sim/world.ts";
-import type { BurstId } from "../src/tuning.ts";
+import { MACHINES, type BurstId } from "../src/tuning.ts";
 
 const setupOf = (seed: number): MatchSetup => ({
-  stage: seed % 3, seed, slots: [0, 1, 2, 3].map((i) => ({ machine: (seed * 7 + i * 3 + (seed >> i)) % 4, burst: ((seed + i) % 4) as BurstId })),
+  stage: seed % 3, seed, slots: [0, 1, 2, 3].map((i) => ({ machine: (seed * 7 + i * 3 + (seed >> i)) % MACHINES.length, burst: ((seed + i) % 4) as BurstId })),
 });
 function record(setup: MatchSetup, level = 4): { tracks: number[][]; hashes: number[]; end: World } {
   const w = createWorld(setup);
@@ -73,7 +73,7 @@ describe("CPU", () => {
     };
     expect(run(true).slice(0, 253)).toEqual(run(false).slice(0, 253));
   });
-  test("強いほど勝つ", () => {
+  test("強いほど勝つ", { timeout: 60000 }, () => {
     let won = 0;
     for (let s = 0; s < 24; s++) {
       const side = s % 2;

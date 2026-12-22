@@ -22,6 +22,14 @@ const RIVAL: Record<string, { keep: number; wash: [number, number, number]; alt:
   cutwater: { keep: 0, wash: [1.5, 1.62, 1.7], alt: [0.5, 0.2, 0.12] },
   bollard: { keep: 0, wash: [0.75, 0.2, 0.13], alt: [1.3, 1.2, 1] },
   kedge: { keep: 0, wash: [2.1, 1.7, 1.05], alt: [0.3, 0.12, 0.08] },
+  fresnel: { keep: 0, wash: [2.6, 1.5, 1.1], alt: [0.12, 0.13, 0.15] },
+  fid: { keep: 0, wash: [0.42, 0.36, 0.4], alt: [0.8, 0.5, 0.12] },
+  sextant: { keep: 0, wash: [0.5, 0.8, 1.1], alt: [0.5, 0.42, 0.3] },
+  harpoon: { keep: 0, wash: [0.7, 2.4, 2.2], alt: [0.6, 0.55, 0.45] },
+  fender: { keep: 0, wash: [0.25, 0.7, 2.6], alt: [0.75, 0.7, 0.6] },
+  foghorn: { keep: 0, wash: [0.75, 0.5, 0.45], alt: [0.7, 0.62, 0.45] },
+  limpet: { keep: 0, wash: [1.5, 0.9, 1.7], alt: [0.2, 0.16, 0.2] },
+  semaphore: { keep: 0, wash: [0.35, 0.75, 0.9], alt: [0.85, 0.75, 0.5] },
 };
 
 export class BattleView {

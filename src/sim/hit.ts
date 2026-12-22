@@ -85,7 +85,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     emit(w, "guard", v, strong ? 1 : 0, "", h.attacker.slot, h);
     return "guard";
   }
-  if (v.act?.barrier && !h.melee && v.af >= v.act.barrier.from && v.af <= v.act.barrier.to && angle < 75 * DEG) {
+  if (v.act?.barrier && !h.melee && v.af >= v.act.barrier.from && v.af <= v.act.barrier.to && (v.act.barrier.around || angle < 75 * DEG)) {
     emit(w, "deflect", v, 0, "", h.attacker.slot, h);
     return "deflect";
   }

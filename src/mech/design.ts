@@ -1,4 +1,5 @@
 import { type Poly, hull, loft, slab, sym, tube, type V2, type V3 } from "./poly.ts";
+import { EIGHT } from "./figure.ts";
 
 export interface Mass {
   poly: Poly;
@@ -145,4 +146,4 @@ const kedge: Blueprint = {
   ],
 };
 
-export const BLUEPRINTS: readonly Blueprint[] = [halyard, cutwater, bollard, kedge];
+export const BLUEPRINTS: readonly Blueprint[] = [halyard, cutwater, bollard, kedge, ...EIGHT];

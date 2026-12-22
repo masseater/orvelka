@@ -2,7 +2,8 @@ import { type BufferGeometry, Color, Group, InstancedMesh, Matrix4, Quaternion, 
 import { munition } from "../mech/munition.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Fighter, type Shot, type SimEvent, type World, alive, bySlot } from "../sim/state.ts";
-import type { Look } from "../tuning.ts";
+import { HEAVY, type Look } from "../tuning.ts";
+import { reachOf } from "../sim/shots.ts";
 import type { Actor } from "./actor.ts";
 import { mechMaterial } from "./material.ts";
 import { Beams, Jets, Ribbons, SPRITE, Sprites } from "./particles.ts";
@@ -13,7 +14,7 @@ const lin = (hex: number): V => {
   return [c.r, c.g, c.b];
 };
 
-export const PAINT: Record<string, V> = { halyard: [0.72, 0.68, 0.6], cutwater: [0.24, 0.05, 0.2], bollard: [0.7, 0.36, 0.06], kedge: [0.05, 0.3, 0.25] };
+export const PAINT: Record<string, V> = { halyard: [0.72, 0.68, 0.6], cutwater: [0.24, 0.05, 0.2], bollard: [0.7, 0.36, 0.06], kedge: [0.05, 0.3, 0.25], fresnel: [0.05, 0.08, 0.22], fid: [0.4, 0.62, 0.72], sextant: [0.36, 0.16, 0.08], harpoon: [0.32, 0.02, 0.05], fender: [0.75, 0.13, 0.01], foghorn: [0.26, 0.31, 0.34], limpet: [0.1, 0.12, 0.03], semaphore: [0.75, 0.27, 0.32] };
 const TEAM: readonly V[] = [lin(0xff9a14), lin(0xe0184e)];
 const PALE: V = [1, 0.95, 0.84];
 const DULL: V = lin(0x8d857b);
@@ -23,14 +24,22 @@ const SEA: V = lin(0x63c7a6);
 const JET: V = [1.0, 0.2, 0.015];
 export const BURST_TINT: readonly V[] = [lin(0xff5a26), lin(0x5fd0a8), lin(0xffb01e), lin(0xf2e6ff)];
 
-const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone" };
-const LIMIT: Record<string, number> = { shell: 40, bolt: 40, missile: 48, lob: 12, mine: 24, hook: 4, blade: 4, fin: 8, wall: 4, drone: 24 };
+const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone", lens: "lens", dart: "dart", needle: "needle", spear: "spear", buoy: "buoy", barnacle: "barnacle" };
+const LIMIT: Record<string, number> = { shell: 40, bolt: 40, missile: 48, lob: 12, mine: 24, hook: 4, blade: 4, fin: 8, wall: 4, drone: 24, lens: 8, dart: 32, needle: 24, spear: 16, buoy: 48, barnacle: 40 };
 
 const MUZZLES: Record<string, string[]> = {
   "halyard.main": ["gun"], "halyard.spshot": ["gun"], "halyard.cs": ["gun"], "halyard.super": ["gun"],
   "cutwater.main": ["palm"], "cutwater.sub": ["palm"], "cutwater.cs": ["palm", "palmR"],
   "bollard.main": ["cannonL", "cannonR"], "bollard.super": ["cannonL", "cannonR"], "bollard.cs": ["cannonL"], "bollard.sub": ["podL", "podR"], "bollard.spshot": ["mortar"],
   "kedge.main.a": ["gun"], "kedge.main.b": ["gunLong"], "kedge.sub.b": ["gunLong"], "kedge.sub.a": ["packL", "packR"],
+  "fresnel.main": ["gun"], "fresnel.spshot": ["gun"], "fresnel.cs": ["gun"], "fresnel.super": ["lens"], "fresnel.spmelee": ["palm"],
+  "fid.main": ["palm"], "fid.sub": ["palm"], "fid.spshot": ["packL", "packR"], "fid.cs": ["blade"],
+  "sextant.main": ["gun"], "sextant.spshot": ["gun"], "sextant.cs": ["gun"], "sextant.sub": ["packL", "packR"], "sextant.super": ["packL", "packR"],
+  "harpoon.main.a": ["palm"], "harpoon.cs": ["palm"], "harpoon.main.b": ["hand"], "harpoon.spshot": ["blade"],
+  "fender.main": ["palm"], "fender.super": ["palm", "fistR"], "fender.sub": ["palm", "fistR"],
+  "foghorn.main": ["gun"], "foghorn.spshot": ["bugle"], "foghorn.cs": ["bugle"], "foghorn.super": ["bugle"],
+  "limpet.main": ["gunR", "gunL"], "limpet.spshot": ["top"], "limpet.sub": ["packL", "packR"],
+  "semaphore.main": ["gun"],
 };
 
 interface Track {
@@ -175,7 +184,17 @@ export class Effects {
           const p = new Vector3(shot.x, shot.y, shot.z);
           this.tracks.set(shot.id, { id: shot.id, look, team: shot.team, pts: [], off, roll: 0, dying: 0, homing: 1, shot, prev: p.clone(), now: p, dir: new Vector3(shot.vx, shot.vy, shot.vz).normalize() });
         }
-        if (look === "drone" || look === "wall" || look === "mine") break;
+        if (e.v && f && actor) {
+          for (const n of ["gun", "gunL"]) if (actor.rig.model.muzzles[n]) {
+            const p = actor.point(n);
+            this.glow.add(SPRITE.flash, { at: [p.x, p.y, p.z], size: 1.8, color: [team[0] * 2.4, team[1] * 2.4, team[2] * 2.4], life: 6 });
+          }
+          const t = bySlot(w, f.target);
+          const g = groundAt(w.stage, e.x, e.z, (t?.y ?? 0) + 6);
+          for (let i = 0; i < 2; i++) this.smoke.add(SPRITE.ground, { at: [e.x, g + 0.5, e.z], size: 9 - i * 4, grow: -0.12, color: [team[0] * 2, team[1] * 2, team[2] * 2], alpha: 0.85, life: 26, spin: 0.02 });
+          break;
+        }
+        if (look === "drone" || look === "wall" || look === "mine" || look === "lens" || look === "dart" || look === "fog" || look === "barnacle") break;
         const big = look === "laser" ? 2.4 : look === "lance" ? 1.9 : look === "bolt" ? 1.5 : look === "tracer" ? 0.6 : look === "missile" ? 0.7 : 1;
         const p: V = [pos.x, pos.y, pos.z];
         this.glow.add(SPRITE.flash, { at: p, size: 1.5 * big, color: [2.8, 2.2, 1.4], life: 4 });
@@ -188,7 +207,7 @@ export class Effects {
       case "hit": {
         const by = bySlot(w, e.b);
         const c = by ? TEAM[by.team]! : TEAM[1]!;
-        const melee = e.s.includes(".") && /\.(n|f|s|b|d|cm|spmelee)$/.test(e.s) && !e.s.startsWith("kedge.spmelee");
+        const melee = /\.(n|f|s|b|d)$/.test(e.s) || e.s in HEAVY;
         const k = Math.min(1.5, Math.max(0.5, e.v / 75));
         if (melee && by) {
           const l = Math.hypot(e.x - by.x, e.z - by.z) || 1;
@@ -325,6 +344,10 @@ export class Effects {
         break;
       case "mode":
       case "tow":
+        if (e.t === "tow" && e.v === 2) {
+          const m = bySlot(w, e.b);
+          if (m) for (let i = 0; i < 14; i++) this.glow.add(SPRITE.streak, { at: [m.x + this.r(4), m.y + this.r(9, 0), m.z + this.r(4)], vel: [0, this.r(0.9, 0.4), 0], size: 0.2, color: [SEA[0] * 3, SEA[1] * 3, SEA[2] * 3], life: 26, drag: 0.98, stretch: 5 });
+        }
         this.glow.add(SPRITE.ring, { at, size: 2, grow: 0.7, color: [SEA[0] * 2, SEA[1] * 2, SEA[2] * 2], life: 16, spin: 0 });
         break;
       case "spawn":
@@ -353,12 +376,35 @@ export class Effects {
       t.now.set(s.x, s.y, s.z);
       if (t.off.lengthSq() > 0) t.off.multiplyScalar(s.spec.kind === "laser" ? 1 : 0.8);
       if (s.vx || s.vy || s.vz) t.dir.set(s.vx, s.vy, s.vz).normalize();
-      t.roll += t.look === "blade" ? 0.52 : t.look === "lob" ? 0.16 : 0.03;
+      t.roll += t.look === "blade" ? 0.52 : t.look === "lob" ? 0.16 : t.look === "buoy" ? 0.12 : 0.03;
       t.homing += ((s.track ? 1 : 0) - t.homing) * 0.3;
       t.pts.push({ x: s.x + t.off.x, y: s.y + t.off.y, z: s.z + t.off.z });
       const keep = t.look === "missile" ? 26 : t.look === "lob" ? 20 : t.look === "tracer" ? 5 : 11;
       if (t.pts.length > keep) t.pts.shift();
       if (["beam", "lance", "shell", "bolt"].includes(t.look)) this.glow.add(SPRITE.flash, { at: [s.x, s.y, s.z], size: t.look === "lance" || t.look === "bolt" ? 4.2 : 2.9, color: [TEAM[s.team]![0] * 1.9, TEAM[s.team]![1] * 1.9, TEAM[s.team]![2] * 1.9], alpha: 0.6, life: 2 });
+      if (t.look === "wave") {
+        const r = reachOf(s);
+        const c = TEAM[s.team]!;
+        const still = s.spec.speed < 0.1;
+        const n: V = still ? [0, 1, 0] : [t.dir.x, t.dir.y, t.dir.z];
+        const k = Math.min(1, (s.spec.life - s.age) / 12 + 0.15);
+        if (still) this.glow.add(SPRITE.ring, { at: [s.x, s.y + 2, s.z], size: r * 1.05, color: [c[0] * 2 + 0.5, c[1] * 2 + 0.4, c[2] * 2 + 0.3], alpha: 0.6 * k, life: 9, normal: n, spin: 0 });
+        if (still) this.glow.add(SPRITE.ring, { at: [s.x, s.y - 5, s.z], size: r * 0.9, color: [2, 1.8, 1.4], alpha: 0.36 * k, life: 7, normal: n, spin: 0 });
+        if (!still && s.age % 2 === 0) this.glow.add(SPRITE.ring, { at: [s.x, s.y, s.z], size: r * 1.15, grow: 0.05, color: [c[0] * 2.2 + 0.4, c[1] * 2.2 + 0.32, c[2] * 2.2 + 0.24], alpha: 0.85 * k, life: 9, normal: n, spin: 0 });
+        if (!still && s.age % 3 === 0) this.glow.add(SPRITE.ring, { at: [s.x, s.y, s.z], size: r * 0.62, grow: 0.09, color: [2.6, 2.2, 1.6], alpha: 0.5 * k, life: 7, normal: n, spin: 0 });
+        const g = groundAt(w.stage, s.x, s.z, s.y);
+        if (s.y - g < r + 10 && s.age % 2 === 0 && !still) this.puff([s.x, g, s.z], 3, 0.6, 1.2 + r * 0.3, this.dust, 0.4, 24, g, 0.05);
+      }
+      if (t.look === "fog" && s.age % 3 === 0) {
+        const out = Math.min(1, s.age / 30) * Math.min(1, (s.spec.life - s.age) / 60);
+        for (let i = 0; i < 4; i++) {
+          const a = this.r(Math.PI);
+          const d = s.spec.radius * Math.sqrt(this.r(1, 0)) * out;
+          const x = s.x + Math.cos(a) * d;
+          const z = s.z + Math.sin(a) * d;
+          this.smoke.add(SPRITE.smoke, { at: [x, groundAt(w.stage, x, z, s.y + 8) + this.r(17, 2), z], vel: [this.r(0.05), 0.02, this.r(0.05)], size: this.r(9, 6), grow: 0.02, color: [0.82, 0.86, 0.88], alpha: 0.24 * out, life: 76, drag: 0.99 });
+        }
+      }
       if (t.look === "missile" && s.age % 3 === 0) this.smoke.add(SPRITE.smoke, { at: [s.x, s.y, s.z], size: 0.7, grow: 0.09, color: [0.72, 0.66, 0.58], alpha: 0.3, life: 22 });
       if (t.look === "mine" && s.age > 24 && s.age % 40 === 0) this.glow.add(SPRITE.ring, { at: [s.x, s.y, s.z], size: 2, grow: 0.42, color: TEAM[s.team]!, alpha: 0.7, life: 22, spin: 0 });
       if (t.look === "laser" && s.age % 2 === 0) {
@@ -433,8 +479,11 @@ export class Effects {
       const pts = s && t.pts.length ? [...t.pts.slice(0, -1), { x: p.x, y: p.y, z: p.z }] : t.pts;
       const far = p.distanceTo(eye);
       const floor = far * 0.0052;
+      const r0 = s?.spec.radius ?? 2;
       const fade = s ? 1 : Math.max(0, 1 - t.dying / 7);
-      if (t.look === "missile") this.lines.trail(pts, (k) => 0.18 + k * 0.42, tail, (k) => k * 0.62 * fade);
+      if (t.look === "needle" || t.look === "spear") this.lines.trail(pts, (k) => k * Math.max(floor * 0.8, t.look === "spear" ? 0.4 : 0.26), tail, (k) => k * 0.8 * fade);
+      else if (t.look === "buoy") this.lines.trail(pts, (k) => 0.3 + k * r0 * 0.5, tail, (k) => k * 0.34 * fade);
+      else if (t.look === "missile") this.lines.trail(pts, (k) => 0.18 + k * 0.42, tail, (k) => k * 0.62 * fade);
       else if (t.look === "beam" || t.look === "lance" || t.look === "tracer") this.lines.trail(pts, (k) => k * Math.max(floor * 0.7, t.look === "lance" ? 0.62 : t.look === "tracer" ? 0.16 : 0.34), tail, (k) => k * k * 0.75 * fade);
       else if (t.look === "shell" || t.look === "bolt" || t.look === "fin" || t.look === "lob") this.lines.trail(pts, (k) => 0.1 + k * Math.max(floor * 0.8, t.look === "bolt" ? 0.7 : 0.45), tail, (k) => k * 0.72 * fade);
       if (!s) continue;
@@ -453,6 +502,7 @@ export class Effects {
         this.beams.put([p.x, p.y, p.z], [p.x + t.dir.x * 5, p.y + t.dir.y * 5, p.z + t.dir.z * 5], r * 1.25 * k, c, 0, 1);
         continue;
       }
+      if (t.look === "wave" || t.look === "fog") continue;
       const name = SOLID[t.look]!;
       const i = counts[name] ?? 0;
       const mesh = this.solids[name]!;
@@ -460,6 +510,12 @@ export class Effects {
       counts[name] = i + 1;
       let scale = t.look === "fin" ? 1.7 : t.look === "hook" ? 1.6 : t.look === "shell" ? 1.35 : t.look === "missile" ? 1.25 : 1;
       if (t.look === "shell" || t.look === "bolt" || t.look === "missile" || t.look === "fin" || t.look === "lob") scale = Math.max(scale, floor * (t.look === "bolt" ? 1.5 : 1.9));
+      if (t.look === "needle" || t.look === "spear") {
+        scale = Math.max(t.look === "spear" ? 0.62 + r * 0.24 : 1.5, floor * 1.7);
+        const back = Math.min(t.look === "spear" ? 11 : 7, s.age * s.spec.speed);
+        this.beams.put([p.x - t.dir.x * back, p.y - t.dir.y * back, p.z - t.dir.z * back], [p.x, p.y, p.z], Math.max(t.look === "spear" ? 0.6 : 0.42, floor * 0.75), c, 0);
+      }
+      if (t.look === "buoy") scale = Math.max(r / 1.9, floor);
       if (t.look === "shell" || t.look === "bolt") {
         const back = Math.min(t.look === "bolt" ? 13 : 9, s.age * s.spec.speed);
         const w = Math.max(t.look === "bolt" ? 0.75 : 0.52, floor * 0.85);
@@ -470,6 +526,29 @@ export class Effects {
         const out = Math.min(1, (s.spec.life - s.age) / 14);
         this.q.setFromAxisAngle(this.s.set(0, 1, 0), s.length);
         p.y -= (1 - Math.min(up, out) ** 0.6) * 21;
+      } else if (t.look === "lens") {
+        const mark = bySlot(w, s.target);
+        const yaw = mark ? Math.atan2(mark.x - p.x, mark.z - p.z) : s.length;
+        this.q.setFromAxisAngle(this.s.set(0, 1, 0), yaw);
+        p.y += Math.sin((w.frame + alpha) * 0.05 + s.id) * 0.5;
+        scale = 0.8 * Math.min(1, s.age / 14, Math.max(0.01, (s.spec.life - s.age) / 14));
+        const fresh = w.shots.some((o) => o.age < 6 && o !== s && Math.abs(o.x - o.vx * o.age - s.x) + Math.abs(o.z - o.vz * o.age - s.z) < 1);
+        if (fresh) this.glow.add(SPRITE.flash, { at: [p.x, p.y, p.z], size: 5, color: [c[0] * 3, c[1] * 3, c[2] * 3], life: 3 });
+        this.jets.put(p.clone().add(new Vector3(0, -2.9, 0)), new Vector3(0, -1, 0), 0.3, 1.8, JET, s.id);
+      } else if (t.look === "dart") {
+        const mark = bySlot(w, s.target);
+        const to = mark ? new Vector3(mark.x - s.x, mark.y + 9 - s.y, mark.z - s.z).normalize() : t.dir.clone();
+        this.q.setFromUnitVectors(this.z, to);
+        scale = 1.5 * Math.min(1, 0.3 + s.age / 8, Math.max(0.01, (s.spec.life - s.age) / 10));
+        this.jets.put(p.clone().addScaledVector(to, -1.9), to.clone().negate(), 0.3, 1.6 + Math.hypot(s.vx, s.vy, s.vz) * 1.4, JET, s.id);
+      } else if (t.look === "barnacle") {
+        const fixed = s.spec.kind === "drone";
+        const step = Math.hypot(s.vx, s.vz);
+        this.q.setFromAxisAngle(this.s.set(0, 1, 0), fixed ? s.length : step > 0.05 ? Math.atan2(s.vx, s.vz) : s.id);
+        if (fixed) p.y = groundAt(w.stage, s.x, s.z, s.y + 4);
+        else p.y += Math.abs(Math.sin((w.frame + alpha) * 0.4 + s.id)) * step * 0.7 - 1;
+        scale = (fixed ? 1.75 : 1.05) * Math.min(1, 0.2 + s.age / 12, Math.max(0.01, (s.spec.life - s.age) / 10));
+        if ((w.frame + s.id * 7) % (step > 0.3 ? 10 : 40) < 4) this.glow.add(SPRITE.flash, { at: [p.x, p.y + 2.4 * scale, p.z], size: 1.2, color: [c[0] * 3, c[1] * 3, c[2] * 3], life: 2 });
       } else if (t.look === "drone") {
         this.q.setFromAxisAngle(this.s.set(0, 1, 0), s.length || bySlot(w, s.owner)!.yaw);
         p.y += Math.sin((w.frame + alpha) * 0.07 + s.id) * 0.5;
@@ -483,7 +562,10 @@ export class Effects {
       } else {
         this.q.setFromUnitVectors(this.z, t.dir);
         if (t.look === "blade") this.q.multiply(new Quaternion().setFromAxisAngle(this.s.set(1, 0, 0), t.roll + alpha * 0.52)).premultiply(new Quaternion().setFromAxisAngle(t.dir, 1.35));
-        else this.q.multiply(new Quaternion().setFromAxisAngle(t.look === "lob" ? this.s.set(1, 0, 0) : this.z, t.roll));
+        else if (t.look === "buoy") {
+          this.q.setFromAxisAngle(this.s.set(0, 1, 0), t.roll * 2 + alpha * 0.24 + s.id);
+          this.q.premultiply(new Quaternion().setFromAxisAngle(this.s.set(t.dir.z, 0, -t.dir.x).normalize(), 0.22));
+        } else this.q.multiply(new Quaternion().setFromAxisAngle(t.look === "lob" ? this.s.set(1, 0, 0) : this.z, t.roll));
         if (t.look === "missile") this.jets.put(p.clone().addScaledVector(t.dir, -1.9), t.dir.clone().negate(), 0.34, 3.4, JET, s.id);
         if (t.look === "fin") this.jets.put(p.clone().addScaledVector(t.dir, -1.7), t.dir.clone().negate(), 0.28, 3, JET, s.id);
         if (t.look === "hook") {
@@ -527,11 +609,20 @@ export class Effects {
       if (a.blade.length > 2) {
         const rows = a.blade.slice().sort((x, y) => y.age - x.age);
         const sail = a.rig.model.id === "halyard";
+        const pale = PAINT[a.rig.model.id]!;
         const root = sail ? 0.05 : 0.02;
         const edge = rows.map((r) => ({ a: [r.a[0] + (r.b[0] - r.a[0]) * root, r.a[1] + (r.b[1] - r.a[1]) * root, r.a[2] + (r.b[2] - r.a[2]) * root] as V, b: r.b }));
-        this.arcs.sheet(edge, sail ? [0.7, 1.15, 1.1] : [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7], sail ? [2.4, 3, 2.9] : [3.4, 1.9, 0.8], (k) => Math.min(1, k * 1.5) ** 1.4 * 0.95);
+        this.arcs.sheet(edge, sail ? [0.7, 1.15, 1.1] : [c[0] * 0.55 + pale[0] * 0.3, c[1] * 0.55 + pale[1] * 0.3, c[2] * 0.55 + pale[2] * 0.3], sail ? [2.4, 3, 2.9] : [3.4, 1.9, 0.8], (k) => Math.min(1, k * 1.5) ** 1.4 * 0.95);
       }
-      if (f.act?.barrier && f.af >= f.act.barrier.from && f.af <= f.act.barrier.to) {
+      if (f.act?.barrier?.around && f.af >= f.act.barrier.from && f.af <= f.act.barrier.to) {
+        const rows: { a: V; b: V }[] = [];
+        for (let i = 0; i <= 24; i++) {
+          const u = (i / 24) * Math.PI * 2 + w.frame * 0.04;
+          const wide = 8.6 + Math.sin(u * 5) * 0.3;
+          rows.push({ a: [a.at.x + Math.sin(u) * wide, a.at.y + 0.6, a.at.z + Math.cos(u) * wide], b: [a.at.x + Math.sin(u) * wide * 0.72, a.at.y + 9, a.at.z + Math.cos(u) * wide * 0.72] });
+        }
+        this.arcs.sheet(rows, [1.6, 0.7, 1.0], [0.4, 0.14, 0.24], () => 0.42);
+      } else if (f.act?.barrier && f.af >= f.act.barrier.from && f.af <= f.act.barrier.to) {
         const s = Math.sin(a.yaw);
         const k = Math.cos(a.yaw);
         for (const side of [-1, 1]) {

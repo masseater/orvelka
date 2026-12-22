@@ -4,6 +4,12 @@ import { bell, merge, rod } from "./kit.ts";
 import { type Poly, type V2, hull, lathe, slab, tube } from "./poly.ts";
 import { keelSword, CUTWATER_PAINT } from "./cutwater.ts";
 import { HALYARD_PAINT } from "./halyard.ts";
+import { FENDER_PAINT } from "./fender.ts";
+import { FID_PAINT } from "./fid.ts";
+import { FRESNEL_PAINT } from "./fresnel.ts";
+import { HARPOON_PAINT, spear } from "./harpoon.ts";
+import { LIMPET_PAINT } from "./limpet.ts";
+import { SEXTANT_PAINT, dart } from "./sextant.ts";
 
 const { main, second, accent, frame, steel, rubber, trim, brass, mark, deep, eye, heat } = MAT;
 
@@ -24,6 +30,14 @@ function make(name: string, seed: number, list: { p: Poly; b?: number }[], palet
   g.deleteAttribute("skinWeight");
   return g;
 }
+
+const torus = (R: number, r: number, n: number, m: number): Poly => {
+  const p = lathe(Array.from({ length: m + 1 }, (_, i): V2 => [R + Math.cos((i / m) * Math.PI * 2) * r, Math.sin((i / m) * Math.PI * 2) * r]), n, main, "y", [false, false]);
+  p.faces.forEach((f, i) => {
+    if (Math.floor(((i % n) + 1) / (n / 8)) % 2) f.mat = second;
+  });
+  return p;
+};
 
 const MAKERS: Record<string, () => BufferGeometry> = {
   shell: () => make("shell", 1, [
@@ -71,6 +85,30 @@ const MAKERS: Record<string, () => BufferGeometry> = {
     plates.push({ p: merge(...[4.2, 12.4].map((y) => hull([{ y: y - 0.55, w: 18.4, d: 2, c: 0.3 }, { y: y + 0.55, w: 18.4, d: 2, c: 0.3 }], frame).seam([0, y, 0], [0, 1, 0], 0.4, accent))), b: 0.05 });
     plates.push({ p: merge(...[-7.4, 7.4].flatMap((x) => [rod([x, 9, 0], [x * 0.94, 0, 5.4], 0.42, steel), rod([x, 9, 0], [x * 0.94, 0, -5.4], 0.42, steel)])) });
     return make("wall", 9, plates);
+  },
+  lens: () => {
+    const hoop = lathe([[2.9, -0.2], [3.4, -0.2], [3.4, 0.2], [2.9, 0.2], [2.9, -0.2]], 40, main, "z", [false, false]);
+    const glass = merge(...[2.8, 2.24, 1.68].map((r) => lathe([[r, -0.08], [r, 0.08], [r - 0.48, 0.28], [r - 0.5, 0.02], [r - 0.5, -0.08], [r, -0.08]], 36, MAT.edge, "z", [false, false])));
+    return make("lens", 11, [
+      { p: hoop }, { p: glass, b: 0.008 }, { p: lathe([[1.1, -0.1], [1.1, 0.1], [0.8, 0.34], [0.4, 0.46], [0.02, 0.5]], 28, eye, "z"), b: 0.008 },
+      { p: merge(...[0, 2.094, 4.189].map((a) => hull([{ y: 3.3, w: 0.8, d: 0.7, c: 0.16 }, { y: 4.2, w: 0.5, d: 0.5, c: 0.12 }], accent).turn(0, 0, a))) },
+      { p: bell(0.3, 0.6, frame, 12).move(0, -3.2, 0), b: 0.01 },
+    ], FRESNEL_PAINT);
+  },
+  dart: () => make("dart", 12, [{ p: dart() }, { p: merge(rod([0, 0, 1.5], [0, 0, 2.7], 0.14, steel), lathe([[0.2, 2.4], [0.2, 2.8], [0.1, 2.84]], 10, MAT.gun, "z")), b: 0.01 }], SEXTANT_PAINT),
+  needle: () => make("needle", 13, [
+    { p: lathe([[0.05, -2.2], [0.2, -1.9], [0.22, -1.1], [0.13, -0.8], [0.13, 1.0], [0.02, 2.6]], 12, MAT.edge, "z"), b: 0.006 },
+    { p: merge(lathe([[0.14, -1.7], [0.3, -1.64], [0.3, -1.3], [0.14, -1.24]], 12, accent, "z"), tube([[0, 0.2, -1.5], [0.2, 0.5, -2.6], [-0.2, 0.1, -3.6], [0.1, 0.3, -4.6]], 0.08, brass, 6)), b: 0.006 },
+  ], FID_PAINT),
+  spear: () => make("spear", 14, spear().map((p) => ({ p: p.move(0, 0, -4), b: 0.015 })), HARPOON_PAINT),
+  buoy: () => make("buoy", 15, [
+    { p: torus(1.36, 0.56, 32, 12), b: 0.01 },
+    { p: merge(...[0.39, 1.96, 3.53, 5.1].map((a) => tube([0, 0.4, 1.1, 1.5].map((k, i): [number, number, number] => [Math.cos(a + k) * (i % 3 ? 2.12 : 1.9), 0, Math.sin(a + k) * (i % 3 ? 2.12 : 1.9)]), 0.07, brass, 6))), b: 0.008 },
+  ], FENDER_PAINT),
+  barnacle: () => {
+    const cone = lathe([[1.9, 0], [2.0, 0.2], [1.6, 0.9], [1.0, 1.7], [0.5, 2.2]], 16, main, "y").seam([0, 0.5, 0], [0, 1, 0], 0.2, second);
+    const legs = merge(...[0, 1, 2, 3, 4, 5].map((i) => hull([{ y: 0, w: 0.3, d: 0.8, z: 2.0, c: 0.08 }, { y: 0.5, w: 0.3, d: 1.1, z: 1.6, c: 0.08 }], accent).turn(0, (i * Math.PI) / 3 + 0.52, 0)));
+    return make("barnacle", 16, [{ p: cone }, { p: legs }, { p: lathe([[0.5, 2.1], [0.56, 2.3], [0.4, 2.7], [0.02, 2.8]], 12, eye, "y"), b: 0.01 }, { p: rod([0, 1.4, 0.6], [0, 1.6, 2.6], 0.26, frame, 10), b: 0.01 }], LIMPET_PAINT);
   },
   drone: () => {
     const body = slab([[-2.2, -0.5], [-1.9, 0.6], [1.0, 0.7], [2.9, 0.1], [2.2, -0.6]], 1.9, second, { inset: 0.5, shoulder: 0.5 });

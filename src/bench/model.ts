@@ -1,5 +1,6 @@
-import { ACESFilmicToneMapping, Color, CylinderGeometry, Group, Mesh, MeshStandardNodeMaterial, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from "three/webgpu";
+import { ACESFilmicToneMapping, Color, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from "three/webgpu";
 import { mechOf } from "../mech/index.ts";
+import { MACHINES } from "../tuning.ts";
 import { createWorld } from "../sim/state.ts";
 import { Motion } from "../view/motion.ts";
 import { createRig } from "../view/rig.ts";
@@ -29,21 +30,29 @@ export async function model(q: URLSearchParams): Promise<void> {
   const floor = new Mesh(new CylinderGeometry(60, 60, 0.4, 96), new MeshStandardNodeMaterial({ color: 0xa89a7c, roughness: 0.95 }));
   floor.position.y = -0.2;
   floor.receiveShadow = true;
+  floor.visible = !q.has("cols");
   scene.add(floor);
-  const m = mechOf(q.get("m") ?? "halyard");
-  const angles = (q.get("a") ?? "0,90,180,-35").split(",").map(Number);
+  const ids = (q.get("m") ?? "halyard").split(",");
+  const m = mechOf(ids[0]!);
+  const turns = (q.get("a") ?? "0,90,180,-35").split(",").map(Number);
+  const angles = ids.length > 1 ? ids.flatMap(() => turns) : turns;
+  const cols = Number(q.get("cols") ?? angles.length);
+  const drop = Number(q.get("row") ?? 24);
+  const black = q.has("flat") ? new MeshBasicNodeMaterial({ color: 0x000000 }) : null;
   const gap = Number(q.get("gap") ?? 22);
   const dist = Number(q.get("d") ?? 60);
   const at = (q.get("at") ?? "0,9,0").split(",").map(Number);
   const el = (Number(q.get("el") ?? 6) * Math.PI) / 180;
   angles.forEach((a, i) => {
-    const r = createRig(m);
+    const model = mechOf(ids[Math.floor(i / turns.length)] ?? m.id);
+    const r = createRig(model);
+    if (black) r.mesh.material = black;
     const g = new Group();
     g.add(r.mesh);
     g.rotation.y = (-a * Math.PI) / 180;
-    g.position.x = (i - (angles.length - 1) / 2) * gap;
+    g.position.set(((i % cols) - (Math.min(cols, angles.length) - 1) / 2) * gap, -Math.floor(i / cols) * drop, 0);
     if (q.has("live")) {
-      const w = createWorld({ stage: 0, seed: 1, slots: [{ machine: ["halyard", "cutwater", "bollard", "kedge"].indexOf(m.id), burst: 0 }, null, { machine: 0, burst: 0 }], training: true });
+      const w = createWorld({ stage: 0, seed: 1, slots: [{ machine: MACHINES.findIndex((o) => o.id === model.id), burst: 0 }, null, { machine: 0, burst: 0 }], training: true });
       const f = w.fighters[0]!;
       Object.assign(f, { x: 0, z: 130, y: 0, yaw: Math.PI, grounded: 1, st: 0 });
       Object.assign(w.fighters[1]!, { x: 0, z: -100, y: 0 });

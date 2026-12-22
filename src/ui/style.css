@@ -53,6 +53,14 @@ canvas.hud { pointer-events: none; }
 .bars div { flex: 1; font-size: calc(var(--u) * 1.6); }
 .bars div::after { content: ""; display: block; height: calc(var(--u) * 0.7); margin-top: calc(var(--u) * 0.3); background: linear-gradient(to right, var(--salt) var(--v), color-mix(in srgb, var(--salt) 20%, transparent) 0); }
 
+.fleet { position: absolute; left: calc(var(--u) * 55.5); right: calc(var(--u) * 44); bottom: calc(var(--u) * 3); display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 1); font-size: calc(var(--u) * 1.8); font-weight: 700; }
+.fleet ul { list-style: none; margin: 0; padding: 0; }
+.fleet li { padding: calc(var(--u) * 0.45) calc(var(--u) * 0.9); background: var(--ink); border-bottom: 2px solid color-mix(in srgb, var(--salt) 14%, transparent); white-space: nowrap; }
+.fleet li.draft { color: var(--gold); font-size: calc(var(--u) * 2.1); }
+.fleet li[data-m] { cursor: pointer; }
+.fleet li[data-m]:hover { border-color: var(--gold); }
+.fleet li[aria-current] { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+
 .title { position: absolute; left: calc(var(--u) * 9); bottom: calc(var(--u) * 12); }
 .title h1 { font-size: calc(var(--u) * 21); color: var(--salt); text-shadow: calc(var(--u) * 0.55) calc(var(--u) * 0.55) 0 var(--ink); line-height: 0.95; letter-spacing: -0.01em; }
 .title p { display: inline-block; margin-top: calc(var(--u) * 2); padding: calc(var(--u) * 0.8) calc(var(--u) * 2.4); background: var(--ink); font-size: calc(var(--u) * 2.4); }

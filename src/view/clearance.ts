@@ -180,10 +180,10 @@ export const RULES: readonly Rule[] = [
   { move: "head", by: "lift", with: ["head"], from: ["chest"], limit: 0.7 },
   ...both((n) => [
     { move: `pack${n}`, by: "turn", with: [`pack${n}`], from: ["chest", "head"], limit: 0.4 },
-    { move: `shoulder${n}`, by: "turn", with: [`shoulder${n}`, `elbow${n}`], from: [...CORE, "hipL", "hipR", "skirtFL", "skirtFR", `skirtS${n}`, "kneeL", "kneeR", ...(n === "L" ? ["bow"] : [])], limit: 0.7 },
-    { move: `elbow${n}`, by: "turn", with: [`elbow${n}`], from: [`shoulder${n}`, "chest", "head", ...(n === "L" ? ["bow"] : [])], limit: 0.5 },
+    { move: `shoulder${n}`, by: "turn", with: [`shoulder${n}`, `elbow${n}`], from: [...CORE, "hipL", "hipR", "skirtFL", "skirtFR", `skirtS${n}`, "kneeL", "kneeR", ...(n === "L" ? ["bow"] : [])], limit: 0.9 },
+    { move: `elbow${n}`, by: "turn", with: [`elbow${n}`], from: [`shoulder${n}`, "chest", "head", ...(n === "L" ? ["bow"] : [])], limit: 0.9 },
   ]),
-  { move: "wristR", by: "turn", with: ["blade", "gun"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "elbowL", "shoulderR", "pauldronR", "bow", "sailL", "sailR", "ankleL", "ankleR"], limit: 0.8 },
+  { move: "wristR", by: "turn", with: ["blade", "gun"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "elbowL", "shoulderR", "pauldronR", "bow", "sailL", "sailR", "ankleL", "ankleR"], limit: 1.1 },
   { move: "wristR", by: "turn", with: ["blade"], from: ["elbowR"], limit: 1.2 },
   ...both((n) => [
     { move: `pauldron${n}`, by: "turn", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: ["head", "chest", `shoulder${n}`, `elbow${n}`, ...(n === "R" ? ["blade"] : ["hipL", "kneeL", "skirtSL"])], limit: 0.35 },
@@ -197,6 +197,15 @@ export const RULES: readonly Rule[] = [
     { move: `skirtS${n}`, by: "turn", with: [`skirtS${n}`], from: [`hip${n}`, `knee${n}`, "chest"], limit: 0.5 },
     { move: `skirtS${n}`, by: "slide", with: [`skirtS${n}`], from: [`hip${n}`, `knee${n}`, "chest"], limit: 0.6 },
   ]),
+  { move: "lens", by: "slide", with: ["lens"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 1.2 },
+  { move: "fan", by: "turn", with: ["fan", "index"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 0.4 },
+  { move: "rack", by: "turn", with: ["rack"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL"], limit: 0.4 },
+  { move: "shell", by: "turn", with: ["shell"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 0.5 },
+  { move: "bugle", by: "turn", with: ["bugle"], from: ["chest", "head", "pauldronR", "shoulderR", "elbowR"], limit: 0.4 },
+  { move: "piper", by: "turn", with: ["piper"], from: ["chest", "head", "pauldronL", "shoulderL", "elbowL", "bugle"], limit: 0.4 },
+  { move: "piper", by: "slide", with: ["piper"], from: ["pauldronL", "chest"], limit: 0.8 },
+  { move: "tailA", by: "turn", with: ["tailA", "tailB"], from: ["head", "chest"], limit: 0.5 },
+  { move: "skirtB", by: "turn", with: ["skirtB"], from: ["hipL", "hipR", "kneeL", "kneeR", "chest"], limit: 0.8 },
 ];
 
 interface Pair {
@@ -246,7 +255,7 @@ export class Clearance {
         const b = shells.get(o);
         if (!a || !b) continue;
         const pair = { mover: bones[m]!, wall: bones[o]!, a, b, slack: 0 };
-        pair.slack = /^(pack|sail)/.test(m) ? this.probe(pair) : 0;
+        pair.slack = /^(pack|sail|lens|fan|rack|shell|bugle|piper|tail|skirtB)/.test(m) ? this.probe(pair) : 0;
         pairs.push(pair);
       }
       if (pairs.length) this.tasks.push({ bone, by: r.by, limit: r.limit, pairs });
@@ -331,8 +340,11 @@ export class Clearance {
   solve(root: Bone, floor: number): void {
     root.parent?.updateWorldMatrix(true, false);
     root.updateMatrixWorld(true);
-    for (let round = 0; round < 3; round++) for (const t of this.tasks) {
-      if (round && t === this.tasks[0]) this.lift(floor);
+    let moved = true;
+    for (let round = 0; round < 5 && moved; round++) {
+      moved = false;
+      this.lift(floor);
+      for (const t of this.tasks) {
       let spent = 0;
       for (let n = 0; n < 5 && spent < t.limit; n++) {
         let worst = 0;
@@ -362,8 +374,11 @@ export class Clearance {
           if (!step) break;
           spent += step;
         }
+        moved = true;
         b.updateMatrixWorld(true);
       }
+      }
     }
+    this.lift(floor);
   }
 }

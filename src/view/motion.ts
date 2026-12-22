@@ -2,7 +2,8 @@ import { Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { ST, type Fighter, type World, alive, spec } from "../sim/state.ts";
 import { groundAt } from "../sim/stage.ts";
 import { wrap } from "../sim/math.ts";
-import { ACTS, ARCS, CHANNELS, type Channel, type Hold, KEEL, MOVES, THRUST, type Part, type Pose, STYLES, SWINGS, type Style, zero } from "./pose.ts";
+import { HEAVY } from "../tuning.ts";
+import { ACTS, ARCS, CHANNELS, type Channel, type Form, type Hold, KEEL, MOVES, THRUST, type Part, type Pose, STYLES, SWINGS, type Style, zero } from "./pose.ts";
 import { Clearance } from "./clearance.ts";
 import type { MechRig } from "./rig.ts";
 
@@ -22,8 +23,11 @@ const FOOT: ReadonlySet<Channel> = new Set(["Lx", "Ly", "Lz", "Lp", "Rx", "Ry", 
 const CORE: ReadonlySet<Channel> = new Set(["pitch", "roll", "yaw", "tumble", "waistX", "waistY", "waistZ", "chestX", "chestY", "chestZ"] as Channel[]);
 const SLING = 1.25;
 const WRIST = 1.1;
-const FOLD = Math.cos(Math.PI - 1.95);
+const BEND = 2.3;
+const KNEE = 1.95;
 const SOFT: ReadonlySet<Channel> = new Set(["sail", "sailL", "sailUp", "sailBack", "skirt", "heat"] as Channel[]);
+
+const FORM: Partial<Record<number, Form>> = { [ST.dash]: "dash", [ST.rise]: "rise", [ST.fall]: "fall", [ST.step]: "step", [ST.land]: "land", [ST.guard]: "guard", [ST.guardHit]: "guard" };
 
 export interface FootMark {
   side: "L" | "R";
@@ -47,6 +51,8 @@ export class Motion {
   private tmp = { v: new Vector3(), q: new Quaternion(), q2: new Quaternion(), q3: new Quaternion(), e: new Euler(), m: new Matrix4() };
   private slack: number;
   private readonly clear: Clearance;
+  private readonly ball: number;
+  private readonly tuck: number;
   private legs: { thigh: number; shin: number; sole: number };
 
   constructor(readonly rig: MechRig, seed = 0) {
@@ -56,10 +62,12 @@ export class Motion {
     const knee = at("kneeL");
     const ankle = at("ankleL");
     this.legs = { thigh: Math.hypot(knee[1], knee[2]), shin: Math.hypot(ankle[1], ankle[2]), sole: at("pelvis")[1] + at("hipL")[1] + knee[1] + ankle[1] };
-    this.slack = rig.model.id === "bollard" ? 0.3 : at("skirtFL")[2] * 0.75;
+    this.slack = this.style.gunBody ? 0.3 : at("skirtFL")[2] * 0.75;
     this.cur.gun = 1;
     this.prev.gun = 1;
     this.clear = new Clearance(rig.model, rig.bones);
+    this.tuck = Math.cos(Math.PI - (STYLES[rig.model.id]!.knee ?? KNEE));
+    this.ball = rig.model.bones.find((d) => d.name === "toeL")!.at[2];
   }
 
   kick(c: Channel, v: number): void {
@@ -78,6 +86,8 @@ export class Motion {
     this.spinAngle = o.spinAngle;
     this.point = { ...o.point };
     this.pointWas = { ...o.pointWas };
+    this.look = { ...o.look };
+    this.idle = o.idle;
     this.sway = { ...o.sway };
     this.swayWas = { ...o.swayWas };
     for (const [a, b] of [[this.grip, o.grip], [this.gripWas, o.gripWas]] as const) {
@@ -355,6 +365,11 @@ export class Motion {
       default:
     }
 
+    const form = s.forms?.[FORM[f.st]!];
+    if (form && !(s.hover && f.grounded && f.st === ST.dash)) {
+      const k = f.st === ST.land ? 1 - ease((f.sf - f.sd * 0.5) / Math.max(1, f.sd * 0.5)) : f.st === ST.dash && f.sf < 4 ? 0 : 1;
+      for (const c in form) p[c as Channel] += form[c as Channel]! * k;
+    }
     if (f.burstLeft > 0) p.heat = Math.max(p.heat, 0.7);
     if (f.mode === 1 && this.rig.model.id === "halyard") {
       p.sail = Math.max(p.sail, 0) + 0.55;
@@ -392,7 +407,7 @@ export class Motion {
       if (sw.spin && f.mPhase === 1 && f.af >= stage.start - 3) twist = clamp((f.af - stage.start + 3) / (stage.active + 8), 0, 1) * Math.PI * 2 * (stage.hits ? 2 : 1);
       upper = f.mPhase === 0 ? 24 : f.af < stage.start - 4 ? 30 : f.af < stage.start + stage.active + 4 ? 74 : 24;
       omega = Math.max(omega, upper * 0.7);
-      if (this.rig.model.id === "halyard") put({ blade: 1, gun: 0 });
+      if (s.swap) put({ blade: 1, gun: 0 });
     } else if (f.act) {
       const a = f.act;
       const d = ACTS[a.id];
@@ -400,7 +415,7 @@ export class Motion {
         const on = f.af < a.total - 6;
         const heavy = a.move === "stop" || f.actTurned === 1;
         if (d.swing) {
-          const spinning = a.id === "cutwater.super";
+          const spinning = (HEAVY[a.id]?.hits ?? 0) > 6;
           if (spinning && f.af >= a.start && f.af < a.start + 60) {
             const n = Math.floor((f.af - a.start) / 5);
             const q = SWINGS[n % 2 ? "slashLR" : "slashRL"]!;
@@ -412,7 +427,7 @@ export class Motion {
             this.swing(p, put, SWINGS[spinning ? "overhead" : d.swing]!, spinning && f.af > 60 ? f.af - 78 + strike : f.af, strike, 8, a.total, f.grounded === 1);
             upper = f.af < strike - 4 ? 18 : f.af < strike + 10 ? 60 : 22;
           }
-          if (this.rig.model.id === "halyard") put({ blade: 1, gun: 0 });
+          if (s.swap) put({ blade: 1, gun: 0 });
         } else if (on) {
           put(d.ready);
           const fired = f.af >= a.start - 1;
@@ -433,6 +448,7 @@ export class Motion {
             if (d.aim === "body") p.pack = 0;
           }
         }
+        if (on && d.legs === "wide" && f.af < a.start + 14) put(f.grounded ? { Lx: st + 0.9, Rx: st + 0.9, Lz: 1.7, Rz: -2.0, Lk: 0.4, Rk: 0.5, Rp: 0.2, py: -2.1 } : { Lz: 1.2, Rz: -1.4, Lx: st + 0.6, Rx: st + 0.6, Ly: 0.6, Ry: 1.0 });
         if (heavy) {
           const g = f.grounded === 1;
           if (d.legs === "brace") put(g ? { Lz: 2.1, Rz: -2.3, Rp: 0.3, py: -1.7 } : { Lz: 1.8, Rz: -1.9, Ly: 0.5, Ry: 1.6 });
@@ -446,6 +462,7 @@ export class Motion {
     p.skirt = clamp(-f.vy * 0.3 + Math.abs(ahead) * 0.12, -0.1, 0.6);
     p.sailBack += clamp(ahead * 0.05, -0.2, 0.25);
     this.spinAngle = twist;
+    if ((s.wield?.always && f.mode === 1) || w.shots.some((o) => !o.dead && o.owner === f.slot && o.spec.kind === "boomerang" && o.spec.look === "blade")) p.blade = 0;
     this.wield(f);
 
     const heavy = s.heavy;
@@ -469,6 +486,7 @@ export class Motion {
     this.sight(f, aimY, aimP);
   }
 
+  private look = { x: 0, y: 0, k: 0 };
   private point = { R: 0, L: 0, y: 0, p: 0, jolt: 0 };
   private pointWas = { R: 0, L: 0, y: 0, p: 0, jolt: 0 };
   private joltV = 0;
@@ -483,6 +501,10 @@ export class Motion {
       n.y += (yaw - n.y) * 0.5;
       n.p += (pitch - n.p) * 0.5;
     }
+    const horn = f.act && !f.mk && f.act.move === "stop" ? 1 : 0;
+    this.look.k += (horn - this.look.k) * 0.2;
+    this.look.x += (yaw - this.look.x) * 0.4;
+    this.look.y += (Math.sin(pitch) - this.look.y) * 0.4;
     const shots = f.act?.spawns ?? [];
     for (const o of shots) if (d?.kick && o.at === f.af) this.joltV += (d.kick * 7.5) / Math.sqrt(shots.length);
     const w0 = 15 * this.style.heavy;
@@ -527,7 +549,9 @@ export class Motion {
 
   private wield(f: Fighter): void {
     const id = this.rig.model.id;
-    if (id !== "halyard" && id !== "cutwater") return;
+    const kit = this.style.wield;
+    if (!kit) return;
+    const keel = { ...KEEL, ...kit.keel };
     const g = this.grip;
     const to = (o: Hold, rate: number): void => {
       const v = this.tmp.v;
@@ -535,6 +559,19 @@ export class Motion {
       g.d.lerp(v.set(...o.d).normalize(), rate).normalize();
       g.e.lerp(v.set(...o.e).normalize(), rate).normalize();
     };
+    const plan = f.act && !f.mk ? ACTS[f.act.id] : undefined;
+    if (plan?.loose || (kit.always && f.mode === 1 && !f.mk && !plan?.swing)) {
+      g.on *= 0.7;
+      return;
+    }
+    if (plan?.point && f.af < f.act!.total - 6) {
+      g.on += (1 - g.on) * 0.45;
+      const { y, p } = this.point;
+      const d: [number, number, number] = [Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)];
+      const back = this.point.jolt * 6;
+      to({ h: [-1.9 * Math.cos(y) + d[0] * (4.6 - back), 1.3 + d[1] * 4.6, 1.9 * Math.sin(y) + d[2] * (4.6 - back)], d, e: [0, -1, 0] }, 0.5);
+      return;
+    }
     let name = "";
     let af = 0;
     let start = 0;
@@ -554,7 +591,7 @@ export class Motion {
       start = a.start;
       active = 6;
       name = ACTS[a.id]!.swing!;
-      if (a.id === "cutwater.super") {
+      if ((HEAVY[a.id]?.hits ?? 0) > 6) {
         if (f.af >= a.start && f.af < a.start + 60) {
           name = Math.floor((f.af - a.start) / 5) % 2 ? "slashLR" : "slashRL";
           af = ((f.af - a.start) % 5) + 3;
@@ -575,7 +612,7 @@ export class Motion {
       }
       const over = af - start - active - Math.min(9, Math.max(4, (total - start - active) * 0.4 + 1));
       if (over > 0) {
-        to(KEEL.guard, 0.1 + 0.16 * clamp(over / 8, 0, 1));
+        to(keel.guard, 0.1 + 0.16 * clamp(over / 8, 0, 1));
         this.angle = arc.to;
         return;
       }
@@ -591,13 +628,13 @@ export class Motion {
       const ray = (a: number): [number, number, number] => [Math.sin(a) * Math.cos(this.tilt), -Math.sin(a) * Math.sin(this.tilt), Math.cos(a)];
       const lead = this.angle + way * 0.3;
       const r = ray(lead);
-      const reach = id === "cutwater" ? 6.6 : 6.1;
+      const { reach } = kit;
       const q = this.angle;
       const e: [number, number, number] = [Math.cos(q) * Math.cos(this.tilt) * way, -Math.cos(q) * Math.sin(this.tilt) * way, -Math.sin(q) * way];
       to({ h: [r[0] * reach - 2.4, r[1] * reach + 1.4, r[2] * reach + 0.6], d: ray(q), e }, af < start - 5 ? 0.55 : 1);
       return;
     }
-    if (id === "halyard") {
+    if (!kit.always) {
       g.on *= 0.8;
       return;
     }
@@ -607,9 +644,9 @@ export class Motion {
       return;
     }
     g.on += (1 - g.on) * 0.25;
-    if (st === ST.ground || st === ST.enter) to(KEEL.rest, 0.16);
-    else if (st === ST.land || st === ST.guard || st === ST.guardHit || st === ST.stagger || st === ST.slide) to(KEEL.side, 0.25);
-    else to(KEEL.trail, 0.2);
+    if (st === ST.ground || st === ST.enter) to(keel.rest, 0.16);
+    else if (st === ST.land || st === ST.guard || st === ST.guardHit || st === ST.stagger || st === ST.slide) to(keel.side, 0.25);
+    else to(keel.trail, 0.2);
   }
 
   private chain(name: string, out: Matrix4): Matrix4 {
@@ -636,7 +673,8 @@ export class Motion {
     const w = wr.position;
     const A = e.length();
     const B = w.length();
-    const d = clamp(way.length(), Math.abs(A - B) + 2.5, A + B - 0.06);
+    const shut = Math.sqrt(A * A + B * B + 2 * A * B * Math.cos(this.style.fold ?? BEND));
+    const d = clamp(way.length(), Math.max(Math.abs(A - B) + 2.5, shut), A + B - 0.06);
     way.normalize();
     const bend = Math.PI - Math.acos(clamp((A * A + B * B - d * d) / (2 * A * B), -1, 1));
     const eq = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -bend);
@@ -765,10 +803,24 @@ export class Motion {
     root.position.set(0, mid - Math.cos(tumble) * mid + 0, Math.sin(tumble) * mid);
     if (tumble > 0.9 && f.st === ST.down) root.position.y = 0;
     for (const n of ["L", "R"]) for (const k of ["pauldron", "skirtS", "jib", "gaiter"]) b[`${k}${n}`]?.position.set(...rest(`${k}${n}`));
+    for (const k of ["lens", "piper"]) if (b[k]) b[k].position.set(...rest(k));
     const pelvis = b["pelvis"]!;
     pelvis.position.set(pel[0] + g("px"), pel[1] + g("py"), pel[2] + g("pz"));
     pelvis.rotation.set(g("pitch"), g("yaw"), g("roll"), "YXZ");
-    const lean = model.id === "bollard" ? clamp(g("waistX") + g("chestX"), -0.5, 0.3) - g("waistX") : g("chestX");
+    const planted = f.grounded === 1 && tumble < 0.3;
+    const heel = (n: "L" | "R"): number => {
+      const roll = g(`${n}p`);
+      return planted ? Math.max(0, this.legs.sole * (Math.cos(roll) - 1) + Math.abs(Math.sin(roll)) * this.ball - g(`${n}y`)) : 0;
+    };
+    if (planted) for (const n of ["L", "R"] as const) {
+      const { thigh, shin, sole } = this.legs;
+      const bent = thigh * thigh + shin * shin - 2 * thigh * shin * this.tuck;
+      const away = g(`${n}z`) - g("pz");
+      const wide = g(`${n}x`);
+      const least = sole + g(`${n}y`) + heel(n) + Math.sqrt(Math.max(1, bent - away * away - wide * wide)) - rest(`hip${n}`)[1];
+      pelvis.position.y = Math.max(pelvis.position.y, least);
+    }
+    const lean = this.style.gunBody ? clamp(g("waistX") + g("chestX"), -0.5, 0.3) - g("waistX") : g("chestX");
     set("waist", g("waistX"), g("waistY"), g("waistZ"));
     set("chest", lean, g("chestY"), g("chestZ"));
     b["head"]!.position.set(...rest("head"));
@@ -781,7 +833,7 @@ export class Motion {
       const y = g(`${k}y` as Channel);
       const z = g(`${k}z` as Channel) * s;
       set(`shoulder${n}`, x, y, z);
-      set(`elbow${n}`, g(`${k}e` as Channel), g(`${k}t` as Channel) * s, 0);
+      set(`elbow${n}`, Math.max(-(this.style.fold ?? BEND), g(`${k}e` as Channel)), g(`${k}t` as Channel) * s, 0);
       set(`wrist${n}`, g(`${k}w` as Channel), g(`${k}wy` as Channel), 0, "YXZ");
       const grip = g(`${k}g` as Channel);
       set(`fingers${n}`, 0, 0, -s * grip * 1.24);
@@ -828,13 +880,13 @@ export class Motion {
         const sn = Math.sin(f.yaw);
         gy = clamp(groundAt(w.stage, f.x + lx * c + lz * sn, f.z - lx * sn + lz * c, f.y + 2) - f.y, -1.6, 2.2);
       }
-      v.set(s * (hip[0] * s + g(`${n}x`)), this.legs.sole + g(`${n}y`) + gy, g(`${n}z`));
+      v.set(s * (hip[0] * s + g(`${n}x`)), this.legs.sole + g(`${n}y`) + heel(n) + gy, g(`${n}z`));
       v.sub(pelvis.position).applyQuaternion(pinv);
       v.x -= hip[0];
       v.y -= hip[1];
       v.z -= hip[2];
       const { thigh, shin } = this.legs;
-      const d = clamp(v.length(), Math.sqrt(thigh * thigh + shin * shin - 2 * thigh * shin * FOLD), thigh + shin - 0.04);
+      const d = clamp(v.length(), Math.sqrt(thigh * thigh + shin * shin - 2 * thigh * shin * this.tuck), thigh + shin - 0.04);
       v.normalize();
       const inner = Math.acos(clamp((thigh * thigh + shin * shin - d * d) / (2 * thigh * shin), -1, 1));
       const lead = Math.acos(clamp((thigh * thigh + d * d - shin * shin) / (2 * thigh * d), -1, 1));
@@ -891,6 +943,34 @@ export class Motion {
       this.reel += pull * 0.2 + Math.hypot(f.vx, f.vz) * 0.006;
       set("drum", this.reel, 0, 0);
       set("boom", clamp(-g("pitch") * 0.7 - g("chestX") * 0.8 + g("pack") * 0.5, -0.9, 0.5), 0, 0);
+    }
+    if (b["tailA"]) {
+      const sky = -(g("pitch") + g("chestX") + g("waistX") + g("headX")) * 0.55;
+      const flow = clamp(Math.hypot(f.vx, f.vz) * 0.42, 0, 0.95);
+      const beat = this.idle * 5.2;
+      const ribbon = b["tailC"] ? 1 : 0.8;
+      set("tailA", sky + flow * 0.35 * ribbon + sy * 0.7 - sz * 0.5, sx * 0.7 + Math.sin(beat) * 0.05, 0);
+      set("tailB", flow * 0.75 + sy * 0.9 - sz * 0.6 + Math.sin(beat - 0.9) * 0.07, sx * 0.9 + Math.sin(beat - 0.9) * 0.1, 0);
+      set("tailC", flow * 0.7 + sy * 0.9 - sz * 0.7 + Math.sin(beat - 1.8) * 0.1, sx + Math.sin(beat - 1.8) * 0.16, 0);
+    }
+    if (b["flagR"]) {
+      const beat = this.idle * 6;
+      const pull = clamp(Math.hypot(f.vx, f.vz, f.vy * 0.6) * 0.2, 0, 0.5);
+      set("flagR", 0, 0, sx * 0.9 + Math.sin(beat) * (0.08 + pull * 0.22));
+      set("flagL", 0, 0, sx * 0.9 + Math.sin(beat + 1.4) * (0.08 + pull * 0.22));
+    }
+    if (b["fan"]) {
+      const open = g("pack");
+      set("fan", -0.1 - open * 0.16 + sz * 0.25, sx * 0.2, 0);
+      set("index", 0, 0, clamp(Math.sin(this.idle * 0.6) * 0.3 + open * 0.6 + sx * 0.6, -0.75, 0.75));
+    }
+    if (b["lens"]) set("lens", clamp(-g("pitch") * 0.5 - g("chestX") * 0.5 - this.point.p * this.point.R, -0.4, 0.5) + sz * 0.2, sx * 0.25, this.idle * 0.12 + jolt * 0.6);
+    if (b["rack"]) set("rack", 0.16 + sz * 0.18, 0, sx * 0.25);
+    if (b["shell"]) set("shell", clamp(g("pack"), 0, 1.1) * 0.85 - (1 - clamp(g("pack"), 0, 1)) * clamp(g("chestX") + g("waistX") + g("pitch"), 0, 0.5) + sz * 0.12 - sy * 0.1, 0, sx * 0.14);
+    if (b["bugle"]) {
+      const lift = clamp(-Math.asin(clamp(this.look.y, -1, 1)) * this.look.k - (g("pitch") + g("chestX") + g("waistX")) * 0.7, -0.45, 0.4);
+      set("bugle", lift - jolt * 0.5, clamp(this.look.x * this.look.k, -0.35, 0.35), 0);
+      set("piper", lift * 0.5 + sz * 0.1, 0, sx * 0.1);
     }
     const base = root.parent?.getWorldPosition(v).y ?? 0;
     this.clear.solve(root, w ? Math.max(base - 40, groundAt(w.stage, f.x, f.z, f.y + 2)) : base);

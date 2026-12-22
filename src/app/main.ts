@@ -23,7 +23,8 @@ const sound = new Sound();
 sound.volume = { sfx: save.settings.sfx, music: save.settings.music };
 const ui = document.querySelector<HTMLElement>("#ui")!;
 const host = document.querySelector<HTMLElement>("#stage")!;
-const ROSTER = MACHINES.map((m, i) => ({ m, i })).filter(({ m }) => hasMech(m.id)).map(({ i }) => i);
+const ROSTER = MACHINES.map((m, i) => ({ m, i })).filter(({ m }) => hasMech(m.id)).sort((p, q) => q.m.cost - p.m.cost || p.i - q.i).map(({ i }) => i);
+const COSTS = [...new Set(ROSTER.map((i) => MACHINES[i]!.cost))];
 const q = new URLSearchParams(location.search);
 
 let sheet: Sheet | null = null;
@@ -54,14 +55,28 @@ function specHtml(i: number): string {
   const m = MACHINES[i]!;
   const names = ["A", "", "A+B", "", "A+C", "B+C", "A 長押し", "B 長押し"];
   const seen = actionsOf(m);
-  const rows = seen.map((a, k) => (a && names[k] !== undefined ? `<dt>${names[k] || "換装後"}</dt><dd>${a.label}<small>${a.help}</small></dd>` : "")).join("");
+  const rows = seen.map((a, k) => (a && names[k] !== undefined ? `<dt>${names[k] || m.modes[1]!.name}</dt><dd>${a.label}<small>${a.help}</small></dd>` : "")).join("");
   const bar = (label: string, v: number): string => `<div style="--v:${Math.round(v * 100)}%">${label}</div>`;
-  return `<aside class="spec"><header><b class="draft">${m.name}</b><span class="draft">${m.cost}</span><small>${m.role}</small></header><p>${m.creed}</p><div class="bars">${bar(`耐久 ${m.hp}`, m.hp / 700)}${bar(`速度`, (m.dash - 2.9) / 0.8)}${bar(`赤ロック ${m.lock}`, m.lock / 215)}${bar(`ダッシュ ${m.dashes}回`, m.dashes / 9)}</div><dl>${rows}</dl></aside>`;
+  return `<aside class="spec"><header><b class="draft">${m.name}</b><span class="draft">${m.cost}</span><small>${m.role}</small></header><p>${m.creed}</p><div class="bars">${bar(`耐久 ${m.hp}`, m.hp / 860)}${bar(`速度`, (m.dash - 2.9) / 0.8)}${bar(`赤ロック ${m.lock}`, m.lock / 215)}${bar(`ダッシュ ${m.dashes}回`, m.dashes / 9)}</div><dl>${rows}</dl></aside>`;
 }
-function showMachine(i: number): void {
+function showMachine(i: number, pick?: (i: number) => void): void {
   room?.show(i);
   ui.querySelector(".spec")?.remove();
   sheet?.el.insertAdjacentHTML("afterend", specHtml(i));
+  ui.querySelector(".fleet")?.remove();
+  if (!pick) return;
+  const el = document.createElement("div");
+  el.className = "fleet";
+  el.innerHTML = COSTS.map((c) => `<ul><li class="draft">${c}</li>${ROSTER.filter((k) => MACHINES[k]!.cost === c).map((k) => `<li data-m="${k}"${k === i ? ' aria-current="true"' : ""}>${MACHINES[k]!.kana}</li>`).join("")}</ul>`).join("");
+  el.addEventListener("click", (e) => {
+    const m = (e.target as HTMLElement).closest<HTMLElement>("[data-m]")?.dataset["m"];
+    if (m === undefined) return;
+    pick(Number(m));
+    sheet?.paint();
+    sound.blip("move");
+    showMachine(Number(m), pick);
+  });
+  ui.append(el);
 }
 
 async function enterRoom(): Promise<void> {
@@ -93,6 +108,7 @@ function title(): void {
     sound.music?.play("menu");
     sound.blip("go");
     main();
+    warm();
   };
 }
 let waiting: (() => void) | null = null;
@@ -101,6 +117,7 @@ function main(start = 0): void {
   course = null;
   room!.shift = 0.21;
   room!.near = 62;
+  room!.rise = 0;
   room!.show(form.me);
   open({
     title: "メニュー", start, rows: [
@@ -124,7 +141,7 @@ const DEV: DeviceId[] = ["keysA", "keysB", "pad0", "pad1"];
 
 function sortie(kind: Kind, courseId?: string): void {
   const machine = (k: "me" | "mate" | "foeA" | "foeB", label: string) => ({
-    label, value: () => `${MACHINES[form[k]]!.kana} ${MACHINES[form[k]]!.cost}`, change: (d: 1 | -1) => (form[k] = cycle(ROSTER, form[k], d)), focus: () => showMachine(form[k]), lead: "機体。戦力ゲージは撃墜されるたびにコスト分だけ減る",
+    label, value: () => `${MACHINES[form[k]]!.kana} ${MACHINES[form[k]]!.cost}`, change: (d: 1 | -1) => (form[k] = cycle(ROSTER, form[k], d)), focus: () => showMachine(form[k], (i) => (form[k] = i)), lead: "機体。戦力ゲージは撃墜されるたびにコスト分だけ減る",
   });
   const burst = (k: "meBurst" | "mateBurst", label: string) => {
     const row = { label, value: () => `${BURSTS[form[k]]!.name} ${BURSTS[form[k]]!.reading}`, change: (d: 1 | -1) => { form[k] = cycle([0, 1, 2, 3], form[k], d); row.lead = BURSTS[form[k]]!.note; }, lead: BURSTS[form[k]]!.note };
@@ -146,8 +163,10 @@ function sortie(kind: Kind, courseId?: string): void {
     : [machine("me", "自分の機体"), burst("meBurst", "自分の覚醒"), machine("foeA", "相手の機体"), stage, ...(kind === "solo" ? [level] : []), go];
   open({ title: { tag: "2×2 タッグ", solo: "1×1", pair: "フタリ", training: "トレーニング", course: "コース" }[kind], rows, fine: true, back: () => (kind === "course" ? courses() : main({ tag: 0, solo: 1, pair: 3, training: 4 }[kind])) });
   room!.shift = 0.04;
-  room!.near = 58;
-  showMachine(form.me);
+  room!.near = 68;
+  room!.rise = 0.085;
+  sheet!.spec.rows[sheet!.at]?.focus?.();
+  if (!ui.querySelector(".spec")) showMachine(form.me);
 }
 
 const slot = (machine: number, burst: number): Slot => ({ machine, burst: burst as BurstId });
@@ -194,6 +213,18 @@ async function prepare(list: number[], label: string): Promise<void> {
   bar.style.setProperty("--v", "90%");
   await new Promise((r) => setTimeout(r, 20));
   loading = false;
+}
+
+function warm(): void {
+  const next = ROSTER.find((i) => !loaded.has(i));
+  if (next === undefined) return;
+  setTimeout(() => {
+    if (!match && !loading && !loaded.has(next)) {
+      mechOf(MACHINES[next]!.id);
+      loaded.add(next);
+    }
+    warm();
+  }, match || loading ? 4000 : 900);
 }
 
 let current: MatchConfig | null = null;
@@ -388,9 +419,9 @@ function binds(d: DeviceId, from: number, at = 0): void {
 let grabbing: string | null = null;
 
 async function bench(): Promise<void> {
-  await prepare(ROSTER, "ケイソク");
+  await prepare([0, 1, 2, 3], "ケイソク");
   leaveRoom();
-  const cfg: MatchConfig = { setup: { stage: 0, seed: 7, slots: [slot(0, 0), slot(1, 1), slot(ROSTER[2] ?? 1, 1), slot(ROSTER[3] ?? 0, 2)] }, humans: [{ slot: 0, devices: [] }], levels: [3, 3, 3, 3], mode: "bench" };
+  const cfg: MatchConfig = { setup: { stage: 0, seed: 7, slots: [slot(0, 0), slot(1, 1), slot(2, 1), slot(3, 2)] }, humans: [{ slot: 0, devices: [] }], levels: [3, 3, 3, 3], mode: "bench" };
   match = new Match(renderer, cfg, devices, sound, save, host);
   sheet = null;
   ui.innerHTML = `<p class="note"><span>1440p で測っている</span></p>`;
@@ -546,7 +577,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 await loadTypeface();
-await prepare(ROSTER, "ORVELKA");
+await prepare([form.me], "ORVELKA");
 await enterRoom();
 if (q.has("auto")) {
   const kind = q.get("auto") as Kind;

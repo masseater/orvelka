@@ -1,3 +1,4 @@
+import { MACHINES } from "../tuning.ts";
 import { type Action, type Devices, labelOf } from "./devices.ts";
 
 export interface Page {
@@ -32,6 +33,7 @@ export function guidePages(d: Devices): Page[] {
 <li>両軍とも戦力は6000。撃墜されると、その機体のコストだけ減る</li>
 <li>残りがコストに足りないと、減った耐久で出撃する。落ちる順番も作戦になる</li>
 <li>210秒で決着がつかないと引き分け</li></ul>` },
+    { name: "機体", html: `<table>${[...MACHINES].sort((x, y) => y.cost - x.cost).map((m) => `<tr><td>${m.cost}</td><th>${m.kana}</th><td>${m.role}</td></tr>`).join("")}</table><p>武装は出撃の画面で機体を選ぶと出る</p>` },
     { name: "継ぎ縄", html: `<ul>
 <li>相方が当てた敵へ2秒以内に攻撃を重ねると、下がった威力が半分戻り、二人の覚醒が溜まる</li>
 <li>着地の硬直は変わらない。二人で同じ敵を見る理由になる</li></ul>` },

@@ -2,19 +2,22 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 import { cpus } from "node:os";
 import { writeFileSync } from "node:fs";
 import { playMatch } from "../src/ai/league.ts";
+import { MACHINES } from "../src/tuning.ts";
 
-const [rounds = "2", level = "4", out = "", splice = "1"] = process.argv.slice(2);
+const [rounds = "1", level = "4", out = "", splice = "1"] = process.argv.slice(2);
 if (!isMainThread) {
   const rows = [];
   for (const j of workerData.jobs) rows.push({ ...j, t: playMatch(j.setup, workerData.level) });
   parentPort.postMessage(rows);
 } else {
   const pairs = [];
-  for (let a = 0; a < 4; a++) for (let b = a; b < 4; b++) pairs.push([a, b]);
+  for (let a = 0; a < MACHINES.length; a++) for (let b = a; b < MACHINES.length; b++) pairs.push([a, b]);
   const jobs = [];
   let seed = 100;
-  for (const x of pairs) for (const y of pairs) for (let r = 0; r < +rounds; r++) {
+  const share = Math.min(1, +rounds);
+  for (const x of pairs) for (const y of pairs) for (let r = 0; r < Math.ceil(+rounds); r++) {
     seed += 7919;
+    if ((seed * 48271) % 2147483647 > share * 2147483647) continue;
     const slots = [x[0], x[1], y[0], y[1]].map((machine, i) => ({ machine, burst: (seed + i) % 4 }));
     jobs.push({ x, y, setup: { stage: (jobs.length + r) % 3, seed, slots, noSplice: splice !== "1" } });
   }
@@ -26,7 +29,7 @@ if (!isMainThread) {
     w.once("error", no);
   })))).flat();
   const pct = (a, b) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
-  const mech = ["HALYARD", "CUTWATER", "BOLLARD", "KEDGE"].map((name) => ({ name, played: 0, won: 0, dealt: 0 }));
+  const mech = MACHINES.map((m) => ({ name: m.name, id: m.id, cost: m.cost, played: 0, won: 0, dealt: 0 }));
   const team = {};
   const act = {};
   const opens = {};
@@ -50,12 +53,20 @@ if (!isMainThread) {
   const report = {
     opens: Object.fromEntries(Object.entries(opens).sort((p, q) => q[1] - p[1]).map(([k, v]) => [k, pct(v, starts)])), startsPerMatch: +(starts / rows.length).toFixed(1),
     matches: rows.length, level: +level, splice: splice === "1", seconds: +(frames / rows.length / 60).toFixed(1), landing: pct(land, hits), splicePerMatch: +(spl / rows.length).toFixed(1), draws: draw, firstSide: pct(left, rows.length - draw),
-    mechs: mech.map((m) => ({ name: m.name, win: pct(m.won, m.played), dealtPerMatch: Math.round(m.dealt / m.seen) })),
+    mechs: mech.map((m) => ({ name: m.name, cost: m.cost, win: pct(m.won, m.played), dealtPerMatch: Math.round(m.dealt / m.seen) })),
     teams: Object.entries(team).map(([k, v]) => ({ team: k, win: pct(v.won, v.played), played: v.played })).sort((p, q) => parseFloat(q.win) - parseFloat(p.win)),
     actions: Object.entries(act).map(([id, a]) => ({ id, uses: +(a.uses / rows.length).toFixed(1), share: pct(a.damage, total), damage: Math.round(a.damage / rows.length) })).sort((p, q) => q.damage - p.damage),
   };
+  for (const m of mech) {
+    const own = Object.entries(act).filter(([id]) => id.startsWith(`${m.id}.`)).map(([id, a]) => [id, a.damage]).sort((p, q) => q[1] - p[1]);
+    const sum = own.reduce((s, a) => s + a[1], 0);
+    report.mechs.find((q) => q.name === m.name).top = own.slice(0, 3).map(([id, d]) => `${id.split(".").slice(1).join(".")} ${pct(d, sum)}`).join(", ");
+  }
+  const rate = report.teams.map((q) => parseFloat(q.win)).sort((p, q) => p - q);
+  report.spread = { teams: rate.length, low: rate[0], high: rate.at(-1), within40to60: rate.filter((q) => q >= 40 && q <= 60).length };
   if (out) writeFileSync(out, JSON.stringify(report, null, 1));
-  console.log(JSON.stringify({ ...report, teams: undefined, actions: undefined }));
-  console.table(report.teams);
-  console.table(report.actions);
+  console.log(JSON.stringify({ ...report, teams: undefined, actions: undefined, mechs: undefined }));
+  console.table(report.mechs);
+  console.table([...report.teams.slice(0, 12), ...report.teams.slice(-12)]);
+  console.table(report.actions.slice(0, 40));
 }

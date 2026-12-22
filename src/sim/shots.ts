@@ -1,8 +1,14 @@
 import { SYSTEM, type ShotSpec, type Spawn } from "../tuning.ts";
 import { atan2, clamp, cos, len2, len3, sin } from "./math.ts";
-import { applyHit, type Hit } from "./hit.ts";
+import { applyHit, endAction, setState, type Hit } from "./hit.ts";
 import { groundAt, segmentHit } from "./stage.ts";
 import { ST, type Fighter, type Shot, type World, alive, burstOf, bySlot, emit, spec } from "./state.ts";
+
+export const reachOf = (s: Shot): number => s.spec.radius + (s.spec.grow ?? 0) * s.age;
+
+export function veiled(w: World, t: Fighter, x: number, z: number): boolean {
+  return w.shots.some((s) => s.spec.kind === "fog" && !s.dead && s.team === t.team && len2(t.x - s.x, t.z - s.z) < s.spec.radius && Math.abs(t.y - s.y) < 34 && len2(t.x - x, t.z - z) > 46);
+}
 
 export function lockState(w: World, f: Fighter): { target: Fighter | undefined; dist: number; red: boolean } {
   const t = bySlot(w, f.target);
@@ -13,7 +19,7 @@ export function lockState(w: World, f: Fighter): { target: Fighter | undefined; 
   const flat = len2(dx, dz);
   const limit = spec(f).lock + (burstOf(f)?.lockBonus ?? 0);
   const steep = Math.abs(dy) > flat * 1.6 && len3(dx, dy, dz) > 14;
-  return { target: t, dist: len3(dx, dy, dz), red: alive(t) && len3(dx, dy, dz) <= limit && !steep };
+  return { target: t, dist: len3(dx, dy, dz), red: alive(t) && len3(dx, dy, dz) <= limit && !steep && !veiled(w, t, f.x, f.z) };
 }
 
 export function muzzle(f: Fighter, from: [number, number, number]): [number, number, number] {
@@ -23,8 +29,30 @@ export function muzzle(f: Fighter, from: [number, number, number]): [number, num
 }
 
 export function fire(w: World, f: Fighter, sp: Spawn, source: string, rate: number, track: boolean): void {
-  const at = muzzle(f, sp.from);
-  launch(w, f, sp.shot, at, sp.yaw ?? 0, sp.pitch ?? 0, source, rate, track);
+  if (sp.over) return strike(w, f, sp, source, rate, track);
+  launch(w, f, sp.shot, muzzle(f, sp.from), sp.yaw ?? 0, sp.pitch ?? 0, source, rate, track);
+  for (const s of w.shots) {
+    if (s.dead || s.owner !== f.slot || !s.spec.child || !s.spec.relay?.includes(source) || s.hits >= (s.spec.shots ?? 1)) continue;
+    s.hits++;
+    const t = bySlot(w, f.target);
+    if (t) s.length = atan2(t.x - s.x, t.z - s.z);
+    launch(w, f, s.spec.child, [s.x, s.y, s.z], 0, 0, s.source, s.rate, track);
+    if (s.hits >= (s.spec.shots ?? 1)) s.age = Math.max(s.age, s.spec.life - 20);
+  }
+}
+
+function strike(w: World, f: Fighter, sp: Spawn, source: string, rate: number, track: boolean): void {
+  const t = bySlot(w, f.target);
+  const aim = t && alive(t);
+  const lead = track ? sp.over! / sp.shot.speed : 0;
+  const x = (aim ? t.x + t.vx * lead * 0.45 : f.x + sin(f.yaw) * 60) + sp.from[0];
+  const z = (aim ? t.z + t.vz * lead * 0.45 : f.z + cos(f.yaw) * 60) + sp.from[2];
+  const y = (aim ? t.y : f.y) + sp.over!;
+  w.shots.push({
+    id: w.nextShot++, spec: sp.shot, owner: f.slot, team: f.team, target: f.target, track: 0, x, y, z, px: x, py: y, pz: z, vx: 0, vy: -sp.shot.speed, vz: 0,
+    age: 0, dead: 0, hitMask: 0, hits: 0, hp: 0, rate, length: 0, source, tick: 0,
+  });
+  emit(w, "shoot", f, 1, `${source}|${sp.shot.look}`, w.nextShot - 1, { x, y, z });
 }
 
 function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, number], yawOff: number, pitchOff: number, source: string, rate: number, track: boolean): void {
@@ -66,7 +94,7 @@ function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, number],
     shot.vz = (cos(a) * d) / T;
     const floor = groundAt(w.stage, gx, gz, 60);
     shot.vy = (floor - at[1]) / T + 0.5 * g * T;
-  } else if (s.kind === "drone" || s.kind === "wall") {
+  } else if (s.kind === "drone" || s.kind === "wall" || s.kind === "fog") {
     shot.vx = 0; shot.vy = 0; shot.vz = 0;
     if (s.kind === "wall") shot.y = groundAt(w.stage, at[0], at[2], f.y + 4);
     shot.length = f.yaw;
@@ -220,6 +248,22 @@ function stepDrone(w: World, s: Shot): void {
     s.dead = 1;
     return;
   }
+  const near = d.seek ? bySlot(w, s.target) : undefined;
+  if (d.seek && near && alive(near)) {
+    const a = near.yaw + ((s.id * 5) % 8) * 0.785398 + s.age * 0.008;
+    const gx = near.x + sin(a) * d.seek - s.x;
+    const gy = near.y + 14 + ((s.id * 3) % 5) * 2.6 - s.y;
+    const gz = near.z + cos(a) * d.seek - s.z;
+    const far = Math.max(0.01, len3(gx, gy, gz));
+    const v = Math.min(d.speed, far * 0.12);
+    s.vx += ((gx / far) * v - s.vx) * 0.16;
+    s.vy += ((gy / far) * v - s.vy) * 0.16;
+    s.vz += ((gz / far) * v - s.vz) * 0.16;
+    s.x += s.vx;
+    s.y += s.vy;
+    s.z += s.vz;
+    s.length = atan2(near.x - s.x, near.z - s.z);
+  }
   const at = s.age - (d.delay ?? 0);
   if (at >= 0 && at % (d.every ?? 40) === 0 && s.hits < (d.shots ?? 1) && d.child) {
     s.hits++;
@@ -229,6 +273,25 @@ function stepDrone(w: World, s: Shot): void {
       launch(w, o, d.child, [s.x, s.y, s.z], 0, 0, s.source, s.rate, lock.red);
     }
   }
+}
+
+function crawl(w: World, s: Shot, speed: number): void {
+  let best: Fighter | null = null;
+  let far = 78;
+  for (const v of w.fighters) {
+    if (v.team === s.team || !alive(v)) continue;
+    const d = len2(v.x - s.x, v.z - s.z);
+    if (d < far) {
+      far = d;
+      best = v;
+    }
+  }
+  const floor = groundAt(w.stage, s.x, s.z, s.y + 3) + 1.2;
+  s.vy = clamp(floor - s.y, -0.7, 0.7);
+  if (!best) return;
+  const k = speed / Math.max(1, far);
+  s.vx += ((best.x - s.x) * k - s.vx) * 0.2;
+  s.vz += ((best.z - s.z) * k - s.vz) * 0.2;
 }
 
 export function stepShots(w: World): Hit[] {
@@ -247,6 +310,10 @@ export function stepShots(w: World): Hit[] {
       stepDrone(w, s);
       continue;
     }
+    if (d.kind === "fog") {
+      if (s.age > d.life) s.dead = 1;
+      continue;
+    }
     if (d.kind === "wall") {
       if (s.age > d.life || s.hp <= 0) {
         s.dead = 1;
@@ -262,6 +329,7 @@ export function stepShots(w: World): Hit[] {
     const t = bySlot(w, s.target);
     if (d.kind === "mine") {
       s.vx *= 0.93; s.vy *= 0.9; s.vz *= 0.93;
+      if (d.crawl && s.age > 30) crawl(w, s, d.crawl);
       if (s.age > 24) {
         for (const v of w.fighters) {
           if (v.team === s.team || !alive(v) || v.yellow || v.inv > 0) continue;
@@ -292,7 +360,8 @@ export function stepShots(w: World): Hit[] {
           continue;
         }
       } else if (s.track && t) steer(s, t.x, t.y + SYSTEM.body.center, t.z, d.home);
-    } else if (s.track && t && (d.kind !== "fin" || s.age > 16)) {
+    } else if (s.track && t && veiled(w, t, s.x, s.z)) s.track = 0;
+    else if (s.track && t && (d.kind !== "fin" || s.age > 16)) {
       const facing = steer(s, t.x, t.y + SYSTEM.body.center, t.z, d.home);
       if (d.look !== "missile" && facing < 0.12 && s.age > 30) s.track = 0;
       if (d.look === "missile" && facing < -0.35 && s.age > 45) s.track = 0;
@@ -320,7 +389,7 @@ export function stepShots(w: World): Hit[] {
     for (const v of w.fighters) {
       if (v.team === s.team || s.hitMask & (1 << v.slot) || !alive(v) || v.inv > 0 || v.yellow) continue;
       const r = segToBody(s.px, s.py, s.pz, s.x, s.y, s.z, v);
-      if (r.d > d.radius + BODY || (stopAt >= 0 && r.t > stopAt)) continue;
+      if (r.d > reachOf(s) + BODY || (stopAt >= 0 && r.t > stopAt)) continue;
       if (d.pierce) {
         s.hitMask |= 1 << v.slot;
         hits.push(hitOf(w, s, v, s.px + s.vx * r.t, s.py + s.vy * r.t, s.pz + s.vz * r.t));
@@ -361,6 +430,23 @@ export function resolveHits(w: World, hits: Hit[]): void {
       h.attacker.mk = "";
       h.attacker.vx = -h.dirX * 0.7;
       h.attacker.vz = -h.dirZ * 0.7;
+    }
+    const back = spec(h.victim).counterBack;
+    if (r === "counter" && back) {
+      const v = h.victim;
+      endAction(h.attacker);
+      setState(h.attacker, ST.stagger, 52);
+      h.attacker.vx = 0;
+      h.attacker.vy = 0;
+      h.attacker.vz = 0;
+      endAction(v);
+      setState(v, ST.act);
+      v.act = back;
+      v.actTrack = 1;
+      v.target = h.attacker.slot;
+      v.yaw = atan2(h.attacker.x - v.x, h.attacker.z - v.z);
+      v.inv = Math.max(v.inv, 10);
+      v.stop = 8;
     }
     if (r === "hit" && h.melee) h.attacker.stop = Math.max(h.attacker.stop, h.heavy ? SYSTEM.react.heavyHitstop : SYSTEM.react.hitstop);
   }
