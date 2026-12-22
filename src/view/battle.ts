@@ -17,11 +17,11 @@ export interface Viewer {
   hurt: number;
 }
 
-const RIVAL: Record<string, { hue: number; alt: [number, number, number] }> = {
-  halyard: { hue: 0.62, alt: [0.2, 0.15, 0.22] },
-  cutwater: { hue: -2.3, alt: [1, 1, 1] },
-  bollard: { hue: -0.62, alt: [1.6, 1.4, 1.3] },
-  kedge: { hue: -1.75, alt: [1, 0.9, 0.8] },
+const RIVAL: Record<string, { keep: number; wash: [number, number, number]; alt: [number, number, number] }> = {
+  halyard: { keep: 1, wash: [1, 1, 1], alt: [0.085, 0.1, 0.12] },
+  cutwater: { keep: 0, wash: [1.5, 1.62, 1.7], alt: [0.5, 0.2, 0.12] },
+  bollard: { keep: 0, wash: [0.75, 0.2, 0.13], alt: [1.3, 1.2, 1] },
+  kedge: { keep: 0, wash: [2.1, 1.7, 1.05], alt: [0.3, 0.12, 0.08] },
 };
 
 export class BattleView {
@@ -44,7 +44,8 @@ export class BattleView {
       if (!own && this.actors.some((q) => q.rig.model.id === id && world.fighters.find((f) => f.slot === q.slot)!.team === mine)) {
         const r = RIVAL[id]!;
         a.rig.uniforms.swap.value = 1;
-        a.rig.uniforms.hue.value = r.hue;
+        a.rig.uniforms.keep.value = r.keep;
+        a.rig.uniforms.wash.value.set(...r.wash);
         a.rig.uniforms.alt.value.set(...r.alt);
       }
     }

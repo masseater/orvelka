@@ -145,8 +145,8 @@ function sortie(kind: Kind, courseId?: string): void {
     : kind === "tag" ? [machine("me", "自分の機体"), burst("meBurst", "自分の覚醒"), machine("mate", "相方の機体"), burst("mateBurst", "相方の覚醒"), machine("foeA", "敵 1"), machine("foeB", "敵 2"), stage, level, go]
     : [machine("me", "自分の機体"), burst("meBurst", "自分の覚醒"), machine("foeA", "相手の機体"), stage, ...(kind === "solo" ? [level] : []), go];
   open({ title: { tag: "2×2 タッグ", solo: "1×1", pair: "フタリ", training: "トレーニング", course: "コース" }[kind], rows, fine: true, back: () => (kind === "course" ? courses() : main({ tag: 0, solo: 1, pair: 3, training: 4 }[kind])) });
-  room!.shift = 0.055;
-  room!.near = 70;
+  room!.shift = 0.04;
+  room!.near = 58;
   showMachine(form.me);
 }
 

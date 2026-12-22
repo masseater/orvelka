@@ -13,7 +13,8 @@ const lin = (hex: number): V => {
   return [c.r, c.g, c.b];
 };
 
-export const TEAM: readonly V[] = [lin(0xff9a14), lin(0xe0184e)];
+export const PAINT: Record<string, V> = { halyard: [0.72, 0.68, 0.6], cutwater: [0.24, 0.05, 0.2], bollard: [0.7, 0.36, 0.06], kedge: [0.05, 0.3, 0.25] };
+const TEAM: readonly V[] = [lin(0xff9a14), lin(0xe0184e)];
 const PALE: V = [1, 0.95, 0.84];
 const DULL: V = lin(0x8d857b);
 const RUST: V = lin(0x7a3b22);
@@ -116,11 +117,11 @@ export class Effects {
     return [dx, 0.25, dz];
   }
 
-  private flakes(at: V, n: number, speed: number, floor: number): void {
+  private flakes(at: V, n: number, speed: number, floor: number, paint?: V): void {
     for (let i = 0; i < n; i++) {
       const a = this.r(Math.PI);
       const k = speed * this.r(1, 0.3);
-      this.smoke.add(SPRITE.flake, { at, vel: [Math.cos(a) * k, this.r(1.1, 0.2) * speed, Math.sin(a) * k], size: this.r(0.7, 0.22), color: this.r() > 0.2 ? RUST : IRON, life: this.r(70, 34), drag: 0.965, fall: 0.055, spin: this.r(0.5, 0.15), floor });
+      this.smoke.add(SPRITE.flake, { at, vel: [Math.cos(a) * k, this.r(1.1, 0.2) * speed, Math.sin(a) * k], size: this.r(0.75, 0.2), color: paint && i % 3 ? paint : this.r() > 0.2 ? RUST : IRON, life: this.r(70, 34), drag: 0.965, fall: 0.055, spin: this.r(0.5, 0.15), floor });
     }
   }
 
@@ -189,10 +190,11 @@ export class Effects {
         const c = by ? TEAM[by.team]! : TEAM[1]!;
         const melee = e.s.includes(".") && /\.(n|f|s|b|d|cm|spmelee)$/.test(e.s) && !e.s.startsWith("kedge.spmelee");
         const k = Math.min(1.5, Math.max(0.5, e.v / 75));
-        this.glow.add(SPRITE.flash, { at, size: 1.9 * k, color: [3.6, 3.1, 2.3], life: 3 });
+        this.glow.add(SPRITE.flash, { at, size: 2.6 * k, color: [6, 5.4, 4.4], life: 4 });
+        this.glow.add(SPRITE.flash, { at, size: (melee ? 5.4 : 4) * k, color: [2.6, 1.1, 0.3], alpha: 0.7, life: 6 });
         this.glow.add(SPRITE.ring, { at, size: 1.4, grow: 0.7 * k, color: [c[0] * 1.8, c[1] * 1.8, c[2] * 1.8], alpha: 0.7, life: 8, spin: 0 });
         this.burstOut(at, Math.round((melee ? 20 : 12) * k), melee ? 2.3 : 1.6, [2.8, 1.7, 0.8], 0.17, 16, 2.6);
-        this.flakes(at, Math.round(5 * k), 0.62, f ? groundAt(w.stage, f.x, f.z, f.y + 3) : -999);
+        this.flakes(at, Math.round(6 * k), 0.62, f ? groundAt(w.stage, f.x, f.z, f.y + 3) : -999, actor && PAINT[actor.rig.model.id]);
         this.puff(at, Math.round(2 * k), 0.16, 1.6 * k, [0.36, 0.3, 0.27], 0.42, 24, -999, 0.08);
         if (melee && by) {
           const dx = e.x - by.x;
@@ -202,10 +204,10 @@ export class Effects {
           const cut = this.cutOf(actors.find((q) => q.slot === e.b), dx / l, dz / l);
           for (let i = 0; i < 18 * k; i++) {
             const u = this.r(2.6, 1.1);
-            this.glow.add(SPRITE.streak, { at, vel: [cut[0] * u + this.r(0.35), cut[1] * u + this.r(0.35) + 0.1, cut[2] * u + this.r(0.35)], size: 0.15, color: [3, 1.8, 0.8], life: this.r(17, 9), drag: 0.93, fall: 0.03, stretch: 5 });
+            this.glow.add(SPRITE.streak, { at, vel: [cut[0] * u + this.r(0.35), cut[1] * u + this.r(0.35) + 0.1, cut[2] * u + this.r(0.35)], size: 0.24, color: i % 3 ? [4.2, 1.9, 0.5] : [6, 5, 3.6], life: this.r(17, 9), drag: 0.93, fall: 0.03, stretch: 5 });
           }
           const floor = f ? groundAt(w.stage, f.x, f.z, f.y + 3) : -999;
-          for (let i = 0; i < (k > 0.9 ? 5 : 3); i++) this.smoke.add(SPRITE.flake, { at, vel: [cut[0] * 0.7 + this.r(0.3), this.r(1.0, 0.45), cut[2] * 0.7 + this.r(0.3)], size: this.r(1.5, 0.8), color: IRON, life: this.r(80, 50), drag: 0.975, fall: 0.055, spin: this.r(0.4, 0.15), floor });
+          for (let i = 0; i < (k > 0.9 ? 5 : 3); i++) this.smoke.add(SPRITE.flake, { at, vel: [cut[0] * 0.7 + this.r(0.3), this.r(1.0, 0.45), cut[2] * 0.7 + this.r(0.3)], size: this.r(1.25, 0.6), color: i % 2 ? IRON : (actor && PAINT[actor.rig.model.id]) || IRON, life: this.r(80, 50), drag: 0.975, fall: 0.055, spin: this.r(0.4, 0.15), floor });
         }
         if (actor && by && f) {
           const dx = f.x - by.x;

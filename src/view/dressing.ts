@@ -138,6 +138,7 @@ export function dress(b: StageBuilder, stage: Stage): void {
   salt = 401 + stage.id.length * 77;
   const free = (x: number, z: number, r: number): boolean => stage.solids.every((s) => (s.t === "hill" ? true : Math.hypot(x - s.x, z - s.z) > r + ("r" in s ? s.r : Math.hypot(s.hx, s.hz)))) && stage.spawns.every((q) => Math.hypot(x - q[0], z - q[1]) > r + 7);
   const put = (list: Poly[], x: number, z: number, yaw = span(0, 6.28), bevel = 0.025): void => {
+    if (stage.id === "saltpan" && Math.hypot(x - 38, z - 72) < 27) return;
     const y = surfaceAt(stage, x, z);
     for (const p of list) b.place(p, [x, y, z], yaw, { bevel });
   };

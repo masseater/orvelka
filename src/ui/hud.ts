@@ -72,7 +72,8 @@ export class Hud {
   private hpGhost = 0;
   private hurt = 0;
   private lockAge = 0;
-  private ring = { x: 0, y: 0 };
+  private ring = { x: 0, y: 0, left: false };
+  private ropes = 0;
   private lastTarget = -1;
   private frames = 0;
   private gaugeGhost: [number, number] = [6000, 6000];
@@ -84,6 +85,11 @@ export class Hud {
   }
 
   notice(text: string, sub: string, color: string, life = 90): void {
+    const same = this.notices.findIndex((n) => n.text === text);
+    if (same >= 0) {
+      this.notices[same]!.age = Math.min(this.notices[same]!.age, 10);
+      return;
+    }
     this.notices.push({ text, sub, color, age: 0, life });
     if (this.notices.length > 3) this.notices.shift();
   }
@@ -116,7 +122,7 @@ export class Hud {
         if (v.team !== me.team) this.notice("ゲキハ", `${spec(v).name}  -${e.v}`, SIDE[me.team]!, 110);
         else if (v !== me) this.notice("アイカタ ダウン", `-${e.v}`, ROSE, 100);
       }
-      if (e.t === "splice" && bySlot(w, e.a)?.team === me.team) this.notice("ツギナワ", "相方の追撃で威力が戻る", SEA, 70);
+      if (e.t === "splice" && bySlot(w, e.a)?.team === me.team) this.notice("ツギナワ", this.ropes++ < 2 ? "相方の追撃で威力が戻る" : "", SEA, 70);
       if (e.t === "deflect" && e.a === this.slot) this.notice("ハジイタ", "", SEA, 40);
       if (e.t === "burst" && e.a === this.slot) this.notice(BURSTS[me.burstType]!.reading, "", BURST[me.burstType]!, 70);
     }
@@ -440,9 +446,9 @@ export class Hud {
         g.lineWidth = 6;
         g.font = "700 30px Orvelka";
         g.textAlign = "left";
-        this.ring = { x: m.x + r + 16, y: m.y - r * 0.5 };
         const mine = spot(me, 9);
-        const flip = mine.x > m.x && mine.x - m.x < r * 2.4 && Math.abs(mine.y - m.y) < r * 1.6;
+        const flip = (mine.x > m.x && mine.x - m.x < r * 2.4 + 60 && Math.abs(mine.y - m.y) < r * 1.8) || (m.x + r + 90 > bar - 20 && m.x < bar + 40 && m.y > vh * 0.48);
+        this.ring = { x: flip ? m.x - r - 16 : m.x + r + 16, y: m.y - r * 0.5, left: flip };
         const hx = flip ? m.x - r - 14 : m.x + r + 14;
         g.textAlign = flip ? "right" : "left";
         g.strokeText(String(f.hp), hx, m.y + 11);
@@ -604,13 +610,14 @@ export class Hud {
     if (c.age > 52 || c.hits === 0) return;
     const g = this.g;
     g.globalAlpha = Math.min(1, (52 - c.age) / 12);
-    const x = Math.min(vw - 230, Math.max(40, this.ring.x + 20));
     const y = Math.min(vh * 0.7, Math.max(170, this.ring.y - 14));
     const pop = Math.max(0, 1 - c.age / 7) * 10;
     const size = 54 + pop;
     g.lineWidth = 9;
     g.strokeStyle = alpha(INK, 0.88);
     g.font = `700 ${size}px Orvelka`;
+    const long = g.measureText(String(c.dmg)).width + (c.hits > 1 ? 58 : 0);
+    const x = Math.min(vw - 230, Math.max(40, this.ring.left ? this.ring.x - 20 - long : this.ring.x + 20));
     g.textAlign = "left";
     g.strokeText(String(c.dmg), x, y);
     this.text(String(c.dmg), x, y, size, GOLD);

@@ -9,7 +9,7 @@ const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(
 export const CAMERA = { distance: 76, height: 37, fov: 48, turn: 0.17, tilt: 0.12, shake: 1 };
 
 const SHOULDER = 0.44;
-const BRAWL = 1.12;
+const BRAWL = 1.2;
 const HEAD = 0.56;
 const FEET = 0.83;
 
@@ -63,10 +63,10 @@ export class Follow {
       if (d > 3) yaw = Math.atan2(dx, dz);
       else yaw = c.yaw;
       pitch = clamp(Math.atan2(t.y - f.y, Math.max(26, d)), -0.6, 0.34);
-      near = clamp((44 - d) / 22, 0, 1) * (Math.abs(t.y - f.y) < 40 ? 1 : 0);
+      near = clamp((58 - d) / 30, 0, 1) * (Math.abs(t.y - f.y) < 40 ? 1 : 0);
       far = clamp((d - 70) / 90, 0, 1);
       const over = t.y - f.y;
-      side = clamp((104 - d) / 50, 0, 1) * clamp(1.4 - Math.abs(over - 4) / 34, 0, 1);
+      side = clamp((104 - d) / 50, 0, 1) * (1 + clamp((66 - d) / 40, 0, 1) * 0.45) * clamp(1.4 - Math.abs(over - 4) / (over < 4 ? 70 : 34), 0, 1);
       foe = [dx, Math.max(0, over), dz];
       if (near > 0) mid = [dx * 0.5, (t.y - f.y) * 0.5, dz * 0.5];
     }
@@ -83,10 +83,10 @@ export class Follow {
     const strike = f.mk !== "" && f.mPhase === 1 ? 1 : 0;
     c.fov += (CAMERA.fov - c.far * 14 + (f.st === ST.dash && f.sf < 16 ? 7 : rush * 3.5) - strike * 2 - c.fov) * (rush ? 0.2 : 0.09);
     c.lift += ((f.st === ST.land && f.sf < 8 ? -3.2 : 0) + clamp(-f.vy * 0.5, -0.9, 0.9) - c.lift) * 0.3;
-    const brawl = near * (f.mk !== "" || t?.mk ? 1 : 0.4);
+    const brawl = near * (f.mk !== "" || t?.mk ? 1 : 0.62);
     c.side += (side - c.side) * 0.11;
     for (const [k, v] of [["tx", foe[0]!], ["ty", foe[1]!], ["tz", foe[2]!]] as const) c[k] += (v - c[k]) * 0.2;
-    c.near += (brawl - c.near) * (brawl > c.near ? 0.1 : 0.045);
+    c.near += (brawl - c.near) * (brawl > c.near ? 0.15 : 0.045);
     for (const [k, v] of [["mx", mid[0]!], ["my", mid[1]!], ["mz", mid[2]!]] as const) c[k] += (v - c[k]) * 0.16;
     c.far += (far - c.far) * 0.05;
     c.vx = f.vx;

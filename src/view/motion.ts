@@ -125,7 +125,9 @@ export class Motion {
       }
       case ST.rise: {
         const k = clamp(f.sf / 10, 0, 1);
-        air({ pitch: 0.06 + ahead * 0.12, roll: -side * 0.1, Lz: mix(0.9, -0.5, k), Rz: mix(-0.4, -1.9, k), Ly: mix(0.6, 1.7, k) - 0.8, Ry: mix(0.4, 2.7, k) - 0.8, Lp: 0.75, Rp: 0.95, chestX: -0.08, headX: -0.18 });
+        const fwd = clamp(ahead / 1.6, -1, 1);
+        const lat = clamp(side / 1.6, -1, 1);
+        air({ pitch: 0.04 + fwd * 0.42, roll: -lat * 0.4, Lz: mix(0.9, 2.1, k) - fwd * 0.6, Rz: mix(-0.4, -1.7, k) - fwd * 1.6, Ly: mix(0.6, 3.5, k), Ry: mix(0.4, 0.5, k) + Math.abs(fwd) * 1.4, Lx: st + 0.3, Rx: st + 0.5 + Math.max(0, lat) * 0.6, Lp: 0.35, Rp: 1.05, chestX: -0.2 - fwd * 0.08, waistX: -0.08, headX: -0.1 - fwd * 0.3 });
         p.rz += 0.16;
         p.lz += 0.22;
         p.le -= 0.2;
@@ -136,7 +138,10 @@ export class Motion {
       }
       case ST.fall: {
         const k = clamp(-f.vy / 1.2, 0, 1);
-        air({ pitch: -0.05, Lz: 1.5, Rz: -0.6, Ly: 0.9 * k + 0.4, Ry: 1.7 * k + 0.5, Lp: 0.25, Rp: 0.45, chestX: 0.12, headX: 0.12 });
+        const fwd = clamp(ahead / 1.6, -1, 1);
+        const lat = clamp(side / 1.6, -1, 1);
+        const reach = clamp(1 - (f.y - groundAt(w.stage, f.x, f.z, f.y + 2)) / 22, 0, 1) * k;
+        air({ pitch: 0.06 + fwd * 0.4 - reach * 0.22, roll: -lat * 0.4, Lz: 1.9 - fwd * 1.1 + reach * 1.1, Rz: -1.3 - fwd * 2.2 + reach * 1.6, Ly: 2.5 - reach * 1.6, Ry: 1.5 + Math.abs(fwd) * 1.5 - reach * 1.6, Lx: st + 0.5, Rx: st + 0.7 + Math.max(0, lat) * 0.5, Lp: 0.3 - reach * 0.35, Rp: 0.9 - reach * 0.8, chestX: 0.16 + reach * 0.16, waistX: 0.08, headX: 0.12 - fwd * 0.25 });
         p.rz += 0.3 * k;
         p.lz += 0.4 * k;
         p.lx -= 0.2 * k;
@@ -317,7 +322,9 @@ export class Motion {
         break;
       case ST.act:
         if (!f.grounded) {
-          air({ pitch: 0.05, Lz: 1.6, Rz: -1.4, Ly: 0.6, Ry: 1.5, Lp: 0.3, Rp: 0.6 });
+          const fwd = clamp(ahead / 1.8, -1, 1);
+          const lat = clamp(side / 1.8, -1, 1);
+          air({ pitch: 0.06 + fwd * 0.34, roll: -lat * 0.32, Lz: 2.1 - fwd * 1.2, Rz: -1.8 - fwd * 2, Ly: 2.4, Ry: 1.3 + Math.abs(fwd) * 1.2, Lx: st + 0.4, Rx: st + 0.7, Lp: 0.3, Rp: 0.95 });
           p.heat = 0.45;
         }
         break;

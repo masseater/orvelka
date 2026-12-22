@@ -17,10 +17,11 @@ canvas.hud { pointer-events: none; }
 .draft { font-family: "Orvelka", var(--body); font-weight: 700; letter-spacing: 0.01em; line-height: 1.15; }
 
 .sheet { position: absolute; inset: 0 auto 0 0; width: calc(var(--u) * 78); max-width: 100%; padding: calc(var(--u) * 6) calc(var(--u) * 15) calc(var(--u) * 5) calc(var(--u) * 9); background: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - var(--u) * 12) 100%, 0 100%); display: flex; flex-direction: column; animation: haul 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.sheet:has(+ .spec) { width: calc(var(--u) * 64); padding-right: calc(var(--u) * 13); }
 .sheet::before { content: ""; position: absolute; left: calc(var(--u) * 3); top: 0; bottom: 0; width: calc(var(--u) * 2.4); background: repeating-linear-gradient(to bottom, var(--salt) 0 2px, transparent 2px calc(var(--u) * 2)), repeating-linear-gradient(to bottom, var(--gold) 0 3px, transparent 3px calc(var(--u) * 10)); opacity: 0.55; mask: linear-gradient(to right, #000 60%, transparent 60%), repeating-linear-gradient(to bottom, #000 0 3px, transparent 3px calc(var(--u) * 10)); }
 @keyframes haul { from { transform: translateX(-6%); opacity: 0; } }
 .sheet h1 { font-size: calc(var(--u) * 6.4); color: var(--salt); }
-.sheet .lead { color: color-mix(in srgb, var(--salt) 72%, var(--ink)); margin-top: calc(var(--u) * 0.6); min-height: 1.6em; }
+.sheet .lead { color: color-mix(in srgb, var(--salt) 72%, var(--ink)); margin-top: calc(var(--u) * 0.6); min-height: 1.6em; text-wrap: balance; word-break: auto-phrase; }
 
 .rows { list-style: none; padding: 0; margin-top: calc(var(--u) * 3); display: flex; flex-direction: column; min-height: 0; overflow: auto; scrollbar-width: none; flex: 0 1 auto; }
 .rows li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: calc(var(--u) * 2); padding: calc(var(--u) * 0.75) calc(var(--u) * 2); cursor: pointer; position: relative; border-bottom: 2px solid color-mix(in srgb, var(--salt) 14%, transparent); }
@@ -38,7 +39,7 @@ canvas.hud { pointer-events: none; }
 .help { margin-top: auto; padding-top: calc(var(--u) * 2); display: flex; flex-wrap: wrap; gap: calc(var(--u) * 0.6) calc(var(--u) * 2.4); font-size: calc(var(--u) * 1.7); color: color-mix(in srgb, var(--salt) 70%, var(--ink)); }
 .help kbd { font: 700 0.95em var(--body); color: var(--ink); background: var(--salt); padding: 0 0.5em; margin-right: 0.5em; }
 
-.spec { position: absolute; right: 0; top: 0; bottom: 0; width: calc(var(--u) * 47); padding: calc(var(--u) * 6) calc(var(--u) * 4) calc(var(--u) * 4) calc(var(--u) * 3.4); background: var(--ink); font-size: calc(var(--u) * 2); overflow: hidden; }
+.spec { position: absolute; right: 0; top: 0; bottom: 0; width: calc(var(--u) * 42); padding: calc(var(--u) * 6) calc(var(--u) * 3) calc(var(--u) * 4) calc(var(--u) * 3); background: var(--ink); font-size: calc(var(--u) * 2); overflow: hidden; }
 .spec header { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(var(--u) * 2); }
 .spec header b { font-size: calc(var(--u) * 4.4); }
 .spec header span { font-size: calc(var(--u) * 3); color: var(--gold); }

@@ -384,9 +384,7 @@ function leg(b: Builder): void {
   b.sides("ankle", () => lathe([[0.16, -0.52], [0.36, -0.46], [0.4, -0.1], [0.4, 0.1], [0.36, 0.46], [0.16, 0.52]], 18, frame, "x"), {}, false);
   b.sides("ankle", () => hull([{ y: -0.75, w: 0.7, d: 1.2, c: 0.16 }, { y: -0.1, w: 0.6, d: 0.7, c: 0.16 }], frame), {}, false);
   b.sides("ankle", () => {
-    const p = slab([[-0.62, -0.1], [-0.2, 0.42], [0.42, 0.46], [0.84, 0.02], [0.9, -0.42], [-0.62, -0.42]], 1.3, main, { inset: 0.26, shoulder: 0.22 });
-    p.recess(p.pick([0, 1, 0]), 0.14, 0.24, deep);
-    for (const d of [1, -1]) p.panel(p.pick([d, 0, 0]), 0.08, 0.04, 0.04);
+    const p = slab([[0.24, -0.42], [0.34, 0.2], [0.56, 0.32], [0.92, -0.08], [0.98, -0.42]], 1.12, main, { inset: 0.1, shoulder: 0.08 });
     return p;
   }, { bevel: 0.035 });
   b.sides("ankle", () => {

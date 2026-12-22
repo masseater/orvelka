@@ -24,16 +24,16 @@ const L = { Lx: 0.5, Lz: 1.9, Rx: 0.7, Rz: -2.1, Ly: 0, Ry: 0, Lp: 0, Rp: 0.35, 
 
 export const SWINGS: Record<string, Swing> = {
   slashRL: {
-    wind: { waistY: -0.45, chestY: -0.55, chestX: 0.12, yaw: -0.25, rx: -2.3, ry: -0.85, re: -0.9, rw: 0.9, rwy: -1.5, lx: 0.35, lz: 0.45, le: -0.9, ...L, Lz: 0.6, Rz: -1.6 },
-    hit: { waistY: 0.5, chestY: 0.6, chestX: 0.22, yaw: 0.35, chestZ: -0.14, rx: -0.8, ry: 0.95, re: -0.1, rw: 1.45, rwy: -1.5, lx: 0.7, lz: 0.7, le: -0.5, ...L, Lz: -1.2, Rz: 2.4, Lp: 0.5, Rp: 0 },
+    wind: { waistY: -0.6, chestY: -0.75, chestX: -0.04, waistX: 0.08, yaw: -0.4, pitch: -0.1, rx: -2.3, ry: -0.85, re: -0.9, rw: 0.9, rwy: -1.5, lx: -0.5, lz: 0.4, le: -0.9, ...L, Lz: 2.6, Rz: -2.6, py: -1.9, Rp: 0.2 },
+    hit: { waistY: 0.6, chestY: 0.72, chestX: 0.4, waistX: 0.2, yaw: 0.45, pitch: 0.16, chestZ: -0.2, rx: -0.8, ry: 0.95, re: -0.1, rw: 1.45, rwy: -1.5, lx: 1.0, lz: 0.85, le: -0.4, ...L, Lz: -2.9, Rz: 3.3, Lp: 0.95, Rp: 0, py: -2.9 },
   },
   slashLR: {
-    wind: { waistY: 0.5, chestY: 0.55, chestX: 0.18, yaw: 0.3, rx: -0.75, ry: 0.95, re: -1.5, rw: 0.7, rwy: 1.5, lx: 0.5, lz: 0.5, le: -0.7, ...L },
-    hit: { waistY: -0.5, chestY: -0.6, chestX: 0.18, yaw: -0.35, chestZ: 0.14, rx: -2.2, ry: -0.85, re: -0.1, rw: 1.45, rwy: 1.5, lx: -0.5, lz: 0.5, le: -1.0, ...L, Lz: 2.4, Rz: -2.2 },
+    wind: { waistY: 0.6, chestY: 0.7, chestX: 0.5, waistX: 0.3, yaw: 0.4, pitch: 0.12, rx: -0.75, ry: 0.95, re: -1.5, rw: 0.7, rwy: 1.5, lx: 0.5, lz: 0.5, le: -0.7, ...L, Lz: -1.9, Rz: 2.4, Lp: 0.6, Rp: 0, py: -3.4 },
+    hit: { waistY: -0.6, chestY: -0.75, chestX: 0.06, waistX: -0.04, yaw: -0.5, pitch: -0.04, chestZ: 0.2, rx: -2.2, ry: -0.85, re: -0.1, rw: 1.45, rwy: 1.5, lx: -0.9, lz: 0.75, le: -0.8, ...L, Lz: 3.4, Rz: -2.8, Rp: 0.9, py: -2.2 },
   },
   overhead: {
-    wind: { waistX: -0.2, chestX: -0.35, chestY: -0.25, headX: 0.3, rx: -2.95, ry: 0.1, re: -0.8, rw: 0.4, rwy: 0, lx: -1.6, lz: 0.1, le: -1.2, ...L, py: -0.3, Lz: 0.8, Rz: -0.8 },
-    hit: { waistX: 0.4, chestX: 0.5, chestY: 0.15, headX: -0.4, rx: -0.75, ry: 0.15, re: -0.08, rw: 1.35, rwy: 0, lx: 0.7, lz: 0.5, le: -0.5, ...L, py: -2.7, Lz: 2.6, Rz: -2.6, pitch: 0.12 },
+    wind: { waistX: -0.3, chestX: -0.52, chestY: -0.25, headX: 0.45, pitch: -0.16, rx: -2.95, ry: 0.1, re: -0.8, rw: 0.4, rwy: 0, lx: -1.9, lz: 0.2, le: -1.0, ...L, py: -0.5, Lz: 1.6, Rz: -1.6, Lp: -0.2, Rp: 0.9 },
+    hit: { waistX: 0.45, chestX: 0.6, chestY: 0.15, headX: -0.7, rx: -0.75, ry: 0.15, re: -0.08, rw: 1.35, rwy: 0, lx: 1.0, lz: 0.7, le: -0.4, ...L, py: -3.6, Lz: 3.7, Rz: -3.6, Rp: 1.1, pitch: 0.24 },
   },
   thrust: {
     wind: { waistY: -0.6, chestY: -0.6, chestX: 0.1, rx: 0.55, ry: -0.25, re: -2.0, rw: 1.45, rwy: 0, lx: -1.3, lz: 0.1, le: -0.5, ...L, Lz: 1.2, Rz: -1.6 },

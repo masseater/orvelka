@@ -114,11 +114,14 @@ export class Sprites {
     const flashA = power(clamp(float(1).sub(r.div(spikes)), 0, 1), 1.4).add(power(clamp(float(1).sub(r.mul(1.4)), 0, 1), 2));
     const band = float(0.86).sub(life.mul(0.08));
     const ringA = smoothstep(float(0.2).mul(float(1).sub(life)).add(0.03), 0, abs(r.sub(band))).mul(mix(float(0.45), float(1), smoothstep(0.3, 0.6, mx_noise_float(vec3(ang.mul(2), seed.mul(9), life)).mul(0.5).add(0.5))));
-    const cut = abs(p.x.mul(0.8).add(p.y.mul(0.35))).add(abs(p.y.mul(0.72).sub(p.x.mul(0.25))));
+    const turn = cos(life.mul(26).add(seed.mul(40)));
+    const thin = p.x.div(abs(turn).mul(0.82).add(0.18));
+    const skew = seed.mul(0.9).sub(0.3);
+    const cut = larger(larger(abs(thin.add(p.y.mul(skew))).mul(float(1.05).add(seed.mul(0.9))), abs(p.y.sub(thin.mul(0.35))).mul(1.15)), abs(thin.sub(p.y.mul(0.7))).mul(1.1));
     const flakeA = smoothstep(0.78, 0.7, cut);
     const alpha = either(k.equal(0), smokeA, either(k.equal(1), streakA, either(k.equal(2), flashA, either(k.equal(4), flakeA, ringA))));
     const low = smoothstep(-0.2, 2.6, height);
-    m.colorNode = c.rgb.mul(either(k.equal(0), relief, float(1)));
+    m.colorNode = c.rgb.mul(either(k.equal(0), relief, either(k.equal(4), turn.mul(0.5).add(0.95), float(1))));
     m.opacityNode = alpha.mul(c.a).mul(either(k.equal(0), low, float(1)));
     m.mrtNode = silent();
     this.mesh = new Mesh(g, m);
