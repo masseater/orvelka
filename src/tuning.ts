@@ -109,7 +109,7 @@ export const SYSTEM = {
     ex: 1.5,
   },
   lock: { maxElevation: 58 * DEG, sideArc: 100 * DEG },
-  body: { radius: 3.6, height: 17.5, center: 9.5, stepUp: 2.6 },
+  body: { radius: 3.6, height: 17.5, center: 9.5, stepUp: 2.6, vault: 14, vaultRise: 1.9 },
 };
 
 export type BurstId = 0 | 1 | 2 | 3;

@@ -2,7 +2,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { ST, type Fighter, type World, alive, spec } from "../sim/state.ts";
 import { groundAt } from "../sim/stage.ts";
 import { wrap } from "../sim/math.ts";
-import { ACTS, CHANNELS, type Channel, MOVES, type Part, type Pose, STYLES, SWINGS, type Style, zero } from "./pose.ts";
+import { ACTS, ARCS, CHANNELS, type Channel, type Hold, KEEL, MOVES, THRUST, type Part, type Pose, STYLES, SWINGS, type Style, zero } from "./pose.ts";
 import type { MechRig } from "./rig.ts";
 
 const SIDE = { L: 1, R: -1 } as const;
@@ -14,7 +14,7 @@ const ease = (t: number): number => {
 };
 
 const FOOT: ReadonlySet<Channel> = new Set(["Lx", "Ly", "Lz", "Lp", "Rx", "Ry", "Rz", "Rp", "py"] as Channel[]);
-const SOFT: ReadonlySet<Channel> = new Set(["sail", "sailUp", "sailBack", "skirt", "heat"] as Channel[]);
+const SOFT: ReadonlySet<Channel> = new Set(["sail", "sailL", "sailUp", "sailBack", "skirt", "heat"] as Channel[]);
 
 export interface FootMark {
   side: "L" | "R";
@@ -31,6 +31,10 @@ export class Motion {
   private lastPlant = 0;
   private spinAngle = 0;
   marks: FootMark[] = [];
+  private grip = { on: 0, h: new Vector3(-4, 0, 2), d: new Vector3(0, 0, 1), e: new Vector3(0, -1, 0) };
+  private gripWas = { on: 0, h: new Vector3(-4, 0, 2), d: new Vector3(0, 0, 1), e: new Vector3(0, -1, 0) };
+  private angle = 0;
+  private tilt = 0;
   private tmp = { v: new Vector3(), q: new Quaternion(), q2: new Quaternion(), q3: new Quaternion(), e: new Euler(), m: new Matrix4() };
   private legs: { thigh: number; shin: number; sole: number };
 
@@ -49,6 +53,12 @@ export class Motion {
     this.vel[c] += v;
   }
 
+  struck(ahead: number, across: number, k: number, melee: boolean): void {
+    this.blow = { ahead, across, k: Math.min(1.4, k * (melee ? 1.25 : 0.9)) };
+  }
+
+  private blow = { ahead: -1, across: 0, k: 1 };
+
   reset(): void {
     this.vel = zero();
   }
@@ -56,6 +66,10 @@ export class Motion {
   tick(w: World, f: Fighter): void {
     this.prev = { ...this.cur };
     this.marks.length = 0;
+    this.gripWas.on = this.grip.on;
+    this.gripWas.h.copy(this.grip.h);
+    this.gripWas.d.copy(this.grip.d);
+    this.gripWas.e.copy(this.grip.e);
     if (f.stop > 0) return;
     const p = zero();
     const s = this.style;
@@ -91,6 +105,15 @@ export class Motion {
           put({ pitch: 0.1 * k, Lz: 1.1, Rz: -1.2, py: -0.8 + Math.sin(this.idle * 5) * 0.06 });
           p.pitch = 0.14 * k;
         }
+        if (k <= 0.05) {
+          put(s.rest);
+          p.py -= breath * 0.05;
+          p.chestX += breath * 0.014;
+          p.headX = -p.chestX * 0.8 - p.waistX * 0.8;
+          p.headY = -(p.yaw + p.waistY + p.chestY);
+          omega = 9;
+          upper = 9;
+        }
         break;
       }
       case ST.rise: {
@@ -121,11 +144,11 @@ export class Motion {
         const gather = f.sf < 4;
         const gait = s.hover && f.grounded;
         const sway = Math.sin(f.sf * 0.16) * 0.06;
-        const lean = gait ? 0.3 + burst * 0.2 : gather ? 0.42 : 1.08 + burst * 0.24;
+        const lean = gait ? 0.3 + burst * 0.2 : gather ? 0.42 : (1.08 + burst * 0.24) * s.dive;
         air(gather
           ? { pitch: lean, py: -0.6, Lz: 1.6, Rz: -0.6, Ly: 3.1, Ry: 3.6, Lp: 0.3, Rp: 0.9, waistX: 0.2, chestX: 0.3, headX: -0.5 }
-          : { pitch: lean, yaw: sway, Lz: -2.4 - burst * 3.2, Rz: -5.6 - burst * 0.8, Ly: 4.7 - burst * 0.6, Ry: 3.6 + burst * 0.4, Lx: st + 0.5, Rx: st + 0.3, Lp: 1.0, Rp: 1.5, waistX: -0.12, chestX: -0.2, chestZ: sway, headX: -lean * 0.78 });
-        if (gait) put({ Lz: 1.6, Rz: -1.8, Ly: 0.1, Ry: 0.1, Lp: 0, Rp: 0, py: -1.4 });
+          : { pitch: lean, yaw: sway + 0.3, Lz: 0.6 - burst * 1.4, Rz: -6.4 - burst * 0.8, Ly: 5.2 - burst * 0.4, Ry: 3.4 + burst * 0.5, Lx: st + 0.7, Rx: st + 0.9, Lp: 0.75, Rp: 1.6, waistX: -0.12, waistY: -0.1, chestY: -0.16, chestX: -0.2, chestZ: sway, headX: -lean * 0.78 });
+        if (gait) put({ pitch: 0.16 + burst * 0.14, yaw: sway * 0.5, Lz: 2.7, Rz: 0.7, Lx: 1.7, Rx: 1.9, Ly: 0.1, Ry: 0.1, Lp: -0.12, Rp: -0.08, py: -1.9, chestX: 0.16, headX: -0.3 });
         p.rx += 0.42;
         p.lx += 0.55;
         p.lz += 0.18;
@@ -219,7 +242,9 @@ export class Motion {
       case ST.recoil: {
         const k = 1 - ease(f.sf / Math.max(1, f.sd));
         const wob = Math.sin(f.sf * 0.42) * 0.1 * k;
-        put({ py: f.grounded ? -1.5 * k - 0.4 : 0, pitch: -0.24 * k, Lz: 2.0, Rz: -1.6, Ly: f.grounded ? 0 : 1, Ry: f.grounded ? 0 : 1.6, chestX: -0.42 * k + wob, waistX: -0.2 * k, chestZ: 0.16 * k + wob, headX: 0.5 * k, rx: -0.5 * k, rz: 0.7, re: -0.5, lx: -0.8 * k, lz: 0.8, le: -0.6 });
+const z = this.blow;
+        const q = k * z.k;
+        put({ py: f.grounded ? -1.7 * q - 0.4 : 0, pitch: 0.36 * q * z.ahead, roll: -0.3 * q * z.across, pz: 1.1 * q * z.ahead, px: 0.9 * q * z.across, Lz: 2.0 - 1.4 * q * z.ahead, Rz: -1.8 - 1.0 * q * z.ahead, Lx: st + 0.5 + q * z.across, Rx: st + 0.5 - q * z.across, Ly: f.grounded ? Math.max(0, -z.ahead) * 1.2 * q : 1, Ry: f.grounded ? 0 : 1.6, Rp: 0.3 * q, chestX: 0.5 * q * z.ahead + wob, waistX: 0.28 * q * z.ahead, chestY: -0.5 * q * z.across, chestZ: -0.4 * q * z.across + wob, headX: -0.55 * q * z.ahead, headY: 0.4 * q * z.across, rx: 0.9 * q * z.ahead - 0.1, rz: 0.55 + 0.6 * q, re: -0.35 - 0.4 * (1 - k), lx: 1.1 * q * z.ahead - 0.1, lz: 0.6 + 0.7 * q, le: -0.5 });
         p.sail = 0.5 * k;
         omega = f.sf < 6 ? 36 : 12;
         upper = omega;
@@ -363,6 +388,7 @@ export class Motion {
     p.skirt = clamp(-f.vy * 0.3 + Math.abs(ahead) * 0.12, -0.1, 0.6);
     p.sailBack += clamp(ahead * 0.05, -0.2, 0.25);
     this.spinAngle = twist;
+    this.wield(f);
 
     const heavy = s.heavy;
     for (const c of CHANNELS) {
@@ -382,6 +408,127 @@ export class Motion {
   }
 
   private reel = 0;
+
+  private wield(f: Fighter): void {
+    const id = this.rig.model.id;
+    if (id !== "halyard" && id !== "cutwater") return;
+    const g = this.grip;
+    const to = (o: Hold, rate: number): void => {
+      const v = this.tmp.v;
+      g.h.lerp(v.set(...o.h), rate);
+      g.d.lerp(v.set(...o.d).normalize(), rate).normalize();
+      g.e.lerp(v.set(...o.e).normalize(), rate).normalize();
+    };
+    let name = "";
+    let af = 0;
+    let start = 0;
+    let active = 4;
+    if (f.mk) {
+      const list = MOVES[`${id}.${f.mk}`]!;
+      name = list[Math.min(f.mStage, list.length - 1)]!;
+      const s = spec(f).melee[f.mk].stages[f.mStage]!;
+      af = f.mPhase === 0 ? -9 : f.af;
+      start = s.start;
+      active = s.active;
+    } else if (f.act && ACTS[f.act.id]?.swing) {
+      const a = f.act;
+      af = f.af;
+      start = a.start;
+      active = 6;
+      name = ACTS[a.id]!.swing!;
+      if (a.id === "cutwater.super") {
+        if (f.af >= a.start && f.af < a.start + 60) {
+          name = Math.floor((f.af - a.start) / 5) % 2 ? "slashLR" : "slashRL";
+          af = ((f.af - a.start) % 5) + 3;
+          start = 4;
+          active = 2;
+        } else if (f.af >= a.start + 60) {
+          name = "overhead";
+          start = a.start + 74;
+        }
+      }
+    }
+    if (name) {
+      g.on += (1 - g.on) * 0.4;
+      const arc = ARCS[name];
+      if (!arc) {
+        to(af < start - 3 ? THRUST.wind : THRUST.hit, af < start - 3 ? 0.4 : 0.55);
+        return;
+      }
+      const t = clamp((af - start + 3) / (active + 5), 0, 1);
+      if (af < start - 3) {
+        this.angle += (arc.from - this.angle) * 0.42;
+        this.tilt += (arc.tilt - this.tilt) * 0.42;
+      } else {
+        this.angle = arc.from + (arc.to - arc.from) * (1 - (1 - t) ** 2.2);
+        this.tilt = arc.tilt;
+      }
+      const way = Math.sign(arc.to - arc.from);
+      const ray = (a: number): [number, number, number] => [Math.sin(a) * Math.cos(this.tilt), -Math.sin(a) * Math.sin(this.tilt), Math.cos(a)];
+      const lead = this.angle + way * 0.3;
+      const r = ray(lead);
+      const reach = id === "cutwater" ? 6.6 : 6.1;
+      const q = this.angle;
+      const e: [number, number, number] = [Math.cos(q) * Math.cos(this.tilt) * way, -Math.cos(q) * Math.sin(this.tilt) * way, -Math.sin(q) * way];
+      to({ h: [r[0] * reach - 0.8, r[1] * reach + 1.4, r[2] * reach + 0.6], d: ray(q), e }, af < start - 3 ? 0.55 : 1);
+      return;
+    }
+    if (id === "halyard") {
+      g.on *= 0.8;
+      return;
+    }
+    const st = f.st;
+    if (st === ST.knock || st === ST.down || st === ST.getUp || st === ST.stun) {
+      g.on *= 0.85;
+      return;
+    }
+    g.on += (1 - g.on) * 0.25;
+    if (st === ST.ground || st === ST.enter) to(KEEL.rest, 0.16);
+    else if (st === ST.land || st === ST.guard || st === ST.guardHit || st === ST.stagger || st === ST.slide) to(KEEL.side, 0.25);
+    else to(KEEL.trail, 0.2);
+  }
+
+  private chain(name: string, out: Matrix4): Matrix4 {
+    out.identity();
+    for (let o = this.rig.bones[name]!; o && o.name !== "root"; o = o.parent as typeof o) {
+      o.updateMatrix();
+      out.premultiply(o.matrix);
+    }
+    return out;
+  }
+
+  private reach(side: "L" | "R", goal: Vector3, turn: Quaternion | null, k: number, pole: Vector3): void {
+    const b = this.rig.bones;
+    const chest = this.chain("chest", new Matrix4());
+    const base = new Quaternion().setFromRotationMatrix(chest);
+    const inv = base.clone().invert();
+    const sh = b[`shoulder${side}`]!;
+    const el = b[`elbow${side}`]!;
+    const wr = b[`wrist${side}`]!;
+    const from = sh.position.clone().applyMatrix4(chest);
+    const way = goal.clone().sub(from).applyQuaternion(inv);
+    const p = pole.clone().applyQuaternion(inv);
+    const e = el.position;
+    const w = wr.position;
+    const A = e.length();
+    const B = w.length();
+    const d = clamp(way.length(), Math.abs(A - B) + 1.4, A + B - 0.06);
+    way.normalize();
+    const bend = Math.PI - Math.acos(clamp((A * A + B * B - d * d) / (2 * A * B), -1, 1));
+    const eq = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -bend);
+    const end = w.clone().applyQuaternion(eq).add(e).normalize();
+    const sq = new Quaternion().setFromUnitVectors(end, way);
+    const knee = e.clone().applyQuaternion(sq);
+    knee.addScaledVector(way, -knee.dot(way));
+    p.addScaledVector(way, -p.dot(way));
+    if (knee.lengthSq() > 1e-4 && p.lengthSq() > 1e-4) sq.premultiply(new Quaternion().setFromUnitVectors(knee.normalize(), p.normalize()));
+    sh.quaternion.slerp(sq, k);
+    el.quaternion.slerp(eq, k);
+    if (turn) {
+      const hand = base.clone().multiply(sh.quaternion).multiply(el.quaternion).invert().multiply(turn);
+      wr.quaternion.slerp(hand, k);
+    }
+  }
 
   private gait(p: Pose, phase: number, k: number, stride: number): void {
     const half = stride * 0.24 * k;
@@ -471,11 +618,32 @@ export class Motion {
       set(`elbow${n}`, g(`${k}e` as Channel), g(`${k}t` as Channel) * s, 0);
       set(`wrist${n}`, g(`${k}w` as Channel), g(`${k}wy` as Channel), 0, "YXZ");
       const grip = g(`${k}g` as Channel);
-      set(`fingers${n}`, 0, 0, -s * grip * 1.45);
-      set(`tips${n}`, 0, 0, -s * grip * 1.5);
+      set(`fingers${n}`, 0, 0, -s * grip * 1.24);
+      set(`tips${n}`, 0, 0, -s * grip * 1.86);
       const up = clamp(-x - 0.4, 0, 1.6);
       const out = clamp(z * s - 0.2, 0, 1.4);
       set(`pauldron${n}`, clamp(x * 0.28, -0.42, 0.3), y * 0.2, s * (out * 0.62 + up * 0.2));
+    }
+
+    const on = mix(this.gripWas.on, this.grip.on, alpha);
+    if (on > 0.02) {
+      const o = this.gripWas;
+      const n = this.grip;
+      const chest = new Vector3().setFromMatrixPosition(this.chain("chest", new Matrix4()));
+      const d = o.d.clone().lerp(n.d, alpha).normalize();
+      const y = o.e.clone().lerp(n.e, alpha).negate();
+      y.addScaledVector(d, -y.dot(d)).normalize();
+      const x = y.clone().cross(d);
+      const turn = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, d));
+      const at = o.h.clone().lerp(n.h, alpha).add(chest);
+      at.sub(new Vector3(...rest("blade")).applyQuaternion(turn));
+      this.reach("R", at, turn, on, v.set(-0.8, -1, -0.5));
+    }
+    const hold = g("hold");
+    if (hold > 0.02 && model.muzzles["fore"]) {
+      const m = model.muzzles["fore"];
+      const at = new Vector3(...m.at).applyMatrix4(this.chain(m.bone, new Matrix4()));
+      this.reach("L", at, null, hold, v.set(0.7, -1, -0.2));
     }
 
     const pq = pelvis.quaternion;
@@ -528,8 +696,9 @@ export class Motion {
     const back = g("sailBack");
     for (const n of ["L", "R"] as const) {
       const s = SIDE[n];
-      set(`sail${n}`, back * 0.7, s * (-open * 0.35), s * (open * 0.75 + up * 0.5), "ZYX");
-      set(`jib${n}`, back * 0.25, s * open * 0.3, s * (open * 0.75), "ZYX");
+      const wide = open + (n === "L" ? g("sailL") : 0);
+      set(`sail${n}`, back * 0.7, s * (-wide * 0.35), s * (wide * 0.75 + up * 0.5), "ZYX");
+      set(`jib${n}`, back * 0.25, s * wide * 0.3, s * (wide * 0.75), "ZYX");
       set(`pack${n}`, -g("pack") * 0.5, 0, 0);
     }
     const scale = (n: string, k: number): void => {
@@ -539,8 +708,9 @@ export class Motion {
     scale("blade", g("blade"));
     if (model.id === "bollard") {
       const lift = clamp(-g("aimP"), -0.7, 0.7);
-      set("cannonL", lift, 0, 0);
-      set("cannonR", lift, 0, 0);
+      const wide = clamp(1 - Math.abs(g("chestY")) * 2, 0, 1) * (f.act ? 0 : 0.16);
+      set("cannonL", lift, wide, 0);
+      set("cannonR", lift, -wide, 0);
     }
     if (model.id === "kedge") {
       scale("short", f.mode ? 0 : 1);

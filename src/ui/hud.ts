@@ -281,8 +281,13 @@ export class Hud {
     if (ready || on) this.text(on ? "カクセイ" : me.ex >= 100 ? "マンタン" : "ハンブン", x + 34 + bw - 6, y + 20, 14, INK, "right");
   }
 
+  private veil = 0;
+  private covered = false;
+
   private weapons(me: Fighter, vw: number, vh: number): void {
     const g = this.g;
+    this.veil += ((this.covered ? 1 : 0) - this.veil) * 0.2;
+    const thin = 1 - this.veil * 0.78;
     const list = actionsOf(spec(me));
     const alt = me.mode === 1 && spec(me).id === "kedge";
     const rows = [alt ? 1 : 0, alt ? 3 : 2, 4, 5, 6, 7].filter((i) => list[i]).reverse();
@@ -293,9 +298,9 @@ export class Hud {
     for (const i of rows) {
       const a = list[i]!;
       const has = !a.ammo || me.ammo[i]! >= (a.ammo.use ?? 1);
-      this.plate(x, y, rw, rh, alpha(INK, has ? 0.78 : 0.6), 0.12);
+      this.plate(x, y, rw, rh, alpha(INK, (has ? 0.78 : 0.6) * thin), 0.12);
       this.text(SLOT_LABEL[i]!, x + 12, y + 31, 19, has ? GOLD : alpha(SALT, 0.45), "left", 700, i > 5 ? BODY : "Orvelka");
-      this.text(a.label, x + 78, y + 30, 18, has ? SALT : alpha(SALT, 0.45), "left", 700, BODY);
+      this.text(a.label, x + 78, y + 30, 18, alpha(SALT, (has ? 1 : 0.45) * thin), "left", 700, BODY);
       if (a.ammo) {
         this.text(String(me.ammo[i]), x + rw - 8, y + 36, 38, has ? SALT : ROSE, "right");
         const load = me.ammo[i]! >= a.ammo.max ? 1 : me.reload[i]! / a.ammo.reload;
@@ -316,7 +321,7 @@ export class Hud {
 
   private boost(me: Fighter, vw: number, vh: number): void {
     const g = this.g;
-    const x = vw / 2 + Math.min(170, vw * 0.14);
+    const x = vw / 2 + Math.min(262, vw * 0.2);
     const y0 = vh * 0.6;
     const h = vh * 0.28;
     const k = me.boost / SYSTEM.boostMax;
@@ -399,6 +404,11 @@ export class Hud {
       return { x: (p.x * 0.5 + 0.5) * vw, y: (0.5 - p.y * 0.5) * vh, front: p.front };
     };
     const cam = view.viewers[this.index]!.follow;
+    this.covered = w.fighters.some((f) => {
+      if (f.team === me.team || !alive(f)) return false;
+      const p = spot(f, 9);
+      return p.front && p.x > vw - 380 && p.x < vw + 40 && p.y > vh - 390;
+    });
     for (const f of w.fighters) {
       if (f === me || !alive(f)) continue;
       const p = spot(f, 21.5);

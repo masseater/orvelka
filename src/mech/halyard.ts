@@ -33,8 +33,8 @@ export function halyard(): MechModel {
   b.pair("shoulder", "chest", [3.15, 1.95, -0.1]);
   b.pair("elbow", "shoulder", [0.12, -2.65, 0]);
   b.pair("wrist", "elbow", [0, -2.6, 0.02]);
-  b.pair("fingers", "wrist", [0.1, -0.86, 0]);
-  b.pair("tips", "fingers", [0, -0.52, 0]);
+  b.pair("fingers", "wrist", [-0.06, -0.9, 0]);
+  b.pair("tips", "fingers", [0, -0.7, 0]);
   b.pair("hip", "pelvis", [1.28, -0.4, 0]);
   b.pair("knee", "hip", [0.06, -3.75, 0.05]);
   b.pair("ankle", "knee", [0.06, -3.95, -0.1]);
@@ -44,8 +44,8 @@ export function halyard(): MechModel {
   b.joint("skirtB", "pelvis", [0, 0.45, -0.95]);
   b.pair("sail", "chest", [1.35, 2.75, -1.95]);
   b.pair("jib", "sail", [0.2, -0.35, -0.35]);
-  b.joint("gun", "wristR", [-0.05, -0.72, 0]);
-  b.joint("blade", "wristR", [-0.05, -0.72, 0]);
+  b.joint("gun", "wristR", [0.5, -0.62, 0]);
+  b.joint("blade", "wristR", [0.5, -0.62, 0]);
   b.joint("shield", "elbowL", [0.85, -1.2, 0]);
 
   pelvis(b);
@@ -318,8 +318,8 @@ function arm(b: Builder): void {
   b.sides("wrist", () => lathe([[0.3, -0.12], [0.34, -0.06], [0.34, 0.12], [0.28, 0.2]], 16, steel, "y"), {}, false);
   b.sides("wrist", () => palm({ knuckle: main }), { bevel: 0.025 }, false);
   b.sides("wrist", () => thumb(), { bevel: 0.02 }, false);
-  b.sides("fingers", () => fingerRow(0.52, true, { knuckle: second }), { bevel: 0.018 }, false);
-  b.sides("tips", () => fingerRow(0.46, false), { bevel: 0.018 }, false);
+  b.sides("fingers", () => fingerRow(0.7, true, { knuckle: second }), { bevel: 0.018 }, false);
+  b.sides("tips", () => fingerRow(0.56, false), { bevel: 0.018 }, false);
 }
 
 function leg(b: Builder): void {

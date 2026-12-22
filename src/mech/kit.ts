@@ -71,11 +71,11 @@ export interface HandSpec {
 export function palm(o: HandSpec = {}): Poly {
   const s = o.size ?? 1;
   const p = hull([
-    { y: 0.05, w: 0.72, d: 0.62, c: 0.14 }, { y: -0.12, w: 0.95, d: 0.72, c: 0.14 }, { y: -0.8, w: 1.08, d: 0.66, c: 0.14 }, { y: -0.95, w: 0.98, d: 0.54, c: 0.12 },
+    { y: 0.05, w: 0.56, d: 0.66, c: 0.12 }, { y: -0.16, w: 0.58, d: 0.88, c: 0.12 }, { y: -0.74, w: 0.52, d: 1.04, c: 0.12 }, { y: -0.92, w: 0.4, d: 0.98, c: 0.1 },
   ], o.mat ?? MAT.frame);
-  p.panel(p.pick([1, 0, 0]), 0.09, 0.04, 0.04);
-  const back = slab([[-0.36, -0.12], [0.36, -0.12], [0.42, -0.72], [0.2, -0.95], [-0.2, -0.95], [-0.42, -0.72]], 0.2, o.knuckle ?? MAT.main, { axis: "z" });
-  back.turn(0, Math.PI / 2, 0).move(0.52, 0, 0);
+  const back = slab([[-0.38, -0.1], [0.38, -0.1], [0.47, -0.62], [0.34, -0.86], [-0.34, -0.86], [-0.47, -0.62]], 0.2, o.knuckle ?? MAT.main, { inset: 0.07 });
+  back.panel(back.pick([1, 0, 0]), 0.09, 0.03, 0.03);
+  back.move(0.33, 0, 0);
   return merge(p, back).scale(s);
 }
 
@@ -83,10 +83,10 @@ export function fingerRow(len: number, first: boolean, o: HandSpec = {}): Poly {
   const s = o.size ?? 1;
   const list: Poly[] = [];
   for (let i = 0; i < 4; i++) {
-    const z = 0.345 - i * 0.23;
-    const l = len * (i === 0 ? 0.94 : i === 3 ? 0.84 : 1);
+    const z = 0.375 - i * 0.25;
+    const l = len * (i === 0 ? 0.96 : i === 3 ? 0.88 : 1);
     const f = hull([
-      { y: 0.02, w: 0.24, d: 0.19, z, c: 0.05 }, { y: -l * 0.3, w: 0.27, d: 0.21, z, c: 0.05 }, { y: -l * 0.86, w: 0.25, d: 0.2, z, c: 0.05 }, { y: -l, w: first ? 0.2 : 0.15, d: 0.17, z, c: 0.05 },
+      { y: 0.08, w: 0.2, d: 0.18, z, c: 0.05 }, { y: -l * 0.12, w: 0.27, d: 0.225, z, c: 0.05 }, { y: -l * 0.86, w: 0.25, d: 0.215, z, c: 0.05 }, { y: -l, w: first ? 0.2 : 0.16, d: 0.18, z, c: 0.05 },
     ], o.mat ?? MAT.frame);
     if (first) f.plateau(f.pick([1, 0, 0]), 0.03, 0.05, 0.4, o.knuckle ?? MAT.main);
     list.push(f);
@@ -94,11 +94,19 @@ export function fingerRow(len: number, first: boolean, o: HandSpec = {}): Poly {
   return merge(...list).scale(s);
 }
 
+export const GRIP: V3 = [-0.52, -0.62, 0];
+
 export function thumb(o: HandSpec = {}): Poly {
   const s = o.size ?? 1;
-  const a = hull([{ y: 0, w: 0.26, d: 0.28, c: 0.07 }, { y: -0.42, w: 0.24, d: 0.24, c: 0.06 }], o.mat ?? MAT.frame).turn(-0.9, 0, -0.35).move(-0.12, -0.28, 0.34);
-  const b = hull([{ y: 0, w: 0.22, d: 0.22, c: 0.06 }, { y: -0.4, w: 0.16, d: 0.16, c: 0.05 }], o.mat ?? MAT.frame).turn(-0.35, 0, -0.75).move(-0.25, -0.54, 0.66);
-  return merge(a, b).scale(s);
+  const link = (a: V3, b: V3, r: number): Poly => {
+    const p = tube([a, b], r, o.mat ?? MAT.frame, 6);
+    return p;
+  };
+  return merge(
+    link([-0.08, -0.12, 0.36], [-0.34, -0.2, 0.52], 0.16),
+    link([-0.32, -0.19, 0.51], [-0.78, -0.3, 0.44], 0.14),
+    link([-0.76, -0.28, 0.45], [-0.94, -0.62, 0.36], 0.12),
+  ).scale(s);
 }
 
 export function hollow(p: Poly, wall = 0.12, depth = 0.3, ends: ("cap0" | "cap1")[] = ["cap0", "cap1"]): Poly {

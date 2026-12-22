@@ -137,11 +137,12 @@ export function groundAt(stage: Stage, x: number, z: number, y: number): number 
   return h;
 }
 
-export function pushOut(stage: Stage, p: { x: number; y: number; z: number; vx: number; vz: number }): void {
+export function pushOut(stage: Stage, p: { x: number; y: number; z: number; vx: number; vz: number }, climb = false): void {
   const r = SYSTEM.body.radius;
   for (const s of stage.solids) {
     if (s.t === "hill" || s.t === "ramp") continue;
     if (p.y >= s.y1 - SYSTEM.body.stepUp || p.y + SYSTEM.body.height <= s.y0) continue;
+    const vault = climb && s.y1 - p.y <= SYSTEM.body.vault;
     if (s.t === "cyl") {
       const dx = p.x - s.x;
       const dz = p.z - s.z;
@@ -152,6 +153,10 @@ export function pushOut(stage: Stage, p: { x: number; y: number; z: number; vx: 
       const nz = d > 0 ? dz / d : 0;
       p.x = s.x + nx * min;
       p.z = s.z + nz * min;
+      if (vault) {
+        p.y += SYSTEM.body.vaultRise;
+        continue;
+      }
       const vn = p.vx * nx + p.vz * nz;
       if (vn < 0) {
         p.vx -= vn * nx;
@@ -172,6 +177,10 @@ export function pushOut(stage: Stage, p: { x: number; y: number; z: number; vx: 
     const m = Math.min(ox, oz);
     p.x += nx * m;
     p.z += nz * m;
+    if (vault) {
+      p.y += SYSTEM.body.vaultRise;
+      continue;
+    }
     const vn = p.vx * nx + p.vz * nz;
     if (vn < 0) {
       p.vx -= vn * nx;

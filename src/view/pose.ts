@@ -4,7 +4,7 @@ export const CHANNELS = [
   "rx", "ry", "rz", "re", "rt", "rw", "rwy", "rg",
   "lx", "ly", "lz", "le", "lt", "lw", "lwy", "lg",
   "Lx", "Ly", "Lz", "Lp", "Lk", "Rx", "Ry", "Rz", "Rp", "Rk",
-  "sail", "sailUp", "sailBack", "skirt", "heat", "blade", "gun", "aimP", "pack",
+  "sail", "sailL", "sailUp", "sailBack", "skirt", "heat", "blade", "gun", "aimP", "pack", "hold",
 ] as const;
 export type Channel = (typeof CHANNELS)[number];
 export type Pose = Record<Channel, number>;
@@ -125,20 +125,22 @@ export const ACTS: Record<string, ActPose> = {
 
 export interface Style {
   carry: Part;
+  rest: Part;
   stance: number;
   lean: number;
   heavy: number;
   stride: number;
+  dive: number;
   hover: boolean;
   aimWrist: number;
   gunBody: boolean;
 }
 
 export const STYLES: Record<string, Style> = {
-  halyard: { carry: { rx: -0.32, rz: 0.2, re: -1.0, rw: 0.18, lx: 0.12, lz: 0.24, le: -0.55, gun: 1, blade: 0, rg: 1, lg: 0.35 }, stance: 0.55, lean: 0.05, heavy: 1, stride: 13, hover: false, aimWrist: 0, gunBody: false },
-  cutwater: { carry: { rx: 0.24, rz: 0.42, re: -0.66, rw: -0.62, rwy: -3.0, lx: -0.12, lz: 0.42, le: -0.95, gun: 1, blade: 1, rg: 1, lg: 0.6, chestX: 0.14, waistX: 0.1 }, stance: 0.95, lean: 0.12, heavy: 0.92, stride: 13, hover: false, aimWrist: -1.35, gunBody: false },
-  bollard: { carry: { rx: -0.2, rz: 0.42, re: -0.75, lx: -0.2, lz: 0.42, le: -0.75, gun: 1, blade: 1, rg: 0.8, lg: 0.8 }, stance: 0.9, lean: 0.08, heavy: 0.72, stride: 11, hover: true, aimWrist: 0, gunBody: true },
-  kedge: { carry: { rx: -0.42, rz: 0.2, re: -1.15, rw: 0.2, lx: 0.05, lz: 0.3, le: -0.75, gun: 1, blade: 0, rg: 1, lg: 0.5 }, stance: 0.45, lean: 0.06, heavy: 1.12, stride: 11, hover: false, aimWrist: 0, gunBody: false },
+  halyard: { carry: { rx: -0.1, rz: 0.24, re: -1.25, rw: 0.1, lx: 0.12, lz: 0.24, le: -0.55, gun: 1, blade: 0, rg: 1, lg: 0.35 }, rest: { yaw: -0.42, waistY: 0.1, chestY: 0.22, Lx: 0.75, Lz: 1.75, Rx: 0.85, Rz: -1.55, Rk: 0.75, Lk: 0.05, py: -0.75, sail: 0.12, sailL: 0.42, sailUp: 0.12, chestX: -0.04 }, stance: 0.55, lean: 0.05, heavy: 1, dive: 1, stride: 13, hover: false, aimWrist: 0, gunBody: false },
+  cutwater: { carry: { rx: 0.24, rz: 0.42, re: -0.66, rw: -0.62, rwy: -3.0, lx: -0.12, lz: 0.42, le: -0.95, gun: 1, blade: 1, rg: 1, lg: 0.6, chestX: 0.14, waistX: 0.1 }, rest: { yaw: -0.5, waistY: 0.05, chestY: 0.12, waistX: 0.14, chestX: 0.2, Lx: 1.25, Lz: 2.35, Rx: 1.35, Rz: -2.0, Lk: 0.1, Rk: 0.8, py: -1.85, lx: -0.35, lz: 0.5, le: -1.05 }, stance: 0.95, lean: 0.12, heavy: 0.92, dive: 0.94, stride: 13, hover: false, aimWrist: -1.35, gunBody: false },
+  bollard: { carry: { rx: -0.2, rz: 0.42, re: -0.75, lx: -0.2, lz: 0.42, le: -0.75, gun: 1, blade: 1, rg: 0.8, lg: 0.8 }, rest: { Lx: 1.35, Rx: 1.35, Lz: 0.75, Rz: -0.55, Lk: 0.32, Rk: 0.32, py: -1.05, chestX: 0.06, rx: 0.12, lx: 0.12, rz: 0.55, lz: 0.55, re: -0.95, le: -0.95, aimP: 0.12 }, stance: 0.9, lean: 0.08, heavy: 0.72, dive: 0.62, stride: 11, hover: true, aimWrist: 0, gunBody: true },
+  kedge: { carry: { rx: -0.42, rz: 0.2, re: -1.15, rw: 0.2, lx: 0.05, lz: 0.3, le: -0.75, gun: 1, blade: 0, rg: 1, lg: 0.5 }, rest: { yaw: 0.3, waistX: 0.16, chestX: 0.26, waistY: -0.08, chestY: -0.16, Lx: 0.85, Lz: -0.9, Rx: 0.7, Rz: 1.0, Lk: 0.5, Rk: 0.1, py: -1.1, rx: -0.42, rz: 0.12, re: -1.05, rw: 0.35, hold: 1 }, stance: 0.45, lean: 0.06, heavy: 1.12, dive: 0.74, stride: 11, hover: false, aimWrist: 0, gunBody: false },
 };
 
 export interface Arc {
@@ -153,4 +155,21 @@ export const ARCS: Record<string, Arc> = {
   overhead: { tilt: 1.45, from: -2.2, to: 1.1 },
   upper: { tilt: 1.35, from: 1.2, to: -2.0 },
   passing: { tilt: 0.8, from: -2.0, to: 1.9 },
+};
+
+export interface Hold {
+  h: [number, number, number];
+  d: [number, number, number];
+  e: [number, number, number];
+}
+
+export const THRUST: { wind: Hold; hit: Hold } = {
+  wind: { h: [-3.9, 0.9, -2.6], d: [0.18, -0.03, 1], e: [0, -1, 0] },
+  hit: { h: [-0.7, 1.5, 6.4], d: [0.06, -0.02, 1], e: [0, -1, 0] },
+};
+
+export const KEEL: Record<"rest" | "trail" | "side", Hold> = {
+  rest: { h: [-3.5, 0.6, 2.9], d: [-0.12, 0.62, -0.78], e: [0.1, 0.78, 0.62] },
+  trail: { h: [-4.9, -1.2, -1.9], d: [-0.42, -0.1, -0.9], e: [0.1, -1, 0.1] },
+  side: { h: [-4.9, -0.8, 1.2], d: [-0.72, -0.34, 0.6], e: [0, -1, -0.4] },
 };

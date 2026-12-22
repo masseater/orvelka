@@ -33,8 +33,8 @@ export function kedge(): MechModel {
   b.pair("shoulder", "chest", [2.5, 1.7, -0.05]);
   b.pair("elbow", "shoulder", [0.14, -2.35, 0]);
   b.pair("wrist", "elbow", [0, -2.4, 0.02]);
-  b.pair("fingers", "wrist", [0.1, -0.86, 0]);
-  b.pair("tips", "fingers", [0, -0.52, 0]);
+  b.pair("fingers", "wrist", [-0.06, -0.9, 0]);
+  b.pair("tips", "fingers", [0, -0.7, 0]);
   b.pair("hip", "pelvis", [1.12, -0.4, 0]);
   b.pair("knee", "hip", [0.05, -3.55, 0.05]);
   b.pair("ankle", "knee", [0.05, -3.65, -0.08]);
@@ -44,7 +44,7 @@ export function kedge(): MechModel {
   b.joint("skirtB", "pelvis", [0, 0.4, -0.85]);
   b.joint("drum", "chest", [0, 1.55, -2.75]);
   b.joint("boom", "chest", [1.55, 2.4, -1.9]);
-  b.joint("gun", "wristR", [-0.05, -0.72, 0]);
+  b.joint("gun", "wristR", [0.5, -0.62, 0]);
   b.joint("long", "gun", [0, 0, 0]);
   b.joint("short", "gun", [0, 0, 0]);
   hips(b);
@@ -213,10 +213,10 @@ function arms(b: Builder): void {
   });
   b.sides("elbow", () => plate([[-0.4, 0.42], [0.35, 0.42], [0.55, -0.1], [0.2, -0.75], [-0.35, -0.75], [-0.6, -0.1]], 0.18, { mat: second }).move(0.58, 0, -0.05), { bevel: 0.03 });
   b.sides("wrist", () => lathe([[0.28, -0.12], [0.33, -0.06], [0.33, 0.12], [0.26, 0.2]], 16, steel, "y"), {}, false);
-  b.sides("wrist", () => palm({ size: 0.98, knuckle: second }), { bevel: 0.024 }, false);
-  b.sides("wrist", () => thumb({ size: 0.98 }), { bevel: 0.02 }, false);
-  b.sides("fingers", () => fingerRow(0.52, true, { knuckle: second }), { bevel: 0.018 }, false);
-  b.sides("tips", () => fingerRow(0.46, false), { bevel: 0.018 }, false);
+  b.sides("wrist", () => palm({ knuckle: second }), { bevel: 0.024 }, false);
+  b.sides("wrist", () => thumb(), { bevel: 0.02 }, false);
+  b.sides("fingers", () => fingerRow(0.7, true, { knuckle: second }), { bevel: 0.018 }, false);
+  b.sides("tips", () => fingerRow(0.56, false), { bevel: 0.018 }, false);
   b.muzzles.palm = { bone: "wristL", at: [0, -0.9, 0.3] };
 }
 
@@ -237,15 +237,12 @@ function legs(b: Builder): void {
   b.sides("hip", () => merge(piston([0.42, -2.2, 0.02], [0.34, -3.3, 0.02], 0.09), piston([-0.32, -2.2, 0.02], [-0.26, -3.3, 0.02], 0.09)), {}, false);
   b.sides("knee", () => disc(0.52, 0.96, frame), {}, false);
   b.sides("knee", () => hull([{ y: -3.3, w: 0.62, d: 0.7, z: -0.06, c: 0.14 }, { y: -1.2, w: 0.74, d: 0.86, z: -0.06, c: 0.18 }, { y: 0.1, w: 0.56, d: 0.64, c: 0.14 }], frame), {}, false);
-  b.sides("knee", () => {
-    const p = loft([
-      sym(-0.85, [[0, 0.98], [0.26, 0.84], [0.36, 0.42], [0, 0.34]]),
-      sym(-0.1, [[0, 1.24], [0.5, 0.94], [0.72, 0.24], [0, 0.18]]),
-      sym(0.45, [[0, 1.12], [0.46, 0.88], [0.66, 0.3], [0, 0.24]]),
-      sym(0.95, [[0, 0.8], [0.22, 0.72], [0.3, 0.52], [0, 0.48]]),
-    ], accent);
-    return p;
-  }, { bevel: 0.045 });
+  b.sides("knee", () => merge(bellows(0.86, 1.15, 4, 0.92).move(0.02, -0.52, 0.06)), { bevel: 0.03 }, false);
+  b.sides("knee", () => merge(
+    lathe([[0.36, 0.62], [0.58, 0.68], [0.66, 0.8], [0.66, 0.96], [0.54, 1.06], [0.42, 1.04]], 24, brass, "z"),
+    lathe([[0.02, 0.98], [0.3, 0.96], [0.44, 0.86], [0.44, 0.7]], 20, second, "z"),
+    ...[0, 1, 2, 3, 4, 5].map((i) => rod([Math.cos((i * Math.PI) / 3) * 0.57, Math.sin((i * Math.PI) / 3) * 0.57, 0.9], [Math.cos((i * Math.PI) / 3) * 0.57, Math.sin((i * Math.PI) / 3) * 0.57, 1.1], 0.06, steel, 6)),
+  ).move(0.03, 0.08, 0.02), { bevel: 0.015 });
   b.sides("knee", () => {
     const p = keel([
       { y: -3.35, w: 1.86, d: 2.1, x: 0.06, z: -0.08, c: 0.44, k: 0.08 },
@@ -303,5 +300,6 @@ function weapon(b: Builder): void {
   const long = merge(lathe([[0.36, 1.7], [0.42, 1.8], [0.42, 2.8], [0.3, 2.95], [0.26, 6.8], [0.4, 6.9], [0.44, 7.05], [0.44, 7.8], [0.36, 7.9], [0.22, 7.9], [0.22, 7.0]], 18, gun, "z").seam([0, 0, 2.3], [0, 0, 1], 0.3, accent).seam([0, 0, 7.4], [0, 0, 1], 0.12, deep), rod([0, -0.5, 1.8], [0, -0.44, 5.0], 0.14, steel, 10), hull([{ y: -0.6, w: 0.34, d: 0.3, z: 4.9, c: 0.06 }, { y: 0.3, w: 0.5, d: 0.3, z: 4.9, c: 0.06 }], frame));
   b.armor("long", toHand(long), { bevel: 0.015 });
   b.muzzles.gun = { bone: "gun", at: [0, -4.6, 0.55] };
+  b.muzzles.fore = { bone: "gun", at: [-0.1, -2.5, -0.1] };
   b.muzzles.gunLong = { bone: "gun", at: [0, -8.0, 0.55] };
 }

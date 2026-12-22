@@ -89,7 +89,7 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   separate(w);
   for (const f of w.fighters) {
     if (f.st === ST.dead) continue;
-    pushOut(w.stage, f);
+    pushOut(w.stage, f, f.st === ST.dash || f.st === ST.step || (f.st === ST.act && (f.mk !== "" || !!f.act?.glide)));
     settle(w, f);
   }
   hits.push(...stepShots(w));

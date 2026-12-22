@@ -1,5 +1,7 @@
 import { ACESFilmicToneMapping, Color, CylinderGeometry, Group, Mesh, MeshStandardNodeMaterial, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from "three/webgpu";
 import { mechOf } from "../mech/index.ts";
+import { createWorld } from "../sim/state.ts";
+import { Motion } from "../view/motion.ts";
 import { createRig } from "../view/rig.ts";
 import { STUDIO, environment, sunLight } from "../view/sky.ts";
 
@@ -40,6 +42,15 @@ export async function model(q: URLSearchParams): Promise<void> {
     g.add(r.mesh);
     g.rotation.y = (-a * Math.PI) / 180;
     g.position.x = (i - (angles.length - 1) / 2) * gap;
+    if (q.has("live")) {
+      const w = createWorld({ stage: 0, seed: 1, slots: [{ machine: ["halyard", "cutwater", "bollard", "kedge"].indexOf(m.id), burst: 0 }, null, { machine: 0, burst: 0 }], training: true });
+      const f = w.fighters[0]!;
+      Object.assign(f, { x: 0, z: 130, y: 0, yaw: Math.PI, grounded: 1, st: 0 });
+      Object.assign(w.fighters[1]!, { x: 0, z: -100, y: 0 });
+      const act = new Motion(r, 0);
+      for (let k = 0; k < 90; k++) act.tick(w, f);
+      act.apply(1, f, null);
+    }
     const pose = JSON.parse(q.get("pose") ?? "{}") as Record<string, [number, number, number]>;
     for (const [k, v] of Object.entries(pose)) r.bones[k]?.rotation.set(...v);
     for (const k of (q.get("hide") ?? "").split(",")) r.bones[k]?.scale.setScalar(0.0001);

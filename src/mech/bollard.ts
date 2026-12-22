@@ -1,5 +1,5 @@
 import { Builder, MAT, type MechModel, type Palette } from "./build.ts";
-import { bell, bellows, bolts, disc, fingerRow, grille, hollow, hose, merge, palm, piston, plate, rod, thumb } from "./kit.ts";
+import { bell, bellows, bolts, disc, fingerRow, grille, hollow, hose, merge, palm, piston, rod, thumb } from "./kit.ts";
 import { type Poly, type V2, hull, keel, lathe, loft, slab, sym } from "./poly.ts";
 
 export const BOLLARD_PAINT: Palette = {
@@ -33,8 +33,8 @@ export function bollard(): MechModel {
   b.pair("shoulder", "chest", [4.1, 1.7, -0.05]);
   b.pair("elbow", "shoulder", [0.25, -2.3, 0]);
   b.pair("wrist", "elbow", [0, -2.65, 0.02]);
-  b.pair("fingers", "wrist", [0.13, -1.1, 0]);
-  b.pair("tips", "fingers", [0, -0.64, 0]);
+  b.pair("fingers", "wrist", [-0.078, -1.17, 0]);
+  b.pair("tips", "fingers", [0, -0.91, 0]);
   b.pair("cannon", "chest", [3.55, 4.65, -0.7]);
   b.pair("pack", "chest", [1.35, 3.1, -2.35]);
   b.pair("hip", "pelvis", [1.85, -0.45, 0]);
@@ -151,8 +151,8 @@ function body(b: Builder): void {
 function head(b: Builder): void {
   b.frame("neck", lathe([[0.95, -0.55], [0.95, -0.1], [0.8, 0], [0.8, 0.3]], 24, frame, "y"));
   b.frame("head", lathe([[0.72, 0], [0.82, 0.06], [0.82, 0.92], [0.7, 1]], 28, deep, "y"));
-  b.frame("head", slab([[-0.62, 0.42], [0.62, 0.42], [0.62, 0.62], [-0.62, 0.62]], 0.12, eye, { axis: "z", inset: 0.03 }).move(0, 0, 0.8), { bevel: 0.01 });
-  b.sides("head", () => slab([[-0.24, 0.42], [0.3, 0.42], [0.3, 0.6], [-0.24, 0.6]], 0.1, eye, { axis: "z", inset: 0.03 }).turn(0, 0.95, 0).move(0.72, 0, 0.42), { bevel: 0.01 }, false);
+  b.frame("head", slab([[-0.56, 0.44], [0.56, 0.44], [0.5, 0.57], [-0.5, 0.57]], 0.12, eye, { axis: "z", inset: 0.03 }).move(0, 0, 0.8), { bevel: 0.01 });
+  b.sides("head", () => slab([[-0.2, 0.46], [0.2, 0.44], [0.2, 0.56], [-0.2, 0.55]], 0.1, eye, { axis: "z", inset: 0.03 }).turn(0, 0.95, 0).move(0.72, 0, 0.42), { bevel: 0.01 }, false);
   const jaw = loft([
     sym(-0.28, [[0, 1.0], [0.62, 0.86], [0.92, 0.3], [0.92, -0.4], [0.5, -0.8], [0, -0.86]]),
     sym(0.16, [[0, 1.26], [0.78, 1.04], [1.12, 0.36], [1.12, -0.5], [0.62, -1.0], [0, -1.06]]),
@@ -160,10 +160,16 @@ function head(b: Builder): void {
   ], accent);
   for (const i of [0, 9]) jaw.vent(jaw.cell(0, i), [0, 0.2, 1], 2, 0.08, accent, deep);
   b.armor("head", jaw, { bevel: 0.035 });
-  const cap = lathe([[0.86, 0.74], [1.3, 0.8], [1.46, 0.94], [1.46, 1.12], [1.3, 1.26], [0.8, 1.42], [0.3, 1.48]], 26, accent, "y");
-  cap.seam([0, 1.03, 0], [0, 1, 0], 0.05, second);
-  b.armor("head", cap.scale(1, 1, 0.94), { bevel: 0.03 });
-  b.armor("head", slab([[1.52, 0.86], [1.3, 1.5], [0.2, 1.74], [-1.3, 1.52], [-1.2, 1.3], [0.2, 1.42], [1.2, 1.18]], 0.34, mark, { inset: 0.1 }), { bevel: 0.025 });
+  const cap = loft([
+    sym(0.7, [[0, 1.0], [0.6, 0.86], [0.98, 0.3], [1.0, -0.6], [0.56, -1.06], [0, -1.12]]),
+    sym(0.86, [[0, 1.86], [0.86, 1.42], [1.42, 0.4], [1.42, -0.72], [0.8, -1.32], [0, -1.4]]),
+    sym(1.12, [[0, 1.72], [0.84, 1.34], [1.36, 0.36], [1.36, -0.76], [0.78, -1.34], [0, -1.42]]),
+    sym(1.5, [[0, 0.72], [0.4, 0.6], [0.72, 0.1], [0.76, -0.7], [0.46, -1.04], [0, -1.1]]),
+  ], main);
+  cap.seam([0, 1.0, 0], [0, 1, 0], 0.1, accent, (n) => n[2] > -0.6);
+  cap.seam([0, 0, -0.2], [0, 0.1, 1], 0.04);
+  b.armor("head", cap, { bevel: 0.05 });
+  b.armor("head", slab([[1.1, 1.22], [0.6, 1.62], [-1.0, 1.72], [-1.3, 1.36], [0.2, 1.4]], 0.5, mark, { inset: 0.14 }), { bevel: 0.03 });
   b.sides("head", () => merge(rod([1.1, 1.2, -0.62], [1.1, 2.7, -0.8], 0.05, steel, 8), lathe([[0.1, 1.1], [0.14, 1.14], [0.14, 1.5], [0.08, 1.56]], 10, frame, "y").move(1.1, 0, -0.62)), { bevel: 0.01 }, false);
 }
 
@@ -210,8 +216,8 @@ function arms(b: Builder): void {
   b.sides("wrist", () => lathe([[0.48, -0.16], [0.56, -0.06], [0.56, 0.16], [0.46, 0.24]], 18, steel, "y"), {}, false);
   b.sides("wrist", () => palm({ size: 1.3, knuckle: second }), { bevel: 0.03 }, false);
   b.sides("wrist", () => thumb({ size: 1.3 }), { bevel: 0.025 }, false);
-  b.sides("fingers", () => fingerRow(0.54, true, { size: 1.3, knuckle: second }), { bevel: 0.022 }, false);
-  b.sides("tips", () => fingerRow(0.46, false, { size: 1.3 }), { bevel: 0.022 }, false);
+  b.sides("fingers", () => fingerRow(0.7, true, { size: 1.3, knuckle: second }), { bevel: 0.022 }, false);
+  b.sides("tips", () => fingerRow(0.56, false, { size: 1.3 }), { bevel: 0.022 }, false);
 }
 
 function battery(b: Builder): void {
@@ -316,22 +322,22 @@ function legs(b: Builder): void {
   });
   b.sides("knee", () => merge(...[0, 1, 2, 3].map((i) => bell(0.36, 0.36, frame, 14).move(i < 2 ? 0.95 : -0.65, -2.95, i % 2 ? 1.0 : -1.15))), {}, false);
   for (const z of [1.0, -1.15]) b.nozzle("knee", [0.95, -3.35, z], [0.2, -0.96, z * -0.1], 0.32, "leg");
-  b.sides("ankle", () => lathe([[0.3, -0.8], [0.6, -0.72], [0.68, -0.1], [0.68, 0.1], [0.6, 0.72], [0.3, 0.8]], 18, frame, "x"), {}, false);
-  b.sides("ankle", () => hull([{ y: -0.95, w: 1.4, d: 2.2, c: 0.3 }, { y: -0.1, w: 1.0, d: 1.2, c: 0.26 }], frame), {}, false);
+  b.sides("ankle", () => lathe([[0.4, -0.95], [0.74, -0.86], [0.8, -0.14], [0.8, 0.14], [0.74, 0.86], [0.4, 0.95]], 22, frame, "x"), {}, false);
+  b.sides("ankle", () => hull([{ y: -0.95, w: 1.7, d: 2.3, c: 0.36 }, { y: -0.1, w: 1.3, d: 1.5, c: 0.32 }], frame), {}, false);
+  b.sides("ankle", () => merge(...[-1, 1].map((s) => merge(piston([s * 1.02, -0.62, 1.0], [s * 0.86, 0.85, 0.34], 0.24), piston([s * 1.02, -0.62, -1.15], [s * 0.86, 0.85, -0.5], 0.24)))), {}, false);
   b.sides("ankle", () => {
-    const p = slab([[-1.9, -1.35], [1.35, -1.35], [1.4, -0.8], [0.9, -0.3], [-1.1, -0.3], [-1.85, -0.7]], 2.5, second, { inset: 0.42, shoulder: 0.36 });
-    for (const d of [1, -1]) p.panel(p.pick([d, 0, 0]), 0.15);
-    p.recess(p.pick([0, 1, 0]), 0.2, 0.2, deep);
-    p.seam([0, -1.08, 0], [0, 1, 0], 0.12, accent);
+    const p = hull([
+      { y: -1.46, w: 3.1, d: 4.5, z: 0.1, c: 0.62 }, { y: -1.2, w: 3.36, d: 4.8, z: 0.1, c: 0.7 }, { y: -0.72, w: 3.2, d: 4.5, z: 0.06, c: 0.7 }, { y: -0.42, w: 2.3, d: 3.2, z: -0.1, c: 0.6 },
+    ], main);
+    p.seam([0, -1.02, 0], [0, 1, 0], 0.16, accent);
+    p.recess(p.pick([0, 1, 0], "cap1"), 0.2, 0.18, deep);
+    for (const d of [1, -1]) p.panel(p.pick([d, 0.3, 0], "r1"), 0.12, 0.05, 0.05, trim);
     return p;
-  }, { bevel: 0.05 });
-  b.sides("ankle", () => slab([[-1.8, -1.45], [1.3, -1.45], [1.3, -1.3], [-1.8, -1.3]], 2.2, rubber, { inset: 0.03, shoulder: 0.06 }), {}, false);
-  for (const s of [-1, 1]) {
-    b.sides("toe", () => {
-      const p = slab([[-0.1, -0.52], [1.15, -0.52], [1.45, -0.3], [1.1, 0.12], [0.1, 0.5], [-0.1, 0.46]], 1.0, main, { inset: 0.2, shoulder: 0.18 });
-      p.seam([0, 0, 0.92], [0, 0.4, 1], 0.14, accent);
-      return p.turn(0, s * 0.16, 0).move(s * 0.62, 0, 0);
-    });
-  }
-  b.sides("ankle", () => plate([[-2.5, -1.4], [-1.7, -1.4], [-1.7, -0.6], [-2.1, -0.5], [-2.6, -1.1]], 1.3, { panel: 0.1, both: true }));
+  }, { bevel: 0.07 });
+  b.sides("ankle", () => merge(...[-1.7, -0.95, -0.2, 0.55, 1.3].map((z) => hull([{ y: -1.62, w: 3.0, d: 0.5, z, c: 0.08 }, { y: -1.38, w: 3.0, d: 0.56, z, c: 0.08 }], rubber))), { bevel: 0.03 }, false);
+  b.sides("toe", () => {
+    const p = slab([[-0.62, -0.72], [1.3, -0.72], [1.62, -0.36], [1.2, 0.02], [0.1, 0.36], [-0.62, 0.36]], 2.5, second, { inset: 0.44, shoulder: 0.34 });
+    p.seam([0, 0, 0.72], [0, 0.4, 1], 0.2, accent);
+    return p;
+  }, { bevel: 0.06 });
 }

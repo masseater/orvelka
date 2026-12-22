@@ -3,7 +3,7 @@ import { bell, bellows, bolts, disc, fingerRow, hollow, hose, merge, palm, pisto
 import { type Poly, type V2, type V3, hull, keel, lathe, loft, slab, sym } from "./poly.ts";
 
 export const CUTWATER_PAINT: Palette = {
-  [MAT.main]: { color: 0x5e354f, rough: 0.48, metal: 0.05 },
+  [MAT.main]: { color: 0x74405f, rough: 0.48, metal: 0.05 },
   [MAT.second]: { color: 0x4e443f, rough: 0.55, metal: 0.1 },
   [MAT.accent]: { color: 0xc3954a, rough: 0.34, metal: 0.8 },
   [MAT.frame]: { color: 0x5a5048, rough: 0.5, metal: 0.45 },
@@ -11,11 +11,11 @@ export const CUTWATER_PAINT: Palette = {
   [MAT.rubber]: { color: 0x1a181a, rough: 0.84, metal: 0 },
   [MAT.eye]: { color: 0xff6a3a, rough: 0.2, metal: 0, glow: 1 },
   [MAT.heat]: { color: 0x2a2320, rough: 0.6, metal: 0.4, glow: 2 },
-  [MAT.trim]: { color: 0x7d6a78, rough: 0.5, metal: 0.1 },
+  [MAT.trim]: { color: 0xb8a894, rough: 0.5, metal: 0.1 },
   [MAT.brass]: { color: 0xc3954a, rough: 0.3, metal: 0.95 },
   [MAT.mark]: { color: 0xd9cdb8, rough: 0.6, metal: 0 },
   [MAT.gun]: { color: 0x3a3638, rough: 0.4, metal: 0.7 },
-  [MAT.edge]: { color: 0xd6d0c8, rough: 0.16, metal: 1 },
+  [MAT.edge]: { color: 0xe2dcd2, rough: 0.34, metal: 0.55 },
   [MAT.deep]: { color: 0x141214, rough: 0.8, metal: 0.2 },
 };
 
@@ -28,14 +28,14 @@ export function cutwater(): MechModel {
   b.joint("pelvis", "root", [0, 9, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 1, 0.05]);
-  b.joint("neck", "chest", [0, 2.75, 0.55]);
+  b.joint("neck", "chest", [0, 3.05, 0.8]);
   b.joint("head", "neck", [0, 0.42, 0.28]);
   b.pair("pauldron", "chest", [2.25, 2.3, -0.1]);
   b.pair("shoulder", "chest", [3.25, 1.95, -0.1]);
   b.pair("elbow", "shoulder", [0.15, -2.45, 0]);
   b.pair("wrist", "elbow", [0, -2.6, 0.02]);
-  b.pair("fingers", "wrist", [0.13, -1.06, 0]);
-  b.pair("tips", "fingers", [0, -0.62, 0]);
+  b.pair("fingers", "wrist", [-0.074, -1.116, 0]);
+  b.pair("tips", "fingers", [0, -0.868, 0]);
   b.pair("hip", "pelvis", [1.5, -0.4, 0]);
   b.pair("knee", "hip", [0.1, -3.45, 0.08]);
   b.pair("ankle", "knee", [0.08, -3.75, -0.12]);
@@ -44,7 +44,7 @@ export function cutwater(): MechModel {
   b.pair("skirtS", "pelvis", [1.75, 0.35, 0]);
   b.joint("skirtB", "pelvis", [0, 0.4, -1.05]);
   b.joint("bow", "pauldronL", [0.9, 0.2, 0]);
-  b.joint("blade", "wristR", [-0.06, -0.9, 0]);
+  b.joint("blade", "wristR", [0.62, -0.769, 0]);
   hips(b);
   body(b);
   face(b);
@@ -170,7 +170,7 @@ function face(b: Builder): void {
   helm.seam([0, 0.62, 0], [0, 1, 0.18], 0.06, accent, (n) => n[2] > -0.4);
   b.armor("head", hollow(helm, 0.1, 0.05, ["cap0"]), { bevel: 0.03 });
   b.sides("head", () => {
-    const p = slab([[0.7, 0.12], [0.55, 0.5], [-0.3, 0.86], [-2.1, 1.12], [-3.0, 1.0], [-1.7, 0.62], [-0.6, 0.12], [0.1, -0.12]], 0.2, accent, { inset: 0.07 });
+    const p = slab([[0.75, 0.1], [0.6, 0.6], [-0.3, 1.1], [-2.6, 1.75], [-4.2, 1.9], [-2.2, 1.0], [-0.7, 0.16], [0.1, -0.14]], 0.24, accent, { inset: 0.07 });
     p.seam([0, 0, -0.8], [0, 0.4, 1], 0.03);
     p.seam([0, 0, -1.5], [0, 0.4, 1], 0.03);
     return p.turn(0, -0.34, 0).turn(0, 0, -0.1).move(0.72, 0.12, 0.05);
@@ -245,7 +245,7 @@ function arms(b: Builder): void {
   b.sides("shoulder", () => {
     const p = keel([
       { y: -1.85, w: 1.24, d: 1.26, x: 0.12, c: 0.26, k: 0.05 }, { y: -1.3, w: 1.42, d: 1.46, x: 0.11, c: 0.3, k: 0.08 }, { y: -0.72, w: 1.26, d: 1.3, x: 0.06, c: 0.28, k: 0.05 },
-    ], second);
+    ], trim);
     p.panel(p.cell(0, 7), 0.12);
     p.seam([0, -1.1, 0], [0, 1, 0], 0.08, accent);
     return hollow(p, 0.12, 0.16);
@@ -273,9 +273,9 @@ function arms(b: Builder): void {
   b.sides("wrist", () => lathe([[0.36, -0.14], [0.42, -0.06], [0.42, 0.14], [0.34, 0.2]], 18, steel, "y"), {}, false);
   b.sides("wrist", () => palm({ size: 1.24, knuckle: main }), { bevel: 0.028 }, false);
   b.sides("wrist", () => thumb({ size: 1.24 }), { bevel: 0.022 }, false);
-  b.sides("wrist", () => merge(lathe([[0.3, 0], [0.34, 0.05], [0.34, 0.16], [0.24, 0.18], [0.2, 0.06]], 20, brass, "x"), lathe([[0.02, 0.08], [0.2, 0.09]], 16, eye, "x")).mirror().move(-0.62, -0.6, 0), { bevel: 0.01 }, false);
-  b.sides("fingers", () => fingerRow(0.52, true, { size: 1.24, knuckle: second }), { bevel: 0.02 }, false);
-  b.sides("tips", () => fingerRow(0.46, false, { size: 1.24 }), { bevel: 0.02 }, false);
+  b.sides("wrist", () => merge(lathe([[0.3, 0], [0.34, 0.05], [0.34, 0.16], [0.24, 0.18], [0.2, 0.06]], 20, brass, "x"), lathe([[0.02, 0.08], [0.2, 0.09]], 16, eye, "x")).mirror().move(-0.34, -0.6, 0), { bevel: 0.01 }, false);
+  b.sides("fingers", () => fingerRow(0.7, true, { size: 1.24, knuckle: second }), { bevel: 0.02 }, false);
+  b.sides("tips", () => fingerRow(0.56, false, { size: 1.24 }), { bevel: 0.02 }, false);
   b.muzzles.palm = { bone: "wristL", at: [-0.75, -0.75, 0] };
   b.muzzles.palmR = { bone: "wristR", at: [0.75, -0.75, 0] };
 }
@@ -312,7 +312,7 @@ function legs(b: Builder): void {
       { y: -2.15, w: 1.74, d: 1.85, x: 0.12, z: 0.14, c: 0.38, k: 0.14, tilt: -0.1 },
       { y: -1.15, w: 2.0, d: 2.15, x: 0.12, z: 0.16, c: 0.45, k: 0.18 },
       { y: -0.5, w: 1.75, d: 1.9, x: 0.08, z: 0.1, c: 0.4, k: 0.12, tilt: 0.14 },
-    ], main);
+    ], trim);
     p.panel(p.cell(1, 7), 0.17);
     for (const i of [4, 5]) p.panel(p.cell(1, i), 0.12, 0.05, 0.05, second);
     p.seam([0, -2.2, 0], [0, 1, 0.1], 0.12, accent, (n) => n[2] > -0.7);
@@ -393,9 +393,9 @@ export function keelSword(): Poly[] {
     });
   }
   const lip = loft([
-    [[-0.3, -0.85, 2.2], [0.3, -0.85, 2.2], [0.03, -1.62, 2.5], [-0.03, -1.62, 2.5]],
-    [[-0.31, -0.86, 6], [0.31, -0.86, 6], [0.03, -1.66, 6], [-0.03, -1.66, 6]],
-    [[-0.3, -0.82, 9.8], [0.3, -0.82, 9.8], [0.03, -1.6, 10.2], [-0.03, -1.6, 10.2]],
+    [[-0.3, -0.42, 2.2], [0.3, -0.42, 2.2], [0.03, -1.8, 2.5], [-0.03, -1.8, 2.5]],
+    [[-0.31, -0.44, 6], [0.31, -0.44, 6], [0.03, -1.86, 6], [-0.03, -1.86, 6]],
+    [[-0.3, -0.42, 9.8], [0.3, -0.42, 9.8], [0.03, -1.78, 10.2], [-0.03, -1.78, 10.2]],
     [[-0.16, -0.62, 12.1], [0.16, -0.62, 12.1], [0.02, -1.0, 13.0], [-0.02, -1.0, 13.0]],
   ], edge);
   const spine = slab([[1.1, 0.95], [2.4, 1.05], [7.2, 0.82], [7.4, 1.0], [2.6, 1.42], [1.4, 1.4]], 0.62, accent, { inset: 0.16, shoulder: 0.14 });

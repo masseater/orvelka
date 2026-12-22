@@ -104,6 +104,18 @@ export class Effects {
     }
   }
 
+  private cutOf(by: Actor | undefined, dx: number, dz: number): V {
+    const rows = by?.blade;
+    if (rows && rows.length > 8) {
+      const p = rows[rows.length - 1]!.b;
+      const q = rows[rows.length - 7]!.b;
+      const v = [p[0] - q[0], p[1] - q[1], p[2] - q[2]] as const;
+      const n = Math.hypot(...v);
+      if (n > 0.5) return [v[0] / n + dx * 0.5, v[1] / n, v[2] / n + dz * 0.5];
+    }
+    return [dx, 0.25, dz];
+  }
+
   private flakes(at: V, n: number, speed: number, floor: number): void {
     for (let i = 0; i < n; i++) {
       const a = this.r(Math.PI);
@@ -177,8 +189,8 @@ export class Effects {
         const c = by ? TEAM[by.team]! : TEAM[1]!;
         const melee = e.s.includes(".") && /\.(n|f|s|b|d|cm|spmelee)$/.test(e.s) && !e.s.startsWith("kedge.spmelee");
         const k = Math.min(1.5, Math.max(0.5, e.v / 75));
-        this.glow.add(SPRITE.flash, { at, size: 3.1 * k, color: [3.6, 3.1, 2.3], life: 5 });
-        this.glow.add(SPRITE.ring, { at, size: 1.4, grow: 0.95 * k, color: [c[0] * 1.8, c[1] * 1.8, c[2] * 1.8], life: 11, spin: 0 });
+        this.glow.add(SPRITE.flash, { at, size: 2.6 * k, color: [3.6, 3.1, 2.3], life: 4 });
+        this.glow.add(SPRITE.ring, { at, size: 1.4, grow: 0.7 * k, color: [c[0] * 1.8, c[1] * 1.8, c[2] * 1.8], alpha: 0.7, life: 8, spin: 0 });
         this.burstOut(at, Math.round((melee ? 20 : 12) * k), melee ? 2.3 : 1.6, [2.8, 1.7, 0.8], 0.17, 16, 2.6);
         this.flakes(at, Math.round(5 * k), 0.62, f ? groundAt(w.stage, f.x, f.z, f.y + 3) : -999);
         this.puff(at, Math.round(2 * k), 0.16, 1.6 * k, [0.36, 0.3, 0.27], 0.42, 24, -999, 0.08);
@@ -187,13 +199,23 @@ export class Effects {
           const dz = e.z - by.z;
           const l = Math.hypot(dx, dz) || 1;
           this.glow.add(SPRITE.streak, { at, vel: [(dz / l) * 0.5, this.r(0.5), (-dx / l) * 0.5], size: 0.6, color: [3.4, 3.0, 2.3], life: 8, drag: 0.9, stretch: 22 });
+          const cut = this.cutOf(actors.find((q) => q.slot === e.b), dx / l, dz / l);
+          for (let i = 0; i < 18 * k; i++) {
+            const u = this.r(2.6, 1.1);
+            this.glow.add(SPRITE.streak, { at, vel: [cut[0] * u + this.r(0.35), cut[1] * u + this.r(0.35) + 0.1, cut[2] * u + this.r(0.35)], size: 0.15, color: [3, 1.8, 0.8], life: this.r(17, 9), drag: 0.93, fall: 0.03, stretch: 5 });
+          }
+          const floor = f ? groundAt(w.stage, f.x, f.z, f.y + 3) : -999;
+          for (let i = 0; i < (k > 0.9 ? 5 : 3); i++) this.smoke.add(SPRITE.flake, { at, vel: [cut[0] * 0.7 + this.r(0.3), this.r(1.0, 0.45), cut[2] * 0.7 + this.r(0.3)], size: this.r(1.5, 0.8), color: IRON, life: this.r(80, 50), drag: 0.975, fall: 0.055, spin: this.r(0.4, 0.15), floor });
         }
         if (actor && by && f) {
           const dx = f.x - by.x;
           const dz = f.z - by.z;
           const l = Math.hypot(dx, dz) || 1;
           actor.hit(dx / l, dz / l, 0.7 * k);
-          actor.motion.kick("chestX", -7 * k);
+          const ahead = (dx / l) * Math.sin(f.yaw) + (dz / l) * Math.cos(f.yaw);
+          const across = (dx / l) * Math.cos(f.yaw) - (dz / l) * Math.sin(f.yaw);
+          actor.motion.struck(ahead, across, k, melee);
+          actor.motion.kick("chestX", 7 * k * ahead);
           actor.motion.kick("headX", 9 * k);
         }
         this.shakes.push({ x: e.x, y: e.y, z: e.z, power: (melee ? 1.1 : 0.8) * k, slot: e.a }, { x: e.x, y: e.y, z: e.z, power: melee ? 0.6 * k : 0.12, slot: e.b });
@@ -233,8 +255,8 @@ export class Effects {
         if (!f) break;
         const g = groundAt(w.stage, f.x, f.z, f.y + 2);
         const c = e.v ? team : SEA;
-        this.smoke.add(SPRITE.ground, { at: [f.x, Math.max(g + 0.3, f.y + 0.4), f.z], size: 3, grow: 0.95, color: [c[0] * 1.2, c[1] * 1.2, c[2] * 1.2], alpha: 0.85, life: 17, spin: 0 });
-        if (e.v) this.smoke.add(SPRITE.ground, { at: [f.x, f.y + 9, f.z], size: 4, grow: 0.8, color: [2, 1.8, 1.4], alpha: 0.9, life: 14, spin: 0 });
+        this.smoke.add(SPRITE.ground, { at: [f.x, Math.max(g + 0.3, f.y + 0.4), f.z], size: 3, grow: 0.7, color: [c[0] * 1.2, c[1] * 1.2, c[2] * 1.2], alpha: 0.6, life: 11, spin: 0 });
+        if (e.v) this.smoke.add(SPRITE.ground, { at: [f.x, f.y + 1, f.z], size: 4, grow: 0.6, color: [2, 1.8, 1.4], alpha: 0.9, life: 14, spin: 0 });
         for (let i = 0; i < 9; i++) this.glow.add(SPRITE.streak, { at: [f.x + this.r(3), f.y + this.r(16, 2), f.z + this.r(3)], vel: [-f.dirX * 0.9, 0, -f.dirZ * 0.9], size: 0.12, color: e.v ? [2.6, 2, 1.1] : [c[0] * 2, c[1] * 2, c[2] * 2], life: 12, drag: 0.9, stretch: 5 });
         if (f.y - g < 3) this.puff([f.x, g, f.z], 6, 0.7, 1.9, this.dust, 0.45, 24, g);
         break;
@@ -269,8 +291,8 @@ export class Effects {
         break;
       case "burst": {
         const c = BURST_TINT[f?.burstType ?? 0]!;
-        this.glow.add(SPRITE.ring, { at, size: 4, grow: 2.6, color: [c[0] * 2, c[1] * 2, c[2] * 2], life: 22, spin: 0 });
-        this.glow.add(SPRITE.flash, { at, size: 16, grow: 0.6, color: [c[0] * 2.4, c[1] * 2.4, c[2] * 2.4], life: 14 });
+        this.glow.add(SPRITE.ring, { at, size: 4, grow: 0.9, color: [c[0] * 2, c[1] * 2, c[2] * 2], life: 9, spin: 0 });
+        this.glow.add(SPRITE.flash, { at, size: 11, grow: 0.5, color: [c[0] * 2.4, c[1] * 2.4, c[2] * 2.4], life: 14 });
         this.burstOut(at, 26, 2.4, [c[0] * 2.4, c[1] * 2.4, c[2] * 2.4], 0.2, 26);
         if (actor) actor.rig.uniforms.tint.value.setRGB(...c);
         this.shakes.push({ x: e.x, y: e.y, z: e.z, power: 0.9, slot: e.a });
@@ -279,12 +301,12 @@ export class Effects {
       case "counter":
       case "clash":
       case "splice":
-        this.glow.add(SPRITE.ring, { at, size: 3, grow: 1.6, color: [2.2, 2.4, 1.4], life: 16, spin: 0 });
+        this.glow.add(SPRITE.ring, { at, size: 2.4, grow: 0.8, color: [2.2, 2.4, 1.4], life: 8, alpha: 0.7, spin: 0 });
         this.burstOut(at, 14, 2, [2.4, 2.4, 1.4], 0.16, 18);
         break;
       case "mode":
       case "tow":
-        this.glow.add(SPRITE.ring, { at, size: 2, grow: 1.1, color: [SEA[0] * 2, SEA[1] * 2, SEA[2] * 2], life: 16, spin: 0 });
+        this.glow.add(SPRITE.ring, { at, size: 2, grow: 0.7, color: [SEA[0] * 2, SEA[1] * 2, SEA[2] * 2], life: 16, spin: 0 });
         break;
       case "spawn":
         if (f) actor?.snap(f);
@@ -350,7 +372,7 @@ export class Effects {
     }
     if (f.st === ST.dash && f.sf > 3 && w.frame % 2 === 0) {
       const v: V = [f.vx, 0, f.vz];
-      for (let i = 0; i < (f.sf < 16 ? 3 : 1); i++) {
+      for (let i = 0; i < (f.sf < 16 ? 4 : 2); i++) {
         const o = this.r(7);
         this.glow.add(SPRITE.streak, { at: [f.x + f.dirZ * o + f.dirX * 4, f.y + this.r(17, 0), f.z - f.dirX * o + f.dirZ * 4], vel: [-v[0] * 0.12, 0, -v[2] * 0.12], size: 0.09, color: [1.5, 1.42, 1.25], alpha: 0.6, life: 13, drag: 0.98, stretch: 26 });
       }
@@ -363,6 +385,7 @@ export class Effects {
       const k = 1 - (f.y - g) / 14;
       this.puff([f.x + this.r(2), g, f.z + this.r(2)], 2, 0.5, 1.8 * k + 0.4, this.dust, 0.36 * k, 26, g, 0.05);
     }
+    if (f.st === ST.stagger && f.grounded && f.sf < 14 && Math.hypot(f.vx, f.vz) > 0.1) this.puff([f.x, f.y, f.z], 3, 0.4, 1.5, this.dust, 0.5, 26, f.y, 0.04);
     if (f.st === ST.slide && w.frame % 2 === 0) this.puff([f.x, f.y, f.z], 2, 0.5, 1.6, this.dust, 0.45, 24, f.y, 0.06);
     if (f.st === ST.knock && w.frame % 4 === 0) this.smoke.add(SPRITE.smoke, { at: [f.x, f.y + 8, f.z], size: 1.5, grow: 0.1, color: [0.4, 0.34, 0.3], alpha: 0.4, life: 26 });
     if (f.hp / f.hpMax < 0.3 && alive(f) && w.frame % 7 === 0) this.smoke.add(SPRITE.smoke, { at: [f.x + this.r(1.4), f.y + this.r(13, 8), f.z + this.r(1.4)], vel: [0, 0.16, 0], size: 0.9, grow: 0.07, color: [0.2, 0.17, 0.16], alpha: 0.38, life: 34 });
