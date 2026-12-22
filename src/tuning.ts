@@ -277,21 +277,21 @@ const FROM_BEAM = [CMD.sub, CMD.spShot, CMD.spMelee] as Cmd[];
 const halyard: MachineSpec = {
   id: "halyard", name: "HALYARD", kana: "ハリヤード", cost: 3000, role: "万能・前衛",
   creed: "帆を張るあいだだけ、誰よりも遠くへ走る",
-  hp: 650, dashes: 8, lock: 172, walk: 0.46, rise: 1.12, dash: 3.62, cruise: 2.0, turn: 5 * DEG, crawler: false,
+  hp: 680, dashes: 8, lock: 172, walk: 0.46, rise: 1.12, dash: 3.62, cruise: 2.0, turn: 5 * DEG, crawler: false,
   modes: [{ name: "巻帆", speed: 1, dashes: 8 }, { name: "展帆", speed: 1.1, dashes: 9 }],
   charge: { shot: 90, melee: 110 },
   actions: {
     main: [{
-      id: "halyard.main", label: "灯火ライフル", help: "足を止めない基本の射撃", weapon: "shot", ammo: { max: 8, reload: 180, mode: "each" },
+      id: "halyard.main", label: "灯火ライフル", help: "足を止めない基本の射撃", weapon: "shot", ammo: { max: 8, reload: 160, mode: "each" },
       start: 16, total: 34, move: "free", cancels: FROM_BEAM,
-      spawns: [{ at: 16, from: [2.6, 13, 8], shot: shot({ look: "beam", dmg: 75 }) }],
+      spawns: [{ at: 16, from: [2.6, 13, 8], shot: shot({ look: "beam", dmg: 75, speed: 6.9, home: 0.5 * DEG, radius: 1.05 }) }],
     }],
     sub: [{
       id: "halyard.sub", label: "双帆フィン", help: "左右から挟む2枚。射撃とつなぐと足が落ちる", weapon: "shot", ammo: { max: 2, reload: 380, mode: "all" },
       start: 12, total: 40, move: "stop", slip: 0.965, cancels: [CMD.main, CMD.spShot, CMD.spMelee], turn: true,
       spawns: [
-        { at: 12, from: [-6, 15, 1], yaw: 62 * DEG, shot: shot({ look: "fin", kind: "fin", dmg: 48, corr: 0.2, down: 1.2, speed: 3.6, home: 3.4 * DEG, radius: 1.3, life: 96 }) },
-        { at: 14, from: [6, 15, 1], yaw: -62 * DEG, shot: shot({ look: "fin", kind: "fin", dmg: 48, corr: 0.2, down: 1.2, speed: 3.6, home: 3.4 * DEG, radius: 1.3, life: 96 }) },
+        { at: 12, from: [-6, 15, 1], yaw: 62 * DEG, shot: shot({ look: "fin", kind: "fin", dmg: 55, corr: 0.18, down: 1.1, speed: 4.4, home: 3.6 * DEG, radius: 1.8, life: 90 }) },
+        { at: 14, from: [6, 15, 1], yaw: -62 * DEG, shot: shot({ look: "fin", kind: "fin", dmg: 55, corr: 0.18, down: 1.1, speed: 4.4, home: 3.6 * DEG, radius: 1.8, life: 90 }) },
       ],
     }],
     spShot: {
@@ -335,19 +335,19 @@ const halyard: MachineSpec = {
 const cutwater: MachineSpec = {
   id: "cutwater", name: "CUTWATER", kana: "カットウォーター", cost: 2500, role: "格闘・切り込み",
   creed: "舳先は波を割るためにある",
-  hp: 640, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
+  hp: 660, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 80, melee: 100 },
   actions: {
     main: [{
       id: "cutwater.main", label: "掌砲", help: "短い射程の実弾。格闘へつながる", weapon: "shot", ammo: { max: 5, reload: 170, mode: "each" },
       start: 15, total: 34, move: "free", cancels: [CMD.sub, CMD.spShot, CMD.spMelee, CMD.melee],
-      spawns: [{ at: 15, from: [-3, 12, 6], shot: shot({ look: "shell", dmg: 65, corr: 0.3, down: 1.6, speed: 5.2, home: 0.4 * DEG, radius: 1.2, life: 70 }) }],
+      spawns: [{ at: 15, from: [-3, 12, 6], shot: shot({ look: "shell", dmg: 70, corr: 0.3, down: 1.6, speed: 5.6, home: 0.45 * DEG, radius: 1.3, life: 70 }) }],
     }],
     sub: [{
-      id: "cutwater.sub", label: "引き錨", help: "当たると目の前へ引き寄せる", weapon: "special", ammo: { max: 1, reload: 300, mode: "all" },
+      id: "cutwater.sub", label: "引き錨", help: "当たると目の前へ引き寄せる", weapon: "special", ammo: { max: 1, reload: 260, mode: "all" },
       start: 13, total: 46, move: "stop", slip: 0.95, cancels: [CMD.spMelee, CMD.melee], turn: true,
-      spawns: [{ at: 13, from: [-3, 12, 6], shot: shot({ look: "hook", dmg: 30, corr: 0.1, down: 0.4, hit: "pull", speed: 4.6, home: 0.7 * DEG, radius: 2.1, life: 20 }) }],
+      spawns: [{ at: 13, from: [-3, 12, 6], shot: shot({ look: "hook", dmg: 30, corr: 0.1, down: 0.4, hit: "pull", speed: 4.6, home: 0.8 * DEG, radius: 2.4, life: 22 }) }],
     }],
     spShot: {
       id: "cutwater.spshot", label: "竜骨投げ", help: "大剣を投げる。行きと戻りの両方に当たる", weapon: "shot", ammo: { max: 1, reload: 540, mode: "all" },
@@ -393,7 +393,7 @@ const cutwater: MachineSpec = {
 const bollard: MachineSpec = {
   id: "bollard", name: "BOLLARD", kana: "ボラード", cost: 2000, role: "射撃・地走",
   creed: "動かないことが、いちばん遠くまで届く",
-  hp: 600, dashes: 6, lock: 205, walk: 0.4, rise: 0.96, dash: 3.2, cruise: 1.92, turn: 4.4 * DEG, crawler: true,
+  hp: 580, dashes: 6, lock: 205, walk: 0.4, rise: 0.96, dash: 3.2, cruise: 1.92, turn: 4.4 * DEG, crawler: true,
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 110, melee: 110 },
   actions: {
@@ -401,8 +401,8 @@ const bollard: MachineSpec = {
       id: "bollard.main", label: "連装砲", help: "重い実弾を2発。片方だけでもよろける", weapon: "shot", ammo: { max: 6, reload: 200, mode: "each" },
       start: 17, total: 38, move: "free", cancels: [CMD.sub, CMD.spShot, CMD.spMelee],
       spawns: [
-        { at: 17, from: [-5, 15, 6], shot: shot({ look: "bolt", dmg: 48, corr: 0.18, down: 1.1, radius: 1.2, speed: 5.9, home: 0.4 * DEG }) },
-        { at: 21, from: [5, 15, 6], shot: shot({ look: "bolt", dmg: 48, corr: 0.18, down: 1.1, radius: 1.2, speed: 5.9, home: 0.4 * DEG }) },
+        { at: 17, from: [-5, 15, 6], shot: shot({ look: "bolt", dmg: 42, corr: 0.18, down: 1.1, radius: 1.1, speed: 5.6, home: 0.36 * DEG }) },
+        { at: 21, from: [5, 15, 6], shot: shot({ look: "bolt", dmg: 42, corr: 0.18, down: 1.1, radius: 1.1, speed: 5.6, home: 0.36 * DEG }) },
       ],
     }],
     sub: [{
@@ -423,7 +423,7 @@ const bollard: MachineSpec = {
     chargeShot: {
       id: "bollard.cs", label: "係留照射", help: "太い照射。銃口がよく動く", weapon: "shot",
       start: 32, total: 104, move: "stop", slip: 0.84, cancels: [], turn: true,
-      spawns: [{ at: 32, from: [0, 15, 9], shot: shot({ look: "laser", kind: "laser", dmg: 19, corr: 0.05, down: 0.38, speed: 15, home: 0.1 * DEG, radius: 2.9, life: 54, every: 3, pierce: true }) }],
+      spawns: [{ at: 32, from: [0, 15, 9], shot: shot({ look: "laser", kind: "laser", dmg: 16, corr: 0.05, down: 0.38, speed: 15, home: 0.1 * DEG, radius: 2.9, life: 54, every: 3, pierce: true }) }],
     },
     super: {
       id: "bollard.super", label: "全砲開放", help: "覚醒中の一度きり。全門の一斉射", weapon: "shot",
@@ -446,18 +446,18 @@ const bollard: MachineSpec = {
 const kedge: MachineSpec = {
   id: "kedge", name: "KEDGE", kana: "ケッジ", cost: 1500, role: "支援・換装",
   creed: "小さな錨が、大きな船を動かす",
-  hp: 480, dashes: 6, lock: 160, walk: 0.47, rise: 1.02, dash: 3.12, cruise: 1.84, turn: 5.6 * DEG, crawler: false,
+  hp: 460, dashes: 6, lock: 160, walk: 0.47, rise: 1.02, dash: 3.12, cruise: 1.84, turn: 5.6 * DEG, crawler: false,
   modes: [{ name: "曳航", speed: 1.03, dashes: 6 }, { name: "投錨", speed: 0.92, dashes: 6 }],
   charge: { shot: 100, melee: 110 },
   actions: {
     main: [{
       id: "kedge.main.a", label: "連射銃", help: "3発でよろける連射。押し続けて撃つ", weapon: "shot", ammo: { max: 50, reload: 330, mode: "all" },
       start: 10, total: 26, move: "free", cancels: FROM_BEAM,
-      spawns: [0, 1, 2, 3].map((i) => ({ at: 10 + i * 4, from: [2.4, 11, 6] as [number, number, number], shot: shot({ look: "tracer" as Look, dmg: 17, corr: 0.06, down: 0.4, flinch: 0.34, speed: 6, home: 0.5 * DEG, radius: 0.8, life: 60 }) })),
+      spawns: [0, 1, 2, 3].map((i) => ({ at: 10 + i * 4, from: [2.4, 11, 6] as [number, number, number], shot: shot({ look: "tracer" as Look, dmg: 15, corr: 0.06, down: 0.4, flinch: 0.34, speed: 6, home: 0.5 * DEG, radius: 0.8, life: 60 }) })),
     }, {
       id: "kedge.main.b", label: "長砲", help: "射程いっぱいまで届く速い一発", weapon: "shot", ammo: { max: 4, reload: 260, mode: "each" },
       start: 18, total: 44, move: "stop", slip: 0.92, cancels: FROM_BEAM, turn: true,
-      spawns: [{ at: 18, from: [2.4, 11, 10], shot: shot({ look: "lance", dmg: 88, corr: 0.35, down: 2.5, speed: 12, home: 0.16 * DEG, radius: 0.9, life: 60, hit: "knock" }) }],
+      spawns: [{ at: 18, from: [2.4, 11, 10], shot: shot({ look: "lance", dmg: 75, corr: 0.35, down: 2.5, speed: 10.5, home: 0.16 * DEG, radius: 0.9, life: 60, hit: "knock" }) }],
     }],
     sub: [{
       id: "kedge.sub.a", label: "浮標機雷", help: "その場に漂わせる。踏ませて足を止める", weapon: "shot", ammo: { max: 2, reload: 420, mode: "all" },

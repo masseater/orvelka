@@ -2,7 +2,7 @@ import { CPU, SYSTEM } from "../tuning.ts";
 import { dashCost } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, type Pad } from "../sim/input.ts";
 import { lockState } from "../sim/shots.ts";
-import { segmentHit } from "../sim/stage.ts";
+import { groundAt, segmentHit } from "../sim/stage.ts";
 import { ST, type Fighter, type World, actionsOf, alive, allyOf, bySlot, isReacting, spec } from "../sim/state.ts";
 
 interface Seen {
@@ -304,8 +304,8 @@ export class Cpu {
       this.chargeFor++;
       const need = this.charge.slot === 6 ? spec(me).charge.shot : spec(me).charge.melee;
       if (this.chargeFor >= need + 2) {
-        const open = foe.st === ST.land || foe.busy > 14 || foe.st === ST.stagger;
-        if (open || this.charge.when === "far" || this.chargeFor > need + 45 || (d < 60 && this.charge.when === "near")) {
+        const open = foe.st === ST.land || foe.st === ST.fall || foe.busy > 14 || foe.st === ST.stagger;
+        if (open || this.charge.when === "far" || this.chargeFor > need + 45 + 120 * L.thrift || (d < 60 && this.charge.when === "near")) {
           this.charge = null;
           this.wait = 12;
           return packPad({ x: this.dir[0], y: this.dir[1], btn: 0 });
@@ -321,9 +321,10 @@ export class Cpu {
     const open = landing || foe.busy > 12 || foe.st === ST.stun || foe.st === ST.recoil;
     const key = `p${foe.slot}.${foe.st}.${Math.round(foe.x / 8)}.${Math.round(foe.z / 8)}`;
     const punish = open && this.roll(key, L.punish);
-    if (this.wait > 0 && !punish) return undefined;
-    if (!punish && this.r() > 0.05 + L.aggression * 0.09) return undefined;
-    if (this.wait > 26) return undefined;
+    const early = !punish && foe.st === ST.fall ? this.readLanding(w, me, foe, d) : false;
+    if (this.wait > 0 && !punish && !early) return undefined;
+    if (!punish && !early && this.r() > 0.03 + L.aggression * 0.05) return undefined;
+    if (this.wait > 26 && !early) return undefined;
 
     const hot = seen.shots.some((s) => s.target === me.slot && s.kind !== "mine" && Math.hypot(s.x + s.vx * L.delay - me.x, s.z + s.vz * L.delay - me.z) < 130 && (me.x - s.x) * s.vx + (me.z - s.z) * s.vz > 0) && this.r() < L.thrift;
     const meleeRange = spec(me).melee.n.rush * spec(me).melee.n.speed * 0.75 + 12;
@@ -353,7 +354,7 @@ export class Cpu {
     });
     if (spec(me).id === "kedge" && mate && alive(mate) && mate.st >= ST.stagger && mate.st <= ST.stun && me.ammo[4]! > 0 && this.r() < 0.2 * L.focus) return this.pad(BTN.spShot);
     const value = (q: Option): number => {
-      const def = list[q.slot] ?? list[q.slot + 1]!;
+      const def = list[me.mode === 1 && spec(me).id === "kedge" && (q.slot === 0 || q.slot === 2) ? q.slot + 1 : q.slot] ?? list[q.slot + 1]!;
       const stuck = def.move === "stop" && def.weapon === "shot" && (q.hold ?? 1) === 1;
       return q.weight * (punish ? (q.when.includes("punish") ? 2.4 : 1) : stuck ? 1 - 0.75 * L.thrift : 1);
     };
@@ -368,10 +369,27 @@ export class Cpu {
         this.chargeFor = 0;
         return this.pad();
       }
-      this.wait = Math.round((punish ? 16 : 46) + this.r() * 80 * (1.3 - L.aggression) + L.noise * 50);
+      this.wait = Math.round((punish || early ? 20 : 95) + this.r() * 80 * (1.3 - L.aggression) + L.noise * 50);
       return this.pad(q.btn);
     }
     return undefined;
+  }
+
+  private readLanding(w: World, me: Fighter, foe: Seen, d: number): boolean {
+    const L = CPU.levels[this.level]!;
+    const def = actionsOf(spec(me))[me.mode === 1 && spec(me).id === "kedge" ? 1 : 0]!;
+    const shot = def.spawns?.[0];
+    if (!shot || foe.vy >= 0) return false;
+    let y = foe.y - groundAt(w.stage, foe.x, foe.z, foe.y);
+    let v = foe.vy;
+    let t = -L.delay;
+    while (y > 0 && t < 70) {
+      v = Math.max(SYSTEM.move.terminal, v - SYSTEM.move.gravity);
+      y += v;
+      t++;
+    }
+    const slack = shot.at + d / shot.shot.speed - t;
+    return slack > 0 && slack < 21 && this.roll(`e${foe.slot}.${Math.round((w.frame + t) / 24)}`, L.punish * (1 - L.noise));
   }
 
   private move(w: World, me: Fighter, foe: Seen): number {
