@@ -332,12 +332,12 @@ export class Hud {
     const g = this.g;
     this.dim += ((this.crossed ? 0.45 : 1) - this.dim) * 0.2;
     g.globalAlpha = this.dim;
-    const x = vw / 2 + Math.min(262, vw * 0.2);
+    const x = vw / 2 - Math.min(262, vw * 0.2) - 15;
     const y0 = vh * 0.6;
     const h = vh * 0.28;
     const k = me.boost / SYSTEM.boostMax;
     const cost = dashCost(me) / SYSTEM.boostMax;
-    const lean = 26;
+    const lean = -26;
     const at = (t: number): [number, number] => [x + lean * (1 - (1 - t) ** 2), y0 + h * (1 - t)];
     const strip = (a: number, b: number, w: number, color: string): void => {
       g.beginPath();
@@ -372,14 +372,14 @@ export class Hud {
     g.globalAlpha = this.dim;
     const left = Math.floor(k / cost + 0.02);
     const [tx, ty] = at(Math.max(0.02, k));
-    if (empty) this.text("カラ", x + 34, y0 + h - 2, 28, ROSE);
+    if (empty) this.text("カラ", x - 10, y0 + h - 2, 28, ROSE, "right");
     else {
       g.lineWidth = 5;
       g.strokeStyle = alpha(INK, 0.75);
       g.font = "700 30px Orvelka";
-      g.textAlign = "left";
-      g.strokeText(String(left), tx + 28, ty + 8);
-      this.text(String(left), tx + 28, ty + 8, 30, color);
+      g.textAlign = "right";
+      g.strokeText(String(left), tx - 10, ty + 8);
+      this.text(String(left), tx - 10, ty + 8, 30, color, "right");
     }
     g.globalAlpha = 1;
   }
@@ -421,7 +421,7 @@ export class Hud {
       const p = spot(f, 9);
       return p.front && p.x > vw - 300 && p.x < vw + 40 && p.y > vh - 390;
     });
-    const bar = vw / 2 + Math.min(262, vw * 0.2) + 14;
+    const bar = vw / 2 - Math.min(262, vw * 0.2) - 14;
     this.crossed = w.fighters.some((f) => {
       if (f === me || !alive(f)) return false;
       const p = spot(f, 9);
@@ -447,7 +447,7 @@ export class Hud {
         g.font = "700 30px Orvelka";
         g.textAlign = "left";
         const mine = spot(me, 9);
-        const flip = (mine.x > m.x && mine.x - m.x < r * 2.4 + 60 && Math.abs(mine.y - m.y) < r * 1.8) || (m.x + r + 90 > bar - 20 && m.x < bar + 40 && m.y > vh * 0.48);
+        const flip = (mine.x > m.x && mine.x - m.x < r * 2.4 + 60 && Math.abs(mine.y - m.y) < r * 1.8);
         this.ring = { x: flip ? m.x - r - 16 : m.x + r + 16, y: m.y - r * 0.5, left: flip };
         const hx = flip ? m.x - r - 14 : m.x + r + 14;
         g.textAlign = flip ? "right" : "left";

@@ -40,6 +40,7 @@ export class BattleView {
       this.arena.scene.add(a.rig.mesh);
       const own = world.fighters.find((f) => f.slot === a.slot)!.team === mine;
       a.rig.uniforms.side.value.set(own ? 0xb3b39f : 0xf9628c);
+      a.rig.uniforms.ink.value = own ? 0 : world.stage.id === "saltpan" ? 1 : 0.55;
       const id = a.rig.model.id;
       if (!own && this.actors.some((q) => q.rig.model.id === id && world.fighters.find((f) => f.slot === q.slot)!.team === mine)) {
         const r = RIVAL[id]!;
@@ -99,7 +100,10 @@ export class BattleView {
       if (i === 0) this.effects.frame(w, this.actors, alpha, v.follow.camera.position);
       else this.effects.eye(alpha, v.follow.camera.position);
       const mark = bySlot(w, bySlot(w, v.slot)!.target);
-      this.arena.focus(a.at, mark && mark.st !== ST.dead ? this.actors.find((q) => q.slot === mark.slot)!.at : null);
+      const seen = mark && mark.st !== ST.dead ? this.actors.find((q) => q.slot === mark.slot)!.at : null;
+      for (const q of this.actors) q.rig.uniforms.peek.value.set(0, -900, 0);
+      if (seen) a.rig.uniforms.peek.value.set(seen.x, seen.y + 9, seen.z);
+      this.arena.focus(a.at, seen);
       this.arena.refreshShadow(i === 0);
       v.pipe.hurt.value = v.hurt;
       if (v.target) this.renderer.setCanvasTarget(v.target);

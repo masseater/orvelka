@@ -3,8 +3,8 @@ import { bell, bellows, bolts, disc, fingerRow, grille, hollow, hose, merge, pal
 import { type Poly, type V2, hull, keel, lathe, loft, slab, sym } from "./poly.ts";
 
 export const BOLLARD_PAINT: Palette = {
-  [MAT.main]: { color: 0xc98b22, rough: 0.52, metal: 0.02 },
-  [MAT.second]: { color: 0x4d4a46, rough: 0.55, metal: 0.1 },
+  [MAT.main]: { color: 0xc98b22, rough: 0.5, metal: 0.02 },
+  [MAT.second]: { color: 0x4d4a46, rough: 0.8, metal: 0.1 },
   [MAT.accent]: { color: 0xe6e0d0, rough: 0.55, metal: 0 },
   [MAT.frame]: { color: 0x3c3a39, rough: 0.5, metal: 0.55 },
   [MAT.steel]: { color: 0x97938c, rough: 0.34, metal: 0.9 },

@@ -3,8 +3,8 @@ import { bell, bellows, bolts, disc, fingerRow, hollow, hose, merge, palm, pisto
 import { type Poly, type V2, type V3, hull, keel, lathe, loft, slab, sym, tube } from "./poly.ts";
 
 export const HALYARD_PAINT: Palette = {
-  [MAT.main]: { color: 0xe2dac8, rough: 0.52, metal: 0 },
-  [MAT.second]: { color: 0xb9b2a3, rough: 0.56, metal: 0 },
+  [MAT.main]: { color: 0xe2dac8, rough: 0.44, metal: 0 },
+  [MAT.second]: { color: 0xb9b2a3, rough: 0.74, metal: 0 },
   [MAT.accent]: { color: 0xb9301d, rough: 0.46, metal: 0 },
   [MAT.frame]: { color: 0x2f2e35, rough: 0.5, metal: 0.55 },
   [MAT.steel]: { color: 0x8f8d8a, rough: 0.34, metal: 0.9 },
@@ -421,6 +421,13 @@ function sails(b: Builder): void {
     return p.move(off, 0, 0);
   };
   b.sides("sail", () => merge(rod([0, 0, 0.34], [0, 0, -0.34], 0.34, steel, 16), hull([{ y: -0.4, w: 0.42, d: 0.7, c: 0.1 }, { y: 0.4, w: 0.42, d: 0.6, c: 0.1 }], frame)), {}, false);
+  b.sides("sail", () => merge(
+    lathe([[0.3, -0.62], [0.56, -0.56], [0.6, -0.36], [0.6, 0.36], [0.56, 0.56], [0.3, 0.62]], 20, frame, "z"),
+    lathe([[0.2, -0.7], [0.32, -0.68], [0.32, 0.68], [0.2, 0.7]], 6, brass, "z"),
+    tube([[0.1, 0, 0], [0.75, 0.18, -0.18], [1.5, 0.1, -0.62]], 0.34, frame, 12),
+    piston([0.1, -0.62, -0.3], [1.55, -2.1, -0.85], 0.17),
+    piston([0.1, -0.5, 0.2], [1.75, -1.2, -0.5], 0.12),
+  ), { bevel: 0.02 }, false);
   const place = (p: Poly): Poly => p.scale(1, 1.03, 1.3).turn(0, -1.05, 0.2).move(1.25, 0.3, -0.5);
   b.sides("sail", () => place(merge(
     slat([[-0.55, 2.0], [0.25, 1.75], [0.72, 0.5], [0.95, -2.0], [-1.5, -1.7], [-1.25, 0.3]], 0, main, 2),

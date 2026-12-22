@@ -3,8 +3,8 @@ import { bell, bellows, bolts, disc, fingerRow, hollow, hose, merge, palm, pisto
 import { type Poly, type V2, type V3, hull, keel, lathe, loft, slab, sym } from "./poly.ts";
 
 export const CUTWATER_PAINT: Palette = {
-  [MAT.main]: { color: 0x74405f, rough: 0.48, metal: 0.05 },
-  [MAT.second]: { color: 0x4e443f, rough: 0.55, metal: 0.1 },
+  [MAT.main]: { color: 0x74405f, rough: 0.36, metal: 0.05 },
+  [MAT.second]: { color: 0x4e443f, rough: 0.78, metal: 0.1 },
   [MAT.accent]: { color: 0xc3954a, rough: 0.34, metal: 0.8 },
   [MAT.frame]: { color: 0x5a5048, rough: 0.5, metal: 0.45 },
   [MAT.steel]: { color: 0x9a9490, rough: 0.32, metal: 0.92 },
@@ -175,6 +175,7 @@ function face(b: Builder): void {
     p.seam([0, 0, -1.5], [0, 0.4, 1], 0.03);
     return p.turn(0, -0.22, 0).turn(0, 0, -0.1).move(0.72, 0.12, 0.05);
   }, { bevel: 0.025 });
+  b.sides("head", () => hull([{ y: -0.3, w: 0.42, d: 0.95, c: 0.12 }, { y: 0.34, w: 0.34, d: 0.75, z: -0.08, c: 0.1 }], second).turn(0, 0.1, 0.14).move(0.74, 0.32, 0.1), { bevel: 0.03 });
   b.sides("head", () => slab([[-0.7, -0.35], [0.1, -0.55], [0.62, -0.3], [0.4, 0.3], [-0.72, 0.4]], 0.16, main, { inset: 0.05 }).turn(0, 0.1, 0.14).move(0.6, 0, 0), { bevel: 0.025 });
   b.armor("head", slab([[1.3, 0.62], [0.7, 1.1], [-0.4, 1.34], [-1.5, 1.2], [-1.3, 0.8]], 0.2, second, { inset: 0.07 }), { bevel: 0.025 });
 }
@@ -214,10 +215,6 @@ function engines(b: Builder): void {
   stern.seam([0, 2.6, 0], [0, 1, 0], 0.07, mark);
   b.armor("chest", stern, { bevel: 0.05 });
   b.armor("chest", slab([[-1.9, 3.9], [-2.5, 4.7], [-3.7, 4.5], [-4.25, 3.4], [-4.25, 1.4], [-3.7, -0.4], [-3.2, -2.4], [-2.7, -2.6], [-2.6, -0.6], [-3.3, 1.2], [-3.5, 3.2]], 0.42, accent, { inset: 0.13, shoulder: 0.12 }), { bevel: 0.035 });
-  b.sides("chest", () => {
-    const p = slab([[-3.1, 2.7], [-2.6, 3.1], [-3.4, 4.0], [-4.5, 4.35], [-4.1, 3.3]], 0.2, accent, { inset: 0.06 });
-    return p.turn(0, 0.25, 0).move(2.1, 0.2, 1.1);
-  }, { bevel: 0.025 });
 }
 
 function arms(b: Builder): void {

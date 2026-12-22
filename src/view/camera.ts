@@ -12,6 +12,8 @@ const SHOULDER = 0.44;
 const BRAWL = 1.2;
 const HEAD = 0.56;
 const FEET = 0.83;
+const FLANK = 0.5;
+const OWN = 0.66;
 
 interface State {
   yaw: number;
@@ -42,6 +44,7 @@ export class Follow {
   private clock = 0;
   private push = new Vector3();
   private ready = false;
+  private marked = false;
   private v = new Vector3();
   private look = new Vector3();
   shake = 1;
@@ -55,6 +58,7 @@ export class Follow {
     let far = 0;
     let mid = [0, 0, 0];
     let side = 0;
+    this.marked = !!t;
     let foe = [Math.sin(c.yaw) * 60, 0, Math.cos(c.yaw) * 60];
     if (t) {
       const dx = t.x - f.x;
@@ -123,7 +127,7 @@ export class Follow {
     const m = (k: keyof State): number => a[k] + (b[k] - a[k]) * alpha;
     const near = m("near");
     const yaw = a.yaw + wrap(b.yaw - a.yaw) * alpha;
-    const orbit = yaw - Math.max(near * BRAWL, m("side") * SHOULDER);
+    const orbit = yaw + Math.max(near * BRAWL, m("side") * SHOULDER);
     const pitch = m("pitch");
     const reach = m("reach");
     const s = Math.sin(orbit);
@@ -169,6 +173,7 @@ export class Follow {
     this.look.set(at.x + ox + lx + s * Math.cos(pitch) * ahead, at.y + oy + 11.5 + Math.sin(pitch) * ahead, at.z + oz + lz + c * Math.cos(pitch) * ahead);
     this.frameTop(tx, ty, tz, half);
     this.frameFeet(at, m("fov"));
+    if (this.marked) this.frameSide(at, tx, tz, Math.atan(half * aspect));
     const t = this.trauma ** 1.6 * this.shake;
     const n = this.clock + alpha;
     cam.position.addScaledVector(this.push, this.shake);
@@ -193,6 +198,23 @@ export class Follow {
     if (top - gaze > room) this.look.y = p.y + Math.tan(top - room) * flat;
   }
 
+  private frameSide(at: Vector3, x: number, z: number, wide: number): void {
+    const p = this.camera.position;
+    const dx = this.look.x - p.x;
+    const dz = this.look.z - p.z;
+    const gaze = Math.atan2(dx, dz);
+    const foe = wrap(Math.atan2(x - p.x, z - p.z) - gaze);
+    const own = wrap(Math.atan2(at.x - p.x, at.z - p.z) - gaze);
+    const over = (v: number, room: number): number => v - clamp(v, -room, room);
+    const want = over(foe, wide * FLANK);
+    const turn = want - clamp(over(own - want, wide * OWN), -Math.abs(want), Math.abs(want)) * 0.5;
+    if (!turn) return;
+    const s = Math.sin(turn);
+    const c = Math.cos(turn);
+    this.look.x = p.x + dx * c + dz * s;
+    this.look.z = p.z + dz * c - dx * s;
+  }
+
   private frameFeet(at: Vector3, fov: number): void {
     const p = this.camera.position;
     const down = Math.atan2(p.y - at.y + 1, Math.hypot(at.x - p.x, at.z - p.z));
@@ -203,6 +225,6 @@ export class Follow {
   }
 
   get heading(): number {
-    return this.cur.yaw - Math.max(this.cur.near * BRAWL, this.cur.side * SHOULDER);
+    return this.cur.yaw + Math.max(this.cur.near * BRAWL, this.cur.side * SHOULDER);
   }
 }

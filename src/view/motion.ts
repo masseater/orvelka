@@ -224,9 +224,9 @@ export class Motion {
         const long = f.sd > 30 ? 1 : 0;
         const hold = f.sd * (long ? 0.7 : 0.55);
         const down = f.sf < hold ? 1 : 1 - ease((f.sf - hold) / Math.max(1, f.sd - hold));
-        const deep = mix(3.5, 4.8, clamp((f.sd - 18) / 22, 0, 1));
+        const deep = mix(4.4, 6, clamp((f.sd - 18) / 22, 0, 1));
         const late = f.sf < 4 ? 0.25 : 1;
-        put({ py: mix(-0.45, -deep, down), Lz: 1.7, Rz: -2.0, Lx: st + 0.6, Rx: st + 0.6, Rp: 0.6 * down, chestX: 0.56 * down * late * s.heavy + 0.02, waistX: 0.3 * s.heavy * down * late, headX: -0.62 * down * late });
+        put({ py: mix(-0.45, -deep, down), Lz: 1.7, Rz: -2.0, Lx: st + 0.6, Rx: st + 0.6, Rp: 0.6 * down, chestX: 0.58 * down * late * s.heavy + 0.02, waistX: 0.27 * s.heavy * down * late, headX: -0.62 * down * late });
         if (long) {
           put({ Lz: 2.4, Rz: -2.7, Rp: 1.05 * down, chestY: 0.3 * down, chestZ: 0.14 * down, lx: -0.75 * down, lz: 0.35, le: -0.25, lg: -0.2 });
           p.rx += 0.5 * down;
@@ -238,8 +238,10 @@ export class Motion {
           p.lx -= 0.3 * down;
           p.rz += 0.3 * down;
         }
-        p.sail = 0.25 * down;
-        p.sailUp = 0.45 * down;
+        const lag = f.sf < 5 ? 1 : 0;
+        p.sail = lag ? 0.75 : 0.1 * down;
+        p.sailUp = lag ? 0.9 : -0.5 * down;
+        p.sailBack = lag ? 0 : 0.35 * down;
         omega = f.sf < 7 ? 46 : 15;
         upper = f.sf < 10 ? 26 : 14;
         break;
@@ -270,7 +272,7 @@ export class Motion {
         const wob = Math.sin(f.sf * 0.42) * 0.1 * k;
         const z = this.blow;
         const q = k * z.k;
-        put({ py: f.grounded ? -1.7 * q - 0.4 : 0, pitch: 0.36 * q * z.ahead, roll: -0.3 * q * z.across, pz: 1.1 * q * z.ahead, px: 0.9 * q * z.across, Lz: 2.0 - 1.4 * q * z.ahead, Rz: -1.8 - 1.0 * q * z.ahead, Lx: st + 0.5 + q * z.across, Rx: st + 0.5 - q * z.across, Ly: f.grounded ? Math.max(0, -z.ahead) * 1.2 * q : 1, Ry: f.grounded ? 0 : 1.6, Rp: 0.3 * q, chestX: 0.5 * q * z.ahead + wob, waistX: 0.28 * q * z.ahead, chestY: -0.5 * q * z.across, chestZ: -0.4 * q * z.across + wob, headX: -0.55 * q * z.ahead, headY: 0.4 * q * z.across, rx: 0.9 * q * z.ahead - 0.1, rz: 0.55 + 0.6 * q, re: -0.35 - 0.4 * (1 - k), lx: 1.1 * q * z.ahead - 0.1, lz: 0.6 + 0.7 * q, le: -0.5 });
+        put({ py: f.grounded ? -1.7 * q - 0.4 : 0, pitch: 0.36 * q * z.ahead, roll: -0.3 * q * z.across, pz: 1.1 * q * z.ahead, px: 0.9 * q * z.across, Lz: 2.0 - 1.4 * q * z.ahead, Rz: -1.8 - 1.0 * q * z.ahead, Lx: st + 0.5 + q * z.across, Rx: st + 0.5 - q * z.across, Ly: f.grounded ? Math.max(0, -z.ahead) * 1.2 * q : 1, Ry: f.grounded ? 0 : 1.6, Rp: 0.3 * q, chestX: 0.5 * q * z.ahead + wob, waistX: 0.28 * q * z.ahead, chestY: -0.85 * q * z.across, waistY: -0.35 * q * z.across, chestZ: -0.55 * q * z.across + wob, headX: -0.55 * q * z.ahead, headY: 0.9 * q * z.across, rx: 0.9 * q * z.ahead - 0.1, rz: 0.55 + 0.6 * q, re: -0.35 - 0.4 * (1 - k), lx: 1.1 * q * z.ahead - 0.1, lz: 0.6 + 0.7 * q, le: -0.5 });
         p.sail = 0.5 * k;
         omega = f.sf < 6 ? 36 : 12;
         upper = omega;
@@ -635,7 +637,10 @@ export class Motion {
       p.Ry += legs.Ry;
     }
     p.headY = -(p.waistY + p.chestY) * 0.7;
-    p.sail = Math.max(p.sail, 0.35);
+    p.sail = -0.12;
+    p.sailL = 0;
+    p.sailUp = 0.1;
+    p.sailBack = 0.75;
     p.rg = 1;
   }
 

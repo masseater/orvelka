@@ -3,8 +3,8 @@ import { bell, bellows, bolts, disc, fingerRow, hollow, hose, merge, palm, pisto
 import { type Poly, type V2, type V3, hull, keel, lathe, loft, slab, sym, tube } from "./poly.ts";
 
 export const KEDGE_PAINT: Palette = {
-  [MAT.main]: { color: 0x3f8278, rough: 0.5, metal: 0.02 },
-  [MAT.second]: { color: 0xd2c5a2, rough: 0.56, metal: 0 },
+  [MAT.main]: { color: 0x3f8278, rough: 0.42, metal: 0.02 },
+  [MAT.second]: { color: 0xd2c5a2, rough: 0.76, metal: 0 },
   [MAT.accent]: { color: 0xd9593c, rough: 0.48, metal: 0 },
   [MAT.frame]: { color: 0x474440, rough: 0.5, metal: 0.5 },
   [MAT.steel]: { color: 0x9a958c, rough: 0.34, metal: 0.9 },
