@@ -52,7 +52,9 @@ if (sounding) {
   }, +to);
   writeFileSync(`${out}/sound.pcm`, Buffer.from(bytes, "base64"));
 } else {
-  await page.evaluate((n) => window.orvelka.drive(n, false), +from);
+  const warm = Math.min(+from, 60);
+  await page.evaluate((n) => window.orvelka.drive(n, false), +from - warm);
+  for (let f = 0; f < warm; f += +every) await page.evaluate((n) => window.orvelka.drive(n), +every);
   for (let f = +from; f < +to; f += +every) {
     await page.evaluate((n) => window.orvelka.drive(n), +every);
     await page.screenshot({ path: `${out}/${String(f / +every).padStart(5, "0")}.jpg`, type: "jpeg", quality: 90, timeout: 100000 });

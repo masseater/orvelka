@@ -404,7 +404,7 @@ function binds(d: DeviceId, from: number, at = 0): void {
       if (pad && !devices.pads()[d === "pad0" ? 0 : 1]) return;
       grabbing = a;
       sheet!.paint();
-      setTimeout(() => devices.grab(pad ? "pad" : "keys", d === "pad1" ? 1 : 0, (code) => {
+      const grab = (): void => devices.grab(pad ? "pad" : "keys", d === "pad1" ? 1 : 0, (code) => {
         const other = ACTIONS.find((x) => b[x] === code);
         if (other) b[other] = b[a];
         b[a] = code;
@@ -412,7 +412,9 @@ function binds(d: DeviceId, from: number, at = 0): void {
         store(save);
         menuHold = 14;
         binds(d, from, i);
-      }), 160);
+      });
+      if (pad) setTimeout(grab, 160);
+      else grab();
     } })), { label: "初めの配置に戻す", act: () => { Object.assign(b, defaultBindings()[d]); store(save); binds(d, from); } }],
   });
 }

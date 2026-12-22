@@ -86,7 +86,7 @@ const sextant: Blueprint = {
   id: "sextant", name: "SEXTANT", role: "2500 射撃・子機",
   idea: "六分儀。背の目盛り扇から星針が離れ、相手の横へ回り込んで撃つ。",
   shape: "頭上へ開く扇と、扇を横切る一本の指針。燕尾の裾。",
-  height: 19.2,
+  height: 20.4,
   swatches: [[0x8c5632, "装甲 マホガニー"], [0xe3d6bb, "装甲 象牙"], [0x2a86a6, "要所 瑠璃"], [0xb08a48, "縁 真鍮"]],
   masses: [
     ...figure({ ankle: 1.3, knee: 5.1, hip: 8.8, belt: 10, bust: 13.7, arm: 12.9, gap: 1.28, reach: 2.9, upper: 2.5, fore: 2.5, limb: 0.98, trunk: [3.3, 2.5], foot: 0.92, main: 0x8c5632, second: 0xe3d6bb, bone: 0x33323a }),
@@ -103,7 +103,7 @@ const harpoon: Blueprint = {
   id: "harpoon", name: "HARPOON", role: "2500 格闘・投槍",
   idea: "捕鯨の銛撃ち。手の槍は投げれば無くなり、綱でたぐって取り戻す。",
   shape: "背から立つ2本の予備の銛と、身長を超える槍。肩に巻いた綱。",
-  height: 17.2,
+  height: 17.4,
   swatches: [[0x6f1626, "装甲 牛血"], [0x3c3f45, "装甲 鉄灰"], [0xe9e2d0, "要所 鯨骨"], [0xc8b07a, "綱 麻"]],
   masses: [
     ...figure({ ankle: 1.3, knee: 4.9, hip: 8.4, belt: 9.7, bust: 13.7, arm: 12.6, gap: 1.5, reach: 3.3, upper: 2.5, fore: 2.65, limb: 1.15, trunk: [4.0, 3.0], foot: 1.05, main: 0x6f1626, second: 0x3c3f45, bone: 0x33323a }),
@@ -139,7 +139,7 @@ const foghorn: Blueprint = {
   id: "foghorn", name: "FOGHORN", role: "2000 射撃・面制圧",
   idea: "霧笛。右肩の大ラッパで音の輪を広げ、霧で味方を隠す。",
   shape: "頭より大きな口を開けたラッパが片側に載る。もう片方は小ラッパ2本。",
-  height: 18.4,
+  height: 17.6,
   swatches: [[0x8c979d, "装甲 霧灰"], [0x2f3a40, "装甲 鉄紺"], [0xe4b51e, "帯 警告黄"], [0x8c1f1f, "ラッパの内 赤"]],
   masses: [
     ...figure({ ankle: 1.3, knee: 4.8, hip: 7.9, belt: 9.1, bust: 12.9, arm: 11.8, gap: 1.48, reach: 3.1, upper: 2.35, fore: 2.4, limb: 1.12, trunk: [4.0, 2.9], foot: 1.05, main: 0x8c979d, second: 0x2f3a40, bone: 0x33323a }),
@@ -170,14 +170,15 @@ const limpet: Blueprint = {
 const semaphore: Blueprint = {
   id: "semaphore", name: "SEMAPHORE", role: "1500 支援・砲撃要請",
   idea: "手旗信号手。旗で砲撃を呼び、相方へ補給を送る。撃つより合図が仕事。",
-  shape: "両手の旗、つばのない水兵帽、裾の広がったズボン。細い棒の先に四角。",
+  shape: "両手の旗、つばのない水兵帽、裾の広がったすね。胸に信号灯。",
   height: 17,
-  swatches: [[0xe08f99, "装甲 桜貝"], [0xf0ece6, "装甲 白"], [0xd92b2b, "旗 赤"], [0xe8b92c, "旗 黄"]],
+  swatches: [[0x2b3a68, "装甲 水兵紺"], [0xf0ece6, "装甲 白"], [0xd92b2b, "旗 赤"], [0xe8b92c, "旗 黄"]],
   masses: [
-    ...figure({ ankle: 1.2, knee: 4.9, hip: 8.2, belt: 9.2, bust: 12.3, arm: 11.6, gap: 1.02, reach: 2.25, upper: 2.3, fore: 2.45, limb: 0.82, trunk: [2.6, 1.9], foot: 0.85, main: 0xe08f99, second: 0xf0ece6, bone: 0x33323a }),
-    one(block([[12.5, 0.9, 1.1, 0.1], [13.4, 1.4, 1.5, 0.1], [14.2, 1.2, 1.3, 0]]), 0xe08f99),
+    ...figure({ ankle: 1.2, knee: 4.9, hip: 8.2, belt: 9.2, bust: 12.3, arm: 11.6, gap: 1.1, reach: 2.75, upper: 2.3, fore: 2.45, limb: 0.94, trunk: [3.4, 2.5], foot: 0.85, main: 0x2b3a68, second: 0xf0ece6, bone: 0x33323a }),
+    one(block([[12.5, 0.9, 1.1, 0.1], [13.4, 1.4, 1.5, 0.1], [14.2, 1.2, 1.3, 0]]), 0x2b3a68),
+    one(cone([[1.0, 0], [1.0, 0.4], [0.7, 0.5]], "z", [0, 11, 1.2]), 0xf0ece6),
     one(cone([[1.1, 0], [1.7, 0.3], [1.6, 0.7], [0.05, 0.9]], "y", [0, 14.1, 0]), 0xf0ece6),
-    two(block([[1.2, 2.2, 2.6], [4.4, 1.1, 1.3]], 1.1), 0xe08f99),
+    two(block([[1.2, 2.2, 2.6], [4.4, 1.1, 1.3]], 1.1), 0x2b3a68),
     two(tube([[2.6, 6.6, 0], [4.6, 13.4, 0]], 0.14, 0, 8), 0x33323a),
     two(slab([[3.7, 10.4], [4.6, 13.4], [7.4, 12.6], [6.5, 9.6]], 0.12, 0, { axis: "z", inset: 0.02 }), 0xd92b2b),
   ],

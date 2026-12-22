@@ -252,7 +252,6 @@ const scenes = {
     await t.choose("キーボード 左");
     await t.pick("射撃 A");
     await t.press("Enter");
-    await t.page.waitForTimeout(260);
     await t.press("KeyG");
     await t.drive(20);
     const v = await t.page.evaluate(() => window.orvelka.save.bindings.keysA.shot);
