@@ -31,6 +31,7 @@ let match: Match | null = null;
 let course: { id: string; leg: number } | null = null;
 let form = { me: 0, meBurst: 0, mate: 1, mateBurst: 1, foeA: 1, foeB: 0, foeABurst: 0, foeBBurst: 1, stage: 0, level: 2, splice: 1, two: 0, devA: 0, devB: 1 };
 form = { ...form, ...(save.last as Partial<typeof form>) };
+for (const k of Object.keys(form) as (keyof typeof form)[]) if (q.has(k)) form[k] = Number(q.get(k));
 for (const k of ["me", "mate", "foeA", "foeB"] as const) if (!ROSTER.includes(form[k])) form[k] = ROSTER[0]!;
 
 const renderer = await createRenderer(false, q.has("gl"));
@@ -170,7 +171,7 @@ function launch(kind: Kind, courseId?: string): void {
     return;
   }
   const slots = kind === "tag" ? [me, mate, slot(form.foeA, 0), slot(form.foeB, 1)] : [me, null, slot(form.foeA, 1), null];
-  void start({ setup: { stage: form.stage, seed, slots, training: kind === "training" }, humans: [{ slot: 0, devices: solo }], levels: [2, Math.max(2, form.level), form.level, form.level], mode: kind === "training" ? "training" : "battle" });
+  void start({ setup: { stage: form.stage, seed, slots, training: kind === "training" }, humans: q.has("cpu") ? [] : [{ slot: 0, devices: solo }], levels: [q.has("cpu") ? form.level : 2, Math.max(2, form.level), form.level, form.level], mode: kind === "training" ? "training" : "battle" });
 }
 
 const loaded = new Set<number>();

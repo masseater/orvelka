@@ -119,7 +119,7 @@ export class Motion {
       case ST.dash: {
         const burst = clamp(1 - f.sf / 14, 0, 1);
         const gait = s.hover && f.grounded;
-        const lean = gait ? 0.3 : 0.62 + burst * 0.24;
+        const lean = gait ? 0.3 : 0.98 + burst * 0.22;
         air({
           pitch: lean, yaw: 0, Lz: -1.6 - burst, Rz: -2.9 - burst, Ly: 1.2, Ry: 2.4, Lp: 1.0, Rp: 1.2, waistX: -0.1, chestX: -0.16, headX: -lean * 0.75,
         });
@@ -289,8 +289,8 @@ export class Motion {
       const stage = spec(f).melee[f.mk].stages[f.mStage]!;
       this.swing(p, put, sw, f.mPhase === 0 ? -1 : f.af, stage.start, stage.active, stage.total, f.grounded === 1);
       if (f.mPhase === 0) {
-        p.pitch = 0.5;
-        p.headX = -0.4;
+        p.pitch = 0.78;
+        p.headX = -0.6;
         put({ Lz: -1.4, Rz: -2.6, Ly: 0.9, Ry: 1.9, Lp: 0.9, Rp: 1.1, py: 0 });
         p.heat = 1;
         p.sailBack = 0.5;

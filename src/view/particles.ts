@@ -158,7 +158,7 @@ export class Sprites {
   }
 
   write(alpha: number, eye: Vector3): void {
-    if (this.mesh.renderOrder === 5) for (const s of this.list) s.nx === s.nx && ((s as unknown as { d: number }).d = (s.x - eye.x) ** 2 + (s.y - eye.y) ** 2 + (s.z - eye.z) ** 2);
+    if (this.mesh.renderOrder === 5) for (const s of this.list) (s as unknown as { d: number }).d = (s.x - eye.x) ** 2 + (s.y - eye.y) ** 2 + (s.z - eye.z) ** 2;
     const list = this.mesh.renderOrder === 5 ? this.list.slice().sort((a, b) => (b as unknown as { d: number }).d - (a as unknown as { d: number }).d) : this.list;
     const [a, b, c, d] = this.data as [Float32Array, Float32Array, Float32Array, Float32Array];
     list.forEach((s, i) => {
@@ -168,7 +168,7 @@ export class Sprites {
       const fade = s.type === SPRITE.smoke ? Math.min(1, (1 - t) * 1.6) : s.type === SPRITE.flake ? Math.min(1, (1 - t) * 5) : 1 - t * t;
       const near = Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z);
       a[j] = s.x - s.vx * back; a[j + 1] = s.y - s.vy * back; a[j + 2] = s.z - s.vz * back; a[j + 3] = Math.max(0.01, s.size);
-      b[j] = s.r; b[j + 1] = s.g; b[j + 2] = s.b; b[j + 3] = s.a * fade * Math.min(1, Math.max(0, (near - 14) / 26));
+      b[j] = s.r; b[j + 1] = s.g; b[j + 2] = s.b; b[j + 3] = s.a * fade * Math.min(1, Math.max(0, (near - 14 - s.size * 0.9) / 26));
       c[j] = s.type; c[j + 1] = s.rot; c[j + 2] = t; c[j + 3] = s.seed;
       const st = s.type === SPRITE.streak;
       d[j] = st ? s.vx * s.stretch : s.nx; d[j + 1] = st ? s.vy * s.stretch : s.ny; d[j + 2] = st ? s.vz * s.stretch : s.nz; d[j + 3] = s.floor;

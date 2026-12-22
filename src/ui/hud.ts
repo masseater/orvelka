@@ -70,10 +70,8 @@ export class Hud {
   private shownHp = 0;
   private hpGhost = 0;
   private hurt = 0;
-  private boostFlash = 0;
   private lockAge = 0;
   private lastTarget = -1;
-  private cutAge = 99;
   private frames = 0;
   private gaugeGhost: [number, number] = [6000, 6000];
   threats: Threat[] = [];
@@ -92,10 +90,8 @@ export class Hud {
     const me = bySlot(w, this.slot)!;
     this.frames++;
     this.combo.age++;
-    this.cutAge++;
     this.lockAge++;
     this.hurt *= 0.88;
-    this.boostFlash *= 0.9;
     if (me.target !== this.lastTarget) {
       this.lastTarget = me.target;
       this.lockAge = 0;
@@ -113,8 +109,6 @@ export class Hud {
         this.combo.age = 0;
       }
       if (e.t === "hit" && e.a === this.slot) this.hurt = 1;
-      if (e.t === "empty" && e.a === this.slot) this.boostFlash = 1;
-      if (e.t === "cut" && e.a === this.slot) this.cutAge = 0;
       if (e.t === "kill") {
         const v = bySlot(w, e.a)!;
         if (v.team !== me.team) this.notice("ゲキハ", `${spec(v).name}  -${e.v}`, SIDE[me.team]!, 110);

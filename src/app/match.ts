@@ -133,13 +133,13 @@ export class Match {
     stepWorld(this.world, words);
     this.steps++;
     this.training?.after(this.world);
+    if (this.world.over === 150 && !this.ended) this.finish();
     if (!show) return;
     this.view.tick();
     for (const h of this.huds) h.tick(this.world);
     const many = this.huds.length > 1;
     const ears: Ear[] = this.huds.map((h, i) => ({ slot: h.slot, heading: this.view.viewers[i]!.follow.heading, bias: many ? (i ? 0.55 : -0.55) : 0 }));
     this.sound.battle(this.world, ears, this.huds.map((h) => (this.save.settings.alerts ? h.threats : [])), this.view.actors.map((a) => ({ slot: a.slot, heat: a.motion.cur.heat, x: a.to.x, y: a.to.y, z: a.to.z })));
-    if (this.world.over === 150 && !this.ended) this.finish();
   }
 
   private finish(): void {
