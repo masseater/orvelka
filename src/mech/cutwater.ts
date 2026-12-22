@@ -3,10 +3,10 @@ import { bell, bellows, bolts, disc, fingerRow, hollow, hose, merge, palm, pisto
 import { type Poly, type V2, type V3, hull, keel, lathe, loft, slab, sym } from "./poly.ts";
 
 export const CUTWATER_PAINT: Palette = {
-  [MAT.main]: { color: 0x4c2f47, rough: 0.42, metal: 0.05 },
-  [MAT.second]: { color: 0x2c2a30, rough: 0.5, metal: 0.15 },
+  [MAT.main]: { color: 0x5e354f, rough: 0.48, metal: 0.05 },
+  [MAT.second]: { color: 0x4e443f, rough: 0.55, metal: 0.1 },
   [MAT.accent]: { color: 0xc3954a, rough: 0.34, metal: 0.8 },
-  [MAT.frame]: { color: 0x39363a, rough: 0.48, metal: 0.6 },
+  [MAT.frame]: { color: 0x5a5048, rough: 0.5, metal: 0.45 },
   [MAT.steel]: { color: 0x9a9490, rough: 0.32, metal: 0.92 },
   [MAT.rubber]: { color: 0x1a181a, rough: 0.84, metal: 0 },
   [MAT.eye]: { color: 0xff6a3a, rough: 0.2, metal: 0, glow: 1 },
@@ -198,9 +198,25 @@ function engines(b: Builder): void {
   b.sides("chest", () => bell(0.58, 1.05, frame, 24).turn(0.28, 0, 0.0).move(1.3, -0.15, -2.2), {}, false);
   b.nozzle("chest", [1.3, -1.1, -2.5], [0, -0.96, -0.28], 0.55, "back");
   b.nozzle("chest", [-1.3, -1.1, -2.5], [0, -0.96, -0.28], 0.55, "back");
+  const stern = loft([
+    sym(-0.9, [[0, -2.9], [0.3, -2.86], [0.42, -2.5], [0, -2.4]]),
+    sym(0.2, [[0, -3.45], [0.62, -3.32], [0.86, -2.6], [0, -2.4]]),
+    sym(1.6, [[0, -3.86], [1.1, -3.62], [1.5, -2.7], [0, -2.4]]),
+    sym(2.9, [[0, -3.9], [1.5, -3.6], [2.0, -2.6], [0, -2.3]]),
+    sym(3.7, [[0, -3.6], [1.62, -3.3], [2.16, -2.3], [0, -2.0]]),
+    sym(4.0, [[0, -3.2], [1.3, -3.0], [1.7, -2.3], [0, -2.1]]),
+  ], main);
+  for (const i of [0, 5]) {
+    stern.panel(stern.cell(2, i), 0.2, 0.07, 0.06, second);
+    stern.panel(stern.cell(1, i), 0.16, 0.06, 0.06);
+  }
+  stern.seam([0, 3.1, 0], [0, 1, 0], 0.2, accent);
+  stern.seam([0, 2.6, 0], [0, 1, 0], 0.07, mark);
+  b.armor("chest", stern, { bevel: 0.05 });
+  b.armor("chest", slab([[-1.9, 3.9], [-2.5, 4.7], [-3.7, 4.5], [-4.25, 3.4], [-4.25, 1.4], [-3.7, -0.4], [-3.2, -2.4], [-2.7, -2.6], [-2.6, -0.6], [-3.3, 1.2], [-3.5, 3.2]], 0.42, accent, { inset: 0.13, shoulder: 0.12 }), { bevel: 0.035 });
   b.sides("chest", () => {
     const p = slab([[-3.1, 2.7], [-2.6, 3.1], [-3.4, 4.0], [-4.5, 4.35], [-4.1, 3.3]], 0.2, accent, { inset: 0.06 });
-    return p.turn(0, 0.25, 0).move(0.75, -0.3, 0.55);
+    return p.turn(0, 0.25, 0).move(2.1, 0.2, 1.1);
   }, { bevel: 0.025 });
 }
 
@@ -243,7 +259,6 @@ function arms(b: Builder): void {
     ], main);
     p.panel(p.cell(1, 7), 0.15);
     p.panel(p.cell(1, 2), 0.15);
-    for (const i of [0, 9]) p.panel(p.cell(1, i), 0.12);
     for (const i of [4, 5]) p.vent(p.cell(1, i), [0, 1, 0], 4, 0.12, trim, deep);
     p.seam([0, -2.02, 0], [0, 1, 0], 0.13, accent);
     p.seam([0, -0.95, 0], [0, 1, 0.15]);
@@ -299,8 +314,7 @@ function legs(b: Builder): void {
       { y: -0.5, w: 1.75, d: 1.9, x: 0.08, z: 0.1, c: 0.4, k: 0.12, tilt: 0.14 },
     ], main);
     p.panel(p.cell(1, 7), 0.17);
-    for (const i of [0, 9]) p.panel(p.cell(1, i), 0.12);
-    for (const i of [4, 5]) p.panel(p.cell(1, i), 0.12, 0.05, 0.03, second);
+    for (const i of [4, 5]) p.panel(p.cell(1, i), 0.12, 0.05, 0.05, second);
     p.seam([0, -2.2, 0], [0, 1, 0.1], 0.12, accent, (n) => n[2] > -0.7);
     p.seam([0, -0.9, 0], [0, 1, 0.2]);
     return hollow(p, 0.15, 0.24);
@@ -327,12 +341,7 @@ function legs(b: Builder): void {
       { y: -0.3, w: 1.5, d: 1.7, x: 0.06, z: -0.3, c: 0.38, cb: 0.44, k: 0.08, tilt: 0.2 },
     ], main);
     p.panel(p.cell(2, 7), 0.17, 0.06);
-    p.panel(p.cell(3, 7), 0.12);
     p.panel(p.cell(2, 2), 0.17, 0.06);
-    for (const i of [0, 9]) {
-      p.panel(p.cell(2, i), 0.12);
-      p.panel(p.cell(1, i), 0.12);
-    }
     for (const i of [4, 5]) p.vent(p.cell(2, i), [0, 1, 0], 4, 0.14, trim, deep);
     for (let i = 0; i < 10; i++) p.cell(0, i).mat = second;
     p.seam([0, -2.62, 0], [0, 1, 0.24], 0.13, accent, (n) => n[2] > -0.7);
@@ -397,8 +406,7 @@ export function keelSword(): Poly[] {
     ...[-2.2, -1.6, -1.0, -0.4, 0.2].map((z) => lathe([[0.25, z - 0.08], [0.29, z - 0.04], [0.29, z + 0.04], [0.25, z + 0.08]], 16, brass, "z")),
   );
   const pommel = slab([[-3.5, -0.2], [-2.6, -0.42], [-2.4, 0], [-2.6, 0.42], [-3.3, 0.3]], 0.5, accent, { inset: 0.14 });
-  const ring = merge(...[3.1, 4.9, 6.7].map((z) => lathe([[0.2, -0.3], [0.26, -0.28], [0.26, 0.28], [0.2, 0.3]], 18, steel, "x").move(0, 0.05, z)));
-  return [body, lip, spine, guard, grip, pommel, ring];
+  return [body, lip, spine, guard, grip, pommel];
 }
 
 function sword(b: Builder): void {
