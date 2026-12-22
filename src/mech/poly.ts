@@ -1,0 +1,585 @@
+import { Matrix4, Shape, ShapeUtils, Vector2, Vector3 } from "three/webgpu";
+
+export type V2 = readonly [number, number];
+export type V3 = readonly [number, number, number];
+
+export interface Face {
+  v: number[];
+  mat: number;
+  cav: number;
+  rnd: number;
+  tag: string;
+  soft?: boolean;
+}
+
+const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
+const norm = (a: V3): V3 => {
+  const l = len(a);
+  return l > 1e-12 ? mul(a, 1 / l) : [0, 1, 0];
+};
+const mixv = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+let seed = 7;
+export const reseed = (n: number): void => {
+  seed = n;
+};
+const rnd = (): number => {
+  seed = (Math.imul(seed, 1664525) + 1013904223) | 0;
+  return (seed >>> 0) / 4294967296;
+};
+
+export class Poly {
+  pos: V3[] = [];
+  faces: Face[] = [];
+
+  vert(p: V3): number {
+    this.pos.push(p);
+    return this.pos.length - 1;
+  }
+
+  face(v: number[], mat: number, tag = "", cav = 0): number {
+    this.faces.push({ v, mat, cav, rnd: rnd(), tag });
+    return this.faces.length - 1;
+  }
+
+  normal(f: Face): V3 {
+    let n: V3 = [0, 0, 0];
+    const p0 = this.pos[f.v[0]!]!;
+    for (let i = 1; i + 1 < f.v.length; i++) n = add(n, cross(sub(this.pos[f.v[i]!]!, p0), sub(this.pos[f.v[i + 1]!]!, p0)));
+    return norm(n);
+  }
+
+  center(f: Face): V3 {
+    let c: V3 = [0, 0, 0];
+    for (const i of f.v) c = add(c, this.pos[i]!);
+    return mul(c, 1 / f.v.length);
+  }
+
+  pick(dir: V3, tag?: string): Face {
+    const d = norm(dir);
+    let best = this.faces[0]!;
+    let score = -9;
+    for (const f of this.faces) {
+      if (tag !== undefined && f.tag !== tag) continue;
+      const s = dot(this.normal(f), d) + dot(this.center(f), d) * 1e-4;
+      if (s > score) {
+        score = s;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  pickAll(dir: V3, min = 0.8): Face[] {
+    const d = norm(dir);
+    return this.faces.filter((f) => dot(this.normal(f), d) >= min);
+  }
+
+  near(p: V3): Face {
+    let best = this.faces[0]!;
+    let score = 1e9;
+    for (const f of this.faces) {
+      const s = len(sub(this.center(f), p));
+      if (s < score) {
+        score = s;
+        best = f;
+      }
+    }
+    return best;
+  }
+
+  inset(f: Face, amount: number, push = 0): Face {
+    const n = this.normal(f);
+    const c = f.v.length;
+    const src = f.v.map((i) => this.pos[i]!);
+    const inner: number[] = [];
+    for (let i = 0; i < c; i++) {
+      const p = src[i]!;
+      const a = norm(sub(p, src[(i + c - 1) % c]!));
+      const b = norm(sub(src[(i + 1) % c]!, p));
+      const ia = cross(n, a);
+      const ib = cross(n, b);
+      const k = 1 + dot(ia, ib);
+      const u = k > 0.15 ? mul(add(ia, ib), amount / k) : mul(ia, amount);
+      inner.push(this.vert(add(add(p, u), mul(n, push))));
+    }
+    const outer = f.v.slice();
+    for (let i = 0; i < c; i++) {
+      const j = (i + 1) % c;
+      this.face([outer[i]!, outer[j]!, inner[j]!, inner[i]!], f.mat, "side", push < 0 ? 0.6 : 0);
+    }
+    f.v = inner;
+    return f;
+  }
+
+  extrude(f: Face, h: number, scale = 0): Face {
+    return this.inset(f, scale, h);
+  }
+
+  panel(f: Face, margin: number, depth = 0.07, gap = 0.07, mat?: number): Face {
+    const base = f.mat;
+    this.inset(f, margin);
+    const rim = this.faces.length;
+    this.inset(f, 0.004, -depth);
+    this.inset(f, gap);
+    this.inset(f, 0.004, depth);
+    for (let i = rim; i < this.faces.length; i++) {
+      const g = this.faces[i]!;
+      g.cav = 1;
+      g.mat = base;
+    }
+    if (mat !== undefined) f.mat = mat;
+    f.tag = "panel";
+    f.cav = 0;
+    f.rnd = rnd();
+    return f;
+  }
+
+  recess(f: Face, margin: number, depth: number, mat?: number): Face {
+    this.inset(f, margin);
+    this.inset(f, depth * 0.12, -depth);
+    f.cav = 0.55;
+    if (mat !== undefined) f.mat = mat;
+    f.tag = "recess";
+    return f;
+  }
+
+  plateau(f: Face, margin: number, height: number, slope = 0.5, mat?: number): Face {
+    this.inset(f, margin);
+    this.inset(f, height * slope, height);
+    if (mat !== undefined) f.mat = mat;
+    return f;
+  }
+
+  private insertOnEdge(a: number, b: number, at: number, skip: Face): void {
+    for (const g of this.faces) {
+      if (g === skip) continue;
+      for (let i = 0; i < g.v.length; i++) {
+        const p = g.v[i]!;
+        const q = g.v[(i + 1) % g.v.length]!;
+        if ((p === a && q === b) || (p === b && q === a)) {
+          g.v.splice(i + 1, 0, at);
+          return;
+        }
+      }
+    }
+  }
+
+  cut(f: Face, point: V3, planeNormal: V3): Face[] {
+    const d = norm(planeNormal);
+    const side = f.v.map((i) => dot(sub(this.pos[i]!, point), d));
+    const loop: { id: number; s: number }[] = [];
+    const c = f.v.length;
+    const cuts: number[] = [];
+    for (let i = 0; i < c; i++) {
+      const j = (i + 1) % c;
+      loop.push({ id: f.v[i]!, s: Math.abs(side[i]!) < 1e-6 ? 0 : side[i]! });
+      if (side[i]! * side[j]! < -1e-10) {
+        const t = side[i]! / (side[i]! - side[j]!);
+        const m = this.vert(mixv(this.pos[f.v[i]!]!, this.pos[f.v[j]!]!, t));
+        this.insertOnEdge(f.v[i]!, f.v[j]!, m, f);
+        loop.push({ id: m, s: 0 });
+        cuts.push(m);
+      }
+    }
+    if (cuts.length !== 2) return [f];
+    const pos = loop.filter((p) => p.s >= 0).map((p) => p.id);
+    const neg = loop.filter((p) => p.s <= 0).map((p) => p.id);
+    f.v = pos;
+    const g: Face = { v: neg, mat: f.mat, cav: f.cav, rnd: rnd(), tag: f.tag };
+    this.faces.push(g);
+    return [f, g];
+  }
+
+  strips(f: Face, dir: V3, n: number): Face[] {
+    const d = norm(dir);
+    const ds = f.v.map((i) => dot(this.pos[i]!, d));
+    const lo = Math.min(...ds);
+    const hi = Math.max(...ds);
+    const out: Face[] = [];
+    let rest = f;
+    for (let i = 1; i < n; i++) {
+      const r = this.cut(rest, mul(d, lo + ((hi - lo) * i) / n), d);
+      if (r.length < 2) break;
+      out.push(r[1]!);
+      rest = r[0]!;
+    }
+    out.push(rest);
+    return out;
+  }
+
+  vent(f: Face, dir: V3, n: number, depth: number, matSlat: number, matDark: number): void {
+    this.recess(f, 0.06, depth, matDark);
+    for (const s of this.strips(f, dir, n)) {
+      this.inset(s, 0.035);
+      this.inset(s, 0.03, depth * 0.62);
+      s.mat = matSlat;
+      s.cav = 0.2;
+    }
+  }
+
+  move(x: number, y: number, z: number): this {
+    this.pos = this.pos.map((p) => [p[0] + x, p[1] + y, p[2] + z]);
+    return this;
+  }
+
+  scale(x: number, y = x, z = x): this {
+    this.pos = this.pos.map((p) => [p[0] * x, p[1] * y, p[2] * z]);
+    if (x * y * z < 0) for (const f of this.faces) f.v.reverse();
+    return this;
+  }
+
+  turn(x: number, y = 0, z = 0): this {
+    const m = new Matrix4().makeRotationZ(z).multiply(new Matrix4().makeRotationY(y)).multiply(new Matrix4().makeRotationX(x));
+    const v = new Vector3();
+    this.pos = this.pos.map((p) => {
+      v.set(p[0], p[1], p[2]).applyMatrix4(m);
+      return [v.x, v.y, v.z];
+    });
+    return this;
+  }
+
+  clone(): Poly {
+    const p = new Poly();
+    p.pos = this.pos.slice();
+    p.faces = this.faces.map((f) => ({ ...f, v: f.v.slice() }));
+    return p;
+  }
+
+  mirror(): Poly {
+    return this.clone().scale(-1, 1, 1);
+  }
+
+  paint(mat: number, filter: (n: V3, f: Face) => boolean): this {
+    for (const f of this.faces) if (filter(this.normal(f), f)) f.mat = mat;
+    return this;
+  }
+}
+
+export function loft(rings: V3[][], mat: number, caps: [boolean, boolean] = [true, true]): Poly {
+  const p = new Poly();
+  const n = rings[0]!.length;
+  const ids = rings.map((r) => r.map((v) => p.vert(v)));
+  for (let k = 0; k + 1 < rings.length; k++) {
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      p.face([ids[k]![i]!, ids[k]![j]!, ids[k + 1]![j]!, ids[k + 1]![i]!], mat, `r${k}`);
+    }
+  }
+  if (caps[0]) p.face(ids[0]!.slice().reverse(), mat, "cap0");
+  if (caps[1]) p.face(ids[ids.length - 1]!.slice(), mat, "cap1");
+  let volume = 0;
+  for (const f of p.faces) volume += dot(p.normal(f), p.center(f)) * area(p, f);
+  if (volume < 0) for (const f of p.faces) f.v.reverse();
+  return p;
+}
+
+function area(p: Poly, f: Face): number {
+  let a: V3 = [0, 0, 0];
+  const o = p.pos[f.v[0]!]!;
+  for (let i = 1; i + 1 < f.v.length; i++) a = add(a, cross(sub(p.pos[f.v[i]!]!, o), sub(p.pos[f.v[i + 1]!]!, o)));
+  return len(a) / 2;
+}
+
+export interface Ring {
+  y: number;
+  w: number;
+  d: number;
+  x?: number;
+  z?: number;
+  c?: number | [number, number, number, number];
+  tilt?: number;
+  front?: number;
+}
+
+export function octagon(r: Ring): V3[] {
+  const c = r.c ?? 0.25;
+  const [fr, fl, bl, br] = typeof c === "number" ? [c, c, c, c] : c;
+  const w = r.w / 2;
+  const d = r.d / 2;
+  const x = r.x ?? 0;
+  const z = r.z ?? 0;
+  const fw = w * (r.front ?? 1);
+  const at = (px: number, pz: number): V3 => [x + px, r.y + (r.tilt ?? 0) * pz, z + pz];
+  return [
+    at(fw - fr, d), at(-fw + fl, d), at(-w, d - fl), at(-w, -d + bl), at(-w + bl, -d), at(w - br, -d), at(w, -d + br), at(w, d - fr),
+  ];
+}
+
+export const hull = (rings: Ring[], mat: number): Poly => loft(rings.map(octagon), mat);
+
+export function offset2(poly: readonly V2[], amount: number): V2[] {
+  let a = 0;
+  poly.forEach((p, i) => {
+    const q = poly[(i + 1) % poly.length]!;
+    a += p[0] * q[1] - q[0] * p[1];
+  });
+  const s = a > 0 ? 1 : -1;
+  return poly.map((p, i) => {
+    const o = poly[(i + poly.length - 1) % poly.length]!;
+    const q = poly[(i + 1) % poly.length]!;
+    const la = Math.hypot(p[0] - o[0], p[1] - o[1]) || 1;
+    const lb = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const ax = (-(p[1] - o[1]) / la) * s;
+    const ay = ((p[0] - o[0]) / la) * s;
+    const bx = (-(q[1] - p[1]) / lb) * s;
+    const by = ((q[0] - p[0]) / lb) * s;
+    const k = Math.max(0.35, 1 + ax * bx + ay * by);
+    return [p[0] + ((ax + bx) * amount) / k, p[1] + ((ay + by) * amount) / k];
+  });
+}
+
+export interface SlabOptions {
+  inset?: number;
+  shoulder?: number;
+  back?: number;
+  backShoulder?: number;
+  axis?: "x" | "y" | "z";
+}
+
+export function slab(profile: readonly V2[], thick: number, mat: number, o: SlabOptions = {}): Poly {
+  const inset = o.inset ?? thick * 0.3;
+  const sh = o.shoulder ?? thick * 0.3;
+  const back = o.back ?? inset;
+  const bs = o.backShoulder ?? sh;
+  const h = thick / 2;
+  const axis = o.axis ?? "x";
+  const place = (p: V2, k: number): V3 => (axis === "x" ? [k, p[1], p[0]] : axis === "z" ? [p[0], p[1], k] : [p[0], k, p[1]]);
+  const layers: [readonly V2[], number][] = [];
+  if (back > 0) layers.push([offset2(profile, back), -h]);
+  layers.push([profile, back > 0 ? -h + bs : -h]);
+  layers.push([profile, inset > 0 ? h - sh : h]);
+  if (inset > 0) layers.push([offset2(profile, inset), h]);
+  return loft(layers.map(([p, k]) => p.map((q) => place(q, k))), mat);
+}
+
+export function lathe(profile: readonly V2[], n: number, mat: number, axis: "x" | "y" | "z" = "y", caps: [boolean, boolean] = [true, true]): Poly {
+  const rings = profile.map(([r, h]) =>
+    Array.from({ length: n }, (_, i): V3 => {
+      const a = (i / n) * Math.PI * 2;
+      const u = Math.cos(a) * Math.max(r, 0.0005);
+      const v = Math.sin(a) * Math.max(r, 0.0005);
+      return axis === "y" ? [u, h, v] : axis === "x" ? [h, u, v] : [u, v, h];
+    }),
+  );
+  return loft(rings, mat, caps);
+}
+
+export function tube(path: V3[], r: number, mat: number, n = 8): Poly {
+  const rings: V3[][] = [];
+  let side: V3 = [1, 0, 0];
+  path.forEach((p, i) => {
+    const t = norm(sub(path[Math.min(path.length - 1, i + 1)]!, path[Math.max(0, i - 1)]!));
+    if (Math.abs(dot(side, t)) > 0.95) side = Math.abs(t[1]) < 0.9 ? [0, 1, 0] : [0, 0, 1];
+    side = norm(sub(side, mul(t, dot(side, t))));
+    const up = cross(t, side);
+    rings.push(
+      Array.from({ length: n }, (_, k): V3 => {
+        const a = (k / n) * Math.PI * 2;
+        return add(p, add(mul(side, Math.cos(a) * r), mul(up, Math.sin(a) * r)));
+      }),
+    );
+  });
+  return loft(rings, mat);
+}
+
+export function curve(points: V3[], n: number): V3[] {
+  const out: V3[] = [];
+  const g = (i: number): V3 => points[Math.max(0, Math.min(points.length - 1, i))]!;
+  for (let k = 0; k <= n; k++) {
+    const u = (k / n) * (points.length - 1);
+    const i = Math.min(points.length - 2, Math.floor(u));
+    const t = u - i;
+    const [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)];
+    const f = (q: number): number =>
+      0.5 * (2 * b[q]! + (c[q]! - a[q]!) * t + (2 * a[q]! - 5 * b[q]! + 4 * c[q]! - d[q]!) * t * t + (3 * b[q]! - a[q]! - 3 * c[q]! + d[q]!) * t * t * t);
+    out.push([f(0), f(1), f(2)]);
+  }
+  return out;
+}
+
+export interface Baked {
+  pos: number[];
+  nor: number[];
+  info: number[];
+  idx: number[];
+}
+
+const HARD = Math.cos((24 * Math.PI) / 180);
+
+export function bake(p: Poly, bevel: number): Baked {
+  const out: Baked = { pos: [], nor: [], info: [], idx: [] };
+  const faces = p.faces;
+  const normals = faces.map((f) => p.normal(f));
+  const areas = faces.map((f) => area(p, f));
+  const edges = new Map<string, { f: number; i: number }[]>();
+  const key = (a: number, b: number): string => (a < b ? `${a}_${b}` : `${b}_${a}`);
+  faces.forEach((f, fi) => {
+    f.v.forEach((a, i) => {
+      const k = key(a, f.v[(i + 1) % f.v.length]!);
+      const e = edges.get(k);
+      if (e) e.push({ f: fi, i });
+      else edges.set(k, [{ f: fi, i }]);
+    });
+  });
+  const hard = (fi: number, i: number): boolean => {
+    const f = faces[fi]!;
+    const e = edges.get(key(f.v[i]!, f.v[(i + 1) % f.v.length]!))!;
+    if (e.length !== 2) return true;
+    return dot(normals[e[0]!.f]!, normals[e[1]!.f]!) < HARD;
+  };
+  const other = (fi: number, i: number): { f: number; i: number } | null => {
+    const f = faces[fi]!;
+    const e = edges.get(key(f.v[i]!, f.v[(i + 1) % f.v.length]!))!;
+    if (e.length !== 2) return null;
+    return e[0]!.f === fi && e[0]!.i === i ? e[1]! : e[0]!;
+  };
+
+  const corner: V3[][] = [];
+  const cnor: V3[][] = [];
+  faces.forEach((f, fi) => {
+    const n = normals[fi]!;
+    const c = f.v.length;
+    const cp: V3[] = [];
+    const cn: V3[] = [];
+    for (let i = 0; i < c; i++) {
+      const pi = (i + c - 1) % c;
+      const at = p.pos[f.v[i]!]!;
+      const ea = sub(at, p.pos[f.v[pi]!]!);
+      const eb = sub(p.pos[f.v[(i + 1) % c]!]!, at);
+      const la = len(ea);
+      const lb = len(eb);
+      const ia = cross(n, norm(ea));
+      const ib = cross(n, norm(eb));
+      const wa = hard(fi, pi) ? bevel : 0;
+      const wb = hard(fi, i) ? bevel : 0;
+      const k = dot(ia, ib);
+      const det = 1 - k * k;
+      let u: V3;
+      if (det < 0.02) u = mul(ia, Math.max(wa, wb));
+      else u = add(mul(ia, (wa - k * wb) / det), mul(ib, (wb - k * wa) / det));
+      const l = len(u);
+      const lim = 0.36 * Math.min(la, lb);
+      if (l > lim) u = mul(u, lim / l);
+      cp.push(add(at, u));
+
+      let sum = mul(n, areas[fi]! + 1e-6);
+      const seen = new Set([fi]);
+      for (const dirn of [0, 1]) {
+        let cf = fi;
+        let ci = i;
+        for (let guard = 0; guard < 24; guard++) {
+          const cl = faces[cf]!.v.length;
+          const ei = dirn ? ci : (ci + cl - 1) % cl;
+          if (hard(cf, ei)) break;
+          const o = other(cf, ei);
+          if (!o || seen.has(o.f)) break;
+          seen.add(o.f);
+          cf = o.f;
+          ci = faces[cf]!.v.indexOf(f.v[i]!);
+          sum = add(sum, mul(normals[cf]!, areas[cf]!));
+        }
+      }
+      cn.push(norm(sum));
+    }
+    corner.push(cp);
+    cnor.push(cn);
+  });
+
+  const push = (q: V3, n: V3, mat: number, edge: number, cav: number, r: number): number => {
+    out.pos.push(q[0], q[1], q[2]);
+    out.nor.push(n[0], n[1], n[2]);
+    out.info.push(mat, edge, cav, r);
+    return out.pos.length / 3 - 1;
+  };
+
+  faces.forEach((f, fi) => {
+    const n = normals[fi]!;
+    const ids = corner[fi]!.map((q, i) => push(q, cnor[fi]![i]!, f.mat, 0, f.cav, f.rnd));
+    if (ids.length === 3) out.idx.push(ids[0]!, ids[1]!, ids[2]!);
+    else if (ids.length === 4 && planarConvex(corner[fi]!, n)) out.idx.push(ids[0]!, ids[1]!, ids[2]!, ids[0]!, ids[2]!, ids[3]!);
+    else {
+      const ax: V3 = norm(cross(Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], n));
+      const ay = cross(n, ax);
+      const flat = corner[fi]!.map((q) => new Vector2(dot(q, ax), dot(q, ay)));
+      for (const t of ShapeUtils.triangulateShape(flat, [])) {
+        const [a, b, c] = t as [number, number, number];
+        const w = (flat[b]!.x - flat[a]!.x) * (flat[c]!.y - flat[a]!.y) - (flat[c]!.x - flat[a]!.x) * (flat[b]!.y - flat[a]!.y);
+        if (w >= 0) out.idx.push(ids[a]!, ids[b]!, ids[c]!);
+        else out.idx.push(ids[a]!, ids[c]!, ids[b]!);
+      }
+    }
+  });
+
+  const tri = (a: [V3, V3], b: [V3, V3], c: [V3, V3], mat: number, cav: number, r: number, want: V3): void => {
+    const g = cross(sub(b[0], a[0]), sub(c[0], a[0]));
+    if (len(g) < 1e-9) return;
+    const ids = [a, b, c].map((q) => push(q[0], q[1], mat, 1, cav, r));
+    if (dot(g, want) >= 0) out.idx.push(ids[0]!, ids[1]!, ids[2]!);
+    else out.idx.push(ids[0]!, ids[2]!, ids[1]!);
+  };
+
+  for (const e of edges.values()) {
+    if (e.length !== 2) continue;
+    const [A, B] = e as [{ f: number; i: number }, { f: number; i: number }];
+    const fa = faces[A.f]!;
+    const fb = faces[B.f]!;
+    const a0: [V3, V3] = [corner[A.f]![A.i]!, cnor[A.f]![A.i]!];
+    const aj = (A.i + 1) % fa.v.length;
+    const a1: [V3, V3] = [corner[A.f]![aj]!, cnor[A.f]![aj]!];
+    const same = fb.v[B.i] === fa.v[A.i];
+    const bj = (B.i + 1) % fb.v.length;
+    const b0i = same ? B.i : bj;
+    const b1i = same ? bj : B.i;
+    const b0: [V3, V3] = [corner[B.f]![b0i]!, cnor[B.f]![b0i]!];
+    const b1: [V3, V3] = [corner[B.f]![b1i]!, cnor[B.f]![b1i]!];
+    const want = add(normals[A.f]!, normals[B.f]!);
+    const cav = Math.min(fa.cav, fb.cav);
+    const src = fa.cav <= fb.cav ? fa : fb;
+    tri(a0, a1, b1, src.mat, cav, src.rnd, want);
+    tri(a0, b1, b0, src.mat, cav, src.rnd, want);
+  }
+
+  const fans = new Map<number, { f: number; i: number }[]>();
+  faces.forEach((f, fi) => f.v.forEach((v, i) => {
+    const l = fans.get(v);
+    if (l) l.push({ f: fi, i });
+    else fans.set(v, [{ f: fi, i }]);
+  }));
+  for (const list of fans.values()) {
+    if (list.length < 3) continue;
+    const start = list[0]!;
+    const ring = [start];
+    let cur = start;
+    for (let guard = 0; guard < list.length; guard++) {
+      const f = faces[cur.f]!;
+      const o = other(cur.f, (cur.i + f.v.length - 1) % f.v.length);
+      if (!o || o.f === start.f) break;
+      cur = { f: o.f, i: faces[o.f]!.v.indexOf(f.v[cur.i]!) };
+      ring.push(cur);
+    }
+    if (ring.length < 3) continue;
+    let want: V3 = [0, 0, 0];
+    for (const q of ring) want = add(want, normals[q.f]!);
+    const cs = ring.map((q): [V3, V3] => [corner[q.f]![q.i]!, cnor[q.f]![q.i]!]);
+    const src = faces[ring[0]!.f]!;
+    for (let i = 1; i + 1 < cs.length; i++) tri(cs[0]!, cs[i]!, cs[i + 1]!, src.mat, src.cav, src.rnd, want);
+  }
+  return out;
+}
+
+function planarConvex(c: V3[], n: V3): boolean {
+  for (let i = 0; i < 4; i++) {
+    const a = sub(c[(i + 1) % 4]!, c[i]!);
+    const b = sub(c[(i + 2) % 4]!, c[(i + 1) % 4]!);
+    if (dot(cross(a, b), n) < 0) return false;
+  }
+  return true;
+}
+
+export const shapeOf = (pts: readonly V2[]): Shape => new Shape(pts.map(([x, y]) => new Vector2(x, y)));
