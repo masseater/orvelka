@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color } from "three/webgpu";
+import { dress } from "./dressing.ts";
 import { type AddOptions, Builder, MAT, type Palette } from "../mech/build.ts";
 import { bolts, merge, rod } from "../mech/kit.ts";
 import { type Poly, type V2, type V3, hull, lathe, loft, slab, tube } from "../mech/poly.ts";
@@ -16,6 +17,7 @@ export interface StageLook {
   poolTint: number;
   palette: Palette;
   dust: number;
+  pave?: number;
 }
 
 const paint = (c: Record<string, number>): Palette => ({
@@ -34,17 +36,17 @@ export const LOOKS: Record<string, StageLook> = {
   },
   drydock: {
     sky: { zenith: 0x4b6c9c, mid: 0xd0a8a0, haze: 0xffcf96, ground: 0x8f8078, sun: 0xffd9a8, sunPower: 5.6, sunDir: [0.72, 0.5, 0.38], ambient: 0.75, fogNear: 200, fogFar: 1300, cloud: 0.7 },
-    soil: [0xb9b8b2, 0x8c9092, 0xd2cbbd], crack: 0.16, crackScale: 0.03, ripple: 0.05, pool: 0.5, poolTint: 0x39514f, dust: 0xc4b6a2,
+    soil: [0xb9b8b2, 0x8c9092, 0xd2cbbd], crack: 0.16, crackScale: 0.03, ripple: 0.05, pool: 0.5, poolTint: 0x39514f, dust: 0xc4b6a2, pave: 1,
     palette: paint({ main: 0xb4b0a6, second: 0x2f7272, accent: 0xd8552a, frame: 0x545054, trim: 0xe6b23a }),
   },
   whalefall: {
     sky: { zenith: 0x6f97a0, mid: 0xb4ccbe, haze: 0xeceacb, ground: 0x86877a, sun: 0xfff4da, sunPower: 5.0, sunDir: [-0.35, 0.7, -0.55], ambient: 0.5, fogNear: 120, fogFar: 950, cloud: 0.9 },
-    soil: [0x97a08d, 0x66736d, 0xc8c5a8], crack: 0, crackScale: 0.05, ripple: 1, pool: 0.4, poolTint: 0x3e5c55, dust: 0xaeb09a,
+    soil: [0xb4ab86, 0x6d8271, 0xded4ac], crack: 0, crackScale: 0.05, ripple: 1, pool: 0.4, poolTint: 0x3e5c55, dust: 0xaeb09a,
     palette: paint({ main: 0xe2d8bf, second: 0xc4b596, accent: 0x7fa58c, frame: 0x8b7a62, trim: 0x9db39a }),
   },
 };
 
-class StageBuilder extends Builder {
+export class StageBuilder extends Builder {
   place(p: Poly, at: V3, yaw = 0, o: AddOptions = {}): void {
     this.armor("root", yaw ? p.turn(0, yaw, 0) : p, { ...o, at });
   }
@@ -300,29 +302,16 @@ function skull(b: StageBuilder, s: Extract<Solid, { t: "box" }>, big: boolean): 
   }
 }
 
-function edgeline(b: StageBuilder, stage: Stage): void {
-  const posts: Poly[] = [];
-  const step = 34;
-  const e = stage.half + 3;
-  for (let i = -e; i < e - 1; i += step) {
-    for (const [x, z] of [[i, -e], [i, e], [-e, i], [e, i]] as V2[]) {
-      const y = surfaceAt(stage, x, z);
-      posts.push(lathe([[0.9, 0], [0.9, 0.8], [0.5, 1], [0.42, 5.4], [1.5, 6], [1.7, 7.2], [1.5, 8.4], [0.5, 9], [0.12, 9.1], [0.12, 11]], 10, accent, "y").move(x, y, z));
-    }
-  }
-  b.place(merge(...posts), [0, 0, 0], 0, { bevel: 0.03 });
-}
-
 function litter(b: StageBuilder, stage: Stage): void {
   const free = (x: number, z: number, r: number): boolean => stage.solids.every((s) => (s.t === "hill" ? true : Math.hypot(x - s.x, z - s.z) > r + ("r" in s ? s.r : Math.hypot(s.hx, s.hz) * 0.9)));
   const bone = stage.id === "whalefall";
   const list: Poly[] = [];
-  for (let i = 0; i < 130; i++) {
+  for (let i = 0; i < 420; i++) {
     const x = span(-stage.half, stage.half);
     const z = span(-stage.half, stage.half);
     if (!free(x, z, 4)) continue;
     const y = surfaceAt(stage, x, z);
-    const k = span(0.5, 1.5);
+    const k = 0.2 + 1.3 * rnd() ** 2.4;
     const t = rnd();
     let p: Poly;
     if (t < 0.5) p = lathe([[k, -0.5], [k * 0.9, k * 0.3], [k * 0.4, k * 0.62]], 7, bone ? second : main, "y").scale(1, 0.8, span(0.7, 1.6));
@@ -376,7 +365,7 @@ function horizon(b: StageBuilder, stage: Stage): void {
     const p = loft([sec(-90, 13, 4, 34), sec(-60, 17, 0, 30), sec(30, 17, 0, 30), sec(66, 11, 0, 35), sec(92, 1.4, 5, 42)], main);
     p.seam([0, 13, 0], [0, 1, 0], 8, second, (n) => Math.abs(n[1]) < 0.7);
     const house = hull([{ y: 28, w: 27, d: 22, z: -58, c: 1 }, { y: 58, w: 25, d: 19, z: -58, c: 1 }], mark);
-    for (const f of [house.pick([0, 0, 1]), house.pick([1, 0, 0]), house.pick([-1, 0, 0])]) for (const q of house.strips(f, [0, 1, 0], 6)) house.recess(q, 1.1, 0.5, deep);
+    for (const f of [house.pick([0, 0, 1]), house.pick([1, 0, 0]), house.pick([-1, 0, 0])]) for (const q of house.strips(f, [0, 1, 0], 3)) house.recess(q, 2.4, 0.5, deep);
     const mast = merge(rod([0, 30, 0], [0, 70, 0], 0.9, frame, 7), rod([0, 34, 0], [0, 62, 30], 0.6, frame, 7), rod([0, 30, 36], [0, 62, 36], 0.8, frame, 7), rod([0, 56, -62], [0, 82, -62], 1.6, accent, 9));
     b.place(merge(p, house, mast).scale(k).turn(0, 0, roll), [x, rim(stage, x, z) - 20 * k, z], yaw, { bevel: 0.25 });
   };
@@ -433,7 +422,7 @@ export function buildStage(stage: Stage): BufferGeometry {
       }
     }
   }
-  edgeline(b, stage);
+  dress(b, stage);
   litter(b, stage);
   horizon(b, stage);
   const g = b.geometry();

@@ -1,6 +1,6 @@
 import { Color, MeshStandardNodeMaterial, type Node, Vector3 } from "three/webgpu";
 import {
-  attribute, bool, cameraPosition, clamp, dot, float, fract, length, max, mix, mx_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionGeometry, positionViewDirection, positionWorld, pow, screenCoordinate, sin, smoothstep, uniform, vec2, vec3,
+  abs, attribute, bool, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, fract, length, max, mix, normalize, positionView, sign, mx_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionGeometry, positionViewDirection, positionWorld, pow, screenCoordinate, sin, smoothstep, uniform, vec2, vec3,
 } from "three/tsl";
 
 export interface MechUniforms {
@@ -93,7 +93,7 @@ export function propMaterial(dustColor: [number, number, number]): { material: M
   return { material: m, focus: focus as unknown as { value: Vector3 } };
 }
 
-export function soilMaterial(o: { soil: [number, number, number][]; crack: number; crackScale: number; ripple: number; pool: number; poolTint: [number, number, number] }): MeshStandardNodeMaterial {
+export function soilMaterial(o: { soil: [number, number, number][]; crack: number; crackScale: number; ripple: number; pool: number; poolTint: [number, number, number]; pave: number }): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial();
   const p = positionWorld.xz;
   const [a, b, c] = o.soil as [[number, number, number], [number, number, number], [number, number, number]];
@@ -115,6 +115,28 @@ export function soilMaterial(o: { soil: [number, number, number][]; crack: numbe
     const w = sin(p.x.mul(0.9).add(p.y.mul(0.35)).add(mid.mul(16)).add(broad.mul(30))).mul(0.5).add(0.5);
     col = col.mul(float(1).sub(w.mul(0.13 * o.ripple).mul(near)));
   }
+  const slab = p.div(46).add(vec2(broad.mul(0.5), mid.mul(0.12)));
+  const plot = fract(sin(dot(slab.floor(), vec2(12.9898, 78.233))).mul(43758.5453));
+  col = col.mul(mix(float(0.86), float(1.1), plot));
+  const road = (c0: number, amp: number, f: number, ph: number, u: Node<"float">, v: Node<"float">): Node<"float"> => abs(u.sub(sin(v.mul(f).add(ph)).mul(amp)).sub(c0)) as unknown as Node<"float">;
+  const r1 = road(-32, 26, 0.013, 0.6, p.x as unknown as Node<"float">, p.y as unknown as Node<"float">);
+  const r2 = road(46, 30, 0.011, 2.2, p.y as unknown as Node<"float">, p.x as unknown as Node<"float">);
+  const rut = (r: Node<"float">, v: Node<"float">): Node<"float"> => smoothstep(0.62, 0.34, abs(abs(r).sub(1.9))).mul(mix(float(0.55), float(1), smoothstep(-0.2, 0.4, sin(v.mul(7))))) as unknown as Node<"float">;
+  const ruts = max(rut(r1, p.y as unknown as Node<"float">), rut(r2, p.x as unknown as Node<"float">)).mul(near).mul(smoothstep(0.25, 0.5, mid));
+  const lane = max(smoothstep(6.5, 3.5, r1), smoothstep(6.5, 3.5, r2)).mul(mix(float(0.5), float(1), fine));
+  col = mix(col, col.mul(0.84), lane);
+  col = mix(col, col.mul(0.62), ruts);
+  const joint = p.div(12).fract().sub(0.5).abs();
+  const seam = smoothstep(0.488, 0.497, max(joint.x, joint.y)).mul(o.pave).mul(near);
+  const tile = fract(sin(dot(p.div(12).floor(), vec2(41.3, 17.7))).mul(9631.7));
+  col = mix(col, col.mul(mix(float(0.84), float(1.1), tile)), o.pave).mul(float(1).sub(seam.mul(0.6)));
+  const close = smoothstep(120, 25, cameraPosition.distance(positionWorld));
+  const grit = mx_noise_float(vec3(p.x.mul(3.1), 1.5, p.y.mul(3.1)));
+  const stone = mx_worley_noise_vec2(p.mul(0.62));
+  const pebble = smoothstep(0.045, 0.02, stone.x).mul(smoothstep(0.35, 0.6, mid)).mul(1 - o.pave * 0.7).mul(close);
+  col = mix(col, vec3(...b).mul(0.75), pebble.mul(0.8));
+  col = col.mul(grit.mul(0.16).mul(close).add(1));
+  const height = grit.mul(0.05).mul(close).add(fine.mul(0.17 * (1 - o.pave * 0.75)).mul(near)).add(pebble.mul(0.16)).sub(ruts.mul(0.2)).sub(seam.mul(0.12));
   const wet = mx_noise_float(vec3(p.x.mul(0.017), 11.5, p.y.mul(0.017))).mul(0.5).add(0.5).add(mid.sub(0.5).mul(0.16)).add(fine.sub(0.5).mul(0.02));
   const flat = smoothstep(1.4, 0.2, positionWorld.y);
   const shore = smoothstep(0.6, 0.66, wet).mul(flat);
@@ -124,5 +146,12 @@ export function soilMaterial(o: { soil: [number, number, number][]; crack: numbe
   m.colorNode = col as unknown as Node<"vec3">;
   m.roughnessNode = mix(mix(float(0.98), float(0.82), mid), float(0.06), pool);
   m.metalnessNode = float(0);
+  const bump = height.mul(float(1).sub(pool));
+  const sx = dFdx(positionView);
+  const sy = dFdy(positionView);
+  const e1 = cross(sy, normalView);
+  const e2 = cross(normalView, sx);
+  const det = dot(sx, e1);
+  m.normalNode = normalize(abs(det).mul(normalView).sub(sign(det).mul(dFdx(bump).mul(e1).add(dFdy(bump).mul(e2))))) as unknown as Node<"vec3">;
   return m;
 }
