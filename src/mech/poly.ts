@@ -262,6 +262,14 @@ export class Poly {
     return this;
   }
 
+  wedge(y: number, side: 1 | -1, slope: number, gap: number): this {
+    this.pos = this.pos.map((v) => {
+      const far = Math.abs(v[1] - y) * slope + gap;
+      return v[2] * side > far ? [v[0], v[1], far * side] : v;
+    });
+    return this;
+  }
+
   scale(x: number, y = x, z = x): this {
     this.pos = this.pos.map((p) => [p[0] * x, p[1] * y, p[2] * z]);
     if (x * y * z < 0) for (const f of this.faces) f.v.reverse();

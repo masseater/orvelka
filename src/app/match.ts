@@ -51,8 +51,6 @@ export class Match {
   speed = 1;
   paused = false;
   ended: Result | null = null;
-  freshInput = -1;
-  latency: number[] = [];
   steps = 0;
 
   constructor(readonly renderer: WebGPURenderer, readonly cfg: MatchConfig, private devices: Devices, private sound: Sound, private save: SaveData, host: HTMLElement) {
@@ -165,17 +163,19 @@ export class Match {
     }
     let alpha = 1;
     if (!this.paused) {
-      const locked = Math.abs(this.refresh - STEP) < 0.9 && gap < STEP * 1.5 && this.speed === 1;
+      const over = this.world.over;
+      const speed = this.speed * (over > 0 && over < 40 && this.world.winner !== 2 ? 0.3 : 1);
+      const locked = Math.abs(this.refresh - STEP) < 0.9 && gap < STEP * 1.5 && speed === 1;
       if (locked) {
         this.step(true);
         this.bank = 0;
       } else {
-        this.bank = Math.min(this.bank + gap * this.speed, STEP * 5);
+        this.bank = Math.min(this.bank + gap * speed, STEP * 5);
         while (this.bank >= STEP) {
           this.step(true);
           this.bank -= STEP;
         }
-        alpha = this.speed >= 1 && this.refresh > STEP + 0.9 ? 1 : this.bank / STEP;
+        alpha = speed >= 1 && this.refresh > STEP + 0.9 ? 1 : this.bank / STEP;
       }
     }
     if (!mute) this.draw(alpha);

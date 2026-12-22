@@ -130,7 +130,7 @@ function startDash(w: World, f: Fighter): void {
     dz = base.fz;
   }
   const back = dx * base.fx + dz * base.fz < -0.6;
-  if (back && spec(f).cost >= 2500) cost = Math.round(cost * B.backDashRate);
+  if (back && spec(f).cost >= 2500) cost = Math.round((cost * spec(f).dashes) / (spec(f).dashes - 1));
   if (f.st === ST.rise && f.sf <= SYSTEM.input.doubleTap + 1) f.boost = Math.max(f.boost, f.tapBoost);
   f.boost = Math.max(0, f.boost - cost);
   endAction(f);

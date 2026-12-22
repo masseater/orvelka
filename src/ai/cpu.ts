@@ -58,6 +58,8 @@ const HABITS: Record<string, Habit> = {
   kedge: { range: [92, 148], melee: 0.16, high: 0.3, list: [o(BTN.shot, 0, 24, 160, 5), o(BTN.sub, 2, 20, 120, 2), o(BTN.shot, 6, 60, 170, 1.8, "any", 102), o(BTN.spMelee, 5, 0, 400, 0.5)] },
 };
 
+const len = (x: number, y: number, z = 0): number => Math.sqrt(x * x + y * y + z * z);
+
 export class Cpu {
   private memory: Snap[] = [];
   private queue: number[] = [];
@@ -177,7 +179,7 @@ export class Cpu {
     for (const s of seen.shots) {
       if (s.kind !== "mine" && s.target !== me.slot) continue;
       if (s.kind === "mine") {
-        if (Math.hypot(s.x - me.x, s.z - me.z) < 17 && this.roll(`m${s.id}`, L.step)) {
+        if (len(s.x - me.x, s.z - me.z) < 17 && this.roll(`m${s.id}`, L.step)) {
           this.dir = this.away(me, s.x, s.z);
           return null;
         }
@@ -192,13 +194,13 @@ export class Cpu {
       const mx = px + s.vx * t - (me.x + me.vx * t);
       const my = py + s.vy * t - (me.y + 9 + me.vy * t);
       const mz = pz + s.vz * t - (me.z + me.vz * t);
-      if (Math.hypot(mx, my, mz) > 12 + s.r) continue;
+      if (len(mx, my, mz) > 12 + s.r) continue;
       if (!this.roll(`s${s.id}`, L.step)) continue;
       if (me.boost < SYSTEM.boost.step && !me.grounded) continue;
       return this.step(this.r() < 0.5 ? 1 : -1, this.r() < 0.25 ? 1 : 0);
     }
     if (foe && foe.rush && foe.target === me.slot) {
-      const d = Math.hypot(foe.x + foe.vx * lag * 0.6 - me.x, foe.y - me.y, foe.z + foe.vz * lag * 0.6 - me.z);
+      const d = len(foe.x + foe.vx * lag * 0.6 - me.x, foe.y - me.y, foe.z + foe.vz * lag * 0.6 - me.z);
       const key = `r${foe.slot}.${Math.floor((this.memory.length + me.sf) / 1e9)}.${Math.round(foe.x / 14)}.${Math.round(foe.z / 14)}`;
       if (d < 36 && this.roll(key, 0.35 + L.step * 0.5)) {
         const k = this.r();
@@ -233,14 +235,14 @@ export class Cpu {
     if (dead(other)) return undefined;
     const score = (f: Seen): number => {
       if (dead(f)) return -99;
-      const d = Math.hypot(f.x - me.x, f.z - me.z);
+      const d = len(f.x - me.x, f.z - me.z);
       let k = -d / 60;
       if (f.yellow || f.st === ST.down) k -= 2.5;
       if (f.target === me.slot) k += 0.5;
       if (f.rush && d < 90) k += 1;
       if (mate && alive(mate)) {
         if (f.slot === mate.target) k += (order === 3 ? 9 : 0.9) * (order === 3 ? 1 : L.focus);
-        if (mate.st >= ST.stagger && mate.st <= ST.knock && Math.hypot(f.x - mate.x, f.z - mate.z) < 50) k += 2.2 * L.focus;
+        if (mate.st >= ST.stagger && mate.st <= ST.knock && len(f.x - mate.x, f.z - mate.z) < 50) k += 2.2 * L.focus;
       }
       k += (1 - f.hp / 700) * L.focus;
       return k;
@@ -326,7 +328,7 @@ export class Cpu {
     if (!punish && !early && this.r() > 0.03 + L.aggression * 0.05) return undefined;
     if (this.wait > 26 && !early) return undefined;
 
-    const hot = seen.shots.some((s) => s.target === me.slot && s.kind !== "mine" && Math.hypot(s.x + s.vx * L.delay - me.x, s.z + s.vz * L.delay - me.z) < 130 && (me.x - s.x) * s.vx + (me.z - s.z) * s.vz > 0) && this.r() < L.thrift;
+    const hot = seen.shots.some((s) => s.target === me.slot && s.kind !== "mine" && len(s.x + s.vx * L.delay - me.x, s.z + s.vz * L.delay - me.z) < 130 && (me.x - s.x) * s.vx + (me.z - s.z) * s.vz > 0) && this.r() < L.thrift;
     const meleeRange = spec(me).melee.n.rush * spec(me).melee.n.speed * 0.75 + 12;
     const flat = Math.abs(foe.y - me.y);
     const bold = h.melee * (order === 1 ? 1.5 : order === 2 ? 0.3 : 1) * (me.burstLeft > 0 && me.burstType === 0 ? 1.8 : 1);
@@ -397,7 +399,7 @@ export class Cpu {
     const h = HABITS[spec(me).id]!;
     const mate = allyOf(w, me);
     const order = mate?.order ?? 0;
-    const d = Math.hypot(foe.x - me.x, foe.z - me.z);
+    const d = len(foe.x - me.x, foe.z - me.z);
     const scale = order === 1 ? 0.62 : order === 2 ? 1.5 : 1;
     const weak = me.hp < me.hpMax * 0.3 && me.burstLeft === 0 ? 1.25 : 1;
     const near = h.range[0] * scale * weak;

@@ -37,7 +37,7 @@ export class Sheet {
     el.innerHTML = `${spec.head ?? `<h1 class="draft">${esc(spec.title)}</h1>`}<p class="lead"></p>${spec.body ?? ""}<ul class="rows${spec.fine ? " fine" : ""}" role="listbox"></ul><div class="help">${spec.keys ?? "<span><kbd>↑↓</kbd>選ぶ</span><span><kbd>←→</kbd>変える</span><span><kbd>Enter</kbd>決める</span><span><kbd>Esc</kbd>戻る</span>"}</div>`;
     this.el = el;
     this.lead = el.querySelector(".lead")!;
-    const ul = el.querySelector("ul")!;
+    const ul = el.querySelector("ul.rows")!;
     spec.rows.forEach((r, i) => {
       const li = document.createElement("li");
       li.setAttribute("role", "option");

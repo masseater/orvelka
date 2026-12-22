@@ -65,8 +65,8 @@ function pelvis(b: Builder): void {
   b.sides("pelvis", () => disc(0.6, 0.34, frame).move(0.92, -0.4, 0), {}, false);
   const cod = loft([
     sym(-1.05, [[0, 0.82], [0.3, 0.62], [0.36, 0.1], [0, 0]]),
-    sym(-0.35, [[0, 1.32], [0.52, 0.98], [0.6, 0.3], [0, 0.2]]),
-    sym(0.35, [[0, 1.42], [0.62, 1.08], [0.72, 0.4], [0, 0.3]]),
+    sym(-0.35, [[0, 1.3], [0.34, 0.98], [0.38, 0.3], [0, 0.2]]),
+    sym(0.35, [[0, 1.4], [0.44, 1.08], [0.48, 0.4], [0, 0.3]]),
     sym(0.72, [[0, 1.12], [0.6, 0.9], [0.66, 0.4], [0, 0.3]]),
   ], main);
   for (const i of [0, 5]) cod.panel(cod.cell(1, i), 0.09, 0.05, 0.05);
@@ -331,6 +331,7 @@ function leg(b: Builder): void {
     p.panel(p.cell(1, 4), 0.14, 0.06, 0.06, second);
     p.panel(p.cell(1, 5), 0.14, 0.06, 0.06, second);
     for (let i = 0; i < 10; i++) p.cell(0, i).mat = second;
+    p.wedge(-3.75, -1, 0.5, 0.12).wedge(0, 1, 1, 0.4);
     return hollow(p, 0.13, 0.22);
   });
   b.sides("hip", () => {
@@ -362,10 +363,11 @@ function leg(b: Builder): void {
     p.panel(p.cell(3, 2), 0.16, 0.06);
     for (const i of [0, 9]) p.cell(0, i).mat = second;
     p.seam([0, -2.8, 0], [0, 1, 0.3], 0.16, accent, (n) => n[2] > -0.6);
+    p.wedge(0, -1, 0.62, 0.2);
     return hollow(p, 0.12, 0.2);
   });
   b.sides("knee", () => {
-    const p = hull([{ y: -2.4, w: 0.6, d: 0.5, z: -0.98, c: 0.12 }, { y: -1.5, w: 0.96, d: 0.8, z: -1.5, c: 0.18 }, { y: -0.6, w: 0.86, d: 0.6, z: -1.42, c: 0.16 }], second);
+    const p = hull([{ y: -2.6, w: 0.6, d: 0.5, z: -0.92, c: 0.12 }, { y: -1.9, w: 0.96, d: 0.8, z: -1.28, c: 0.18 }, { y: -1.2, w: 0.8, d: 0.5, z: -0.98, c: 0.16 }], second);
     p.vent(p.pick([0, 0.2, -1], "r1"), [0, 1, 0], 4, 0.12, trim, deep);
     return p;
   });

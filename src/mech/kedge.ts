@@ -28,7 +28,7 @@ export function kedge(): MechModel {
   b.joint("waist", "pelvis", [0, 0.75, 0]);
   b.joint("chest", "waist", [0, 0.95, 0]);
   b.joint("neck", "chest", [0, 2.35, 0.3]);
-  b.joint("head", "neck", [0, 0.35, 0.05]);
+  b.joint("head", "neck", [0, 0.52, 0.05]);
   b.pair("pauldron", "chest", [1.75, 2.0, -0.05]);
   b.pair("shoulder", "chest", [2.5, 1.7, -0.05]);
   b.pair("elbow", "shoulder", [0.14, -2.35, 0]);
@@ -66,8 +66,8 @@ function hips(b: Builder): void {
   b.armor("pelvis", hollow(belt, 0.1, 0.12, ["cap1"]));
   b.armor("pelvis", loft([
     sym(-0.95, [[0, 0.78], [0.22, 0.66], [0.28, 0.2], [0, 0.1]]),
-    sym(-0.2, [[0, 1.22], [0.46, 0.96], [0.52, 0.3], [0, 0.2]]),
-    sym(0.5, [[0, 1.26], [0.5, 1.02], [0.58, 0.4], [0, 0.3]]),
+    sym(-0.2, [[0, 1.2], [0.3, 0.96], [0.33, 0.3], [0, 0.2]]),
+    sym(0.5, [[0, 1.24], [0.4, 1.02], [0.44, 0.4], [0, 0.3]]),
   ], main));
   b.armor("pelvis", merge(lathe([[0.3, 1.18], [0.38, 1.2], [0.38, 1.38], [0.26, 1.44]], 18, brass, "z"), lathe([[0.02, 1.4], [0.24, 1.46]], 14, accent, "z")).move(0, 0.12, 0), { bevel: 0.015 });
   b.sides("skirtF", () => {
@@ -233,6 +233,7 @@ function legs(b: Builder): void {
     ], main);
     p.seam([0, -1.62, 0], [0, 1, 0.12], 0.05);
     p.panel(p.cell(1, 7), 0.16, 0.06, 0.06, second);
+    p.wedge(-3.55, -1, 0.5, 0.12).wedge(0, 1, 1, 0.4);
     return hollow(p, 0.12, 0.2);
   }, { bevel: 0.05 });
   b.sides("hip", () => merge(piston([0.42, -2.2, 0.02], [0.34, -3.3, 0.02], 0.09), piston([-0.32, -2.2, 0.02], [-0.26, -3.3, 0.02], 0.09)), {}, false);
@@ -258,6 +259,7 @@ function legs(b: Builder): void {
     for (let i = 0; i < 10; i++) p.cell(0, i).mat = second;
     p.seam([0, -2.72, 0], [0, 1, 0], 0.14, second);
     p.seam([0, -1.5, 0], [0, 1, -0.2], 0.04);
+    p.wedge(0, -1, 0.62, 0.2);
     return hollow(p, 0.16, 0.34);
   }, { bevel: 0.05 });
   b.sides("knee", () => {

@@ -66,6 +66,7 @@ describe("着地とブースト", () => {
       return r.log.filter((e) => e.t === "dash" && e.a === 0 && e.f < land).length;
     };
     expect(count(0)).toBe(7);
+    expect(count(1)).toBe(6);
     expect(count(2)).toBe(6);
   });
 });

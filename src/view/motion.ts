@@ -18,6 +18,7 @@ const sweep = (af: number, start: number, active: number): number => ease((af - 
 const LEAD: Partial<Record<Channel, number>> = { waistY: 1.5, waistX: 1.5, yaw: 1.6, chestY: 1.28, chestX: 1.28, chestZ: 1.28, pitch: 1.4, Lx: 1.7, Lz: 1.7, Rx: 1.7, Rz: 1.7, Lp: 1.7, Rp: 1.7, py: 1.7 };
 
 const FOOT: ReadonlySet<Channel> = new Set(["Lx", "Ly", "Lz", "Lp", "Rx", "Ry", "Rz", "Rp", "py"] as Channel[]);
+const FOLD = Math.cos(Math.PI - 1.95);
 const SOFT: ReadonlySet<Channel> = new Set(["sail", "sailL", "sailUp", "sailBack", "skirt", "heat"] as Channel[]);
 
 export interface FootMark {
@@ -40,6 +41,7 @@ export class Motion {
   private angle = 0;
   private tilt = 0;
   private tmp = { v: new Vector3(), q: new Quaternion(), q2: new Quaternion(), q3: new Quaternion(), e: new Euler(), m: new Matrix4() };
+  private slack: number;
   private legs: { thigh: number; shin: number; sole: number };
 
   constructor(readonly rig: MechRig, seed = 0) {
@@ -49,6 +51,7 @@ export class Motion {
     const knee = at("kneeL");
     const ankle = at("ankleL");
     this.legs = { thigh: Math.hypot(knee[1], knee[2]), shin: Math.hypot(ankle[1], ankle[2]), sole: at("pelvis")[1] + at("hipL")[1] + knee[1] + ankle[1] };
+    this.slack = rig.model.id === "bollard" ? 0.3 : at("skirtFL")[2] * 0.75;
     this.cur.gun = 1;
     this.prev.gun = 1;
   }
@@ -158,7 +161,7 @@ export class Motion {
         p.lx += 0.55;
         p.lz += 0.18;
         p.roll = clamp(-wrap(Math.atan2(f.dirX, f.dirZ) - f.yaw) * 0.6, -0.5, 0.5);
-        p.sail = 0.12 + burst * 0.3;
+        p.sail = 0.42 + burst * 0.2;
         p.sailBack = 0.5 + burst * 0.35 + swim * 0.1;
         p.sailUp = swim * 0.12;
         p.pitch += swim * 0.05;
@@ -209,7 +212,7 @@ export class Motion {
         const down = f.sf < hold ? 1 : 1 - ease((f.sf - hold) / Math.max(1, f.sd - hold));
         const deep = mix(2.9, 4.1, clamp((f.sd - 18) / 22, 0, 1));
         const late = f.sf < 4 ? 0.25 : 1;
-        put({ py: mix(-0.45, -deep, down), Lz: 1.7, Rz: -2.0, Lx: st + 0.6, Rx: st + 0.6, Rp: 0.6 * down, chestX: 0.62 * down * late + 0.02, waistX: 0.32 * down * late, headX: -0.62 * down * late });
+        put({ py: mix(-0.45, -deep, down), Lz: 1.7, Rz: -2.0, Lx: st + 0.6, Rx: st + 0.6, Rp: 0.6 * down, chestX: 0.5 * down * late * s.heavy + 0.02, waistX: 0.3 * s.heavy * down * late, headX: -0.62 * down * late });
         if (long) {
           put({ Lz: 2.4, Rz: -2.7, Rp: 1.05 * down, chestY: 0.3 * down, chestZ: 0.14 * down, lx: -0.75 * down, lz: 0.35, le: -0.25, lg: -0.2 });
           p.rx += 0.5 * down;
@@ -261,7 +264,7 @@ export class Motion {
       }
       case ST.stun: {
         const j = Math.sin(f.sf * 1.9) * 0.07;
-        put({ py: f.grounded ? -1.5 : 0, Lz: 1.0, Rz: -0.9, Lx: st - 0.2, Rx: st - 0.2, Ly: f.grounded ? 0 : 1.2, Ry: f.grounded ? 0 : 1.6, chestX: 0.36 + j, waistX: 0.2, headX: 0.3 + j * 2, chestZ: j, rx: -0.3 + j * 2, rz: 0.35, re: -1.2 - j, lx: -0.3 - j * 2, lz: 0.35, le: -1.2 + j });
+        put({ py: f.grounded ? -1.5 : 0, Lz: 1.0, Rz: -0.9, Lx: st - 0.2, Rx: st - 0.2, Ly: f.grounded ? 0 : 1.2, Ry: f.grounded ? 0 : 1.6, chestX: 0.36 + j, waistX: 0.2, headX: 0.3 + j * 2, chestZ: j, rx: -0.3 + j * 2, rz: 0.7, re: -1.0 - j, lx: -0.3 - j * 2, lz: 0.6, le: -1.2 + j });
         upper = 40;
         break;
       }
@@ -683,12 +686,12 @@ export class Motion {
       v.y -= hip[1];
       v.z -= hip[2];
       const { thigh, shin } = this.legs;
-      const d = clamp(v.length(), Math.abs(thigh - shin) + 0.6, thigh + shin - 0.04);
+      const d = clamp(v.length(), Math.sqrt(thigh * thigh + shin * shin - 2 * thigh * shin * FOLD), thigh + shin - 0.04);
       v.normalize();
       const inner = Math.acos(clamp((thigh * thigh + shin * shin - d * d) / (2 * thigh * shin), -1, 1));
       const lead = Math.acos(clamp((thigh * thigh + d * d - shin * shin) / (2 * thigh * d), -1, 1));
-      const hx = -Math.asin(clamp(v.z, -1, 1)) - lead;
-      const hz = Math.atan2(v.x, -v.y);
+      const hx = Math.max(-1.62, -Math.asin(clamp(v.z, -1, 1)) - lead);
+      const hz = s * clamp(s * Math.atan2(v.x, Math.max(0.3, -v.y)), -0.14, 0.62);
       const splay = g(`${n}k` as Channel) * s;
       const hb = b[`hip${n}`]!;
       hb.rotation.set(hx, 0, hz, "ZXY");
@@ -704,7 +707,9 @@ export class Motion {
       if (ankleBend !== ab.rotation.x) ab.rotation.x = ankleBend;
       set(`toe${n}`, f.grounded && fp > 0.05 ? -Math.min(0.7, fp * 0.9) : 0.12, 0, 0);
       const sk = g("skirt");
-      set(`skirtF${n}`, clamp(hx * 0.92 - 0.06, -1.7, 0.05) - sk * 0.12, 0, hz * 0.4);
+      set(`skirtF${n}`, clamp(hx * 1.14 - 0.14, -2, 0) - sk * 0.12, 0, hz * 0.95);
+      const slide = clamp(-hx - 0.7, 0, 0.9) * this.slack;
+      b[`skirtF${n}`]!.position.set(...rest(`skirtF${n}`)).add(v.set(0, slide, slide * 0.5));
       set(`skirtS${n}`, clamp(hx * 0.3, -0.5, 0.2), 0, s * (clamp(hz * s, 0, 0.9) * 0.85 + sk * 0.3 + clamp(-hx, 0, 1) * 0.12));
     }
     const rear = Math.max(b["hipL"]!.rotation.x, b["hipR"]!.rotation.x);

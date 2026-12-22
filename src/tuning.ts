@@ -10,7 +10,6 @@ export const SYSTEM = {
     cruisePerFrame: 30,
     cruiseStart: 14,
     step: 900,
-    backDashRate: 8 / 7,
     backDashSpeed: 0.9,
     stopActionDrain: 18,
     meleeRushDrain: 24,

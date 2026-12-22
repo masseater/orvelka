@@ -1,3 +1,4 @@
+import { Cpu } from "../ai/cpu.ts";
 import { hasMech, mechOf } from "../mech/index.ts";
 import { STAGES } from "../sim/stage.ts";
 import { type Slot, actionsOf } from "../sim/state.ts";
@@ -10,7 +11,7 @@ import { createRenderer } from "../view/arena.ts";
 import { Bench } from "./bench.ts";
 import { COURSES } from "./course.ts";
 import { ACTIONS, ACTION_NAME, type DeviceId, DEVICE_NAME, Devices, defaultBindings, labelOf } from "./devices.ts";
-import { GUIDE } from "./guide.ts";
+import { guidePages } from "./guide.ts";
 import { Match, type MatchConfig, type Mode } from "./match.ts";
 import { type SavedReplay, load, store } from "./save.ts";
 import { Showroom } from "./showroom.ts";
@@ -84,7 +85,7 @@ function leaveRoom(): void {
 function title(): void {
   sheet = null;
   room!.shift = 0.2;
-  room!.near = 78;
+  room!.near = 60;
   ui.innerHTML = `<div class="title"><h1 class="draft">ORVELKA</h1><p>何かキーかボタンを押す</p></div>`;
   waiting = () => {
     waiting = null;
@@ -175,7 +176,9 @@ function launch(kind: Kind, courseId?: string): void {
 }
 
 const loaded = new Set<number>();
+let loading = false;
 async function prepare(list: number[], label: string): Promise<void> {
+  loading = true;
   const need = [...new Set(list)].filter((i) => !loaded.has(i));
   const el = document.createElement("div");
   el.className = "load";
@@ -190,10 +193,12 @@ async function prepare(list: number[], label: string): Promise<void> {
   }
   bar.style.setProperty("--v", "90%");
   await new Promise((r) => setTimeout(r, 20));
+  loading = false;
 }
 
 let current: MatchConfig | null = null;
 async function start(cfg: MatchConfig): Promise<void> {
+  if (loading) return;
   sheet = null;
   current = cfg;
   await prepare(cfg.setup.slots.filter((s): s is Slot => s !== null).map((s) => s.machine), "シュツゲキ");
@@ -328,7 +333,16 @@ function replayMenu(k: number): void {
 }
 
 function guide(): void {
-  open({ title: "アソビカタ", wide: true, back: () => main(6), body: `<div class="guide" tabindex="0">${GUIDE(devices)}</div>`, rows: [{ label: "戻る", act: () => main(6) }], fine: true });
+  const pages = guidePages(devices);
+  const turn = (i: number): void => {
+    const el = ui.querySelector(".page");
+    if (el) el.innerHTML = `<h2>${pages[i]!.name}</h2>${pages[i]!.html}`;
+  };
+  open({
+    title: "アソビカタ", wide: true, fine: true, back: () => main(6), body: `<article class="page"></article>`, keys: "<span><kbd>↑↓</kbd>ページを選ぶ</span><span><kbd>Esc</kbd>戻る</span>",
+    rows: [...pages.map((x, i) => ({ label: x.name, focus: () => turn(i) })), { label: "戻る", act: () => main(6) }],
+  });
+  turn(0);
 }
 
 function settings(at = 0): void {
@@ -380,7 +394,7 @@ async function bench(): Promise<void> {
   match = new Match(renderer, cfg, devices, sound, save, host);
   sheet = null;
   ui.innerHTML = `<p class="note"><span>1440p で測っている</span></p>`;
-  probe = new Bench(renderer, q.has("short") ? 60 : 2400);
+  probe = new Bench(renderer, q.has("short") ? 6 : 2400);
 }
 let probe: Bench | null = null;
 function benchDone(b: Bench): void {
@@ -431,9 +445,9 @@ let failed = 0;
 const manual = q.has("manual");
 let mute = false;
 let fake = 0;
-function drive(n: number): void {
+function drive(n: number, show = true): void {
   for (let i = 0; i < n; i++) {
-    mute = i < n - 1;
+    mute = !show || i < n - 1;
     fake += 1000 / 60;
     loop(fake);
   }
@@ -441,6 +455,10 @@ function drive(n: number): void {
 function loop(now: number): void {
   if (!manual) requestAnimationFrame(loop);
   try {
+    if (loading) {
+      devices.clearFresh();
+      return;
+    }
     if (match && !sheet) {
       if (probe) {
         if (probe.tick(match, now)) benchDone(probe);
@@ -466,7 +484,9 @@ function loop(now: number): void {
       menuKeys();
       pauseWas = true;
       if (mute) void 0;
-      else if (match) match.draw(1);
+      else if (match) {
+        if (match.cfg.mode !== "bench") match.draw(1);
+      }
       else if (room) {
         const w = innerWidth;
         const h = innerHeight;
@@ -522,7 +542,7 @@ addEventListener("pointerdown", () => {
   if (waiting) waiting();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && match && !sheet && !probe && !match.ended) pause();
+  if (document.hidden && match && !sheet && !loading && !probe && !match.ended) pause();
 });
 
 await loadTypeface();
@@ -534,7 +554,7 @@ if (q.has("auto")) {
   launch(kind, "shoal");
 } else title();
 (window as unknown as { orvelka: unknown }).orvelka = {
-  get match() { return match; }, get sheet() { return sheet; }, get mode(): Mode | "menu" { return match?.cfg.mode ?? "menu"; }, sound, save, SYSTEM, drive,
+  get match() { return match; }, get sheet() { return sheet; }, get mode(): Mode | "menu" { return match?.cfg.mode ?? "menu"; }, sound, save, SYSTEM, drive, pilot: (slot: number, level: number, seed: number) => new Cpu(slot, level, seed),
 };
 if (manual) drive(2);
 else requestAnimationFrame(loop);
