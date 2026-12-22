@@ -1,0 +1,14 @@
+import { model } from "./model.ts";
+import { sheet } from "./sheet.ts";
+
+const q = new URLSearchParams(location.search);
+const mode = q.get("mode") ?? "sheet";
+const run = async (): Promise<void> => {
+  if (mode === "sheet") await sheet(q);
+  if (mode === "model") await model(q);
+  (window as unknown as { benchReady: boolean }).benchReady = true;
+};
+run().catch((e: unknown) => {
+  console.error(e);
+  (window as unknown as { benchReady: string }).benchReady = String(e);
+});

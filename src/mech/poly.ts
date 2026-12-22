@@ -36,6 +36,7 @@ const rnd = (): number => {
 export class Poly {
   pos: V3[] = [];
   faces: Face[] = [];
+  sides = 0;
 
   vert(p: V3): number {
     this.pos.push(p);
@@ -45,6 +46,10 @@ export class Poly {
   face(v: number[], mat: number, tag = "", cav = 0): number {
     this.faces.push({ v, mat, cav, rnd: rnd(), tag });
     return this.faces.length - 1;
+  }
+
+  cell(ring: number, side: number): Face {
+    return this.faces[ring * this.sides + ((side % this.sides) + this.sides) % this.sides]!;
   }
 
   normal(f: Face): V3 {
@@ -121,12 +126,12 @@ export class Poly {
     return this.inset(f, scale, h);
   }
 
-  panel(f: Face, margin: number, depth = 0.07, gap = 0.07, mat?: number): Face {
+  panel(f: Face, margin: number, depth = 0.05, gap = 0.03, mat?: number): Face {
     const base = f.mat;
     this.inset(f, margin);
     const rim = this.faces.length;
     this.inset(f, 0.004, -depth);
-    this.inset(f, gap);
+    this.inset(f, Math.min(gap, 0.034));
     this.inset(f, 0.004, depth);
     for (let i = rim; i < this.faces.length; i++) {
       const g = this.faces[i]!;
@@ -142,7 +147,9 @@ export class Poly {
 
   recess(f: Face, margin: number, depth: number, mat?: number): Face {
     this.inset(f, margin);
+    const wall = this.faces.length;
     this.inset(f, depth * 0.12, -depth);
+    if (mat !== undefined && depth > 0.09) for (let i = wall; i < this.faces.length; i++) this.faces[i]!.mat = mat;
     f.cav = 0.55;
     if (mat !== undefined) f.mat = mat;
     f.tag = "recess";
@@ -172,28 +179,55 @@ export class Poly {
 
   cut(f: Face, point: V3, planeNormal: V3): Face[] {
     const d = norm(planeNormal);
-    const side = f.v.map((i) => dot(sub(this.pos[i]!, point), d));
+    const flat = (k: number): number => (Math.abs(k) < 1e-5 ? 0 : k);
+    const side = f.v.map((i) => flat(dot(sub(this.pos[i]!, point), d)));
     const loop: { id: number; s: number }[] = [];
     const c = f.v.length;
-    const cuts: number[] = [];
+    if (!side.some((k) => k > 0) || !side.some((k) => k < 0)) return [f];
+    const on: number[] = [];
     for (let i = 0; i < c; i++) {
       const j = (i + 1) % c;
-      loop.push({ id: f.v[i]!, s: Math.abs(side[i]!) < 1e-6 ? 0 : side[i]! });
-      if (side[i]! * side[j]! < -1e-10) {
+      if (side[i] === 0) on.push(i);
+      loop.push({ id: f.v[i]!, s: side[i]! });
+      if (side[i]! * side[j]! < 0) on.push(i);
+    }
+    if (on.length !== 2) return [f];
+    const next: { id: number; s: number }[] = [];
+    for (let i = 0; i < c; i++) {
+      const j = (i + 1) % c;
+      next.push(loop[i]!);
+      if (side[i]! * side[j]! < 0) {
         const t = side[i]! / (side[i]! - side[j]!);
         const m = this.vert(mixv(this.pos[f.v[i]!]!, this.pos[f.v[j]!]!, t));
         this.insertOnEdge(f.v[i]!, f.v[j]!, m, f);
-        loop.push({ id: m, s: 0 });
-        cuts.push(m);
+        next.push({ id: m, s: 0 });
       }
     }
-    if (cuts.length !== 2) return [f];
-    const pos = loop.filter((p) => p.s >= 0).map((p) => p.id);
-    const neg = loop.filter((p) => p.s <= 0).map((p) => p.id);
-    f.v = pos;
-    const g: Face = { v: neg, mat: f.mat, cav: f.cav, rnd: rnd(), tag: f.tag };
+    f.v = next.filter((q) => q.s >= 0).map((q) => q.id);
+    const g: Face = { v: next.filter((q) => q.s <= 0).map((q) => q.id), mat: f.mat, cav: f.cav, rnd: f.rnd, tag: f.tag, soft: f.soft };
     this.faces.push(g);
     return [f, g];
+  }
+
+  seam(point: V3, planeNormal: V3, width = 0.035, mat?: number, filter?: (n: V3, f: Face) => boolean): this {
+    const d = norm(planeNormal);
+    for (const f of this.faces.slice()) {
+      if (f.cav > 0 || (filter && !filter(this.normal(f), f))) continue;
+      this.cut(f, add(point, mul(d, -width / 2)), d);
+      const r = this.cut(f, add(point, mul(d, width / 2)), d);
+      if (r.length < 2) continue;
+      const band = r[1]!;
+      if (this.reach(band, point, d) > width * 0.51) continue;
+      if (mat === undefined) {
+        band.cav = 0.9;
+        band.tag = "seam";
+      } else band.mat = mat;
+    }
+    return this;
+  }
+
+  private reach(f: Face, point: V3, d: V3): number {
+    return Math.max(...f.v.map((i) => Math.abs(dot(sub(this.pos[i]!, point), d))));
   }
 
   strips(f: Face, dir: V3, n: number): Face[] {
@@ -247,6 +281,7 @@ export class Poly {
   clone(): Poly {
     const p = new Poly();
     p.pos = this.pos.slice();
+    p.sides = this.sides;
     p.faces = this.faces.map((f) => ({ ...f, v: f.v.slice() }));
     return p;
   }
@@ -264,6 +299,7 @@ export class Poly {
 export function loft(rings: V3[][], mat: number, caps: [boolean, boolean] = [true, true]): Poly {
   const p = new Poly();
   const n = rings[0]!.length;
+  p.sides = n;
   const ids = rings.map((r) => r.map((v) => p.vert(v)));
   for (let k = 0; k + 1 < rings.length; k++) {
     for (let i = 0; i < n; i++) {
@@ -312,6 +348,41 @@ export function octagon(r: Ring): V3[] {
 }
 
 export const hull = (rings: Ring[], mat: number): Poly => loft(rings.map(octagon), mat);
+
+export function sym(y: number, half: readonly V2[], tilt = 0): V3[] {
+  const at = (x: number, z: number): V3 => [x, y + tilt * z, z];
+  const right = half.map(([x, z]) => at(x, z));
+  const left = half.filter(([x]) => x > 1e-6).map(([x, z]) => at(-x, z)).reverse();
+  return [...right, ...left];
+}
+
+export interface Keel {
+  y: number;
+  w: number;
+  d: number;
+  x?: number;
+  z?: number;
+  c?: number;
+  cb?: number;
+  k?: number;
+  b?: number;
+  fw?: number;
+  tilt?: number;
+}
+
+export function keel(rows: Keel[], mat: number): Poly {
+  return loft(rows.map((r) => {
+    const w = r.w / 2;
+    const f = w * (r.fw ?? 1);
+    const d = r.d / 2;
+    const c = r.c ?? 0.22;
+    const cb = r.cb ?? c;
+    const at = (x: number, z: number): V3 => [(r.x ?? 0) + x, r.y + (r.tilt ?? 0) * z, (r.z ?? 0) + z];
+    return [
+      at(0, d + (r.k ?? 0)), at(-f + c, d), at(-w, d - c), at(-w, -d + cb), at(-w + cb, -d), at(0, -d - (r.b ?? 0)), at(w - cb, -d), at(w, -d + cb), at(w, d - c), at(f - c, d),
+    ];
+  }), mat);
+}
 
 export function offset2(poly: readonly V2[], amount: number): V2[] {
   let a = 0;
@@ -367,7 +438,12 @@ export function lathe(profile: readonly V2[], n: number, mat: number, axis: "x" 
       return axis === "y" ? [u, h, v] : axis === "x" ? [h, u, v] : [u, v, h];
     }),
   );
-  return loft(rings, mat, caps);
+  return soften(loft(rings, mat, caps));
+}
+
+function soften(p: Poly): Poly {
+  for (const f of p.faces) if (f.tag[0] === "r") f.soft = true;
+  return p;
 }
 
 export function tube(path: V3[], r: number, mat: number, n = 8): Poly {
@@ -385,7 +461,7 @@ export function tube(path: V3[], r: number, mat: number, n = 8): Poly {
       }),
     );
   });
-  return loft(rings, mat);
+  return soften(loft(rings, mat));
 }
 
 export function curve(points: V3[], n: number): V3[] {
@@ -411,6 +487,7 @@ export interface Baked {
 }
 
 const HARD = Math.cos((24 * Math.PI) / 180);
+const ROUND = Math.cos((50 * Math.PI) / 180);
 
 export function bake(p: Poly, bevel: number): Baked {
   const out: Baked = { pos: [], nor: [], info: [], idx: [] };
@@ -431,7 +508,14 @@ export function bake(p: Poly, bevel: number): Baked {
     const f = faces[fi]!;
     const e = edges.get(key(f.v[i]!, f.v[(i + 1) % f.v.length]!))!;
     if (e.length !== 2) return true;
-    return dot(normals[e[0]!.f]!, normals[e[1]!.f]!) < HARD;
+    const [x, y] = [e[0]!.f, e[1]!.f];
+    return dot(normals[x]!, normals[y]!) < (faces[x]!.soft && faces[y]!.soft ? ROUND : HARD);
+  };
+  const width = (fi: number, i: number): number => {
+    if (!hard(fi, i)) return 0;
+    const o = other(fi, i);
+    const deep = faces[fi]!.cav >= 1 || (o !== null && faces[o.f]!.cav >= 1);
+    return deep ? Math.min(bevel, 0.012) : bevel;
   };
   const other = (fi: number, i: number): { f: number; i: number } | null => {
     const f = faces[fi]!;
@@ -456,8 +540,8 @@ export function bake(p: Poly, bevel: number): Baked {
       const lb = len(eb);
       const ia = cross(n, norm(ea));
       const ib = cross(n, norm(eb));
-      const wa = hard(fi, pi) ? bevel : 0;
-      const wb = hard(fi, i) ? bevel : 0;
+      const wa = width(fi, pi);
+      const wb = width(fi, i);
       const k = dot(ia, ib);
       const det = 1 - k * k;
       let u: V3;
@@ -491,7 +575,12 @@ export function bake(p: Poly, bevel: number): Baked {
     cnor.push(cn);
   });
 
+  const weld = new Map<string, number>();
   const push = (q: V3, n: V3, mat: number, edge: number, cav: number, r: number): number => {
+    const k = `${Math.round(q[0] * 5e3)},${Math.round(q[1] * 5e3)},${Math.round(q[2] * 5e3)},${Math.round(n[0] * 200)},${Math.round(n[1] * 200)},${Math.round(n[2] * 200)},${mat},${edge},${cav}`;
+    const seen = weld.get(k);
+    if (seen !== undefined) return seen;
+    weld.set(k, out.pos.length / 3);
     out.pos.push(q[0], q[1], q[2]);
     out.nor.push(n[0], n[1], n[2]);
     out.info.push(mat, edge, cav, r);
@@ -516,10 +605,10 @@ export function bake(p: Poly, bevel: number): Baked {
     }
   });
 
-  const tri = (a: [V3, V3], b: [V3, V3], c: [V3, V3], mat: number, cav: number, r: number, want: V3): void => {
+  const tri = (a: [V3, V3], b: [V3, V3], c: [V3, V3], mat: number, cav: number, r: number, want: V3, worn = 1): void => {
     const g = cross(sub(b[0], a[0]), sub(c[0], a[0]));
     if (len(g) < 1e-9) return;
-    const ids = [a, b, c].map((q) => push(q[0], q[1], mat, 1, cav, r));
+    const ids = [a, b, c].map((q) => push(q[0], q[1], mat, worn, cav, r));
     if (dot(g, want) >= 0) out.idx.push(ids[0]!, ids[1]!, ids[2]!);
     else out.idx.push(ids[0]!, ids[2]!, ids[1]!);
   };
@@ -540,9 +629,10 @@ export function bake(p: Poly, bevel: number): Baked {
     const b1: [V3, V3] = [corner[B.f]![b1i]!, cnor[B.f]![b1i]!];
     const want = add(normals[A.f]!, normals[B.f]!);
     const cav = Math.min(fa.cav, fb.cav);
+    const worn = fa.cav >= 0.5 || fb.cav >= 0.5 ? 0 : 1;
     const src = fa.cav <= fb.cav ? fa : fb;
-    tri(a0, a1, b1, src.mat, cav, src.rnd, want);
-    tri(a0, b1, b0, src.mat, cav, src.rnd, want);
+    tri(a0, a1, b1, src.mat, cav, src.rnd, want, worn);
+    tri(a0, b1, b0, src.mat, cav, src.rnd, want, worn);
   }
 
   const fans = new Map<number, { f: number; i: number }[]>();
@@ -568,7 +658,7 @@ export function bake(p: Poly, bevel: number): Baked {
     for (const q of ring) want = add(want, normals[q.f]!);
     const cs = ring.map((q): [V3, V3] => [corner[q.f]![q.i]!, cnor[q.f]![q.i]!]);
     const src = faces[ring[0]!.f]!;
-    for (let i = 1; i + 1 < cs.length; i++) tri(cs[0]!, cs[i]!, cs[i + 1]!, src.mat, src.cav, src.rnd, want);
+    for (let i = 1; i + 1 < cs.length; i++) tri(cs[0]!, cs[i]!, cs[i + 1]!, src.mat, src.cav, src.rnd, want, ring.some((q) => faces[q.f]!.cav >= 0.5) ? 0 : 1);
   }
   return out;
 }

@@ -1,8 +1,8 @@
 import { MAT } from "./build.ts";
-import { type Poly, type V2, type V3, Poly as P, hull, lathe, slab, tube } from "./poly.ts";
+import { type V2, type V3, Poly, curve, hull, lathe, slab, tube } from "./poly.ts";
 
 export function merge(...list: Poly[]): Poly {
-  const out = new P();
+  const out = new Poly();
   for (const p of list) {
     const base = out.pos.length;
     out.pos.push(...p.pos);
@@ -99,4 +99,37 @@ export function thumb(o: HandSpec = {}): Poly {
   const a = hull([{ y: 0, w: 0.26, d: 0.28, c: 0.07 }, { y: -0.42, w: 0.24, d: 0.24, c: 0.06 }], o.mat ?? MAT.frame).turn(-0.9, 0, -0.35).move(-0.12, -0.28, 0.34);
   const b = hull([{ y: 0, w: 0.22, d: 0.22, c: 0.06 }, { y: -0.4, w: 0.16, d: 0.16, c: 0.05 }], o.mat ?? MAT.frame).turn(-0.35, 0, -0.75).move(-0.25, -0.54, 0.66);
   return merge(a, b).scale(s);
+}
+
+export function hollow(p: Poly, wall = 0.12, depth = 0.3, ends: ("cap0" | "cap1")[] = ["cap0", "cap1"]): Poly {
+  for (const f of p.faces.slice()) if (ends.includes(f.tag as "cap0")) p.recess(f, wall, depth, MAT.deep);
+  return p;
+}
+
+export interface PlateOptions {
+  panel?: number;
+  both?: boolean;
+  mat?: number;
+  field?: number;
+  inset?: number;
+  depth?: number;
+}
+
+export function plate(profile: readonly V2[], thick: number, o: PlateOptions = {}): Poly {
+  const p = slab(profile, thick, o.mat ?? MAT.main, { inset: o.inset ?? thick * 0.32, shoulder: thick * 0.32 });
+  if (o.panel) {
+    p.panel(p.pick([1, 0, 0]), o.panel, o.depth ?? 0.05, 0.05, o.field);
+    if (o.both) p.panel(p.pick([-1, 0, 0]), o.panel, o.depth ?? 0.05, 0.05, o.field);
+  }
+  return p;
+}
+
+export function hose(points: V3[], r: number, n = 14, mat: number = MAT.rubber): Poly {
+  return tube(curve(points, n), r, mat, 10);
+}
+
+export function grille(w: number, h: number, d: number, n: number, mat: number = MAT.frame, slat: number = MAT.steel): Poly {
+  const p = hull([{ y: -h / 2, w, d, c: Math.min(w, d) * 0.12 }, { y: h / 2, w, d, c: Math.min(w, d) * 0.12 }], mat);
+  p.vent(p.pick([0, 0, 1]), [0, 1, 0], n, 0.14, slat, MAT.deep);
+  return p;
 }
