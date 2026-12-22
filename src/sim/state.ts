@@ -1,0 +1,213 @@
+import { BURSTS, CMD, MACHINES, SYSTEM, type ActionDef, type BurstId, type MachineSpec, type ShotSpec } from "../tuning.ts";
+import { createInput, type InputState } from "./input.ts";
+import { STAGES, type Stage, groundAt } from "./stage.ts";
+
+export const ST = {
+  ground: 0, rise: 1, fall: 2, dash: 3, dashEnd: 4, step: 5, stepEnd: 6, land: 7, guard: 8, guardHit: 9, slide: 10, act: 11,
+  stagger: 12, stun: 13, knock: 14, down: 15, getUp: 16, dead: 17, enter: 18, ukemi: 19, burst: 20, recoil: 21,
+} as const;
+export type St = (typeof ST)[keyof typeof ST];
+
+export interface Slot {
+  machine: number;
+  burst: BurstId;
+}
+export interface MatchSetup {
+  stage: number;
+  slots: (Slot | null)[];
+  seed: number;
+  training?: boolean;
+  noSplice?: boolean;
+  frames?: number;
+}
+
+export type MeleeKey = "n" | "f" | "s" | "b" | "d";
+
+export interface Fighter {
+  slot: number;
+  team: number;
+  machine: number;
+  burstType: BurstId;
+  input: InputState;
+  x: number; y: number; z: number;
+  vx: number; vy: number; vz: number;
+  yaw: number;
+  hp: number;
+  hpMax: number;
+  boost: number;
+  ex: number;
+  burstLeft: number;
+  superUsed: number;
+  st: St;
+  sf: number;
+  sd: number;
+  dirX: number; dirZ: number;
+  tapBoost: number;
+  rainbow: number;
+  airborneOver: number;
+  act: ActionDef | null;
+  af: number;
+  actTrack: number;
+  actCancelled: number;
+  actTurned: number;
+  mk: MeleeKey | "";
+  mStage: number;
+  mPhase: number;
+  mHits: number;
+  mNext: number;
+  mSide: number;
+  mode: number;
+  modeLeft: number;
+  ammo: number[];
+  reload: number[];
+  target: number;
+  targetHold: number;
+  inv: number;
+  yellow: number;
+  hard: number;
+  downValue: number;
+  corr: number;
+  taken: number;
+  comboAge: number;
+  flinch: number;
+  guardUsed: number;
+  guardDrain: number;
+  guardCool: number;
+  guardBuff: number;
+  guardGain: number;
+  stop: number;
+  cut: number;
+  spliceBy: number;
+  spliceAge: number;
+  lastHitBy: number;
+  order: number;
+  dealt: number;
+  kills: number;
+  deaths: number;
+  landHits: number;
+  grounded: number;
+}
+
+export interface Shot {
+  id: number;
+  spec: ShotSpec;
+  owner: number;
+  team: number;
+  target: number;
+  track: number;
+  x: number; y: number; z: number;
+  px: number; py: number; pz: number;
+  vx: number; vy: number; vz: number;
+  age: number;
+  dead: number;
+  hitMask: number;
+  hits: number;
+  hp: number;
+  rate: number;
+  length: number;
+  source: string;
+  tick: number;
+}
+
+export type SimEvent = {
+  t:
+    | "shoot" | "hit" | "guard" | "deflect" | "blast" | "wall" | "step" | "dash" | "jump" | "land" | "swing" | "clash" | "down" | "forced"
+    | "kill" | "burst" | "burstEnd" | "search" | "empty" | "counter" | "splice" | "tow" | "mode" | "wake" | "spawn" | "order" | "charge" | "over" | "cut" | "super" | "fizzle";
+  a: number;
+  b: number;
+  x: number; y: number; z: number;
+  v: number;
+  s: string;
+};
+
+export interface World {
+  frame: number;
+  seed: number;
+  stage: Stage;
+  setup: MatchSetup;
+  fighters: Fighter[];
+  shots: Shot[];
+  nextShot: number;
+  gauge: [number, number];
+  timeLeft: number;
+  over: number;
+  winner: number;
+  events: SimEvent[];
+}
+
+export const spec = (f: Fighter): MachineSpec => MACHINES[f.machine]!;
+export const burstOf = (f: Fighter) => (f.burstLeft > 0 ? BURSTS[f.burstType]! : null);
+
+export const SLOT = { main: 0, mainB: 1, sub: 2, subB: 3, spShot: 4, spMelee: 5, chargeShot: 6, chargeMelee: 7 } as const;
+
+export function actionsOf(m: MachineSpec): (ActionDef | undefined)[] {
+  const a = m.actions;
+  return [a.main[0], a.main[1], a.sub[0], a.sub[1], a.spShot, a.spMelee, a.chargeShot, a.chargeMelee];
+}
+
+export function ammoSlot(f: Fighter, a: ActionDef): number {
+  return actionsOf(spec(f)).indexOf(a);
+}
+
+export function loadAmmo(f: Fighter, start: boolean): void {
+  actionsOf(spec(f)).forEach((a, i) => {
+    f.ammo[i] = a?.ammo ? (start && a.ammo.start !== undefined ? a.ammo.start : a.ammo.max) : 0;
+    f.reload[i] = 0;
+  });
+}
+
+export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
+  const m = MACHINES[s.machine]!;
+  const [x, z, yaw] = stage.spawns[slot]!;
+  const f: Fighter = {
+    slot, team: slot < 2 ? 0 : 1, machine: s.machine, burstType: s.burst, input: createInput(),
+    x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, hp: m.hp, hpMax: m.hp, boost: SYSTEM.boostMax, ex: 0, burstLeft: 0, superUsed: 0,
+    st: ST.ground, sf: 0, sd: 0, dirX: 0, dirZ: 1, tapBoost: 0, rainbow: 0, airborneOver: 0,
+    act: null, af: 0, actTrack: 0, actCancelled: 0, actTurned: 0, mk: "", mStage: 0, mPhase: 0, mHits: 0, mNext: 0, mSide: 1,
+    mode: 0, modeLeft: 0, ammo: [], reload: [], target: slot < 2 ? 2 : 0, targetHold: 0, inv: 0, yellow: 0, hard: 0, downValue: 0, corr: 0, taken: 0,
+    comboAge: 0, flinch: 0, guardUsed: 0, guardDrain: 0, guardCool: 0, guardBuff: 0, guardGain: 0, stop: 0, cut: 0, spliceBy: -1, spliceAge: 0,
+    lastHitBy: -1, order: 0, dealt: 0, kills: 0, deaths: 0, landHits: 0, grounded: 1,
+  };
+  loadAmmo(f, true);
+  f.y = groundAt(stage, x, z, 60);
+  return f;
+}
+
+export function createWorld(setup: MatchSetup): World {
+  const stage = STAGES[setup.stage]!;
+  const fighters: Fighter[] = [];
+  setup.slots.forEach((s, i) => {
+    if (s) fighters.push(createFighter(i, s, stage));
+  });
+  const w: World = {
+    frame: 0, seed: setup.seed | 0, stage, setup, fighters, shots: [], nextShot: 1, gauge: [SYSTEM.teamGauge, SYSTEM.teamGauge],
+    timeLeft: setup.frames ?? SYSTEM.matchFrames, over: 0, winner: -1, events: [],
+  };
+  for (const f of fighters) f.target = pickTarget(w, f, -1);
+  return w;
+}
+
+export const bySlot = (w: World, slot: number): Fighter | undefined => w.fighters.find((f) => f.slot === slot);
+export const allyOf = (w: World, f: Fighter): Fighter | undefined => w.fighters.find((o) => o.team === f.team && o !== f);
+export const alive = (f: Fighter): boolean => f.st !== ST.dead && f.st !== ST.enter;
+
+export function pickTarget(w: World, f: Fighter, not: number): number {
+  const foes = w.fighters.filter((o) => o.team !== f.team);
+  const pick = foes.find((o) => o.slot !== not && alive(o)) ?? foes.find((o) => o.slot !== not) ?? foes[0];
+  return pick ? pick.slot : -1;
+}
+
+export function emit(w: World, t: SimEvent["t"], f: Fighter | null, v = 0, s = "", b = -1, at?: { x: number; y: number; z: number }): void {
+  w.events.push({ t, a: f ? f.slot : -1, b, x: at?.x ?? f?.x ?? 0, y: at?.y ?? (f ? f.y + SYSTEM.body.center : 0), z: at?.z ?? f?.z ?? 0, v, s });
+}
+
+export const isReacting = (f: Fighter): boolean =>
+  f.st === ST.stagger || f.st === ST.stun || f.st === ST.knock || f.st === ST.down || f.st === ST.getUp || f.st === ST.guardHit;
+
+export const isFree = (f: Fighter): boolean =>
+  f.st <= ST.stepEnd || f.st === ST.slide || f.st === ST.ukemi;
+
+export const noCmd = (f: Fighter): void => {
+  f.input.cmd = CMD.none;
+  f.input.cmdAge = 99;
+};

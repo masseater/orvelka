@@ -1,0 +1,163 @@
+import { MACHINES, SYSTEM } from "../tuning.ts";
+import { len2 } from "./math.ts";
+import { endAction, gainEx, setState, type Hit } from "./hit.ts";
+import { NEUTRAL, readInput } from "./input.ts";
+import { settle, stepFighter } from "./fighter.ts";
+import { resolveHits, stepShots } from "./shots.ts";
+import { pushOut } from "./stage.ts";
+import { ST, type World, alive, allyOf, bySlot, emit, loadAmmo, spec } from "./state.ts";
+
+export { createWorld } from "./state.ts";
+
+function kill(w: World, slot: number): void {
+  const f = bySlot(w, slot)!;
+  const m = spec(f);
+  const wasBurst = f.burstLeft > 0;
+  emit(w, "kill", f, m.cost, "", f.lastHitBy);
+  const by = bySlot(w, f.lastHitBy);
+  if (by && by !== f) by.kills++;
+  f.deaths++;
+  f.burstLeft = 0;
+  if (!wasBurst) gainEx(f, SYSTEM.ex.ownDeath[m.cost]!);
+  const mate = allyOf(w, f);
+  if (mate) gainEx(mate, SYSTEM.ex.allyDeath[m.cost]!);
+  endAction(f);
+  setState(f, ST.dead, SYSTEM.react.respawnFrames);
+  f.hp = 0;
+  f.vx = 0; f.vy = 0; f.vz = 0;
+  f.stop = 0;
+  w.gauge[f.team as 0 | 1] = Math.max(0, w.gauge[f.team as 0 | 1] - m.cost);
+}
+
+function respawn(w: World, slot: number): void {
+  const f = bySlot(w, slot)!;
+  const m = spec(f);
+  const left = w.gauge[f.team as 0 | 1];
+  const [sx, sz] = w.stage.spawns[slot]!;
+  const mate = allyOf(w, f);
+  let x = sx;
+  let z = sz;
+  if (mate && alive(mate)) {
+    x = mate.x * 0.45 + sx * 0.55;
+    z = mate.z * 0.45 + sz * 0.55;
+  }
+  f.x = x; f.z = z; f.y = 95;
+  f.vx = 0; f.vz = 0; f.vy = -1.4;
+  f.hp = Math.ceil(m.hp * Math.min(1, left / m.cost) - 1e-9);
+  f.boost = SYSTEM.boostMax;
+  f.corr = 0; f.taken = 0; f.downValue = 0; f.yellow = 0; f.hard = 0; f.flinch = 0; f.grounded = 0; f.mode = 0; f.modeLeft = 0; f.spliceBy = -1;
+  loadAmmo(f, true);
+  setState(f, ST.enter);
+  emit(w, "spawn", f, left < m.cost ? 1 : 0);
+}
+
+function separate(w: World): void {
+  const r = SYSTEM.body.radius * 1.75;
+  for (let a = 0; a < w.fighters.length; a++) {
+    for (let b = a + 1; b < w.fighters.length; b++) {
+      const p = w.fighters[a]!;
+      const q = w.fighters[b]!;
+      if (!alive(p) || !alive(q) || Math.abs(p.y - q.y) > SYSTEM.body.height - 2) continue;
+      const dx = q.x - p.x;
+      const dz = q.z - p.z;
+      const d = len2(dx, dz);
+      if (d >= r) continue;
+      const nx = d > 0.01 ? dx / d : 1;
+      const nz = d > 0.01 ? dz / d : 0;
+      const m = (r - d) * 0.5;
+      p.x -= nx * m;
+      p.z -= nz * m;
+      q.x += nx * m;
+      q.z += nz * m;
+    }
+  }
+}
+
+export function stepWorld(w: World, inputs: readonly number[]): void {
+  w.events = [];
+  if (w.over) {
+    w.over++;
+    inputs = [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL];
+  }
+  w.frame++;
+  const hits: Hit[] = [];
+  for (const f of w.fighters) {
+    const c = MACHINES[f.machine]!.charge;
+    readInput(f.input, inputs[f.slot] ?? NEUTRAL, c.shot, c.melee);
+  }
+  for (const f of w.fighters) stepFighter(w, f, hits);
+  separate(w);
+  for (const f of w.fighters) {
+    if (f.st === ST.dead) continue;
+    pushOut(w.stage, f);
+    settle(w, f);
+  }
+  hits.push(...stepShots(w));
+  resolveHits(w, hits);
+  w.shots = w.shots.filter((s) => !s.dead);
+
+  for (const f of w.fighters) {
+    if (f.st !== ST.dead && f.hp <= 0) kill(w, f.slot);
+    else if (f.st === ST.dead) {
+      f.sf++;
+      if (f.sf >= f.sd && !w.over && w.gauge[f.team as 0 | 1] > 0) respawn(w, f.slot);
+    }
+  }
+  if (!w.over) {
+    if (!w.setup.training) w.timeLeft--;
+    const a = w.gauge[0] <= 0;
+    const b = w.gauge[1] <= 0;
+    if (a || b || w.timeLeft <= 0) {
+      w.over = 1;
+      w.winner = a && b ? 2 : a ? 1 : b ? 0 : w.gauge[0] === w.gauge[1] ? 2 : w.gauge[0] > w.gauge[1] ? 0 : 1;
+      if (!a && !b) w.winner = 2;
+      emit(w, "over", null, w.winner);
+    }
+  }
+}
+
+const view = new DataView(new ArrayBuffer(8));
+function mix(h: number, n: number): number {
+  view.setFloat64(0, n === 0 ? 0 : n);
+  h = Math.imul(h ^ view.getUint32(0), 0x01000193);
+  return Math.imul(h ^ view.getUint32(4), 0x01000193);
+}
+
+function mixAny(h: number, v: unknown): number {
+  if (typeof v === "number") return mix(h, v);
+  if (typeof v === "string") {
+    for (let i = 0; i < v.length; i++) h = mix(h, v.charCodeAt(i));
+    return h;
+  }
+  if (Array.isArray(v)) {
+    for (const x of v) h = mixAny(h, x);
+    return h;
+  }
+  if (v && typeof v === "object") {
+    const id = (v as { id?: unknown }).id;
+    if (typeof id === "string") return mixAny(h, id);
+    for (const k of Object.keys(v)) if (k !== "spec") h = mixAny(h, (v as Record<string, unknown>)[k]);
+  }
+  return h;
+}
+
+export function hashWorld(w: World): number {
+  let h = 0x811c9dc5 | 0;
+  h = mix(h, w.frame);
+  h = mix(h, w.seed);
+  h = mixAny(h, w.gauge);
+  h = mix(h, w.timeLeft);
+  h = mixAny(h, w.fighters);
+  h = mixAny(h, w.shots);
+  return h >>> 0;
+}
+
+export function cloneWorld(w: World): World {
+  return {
+    ...w,
+    events: [],
+    gauge: [w.gauge[0], w.gauge[1]],
+    fighters: w.fighters.map((f) => ({ ...f, input: { ...f.input }, ammo: f.ammo.slice(), reload: f.reload.slice() })),
+    shots: w.shots.map((s) => ({ ...s })),
+  };
+}
