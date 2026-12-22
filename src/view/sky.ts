@@ -27,7 +27,8 @@ export function skyDome(look: SkyLook, radius: number, sunDisc: boolean): Mesh {
   const h = d.y;
   let c = mix(rgb(look.haze), rgb(look.mid), smoothstep(0.0, 0.22, h));
   c = mix(c, rgb(look.zenith), smoothstep(0.16, 0.85, h));
-  const wisp = mx_fractal_noise_float(vec3(d.x.div(h.add(0.12)).mul(1.1), d.z.div(h.add(0.12)).mul(3.2), 0.3), 4, 2.1, 0.55);
+  const far = h.max(0).add(0.42);
+  const wisp = mx_fractal_noise_float(vec3(d.x.div(far).mul(2.1), d.z.div(far).mul(4.4), 0.3), 4, 2.1, 0.55);
   c = mix(c, vec3(1, 0.96, 0.88), smoothstep(0.05, 0.75, wisp).mul(smoothstep(0.03, 0.3, h)).mul(look.cloud));
   c = mix(c, rgb(look.ground), smoothstep(0.0, -0.12, h));
   const a = clamp(dot(d, s), 0, 1);

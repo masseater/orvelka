@@ -37,6 +37,7 @@ export function kedge(): MechModel {
   b.pair("tips", "fingers", [0, -0.7, 0]);
   b.pair("hip", "pelvis", [1.12, -0.4, 0]);
   b.pair("knee", "hip", [0.05, -3.55, 0.05]);
+  b.pair("cuff", "hip", [0.05, -3.55, 0.05]);
   b.pair("ankle", "knee", [0.05, -3.65, -0.08]);
   b.pair("toe", "ankle", [0, -0.72, 1.0]);
   b.pair("skirtF", "pelvis", [0.62, 0.45, 0.9]);
@@ -222,7 +223,7 @@ function arms(b: Builder): void {
 
 function legs(b: Builder): void {
   b.sides("hip", () => lathe([[0.18, -0.46], [0.46, -0.38], [0.58, -0.12], [0.58, 0.14], [0.46, 0.38], [0.18, 0.46]], 20, frame, "x"), {}, false);
-  b.sides("hip", () => hull([{ y: -3.4, w: 0.6, d: 0.7, z: 0.03, c: 0.14 }, { y: -2.0, w: 0.72, d: 0.82, z: 0.03, c: 0.18 }, { y: -0.25, w: 0.8, d: 0.86, c: 0.18 }], frame), {}, false);
+  b.sides("hip", () => hull([{ y: -3.4, w: 0.86, d: 0.98, z: 0.03, c: 0.2 }, { y: -2.0, w: 0.96, d: 1.06, z: 0.03, c: 0.18 }, { y: -0.25, w: 0.8, d: 0.86, c: 0.18 }], frame), {}, false);
   b.sides("hip", () => {
     const p = keel([
       { y: -2.35, w: 1.1, d: 1.16, x: 0.05, z: 0.06, c: 0.26, k: 0.06, tilt: -0.2 },
@@ -237,7 +238,10 @@ function legs(b: Builder): void {
   b.sides("hip", () => merge(piston([0.42, -2.2, 0.02], [0.34, -3.3, 0.02], 0.09), piston([-0.32, -2.2, 0.02], [-0.26, -3.3, 0.02], 0.09)), {}, false);
   b.sides("knee", () => disc(0.52, 0.96, frame), {}, false);
   b.sides("knee", () => hull([{ y: -3.3, w: 0.62, d: 0.7, z: -0.06, c: 0.14 }, { y: -1.2, w: 0.74, d: 0.86, z: -0.06, c: 0.18 }, { y: 0.1, w: 0.56, d: 0.64, c: 0.14 }], frame), {}, false);
-  b.sides("knee", () => merge(bellows(0.86, 1.15, 4, 0.92).move(0.02, -0.52, 0.06)), { bevel: 0.03 }, false);
+  const fold = (y: number, r0: number): Poly => lathe([[r0 * 0.7, -0.17], [r0 * 0.94, -0.13], [r0, -0.04], [r0, 0.04], [r0 * 0.94, 0.13], [r0 * 0.7, 0.17]], 24, rubber, "y").scale(1, 1, 1.08).move(0.02, y, 0.04);
+  b.sides("hip", () => merge(fold(-2.62, 0.74), fold(-2.92, 0.8), fold(-3.2, 0.84)).move(0.03, 0, 0.02), { bevel: 0.02 }, false);
+  b.sides("cuff", () => merge(fold(0.12, 0.87), fold(-0.12, 0.87)), { bevel: 0.02 }, false);
+  b.sides("knee", () => merge(fold(-0.33, 0.86), fold(-0.58, 0.82)), { bevel: 0.02 }, false);
   b.sides("knee", () => merge(
     lathe([[0.36, 0.62], [0.58, 0.68], [0.66, 0.8], [0.66, 0.96], [0.54, 1.06], [0.42, 1.04]], 24, brass, "z"),
     lathe([[0.02, 0.98], [0.3, 0.96], [0.44, 0.86], [0.44, 0.7]], 20, second, "z"),

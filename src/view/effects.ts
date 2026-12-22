@@ -189,7 +189,7 @@ export class Effects {
         const c = by ? TEAM[by.team]! : TEAM[1]!;
         const melee = e.s.includes(".") && /\.(n|f|s|b|d|cm|spmelee)$/.test(e.s) && !e.s.startsWith("kedge.spmelee");
         const k = Math.min(1.5, Math.max(0.5, e.v / 75));
-        this.glow.add(SPRITE.flash, { at, size: 2.6 * k, color: [3.6, 3.1, 2.3], life: 4 });
+        this.glow.add(SPRITE.flash, { at, size: 1.9 * k, color: [3.6, 3.1, 2.3], life: 3 });
         this.glow.add(SPRITE.ring, { at, size: 1.4, grow: 0.7 * k, color: [c[0] * 1.8, c[1] * 1.8, c[2] * 1.8], alpha: 0.7, life: 8, spin: 0 });
         this.burstOut(at, Math.round((melee ? 20 : 12) * k), melee ? 2.3 : 1.6, [2.8, 1.7, 0.8], 0.17, 16, 2.6);
         this.flakes(at, Math.round(5 * k), 0.62, f ? groundAt(w.stage, f.x, f.z, f.y + 3) : -999);
@@ -504,7 +504,10 @@ export class Effects {
       }
       if (a.blade.length > 2) {
         const rows = a.blade.slice().sort((x, y) => y.age - x.age);
-        this.arcs.sheet(rows, [c[0] * 1.3, c[1] * 1.3, c[2] * 1.3], [3.2, 2.9, 2.3], (k) => Math.min(1, k * 1.9));
+        const sail = a.rig.model.id === "halyard";
+        const root = sail ? 0.62 : 0.42;
+        const edge = rows.map((r) => ({ a: [r.a[0] + (r.b[0] - r.a[0]) * root, r.a[1] + (r.b[1] - r.a[1]) * root, r.a[2] + (r.b[2] - r.a[2]) * root] as V, b: r.b }));
+        this.arcs.sheet(edge, sail ? [0.7, 1.15, 1.1] : [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7], sail ? [2.4, 3, 2.9] : [3.4, 1.9, 0.8], (k) => k * k * 0.9);
       }
       if (f.act?.barrier && f.af >= f.act.barrier.from && f.af <= f.act.barrier.to) {
         const s = Math.sin(a.yaw);

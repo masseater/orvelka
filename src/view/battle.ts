@@ -28,7 +28,12 @@ export class BattleView {
   constructor(readonly renderer: WebGPURenderer, readonly world: World, slots: { slot: number; target: CanvasTarget | null }[], quality: Quality) {
     this.arena = createArena(renderer, world.stage, quality === "low" ? 2048 : 4096);
     this.actors = world.fighters.map((f) => new Actor(f.slot, f));
-    for (const a of this.actors) this.arena.scene.add(a.rig.mesh);
+    const mine = world.fighters.find((f) => f.slot === slots[0]?.slot)?.team ?? 0;
+    for (const a of this.actors) {
+      this.arena.scene.add(a.rig.mesh);
+      const own = world.fighters.find((f) => f.slot === a.slot)!.team === mine;
+      a.rig.uniforms.side.value.set(own ? 0xb3b39f : 0xf9628c);
+    }
     this.spots = this.actors.map(() => {
       const k = uniform(0.5);
       const m = new MeshBasicNodeMaterial({ color: 0x0b0708, transparent: true, depthWrite: false });

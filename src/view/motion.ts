@@ -13,6 +13,10 @@ const ease = (t: number): number => {
   return k * k * (3 - 2 * k);
 };
 
+const sweep = (af: number, start: number, active: number): number => ease((af - start + 5) / (active + 6));
+
+const LEAD: Partial<Record<Channel, number>> = { waistY: 1.5, waistX: 1.5, yaw: 1.6, chestY: 1.28, chestX: 1.28, chestZ: 1.28, pitch: 1.4, Lx: 1.7, Lz: 1.7, Rx: 1.7, Rz: 1.7, Lp: 1.7, Rp: 1.7, py: 1.7 };
+
 const FOOT: ReadonlySet<Channel> = new Set(["Lx", "Ly", "Lz", "Lp", "Rx", "Ry", "Rz", "Rp", "py"] as Channel[]);
 const SOFT: ReadonlySet<Channel> = new Set(["sail", "sailL", "sailUp", "sailBack", "skirt", "heat"] as Channel[]);
 
@@ -143,26 +147,31 @@ export class Motion {
         const burst = clamp(1 - (f.sf - 4) / 12, 0, 1);
         const gather = f.sf < 4;
         const gait = s.hover && f.grounded;
-        const sway = Math.sin(f.sf * 0.16) * 0.06;
+        const sway = Math.sin(f.sf * 0.13) * 0.11 * clamp((f.sf - 10) / 16, 0, 1);
+        const swim = Math.sin(f.sf * 0.13 - 0.9) * clamp((f.sf - 12) / 16, 0, 1);
         const lean = gait ? 0.3 + burst * 0.2 : gather ? 0.42 : (1.08 + burst * 0.24) * s.dive;
         air(gather
           ? { pitch: lean, py: -0.6, Lz: 1.6, Rz: -0.6, Ly: 3.1, Ry: 3.6, Lp: 0.3, Rp: 0.9, waistX: 0.2, chestX: 0.3, headX: -0.5 }
-          : { pitch: lean, yaw: sway + 0.3, Lz: 0.6 - burst * 1.4, Rz: -6.4 - burst * 0.8, Ly: 5.2 - burst * 0.4, Ry: 3.4 + burst * 0.5, Lx: st + 0.7, Rx: st + 0.9, Lp: 0.75, Rp: 1.6, waistX: -0.12, waistY: -0.1, chestY: -0.16, chestX: -0.2, chestZ: sway, headX: -lean * 0.78 });
+          : { pitch: lean, yaw: sway + 0.3, Lz: 0.6 - burst * 1.4, Rz: -6.4 - burst * 0.8 + swim * 0.9, Ly: 5.2 - burst * 0.4 + swim * 0.5, Ry: 3.4 + burst * 0.5 - swim * 0.6, Lx: st + 0.7, Rx: st + 0.9, Lp: 0.75, Rp: 1.6, waistX: -0.12, waistY: -0.1, chestY: -0.16, chestX: -0.2, chestZ: sway, headX: -lean * 0.78 });
         if (gait) put({ pitch: 0.16 + burst * 0.14, yaw: sway * 0.5, Lz: 2.7, Rz: 0.7, Lx: 1.7, Rx: 1.9, Ly: 0.1, Ry: 0.1, Lp: -0.12, Rp: -0.08, py: -1.9, chestX: 0.16, headX: -0.3 });
         p.rx += 0.42;
         p.lx += 0.55;
         p.lz += 0.18;
         p.roll = clamp(-wrap(Math.atan2(f.dirX, f.dirZ) - f.yaw) * 0.6, -0.5, 0.5);
         p.sail = 0.12 + burst * 0.3;
-        p.sailBack = 0.5 + burst * 0.35;
-        p.heat = 1;
+        p.sailBack = 0.5 + burst * 0.35 + swim * 0.1;
+        p.sailUp = swim * 0.12;
+        p.pitch += swim * 0.05;
+        p.heat = 0.62 + burst * 0.38;
         omega = f.sf < 10 ? 38 : 12;
         upper = f.sf < 10 ? 30 : 12;
         break;
       }
       case ST.dashEnd:
       case ST.stepEnd:
-        air({ pitch: -0.2, Lz: 2.1, Rz: 0.4, Ly: 1.1, Ry: 1.6, Lp: -0.1, Rp: 0.2, chestX: 0.05, headX: 0.1 });
+        air({ pitch: -0.36, Lz: 3.0, Rz: 1.0, Ly: 1.5, Ry: 1.9, Lp: -0.3, Rp: 0, chestX: 0.24, waistX: 0.1, headX: 0.05 });
+        omega = 22;
+        upper = 11;
         p.lz += 0.4;
         p.rz += 0.25;
         p.sail = 0.6;
@@ -242,7 +251,7 @@ export class Motion {
       case ST.recoil: {
         const k = 1 - ease(f.sf / Math.max(1, f.sd));
         const wob = Math.sin(f.sf * 0.42) * 0.1 * k;
-const z = this.blow;
+        const z = this.blow;
         const q = k * z.k;
         put({ py: f.grounded ? -1.7 * q - 0.4 : 0, pitch: 0.36 * q * z.ahead, roll: -0.3 * q * z.across, pz: 1.1 * q * z.ahead, px: 0.9 * q * z.across, Lz: 2.0 - 1.4 * q * z.ahead, Rz: -1.8 - 1.0 * q * z.ahead, Lx: st + 0.5 + q * z.across, Rx: st + 0.5 - q * z.across, Ly: f.grounded ? Math.max(0, -z.ahead) * 1.2 * q : 1, Ry: f.grounded ? 0 : 1.6, Rp: 0.3 * q, chestX: 0.5 * q * z.ahead + wob, waistX: 0.28 * q * z.ahead, chestY: -0.5 * q * z.across, chestZ: -0.4 * q * z.across + wob, headX: -0.55 * q * z.ahead, headY: 0.4 * q * z.across, rx: 0.9 * q * z.ahead - 0.1, rz: 0.55 + 0.6 * q, re: -0.35 - 0.4 * (1 - k), lx: 1.1 * q * z.ahead - 0.1, lz: 0.6 + 0.7 * q, le: -0.5 });
         p.sail = 0.5 * k;
@@ -257,8 +266,14 @@ const z = this.blow;
         break;
       }
       case ST.knock: {
-        const k = clamp(f.sf / 26, 0, 1);
-        air({ tumble: mix(0.5, 1.35, k), roll: Math.sin(f.sf * 0.09) * 0.35, Lz: 1.8, Rz: 0.2, Ly: 1.6, Ry: 2.4, Lx: st + 0.6, Rx: st + 0.9, chestX: 0.36, headX: 0.35, rx: -1.3, rz: 1.0, re: -0.5, lx: -1.0, lz: 1.2, le: -0.4, sail: 0.7, sailUp: 0.6 });
+        const k = clamp(f.sf / 30, 0, 1);
+        const late = clamp((f.sf - 4) / 8, 0, 1);
+        const drag = Math.sin(f.sf * 0.17) * late * Math.max(0.35, 1 - f.sf / 70);
+        const z = this.blow;
+        air({ tumble: mix(0.35, 1.4, k), yaw: -(z.across || 0.4) * Math.min(1.5, f.sf * 0.034), roll: -z.across * 0.4 * (1 - k) + Math.sin(f.sf * 0.09) * 0.3, Lz: 1.8, Rz: 0.2, Ly: 1.6, Ry: 2.4, Lx: st + 0.6, Rx: st + 0.9, chestX: mix(-0.35, 0.36, late), waistX: mix(-0.2, 0.15, late), headX: mix(0.55, -0.3, late) + drag * 0.2, rx: mix(0.2, -1.35, late) + drag * 0.5, rz: 1.0 + drag * 0.3, re: -0.5 - drag * 0.35, lx: mix(0.1, -1.0, late) - drag * 0.45, lz: 1.15 - drag * 0.3, le: -0.45 + drag * 0.3, sail: 0.7, sailUp: 0.6 });
+        p.Lz += drag * 1.7;
+        p.Rz -= drag * 1.9;
+        p.Ly += late * 0.9 + drag * 0.6;
         omega = 16;
         upper = 12;
         break;
@@ -332,7 +347,7 @@ const z = this.blow;
         p.sailBack = 0.5;
       }
       if (sw.spin && f.mPhase === 1 && f.af >= stage.start - 3) twist = clamp((f.af - stage.start + 3) / (stage.active + 8), 0, 1) * Math.PI * 2 * (stage.hits ? 2 : 1);
-      upper = f.mPhase === 0 ? 24 : f.af < stage.start - 3 ? 30 : f.af < stage.start + stage.active + 4 ? 62 : 14;
+      upper = f.mPhase === 0 ? 24 : f.af < stage.start - 4 ? 30 : f.af < stage.start + stage.active + 5 ? 74 : 14;
       omega = Math.max(omega, upper * 0.7);
       if (this.rig.model.id === "halyard") put({ blade: 1, gun: 0 });
     } else if (f.act) {
@@ -455,12 +470,12 @@ const z = this.blow;
         to(af < start - 3 ? THRUST.wind : THRUST.hit, af < start - 3 ? 0.4 : 0.55);
         return;
       }
-      const t = clamp((af - start + 3) / (active + 5), 0, 1);
-      if (af < start - 3) {
+      const t = sweep(af, start, active);
+      if (af < start - 5) {
         this.angle += (arc.from - this.angle) * 0.42;
         this.tilt += (arc.tilt - this.tilt) * 0.42;
       } else {
-        this.angle = arc.from + (arc.to - arc.from) * (1 - (1 - t) ** 2.2);
+        this.angle = arc.from + (arc.to - arc.from) * t - Math.sign(arc.to - arc.from) * 0.45 * ease((af - start - active - 5) / 14);
         this.tilt = arc.tilt;
       }
       const way = Math.sign(arc.to - arc.from);
@@ -470,7 +485,7 @@ const z = this.blow;
       const reach = id === "cutwater" ? 6.6 : 6.1;
       const q = this.angle;
       const e: [number, number, number] = [Math.cos(q) * Math.cos(this.tilt) * way, -Math.cos(q) * Math.sin(this.tilt) * way, -Math.sin(q) * way];
-      to({ h: [r[0] * reach - 0.8, r[1] * reach + 1.4, r[2] * reach + 0.6], d: ray(q), e }, af < start - 3 ? 0.55 : 1);
+      to({ h: [r[0] * reach - 0.8, r[1] * reach + 1.4, r[2] * reach + 0.6], d: ray(q), e }, af < start - 5 ? 0.55 : 1);
       return;
     }
     if (id === "halyard") {
@@ -566,12 +581,15 @@ const z = this.blow;
 
   private swing(p: Pose, put: (o: Part) => void, sw: { wind: Part; hit: Part }, af: number, start: number, active: number, total: number, ground: boolean): void {
     const legs = { Ly: p.Ly, Ry: p.Ry, py: p.py };
-    if (af < start - 4) put(sw.wind);
+    if (af < start - 5) put(sw.wind);
     else {
-      put(sw.hit);
-      const after = af - start - active;
+      for (const c in sw.hit) {
+        const k = ease(((af - start + 5) / (active + 6)) * (LEAD[c as Channel] ?? 1.1));
+        p[c as Channel] = mix(sw.wind[c as Channel] ?? p[c as Channel], sw.hit[c as Channel]!, k);
+      }
+      const after = af - start - active - 3;
       if (after > 0) {
-        const k = ease(after / Math.max(1, total - start - active));
+        const k = ease(after / Math.max(1, total - start - active - 3));
         for (const c of ["rx", "ry", "re", "waistY", "chestY", "chestX", "py"] as Channel[]) p[c] = mix(p[c], this.style.carry[c] ?? (c === "py" ? -0.6 : 0), k * 0.7);
       }
     }
@@ -676,6 +694,7 @@ const z = this.blow;
       hb.rotation.set(hx, 0, hz, "ZXY");
       const kb = b[`knee${n}`]!;
       kb.rotation.set(Math.PI - inner, 0, 0);
+      set(`cuff${n}`, (Math.PI - inner) * 0.5, 0, 0);
       q.copy(pq).multiply(hb.quaternion).multiply(kb.quaternion).invert();
       const fp = g(`${n}p`);
       q2.setFromEuler(e.set(fp, splay, 0, "YXZ"));
