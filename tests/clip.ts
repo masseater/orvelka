@@ -45,12 +45,16 @@ function shells(a: Actor): Shell[] {
     const bone = names.indexOf(p.bone);
     const at = (k: number): Vector3 => new Vector3().fromBufferAttribute(pos as never, k).sub(rest[bone]!);
     const seen = new Map<string, Vector3>();
-    for (let k = p.from; k < p.to; k++) {
-      const v = at(k);
-      seen.set(`${v.x.toFixed(1)},${v.y.toFixed(1)},${v.z.toFixed(1)}`, v);
+    const keep = (v: Vector3): void => {
+      const key = [v.x, v.y, v.z].map((x) => Math.round(x / 0.4)).join();
+      if (!seen.has(key)) seen.set(key, v);
+    };
+    for (let k = 0; k < tris[i]!.length; k += 3) {
+      const [a, b, c] = [at(tris[i]![k]!), at(tris[i]![k + 1]!), at(tris[i]![k + 2]!)];
+      const n = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / 0.4));
+      for (let q = 0; q <= n; q++) for (let r = 0; r <= n - q; r++) keep(new Vector3().addScaledVector(a, q / n).addScaledVector(b, r / n).addScaledVector(c, (n - q - r) / n));
     }
     const all = [...seen.values()];
-    const step = Math.max(1, Math.floor(all.length / 36));
     const tri = new Float32Array(tris[i]!.length * 3);
     tris[i]!.forEach((k, n) => at(k).toArray(tri, n * 3));
     const lo = new Vector3(1e9, 1e9, 1e9);
@@ -59,16 +63,16 @@ function shells(a: Actor): Shell[] {
       lo.min(v);
       hi.max(v);
     }
-    out.push({ bone, label: `${p.name || "part"}#${i}`, points: all.filter((_, k) => k % step === 0), tri, lo, hi });
+    out.push({ bone, label: `${p.name || "part"}#${i}`, points: all, tri, lo, hi });
   });
   return out;
 }
 
 const face = new Triangle();
 const spot = new Vector3();
-function depthIn(p: Vector3, s: Shell): number {
+const RAYS = [[0.0137, 0.9998, 0.0091], [0.9997, 0.0113, 0.0171], [0.0157, 0.0121, 0.9997]];
+function enclosed(p: Vector3, s: Shell, d: number[]): boolean {
   const t = s.tri;
-  const d = [0.0137, 0.9998, 0.0091];
   let cross = 0;
   for (let i = 0; i < t.length; i += 9) {
     const ax = t[i]!, ay = t[i + 1]!, az = t[i + 2]!;
@@ -85,7 +89,12 @@ function depthIn(p: Vector3, s: Shell): number {
     if (v < 0 || u + v > 1) continue;
     if ((fx * qx + fy * qy + fz * qz) / det > 0) cross++;
   }
-  if (cross % 2 === 0) return 0;
+  return cross % 2 === 1;
+}
+
+function depthIn(p: Vector3, s: Shell): number {
+  const t = s.tri;
+  if (!RAYS.every((d) => enclosed(p, s, d))) return 0;
   let near = 1e9;
   for (let i = 0; i < t.length; i += 9) {
     face.a.fromArray(t, i);
@@ -98,7 +107,7 @@ function depthIn(p: Vector3, s: Shell): number {
 
 const STATE: Record<number, string> = Object.fromEntries(Object.entries(ST).map(([k, v]) => [v, k]));
 
-export function clips(machine: number, frames = 2400, every = 12): Clip[] {
+export function clips(machine: number, frames = 2400, every = 7): Clip[] {
   const w = createWorld({ stage: 0, seed: 9 + machine, slots: [{ machine, burst: 0 }, null, { machine: machine === 1 ? 0 : 1, burst: 0 }, null] });
   const minds = w.fighters.map((f) => new Cpu(f.slot, 3, 9));
   const f = w.fighters[0]!;

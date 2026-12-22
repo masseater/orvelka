@@ -2,9 +2,8 @@ import { writeFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { clips } from "./clip.ts";
 
-test.each([0, 1, 2, 3])("機体%iの装甲は、戦闘中の姿勢で0.75(全高の約4%)より深くめり込まない", (m) => {
+test.each([0, 1, 2, 3])("機体%iの装甲と武器は、戦闘中のどの姿勢でも0.7(全高の約4%)より深くめり込まず、0.45を超えるのは全姿勢の2%まで", (m) => {
   const all = clips(m);
   if (process.env.CLIP) writeFileSync(`${process.env.CLIP}/${m}.json`, JSON.stringify(all.filter((c) => c.depth > 0.3), null, 1));
-  const body = all.filter((c) => !/blade|bow|gun/.test(c.pair) && c.often > 0.05);
-  expect(body.filter((c) => c.depth > 0.75).map((c) => c.pair)).toEqual([]);
-}, 60000);
+  expect(all.filter((c) => c.depth > 0.7 || (c.depth > 0.45 && c.often > 0.02)).map((c) => `${c.pair} ${c.depth} ${c.often}`)).toEqual([]);
+}, 120000);

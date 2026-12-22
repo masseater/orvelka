@@ -1,6 +1,6 @@
 import { Bone, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
-import { type MechUniforms, mechMaterial, outlineMaterial } from "./material.ts";
+import { type MechUniforms, ghostMaterial, mechMaterial, outlineMaterial } from "./material.ts";
 
 export interface MechRig {
   model: MechModel;
@@ -8,6 +8,7 @@ export interface MechRig {
   bones: Record<string, Bone>;
   uniforms: MechUniforms;
   edge: SkinnedMesh;
+  ghost: SkinnedMesh;
 }
 
 export function createRig(model: MechModel): MechRig {
@@ -34,5 +35,13 @@ export function createRig(model: MechModel): MechRig {
   edge.frustumCulled = false;
   edge.visible = false;
   mesh.add(edge);
-  return { model, mesh, bones, uniforms, edge };
+  const ghost = new SkinnedMesh(model.geometry, ghostMaterial());
+  ghost.bind(mesh.skeleton, new Matrix4());
+  ghost.frustumCulled = false;
+  ghost.visible = false;
+  mesh.renderOrder = 2;
+  edge.renderOrder = 2;
+  ghost.renderOrder = 1;
+  mesh.add(ghost);
+  return { model, mesh, bones, uniforms, edge, ghost };
 }

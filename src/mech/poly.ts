@@ -689,6 +689,61 @@ export function bake(p: Poly, bevel: number): Baked {
   return out;
 }
 
+export function fittings(p: Poly, mat: { stud: number; print: number }): Baked {
+  const out: Baked = { pos: [], nor: [], info: [], idx: [] };
+  const put = (loop: V3[], n: V3, m: number, edge: number): void => {
+    const at = out.pos.length / 3;
+    for (const v of loop) {
+      out.pos.push(...v);
+      out.nor.push(...n);
+      out.info.push(m, edge, 0, 0.6);
+    }
+    for (let i = 1; i + 1 < loop.length; i++) out.idx.push(at, at + i, at + i + 1);
+  };
+  p.faces.forEach((f, fi) => {
+    if (f.tag !== "panel" || f.v.length < 4 || f.v.length > 8) return;
+    const size = area(p, f);
+    if (size < 0.55) return;
+    const n = p.normal(f);
+    const c = p.center(f);
+    const ring = f.v.map((i) => p.pos[i]!);
+    if (ring.some((v) => Math.abs(dot(sub(v, c), n)) > 0.02)) return;
+    const sides = ring.map((v, i) => ({ v, i, l: len(sub(ring[(i + 1) % ring.length]!, v)) }));
+    const long = sides.reduce((a, b) => (b.l > a.l ? b : a));
+    const u = norm(sub(ring[(long.i + 1) % ring.length]!, long.v));
+    const w = cross(n, u);
+    const r = size > 2.4 ? 0.075 : 0.05;
+    const seat = r + 0.08;
+    ring.forEach((v, i) => {
+      const a = norm(sub(ring[(i + 1) % ring.length]!, v));
+      const b = norm(sub(ring[(i + ring.length - 1) % ring.length]!, v));
+      const open = Math.sqrt(Math.max(0.05, (1 - dot(a, b)) / 2));
+      const spot = add(v, mul(norm(add(a, b)), seat / open));
+      if (len(sub(spot, v)) > len(sub(c, v)) * 0.6) return;
+      const hex = Array.from({ length: 6 }, (_, k) => add(mul(u, Math.cos((k * Math.PI) / 3)), mul(w, Math.sin((k * Math.PI) / 3))));
+      const top = hex.map((h) => add(add(spot, mul(h, r * 0.8)), mul(n, 0.035)));
+      const foot = hex.map((h) => add(spot, mul(h, r)));
+      put(top, n, mat.stud, 0);
+      for (let k = 0; k < 6; k++) {
+        const j = (k + 1) % 6;
+        put([foot[k]!, foot[j]!, top[j]!, top[k]!], norm(add(hex[k]!, hex[j]!)), mat.stud, 1);
+      }
+    });
+    if (size < 1.5) return;
+    const start = add(add(long.v, mul(u, long.l * 0.5 - 0.3)), add(mul(w, 0.17), mul(n, 0.008)));
+    const word = (fi * 7 + f.v.length) % 4;
+    let x = 0;
+    for (let k = 0; k < 5 + word; k++) {
+      const wide = k === 0 ? 0.16 : 0.05 + ((k * 5 + word) % 3) * 0.025;
+      const high = k === 0 ? 0.16 : 0.075;
+      const o = add(start, mul(u, x));
+      put([o, add(o, mul(u, wide)), add(add(o, mul(u, wide)), mul(w, high)), add(o, mul(w, high))], n, mat.print, 0);
+      x += wide + 0.035;
+    }
+  });
+  return out;
+}
+
 function planarConvex(c: V3[], n: V3): boolean {
   for (let i = 0; i < 4; i++) {
     const a = sub(c[(i + 1) % 4]!, c[i]!);

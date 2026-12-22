@@ -225,10 +225,10 @@ export function dress(b: StageBuilder, stage: Stage): void {
     near(9, spool, [1.8, 4]);
     near(5, () => stairs(4.4), [1.5, 2]);
     near(4, () => anchor(1.3), [5, 9]);
-    loose(7, shack, 9, 0.9);
-    loose(11, () => [heap(span(2.2, 4), span(1.2, 2.2), mark), heap(span(1.6, 3), span(1, 1.6), trim).move(span(4, 6), 0, span(-2, 2))], 9);
-    loose(5, () => pipes(17), 13);
-    loose(6, drums, 6);
+    loose(4, shack, 9, 0.9);
+    loose(7, () => [heap(span(2.2, 4), span(1.2, 2.2), mark), heap(span(1.6, 3), span(1, 1.6), trim).move(span(4, 6), 0, span(-2, 2))], 9);
+    loose(3, () => pipes(17), 13);
+    loose(4, drums, 6);
   } else if (stage.id === "drydock") {
     track(b, -62, -206, -152);
     onto("quay", 5, hatch);
@@ -247,23 +247,23 @@ export function dress(b: StageBuilder, stage: Stage): void {
     near(10, spool, [1.8, 3.5]);
     near(6, () => stairs(6), [1.6, 2]);
     near(5, () => [grille(3.4, 2.4, 1.2, 6).move(0, 1.2, 0)], [1.4, 2]);
-    loose(7, () => pipes(15), 12);
-    loose(6, () => anchor(1.5), 11);
-    loose(8, () => [block(0, 0, 0, 3.4, 1.5, 1.7, second), block(0.6, 1.5, 0, 2, 1, 1.4, accent), block(-2.7, 0, 0.6, 1.4, 1.2, 1.4, trim)], 7);
+    loose(4, () => pipes(15), 12);
+    loose(4, () => anchor(1.5), 11);
+    loose(5, () => [block(0, 0, 0, 3.4, 1.5, 1.7, second), block(0.6, 1.5, 0, 2, 1, 1.4, accent), block(-2.7, 0, 0.6, 1.4, 1.2, 1.4, trim)], 7);
   } else {
     bounds(21, () => [lathe([[2.2, -1], [2.4, 0.4], [1.9, 1.6], [2.3, 2.6], [1.2, 3.1]], 9, rnd() < 0.5 ? main : second, "y").scale(span(0.8, 1.7), span(0.7, 1.2), 1)]);
     wire([[-206, -20], [-170, -34], [-150, -8], [-128, 34], [-84, 62], [-66, 116], [-88, 186]], 10);
     wire([[206, 20], [172, 34], [150, 6], [128, -36], [84, -62], [66, -116], [88, -186]], 10);
-    loose(12, () => {
+    loose(7, () => {
       const y = [shack(), [heap(1, 0.8, second).move(5, 0, 1)]].flat();
       return y;
     }, 9, 0.9);
     near(6, () => stairs(5), [1.6, 2.4]);
     near(8, drums, [1.8, 4]);
-    loose(8, drums, 6);
-    loose(4, truck, 8, 0.86);
-    loose(6, spool, 6);
-    loose(16, () => {
+    loose(5, drums, 6);
+    loose(2, truck, 8, 0.86);
+    loose(4, spool, 6);
+    loose(10, () => {
       const p: Poly[] = [];
       const n = 3 + Math.floor(rnd() * 3);
       for (let i = 0; i < n; i++) p.push(tube([[i * 1.7, -0.5, 0], [i * 1.7 + 0.2, 2.4, 0.3], [i * 1.7 + 0.1, 4.0, 1.4], [i * 1.7, 4.4, 2.6]], span(0.2, 0.34), main, 7));

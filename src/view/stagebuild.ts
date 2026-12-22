@@ -38,7 +38,7 @@ export const LOOKS: Record<string, StageLook> = {
   drydock: {
     sky: { zenith: 0x4b6c9c, mid: 0xd0a8a0, haze: 0xffcf96, ground: 0x8f8078, sun: 0xffd9a8, sunPower: 5.6, sunDir: [0.72, 0.5, 0.38], ambient: 0.75, fogNear: 200, fogFar: 1300, cloud: 0.7 },
     soil: [0xb9b8b2, 0x8c9092, 0xd2cbbd], crack: 0.16, crackScale: 0.03, ripple: 0.05, pool: 0.5, poolTint: 0x39514f, dust: 0xc4b6a2, pave: 1,
-    palette: paint({ main: 0xb4b0a6, second: 0x2f7272, accent: 0xd8552a, frame: 0x545054, trim: 0xe6b23a }),
+    palette: paint({ main: 0xb4b0a6, second: 0x2f7272, accent: 0x99513a, frame: 0x545054, trim: 0xe6b23a }),
   },
   whalefall: {
     sky: { zenith: 0x3f7480, mid: 0x9cc4b4, haze: 0xf0e2b0, ground: 0x7a7a66, sun: 0xffe7b4, sunPower: 5.8, sunDir: [-0.55, 0.48, -0.5], ambient: 0.42, fogNear: 160, fogFar: 1300, cloud: 0.9 },

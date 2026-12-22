@@ -45,9 +45,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
     if (times.includes(t)) {
       const r = createRig(mech);
       const m = new Motion(r);
-      m.cur = { ...motion.cur };
-      m.prev = { ...motion.cur };
-      (m as unknown as { spinAngle: number }).spinAngle = (motion as unknown as { spinAngle: number }).spinAngle;
+      m.mirror(motion);
       m.apply(1, f, w);
       const g = new Group();
       g.add(r.mesh);

@@ -1,8 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
-import { type Poly, type V3, bake, reseed } from "./poly.ts";
+import { type Poly, type V3, bake, fittings, reseed } from "./poly.ts";
 
 export const MAT = {
-  main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, brass: 9, mark: 10, gun: 11, edge: 12, deep: 13,
+  main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, brass: 9, mark: 10, gun: 11, edge: 12, deep: 13, print: 14,
 } as const;
 
 export interface Paint {
@@ -12,6 +12,8 @@ export interface Paint {
   glow?: number;
 }
 export type Palette = Record<number, Paint>;
+
+const PRINT: Paint = { color: 0x57504c, rough: 0.7, metal: 0 };
 
 export interface BoneDef {
   name: string;
@@ -88,6 +90,23 @@ export class Builder {
     const to = this.pos.length / 3;
     for (let i = from; i < to; i++) this.bone.push(bi);
     this.parts.push({ bone, name: o.name ?? "", armor, from, to });
+    if (!armor) return;
+    this.fit(poly, o);
+    const end = this.pos.length / 3;
+    for (let i = to; i < end; i++) this.bone.push(bi);
+    if (end > to) this.parts.push({ bone, name: "fitting", armor: false, from: to, to: end });
+  }
+
+  private fit(poly: Poly, o: AddOptions): void {
+    const q = o.rot || o.at ? poly.clone() : poly;
+    if (o.rot) q.turn(o.rot[0], o.rot[1], o.rot[2]);
+    if (o.at) q.move(o.at[0], o.at[1], o.at[2]);
+    const b = fittings(q, { stud: MAT.steel, print: MAT.print });
+    const base = this.pos.length / 3;
+    for (const v of b.pos) this.pos.push(v);
+    for (const v of b.nor) this.nor.push(v);
+    for (const v of b.info) this.info.push(v);
+    for (const v of b.idx) this.idx.push(v + base);
   }
 
   private append(poly: Poly, o: AddOptions): void {
@@ -124,6 +143,14 @@ export class Builder {
     }
   }
 
+  grow(bone: string, k: V3): void {
+    const at = this.bones.findIndex((b) => b.name === bone);
+    this.bone.forEach((b, i) => {
+      if (b !== at) return;
+      for (const q of [0, 1, 2] as const) this.pos[i * 3 + q]! *= k[q];
+    });
+  }
+
   nozzle(bone: string, at: V3, dir: V3, r: number, group: Nozzle["group"]): void {
     if (this.bones.some((b) => b.name === `${bone}L`)) {
       this.nozzles.push({ bone: `${bone}L`, at, dir, r, group });
@@ -149,7 +176,7 @@ export class Builder {
     const position = new Float32Array(this.pos);
     for (let i = 0; i < n; i++) {
       const m = this.info[i * 4]!;
-      const p = this.palette[m]!;
+      const p = this.palette[m] ?? PRINT;
       c.setHex(p.color);
       const r = this.info[i * 4 + 3]!;
       color[i * 3] = c.r;

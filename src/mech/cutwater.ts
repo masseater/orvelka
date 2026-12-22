@@ -3,8 +3,8 @@ import { bell, bellows, bolts, disc, fingerRow, hollow, hose, merge, palm, pisto
 import { type Poly, type V2, type V3, hull, keel, lathe, loft, slab, sym } from "./poly.ts";
 
 export const CUTWATER_PAINT: Palette = {
-  [MAT.main]: { color: 0x74405f, rough: 0.36, metal: 0.05 },
-  [MAT.second]: { color: 0x4e443f, rough: 0.78, metal: 0.1 },
+  [MAT.main]: { color: 0x74405f, rough: 0.27, metal: 0.05 },
+  [MAT.second]: { color: 0x4e443f, rough: 0.88, metal: 0.05 },
   [MAT.accent]: { color: 0xc3954a, rough: 0.34, metal: 0.8 },
   [MAT.frame]: { color: 0x5a5048, rough: 0.5, metal: 0.45 },
   [MAT.steel]: { color: 0x9a9490, rough: 0.32, metal: 0.92 },
@@ -29,7 +29,7 @@ export function cutwater(): MechModel {
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 1, 0.05]);
   b.joint("neck", "chest", [0, 3.7, 1.0]);
-  b.joint("head", "neck", [0, 0.42, 0.28]);
+  b.joint("head", "neck", [0, 0.62, 0.55]);
   b.pair("pauldron", "chest", [2.25, 2.3, -0.1]);
   b.pair("shoulder", "chest", [3.25, 1.95, -0.1]);
   b.pair("elbow", "shoulder", [0.15, -2.45, 0]);
@@ -111,7 +111,7 @@ function body(b: Builder): void {
     sym(y + 0.42, [[0, z * 1.14], [w * 0.68, z * 0.88], [w * 1.08, z * 0.34], [w * 0.98, z * 0.22], [w * 0.58, z * 0.58], [0, z * 0.7]]),
   ], second);
   b.armor("waist", band(0, 1.12, 1.24), { bevel: 0.03 });
-  b.armor("waist", band(0.42, 1.12, 1.24), { bevel: 0.03 });
+  b.armor("waist", band(0.42, 0.94, 0.88), { bevel: 0.03 });
   const c = loft([
     sym(-0.2, [[0, 1.5], [0.6, 1.05], [1.05, 0.5], [1.05, -0.6], [0.6, -0.95], [0, -1]]),
     sym(0.6, [[0, 2.5], [1.05, 1.4], [1.72, 0.7], [1.75, -0.85], [1.05, -1.25], [0, -1.3]]),
@@ -152,7 +152,7 @@ function body(b: Builder): void {
 function face(b: Builder): void {
   b.frame("neck", lathe([[0.5, -1.1], [0.5, -0.05], [0.4, 0], [0.4, 0.2], [0.46, 0.25], [0.46, 0.5]], 20, frame, "y").turn(0.35, 0, 0));
   b.frame("head", hull([{ y: -0.2, w: 0.8, d: 0.9, c: 0.2 }, { y: 0.4, w: 1.05, d: 1.15, c: 0.24 }, { y: 0.8, w: 0.95, d: 1.05, c: 0.24 }], deep));
-  b.sides("head", () => slab([[-0.36, -0.05], [0.38, -0.05], [0.42, 0.1], [-0.36, 0.19]], 0.12, eye, { inset: 0.02 }).turn(0, 0.95 - Math.PI / 2, 0).move(0.42, 0.02, 0.6), { bevel: 0.01 }, false);
+  b.sides("head", () => slab([[-0.38, -0.08], [0.4, -0.08], [0.46, 0.1], [-0.38, 0.22]], 0.16, eye, { inset: 0.02 }).turn(0, 0.95 - Math.PI / 2, 0).move(0.42, 0.02, 0.6), { bevel: 0.01 }, false);
   const mask = loft([
     sym(-0.62, [[0, 1.0], [0.14, 0.8], [0.2, 0.2], [0, 0.1]]),
     sym(-0.36, [[0, 1.34], [0.34, 0.82], [0.48, 0.1], [0, 0]]),
@@ -178,6 +178,7 @@ function face(b: Builder): void {
   b.sides("head", () => hull([{ y: -0.3, w: 0.42, d: 0.95, c: 0.12 }, { y: 0.34, w: 0.34, d: 0.75, z: -0.08, c: 0.1 }], second).turn(0, 0.1, 0.14).move(0.74, 0.32, 0.1), { bevel: 0.03 });
   b.sides("head", () => slab([[-0.7, -0.35], [0.1, -0.55], [0.62, -0.3], [0.4, 0.3], [-0.72, 0.4]], 0.16, main, { inset: 0.05 }).turn(0, 0.1, 0.14).move(0.6, 0, 0), { bevel: 0.025 });
   b.armor("head", slab([[1.3, 0.62], [0.7, 1.1], [-0.4, 1.34], [-1.5, 1.2], [-1.3, 0.8]], 0.2, second, { inset: 0.07 }), { bevel: 0.025 });
+  b.grow("head", [1.2, 1.18, 1.18]);
 }
 
 function engines(b: Builder): void {

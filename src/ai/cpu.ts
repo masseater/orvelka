@@ -400,7 +400,8 @@ export class Cpu {
     const mate = allyOf(w, me);
     const order = mate?.order ?? 0;
     const d = len(foe.x - me.x, foe.z - me.z);
-    const scale = order === 1 ? 0.62 : order === 2 ? 1.5 : 1;
+    const twin = mate !== undefined && alive(mate) && spec(me).cost === 3000 && spec(mate).cost === 3000;
+    const scale = order === 1 ? 0.62 : order === 2 ? 1.5 : twin ? (me.slot < mate.slot ? 0.8 : 1.3) : 1;
     const weak = me.hp < me.hpMax * 0.3 && me.burstLeft === 0 ? 1.25 : 1;
     const near = h.range[0] * scale * weak;
     const far = h.range[1] * scale * weak;

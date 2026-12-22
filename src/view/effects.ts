@@ -137,11 +137,11 @@ export class Effects {
     const f = groundAt(w.stage, x, z, y + 4);
     const at: V = [x, y, z];
     this.glow.add(SPRITE.flash, { at, size: 7 * k, grow: 0.7 * k, color: [3.4, 2.9, 2.1], life: 7 });
-    this.glow.add(SPRITE.flash, { at, size: 11 * k, grow: 0.3, color: [color[0] * 1.6, color[1] * 1.6, color[2] * 1.6], life: 11, alpha: 0.8 });
-    this.glow.add(SPRITE.ring, { at, size: 4 * k, grow: 1.5 * k, color: [color[0] * 1.6 + 0.4, color[1] * 1.6 + 0.3, color[2] * 1.6 + 0.2], life: 15, spin: 0 });
+    this.glow.add(SPRITE.flash, { at, size: 7.5 * k, grow: 0.25, color: [color[0] * 1.6, color[1] * 1.6, color[2] * 1.6], life: 8, alpha: 0.5 });
+    this.glow.add(SPRITE.ring, { at, size: 3.4 * k, grow: 1.5 * k, color: [color[0] * 1.3 + 0.3, color[1] * 1.3 + 0.2, color[2] * 1.3 + 0.15], alpha: 0.3, life: 8, spin: 0 });
     this.burstOut(at, Math.round(14 * k), 1.7 * Math.sqrt(k), [2.6, 1.5, 0.7], 0.2, 20, 2.6);
-    this.puff(at, Math.round(6 * k), 0.34 * k, 3.4 * k, [0.34, 0.27, 0.23], 0.62, 34, -999, 0.09);
-    this.puff([x, y + k, z], Math.round(3 * k), 0.16 * k, 2.6 * k, [0.8, 0.42, 0.18], 0.7, 15, -999, 0.12);
+    this.puff(at, Math.round(6 * k), 0.34 * k, 2.6 * k, [0.34, 0.27, 0.23], 0.3, 26, -999, 0.09);
+    this.puff([x, y + k, z], Math.round(3 * k), 0.16 * k, 2 * k, [0.8, 0.42, 0.18], 0.4, 12, -999, 0.12);
     this.flakes(at, Math.round(7 * k), 0.8 * Math.sqrt(k), f);
     if (y - f < 9) {
       this.puff([x, f, z], Math.round(9 * k), 0.95 * k, 2.4 * k, this.dust, 0.5, 38, f, 0.04);
@@ -178,8 +178,8 @@ export class Effects {
         if (look === "drone" || look === "wall" || look === "mine") break;
         const big = look === "laser" ? 2.4 : look === "lance" ? 1.9 : look === "bolt" ? 1.5 : look === "tracer" ? 0.6 : look === "missile" ? 0.7 : 1;
         const p: V = [pos.x, pos.y, pos.z];
-        this.glow.add(SPRITE.flash, { at: p, size: 2.6 * big, color: [2.8, 2.2, 1.4], life: 5 });
-        this.glow.add(SPRITE.flash, { at: p, size: 3.6 * big, color: [team[0] * 1.8, team[1] * 1.8, team[2] * 1.8], life: 7, alpha: 0.7 });
+        this.glow.add(SPRITE.flash, { at: p, size: 1.5 * big, color: [2.8, 2.2, 1.4], life: 4 });
+        this.glow.add(SPRITE.flash, { at: p, size: 2 * big, color: [team[0] * 1.8, team[1] * 1.8, team[2] * 1.8], life: 5, alpha: 0.55 });
         if (look === "shell" || look === "bolt" || look === "lance" || look === "lob") this.puff(p, look === "shell" ? 2 : 5, 0.22 * big, 1.1 * big, [0.62, 0.55, 0.47], 0.42, 22, -999, 0.05);
         if (f && f.y - groundAt(w.stage, f.x, f.z, f.y) < 2 && big > 1.2) this.puff([f.x, f.y, f.z], 8, 0.7, 2.2, this.dust, 0.42, 30, f.y, 0.03);
         if (big > 1.2) this.shakes.push({ x: at[0], y: at[1], z: at[2], power: 0.35 * big, slot: e.a });
@@ -197,7 +197,7 @@ export class Effects {
         }
         this.glow.add(SPRITE.flash, { at, size: (melee ? 1.9 : 2.6) * k, color: [6, 5.4, 4.4], life: 3 });
         this.glow.add(SPRITE.flash, { at, size: (melee ? 3.2 : 4) * k, color: [2.6, 1.1, 0.3], alpha: melee ? 0.5 : 0.7, life: melee ? 4 : 6 });
-        this.glow.add(SPRITE.ring, { at, size: 1.4, grow: 0.7 * k, color: [c[0] * 1.8, c[1] * 1.8, c[2] * 1.8], alpha: 0.7, life: 8, spin: 0 });
+        this.glow.add(SPRITE.ring, { at, size: 1.4, grow: 0.62 * k, color: [c[0] * 1.5, c[1] * 1.5, c[2] * 1.5], alpha: 0.32, life: 6, spin: 0 });
         this.burstOut(at, Math.round((melee ? 20 : 12) * k), melee ? 2.3 : 1.6, [2.8, 1.7, 0.8], 0.17, 16, 2.6);
         this.flakes(at, Math.round(6 * k), 0.62, f ? groundAt(w.stage, f.x, f.z, f.y + 3) : -999, actor && PAINT[actor.rig.model.id]);
         this.puff(at, Math.round(2 * k), 0.16, 1.6 * k, [0.36, 0.3, 0.27], 0.42, 24, -999, 0.08);

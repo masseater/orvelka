@@ -3,6 +3,7 @@ import { ST, type Fighter, type World, alive, spec } from "../sim/state.ts";
 import { groundAt } from "../sim/stage.ts";
 import { wrap } from "../sim/math.ts";
 import { ACTS, ARCS, CHANNELS, type Channel, type Hold, KEEL, MOVES, THRUST, type Part, type Pose, STYLES, SWINGS, type Style, zero } from "./pose.ts";
+import { Clearance } from "./clearance.ts";
 import type { MechRig } from "./rig.ts";
 
 const SIDE = { L: 1, R: -1 } as const;
@@ -18,6 +19,9 @@ const sweep = (af: number, start: number, active: number): number => ease((af - 
 const LEAD: Partial<Record<Channel, number>> = { waistY: 1.5, waistX: 1.5, yaw: 1.6, chestY: 1.28, chestX: 1.28, chestZ: 1.28, pitch: 1.4, Lx: 1.7, Lz: 1.7, Rx: 1.7, Rz: 1.7, Lp: 1.7, Rp: 1.7, py: 1.7 };
 
 const FOOT: ReadonlySet<Channel> = new Set(["Lx", "Ly", "Lz", "Lp", "Rx", "Ry", "Rz", "Rp", "py"] as Channel[]);
+const CORE: ReadonlySet<Channel> = new Set(["pitch", "roll", "yaw", "tumble", "waistX", "waistY", "waistZ", "chestX", "chestY", "chestZ"] as Channel[]);
+const SLING = 1.25;
+const WRIST = 1.1;
 const FOLD = Math.cos(Math.PI - 1.95);
 const SOFT: ReadonlySet<Channel> = new Set(["sail", "sailL", "sailUp", "sailBack", "skirt", "heat"] as Channel[]);
 
@@ -42,6 +46,7 @@ export class Motion {
   private tilt = 0;
   private tmp = { v: new Vector3(), q: new Quaternion(), q2: new Quaternion(), q3: new Quaternion(), e: new Euler(), m: new Matrix4() };
   private slack: number;
+  private readonly clear: Clearance;
   private legs: { thigh: number; shin: number; sole: number };
 
   constructor(readonly rig: MechRig, seed = 0) {
@@ -54,6 +59,7 @@ export class Motion {
     this.slack = rig.model.id === "bollard" ? 0.3 : at("skirtFL")[2] * 0.75;
     this.cur.gun = 1;
     this.prev.gun = 1;
+    this.clear = new Clearance(rig.model, rig.bones);
   }
 
   kick(c: Channel, v: number): void {
@@ -65,6 +71,22 @@ export class Motion {
   }
 
   private blow = { ahead: -1, across: 0, k: 1 };
+
+  mirror(o: Motion): void {
+    this.cur = { ...o.cur };
+    this.prev = { ...o.prev };
+    this.spinAngle = o.spinAngle;
+    this.point = { ...o.point };
+    this.pointWas = { ...o.pointWas };
+    this.sway = { ...o.sway };
+    this.swayWas = { ...o.swayWas };
+    for (const [a, b] of [[this.grip, o.grip], [this.gripWas, o.gripWas]] as const) {
+      a.on = b.on;
+      a.h.copy(b.h);
+      a.d.copy(b.d);
+      a.e.copy(b.e);
+    }
+  }
 
   reset(): void {
     this.vel = zero();
@@ -226,7 +248,7 @@ export class Motion {
         const down = f.sf < hold ? 1 : 1 - ease((f.sf - hold) / Math.max(1, f.sd - hold));
         const deep = mix(4.4, 6, clamp((f.sd - 18) / 22, 0, 1));
         const late = f.sf < 4 ? 0.25 : 1;
-        put({ py: mix(-0.45, -deep, down), Lz: 1.7, Rz: -2.0, Lx: st + 0.6, Rx: st + 0.6, Rp: 0.6 * down, chestX: 0.58 * down * late * s.heavy + 0.02, waistX: 0.27 * s.heavy * down * late, headX: -0.62 * down * late });
+        put({ py: mix(-0.45, -deep, down), Lz: 1.7, Rz: -2.0, Lx: st + 0.6, Rx: st + 0.6, Rp: 0.6 * down, Ry: f.sf < 3 ? 1.3 : 0, chestX: 0.58 * down * late * s.heavy + 0.02, waistX: 0.27 * s.heavy * down * late, headX: -0.62 * down * late });
         if (long) {
           put({ Lz: 2.4, Rz: -2.7, Rp: 1.05 * down, chestY: 0.3 * down, chestZ: 0.14 * down, lx: -0.75 * down, lz: 0.35, le: -0.25, lg: -0.2 });
           p.rx += 0.5 * down;
@@ -433,13 +455,71 @@ export class Motion {
         continue;
       }
       const w0 = (FOOT.has(c) ? omega * 1.15 : SOFT.has(c) ? 9 : c === "pitch" || c === "roll" || c === "tumble" || c === "yaw" || c === "bank" ? omega : upper) * heavy;
-      const dt = 1 / 60;
-      const e = Math.exp(-w0 * dt);
+      const z = SOFT.has(c) ? 0.42 : FOOT.has(c) ? (c === "py" ? 0.8 : 0.97) : CORE.has(c) ? 0.8 : 0.7;
       const x = this.cur[c] - p[c];
       const v = this.vel[c];
-      const q = v + w0 * x;
-      this.cur[c] = p[c] + (x + q * dt) * e;
-      this.vel[c] = (v - w0 * q * dt) * e;
+      const wd = w0 * Math.sqrt(1 - z * z);
+      const e = Math.exp((-z * w0) / 60);
+      const co = Math.cos(wd / 60) * e;
+      const si = (Math.sin(wd / 60) / wd) * e;
+      this.cur[c] = p[c] + x * co + (v + z * w0 * x) * si;
+      this.vel[c] = v * co - (w0 * w0 * x + z * w0 * v) * si;
+    }
+    this.drag(f, ahead, side);
+    this.sight(f, aimY, aimP);
+  }
+
+  private point = { R: 0, L: 0, y: 0, p: 0, jolt: 0 };
+  private pointWas = { R: 0, L: 0, y: 0, p: 0, jolt: 0 };
+  private joltV = 0;
+
+  private sight(f: Fighter, yaw: number, pitch: number): void {
+    const n = this.point;
+    this.pointWas = { ...n };
+    const d = f.act && !f.mk ? ACTS[f.act.id] : undefined;
+    const on = f.act && d && f.af < f.act.total - 6 ? d.aim : undefined;
+    for (const k of ["R", "L"] as const) n[k] += ((on === k || on === "both" ? 1 : 0) - n[k]) * (on ? 0.34 : 0.16);
+    if (on) {
+      n.y += (yaw - n.y) * 0.5;
+      n.p += (pitch - n.p) * 0.5;
+    }
+    const shots = f.act?.spawns ?? [];
+    for (const o of shots) if (d?.kick && o.at === f.af) this.joltV += (d.kick * 7.5) / Math.sqrt(shots.length);
+    const w0 = 15 * this.style.heavy;
+    this.joltV += (-w0 * w0 * n.jolt - 2 * 0.55 * w0 * this.joltV) / 60;
+    n.jolt = clamp(n.jolt + this.joltV / 60, -0.2, 0.6);
+  }
+
+  private level(side: "R" | "L", alpha: number): void {
+    const [o, n] = [this.pointWas, this.point];
+    const k = mix(o[side], n[side], alpha);
+    if (k < 0.02) return;
+    const b = this.rig.bones;
+    const yaw = mix(o.y, n.y, alpha);
+    const pitch = mix(o.p, n.p, alpha) + mix(o.jolt, n.jolt, alpha) * 0.6;
+    const want = new Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    const now = new Vector3(0, -1, 0).transformDirection(this.chain(side === "R" && b["gun"] ? "gun" : `elbow${side}`, new Matrix4()));
+    const inv = new Quaternion().setFromRotationMatrix(this.chain("chest", new Matrix4())).invert();
+    const turn = new Quaternion().setFromUnitVectors(now.applyQuaternion(inv), want.applyQuaternion(inv));
+    b[`shoulder${side}`]!.quaternion.premultiply(new Quaternion().slerp(turn, k));
+  }
+
+  private pace = { z: 0, x: 0, y: 0 };
+  private pull = { z: 0, x: 0, y: 0 };
+  private swayWas = { z: 0, x: 0, y: 0 };
+  private sway = { z: 0, x: 0, y: 0 };
+
+  private drag(f: Fighter, ahead: number, side: number): void {
+    const now = { z: ahead, x: side, y: f.vy };
+    const w0 = 10.5 * this.style.heavy;
+    this.swayWas = { ...this.sway };
+    for (const k of ["z", "x", "y"] as const) {
+      const jump = clamp(now[k] - this.pace[k], -2.4, 2.4);
+      this.pace[k] = now[k];
+      this.pull[k] -= jump * SLING;
+      const a = -w0 * w0 * this.sway[k] - 2 * 0.3 * w0 * this.pull[k];
+      this.pull[k] += a / 60;
+      this.sway[k] = clamp(this.sway[k] + this.pull[k] / 60, -0.5, 0.5);
     }
   }
 
@@ -556,7 +636,7 @@ export class Motion {
     const w = wr.position;
     const A = e.length();
     const B = w.length();
-    const d = clamp(way.length(), Math.abs(A - B) + 1.4, A + B - 0.06);
+    const d = clamp(way.length(), Math.abs(A - B) + 2.5, A + B - 0.06);
     way.normalize();
     const bend = Math.PI - Math.acos(clamp((A * A + B * B - d * d) / (2 * A * B), -1, 1));
     const eq = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -bend);
@@ -570,6 +650,9 @@ export class Motion {
     el.quaternion.slerp(eq, k);
     if (turn) {
       const hand = base.clone().multiply(sh.quaternion).multiply(el.quaternion).invert().multiply(turn);
+      const down = new Vector3(0, -1, 0).applyQuaternion(hand);
+      const fold = Math.acos(clamp(-down.y, -1, 1));
+      if (fold > WRIST) hand.premultiply(new Quaternion().setFromAxisAngle(down.cross(new Vector3(0, -1, 0)).normalize(), fold - WRIST));
       wr.quaternion.slerp(hand, k);
     }
   }
@@ -649,7 +732,26 @@ export class Motion {
   apply(alpha: number, f: Fighter, w: World | null): void {
     const { v, q, q2, q3, e } = this.tmp;
     const b = this.rig.bones;
-    const g = (c: Channel): number => mix(this.prev[c], this.cur[c], alpha);
+    const lag = (k: "x" | "y" | "z"): number => mix(this.swayWas[k], this.sway[k], alpha);
+    const [sz, sx, sy] = [lag("z"), lag("x"), lag("y")];
+    const aimed = f.act && !f.mk ? ACTS[f.act.id]?.aim : undefined;
+    const free = (side: "R" | "L"): number => (aimed === side || aimed === "both" ? 0.12 : 1);
+    const calm = aimed ? 0.35 : 1;
+    const jolt = mix(this.pointWas.jolt, this.point.jolt, alpha);
+    const ride: Part = {
+      py: Math.min(0, sy) * 2.2, chestX: (sz * 0.42 - sy * 0.35) * calm, waistX: (sz * 0.22 - sy * 0.18) * calm, chestZ: -sx * 0.4 * calm, waistZ: -sx * 0.2 * calm, headX: (sz * -0.3 + sy * 0.3) * calm,
+      rx: -sz * 0.9 * free("R"), lx: -sz * 1.15 * free("L"), rz: (sx * 0.7 + Math.max(-0.25, sy) * 0.9) * free("R"), lz: (-sx * 0.8 + Math.max(-0.25, sy) * 1.1) * free("L"), re: (sy * 0.6 - Math.abs(sz) * 0.3) * free("R"), le: (sy * 0.8 - Math.abs(sz) * 0.4) * free("L"),
+      sailBack: -sz * 0.9, sailUp: sy * 1.4, skirt: Math.abs(sz) * 0.5 + Math.max(0, sy) * 0.8,
+    };
+    ride.chestX! -= jolt * 0.45;
+    ride.waistX! -= jolt * 0.2;
+    ride.headX! += jolt * 0.35;
+    ride.pz = -jolt * 2.6;
+    ride.py! -= jolt * 1.1;
+    ride.re! -= jolt * 1.5 * this.point.R;
+    ride.le! -= jolt * 1.5 * this.point.L;
+    ride.sailBack! += jolt * 0.8;
+    const g = (c: Channel): number => mix(this.prev[c], this.cur[c], alpha) + (ride[c] ?? 0);
     const set = (n: string, x: number, y: number, z: number, order: "XYZ" | "YXZ" | "ZXY" | "ZYX" = "YXZ"): void => {
       b[n]?.rotation.set(x, y, z, order);
     };
@@ -662,11 +764,14 @@ export class Motion {
     root.rotation.set(-tumble, this.spinAngle, 0, "YXZ");
     root.position.set(0, mid - Math.cos(tumble) * mid + 0, Math.sin(tumble) * mid);
     if (tumble > 0.9 && f.st === ST.down) root.position.y = 0;
+    for (const n of ["L", "R"]) for (const k of ["pauldron", "skirtS", "jib", "gaiter"]) b[`${k}${n}`]?.position.set(...rest(`${k}${n}`));
     const pelvis = b["pelvis"]!;
     pelvis.position.set(pel[0] + g("px"), pel[1] + g("py"), pel[2] + g("pz"));
     pelvis.rotation.set(g("pitch"), g("yaw"), g("roll"), "YXZ");
+    const lean = model.id === "bollard" ? clamp(g("waistX") + g("chestX"), -0.5, 0.3) - g("waistX") : g("chestX");
     set("waist", g("waistX"), g("waistY"), g("waistZ"));
-    set("chest", g("chestX"), g("chestY"), g("chestZ"));
+    set("chest", lean, g("chestY"), g("chestZ"));
+    b["head"]!.position.set(...rest("head"));
     set("neck", g("headX") * 0.35, g("headY") * 0.35, 0);
     set("head", g("headX") * 0.65, g("headY") * 0.65, 0);
 
@@ -683,8 +788,11 @@ export class Motion {
       set(`tips${n}`, 0, 0, -s * grip * 1.86);
       const up = clamp(-x - 0.4, 0, 1.6);
       const out = clamp(z * s - 0.2, 0, 1.4);
-      set(`pauldron${n}`, clamp(x * 0.28, -0.42, 0.3), y * 0.2, s * (out * 0.62 + up * 0.2));
+      set(`pauldron${n}`, clamp(x * 0.28, -0.42, 0.3), y * 0.2, s * (out * 0.8 + up * 0.2));
     }
+
+    this.level("R", alpha);
+    this.level("L", alpha);
 
     const on = mix(this.gripWas.on, this.grip.on, alpha);
     if (on > 0.02) {
@@ -771,7 +879,7 @@ export class Motion {
     scale("gun", g("gun"));
     scale("blade", g("blade"));
     if (model.id === "bollard") {
-      const lift = clamp(-g("aimP"), -0.7, 0.7);
+      const lift = clamp(-g("aimP") - jolt * 0.5, -0.7, 0.7);
       const wide = clamp(1 - Math.abs(g("chestY")) * 2, 0, 1) * (f.act ? 0 : 0.16);
       set("cannonL", lift, wide, 0);
       set("cannonR", lift, -wide, 0);
@@ -784,6 +892,8 @@ export class Motion {
       set("drum", this.reel, 0, 0);
       set("boom", clamp(-g("pitch") * 0.7 - g("chestX") * 0.8 + g("pack") * 0.5, -0.9, 0.5), 0, 0);
     }
+    const base = root.parent?.getWorldPosition(v).y ?? 0;
+    this.clear.solve(root, w ? Math.max(base - 40, groundAt(w.stage, f.x, f.z, f.y + 2)) : base);
     this.rig.uniforms.heat.value = clamp(g("heat"), 0, 1);
   }
 }

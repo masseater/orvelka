@@ -1,0 +1,369 @@
+import { Bone, Matrix4, Quaternion, Triangle, Vector3 } from "three/webgpu";
+import type { MechModel } from "../mech/build.ts";
+
+const CELL = 0.25;
+const PAD = 2;
+const SPREAD = 0.5;
+
+interface Shell {
+  points: Float32Array;
+  lo: Vector3;
+  size: [number, number, number];
+  sd: Float32Array;
+  mid: Vector3;
+  radius: number;
+}
+
+const tri = new Triangle();
+const near = new Vector3();
+
+function shellOf(model: MechModel, bone: string, rest: Vector3): Shell | null {
+  const pos = model.geometry.getAttribute("position").array as Float32Array;
+  const index = model.geometry.getIndex()!.array;
+  const parts = model.parts.filter((p) => p.armor && p.bone === bone);
+  if (!parts.length) return null;
+  const faces: Float32Array[] = parts.map(() => new Float32Array(0));
+  const lists: number[][] = parts.map(() => []);
+  const owner = new Map<number, number>();
+  parts.forEach((p, i) => {
+    for (let k = p.from; k < p.to; k++) owner.set(k, i);
+  });
+  for (let i = 0; i < index.length; i += 3) {
+    const o = owner.get(index[i]!);
+    if (o === undefined) continue;
+    for (let k = 0; k < 3; k++) {
+      const v = index[i + k]! * 3;
+      lists[o]!.push(pos[v]! - rest.x, pos[v + 1]! - rest.y, pos[v + 2]! - rest.z);
+    }
+  }
+  lists.forEach((l, i) => {
+    faces[i] = new Float32Array(l);
+  });
+  const lo = new Vector3(1e9, 1e9, 1e9);
+  const hi = new Vector3(-1e9, -1e9, -1e9);
+  const kept = new Map<string, [number, number, number]>();
+  const v = new Vector3();
+  for (const f of faces) {
+    for (let i = 0; i < f.length; i += 9) {
+      tri.a.fromArray(f, i);
+      tri.b.fromArray(f, i + 3);
+      tri.c.fromArray(f, i + 6);
+      lo.min(tri.a).min(tri.b).min(tri.c);
+      hi.max(tri.a).max(tri.b).max(tri.c);
+      const long = Math.max(tri.a.distanceTo(tri.b), tri.b.distanceTo(tri.c), tri.c.distanceTo(tri.a));
+      const n = Math.max(1, Math.ceil(long / SPREAD));
+      for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) {
+        v.copy(tri.a).multiplyScalar(a / n).addScaledVector(tri.b, b / n).addScaledVector(tri.c, (n - a - b) / n);
+        const key = `${Math.round(v.x / SPREAD)},${Math.round(v.y / SPREAD)},${Math.round(v.z / SPREAD)}`;
+        if (!kept.has(key)) kept.set(key, [v.x, v.y, v.z]);
+      }
+    }
+  }
+  const mid = lo.clone().add(hi).multiplyScalar(0.5);
+  const radius = lo.distanceTo(hi) / 2;
+  lo.addScalar(-PAD * CELL);
+  const size = (["x", "y", "z"] as const).map((k) => Math.ceil((hi[k] - lo[k]) / CELL) + PAD + 1) as [number, number, number];
+  const [nx, ny, nz] = size;
+  const sd = new Float32Array(nx * ny * nz).fill(1);
+  for (const f of faces) carve(f, lo, size, sd);
+  return { points: new Float32Array([...kept.values()].flat()), lo, size, sd, mid, radius };
+}
+
+function carve(f: Float32Array, lo: Vector3, [nx, ny, nz]: [number, number, number], sd: Float32Array): void {
+  const id = new Int32Array(sd.length).fill(-1);
+  const dist = new Float32Array(sd.length).fill(1e9);
+  const at = (x: number, y: number, z: number): number => x + nx * (y + ny * z);
+  const p = new Vector3();
+  const test = (x: number, y: number, z: number, t: number): void => {
+    const c = at(x, y, z);
+    if (t < 0 || id[c] === t) return;
+    tri.a.fromArray(f, t);
+    tri.b.fromArray(f, t + 3);
+    tri.c.fromArray(f, t + 6);
+    p.set(lo.x + x * CELL, lo.y + y * CELL, lo.z + z * CELL);
+    const d = tri.closestPointToPoint(p, near).distanceTo(p);
+    if (d < dist[c]!) {
+      dist[c] = d;
+      id[c] = t;
+    }
+  };
+  const inside = new Uint8Array(sd.length);
+  const cell = (v: number, o: number, n: number): number => Math.min(n - 1, Math.max(0, (v - o) / CELL));
+  for (let t = 0; t < f.length; t += 9) {
+    const xs = [f[t]!, f[t + 3]!, f[t + 6]!];
+    const ys = [f[t + 1]!, f[t + 4]!, f[t + 7]!];
+    const zs = [f[t + 2]!, f[t + 5]!, f[t + 8]!];
+    const x0 = Math.floor(cell(Math.min(...xs), lo.x, nx)), x1 = Math.ceil(cell(Math.max(...xs), lo.x, nx));
+    const y0 = Math.floor(cell(Math.min(...ys), lo.y, ny)), y1 = Math.ceil(cell(Math.max(...ys), lo.y, ny));
+    const z0 = Math.floor(cell(Math.min(...zs), lo.z, nz)), z1 = Math.ceil(cell(Math.max(...zs), lo.z, nz));
+    const area = (xs[1]! - xs[0]!) * (zs[2]! - zs[0]!) - (xs[2]! - xs[0]!) * (zs[1]! - zs[0]!);
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      for (let y = y0; y <= y1; y++) test(x, y, z, t);
+      if (Math.abs(area) < 1e-10) continue;
+      const qx = lo.x + x * CELL + 0.00131 - xs[0]!;
+      const qz = lo.z + z * CELL + 0.00077 - zs[0]!;
+      const u = (qx * (zs[2]! - zs[0]!) - (xs[2]! - xs[0]!) * qz) / area;
+      const w = ((xs[1]! - xs[0]!) * qz - qx * (zs[1]! - zs[0]!)) / area;
+      if (u < 0 || w < 0 || u + w > 1) continue;
+      const top = (ys[0]! + u * (ys[1]! - ys[0]!) + w * (ys[2]! - ys[0]!) - lo.y) / CELL;
+      for (let y = 0; y < ny && y < top; y++) inside[at(x, y, z)]! ^= 1;
+    }
+  }
+  for (let round = 0; round < 3; round++) {
+    for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+      if (x) test(x, y, z, id[at(x - 1, y, z)]!);
+      if (y) test(x, y, z, id[at(x, y - 1, z)]!);
+      if (z) test(x, y, z, id[at(x, y, z - 1)]!);
+    }
+    for (let z = nz - 1; z >= 0; z--) for (let y = ny - 1; y >= 0; y--) for (let x = nx - 1; x >= 0; x--) {
+      if (x < nx - 1) test(x, y, z, id[at(x + 1, y, z)]!);
+      if (y < ny - 1) test(x, y, z, id[at(x, y + 1, z)]!);
+      if (z < nz - 1) test(x, y, z, id[at(x, y, z + 1)]!);
+    }
+  }
+  for (let i = 0; i < sd.length; i++) sd[i] = Math.min(sd[i]!, inside[i] ? -dist[i]! : dist[i]!);
+}
+
+function sample(s: Shell, x: number, y: number, z: number, out: Vector3): number {
+  const [nx, ny, nz] = s.size;
+  const gx = (x - s.lo.x) / CELL;
+  const gy = (y - s.lo.y) / CELL;
+  const gz = (z - s.lo.z) / CELL;
+  if (gx < 0 || gy < 0 || gz < 0 || gx >= nx - 1 || gy >= ny - 1 || gz >= nz - 1) return 1;
+  const i = Math.floor(gx), j = Math.floor(gy), k = Math.floor(gz);
+  const u = gx - i, v = gy - j, w = gz - k;
+  const o = i + nx * (j + ny * k);
+  const d = s.sd;
+  const a = nx, b = nx * ny;
+  const c000 = d[o]!, c100 = d[o + 1]!, c010 = d[o + a]!, c110 = d[o + a + 1]!;
+  const c001 = d[o + b]!, c101 = d[o + b + 1]!, c011 = d[o + a + b]!, c111 = d[o + a + b + 1]!;
+  const y0 = (c000 * (1 - u) + c100 * u) * (1 - v) + (c010 * (1 - u) + c110 * u) * v;
+  const y1 = (c001 * (1 - u) + c101 * u) * (1 - v) + (c011 * (1 - u) + c111 * u) * v;
+  out.set(
+    ((c100 - c000) * (1 - v) + (c110 - c010) * v) * (1 - w) + ((c101 - c001) * (1 - v) + (c111 - c011) * v) * w,
+    ((c010 - c000) * (1 - u) + (c110 - c100) * u) * (1 - w) + ((c011 - c001) * (1 - u) + (c111 - c101) * u) * w,
+    y1 - y0,
+  );
+  return y0 * (1 - w) + y1 * w;
+}
+
+const stock = new Map<string, Map<string, Shell>>();
+function shellsOf(model: MechModel): Map<string, Shell> {
+  let found = stock.get(model.id);
+  if (found) return found;
+  found = new Map();
+  for (const b of model.bones) {
+    const at = new Vector3();
+    for (let q: typeof b | undefined = b; q; q = model.bones.find((n) => n.name === q!.parent)) at.add(new Vector3(...q.at));
+    const s = shellOf(model, b.name, at);
+    if (s) found.set(b.name, s);
+  }
+  stock.set(model.id, found);
+  return found;
+}
+
+export interface Rule {
+  move: string;
+  by: "turn" | "slide" | "lift";
+  with: readonly string[];
+  from: readonly string[];
+  limit: number;
+}
+
+const both = (make: (n: "L" | "R") => Rule[]): Rule[] => [...make("L"), ...make("R")];
+
+const CORE = ["chest", "waist", "pelvis", "head"] as const;
+
+export const RULES: readonly Rule[] = [
+  { move: "chest", by: "turn", with: ["chest"], from: ["pelvis"], limit: 0.3 },
+  { move: "head", by: "turn", with: ["head"], from: ["chest", "bow"], limit: 0.4 },
+  { move: "head", by: "lift", with: ["head"], from: ["chest"], limit: 0.7 },
+  ...both((n) => [
+    { move: `pack${n}`, by: "turn", with: [`pack${n}`], from: ["chest", "head"], limit: 0.4 },
+    { move: `shoulder${n}`, by: "turn", with: [`shoulder${n}`, `elbow${n}`], from: [...CORE, "hipL", "hipR", "skirtFL", "skirtFR", `skirtS${n}`, "kneeL", "kneeR", ...(n === "L" ? ["bow"] : [])], limit: 0.7 },
+    { move: `elbow${n}`, by: "turn", with: [`elbow${n}`], from: [`shoulder${n}`, "chest", "head", ...(n === "L" ? ["bow"] : [])], limit: 0.5 },
+  ]),
+  { move: "wristR", by: "turn", with: ["blade", "gun"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "elbowL", "shoulderR", "pauldronR", "bow", "sailL", "sailR", "ankleL", "ankleR"], limit: 0.8 },
+  { move: "wristR", by: "turn", with: ["blade"], from: ["elbowR"], limit: 1.2 },
+  ...both((n) => [
+    { move: `pauldron${n}`, by: "turn", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: ["head", "chest", `shoulder${n}`, `elbow${n}`, ...(n === "R" ? ["blade"] : ["hipL", "kneeL", "skirtSL"])], limit: 0.35 },
+    { move: `pauldron${n}`, by: "slide", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: [`shoulder${n}`, `elbow${n}`, "head", "chest", ...(n === "R" ? ["blade"] : ["hipL", "kneeL", "skirtSL"])], limit: 2 },
+    { move: `sail${n}`, by: "turn", with: [`sail${n}`, `jib${n}`], from: ["head", "chest", `pauldron${n}`, `shoulder${n}`, `elbow${n}`, `hip${n}`], limit: 0.6 },
+    { move: `gaiter${n}`, by: "lift", with: [`gaiter${n}`], from: [`ankle${n}`, `toe${n}`], limit: 0.3 },
+    { move: `jib${n}`, by: "turn", with: [`jib${n}`], from: [`sail${n}`], limit: 0.3 },
+    { move: `jib${n}`, by: "slide", with: [`jib${n}`], from: [`sail${n}`], limit: 0.6 },
+    { move: `skirtF${n}`, by: "turn", with: [`skirtF${n}`], from: [`hip${n}`, "chest", "waist", `elbow${n}`], limit: 0.4 },
+    { move: `skirtF${n}`, by: "slide", with: [`skirtF${n}`], from: [`hip${n}`, "chest", "waist"], limit: 1.4 },
+    { move: `skirtS${n}`, by: "turn", with: [`skirtS${n}`], from: [`hip${n}`, `knee${n}`, "chest"], limit: 0.5 },
+    { move: `skirtS${n}`, by: "slide", with: [`skirtS${n}`], from: [`hip${n}`, `knee${n}`, "chest"], limit: 0.6 },
+  ]),
+];
+
+interface Pair {
+  mover: Bone;
+  wall: Bone;
+  a: Shell;
+  b: Shell;
+  slack: number;
+}
+interface Task {
+  bone: Bone;
+  by: Rule["by"];
+  limit: number;
+  pairs: Pair[];
+}
+
+const GAP = 0.06;
+
+export class Clearance {
+  private tasks: Task[] = [];
+  private rel = new Matrix4();
+  private inv = new Matrix4();
+  private p = new Vector3();
+  private g = new Vector3();
+  private c = new Vector3();
+  private hitP = new Vector3();
+  private hitN = new Vector3();
+  private pivot = new Vector3();
+  private axis = new Vector3();
+  private q = new Quaternion();
+  private q2 = new Quaternion();
+
+  private held: { bone: Bone; shell: Shell }[] = [];
+  private hand: Bone | undefined;
+
+  constructor(model: MechModel, bones: Record<string, Bone>) {
+    const shells = shellsOf(model);
+    bones["root"]!.updateMatrixWorld(true);
+    this.hand = bones["wristR"];
+    for (const n of ["blade", "gun", "long", "short"]) if (bones[n] && shells.has(n)) this.held.push({ bone: bones[n]!, shell: shells.get(n)! });
+    for (const r of RULES) {
+      const bone = bones[r.move];
+      if (!bone) continue;
+      const pairs: Pair[] = [];
+      for (const m of r.with) for (const o of r.from) {
+        const a = shells.get(m);
+        const b = shells.get(o);
+        if (!a || !b) continue;
+        const pair = { mover: bones[m]!, wall: bones[o]!, a, b, slack: 0 };
+        pair.slack = /^(pack|sail)/.test(m) ? this.probe(pair) : 0;
+        pairs.push(pair);
+      }
+      if (pairs.length) this.tasks.push({ bone, by: r.by, limit: r.limit, pairs });
+    }
+  }
+
+  private probe(x: Pair): number {
+    const { mover, wall, a, b } = x;
+    if (mover.scale.x < 0.5 || wall.scale.x < 0.5) return 0;
+    this.c.copy(a.mid).applyMatrix4(mover.matrixWorld);
+    this.p.copy(b.mid).applyMatrix4(wall.matrixWorld);
+    if (this.c.distanceTo(this.p) > a.radius + b.radius) return 0;
+    let deep = this.scan(a, mover, b, wall, 1, 0);
+    deep = this.scan(b, wall, a, mover, -1, deep);
+    return deep;
+  }
+
+  private scan(a: Shell, from: Bone, b: Shell, to: Bone, sign: number, deep: number): number {
+    this.inv.copy(to.matrixWorld).invert();
+    const e = this.rel.multiplyMatrices(this.inv, from.matrixWorld).elements;
+    const [nx, ny, nz] = b.size;
+    const hx = b.lo.x + nx * CELL, hy = b.lo.y + ny * CELL, hz = b.lo.z + nz * CELL;
+    const s = a.points;
+    for (let i = 0; i < s.length; i += 3) {
+      const x = s[i]!, y = s[i + 1]!, z = s[i + 2]!;
+      const px = e[0]! * x + e[4]! * y + e[8]! * z + e[12]!;
+      if (px < b.lo.x || px > hx) continue;
+      const py = e[1]! * x + e[5]! * y + e[9]! * z + e[13]!;
+      if (py < b.lo.y || py > hy) continue;
+      const pz = e[2]! * x + e[6]! * y + e[10]! * z + e[14]!;
+      if (pz < b.lo.z || pz > hz) continue;
+      const d = -sample(b, px, py, pz, this.g);
+      if (d <= deep) continue;
+      deep = d;
+      this.hitP.set(px, py, pz).applyMatrix4(to.matrixWorld);
+      this.hitN.copy(this.g).transformDirection(to.matrixWorld).multiplyScalar(sign);
+    }
+    return deep;
+  }
+
+  private low(x: { bone: Bone; shell: Shell }, floor: number): number {
+    const e = x.bone.matrixWorld.elements;
+    if (x.bone.getWorldScale(this.c).x < 0.5) return 0;
+    const s = x.shell.points;
+    let deep = 0;
+    for (let i = 0; i < s.length; i += 3) {
+      const d = floor - (e[1]! * s[i]! + e[5]! * s[i + 1]! + e[9]! * s[i + 2]! + e[13]!);
+      if (d <= deep) continue;
+      deep = d;
+      this.hitP.set(s[i]!, s[i + 1]!, s[i + 2]!).applyMatrix4(x.bone.matrixWorld);
+    }
+    return deep;
+  }
+
+  private swivel(b: Bone, at: Vector3, push: Vector3, depth: number, most: number): number {
+    const axis = at.sub(this.c.setFromMatrixPosition(b.matrixWorld)).cross(push);
+    const lever = axis.length();
+    if (lever < 0.35) return 0;
+    const step = Math.min(depth / lever, most, 0.35);
+    this.q.setFromAxisAngle(axis.divideScalar(lever), step);
+    b.parent!.getWorldQuaternion(this.q2);
+    b.quaternion.premultiply(this.q2).premultiply(this.q).premultiply(this.q2.invert());
+    b.updateMatrixWorld(true);
+    return step;
+  }
+
+  private lift(floor: number): void {
+    if (!this.hand) return;
+    for (let n = 0; n < 6; n++) {
+      let worst = 0;
+      for (const x of this.held) {
+        const d = this.low(x, floor);
+        if (d <= worst) continue;
+        worst = d;
+        this.pivot.copy(this.hitP);
+      }
+      if (worst < 0.05) return;
+      this.swivel(this.hand, this.pivot, this.hitN.set(0, 1, 0), worst + GAP, 0.35);
+    }
+  }
+
+  solve(root: Bone, floor: number): void {
+    root.parent?.updateWorldMatrix(true, false);
+    root.updateMatrixWorld(true);
+    for (let round = 0; round < 3; round++) for (const t of this.tasks) {
+      if (round && t === this.tasks[0]) this.lift(floor);
+      let spent = 0;
+      for (let n = 0; n < 5 && spent < t.limit; n++) {
+        let worst = 0;
+        const at = this.pivot;
+        const push = this.axis;
+        for (const x of t.pairs) {
+          const d = this.probe(x) - Math.max(0, x.slack);
+          if (d <= worst) continue;
+          worst = d;
+          at.copy(this.hitP);
+          push.copy(this.hitN);
+        }
+        if (worst < 0.05) break;
+        const go = worst + GAP;
+        const b = t.bone;
+        if (t.by === "lift") {
+          const step = Math.min(go, t.limit - spent);
+          spent += step;
+          b.position.y += step;
+        } else if (t.by === "slide") {
+          const step = Math.min(go, t.limit - spent);
+          spent += step;
+          this.c.setFromMatrixPosition(b.matrixWorld).addScaledVector(push, step);
+          b.position.copy(b.parent!.worldToLocal(this.c));
+        } else {
+          const step = this.swivel(b, at, push, go, t.limit - spent);
+          if (!step) break;
+          spent += step;
+        }
+        b.updateMatrixWorld(true);
+      }
+    }
+  }
+}

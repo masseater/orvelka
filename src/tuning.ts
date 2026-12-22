@@ -59,7 +59,7 @@ export const SYSTEM = {
   },
   react: {
     stagger: 46,
-    stun: 100,
+    stun: 90,
     hardStagger: 60,
     knockLock: 24,
     ukemi: 24,
@@ -269,7 +269,7 @@ const stage = (o: Partial<MeleeStage> & Pick<MeleeStage, "dmg">): MeleeStage => 
 });
 
 const swing = (id: string, label: string, stages: MeleeStage[], o: Partial<MeleeDef> = {}): MeleeDef => ({
-  id, label, rush: 26, speed: 2.9, bend: 3.2 * DEG, approach: 14.5, hold: 11.5, stages, ...o,
+  id, label, rush: 26, speed: 2.9, bend: 3.2 * DEG, approach: 16, hold: 13.5, stages, ...o,
 });
 
 const FROM_BEAM = [CMD.sub, CMD.spShot, CMD.spMelee] as Cmd[];
@@ -277,7 +277,7 @@ const FROM_BEAM = [CMD.sub, CMD.spShot, CMD.spMelee] as Cmd[];
 const halyard: MachineSpec = {
   id: "halyard", name: "HALYARD", kana: "ハリヤード", cost: 3000, role: "万能・前衛",
   creed: "帆を張るあいだだけ、誰よりも遠くへ走る",
-  hp: 780, dashes: 8, lock: 172, walk: 0.46, rise: 1.12, dash: 3.62, cruise: 2.0, turn: 5 * DEG, crawler: false,
+  hp: 795, dashes: 8, lock: 172, walk: 0.46, rise: 1.12, dash: 3.62, cruise: 2.0, turn: 5 * DEG, crawler: false,
   modes: [{ name: "巻帆", speed: 1, dashes: 8 }, { name: "展帆", speed: 1.1, dashes: 9 }],
   charge: { shot: 90, melee: 110 },
   actions: {
@@ -335,7 +335,7 @@ const halyard: MachineSpec = {
 const cutwater: MachineSpec = {
   id: "cutwater", name: "CUTWATER", kana: "カットウォーター", cost: 2500, role: "格闘・切り込み",
   creed: "舳先は波を割るためにある",
-  hp: 630, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
+  hp: 680, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 80, melee: 100 },
   actions: {
@@ -393,7 +393,7 @@ const cutwater: MachineSpec = {
 const bollard: MachineSpec = {
   id: "bollard", name: "BOLLARD", kana: "ボラード", cost: 2000, role: "射撃・地走",
   creed: "動かないことが、いちばん遠くまで届く",
-  hp: 550, dashes: 6, lock: 205, walk: 0.4, rise: 0.96, dash: 3.2, cruise: 1.92, turn: 4.4 * DEG, crawler: true,
+  hp: 575, dashes: 6, lock: 205, walk: 0.4, rise: 0.96, dash: 3.2, cruise: 1.92, turn: 4.4 * DEG, crawler: true,
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 110, melee: 110 },
   actions: {
@@ -401,19 +401,19 @@ const bollard: MachineSpec = {
       id: "bollard.main", label: "連装砲", help: "重い実弾を2発。片方だけでもよろける", weapon: "shot", ammo: { max: 6, reload: 225, mode: "each" },
       start: 17, total: 38, move: "free", cancels: [CMD.sub, CMD.spShot, CMD.spMelee],
       spawns: [
-        { at: 17, from: [-5, 15, 6], shot: shot({ look: "bolt", dmg: 40, corr: 0.18, down: 1.1, radius: 1.1, speed: 5.5, home: 0.34 * DEG }) },
-        { at: 21, from: [5, 15, 6], shot: shot({ look: "bolt", dmg: 40, corr: 0.18, down: 1.1, radius: 1.1, speed: 5.5, home: 0.34 * DEG }) },
+        { at: 17, from: [-5, 15, 6], shot: shot({ look: "bolt", dmg: 42, corr: 0.18, down: 1.1, radius: 1.1, speed: 5.5, home: 0.34 * DEG }) },
+        { at: 21, from: [5, 15, 6], shot: shot({ look: "bolt", dmg: 42, corr: 0.18, down: 1.1, radius: 1.1, speed: 5.5, home: 0.34 * DEG }) },
       ],
     }],
     sub: [{
       id: "bollard.sub", label: "回遊ミサイル", help: "遅いが曲がり続ける6発", weapon: "shot", ammo: { max: 1, reload: 420, mode: "all" },
       start: 14, total: 50, move: "stop", slip: 0.95, cancels: [CMD.main, CMD.spShot, CMD.spMelee], turn: true,
-      spawns: [0, 1, 2, 3, 4, 5].map((i) => ({ at: 14 + i * 3, from: [i % 2 ? 5 : -5, 17, -1] as [number, number, number], yaw: (i % 2 ? -1 : 1) * (18 + i * 7) * DEG, pitch: (26 + i * 5) * DEG, shot: shot({ look: "missile" as Look, dmg: 32, corr: 0.12, down: 0.9, speed: 2.7, home: 1.55 * DEG, radius: 1, blast: 3, life: 150, hit: "stagger" as HitKind }) })),
+      spawns: [0, 1, 2, 3, 4, 5].map((i) => ({ at: 14 + i * 3, from: [i % 2 ? 5 : -5, 17, -1] as [number, number, number], yaw: (i % 2 ? -1 : 1) * (18 + i * 7) * DEG, pitch: (26 + i * 5) * DEG, shot: shot({ look: "missile" as Look, dmg: 34, corr: 0.12, down: 0.9, speed: 2.7, home: 1.55 * DEG, radius: 1, blast: 3, life: 150, hit: "stagger" as HitKind }) })),
     }],
     spShot: {
       id: "bollard.spshot", label: "潮待ち臼砲", help: "山なりの3発。相手の着地点をふさぐ", weapon: "shot", ammo: { max: 1, reload: 600, mode: "all" },
       start: 20, total: 56, move: "stop", slip: 0.94, cancels: [CMD.main, CMD.sub, CMD.spMelee], turn: true,
-      spawns: [-1, 0, 1].map((i) => ({ at: 20 + (i + 1) * 5, from: [i * 3, 18, 0] as [number, number, number], yaw: i * 7 * DEG, shot: shot({ look: "lob" as Look, kind: "lob" as const, dmg: 70, corr: 0.25, down: 2, speed: 3.1, home: 0, radius: 1.6, blast: 9, life: 200, hit: "knock" as HitKind }) })),
+      spawns: [-1, 0, 1].map((i) => ({ at: 20 + (i + 1) * 5, from: [i * 3, 18, 0] as [number, number, number], yaw: i * 7 * DEG, shot: shot({ look: "lob" as Look, kind: "lob" as const, dmg: 74, corr: 0.25, down: 2, speed: 3.1, home: 0, radius: 1.6, blast: 9, life: 200, hit: "knock" as HitKind }) })),
     },
     spMelee: {
       id: "bollard.spmelee", label: "防材", help: "味方の射撃だけを通す鋼板を立てる", weapon: "special", ammo: { max: 1, reload: 900, mode: "all" },
@@ -423,30 +423,30 @@ const bollard: MachineSpec = {
     chargeShot: {
       id: "bollard.cs", label: "係留照射", help: "太い照射。銃口がよく動く", weapon: "shot",
       start: 32, total: 104, move: "stop", slip: 0.84, cancels: [], turn: true,
-      spawns: [{ at: 32, from: [0, 15, 9], shot: shot({ look: "laser", kind: "laser", dmg: 13, corr: 0.05, down: 0.38, speed: 15, home: 0.1 * DEG, radius: 2.9, life: 54, every: 3, pierce: true }) }],
+      spawns: [{ at: 32, from: [0, 15, 9], shot: shot({ look: "laser", kind: "laser", dmg: 14, corr: 0.05, down: 0.38, speed: 15, home: 0.1 * DEG, radius: 2.9, life: 54, every: 3, pierce: true }) }],
     },
     super: {
       id: "bollard.super", label: "全砲開放", help: "覚醒中の一度きり。全門の一斉射", weapon: "shot",
       start: 34, total: 130, move: "stop", cancels: [], turn: true, armor: { from: 1, to: 34 }, noDash: true,
       spawns: [
-        ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ at: 34 + i * 4, from: [i % 2 ? 5 : -5, 15 + (i % 3), 5] as [number, number, number], yaw: ((i % 5) - 2) * 3 * DEG, shot: shot({ look: "bolt" as Look, dmg: 50, corr: 0.08, down: 0.6, radius: 1.8, speed: 6.6, home: 0.5 * DEG }) })),
-        ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ at: 40 + i * 3, from: [i % 2 ? 5 : -5, 17, -1] as [number, number, number], yaw: (i % 2 ? -1 : 1) * (14 + i * 6) * DEG, pitch: 34 * DEG, shot: shot({ look: "missile" as Look, dmg: 34, corr: 0.06, down: 0.5, speed: 3, home: 1.7 * DEG, radius: 1.2, blast: 3, life: 150 }) })),
+        ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => ({ at: 34 + i * 4, from: [i % 2 ? 5 : -5, 15 + (i % 3), 5] as [number, number, number], yaw: ((i % 5) - 2) * 3 * DEG, shot: shot({ look: "bolt" as Look, dmg: 53, corr: 0.08, down: 0.6, radius: 1.8, speed: 6.6, home: 0.5 * DEG }) })),
+        ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ at: 40 + i * 3, from: [i % 2 ? 5 : -5, 17, -1] as [number, number, number], yaw: (i % 2 ? -1 : 1) * (14 + i * 6) * DEG, pitch: 34 * DEG, shot: shot({ look: "missile" as Look, dmg: 36, corr: 0.06, down: 0.5, speed: 3, home: 1.7 * DEG, radius: 1.2, blast: 3, life: 150 }) })),
       ],
     },
   },
   melee: {
-    n: swing("bollard.n", "砲身打ち", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 15 }), stage({ dmg: 80, corr: 0.2, down: 1.3, start: 14, total: 48, hit: "knock", launch: [2.2, 0.6] })], { approach: 12, hold: 9, rush: 18, speed: 2.5 }),
-    f: swing("bollard.f", "体当たり", [stage({ dmg: 85, corr: 0.25, down: 2, start: 14, total: 48, hit: "knock", launch: [2.6, 0.5], lunge: 2.4 })], { approach: 12, hold: 9, rush: 26, speed: 2.9 }),
-    s: swing("bollard.s", "振り回し", [stage({ dmg: 75, corr: 0.22, down: 1.8, start: 16, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1] })], { approach: 12, hold: 9, rush: 18, speed: 2.5 }),
-    b: swing("bollard.b", "踏みつけ", [stage({ dmg: 80, corr: 0.22, down: 2, start: 17, total: 48, hit: "hard", launch: [0.4, -1] })], { approach: 12, hold: 9, rush: 14, speed: 2.4 }),
-    d: swing("bollard.d", "轢き", [stage({ dmg: 78, corr: 0.22, down: 1.8, start: 13, total: 44, hit: "knock", launch: [1, 1.1], lunge: 2.6 })], { approach: 12, hold: 9, rush: 26, speed: 3 }),
+    n: swing("bollard.n", "砲身打ち", [stage({ dmg: 64, corr: 0.2, down: 1.7, start: 15 }), stage({ dmg: 85, corr: 0.2, down: 1.3, start: 14, total: 48, hit: "knock", launch: [2.2, 0.6] })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
+    f: swing("bollard.f", "体当たり", [stage({ dmg: 90, corr: 0.25, down: 2, start: 14, total: 48, hit: "knock", launch: [2.6, 0.5], lunge: 2.4 })], { approach: 14, hold: 11.5, rush: 26, speed: 2.9 }),
+    s: swing("bollard.s", "振り回し", [stage({ dmg: 80, corr: 0.22, down: 1.8, start: 16, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1] })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
+    b: swing("bollard.b", "踏みつけ", [stage({ dmg: 85, corr: 0.22, down: 2, start: 17, total: 48, hit: "hard", launch: [0.4, -1] })], { approach: 14, hold: 11.5, rush: 14, speed: 2.4 }),
+    d: swing("bollard.d", "轢き", [stage({ dmg: 83, corr: 0.22, down: 1.8, start: 13, total: 44, hit: "knock", launch: [1, 1.1], lunge: 2.6 })], { approach: 14, hold: 11.5, rush: 26, speed: 3 }),
   },
 };
 
 const kedge: MachineSpec = {
   id: "kedge", name: "KEDGE", kana: "ケッジ", cost: 1500, role: "支援・換装",
   creed: "小さな錨が、大きな船を動かす",
-  hp: 440, dashes: 6, lock: 160, walk: 0.47, rise: 1.02, dash: 3.12, cruise: 1.84, turn: 5.6 * DEG, crawler: false,
+  hp: 490, dashes: 6, lock: 160, walk: 0.47, rise: 1.02, dash: 3.12, cruise: 1.84, turn: 5.6 * DEG, crawler: false,
   modes: [{ name: "曳航", speed: 1.03, dashes: 6 }, { name: "投錨", speed: 0.92, dashes: 6 }],
   charge: { shot: 100, melee: 110 },
   actions: {
@@ -489,11 +489,11 @@ const kedge: MachineSpec = {
     },
   },
   melee: {
-    n: swing("kedge.n", "銃床 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 13 }), stage({ dmg: 75, corr: 0.18, down: 1.3, start: 11, total: 44, hit: "knock", launch: [2, 0.8] })], { approach: 12, hold: 9, rush: 22, speed: 2.7 }),
-    f: swing("kedge.f", "錨突き", [stage({ dmg: 78, corr: 0.22, down: 1.9, start: 14, total: 44, hit: "knock", launch: [2.4, 0.5], reach: 16.5, lunge: 2.1 })], { approach: 12, hold: 9, rush: 26, speed: 2.9 }),
-    s: swing("kedge.s", "鎖回し", [stage({ dmg: 28, corr: 0.07, down: 0.6, start: 15, hits: 3, every: 6, active: 20, total: 50, arc: 180 * DEG, reach: 18.5, hit: "stun" })], { approach: 12, hold: 9, rush: 14, speed: 2.4 }),
-    b: swing("kedge.b", "跳ね上げ", [stage({ dmg: 70, corr: 0.2, down: 1.7, start: 15, total: 42, hit: "knock", launch: [0.3, 1.7] })], { approach: 12, hold: 9, rush: 16 }),
-    d: swing("kedge.d", "蹴り抜け", [stage({ dmg: 72, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.9, 1], lunge: 2.7 })], { approach: 12, hold: 9, rush: 28, speed: 3.1 }),
+    n: swing("kedge.n", "銃床 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 13 }), stage({ dmg: 75, corr: 0.18, down: 1.3, start: 11, total: 44, hit: "knock", launch: [2, 0.8] })], { approach: 14, hold: 11.5, rush: 22, speed: 2.7 }),
+    f: swing("kedge.f", "錨突き", [stage({ dmg: 78, corr: 0.22, down: 1.9, start: 14, total: 44, hit: "knock", launch: [2.4, 0.5], reach: 16.5, lunge: 2.1 })], { approach: 14, hold: 11.5, rush: 26, speed: 2.9 }),
+    s: swing("kedge.s", "鎖回し", [stage({ dmg: 28, corr: 0.07, down: 0.6, start: 15, hits: 3, every: 6, active: 20, total: 50, arc: 180 * DEG, reach: 18.5, hit: "stun" })], { approach: 14, hold: 11.5, rush: 14, speed: 2.4 }),
+    b: swing("kedge.b", "跳ね上げ", [stage({ dmg: 70, corr: 0.2, down: 1.7, start: 15, total: 42, hit: "knock", launch: [0.3, 1.7] })], { approach: 14, hold: 11.5, rush: 16 }),
+    d: swing("kedge.d", "蹴り抜け", [stage({ dmg: 72, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.9, 1], lunge: 2.7 })], { approach: 14, hold: 11.5, rush: 28, speed: 3.1 }),
   },
 };
 

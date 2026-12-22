@@ -1,4 +1,4 @@
-import { BackSide, Color, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node, Vector3 } from "three/webgpu";
+import { BackSide, Color, GreaterDepth, MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node, Vector3 } from "three/webgpu";
 import {
   modelWorldMatrixInverse, normalLocal, positionLocal, vec4, abs, attribute, bool, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, fract, length, max, min, mix, normalize, positionView, sign, mx_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionGeometry, positionViewDirection, positionWorld, pow, screenCoordinate, sin, smoothstep, uniform, vec2, vec3,
 } from "three/tsl";
@@ -55,7 +55,7 @@ export function mechMaterial(): { material: MeshStandardNodeMaterial; uniforms: 
   const streak = mx_noise_float(vec3(p.x.mul(5), p.y.mul(0.55), p.z.mul(5))).mul(0.5).add(0.5);
   const paint = float(1).sub(metal);
   const chip = smoothstep(0.71, 0.75, fine.mul(0.6).add(speck.mul(0.4)).add(damage.mul(0.16))).mul(wear.x).mul(paint);
-  const shade = mix(float(0.86), float(1.06), rnd).mul(mix(float(0.94), float(1.04), grain));
+  const shade = mix(float(0.8), float(1.08), rnd).mul(mix(float(0.94), float(1.04), grain));
   const grime = clamp(smoothstep(0.55, 0.95, streak).mul(0.16).add(wear.y.mul(0.72)), 0, 0.85);
   const low = clamp(float(1).sub(p.y.div(5.5)), 0, 1);
   const silt = low.mul(low).mul(mix(float(0.2), float(1), grain)).mul(0.15).mul(dust);
@@ -68,6 +68,17 @@ export function mechMaterial(): { material: MeshStandardNodeMaterial; uniforms: 
   c = mix(c, vec3(0.24, 0.23, 0.225), chip.mul(0.75)) as unknown as Node<"vec3">;
   const lit = clamp(glow, 0, 1);
   m.roughnessNode = clamp(rough.sub(paint.mul(0.07)).add(grain.sub(0.5).mul(0.16)).add(silt.mul(0.5)).sub(chip.mul(0.2)), 0.12, 1);
+  const close = smoothstep(75, 22, length(positionView));
+  const cast = smoothstep(0.62, 0.78, rough).mul(paint);
+  const brushed = smoothstep(0.6, 0.85, metal);
+  const hair = mx_noise_float(vec3(p.x.mul(38), p.y.mul(1.4), p.z.mul(38)));
+  const relief = speck.mul(cast).mul(0.006).add(hair.mul(brushed).mul(0.0014)).add(fine.mul(float(1).sub(cast)).mul(float(1).sub(brushed)).mul(0.004)).mul(close);
+  const sx = dFdx(positionView);
+  const sy = dFdy(positionView);
+  const e1 = cross(sy, normalView);
+  const e2 = cross(normalView, sx);
+  const det = dot(sx, e1);
+  m.normalNode = normalize(abs(det).mul(normalView).sub(sign(det).mul(dFdx(relief).mul(e1).add(dFdy(relief).mul(e2))))) as unknown as Node<"vec3">;
   m.metalnessNode = clamp(max(metal, chip.mul(0.85)).sub(silt), 0, 1);
   const facing = clamp(dot(normalView, positionViewDirection), 0, 1);
   const lift = mix(float(0.1), mix(float(0.62), float(0.2), smoothstep(0.03, 0.4, dot(base, vec3(0.3, 0.55, 0.15)))), smoothstep(40, 130, length(positionView)));
@@ -100,9 +111,15 @@ export function outlineMaterial(): MeshBasicNodeMaterial {
   return m;
 }
 
-export function propMaterial(dustColor: [number, number, number]): { material: MeshStandardNodeMaterial; focus: { value: Vector3 }; foe: { value: Vector3 } } {
+export function ghostMaterial(): MeshBasicNodeMaterial {
+  const m = new MeshBasicNodeMaterial({ color: 0xff6a92, fog: false, depthWrite: false, depthFunc: GreaterDepth });
+  const grid = screenCoordinate.xy.floor();
+  m.maskNode = grid.x.add(grid.y).mod(2).lessThan(1) as unknown as Node<"bool">;
+  return m;
+}
+
+export function propMaterial(dustColor: [number, number, number]): { material: MeshStandardNodeMaterial; focus: { value: Vector3 } } {
   const focus = uniform(new Vector3(0, -900, 0));
-  const foe = uniform(new Vector3(0, -900, 0));
   const m = new MeshStandardNodeMaterial();
   const base = attribute("aColor", "vec3") as unknown as Node<"vec3">;
   const surf = attribute("aSurf", "vec4") as unknown as Node<"vec4">;
@@ -130,16 +147,16 @@ export function propMaterial(dustColor: [number, number, number]): { material: M
     const along = dot(rel, ray);
     const off = length(rel.sub(ray.mul(along)));
     const open = mix(float(small), float(wide), clamp(along.div(span), 0, 1));
-    return smoothstep(open, open.mul(0.86), off).mul(smoothstep(span.sub(3), span.sub(9), along)) as unknown as Node<"float">;
+    return smoothstep(open.mul(2.1), open.mul(0.5), off).mul(0.76).mul(smoothstep(span.sub(3), span.sub(9), along)) as unknown as Node<"float">;
   };
   const above = smoothstep(focus.y.sub(9.5), focus.y.sub(7.5), p.y);
-  const veil = max(hole(focus, 5, 12).mul(above), hole(foe, 3, 12.5));
+  const veil = hole(focus, 5, 12).mul(above);
   const grid = screenCoordinate.xy.floor();
   const dither = fract(fract(grid.x.mul(0.06711056).add(grid.y.mul(0.00583715))).mul(52.9829189));
   const close = smoothstep(34, 24, length(rel));
   m.maskNode = dither.greaterThan(max(veil, close).mul(1.02).sub(0.01)) as unknown as Node<"bool">;
   m.maskShadowNode = bool(true) as unknown as Node<"bool">;
-  return { material: m, focus: focus as unknown as { value: Vector3 }, foe: foe as unknown as { value: Vector3 } };
+  return { material: m, focus: focus as unknown as { value: Vector3 } };
 }
 
 export function soilMaterial(o: { soil: [number, number, number][]; crack: number; crackScale: number; ripple: number; pool: number; poolTint: [number, number, number]; pave: number }): MeshStandardNodeMaterial {

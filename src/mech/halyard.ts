@@ -3,9 +3,9 @@ import { bell, bellows, bolts, disc, fingerRow, hollow, hose, merge, palm, pisto
 import { type Poly, type V2, type V3, hull, keel, lathe, loft, slab, sym, tube } from "./poly.ts";
 
 export const HALYARD_PAINT: Palette = {
-  [MAT.main]: { color: 0xe2dac8, rough: 0.44, metal: 0 },
-  [MAT.second]: { color: 0xb9b2a3, rough: 0.74, metal: 0 },
-  [MAT.accent]: { color: 0xb9301d, rough: 0.46, metal: 0 },
+  [MAT.main]: { color: 0xe6dfd0, rough: 0.33, metal: 0 },
+  [MAT.second]: { color: 0x87837f, rough: 0.86, metal: 0 },
+  [MAT.accent]: { color: 0xb9301d, rough: 0.26, metal: 0 },
   [MAT.frame]: { color: 0x2f2e35, rough: 0.5, metal: 0.55 },
   [MAT.steel]: { color: 0x8f8d8a, rough: 0.34, metal: 0.9 },
   [MAT.rubber]: { color: 0x1c1b1e, rough: 0.82, metal: 0 },
@@ -278,7 +278,7 @@ function arm(b: Builder): void {
   }, { bevel: 0.05 });
   b.sides("pauldron", () => {
     const at = (x: number, y: number, k: number): V3[] => [[x, y, 0.82 * k], [x + 0.52 * k, y, 0.62 * k], [x + 0.62 * k, y, -0.66 * k], [x, y, -0.95 * k], [x - 0.2, y, -0.7 * k], [x - 0.2, y, 0.6 * k]];
-    return loft([at(1.18, -1.78, 0.86), at(1.3, -1.46, 1.02), at(1.3, -0.8, 1)], second);
+    return loft([at(1.62, -1.78, 0.8), at(1.76, -1.46, 0.94), at(1.62, -0.8, 0.94)], second);
   }, { bevel: 0.05 });
   b.sides("pauldron", () => {
     const p = slab([[0.72, 0.62], [0.52, 1.02], [-0.7, 1.72], [-2.1, 2.34], [-1.5, 1.42], [-1.1, 0.72]], 0.15, accent, { inset: 0.05 });
