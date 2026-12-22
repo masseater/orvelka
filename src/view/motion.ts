@@ -381,6 +381,8 @@ export class Motion {
     }
   }
 
+  private reel = 0;
+
   private gait(p: Pose, phase: number, k: number, stride: number): void {
     const half = stride * 0.24 * k;
     const foot = (ph: number): { z: number; y: number; pitch: number } => {
@@ -535,6 +537,19 @@ export class Motion {
     };
     scale("gun", g("gun"));
     scale("blade", g("blade"));
+    if (model.id === "bollard") {
+      const lift = clamp(-g("aimP"), -0.7, 0.7);
+      set("cannonL", lift, 0, 0);
+      set("cannonR", lift, 0, 0);
+    }
+    if (model.id === "kedge") {
+      scale("short", f.mode ? 0 : 1);
+      scale("long", f.mode ? 1 : 0);
+      const pull = f.act && (f.act.id === "kedge.spshot" || f.act.id === "kedge.cs" || f.act.id === "kedge.super") ? 1 : 0;
+      this.reel += pull * 0.2 + Math.hypot(f.vx, f.vz) * 0.006;
+      set("drum", this.reel, 0, 0);
+      set("boom", clamp(-g("pitch") * 0.7 - g("chestX") * 0.8 + g("pack") * 0.5, -0.9, 0.5), 0, 0);
+    }
     this.rig.uniforms.heat.value = clamp(g("heat"), 0, 1);
   }
 }

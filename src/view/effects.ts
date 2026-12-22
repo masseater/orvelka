@@ -29,7 +29,7 @@ const MUZZLES: Record<string, string[]> = {
   "halyard.main": ["gun"], "halyard.spshot": ["gun"], "halyard.cs": ["gun"], "halyard.super": ["gun"],
   "cutwater.main": ["palm"], "cutwater.sub": ["palm"], "cutwater.cs": ["palm", "palmR"],
   "bollard.main": ["cannonL", "cannonR"], "bollard.super": ["cannonL", "cannonR"], "bollard.cs": ["cannonL"], "bollard.sub": ["podL", "podR"], "bollard.spshot": ["mortar"],
-  "kedge.main.a": ["gun"], "kedge.main.b": ["gun"], "kedge.sub.b": ["gun"], "kedge.sub.a": ["packL", "packR"],
+  "kedge.main.a": ["gun"], "kedge.main.b": ["gunLong"], "kedge.sub.b": ["gunLong"], "kedge.sub.a": ["packL", "packR"],
 };
 
 interface Track {
