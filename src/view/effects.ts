@@ -145,8 +145,8 @@ export class Effects {
   private explode(w: World, x: number, y: number, z: number, k: number, color: V): void {
     const f = groundAt(w.stage, x, z, y + 4);
     const at: V = [x, y, z];
-    this.glow.add(SPRITE.flash, { at, size: 7 * k, grow: 0.7 * k, color: [3.4, 2.9, 2.1], life: 7 });
-    this.glow.add(SPRITE.flash, { at, size: 7.5 * k, grow: 0.25, color: [color[0] * 1.6, color[1] * 1.6, color[2] * 1.6], life: 8, alpha: 0.5 });
+    this.glow.add(SPRITE.flash, { at, size: 4.2 * k, grow: 0.4 * k, color: [3.4, 2.9, 2.1], life: 4 });
+    this.glow.add(SPRITE.flash, { at, size: 5.5 * k, grow: 0.25, color: [color[0] * 1.6, color[1] * 1.6, color[2] * 1.6], life: 8, alpha: 0.5 });
     this.glow.add(SPRITE.ring, { at, size: 3.4 * k, grow: 1.5 * k, color: [color[0] * 1.3 + 0.3, color[1] * 1.3 + 0.2, color[2] * 1.3 + 0.15], alpha: 0.3, life: 8, spin: 0 });
     this.burstOut(at, Math.round(14 * k), 1.7 * Math.sqrt(k), [2.6, 1.5, 0.7], 0.2, 20, 2.6);
     this.puff(at, Math.round(6 * k), 0.34 * k, 2.6 * k, [0.34, 0.27, 0.23], 0.3, 26, -999, 0.09);

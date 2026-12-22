@@ -151,6 +151,26 @@ export class Builder {
     });
   }
 
+  reshape(form: Record<string, V3>): void {
+    const of = (name: string): V3 => form[name] ?? (/[LR]$/.test(name) ? form[name.slice(0, -1)] : undefined) ?? [1, 1, 1];
+    const by = (v: V3, k: V3): V3 => [v[0] * k[0], v[1] * k[1], v[2] * k[2]];
+    const drop = (): number => ["hipL", "kneeL", "ankleL"].reduce((s, n) => s + this.bones.find((b) => b.name === n)!.at[1], 0);
+    const was = drop();
+    for (const [i, b] of this.bone.entries()) {
+      const k = of(this.bones[b]!.name);
+      const n = new Vector3(this.nor[i * 3]! / k[0], this.nor[i * 3 + 1]! / k[1], this.nor[i * 3 + 2]! / k[2]).normalize();
+      for (const q of [0, 1, 2] as const) {
+        this.pos[i * 3 + q]! *= k[q];
+        this.nor[i * 3 + q] = n.getComponent(q);
+      }
+    }
+    for (const b of this.bones) if (b.parent) b.at = by(b.at, of(b.parent));
+    const pelvis = this.bones.find((b) => b.name === "pelvis")!;
+    pelvis.at = [pelvis.at[0], pelvis.at[1] + was - drop(), pelvis.at[2]];
+    for (const n of this.nozzles) n.at = by(n.at, of(n.bone));
+    for (const m of Object.values(this.muzzles)) m.at = by(m.at, of(m.bone));
+  }
+
   nozzle(bone: string, at: V3, dir: V3, r: number, group: Nozzle["group"]): void {
     if (this.bones.some((b) => b.name === `${bone}L`)) {
       this.nozzles.push({ bone: `${bone}L`, at, dir, r, group });

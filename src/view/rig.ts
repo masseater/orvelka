@@ -30,7 +30,7 @@ export function createRig(model: MechModel): MechRig {
   mesh.receiveShadow = true;
   mesh.boundingSphere = new Sphere(new Vector3(0, 9, 0), 22);
   mesh.frustumCulled = false;
-  const edge = new SkinnedMesh(model.geometry, outlineMaterial());
+  const edge = new SkinnedMesh(model.geometry, outlineMaterial(uniforms.trace));
   edge.bind(mesh.skeleton, new Matrix4());
   edge.frustumCulled = false;
   edge.visible = false;

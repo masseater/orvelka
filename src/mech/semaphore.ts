@@ -1,6 +1,6 @@
 import { Builder, MAT, type MechModel, type Palette } from "./build.ts";
 import { type Dims, box, chassis, ring, shoes, side } from "./chassis.ts";
-import { bell, disc, hollow, merge, rod } from "./kit.ts";
+import { bell, disc, hollow, merge, piston, rod } from "./kit.ts";
 import { type Poly, type V2, type V3, keel, lathe, loft, slab, sym } from "./poly.ts";
 
 export const SEMAPHORE_PAINT: Palette = {
@@ -12,7 +12,7 @@ export const SEMAPHORE_PAINT: Palette = {
   [MAT.rubber]: { color: 0x221d26, rough: 0.88, metal: 0 },
   [MAT.eye]: { color: 0x8ff5ff, rough: 0.15, metal: 0, glow: 1 },
   [MAT.heat]: { color: 0x2a2320, rough: 0.6, metal: 0.4, glow: 2 },
-  [MAT.trim]: { color: 0x77707c, rough: 0.5, metal: 0.2 },
+  [MAT.trim]: { color: 0x27335c, rough: 0.46, metal: 0.05 },
   [MAT.brass]: { color: 0xf0c02a, rough: 0.52, metal: 0 },
   [MAT.mark]: { color: 0x3a3440, rough: 0.6, metal: 0 },
   [MAT.gun]: { color: 0x48424e, rough: 0.42, metal: 0.65 },
@@ -20,7 +20,7 @@ export const SEMAPHORE_PAINT: Palette = {
   [MAT.deep]: { color: 0x18141b, rough: 0.8, metal: 0.2 },
 };
 
-const { main, second, accent, steel, eye, brass, gun, deep } = MAT;
+const { main, second, accent, steel, eye, brass, gun, deep, trim } = MAT;
 
 const D: Dims = {
   sole: 1.1, shin: [0.05, -3.7, -0.08], thigh: [0.05, -3.4, 0.05], hip: [0.98, -0.35], waist: 0.7, chest: 0.9, neck: [0, 2.2, 0.1], head: [0, 0.45, 0.1],
@@ -75,11 +75,12 @@ function body(b: Builder): void {
     sym(-0.15, [[0, 0.72], [0.4, 0.62], [0.62, 0.28], [0.62, -0.36], [0.4, -0.62], [0, -0.7]]), sym(0.5, [[0, 1.1], [0.66, 0.9], [1.0, 0.36], [1.0, -0.5], [0.66, -0.82], [0, -0.88]]), sym(1.2, [[0, 1.26], [0.78, 1.02], [1.24, 0.4], [1.24, -0.58], [0.8, -0.92], [0, -0.98]]), sym(1.85, [[0, 0.96], [0.68, 0.8], [1.12, 0.34], [1.14, -0.58], [0.76, -0.88], [0, -0.94]]), sym(2.2, [[0, 0.6], [0.44, 0.5], [0.66, 0.24], [0.68, -0.42], [0.46, -0.62], [0, -0.68]]),
   ], main);
   for (const i of [2, 7]) c.recess(c.cell(2, i), 0.1, 0.18, deep);
-  for (const i of [1, 8]) c.panel(c.cell(1, i), 0.1, 0.05, 0.05);
+  for (const i of [1, 8]) c.vent(c.cell(1, i), [0, 1, 0], 4, 0.12, trim, deep);
   b.armor("chest", hollow(c, 0.1, 0.16, ["cap0"]), { bevel: 0.045 });
   const collar = slab([[-1.55, 0.5], [1.55, 0.5], [1.72, -0.3], [1.5, -2.0], [-1.5, -2.0], [-1.72, -0.3]], 0.22, second, { axis: "z", inset: 0.07 });
-  collar.seam([0, -1.66, 0], [0, 1, 0], 0.1, main).seam([0, -1.4, 0], [0, 1, 0], 0.06, main);
+  collar.seam([0, -1.66, 0], [0, 1, 0], 0.1, trim).seam([0, -1.4, 0], [0, 1, 0], 0.06, trim);
   b.armor("chest", collar.turn(0.34, 0, 0).move(0, 2.1, -1.36), { bevel: 0.025 });
+  b.armor("chest", slab([[-1.3, 0.42], [1.3, 0.42], [1.44, -0.3], [1.22, -1.24], [-1.22, -1.24], [-1.44, -0.3]], 0.2, trim, { axis: "z", inset: 0.07 }).seam([0, -0.98, 0], [0, 1, 0], 0.08, second).turn(0.34, 0, 0).move(0, 2.16, -1.58), { bevel: 0.025 });
   b.sides("chest", () => slab([[1.5, 2.2], [0.7, 2.3], [0.02, 0.86], [0.16, 0.56], [1.0, 1.4]], 0.2, second, { axis: "z", inset: 0.06 }).turn(-0.24, 0.1, 0).move(0, 0.05, 1.24), { bevel: 0.025 });
   b.armor("chest", merge(box([[0.42, 0.34, 0.24, 1.5], [0.76, 0.42, 0.28, 1.52]], accent), slab([[-0.1, 0.5], [0.1, 0.5], [0.42, -0.5], [0.14, -0.7], [0, -0.3], [-0.14, -0.7], [-0.42, -0.5]], 0.14, accent, { axis: "z", inset: 0.04 }).turn(0.16, 0, 0).move(0, 0.1, 1.42)), { bevel: 0.02 });
   b.armor("chest", box([[0.2, 1.4, 0.7, -1.0], [0.9, 1.9, 0.9, -1.12], [1.5, 1.6, 0.7, -1.05]], main));
@@ -130,7 +131,7 @@ function hips(b: Builder): void {
   const pleat = (n: number, w: number, l: number, flare: number): Poly => merge(...Array.from({ length: n }, (_, i) => {
     const u = (i + 0.5) / n - 0.5;
     const q = w / n;
-    return slab([[-q * 0.56, 0.14], [q * 0.56, 0.14], [q * 0.56 * flare, -l], [-q * 0.56 * flare, -l]], 0.2, i % 2 ? second : main, { axis: "z", inset: 0.05 }).turn(-0.12, 0, u * 0.24).move(u * w, 0, -Math.abs(u) * 0.2);
+    return slab([[-q * 0.56, 0.14], [q * 0.56, 0.14], [q * 0.56 * flare, -l], [-q * 0.56 * flare, -l]], 0.2, i % 2 ? second : trim, { axis: "z", inset: 0.05 }).turn(-0.12, 0, u * 0.24).move(u * w, 0, -Math.abs(u) * 0.2);
   }));
   b.sides("skirtF", () => pleat(2, 0.95, 1.75, 1.3).turn(-0.14, 0.12, 0).move(0.1, 0, 0.16), { bevel: 0.025 });
   b.sides("skirtS", () => pleat(3, 1.4, 1.95, 1.3).turn(-0.16, Math.PI / 2, 0).move(0.28, 0, 0), { bevel: 0.025 });
@@ -141,8 +142,9 @@ function legs(b: Builder): void {
   b.sides("hip", () => {
     const p = keel([
       { y: -2.85, w: 0.84, d: 0.9, x: 0.04, z: 0.06, c: 0.21, k: 0.05, tilt: -0.2 }, { y: -2.2, w: 0.98, d: 1.1, x: 0.05, z: 0.08, c: 0.25, k: 0.08 }, { y: -1.1, w: 1.12, d: 1.32, x: 0.06, z: 0.08, c: 0.29, k: 0.1 }, { y: -0.4, w: 0.92, d: 1.06, x: 0.05, z: 0.04, c: 0.24, k: 0.06, tilt: 0.1 },
-    ], main);
-    p.seam([0, -2.4, 0], [0, 1, 0.1], 0.1, second);
+    ], second);
+    p.seam([0, -2.4, 0], [0, 1, 0.1], 0.12, trim);
+    p.panel(p.cell(1, 7), 0.12, 0.06, 0.05);
     p.wedge(-3.4, -1, 0.5, 0.12).wedge(0, 1, 1, 0.4);
     return hollow(p, 0.1, 0.18);
   });
@@ -150,13 +152,20 @@ function legs(b: Builder): void {
   b.sides("knee", () => {
     const p = keel([
       { y: -3.75, w: 2.3, d: 2.7, x: 0.12, z: -0.05, c: 0.54, k: 0.14 }, { y: -3.35, w: 2.1, d: 2.44, x: 0.11, z: -0.06, c: 0.5, k: 0.14 }, { y: -2.1, w: 1.26, d: 1.54, x: 0.06, z: -0.14, c: 0.32, k: 0.12 }, { y: -1.1, w: 1.06, d: 1.34, x: 0.05, z: -0.2, c: 0.27, cb: 0.34, k: 0.08 }, { y: -0.35, w: 0.88, d: 1.02, x: 0.03, z: -0.18, c: 0.22, cb: 0.26, k: 0.05, tilt: 0.2 },
-    ], main);
-    for (let i = 0; i < 10; i++) p.cell(0, i).mat = second;
-    p.seam([0, -2.9, 0], [0, 1, 0], 0.1, second);
+    ], second);
+    for (let i = 0; i < 10; i++) p.cell(0, i).mat = trim;
+    p.seam([0, -2.9, 0], [0, 1, 0], 0.12, main);
     for (const i of [2, 7]) p.panel(p.cell(1, i), 0.18, 0.05, 0.05);
     p.wedge(0, -1, 0.62, 0.2);
+    for (const x of [-0.42, 0.42]) p.seam([x, 0, 0], [1, -0.12 * Math.sign(x), 0], 0.07, MAT.deep, (n) => Math.abs(n[2]) > 0.5);
     return hollow(p, 0.22, 0.6);
   });
+  b.sides("hip", () => {
+    const p = slab([[-0.42, -0.9], [0.42, -0.9], [0.5, -1.7], [0.3, -2.5], [-0.3, -2.5], [-0.5, -1.7]], 0.2, trim, { axis: "x", inset: 0.08 });
+    p.seam([0, -2.15, 0], [0, 1, 0], 0.09, accent);
+    return p.turn(0, 0, 0.03).move(0.66, 0, 0.1);
+  }, { bevel: 0.03 });
+  b.sides("knee", () => merge(piston([0.62, -0.7, -0.1], [0.92, -2.6, -0.06], 0.1), piston([-0.5, -0.7, -0.1], [-0.72, -2.6, -0.06], 0.1)), { bevel: 0.01 }, false);
   b.sides("knee", () => bell(0.24, 0.44).turn(0.4, 0, 0).move(0.04, -1.6, -0.86), {}, false);
   b.nozzle("knee", [0.04, -2.05, -1.05], [0, -0.92, -0.39], 0.22, "leg");
   shoes(b, D, { w: 0.98, heel: 1.05, front: 0.9, top: -0.24, toe: 1.36, tip: 0.5, mat: second, cap: accent });

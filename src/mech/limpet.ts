@@ -30,7 +30,7 @@ const D: Dims = {
 export function limpet(): MechModel {
   const b = new Builder("limpet", LIMPET_PAINT, 231);
   chassis(b, D);
-  b.joint("shell", "chest", [0, 2.35, -2.3]);
+  b.joint("shell", "chest", [0, 1.95, -2.2]);
   body(b);
   head(b);
   shell(b);
@@ -59,8 +59,8 @@ function body(b: Builder): void {
 function head(b: Builder): void {
   b.frame("head", box([[-0.3, 0.9, 0.9], [0.1, 1.2, 1.1], [0.6, 1.1, 1.0]], deep));
   b.armor("head", loft([sym(-0.5, [[0, 0.98], [0.4, 0.84], [0.56, 0.1], [0, -0.1]]), sym(-0.1, [[0, 1.2], [0.6, 0.98], [0.78, 0.1], [0, -0.1]]), sym(0.2, [[0, 1.06], [0.62, 0.9], [0.8, 0.1], [0, -0.1]])], second), { bevel: 0.03 });
-  b.sides("head", () => merge(tube([[0.42, 0.3, 0.5], [0.62, 0.5, 0.9], [0.66, 0.56, 1.3]], 0.17, main, 10), lathe([[0.22, 0], [0.34, 0.06], [0.38, 0.24], [0.34, 0.4], [0.26, 0.42]], 18, main, "z").move(0.66, 0.56, 1.2)), { bevel: 0.015 });
-  b.sides("head", () => lathe([[0.28, 0.4], [0.2, 0.5], [0.02, 0.54]], 16, eye, "z").move(0.66, 0.56, 1.2), { bevel: 0.006 }, false);
+  b.sides("head", () => merge(tube([[0.4, 0.2, 0.6], [0.6, 0.5, 1.0], [0.98, 1.5, 1.3], [1.12, 2.5, 1.3]], 0.17, main, 10), lathe([[0.22, 0], [0.34, 0.06], [0.38, 0.24], [0.34, 0.4], [0.26, 0.42]], 18, main, "z").scale(1.2).move(1.12, 2.55, 1.1)), { bevel: 0.015 });
+  b.sides("head", () => lathe([[0.28, 0.4], [0.2, 0.5], [0.02, 0.54]], 16, eye, "z").scale(1.2).move(1.12, 2.55, 1.1), { bevel: 0.006 }, false);
   b.armor("head", merge(...[-0.2, 0, 0.2].map((x) => box([[-0.44, 0.1, 0.12, 1.02, x], [-0.1, 0.1, 0.14, 1.2, x]], accent))), { bevel: 0.012 });
 }
 
@@ -82,12 +82,12 @@ function shell(b: Builder): void {
   }
   cone.seam([0, 2.05, 0], [0, 1, 0.05], 0.1, second);
   cone.recess(cone.pick([0, -1, 0], "cap0"), 0.4, 0.95, deep);
-  b.armor("shell", lay(cone), { bevel: 0.05 });
+  b.armor("shell", lay(cone).scale(0.8), { bevel: 0.05 });
   const barnacle = (a: number, y: number, r: number, k: number): Poly => merge(lathe([[k, 0], [k * 0.86, k * 0.5], [k * 0.56, k * 0.9], [k * 0.44, k * 0.88], [k * 0.36, k * 0.6]], 9, second, "y"), lathe([[0.02, k * 0.5], [k * 0.38, k * 0.5]], 9, accent, "y")).turn(0.98, 0, 0).move(0, y, r).turn(0, a, 0);
-  b.armor("shell", lay(merge(barnacle(2.4, 0.55, 3.2, 0.62), barnacle(2.75, 0.2, 3.5, 0.42), barnacle(2.15, 1.3, 2.7, 0.36), barnacle(-0.7, 0.3, 3.4, 0.5), barnacle(-1.0, 0.75, 3.0, 0.34))), { bevel: 0.02 });
-  b.armor("shell", lay(merge(...[1, -1].map((s) => slab([[2.6, -0.62], [4.5, -1.0], [4.6, -0.7], [2.8, 0.1]], 0.4, accent, { inset: 0.1 }).turn(0, s * 0.42, 0)))), { bevel: 0.03 });
-  b.armor("shell", lay(merge(lathe([[0.36, 4.0], [0.46, 4.1], [0.46, 4.36], [0.3, 4.46]], 18, brass, "y").move(0, 0, -0.7), lathe([[0.02, 4.7], [0.26, 4.62], [0.26, 4.42]], 14, eye, "y").move(0, 0, -0.7))), { bevel: 0.012 });
-  b.frame("shell", lay(merge(ring(3.5, 0.3, 0.3, steel, "y", 36).move(0, -0.9, 0), ...[0, 1.047, 2.094].map((a) => rod([Math.sin(a) * -3.3, -0.7, Math.cos(a) * -3.3], [Math.sin(a) * 3.3, -0.7, Math.cos(a) * 3.3], 0.13, frame, 8)))));
+  b.armor("shell", lay(merge(barnacle(2.4, 0.55, 3.2, 0.62), barnacle(2.75, 0.2, 3.5, 0.42), barnacle(2.15, 1.3, 2.7, 0.36), barnacle(-0.7, 0.3, 3.4, 0.5), barnacle(-1.0, 0.75, 3.0, 0.34))).scale(0.8), { bevel: 0.02 });
+  b.armor("shell", lay(merge(...[1, -1].map((s) => slab([[2.6, -0.62], [4.5, -1.0], [4.6, -0.7], [2.8, 0.1]], 0.4, accent, { inset: 0.1 }).turn(0, s * 0.42, 0)))).scale(0.8), { bevel: 0.03 });
+  b.armor("shell", lay(merge(lathe([[0.36, 4.0], [0.46, 4.1], [0.46, 4.36], [0.3, 4.46]], 18, brass, "y").move(0, 0, -0.7), lathe([[0.02, 4.7], [0.26, 4.62], [0.26, 4.42]], 14, eye, "y").move(0, 0, -0.7))).scale(0.8), { bevel: 0.012 });
+  b.frame("shell", lay(merge(ring(3.5, 0.3, 0.3, steel, "y", 36).move(0, -0.9, 0), ...[0, 1.047, 2.094].map((a) => rod([Math.sin(a) * -3.3, -0.7, Math.cos(a) * -3.3], [Math.sin(a) * 3.3, -0.7, Math.cos(a) * 3.3], 0.13, frame, 8)))).scale(0.8));
   b.muzzles.top = { bone: "shell", at: spot(0, 4.8, -0.7) };
   b.muzzles.packL = { bone: "shell", at: spot(2.6, -0.8, 2.8) };
   b.muzzles.packR = { bone: "shell", at: spot(-2.6, -0.8, 2.8) };

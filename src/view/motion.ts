@@ -195,11 +195,20 @@ export class Motion {
           : { pitch: lean, yaw: sway + 0.3, Lz: 0.6 - burst * 1.4, Rz: -6.4 - burst * 0.8 + swim * 0.9, Ly: 5.2 - burst * 0.4 + swim * 0.5, Ry: 3.4 + burst * 0.5 - swim * 0.6, Lx: st + 0.7, Rx: st + 0.9, Lp: 0.75, Rp: 1.6, waistX: -0.12, waistY: -0.1, chestY: -0.16, chestX: -0.2, chestZ: sway, headX: -lean * 0.78 });
         if (gait) put({ pitch: 0.16 + burst * 0.14, yaw: sway * 0.5, Lz: 2.7, Rz: 0.7, Lx: 1.7, Rx: 1.9, Ly: 0.1, Ry: 0.1, Lp: -0.12, Rp: -0.08, py: -1.9, chestX: 0.16, headX: -0.3 });
         const cruise = gait ? 0 : ease((f.sf - 11) / 12);
+        if (!gait && !gather) {
+          const k = burst;
+          if (s.glide === "ski") put({ pitch: 0.42 + k * 0.2, Lz: 1.7 + swim * 0.4, Rz: 0.5 - swim * 0.4, Lx: st + 0.5, Rx: st + 0.5, Ly: 1.5, Ry: 1.1, Lp: -0.3, Rp: -0.1, waistX: 0.14, chestX: 0.12, headX: -0.42 });
+          if (s.glide === "ball") put({ pitch: 0.95 + k * 0.25, Lz: 0.4, Rz: -1.2, Lx: st + 0.7, Rx: st + 0.7, Ly: 3.7 + swim * 0.3, Ry: 3.2 - swim * 0.3, Lp: 0.7, Rp: 1.0, waistX: 0.3, chestX: 0.3, headX: -1.0 });
+          if (s.glide === "dart") put({ pitch: 1.38 + k * 0.1, yaw: sway, Lz: -7.0 + swim, Rz: -8.0 - swim, Lx: st + 0.15, Rx: st + 0.15, Ly: 5.2, Ry: 4.6, Lp: 1.4, Rp: 1.6, waistX: -0.16, chestX: -0.22, headX: -0.9 });
+          if (s.glide === "sail") put({ pitch: 0.5 + k * 0.3, yaw: sway - 0.3, Lz: 2.4 + swim * 0.4, Rz: -3.4 - swim * 0.5, Lx: st + 0.3, Rx: st + 0.3, Ly: 4.4, Ry: 0.7, Lp: 0.9, Rp: 1.3, waistX: -0.1, chestX: -0.16, headX: -0.2 });
+        }
         p.pitch = mix(p.pitch, p.pitch * 0.78, cruise);
         p.headX = mix(p.headX, p.headX * 0.8, cruise);
         p.waistY += 0.16 * cruise;
-        p.Lz += (1.9 + swim * 0.9) * cruise;
-        p.Ry += 0.8 * cruise;
+        if (!s.glide) {
+          p.Lz += (1.9 + swim * 0.9) * cruise;
+          p.Ry += 0.8 * cruise;
+        }
         p.rx = mix(p.rx + 0.42, -1.12 - swim * 0.08, cruise);
         p.re = mix(p.re, -0.62, cruise);
         p.rw = mix(p.rw, p.rw * 0.4, cruise);
@@ -369,6 +378,12 @@ export class Motion {
     if (form && !(s.hover && f.grounded && f.st === ST.dash)) {
       const k = f.st === ST.land ? 1 - ease((f.sf - f.sd * 0.5) / Math.max(1, f.sd * 0.5)) : f.st === ST.dash && f.sf < 4 ? 0 : 1;
       for (const c in form) p[c as Channel] += form[c as Channel]! * k;
+    }
+    if (f.grounded && f.act && !f.mk && this.point.jolt > 0) {
+      const k = this.point.jolt * (ACTS[f.act.id]?.kick ?? 0);
+      p.pz -= k * 1.6;
+      p.pitch -= k * 0.16;
+      p.Rz -= k * 0.8;
     }
     if (f.burstLeft > 0) p.heat = Math.max(p.heat, 0.7);
     if (f.mode === 1 && this.rig.model.id === "halyard") {

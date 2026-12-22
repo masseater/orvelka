@@ -10,7 +10,7 @@ const noise = (n: number): number => {
   return v - Math.floor(v);
 };
 
-export function hulk(b: StageBuilder, at: V3, yaw: number, roll: number, seed: number): void {
+export function hulk(b: StageBuilder, at: V3, yaw: number, roll: number, seed: number, plate: number = main): void {
   const H = 46;
   const put = (p: Poly, bevel: number): void => b.place(p.turn(roll * 0.28, 0, roll), at, yaw, { bevel });
   const beam = (z: number): number => {
@@ -33,7 +33,7 @@ export function hulk(b: StageBuilder, at: V3, yaw: number, roll: number, seed: n
       const ragged = torn < 0 ? i === 0 : torn > 0 ? i === n : false;
       return section(z).map((p, k): V3 => (ragged ? [p[0], p[1], p[2] + torn * 9 * (noise(k * 3.1 + seed) - 0.3)] : p));
     });
-    const p = loft(rings, main);
+    const p = loft(rings, plate);
     for (let k = 0; k < n; k++) for (const i of [2, 3, 5, 6]) {
       const f = p.cell(k, i);
       const r = noise(k * 7.7 + i * 3.3 + seed);

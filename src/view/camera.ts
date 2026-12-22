@@ -16,7 +16,7 @@ const STEEP = 1.05;
 const CLASH = 0.62;
 const TURN = 0.4;
 const SKY = 0.6;
-const WAIST = 0.86;
+const FEET = 0.88;
 
 interface State {
   yaw: number;
@@ -139,12 +139,12 @@ export class Follow {
     const place = (r: number): Vector3 => cam.position.set(px - s * Math.cos(rise) * r, py + Math.sin(rise) * r, pz - c * Math.cos(rise) * r);
     const base = m("reach") * wide * (1 + near * 0.12);
     const half = Math.tan((m("fov") * Math.PI) / 360);
-    const span = Math.atan(SKY * half) + Math.atan(WAIST * half);
+    const span = Math.atan(SKY * half) + Math.atan(FEET * half);
     const tx = at.x + m("tx");
     const ty = at.y + m("ty");
     const tz = at.z + m("tz");
     const high = (): number => Math.atan2(ty + 17 - cam.position.y, Math.hypot(tx - cam.position.x, tz - cam.position.z));
-    const low = (): number => Math.atan2(at.y + 7 - cam.position.y, Math.hypot(at.x - cam.position.x, at.z - cam.position.z));
+    const low = (): number => Math.atan2(at.y + 1.2 - cam.position.y, Math.hypot(at.x - cam.position.x, at.z - cam.position.z));
     const need = (r: number): number => {
       place(r);
       return Math.abs(high() - low());
@@ -164,7 +164,7 @@ export class Follow {
     if (cam.position.y < lowest) cam.position.y = lowest;
     const foe = Math.atan2(ty + CORE - cam.position.y, Math.hypot(tx - cam.position.x, tz - cam.position.z));
     const own = low();
-    const gaze = clamp(foe - Math.atan(0.2 * half), Math.max(foe, high()) - Math.atan(SKY * half), own + Math.atan(WAIST * half));
+    const gaze = clamp(foe - Math.atan(0.2 * half), Math.max(foe, high()) - Math.atan(SKY * half), own + Math.atan(FEET * half));
     this.look.set(cam.position.x + s * 60, cam.position.y + Math.tan(clamp(gaze, -1.35, 1.35)) * 60, cam.position.z + c * 60);
     const t = this.trauma ** 1.6 * this.shake;
     const n = this.clock + alpha;

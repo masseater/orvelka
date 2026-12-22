@@ -125,8 +125,8 @@ export const ACTS: Record<string, ActPose> = {
   "cutwater.cs": { ready: { waistX: 0.1, chestX: 0.15 }, aim: "both", kick: 2.2, legs: "brace" },
   "cutwater.cm": { ready: {}, swing: "overhead", legs: "charge" },
   "cutwater.super": { ready: {}, swing: "slashRL", legs: "charge" },
-  "bollard.main": { ready: { chestX: 0.16, waistX: 0.1 }, aim: "body", kick: 1.5, legs: "wide" },
-  "bollard.sub": { ready: { chestX: 0.45, waistX: 0.2, headX: -0.3, lx: -0.3, lz: 0.6, le: -1.2, rx: -0.3, rz: 0.6, re: -1.2, pack: 1 }, legs: "brace" },
+  "bollard.main": { ready: { chestX: 0.16, waistX: 0.1, lx: -0.5, le: -0.9, rx: -0.5, re: -0.9 }, aim: "body", kick: 2.6, legs: "wide" },
+  "bollard.sub": { ready: { waistX: -0.12, chestX: -0.28, waistY: 0.35, chestY: 0.4, headY: -0.6, lx: -1.5, lz: 1.0, le: -0.3, rx: 0.5, rz: 0.7, re: -1.0, pack: 1, py: 0.8 }, fire: { waistX: 0.1, chestX: 0.1, waistY: -0.3, chestY: -0.3, headY: 0.5, lx: 0.6, lz: 0.8, le: -0.6, rx: -1.2, rz: 1.0, re: -0.3, pack: 1, py: 0.4 }, kick: 1.6, legs: "none" },
   "bollard.spshot": { ready: { chestX: 0.34, waistX: 0.2, headX: -0.25, lx: -0.6, lz: 0.4, le: -0.8, rx: -0.6, rz: 0.4, re: -0.8, pack: 1 }, legs: "kneel" },
   "bollard.spmelee": { ready: { chestX: -0.2, rx: -2.2, re: -0.4, lx: -2.2, le: -0.4 }, fire: { chestX: 0.5, waistX: 0.2, rx: -0.9, re: -0.1, lx: -0.9, le: -0.1 }, legs: "brace" },
   "bollard.cs": { ready: { lx: -0.8, lz: 0.5, le: -1.0, rx: -0.8, rz: 0.5, re: -1.0 }, aim: "body", kick: 0.7, legs: "kneel" },
@@ -141,7 +141,7 @@ export const ACTS: Record<string, ActPose> = {
   "kedge.super": { ready: { chestX: 0.2, lx: -0.5, le: -1.5, rx: -0.5, re: -1.5 }, fire: { chestX: -0.3, lx: -2.6, lz: 0.5, le: -0.1, rx: -0.3, rz: 0.9 }, legs: "brace" },
   "fresnel.main": { ready: { lx: 0.2, lz: 0.42, le: -0.8 }, aim: "R", kick: 1, legs: "none" },
   "fresnel.sub": { ready: { waistY: 0.2, chestX: 0.2, lx: -0.7, lz: 0.1, le: -1.6, rx: -0.4, re: -1.4 }, fire: { waistY: -0.1, chestX: -0.22, lx: -1.0, lz: 1.35, le: -0.1, rx: -0.5, rz: 1.2, re: -0.5 }, legs: "brace" },
-  "fresnel.spshot": { ready: { ...holdL }, aim: "R", kick: 0.25, legs: "kneel" },
+  "fresnel.spshot": { ready: { ...holdL, chestX: -0.14 }, aim: "R", kick: 1.2, legs: "kneel" },
   "fresnel.spmelee": { ready: { chestX: 0.4, waistX: 0.25, headX: -0.2, lx: -0.6, le: -1.9, rx: 0.3, re: -1.2 }, fire: { chestX: -0.35, waistX: -0.1, lx: -1.6, lz: 0.1, le: -0.05, rx: 0.5, rz: 0.7 }, legs: "brace" },
   "fresnel.cs": { ready: { ...holdL }, aim: "R", kick: 2.2, legs: "brace" },
   "fresnel.super": { ready: { ...holdL, chestX: 0.08 }, aim: "R", kick: 0.35, legs: "kneel" },
@@ -178,9 +178,9 @@ export const ACTS: Record<string, ActPose> = {
   "foghorn.spmelee": { ready: { chestX: 0.5, waistX: 0.3, headX: -0.1, rx: -0.6, re: -1.7, lx: -0.6, le: -1.7 }, fire: { chestX: -0.35, waistX: -0.15, rx: 0.2, rz: 1.2, re: -0.2, lx: 0.2, lz: 1.2, le: -0.2 }, legs: "kneel" },
   "foghorn.cs": { ready: { waistX: 0.1, chestX: 0.12, lx: 0.4, lz: 0.6, le: -0.7, rx: 0.4, rz: 0.5, re: -0.8 }, kick: 1.8, legs: "brace" },
   "foghorn.super": { ready: { waistX: 0.14, chestX: 0.16, headX: -0.3, lx: 0.3, lz: 0.9, le: -0.8, rx: 0.3, rz: 0.8, re: -0.8 }, kick: 1.3, legs: "kneel" },
-  "limpet.main": { ready: { chestX: 0.1 }, aim: "both", kick: 0.8, legs: "none" },
-  "limpet.sub": { ready: { chestX: 0.3, lx: -0.4, le: -1.5, rx: -0.4, re: -1.5 }, fire: { chestX: 0.5, waistX: 0.3, headX: -0.5, lx: -0.5, lz: 0.7, le: -0.2, rx: -0.5, rz: 0.7, re: -0.2 }, legs: "kneel" },
-  "limpet.spshot": { ready: { chestX: 0.45, waistX: 0.35, headX: -0.6, lx: -0.8, lz: 0.4, le: -0.5, rx: -0.8, rz: 0.4, re: -0.5 }, kick: 1.6, legs: "kneel" },
+  "limpet.main": { ready: { chestX: -0.22, waistX: -0.12, headX: 0.2, py: 0.7 }, aim: "both", kick: 1.6, legs: "none" },
+  "limpet.sub": { ready: { chestX: -0.1, waistY: -0.5, chestY: -0.5, headY: 0.7, lx: -2.4, lz: 0.6, le: -0.8, rx: 0.4, rz: 0.6, re: -0.9 }, fire: { chestX: 0.45, waistX: 0.25, waistY: 0.5, chestY: 0.55, headX: -0.4, headY: -0.7, lx: -1.1, lz: 0.9, le: -0.05, rx: 0.7, rz: 0.8, re: -0.4 }, legs: "charge" },
+  "limpet.spshot": { ready: { chestX: 0.75, waistX: 0.45, headX: -0.9, lx: -1.0, lz: 0.7, le: -0.1, rx: -1.0, rz: 0.7, re: -0.1, pack: 0.6 }, kick: 2.2, legs: "wide" },
   "limpet.spmelee": { ready: { chestX: 0.45, waistX: 0.4, headX: -0.2, lx: -0.5, lz: 0.1, le: -1.5, rx: -0.5, rz: 0.1, re: -1.5, pack: 1 }, legs: "kneel" },
   "limpet.cs": { ready: { chestX: 0.1, lx: -1.6, le: -1.1, rx: -1.6, re: -1.1 }, fire: { chestX: 0.5, waistX: 0.35, headX: -0.4, lx: -0.8, le: -0.1, rx: -0.8, re: -0.1 }, legs: "kneel" },
   "limpet.super": { ready: { chestX: 0.4, waistX: 0.3, headX: -0.6, lx: 0.4, lz: 1.0, le: -0.4, rx: 0.4, rz: 1.0, re: -0.4 }, kick: 0.8, legs: "kneel" },
@@ -202,6 +202,7 @@ export interface Wield {
 export interface Style {
   swap?: boolean;
   fold?: number;
+  glide?: "ski" | "ball" | "dart" | "sail";
   knee?: number;
   wield?: Wield;
   forms?: Partial<Record<Form, Part>>;
@@ -218,27 +219,27 @@ export interface Style {
 }
 
 export const STYLES: Record<string, Style> = {
-  halyard: { carry: { rx: -0.1, rz: 0.24, re: -1.25, rw: 0.1, lx: 0.12, lz: 0.24, le: -0.55, gun: 1, blade: 0, rg: 1, lg: 0.35 }, rest: { yaw: -0.42, waistY: 0.1, chestY: 0.22, Lx: 0.75, Lz: 1.75, Rx: 0.85, Rz: -1.55, Rk: 0.75, Lk: 0.05, py: -0.75, sail: 0.12, sailL: 0.42, sailUp: 0.12, chestX: -0.04 }, stance: 0.55, lean: 0.05, heavy: 1, dive: 1, stride: 13, hover: false, aimWrist: 0, gunBody: false, swap: true, wield: { reach: 6.1, always: false } },
+  halyard: { forms: { land: { rx: -0.55, re: -0.35 } }, carry: { rx: -0.1, rz: 0.24, re: -1.25, rw: 0.1, lx: 0.12, lz: 0.24, le: -0.55, gun: 1, blade: 0, rg: 1, lg: 0.35 }, rest: { yaw: -0.42, waistY: 0.1, chestY: 0.22, Lx: 0.75, Lz: 1.75, Rx: 0.85, Rz: -1.55, Rk: 0.75, Lk: 0.05, py: -0.75, sail: 0.12, sailL: 0.42, sailUp: 0.12, chestX: -0.04 }, stance: 0.55, lean: 0.05, heavy: 1, dive: 1, stride: 13, hover: false, aimWrist: 0, gunBody: false, swap: true, wield: { reach: 6.1, always: false } },
   cutwater: { carry: { rx: 0.24, rz: 0.42, re: -0.66, rw: -0.62, rwy: -3.0, lx: -0.12, lz: 0.42, le: -0.95, gun: 1, blade: 1, rg: 1, lg: 0.6, chestX: 0.14, waistX: 0.1 }, rest: { yaw: -0.5, waistY: 0.05, chestY: 0.12, waistX: 0.14, chestX: 0.2, Lx: 1.25, Lz: 2.35, Rx: 1.35, Rz: -2.0, Lk: 0.1, Rk: 0.8, py: -1.85, lx: -0.35, lz: 0.5, le: -1.05 }, stance: 0.95, lean: 0.12, heavy: 0.92, dive: 0.94, stride: 13, hover: false, aimWrist: -1.35, gunBody: false, wield: { reach: 6.6, always: true } },
-  bollard: { carry: { rx: -0.2, rz: 0.42, re: -0.75, lx: -0.2, lz: 0.42, le: -0.75, gun: 1, blade: 1, rg: 0.8, lg: 0.8 }, rest: { Lx: 1.35, Rx: 1.35, Lz: 0.75, Rz: -0.55, Lk: 0.32, Rk: 0.32, py: -1.05, chestX: 0.06, rx: 0.12, lx: 0.12, rz: 0.55, lz: 0.55, re: -0.95, le: -0.95, aimP: 0.12 }, knee: 1.7, stance: 0.9, lean: 0.08, heavy: 0.72, dive: 0.62, stride: 11, hover: true, aimWrist: 0, gunBody: true },
-  kedge: { carry: { rx: -0.42, rz: 0.2, re: -1.15, rw: 0.2, lx: 0.05, lz: 0.3, le: -0.75, gun: 1, blade: 0, rg: 1, lg: 0.5 }, rest: { yaw: 0.3, waistX: 0.16, chestX: 0.26, waistY: -0.08, chestY: -0.16, Lx: 0.85, Lz: -0.9, Rx: 0.7, Rz: 1.0, Lk: 0.5, Rk: 0.1, py: -1.1, rx: -0.42, rz: 0.12, re: -1.05, rw: 0.35, hold: 1 }, stance: 0.45, lean: 0.06, heavy: 1.12, dive: 0.74, stride: 11, hover: false, aimWrist: 0, gunBody: false },
-  fresnel: {
+  bollard: { glide: "ski", carry: { rx: -0.2, rz: 0.42, re: -0.75, lx: -0.2, lz: 0.42, le: -0.75, gun: 1, blade: 1, rg: 0.8, lg: 0.8 }, rest: { Lx: 1.35, Rx: 1.35, Lz: 0.75, Rz: -0.55, Lk: 0.32, Rk: 0.32, py: -1.05, chestX: 0.06, rx: 0.12, lx: 0.12, rz: 0.55, lz: 0.55, re: -0.95, le: -0.95, aimP: 0.12 }, knee: 1.7, stance: 0.9, lean: 0.08, heavy: 0.72, dive: 0.62, stride: 11, hover: true, aimWrist: 0, gunBody: true },
+  kedge: { glide: "dart", forms: { land: { rx: -0.5, re: -0.5 } }, carry: { rx: -0.42, rz: 0.2, re: -1.15, rw: 0.2, lx: 0.05, lz: 0.3, le: -0.75, gun: 1, blade: 0, rg: 1, lg: 0.5 }, rest: { yaw: 0.3, waistX: 0.16, chestX: 0.26, waistY: -0.08, chestY: -0.16, Lx: 0.85, Lz: -0.9, Rx: 0.7, Rz: 1.0, Lk: 0.5, Rk: 0.1, py: -1.1, rx: -0.42, rz: 0.12, re: -1.05, rw: 0.35, hold: 1 }, stance: 0.45, lean: 0.06, heavy: 1.12, dive: 0.74, stride: 11, hover: false, aimWrist: 0, gunBody: false },
+  fresnel: { glide: "sail",
     carry: { rx: -0.05, rz: 0.26, re: -1.2, rw: 0.1, lx: 0.1, lz: 0.26, le: -0.6, gun: 1, rg: 1, lg: 0.4 },
     rest: { yaw: -0.3, waistY: 0.05, chestY: 0.14, chestX: -0.08, Lx: 0.6, Lz: 1.2, Rx: 0.7, Rz: -1.1, Rk: 0.6, Lk: 0.05, py: -0.5, rx: -0.3, re: -1.5, lx: 0.2, lz: 0.32, le: -0.3 },
-    forms: { dash: { chestX: -0.1, lx: 0.5, lz: 0.25 }, rise: { chestX: -0.14, lz: 0.3 }, land: { lx: -0.4, lz: 0.4 }, step: { chestX: -0.1 } },
+    forms: { dash: { chestX: -0.1, lx: 0.5, lz: 0.25 }, rise: { chestX: -0.14, lz: 0.3 }, land: { lx: -0.4, lz: 0.4, rx: -0.75, re: -0.35, chestX: -0.2 }, step: { chestX: -0.1 } },
     stance: 0.5, lean: 0.02, heavy: 0.94, dive: 0.8, stride: 13, hover: false, aimWrist: 0, gunBody: false,
   },
-  fid: {
+  fid: { glide: "dart",
     carry: { rx: 0.1, rz: 0.34, re: -0.8, lx: -0.1, lz: 0.32, le: -0.95, gun: 1, blade: 1, rg: 1, lg: 0.5, chestX: 0.08 },
     rest: { yaw: -0.62, waistY: 0.12, chestY: 0.24, waistX: 0.08, chestX: 0.12, Lx: 0.95, Lz: 2.6, Rx: 0.95, Rz: -2.0, Lk: 0.05, Rk: 0.95, py: -1.5, lx: -0.75, lz: 0.2, le: -0.95 },
     forms: { dash: { pitch: 0.1, lx: 0.9, lz: 0.3, le: 0.3 }, rise: { roll: 0.08, Ry: 1.6 }, fall: { Ly: 1.2, Rz: -0.9 }, land: { chestY: 0.5, lx: 1.1, lz: 0.5, Rz: -1.2 }, step: { chestY: 0.3 } },
     stance: 0.5, lean: 0.12, heavy: 1.1, dive: 1.05, stride: 13.5, hover: false, aimWrist: -1.35, gunBody: false,
     wield: { reach: 6.1, always: true, keel: { rest: { h: [-3.9, -0.4, -0.6], d: [-0.22, -0.32, -0.92], e: [0, -1, 0.3] }, trail: { h: [-4.4, -0.2, -1.6], d: [-0.3, 0.12, -0.94], e: [0, -1, 0] }, side: { h: [-4.6, 0.6, 0.4], d: [-0.55, 0.5, -0.66], e: [0, -1, -0.4] } } },
   },
-  sextant: {
+  sextant: { glide: "sail",
     carry: { rx: -0.1, rz: 0.24, re: -1.2, rw: 0.1, lx: 0.1, lz: 0.24, le: -0.6, gun: 1, blade: 0, rg: 1, lg: 0.35 },
     rest: { yaw: 0.36, waistY: -0.08, chestY: -0.16, chestX: -0.05, headX: 0.05, Lx: 0.7, Lz: -1.2, Rx: 0.8, Rz: 1.5, Lk: 0.7, Rk: 0.05, py: -0.6, lx: -0.55, ly: -0.3, lz: 0.1, le: -1.85 },
-    forms: { dash: { chestY: 0.12, lx: 0.3 }, rise: { chestX: -0.12, pack: 0.5 }, fall: { pack: 0.35 }, land: { lx: -0.5, le: -0.6, chestZ: 0.12 }, step: { pack: 0.4 } },
+    forms: { dash: { chestY: 0.12, lx: 0.3 }, rise: { chestX: -0.12, pack: 0.5 }, fall: { pack: 0.35 }, land: { lx: -0.5, le: -0.6, chestZ: 0.12, rx: -0.75, re: -0.3, chestX: -0.15 }, step: { pack: 0.4 } },
     stance: 0.5, lean: 0.04, heavy: 1, dive: 0.86, stride: 13, hover: false, aimWrist: 0, gunBody: false, swap: true, wield: { reach: 6.1, always: false },
   },
   harpoon: {
@@ -248,25 +249,25 @@ export const STYLES: Record<string, Style> = {
     stance: 0.85, lean: 0.09, heavy: 0.94, dive: 0.96, stride: 13, hover: false, aimWrist: -1.35, gunBody: false,
     wield: { reach: 5.6, always: true, keel: { rest: { h: [-4.6, -0.2, 3.7], d: [-0.08, 0.97, 0.2], e: [0, 0.2, -0.97] }, trail: { h: [-4.4, -1.1, 1.6], d: [0.12, 0.05, 0.99], e: [0, -1, 0] }, side: { h: [-4.7, -0.6, 2.4], d: [0.3, 0.42, 0.86], e: [0, -1, 0.4] }, guard: { h: [-3.0, -0.8, 4.6], d: [0.18, 0.4, 0.9], e: [0, -0.9, 0.4] } } },
   },
-  fender: {
+  fender: { glide: "ball",
     carry: { rx: 0.0, rz: 0.36, re: -0.7, lx: 0.0, lz: 0.36, le: -0.7, gun: 1, rg: 1.1, lg: 1.1, chestX: 0.06 },
     rest: { yaw: -0.2, Lx: 1.1, Rx: 1.1, Lz: 1.3, Rz: -0.8, Lk: 0.25, Rk: 0.45, py: -0.85, chestX: 0.1, waistX: 0.08, rx: -0.5, rz: 0.42, re: -1.3, lx: -0.75, lz: 0.42, le: -1.25 },
     forms: { dash: { chestX: 0.16, rx: 0.4, lx: 0.4, rz: 0.2, lz: 0.2 }, rise: { rz: 0.4, lz: 0.4 }, fall: { rz: 0.5, lz: 0.5 }, land: { rx: -0.7, lx: -0.7, rz: 0.3, lz: 0.3 }, step: { rz: 0.2, lz: 0.2 } },
     fold: 1.9, stance: 0.7, lean: 0.08, heavy: 0.84, dive: 0.78, stride: 11, hover: false, aimWrist: 0, gunBody: false,
   },
-  foghorn: {
+  foghorn: { glide: "ski",
     carry: { rx: -0.05, rz: 0.36, re: -0.95, rw: 0.1, lx: 0.05, lz: 0.4, le: -0.8, gun: 1, rg: 1, lg: 0.6 },
     rest: { yaw: 0.12, chestX: 0.04, waistX: 0.06, chestZ: -0.05, Lx: 1.0, Rx: 1.0, Lz: 0.9, Rz: -0.7, Lk: 0.3, Rk: 0.3, py: -0.7, lx: -0.35, lz: 0.5, le: -1.5, rx: 0.1, rz: 0.42, re: -0.8 },
-    forms: { dash: { chestX: -0.12, lx: 0.4 }, rise: { chestX: 0.14, lz: 0.3 }, fall: { lz: 0.4, rz: 0.3 }, land: { chestX: 0.16, lx: -0.6, lz: 0.4 }, step: { chestX: 0.1 } },
+    forms: { dash: { chestX: -0.12, lx: 0.4 }, rise: { chestX: 0.14, lz: 0.3 }, fall: { lz: 0.4, rz: 0.3 }, land: { chestX: 0.1, lx: -0.6, lz: 0.4, rx: -0.75, re: -0.6 }, step: { chestX: 0.1 } },
     stance: 0.75, lean: 0.03, heavy: 0.76, dive: 0.62, stride: 11.5, hover: false, aimWrist: 0, gunBody: false,
   },
-  limpet: {
+  limpet: { glide: "ball",
     carry: { rx: -0.3, rz: 0.34, re: -0.8, lx: -0.3, lz: 0.34, le: -0.8, gun: 1, rg: 0.8, lg: 0.8 },
     rest: { Lx: 0.9, Rx: 0.9, Lz: 0.6, Rz: -0.5, Lk: 0.45, Rk: 0.45, py: -1.0, chestX: 0.2, waistX: 0.16, headX: -0.3, rx: -0.45, lx: -0.45, rz: 0.4, lz: 0.4, re: -0.85, le: -0.85 },
     forms: { dash: { chestX: 0.2, rx: 0.4, lx: 0.4 }, rise: { rz: 0.4, lz: 0.4, chestX: 0.15 }, fall: { rz: 0.6, lz: 0.6, Ly: 0.6, Ry: 0.6 }, land: { chestX: 0.2, rz: 0.4, lz: 0.4 }, guard: { pack: 0.7 } },
     stance: 0.7, lean: 0.06, heavy: 0.86, dive: 0.6, stride: 9, hover: true, aimWrist: 0, gunBody: false,
   },
-  semaphore: {
+  semaphore: { glide: "sail",
     carry: { rx: 0.1, rz: 0.4, re: -0.5, lx: 0.15, lz: 0.42, le: -0.45, lw: -0.7, lwy: 3.0, gun: 1, blade: 1, rg: 1, lg: 1 },
     rest: { yaw: 0.1, waistY: -0.05, chestY: -0.05, chestX: -0.1, waistX: -0.04, Lx: 0.35, Lz: 0.2, Rx: 0.35, Rz: -0.2, Lk: 0.2, Rk: 0.2, py: -0.15, lx: 0.1, lz: 0.42, le: -0.3, lw: 0.9, lwy: 0 },
     forms: { dash: { lz: 1.0, lx: 0.3, chestX: -0.08 }, rise: { lz: 0.7, chestX: -0.1, Ry: 1.2 }, fall: { lz: 0.9, Ly: 1.0 }, land: { lz: 0.8, lx: 0.4 }, step: { lz: 0.6 } },

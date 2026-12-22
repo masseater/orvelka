@@ -30,7 +30,7 @@ const D: Dims = {
 export function fresnel(): MechModel {
   const b = new Builder("fresnel", FRESNEL_PAINT, 101);
   chassis(b, D);
-  b.joint("lens", "chest", [0, 3.7, -2.35]);
+  b.joint("lens", "chest", [0, 3.05, -2.35]);
   b.joint("gun", "wristR", [0.5, -0.62, 0]);
   tower(b);
   lantern(b);
@@ -85,15 +85,15 @@ function lantern(b: Builder): void {
 }
 
 function lens(b: Builder): void {
-  b.frame("lens", merge(rod([0, -0.9, 0.9], [0, 0, 0.2], 0.3, frame, 14), rod([-0.5, 0, 0.1], [0.5, 0, 0.1], 0.26, steel, 14)));
+  b.frame("lens", merge(rod([0, -0.9, 0.9], [0, 0, 0.2], 0.3, frame, 14), rod([-0.5, 0, 0.1], [0.5, 0, 0.1], 0.26, steel, 14)).scale(0.78));
   const hoop = ring(3.5, 0.6, 0.42, main, "z", 48);
-  b.armor("lens", hoop, { bevel: 0.03 });
-  b.armor("lens", ring(3.1, 0.34, 0.16, brass, "z", 48), { bevel: 0.015 });
-  b.frame("lens", merge(...[2.94, 2.36, 1.78].map((r) => lathe([[r, -0.08], [r, 0.08], [r - 0.5, 0.3], [r - 0.52, 0.02], [r - 0.52, -0.08], [r, -0.08]], 40, edge, "z", [false, false]))), { bevel: 0.008 });
-  b.frame("lens", lathe([[1.2, -0.12], [1.2, 0.1], [0.9, 0.36], [0.5, 0.52], [0.02, 0.58]], 32, eye, "z"), { bevel: 0.008 });
-  b.armor("lens", ring(1.32, 0.42, 0.14, brass, "z", 36), { bevel: 0.012 });
-  b.armor("lens", merge(...[0, 1, 2, 3, 4, 5].map((i) => rod([Math.cos(i * 1.047 + 0.52) * 1.26, Math.sin(i * 1.047 + 0.52) * 1.26, -0.16], [Math.cos(i * 1.047 + 0.52) * 3.2, Math.sin(i * 1.047 + 0.52) * 3.2, -0.16], 0.08, brass, 8))), { bevel: 0.01 });
-  b.armor("lens", merge(...[1.571, 3.665, 5.76].map((a) => box([[3.3, 0.7, 0.8], [3.75, 1.0, 0.9], [4.3, 0.5, 0.5]], accent).turn(0, 0, a - Math.PI / 2))), { bevel: 0.03 });
+  b.armor("lens", hoop.scale(0.78), { bevel: 0.03 });
+  b.armor("lens", ring(3.1, 0.34, 0.16, brass, "z", 48).scale(0.78), { bevel: 0.015 });
+  b.frame("lens", merge(...[2.94, 2.36, 1.78].map((r) => lathe([[r, -0.08], [r, 0.08], [r - 0.5, 0.3], [r - 0.52, 0.02], [r - 0.52, -0.08], [r, -0.08]], 40, edge, "z", [false, false]))).scale(0.78), { bevel: 0.008 });
+  b.frame("lens", lathe([[1.2, -0.12], [1.2, 0.1], [0.9, 0.36], [0.5, 0.52], [0.02, 0.58]], 32, eye, "z").scale(0.78), { bevel: 0.008 });
+  b.armor("lens", ring(1.32, 0.42, 0.14, brass, "z", 36).scale(0.78), { bevel: 0.012 });
+  b.armor("lens", merge(...[0, 1, 2, 3, 4, 5].map((i) => rod([Math.cos(i * 1.047 + 0.52) * 1.26, Math.sin(i * 1.047 + 0.52) * 1.26, -0.16], [Math.cos(i * 1.047 + 0.52) * 3.2, Math.sin(i * 1.047 + 0.52) * 3.2, -0.16], 0.08, brass, 8))).scale(0.78), { bevel: 0.01 });
+  b.armor("lens", merge(...[1.571, 3.665, 5.76].map((a) => box([[3.3, 0.7, 0.8], [3.75, 1.0, 0.9], [4.3, 0.5, 0.5]], accent).turn(0, 0, a - Math.PI / 2))).scale(0.78), { bevel: 0.03 });
 }
 
 function arms(b: Builder): void {

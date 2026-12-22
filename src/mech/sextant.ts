@@ -44,7 +44,8 @@ export function sextant(): MechModel {
   hips(b);
   legs(b);
   weapons(b);
-  return b.finish(19.2);
+  b.reshape({ chest: [0.88, 1.06, 0.92], pelvis: [0.9, 1, 0.92], hip: [0.84, 1.12, 0.86], knee: [0.86, 1.14, 0.88], shoulder: [0.84, 1.12, 0.84], elbow: [0.86, 1.1, 0.86] });
+  return b.finish(20.4);
 }
 
 function dial(r: number, z: number): Poly {
@@ -192,15 +193,13 @@ function legs(b: Builder): void {
   });
   b.sides("knee", () => merge(lathe([[0.4, 0.62], [0.62, 0.7], [0.68, 0.84], [0.62, 1.0], [0.44, 1.06], [0.02, 1.1]], 24, accent, "z"), ring(0.76, 0.3, 0.12, brass, "z", 24).move(0, 0, 0.86)).move(0, 0.1, 0.05), { bevel: 0.015 });
   b.sides("knee", () => {
-    const p = keel([
-      { y: -3.7, w: 1.02, d: 1.12, x: 0.05, z: -0.06, c: 0.24, k: 0.08 }, { y: -3.1, w: 1.1, d: 1.26, x: 0.05, z: -0.1, c: 0.28, k: 0.12 }, { y: -1.8, w: 1.5, d: 2.0, x: 0.07, z: -0.28, c: 0.34, cb: 0.46, k: 0.18 }, { y: -0.9, w: 1.46, d: 1.9, x: 0.06, z: -0.32, c: 0.34, cb: 0.44, k: 0.12 }, { y: -0.35, w: 1.16, d: 1.36, x: 0.04, z: -0.26, c: 0.28, cb: 0.34, k: 0.06, tilt: 0.2 },
-    ], main);
-    p.panel(p.cell(1, 7), 0.14, 0.06, 0.05);
-    for (const i of [0, 9]) p.panel(p.cell(1, i), 0.12, 0.06, 0.05, second);
-    p.seam([0, -2.6, 0], [0, 1, 0.2], 0.12, brass);
+    const p = lathe([[0.62, -0.3], [0.84, -0.44], [0.9, -0.8], [0.88, -1.7], [0.7, -1.78], [0.7, -2.62], [0.55, -2.7], [0.55, -3.7]], 24, main, "y").scale(1, 1, 1.12).move(0.05, 0, -0.16);
+    p.seam([0, -1.0, 0], [0, 1, 0], 0.1, second);
     p.wedge(0, -1, 0.62, 0.2);
     return hollow(p, 0.12, 0.2);
-  });
+  }, { bevel: 0.02 });
+  b.sides("knee", () => merge(...([[0.98, -1.62], [0.8, -2.54], [0.68, -3.56]] as const).map(([r, y]) => ring(r, 0.24, 0.16, brass, "y", 28).move(0, y, 0))).scale(1, 1, 1.1).move(0.05, 0, -0.16), { bevel: 0.012 });
+  b.sides("knee", () => merge(rod([0.94, -0.7, -0.1], [0.72, -2.5, -0.1], 0.08, brass, 8), rod([0.86, -1.9, -0.1], [0.62, -3.4, -0.1], 0.06, steel, 8)), { bevel: 0.01 });
   b.sides("knee", () => bell(0.28, 0.5).turn(0.4, 0, 0).move(0, -2.2, -1.2), {}, false);
   b.nozzle("knee", [0, -2.72, -1.42], [0, -0.92, -0.39], 0.27, "leg");
   shoes(b, D, { w: 1.14, heel: 1.2, front: 0.96, top: -0.26, toe: 1.5, tip: 0.42, mat: main, cap: second });

@@ -48,6 +48,7 @@ export class BattleView {
       this.arena.scene.add(a.rig.mesh);
       const own = world.fighters.find((f) => f.slot === a.slot)!.team === mine;
       a.rig.uniforms.side.value.set(own ? 0x8f8f80 : 0x7c2c42);
+      if (!own) a.rig.uniforms.trace.value.set(0xc21f49);
       a.rig.uniforms.ink.value = own ? 0 : world.stage.id === "saltpan" ? 0.4 : 0.22;
       const id = a.rig.model.id;
       if (!own && this.actors.some((q) => q.rig.model.id === id && world.fighters.find((f) => f.slot === q.slot)!.team === mine)) {
@@ -113,8 +114,6 @@ export class BattleView {
         const target = q.slot === mark?.slot;
         q.rig.edge.visible = target && !!seen;
         q.rig.ghost.visible = target && !!seen;
-        if (seen && !target) q.rig.uniforms.peek.value.set(seen.x, seen.y + 9, seen.z);
-        else q.rig.uniforms.peek.value.set(0, -900, 0);
       }
       this.arena.focus(a.at);
       this.arena.refreshShadow(i === 0);
