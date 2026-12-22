@@ -239,13 +239,13 @@ export class Beams {
     const tint = varying(C.xyz, "vTint") as unknown as Node<"vec3">;
     const strength = varying(B.w, "vPower") as unknown as Node<"float">;
     const vDist = varying(along.mul(len), "vDist") as unknown as Node<"float">;
-    const vKind = varying(kind, "vKind") as unknown as Node<"float">;
     const face = abs(dot(normalize(vOut), normalize(vEye)));
     const flow = mx_noise_float(vec3(vDist.mul(0.12).sub(time.mul(9)), vOut.x.mul(1.6), vOut.y.mul(1.6))).mul(0.5).add(0.5);
     const hot = smoothstep(mix(float(0.55), float(0.4), flow), 0.98, face);
     const core = mix(tint, vec3(1, 0.97, 0.9), hot.mul(0.92));
-    m.colorNode = core.mul(mix(float(1.15), float(3.6), hot)).mul(strength);
-    m.opacityNode = clamp(smoothstep(0.02, 0.42, face).mul(either(vKind.greaterThan(1.5), float(1), float(0.96))), 0, 1);
+    const rimmed = mix(vec3(0.09, 0.02, 0.06), core.mul(mix(float(1.25), float(3.6), hot)), smoothstep(0.2, 0.42, face));
+    m.colorNode = rimmed.mul(strength);
+    m.opacityNode = clamp(smoothstep(0.02, 0.2, face), 0, 1);
     m.mrtNode = silent();
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;

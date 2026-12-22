@@ -317,6 +317,7 @@ export class Effects {
       t.pts.push({ x: s.x + t.off.x, y: s.y + t.off.y, z: s.z + t.off.z });
       const keep = t.look === "missile" ? 26 : t.look === "lob" ? 20 : t.look === "tracer" ? 5 : 11;
       if (t.pts.length > keep) t.pts.shift();
+      if (["beam", "lance", "shell", "bolt"].includes(t.look)) this.glow.add(SPRITE.flash, { at: [s.x, s.y, s.z], size: t.look === "lance" || t.look === "bolt" ? 4.2 : 2.9, color: [TEAM[s.team]![0] * 1.9, TEAM[s.team]![1] * 1.9, TEAM[s.team]![2] * 1.9], alpha: 0.6, life: 2 });
       if (t.look === "missile" && s.age % 3 === 0) this.smoke.add(SPRITE.smoke, { at: [s.x, s.y, s.z], size: 0.7, grow: 0.09, color: [0.72, 0.66, 0.58], alpha: 0.3, life: 22 });
       if (t.look === "mine" && s.age > 24 && s.age % 40 === 0) this.glow.add(SPRITE.ring, { at: [s.x, s.y, s.z], size: 2, grow: 0.42, color: TEAM[s.team]!, alpha: 0.7, life: 22, spin: 0 });
       if (t.look === "laser" && s.age % 2 === 0) {
@@ -385,15 +386,17 @@ export class Effects {
       const s = t.shot;
       const p = this.v.lerpVectors(t.prev, t.now, alpha).add(t.off).clone();
       const pts = s && t.pts.length ? [...t.pts.slice(0, -1), { x: p.x, y: p.y, z: p.z }] : t.pts;
+      const far = p.distanceTo(eye);
+      const floor = far * 0.0052;
       const fade = s ? 1 : Math.max(0, 1 - t.dying / 7);
       if (t.look === "missile") this.lines.trail(pts, (k) => 0.18 + k * 0.42, tail, (k) => k * 0.62 * fade);
-      else if (t.look === "beam" || t.look === "lance" || t.look === "tracer") this.lines.trail(pts, (k) => k * (t.look === "lance" ? 0.62 : t.look === "tracer" ? 0.16 : 0.34), tail, (k) => k * k * 0.75 * fade);
-      else if (t.look === "shell" || t.look === "bolt" || t.look === "fin" || t.look === "lob") this.lines.trail(pts, (k) => 0.1 + k * (t.look === "bolt" ? 0.55 : 0.34), tail, (k) => k * 0.72 * fade);
+      else if (t.look === "beam" || t.look === "lance" || t.look === "tracer") this.lines.trail(pts, (k) => k * Math.max(floor * 0.7, t.look === "lance" ? 0.62 : t.look === "tracer" ? 0.16 : 0.34), tail, (k) => k * k * 0.75 * fade);
+      else if (t.look === "shell" || t.look === "bolt" || t.look === "fin" || t.look === "lob") this.lines.trail(pts, (k) => 0.1 + k * Math.max(floor * 0.8, t.look === "bolt" ? 0.7 : 0.45), tail, (k) => k * 0.72 * fade);
       if (!s) continue;
       const r = s.spec.radius;
       if (t.look === "beam" || t.look === "lance" || t.look === "tracer") {
-        const L = t.look === "lance" ? 17 : t.look === "tracer" ? 5.5 : 9.5;
-        const R = t.look === "lance" ? r * 0.72 : t.look === "tracer" ? 0.34 : 0.85;
+        const L = t.look === "lance" ? 20 : t.look === "tracer" ? 6.5 : 12;
+        const R = Math.max(t.look === "lance" ? r * 0.8 : t.look === "tracer" ? 0.4 : 1.05, floor * (t.look === "tracer" ? 0.55 : 1));
         const born = Math.min(L, s.age * s.spec.speed);
         this.beams.put([p.x - t.dir.x * born, p.y - t.dir.y * born, p.z - t.dir.z * born], [p.x + t.dir.x * 1.5, p.y + t.dir.y * 1.5, p.z + t.dir.z * 1.5], R, c, 0);
         continue;
@@ -411,6 +414,12 @@ export class Effects {
       if (i >= LIMIT[name]!) continue;
       counts[name] = i + 1;
       let scale = t.look === "fin" ? 1.7 : t.look === "hook" ? 1.6 : t.look === "shell" ? 1.35 : t.look === "missile" ? 1.25 : 1;
+      if (t.look === "shell" || t.look === "bolt" || t.look === "missile" || t.look === "fin" || t.look === "lob") scale = Math.max(scale, floor * (t.look === "bolt" ? 1.5 : 1.9));
+      if (t.look === "shell" || t.look === "bolt") {
+        const back = Math.min(t.look === "bolt" ? 13 : 9, s.age * s.spec.speed);
+        const w = Math.max(t.look === "bolt" ? 0.75 : 0.52, floor * 0.85);
+        this.beams.put([p.x - t.dir.x * back, p.y - t.dir.y * back, p.z - t.dir.z * back], [p.x, p.y, p.z], w, c, 0);
+      }
       if (t.look === "wall") {
         const up = Math.min(1, s.age / 12);
         const out = Math.min(1, (s.spec.life - s.age) / 14);

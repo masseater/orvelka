@@ -53,7 +53,7 @@ export class Follow {
       else yaw = c.yaw;
       pitch = clamp(Math.atan2(t.y - f.y, Math.max(26, d)), -0.6, 0.34);
       near = clamp((44 - d) / 22, 0, 1) * (Math.abs(t.y - f.y) < 40 ? 1 : 0);
-      far = clamp((d - 95) / 130, 0, 1);
+      far = clamp((d - 70) / 90, 0, 1);
       if (near > 0) mid = [dx * 0.5, (t.y - f.y) * 0.5, dz * 0.5];
     }
     if (!this.ready) {
@@ -115,7 +115,7 @@ export class Follow {
     const cam = this.camera;
     const tight = 1 - (CAMERA.distance - reach) / 60;
     const wide = clamp(1.5 / aspect, 0.9, 1.35);
-    const R = reach * wide * (1 - near * 0.3) * (1 + m("far") * 0.16);
+    const R = reach * wide * (1 - near * 0.3) * (1 + m("far") * 0.1);
     const ph = pitch * 0.72;
     const slip = 2.4;
     const lx = clamp((m("wx") - m("vx")) * slip, -7, 7);

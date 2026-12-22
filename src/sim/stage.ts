@@ -23,10 +23,10 @@ const ramp = (tag: string, x: number, z: number, hx: number, hz: number, h0: num
 const hill = (tag: string, x: number, z: number, r: number, h: number): Solid => ({ t: "hill", tag, x, z, r, h });
 
 const SPAWNS: [number, number, number][] = [
-  [-22, 88, Math.PI],
-  [22, 88, Math.PI],
-  [-22, -88, 0],
-  [22, -88, 0],
+  [-22, 78, Math.PI],
+  [22, 78, Math.PI],
+  [-22, -78, 0],
+  [22, -78, 0],
 ];
 
 export const STAGES: readonly Stage[] = [
@@ -50,7 +50,7 @@ export const STAGES: readonly Stage[] = [
   },
   {
     id: "drydock", name: "DRYDOCK", kana: "空の船渠", note: "両岸が高い。上から撃つか、底で隠れるか", half: 215,
-    spawns: [[-20, 104, Math.PI], [20, 104, Math.PI], [-20, -104, 0], [20, -104, 0]],
+    spawns: [[-22, 84, Math.PI], [22, 84, Math.PI], [-22, -84, 0], [22, -84, 0]],
     solids: [
       box("quay", -128, 42, 58, 74, 15),
       box("quay", 128, -42, 58, 74, 15),
