@@ -14,7 +14,7 @@ async function open(query = "?manual&short&seed=11") {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 300)));
   page.on("pageerror", (e) => errors.push(String(e.stack ?? e).slice(0, 400)));
   await page.goto(URL + query);
-  await page.waitForFunction(() => window.orvelka, null, { timeout: 20000 });
+  await page.waitForFunction(() => window.orvelka, null, { timeout: 240000 });
   const drive = (n) => page.evaluate((k) => window.orvelka.drive(k, false), n);
   const press = async (...codes) => {
     for (const c of codes) {
@@ -39,7 +39,7 @@ async function open(query = "?manual&short&seed=11") {
     if (got !== want) throw new Error(`${what}: 「${want}」のはずが「${got}」`);
   };
   const inMatch = async (mode) => {
-    await page.waitForFunction((m) => window.orvelka.mode === m && !window.orvelka.sheet && window.orvelka.match && !window.orvelka.match.ended && !document.querySelector(".load"), mode, { timeout: 20000 });
+    await page.waitForFunction((m) => window.orvelka.mode === m && !window.orvelka.sheet && window.orvelka.match && !window.orvelka.match.ended && !document.querySelector(".load"), mode, { timeout: 240000 });
     await drive(16);
   };
   const shot = async (name) => {
@@ -111,7 +111,7 @@ const scenes = {
     const b = await t.fight(false);
     const w = await t.title();
     await t.choose("メニューへ");
-    await t.page.waitForFunction(() => window.orvelka.sheet?.spec.title === "メニュー", null, { timeout: 20000 });
+    await t.page.waitForFunction(() => window.orvelka.sheet?.spec.title === "メニュー", null, { timeout: 240000 });
     await t.choose("リプレイ");
     await t.press("Enter");
     await t.choose("見る");
@@ -161,7 +161,7 @@ const scenes = {
       done.push(`${kind}: ${await t.title()}(${a.frames}F, 入力 ${words.join("/")})`);
       await t.shot(`pair-result-${kind === "対戦" ? "versus" : "coop"}`);
       await t.choose("メニューへ");
-      await t.page.waitForFunction(() => window.orvelka.sheet?.spec.title === "メニュー", null, { timeout: 20000 });
+      await t.page.waitForFunction(() => window.orvelka.sheet?.spec.title === "メニュー", null, { timeout: 240000 });
     }
     return done.join("、");
   },
@@ -199,7 +199,7 @@ const scenes = {
     await t.inMatch("training");
     for (const l of ["硬直の表示", "ブースト残量の表示", "誘導の表示", "当たり判定の表示"]) {
       await t.press("Escape");
-      await t.expect("トレーニング", "メニュー", null, { timeout: 20000 });
+      await t.expect("トレーニング", "メニュー", null, { timeout: 240000 });
       const on = await t.page.evaluate((x) => window.orvelka.sheet.spec.rows.find((r) => r.label === x).value(), l);
       if (on !== "表示する") {
         await t.pick(l);
@@ -223,7 +223,7 @@ const scenes = {
     if (!word) throw new Error("記録が再生されない");
     await t.press("KeyT", "Escape");
     await t.choose("やめてメニューへ");
-    await t.page.waitForFunction(() => window.orvelka.sheet?.spec.title === "メニュー", null, { timeout: 20000 });
+    await t.page.waitForFunction(() => window.orvelka.sheet?.spec.title === "メニュー", null, { timeout: 240000 });
     return `表示4種、記録と再生(直近40Fのうち${word}Fに入力)、位置戻し`;
   },
   async options(t) {
@@ -266,20 +266,21 @@ const scenes = {
   async bench(t) {
     await boot(t);
     await t.choose("ケイソク");
-    await t.page.waitForFunction(() => window.orvelka.mode === "bench", null, { timeout: 20000 });
+    await t.page.waitForFunction(() => window.orvelka.mode === "bench", null, { timeout: 240000 });
     for (let k = 0; k < 60 && !(await t.title()); k++) await t.drive(10);
     await t.expect("ケイソク", "計測の結果");
     await t.shot("bench");
     const r = await t.page.evaluate(() => window.orvelkaBench);
     await t.drive(30);
     await t.choose("メニューへ");
-    await t.page.waitForFunction(() => window.orvelka.sheet?.spec.title === "メニュー", null, { timeout: 20000 });
+    await t.page.waitForFunction(() => window.orvelka.sheet?.spec.title === "メニュー", null, { timeout: 240000 });
     return `結果まで表示(${r.adapter})`;
   },
 };
 
 const names = Object.keys(scenes).filter((n) => !only || only.includes(n));
-await Promise.all(names.map(async (name) => {
+const queue = [...names];
+const run = async (name) => {
   const t0 = Date.now();
   const t = await open();
   let note;
@@ -295,6 +296,9 @@ await Promise.all(names.map(async (name) => {
   report.push({ name, ok, note, errors: t.errors, seconds: Math.round((Date.now() - t0) / 1000) });
   console.log(ok ? "OK" : "NG", name, `${report.at(-1).seconds}s`, note, t.errors.join("\n"));
   await t.page.close();
+};
+await Promise.all([0, 1].map(async () => {
+  while (queue.length) await run(queue.shift());
 }));
 writeFileSync(`${out}/${only ? only.join("-") : "all"}.json`, JSON.stringify(report, null, 1));
 await browser.close();

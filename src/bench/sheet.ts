@@ -51,7 +51,7 @@ export async function sheet(q: URLSearchParams): Promise<void> {
       g.position.y = -9;
       pivot.add(g);
       pivot.rotation.set(v[2], v[1], 0, "XYZ");
-      pivot.position.set((col - (total - 1) / 2) * cell, -high * 0.02, 0);
+      pivot.position.set((col - (total - 1) / 2) * cell, shadow ? -high * 0.02 : 12.4 - high / 2, 0);
       scene.add(pivot);
       const t = document.createElement("div");
       t.textContent = shadow ? b.name : v[0];
