@@ -40,8 +40,8 @@ export const LOOKS: Record<string, StageLook> = {
     palette: paint({ main: 0xb4b0a6, second: 0x2f7272, accent: 0xd8552a, frame: 0x545054, trim: 0xe6b23a }),
   },
   whalefall: {
-    sky: { zenith: 0x6f97a0, mid: 0xb4ccbe, haze: 0xeceacb, ground: 0x86877a, sun: 0xfff4da, sunPower: 5.0, sunDir: [-0.35, 0.7, -0.55], ambient: 0.5, fogNear: 120, fogFar: 950, cloud: 0.9 },
-    soil: [0xb4ab86, 0x6d8271, 0xded4ac], crack: 0, crackScale: 0.05, ripple: 1, pool: 0.4, poolTint: 0x3e5c55, dust: 0xaeb09a,
+    sky: { zenith: 0x3f7480, mid: 0x9cc4b4, haze: 0xf0e2b0, ground: 0x7a7a66, sun: 0xffe7b4, sunPower: 5.8, sunDir: [-0.55, 0.48, -0.5], ambient: 0.42, fogNear: 160, fogFar: 1300, cloud: 0.9 },
+    soil: [0xa9b197, 0x53756e, 0xe6dcb6], crack: 0, crackScale: 0.05, ripple: 1, pool: 0.4, poolTint: 0x3e5c55, dust: 0xaeb09a,
     palette: paint({ main: 0xe2d8bf, second: 0xc4b596, accent: 0x7fa58c, frame: 0x8b7a62, trim: 0x9db39a }),
   },
 };

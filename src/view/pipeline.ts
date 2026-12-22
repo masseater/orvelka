@@ -42,13 +42,14 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
   const toned = renderOutput(vec4(c, 1), renderer.toneMapping, renderer.outputColorSpace);
   c = toned.rgb as unknown as Node<"vec3">;
   const l = luminance(c);
-  c = mix(vec3(l), c, float(1.06)) as unknown as Node<"vec3">;
+  c = mix(vec3(l), c, float(1.2)) as unknown as Node<"vec3">;
+  c = mix(c, c.mul(c).mul(vec3(3).sub(c.mul(2))), 0.42) as unknown as Node<"vec3">;
   c = c.mul(mix(vec3(0.97, 0.94, 1.04), vec3(1.01, 1.0, 0.985), smoothstep(0.08, 0.7, l))) as unknown as Node<"vec3">;
   const aa = fxaa(convertToTexture(vec4(clamp(c, 0, 1), 1))) as unknown as Node<"vec4">;
   const d = screenUV.sub(vec2(0.5, 0.5));
   const v = smoothstep(0.32, 0.86, dot(d, d).mul(2).sqrt());
-  const edge = v.mul(hurt);
-  const out = mix(aa.rgb.mul(float(1).sub(v.mul(0.2))), vec3(0.62, 0.1, 0.16), edge.mul(0.7));
+  const edge = smoothstep(0.62, 1.05, dot(d, d).mul(2).sqrt()).mul(clamp(hurt, 0, 1));
+  const out = mix(aa.rgb.mul(float(1).sub(v.mul(0.2))), vec3(0.62, 0.1, 0.16), edge.mul(0.6));
   const pipe = new RenderPipeline(renderer, vec4(out, 1));
   pipe.outputColorTransform = false;
   return { render: () => pipe.render(), resize: () => {}, hurt: hurt as unknown as { value: number }, dispose: () => pipe.dispose() };
