@@ -109,7 +109,7 @@ export const ACTS: Record<string, ActPose> = {
   "cutwater.super": { ready: {}, swing: "slashRL", legs: "charge" },
   "bollard.main": { ready: { chestX: 0.05 }, aim: "body", kick: 0.8, legs: "none" },
   "bollard.sub": { ready: { chestX: 0.45, waistX: 0.2, headX: -0.3, lx: -0.3, lz: 0.6, le: -1.2, rx: -0.3, rz: 0.6, re: -1.2, pack: 1 }, legs: "brace" },
-  "bollard.spshot": { ready: { chestX: 0.5, waistX: 0.3, headX: -0.4, lx: -0.6, lz: 0.4, le: -0.8, rx: -0.6, rz: 0.4, re: -0.8, pack: 1 }, legs: "kneel" },
+  "bollard.spshot": { ready: { chestX: 0.34, waistX: 0.2, headX: -0.25, lx: -0.6, lz: 0.4, le: -0.8, rx: -0.6, rz: 0.4, re: -0.8, pack: 1 }, legs: "kneel" },
   "bollard.spmelee": { ready: { chestX: -0.2, rx: -2.2, re: -0.4, lx: -2.2, le: -0.4 }, fire: { chestX: 0.5, waistX: 0.2, rx: -0.9, re: -0.1, lx: -0.9, le: -0.1 }, legs: "brace" },
   "bollard.cs": { ready: { lx: -0.8, lz: 0.5, le: -1.0, rx: -0.8, rz: 0.5, re: -1.0 }, aim: "body", kick: 0.3, legs: "kneel" },
   "bollard.super": { ready: { lx: -0.4, lz: 0.9, le: -0.8, rx: -0.4, rz: 0.9, re: -0.8, pack: 1 }, aim: "body", kick: 0.5, legs: "kneel" },

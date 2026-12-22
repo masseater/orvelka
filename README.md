@@ -1,0 +1,54 @@
+# ORVELKA
+
+ブラウザで動く2対2の3D対戦アクション。[すぐに遊ぶ](https://masseater.github.io/orvelka/)
+
+WebGPU が動くブラウザ([Chrome、Edge、Safari 26 以降、Windows と macOS の Firefox](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status))で開く。動かないブラウザでは WebGL 2 で描く。形、動き、音、書体はすべてコードで作っていて、外部の素材は使っていない。設定とリプレイはブラウザに保存される。
+
+## 操作
+
+レバーは、いつも狙っている敵を前とする。配置は「セッテイ」で変えられる。
+
+| 動作 | キーボード 左 | キーボード 右 | パッド |
+| --- | --- | --- | --- |
+| レバー | WASD | 矢印 | 十字キー、左スティック |
+| 射撃 A | J | テンキー1 | X |
+| 格闘 B | K | テンキー2 | Y |
+| ジャンプ C | スペース | テンキー0 | A |
+| サーチ D | L | テンキー3 | B |
+| サブ射撃 A+B | U | テンキー4 | RB |
+| 特殊射撃 A+C | I | テンキー5 | RT |
+| 特殊格闘 B+C | O | テンキー6 | LB |
+| 覚醒 A+B+C | P | テンキー+ | LT |
+| 相方への指示 | H | テンキー7 | BACK |
+| ポーズ | Esc | テンキーEnter | START |
+
+| 動き | 入力 |
+| --- | --- |
+| ブーストダッシュ | ジャンプを2回。レバーかジャンプを入れ続けると伸びる |
+| ステップ | レバーを同じ方向へ2回 |
+| 盾 | レバーを下、上 |
+| チャージ | 射撃か格闘を押し続けて離す |
+| 格闘の派生 | レバーの前、横、後ろ。ダッシュ中は通り抜ける格闘 |
+| 相方へ | 指示とレバー上で前へ、下で下がる、横で自由、レバーなしで狙いを合わせる |
+
+アーケードコントローラーは、パッドとして認識されれば使える。二人で遊ぶときは「フタリ」で操作する機器を選ぶ。
+
+## 開発
+
+```sh
+pnpm install
+pnpm dev
+pnpm check
+pnpm test
+pnpm build
+```
+
+| 調べること | 手順 |
+| --- | --- |
+| 手触りの差の表 | `node tools/feel.mjs` |
+| CPU 同士の総当たり | `node tools/balance.mjs 8 4 out.json 1` |
+| 起動から再戦までの自動操作 | `node tools/e2e.mjs out solo`(ほかに tag、pair、course、training、options、bench) |
+| 入力から画面が変わるまで | `node tools/latency.mjs` |
+| 1440p の速さ | 画面の「ケイソク」 |
+
+合格条件ごとの結果は [docs/results.md](docs/results.md)、決めたことは [DECISIONS.md](DECISIONS.md)、手触りの基準は [FEEL.md](FEEL.md)。
