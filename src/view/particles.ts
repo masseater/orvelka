@@ -361,6 +361,18 @@ export interface Ribbon {
   sheet: boolean;
 }
 
+function eased(rows: readonly { a: V; b: V }[], fine: number): { a: V; b: V }[] {
+  const at = (i: number): { a: V; b: V } => rows[Math.min(rows.length - 1, Math.max(0, i))]!;
+  const blend = (p: V, q: V, r: V, s: V, t: number): V => [0, 1, 2].map((k) => {
+    const [w, x, y, z] = [p[k]!, q[k]!, r[k]!, s[k]!];
+    return x + 0.5 * t * (y - w + t * (2 * w - 5 * x + 4 * y - z + t * (3 * (x - y) + z - w)));
+  }) as V;
+  const out: { a: V; b: V }[] = [];
+  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < fine; j++) out.push({ a: blend(at(i - 1).a, at(i).a, at(i + 1).a, at(i + 2).a, j / fine), b: blend(at(i - 1).b, at(i).b, at(i + 1).b, at(i + 2).b, j / fine) });
+  if (rows.length) out.push(at(rows.length - 1));
+  return out;
+}
+
 export class Ribbons {
   readonly mesh: Mesh;
   private pos: Float32Array;
@@ -433,7 +445,8 @@ export class Ribbons {
     }
   }
 
-  sheet(rows: readonly { a: V; b: V }[], color: V, tip: V, alpha: (t: number) => number): void {
+  sheet(coarse: readonly { a: V; b: V }[], color: V, tip: V, alpha: (t: number) => number, fine = 1): void {
+    const rows = fine > 1 ? eased(coarse, fine) : coarse;
     const n = rows.length;
     if (n < 2 || this.nv + n * 3 > this.max) return;
     for (let i = 0; i < n; i++) {

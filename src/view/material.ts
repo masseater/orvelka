@@ -55,6 +55,8 @@ export function mechMaterial(): { material: MeshStandardNodeMaterial; uniforms: 
   const streak = mx_noise_float(vec3(p.x.mul(5), p.y.mul(0.55), p.z.mul(5))).mul(0.5).add(0.5);
   const paint = float(1).sub(metal);
   const chip = smoothstep(0.58, 0.63, fine.mul(0.6).add(speck.mul(0.4)).add(damage.mul(0.16))).mul(wear.x).mul(paint);
+  const scrawl = mx_noise_float(vec3(p.x.mul(0.5).add(p.y.mul(0.34)), p.y.mul(2.1).sub(p.x.mul(1.3)), p.z.mul(0.7).add(p.y.mul(0.5))));
+  const scratch = smoothstep(0.03, 0.008, abs(scrawl)).mul(smoothstep(0.52, 0.62, mx_noise_float(p.mul(0.62).add(7)).mul(0.5).add(0.5).add(damage.mul(0.2)))).mul(paint).mul(dust);
   const shade = mix(float(0.8), float(1.08), rnd).mul(mix(float(0.94), float(1.04), grain));
   const grime = clamp(smoothstep(0.55, 0.95, streak).mul(0.16).add(wear.y.mul(0.72)), 0, 0.85);
   const low = clamp(float(1).sub(p.y.div(5.5)), 0, 1);
@@ -62,7 +64,7 @@ export function mechMaterial(): { material: MeshStandardNodeMaterial; uniforms: 
   const leg = smoothstep(2.9, 2.4, abs(p.x)).mul(dust);
   const tide = p.y.sub(1.5).add(grain.sub(0.5).mul(2.6)).add(fine.sub(0.5).mul(0.9));
   const crust = smoothstep(1.4, -1.1, tide).mul(leg).mul(mix(float(0.12), float(0.4), smoothstep(0.2, 0.85, fine.mul(0.5).add(grain.mul(0.5)))));
-  const dusted = smoothstep(0.5, 0.95, normalGeometry.y).mul(smoothstep(0.42, 0.72, grain.mul(0.6).add(fine.mul(0.4)))).mul(paint).mul(dust).mul(0.3);
+  const dusted = smoothstep(0.5, 0.95, normalGeometry.y).mul(smoothstep(0.42, 0.72, grain.mul(0.6).add(fine.mul(0.4)))).mul(paint).mul(dust).mul(0.5);
   const damp = smoothstep(1.0, 0, abs(tide.sub(1.5))).mul(leg).mul(0.26);
   const run = mx_noise_float(vec3(p.x.mul(7.5), p.y.mul(0.42), p.z.mul(7.5))).mul(0.5).add(0.5);
   const rust = smoothstep(0.5, 0.66, run).mul(smoothstep(0.1, 0.5, wear.y.add(grain.mul(0.42)))).mul(paint).mul(clamp(float(1).sub(abs(normalWorld.y)), 0, 1)).mul(0.8);
@@ -76,7 +78,7 @@ export function mechMaterial(): { material: MeshStandardNodeMaterial; uniforms: 
   c = mix(c, vec3(0.62, 0.54, 0.47), dusted) as unknown as Node<"vec3">;
   c = mix(c, vec3(0.6, 0.52, 0.45), crust) as unknown as Node<"vec3">;
   c = mix(c, vec3(0.05, 0.045, 0.045), soot) as unknown as Node<"vec3">;
-  c = mix(c, vec3(0.24, 0.23, 0.225), chip.mul(0.75)) as unknown as Node<"vec3">;
+  c = mix(c, vec3(0.24, 0.23, 0.225), max(chip.mul(0.75), scratch.mul(0.7))) as unknown as Node<"vec3">;
   const lit = clamp(glow, 0, 1);
   m.roughnessNode = clamp(rough.sub(paint.mul(0.07)).add(grain.sub(0.5).mul(0.16)).add(silt.mul(0.5)).add(crust.mul(0.5)).sub(chip.mul(0.2)), 0.12, 1);
   const close = smoothstep(75, 22, length(positionView));
@@ -90,7 +92,7 @@ export function mechMaterial(): { material: MeshStandardNodeMaterial; uniforms: 
   const e2 = cross(normalView, sx);
   const det = dot(sx, e1);
   m.normalNode = normalize(abs(det).mul(normalView).sub(sign(det).mul(dFdx(relief).mul(e1).add(dFdy(relief).mul(e2))))) as unknown as Node<"vec3">;
-  m.metalnessNode = clamp(max(metal, chip.mul(0.85)).sub(silt).sub(crust), 0, 1);
+  m.metalnessNode = clamp(max(metal, max(chip.mul(0.85), scratch.mul(0.6))).sub(silt).sub(crust), 0, 1);
   const facing = clamp(dot(normalView, positionViewDirection), 0, 1);
   const lift = mix(float(0.1), mix(float(0.62), float(0.2), smoothstep(0.03, 0.4, dot(base, vec3(0.3, 0.55, 0.15)))), smoothstep(40, 130, length(positionView)));
   const afar = smoothstep(80, 190, length(positionView));
@@ -162,7 +164,7 @@ export function propMaterial(dustColor: [number, number, number]): { material: M
   return { material: m, focus: focus as unknown as { value: Vector3 } };
 }
 
-export function soilMaterial(o: { soil: [number, number, number][]; crack: number; crackScale: number; ripple: number; pool: number; poolTint: [number, number, number]; pave: number }): MeshStandardNodeMaterial {
+export function soilMaterial(o: { soil: [number, number, number][]; crack: number; crackScale: number; ripple: number; pool: number; poolTint: [number, number, number]; pave: number; strand: number }): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial();
   const p = positionWorld.xz;
   const [a, b, c] = o.soil as [[number, number, number], [number, number, number], [number, number, number]];
@@ -183,6 +185,13 @@ export function soilMaterial(o: { soil: [number, number, number][]; crack: numbe
   if (o.ripple > 0) {
     const w = sin(p.x.mul(0.9).add(p.y.mul(0.35)).add(mid.mul(16)).add(broad.mul(30))).mul(0.5).add(0.5);
     col = col.mul(float(1).sub(w.mul(0.13 * o.ripple).mul(near)));
+  }
+  if (o.strand > 0) {
+    const level = broad.mul(9).add(mid.mul(0.9)).add(fine.mul(0.12)).fract();
+    const line = smoothstep(0.0, 0.1, level).mul(smoothstep(0.34, 0.12, level)).mul(smoothstep(0.3, 0.55, mid));
+    const rust = smoothstep(0.56, 0.72, mx_noise_float(vec3(p.x.mul(0.024), 21.5, p.y.mul(0.024))).mul(0.5).add(0.5).add(fine.sub(0.5).mul(0.12)));
+    col = mix(col, col.mul(vec3(0.78, 0.42, 0.3)), rust.mul(0.8 * o.strand));
+    col = mix(col, vec3(...c).mul(1.08), line.mul(0.75 * o.strand));
   }
   const slab = p.div(46).add(vec2(broad.mul(0.5), mid.mul(0.12)));
   const plot = fract(sin(dot(slab.floor(), vec2(12.9898, 78.233))).mul(43758.5453));

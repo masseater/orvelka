@@ -260,6 +260,12 @@ export function dress(b: StageBuilder, stage: Stage): void {
     }, 9, 0.9);
     near(6, () => stairs(5), [1.6, 2.4]);
     near(8, drums, [1.8, 4]);
+    loose(9, () => {
+      const w = span(5, 9);
+      const plate = slab([[-w, -1], [w, -1], [w * 0.8, 2.6], [w * 0.3, 3.4], [-w * 0.2, 2.4], [-w * 0.9, 4.2]], 0.5, MAT.heat, { inset: 0.1 });
+      const ribs = [-0.6, -0.2, 0.2, 0.6].map((k) => tube([[k * w, -0.6, 0.4], [k * w, 1.4, 0.9], [k * w * 0.96, 2.6, 2.2]], 0.22, frame, 6));
+      return [plate.turn(span(-0.5, -0.2), 0, 0), ...ribs, block(w * 0.4, 0, 3.4, 2.6, 0.6, 1.8, MAT.heat, 0.12)];
+    }, 10);
     loose(5, drums, 6);
     loose(2, truck, 8, 0.86);
     loose(4, spool, 6);

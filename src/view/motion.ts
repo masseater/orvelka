@@ -173,9 +173,9 @@ export class Motion {
         const fwd = clamp(ahead / 1.6, -1, 1);
         const lat = clamp(side / 1.6, -1, 1);
         const reach = clamp(1 - (f.y - groundAt(w.stage, f.x, f.z, f.y + 2)) / 22, 0, 1) * k;
-        air({ pitch: 0.06 + fwd * 0.4 - reach * 0.22, roll: -lat * 0.4, Lz: 1.9 - fwd * 1.1 + reach * 1.1, Rz: -1.3 - fwd * 2.2 + reach * 1.6, Ly: 2.5 - reach * 1.6, Ry: 1.5 + Math.abs(fwd) * 1.5 - reach * 1.6, Lx: st + 0.5, Rx: st + 0.7 + Math.max(0, lat) * 0.5, Lp: 0.3 - reach * 0.35, Rp: 0.9 - reach * 0.8, chestX: 0.16 + reach * 0.16, waistX: 0.08, headX: 0.12 - fwd * 0.25 });
-        p.rz += 0.3 * k;
-        p.lz += 0.4 * k;
+        air({ pitch: 0.06 + fwd * 0.4 - reach * 0.22, roll: -lat * 0.4, Lz: 1.9 - fwd * 1.1 + reach * 0.6, Rz: -1.3 - fwd * 2.2 + reach * 1.2, Ly: 2.5 - reach * 2.4, Ry: 1.5 + Math.abs(fwd) * 1.5 - reach * 1.6, Lx: st + 0.5, Rx: st + 0.7 + Math.max(0, lat) * 0.5, Lp: 0.3 - reach * 0.35, Rp: 0.9 - reach * 0.8, chestX: 0.16 + reach * 0.16, waistX: 0.08, headX: 0.12 - fwd * 0.25 });
+        p.rz += 0.4 * k + reach * 0.2;
+        p.lz += 0.5 * k + reach * 0.2;
         p.lx -= 0.2 * k;
         p.sail = 0.35 * k;
         p.sailUp = 0.3 * k;
@@ -265,7 +265,7 @@ export class Motion {
         const long = f.sd > 30 ? 1 : 0;
         const hold = f.sd * (long ? 0.7 : 0.55);
         const down = f.sf < hold ? 1 : 1 - ease((f.sf - hold) / Math.max(1, f.sd - hold));
-        const deep = mix(4.4, 6, clamp((f.sd - 18) / 22, 0, 1));
+        const deep = mix(4.8, 6.4, clamp((f.sd - 18) / 22, 0, 1)) - (s.gunBody ? 0.4 : 0);
         const late = f.sf < 4 ? 0.25 : 1;
         put({ py: mix(-0.45, -deep, down), Lz: 1.7, Rz: -2.0, Lx: st + 0.6, Rx: st + 0.6, Rp: 0.6 * down, Ry: f.sf < 3 ? 1.3 : 0, chestX: 0.58 * down * late * s.heavy + 0.02, waistX: 0.27 * s.heavy * down * late, headX: -0.62 * down * late });
         if (long) {
@@ -466,7 +466,7 @@ export class Motion {
         if (on && d.legs === "wide" && f.af < a.start + 14) put(f.grounded ? { Lx: st + 0.9, Rx: st + 0.9, Lz: 1.7, Rz: -2.0, Lk: 0.4, Rk: 0.5, Rp: 0.2, py: -2.1 } : { Lz: 1.2, Rz: -1.4, Lx: st + 0.6, Rx: st + 0.6, Ly: 0.6, Ry: 1.0 });
         if (heavy) {
           const g = f.grounded === 1;
-          if (d.legs === "brace") put(g ? { Lz: 2.1, Rz: -2.3, Rp: 0.3, py: -1.7 } : { Lz: 1.8, Rz: -1.9, Ly: 0.5, Ry: 1.6 });
+          if (d.legs === "brace") put(g ? (s.gunBody ? { Lz: 2.1, Rz: -2.3, Rp: 0.3, py: -1.7 } : { Lz: 2.4, Rz: -2.6, Rp: 0.35, py: -2.3 }) : { Lz: 1.8, Rz: -1.9, Ly: 0.5, Ry: 1.6 });
           if (d.legs === "kneel") put(g ? { Lz: 2.4, Rz: -2.2, Rp: 0.9, py: -3.4 } : { Lz: 2.2, Rz: -1.8, Ly: 1.4, Ry: 2.2 });
           if (d.legs === "charge") put({ Lz: 2.2, Rz: -3.2, Ly: 0.6, Ry: 1.2, Rp: 0.9, py: g ? -2 : -0.6 });
           if (d.legs === "leap") put(f.af < a.start - 4 ? { Lz: 1.2, Rz: -2.2, Ly: 2.4, Ry: 2.8, Rp: 1 } : {});
@@ -480,7 +480,7 @@ export class Motion {
     if ((s.wield?.always && f.mode === 1) || w.shots.some((o) => !o.dead && o.owner === f.slot && o.spec.kind === "boomerang" && o.spec.look === "blade")) p.blade = 0;
     this.wield(f);
 
-    const heavy = s.heavy;
+    const heavy = f.st === ST.land ? Math.max(1, s.heavy) : s.heavy;
     for (const c of CHANNELS) {
       if (c === "gun" || c === "blade") {
         this.cur[c] = p[c];

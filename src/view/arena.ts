@@ -42,7 +42,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   const distant = new Mesh(g.props.far, veil.material);
   props.castShadow = true;
   props.receiveShadow = true;
-  const soil = soilMaterial({ soil: look.soil.map(linear), crack: look.crack, crackScale: look.crackScale, ripple: look.ripple, pool: look.pool, poolTint: linear(look.poolTint), pave: look.pave ?? 0 });
+  const soil = soilMaterial({ soil: look.soil.map(linear), crack: look.crack, crackScale: look.crackScale, ripple: look.ripple, pool: look.pool, poolTint: linear(look.poolTint), pave: look.pave ?? 0, strand: look.strand ?? 0 });
   const ground = new Mesh(g.ground, soil);
   ground.receiveShadow = true;
   scene.add(props, distant, ground);

@@ -388,7 +388,7 @@ export class Hud {
     const g = this.g;
     g.save();
     g.translate(x, y);
-    for (const [w, col] of [[7, alpha(INK, 0.6)], [3.2, color]] as const) {
+    for (const [w, col] of [[9, alpha(INK, 0.55)], [6, alpha(SALT, 0.9)], [3.4, color]] as const) {
       g.lineWidth = w;
       g.strokeStyle = col;
       for (let i = 0; i < 2; i++) {

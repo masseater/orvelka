@@ -16,7 +16,7 @@ const STEEP = 1.05;
 const CLASH = 0.62;
 const TURN = 0.4;
 const SKY = 0.6;
-const FEET = 0.88;
+const FEET = 0.8;
 
 interface State {
   yaw: number;

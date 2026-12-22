@@ -19,6 +19,7 @@ export interface StageLook {
   palette: Palette;
   dust: number;
   pave?: number;
+  strand?: number;
 }
 
 const paint = (c: Record<string, number>): Palette => ({
@@ -42,7 +43,7 @@ export const LOOKS: Record<string, StageLook> = {
   },
   whalefall: {
     sky: { zenith: 0x3f7480, mid: 0x9cc6c4, haze: 0xe9e6d2, ground: 0x7a7a66, sun: 0xfff0d8, sunPower: 5.8, sunDir: [-0.55, 0.48, -0.5], ambient: 0.42, fogNear: 160, fogFar: 1300, cloud: 0.9 },
-    soil: [0x9fae9d, 0x476f74, 0xdcdac4], crack: 0, crackScale: 0.05, ripple: 1, pool: 0.4, poolTint: 0x3e5c55, dust: 0xaeb09a,
+    soil: [0xa8b09c, 0x3f666c, 0xf0ecdc], crack: 0, crackScale: 0.05, ripple: 1, pool: 0.4, poolTint: 0x3e5c55, strand: 1, dust: 0xaeb09a,
     palette: { ...paint({ main: 0xf3f2ec, second: 0xcfcabb, accent: 0x7fa58c, frame: 0x8b7a62, trim: 0x9db39a }), [MAT.heat]: { color: 0x9a4a32, rough: 0.8, metal: 0.1 } },
   },
 };

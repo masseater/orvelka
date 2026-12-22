@@ -14,7 +14,7 @@ const lin = (hex: number): V => {
   return [c.r, c.g, c.b];
 };
 
-export const PAINT: Record<string, V> = { halyard: [0.72, 0.68, 0.6], cutwater: [0.24, 0.05, 0.2], bollard: [0.7, 0.36, 0.06], kedge: [0.05, 0.3, 0.25], fresnel: [0.05, 0.08, 0.22], fid: [0.4, 0.62, 0.72], sextant: [0.36, 0.16, 0.08], harpoon: [0.32, 0.02, 0.05], fender: [0.75, 0.13, 0.01], foghorn: [0.26, 0.31, 0.34], limpet: [0.1, 0.12, 0.03], semaphore: [0.75, 0.27, 0.32] };
+export const PAINT: Record<string, V> = { halyard: [0.72, 0.68, 0.6], cutwater: [0.24, 0.05, 0.2], bollard: [0.7, 0.36, 0.06], kedge: [0.05, 0.3, 0.25], fresnel: [0.05, 0.08, 0.22], fid: [0.4, 0.62, 0.72], sextant: [0.36, 0.16, 0.08], harpoon: [0.32, 0.02, 0.05], fender: [0.75, 0.13, 0.01], foghorn: [0.26, 0.31, 0.34], limpet: [0.1, 0.12, 0.03], semaphore: [0.6, 0.58, 0.55] };
 const TEAM: readonly V[] = [lin(0xff9a14), lin(0xe0184e)];
 const PALE: V = [1, 0.95, 0.84];
 const DULL: V = lin(0x8d857b);
@@ -145,8 +145,8 @@ export class Effects {
   private explode(w: World, x: number, y: number, z: number, k: number, color: V): void {
     const f = groundAt(w.stage, x, z, y + 4);
     const at: V = [x, y, z];
-    this.glow.add(SPRITE.flash, { at, size: 4.2 * k, grow: 0.4 * k, color: [3.4, 2.9, 2.1], life: 4 });
-    this.glow.add(SPRITE.flash, { at, size: 5.5 * k, grow: 0.25, color: [color[0] * 1.6, color[1] * 1.6, color[2] * 1.6], life: 8, alpha: 0.5 });
+    this.glow.add(SPRITE.flash, { at, size: 2.8 * k, grow: 0.3 * k, color: [3.0, 2.5, 1.8], life: 4 });
+    this.glow.add(SPRITE.flash, { at, size: 4 * k, grow: 0.2, color: [color[0] * 1.6, color[1] * 1.6, color[2] * 1.6], life: 8, alpha: 0.5 });
     this.glow.add(SPRITE.ring, { at, size: 3.4 * k, grow: 1.5 * k, color: [color[0] * 1.3 + 0.3, color[1] * 1.3 + 0.2, color[2] * 1.3 + 0.15], alpha: 0.3, life: 8, spin: 0 });
     this.burstOut(at, Math.round(14 * k), 1.7 * Math.sqrt(k), [2.6, 1.5, 0.7], 0.2, 20, 2.6);
     this.puff(at, Math.round(6 * k), 0.34 * k, 2.6 * k, [0.34, 0.27, 0.23], 0.3, 26, -999, 0.09);
@@ -214,8 +214,8 @@ export class Effects {
           at[0] -= ((e.x - by.x) / l) * 2.4;
           at[2] -= ((e.z - by.z) / l) * 2.4;
         }
-        this.glow.add(SPRITE.flash, { at, size: (melee ? 1.9 : 2.6) * k, color: [6, 5.4, 4.4], life: 3 });
-        this.glow.add(SPRITE.flash, { at, size: (melee ? 3.2 : 4) * k, color: [2.6, 1.1, 0.3], alpha: melee ? 0.5 : 0.7, life: melee ? 4 : 6 });
+        this.glow.add(SPRITE.flash, { at, size: (melee ? 1.3 : 1.7) * k, color: [4.6, 4.1, 3.3], life: 3 });
+        this.glow.add(SPRITE.flash, { at, size: (melee ? 2.2 : 2.8) * k, color: [2.6, 1.1, 0.3], alpha: melee ? 0.5 : 0.7, life: melee ? 4 : 6 });
         this.glow.add(SPRITE.ring, { at, size: 1.4, grow: 0.62 * k, color: [c[0] * 1.5, c[1] * 1.5, c[2] * 1.5], alpha: 0.32, life: 6, spin: 0 });
         this.burstOut(at, Math.round((melee ? 20 : 12) * k), melee ? 2.3 : 1.6, [2.8, 1.7, 0.8], 0.17, 16, 2.6);
         this.flakes(at, Math.round(6 * k), 0.62, f ? groundAt(w.stage, f.x, f.z, f.y + 3) : -999, actor && PAINT[actor.rig.model.id]);
@@ -330,7 +330,7 @@ export class Effects {
       case "burst": {
         const c = BURST_TINT[f?.burstType ?? 0]!;
         this.glow.add(SPRITE.ring, { at, size: 4, grow: 0.9, color: [c[0] * 2, c[1] * 2, c[2] * 2], life: 9, spin: 0 });
-        this.glow.add(SPRITE.flash, { at, size: 11, grow: 0.5, color: [c[0] * 2.4, c[1] * 2.4, c[2] * 2.4], life: 14 });
+        this.glow.add(SPRITE.flash, { at, size: 7, grow: 0.4, color: [c[0] * 1.8, c[1] * 1.8, c[2] * 1.8], life: 10 });
         this.burstOut(at, 26, 2.4, [c[0] * 2.4, c[1] * 2.4, c[2] * 2.4], 0.2, 26);
         if (actor) actor.rig.uniforms.tint.value.setRGB(...c);
         this.shakes.push({ x: e.x, y: e.y, z: e.z, power: 0.9, slot: e.a });
@@ -410,7 +410,7 @@ export class Effects {
       if (t.look === "laser" && s.age % 2 === 0) {
         const e: V = [s.x + s.vx * s.length, s.y + s.vy * s.length, s.z + s.vz * s.length];
         if (s.length < 425) {
-          this.glow.add(SPRITE.flash, { at: e, size: 4 + s.spec.radius * 1.6, color: [2.6, 1.9, 1.2], life: 5 });
+          this.glow.add(SPRITE.flash, { at: e, size: 3 + s.spec.radius, color: [2.6, 1.9, 1.2], life: 5 });
           this.burstOut(e, 3, 1.6, [2.6, 1.5, 0.7], 0.15, 14);
           if (s.age % 6 === 0) this.puff(e, 3, 0.5, 2.2, this.dust, 0.42, 28, -999, 0.12);
         }
@@ -612,7 +612,7 @@ export class Effects {
         const pale = PAINT[a.rig.model.id]!;
         const root = sail ? 0.05 : 0.02;
         const edge = rows.map((r) => ({ a: [r.a[0] + (r.b[0] - r.a[0]) * root, r.a[1] + (r.b[1] - r.a[1]) * root, r.a[2] + (r.b[2] - r.a[2]) * root] as V, b: r.b }));
-        this.arcs.sheet(edge, sail ? [0.7, 1.15, 1.1] : [c[0] * 0.55 + pale[0] * 0.3, c[1] * 0.55 + pale[1] * 0.3, c[2] * 0.55 + pale[2] * 0.3], sail ? [2.4, 3, 2.9] : [3.4, 1.9, 0.8], (k) => Math.min(1, k * 1.5) ** 1.4 * 0.95);
+        this.arcs.sheet(edge, sail ? [0.7, 1.15, 1.1] : [c[0] * 0.55 + pale[0] * 0.3, c[1] * 0.55 + pale[1] * 0.3, c[2] * 0.55 + pale[2] * 0.3], sail ? [2.4, 3, 2.9] : [2.6, 1.5, 0.7], (k) => k ** 3 * 0.55, 5);
       }
       if (f.act?.barrier?.around && f.af >= f.act.barrier.from && f.af <= f.act.barrier.to) {
         const rows: { a: V; b: V }[] = [];
