@@ -6,7 +6,7 @@ import type { Shake } from "./effects.ts";
 const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 
-export const CAMERA = { distance: 57, height: 27, fov: 48, turn: 0.17, tilt: 0.12, shake: 1 };
+export const CAMERA = { distance: 76, height: 37, fov: 48, turn: 0.17, tilt: 0.12, shake: 1 };
 
 interface State {
   yaw: number;

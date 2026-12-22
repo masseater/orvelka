@@ -20,6 +20,7 @@ export interface Arena {
   scene: Scene;
   focus(at: Vector3): void;
   refreshShadow(on: boolean): void;
+  tighten(x: number, z: number, r: number): void;
   dispose(): void;
 }
 
@@ -55,6 +56,17 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     focus: (at) => veil.focus.value.set(at.x, at.y + 9, at.z),
     refreshShadow(on) {
       sun.shadow.autoUpdate = on;
+    },
+    tighten(x, z, r) {
+      sun.target.position.set(x, 0, z);
+      sun.target.updateMatrixWorld();
+      sun.position.set(...look.sky.sunDir).normalize().multiplyScalar(stage.half * 2.4);
+      sun.position.x += x;
+      sun.position.z += z;
+      const c = sun.shadow.camera;
+      c.left = c.bottom = -r;
+      c.right = c.top = r;
+      c.updateProjectionMatrix();
     },
     dispose() {
       (props.material as { dispose(): void }).dispose();

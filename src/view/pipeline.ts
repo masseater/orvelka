@@ -1,4 +1,5 @@
 import { type Camera, type Node, RenderPipeline, type Scene, type WebGPURenderer } from "three/webgpu";
+import { BlendMode, MaterialBlending } from "three/webgpu";
 import { clamp, convertToTexture, dot, float, luminance, mix, mrt, normalView, output, pass, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
@@ -18,7 +19,11 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
   const hurt = uniform(0);
   const scenePass = pass(scene, camera, { samples: 0 });
   const useAo = quality !== "low";
-  if (useAo) scenePass.setMRT(mrt({ output, normal: normalView }));
+  if (useAo) {
+    const targets = mrt({ output, normal: normalView });
+    (targets as unknown as { setBlendMode(n: string, b: unknown): void }).setBlendMode("normal", new BlendMode(MaterialBlending));
+    scenePass.setMRT(targets);
+  }
   const color = scenePass.getTextureNode("output");
   let lit: Node<"vec3"> = color.rgb as unknown as Node<"vec3">;
   if (useAo) {

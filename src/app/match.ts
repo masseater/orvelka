@@ -1,0 +1,210 @@
+import { CanvasTarget, type WebGPURenderer } from "three/webgpu";
+import { Cpu } from "../ai/cpu.ts";
+import type { Ear, Sound } from "../audio/sound.ts";
+import { NEUTRAL } from "../sim/input.ts";
+import { type MatchSetup, type World, bySlot, createWorld } from "../sim/state.ts";
+import { hashWorld, stepWorld } from "../sim/world.ts";
+import { Hud } from "../ui/hud.ts";
+import { BattleView } from "../view/battle.ts";
+import { HitBoxes } from "../view/debug.ts";
+import type { DeviceId, Devices } from "./devices.ts";
+import { type SaveData, type SavedReplay, packWords, unpackWords } from "./save.ts";
+import { Training } from "./training.ts";
+
+export type Mode = "battle" | "course" | "training" | "replay" | "bench";
+
+export interface MatchConfig {
+  setup: MatchSetup;
+  humans: { slot: number; devices: DeviceId[] }[];
+  levels: number[];
+  mode: Mode;
+  replay?: SavedReplay;
+  title?: string;
+}
+
+export interface Result {
+  winner: number;
+  frames: number;
+  fighters: { slot: number; machine: number; dealt: number; kills: number; deaths: number; team: number }[];
+  hash: number;
+  replay: SavedReplay;
+}
+
+const STEP = 1000 / 60;
+
+export class Match {
+  readonly world: World;
+  readonly view: BattleView;
+  readonly huds: Hud[] = [];
+  readonly training: Training | null;
+  private minds: Cpu[];
+  private tracks: number[][] = [[], [], [], []];
+  private play: number[][] | null;
+  private boxes: HitBoxes;
+  private last = 0;
+  private bank = 0;
+  private gaps: number[] = [];
+  private refresh = STEP;
+  private extra: HTMLCanvasElement | null = null;
+  private stage: HTMLElement;
+  private size = "";
+  speed = 1;
+  paused = false;
+  ended: Result | null = null;
+  freshInput = -1;
+  latency: number[] = [];
+  steps = 0;
+
+  constructor(readonly renderer: WebGPURenderer, readonly cfg: MatchConfig, private devices: Devices, private sound: Sound, private save: SaveData, host: HTMLElement) {
+    this.stage = host;
+    this.world = createWorld(cfg.setup);
+    this.play = cfg.replay ? unpackWords(cfg.replay.words) : null;
+    const views = cfg.humans.length ? cfg.humans.map((h) => h.slot) : [0];
+    this.minds = this.world.fighters.filter((f) => !cfg.humans.some((h) => h.slot === f.slot) || cfg.mode === "bench").map((f) => new Cpu(f.slot, cfg.levels[f.slot] ?? 2, cfg.setup.seed));
+    this.training = cfg.mode === "training" ? new Training(views[0]!, 2) : null;
+    const main = renderer.getCanvasTarget();
+    const targets: (CanvasTarget | null)[] = [main];
+    if (views.length > 1) {
+      this.extra = document.createElement("canvas");
+      targets.push(new CanvasTarget(this.extra));
+    }
+    host.replaceChildren(renderer.domElement, ...(this.extra ? [this.extra] : []));
+    views.forEach((slot, i) => {
+      const c = document.createElement("canvas");
+      c.className = "hud";
+      host.append(c);
+      this.huds.push(new Hud(c, slot, i));
+    });
+    this.view = new BattleView(renderer, this.world, views.map((slot, i) => ({ slot, target: targets[i]! })), cfg.mode === "bench" ? "high" : save.settings.quality);
+    for (const v of this.view.viewers) v.follow.shake = save.settings.shake;
+    this.boxes = new HitBoxes(this.view.arena.scene);
+    this.resize();
+  }
+
+  resize(): void {
+    const n = this.huds.length;
+    const W = innerWidth;
+    const H = innerHeight;
+    const s = this.save.settings.scale;
+    const bench = this.cfg.mode === "bench";
+    const key = `${W}x${H}x${s}`;
+    if (key === this.size) return;
+    this.size = key;
+    const side = n > 1;
+    const w = side ? Math.floor(W / 2) - 2 : W;
+    this.view.viewers.forEach((v, i) => {
+      if (v.target) this.renderer.setCanvasTarget(v.target);
+      if (bench) {
+        this.renderer.setPixelRatio(1);
+        this.renderer.setSize(2560, 1440, false);
+      } else {
+        const ratio = Math.min(devicePixelRatio, 1440 / H < 1 ? 1 : 1440 / H) * s;
+        this.renderer.setPixelRatio(ratio);
+        this.renderer.setSize(w, H, false);
+      }
+      const c = v.target!.domElement as HTMLCanvasElement;
+      c.className = "world";
+      const css = `left:${i * (w + 4)}px;width:${w}px;height:${H}px`;
+      c.style.cssText = css;
+      const hud = this.huds[i]!.canvas;
+      const r = Math.min(devicePixelRatio, 2);
+      hud.width = Math.round(w * r);
+      hud.height = Math.round(H * r);
+      hud.style.cssText = css;
+    });
+  }
+
+  private words(): number[] {
+    if (this.play) return this.play.map((t) => t[this.world.frame] ?? NEUTRAL);
+    const out = [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL];
+    for (const m of this.minds) out[m.slot] = m.think(this.world);
+    if (this.cfg.mode !== "bench") for (const h of this.cfg.humans) out[h.slot] = this.devices.read(h.devices);
+    if (this.training) {
+      const [a, b] = this.training.pads(this.world, out[this.cfg.humans[0]!.slot]!);
+      out[0] = a;
+      out[2] = b;
+    }
+    return out;
+  }
+
+  step(show: boolean): void {
+    const words = this.words();
+    if (!this.world.over) words.forEach((v, i) => this.tracks[i]!.push(v));
+    stepWorld(this.world, words);
+    this.steps++;
+    this.training?.after(this.world);
+    if (!show) return;
+    this.view.tick();
+    for (const h of this.huds) h.tick(this.world);
+    const many = this.huds.length > 1;
+    const ears: Ear[] = this.huds.map((h, i) => ({ slot: h.slot, heading: this.view.viewers[i]!.follow.heading, bias: many ? (i ? 0.55 : -0.55) : 0 }));
+    this.sound.battle(this.world, ears, this.huds.map((h) => (this.save.settings.alerts ? h.threats : [])), this.view.actors.map((a) => ({ slot: a.slot, heat: a.motion.cur.heat, x: a.to.x, y: a.to.y, z: a.to.z })));
+    if (this.world.over === 150 && !this.ended) this.finish();
+  }
+
+  private finish(): void {
+    const w = this.world;
+    const names = w.fighters.length;
+    const replay: SavedReplay = this.cfg.replay ?? {
+      name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner,
+    };
+    this.ended = {
+      winner: w.winner, frames: w.frame, hash: hashWorld(w), replay,
+      fighters: w.fighters.map((f) => ({ slot: f.slot, machine: f.machine, dealt: f.dealt, kills: f.kills, deaths: f.deaths, team: f.team })),
+    };
+  }
+
+  frame(now: number, mute = false): void {
+    this.resize();
+    const gap = this.last ? now - this.last : STEP;
+    this.last = now;
+    if (gap < 60) {
+      this.gaps.push(gap);
+      if (this.gaps.length > 50) this.gaps.shift();
+      if (this.gaps.length > 20) this.refresh = this.gaps.slice().sort((a, b) => a - b)[Math.floor(this.gaps.length / 2)]!;
+    }
+    let alpha = 1;
+    if (!this.paused) {
+      const locked = Math.abs(this.refresh - STEP) < 0.9 && gap < STEP * 1.5 && this.speed === 1;
+      if (locked) {
+        this.step(true);
+        this.bank = 0;
+      } else {
+        this.bank = Math.min(this.bank + gap * this.speed, STEP * 5);
+        while (this.bank >= STEP) {
+          this.step(true);
+          this.bank -= STEP;
+        }
+        alpha = this.speed >= 1 && this.refresh > STEP + 0.9 ? 1 : this.bank / STEP;
+      }
+    }
+    if (!mute) this.draw(alpha);
+  }
+
+  draw(alpha: number): void {
+    this.boxes.update(this.world, this.training?.options.boxes ?? false);
+    const n = this.huds.length;
+    this.view.frame(alpha, () => (this.cfg.mode === "bench" ? 16 / 9 : (innerWidth / n) / innerHeight));
+    this.huds.forEach((h, i) => {
+      h.draw(this.world, this.view);
+      if (i === 0) this.training?.draw(h.canvas.getContext("2d")!, this.world, h.canvas.width, h.canvas.height);
+    });
+  }
+
+  resetTraining(): void {
+    const w = createWorld(this.cfg.setup);
+    const into = this.world as unknown as Record<string, unknown>;
+    for (const [k, v] of Object.entries(w)) if (k !== "stage" && k !== "fighters") into[k] = v;
+    for (const f of w.fighters) Object.assign(bySlot(this.world, f.slot)!, f);
+    this.view.effects.clear();
+    for (const a of this.view.actors) a.snap(bySlot(this.world, a.slot)!);
+    this.training?.rewind();
+  }
+
+  dispose(): void {
+    this.sound.quiet();
+    this.renderer.setCanvasTarget(this.view.viewers[0]!.target!);
+    this.view.dispose();
+    this.stage.replaceChildren();
+  }
+}

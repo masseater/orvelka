@@ -1,0 +1,183 @@
+import { Cpu } from "../ai/cpu.ts";
+import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
+import { ST, type Fighter, type World, bySlot, isReacting } from "../sim/state.ts";
+import { SYSTEM } from "../tuning.ts";
+import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
+
+export const DUMMY = [
+  { id: "stand", name: "棒立ち" }, { id: "walk", name: "歩く" }, { id: "jump", name: "上昇と着地" }, { id: "dash", name: "ダッシュと着地" }, { id: "step", name: "ステップ" },
+  { id: "guard", name: "盾" }, { id: "shoot", name: "射撃" }, { id: "melee", name: "格闘" }, { id: "cpu", name: "CPU 強風" }, { id: "play", name: "記録を再生" },
+] as const;
+export type DummyId = (typeof DUMMY)[number]["id"];
+
+export interface TrainingOptions {
+  dummy: DummyId;
+  stun: boolean;
+  boost: boolean;
+  homing: boolean;
+  boxes: boolean;
+  heal: boolean;
+  ex: boolean;
+}
+export const defaultTraining = (): TrainingOptions => ({ dummy: "stand", stun: true, boost: true, homing: true, boxes: false, heal: true, ex: false });
+
+const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, btn });
+
+export type Phase = "free" | "start" | "active" | "end" | "land" | "hurt" | "safe" | "move";
+const COLOR: Record<Phase, string> = { free: "#5b4a5e", start: GOLD, active: ROSE, end: "#7e9fd0", land: "#e9e2d2", hurt: "#ff7a45", safe: SEA, move: "#8a6f8d" };
+
+export function phaseOf(f: Fighter, w: World): Phase {
+  if (f.inv > 0 || f.yellow > 0) return "safe";
+  if (f.st === ST.land || f.st === ST.stepEnd || f.st === ST.dashEnd) return "land";
+  if (isReacting(f) || f.st === ST.recoil) return "hurt";
+  if (f.st === ST.act) {
+    if (f.mk) return f.mPhase === 0 ? "start" : f.mHits > 0 || w.events.some((e) => e.t === "swing" && e.a === f.slot) ? "active" : "end";
+    return f.act && f.af < f.act.start ? "start" : f.act && f.af < f.act.start + 4 ? "active" : "end";
+  }
+  if (f.st === ST.dash || f.st === ST.step || f.st === ST.rise) return "move";
+  return "free";
+}
+
+export class Training {
+  options = defaultTraining();
+  recording: number[] | null = null;
+  tape: number[] = [];
+  private at = 0;
+  private clock = 0;
+  private cpu: Cpu;
+  private rows: Phase[][] = [[], []];
+  private quiet = 0;
+  private lastStun = 0;
+  private stunNow = 0;
+
+  constructor(readonly me: number, readonly foe: number) {
+    this.cpu = new Cpu(foe, 2, 5);
+  }
+
+  toggleRecord(): void {
+    if (this.recording) {
+      this.tape = this.recording;
+      this.recording = null;
+      this.at = 0;
+      this.options.dummy = "play";
+    } else this.recording = [];
+  }
+
+  pads(w: World, human: number): [number, number] {
+    this.clock++;
+    if (this.recording) {
+      this.recording.push(human);
+      if (this.recording.length > 60 * 20) this.toggleRecord();
+      return [NEUTRAL, human];
+    }
+    return [human, this.dummy(w)];
+  }
+
+  private dummy(w: World): number {
+    const f = bySlot(w, this.foe)!;
+    const t = this.clock;
+    switch (this.options.dummy) {
+      case "walk": return pad(t % 240 < 120 ? 1 : -1, 0);
+      case "jump": return f.boost < SYSTEM.boostMax * 0.5 || f.st === ST.land ? NEUTRAL : pad(0, 0, t % 200 < 44 ? BTN.jump : 0);
+      case "dash": {
+        const k = t % 150;
+        const x = t % 300 < 150 ? 1 : -1;
+        return k < 4 ? pad(x, 0, BTN.jump) : k < 7 ? pad(x, 0) : k < 58 ? pad(x, 0, BTN.jump) : NEUTRAL;
+      }
+      case "step": {
+        const k = t % 80;
+        const x = t % 160 < 80 ? 1 : -1;
+        return k === 0 || k === 3 || k === 4 ? pad(x, 0) : NEUTRAL;
+      }
+      case "guard": return t % 74 < 3 ? pad(0, -1) : t % 74 < 40 ? pad(0, 1) : NEUTRAL;
+      case "shoot": return pad(0, 0, t % 70 === 0 ? BTN.shot : 0);
+      case "melee": return pad(0, 0, t % 110 === 0 || (f.st === ST.act && f.mHits > 0 && t % 5 === 0) ? BTN.melee : 0);
+      case "cpu": return this.cpu.think(w);
+      case "play": {
+        if (!this.tape.length) return NEUTRAL;
+        this.at = (this.at + 1) % (this.tape.length + 40);
+        return this.tape[this.at] ?? NEUTRAL;
+      }
+      default: return NEUTRAL;
+    }
+  }
+
+  rewind(): void {
+    this.at = 0;
+    this.clock = 0;
+  }
+
+  after(w: World): void {
+    const me = bySlot(w, this.me)!;
+    const foe = bySlot(w, this.foe)!;
+    if (this.options.heal) for (const f of [me, foe]) if (!isReacting(f) && f.st !== ST.dead) f.hp = f.hpMax;
+    if (this.options.ex && me.burstLeft === 0) me.ex = 100;
+    w.gauge[0] = SYSTEM.teamGauge;
+    w.gauge[1] = SYSTEM.teamGauge;
+    const p = [phaseOf(me, w), phaseOf(foe, w)] as const;
+    if (p[0] === "free" && p[1] === "free") this.quiet++;
+    else this.quiet = 0;
+    if (this.quiet < 20) this.rows.forEach((r, i) => {
+      r.push(p[i]!);
+      if (r.length > 110) r.shift();
+    });
+    if (p[0] === "land" || p[0] === "end" || p[0] === "hurt") this.stunNow++;
+    else if (this.stunNow) {
+      this.lastStun = this.stunNow;
+      this.stunNow = 0;
+    }
+  }
+
+  draw(g: CanvasRenderingContext2D, w: World, width: number, height: number): void {
+    const s = Math.min(height / 1080, width / 1380);
+    g.setTransform(s, 0, 0, s, 0, 0);
+    const vw = width / s;
+    const o = this.options;
+    const text = (t: string, x: number, y: number, c: string, size = 17, font = BODY): void => {
+      g.font = `700 ${size}px ${font}`;
+      g.textAlign = "left";
+      g.fillStyle = c;
+      g.fillText(t, x, y);
+    };
+    const me = bySlot(w, this.me)!;
+    const foe = bySlot(w, this.foe)!;
+    if (o.stun) {
+      const x = vw / 2 - 440;
+      const y = 122;
+      g.fillStyle = alpha(INK, 0.84);
+      g.fillRect(x - 12, y - 8, 908, 92);
+      this.rows.forEach((r, i) => r.forEach((p, k) => {
+        g.fillStyle = COLOR[p];
+        g.fillRect(x + k * 8, y + i * 25, 7, 21);
+      }));
+      const legend: [Phase, string][] = [["start", "出始め"], ["active", "攻撃"], ["end", "戻り"], ["land", "着地硬直"], ["hurt", "のけぞり"], ["safe", "無敵"], ["move", "移動"]];
+      legend.forEach(([p, n], k) => {
+        g.fillStyle = COLOR[p];
+        g.fillRect(x + k * 96, y + 56, 12, 12);
+        text(n, x + 16 + k * 96, y + 68, SALT, 14);
+      });
+      text(`直前の硬直 ${this.stunNow || this.lastStun}F`, x + 712, y + 69, GOLD, 16);
+    }
+    if (o.boost || o.homing) {
+      const x = 34;
+      let y = 200;
+      const line = (t: string, c = SALT): void => {
+        g.fillStyle = alpha(INK, 0.8);
+        g.fillRect(x, y - 20, 300, 28);
+        text(t, x + 10, y, c, 16);
+        y += 30;
+      };
+      if (o.boost) {
+        line(`自分のブースト ${Math.round((me.boost / SYSTEM.boostMax) * 100)}%`);
+        line(`相手のブースト ${Math.round((foe.boost / SYSTEM.boostMax) * 100)}%`);
+        line(`相手のダウン値 ${foe.downValue.toFixed(1)} / 5   補正 ${Math.round((1 - foe.corr) * 100)}%`);
+      }
+      if (o.homing) for (const q of w.shots.slice(0, 6)) line(`${q.team === me.team ? "自弾" : "敵弾"} ${q.track ? "誘導している" : "誘導が切れた"}`, q.track ? ROSE : SALT);
+    }
+    if (this.recording) {
+      g.fillStyle = ROSE;
+      g.fillRect(vw / 2 - 120, 230, 240, 40);
+      text(`記録中 ${(this.recording.length / 60).toFixed(1)}秒`, vw / 2 - 74, 257, SALT, 20);
+    }
+  }
+}
