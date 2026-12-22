@@ -332,6 +332,8 @@ function leg(b: Builder): void {
     ], main);
     p.panel(p.cell(1, 4), 0.14, 0.06, 0.06, second);
     p.panel(p.cell(1, 5), 0.14, 0.06, 0.06, second);
+    for (const i of [0, 9]) p.panel(p.cell(1, i), 0.16, 0.07, 0.06);
+    p.seam([0, -1.15, 0], [0, 1, 0.12], 0.13, deep);
     for (let i = 0; i < 10; i++) p.cell(0, i).mat = second;
     p.wedge(-3.75, -1, 0.5, 0.12).wedge(0, 1, 1, 0.4);
     return hollow(p, 0.13, 0.22);
@@ -363,6 +365,7 @@ function leg(b: Builder): void {
       { y: -0.3, w: 1.36, d: 1.6, x: 0.05, z: -0.4, c: 0.3, cb: 0.42, k: 0.08, tilt: 0.2 },
     ], main);
     p.panel(p.cell(3, 2), 0.16, 0.06);
+    for (const i of [0, 9]) p.panel(p.cell(2, i), 0.13, 0.06, 0.05);
     for (const i of [0, 9]) p.cell(0, i).mat = second;
     p.seam([0, -2.8, 0], [0, 1, 0.3], 0.16, accent, (n) => n[2] > -0.6);
     p.wedge(0, -1, 0.62, 0.2);
