@@ -100,7 +100,7 @@ export function storm(seed: number, watch?: (s: Storm) => void): Storm {
   if (ends.some((e) => !e)) faults.push(`決着していない: ${rest.filter((c) => !c.endings.length).map((c) => c.id)}`);
   else if (new Set(ends.map((e) => `${e!.bout} ${e!.hash} ${e!.winner}`)).size > 1) faults.push(`結果が食い違う: ${ends.map((e) => `${e!.hash}/${e!.winner}`)}`);
   else if (rest.some((c) => plain(c.bouts.at(-1)!) !== ends[0]!.hash)) faults.push("記録を計算し直すと違う結果になる");
-  if (rest.some((c) => c.bouts.some((b) => b.torn >= 0))) faults.push("途中の計算が食い違う");
+  if (rest.some((c) => c.bouts.some((b) => b.mended))) faults.push("途中の計算が食い違う");
   const view = rest.map((c) => JSON.stringify([c.room.host, c.room.reigns, { ...c.room.table, start: 0 }]));
   if (new Set(view).size > 1) faults.push(`部屋の状態が食い違う: ${view.join("\n")}`);
   if (rest.some((c) => c.room.table?.last?.split)) faults.push("結果の申告が食い違った");

@@ -69,10 +69,12 @@ const GOING = (rush) => {
   window.start();
 };
 
-async function sail({ opened, harbor, ...fleet }, name, { hash = "", save = {}, page: more = {} } = {}) {
+async function sail(fleet, name, { hash = "", save = {}, page: more = {} } = {}) {
+  const { opened, harbor } = fleet;
   const rush = strait ? 1 : fleet.rush;
+  fleet.berths = (fleet.berths ?? 0) + 1;
   const init = [haste(rush), `localStorage.getItem("${SAVE}") ?? localStorage.setItem("${SAVE}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`];
-  const t = await open(await hull(opened.length + 1), { url: server.url, query: `?manual&short&seed=11${hash}`, init, harbor, context: { permissions: ["clipboard-read", "clipboard-write"] }, ...more });
+  const t = await open(await hull(fleet.berths), { url: server.url, query: `?manual&short&seed=11${hash}`, init, harbor, context: { permissions: ["clipboard-read", "clipboard-write"] }, ...more });
   opened.push(t);
   await t.page.evaluate(GOING, rush);
   t.name = name;
@@ -356,7 +358,7 @@ const scenes = {
   async barred(opened) {
     const fleet = { opened, harbor: new Harbor(), rush: 4 };
     const a = await found(fleet, "ミナミ");
-    const b = await sail(fleet, "カワセミ", { hash: a.hash, page: { route: ["**/src/app/rev.ts*", (r) => r.fulfill({ contentType: "text/javascript", body: "export const REV = 1;" })] } });
+    const b = await sail(fleet, "カワセミ", { hash: a.hash, page: { route: ["**/src/app/rev.ts*", (r) => r.fulfill({ contentType: "text/javascript", body: "export const REV = 1, ROOM_REV = 1;" })] } });
     await b.press("Enter");
     await b.at("online");
     await b.press("Enter");

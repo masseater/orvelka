@@ -46,6 +46,7 @@ def main():
         ip("link", "set", tun, "netns", ship)
         raise_link(tun, f"{NET}.{n + 1}", "-n", ship)
         ip("-n", ship, "link", "set", "lo", "up")
+        ip("-n", ship, "route", "add", "default", "via", f"{NET}.1")
     who = {fd: n for n, fd in shores.items()}
     waiting, cuts, sent, lost, order = [], {}, 0, 0, 0
     print("ready", flush=True)

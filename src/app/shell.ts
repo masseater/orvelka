@@ -19,7 +19,7 @@ import { Lots } from "./lots.ts";
 import { Match, type MatchConfig, type Mode } from "./match.ts";
 import { type Frame, Menu, type Page, type Tone } from "./menu.ts";
 import { type News, Party } from "./party.ts";
-import { REV } from "./rev.ts";
+import { ROOM_REV } from "./rev.ts";
 import { type SaveData, load, store, trim, watch, wipe } from "./save.ts";
 import type { App, Desk, Pose } from "./screens/app.ts";
 import { keyOf } from "./screens/app.ts";
@@ -310,7 +310,7 @@ export class Shell implements App {
     const { name, hands, delay } = this.save.online;
     this.party?.close();
     this.party = new Party({
-      code, founder, opens, name, delay, rev: REV, hands: handsOf(this, hands),
+      code, founder, opens, name, delay, rev: ROOM_REV, hands: handsOf(this, hands),
       reach: (at, first) => Mesh.reach(at, first), now: () => performance.now(), random: Math.random,
     });
     this.mark(code);

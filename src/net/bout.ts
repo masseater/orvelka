@@ -44,24 +44,25 @@ export class Bout {
   gone: ReadonlySet<number> = new Set();
   final = 0;
   zero: number;
-  delay: number;
-  torn = -1;
+  delay = -1;
+  mended = 0;
   private hops: number;
   private source = -1;
   private sourceAt = Number.NEGATIVE_INFINITY;
   private readonly timely = SEATS.map(() => new Track());
   private readonly ruled = new Map<number, number[]>();
   private readonly progress = new Map<number, Progress>();
+  private readonly ease: () => number;
+  private trusted = 0;
 
-  constructor(plan: BoutPlan, me: number, judging: boolean, zero: number, delay: number) {
+  constructor(plan: BoutPlan, me: number, judging: boolean, zero: number, ease: () => number) {
     this.plan = plan;
     this.me = me;
     this.zero = zero;
-    this.delay = delay;
+    this.ease = ease;
     this.mine = SEATS.filter((s) => plan.setup.slots[s] && plan.seats[s] === me);
     this.hops = judging ? 0 : 99;
     this.timeline = new Timeline(plan.setup, (f, s) => this.key(f, s));
-    for (const s of this.mine) for (let f = 0; f < delay; f++) this.said[s]!.put(f, NEUTRAL);
   }
 
   get over(): boolean {
@@ -125,6 +126,8 @@ export class Bout {
 
   private say(slot: number, to: number, word: number): void {
     const said = this.said[slot]!;
+    if (this.delay < 0) this.delay = this.ease();
+    if (!said.end) for (let f = 0; f < this.delay; f++) said.put(f, NEUTRAL);
     const from = Math.max(said.end, this.final);
     const last = Math.max(said.at(from - 1), NEUTRAL);
     for (let f = from; f < to - 1; f++) said.put(f, f - from < HOLD ? last : NEUTRAL);
@@ -174,7 +177,6 @@ export class Bout {
   part(frame: number, judging: boolean): void {
     this.hops = judging ? 0 : 99;
     this.source = -1;
-    this.torn = -1;
     this.progress.clear();
     if (frame >= this.final) return;
     for (const t of this.tape) t.cut(frame);
@@ -241,7 +243,7 @@ export class Bout {
       this.final = Math.min(...this.tape.map((t) => t.gap(this.final)));
       if (this.hops) this.followClock(zero - skew, hops, from, now);
       const mine = this.timeline.hashes.get(checkAt);
-      if (mine !== undefined && mine !== check) this.torn = checkAt;
+      if (mine !== undefined && mine !== check && checkAt > this.trusted) this.mend();
     }
     for (const s of SEATS) {
       const a = r.count();
@@ -255,6 +257,12 @@ export class Bout {
       if (fresh) this.late[s]! += (this.phase(now) - (b - 1) - this.late[s]!) * 0.05;
     }
     this.testify(now);
+  }
+
+  private mend(): void {
+    this.mended++;
+    this.trusted = this.timeline.base;
+    this.timeline.redo();
   }
 
   private followClock(target: number, hops: number, from: number, now: number): void {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
 import { Helm } from "../src/app/helm.ts";
 import { Ledger } from "../src/app/ledger.ts";
-import { type News, Party, fairDelay } from "../src/app/party.ts";
+import { type News, Party, SLOWEST, fairDelay } from "../src/app/party.ts";
 import { Recount } from "../src/app/recount.ts";
 import { AUTO, SEATS } from "../src/net/timeline.ts";
 import { NEUTRAL } from "../src/sim/input.ts";
@@ -132,6 +132,30 @@ describe("部屋にいる人", () => {
     link("a", "b");
     sail(3000, a, b);
     expect(fairDelay(a.room!)).toBe(frames);
+  });
+
+  it("入力の遅れは、機体の読み込みで固まっていた間ではなく、試合が始まる直前の回線で決まる", async () => {
+    const { sea, board, sail, link } = crew({ delay: 10 });
+    const a = board("a", { opens: 0 });
+    const b = board("b");
+    await Promise.resolve();
+    link("a", "b");
+    sail(3000, a, b);
+    a.wish({ do: "ready", ready: true });
+    b.wish({ do: "ready", ready: true });
+    const line = (sway: number): void => [["a", "b"], ["b", "a"]].forEach(([from, to]) => sea.set(from!, to!, { ...CALM, delay: 10, sway }));
+    line(300);
+    sail(5000, a, b);
+    line(0);
+    expect(fairDelay(a.room!)).toBe(SLOWEST);
+    const voyage = a.board(a.plan!, () => NEUTRAL);
+    for (const p of [a, b]) p.room!.loaded(a.plan!.id);
+    const until = sea.now + 9000;
+    while (sea.now < until && voyage.world.frame < 1) {
+      sail(16, a, b);
+      voyage.step(voyage.due(sea.now + 1e6, 1000 / 60).steps, () => undefined);
+    }
+    expect(voyage.bout!.delay).toBe(2);
   });
 
   it("試合の途中で来た人は、見ると決めたときだけ画面が切り替わる", async () => {

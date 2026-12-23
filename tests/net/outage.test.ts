@@ -108,6 +108,16 @@ test("画面を裏へ回した人の機体は CPU が動かし、戻ると操作
   expect(n).toBeLessThan(320);
 });
 
+test.each(sides)("%s の計算が途中で狂っても、試合の間に直り、全員が同じ結果になる", (_, i) => {
+  const v = voyage(95 + i, wifi, 3);
+  v.underway(9000, () => {
+    const { timeline } = v.crew[i]!.room.bout!;
+    for (let f = timeline.base; f <= timeline.head; f++) timeline.worldAt(f)!.fighters[0]!.hp -= 90;
+  });
+  finish(v);
+  alike(v.crew, 1);
+});
+
 test("途中から来た人は観戦し、同じ結果を見る", () => {
   const v = voyage(91, wifi, 3);
   v.underway(20000, () => {

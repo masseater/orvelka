@@ -148,6 +148,12 @@ export class Timeline {
     return { redone, steps };
   }
 
+  redo(): void {
+    const { base } = this;
+    this.cut(0);
+    this.advance(base, base, Number.POSITIVE_INFINITY);
+  }
+
   cut(frame: number): void {
     if (frame >= this.base) return;
     let at = -1;

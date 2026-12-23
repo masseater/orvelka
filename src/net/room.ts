@@ -7,7 +7,6 @@ import { CREW, type Member, type Table, type Wish, admit, closeBout, dismiss, gr
 import type { Pass } from "./timeline.ts";
 import type { Wire } from "./wire.ts";
 
-const PROTO = 1;
 const HEARS = { bout: 500, rest: 2500 };
 const FAINT = { bout: 600, rest: 3000 };
 const LOST = { bout: 1200, rest: 6000 };
@@ -27,7 +26,7 @@ interface Asked {
   wish: Wish;
 }
 
-type Hello = { k: "hello"; id: string; hops: number; proto: number; rev: number; name: string; hands: readonly Slot[] };
+type Hello = { k: "hello"; id: string; hops: number; rev: number; name: string; hands: readonly Slot[] };
 type Ask = { k: "wish"; id: string; hops: number; asked: Asked[] };
 type Note = Hello | Ask | { k: "no"; id: string; hops: number; why: Refusal } | { k: "table"; line: Line; at: number; table: Table } | { k: "bye" };
 
@@ -194,7 +193,7 @@ export class Room {
 
   private greetings(to: string): void {
     const { rev, name, hands } = this.options;
-    this.send(to, { k: "hello", id: this.wire.me, hops: 0, proto: PROTO, rev, name, hands });
+    this.send(to, { k: "hello", id: this.wire.me, hops: 0, rev, name, hands });
   }
 
   private sure(id: string, text: string): void {
@@ -239,7 +238,7 @@ export class Room {
       const to = this.mates.has(note.id) ? [note.id] : [...this.mates.keys()];
       for (const id of to) this.send(id, { k: "no", id: note.id, hops: 0, why });
     };
-    if (note.proto !== PROTO || note.rev !== this.options.rev) return refuse("rev");
+    if (note.rev !== this.options.rev) return refuse("rev");
     const mate = this.mates.get(note.id);
     if (this.known(note.id)) return mate && this.tell(mate);
     if (t.members.length >= CREW) return refuse("full");
@@ -307,7 +306,7 @@ export class Room {
     const plan = t.bout;
     if (this.bout && ![plan?.id, t.last?.bout].includes(this.bout.plan.id)) this.bout = null;
     if (plan && t.start !== null && this.no >= 0 && (this.bout?.plan.id !== plan.id || this.bout.me !== this.no)) {
-      this.bout = new Bout(plan, this.no, this.reigning, t.start, this.options.delay(this));
+      this.bout = new Bout(plan, this.no, this.reigning, t.start, () => this.options.delay(this));
       this.overAt = 0;
     }
     this.changed();
@@ -477,7 +476,6 @@ export class Room {
     if (now - m.sent < pace) return;
     m.sent = now;
     const w = new Writer();
-    w.byte(PROTO);
     m.link.write(w, now);
     if (!this.me) {
       w.byte(0);
@@ -512,7 +510,6 @@ export class Room {
 
   private hear(m: Mate, r: Reader): void {
     const now = this.options.now();
-    if (r.byte() !== PROTO) return;
     m.link.read(r, now);
     const kind = r.byte();
     m.seal = kind ? r.hash() : 0;

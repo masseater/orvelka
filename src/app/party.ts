@@ -12,7 +12,7 @@ const RELAYS = 6000;
 const SEARCH = 12000;
 const RECENT = 30000;
 const LEAD = 900;
-const SLOWEST = 4;
+export const SLOWEST = 4;
 const BACK = 600;
 
 export interface Crossing {
