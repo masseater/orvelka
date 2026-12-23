@@ -19,7 +19,7 @@ halyard.fine-D1ogM0jn.bin
 harpoon-D7NcnizL.bin
 harpoon.fine-C08-Yo5L.bin
 index-4qje0tt5.css
-index-8nRA-xtx.js
+index-DDs7XSzD.js
 kedge-DsOjmRY2.bin
 kedge.fine-DSfzzO4-.bin
 limpet-BFFMtceX.bin
@@ -34,6 +34,6 @@ saltpan-BDWLIUzf.mp3
 sextant-CjYJt4XL.bin
 sextant.fine-D4F6f0j3.bin
 sfx-BMZPVo1B.json
-sfx-CVT7qFWY.mp3
+sfx-BPmYUjD0.mp3
 whalefall-OCiKTCEi.mp3
 win-CxG6LBsa.mp3
