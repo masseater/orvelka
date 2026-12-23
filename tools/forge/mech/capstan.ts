@@ -1,6 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Ribbed, form, glide, hull, pin, plank, ribbed } from "../form.ts";
-import { type Lap, type Rail, type Spot3, bellowsOf, both, clad, cross, facing, hexa, lames, less, level, lie, nut, octa, panel, rail3, ribs, spread, sweep, whip } from "../joinery.ts";
+import { type Lap, type Rail, type Spot3, bellowsOf, both, clad, cross, facing, hexa, laid, lames, less, level, lie, nut, octa, panel, rail3, ribs, spread, sweep, whip } from "../joinery.ts";
 import { HARD, KIND, M, aim, hand } from "../kit.ts";
 import { type Knot, type Slice, type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, cut2, extrude, fine, loft, move, ngon, paint, patch, poly, rect, ring, scale, tube, turn } from "../sdf.ts";
 import { type Dot, TAU, cylm, join, mix, run, step, turnX, turnZ, turned, unit } from "../turnery.ts";
@@ -103,24 +103,7 @@ export default function capstan(): Blueprint {
 }
 
 const COIL = 0.2, STEP = 0.36, TIER1 = 1.62, TIER2 = 1.95, LOW = 0.44;
-const lay3 = (path: (s: number) => V3, turns: number, r: number, tracer = -1, per = 64): Solid => {
-  const k = Math.round((path3(path) / (r * 7.2)) * 3) / 3 || 1;
-  const make = (dense: number, round: 3 | 6 | 9): Solid => patch((u, v) => {
-    const e = 0.002, p = path(v), d = unit(less(path(v + e), path(v - e))), side = unit(cross([0, 1, 0], d)), top = cross(d, side);
-    const w = u * 3, i = w - Math.floor(w), a = u * TAU + v * TAU * k, q = r * (0.86 + 0.17 * Math.sin(Math.PI * i) ** 0.7), c = Math.cos(a) * q, s = Math.sin(a) * q;
-    return [p[0] + side[0] * c + top[0] * s, p[1] + side[1] * c + top[1] * s, p[2] + side[2] * c + top[2] * s];
-  }, { u: run(0, 1, round), v: run(0, 1, Math.ceil(dense * turns)), ring: true, ink: (u) => (Math.floor(u * 3) === tracer ? marigold : cord) });
-  const plain = patch((u, v) => {
-    const e = 0.002, p = path(v), d = unit(less(path(v + e), path(v - e))), side = unit(cross([0, 1, 0], d)), top = cross(d, side), a = u * TAU, c = Math.cos(a) * r * 0.96, s = Math.sin(a) * r * 0.96;
-    return [p[0] + side[0] * c + top[0] * s, p[1] + side[1] * c + top[1] * s, p[2] + side[2] * c + top[2] * s];
-  }, { u: run(0, 1, 5), v: run(0, 1, Math.max(3, Math.ceil(per * 0.25 * turns))), ring: true, ink: () => cord });
-  return apart(make(per, 9), make(per * 0.62, 6), plain);
-};
-const path3 = (path: (s: number) => V3): number => {
-  let l = 0;
-  for (let i = 0; i < 64; i++) l += Math.hypot(...less(path((i + 1) / 64), path(i / 64)));
-  return l;
-};
+const lay3 = (path: (s: number) => V3, turns: number, r: number, tracer = -1, per = 64): Solid => laid(path, turns, r, { tracer, per, coat: cord, mark: marigold });
 const helix = (r: number, y0: number, pitch: number, turns: number, start: number) => (s: number): V3 => {
   const a = start + s * turns * TAU;
   return [Math.sin(a) * r, y0 + pitch * turns * s, Math.cos(a) * r];

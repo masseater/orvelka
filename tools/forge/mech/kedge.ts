@@ -1,8 +1,10 @@
 import { Blueprint } from "../blueprint.ts";
-import { nut as hexNut } from "../joinery.ts";
-import { HARD, KIND, M, above, aim, bellows, below, between, blades, bolt, bolts, cord, eyebolt, fromFront, fromSide, hand, hatch, hose, hub, kort, lamp, land, lay, louver, piston, probe, squash, stout, wing } from "../kit.ts";
-import { type Shape, type Slice, type Solid, type V2, type V3, add, around, ball, box, circle, curve, cut, cut2, cyl, egg, extrude, groove, grow, half, lathe, limb, link, loft, meet, mirrored, move, ngon, only, paint, plate, poly, prism, rect, ring, sink, spin, spline, stud, sym, sym2, tint, tube, turn, turn2, views, weld, wire2 } from "../sdf.ts";
-import { mix, oct, strip, turnZ, turned } from "../turnery.ts";
+import { glide } from "../form.ts";
+import { both, laid, lie, nut as hexNut, rail3, spread } from "../joinery.ts";
+import { type Lines, bead, brushed, cap, inscribe, lines, moulding, onto, surface } from "../lines.ts";
+import { HARD, KIND, M, above, aim, bellows, below, between, bolt, cord, fromFront, fromSide, hand, hatch, hose, hub, kort, lamp, land, lay, piston, probe, squash, stout, wing } from "../kit.ts";
+import { type Shape, type Slice, type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, circle, curve, cut, cut2, cyl, extrude, fine, flip, groove, grow, half, lathe, limb, link, loft, meet, mirrored, move, only, paint, plate, poly, prism, rect, ring, sink, spin, spline, stud, sym, sym2, tint, tube, turn, turn2, views, weld, wire2 } from "../sdf.ts";
+import { type Dot, TAU, mix, oct, pare, run, strip, turnX, turnZ, turned } from "../turnery.ts";
 
 const { main, second, accent, frame, steel, rubber, eye, trim, dark, glass, gun, rope, cloth, extra: lead, more: hide, lamp: glow, star: amber } = M;
 
@@ -14,13 +16,14 @@ export const KEDGE = {
   [frame]: { color: 0x45433f, rough: 0.5, metal: 0.4 },
   [steel]: { color: 0x9b9a94, rough: 0.34, metal: 1 },
   [rubber]: { color: 0x201e1e, rough: 0.82, metal: 0 },
-  [eye]: { color: 0x9ff0cc, rough: 0.2, metal: 0, glow: 1 },
+  [eye]: { color: 0x74e6bd, rough: 0.2, metal: 0, glow: 0.5 },
   [trim]: { color: 0xa67d3c, rough: 0.34, metal: 1 },
   [lead]: { color: 0x565c62, rough: 0.62, metal: 0.35, kind: KIND.cast },
   [hide]: { color: 0x4b3023, rough: 0.76, metal: 0 },
   [cloth]: { color: 0xa78e60, rough: 0.9, metal: 0, kind: KIND.cloth },
   [rope]: { color: 0xd8caa2, rough: 0.92, metal: 0 },
   [gun]: { color: 0x474b4e, rough: 0.4, metal: 0.6 },
+  [glow]: { color: 0xffdc98, rough: 0.2, metal: 0, glow: 0.3 },
   [amber]: { color: 0xffa528, rough: 0.2, metal: 0, glow: 1 },
 };
 
@@ -28,8 +31,97 @@ const DRUM: V3 = [0, 1.55, -2.75];
 const BOOM: V3 = [1.5, 2.85, -1.1];
 const TIP: V3 = [0.6, 5.35, 2.9];
 
+const linen = M.white, sole2 = M.wood;
+const ringed = (ys: readonly number[], w: readonly number[], f: readonly number[], k: readonly number[], x = 0, crease: (y: number, a: number) => number = () => 0): Lines => {
+  const gw = glide(ys, w), gf = glide(ys, f), gk = glide(ys, k), top = ys.at(-1)!, foot = ys[0]!;
+  return surface((u, v) => {
+    const a = u * TAU, y = mix(top, foot, v), s = Math.sin(a), c = Math.cos(a), r = 1 + crease(y, a);
+    return [x + s * gw(y) * r, y, c * (c > 0 ? gf(y) : gk(y)) * r];
+  }, false);
+};
+const outward = (l: Lines): Lines => (l.n(0.25, 0.5)[0] > 0 ? l : surface((u, v) => l.at(u, v), true));
+const girdle = (l: Lines, v: number | ((u: number) => number), w: number, h: number, coat: number, o: { from?: number; to?: number; out?: number; n?: number } = {}): Solid => {
+  const at = typeof v === "number" ? () => v : v, whole = o.from === undefined, a = o.from ?? 0, c = o.to ?? 1;
+  return moulding((s) => {
+    const u = mix(a, c, s), n = l.n(u, at(u));
+    return { at: l.at(u, at(u), o.out ?? 0), x: [0, 1, 0], y: n };
+  }, [[-w, h - 0.06], [w, h - 0.06], [w * 0.88, h], [-w * 0.88, h]], run(0, 1, o.n ?? 26).map((q) => q[0]), coat, whole ? { ring: true } : {});
+};
+const buckle = (w: number): Solid => add(
+  paint(extrude(cut2(rect(w * 1.05, w * 1.25, 0.03), rect(w * 0.62, w * 0.8, 0.02)), "y", 0, 0.05, 0.012), trim), paint(move(box(w * 0.12, 0.022, w * 1.15, 0.008), 0, 0.055, 0), trim),
+  paint(extrude(poly([[w * 0.7, -w * 0.72], [w * 2.6, -w * 0.72], [w * 3.0, 0], [w * 2.6, w * 0.72], [w * 0.7, w * 0.72]]), "y", 0.0, 0.035), hide), ...[1.5, 2.1].map((x) => fine(move(cyl(w * 0.14, 0, 0.045, "y"), x * w, 0, 0), 0)),
+);
+const rivetsOn = (l: Lines, list: readonly V2[], coat: number, r = 0.042, out = 0): Solid => fine(paint(add(...list.map(([u, v]) => aim(turned([[0, -0.02], [r, -0.02], [r * 0.95, 0.012], [r * 0.55, r * 0.68], [0, r * 0.8]], coat), l.n(u, v), l.at(u, v, out)))), coat), 0);
+const TROUSER = ringed([-2.25, -2.02, -1.8, -1.5, -1.2, -0.9, -0.6, -0.2], [0.72, 0.82, 0.76, 0.87, 0.9, 0.8, 0.86, 0.68], [0.76, 0.88, 0.8, 0.94, 0.97, 0.86, 0.92, 0.7], [0.7, 0.8, 0.74, 0.84, 0.87, 0.78, 0.82, 0.64], 0.03, (y, a) => 0.026 * Math.sin(y * 13 + 1.5 * Math.sin(a + 0.6) + 0.8 * Math.sin(2 * a)) + 0.014 * Math.sin(y * 23 - 2 * Math.cos(a) + 1));
+const CUISSE = outward(ringed([-2.0, -1.55, -1.0, -0.35], [0.98, 1.02, 1.0, 0.82], [1.04, 1.09, 1.06, 0.84], [0.9, 0.95, 0.92, 0.76], 0.03)).part((u, v) => [mix(-0.12, 0.235, u) + 0.03 * (1 - v) * (0.5 - u), mix(0.0, 0.94, v) + 0.07 * (u - 0.3) ** 2, 0]);
+const BOOT = outward(ringed([-3.35, -2.7, -1.9, -1.2, -0.55], [0.94, 0.88, 0.76, 0.73, 0.82], [1.02, 0.96, 0.8, 0.72, 0.82], [1.1, 1.04, 0.9, 0.82, 0.86], 0.04, (y, a) => 0.02 * Math.sin(y * 12 + 1.6 * Math.sin(a - 0.5)) + 0.012 * Math.sin(y * 21 + 2 * Math.cos(a))));
+const GREAVE = outward(ringed([-3.3, -2.85, -2.2, -1.5, -0.95, -0.42], [1.14, 1.08, 0.93, 0.87, 0.92, 1.0], [1.26, 1.18, 1.0, 0.88, 0.92, 1.02], [1.26, 1.2, 1.04, 0.94, 0.94, 0.98], 0.04)).part((u, v) => {
+  const a = Math.abs(u - 0.5) * 2;
+  return [mix(-0.315, 0.315, u) + (u - 0.5) * 0.05 * v, mix(0.12 + 0.05 * Math.cos(a * Math.PI), 1, v), 0.035 * Math.max(0, 1 - a * 9)];
+});
+const LAST = ((): Lines => {
+  const zs = [0.7, 0.42, 0.0, -0.45, -0.85, -1.16, -1.3], w = [0.56, 0.66, 0.7, 0.68, 0.58, 0.36, 0.02], top = [-0.62, -0.34, -0.02, 0.06, 0.0, -0.1, -0.16];
+  return lines(zs.map((z, i) => [[0, top[i]!, z], [w[i]! * 0.5, top[i]! - 0.05, z], [w[i]! * 0.86, mix(top[i]!, -0.86, 0.34), z], [w[i]! * 1.04, mix(top[i]!, -0.86, 0.72), z], [w[i]! * 1.06, -0.86, z]] as V3[]));
+})();
+const CAP = ((): Lines => {
+  const c: V3 = [0.84, -0.12, 0], r: V3 = [1.2, 1.06, 1.36], n: V3 = [0.362, 0.932, 0], t: V3 = [0.932, -0.362, 0];
+  const spot = (a: number, f: number): V3 => [0, 1, 2].map((k) => c[k]! + r[k]! * (n[k]! * Math.cos(f) + (t[k]! * Math.cos(a) + (k === 2 ? 1 : 0) * Math.sin(a)) * Math.sin(f))) as unknown as V3;
+  const seen = new Map<number, number>(), rim = (a: number): number => {
+    let f = seen.get(a);
+    if (f !== undefined) return f;
+    f = 0;
+    for (let step1 = 0.5; step1 > 0.002; step1 /= 2) while (((p) => p[0] > 0.16 && -0.362 * p[0] - 0.932 * p[1] < 0.24)(spot(a, f! + step1)) && f + step1 < 2.4) f += step1;
+    seen.set(a, f);
+    return f;
+  };
+  return surface((u, v) => spot(u * TAU, Math.max(0.0005, v) * rim(u * TAU)), false);
+})();
+const mirrorOf = (l: Lines): Lines => {
+  const raw = (u: number, v: number): V3 => {
+    const p = l.at(u, v);
+    return [-p[0], p[1], p[2]];
+  }, m = surface(raw, false), a = l.n(0.3, 0.5), c = m.n(0.3, 0.5);
+  return a[0] * -c[0] + a[1] * c[1] + a[2] * c[2] > 0 ? m : surface(raw, true);
+};
+const less3 = (a: V3, c: V3): V3 => [a[0] - c[0], a[1] - c[1], a[2] - c[2]];
+const unit3 = (a: V3): V3 => {
+  const l = Math.hypot(...a);
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const SLEEVE = outward(ringed([-1.42, -1.1, -0.72, -0.3], [0.5, 0.54, 0.48, 0.5], [0.5, 0.54, 0.48, 0.5], [0.5, 0.54, 0.48, 0.5], 0.05, (y, a) => 0.035 * Math.sin(y * 15 + 1.4 * Math.sin(a + 0.9)) + 0.018 * Math.sin(y * 27 - 2 * Math.cos(a))));
+const FOREARM = outward(ringed([-2.06, -1.7, -1.1, -0.46], [0.66, 0.67, 0.6, 0.5], [0.64, 0.65, 0.59, 0.5], [0.66, 0.68, 0.62, 0.52], 0.02));
+const FLAP = lines([
+  [[-0.42, 0.2, 0.1], [-0.47, -0.22, 0.17], [-0.47, -0.66, 0.2], [-0.42, -1.06, 0.18], [-0.33, -1.38, 0.1]],
+  [[-0.12, 0.2, 0.15], [-0.14, -0.28, 0.27], [-0.14, -0.78, 0.31], [-0.1, -1.3, 0.26], [-0.04, -1.7, 0.1]],
+  [[0.14, 0.2, 0.17], [0.16, -0.28, 0.32], [0.17, -0.8, 0.36], [0.16, -1.34, 0.3], [0.14, -1.78, 0.12]],
+  [[0.38, 0.2, 0.15], [0.46, -0.28, 0.27], [0.5, -0.78, 0.31], [0.44, -1.3, 0.25], [0.34, -1.68, 0.1]],
+  [[0.6, 0.2, 0.1], [0.74, -0.22, 0.16], [0.78, -0.66, 0.19], [0.74, -1.02, 0.17], [0.64, -1.34, 0.1]],
+]);
+const HAUNCH = lines([
+  [[0.24, 0.32, 0.62], [0.36, -0.14, 0.75], [0.4, -0.62, 0.8], [0.4, -1.06, 0.74], [0.34, -1.44, 0.6]],
+  [[0.28, 0.32, 0.34], [0.46, -0.2, 0.42], [0.53, -0.74, 0.45], [0.51, -1.3, 0.38], [0.38, -1.78, 0.28]],
+  [[0.29, 0.32, 0.0], [0.48, -0.2, 0.0], [0.56, -0.76, 0.0], [0.54, -1.34, 0.0], [0.4, -1.88, 0.0]],
+  [[0.28, 0.32, -0.34], [0.46, -0.2, -0.42], [0.53, -0.74, -0.45], [0.51, -1.3, -0.38], [0.38, -1.78, -0.28]],
+  [[0.24, 0.32, -0.62], [0.36, -0.14, -0.75], [0.4, -0.62, -0.8], [0.4, -1.06, -0.74], [0.34, -1.44, -0.6]],
+]);
+const banded = (_: number, v: number): number => (v > 0.76 ? accent : v > 0.7 ? second : main);
+const bands: Stop[] = [[0, 3], [0.18], [0.36], [0.54], [0.7, 1], [0.76, 1], [0.88], [1, 3]];
+const edged = (l: Lines, t: number): Solid => add(...(["top", "foot", "fore", "aft"] as const).map((s) => cap(l, s, steel, { t, over: 0.025, high: 0.045, deep: 0.06, n: s === "top" || s === "foot" ? 10 : 11 })));
+const TAIL = ((): Lines => {
+  const rows: readonly (readonly [number, number, number, number])[] = [[0.4, 1.04, 0.74, 0.16], [0.08, 1.1, 0.8, 0.05], [-0.36, 1.12, 0.82, 0], [-0.86, 1.02, 0.74, 0], [-1.3, 0.8, 0.54, 0.02], [-1.7, 0.46, 0.26, 0.1]];
+  const plan: readonly V2[] = [[1, 0], [0.99, 0.4], [0.85, 0.8], [0.52, 0.97], [0, 1]], half1 = [0, 0.085, 0.2, 0.32, 0.5];
+  const side = (k: number): V3[][] => plan.map(([x, z], i) => rows.map(([y, rx, rz, lift]): V3 => [k * x * rx, y + lift * (1 - i / 4) ** 2, -0.08 - z * rz]));
+  return lines([...side(1), ...side(-1).reverse().slice(1)], { su: [...half1, ...half1.slice(0, -1).reverse().map((u) => 1 - u)] });
+})();
+const GUSSET = ringed([-0.34, -0.12, 0.14, 0.38, 0.52], [0.76, 0.75, 0.7, 0.5, 0.16], [0.8, 0.79, 0.72, 0.52, 0.16], [0.72, 0.72, 0.68, 0.5, 0.16], 0.02, (y, a) => 0.022 * Math.sin(y * 19 + 1.7 * Math.sin(a)) + 0.012 * Math.cos(a * 5 + y * 8));
+const worn = (l: Lines, cols: number, rows: number): Solid => {
+  const at = (n: number, m: number): Solid => l.skin({ u: run(0, 1, n), v: run(0, 1, m), ring: true, ink: () => cloth });
+  return apart(at(cols, rows), at(Math.round(cols * 0.62), Math.round(rows * 0.5)), at(Math.round(cols * 0.5), Math.max(3, Math.round(rows * 0.3))));
+};
+
 export default function kedge(): Blueprint {
   const b = new Blueprint("kedge", 17.6, KEDGE);
+  b.ease = [1.3, 1.7];
   b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 8.7, 0]);
   b.joint("waist", "pelvis", [0, 0.75, 0]);
@@ -86,7 +178,7 @@ function hips(b: Blueprint): void {
     views({ front: mirrored([[0, -0.72], [0.42, -0.72, 0.12], [0.86, -0.3, 0.1], [0.9, 0.3, 0.1], [0.72, 0.8], [0, 0.8]]), side: poly([[-0.66, -0.5, 0.15], [0, -0.74, 0.1], [0.62, -0.4, 0.15], [0.66, 0.78], [-0.66, 0.78]]) }, 0.06),
     move(cyl(0.32, -1.4, 1.4, "x", 0.03), 0, -0.4, 0),
   ), frame), { name: "core" });
-  b.frame("pelvis", sym(move(hub(0.62, 0.36, { mat: frame, cap: trim, n: 8 }), 0.82, -0.4, 0)), { name: "sockets" });
+  b.frame("pelvis", sym(move(turnX(turned([[0, -0.2], [0.62, -0.2, 0.05], [0.62, 0.18, 0.05], [0.4, 0.24, 0.03], [0, 0.24]], frame)), 0.82, -0.4, 0)), { name: "sockets" });
 
   const oval = (a: number, k: number, y0: number, y1: number, c = 0): Solid => wide(cyl(a, y0, y1, "y", c), k);
   let belt: Solid = oval(1.26, 0.88, 0.34, 0.84, 0.05);
@@ -120,62 +212,49 @@ const shackle = (w: number, h: number, r: number, mat: number = steel): Solid =>
 ), mat);
 
 function skirts(b: Blueprint): void {
-  let f: Solid = views({
-    front: poly([[-0.42, 0.2, 0.08], [0.58, 0.2, 0.08], [0.76, -0.5, 0.25], [0.68, -1.3, 0.3], [0.36, -1.74, 0.22], [-0.1, -1.74, 0.2], [-0.4, -1.3, 0.25], [-0.46, -0.5, 0.25]]),
-    side: poly([[-0.1, 0.2], [0.12, 0.2, 0.06], [0.3, -0.4, 0.35], [0.28, -1.2, 0.35], [0.06, -1.74, 0.05], [-0.06, -1.74], [-0.06, -0.5]]),
-  }, 0.07);
-  f = plate(f, only(fromFront([[-0.3, 0.02, 0.06], [0.46, 0.02, 0.06], [0.6, -0.5, 0.2], [0.55, -1.0, 0.16], [-0.28, -1.0, 0.16], [-0.34, -0.5, 0.2]]), half(0, 0, -1, 0)), 0.07, { c: 0.035 });
-  f = sink(f, only(prism(rect(0.24, 0.1, 0.09, 0.14, -1.2), "z"), half(0, 0, -1, 0)), 0.16, { mat: dark, c: 0.03 });
-  f = tint(f, below(-1.42), accent);
-  f = tint(f, half(0, 0, 1, -0.02), frame);
-  const lie = (s: Solid): Solid => move(turn(s, 0.1, 0.2, 0), 0.02, 0, 0.06);
-  b.armor("skirtF", lie(f), { mat: main, name: "front" });
+  const lean = (s: Solid): Solid => move(turn(s, 0.1, 0.2, 0), 0.02, 0, 0.02);
+  b.armor("skirtF", lean(FLAP.skin({ u: run(0, 1, 9, 3), v: bands, t: 0.1, ink: banded, back: dark })), { mat: main, name: "front" });
+  const port = FLAP.spot(0.52, 0.52, 0);
   b.frame("skirtF", add(
-    lie(add(...[-0.02, 0.14, 0.3].map((x) => paint(move(cyl(0.035, -1.32, -1.08, "y"), x, 0, 0.27), steel)))),
+    lean(add(
+      edged(FLAP, 0.1), bead(FLAP, (s) => [0.52, mix(0.05, 0.97, s)], 0.075, 0.045, main, { n: 9 }), rivetsOn(FLAP, [0.12, 0.24, 0.36, 0.6, 0.7].flatMap((v): V2[] => [[0.45, v], [0.59, v]]), steel, 0.034), rivetsOn(FLAP, [0.2, 0.34, 0.48, 0.62].flatMap((v): V2[] => [[0.07, v], [0.93, v]]), steel, 0.034), rivetsOn(FLAP, [0.12, 0.24, 0.36, 0.68, 0.8, 0.9].map((u): V2 => [u, 0.09]), steel, 0.034),
+      lie(add(turned([[0.13, -0.04], [0.27, -0.04], [0.27, 0.05, 0.015], [0.21, 0.1, 0.015], [0.15, 0.1, 0.01], [0.13, 0.03]], trim), turned([[0, -0.02], [0.14, -0.02], [0.14, 0.03], [0, 0.035]], glass), ...Array.from({ length: 6 }, (_, i) => fine(move(hexNut(0.032), Math.sin((i / 6) * TAU) * 0.235, 0.06, Math.cos((i / 6) * TAU) * 0.235), 0))), port),
+    )),
     paint(move(cyl(0.12, -0.46, 0.56, "x", 0.02), 0, 0.12, -0.02), frame),
-  ), { h: 0.02, name: "scuppers" });
+  ), { mat: steel, h: 0.02, name: "front edges" });
 
-  let c: Solid = views({
-    side: poly([[-0.66, 0.32, 0.12], [0.66, 0.32, 0.12], [0.84, -0.5, 0.3], [0.68, -1.46, 0.3], [0.28, -1.84, 0.2], [-0.28, -1.84, 0.2], [-0.72, -1.46, 0.3], [-0.84, -0.5, 0.3]]),
-    front: poly([[0, 0.32], [0.24, 0.32, 0.06], [0.44, -0.3, 0.3], [0.5, -1.3, 0.3], [0.36, -1.84, 0.08], [0.16, -1.84], [0.1, -0.6]]),
-  }, 0.07);
-  c = plate(c, only(fromSide([[-0.5, 0.14, 0.1], [0.5, 0.14, 0.1], [0.64, -0.5, 0.25], [0.56, -1.2, 0.2], [-0.58, -1.2, 0.2], [-0.64, -0.5, 0.25]]), half(-1, 0, 0, -0.2)), 0.06, { c: 0.03 });
-  c = tint(c, below(-1.42), accent);
-  c = tint(c, half(1, 0, 0, 0.12), frame);
-  b.armor("skirtS", c, { mat: main, name: "side" });
-  b.frame("skirtS", paint(move(cyl(0.14, -0.5, 0.5, "z", 0.02), 0.08, 0.14, 0), frame), { name: "hinge" });
-  const coil = move(spin(add(lay(0.38, 0.085, [0], { mat: rubber, turns: 6 }), paint(add(...[0.0, 0.15].map((y, i) => move(ring(0.4 - i * 0.02, 0.085, "y"), 0, y + 0.02, 0)), move(ring(0.24, 0.08, "y"), 0, 0.03, 0)), accent)), 0, 0, -90), 0.56, -0.46, 0);
+  b.armor("skirtS", HAUNCH.skin({ u: run(0, 1, 10, 3), v: bands, t: 0.1, ink: banded, back: dark }), { mat: main, name: "side" });
+  b.frame("skirtS", add(
+    edged(HAUNCH, 0.1), rivetsOn(HAUNCH, [0.2, 0.34, 0.48, 0.62].flatMap((v): V2[] => [[0.06, v], [0.94, v]]), steel, 0.034), rivetsOn(HAUNCH, spread(0.12, 0.88, 7).map((u): V2 => [u, 0.09]), steel, 0.034), rivetsOn(HAUNCH, spread(0.16, 0.84, 6).map((u): V2 => [u, 0.65]), steel, 0.034),
+    paint(move(cyl(0.14, -0.5, 0.5, "z", 0.02), 0.08, 0.14, 0), frame),
+  ), { mat: steel, h: 0.02, name: "side edges" });
+  const coil = move(spin(add(lay(0.38, 0.085, [0], { mat: rubber, turns: 6 }), paint(add(...[0.0, 0.15].map((y, i) => move(ring(0.4 - i * 0.02, 0.085, "y"), 0, y + 0.02, 0)), move(ring(0.24, 0.08, "y"), 0, 0.03, 0)), accent)), 0, 0, -90), 0.6, -0.5, 0);
   b.frame("skirtSL", add(
-    coil,
-    paint(move(box(0.14, 0.05, 0.1, 0.02), 0.62, 0.06, 0), hide),
-    ...[1, -1].map((k) => move(turn(paint(box(0.19, 0.035, 0.09, 0.015), hide), k * 1.05, 0, 0), 0.6, -0.46 - 0.2, k * 0.36)),
+    coil, paint(move(box(0.14, 0.05, 0.1, 0.02), 0.62, 0.02, 0), hide), ...[1, -1].map((k) => move(turn(paint(box(0.19, 0.035, 0.09, 0.015), hide), k * 1.05, 0, 0), 0.64, -0.7, k * 0.36)),
   ), { h: 0.02, name: "umbilical" });
   b.frame("skirtSR", add(
-    paint(tube(curve([[-0.4, -0.12, -0.44], [-0.66, -0.13, -0.42], [-0.68, -0.13, 0], [-0.66, -0.13, 0.42], [-0.4, -0.12, 0.44]], 6), 0.05), steel),
-    move(spin(shackle(0.24, 0.62, 0.062), 0, 90, 0), -0.68, -0.2, 0.2),
-    move(spin(shackle(0.24, 0.62, 0.062), 0, 90, 0), -0.68, -0.2, -0.22),
+    paint(tube(curve([[-0.44, -0.14, -0.44], [-0.7, -0.15, -0.42], [-0.72, -0.15, 0], [-0.7, -0.15, 0.42], [-0.44, -0.14, 0.44]], 6), 0.05), steel), ...[0.2, -0.22].map((z) => move(spin(shackle(0.24, 0.62, 0.062), 0, 90, 0), -0.72, -0.22, z)),
   ), { h: 0.02, name: "shackles" });
 }
 
 function stern(b: Blueprint): void {
-  let s: Solid = views({
-    front: mirrored([[0, 0.34], [0.86, 0.34, 0.12], [1.12, -0.2, 0.3], [1.06, -1.0, 0.35], [0.62, -1.66, 0.3], [0, -1.78]]),
-    side: poly([[-0.06, 0.34], [-0.42, 0.34, 0.08], [-0.78, -0.1, 0.35], [-0.8, -0.9, 0.4], [-0.42, -1.7, 0.12], [-0.16, -1.72], [-0.1, -0.6]]),
-  }, 0.08);
-  s = tint(s, below(-1.24), accent);
-  s = plate(s, only(between(-1.22, -1.04), half(0, 0, 1, -0.05)), 0.11, { c: 0.07, mat: rubber });
-  s = groove(s, sym(fromFront([[0.62, -9], [0.62, 9], [9, 9], [9, -9]])), { on: above(-1.0) });
-  s = tint(s, half(0, 0, -1, 0.1), frame);
-  b.armor("skirtB", s, { mat: main, name: "transom", marks: [{ key: "text/w/KEDGE", at: [0, -0.86, -0.8], n: [0, 0, -1], w: 1.0 }] });
-  const jaw = extrude(poly([[-0.14, 0.2, 0.06], [0.14, 0.2, 0.06], [0.2, -0.1, 0.1], [0.24, -0.4, 0.2], [0.04, -0.66, 0.2], [-0.3, -0.68, 0.2], [-0.54, -0.44, 0.12], [-0.54, -0.18, 0.06], [-0.4, -0.18, 0.05], [-0.33, -0.36, 0.1], [-0.14, -0.42, 0.1], [-0.02, -0.28, 0.12], [-0.1, -0.06, 0.1]]), "x", -0.12, 0.12, 0.05);
+  const l = TAIL, us: Stop[] = [[0, 3], ...[0.03, 0.08, 0.15, 0.22, 0.28, 0.34, 0.42].map((u): Stop => [u]), [0.5], ...[0.42, 0.34, 0.28, 0.22, 0.15, 0.08, 0.03].map((u): Stop => [1 - u]), [1, 3]];
+  b.armor("skirtB", l.skin({ u: us, v: [[0, 3], [0.1], [0.2], [0.3], [0.42], [0.54], [0.64, 1], [0.7, 1], [0.8], [0.9], [1, 3]], t: 0.1, ink: (_, v) => (v > 0.7 ? accent : v > 0.64 ? second : main), back: dark }), { mat: main, name: "transom" });
+  b.frame("skirtB", add(
+    paint(extrude(poly([[1.0, -0.1], [1.0, -0.36, 0.1], [0.7, -0.7, 0.1], [-0.7, -0.7, 0.1], [-1.0, -0.36, 0.1], [-1.0, -0.1]]), "y", 0.1, 0.2), dark),
+    cap(l, "top", sole2, { t: 0.1, over: 0.07, high: 0.06, deep: 0.05, n: 24 }), cap(l, "foot", steel, { t: 0.1, over: 0.02, high: 0.04, deep: 0.05, n: 18 }), cap(l, "fore", steel, { t: 0.1, over: 0.02, high: 0.04, deep: 0.05, n: 10 }), cap(l, "aft", steel, { t: 0.1, over: 0.02, high: 0.04, deep: 0.05, n: 10 }),
+    rivetsOn(l, [0.25, 0.75].flatMap((u) => [0.08, 0.15, 0.46, 0.55].map((v): V2 => [u, v])), steel, 0.034), rivetsOn(l, spread(0.06, 0.94, 14).map((u): V2 => [u, 0.77]), second, 0.036),
+  ), { mat: steel, h: 0.02, name: "bulwark" });
+  b.armor("skirtB", moulding(onto(l, (s) => [s, 0.3]), [[-0.13, -0.03], [0.13, -0.03], [0.12, 0.09], [0.06, 0.17], [-0.06, 0.17], [-0.12, 0.09]], us.map((s) => s[0]), rubber), { mat: rubber, h: 0.02, name: "stern fender" });
+  b.frame("skirtB", add(
+    inscribe(l, "KEDGE", { u: 0.5, v: 0.5, h: 0.34, w: 0.036, high: 0.03, gap: 0.3 }, linen),
+    ...[0.12, 0.3, 0.7, 0.88].map((u) => bead(l, (s) => [u, mix(0.235, 0.365, s)], 0.05, 0.19, steel, { n: 6 })),
+  ), { mat: linen, h: 0.018, name: "stern letters" });
+  const jaw = extrude(poly([[-0.14, 0.2, 0.06], [0.14, 0.2, 0.06], [0.2, -0.1, 0.1], [0.24, -0.4, 0.2], [0.04, -0.66, 0.2], [-0.3, -0.68, 0.2], [-0.54, -0.44, 0.12], [-0.54, -0.18, 0.06], [-0.4, -0.18, 0.05], [-0.33, -0.36, 0.1], [-0.14, -0.42, 0.1], [-0.02, -0.28, 0.12], [-0.1, -0.06, 0.1]]), "x", -0.12, 0.12, 0.03);
   b.frame("skirtB", move(add(
-    paint(jaw, accent),
-    paint(sym(extrude(circle(0.2, 0, 0.06), "x", 0.14, 0.22, 0.02)), steel),
-    paint(move(cyl(0.09, -0.28, 0.28, "x", 0.015), 0, 0.06, 0), steel),
-    paint(sym(move(box(0.05, 0.2, 0.3, 0.03), 0.26, 0.06, 0.24)), gun),
-    paint(tube([[0.2, 0.1, -0.06], [0.24, 0.16, -0.3], [0.22, -0.2, -0.56]], 0.035), steel),
-  ), 0, 0.12, -1.0), { h: 0.02, name: "tow hook" });
-  b.frame("skirtB", sym(move(aim(lamp(0.1, { bezel: gun, lens: amber }), [0, 0.1, -1], [0, 0, 0]), 0.74, 0.02, -0.72)), { h: 0.018, name: "towing lights" });
+    paint(jaw, accent), paint(sym(extrude(circle(0.2, 0, 0.06), "x", 0.14, 0.22, 0.02)), steel), paint(move(cyl(0.09, -0.28, 0.28, "x", 0.015), 0, 0.06, 0), steel), paint(sym(move(box(0.05, 0.2, 0.3, 0.03), 0.26, 0.06, 0.24)), gun), paint(tube([[0.2, 0.1, -0.06], [0.24, 0.16, -0.3], [0.22, -0.2, -0.56]], 0.035), steel),
+  ), 0, 0.3, -1.02), { h: 0.02, name: "tow hook" });
+  b.frame("skirtB", sym(lie(add(turned([[0, -0.04], [0.15, -0.04], [0.15, 0.08, 0.02], [0.11, 0.13, 0.015], [0.1, 0.09], [0, 0.09]], trim), turned([[0, 0.05], [0.105, 0.05], [0.08, 0.13, 0.03], [0, 0.15]], amber)), l.spot(0.27, 0.13, 0))), { h: 0.018, name: "towing lights" });
 }
 
 const slice = (at: number, f: number, k: number, mid: readonly (readonly [number, number])[]): Slice => ({ at, p: [[0, f], ...mid, [0, -k]] });
@@ -333,7 +412,7 @@ function bed(b: Blueprint): void {
 
   b.frame("chest", add(
     paint(move(cyl(0.065, -1.96, 1.96, "x"), 0, 0.1, -4.4), steel),
-    paint(move(add(cyl(0.07, -1.96, 1.96, "x"), tube(Array.from({ length: 97 }, (_, i): V3 => [-1.8 + (i * 3.6) / 96, Math.sin(i * 0.785) * 0.075, Math.cos(i * 0.785) * 0.075]), 0.038)), 0, -0.2, -4.36), steel),
+    paint(move(add(cyl(0.07, -1.96, 1.96, "x"), turn(coilOf(0.075, 0.038, -1.8, 1.8, 12, 6), 0, Math.PI / 2, 0)), 0, -0.2, -4.36), steel),
     paint(sym(move(box(0.07, 0.3, 0.16, 0.04), 1.98, -0.06, -4.36)), gun),
     move(add(
       paint(views({ front: poly([[-0.34, -0.34, 0.08], [0.34, -0.34, 0.08], [0.34, 0.26, 0.08], [-0.34, 0.26, 0.08]]), side: poly([[-0.14, -0.34, 0.05], [0.12, -0.34], [0.12, 0.26], [-0.14, 0.26, 0.05]]) }, 0.03), accent),
@@ -376,14 +455,16 @@ function drum(b: Blueprint): void {
   s = sink(s, well, 0.055, { c: 0.03 });
   s = plate(s, prism(circle(0.62), "x"), 0.05, { c: 0.03 });
   b.armor("drum", sym(s), { mat: accent, name: "flanges" });
-  b.frame("drum", paint(around(move(box(0.07, 0.085, 0.062, 0.014), -1.71, 1.88, 0), "x", 48), steel), { h: 0.02, name: "gear" });
-  const p = 0.345, big = 1.18;
-  const low = Array.from({ length: 9 }, (_, i) => (i - 4) * p), top = [0, 1, 2, 3, 4].map((i) => (i - 3.5) * p);
-  b.frame("drum", spin(add(
-    paint(cyl(big + 0.02, -1.62, 1.62), rope),
-    lay(big, 0.17, low, { turns: 21, trace: accent, step: 0.5 }),
-    lay(big + 0.293, 0.17, top, { turns: 24, trace: accent, step: 0.5 }),
-  ), 0, 0, -90), { h: 0.025, slack: 3, name: "hawser" });
+  b.frame("drum", add(paint(around(move(box(0.07, 0.085, 0.062), -1.71, 1.88, 0), "x", 48), steel), sym(round(12, (a) => move(turnX(hexNut(0.055)), 1.8, Math.cos(a) * 1.66, Math.sin(a) * 1.66)))), { h: 0.02, name: "gear" });
+  const big = 1.18, r = 0.172, coils = (y0: number, y1: number, n: number, out: number, start: number, tracer: number): Solid => laid((q) => {
+    const a = start + q * n * TAU;
+    return [Math.sin(a) * out, mix(y0, y1, q), Math.cos(a) * out];
+  }, n, r, { tracer, coat: rope, mark: accent, per: 60, mid: 24, fleck: true });
+  b.frame("drum", spin(add(paint(cyl(big + 0.02, -1.62, 1.62), rope), coils(-1.48, 1.48, 9, big, 0, 0), coils(-1.3, 0.12, 4.2, big + 0.29, 0.6, 1)), 0, 0, -90), { h: 0.025, slack: 3, name: "hawser" });
+  b.frame("chest", add(
+    laid(rail3([[0.12, 2.5, -4.02], [0.24, 1.7, -4.25], [0.32, 0.9, -4.36], [0.34, 0.2, -4.42], [0.34, -0.62, -4.4]]).at, 1, r, { tracer: 1, coat: rope, mark: accent, per: 34, mid: 16, fleck: true, up: [1, 0, 0] }), move(turned([[0, -0.2], [0.2, -0.2, 0.02], [0.24, -0.06, 0.03], [0.24, 0.12, 0.03], [0, 0.16]], steel), 0.34, -0.74, -4.4),
+    paint(move(turn(link(0.1, 0.17, 0.06), 0, 0, Math.PI / 2), 0.34, -1.12, -4.4), steel),
+  ), { h: 0.022, name: "running end" });
 }
 
 function derrick(b: Blueprint): void {
@@ -491,98 +572,102 @@ function kedging(b: Blueprint): void {
   ), gun), { h: 0.022, name: "anchor bracket" });
 }
 
-const pipe = (at: number, xo: number, xi: number, f: number, k: number, x = 0, z = 0): Slice => ({
-  at,
-  p: [[x, z + f], [x + xo * 0.72, z + f * 0.72], [x + xo, z], [x + xo * 0.72, z - k * 0.72], [x, z - k], [x - xi * 0.72, z - k * 0.72], [x - xi, z], [x - xi * 0.72, z + f * 0.72]],
-});
-
 function shoulder(b: Blueprint): void {
-  const lip = (d: number): Solid => half(-0.362, -0.932, 0, d);
-  const over = (d: number): Solid => half(0.362, 0.932, 0, d);
-  const side: V3 = [0.932, 0.362, 0];
-  const port: V3 = [1.845, 0.18, 0];
-  let s: Solid = move(egg(1.2, 1.06, 1.36), 0.84, -0.12, 0);
-  s = meet(s, half(-1, 0, 0, -0.14), 0.08);
-  s = meet(s, meet(half(0.2, 0.25, 0.947, 1.33), half(0.2, 0.25, -0.947, 1.33)), 0.1);
-  s = meet(s, half(...side, 1.775), 0.1);
-  s = meet(s, lip(0.27), 0.05);
-  s = plate(s, over(0.0), 0.11, { c: 0.08, mat: rubber });
-  s = tint(s, meet(lip(-0.12), over(0.25)), second);
-  s = groove(s, [lip(-0.12), lip(-0.25)]);
-  s = groove(s, prism(circle(0.5, 0.78, 0), "y", 0, 3));
-  s = groove(s, [half(0, 0, 1, 0.74), half(0, 0, 1, -0.74)], { on: meet(lip(-0.25), half(0.5, 0.86, 0, 1.12)) });
-  s = sink(s, aim(prism(rect(0.36, 0.17, 0.17), "y", -0.2, 2), side, port), 0.2, { mat: dark });
-  s = cut(s, move(egg(0.98, 0.86, 1.12), 0.84, -0.4, 0), { mat: dark });
-  b.armor("pauldron", s, { mat: main, name: "dome", marks: [{ key: "num/w/04", at: [1.03, 0.2, 1.18], n: [0.2, 0.25, 0.947], w: 0.46 }] });
-  b.armor("pauldron", aim(extrude(cut2(rect(0.5, 0.31, 0.31), rect(0.34, 0.15, 0.15)), "y", -0.12, 0.13, -0.075), side, port), { mat: steel, h: 0.022, name: "chock" });
+  const cap0 = CAP.n(0.02, 0.5)[0] > 0 ? CAP : surface((u, v) => CAP.at(u, v), true);
+  b.armor("pauldron", cap0.skin({ u: run(0, 1, 30), v: [[0], [0.12], [0.26], [0.4], [0.54, 1], [0.68], [0.8, 1], [0.87, 1], [1]], t: 0.09, ring: true, ink: (_, v) => (v > 0.8 && v < 0.87 ? second : v > 0.87 ? accent : main), back: dark, lip: 0.01 }), { mat: main, name: "dome" });
+  const rim = (o: number, sec: readonly V2[], coat: number): Solid => moulding((s) => {
+    const p = cap0.at(s, 1), q = cap0.at(s, 0.97), n = cap0.n(s, 0.99);
+    const d: V3 = [p[0] - q[0], p[1] - q[1], p[2] - q[2]], l = Math.hypot(...d), down1: V3 = [d[0] / l, d[1] / l, d[2] / l];
+    return { at: [p[0] + n[0] * o, p[1] + n[1] * o, p[2] + n[2] * o], x: n, y: down1 };
+  }, sec, run(0, 1, 34).map((q) => q[0]), coat, { ring: true });
+  b.armor("pauldron", add(rim(0, [[-0.13, -0.04], [0.09, -0.06], [0.16, 0.02], [0.17, 0.12], [0.1, 0.2], [-0.06, 0.2], [-0.13, 0.12]], rubber)), { mat: rubber, h: 0.022, name: "rim fender" });
+  const straps = [0.0, 0.125, 0.25, 0.75, 0.875], outer = [0.05, 0.19, 0.33, 0.67, 0.81, 0.95];
   b.frame("pauldron", add(
-    paint(move(cyl(0.42, -0.2, 0.5, "x", 0.04), 0, -0.3, 0), frame),
-    move(eyebolt(0.12, steel), 0.78, 0.92, 0),
-    bolts([0, 1, 0], [[0.44, 0.88, 0], [1.12, 0.89, 0], [0.78, 0.88, 0.38], [0.78, 0.88, -0.38]], 0.055, 0.045),
-  ), { h: 0.02, name: "crown" });
+    ...straps.map((u) => bead(cap0, (s) => [u, mix(0.2, 0.79, s)], 0.085, 0.035, main, { n: 12 })), rivetsOn(cap0, straps.flatMap((u) => [0.27, 0.36, 0.45, 0.54, 0.63, 0.72].flatMap((v): V2[] => [[u + 0.012 / (0.2 + v), v], [u - 0.012 / (0.2 + v), v]])).map(([u, v]): V2 => [(u + 1) % 1, v]), steel, 0.034, 0.025),
+    moulding((s) => ({ at: cap0.at(s, 0.93), x: unit3(less3(cap0.at(s, 0.99), cap0.at(s, 0.87))), y: cap0.n(s, 0.93) }), [[-0.04, -0.03], [0.04, -0.03], [0.035, 0.03], [-0.035, 0.03]], run(0, 1, 30).map((q) => q[0]), steel, { ring: true }),
+    aim(add(turned([[0, -0.1], [0.46, -0.1], [0.46, 0.03, 0.015], [0.38, 0.06, 0.02], [0, 0.07]], steel), ...Array.from({ length: 8 }, (_, i) => move(hexNut(0.045), Math.sin((i / 8) * TAU) * 0.37, 0.05, Math.cos((i / 8) * TAU) * 0.37)), move(paint(ring(0.13, 0.045, "x"), steel), 0, 0.17, 0)), cap0.n(0.25, 0.02), cap0.at(0, 0)),
+    ...outer.map((u) => aim(add(turned([[0, -0.02], [0.08, -0.02], [0.08, 0.03, 0.01], [0.04, 0.06, 0.01], [0, 0.06]], trim), fine(move(paint(ring(0.055, 0.022, "x"), trim), 0, 0.09, 0), 0)), cap0.n(u, 0.93), cap0.at(u, 0.93))),
+    ...outer.map((u, i) => {
+      const w = outer[(i + 1) % outer.length]!, span1 = (w - u + 1) % 1;
+      if (span1 > 0.3) return null;
+      return paint(tube([0, 0.18, 0.36, 0.5, 0.64, 0.82, 1].map((q): V3 => {
+        const p = cap0.at((u + span1 * q) % 1, 0.94, 0.12), g = Math.sin(Math.PI * q);
+        return [p[0] + 0.05 * g, p[1] - 0.4 * g, p[2]];
+      }), 0.05), rope);
+    }).filter((s): s is Solid => !!s),
+    turnX(turned([[0, -0.1], [0.42, -0.1, 0.03], [0.42, 0.6, 0.03], [0, 0.6]], frame)),
+  ), { mat: steel, h: 0.02, name: "dome fittings" });
+  for (const [bone, l] of [["pauldronL", cap0], ["pauldronR", mirrorOf(cap0)]] as const) b.frame(bone, brushed(l, "04", { u: 0.185, v: 0.62, h: 0.5, w: 0.05, out: 0.03 }, linen), { mat: linen, h: 0.02, name: "dome number" });
 }
 
 function arm(b: Blueprint): void {
   b.frame("shoulder", add(
-    paint(lathe(poly([[0, -0.56], [0.34, -0.56, 0.05], [0.58, -0.26, 0.16], [0.6, 0.08, 0.16], [0.46, 0.42, 0.1], [0, 0.5]]), "x"), frame),
-    paint(limb([{ y: -2.25, w: 0.27, f: 0.3, b: -0.3, c: 0.1, x: 0.12 }, { y: -1.2, w: 0.3, f: 0.32, b: -0.32, c: 0.1, x: 0.07 }, { y: -0.2, w: 0.4, f: 0.4, b: -0.4, c: 0.12 }]), frame),
+    turnX(turned([[0, -0.56], [0.34, -0.56, 0.05], [0.58, -0.26, 0.16], [0.6, 0.08, 0.16], [0.46, 0.42, 0.1], [0, 0.5]], frame)), paint(limb([{ y: -2.25, w: 0.27, f: 0.3, b: -0.3, c: 0.1, x: 0.12 }, { y: -1.2, w: 0.3, f: 0.32, b: -0.32, c: 0.1, x: 0.07 }, { y: -0.2, w: 0.4, f: 0.4, b: -0.4, c: 0.12 }]), frame),
   ), { name: "bone" });
-  const tilt = (k: number, y: number, h: number): Solid => meet(half(k, 1, 0, y + h / 2), half(-k, -1, 0, -y + h / 2));
-  let u: Solid = loft("y", [pipe(-2.0, 0.5, 0.46, 0.5, 0.5, 0.11), pipe(-1.5, 0.55, 0.5, 0.55, 0.55, 0.09), pipe(-0.62, 0.44, 0.42, 0.46, 0.46, 0.04)], { c: 0.07 });
-  u = tint(u, meet(half(0.32, 1, 0, -0.9), half(0.32, -1, 0, 1.52)), main);
-  u = plate(u, add(tilt(0.32, -0.9, 0.2), tilt(-0.32, -1.52, 0.2)), 0.06, { c: 0.03, mat: steel });
-  u = groove(u, [half(0.32, 1, 0, -0.9), half(-0.32, 1, 0, -1.52)], { w: 0.06, deep: 0.07, mat: rubber });
-  u = tint(u, below(-1.86), accent);
-  b.armor("shoulder", u, { mat: second, name: "oblique rings" });
+  const tilt = (s: Solid, y: number, a: number): Solid => move(turn(s, 0, 0, a), 0.07, y, 0), swivel = (r: number): Solid => add(
+    turned([[r - 0.2, -0.13], [r + 0.04, -0.13, 0.012], [r + 0.06, -0.03, 0.012], [r - 0.01, -0.02], [r - 0.01, 0.02], [r + 0.06, 0.03, 0.012], [r + 0.04, 0.13, 0.012], [r - 0.2, 0.13]], steel), turned([[r - 0.1, -0.03], [r + 0.015, -0.03], [r + 0.015, 0.03], [r - 0.1, 0.03]], rubber), ...Array.from({ length: 10 }, (_, i) => fine(paint(move(cyl(0.036, 0.1, 0.165, "y"), Math.sin((i / 10) * TAU) * (r - 0.03), 0, Math.cos((i / 10) * TAU) * (r - 0.03)), trim), 0)),
+  );
+  b.armor("shoulder", worn(SLEEVE, 18, 13), { mat: cloth, name: "sleeve" });
+  b.armor("shoulder", add(tilt(swivel(0.53), -1.34, 0.26), tilt(swivel(0.5), -1.86, -0.2), move(turned([[0.2, -1.95], [0.47, -1.95], [0.52, -1.36], [0.2, -1.36]], main), 0.08, 0, 0), move(turned([[0.2, -2.14], [0.44, -2.14, 0.02], [0.49, -2.0, 0.02], [0.47, -1.86], [0.2, -1.86]], accent), 0.09, 0, 0)), { mat: steel, h: 0.022, name: "rotary joints" });
+  const guard = ((l: Lines): Lines => (l.n(0.5, 0.5)[2] < 0 ? l : surface((u, v) => l.at(u, v), true)))(surface((u, v) => {
+    const f = mix(0.92, -0.62, v);
+    return [0.14 + (u - 0.5) * mix(0.58, 0.5, Math.abs(v - 0.5) * 2), -2.35 + 0.57 * Math.sin(f), -0.57 * Math.cos(f)];
+  }, false));
+  b.armor("shoulder", guard.skin({ u: run(0, 1, 2, 3), v: run(0, 1, 8, 3), t: 0.06, ink: (_, v) => (v > 0.8 ? second : main), back: dark }), { mat: main, name: "elbow guard" });
+  b.frame("shoulder", add(...(["top", "foot", "fore", "aft"] as const).map((s) => cap(guard, s, steel, { t: 0.06, over: 0.02, high: 0.035, deep: 0.04, n: s === "top" || s === "foot" ? 2 : 8 })), rivetsOn(guard, [0.18, 0.36, 0.54, 0.72].flatMap((v): V2[] => [[0.16, v], [0.84, v]]), steel, 0.034)), { mat: steel, h: 0.018, name: "guard edges" });
+  b.frame("shoulder", add(girdle(SLEEVE, 0.39, 0.085, 0.045, hide, { n: 20 }), lie(turn(buckle(0.1), 0, Math.PI / 2, 0), SLEEVE.spot(0.2, 0.39, 0.03))), { mat: hide, h: 0.018, name: "sleeve strap" });
 
   b.frame("elbow", add(
-    hub(0.47, 0.92, { mat: frame, cap: trim, n: 8 }),
-    paint(limb([{ y: -2.36, w: 0.27, f: 0.3, b: -0.3, c: 0.1 }, { y: -0.4, w: 0.32, f: 0.36, b: -0.36, c: 0.12 }, { y: 0.1, w: 0.24, f: 0.28, b: -0.28, c: 0.1 }]), frame),
-    paint(move(lathe(poly([[0, -2.32], [0.44, -2.32, 0.03], [0.5, -2.2, 0.04], [0.52, -2.0], [0, -2.0]]), "y"), 0.02, 0, 0), rubber),
+    turnX(turned([[0, -0.52], [0.26, -0.52, 0.02], [0.3, -0.46], [0.42, -0.46, 0.02], [0.48, -0.4, 0.02], [0.48, -0.2, 0.02], [0.41, -0.17], [0.41, 0.17], [0.48, 0.2, 0.02], [0.48, 0.4, 0.02], [0.42, 0.46, 0.02], [0.3, 0.46], [0.26, 0.52, 0.02], [0, 0.52]], steel)), turnX(turned([[0.2, -0.165], [0.425, -0.165], [0.425, 0.165], [0.2, 0.165]], rubber)), both(add(turnX(turned([[0, 0.5], [0.2, 0.5], [0.17, 0.6, 0.02], [0, 0.61]], trim)), ...Array.from({ length: 7 }, (_, i) => aim(hexNut(0.05), [1, 0, 0], [0.455, Math.cos((i / 7) * TAU) * 0.36, Math.sin((i / 7) * TAU) * 0.36])))), paint(limb([{ y: -2.36, w: 0.27, f: 0.3, b: -0.3, c: 0.1 }, { y: -0.4, w: 0.32, f: 0.36, b: -0.36, c: 0.12 }, { y: 0.1, w: 0.24, f: 0.28, b: -0.28, c: 0.1 }]), frame), move(turned([[0, -2.32], [0.44, -2.32, 0.03], [0.5, -2.2, 0.04], [0.52, -2.0], [0, -2.0]], rubber), 0.02, 0, 0),
   ), { name: "bone" });
-  let e: Solid = loft("y", [pipe(-2.12, 0.6, 0.52, 0.6, 0.6, 0.02), pipe(-1.84, 0.68, 0.56, 0.68, 0.68, 0.03), pipe(-1.2, 0.62, 0.52, 0.62, 0.66, 0.02), pipe(-0.28, 0.46, 0.42, 0.46, 0.5, 0)], { c: 0.07 });
-  e = meet(e, half(0, 0.94, 0.34, -0.44), 0.05);
-  e = plate(e, meet(half(0, 0.94, 0.34, -0.5), half(0, -0.94, -0.34, 0.72)), 0.05, { c: 0.03, mat: second });
-  e = plate(e, between(-2.02, -1.82), 0.055, { c: 0.035, mat: trim });
-  e = plate(e, only(fromSide([[-0.44, -0.96, 0.1], [0.3, -0.96, 0.1], [0.36, -1.66, 0.1], [-0.4, -1.66, 0.1]]), half(-1, 0, 0, -0.1)), 0.075, { c: 0.04 });
-  e = tint(e, only(fromSide([[-9, -1.5], [9, -1.5], [9, -1.62], [-9, -1.62]]), half(-1, 0, 0, -0.1), prism(rect(0.6, 9), "z")), main);
-  e = cut(e, cyl(0.3, -3, 1, "y"), { mat: dark });
-  b.armor("elbow", e, { mat: main, name: "gauntlet", marks: [{ key: "line/w", at: [0.7, -1.3, -0.03], n: [1, 0.05, 0], w: 0.38 }] });
-  b.frame("elbowL", add(...[[0.02, -1.0, 0.61], [0.02, -1.42, 0.67]].map(([x, y, z], i) => aim(add(
-    paint(lathe(poly([[0, -0.1], [0.2 - i * 0.03, -0.1], [0.2 - i * 0.03, 0.07, 0.02], [0.155 - i * 0.03, 0.07], [0.15 - i * 0.03, 0.03], [0, 0.03]]), "y"), trim),
-    paint(cyl(0.15 - i * 0.03, 0, 0.035, "y"), second),
-    paint(move(turn(box(0.012, 0.012, 0.06), 0, 0.7 + i, 0), 0.03, 0.045, -0.03), dark),
+  const tip = (s: Solid): Solid => pare(s, [-0.36, -0.6], [-0.62, 0.6], [-1.5, 0]);
+  b.armor("elbow", tip(turned([[0.3, -0.3], [0.5, -0.3], [0.61, -1.1], [0.67, -1.7], [0.66, -2.06], [0.3, -2.06]].reverse() as Dot[], main)), { mat: main, name: "gauntlet" });
+  b.armor("elbow", add(tip(paint(meet(turned([[0.36, -0.9], [0.63, -0.9], [0.58, -0.3], [0.36, -0.3]], second), half(0, -0.977, -0.212, 0.72)), second)), turned([[0.4, -2.14], [0.7, -2.14, 0.02], [0.74, -2.06, 0.02], [0.74, -1.9, 0.02], [0.69, -1.84, 0.02], [0.4, -1.84]], trim)), { mat: second, h: 0.02, name: "gauntlet cuffs" });
+  const flat = FOREARM.part((u, v) => [mix(0.11, 0.39, u), mix(0.28, 0.76, v), 0.02]);
+  b.armor("elbow", flat.skin({ u: run(0, 1, 8), v: run(0, 1, 4), t: 0.06, ink: () => second, edge: main, lip: 0.01 }), { mat: second, name: "gauntlet plate" });
+  b.frame("elbow", add(
+    ...(["top", "foot", "fore", "aft"] as const).map((s) => cap(flat, s, steel, { t: 0.05, over: 0.02, high: 0.035, deep: 0.05, n: 9 })), rivetsOn(FOREARM, spread(0.2, 0.86, 7).flatMap((v): V2[] => [[0.76, v], [0.84, v]]), steel, 0.034), bead(FOREARM, (s) => [0.8, mix(0.12, 0.9, s)], 0.12, 0.03, main, { n: 9 }),
+    ...Array.from({ length: 10 }, (_, i) => fine(aim(turned([[0, -0.02], [0.05, -0.02], [0.05, 0.03, 0.01], [0, 0.04]], steel), [Math.sin((i / 10) * TAU), 0, Math.cos((i / 10) * TAU)], [Math.sin((i / 10) * TAU) * 0.74, -1.98, Math.cos((i / 10) * TAU) * 0.74]), 0)),
+  ), { mat: steel, h: 0.018, name: "gauntlet edges" });
+  b.frame("elbowL", add(...[[0.02, -1.0, 0.58], [0.02, -1.44, 0.64]].map(([x, y, z], i) => aim(add(
+    turned([[0, -0.1], [0.21 - i * 0.03, -0.1], [0.21 - i * 0.03, 0.09, 0.02], [0.165 - i * 0.03, 0.09, 0.01], [0.155 - i * 0.03, 0.04], [0, 0.04]], trim), turned([[0, 0.02], [0.16 - i * 0.03, 0.02], [0.16 - i * 0.03, 0.045], [0, 0.045]], linen),
+    paint(move(turn(box(0.012, 0.012, 0.06), 0, 0.7 + i, 0), 0.03, 0.055, -0.03), dark), ...[0, 1, 2, 3, 4].map((k) => fine(paint(move(box(0.008, 0.006, 0.02), Math.sin(k - 2) * (0.125 - i * 0.03), 0.05, Math.cos(k - 2) * (0.125 - i * 0.03)), dark), 0)),
   ), [0, 0.1, 1], [x!, y!, z!]))), { h: 0.016, name: "gauges" });
+  b.frame("elbowR", move(add(
+    paint(extrude(poly([[-0.13, -1.86, 0.04], [0.13, -1.86, 0.04], [0.15, -0.98], [-0.15, -0.98]]), "x", -0.06, 0.06, 0.015), hide), turned([[0, -1.0], [0.16, -1.0, 0.01], [0.16, -0.9, 0.01], [0, -0.9]], trim), paint(move(box(0.05, 0.05, 0.24, 0.012), 0, -0.86, 0), trim),
+    turned([[0, -0.84], [0.075, -0.84], [0.095, -0.6, 0.03], [0.07, -0.36, 0.03], [0.1, -0.26, 0.03], [0, -0.22]], sole2), ...[-1.16, -1.62].map((y) => paint(move(box(0.075, 0.04, 0.17, 0.01), 0, y, 0), trim)),
+  ), -0.74, 0, 0.02), { h: 0.018, name: "knife" });
   hand(b, { k: 1, back: main, knuckle: trim });
 }
 
 function thigh(b: Blueprint): void {
   b.frame("hip", add(
-    paint(lathe(poly([[0, -0.48], [0.38, -0.48, 0.05], [0.58, -0.2, 0.14], [0.6, 0.14, 0.14], [0.46, 0.42, 0.1], [0, 0.48]]), "x"), frame),
-    paint(limb([{ y: -3.45, w: 0.36, f: 0.42, b: -0.4, c: 0.12, x: 0.04 }, { y: -2.0, w: 0.44, f: 0.5, b: -0.46, c: 0.14, x: 0.03 }, { y: -0.25, w: 0.4, f: 0.44, b: -0.44, c: 0.14 }]), frame),
+    turnX(turned([[0, -0.48], [0.38, -0.48, 0.05], [0.58, -0.2, 0.14], [0.6, 0.14, 0.14], [0.46, 0.42, 0.1], [0, 0.48]], frame)), paint(limb([{ y: -3.45, w: 0.36, f: 0.42, b: -0.4, c: 0.12, x: 0.04 }, { y: -2.0, w: 0.44, f: 0.5, b: -0.46, c: 0.14, x: 0.03 }, { y: -0.25, w: 0.4, f: 0.44, b: -0.44, c: 0.14 }]), frame),
   ), { name: "bone" });
-  const hem = (d: number): Solid => half(0, -0.931, -0.366, d);
-  const past = (d: number): Solid => half(0, 0.931, 0.366, d);
-  let t: Solid = loft("y", [pipe(-2.7, 0.8, 0.7, 0.9, 0.78, 0.05, 0.02), pipe(-2.0, 0.76, 0.66, 0.84, 0.74, 0.05, 0.02), pipe(-1.1, 0.82, 0.64, 0.9, 0.8, 0.04), pipe(-0.36, 0.6, 0.52, 0.66, 0.6, 0.02)], { c: 0.09 });
-  t = meet(t, hem(2.07), 0.05);
-  t = plate(t, past(-1.82), 0.06, { c: 0.04, mat: second });
-  t = groove(t, hem(1.94), { w: 0.05 });
-  t = plate(t, only(prism(poly([[-0.42, -0.62, 0.12], [0.5, -0.62, 0.12], [0.6, -1.1, 0.2], [0.46, -1.86, 0.2], [-0.36, -1.72, 0.2], [-0.5, -1.1, 0.2]]), "z"), half(0, 0, -1, -0.1)), 0.075, { c: 0.04 });
-  t = groove(t, fromSide([[-0.1, -9], [-0.1, 9], [9, 9], [9, -9]]), { on: meet(half(-1, 0, 0, -0.3), hem(1.8)) });
-  t = louver(t, only(prism(rect(0.36, 0.23, 0.07, 0.03, -1.27), "z"), half(0, 0, 1, 0)), blades([0.03, -1.27, -0.7], [0.5, 0.014, 0.16], 0.145, 3, 34), { deep: 0.16, inset: 0.03, slat: gun });
-  t = cut(t, move(cyl(0.7, -9, 9, "x"), 0, 0.04, 0), { c: 0.05, mat: dark });
-  t = cut(t, move(squash(cyl(0.56, -4, -1.6, "y", 0, 0.5), 1.08), 0.05, 0, 0.02), { mat: dark });
-  b.armor("hip", t, { mat: main, name: "thigh" });
-  b.frame("hip", move(spin(hatch(0.25, 0.32, { mat: second, dog: steel, wheel: trim }), 0, 90, 0), 0.87, -1.24, -0.08), { h: 0.018, name: "hatch" });
-  const bar = poly([[-0.3, -1.72, 0.06], [0.36, -1.72, 0.06], [0.36, -2.06, 0.08], [0.2, -2.36, 0.12], [0.24, -3.2, 0.2], [0.36, -3.5, 0.1], [0.34, -3.74, 0.1], [0.16, -3.9, 0.1], [-0.06, -3.9, 0.1], [-0.24, -3.74, 0.1], [-0.26, -3.5, 0.1], [-0.14, -3.2, 0.2], [-0.12, -2.36, 0.12], [-0.3, -2.06, 0.08]]);
-  let q: Solid = extrude(bar, "x", 0.8, 0.99, 0.035);
-  q = sink(q, only(prism(poly([[-0.02, -2.42, 0.05], [0.12, -2.42, 0.05], [0.14, -3.14, 0.05], [-0.04, -3.14, 0.05]]), "x"), half(-1, 0, 0, -0.9)), 0.06, { c: 0.02, mat: dark });
-  b.armor("hip", add(
-    move(q, 0.05, 0, 0),
-    ...[[-0.17, -1.86], [0.23, -1.86], [0.03, -2.06]].map(([z, y]) => aim(bolt(0.06, 0.05, steel), [1, 0, 0], [1.04, y!, z!])),
-  ), { mat: gun, h: 0.022, name: "links" });
+  const leg = outward(TROUSER);
+  b.armor("hip", worn(leg, 22, 22), { mat: cloth, name: "trouser" });
+  b.frame("hip", worn(outward(GUSSET), 16, 7), { mat: cloth, name: "gusset" });
+  b.armor("hip", CUISSE.skin({ u: run(0, 1, 10), v: [[0, 3], [0.2], [0.4], [0.6], [0.78, 1], [0.86, 1], [1, 3]], t: 0.08, ink: (_, v) => (v > 0.86 ? accent : v > 0.78 ? second : main), back: dark }), { mat: main, name: "cuisse" });
+  const inset = CUISSE.part((u, v) => [mix(0.09, 0.91, u), mix(0.1, 0.7, v), 0]);
+  b.frame("hip", add(
+    ...(["top", "foot", "fore", "aft"] as const).map((s) => cap(CUISSE, s, steel, { t: 0.08, over: 0.03, high: 0.05, deep: 0.07, n: 14 })), bead(CUISSE, (s) => [0.47, mix(0.03, 0.97, s)], 0.085, 0.045, main, { n: 10 }),
+    rivetsOn(CUISSE, [0.12, 0.26, 0.4, 0.54, 0.68].flatMap((v): V2[] => [[0.415, v], [0.525, v], [0.05, v], [0.95, v]]), steel, 0.036), rivetsOn(CUISSE, [0.15, 0.27, 0.62, 0.74, 0.86].map((u): V2 => [u, 0.06]), steel, 0.036), rivetsOn(inset, [], steel),
+  ), { mat: steel, h: 0.02, name: "cuisse edges" });
+  b.frame("hip", add(
+    ...[0.335, 0.73].map((v) => girdle(leg, v, 0.085, 0.045, hide, { from: 0.225, to: 0.89, n: 22 })), ...[0.335, 0.73].map((v) => lie(turn(buckle(0.105), 0, Math.PI / 2, 0), { ...leg.spot(0.56, v, 0.03) })),
+  ), { mat: hide, h: 0.018, name: "harness" });
+  const ringOf = (y: number, r: number): Solid => move(squash(add(
+    turned([[r - 0.2, y - 0.17], [r - 0.02, y - 0.17, 0.015], [r + 0.07, y - 0.12, 0.015], [r + 0.07, y - 0.03, 0.015], [r + 0.0, y - 0.02], [r + 0.0, y + 0.03], [r + 0.08, y + 0.04, 0.015], [r + 0.08, y + 0.13, 0.015], [r - 0.2, y + 0.15]], steel), turned([[r - 0.1, y - 0.03], [r + 0.02, y - 0.03], [r + 0.02, y + 0.05], [r - 0.1, y + 0.05]], accent),
+    ...Array.from({ length: 14 }, (_, i) => fine(paint(move(cyl(0.045, 0.1, 0.19, "y"), Math.sin((i / 14) * TAU) * (r + 0.01), y, Math.cos((i / 14) * TAU) * (r + 0.01)), trim), 1)),
+  ), 1.08), 0.04, 0, 0.02);
+  b.armor("hip", ringOf(-2.2, 0.82), { mat: steel, h: 0.02, name: "joint ring" });
+  b.frame("hip", move(spin(hatch(0.25, 0.32, { mat: second, dog: steel, wheel: trim }), 0, 90, 0), 0.97, -1.12, -0.1), { h: 0.018, name: "hatch" });
+  const bar = poly([[-0.24, -1.78, 0.06], [0.3, -1.78, 0.06], [0.32, -2.06, 0.08], [0.18, -2.36, 0.12], [0.22, -3.2, 0.2], [0.36, -3.5, 0.1], [0.34, -3.74, 0.1], [0.16, -3.9, 0.1], [-0.06, -3.9, 0.1], [-0.24, -3.74, 0.1], [-0.26, -3.5, 0.1], [-0.12, -3.2, 0.2], [-0.1, -2.36, 0.12], [-0.24, -2.06, 0.08]]);
+  b.armor("hip", move(paint(extrude(bar, "x", 0.84, 1.0, 0.02), gun), 0.05, 0, 0), { mat: gun, h: 0.022, name: "links" });
+  b.frame("hip", move(add(
+    paint(extrude(poly([[-0.04, -2.44, 0.04], [0.1, -2.44, 0.04], [0.14, -3.14, 0.04], [-0.04, -3.14, 0.04]]), "x", 0.98, 1.012), second), ...[[-0.14, -1.9], [0.2, -1.9], [0.03, -2.1]].map(([z, y]) => aim(hexNut(0.06), [1, 0, 0], [1.0, y!, z!])),
+  ), 0.05, 0, 0), { mat: steel, h: 0.02, name: "link plates" });
 }
-
 
 const fold = (y: number, r: number, h = 0.17): Solid => paint(squash(lathe(poly([[0, y - h], [r * 0.8, y - h], [r * 0.96, y - h * 0.7, 0.04], [r, y, 0, 0.02], [r * 0.96, y + h * 0.7, 0.04], [r * 0.8, y + h], [0, y + h]]), "y"), 1.08), rubber);
 
@@ -595,106 +680,74 @@ function joints(b: Blueprint): void {
 
 function boot(b: Blueprint): void {
   b.frame("knee", add(
-    hub(0.5, 1.0, { mat: frame, cap: frame, n: 8 }),
-    paint(limb([{ y: -3.5, w: 0.34, f: 0.36, b: -0.46, c: 0.1 }, { y: -1.2, w: 0.4, f: 0.4, b: -0.5, c: 0.12 }, { y: 0.1, w: 0.3, f: 0.34, b: -0.34, c: 0.1 }]), frame),
+    hub(0.5, 1.0, { mat: frame, cap: frame, n: 8 }), paint(limb([{ y: -3.5, w: 0.34, f: 0.36, b: -0.46, c: 0.1 }, { y: -1.2, w: 0.4, f: 0.4, b: -0.5, c: 0.12 }, { y: 0.1, w: 0.3, f: 0.34, b: -0.34, c: 0.1 }]), frame),
   ), { name: "bone" });
-  let k: Solid = move(lathe(poly([[0, 0.5], [0.6, 0.5], [0.66, 0.7, 0.05], [0.64, 0.86, 0.06], [0.5, 0.92, 0.04], [0.36, 1.04, 0, 0.03], [0, 1.1]]), "z"), 0.03, -0.02, 0.06);
-  k = weld(0.1, k, views({ front: poly([[-0.42, -0.02], [0.48, -0.02], [0.4, -0.86, 0.16], [-0.34, -0.86, 0.16]]), side: poly([[0.4, -0.02], [0.9, -0.02], [0.9, -0.86, 0.06], [0.6, -0.9]]) }, 0.05));
-  k = groove(k, move(cyl(0.45, 0, 3, "z"), 0.03, -0.02, 0));
-  b.armor("knee", k, { mat: trim, name: "knee boss" });
-  b.frame("knee", move(add(
-    paint(cyl(0.23, 1.1, 1.23, "x", 0.035), trim),
-    paint(cut(extrude(ngon(0.13, 6), "x", 1.2, 1.31, 0.02), cyl(0.06, 1.27, 2, "x")), steel),
-    ...[[-0.22, -1.22, 0.97], [0.22, -1.16, 0.985]].map(([z, y, x]) => aim(bolt(0.06, 0.05, steel), [0.966, -0.26, 0], [x! + 0.05, y!, z!])),
-  ), 0, 0, 0.05), { h: 0.018, name: "knee pin" });
-  b.frame("knee", move(around(move(aim(bolt(0.055, 0.05, steel), [0, 0, 1], [0, 0, 0.89]), 0.55, 0, 0), "z", 8, Math.PI / 8), 0.03, -0.02, 0.06), { h: 0.018, name: "knee bolts" });
-
-  const sheer = (d: number): Solid => half(0, 0.969, -0.248, d);
-  const under = (d: number): Solid => half(0, -0.969, 0.248, d);
-  let c: Solid = loft("y", [
-    pipe(-3.34, 1.02, 0.94, 1.14, 1.2, 0.04, -0.06), pipe(-2.7, 0.96, 0.9, 1.08, 1.14, 0.04, -0.06), pipe(-1.9, 0.8, 0.74, 0.88, 0.98, 0.03, -0.06), pipe(-1.2, 0.77, 0.71, 0.8, 0.88, 0.03, -0.04), pipe(-0.5, 0.9, 0.82, 0.92, 0.94, 0.03, -0.04),
-  ], { c: 0.08 });
-  c = meet(c, sheer(-0.78), 0.05);
-  c = plate(c, under(1.0), 0.06, { c: 0.045, mat: second });
-  c = plate(c, only(prism(rect(0.07, 9, 0, 0.03), "z"), half(0, 0, -1, -0.3), sheer(-1.0)), 0.05, { c: 0.03, mat: steel });
-  c = plate(c, meet(sheer(-2.22), under(2.48)), 0.12, { c: 0.09, mat: rubber });
-  c = tint(c, below(-2.86), accent);
-  c = tint(c, between(-2.86, -2.78), second);
-  c = sink(c, only(add(...[0.36, -0.04, -0.44].map((z) => prism(rect(0.13, 0.055, 0.05, z, -1.84 + z * 0.256), "x"))), half(-1, 0, 0, -0.2)), 0.12, { mat: dark, c: 0.02 });
-  const lace = only(prism(poly([[-0.25, -1.0], [0.31, -1.0], [0.27, -1.98, 0.1], [-0.21, -1.98, 0.1]]), "z"), half(0, 0, 1, -0.3));
-  c = sink(c, lace, 0.1, { mat: cloth, c: 0.03 });
-  c = cut(c, move(lathe(poly([[0, -1.5], [0.5, -1.4], [0.6, -1.1], [0.72, -0.86], [0.74, 1], [0, 1]]), "y"), 0.03, 0, -0.02), { mat: dark, c: 0.04 });
-  c = cut(c, squash(move(cyl(0.78, -5, -3.0, "y"), 0.04, 0, -0.06), 1.1), { mat: dark, c: 0.05 });
-  const ear = views({
-    side: poly([[-0.42, -1.5, 0.1], [0.44, -1.38, 0.1], [0.46, -0.9, 0.2], [0.37, -0.04, 0.24], [0.2, 0.28, 0.16], [-0.1, 0.28, 0.16], [-0.27, -0.04, 0.24], [-0.44, -0.9, 0.2]]),
-    front: poly([[0.7, -1.54], [0.92, -1.54, 0.03], [1.17, -0.62, 0.1], [1.17, 0.4], [1.05, 0.4], [1.05, -0.56, 0.1], [0.8, -0.96]]),
-  }, 0.035);
-  c = add(c, paint(sink(ear, only(prism(poly([[-0.24, -1.02, 0.08], [0.26, -0.96, 0.08], [0.16, -0.42, 0.08], [-0.08, -0.42, 0.08]]), "x"), half(-1, 0, 0, -0.9)), 0.05, { c: 0.02, mat: dark }), main));
-  const out: V3 = [0, -0.92, -0.39];
-  c = cut(c, aim(cyl(0.43, -0.7, 1.4, "y"), out, [0, -2.42, -1.2]), { mat: dark, c: 0.04 });
-  b.armor("knee", c, { mat: main, name: "hull", marks: [{ key: "draft/w/6", at: [0.52, -1.6, 0.6], n: [0.62, 0, 0.78], w: 0.18 }] });
-  const row = [-1.16, -1.36, -1.56, -1.76, -1.94];
-  const { dist } = probe(c);
-  const spot = (x: number, y: number, lift: number): V3 => {
-    const [p, n] = land(dist, [x, y, -3], [0, 0, 1]);
-    return [p[0] + n[0] * lift, p[1] + n[1] * lift, p[2] + n[2] * lift];
-  };
+  const face = (s: Solid): Solid => move(aim(s, [0, 0, 1], [0, 0, 0]), 0.03, -0.02, 0.06);
+  b.armor("knee", face(turned([[0, 0.5], [0.62, 0.5], [0.69, 0.66, 0.03], [0.69, 0.8, 0.02], [0.6, 0.87, 0.02], [0.47, 0.87], [0.44, 0.93, 0.02], [0.36, 1.03, 0, 0.03], [0, 1.1]], trim)), { mat: trim, name: "knee boss" });
+  b.armor("knee", paint(extrude(poly([[-0.36, -0.3], [-0.3, -0.92, 0.06], [0.36, -0.92, 0.06], [0.42, -0.3]]), "z", 0.5, 0.94, 0.03), main), { mat: main, h: 0.02, name: "knee bracket" });
   b.frame("knee", add(
-    ...row.slice(0, -1).flatMap((y, i) => [1, -1].map((s) => {
-      const a = spot(0.03 + s * 0.36, y, 0.05), d = spot(0.03 - s * 0.36, row[i + 1]!, 0.05);
-      const m: V3 = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2, (a[2] + d[2]) / 2 - 0.02 - (s > 0 ? 0.03 : 0)];
-      return paint(tube(curve([a, m, d], 5), 0.042), rope);
-    })),
-    ...row.flatMap((y) => [1, -1].map((s) => {
-      const [p, n] = land(dist, [0.03 + s * 0.38, y, -3], [0, 0, 1]);
-      return aim(paint(add(ring(0.06, 0.03, "y"), cyl(0.05, -0.05, 0.02, "y")), trim), n, p);
-    })),
+    face(add(...Array.from({ length: 8 }, (_, i) => move(turned([[0, 0.8], [0.062, 0.8], [0.062, 0.9, 0.012], [0.03, 0.93], [0, 0.93]], steel), Math.sin(((i + 0.5) / 8) * TAU) * 0.55, 0, Math.cos(((i + 0.5) / 8) * TAU) * 0.55)))),
+    turnX(turned([[0, 1.1], [0.23, 1.1], [0.23, 1.21, 0.02], [0.15, 1.25, 0.02], [0, 1.25]], trim)), aim(hexNut(0.12), [1, 0, 0], [1.25, 0, 0]),
+  ), { h: 0.018, name: "knee fittings" });
+  b.armor("knee", worn(BOOT, 22, 16), { mat: cloth, name: "gaiter" });
+  const us: Stop[] = [[0, 3], ...spread(0.08, 0.42, 5).map((u): Stop => [u]), [0.5, 3], ...spread(0.58, 0.92, 5).map((u): Stop => [u]), [1, 3]];
+  b.armor("knee", GREAVE.skin({ u: us, v: [[0, 3], [0.2], [0.38], [0.52], [0.66], [0.74, 1], [0.79, 1], [1, 3]], t: 0.09, ink: (_, v) => (v > 0.79 ? accent : v > 0.74 ? second : main), back: dark }), { mat: main, name: "greave" });
+  b.frame("knee", add(
+    ...(["top", "foot", "fore", "aft"] as const).map((s) => cap(GREAVE, s, s === "top" ? second : steel, { t: 0.09, over: 0.035, high: s === "top" ? 0.07 : 0.05, deep: s === "top" ? 0.12 : 0.07, n: s === "top" || s === "foot" ? 22 : 12 })),
+    bead(GREAVE, (s) => [0.5, mix(0.06, 0.985, s)], 0.075, 0.07, steel, { n: 10 }), ...[0.17, 0.83].map((u) => bead(GREAVE, (s) => [u, mix(0.06, 0.73, s)], 0.085, 0.035, main, { n: 9 })),
+    rivetsOn(GREAVE, [0.12, 0.24, 0.36, 0.48, 0.6, 0.7].flatMap((v): V2[] => [[0.135, v], [0.205, v], [0.795, v], [0.865, v]]), steel, 0.038), rivetsOn(GREAVE, spread(0.06, 0.94, 11).flatMap((u): V2[] => (Math.abs(u - 0.5) > 0.06 ? [[u, 0.86]] : [])), second, 0.04), rivetsOn(GREAVE, spread(0.24, 0.76, 7).flatMap((u): V2[] => (Math.abs(u - 0.5) > 0.05 ? [[u, 0.075]] : [])), steel, 0.038),
+  ), { mat: steel, h: 0.02, name: "greave edges" });
+  b.frame("knee", add(
+    moulding(onto(GREAVE, (s) => [mix(0.0, 1.0, s), 0.6 + 0.02 * Math.cos((s - 0.5) * 6)], 0), [[-0.12, -0.03], [0.12, -0.03], [0.11, 0.08], [0.05, 0.15], [-0.05, 0.15], [-0.11, 0.08]], run(0, 1, 22).map((q) => q[0]), rubber), ...[0.02, 0.35, 0.65, 0.98].map((u) => bead(GREAVE, (s) => [u, mix(0.535, 0.665, s)], 0.05, 0.17, steel, { n: 6 })),
+  ), { mat: rubber, h: 0.02, name: "rubbing band" });
+  const back = (v: number): Solid => add(girdle(BOOT, v, 0.09, 0.045, hide, { from: 0.29, to: 0.71, n: 14 }), lie(turn(buckle(0.11), 0, Math.PI / 2, 0), BOOT.spot(0.4, v, 0.03)));
+  b.frame("knee", add(back(0.16), back(0.5)), { mat: hide, h: 0.018, name: "boot straps" });
+  const spots = [0.235, 0.3, 0.365, 0.43], eye2 = (s: number, i: number): V3 => BOOT.at(0.5 + s * 0.052, spots[i]!, 0.05);
+  b.frame("knee", add(
+    ...spots.slice(0, -1).flatMap((_, i) => [1, -1].map((s) => {
+      const a = eye2(s, i), d = eye2(-s, i + 1), m: V3 = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2, (a[2] + d[2]) / 2 - 0.03 - (s > 0 ? 0.03 : 0)];
+      return paint(tube([a, m, d], 0.04), rope);
+    })), ...spots.flatMap((v) => [1, -1].map((s) => lie(turned([[0.025, -0.02], [0.085, -0.02], [0.085, 0.02, 0.012], [0.05, 0.045, 0.012], [0.025, 0.03]], trim), BOOT.spot(0.5 + s * 0.052, v, 0.01)))),
   ), { h: 0.018, name: "lacing" });
-  b.frame("knee", aim(kort(0.34, 0.42, { mat: second, pod: gun, lip: steel, blade: trim, dome: 0.2 }), [0, 0.92, 0.39], [0, -2.264, -1.136]), { h: 0.018, name: "thruster" });
-  b.nozzle("knee", [0, -2.65, -1.3], out, 0.26, "leg");
+  const out: V3 = [0, -0.92, -0.39];
+  b.frame("knee", add(aim(kort(0.34, 0.42, { mat: second, pod: gun, lip: steel, blade: trim, dome: 0.2 }), [0, 0.92, 0.39], [0, -2.264, -1.156]), paint(tube([[0, -1.9, -0.78], [0, -2.1, -0.98], [0, -2.26, -1.1]], 0.2), gun)), { h: 0.018, name: "thruster" });
+  b.nozzle("knee", [0, -2.65, -1.32], out, 0.26, "leg");
+  const base = (r: number, y0: number, y1: number, coat: number): Solid => move(squash(turned([[r - 0.32, y0], [r, y0, 0.02], [r, y1, 0.02], [r - 0.32, y1]], coat), 1.1), 0.04, 0, -0.03);
+  b.armor("knee", add(base(1.02, -3.46, -3.3, steel), move(squash(turned([[0.2, -3.4], [0.8, -3.4], [0.8, -3.1], [0.2, -3.0]], dark), 1.1), 0.04, 0, -0.03)), { mat: steel, h: 0.02, name: "boot ring" });
 }
 
 function sole(b: Blueprint): void {
   b.frame("ankle", add(
-    paint(lathe(poly([[0, -0.46], [0.3, -0.46, 0.04], [0.4, -0.16, 0.1], [0.4, 0.16, 0.1], [0.3, 0.46, 0.04], [0, 0.46]]), "x"), frame),
-    paint(limb([{ y: -0.7, w: 0.42, f: 0.6, b: -0.6, c: 0.14 }, { y: 0.24, w: 0.34, f: 0.4, b: -0.4, c: 0.12 }]), frame),
+    turnX(turned([[0, -0.46], [0.3, -0.46, 0.04], [0.4, -0.16, 0.1], [0.4, 0.16, 0.1], [0.3, 0.46, 0.04], [0, 0.46]], frame)), paint(limb([{ y: -0.7, w: 0.42, f: 0.6, b: -0.6, c: 0.14 }, { y: 0.24, w: 0.34, f: 0.4, b: -0.4, c: 0.12 }]), frame),
   ), { name: "bone" });
-  let h: Solid = views({
-    top: poly([[-0.72, 0.8], [0.72, 0.8], [0.86, 0.3, 0.12], [0.86, -0.5, 0.14], [0.56, -1.3, 0.12], [-0.56, -1.3, 0.12], [-0.86, -0.5, 0.14], [-0.86, 0.3, 0.12]]),
-    side: poly([[-1.42, -1.1, 0.06], [0.72, -1.1, 0.05], [0.72, -0.66, 0.1], [0.36, -0.36, 0.1], [-0.72, -0.36, 0.1], [-1.06, -0.62, 0.16], [-1.42, -0.8, 0.08]]),
-    front: mirrored([[0, -1.1], [0.84, -1.1, 0.05], [0.86, -0.72, 0.1], [0.68, -0.34, 0.08], [0, -0.34]]),
-  }, 0.07);
-  h = groove(h, half(0, 1, 0, -0.94), { w: 0.07, deep: 0.06 });
-  h = groove(h, sym(half(-1, 0, 0, -0.34)), { on: half(0, -0.6, 0.8, -0.2), w: 0.06, deep: 0.06 });
-  h = cut(h, cyl(0.31, -0.6, 0.6, "x"), {});
-  b.armor("ankle", h, { mat: lead, name: "crown" });
-  let g: Solid = views({
-    top: poly([[-0.56, 0.62, 0.2], [0.56, 0.62, 0.2], [0.72, 0.2, 0.2], [0.7, -0.52, 0.2], [0.44, -0.94, 0.16], [-0.44, -0.94, 0.16], [-0.7, -0.52, 0.2], [-0.72, 0.2, 0.2]]),
-    side: poly([[-0.96, -0.44], [0.6, -0.44], [0.42, -0.02, 0.1], [0.3, 0.1, 0.06], [-0.6, 0.18, 0.06], [-0.82, 0.12, 0.08]]),
-  }, 0.06);
-  g = plate(g, below(-0.22), 0.06, { c: 0.04, mat: second });
-  g = groove(g, half(0, 0, 1, -0.2));
-  g = cut(g, squash(cyl(0.5, -0.5, 1, "y"), 1.12), { c: 0.05, mat: dark });
-  b.armor("ankle", stud(g, half(0, 1, 0, -0.33), "z", 0.3, { r: 0.045, off: 0.06, phase: 0.1, mat: steel, on: sym(half(-1, 0, 0, -0.4)) }), { mat: main, name: "guard" });
-
-  let t: Solid = views({
-    top: poly([[0.13, 0.08], [0.82, 0.08], [0.88, 0.4, 0.08], [0.56, 1.38, 0.06], [0.42, 1.38, 0.06], [0.15, 0.62, 0.1]]),
-    side: poly([[0.08, -0.38], [1.4, -0.38], [1.4, -0.28, 0.03], [0.34, 0.3, 0.08], [0.08, 0.3]]),
-    front: poly([[0.1, -0.38], [0.9, -0.38], [0.9, -0.24, 0.04], [0.52, 0.32, 0.03], [0.46, 0.32, 0.03], [0.1, -0.2, 0.04]]),
-  }, 0.045);
-  t = tint(t, half(0, 0.25, -0.97, -1.16), steel);
-  b.armor("toe", sym(t), { mat: lead, name: "flukes" });
+  const tread = (k: number, z0 = 0): V2[] => [[-0.66 * k, 0.8 - z0], [0.66 * k, 0.8 - z0], [0.86 * k, 0.42], [0.88 * k, -0.5], [0.66 * k, -1.18 + z0], [0.4 * k, -1.4 + z0], [-0.4 * k, -1.4 + z0], [-0.66 * k, -1.18 + z0], [-0.88 * k, -0.5], [-0.86 * k, 0.42]];
+  b.armor("ankle", add(
+    paint(extrude(poly(tread(1).map(([x, z]): Dot => [x, z, 0.05])), "y", -1.06, -0.94, 0.03), lead), paint(both(add(...[0.44, 0.08, -0.28, -0.64].map((z) => extrude(poly([[0.09, z], [0.72, z - 0.13], [0.72, z + 0.07], [0.09, z + 0.2]]), "y", -1.12, -1.04)), extrude(poly([[0.09, -1.24], [0.36, -1.24], [0.56, -1.06], [0.09, -0.94]]), "y", -1.12, -1.04))), steel), paint(extrude(poly(tread(0.95, 0.04).map(([x, z]): Dot => [x, z, 0.05])), "y", -0.94, -0.84, 0.01), sole2),
+  ), { mat: lead, h: 0.022, name: "lead sole" });
+  b.armor("ankle", add(both(LAST.skin({ u: run(0, 1, 10), v: run(0, 1, 6), t: 0.08, ink: () => hide, back: dark })), ...[1, -1].map((s) => paint(extrude(poly([[0.72, -0.86], [0.72, -0.62], [0.2, -0.5], [-0.7, -0.5], [-1.1, -0.62], [-1.1, -0.86]]), "x", s > 0 ? 0.66 : -0.8, s > 0 ? 0.8 : -0.66, 0.02), main))), { mat: hide, name: "upper" });
+  b.frame("ankle", add(
+    ...[0.3, 0.62].map((u) => both(moulding(onto(LAST, (s) => [u, mix(-0.001, 0.9, s)], 0), [[-0.1, -0.02], [0.1, -0.02], [0.09, 0.05], [-0.09, 0.05]], run(0, 1, 9).map((q) => q[0]), hide))),
+    ...[0.3, 0.62].map((u) => lie(turn(buckle(0.105), 0, 0, 0), LAST.spot(u, 0.5, 0.045))), ...spread(-1.0, 0.6, 5).flatMap((z) => [1, -1].map((s) => fine(aim(hexNut(0.05), [s, 0, 0], [s * 0.8, -0.72, z]), 0))),
+    paint(extrude(poly([[-0.46, -1.12], [-0.52, -1.44, 0.1], [0.52, -1.44, 0.1], [0.46, -1.12]]), "y", -0.96, -0.46, 0.03), trim), ...[-0.24, 0.24].map((x) => aim(hexNut(0.06), [0, 0, -1], [x, -0.7, -1.44])),
+  ), { mat: hide, h: 0.02, name: "boot buckles" });
+  const fluke = (s: number): Solid => {
+    const rib = (z: number, x0: number, x1: number, h: number, lift: number): Slice => ({ at: z, p: [[mix(x0, x1, 0.5), lift + h, 1], [x1, lift + h * 0.16, 1], [x1 - 0.03, lift, 1], [x0 + 0.03, lift, 1], [x0, lift + h * 0.16, 1]] });
+    const f = loft("z", [rib(0.06, 0.14, 0.86, 0.56, -0.38), rib(0.34, 0.12, 0.92, 0.58, -0.38), rib(0.85, 0.24, 0.82, 0.36, -0.38), rib(1.5, 0.5, 0.58, 0.06, -0.38)], { c: 0.0, linear: true });
+    return s > 0 ? f : flip(f);
+  };
+  const cutZ = (s: Solid, coat: number, near: boolean): Solid => paint(meet(s, near ? half(0, 0, 1, 0.98) : half(0, 0, -1, -0.98)), coat);
+  b.armor("toe", add(...[1, -1].flatMap((s) => [cutZ(fluke(s), lead, true), cutZ(fluke(s), steel, false)])), { mat: lead, name: "flukes" });
   b.frame("toe", add(
-    paint(cyl(0.29, -0.52, 0.52, "x", 0.05), steel),
-    paint(views({ top: poly([[-0.8, -0.1], [0.8, -0.1], [0.8, 0.2, 0.1], [-0.8, 0.2, 0.1]]), side: poly([[-0.12, -0.3], [0.2, -0.36], [0.2, 0.2, 0.06], [-0.12, 0.22, 0.1]]) }, 0.03), gun),
-    paint(sym(cyl(0.17, 0.72, 0.92, "x", 0.03)), trim),
+    turnX(turned([[0, -0.62], [0.27, -0.62, 0.03], [0.27, 0.62, 0.03], [0, 0.62]], steel)), ...[1, -1].map((s) => move(turnX(turned([[0.0, 0], [0.19, 0, 0.02], [0.19, 0.16, 0.02], [0.1, 0.2, 0.02], [0, 0.2]], trim)), s * 0.78 - (s < 0 ? 0.2 : 0), 0, 0)),
+    paint(extrude(poly([[-0.14, -0.3], [0.62, -0.34], [0.62, -0.2, 0.05], [0.24, 0.3, 0.08], [-0.14, 0.3, 0.08]]), "x", -0.12, 0.12, 0.03), accent),
   ), { h: 0.022, name: "crown pin" });
 }
 
-const spring = (r: number, wire: number, from: number, to: number, turns: number): Solid => tube(Array.from({ length: turns * 14 + 1 }, (_, i): V3 => {
-  const a = (i / 14) * Math.PI * 2;
-  return [Math.cos(a) * r, Math.sin(a) * r, from + ((to - from) * i) / (turns * 14)];
+const coilOf = (r: number, wire: number, from: number, to: number, turns: number, per: number): Solid => tube(Array.from({ length: turns * per + 1 }, (_, i): V3 => {
+  const a = (i / per) * TAU;
+  return [Math.cos(a) * r, Math.sin(a) * r, from + ((to - from) * i) / (turns * per)];
 }), wire);
+const spring = (r: number, wire: number, from: number, to: number, turns: number): Solid => apart(coilOf(r, wire, from, to, turns, 14), coilOf(r, wire, from, to, turns, 7), coilOf(r, wire, from, to, turns, 5));
 
 function cannon(b: Blueprint): void {
   const held = (s: Solid): Solid => turn(move(s, 0, 0.55, 0), Math.PI / 2, 0, 0);

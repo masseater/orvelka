@@ -117,3 +117,21 @@ export const wrapped = (r: Along, y0: number, y1: number, o: { cols: number; row
     ink: (u, v) => ink(Math.floor(u * cols), Math.floor(v * rows)),
   });
 };
+export const reach = (path: (s: number) => V3): number => {
+  let l = 0;
+  for (let i = 0; i < 64; i++) l += Math.hypot(...less(path((i + 1) / 64), path(i / 64)));
+  return l;
+};
+export const laid = (path: (s: number) => V3, turns: number, r: number, o: { tracer?: number; per?: number; coat?: number; mark?: number; up?: V3; fleck?: boolean; mid?: number } = {}): Solid => {
+  const { tracer = -1, per = 64, coat = cord, mark = coat, up = [0, 1, 0], fleck = false, mid = per * 0.62 } = o, k = Math.round((reach(path) / (r * 7.2)) * 3) / 3 || 1;
+  const make = (dense: number, round: 3 | 6 | 9): Solid => patch((u, v) => {
+    const e = 0.002, p = path(v), d = unit(less(path(v + e), path(v - e))), side = unit(cross(up, d)), top = cross(d, side);
+    const w = u * 3, i = w - Math.floor(w), a = u * TAU + v * TAU * k, q = r * (0.86 + 0.17 * Math.sin(Math.PI * i) ** 0.7), c = Math.cos(a) * q, s = Math.sin(a) * q;
+    return [p[0] + side[0] * c + top[0] * s, p[1] + side[1] * c + top[1] * s, p[2] + side[2] * c + top[2] * s];
+  }, { u: run(0, 1, round), v: run(0, 1, Math.ceil(dense * turns)), ring: true, ink: (u) => (Math.floor(u * 3) === tracer && (!fleck || Math.floor(u * round) % (round / 3) === (round > 6 ? 1 : 0)) ? mark : coat) });
+  const plain = patch((u, v) => {
+    const e = 0.002, p = path(v), d = unit(less(path(v + e), path(v - e))), side = unit(cross(up, d)), top = cross(d, side), a = u * TAU, c = Math.cos(a) * r * 0.96, s = Math.sin(a) * r * 0.96;
+    return [p[0] + side[0] * c + top[0] * s, p[1] + side[1] * c + top[1] * s, p[2] + side[2] * c + top[2] * s];
+  }, { u: run(0, 1, 5), v: run(0, 1, Math.max(3, Math.ceil(per * 0.25 * turns))), ring: true, ink: () => coat });
+  return apart(make(per, 9), make(mid, 6), plain);
+};
