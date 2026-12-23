@@ -1,6 +1,6 @@
 import { MeshoptDecoder } from "meshoptimizer/decoder";
 import { BufferAttribute, BufferGeometry, Color } from "three/webgpu";
-import type { BoneDef, MechModel, Nozzle, Paint, PartInfo } from "./build.ts";
+import type { BoneDef, Craft, MechModel, Nozzle, Paint, PartInfo } from "./build.ts";
 import { type Sheet, layout } from "./sheet.ts";
 
 type V3 = [number, number, number];
@@ -33,6 +33,7 @@ export interface Head {
   step: V3;
   levels: Lump[];
   solid: Lump | null;
+  craft?: Craft;
 }
 
 export const STRIDE = 16;
@@ -129,7 +130,7 @@ export async function unpack(file: Uint8Array): Promise<MechModel> {
   const { head, body } = await open(file);
   const sheet = layout(head.stickers);
   const levels = head.levels.map((l) => geometryOf(head, body, l, sheet));
-  return { id: head.id, geometry: levels[0]!, levels, solid: solidOf(head, body), bones: head.bones, nozzles: head.nozzles, muzzles: head.muzzles, parts: head.parts, sheet: head.stickers.length ? sheet : null, props: {}, height: head.height };
+  return { id: head.id, geometry: levels[0]!, levels, solid: solidOf(head, body), bones: head.bones, nozzles: head.nozzles, muzzles: head.muzzles, parts: head.parts, sheet: head.stickers.length ? sheet : null, props: {}, height: head.height, ...(head.craft ? { craft: head.craft } : {}) };
 }
 
 export interface Loose {

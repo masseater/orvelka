@@ -29,6 +29,17 @@ export interface Nozzle {
   dir: V3;
   r: number;
   group: "back" | "leg" | "side" | "sail";
+  craft?: true;
+}
+
+export interface Fold {
+  turn?: [number, number, number, number];
+  at?: [number, number, number];
+  when?: [number, number];
+}
+
+export interface Craft {
+  pose: Record<string, Fold>;
 }
 
 export interface PartInfo {
@@ -51,6 +62,7 @@ export interface MechModel {
   sheet: Sheet | null;
   props: Record<string, BufferGeometry>;
   height: number;
+  craft?: Craft;
 }
 
 export interface AddOptions {

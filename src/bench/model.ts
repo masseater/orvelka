@@ -1,4 +1,5 @@
 import { ACESFilmicToneMapping, Color, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from "three/webgpu";
+import { fold } from "../mech/craft.ts";
 import { load, mechOf, refine } from "../mech/index.ts";
 import { munition, stock } from "../mech/munition.ts";
 import { MACHINES } from "../tuning.ts";
@@ -48,6 +49,7 @@ export async function model(q: URLSearchParams): Promise<void> {
   const dist = Number(q.get("d") ?? 60);
   const at = (q.get("at") ?? "0,9,0").split(",").map(Number);
   const el = (Number(q.get("el") ?? 6) * Math.PI) / 180;
+  const folds = (q.get("fold") ?? "0").split(",").map(Number);
   const stands: Group[] = [];
   const item = q.get("item");
   if (item) {
@@ -79,6 +81,7 @@ export async function model(q: URLSearchParams): Promise<void> {
       for (let k = 0; k < 90; k++) act.tick(w, f);
       act.apply(1);
     }
+    fold(model, folds[i % folds.length]!, r.bones);
     const pose = JSON.parse(q.get("pose") ?? "{}") as Record<string, [number, number, number]>;
     for (const [k, v] of Object.entries(pose)) r.bones[k]?.rotation.set(...v);
     for (const k of (q.get("hide") ?? "").split(",")) r.bones[k]?.scale.setScalar(0.0001);

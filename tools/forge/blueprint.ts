@@ -1,4 +1,5 @@
-import type { BoneDef, Nozzle, Paint } from "../../src/mech/build.ts";
+import { Euler, Quaternion } from "three/webgpu";
+import type { BoneDef, Craft, Fold, Nozzle, Paint } from "../../src/mech/build.ts";
 import { aspect } from "../../src/mech/sheet.ts";
 import { type Solid, type V3, compile, frameOf, label, paint, within } from "./sdf.ts";
 
@@ -80,6 +81,7 @@ export class Blueprint {
   decals: Decal[] = [];
   loose: Record<string, Record<number, Paint>> | null = null;
   ease: [number, number] = [1, 1];
+  craft: Craft | null = null;
 
   constructor(id: string, height: number, palette: Record<number, Paint>, rival: Record<number, Paint> = palette) {
     this.id = id;
@@ -132,11 +134,26 @@ export class Blueprint {
     this.put(bone, s, false, o);
   }
 
-  nozzle(bone: string, at: V3, dir: V3, r: number, group: Nozzle["group"]): void {
+  nozzle(bone: string, at: V3, dir: V3, r: number, group: Nozzle["group"], craft = false): void {
+    const more = craft ? { craft } as const : {};
     if (!this.has(bone) && this.has(`${bone}L`)) {
-      this.nozzles.push({ bone: `${bone}L`, at, dir, r, group });
-      this.nozzles.push({ bone: `${bone}R`, at: [-at[0], at[1], at[2]], dir: [-dir[0], dir[1], dir[2]], r, group });
-    } else this.nozzles.push({ bone, at, dir, r, group });
+      this.nozzles.push({ bone: `${bone}L`, at, dir, r, group, ...more });
+      this.nozzles.push({ bone: `${bone}R`, at: [-at[0], at[1], at[2]], dir: [-dir[0], dir[1], dir[2]], r, group, ...more });
+    } else this.nozzles.push({ bone, at, dir, r, group, ...more });
+  }
+
+  fold(bone: string, turn: V3, at: V3 = [0, 0, 0], when?: [number, number]): void {
+    const q = new Quaternion().setFromEuler(new Euler(...turn.map((d) => (d * Math.PI) / 180) as [number, number, number]));
+    const put = (name: string, s: number): void => {
+      if (!this.has(name)) throw new Error(`bone ${name}`);
+      const to: Fold = { turn: [q.x, q.y * s, q.z * s, q.w].map((v) => Math.round(v * 1e6) / 1e6) as [number, number, number, number], at: [at[0] * s, at[1], at[2]], ...(when ? { when } : {}) };
+      (this.craft ??= { pose: {} }).pose[name] = to;
+    };
+    if (this.has(bone)) put(bone, 1);
+    else {
+      put(`${bone}L`, 1);
+      put(`${bone}R`, -1);
+    }
   }
 
   rest(name: string): V3 {
