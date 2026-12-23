@@ -62,7 +62,8 @@ export async function open(browser, { url = URL, query = "?manual&short&seed=11"
 }
 
 export async function runAll(scenes, only, width, report) {
-  const queue = Object.keys(scenes).filter((n) => !only || only.includes(n));
+  const [part, parts] = (process.env.SHARD || "1/1").split("/").map(Number);
+  const queue = Object.keys(scenes).filter((n) => !only || only.includes(n)).filter((_, i) => i % parts === part - 1);
   const done = [];
   const run = async (name) => {
     const t0 = Date.now();

@@ -1,0 +1,63 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: check-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - &clone
+        run: |
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - &node
+        run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+      - &install
+        run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
+      - run: node_modules/.bin/tsc --noEmit
+      - run: node_modules/.bin/oxlint --deny-warnings src tools tests
+      - run: node_modules/.bin/vitest run
+
+  play:
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [e2e 1/4, e2e 2/4, e2e 3/4, e2e 4/4, menus 1/3, menus 2/3, menus 3/3, soak]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *clone
+      - *node
+      - *install
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
+          node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --with-deps --only-shell chromium
+          echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
+      - run: node_modules/.bin/vite build
+      - run: |
+          node_modules/.bin/vite preview --port 5230 --strictPort &
+          until curl -sf -o /dev/null "$URL"; do sleep 0.3; done
+          read -r tool SHARD <<< "$RUN"
+          export SHARD
+          case $tool in
+            e2e) node tools/e2e.mjs "$RUNNER_TEMP/e2e" ;;
+            menus) node tools/menus.mjs ;;
+            soak) node tools/soak.mjs 60 ;;
+          esac
+        env:
+          RUN: ${{ matrix.run }}
+          URL: http://localhost:5230/
