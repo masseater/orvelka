@@ -48,7 +48,7 @@ describe("ランダムの枠", () => {
       last = rest;
       lots.spend();
     }
-    for (const m of ROSTER) expect(Math.abs(count.get(m)! / 300 - 1)).toBeLessThan(0.15);
+    for (const m of ROSTER) expect(Math.abs((count.get(m)! * ROSTER.length) / 3600 - 1)).toBeLessThan(0.15);
   });
 
   it("決めた枠はそのまま使い、ランダムの枠はそれと重ねない。試合を組むまで変わらない", () => {

@@ -1,13 +1,14 @@
 import { BlendMode, type Camera, MaterialBlending, NearestFilter, type Node, RenderPipeline, type Scene, type TextureNode, UnsignedByteType, type WebGPURenderer } from "three/webgpu";
-import { clamp, convertToTexture, dot, float, luminance, min, mix, mrt, output, pass, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4 } from "three/tsl";
+import { clamp, convertToTexture, dot, float, luminance, max, min, mix, mrt, output, pass, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4 } from "three/tsl";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { renderOutput } from "three/tsl";
-import { type Marks, plainNormal } from "./contour.ts";
+import { type Marks, isMachine, plainNormal } from "./contour.ts";
 import type { F1, F3 } from "./node.ts";
 
 const GLARE = 6;
+const GLINT = 2.5;
 const BRIGHT = 1.9;
 
 export type Quality = "low" | "mid" | "high";
@@ -48,7 +49,11 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
     const shade = gtao.getTextureNode().r;
     lit = lit.mul(mix(vec3(0.34, 0.29, 0.36), vec3(1, 1, 1), shade)) as unknown as Node<"vec3">;
   }
-  const glow = bloom(vec4(min(color.rgb, GLARE), 1) as unknown as Node<"vec4">, 0.42, 0.55, BRIGHT);
+  const glare = min(color.rgb, GLARE);
+  const peak = max(glare.r, max(glare.g, glare.b)).toVar();
+  const vivid = smoothstep(0.3, 0.65, peak.sub(min(glare.r, min(glare.g, glare.b))).div(max(peak, 0.01)));
+  const roof = marks ? mix(float(GLARE), mix(float(GLINT), float(GLARE), vivid), isMachine(scenePass.getTextureNode("normal").a as unknown as F1)) : float(GLARE);
+  const glow = bloom(vec4(glare.mul(min(1, roof.div(max(peak, 0.01)))), 1) as unknown as Node<"vec4">, 0.42, 0.55, BRIGHT);
   let c: Node<"vec3"> = lit.add(vec3(glow.rgb)) as unknown as Node<"vec3">;
   const toned = renderOutput(vec4(c, 1), renderer.toneMapping, renderer.outputColorSpace);
   c = toned.rgb as unknown as Node<"vec3">;

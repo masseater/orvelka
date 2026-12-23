@@ -11,6 +11,8 @@ const SNAP = 0.24;
 const Y = new Vector3(0, 1, 0);
 const LINES: readonly (readonly string[])[] = [["tailA", "tailB", "tailC"], ["hoistA", "hoistB", "hoistC"]];
 const HANG: Readonly<Record<string, readonly [number, number, number]>> = { tailC: [0, -3.4, -0.6], hoistC: [0, -1, 0] };
+const CREST = ["crestA", "crestB", "crestC", "crestD"] as const;
+const FAN = new Quaternion();
 const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
 interface Tail {
@@ -146,6 +148,18 @@ export class Dress {
         const s = SIDE[m];
         body.set(`stalk${m}`, fold + sz * 0.5 - sy * 0.3 + jolt * 0.3 + 0.05 * open * Math.sin(t * 1.3 + s), 0, sx * 0.4 + s * 0.05 * open * Math.sin(t * 0.8 + s * 2));
         body.set(`scope${m}`, -fold * 0.98 - sz * 0.3, open * 0.55 * Math.sin(t * 0.55 + s * 1.7) * Math.sin(t * 0.23 + s), 0);
+      }
+    }
+    if (bones["motorL"]) {
+      const lift = ease(clamp(p.heat * 1.6 - 0.35, 0, 1));
+      const tip = clamp(p.sailBack, -0.1, 1.25) * 0.7;
+      for (const m of BOTH) body.set(`motor${m}`, -1.02 * lift - tip * lift + sz * 0.3, 0, -SIDE[m] * clamp(p.sail * 0.75 + p.sailUp * 0.5, 0, 1.3) * 0.8 * lift, "ZYX");
+    }
+    if (bones["crestA"]) {
+      const open = clamp(0.06 + ease(clamp(p.sail - 0.2, 0, 1)) * 0.34 + (f.burstLeft > 0 ? 0.2 : 0) + sz * 0.16 + 0.02 * Math.sin(t * 3.1), 0, 0.8);
+      for (const n of CREST) {
+        const { turn } = body.rig.model.craft!.pose[n]!;
+        bones[n]!.quaternion.identity().slerp(FAN.fromArray(turn!), open);
       }
     }
     if (bones["bugle"]) {

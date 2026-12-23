@@ -15,6 +15,7 @@ const HEEL = 1.15;
 const THIGH = 1.36;
 const ROLL = 0.5;
 const CURL = 0.72;
+const FALL = 0.3;
 const REST = { elbow: 0.8, hand: 0.85, wrist: 1.3, crook: { L: -0.55, R: 0.75 } } as const;
 const TRUNK: ReadonlySet<string> = new Set(["chest", "pelvis", "rail", "pumpL", "pumpR"]);
 const X = new Vector3(1, 0, 0);
@@ -58,6 +59,7 @@ export class Body {
   readonly heel: number;
   readonly tip: number;
   private readonly curl: number;
+  private readonly loose: string[];
   readonly hub: number;
   readonly scale: number;
   readonly butt: number;
@@ -75,6 +77,7 @@ export class Body {
     const leg = (n: Side): LegReach => new LegReach(r[`hip${n}`]!, r[`knee${n}`]!, r[`ankle${n}`]!, style.knee ?? KNEE);
     this.legOf = { L: leg("L"), R: leg("R") };
     this.curl = style.curl ?? CURL;
+    this.loose = Object.keys(model.craft?.pose ?? {});
     this.sole = r["pelvis"]!.y + r["hipL"]!.y + r["kneeL"]!.y + r["ankleL"]!.y;
     this.ball = r["toeL"]!.z;
     this.heel = this.ball * 0.9;
@@ -133,15 +136,16 @@ export class Body {
   settle(): void {
     const { bones } = this.rig;
     for (const n in bones) bones[n]!.position.copy(this.rest[n]!);
-    for (const n of ["gun", "gunL"]) bones[n]?.quaternion.identity();
+    for (const n of ["gun", "gunL", ...this.loose]) bones[n]?.quaternion.identity();
   }
 
   torso(p: Pose, thud: number): void {
     const b = this.rig.bones;
     const lie = p.tumble >= 0 ? this.lie.bed : this.lie.face;
     const root = b["root"]!;
+    const prop = (this.style.prop ?? 0) * ease((p.tumble - 1.1) / 0.4) * clamp(p.sink, 0, 1);
     const q = root.quaternion.setFromAxisAngle(Y, p.spin);
-    q.multiply(new Quaternion().setFromAxisAngle(X, -p.tumble)).multiply(new Quaternion().setFromAxisAngle(Z, p.cart));
+    q.multiply(new Quaternion().setFromAxisAngle(X, prop - p.tumble)).multiply(new Quaternion().setFromAxisAngle(Z, p.cart));
     root.position.set(0, this.hub, 0).sub(new Vector3(0, this.hub, 0).applyQuaternion(q));
     root.position.y -= (this.hub - lie - 0.2) * clamp(p.sink, 0, 1.05);
     b["pelvis"]!.position.copy(this.rest["pelvis"]!).add(new Vector3(p.px, p.py + thud * 0.35, p.pz));
@@ -172,13 +176,14 @@ export class Body {
       root.position.y += Math.min(2.4, low);
       this.tread(p, stands, inv, floor, kick);
     }
+    const supine = ease((p.tumble - 0.7) / 0.7);
     for (const m of BOTH) {
       const side = SIDE[m];
       const thigh = new Vector3(0, -1, 0).applyQuaternion(b[`hip${m}`]!.quaternion);
       const flex = Math.atan2(thigh.z, Math.max(0.05, -thigh.y));
       const spread = Math.atan2(thigh.x * side, Math.max(0.2, Math.hypot(thigh.y, thigh.z)));
       this.set(`cuff${m}`, b[`knee${m}`]!.rotation.x * 0.5, 0, 0);
-      this.set(`skirtF${m}`, clamp(-flex * 1.12 - 0.14, -2, 0) - p.skirt * 0.12, 0, side * spread * 0.9);
+      this.set(`skirtF${m}`, mix(clamp(-flex * 1.12 - 0.14, -2, 0) - p.skirt * 0.12, FALL - flex, supine), 0, side * spread * 0.9);
       const slide = clamp(flex - 0.7, 0, 0.9) * this.slack;
       b[`skirtF${m}`]!.position.y += slide;
       b[`skirtF${m}`]!.position.z += slide * 0.5;

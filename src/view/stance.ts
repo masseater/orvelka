@@ -32,6 +32,7 @@ export interface Ctx {
   blow: Blow;
   from: Entry;
   load: number | null;
+  bound: number;
 }
 export interface Plan {
   foot: Footing;
@@ -132,8 +133,25 @@ const push = (p: Pose, c: Ctx): Plan => {
   return { foot: c.from.grounded && c.sf < 4 ? "plant" : "free", stiff: c.sf < 9 ? 34 : 16, arms: c.sf < 9 ? 24 : 13, pace: 8, slack: 9, look: 1, limp: 0 };
 };
 
+const PRESS: Part = { py: -2.4, pitch: 0.24, waistX: 0.26, chestX: 0.3, headX: -0.56, ...legs([1.15, 1.85, 0.3, 0.16], [0.75, 1.7, 0.45, 0.18]) };
+const SPRING: Part = { py: 0.3, pitch: 0.1, waistX: -0.06, chestX: -0.14, headX: -0.1, ...legs([0.05, 0.12, 1.0, 0.12], [-0.2, 0.18, 1.05, 0.12]) };
+
+const skip = (p: Pose, c: Ctx): Plan => {
+  const s = c.s.poses;
+  const n = c.bound;
+  const lie = ease((n - 2) / 6);
+  play(p, [[0, PRESS], [1, PRESS], [4.6, SPRING], [10, { ...s.rise, pitch: 0.2 }], [22, s.float]], n);
+  tilt(p, c, lie);
+  lean(p, c, lie);
+  const flap = Math.sin(clamp(n / 11, 0, 1) * Math.PI);
+  add(p, { sail: 0.45 * flap, sailUp: 0.5 * flap - 0.6 * (1 - ease(n / 3)), rz: 0.3 * flap, lz: 0.34 * flap }, 1);
+  p.heat = n < 12 ? 1 : 0.4;
+  return { foot: "free", stiff: n < 7 ? 46 : 18, arms: n < 7 ? 26 : 13, pace: 8, slack: 9, look: 1, limp: 0 };
+};
+
 const sink = (p: Pose, c: Ctx): Plan => {
   const s = c.s.poses;
+  if (c.bound < 22 && c.f.vy > -0.4) return skip(p, c);
   const near = clamp(1 - (c.drop - 1.5) / 20, 0, 1) * clamp(-c.f.vy / 1.1, 0, 1);
   const fast = clamp(-c.f.vy / 1.5, 0, 1);
   put(p, s.float);

@@ -32,6 +32,7 @@ export async function reel(q: URLSearchParams): Promise<void> {
     f.x += cx;
     f.z += cz;
     f.ex = num("ex", 0);
+    f.hp = Number((q.get("hp") ?? "").split(",")[f.slot] || f.hp);
   }
   await Promise.all([loadTypeface(), stock(), plumes(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);

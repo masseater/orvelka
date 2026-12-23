@@ -2,12 +2,13 @@ import { type Bone, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { fold } from "../mech/craft.ts";
 import { wrap } from "../sim/math.ts";
 import { groundAt, surfaceAt } from "../sim/stage.ts";
-import { ST, type Fighter, type SimEvent, type World, aimedAt, alive, meleeOf } from "../sim/state.ts";
+import { ST, type Fighter, type SimEvent, type World, aimedAt, alive, meleeOf, spec } from "../sim/state.ts";
 import { type ActionDef, SYSTEM } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import { type Base, Body, type Kick } from "./body.ts";
 import { Clearance } from "./clearance.ts";
 import { type Deed, type Grip, type Hands, type Meet, carryHold, perform } from "./deed.ts";
+import { Drape } from "./drape.ts";
 import { Dress } from "./dress.ts";
 import { Feet, type FootMark, type Footing, type Rest } from "./foot.ts";
 import { Tow, hauled } from "./haul.ts";
@@ -86,8 +87,11 @@ const STRETCHED = 0.92;
 const SWOOP = 6;
 const UP = new Vector3(0, 1, 0);
 const FLAT = new Vector3(1, 0, 1);
+const FALLEN = 0.5;
 const NUDGE = 0.2;
 const TURRET = 0.36;
+const SLUNG = new Quaternion().setFromAxisAngle(UP, -Math.PI / 2).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2));
+const NIL = 0.0001;
 const DETOUR: Record<Side, Vector3> = { R: new Vector3(-0.6, 0.35, 0.7), L: new Vector3(0.6, 0.35, 0.7) };
 
 export const fired = (e: SimEvent, f: Fighter): boolean => e.t === "shoot" && e.a === f.slot && e.v === 0 && Math.hypot(e.x - f.x, e.y - f.y - 8, e.z - f.z) < REACH;
@@ -116,6 +120,7 @@ export class Motion {
   private readonly list: Bone[];
   private readonly dress: Dress;
   private readonly clear: Clearance;
+  private readonly drape: Drape;
   private readonly left: () => number;
   private readonly feet: Feet;
   readonly tow = new Tow();
@@ -153,6 +158,8 @@ export class Motion {
   private head = { x: 0, y: 0, k: 0, vx: 0, vy: 0 };
   private free: Record<Side, number> = { L: 1, R: 1 };
   private stow = 0;
+  private clutch = 0;
+  private bound = 99;
   private key = "";
   private st = -1;
   private sf = 0;
@@ -179,6 +186,7 @@ export class Motion {
     this.dress = new Dress(this.body, seed);
     this.feet = new Feet(this.body.legOf.L.far * 0.93, this.style.stride);
     this.clear = new Clearance(rig.model, rig.bones);
+    this.drape = new Drape(rig.model, rig.bones);
     this.left = this.clear.gauge([["elbowL", "chest"], ["elbowL", "head"], ["elbowL", "pelvis"], ["elbowL", "hipL"], ["elbowL", "skirtFL"], ["elbowL", "skirtFR"], ["shoulderL", "chest"], ["elbowL", "elbowR"]]);
     const { blade, gunL } = rig.model.muzzles;
     this.staff = this.body.butt < -4;
@@ -273,6 +281,8 @@ export class Motion {
     const speed = Math.hypot(f.vx, f.vz);
     if (!still) this.bank(f, speed);
     this.embark(f, wrap(this.yaw - before), speed, still);
+    if (spec(f).skip && w.events.some((e) => e.t === "skip" && e.a === f.slot)) this.bound = 0;
+    else if (!still) this.bound++;
     const hurting = f.st === ST.stagger || f.st === ST.stun || f.st === ST.knock || f.st === ST.recoil || f.st === ST.guardHit;
     if (still) this.caught = { af: f.af, key: `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}`, by: Math.min(0.55, this.halted * 0.09) };
     const creep = this.caught.af === f.af && this.caught.key === `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}` ? this.caught.by : 0;
@@ -280,7 +290,7 @@ export class Motion {
     if (enters) this.enter(f, still);
     const ctx: Ctx = {
       f, s, t: this.dress.t, sf: hurting ? Math.max(f.sf, Math.min(3, this.halted * 0.75)) : f.sf + creep, ahead, side, speed, walk: WALK,
-      veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry, load: load ? tow.tip : null,
+      veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry, load: load ? tow.tip : null, bound: this.bound,
     };
     const target = w.fighters.find((o) => o.slot === aimedAt(f));
     const sight = this.sight(w, f, target && alive(target) ? target : undefined);
@@ -493,7 +503,7 @@ export class Motion {
       this.shove[c] = 0;
       this.aimed[c] = goal[c];
     }
-    this.prior = old;
+    this.prior = o.jumped ? { ...n } : old;
   }
 
   private yielding(frozen: boolean): number {
@@ -634,7 +644,7 @@ export class Motion {
       if (pair) body.point(o, pair.bone, pair.at, touch.goal.clone().add(new Vector3(SIDE[o] * 1.6, 0, 0)), touch.k);
     }
     for (const m of BOTH) body.level(m, aim[m], (this.jab.side === m ? aim.y + wrap(this.jab.yaw - aim.y) * this.jab.k : aim.y) + SIDE[m] * aim.fan, aim.p + this.knock[m] * (this.style.twin ? 0.4 : 0.6));
-    if (this.lay && !(this.style.dome && p.tumble > 0)) body.sprawl(floor, ease(this.lay), { R: !!b["blade"] && (!b["gun"] || p.blade > 0.5), L: !!b["pole"] });
+    if (this.lay && !(this.style.dome && p.tumble > 0)) body.sprawl(floor, ease(this.lay), { R: !!b["blade"] && (!this.style.swap || p.blade > 0.5), L: !!b["pole"] });
     dress.wear(p, f, jolt, aim);
     this.lead?.guns(this.knock);
     this.lead?.hang(this.now, floor, still, jumped);
@@ -669,19 +679,25 @@ export class Motion {
     if (!this.folded) dress.trail(this.now, flow);
     if (this.style.swap) this.stow = clamp(this.stow + (this.p.blade > 0.5 ? 0.22 : -0.22), 0, 1);
     this.sheathe();
+    this.unship(true);
     const root = b["root"]!;
     if (this.folded < 1) {
-      const gun = this.stow > 0.3 ? b["gun"] : undefined;
-      gun?.scale.setScalar(0.0001);
-      this.clear.solve(root, root.parent!.getWorldPosition(new Vector3()).y + Math.max(-40, floor) - sunk, this.firm);
-      gun?.scale.setScalar(1);
+      const away = this.stow > 0.3 ? b["gun"] : b["keel"] && b["blade"];
+      const size = away?.scale.x ?? 1;
+      away?.scale.setScalar(NIL);
+      const ground = root.parent!.getWorldPosition(new Vector3()).y + Math.max(-40, floor);
+      this.clear.solve(root, ground - sunk, this.firm);
+      if (Math.abs(p.tumble) > FALLEN) this.drape.lay(ground, new Vector3(0, -1, 0).transformDirection(root.matrixWorld).multiply(FLAT).normalize());
+      away?.scale.setScalar(size);
       this.clasp(true);
       this.sheathe();
+      this.unship();
       this.lead?.seat(floor);
     }
     if (this.folded) {
       fold(this.rig.model, this.folded, b);
       if (this.lead) this.deck();
+      this.unship();
       this.helm!.pose(root, this.folded, floor, jolt);
       dress.trail(this.now, flow);
     }
@@ -841,6 +857,42 @@ export class Motion {
     pos.lerp(round, ease(arc * 1.6));
     q.slerp(new Quaternion().setFromEuler(new Euler(0.1, Math.PI, 0.5)), k);
     hand.invert().multiply(chest).multiply(new Matrix4().compose(pos, q, one)).decompose(gun.position, gun.quaternion, new Vector3());
+  }
+
+  private unship(hold = false): void {
+    const { keel, blade, wristR } = this.rig.bones;
+    if (!keel || !blade || !wristR) return;
+    const { body } = this;
+    const home = body.rest["blade"]!;
+    if (hold) {
+      const busy = !!this.deed && !this.deed.armed;
+      this.clutch = clamp(this.clutch + (this.deed?.armed ? 0.34 : busy ? -0.34 : this.stow > 0 ? 0 : -0.17), 0, 1);
+    }
+    const k = ease(this.stow);
+    keel.scale.setScalar(k > 0.01 ? NIL : 1);
+    blade.scale.setScalar(k > 0.01 ? 1 : NIL);
+    blade.position.copy(home);
+    blade.quaternion.identity();
+    if (k > 0.99) return;
+    const pose = (m: Matrix4): [Vector3, Quaternion] => {
+      const [at, turn] = [new Vector3(), new Quaternion()];
+      m.decompose(at, turn, new Vector3());
+      return [at, turn];
+    };
+    const one = new Vector3(1, 1, 1);
+    const chest = chain(this.rig.bones["chest"]!, new Matrix4());
+    const inv = chest.clone().invert();
+    const [slot, way] = pose(chain(keel, new Matrix4()));
+    way.multiply(SLUNG);
+    const hand = chain(wristR, new Matrix4());
+    const [palm, turn] = pose(hand.clone().multiply(new Matrix4().makeTranslation(home)));
+    const arc = Math.sin(k * Math.PI);
+    const at = slot.lerp(palm, k).applyMatrix4(inv);
+    const round = body.around(at.clone().add(new Vector3(-1.4 * arc, 2.4 * arc, -0.4 * arc)), -1, 1.1, 0);
+    at.lerp(round, ease(arc * 1.4)).applyMatrix4(chest);
+    way.slerp(turn, k);
+    if (hold && this.clutch > 0.02) return body.wield("R", home, at, new Vector3(0, 0, 1).applyQuaternion(way), new Vector3(0, 1, 0).applyQuaternion(way), ease(this.clutch));
+    if (k > 0.01) hand.invert().multiply(new Matrix4().compose(at, way, one)).decompose(blade.position, blade.quaternion, new Vector3());
   }
 
   private capture(): void {

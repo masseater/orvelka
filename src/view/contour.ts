@@ -1,5 +1,5 @@
 import { Color, GreaterDepth, MeshBasicNodeMaterial, type Node, type PerspectiveCamera, type TextureNode, Vector3, Vector4 } from "three/webgpu";
-import { Fn, If, bool, clamp, float, int, ivec2, mix, mrt, normalView, packNormalToRGB, screenCoordinate, screenSize, screenUV, smoothstep, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, If, bool, clamp, float, int, ivec2, mix, mrt, normalView, packNormalToRGB, screenCoordinate, screenSize, screenUV, smoothstep, step, uniform, uniformArray, vec2, vec3, vec4 } from "three/tsl";
 import { type F1, type F3, type F4, f3 } from "./node.ts";
 
 type I1 = Node<"int">;
@@ -10,6 +10,7 @@ export const HIDDEN = 7;
 const share = (code: number): number => code / CODES;
 
 export const plainNormal = (): Node => vec4(packNormalToRGB(normalView), 1);
+export const isMachine = (alpha: F1): F1 => step(share(0.5), alpha).mul(step(alpha, share(HIDDEN - 0.5))) as unknown as F1;
 export const stamped = (code: F1): ReturnType<typeof mrt> => mrt({ normal: vec4(packNormalToRGB(normalView), code) });
 
 export interface Pen {

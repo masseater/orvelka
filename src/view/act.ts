@@ -1,4 +1,5 @@
 import type { Heft } from "./lead.ts";
+import type { Key } from "./keys.ts";
 import { type Leg, type Part, armL, armR, feet, legs } from "./pose.ts";
 
 export type Brace = "none" | "brace" | "wide" | "kneel" | "charge" | "leap" | "stand";
@@ -29,6 +30,8 @@ export interface Act {
   fan?: readonly [open: number, from: number, to: number];
   whirl?: readonly [turns: number, from: number, to: number];
   heft?: Heft;
+  cuff?: number;
+  score?: readonly Key[];
 }
 
 const lean = (x: number, y = 0, z = 0): Part => ({ waistX: x * 0.42, chestX: x * 0.58, waistY: y * 0.45, chestY: y * 0.55, chestZ: z });
@@ -53,6 +56,9 @@ const jab = (muzzle: string, side: "R" | "L", o: Partial<Act> = {}): Act => ({
   fire: { ...lean(-0.05), pitch: 0.04, headX: -0.08, pz: -0.3, ...(side === "R" ? armL([0.35, 0.9, -0.6]) : armR([0.8, 0.6, -0.6])), ...o.fire },
 });
 const MORTAR: Act = { ready: { ...lean(0.6), headX: -0.3, ...arms([-0.75, 0.35, -0.6], [-0.75, 0.35, -0.6]), pack: 1 }, kick: 2, legs: "kneel" };
+
+const SOW: Part = { ...lean(0.42, -0.95, 0.24), pitch: 0.12, headX: -0.32, headY: 0.4, py: -2.5, ...arms([0.75, 1.15, -0.55], [-0.95, 0.35, -1.0]), rg: 0.4, sail: 1.0, sailUp: 0.35 };
+const REAP: Part = { ...lean(0.5, 0.95, 0.12), pitch: 0.2, headX: -0.42, headY: -0.4, py: -3.1, ...arms([-1.05, 0.5, -0.12, 0.5], [0.6, 1.0, -0.6]), rg: -0.3, sail: 0.55, sailUp: 0.1 };
 
 export const ACTS: Record<string, Act> = {
   "halyard.main": { ready: { ...armL([0.1, 0.35, -0.95, 0.1]) }, aim: "R", lead: -0.2, kick: 1, legs: "none" },
@@ -310,6 +316,31 @@ export const ACTS: Record<string, Act> = {
   "ballast.cs": {
     ready: { ...lean(-0.4, -0.6), headX: 0.15, ...arms([-2.75, 0.35, -1.15], [-1.3, 0.2, -0.35]) },
     fire: { ...lean(0.6, 0.5), pitch: 0.16, headX: -0.4, ...arms([-1.0, 0.02, -0.12], [0.5, 0.7, -0.8]) }, legs: "brace", heft: { R: "plug" },
+  },
+  "skipjack.main": { ready: { ...lean(0.08), rx: 0.5, rz: 0.4, re: -0.7 }, aim: "L", lead: -0.5, cuff: 0.2, kick: 0.8, legs: "none" },
+  "skipjack.shot": jab("lamp", "L", { cuff: 0.2, kick: 1.5, ready: { ...lean(0.4), rx: 0.75, rz: 0.5, re: -0.7, sail: 0.9, sailUp: 0.4 }, fire: { ...lean(-0.12, 0.35), rx: 0.8, rz: 0.8, re: -0.4, sail: 0.35, sailBack: 0.4 } }),
+  "skipjack.sub": {
+    ready: { ...lean(0.3, -1.15, 0.3), pitch: 0.06, headX: -0.2, ...arms([0.85, 1.05, -0.7], [-1.15, 0.3, -0.7]), rg: 0.5, sail: 0.9, sailUp: 0.3 },
+    fire: { ...lean(0.52, 1.05, 0.2), pitch: 0.24, headX: -0.42, ...arms([-1.05, 0.42, -0.08, 0.42], [0.75, 0.9, -0.5]), rg: -0.3, sail: 0.4, sailUp: 0.1 }, legs: "charge",
+  },
+  "skipjack.spshot": {
+    ready: { ...lean(-0.22), headX: 0, ...arms([-1.35, 0.75, -1.0], [-1.35, 0.75, -1.0]), rg: -0.1, lg: 0.2, py: 0.3, sail: 1.15, sailUp: 0.8 },
+    fire: { ...lean(0.62), pitch: 0.1, headX: -0.4, ...arms([-0.2, 0.75, -0.12], [-0.2, 0.75, -0.12]), rg: -0.3, lg: 0, py: -2.6, sail: 0.25, sailUp: -0.1 }, legs: "wide",
+  },
+  "skipjack.spmelee": { ready: { ...lean(0.16), headX: -0.2, ...arms([0.1, 1.2, -0.3], [0.1, 1.1, -0.5]), sail: 1.05, sailUp: 0.5 }, legs: "leap", slip: 0.9, spin: 1 },
+  "skipjack.cs": {
+    ready: { ...lean(0.2), py: -1.6, rx: 0.55, rz: 0.4, re: -0.7, sail: 0.2 },
+    fire: { ...lean(-0.1), headX: -0.1, py: -0.6, rx: 0.4, rz: 0.55, re: -0.5, sail: 0.6, sailUp: 0.3 }, aim: "L", lead: -0.5, cuff: 0.2, kick: 0.4, legs: "none",
+  },
+  "skipjack.super": {
+    ready: SOW, legs: "charge",
+    score: [
+      [0, {}], [9, { ...lean(0.6), headX: 0.1, py: -3.4, ...arms([-0.5, 0.2, -1.7], [-0.5, 0.2, -1.7]), sail: 0.1 }], [18, { ...lean(-0.3), headX: -0.15, py: -0.6, ...arms([-0.2, 1.4, -0.3], [-0.2, 1.4, -0.3]), sail: 1.3, sailUp: 0.9 }], [25, SOW],
+      ...Array.from({ length: 8 }, (_, i): Key => [29 + i * 6, i % 2 ? SOW : REAP]),
+      [77, { ...lean(-0.4, -0.5, 0.1), pitch: -0.12, headX: -0.1, py: -1.2, ...arms([-2.5, 0.55, -0.9], [-2.3, 0.5, -0.9]), rg: 0.3, lg: 0.3, sail: 1.35, sailUp: 0.9 }],
+      [84, { ...lean(0.95, 0.3), pitch: 0.34, headX: -0.7, py: -4.2, ...arms([-1.0, 0.3, -0.1], [-0.95, 0.3, -0.1]), rg: -0.3, lg: -0.3, sail: 0.3 }],
+      [96, { ...lean(0.8, 0.2), pitch: 0.28, headX: -0.65, py: -3.8, ...arms([-0.8, 0.4, -0.2], [-0.75, 0.4, -0.2]), sail: 0.5 }], [111, {}],
+    ],
   },
   "ballast.super": {
     wind: { ...lean(0.05), headX: 0, ...arms([-0.1, 1.5, -0.12], [-0.1, 1.5, -0.12]) },

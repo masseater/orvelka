@@ -10,7 +10,7 @@ const stone = (o: Partial<ShotSpec> = {}): ShotSpec =>
 const tide = shot({ look: "pool", kind: "pool", dmg: 0, speed: 0, home: 0, radius: 16, life: 480, slow: 24 });
 
 export const skipjack: MachineSpec = {
-  id: "skipjack", draft: true, name: "SKIPJACK", kana: "スキップジャック", cost: 2500, role: "変則機動・水切り",
+  id: "skipjack", name: "SKIPJACK", kana: "スキップジャック", cost: 2500, role: "変則機動・水切り",
   creed: "水面は、落ちる場所ではなく跳ねる場所",
   character: {
     plan: "地面に触れても着地せずに跳ね続け、ブーストが切れてからも撃ち、斬る",

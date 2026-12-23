@@ -2,7 +2,7 @@ import { type Bone, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { type Stage, groundAt } from "../sim/stage.ts";
 import type { MechRig } from "./rig.ts";
 
-const CUTS = new Set(["pelvis", "chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR", "elbowL", "elbowR", "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "skirtB", "cannonL", "cannonR", "packL", "packR", "sailL", "sailR", "jibL", "jibR", "gun", "blade", "shield", "bow", "drum", "boom", "long", "short", "lens", "fan", "rack", "bugle", "piper", "shell", "tailA", "tailC", "pole", "flagR", "gunL", "rail", "pumpL", "pumpR", "bobA", "bobB", "bobC", "bobD"]);
+const CUTS = new Set(["pelvis", "chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR", "elbowL", "elbowR", "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "skirtB", "cannonL", "cannonR", "packL", "packR", "sailL", "sailR", "jibL", "jibR", "motorL", "motorR", "crestA", "keel", "gun", "blade", "shield", "bow", "drum", "boom", "long", "short", "lens", "fan", "rack", "bugle", "piper", "shell", "tailA", "tailC", "pole", "flagR", "gunL", "rail", "pumpL", "pumpR", "bobA", "bobB", "bobC", "bobD"]);
 export const FUSE = 9;
 const GONE = 112;
 const FADE = 22;

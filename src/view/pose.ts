@@ -57,6 +57,7 @@ export interface Style {
   curl?: number;
   heel?: number;
   dome?: boolean;
+  prop?: number;
   bounce?: number;
   grasp?: number;
   wield?: Wield;
@@ -353,20 +354,21 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   skipjack: {
-    stride: 13.4, gait: { bob: 1.4, sway: 0.4, twist: 1.1, arms: 0.9, high: 1.3 }, heavy: 1.16, hover: false, gunBody: false, aimWrist: 0, swap: true, bounce: 0.8, wield: { reach: 6, always: false },
+    stride: 13.4, gait: { bob: 1.4, sway: 0.4, twist: 1.1, arms: 0.9, high: 1.3 }, heavy: 1.16, hover: false, gunBody: false, aimWrist: 0, swap: true, bounce: 0.8, prop: 0.3, wield: { reach: 6, always: false },
     carry: { ...armR([0.18, 0.3, -0.75]), ...armL([-0.4, 0.26, -1.05]), gun: 1, rg: 0.7, lg: 0.8 },
     poses: scenes(DART, {
-      stand: { yaw: 0.42, waistX: 0.14, chestX: 0.2, chestY: -0.2, waistY: -0.08, headX: -0.3, py: -1.35, ...feet(0.8, -1.5, 0.75, 1.9, 0.75, 0.05, 0, 0.35), ...armR([0.3, 0.42, -0.95]), ...armL([-0.6, 0.22, -0.92]) },
-      walk: { pitch: 0.24, chestX: 0.14, waistX: 0.08, headX: -0.3, py: -0.95, ...armR([0.24, 0.34, -0.9]), ...armL([-0.35, 0.28, -1.05]) },
-      dash: { pitch: 1.4, ...armR([0.95, 0.3, -0.12]), ...armL([0.6, 0.34, -0.4]) },
-      cruise: { pitch: 1.16, ...armR([0.85, 0.34, -0.2]), ...armL([0.4, 0.36, -0.6]) },
-      push: { ...armR([0.5, 0.5, -0.3]), ...armL([0.2, 0.5, -0.5]) },
-      rise: { chestX: 0.02, ...legs([1.2, 1.85, 0.6, 0.1], [-0.05, 0.3, 1.0, 0.1]), ...armR([0.35, 0.75, -0.4]), ...armL([-0.35, 0.6, -0.8]) },
-      float: { ...legs([1.0, 1.6, 0.5, 0.14], [0.3, 1.3, 0.6, 0.16]), ...armR([-0.2, 1.05, -0.45]), ...armL([-0.45, 0.9, -0.7]) },
-      reach: { ...armR([-0.2, 1.2, -0.35]), ...armL([-0.4, 1.05, -0.6]) },
-      land: { py: -4.0, chestY: -0.3, ...feet(1.0, -1.8, 1.1, 2.0, 0.8, 0.1, 0, 0.6), ...armR([0.6, 0.85, -0.35]), ...armL([-0.6, 0.6, -0.6]) },
-      kneel: { py: -4.4, chestY: -0.26, ...feet(0.9, -2.6, 0.9, 2.3, 0.45, 0.15, 0, 1.1), ...armR([0.4, 0.7, -0.4]), ...armL([-0.7, 0.4, -0.3]) },
-      guard: { py: -1.9, waistY: 0.3, chestY: 0.42, headY: -0.6, ...feet(0.9, -1.8, 0.85, 1.8, 0.6, 0.1, 0, 0.3), ...armR([-1.3, 0.05, -1.45, 0.4]), ...armL([-0.5, 0.3, -1.6, -0.2]) },
+      stand: { yaw: 0.42, waistX: 0.14, chestX: 0.2, chestY: -0.2, waistY: -0.08, headX: -0.3, py: -1.35, ...feet(0.8, -1.5, 0.75, 1.9, 0.75, 0.05, 0, 0.35), ...armR([0.3, 0.42, -0.95]), ...armL([-0.6, 0.22, -0.92]), sail: 0.06 },
+      walk: { pitch: 0.24, chestX: 0.14, waistX: 0.08, headX: -0.3, py: -0.95, ...armR([0.24, 0.34, -0.9]), ...armL([-0.35, 0.28, -1.05]), sail: 0.1 },
+      dash: { pitch: 1.4, ...armR([0.95, 0.3, -0.12]), ...armL([0.6, 0.34, -0.4]), sail: 0.1, sailBack: 0.05 },
+      cruise: { pitch: 1.16, ...armR([0.85, 0.34, -0.2]), ...armL([0.4, 0.36, -0.6]), sail: 0.14, sailBack: 0.1 },
+      push: { ...armR([0.5, 0.5, -0.3]), ...armL([0.2, 0.5, -0.5]), sail: 0.8, sailUp: 0.3 },
+      rise: { chestX: 0.02, ...legs([1.2, 1.85, 0.6, 0.1], [-0.05, 0.3, 1.0, 0.1]), ...armR([0.35, 0.75, -0.4]), ...armL([-0.35, 0.6, -0.8]), sail: 0.7, sailUp: 0.1 },
+      float: { ...legs([1.0, 1.6, 0.5, 0.14], [0.3, 1.3, 0.6, 0.16]), ...armR([-0.2, 1.05, -0.45]), ...armL([-0.45, 0.9, -0.7]), sail: 0.7, sailUp: 0.3 },
+      reach: { ...armR([-0.2, 1.2, -0.35]), ...armL([-0.4, 1.05, -0.6]), sail: 0.85, sailUp: 0.45 },
+      brake: { sail: 0.55, sailUp: 0.2 },
+      land: { py: -4.0, chestY: -0.3, ...feet(1.0, -1.8, 1.1, 2.0, 0.8, 0.1, 0, 0.6), ...armR([0.6, 0.85, -0.35]), ...armL([-0.6, 0.6, -0.6]), sail: 0.35, sailUp: 0.1 },
+      kneel: { py: -4.4, chestY: -0.26, ...feet(0.9, -2.6, 0.9, 2.3, 0.45, 0.15, 0, 1.1), ...armR([0.4, 0.7, -0.4]), ...armL([-0.7, 0.4, -0.3]), sail: 0.45, sailUp: 0.1 },
+      guard: { py: -1.9, waistY: 0.3, chestY: 0.42, headY: -0.6, ...feet(0.9, -1.8, 0.85, 1.8, 0.6, 0.1, 0, 0.3), ...armR([-1.3, 0.05, -1.45, 0.4]), ...armL([-0.5, 0.3, -1.6, -0.2]), sail: 0.24 },
     }),
   },
   outrigger: {
