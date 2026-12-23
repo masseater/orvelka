@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { ST, bySlot } from "../src/sim/state.ts";
 import { lockState } from "../src/sim/shots.ts";
 import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, machineIndex, trunk, type ActionDef, type MoveCard } from "../src/tuning.ts";
-import { type Rig, opensAt, press, ready, rig } from "./drive.ts";
+import { type Rig, close, opensAt, press, ready, rig } from "./drive.ts";
 
 const card = (id: string): MoveCard => CARDS.get(id)!;
 const at = (r: Rig, slot: number) => bySlot(r.w, slot)!;
@@ -225,6 +225,53 @@ describe("受け止める技", () => {
     expect(red()).toBe(false);
     put(r, 2, { z: at(r, 0).z - SYSTEM.fog.clear * 0.8 });
     expect(red()).toBe(true);
+  });
+});
+
+describe("銃の長さ", () => {
+  const LINE = ["shot", "laser", "fin", "lob", "skim", "boomerang"];
+  const direct = (kinds: readonly string[]) => [...CARDS.values()].filter((c) => !c.fly && !close(c) && (c.def as ActionDef).spawns?.some((s) => !s.over && !s.place && kinds.includes(s.shot.kind))).map((c) => [`${MACHINES[c.machine]!.name} ${(c.def as ActionDef).label}`, c] as const);
+  const touching = 2 * SYSTEM.body.radius + 0.05;
+  test.each(direct([...LINE, "mine", "wall", "drone", "pool", "fog"]))("邪魔のない所では、%s は決めた銃口から出る", (_, c) => {
+    const r = rig([c.machine, null, 0, null], { dist: 200 });
+    const spawns = (c.def as ActionDef).spawns!;
+    let was = { ...at(r, 0) };
+    let seen = 0;
+    r.play([ready(at(r, 0), c)], 160, (w) => {
+      for (const e of w.events) {
+        const from = e.t === "shoot" && e.a === 0 ? spawns.filter((s) => e.s === `${(c.def as ActionDef).id}|${s.shot.look}`).flatMap((s) => [s.from, s.away ?? s.from]) : [];
+        if (!from.length) continue;
+        const far = Math.hypot(e.x - was.x, e.z - was.z);
+        expect(Math.min(...from.map((p) => Math.abs(Math.hypot(p[0], p[2]) - far)))).toBeLessThan(0.05);
+        seen++;
+      }
+      was = { ...at(r, 0) };
+    });
+    expect(seen).toBeGreaterThan(0);
+  });
+  test.each(direct([...LINE, "mine"]))("壁に体をつけても、%s は厚さ6m の壁の向こうへ出ない", (_, c) => {
+    const r = rig([c.machine, null, 0, null], { dist: 6 + touching });
+    r.w.stage = { ...r.w.stage, solids: [{ t: "box", tag: "block", x: 0, z: 0, hx: 200, hz: 3, y0: 0, y1: 400, yaw: 0 }] };
+    put(r, 2, { z: -28 });
+    let far = Infinity;
+    r.play([ready(at(r, 0), c)], 160, (w) => {
+      for (const s of w.shots) if (s.owner === 0 && !s.dead) far = Math.min(far, s.z);
+    });
+    expect(r.log.some((e) => e.t === "shoot")).toBe(true);
+    expect(far).toBeGreaterThan(-3);
+  });
+  test.each(direct(LINE))("体が触れている相手にも、%s は当たる", (_, c) => {
+    const r = rig([c.machine, null, 0, null], { dist: touching });
+    r.play([ready(at(r, 0), c)], 160);
+    expect(hurt(r, 2).length).toBeGreaterThan(0);
+  });
+  test.each(direct(["laser"]).flatMap(([name, c]) => [touching, 9, 12, 16].map((dist) => [name, dist, c] as const)))("%s は、%fm 先の頭上20m にいる相手にも当たる", (_, dist, c) => {
+    const r = rig([c.machine, null, 0, null], { dist });
+    const still = { ...at(r, 2), y: 20 };
+    const hold = (): void => void Object.assign(at(r, 2), { x: still.x, y: still.y, z: still.z, vx: 0, vy: 0, vz: 0 });
+    hold();
+    r.play([ready(at(r, 0), c)], 100, hold);
+    expect(hurt(r, 2).length).toBeGreaterThan(3);
   });
 });
 

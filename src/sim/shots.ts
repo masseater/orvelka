@@ -54,17 +54,40 @@ export function goalOf(w: World, f: Fighter): Goal {
 
 export const bearing = (a: { x: number; z: number }, b: { x: number; z: number }): number => atan2(b.x - a.x, b.z - a.z);
 
-export function muzzle(o: Pose, from: readonly [number, number, number]): [number, number, number] {
+type Point = [number, number, number];
+
+export function muzzle(o: Pose, from: Readonly<Point>): Point {
   const s = sin(o.yaw);
   const c = cos(o.yaw);
   return [o.x - c * from[0] + s * from[2], o.y + from[1], o.z + s * from[0] + c * from[2]];
 }
 
-const mouth = (f: Fighter, sp: Spawn): readonly [number, number, number] => (sp.away && f.mode === 1 ? sp.away : sp.from);
+const parted = (f: Fighter, sp: Spawn): boolean => sp.away !== undefined && f.mode === 1;
+const mouth = (f: Fighter, sp: Spawn): Readonly<Point> => (parted(f, sp) ? sp.away! : sp.from);
 
-function seat(w: World, f: Fighter, sp: Spawn, o: Pose, side: number, g: Goal): { at: [number, number, number]; yaw: number } {
+const along = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+function barrel(w: World, f: Fighter, o: Pose, from: Point): Point {
+  const up = from[1] < SYSTEM.body.stepUp ? SYSTEM.body.center : from[1];
+  const core: Point = [o.x, o.y + up, o.z];
+  const root = muzzle(o, [from[0], up, 0]);
+  const tip = muzzle(o, [from[0], up, from[2]]);
+  const wide = Math.abs(from[0]);
+  const wing = wide > SYSTEM.body.radius ? segmentHit(w.stage, ...core, ...root) : -1;
+  let t = segmentHit(w.stage, ...root, ...tip);
+  for (const v of w.fighters) {
+    if (v.team === f.team || !alive(v)) continue;
+    const near = segToPole(...root, ...tip, v.x, v.z, tip[1] - 1, tip[1] + 1);
+    const touch = Math.max(0, near.t - BODY / Math.max(0.001, Math.abs(from[2])));
+    if (near.d <= BODY + wide && (t < 0 || touch < t)) t = touch;
+  }
+  const at = wing >= 0 ? along(core, root, wing) : t < 0 ? tip : along(root, tip, t);
+  return [at[0], o.y + from[1], at[2]];
+}
+
+function seat(w: World, f: Fighter, sp: Spawn, o: Pose, side: number, g: Goal): { at: Point; yaw: number } {
   const [right, up, front] = mouth(f, sp);
-  const from: [number, number, number] = [right * side, up, front];
+  const from: Point = [right * side, up, front];
   if (sp.place === "ally") {
     const m = allyOf(w, f);
     const c = m && alive(m) ? m : f;
@@ -77,10 +100,17 @@ function seat(w: World, f: Fighter, sp: Spawn, o: Pose, side: number, g: Goal): 
     const reach = Math.min(from[2], far);
     return { at: muzzle({ x: o.x, y: o.y + ((g.y - o.y) * reach) / far, z: o.z, yaw }, [from[0], from[1], reach]), yaw };
   }
-  return { at: muzzle(o, from), yaw: o.yaw };
+  return { at: parted(f, sp) ? muzzle(o, from) : barrel(w, f, o, from), yaw: o.yaw };
 }
 
-function ahead(g: Goal, at: readonly [number, number, number], yaw: number, nose: number): Goal {
+const turns = (f: Fighter, sp: Spawn): boolean => sp.shot.kind === "laser" && !!f.act?.spawns?.every((q) => q === sp || q.shot.kind !== "laser");
+
+function sight(o: Pose, right: number, g: Goal): number {
+  const q = clamp(right / Math.max(0.001, len2(g.x - o.x, g.z - o.z)), -0.9, 0.9);
+  return bearing(o, g) + atan2(q, Math.sqrt(1 - q * q));
+}
+
+function ahead(g: Goal, at: Readonly<Point>, yaw: number, nose: number): Goal {
   const off = wrap(atan2(g.x - at[0], g.z - at[2]) - yaw);
   if (Math.abs(off) <= nose) return g;
   const far = len2(g.x - at[0], g.z - at[2]);
@@ -91,6 +121,7 @@ function ahead(g: Goal, at: readonly [number, number, number], yaw: number, nose
 export function fire(w: World, f: Fighter, sp: Spawn, source: string, rate: number, g: Goal, unit?: Pose): void {
   if (sp.over) return strike(w, f, sp, source, rate, g);
   const side = unit ? 1 : f.side;
+  if (!unit && g.live && !sp.nose && turns(f, sp)) f.yaw = sight(f, mouth(f, sp)[0] * side, g);
   const { at, yaw } = seat(w, f, sp, unit ?? f, side, g);
   const goal = sp.nose !== undefined && g.live ? ahead(g, at, yaw, sp.nose) : g;
   const shot = launch(w, f, sp.shot, at, yaw, (sp.yaw ?? 0) * side, sp.pitch ?? 0, source, rate, goal);
@@ -148,7 +179,7 @@ function arcRate(s: Shot, x: number, y: number, z: number): number {
   return Math.min(s.spec.home, (2 * v * Math.sqrt(Math.max(0, 1 - along * along)) * SYSTEM.shot.tighten) / far);
 }
 
-export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, number], yaw: number, yawOff: number, pitchOff: number, source: string, rate: number, g: Goal): Shot {
+export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, yaw: number, yawOff: number, pitchOff: number, source: string, rate: number, g: Goal): Shot {
   let dx = sin(yaw);
   let dy = 0;
   let dz = cos(yaw);
@@ -381,7 +412,8 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
     return;
   }
   const sp = o.act.spawns![s.spot]!;
-  [s.x, s.y, s.z] = muzzle(o, mouth(o, sp));
+  const from: Point = [...mouth(o, sp)];
+  [s.x, s.y, s.z] = parted(o, sp) ? muzzle(o, from) : barrel(w, o, o, from);
   const t = bySlot(w, s.target);
   if (t && s.track) {
     const m = markOf(lures, s, t);
@@ -393,7 +425,7 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
     s.vx = sin(a) * flat;
     s.vz = cos(a) * flat;
   }
-  if (o.act.spawns!.every((q) => q === sp || q.shot.kind !== "laser")) o.yaw = atan2(s.vx, s.vz);
+  if (turns(o, sp)) o.yaw = atan2(s.vx, s.vz);
   const long = Math.min(SYSTEM.shot.laser, s.length + s.after + s.spec.speed);
   const tick = s.age % (s.spec.every ?? 3) === 0;
   const near = ray(w, s, { x: s.x, y: s.y, z: s.z }, s.vy, long, tick);
@@ -615,11 +647,12 @@ export function stepShots(w: World): Hit[] {
       continue;
     }
     if (stopAt >= 0) {
+      if (d.kind === "boomerang" && s.age >= BOOMERANG.turn) continue;
+      s.x = s.px + s.vx * stopAt; s.y = s.py + s.vy * stopAt; s.z = s.pz + s.vz * stopAt;
       if (d.kind === "boomerang") {
-        if (s.age < BOOMERANG.turn) s.age = BOOMERANG.turn - 1;
+        s.age = BOOMERANG.turn - 1;
         continue;
       }
-      s.x = s.px + s.vx * stopAt; s.y = s.py + s.vy * stopAt; s.z = s.pz + s.vz * stopAt;
       if (d.kind === "skim" && !stop && s.vy < 0 && s.hits < (d.hops ?? 0) && s.y - groundAt(w.stage, s.x, s.z, s.y + 1) < 0.5) {
         s.hits++;
         s.y += 0.2;

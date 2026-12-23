@@ -65,7 +65,7 @@ export const skipjack: MachineSpec = {
   branches: [
     { from: STRINGS, press: "melee", lever: "fore", to: flurry("skipjack.rush", "跳ね魚", "跳ね回りながら竜骨で斬り続け、最後に突き飛ばす", 6, { dmg: 24, start: 6 }, { dmg: 98 }) },
     { from: STRINGS, press: "melee", lever: "back", to: launcher("skipjack.lift", "竿釣り", "竜骨を釣り竿のように振り上げて真上へ打ち上げる", { dmg: 66 }) },
-    { from: STRINGS, press: "melee", lever: "side", to: through("skipjack.pass", "舟抜け", 3.8, { dmg: 78, corr: 0.18, down: 0.8, start: 12, launch: [0.7, 1.2] }, { rush: 0 }) },
+    { from: STRINGS, press: "melee", lever: "side", to: through("skipjack.pass", "舟抜け", 3.8, { dmg: 78, corr: 0.18, down: 0.8, start: 12, launch: [0.7, 1.2] }, { help: "竜骨で斬りながら敵の脇を滑り抜ける。もう一人の敵から離れられる", rush: 0 }) },
     { from: STRINGS, press: "main", to: pointBlank("skipjack.shot", "灯の口", "灯を押し当てて撃つ。すぐ終わる強制ダウン", 9, [{ at: 9, from: LAMP, shot: muzzleShot({ look: "beam", dmg: 102, speed: 7 }) }]) },
   ],
   actions: {

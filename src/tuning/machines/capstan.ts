@@ -66,9 +66,9 @@ export const capstan: MachineSpec = {
         start: 15, total: 38, move: "free", face: "arc", arc: 85 * DEG, kick: 0.12,
         spawns: [{ at: 15, from: GUN, shot: slug() }],
       },
-      wound("capstan.main.one", "一巻き砲", "1回巻いたとき。太く速い一発。撃つと緩む", 16, 40, 0.3, { dmg: 108, down: 2.5, speed: 9, radius: 1.5 }),
-      wound("capstan.main.two", "二巻き砲", "2回巻いたとき。当たれば吹き飛ばす。撃つと緩む", 17, 43, 0.5, { dmg: 130, corr: 0.35, down: 3, hit: "knock", speed: 9.6, home: 0.38 * DEG, radius: 1.8 }),
-      wound("capstan.main.three", "三巻き砲", "3回巻いたとき。いちばん重い一発。反動で大きく下がり、撃つと緩む", 18, 47, 0.8, { dmg: 158, corr: 0.4, down: 4, hit: "knock", speed: 10.2, home: 0.36 * DEG, radius: 2.2 }),
+      wound("capstan.main.one", "一巻き砲", "一巻きのとき。太く速い一発。撃つと緩む", 16, 40, 0.3, { dmg: 108, down: 2.5, speed: 9, radius: 1.5 }),
+      wound("capstan.main.two", "二巻き砲", "二巻きのとき。当たれば吹き飛ばす。撃つと緩む", 17, 43, 0.5, { dmg: 130, corr: 0.35, down: 3, hit: "knock", speed: 9.6, home: 0.38 * DEG, radius: 1.8 }),
+      wound("capstan.main.three", "三巻き砲", "三巻きのとき。いちばん重い一発。反動で大きく下がり、撃つと緩む", 18, 47, 0.8, { dmg: 158, corr: 0.4, down: 4, hit: "knock", speed: 10.2, home: 0.36 * DEG, radius: 2.2 }),
       {
         id: "capstan.main.reverse", label: "ほどき砲", help: "逆巻きのとき。反動が消え、出が速くなる", weapon: "shot", feed: "capstan.main",
         use: { for: "poke", at: [24, 186], weight: 5 },
