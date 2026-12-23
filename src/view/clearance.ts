@@ -18,8 +18,8 @@ const tri = new Triangle();
 const near = new Vector3();
 
 function shellOf(model: MechModel, bone: string, rest: Vector3): Shell | null {
-  const pos = model.geometry.getAttribute("position").array as Float32Array;
-  const index = model.geometry.getIndex()!.array;
+  const pos = model.solid.getAttribute("position").array as Float32Array;
+  const index = model.solid.getIndex()!.array;
   const parts = model.parts.filter((p) => p.armor && p.bone === bone);
   if (!parts.length) return null;
   const faces: Float32Array[] = parts.map(() => new Float32Array(0));

@@ -1,5 +1,5 @@
 import { Cpu } from "../ai/cpu.ts";
-import { hasMech, mechOf } from "../mech/index.ts";
+import { hasMech, mechOf, refine } from "../mech/index.ts";
 import { STAGES } from "../sim/stage.ts";
 import { type Slot, actionsOf } from "../sim/state.ts";
 import type { Mood } from "../audio/music.ts";
@@ -214,6 +214,7 @@ async function prepare(list: number[], label: string): Promise<void> {
     bar.style.setProperty("--v", `${((k + 0.4) / (need.length + 1)) * 100}%`);
     await new Promise((r) => setTimeout(r, 20));
     mechOf(MACHINES[i]!.id);
+    await refine(MACHINES[i]!.id);
     loaded.add(i);
   }
   bar.style.setProperty("--v", "90%");
@@ -227,6 +228,7 @@ function warm(): void {
   setTimeout(() => {
     if (!match && !loading && !loaded.has(next)) {
       mechOf(MACHINES[next]!.id);
+      void refine(MACHINES[next]!.id);
       loaded.add(next);
     }
     warm();

@@ -54,6 +54,7 @@ export function environment(renderer: WebGPURenderer, look: SkyLook): { texture:
 export function sunLight(look: SkyLook, size: number, map: number): DirectionalLight {
   const l = new DirectionalLight(look.sun, look.sunPower);
   l.castShadow = true;
+  l.shadow.camera.layers.enable(1);
   l.shadow.mapSize.set(map, map);
   const c = l.shadow.camera;
   c.left = -size;

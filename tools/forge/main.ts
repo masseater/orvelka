@@ -1,0 +1,202 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { MeshoptEncoder } from "meshoptimizer";
+import type { PartInfo } from "../../src/mech/build.ts";
+import type { Head, Stamp } from "../../src/mech/pack.ts";
+import type { Blueprint, Decal, PartSpec } from "./blueprint.ts";
+import { hash } from "./cache.ts";
+import type { Skin } from "./finish.ts";
+import type { Lit, RefineOptions } from "./occlude.ts";
+import { type Bulk, Packer } from "./pack.ts";
+import { Pool } from "./pool.ts";
+import type { V3 } from "./sdf.ts";
+import type { Carved } from "./worker.ts";
+
+const args = process.argv.slice(2);
+const flag = (name: string): string | undefined => args.find((a) => a.startsWith(`--${name}`))?.split("=")[1] ?? (args.includes(`--${name}`) ? "1" : undefined);
+const ids = args.filter((a) => !a.startsWith("--"));
+const coarse = Number(flag("coarse") ?? 1);
+const OUT = flag("out") ?? new URL("../../public/mech/", import.meta.url).pathname;
+mkdirSync(OUT, { recursive: true });
+const ERRORS = [0.009, 0.02, 0.06];
+const REFINE: RefineOptions[] = [
+  { far: 1.7, least: 0.2, most: 2, step: 0.1, rounds: 4, skin: 0.01 },
+  { far: 1.7, least: 0.5, most: 4, step: 0.16, rounds: 3, skin: 0.03 },
+  { far: 1.7, least: 1.4, most: 9, step: 0.3, rounds: 1, skin: 0.09 },
+];
+await MeshoptEncoder.ready;
+const pool = new Pool(new URL("./worker.ts", import.meta.url));
+
+interface Piece {
+  spec: PartSpec;
+  part: number;
+  bone: string;
+  mirror: boolean;
+}
+
+function kin(b: Blueprint, bone: string): Set<string> {
+  const me = b.bones.find((q) => q.name === bone)!;
+  const side = /[LR]$/.exec(bone)?.[0];
+  const out = new Set([bone]);
+  for (const q of b.bones) {
+    const hand = /[LR]$/.exec(q.name)?.[0];
+    if (side && hand && hand !== side) continue;
+    if (q.name === me.parent || q.parent === bone || (q.parent && q.parent === me.parent && q.parent !== "root")) out.add(q.name);
+  }
+  return out;
+}
+
+const facing = ({ right: r, up: u }: Decal, nor: Float32Array, q: number): boolean =>
+  nor[q * 3]! * (r[1] * u[2] - r[2] * u[1]) + nor[q * 3 + 1]! * (r[2] * u[0] - r[0] * u[2]) + nor[q * 3 + 2]! * (r[0] * u[1] - r[1] * u[0]) > 0.15;
+
+async function forge(id: string): Promise<void> {
+  const t0 = performance.now();
+  const b = ((await import(`./mech/${id}.ts`)) as { default: () => Blueprint }).default();
+  const carved = await Promise.all(b.parts.map((_, part) => pool.run<Carved>({ kind: "carve", mech: id, part, errors: ERRORS, coarse })));
+  const t1 = performance.now();
+  const pieces: Piece[] = b.parts.flatMap((spec, part) => [{ spec, part, bone: spec.bone, mirror: false }, ...(spec.twin ? [{ spec, part, bone: spec.twin, mirror: true }] : [])]);
+  const bones = b.bones.map((q) => q.name);
+  const rest = Object.fromEntries(bones.map((n) => [n, b.rest(n)])) as Record<string, V3>;
+  const wallOf = (bone: string, twin: boolean): { pos: Float32Array; idx: Uint32Array; key: string } => {
+    const near = kin(b, bone);
+    const list = pieces.filter((p) => near.has(p.bone) && (!twin || p.spec.twin !== null || !/[LR]$/.test(p.bone)));
+    let nv = 0, ni = 0;
+    for (const p of list) {
+      nv += carved[p.part]!.levels[0]!.pos.length;
+      ni += carved[p.part]!.levels[0]!.idx.length;
+    }
+    const pos = new Float32Array(nv), idx = new Uint32Array(ni);
+    let v = 0, i = 0;
+    for (const p of list) {
+      const s = carved[p.part]!.levels[0]!;
+      const o = [0, 1, 2].map((k) => rest[p.bone]![k]! - rest[bone]![k]!);
+      const base = v / 3;
+      for (let q = 0; q < s.pos.length; q += 3) {
+        pos[v++] = (p.mirror ? -1 : 1) * s.pos[q]! + o[0]!;
+        pos[v++] = s.pos[q + 1]! + o[1]!;
+        pos[v++] = s.pos[q + 2]! + o[2]!;
+      }
+      for (const q of s.idx) idx[i++] = q + base;
+    }
+    return { pos, idx, key: list.map((p) => `${carved[p.part]!.key}${p.mirror}${p.bone}${rest[p.bone]!.join()}`).join() };
+  };
+  const groups = new Map<string, number[]>();
+  b.parts.forEach((p, i) => {
+    const key = `${p.bone}|${p.twin ? 1 : 0}`;
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  });
+  const lit: Lit[][] = b.parts.map(() => []);
+  await Promise.all([...groups].flatMap(([key, list]) => {
+    const [bone, twin] = key.split("|") as [string, string];
+    const wall = wallOf(bone, twin === "1");
+    return ERRORS.map(async (_, level) => {
+      const options = coarse > 1 ? { ...REFINE[level]!, rounds: Math.min(2, REFINE[level]!.rounds) } : REFINE[level]!;
+      const parts = list.map((i) => ({ skin: carved[i]!.levels[level]! as Skin, seed: i }));
+      const out = await pool.run<Lit[]>({ kind: "light", key: hash("light", wall.key, list.map((i) => carved[i]!.key + i).join(), String(level), JSON.stringify(options), bone), parts, wall: { pos: wall.pos, idx: wall.idx }, options });
+      out.forEach((l, k) => (lit[list[k]!]![level] = l));
+    });
+  }));
+  const t2 = performance.now();
+
+  const stamps: Stamp[] = [];
+  const stickers = [...new Set(b.decals.map((d) => d.key))];
+  const stampOf = new Map<string, number>();
+  const stamp = (n: number, bone: string, mirror: boolean): number => {
+    const key = `${n}${bone}`;
+    const old = stampOf.get(key);
+    if (old) return old;
+    const d = b.decals[n - 1]!;
+    const o = rest[bone]!, s = mirror ? -1 : 1;
+    stamps.push({
+      at: [o[0] + d.at[0] * s, o[1] + d.at[1], o[2] + d.at[2]],
+      right: [(d.right[0] * 2) / d.w, (d.right[1] * 2 * s) / d.w, (d.right[2] * 2 * s) / d.w],
+      up: [(d.up[0] * 2 * s) / d.h, (d.up[1] * 2) / d.h, (d.up[2] * 2) / d.h],
+      spot: stickers.indexOf(d.key),
+    });
+    if (stamps.length > 255) throw new Error(`${id}: too many stamps`);
+    stampOf.set(key, stamps.length);
+    return stamps.length;
+  };
+  const gather = (level: number): Bulk => {
+    const use = pieces.map((p) => ({ p, s: lit[p.part]![level]! }));
+    const n = use.reduce((a, u) => a + u.s.mat.length, 0);
+    const out: Bulk = { pos: new Float32Array(n * 3), nor: new Float32Array(n * 3), bone: new Uint8Array(n), mat: new Uint8Array(n), ao: new Uint8Array(n), tone: new Uint8Array(n), ridge: new Uint8Array(n), stamp: new Uint8Array(n), idx: new Uint32Array(use.reduce((a, u) => a + u.s.idx.length, 0)) };
+    let v = 0, i = 0;
+    for (const { p, s } of use) {
+      const o = rest[p.bone]!, k = p.mirror ? -1 : 1, bone = bones.indexOf(p.bone);
+      for (let q = 0; q < s.idx.length; q += 3) {
+        out.idx[i++] = s.idx[q]! + v;
+        out.idx[i++] = s.idx[q + (p.mirror ? 2 : 1)]! + v;
+        out.idx[i++] = s.idx[q + (p.mirror ? 1 : 2)]! + v;
+      }
+      for (let q = 0; q < s.mat.length; q++, v++) {
+        out.pos[v * 3] = s.pos[q * 3]! * k + o[0];
+        out.pos[v * 3 + 1] = s.pos[q * 3 + 1]! + o[1];
+        out.pos[v * 3 + 2] = s.pos[q * 3 + 2]! + o[2];
+        out.nor[v * 3] = s.nor[q * 3]! * k;
+        out.nor[v * 3 + 1] = s.nor[q * 3 + 1]!;
+        out.nor[v * 3 + 2] = s.nor[q * 3 + 2]!;
+        out.bone[v] = bone;
+        out.mat[v] = s.mat[q]! & 63;
+        out.ao[v] = s.ao[q]!;
+        out.tone[v] = s.tone[q]!;
+        out.ridge[v] = s.ridge[q]!;
+        const mark = s.mat[q]! >> 6;
+        if (mark && facing(b.decals[mark - 1]!, s.nor, q)) out.stamp[v] = stamp(mark, p.bone, p.mirror);
+      }
+    }
+    return out;
+  };
+  const bulks = ERRORS.map((_, level) => gather(level));
+  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+  for (const m of bulks) for (let q = 0; q < m.pos.length; q++) {
+    lo[q % 3] = Math.min(lo[q % 3]!, m.pos[q]!);
+    hi[q % 3] = Math.max(hi[q % 3]!, m.pos[q]!);
+  }
+  const step = lo.map((v, k) => Math.max(1 / 512, (hi[k]! - v) / 65535)) as [number, number, number];
+
+  const infos: PartInfo[] = [];
+  const walls = pieces.filter((p) => p.spec.armor);
+  const count = walls.reduce((a, p) => a + carved[p.part]!.solid.pos.length / 3, 0);
+  const hull: Bulk = { pos: new Float32Array(count * 3), nor: new Float32Array(count * 3), bone: new Uint8Array(count), mat: new Uint8Array(count), ao: new Uint8Array(count), tone: new Uint8Array(count), ridge: new Uint8Array(count), stamp: new Uint8Array(count), idx: new Uint32Array(walls.reduce((a, p) => a + carved[p.part]!.solid.idx.length, 0)) };
+  let v = 0, i = 0;
+  for (const p of walls) {
+    const s = carved[p.part]!.solid, o = rest[p.bone]!, k = p.mirror ? -1 : 1;
+    infos.push({ bone: p.bone, name: p.spec.name, armor: true, from: v, to: v + s.pos.length / 3 });
+    for (let q = 0; q < s.idx.length; q += 3) {
+      hull.idx[i++] = s.idx[q]! + v;
+      hull.idx[i++] = s.idx[q + (p.mirror ? 2 : 1)]! + v;
+      hull.idx[i++] = s.idx[q + (p.mirror ? 1 : 2)]! + v;
+    }
+    for (let q = 0; q < s.pos.length; q += 3, v++) {
+      hull.pos[v * 3] = s.pos[q]! * k + o[0];
+      hull.pos[v * 3 + 1] = s.pos[q + 1]! + o[1];
+      hull.pos[v * 3 + 2] = s.pos[q + 2]! + o[2];
+    }
+  }
+
+  const head = (levels: Head["levels"], solid: Head["solid"]): Head => ({ id: b.id, height: b.height, bones: b.bones, nozzles: b.nozzles, muzzles: b.muzzles as Head["muzzles"], parts: infos, palette: b.palette, rival: b.rival, stamps, stickers, lo: lo as [number, number, number], step, levels, solid });
+  const base = new Packer();
+  const far = base.lump(bulks[2]!, lo, step, false);
+  const solid = base.lump(hull, lo, step, true);
+  const file = base.file(head([far], solid));
+  writeFileSync(`${OUT}${id}.bin`, file);
+  const top = new Packer();
+  const fine = [top.lump(bulks[0]!, lo, step, false), top.lump(bulks[1]!, lo, step, false)];
+  const best = top.file(head(fine, null));
+  writeFileSync(`${OUT}${id}.fine.bin`, best);
+  const tris = [...fine, far, solid].map((l) => l.tris).join("/");
+  const verts = [...fine, far, solid].map((l) => l.verts).join("/");
+  console.log(`${id} parts ${b.parts.length} tris ${tris} verts ${verts} size ${Math.round(best.length / 1024)}+${Math.round(file.length / 1024)}KB carve ${Math.round(t1 - t0)}ms light ${Math.round(t2 - t1)}ms total ${Math.round(performance.now() - t0)}ms`);
+  if (flag("heavy")) {
+    const rows = b.parts.map((p, k) => ({ name: `${p.bone}.${p.name}`, tris: ERRORS.map((_, l) => `${carved[k]!.levels[l]!.idx.length / 3}>${lit[k]![l]!.idx.length / 3}`), n: lit[k]![0]!.idx.length })).sort((p, q) => q.n - p.n);
+    const sum = (pick: (k: number) => number): number => b.parts.reduce((a, p, k) => a + pick(k) * (p.twin ? 2 : 1), 0);
+    console.log(`  carved ${ERRORS.map((_, l) => sum((k) => carved[k]!.levels[l]!.idx.length / 3)).join("/")} lit ${ERRORS.map((_, l) => sum((k) => lit[k]![l]!.idx.length / 3)).join("/")}`);
+    for (const r of rows.slice(0, 25)) console.log(`  ${r.name} ${r.tris.join(" ")}`);
+  }
+}
+
+try {
+  for (const id of ids) await forge(id);
+} finally {
+  await pool.close();
+}

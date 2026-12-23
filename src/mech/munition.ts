@@ -3,7 +3,6 @@ import { Builder, MAT, type Palette } from "./build.ts";
 import { bell, merge, rod } from "./kit.ts";
 import { type Poly, type V2, hull, lathe, slab, tube } from "./poly.ts";
 import { keelSword, CUTWATER_PAINT } from "./cutwater.ts";
-import { HALYARD_PAINT } from "./halyard.ts";
 import { FENDER_PAINT } from "./fender.ts";
 import { FID_PAINT } from "./fid.ts";
 import { FRESNEL_PAINT } from "./fresnel.ts";
@@ -19,6 +18,10 @@ const PAINT: Palette = {
   [trim]: { color: 0x8c2f3c, rough: 0.7, metal: 0 }, [brass]: { color: 0xb8914e, rough: 0.38, metal: 0.85 }, [mark]: { color: 0xeee6d2, rough: 0.8, metal: 0 },
   [deep]: { color: 0x181414, rough: 0.9, metal: 0.2 }, [MAT.gun]: { color: 0x4c4a49, rough: 0.5, metal: 0.6 }, [MAT.edge]: { color: 0xcfc9bd, rough: 0.3, metal: 0.8 },
   [eye]: { color: 0xffb040, rough: 0.3, metal: 0, glow: 1 }, [heat]: { color: 0x2a2320, rough: 0.6, metal: 0.4, glow: 1.8 },
+};
+
+const HALYARD_PAINT: Palette = {
+  ...PAINT, [main]: { color: 0xe6dfd0, rough: 0.33, metal: 0 }, [accent]: { color: 0xb9301d, rough: 0.26, metal: 0 }, [frame]: { color: 0x2f2e35, rough: 0.5, metal: 0.55 },
 };
 
 function make(name: string, seed: number, list: { p: Poly; b?: number }[], palette: Palette = PAINT): BufferGeometry {

@@ -61,7 +61,7 @@ function gridOf(tri: Float32Array, d: Vector3): Grid {
 
 function shells(a: Actor): Shell[] {
   const m = a.rig.model;
-  const g = m.geometry;
+  const g = m.solid;
   const pos = g.getAttribute("position");
   const idx = g.getIndex()!.array;
   const names = m.bones.map((b) => b.name);

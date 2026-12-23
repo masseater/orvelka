@@ -1,8 +1,9 @@
 import { parse, rig } from "../../tests/drive.ts";
+import { refine } from "../mech/index.ts";
 import { STAGES } from "../sim/stage.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { stepWorld } from "../sim/world.ts";
-import type { BurstId } from "../tuning.ts";
+import { type BurstId, MACHINES } from "../tuning.ts";
 import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
 import { Hud } from "../ui/hud.ts";
@@ -21,7 +22,7 @@ export async function duel(q: URLSearchParams): Promise<void> {
   const words = [q.get("in") ?? "5*1", "5*1", q.get("foe") ?? "5*1", "5*1"].map(parse);
   const until = Number(q.get("t") ?? 60);
   const view = new BattleView(renderer, w, [{ slot: Number(q.get("me") ?? 0), target: null }], (q.get("quality") ?? "mid") as Quality);
-  await loadTypeface();
+  await Promise.all([loadTypeface(), ...pick.map((i) => (i === null ? null : refine(MACHINES[i]!.id)))]);
   const board = document.createElement("canvas");
   board.width = innerWidth * devicePixelRatio;
   board.height = innerHeight * devicePixelRatio;

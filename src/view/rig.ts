@@ -1,5 +1,6 @@
-import { Bone, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3 } from "three/webgpu";
+import { Bone, type BufferGeometry, type Camera, LOD, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
+import { refine } from "../mech/index.ts";
 import { type MechUniforms, ghostMaterial, mechMaterial, outlineMaterial } from "./material.ts";
 
 export interface MechRig {
@@ -9,11 +10,49 @@ export interface MechRig {
   uniforms: MechUniforms;
   edge: SkinnedMesh;
   ghost: SkinnedMesh;
+  sight: Sight;
+}
+
+const CAST = 1;
+const NEAR = 19;
+const FAR = 9;
+const SLACK = 1.12;
+
+class Sight extends LOD {
+  private rank = 2;
+  private readonly mesh: SkinnedMesh;
+  private readonly shapes: BufferGeometry[];
+
+  constructor(mesh: SkinnedMesh, shapes: BufferGeometry[]) {
+    super();
+    this.mesh = mesh;
+    this.shapes = shapes;
+  }
+
+  pin(rank: number): void {
+    this.autoUpdate = false;
+    this.rank = rank;
+    this.swap();
+  }
+
+  override update(camera: Camera): void {
+    const e = camera.matrixWorld.elements, m = this.mesh.matrixWorld.elements;
+    const scale = (720 * camera.projectionMatrix.elements[5]!) / Math.max(1, Math.hypot(e[12]! - m[12]!, e[13]! - m[13]! - 9, e[14]! - m[14]!));
+    const want = (k: number): number => (scale * k > NEAR ? 2 : scale * k > FAR ? 1 : 0);
+    if (want(SLACK) < this.rank) this.rank = want(SLACK);
+    else if (want(1 / SLACK) > this.rank) this.rank = want(1 / SLACK);
+    this.swap();
+  }
+
+  private swap(): void {
+    const g = this.shapes[Math.max(0, this.shapes.length - 1 - this.rank)]!;
+    if (this.mesh.geometry !== g) this.mesh.geometry = g;
+  }
 }
 
 export function createRig(model: MechModel): MechRig {
-  const { material, uniforms } = mechMaterial();
-  const mesh = new SkinnedMesh(model.geometry, material);
+  const { material, uniforms } = mechMaterial(model.sheet, model.levels[0]!.getAttribute("aSurf").normalized ? 2 : 1);
+  const mesh = new SkinnedMesh(model.levels[0]!, material);
   const bones: Record<string, Bone> = {};
   const list = model.bones.map((d) => {
     const b = new Bone();
@@ -26,22 +65,27 @@ export function createRig(model: MechModel): MechRig {
   });
   mesh.updateMatrixWorld(true);
   mesh.bind(new Skeleton(list), new Matrix4());
-  mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.boundingSphere = new Sphere(new Vector3(0, 9, 0), 22);
   mesh.frustumCulled = false;
-  const edge = new SkinnedMesh(model.geometry, outlineMaterial(uniforms.trace));
-  edge.bind(mesh.skeleton, new Matrix4());
-  edge.frustumCulled = false;
-  edge.visible = false;
-  mesh.add(edge);
-  const ghost = new SkinnedMesh(model.geometry, ghostMaterial());
-  ghost.bind(mesh.skeleton, new Matrix4());
-  ghost.frustumCulled = false;
-  ghost.visible = false;
-  mesh.renderOrder = 2;
-  edge.renderOrder = 2;
+  const far = model.levels.at(-1)!;
+  const twin = (m: ConstructorParameters<typeof SkinnedMesh>[1]): SkinnedMesh => {
+    const t = new SkinnedMesh(far, m);
+    t.bind(mesh.skeleton, new Matrix4());
+    t.frustumCulled = false;
+    mesh.add(t);
+    return t;
+  };
+  const caster = twin(material);
+  caster.castShadow = true;
+  caster.layers.set(CAST);
+  const edge = twin(outlineMaterial(uniforms.trace));
+  const ghost = twin(ghostMaterial());
+  edge.visible = ghost.visible = false;
+  mesh.renderOrder = edge.renderOrder = 2;
   ghost.renderOrder = 1;
-  mesh.add(ghost);
-  return { model, mesh, bones, uniforms, edge, ghost };
+  const sight = new Sight(mesh, model.levels);
+  mesh.add(sight);
+  if (!import.meta.env.SSR) void refine(model.id);
+  return { model, mesh, bones, uniforms, edge, ghost, sight };
 }

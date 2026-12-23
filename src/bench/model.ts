@@ -1,5 +1,5 @@
 import { ACESFilmicToneMapping, Color, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from "three/webgpu";
-import { mechOf } from "../mech/index.ts";
+import { load, mechOf, refine } from "../mech/index.ts";
 import { MACHINES } from "../tuning.ts";
 import { createWorld } from "../sim/state.ts";
 import { Motion } from "../view/motion.ts";
@@ -33,6 +33,9 @@ export async function model(q: URLSearchParams): Promise<void> {
   floor.visible = !q.has("cols");
   scene.add(floor);
   const ids = (q.get("m") ?? "halyard").split(",");
+  if (q.has("pack")) await Promise.all(ids.map(load));
+  if (q.get("lod") !== "1" && q.get("lod") !== "2") await Promise.all(ids.map(refine));
+  const level = Number(q.get("lod") ?? 0);
   const m = mechOf(ids[0]!);
   const turns = (q.get("a") ?? "0,90,180,-35").split(",").map(Number);
   const angles = ids.length > 1 ? ids.flatMap(() => turns) : turns;
@@ -46,6 +49,7 @@ export async function model(q: URLSearchParams): Promise<void> {
   angles.forEach((a, i) => {
     const model = mechOf(ids[Math.floor(i / turns.length)] ?? m.id);
     const r = createRig(model);
+    r.sight.pin(2 - level);
     if (black) r.mesh.material = black;
     const g = new Group();
     g.add(r.mesh);
@@ -71,5 +75,5 @@ export async function model(q: URLSearchParams): Promise<void> {
   cam.lookAt(c);
   renderer.render(scene, cam);
   renderer.render(scene, cam);
-  (window as unknown as { benchInfo: unknown }).benchInfo = { tris: m.geometry.index!.count / 3, verts: m.geometry.getAttribute("position").count };
+  (window as unknown as { benchInfo: unknown }).benchInfo = { tris: m.levels.map((g) => g.index!.count / 3).join("/"), verts: m.levels.map((g) => g.getAttribute("position").count).join("/") };
 }

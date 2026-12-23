@@ -12,7 +12,7 @@ const LYING = [ST.dead, ST.down, ST.getUp, ST.knock, ST.ukemi] as number[];
 test.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の装甲と武器は、立っているあいだ床に0.7より深く沈まない", (id, machine) => {
   const actor = new Actor(0, createFighter(0, { machine, burst: 0 }, STAGES[0]!));
   const { model, bones } = actor.rig;
-  const pos = model.geometry.getAttribute("position");
+  const pos = model.solid.getAttribute("position");
   const rest = new Map(model.bones.map((b) => {
     const at = new Vector3();
     for (let q: typeof b | undefined = b; q; q = model.bones.find((n) => n.name === q!.parent)) at.add(new Vector3(...q.at));

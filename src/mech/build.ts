@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
+import type { Sheet } from "./sheet.ts";
 import { type Poly, type V3, bake, fittings, reseed } from "./poly.ts";
 
 export const MAT = {
@@ -10,6 +11,7 @@ export interface Paint {
   rough: number;
   metal: number;
   glow?: number;
+  kind?: number;
 }
 export type Palette = Record<number, Paint>;
 
@@ -40,10 +42,13 @@ export interface PartInfo {
 export interface MechModel {
   id: string;
   geometry: BufferGeometry;
+  levels: BufferGeometry[];
+  solid: BufferGeometry;
   bones: BoneDef[];
   nozzles: Nozzle[];
   muzzles: Record<string, { bone: string; at: V3 }>;
   parts: PartInfo[];
+  sheet: Sheet | null;
   props: Record<string, BufferGeometry>;
   height: number;
 }
@@ -190,6 +195,7 @@ export class Builder {
     const color = new Float32Array(n * 3);
     const surf = new Float32Array(n * 4);
     const wear = new Float32Array(n * 2);
+    const look = new Float32Array(n * 4);
     const c = new Color();
     const rest = this.restMatrices();
     const v = new Vector3();
@@ -208,6 +214,8 @@ export class Builder {
       surf[i * 4 + 3] = r;
       wear[i * 2] = this.info[i * 4 + 1]!;
       wear[i * 2 + 1] = this.info[i * 4 + 2]!;
+      look[i * 4] = 1 - wear[i * 2 + 1]! * 0.7;
+      look[i * 4 + 1] = wear[i * 2]!;
       const bm = rest[this.bone[i] ?? 0]!;
       v.set(position[i * 3]!, position[i * 3 + 1]!, position[i * 3 + 2]!).applyMatrix4(bm);
       position[i * 3] = v.x;
@@ -220,6 +228,7 @@ export class Builder {
     g.setAttribute("aColor", new BufferAttribute(color, 3));
     g.setAttribute("aSurf", new BufferAttribute(surf, 4));
     g.setAttribute("aWear", new BufferAttribute(wear, 2));
+    g.setAttribute("aLook", new BufferAttribute(look, 4));
     const si = new Uint16Array(n * 4);
     const sw = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
@@ -244,6 +253,7 @@ export class Builder {
   }
 
   finish(height: number): MechModel {
-    return { id: this.id, geometry: this.geometry(), bones: this.bones, nozzles: this.nozzles, muzzles: this.muzzles, parts: this.parts, props: this.props, height };
+    const geometry = this.geometry();
+    return { id: this.id, geometry, levels: [geometry], solid: geometry, sheet: null, bones: this.bones, nozzles: this.nozzles, muzzles: this.muzzles, parts: this.parts, props: this.props, height };
   }
 }
