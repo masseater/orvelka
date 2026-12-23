@@ -17,7 +17,6 @@ const LIMB: Record<Exclude<Tool, "blade" | "pole">, string> = { fistR: "@wristR"
 const ROWS = 6;
 
 export class Actor {
-  readonly rig: MechRig;
   readonly motion: Motion;
   readonly wreck: Wreck;
   readonly from = new Vector3();
@@ -31,8 +30,7 @@ export class Actor {
   private v = new Vector3();
   private jolt = new Vector3();
 
-  constructor(readonly slot: number, f: Fighter) {
-    this.rig = createRig(mechOf(spec(f).id));
+  constructor(readonly slot: number, f: Fighter, readonly rig: MechRig = createRig(mechOf(spec(f).id))) {
     this.motion = new Motion(this.rig, slot);
     this.wreck = new Wreck(this.rig);
     this.snap(f);

@@ -1,7 +1,8 @@
 import { Group, type Scene, Vector3 } from "three/webgpu";
+import { share } from "../mech/craft.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Fighter, type SimEvent, type World, aimedAt, alive, bySlot, spec } from "../sim/state.ts";
-import { CARDS, type Look, bladed } from "../tuning.ts";
+import { CARDS, type Look, SYSTEM, bladed } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import type { Actor } from "./actor.ts";
 import { type V, lin } from "./air.ts";
@@ -12,6 +13,7 @@ import { ASH, Kit, SOOT, SPARK, type Shake } from "./kit.ts";
 import { Afterimage } from "./mirage.ts";
 import { fired } from "./motion.ts";
 import { BOOK } from "./plume.ts";
+import { type Keel, Sand } from "./sand.ts";
 import type { StageLook } from "./stagebuild.ts";
 import { ARC, type Edge } from "./trails.ts";
 import { JET, Volleys } from "./volleys.ts";
@@ -54,10 +56,14 @@ const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torped
 const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4, lamp: 1.5 };
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
 const WAKE = 13;
+const RIBBON = 26;
 const SHINE = 20;
 
+type Point = { x: number; y: number; z: number };
 interface Wake {
-  sides: { x: number; y: number; z: number }[][];
+  sides: Point[][];
+  tips: Point[][];
+  boat: boolean;
 }
 
 const gain = (c: V, k: number): V => [c[0] * k, c[1] * k, c[2] * k];
@@ -69,6 +75,7 @@ export class Effects {
   readonly kit: Kit;
   private readonly volleys: Volleys;
   private readonly wakes = new Map<number, Wake>();
+  private readonly sand: Sand;
   private readonly counter = new Map<number, number>();
   private readonly dodges = new Set<number>();
   private pillars: { at: V; tall: number; team: number; t: number }[] = [];
@@ -76,6 +83,7 @@ export class Effects {
 
   constructor(scene: Scene, look: StageLook, actors: readonly Actor[] = []) {
     this.kit = new Kit(this.group, look);
+    this.sand = new Sand(this.kit);
     this.volleys = new Volleys(this.group, this.kit, actors);
     this.echoes = new Map(actors.map((actor) => [actor.slot, { actor, image: new Afterimage(actor.rig, this.kit.sides) }]));
     for (const { image } of this.echoes.values()) this.group.add(image.mesh);
@@ -103,6 +111,7 @@ export class Effects {
     this.kit.clear();
     this.volleys.clear();
     this.wakes.clear();
+    this.sand.clear();
     this.dodges.clear();
     this.pillars.length = 0;
     for (const { image } of this.echoes.values()) image.clear();
@@ -488,14 +497,29 @@ export class Effects {
     const way: V = [Math.sin(f.yaw), 0, Math.cos(f.yaw)];
     const at: V = [f.x, f.y + 8, f.z];
     const g = groundAt(stage, f.x, f.z, f.y + 2);
-    const back = gain(way, -1);
-    kit.glows.add(GLOW.disc, { at: [at[0] - way[0] * 3, at[1], at[2] - way[2] * 3], size: out ? 3 : 7, grow: out ? 1.2 : -0.4, color: kit.sides.tone(f.team, 1.3, 0.35), alpha: 0.75, life: 13, normal: way, spin: 0, hold: 0.8 });
-    kit.sparks(at, out ? 16 : 10, 1.7, { way: back, spread: 0.7, life: 16, size: 0.13 });
+    const go: V = [f.vx * 0.85, 0, f.vz * 0.85];
+    if (!out) {
+      kit.sparks(at, 9, 1.5, { way: gain(way, 0.6), spread: 0.8, life: 14, size: 0.12 });
+    }
     for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
       const [x, z] = [way[2] * s, -way[0] * s];
-      kit.clouds.add({ at: [at[0] + x * 2.4, at[1] + kit.r(3), at[2] + z * 2.4], vel: [x * kit.r(0.7, 0.3) + back[0] * 0.5, kit.r(0.12), z * kit.r(0.7, 0.3) + back[2] * 0.5], size: kit.r(1.7, 1), grow: 0.07, life: 26, tint: [0.86, 0.84, 0.8], alpha: 0.5, drag: 0.88, from: 2 });
+      kit.clouds.add({ at: [at[0] + x * 2.4, at[1] + kit.r(3), at[2] + z * 2.4], vel: [x * kit.r(1.1, 0.5) + go[0], kit.r(0.16), z * kit.r(1.1, 0.5) + go[2]], size: kit.r(2.6, 1.6), grow: 0.11, life: 24, tint: [0.9, 0.88, 0.84], alpha: 0.52, drag: 0.9, from: kit.r(26, 14) });
     }
     if (f.y - g < 9) kit.skirt([f.x, g, f.z], 13, { stage, tall: 2.6, alpha: 0.6, life: 34 });
+  }
+
+  private ignite(f: Fighter, a: Actor): void {
+    const { kit } = this;
+    const { stern, low, top } = a.motion.helm!.hull;
+    const way: V = [Math.sin(f.yaw), 0, Math.cos(f.yaw)];
+    const at = xyz(a.rig.bones["root"]!.localToWorld(new Vector3(0, (low + top) / 2, stern)));
+    const go: V = [f.vx * 0.5, 0, f.vz * 0.5];
+    kit.glows.add(GLOW.disc, { at, vel: go, size: 2.4, grow: 1.5, color: [3, 2, 1.1], alpha: 0.7, life: 10, normal: way, spin: 0, hold: 0.2 });
+    kit.glows.add(GLOW.disc, { at: [f.x, at[1], f.z], vel: gain(go, 1.4), size: 5, grow: 1.5, color: kit.sides.tone(f.team, 1.4, 0.35), alpha: 0.85, life: 12, normal: way, spin: 0, hold: 0.8, drag: 0.97 });
+    kit.glows.add(GLOW.orb, { at, vel: go, size: 6.5, color: [3.6, 1.7, 0.5], life: 6, alpha: 0.7, hold: 0.1 });
+    kit.sparks(at, 14, 2, { way: gain(way, -0.6), spread: 0.35, life: 14, size: 0.12 });
+    kit.lamps.flash([at[0] - way[0] * 6, at[1] + 1, at[2] - way[2] * 6], [1, 0.72, 0.4], 420, 8);
+    kit.quake(f.x, f.y, f.z, 0.3, f.slot);
   }
 
   private evasion(w: World, f: Fighter): void {
@@ -591,7 +615,10 @@ export class Effects {
     const show = a.motion.show;
     if (a.wreck.on) this.wreckage(w, a);
     else if (show?.name === "fall" && f.st === ST.dead) this.crumble(w, a, show.t);
-    if (f.st === ST.dead) return void this.wakes.delete(a.slot);
+    if (f.st === ST.dead) {
+      this.sand.tick(stage, a.slot, null);
+      return void this.wakes.delete(a.slot);
+    }
     const g = groundAt(stage, f.x, f.z, f.y + 2);
     const busy = f.mk ? 0.55 : 1;
     for (const m of a.motion.marks) kit.puffs([m.x, f.y, m.z], m.hard > 0.5 && !f.mk ? 5 : 2, { stage, size: (1.2 + m.hard * 1.5) * busy, speed: 0.12 + m.hard * 0.5, alpha: (0.34 + m.hard * 0.4) * busy, life: (26 + m.hard * 16) * busy, up: 0.03, ring: 1 });
@@ -599,7 +626,8 @@ export class Effects {
       const p = a.point(n);
       if (p.y - f.y < 1.6) kit.clouds.add({ at: [p.x, f.y + 1, p.z], vel: [-f.vx * 0.12 + kit.r(0.1), 0.05, -f.vz * 0.12 + kit.r(0.1)], size: kit.r(1.9, 1.2), grow: 0.05, life: 34, tint: kit.dust, alpha: 0.6, from: 3, lit: kit.lit(stage, p.x, f.y, p.z) });
     }
-    if ((f.st === ST.dash && f.sf > 2) || soaring(f)) this.rush(w, f, g);
+    if (f.st === ST.morph) this.wash(w, f, a);
+    else if ((f.st === ST.dash && f.sf > 2) || soaring(f)) this.rush(w, f);
     this.evasion(w, f);
     if (f.slow > 0) this.mired(w, f, g);
     if (f.st === ST.rise && f.y - g < 14 && w.frame % 3 === 0) {
@@ -618,10 +646,11 @@ export class Effects {
       if (w.frame % 4 === 0) kit.glows.add(GLOW.orb, { at: [f.x, f.y + 9, f.z], size: 15, color: gain(c, 0.8), life: 10, alpha: 0.3, hold: 0 });
       kit.lamps.flash([f.x, f.y + 5, f.z], c, 380, 2);
     }
-    this.wake(f, a);
+    this.sand.tick(stage, a.slot, this.keel(f, a, g));
+    this.wake(w, f, a);
   }
 
-  private rush(w: World, f: Fighter, g: number): void {
+  private rush(w: World, f: Fighter): void {
     const { kit } = this;
     const v = Math.hypot(f.vx, f.vz);
     const [dx, dz] = [f.vx / v, f.vz / v];
@@ -629,36 +658,66 @@ export class Effects {
       const o = kit.r(8);
       kit.glows.add(GLOW.streak, { at: [f.x + dz * o + dx * 6, f.y + kit.r(18, 0), f.z - dx * o + dz * 6], vel: [-f.vx * 0.12, -f.vy * 0.12, -f.vz * 0.12], size: 0.08, color: [1.9, 1.75, 1.5], alpha: 0.6, life: 13, drag: 0.98, stretch: 26 });
     }
-    const high = f.y - g;
-    if (high >= 16) return;
-    const k = 1 - high / 16;
-    const lit = kit.lit(w.stage, f.x, g, f.z);
-    for (const s of [-1, 1]) kit.clouds.add({ at: [f.x + dz * s * kit.r(3.4, 1.4) - dx * kit.r(4, 0), g + 1.1 + k * kit.r(1.4, 0.4), f.z - dx * s * kit.r(3.4, 1.4) - dz * kit.r(4, 0)], vel: [dz * s * 0.42 + f.vx * 0.12, 0.06 + 0.06 * k, -dx * s * 0.42 + f.vz * 0.12], size: kit.r(1.7, 1.1) + 1.3 * k, grow: 0.11, life: kit.r(38, 24), tint: kit.dust, alpha: 0.5 * k + 0.04, drag: 0.93, from: kit.r(20, 6), lit });
   }
 
-  private wake(f: Fighter, a: Actor): void {
+  private wash(w: World, f: Fighter, a: Actor): void {
+    const { kit } = this;
+    const v = Math.hypot(f.vx, f.vz);
+    const { helm } = a.motion;
+    const wide = helm?.hull.wide ?? 4;
+    const [dx, dz] = [Math.sin(f.yaw), Math.cos(f.yaw)];
+    if (w.frame % 2 === 0) for (let i = 0; i < Math.round(clamp((v - 1.4) * 1.2, 1, 3)); i++) {
+      const o = kit.r(wide * 1.8);
+      kit.glows.add(GLOW.streak, { at: [f.x + dz * o + dx * 9, f.y + kit.r(11, -1), f.z - dx * o + dz * 9], vel: [-f.vx * 0.12, -f.vy * 0.12, -f.vz * 0.12], size: 0.08, color: [1.9, 1.75, 1.5], alpha: 0.6, life: 12, drag: 0.98, stretch: 30 });
+    }
+  }
+
+  private keel(f: Fighter, a: Actor, g: number): Keel | null {
+    const v = Math.hypot(f.vx, f.vz);
+    const at = { x: f.x, y: f.y, z: f.z };
+    if (f.st === ST.morph) {
+      const k = clamp(1 - (f.y - g) / 15, 0, 1) ** 0.8 * share(f.fold / SYSTEM.morph.fold, [0.4, 1]);
+      const { helm } = a.motion;
+      const lean = clamp(helm?.lean ?? 0, -1, 1);
+      return { ...at, dx: Math.sin(f.yaw), dz: Math.cos(f.yaw), wide: (helm?.hull.wide ?? 4) * 0.42, tall: 5, lead: 0, deep: [k * (1 + 0.7 * Math.max(0, -lean)), k * (1 + 0.7 * Math.max(0, lean))] };
+    }
+    if (v < 1.2 || !((f.st === ST.dash && f.sf > 2) || soaring(f))) return null;
+    const k = clamp(1 - (f.y - g) / 13, 0, 1) * clamp((v - 1.1) / 1.1, 0, 1);
+    return { ...at, dx: f.vx / v, dz: f.vz / v, wide: 1.3, tall: 2.9, lead: 5, deep: [k, k] };
+  }
+
+  private wake(w: World, f: Fighter, a: Actor): void {
     let wake = this.wakes.get(a.slot);
-    const fast = (f.st === ST.dash && f.sf > 1) || soaring(f) || (f.st === ST.act && Math.hypot(f.vx, f.vz) > 2) || f.st === ST.step;
-    if (!wake) this.wakes.set(a.slot, (wake = { sides: [[], []] }));
-    const back = a.rig.model.nozzles.filter((n) => n.group === "back").sort((p, q) => q.r - p.r);
+    const boat = a.motion.folded === 1 && f.st === ST.morph;
+    const fast = boat || (f.st === ST.dash && f.sf > 1) || soaring(f) || (f.st === ST.act && Math.hypot(f.vx, f.vz) > 2) || f.st === ST.step;
+    if (!wake) this.wakes.set(a.slot, (wake = { sides: [[], []], tips: [[], []], boat: false }));
+    if (fast) a.place(w, f, 1);
+    if (boat && !wake.boat) this.ignite(f, a);
+    wake.boat = boat;
+    const row = (pts: Point[], at: Point | null, most: number): void => {
+      if (!at) return void pts.shift();
+      const last = pts.at(-1);
+      if (last && Math.hypot(at.x - last.x, at.y - last.y, at.z - last.z) > 14) pts.length = 0;
+      pts.push({ x: at.x, y: at.y, z: at.z });
+      if (pts.length > most) pts.shift();
+    };
+    const back = a.rig.model.nozzles.filter((n) => n.group === "back" && !!n.craft === boat).sort((p, q) => q.r - p.r);
     wake.sides.forEach((pts, i) => {
       const n = back[i];
-      if (n && fast) {
-        const b = a.rig.bones[n.bone]!;
-        const p = b.localToWorld(new Vector3(...n.at));
-        const last = pts[pts.length - 1];
-        if (last && Math.hypot(p.x - last.x, p.y - last.y, p.z - last.z) > 14) pts.length = 0;
-        pts.push({ x: p.x, y: p.y, z: p.z });
-        if (pts.length > WAKE) pts.shift();
-      } else pts.shift();
+      row(pts, n && fast ? a.rig.bones[n.bone]!.localToWorld(new Vector3(...n.at)) : null, WAKE);
     });
+    const tip = boat ? a.motion.helm!.hull.tip : null;
+    wake.tips.forEach((pts, i) => row(pts, tip && a.rig.bones["root"]!.localToWorld(new Vector3(tip.x * (i ? -1 : 1), tip.y, tip.z)), RIBBON));
   }
 
   frame(w: World, actors: readonly Actor[], alpha: number, eye: Vector3): void {
     const { kit } = this;
     kit.open(alpha);
     this.volleys.frame(w, actors, alpha, eye);
-    for (const a of actors) this.dress(w, bySlot(w, a.slot)!, a);
+    for (const a of actors) {
+      this.dress(w, bySlot(w, a.slot)!, a);
+      this.sand.draw(a.slot, alpha);
+    }
     for (const c of this.pillars) {
       const k = clamp((c.t + alpha) / SHINE, 0, 1);
       const [x, y, z] = c.at;
@@ -677,17 +736,22 @@ export class Effects {
     const { beams, trails, arcs, sides } = this.kit;
     const heat = Math.max(0, a.motion.cur.heat);
     const hop = f.st === ST.rise && f.hop > 0;
-    const flare = f.st === ST.dash ? (f.sf < 4 ? 0.6 : f.sf < 13 ? 2.2 : 1.35) : hop ? (f.sf < 14 ? 2 : 1.3) : 1;
+    const boat = a.rig.model.craft ? f.fold / SYSTEM.morph.fold : 0;
+    const flare = f.st === ST.dash ? (f.sf < 4 ? 0.6 : f.sf < 13 ? 2.2 : 1.35) : f.st === ST.morph ? (f.sf < 6 ? 0.6 : f.sf < 22 ? 2.4 : 1.6) : hop ? (f.sf < 14 ? 2 : 1.3) : 1;
     const tint = f.burstLeft > 0 ? BURST_TINT[f.burstType]! : JET;
     const n = new Vector3();
     a.rig.model.nozzles.forEach((z, i) => {
-      const k = z.group === "sail" ? Math.max(0, heat - 0.25) * Math.min(1, Math.max(0, a.motion.cur.sail) * 1.6) : z.group === "leg" ? Math.max(0, heat - 0.45) * 1.5 : heat;
+      const on = z.craft ? share(boat, [0.5, 1]) : 1 - share(boat, [0, 0.6]);
+      const k = on * (z.group === "sail" ? Math.max(0, heat - 0.25) * Math.min(1, Math.max(0, a.motion.cur.sail) * 1.6) : z.group === "leg" ? Math.max(0, heat - 0.45) * 1.5 : heat);
       if (k < 0.12) return;
       const b = a.rig.bones[z.bone]!;
       n.set(...z.dir).normalize().transformDirection(b.matrixWorld);
       beams.jet(b.localToWorld(new Vector3(...z.at)), n, z.r * (0.95 + 0.3 * k) * (0.8 + 0.2 * flare), z.r * (5 + 17 * k) * flare, tint, i + a.slot * 7);
     });
-    for (const pts of this.wakes.get(a.slot)?.sides ?? []) if (pts.length > 2) trails.add(pts, (t) => 0.08 + t * 0.5, gain(tint, 2.1), (t) => t ** 1.6 * 0.62);
+    const { sides: jets, tips } = this.wakes.get(a.slot) ?? { sides: [], tips: [] };
+    for (const pts of jets) if (pts.length > 2) trails.add(pts, (t) => 0.08 + t * 0.5, gain(tint, 2.1), (t) => t ** 1.6 * 0.62);
+    const banked = clamp((Math.abs(a.motion.helm?.lean ?? 0) - 0.1) * 2.2, 0, 0.9);
+    if (banked) for (const pts of tips) if (pts.length > 2) trails.add(pts, (t) => 0.1 + t * 0.34, sides.tone(f.team, 1.25, 0.4), (t) => t ** 1.3 * (1 - t ** 8) * banked);
     if (a.rig.model.id === "halyard" && a.motion.cur.blade > 0.5) beams.put(xyz(a.point("blade")), xyz(a.point("blade", [0, 0, 10.6])), 0.5, sides.tone(f.team, 1.3), SHAFT.blade, 1, 0.5);
     for (const n of new Set(a.blade.map((r) => r.stroke))) {
       const rows = a.blade.filter((r) => r.stroke === n).sort((x, y) => y.age - x.age);

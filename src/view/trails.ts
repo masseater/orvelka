@@ -163,7 +163,12 @@ function eased(rows: readonly Edge[], fine: number): Edge[] {
   return out;
 }
 
-export const ARC = { slash: 0, wall: 1, surf: 2 } as const;
+export const ARC = { slash: 0, wall: 1, surf: 2, sand: 3 } as const;
+
+export interface Weft {
+  run?: (row: number) => number;
+  worn?: (row: number) => number;
+}
 
 export class Arcs {
   readonly mesh: Mesh;
@@ -196,10 +201,17 @@ export class Arcs {
     const deep = f3(tone.xyz.mul(v.mul(0.75).add(0.34)).add(vec3(0.1, 0.13, 0.14).mul(v)));
     const surfC = f3(mix(deep, vec3(1.5, 1.48, 1.42), froth).mul(torn));
     const surfA = f1(torn.mul(mix(float(0.88), float(0.96), froth)));
+    const bed = f1(texture(grainTexture(), vec2(A.w.mul(0.016).add(seed), v.mul(0.3).add(seed.mul(1.3)))).x);
+    const clod = f1(texture(grainTexture(), vec2(A.w.mul(0.055).add(seed.mul(2.1)), v.mul(0.62).sub(f1(clock as never).mul(0.32)))).x);
+    const thick = f1(bed.mul(0.55).add(clod.mul(0.45)).sub(0.5));
+    const loose = f1(v.mul(0.86).add(float(1).sub(u).mul(0.34)).sub(thick.mul(1.7)));
+    const sandA = f1(smoothstep(0.98, 0.42, loose).mul(smoothstep(0, 0.2, v.add(thick.mul(0.16)))).mul(0.94));
+    const sandC = f3(tone.xyz.mul(thick.mul(1.5).add(1)).mul(mix(float(0.7), float(1.1), smoothstep(0.05, 0.75, v))).mul(sandA));
     const wall = kind.greaterThan(0.5);
     const surf = kind.greaterThan(1.5);
-    const colour = either3(surf, surfC, either3(wall, f3(tone.xyz.mul(wallK)), slashC));
-    const cover = either(surf, surfA, either(wall, f1(wallK.mul(0.42)), slashA));
+    const sand = kind.greaterThan(2.5);
+    const colour = either3(sand, sandC, either3(surf, surfC, either3(wall, f3(tone.xyz.mul(wallK)), slashC)));
+    const cover = either(sand, sandA, either(surf, surfA, either(wall, f1(wallK.mul(0.42)), slashA)));
     const k = f1(tone.w.mul(float(1).sub(mist.mul(0.6))));
     m.outputNode = vec4(colour.mul(k), cover.mul(k)) as unknown as F4;
     this.weave = w;
@@ -218,7 +230,7 @@ export class Arcs {
     }, color, kind, seed, alpha);
   }
 
-  sheet(n: number, lanes: number, at: (row: number, v: number) => V, color: V, kind: number, seed: number, alpha: (t: number) => number): void {
+  sheet(n: number, lanes: number, at: (row: number, v: number) => V, color: V | ((row: number, v: number) => V), kind: number, seed: number, alpha: (t: number, row: number) => number, { run, worn }: Weft = {}): void {
     const w = this.weave;
     if (n < 2 || w.verts + n * lanes > w.limit) return;
     for (let i = 0; i < n; i++) {
@@ -226,7 +238,7 @@ export class Arcs {
       let first = 0;
       for (let k = 0; k < lanes; k++) {
         const v = k / (lanes - 1);
-        const id = w.vert(at(i, v), 0, [t, v, seed, kind], color, alpha(t));
+        const id = w.vert(at(i, v), run?.(i) ?? 0, [worn?.(i) ?? t, v, seed, kind], typeof color === "function" ? color(i, v) : color, alpha(t, i));
         if (!k) first = id;
       }
       if (i) for (let k = 0; k < lanes - 1; k++) w.quad(first - lanes + k, first - lanes + k + 1, first + k, first + k + 1);

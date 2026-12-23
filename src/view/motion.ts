@@ -1,4 +1,5 @@
 import { type Bone, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
+import { fold } from "../mech/craft.ts";
 import { wrap } from "../sim/math.ts";
 import { groundAt, surfaceAt } from "../sim/stage.ts";
 import { ST, type Fighter, type SimEvent, type World, aimedAt, alive, meleeOf } from "../sim/state.ts";
@@ -10,6 +11,7 @@ import { type Deed, type Grip, type Hands, type Meet, carryHold, perform } from 
 import { Dress } from "./dress.ts";
 import { Feet, type FootMark, type Footing, type Rest } from "./foot.ts";
 import { Tow, hauled } from "./haul.ts";
+import { Helm } from "./helm.ts";
 import { clamp, ease, mix, settle } from "./keys.ts";
 import { type Side, chain } from "./limb.ts";
 import { CHANNELS, type Channel, type HoldName, type Pose, STYLES, type Style, zero } from "./pose.ts";
@@ -105,6 +107,8 @@ export class Motion {
   deed: Deed | null = null;
   show: Playing | null = null;
   foot: Footing = "plant";
+  folded = 0;
+  readonly helm: Helm | null;
   private readonly list: Bone[];
   private readonly dress: Dress;
   private readonly clear: Clearance;
@@ -161,6 +165,7 @@ export class Motion {
   constructor(readonly rig: MechRig, seed = 0) {
     this.style = STYLES[rig.model.id]!;
     this.body = new Body(rig, this.style);
+    this.helm = rig.model.craft ? new Helm(rig.model, this.style.heavy) : null;
     this.list = rig.model.bones.map((b) => rig.bones[b.name]!);
     this.dress = new Dress(this.body, seed);
     this.feet = new Feet(this.body.legOf.L.far * 0.93, this.style.stride);
@@ -238,6 +243,7 @@ export class Motion {
     const still = f.stop > 0;
     this.halted = still ? this.halted + 1 : f.sf > 8 ? 0 : this.halted;
     if (jumped) this.start(f);
+    const before = this.yaw;
     this.steer(f, still);
     const load = hauled(w, f);
     const { tow } = this;
@@ -257,6 +263,7 @@ export class Motion {
     const side = f.vx * cs - f.vz * sn;
     const speed = Math.hypot(f.vx, f.vz);
     if (!still) this.bank(f, speed);
+    this.embark(f, wrap(this.yaw - before), speed, still);
     const hurting = f.st === ST.stagger || f.st === ST.stun || f.st === ST.knock || f.st === ST.recoil || f.st === ST.guardHit;
     if (still) this.caught = { af: f.af, key: `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}`, by: Math.min(0.55, this.halted * 0.09) };
     const creep = this.caught.af === f.af && this.caught.key === `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}` ? this.caught.by : 0;
@@ -273,7 +280,7 @@ export class Motion {
     const hands: Hands = { R: null, L: null, two: 0, firm: false };
     const { id } = this.rig.model;
     const prey = this.prey(f, target && alive(target) ? target : null, target && other?.(target.slot));
-    const deed = this.show ? present(goal, hands, s, id, this.show) : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, aimY: sight.y, aimP: sight.p, jolt: this.jolt, speed, ahead, across: side, swoop: this.dive(f, target && alive(target) ? target : undefined, floor), ...prey });
+    const deed = this.show ? present(goal, hands, s, id, this.show) : f.st === ST.morph ? null : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, aimY: sight.y, aimP: sight.p, jolt: this.jolt, speed, ahead, across: side, swoop: this.dive(f, target && alive(target) ? target : undefined, floor), ...prey });
     this.deed = deed;
     this.near = jumped ? 0 : this.near + (this.orbit(deed) - this.near) * 0.5;
     this.extras(w, f, goal, deed);
@@ -300,6 +307,17 @@ export class Motion {
       was.bones.set(now.bones);
       was.heat = now.heat;
     }
+  }
+
+  private embark(f: Fighter, turn: number, speed: number, still: boolean): void {
+    const { helm } = this;
+    const k = helm ? f.fold / SYSTEM.morph.fold : 0;
+    if (helm && !still) {
+      if (!this.folded) helm.reset();
+      if (k === 1 && this.folded < 1) helm.lock();
+      helm.tick({ turn, climb: f.vy, speed, since: f.st === ST.morph ? f.sf : 99 });
+    }
+    this.folded = k;
   }
 
   private linger(f: Fighter, jumped: boolean): void {
@@ -530,7 +548,7 @@ export class Motion {
     a.y = lost ? sight.y : a.y + wrap(sight.y - a.y) * 0.5;
     a.p = lost ? sight.p : a.p + (sight.p - a.p) * 0.5;
     if (still) return;
-    const kick = !f.act || !deed || f.mk || MIGHT[f.act.id] ? 0 : (actOf(f.act.id, f.act.weapon).kick ?? 0);
+    const kick = !f.act || (!deed && !this.folded) || f.mk || MIGHT[f.act.id] ? 0 : (actOf(f.act.id, f.act.weapon).kick ?? 0);
     const volley = f.act?.spawns?.length ?? 1;
     if (kick) for (const e of w.events) if (fired(e, f)) this.joltV += (kick * 7.5) / Math.sqrt(volley);
     const w0 = 15 * this.style.heavy;
@@ -605,16 +623,24 @@ export class Motion {
     if (p.hold > 0.02 && fore) body.touch("L", new Vector3(...fore.at).applyMatrix4(chain(b[fore.bone]!, new Matrix4())), ease(p.hold));
     body.steady(this.firm);
     body.pads();
-    dress.trail(this.now, { x: f.vx, y: f.vy, z: f.vz });
+    const flow = { x: f.vx, y: f.vy, z: f.vz };
+    if (!this.folded) dress.trail(this.now, flow);
     if (this.style.swap) this.stow = clamp(this.stow + (this.p.blade > 0.5 ? 0.22 : -0.22), 0, 1);
     this.sheathe();
     const root = b["root"]!;
-    const gun = this.stow > 0.3 ? b["gun"] : undefined;
-    gun?.scale.setScalar(0.0001);
-    this.clear.solve(root, root.parent!.getWorldPosition(new Vector3()).y + Math.max(-40, floor) - sunk, this.firm);
-    gun?.scale.setScalar(1);
-    this.clasp(true);
-    this.sheathe();
+    if (this.folded < 1) {
+      const gun = this.stow > 0.3 ? b["gun"] : undefined;
+      gun?.scale.setScalar(0.0001);
+      this.clear.solve(root, root.parent!.getWorldPosition(new Vector3()).y + Math.max(-40, floor) - sunk, this.firm);
+      gun?.scale.setScalar(1);
+      this.clasp(true);
+      this.sheathe();
+    }
+    if (this.folded) {
+      fold(this.rig.model, this.folded, b);
+      this.helm!.pose(root, this.folded, floor, jolt);
+      dress.trail(this.now, flow);
+    }
     this.beat();
   }
 

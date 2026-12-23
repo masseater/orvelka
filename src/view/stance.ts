@@ -173,6 +173,14 @@ const dash = (p: Pose, c: Ctx): Plan => {
   return { foot: "free", stiff: sf < 8 ? 40 : 15, arms: sf < 8 ? 27 : 12, pace: 8, slack: 9, look: 1, limp: 0 };
 };
 
+const embark = (p: Pose, c: Ctx): Plan => {
+  const s = c.s.poses;
+  const burst = 1 - ease((c.sf - 4) / 14);
+  play(p, [[0, GATHER], [2, GATHER], [8, s.dash], [18, s.cruise]], c.sf);
+  p.heat = 0.68 + 0.32 * burst;
+  return { foot: "free", stiff: c.sf < 8 ? 40 : 15, arms: c.sf < 8 ? 30 : 12, pace: 8, slack: 9, look: 0, limp: 0 };
+};
+
 const brake = (p: Pose, c: Ctx): Plan => {
   const s = c.s.poses;
   const g = c.f.grounded === 1;
@@ -430,6 +438,7 @@ export function stance(p: Pose, c: Ctx): Plan {
     case ST.rise: return push(p, c);
     case ST.fall: return sink(p, c);
     case ST.dash: return dash(p, c);
+    case ST.morph: return embark(p, c);
     case ST.dashEnd:
     case ST.stepEnd: return brake(p, c);
     case ST.step: return sidestep(p, c);
