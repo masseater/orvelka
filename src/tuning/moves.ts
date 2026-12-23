@@ -234,7 +234,7 @@ export interface Skip {
   times: number;
   lift: number;
   keep: number;
-  least: number;
+  push: number;
 }
 
 export interface Character {

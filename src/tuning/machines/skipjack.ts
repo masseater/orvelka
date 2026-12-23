@@ -14,7 +14,7 @@ export const skipjack: MachineSpec = {
   creed: "水面は、落ちる場所ではなく跳ねる場所",
   character: {
     plan: "地面に触れても着地せずに跳ね続け、ブーストが切れてからも撃ち、斬る",
-    strong: ["レバーを入れたまま落ちると、3回まで着地せずに跳ねる", "ブーストを使わない水切りが、跳ねるたびに戻る", "地を走る石と、足を鈍らせる潮だまりで着地を取る"],
+    strong: ["レバーを入れたまま落ちると、着地せずに3回まで跳ね、跳ねるたびに向きを選べる", "ブーストを使わない水切りが、跳ねるたびに戻る", "地を走る石と、足を鈍らせる潮だまりで着地を取る"],
     weak: ["2500でいちばん耐久が低い", "1発の威力が低く、まとまった威力は格闘に頼る", "跳ね終わったところの着地は長い"],
     range: [48, 104],
     beats: ["kedge"], fears: ["ballast"],
@@ -25,7 +25,7 @@ export const skipjack: MachineSpec = {
   },
   hp: 580, dashes: 7, lock: 146, walk: 0.48, rise: 1.12, dash: 3.5, cruise: 1.98, turn: 5.6 * DEG, crawler: false,
   inertia: { hold: 0.992, push: 0.012, brake: 0.962, bend: 0.8 * DEG, low: 0.7 },
-  skip: { times: 3, lift: 0.95, keep: 0.93, least: 1.1 },
+  skip: { times: 3, lift: 0.95, keep: 0.93, push: 1.35 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   morph: {
     name: "平底船", speed: 2.6, burst: 3.9, turn: 3.2 * DEG, climb: 0.8, dive: 1.2, cost: 700, drain: 17, slide: 20,

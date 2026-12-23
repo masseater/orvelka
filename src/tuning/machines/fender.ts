@@ -62,7 +62,7 @@ export const fender: MachineSpec = {
     },
     spMelee: {
       id: "fender.spmelee", label: "受け身構え", help: "弾を受けると、その勢いでレバーの方向へ弾んで踏みつける。格闘を受けると殴り返す", weapon: "special", cost: 500, ammo: { max: 2, reload: 300, mode: "each" },
-      use: { for: "ward", at: [0, 34], weight: 1 },
+      use: { for: "ward", at: [0, 150], weight: 1.4 },
       start: 3, total: 44, move: "stop", slip: 0.92, face: "snap", counter: { from: 3, to: 34 }, barrier: { from: 3, to: 34 }, camera: [{ from: 1, to: 34, ease: 10, back: 20, dolly: 0.86, orbit: 14, rise: -5 }],
       lever: {
         back: {

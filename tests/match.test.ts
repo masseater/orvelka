@@ -2,8 +2,9 @@ import { describe, expect, test } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
 import { playMatch } from "../src/ai/league.ts";
 import { NEUTRAL } from "../src/sim/input.ts";
-import { createWorld } from "../src/sim/state.ts";
+import { type SimEvent, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
+import { machineIndex } from "../src/tuning.ts";
 import { setupOf } from "./drive.ts";
 
 describe("CPU", () => {
@@ -21,6 +22,20 @@ describe("CPU", () => {
       return out;
     };
     expect(run(true).slice(0, 253)).toEqual(run(false).slice(0, 253));
+  });
+  test("変形して飛び、押し続けて撃ち、巻き切ってから撃ち、水面を跳ねる", { timeout: 60000 }, () => {
+    const crew = ["ballast", "skipjack", "outrigger", "capstan"];
+    const log: SimEvent[] = [];
+    for (const s of [0, 1, 2] as const) {
+      playMatch({ stage: s, seed: 41 + s, slots: crew.map((id) => ({ machine: machineIndex(id), burst: s })) }, 4, (w) => {
+        log.push(...w.events);
+      });
+    }
+    const count = (t: SimEvent["t"], slot: number, s = "", v = -1): number => log.filter((e) => e.t === t && e.a === slot && e.s.startsWith(s) && (v < 0 || e.v === v)).length;
+    crew.forEach((id, slot) => expect(count("morph", slot, "", 1), id).toBeGreaterThan(6));
+    expect(count("shoot", 0, "ballast.main") / count("charge", 0, "ballast.main")).toBeGreaterThan(3);
+    expect(count("skip", 1)).toBeGreaterThan(6);
+    expect(count("charge", 3, "capstan.main.three")).toBeGreaterThan(2);
   });
   test("強いほど勝つ", { timeout: 60000 }, () => {
     let won = 0;

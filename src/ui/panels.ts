@@ -43,7 +43,7 @@ export function armsPanel(i: number, key?: KeyOf): Panel {
   const melee = kinds(MELEE.filter(([k]) => m.melee[k] !== leap).map(([k, n]) => [n, m.melee[k].label]));
   const chain = kinds(forksOf(i, "melee.n").map((b: Fork) => [b.lever ? LEAN[b.lever] : PUSH[b.press], `${b.to.label}${b.mode === undefined ? "" : `（${m.modes[b.mode]!.name}）`}`]));
   const flight = m.morph ? row("C", "jump", `${m.morph.name}に変形`, "押したまま、レバーを同じ向きへ2回。両方を放すと解ける") + BUTTONS.map((b) => [b, m.morph!.arms[b]] as const).map(([b, d]) => (d ? under(`変形中 ${PUSH[b]}`, d.label, after("変形中。", d.help ?? "")) : "")).join("") : "";
-  const skip = m.skip ? row("着地", null, "跳ね返り", `レバーを入れたまま落ちると、着地せずに${m.skip.times}回まで跳ねる`) : "";
+  const skip = m.skip ? row("着地", null, "跳ね返り", `レバーを入れたまま落ちると、着地せずにその向きへ${m.skip.times}回まで跳ねる`) : "";
   return {
     kind: "spec",
     html: `${plate(i)}<dl>${forms("A", "shot", a.main)}${row("B", "melee", m.melee.n.label, melee)}${leap ? under(WAY.back, leap.label, leap.help) : ""}<dt class="by">当てて</dt><dd><small>${chain}</small></dd>${forms("A+B", "sub", a.sub)}${move("A+C", "spShot", a.spShot)}${move("B+C", "spMelee", a.spMelee)}${move("溜A", null, a.chargeShot)}${move("溜B", null, a.chargeMelee)}${move("覚醒中", "burst", a.super)}${flight}${skip}</dl>`,

@@ -36,9 +36,9 @@ export const limpet: MachineSpec = {
       from: ["spMelee"], press: "main", when: "fire",
       to: {
         id: "limpet.mouth", label: "殻口砲", help: "殻を閉じたまま、口から速い弾を撃つ。押し続けると3発まで撃てる", weapon: "shot", feed: "limpet.main",
-        use: { for: "punish", at: [24, 156], weight: 3 },
+        use: { for: "poke", at: [24, 156], weight: 3 },
         start: 12, total: 58, move: "stop", slip: 0.9, face: "follow", barrier: { from: 0, to: 46, around: true }, loop: { from: 8, to: 40, max: 3 }, camera: cam.snipe(12, { dolly: 0.86, orbit: 0, fov: -5 }),
-        spawns: [{ at: 12, from: [0, 9, 8], shot: shot({ look: "shell", dmg: 80, corr: 0.3, down: 2, speed: 8.4, home: 0.25 * DEG, radius: 1.4, life: 60 }) }],
+        spawns: [{ at: 12, from: [0, 5.5, 5], shot: shot({ look: "shell", dmg: 80, corr: 0.3, down: 2, speed: 8.4, home: 0.25 * DEG, radius: 1.4, life: 60 }) }],
       },
     },
     { from: STRINGS, press: "main", to: pointBlank("limpet.shot", "貝付け", "貝を押し付けて爆ぜさせる。すぐ終わる強制ダウン", 11, [{ at: 11, from: [3.4, 8, 6], shot: muzzleShot({ look: "barnacle", dmg: 95, speed: 4.6, blast: 9 }) }]) },

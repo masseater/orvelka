@@ -1,5 +1,5 @@
 import { BTN } from "../sim/input.ts";
-import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, swarms, trunk, type ActionDef, type Aim, type Button, type Lever, type MeleeKey, type MoveCard, type MoveKey, type Weapon } from "../tuning.ts";
+import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, swarms, trunk, type ActionDef, type Aim, type Button, type Lever, type MeleeDef, type MeleeKey, type MoveCard, type MoveKey, type Weapon } from "../tuning.ts";
 import { land, prospect, strokeOf } from "./combo.ts";
 
 export interface Play {
@@ -23,10 +23,12 @@ export interface Play {
   links: string[];
   over: boolean;
   stays: boolean;
+  nose: number;
+  relayed: boolean;
 }
 
 export interface Chop {
-  key: MeleeKey;
+  key: MeleeKey | "fly";
   x: 0 | 1;
   y: -1 | 0 | 1;
   approach: number;
@@ -38,6 +40,8 @@ export interface Chop {
 
 export const BUTTONS: Record<Weapon | Button, number> = { main: BTN.shot, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, chargeShot: BTN.shot, chargeMelee: BTN.melee, super: BTN.burst, melee: BTN.melee };
 const INSTANT = 1e6;
+const LANDS = 3;
+const VOLLEY = 6;
 
 function flight(a: ActionDef): { lead: number; pace: number } {
   const q = a.assist?.[0];
@@ -47,7 +51,7 @@ function flight(a: ActionDef): { lead: number; pace: number } {
     const first = q.spawns?.[0];
     return first ? { lead: lead + first.at, pace: first.shot.speed } : { lead, pace: INSTANT };
   }
-  if (a.dive) return { lead: a.dive.from + 1, pace: a.dive.speed };
+  if (a.dive) return { lead: a.dive.from + LANDS, pace: INSTANT };
   if (a.blow) return { lead: a.blow.start, pace: INSTANT };
   const s = a.spawns?.[0];
   if (!s) return { lead: a.start, pace: INSTANT };
@@ -67,8 +71,11 @@ function spentAt(a: ActionDef): number {
 function powerOf(a: ActionDef): number {
   const s = a.spawns ?? [];
   if (s[0]?.shot.kind === "laser") return s[0].shot.dmg * 5;
+  if (a.loop) return s[0]!.shot.dmg * s.length * Math.min(a.loop.max ?? VOLLEY, VOLLEY) * 0.6;
   return Math.max(a.blow?.dmg ?? 0, a.assist?.[0]?.blow?.dmg ?? 0, s.reduce((n, q) => n + q.shot.dmg, 0) * (s.length > 2 ? 0.6 : 1));
 }
+
+const RELAYS = new Set([...CARDS.values()].flatMap((c) => (isMelee(c.def) ? [] : (c.def.spawns ?? []).flatMap((s) => s.shot.relay ?? []))));
 
 const over = (a: ActionDef): boolean => a.spawns?.some((s) => s.over !== undefined || s.shot.kind === "lob" || swarms(s.shot) || s.shot.kind === "drone") ?? false;
 
@@ -85,6 +92,7 @@ export const PLAYS: ReadonlyMap<string, Play> = new Map([...CARDS.values()].flat
     id: c.id, key: c.key as MoveKey, weapon: c.weapon, def, aim: def.use?.for ?? "punish", near: def.use?.at[0] ?? 0, far: def.use?.at[1] ?? 999, weight: def.use?.weight ?? 0,
     btn: BUTTONS[c.weapon === "branch" ? c.forks[0]!.press : c.weapon], lean: c.lever ?? c.forks[0]?.lever ?? (c.weapon === "melee" && !c.fly ? "back" : undefined), slot: c.slot, charged: c.weapon === "chargeShot" || c.weapon === "chargeMelee",
     ...flight(def), spent: spentAt(def), power: powerOf(def), drops: [...new Set(drops)], links, over: over(def), stays: stays(def),
+    nose: def.spawns?.[0]?.nose ?? Math.PI, relayed: RELAYS.has(c.id),
   }]];
 }));
 
@@ -96,11 +104,11 @@ export const WINGS: readonly (readonly Play[])[] = MACHINES.map((_, machine) => 
 const LEVER: Record<MeleeKey, [0 | 1, -1 | 0 | 1]> = { n: [0, 0], f: [0, 1], s: [1, 0], b: [0, -1], d: [0, 1] };
 const CALM = 1e6;
 const FRESH = { corr: 0, down: 0, taken: 0, hp: CALM, at: 0, gain: 0 };
-export const CHOPS: readonly (readonly Chop[])[] = MACHINES.map((m, machine) => (Object.keys(m.melee) as MeleeKey[]).flatMap((key) => {
-  const d = m.melee[key];
-  if (!isMelee(d)) return [];
+export const CHOPS: readonly (readonly Chop[])[] = MACHINES.map((m, machine) => ([...Object.entries(m.melee), ["fly", m.morph?.arms.melee]] as [Chop["key"], ActionDef | MeleeDef | undefined][]).flatMap(([key, d]) => {
+  if (!d || !isMelee(d)) return [];
+  const [x, y] = key === "fly" ? LEVER.n : LEVER[key];
   return [{
-    key, x: LEVER[key][0], y: LEVER[key][1], approach: d.approach, speed: d.speed, reach: d.rush * d.speed + d.approach, first: d.stages[0]!.start,
+    key, x, y, approach: d.approach, speed: d.speed, reach: d.rush * d.speed + d.approach, first: d.stages[0]!.start,
     power: prospect(machine, 0, false, `melee.${key}`, 0, land(strokeOf(d), FRESH, CALM), CALM, SYSTEM.boostMax),
   }];
 }));

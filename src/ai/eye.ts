@@ -21,6 +21,8 @@ export interface Foe {
   target: number;
   lock: number;
   sink: number;
+  slip: number;
+  skims: boolean;
 }
 export interface Threat {
   id: number;
@@ -62,7 +64,8 @@ export function look(w: World, me: Fighter): Sight {
     foes.push({
       slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, left: busyFor(f), rush: swinging ? 1 : 0,
       out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, target: aimedAt(f), lock: spec(f).lock, sink: spec(f).modes[f.mode]!.sink ?? 1,
-      wall: shield || walled(f, angle), trap: shield || braced(f),
+      wall: shield || walled(f, angle), trap: shield || braced(f), slip: f.act?.evade ? Math.max(0, f.act.evade.to - f.af) : 0,
+      skims: f.skips > 0,
     });
     if (swinging) threats.push({ id: -1 - f.slot, kind: "rush", target: aimedAt(f), x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, r: 0 });
   }
@@ -125,11 +128,11 @@ export function gapOf(w: World, f: Foe, lag: number, me: number): Gap | null {
   if (HELPLESS.has(f.st)) return f.left - lag > 1 ? { from: 0, to: f.left - lag, soft: false } : null;
   if (f.st === ST.act) {
     if (f.rush && f.target !== me) return { from: 0, to: Math.max(26, f.left - lag), soft: false };
-    return f.left - lag > 6 ? { from: 0, to: f.left - lag, soft: false } : null;
+    return f.left - lag > 6 ? { from: Math.max(0, f.slip - lag), to: f.left - lag, soft: false } : null;
   }
   if (f.st === ST.knock) return { from: 0, to: 18, soft: false };
   if (f.st !== ST.fall && f.st !== ST.dashEnd && f.st !== ST.stepEnd) return null;
-  if (f.vy > 0.1) return null;
+  if (f.vy > 0.1 || f.skims) return null;
   const at = landsIn(w, f) - lag;
   const to = at + SYSTEM.landing.base + 4;
   return to > 2 ? { from: Math.max(0, at), to, soft: true } : null;

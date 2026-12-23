@@ -1102,11 +1102,15 @@ const pooled = (w: World, f: Fighter): boolean =>
 function skim(w: World, f: Fighter): boolean {
   const q = spec(f).skip;
   if (!q || !f.input.rest) return false;
-  if (!pooled(w, f)) {
-    if (f.skips <= 0 || len2(f.vx, f.vz) < q.least) return false;
+  if (pooled(w, f)) drag(f, q.keep);
+  else {
+    if (f.skips <= 0) return false;
     f.skips--;
+    const [lx, lz] = lever(w, f);
+    const v = Math.max(q.push, len2(f.vx, f.vz) * q.keep);
+    f.vx = lx * v;
+    f.vz = lz * v;
   }
-  drag(f, q.keep);
   f.vy = q.lift;
   actionsOf(spec(f)).forEach((a, k) => {
     if (a?.ammo?.mode === "land") f.ammo[k] = a.ammo.max;

@@ -1,12 +1,13 @@
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { cpus } from "node:os";
-import { CPU, MACHINES } from "../src/tuning.ts";
+import { CPU, MACHINES, machineIndex } from "../src/tuning.ts";
 
 const flags = new Map(process.argv.slice(2).filter((a) => a.startsWith("--")).map((a) => a.slice(2).split("=")));
 const tries = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const reps = Number(flags.get("reps") ?? 8);
 const level = Number(flags.get("level") ?? CPU.levels.length - 1);
 const against = Number(flags.get("against") ?? level);
+const among = flags.get("with")?.split(",").map(machineIndex);
 
 function witsOf(text) {
   const wits = structuredClone(CPU.wits);
@@ -29,7 +30,7 @@ if (!isMainThread) {
     }));
   });
 } else {
-  const pairs = MACHINES.flatMap((_, a) => MACHINES.map((_, b) => [a, b]).filter(([p, q]) => p <= q));
+  const pairs = MACHINES.flatMap((_, a) => MACHINES.map((_, b) => [a, b]).filter(([p, q]) => p <= q && (!among || among.includes(p) || among.includes(q))));
   const jobs = [];
   let seed = 100;
   for (let r = 0; r < reps; r++) for (const pair of pairs) for (const side of [0, 1]) {
