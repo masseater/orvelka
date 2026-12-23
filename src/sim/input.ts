@@ -38,6 +38,8 @@ export interface InputState {
   cmdAge: number;
   cmdX: number;
   cmdY: number;
+  cmdRest: number;
+  rest: number;
   searchHit: number;
   orderHit: number;
   jumpEdge: number;
@@ -46,7 +48,7 @@ export interface InputState {
 
 export const createInput = (): InputState => ({
   x: 0, y: 0, btn: 0, prev: 0, prevX: 0, prevY: 0, tapX: 0, tapY: 0, tapAge: 99, downAge: 99, jumpAge: 99, shotAge: 99, meleeAge: 99,
-  shotHold: 0, meleeHold: 0, cmd: CMD.none, cmdAge: 99, cmdX: 0, cmdY: 0, searchHit: 0, orderHit: 0, jumpEdge: 0, follow: CMD.none,
+  shotHold: 0, meleeHold: 0, cmd: CMD.none, cmdAge: 99, cmdX: 0, cmdY: 0, cmdRest: 0, rest: 0, searchHit: 0, orderHit: 0, jumpEdge: 0, follow: CMD.none,
 });
 
 function put(s: InputState, cmd: Cmd): void {
@@ -54,6 +56,7 @@ function put(s: InputState, cmd: Cmd): void {
   s.cmdAge = 0;
   s.cmdX = s.x;
   s.cmdY = s.y;
+  s.cmdRest = s.rest;
   s.follow = CMD.none;
 }
 
@@ -76,6 +79,7 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   s.y = p.y;
   s.btn = p.btn;
   s.cmdAge = Math.min(99, s.cmdAge + 1);
+  s.rest = s.x || s.y ? Math.min(99, s.rest + 1) : 0;
   if (s.cmdAge > SYSTEM.input.buffer) s.cmd = CMD.none;
   s.tapAge = Math.min(99, s.tapAge + 1);
   s.downAge = Math.min(99, s.downAge + 1);

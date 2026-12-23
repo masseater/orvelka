@@ -21,7 +21,7 @@ export const halyard: MachineSpec = {
     style: { melee: 0.32, high: 0.3, hop: 0.5 },
   },
   hp: 700, dashes: 8, lock: 172, walk: 0.46, rise: 1.12, dash: 3.62, cruise: 2.0, turn: 5 * DEG, crawler: false,
-  hop: { keep: 0.96, low: 0.5, glide: 0.994, drift: 0.96, brake: 0.93, turn: 1.2 * DEG },
+  inertia: { hold: 0.994, push: 0.012, brake: 0.965, bend: 0.8 * DEG, low: 0.65 },
   modes: [{ name: "巻帆", speed: 1, dashes: 8 }, { name: "展帆", speed: 1.1, dashes: 9 }],
   charge: { shot: 105, melee: 110 },
   routes: [

@@ -18,7 +18,7 @@ export const kedge: MachineSpec = {
     style: { melee: 0.16, high: 0.3, hop: 0.4 },
   },
   hp: 530, dashes: 6, lock: 160, walk: 0.47, rise: 1.02, dash: 3.12, cruise: 1.84, turn: 5.6 * DEG, crawler: false,
-  hop: { keep: 0.88, low: 0.5, glide: 0.989, drift: 0.957, brake: 0.93, turn: 1 * DEG },
+  inertia: { hold: 0.989, push: 0.012, brake: 0.962, bend: 0.8 * DEG, low: 0.65 },
   modes: [{ name: "曳航", speed: 1.03, dashes: 6 }, { name: "投錨", speed: 0.92, dashes: 6 }],
   charge: { shot: 100, melee: 110 },
   routes: [

@@ -176,38 +176,36 @@ function startStep(w: World, f: Fighter): void {
   emit(w, "step", f, rainbow ? 1 : 0);
 }
 
-const HOP = { none: 0, high: 1, low: 2, step: 3 } as const;
-const hopOf = (f: Fighter) => (f.hop === HOP.step ? M.stepHop : spec(f).hop);
+const HOP = { none: 0, high: 1, low: 2 } as const;
+const skids = (f: Fighter): boolean => f.st === ST.dash || f.st === ST.dashEnd || f.st === ST.slide;
 
 function startJump(w: World, f: Fighter): void {
+  const i = f.input;
   f.tapBoost = f.boost;
   if (f.st === ST.act) endAction(f);
-  if (f.st === ST.dash || f.st === ST.dashEnd || f.st === ST.slide) f.hop = f.input.x !== 0 || f.input.y !== 0 ? HOP.low : HOP.high;
-  else if (f.st === ST.step) f.hop = HOP.step;
-  else f.hop = HOP.none;
-  if (f.hop) {
-    drag(f, hopOf(f).keep);
-    f.hopAge = 0;
-  } else emit(w, "jump", f);
+  f.hop = len2(f.vx, f.vz) < spec(f).walk * M.hopFrom ? HOP.none : skids(f) && i.cmdRest > SYSTEM.input.hopRest ? HOP.low : HOP.high;
+  if (f.hop) f.hopAge = 0;
+  else emit(w, "jump", f);
   setState(f, ST.rise);
   f.grounded = 0;
 }
 
-function coast(f: Fighter, lx: number, lz: number): boolean {
+function soar(f: Fighter, lx: number, lz: number, rate: number): void {
+  const n = spec(f).inertia;
+  const top = spec(f).cruise * rate;
   const v = len2(f.vx, f.vz);
-  if (!f.hop || v < spec(f).walk * M.riseWalk * M.hopFloor) {
-    f.hop = HOP.none;
-    return false;
+  if (v > 1e-6) {
+    const along = (f.vx * lx + f.vz * lz) / v;
+    const keep = (v > top ? (top + (v - top) * M.overspeed) / v : 1) * (along < 0 ? n.hold + (n.hold - n.brake) * along : n.hold);
+    if ((lx || lz) && along > M.bendCone) {
+      const to = turnTo(atan2(f.vx, f.vz), atan2(lx, lz), n.bend);
+      f.vx = sin(to) * v;
+      f.vz = cos(to) * v;
+    }
+    drag(f, keep);
   }
-  const h = hopOf(f);
-  const along = (f.vx * lx + f.vz * lz) / v;
-  const keep = along >= 0 ? h.drift + (h.glide - h.drift) * along : h.drift + (h.drift - h.brake) * along;
-  const now = atan2(f.vx, f.vz);
-  const to = along > 0.1 ? turnTo(now, atan2(lx, lz), h.turn) : now;
-  f.vx = sin(to) * v * keep;
-  f.vz = cos(to) * v * keep;
-  if (along > 0.1) f.yaw = turnTo(f.yaw, to, spec(f).turn);
-  return true;
+  f.vx += lx * n.push * rate;
+  f.vz += lz * n.push * rate;
 }
 
 const LINK = { none: 0, route: 1, cut: 2, fork: 3 } as const;
@@ -695,28 +693,17 @@ function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.rise: {
-      f.vy += (m.rise * rate * (f.hop === HOP.low ? m.hop.low : 1) - f.vy) * M.riseAccel;
-      if (coast(f, lx, lz)) {
-        spend(f, SYSTEM.boostMax / B.riseFrames);
-        if ((!holdJump && f.sf > M.riseMin) || f.boost <= 0) setState(f, ST.fall);
-        break;
-      }
-      drag(f, M.riseDrag);
-      if (steered) {
-        const v = m.walk * M.riseWalk * rate;
-        f.vx += (lx * v - f.vx) * M.riseSteer;
-        f.vz += (lz * v - f.vz) * M.riseSteer;
-        f.yaw = turnTo(f.yaw, atan2(lx, lz), m.turn);
-      }
+      if (f.hop === HOP.low && f.sf <= SYSTEM.input.hopFix && !steered) f.hop = HOP.high;
+      f.vy += (m.rise * rate * (f.hop === HOP.low ? m.inertia.low : 1) - f.vy) * M.riseAccel;
+      soar(f, lx, lz, rate);
+      if (steered) f.yaw = turnTo(f.yaw, atan2(lx, lz), m.turn);
       spend(f, SYSTEM.boostMax / B.riseFrames);
       if ((!holdJump && f.sf > M.riseMin) || f.boost <= 0) setState(f, ST.fall);
       break;
     }
     case ST.fall: {
       f.vy = Math.max(M.terminal, f.vy - M.gravity);
-      if (coast(f, lx, lz)) break;
-      f.vx = f.vx * M.airDrag + lx * M.airDrift;
-      f.vz = f.vz * M.airDrag + lz * M.airDrift;
+      soar(f, lx, lz, rate);
       break;
     }
     case ST.dash: {

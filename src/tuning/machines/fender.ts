@@ -19,7 +19,7 @@ export const fender: MachineSpec = {
     style: { melee: 0.72, high: 0.18, hop: 0.35 },
   },
   hp: 650, dashes: 6, lock: 136, walk: 0.44, rise: 1.02, dash: 3.3, cruise: 1.9, turn: 5 * DEG, crawler: false,
-  hop: { keep: 0.9, low: 0.55, glide: 0.988, drift: 0.954, brake: 0.92, turn: 0.8 * DEG },
+  inertia: { hold: 0.988, push: 0.01, brake: 0.96, bend: 0.6 * DEG, low: 0.68 },
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 90, melee: 100 },
   routes: [

@@ -19,7 +19,7 @@ export const harpoon: MachineSpec = {
     style: { melee: 0.75, high: 0.22, hop: 0.5 },
   },
   hp: 710, dashes: 7, lock: 140, walk: 0.47, rise: 1.06, dash: 3.5, cruise: 1.93, turn: 5.2 * DEG, crawler: false,
-  hop: { keep: 0.94, low: 0.5, glide: 0.992, drift: 0.958, brake: 0.93, turn: 1 * DEG },
+  inertia: { hold: 0.992, push: 0.011, brake: 0.965, bend: 0.7 * DEG, low: 0.65 },
   modes: [{ name: "槍", speed: 1, dashes: 7 }, { name: "素手", speed: 1.05, dashes: 8, reach: 0.78 }],
   charge: { shot: 85, melee: 105 },
   routes: [

@@ -188,13 +188,12 @@ export interface Branch {
   to: ActionDef | MeleeDef;
 }
 
-export interface Hop {
-  keep: number;
-  low: number;
-  glide: number;
-  drift: number;
+export interface Inertia {
+  hold: number;
+  push: number;
   brake: number;
-  turn: number;
+  bend: number;
+  low: number;
 }
 
 export interface Mode {
@@ -234,7 +233,7 @@ export interface MachineSpec {
   dash: number;
   cruise: number;
   turn: number;
-  hop: Hop;
+  inertia: Inertia;
   crawler: boolean;
   modes: Mode[];
   charge: { shot: number; melee: number };

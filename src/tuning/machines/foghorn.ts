@@ -20,7 +20,7 @@ export const foghorn: MachineSpec = {
     style: { melee: 0.12, high: 0.22, hop: 0.3 },
   },
   hp: 630, dashes: 6, lock: 182, walk: 0.42, rise: 1.0, dash: 3.18, cruise: 1.86, turn: 4.6 * DEG, crawler: false,
-  hop: { keep: 0.82, low: 0.55, glide: 0.986, drift: 0.952, brake: 0.92, turn: 0.7 * DEG },
+  inertia: { hold: 0.986, push: 0.009, brake: 0.955, bend: 0.5 * DEG, low: 0.7 },
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 100, melee: 110 },
   routes: [

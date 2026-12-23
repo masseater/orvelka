@@ -28,7 +28,9 @@ export const SYSTEM = {
     buffer: 10,
     hopSure: 8,
     stepHold: 2,
-    dashHold: 3,
+    dashHold: 6,
+    hopRest: 3,
+    hopFix: 4,
     retarget: 40,
   },
   landing: {
@@ -40,8 +42,6 @@ export const SYSTEM = {
   move: {
     gravity: 0.062,
     terminal: -1.72,
-    airDrag: 0.978,
-    airDrift: 0.014,
     walkGrip: 0.22,
     walkTurn: 1.6,
     dashMin: 12,
@@ -55,11 +55,9 @@ export const SYSTEM = {
     dashTurn: 2.6 * DEG,
     riseMin: 4,
     riseAccel: 0.17,
-    riseDrag: 0.984,
-    riseSteer: 0.03,
-    riseWalk: 1.25,
-    hopFloor: 1.1,
-    stepHop: { keep: 1, low: 1, glide: 0.985, drift: 0.982, brake: 0.95, turn: 0.4 * DEG },
+    hopFrom: 1.4,
+    overspeed: 0.92,
+    bendCone: -0.5,
     stopSlip: 0.93,
     stopLift: 0.2,
     stopSink: 0.72,
@@ -79,7 +77,7 @@ export const SYSTEM = {
     enter: { gravity: 0.05, terminal: -2.4 },
   },
   drag: {
-    dashEnd: 0.95, slide: 0.945, stepEnd: 0.9, land: 0.8, guard: 0.9, guardHit: 0.88, recoil: 0.88, stagger: 0.88, stun: 0.94, knock: 0.978, ukemi: 0.96, down: 0.88,
+    dashEnd: 0.965, slide: 0.945, stepEnd: 0.9, land: 0.8, guard: 0.9, guardHit: 0.88, recoil: 0.88, stagger: 0.88, stun: 0.94, knock: 0.978, ukemi: 0.96, down: 0.88,
   },
   sink: {
     guard: 0.6, recoil: 0.8,

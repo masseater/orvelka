@@ -52,10 +52,48 @@ describe("慣性ジャンプ", () => {
     expect(held.far).toBeLessThan(free.far * 0.85);
     expect(held.high).toBeLessThan(free.high);
   });
-  test("跳んだあとに、レバーを進む向きへ入れないと伸びない", () => {
+  test("レバーを離したままでも勢いが残り、進む向きへ入れるとさらに伸び、逆へ入れると短く止まる", () => {
     const [on, off, back] = [fly(0, FREE), fly(0, "5*2 C*8", "5*200"), fly(0, "5*2 C 4C*7", "4*200")];
-    expect(on.far).toBeGreaterThan(off.far * 1.2);
-    expect(off.far).toBeGreaterThan(back.far);
+    expect(on.far).toBeGreaterThan(off.far * 1.04);
+    expect(off.far).toBeGreaterThan(back.far * 1.3);
+  });
+  const track = (m: number, script: string): { v: number; way: number; st: number; air: number }[] => {
+    const r = rig([m, null, 0, null], { dist: 900 });
+    const f = at(r, 0);
+    const out: { v: number; way: number; st: number; air: number }[] = [];
+    r.play([script], 0, () => {
+      if (out.some((o) => o.air) && r.log.some((e) => e.t === "land")) return;
+      out.push({ v: Math.hypot(f.vx, f.vz), way: Math.atan2(f.vx, f.vz) * (180 / Math.PI), st: f.st, air: f.grounded ? 0 : 1 });
+    });
+    return out;
+  };
+  const DASH = "6C 6 6C 6*11";
+  test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s は、跳ぶ瞬間に速度を落とさず、勢いが半分になる前に着地する", (_, m) => {
+    for (const leap of [FREE, HELD]) {
+      const seen = track(m, `${DASH} ${leap} 5*200`);
+      const up = seen.findIndex((o, i) => i > 12 && o.st === ST.rise);
+      expect(seen[up]!.v, leap).toBeGreaterThan(seen[up - 1]!.v * 0.96);
+    }
+    const free = track(m, `${DASH} 5*2 C*8 5*200`);
+    const up = free.findIndex((o, i) => i > 12 && o.st === ST.rise);
+    expect(free.at(-1)!.v).toBeGreaterThan(free[up]!.v * 0.4);
+  });
+  test("跳んだあとに横へ入れると、勢いを保ったまま曲がる", () => {
+    const seen = track(0, `${DASH} 5*2 C 8C*7 8*200`);
+    const end = seen.at(-1)!;
+    expect(Math.abs(end.way - 90)).toBeGreaterThan(45);
+    expect(end.v).toBeGreaterThan(MACHINES[0]!.cruise * 0.8);
+  });
+  test("ダッシュを止めて落ちはじめてから跳んでも、残った勢いを引き継ぐ", () => {
+    const seen = track(0, `C 5 6C 6 6C 6*11 5*18 C*8 5*200`);
+    const up = seen.findLastIndex((o, i) => i > 0 && o.st === ST.rise && seen[i - 1]!.st !== ST.rise);
+    expect(seen[up]!.v).toBeGreaterThan(seen[up - 1]!.v * 0.96);
+    expect(seen[up]!.v).toBeGreaterThan(1);
+  });
+  test("レバーを離すのが少し遅れても、高い慣性ジャンプになる", () => {
+    const [late, slow] = [fly(0, "6*2 6C*3 C*5"), fly(0, "6*2 6C*6 C*2")];
+    expect(late.jumps).toEqual([1]);
+    expect(slow.jumps).toEqual([2]);
   });
   test("伸びは機体で違い、FID が最も遠く、BOLLARD と LIMPET が最も短い", () => {
     const order = MACHINES.map((m, i) => ({ id: m.id, far: fly(i, FREE).far })).sort((p, q) => q.far - p.far).map((p) => p.id);

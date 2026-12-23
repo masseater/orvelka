@@ -27,7 +27,7 @@ export const sextant: MachineSpec = {
     style: { melee: 0.2, high: 0.4, hop: 0.45 },
   },
   hp: 610, dashes: 7, lock: 176, walk: 0.46, rise: 1.08, dash: 3.44, cruise: 1.92, turn: 5 * DEG, crawler: false,
-  hop: { keep: 0.9, low: 0.55, glide: 0.991, drift: 0.961, brake: 0.94, turn: 1 * DEG },
+  inertia: { hold: 0.991, push: 0.011, brake: 0.965, bend: 0.7 * DEG, low: 0.68 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 95, melee: 110 },
   routes: [
