@@ -24,7 +24,7 @@ async function moor(name, home) {
 }
 
 const start = (page) => page.evaluate(() => {
-  const line = window.line = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.test:3478" }] });
+  const line = window.line = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.test:3478" }, { urls: "stun:203.0.113.99:3478" }, { urls: "stun:[2001:db8:ffff::9]:3478" }] });
   const lane = line.createDataChannel("x", { negotiated: true, id: 1 });
   window.opened = new Promise((done) => (lane.onopen = () => done(performance.now())));
   window.settle = () => new Promise((done) => {
@@ -38,8 +38,9 @@ const kinds = (sdp) => sdp.split("\r\n").filter((l) => l.startsWith("a=candidate
 
 for (const [net, names] of [["v6", ["chromium", "chromium"]], ["v6", ["chromium", "firefox"]], ["v6", ["firefox", "firefox"]], ["v4", ["chromium", "chromium"]]]) {
   execFileSync("bash", [`${import.meta.dirname}/up.sh`, net], { stdio: "inherit" });
-  const stun = spawn("ip", ["netns", "exec", "sixnet", "python3", `${import.meta.dirname}/stun.py`], { stdio: "ignore" });
+  const stun = spawn("ip", ["netns", "exec", "sixnet", "python3", `${import.meta.dirname}/stun.py`], { stdio: ["ignore", "inherit", "inherit"] });
   await new Promise((done) => setTimeout(done, 1000));
+  execFileSync("ip", ["netns", "exec", "sixpa", "python3", `${import.meta.dirname}/ask.py`], { stdio: "inherit" });
   const [a, b] = await Promise.all([moor(names[0], "a"), moor(names[1], "b")]);
   await Promise.all([start(a.page), start(b.page)]);
   const offer = await a.page.evaluate(async () => {
