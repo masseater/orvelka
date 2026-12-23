@@ -305,7 +305,7 @@ const scenes = {
     const give = async (body) => {
       const [chooser] = await Promise.all([page.waitForEvent("filechooser"), t.choose("ファイルから読む")]);
       await chooser.setFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from(body) });
-      await page.waitForTimeout(150);
+      await t.until(() => window.orvelka.shell.menu.word);
       await t.drive(3);
       return t.said();
     };
@@ -748,7 +748,8 @@ const scenes = {
     await t.choose("自分の機体");
     await t.press("ArrowRight", "ArrowRight");
     must((await t.row()).value.startsWith("ボラード") && (await stands()) !== 2, "選んだ機体がもう届いている");
-    await page.waitForTimeout(900);
+    await t.until(() => window.orvelka.shell.room.machine === null);
+    await page.waitForTimeout(300);
     must((await stands()) === null, `届くのを待つ間、違う機体(${await stands()})が立っている`);
     arrive();
     await t.until(() => window.orvelka.shell.room.machine === 2);
