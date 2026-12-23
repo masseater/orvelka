@@ -61,7 +61,8 @@ export async function plant(q: URLSearchParams): Promise<void> {
           else emit(w, t0 as SimEvent["t"], f, Number(v0 ?? 0));
           continue;
         }
-        for (const sp of (c.def as ActionDef).spawns!) {
+        const { spawns, barrier } = c.def as ActionDef;
+        for (const sp of spawns ?? [{ from: [0, 9, 0], shot: barrier!.split! }]) {
           const [x, z] = [me.x + s * (ahead! + sp.from[2]) - k * (side! + sp.from[0]), me.z + k * (ahead! + sp.from[2]) + s * (side! + sp.from[0])];
           const shot = launch(w, bySlot(w, slot)!, sp.shot, [x, groundAt(w.stage, x, z, 60) + sp.from[1], z], slot ? 0 : me.yaw, 0, 0, c.id, 1, goalAt(slot ? 0 : 2, bySlot(w, slot ? 0 : 2), false));
           if (sp.shot.look === "pool") shot.y = groundAt(w.stage, x, z, 60);

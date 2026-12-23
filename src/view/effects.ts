@@ -51,7 +51,7 @@ const MIRE: V = lin(0xf2a900);
 const SLIP: V = lin(0x18b39a);
 const PRISM: V = lin(0xffc21e);
 const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torpedo"]);
-const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4 };
+const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4, lamp: 1.5 };
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
 const WAKE = 13;
 const SHINE = 20;
@@ -202,6 +202,7 @@ export class Effects {
     const lead = volley[0] === e ? 1 : 0;
     const p = xyz(pos);
     const way: V = shot ? xyz(new Vector3(shot.vx, shot.vy, shot.vz).normalize()) : f ? [Math.sin(f.yaw), 0, Math.cos(f.yaw)] : [0, 1, 0];
+    if (look === "surf") return kit.spume(p, 8, { stage: w.stage, way: [way[0], 0.5, way[2]], speed: 1.3, size: 1.7, life: 28 });
     const jab = own && !!f?.act && !!actOf(f.act.id, f.act.weapon).jab;
     if (BLAZE.has(look)) {
       if (lead && !jab) kit.lamps.flash(p, [1, 0.6, 0.3], 300 * big * big, 6);

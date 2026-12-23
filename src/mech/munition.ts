@@ -1,7 +1,7 @@
 import type { BufferGeometry } from "three/webgpu";
 import { Builder, MAT, type Palette } from "./build.ts";
 import { bell, merge, rod } from "./kit.ts";
-import { type Poly, type V2, hull, lathe, slab, tube } from "./poly.ts";
+import { type Poly, type V2, type V3, hull, lathe, slab, tube } from "./poly.ts";
 import { read } from "./index.ts";
 import { scatter } from "./pack.ts";
 
@@ -44,6 +44,16 @@ const MAKERS: Record<string, () => BufferGeometry> = {
   stone: () => make("stone", 17, [
     { p: lathe([[0.1, -0.34], [1.1, -0.3], [1.62, -0.06], [1.66, 0.04], [1.1, 0.28], [0.1, 0.36]], 18, steel, "y").seam([0, 0, 0], [0, 1, 0], 0.12, accent), b: 0.02 },
   ]),
+  lamp: () => {
+    const line = (at: (a: number) => V3, n: number): Poly => tube(Array.from({ length: n + 1 }, (_, i) => at((i / n) * Math.PI * 2)), 0.055, frame, 6);
+    const net = [0, 1, 2, 3].map((i) => line((a) => [Math.sin(a) * 1.55 * Math.cos((i * Math.PI) / 4), Math.cos(a) * 1.55, Math.sin(a) * 1.55 * Math.sin((i * Math.PI) / 4)], 22));
+    const belts = [-0.75, 0, 0.75].map((y) => line((a) => [Math.sin(a) * Math.sqrt(2.4 - y * y), y, Math.cos(a) * Math.sqrt(2.4 - y * y)], 22));
+    return make("lamp", 20, [
+      { p: lathe([[0.02, -1.5], [0.57, -1.39], [1.06, -1.06], [1.39, -0.57], [1.5, 0], [1.39, 0.57], [1.06, 1.06], [0.57, 1.39], [0.02, 1.5]], 22, eye, "y"), b: 0.005 },
+      { p: merge(...net, ...belts), b: 0.005 },
+      { p: merge(lathe([[0.5, 1.36], [0.56, 1.42], [0.5, 1.72], [0.24, 1.84]], 14, brass, "y"), tube([[-0.24, 1.8, 0], [-0.2, 2.2, 0], [0, 2.36, 0], [0.2, 2.2, 0], [0.24, 1.8, 0]], 0.07, brass, 8)), b: 0.01 },
+    ]);
+  },
   flare: () => make("flare", 18, [
     { p: lathe([[0.24, -1.3], [0.34, -1.2], [0.34, 0.5], [0.22, 0.9]], 12, trim, "z").seam([0, 0, -0.5], [0, 0, 1], 0.2, mark), b: 0.01 },
     { p: lathe([[0.22, 0.86], [0.4, 1.1], [0.34, 1.5], [0.04, 1.8]], 12, eye, "z"), b: 0.01 },

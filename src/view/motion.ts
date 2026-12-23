@@ -82,7 +82,7 @@ const STRETCHED = 0.92;
 const SWOOP = 6;
 const UP = new Vector3(0, 1, 0);
 const FLAT = new Vector3(1, 0, 1);
-const NUDGE = 0.32;
+const NUDGE = 0.2;
 const DETOUR: Record<Side, Vector3> = { R: new Vector3(-0.6, 0.35, 0.7), L: new Vector3(0.6, 0.35, 0.7) };
 
 export const fired = (e: SimEvent, f: Fighter): boolean => e.t === "shoot" && e.a === f.slot && e.v === 0 && Math.hypot(e.x - f.x, e.y - f.y - 8, e.z - f.z) < REACH;

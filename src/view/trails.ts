@@ -1,9 +1,9 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh } from "three/webgpu";
-import { abs, attribute, cameraPosition, clamp, cross, float, normalize, smoothstep, texture, varying, vec2, vec3, vec4 } from "three/tsl";
+import { abs, attribute, cameraPosition, clamp, cross, float, mix, normalize, smoothstep, texture, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Air, Sides, V } from "./air.ts";
 import { shining } from "./batch.ts";
 import { grainTexture } from "./grain.ts";
-import { type F4, f1, f3, f4, power } from "./node.ts";
+import { type F4, either, either3, f1, f3, f4, power } from "./node.ts";
 
 export interface Edge {
   a: V;
@@ -163,7 +163,7 @@ function eased(rows: readonly Edge[], fine: number): Edge[] {
   return out;
 }
 
-export const ARC = { slash: 0, wall: 1 } as const;
+export const ARC = { slash: 0, wall: 1, surf: 2 } as const;
 
 export class Arcs {
   readonly mesh: Mesh;
@@ -185,11 +185,21 @@ export class Arcs {
     const slashC = f3(tone.xyz.mul(body.mul(1.5)).add(vec3(5.2, 4.4, 3.3).mul(lip)).mul(fade));
     const slashA = f1(clamp(body.mul(0.88).add(lip), 0, 1).mul(fade));
     const rise = f1(texture(grainTexture(), vec2(u.mul(1.3).add(seed), v.mul(0.42).sub(clock as never))).x);
-    const rim = f1(smoothstep(0.2, 0, v).add(smoothstep(0.8, 1, v)).add(smoothstep(0.1, 0, u)).add(smoothstep(0.9, 1, u)).min(1));
-    const wallK = f1(smoothstep(0.38, 0.75, rise).mul(0.55).add(rim.mul(0.5)).add(0.12).mul(smoothstep(0, 0.12, v)).mul(smoothstep(1, 0.86, v)));
+    const rim = f1(smoothstep(0.16, 0.04, v).add(smoothstep(0.84, 0.96, v)).add(smoothstep(0.09, 0, u)).add(smoothstep(0.91, 1, u)).min(1));
+    const wallK = f1(smoothstep(0.52, 0.7, rise).mul(0.2).add(rim.mul(0.62)).add(0.045).mul(smoothstep(0, 0.05, v)).mul(smoothstep(1, 0.95, v)));
+    const churn = f1(texture(grainTexture(), vec2(u.mul(0.55).add(seed), v.mul(0.34).sub(f1(clock as never).mul(0.9)))).x);
+    const lace = f1(texture(grainTexture(), vec2(u.mul(1.9).add(seed.mul(2.3)), v.mul(0.9).sub(f1(clock as never).mul(1.7)))).x);
+    const vein = f1(smoothstep(0.1, 0, abs(lace.sub(0.5))).mul(smoothstep(0.05, 0.5, v)).mul(0.62));
+    const froth = f1(smoothstep(0.42, 0.72, churn.mul(0.52).add(lace.mul(0.2)).add(v.mul(0.56)).sub(0.1)).max(vein));
+    const ends = f1(smoothstep(0, 0.2, u).mul(smoothstep(1, 0.8, u)));
+    const torn = f1(smoothstep(1, 0.82, v.add(churn.sub(0.5).mul(0.55)).add(lace.sub(0.5).mul(0.35)).add(float(1).sub(ends).mul(0.3))).mul(smoothstep(0, 0.06, v)).mul(smoothstep(0, 0.35, ends.add(lace.mul(0.2)))));
+    const deep = f3(tone.xyz.mul(v.mul(0.75).add(0.34)).add(vec3(0.1, 0.13, 0.14).mul(v)));
+    const surfC = f3(mix(deep, vec3(1.5, 1.48, 1.42), froth).mul(torn));
+    const surfA = f1(torn.mul(mix(float(0.88), float(0.96), froth)));
     const wall = kind.greaterThan(0.5);
-    const colour = f3((wall as unknown as { select(a: unknown, b: unknown): F4 }).select(tone.xyz.mul(wallK), slashC));
-    const cover = f1((wall as unknown as { select(a: unknown, b: unknown): F4 }).select(wallK.mul(0.42), slashA));
+    const surf = kind.greaterThan(1.5);
+    const colour = either3(surf, surfC, either3(wall, f3(tone.xyz.mul(wallK)), slashC));
+    const cover = either(surf, surfA, either(wall, f1(wallK.mul(0.42)), slashA));
     const k = f1(tone.w.mul(float(1).sub(mist.mul(0.6))));
     m.outputNode = vec4(colour.mul(k), cover.mul(k)) as unknown as F4;
     this.weave = w;
@@ -202,17 +212,21 @@ export class Arcs {
 
   add(coarse: readonly Edge[], color: V, kind: number, seed: number, alpha: (t: number) => number, fine = 1): void {
     const rows = fine > 1 ? eased(coarse, fine) : coarse;
-    const n = rows.length;
+    this.sheet(rows.length, 5, (i, v) => {
+      const { a, b } = rows[i]!;
+      return [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, a[2] + (b[2] - a[2]) * v];
+    }, color, kind, seed, alpha);
+  }
+
+  sheet(n: number, lanes: number, at: (row: number, v: number) => V, color: V, kind: number, seed: number, alpha: (t: number) => number): void {
     const w = this.weave;
-    const lanes = 5;
     if (n < 2 || w.verts + n * lanes > w.limit) return;
     for (let i = 0; i < n; i++) {
-      const { a, b } = rows[i]!;
       const t = i / (n - 1);
       let first = 0;
       for (let k = 0; k < lanes; k++) {
         const v = k / (lanes - 1);
-        const id = w.vert([a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, a[2] + (b[2] - a[2]) * v], 0, [t, v, seed, kind], color, alpha(t));
+        const id = w.vert(at(i, v), 0, [t, v, seed, kind], color, alpha(t));
         if (!k) first = id;
       }
       if (i) for (let k = 0; k < lanes - 1; k++) w.quad(first - lanes + k, first - lanes + k + 1, first + k, first + k + 1);

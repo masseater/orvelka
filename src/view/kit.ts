@@ -16,6 +16,7 @@ export const IRON: V = lin(0x4a4340);
 export const SOOT: V = [0.075, 0.066, 0.062];
 export const ASH: V = [0.3, 0.27, 0.25];
 export const EMBER: V = [7.5, 2.9, 0.62];
+export const SPUME: V = [0.9, 0.93, 0.94];
 export const SPARK: V = [8, 5.4, 2.4];
 
 export interface Boom {
@@ -197,6 +198,17 @@ export class Kit {
         tint: [tint[0] * w, tint[1] * w, tint[2] * w], alpha: o.alpha ?? 0.7, drag, lit, rush: 1.9, tilt: 0, spin: 0, from: this.r(5, 0),
       });
     }
+  }
+
+  spume(at: V, n: number, o: { stage: Stage; way: V; speed: number; size?: number; spread?: number; life?: number }): void {
+    const { way, speed, size = 1.2, spread = 0.5, life = 24 } = o;
+    const lit = this.lit(o.stage, at[0], at[1], at[2]);
+    for (let i = 0; i < n; i++) {
+      const d = this.around();
+      const k = speed * this.r(1.2, 0.5);
+      this.clouds.add({ at: [at[0] + d[0] * size * 0.5, at[1] + d[1] * size * 0.4, at[2] + d[2] * size * 0.5], vel: [(way[0] + d[0] * spread) * k, (way[1] + d[1] * spread) * k, (way[2] + d[2] * spread) * k], size: size * this.r(1.3, 0.7), grow: size * 0.055, life: life * this.r(1.2, 0.7), tint: SPUME, alpha: 0.46, drag: 0.9, lift: -0.012, from: this.r(9, 4), lit, rush: 1.3, tilt: 2 });
+    }
+    this.sparks(at, n * 3, speed * 1.5, { color: [1.9, 1.9, 1.85], way: [way[0], way[1] + 0.5, way[2]], spread: spread * 1.3, size: 0.13, life: 20, fall: 0.07, stretch: 1.2 });
   }
 
   boom(at: V, R: number, o: Boom): void {

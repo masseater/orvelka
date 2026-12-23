@@ -97,7 +97,7 @@ export const skipjack: MachineSpec = {
       id: "skipjack.cs", label: "漂い灯", help: "ゆっくり追う大きな灯を浮かべる。足が止まらず、どの技の途中からでも落ちられる", weapon: "shot",
       use: { for: "setup", at: [14, 130], weight: 2 },
       start: 12, total: 30, move: "free", face: "keep",
-      spawns: [{ at: 12, from: [0, 14, 7], shot: shot({ look: "wave", dmg: 90, corr: 0.3, down: 2, hit: "stagger", speed: 3.1, home: 1 * DEG, radius: 2.4, life: 150 }) }],
+      spawns: [{ at: 12, from: [0, 14, 7], shot: shot({ look: "lamp", dmg: 90, corr: 0.3, down: 2, hit: "stagger", speed: 3.1, home: 1 * DEG, radius: 2.4, life: 150 }) }],
     },
     super: {
       id: "skipjack.super", label: "大水切り", help: "覚醒中の一度きり。水切り石を海面へ撒き続け、最後に大岩を滑らせる", weapon: "shot",

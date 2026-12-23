@@ -5,7 +5,7 @@ export type Impact = "cut" | "bash" | "scorch" | "chip" | "hit";
 
 const HOT: ReadonlySet<Look> = new Set<Look>(["beam", "lance", "flare", "laser"]);
 const LIVE: ReadonlySet<string> = new Set(["kedge|lance", "bollard|lance", "capstan|lance", "outrigger|lance"]);
-const LIT: ReadonlySet<string> = new Set(["fresnel|wave", "skipjack|wave"]);
+const LIT: ReadonlySet<string> = new Set(["fresnel|wave", "skipjack|lamp"]);
 const SMALL: ReadonlySet<Look> = new Set<Look>(["tracer", "needle", "dart"]);
 const PINPRICK = 40;
 const EDGED: ReadonlySet<string> = new Set(["halyard", "cutwater", "fid", "sextant", "harpoon", "semaphore", "skipjack"]);

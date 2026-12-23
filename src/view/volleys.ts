@@ -18,20 +18,23 @@ import type { F1 } from "./node.ts";
 import { BOOK } from "./plume.ts";
 import { Pools, brim } from "./pools.ts";
 import { MOVES } from "./sun.ts";
+import { ARC } from "./trails.ts";
 
 export const JET: V = [1.0, 0.24, 0.02];
 const DULL: V = lin(0x8d857b);
 const SMOKE: V = [0.62, 0.58, 0.53];
 const ASHEN: V = [0.12, 0.1, 0.09];
 
-const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone", lens: "lens", dart: "dart", needle: "needle", spear: "spear", buoy: "buoy", barnacle: "barnacle", stone: "stone", flare: "flare", torpedo: "torpedo" };
+const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone", lens: "lens", dart: "dart", needle: "needle", spear: "spear", buoy: "buoy", barnacle: "barnacle", stone: "stone", flare: "flare", torpedo: "torpedo", lamp: "lamp" };
 const MOST = 96;
-const KEEP: Partial<Record<Look, number>> = { missile: 26, flare: 30, torpedo: 26, lob: 20, tracer: 6, lance: 14 };
+const ROLL = 17;
+const SPAN = 6.6;
+const KEEP: Partial<Record<Look, number>> = { missile: 26, flare: 30, torpedo: 26, lob: 20, tracer: 6, lance: 14, lamp: 34 };
 const LONG: Partial<Record<Look, number>> = { beam: 24, lance: 44, tracer: 12, shell: 13, bolt: 20, needle: 10, spear: 16 };
 
 type Trace = readonly [root: number, tip: number, floor: number, alpha: number];
 const TRACE: Partial<Record<Look, Trace>> = {
-  needle: [0, 0.34, 0.8, 0.85], spear: [0, 0.6, 0.8, 0.85], missile: [0.18, 0.5, 0, 0.4], flare: [0, 0.6, 0.7, 0.8], torpedo: [0.18, 0.5, 0, 0.4], stone: [0, 0.7, 0.7, 0.6], beam: [0.05, 0.62, 0.7, 0.8], lance: [0.1, 1.1, 0.7, 0.85], tracer: [0, 0.24, 0.7, 0.75], shell: [0.15, 0.6, 0.8, 0.8], bolt: [0.15, 0.9, 0.8, 0.8], fin: [0.1, 0.55, 0.8, 0.75], lob: [0.1, 0.6, 0.8, 0.75],
+  needle: [0, 0.34, 0.8, 0.85], spear: [0, 0.6, 0.8, 0.85], missile: [0.18, 0.5, 0, 0.4], flare: [0, 0.6, 0.7, 0.8], torpedo: [0.18, 0.5, 0, 0.4], stone: [0, 0.7, 0.7, 0.6], beam: [0.05, 0.62, 0.7, 0.8], lance: [0.1, 1.1, 0.7, 0.85], tracer: [0, 0.24, 0.7, 0.75], shell: [0.15, 0.6, 0.8, 0.8], bolt: [0.15, 0.9, 0.8, 0.8], fin: [0.1, 0.55, 0.8, 0.75], lob: [0.1, 0.6, 0.8, 0.75], lamp: [0.15, 1.5, 0.7, 0.62],
 };
 
 interface Track {
@@ -176,6 +179,22 @@ export class Volleys {
         if (s.y - g < 8) kit.puffs([s.x - t.dir.x * 3, g, s.z - t.dir.z * 3], 2, { stage: w.stage, size: 1.2, speed: 0.4, alpha: 0.5, life: 26, up: 0.03, ring: 0.7 });
         return;
       }
+      case "surf": {
+        const g = groundAt(w.stage, s.x, s.z, s.y);
+        const [ox, oz] = [t.dir.z, -t.dir.x];
+        const side = s.age % 2 ? 1 : -1;
+        const out = kit.r(1) * SPAN * 0.8;
+        const crest: V = [s.x + t.dir.x * 2 + ox * out, s.y + 0.5 - Math.abs(out) * 0.5, s.z + t.dir.z * 2 + oz * out];
+        kit.spume(crest, 1, { stage: w.stage, way: [t.dir.x * 0.6 + ox * side * 0.5, 0.3, t.dir.z * 0.6 + oz * side * 0.5], speed: 0.9, size: 2.1 });
+        if (s.y - g < 15 && s.age % 2 === 0) kit.puffs([s.x - t.dir.x * 6, g, s.z - t.dir.z * 6], 3, { stage: w.stage, size: 1.5, speed: 0.5, alpha: 0.5, life: 30, up: 0.05, ring: 2.4 });
+        return;
+      }
+      case "lamp": {
+        const k = Math.min(1, s.age / 8, (s.spec.life - s.age) / 10);
+        kit.lamps.flash([s.x, s.y + 1, s.z], [1, 0.72, 0.4], 120 * k, 2);
+        if (s.age % 3 === 0) kit.sparks([s.x - t.dir.x * 2, s.y - 1, s.z - t.dir.z * 2], 1, 0.3, { life: 36, size: 0.12, color: [6, 3.4, 1.2], fall: 0.012 });
+        return;
+      }
       case "mine":
         if (s.age > 24 && s.age % 40 === 0) glows.add(GLOW.ring, { at, size: 2, grow: 0.42, color: sides.tone(s.team, 1.05), alpha: 0.9, life: 22, spin: 0, hold: 0.95 });
         return;
@@ -283,6 +302,7 @@ export class Volleys {
       if (t.after > 0) shaft(xyz(t.turn), [t.turn.x + t.v.x * t.after, t.turn.y - t.v.y * t.after, t.turn.z + t.v.z * t.after]);
       return;
     }
+    if (look === "surf") return this.surf(w, t, p, alpha);
     if (look === "fog") this.rim(w, t, floor, 0.3 + 0.7 * Math.min(1, t.age / 30, (spec.life - t.age) / 60), 0.8);
     if (look === "pool") this.rim(w, t, floor, brim(t), 1);
     const mirage = spec.lure && this.mirages.get(t.owner);
@@ -312,6 +332,35 @@ export class Volleys {
     glows.add(GLOW.orb, { at: xyz(p), size: 3.4 * k * beat, color: [2.4, 1.8, 1], life: 1, alpha: 0.9, hold: 0.8, spin: 0 });
     glows.add(GLOW.star, { at: xyz(p), size: 6.5 * k * beat, color: sides.tone(t.team, 2.2, 0.55), life: 1, alpha: 0.7, hold: 0.5, spin: 0 });
     glows.add(GLOW.ring, { at: xyz(p), size: 2.7 * k, color: sides.tone(t.team, 1.3, 0.3), life: 1, alpha: 0.9, hold: 0.95, spin: 0 });
+  }
+
+  private surf(w: World, t: Track, p: Vector3, alpha: number): void {
+    const { arcs, trails, sides } = this.kit;
+    const { dir, spec, id } = t;
+    const age = t.age + alpha;
+    const flat = Math.hypot(dir.x, dir.z) || 1;
+    const [fx, fz] = [dir.x / flat, dir.z / flat];
+    const left = Math.min(1, Math.max(0, (spec.life - age) / 8 + 0.1));
+    const grown = Math.min(1, 0.35 + age / 8);
+    const g = groundAt(w.stage, p.x, p.z, p.y);
+    const lift = Math.max(0, p.y - g - 13);
+    const tall = (p.y + 1.4 - g - lift) * grown * left ** 0.4;
+    const spot = (across: number, ahead: number, y: number): V => [p.x + fx * ahead + fz * across * grown, y, p.z + fz * ahead - fx * across * grown];
+    const rows = Array.from({ length: ROLL }, (_, i) => {
+      const q = (i / (ROLL - 1)) * 2 - 1;
+      const [x, , z] = spot(q * SPAN, -q * q * 5, 0);
+      return { q, low: groundAt(w.stage, x, z, p.y) + lift, h: tall * (1 - q * q) ** 0.5 * (1 + 0.07 * Math.sin(i * 0.9 + age * 0.7 + id)) };
+    });
+    arcs.sheet(ROLL, 8, (i, v) => {
+      const { q, low, h } = rows[i]!;
+      const u = 1 - v;
+      const [a, b, c, d] = [u * u * u, 3 * u * u * v, 3 * u * v * v, v * v * v];
+      return spot(q * SPAN, h * (a * -0.7 + b * -0.24 + c * -0.18 + d * 0.5) - q * q * 5, low + h * (b * 0.14 + c * 1.44 + d * 0.84));
+    }, sides.tone(t.team, 1.1), ARC.surf, (id * 0.31) % 7, () => left);
+    const foam = (list: V[], wide: number, k: (u: number) => number): void => trails.add(list.map(([x, y, z]) => ({ x, y, z })), () => wide, [1.55, 1.52, 1.45], (u) => k(u) * left);
+    foam(rows.map(({ q, low, h }) => spot(q * SPAN, h * 0.16 - q * q * 5, low + 0.6)), 0.85, (u) => Math.sin(u * Math.PI) ** 0.5 * 0.8);
+    if (lift > 0) return;
+    for (const s of [-1, 1]) foam(t.pts.map((q) => [q.x + fz * s * SPAN * 0.72, groundAt(w.stage, q.x, q.z, q.y) + 0.4, q.z - fx * s * SPAN * 0.72]), 1.5, (u) => u * u * 0.34);
   }
 
   private rim(w: World, t: Track, floor: number, k: number, alpha: number): void {
@@ -382,6 +431,17 @@ export class Volleys {
         this.upright(t.roll * 2 + alpha * 0.24 + t.id);
         this.q.premultiply(this.turn.setFromAxisAngle(this.s.set(dir.z, 0, -dir.x).normalize(), 0.22));
         return Math.max(r / 1.9, floor);
+      case "lamp": {
+        const k = Math.min(1, 0.4 + age / 10, Math.max(0.01, left / 10));
+        p.y += Math.sin(now * 0.09 + t.id) * 0.45;
+        this.upright(now * 0.03 + t.id);
+        this.q.premultiply(this.turn.setFromAxisAngle(this.s.set(dir.z, 0, -dir.x).normalize(), -0.3 + Math.sin(now * 0.13 + t.id) * 0.14));
+        if (this.fresh) {
+          glows.add(GLOW.orb, { at: xyz(p), size: 7.4 * k, color: [2.3, 1.45, 0.6], life: 1, alpha: 0.6, hold: 0.25, spin: 0 });
+          glows.add(GLOW.ring, { at: xyz(p), size: 3.5 * k * (1 + 0.05 * Math.sin(now * 0.3)), color: sides.tone(t.team, 1.3), life: 1, alpha: 0.95, hold: 0.95, spin: 0 });
+        }
+        return Math.max((r / 1.6) * k * 1.1, floor);
+      }
       case "stone":
         this.upright(t.roll + alpha * 0.42);
         this.q.premultiply(this.turn.setFromAxisAngle(this.s.set(dir.z, 0, -dir.x).normalize(), -0.2));

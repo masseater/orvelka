@@ -22,7 +22,7 @@ export type Facing = "snap" | "follow" | "keep" | "lever" | "arc";
 export type HitKind = "stagger" | "knock" | "hard" | "bounce" | "stun" | "pull";
 export type Look =
   | "beam" | "bolt" | "lance" | "shell" | "tracer" | "missile" | "lob" | "mine" | "hook" | "blade" | "fin" | "wall" | "drone" | "laser"
-  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool";
+  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool" | "surf" | "lamp";
 
 export interface ShotSpec {
   look: Look;

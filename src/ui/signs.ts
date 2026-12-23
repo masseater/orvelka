@@ -28,6 +28,8 @@ export const SIGNS: Record<Sign, readonly Stroke[]> = {
   spear: [line("M-14 14L4 -4", 3.8), solid("M14 -14L9 2L-2 -9Z")],
   buoy: [line(ring(0, 0, 10), 6)],
   wave: [line("M-10 -5Q-4 0 -10 5M-3 -9Q6 0 -3 9M5 -13Q17 0 5 13", 3.4)],
+  surf: [solid("M-15 12Q-9 9 -7 0Q-3 -14 13 -13Q5 -10 5 -3Q6 8 15 12Z"), line("M-14 -4Q-13 -9 -9 -12", 3)],
+  lamp: [line(ring(0, 3, 10), 3.4), solid(ring(0, 3, 4.6)), line("M-4 -13H4M0 -13V-8", 3.2)],
   fog: [line("M-14 -7Q-7 -13 0 -7T14 -7M-14 1Q-7 -5 0 1T14 1M-14 9Q-7 3 0 9T14 9", 3.2)],
   barnacle: [solid("M-13 11L-6 -8H6L13 11Z"), line("M-3 -13H3", 3.4)],
   stone: [solid("M-15 -3Q-13 -10 0 -10Q13 -10 15 -3Q13 4 0 4Q-13 4 -15 -3Z"), line("M-13 12Q-7 7 -1 12T11 12", 3)],
