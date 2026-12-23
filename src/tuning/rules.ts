@@ -156,6 +156,7 @@ export const SYSTEM = {
     coolDrop: 180,
   },
   lock: { maxElevation: 58 * DEG, sideArc: 100 * DEG },
+  respawn: { ways: 16, apart: 120, alone: 240, safe: 260, center: 0.08, edge: 50, height: 95, fall: 1.4 },
   body: { radius: 3.6, height: 17.5, center: 9.5, stepUp: 2.6, vault: 14, vaultRise: 1.9 },
 };
 

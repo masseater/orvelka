@@ -136,9 +136,10 @@ function vent(): Poly[] {
 
 export function dress(b: StageBuilder, stage: Stage): void {
   salt = 401 + stage.id.length * 77;
+  const k = stage.half / 230;
+  const wide = (pts: V2[]): V2[] => pts.map(([x, z]) => [x * k, z * k]);
   const free = (x: number, z: number, r: number): boolean => stage.solids.every((s) => (s.t === "hill" ? true : Math.hypot(x - s.x, z - s.z) > r + ("r" in s ? s.r : Math.hypot(s.hx, s.hz)))) && stage.spawns.every((q) => Math.hypot(x - q[0], z - q[1]) > r + 7);
   const put = (list: Poly[], x: number, z: number, yaw = span(0, 6.28), bevel = 0.025): void => {
-    if (stage.id === "saltpan" && Math.hypot(x - 38, z - 72) < 27) return;
     const y = surfaceAt(stage, x, z);
     for (const p of list) b.place(p, [x, y, z], yaw, { bevel });
   };
@@ -213,13 +214,13 @@ export function dress(b: StageBuilder, stage: Stage): void {
 
   if (stage.id === "saltpan") {
     onto("hull", 5, vent, 0.7);
-    for (const [x, z, yaw] of [[-252, -60, 1.3], [250, 90, -1.8]] as V3[]) put(screw(15), x, z, yaw, 0.08);
+    for (const [x, z, yaw] of [[-252, -60, 1.3], [250, 90, -1.8]] as V3[]) put(screw(15), x * k, z * k, yaw, 0.08);
     bounds(19, (i) => (i % 9 === 4 ? lamp(10) : [heap(span(5, 8.5), span(2, 4.2), mark)]));
-    wire([[-205, 40], [-172, 66], [-128, 82], [-92, 104], [-60, 160], [-30, 212]], 11);
-    wire([[206, -30], [170, -8], [138, 26], [116, 62], [110, 118], [122, 190]], 11);
-    chain(b, stage, [-60, 48], [-24, 120], 1.5);
-    chain(b, stage, [100, 26], [66, 104], 1.5);
-    chain(b, stage, [-70, -46], [-22, -118], 1.4);
+    wire(wide([[-205, 40], [-172, 50], [-128, 62], [-92, 84], [-60, 130], [-30, 212]]), 11);
+    wire(wide([[206, -30], [190, 8], [180, 46], [166, 82], [140, 128], [122, 190]]), 11);
+    chain(b, stage, [-88, 58], [-30, 40], 1.5);
+    chain(b, stage, [196, 24], [120, 62], 1.5);
+    chain(b, stage, [-88, -58], [-34, -120], 1.4);
     near(7, truck, [2.6, 5]);
     near(15, drums, [1.6, 3.5]);
     near(9, spool, [1.8, 4]);
@@ -230,18 +231,18 @@ export function dress(b: StageBuilder, stage: Stage): void {
     loose(3, () => pipes(17), 13);
     loose(4, drums, 6);
   } else if (stage.id === "drydock") {
-    track(b, -62, -206, -152);
+    track(b, -110, -420, -190);
     onto("quay", 5, hatch);
     onto("quay", 3, () => pipes(17).map((p) => p.turn(0, Math.PI / 2, 0)));
     onto("quay", 5, spool, 0.86);
     onto("quay", 5, drums, 0.86);
     onto("quay", 3, vent, 0.6);
-    for (const [x, z, yaw] of [[-60, 232, 2.9], [64, -232, 0.2], [-14, 236, 3.3]] as V3[]) put(screw(x === -14 ? 11 : 17), x, z, yaw, 0.08);
-    track(b, 0, -200, -20);
-    track(b, 0, 20, 200);
+    for (const [x, z, yaw] of [[-60, 232, 2.9], [64, -232, 0.2], [-14, 236, 3.3]] as V3[]) put(screw(x === -14 ? 11 : 17), x * k, z * k, yaw, 0.08);
+    track(b, 0, -400, -20);
+    track(b, 0, 20, 360);
     bounds(24, (i) => (i % 4 === 1 ? lamp(11) : [block(0, 0, 0, 14, 1.3, 1.4, i % 2 ? main : trim, 0.2)]));
-    chain(b, stage, [-30, -60], [-34, 14], 1.7);
-    chain(b, stage, [30, 60], [35, -12], 1.7);
+    chain(b, stage, [-60, -90], [-64, 14], 1.7);
+    chain(b, stage, [60, 90], [66, -12], 1.7);
     near(9, truck, [2.6, 4]);
     near(16, drums, [1.5, 3]);
     near(10, spool, [1.8, 3.5]);
@@ -252,8 +253,8 @@ export function dress(b: StageBuilder, stage: Stage): void {
     loose(5, () => [block(0, 0, 0, 3.4, 1.5, 1.7, second), block(0.6, 1.5, 0, 2, 1, 1.4, accent), block(-2.7, 0, 0.6, 1.4, 1.2, 1.4, trim)], 7);
   } else {
     bounds(21, () => [lathe([[2.2, -1], [2.4, 0.4], [1.9, 1.6], [2.3, 2.6], [1.2, 3.1]], 9, rnd() < 0.5 ? main : second, "y").scale(span(0.8, 1.7), span(0.7, 1.2), 1)]);
-    wire([[-206, -20], [-170, -34], [-150, -8], [-128, 34], [-84, 62], [-66, 116], [-88, 186]], 10);
-    wire([[206, 20], [172, 34], [150, 6], [128, -36], [84, -62], [66, -116], [88, -186]], 10);
+    wire(wide([[-206, -20], [-170, -34], [-140, -12], [-118, 34], [-84, 74], [-66, 116], [-88, 186]]), 10);
+    wire(wide([[206, 20], [172, 34], [150, 6], [118, -26], [84, -74], [66, -116], [88, -186]]), 10);
     loose(7, () => {
       const y = [shack(), [heap(1, 0.8, second).move(5, 0, 1)]].flat();
       return y;

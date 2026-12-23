@@ -1,13 +1,13 @@
 import { MACHINES, SYSTEM } from "../tuning.ts";
 import { clearAssists, dismissAll, stepAssists } from "./assist.ts";
-import { len2 } from "./math.ts";
+import { PI, TAU, clamp, cos, len2, sin } from "./math.ts";
 import { endAction, gainEx, setState, type Hit } from "./hit.ts";
 import { NEUTRAL, readInput } from "./input.ts";
 import { settle, stepFighter } from "./fighter.ts";
 import { stepLines } from "./line.ts";
 import { resolveHits, stepShots } from "./shots.ts";
 import { pushOut } from "./stage.ts";
-import { ST, type World, alive, allyOf, bySlot, emit, loadAmmo, spec } from "./state.ts";
+import { ST, type Fighter, type World, alive, allyOf, bySlot, emit, loadAmmo, spec } from "./state.ts";
 
 export { createWorld } from "./state.ts";
 
@@ -32,20 +32,35 @@ function kill(w: World, slot: number): void {
   w.gauge[f.team as 0 | 1] = Math.max(0, w.gauge[f.team as 0 | 1] - m.cost);
 }
 
+function haven(w: World, f: Fighter): [number, number] {
+  const R = SYSTEM.respawn;
+  const mate = allyOf(w, f);
+  const foes = w.fighters.filter((o) => o.team !== f.team && alive(o));
+  const helped = mate !== undefined && alive(mate);
+  const anchor = helped ? mate : foes[0];
+  if (!anchor) return [w.stage.spawns[f.slot]![0], w.stage.spawns[f.slot]![1]];
+  const lim = w.stage.half - R.edge;
+  let best = -1e9;
+  let at: [number, number] = [0, 0];
+  for (let k = 0; k < R.ways; k++) {
+    const a = (k / R.ways) * TAU + (f.team ? PI : 0);
+    const x = clamp(anchor.x + sin(a) * (helped ? R.apart : R.alone), -lim, lim);
+    const z = clamp(anchor.z + cos(a) * (helped ? R.apart : R.alone), -lim, lim);
+    const score = foes.reduce((n, o) => Math.min(n, len2(x - o.x, z - o.z)), R.safe) - len2(x, z) * R.center;
+    if (score <= best) continue;
+    best = score;
+    at = [x, z];
+  }
+  return at;
+}
+
 function respawn(w: World, slot: number): void {
   const f = bySlot(w, slot)!;
   const m = spec(f);
   const left = w.gauge[f.team as 0 | 1];
-  const [sx, sz] = w.stage.spawns[slot]!;
-  const mate = allyOf(w, f);
-  let x = sx;
-  let z = sz;
-  if (mate && alive(mate)) {
-    x = mate.x * 0.45 + sx * 0.55;
-    z = mate.z * 0.45 + sz * 0.55;
-  }
-  f.x = x; f.z = z; f.y = 95;
-  f.vx = 0; f.vz = 0; f.vy = -1.4;
+  [f.x, f.z] = haven(w, f);
+  f.y = SYSTEM.respawn.height;
+  f.vx = 0; f.vz = 0; f.vy = -SYSTEM.respawn.fall;
   f.hp = Math.ceil(m.hp * Math.min(1, left / m.cost) - 1e-9);
   f.boost = SYSTEM.boostMax;
   f.corr = 0; f.taken = 0; f.downValue = 0; f.yellow = 0; f.hard = 0; f.flinch = 0; f.grounded = 0; f.mode = 0; f.modeLeft = 0; f.spliceBy = -1;

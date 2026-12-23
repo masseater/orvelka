@@ -316,8 +316,7 @@ function wedge(b: StageBuilder, s: Extract<Solid, { t: "ramp" }>): void {
   b.place(p, [s.x, 0, s.z], s.yaw, { bevel: 0.08 });
 }
 
-function rib(b: StageBuilder, s: Extract<Solid, { t: "cyl" }>): void {
-  const side = s.x < 0 ? 1 : -1;
+function rib(b: StageBuilder, s: Extract<Solid, { t: "cyl" }>, side: number, yaw = 0): void {
   const n = 18;
   const h = s.y1;
   const own = Math.abs(Math.sin(s.x * 12.7 + s.z * 4.31));
@@ -348,7 +347,7 @@ function rib(b: StageBuilder, s: Extract<Solid, { t: "cyl" }>): void {
     const k = Number(f.tag.slice(1));
     if (k < 2 || k > rows - 2) f.mat = second;
   }
-  b.place(p, [s.x, 0, s.z], 0, { bevel: 0.1 });
+  b.place(p, [s.x, 0, s.z], yaw, { bevel: 0.1 });
 }
 
 function drift(b: StageBuilder, stage: Stage, s: Solid, tall: number): void {
@@ -444,11 +443,12 @@ function litter(b: StageBuilder, stage: Stage): void {
 
 function horizon(b: StageBuilder, stage: Stage): void {
   const far = stage.half;
+  const k = far / 225;
   if (stage.id === "drydock") {
-    hulk(b, [-60, -10, 430], 1.75, 0.1, 5);
+    hulk(b, [-60 * k, -10, 430 * k], 1.75, 0.1, 5);
     for (let i = 0; i < 18; i++) {
       const a = (i / 18) * 6.283 + 0.2;
-      const r = far * span(1.7, 2.3);
+      const r = far * span(1.45, 1.9);
       if (Math.abs(a - 6.15) < 0.55 || a < 0.5) continue;
       const at: V3 = [Math.sin(a) * r, rim(stage, Math.sin(a) * r, Math.cos(a) * r) - 6, Math.cos(a) * r];
       const kind = i % 3;
@@ -464,25 +464,24 @@ function horizon(b: StageBuilder, stage: Stage): void {
         b.place(merge(...silo), at, a, { bevel: 0.2 });
       } else shed(b, at, a, i % 6 === 1 ? 0 : i % 6 === 4 ? 2 : i % 6 === 2 ? 1 : 0, i);
     }
-    for (const [x, z] of [[-420, -260], [380, -390], [90, 470]] as V2[]) {
+    for (const [x, z] of [[-420 * k, -260 * k], [380 * k, -390 * k], [90 * k, 470 * k]] as V2[]) {
       const p = merge(rod([-9, 0, 0], [-3, 90, 0], 1.6, accent, 7), rod([9, 0, 0], [3, 90, 0], 1.6, accent, 7), rod([-34, 84, 0], [74, 104, 0], 2.2, accent, 7), rod([0, 90, 0], [0, 122, 0], 1.3, accent, 7), rod([0, 122, 0], [70, 103, 0], 0.4, frame, 6), rod([0, 122, 0], [-32, 85, 0], 0.4, frame, 6));
       b.place(p, [x, rim(stage, x, z) - 3, z], span(0, 6), { bevel: 0.1 });
     }
     return;
   }
   if (stage.id === "saltpan") {
-    hulk(b, [-90, -12, 440], 1.2, 0.2, 2);
-    hulk(b, [330, -14, -400], 2.3, -0.24, 9);
-    hulk(b, [-520, -14, 60], 2.9, 0.16, 17);
+    hulk(b, [-90 * k, -12, 440 * k], 1.2, 0.2, 2);
+    hulk(b, [330 * k, -14, -400 * k], 2.3, -0.24, 9);
+    hulk(b, [-520 * k, -14, 60 * k], 2.9, 0.16, 17);
   } else {
-    hulk(b, [-520, -18, -250], 0.5, 0.26, 21, MAT.heat);
-    hulk(b, [120, -16, 470], 1.9, -0.3, 4, MAT.heat);
-    for (let i = 0; i < 6; i++) vertebra(b, [-150 + i * 52, rim(stage, -150 + i * 52, -330 - i * 9) - 3, -330 - i * 9], 1.4 + i * 0.05, 12, 12, 26);
+    hulk(b, [-520 * k, -18, -250 * k], 0.5, 0.26, 21, MAT.heat);
+    hulk(b, [120 * k, -16, 470 * k], 1.9, -0.3, 4, MAT.heat);
+    for (let i = 0; i < 6; i++) vertebra(b, [-150 + i * 52, rim(stage, -150 + i * 52, -far - 110 - i * 9) - 3, -far - 110 - i * 9], 1.4 + i * 0.05, 12, 12, 26);
     for (let i = 0; i < 11; i++) {
       const t = i / 10;
       for (const e of [-1, 1]) {
-        const s = { t: "cyl" as const, x: 330 + e * (30 + 16 * Math.sin(t * 3.1)), z: -260 + t * 330, r: 6, y0: 0, y1: 62 + 34 * Math.sin(t * 3.1), tag: "rib" };
-        rib(b, { ...s, x: e < 0 ? s.x - 1000 : s.x });
+        rib(b, { t: "cyl", x: far + 130 + e * (30 + 16 * Math.sin(t * 3.1)), z: -260 + t * 330, r: 6, y0: 0, y1: 62 + 34 * Math.sin(t * 3.1), tag: "rib" }, -e);
       }
     }
   }
@@ -512,12 +511,14 @@ export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeo
   for (const s of stage.solids) {
     if (s.t === "ramp") wedge(b, s);
     if (s.t === "cyl") {
-      if (s.tag === "rib") rib(b, s);
+      if (s.tag === "rib") rib(b, s, 1, s.z < 0 ? -Math.PI / 2 : Math.PI / 2);
       else if (s.tag === "bollard") b.place(lathe([[s.r * 1.1, s.y0], [s.r * 1.1, s.y0 + 0.8], [s.r * 0.74, s.y0 + 1.2], [s.r * 0.66, s.y0 + 3.4], [s.r, s.y0 + 4.2], [s.r, s.y1 - 0.5], [s.r * 0.86, s.y1]], 24, second, "y"), [s.x, 0, s.z], 0, { bevel: 0.1 });
       else rock(b, s, trim, mark);
     }
     if (s.t === "box") {
-      if (s.tag === "hull") wreck(b, s);
+      if (s.tag === "beam" || (s.tag.startsWith("ship") && s.tag !== "ship.stern")) continue;
+      if (s.tag === "ship.stern") hulk(b, [s.x, -1, s.z + 84], s.yaw, 0, 9, main, true);
+      else if (s.tag === "hull") wreck(b, s);
       else if (s.tag === "quay") quay(b, s);
       else if (s.tag === "gantry") gantry(b, s, gantries.find((g) => g !== s)!);
       else if (s.tag === "container") crate(b, s, rnd() < 0.5 ? second : accent);
@@ -533,7 +534,7 @@ export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeo
       }
     }
   }
-  for (const s of stage.solids) drift(b, stage, s, s.tag === "hull" ? 3.4 : s.tag === "quay" || s.tag === "container" || s.tag === "gantry" ? 1.3 : 2.4);
+  for (const s of stage.solids) if (s.tag !== "beam" && s.tag !== "ship.house") drift(b, stage, s, s.tag === "hull" ? 3.4 : s.tag === "quay" || s.tag === "container" || s.tag === "gantry" ? 1.3 : 2.4);
   dress(b, stage);
   litter(b, stage);
   const distant = new StageBuilder(`${stage.id}-far`, look.palette, 6);

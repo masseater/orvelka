@@ -10,7 +10,7 @@ const noise = (n: number): number => {
   return v - Math.floor(v);
 };
 
-export function hulk(b: StageBuilder, at: V3, yaw: number, roll: number, seed: number, plate: number = main): void {
+export function hulk(b: StageBuilder, at: V3, yaw: number, roll: number, seed: number, plate: number = main, pass = false): void {
   const H = 46;
   const put = (p: Poly, bevel: number): void => b.place(p.turn(roll * 0.28, 0, roll), at, yaw, { bevel });
   const beam = (z: number): number => {
@@ -52,6 +52,7 @@ export function hulk(b: StageBuilder, at: V3, yaw: number, roll: number, seed: n
 
   const bones: Poly[] = [];
   for (let z = -22; z <= 32; z += 5.4) {
+    if (pass && z > -17 && z < 25) continue;
     const s = section(z);
     const cut = 0.45 + 0.55 * noise(z + seed);
     for (const e of [1, -1]) {
@@ -62,8 +63,8 @@ export function hulk(b: StageBuilder, at: V3, yaw: number, roll: number, seed: n
     bones.push(rod([-beam(z) * 0.42, 0.6, z], [beam(z) * 0.42, 0.6, z], 0.7, frame, 7));
     if (noise(z * 2 + seed) > 0.45) bones.push(rod([-beam(z) * 0.95, 30, z], [beam(z) * 0.95, 29, z], 0.5, frame, 7));
   }
-  for (const x of [-20, 0, 20]) bones.push(rod([x, x ? 14 : 0.4, -26], [x, x ? 14 : 0.4, 34], 0.8, steel, 7));
-  bones.push(tube([[-24, 34, -20], [-23, 31, 2], [-26, 24, 20]], 0.7, steel, 7), tube([[24, H, -20], [25, 40, -8], [29, 30, 2]], 0.6, steel, 7));
+  if (!pass) for (const x of [-20, 0, 20]) bones.push(rod([x, x ? 14 : 0.4, -26], [x, x ? 14 : 0.4, 34], 0.8, steel, 7));
+  if (!pass) bones.push(tube([[-24, 34, -20], [-23, 31, 2], [-26, 24, 20]], 0.7, steel, 7), tube([[24, H, -20], [25, 40, -8], [29, 30, 2]], 0.6, steel, 7));
   put(merge(...bones), 0.04);
 
   const decks: Poly[] = [];
