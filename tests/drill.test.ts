@@ -83,10 +83,12 @@ describe("ケイコ", () => {
       expect(r.said.some((s) => s.endsWith("bad")), script).toBe(true);
     }
   });
-  test("慣性ジャンプは、レバーを入れたまま跳ぶと数えない", () => {
-    const r = run("glide", cycle("6C*3 6*3 6C*8 6 6C*14 6*30", 120), 900);
-    expect(r.d.count).toBe(0);
-    expect(r.said.some((s) => s.endsWith("bad"))).toBe(true);
+  test("慣性ジャンプは、レバーを入れたまま跳ぶか、短く押すか、逆へ入れると数えない", () => {
+    for (const script of ["6C*3 6*3 6C*8 6 6C*14 6*30", "6C*3 6*3 6C*8 5 C*3 5*60", "6C*3 6*3 6C*8 5 C*4 4C*16 4*60"]) {
+      const r = run("glide", cycle(script, 120), 900);
+      expect(r.d.count, script).toBe(0);
+      expect(r.said.some((s) => s.endsWith("bad")), script).toBe(true);
+    }
   });
   test("溜め撃ちは、立ったまま離しても数えない", () => {
     expect(run("charge", cycle("A*110 5*2", 60), 900).d.count).toBe(0);

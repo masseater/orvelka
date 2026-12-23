@@ -48,8 +48,9 @@ const cpu = (level: number): Hand => (d, w, f) => (d.minds[f.slot] ??= new Cpu(f
 const F = 60;
 const QUICK = 45;
 const LYING = 20;
-const FAR: [number, number] = [-10, 142];
-const HERE: [number, number] = [-10, 58];
+const HERE: [number, number] = [50, 150];
+const ahead = (far: number, side = 0): [number, number] => [HERE[0] + side, HERE[1] + far];
+const FAR = ahead(84);
 
 export const DRILLS: readonly DrillSpec[] = [
   {
@@ -68,20 +69,18 @@ export const DRILLS: readonly DrillSpec[] = [
     },
   },
   {
-    id: "glide", name: "慣性ジャンプ", why: "ダッシュの勢いのまま跳ぶ。少ないブーストで遠くまで動ける", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
-    goal: (k) => `ダッシュ中にレバーを離して ${k("jump")}、すぐ行きたい向きへ入れる`,
-    judge: (d, w, me) => {
+    id: "glide", name: "慣性ジャンプ", why: "ダッシュの勢いのまま遠くへ跳ぶ。跳んだ後は、入れた向きへ曲がる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+    goal: (k) => `ダッシュ中にレバーを離して ${k("jump")} を長めに押し、90m より遠くへ降りる`,
+    judge: (d, w, me, k) => {
       const hop = mine(w, "jump");
-      if (hop) {
-        Object.assign(d.memo, { x: me.x, z: me.z, up: hop.v === 1 ? 1 : 0 });
-        return hop.v === 2 ? bad("低くなった。レバーを離してから跳ぶ") : null;
-      }
-      if (!d.memo.up) return null;
-      const far = Math.sqrt((me.x - d.memo.x!) ** 2 + (me.z - d.memo.z!) ** 2);
-      if (far > 40) d.memo.up = 0;
-      else if (me.st === ST.rise || me.st === ST.fall) return null;
+      if (me.st === ST.rise && d.was.st !== ST.rise) Object.assign(d.memo, { x: me.x, z: me.z, up: 0 });
+      if (hop) d.memo.up = hop.v === 1 ? 1 : 0;
+      if (hop?.v === 2) return bad("低くなった。レバーを離してから跳ぶ");
+      if (!d.memo.up || me.st === ST.rise || me.st === ST.fall) return null;
       d.memo.up = 0;
-      return far > 40 ? good("勢いが乗った") : bad(`${Math.round(far)}m で止まった。跳んだらすぐレバーを入れる`);
+      const far = Math.round(Math.sqrt((me.x - d.memo.x!) ** 2 + (me.z - d.memo.z!) ** 2));
+      if (far > 90) return good(`${far}m 進んだ`);
+      return me.st === ST.land || me.st === ST.ground ? bad(`${far}m で止まった。${k("jump")} を長めに押し、逆へは入れない`) : null;
     },
   },
   {
@@ -122,7 +121,7 @@ export const DRILLS: readonly DrillSpec[] = [
     judge: (_d, w) => (mine(w, "guard") ? good() : mine(w, "hit") ? bad("当たった。早めに構える") : null),
   },
   {
-    id: "triple", reseat: true, name: "射撃、ダッシュ、射撃", why: "3発でダウンを奪う。1発目が当たれば、残りも間に合う", need: 3, slots: [0, null, 1, null], at: [HERE, null, [-10, 128], null], hands: [null, null, idle, null],
+    id: "triple", reseat: true, name: "射撃、ダッシュ、射撃", why: "3発でダウンを奪う。1発目が当たれば、残りも間に合う", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(70), null], hands: [null, null, idle, null],
     goal: (k) => `${k("shot")}、${k("jump")} を2回、${k("shot")}、${k("jump")} を2回、${k("shot")} を途切れさせずに当てる`,
     judge: (d, w, me) => {
       const foe = bySlot(w, 2)!;
@@ -159,17 +158,17 @@ export const DRILLS: readonly DrillSpec[] = [
     },
   },
   {
-    id: "muzzle", reseat: true, name: "格闘を射撃で終える", why: "当てた格闘は、途中で射撃を押すと、すぐ終わる強制ダウンに変わる。もう一人の敵に撃たれる前に離れられる", need: 3, slots: [0, null, 1, null], at: [HERE, null, [-10, 92], null], hands: [null, null, idle, null],
+    id: "muzzle", reseat: true, name: "格闘を射撃で終える", why: "当てた格闘は、途中で射撃を押すと、すぐ終わる強制ダウンに変わる。もう一人の敵に撃たれる前に離れられる", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
     goal: (k) => `${k("melee")} が当たったら、すぐ ${k("shot")}`,
     judge: (_d, w, me) => (blade(w) === "shot" ? good("強制ダウン") : stray(w, me)),
   },
   {
-    id: "rush", reseat: true, name: "乱舞へつなぐ", why: "当てた格闘は、途中でレバーの前と格闘を押すと、威力の高い乱舞に変わる。終わるまで動けない", need: 3, slots: [0, null, 1, null], at: [HERE, null, [-10, 92], null], hands: [null, null, idle, null],
+    id: "rush", reseat: true, name: "乱舞へつなぐ", why: "当てた格闘は、途中でレバーの前と格闘を押すと、威力の高い乱舞に変わる。終わるまで動けない", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
     goal: (k) => `${k("melee")} が当たったら、レバーを前に入れて ${k("melee")}`,
     judge: (_d, w, me) => (blade(w) === "rush" ? (bySlot(w, 2)!.yellow ? good(`${bySlot(w, 2)!.taken} ダメージ`) : null) : stray(w, me)),
   },
   {
-    id: "rainbow", reseat: true, name: "格闘をステップでつなぐ", why: "当てた後の戻りを消し、別の格闘か射撃へつなげる", need: 3, slots: [0, null, 1, null], at: [HERE, null, [-10, 92], null], hands: [null, null, idle, null],
+    id: "rainbow", reseat: true, name: "格闘をステップでつなぐ", why: "当てた後の戻りを消し、別の格闘か射撃へつなげる", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
     goal: (k) => `${k("melee")} が当たったら、レバーを同じ方向へ2回、もう一度 ${k("melee")}`,
     judge: (d, w, me) => {
       const hit = w.events.some((e) => e.t === "hit" && e.b === 0 && /\.[nfsbd]$/.test(e.s.split("|")[0]!));
@@ -188,7 +187,7 @@ export const DRILLS: readonly DrillSpec[] = [
     judge: (_d, w) => (mine(w, "super") ? good("大技") : null),
   },
   {
-    id: "spar", name: "仕上げ", why: "弱い敵2機と、相方つきの実戦。ここまでの動きを混ぜる", need: 3, slots: [0, 1, 2, 3], at: [HERE, [24, 58], FAR, [24, 142]], hands: [null, cpu(3), cpu(1), cpu(1)],
+    id: "spar", name: "仕上げ", why: "弱い敵2機と、相方つきの実戦。ここまでの動きを混ぜる", need: 3, slots: [0, 1, 2, 3], at: [HERE, ahead(0, 34), FAR, ahead(84, 34)], hands: [null, cpu(3), cpu(1), cpu(1)],
     goal: () => "敵の着地を取る",
     judge: (d, _w, me) => (me.caughtOn > d.memo.caught! ? good("着地に命中") : null),
   },
@@ -264,7 +263,7 @@ export class Drill {
     }
     const foe = bySlot(w, 2)!;
     const d = Math.sqrt((me.x - foe.x) ** 2 + (me.z - foe.z) ** 2);
-    this.away = this.spec.id !== "spar" && (d > 176 || Math.abs(me.x) > 90) && me.grounded ? this.away + 1 : 0;
+    this.away = this.spec.id !== "spar" && (d > 176 || Math.abs(me.x - HERE[0]) > 80) && me.grounded ? this.away + 1 : 0;
     const calm = this.spec.reseat && this.seat > 0 && !isReacting(foe) && foe.st === ST.ground && me.grounded === 1 && me.st !== ST.act;
     const lying = this.spec.reseat && foe.st === ST.down && foe.sf > LYING;
     if (this.away > 50 || lying || (calm && --this.seat === 0)) {
@@ -295,7 +294,7 @@ export class Drill {
       g.fillRect(0, 0, width / s, height / s);
     }
     const mid = width / s / 2;
-    const y = 104;
+    const y = 94;
     const goal = this.spec.goal(this.key);
     g.textAlign = "center";
     g.textBaseline = "alphabetic";
@@ -308,8 +307,9 @@ export class Drill {
     g.lineTo(mid + wide / 2 - 14, y + 104);
     g.lineTo(mid - wide / 2 - 14, y + 104);
     g.fill();
-    g.fillStyle = SALT;
-    g.fillText(goal, mid, y + 42);
+    if (this.done) g.font = "700 40px Orvelka";
+    g.fillStyle = this.done ? SEA : SALT;
+    g.fillText(this.done ? "デキタ" : goal, mid, y + (this.done ? 48 : 42));
     const n = this.spec.need;
     const gap = 58;
     const x0 = mid - ((n - 1) * gap) / 2;
@@ -339,9 +339,9 @@ export class Drill {
       g.font = `700 24px ${BODY}`;
       const w = g.measureText(this.note).width + 44;
       g.fillStyle = this.noteOk ? SEA : ROSE;
-      g.fillRect(mid - w / 2, y + 116, w, 42);
+      g.fillRect(mid - w / 2, y + 112, w, 42);
       g.fillStyle = this.noteOk ? INK : SALT;
-      g.fillText(this.note, mid, y + 146);
+      g.fillText(this.note, mid, y + 142);
       g.globalAlpha = 1;
     }
   }

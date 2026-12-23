@@ -61,6 +61,7 @@ export class Sheet {
   private mouse = { x: NaN, y: NaN };
   private drag = -1;
   private composing = false;
+  edge = 0;
 
   constructor(private root: HTMLElement, private menu: Menu, private prompt: () => Prompt) {
     this.ink.className = "ink";
@@ -160,6 +161,7 @@ export class Sheet {
       this.list.scrollTop = 0;
     }
     if (s.kind === "title") {
+      this.edge = 0;
       put(this.top, `<h1 class="draft">${s.title}</h1><p>何かキーかボタンを押す</p><small>遊ぶには、キーボードかパッドが要る</small>`);
       for (const e of [this.lead, this.body, this.list, this.help, this.panel, this.fleet]) put(e, "");
       this.items = [];
@@ -177,6 +179,7 @@ export class Sheet {
     this.panel.className = `panel ${panel?.kind ?? ""}`;
     if (put(this.panel, panel?.html ?? "") || fresh) fit(this.panel, this.panel, 0.66);
     if (grown || fresh) fit(this.el, this.list, 0.8);
+    if (fresh) this.span();
     this.items.forEach((li, i) => li.setAttribute("aria-selected", String(i === menu.at)));
     this.reveal();
     if (table && menu.cell) this.fleet.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
@@ -249,7 +252,12 @@ export class Sheet {
     if (!this.menu.spec || this.menu.spec.kind === "title") return;
     fit(this.panel, this.panel, 0.66);
     fit(this.el, this.list, 0.8);
+    this.span();
     this.reveal();
+  }
+
+  private span(): void {
+    this.edge = this.menu.spec?.kind === "wide" ? this.el.offsetWidth * 0.96 : 0;
   }
 
   private clear(): void {

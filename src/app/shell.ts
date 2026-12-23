@@ -559,7 +559,10 @@ export class Shell implements App {
       m.frame(now, mute);
       if (m.ended) this.finish(m);
     } else if (m) m.idle(now, mute);
-    else if (!mute) this.room?.frame(now, this.save.settings.scale);
+    else if (this.room && !mute) {
+      this.room.edge = this.sheet.edge;
+      this.room.frame(now, this.save.settings.scale);
+    }
   }
 
   private abandon(): void {

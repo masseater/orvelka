@@ -21,6 +21,7 @@ const SPOTS: Record<string, Spot> = {
   whalefall: { x: 20, z: 100, yaw: -0.92 },
 };
 const SIDE = 0.62;
+const SLIM = 0.3;
 const LEFT_ARMED: ReadonlySet<number> = new Set([1]);
 
 interface Place {
@@ -46,6 +47,7 @@ export class Showroom {
   shift = 0.21;
   rise = 0;
   near = 62;
+  edge = 0;
 
   constructor(private renderer: WebGPURenderer, private quality: Quality, stage: number) {
     this.place = this.raise(stage);
@@ -107,6 +109,12 @@ export class Showroom {
     this.clock = 0;
   }
 
+  private framing(w: number, h: number): { shift: number; rise: number; near: number } {
+    if (!this.edge) return this;
+    const room = (w - this.edge) / h;
+    return room < SLIM ? { shift: 0.1, rise: 0, near: 62 } : { shift: this.edge / w / 2, rise: -0.05, near: Math.min(130, Math.max(62, 46 / room)) };
+  }
+
   private fill(w: number, h: number, scale: number): void {
     const c = this.renderer.domElement;
     const ratio = Math.min(devicePixelRatio, 2) * scale;
@@ -120,11 +128,12 @@ export class Showroom {
     const w = innerWidth;
     const h = innerHeight;
     this.fill(w, h, scale);
-    const key = `${w}x${h}x${this.shift}x${this.rise}`;
+    const { shift, rise, near } = this.framing(w, h);
+    const key = `${w}x${h}x${shift}x${rise}`;
     if (key !== this.key) {
       this.key = key;
       this.camera.aspect = w / h;
-      this.camera.setViewOffset(w, h, -w * this.shift, h * this.rise, w, h);
+      this.camera.setViewOffset(w, h, -w * shift, h * rise, w, h);
       this.camera.updateProjectionMatrix();
     }
     const { actor } = this;
@@ -147,7 +156,7 @@ export class Showroom {
     const { index, home, spot, effects, pipe } = this.place;
     const { x, y, z } = f ?? home;
     const a = spot.yaw + SIDE + Math.sin(this.turn) * 0.42;
-    const at = new Vector3(x + Math.sin(a) * this.near, 0, z + Math.cos(a) * this.near);
+    const at = new Vector3(x + Math.sin(a) * near, 0, z + Math.cos(a) * near);
     at.y = Math.max(y + 7.2, surfaceAt(STAGES[index]!, at.x, at.z) + 3);
     this.camera.position.copy(at);
     this.camera.lookAt(new Vector3(x, y + 9.4, z));

@@ -298,10 +298,7 @@ export class Match {
   private practice(d: Drill): void {
     const r = d.after(this.world);
     if (r === "count") this.sound.blip("count");
-    if (r === "done") {
-      this.sound.blip("done");
-      this.huds[0]?.notice("デキタ", d.spec.why, "#6fc3a6", 110);
-    }
+    if (r === "done") this.sound.blip("done");
     if (d.done > 100 && !this.ended) this.finish();
   }
 
