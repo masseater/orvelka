@@ -404,8 +404,10 @@ export class Room {
 
   tick(): void {
     const now = this.options.now();
-    const slept = now - this.wokenAt > LOST[this.pace];
+    const nap = now - this.wokenAt;
+    const slept = nap > LOST[this.pace];
     this.wokenAt = now;
+    if (slept) for (const s of this.signs.values()) s.at = Math.min(now, s.at + nap);
     if (!this.table && now - this.bornAt > this.options.opens) this.open();
     if (!this.me) {
       if (now - this.askedAt > AGAIN * 2) {

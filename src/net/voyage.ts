@@ -61,7 +61,7 @@ export class Voyage {
     const b = this.bout;
     const at = this.world.frame;
     if (!b) return { steps: 0, alpha: 1 };
-    if (this.seats.length) return pace(at, b.phase(now), refresh);
+    if (this.seats.length || (at > b.final && !b.over)) return pace(at, b.phase(now), refresh);
     const short = Math.floor(b.phase(now) - this.lag) + 1 - b.final;
     if (b.over) this.lag = Math.min(this.lag, LONG);
     else if (short > 0) this.lag += short;

@@ -68,13 +68,21 @@ test("長く切れていた1人が戻っても、続けて遊んでいた3人の
   for (const o of [a!, b!, c!]) expect(dropped(o, seatOf(o))).toBe(0);
 });
 
-test.each(sides)("1対1で%s の画面が6秒固まっても、相手の入力は残る", (_, i) => {
+test.each(sides)("1対1で%s の画面が何度か固まっても、相手の入力は1つも消えず、相手が切断したことにもならない", (_, i) => {
   const v = voyage(151 + i, wifi, 2);
   const [still, awake] = [v.crew[i]!, v.crew[1 - i]!];
-  v.underway(9000, () => (still.frozen = v.sea.now + 6000));
+  for (const [at, nap] of [[3000, 400], [6000, 700], [9000, 1100], [12000, 6000]] as const) v.underway(at, () => (still.frozen = v.sea.now + nap));
+  const { room } = still;
+  const tick = room.tick.bind(room);
+  let missed = 0;
+  room.tick = () => {
+    tick();
+    if (room.running && !room.alive(awake.room.no)) missed++;
+  };
   finish(v);
   alike(v.crew);
-  expect(dropped(awake, seatOf(awake))).toBeLessThan(10);
+  expect(dropped(awake, seatOf(awake))).toBe(0);
+  expect(missed).toBe(0);
 });
 
 test.each(sides)("%s だけが切り上げを選んだ試合は、もう片方の回線が3秒途切れても終わらない", (_, i) => {

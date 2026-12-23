@@ -9,6 +9,7 @@ export const STEP = 1000 / 60;
 export const GRACE = 15;
 export const HOLD = 10;
 export const SILENT = 90;
+const NAP = 100;
 const BULK = 240;
 const SPOKEN = 120;
 const FARTHEST = 600;
@@ -53,6 +54,8 @@ export class Bout {
   private readonly progress = new Map<number, Progress>();
   private readonly ease: () => number;
   private trusted = 0;
+  private looked = Number.POSITIVE_INFINITY;
+  private nap = { from: 0, until: 0 };
 
   constructor(plan: BoutPlan, me: number, judging: boolean, zero: number, ease: () => number) {
     this.plan = plan;
@@ -138,7 +141,9 @@ export class Bout {
   }
 
   private testify(now: number): void {
-    const due = Math.max(0, Math.floor(this.phase(now) - GRACE) + 1);
+    if (now - this.looked > NAP) this.nap = { from: this.looked, until: now + NAP };
+    this.looked = now;
+    const due = Math.max(0, Math.floor(this.phase(now < this.nap.until ? this.nap.from : now) - GRACE) + 1);
     const seen = this.ruled.get(this.me) ?? [0, 0, 0, 0];
     for (const s of SEATS) {
       if (this.plan.seats[s] === this.me) continue;

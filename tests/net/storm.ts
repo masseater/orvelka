@@ -1,3 +1,4 @@
+import { MACHINES } from "../../src/tuning.ts";
 import { Sailor, plain } from "./sailor.ts";
 import { Sea, type Weather } from "./sea.ts";
 
@@ -16,7 +17,7 @@ export function storm(seed: number, long = false, watch?: (s: Storm) => void): S
   const sea = new Sea(seed, weather());
   const n = 2 + roll(3);
   const ids = ["a", "b", "c", "d", "e"].slice(0, n + (roll(4) ? 0 : 1));
-  const crew = ids.map((id, i) => new Sailor(sea, id, { opens: i === 0, skew: span(-20000, 20000), drift: 1 + span(-8e-5, 8e-5), delay: 1 + roll(4), jitter: span(1, 12), load: span(100, 1500), ready: false, sight: long }));
+  const crew = ids.map((id, i) => new Sailor(sea, id, { opens: i === 0, skew: span(-20000, 20000), drift: 1 + span(-8e-5, 8e-5), delay: 1 + roll(4), machine: (seed + i * 5) % MACHINES.length, jitter: span(1, 12), load: span(100, 1500), ready: false, sight: long }));
   const s: Storm = { fault: null, log: [], crew, sea };
   const note = (text: string): void => {
     s.log.push(`${Math.round(sea.now)} ${text}`);

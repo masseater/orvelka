@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { fairDelay } from "../../src/app/party.ts";
 import type { Weather } from "./sea.ts";
 import { abroad, alike, autos, awful, dropped, fibre, finish, phone, seatOf, voyage, wifi } from "./voyage.ts";
 
@@ -11,12 +12,25 @@ describe("回線の条件", () => {
     for (const c of v.crew) expect(autos(v.crew[0]!, seatOf(c))).toBe(0);
   });
 
-  test("光回線では巻き戻しがほとんど起きず、入力は1つも捨てられない", () => {
-    const v = voyage(3, fibre, 4, { delay: 2 });
-    finish(v);
-    const back = v.crew.flatMap((c) => c.back);
-    expect(back.filter((n) => n > 0).length / back.length).toBeLessThan(0.002);
-    for (const c of v.crew) expect(dropped(c, seatOf(c))).toBe(0);
+  test.each([
+    ["片道8ms", { delay: 8, sway: 2, loss: 0.001, twice: 0 }, 2, 0.02, 1],
+    ["片道20ms", { delay: 20, sway: 5, loss: 0.005, twice: 0 }, 3, 0.1, 1],
+    ["片道50ms", { delay: 50, sway: 25, loss: 0.03, twice: 0 }, 4, 6, 3],
+    ["片道60msで途切れがち", { delay: 60, sway: 40, loss: 0.1, twice: 0, burst: { every: 3000, last: 250, delay: 250 } }, 4, 12, 8],
+  ] as [string, Weather, number, number, number][])("%s の回線では、入力の遅れが決まりどおりになり、計算し直しが増えすぎない", (_, weather, delay, often, far) => {
+    const crew = [3, 4].flatMap((seed) => {
+      const v = voyage(seed, weather, 3);
+      for (const c of v.crew) c.room.options.delay = fairDelay;
+      finish(v);
+      alike(v.crew);
+      return v.crew;
+    });
+    const redone = crew.flatMap((c) => c.back.filter((n) => n > 0)).sort((a, b) => a - b);
+    const seconds = crew.reduce((n, c) => n + c.endings[0]!.frames / 60, 0);
+    expect(new Set(crew.map((c) => c.bouts[0]!.delay))).toEqual(new Set([delay]));
+    expect(redone.length / seconds).toBeLessThan(often);
+    expect(redone[Math.floor(redone.length * 0.95)] ?? 0).toBeLessThanOrEqual(far);
+    if (delay < 4) for (const c of crew) expect(dropped(c, seatOf(c))).toBe(0);
   });
 
   test("1人だけ回線がひどいとき、ほかの3人どうしの操作は遅れない", () => {

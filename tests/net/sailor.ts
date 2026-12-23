@@ -1,6 +1,6 @@
 import { Cpu } from "../../src/ai/cpu.ts";
 import { NEUTRAL } from "../../src/sim/input.ts";
-import type { BurstId } from "../../src/tuning.ts";
+import { type BurstId, MACHINES } from "../../src/tuning.ts";
 import { type SimEvent, type World, bySlot, createWorld } from "../../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../../src/sim/world.ts";
 import type { Bout } from "../../src/net/bout.ts";
@@ -17,6 +17,7 @@ export interface Habit {
   skew?: number;
   drift?: number;
   delay?: number;
+  machine?: number;
   load?: number;
   ready?: boolean;
   jitter?: number;
@@ -81,7 +82,7 @@ export class Sailor {
 
   private board(opens: number): Room {
     return new Room(this.wire(), {
-      rev: 1, name: this.id, hands: Array.from({ length: this.habit.hands ?? 1 }, (_, i) => ({ machine: (this.id.charCodeAt(0) * 5 + i * 3) % 12, burst: ((this.id.charCodeAt(0) + i) % 4) as BurstId })), opens, lead: () => 1500, delay: () => this.habit.delay ?? 2, now: () => this.clock(), random: () => this.sea.random(),
+      rev: 1, name: this.id, hands: Array.from({ length: this.habit.hands ?? 1 }, (_, i) => ({ machine: ((this.habit.machine ?? this.id.charCodeAt(0) * 5) + i * 3) % MACHINES.length, burst: ((this.id.charCodeAt(0) + i) % 4) as BurstId })), opens, lead: () => 1500, delay: () => this.habit.delay ?? 2, now: () => this.clock(), random: () => this.sea.random(),
     });
   }
 

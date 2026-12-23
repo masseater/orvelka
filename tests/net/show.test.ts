@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { ST, type SimEvent, createWorld } from "../../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../../src/sim/world.ts";
-import { STEP } from "../../src/net/bout.ts";
-import { pace } from "../../src/net/voyage.ts";
+import { Bout, type BoutPlan, STEP } from "../../src/net/bout.ts";
+import type { Room } from "../../src/net/room.ts";
+import { AUTO, SEATS } from "../../src/net/timeline.ts";
+import { Voyage, pace } from "../../src/net/voyage.ts";
 import { type Glimpse, Sailor } from "./sailor.ts";
 import { abroad, fibre, finish, phone, voyage, wifi } from "./voyage.ts";
 
@@ -104,6 +106,21 @@ describe("画面へ渡す試合", () => {
     expect(v.crew[3]!.endings[0]!.hash).toBe(v.crew[0]!.endings[0]!.hash);
     expect(compare(v.crew[3]!, ["over"])).toEqual({ all: 1, missed: 0, extra: 0 });
   });
+});
+
+test("見学していた人は、1人で決着より先まで進めたあとで本当の記録が届いても、決着を見る", () => {
+  const plan: BoutPlan = { id: 7, serial: 1, setup: { stage: 0, seed: 5, frames: 300, slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null] }, seats: [1, null, 2, null], hands: [0, 0, 0, 0], levels: [2, 2, 2, 2] };
+  const judge = new Bout(plan, 1, true, 0, () => 2);
+  for (let f = 1; !judge.over; f++) judge.tick(f * STEP, f, () => AUTO + 2, { witnesses: new Set([1]), alone: true });
+  const { frame, hash } = judge.timeline.end!;
+  const bout = new Bout(plan, 3, false, 0, () => 2);
+  let now = (frame + 500) * STEP;
+  const guest = new Voyage({ no: 3, running: true, bout, play: (to: number, read: (slot: number) => number) => bout.tick(now, to, read, null) } as unknown as Room, plan, () => 5);
+  guest.world.frame = frame + 400;
+  for (const s of SEATS) for (let f = 0; f < judge.final; f++) bout.tape[s]!.put(f, judge.tape[s]!.at(f));
+  bout.final = judge.final;
+  for (let i = 0; i < 30; i++, now += STEP) guest.step(guest.due(now, STEP).steps, () => undefined);
+  expect([guest.over, bout.timeline.end?.hash]).toEqual([true, hash]);
 });
 
 describe("画面の更新と試合の時計", () => {
