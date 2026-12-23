@@ -2,9 +2,9 @@ import studio
 from bank import sound
 from dsp import eq
 from stock import SR, number
-from fx import bend, decay, layer, take, vol, wide
+from fx import bend, decay, layer, loop, take, vol, wide
 from hits import GOOD, STOMP, boom, debris, iron, maul
-from moves import SERVO
+from moves import FIRE, HUM, ROAR, SERVO, blend, drone, settle, steady
 from signals import horn
 
 
@@ -60,6 +60,22 @@ def stab(i, dur, key):
     x = studio.brass([(kind, [dict(at=0.05, dur=dur, note=q, mods="!", bend=0) for q in notes], players, 0.98, side) for kind, notes, players, side in chair], dur + 1.85, f"{key}{i}")
     x = x[int(0.03 * SR) :] / abs(x).max()
     return vol(x, [(0, 0), (0.5, -2), (dur, -5), (dur + 0.45, -22), (dur + 1.5, -50)])
+
+
+def held(i, chair, key):
+    n = number(HOME[i])
+    x = studio.brass([(kind, [dict(at=0.05, dur=9.5, note=n + q, mods="", bend=0) for q in notes], players, 0.98, side) for kind, notes, players, side in chair], 10.5, f"{key}{i}")
+    return steady(loop(x[int(1.2 * SR) : int(8.6 * SR)], 6, 1.0))
+
+
+@sound(0, 3, 6, loop=True)
+def beamLoop(i, r):
+    low = held(i, [("tba", [-12], 1, 0.0), ("tbn", [-12, -5], 2, 0.3)], "beamlow")
+    top = held(i, [("tpt", [12, 19], 2, 0.1), ("horn", [7, 12], 2, -0.3)], "beamtop")
+    fire = drone(FIRE, 2, -9, ("hp", 70), ("lp", 7000))
+    roar = drone(ROAR, 3, -5, ("lp", 420))
+    high = drone(HUM, 3, [14, 11, 11][i], ("hp", 120), ("lp", 9000))
+    return settle(blend((low, 0), (top, -4), (high, -4), (fire, -4), (roar, -2)), -15.8)
 
 
 @sound(-9, 3, 2.8, glue=1.7, drive=2)

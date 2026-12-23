@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 139本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 138本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -33,7 +33,6 @@
 | [33.wav](https://freesound.org/s/13985/) | adcbicycle |
 | [classic double swwosh .wav](https://freesound.org/s/19312/) | martian |
 | [Sword.wav](https://freesound.org/s/37596/) | hello_flowers |
-| [fog horn sample(wet).wav](https://freesound.org/s/37915/) | kathol |
 | [pandora huuto1.wav](https://freesound.org/s/45603/) | jukkis111 |
 | [pandora huuto2.wav](https://freesound.org/s/45604/) | jukkis111 |
 | [pandora huuto3.wav](https://freesound.org/s/45605/) | jukkis111 |
@@ -58,7 +57,6 @@
 | [kitchen window 15 - 3.2.11.wav](https://freesound.org/s/182904/) | toiletrolltube |
 | [living room window 7 - 3.2.11.wav](https://freesound.org/s/182912/) | toiletrolltube |
 | [F-15 Launch.flac](https://freesound.org/s/187708/) | qubodup |
-| [Idle F-22 Jet Plane.flac](https://freesound.org/s/187734/) | qubodup |
 | [Cannon Shot](https://freesound.org/s/187767/) | qubodup |
 | [Explosive.flac](https://freesound.org/s/189778/) | qubodup |
 | [20131112_Bicycle_Bell_1](https://freesound.org/s/206080/) | Soundscape_Leuphana |
@@ -86,7 +84,6 @@
 | [JCB_Bucket_Rotating_2.wav](https://freesound.org/s/340731/) | mickyman5000 |
 | [JCB_Bucket_Rotating_1.wav](https://freesound.org/s/340732/) | mickyman5000 |
 | [Sound Of Strong Wind.mp3](https://freesound.org/s/344887/) | thearxx08 |
-| [road flare ignite burns.wav](https://freesound.org/s/348767/) | frankelmedico |
 | [BottleRocket03.wav](https://freesound.org/s/349786/) | kingsrow |
 | [BottleRocket07-Misfire.wav](https://freesound.org/s/349790/) | kingsrow |
 | [Fireworks03.wav](https://freesound.org/s/349815/) | kingsrow |
@@ -104,6 +101,7 @@
 | [destruction of bottle.wav](https://freesound.org/s/378285/) | 13GPanska_Langerova_Lucie |
 | [Gun shot](https://freesound.org/s/382735/) | schots |
 | [bicycle-bell_07.wav](https://freesound.org/s/383598/) | newagesoup |
+| [Angle grinder - Fein 125mm - Stop 1 time](https://freesound.org/s/386088/) | ldezem |
 | [Anvil - Lokomo A 100 kg - Hammer on back 1 time short](https://freesound.org/s/386100/) | ldezem |
 | [Anvil - Lokomo A 100 kg - Hammer on horn 1 time](https://freesound.org/s/386102/) | ldezem |
 | [Anvil - Lokomo A 100 kg - Hammer on horn 1 time short](https://freesound.org/s/386103/) | ldezem |
@@ -139,18 +137,19 @@
 | [Riveting hammer - Ingersoll Rand - Start 4](https://freesound.org/s/386330/) | ldezem |
 | [Riveting hammer - Ingersoll Rand - Start 1a](https://freesound.org/s/386331/) | ldezem |
 | [Riveting hammer - Ingersoll Rand - Start 1b](https://freesound.org/s/386332/) | ldezem |
-| [Power hammer - Billeter Klunz 50kg - Exhaust vent run](https://freesound.org/s/386354/) | ldezem |
 | [Power hammer - Billeter Klunz 50kg - Suction vent start long](https://freesound.org/s/386370/) | ldezem |
 | [Power hammer - Billeter Klunz 50kg - Suction vent end long](https://freesound.org/s/386371/) | ldezem |
 | [Torch - Ignite flame bang](https://freesound.org/s/386380/) | ldezem |
 | [Torch - Gas flow](https://freesound.org/s/386384/) | ldezem |
 | [Tool-case - Close short](https://freesound.org/s/386403/) | ldezem |
+| [Fire -massive no cracking.wav](https://freesound.org/s/387924/) | Aegersum |
 | [bmb1.wav](https://freesound.org/s/388552/) | suzenako |
 | [bmb0.wav](https://freesound.org/s/388553/) | suzenako |
 | [caja3.wav](https://freesound.org/s/388556/) | suzenako |
 | [Train Air Brake 02.wav](https://freesound.org/s/388565/) | totalcult |
 | [Shattering Glass.wav](https://freesound.org/s/389804/) | krnash |
 | [Arrow Loose and Flyby](https://freesound.org/s/394180/) | saturdaysoundguy |
+| [Humming Electric Sound.mp3](https://freesound.org/s/394731/) | jasonlee3071 |
 | [Sword Movement Single 3](https://freesound.org/s/395264/) | deleted_user_6479820 |
 | [Sword Movement Single 1](https://freesound.org/s/395266/) | deleted_user_6479820 |
 | [Woosh 10](https://freesound.org/s/395336/) | ihitokage |

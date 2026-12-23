@@ -1,19 +1,24 @@
 import numpy as np
+from scipy.ndimage import gaussian_filter1d
 
 from arms import PUFF, WIRE
 from bank import sound
 from dsp import eq, rms
-from fx import bend, decay, even, layer, loop, take, vol
+from fx import bend, decay, layer, loop, take, unit, vol
 from hits import GOOD, STOMP, debris, iron
+from stock import SR
 
-JET = ["f:187708", "f:187734", "f:162439"]
+FIRE, SPIN, ROAR, HUM = "f:387924", "f:386088", "f:162439", "f:394731"
 WHIP = ["f:60003", "f:60004", "f:60005", "f:19312"]
 SERVO = ["f:340732", "f:340731", "f:340646", "f:340732"]
 
 
-def thrust(i, seconds, points, shape, low=120, high=8000, semi=0.0):
-    x = take(JET[i % 3], seconds * 2.2 + 0.2, at=5 + 0.9 * i, tail=0.02)
-    return vol(eq(bend(x, points, seconds), ("hp", low), ("lp", high)), shape)
+def thrust(i, seconds, points, shape, low=120, high=8000):
+    span = seconds * 2.2 + 0.2
+    fire = eq(bend(take(FIRE, span, at=1.5 + 0.9 * i, semi=-4, tail=0.02), points, seconds), ("hp", low), ("lp", high))
+    spin = eq(bend(take(SPIN, min(1.4, span), at=0.05 + 0.12 * (i % 4), semi=-5, tail=0.02), points, seconds), ("hp", 600), ("lp", 7000))
+    roar = eq(take(ROAR, seconds, at=3 + 0.7 * i, semi=-5, tail=0.02), ("lp", 420))
+    return vol(unit(layer((unit(fire), 0), (unit(spin), -3), (unit(roar), -4))[: int(seconds * SR)]), shape)
 
 
 @sound(-17, 5, 0.62, glue=1.8, drive=2)
@@ -22,7 +27,7 @@ def dash(i, r):
     gas = vol(eq(take("f:386384", 0.5, semi=-4 + r.uniform(-1, 1), tail=0.2), ("hp", 500), ("lp", 11000)), [(0, -8), (0.008, 0), (0.07, -5), (0.4, -34)])
     air = thrust(i, 0.55, [(0, 9), (0.06, 6), (0.3, 0), (0.55, -4)], [(0, -22), (0.02, 0), (0.14, -3), (0.55, -36)], 160, 9000)
     valve = eq(take("f:386371", 0.1, semi=1 + i * 0.6, tail=0.05), ("hp", 900))
-    return layer((pop, 0), (gas, -4, 2), (air, 0, 4), (valve, -9))
+    return layer((pop, 4), (gas, -4, 2), (air, -4, 4), (valve, -9))
 
 
 @sound(-18, 4, 0.34, glue=1.8, drive=2)
@@ -31,7 +36,7 @@ def step(i, r):
     gas = vol(eq(take("f:386384", 0.3, semi=3 + r.uniform(-1, 1), tail=0.1), ("hp", 900)), [(0, -4), (0.005, 0), (0.05, -6), (0.22, -36)])
     slide = vol(eq(take(WHIP[i], 0.24, semi=3), ("hp", 300)), [(0, -4), (0.04, 0), (0.22, -30)])
     tick = eq(take(["f:386203", "f:386204", "f:386206", "f:386207"][i], 0.06, semi=-2, tail=0.03), ("hp", 800))
-    return layer((pop, 0), (gas, -2), (slide, -3, 4), (tick, -8))
+    return layer((pop, -8), (gas, 0), (slide, -1, 4), (tick, -6))
 
 
 @sound(-16.5, 4, 0.9, glue=1.6, drive=1)
@@ -39,15 +44,14 @@ def cancel(i, r):
     base = step(i, r)
     ring = decay(eq(take("f:255659", 0.9, semi=[7, 9, 7, 12][i], tail=0.5), ("hp", 900)), 0.9)
     wire = decay(eq(take(WIRE[[1, 0, 3, 2][i]], 0.5, semi=[4, 6, 4, 9][i]), ("hp", 1100)), 0.5)
-    return layer((base, -4), (ring, 1, 2), (wire, -4, 4))
+    return layer((base, -14), (ring, 1, 2), (wire, -12, 4))
 
 
 @sound(-18.5, 4, 0.7, glue=1.6, drive=2)
 def jump(i, r):
     pop = eq(take(PUFF[i], 0.4, semi=-1 + i * 0.5), ("lp", 1200))
     air = thrust(i, 0.6, [(0, -3), (0.25, 3), (0.6, 7)], [(0, -16), (0.05, -2), (0.2, 0), (0.6, -34)], 140, 7000)
-    knee = vol(eq(take(SERVO[i], 0.4, at=0.3 + 0.1 * i, semi=4), ("hp", 300), ("lp", 7000)), [(0, -6), (0.1, 0), (0.35, -30)])
-    return layer((pop, 0), (air, 0, 3), (knee, -10))
+    return layer((pop, 8), (air, 0, 3))
 
 
 @sound(-14.5, 4, 0.6, glue=1.8, drive=3)
@@ -65,7 +69,7 @@ def vault(i, r):
     air = thrust(i, 0.75, [(0, 4), (0.16, 9), (0.75, -5)], [(0, -8), (0.03, 0), (0.22, -2), (0.75, -34)], 140, 9000)
     past = vol(eq(take("f:88532", 0.7, at=0.6, semi=3 + i, tail=0.2), ("hp", 260)), [(0, -6), (0.1, 0), (0.6, -32)])
     knee = decay(eq(take(["f:386206", "f:386207", "f:386203", "f:386204"][i], 0.12, semi=-4, tail=0.05), ("hp", 260)), 0.14)
-    return layer((pop, 0), (air, 0, 2), (past, -5, 6), (knee, -5))
+    return layer((pop, 4), (air, -4, 2), (past, -5, 6), (knee, -5))
 
 
 @sound(-17, 5, 0.6, glue=2, drive=3)
@@ -74,7 +78,7 @@ def land(i, r):
     low = decay(eq(take(PUFF[i % 4], 0.25, semi=-5), ("lp", 260)), 0.22)
     knee = vol(eq(take(SERVO[i % 4], 0.45, at=0.3, semi=2), ("hp", 250), ("lp", 6000)), [(0, -30), (0.05, -4), (0.12, 0), (0.42, -32)])
     dust = vol(eq(take("f:386145", 0.4, semi=-3 + i), ("hp", 500), ("lp", 7000)), [(0, -6), (0.04, 0), (0.36, -32)])
-    return layer((foot, 0), (low, 0), (knee, -10, 30), (dust, -14, 14))
+    return layer((foot, 0), (low, -4), (knee, -18, 30), (dust, -18, 14))
 
 
 @sound(-21, 4, 0.36, glue=1.5, drive=1)
@@ -115,7 +119,7 @@ def down(i, r):
 def wake(i, r):
     servo = vol(eq(take(["f:340646", "f:340732"][i], 0.9, at=0.3, semi=0), ("hp", 140), ("lp", 7000)), [(0, -14), (0.2, 0), (0.8, -30)])
     chain = vol(eq(take("f:386213", 0.6, semi=2 * i), ("hp", 600)), [(0, 0), (0.6, -30)])
-    return layer((servo, 0), (chain, -10, 60))
+    return layer((servo, 0), (chain, 0, 60))
 
 
 @sound(-17, 2, 0.9, glue=1.6, drive=2)
@@ -137,27 +141,34 @@ def spent(i, r):
     return layer((rotor, -7), (latch, 1, 0), (drop, 2, 95), (vent, -5, 102))
 
 
+def bed(x):
+    return x / 10 ** (rms(x) / 20)
+
+
+def blend(*parts):
+    n = min(len(x) for x, _ in parts)
+    return sum(bed(x)[:n] * 10 ** (g / 20) for x, g in parts)
+
+
+def steady(x, ms=160):
+    slow = np.sqrt(gaussian_filter1d((x**2).mean(axis=1), ms / 2000 * SR, mode="wrap") + 1e-9)
+    return (x / slow[:, None]).astype(np.float32)
+
+
+def drone(spec, at, semi, *cut):
+    return steady(loop(eq(take(spec, 7.6, at=at, semi=semi, tail=0.01), *cut), 6, 1.0))
+
+
 @sound(0, 1, 6, loop=True)
 def boost(i, r):
-    a = loop(eq(take("f:187734", 8, at=6, tail=0.01), ("hp", 90), ("lp", 9000)), 6, 1.0)
-    b = loop(eq(even(take("f:386354", 0.9, tail=0.01), 1, 0.5, 200, 9000), ("hp", 300)), 0.7, 0.15)
-    b = np.tile(b, (10, 1))[: len(a)]
-    c = loop(eq(take("f:162439", 8, at=3, semi=-5, tail=0.01), ("lp", 420)), 6, 1.0)
-    return settle(a * 1.0 + c / 10 ** (rms(c) / 20) * 10 ** (rms(a) / 20) * 0.7)
+    fire = drone(FIRE, 2, -4, ("hp", 70), ("lp", 9000))
+    roar = drone(ROAR, 3, -5, ("lp", 420))
+    high = drone(HUM, 9, 7, ("hp", 120), ("lp", 8000))
+    deep = drone(HUM, 12, -5, ("hp", 120), ("lp", 8000))
+    return settle(blend((fire, -7), (roar, 0), (high, -2), (deep, -4)))
 
 
 def settle(x, want=-20):
     x = x * 10 ** ((want - rms(x)) / 20)
     peak = float(np.abs(x).max())
     return (np.tanh(x / 0.7) * 0.7 if peak > 0.7 else x).astype(np.float32)
-
-
-@sound(0, 1, 6, loop=True)
-def beamLoop(i, r):
-    snap = loop(eq(take("f:396240", 2.75, at=1.6, tail=0.01), ("hp", 400)), 2, 0.6)
-    burr = loop(eq(take("f:396240", 4.0, at=1.6, semi=-7, tail=0.01), ("hp", 90), ("lp", 5000)), 3, 0.9)
-    arc = np.tile(snap, (3, 1)) / 10 ** (rms(snap) / 20) * 0.6 + np.tile(burr, (2, 1)) / 10 ** (rms(burr) / 20)
-    fire = loop(eq(take("f:348767", 7.2, at=0.9, semi=-8, tail=0.01), ("hp", 90), ("lp", 5000)), 6, 0.8)
-    jet = loop(eq(take("f:162439", 8, at=6, semi=-2, tail=0.01), ("hp", 60), ("lp", 1400)), 6, 1.0)
-    parts = [(arc, -5), (fire, -1), (jet, 1)]
-    return settle(sum(x / 10 ** (rms(x) / 20) * 10 ** (g / 20) for x, g in parts), -17)

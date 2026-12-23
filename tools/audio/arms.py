@@ -80,11 +80,9 @@ def lob(i, r):
 def wave(i, r):
     horn = take(["f:420716", "f:261847"][i], 1.4, at=[1.0, 0.9][i], semi=[2, 0][i], tail=0.4)
     horn = vol(horn, [(0, -16), (0.05, -1), (0.12, 0), (0.75, -1), (1.05, -12), (1.4, -40)])
-    second = take("f:37915", 1.4, at=1.0, semi=-1, tail=0.4)
-    second = vol(second, [(0, -20), (0.07, 0), (0.8, -2), (1.1, -14), (1.4, -40)])
     push = decay(eq(take("f:189778", 1.0, hit=i, semi=-5), ("lp", 900)), 0.7)
     gust = vol(hiss(r, [(0, 900), (0.1, 2600), (0.7, 500)], 0.8, 1.2, "f:398077"), [(0, -6), (0.1, 0), (0.7, -40)])
-    return layer((horn, 0), (second, -5), (push, -1), (gust, -9))
+    return layer((horn, 0), (push, -9), (gust, -9))
 
 
 @sound(-17, 2, 1.8, glue=1.4, drive=0)
@@ -208,7 +206,7 @@ def wall(i, r):
     gate = decay(eq(take("f:214232", 1.5, hit=1, semi=-4 + i), ("lp", 5200)), 1.5)
     ram = vol(eq(take("f:340686", 0.7, at=2 + i, semi=-3), ("hp", 200), ("lp", 5000)), [(0, -6), (0.1, 0), (0.6, -30)])
     low = decay(eq(take("f:189778", 0.9, hit=i, semi=-7), ("lp", 300)), 0.8)
-    return layer((slam, 0, 60), (gate, -3, 62), (ram, -10), (low, 0, 60))
+    return layer((slam, -4, 60), (gate, -3, 62), (ram, -10), (low, 4, 60))
 
 
 @sound(-18, 3, 0.9, drive=1)

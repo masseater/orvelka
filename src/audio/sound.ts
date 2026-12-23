@@ -467,7 +467,7 @@ export class Sound {
       }
       const own = mine(s.owner);
       const p = place(s.x, s.y, s.z);
-      const voice = this.bank.play(c, "beamLoop", this.bus(own ? { pan: 0, far: 0, vol: 1 } : p, own ? this.own : this.field), { gain: 0, loop: true });
+      const voice = this.bank.play(c, "beamLoop", this.bus(own ? { pan: 0, far: 0, vol: 1 } : p, own ? this.own : this.field), { gain: 0, loop: true, pick: w.setup.stage });
       if (!voice) continue;
       voice.gain.gain.setTargetAtTime(0.85 * (own ? 1 : p.vol), t + 0.05, 0.05);
       this.lasers.set(s.id, { voice, born: t, seen: t });

@@ -41,13 +41,13 @@ def finisher(i, r):
 def calm(i, r):
     steam = vol(eq(take("f:140036", 1.5, at=1.5, tail=0.6), ("hp", 300)), [(0, -6), (0.1, 0), (1.4, -34)])
     fall = horn("f:261847", 1.2, 1.0, -5, [(0, -20), (0.1, -3), (0.3, -4), (1.1, -40)])
-    return layer((steam, 0), (bend(fall, [(0, 0), (1.0, -5)], 1.0), -3))
+    return layer((steam, 0), (bend(fall, [(0, 0), (1.0, -5)], 1.0), -7))
 
 
 @sound(-14, 2, 1.4, glue=1.6, drive=2)
 def spawn(i, r):
     fall = thrust(i, 0.8, [(0, 6), (0.5, -2), (0.8, -6)], [(0, -20), (0.3, 0), (0.6, -4), (0.8, -30)], 100, 7000)
-    return layer((fall, -2), (land(i, r), 0, 640), (land(i + 1, r), -6, 700))
+    return layer((fall, -6), (land(i, r), 0, 640), (land(i + 1, r), -14, 700))
 
 
 TOOT = [(4.8, 0.115), (5.012, 0.17)]
@@ -71,7 +71,7 @@ def call(i, r):
 def gone(i, r):
     latch = eq(take("f:386182", 0.2, semi=-2 + i), ("hp", 260))
     rise = thrust(i, 0.75, [(0, -4), (0.4, 3), (0.75, 8)], [(0, -12), (0.12, 0), (0.75, -36)], 160, 8000)
-    return layer((latch, -4), (rise, 0, 20))
+    return layer((latch, 0), (rise, -4, 20))
 
 
 @sound(-13.5, 3, 1.3, glue=1.9, drive=3)
