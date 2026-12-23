@@ -1,7 +1,8 @@
 import { type Fighter, type SimEvent, type World, aimedAt, bySlot, spec } from "../sim/state.ts";
-import { type Look, MACHINES, SYSTEM, bladed, machineIndex } from "../tuning.ts";
+import { type Look, MACHINES, SYSTEM, machineIndex } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
+import { armOf, burning, impactOf } from "./impact.ts";
 import { Music } from "./music.ts";
 import { SOUNDS, type SoundName } from "./names.ts";
 
@@ -48,17 +49,21 @@ const HOLD: Partial<Record<Look, number>> = { tracer: 0.028, missile: 0.07, fin:
 const DRUM = { free: 4 };
 const SKIRT = { reach: 15, slack: 1.6, gap: 0.06, least: 0.45, keep: 512 };
 const PARKED: ReadonlySet<string> = new Set(["laser", "mine", "wall", "drone", "fog", "pool"]);
-const HOT: ReadonlySet<Look> = new Set<Look>(["beam", "lance", "wave", "flare"]);
+const BLOW = { heavy: 90, light: 30, accent: 0.6 };
 const TRIM = 0.94;
 const TOLL = { lull: 0.09, most: 0.34, yield: 0.5, hold: 0.42 };
-const GUNS: Record<string, SoundName> = { "ballast|tracer": "gun", "outrigger|bolt": "battery" };
+const GUNS: Record<string, SoundName> = {
+  "ballast|tracer": "gun", "outrigger|bolt": "battery", "outrigger|lance": "cannon", "capstan|lance": "cannon", "bollard|lance": "broadside", "kedge|lance": "longgun", "limpet|shell": "tubes",
+  "fresnel|beam": "prism", "sextant|beam": "sight", "semaphore|beam": "pennant", "skipjack|beam": "glint", "fresnel|wave": "halo", "harpoon|wave": "gust", "skipjack|wave": "lantern", "cutwater|wave": "surge",
+};
+const LOAD: Record<string, number> = { "capstan.main.one": 0.96, "capstan.main.two": 0.9, "capstan.main.three": 0.84, "capstan.main.reverse": 1.08 };
 const ALARM = { lock: "warnLock", shot: "warnShot", missile: "warnMissile", laser: "warnLaser", melee: "warnMelee", mine: "warnMine" } as const;
 const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.35, laser: 1.35, melee: 1.5, mine: 1.2 } as const;
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "pose"] as const;
 const isSound = (name: string): name is SoundName => (SOUNDS as readonly string[]).includes(name);
-const barrel = (source: string, look: Look): SoundName => GUNS[`${source.split(".")[0]}|${look}`] ?? (isSound(look) ? look : "shell");
+const barrel = (source: string, look: Look): SoundName => GUNS[armOf(source, look)] ?? (isSound(look) ? look : "shell");
 const weight = (machine: number): number => 1.07 - ((MACHINES[machine]?.hp ?? 640) - 430) / 420 * 0.15;
 
 export class Sound {
@@ -281,25 +286,27 @@ export class Sound {
       case "shoot": {
         const [source, look] = e.s.split("|") as [string, Look];
         if (look === "laser") say("laserOn", e, deed);
-        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look), e, deed, { rate: heft });
+        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look), e, deed, { rate: heft * (LOAD[source] ?? 1) });
         break;
       }
       case "hit": {
-        const melee = bladed(e.s);
         if (!this.once(`hit${e.a}`, 0.03)) break;
+        const kind = impactOf(e.s, bySlot(w, e.b)?.mStage ?? 0);
+        const heavy = e.v >= BLOW.heavy;
+        const light = e.v < BLOW.light;
         if (own) {
-          const heavy = e.v >= 95;
-          this.makeWay(heavy ? 0.3 : 0.45, 0.12);
+          this.makeWay(heavy ? 0.3 : light ? 0.62 : 0.45, light ? 0.06 : 0.12);
           if (heavy) this.dip(this.veil.frequency, 900, 0.2, 0.18);
-          this.music.dip(heavy ? 0.4 : 0.65, 0.18);
-          say(heavy ? "maul" : "hurt", e, "key", { gain: clamp(0.7 + e.v / 150, 0.75, 1.15) });
+          this.music.dip(heavy ? 0.4 : light ? 0.8 : 0.65, light ? 0.1 : 0.18);
+          say(heavy ? "maul" : "hurt", e, "key", { gain: light ? 0.55 : clamp(0.7 + e.v / 150, 0.75, 1.15) });
+          if (kind !== "hit" && kind !== "bash") say(kind, e, "key", { gain: light ? 0.8 : BLOW.accent });
         } else {
-          const crush = !melee && e.v >= 90;
+          const deep = heavy && (kind === "hit" || kind === "scorch");
           if (ours) {
-            this.makeWay(crush ? 0.35 : 0.5, crush ? 0.12 : 0.07);
-            this.music.dip(crush ? 0.6 : 0.8, 0.1);
+            this.makeWay(deep ? 0.35 : 0.5, deep ? 0.12 : 0.07);
+            this.music.dip(deep ? 0.6 : 0.8, 0.1);
           }
-          say(melee ? "cut" : crush ? "crush" : "hit", e, blow, { gain: clamp(0.72 + e.v / 200, 0.72, 1.15) });
+          say(deep ? (kind === "scorch" ? "melt" : "crush") : kind, e, blow, { gain: clamp(0.72 + e.v / 200, 0.72, 1.15) });
         }
         break;
       }
@@ -530,7 +537,7 @@ export class Sound {
         const miss = Math.hypot(dx, dy, dz);
         if (miss > SKIRT.reach) continue;
         this.skirted.add(s.id);
-        const hot = HOT.has(s.spec.look);
+        const hot = burning(s.source, s.spec.look);
         if (!this.once(`skirt${hot}${e.slot}`, SKIRT.gap)) break;
         const side = -Math.sin(Math.atan2(dx, dz) - e.heading) * Math.min(1, miss / 4);
         this.bank.play(this.ctx!, hot ? "sear" : "whizz", this.bus({ pan: ears.length > 1 ? e.bias : side * 0.9, far: 0, vol: 1 }, this.own, 0.4), { gain: 1 - miss / SKIRT.reach * (1 - SKIRT.least) });

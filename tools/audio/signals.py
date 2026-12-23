@@ -71,7 +71,7 @@ def call(i, r):
 def gone(i, r):
     latch = eq(take("f:386182", 0.2, semi=-2 + i), ("hp", 260))
     rise = thrust(i, 0.75, [(0, -4), (0.4, 3), (0.75, 8)], [(0, -12), (0.12, 0), (0.75, -36)], 160, 8000)
-    return layer((latch, 0), (rise, -4, 20))
+    return layer((latch, -7), (rise, 0, 20))
 
 
 @sound(-13.5, 3, 1.3, glue=1.9, drive=3)

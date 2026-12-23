@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 154本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 182本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -32,10 +32,12 @@
 | --- | --- |
 | [33.wav](https://freesound.org/s/13985/) | adcbicycle |
 | [classic double swwosh .wav](https://freesound.org/s/19312/) | martian |
+| [cardoorclose2-cs.wav](https://freesound.org/s/36834/) | csproductions |
 | [Sword.wav](https://freesound.org/s/37596/) | hello_flowers |
 | [pandora huuto1.wav](https://freesound.org/s/45603/) | jukkis111 |
 | [pandora huuto2.wav](https://freesound.org/s/45604/) | jukkis111 |
 | [pandora huuto3.wav](https://freesound.org/s/45605/) | jukkis111 |
+| [swosh-08.flac - "stick cutting air"](https://freesound.org/s/59995/) | qubodup |
 | [Loud Swosh 16](https://freesound.org/s/60003/) | qubodup |
 | [Fast Sword Swing Sound](https://freesound.org/s/60004/) | qubodup |
 | [Sharp Swosh 18](https://freesound.org/s/60005/) | qubodup |
@@ -47,6 +49,8 @@
 | [ball tap catch basketball.wav](https://freesound.org/s/88499/) | shakaharu |
 | [Woosh_northern87](https://freesound.org/s/88532/) | northern87 |
 | [steam_burst.wav](https://freesound.org/s/90143/) | pengo_au |
+| [MrM_OldAutoFocus_Nikon2020.wav](https://freesound.org/s/116608/) | mrmccormack |
+| [Canon G9.wav](https://freesound.org/s/124032/) | Sempoo |
 | [Depressurization of the brakes of a train.mp3](https://freesound.org/s/140036/) | Oscar de Ávila |
 | [starting2.wav](https://freesound.org/s/141534/) | escortmarius |
 | [huge_hammer.aif](https://freesound.org/s/146257/) | Ferdinger |
@@ -54,7 +58,9 @@
 | [Launching/Shooting Propelled Grenade](https://freesound.org/s/162361/) | qubodup |
 | [F-35B Jet Vertical Landing.flac](https://freesound.org/s/162439/) | qubodup |
 | [Toy Train Whistle2.aif](https://freesound.org/s/162802/) | timgormly |
+| [Birds_flapping 3.wav](https://freesound.org/s/164475/) | Adam_N |
 | [Rollercoaster ratchet.wav](https://freesound.org/s/171510/) | esperar |
+| [car door close.wav](https://freesound.org/s/173009/) | ninebilly |
 | [021.wav](https://freesound.org/s/173601/) | gevaroy |
 | [CrashingMetalAndGlass.wav](https://freesound.org/s/177959/) | Sclolex |
 | [kitchen window 15 - 3.2.11.wav](https://freesound.org/s/182904/) | toiletrolltube |
@@ -67,15 +73,25 @@
 | [Cell door 4.aiff](https://freesound.org/s/214232/) | kd_jack |
 | [Large Rocket Engine](https://freesound.org/s/237974/) | Zovex |
 | [BOOMING PUNCHY EXPLOSION - close, big SCHOEPS MK41.wav](https://freesound.org/s/251759/) | misosound |
+| [Wine Glass Hit G#5](https://freesound.org/s/255650/) | spectral9 |
+| [Wine Glass Hit A5](https://freesound.org/s/255651/) | spectral9 |
+| [Wine Glass Hit C6](https://freesound.org/s/255654/) | spectral9 |
 | [Wine Glass Hit Bb4](https://freesound.org/s/255659/) | spectral9 |
 | [Silenced Pistol Layered (Powerful)](https://freesound.org/s/255716/) | Paul368 |
 | [mp40 1 shot.wav](https://freesound.org/s/257875/) | eCo77 |
 | [Staten Island Ferry Horn (Close).mp3](https://freesound.org/s/261847/) | nathanvladimirovich |
 | [Ice 4  - Slow](https://freesound.org/s/263925/) | JarredGibb |
+| [soda can crushing with hands.wav](https://freesound.org/s/275681/) | kb7clx |
+| [Water_Paddle_heavy_027.wav](https://freesound.org/s/316568/) | EpicWizard |
+| [Water_Paddle_heavy_025.wav](https://freesound.org/s/316570/) | EpicWizard |
+| [Water_Paddle_heavy_029.wav](https://freesound.org/s/316574/) | EpicWizard |
 | [cleaning ends](https://freesound.org/s/320474/) | voho |
 | [Breaking glass](https://freesound.org/s/321139/) | jsbarrett |
 | [Creak 3.wav](https://freesound.org/s/323558/) | jameswrowles |
+| [Bird Flap B 05.wav](https://freesound.org/s/330967/) | Adam_N |
 | [2000 Nissan Maxima Car Horn.wav](https://freesound.org/s/331540/) | jmpeeples |
+| [Intense Sizzling 2](https://freesound.org/s/334674/) | Yoyodaman234 |
+| [bullet shells - linearly 01.wav](https://freesound.org/s/337235/) | Anthousai |
 | [Metallic_Barrel_Hits_Various.wav](https://freesound.org/s/340496/) | mickyman5000 |
 | [Steel_Disk_Scraping_Concrete_Fast_2.wav](https://freesound.org/s/340510/) | mickyman5000 |
 | [Steel_Disk_Scraping_Concrete_Fast_1.wav](https://freesound.org/s/340512/) | mickyman5000 |
@@ -104,8 +120,10 @@
 | [J1_Car_Horn.mp3](https://freesound.org/s/371833/) | Iamgiorgio |
 | [Gong (gong_smack_2.wav)](https://freesound.org/s/375554/) | Samulis |
 | [Gong (gong_smack_low_1.wav)](https://freesound.org/s/375557/) | Samulis |
+| [Crashing Waves into Rocks 1](https://freesound.org/s/376799/) | amholma |
 | [destruction of bottle.wav](https://freesound.org/s/378285/) | 13GPanska_Langerova_Lucie |
 | [Rubber Hammer](https://freesound.org/s/378698/) | 13FPanská_Tolar_David |
+| [Open & Close Car Door in Large Shed.wav](https://freesound.org/s/379916/) | theneedle.tv |
 | [Gun shot](https://freesound.org/s/382735/) | schots |
 | [bicycle-bell_07.wav](https://freesound.org/s/383598/) | newagesoup |
 | [Angle grinder - Fein 125mm - Stop 1 time](https://freesound.org/s/386088/) | ldezem |
@@ -139,6 +157,9 @@
 | [Steel - Hot steel burning wood short](https://freesound.org/s/386221/) | ldezem |
 | [Pneumatic chisel hammer - Atlas Copco rrc 22f - Forging 1b](https://freesound.org/s/386242/) | ldezem |
 | [Pneumatic chisel hammer - Atlas Copco rrc 22f - Start 1 short](https://freesound.org/s/386245/) | ldezem |
+| [Pneumatic hammer - Atlas Copco r4n - Forging 1](https://freesound.org/s/386299/) | ldezem |
+| [Pneumatic hammer - Deprag zn231 - Forging 1](https://freesound.org/s/386301/) | ldezem |
+| [Pneumatic hammer - Deprag zn231 - Forging 1](https://freesound.org/s/386302/) | ldezem |
 | [Pneumatic hammer - Atlas Copco r1 - Start 1](https://freesound.org/s/386304/) | ldezem |
 | [Pneumatic hammer - Deprag zn231 - Start 1a](https://freesound.org/s/386308/) | ldezem |
 | [Riveting hammer - Ingersoll Rand - Start 4](https://freesound.org/s/386330/) | ldezem |
@@ -146,6 +167,7 @@
 | [Riveting hammer - Ingersoll Rand - Start 1b](https://freesound.org/s/386332/) | ldezem |
 | [Power hammer - Billeter Klunz 50kg - Suction vent start long](https://freesound.org/s/386370/) | ldezem |
 | [Power hammer - Billeter Klunz 50kg - Suction vent end long](https://freesound.org/s/386371/) | ldezem |
+| [Torch - Ignite flame on](https://freesound.org/s/386379/) | ldezem |
 | [Torch - Ignite flame bang](https://freesound.org/s/386380/) | ldezem |
 | [Torch - Gas flow](https://freesound.org/s/386384/) | ldezem |
 | [Tool-case - Close short](https://freesound.org/s/386403/) | ldezem |
@@ -174,13 +196,19 @@
 | [cemeterygate16.aif](https://freesound.org/s/399449/) | celadon_noise |
 | [Bottle Smash](https://freesound.org/s/401619/) | Roxis_Boy |
 | [Water splash](https://freesound.org/s/404829/) | nilbul |
+| [Konica c35 01a.wav](https://freesound.org/s/404844/) | hmilleo |
+| [sizzle4-water-into-hot-pan.wav](https://freesound.org/s/405753/) | davidh4976 |
 | [door metal big heavy close kinda slam thud echo offmic.wav](https://freesound.org/s/406197/) | kyles |
 | [Steam Whistle.wav](https://freesound.org/s/407394/) | mike_stranks |
 | [Vintage Doorbell Buzz](https://freesound.org/s/407637/) | jph298 |
+| [Werra.wav](https://freesound.org/s/409093/) | hmilleo |
+| [Olympus Trip 35.wav](https://freesound.org/s/409094/) | hmilleo |
 | [Thunder big](https://freesound.org/s/414050/) | s-light |
 | [metal bang.mp3](https://freesound.org/s/414848/) | Link-Boy |
 | [Water splash, emptying a bucket 2](https://freesound.org/s/415670/) | wormer2 |
 | [Water splash, emptying a bucket 6](https://freesound.org/s/417752/) | wormer2 |
 | [Water splash, emptying a bucket 8](https://freesound.org/s/417992/) | wormer2 |
 | [ship horn very close](https://freesound.org/s/420716/) | tierrafilm@gmail.com |
+| [Stovetop fire.wav](https://freesound.org/s/421589/) | Suburbanwizard |
 | [Sound of the sea](https://freesound.org/s/424870/) | joanaseabra |
+| [Cork pop.wav](https://freesound.org/s/434143/) | mfearnley |

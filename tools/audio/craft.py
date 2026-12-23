@@ -104,21 +104,22 @@ def torpedo(i, r):
 
 @sound(-16, 6, 0.5, glue=2, drive=4)
 def gun(i, r):
-    shot = decay(take(["g:AR-15/D_32P.wav", "g:SKS/U_14P.wav", "g:Mosin Nagant/M_21P.wav"][i % 3], 0.45, semi=-4 + r.uniform(-0.8, 0.8), tail=0.28), 0.55)
-    snap = decay(eq(take(HEAVY[i % 2], 0.16, semi=0, tail=0.1), ("hp", 300), ("lp", 8000)), 0.14)
+    shot = decay(take(["g:AR-15/D_32P.wav", "g:SKS/U_14P.wav", "g:Mosin Nagant/M_21P.wav"][i % 3], 0.5, semi=-2 + r.uniform(-0.8, 0.8), tail=0.32), 0.75)
+    snap = decay(eq(take(HEAVY[i % 2], 0.24, semi=1, tail=0.14), ("hp", 420)), 0.2)
     low = decay(eq(take("f:162258", 0.22, at=0.02, semi=-3 + 0.5 * i), ("lp", 320), ("bell", 95, 4, 1)), 0.15)
     feed = eq(take(CLICK[i % 4], 0.05, semi=1 + r.uniform(-1, 1), tail=0.03), ("hp", 1200))
-    return layer((shot, 0), (snap, -5), (low, -1), (feed, -12, 40))
+    return layer((shot, 0), (snap, -4), (low, -5), (feed, -12, 40))
 
 
-@sound(-13.5, 4, 0.85, glue=2, drive=4)
+@sound(-13.5, 4, 0.95, glue=2, drive=4)
 def battery(i, r):
-    shot = decay(take(HEAVY[i % 2], 0.6, semi=-4 - 0.6 * (i % 4), tail=0.3), 0.5)
-    crack = eq(take(RIFLE[(i + 3) % 5], 0.09, semi=-3, tail=0.05), ("hp", 800))
-    low = decay(eq(take("f:189778", 0.45, hit=i % 3, semi=-3), ("lp", 300), ("bell", 70, 5, 1)), 0.34, 0.03)
-    roll = decay(eq(take("f:187767", 0.7, hit=i % 2, semi=1, tail=0.4), ("hp", 220), ("lp", 5000)), 0.6)
+    shot = decay(take("f:187767", 0.95, hit=i % 2, semi=1 - 0.6 * i, tail=0.55, skip=0.02), 1.0)
+    blast = decay(take(HEAVY[i % 2], 0.45, semi=-1 - 0.6 * i, tail=0.25), 0.5)
+    roll = decay(eq(take("f:189778", 0.9, hit=(i + 1) % 3, semi=1, tail=0.5), ("hp", 300), ("lp", 6000)), 0.95)
+    crack = eq(take(RIFLE[(i + 3) % 5], 0.1, semi=0, tail=0.06), ("hp", 1300), ("high", 5000, 4))
+    low = decay(eq(take("f:189778", 0.45, hit=i % 3, semi=-3), ("lp", 300), ("bell", 70, 5, 1)), 0.3, 0.03)
     slide = eq(take("f:340632", 0.3, semi=1 + i * 0.5), ("hp", 420), ("lp", 7000))
-    return layer((shot, 0), (crack, -3), (low, -1), (roll, -9, 6), (slide, -13, 95))
+    return layer((shot, 0), (blast, -2), (crack, -1), (low, -7), (roll, -7, 8), (slide, -14, 95))
 
 
 @sound(-15, 3, 1.0, glue=1.8, drive=2)

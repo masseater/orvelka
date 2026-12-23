@@ -1,0 +1,36 @@
+import { CARDS, type Look, type ShotSpec, isMelee } from "../tuning.ts";
+import { MIGHT, STRIKES } from "../view/strike.ts";
+
+export type Impact = "cut" | "bash" | "scorch" | "chip" | "hit";
+
+const HOT: ReadonlySet<Look> = new Set<Look>(["beam", "lance", "flare", "laser"]);
+const LIVE: ReadonlySet<string> = new Set(["kedge|lance", "bollard|lance", "capstan|lance", "outrigger|lance"]);
+const LIT: ReadonlySet<string> = new Set(["fresnel|wave", "skipjack|wave"]);
+const SMALL: ReadonlySet<Look> = new Set<Look>(["tracer", "needle", "dart"]);
+const PINPRICK = 40;
+const EDGED: ReadonlySet<string> = new Set(["halyard", "cutwater", "fid", "sextant", "harpoon", "semaphore", "skipjack"]);
+
+export const armOf = (source: string, look: Look): string => `${source.split(".")[0]}|${look}`;
+export const burning = (source: string, look: Look): boolean => LIT.has(armOf(source, look)) || (HOT.has(look) && !LIVE.has(armOf(source, look)));
+
+const swung = (id: string, stage: number): Impact => {
+  const might = MIGHT[id];
+  const strike = STRIKES[id]?.[stage] ?? STRIKES[id]?.at(-1) ?? might?.strike ?? might?.last;
+  return (strike ? strike.tool === "blade" || strike.tool === "pole" : EDGED.has(id.split(".")[0]!)) ? "cut" : "bash";
+};
+
+const chain = (s: ShotSpec | undefined): ShotSpec[] => (s ? [s, ...chain(s.child), ...chain(s.leave)] : []);
+const landed = (id: string, s: ShotSpec): Impact => (burning(id, s.look) ? "scorch" : SMALL.has(s.look) && s.dmg < PINPRICK ? "chip" : "hit");
+
+const FLOWN: ReadonlyMap<string, Impact> = new Map([...CARDS.values()].flatMap(({ id, def }): [string, Impact][] => {
+  if (isMelee(def)) return [];
+  const helpers = def.assist ?? [];
+  const own = (def.spawns ?? []).flatMap((q) => chain(q.shot));
+  const shots = own.length ? own : helpers.flatMap((h) => [...(h.spawns ?? []).flatMap((q) => chain(q.shot)), ...chain(h.shot)]);
+  const worst = shots.reduce<ShotSpec | undefined>((a, b) => (a && a.dmg >= b.dmg ? a : b), undefined);
+  if (worst) return [[id, landed(id, worst)]];
+  const striker = helpers.find((h) => h.blow);
+  return striker ? [[id, swung(striker.act, 0)]] : [];
+}));
+
+export const impactOf = (source: string, stage: number): Impact => FLOWN.get(source) ?? swung(source, stage);

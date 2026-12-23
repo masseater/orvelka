@@ -63,6 +63,52 @@ def crush(i, r):
     return layer((base, -1), (slam, -4), (boom, 0, 4), (debris(i, r, 0.8), -13, 90))
 
 
+DOORS = [("f:379916", 3), ("f:379916", 2), ("f:173009", 0), ("f:379916", 3), ("f:36834", 0)]
+FORGE = ["f:386301", "f:386299", "f:386302", "f:386301", "f:386299"]
+SIZZLE = [("f:334674", 0.04), ("f:405753", 0.88), ("f:334674", 3.14), ("f:396240", 3.7), ("f:405753", 4.52)]
+
+
+@sound(-15, 5, 0.75, glue=2, drive=4)
+def scorch(i, r):
+    k, at = SIZZLE[i]
+    arc = decay(eq(take("f:396240", 0.5, hit=[0, 3, 4, 1, 2][i], semi=-4 + r.uniform(-1, 1)), ("hp", 500)), 0.36)
+    pop = decay(eq(take("f:386380", 0.4, semi=-5 - 0.8 * i), ("hp", 80), ("lp", 5000)), 0.3)
+    fizz = vol(eq(take(k, 0.7, at=at, semi=-3 + 0.7 * i), ("hp", 1500)), [(0, 0), (0.12, -6), (0.7, -36)])
+    clank = iron(GOOD[(i * 2 + 1) % len(GOOD)], 0.45, -7 + 1.1 * i, 0.26)
+    low = decay(eq(take("f:189778", 0.4, hit=i % 3, semi=2), ("lp", 900)), 0.3)
+    return layer((arc, 0), (pop, -1), (fizz, -10, 4), (clank, -8), (low, -1))
+
+
+@sound(-13, 4, 1.4, glue=2, drive=4)
+def melt(i, r):
+    base = scorch(i, r)
+    slam = decay(take(STOMP[i % 4], 0.6, semi=2 - i, tail=0.3), 0.55)
+    boom = decay(eq(take("f:187767", 1.1, hit=i % 2, semi=-1, skip=0.03), ("lp", 3600)), 0.9)
+    run = vol(eq(take("f:334674", 1.3, at=0.2 + 0.6 * i, semi=-5 + i), ("hp", 900)), [(0, -10), (0.05, 0), (1.3, -36)])
+    hull = iron(GOOD[(i + 2) % len(GOOD)], 1.1, -14 + i, 0.9)
+    return layer((base, 0), (slam, -4), (boom, 0, 4), (run, -9, 40), (hull, -7, 6))
+
+
+@sound(-14, 5, 0.8, glue=2, drive=4)
+def bash(i, r):
+    k, n = DOORS[i]
+    slam = decay(take(k, 0.5, hit=n, semi=-6 + 0.7 * i, tail=0.3), 0.36)
+    forge = decay(take(FORGE[i], 0.4, semi=-4 + 0.7 * i, tail=0.2), 0.24)
+    fold = decay(eq(take("f:177959", 0.6, semi=-4 + i, tail=0.3), ("hp", 300), ("lp", 7000)), 0.44)
+    low = decay(eq(take(STOMP[i % 4], 0.5, semi=-1 - i, tail=0.3), ("lp", 700)), 0.42)
+    ring = iron(GOOD[(i + 1) % len(GOOD)], 0.7, -10 + i, 0.5)
+    return layer((slam, -1), (forge, -2), (fold, -11, 4), (low, 3), (ring, -3, 2))
+
+
+@sound(-20, 6, 0.32, drive=3)
+def chip(i, r):
+    ping = decay(take(["f:386108", "f:386117", "f:386119", "f:386108", "f:386120", "f:386116"][i], 0.3, semi=-3 + 1.1 * i, tail=0.12), 0.09)
+    dent = decay(eq(take("f:275681", 0.2, hit=2 + i, semi=-7 + i, tail=0.1), ("hp", 500)), 0.14)
+    case = decay(eq(take("f:337235", 0.12, hit=[0, 1, 2, 4, 5, 6][i], semi=-9 + i, tail=0.06), ("hp", 900)), 0.1)
+    low = decay(eq(take(PUFF[i % 4], 0.16, semi=2), ("lp", 700)), 0.12)
+    return layer((ping, -4), (dent, -3), (case, -8, 3), (low, -9))
+
+
 @sound(-17.5, 5, 0.6, drive=2)
 def tick(i, r):
     slap = decay(take(["f:257875", "f:388556", "f:257875", "f:67465", "f:388556"][i], 0.4, semi=[2, 3, 0, 2, 0][i], tail=0.2), 0.28)
@@ -122,11 +168,11 @@ def kill(i, r):
 
 @sound(-14.5, 5, 0.85, glue=1.8, drive=3)
 def cut(i, r):
-    slash = decay(take(SLASH[[1, 3, 4, 6, 8][i] % len(SLASH)], 0.5, semi=-5 + 0.7 * i, tail=0.2), 0.6)
+    slash = decay(take(SLASH[[0, 5, 7, 4, 3][i] % len(SLASH)], 0.5, semi=-5 + 0.7 * i, tail=0.2), 0.6)
     tear = vol(eq(take("f:340510", 0.5, at=0.1 + 0.08 * i, semi=-2), ("hp", 500)), [(0, -4), (0.04, 0), (0.4, -34)])
     bite = decay(take(STOMP[i % 4], 0.4, semi=5 - i, tail=0.2), 0.36)
     ring = iron(GOOD[i % len(GOOD)], 0.6, -4 + i, 0.45)
-    return layer((slash, 0), (tear, -7, 4), (bite, -1, 6), (ring, -7, 6))
+    return layer((slash, 0), (tear, -13, 4), (bite, 2, 6), (ring, -11, 6))
 
 
 @sound(-12.5, 4, 1.4, glue=1.6, drive=2)

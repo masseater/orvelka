@@ -1,5 +1,6 @@
 import airs
 import arms
+import barrels
 import craft
 import cues
 import hits

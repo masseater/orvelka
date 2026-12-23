@@ -59,21 +59,23 @@ def shell(i, r):
 
 @sound(-12.5, 4, 1.4, glue=2, drive=4)
 def bolt(i, r):
-    shot = take("f:187767", 0.9, hit=i % 2, semi=-1 - 0.7 * i, tail=0.4, skip=0.03)
-    snap = eq(take(HEAVY[i % 2], 0.16, semi=-3, tail=0.1), ("hp", 350), ("high", 4000, 4))
-    crack = eq(take(RIFLE[(i + 2) % 5], 0.08, semi=-4, tail=0.05), ("hp", 900))
-    low = decay(eq(take("f:189778", 0.6, hit=i % 3, semi=-6), ("lp", 260), ("bell", 62, 5, 1)), 0.6, 0.05)
+    shot = decay(take("f:187767", 1.1, hit=i % 2, semi=-0.5 - 0.7 * i, tail=0.6, skip=0.02), 1.2)
+    blast = decay(take(HEAVY[i % 2], 0.5, semi=-2 - 0.5 * i, tail=0.3), 0.55)
+    crack = eq(take(RIFLE[(i + 2) % 5], 0.1, semi=-1, tail=0.06), ("hp", 1200), ("high", 5000, 4))
+    low = decay(eq(take("f:189778", 0.6, hit=i % 3, semi=-6), ("lp", 260), ("bell", 62, 5, 1)), 0.5, 0.05)
+    roll = decay(eq(take("f:189778", 1.1, hit=(i + 1) % 3, semi=-1, tail=0.6), ("hp", 260), ("lp", 5200)), 1.2)
     slide = eq(take("f:340632", 0.5, semi=-2 + i * 0.5), ("hp", 350), ("lp", 6000))
-    return layer((decay(shot, 1.1), -2), (snap, 0), (crack, -3), (low, 0), (slide, -15, 170 + 10 * i))
+    return layer((shot, 0), (blast, 0), (crack, -1), (low, -3), (roll, -9, 10), (slide, -15, 170 + 10 * i))
 
 
 @sound(-15, 3, 0.95, drive=3)
 def lob(i, r):
-    pop = eq(launch(0.6, -4 + 0.7 * i, 0.4), ("lp", 2600))
-    tube = decay(eq(take("f:369082", 0.8, semi=5 + i), ("hp", 70)), 0.8)
-    puff = eq(take(PUFF[i], 0.4, semi=-3), ("lp", 1500))
+    pop = eq(launch(0.7, 1 + 0.9 * i, 0.5), ("hp", 320), ("lp", 7000))
+    shot = decay(take("f:187767", 0.9, hit=i % 2, semi=1.5 - i, tail=0.5, skip=0.02), 0.8)
+    cork = decay(eq(take("f:434143", 0.4, hit=i, semi=-13 - i, tail=0.2), ("hp", 70)), 0.34)
+    low = decay(eq(take("f:189778", 0.5, hit=i, semi=-5), ("lp", 300)), 0.4)
     air = vol(eq(take("f:349817", 0.8, at=0.35, semi=-5), ("hp", 300), ("lp", 5000)), [(0, -30), (0.2, -8), (0.5, -2), (0.8, -30)])
-    return layer((pop, 0), (tube, 0), (puff, -2), (air, -14, 60))
+    return layer((shot, 0), (pop, -6), (cork, -6), (low, -5), (air, -19, 110))
 
 
 @sound(-13.5, 2, 1.6, drive=4)
@@ -212,9 +214,10 @@ def wall(i, r):
 @sound(-18, 3, 0.9, drive=1)
 def drone(i, r):
     latch = eq(take("f:386182", 0.2, semi=-2 + i), ("hp", 300))
-    servo = vol(eq(take(["f:340646", "f:340732", "f:340731"][i], 0.8, at=[0.3, 0.25, 0.2][i], semi=5 + i), ("hp", 250), ("lp", 9000)), [(0, -20), (0.08, 0), (0.5, -4), (0.8, -36)])
-    puff = decay(eq(take("f:386370", 0.4, semi=2), ("hp", 200)), 0.3)
-    return layer((latch, 0), (servo, -2, 30), (puff, -5))
+    servo = vol(eq(take("f:116608", 0.75, at=[2.52, 10.25, 12.4][i], semi=[-3, -4, -2][i], clean=14), ("hp", 180), ("lp", 11000)), [(0, -14), (0.05, 0), (0.55, -2), (0.75, -34)])
+    motor = vol(eq(take("f:124032", 0.7, at=1.0 + 0.45 * i, semi=-2 + i, clean=12), ("hp", 200), ("lp", 9000)), [(0, -18), (0.1, 0), (0.45, -3), (0.7, -34)])
+    puff = decay(eq(take("f:386370", 0.4, semi=-3), ("hp", 160), ("lp", 6000)), 0.24)
+    return layer((latch, 0), (servo, -3, 30), (motor, -5, 40), (puff, -9))
 
 
 @sound(-13, 2, 1.2, glue=1.8, drive=4)
