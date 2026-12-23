@@ -7,6 +7,7 @@ import { actOf } from "./act.ts";
 import type { Actor } from "./actor.ts";
 import { type V, lin } from "./air.ts";
 import { SHAFT } from "./beams.ts";
+import type { Floats } from "./floats.ts";
 import { GLOW } from "./glows.ts";
 import { clamp } from "./keys.ts";
 import { ASH, Kit, SOOT, SPARK, type Shake } from "./kit.ts";
@@ -41,7 +42,7 @@ const MUZZLES: Record<string, string[]> = {
   "semaphore.main": ["gun"], "semaphore.spshot": ["palm"],
   "ballast.main": ["gunR", "gunL"], "ballast.sub": ["gunR", "gunL"], "ballast.spmelee.back": ["gunR", "gunL"], "ballast.fly.main": ["gunR", "gunL"],
   "skipjack.main": ["lamp"], "skipjack.cs": ["lamp"], "skipjack.fly.main": ["lamp"],
-  "outrigger.main": ["gunR", "gunL"], "outrigger.sub": ["gunR", "gunL"], "outrigger.spshot.fore": ["gunR", "gunL"], "outrigger.cs": ["gunR", "gunL"], "outrigger.super": ["gunR", "gunL", "chest"], "outrigger.fly.main": ["gunR", "gunL"], "outrigger.fly.sub": ["gunR", "gunL"],
+  "outrigger.main": ["gunR", "gunL"], "outrigger.sub": ["tubeR", "tubeL"], "outrigger.spshot.fore": ["gunR", "gunL"], "outrigger.cs": ["gunR", "gunL"], "outrigger.super": ["gunR", "gunL", "chest"], "outrigger.fly.main": ["gunR", "gunL"], "outrigger.fly.sub": ["tubeR", "tubeL"],
   "capstan.main": ["gun"], "capstan.cs": ["gun"], "capstan.super": ["gun"], "capstan.fly.main": ["gun"],
 };
 const muzzlesOf = (source: string): readonly string[] | undefined => {
@@ -57,6 +58,7 @@ const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torped
 const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4, lamp: 1.5 };
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
 const WAKE = 13;
+const ASTRAY = 9;
 const RIBBON = 26;
 const SHINE = 20;
 
@@ -189,14 +191,15 @@ export class Effects {
     const at = new Vector3(e.x, e.y, e.z);
     let pos = at.clone();
     const own = !!f && fired(e, f);
-    const holes = own && actor ? (names ?? []).filter((q) => actor.rig.model.muzzles[q]) : [];
-    if (own && actor && holes.length) {
+    const afar = !own && !!actor?.motion.floats?.away;
+    const holes = (own || afar) && actor ? (names ?? []).filter((q) => actor.rig.model.muzzles[q]) : [];
+    if (f && actor && holes.length) {
       actor.place(w, f, 1);
       const spots = holes.map((q) => actor.point(q).clone());
       const gaps = spots.map((q) => q.distanceTo(at));
       const near = Math.min(...gaps);
       const even = gaps.every((g) => g < near + 1.5);
-      pos = spots[even ? n % spots.length : gaps.indexOf(near)]!;
+      if (own || near < ASTRAY) pos = spots[even ? n % spots.length : gaps.indexOf(near)]!;
     }
     if (shot) this.volleys.launch(shot, pos.clone().sub(at));
     if (e.v && f && actor) {
@@ -648,6 +651,7 @@ export class Effects {
     if (f.st === ST.morph) this.wash(w, f, a);
     else if ((f.st === ST.dash && f.sf > 2) || soaring(f)) this.rush(w, f);
     this.evasion(w, f);
+    if (a.motion.floats) this.part(w, f, a, a.motion.floats);
     if (f.slow > 0) this.mired(w, f, g);
     if (f.st === ST.rise && f.y - g < 14 && w.frame % 3 === 0) {
       const k = 1 - (f.y - g) / 14;
@@ -667,6 +671,29 @@ export class Effects {
     }
     this.sand.tick(stage, a.slot, this.keel(f, a, g));
     this.wake(w, f, a);
+  }
+
+  private part(w: World, f: Fighter, a: Actor, { left, docked, away }: Floats): void {
+    const { kit } = this;
+    if (left.length || docked.length) a.place(w, f, 1);
+    for (const n of left) {
+      const p = a.point(`@elbow${n}`);
+      const way: V = [Math.sin(f.yaw + (n === "L" ? 1.2 : -1.2)), 0.35, Math.cos(f.yaw + (n === "L" ? 1.2 : -1.2))];
+      kit.sparks(xyz(p), 9, 1.7, { way, spread: 0.6, life: 15, size: 0.13 });
+      kit.puffs(xyz(p), 5, { stage: w.stage, size: 1.5, speed: 0.5, up: 0.2, alpha: 0.5, life: 26 });
+      kit.quake(p.x, p.y, p.z, 0.3, f.slot);
+    }
+    for (const n of docked) {
+      const p = a.point(`@float${n}`);
+      kit.glows.add(GLOW.star, { at: xyz(p), size: 3.4, color: [7, 5.4, 3], life: 4, hold: 0.5, front: 2 });
+      kit.sparks(xyz(p), 12, 1.5, { life: 17, size: 0.14, floor: groundAt(w.stage, p.x, p.z, p.y) });
+      kit.quake(p.x, p.y, p.z, 0.45, f.slot);
+    }
+    if (away > 0.9 && w.frame % 5 === 0) for (const n of ["@floatL", "@floatR"]) {
+      const p = a.point(n);
+      const g = groundAt(w.stage, p.x, p.z, p.y);
+      if (p.y - g < 16) kit.puffs([p.x, g, p.z], 2, { stage: w.stage, size: 1.6, speed: 0.5, alpha: 0.3, life: 30, ring: 1.4 });
+    }
   }
 
   private rush(w: World, f: Fighter): void {
@@ -761,7 +788,9 @@ export class Effects {
     const n = new Vector3();
     a.rig.model.nozzles.forEach((z, i) => {
       const on = z.craft ? share(boat, [0.5, 1]) : 1 - share(boat, [0, 0.6]);
-      const k = on * (z.group === "sail" ? Math.max(0, heat - 0.25) * Math.min(1, Math.max(0, a.motion.cur.sail) * 1.6) : z.group === "leg" ? Math.max(0, heat - 0.45) * 1.5 : heat);
+      const loose = z.craft && z.bone.startsWith("float") ? (a.motion.floats?.thrust(z.bone.endsWith("L") ? "L" : "R") ?? 0) : 0;
+      if (f.st === ST.ground && !loose && z.group === "leg") return;
+      const k = Math.max(loose, on) * (loose ? 1 : z.group === "sail" ? Math.max(0, heat - 0.25) * Math.min(1, Math.max(0, a.motion.cur.sail) * 1.6) : z.group === "leg" ? Math.max(0, heat - 0.45) * 1.5 : heat);
       if (k < 0.12) return;
       const b = a.rig.bones[z.bone]!;
       n.set(...z.dir).normalize().transformDirection(b.matrixWorld);

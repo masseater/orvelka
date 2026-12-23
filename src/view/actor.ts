@@ -116,8 +116,8 @@ export class Actor {
       const long = this.rig.model.id === "halyard" ? 11 : 0;
       return [m["bladeRoot"] ? this.point("bladeRoot", [0, 0, 4]) : this.point("blade", [0, 0, 4.4]), this.point("blade", [0, 0, long])];
     }
-    const lead = tool === "fistR" || tool === "fistL" ? this.motion.lead?.edge(tool === "fistR" ? "R" : "L") : null;
-    if (lead) return [this.point(lead.bone, lead.root), this.point(lead.bone, lead.tip)];
+    const rim = tool === "fistR" || tool === "fistL" ? this.motion.grown?.edge(tool === "fistR" ? "R" : "L") : null;
+    if (rim) return [this.point(rim.bone, rim.root), this.point(rim.bone, rim.tip)];
     const limb = LIMB[tool as keyof typeof LIMB] ?? "@wristR";
     return [this.point(limb, [0, 0, -1.4]), this.point(limb, [0, 0, 0.6])];
   }

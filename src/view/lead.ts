@@ -4,8 +4,20 @@ import type { Base, Body } from "./body.ts";
 import { clamp, ease, mix, settle } from "./keys.ts";
 import { type Side, chain } from "./limb.ts";
 
-export type Grasp = "fist" | "plug" | "maulX" | "maulZ";
+export type Grasp = "fist" | "plug" | "maulX" | "maulZ" | "bow" | "beam" | "wall";
 export type Heft = Partial<Record<Side, Grasp>>;
+export interface Rim {
+  bone: string;
+  root: [number, number, number];
+  tip: [number, number, number];
+}
+export interface Reacher {
+  head(side: Side): { bone: string; at: Vector3; bend?: boolean } | null;
+  long(side: Side): number;
+  extra(side: Side): number;
+  jut(side: Side): number;
+  edge(side: Side): Rim | null;
+}
 type Spot = "belt" | "gone" | "sole" | "sky" | "R" | "L";
 
 interface Place {
@@ -66,7 +78,7 @@ const around = (a: Vector3, b: Vector3, u: number): Vector3 => {
 };
 const turnOf = (m: Matrix4): Quaternion => new Quaternion().setFromRotationMatrix(m);
 
-export class Lead {
+export class Lead implements Reacher {
   readonly flip: Record<Side, number> = { R: 0, L: 0 };
   private readonly blocks: Block[];
   private readonly hook: Vector3;
@@ -108,7 +120,11 @@ export class Lead {
     return g === "maulX" || g === "maulZ" ? { bone: side === "R" ? "gun" : "gunL", at: MOUTH.clone() } : null;
   }
 
-  edge(side: Side): { bone: string; root: [number, number, number]; tip: [number, number, number] } | null {
+  long(side: Side): number {
+    return this.head(side) ? this.body.rest["gun"]!.length() + 5.1 : 0;
+  }
+
+  edge(side: Side): Rim | null {
     const g = this.heft[side];
     if (!g || this.held[side] === undefined) return null;
     if (g === "fist") return { bone: `@wrist${side}`, root: [0, -2.1, -1], tip: [0, -2.1, 1.15] };

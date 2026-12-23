@@ -5,7 +5,7 @@ import { type Act, BRACES, actOf } from "./act.ts";
 import type { Footing } from "./foot.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
 import type { Heft } from "./lead.ts";
-import { type Channel, type Hold, type HoldName, KEEL, type Part, type Pose, type Style } from "./pose.ts";
+import { type Channel, type Hold, type HoldName, KEEL, type Part, type Pose, type Style, flipped } from "./pose.ts";
 import { add, drift, over, put } from "./stance.ts";
 import { type Arc, MIGHT, STRIKES, type Strike, type Tool } from "./strike.ts";
 
@@ -313,19 +313,6 @@ const approach = (s: Style, S: Strike, k: number): Part => {
 
 const muzzleTime = (a: ActionDef): number => (a.spawns ?? []).reduce((m, s) => Math.max(m, s.at), a.start);
 
-const PAIR = { r: "l", l: "r", R: "L", L: "R" } as const;
-const ODD: ReadonlySet<Channel> = new Set(["yaw", "roll", "px", "waistY", "waistZ", "chestY", "chestZ", "headY", "headZ", "ry", "ly", "rwy", "lwy", "sailL"]);
-export const flipped = (o: Part): Part => {
-  const out: Part = {};
-  for (const k in o) {
-    const c = k as Channel;
-    const side = PAIR[c[0] as keyof typeof PAIR];
-    const to = (side && c.length <= 3 ? side + c.slice(1) : c) as Channel;
-    out[to] = o[c]! * (ODD.has(c) ? -1 : 1);
-  }
-  if (o.sailL !== undefined) out.sail = (o.sail ?? 0) + o.sailL;
-  return out;
-};
 
 const DRAWN = 1.7;
 const SPENT = 1.05;
@@ -361,6 +348,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   if (!free) put(p, { yaw: 0, waistY: 0, chestY: 0, waistX: 0, chestX: 0, chestZ: 0, headX: 0 }, on);
   else if (A.aim) put(p, { waistY: 0, chestY: 0 }, on);
   const turned = A.hand && f.side < 0;
+  const aim = turned && A.aim === "R" ? "L" : turned && A.aim === "L" ? "R" : A.aim;
   const ready = turned ? flipped(A.ready) : A.ready;
   const shot = A.fire && (turned ? flipped(A.fire) : A.fire);
   const fire = shot ? { ...ready, ...shot } : ready;
@@ -381,8 +369,8 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   }
   if (a.glide && !free) travel(p, A, t, a.glide, o, g);
   if (A.aim) {
-    const swing = A.aim === "L" ? -1 : 1;
-    const lead = A.aim === "both" || A.aim === "body" ? 0 : A.jab ? mix(mix(A.lead ?? -0.7, 0.6, load), 0.3, spent) * swing : (A.lead ?? (A.two ? 0.5 : -0.1)) * swing;
+    const swing = aim === "L" ? -1 : 1;
+    const lead = aim === "both" || aim === "body" ? 0 : A.jab ? mix(mix(A.lead ?? -0.7, 0.6, load), 0.3, spent) * swing : (A.lead ?? (A.two ? 0.5 : -0.1)) * swing;
     const lean = f.actTurned || a.move === "stop" ? 1.75 : 1.5;
     const body = clamp(o.aimY - lead, -lean, lean);
     p.waistY += body * 0.42 * on;
@@ -396,11 +384,11 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
       bend += A.pump * Math.sin((((t - start) % every) / every) * Math.PI);
     }
     const cock = A.jab ? 0.16 * load : 0;
-    if (A.aim === "R" || A.aim === "both") put(p, { rx: -1.54 + lift + bend, ry: rest, rz: 0.02 + cock, re: -0.05 - bend, rw: A.aim === "both" ? 0 : s.aimWrist, rwy: 0 }, on);
-    if (A.aim === "L" || A.aim === "both") put(p, { lx: -1.54 + lift + bend, ly: rest, lz: 0.02 + cock, le: -0.05 - bend, lw: A.cuff ?? (s.twin ? 0 : -1.35), lg: s.twin || A.cuff !== undefined ? 1 : -0.3 }, on);
+    if (aim === "R" || aim === "both") put(p, { rx: -1.54 + lift + bend, ry: rest, rz: 0.02 + cock, re: -0.05 - bend, rw: aim === "both" ? 0 : s.aimWrist, rwy: 0 }, on);
+    if (aim === "L" || aim === "both") put(p, { lx: -1.54 + lift + bend, ly: rest, lz: 0.02 + cock, le: -0.05 - bend, lw: A.cuff ?? (s.twin ? 0 : -1.35), lg: s.twin || A.cuff !== undefined ? 1 : -0.3 }, on);
     p.aimP = o.aimP * on;
     if (A.two) p.hold = on;
-    out.aim = A.aim;
+    out.aim = aim;
     out.aimK = on;
     if (A.fan) out.fan = A.fan[0] * on * (1 - clamp((t + 1.5 - A.fan[1]) / (A.fan[2] - A.fan[1]), 0, 1));
   }

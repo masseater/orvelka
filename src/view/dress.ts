@@ -8,6 +8,7 @@ import type { Part, Pose } from "./pose.ts";
 const BOTH = ["L", "R"] as const;
 const DT = 1 / 60;
 const SNAP = 0.24;
+const SHAFT = 0.743;
 const Y = new Vector3(0, 1, 0);
 const LINES: readonly (readonly string[])[] = [["tailA", "tailB", "tailC"], ["hoistA", "hoistB", "hoistC"]];
 const HANG: Readonly<Record<string, readonly [number, number, number]>> = { tailC: [0, -3.4, -0.6], hoistC: [0, -1, 0] };
@@ -154,6 +155,18 @@ export class Dress {
       const lift = ease(clamp(p.heat * 1.6 - 0.35, 0, 1));
       const tip = clamp(p.sailBack, -0.1, 1.25) * 0.7;
       for (const m of BOTH) body.set(`motor${m}`, -1.02 * lift - tip * lift + sz * 0.3, 0, -SIDE[m] * clamp(p.sail * 0.75 + p.sailUp * 0.5, 0, 1.3) * 0.8 * lift, "ZYX");
+    }
+    if (bones["boomL"]) {
+      const thrust = f.vy > 0.4 ? 1.02 : 0.14;
+      const drop = mix(f.vy < -0.4 ? 0.36 : SHAFT, thrust, ease(p.heat * 1.3));
+      const tail = clamp(SHAFT - tilt - drop, -0.42, 0.7) + sz * 0.3 - sy * 0.12;
+      const lift = clamp(p.sailUp * 0.5 - sy * 0.5 + 0.03 * Math.sin(t * 1.4), -0.35, 0.6);
+      const sweep = clamp(p.sailBack * 0.5 + sz * 0.34 - p.sail * 0.3, -0.5, 0.75);
+      for (const m of BOTH) {
+        const s = SIDE[m];
+        body.set(`tail${m}`, clamp(tail, -0.5, 0.8), -sx * 0.4, s * 0.06 * Math.sin(t * 1.1 + s));
+        body.set(`boom${m}`, 0, s * sweep, s * lift + sx * 0.3, "ZYX");
+      }
     }
     if (bones["crestA"]) {
       const open = clamp(0.06 + ease(clamp(p.sail - 0.2, 0, 1)) * 0.34 + (f.burstLeft > 0 ? 0.2 : 0) + sz * 0.16 + 0.02 * Math.sin(t * 3.1), 0, 0.8);

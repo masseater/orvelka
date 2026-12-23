@@ -13,7 +13,7 @@ const salvo = (from: [number, number, number], at: number): Spawn[] =>
   spread(3, (i) => sides((s): Spawn => ({ at: at + i * 3, from: [s * (from[0] + (i - 1) * 0.95), from[1], from[2]], yaw: -s * (26 + i * 10) * DEG, pitch: (12 + i * 8) * DEG, shot: torpedo() }))).flat();
 
 export const outrigger: MachineSpec = {
-  id: "outrigger", draft: true, name: "OUTRIGGER", kana: "アウトリガー", cost: 2000, role: "砲撃・張り出し射撃",
+  id: "outrigger", name: "OUTRIGGER", kana: "アウトリガー", cost: 2000, role: "砲撃・張り出し射撃",
   creed: "横へ張り出した分だけ、波に強い",
   character: {
     plan: "押し続ける砲で道をふさぎ、左右へ張り出した浮きから挟んで逃げ道を狭める",

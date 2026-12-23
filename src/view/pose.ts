@@ -1,8 +1,8 @@
 export const CHANNELS = [
   "py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "spin", "sink",
   "waistX", "waistY", "waistZ", "chestX", "chestY", "chestZ", "headX", "headY", "headZ",
-  "rx", "ry", "rz", "re", "rt", "rw", "rwy", "rg",
-  "lx", "ly", "lz", "le", "lt", "lw", "lwy", "lg",
+  "rx", "ry", "rz", "re", "rt", "rw", "rwy", "rg", "rf",
+  "lx", "ly", "lz", "le", "lt", "lw", "lwy", "lg", "lf",
   "Lx", "Lz", "Lp", "Lk", "Rx", "Rz", "Rp", "Rk",
   "Lh", "Lb", "La", "Ls", "Lt", "Rh", "Rb", "Ra", "Rs", "Rt",
   "sail", "sailL", "sailUp", "sailBack", "skirt", "heat", "blade", "gun", "aimP", "pack", "hold", "grip", "twirl",
@@ -20,6 +20,20 @@ export const armR = ([x, z, e, y = 0, w = 0, wy = 0]: Arm): Part => ({ rx: x, rz
 export const armL = ([x, z, e, y = 0, w = 0, wy = 0]: Arm): Part => ({ lx: x, lz: z, le: e, ly: y, lw: w, lwy: wy });
 export const legs = ([a, b, c = 0.3, d = 0.1, e = 0.1]: Leg, [f, g, h = 0.3, i = 0.1, j = 0.1]: Leg): Part => ({ Lh: a, Lb: b, La: c, Ls: d, Lt: e, Rh: f, Rb: g, Ra: h, Rs: i, Rt: j });
 export const feet = (lx: number, lz: number, rx: number, rz: number, lk = 0.15, rk = 0.35, rp = 0, lp = 0): Part => ({ Lx: lx, Lz: lz, Rx: rx, Rz: rz, Lk: lk, Rk: rk, Rp: rp, Lp: lp });
+
+const PAIR = { r: "l", l: "r", R: "L", L: "R" } as const;
+const ODD: ReadonlySet<Channel> = new Set(["yaw", "roll", "px", "waistY", "waistZ", "chestY", "chestZ", "headY", "headZ", "ry", "ly", "rwy", "lwy", "sailL"]);
+export const flipped = (o: Part): Part => {
+  const out: Part = {};
+  for (const k in o) {
+    const c = k as Channel;
+    const side = PAIR[c[0] as keyof typeof PAIR];
+    const to = (side && c.length <= 3 ? side + c.slice(1) : c) as Channel;
+    out[to] = o[c]! * (ODD.has(c) ? -1 : 1);
+  }
+  if (o.sailL !== undefined) out.sail = (o.sail ?? 0) + o.sailL;
+  return out;
+};
 
 export interface Hold {
   h: readonly [number, number, number];
@@ -372,19 +386,19 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   outrigger: {
-    stride: 11.6, gait: { bob: 1, sway: 2, twist: 0.5, arms: 0.3, high: 0.85 }, heavy: 0.76, hover: false, gunBody: false, aimWrist: 0,
+    stride: 11.6, gait: { bob: 1, sway: 2, twist: 0.5, arms: 0.3, high: 0.85 }, heavy: 0.76, hover: false, gunBody: false, aimWrist: 0, twin: true,
     carry: { ...armR([-0.34, 0.5, -1.16]), ...armL([-0.34, 0.5, -1.16]), gun: 1, rg: 0.9, lg: 0.9 },
     poses: scenes(SKI, {
       stand: { yaw: -0.1, chestX: 0.04, waistX: 0.08, headX: -0.1, py: -0.9, ...feet(1.3, 0.9, 1.3, -0.8, 0.28, 0.36), ...armR([-0.3, 0.52, -1.16]), ...armL([-0.36, 0.52, -1.12]) },
       walk: { py: -0.8, chestX: 0.04, ...feet(0.85, 0, 0.85, 0, 0.2, 0.24), ...armR([-0.28, 0.5, -1.16]), ...armL([-0.28, 0.5, -1.16]) },
-      dash: { pitch: 0.58, chestX: 0.02, ...armR([0.25, 0.6, -1.0]), ...armL([0.25, 0.6, -1.0]) },
-      cruise: { pitch: 0.42, chestX: 0.02, ...armR([0.12, 0.6, -1.05]), ...armL([0.12, 0.6, -1.05]) },
+      dash: { pitch: 0.86, chestX: 0, headX: -0.78, ...armR([0.05, 0.66, -0.9]), ...armL([0.05, 0.66, -0.9]) },
+      cruise: { pitch: 0.62, chestX: 0.02, headX: -0.56, ...armR([0.02, 0.62, -1.0]), ...armL([0.02, 0.62, -1.0]) },
       rise: { ...armR([0.12, 0.7, -0.8]), ...armL([0.12, 0.7, -0.8]) },
       float: { ...armR([-0.2, 1.1, -0.7]), ...armL([-0.2, 1.1, -0.7]) },
       reach: { ...armR([-0.2, 1.25, -0.6]), ...armL([-0.2, 1.25, -0.6]) },
       land: { py: -3.0, ...feet(1.8, 1.5, 1.8, -1.4, 0.35, 0.45, 0.2), ...armR([-0.2, 1.0, -0.8]), ...armL([-0.2, 1.0, -0.8]) },
       kneel: { ...feet(1.7, 2.0, 1.6, -2.1, 0.35, 0.5, 0.8), ...armR([-0.45, 0.7, -0.35]), ...armL([-0.45, 0.7, -0.35]) },
-      guard: { py: -1.9, waistY: 0, chestY: 0, chestX: 0.24, headX: -0.24, headY: 0, ...feet(1.4, 1.6, 1.4, -1.5, 0.25, 0.45, 0.2), ...armR([-1.1, 0.12, -1.5, 0.6]), ...armL([-1.1, 0.12, -1.5, -0.6]) },
+      guard: { py: -1.9, waistY: 0, chestY: 0, headX: -0.24, headY: 0, ...feet(1.4, 1.6, 1.4, -1.5, 0.25, 0.45, 0.2), chestX: 0.12, ...armR([-1.05, 0.42, -1.58, 0.74]), ...armL([-1.05, 0.42, -1.58, -0.74]), rg: 1.2, lg: 1.2, rf: 1, lf: 1 },
     }),
   },
   capstan: {

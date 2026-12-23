@@ -1,6 +1,6 @@
 import type { Heft } from "./lead.ts";
 import type { Side } from "./limb.ts";
-import { type Leg, type Part, armL, armR, feet, legs } from "./pose.ts";
+import { type Leg, type Part, armL, armR, feet, flipped, legs } from "./pose.ts";
 
 export type Tool = "blade" | "pole" | "fistR" | "fistL" | "legR" | "legL" | "head" | "body";
 
@@ -202,6 +202,25 @@ const BACK: Part = armL([0.55, 0.1, -1.95, -0.35]);
 
 const FLAGS_WIND: Part = armL([-0.5, 1.3, -0.2]);
 
+const BOW: Heft = { R: "bow" };
+const BEAM: Heft = { R: "beam" };
+const BEAMS: Heft = { R: "beam", L: "beam" };
+const RIGID: Part = { rf: 1, lf: 1 };
+const mirrored = (S: Strike): Strike => ({
+  ...S, tool: S.tool === "fistR" ? "fistL" : "fistR", lead: S.lead === "R" ? "L" : "R", wind: flipped(S.wind), hit: flipped(S.hit),
+  ...(S.after ? { after: flipped(S.after) } : {}), ...(S.heft ? { heft: { ...(S.heft.R ? { L: S.heft.R } : {}), ...(S.heft.L ? { R: S.heft.L } : {}) } } : {}), ...(S.at ? { at: [-S.at[0], S.at[1]] } : {}),
+});
+const RAM: Strike = on(FIST.straight, {
+  heft: BOW, both: wide,
+  wind: { ...twist(-0.8, 0.12, 0.06), py: -2.2, pz: -1.0, ...armR([0.95, 0.3, -2.05]), ...armL([-0.75, 0.42, -0.85]) },
+  hit: { ...twist(0.42, 0.26), pitch: 0.2, headX: -0.3, ...lunge("R", 3.8, 3.8, 3.0, 1.0), ...armR([-0.9, 0.12, -0.6]), rf: 1, ...armL([0.4, 0.6, -1.45]) },
+});
+const SWAY: Strike = on(FIST.swat, {
+  heft: BEAM, both: wide, sweep: true, at: [-1.2, 0.4],
+  wind: { ...twist(-1.05, 0.12, 0.1), py: -2.6, ...armR([-0.3, 1.3, -0.3, -0.5]), rf: 0.7, ...armL([-0.85, 0.45, -0.95]) },
+  hit: { ...twist(0.85, 0.3, -0.16), pitch: 0.14, py: -2.9, ...armR([-0.25, 1.35, -0.08, 0.8]), rf: 1, ...armL([0.55, 0.95, -0.7]) },
+});
+
 const FULL_SWING = cut({ tilt: -0.42, from: -2.45, to: 2.35, lead: "R", lean: 0.35, side: 0 });
 const STAFF = { staff: true, hand: [0, 0], edge: [-1.55, 1.35] } as const;
 const CHOP = { staff: true, hand: [0, 0], edge: [-1.75, 0.4], tilt: 1.5, cross: -0.28 } as const;
@@ -377,6 +396,33 @@ export const STRIKES: Record<string, readonly Strike[]> = {
     wind: { ...twist(0, 1.0), pitch: 0.3, headX: -0.6, py: -3.8, ...armR([0.75, 0.25, -0.3]), ...armL([0.75, 0.25, -0.3]), rg: 1.2, lg: 1.2 },
     hit: { ...twist(0, -0.7), pitch: -0.14, headX: 0.15, ...armR([-2.6, 0.16, -0.12]), ...armL([-2.6, 0.16, -0.12]), rg: 1.2, lg: 1.2 },
   })],
+  "outrigger.n": [RAM, on(mirrored(SWAY), { hit: { ...lunge("L", 3.8, 3.6, 3.0, 1.0) } })],
+  "outrigger.f": [on(FIST.shove, {
+    tool: "body", both: { ...wide, ...RIGID }, heft: { R: "wall", L: "wall" }, at: [0, 0.6],
+    wind: { ...twist(0, 0.3), pitch: 0.08, headX: -0.3, py: -3.5, pz: -1.5, ...armR([-0.3, 0.9, -1.9, 0.7]), ...armL([-0.4, 0.6, -1.9, -0.6]), rg: 1.2, lg: 1.2 },
+    hit: { ...twist(0, 0.12), pitch: 0.2, headX: -0.34, ...lunge("L", 4.2, 4.0, 2.9, 1.8), ...armR([-0.3, 1.55, -1.38, 1.7]), rt: 0.64, ...armL([-1.17, -0.2, -1.46, -1.53]), lt: -0.07, rg: 1.2, lg: 1.2 },
+  })],
+  "outrigger.s": [SWAY, on(FIST.whirl, { heft: BEAMS, both: { ...wide, ...RIGID }, hit: { ...armR([-0.2, 1.42, -0.06]), ...armL([-0.2, 1.42, -0.06]) } })],
+  "outrigger.b": [on(FIST.hammer, {
+    heft: BEAMS, both: wide, sweep: true, swing: 6, at: [0, 4.2],
+    wind: { ...twist(0, -0.85), pitch: -0.12, headX: 0.3, py: -0.2, ...armR([-2.95, 0.2, -0.4]), ...armL([-2.95, 0.2, -0.4]), rf: 0.4, lf: 0.4, rg: 1.2, lg: 1.2 },
+    hit: { ...twist(0, 1.05), pitch: 0.24, headX: -0.7, py: -3.8, ...armR([-0.95, 0.08, -0.06]), ...armL([-0.95, 0.08, -0.06]), ...RIGID, rg: 1.2, lg: 1.2 },
+  })],
+  "outrigger.d": [on(SWAY, {
+    apart: true,
+    wind: { ...twist(-1.2, 0.3), pitch: 0.32, headX: -0.4, py: -2.8, ...armR([-0.2, 1.35, -0.2, -0.45]), rf: 1 },
+    hit: { ...twist(1.0, 0.4, -0.2), pitch: 0.36, headX: -0.3, ...lunge("R", 3.6, 3.6, 3.2, 1.0) },
+  })],
+  "outrigger.fly": [on(SWAY, {
+    apart: true, heft: BEAMS,
+    wind: { ...twist(-1.0, 0.3), pitch: 0.7, headX: -0.5, py: -2.4, ...armR([-0.2, 1.4, -0.12, -0.4]), ...armL([-0.2, 1.4, -0.12, -0.2]), ...RIGID },
+    hit: { ...twist(1.0, 0.3, -0.2), pitch: 0.46, headX: -0.3, ...lunge("R", 3.8, 3.8, 3.2, 0.8), ...armR([-0.2, 1.4, -0.08, 0.6]), ...armL([-0.15, 1.4, -0.08, 0.4]), ...RIGID },
+  })],
+  "outrigger.lift": [on(FIST.upper, {
+    heft: BEAMS, both: wide, sweep: true, swing: 6, at: [0, -3.4],
+    wind: { ...twist(0, 0.85), pitch: 0.24, headX: -0.55, py: -4.6, pz: -0.6, ...armR([0.35, 0.4, -0.3]), ...armL([0.35, 0.4, -0.3]), rg: 1.2, lg: 1.2 },
+    hit: { ...twist(0, -0.55), pitch: -0.12, headX: 0.1, ...armR([-2.05, 0.16, -0.15]), ...armL([-2.05, 0.16, -0.15]), ...RIGID, rg: 1.2, lg: 1.2 },
+  })],
   "skipjack.n": [
     on(BASE.kesa, { arc: { tilt: 0.7 }, hit: { sail: 0.7, sailUp: 0.2 } }),
     on(BASE.gyaku, { arc: { tilt: -0.3 }, hit: { roll: 0.16, py: -2.0 } }),
@@ -487,6 +533,7 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
       after: { ...twist(0.3, 0.45), pitch: -0.42, headX: 0.05, py: -0.4, ...legs([1.35, 1.6, 0.3, 0.16], [0.85, 1.75, 0.5, 0.2]), ...feet(0.9, 1.6, 0.9, -1.2), ...armL([0.2, 1.1, -0.4]), sail: 1.2, sailUp: 0.8 },
     }),
   },
+  "outrigger.spmelee.back": { strike: on(FIST.whirl, { heft: BEAMS, both: { ...wide, ...RIGID }, wind: { py: -3.4 }, hit: { py: -1.6, ...armR([-0.2, 1.45, -0.05]), ...armL([-0.2, 1.45, -0.05]) } }) },
   "ballast.b": { strike: DROP },
   "ballast.fly.melee": { strike: DROP },
 };

@@ -8,6 +8,7 @@ const VIEWS = 48;
 
 const FLAPS: readonly (readonly [name: string, limit: number, carry?: readonly string[]])[] = [
   ["skirtB", 1.1], ["rack", 0.7], ["keel", 0.7],
+  ["floatL", 1.7], ["floatR", 1.7], ["tailL", 1.6, ["screwL"]], ["tailR", 1.6, ["screwR"]], ["boomL", 1.5], ["boomR", 1.5],
   ["sailL", 1.4, ["motorL", "jibL"]], ["sailR", 1.4, ["motorR", "jibR"]], ["motorL", 1.2], ["motorR", 1.2],
   ["tailA", 1.6], ["tailB", 1.6], ["tailC", 1.6],
   ["hoistA", 2.2], ["hoistB", 2.2], ["hoistC", 2.2],

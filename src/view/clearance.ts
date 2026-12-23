@@ -181,7 +181,7 @@ export const RULES: readonly Rule[] = [
   { move: "head", by: "lift", with: ["head"], from: ["chest"], limit: 1 },
   ...both((n) => [
     { move: `pack${n}`, by: "turn", with: [`pack${n}`], from: ["chest", "head"], limit: 0.4 },
-    { move: `shoulder${n}`, by: "turn", with: [`shoulder${n}`, `elbow${n}`], from: [...CORE, "hipL", "hipR", "skirtFL", "skirtFR", `skirtS${n}`, "kneeL", "kneeR", ...(n === "L" ? ["bow"] : [])], limit: 1.4 },
+    { move: `shoulder${n}`, by: "turn", with: [`shoulder${n}`, `elbow${n}`, `float${n}`], from: [...CORE, "hipL", "hipR", "skirtFL", "skirtFR", `skirtS${n}`, "kneeL", "kneeR", ...(n === "L" ? ["bow"] : [])], limit: 1.4 },
     { move: `elbow${n}`, by: "turn", with: [`elbow${n}`], from: [`shoulder${n}`, "chest", "head", ...(n === "L" ? ["bow"] : [])], limit: 1.4 },
   ]),
   { move: "wristR", by: "turn", with: ["blade", "gun"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "elbowL", "shoulderR", "pauldronR", "bow", "sailL", "sailR", "ankleL", "ankleR", "bugle", "piper", "rack", "fan", "lens", "shell"], limit: 1.6 },
@@ -200,6 +200,11 @@ export const RULES: readonly Rule[] = [
     { move: `skirtF${n}`, by: "slide", with: [`skirtF${n}`], from: [`hip${n}`, "chest", "waist", "pelvis"], limit: 1.4 },
     { move: `skirtS${n}`, by: "turn", with: [`skirtS${n}`], from: [`hip${n}`, `knee${n}`, "chest"], limit: 0.7 },
     { move: `skirtS${n}`, by: "slide", with: [`skirtS${n}`], from: [`hip${n}`, `knee${n}`, "chest"], limit: 0.9 },
+  ]),
+  ...both((n) => [
+    { move: `float${n}`, by: "turn", with: [`float${n}`], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "ankleL", "ankleR", "skirtFL", "skirtFR", `shoulder${n}`, `pauldron${n}`, ...(n === "L" ? ["floatR"] : [])], limit: 0.8 },
+    { move: `boom${n}`, by: "turn", with: [`boom${n}`], from: ["head", "chest", `pauldron${n}`, `shoulder${n}`, `elbow${n}`, `float${n}`], limit: 0.8 },
+    { move: `tail${n}`, by: "turn", with: [`tail${n}`, `screw${n}`], from: ["chest", "pelvis", `hip${n}`, `knee${n}`, `ankle${n}`, `elbow${n}`, `float${n}`, "skirtB"], limit: 0.8 },
   ]),
   { move: "lens", by: "slide", with: ["lens"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 1.5 },
   { move: "fan", by: "turn", with: ["fan", "index"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 0.4 },
@@ -253,7 +258,7 @@ const BEND = 0.4;
 const SHIFT = 0.45;
 const LAG = 0.08;
 const NONE = new Quaternion();
-const HELD: Record<string, readonly string[]> = { wristR: ["blade", "gun", "long", "short", "flagR"], wristL: ["pole", "flagL", "gunL"] };
+const HELD: Record<string, readonly string[]> = { wristR: ["blade", "gun", "long", "short", "flagR"], wristL: ["pole", "flagL", "gunL"], floatR: ["floatR"], floatL: ["floatL"] };
 
 export class Clearance {
   private tasks: Task[] = [];
@@ -295,7 +300,7 @@ export class Clearance {
         const b = shells.get(o);
         if (!a || !b) continue;
         const pair = { mover: bones[m]!, wall: bones[o]!, a, b, slack: 0 };
-        pair.slack = o === "pelvis" || /^(pack|sail|lens|fan|rack|shell|bugle|piper|tail|hoist|skirtB)/.test(m) ? this.probe(pair) * 0.85 : 0;
+        pair.slack = o === "pelvis" || /^(pack|sail|lens|fan|rack|shell|bugle|piper|tail|hoist|skirtB|boom|float)/.test(m) ? this.probe(pair) * 0.85 : 0;
         pairs.push(pair);
       }
       if (pairs.length) this.tasks.push({ fix: fixOf(bone), by: r.by, limit: r.limit, pairs });

@@ -1,6 +1,7 @@
 import type { Heft } from "./lead.ts";
 import type { Key } from "./keys.ts";
 import { type Leg, type Part, armL, armR, feet, legs } from "./pose.ts";
+import { over } from "./stance.ts";
 
 export type Brace = "none" | "brace" | "wide" | "kneel" | "charge" | "leap" | "stand";
 export type Aim = "R" | "L" | "both" | "body";
@@ -50,12 +51,18 @@ export const BRACES: Record<Brace, { ground: Part; air: Part }> = {
 const SUPPORT: Part = armL([-0.95, 0, -1.05, -0.5]);
 const FREE: Part = armL([0.2, 0.4, -0.75]);
 const SPREAD = arms([0.3, 1.0, -0.4], [0.3, 1.0, -0.4]);
-const jab = (muzzle: string, side: "R" | "L", o: Partial<Act> = {}): Act => ({
+const jab = (muzzle: string, side: "R" | "L" | "both", o: Partial<Act> = {}): Act => ({
   aim: side, kick: 1.7, legs: "charge", ...o, jab: muzzle,
-  ready: { ...lean(0.32), pitch: 0.2, headX: -0.3, ...(side === "R" ? armL([-0.75, 0.3, -1.5, -0.2]) : armR([0.55, 0.5, -0.9])), ...o.ready },
-  fire: { ...lean(-0.05), pitch: 0.04, headX: -0.08, pz: -0.3, ...(side === "R" ? armL([0.35, 0.9, -0.6]) : armR([0.8, 0.6, -0.6])), ...o.fire },
+  ready: { ...lean(0.32), pitch: 0.2, headX: -0.3, ...(side === "R" ? armL([-0.75, 0.3, -1.5, -0.2]) : side === "L" ? armR([0.55, 0.5, -0.9]) : {}), ...o.ready },
+  fire: { ...lean(-0.05), pitch: 0.04, headX: -0.08, pz: -0.3, ...(side === "R" ? armL([0.35, 0.9, -0.6]) : side === "L" ? armR([0.8, 0.6, -0.6]) : {}), ...o.fire },
 });
 const MORTAR: Act = { ready: { ...lean(0.6), headX: -0.3, ...arms([-0.75, 0.35, -0.6], [-0.75, 0.35, -0.6]), pack: 1 }, kick: 2, legs: "kneel" };
+
+const GONG: Part = { ...lean(-0.34), headX: -0.12, py: -1.9, ...arms([0.3, 0.95, -1.5], [0.3, 0.95, -1.5]), rg: 1.1, lg: 1.1 };
+const beat = (at: number, side: number): readonly Key[] => [
+  [at - 4, { ...lean(-0.08, side * 0.12), headX: -0.16, headY: -side * 0.1, py: -1.7, ...arms([-1.5, 0.95, -0.75], [-1.5, 0.95, -0.75]), rg: -0.2, lg: -0.2 }],
+  [at + 1.5, { ...lean(0.2, -side * 0.08), headX: -0.28, headY: side * 0.06, py: -2.5, ...arms([-0.72, 1.05, -0.16], [-0.72, 1.05, -0.16]), rg: -0.3, lg: -0.3 }],
+];
 
 const SOW: Part = { ...lean(0.42, -0.95, 0.24), pitch: 0.12, headX: -0.32, headY: 0.4, py: -2.5, ...arms([0.75, 1.15, -0.55], [-0.95, 0.35, -1.0]), rg: 0.4, sail: 1.0, sailUp: 0.35 };
 const REAP: Part = { ...lean(0.5, 0.95, 0.12), pitch: 0.2, headX: -0.42, headY: -0.4, py: -3.1, ...arms([-1.05, 0.5, -0.12, 0.5], [0.6, 1.0, -0.6]), rg: -0.3, sail: 0.55, sailUp: 0.1 };
@@ -316,6 +323,33 @@ export const ACTS: Record<string, Act> = {
   "ballast.cs": {
     ready: { ...lean(-0.4, -0.6), headX: 0.15, ...arms([-2.75, 0.35, -1.15], [-1.3, 0.2, -0.35]) },
     fire: { ...lean(0.6, 0.5), pitch: 0.16, headX: -0.4, ...arms([-1.0, 0.02, -0.12], [0.5, 0.7, -0.8]) }, legs: "brace", heft: { R: "plug" },
+  },
+  "outrigger.main": { ready: { ...lean(0.1), headX: -0.08 }, aim: "both", bend: 1.05, kick: 1.1, legs: "none" },
+  "outrigger.main.away": { ready: { ...lean(0.06), headX: -0.06, ...arms([-1.5, 0.1, -0.1], [-0.34, 0.86, -1.05]), rg: -0.2, lg: 0.4 }, aim: "R", bend: 0.28, hand: true, legs: "none" },
+  "outrigger.fly.main": { ready: {}, legs: "none" },
+  "outrigger.shot": jab("gunR+gunL", "both", { kick: 2, heft: { R: "bow", L: "bow" }, ready: { ...lean(0.3), rf: 1, lf: 1 }, fire: { ...lean(-0.12), rf: 1, lf: 1 } }),
+  "outrigger.sub": {
+    ready: { ...lean(-0.16), headX: 0.02, ...arms([-0.1, 0.72, -1.35], [-0.1, 0.72, -1.35]) },
+    fire: { ...lean(0.46), headX: -0.36, ...arms([0.2, 0.95, -1.1], [0.2, 0.95, -1.1]) }, pump: 0.5, legs: "wide",
+  },
+  "outrigger.spshot": {
+    ready: { ...lean(0.42), headX: -0.2, ...arms([-0.75, 0.05, -1.45, 0.25], [-0.75, 0.05, -1.45, -0.25]) },
+    fire: { ...lean(-0.2), headX: -0.1, ...arms([-0.45, 1.35, -0.12], [-0.45, 1.35, -0.12]), rg: -0.3, lg: -0.3 }, legs: "wide",
+  },
+  "outrigger.spshot.fore": { ready: { ...lean(0.16), headX: -0.12 }, aim: "both", bend: 0.85, fan: [0.157, 22, 45], kick: 0.6, legs: "wide", shake: 0.7 },
+  "outrigger.spmelee": { ready: { ...lean(0.1), headX: -0.1, ...arms([-0.35, 0.85, -0.95], [-0.35, 0.85, -0.95]) }, legs: "wide", slip: 0.55 },
+  "outrigger.cs": {
+    ready: { ...lean(0.02), headX: 0 }, fire: { ...lean(-0.1), headX: -0.05, pz: -0.5 }, aim: "both", bend: 0.75, kick: 2.6, legs: "brace",
+  },
+  "outrigger.super": {
+    ready: GONG, legs: "wide",
+    score: [
+      [0, {}], [9, { ...lean(0.42), headX: -0.02, py: -3.3, ...arms([-1.15, -0.12, -1.5, 0.75], [-1.15, -0.12, -1.5, -0.75]), rg: 1, lg: 1 }],
+      [17, { ...lean(-0.3), headX: -0.12, py: -1.2, ...arms([-0.35, 1.5, -0.08], [-0.35, 1.5, -0.08]), rg: -0.3, lg: -0.3 }],
+      ...Array.from({ length: 7 }, (_, i) => beat(28 + i * 9, i % 2 ? -1 : 1)).flat(),
+      [87, GONG], [91, over(GONG, 1.08)], [94, { ...lean(-0.5), headX: 0.1, py: -2.6, pz: -1.1, ...arms([-1.0, 1.25, -0.3], [-1.0, 1.25, -0.3]), rg: -0.2, lg: -0.2 }],
+      [102, { ...lean(-0.1), headX: -0.1, py: -2.2, pz: -0.5, ...arms([-0.5, 1.1, -0.6], [-0.5, 1.1, -0.6]) }], [123, {}],
+    ],
   },
   "skipjack.main": { ready: { ...lean(0.08), rx: 0.5, rz: 0.4, re: -0.7 }, aim: "L", lead: -0.5, cuff: 0.2, kick: 0.8, legs: "none" },
   "skipjack.shot": jab("lamp", "L", { cuff: 0.2, kick: 1.5, ready: { ...lean(0.4), rx: 0.75, rz: 0.5, re: -0.7, sail: 0.9, sailUp: 0.4 }, fire: { ...lean(-0.12, 0.35), rx: 0.8, rz: 0.8, re: -0.4, sail: 0.35, sailBack: 0.4 } }),
