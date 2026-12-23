@@ -39,9 +39,9 @@ export interface Trim {
   tone: number;
 }
 
-export function sort(s: Solid, levels: number, coarse: number): { soft: Solid | null; trims: Trim[][] } {
+export function sort(s: Solid, levels: number, ease: readonly number[]): { soft: Solid | null; trims: Trim[][] } {
   const kids = bits(s);
-  const details = Array.from({ length: levels }, (_, level): Detail => ({ level, tol: TOL[level]! * (level < 2 ? coarse : 1) }));
+  const details = Array.from({ length: levels }, (_, level): Detail => ({ level, tol: TOL[level]! * (ease[level] ?? 1) }));
   const made = kids.map((k) => {
     if (!k.make) return null;
     const list = details.map((d) => k.make!(d));

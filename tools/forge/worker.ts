@@ -39,8 +39,8 @@ async function plan(mech: string): Promise<Blueprint> {
 }
 
 async function carve(job: CarveJob): Promise<Carved> {
-  const p = (await plan(job.mech)).parts[job.part]!;
-  const { soft, trims } = sort(p.solid, job.errors.length, job.coarse);
+  const b = await plan(job.mech), p = b.parts[job.part]!;
+  const { soft, trims } = sort(p.solid, job.errors.length, b.ease.map((k) => k * job.coarse));
   const own = soft ?? p.solid;
   const fields = job.errors.map((_, k) => compile(own, p.mat, k));
   const body = compile(p.solid, p.mat, 3);

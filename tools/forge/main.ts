@@ -125,7 +125,9 @@ async function forge(id: string): Promise<void> {
     const rows = b.parts.map((p, k) => ({ name: `${p.bone}.${p.name}`, tris: ERRORS.map((_, l) => `${carved[k]!.levels[l]!.idx.length / 3}>${lit[k]![l]!.idx.length / 3}`), n: lit[k]![0]!.idx.length })).sort((p, q) => q.n - p.n);
     const sum = (pick: (k: number) => number): number => b.parts.reduce((a, p, k) => a + pick(k) * (p.twin ? 2 : 1), 0);
     console.log(`  carved ${ERRORS.map((_, l) => sum((k) => carved[k]!.levels[l]!.idx.length / 3)).join("/")} lit ${ERRORS.map((_, l) => sum((k) => lit[k]![l]!.idx.length / 3)).join("/")}`);
-    for (const r of rows.slice(0, 25)) console.log(`  ${r.name} ${r.tris.join(" ")}`);
+    const far = Number(flag("heavy")) === 2;
+    if (far) rows.sort((p, q) => Number(q.tris[2]!.split(">")[1]) - Number(p.tris[2]!.split(">")[1]));
+    for (const r of rows.slice(0, far ? 60 : 25)) console.log(`  ${r.name} ${r.tris.join(" ")}`);
   }
 
   const stamps: Stamp[] = [];

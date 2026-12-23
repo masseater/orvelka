@@ -1,6 +1,7 @@
 import { Blueprint } from "../blueprint.ts";
 import { HARD, KIND, M, above, aim, below, between, fromFront, fromSide, hand, land, probe } from "../kit.ts";
 import { type Shape, type Slice, type Solid, type V2, type V3, add, around, ball, box, circle, cut, cut2, cyl, extrude, fine, flip, groove, half, lathe, limb, loft, meet, move, only, paint, plate, poly, rect, ring, sink, spline, sym, tube, turn } from "../sdf.ts";
+import { type Dot, alongZ, band, bowl, cylm, drum, held, knurl, oct, onArc, rays, screw, screw2, sector, step, strip, sub, TAU, turned, turnX, turnZ, unit } from "../turnery.ts";
 
 const { main, second, accent, frame, steel, rubber, eye, trim, dark, gun: ebony, glass, extra: silver, more: azure, port: marine, star: moss, lamp: sand } = M;
 
@@ -72,52 +73,6 @@ export default function sextant(): Blueprint {
   return b;
 }
 
-type Dot = [number, number, number?, number?];
-const TAU = Math.PI * 2;
-const sub = (a: V3, c: V3): V3 => [a[0] - c[0], a[1] - c[1], a[2] - c[2]];
-const unit = (v: V3): V3 => {
-  const l = Math.hypot(...v);
-  return [v[0] / l, v[1] / l, v[2] / l];
-};
-const step = (p: V3, d: V3, t: number): V3 => [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t];
-const turned = (points: readonly (Dot | V2)[], mat: number): Solid => paint(lathe(poly(points), "y"), mat);
-const band = (r: number, y0: number, y1: number, high = 0.05, mat: number = trim): Solid => turned([[r - 0.06, y0], [r + high * 0.4, y0, 0.01], [r + high, y0 + high * 0.6, 0.015], [r + high, y1 - high * 0.6, 0.015], [r + high * 0.4, y1, 0.01], [r - 0.06, y1]], mat);
-const gear = (r: number, n: number, deep: number): Shape => poly(Array.from({ length: n * 2 }, (_, i): V2 => {
-  const a = (i / n / 2) * TAU, q = i % 2 ? r - deep : r;
-  return [Math.cos(a) * q, Math.sin(a) * q];
-}));
-const knurl = (r: number, y0: number, y1: number, n: number, mat: number = trim): Solid => paint(add(
-  fine(extrude(gear(r, n, Math.min(0.045, r * 0.1)), "y", y0, y1, 0.018), 0),
-  cyl(r * 0.955, y0 + 0.01, y1 - 0.01, "y"),
-), mat);
-const rays = (n: number, r0: number, r1: number, y: number, w: number, mat: number = dark, phase = 0): Solid => paint(around(move(box(w / 2, 0.012, (r1 - r0) / 2), 0, y, (r0 + r1) / 2), "y", n, phase), mat);
-const drum = (r: number, y0: number, y1: number, n: number, mat: number = second): Solid => add(
-  turned([[0, y0], [r, y0, 0.015], [r, y1, 0.015], [0, y1]], mat),
-  fine(paint(around(move(box(0.014, (y1 - y0) * 0.3, 0.012), 0, y0 + (y1 - y0) * 0.36, r), "y", n), dark), 1),
-  fine(paint(around(move(box(0.018, (y1 - y0) * 0.43, 0.0125), 0, (y0 + y1) / 2, r), "y", Math.max(1, Math.round(n / 5))), dark), 1),
-);
-const screw = (r: number): Solid => paint(add(lathe(poly([[0, -0.05], [r, -0.05], [r, r * 0.3, 0.012], [r * 0.8, r * 0.55, 0.02], [0, r * 0.6]]), "y")), steel);
-const oct = (at: number, o: number, i: number, f: number, k: number, c: number, x = 0, z = 0): Slice => ({
-  at, p: [[x + o - c, z + f, 1], [x + o, z + f - c, 1], [x + o, z - k + c, 1], [x + o - c, z - k, 1], [x - i + c, z - k, 1], [x - i, z - k + c, 1], [x - i, z + f - c, 1], [x - i + c, z + f, 1]],
-});
-const bowl = (r: number, t: number, y0: number): Solid => {
-  const q = r - t, a = Math.asin(y0 / r), c = Math.asin(y0 / q);
-  return lathe(poly([[Math.cos(a) * r, y0, 0, r * (1 - Math.cos((Math.PI / 2 - a) / 2))], [0, r], [0, q, 0, -q * (1 - Math.cos((Math.PI / 2 - c) / 2))], [Math.cos(c) * q, y0]]), "y");
-};
-const strip = (line: readonly V2[], w: (t: number) => number): V2[] => {
-  const n = line.length - 1;
-  const side = line.map((_, i): V2 => {
-    const a = line[Math.max(0, i - 1)]!, c = line[Math.min(n, i + 1)]!, l = Math.hypot(c[0] - a[0], c[1] - a[1]);
-    return [-(c[1] - a[1]) / l, (c[0] - a[0]) / l];
-  });
-  return [...line.map(([x, y], i): V2 => [x - side[i]![0] * w(i / n), y - side[i]![1] * w(i / n)]), ...line.map(([x, y], i): V2 => [x + side[i]![0] * w(i / n), y + side[i]![1] * w(i / n)]).reverse()];
-};
-const onArc = (s: Solid, a: number): Solid => turn(s, 0, 0, -a);
-const sector = (r0: number, r1: number, a: number): Dot[] => {
-  const s = Math.sin(a), c = Math.cos(a);
-  return [[-s * r1, c * r1], [-s * r0, c * r0, 0, -r0 * (1 - c)], [s * r0, c * r0], [s * r1, c * r1, 0, r1 * (1 - c)]];
-};
-
 function hips(b: Blueprint): void {
   b.frame("pelvis", paint(add(
     limb([{ y: -0.75, w: 0.5, f: 0.42, b: -0.42, c: 0.14 }, { y: -0.2, w: 0.72, f: 0.6, b: -0.6, c: 0.16 }, { y: 0.3, w: 0.78, f: 0.66, b: -0.66, c: 0.18 }]),
@@ -143,11 +98,6 @@ function hips(b: Blueprint): void {
     turned([[0, 0.7], [0.66, 0.7], [0.62, 1.0], [0, 1.0]], frame),
   ), { h: 0.02, name: "micrometer" });
 }
-const cylm = (r: number, a: number, c: number, mat: number): Solid => paint(cyl(r, a, c, "y", 0.02), mat);
-const screw2 = (r: number, y: number): Solid => move(add(screw(r), fine(paint(box(r * 0.7, r * 0.56, 0.02), dark), 0)), 0, y, 0);
-const turnX = (s: Solid): Solid => aim(s, [1, 0, 0], [0, 0, 0]);
-const turnZ = (s: Solid, at: V3 = [0, 0, 0]): Solid => aim(s, [0, 0, 1], at);
-
 function skirts(b: Blueprint): void {
   const R = 2.3, cx = -0.48, cy = 0.22, edge = 0.84;
   const low = (r: number): V2 => [cx, cy - r], side = (r: number, x: number): V2 => [x, cy - Math.sqrt(r * r - (x - cx) ** 2)];
@@ -674,9 +624,6 @@ function foot(b: Blueprint): void {
     ...[-1, 1].map((k) => add(beam([k * 0.24, 0.1, -0.06], [k * 0.5, 0.06, 0.88], 0.27, 0.24, 0.15, 0.12, frame), move(cylm(0.27, -0.12, 0.2, trim), k * 0.5, 0.04, 0.86))),
   ), { mat: frame, h: 0.02, name: "toe arms" });
 }
-
-const held = (s: Solid): Solid => turn(move(s, 0, 0.55, 0), Math.PI / 2, 0, 0);
-const alongZ = (points: readonly Dot[], mat: number): Solid => paint(lathe(poly(points), "z"), mat);
 
 function rangefinder(b: Blueprint): void {
   b.armor("gun", held(add(

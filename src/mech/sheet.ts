@@ -1,4 +1,5 @@
 import { STROKES } from "../ui/strokes.ts";
+import { ETCHINGS } from "./scrimshaw.ts";
 
 type Pen = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -298,6 +299,10 @@ const KIND: Record<string, Kind> = {
       g.arc(w / 2, h / 2, 15, 0, Math.PI * 2);
       g.fill();
     },
+  },
+  scrim: {
+    size: (a) => ETCHINGS[a]!.size,
+    draw: (g, _w, _h, ink, a) => ETCHINGS[a]!.draw(g, ink),
   },
   code: {
     size: () => [120, 40],
