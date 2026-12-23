@@ -677,6 +677,28 @@ export interface Slice {
   p: readonly Knot[];
 }
 
+export function strand(p: readonly Knot[], hard: readonly boolean[], i: number): (t: number) => V2 {
+  const count = p.length, j = (i + 1) % count, b = p[i]!, c = p[j]!;
+  if (hard[i] && hard[j]) return (t) => [b[0] + (c[0] - b[0]) * t, b[1] + (c[1] - b[1]) * t];
+  const a = hard[i] ? null : p[(i + count - 1) % count]!, d = hard[j] ? null : p[(j + 1) % count]!;
+  const l = Math.hypot(c[0] - b[0], c[1] - b[1]);
+  const lean = (from: Knot, mid: Knot, to: Knot, k: 0 | 1): number => {
+    const u = Math.hypot(mid[0] - from[0], mid[1] - from[1]) || 1e-6, v = Math.hypot(to[0] - mid[0], to[1] - mid[1]) || 1e-6;
+    return (((mid[k] - from[k]) / u) * v + ((to[k] - mid[k]) / v) * u) / (u + v);
+  };
+  const m0 = ([0, 1] as const).map((k) => (a ? lean(a, b, c, k) * l : Number.NaN)), m1 = ([0, 1] as const).map((k) => (d ? lean(b, c, d, k) * l : Number.NaN));
+  for (const k of [0, 1] as const) {
+    const chord = c[k] - b[k];
+    if (!a) m0[k] = d ? 1.5 * chord - 0.5 * m1[k]! : chord;
+    if (!d) m1[k] = a ? 1.5 * chord - 0.5 * m0[k]! : chord;
+  }
+  return (t) => {
+    const t2 = t * t, t3 = t2 * t;
+    const f = (k: 0 | 1): number => (2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * m0[k]! + (3 * t2 - 2 * t3) * c[k] + (t3 - t2) * m1[k]!;
+    return [f(0), f(1)];
+  };
+}
+
 function thread(p: readonly Knot[], hard: readonly boolean[], steps: number, open: boolean): V2[] {
   const count = p.length;
   const out: V2[] = [];
@@ -686,33 +708,17 @@ function thread(p: readonly Knot[], hard: readonly boolean[], steps: number, ope
       out.push([p[i]![0], p[i]![1]]);
       break;
     }
-    const b = p[i]!, c = p[j]!;
     if (hard[i] && hard[j]) {
-      out.push([b[0], b[1]]);
+      out.push([p[i]![0], p[i]![1]]);
       continue;
     }
-    const a = hard[i] ? null : p[(i + count - 1) % count]!, d = hard[j] ? null : p[(j + 1) % count]!;
-    const l = Math.hypot(c[0] - b[0], c[1] - b[1]);
-    const lean = (from: Knot, mid: Knot, to: Knot, k: 0 | 1): number => {
-      const u = Math.hypot(mid[0] - from[0], mid[1] - from[1]) || 1e-6, v = Math.hypot(to[0] - mid[0], to[1] - mid[1]) || 1e-6;
-      return (((mid[k] - from[k]) / u) * v + ((to[k] - mid[k]) / v) * u) / (u + v);
-    };
-    const m0 = ([0, 1] as const).map((k) => (a ? lean(a, b, c, k) * l : Number.NaN)), m1 = ([0, 1] as const).map((k) => (d ? lean(b, c, d, k) * l : Number.NaN));
-    for (const k of [0, 1] as const) {
-      const chord = c[k] - b[k];
-      if (!a) m0[k] = d ? 1.5 * chord - 0.5 * m1[k]! : chord;
-      if (!d) m1[k] = a ? 1.5 * chord - 0.5 * m0[k]! : chord;
-    }
-    for (let s = 0; s < steps; s++) {
-      const t = s / steps, t2 = t * t, t3 = t2 * t;
-      const f = (k: 0 | 1): number => (2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * m0[k]! + (3 * t2 - 2 * t3) * c[k] + (t3 - t2) * m1[k]!;
-      out.push([f(0), f(1)]);
-    }
+    const run = strand(p, hard, i);
+    for (let s = 0; s < steps; s++) out.push(run(s / steps));
   }
   return out;
 }
 
-export function loft(axis: Axis, slices: readonly Slice[], o: { c?: number; steps?: number; linear?: boolean; mirror?: "u" | "v"; veil?: readonly boolean[] } = {}): Solid {
+export function loft(axis: Axis, slices: readonly Slice[], o: { c?: number; steps?: number; linear?: boolean; mirror?: "u" | "v"; veil?: readonly boolean[]; ink?: readonly number[]; ends?: number } = {}): Solid {
   const list = slices.slice().sort((a, b) => a.at - b.at);
   const hard = list[0]!.p.map((_, i) => list.some((q) => !!q.p[i]![2]));
   if (o.mirror) hard[0] = hard[hard.length - 1] = true;
@@ -760,8 +766,8 @@ export function loft(axis: Axis, slices: readonly Slice[], o: { c?: number; step
     const turned = ([x, y]: V2): V2 => (o.mirror === "u" ? [-x, y] : [x, -y]);
     const full = <T>(r: readonly T[], f: (v: T) => T): T[] => [...r, ...back.map((j) => f(r[j]!))];
     const tiers = woven(list.map((r) => r.at), open, slope, !!o.linear, q.tol).map((t): Tier => ({ w: t.w, p: full(t.p, turned), up: full(t.up, turned), ...(t.down ? { down: full(t.down, turned) } : {}) }));
-    const veil = o.veil ? list[0]!.p.flatMap((_, i): boolean[] => Array.from({ length: hard[i] && hard[(i + 1) % list[0]!.p.length] ? 1 : (o.steps ?? 6) }, () => o.veil![i]!)) : null;
-    return lofted(tiers, full(crease, (v) => v), axis, o.c ?? 0, q, veil);
+    const each = <T>(row: readonly T[] | undefined): T[] | null => (row ? list[0]!.p.flatMap((_, i): T[] => Array.from({ length: hard[i] && hard[(i + 1) % list[0]!.p.length] ? 1 : (o.steps ?? 6) }, () => row[i]!)) : null);
+    return lofted(tiers, full(crease, (v) => v), axis, o.c ?? 0, q, each(o.veil), each(o.ink), o.ends);
   });
 }
 
@@ -940,19 +946,19 @@ export function cut(a: Solid, tools: Solid | readonly Solid[], o: CutOptions = {
   }), a, (k) => (list.every((s) => clear(k, s, c + 0.001)) ? k : slices ? sliced(k, cut(leaf(k), tools, o), slices) : null), (rest) => cut(rest, tools, o));
 }
 
-const sliced = (k: Solid, s: Solid, planes: readonly Plane[]): Solid => {
+const sliced = (k: Solid, s: Solid, planes: readonly Plane[], coat?: number): Solid => {
   const make = k.make!;
   return { ...leaf(s), make: (d) => {
     const m = make(d);
-    return m && planes.reduce((q, p) => clip(q, p), m);
+    return m && planes.reduce((q, p) => clip(q, p, true, coat), m);
   } };
 };
 
-export function meet(a: Solid, b: Solid, c = 0): Solid {
+export function meet(a: Solid, b: Solid, c = 0, coat?: number): Solid {
   const lo = a.lo.map((v, i) => Math.max(v, b.lo[i]!)) as unknown as V3, hi = a.hi.map((v, i) => Math.min(v, b.hi[i]!)) as unknown as V3;
   const out = solid(lo, hi, (g, x, y, z) => {
     const p = a.e(g, x, y, z), q = b.e(g, x, y, z);
-    const m = g.want ? g.v(q[1] === "-1" ? p[1] : `${q[0]}>${p[0]}&&${q[1]}>=0?${q[1]}:${p[1]}`) : "-1";
+    const m = g.want ? g.v(coat !== undefined ? `${q[0]}>${p[0]}?${coat}:${p[1]}` : q[1] === "-1" ? p[1] : `${q[0]}>${p[0]}&&${q[1]}>=0?${q[1]}:${p[1]}`) : "-1";
     return [bevel(g, p[0], q[0], c), m];
   });
   const guards = [...(a.guards ?? a.planes ?? []), ...(b.guards ?? b.planes ?? [])];
@@ -961,7 +967,7 @@ export function meet(a: Solid, b: Solid, c = 0): Solid {
   const planes = b.planes;
   if (!planes) return out;
   const inside = (k: Solid): boolean => corners(k).every((v) => planes.every((p) => v[0] * p[0] + v[1] * p[1] + v[2] * p[2] - p[3] < -c));
-  return spare(out, a, (k) => (inside(k) ? k : c ? null : sliced(k, meet(leaf(k), b), planes)), (rest) => meet(rest, b, c));
+  return spare(out, a, (k) => (inside(k) ? k : c ? null : sliced(k, meet(leaf(k), b, 0, coat), planes, coat)), (rest) => meet(rest, b, c, coat));
 }
 
 export const grow = (s: Solid, d: number): Solid => solid(s.lo.map((v) => v - d) as unknown as V3, s.hi.map((v) => v + d) as unknown as V3, (g, x, y, z) => {

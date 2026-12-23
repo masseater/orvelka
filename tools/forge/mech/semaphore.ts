@@ -2,7 +2,7 @@ import { Blueprint } from "../blueprint.ts";
 import { type Form, form, glide, horn, hull, pin, round, skin, trail } from "../form.ts";
 import { HARD, KIND, M, aim, hand } from "../kit.ts";
 import { type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, curve, cut2, cyl, extrude, fine, flip, lathe, limb, move, paint, patch, poly, rect, ring, sym, tube, turn } from "../sdf.ts";
-import { type Dot, TAU, alongZ, cylm, screw, step, turnX, turned, unit } from "../turnery.ts";
+import { type Dot, TAU, alongZ, cylm, join, mix, nut, run, step, turnX, turned, unit } from "../turnery.ts";
 
 const { main, second: blue, accent: scarlet, frame, steel, rubber, eye, heat, trim: brass, dark, gun, inner: leather, lamp, extra: yellow, more: navy, cloth: canvas, rope, red: beacon, port: buntR, star: buntY, copper: buntB, deck: buntW } = M;
 
@@ -91,11 +91,6 @@ export default function semaphore(): Blueprint {
   return b;
 }
 
-const nut = (r: number): Solid => fine(screw(r), 0);
-const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
-const run = (a: number, b: number, n: number, hard = 0): Stop[] => Array.from({ length: n + 1 }, (_, i): Stop => [a + ((b - a) * i) / n, i === 0 || i === n ? hard : 0]);
-const chain = (...list: Stop[][]): Stop[] => list.flatMap((l, i) => (i ? l.slice(1) : l));
-
 interface Drape {
   from: number;
   to: number;
@@ -113,7 +108,7 @@ interface Drape {
 const drape = (f: Form, o: Drape): Solid => {
   const [dx, dy, dz] = o.shift ?? [0, 0, 0], n = o.n ?? 20, rows = o.rows ?? 5, half = (o.to - o.from) / 2, mid = (o.to + o.from) / 2;
   const us = run(-1, 1, n).concat((o.bends ?? []).map((s): Stop => [s, 1])).sort((p, q) => p[0] - q[0]).filter((s, i, l) => i === 0 || s[0] - l[i - 1]![0] > 1e-6 || (s[1] ?? 0) > 0);
-  const vs = chain(...o.y.slice(1).map((_, i) => run(i, i + 1, rows, 1)));
+  const vs = join(...o.y.slice(1).map((_, i) => run(i, i + 1, rows, 1)));
   return patch((s, v) => {
     const i = Math.min(o.y.length - 2, Math.floor(v)), y = mix(o.y[i]!(s), o.y[i + 1]!(s), v - i), p = f.at(y, mid + half * s, o.out ?? 0);
     return [p[0] - dx, p[1] - dy, p[2] - dz];
@@ -340,7 +335,7 @@ function hoist(b: Blueprint): void {
   const flat: (p: number, q: number) => V2 = (p, q) => [p, q];
   const u = cloth({ w: () => W, h: H, sway: (p, q) => 0.1 * Math.sin(p * 1.9 + q * 2.2) * (0.35 + q * 0.65) }, -0.12);
   b.armor("hoistA", add(
-    both(u, flat, chain(run(-1, 0, 6, 1), run(0, 1, 6, 1)), chain(run(0, 0.5, 5, 1), run(0.5, 1, 5, 1)), (p, q) => (p > 0 === q < 0.5 ? buntR : buntW)), rim(u, [buntW, buntR, buntW, buntW]), lines(u, 0.12, -LINK),
+    both(u, flat, join(run(-1, 0, 6, 1), run(0, 1, 6, 1)), join(run(0, 0.5, 5, 1), run(0.5, 1, 5, 1)), (p, q) => (p > 0 === q < 0.5 ? buntR : buntW)), rim(u, [buntW, buntR, buntW, buntW]), lines(u, 0.12, -LINK),
   ), { mat: buntR, h: 0.02, name: "flag uniform" });
   const y = cloth({ w: () => W, h: H, sway: (p, q) => 0.12 * Math.sin(p * 1.7 - q * 2.6 + 0.8) * (0.4 + q * 0.6) }, -0.12);
   const slant = (p: number, q: number): V2 => {
@@ -349,7 +344,7 @@ function hoist(b: Blueprint): void {
   };
   const bands = Array.from({ length: 11 }, (_, i): Stop => [i * 0.2, 1]);
   b.armor("hoistB", add(
-    both(y, (p, q) => slant(p, q), chain(...bands.slice(1).map((s, i) => run(bands[i]![0], s[0], 2, 1))), run(-1, 1, 10), (p) => (Math.floor(p / 0.2) % 2 ? buntR : buntY)), rim(y, [buntY, buntR, buntY, buntR]), lines(y, 0, -LINK),
+    both(y, (p, q) => slant(p, q), join(...bands.slice(1).map((s, i) => run(bands[i]![0], s[0], 2, 1))), run(-1, 1, 10), (p) => (Math.floor(p / 0.2) % 2 ? buntR : buntY)), rim(y, [buntY, buntR, buntY, buntR]), lines(y, 0, -LINK),
   ), { mat: buntY, h: 0.02, name: "flag yankee" });
   const taper = (v: number): number => mix(W * 0.94, 0.26, v);
   const tail = cloth({ w: taper, h: 2.3, sway: (p, q) => 0.16 * Math.sin(p * 1.2 + q * 4.4) * (0.25 + q * 0.75) }, -0.12);
@@ -361,7 +356,7 @@ function hoist(b: Blueprint): void {
     return apart(disc(0.052), disc(0.06), disc(0.1));
   };
   b.armor("hoistC", add(
-    both(tail, flat, run(-1, 1, 6), chain(run(0, 0.5, 8, 1), run(0.5, 1, 8, 1)), (_, q) => (q < 0.5 ? buntW : buntB)), spot(0.25, 0.27, buntR), spot(0.7, 0.19, buntW),
+    both(tail, flat, run(-1, 1, 6), join(run(0, 0.5, 8, 1), run(0.5, 1, 8, 1)), (_, q) => (q < 0.5 ? buntW : buntB)), spot(0.25, 0.27, buntR), spot(0.7, 0.19, buntW),
     rim(tail, [buntW, buntB, buntB, buntB]), lines(tail, 0, -2.42),
     paint(tube([tail(-1, 1), [-0.05, -2.94, 0.05], [0, -3.1, 0.05]], 0.03), rope), paint(tube([tail(1, 1), [0.05, -2.94, 0.05], [0, -3.1, 0.05]], 0.03), rope),
     move(turned([[0, -0.52], [0.07, -0.44, 0.03], [0.13, -0.2, 0.05], [0.11, -0.06, 0.03], [0.05, 0, 0.02], [0.05, 0.08, 0.02], [0, 0.1]], brass), 0, -3.12, 0.05),
@@ -664,7 +659,7 @@ function bunting(b: Blueprint, bone: string, k: number): void {
     const wide = s * Math.max(0.012, Math.min(p, 2 - p)), a = (p + wide) / 2, c = (p - wide) / 2;
     return [mix(Y0, Y1, a), mix(Z1, Z0, c)];
   };
-  const u = chain(run(0, 1, 18, 1), run(1, 2, 18, 1)), v = run(-1, 1, 30), ink = (p: number): number => (p < 1 ? buntY : buntR);
+  const u = join(run(0, 1, 18, 1), run(1, 2, 18, 1)), v = run(-1, 1, 30), ink = (p: number): number => (p < 1 ? buntY : buntR);
   const edge = (a: V2, c: V2, n: number): V3[] => Array.from({ length: n + 1 }, (_, i) => at(mix(a[0], c[0], i / n), mix(a[1], c[1], i / n)));
   const line = (a: V2, c: V2, r: number, mat: number, n = 22): Solid => paint(tube(edge(a, c, n), r), mat);
   const I = 0.2;

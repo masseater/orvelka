@@ -8,7 +8,7 @@ const round = (dmg: number, o: Partial<ShotSpec> = {}): ShotSpec =>
 const weight = (dmg: number, o: Partial<ShotSpec> = {}): ShotSpec =>
   shot({ look: "lob", dmg, corr: 0.25, down: 1.8, hit: "knock", speed: 4.8, home: 0.4 * DEG, radius: 2, blast: 7, life: 44, ...o });
 const cargo = shot({ look: "lob", kind: "mine", dmg: 58, corr: 0.25, down: 2, hit: "knock", speed: 0, home: 0, radius: 8, blast: 11, life: 420 });
-const GUN: [number, number, number] = [3.4, 10.5, 7];
+const GUN: [number, number, number] = [2.6, 11, 9.6];
 const closing = (i: number): Spawn[] => sides((s) => ({ at: 12 + i * 3, from: [s * GUN[0], GUN[1], GUN[2]], yaw: -s * (30 - i * 5) * DEG, shot: round(16, { corr: 0.06, down: 0.5, flinch: 0.5, home: 0.3 * DEG, life: 26 }) }));
 
 export const ballast: MachineSpec = {
@@ -35,7 +35,7 @@ export const ballast: MachineSpec = {
         id: "ballast.fly.main", label: "舳先連射", help: "変形中。二丁をそろえて舳先の向きへ撃ち続ける", weapon: "shot", feed: "ballast.main",
         use: { for: "poke", at: [30, 140], weight: 5 },
         start: 6, total: 20, move: "free", face: "keep", loop: { from: 6, to: 11, least: 2 },
-        spawns: sides((s) => ({ at: 6, from: [s * 4, 6, 9], nose: 26 * DEG, shot: round(11, { home: 0.3 * DEG }) })),
+        spawns: sides((s) => ({ at: 6, from: [s * 2.7, 5.6, 5], nose: 26 * DEG, shot: round(11, { home: 0.3 * DEG }) })),
       },
       melee: {
         id: "ballast.fly.melee", label: "錨落とし", help: "変形中。重りを抱えて真下へ落ち、まわりを弾き飛ばす", weapon: "melee",
@@ -91,7 +91,7 @@ export const ballast: MachineSpec = {
           id: "ballast.spshot.back", label: "投げ荷", help: "4つの重りをまとめて投げ捨てる。12秒だけ身軽になる。重りは地面に7秒残り、近づいた敵の足元で弾ける", weapon: "shot", ammo: { max: 1, reload: 720, mode: "all" },
           use: { for: "poke", at: [20, 110], weight: 1.4 },
           start: 13, total: 40, move: "stop", slip: 0.95, face: "follow", mode: { set: 2, frames: 720 }, camera: cam.burst(13),
-          spawns: [-15, -5, 5, 15].map((a, i) => ({ at: 13 + (i % 2) * 3, from: [-a * 0.3, 12, 4], yaw: a * DEG, shot: weight(52, { kind: "lob", blast: undefined, life: 110, leave: cargo }) })),
+          spawns: [-15, -5, 5, 15].map((a, i) => ({ at: 13 + (i % 2) * 3, from: [-a * 0.14, 9, 3], yaw: a * DEG, shot: weight(52, { kind: "lob", blast: undefined, life: 110, leave: cargo }) })),
         },
       },
     },

@@ -188,6 +188,28 @@ const KIND: Record<string, Kind> = {
       }
     },
   },
+  plimsoll: {
+    size: () => [186, 124],
+    draw: (g, _w, _h, ink) => {
+      g.strokeStyle = ink;
+      g.fillStyle = ink;
+      g.lineWidth = 9;
+      g.beginPath();
+      g.arc(52, 66, 31, 0, Math.PI * 2);
+      g.stroke();
+      g.fillRect(4, 62, 96, 8);
+      g.fillRect(14, 4, 76, 8);
+      g.fillRect(124, 12, 7, 108);
+      [16, 34].forEach((y, i) => {
+        g.fillRect(104, y, 24, 6);
+        write(g, ["TF", "F"][i]!, i ? 93 : 82, y + 11, 2.2, 1.6, ink);
+      });
+      [52, 70, 88, 112].forEach((y, i) => {
+        g.fillRect(126, y, 30, 6);
+        write(g, ["T", "S", "W", "WNA"][i]!, 160, y + 11, 2.2, 1.6, ink);
+      });
+    },
+  },
   arrow: {
     size: () => [90, 60],
     draw: (g, w, h, ink) => {

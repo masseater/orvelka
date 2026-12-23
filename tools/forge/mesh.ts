@@ -62,9 +62,9 @@ class Pen {
     this.mesh.ridge.push(ridge);
   }
 
-  quad(a: V3, b: V3, c: V3, d: V3, na: V3, nb: V3, nc: V3, nd: V3, ridge = 0): void {
-    this.face(a, b, c, na, nb, nc, ridge);
-    this.face(a, c, d, na, nc, nd, ridge);
+  quad(a: V3, b: V3, c: V3, d: V3, na: V3, nb: V3, nc: V3, nd: V3, ridge = 0, mat = -1): void {
+    this.face(a, b, c, na, nb, nc, ridge, mat);
+    this.face(a, c, d, na, nc, nd, ridge, mat);
   }
 }
 
@@ -518,7 +518,7 @@ const bendAt = (p: readonly V2[], i: number): number => {
   return Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)) * (180 / Math.PI);
 };
 
-export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: Axis, c: number, d: Detail, veil: readonly boolean[] | null = null): Mesh {
+export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: Axis, c: number, d: Detail, veil: readonly boolean[] | null = null, ink: readonly number[] | null = null, ends = -1): Mesh {
   const pen = new Pen();
   const count = hard.length;
   const wide = tiers.reduce((a, t) => (Math.abs(area2(t.p)) > Math.abs(area2(a.p)) ? t : a));
@@ -526,9 +526,9 @@ export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: A
   const order = Array.from({ length: count }, (_, i) => (ccw ? i : count - 1 - i));
   let rows = tiers.map((t) => ({ w: t.w, p: order.map((i) => t.p[i]!), up: order.map((i) => t.up[i]!), down: order.map((i) => (t.down ?? t.up)[i]!) }));
   const crease = order.map((i, k) => hard[i]! && rows.some((r) => bendAt(r.p, k) > 18));
-  const keep = new Set<number>();
+  const keep = new Set<number>(), side = (k: number): number => (ccw ? k % count : (count * 2 - 2 - (k % count)) % count);
   crease.forEach((v, k) => {
-    if (v) keep.add(k);
+    if (v || (ink && ink[side(k)] !== ink[side(k + count - 1)])) keep.add(k);
   });
   if (keep.size < 2) {
     const first = keep.size ? [...keep][0]! : 0;
@@ -575,9 +575,10 @@ export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: A
   const seen = used.map((a, i) => {
     if (!veil) return true;
     const b = i + 1 < n ? used[i + 1]! : used[0]! + count;
-    for (let k = a; k < b; k++) if (!veil[ccw ? k % count : (count * 2 - 2 - (k % count)) % count]) return true;
+    for (let k = a; k < b; k++) if (!veil[side(k)]) return true;
     return false;
   });
+  const mats = used.map((a) => ink?.[side(a)] ?? -1);
   const top = rows.length - 1, span = rows[top]!.w - rows[0]!.w;
   let cut = Math.min(Math.abs(c), span / 3, (rows[1]!.w - rows[0]!.w) * 0.8, (rows[top]!.w - rows[top - 1]!.w) * 0.8);
   if (cut * 0.707 < d.tol) cut = 0;
@@ -608,11 +609,11 @@ export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: A
       const np = lean(la[j]!.n, ra.up[j]!), nq = lean(la[j]!.m, ra.up[k]!), nr = lean(lb[j]!.m, rb.down[k]!), ns = lean(lb[j]!.n, rb.down[j]!);
       const ridge = Math.min(la[j]!.ridge, lb[j]!.ridge);
       if (Math.hypot(...sub(p, r)) <= Math.hypot(...sub(q, s))) {
-        pen.face(p, q, r, np, nq, nr, ridge);
-        pen.face(p, r, s, np, nr, ns, ridge);
+        pen.face(p, q, r, np, nq, nr, ridge, mats[j]!);
+        pen.face(p, r, s, np, nr, ns, ridge, mats[j]!);
       } else {
-        pen.face(p, q, s, np, nq, ns, ridge);
-        pen.face(q, r, s, nq, nr, ns, ridge);
+        pen.face(p, q, s, np, nq, ns, ridge, mats[j]!);
+        pen.face(q, r, s, nq, nr, ns, ridge, mats[j]!);
       }
     }
   }
@@ -621,9 +622,9 @@ export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: A
     if (k > 0) for (let j = 0; j < n; j++) {
       const q = (j + 1) % n, l = loops[i]![j]!, g = end ? rows[i]!.down : rows[i]!.up;
       const wo = end ? w - k : w + k, na = lean(l.n, g[j]!), nb = lean(l.m, g[q]!);
-      pen.quad(at(outer[j]!, wo), at(outer[q]!, wo), at(inner[q]!, w), at(inner[j]!, w), na, nb, face, face, 255);
+      pen.quad(at(outer[j]!, wo), at(outer[q]!, wo), at(inner[q]!, w), at(inner[j]!, w), na, nb, face, face, 255, ends);
     }
-    lid(pen, [inner], (p) => at(p, w), face);
+    lid(pen, [inner], (p) => at(p, w), face, ends);
   });
   return pen.mesh;
 }
@@ -844,7 +845,7 @@ const cornersOf = (m: Mesh, t: number, level: (p: V3) => number): Corner[] => [0
   return { p, n: [m.nor[o]!, m.nor[o + 1]!, m.nor[o + 2]!], s: level(p) };
 });
 
-export function clip(m: Mesh, [a, b, c, d]: Plane, capped = true): Mesh {
+export function clip(m: Mesh, [a, b, c, d]: Plane, capped = true, coat?: number): Mesh {
   const pen = new Pen();
   const cuts: [V3, V3][] = [];
   let ink = -1;
@@ -903,7 +904,7 @@ export function clip(m: Mesh, [a, b, c, d]: Plane, capped = true): Mesh {
     if (ring.length > 2 && key(at) === key(ring[0]!)) rings.push(ring);
   }
   const flat = rings.map((r) => r.map((p): V2 => [dot3(p, u), dot3(p, v)]));
-  lid(pen, flat, (p) => [u[0] * p[0] + v[0] * p[1] + a * d, u[1] * p[0] + v[1] * p[1] + b * d, u[2] * p[0] + v[2] * p[1] + c * d], n, ink);
+  lid(pen, flat, (p) => [u[0] * p[0] + v[0] * p[1] + a * d, u[1] * p[0] + v[1] * p[1] + b * d, u[2] * p[0] + v[2] * p[1] + c * d], n, coat ?? ink);
   return pen.mesh;
 }
 
