@@ -77,6 +77,15 @@ test.each(sides)("1対1で%s の画面が6秒固まっても、相手の入力�
   expect(dropped(awake, seatOf(awake))).toBeLessThan(10);
 });
 
+test.each(sides)("%s だけが切り上げを選んだ試合は、もう片方の回線が3秒途切れても終わらない", (_, i) => {
+  const v = voyage(161 + i, wifi, 2);
+  const [bored, eager] = [v.crew[i]!, v.crew[1 - i]!];
+  v.underway(4000, () => bored.wish({ do: "drop", bout: bored.room.table!.bout!.id, on: true }));
+  v.underway(8000, () => v.sea.isolate(eager.id, v.sea.now + 3000));
+  finish(v);
+  alike(v.crew);
+});
+
 test("2人と2人に分かれた回線がつながり直すと、1つの試合に戻る", () => {
   const v = voyage(51, wifi, 4);
   v.underway(15000, () => {

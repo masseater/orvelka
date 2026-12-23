@@ -44,9 +44,9 @@ function cut(n, seconds, from = [1, 2, 3, 4]) {
 
 const sunder = (n) => strait.stdin.write(`sunder ${n}\n`);
 
-async function fleetOf(opened, rush) {
+async function fleetOf(opened) {
   const harbor = new Harbor();
-  if (!strait) return { opened, harbor, rush };
+  if (!strait) return { opened, harbor, rush: 2 };
   const { urls } = await harbor.moor(8);
   return { opened, harbor, rush: 1, route: ["**/src/net/relays.ts*", (r) => r.fulfill({ contentType: "text/javascript", body: `export const RELAYS = ${JSON.stringify(urls)};` })] };
 }
@@ -298,7 +298,7 @@ async function same(ships) {
 
 const scenes = {
   async room(opened) {
-    const fleet = await fleetOf(opened, 4);
+    const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ", { page: { context: { permissions: ["clipboard-read", "clipboard-write"] } } });
     await a.choose("招待リンクをコピー");
     const link = await a.page.evaluate(() => navigator.clipboard.readText());
@@ -337,7 +337,7 @@ const scenes = {
     return `${first} / ひとりで ${await same([a])}`;
   },
   async cut(opened) {
-    const fleet = await fleetOf(opened, 2);
+    const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ");
     const [b, c] = await Promise.all([join(fleet, "カワセミ", a.hash), join(fleet, "ツバメ", a.hash)]);
     await crewed(a, 3);
@@ -357,7 +357,7 @@ const scenes = {
     return same([a, b, c]);
   },
   async host(opened) {
-    const fleet = await fleetOf(opened, 2);
+    const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ");
     const [b, c] = await Promise.all([join(fleet, "カワセミ", a.hash), join(fleet, "ツバメ", a.hash)]);
     await crewed(a, 3);
@@ -376,7 +376,7 @@ const scenes = {
     return `${first} / 引き継いだ部屋で ${await same([b, c, d])}`;
   },
   async watch(opened) {
-    const fleet = await fleetOf(opened, 4);
+    const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ");
     const b = await join(fleet, "カワセミ", a.hash);
     await crewed(a, 2);
@@ -402,7 +402,7 @@ const scenes = {
     return same([a, b, c]);
   },
   async couch(opened) {
-    const fleet = await fleetOf(opened, 4);
+    const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ", { save: { online: { name: "ミナミ", hands: 2 }, last: { me: -1, mate: -1, devA: 1, devB: 2 } } });
     const b = await join(fleet, "カワセミ", a.hash);
     await crewed(a, 2);
@@ -419,7 +419,7 @@ const scenes = {
     return `${end}、ランダムの機体は ${was} の次に ${is}`;
   },
   async away(opened) {
-    const fleet = await fleetOf(opened, 4);
+    const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ");
     const b = await join(fleet, "カワセミ", a.hash);
     await crewed(a, 2);
@@ -453,7 +453,7 @@ const scenes = {
     return `${end}（片方はメニューを開いたまま）`;
   },
   async idle(opened) {
-    const fleet = await fleetOf(opened, 4);
+    const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ");
     const b = await join(fleet, "カワセミ", a.hash);
     await crewed(a, 2);
@@ -472,7 +472,7 @@ const scenes = {
     return `${end}、次の試合は${Math.round((Date.now() - from) / 1000)}秒で始まる ${await same([a])}`;
   },
   async storm(opened) {
-    const fleet = await fleetOf(opened, 1);
+    const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ");
     const [b, c] = await Promise.all([join(fleet, "カワセミ", a.hash), join(fleet, "ツバメ", a.hash)]);
     await crewed(a, 3);
@@ -566,8 +566,13 @@ const scenes = {
       }
       const from = Date.now();
       if (!BARE) await berth(t, codeOf(CROSSING), name === names[0]);
-      await t.stage("in");
-      await crewed(t, names.length);
+      await t.until(([n, most]) => {
+        const { room, trouble } = window.orvelka.shell.party;
+        window.barred = ["own", "far"].includes(trouble) ? window.barred || performance.now() : Number.NaN;
+        return (room?.me && room.table.members.length === n) || performance.now() - window.barred > most;
+      }, [names.length, LIMIT]);
+      const { trouble } = await t.see();
+      must(!trouble, `回線が直接の通信を通さない組だった（原因は${trouble === "own" ? "自分" : "相手"}の側）`);
       console.log(name, `${Math.round((Date.now() - from) / 1000)}秒で相手とつながった`, JSON.stringify(await t.page.evaluate(() => window.orvelka.shell.party.span.relays)), ...(await t.lines()));
       await t.page.waitForTimeout(3000);
       return t;
@@ -644,7 +649,7 @@ const scenes = {
     return said;
   },
   async barred(opened) {
-    const fleet = await fleetOf(opened, 4);
+    const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ");
     const b = await sail(fleet, "カワセミ", { hash: a.hash, page: { route: ["**/src/app/rev.ts*", (r) => r.fulfill({ contentType: "text/javascript", body: "export const REV = 1, ROOM_REV = 1;" })] } });
     await b.press("Enter");

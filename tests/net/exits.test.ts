@@ -7,11 +7,12 @@ const seen = (base: string, at: string): string => `${base} 1 udp 1677729535 ${a
 
 const plain = sdp(host("1"), seen("2", "198.51.100.7 52000"));
 const picky = sdp(host("1"), seen("2", "198.51.100.7 27972"), seen("2", "198.51.100.7 19383"));
+const pickyFirefox = sdp("0 1 UDP 2122252543 5a1c.local 57123 typ host", "2 1 TCP 2105524479 5a1c.local 9 typ host tcptype active", "1 1 UDP 1686052863 198.51.100.7 39003 typ srflx raddr 0.0.0.0 rport 0", "1 1 UDP 1686050303 198.51.100.7 39004 typ srflx raddr 0.0.0.0 rport 0");
 const silent = sdp(host("1"));
 
 describe("直接つながらない原因の見立て", () => {
   it("相手ごとに出口の番号が変わる回線と、外から見た住所が分からない回線を、原因として名指しする", () => {
-    expect([blame(picky, plain), blame(plain, picky), blame(silent, plain), blame(plain, silent)]).toEqual(["own", "far", "own", "far"]);
+    for (const bad of [picky, pickyFirefox, silent]) expect([blame(bad, plain), blame(plain, bad)]).toEqual(["own", "far"]);
   });
 
   it("両方に当てはまるときは、自分の側を先に伝える", () => {

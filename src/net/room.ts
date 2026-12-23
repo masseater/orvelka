@@ -468,7 +468,7 @@ export class Room {
   private conclude(now: number): void {
     const t = this.table!;
     if (!t.bout) return;
-    if (t.dropped.length && !this.awaited(t.dropped)) {
+    if (t.dropped.length && t.bout.seats.every((n) => n === null || t.dropped.includes(n) || this.gone(n))) {
       closeBout(t, null, this.options.random);
       return this.publish();
     }
