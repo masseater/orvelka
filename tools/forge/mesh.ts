@@ -638,6 +638,7 @@ export interface Weave {
   ink?: (u: number, v: number) => number;
   worn?: (u: number, v: number) => number;
   back?: number;
+  twin?: boolean;
   lip?: number;
   edge?: number;
   blind?: readonly [from: number, to: number];
@@ -731,7 +732,7 @@ export function draped(at: Lay, o: Weave, d: Detail): Mesh {
     const u = (U[i]! + U[i + 1]!) / 2, v = (V[j]! + V[j + 1]!) / 2;
     const n = [facing(i, j, true, true), facing(i + 1, j, false, true), facing(i + 1, j + 1, false, false), facing(i, j + 1, true, false)] as const;
     cell([p[j]![i]!, p[j]![i + 1]!, p[j + 1]![i + 1]!, p[j + 1]![i]!], n, Math.round((o.worn?.(u, v) ?? 0) * 255), o.ink?.(u, v) ?? -1);
-    if (t && !(o.blind && v > o.blind[0] && v < o.blind[1])) cell([back[j]![i]!, back[j]![i + 1]!, back[j + 1]![i + 1]!, back[j + 1]![i]!], [minus(n[0]), minus(n[1]), minus(n[2]), minus(n[3])], 0, o.back ?? -1);
+    if (t && !(o.blind && v > o.blind[0] && v < o.blind[1])) cell([back[j]![i]!, back[j]![i + 1]!, back[j + 1]![i + 1]!, back[j + 1]![i]!], [minus(n[0]), minus(n[1]), minus(n[2]), minus(n[3])], 0, (o.twin ? o.ink?.(u, v) : o.back) ?? -1);
   }
   if (!t) return pen.mesh;
   const k = o.lip ?? t * 0.5, mat = o.edge ?? -1;

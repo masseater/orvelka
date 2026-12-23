@@ -207,6 +207,8 @@ export const RULES: readonly Rule[] = [
   { move: "piper", by: "slide", with: ["piper"], from: ["pauldronL", "chest"], limit: 0.8 },
   { move: "tailA", by: "turn", with: ["tailA", "tailB"], from: ["head", "chest"], limit: 0.5 },
   { move: "tailB", by: "turn", with: ["tailB"], from: ["chest"], limit: 0.9 },
+  { move: "hoistA", by: "turn", with: ["hoistA", "hoistB", "hoistC"], from: ["chest", "pauldronL", "shoulderL", "elbowL", "skirtSL"], limit: 0.8 },
+  { move: "hoistB", by: "turn", with: ["hoistB", "hoistC"], from: ["elbowL", "skirtSL", "hipL", "kneeL"], limit: 0.9 },
   { move: "skirtB", by: "turn", with: ["skirtB"], from: ["hipL", "hipR", "kneeL", "kneeR", "chest"], limit: 0.8 },
 ];
 
@@ -289,7 +291,7 @@ export class Clearance {
         const b = shells.get(o);
         if (!a || !b) continue;
         const pair = { mover: bones[m]!, wall: bones[o]!, a, b, slack: 0 };
-        pair.slack = o === "pelvis" || /^(pack|sail|lens|fan|rack|shell|bugle|piper|tail|skirtB)/.test(m) ? this.probe(pair) * 0.85 : 0;
+        pair.slack = o === "pelvis" || /^(pack|sail|lens|fan|rack|shell|bugle|piper|tail|hoist|skirtB)/.test(m) ? this.probe(pair) * 0.85 : 0;
         pairs.push(pair);
       }
       if (pairs.length) this.tasks.push({ fix: fixOf(bone), by: r.by, limit: r.limit, pairs });

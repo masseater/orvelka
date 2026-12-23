@@ -300,6 +300,29 @@ const KIND: Record<string, Kind> = {
       g.fill();
     },
   },
+  wig: {
+    size: () => [120, 120],
+    draw: (g, w, h, ink) => {
+      for (const s of [-1, 1]) {
+        g.save();
+        g.translate(w / 2, h * 0.62);
+        g.rotate(s * 0.66);
+        g.fillStyle = ink;
+        g.fillRect(-3, -66, 6, 104);
+        g.translate(s * 3, -64);
+        g.scale(s, 1);
+        g.fillStyle = INK.y!;
+        g.fillRect(0, 0, 38, 38);
+        g.fillStyle = INK.r!;
+        g.beginPath();
+        g.moveTo(38, 0);
+        g.lineTo(38, 38);
+        g.lineTo(0, 38);
+        g.fill();
+        g.restore();
+      }
+    },
+  },
   scrim: {
     size: (a) => ETCHINGS[a]!.size,
     draw: (g, _w, _h, ink, a) => ETCHINGS[a]!.draw(g, ink),

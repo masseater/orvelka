@@ -1,10 +1,8 @@
 import { fileOf } from "../files.ts";
 import type { MechModel } from "./build.ts";
 import { geometryOf, open, unpack } from "./pack.ts";
-import { semaphore } from "./semaphore.ts";
 
-const make: Record<string, () => MechModel> = { semaphore };
-const PACKED = ["halyard", "cutwater", "bollard", "kedge", "fresnel", "fid", "sextant", "harpoon", "fender", "foghorn", "limpet"];
+const PACKED = ["halyard", "cutwater", "bollard", "kedge", "fresnel", "fid", "sextant", "harpoon", "fender", "foghorn", "limpet", "semaphore"];
 
 export async function read(name: string): Promise<Uint8Array> {
   if (import.meta.env.SSR) {
@@ -33,11 +31,11 @@ export const load = (id: string, force = false): Promise<void> => (!force && !PA
 }));
 
 export const mechOf = (id: string): MechModel => {
-  const m = done[id] ?? make[id]?.();
+  const m = done[id];
   if (!m) throw new Error(`mech ${id} is not loaded`);
-  return (done[id] = m);
+  return m;
 };
-export const hasMech = (id: string): boolean => PACKED.includes(id) || id in make;
+export const hasMech = (id: string): boolean => PACKED.includes(id);
 
 export async function refine(id: string): Promise<void> {
   await load(id);

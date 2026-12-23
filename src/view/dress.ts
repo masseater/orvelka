@@ -9,6 +9,8 @@ const BOTH = ["L", "R"] as const;
 const DT = 1 / 60;
 const SNAP = 0.24;
 const Y = new Vector3(0, 1, 0);
+const LINES: readonly (readonly string[])[] = [["tailA", "tailB", "tailC"], ["hoistA", "hoistB", "hoistC"]];
+const HANG: Readonly<Record<string, readonly [number, number, number]>> = { tailC: [0, -3.4, -0.6], hoistC: [0, -1, 0] };
 const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
 interface Tail {
@@ -17,6 +19,10 @@ interface Tail {
   dir: Vector3;
   v: Vector3;
   q: Quaternion;
+}
+interface Line {
+  root: string;
+  tails: Tail[];
 }
 interface Flag {
   a: number;
@@ -35,16 +41,18 @@ export class Dress {
   private thudV = 0;
   private horn = 0;
   private reel = 0;
-  private readonly tails: Tail[] = [];
+  private readonly lines: Line[] = [];
   private readonly flags: Partial<Record<Side, Flag>> = {};
 
   constructor(readonly body: Body, seed: number) {
     this.t = seed * 1.7;
     const r = body.rest;
-    for (const [bone, next] of [["tailA", "tailB"], ["tailB", "tailC"], ["tailC", ""]] as const) {
-      if (!r[bone]) continue;
-      const rest = r[next]?.clone() ?? (bone === "tailC" ? new Vector3(0, -3.4, -0.6) : new Vector3(0, -1.7, -1.4));
-      this.tails.push({ bone, rest: rest.normalize(), dir: new Vector3(0, -1, 0), v: new Vector3(), q: new Quaternion() });
+    for (const names of LINES) {
+      const tails = names.filter((n) => r[n]).map((bone, i): Tail => {
+        const rest = r[names[i + 1] ?? ""]?.clone() ?? new Vector3(...(HANG[bone] ?? [0, -1.7, -1.4]));
+        return { bone, rest: rest.normalize(), dir: new Vector3(0, -1, 0), v: new Vector3(), q: new Quaternion() };
+      });
+      if (tails.length) this.lines.push({ root: body.rig.bones[names[0]!]!.parent!.name, tails });
     }
     for (const m of BOTH) if (r[`flag${m}`]) this.flags[m] = { a: 0, v: 0, tip: null };
   }
@@ -150,9 +158,9 @@ export class Dress {
 
   trail(at: Base, v: { x: number; y: number; z: number }): void {
     const turn = new Quaternion().setFromAxisAngle(Y, at.yaw);
-    if (this.tails.length) {
-      const parent = turn.clone().multiply(turnOf(this.body, "head"));
-      this.tails.forEach((s, i) => {
+    for (const { root, tails } of this.lines) {
+      const parent = turn.clone().multiply(turnOf(this.body, root));
+      tails.forEach((s, i) => {
         const rest = s.rest.clone().applyQuaternion(parent);
         const wave = Math.sin(this.t * 5.4 - i * 0.9) * (0.05 + 0.04 * i);
         const upturned = clamp(rest.y + 0.1, 0, 1);
