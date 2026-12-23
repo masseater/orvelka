@@ -6,7 +6,7 @@ function markOf(...dirs: string[]): number {
   const code = createHash("sha256");
   for (const dir of dirs) {
     const root = `${import.meta.dirname}/src/${dir}`;
-    for (const name of readdirSync(root, { encoding: "utf8", recursive: true }).filter((n) => n.endsWith(".ts")).sort()) code.update(name).update(readFileSync(`${root}/${name}`));
+    for (const name of readdirSync(root, { encoding: "utf8", recursive: true }).map((n) => n.replaceAll("\\", "/")).filter((n) => n.endsWith(".ts")).sort()) code.update(name).update(readFileSync(`${root}/${name}`));
   }
   return code.digest().readUInt32BE();
 }

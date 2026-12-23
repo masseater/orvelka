@@ -136,12 +136,12 @@ async function sail(fleet, name, { hash = "", save = {}, page: more = {} } = {})
     document.dispatchEvent(new Event("visibilitychange"));
   }, on);
   t.hide = async () => {
-    await t.stop();
     await cover(true);
+    await t.stop();
   };
   t.show = async () => {
-    await cover(false);
     await t.start();
+    await cover(false);
   };
   t.until = (f, arg) => t.page.waitForFunction(f, arg, { timeout: WAIT, polling: 50 });
   t.at = (page) => t.until((k) => window.orvelka.shell.menu.page === k && window.orvelka.sheet, page);
@@ -158,7 +158,7 @@ async function sail(fleet, name, { hash = "", save = {}, page: more = {} } = {})
     };
   });
   t.fail = async () => {
-    for (const x of opened) console.log(x.name, JSON.stringify(await x.see()));
+    for (const x of opened) console.log(x.name, JSON.stringify(await x.see()), "回線", JSON.stringify(await x.page.evaluate(() => window.wires)));
   };
   t.hears = (text, times = 1) => t.until(([v, n]) => window.told.filter((x) => x === v).length >= n, [text, times]);
   t.bot = (on = true) => t.page.evaluate((v) => (window.bot = v), on);
@@ -584,10 +584,11 @@ const scenes = {
           window.since = performance.now();
         });
         await berth(t, codeOf(`${CROSSING} ${k}`), first);
+        const blamed = t.page.waitForFunction(() => ["own", "far"].includes(window.orvelka.shell.party?.trouble), null, { timeout: both + LIMIT - Date.now(), polling: 50 }).then(() => ((Date.now() - both) / 1000).toFixed(1), () => null);
         const met = await t.page.waitForFunction((n) => window.orvelka.shell.party?.room?.table?.members.length === n && window.orvelka.shell.party.room.me, names.length, { timeout: both + LIMIT - Date.now(), polling: 50 }).then(() => true, () => false);
         const took = ((Date.now() - both) / 1000).toFixed(1);
         const { fatal, stage, trouble, relays, unmet, lead, warn } = await t.see();
-        console.log(t.name, `${late}秒ずらす`, met ? `${took}秒でつながった ${await t.lines()}` : `つながらない ${JSON.stringify({ fatal, stage, trouble, unmet, lead, warn })}`, `中継 ${relays?.open}/${relays?.all}`, [...t.lanes].map(([host, l]) => `${host} 送${l.sent} 受${l.got}${l.bad.size ? ` ${[...l.bad]}` : ""}`).join("、"));
+        console.log(t.name, `${late}秒ずらす`, met ? `${took}秒でつながった ${await t.lines()}` : `つながらない。原因が出たのは${await blamed}秒 ${JSON.stringify({ fatal, stage, trouble, unmet, lead, warn })}`, `中継 ${relays?.open}/${relays?.all}`, [...t.lanes].map(([host, l]) => `${host} 送${l.sent} 受${l.got}${l.bad.size ? ` ${[...l.bad]}` : ""}`).join("、"));
         console.log(t.name, "回線", JSON.stringify(await t.page.evaluate(() => window.wires)));
         tally[met ? "つながった" : ["own", "far"].includes(trouble) ? "回線が通さない" : "わからない"]++;
       }));
