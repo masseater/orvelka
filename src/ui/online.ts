@@ -1,5 +1,6 @@
 import type { Panel } from "../app/menu.ts";
 import "./online.css";
+import { SIDE } from "./palette.ts";
 import { esc } from "./panels.ts";
 
 export interface Berth {
@@ -73,6 +74,7 @@ export class Signals {
 
   constructor(after: Element) {
     this.el.className = "signals";
+    ["--own", "--foe"].forEach((name, i) => this.el.style.setProperty(name, SIDE[i]!));
     this.el.setAttribute("aria-live", "polite");
     after.after(this.el);
   }

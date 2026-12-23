@@ -38,8 +38,8 @@ function hull(n) {
   return hulls.get(at);
 }
 
-function cut(n, seconds) {
-  for (const m of [1, 2, 3, 4]) if (m !== n) strait.stdin.write(`cut ${n} ${m} ${seconds * 1000}\n`);
+function cut(n, seconds, from = [1, 2, 3, 4]) {
+  for (const m of from) if (m !== n) strait.stdin.write(`cut ${n} ${m} ${seconds * 1000}\n`);
 }
 
 const must = (ok, why) => {
@@ -52,22 +52,29 @@ const haste = (rush) => `(() => {
   performance.now = () => from + (real() - from) * ${rush};
 })()`;
 
-const tap = () => {
+const tap = (dry) => {
   const Real = window.RTCPeerConnection;
   const brief = (line) => (([base, , , , , port, , type]) => `${type}:${port} ${base.slice(-4)}`)(line.split(" "));
+  const at = () => Math.round(performance.now() - window.since);
   window.wires = [];
+  window.since = 0;
   window.RTCPeerConnection = class extends Real {
     constructor(...args) {
       super(...args);
-      this.log = { ice: [], out: [], in: [] };
+      this.log = { made: at(), told: Number.NaN, ice: [], out: [], in: [] };
       window.wires.push(this.log);
-      this.addEventListener("iceconnectionstatechange", () => this.log.ice.push(this.iceConnectionState));
-      this.addEventListener("icecandidate", ({ candidate: c }) => c?.candidate && this.log.out.push(brief(c.candidate)));
+      this.addEventListener("iceconnectionstatechange", () => this.log.ice.push(`${this.iceConnectionState} ${at()}`));
+      this.addEventListener("icecandidate", ({ candidate: c }) => {
+        if (!c?.candidate) return;
+        this.log.out.push(brief(c.candidate));
+        if (dry) setTimeout(() => this.dispatchEvent(new RTCPeerConnectionIceEvent("icecandidate")), 100);
+      });
     }
 
-    addIceCandidate(c) {
-      if (c?.candidate) this.log.in.push(brief(c.candidate));
-      return super.addIceCandidate(c);
+    setRemoteDescription(d) {
+      this.log.told = at();
+      this.log.in = d.sdp.split("\r\n").filter((l) => l.startsWith("a=candidate:")).map(brief);
+      return super.setRemoteDescription(d);
     }
   };
 };
@@ -102,7 +109,7 @@ async function sail(fleet, name, { hash = "", save = {}, page: more = {} } = {})
   const { opened, harbor } = fleet;
   const rush = strait ? 1 : fleet.rush;
   fleet.berths = (fleet.berths ?? 0) + 1;
-  const init = [haste(rush), `localStorage.getItem("${SAVE}") ?? localStorage.setItem("${SAVE}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`, ...(CROSSING ? [`(${tap})()`] : [])];
+  const init = [haste(rush), `localStorage.getItem("${SAVE}") ?? localStorage.setItem("${SAVE}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`, `(${tap})(${!CROSSING})`];
   const t = await open(await hull(fleet.berths), { url: server.url, query: `?manual&short&seed=11${hash}`, init, harbor, ...more });
   opened.push(t);
   if (CROSSING) t.page.on("pageerror", (e) => console.log(name, new Date().toISOString(), String(e)));
@@ -246,6 +253,8 @@ const scenes = {
     for (const t of [a, b]) {
       const { crew } = await t.see();
       must(crew.includes("ミナミ") && crew.includes("カワセミ"), `名前が無い ${crew}`);
+      const wires = await t.page.evaluate(() => window.wires);
+      must(wires.every((w) => w.in.length), `相手の経路が届いていない ${JSON.stringify(wires)}`);
     }
     await b.pick("機体");
     await b.press("ArrowRight");
@@ -441,6 +450,28 @@ const scenes = {
     }
     return same([a, b, c]);
   },
+  async bridge(opened) {
+    const fleet = { opened, harbor: new Harbor() };
+    const a = await found(fleet, "ミナミ");
+    const b = await sail(fleet, "カワセミ", { hash: a.hash });
+    cut(1, 3600, [2]);
+    await b.press("Enter");
+    await b.at("online");
+    await b.press("Enter");
+    for (const t of [a, b]) await t.until(() => window.orvelka.shell.party.trouble === "own" && document.querySelector(".warn").textContent.includes("3人目が部屋に入る"));
+    const c = await join(fleet, "ツバメ", a.hash);
+    await b.stage("in");
+    for (const t of [a, b, c]) await crewed(t, 3);
+    for (const t of [a, b]) await t.until(() => !document.querySelector(".warn") && document.querySelector(".ties").textContent.includes("人づて"));
+    await sortie([a, b, c]);
+    for (const t of [a, b, c]) {
+      await t.gauge();
+      await t.bot();
+    }
+    const end = await same([a, b, c]);
+    for (const t of [a, b, c]) console.log(t.name, JSON.stringify(await t.tally()));
+    return end;
+  },
   async crossing(opened) {
     const names = FLEET.split(",");
     const fleet = { opened, rush: 1 };
@@ -506,7 +537,10 @@ const scenes = {
         const first = t.name === names[0];
         await rest(first ? at : both);
         t.lanes.clear();
-        await t.page.evaluate(() => (window.wires.length = 0));
+        await t.page.evaluate(() => {
+          window.wires.length = 0;
+          window.since = performance.now();
+        });
         await berth(t, codeOf(`${CROSSING} ${k}`), first);
         const met = await t.page.waitForFunction((n) => window.orvelka.shell.party?.room?.table?.members.length === n && window.orvelka.shell.party.room.me, names.length, { timeout: both + LIMIT - Date.now(), polling: 50 }).then(() => true, () => false);
         const took = ((Date.now() - both) / 1000).toFixed(1);
@@ -554,7 +588,10 @@ if (!CROSSING) {
   delete scenes.crossing;
   delete scenes.meet;
 }
-if (!strait) delete scenes.sever;
+if (!strait) {
+  delete scenes.sever;
+  delete scenes.bridge;
+}
 const ok = await runAll(scenes, only, Number(process.env.WIDTH ?? 1), () => undefined);
 for (const b of hulls.values()) await (await b).close();
 strait?.stdin.end();

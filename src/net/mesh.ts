@@ -11,7 +11,8 @@ const SEAT = "orvelka.seat.v1";
 const FAST: RTCDataChannelInit = { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 };
 const FULL = 16384;
 const LETGO = 1500;
-const SETTLED = 4000;
+const GATHER = 3000;
+const GIVEN_UP = 25000;
 
 export interface Ticket {
   code: string;
@@ -81,28 +82,33 @@ async function identify(t: Trystero, code: string, founder: boolean): Promise<[U
 
 class Lookout {
   sighted = Number.NEGATIVE_INFINITY;
-  blame: Side | null = null;
+  readonly unmet = new Set<RTCPeerConnection>();
+
+  blame(): Side | null {
+    const sides = [...this.unmet].map(({ localDescription: own, remoteDescription: far }) => own && far && blame(own.sdp, far.sdp));
+    return sides.includes("own") ? "own" : sides.includes("far") ? "far" : null;
+  }
 }
 
 const watched = (lookout: Lookout): typeof RTCPeerConnection => class extends RTCPeerConnection {
-  private told = Number.POSITIVE_INFINITY;
-  private met = false;
-
   constructor(config?: RTCConfiguration) {
     super(config);
+    setTimeout(() => this.dispatchEvent(new RTCPeerConnectionIceEvent("icecandidate")), GATHER);
     this.addEventListener("connectionstatechange", () => {
-      this.met ||= this.connectionState === "connected";
+      if (this.connectionState === "connected") lookout.unmet.delete(this);
+      if (this.connectionState === "failed" && !lookout.unmet.has(this)) this.close();
     });
   }
 
   override setRemoteDescription(d: RTCSessionDescriptionInit): Promise<void> {
-    this.told = lookout.sighted = performance.now();
+    lookout.sighted = performance.now();
+    lookout.unmet.add(this);
+    setTimeout(() => lookout.unmet.has(this) && this.close(), GIVEN_UP);
     return super.setRemoteDescription(d);
   }
 
   override close(): void {
-    const { localDescription: own, remoteDescription: far } = this;
-    if (own && far && !this.met && performance.now() - this.told > SETTLED) lookout.blame = blame(own.sdp, far.sdp);
+    lookout.unmet.delete(this);
     super.close();
   }
 };
@@ -110,6 +116,7 @@ const watched = (lookout: Lookout): typeof RTCPeerConnection => class extends RT
 export class Mesh implements Span {
   readonly me: string;
   readonly unreached = new Map<string, number>();
+  blame: Side | null = null;
   private readonly lookout: Lookout;
   private readonly trystero: Trystero;
   private readonly harbor: Harbor;
@@ -131,16 +138,12 @@ export class Mesh implements Span {
     const [trystero, { room, secret }] = await Promise.all([import("@trystero-p2p/nostr"), keysOf(code)]);
     const [identity, free] = await identify(trystero, code, founder);
     const lookout = new Lookout();
-    const harbor = trystero.joinRoom({ appId: APP, password: secret, identity, rtcPolyfill: watched(lookout), relayConfig: { urls: RELAYS, warnOnRelayFailure: false } }, room);
+    const harbor = trystero.joinRoom({ appId: APP, password: secret, identity, rtcPolyfill: watched(lookout), trickleIce: false, relayConfig: { urls: RELAYS, warnOnRelayFailure: false } }, room);
     return new Mesh(trystero, harbor, lookout, identity.userId, free);
   }
 
   get sighted(): number {
     return this.lookout.sighted;
-  }
-
-  get blame(): Side | null {
-    return this.lookout.blame;
   }
 
   get relays(): { open: number; all: number } {
@@ -151,7 +154,9 @@ export class Mesh implements Span {
   listen(ears: Ears): void {
     this.ears = ears;
     this.harbor.onError((e) => {
-      if (e.code === "peer-connect-failed") this.unreached.set(e.peerId, performance.now());
+      if (e.code !== "peer-connect-failed") return;
+      this.unreached.set(e.peerId, performance.now());
+      this.blame = this.lookout.blame();
     });
     this.notes.onMessage((text, { userId, peerId }) => {
       if (typeof text === "string" && this.piers.get(userId)?.peer === peerId) ears.sure(userId, text);
