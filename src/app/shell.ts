@@ -58,6 +58,7 @@ export class Shell implements App {
     this.form = formOf({ ...this.save.last, ...Object.fromEntries([...q].map(([k, v]) => [k, Number(v)])) });
     this.devices = new Devices(this.save.bindings);
     this.devices.touch = () => this.sound.start();
+    this.devices.paste = (text) => this.menu.paste(text);
     this.menu = new Menu((k) => this.blip(k));
     const page = document.createElement("div");
     this.veil.className = "load";
@@ -79,16 +80,16 @@ export class Shell implements App {
       if (!document.hidden) return;
       this.probe?.skip();
       this.flush();
-      if (this.playing) this.halt();
+      if (this.playing && !this.match?.cfg.live) this.halt();
     });
-    addEventListener("blur", () => this.playing && this.halt("別の窓に移ったので止めた"));
+    addEventListener("blur", () => this.playing && !this.match?.cfg.live && this.halt("別の窓に移ったので止めた"));
     addEventListener("pagehide", () => this.flush());
     addEventListener("beforeunload", (e) => {
       const m = this.match;
       if (m && !m.ended && (m.cfg.mode === "battle" || m.cfg.mode === "course") && !this.stay) e.preventDefault();
     });
     document.addEventListener("fullscreenchange", () => {
-      if (!this.desk.full && this.playing) this.halt("全画面を抜けたので止めた");
+      if (!this.desk.full && this.playing && !this.match?.cfg.live) this.halt("全画面を抜けたので止めた");
     });
     addEventListener("pointerdown", () => this.devices.refuse("cancel"));
     addEventListener("popstate", () => {
@@ -297,8 +298,8 @@ export class Shell implements App {
   halt(why = ""): void {
     const m = this.match;
     if (!m || m.ended || this.menu.spec || this.loading || this.probe) return;
-    m.paused = true;
-    this.sound.quiet();
+    m.paused = !m.cfg.live;
+    if (m.paused) this.sound.quiet();
     this.devices.hush();
     if (m.cfg.clip) return this.recall();
     this.menu.put([pause(this, m, why)]);
@@ -326,6 +327,7 @@ export class Shell implements App {
     }
     this.keep();
     this.sound.quiet();
+    this.devices.refuse("cancel");
     this.menu.put([page]);
     this.menu.mute(this.now + GUARD);
     this.devices.hush();
@@ -339,6 +341,8 @@ export class Shell implements App {
     if (sound.state !== "suspended") this.hush = now;
     this.silent = now - this.hush > 1200;
     if (devices.cues.length) this.sheet.byKeys();
+    devices.away = !!menu.spec;
+    devices.sink = menu.typing ? (letter) => menu.type(letter) : null;
     if (this.loading) return devices.settle();
     if (this.probe) this.measuring(this.probe, now);
     else if (menu.spec) this.browse(now, mute);
@@ -353,7 +357,11 @@ export class Shell implements App {
     else if (devices.struck) this.start();
     devices.settle();
     if (this.loading) return;
-    if (this.match) this.match.idle(now, mute);
+    const m = this.match;
+    if (m?.cfg.live && !m.ended) {
+      m.frame(now, mute);
+      if (m.ended) this.finish(m);
+    } else if (m) m.idle(now, mute);
     else if (!mute) this.room?.frame(now, this.save.settings.scale);
   }
 
@@ -376,7 +384,7 @@ export class Shell implements App {
   private fight(m: Match, now: number, mute: boolean): void {
     const { devices } = this;
     const lost = devices.lost.find((id) => m.cfg.humans.some((h) => h.devices.includes(id) && (h.devices.length === 1 || devices.lastKind === "pad")));
-    if (lost) return this.halt(`${DEVICE_NAME[lost]}の接続が切れたので止めた`);
+    if (lost) return this.halt(`${DEVICE_NAME[lost]}の接続が切れた${m.cfg.live ? "" : "ので止めた"}`);
     if (devices.hit("pause")) return this.halt();
     if (m.cfg.mode === "replay") this.watching(m);
     else if (m.cfg.mode === "training") this.training(m);

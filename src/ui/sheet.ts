@@ -19,8 +19,12 @@ function fit(el: HTMLElement, box: HTMLElement, least: number): void {
   }
 }
 
-function valueHtml(r: Row): string {
+function valueHtml(r: Row, caret: number): string {
   const v = r.value?.() ?? "";
+  if (r.entry) {
+    const text = r.entry.at();
+    return `<span class="code">${Array.from({ length: r.entry.size }, (_, i) => `<i${i === caret ? ' class="on"' : ""}>${esc(text[i] ?? "")}</i>`).join("")}</span>`;
+  }
   if (r.gauge) return `<span class="value"><em>${esc(v)}</em><s class="gauge" style="--v:${(r.gauge.at() * 100).toFixed(0)}%"></s></span>`;
   if (turns(r)) return `<span class="value"><i class="less"></i><em>${esc(v)}</em><i class="more"></i></span>`;
   if (r.value) return `<span class="value">${esc(v)}</span>`;
@@ -134,7 +138,7 @@ export class Sheet {
     const panel = s ? (menu.row?.panel ?? s.panel)?.() ?? null : null;
     const beside = !!s && s.kind !== "wide" && s.kind !== "title" && !!(s.panel || s.rows.some((r) => r.panel));
     const side = panel?.kind.split(" ")[0] ?? "spec";
-    this.root.className = !s ? "none" : `${s.kind ?? "page-home"}${beside ? ` beside ${side}-side` : ""}${menu.cell ? " browsing" : ""}${menu.armed ? " armed" : ""}`;
+    this.root.className = !s ? "none" : `${s.kind ?? "page-home"}${beside ? ` beside ${side}-side` : ""}${menu.cell || menu.typing ? " browsing" : ""}${menu.armed ? " armed" : ""}`;
     if (!s) return this.clear();
     if (fresh) {
       this.el.className = `sheet${s.fine ? " fine" : ""}`;
@@ -191,7 +195,7 @@ export class Sheet {
       const li = this.items[i]!;
       li.className = `${r.go ? "go" : ""}${r.sure && this.menu.armed && i === this.menu.at ? " sure" : ""}`;
       li.toggleAttribute("aria-disabled", !!r.off);
-      const label = r.sure && this.menu.armed && i === this.menu.at ? `<b>もう一度押すと実行する</b><small>${esc(r.label)}</small>` : `<b>${esc(r.label)}</b>${valueHtml(r)}`;
+      const label = r.sure && this.menu.armed && i === this.menu.at ? `<b>もう一度押すと実行する</b><small>${esc(r.label)}</small>` : `<b>${esc(r.label)}</b>${valueHtml(r, i === this.menu.at && this.menu.typing ? this.menu.typing.caret : -1)}`;
       put(li, label);
     });
     return grown;

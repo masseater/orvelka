@@ -66,10 +66,11 @@ export interface KeyPress {
   altKey: boolean;
   shiftKey: boolean;
   timeStamp: number;
+  clipboardData?: { getData(kind: string): string } | null;
   preventDefault(): void;
 }
 export interface Port {
-  listen(type: "keydown" | "keyup" | "blur" | "pointerdown", f: (e: KeyPress) => void): void;
+  listen(type: "keydown" | "keyup" | "blur" | "pointerdown" | "paste", f: (e: KeyPress) => void): void;
   pads(): readonly (PadLike | null)[];
 }
 
@@ -101,6 +102,7 @@ interface Held {
   way: Way | null;
 }
 
+const letterOf = ({ key, code }: KeyPress): string | undefined => (key.length === 1 || key === "Backspace" || key === "Delete" ? key : /^(?:Key|Digit|Numpad)([A-Z\d])$/.exec(code)?.[1]);
 export const barred = (code: string): boolean => /^(Control|Meta|F\d|OS|Fn|ContextMenu|PrintScreen)/.test(code) || code === "";
 
 function codesOf(p: PadLike): Set<string> {
@@ -167,6 +169,9 @@ export class Devices {
   cues: readonly Cue[] = [];
   lost: readonly DeviceId[] = [];
   touch: () => void = () => undefined;
+  sink: ((letter: string) => void) | null = null;
+  paste: (text: string) => void = () => undefined;
+  away = false;
 
   constructor(bindings: Bindings, private port: Port = browser) {
     this.bindings = bindings;
@@ -181,6 +186,7 @@ export class Devices {
       this.forget();
       this.refuse("cancel");
     });
+    port.listen("paste", (e) => this.paste(e.clipboardData?.getData("text") ?? ""));
     port.listen("pointerdown", () => {
       this.poked = true;
       this.touch();
@@ -205,6 +211,13 @@ export class Devices {
       return;
     }
     e.preventDefault();
+    const letter = this.sink && letterOf(e);
+    if (letter || (this.sink && e.code === "Tab")) {
+      this.touch();
+      this.lastKind = "keys";
+      if (letter) this.sink!(letter);
+      return;
+    }
     if (e.repeat) return;
     this.touch();
     if (!e.shiftKey) learnKey(e.code, e.key ?? "");
@@ -383,6 +396,7 @@ export class Devices {
   }
 
   read(ids: readonly DeviceId[]): number {
+    if (this.away) return NEUTRAL;
     const shadow = ids.includes("keysA") && ids.includes("keysB") ? new Set(ACTIONS.map((a) => this.bindings.keysA[a])) : null;
     let btn = 0;
     let x = 0;

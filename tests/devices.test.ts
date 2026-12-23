@@ -152,6 +152,39 @@ describe("メニューでのキーの意味", () => {
   });
 });
 
+describe("文字を打つ", () => {
+  it("文字は欄へ、矢印と Enter と Esc はメニューへ渡す。IME が動いていてもキーの位置から読む", () => {
+    let text = "";
+    d.sink = (c) => (text += c === "Backspace" ? "<" : c);
+    expect(tap("KeyW", { key: "w" })).toEqual([]);
+    expect(tap("KeyJ", { key: "Process" })).toEqual([]);
+    expect(tap("Digit7", { key: "Unidentified" })).toEqual([]);
+    expect(tap("Backspace", { key: "Backspace" })).toEqual([]);
+    expect(tap("Tab", { key: "Tab" })).toEqual([]);
+    expect(text).toBe("wJ7<");
+    expect(tap("ArrowUp", { key: "ArrowUp" })).toEqual(["up"]);
+    expect(tap("Enter", { key: "Enter" })).toEqual(["ok"]);
+    expect(tap("Escape", { key: "Escape" })).toEqual(["back"]);
+    d.sink = null;
+    expect(tap("KeyW", { key: "w" })).toEqual(["up"]);
+  });
+
+  it("貼った文字は、欄を開いていなくても届く", () => {
+    let text = "";
+    d.paste = (v) => (text = v);
+    desk.send("paste", "", { clipboardData: { getData: () => "AB12" } });
+    expect(text).toBe("AB12");
+  });
+
+  it("メニューを開いている間は、試合へ何も入らない", () => {
+    desk.send("keydown", "KeyW");
+    frame();
+    expect(word().y).toBe(1);
+    d.away = true;
+    expect(word().y).toBe(0);
+  });
+});
+
 describe("パッド", () => {
   it("下のボタンで決定、右のボタンで戻る。任天堂のパッドは A で決定、B で戻る", () => {
     desk.plug(0);

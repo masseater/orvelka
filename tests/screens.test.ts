@@ -155,7 +155,7 @@ function sound(s: Stage): void {
   if (!menu.row) bad("選んでいる行が無い");
   if (new Set(spec.rows.map((r) => r.id)).size !== spec.rows.length) bad("行の id が重なっている");
   if (spec.rows.some((r) => !r.label)) bad("名前の無い行がある");
-  if (!menu.hints().some((h) => h.on === "back")) bad("戻れない");
+  if (!menu.hints().some((h) => h.on === "back" || (h.on === "ok" && menu.armed))) bad("戻れない");
   const said = [spec.title, spec.lead, spec.top, spec.body, menu.word, ...spec.rows.flatMap((r) => [r.label, r.sub, r.lead, r.head, r.off, r.value?.()]), (menu.row!.panel ?? spec.panel)?.()?.html];
   for (const t of said) if (/undefined|NaN|\[object|Infinity/.test(t ?? "")) bad(t!);
 }
@@ -205,4 +205,41 @@ describe("全ての画面", () => {
     expect(s.visited.has("wipe")).toBe(true);
     expect(rows.size).toBeGreaterThan(120);
   }, 60000);
+});
+
+describe("止めない試合", () => {
+  const rig = () => {
+    const s = new Stage(shows, () => 0.5);
+    const did: string[] = [];
+    const cfg: MatchConfig = { ...outcomes[0]!.cfg, live: { state: () => "", sure: "相手の勝ちになる", leave: () => did.push("leave"), rows: () => [{ id: "rematch", label: "もう一度", act: () => did.push("rematch") }] } };
+    return { s, did, cfg };
+  };
+  const press = (s: Stage, ...list: Intent[]): void => list.forEach((go) => {
+    for (let i = 0; i < 3; i++) s.tick([]);
+    s.tick([{ go, again: false }]);
+  });
+
+  it("メニューにやり直しと編成が無く、抜けるには2回押す", () => {
+    const { s, did, cfg } = rig();
+    s.menu.put([pause(s, { cfg, training: null, speed: 1, resetTraining: () => undefined })]);
+    expect(s.menu.spec!.rows.map((r) => r.id)).toEqual(["resume", "guide", "settings", "quit"]);
+    press(s, "up", "ok");
+    expect(did).toEqual([]);
+    press(s, "ok");
+    expect(did).toEqual(["leave"]);
+    sound(s);
+  });
+
+  it("結果には部屋が渡した行と抜ける行が並び、戻るでは抜けない", () => {
+    const { s, did, cfg } = rig();
+    s.menu.put([result(s, { ...outcomes[0]!, cfg })]);
+    const ids = s.menu.spec!.rows.map((r) => r.id);
+    expect(ids[0]).toBe("rematch");
+    expect(ids.at(-1)).toBe("quit");
+    expect(ids).not.toContain("setup");
+    press(s, "back");
+    expect(s.menu.page).toBe("result");
+    press(s, "ok");
+    expect(did).toEqual(["rematch"]);
+  });
 });

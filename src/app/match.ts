@@ -11,11 +11,19 @@ import type { Action, DeviceId, Devices } from "./devices.ts";
 import { DRILLS, Drill } from "./drill.ts";
 import type { Kind } from "./form.ts";
 import { Ledger } from "./ledger.ts";
+import type { Row } from "./menu.ts";
 import { REV } from "./rev.ts";
 import { type SaveData, type SavedReplay, packWords, unpackWords } from "./save.ts";
 import { Training } from "./training.ts";
 
 export type Mode = "battle" | "course" | "training" | "replay" | "bench";
+
+export interface Live {
+  state: () => string;
+  sure: string;
+  leave: () => void;
+  rows: () => Row[];
+}
 
 export interface MatchConfig {
   setup: MatchSetup;
@@ -28,6 +36,7 @@ export interface MatchConfig {
   drill?: string;
   kind?: Kind;
   course?: { id: string; leg: number };
+  live?: Live;
 }
 
 export interface Result {

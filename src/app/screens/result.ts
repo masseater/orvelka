@@ -53,6 +53,7 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
     app.keep();
   }
   const rows = (): Row[] => {
+    if (cfg.live) return [...cfg.live.rows(), ...scenes, saved, { id: "quit", label: "対戦をやめる", act: cfg.live.leave }];
     if (course) {
       const leg = cfg.course!.leg;
       const go = (to: number) => (): void => app.play(sortie("course", app.form, { seed: app.seed(), course: { id: course.id, leg: to } }));
@@ -69,7 +70,7 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
   return {
     id: "result", make: () => ({
       title: word, kind: "result", fine: true, top: `<h1 class="draft verdict ${tone}">${word}</h1>`, body, rows: rows(), panel: why(views[0]!),
-      back: () => app.leave(watching ? "replays" : "setup"), backLabel: watching ? "一覧へ" : "編成へ",
+      ...(cfg.live ? { back: null, live: cfg.live.state } : { back: () => app.leave(watching ? "replays" : "setup"), backLabel: watching ? "一覧へ" : "編成へ" }),
     }),
   };
 }

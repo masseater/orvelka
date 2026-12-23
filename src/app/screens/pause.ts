@@ -19,6 +19,7 @@ export const SPEEDS: readonly number[] = [0.25, 0.5, 1, 2, 4];
 
 export function pause(app: App, m: Bout, why = ""): Page {
   const { cfg } = m;
+  const { live } = cfg;
   const humans = cfg.humans.map((h) => h.slot);
   const arms = (slot: number) => (): ReturnType<typeof armsPanel> => {
     const own = cfg.humans.find((h) => h.slot === slot)!.devices;
@@ -65,15 +66,15 @@ export function pause(app: App, m: Bout, why = ""): Page {
   const list = cfg.drill ? "drills" : watching ? "replays" : "home";
   return {
     id: "pause", make: () => ({
-      title: t ? "トレーニング" : "ポーズ", fine: true, lead: why, back: () => app.resume(), backLabel: "続ける", start: () => app.resume(), startLabel: "続ける", live: () => app.devices.last() ?? "",
+      title: t ? "トレーニング" : live ? "メニュー" : "ポーズ", fine: true, lead: why || (live ? "開いている間も試合は進む" : ""), back: () => app.resume(), backLabel: "続ける", start: () => app.resume(), startLabel: "続ける", live: () => `${app.devices.last()} ${live?.state()}`,
       ...(humans.length === 1 ? { panel: arms(humans[0]!) } : {}),
       rows: [
         { id: "resume", label: "続ける", act: () => app.resume() }, ...(t ? drill(t) : []), ...(watching ? [speed] : []),
         ...(humans.length > 1 ? humans.map((s, i): Row => ({ id: `arms${i}`, label: `${i + 1}P の武装`, value: () => MACHINES[cfg.setup.slots[s]!.machine]!.kana, panel: arms(s) })) : []),
         { id: "guide", label: "アソビカタ", ...(t ? { head: "ほか" } : {}), act: () => app.menu.open(guide(app)) }, { id: "settings", label: "セッテイ", act: () => app.menu.open(settings(app)) },
-        ...(t ? [] : [{ id: "again", label: watching ? "最初から見る" : "最初からやり直す", ...sure("今の試合を捨てて、同じ組で始めからやり直す"), act: () => app.again() }]),
-        ...(watching || cfg.drill ? [] : [{ id: "setup", label: "編成を変える", ...sure("今の試合を捨てて、編成に戻る"), act: () => app.leave("setup") }]),
-        { id: "quit", label: { drills: "ケイコの一覧へ", replays: "リプレイの一覧へ", home: "やめてメニューへ" }[list], ...sure("今の試合を捨てて、メニューに戻る"), act: () => app.leave(list, cfg.drill) },
+        ...(t || live ? [] : [{ id: "again", label: watching ? "最初から見る" : "最初からやり直す", ...sure("今の試合を捨てて、同じ組で始めからやり直す"), act: () => app.again() }]),
+        ...(watching || cfg.drill || live ? [] : [{ id: "setup", label: "編成を変える", ...sure("今の試合を捨てて、編成に戻る"), act: () => app.leave("setup") }]),
+        live ? { id: "quit", label: "対戦をやめる", sure: live.sure, act: live.leave } : { id: "quit", label: { drills: "ケイコの一覧へ", replays: "リプレイの一覧へ", home: "やめてメニューへ" }[list], ...sure("今の試合を捨てて、メニューに戻る"), act: () => app.leave(list, cfg.drill) },
       ],
     }),
   };

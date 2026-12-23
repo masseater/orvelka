@@ -150,6 +150,79 @@ describe("一覧から選ぶ", () => {
   });
 });
 
+describe("文字の欄", () => {
+  const room = (more: Partial<Row> = {}) => {
+    const t = set();
+    const code = { text: "", sent: 0 };
+    const entry = { at: () => code.text, set: (v: string) => (code.text = v), size: 4, letters: "23456789ABCDEFGHJKLMNPQRSTUVWXYZ" };
+    t.menu.open(make({ rows: [...plain(1), { id: "code", label: "コード", entry, act: () => code.sent++, ...more }] }));
+    return { ...t, code, type: (text: string) => [...text].forEach((c) => t.menu.type(c)) };
+  };
+
+  it("キーボードはそのまま打てる。小文字と全角は直し、使わない文字は受けない", () => {
+    const t = room();
+    t.type("ab");
+    expect(t.code.text).toBe("");
+    t.feed("down", "ok");
+    t.type("k3-0Ｍ ");
+    expect(t.code.text).toBe("K3M");
+    t.type("xy");
+    expect(t.code.text).toBe("K3MY");
+    t.menu.type("Backspace");
+    t.menu.type("Backspace");
+    expect(t.code.text).toBe("K3");
+    t.type("7");
+    expect(t.code.text).toBe("K37");
+  });
+
+  it("パッドは上下で文字、左右で桁を選ぶ。空けたまま先の桁へは進めない", () => {
+    const t = room();
+    t.feed("down", "ok", "right");
+    expect(t.menu.typing!.caret).toBe(0);
+    t.feed("up", "up", "right", "down", "right", "down", "left", "left", "down");
+    expect(t.code.text).toBe("2ZZ");
+    expect(t.menu.at).toBe(1);
+  });
+
+  it("決めると1回で実行し、戻ると打つ前の文字に戻る", () => {
+    const t = room();
+    t.feed("down", "ok");
+    t.type("ABCD");
+    t.feed("ok");
+    expect(t.code).toEqual({ text: "ABCD", sent: 1 });
+    t.feed("ok");
+    t.menu.type("Z");
+    t.feed("back");
+    expect(t.code).toEqual({ text: "ABCD", sent: 1 });
+    expect(t.menu.page).toBe("a");
+    t.feed("up");
+    expect(t.menu.at).toBe(0);
+  });
+
+  it("使えない間も打て、決めると理由を出す", () => {
+    const t = room({ off: "4文字そろっていない" });
+    t.feed("down", "ok");
+    t.type("AB");
+    t.feed("ok");
+    expect(t.code).toEqual({ text: "AB", sent: 0 });
+    expect(t.menu.word).toBe("4文字そろっていない");
+  });
+
+  it("貼ると、どの行にいても欄に入る。戻ると貼る前に戻る", () => {
+    const t = room();
+    t.menu.paste("  k7-pq  rest");
+    expect(t.code.text).toBe("K7PQ");
+    expect(t.menu.row!.id).toBe("code");
+    t.menu.paste("！？");
+    expect(t.code.text).toBe("K7PQ");
+    t.feed("back");
+    expect(t.code.text).toBe("");
+    t.menu.open(make({ rows: plain(2) }, "b"));
+    t.menu.paste("ABCD");
+    expect(t.code.text).toBe("");
+  });
+});
+
 describe("画面の行き来", () => {
   it("戻ると、開いたときに選んでいた行へ戻る。行が増減していても同じ行を指す", () => {
     const t = set();

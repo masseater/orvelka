@@ -438,6 +438,98 @@ const scenes = {
     return "起動、押し続け、ブラウザの戻る";
   },
 
+  async room(opened) {
+    const t = await begin(opened, { init: PADS, context: { permissions: ["clipboard-read", "clipboard-write"] } });
+    const { page } = t;
+    const code = () => page.evaluate(() => window.code);
+    const type = async (text) => {
+      for (const c of text) await page.keyboard.press(c);
+      await t.drive(2);
+    };
+    await t.press("KeyZ");
+    await page.evaluate(() => {
+      const code = (window.code = { text: "", sent: "" });
+      window.orvelka.shell.menu.open({ id: "room", make: () => ({ title: "部屋", rows: [{ id: "make", label: "部屋を作る", act: () => undefined }, { id: "code", label: "部屋のコード", entry: { at: () => code.text, set: (v) => (code.text = v), size: 6, letters: "23456789ABCDEFGHJKLMNPQRSTUVWXYZ" }, act: () => (code.sent = code.text) }] }) });
+    });
+    await t.drive(2);
+    await t.choose("部屋のコード");
+    await type("kw7js");
+    must((await code()).text === "KW7JS" && (await t.row()).id === "code", `打った文字が ${JSON.stringify(await code())}`);
+    await type(["Backspace", "Backspace"]);
+    await t.press("Enter");
+    must((await code()).sent === "KW7", "Enter で決まらない");
+    await page.evaluate(() => window.padOn(0));
+    for (const b of [0, 12, 12, 15, 13, 0]) await t.tap(0, b);
+    must((await code()).sent === "KW73Z", `パッドで打つと ${JSON.stringify(await code())}`);
+    await t.press("ArrowUp");
+    await page.evaluate(() => navigator.clipboard.writeText(" abcd-23 "));
+    await page.keyboard.press("Control+V");
+    await t.drive(2);
+    must((await code()).text === "ABCD23" && (await page.locator(".code .on").count()) === 1, `貼ると ${JSON.stringify(await code())}`);
+    await t.press("Escape");
+    must((await code()).text === "KW73Z", "貼ったあと元に戻せない");
+    await t.press("Escape");
+    await t.choose("2×2 タッグ");
+    await t.choose("シュツゲキ");
+    await t.inMatch("battle");
+    await page.evaluate(() => {
+      const { shell, match } = window.orvelka;
+      shell.play({ ...match.cfg, live: { state: () => "", sure: "相手の勝ちになる", leave: () => shell.leave("home"), rows: () => [{ id: "rematch", label: "もう一度" }] } });
+    });
+    await t.inMatch("battle");
+    const frame = () => page.evaluate(() => window.orvelka.match.world.frame);
+    const runs = async (what) => {
+      const at = await frame();
+      await t.drive(20);
+      must((await frame()) >= at + 18, `${what}: 試合が止まった`);
+    };
+    await page.evaluate(() => {
+      dispatchEvent(new Event("blur"));
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete document.hidden;
+      document.dispatchEvent(new Event("fullscreenchange"));
+    });
+    must((await t.title()) === null, "別の窓へ移っただけでメニューが開いた");
+    await runs("別の窓へ移る");
+    await t.press("Escape");
+    await t.expect("メニュー", "止めない試合のメニュー");
+    await page.keyboard.down("KeyW");
+    await runs("メニューを開く");
+    must(await page.evaluate(() => window.orvelka.match.tracks[0].slice(-10).every((w) => w === 5)), "メニューの操作が試合に入った");
+    await page.keyboard.up("KeyW");
+    await t.press("Escape");
+    await t.press("Escape");
+    for (let k = 0; k < 40 && (await t.title()) === "メニュー"; k++) await t.drive(600);
+    await t.drive(45);
+    const rows = await page.evaluate(() => window.orvelka.sheet.spec.rows.map((r) => r.label));
+    must(rows[0] === "もう一度" && rows.at(-1) === "対戦をやめる", `結果の行が ${rows.join("、")}`);
+    await t.choose("対戦をやめる");
+    await t.arrive("メニュー");
+    return "キーボード、パッド、貼り付けで打つ、止めない試合を開いたまま決着まで";
+  },
+
+  async lost(opened) {
+    const t = await begin(opened, { route: ["**/mech/*.fine.bin", (r) => r.abort()] });
+    await t.press("KeyZ");
+    await t.choose("2×2 タッグ");
+    await t.choose("シュツゲキ");
+    await t.inMatch("battle");
+    t.errors.length = 0;
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.route("**/mech/*.bin", (r) => r.abort());
+    await page.goto(URL);
+    await page.locator("#boot button").waitFor({ timeout: 60000 });
+    const text = await page.locator("#boot").textContent();
+    await page.unroute("**/mech/*.bin");
+    await page.locator("#boot button").click();
+    await page.waitForFunction(() => window.orvelka, null, { timeout: 240000 });
+    await ctx.close();
+    must(text.includes("読み込めなかった"), `説明が「${text}」`);
+    return "細かい形が届かなくても出撃でき、起動に要る物が届かなければ読み込み直せる";
+  },
+
   async nogpu() {
     const { chromium } = createRequire("/")("playwright");
     const bare = await chromium.launch({ args: ["--disable-gpu", "--disable-3d-apis", "--disable-software-rasterizer"] });

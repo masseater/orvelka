@@ -21,6 +21,13 @@ export interface Gauge {
   steps: number;
 }
 
+export interface Entry {
+  at: () => string;
+  set: (v: string) => void;
+  size: number;
+  letters: string;
+}
+
 export interface Row {
   id: string;
   label: string;
@@ -31,6 +38,7 @@ export interface Row {
   act?: () => void;
   table?: Table;
   gauge?: Gauge;
+  entry?: Entry;
   go?: boolean;
   off?: string;
   sure?: string;
@@ -81,6 +89,7 @@ export interface Cell {
 
 const AGAIN = 350;
 const flat = (t: Table): number[] => t.columns.flat();
+const fitting = (text: string, letters: string): string => Array.from(text.normalize("NFKC"), (c) => [c, c.toUpperCase(), c.toLowerCase()].find((x) => letters.includes(x)) ?? "").join("");
 export const turns = (r: Row): boolean => !!(r.change || r.gauge || r.table);
 
 export class Menu {
@@ -94,6 +103,7 @@ export class Menu {
   spec: Spec | null = null;
   at = 0;
   cell: Cell | null = null;
+  typing: { caret: number; was: string } | null = null;
   armed = false;
   word = "";
   version = 0;
@@ -154,6 +164,7 @@ export class Menu {
   private load(): void {
     this.loads++;
     this.cell = null;
+    this.typing = null;
     this.armed = false;
     this.word = "";
     const f = this.stack.at(-1);
@@ -182,9 +193,11 @@ export class Menu {
     this.at = i >= 0 ? i : Math.max(0, Math.min(this.at, this.spec.rows.length - 1));
     if (i < 0) {
       this.cell = null;
+      this.typing = null;
       this.armed = false;
     }
     if (!this.row?.table) this.cell = null;
+    if (!this.row?.entry) this.typing = null;
     this.settle();
     this.row?.focus?.();
     this.version++;
@@ -216,12 +229,13 @@ export class Menu {
 
   private obey({ go, again }: Cue): void {
     if (go === "up" || go === "down" || go === "left" || go === "right") {
-      if (this.cell) this.browse(go, again);
+      if (this.typing) this.spell(go);
+      else if (this.cell) this.browse(go, again);
       else if (go === "up" || go === "down") this.step(go === "down" ? 1 : -1, again);
       else this.turn(go === "right" ? 1 : -1, again);
     } else if (again) return;
     else if (go === "back") this.back();
-    else if (go === "start" && this.spec!.start && !this.cell) this.launch();
+    else if (go === "start" && this.spec!.start && !this.cell && !this.typing) this.launch();
     else this.ok();
   }
 
@@ -239,6 +253,7 @@ export class Menu {
     const moved = i !== this.at;
     this.at = i;
     this.cell = null;
+    this.typing = null;
     this.armed = false;
     this.word = "";
     this.settle();
@@ -309,10 +324,68 @@ export class Menu {
     this.refresh();
   }
 
+  private spell(go: Way): void {
+    const { at, set, size, letters } = this.row!.entry!;
+    const t = this.typing!;
+    const text = at();
+    if (go === "left" || go === "right") {
+      const to = t.caret + (go === "right" ? 1 : -1);
+      if (to < 0 || to > Math.min(text.length, size - 1)) return;
+      t.caret = to;
+    } else {
+      const now = text[t.caret] ? letters.indexOf(text[t.caret]!) : -1;
+      const to = now < 0 ? (go === "up" ? 0 : letters.length - 1) : (now + (go === "up" ? 1 : -1) + letters.length) % letters.length;
+      set(text.slice(0, t.caret) + letters[to] + text.slice(t.caret + 1));
+    }
+    this.blip("move");
+    this.refresh();
+  }
+
+  type(key: string): void {
+    const e = this.row?.entry;
+    const t = this.typing;
+    if (!e || !t) return;
+    const text = e.at();
+    if (key === "Backspace" || key === "Delete") {
+      const at = key === "Delete" || (t.caret === e.size - 1 && text.length === e.size) ? t.caret : t.caret - 1;
+      if (at < 0 || at >= text.length) return;
+      e.set(text.slice(0, at) + text.slice(at + 1));
+      t.caret = at;
+    } else {
+      const fit = fitting(key, e.letters);
+      if (!fit) return this.blip("no");
+      e.set(text.slice(0, t.caret) + fit + text.slice(t.caret + 1));
+      t.caret = Math.min(e.size - 1, t.caret + 1);
+    }
+    this.blip("move");
+    this.refresh();
+  }
+
+  paste(text: string): void {
+    const rows = this.spec?.rows ?? [];
+    const i = this.row?.entry ? this.at : rows.findIndex((r) => r.entry);
+    const e = rows[i]?.entry;
+    if (!e) return;
+    const fit = fitting(text, e.letters).slice(0, e.size);
+    if (!fit) return this.blip("no");
+    this.go(i, false);
+    this.typing = { caret: Math.min(e.size - 1, fit.length), was: this.typing?.was ?? e.at() };
+    e.set(fit);
+    this.blip("move");
+    this.refresh();
+  }
+
   ok(): void {
     const r = this.row;
     if (!r) return;
-    if (r.off) {
+    if (this.typing) {
+      this.typing = null;
+      this.refresh();
+      const { off, act } = this.row!;
+      this.blip(off ? "no" : "ok");
+      return off ? this.say(off) : act?.();
+    }
+    if (r.off && !r.entry) {
       this.blip("no");
       return this.say(r.off);
     }
@@ -320,6 +393,14 @@ export class Menu {
       this.cell = null;
       this.blip("ok");
       return this.refresh();
+    }
+    if (r.entry) {
+      const text = r.entry.at();
+      this.typing = { caret: Math.min(text.length, r.entry.size - 1), was: text };
+      this.word = "";
+      this.blip("ok");
+      this.version++;
+      return;
     }
     if (r.act) {
       if (r.sure && !this.armed) {
@@ -350,6 +431,12 @@ export class Menu {
   back(): void {
     const s = this.spec;
     if (!s) return;
+    if (this.typing) {
+      this.row!.entry!.set(this.typing.was);
+      this.typing = null;
+      this.blip("back");
+      return this.refresh();
+    }
     if (this.cell) {
       const { was } = this.cell;
       this.cell = null;
@@ -370,7 +457,7 @@ export class Menu {
   }
 
   hover(i: number): void {
-    if (!this.cell && i !== this.at) this.go(i, false);
+    if (!this.cell && !this.typing && i !== this.at) this.go(i, false);
   }
 
   press(i: number, part: "row" | "less" | "more"): void {
@@ -403,12 +490,13 @@ export class Menu {
     const s = this.spec;
     const r = this.row;
     if (!s) return [];
+    if (this.typing) return [{ on: "all", text: "文字と桁" }, { on: "ok", text: "決める" }, { on: "back", text: "やめる" }];
     if (this.cell) return [{ on: "all", text: "選ぶ" }, { on: "ok", text: "決める" }, { on: "back", text: "やめる" }];
     if (this.armed) return [{ on: "ok", text: "実行する" }, { on: "back", text: "やめる" }];
     const out: Hint[] = [];
     if (s.rows.length > 1) out.push({ on: r?.col !== undefined && !turns(r) ? "all" : "move", text: "選ぶ" });
     if (r && turns(r)) out.push({ on: "side", text: "変える" });
-    if (r && !r.off && (r.act || (turns(r) && !r.gauge))) out.push({ on: "ok", text: !r.act && r.table && flat(r.table).length > 2 ? "一覧から選ぶ" : r.act ? "決める" : "切り替える" });
+    if (r && !r.off && (r.act || r.entry || (turns(r) && !r.gauge))) out.push({ on: "ok", text: r.entry ? "文字を入れる" : !r.act && r.table && flat(r.table).length > 2 ? "一覧から選ぶ" : r.act ? "決める" : "切り替える" });
     if (s.start) out.push({ on: "start", text: s.startLabel ?? "始める" });
     if (s.back !== null) out.push({ on: "back", text: s.backLabel ?? "戻る" });
     return out;
