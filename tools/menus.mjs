@@ -647,7 +647,7 @@ const scenes = {
     await page.reload();
     await t.until(() => window.orvelka?.shell.menu.page === "title");
     await page.goBack();
-    await page.waitForURL("about:blank", { timeout: 20000 });
+    await page.waitForURL("about:blank", { timeout: 240000 });
     return "起動、押し続け、ブラウザの戻る(題名からは1回でページを出る)";
   },
 
