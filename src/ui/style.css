@@ -6,10 +6,12 @@
   --rose: #d12a52;
   --b: clamp(min(6px, 0.73vw), min(1vh, 0.62vw), 15px);
   --u: var(--b);
+  --p: calc(var(--b) * 47);
   --dim: color-mix(in srgb, var(--salt) 72%, var(--ink));
   --line: color-mix(in srgb, var(--salt) 14%, transparent);
   --body: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Noto Sans JP", "IPAPGothic", sans-serif;
 }
+@media (max-height: 760px) { :root { --p: clamp(var(--b) * 47, 100vw - var(--b) * 124, var(--b) * 70); } }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; background: var(--ink); overflow: hidden; color: var(--salt); font: 600 calc(var(--u) * 2) / 1.6 var(--body); user-select: none; -webkit-user-select: none; }
 #stage, #ui { position: fixed; inset: 0; }
@@ -34,12 +36,13 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .ink::before { content: ""; position: absolute; left: calc(var(--b) * 3); top: 0; bottom: 0; width: calc(var(--b) * 2.4); background: repeating-linear-gradient(to bottom, var(--salt) 0 2px, transparent 2px calc(var(--b) * 2)), repeating-linear-gradient(to bottom, var(--gold) 0 3px, transparent 3px calc(var(--b) * 10)); opacity: 0.55; mask: linear-gradient(to right, #000 60%, transparent 60%), repeating-linear-gradient(to bottom, #000 0 3px, transparent 3px calc(var(--b) * 10)); }
 .ink.side { inset: 0 0 0 auto; width: 0; clip-path: polygon(calc(var(--b) * 6) 0, 100% 0, 100% 100%, 0 100%); }
 .ink.side::before { content: none; }
-.spec-side .side { width: calc(var(--b) * 47); }
+.spec-side .side { width: var(--p); }
 .why-side .side { width: calc(var(--b) * 58); clip-path: polygon(calc(var(--b) * 9) 0, 100% 0, 100% 100%, 0 100%); }
 
 .sheet, .panel, .fleet { --u: calc(var(--b) * var(--k, 1)); --t: calc(var(--b) * max(var(--k, 1), 0.92)); }
 .sheet { position: absolute; inset: 0 auto 0 0; width: var(--w); max-width: 100%; padding: calc(var(--u) * 6) calc(var(--b) * 15) calc(var(--u) * 4) calc(var(--b) * 9); display: flex; flex-direction: column; font-size: calc(var(--t) * 2); }
 .beside .sheet { padding-right: calc(var(--b) * 13); }
+@media (max-height: 560px) { .sheet, .panel { padding-block: calc(var(--u) * 3.6) calc(var(--u) * 2.4) !important; } }
 .sheet h1 { font-size: calc(var(--u) * 6.4); }
 .sheet h1 small { font: 600 calc(var(--u) * 2.4) / 1 var(--body); margin-left: calc(var(--u) * 2); color: var(--dim); }
 .sheet .lead { color: var(--dim); margin-top: calc(var(--u) * 0.6); min-height: 3.2em; text-wrap: balance; word-break: auto-phrase; }
@@ -83,7 +86,7 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .help [data-on="back"] { cursor: pointer; }
 .help [data-on="back"]:hover { color: var(--salt); }
 
-.panel { position: absolute; right: 0; top: 0; bottom: 0; width: calc(var(--b) * 47); padding: calc(var(--u) * 6) calc(var(--b) * 3) calc(var(--u) * 3) calc(var(--b) * 8); font-size: calc(var(--u) * 1.9); overflow: hidden; }
+.panel { position: absolute; right: 0; top: 0; bottom: 0; width: var(--p); padding: calc(var(--u) * 6) calc(var(--b) * 3) calc(var(--u) * 3) calc(var(--b) * 8); font-size: calc(var(--u) * 1.9); overflow: hidden; }
 .panel:empty { display: none; }
 .panel header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 calc(var(--u) * 1.6); }
 .panel header b { font-size: calc(var(--u) * 4.2); line-height: 1.2; }
@@ -96,6 +99,7 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .panel dt kbd { margin-left: 0.5em; font-size: 0.85em; }
 .panel dt.by { justify-self: end; color: color-mix(in srgb, var(--gold) 72%, var(--ink)); }
 .panel dd { margin: 0; }
+@media (max-height: 760px) { .spec:not(.trait) dd { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1em; } }
 .panel dd small { display: block; text-wrap: pretty; word-break: auto-phrase; font-size: 0.89em; color: var(--dim); }
 .panel dd small span { display: inline-block; margin-right: 0.9em; }
 .panel dd small i { font-style: normal; color: var(--gold); margin-right: 0.35em; }
@@ -151,7 +155,7 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .panel .key i { width: 0.9em; height: 0.9em; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--gold); }
 .panel .key i.foe { background: var(--rose); margin-left: 1em; }
 
-.fleet { position: absolute; left: calc(var(--w) - var(--b) * 8.4); right: calc(var(--b) * 49); bottom: calc(var(--b) * 3); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.75); font-weight: 700; }
+.fleet { position: absolute; left: calc(var(--w) - var(--b) * 8.4); right: calc(var(--p) + var(--b) * 2); bottom: calc(var(--b) * 3); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.75); font-weight: 700; }
 .fleet:empty { display: none; }
 .fleet ul { list-style: none; padding: 0; }
 .fleet li { padding: calc(var(--u) * 0.5) calc(var(--u) * 0.9); background: var(--ink); border-bottom: 2px solid var(--line); white-space: nowrap; }
@@ -164,8 +168,8 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 
 .title .sheet { inset: auto auto calc(var(--b) * 9) calc(var(--b) * 9); width: auto; padding: 0; }
 .title h1 { font-size: calc(var(--b) * 21); text-shadow: calc(var(--b) * 0.55) calc(var(--b) * 0.55) 0 var(--ink); line-height: 0.95; letter-spacing: -0.01em; }
-.title header p, .title header small { display: table; margin-top: calc(var(--b) * 2); padding: calc(var(--b) * 0.8) calc(var(--b) * 2.4); background: var(--ink); font-size: calc(var(--b) * 2.4); }
-.title header small { display: none; font-size: calc(var(--b) * 2); }
+.title header p, .title header small { display: table; margin-top: calc(var(--b) * 2); padding: calc(var(--b) * 0.8) calc(var(--b) * 2.4); background: var(--ink); font-size: max(calc(var(--b) * 2.4), 13px); }
+.title header small { display: none; font-size: max(calc(var(--b) * 2), 13px); }
 @media not (any-pointer: fine) { .title header small { display: table; } }
 
 .verdict { font-size: calc(var(--u) * 13) !important; line-height: 1; }

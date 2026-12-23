@@ -3,7 +3,7 @@ import { launch } from "./browser.mjs";
 import { URL, open, runAll } from "./driver.mjs";
 
 const only = process.argv[2]?.split(",");
-const SIZES = (process.argv[3] ?? "1280x720,1024x768,1920x950,820x1100").split(",").map((s) => s.split("x").map(Number));
+const SIZES = (process.argv[3] ?? "1280x595,1280x720,1024x768,1920x950,820x1100").split(",").map((s) => s.split("x").map(Number));
 const KEY = "orvelka.save.v1";
 const browser = await launch();
 const must = (ok, why) => {
@@ -379,6 +379,58 @@ const scenes = {
     await t.press("Enter");
     await t.arrive("メニュー");
     return "窓、タブ、全画面、ブラウザの戻る、パッド、止めている間の窓の大きさ、連打での中断";
+  },
+
+  async pair(opened) {
+    const t = await begin(opened, { init: PADS });
+    const { page } = t;
+    await t.press("KeyZ");
+    await t.choose("フタリ");
+    const hands = () => page.evaluate(() => window.orvelka.sheet.spec.rows.filter((r) => r.label.endsWith("の操作")).map((r) => r.value()).join("、"));
+    const go = async () => {
+      await t.pick("シュツゲキ");
+      await t.drive(2);
+      return t.row();
+    };
+    must((await hands()) === "キーボード 左、キーボード 右", `初めの割り当てが ${await hands()}`);
+    await t.pick("2P の操作");
+    await t.press("ArrowLeft");
+    must((await hands()) === "キーボード 右、キーボード 左", `同じものを選んでも入れ替わらず ${await hands()}`);
+    await t.press("ArrowLeft");
+    must((await hands()) === "キーボード 右、パッド 2(未接続)", `一周せず ${await hands()}`);
+    must((await go()).off.includes("パッド 2がつながっていない"), "つながっていないパッドで始められる");
+    await t.press("Enter");
+    await t.expect("フタリ", "つながっていないのに始まった");
+    must((await t.said()).includes("つながっていない"), "始められない理由が出ない");
+    await page.evaluate(() => (window.padOn(0), window.padOn(1)));
+    await t.tap(0, 5);
+    await t.tap(1, 5);
+    must((await hands()) === "キーボード 右、パッド 2" && !(await go()).off, `つないでも始められない ${await hands()}`);
+    await page.evaluate(() => window.padOff(1));
+    await t.drive(2);
+    must((await go()).off !== "", "編成の途中で抜いても始められる");
+    await page.evaluate(() => window.padOn(1));
+    await t.tap(1, 5);
+    await t.pick("シュツゲキ");
+    await t.press("Enter");
+    await t.inMatch("battle");
+    const words = async () => {
+      await t.drive(3);
+      return page.evaluate(() => [0, 1].map((k) => window.orvelka.match.tracks[k].at(-1)));
+    };
+    await page.keyboard.down("ArrowUp");
+    must((await words()).join() === "9,5", `1P のキーが ${await words()}`);
+    await page.keyboard.up("ArrowUp");
+    await page.evaluate(() => window.padPress(1, 13, true));
+    must((await words()).join() === "5,1", `2P のパッドが ${await words()}`);
+    await page.evaluate(() => window.padPress(1, 13, false));
+    await page.evaluate(() => window.padPress(0, 13, true));
+    must((await words()).join() === "5,5", `使わないパッドが ${await words()}`);
+    await page.evaluate(() => window.padOff(1));
+    await t.drive(2);
+    await t.expect("ポーズ", "片方のパッドが抜けても止まらない");
+    must((await t.said()).includes("パッド 2の接続が切れた"), `理由が「${await t.said()}」`);
+    return "操作の入れ替え、つながっていないパッド、抜き差し、二人の入力が混ざらない";
   },
 
   async mash(opened) {

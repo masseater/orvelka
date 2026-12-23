@@ -16,7 +16,7 @@ export type Bindings = Record<DeviceId, Record<Action, string>>;
 export const isPad = (id: DeviceId): boolean => id === "pad0" || id === "pad1";
 
 const PAD: Record<Action, string> = {
-  up: "b12", down: "b13", left: "b14", right: "b15", shot: "b2", melee: "b3", jump: "b0", search: "b1", sub: "b5", spShot: "b7", spMelee: "b4", burst: "b11", order: "b8", pause: "b9",
+  up: "b12", down: "b13", left: "b14", right: "b15", shot: "b2", melee: "b3", jump: "b0", search: "b1", sub: "b5", spShot: "b7", spMelee: "b4", burst: "b6", order: "b8", pause: "b9",
 };
 
 export const defaultBindings = (): Bindings => ({
