@@ -17,94 +17,15 @@ defaults:
     shell: bash
 
 jobs:
-  clock:
-    if: inputs.check == 'meet'
+  homes:
     runs-on: ubuntu-latest
-    outputs:
-      start: ${{ steps.now.outputs.start }}
+    timeout-minutes: 20
     steps:
-      - id: now
-        run: echo "start=$(($(date +%s) + 180))" >> "$GITHUB_OUTPUT"
-
-  meet:
-    needs: clock
-    strategy:
-      fail-fast: false
-      matrix:
-        pair: [1, 2, 3, 4, 5, 6, 7, 8]
-        ship: [ミナミ, カワセミ]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - &clone
-        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
-      - &node
-        run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
-      - &install
-        run: |
-          npm install --ignore-scripts --prefix "$RUNNER_TEMP/pnpm" "$(node -p 'require("./package.json").packageManager')"
-          node "$RUNNER_TEMP/pnpm/node_modules/pnpm/bin/pnpm.mjs" install --frozen-lockfile
-      - &driver
-        run: |
+      - run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - run: |
           npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: node tools/online.mjs meet
-        env:
-          CHANNEL: chrome
-          CROSSING: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.pair }}
-          SHIP: ${{ matrix.ship }}
-          START: ${{ needs.clock.outputs.start }}
-          URL: ${{ inputs.url }}
-
-  crossing:
-    if: inputs.check == 'crossing'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { pair: Chrome と Chrome, ship: ミナミ, os: ubuntu-latest, browser: chromium, channel: chrome }
-          - { pair: Chrome と Chrome, ship: カワセミ, os: ubuntu-latest, browser: chromium, channel: chrome }
-          - { pair: Edge と Firefox, ship: ミナミ, os: windows-latest, browser: chromium, channel: msedge }
-          - { pair: Edge と Firefox, ship: カワセミ, os: windows-latest, browser: firefox }
-          - { pair: Firefox と WebKit, ship: ミナミ, os: windows-latest, browser: firefox }
-          - { pair: Firefox と WebKit, ship: カワセミ, os: macos-15-intel, browser: webkit, bare: 1 }
-          - { pair: WebKit と Chrome, ship: ミナミ, os: macos-15-intel, browser: webkit, bare: 1 }
-          - { pair: WebKit と Chrome, ship: カワセミ, os: ubuntu-latest, browser: chromium, channel: chrome }
-    name: crossing ${{ matrix.pair }} ${{ matrix.ship }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    steps:
-      - *clone
-      - *node
-      - *install
-      - *driver
-      - if: '!matrix.channel'
-        run: node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --with-deps "$BROWSER"
-        env:
-          BROWSER: ${{ matrix.browser }}
-      - run: node tools/online.mjs crossing
-        env:
-          BARE: ${{ matrix.bare }}
-          BROWSER: ${{ matrix.browser }}
-          CHANNEL: ${{ matrix.channel }}
-          CROSSING: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.pair }}
-          SHIP: ${{ matrix.ship }}
-          URL: ${{ !matrix.bare && inputs.url || '' }}
-
-  engines:
-    if: inputs.check == 'engines'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, ubuntu-26.04-arm, windows-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - *clone
-      - *node
-      - *install
-      - *driver
-      - run: node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --with-deps chromium firefox webkit
-      - run: node tools/engines.mjs
+      - run: sudo env "PATH=$PATH" "HOME=/root" node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --with-deps firefox
+      - run: which nft; ls /opt/google/chrome/chrome; uname -r; sudo env "PATH=$PATH" "HOME=/root" "NODE_PATH=$NODE_PATH" node probe/homes.mjs
