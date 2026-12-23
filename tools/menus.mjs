@@ -61,7 +61,10 @@ async function begin(opened, more = {}) {
     await t.drive(2);
   };
   t.shown = async () => {
-    await t.until(() => window.orvelka.shell.room?.lit && !window.orvelka.shell.room.work);
+    await t.until(() => {
+      const { room, wanted } = window.orvelka.shell;
+      return room?.lit && !room.work && (room.machine ?? -1) === wanted;
+    });
     await t.page.evaluate(() => window.orvelka.drive(2));
   };
   return t;

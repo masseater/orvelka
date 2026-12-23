@@ -55,6 +55,7 @@ export class Showroom {
   private camera = new PerspectiveCamera(24, 1, 1, 5000);
   private place: Place | null = null;
   private model: Model | null = null;
+  private spare: Model | null = null;
   private want: Want;
   private work: Promise<void> | null = null;
   private lit = false;
@@ -185,14 +186,19 @@ export class Showroom {
   private put(next: Model | null): void {
     const { arena: { scene }, effects } = this.place!;
     if (this.model) {
-      const { mesh } = this.model.actor.rig;
-      scene.remove(mesh);
-      release(mesh, () => true);
+      scene.remove(this.model.actor.rig.mesh);
+      this.drop();
+      this.spare = this.model;
     }
     if (next) scene.add(next.actor.rig.mesh);
     this.model = next;
     this.clock = 0;
     effects.clear();
+  }
+
+  private drop(): void {
+    if (this.spare) release(this.spare.actor.rig.mesh, () => true);
+    this.spare = null;
   }
 
   private raze(): void {
@@ -210,6 +216,7 @@ export class Showroom {
 
   dispose(): void {
     this.raze();
+    this.drop();
     this.host.classList.remove("dim");
   }
 
