@@ -8,6 +8,7 @@ export interface PartSpec {
   armor: boolean;
   mat: number;
   h: number;
+  slack: number;
   solid: Solid;
   twin: string | null;
 }
@@ -36,6 +37,7 @@ export interface Mark {
 export interface PartOptions {
   mat?: number;
   h?: number;
+  slack?: number;
   name?: string;
   marks?: readonly Mark[];
 }
@@ -117,7 +119,7 @@ export class Blueprint {
         s = label(s, within(at, right, up, n, m.w / 2, h / 2, m.deep ?? 0.3), this.decals.length);
       }
     }
-    this.parts.push({ bone: two ? `${bone}L` : bone, name: o.name ?? `${armor ? "a" : "f"}${this.parts.length}`, armor, mat: o.mat ?? 0, h: o.h ?? 0.025, solid: s, twin: two ? `${bone}R` : null });
+    this.parts.push({ bone: two ? `${bone}L` : bone, name: o.name ?? `${armor ? "a" : "f"}${this.parts.length}`, armor, mat: o.mat ?? 0, h: o.h ?? 0.025, slack: o.slack ?? 1, solid: s, twin: two ? `${bone}R` : null });
   }
 
   armor(bone: string, s: Solid, o: PartOptions = {}): void {

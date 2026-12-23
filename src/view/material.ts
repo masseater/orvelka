@@ -116,8 +116,9 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
 
   const crease = smoothstep(0.62, 0.16, ao);
   const down = clamp(float(1).sub(p.y.div(9)), 0, 1).mul(dust);
-  const chip = smoothstep(0.665, 0.69, flake.add(damage.mul(0.14)).add(down.mul(0.05))).mul(ridge).mul(smoothstep(0.2, 0.05, metal)).mul(float(1).sub(max(wood, max(cloth, max(concrete, stone)))));
-  const scratch = near.z.mul(smoothstep(0.42, 0.7, wide.w.add(damage.mul(0.25)))).mul(paint).mul(mix(float(0.16), float(0.75), damage)).mul(float(1).sub(max(wood, max(cloth, max(concrete, stone)))));
+  const hard = float(1).sub(max(wood, max(cloth, max(concrete, stone)))).mul(smoothstep(0.75, 0.69, rough));
+  const chip = smoothstep(0.665, 0.69, flake.add(damage.mul(0.14)).add(down.mul(0.05))).mul(ridge).mul(smoothstep(0.2, 0.05, metal)).mul(hard);
+  const scratch = near.z.mul(smoothstep(0.42, 0.7, wide.w.add(damage.mul(0.25)))).mul(paint).mul(mix(float(0.16), float(0.75), damage)).mul(hard);
   const low = clamp(float(1).sub(p.y.div(4.6)), 0, 1).mul(dust);
   const film = low.mul(low).mul(smoothstep(0.2, 0.85, cloud.mul(0.6).add(flake.mul(0.4)))).mul(0.26).add(smoothstep(0.72, 0.98, normalGeometry.y).mul(smoothstep(0.45, 0.8, cloud)).mul(dust).mul(0.1));
   const soot = smoothstep(0.66, 0.36, cloud).mul(damage).mul(0.55);

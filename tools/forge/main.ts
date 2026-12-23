@@ -14,7 +14,7 @@ import type { Carved } from "./worker.ts";
 const args = process.argv.slice(2);
 const flag = (name: string): string | undefined => args.find((a) => a.startsWith(`--${name}`))?.split("=")[1] ?? (args.includes(`--${name}`) ? "1" : undefined);
 const ids = args.filter((a) => !a.startsWith("--"));
-const coarse = Number(flag("coarse") ?? 1);
+const asked = Number(flag("coarse") ?? 1);
 const OUT = flag("out") ?? new URL("../../public/mech/", import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const ERRORS = [0.005, 0.02, 0.06];
@@ -51,6 +51,7 @@ const facing = ({ right: r, up: u }: Decal, nor: Float32Array, q: number): boole
 async function forge(id: string): Promise<void> {
   const t0 = performance.now();
   const b = ((await import(`./mech/${id}.ts`)) as { default: () => Blueprint }).default();
+  const coarse = b.loose ? Math.max(1.6, asked) : asked;
   const carved = await Promise.all(b.parts.map((_, part) => pool.run<Carved>({ kind: "carve", mech: id, part, errors: ERRORS.map((e, k) => (k ? e : e * coarse ** 2)), coarse })));
   const t1 = performance.now();
   const pieces: Piece[] = b.parts.flatMap((spec, part) => [{ spec, part, bone: spec.bone, mirror: false }, ...(spec.twin ? [{ spec, part, bone: spec.twin, mirror: true }] : [])]);
@@ -157,7 +158,7 @@ async function forge(id: string): Promise<void> {
   if (b.loose) {
     const pack = new Packer();
     const items = Object.entries(b.loose).map(([name, palette]) => {
-      const bulk = gather(1, pieces.filter((p) => p.bone === name));
+      const bulk = gather(0, pieces.filter((p) => p.bone === name));
       const { lo, step } = frameOf([bulk]);
       return { name, palette, lo, step, lump: pack.lump(bulk, lo, step, false) };
     });

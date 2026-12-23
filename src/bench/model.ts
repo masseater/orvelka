@@ -1,7 +1,9 @@
 import { ACESFilmicToneMapping, Color, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from "three/webgpu";
 import { load, mechOf, refine } from "../mech/index.ts";
+import { munition, stock } from "../mech/munition.ts";
 import { MACHINES } from "../tuning.ts";
 import { createWorld } from "../sim/state.ts";
+import { mechMaterial } from "../view/material.ts";
 import { Motion } from "../view/motion.ts";
 import { createRig } from "../view/rig.ts";
 import { STUDIO, environment, sunLight } from "../view/sky.ts";
@@ -47,7 +49,19 @@ export async function model(q: URLSearchParams): Promise<void> {
   const at = (q.get("at") ?? "0,9,0").split(",").map(Number);
   const el = (Number(q.get("el") ?? 6) * Math.PI) / 180;
   const stands: Group[] = [];
-  angles.forEach((a, i) => {
+  const item = q.get("item");
+  if (item) {
+    await stock();
+    const { material, uniforms } = mechMaterial();
+    uniforms.dust.value = 0;
+    const g = new Group();
+    const mesh = new Mesh(munition(item), material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.position.y = Number(q.get("up") ?? 4);
+    g.add(mesh);
+    scene.add(g);
+    stands.push(g);
+  } else angles.forEach((a, i) => {
     const model = mechOf(ids[Math.floor(i / turns.length)] ?? m.id);
     const r = createRig(model);
     r.sight.pin(2 - level);

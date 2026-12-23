@@ -43,7 +43,7 @@ async function carve(job: CarveJob): Promise<Carved> {
   const body = compile(p.solid, p.mat, 3);
   const pins = compilePins(p.solid);
   const steps = [p.h, Math.max(0.03, p.h), 0.07].map((h, k) => (k < 2 ? h * job.coarse : h));
-  const key = hash("carve", ...fields.map((f) => f.source), body.source, steps.join(), job.errors.join(), p.solid.lo.join(), p.solid.hi.join(), ...(pins ? [pins.source, "1"] : []));
+  const key = hash("carve", ...fields.map((f) => f.source), body.source, steps.join(), job.errors.join(), p.solid.lo.join(), p.solid.hi.join(), ...(pins ? [pins.source, "1"] : []), ...(p.slack === 1 ? [] : [`slack${p.slack}`]));
   const out = await kept(key, async () => {
     if (p.solid.lo.some((v) => v < -100) || p.solid.hi.some((v) => v > 100)) throw new Error(`${job.mech} ${p.bone} ${p.name}: unbounded solid`);
     const levels: Skin[] = [];
@@ -52,7 +52,7 @@ async function carve(job: CarveJob): Promise<Carved> {
       const f = fields[k]!;
       last = contour(f.dist, p.solid.lo, p.solid.hi, steps[k]!);
       const skin = split(last, f.mat);
-      const thin = lean(await reduce(k > 1 ? plain(skin, 31) : skin, k ? e : (e * p.h) / 0.025, k > 0), f.dist);
+      const thin = lean(await reduce(k > 1 ? plain(skin, 31) : skin, (k ? e : (e * p.h) / 0.025) * (k < 2 ? p.slack : 1), k > 0), f.dist);
       levels.push(k || !pins ? thin : hammer(thin, rivets(last, f, pins, steps[k]!)));
     }
     return { levels, solid: await proxy(body.source === fields[2]!.source ? last! : contour(body.dist, p.solid.lo, p.solid.hi, steps[2]!), 0.05) };

@@ -1,5 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
 import { CUTWATER, sword } from "./cutwater.ts";
+import { KEDGE, barge } from "./kedge.ts";
 
 export default function munition(): Blueprint {
   const b = new Blueprint("munition", 1, CUTWATER);
@@ -11,5 +12,6 @@ export default function munition(): Blueprint {
     make();
   };
   item("blade", CUTWATER, () => sword(b, -5));
+  item("drone", KEDGE, () => barge(b));
   return b;
 }

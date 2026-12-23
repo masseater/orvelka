@@ -287,7 +287,7 @@ export const mirror = (s: Solid): Solid => sym(s);
 export { weld, around, circle, plate };
 
 
-export const hawser = (big: number, r: number, turns = 5, phase = 0): Solid => ({
+export const hawser = (big: number, r: number, turns = 5, phase = 0, trace?: number): Solid => ({
   lo: [-big - r * 1.05, -r * 1.05, -big - r * 1.05],
   hi: [big + r * 1.05, r * 1.05, big + r * 1.05],
   e(g, x, y, z) {
@@ -295,13 +295,44 @@ export const hawser = (big: number, r: number, turns = 5, phase = 0): Solid => (
     const q = g.v(`sqrt(${u}*${u}+${y}*${y})`);
     if (g.far > 1) return [g.v(`${q}-${r}`), "-1"];
     const a = g.v(`atan2(${y},${u})-atan2(${x},${z})*${turns / 3}-${phase}`);
-    const b = g.v(`${a}-${(Math.PI * 2) / 3}*round(${a}*${3 / (Math.PI * 2)})`);
-    return [g.v(`(hypot(${q}*cos(${b})-${r * 0.48},${q}*sin(${b}))-${r * 0.56})*0.86`), "-1"];
+    const i = g.v(`round(${a}*${3 / (Math.PI * 2)})`);
+    const b = g.v(`${a}-${(Math.PI * 2) / 3}*${i}`);
+    if (g.far === 1) return [g.v(`${q}-${r * 0.98}`), trace === undefined || !g.want ? "-1" : g.v(`((${i}%3)+3)%3===0&&abs(${b})<0.62?${trace}:-1`)];
+    return [g.v(`(hypot(${q}*cos(${b})-${r * 0.48},${q}*sin(${b}))-${r * 0.56})*0.86`), trace === undefined || !g.want ? "-1" : g.v(`((${i}%3)+3)%3===0&&abs(${b})<0.62?${trace}:-1`)];
   },
 });
 
-export const lay = (big: number, r: number, at: readonly number[], o: { turns?: number; mat?: number } = {}): Solid =>
-  paint(add(...at.map((y, i) => move(hawser(big, r, o.turns ?? 5, i * 1.3), 0, y, 0))), o.mat ?? M.rope);
+export const lay = (big: number, r: number, at: readonly number[], o: { turns?: number; mat?: number; trace?: number; step?: number } = {}): Solid =>
+  paint(add(...at.map((y, i) => move(hawser(big, r, o.turns ?? 5, i * (o.step ?? 1.3), o.trace), 0, y, 0))), o.mat ?? M.rope);
+
+export const stout = (s: Solid, k = 0.03): Solid => ({
+  lo: s.lo.map((v) => v - k) as unknown as V3,
+  hi: s.hi.map((v) => v + k) as unknown as V3,
+  e(g, x, y, z) {
+    const [d, m] = s.e(g, x, y, z);
+    return g.far > 1 ? [g.v(`${d}-${k}`), m] : [d, m];
+  },
+});
+
+export function kort(r: number, l: number, o: { mat?: number; pod?: number; lip?: number; blade?: number; n?: number; dome?: number } = {}): Solid {
+  const mat = o.mat ?? M.frame, blade = o.blade ?? M.trim;
+  const duct = lathe(poly([[r * 0.8, -l * 0.98, 0.02], [r * 0.78, -l * 0.4, 0.1], [r * 0.84, -l * 0.04, 0.04], [r * 0.98, 0.02, 0.05], [r * 1.12, -l * 0.12, 0.08], [r * 1.06, -l * 0.6, 0.2], [r * 0.92, -l, 0.02]]), "y");
+  const leaf = move(spin(extrude(poly([[-r * 0.12, r * 0.12], [r * 0.12, r * 0.12], [r * 0.36, r * 0.56, 0.05], [r * 0.32, r * 0.76, 0.03], [-r * 0.3, r * 0.76, 0.03], [-r * 0.34, r * 0.52, 0.05]]), "y", -0.028, 0.028, 0.01), 0, 0, 32), 0, -l * 0.56, 0);
+  return add(
+    paint(duct, mat),
+    paint(meet(grow(duct, 0.02), half(0, 1, 0, -l * 0.86)), o.lip ?? M.steel),
+    paint(lathe(poly([[0, o.dome ?? l * 0.42], [r * 0.4, (o.dome ?? l * 0.42) * 0.86, 0, 0.04], [r * 0.86, 0.02, 0, 0.04], [r * 0.86, -l * 0.12], [0, -l * 0.12]]), "y"), o.pod ?? mat),
+    paint(cyl(r * 0.8, -l * 0.2, -l * 0.1, "y"), M.heat),
+    paint(around(leaf, "y", o.n ?? 4), blade),
+    paint(lathe(poly([[0, -l * 0.2], [r * 0.19, -l * 0.2], [r * 0.2, -l * 0.62, 0.02], [r * 0.1, -l * 0.86, 0.04], [0, -l * 0.92]]), "y"), blade),
+  );
+}
+
+export const wing = (k = 1, mat: number = M.trim): Solid => paint(add(
+  cyl(0.075 * k, -0.05, 0.07 * k, "y", 0.012),
+  sym(move(spin(extrude(poly([[-0.02 * k, 0], [0.09 * k, 0.03 * k], [0.16 * k, 0.15 * k, 0.03 * k], [0.09 * k, 0.17 * k, 0.03 * k], [0.02 * k, 0.09 * k]]), "z", -0.028 * k, 0.028 * k, 0.01), 0, 0, 0), 0.03 * k, 0.02 * k, 0)),
+  cyl(0.035 * k, 0, 0.13 * k, "y", 0.01),
+), mat);
 
 export function archFender(w: number, h: number, o: { high?: number; mat?: number; bolt?: number } = {}): Solid {
   const high = o.high ?? 0.34;
