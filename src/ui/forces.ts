@@ -11,6 +11,7 @@ const CORE = 92;
 const CARD = 316;
 const HIGH = 58;
 const HOLD = 100;
+const HAIL = 150;
 const longOf = (vw: number): number => Math.min(470, vw * 0.29);
 const edgeOf = (vw: number): number => CORE + longOf(vw) + 106;
 export const lane = (vw: number): number => (edgeOf(vw) - CARD - 36) * 2;
@@ -19,13 +20,15 @@ interface Beat {
   hp: number;
   ghost: number;
   hurt: number;
-  order: number;
+  told: number;
+  call: number;
 }
 
 export class Forces {
   private readonly ghost: [number, number] = [SYSTEM.teamGauge, SYSTEM.teamGauge];
   private readonly beats = new Map<number, Beat>();
   private frames = 0;
+  readonly said: Record<number, string> = {};
 
   constructor(private readonly b: Brush) {}
 
@@ -34,15 +37,28 @@ export class Forces {
     for (const t of [0, 1] as const) this.ghost[t] += (w.gauge[t] - this.ghost[t]) * 0.045;
     for (const f of w.fighters) {
       let q = this.beats.get(f.slot);
-      if (!q) this.beats.set(f.slot, (q = { hp: f.hp, ghost: f.hp, hurt: 0, order: 0 }));
+      if (!q) this.beats.set(f.slot, (q = { hp: f.hp, ghost: f.hp, hurt: 0, told: 0, call: 0 }));
       if (f.hp > q.hp) q.ghost = f.hp;
       if (f.hp < q.hp) q.hurt = 1;
       q.hurt *= 0.88;
       q.hp = f.hp;
-      q.order = Math.max(0, q.order - 1);
+      q.told = Math.max(0, q.told - 1);
+      q.call = Math.max(0, q.call - 1);
+      if (!q.call) delete this.said[f.slot];
       if (q.ghost > f.hp && this.frames % 2 === 0) q.ghost = Math.max(f.hp, q.ghost - 6);
     }
-    for (const e of w.events) if (e.t === "order" && e.a === me.slot) for (const f of w.fighters) if (f.team === me.team && f !== me) this.beats.get(f.slot)!.order = HOLD;
+    for (const e of w.events) {
+      if (e.t !== "order") continue;
+      for (const f of w.fighters) {
+        if (f.team !== me.team || f === me) continue;
+        const q = this.beats.get(f.slot)!;
+        if (e.a === me.slot) q.told = HOLD;
+        else if (e.a === f.slot) {
+          q.call = HAIL;
+          this.said[f.slot] = ORDER[f.order] ?? "";
+        }
+      }
+    }
   }
 
   draw(w: World, me: Fighter, side: (team: number) => string, names: Record<number, string>, vw: number): void {
@@ -175,10 +191,10 @@ export class Forces {
       g.fillRect(x + (flip ? 0 : 0), y - 4, CARD, 4);
       g.fillRect(x, y + HIGH, CARD, 4);
     }
-    if (mate) this.mate(f, me, x, y + HIGH + 6, color, beat?.order ?? 0);
+    if (mate) this.mate(f, me, x, y + HIGH + 6, color, beat?.told ?? 0, beat?.call ?? 0);
   }
 
-  private mate(f: Fighter, me: Fighter, x: number, y: number, color: string, order: number): void {
+  private mate(f: Fighter, me: Fighter, x: number, y: number, color: string, told: number, call: number): void {
     const { b } = this;
     const { g } = b;
     const live = alive(f);
@@ -196,16 +212,32 @@ export class Forces {
     line(y + 6, 8, live ? f.boost / SYSTEM.boostMax : 0, SEA);
     if (f.st === ST.down || f.st === ST.knock) b.text("ダウン", at + 14, y + 16, 18, ALERT);
     plimsoll(b, at + w - 30, y + 10, 13, f.burstLeft > 0 ? 1 : f.ex / 100, tint, SALT, INK, BURSTS[f.burstType]!.name);
-    if (!order) return;
-    const slide = Math.min(1, (HOLD - order) / 8);
     const top = y + 34;
-    const ow = 168;
-    g.globalAlpha = Math.min(1, order / 12) * slide;
+    if (call) this.pennant(this.said[f.slot] ?? "", at, top, color, HAIL - call, call, true);
+    if (told) this.pennant(`→ ${ORDER[me.order] ?? ""}`, at, top + (call ? 58 : 0), color, HOLD - told, told, false);
+  }
+
+  private pennant(word: string, x: number, y: number, color: string, age: number, left: number, loud: boolean): void {
+    const { b } = this;
+    const { g } = b;
+    const size = loud ? 34 : 25;
+    const h = loud ? 50 : 36;
+    const out = Math.min(1, age / 7);
+    const w = (b.wide(word, size) + 44) * out;
+    const flash = loud && age < 24 && age % 8 < 4;
+    g.save();
+    g.globalAlpha = Math.min(1, left / 12);
     g.fillStyle = color;
-    g.fillRect(at + 20, y + 28, 5, 8);
-    g.fillRect(at + 20 + (ow - 60), y + 28, 5, 8);
-    b.area([[at, top], [at + ow * slide, top], [at + ow * slide - 12, top + 20], [at + ow * slide, top + 40], [at, top + 40]], color);
-    b.text(ORDER[me.order] ?? "", at + 14, top + 30, 28, INK);
-    g.globalAlpha = 1;
+    for (const q of [20, w - 40]) g.fillRect(x + q, y - 6, 5, 8);
+    b.shape([[x, y], [x + w, y], [x + w - 14, y + h / 2], [x + w, y + h], [x, y + h]]);
+    g.fillStyle = flash ? SALT : loud ? color : alpha(INK, 0.86);
+    g.fill();
+    if (!loud) {
+      g.fillStyle = color;
+      g.fillRect(x, y, 5, h);
+    }
+    g.clip();
+    b.text(word, x + 16, y + h / 2 + size * 0.36, size, loud ? INK : color);
+    g.restore();
   }
 }

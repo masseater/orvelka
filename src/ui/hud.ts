@@ -104,7 +104,7 @@ export class Hud implements Billing {
     g.lineJoin = "miter";
     const show = view.staging.hud;
     const { rack, hull, sights } = this;
-    if (show >= 1) sights.draw(w, view, this.index, me, this.paint, this.names, this.threats, vw, vh, rack.height);
+    if (show >= 1) sights.draw(w, view, this.index, me, this.paint, this.names, this.forces.said, this.threats, vw, vh, rack.height);
     const part = (x: number, y: number, run: () => void): void => {
       g.save();
       g.translate(x * (1 - show), y * (1 - show));

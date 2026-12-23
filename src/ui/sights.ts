@@ -58,7 +58,7 @@ export class Sights {
     }
   }
 
-  draw(w: World, view: BattleView, index: number, me: Fighter, side: (team: number) => string, names: Record<number, string>, threats: readonly Threat[], vw: number, vh: number, rack: number): void {
+  draw(w: World, view: BattleView, index: number, me: Fighter, side: (team: number) => string, names: Record<number, string>, said: Record<number, string>, threats: readonly Threat[], vw: number, vh: number, rack: number): void {
     const spot = (f: Fighter, up: number): Spot => {
       const { at } = view.actors.find((q) => q.slot === f.slot)!;
       const p = view.project(index, at.x, at.y + up, at.z);
@@ -79,7 +79,7 @@ export class Sights {
       if (foe && f.slot === me.target && mid.front) this.lock(w, me, f, mid, spot, side(me.team), vw, vh);
       else {
         const inside = mid.front && mid.x > 24 && mid.x < vw - 24 && mid.y > 24 && mid.y < vh - 24;
-        if (inside) this.crown(f, spot(f, 21.5), side(f.team), names[f.slot] ?? "");
+        if (inside) this.crown(f, spot(f, 21.5), side(f.team), names[f.slot] ?? "", said[f.slot] ?? "");
         else if (!foe || !hot.some((a) => Math.cos(a - bearing(f)) > 0.94)) this.beyond(f, me, bearing(f), side(f.team), vw, vh);
       }
     }
@@ -148,10 +148,16 @@ export class Sights {
     g.restore();
   }
 
-  private crown(f: Fighter, p: Spot, color: string, name: string): void {
+  private crown(f: Fighter, p: Spot, color: string, name: string, word: string): void {
     const { b } = this;
     const { g } = b;
     const y = Math.max(40, p.y);
+    if (word) {
+      const top = y - (name ? 122 : 94);
+      const wide = b.wide(word, 28) + 28;
+      b.area([[p.x - wide / 2, top], [p.x + wide / 2, top], [p.x + wide / 2, top + 40], [p.x + 9, top + 40], [p.x, top + 49], [p.x - 9, top + 40], [p.x - wide / 2, top + 40]], color);
+      b.text(word, p.x, top + 30, 28, INK, "center");
+    }
     b.shape([[p.x - 17, y - 24], [p.x + 17, y - 24], [p.x, y - 2]]);
     g.lineJoin = "round";
     g.lineWidth = 6;
