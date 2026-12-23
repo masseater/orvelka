@@ -80,6 +80,11 @@ export class Bout {
     return this.progress.get(no)?.final ?? 0;
   }
 
+  known(slot: number): number {
+    const no = this.plan.seats[slot] ?? null;
+    return no === null || no === this.me ? Number.POSITIVE_INFINITY : this.said[slot]!.gap(this.final);
+  }
+
   private level(slot: number): number {
     return AUTO + this.plan.levels[slot]!;
   }
@@ -114,7 +119,7 @@ export class Bout {
     if (to > this.timeline.head) for (const s of this.mine) this.say(s, to, read(s));
     this.testify(now);
     if (court && !this.over) this.judge(this.phase(now), court);
-    return this.timeline.advance(Math.min(to, this.final + (this.mine.length ? FARTHEST : 0)), this.final);
+    return this.timeline.advance(Math.min(to, this.final + (this.mine.length || this.over ? FARTHEST : 0)), this.final);
   }
 
   private say(slot: number, to: number, word: number): void {

@@ -1,11 +1,12 @@
 import { Cpu } from "../../src/ai/cpu.ts";
 import { NEUTRAL } from "../../src/sim/input.ts";
-import { type World, bySlot, createWorld } from "../../src/sim/state.ts";
+import { type SimEvent, type World, bySlot, createWorld } from "../../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../../src/sim/world.ts";
 import type { Bout } from "../../src/net/bout.ts";
 import { Room } from "../../src/net/room.ts";
 import type { Wish } from "../../src/net/table.ts";
 import { AUTO, type End, SEATS, Timeline } from "../../src/net/timeline.ts";
+import { Voyage } from "../../src/net/voyage.ts";
 import type { Sea } from "./sea.ts";
 
 export interface Habit {
@@ -17,6 +18,15 @@ export interface Habit {
   load?: number;
   ready?: boolean;
   jitter?: number;
+  sight?: boolean;
+}
+
+export interface Glimpse {
+  frame: number;
+  events: SimEvent[];
+  fighters: { slot: number; x: number; y: number; z: number; v: number; st: number; deaths: number }[];
+  gauge: number[];
+  over: number;
 }
 
 export interface Ending {
@@ -25,6 +35,8 @@ export interface Ending {
   hash: number;
   frames: number;
 }
+
+const w150 = (v: Voyage): boolean => v.world.over > 150;
 
 export class Sailor {
   readonly id: string;
@@ -41,6 +53,8 @@ export class Sailor {
   dead = false;
   passes = 0;
   widest = 0;
+  voyage: Voyage | null = null;
+  readonly seen: Glimpse[] = [];
   private minds = new Map<number, Cpu>();
   private loading = 0;
   private loadedAt = 0;
@@ -114,7 +128,18 @@ export class Sailor {
     room.tick();
   }
 
+  private look(b: Bout): void {
+    if (this.voyage?.plan.id !== b.plan.id) this.voyage = new Voyage(this.room, b.plan, (slot) => this.read(this.voyage!.world, slot));
+    const { voyage } = this;
+    voyage.step(voyage.due(this.clock(), 1000 / 60).steps, () => {
+      const w = voyage.world;
+      this.seen.push({ frame: w.frame, events: w.events, gauge: [...w.gauge], over: w.over, fighters: w.fighters.map((f) => ({ slot: f.slot, x: f.x, y: f.y, z: f.z, v: Math.hypot(f.vx, f.vy, f.vz), st: f.st, deaths: f.deaths })) });
+    });
+    if (w150(voyage)) this.endings.push({ ...b.verdict(), frames: b.timeline.end!.frame });
+  }
+
   private play(b: Bout): void {
+    if (this.habit.sight) return this.look(b);
     const to = Math.floor(b.phase(this.clock())) + 1;
     if (to <= 0) return;
     const line = b.timeline;
