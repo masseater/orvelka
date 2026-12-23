@@ -3,6 +3,7 @@ import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Fighter, type World, bySlot, createFighter, isReacting, spec as machineOf } from "../sim/state.ts";
 import { SYSTEM, actionsOf, meleeBy } from "../tuning.ts";
+import { lane } from "../ui/forces.ts";
 import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
 import type { Action } from "./devices.ts";
 
@@ -44,6 +45,13 @@ const hop: Hand = (d) => {
 };
 const shoot = (every: number, first = 40): Hand => (d) => pad(0, 0, d.clock % every === first ? BTN.shot : 0);
 const cpu = (level: number): Hand => (d, w, f) => (d.minds[f.slot] ??= new Cpu(f.slot, level, 11 + f.slot)).think(w);
+
+export function folded(text: string, wide: (t: string) => number, room: number): string[] {
+  if (wide(text) <= room) return [text];
+  const long = (lines: string[]): number => Math.max(...lines.map(wide));
+  const ways = Array.from(text.matchAll(/、/g), ({ index }) => [text.slice(0, index + 1), text.slice(index + 1).trim()]);
+  return ways.length ? ways.reduce((a, b) => (long(b) <= long(a) ? b : a)) : [text];
+}
 
 const F = 60;
 const QUICK = 45;
@@ -183,7 +191,7 @@ export const DRILLS: readonly DrillSpec[] = [
   },
   {
     id: "burst", name: "覚醒", why: "ブーストと弾が戻り、攻めにも逃げにも使える。もう一度で一度きりの大技", need: 1, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null], ex: true,
-    goal: (k) => `${k("shot")}${k("melee")}${k("jump")} を同時に押し、覚醒中にもう一度`,
+    goal: (k) => `${k("shot")}＋${k("melee")}＋${k("jump")} を同時に押し、覚醒中にもう一度`,
     judge: (_d, w) => (mine(w, "super") ? good("大技") : null),
   },
   {
@@ -295,29 +303,39 @@ export class Drill {
     }
     const mid = width / s / 2;
     const y = 94;
-    const goal = this.spec.goal(this.key);
+    const pad = 68;
+    const room = lane(width / s) - pad;
+    const say = (px: number): string => `700 ${px}px ${BODY}`;
     g.textAlign = "center";
     g.textBaseline = "alphabetic";
-    g.font = `700 27px ${BODY}`;
-    const wide = Math.max(g.measureText(goal).width, 380) + 68;
+    g.font = say(27);
+    const goal = folded(this.spec.goal(this.key), (t) => g.measureText(t).width, room);
+    const long = Math.max(...goal.map((t) => g.measureText(t).width));
+    const wide = Math.min(room, Math.max(long, 380)) + pad;
+    const foot = y + 36 + goal.length * 34;
     g.fillStyle = alpha(INK, 0.88);
     g.beginPath();
     g.moveTo(mid - wide / 2 + 14, y);
     g.lineTo(mid + wide / 2 + 14, y);
-    g.lineTo(mid + wide / 2 - 14, y + 104);
-    g.lineTo(mid - wide / 2 - 14, y + 104);
+    g.lineTo(mid + wide / 2 - 14, foot + 34);
+    g.lineTo(mid - wide / 2 - 14, foot + 34);
     g.fill();
-    if (this.done) g.font = "700 40px Orvelka";
     g.fillStyle = this.done ? SEA : SALT;
-    g.fillText(this.done ? "デキタ" : goal, mid, y + (this.done ? 48 : 42));
+    if (this.done) {
+      g.font = "700 40px Orvelka";
+      g.fillText("デキタ", mid, (y + foot) / 2 + 13);
+    } else {
+      g.font = say(27 * Math.min(1, room / long));
+      goal.forEach((t, i) => g.fillText(t, mid, y + 42 + i * 34));
+    }
     const n = this.spec.need;
     const gap = 58;
     const x0 = mid - ((n - 1) * gap) / 2;
     g.strokeStyle = GOLD;
     g.lineWidth = 6;
     g.beginPath();
-    g.moveTo(x0 - 40, y + 76);
-    g.lineTo(x0 + (n - 1) * gap + 40, y + 76);
+    g.moveTo(x0 - 40, foot + 6);
+    g.lineTo(x0 + (n - 1) * gap + 40, foot + 6);
     g.stroke();
     for (let i = 0; i < n; i++) {
       const x = x0 + i * gap;
@@ -326,10 +344,10 @@ export class Drill {
       g.lineWidth = 5;
       g.strokeStyle = GOLD;
       g.beginPath();
-      g.moveTo(x - 13, y + 76);
-      g.lineTo(x, y + 63);
-      g.lineTo(x + 13, y + 76);
-      g.lineTo(x, y + 89);
+      g.moveTo(x - 13, foot + 6);
+      g.lineTo(x, foot - 7);
+      g.lineTo(x + 13, foot + 6);
+      g.lineTo(x, foot + 19);
       g.closePath();
       g.fill();
       g.stroke();
@@ -339,9 +357,9 @@ export class Drill {
       g.font = `700 24px ${BODY}`;
       const w = g.measureText(this.note).width + 44;
       g.fillStyle = this.noteOk ? SEA : ROSE;
-      g.fillRect(mid - w / 2, y + 112, w, 42);
+      g.fillRect(mid - w / 2, foot + 42, w, 42);
       g.fillStyle = this.noteOk ? INK : SALT;
-      g.fillText(this.note, mid, y + 142);
+      g.fillText(this.note, mid, foot + 72);
       g.globalAlpha = 1;
     }
   }

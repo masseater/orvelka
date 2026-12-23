@@ -13,6 +13,7 @@ const STRIP = 30;
 const NOTCH = 20;
 
 export const CREST = FOOT + TALL + STRIP;
+export const HULL = X + WIDE;
 
 export const vigour = (k: number): string => (k < 0.25 ? ALERT : k < 0.5 ? GOLD : SALT);
 

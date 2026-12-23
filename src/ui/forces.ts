@@ -11,6 +11,9 @@ const CORE = 92;
 const CARD = 316;
 const HIGH = 58;
 const HOLD = 100;
+const longOf = (vw: number): number => Math.min(470, vw * 0.29);
+const edgeOf = (vw: number): number => CORE + longOf(vw) + 106;
+export const lane = (vw: number): number => (edgeOf(vw) - CARD - 36) * 2;
 
 interface Beat {
   hp: number;
@@ -43,7 +46,7 @@ export class Forces {
   }
 
   draw(w: World, me: Fighter, side: (team: number) => string, names: Record<number, string>, vw: number): void {
-    const long = Math.min(470, vw * 0.29);
+    const long = longOf(vw);
     const mine = me.team as 0 | 1;
     const mark = w.fighters.find((f) => f.slot === me.target);
     ([mine, (1 - mine) as 0 | 1] as const).forEach((t, i) => {
@@ -51,7 +54,7 @@ export class Forces {
       const next = i ? (mark?.team === t && alive(mark) ? mark : w.fighters.filter((f) => f.team === t && alive(f)).sort((a, z) => spec(z).cost - spec(a).cost)[0]) : me;
       this.wing(w.gauge[t], this.ghost[t], next && alive(next) ? spec(next).cost : 0, side(t), vw / 2, long, dir);
       w.fighters.filter((f) => f.team === t && f !== me).forEach((f, n) => {
-        const edge = vw / 2 + dir * (CORE + long + 106);
+        const edge = vw / 2 + dir * edgeOf(vw);
         this.card(w, f, me, side(t), names[f.slot] ?? "", dir > 0 ? edge - CARD : edge, TOP + BAR + 26 + n * (HIGH + 8), dir);
       });
     });

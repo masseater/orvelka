@@ -4,6 +4,8 @@
   --gold: #f2a900;
   --sea: #6fc3a6;
   --rose: #d12a52;
+  --own: #35d3e6;
+  --foe: #ff4a66;
   --b: clamp(min(6px, 0.73vw), min(1vh, 0.62vw), 15px);
   --u: var(--b);
   --p: calc(var(--b) * 47);
@@ -140,11 +142,11 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .lineup section { margin-top: calc(var(--u) * 2.4); }
 .lineup section:first-child { margin-top: 0; }
 .lineup h2 { font-size: calc(var(--u) * 2); }
-.lineup .own h2 { color: var(--gold); }
-.lineup .foe h2 { color: color-mix(in srgb, var(--rose) 62%, var(--salt)); }
+.lineup .own h2, .lineup .own .draft { color: var(--own); }
+.lineup .foe h2, .lineup .foe .draft { color: var(--foe); }
 .lineup section div { display: grid; grid-template-columns: 1fr auto; align-items: baseline; padding: calc(var(--u) * 0.8) 0; border-bottom: 2px solid var(--line); }
 .lineup section div b { font-size: calc(var(--u) * 2.4); }
-.lineup section div .draft { font-size: calc(var(--u) * 2.6); color: var(--gold); }
+.lineup section div .draft { font-size: calc(var(--u) * 2.6); }
 .lineup section div small { grid-column: 1 / -1; color: var(--dim); font-size: 0.9em; }
 .lineup > p { margin-top: calc(var(--u) * 1.8); }
 
@@ -153,12 +155,11 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .chart .rise { fill: color-mix(in srgb, var(--sea) 13%, transparent); stroke: color-mix(in srgb, var(--sea) 60%, transparent); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .chart .slope path { stroke: var(--salt); stroke-width: 2; opacity: 0.75; }
 .chart .ticks path, .chart .rule path { stroke: color-mix(in srgb, var(--salt) 60%, transparent); stroke-width: 2; fill: none; }
-.chart .own { fill: var(--gold); }
-.chart .foe { fill: var(--rose); }
+.chart .own { fill: var(--own); }
+.chart .foe { fill: var(--foe); }
 .chart .rule path { stroke: var(--gold); stroke-width: 3; }
 .chart text { font: 700 18px var(--body); text-anchor: middle; }
 .chart text.own, .chart text.foe { font-size: 20px; text-anchor: start; paint-order: stroke; stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; }
-.chart text.foe { fill: color-mix(in srgb, var(--rose) 62%, var(--salt)); }
 
 .fleet { position: absolute; left: calc(var(--w) - var(--b) * 8.4); right: calc(var(--p) + var(--b) * 2); bottom: calc(var(--b) * 3); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.75); font-weight: 700; }
 .fleet:empty { display: none; }
@@ -185,7 +186,7 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .sheet th { color: var(--dim); font-weight: 600; font-size: 0.85em; }
 .sheet td:first-child, .sheet th:first-child { text-align: left; }
 .sheet td .draft { font-size: 1.3em; }
-.sheet tr.me td { color: var(--gold); }
+.sheet tr.me td { color: var(--own); }
 
 .panel.why { width: calc(var(--b) * 58); padding: calc(var(--u) * 5) calc(var(--b) * 4) calc(var(--u) * 3) calc(var(--b) * 11); }
 .why h2 { font-size: calc(var(--u) * 2); font-weight: 700; margin-top: calc(var(--u) * 2.4); display: flex; justify-content: space-between; align-items: baseline; }
@@ -193,7 +194,7 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .why h2 .draft { font-size: calc(var(--u) * 3); }
 .why ul { list-style: none; padding: 0; margin-top: calc(var(--u) * 0.6); }
 .why li { display: grid; grid-template-columns: 1fr auto calc(var(--u) * 7); gap: calc(var(--u) * 1.4); align-items: baseline; padding: calc(var(--u) * 0.6) 0 calc(var(--u) * 1.1); position: relative; font-size: calc(var(--u) * 1.8); }
-.why li::after { content: ""; position: absolute; left: 0; bottom: calc(var(--u) * 0.2); height: calc(var(--u) * 0.6); width: var(--v); background: var(--rose); }
+.why li::after { content: ""; position: absolute; left: 0; bottom: calc(var(--u) * 0.2); height: calc(var(--u) * 0.6); width: var(--v); background: var(--foe); }
 .why li em { font-style: normal; text-align: right; font-size: 1.3em; }
 .why li span { color: var(--dim); }
 .why p { margin-top: calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.8); line-height: 1.6; }

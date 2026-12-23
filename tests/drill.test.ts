@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DRILLS, Drill } from "../src/app/drill.ts";
+import { DRILLS, Drill, folded } from "../src/app/drill.ts";
 import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
 import { ST, type Fighter, type World, bySlot, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
@@ -89,6 +89,11 @@ describe("ケイコ", () => {
       expect(r.d.count, script).toBe(0);
       expect(r.said.some((s) => s.endsWith("bad")), script).toBe(true);
     }
+  });
+  test("長い課題の文は、読点で2行に分ける", () => {
+    const goal = DRILLS.find((d) => d.id === "triple")!.goal((a) => (a === "jump" ? "スペース" : "J"));
+    expect(folded(goal, (t) => t.length, 99)).toEqual([goal]);
+    expect(folded(goal, (t) => t.length, 24)).toEqual(["J、スペース を2回、J、スペース を2回、", "J を途切れさせずに当てる"]);
   });
   test("溜め撃ちは、立ったまま離しても数えない", () => {
     expect(run("charge", cycle("A*110 5*2", 60), 900).d.count).toBe(0);

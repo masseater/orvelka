@@ -1,9 +1,7 @@
 import { CAUSE, type Ledger, type Lesson, clock } from "../app/ledger.ts";
 import { type World, bySlot } from "../sim/state.ts";
 import { SYSTEM } from "../tuning.ts";
-
-const OWN = "#c98b00";
-const FOE = "#d12a52";
+import { SIDE } from "./palette.ts";
 
 const W = 420;
 const H = 132;
@@ -38,7 +36,7 @@ function tide(l: Ledger, team: number, lesson: Lesson, sides: readonly [string, 
   const spots = spread(lesson.scenes.map((o) => x(o.frame)));
   const marks = lesson.scenes.map((o, i) => `<path d="M${x(o.frame).toFixed(1)} ${H - 26}v8L${spots[i]!.toFixed(1)} ${H - 6}" /><text x="${spots[i]!.toFixed(1)}" y="${H + 14}">${clock(o.frame)}</text>`).join("");
   return `<svg class="tide" viewBox="-4 0 ${W + 122} ${H + 18}" role="img" aria-label="両軍の戦力の移り変わり">
-<path class="base" d="M0 ${y(0)}H${W}" /><path d="${step(1 - team)}" stroke="${FOE}" /><path d="${step(team)}" stroke="${OWN}" />
+<path class="base" d="M0 ${y(0)}H${W}" /><path d="${step(1 - team)}" stroke="${SIDE[1]}" /><path d="${step(team)}" stroke="${SIDE[0]}" />
 <text class="end" x="${W + 8}" y="${ya + 7}">${sides[0]} ${end(team)}</text><text class="end" x="${W + 8}" y="${yb + 7}">${sides[1]} ${end(1 - team)}</text><g class="marks">${marks}</g></svg>`;
 }
 

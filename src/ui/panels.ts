@@ -40,7 +40,7 @@ export function armsPanel(i: number, key?: KeyOf): Panel {
   const chain = kinds(forksOf(i, "melee.n").map((b: Fork) => [b.lever ? LEAN[b.lever] : PUSH[b.press], `${b.to.label}${b.mode === undefined ? "" : `（${m.modes[b.mode]!.name}）`}`]));
   return {
     kind: "spec",
-    html: `${plate(i)}<dl>${move("A", "shot", a.main[0])}${move(other, null, a.main[1])}${row("B", "melee", m.melee.n.label, melee)}<dt class="by">当てて</dt><dd><small>${chain}</small></dd>${move("A+B", "sub", a.sub[0])}${move(other, null, a.sub[1])}${move("A+C", "spShot", a.spShot)}${move("B+C", "spMelee", a.spMelee)}${move("A 溜め", null, a.chargeShot)}${move("B 溜め", null, a.chargeMelee)}${move("覚醒中", "burst", a.super)}</dl>`,
+    html: `${plate(i)}<dl>${move("A", "shot", a.main[0])}${move(other, null, a.main[1])}${row("B", "melee", m.melee.n.label, melee)}<dt class="by">当てて</dt><dd><small>${chain}</small></dd>${move("A+B", "sub", a.sub[0])}${move(other, null, a.sub[1])}${move("A+C", "spShot", a.spShot)}${move("B+C", "spMelee", a.spMelee)}${move("溜A", null, a.chargeShot)}${move("溜B", null, a.chargeMelee)}${move("覚醒中", "burst", a.super)}</dl>`,
   };
 }
 

@@ -14,6 +14,7 @@ const TAG = 60;
 const NOTCH = 12;
 const EDGE = 40;
 const FULL = 0.999;
+export const RACK = EDGE + WIDE + 74;
 
 export const LABEL: Record<Key, string> = { main: "A", sub: "A+B", spShot: "A+C", spMelee: "B+C", chargeShot: "溜A", chargeMelee: "溜B" };
 const FLAG: Record<Key, readonly Area[]> = {

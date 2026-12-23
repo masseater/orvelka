@@ -3,11 +3,14 @@ import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
 import { ST, type Fighter, type World, bySlot, isReacting } from "../sim/state.ts";
 import { SYSTEM } from "../tuning.ts";
 import { type TrainingOptions, defaultTraining } from "./dummy.ts";
+import { HULL } from "../ui/hull.ts";
 import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
+import { RACK } from "../ui/rack.ts";
 
 const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, btn });
 
 export type Phase = "free" | "start" | "active" | "end" | "land" | "hurt" | "safe" | "move";
+const PAST = 110;
 const COLOR: Record<Phase, string> = { free: "#5b4a5e", start: GOLD, active: ROSE, end: "#7e9fd0", land: "#e9e2d2", hurt: "#ff7a45", safe: SEA, move: "#8a6f8d" };
 
 export function phaseOf(f: Fighter, w: World): Phase {
@@ -103,7 +106,7 @@ export class Training {
     else this.quiet = 0;
     if (this.quiet < 20) this.rows.forEach((r, i) => {
       r.push(p[i]!);
-      if (r.length > 110) r.shift();
+      if (r.length > PAST) r.shift();
     });
     if (p[0] === "land" || p[0] === "end" || p[0] === "hurt") this.stunNow++;
     else if (this.stunNow) {
@@ -126,21 +129,25 @@ export class Training {
     const me = bySlot(w, this.me)!;
     const foe = bySlot(w, this.foe)!;
     if (o.stun) {
-      const x = vw / 2 - 440;
-      const y = height / s - 158;
+      const legend: [Phase, string][] = [["start", "出始め"], ["active", "攻撃"], ["end", "戻り"], ["land", "着地硬直"], ["hurt", "のけぞり"], ["safe", "無敵"], ["move", "移動"]];
+      const long = Math.min(PAST, Math.floor((vw - HULL - RACK - 48) / 8));
+      const per = Math.min(legend.length, Math.floor((long * 8 - 176) / 96));
+      const deep = Math.ceil(legend.length / per) * 20 + 72;
+      const x = HULL + (vw - HULL - RACK - long * 8) / 2;
+      const y = height / s - 66 - deep;
       g.fillStyle = alpha(INK, 0.84);
-      g.fillRect(x - 12, y - 8, 908, 92);
-      this.rows.forEach((r, i) => r.forEach((p, k) => {
+      g.fillRect(x - 12, y - 8, long * 8 + 28, deep);
+      this.rows.forEach((r, i) => r.slice(-long).forEach((p, k) => {
         g.fillStyle = COLOR[p];
         g.fillRect(x + k * 8, y + i * 25, 7, 21);
       }));
-      const legend: [Phase, string][] = [["start", "出始め"], ["active", "攻撃"], ["end", "戻り"], ["land", "着地硬直"], ["hurt", "のけぞり"], ["safe", "無敵"], ["move", "移動"]];
       legend.forEach(([p, n], k) => {
+        const [lx, ly] = [x + (k % per) * 96, y + 56 + Math.floor(k / per) * 20];
         g.fillStyle = COLOR[p];
-        g.fillRect(x + k * 96, y + 56, 12, 12);
-        text(n, x + 16 + k * 96, y + 68, SALT, 14);
+        g.fillRect(lx, ly, 12, 12);
+        text(n, lx + 16, ly + 12, SALT, 14);
       });
-      text(`直前の硬直 ${this.stunNow || this.lastStun}F`, x + 712, y + 69, GOLD, 16);
+      text(`直前の硬直 ${this.stunNow || this.lastStun}F`, x + long * 8 - 168, y + 69, GOLD, 16);
     }
     if (o.boost || o.homing) {
       const x = 34;
