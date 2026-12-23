@@ -185,7 +185,7 @@ if (!isMainThread) {
   if (flags.has("out")) writeFileSync(flags.get("out"), JSON.stringify(report, null, 1));
   if (flags.has("write")) {
     const page = new URL("../docs/results.md", import.meta.url);
-    const byCost = [...report.mechs.entries()].sort(([a], [b]) => MACHINES[b].cost - MACHINES[a].cost).map(([i, m]) => [m.name, `${MACHINES[i].cost}`, `${m.win}%`, `${m.dealt}`]);
+    const byCost = [...report.mechs.entries()].sort(([a], [b]) => MACHINES[b].cost - MACHINES[a].cost).map(([i, m]) => [m.name, `${MACHINES[i].cost}`, `${m.win.toFixed(1)}%`, `${m.dealt}`]);
     const opened = { land: "着地の隙", act: "武装の途中", melee: "格闘の途中", fall: "落下中", dash: "ダッシュ中", rise: "上昇中", ground: "地上", dashEnd: "ダッシュの終わり", slide: "滑り", step: "ステップ中", recoil: "弾かれた隙", guard: "盾のあいだ" };
     const starts = Object.entries(report.opens).slice(0, 4).map(([k, v]) => `${opened[k] ?? k} ${v}%`).join("、");
     const [top] = report.actions;
