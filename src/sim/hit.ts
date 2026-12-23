@@ -114,6 +114,8 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     gainEx(h.attacker, SYSTEM.splice.ex);
     const mate = allyOf(w, h.attacker);
     if (mate) gainEx(mate, SYSTEM.splice.ex);
+    const line = w.lines[h.attacker.team as 0 | 1];
+    if (line.cool > 1) line.cool = Math.max(1, line.cool - SYSTEM.splice.wind);
   }
   v.spliceBy = h.attacker.slot;
   v.spliceAge = 0;
@@ -125,7 +127,13 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   else v.hp -= dmg;
   v.lastHitBy = h.attacker.slot;
   h.attacker.dealt += dmg;
-  if (v.st === ST.land) h.attacker.landHits++;
+  if (v.st === ST.land) {
+    h.attacker.landHits++;
+    if (v.taken === dmg) {
+      h.attacker.caughtOn++;
+      v.caught++;
+    }
+  }
   gainEx(h.attacker, (dmg / 100) * SYSTEM.ex.dealtPer100);
   gainEx(v, (dmg / v.hpMax) * 100 * SYSTEM.ex.hurtPerPercent[spec(v).cost]!);
 

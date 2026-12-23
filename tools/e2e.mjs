@@ -52,7 +52,7 @@ async function open(query = "?manual&short&seed=11") {
       ran += await page.evaluate((play) => {
         const o = window.orvelka;
         const key = (down, code) => dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code }));
-        const names = ["KeyJ", "KeyK", "Space", "KeyL", "KeyU", "KeyI", "KeyO", "KeyP", "KeyH"];
+        const names = ["KeyJ", "KeyK", "Space", "KeyL", "KeyU", "KeyI", "KeyO", "KeyP", "KeyH", "Semicolon"];
         const mind = o.pilot(0, 4, 3);
         let held = new Set();
         let n = 0;
@@ -131,11 +131,18 @@ const scenes = {
     const a = await t.fight(true);
     const v = await t.title();
     await t.shot("tag-result");
+    const scene = await t.page.evaluate(() => window.orvelka.sheet.spec.rows.find((r) => r.label.includes("被弾"))?.label ?? null);
+    if (scene) {
+      await t.choose(scene);
+      await t.inMatch("replay");
+      await t.fight(false, 4000);
+      await t.expect(v, "場面を見て結果へ戻る");
+    }
     await t.choose("編成を変える");
     await t.page.waitForFunction(() => window.orvelka.sheet?.spec.title === "2×2 タッグ");
     await t.press("Escape");
     await t.expect("メニュー", "戻る");
-    return `${v}(${a.frames}F)、編成へ戻る`;
+    return `${v}(${a.frames}F)、${scene ?? "被弾なし"}、編成へ戻る`;
   },
   async pair(t) {
     await boot(t);
@@ -192,6 +199,32 @@ const scenes = {
     await t.choose("メニューへ");
     return log.join("、");
   },
+  async drills(t) {
+    await boot(t);
+    await t.choose("ケイコ");
+    await t.expect("ケイコ", "一覧");
+    await t.choose("ブーストダッシュ");
+    await t.inMatch("training");
+    for (let k = 0; k < 12 && !(await t.title()); k++) {
+      await t.page.keyboard.down("KeyW");
+      await t.press("Space", "Space");
+      await t.drive(12);
+      await t.page.keyboard.up("KeyW");
+      await t.drive(k > 3 ? 60 : 40);
+    }
+    await t.expect("デキタ", "1つ目を終える");
+    await t.shot("drill-done");
+    await t.choose("次へ");
+    await t.inMatch("training");
+    const id = await t.page.evaluate(() => window.orvelka.match.drill.spec.id);
+    await t.shot("drill");
+    await t.press("Escape");
+    await t.choose("ケイコの一覧へ");
+    await t.page.waitForFunction(() => window.orvelka.sheet?.spec.title === "ケイコ", null, { timeout: 240000 });
+    const mark = await t.page.evaluate(() => window.orvelka.sheet.spec.rows[0].value());
+    if (id !== "land" || mark !== "できた") throw new Error(`${id} ${mark}`);
+    return "1つ目を達成、次へ進む、印が残る";
+  },
   async training(t) {
     await boot(t);
     await t.choose("トレーニング");
@@ -232,12 +265,13 @@ const scenes = {
     await t.shot("menu");
     await t.choose("アソビカタ");
     const pages = new Set();
-    for (let k = 0; k < 8; k++) {
+    const count = await t.page.evaluate(() => window.orvelka.sheet.spec.rows.length - 1);
+    for (let k = 0; k < count; k++) {
       pages.add(await t.page.evaluate(() => document.querySelector(".page").textContent));
       if (k === 0) await t.shot("guide");
       await t.press("ArrowDown");
     }
-    if (pages.size !== 8) throw new Error(`遊び方のページが${pages.size}`);
+    if (pages.size !== count) throw new Error(`遊び方のページが${pages.size}`);
     await t.press("Escape");
     await t.choose("セッテイ");
     await t.shot("settings");

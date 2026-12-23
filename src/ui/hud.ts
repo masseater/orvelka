@@ -1,5 +1,6 @@
 import { dashCost } from "../sim/fighter.ts";
 import { ST, type Fighter, type Shot, type World, actionsOf, alive, allyOf, bySlot, spec } from "../sim/state.ts";
+import { canHaul, lineSpan, savable } from "../sim/line.ts";
 import { lockState } from "../sim/shots.ts";
 import { segmentHit } from "../sim/stage.ts";
 import { BURSTS, SYSTEM } from "../tuning.ts";
@@ -9,7 +10,7 @@ import { BODY, BURST, GOLD, INK, ROSE, SALT, SEA, SIDE, alpha } from "./palette.
 const ORDER = ["ジユウ", "マエへ", "サガレ", "ネライ"];
 const SLOT_LABEL = ["A", "A", "A+B", "A+B", "A+C", "B+C", "A長", "B長"];
 
-type Kind = "shot" | "laser" | "missile" | "melee" | "mine" | "lock";
+type Kind = "shot" | "laser" | "missile" | "melee" | "mine" | "lock" | "line";
 export interface Threat {
   kind: Kind;
   x: number;
@@ -39,6 +40,17 @@ export function threatsTo(w: World, me: Fighter): Threat[] {
     if (closing <= 0) continue;
     const o = from(s);
     out.push({ kind: s.spec.look === "missile" ? "missile" : "shot", x: s.x, y: s.y, z: s.z, near: Math.max(0, 1 - d / 190), key: `s${o?.slot ?? 9}${s.source}` });
+  }
+  const rival = (1 - me.team) as 0 | 1;
+  const span = w.lines[rival].taut ? lineSpan(w, rival) : null;
+  if (span) {
+    const { a, b } = span;
+    const ux = b.x - a.x;
+    const uz = b.z - a.z;
+    const t = Math.min(0.95, Math.max(0.05, ((me.x - a.x) * ux + (me.z - a.z) * uz) / Math.max(1, ux * ux + uz * uz)));
+    const at = { x: a.x + ux * t, y: a.y + (b.y - a.y) * t + SYSTEM.body.center, z: a.z + uz * t };
+    const d = Math.hypot(at.x - me.x, at.z - me.z);
+    if (d < 58) out.push({ kind: "line", ...at, near: 1 - d / 70, key: "line" });
   }
   for (const f of w.fighters) {
     if (f.team === me.team || !alive(f) || f.target !== me.slot) continue;
@@ -73,12 +85,17 @@ export class Hud {
   private hurt = 0;
   private lockAge = 0;
   private ring = { x: 0, y: 0, left: false };
-  private ropes = 0;
+  private taught: Record<string, number> = {};
+  private mateDanger = false;
+  private mateBoost = 1;
+  private pullGlow = 0;
+  private coil = 0;
   private lastTarget = -1;
   private frames = 0;
   private gaugeGhost: [number, number] = [6000, 6000];
   threats: Threat[] = [];
   hint = "";
+  lineKey = "";
 
   constructor(readonly canvas: HTMLCanvasElement, readonly slot: number, private index: number) {
     this.g = canvas.getContext("2d")!;
@@ -122,12 +139,32 @@ export class Hud {
         if (v.team !== me.team) this.notice("ゲキハ", `${spec(v).name}  -${e.v}`, SIDE[me.team]!, 110);
         else if (v !== me) this.notice("アイカタ ダウン", `-${e.v}`, ROSE, 100);
       }
-      if (e.t === "splice" && bySlot(w, e.a)?.team === me.team) this.notice("ツギナワ", this.ropes++ < 2 ? "相方の追撃で威力が戻る" : "", SEA, 70);
+      if (e.t === "splice" && bySlot(w, e.a)?.team === me.team) this.notice("ツギナワ", this.lesson("splice", "相方の追撃で威力が戻る"), SEA, 70);
+      if (e.t === "haul" && e.a === this.slot) this.notice("ヒイタ", this.lesson("haul", "相方の着地を消した。次の自分の着地は重い"), GOLD, 60);
+      if (e.t === "haul" && e.b === this.slot) this.notice("ヒカレタ", this.lesson("hauled", "空中で動ける。もう一度着地を選べる"), GOLD, 60);
+      if (e.t === "snap") {
+        const ours = bySlot(w, e.a)?.team === me.team;
+        this.notice(ours ? "キラレタ" : "キッタ", ours ? this.lesson("snapped", "綱に弾が当たると切れて、相方が落ちる") : this.lesson("cut", "落ちた相手は動けない"), ours ? ROSE : GOLD, 80);
+      }
+      if (e.t === "trip" && e.b === this.slot) this.notice("カカッタ", this.lesson("trip", "敵の綱。ステップで通り抜けられる"), ROSE, 70);
+      if (e.t === "trip" && bySlot(w, e.a)?.team === me.team) this.notice("カケタ", "", SEA, 60);
       if (e.t === "deflect" && e.a === this.slot) this.notice("ハジイタ", "", SEA, 40);
       if (e.t === "burst" && e.a === this.slot) this.notice(BURSTS[me.burstType]!.reading, "", BURST[me.burstType]!, 70);
     }
+    const mate = allyOf(w, me);
+    const pull = !!mate && canHaul(w, me);
+    this.mateDanger = pull && threatsTo(w, mate).some((t) => t.kind !== "lock" && t.kind !== "line" && t.near > 0.2);
+    this.pullGlow += ((pull ? 1 : 0) - this.pullGlow) * (pull ? 0.5 : 0.14);
+    if (mate) this.mateBoost += (mate.boost / SYSTEM.boostMax - this.mateBoost) * 0.4;
+    const line = w.lines[me.team as 0 | 1];
+    this.coil += line.haul >= 0 ? 0.5 : line.taut ? 0.05 : line.cool ? -0.03 : 0;
     for (const n of this.notices) n.age++;
     this.notices = this.notices.filter((n) => n.age < n.life);
+  }
+
+  private lesson(key: string, text: string): string {
+    this.taught[key] = (this.taught[key] ?? 0) + 1;
+    return this.taught[key]! <= 2 ? text : "";
   }
 
   private text(s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = "left", weight = 700, family = "Orvelka"): void {
@@ -170,6 +207,7 @@ export class Hud {
     this.condition(me, vh);
     this.weapons(me, vw, vh);
     if (alive(me)) this.boost(me, vw, vh);
+    this.tether(w, me, vw, vh);
     this.comboBox(vw, vh);
     this.messages(vw, vh);
     if (me.st === ST.dead && !w.over) {
@@ -384,6 +422,125 @@ export class Hud {
     g.globalAlpha = 1;
   }
 
+  private tether(w: World, me: Fighter, vw: number, vh: number): void {
+    const mate = allyOf(w, me);
+    if (!mate || w.setup.noLine) return;
+    const g = this.g;
+    const line = w.lines[me.team as 0 | 1];
+    const x = vw / 2 + Math.min(316, vw * 0.24) + 15;
+    const y0 = vh * 0.64;
+    const h = vh * 0.24;
+    const at = (t: number): [number, number] => [x + 22 * (1 - (1 - t) ** 2), y0 + h * (1 - t)];
+    const strip = (a: number, b: number, wide: number, color: string): void => {
+      g.beginPath();
+      for (let i = 0; i <= 12; i++) {
+        const [px, py] = at(a + ((b - a) * i) / 12);
+        if (i) g.lineTo(px, py);
+        else g.moveTo(px, py);
+      }
+      for (let i = 12; i >= 0; i--) {
+        const [px, py] = at(a + ((b - a) * i) / 12);
+        g.lineTo(px - wide, py - 3);
+      }
+      g.closePath();
+      g.fillStyle = color;
+      g.fill();
+    };
+    const up = alive(mate);
+    const pull = up && canHaul(w, me);
+    const fall = up && savable(mate);
+    const flash = this.frames % (this.mateDanger ? 6 : 12) < (this.mateDanger ? 3 : 7);
+    const hot = this.mateDanger ? ROSE : GOLD;
+    strip(-0.02, 1.02, 13, alpha(INK, 0.7));
+    const k = up ? this.mateBoost : 0;
+    if (k > 0.01) strip(0, k, 8, fall ? hot : k < 0.25 ? GOLD : alpha(SIDE[me.team]!, 0.9));
+    const [tx, ty] = at(1);
+    g.fillStyle = SIDE[me.team]!;
+    g.beginPath();
+    g.moveTo(tx - 16, ty - 20);
+    g.lineTo(tx + 4, ty - 20);
+    g.lineTo(tx - 6, ty - 8);
+    g.closePath();
+    g.fill();
+    const [cx, cy] = [x - 6, y0 + h + 34];
+    const spare = line.cool > 0 ? 1 - line.cool / Math.max(1, line.coolMax) : line.taut ? 1 - line.taut / SYSTEM.line.tautMax : 1;
+    const ready = line.cool === 0;
+    const tint = line.haul >= 0 || line.taut ? GOLD : ready ? SALT : alpha(SALT, 0.5);
+    g.beginPath();
+    g.arc(cx, cy, 25, 0, 7);
+    g.fillStyle = alpha(INK, 0.78);
+    g.fill();
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(this.coil);
+    g.lineCap = "round";
+    for (const [r, a, b] of [[8, 0.4, 5.6], [13.5, 2.2, 7.6], [19, 0, 5]] as const) {
+      const cut = a + (b - a) * (ready ? 1 : Math.min(1, spare * 1.05));
+      g.lineWidth = 3.4;
+      g.strokeStyle = alpha(SALT, 0.16);
+      g.beginPath();
+      g.arc(0, 0, r, a, b);
+      g.stroke();
+      g.strokeStyle = tint;
+      g.beginPath();
+      g.arc(0, 0, r, a, cut);
+      g.stroke();
+    }
+    g.lineCap = "butt";
+    g.restore();
+    if (line.cool > 0) this.text(String(Math.ceil(line.cool / 60)), cx + 34, cy + 9, 24, alpha(SALT, 0.75));
+    else if (line.taut) this.text("ハリ", cx + 34, cy + 9, 24, GOLD);
+    if (this.pullGlow > 0.05) {
+      g.globalAlpha = Math.min(1, this.pullGlow * 1.4) * (pull && !flash ? 0.72 : 1);
+      this.plate(cx + 30, cy - 22, this.lineKey ? 152 : 104, 40, hot, 0.16);
+      this.text(this.mateDanger ? "ヒケ!" : "ヒケル", cx + 42, cy + 9, 28, this.mateDanger ? SALT : INK);
+      if (this.lineKey) this.text(this.lineKey, cx + 168, cy + 7, 20, this.mateDanger ? SALT : INK, "center", 800, BODY);
+      g.globalAlpha = 1;
+    }
+  }
+
+  private mateMark(x: number, y: number, inside: boolean, angle: number, me: Fighter, mate: Fighter): void {
+    const g = this.g;
+    const hot = this.mateDanger ? ROSE : GOLD;
+    const glow = this.pullGlow;
+    if (glow > 0.05) {
+      const r = 26 + (1 - glow) * 30 + Math.sin(this.frames * 0.5) * 2;
+      g.globalAlpha = Math.min(1, glow * 1.3);
+      for (const [wide, c] of [[8, alpha(INK, 0.6)], [4, hot]] as const) {
+        g.lineWidth = wide;
+        g.strokeStyle = c;
+        g.beginPath();
+        g.arc(x, y, r, 0, 7);
+        g.stroke();
+      }
+      g.lineWidth = 6;
+      g.strokeStyle = alpha(INK, 0.85);
+      g.font = "700 24px Orvelka";
+      g.textAlign = "center";
+      const word = this.mateDanger ? "ヒケ!" : "ヒケル";
+      g.strokeText(word, x, y - r - 9);
+      this.text(word, x, y - r - 9, 24, hot, "center");
+      g.globalAlpha = 1;
+    }
+    if (inside) return;
+    const color = mate.hp / mate.hpMax < 0.3 ? ROSE : SIDE[me.team]!;
+    g.save();
+    g.translate(x, y);
+    g.rotate(angle);
+    g.beginPath();
+    g.moveTo(17, 0);
+    g.lineTo(-8, -12);
+    g.lineTo(-2, 0);
+    g.lineTo(-8, 12);
+    g.closePath();
+    g.lineWidth = 5;
+    g.strokeStyle = alpha(INK, 0.8);
+    g.stroke();
+    g.fillStyle = color;
+    g.fill();
+    g.restore();
+  }
+
   private shackle(x: number, y: number, r: number, red: boolean, color: string, spin: number): void {
     const g = this.g;
     g.save();
@@ -462,6 +619,17 @@ export class Hud {
         }
         continue;
       }
+      if (f.team === me.team) {
+        const m = spot(f, SYSTEM.body.center);
+        const inside = m.front && m.x > 30 && m.x < vw - 30 && m.y > 30 && m.y < vh - 30;
+        if (inside) this.mateMark(m.x, m.y, true, 0, me, f);
+        else {
+          const bearing = Math.atan2(f.x - me.x, f.z - me.z) - cam.heading;
+          const ex = vw / 2 - Math.sin(bearing) * vw * 0.42;
+          const ey = vh * 0.5 - Math.cos(bearing) * vh * 0.37;
+          this.mateMark(ex, ey, false, Math.atan2(ey - vh / 2, ex - vw / 2), me, f);
+        }
+      }
       if (!p.front || p.x < 20 || p.x > vw - 20) continue;
       g.beginPath();
       g.moveTo(p.x - 11, p.y - 14);
@@ -484,7 +652,7 @@ export class Hud {
     for (const t of merged.values()) {
       const p = view.project(this.index, t.x, t.y + (t.kind === "melee" || t.kind === "lock" ? 9 : 0), t.z);
       const inside = p.front && Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.94;
-      if (inside && t.kind !== "melee") continue;
+      if (inside && t.kind !== "melee" && t.kind !== "line") continue;
       const bearing = Math.atan2(t.x - me.x, t.z - me.z) - cam.heading;
       const side = -Math.sin(bearing);
       const fwd = Math.cos(bearing);
@@ -492,7 +660,7 @@ export class Hud {
       const ey = vh * 0.5 - fwd * vh * 0.32;
       if (inside) {
         const q = { x: (p.x * 0.5 + 0.5) * vw, y: (0.5 - p.y * 0.5) * vh };
-        if (this.frames % 8 < 5) this.icon("melee", q.x, q.y - 92, 1.1, ROSE);
+        if (this.frames % 8 < 5) this.icon(t.kind, q.x, q.y - (t.kind === "line" ? 40 : 92), 1.1, ROSE);
         continue;
       }
       this.arrow(t, ex, ey, Math.atan2(ey - vh / 2, ex - vw / 2));
@@ -584,6 +752,14 @@ export class Hud {
       g.lineTo(-6, -4);
       g.closePath();
       g.fill();
+    } else if (kind === "line") {
+      g.moveTo(-15, -11);
+      g.lineTo(-15, 11);
+      g.moveTo(15, -11);
+      g.lineTo(15, 11);
+      g.moveTo(-15, 0);
+      g.lineTo(15, 0);
+      g.stroke();
     } else if (kind === "melee") {
       g.moveTo(-14, 13);
       g.quadraticCurveTo(13, 9, 12, -15);

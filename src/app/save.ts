@@ -20,12 +20,14 @@ export interface SavedReplay {
   frames: number;
   hash: number;
   winner: number;
+  rev?: number;
 }
 
 export interface SaveData {
   settings: Settings;
   bindings: Bindings;
   course: Record<string, number>;
+  lessons: Record<string, number>;
   replays: SavedReplay[];
   last: Record<string, number>;
 }
@@ -36,9 +38,24 @@ const fresh = (): SaveData => ({
   settings: { quality: "mid", scale: 1, shake: 1, sfx: 0.8, music: 0.45, alerts: true, fps: false },
   bindings: defaultBindings(),
   course: {},
+  lessons: {},
   replays: [],
   last: {},
 });
+
+function rebound(base: Bindings, saved: Partial<Record<keyof Bindings, Partial<Bindings[keyof Bindings]>>>): Bindings {
+  const out = { ...base };
+  for (const id of Object.keys(base) as (keyof Bindings)[]) {
+    const old = saved[id];
+    if (!old) continue;
+    out[id] = { ...base[id], ...old };
+    if (old.line === undefined && Object.values(old).includes(base[id].line)) {
+      const taken = (Object.keys(old) as (keyof typeof old)[]).find((a) => old[a] === base[id].line)!;
+      out[id][taken] = Object.values(old).includes(base[id].burst) ? "" : base[id].burst;
+    }
+  }
+  return out;
+}
 
 export function load(): SaveData {
   const base = fresh();
@@ -46,7 +63,7 @@ export function load(): SaveData {
     const raw = localStorage.getItem(KEY);
     if (!raw) return base;
     const d = JSON.parse(raw) as Partial<SaveData>;
-    return { ...base, ...d, settings: { ...base.settings, ...d.settings }, bindings: { ...base.bindings, ...d.bindings } };
+    return { ...base, ...d, settings: { ...base.settings, ...d.settings }, bindings: rebound(base.bindings, d.bindings ?? {}) };
   } catch {
     return base;
   }

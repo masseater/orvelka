@@ -286,7 +286,7 @@ function command(w: World, f: Fighter): void {
     if (tryBurst(w, f)) noCmd(f);
     return;
   }
-  const free = isFree(f);
+  const free = isFree(f) || (f.st === ST.haul && f.sf >= SYSTEM.line.haulFree);
   const acting = f.st === ST.act;
   if (f.st === ST.recoil && cmd !== CMD.step && cmd !== CMD.dash) return;
   if (!free && !acting && f.st !== ST.recoil) return;
@@ -768,6 +768,13 @@ function updateBody(w: World, f: Fighter): void {
       }
       break;
     }
+    case ST.haul: {
+      f.vx *= 0.975;
+      f.vz *= 0.975;
+      f.vy -= 0.05;
+      if (f.sf >= f.sd) setState(f, ST.fall);
+      break;
+    }
     case ST.ukemi: {
       f.vx *= 0.96;
       f.vz *= 0.96;
@@ -919,6 +926,7 @@ export function settle(w: World, f: Fighter): void {
     case ST.dashEnd:
     case ST.stepEnd:
     case ST.ukemi:
+    case ST.haul:
       if (f.act && f.actTurned) return;
       touchDown(w, f);
       break;

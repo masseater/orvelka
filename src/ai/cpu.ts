@@ -1,6 +1,7 @@
 import { CPU, SYSTEM } from "../tuning.ts";
 import { dashCost } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, type Pad } from "../sim/input.ts";
+import { canHaul, lineSpan } from "../sim/line.ts";
 import { lockState } from "../sim/shots.ts";
 import { groundAt, segmentHit } from "../sim/stage.ts";
 import { ST, type Fighter, type World, actionsOf, alive, allyOf, bySlot, isReacting, spec } from "../sim/state.ts";
@@ -83,6 +84,7 @@ export class Cpu {
   private rest = 0;
   private wake = 0;
   private falling = false;
+  private pull = 0;
 
   readonly slot: number;
   level: number;
@@ -113,7 +115,7 @@ export class Cpu {
   }
 
   private pad(btn = 0, x: Pad["x"] = this.dir[0], y: Pad["y"] = this.dir[1]): number {
-    const held = this.charge ? this.charge.btn : 0;
+    const held = (this.charge ? this.charge.btn : 0) | (this.pull > 0 ? BTN.line : 0);
     return packPad({ x, y, btn: btn | held });
   }
 
@@ -171,6 +173,8 @@ export class Cpu {
     if (this.queue.length) return this.queue.shift()!;
 
     if (!foe) return NEUTRAL;
+    const rope = this.rope(w, me, seen);
+    if (rope !== undefined) return rope;
     const pick = this.choose(w, me, seen);
     if (pick !== undefined) return pick;
     const act = this.attack(w, me, foe, seen);
@@ -220,6 +224,47 @@ export class Cpu {
       }
     }
     return null;
+  }
+
+  private rope(w: World, me: Fighter, seen: Snap): number | undefined {
+    const mate = allyOf(w, me);
+    if (!mate || w.setup.noLine) return undefined;
+    const L = CPU.levels[this.level]!;
+    const k = w.lines[me.team as 0 | 1];
+    if (this.pull > 0) {
+      this.pull = k.cool > 0 || isReacting(mate) ? 0 : this.pull - 1;
+      return undefined;
+    }
+    if (k.cool > 0 || k.taut) return undefined;
+    if (canHaul(w, me) && mate.st === ST.land && mate.sf >= 3 + L.delay * 0.3 && me.boost > SYSTEM.line.haulCost * 1.25) {
+      const lag = L.delay;
+      const shot = seen.shots.some((s) => s.target === mate.slot && s.kind !== "mine" && len(s.x + s.vx * lag - mate.x, s.y + s.vy * lag - mate.y - 9, s.z + s.vz * lag - mate.z) < 90 && (mate.x - s.x) * s.vx + (mate.z - s.z) * s.vz > 0);
+      const rush = seen.foes.some((f) => f.rush && f.target === mate.slot && len(f.x - mate.x, f.z - mate.z) < 60);
+      if ((shot || rush) && this.roll(`h${Math.floor((w.frame - mate.sf) / 20)}`, L.focus * 0.8)) return packPad({ x: this.dir[0], y: this.dir[1], btn: BTN.line | (this.charge?.btn ?? 0) });
+      return undefined;
+    }
+    const span = lineSpan(w, me.team);
+    if (!span || span.d < 50 || span.d > SYSTEM.line.reach || me.boost < SYSTEM.boostMax * 0.55 || isReacting(mate)) return undefined;
+    const ux = mate.x - me.x;
+    const uz = mate.z - me.z;
+    const l2 = Math.max(1, ux * ux + uz * uz);
+    for (const f of seen.foes) {
+      if (f.yellow || f.st === ST.dead || f.st >= ST.stagger) continue;
+      const near = (n: number): number => {
+        const x = f.x + f.vx * n;
+        const z = f.z + f.vz * n;
+        const t = ((x - me.x) * ux + (z - me.z) * uz) / l2;
+        return t < 0.12 || t > 0.88 ? 999 : len(x - me.x - ux * t, z - me.z - uz * t);
+      };
+      const now = near(0);
+      const y = Math.abs((me.y + mate.y) / 2 - f.y);
+      if (y > 14 || now > 64 || Math.min(near(L.delay + 16), near(L.delay + 26)) > 9) continue;
+      if (this.r() < 0.3 * L.focus) {
+        this.pull = 46;
+        return this.pad();
+      }
+    }
+    return undefined;
   }
 
   private away(me: Fighter, x: number, z: number): [Pad["x"], Pad["y"]] {

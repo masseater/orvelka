@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { playMatch } from "../src/ai/league.ts";
 import { MACHINES } from "../src/tuning.ts";
 
-const [rounds = "1", level = "4", out = "", splice = "1"] = process.argv.slice(2);
+const [rounds = "1", level = "4", out = "", splice = "1", line = "1"] = process.argv.slice(2);
 if (!isMainThread) {
   const rows = [];
   for (const j of workerData.jobs) rows.push({ ...j, t: playMatch(j.setup, workerData.level) });
@@ -19,7 +19,7 @@ if (!isMainThread) {
     seed += 7919;
     if ((seed * 48271) % 2147483647 > share * 2147483647) continue;
     const slots = [x[0], x[1], y[0], y[1]].map((machine, i) => ({ machine, burst: (seed + i) % 4 }));
-    jobs.push({ x, y, setup: { stage: (jobs.length + r) % 3, seed, slots, noSplice: splice !== "1" } });
+    jobs.push({ x, y, setup: { stage: (jobs.length + r) % 3, seed, slots, noSplice: splice !== "1", noLine: line !== "1" } });
   }
   const n = Math.max(1, cpus().length);
   const parts = Array.from({ length: n }, (_, i) => jobs.filter((_, k) => k % n === i));
@@ -33,9 +33,9 @@ if (!isMainThread) {
   const team = {};
   const act = {};
   const opens = {};
-  let frames = 0, land = 0, hits = 0, spl = 0, draw = 0, left = 0;
+  let frames = 0, land = 0, hits = 0, spl = 0, rope = { hauls: 0, snaps: 0, trips: 0, tauts: 0, lands: 0, caught: 0 }, draw = 0, left = 0;
   for (const { x, y, t } of rows) {
-    frames += t.frames; land += t.landHits; hits += t.hits; spl += t.splices;
+    frames += t.frames; land += t.landHits; hits += t.hits; spl += t.splices; for (const k in rope) rope[k] += t[k];
     for (const [k, v] of Object.entries(t.opens)) opens[k] = (opens[k] ?? 0) + v;
     if (t.winner === 2) draw++;
     if (t.winner === 0) left++;
@@ -51,6 +51,7 @@ if (!isMainThread) {
   const total = Object.values(act).reduce((s, a) => s + a.damage, 0);
   const starts = Object.values(opens).reduce((x, y) => x + y, 0);
   const report = {
+    line: Object.fromEntries(Object.entries(rope).map(([k, v]) => [k, +(v / rows.length).toFixed(2)])),
     opens: Object.fromEntries(Object.entries(opens).sort((p, q) => q[1] - p[1]).map(([k, v]) => [k, pct(v, starts)])), startsPerMatch: +(starts / rows.length).toFixed(1),
     matches: rows.length, level: +level, splice: splice === "1", seconds: +(frames / rows.length / 60).toFixed(1), landing: pct(land, hits), splicePerMatch: +(spl / rows.length).toFixed(1), draws: draw, firstSide: pct(left, rows.length - draw),
     mechs: mech.map((m) => ({ name: m.name, cost: m.cost, win: pct(m.won, m.played), dealtPerMatch: Math.round(m.dealt / m.seen) })),

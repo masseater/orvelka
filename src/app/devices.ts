@@ -1,10 +1,10 @@
 import { BTN, NEUTRAL, type Pad, packPad } from "../sim/input.ts";
 
-export const ACTIONS = ["up", "down", "left", "right", "shot", "melee", "jump", "search", "sub", "spShot", "spMelee", "burst", "order", "pause"] as const;
+export const ACTIONS = ["up", "down", "left", "right", "shot", "melee", "jump", "search", "sub", "spShot", "spMelee", "burst", "line", "order", "pause"] as const;
 export type Action = (typeof ACTIONS)[number];
 export const ACTION_NAME: Record<Action, string> = {
   up: "レバー 上", down: "レバー 下", left: "レバー 左", right: "レバー 右", shot: "射撃 A", melee: "格闘 B", jump: "ジャンプ C", search: "サーチ D",
-  sub: "サブ A+B", spShot: "特射 A+C", spMelee: "特格 B+C", burst: "覚醒 A+B+C", order: "相方への指示", pause: "ポーズ",
+  sub: "サブ A+B", spShot: "特射 A+C", spMelee: "特格 B+C", burst: "覚醒 A+B+C", line: "綱", order: "相方への指示", pause: "ポーズ",
 };
 
 export type DeviceId = "keysA" | "keysB" | "pad0" | "pad1";
@@ -12,23 +12,25 @@ export const DEVICE_NAME: Record<DeviceId, string> = { keysA: "キーボード �
 export type Bindings = Record<DeviceId, Record<Action, string>>;
 
 const PAD: Record<Action, string> = {
-  up: "b12", down: "b13", left: "b14", right: "b15", shot: "b2", melee: "b3", jump: "b0", search: "b1", sub: "b5", spShot: "b7", spMelee: "b4", burst: "b6", order: "b8", pause: "b9",
+  up: "b12", down: "b13", left: "b14", right: "b15", shot: "b2", melee: "b3", jump: "b0", search: "b1", sub: "b5", spShot: "b7", spMelee: "b4", burst: "b11", line: "b6", order: "b8", pause: "b9",
 };
 
 export const defaultBindings = (): Bindings => ({
-  keysA: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", shot: "KeyJ", melee: "KeyK", jump: "Space", search: "KeyL", sub: "KeyU", spShot: "KeyI", spMelee: "KeyO", burst: "KeyP", order: "KeyH", pause: "Escape" },
-  keysB: { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", shot: "Numpad1", melee: "Numpad2", jump: "Numpad0", search: "Numpad3", sub: "Numpad4", spShot: "Numpad5", spMelee: "Numpad6", burst: "NumpadAdd", order: "Numpad7", pause: "NumpadEnter" },
+  keysA: { up: "KeyW", down: "KeyS", left: "KeyA", right: "KeyD", shot: "KeyJ", melee: "KeyK", jump: "Space", search: "KeyL", sub: "KeyU", spShot: "KeyI", spMelee: "KeyO", burst: "KeyP", line: "Semicolon", order: "KeyH", pause: "Escape" },
+  keysB: { up: "ArrowUp", down: "ArrowDown", left: "ArrowLeft", right: "ArrowRight", shot: "Numpad1", melee: "Numpad2", jump: "Numpad0", search: "Numpad3", sub: "Numpad4", spShot: "Numpad5", spMelee: "Numpad6", burst: "NumpadAdd", line: "NumpadDecimal", order: "Numpad7", pause: "NumpadEnter" },
   pad0: { ...PAD },
   pad1: { ...PAD },
 });
 
 const BITS: Partial<Record<Action, number>> = {
-  shot: BTN.shot, melee: BTN.melee, jump: BTN.jump, search: BTN.search, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, burst: BTN.burst, order: BTN.order,
+  shot: BTN.shot, melee: BTN.melee, jump: BTN.jump, search: BTN.search, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, burst: BTN.burst, line: BTN.line, order: BTN.order,
 };
 
 export function labelOf(code: string): string {
   if (code.startsWith("b")) return ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "BACK", "START", "L3", "R3", "↑", "↓", "←", "→"][Number(code.slice(1))] ?? `ボタン${Number(code.slice(1)) + 1}`;
   if (code.startsWith("x")) return `軸${code.slice(1)}`;
+  if (code === "Semicolon") return ";";
+  if (code === "NumpadDecimal") return "テンキー.";
   return code.replace(/^Key|^Digit/, "").replace("Numpad", "テンキー").replace("Arrow", "").replace("Space", "スペース").replace("Escape", "Esc");
 }
 

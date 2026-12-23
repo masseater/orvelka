@@ -6,12 +6,15 @@ import { Sound } from "../audio/sound.ts";
 import { BURSTS, CPU, MACHINES, SYSTEM, type BurstId } from "../tuning.ts";
 import { Sheet, type SheetSpec } from "../ui/sheet.ts";
 import { loadTypeface } from "../ui/typeface.ts";
+import { whyHtml } from "../ui/why.ts";
 import "../ui/style.css";
 import { createRenderer } from "../view/arena.ts";
 import { Bench } from "./bench.ts";
 import { COURSES } from "./course.ts";
 import { ACTIONS, ACTION_NAME, type DeviceId, DEVICE_NAME, Devices, defaultBindings, labelOf } from "./devices.ts";
+import { DRILLS } from "./drill.ts";
 import { guidePages } from "./guide.ts";
+import { CAUSE, type Wound, clock, lessonOf } from "./ledger.ts";
 import { Match, type MatchConfig, type Mode } from "./match.ts";
 import { type SavedReplay, load, store } from "./save.ts";
 import { Showroom } from "./showroom.ts";
@@ -125,6 +128,7 @@ function main(start = 0): void {
       { label: "1×1", sub: "CPU戦", lead: "一騎打ち。操作と読み合いだけに集中する", act: () => sortie("solo") },
       { label: "コース", sub: "段階的に強くなる", lead: "浅瀬、外洋、深みの3本", act: () => courses() },
       { label: "フタリ", sub: "同じ画面で協力と対戦", lead: "画面を左右に分けて二人で遊ぶ", act: () => sortie("pair") },
+      { label: "ケイコ", sub: `${DRILLS.filter((d) => save.lessons[d.id]).length} / ${DRILLS.length}`, lead: "動きの一つひとつを、条件を満たすまで試す", act: () => drills() },
       { label: "トレーニング", sub: "硬直と誘導を見る", lead: "相手の行動を記録して、何度でも再生できる", act: () => sortie("training") },
       { label: "リプレイ", sub: `${save.replays.length}件`, lead: "保存した試合を見直す", act: () => replays() },
       { label: "アソビカタ", sub: "操作と規則", act: () => guide() },
@@ -161,7 +165,7 @@ function sortie(kind: Kind, courseId?: string): void {
     : kind === "course" ? [machine("me", "自分の機体"), burst("meBurst", "自分の覚醒"), machine("mate", "相方の機体"), burst("mateBurst", "相方の覚醒"), go]
     : kind === "tag" ? [machine("me", "自分の機体"), burst("meBurst", "自分の覚醒"), machine("mate", "相方の機体"), burst("mateBurst", "相方の覚醒"), machine("foeA", "敵 1"), machine("foeB", "敵 2"), stage, level, go]
     : [machine("me", "自分の機体"), burst("meBurst", "自分の覚醒"), machine("foeA", "相手の機体"), stage, ...(kind === "solo" ? [level] : []), go];
-  open({ title: { tag: "2×2 タッグ", solo: "1×1", pair: "フタリ", training: "トレーニング", course: "コース" }[kind], rows, fine: true, back: () => (kind === "course" ? courses() : main({ tag: 0, solo: 1, pair: 3, training: 4 }[kind])) });
+  open({ title: { tag: "2×2 タッグ", solo: "1×1", pair: "フタリ", training: "トレーニング", course: "コース" }[kind], rows, fine: true, back: () => (kind === "course" ? courses() : main({ tag: 0, solo: 1, pair: 3, training: 5 }[kind])) });
   room!.shift = 0.04;
   room!.near = 68;
   room!.rise = 0.085;
@@ -239,8 +243,10 @@ async function start(cfg: MatchConfig): Promise<void> {
   sound.music?.play(cfg.mode === "training" ? "menu" : "battle");
   sound.blip("go");
   ui.replaceChildren();
-  if (cfg.mode === "training") match.huds[0]!.hint = "ポーズで相手の行動と表示を選ぶ   R 記録の開始と終了   T 位置を戻す";
-  if (cfg.mode === "replay") match.huds[0]!.hint = "←→ 速さ   サーチ 視点を変える   ポーズで終わる";
+  if (cfg.drill) match.huds[0]!.hint = "T 位置を戻す";
+  else if (cfg.mode === "training") match.huds[0]!.hint = "ポーズで相手の行動と表示を選ぶ   R 記録の開始と終了   T 位置を戻す";
+  if (cfg.mode === "replay") match.huds[0]!.hint = cfg.clip ? "←→ 速さ   ポーズで結果へ戻る" : "←→ 速さ   サーチ 視点を変える   ポーズで終わる";
+  if (cfg.clip) match.speed = 0.5;
   if (cfg.title) match.huds[0]!.notice(`ダイ${(course?.leg ?? 0) + 1}セン`, cfg.title, "#f1e9da", 150);
   menuHold = 12;
 }
@@ -249,13 +255,14 @@ function pause(): void {
   const m = match!;
   m.paused = true;
   sound.quiet();
+  if (m.cfg.clip && report) return report();
   const resume = (): void => {
     m.paused = false;
     sheet = null;
     ui.replaceChildren();
     menuHold = 8;
   };
-  const quit = { label: "やめてメニューへ", act: () => { void enterRoom().then(() => main()); } };
+  const quit = { label: m.cfg.drill ? "ケイコの一覧へ" : "やめてメニューへ", act: () => { void enterRoom().then(() => (m.cfg.drill ? drills(DRILLS.findIndex((d) => d.id === m.cfg.drill)) : main())); } };
   const t = m.training;
   if (t) {
     const flag = (k: "stun" | "boost" | "homing" | "boxes" | "heal" | "ex", label: string, lead: string) => ({ label, value: () => (t.options[k] ? "表示する" : "しない").replace(k === "heal" || k === "ex" ? "表示" : "表示", k === "heal" || k === "ex" ? "" : "表示"), change: () => (t.options[k] = !t.options[k]), lead });
@@ -275,9 +282,13 @@ function pause(): void {
   open({ title: "ポーズ", back: resume, fine: true, rows: [{ label: "続ける", act: resume }, ...(m.cfg.mode === "replay" ? [] : [{ label: "最初からやり直す", act: () => void start(current!) }]), quit] });
 }
 
+let report: (() => void) | null = null;
 function result(): void {
   const m = match!;
   const r = m.ended!;
+  if (m.cfg.clip && report) return report();
+  if (m.cfg.drill) return drilled(m.cfg.drill);
+  const cfg = current!;
   const mine = m.world.fighters.find((f) => f.slot === m.huds[0]!.slot)!.team;
   const pair = m.huds.length > 1 && m.world.fighters.find((f) => f.slot === m.huds[1]!.slot)!.team !== mine;
   const word = r.winner === 2 ? "ヒキワケ" : pair ? (r.winner === 0 ? "1P ノ カチ" : "2P ノ カチ") : r.winner === mine ? "カチ" : "マケ";
@@ -308,13 +319,47 @@ function result(): void {
     rows.push(keepReplay, { label: "メニューへ", act: () => { void enterRoom().then(() => main(2)); } });
   } else if (m.cfg.mode === "replay") {
     const same = r.hash === m.cfg.replay!.hash;
-    rows.push({ label: "もう一度見る", lead: same ? "再生の結果は、記録した試合と最後まで一致した" : "再生の結果が、記録した試合と一致しなかった", act: () => void start(current!) }, { label: "メニューへ", act: () => { void enterRoom().then(() => replays()); } });
+    rows.push({ label: "もう一度見る", lead: same ? "再生の結果は、記録した試合と最後まで一致した" : "再生の結果が、記録した試合と一致しなかった", act: () => void start(cfg) }, { label: "メニューへ", act: () => { void enterRoom().then(() => replays()); } });
   } else {
-    rows.push({ label: "同じ組で再戦", act: () => void start({ ...current!, setup: { ...current!.setup, seed: (Math.random() * 1e9) | 0 } }) });
+    rows.push({ label: "同じ組で再戦", act: () => void start({ ...cfg, setup: { ...cfg.setup, seed: (Math.random() * 1e9) | 0 } }) });
     rows.push({ label: "編成を変える", act: () => { const k: Kind = m.huds.length > 1 ? "pair" : m.world.fighters.length === 2 ? "solo" : "tag"; void enterRoom().then(() => { sortie(k); }); } });
     rows.push(keepReplay, { label: "メニューへ", act: () => { void enterRoom().then(() => main()); } });
   }
-  open({ title: word, head: `<h1 class="draft verdict ${cls}">${word}</h1>`, lead: `${Math.floor(r.frames / 3600)}分${String(Math.floor(r.frames / 60) % 60).padStart(2, "0")}秒`, body, rows, fine: true });
+  const seen = m.huds[0]!.slot;
+  const lesson = lessonOf(m.ledger, m.world, seen);
+  const scene = (o: Wound) => ({
+    label: `${clock(o.frame)} の被弾を見る`, value: () => `${CAUSE[o.cause].name} ${o.damage}`, lead: o.savable ? "相方が綱で引ける状態だった" : o.blind ? "狙っていない敵からの攻撃" : "狙っていた敵からの攻撃",
+    act: () => void start({ setup: r.replay.setup, humans: [], levels: [], mode: "replay", replay: r.replay, clip: { from: Math.max(1, o.frame - 170), until: Math.min(r.frames + 140, o.last + 70), slot: seen } }),
+  });
+  if (!pair && m.cfg.mode !== "bench") rows.splice(rows.length - 1, 0, ...lesson.scenes.map(scene));
+  const show = (): void => {
+    open({ title: word, head: `<h1 class="draft verdict ${cls}">${word}</h1>`, lead: `${Math.floor(r.frames / 3600)}分${String(Math.floor(r.frames / 60) % 60).padStart(2, "0")}秒`, body, rows, fine: true }, pair ? "" : whyHtml(m.ledger, m.world, seen, lesson));
+    current = cfg;
+  };
+  report = show;
+  show();
+  sound.quiet();
+}
+
+function drills(at?: number): void {
+  const next = DRILLS.findIndex((d) => !save.lessons[d.id]);
+  open({
+    title: "ケイコ", fine: true, start: at ?? Math.max(0, next), back: () => main(4),
+    rows: DRILLS.map((d) => ({ label: d.name, value: () => (save.lessons[d.id] ? "できた" : ""), lead: d.why, act: () => practice(d.id) })),
+  });
+}
+function practice(id: string): void {
+  const d = DRILLS.find((x) => x.id === id)!;
+  void start({ setup: { stage: 0, seed: 11, slots: d.slots.map((m, i) => (m === null ? null : slot(m, i % 2))), training: true }, humans: [{ slot: 0, devices: any("keysA", "pad0") }], levels: [], mode: "training", drill: id });
+}
+function drilled(id: string): void {
+  const at = DRILLS.findIndex((d) => d.id === id);
+  save.lessons[id] = 1;
+  store(save);
+  const left = DRILLS.findIndex((d, i) => i > at && !save.lessons[d.id]);
+  const to = left >= 0 ? left : DRILLS.findIndex((d) => !save.lessons[d.id]);
+  const go = to >= 0 ? [{ label: `次へ: ${DRILLS[to]!.name}`, lead: DRILLS[to]!.why, act: () => practice(DRILLS[to]!.id) }] : [];
+  open({ title: "デキタ", lead: to < 0 ? "全てのケイコを終えた" : "", fine: true, rows: [...go, { label: "もう一度", act: () => practice(id) }, { label: "一覧へ", act: () => { void enterRoom().then(() => drills(at)); } }] });
   sound.quiet();
 }
 
@@ -343,15 +388,15 @@ function replays(): void {
     i.click();
   } };
   open({
-    title: "リプレイ", fine: true, back: () => main(5), lead: save.replays.length ? "" : "試合の結果画面で残せる",
-    rows: [...save.replays.map((r, k) => ({ label: label(r), value: () => `${Math.floor(r.frames / 60)}秒`, lead: new Date(r.at).toLocaleString("ja-JP"), act: () => replayMenu(k) })), file],
+    title: "リプレイ", fine: true, back: () => main(6), lead: save.replays.length ? "" : "試合の結果画面で残せる",
+    rows: [...save.replays.map((r, k) => ({ label: label(r), value: () => `${Math.floor(r.frames / 60)}秒`, lead: `${new Date(r.at).toLocaleString("ja-JP")}${r.rev === SYSTEM.rev ? "" : "  前の版の試合なので再生できない"}`, act: () => replayMenu(k) })), file],
   });
 }
 function replayMenu(k: number): void {
   const r = save.replays[k]!;
   open({
     title: "リプレイ", fine: true, back: () => replays(), lead: r.name, rows: [
-      { label: "見る", act: () => void start({ setup: r.setup, humans: [], levels: [], mode: "replay", replay: r }) },
+      { label: "見る", off: r.rev !== SYSTEM.rev, act: () => void start({ setup: r.setup, humans: [], levels: [], mode: "replay", replay: r }) },
       { label: "ファイルに書き出す", act: () => {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([JSON.stringify(r)], { type: "application/json" }));
@@ -370,8 +415,8 @@ function guide(): void {
     if (el) el.innerHTML = `<h2>${pages[i]!.name}</h2>${pages[i]!.html}`;
   };
   open({
-    title: "アソビカタ", wide: true, fine: true, back: () => main(6), body: `<article class="page"></article>`, keys: "<span><kbd>↑↓</kbd>ページを選ぶ</span><span><kbd>Esc</kbd>戻る</span>",
-    rows: [...pages.map((x, i) => ({ label: x.name, focus: () => turn(i) })), { label: "戻る", act: () => main(6) }],
+    title: "アソビカタ", wide: true, fine: true, back: () => main(7), body: `<article class="page"></article>`, keys: "<span><kbd>↑↓</kbd>ページを選ぶ</span><span><kbd>Esc</kbd>戻る</span>",
+    rows: [...pages.map((x, i) => ({ label: x.name, focus: () => turn(i) })), { label: "戻る", act: () => main(7) }],
   });
   turn(0);
 }
@@ -381,7 +426,7 @@ function settings(at = 0): void {
   const pct = (k: "sfx" | "music" | "shake", label: string, lead: string) => ({ label, value: () => `${Math.round(s[k] * 100)}%`, lead, change: (d: 1 | -1) => { s[k] = Math.min(1, Math.max(0, Math.round((s[k] + d * 0.1) * 10) / 10)); sound.volume = { sfx: s.sfx, music: s.music }; sound.apply(); store(save); } });
   const Q = ["low", "mid", "high"] as const;
   open({
-    title: "セッテイ", fine: true, start: at, back: () => main(7), rows: [
+    title: "セッテイ", fine: true, start: at, back: () => main(8), rows: [
       { label: "画質", value: () => ({ low: "軽い", mid: "標準", high: "高い" })[s.quality], lead: "軽いは接地の影を省く。変えると背景を作り直す", change: (d) => { s.quality = Q[(Q.indexOf(s.quality) + d + 3) % 3]!; store(save); leaveRoom(); void enterRoom(); } },
       { label: "描画の細かさ", value: () => `${Math.round(s.scale * 100)}%`, lead: "重いときは下げる", change: (d) => { s.scale = [1, 0.85, 0.7, 0.5][(([1, 0.85, 0.7, 0.5].indexOf(s.scale) - d + 4) % 4)]!; store(save); } },
       pct("sfx", "効果音", "警告音もこの音量で鳴る"), pct("music", "音楽", ""), pct("shake", "画面の揺れ", "0% で揺れなくなる"),
@@ -435,9 +480,9 @@ function benchDone(b: Bench): void {
   (window as unknown as { orvelkaBench: unknown }).orvelkaBench = r;
   probe = null;
   open({
-    title: "ケイソク", lead: r.verdict, back: () => { void enterRoom().then(() => main(8)); }, fine: true,
+    title: "ケイソク", lead: r.verdict, back: () => { void enterRoom().then(() => main(9)); }, fine: true,
     body: `<table><tr><th>2560×1440 画質 高い</th><th></th></tr>${r.rows.map(([k, v]) => `<tr><td>${k}</td><td><span class="draft">${v}</span></td></tr>`).join("")}</table>`,
-    rows: [{ label: "結果を写す", act: () => void navigator.clipboard?.writeText(JSON.stringify(r, null, 1)) }, { label: "メニューへ", act: () => { void enterRoom().then(() => main(8)); } }],
+    rows: [{ label: "結果を写す", act: () => void navigator.clipboard?.writeText(JSON.stringify(r, null, 1)) }, { label: "メニューへ", act: () => { void enterRoom().then(() => main(9)); } }],
   });
 }
 
@@ -566,8 +611,8 @@ function replayKeys(): void {
 }
 
 addEventListener("keydown", (e) => {
-  if (e.repeat || !match?.training || sheet) return;
-  if (e.code === "KeyR") match.training.toggleRecord();
+  if (e.repeat || !(match?.training || match?.drill) || sheet) return;
+  if (e.code === "KeyR") match.training?.toggleRecord();
   if (e.code === "KeyT") match.resetTraining();
 });
 addEventListener("pointerdown", () => {

@@ -7,7 +7,10 @@ import { hashWorld, stepWorld } from "../sim/world.ts";
 import { Hud } from "../ui/hud.ts";
 import { BattleView } from "../view/battle.ts";
 import { HitBoxes } from "../view/debug.ts";
-import type { DeviceId, Devices } from "./devices.ts";
+import { SYSTEM } from "../tuning.ts";
+import { type Action, type DeviceId, type Devices, labelOf } from "./devices.ts";
+import { DRILLS, Drill } from "./drill.ts";
+import { Ledger } from "./ledger.ts";
 import { type SaveData, type SavedReplay, packWords, unpackWords } from "./save.ts";
 import { Training } from "./training.ts";
 
@@ -20,6 +23,8 @@ export interface MatchConfig {
   mode: Mode;
   replay?: SavedReplay;
   title?: string;
+  clip?: { from: number; until: number; slot: number };
+  drill?: string;
 }
 
 export interface Result {
@@ -37,6 +42,8 @@ export class Match {
   readonly view: BattleView;
   readonly huds: Hud[] = [];
   readonly training: Training | null;
+  readonly ledger = new Ledger();
+  readonly drill: Drill | null;
   private minds: Cpu[];
   private tracks: number[][] = [[], [], [], []];
   private play: number[][] | null;
@@ -57,9 +64,12 @@ export class Match {
     this.stage = host;
     this.world = createWorld(cfg.setup);
     this.play = cfg.replay ? unpackWords(cfg.replay.words) : null;
-    const views = cfg.humans.length ? cfg.humans.map((h) => h.slot) : [0];
-    this.minds = this.world.fighters.filter((f) => !cfg.humans.some((h) => h.slot === f.slot) || cfg.mode === "bench").map((f) => new Cpu(f.slot, cfg.levels[f.slot] ?? 2, cfg.setup.seed));
-    this.training = cfg.mode === "training" ? new Training(views[0]!, 2) : null;
+    this.drill = cfg.drill ? new Drill(DRILLS.find((d) => d.id === cfg.drill)!, (a) => this.keyName(0, a)) : null;
+    this.drill?.place(this.world);
+    if (cfg.clip && this.play) while (this.world.frame < cfg.clip.from) stepWorld(this.world, this.words());
+    const views = cfg.humans.length ? cfg.humans.map((h) => h.slot) : [cfg.clip?.slot ?? 0];
+    this.minds = cfg.drill ? [] : this.world.fighters.filter((f) => !cfg.humans.some((h) => h.slot === f.slot) || cfg.mode === "bench").map((f) => new Cpu(f.slot, cfg.levels[f.slot] ?? 2, cfg.setup.seed));
+    this.training = cfg.mode === "training" && !cfg.drill ? new Training(views[0]!, 2) : null;
     const main = renderer.getCanvasTarget();
     const targets: (CanvasTarget | null)[] = [main];
     if (views.length > 1) {
@@ -112,11 +122,18 @@ export class Match {
     });
   }
 
+  private keyName(i: number, a: Action): string {
+    const own = this.cfg.mode === "bench" ? undefined : this.cfg.humans[i]?.devices;
+    const from = own?.find((d) => d.startsWith("pad") === (this.devices.lastKind === "pad")) ?? own?.[0];
+    return from ? labelOf(this.devices.bindings[from][a]) : "";
+  }
+
   private words(): number[] {
     if (this.play) return this.play.map((t) => t[this.world.frame] ?? NEUTRAL);
     const out = [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL];
     for (const m of this.minds) out[m.slot] = m.think(this.world);
     if (this.cfg.mode !== "bench") for (const h of this.cfg.humans) out[h.slot] = this.devices.read(h.devices);
+    this.drill?.words(this.world, out);
     if (this.training) {
       const [a, b] = this.training.pads(this.world, out[this.cfg.humans[0]!.slot]!);
       out[0] = a;
@@ -128,23 +145,40 @@ export class Match {
   step(show: boolean): void {
     const words = this.words();
     if (!this.world.over) words.forEach((v, i) => this.tracks[i]!.push(v));
+    this.ledger.before(this.world);
+    this.drill?.before(this.world);
     stepWorld(this.world, words);
+    this.ledger.after(this.world);
+    if (this.drill) this.practice(this.drill);
     this.steps++;
     this.training?.after(this.world);
-    if (this.world.over === 150 && !this.ended) this.finish();
+    if (!this.ended && (this.world.over === 150 || (this.cfg.clip && this.world.frame >= this.cfg.clip.until))) this.finish();
     if (!show) return;
     this.view.tick();
-    for (const h of this.huds) h.tick(this.world);
+    this.huds.forEach((h, i) => {
+      h.lineKey = this.keyName(i, "line");
+      h.tick(this.world);
+    });
     const many = this.huds.length > 1;
     const ears: Ear[] = this.huds.map((h, i) => ({ slot: h.slot, heading: this.view.viewers[i]!.follow.heading, bias: many ? (i ? 0.55 : -0.55) : 0 }));
     this.sound.battle(this.world, ears, this.huds.map((h) => (this.save.settings.alerts ? h.threats : [])), this.view.actors.map((a) => ({ slot: a.slot, heat: a.motion.cur.heat, x: a.to.x, y: a.to.y, z: a.to.z })));
+  }
+
+  private practice(d: Drill): void {
+    const r = d.after(this.world);
+    if (r === "count") this.sound.blip("ok");
+    if (r === "done") {
+      this.sound.blip("go");
+      this.huds[0]?.notice("デキタ", d.spec.why, "#6fc3a6", 110);
+    }
+    if (d.done > 100 && !this.ended) this.finish();
   }
 
   private finish(): void {
     const w = this.world;
     const names = w.fighters.length;
     const replay: SavedReplay = this.cfg.replay ?? {
-      name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner,
+      name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner, rev: SYSTEM.rev,
     };
     this.ended = {
       winner: w.winner, frames: w.frame, hash: hashWorld(w), replay,
@@ -187,6 +221,7 @@ export class Match {
     this.view.frame(alpha, () => (this.cfg.mode === "bench" ? 16 / 9 : (innerWidth / n) / innerHeight));
     this.huds.forEach((h, i) => {
       h.draw(this.world, this.view);
+      if (i === 0) this.drill?.draw(h.canvas.getContext("2d")!, h.canvas.width, h.canvas.height);
       if (i === 0) this.training?.draw(h.canvas.getContext("2d")!, this.world, h.canvas.width, h.canvas.height);
     });
   }
@@ -196,6 +231,7 @@ export class Match {
     const into = this.world as unknown as Record<string, unknown>;
     for (const [k, v] of Object.entries(w)) if (k !== "stage" && k !== "fighters") into[k] = v;
     for (const f of w.fighters) Object.assign(bySlot(this.world, f.slot)!, f);
+    this.drill?.place(this.world);
     this.view.effects.clear();
     for (const a of this.view.actors) a.snap(bySlot(this.world, a.slot)!);
     this.training?.rewind();

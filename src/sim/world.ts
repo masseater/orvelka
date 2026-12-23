@@ -3,6 +3,7 @@ import { len2 } from "./math.ts";
 import { endAction, gainEx, setState, type Hit } from "./hit.ts";
 import { NEUTRAL, readInput } from "./input.ts";
 import { settle, stepFighter } from "./fighter.ts";
+import { stepLines } from "./line.ts";
 import { resolveHits, stepShots } from "./shots.ts";
 import { pushOut } from "./stage.ts";
 import { ST, type World, alive, allyOf, bySlot, emit, loadAmmo, spec } from "./state.ts";
@@ -94,6 +95,7 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
     settle(w, f);
   }
   hits.push(...stepShots(w));
+  stepLines(w);
   resolveHits(w, hits);
   w.shots = w.shots.filter((s) => !s.dead);
 
@@ -147,6 +149,7 @@ export function hashWorld(w: World): number {
   h = mix(h, w.frame);
   h = mix(h, w.seed);
   h = mixAny(h, w.gauge);
+  h = mixAny(h, w.lines);
   h = mix(h, w.timeLeft);
   h = mixAny(h, w.fighters);
   h = mixAny(h, w.shots);
@@ -158,6 +161,7 @@ export function cloneWorld(w: World): World {
     ...w,
     events: [],
     gauge: [w.gauge[0], w.gauge[1]],
+    lines: [{ ...w.lines[0] }, { ...w.lines[1] }],
     fighters: w.fighters.map((f) => ({ ...f, input: { ...f.input }, ammo: f.ammo.slice(), reload: f.reload.slice() })),
     shots: w.shots.map((s) => ({ ...s })),
   };

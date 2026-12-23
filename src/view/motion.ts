@@ -360,6 +360,14 @@ export class Motion {
         omega = 20;
         break;
       }
+      case ST.haul: {
+        const k = clamp(f.sf / 14, 0, 1);
+        const swing = Math.sin(f.sf * 0.22) * (1 - k * 0.5);
+        air({ pitch: -0.55 * (1 - k) + 0.2 * k, roll: swing * 0.18, Lz: 3.4 - k * 1.6, Rz: 2.2 - k * 2.6, Ly: 1.2 + swing, Ry: 2.4 - swing, Lx: st + 0.5, Rx: st + 0.7, Lp: 0.7, Rp: 1.0, chestX: 0.42 * (1 - k), waistX: 0.2 * (1 - k), headX: 0.4 * (1 - k), rx: -0.7 + swing * 0.3, rz: 0.75, re: -0.5, lx: -0.9 - swing * 0.3, lz: 0.85, le: -0.4, sail: 0.7, sailUp: 0.5, heat: 0.5 });
+        omega = 24;
+        upper = 20;
+        break;
+      }
       case ST.enter:
         air({ pitch: 0.12, Lz: 1.2, Rz: -1.2, Ly: 0.8, Ry: 1.4, Lp: 0.4, Rp: 0.5, sail: 0.5, sailUp: 0.4, heat: 1 });
         break;
@@ -384,6 +392,13 @@ export class Motion {
       p.pz -= k * 1.6;
       p.pitch -= k * 0.16;
       p.Rz -= k * 0.8;
+    }
+    const rope = w.lines[f.team as 0 | 1];
+    if (rope.by === f.slot && (rope.haul >= 0 || rope.taut > 2) && !f.act && !f.mk && f.st <= ST.stepEnd) {
+      put({ lx: 0.5, lz: 0.75, le: -1.5, ly: -0.4, lg: 1 });
+      p.chestY += 0.34;
+      p.waistY += 0.16;
+      upper = Math.max(upper, 32);
     }
     if (f.burstLeft > 0) p.heat = Math.max(p.heat, 0.7);
     if (f.mode === 1 && this.rig.model.id === "halyard") {

@@ -372,6 +372,35 @@ export class Sound {
           this.clang(at(0.5), 1175, 0.7, 0.16);
           this.clang(at(0.5), 1568, 0.8, 0.14, 0.09);
           break;
+        case "haul": {
+          const near = own || mine(e.b);
+          const b = this.bus(near ? 0.75 : 0.5 * v, p.pan, near ? 0 : p.far, 0.5);
+          for (let i = 0; i < 7; i++) this.clang(b, 620 + i * 85, 0.07, 0.13, i * 0.028);
+          this.tone(b, "sawtooth", 92, 310, 0.34, 0.34, 0, 0.02);
+          this.hiss(b, "bandpass", 500, 3200, 1.1, 0.34, 0.6, 0.02, 0.03);
+          this.clang(b, 1480, 0.6, 0.12, 0.2);
+          break;
+        }
+        case "snap":
+          this.tone(at(0.8), "sawtooth", 900, 70, 0.22, 0.4);
+          this.clang(at(0.8), 310, 0.7, 0.34);
+          this.hiss(at(0.7), "highpass", 1800, 5200, 0.7, 0.16, 0.9);
+          break;
+        case "taut":
+          this.tone(at(0.7), "triangle", 98, 131, 0.7, 0.8, 0, 0.004);
+          this.tone(at(0.5), "sawtooth", 196, 262, 0.5, 0.18, 0, 0.004);
+          break;
+        case "trip":
+          this.clang(at(0.9), 392, 0.8, 0.3);
+          this.tone(at(0.9), "triangle", 131, 44, 0.4, 1);
+          break;
+        case "lineReady":
+          if (ears.some((q) => bySlot(w, q.slot)!.team === bySlot(w, e.a)?.team)) {
+            const b = this.bus(0.16, 0, 0, 0.2, this.ui);
+            this.tone(b, "triangle", 587, 587, 0.08, 0.5);
+            this.tone(b, "triangle", 880, 880, 0.14, 0.5, 0.08);
+          }
+          break;
         case "search":
           if (own) this.tone(this.bus(0.2, 0, 0, 0, this.ui), "triangle", 1320, 1760, 0.07, 0.5);
           break;

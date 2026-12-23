@@ -13,6 +13,12 @@ export interface Tally {
   landHits: number;
   hits: number;
   splices: number;
+  hauls: number;
+  snaps: number;
+  trips: number;
+  tauts: number;
+  lands: number;
+  caught: number;
   opens: Record<string, number>;
   hash: number;
 }
@@ -20,7 +26,7 @@ export interface Tally {
 export function playMatch(setup: MatchSetup, level: number | number[], watch?: (w: World) => void): Tally {
   const w = createWorld(setup);
   const minds = w.fighters.map((f) => new Cpu(f.slot, Array.isArray(level) ? level[f.slot]! : level, setup.seed));
-  const t: Tally = { winner: 2, frames: 0, gauge: [0, 0], dealt: [0, 0, 0, 0], byAction: {}, landHits: 0, hits: 0, splices: 0, opens: {}, hash: 0 };
+  const t: Tally = { winner: 2, frames: 0, gauge: [0, 0], dealt: [0, 0, 0, 0], byAction: {}, landHits: 0, hits: 0, splices: 0, hauls: 0, snaps: 0, trips: 0, tauts: 0, lands: 0, caught: 0, opens: {}, hash: 0 };
   const row = (id: string) => (t.byAction[id] ??= { uses: 0, hits: 0, damage: 0 });
   const landed = [-99, -99, -99, -99];
   while (!w.over && w.frame < 60 * 60 * 6) {
@@ -32,6 +38,11 @@ export function playMatch(setup: MatchSetup, level: number | number[], watch?: (
       if (e.t === "swing" && e.v === 0) row(e.s).uses++;
       if (e.t === "land") landed[e.a] = w.frame;
       if (e.t === "splice") t.splices++;
+      if (e.t === "haul") t.hauls++;
+      if (e.t === "snap") t.snaps++;
+      if (e.t === "trip") t.trips++;
+      if (e.t === "taut") t.tauts++;
+      if (e.t === "land") t.lands++;
       if (e.t === "hit") {
         const prior = before[w.fighters.findIndex((f) => f.slot === e.a)]!;
         if (prior.corr === 0) {
@@ -49,6 +60,7 @@ export function playMatch(setup: MatchSetup, level: number | number[], watch?: (
     }
     watch?.(w);
   }
+  t.caught = w.fighters.reduce((s, f) => s + f.caught, 0);
   t.winner = w.winner;
   t.frames = w.frame;
   t.gauge = [w.gauge[0], w.gauge[1]];
