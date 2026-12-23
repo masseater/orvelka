@@ -1,0 +1,71 @@
+import type { ActionDef, Look } from "../tuning.ts";
+import { MARKS, type Stroke } from "./marks.ts";
+
+export type Sign = Look | "assist" | "swap" | "shield" | "counter" | "aid" | "tow" | "slash" | "ram" | "leap";
+
+const line = (d: string, w = 3.6): Stroke => ({ d, line: w });
+const solid = (d: string): Stroke => ({ d, line: 0, fill: true });
+const ring = (x: number, y: number, r: number): string => `M${x + r} ${y}A${r} ${r} 0 1 1 ${x - r} ${y}A${r} ${r} 0 1 1 ${x + r} ${y}`;
+
+export const SIGNS: Record<Sign, readonly Stroke[]> = {
+  beam: [line("M-14 9L6 -4", 5), solid("M3 -12L15 -10L9 1Z")],
+  bolt: [solid("M-3 -2L6 -11L14 -12L13 -4L4 5Z"), line("M-5 4L-13 12M-1 8L-6 13M-9 0L-14 5", 3)],
+  lance: [line("M-15 10L15 -10", 6.4), line("M-12 1L-3 -5M3 6L12 0", 2.6)],
+  shell: [solid("M-5 13V-3Q-5 -11 0 -15Q5 -11 5 -3V13Z"), line("M-9 13H9", 3)],
+  tracer: [line("M-14 2L-4 -5M-5 9L5 2M4 -4L14 -11", 4.2)],
+  missile: MARKS.missile,
+  lob: [line("M-14 10Q-4 -16 8 -3", 3.2), solid(ring(10, 4, 6))],
+  mine: MARKS.mine,
+  hook: [line("M0 -14V8M-11 1Q-10 12 0 12Q10 12 11 1", 3.8), solid(ring(0, -12, 3.6))],
+  blade: [solid("M-14 11Q0 6 13 -14Q10 4 -5 13Z"), line("M-13 2Q-4 0 3 -8", 2.6)],
+  fin: [solid("M-14 12Q-6 -8 10 -13Q5 0 12 12Z")],
+  wall: [line("M-13 -10H13M-13 0H13M-13 10H13M-5 -10V0M5 0V10", 3.4)],
+  drone: [solid("M0 -8L8 0L0 8L-8 0Z"), line("M-15 -6V6M15 -6V6", 3.4)],
+  laser: MARKS.laser,
+  lens: [line("M0 -14Q11 0 0 14Q-11 0 0 -14Z", 3.4), line("M-15 0H-9M9 0H15", 3)],
+  dart: [solid("M-12 -9L-1 -7L-7 -2Z"), solid("M1 1L13 2L6 9Z"), solid("M2 -14L13 -12L7 -6Z"), line("M-13 12L-4 5", 3)],
+  needle: [line("M-13 13L13 -13", 2.8), line("M-14 3L-3 -8M3 8L14 -3", 2.2)],
+  spear: [line("M-14 14L4 -4", 3.8), solid("M14 -14L9 2L-2 -9Z")],
+  buoy: [line(ring(0, 0, 10), 6)],
+  wave: [line("M-10 -5Q-4 0 -10 5M-3 -9Q6 0 -3 9M5 -13Q17 0 5 13", 3.4)],
+  fog: [line("M-14 -7Q-7 -13 0 -7T14 -7M-14 1Q-7 -5 0 1T14 1M-14 9Q-7 3 0 9T14 9", 3.2)],
+  barnacle: [solid("M-13 11L-6 -8H6L13 11Z"), line("M-3 -13H3", 3.4)],
+  assist: [line("M-10 14V-13", 3.4), solid("M-8 -13L14 -8L-8 0Z"), line("M-3 9H11M4 2V14", 3.4)],
+  swap: [line("M-12 -5H8M12 6H-8", 3.8), solid("M6 -13L15 -5L6 2Z"), solid("M-6 -2L-15 6L-6 13Z")],
+  shield: [line("M0 -13L11 -9V1Q10 10 0 14Q-10 10 -11 1V-9Z", 3.8)],
+  counter: [line("M0 -13L11 -9V1Q10 10 0 14Q-10 10 -11 1V-9Z", 3.2), solid("M-5 -5L6 0L-5 6Z")],
+  aid: [line("M0 -12V12M-12 0H12", 6.4)],
+  tow: [line("M-14 10Q-2 14 2 2Q6 -10 14 -8", 3.6), solid(ring(-13, 9, 4)), solid(ring(13, -8, 4))],
+  slash: MARKS.melee,
+  ram: [solid("M-3 -13L15 0L-3 13L2 0Z"), line("M-14 -8L-7 -4M-15 0H-6M-14 8L-7 4", 3.2)],
+  leap: [line("M-12 4L0 -8L12 4M-12 13L0 1L12 13", 4)],
+};
+
+export function signOf(a: ActionDef): Sign {
+  if (a.assist) return "assist";
+  if (a.counter) return "counter";
+  if (a.aid) return "aid";
+  if (a.tow) return "tow";
+  if (a.barrier && !a.spawns) return "shield";
+  if (a.spawns?.length) return a.spawns[0]!.shot.look;
+  if (a.mode) return "swap";
+  if (a.blow) return a.glide || a.armor ? "ram" : "slash";
+  return a.glide ? "leap" : "beam";
+}
+
+const PATHS = new Map<string, Path2D>();
+export function trace(g: CanvasRenderingContext2D, list: readonly Stroke[], x: number, y: number, k: number, color: string): void {
+  g.save();
+  g.translate(x, y);
+  g.scale(k, k);
+  g.fillStyle = color;
+  g.strokeStyle = color;
+  for (const { d, line: w, fill } of list) {
+    let path = PATHS.get(d);
+    if (!path) PATHS.set(d, (path = new Path2D(d)));
+    if (fill) g.fill(path);
+    g.lineWidth = w;
+    if (w) g.stroke(path);
+  }
+  g.restore();
+}

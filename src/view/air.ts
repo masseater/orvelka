@@ -40,8 +40,8 @@ export class Air {
   }
 }
 
-const OWN = lin(0xff8a0c);
-const FOE = lin(0xe8124a);
+const OWN = lin(0x12c2ea);
+const FOE = lin(0xff2347);
 
 export class Sides {
   private readonly first = uniform(vec(OWN));
