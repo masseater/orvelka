@@ -46,6 +46,16 @@ def skim(i, r):
     return layer((slap, -3), (wash, 1), (keel, -7), (grind, -11, 6), (spray, -9, 10), (push, -5, 8))
 
 
+@sound(-14, 4, 0.8, glue=1.8, drive=3)
+def bound(i, r):
+    ball = decay(eq(take("f:88499", 0.4, at=[1.615, 3.245, 5.665, 7.895][i], semi=-8 - 0.7 * i, tail=0.15), ("hp", 48), ("lp", 1800)), 0.34)
+    rubber = decay(eq(take("f:378698", 0.24, at=[1.295, 1.825, 2.375, 2.935][i], semi=-6 + 0.6 * i, tail=0.12), ("hp", 60), ("lp", 1500)), 0.24)
+    spring = decay(eq(bend(take("f:82801", 0.9, semi=4, tail=0.2), [(0, -5), (0.12, 0), (0.45, 5 + 0.6 * i)], 0.5), ("hp", 110), ("lp", 3200)), 0.5)
+    slam = decay(take(STOMP[i], 0.4, hit=i % 2, semi=-1 - i, tail=0.2), 0.3)
+    kick = thrust(i, 0.6, [(0, -3), (0.2, 5), (0.6, 8)], [(0, -26), (0.07, 0), (0.24, -4), (0.6, -36)], 140, 8000)
+    return layer((ball, 4), (rubber, -3), (spring, -10, 6), (slam, -1), (kick, -11, 30))
+
+
 @sound(-17, 4, 0.4, glue=1.8, drive=3)
 def hop(i, r):
     rock = decay(eq(take(STOMP[i], 0.2, hit=i % 2, semi=10 - 1.2 * i, tail=0.1), ("hp", 160)), 0.12)

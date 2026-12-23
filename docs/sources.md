@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 151本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 154本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -42,7 +42,9 @@
 | [explosion_7_no_echo.flac](https://freesound.org/s/67465/) | qubodup |
 | [Steam Whistle.mp3](https://freesound.org/s/71778/) | Bidone |
 | [Ship groans in harbour.wav](https://freesound.org/s/73257/) | jakobhandersen |
+| [snapping ruler vibration.aif](https://freesound.org/s/82801/) | payattention |
 | [stick snap.wav](https://freesound.org/s/82802/) | payattention |
+| [ball tap catch basketball.wav](https://freesound.org/s/88499/) | shakaharu |
 | [Woosh_northern87](https://freesound.org/s/88532/) | northern87 |
 | [steam_burst.wav](https://freesound.org/s/90143/) | pengo_au |
 | [Depressurization of the brakes of a train.mp3](https://freesound.org/s/140036/) | Oscar de Ávila |
@@ -103,6 +105,7 @@
 | [Gong (gong_smack_2.wav)](https://freesound.org/s/375554/) | Samulis |
 | [Gong (gong_smack_low_1.wav)](https://freesound.org/s/375557/) | Samulis |
 | [destruction of bottle.wav](https://freesound.org/s/378285/) | 13GPanska_Langerova_Lucie |
+| [Rubber Hammer](https://freesound.org/s/378698/) | 13FPanská_Tolar_David |
 | [Gun shot](https://freesound.org/s/382735/) | schots |
 | [bicycle-bell_07.wav](https://freesound.org/s/383598/) | newagesoup |
 | [Angle grinder - Fein 125mm - Stop 1 time](https://freesound.org/s/386088/) | ldezem |

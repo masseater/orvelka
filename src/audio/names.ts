@@ -13,6 +13,7 @@ export const SOUNDS = [
   "bolt",
   "boom",
   "boost",
+  "bound",
   "buoy",
   "burst",
   "call",

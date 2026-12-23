@@ -362,7 +362,7 @@ export class Sound {
         say(e.v ? "fold" : "unfold", e, own ? "own" : e.v && toMe ? "near" : "far", { rate: heft });
         break;
       case "skip":
-        say("skim", e, own ? "own" : toMe ? "near" : "far", { rate: heft });
+        say(MACHINES[actor?.machine ?? 0]!.skip ? "skim" : "bound", e, own ? "own" : toMe ? "near" : "far", { rate: heft });
         break;
       case "down":
         say("down", e, deed);
