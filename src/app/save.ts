@@ -1,3 +1,4 @@
+import { TUNES, type Tune } from "../audio/music.ts";
 import type { MatchSetup, Slot } from "../sim/state.ts";
 import { STAGES } from "../sim/stage.ts";
 import { type BurstId, BURSTS, MACHINES } from "../tuning.ts";
@@ -16,8 +17,10 @@ export interface Settings {
   quality: Quality;
   scale: number;
   shake: number;
+  rumble: number;
   sfx: number;
   music: number;
+  tune: Tune | "";
   alerts: boolean;
   fps: boolean;
 }
@@ -71,7 +74,7 @@ const between = (v: unknown, lo: number, hi: number, or: number): number => (typ
 const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 const flag = (v: unknown, or: boolean): boolean => (typeof v === "boolean" ? v : or);
 
-const freshSettings = (): Settings => ({ quality: "mid", scale: 1, shake: 1, sfx: 0.8, music: 0.55, alerts: true, fps: false });
+const freshSettings = (): Settings => ({ quality: "mid", scale: 1, shake: 1, rumble: 1, sfx: 0.8, music: 0.55, tune: "", alerts: true, fps: false });
 
 function settingsOf(raw: unknown): Settings {
   const d = loose(raw);
@@ -80,7 +83,8 @@ function settingsOf(raw: unknown): Settings {
   return {
     quality: QUALITIES.find((x) => x === d["quality"]) ?? base.quality,
     scale: [...SCALES].sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0]!,
-    shake: between(d["shake"], 0, 1, base.shake), sfx: between(d["sfx"], 0, 1, base.sfx), music: between(d["music"], 0, 1, base.music),
+    shake: between(d["shake"], 0, 1, base.shake), rumble: between(d["rumble"], 0, 1, base.rumble), sfx: between(d["sfx"], 0, 1, base.sfx), music: between(d["music"], 0, 1, base.music),
+    tune: Object.keys(TUNES).find((k): k is Tune => k === d["tune"]) ?? base.tune,
     alerts: flag(d["alerts"], base.alerts), fps: flag(d["fps"], base.fps),
   };
 }

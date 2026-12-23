@@ -91,6 +91,7 @@ class Stage implements App {
   }
   blip(): void {}
   volume(): void {}
+  sample(): void {}
   regrade(): void {}
   pose(): void {}
   show(m: number): void {

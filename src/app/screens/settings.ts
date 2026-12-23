@@ -1,8 +1,10 @@
+import { TUNES, type Tune } from "../../audio/music.ts";
 import { keyboardSvg, padSvg } from "../../ui/diagram.ts";
 import { esc } from "../../ui/panels.ts";
 import type { Quality } from "../../view/pipeline.ts";
 import { ACTIONS, ACTION_NAME, type Action, DEVICES, DEVICE_NAME, type DeviceId, type Refusal, assign, defaultBindings, isPad } from "../devices.ts";
 import type { Page, Row } from "../menu.ts";
+import { SAMPLE } from "../rumble.ts";
 import { QUALITIES, SCALES } from "../save.ts";
 import type { App } from "./app.ts";
 
@@ -10,15 +12,18 @@ const GRADE: Record<Quality, [name: string, lead: string]> = {
   low: ["軽い", "物と地面が触れる所の影を省き、影の縁を粗くする"], mid: ["標準", "物と地面が触れる所の影を、粗めに描く"], high: ["高い", "物と地面が触れる所の影まで細かく描く"],
 };
 
+const CHOICES: readonly (Tune | "")[] = ["", ...(Object.keys(TUNES) as Tune[])];
+
 export const settings = (app: App): Page => ({
   id: "settings", make: () => {
     const s = app.save.settings;
-    const level = (k: "sfx" | "music" | "shake", label: string, lead: string, head?: string): Row => ({
-      id: k, label, lead, ...(head ? { head } : {}), value: () => `${Math.round(s[k] * 100)}%`,
+    const level = (k: "sfx" | "music" | "shake" | "rumble", label: string, lead: string, more: Partial<Row> = {}): Row => ({
+      id: k, label, lead, ...more, value: () => `${Math.round(s[k] * 100)}%`,
       gauge: { steps: 20, at: () => s[k], set: (v) => {
         s[k] = v;
         app.volume();
         app.keep();
+        if (k === "rumble") app.devices.shake(["pad0", "pad1"], SAMPLE);
       } },
     });
     const flag = (k: "alerts" | "fps", label: string, on: string, off: string, lead: string): Row => ({ id: k, label, lead, value: () => (s[k] ? on : off), change: () => {
@@ -42,12 +47,19 @@ export const settings = (app: App): Page => ({
         } },
         level("shake", "画面の揺れ", "0% で揺れなくなる"),
         flag("fps", "fps の表示", "出す", "出さない", "右下に fps と1コマの時間を出す"),
-        level("sfx", "効果音", "警告音もこの大きさで鳴る", "音"), level("music", "音楽", "0% で止まる"),
+        level("sfx", "効果音", "警告音もこの大きさで鳴る", { head: "音" }), level("music", "音楽", "0% で止まる"),
+        { id: "tune", label: "戦闘の曲", value: () => (s.tune ? TUNES[s.tune] : "ステージごと"), lead: "選んだ曲が、その場で流れる", change: (d) => {
+          s.tune = CHOICES[(CHOICES.indexOf(s.tune) + d + CHOICES.length) % CHOICES.length]!;
+          app.volume();
+          app.keep();
+          app.sample();
+        } },
         flag("alerts", "攻撃の警告音", "鳴らす", "鳴らさない", "狙われたときと、攻撃が来たときの音"),
         ...DEVICES.map((d, i): Row => ({
           id: d, label: DEVICE_NAME[d], ...(i ? {} : { head: "操作の配置" }), value: () => (isPad(d) ? app.devices.padName(d) || "未接続" : ""), lead: d === "keysB" ? "一人で遊ぶときは、左右どちらの配置でも動く" : "ボタンの割り当てを見る、変える",
           act: () => app.menu.open(binds(app, d)),
         })),
+        level("rumble", "パッドの振動", "当てたとき、受けたときなどに震える。0% で止まる", app.devices.shakes ? {} : { off: "このブラウザでは、パッドを震わせられない" }),
         { id: "wipe", label: "保存した内容を全て消す", head: "保存", sure: "設定、コースの進み、リプレイを全て消す。元に戻せない", lead: "設定、コースの進み、リプレイが消える", act: () => app.wipe() },
       ],
     };

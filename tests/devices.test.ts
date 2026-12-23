@@ -8,6 +8,8 @@ class Desk implements Port {
   hands = new Map<string, ((e: KeyPress) => void)[]>();
   list: (Fake | null)[] = [null, null, null, null];
   kept: string[] = [];
+  felt: [pad: number, strong: number, weak: number][] = [];
+  motors = true;
   listen(type: string, f: (e: KeyPress) => void): void {
     this.hands.set(type, [...(this.hands.get(type) ?? []), f]);
   }
@@ -22,6 +24,12 @@ class Desk implements Port {
     const p: Fake = { id, index: i, connected: true, mapping, axes: mapping === "standard" ? [0, 0, 0, 0] : [0, 0, 0, 0, 0, 0, 0, 0, 0, 1.28571], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     this.list[i] = p;
     return p;
+  }
+  wire(i: number): void {
+    this.list[i]!.vibrationActuator = { playEffect: (_, how) => {
+      this.felt.push([i, how.strongMagnitude, how.weakMagnitude]);
+      return Promise.resolve();
+    } };
   }
   pull(i: number): void {
     this.list[i] = null;
@@ -328,6 +336,49 @@ describe("試合へ渡す入力", () => {
     expect([pressed("KeyM"), pressed("Escape"), pressed("KeyJ")]).toEqual([true, true, false]);
     d.bindings.keysB.pause = "Escape";
     expect(pressed("Escape")).toBe(true);
+  });
+});
+
+describe("パッドの振動", () => {
+  const blow = { strong: 0.8, weak: 0.4, ms: 100 };
+  beforeEach(() => {
+    for (const i of [0, 1]) {
+      desk.plug(i);
+      desk.wire(i);
+      push(i, 0);
+    }
+  });
+  it("一人で遊ぶときは、最後に触った機器がパッドなら、そのパッドだけが震える", () => {
+    d.shake(SOLO, blow);
+    expect(desk.felt).toEqual([[1, 0.8, 0.4]]);
+    push(0, 0);
+    d.shake(SOLO, blow);
+    expect(desk.felt).toEqual([[1, 0.8, 0.4], [0, 0.8, 0.4]]);
+    tap("KeyJ");
+    d.shake(SOLO, blow);
+    expect(desk.felt).toHaveLength(2);
+  });
+  it("二人で遊ぶときは、それぞれのパッドが震える", () => {
+    d.shake(["pad0"], blow);
+    d.shake(["pad1"], blow);
+    d.shake(["keysA"], blow);
+    expect(desk.felt.map(([i]) => i)).toEqual([0, 1]);
+  });
+  it("設定した強さを掛け、0% では震えない", () => {
+    d.force = 0.5;
+    d.shake(["pad0"], blow);
+    expect(desk.felt).toEqual([[0, 0.4, 0.2]]);
+    d.force = 0;
+    d.shake(["pad0"], blow);
+    expect(desk.felt).toHaveLength(1);
+  });
+  it("モーターの無いパッドや、抜けたパッドでは何もしない", () => {
+    desk.list[0]!.vibrationActuator = null;
+    d.shake(["pad0"], blow);
+    desk.pull(1);
+    frame();
+    d.shake(["pad1"], blow);
+    expect(desk.felt).toEqual([]);
   });
 });
 

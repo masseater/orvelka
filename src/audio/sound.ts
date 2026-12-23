@@ -384,7 +384,7 @@ export class Sound {
         say("down", e, deed);
         break;
       case "forced":
-        if (ours) say("topple", e, "key", { pick: w.setup.stage, gain: own ? 0.7 : 0.95, at: BEAT.topple });
+        if (ours) say("topple", e, "key", { pick: this.tonic(w), gain: own ? 0.7 : 0.95, at: BEAT.topple });
         break;
       case "cut":
         if (own) say("sever", e, "own", { at: BEAT.sever });
@@ -403,7 +403,7 @@ export class Sound {
         break;
       case "burst":
         if (own) this.makeWay(0.45, 0.5);
-        say("burst", e, own ? "key" : "near", { gain: own ? 1 : 1.5, pick: w.setup.stage }, 1.4);
+        say("burst", e, own ? "key" : "near", { gain: own ? 1 : 1.5, pick: this.tonic(w) }, 1.4);
         this.music.dip(0.45, 1.1);
         break;
       case "super":
@@ -439,6 +439,10 @@ export class Sound {
     }
   }
 
+  private tonic(w: World): number {
+    return this.music.key < 0 ? w.setup.stage : this.music.key;
+  }
+
   private outcome(w: World, ears: Ear[]): number {
     return w.winner === 2 ? 0 : ears.some((q) => bySlot(w, q.slot)!.team === w.winner) ? 1 : -1;
   }
@@ -466,7 +470,7 @@ export class Sound {
         this.scene = [];
         this.bank.play(c, "yoi", this.ui, { pick: 0 });
       } else if (q.name === "go") {
-        this.bank.play(c, "kakare", this.ui, { pick: w.setup.stage });
+        this.bank.play(c, "kakare", this.ui, { pick: this.tonic(w) });
         this.music.enter();
       } else if (q.name === "final") {
         if (this.fatal) this.bank.end(this.fatal, c, 0.03);
@@ -525,7 +529,7 @@ export class Sound {
       }
       const own = mine(s.owner);
       const p = place(s.x, s.y, s.z);
-      const voice = this.bank.play(c, "beamLoop", this.bus(own ? { pan: 0, far: 0, vol: 1 } : p, own ? this.own : this.field), { gain: 0, loop: true, pick: w.setup.stage });
+      const voice = this.bank.play(c, "beamLoop", this.bus(own ? { pan: 0, far: 0, vol: 1 } : p, own ? this.own : this.field), { gain: 0, loop: true, pick: this.tonic(w) });
       if (!voice) continue;
       voice.gain.gain.setTargetAtTime(0.85 * (own ? 1 : p.vol), t + 0.05, 0.05);
       this.lasers.set(s.id, { voice, born: t, seen: t });

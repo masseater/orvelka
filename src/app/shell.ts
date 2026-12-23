@@ -181,7 +181,13 @@ export class Shell implements App {
     const s = this.save.settings;
     this.sound.volume = { sfx: s.sfx, music: s.music };
     this.sound.apply();
+    this.sound.music.choice = s.tune;
+    this.devices.force = s.rumble;
     for (const v of this.match?.view.viewers ?? []) v.follow.shake = s.shake;
+  }
+
+  sample(): void {
+    this.sound.music.sample();
   }
 
   regrade(): void {
@@ -210,6 +216,7 @@ export class Shell implements App {
   }
 
   pose(at: Pose): void {
+    this.sound.music.settle();
     if (this.room) Object.assign(this.room, POSE[at]);
   }
 
@@ -465,6 +472,7 @@ export class Shell implements App {
 
   resume(): void {
     if (!this.match) return;
+    this.sound.music.settle();
     this.match.paused = false;
     this.menu.take();
     this.devices.hush();

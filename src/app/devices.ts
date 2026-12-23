@@ -1,5 +1,6 @@
 import { BTN, NEUTRAL, type Pad, packPad } from "../sim/input.ts";
 import { type Make, buttonName, keyName, learnKey, makeOf } from "./keynames.ts";
+import type { Knock } from "./rumble.ts";
 
 export const ACTIONS = ["up", "down", "left", "right", "shot", "melee", "jump", "search", "sub", "spShot", "spMelee", "burst", "order", "pause"] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -56,6 +57,10 @@ export interface PadLike {
   readonly mapping: string;
   readonly axes: readonly number[];
   readonly buttons: readonly { readonly pressed: boolean; readonly value: number }[];
+  readonly vibrationActuator?: Motor | null;
+}
+interface Motor {
+  playEffect(kind: "dual-rumble", how: { duration: number; strongMagnitude: number; weakMagnitude: number }): Promise<unknown>;
 }
 export interface KeyPress {
   code: string;
@@ -74,9 +79,11 @@ export interface KeyPress {
 export interface Port {
   listen(type: "keydown" | "keyup" | "blur" | "pointerdown" | "paste", f: (e: KeyPress) => void): void;
   pads(): readonly (PadLike | null)[];
+  readonly motors?: boolean;
 }
 
 const browser: Port = {
+  motors: "vibrationActuator" in (globalThis.Gamepad?.prototype ?? {}),
   listen: (type, f) => addEventListener(type, f as unknown as EventListener),
   pads: () => {
     try {
@@ -175,6 +182,7 @@ export class Devices {
   writing = false;
   paste: (text: string) => void = () => undefined;
   away = false;
+  force = 1;
 
   constructor(bindings: Bindings, private port: Port = browser) {
     this.bindings = bindings;
@@ -361,6 +369,18 @@ export class Devices {
     if (this.lastKind === "keys") return "keysA";
     const k = this.seats.indexOf(this.lastPad);
     return k < 0 ? null : k ? "pad1" : "pad0";
+  }
+
+  get shakes(): boolean {
+    return this.port.motors === true;
+  }
+
+  shake(ids: readonly DeviceId[], { strong, weak, ms }: Knock): void {
+    if (!this.force) return;
+    const last = this.lastKind === "pad" ? this.last() : null;
+    for (const id of ids.every(isPad) ? ids : ids.filter((d) => d === last)) {
+      void this.seat(id)?.pad.vibrationActuator?.playEffect("dual-rumble", { duration: ms, strongMagnitude: strong * this.force, weakMagnitude: weak * this.force }).catch(() => undefined);
+    }
   }
 
   hush(): void {

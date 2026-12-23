@@ -14,7 +14,8 @@ const must = (ok, why) => {
 
 const PADS = `(() => {
   const list = [null, null, null, null];
-  window.padOn = (i, id = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)") => { list[i] = { id, index: i, connected: true, mapping: "standard", timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; };
+  window.padOn = (i, id = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)") => { list[i] = { id, index: i, connected: true, mapping: "standard", timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), vibrationActuator: { playEffect: (_, how) => Promise.resolve(window.felt.push([i, how])) } }; };
+  window.felt = [];
   window.padOff = (i) => { list[i] = null; };
   window.padPress = (i, b, on) => { list[i].buttons[b] = { pressed: on, touched: on, value: on ? 1 : 0 }; };
   navigator.getGamepads = () => list.slice();
@@ -295,7 +296,46 @@ const scenes = {
     await page.evaluate(() => window.padOn(0, "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)"));
     await t.tap(0, 3);
     must((await page.locator(".help").textContent()).includes("A決める"), "任天堂のパッドで決定の表記が違う");
-    return "やめる、入れ替え、断る、ポーズの変更、パッドの割り当てと切断";
+    await t.press("Escape");
+    await t.pick("パッドの振動");
+    for (let i = 0; i < 10; i++) await t.press("ArrowLeft");
+    must((await t.row()).value === "50%", `振動の強さが ${(await t.row()).value}`);
+    const felt = await page.evaluate(() => window.felt.map(([i, how]) => [i, how.strongMagnitude]));
+    must(felt.length === 10 && felt.every(([i]) => i === 0) && Math.abs(felt[9][1] / felt[0][1] - 0.5 / 0.95) < 1e-6, `強さを変えても、手元のパッドがその強さで震えない ${felt.join(" ")}`);
+    return "やめる、入れ替え、断る、ポーズの変更、パッドの割り当てと切断、振動の強さ";
+  },
+
+  async tune(opened) {
+    const t = await begin(opened, { init: `localStorage.setItem("${KEY}", '{"last":{"stage":1}}')` });
+    const { page } = t;
+    const plays = (name) => t.until((k) => window.orvelka.sound.music.name === k && window.orvelka.sound.music.deck?.track.loop, name);
+    await t.press("KeyZ");
+    await plays("menu");
+    await t.choose("セッテイ");
+    await t.pick("戦闘の曲");
+    for (const name of ["塩の原", "逃げ水", "船渠"]) {
+      await t.press("ArrowRight");
+      must((await t.row()).value === name, `曲の名前が ${(await t.row()).value}`);
+    }
+    await plays("drydock");
+    await t.press("ArrowLeft");
+    await plays("mirage");
+    await t.press("Escape");
+    await plays("menu");
+    await t.choose("1×1");
+    await t.pick("シュツゲキ");
+    await t.press("Enter");
+    await t.inMatch("battle");
+    await plays("mirage");
+    must(await page.evaluate(() => window.orvelka.match.cfg.setup.stage === 1 && window.orvelka.sound.music.key === 0), "船渠の試合で、選んだ曲の調に合わせていない");
+    await t.press("Escape");
+    await t.choose("セッテイ");
+    await t.pick("戦闘の曲");
+    await t.press("ArrowLeft");
+    await t.press("ArrowLeft");
+    must((await t.row()).value === "ステージごと", `曲の名前が ${(await t.row()).value}`);
+    await t.until(() => ["drydock", "rivet"].includes(window.orvelka.sound.music.name) && window.orvelka.sound.music.deck);
+    return "選んだ曲がその場で流れ、出るとメニューの曲に戻り、試合とポーズの中でも替わる";
   },
 
   async files(opened) {
@@ -455,11 +495,19 @@ const scenes = {
     await page.evaluate(() => window.padPress(1, 13, false));
     await page.evaluate(() => window.padPress(0, 13, true));
     must((await words()).join() === "5,5", `使わないパッドが ${await words()}`);
+    const felt = await page.evaluate(() => {
+      const { match } = window.orvelka;
+      const [me, mate] = match.cfg.humans.map((h) => h.slot);
+      window.felt.length = 0;
+      for (const a of [me, mate]) match.hear({ ...match.world, events: [{ t: "kill", a, b: -1, x: 0, y: 0, z: 0, v: 0, s: "" }] });
+      return window.felt.map(([i]) => i);
+    });
+    must(felt.join() === "1", `2P のパッドだけが震えるはずが ${felt}`);
     await page.evaluate(() => window.padOff(1));
     await t.drive(2);
     await t.expect("ポーズ", "片方のパッドが抜けても止まらない");
     must((await t.said()).includes("パッド 2の接続が切れた"), `理由が「${await t.said()}」`);
-    return "操作の入れ替え、つながっていないパッド、抜き差し、二人の入力が混ざらない";
+    return "操作の入れ替え、つながっていないパッド、抜き差し、二人の入力と振動が混ざらない";
   },
 
   async lots(opened) {

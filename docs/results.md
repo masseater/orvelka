@@ -4,7 +4,7 @@
 
 | 条件 | 結果 | 証拠 |
 | --- | --- | --- |
-| 手触りの自動テスト | 合格 | 入力記録を流すテストを含む約1500件がすべて通る(`pnpm test`、[tests/feel.test.ts](../tests/feel.test.ts)) |
+| 手触りの自動テスト | 合格 | 入力記録を流すテストを含む約1800件がすべて通る(`pnpm test`、[tests/feel.test.ts](../tests/feel.test.ts)) |
 | FEEL.md と実装の差の表 | 作成済み | [feel-diff.md](feel-diff.md) |
 | 装甲どうしのめり込み | 合格。基準は下の節 | [tests/clip.ts](../tests/clip.ts) |
 | 同じ入力の再生で最後まで一致 | 合格 | テストに加え、画面で遊んだ試合のリプレイでも最後まで一致([tools/e2e.mjs](../tools/e2e.mjs) の solo) |
@@ -33,7 +33,7 @@
 
 ## 画像と動画
 
-- 機体の全方向(上)と可動(下): [HALYARD](images/halyard.jpg)、[FRESNEL](images/fresnel.jpg)、[FID](images/fid.jpg)、[CUTWATER](images/cutwater.jpg)、[SEXTANT](images/sextant.jpg)、[HARPOON](images/harpoon.jpg)、[BOLLARD](images/bollard.jpg)、[FENDER](images/fender.jpg)、[FOGHORN](images/foghorn.jpg)、[KEDGE](images/kedge.jpg)、[LIMPET](images/limpet.jpg)、[SEMAPHORE](images/semaphore.jpg)
+- 機体の全方向(上)と可動(下)。変形する機体は、間に変形の途中も並べた: [HALYARD](images/halyard.jpg)、[FRESNEL](images/fresnel.jpg)、[FID](images/fid.jpg)、[CUTWATER](images/cutwater.jpg)、[SEXTANT](images/sextant.jpg)、[HARPOON](images/harpoon.jpg)、[BOLLARD](images/bollard.jpg)、[FENDER](images/fender.jpg)、[FOGHORN](images/foghorn.jpg)、[KEDGE](images/kedge.jpg)、[LIMPET](images/limpet.jpg)、[SEMAPHORE](images/semaphore.jpg)、[BALLAST](images/ballast.jpg)
 - ステージ: [塩の原](images/stage-1-saltpan.jpg)、[船渠](images/stage-2-drydock.jpg)、[鯨の丘](images/stage-3-whalefall.jpg)
 - [戦闘の動画](images/battle.mp4): CPU 同士の試合を、開始から決着まで本番ビルドで1コマずつ描き、ゲームの音を合わせたもの。実機の速さを示すものではない
 
@@ -93,11 +93,11 @@
 | 曲 | 毎分の拍 | キックのずれ | スネアのずれ | 拍のずれ | 当たった小節線 | 大きさ | 山 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 塩の原 | 156 | 0.8ms(最大3.1) | 0.8ms(最大2.7) | 10.8ms | 98.8% | -11.0 LUFS | -1.6 dBTP |
-| 塩の原の2曲目 | 136 | 0.7ms(最大2.9) | 0.9ms(最大3.1) | 9.4ms | 100% | -11.0 LUFS | -1.7 dBTP |
+| 逃げ水(塩の原) | 136 | 0.7ms(最大2.9) | 0.9ms(最大3.1) | 9.4ms | 100% | -11.0 LUFS | -1.7 dBTP |
 | 船渠 | 128 | 0.9ms(最大3.0) | 0.8ms(最大2.8) | 10.0ms | 100% | -11.0 LUFS | -1.6 dBTP |
-| 船渠の2曲目 | 168 | 0.6ms(最大3.0) | 0.9ms(最大3.0) | 14.3ms | 100% | -11.0 LUFS | -1.7 dBTP |
+| 鋲打ち(船渠) | 168 | 0.6ms(最大3.0) | 0.9ms(最大3.0) | 14.3ms | 100% | -11.0 LUFS | -1.7 dBTP |
 | 鯨の丘 | 144 | 0.8ms(最大3.0) | 0.7ms(最大3.0) | 6.7ms | 100% | -11.0 LUFS | -1.6 dBTP |
-| 鯨の丘の2曲目 | 124 | 0.8ms(最大3.0) | 0.8ms(最大2.7) | 7.7ms | 100% | -11.0 LUFS | -1.8 dBTP |
+| 引き潮(鯨の丘) | 124 | 0.8ms(最大3.0) | 0.8ms(最大2.7) | 7.7ms | 100% | -11.0 LUFS | -1.8 dBTP |
 | メニュー | 84 | なし | なし | 5.7ms | 97.1% | -16.5 LUFS | -2.5 dBTP |
 | 勝ち | 132 | 0.3ms(最大1.7) | 0.2ms(最大0.3) | 短いので見ない | 短いので見ない | -12.5 LUFS | -2.1 dBTP |
 | 負け | 84 | なし | なし | 短いので見ない | 短いので見ない | -17.5 LUFS | -5.8 dBTP |
@@ -110,11 +110,11 @@
 | 曲 | 楽しさ | 制作の質 |
 | --- | --- | --- |
 | 塩の原 | 7.0 | 7.4 |
-| 塩の原の2曲目 | 7.3 | 7.5 |
+| 逃げ水(塩の原) | 7.3 | 7.5 |
 | 船渠 | 7.2 | 7.5 |
-| 船渠の2曲目 | 7.2 | 7.5 |
+| 鋲打ち(船渠) | 7.2 | 7.5 |
 | 鯨の丘 | 7.2 | 7.5 |
-| 鯨の丘の2曲目 | 7.3 | 7.5 |
+| 引き潮(鯨の丘) | 7.3 | 7.5 |
 | メニュー | 7.5 | 7.9 |
 | 比べた71曲の真ん中 | 6.5 | 6.8 |
 | 比べた71曲の上位1割 | 7.6 | 7.9 |

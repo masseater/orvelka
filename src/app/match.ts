@@ -16,6 +16,7 @@ import { Ledger } from "./ledger.ts";
 import type { Row } from "./menu.ts";
 import { Recount } from "./recount.ts";
 import { REV } from "./rev.ts";
+import { Rumble } from "./rumble.ts";
 import { type SaveData, type SavedReplay, packWords, unpackWords } from "./save.ts";
 import { Training } from "./training.ts";
 
@@ -70,6 +71,7 @@ export class Match {
   readonly training: Training | null;
   readonly ledger = new Ledger();
   readonly drill: Drill | null;
+  private rumbles: Rumble[];
   private minds: Cpu[];
   private tracks: number[][] = [[], [], [], []];
   private play: number[][] | null;
@@ -100,6 +102,7 @@ export class Match {
     if (cfg.clip && this.play) while (this.world.frame < cfg.clip.from) stepWorld(this.world, this.words());
     const views = cfg.humans.length ? cfg.humans.map((h) => h.slot) : [cfg.clip?.slot ?? cfg.replay?.seat ?? 0];
     this.minds = cfg.drill || cfg.live ? [] : this.world.fighters.filter((f) => !cfg.humans.some((h) => h.slot === f.slot) || cfg.mode === "bench").map((f) => new Cpu(f.slot, cfg.levels[f.slot] ?? 2, cfg.setup.seed));
+    this.rumbles = cfg.mode === "bench" ? [] : cfg.humans.map((h) => new Rumble(h.slot));
     this.training = cfg.mode === "training" && !cfg.drill ? new Training(views[0]!, 2) : null;
     if (this.training) this.training.options = { ...save.training };
     const targets = [renderer.getCanvasTarget()];
@@ -287,6 +290,10 @@ export class Match {
 
   private hear(w: World): void {
     this.sound.battle(w, this.ears(), this.huds.map((h) => (this.save.settings.alerts && !this.view.staging.holds ? h.threats : [])), this.view.actors.map((a) => ({ slot: a.slot, heat: a.motion.cur.heat, plant: a.motion.marks.some((m) => m.hard <= 0.35), x: a.to.x, y: a.to.y, z: a.to.z })));
+    this.rumbles.forEach((r, i) => {
+      const k = r.feel(w, performance.now());
+      if (k) this.devices.shake(this.cfg.humans[i]!.devices, k);
+    });
   }
 
   private practice(d: Drill): void {

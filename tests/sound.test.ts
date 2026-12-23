@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { BLIPS } from "../src/audio/blips.ts";
 import { GUNS, isSound } from "../src/audio/guns.ts";
 import { armOf, impactOf, shotsOf } from "../src/audio/impact.ts";
-import { SIDES } from "../src/audio/music.ts";
+import { SIDES, TUNES } from "../src/audio/music.ts";
 import { SOUNDS } from "../src/audio/names.ts";
 import { CARDS } from "../src/tuning.ts";
 
@@ -17,6 +17,7 @@ describe("音", () => {
   it("どのステージにも戦闘の曲が2つあり、繰り返しとサビと試合の始まりの位置を持つ", () => {
     const score = JSON.parse(readFileSync(new URL("../public/audio/music.json", import.meta.url), "utf8")) as Record<string, { loop: number[] | null; hot: number[] | null; enter: number | null }>;
     expect(Object.keys(SIDES)).toEqual(["battle0", "battle1", "battle2"]);
+    expect(Object.values(SIDES).flat().toSorted()).toEqual(Object.keys(TUNES).toSorted());
     for (const name of Object.values(SIDES).flat()) {
       expect(score[name], name).toMatchObject({ loop: [expect.any(Number), expect.any(Number)], hot: [expect.any(Number), expect.any(Number)], enter: expect.any(Number) });
       expect(existsSync(new URL(`../public/audio/${name}.mp3`, import.meta.url)), name).toBe(true);

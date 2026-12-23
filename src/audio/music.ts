@@ -31,9 +31,13 @@ const ENCORES = 2;
 const REST = 24;
 const FANFARE = 1.4;
 const PATIENCE = 5000;
+const PAUSE = 260;
 const VERDICT = ["draw", "win", "lose"] as const;
-export const SIDES: Partial<Record<Mood, readonly [string, string]>> = { battle0: ["saltpan", "mirage"], battle1: ["drydock", "rivet"], battle2: ["whalefall", "undertow"] };
-const SCORES = new Set(Object.values(SIDES).flat());
+export const TUNES = { saltpan: "塩の原", mirage: "逃げ水", drydock: "船渠", rivet: "鋲打ち", whalefall: "鯨の丘", undertow: "引き潮" } as const;
+export type Tune = keyof typeof TUNES;
+export const SIDES: Partial<Record<Mood, readonly [Tune, Tune]>> = { battle0: ["saltpan", "mirage"], battle1: ["drydock", "rivet"], battle2: ["whalefall", "undertow"] };
+const PAIRS = Object.values(SIDES);
+const SCORES: ReadonlySet<string> = new Set(PAIRS.flat());
 
 export class Music {
   private ctx: BaseAudioContext | null = null;
@@ -51,6 +55,8 @@ export class Music {
   private encores = 0;
   private cooled = -REST;
   private verdict = "";
+  private calling = 0;
+  choice: Tune | "" = "";
 
   constructor() {
     this.score = grab(fileOf("audio/music.json"), (r) => r.json() as Promise<Record<string, Track>>);
@@ -95,7 +101,8 @@ export class Music {
   private tune(mood: Mood): string {
     const pair = SIDES[mood];
     if (!pair) return mood;
-    if (mood === this.mood && this.name) return this.name;
+    if (this.choice) return this.choice;
+    if (mood === this.mood && pair.some((k) => k === this.name)) return this.name;
     if (!this.side.has(mood)) this.side.set(mood, Math.random() < 0.5 ? 0 : 1);
     return pair[this.side.get(mood)!]!;
   }
@@ -147,28 +154,51 @@ export class Music {
     if (mood === this.mood) return;
     const name = this.tune(mood);
     this.mood = mood;
-    this.name = "";
     this.verdict = "";
+    if (this.ctx && this.side.has(mood)) this.side.set(mood, 1 - this.side.get(mood)!);
+    this.change(mood === "off" ? "" : name, 0.7);
+  }
+
+  private change(name: string, fall: number, skip = false): void {
+    clearTimeout(this.calling);
+    this.name = name;
     const turn = ++this.turn;
     if (!this.ctx) return;
     this.clear();
-    if (this.deck) this.drop(this.deck, this.ctx.currentTime, 0.7);
+    if (this.deck) this.drop(this.deck, this.ctx.currentTime, fall);
     this.deck = null;
     this.encores = 0;
     this.cooled = -REST;
-    if (mood === "off") return;
-    this.name = name;
-    if (this.side.has(mood)) this.side.set(mood, 1 - this.side.get(mood)!);
-    void this.prepare(mood);
-    void this.begin(name, turn, 0.05);
+    if (!name) return;
+    void this.prepare(this.mood);
+    void this.begin(name, turn, 0.05, skip);
   }
 
-  private async begin(name: string, turn: number, lead: number): Promise<void> {
+  sample(): void {
+    if (this.mood === "off") return;
+    const name = this.tune(this.mood);
+    this.call(SIDES[this.mood] ? name : this.choice || name);
+  }
+
+  settle(): void {
+    if (!SIDES[this.mood] && this.mood !== "off") this.call(this.mood);
+  }
+
+  private call(name: string): void {
+    clearTimeout(this.calling);
+    if (name !== this.name) this.calling = window.setTimeout(() => this.change(name, 0.3, true), PAUSE);
+  }
+
+  get key(): number {
+    return PAIRS.findIndex((pair) => pair.some((k) => k === this.name));
+  }
+
+  private async begin(name: string, turn: number, lead: number, skip = false): Promise<void> {
     const got = await this.load(name).catch(() => null);
     const c = this.ctx;
     if (!c || !got || turn !== this.turn) return;
     const { track, tape } = got;
-    this.deck = this.spin(track, tape, track.start, c.currentTime + lead, 0);
+    this.deck = this.spin(track, tape, (skip && track.enter) || track.start, c.currentTime + lead, 0);
     if (track.loop) return;
     this.deck.node.addEventListener("ended", () => {
       if (turn === this.turn) this.play("menu");
@@ -247,6 +277,7 @@ export class Music {
     const name = VERDICT.at(Math.sign(result))!;
     if (this.verdict === name && this.deck && this.deck.begun < c.currentTime + wait) return;
     this.verdict = name;
+    clearTimeout(this.calling);
     const turn = ++this.turn;
     const { mood } = this;
     this.mood = "off";

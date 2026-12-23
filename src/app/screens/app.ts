@@ -31,6 +31,7 @@ export interface App {
   readonly party: Party | null;
   blip(tone: Tone): void;
   volume(): void;
+  sample(): void;
   regrade(): void;
   keep(): void;
   pose(at: Pose): void;
