@@ -1,0 +1,43 @@
+import type { Action, Devices } from "../devices.ts";
+import type { Form } from "../form.ts";
+import type { MatchConfig } from "../match.ts";
+import type { Menu, Tone } from "../menu.ts";
+import type { SaveData } from "../save.ts";
+
+export interface Desk {
+  readonly full: boolean;
+  readonly canFull: boolean;
+  fullscreen(on: boolean): void;
+  download(name: string, text: string): void;
+  pickFile(done: (text: string) => void): void;
+  copy(text: string): Promise<boolean>;
+  gesture(): boolean;
+}
+
+export type Pose = "title" | "home" | "setup";
+
+export interface App {
+  readonly save: SaveData;
+  readonly form: Form;
+  readonly devices: Devices;
+  readonly menu: Menu;
+  readonly desk: Desk;
+  readonly blocked: boolean;
+  readonly silent: boolean;
+  blip(tone: Tone): void;
+  volume(): void;
+  regrade(): void;
+  keep(): void;
+  pose(at: Pose): void;
+  show(machine: number): void;
+  play(cfg: MatchConfig): void;
+  again(): void;
+  resume(): void;
+  leave(page: string, at?: string): void;
+  measure(): void;
+  wipe(): void;
+  seed(): number;
+}
+
+export const keyOf = (app: App) => (a: Action): string => app.devices.label(app.devices.last() ?? "keysA", a);
+export const minutes = (frames: number): string => `${Math.floor(frames / 3600)}分${String(Math.floor(frames / 60) % 60).padStart(2, "0")}秒`;

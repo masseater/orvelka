@@ -236,6 +236,7 @@ export class Drill {
     }
     if (this.spec.hands[1] && this.spec.hands[2] && this.spec.id === "haul") bySlot(w, 2)!.target = 1;
     w.shots.length = 0;
+    w.assists.length = 0;
     this.clock = 0;
     this.seat = 0;
     this.cover = 10;
@@ -262,6 +263,7 @@ export class Drill {
   after(w: World): "count" | "done" | "bad" | null {
     const me = bySlot(w, 0)!;
     this.noteAge++;
+    if (this.cover > 0) this.cover--;
     for (const f of w.fighters) if (!isReacting(f) && f.st !== ST.dead && f.taken === 0) f.hp = f.hpMax;
     if (this.spec.ex && me.burstLeft === 0 && !this.done) me.ex = 100;
     w.gauge[0] = SYSTEM.teamGauge;
@@ -302,7 +304,6 @@ export class Drill {
     if (this.cover > 0) {
       g.fillStyle = alpha(INK, Math.min(1, this.cover / 6));
       g.fillRect(0, 0, width / s, height / s);
-      this.cover--;
     }
     const mid = width / s / 2;
     const y = 104;

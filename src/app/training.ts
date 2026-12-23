@@ -2,24 +2,8 @@ import { Cpu } from "../ai/cpu.ts";
 import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
 import { ST, type Fighter, type World, bySlot, isReacting } from "../sim/state.ts";
 import { SYSTEM } from "../tuning.ts";
+import { type TrainingOptions, defaultTraining } from "./dummy.ts";
 import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
-
-export const DUMMY = [
-  { id: "stand", name: "棒立ち" }, { id: "walk", name: "歩く" }, { id: "jump", name: "上昇と着地" }, { id: "dash", name: "ダッシュと着地" }, { id: "step", name: "ステップ" },
-  { id: "guard", name: "盾" }, { id: "shoot", name: "射撃" }, { id: "melee", name: "格闘" }, { id: "cpu", name: "CPU 強風" }, { id: "play", name: "記録を再生" },
-] as const;
-export type DummyId = (typeof DUMMY)[number]["id"];
-
-export interface TrainingOptions {
-  dummy: DummyId;
-  stun: boolean;
-  boost: boolean;
-  homing: boolean;
-  boxes: boolean;
-  heal: boolean;
-  ex: boolean;
-}
-export const defaultTraining = (): TrainingOptions => ({ dummy: "stand", stun: true, boost: true, homing: true, boxes: false, heal: true, ex: false });
 
 const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, btn });
 
@@ -39,7 +23,7 @@ export function phaseOf(f: Fighter, w: World): Phase {
 }
 
 export class Training {
-  options = defaultTraining();
+  options: TrainingOptions = defaultTraining();
   recording: number[] | null = null;
   tape: number[] = [];
   private at = 0;

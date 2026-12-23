@@ -1,0 +1,416 @@
+import type { Cue, Way } from "./devices.ts";
+
+export type Tone = "move" | "ok" | "back" | "go" | "no";
+
+export interface Panel {
+  kind: string;
+  html: string;
+}
+
+export interface Table {
+  heads?: readonly string[];
+  columns: readonly (readonly number[])[];
+  name: (v: number) => string;
+  at: () => number;
+  pick: (v: number) => void;
+}
+
+export interface Gauge {
+  at: () => number;
+  set: (v: number) => void;
+  steps: number;
+}
+
+export interface Row {
+  id: string;
+  label: string;
+  sub?: string;
+  lead?: string;
+  value?: () => string;
+  change?: (d: 1 | -1) => void;
+  act?: () => void;
+  table?: Table;
+  gauge?: Gauge;
+  go?: boolean;
+  off?: string;
+  sure?: string;
+  col?: number;
+  head?: string;
+  panel?: () => Panel | null;
+  focus?: () => void;
+}
+
+export interface Spec {
+  title: string;
+  rows: Row[];
+  lead?: string;
+  top?: string;
+  body?: string;
+  kind?: "title" | "wide" | "result";
+  fine?: boolean;
+  panel?: () => Panel | null;
+  back?: (() => void) | null;
+  backLabel?: string;
+  start?: () => void;
+  startLabel?: string;
+  live?: () => string;
+  enter?: () => void;
+}
+
+export interface Page {
+  id: string;
+  make: () => Spec;
+}
+
+export interface Frame {
+  page: Page;
+  at: string;
+}
+
+export interface Hint {
+  on: "move" | "all" | "side" | "ok" | "back" | "start";
+  text: string;
+}
+
+export interface Cell {
+  col: number;
+  line: number;
+  want: number;
+  was: number;
+}
+
+const AGAIN = 350;
+const flat = (t: Table): number[] => t.columns.flat();
+export const turns = (r: Row): boolean => !!(r.change || r.gauge || r.table);
+
+export class Menu {
+  private stack: Frame[] = [];
+  private lane = 0;
+  private deaf = -1;
+  private now = 0;
+  private armedAt = 0;
+  private seen = "";
+  private loads = 0;
+  spec: Spec | null = null;
+  at = 0;
+  cell: Cell | null = null;
+  armed = false;
+  word = "";
+  version = 0;
+
+  constructor(private blip: (k: Tone) => void) {}
+
+  get row(): Row | undefined {
+    return this.spec?.rows[this.at];
+  }
+
+  get page(): string | null {
+    return this.stack.at(-1)?.page.id ?? null;
+  }
+
+  get path(): string[] {
+    return this.stack.map((f) => f.page.id);
+  }
+
+  get loaded(): number {
+    return this.loads;
+  }
+
+  put(frames: readonly (Frame | Page)[]): void {
+    this.stack = frames.map((f) => ("page" in f ? { ...f } : { page: f, at: "" }));
+    this.load();
+  }
+
+  take(): Frame[] {
+    const s = this.stack;
+    this.stack = [];
+    this.load();
+    return s;
+  }
+
+  open(page: Page, at = ""): void {
+    this.stack.push({ page, at });
+    this.load();
+  }
+
+  swap(page: Page, at = ""): void {
+    this.stack.pop();
+    this.open(page, at);
+  }
+
+  pop(): void {
+    this.stack.pop();
+    this.load();
+  }
+
+  to(id: string, at?: string): void {
+    const k = this.stack.findIndex((f) => f.page.id === id);
+    if (k < 0) return;
+    this.stack.length = k + 1;
+    if (at !== undefined) this.stack[k]!.at = at;
+    this.load();
+  }
+
+  private load(): void {
+    this.loads++;
+    this.cell = null;
+    this.armed = false;
+    this.word = "";
+    const f = this.stack.at(-1);
+    this.spec = f ? f.page.make() : null;
+    this.seen = this.spec?.live?.() ?? "";
+    this.version++;
+    if (!f || !this.spec) return;
+    const i = this.spec.rows.findIndex((r) => r.id === f.at);
+    this.at = Math.max(0, i);
+    this.settle();
+    this.spec.enter?.();
+    this.row?.focus?.();
+  }
+
+  private settle(): void {
+    const f = this.stack.at(-1)!;
+    f.at = this.row?.id ?? "";
+    this.lane = this.row?.col ?? this.lane;
+  }
+
+  refresh(): void {
+    const f = this.stack.at(-1);
+    if (!f) return;
+    this.spec = f.page.make();
+    const i = this.spec.rows.findIndex((r) => r.id === f.at);
+    this.at = i >= 0 ? i : Math.max(0, Math.min(this.at, this.spec.rows.length - 1));
+    if (i < 0) {
+      this.cell = null;
+      this.armed = false;
+    }
+    if (!this.row?.table) this.cell = null;
+    this.settle();
+    this.row?.focus?.();
+    this.version++;
+  }
+
+  say(text: string): void {
+    this.word = text;
+    this.version++;
+  }
+
+  mute(until: number): void {
+    this.deaf = until;
+  }
+
+  feed(cues: readonly Cue[], now: number): void {
+    this.now = now;
+    const live = this.spec?.live?.() ?? "";
+    if (live !== this.seen) {
+      this.seen = live;
+      this.refresh();
+    }
+    for (const c of cues) {
+      if (!this.spec || now < this.deaf) return;
+      const was = this.loads;
+      this.obey(c);
+      if (this.loads !== was) return;
+    }
+  }
+
+  private obey({ go, again }: Cue): void {
+    if (go === "up" || go === "down" || go === "left" || go === "right") {
+      if (this.cell) this.browse(go, again);
+      else if (go === "up" || go === "down") this.step(go === "down" ? 1 : -1, again);
+      else this.turn(go === "right" ? 1 : -1, again);
+    } else if (again) return;
+    else if (go === "back") this.back();
+    else if (go === "start" && this.spec!.start && !this.cell) this.launch();
+    else this.ok();
+  }
+
+  private launch(): void {
+    this.blip("go");
+    this.spec!.start!();
+  }
+
+  start(): void {
+    if (this.spec?.start) this.launch();
+  }
+
+  private go(i: number, loud: boolean): void {
+    if (!this.spec?.rows[i] || (i === this.at && !this.armed && !this.word && !this.cell)) return;
+    const moved = i !== this.at;
+    this.at = i;
+    this.cell = null;
+    this.armed = false;
+    this.word = "";
+    this.settle();
+    if (moved) this.row!.focus?.();
+    if (loud) this.blip("move");
+    this.version++;
+  }
+
+  private step(d: 1 | -1, again: boolean): void {
+    const rows = this.spec!.rows;
+    const lane = rows.flatMap((r, i) => (r.col === undefined || r.col === this.lane ? [i] : []));
+    let n = lane.indexOf(this.at) + d;
+    if (n < 0 || n >= lane.length) {
+      if (again || lane.length < 2) return;
+      n = (n + lane.length) % lane.length;
+    }
+    this.go(lane[n]!, true);
+  }
+
+  private aside(d: 1 | -1): void {
+    const rows = this.spec!.rows;
+    const of = (c: number): number[] => rows.flatMap((r, i) => (r.col === c ? [i] : []));
+    const to = of(this.row!.col! + d);
+    if (to.length) this.go(to[Math.min(to.length - 1, of(this.row!.col!).indexOf(this.at))]!, true);
+  }
+
+  private turn(d: 1 | -1, again = false): void {
+    const r = this.row;
+    if (!r) return;
+    if (!turns(r)) {
+      if (r.col !== undefined && !again) this.aside(d);
+      return;
+    }
+    this.cell = null;
+    this.armed = false;
+    this.word = "";
+    if (r.gauge) {
+      const { at, steps, set } = r.gauge;
+      const v = Math.min(steps, Math.max(0, Math.round(at() * steps) + d)) / steps;
+      if (Math.abs(v - at()) < 1e-6) return;
+      set(v);
+    } else if (r.table) {
+      const list = flat(r.table);
+      const i = list.indexOf(r.table.at()) + d;
+      if (again && (i < 0 || i >= list.length)) return;
+      r.table.pick(list[(i + list.length) % list.length]!);
+    } else if (again) return;
+    else r.change!(d);
+    this.blip("move");
+    this.refresh();
+  }
+
+  private browse(go: Way, again: boolean): void {
+    const t = this.row!.table!;
+    const c = this.cell!;
+    const n = go === "left" || go === "right" ? t.columns.length : t.columns[c.col]!.length;
+    const d = go === "right" || go === "down" ? 1 : -1;
+    const side = go === "left" || go === "right";
+    const to = (side ? c.col : c.line) + d;
+    if (n < 2 || (again && (to < 0 || to >= n))) return;
+    const at = (to + n) % n;
+    if (side) {
+      c.col = at;
+      c.line = Math.min(c.want, t.columns[at]!.length - 1);
+    } else c.line = c.want = at;
+    t.pick(t.columns[c.col]![c.line]!);
+    this.blip("move");
+    this.refresh();
+  }
+
+  ok(): void {
+    const r = this.row;
+    if (!r) return;
+    if (r.off) {
+      this.blip("no");
+      return this.say(r.off);
+    }
+    if (this.cell) {
+      this.cell = null;
+      this.blip("ok");
+      return this.refresh();
+    }
+    if (r.act) {
+      if (r.sure && !this.armed) {
+        this.armed = true;
+        this.armedAt = this.now;
+        this.blip("move");
+        this.version++;
+        return;
+      }
+      if (r.sure && this.now - this.armedAt < AGAIN) return;
+      this.armed = false;
+      this.blip(r.go ? "go" : "ok");
+      return r.act();
+    }
+    if (r.table && flat(r.table).length > 2) {
+      const v = r.table.at();
+      const col = Math.max(0, r.table.columns.findIndex((c) => c.includes(v)));
+      const line = Math.max(0, r.table.columns[col]!.indexOf(v));
+      this.cell = { col, line, want: line, was: v };
+      this.word = "";
+      this.blip("ok");
+      this.version++;
+      return;
+    }
+    if (!r.gauge && turns(r)) this.turn(1);
+  }
+
+  back(): void {
+    const s = this.spec;
+    if (!s) return;
+    if (this.cell) {
+      const { was } = this.cell;
+      this.cell = null;
+      this.blip("back");
+      if (this.row!.table!.at() !== was) this.row!.table!.pick(was);
+      return this.refresh();
+    }
+    if (this.armed) {
+      this.armed = false;
+      this.blip("back");
+      this.version++;
+      return;
+    }
+    if (s.back === null) return;
+    this.blip("back");
+    if (s.back) s.back();
+    else this.pop();
+  }
+
+  hover(i: number): void {
+    if (!this.cell && i !== this.at) this.go(i, false);
+  }
+
+  press(i: number, part: "row" | "less" | "more"): void {
+    if (i !== this.at) this.go(i, false);
+    if (part === "row") this.ok();
+    else this.turn(part === "more" ? 1 : -1);
+  }
+
+  slide(i: number, v: number): void {
+    if (i !== this.at) this.go(i, false);
+    const g = this.row?.gauge;
+    if (!g) return;
+    const to = Math.min(g.steps, Math.max(0, Math.round(v * g.steps))) / g.steps;
+    if (Math.abs(to - g.at()) < 1e-6) return;
+    g.set(to);
+    this.blip("move");
+    this.refresh();
+  }
+
+  choose(v: number): void {
+    const t = this.row?.table;
+    if (!t || !flat(t).includes(v)) return;
+    this.cell = null;
+    if (t.at() !== v) t.pick(v);
+    this.blip("ok");
+    this.refresh();
+  }
+
+  hints(): Hint[] {
+    const s = this.spec;
+    const r = this.row;
+    if (!s) return [];
+    if (this.cell) return [{ on: "all", text: "選ぶ" }, { on: "ok", text: "決める" }, { on: "back", text: "やめる" }];
+    if (this.armed) return [{ on: "ok", text: "実行する" }, { on: "back", text: "やめる" }];
+    const out: Hint[] = [];
+    if (s.rows.length > 1) out.push({ on: r?.col !== undefined && !turns(r) ? "all" : "move", text: "選ぶ" });
+    if (r && turns(r)) out.push({ on: "side", text: "変える" });
+    if (r && !r.off && (r.act || (turns(r) && !r.gauge))) out.push({ on: "ok", text: !r.act && r.table && flat(r.table).length > 2 ? "一覧から選ぶ" : r.act ? "決める" : "切り替える" });
+    if (s.start) out.push({ on: "start", text: s.startLabel ?? "始める" });
+    if (s.back !== null) out.push({ on: "back", text: s.backLabel ?? "戻る" });
+    return out;
+  }
+}

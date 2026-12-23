@@ -97,7 +97,7 @@ export class Hud {
   hint = "";
   lineKey = "";
 
-  constructor(readonly canvas: HTMLCanvasElement, readonly slot: number, private index: number) {
+  constructor(readonly canvas: HTMLCanvasElement, public slot: number, private index: number) {
     this.g = canvas.getContext("2d")!;
   }
 

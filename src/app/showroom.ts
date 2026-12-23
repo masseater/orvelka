@@ -26,12 +26,17 @@ export class Showroom {
   rise = 0;
   near = 62;
 
-  constructor(renderer: WebGPURenderer, quality: Quality, readonly stageIndex = 0) {
+  constructor(private renderer: WebGPURenderer, quality: Quality, readonly stageIndex = 0) {
     const stage = { ...STAGES[stageIndex]!, solids: STAGES[stageIndex]!.solids };
     this.arena = createArena(renderer, stage, 2048);
     this.arena.tighten(24, 48, 95);
     this.effects = new Effects(this.arena.scene, [0.8, 0.72, 0.6]);
     this.pipe = createPipeline(renderer, this.arena.scene, this.camera, quality);
+  }
+
+  grade(quality: Quality): void {
+    this.pipe.dispose();
+    this.pipe = createPipeline(this.renderer, this.arena.scene, this.camera, quality);
   }
 
   show(machine: number): void {
@@ -56,7 +61,19 @@ export class Showroom {
     this.clock = 0;
   }
 
-  frame(now: number, w: number, h: number): void {
+  private fill(w: number, h: number, scale: number): void {
+    const c = this.renderer.domElement;
+    const ratio = Math.min(devicePixelRatio, 2) * scale;
+    if (c.width === Math.floor(w * ratio) && c.height === Math.floor(h * ratio)) return;
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(w, h, false);
+    c.style.cssText = `left:0;width:${w}px;height:${h}px`;
+  }
+
+  frame(now: number, scale: number): void {
+    const w = innerWidth;
+    const h = innerHeight;
+    this.fill(w, h, scale);
     const key = `${w}x${h}x${this.shift}x${this.rise}`;
     if (key !== this.key) {
       this.key = key;

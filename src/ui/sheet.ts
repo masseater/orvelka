@@ -1,114 +1,230 @@
-export interface Row {
-  label: string;
-  sub?: string;
-  value?: () => string;
-  change?: (d: 1 | -1) => void;
-  act?: () => void;
-  go?: boolean;
-  off?: boolean;
-  lead?: string;
-  focus?: () => void;
+import type { Prompt } from "../app/devices.ts";
+import { type Hint, type Menu, type Row, type Table, turns } from "../app/menu.ts";
+import { esc } from "./panels.ts";
+
+const written = new WeakMap<Element, string>();
+function put(el: Element, html: string): boolean {
+  if (written.get(el) === html) return false;
+  written.set(el, html);
+  el.innerHTML = html;
+  return true;
 }
 
-export interface SheetSpec {
-  title: string;
-  lead?: string;
-  rows: Row[];
-  back?: () => void;
-  fine?: boolean;
-  wide?: boolean;
-  head?: string;
-  body?: string;
-  start?: number;
-  keys?: string;
+function fit(el: HTMLElement, box: HTMLElement, least: number): void {
+  let k = 1;
+  el.style.removeProperty("--k");
+  while (k > least && box.scrollHeight > box.clientHeight + 1) {
+    k = Math.max(least, k - 0.03);
+    el.style.setProperty("--k", k.toFixed(2));
+  }
 }
 
-const esc = (s: string): string => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
+function valueHtml(r: Row): string {
+  const v = r.value?.() ?? "";
+  if (r.gauge) return `<span class="value"><em>${esc(v)}</em><s class="gauge" style="--v:${(r.gauge.at() * 100).toFixed(0)}%"></s></span>`;
+  if (turns(r)) return `<span class="value"><i class="less"></i><em>${esc(v)}</em><i class="more"></i></span>`;
+  if (r.value) return `<span class="value">${esc(v)}</span>`;
+  return r.sub ? `<small>${esc(r.sub)}</small>` : "<span></span>";
+}
+
+function tableHtml(t: Table): string {
+  const at = t.at();
+  return t.columns.map((c, k) => `<ul>${t.heads ? `<li class="draft">${t.heads[k]}</li>` : ""}${c.map((v) => `<li data-v="${v}"${v === at ? ' aria-current="true"' : ""}>${esc(t.name(v))}</li>`).join("")}</ul>`).join("");
+}
 
 export class Sheet {
-  readonly el: HTMLElement;
-  at = 0;
+  private ink = document.createElement("div");
+  private side = document.createElement("div");
+  private el = document.createElement("section");
+  private panel = document.createElement("aside");
+  private fleet = document.createElement("div");
+  private top = document.createElement("header");
+  private lead = document.createElement("p");
+  private body = document.createElement("div");
+  private list = document.createElement("ul");
+  private help = document.createElement("footer");
   private items: HTMLElement[] = [];
-  private lead: HTMLElement;
+  private loaded = -1;
+  private drawn = "";
+  private shownAt = 0;
+  private clickedAt = -1;
+  private mouse = { x: NaN, y: NaN };
+  private drag = -1;
 
-  constructor(readonly spec: SheetSpec, private blip: (k: "move" | "ok" | "back") => void) {
-    const el = document.createElement("section");
-    el.className = `sheet${spec.wide ? " wide" : ""}`;
-    el.innerHTML = `${spec.head ?? `<h1 class="draft">${esc(spec.title)}</h1>`}<p class="lead"></p>${spec.body ?? ""}<ul class="rows${spec.fine ? " fine" : ""}" role="listbox"></ul><div class="help">${spec.keys ?? "<span><kbd>↑↓</kbd>選ぶ</span><span><kbd>←→</kbd>変える</span><span><kbd>Enter</kbd>決める</span><span><kbd>Esc</kbd>戻る</span>"}</div>`;
-    this.el = el;
-    this.lead = el.querySelector(".lead")!;
-    const ul = el.querySelector("ul.rows")!;
-    spec.rows.forEach((r, i) => {
-      const li = document.createElement("li");
-      li.setAttribute("role", "option");
-      if (r.go) li.classList.add("go");
-      if (r.off) li.setAttribute("aria-disabled", "true");
-      li.addEventListener("pointerenter", () => this.select(i, false));
-      li.addEventListener("click", (e) => {
-        this.select(i, false);
-        if (r.act) this.ok();
-        else if (r.change) {
-          const box = li.getBoundingClientRect();
-          this.turn(e.clientX < box.right - box.width * 0.22 ? -1 : 1);
-        }
-      });
-      ul.append(li);
-      this.items.push(li);
+  constructor(private root: HTMLElement, private menu: Menu, private prompt: () => Prompt) {
+    this.ink.className = "ink";
+    this.side.className = "ink side";
+    this.lead.className = "lead";
+    this.lead.setAttribute("aria-live", "polite");
+    this.body.className = "body";
+    this.list.className = "rows";
+    this.list.setAttribute("role", "listbox");
+    this.help.className = "help";
+    this.fleet.className = "fleet";
+    this.el.append(this.top, this.lead, this.body, this.list, this.help);
+    root.append(this.ink, this.side, this.el, this.panel, this.fleet);
+    addEventListener("pointermove", (e) => this.move(e));
+    addEventListener("pointerup", () => (this.drag = -1));
+    addEventListener("pointercancel", () => (this.drag = -1));
+    root.addEventListener("pointerdown", (e) => this.press(e));
+    root.addEventListener("click", (e) => this.click(e));
+    addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      menu.back();
     });
-    this.at = Math.max(0, spec.start ?? spec.rows.findIndex((r) => !r.off));
-    this.paint();
-    this.select(this.at, false, true);
+    addEventListener("resize", () => this.refit());
   }
 
-  paint(): void {
-    this.spec.rows.forEach((r, i) => {
-      const v = r.value ? `<span class="value">${r.change ? "<i>◀</i>" : ""}${esc(r.value())}${r.change ? "<i>▶</i>" : ""}</span>` : r.sub ? `<small>${esc(r.sub)}</small>` : "<span></span>";
-      this.items[i]!.innerHTML = `${this.spec.fine ? `<b>${esc(r.label)}</b>` : `<span class="draft">${esc(r.label)}</span>`}${v}`;
+  byKeys(): void {
+    document.documentElement.classList.add("keys");
+  }
+
+  private index(e: Event): number {
+    const li = (e.target as Element).closest?.<HTMLElement>("[data-i]");
+    return li ? Number(li.dataset["i"]) : -1;
+  }
+
+  private move(e: PointerEvent): void {
+    if (this.drag >= 0) return this.slide(e);
+    if (e.screenX === this.mouse.x && e.screenY === this.mouse.y) return;
+    const first = Number.isNaN(this.mouse.x);
+    this.mouse = { x: e.screenX, y: e.screenY };
+    if (first) return;
+    document.documentElement.classList.remove("keys");
+    const i = this.index(e);
+    if (i >= 0 && e.pointerType !== "touch") this.menu.hover(i);
+  }
+
+  private slide(e: PointerEvent): void {
+    const box = this.items[this.drag]?.querySelector(".gauge")?.getBoundingClientRect();
+    if (box) this.menu.slide(this.drag, (e.clientX - box.left) / box.width);
+  }
+
+  private press(e: PointerEvent): void {
+    if (e.button !== 0 || !(e.target as Element).closest(".gauge")) return;
+    this.drag = this.index(e);
+    this.slide(e);
+  }
+
+  private click(e: MouseEvent): void {
+    const doubled = e.detail > 1 && this.shownAt > this.clickedAt;
+    this.clickedAt = performance.now();
+    if (doubled) return;
+    const t = e.target as Element;
+    const cell = t.closest<HTMLElement>("[data-v]");
+    if (cell) return this.menu.choose(Number(cell.dataset["v"]));
+    const on = t.closest<HTMLElement>("[data-on]")?.dataset["on"];
+    if (on === "back") return this.menu.back();
+    if (on === "start") return this.menu.start();
+    if (on === "ok") return this.menu.ok();
+    const i = this.index(e);
+    if (i >= 0 && !t.closest(".gauge")) this.menu.press(i, t.closest(".less") ? "less" : t.closest(".more") ? "more" : "row");
+  }
+
+  render(): void {
+    const { menu } = this;
+    const p = this.prompt();
+    const now = `${menu.version} ${p.kind}${p.ok}${p.back}${p.start}`;
+    if (now === this.drawn) return;
+    this.drawn = now;
+    const s = menu.spec;
+    const fresh = menu.loaded !== this.loaded;
+    this.loaded = menu.loaded;
+    if (fresh) this.shownAt = performance.now();
+    const panel = s ? (menu.row?.panel ?? s.panel)?.() ?? null : null;
+    const beside = !!s && s.kind !== "wide" && s.kind !== "title" && !!(s.panel || s.rows.some((r) => r.panel));
+    const side = panel?.kind.split(" ")[0] ?? "spec";
+    this.root.className = !s ? "none" : `${s.kind ?? "page-home"}${beside ? ` beside ${side}-side` : ""}${menu.cell ? " browsing" : ""}${menu.armed ? " armed" : ""}`;
+    if (!s) return this.clear();
+    if (fresh) {
+      this.el.className = `sheet${s.fine ? " fine" : ""}`;
+      this.el.getAnimations().forEach((a) => a.cancel());
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) this.el.animate([{ transform: "translateX(calc(var(--b) * -2))", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 150, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" });
+      this.list.scrollTop = 0;
+    }
+    if (s.kind === "title") {
+      put(this.top, `<h1 class="draft">${s.title}</h1><p>何かキーかボタンを押す</p><small>遊ぶには、キーボードかパッドが要る</small>`);
+      for (const e of [this.lead, this.body, this.list, this.help, this.panel, this.fleet]) put(e, "");
+      this.items = [];
+      return;
+    }
+    let grown = put(this.top, s.top ?? `<h1 class="draft">${esc(s.title)}</h1>`);
+    grown = put(this.lead, esc((menu.armed && menu.row?.sure) || menu.word || menu.row?.off || menu.row?.lead || s.lead || "")) || grown;
+    grown = put(this.body, s.body ?? "") || grown;
+    grown = this.rows(s.rows, fresh) || grown;
+    put(this.help, menu.hints().map((h) => this.hint(h, p)).join(""));
+    const table = menu.row?.table;
+    put(this.fleet, table ? tableHtml(table) : "");
+    this.fleet.style.setProperty("--n", String(table?.columns.length ?? 1));
+    this.panel.className = `panel ${panel?.kind ?? ""}`;
+    if (put(this.panel, panel?.html ?? "") || fresh) fit(this.panel, this.panel, 0.66);
+    if (grown || fresh) fit(this.el, this.list, 0.8);
+    this.items.forEach((li, i) => li.setAttribute("aria-selected", String(i === menu.at)));
+    this.reveal();
+    if (table && menu.cell) this.fleet.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }
+
+  private rows(list: readonly Row[], fresh: boolean): boolean {
+    const shape = list.map((r) => `${r.id}/${r.head ?? ""}/${r.col ?? ""}`).join("\n");
+    let grown = false;
+    if (fresh || written.get(this.list) !== shape) {
+      written.set(this.list, shape);
+      grown = true;
+      const two = list.some((r) => r.col !== undefined);
+      this.list.classList.toggle("two", two);
+      this.list.style.setProperty("--lines", String(Math.max(1, list.filter((r) => r.col === 0).length)));
+      this.items = [];
+      this.list.replaceChildren(...list.flatMap((r, i) => {
+        const li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.dataset["i"] = String(i);
+        this.items.push(li);
+        if (!r.head) return [li];
+        const h = document.createElement("li");
+        h.className = "part";
+        h.setAttribute("role", "presentation");
+        h.textContent = r.head;
+        return [h, li];
+      }));
+    }
+    list.forEach((r, i) => {
+      const li = this.items[i]!;
+      li.className = `${r.go ? "go" : ""}${r.sure && this.menu.armed && i === this.menu.at ? " sure" : ""}`;
+      li.toggleAttribute("aria-disabled", !!r.off);
+      const label = r.sure && this.menu.armed && i === this.menu.at ? `<b>もう一度押すと実行する</b><small>${esc(r.label)}</small>` : `<b>${esc(r.label)}</b>${valueHtml(r)}`;
+      put(li, label);
     });
+    return grown;
   }
 
-  select(i: number, sound = true, force = false): void {
-    if (i === this.at && !force) return;
-    this.at = i;
-    this.items.forEach((el, k) => el.setAttribute("aria-selected", String(k === i)));
-    const r = this.spec.rows[i];
-    this.lead.textContent = r?.lead ?? this.spec.lead ?? "";
-    this.items[i]?.scrollIntoView({ block: "nearest" });
-    r?.focus?.();
-    if (sound) this.blip("move");
+  private hint(h: Hint, p: Prompt): string {
+    const key = { move: p.move, all: `${p.move}${p.side}`, side: p.side, ok: p.ok, back: p.back, start: p.start }[h.on];
+    if (!key) return "";
+    return `<span data-on="${h.on}"><kbd>${esc(key)}</kbd>${h.text}</span>`;
   }
 
-  move(d: 1 | -1): void {
-    const n = this.spec.rows.length;
-    if (!n) return;
-    let i = this.at;
-    do i = (i + d + n) % n;
-    while (this.spec.rows[i]!.off && i !== this.at);
-    this.select(i);
+  private reveal(): void {
+    const { at } = this.menu;
+    const li = this.items[at];
+    if (!li) return;
+    if (at === 0) this.list.scrollTop = 0;
+    else li.scrollIntoView({ block: "nearest" });
+    const { scrollTop, scrollHeight, clientHeight } = this.list;
+    this.el.classList.toggle("above", scrollTop > 2);
+    this.el.classList.toggle("below", scrollTop + clientHeight < scrollHeight - 2);
   }
 
-  turn(d: 1 | -1): void {
-    const r = this.spec.rows[this.at];
-    if (!r?.change) return;
-    r.change(d);
-    this.blip("move");
-    this.paint();
-    r.focus?.();
-    this.lead.textContent = r.lead ?? this.spec.lead ?? "";
+  private refit(): void {
+    if (!this.menu.spec || this.menu.spec.kind === "title") return;
+    fit(this.panel, this.panel, 0.66);
+    fit(this.el, this.list, 0.8);
+    this.reveal();
   }
 
-  ok(): void {
-    const r = this.spec.rows[this.at];
-    if (!r || r.off) return;
-    if (r.act) {
-      this.blip("ok");
-      r.act();
-    } else if (r.change) this.turn(1);
-  }
-
-  back(): void {
-    if (!this.spec.back) return;
-    this.blip("back");
-    this.spec.back();
+  private clear(): void {
+    for (const e of [this.top, this.lead, this.body, this.help, this.panel, this.fleet]) put(e, "");
+    this.list.replaceChildren();
+    written.delete(this.list);
+    this.items = [];
   }
 }

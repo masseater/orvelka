@@ -132,6 +132,13 @@ export class BattleView {
     });
   }
 
+  grade(quality: Quality): void {
+    for (const v of this.viewers) {
+      v.pipe.dispose();
+      v.pipe = createPipeline(this.renderer, this.arena.scene, v.follow.camera, quality);
+    }
+  }
+
   project(i: number, x: number, y: number, z: number): { x: number; y: number; front: boolean } {
     const cam = this.viewers[i]!.follow.camera;
     this.p.set(x, y, z).applyMatrix4(cam.matrixWorldInverse);

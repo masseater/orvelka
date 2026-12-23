@@ -1,0 +1,413 @@
+import type { WebGPURenderer } from "three/webgpu";
+import type { Mood } from "../audio/music.ts";
+import { Sound } from "../audio/sound.ts";
+import { fatal } from "../ui/fatal.ts";
+import { Sheet } from "../ui/sheet.ts";
+import { Bench } from "./bench.ts";
+import { desk } from "./desk.ts";
+import { DEVICE_NAME, Devices } from "./devices.ts";
+import { type Form, type Kind, formOf, sortie } from "./form.ts";
+import { Foundry, crew } from "./foundry.ts";
+import { Match, type MatchConfig, type Mode } from "./match.ts";
+import { type Frame, Menu, type Page, type Tone } from "./menu.ts";
+import { type SaveData, load, store, trim, watch, wipe } from "./save.ts";
+import type { App, Desk, Pose } from "./screens/app.ts";
+import { keyOf } from "./screens/app.ts";
+import { measured } from "./screens/bench.ts";
+import { drilled } from "./screens/drills.ts";
+import { firstRow, home, title } from "./screens/home.ts";
+import { SPEEDS, pause } from "./screens/pause.ts";
+import { result } from "./screens/result.ts";
+import { setup } from "./screens/setup.ts";
+import { Showroom } from "./showroom.ts";
+
+const POSE: Record<Pose, { shift: number; near: number; rise: number }> = {
+  title: { shift: 0.2, near: 60, rise: 0 }, home: { shift: 0.21, near: 62, rise: 0 }, setup: { shift: 0.04, near: 68, rise: 0.085 },
+};
+const REST = 400;
+const GUARD = 600;
+
+export class Shell implements App {
+  readonly save: SaveData = load();
+  readonly form: Form;
+  readonly devices: Devices;
+  readonly sound = new Sound();
+  readonly menu: Menu;
+  readonly desk: Desk = desk;
+  readonly sheet: Sheet;
+  match: Match | null = null;
+  blocked = false;
+  silent = false;
+  private room: Showroom | null = null;
+  private probe: Bench | null = null;
+  private loading = false;
+  private lobby: Frame[] = [];
+  private report: Frame[] | null = null;
+  private foundry = new Foundry();
+  private veil = document.createElement("div");
+  private note = document.createElement("p");
+  private now = 0;
+  private dirty = 0;
+  private hush = 0;
+  private stay = false;
+  private trapped = false;
+  private quick = false;
+  private warming = false;
+
+  constructor(private renderer: WebGPURenderer, private stage: HTMLElement, ui: HTMLElement, private q: URLSearchParams) {
+    this.form = formOf({ ...this.save.last, ...Object.fromEntries([...q].map(([k, v]) => [k, Number(v)])) });
+    this.devices = new Devices(this.save.bindings);
+    this.devices.touch = () => this.sound.start();
+    this.menu = new Menu((k) => this.blip(k));
+    const page = document.createElement("div");
+    this.veil.className = "load";
+    this.note.className = "note";
+    ui.replaceChildren(page);
+    ui.append(this.note);
+    this.sheet = new Sheet(page, this.menu, () => this.devices.prompt());
+    ui.after(this.veil);
+    this.veil.remove();
+    this.note.hidden = true;
+    this.quick = q.has("short");
+    this.volume();
+    this.listen();
+    this.flush();
+  }
+
+  private listen(): void {
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) return;
+      this.probe?.skip();
+      this.flush();
+      if (this.playing) this.halt();
+    });
+    addEventListener("blur", () => this.playing && this.halt("別の窓に移ったので止めた"));
+    addEventListener("pagehide", () => this.flush());
+    addEventListener("beforeunload", (e) => {
+      const m = this.match;
+      if (m && !m.ended && (m.cfg.mode === "battle" || m.cfg.mode === "course") && !this.stay) e.preventDefault();
+    });
+    document.addEventListener("fullscreenchange", () => {
+      if (!this.desk.full && this.playing) this.halt("全画面を抜けたので止めた");
+    });
+    addEventListener("pointerdown", () => this.devices.refuse("cancel"));
+    addEventListener("popstate", () => {
+      if (this.menu.page === "title" || this.loading) {
+        this.trapped = false;
+        return;
+      }
+      history.pushState(null, "");
+      if (this.menu.spec) this.menu.back();
+      else this.halt();
+    });
+    watch(this.save, () => {
+      this.devices.bindings = this.save.bindings;
+      this.volume();
+      this.menu.refresh();
+    });
+  }
+
+  private get playing(): boolean {
+    return !!this.match && !this.menu.spec && !this.probe && this.match.cfg.humans.length > 0;
+  }
+
+  get mode(): Mode | "menu" {
+    return this.match?.cfg.mode ?? "menu";
+  }
+
+  blip(tone: Tone): void {
+    this.sound.blip(tone === "no" ? "back" : tone);
+  }
+
+  volume(): void {
+    const s = this.save.settings;
+    this.sound.volume = { sfx: s.sfx, music: s.music };
+    this.sound.apply();
+    for (const v of this.match?.view.viewers ?? []) v.follow.shake = s.shake;
+  }
+
+  regrade(): void {
+    this.room?.grade(this.save.settings.quality);
+    this.match?.view.grade(this.save.settings.quality);
+  }
+
+  keep(): void {
+    this.save.last = { ...this.form };
+    this.dirty = this.now || 1;
+  }
+
+  private flush(): void {
+    this.dirty = 0;
+    if (!this.stay) this.blocked = store(this.save) === "blocked";
+  }
+
+  wipe(): void {
+    this.stay = true;
+    wipe();
+    location.reload();
+  }
+
+  seed(): number {
+    return this.q.has("seed") ? Number(this.q.get("seed")) : (Math.random() * 1e9) | 0;
+  }
+
+  pose(at: Pose): void {
+    if (this.room) Object.assign(this.room, POSE[at]);
+  }
+
+  show(machine: number): void {
+    if (this.room && this.foundry.has(machine)) this.room.show(machine);
+    else if (this.room) void this.foundry.make(machine).then(() => this.menu.row?.focus?.());
+  }
+
+  private async forge(list: number[], label: string): Promise<void> {
+    const need = [...new Set(list)].filter((i) => !this.foundry.has(i));
+    this.veil.innerHTML = `<b class="draft">${label}</b><i></i>`;
+    this.stage.after(this.veil);
+    const bar = this.veil.querySelector("i")!;
+    for (const [k, i] of need.entries()) {
+      bar.style.setProperty("--v", `${((k + 0.4) / (need.length + 1)) * 100}%`);
+      await this.foundry.make(i);
+    }
+    bar.style.setProperty("--v", "92%");
+    await new Promise((r) => setTimeout(r, 20));
+  }
+
+  async open(): Promise<void> {
+    this.loading = true;
+    await this.forge([this.form.me], "ORVELKA");
+    this.enter();
+    this.loading = false;
+    const kind = this.q.get("auto") as Kind | null;
+    if (kind) {
+      this.menu.put([home(this), setup(this, kind)]);
+      this.play(sortie(kind, this.form, { seed: this.seed(), cpu: this.q.has("cpu"), ...(kind === "course" ? { course: { id: "shoal", leg: 0 } } : {}) }));
+    } else this.menu.put([title(this)]);
+  }
+
+  private enter(): void {
+    this.match?.dispose();
+    this.match = null;
+    this.stage.replaceChildren(this.renderer.domElement);
+    this.room ??= new Showroom(this.renderer, this.save.settings.quality);
+    this.room.show(this.form.me);
+    this.veil.remove();
+    this.sound.music.play("menu");
+  }
+
+  private start(): void {
+    if (!this.trapped) history.pushState(null, "");
+    this.trapped = true;
+    this.sound.blip("go");
+    this.menu.put([home(this)]);
+    this.menu.to("home", firstRow(this));
+    this.devices.hush();
+    this.warm();
+  }
+
+  private warm(): void {
+    if (this.warming) return;
+    this.warming = true;
+    setTimeout(() => this.watchOver(this.foundry.warm(() => !this.match && !this.loading)), 900);
+  }
+
+  private watchOver(work: Promise<void>): void {
+    work.catch((e: unknown) => {
+      console.error(e);
+      fatal("トマッタ", ["試合の用意に失敗した。設定とリプレイは残っている。"], e instanceof Error ? (e.stack ?? e.message) : String(e));
+    });
+  }
+
+  play(cfg: MatchConfig): void {
+    if (this.loading) return;
+    const frames = this.menu.take();
+    if (cfg.clip) this.report ??= frames;
+    else {
+      this.report = null;
+      if (this.room) this.lobby = frames;
+    }
+    this.watchOver(this.begin(cfg));
+  }
+
+  private async begin(cfg: MatchConfig): Promise<void> {
+    this.loading = true;
+    this.flush();
+    const list = crew(cfg.setup.slots.flatMap((s) => (s ? [s.machine] : [])));
+    await this.forge(list, cfg.clip ? "リプレイ" : "シュツゲキ");
+    await Promise.all(list.map((i) => this.foundry.sharpen(i)));
+    this.room?.dispose();
+    this.room = null;
+    this.match?.dispose();
+    const m = new Match(this.renderer, cfg, this.devices, this.sound, this.save, this.stage);
+    this.match = m;
+    this.sound.music.play(cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage}` as Mood));
+    this.sound.blip("go");
+    if (cfg.clip) m.speed = 0.5;
+    if (cfg.title) m.huds[0]!.notice(`ダイ${(cfg.course?.leg ?? 0) + 1}セン`, cfg.title, "#f1e9da", 150);
+    this.veil.remove();
+    this.devices.hush();
+    this.loading = false;
+  }
+
+  again(): void {
+    if (this.match) this.play(this.match.cfg);
+  }
+
+  resume(): void {
+    if (!this.match) return;
+    this.match.paused = false;
+    this.menu.take();
+    this.devices.hush();
+  }
+
+  leave(page: string, at = ""): void {
+    if (this.loading) return;
+    const k = this.lobby.findIndex((f) => f.page.id === page);
+    const frames: Frame[] = k >= 0 ? this.lobby.slice(0, k + 1) : [{ page: home(this), at: page }];
+    if (at) frames.at(-1)!.at = at;
+    this.report = null;
+    this.probe = null;
+    this.note.hidden = true;
+    this.enter();
+    this.menu.put(frames);
+    this.devices.hush();
+  }
+
+  measure(): void {
+    if (this.loading) return;
+    const frames = this.menu.take();
+    if (this.room) this.lobby = frames;
+    this.watchOver(this.gauge());
+  }
+
+  private async gauge(): Promise<void> {
+    this.loading = true;
+    await this.forge([0, 1, 2, 3], "ケイソク");
+    this.room?.dispose();
+    this.room = null;
+    this.match?.dispose();
+    this.match = new Match(this.renderer, { setup: { stage: 0, seed: 7, slots: [{ machine: 0, burst: 0 }, { machine: 1, burst: 1 }, { machine: 2, burst: 1 }, { machine: 3, burst: 2 }] }, humans: [{ slot: 0, devices: [] }], levels: [3, 3, 3, 3], mode: "bench" }, this.devices, this.sound, this.save, this.stage);
+    this.probe = new Bench(this.renderer, this.quick ? 6 : 2400);
+    this.veil.remove();
+    this.note.hidden = false;
+    this.devices.hush();
+    this.loading = false;
+  }
+
+  halt(why = ""): void {
+    const m = this.match;
+    if (!m || m.ended || this.menu.spec || this.loading || this.probe) return;
+    m.paused = true;
+    this.sound.quiet();
+    this.devices.hush();
+    if (m.cfg.clip) return this.recall();
+    this.menu.put([pause(this, m, why)]);
+  }
+
+  private recall(): void {
+    this.sound.quiet();
+    this.menu.put(this.report ?? [home(this)]);
+    this.report = null;
+    this.menu.mute(this.now + GUARD);
+    this.devices.hush();
+  }
+
+  private finish(m: Match): void {
+    const { cfg } = m;
+    const r = m.ended!;
+    if (cfg.clip) return this.recall();
+    let page: Page;
+    if (cfg.drill) {
+      this.save.lessons[cfg.drill] = 1;
+      page = drilled(this, cfg.drill);
+    } else {
+      if (cfg.mode === "battle" || cfg.mode === "course") this.save.replays = trim([r.replay, ...this.save.replays]);
+      page = result(this, { cfg, ended: r, seats: m.huds.map((h) => h.slot), ledger: m.ledger, world: m.world });
+    }
+    this.keep();
+    this.sound.quiet();
+    this.menu.put([page]);
+    this.menu.mute(this.now + GUARD);
+    this.devices.hush();
+  }
+
+  tick(now: number, mute = false): void {
+    const { devices, menu, sound } = this;
+    if (this.dirty && now - this.dirty > REST) this.flush();
+    this.now = now;
+    devices.poll(now);
+    if (sound.state !== "suspended") this.hush = now;
+    this.silent = now - this.hush > 1200;
+    if (devices.cues.length) this.sheet.byKeys();
+    if (this.loading) return devices.settle();
+    if (this.probe) this.measuring(this.probe, now);
+    else if (menu.spec) this.browse(now, mute);
+    else if (this.match) this.fight(this.match, now, mute);
+    document.documentElement.classList.toggle("playing", !menu.spec && !!this.match);
+    this.sheet.render();
+  }
+
+  private browse(now: number, mute: boolean): void {
+    const { devices, menu } = this;
+    if (menu.page !== "title") menu.feed(devices.cues, now);
+    else if (devices.struck) this.start();
+    devices.settle();
+    if (this.loading) return;
+    if (this.match) this.match.idle(now, mute);
+    else if (!mute) this.room?.frame(now, this.save.settings.scale);
+  }
+
+  private measuring(b: Bench, now: number): void {
+    if (this.devices.cues.some((c) => c.go === "back")) {
+      this.sound.blip("back");
+      return this.leave("home", "bench");
+    }
+    const done = b.tick(this.match!, now);
+    const text = `1440p で測っている ${Math.floor(b.progress * 100)}%　${this.devices.prompt().back} でやめる`;
+    if (this.note.textContent !== text) this.note.innerHTML = `<span>${text}</span>`;
+    if (!done) return;
+    const r = b.report();
+    (window as unknown as { orvelkaBench: unknown }).orvelkaBench = r;
+    this.probe = null;
+    this.note.hidden = true;
+    this.menu.put([measured(this, r)]);
+  }
+
+  private fight(m: Match, now: number, mute: boolean): void {
+    const { devices } = this;
+    const lost = devices.lost.find((id) => m.cfg.humans.some((h) => h.devices.includes(id) && (h.devices.length === 1 || devices.lastKind === "pad")));
+    if (lost) return this.halt(`${DEVICE_NAME[lost]}の接続が切れたので止めた`);
+    if (devices.hit("pause")) return this.halt();
+    if (m.cfg.mode === "replay") this.watching(m);
+    else if (m.cfg.mode === "training") this.training(m);
+    const warp = Number(this.q.get("warp") ?? 0);
+    for (let i = 0; i < warp && !m.ended; i++) m.step(false);
+    m.frame(now, mute);
+    if (m.ended) this.finish(m);
+  }
+
+  private training(m: Match): void {
+    const { devices } = this;
+    const key = keyOf(this);
+    if (devices.hit("order") || devices.tapped("KeyT")) m.resetTraining();
+    if (m.training && devices.tapped("KeyR")) m.training.toggleRecord();
+    m.huds[0]!.hint = m.drill ? `${key("order")} 位置を戻す   ${key("pause")} メニュー` : `${key("pause")} 相手の行動と表示を選ぶ   ${key("order")} 位置を戻す${devices.lastKind === "keys" ? "   R 記録の開始と終了" : ""}`;
+  }
+
+  private watching(m: Match): void {
+    const { devices } = this;
+    const key = keyOf(this);
+    const p = devices.prompt();
+    for (const { go, again } of devices.cues) {
+      if (again) continue;
+      const d = go === "right" ? 1 : go === "left" ? -1 : 0;
+      if (d && m.paused) {
+        if (d > 0) m.step(true);
+      } else if (d) m.speed = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(m.speed) + d))]!;
+      if (go === "ok") m.paused = !m.paused;
+      if (go === "up" || go === "down") m.look(go === "down" ? 1 : -1);
+    }
+    if (devices.hit("search")) m.look(1);
+    m.huds[0]!.hint = `${m.paused ? `止めている   ${p.side} 1コマ進める   ${p.ok} 再開` : `速さ ×${m.speed}   ${p.side} 速さ   ${p.ok} 止める`}   ${p.move} 視点   ${key("pause")} ${m.cfg.clip ? "結果へ戻る" : "メニュー"}`;
+  }
+}

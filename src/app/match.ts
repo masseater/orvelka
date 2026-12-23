@@ -7,8 +7,9 @@ import { hashWorld, stepWorld } from "../sim/world.ts";
 import { Hud } from "../ui/hud.ts";
 import { BattleView } from "../view/battle.ts";
 import { HitBoxes } from "../view/debug.ts";
-import { type Action, type DeviceId, type Devices, labelOf } from "./devices.ts";
+import type { Action, DeviceId, Devices } from "./devices.ts";
 import { DRILLS, Drill } from "./drill.ts";
+import type { Kind } from "./form.ts";
 import { Ledger } from "./ledger.ts";
 import { REV } from "./rev.ts";
 import { type SaveData, type SavedReplay, packWords, unpackWords } from "./save.ts";
@@ -25,6 +26,8 @@ export interface MatchConfig {
   title?: string;
   clip?: { from: number; until: number; slot: number };
   drill?: string;
+  kind?: Kind;
+  course?: { id: string; leg: number };
 }
 
 export interface Result {
@@ -70,6 +73,7 @@ export class Match {
     const views = cfg.humans.length ? cfg.humans.map((h) => h.slot) : [cfg.clip?.slot ?? 0];
     this.minds = cfg.drill ? [] : this.world.fighters.filter((f) => !cfg.humans.some((h) => h.slot === f.slot) || cfg.mode === "bench").map((f) => new Cpu(f.slot, cfg.levels[f.slot] ?? 2, cfg.setup.seed));
     this.training = cfg.mode === "training" && !cfg.drill ? new Training(views[0]!, 2) : null;
+    if (this.training) this.training.options = { ...save.training };
     const main = renderer.getCanvasTarget();
     const targets: (CanvasTarget | null)[] = [main];
     if (views.length > 1) {
@@ -124,8 +128,9 @@ export class Match {
 
   private keyName(i: number, a: Action): string {
     const own = this.cfg.mode === "bench" ? undefined : this.cfg.humans[i]?.devices;
-    const from = own?.find((d) => d.startsWith("pad") === (this.devices.lastKind === "pad")) ?? own?.[0];
-    return from ? labelOf(this.devices.bindings[from][a]) : "";
+    const last = this.devices.last();
+    const from = last && own?.includes(last) ? last : own?.[0];
+    return from ? this.devices.label(from, a) : "";
   }
 
   private words(): number[] {
@@ -156,7 +161,7 @@ export class Match {
     if (!show) return;
     this.view.tick();
     this.huds.forEach((h, i) => {
-      h.lineKey = this.keyName(i, "line");
+      h.lineKey = this.keyName(i, "line").replace("テンキー ", "");
       h.tick(this.world);
     });
     const many = this.huds.length > 1;
@@ -178,7 +183,7 @@ export class Match {
     const w = this.world;
     const names = w.fighters.length;
     const replay: SavedReplay = this.cfg.replay ?? {
-      name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner, rev: REV,
+      name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner, rev: REV, kept: false,
     };
     this.ended = {
       winner: w.winner, frames: w.frame, hash: hashWorld(w), replay,
@@ -196,6 +201,7 @@ export class Match {
       if (this.gaps.length > 20) this.refresh = this.gaps.slice().sort((a, b) => a - b)[Math.floor(this.gaps.length / 2)]!;
     }
     let alpha = 1;
+    const before = this.steps;
     if (!this.paused) {
       const over = this.world.over;
       const speed = this.speed * (over > 0 && over < 40 && this.world.winner !== 2 ? 0.3 : 1);
@@ -212,7 +218,13 @@ export class Match {
         alpha = speed >= 1 && this.refresh > STEP + 0.9 ? 1 : this.bank / STEP;
       }
     }
+    if (this.steps !== before) this.devices.settle();
     if (!mute) this.draw(alpha);
+  }
+
+  idle(_now: number, mute = false): void {
+    this.resize();
+    if (!mute) this.draw(1);
   }
 
   draw(alpha: number): void {
@@ -221,9 +233,17 @@ export class Match {
     this.view.frame(alpha, () => (this.cfg.mode === "bench" ? 16 / 9 : (innerWidth / n) / innerHeight));
     this.huds.forEach((h, i) => {
       h.draw(this.world, this.view);
-      if (i === 0) this.drill?.draw(h.canvas.getContext("2d")!, h.canvas.width, h.canvas.height);
+      if (i === 0 && !this.ended) this.drill?.draw(h.canvas.getContext("2d")!, h.canvas.width, h.canvas.height);
       if (i === 0) this.training?.draw(h.canvas.getContext("2d")!, this.world, h.canvas.width, h.canvas.height);
     });
+  }
+
+  look(d: 1 | -1): void {
+    const s = this.world.fighters;
+    const h = this.huds[0]!;
+    const i = s.findIndex((f) => f.slot === h.slot);
+    h.slot = s[(i + d + s.length) % s.length]!.slot;
+    this.view.viewers[0]!.slot = h.slot;
   }
 
   resetTraining(): void {

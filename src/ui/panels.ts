@@ -1,0 +1,134 @@
+import type { Panel } from "../app/menu.ts";
+import { STAGES, type Solid } from "../sim/stage.ts";
+import { type ActionDef, BURSTS, CPU, type Lever, MACHINES, type MeleeKey, SYSTEM, machineIndex, variantsOf } from "../tuning.ts";
+
+export const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+
+export type Press = "shot" | "melee" | "sub" | "spShot" | "spMelee" | "burst";
+export type KeyOf = (a: Press) => string;
+
+const MELEE: readonly [MeleeKey, string][] = [["f", "前"], ["s", "横"], ["b", "後ろ"], ["d", "ダッシュ"]];
+const WAY: Record<Lever, string> = { fore: "↑", side: "←→", back: "↓" };
+const FARTHEST = 210;
+const least = Math.min(...MACHINES.map((m) => m.dash)) - 0.4;
+const most = (pick: (m: (typeof MACHINES)[number]) => number): number => Math.max(...MACHINES.map(pick));
+
+function plate(i: number): string {
+  const m = MACHINES[i]!;
+  const bar = (label: string, v: number): string => `<div style="--v:${Math.round(v * 100)}%">${label}</div>`;
+  const at = (v: number): string => `${((v / FARTHEST) * 100).toFixed(1)}%`;
+  const [near, far] = m.character.range;
+  return `<header><b class="draft">${m.name}</b><span class="draft">${m.cost}</span><small>${m.kana}<i></i>${m.role}</small></header><p>${m.character.plan}</p>
+<div class="bars">${bar(`耐久 ${m.hp}`, m.hp / most((x) => x.hp))}${bar("速度", (m.dash - least) / (most((x) => x.dash) - least))}${bar(`ダッシュ ${m.dashes}回`, m.dashes / most((x) => x.dashes))}<div class="reach" style="--from:${at(near)};--to:${at(far)};--lock:${at(m.lock)}">得意な距離 ${near}〜${far}<i>赤ロック ${m.lock}</i></div></div>`;
+}
+
+export function armsPanel(i: number, key?: KeyOf): Panel {
+  const m = MACHINES[i]!;
+  const a = m.actions;
+  const row = (how: string, act: Press | null, label: string, help: string): string => `<dt>${how}${act && key ? `<kbd>${esc(key(act))}</kbd>` : ""}</dt><dd>${label}<small>${help}</small></dd>`;
+  const move = (how: string, act: Press | null, d: ActionDef | undefined): string => (d ? row(how, act, d.label, d.help) + variantsOf(d).map(([k, v]) => `<dt class="by">${WAY[k]}</dt><dd>${v.label}<small>${v.help}</small></dd>`).join("") : "");
+  const other = m.modes[1]?.name ?? "";
+  const melee = MELEE.map(([k, n]) => `<span><i>${n}</i>${m.melee[k].label}</span>`).join("");
+  return {
+    kind: "spec",
+    html: `${plate(i)}<dl>${move("A", "shot", a.main[0])}${move(other, null, a.main[1])}${row("B", "melee", m.melee.n.label, melee)}${move("A+B", "sub", a.sub[0])}${move(other, null, a.sub[1])}${move("A+C", "spShot", a.spShot)}${move("B+C", "spMelee", a.spMelee)}${move("A 溜め", null, a.chargeShot)}${move("B 溜め", null, a.chargeMelee)}${move("覚醒中", "burst", a.super)}</dl>`,
+  };
+}
+
+export function traitPanel(i: number): Panel {
+  const { character: c, creed } = MACHINES[i]!;
+  const names = (ids: readonly string[]): string => ids.map((id) => MACHINES[machineIndex(id)]!.kana).join("、");
+  const line = (name: string, ...text: readonly string[]): string => (text[0] ? `<dt>${name}</dt><dd>${text.map((t) => `<p>${t}</p>`).join("")}</dd>` : "");
+  return { kind: "spec trait", html: `${plate(i)}<dl>${line("強み", ...c.strong)}${line("弱み", ...c.weak)}${line("仕組み", c.unique)}${line("相方には", c.partner)}${line("有利", names(c.beats))}${line("不利", names(c.fears))}</dl><p class="creed">「${creed}」</p>` };
+}
+
+const gain = (v: number): string => (Math.abs(v - 1) < 0.005 ? "±0" : `${v > 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`);
+const pct = (v: number): string => `${Math.round(v * 100)}%`;
+
+function matrix(heads: readonly string[], rows: readonly [string, readonly string[]][], at: number): string {
+  const cell = (tag: string, k: number, t: string): string => `<${tag}${k === at ? ' class="on"' : ""}>${t}</${tag}>`;
+  return `<table><tr><th></th>${heads.map((t, k) => cell("th", k, t)).join("")}</tr>${rows.map(([n, v]) => `<tr><th>${n}</th>${v.map((t, k) => cell("td", k, t)).join("")}</tr>`).join("")}</table>`;
+}
+
+export function burstPanel(at: number): Panel {
+  const b = BURSTS[at]!;
+  const each = (f: (x: (typeof BURSTS)[number]) => string): string[] => BURSTS.map(f);
+  const gifts = [
+    b.shotChain && "射撃を別の射撃でつなげる", b.shotStep && "足の止まる射撃を、ステップで消せる", b.shotToMelee && "射撃の途中から格闘を出せる",
+    b.lockBonus > 0 && `赤ロックが ${b.lockBonus} 伸びる`, b.escapeAt < 100 && `ゲージ ${b.escapeAt}% でも、のけぞりから抜けられる`,
+  ].filter(Boolean);
+  return {
+    kind: "spec burst",
+    html: `<header><b>${b.name}</b><span class="draft">${b.reading}</span></header><p>${b.note}</p>${gifts.length ? `<ul>${gifts.map((t) => `<li>${t}</li>`).join("")}</ul>` : ""}${matrix(each((x) => x.name), [
+      ["半分で続く秒数", each((x) => (x.half / SYSTEM.hz).toFixed(1))], ["満タンで続く秒数", each((x) => (x.full / SYSTEM.hz).toFixed(1))],
+      ["半分の回復量", each((x) => pct(x.boostHalf))], ["満タンの回復量", each((x) => pct(x.boostFull))],
+      ["射撃の威力", each((x) => gain(x.shot))], ["格闘の威力", each((x) => gain(x.melee))], ["受ける威力", each((x) => gain(x.guard))],
+      ["速度", each((x) => gain(x.speed))], ["ブースト消費", each((x) => gain(x.boostCost))], ["弾の回復", each((x) => `${x.reload}倍`)],
+    ], at)}`,
+  };
+}
+
+export function levelPanel(at: number): Panel {
+  const l = CPU.levels;
+  return {
+    kind: "spec",
+    html: `<header><b>${l[at]!.name}</b><span class="draft">${at + 1} / ${l.length}</span></header><p>人の入力は読まない。見てから動くまでの遅れと、狙いの正しさだけが違う</p>${matrix(l.map((x) => x.name), [
+      ["反応の遅れ", l.map((x) => `${x.delay}F`)], ["狙いのずれ", l.map((x) => pct(x.noise))], ["着地を撃つ", l.map((x) => pct(x.punish))], ["ステップで避ける", l.map((x) => pct(x.step))],
+      ["盾で受ける", l.map((x) => pct(x.guard))], ["2機で1機を狙う", l.map((x) => pct(x.focus))],
+    ], at)}`,
+  };
+}
+
+const MAP = 200;
+
+function solidSvg(s: Solid, q: number): string {
+  const v = (n: number): string => (n * q).toFixed(1);
+  const deg = (r: number): string => ((r * 180) / Math.PI).toFixed(1);
+  const tone = (h: number): string => Math.min(0.95, 0.24 + h / 62).toFixed(2);
+  if (s.t === "hill") return [1, 0.72, 0.42].map((k) => `<circle class="rise" cx="${v(s.x)}" cy="${v(s.z)}" r="${v(s.r * k)}" />`).join("");
+  if (s.t === "cyl") return `<circle cx="${v(s.x)}" cy="${v(s.z)}" r="${v(s.r)}" fill-opacity="${tone(s.y1)}" />`;
+  const at = `transform="translate(${v(s.x)} ${v(s.z)}) rotate(${deg(-s.yaw)})"`;
+  if (s.t === "box") return `<rect ${at} x="${v(-s.hx)}" y="${v(-s.hz)}" width="${v(s.hx * 2)}" height="${v(s.hz * 2)}" fill-opacity="${tone(s.y1)}" />`;
+  const steps = [0, 1, 2, 3, 4, 5].map((k) => `<path d="M${v(-s.hx)} ${v(-s.hz + (s.hz * 2 * k) / 5)}H${v(s.hx)}" />`).join("");
+  return `<g class="slope" ${at}>${steps}</g>`;
+}
+
+export function chart(k: number, lock?: number): string {
+  const s = STAGES[k]!;
+  const q = MAP / s.half;
+  const h = MAP;
+  const ticks = Array.from({ length: Math.floor((s.half * 2) / 40) + 1 }, (_, i) => (i * 40 - s.half) * q).map((v, i) => `<path d="M${v.toFixed(1)} ${h}v${i % 5 ? 5 : 10}M${-h} ${v.toFixed(1)}h${i % 5 ? -5 : -10}" />`).join("");
+  const mark = (i: number): string => {
+    const [x, z, yaw] = s.spawns[i]!;
+    return `<path class="${i < 2 ? "own" : "foe"}" transform="translate(${(x * q).toFixed(1)} ${(z * q).toFixed(1)}) rotate(${((-yaw * 180) / Math.PI).toFixed(0)})" d="M0 11L7 -7H-7Z" />`;
+  };
+  const wide = (lock ?? 0) * q;
+  const rule = lock ? `<g class="rule"><path d="M${(-wide / 2).toFixed(1)} ${h + 26}h${wide.toFixed(1)}m0 -6v12m${(-wide).toFixed(1)} 0v-12" /><text x="0" y="${h + 50}">赤ロック ${lock}</text></g>` : "";
+  return `<svg class="chart" viewBox="${-h - 14} ${-h - 4} ${h * 2 + 18} ${h * 2 + (lock ? 60 : 18)}" role="img" aria-label="${s.kana}の見取り図"><clipPath id="shore"><rect x="${-h}" y="${-h}" width="${h * 2}" height="${h * 2}" /></clipPath><rect class="sea" x="${-h}" y="${-h}" width="${h * 2}" height="${h * 2}" /><g clip-path="url(#shore)">${s.solids.filter((x) => x.t === "hill").map((x) => solidSvg(x, q)).join("")}${s.solids.filter((x) => x.t !== "hill").map((x) => solidSvg(x, q)).join("")}</g>${[0, 1, 2, 3].map(mark).join("")}<g class="ticks">${ticks}</g>${rule}</svg>`;
+}
+
+export function stagePanel(k: number, lock?: number): Panel {
+  const s = STAGES[k]!;
+  return { kind: "spec place", html: `<header><b class="draft">${s.name}</b><small>${s.kana}</small></header><p>${s.note}</p>${chart(k, lock)}<p class="key"><i class="own"></i>自軍<i class="foe"></i>敵軍</p>` };
+}
+
+export function anyPanel(what: string, list: readonly string[]): Panel {
+  return { kind: "spec", html: `<header><b>おまかせ</b></header><p>${what}</p><ul class="flow">${list.map((t) => `<li>${t}</li>`).join("")}</ul>` };
+}
+
+export function keysPanel(name: string, note: string, keys: readonly (readonly [string, string])[]): Panel {
+  return { kind: "spec", html: `<header><b>${esc(name)}</b></header><p>${esc(note)}</p><dl class="keys">${keys.map(([a, k]) => `<dt>${a}</dt><dd><kbd>${esc(k)}</kbd></dd>`).join("")}</dl>` };
+}
+
+export interface Seat {
+  who: string;
+  machine: string;
+  cost: number | null;
+  burst: string;
+  mind: string;
+}
+
+export function lineupPanel(own: readonly Seat[], foes: readonly Seat[], place: string): Panel {
+  const side = (name: string, kind: string, list: readonly Seat[]): string => `<section class="${kind}"><h2>${name}</h2>${list.map((s) => `<div><b>${esc(s.machine)}</b><span class="draft">${s.cost ?? "?"}</span><small>${esc([s.who, s.mind, s.burst].filter(Boolean).join("  "))}</small></div>`).join("")}</section>`;
+  return { kind: "spec lineup", html: `${side("自軍", "own", own)}${side("敵軍", "foe", foes)}<p>${place}</p>` };
+}

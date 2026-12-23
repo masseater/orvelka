@@ -35,6 +35,14 @@ export class Bench {
     }
   }
 
+  get progress(): number {
+    return Math.min(1, this.seen / (this.frames + Math.min(120, this.frames)));
+  }
+
+  skip(): void {
+    this.last = 0;
+  }
+
   tick(m: Match, now: number): boolean {
     this.seen++;
     const warm = Math.min(120, this.frames);
@@ -70,7 +78,7 @@ export class Bench {
     return {
       meanFps, lowFps, gpuMs, frames: this.gaps.length, adapter,
       verdict: meanFps >= 58 && lowFps >= 50 ? "60fps を保てている" : "60fps に届いていない。設定で画質か細かさを下げる",
-      rows: [["平均", `${meanFps.toFixed(1)} FPS`], ["下位1%", `${lowFps.toFixed(1)} FPS`], ["GPU", gpuMs === null ? "- MS" : `${gpuMs.toFixed(1)} MS`], ["CPU", `${mean(this.cpu).toFixed(1)} MS`], ["コマ数", String(this.gaps.length)]],
+      rows: [["平均", `${meanFps.toFixed(1)} FPS`], ["下位1%", `${lowFps.toFixed(1)} FPS`], ["GPU", gpuMs === null ? "測れない" : `${gpuMs.toFixed(1)} MS`], ["CPU", `${mean(this.cpu).toFixed(1)} MS`], ["コマ数", String(this.gaps.length)]],
     };
   }
 }

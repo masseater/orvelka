@@ -1,4 +1,5 @@
 import { BTN, NEUTRAL, type Pad, packPad } from "../sim/input.ts";
+import { type Make, buttonName, keyName, learnKey, makeOf } from "./keynames.ts";
 
 export const ACTIONS = ["up", "down", "left", "right", "shot", "melee", "jump", "search", "sub", "spShot", "spMelee", "burst", "line", "order", "pause"] as const;
 export type Action = (typeof ACTIONS)[number];
@@ -6,10 +7,13 @@ export const ACTION_NAME: Record<Action, string> = {
   up: "レバー 上", down: "レバー 下", left: "レバー 左", right: "レバー 右", shot: "射撃 A", melee: "格闘 B", jump: "ジャンプ C", search: "サーチ D",
   sub: "サブ A+B", spShot: "特射 A+C", spMelee: "特格 B+C", burst: "覚醒 A+B+C", line: "綱", order: "相方への指示", pause: "ポーズ",
 };
+const LEVER: ReadonlySet<Action> = new Set(["up", "down", "left", "right"]);
 
 export type DeviceId = "keysA" | "keysB" | "pad0" | "pad1";
+export const DEVICES: readonly DeviceId[] = ["keysA", "keysB", "pad0", "pad1"];
 export const DEVICE_NAME: Record<DeviceId, string> = { keysA: "キーボード 左", keysB: "キーボード 右", pad0: "パッド 1", pad1: "パッド 2" };
 export type Bindings = Record<DeviceId, Record<Action, string>>;
+export const isPad = (id: DeviceId): boolean => id === "pad0" || id === "pad1";
 
 const PAD: Record<Action, string> = {
   up: "b12", down: "b13", left: "b14", right: "b15", shot: "b2", melee: "b3", jump: "b0", search: "b1", sub: "b5", spShot: "b7", spMelee: "b4", burst: "b11", line: "b6", order: "b8", pause: "b9",
@@ -22,165 +26,440 @@ export const defaultBindings = (): Bindings => ({
   pad1: { ...PAD },
 });
 
+export function assign(set: Record<Action, string>, action: Action, code: string): Action | null {
+  const other = ACTIONS.find((a) => a !== action && set[a] === code) ?? null;
+  if (other) set[other] = set[action];
+  set[action] = code;
+  return other;
+}
+
 const BITS: Partial<Record<Action, number>> = {
   shot: BTN.shot, melee: BTN.melee, jump: BTN.jump, search: BTN.search, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, burst: BTN.burst, line: BTN.line, order: BTN.order,
 };
 
-export function labelOf(code: string): string {
-  if (code.startsWith("b")) return ["A", "B", "X", "Y", "LB", "RB", "LT", "RT", "BACK", "START", "L3", "R3", "↑", "↓", "←", "→"][Number(code.slice(1))] ?? `ボタン${Number(code.slice(1)) + 1}`;
-  if (code.startsWith("x")) return `軸${code.slice(1)}`;
-  if (code === "Semicolon") return ";";
-  if (code === "NumpadDecimal") return "テンキー.";
-  return code.replace(/^Key|^Digit/, "").replace("Numpad", "テンキー").replace("Arrow", "").replace("Space", "スペース").replace("Escape", "Esc");
+export type Way = "up" | "down" | "left" | "right";
+export type Intent = Way | "ok" | "back" | "start";
+export interface Cue {
+  go: Intent;
+  again: boolean;
+}
+
+const FIXED: Record<string, Intent> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "ok", NumpadEnter: "ok", Escape: "back", Backspace: "back" };
+const MEANS: Partial<Record<Action, Intent>> = { up: "up", down: "down", left: "left", right: "right", shot: "ok", jump: "ok", melee: "back", pause: "back" };
+const FIRST = 380;
+const EACH = 80;
+
+export interface PadLike {
+  readonly id: string;
+  readonly index: number;
+  readonly connected: boolean;
+  readonly mapping: string;
+  readonly axes: readonly number[];
+  readonly buttons: readonly { readonly pressed: boolean; readonly value: number }[];
+}
+export interface KeyPress {
+  code: string;
+  key: string;
+  repeat: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  timeStamp: number;
+  preventDefault(): void;
+}
+export interface Port {
+  listen(type: "keydown" | "keyup" | "blur" | "pointerdown", f: (e: KeyPress) => void): void;
+  pads(): readonly (PadLike | null)[];
+}
+
+const browser: Port = {
+  listen: (type, f) => addEventListener(type, f as unknown as EventListener),
+  pads: () => {
+    try {
+      return navigator.getGamepads?.() ?? [];
+    } catch {
+      return [];
+    }
+  },
+};
+
+export type Refusal = "cancel" | "late" | "lost" | "barred";
+interface Ask {
+  id: DeviceId;
+  action: Action;
+  done: (code: string) => void;
+  fail: (why: Refusal) => void;
+  until: number;
+  rest: Set<string> | null;
+}
+interface Held {
+  pad: PadLike;
+  codes: Set<string>;
+  x: number;
+  y: number;
+  way: Way | null;
+}
+
+export const barred = (code: string): boolean => /^(Control|Meta|F\d|OS|Fn|ContextMenu|PrintScreen)/.test(code) || code === "";
+
+function codesOf(p: PadLike): Set<string> {
+  const out = new Set<string>();
+  p.buttons.forEach((b, i) => (b.pressed || b.value > 0.5) && out.add(`b${i}`));
+  p.axes.forEach((v, i) => {
+    if (i === 9 && p.mapping !== "standard") {
+      if (v < 1.05) out.add(`x9:${Math.round((v + 1) * 3.5)}`);
+    } else if (Math.abs(v) > 0.55) out.add(`x${i}${v > 0 ? "+" : "-"}`);
+  });
+  return out;
+}
+
+function stickOf(p: PadLike, codes: ReadonlySet<string>): [number, number] {
+  const hat = [...codes].find((c) => c.startsWith("x9:"));
+  if (hat) {
+    const a = (Number(hat.slice(3)) / 8) * Math.PI * 2;
+    return [Math.sin(a), -Math.cos(a)];
+  }
+  const [x, y] = [p.axes[0] ?? 0, p.axes[1] ?? 0];
+  return Math.hypot(x, y) > 0.45 ? [x, y] : [0, 0];
+}
+
+function wayOf(codes: ReadonlySet<string>, [sx, sy]: [number, number], was: Way | null): Way | null {
+  const digital = (n: number): number => (codes.has(`b${n}`) ? 1 : 0);
+  const x = digital(15) - digital(14) || sx;
+  const y = digital(13) - digital(12) || sy;
+  const [ax, ay] = [Math.abs(x), Math.abs(y)];
+  if (Math.max(ax, ay) < (was ? 0.4 : 0.55)) return null;
+  const h: Way = x > 0 ? "right" : "left";
+  const v: Way = y > 0 ? "down" : "up";
+  if (was && (was === h || was === v) && Math.min(ax, ay) > Math.max(ax, ay) * 0.75) return was;
+  return ax > ay ? h : v;
+}
+
+export interface Prompt {
+  kind: "keys" | "pad";
+  move: string;
+  side: string;
+  ok: string;
+  back: string;
+  start: string;
 }
 
 export class Devices {
-  private down = new Set<string>();
+  private keys = new Set<string>();
   private fresh = new Set<string>();
-  private capture: ((code: string) => void) | null = null;
-  private pressed = new Set<string>();
-  private touched = false;
-  struck = false;
+  private muted = new Set<string>();
+  private taps: string[] = [];
+  private pending: Cue[] = [];
+  private edges = new Set<string>();
+  private run: { from: string; go: Way; next: number } | null = null;
+  private pads = new Map<number, Held>();
+  private seats: [number | null, number | null] = [null, null];
+  private left: [string, string] = ["", ""];
+  private asking: Ask | null = null;
+  private poked = false;
+  private now = 0;
+  private lastPad = -1;
   bindings: Bindings;
   lastKind: "keys" | "pad" = "keys";
   stamp = 0;
+  struck = false;
+  cues: readonly Cue[] = [];
+  lost: readonly DeviceId[] = [];
+  touch: () => void = () => undefined;
 
-  constructor(bindings: Bindings) {
+  constructor(bindings: Bindings, private port: Port = browser) {
     this.bindings = bindings;
-    addEventListener("keydown", (e) => {
-      if (e.repeat) {
-        if (this.used(e.code)) e.preventDefault();
-        return;
-      }
-      if (this.capture) {
-        e.preventDefault();
-        const f = this.capture;
-        this.capture = null;
-        f(e.code);
-        return;
-      }
-      this.lastKind = "keys";
-      if (this.used(e.code)) e.preventDefault();
-      this.down.add(e.code);
-      this.fresh.add(e.code);
-      this.stamp = e.timeStamp;
+    port.listen("keydown", (e) => this.press(e));
+    port.listen("keyup", (e) => {
+      this.keys.delete(e.code);
+      this.muted.delete(e.code);
+      if (this.run?.from === e.code) this.run = null;
+      if (e.code.startsWith("Meta")) this.forget();
     });
-    addEventListener("keyup", (e) => this.down.delete(e.code));
-    addEventListener("blur", () => this.down.clear());
-    addEventListener("pointerdown", () => (this.touched = true));
-  }
-
-  poll(): void {
-    const now = new Set(this.pads().flatMap((p) => p.buttons.flatMap((b, i) => (b.pressed || b.value > 0.5 ? [`${p.index}:${i}`] : []))));
-    this.struck = this.touched || this.fresh.size > 0 || [...now].some((b) => !this.pressed.has(b));
-    this.pressed = now;
-    this.touched = false;
-  }
-
-  private used(code: string): boolean {
-    return code.startsWith("Arrow") || code === "Space" || Object.values(this.bindings.keysA).includes(code) || Object.values(this.bindings.keysB).includes(code);
-  }
-
-  pads(): Gamepad[] {
-    return [...navigator.getGamepads()].filter((p): p is Gamepad => p !== null && p.connected);
-  }
-
-  private held(p: Gamepad): string[] {
-    const out: string[] = [];
-    p.buttons.forEach((b, i) => (b.pressed || b.value > 0.5) && out.push(`b${i}`));
-    p.axes.forEach((v, i) => {
-      if (i === 9 && p.mapping !== "standard") {
-        const dir = Math.round((v + 1) * 3.5);
-        if (v < 1.05) out.push(`x9:${dir}`);
-      } else if (Math.abs(v) > 0.55) out.push(`x${i}${v > 0 ? "+" : "-"}`);
+    port.listen("blur", () => {
+      this.forget();
+      this.refuse("cancel");
     });
-    return out;
+    port.listen("pointerdown", () => {
+      this.poked = true;
+      this.touch();
+    });
   }
 
-  grab(kind: "keys" | "pad", index: number, done: (code: string) => void): void {
-    if (kind === "keys") {
-      this.capture = done;
+  private forget(): void {
+    this.keys.clear();
+    this.fresh.clear();
+    this.muted.clear();
+    this.run = null;
+  }
+
+  private bound(code: string): boolean {
+    return ACTIONS.some((a) => this.bindings.keysA[a] === code || this.bindings.keysB[a] === code);
+  }
+
+  private press(e: KeyPress): void {
+    const alt = e.altKey && !(e.code.startsWith("Alt") && this.bound(e.code)) && !this.bound("AltLeft") && !this.bound("AltRight");
+    if (e.ctrlKey || e.metaKey || alt || /^F\d/.test(e.code)) {
+      if (this.asking && !e.repeat && !isPad(this.asking.id) && barred(e.code)) this.refuse("barred");
       return;
     }
-    const p = this.pads()[index];
-    if (!p) return;
-    const rest = this.held(p);
-    const wait = (): void => {
-      const q = this.pads()[index];
-      const hit = q ? this.held(q).find((c) => !rest.includes(c)) : undefined;
-      if (hit && this.capture === cancel) {
-        this.capture = null;
-        done(hit);
+    e.preventDefault();
+    if (e.repeat) return;
+    this.touch();
+    if (!e.shiftKey) learnKey(e.code, e.key ?? "");
+    this.keys.add(e.code);
+    this.stamp = e.timeStamp;
+    const ask = this.asking;
+    if (ask) {
+      this.muted.add(e.code);
+      if (e.code === "Escape" && (isPad(ask.id) || ask.action !== "pause")) this.refuse("cancel");
+      else if (!isPad(ask.id) && barred(e.code)) this.refuse("barred");
+      else if (!isPad(ask.id)) this.grant(e.code);
+      return;
+    }
+    this.lastKind = "keys";
+    this.fresh.add(e.code);
+    this.taps.push(e.code);
+    const go = this.meaning(e);
+    if (!go) return;
+    this.pending.push({ go, again: false });
+    if (go === "up" || go === "down" || go === "left" || go === "right") this.run = { from: e.code, go, next: Infinity };
+  }
+
+  private meaning(e: KeyPress): Intent | null {
+    if (e.code === "Tab") return e.shiftKey ? "up" : "down";
+    const fixed = FIXED[e.code];
+    if (fixed) return fixed;
+    for (const id of ["keysA", "keysB"] as const) for (const a of ACTIONS) if (this.bindings[id][a] === e.code && MEANS[a]) return MEANS[a];
+    return e.code === "Space" ? "ok" : null;
+  }
+
+  poll(now: number): void {
+    this.now = now;
+    const edges = new Set(this.taps);
+    const cues = this.pending;
+    this.taps = [];
+    this.pending = [];
+    this.lost = [];
+    this.scan(edges, cues);
+    this.edges = edges;
+    this.struck = this.poked || [...edges].some((c) => !c.includes("/x"));
+    this.poked = false;
+    const r = this.run;
+    if (r && r.next === Infinity) r.next = now + FIRST;
+    else if (r && now >= r.next) {
+      cues.push({ go: r.go, again: true });
+      r.next = r.next + EACH > now ? r.next + EACH : now + EACH;
+    }
+    this.cues = this.asking ? [] : cues;
+    this.wait(now);
+  }
+
+  private scan(edges: Set<string>, cues: Cue[]): void {
+    const seen = new Set<number>();
+    for (const pad of this.port.pads()) {
+      if (!pad?.connected) continue;
+      const i = pad.index;
+      seen.add(i);
+      const was = this.pads.get(i);
+      const codes = codesOf(pad);
+      const stick = stickOf(pad, codes);
+      const way = wayOf(codes, stick, was?.way ?? null);
+      const far = Math.hypot(...stick) || 1;
+      this.pads.set(i, { pad, codes, x: stick[0] / far, y: stick[1] / far, way });
+      const hits = [...codes].filter((c) => !was?.codes.has(c) && (was || c[0] === "b"));
+      for (const c of was?.codes ?? []) if (!codes.has(c)) this.muted.delete(`${i}/${c}`);
+      for (const c of hits) {
+        edges.add(`${i}/${c}`);
+        this.fresh.add(`${i}/${c}`);
       }
-      else if (this.capture === cancel) requestAnimationFrame(wait);
-    };
-    const cancel = (): void => {};
-    this.capture = cancel;
-    requestAnimationFrame(wait);
+      const from = `pad${i}`;
+      if (hits.some((c) => c[0] === "b") || (way && way !== was?.way)) {
+        this.lastKind = "pad";
+        this.lastPad = i;
+      }
+      if (hits.some((c) => c[0] === "b")) {
+        this.sit(i, pad.id);
+        this.touch();
+        const swap = makeOf(pad.id, pad.mapping) === "nintendo";
+        for (const c of hits) {
+          const go: Intent | null = c === (swap ? "b1" : "b0") ? "ok" : c === (swap ? "b0" : "b1") ? "back" : c === "b9" ? "start" : null;
+          if (go) cues.push({ go, again: false });
+        }
+      }
+      if (way !== (was?.way ?? null)) {
+        if (way) {
+          cues.push({ go: way, again: false });
+          this.run = { from, go: way, next: this.now + FIRST };
+        } else if (this.run?.from === from) this.run = null;
+      }
+    }
+    for (const i of Array.from(this.pads.keys())) if (!seen.has(i)) this.leave(i);
   }
 
-  release(): void {
-    this.capture = null;
+  private sit(i: number, id: string): void {
+    if (this.seats.includes(i)) return;
+    const own = this.seats.findIndex((s, k) => s === null && this.left[k] === id);
+    const at = own >= 0 ? own : this.seats.indexOf(null);
+    if (at >= 0) this.seats[at] = i;
   }
 
-  private on(id: DeviceId, a: Action, latch: boolean): boolean {
+  private leave(i: number): void {
+    const k = this.seats.indexOf(i);
+    if (k >= 0) {
+      this.left[k] = this.pads.get(i)!.pad.id;
+      this.seats[k] = null;
+      this.lost = [...this.lost, k ? "pad1" : "pad0"];
+    }
+    this.pads.delete(i);
+    for (const set of [this.muted, this.fresh]) for (const c of set) if (c.startsWith(`${i}/`)) set.delete(c);
+    if (this.run?.from === `pad${i}`) this.run = null;
+  }
+
+  private seat(id: DeviceId): Held | undefined {
+    const i = this.seats[id === "pad0" ? 0 : 1];
+    return i === null ? undefined : this.pads.get(i);
+  }
+
+  ready(id: DeviceId): boolean {
+    return !isPad(id) || this.seat(id) !== undefined;
+  }
+
+  get seated(): boolean {
+    return this.seats.some((s) => s !== null);
+  }
+
+  last(): DeviceId | null {
+    if (this.lastKind === "keys") return "keysA";
+    const k = this.seats.indexOf(this.lastPad);
+    return k < 0 ? null : k ? "pad1" : "pad0";
+  }
+
+  hush(): void {
+    const levers = (id: DeviceId): Set<string> => new Set([...LEVER].map((a) => this.bindings[id][a]));
+    const own = new Set([...levers("keysA"), ...levers("keysB")]);
+    for (const c of this.keys) if (!own.has(c)) this.muted.add(c);
+    for (const [i, h] of this.pads) {
+      const id = this.seats[1] === i ? "pad1" : "pad0";
+      const free = levers(id);
+      for (const c of h.codes) if (!free.has(c) && !c.startsWith("x9") && !/^x[01][+-]/.test(c)) this.muted.add(`${i}/${c}`);
+    }
+    this.fresh.clear();
+    this.pending = [];
+    this.cues = [];
+    this.run = null;
+  }
+
+  settle(): void {
+    this.fresh.clear();
+  }
+
+  hit(a: Action): boolean {
+    for (const id of ["keysA", "keysB"] as const) {
+      const c = this.bindings[id][a];
+      if (c && this.edges.has(c) && (id === "keysA" || !ACTIONS.some((x) => x !== a && this.bindings.keysA[x] === c))) return true;
+    }
+    for (const [i] of this.pads) {
+      const set = this.bindings[this.seats[1] === i ? "pad1" : "pad0"];
+      if (set[a] && this.edges.has(`${i}/${set[a]}`)) return true;
+      if (a === "pause" && this.edges.has(`${i}/b9`) && !ACTIONS.some((x) => set[x] === "b9")) return true;
+    }
+    return a === "pause" && this.edges.has("Escape") && !this.bound("Escape");
+  }
+
+  tapped(code: string): boolean {
+    return this.edges.has(code) && !this.bound(code);
+  }
+
+  private on(id: DeviceId, a: Action, shadow: ReadonlySet<string> | null): boolean {
     const code = this.bindings[id][a];
-    if (id === "keysA" || id === "keysB") return this.down.has(code) || (latch && this.fresh.has(code));
-    const p = this.pads()[id === "pad0" ? 0 : 1];
-    if (!p) return false;
-    const held = this.held(p);
-    if (held.includes(code)) return true;
-    const [ax, ay] = [p.axes[0] ?? 0, p.axes[1] ?? 0];
-    const far = Math.hypot(ax, ay) > 0.45;
-    const hat = held.find((h) => h.startsWith("x9:"));
-    const dir = hat ? (Number(hat.slice(3)) / 8) * Math.PI * 2 : 0;
-    const hx = hat ? Math.sin(dir) : far ? ax / Math.hypot(ax, ay) : 0;
-    const hy = hat ? -Math.cos(dir) : far ? ay / Math.hypot(ax, ay) : 0;
-    if (a === "left") return hx < -0.38;
-    if (a === "right") return hx > 0.38;
-    if (a === "up") return hy < -0.38;
-    if (a === "down") return hy > 0.38;
-    return false;
+    if (!isPad(id)) return code !== "" && !this.muted.has(code) && !shadow?.has(code) && (this.keys.has(code) || this.fresh.has(code));
+    const s = this.seat(id);
+    if (!s) return false;
+    const key = `${s.pad.index}/${code}`;
+    if (code && !this.muted.has(key) && (s.codes.has(code) || this.fresh.has(key))) return true;
+    return a === "left" ? s.x < -0.38 : a === "right" ? s.x > 0.38 : a === "up" ? s.y < -0.38 : a === "down" ? s.y > 0.38 : false;
   }
 
   read(ids: readonly DeviceId[]): number {
+    const shadow = ids.includes("keysA") && ids.includes("keysB") ? new Set(ACTIONS.map((a) => this.bindings.keysA[a])) : null;
     let btn = 0;
     let x = 0;
     let y = 0;
     for (const id of ids) {
-      for (const a of ACTIONS) if (BITS[a] && this.on(id, a, true)) btn |= BITS[a]!;
-      x += (this.on(id, "right", true) ? 1 : 0) - (this.on(id, "left", true) ? 1 : 0);
-      y += (this.on(id, "up", true) ? 1 : 0) - (this.on(id, "down", true) ? 1 : 0);
+      const over = id === "keysB" ? shadow : null;
+      const on = (a: Action): number => (this.on(id, a, over) ? 1 : 0);
+      for (const a of ACTIONS) if (BITS[a] && on(a)) btn |= BITS[a]!;
+      x += on("right") - on("left");
+      y += on("up") - on("down");
     }
     if (!btn && !x && !y) return NEUTRAL;
     return packPad({ x: Math.sign(x) as Pad["x"], y: Math.sign(y) as Pad["y"], btn });
   }
 
-  clearFresh(): void {
-    this.fresh.clear();
+  ask(id: DeviceId, action: Action, done: (code: string) => void, fail: (why: Refusal) => void, wait = 10000): void {
+    this.refuse("cancel");
+    this.hush();
+    this.asking = { id, action, done, fail, until: this.now + wait, rest: null };
   }
 
-  menu(): Set<string> {
-    const out = new Set<string>();
-    for (const id of Object.keys(this.bindings) as DeviceId[]) {
-      for (const a of ["up", "down", "left", "right"] as const) if (this.on(id, a, true)) out.add(a);
-      if (id.startsWith("pad")) {
-        if (this.on(id, "jump", false)) out.add("ok");
-        if (this.on(id, "search", false)) out.add("back");
-        if (this.on(id, "shot", false)) out.add("alt");
-      }
-      if (this.on(id, "pause", true)) out.add(id.startsWith("pad") ? "pause" : "back");
-    }
-    const k = (c: string): boolean => this.down.has(c) || this.fresh.has(c);
-    if (k("Enter") || k("KeyJ") || k("Space")) out.add("ok");
-    if (k("Backspace") || k("KeyK")) out.add("back");
-    if (k("KeyU") || k("Tab")) out.add("alt");
-    for (const c of [["ArrowUp", "up"], ["ArrowDown", "down"], ["ArrowLeft", "left"], ["ArrowRight", "right"]] as const) if (k(c[0])) out.add(c[1]);
-    if (this.pads().some((p) => p.buttons.some((b) => b.pressed))) this.lastKind = "pad";
-    return out;
+  get waiting(): { action: Action; left: number } | null {
+    return this.asking && { action: this.asking.action, left: Math.max(0, Math.ceil((this.asking.until - this.now) / 1000)) };
   }
 
-  paused(): boolean {
-    return (Object.keys(this.bindings) as DeviceId[]).some((id) => this.on(id, "pause", true));
+  refuse(why: Refusal): void {
+    const a = this.asking;
+    this.asking = null;
+    a?.fail(why);
   }
+
+  private grant(code: string): void {
+    const a = this.asking!;
+    this.asking = null;
+    a.done(code);
+  }
+
+  private wait(now: number): void {
+    const a = this.asking;
+    if (!a) return;
+    if (now >= a.until) return this.refuse("late");
+    if (!isPad(a.id)) return;
+    const s = this.seat(a.id);
+    if (!s) return this.refuse("lost");
+    a.rest ??= new Set(s.codes);
+    for (const c of a.rest) if (!s.codes.has(c)) a.rest.delete(c);
+    const near = LEVER.has(a.action);
+    const code = [...s.codes].find((c) => !a.rest!.has(c) && (near || !(c.startsWith("x9:") || (s.pad.mapping === "standard" && /^x[01][+-]/.test(c)))));
+    if (!code) return;
+    for (const c of s.codes) this.muted.add(`${s.pad.index}/${c}`);
+    this.grant(code);
+  }
+
+  makeOf(id: DeviceId): Make {
+    const p = (isPad(id) && this.seat(id)?.pad) || this.pads.get(this.lastPad)?.pad;
+    return p ? makeOf(p.id, p.mapping) : "xbox";
+  }
+
+  label(id: DeviceId, a: Action): string {
+    const code = this.bindings[id][a];
+    return isPad(id) ? buttonName(code, this.makeOf(id)) : keyName(code);
+  }
+
+  padName(id: DeviceId): string {
+    const s = this.seat(id);
+    return s ? s.pad.id.replace(/\s*\((STANDARD|XInput|Vendor).*$/i, "").replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, "").trim() || "名前の無いパッド" : "";
+  }
+
+  prompt(): Prompt {
+    if (this.lastKind === "keys") return { kind: "keys", move: "↑↓", side: "←→", ok: "Enter", back: "Esc", start: "" };
+    const p = this.pads.get(this.lastPad)?.pad;
+    const make = p ? makeOf(p.id, p.mapping) : "xbox";
+    const [ok, back] = make === "nintendo" ? ["b1", "b0"] : ["b0", "b1"];
+    return { kind: "pad", move: "↑↓", side: "←→", ok: buttonName(ok, make), back: buttonName(back, make), start: buttonName("b9", make) };
+  }
+}
+
+export function labelOf(code: string): string {
+  return /^[bx]\d/.test(code) ? buttonName(code, "xbox") : keyName(code);
 }
