@@ -82,6 +82,8 @@ interface Word {
 }
 
 const WORD = { right: -21, back: 36 };
+const SAFE = 0.94;
+export const WING = 12.4;
 const WORDS: Record<Outcome, { text: string; tall: number; face: number }> = {
   win: { text: "カチ", tall: 27, face: 0xe79a08 },
   lose: { text: "マケ", tall: 27, face: 0xa8264a },
@@ -474,11 +476,15 @@ export class Staging {
     this.fall(u);
   }
 
+  private edge(team: number): number {
+    return WORD.right - (this.shared(team) ? 10.5 : 0);
+  }
+
   private lay(i: number): void {
     const word = this.words[this.result(i)];
     const c = this.home(this.team(i));
     const [s, k] = heading(c.yaw);
-    const edge = WORD.right - (this.shared(this.team(i)) ? 10.5 : 0);
+    const edge = this.edge(this.team(i));
     word.meshes.forEach(({ mesh, item }) => {
       const x = item.x - word.width + edge;
       const z = -WORD.back;
@@ -612,20 +618,30 @@ export class Staging {
     const team = this.team(i);
     const c = this.home(team);
     const both = this.shared(team);
-    const p = both ? c : this.post(c, bySlot(this.cast, this.slots[i]!)!, "podium");
-    const k = smooth(u / 84);
-    const drift = Math.sin(Math.max(0, u - 60) * 0.0052) * 0.13;
-    const yaw = c.yaw + mix(0.62, 0.17, k) + drift;
-    const far = mix(23, 38, k) + (both ? 9 : 0);
+    const own = bySlot(this.cast, this.slots[i]!)!;
+    const crew = this.cast.fighters.filter((f) => f.team === team);
+    const p = both ? c : this.post(c, own, "podium");
+    const k = smooth(u / 62);
+    const later = smooth((u - (CLOSING - STAGE)) / 50);
+    const yaw = c.yaw + mix(0.62, 0.17, k) + Math.sin(Math.max(0, u - 60) * 0.0052) * 0.13;
+    const far = mix(22, 38, k) + (both ? 9 : 0);
     const [dx, dz] = heading(yaw);
     const floor = this.ground(p.x, p.z);
     const eye = new Vector3(p.x + dx * far, 0, p.z + dz * far);
     eye.y = Math.max(surfaceAt(this.real.stage, eye.x, eye.z) + 1.8, floor + mix(3.4, 4.6, k));
-    const half = Math.max(mix(0.425, 0.364, k) * aspect, mix(0.42, both ? 0.7 : 0.56, k));
-    const wide = clamp((aspect - 1) / 0.6, 0, 1);
-    const rest = mix(both ? 0.42 : 0.56, 0.13, wide);
-    const shift = -mix(both ? 0.42 : 0.56, both ? 0.24 : 0.36, wide) * k + (mix(both ? 0.42 : 0.56, both ? 0.24 : 0.36, wide) - rest) * smooth((u - (CLOSING - STAGE)) / 50);
-    const [rx, rz] = [Math.cos(yaw), -Math.sin(yaw)];
-    return { eye, look: new Vector3(p.x + rx * shift * half * far, floor + mix(11.4, 11.8 + 6 * (1 - wide), k), p.z + rz * shift * half * far), fov: (Math.atan(half / aspect) * 360) / Math.PI, roll: 0 };
+    const bearing = (x: number, z: number, pad: number): number => Math.atan2((x - eye.x) * dz - (z - eye.z) * dx + pad, (eye.x - x) * dx + (eye.z - z) * dz);
+    const [s, n] = heading(c.yaw);
+    const edge = this.edge(team) - this.words[this.result(i)].width;
+    const word = bearing(c.x + n * edge - s * WORD.back, c.z - s * edge - n * WORD.back, 0);
+    const left = mix(Math.min(word, ...crew.map((f) => bearing(f.x, f.z, -WING))), bearing(own.x, own.z, -18), later);
+    const right = Math.max(...crew.map((f) => bearing(f.x, f.z, WING)));
+    const half = mix(Math.max(0.36 * aspect, 0.42), Math.max(0.39 * aspect, Math.tan((right - left) / 2) / SAFE), k);
+    const room = Math.atan(SAFE * half);
+    const want = Math.atan(half * mix(-0.25, mix(crew.length > 1 ? -0.12 : -0.36, -0.12, later), k));
+    const pan = mix(want, clamp(want, right - room, Math.max(right - room, left + room)), k);
+    const tall = half / aspect;
+    const low = mix(0.35, (floor - eye.y) / far + mix(0.92, 0.55, clamp((tall - 0.39) / 0.4, 0, 1)) * tall, k);
+    const side = Math.tan(pan) * far;
+    return { eye, look: new Vector3(p.x + dz * side, eye.y + low * far, p.z - dx * side), fov: (Math.atan(tall) * 360) / Math.PI, roll: 0 };
   }
 }

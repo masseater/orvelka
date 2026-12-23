@@ -5,7 +5,10 @@ import { STAGES, segmentHit, surfaceAt } from "../src/sim/stage.ts";
 import { ST, type World, createWorld, spec } from "../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../src/sim/world.ts";
 import type { Arena } from "../src/view/arena.ts";
-import { CLOSING, OPENING, Staging } from "../src/view/staging.ts";
+import { load } from "../src/mech/index.ts";
+import { MACHINES } from "../src/tuning.ts";
+import { Actor } from "../src/view/actor.ts";
+import { CLOSING, OPENING, Staging, WING } from "../src/view/staging.ts";
 import { parse } from "./drive.ts";
 
 const arena = { stand: () => new Mesh() } as unknown as Arena;
@@ -141,7 +144,7 @@ describe("決着の演出", () => {
 });
 
 describe.each(STAGES.map((s, i) => [s.kana, i] as const))("%s の演出のカメラ", (_, stage) => {
-  it.each([[1.78, "横長"], [0.89, "二画面"]] as const)("比 %f (%s) で、物の中にも地面の下にも入らず、映すものを画面に収める", (...[aspect]: readonly [number, string]) => {
+  it.each([[1.78, "横長"], [2.37, "幅広"], [0.89, "二画面"]] as const)("比 %f (%s) で、物の中にも地面の下にも入らず、映すものを画面に収める", (...[aspect]: readonly [number, string]) => {
     for (const slots of [[0], [2]]) {
       const w = world(stage);
       const s = new Staging(arena, w, slots, { opening: "full", ends: true });
@@ -167,6 +170,14 @@ describe.each(STAGES.map((s, i) => [s.kana, i] as const))("%s の演出のカメ
           const p = new Vector3(f.x, f.y + 10, f.z).project(cam);
           expect(Math.abs(p.x), `${at} 主役が横に外れる`).toBeLessThan(0.86);
           expect(Math.abs(p.y), `${at} 主役が縦に外れる`).toBeLessThan(0.6);
+          if (s.phase !== "tableau" || s.t < 234) return;
+          const right = new Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+          for (const q of s.world.fighters.filter((x) => x.team === own)) {
+            for (const [side, y] of [[-9, 2], [WING, 2], [-9, 12], [WING, 12]] as const) {
+              const e = new Vector3(q.x, q.y + y, q.z).addScaledVector(right, side).project(cam);
+              expect(Math.max(Math.abs(e.x), Math.abs(e.y)), `${at} ${q.slot} の端 ${side},${y} が切れる`).toBeLessThan(1);
+            }
+          }
         }
       };
       while (s.phase === "open") {
@@ -186,6 +197,34 @@ describe.each(STAGES.map((s, i) => [s.kana, i] as const))("%s の演出のカメ
           s.watch(w);
         }
       }
+    }
+  });
+});
+
+describe("決着の姿勢の幅", () => {
+  it.each(MACHINES.map((m, i) => [m.id, i] as const))("%s は、カメラが見込む幅から外側へはみ出さない", async (id, machine) => {
+    await load(id);
+    const w = world(0, [machine, null, 2, null]);
+    const f = w.fighters[0]!;
+    Object.assign(f, { x: 130, y: 0, z: 180, yaw: 0, st: ST.ground, grounded: 1 });
+    const a = new Actor(0, f);
+    const { solid, parts, bones } = a.rig.model;
+    const pos = solid.getAttribute("position");
+    const rest: Record<string, Vector3> = {};
+    for (const b of bones) rest[b.name] = new Vector3(...b.at).add(b.parent ? rest[b.parent]! : new Vector3());
+    const v = new Vector3();
+    for (const name of ["win", "lose", "enter"] as const) {
+      a.snap(f);
+      let out = 0;
+      for (let t = 0; t <= 130; t++) {
+        a.motion.show = { name, t };
+        a.tick(w, f);
+        if (t < 64 || t % 11) continue;
+        a.place(w, f, 1);
+        for (const p of parts) for (let i = p.from; i < p.to; i += 3) out = Math.max(out, v.fromBufferAttribute(pos, i).sub(rest[p.bone]!).applyMatrix4(a.rig.bones[p.bone]!.matrixWorld).x - a.at.x);
+      }
+      expect(out, name).toBeGreaterThan(3);
+      expect(out, name).toBeLessThan(WING);
     }
   });
 });
