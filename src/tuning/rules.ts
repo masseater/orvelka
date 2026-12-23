@@ -26,6 +26,7 @@ export const SYSTEM = {
     guardWindow: 11,
     chord: 3,
     buffer: 10,
+    hopSure: 8,
   },
   landing: {
     base: 20,
@@ -113,7 +114,7 @@ export const SYSTEM = {
     } as Cuts,
   },
   melee: { tall: 12 },
-  shot: { curl: 0.85, tighten: 1.15 },
+  shot: { curl: 0.85, tighten: 1.15, loft: 72 },
   fog: { clear: 46, tall: 34 },
   assist: {
     come: 20,

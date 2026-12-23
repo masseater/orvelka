@@ -132,7 +132,7 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, n
     age: 0, dead: 0, hitMask: 0, hits: 0, hp: s.hp ?? 0, rate, length: 0, source, tick: 0,
   };
   if (s.kind === "lob") {
-    const T = 72;
+    const T = SYSTEM.shot.loft;
     const g = 0.09;
     const gx = aim ? t.x + (track ? t.vx * 16 : 0) : at[0] + sin(yaw) * 120;
     const gz = aim ? t.z + (track ? t.vz * 16 : 0) : at[2] + cos(yaw) * 120;

@@ -1,0 +1,105 @@
+import { BTN } from "../sim/input.ts";
+import { CARDS, MACHINES, SYSTEM, fallsOf, type ActionDef, type Aim, type Lever, type MeleeKey, type MoveKey, type Weapon } from "../tuning.ts";
+
+export interface Play {
+  id: string;
+  key: MoveKey;
+  weapon: Weapon;
+  def: ActionDef;
+  aim: Aim;
+  near: number;
+  far: number;
+  weight: number;
+  btn: number;
+  lean: Lever | undefined;
+  slot: number;
+  charged: boolean;
+  lead: number;
+  pace: number;
+  spent: number;
+  power: number;
+  drops: string[];
+  links: string[];
+  over: boolean;
+  stays: boolean;
+}
+
+export interface Chop {
+  key: MeleeKey;
+  x: 0 | 1;
+  y: -1 | 0 | 1;
+  approach: number;
+  speed: number;
+  reach: number;
+  first: number;
+  power: number;
+  down: number;
+}
+
+const BUTTONS: Record<Weapon, number> = { main: BTN.shot, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, chargeShot: BTN.shot, chargeMelee: BTN.melee, super: BTN.burst };
+const INSTANT = 1e6;
+
+function flight(a: ActionDef): { lead: number; pace: number } {
+  const q = a.assist?.[0];
+  if (q) {
+    const lead = a.start + SYSTEM.assist.come;
+    if (q.blow) return { lead: lead + q.blow.start, pace: q.speed! };
+    const first = q.spawns?.[0];
+    return first ? { lead: lead + first.at, pace: first.shot.speed } : { lead, pace: INSTANT };
+  }
+  if (a.blow) return { lead: a.blow.start, pace: INSTANT };
+  const s = a.spawns?.[0];
+  if (!s) return { lead: a.start, pace: INSTANT };
+  if (s.over) return { lead: s.at + (s.over - SYSTEM.body.center) / s.shot.speed, pace: INSTANT };
+  if (s.shot.kind === "lob") return { lead: s.at + SYSTEM.shot.loft, pace: INSTANT };
+  return { lead: s.at, pace: Math.max(0.1, s.shot.speed) };
+}
+
+function spentAt(a: ActionDef): number {
+  if (a.spawns?.[0]?.shot.kind === "laser") return a.total;
+  if (a.barrier) return Math.min(a.total, a.barrier.to);
+  const shots = (a.spawns ?? []).reduce((n, s) => Math.max(n, s.at), a.start);
+  return Math.max(shots, a.blow ? a.blow.start + a.blow.active : 0, a.glide ? a.glide.to : 0) + 1;
+}
+
+function powerOf(a: ActionDef): number {
+  const s = a.spawns ?? [];
+  if (s[0]?.shot.kind === "laser") return s[0].shot.dmg * 5;
+  return Math.max(a.blow?.dmg ?? 0, a.assist?.[0]?.blow?.dmg ?? 0, s.reduce((n, q) => n + q.shot.dmg, 0) * (s.length > 2 ? 0.6 : 1));
+}
+
+const over = (a: ActionDef): boolean => a.spawns?.some((s) => s.over !== undefined || s.shot.kind === "lob" || s.shot.look === "missile" || s.shot.kind === "drone") ?? false;
+
+const stays = (a: ActionDef): boolean => a.spawns?.some((s) => s.shot.kind === "drone" || s.shot.kind === "fog" || s.shot.kind === "wall") || a.assist?.some((q) => q.style === "follow" || q.style === "guard") || false;
+
+export const PLAYS: ReadonlyMap<string, Play> = new Map([...CARDS.values()].flatMap((c): [string, Play][] => {
+  if (c.weapon === "melee" || c.weapon === "counter") return [];
+  const def = c.def as ActionDef;
+  const next = new Set(MACHINES[c.machine]!.routes.filter(([from, when]) => when !== "never" && (from === c.key || from === c.weapon)).flatMap(([, , to]) => to as string[]));
+  const links = [...CARDS.values()].filter((q) => q.machine === c.machine && q.weapon !== "melee" && q.weapon !== "counter" && q.weapon !== "super" && (next.has(q.key) || next.has(q.weapon))).map((q) => q.id);
+  if (next.has("melee")) links.push("melee");
+  const drops = [0, 1].flatMap((mode) => (c.mode < 0 || c.mode === mode ? fallsOf(c.machine, mode) : [])).filter(([from]) => from.id === c.id).map(([, to]) => to.id);
+  return [[c.id, {
+    id: c.id, key: c.key as MoveKey, weapon: c.weapon, def, aim: def.use?.for ?? "punish", near: def.use?.at[0] ?? 0, far: def.use?.at[1] ?? 999, weight: def.use?.weight ?? 0,
+    btn: BUTTONS[c.weapon], lean: c.key.split(".")[1] as Lever | undefined, slot: c.slot, charged: c.weapon === "chargeShot" || c.weapon === "chargeMelee",
+    ...flight(def), spent: spentAt(def), power: powerOf(def), drops: [...new Set(drops)], links, over: over(def), stays: stays(def),
+  }]];
+}));
+
+export const BOOK: readonly (readonly (readonly Play[])[])[] = MACHINES.map((_, machine) => [0, 1].map((mode) =>
+  [...CARDS.values()].filter((c) => c.machine === machine && c.weapon !== "melee" && c.weapon !== "counter" && c.weapon !== "super" && (c.mode < 0 || c.mode === mode)).map((c) => PLAYS.get(c.id)!)));
+
+const LEVER: Record<MeleeKey, [0 | 1, -1 | 0 | 1]> = { n: [0, 0], f: [0, 1], s: [1, 0], b: [0, -1], d: [0, 1] };
+export const CHOPS: readonly (readonly Chop[])[] = MACHINES.map((m) => (Object.keys(m.melee) as MeleeKey[]).map((key) => {
+  const d = m.melee[key];
+  let corr = 0;
+  let power = 0;
+  for (const s of d.stages) for (let i = 0; i < (s.hits ?? 1); i++) {
+    power += s.dmg * Math.max(SYSTEM.damage.floor, 1 - corr);
+    corr += s.corr;
+  }
+  return {
+    key, x: LEVER[key][0], y: LEVER[key][1], approach: d.approach, speed: d.speed, reach: d.rush * d.speed + d.approach, first: d.stages[0]!.start, power,
+    down: d.stages.reduce((n, s) => n + s.down * (s.hits ?? 1), 0),
+  };
+}));

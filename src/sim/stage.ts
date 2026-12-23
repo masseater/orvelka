@@ -18,10 +18,16 @@ interface Plan {
 }
 const plans = new WeakMap<Solid[], Plan>();
 const none: Spot[] = [];
+let latest: { solids: Solid[]; plan: Plan } | undefined;
 
 function planOf(stage: Stage): Plan {
-  let p = plans.get(stage.solids);
-  if (p) return p;
+  if (latest?.solids === stage.solids) return latest.plan;
+  const plan = plans.get(stage.solids) ?? draft(stage);
+  latest = { solids: stage.solids, plan };
+  return plan;
+}
+
+function draft(stage: Stage): Plan {
   const all = stage.solids.map((s): Spot => ({ s, r: "r" in s ? s.r + 1 : len2(s.hx, s.hz) + 2 }));
   const n = all.length ? Math.ceil((stage.half * 2) / CELL) : 0;
   const cells = Array.from({ length: n * n }, (_, i) => {
@@ -29,9 +35,9 @@ function planOf(stage: Stage): Plan {
     const z = Math.floor(i / n) * CELL - stage.half;
     return all.filter(({ s, r }) => len2(s.x - clamp(s.x, x, x + CELL), s.z - clamp(s.z, z, z + CELL)) <= r + MARGIN);
   });
-  p = { all, half: stage.half, n, cells };
-  plans.set(stage.solids, p);
-  return p;
+  const plan = { all, half: stage.half, n, cells };
+  plans.set(stage.solids, plan);
+  return plan;
 }
 
 function around(stage: Stage, x: number, z: number): Spot[] {
@@ -62,6 +68,11 @@ function rampHeight(s: Extract<Solid, { t: "ramp" }>, x: number, z: number): num
   if (Math.abs(lx) > s.hx || Math.abs(lz) > s.hz) return 0;
   return s.h0 + ((s.h1 - s.h0) * (lz + s.hz)) / (2 * s.hz);
 }
+
+type Slope = Extract<Solid, { t: "hill" | "ramp" }>;
+
+const slopeHeight = (slopes: readonly Slope[], x: number, z: number): number =>
+  slopes.reduce((h, s) => Math.max(h, s.t === "hill" ? hillHeight(s, x, z) : rampHeight(s, x, z)), 0);
 
 export function surfaceAt(stage: Stage, x: number, z: number): number {
   let h = 0;
@@ -165,12 +176,16 @@ export function segmentHit(stage: Stage, ax: number, ay: number, az: number, bx:
   const dy = by - ay;
   const dz = bz - az;
   const flat = dx * dx + dz * dz;
+  let slopes: Slope[] | undefined;
   for (const { s, r } of flat < MARGIN * MARGIN ? around(stage, ax, az) : planOf(stage).all) {
-    if (s.t === "hill" || s.t === "ramp") continue;
     const k = flat > 0 ? clamp(((s.x - ax) * dx + (s.z - az) * dz) / flat, 0, 1) : 0;
     const gx = ax + dx * k - s.x;
     const gz = az + dz * k - s.z;
     if (gx * gx + gz * gz > r * r) continue;
+    if (s.t === "hill" || s.t === "ramp") {
+      (slopes ??= []).push(s);
+      continue;
+    }
     if (s.t === "box") {
       const [lx, lz] = local(s, ax, az);
       const [mx, mz] = local(s, bx, bz);
@@ -196,19 +211,14 @@ export function segmentHit(stage: Stage, ax: number, ay: number, az: number, bx:
       if (slab(ay, dy, s.y0, s.y1, span)) best = Math.min(best, span[0]);
     }
   }
-  const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  const lowest = Math.min(ay, by);
-  if (lowest < 26) {
-    const n = Math.max(1, Math.ceil(length / 3));
-    for (let i = 1; i <= n; i++) {
-      const t = i / n;
-      if (t >= best) break;
-      const y = ay + dy * t;
-      if (y <= surfaceAt(stage, ax + dx * t, az + dz * t)) {
-        best = (i - 0.5) / n;
-        break;
-      }
-    }
+  if (!slopes) return Math.min(ay, by) <= 0 ? Math.min(best, ay <= 0 ? 0 : ay / (ay - by)) : best <= 1 ? best : -1;
+  const n = Math.max(1, Math.ceil(Math.sqrt(flat + dy * dy) / 3));
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    if (t >= best) break;
+    if (ay + dy * t > slopeHeight(slopes, ax + dx * t, az + dz * t)) continue;
+    best = (i - 0.5) / n;
+    break;
   }
   return best <= 1 ? best : -1;
 }

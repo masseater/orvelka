@@ -184,10 +184,10 @@ function startJump(w: World, f: Fighter): void {
   if (f.hop) {
     f.vx *= hopOf(f).keep;
     f.vz *= hopOf(f).keep;
-  }
+    f.hopAge = 0;
+  } else emit(w, "jump", f);
   setState(f, ST.rise);
   f.grounded = 0;
-  emit(w, "jump", f, f.hop === HOP.low ? 2 : f.hop ? 1 : 0);
 }
 
 function coast(f: Fighter, lx: number, lz: number): boolean {
@@ -933,6 +933,7 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): void {
   if (f.boost <= 0 && !f.grounded && isFree(f)) f.airborneOver++;
   if (f.airborneOver < M.overheatPenalty) command(w, f);
   updateBody(w, f);
+  if (f.hop && ++f.hopAge === SYSTEM.input.hopSure) emit(w, "jump", f, f.hop === HOP.low ? 2 : 1);
   if (f.mk) updateMelee(w, f, hits);
   else if (f.act) updateAction(w, f, hits);
 
