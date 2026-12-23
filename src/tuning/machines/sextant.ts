@@ -1,4 +1,5 @@
 import { DEG } from "../../sim/math.ts";
+import * as cam from "../cameras.ts";
 import { type MachineSpec, type ShotSpec, shot, sides, spread, stage, swing } from "../moves.ts";
 
 const dart = (dmg: number, shots: number, delay: number, seek: number): ShotSpec => shot({
@@ -61,32 +62,32 @@ export const sextant: MachineSpec = {
     spShot: {
       id: "sextant.spshot", label: "子午線", help: "扇に開く3本。横へ逃げる相手を捕まえる", weapon: "shot", ammo: { max: 1, reload: 620, mode: "all" },
       use: { for: "poke", at: [40, 150], weight: 2.2 },
-      start: 18, total: 50, move: "stop", slip: 0.94, face: "follow",
+      start: 18, total: 50, move: "stop", slip: 0.94, face: "follow", camera: cam.wide(8, 34, { dolly: 1.08 }),
       spawns: [-9, 0, 9].map((a) => ({ at: 18, from: [2.6, 13, 7], yaw: a * DEG, shot: shot({ look: "lance", dmg: 62, corr: 0.25, down: 2, speed: 6.8, home: 0.3 * DEG, radius: 1.3, hit: "stagger" }) })),
     },
     spMelee: {
       id: "sextant.spmelee", label: "緯度跳び", help: "レバーの方向へ高く跳ぶ", weapon: "special", ammo: { max: 2, reload: 420, mode: "each" }, cost: 900,
       use: { for: "flee", at: [0, 70], weight: 1 },
-      start: 6, total: 30, move: "stop", slip: 0.97, face: "lever",
+      start: 6, total: 30, move: "stop", slip: 0.97, face: "lever", camera: cam.wide(2, 22, { dolly: 1.08 }),
       glide: { from: 2, to: 22, speed: 2.9, toward: "lever", lift: 1.35 },
     },
     chargeShot: {
       id: "sextant.cs", label: "天測射撃", help: "細く速い一撃", weapon: "shot",
       use: { for: "punish", at: [70, 176], weight: 1.8 },
-      start: 14, total: 48, move: "stop", slip: 0.93, face: "follow",
+      start: 14, total: 48, move: "stop", slip: 0.93, face: "follow", camera: cam.snipe(14),
       spawns: [{ at: 14, from: [2.6, 13, 8], shot: shot({ look: "lance", dmg: 99, corr: 0.4, down: 3.5, hit: "knock", speed: 9.2, home: 0.18 * DEG, radius: 1.2 }) }],
     },
     super: {
       id: "sextant.super", label: "全天儀", help: "覚醒中の一度きり。8基で囲んで撃ち続ける", weapon: "shot",
-      start: 26, total: 62, move: "stop", face: "follow", armor: { from: 1, to: 26 }, noDash: true,
+      start: 26, total: 62, move: "stop", face: "follow", armor: { from: 1, to: 26 }, noDash: true, camera: cam.reveal(20, 58, { dolly: 1.22 }),
       spawns: spread(8, (i) => ({ at: 26 + (i >> 1) * 4, from: [(i % 2 ? 1 : -1) * (4 + (i >> 1) * 2), 17, -2], shot: dart(26, 4, 46 + i * 3, 30 + (i % 3) * 6) })),
     },
   },
   melee: {
-    n: swing("sextant.n", "弧刃 三段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 11 }), stage({ dmg: 51, corr: 0.14, down: 0.3, start: 9 }), stage({ dmg: 74, corr: 0.14, down: 1, start: 12, total: 46, hit: "knock", launch: [2.1, 0.7] })], { rush: 24 }),
-    f: swing("sextant.f", "突き", [stage({ dmg: 76, corr: 0.2, down: 1.8, start: 12, total: 46, hit: "knock", launch: [2.5, 0.4], reach: 16.5, arc: 34 * DEG, lunge: 2.2 })], { rush: 26, speed: 3 }),
-    s: swing("sextant.s", "弧払い", [stage({ dmg: 59, corr: 0.18, down: 1.7, start: 12, arc: 95 * DEG }), stage({ dmg: 68, corr: 0.17, down: 1, start: 11, total: 44, hit: "knock", launch: [1.1, 1.15] })], { bend: 4.8 * DEG, rush: 24 }),
-    b: swing("sextant.b", "見上げ", [stage({ dmg: 68, corr: 0.2, down: 1.7, start: 13, total: 40, hit: "knock", launch: [0.35, 1.75] })], { rush: 18 }),
-    d: swing("sextant.d", "渡り", [stage({ dmg: 72, corr: 0.2, down: 1.7, start: 11, total: 38, arc: 80 * DEG, lunge: 3, hit: "knock", launch: [0.6, 1.2] })], { rush: 32, speed: 3.4 }),
+    n: swing("sextant.n", "弧刃 三段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 11, camera: cam.cut(42) }), stage({ dmg: 51, corr: 0.14, down: 0.3, start: 9, camera: cam.cut(52) }), stage({ dmg: 74, corr: 0.14, down: 1, start: 12, total: 46, hit: "knock", launch: [2.1, 0.7], camera: cam.finish(38) })], { rush: 24 }),
+    f: swing("sextant.f", "突き", [stage({ dmg: 76, corr: 0.2, down: 1.8, start: 12, total: 46, hit: "knock", launch: [2.5, 0.4], reach: 16.5, arc: 34 * DEG, lunge: 2.2, camera: cam.finish(38, { orbit: 48, dolly: 0.8, fov: -6 }) })], { rush: 26, speed: 3 }),
+    s: swing("sextant.s", "弧払い", [stage({ dmg: 59, corr: 0.18, down: 1.7, start: 12, arc: 95 * DEG, camera: cam.cut(47) }), stage({ dmg: 68, corr: 0.17, down: 1, start: 11, total: 44, hit: "knock", launch: [1.1, 1.15], camera: cam.finish(38) })], { bend: 4.8 * DEG, rush: 24 }),
+    b: swing("sextant.b", "見上げ", [stage({ dmg: 68, corr: 0.2, down: 1.7, start: 13, total: 40, hit: "knock", launch: [0.35, 1.75], camera: cam.loft(34) })], { rush: 18 }),
+    d: swing("sextant.d", "渡り", [stage({ dmg: 72, corr: 0.2, down: 1.7, start: 11, total: 38, arc: 80 * DEG, lunge: 3, hit: "knock", launch: [0.6, 1.2], camera: cam.finish(32, { orbit: 52, dolly: 0.84, fov: 4 }) })], { rush: 32, speed: 3.4 }),
   },
 };

@@ -1,12 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { launch } from "./browser.mjs";
+import { serve } from "./serve.mjs";
 const [out, w, h, query, from, every, count, keys = ""] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const browser = await launch();
+const [browser, server] = await Promise.all([launch(), serve()]);
 const page = await browser.newPage({ viewport: { width: +w, height: +h } });
 page.on("console", (m) => ["error", "warning"].includes(m.type()) && console.log(m.type(), m.text().slice(0, 300)));
 page.on("pageerror", (e) => console.log("pageerror", String(e.stack ?? e).slice(0, 500)));
-await page.goto(`${process.env.URL ?? "http://localhost:5199/"}?manual&${query}`);
+await page.goto(`${server.url}?manual&${query}`);
 await page.waitForFunction(() => window.orvelka?.match, null, { timeout: 60000 });
 const plan = keys ? keys.split(";").map((k) => k.split(":")) : [];
 let at = 0;
@@ -30,3 +31,5 @@ for (let i = 0; i < +count; i++) {
   writeFileSync(`${out}/log.json`, JSON.stringify(log));
 }
 await browser.close();
+await server.close();
+process.exit(0);

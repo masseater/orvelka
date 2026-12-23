@@ -1,4 +1,5 @@
 import { DEG } from "../../sim/math.ts";
+import * as cam from "../cameras.ts";
 import { type MachineSpec, shot, sides, spread, stage, swing } from "../moves.ts";
 
 export const kedge: MachineSpec = {
@@ -39,30 +40,30 @@ export const kedge: MachineSpec = {
     }, {
       id: "kedge.main.b", label: "長砲", help: "射程いっぱいまで届く速い一発。足が止まる", weapon: "shot", ammo: { max: 4, reload: 310, mode: "each" },
       use: { for: "poke", at: [60, 200], weight: 5 },
-      start: 18, total: 44, move: "stop", slip: 0.92, face: "follow",
+      start: 18, total: 44, move: "stop", slip: 0.92, face: "follow", camera: cam.snipe(18, { dolly: 0.86, orbit: 8, fov: -9 }),
       spawns: [{ at: 18, from: [2.4, 11, 10], shot: shot({ look: "lance", dmg: 70, corr: 0.35, down: 2.5, speed: 10.5, home: 0.16 * DEG, radius: 0.9, life: 60, hit: "knock" }) }],
     }],
     sub: [{
       id: "kedge.sub.a", label: "浮標機雷", help: "その場に漂わせる。踏ませて足を止める", weapon: "shot", ammo: { max: 2, reload: 420, mode: "all" },
       use: { for: "setup", at: [20, 120], weight: 2 },
-      start: 10, total: 34, move: "stop", slip: 0.97, face: "keep",
+      start: 10, total: 34, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(4, 26),
       spawns: [-1, 0, 1].map((i) => ({ at: 10 + (i + 1) * 3, from: [i * 6, 11, 5], yaw: -i * 30 * DEG, pitch: 8 * DEG, shot: shot({ look: "mine", kind: "mine", dmg: 40, corr: 0.2, down: 1, speed: 2.2, home: 0, radius: 7, blast: 8, life: 330, hit: "stun" }) })),
     }, {
       id: "kedge.sub.b", label: "散弾錨", help: "近づく敵を吹き飛ばす", weapon: "shot", ammo: { max: 2, reload: 320, mode: "each" },
       use: { for: "ward", at: [0, 60], weight: 3 },
-      start: 12, total: 42, move: "stop", slip: 0.95, face: "snap",
+      start: 12, total: 42, move: "stop", slip: 0.95, face: "snap", camera: cam.burst(12),
       spawns: [-10, -5, 0, 5, 10].map((a) => ({ at: 12, from: [0, 11, 6], yaw: a * DEG, shot: shot({ look: "shell", dmg: 34, corr: 0.1, down: 1.3, speed: 6, home: 0.1 * DEG, radius: 1, life: 20, hit: "knock" }) })),
     }],
     spShot: {
       id: "kedge.spshot", label: "曳索", help: "攻撃を受けている相方を引き抜く。無事なら相方へ飛ぶ", weapon: "special", ammo: { max: 1, reload: 1020, mode: "all" }, cost: 600,
       use: { for: "aid", at: [0, 400], weight: 1 },
-      start: 10, total: 46, move: "stop", face: "keep", tow: true,
+      start: 10, total: 46, move: "stop", face: "keep", tow: true, camera: cam.wide(4, 38, { dolly: 1.25 }),
       glide: { from: 10, to: 40, speed: 3.6, toward: "ally", lift: 0.12 },
     },
     spMelee: {
       id: "kedge.spmelee", label: "換装", help: "曳航(連射と機雷)と投錨(長砲と散弾)を切り替える", weapon: "special",
       use: { for: "power", at: [0, 400], weight: 0.5 },
-      start: 6, total: 20, move: "stop", slip: 0.97, face: "keep", mode: { toggle: true },
+      start: 6, total: 20, move: "stop", slip: 0.97, face: "keep", mode: { toggle: true }, camera: cam.pose(14, { ease: 6, back: 18, dolly: 0.84, orbit: 16, rise: -5, fov: 0 }),
       lever: {
         side: {
           id: "kedge.spmelee.side", label: "滑り換装", help: "横へ流れながら切り替える", weapon: "special", cost: 900,
@@ -75,7 +76,7 @@ export const kedge: MachineSpec = {
     chargeShot: {
       id: "kedge.cs", label: "艀呼び", help: "2艘が付いてきて、主射のたびに一緒に撃つ", weapon: "special", ammo: { max: 1, reload: 480, mode: "all" },
       use: { for: "setup", at: [60, 220], weight: 1.8 },
-      start: 8, total: 30, move: "stop", slip: 0.97, face: "keep",
+      start: 8, total: 30, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 28),
       assist: sides((s) => ({
         unit: "barge", style: "follow", act: "kedge.cs", from: [s * 11, 15, -2], hp: 1, stay: 480, shots: 4, with: ["kedge.main.a", "kedge.main.b"], speed: 3.4,
         shot: shot({ look: "beam", dmg: 38, corr: 0.2, down: 1.2, speed: 6, home: 0.42 * DEG }),
@@ -83,15 +84,15 @@ export const kedge: MachineSpec = {
     },
     super: {
       id: "kedge.super", label: "船団", help: "覚醒中の一度きり。六艘で撃ち続ける", weapon: "shot",
-      start: 26, total: 60, move: "stop", face: "follow", armor: { from: 1, to: 26 }, noDash: true,
+      start: 26, total: 60, move: "stop", face: "follow", armor: { from: 1, to: 26 }, noDash: true, camera: cam.reveal(20, 56, { dolly: 1.22 }),
       spawns: [-3, -2, -1, 1, 2, 3].map((s) => ({ at: 26, from: [s * 9, 20 - Math.abs(s) * 2, -3], shot: shot({ look: "drone", kind: "drone", dmg: 0, speed: 0, home: 0, radius: 2.4, life: 260, every: 30, delay: 14 + (s + 3) * 5, shots: 7, hp: 1, child: shot({ look: "beam", dmg: 30, corr: 0.12, down: 0.9, speed: 6.4, home: 0.5 * DEG }) }) })),
     },
   },
   melee: {
-    n: swing("kedge.n", "銃床 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 13 }), stage({ dmg: 75, corr: 0.18, down: 1.3, start: 11, total: 44, hit: "knock", launch: [2, 0.8] })], { approach: 14, hold: 11.5, rush: 22, speed: 2.7 }),
-    f: swing("kedge.f", "錨突き", [stage({ dmg: 78, corr: 0.22, down: 1.9, start: 14, total: 44, hit: "knock", launch: [2.4, 0.5], reach: 16.5, lunge: 2.1 })], { approach: 14, hold: 11.5, rush: 26, speed: 2.9 }),
-    s: swing("kedge.s", "鎖回し", [stage({ dmg: 28, corr: 0.07, down: 0.6, start: 15, hits: 3, every: 6, active: 20, total: 50, arc: 180 * DEG, reach: 18.5, hit: "stun" })], { approach: 14, hold: 11.5, rush: 14, speed: 2.4 }),
-    b: swing("kedge.b", "跳ね上げ", [stage({ dmg: 70, corr: 0.2, down: 1.7, start: 15, total: 42, hit: "knock", launch: [0.3, 1.7] })], { approach: 14, hold: 11.5, rush: 16 }),
-    d: swing("kedge.d", "蹴り抜け", [stage({ dmg: 72, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.9, 1], lunge: 2.7 })], { approach: 14, hold: 11.5, rush: 28, speed: 3.1 }),
+    n: swing("kedge.n", "銃床 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 13, camera: cam.cut(45) }), stage({ dmg: 75, corr: 0.18, down: 1.3, start: 11, total: 44, hit: "knock", launch: [2, 0.8], camera: cam.finish(38) })], { approach: 14, hold: 11.5, rush: 22, speed: 2.7 }),
+    f: swing("kedge.f", "錨突き", [stage({ dmg: 78, corr: 0.22, down: 1.9, start: 14, total: 44, hit: "knock", launch: [2.4, 0.5], reach: 16.5, lunge: 2.1, camera: cam.finish(38, { orbit: 50, dolly: 0.84 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 2.9 }),
+    s: swing("kedge.s", "鎖回し", [stage({ dmg: 28, corr: 0.07, down: 0.6, start: 15, hits: 3, every: 6, active: 20, total: 50, arc: 180 * DEG, reach: 18.5, hit: "stun", camera: cam.finish(44, { orbit: 56, dolly: 0.84, fov: 0 }) })], { approach: 14, hold: 11.5, rush: 14, speed: 2.4 }),
+    b: swing("kedge.b", "跳ね上げ", [stage({ dmg: 70, corr: 0.2, down: 1.7, start: 15, total: 42, hit: "knock", launch: [0.3, 1.7], camera: cam.loft(36) })], { approach: 14, hold: 11.5, rush: 16 }),
+    d: swing("kedge.d", "蹴り抜け", [stage({ dmg: 72, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.9, 1], lunge: 2.7, camera: cam.finish(34, { orbit: 52, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 28, speed: 3.1 }),
   },
 };

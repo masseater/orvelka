@@ -1,4 +1,5 @@
 import { DEG } from "../../sim/math.ts";
+import * as cam from "../cameras.ts";
 import { type MachineSpec, shot, spread, stage, swing } from "../moves.ts";
 
 const fin = (life = 90) => shot({ look: "fin", kind: "fin", dmg: 64, corr: 0.18, down: 1.1, speed: 5, home: 4 * DEG, radius: 2.2, life });
@@ -44,7 +45,7 @@ export const halyard: MachineSpec = {
     sub: [{
       id: "halyard.sub", label: "双帆フィン", help: "左右から挟む2枚。主射とつなぐと足が落ちる", weapon: "shot", ammo: { max: 2, reload: 300, mode: "all" },
       use: { for: "poke", at: [30, 130], weight: 3 },
-      start: 12, total: 40, move: "stop", slip: 0.965, face: "follow",
+      start: 12, total: 40, move: "stop", slip: 0.965, face: "follow", camera: cam.wide(6, 28),
       spawns: [
         { at: 12, from: [-6, 15, 1], yaw: 62 * DEG, shot: fin() },
         { at: 14, from: [6, 15, 1], yaw: -62 * DEG, shot: fin() },
@@ -62,13 +63,13 @@ export const halyard: MachineSpec = {
     spShot: {
       id: "halyard.spshot", label: "潮汐照射", help: "細く長い照射。着地に合わせる", weapon: "shot", ammo: { max: 1, reload: 960, mode: "all" },
       use: { for: "punish", at: [60, 190], weight: 2.6 },
-      start: 26, total: 84, move: "stop", slip: 0.86, face: "follow",
+      start: 26, total: 84, move: "stop", slip: 0.86, face: "follow", camera: cam.beam(26, 74),
       spawns: [{ at: 26, from: [2.6, 13, 9], shot: shot({ look: "laser", kind: "laser", dmg: 24, corr: 0.05, down: 0.42, speed: 17, home: 0.06 * DEG, radius: 1.7, life: 44, every: 3, hit: "stagger", pierce: true }) }],
       lever: {
         side: {
           id: "halyard.spshot.side", label: "KEDGE 呼び出し", help: "横に並んで連射させる。すぐ主射を撃てば落ちられる", weapon: "special", ammo: { max: 2, reload: 420, mode: "all" },
           use: { for: "poke", at: [30, 150], weight: 2.4 },
-          start: 8, total: 32, move: "stop", slip: 0.97, face: "keep",
+          start: 8, total: 32, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 26),
           assist: [{
             unit: "kedge", style: "shoot", act: "kedge.main.a", from: [10, 2, 4], hp: 1, stay: 46,
             spawns: spread(6, (i) => ({ at: 10 + i * 5, from: [2.4, 11, 6], shot: shot({ look: "tracer", dmg: 19, corr: 0.07, down: 0.4, flinch: 0.34, speed: 6.2, home: 0.5 * DEG, radius: 0.8, life: 64 }) })),
@@ -79,7 +80,7 @@ export const halyard: MachineSpec = {
     spMelee: {
       id: "halyard.spmelee", label: "帆走跳び", help: "弧を描いて跳び、斬りおろして接地する", weapon: "melee", cost: 1100,
       use: { for: "ward", at: [14, 60], weight: 0.9 },
-      start: 24, total: 60, move: "stop", slip: 0.98, face: "snap", ground: true,
+      start: 24, total: 60, move: "stop", slip: 0.98, face: "snap", ground: true, camera: [{ from: 2, to: 24, ease: 14, orbit: 44, dolly: 1.1, rise: -14, focus: 0.3 }, ...cam.finish(48)],
       glide: { from: 2, to: 28, speed: 2.5, toward: "enemy", lift: 1.5, bend: 2 * DEG },
       blow: stage({ dmg: 85, corr: 0.2, down: 1.8, start: 24, active: 8, hit: "knock", launch: [0.5, 1], reach: 15.5, arc: 80 * DEG }),
       lever: {
@@ -94,35 +95,35 @@ export const halyard: MachineSpec = {
     chargeShot: {
       id: "halyard.cs", label: "帆柱狙撃", help: "太く速い一撃。強制ダウン", weapon: "shot",
       use: { for: "punish", at: [70, 172], weight: 1.8 },
-      start: 14, total: 52, move: "stop", slip: 0.93, face: "follow",
+      start: 14, total: 52, move: "stop", slip: 0.93, face: "follow", camera: cam.snipe(14),
       spawns: [{ at: 14, from: [2.6, 13, 10], shot: shot({ look: "lance", dmg: 128, corr: 0.4, down: 5, hit: "hard", speed: 9.2, home: 0.2 * DEG, radius: 1.5 }) }],
     },
     chargeMelee: {
       id: "halyard.cm", label: "展帆", help: "10秒間、速度とダッシュ回数が増える", weapon: "special", ammo: { max: 1, reload: 1500, mode: "all", start: 0 },
       use: { for: "power", at: [60, 400], weight: 1.6 },
-      start: 14, total: 26, move: "stop", slip: 0.95, face: "keep", mode: { set: 1, frames: 600 },
+      start: 14, total: 26, move: "stop", slip: 0.95, face: "keep", mode: { set: 1, frames: 600 }, camera: cam.pose(24),
     },
     super: {
       id: "halyard.super", label: "満帆照射", help: "覚醒中の一度きり。前方を焼き払う", weapon: "shot",
-      start: 38, total: 120, move: "stop", slip: 0.85, face: "follow", armor: { from: 1, to: 38 }, noDash: true,
+      start: 38, total: 120, move: "stop", slip: 0.85, face: "follow", armor: { from: 1, to: 38 }, noDash: true, camera: cam.reveal(28, 104, { orbit: 28, focus: 0.4 }),
       spawns: [{ at: 38, from: [0, 14, 9], shot: shot({ look: "laser", kind: "laser", dmg: 29, corr: 0.04, down: 0.3, speed: 20, home: 0.1 * DEG, radius: 4.2, life: 58, every: 3, hit: "stagger", pierce: true }) }],
     },
   },
   melee: {
     n: swing("halyard.n", "灯刃 三段", [
-      stage({ dmg: 75, corr: 0.2, down: 1.7, start: 10 }),
-      stage({ dmg: 64, corr: 0.15, down: 0.3, start: 9 }),
-      stage({ dmg: 90, corr: 0.13, down: 1, start: 12, total: 46, hit: "knock", launch: [2.1, 0.75] }),
+      stage({ dmg: 75, corr: 0.2, down: 1.7, start: 10, camera: cam.cut(42) }),
+      stage({ dmg: 64, corr: 0.15, down: 0.3, start: 9, camera: cam.cut(52) }),
+      stage({ dmg: 90, corr: 0.13, down: 1, start: 12, total: 46, hit: "knock", launch: [2.1, 0.75], camera: cam.finish(38) }),
     ]),
     f: swing("halyard.f", "突き", [
-      stage({ dmg: 38, corr: 0.1, down: 1.2, start: 12, reach: 16.5, arc: 34 * DEG, lunge: 2.2 }),
-      stage({ dmg: 75, corr: 0.18, down: 1.2, start: 7, total: 48, hit: "knock", launch: [2.6, 0.4], reach: 17.5, lunge: 2 }),
+      stage({ dmg: 38, corr: 0.1, down: 1.2, start: 12, reach: 16.5, arc: 34 * DEG, lunge: 2.2, camera: cam.cut(47, { dolly: 0.84 }) }),
+      stage({ dmg: 75, corr: 0.18, down: 1.2, start: 7, total: 48, hit: "knock", launch: [2.6, 0.4], reach: 17.5, lunge: 2, camera: cam.finish(40, { orbit: 48, dolly: 0.78, fov: -7 }) }),
     ], { rush: 28, speed: 3.1 }),
     s: swing("halyard.s", "回り込み", [
-      stage({ dmg: 69, corr: 0.18, down: 1.7, start: 12, arc: 95 * DEG }),
-      stage({ dmg: 75, corr: 0.17, down: 1, start: 10, total: 44, hit: "knock", launch: [1.1, 1.15] }),
+      stage({ dmg: 69, corr: 0.18, down: 1.7, start: 12, arc: 95 * DEG, camera: cam.cut(47) }),
+      stage({ dmg: 75, corr: 0.17, down: 1, start: 10, total: 44, hit: "knock", launch: [1.1, 1.15], camera: cam.finish(36) }),
     ], { bend: 5 * DEG, rush: 26 }),
-    b: swing("halyard.b", "斬り上げ", [stage({ dmg: 75, corr: 0.2, down: 1.7, start: 13, total: 40, hit: "knock", launch: [0.35, 1.75] })], { rush: 18 }),
-    d: swing("halyard.d", "抜き胴", [stage({ dmg: 85, corr: 0.2, down: 1.7, start: 11, total: 38, arc: 80 * DEG, lunge: 3, hit: "knock", launch: [0.6, 1.25] })], { rush: 34, speed: 3.5 }),
+    b: swing("halyard.b", "斬り上げ", [stage({ dmg: 75, corr: 0.2, down: 1.7, start: 13, total: 40, hit: "knock", launch: [0.35, 1.75], camera: cam.loft(34) })], { rush: 18 }),
+    d: swing("halyard.d", "抜き胴", [stage({ dmg: 85, corr: 0.2, down: 1.7, start: 11, total: 38, arc: 80 * DEG, lunge: 3, hit: "knock", launch: [0.6, 1.25], camera: cam.finish(32, { orbit: 50, dolly: 0.84, fov: 4 }) })], { rush: 34, speed: 3.5 }),
   },
 };
