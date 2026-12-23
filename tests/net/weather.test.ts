@@ -13,11 +13,11 @@ describe("回線の条件", () => {
   });
 
   test.each([
-    ["片道8ms", { delay: 8, sway: 2, loss: 0.001, twice: 0 }, 2, 0.02, 1],
-    ["片道20ms", { delay: 20, sway: 5, loss: 0.005, twice: 0 }, 3, 0.1, 1],
-    ["片道50ms", { delay: 50, sway: 25, loss: 0.03, twice: 0 }, 4, 6, 3],
-    ["片道60msで途切れがち", { delay: 60, sway: 40, loss: 0.1, twice: 0, burst: { every: 3000, last: 250, delay: 250 } }, 4, 12, 8],
-  ] as [string, Weather, number, number, number][])("%s の回線では、入力の遅れが決まりどおりになり、計算し直しが増えすぎない", (_, weather, delay, often, far) => {
+    ["片道8ms", { delay: 8, sway: 2, loss: 0.001, twice: 0 }, 2, 0.02, 0.05],
+    ["片道20ms", { delay: 20, sway: 5, loss: 0.005, twice: 0 }, 3, 0.1, 0.2],
+    ["片道50ms", { delay: 50, sway: 25, loss: 0.03, twice: 0 }, 4, 6, 7],
+    ["片道60msで途切れがち", { delay: 60, sway: 40, loss: 0.1, twice: 0, burst: { every: 3000, last: 250, delay: 250 } }, 4, 12, 27],
+  ] as [string, Weather, number, number, number][])("%s の回線では、入力の遅れが決まりどおりになり、計算し直しが増えすぎない", (_, weather, delay, often, much) => {
     const crew = [3, 4].flatMap((seed) => {
       const v = voyage(seed, weather, 3);
       for (const c of v.crew) c.room.options.delay = fairDelay;
@@ -25,11 +25,11 @@ describe("回線の条件", () => {
       alike(v.crew);
       return v.crew;
     });
-    const redone = crew.flatMap((c) => c.back.filter((n) => n > 0)).sort((a, b) => a - b);
+    const redone = crew.flatMap((c) => c.back.filter((n) => n > 0));
     const seconds = crew.reduce((n, c) => n + c.endings[0]!.frames / 60, 0);
     expect(new Set(crew.map((c) => c.bouts[0]!.delay))).toEqual(new Set([delay]));
     expect(redone.length / seconds).toBeLessThan(often);
-    expect(redone[Math.floor(redone.length * 0.95)] ?? 0).toBeLessThanOrEqual(far);
+    expect(redone.reduce((sum, n) => sum + n, 0) / seconds).toBeLessThan(much);
     if (delay < 4) for (const c of crew) expect(dropped(c, seatOf(c))).toBe(0);
   });
 
