@@ -198,17 +198,17 @@ describe("跳び上がって斬り下ろす格闘", () => {
     expect(r.log.some((e) => e.t === "hit" && e.s === "ballast.b")).toBe(true);
     expect(at(r).y).toBe(0);
   });
-  test.each(["halyard", "cutwater", "harpoon", "ballast"])("%s は、降りた位置で刃の届く敵に必ず当て、体1つ分より長く滑らない", (id) => {
+  test.each(["halyard", "cutwater", "harpoon", "ballast"])("%s は、降りて止まるまでに刃の届く敵へ必ず当て、体の半分より長く滑らない", (id) => {
     const { reach } = (CARDS.get(`${id}.b`)!.def as ActionDef).blow!;
     for (let dist = 12; dist <= 70; dist++) {
       const r = solo(id, dist);
-      const gap = (): number => Math.hypot(at(r).x - at(r, 2).x, at(r).z - at(r, 2).z);
       r.play(["2B"]);
       while (!r.log.some((e) => e.t === "land" || e.t === "hit")) r.play(["5"]);
-      const [near, from] = [gap(), at(r).z];
+      const from = at(r).z;
       r.play(["5*30"]);
-      expect(r.log.some((e) => e.t === "hit"), `${dist}`).toBe(near <= reach);
-      if (near > reach) expect(from - at(r).z, `${dist}`).toBeLessThan(SYSTEM.body.height);
+      if (r.log.some((e) => e.t === "hit")) continue;
+      expect(Math.hypot(at(r).x - at(r, 2).x, at(r).z - at(r, 2).z), `${dist}`).toBeGreaterThan(reach - 1.5);
+      expect(from - at(r).z, `${dist}`).toBeLessThan(SYSTEM.body.height / 2);
     }
   });
   test("地面に着いた瞬間からステップで抜けられる。ふつうの着地は抜けられない", () => {

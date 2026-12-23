@@ -17,7 +17,7 @@ export const CPU = {
     walk: { leg: 14, legMore: 24, hop: 5, hopMore: 9, keep: 0.4, keepMore: 1.6, calm: 0.7, leap: 0.35, quick: 0.12, quickMore: 0.5 },
     way: { side: 0.6, same: 0.45, chance: 0.7, near: 16, far: 24, apart: 40, other: 60, hide: 1.2, sight: 0.7 },
     wing: { least: 70, far: 1.5, near: 0.9, hot: 0.7, look: 84, bow: 1.1, helm: 0.35, nose: 0.9, leg: 16, legMore: 18, stay: 34, stayMore: 64, rise: 44, riseNear: 18, first: 14, again: 34, due: 20, off: 12 },
-    settle: { drop: 0.4, dropMore: 0.7, shot: 2.4, step: 0.7, leap: 1, dive: 1.4, diveFar: 1.3, rest: 0.6, skim: 100 },
+    settle: { drop: 0.4, dropMore: 0.7, shot: 2.4, step: 0.7, leap: 1, dive: 3, diveFar: 3, rest: 0.6, skim: 100 },
     hurt: { lie: 20, lieMore: 70, weak: 0.55, breakWeak: 0.9, break: 0.35, ukemi: 0.35 },
     burst: { low: 0.42, full: 0.006, half: 0.03, dear: 2500 },
   },

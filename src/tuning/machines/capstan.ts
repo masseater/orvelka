@@ -24,7 +24,7 @@ export const capstan: MachineSpec = {
     assist: "呼ばない。巻く時間を相方に頼る",
     style: { melee: 0.2, high: 0.32, hop: 0.46, fly: 0.36 },
   },
-  hp: 730, dashes: 8, lock: 186, walk: 0.45, rise: 1.08, dash: 3.5, cruise: 1.95, turn: 4.6 * DEG, crawler: false,
+  hp: 750, dashes: 8, lock: 186, walk: 0.45, rise: 1.08, dash: 3.5, cruise: 1.95, turn: 4.6 * DEG, crawler: false,
   inertia: { hold: 0.99, push: 0.01, brake: 0.962, bend: 0.6 * DEG, low: 0.65 },
   modes: [...["緩み", "一巻き", "二巻き", "三巻き"].map((name) => ({ name, speed: 0.98, dashes: 8 })), { name: "逆巻き", speed: 1.1, dashes: 9 }],
   morph: {

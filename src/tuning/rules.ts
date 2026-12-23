@@ -79,7 +79,7 @@ export const SYSTEM = {
     enter: { gravity: 0.05, terminal: -2.4 },
   },
   morph: { fold: 8, least: 10, still: 4, fade: 26, grip: 0.16, veer: { frames: 16, turn: 9 * DEG } },
-  dive: { limit: 78, bend: 1.6 * DEG, over: 4, struck: 0.45 },
+  dive: { limit: 78, bend: 1.6 * DEG, over: 4, struck: 0.45, live: 0.5 },
   drag: {
     dashEnd: 0.965, slide: 0.945, stepEnd: 0.9, land: 0.8, guard: 0.9, guardHit: 0.88, recoil: 0.88, stagger: 0.88, stun: 0.94, knock: 0.978, ukemi: 0.96, down: 0.88,
   },

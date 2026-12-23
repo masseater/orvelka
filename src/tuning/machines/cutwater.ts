@@ -20,7 +20,7 @@ export const cutwater: MachineSpec = {
     assist: "HARPOON に槍で突かせる。痺れて止まった相手へ自分が入る",
     style: { melee: 0.95, high: 0.2, hop: 0.55 },
   },
-  hp: 690, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
+  hp: 710, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
   inertia: { hold: 0.994, push: 0.012, brake: 0.965, bend: 0.8 * DEG, low: 0.65 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 80, melee: 100 },

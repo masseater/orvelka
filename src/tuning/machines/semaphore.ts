@@ -30,7 +30,7 @@ export const semaphore: MachineSpec = {
     exception: "射撃派生は銃を押し当てず、目の前へ砲撃を落とさせる。攻め手を号令でそろえるため",
     style: { melee: 0.34, high: 0.36, hop: 0.55 },
   },
-  hp: 500, dashes: 7, lock: 166, walk: 0.5, rise: 1.1, dash: 3.36, cruise: 1.92, turn: 5.8 * DEG, crawler: false,
+  hp: 480, dashes: 7, lock: 166, walk: 0.5, rise: 1.1, dash: 3.36, cruise: 1.92, turn: 5.8 * DEG, crawler: false,
   inertia: { hold: 0.993, push: 0.013, brake: 0.965, bend: 1 * DEG, low: 0.65 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 100, melee: 110 },

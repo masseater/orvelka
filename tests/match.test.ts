@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
 import { playMatch } from "../src/ai/league.ts";
 import { NEUTRAL } from "../src/sim/input.ts";
-import { type SimEvent, createWorld } from "../src/sim/state.ts";
+import { type SimEvent, aimedAt, bySlot, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
-import { machineIndex } from "../src/tuning.ts";
+import { type BurstId, machineIndex } from "../src/tuning.ts";
 import { setupOf } from "./drive.ts";
 
 describe("CPU", () => {
@@ -36,6 +36,23 @@ describe("CPU", () => {
     expect(count("shoot", 0, "ballast.main") / count("charge", 0, "ballast.main")).toBeGreaterThan(3);
     expect(count("skip", 1)).toBeGreaterThan(6);
     expect(count("charge", 3, "capstan.main.three")).toBeGreaterThan(2);
+  });
+  test("ブーストが減ると、離れていても、ぴょん格で早く地面へ降りる", { timeout: 60000 }, () => {
+    const crew = ["halyard", "cutwater", "harpoon", "ballast"];
+    const used = [0, 0, 0, 0];
+    let away = 0;
+    for (const s of [0, 1, 2, 3, 4, 5]) {
+      playMatch({ stage: s % 3, seed: 61 + s, slots: crew.map((id) => ({ machine: machineIndex(id), burst: (s % 4) as BurstId })) }, 4, (w) => {
+        for (const e of w.events) {
+          if (e.t !== "charge" || e.s !== `${crew[e.a]}.b`) continue;
+          used[e.a]!++;
+          const [f, t] = [bySlot(w, e.a)!, bySlot(w, aimedAt(bySlot(w, e.a)!))!];
+          if (Math.hypot(f.x - t.x, f.z - t.z) > 60) away++;
+        }
+      });
+    }
+    crew.forEach((id, slot) => expect(used[slot], id).toBeGreaterThan(0));
+    expect(away).toBeGreaterThan(2);
   });
   test("強いほど勝つ", { timeout: 60000 }, () => {
     let won = 0;

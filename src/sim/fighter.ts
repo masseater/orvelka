@@ -702,7 +702,8 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   }
   const blow = a.blow;
   const most = blow?.hits ?? 1;
-  if (blow && f.mHits < most && ((diving && f.grounded) || (f.af >= blow.start && f.af < blow.start + blow.active && (!blow.hits || (f.af - blow.start) % (blow.every ?? 99) === 0)))) {
+  const slam = d !== undefined && f.grounded === 1 && (diving || (was > d.from + 1 && len2(f.vx, f.vz) > DIVE.live));
+  if (blow && f.mHits < most && (slam || (f.af >= blow.start && f.af < blow.start + blow.active && (!blow.hits || (f.af - blow.start) % (blow.every ?? 99) === 0)))) {
     if (f.af === blow.start || blow.hits) emit(w, "swing", f, 3, a.id);
     if (swingHit(w, f, f, tail(f, blow), hits, true, a.id)) f.mHits++;
   }
