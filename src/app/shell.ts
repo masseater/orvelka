@@ -318,7 +318,7 @@ export class Shell implements App {
     this.party?.close();
     this.party = new Party({
       code, founder, opens, name, delay, rev: ROOM_REV, hands: handsOf(this, hands),
-      reach: (at, first) => Mesh.reach(at, first), now: () => performance.now(), random: Math.random,
+      reach: (at, first) => Mesh.reach(at, first), now: () => performance.now(), date: () => Date.now(), random: Math.random,
     });
     this.mark(code);
     this.menu.open(room(this));

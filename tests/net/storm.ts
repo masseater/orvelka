@@ -62,8 +62,10 @@ export function storm(seed: number, long = false, watch?: (s: Storm) => void): S
         note(`${x.id} へ ${Math.round(last)}ms 届かない`);
         for (const c of crew) if (c !== x) sea.block(c.id, x.id, sea.now + last);
       } else if (kind === 4) {
-        note(`${x.id} の画面が ${Math.round(last)}ms 止まる`);
-        x.frozen = sea.now + last;
+        const asleep = Math.floor(last) % 2;
+        note(`${x.id} の${asleep ? " PC が" : "画面が"} ${Math.round(last)}ms ${asleep ? "眠る" : "止まる"}`);
+        if (asleep) x.doze(last);
+        else x.frozen = sea.now + last;
       } else if (kind === 5 && keeper(x)) {
         note(`${x.id} が読み直す（${Math.round(last)}ms）`);
         sea.vanish(x.id);
@@ -83,7 +85,9 @@ export function storm(seed: number, long = false, watch?: (s: Storm) => void): S
         note(`${x.id} と ${y.id}、ほかの2つに ${Math.round(last)}ms 分かれる`);
         for (const a of [x, y]) for (const b of crew) if (b !== x && b !== y) sea.cut(a.id, b.id, sea.now + last);
       } else if (kind > 7 && keeper(x)) {
-        note(`${x.id} の回線が ${Math.round(last)}ms 落ちる`);
+        const asleep = Math.floor(last) % 2;
+        note(`${x.id} の${asleep ? " PC が" : "回線が"} ${Math.round(last)}ms ${asleep ? "眠る" : "落ちる"}`);
+        if (asleep) x.doze(last);
         const all = (run: (id: string) => void) => (): void => {
           for (const c of crew) if (c !== x && !dead.has(c) && !dead.has(x)) run(c.id);
         };

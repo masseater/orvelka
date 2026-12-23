@@ -2,6 +2,7 @@ import type { Reader, Writer } from "./bytes.ts";
 
 const SPAN = 500;
 const KEEP = 10;
+const LEAP = 50;
 
 interface Sample {
   at: number;
@@ -30,6 +31,8 @@ export class Link {
     const trip = now - echo - held;
     if (!echo || !(trip >= 0 && trip < 20000)) return;
     const skew = sent + trip / 2 - now;
+    const best = this.best();
+    if (best && Math.abs(skew - best.skew) > (trip + best.trip) / 2 + LEAP) this.samples = [];
     const last = this.samples.at(-1);
     if (!last || now - last.at > SPAN) {
       this.samples.push({ at: now, trip, skew, worst: trip });

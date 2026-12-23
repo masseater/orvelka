@@ -86,7 +86,7 @@ function crew(weather: Partial<Weather> = {}): Crew {
   return {
     sea,
     board: (id, { name = id, hands = 1, opens = Number.POSITIVE_INFINITY, rev = 1 } = {}) => new Party({
-      code: "ABCDEF", founder: !opens, opens, name, hands: [slot(0), slot(1)].slice(0, hands), delay: 0, rev, now: () => sea.now + 1e6, random: () => sea.random(),
+      code: "ABCDEF", founder: !opens, opens, name, hands: [slot(0), slot(1)].slice(0, hands), delay: 0, rev, now: () => sea.now + 1e6, date: () => sea.now, random: () => sea.random(),
       reach: () => Promise.resolve({ ...sea.port(id), relays: { open: 3, all: 5 }, sighted: false, unmet: 0, blame: null, tend: () => undefined }),
     }),
     sail: (ms, ...ships) => {
@@ -298,7 +298,7 @@ describe("部屋にいる人", () => {
     const sea = new Sea(3, CALM);
     const relays = { open: 0, all: 5 };
     const span = { ...sea.port("a"), relays, sighted: false, unmet: 0, blame: null as "own" | "far" | null, tend: () => undefined };
-    const a = new Party({ code: "ABCDEF", founder: false, opens: Number.POSITIVE_INFINITY, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, now: () => sea.now + 1e6, random: () => 0.5, reach: () => Promise.resolve(span) });
+    const a = new Party({ code: "ABCDEF", founder: false, opens: Number.POSITIVE_INFINITY, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, now: () => sea.now + 1e6, date: () => sea.now, random: () => 0.5, reach: () => Promise.resolve(span) });
     expect(a.stage).toBe("reaching");
     await Promise.resolve();
     expect(a.stage).toBe("seeking");
@@ -336,7 +336,7 @@ describe("部屋にいる人", () => {
   });
 
   it("通信の部品を読み込めないと、部屋に入れないことが分かる", async () => {
-    const a = new Party({ code: "ABCDEF", founder: true, opens: 0, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, now: () => 0, random: () => 0.5, reach: () => Promise.reject(new Error("offline")) });
+    const a = new Party({ code: "ABCDEF", founder: true, opens: 0, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, now: () => 0, date: () => 0, random: () => 0.5, reach: () => Promise.reject(new Error("offline")) });
     await Promise.resolve();
     await Promise.resolve();
     expect(a.stage).toBe("failed");

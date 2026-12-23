@@ -265,7 +265,8 @@ export class Bout {
   private mend(): void {
     this.mended++;
     this.trusted = this.timeline.base;
-    this.timeline.redo();
+    if (this.hops) this.part(0, false);
+    else this.timeline.redo();
   }
 
   private followClock(target: number, hops: number, from: number, now: number): void {

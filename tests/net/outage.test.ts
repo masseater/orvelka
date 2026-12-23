@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { NEUTRAL } from "../../src/sim/input.ts";
 import { Sailor } from "./sailor.ts";
 import { type Voyage, alike, autos, dropped, fibre, finish, seatOf, voyage, wifi } from "./voyage.ts";
 
@@ -83,6 +84,51 @@ test.each(sides)("1対1で%s の画面が何度か固まっても、相手の入
   alike(v.crew);
   expect(dropped(awake, seatOf(awake))).toBe(0);
   expect(missed).toBe(0);
+});
+
+test.each(sides)("4人の途中で%s の PC が10秒眠り、ブラウザの時計も止まっても、ほかの3人の試合は戻らず、本人はすぐ追いつく", (_, i) => {
+  const v = voyage(191 + i, wifi, 4);
+  const still = v.crew[i]!;
+  const awake = v.crew.filter((c) => c !== still);
+  let [most, back] = [0, 0];
+  const { room } = awake[0]!;
+  const tick = room.tick.bind(room);
+  room.tick = () => {
+    tick();
+    const final = room.bout?.final ?? 0;
+    if (final < most) back++;
+    most = final;
+  };
+  v.underway(9000, () => still.doze(10000));
+  const phase = (c: Sailor): number => c.room.bout!.phase(c.clock());
+  v.underway(19500, () => expect(Math.abs(phase(still) - phase(awake[0]!))).toBeLessThan(4));
+  finish(v);
+  alike(v.crew);
+  expect(back).toBe(0);
+  for (const c of awake) expect(dropped(c, seatOf(c))).toBe(0);
+});
+
+test.each(sides)("試合の途中で%s の PC の日時が直されても、何も変わらない", (_, i) => {
+  const v = voyage(197 + i, wifi, 4);
+  v.underway(9000, () => (v.crew[i]!.leap = 3600000));
+  v.underway(15000, () => (v.crew[i]!.leap = 0));
+  finish(v);
+  alike(v.crew);
+  for (const c of v.crew) expect([c.room.host, dropped(c, seatOf(c))]).toEqual([1, 0]);
+});
+
+test.each(sides)("1対1の途中で%s の PC が2分眠り、ブラウザの時計も止まっていても、相手が1人で続けた分は巻き戻らない", (_, i) => {
+  const v = voyage(181 + i, wifi, 2, { sight: true });
+  const [still, awake] = [v.crew[i]!, v.crew[1 - i]!];
+  v.underway(9000, () => still.doze(120000));
+  v.underway(14000, () => v.sea.sever(still.id, awake.id));
+  v.underway(129900, () => expect([awake.endings.length, awake.room.table!.bout]).toEqual([1, null]));
+  v.underway(139000, () => v.sea.connect(still.id, awake.id));
+  v.sea.sail(160000);
+  expect(awake.endings.length).toBe(1);
+  expect(still.endings.at(-1)?.hash).toBe(awake.endings[0]!.hash);
+  expect([still, awake].map((c) => c.room.table!.members.length)).toEqual([2, 2]);
+  expect(still.room.host).toBe(awake.room.no);
 });
 
 test.each(sides)("%s だけが切り上げを選んだ試合は、もう片方の回線が3秒途切れても終わらない", (_, i) => {
@@ -183,6 +229,41 @@ test.each(sides)("%s の計算が途中で狂っても、試合の間に直り�
   });
   finish(v);
   alike(v.crew, 1);
+});
+
+test("受け取った記録が途中から違っていても、まとめ役の記録を取り直して、全員が同じ結果になる", () => {
+  const v = voyage(97, wifi, 2);
+  v.underway(9000, () => {
+    const b = v.crew[1]!.room.bout!;
+    const read = b.read.bind(b);
+    b.read = (...packet) => {
+      const { final } = b;
+      read(...packet);
+      if (b.mended) return;
+      for (let f = final; f < b.final; f++) b.tape[seatOf(v.crew[0]!)]!.put(f, NEUTRAL + 1);
+    };
+  });
+  finish(v);
+  alike(v.crew, 1);
+});
+
+test("名簿から外れた見学者が決着のあとに戻っても、まとめ役を名乗らず、記録の残りを受け取って同じ結果を見る", () => {
+  const v = voyage(98, wifi, 5);
+  v.sea.sail(5000);
+  const late = v.crew.find((c) => c.room.no === 5)!;
+  const four = v.crew.filter((c) => c !== late);
+  v.underway(9000, () => four.forEach((o) => v.sea.block(late.id, o.id, 1e9)));
+  v.underway(20000, () => {
+    expect(late.room.me).toBeUndefined();
+    for (const o of four) v.sea.sever(o.id, late.id);
+  });
+  finish(v, four);
+  const { reigns } = four[0]!.room;
+  v.sea.isolate(late.id, v.sea.now);
+  for (const o of four) v.sea.connect(o.id, late.id);
+  v.sea.sail(v.sea.now + 12000);
+  alike(v.crew);
+  expect(late.room.reigns).toBe(reigns);
 });
 
 test("途中から来た人は観戦し、同じ結果を見る", () => {

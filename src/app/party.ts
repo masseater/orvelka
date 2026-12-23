@@ -25,6 +25,7 @@ export interface Crossing {
   rev: number;
   reach: (code: string, founder: boolean) => Promise<Span>;
   now: () => number;
+  date: () => number;
   random: () => number;
 }
 
@@ -84,10 +85,10 @@ export class Party {
 
   private moor(span: Span): void {
     if (this.closed) return span.close();
-    const { rev, name, opens, delay, now, random } = this.crossing;
+    const { rev, name, opens, delay, now, date, random } = this.crossing;
     this.span = span;
     this.since = now();
-    this.room = new Room(span, { rev, name, hands: this.hands, opens, lead, delay: (room) => delay || fairDelay(room), now, random });
+    this.room = new Room(span, { rev, name, hands: this.hands, opens, lead, delay: (room) => delay || fairDelay(room), now, date, random });
   }
 
   get stage(): Stage {

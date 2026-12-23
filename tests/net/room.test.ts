@@ -218,7 +218,7 @@ describe("部屋の進行", () => {
 
   test("版の違う相手と、9人目は断り、理由が伝わる", () => {
     const sea = new Sea(5, fibre);
-    const board = (id: string, rev: number): Room => new Room(sea.port(id), { rev, name: id, hands: [slot(0)], opens: id === "h" ? 0 : Number.POSITIVE_INFINITY, lead: () => 1000, delay: () => 2, now: () => sea.now + 1e6, random: () => sea.random() });
+    const board = (id: string, rev: number): Room => new Room(sea.port(id), { rev, name: id, hands: [slot(0)], opens: id === "h" ? 0 : Number.POSITIVE_INFINITY, lead: () => 1000, delay: () => 2, now: () => sea.now + 1e6, date: () => sea.now, random: () => sea.random() });
     const rooms = ["h", "old", "b", "c", "d", "e", "f", "g", "i", "j"].map((id) => board(id, id === "old" ? 1 : 2));
     const step = (): void => {
       for (const r of rooms) r.tick();

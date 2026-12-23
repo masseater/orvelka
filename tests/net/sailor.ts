@@ -52,6 +52,8 @@ export class Sailor {
   steps = 0;
   frames = 0;
   frozen = 0;
+  lapse = 0;
+  leap = 0;
   away = false;
   dead = false;
   passes = 0;
@@ -77,19 +79,24 @@ export class Sailor {
   }
 
   clock(): number {
-    return this.sea.now * (this.habit.drift ?? 1) + (this.habit.skew ?? 0) + 1e6;
+    return this.sea.now * (this.habit.drift ?? 1) + (this.habit.skew ?? 0) + 1e6 - this.lapse;
+  }
+
+  doze(last: number): void {
+    this.frozen = this.sea.now + last;
+    this.lapse += last;
   }
 
   private board(opens: number): Room {
     return new Room(this.wire(), {
-      rev: 1, name: this.id, hands: Array.from({ length: this.habit.hands ?? 1 }, (_, i) => ({ machine: ((this.habit.machine ?? this.id.charCodeAt(0) * 5) + i * 3) % MACHINES.length, burst: ((this.id.charCodeAt(0) + i) % 4) as BurstId })), opens, lead: () => 1500, delay: () => this.habit.delay ?? 2, now: () => this.clock(), random: () => this.sea.random(),
+      rev: 1, name: this.id, hands: Array.from({ length: this.habit.hands ?? 1 }, (_, i) => ({ machine: ((this.habit.machine ?? this.id.charCodeAt(0) * 5) + i * 3) % MACHINES.length, burst: ((this.id.charCodeAt(0) + i) % 4) as BurstId })), opens, lead: () => 1500, delay: () => this.habit.delay ?? 2, now: () => this.clock(), date: () => 1.8e12 + this.sea.now + this.leap, random: () => this.sea.random(),
     });
   }
 
   private wire(): Wire {
     const port = this.sea.port(this.id);
     const hold = <A extends unknown[]>(run: (...a: A) => void) => (...a: A): void => {
-      if (this.sea.now < this.frozen) this.held.push(() => run(...a));
+      if (this.sea.now < this.frozen || this.held.length) this.held.push(() => run(...a));
       else run(...a);
     };
     return { ...port, listen: ({ join, leave, fast, sure }) => port.listen({ join: hold(join), leave: hold(leave), fast: hold(fast), sure: hold(sure) }) };
@@ -123,11 +130,16 @@ export class Sailor {
   private loop(): void {
     if (this.dead) return;
     if (this.sea.now >= this.frozen) {
+      if (Math.floor(this.frozen) % 2) this.catchUp();
       this.frame();
-      for (const run of this.held.splice(0)) run();
+      this.catchUp();
     }
     const wobble = (this.sea.random() - 0.5) * (this.habit.jitter ?? 3);
     this.sea.at(this.sea.now + 1000 / 60 + wobble, () => this.loop());
+  }
+
+  private catchUp(): void {
+    for (const run of this.held.splice(0)) run();
   }
 
   private frame(): void {
