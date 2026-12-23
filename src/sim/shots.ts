@@ -4,6 +4,8 @@ import { applyHit, endAction, hurtAssist, hurtShot, setState, type Hit, type Pos
 import { groundAt, segmentHit } from "./stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, nextId, serial, spec } from "./state.ts";
 
+const { drone: DRONE, mine: MINE, boomerang: BOOMERANG } = SYSTEM.shot;
+
 export const reachOf = (s: Shot): number => s.spec.radius + (s.spec.grow ?? 0) * s.age;
 
 const inFog = (s: Shot, x: number, y: number, z: number): boolean => len2(x - s.x, z - s.z) < s.spec.radius && Math.abs(y - s.y) < SYSTEM.fog.tall;
@@ -21,7 +23,7 @@ export function lockState(w: World, f: Fighter): { target: Fighter | undefined; 
   const dz = t.z - f.z;
   const flat = len2(dx, dz);
   const limit = spec(f).lock + (burstOf(f)?.lockBonus ?? 0);
-  const steep = Math.abs(dy) > flat * 1.6 && len3(dx, dy, dz) > 14;
+  const steep = Math.abs(dy) > flat * SYSTEM.lock.steep && len3(dx, dy, dz) > SYSTEM.lock.near;
   return { target: t, dist: len3(dx, dy, dz), red: alive(t) && len3(dx, dy, dz) <= limit && !steep && !veiled(w, t, f.x, f.y, f.z) };
 }
 
@@ -133,7 +135,7 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, n
   };
   if (s.kind === "lob") {
     const T = SYSTEM.shot.loft;
-    const g = 0.09;
+    const g = SYSTEM.shot.gravity;
     const lead = track ? T * SYSTEM.shot.guess : 0;
     const gx = aim ? t.x + t.vx * lead : at[0] + sin(yaw) * 120;
     const gz = aim ? t.z + t.vz * lead : at[2] + cos(yaw) * 120;
@@ -225,7 +227,7 @@ function entry(ax: number, ay: number, az: number, bx: number, by: number, bz: n
   return t <= 1 ? t : -1;
 }
 
-const BODY = 2.7;
+const BODY = SYSTEM.body.hurt;
 
 function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, scale = 1): Hit {
   const a = bySlot(w, s.owner)!;
@@ -252,7 +254,7 @@ function wallHit(o: Shot, ax: number, ay: number, az: number, bx: number, by: nu
   const z = az + (bz - az) * t - o.z;
   const side = x * cs - z * sn;
   const y = ay + (by - ay) * t - o.y;
-  return Math.abs(side) <= o.spec.radius && y >= -1 && y <= 21 ? t : -1;
+  return Math.abs(side) <= o.spec.radius && y >= -1 && y <= SYSTEM.shot.wall ? t : -1;
 }
 
 interface Block {
@@ -333,7 +335,7 @@ function stepLaser(w: World, s: Shot, hits: Hit[]): void {
     s.vz = cos(a) * flat;
   }
   o.yaw = atan2(s.vx, s.vz);
-  s.length = Math.min(430, s.length + s.spec.speed);
+  s.length = Math.min(SYSTEM.shot.laser, s.length + s.spec.speed);
   const tick = s.age % (s.spec.every ?? 3) === 0;
   let ex = s.x + s.vx * s.length;
   let ey = s.y + s.vy * s.length;
@@ -370,21 +372,21 @@ function stepDrone(w: World, s: Shot): void {
   const own = d.around === "owner";
   const near = d.seek && s.age <= (d.park ?? d.life) ? (own ? o : bySlot(w, s.target)) : undefined;
   if (near && alive(near)) {
-    const a = near.yaw + ((serial(s.id) * 5) % 8) * 0.785398 + s.age * 0.008;
+    const a = near.yaw + ((serial(s.id) * 5) % 8) * 0.785398 + s.age * DRONE.spin;
     const gx = near.x + sin(a) * d.seek! - s.x;
-    const gy = near.y + 14 + ((serial(s.id) * 3) % 5) * 2.6 - s.y;
+    const gy = near.y + DRONE.height + ((serial(s.id) * 3) % 5) * DRONE.layer - s.y;
     const gz = near.z + cos(a) * d.seek! - s.z;
     const far = Math.max(0.01, len3(gx, gy, gz));
-    const v = Math.min(d.speed, far * 0.12);
+    const v = Math.min(d.speed, far * DRONE.rate);
     const k = own ? 1 : 0;
-    s.vx += ((gx / far) * v + o.vx * k - s.vx) * 0.16;
-    s.vy += ((gy / far) * v + o.vy * k - s.vy) * 0.16;
-    s.vz += ((gz / far) * v + o.vz * k - s.vz) * 0.16;
+    s.vx += ((gx / far) * v + o.vx * k - s.vx) * DRONE.grip;
+    s.vy += ((gy / far) * v + o.vy * k - s.vy) * DRONE.grip;
+    s.vz += ((gz / far) * v + o.vz * k - s.vz) * DRONE.grip;
     if (!own) s.length = atan2(near.x - s.x, near.z - s.z);
   } else {
-    s.vx *= 0.86;
-    s.vy *= 0.86;
-    s.vz *= 0.86;
+    s.vx *= DRONE.drag;
+    s.vy *= DRONE.drag;
+    s.vz *= DRONE.drag;
   }
   s.x += s.vx;
   s.y += s.vy;
@@ -402,7 +404,7 @@ function stepDrone(w: World, s: Shot): void {
 
 function crawl(w: World, s: Shot, speed: number): void {
   let best: Fighter | null = null;
-  let far = 78;
+  let far = MINE.sight;
   for (const v of w.fighters) {
     if (v.team === s.team || !alive(v)) continue;
     const d = len2(v.x - s.x, v.z - s.z);
@@ -453,9 +455,9 @@ export function stepShots(w: World): Hit[] {
     }
     const t = bySlot(w, s.target);
     if (d.kind === "mine") {
-      s.vx *= 0.93; s.vy *= 0.9; s.vz *= 0.93;
-      if (d.crawl && s.age > 30) crawl(w, s, d.crawl);
-      if (s.age > 24) {
+      s.vx *= MINE.drag; s.vy *= MINE.sink; s.vz *= MINE.drag;
+      if (d.crawl && s.age > MINE.wake) crawl(w, s, d.crawl);
+      if (s.age > MINE.arm) {
         for (const v of w.fighters) {
           if (v.team === s.team || !alive(v) || v.yellow || v.inv > 0) continue;
           const cy = clamp(s.y, v.y + 1, v.y + SYSTEM.body.height);
@@ -470,17 +472,16 @@ export function stepShots(w: World): Hit[] {
         }
       }
     } else if (d.kind === "lob") {
-      s.vy -= 0.09;
+      s.vy -= SYSTEM.shot.gravity;
     } else if (d.kind === "boomerang") {
       const o = bySlot(w, s.owner)!;
-      const turnAt = 34;
-      if (s.age === turnAt) {
+      if (s.age === BOOMERANG.turn) {
         s.hitMask = 0;
         s.vx = -s.vx; s.vy = -s.vy; s.vz = -s.vz;
       }
-      if (s.age >= turnAt) {
-        steer(s, o.x, o.y + 12, o.z, 0.2);
-        if (len3(o.x - s.x, o.y + 12 - s.y, o.z - s.z) < 7) {
+      if (s.age >= BOOMERANG.turn) {
+        steer(s, o.x, o.y + 12, o.z, BOOMERANG.steer);
+        if (len3(o.x - s.x, o.y + 12 - s.y, o.z - s.z) < BOOMERANG.catch) {
           s.dead = 1;
           continue;
         }
@@ -488,8 +489,8 @@ export function stepShots(w: World): Hit[] {
     } else if (s.track && t && veiled(w, t, s.x, s.y, s.z)) s.track = 0;
     else if (s.track && t) {
       const facing = steer(s, t.x, t.y + SYSTEM.body.center, t.z, d.kind === "fin" ? arcRate(s, t.x, t.y + SYSTEM.body.center, t.z) : d.home);
-      if (d.look !== "missile" && facing < 0.12 && s.age > 30) s.track = 0;
-      if (d.look === "missile" && facing < -0.35 && s.age > 45) s.track = 0;
+      const lose = d.look === "missile" ? SYSTEM.shot.missile : SYSTEM.shot.lose;
+      if (facing < lose.facing && s.age > lose.after) s.track = 0;
     }
     s.px = s.x; s.py = s.y; s.pz = s.z;
     s.x += s.vx; s.y += s.vy; s.z += s.vz;
@@ -525,7 +526,7 @@ export function stepShots(w: World): Hit[] {
     }
     if (stopAt >= 0) {
       if (d.kind === "boomerang") {
-        if (s.age < 34) s.age = 33;
+        if (s.age < BOOMERANG.turn) s.age = BOOMERANG.turn - 1;
         continue;
       }
       s.x = s.px + s.vx * stopAt; s.y = s.py + s.vy * stopAt; s.z = s.pz + s.vz * stopAt;
@@ -548,14 +549,14 @@ export function resolveHits(w: World, hits: Hit[]): void {
       h.attacker.sd = SYSTEM.react.guardRecoil;
       h.attacker.act = null;
       h.attacker.mk = "";
-      h.attacker.vx = -h.dirX * 0.7;
-      h.attacker.vz = -h.dirZ * 0.7;
+      h.attacker.vx = -h.dirX * SYSTEM.react.guardRebound;
+      h.attacker.vz = -h.dirZ * SYSTEM.react.guardRebound;
     }
     const back = spec(h.victim).counterBack;
     if (r === "counter" && back) {
       const v = h.victim;
       endAction(h.attacker);
-      setState(h.attacker, ST.stagger, 52);
+      setState(h.attacker, ST.stagger, SYSTEM.react.counter);
       h.attacker.vx = 0;
       h.attacker.vy = 0;
       h.attacker.vz = 0;
@@ -565,8 +566,8 @@ export function resolveHits(w: World, hits: Hit[]): void {
       v.actTrack = 1;
       v.target = h.attacker.slot;
       v.yaw = atan2(h.attacker.x - v.x, h.attacker.z - v.z);
-      v.inv = Math.max(v.inv, 10);
-      v.stop = 8;
+      v.inv = Math.max(v.inv, SYSTEM.react.counterInvincible);
+      v.stop = SYSTEM.react.counterStop;
     }
     if (r === "hit" && h.shot > h.attacker.actSent && h.attacker.act?.id === h.source && !h.attacker.act.blow) h.attacker.mHits++;
     if (r === "hit" && h.melee && !h.remote) h.attacker.stop = Math.max(h.attacker.stop, h.heavy ? SYSTEM.react.heavyHitstop : SYSTEM.react.hitstop);

@@ -1,6 +1,8 @@
 import { SYSTEM, type HitKind, type MeleeStage } from "../tuning.ts";
-import { DEG, atan2, clamp, cos, len2, sin, wrap } from "./math.ts";
+import { atan2, clamp, cos, len2, sin, wrap } from "./math.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, burstOf, bySlot, emit, isReacting, spec } from "./state.ts";
+
+const R = SYSTEM.react;
 
 export interface Pose {
   x: number;
@@ -35,14 +37,7 @@ export interface Hit {
   z: number;
 }
 
-const GUTS_ATTACK: [number, number][] = [[0.1, 1.15], [0.2, 1.11], [0.3, 1.08], [0.5, 1.04]];
-const GUTS_GUARD: Record<number, [number, number][]> = {
-  3000: [[0.05, 0.9], [0.2, 0.93], [0.4, 0.96]],
-  2500: [[0.05, 0.9], [0.2, 0.92], [0.4, 0.95]],
-  2000: [[0.1, 0.86], [0.25, 0.9], [0.45, 0.94]],
-  1500: [[0.1, 0.8], [0.3, 0.85], [0.5, 0.9]],
-};
-const tier = (table: [number, number][], ratio: number): number => {
+const tier = (table: readonly (readonly [number, number])[], ratio: number): number => {
   for (const [limit, rate] of table) if (ratio <= limit) return rate;
   return 1;
 };
@@ -50,6 +45,11 @@ const tier = (table: [number, number][], ratio: number): number => {
 export function facingError(f: Fighter, x: number, z: number): number {
   return Math.abs(wrap(atan2(x - f.x, z - f.z) - f.yaw));
 }
+
+const during = (f: Fighter, span: { from: number; to: number } | undefined): boolean => span !== undefined && f.af >= span.from && f.af <= span.to;
+export const shielded = (f: Fighter, angle: number): boolean => f.st === ST.guard && f.sf < f.sd - R.guardEnd && angle <= R.guardArc;
+export const walled = (f: Fighter, angle: number): boolean => during(f, f.act?.barrier) && (f.act!.barrier!.around === true || angle < R.barrierArc);
+export const braced = (f: Fighter): boolean => during(f, f.act?.counter);
 
 export function gainEx(f: Fighter, amount: number): void {
   if (f.burstLeft > 0) return;
@@ -79,14 +79,14 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const v = h.victim;
   if (v.inv > 0 || v.yellow || v.st === ST.dead || v.st === ST.enter) return "miss";
   const angle = h.above ? Math.PI : facingError(v, h.fromX, h.fromZ);
-  if ((v.st === ST.guard && v.sf < v.sd - SYSTEM.react.guardEnd) && angle <= 60 * DEG) {
+  if (shielded(v, angle)) {
     const strong = h.melee && !h.remote && burstOf(h.attacker)?.key === "F";
-    setState(v, ST.guardHit, strong ? 60 : SYSTEM.react.guardLock);
+    setState(v, ST.guardHit, strong ? R.guardBreak : R.guardLock);
     v.yaw = atan2(h.fromX - v.x, h.fromZ - v.z);
-    v.vx = h.dirX * 0.6;
-    v.vz = h.dirZ * 0.6;
+    v.vx = h.dirX * R.guardPush;
+    v.vz = h.dirZ * R.guardPush;
     v.vy = 0;
-    v.guardCool = SYSTEM.react.guardCooldown;
+    v.guardCool = R.guardCooldown;
     if (!v.guardGain) {
       v.guardGain = 1;
       gainEx(v, SYSTEM.ex.guard);
@@ -96,11 +96,11 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     emit(w, "guard", v, strong ? 1 : 0, "", h.attacker.slot, h);
     return "guard";
   }
-  if (v.act?.barrier && !h.melee && v.af >= v.act.barrier.from && v.af <= v.act.barrier.to && (v.act.barrier.around || angle < 75 * DEG)) {
+  if (!h.melee && walled(v, angle)) {
     emit(w, "deflect", v, 0, "", h.attacker.slot, h);
     return "deflect";
   }
-  if (v.act?.counter && h.melee && v.af >= v.act.counter.from && v.af <= v.act.counter.to) {
+  if (h.melee && braced(v)) {
     emit(w, h.remote ? "deflect" : "counter", v, 0, "", h.attacker.slot, h);
     return h.remote ? "deflect" : "counter";
   }
@@ -110,7 +110,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const lying = v.st === ST.down;
   let rate = h.rate * (vb ? vb.guard : 1);
   if (ab) rate *= h.melee ? ab.melee : ab.shot;
-  rate *= tier(GUTS_ATTACK, h.attacker.hp / h.attacker.hpMax) * tier(GUTS_GUARD[spec(v).cost]!, v.hp / v.hpMax);
+  rate *= tier(SYSTEM.guts.attack, h.attacker.hp / h.attacker.hpMax) * tier(SYSTEM.guts.guard[spec(v).cost]!, v.hp / v.hpMax);
   if (lying) rate *= SYSTEM.damage.downedRate;
   const additive = Math.max(SYSTEM.damage.floor, 1 - v.corr - (v.guardBuff > 0 && v.corr === 0 ? SYSTEM.damage.guardBuff : 0));
   let dmg = h.dmg * additive * rate;
@@ -140,7 +140,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const forced = v.downValue >= SYSTEM.damage.downLimit - 1e-9;
   emit(w, "hit", v, dmg, h.source, h.attacker.slot, h);
   if (h.melee) {
-    v.stop = h.heavy ? SYSTEM.react.heavyHitstop : SYSTEM.react.hitstop;
+    v.stop = h.heavy ? R.heavyHitstop : R.hitstop;
   }
   const armored = v.act?.armor && v.af >= v.act.armor.from && v.af <= v.act.armor.to;
   if (v.hp <= 0) return "hit";
@@ -166,27 +166,27 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     setState(v, ST.knock, 0);
     v.hard = h.hit === "bounce" ? 2 : h.hit === "hard" || forced ? 1 : 0;
     const soft = falling && (h.hit === "stagger" || h.hit === "stun");
-    v.vx = h.dirX * (soft ? 0.35 : h.push || 1.1);
-    v.vz = h.dirZ * (soft ? 0.35 : h.push || 1.1);
-    v.vy = soft ? 0.72 : h.lift || 0.8;
+    v.vx = h.dirX * (soft ? R.push.soft : h.push || R.push.knock);
+    v.vz = h.dirZ * (soft ? R.push.soft : h.push || R.push.knock);
+    v.vy = soft ? R.push.softLift : h.lift || R.push.lift;
     v.grounded = 0;
   } else if (h.hit === "stun") {
-    setState(v, ST.stun, SYSTEM.react.stun);
+    setState(v, ST.stun, R.stun);
     v.vx = 0; v.vy = 0; v.vz = 0;
   } else if (h.hit === "pull") {
-    setState(v, ST.stun, 54);
+    setState(v, ST.stun, R.pull.frames);
     const dx = h.attacker.x - v.x;
     const dz = h.attacker.z - v.z;
     const d = Math.max(1, len2(dx, dz));
-    const reach = Math.max(0, d - 13);
-    v.vx = (dx / d) * reach * 0.061;
-    v.vz = (dz / d) * reach * 0.061;
-    v.vy = clamp((h.attacker.y - v.y) * 0.05, -1, 1);
+    const reach = Math.max(0, d - R.pull.stop);
+    v.vx = (dx / d) * reach * R.pull.speed;
+    v.vz = (dz / d) * reach * R.pull.speed;
+    v.vy = clamp((h.attacker.y - v.y) * R.pull.lift, -R.pull.liftMax, R.pull.liftMax);
     if (v.vy > 0) v.grounded = 0;
   } else {
-    setState(v, ST.stagger, h.melee ? SYSTEM.react.hardStagger : SYSTEM.react.stagger);
-    v.vx = h.dirX * (h.melee ? h.push : 0.55);
-    v.vz = h.dirZ * (h.melee ? h.push : 0.55);
+    setState(v, ST.stagger, h.melee ? R.hardStagger : R.stagger);
+    v.vx = h.dirX * (h.melee ? h.push : R.push.stagger);
+    v.vz = h.dirZ * (h.melee ? h.push : R.push.stagger);
     v.vy = h.melee && !v.grounded ? h.lift : 0;
   }
   return "hit";

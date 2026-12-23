@@ -1,5 +1,6 @@
 import { SYSTEM } from "../tuning.ts";
 import { len2, len3 } from "../sim/math.ts";
+import { braced, facingError, shielded, walled } from "../sim/hit.ts";
 import { reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Fighter, type World, spec } from "../sim/state.ts";
@@ -7,13 +8,16 @@ import { PLAYS } from "./book.ts";
 
 export interface Foe {
   slot: number;
+  machine: number;
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
   st: number;
   left: number;
   rush: number;
   out: number;
-  prize: number;
+  wall: boolean;
+  trap: boolean;
+  hp: number;
   target: number;
   lock: number;
 }
@@ -28,6 +32,7 @@ export interface Threat {
 export interface Sight {
   foes: Foe[];
   threats: Threat[];
+  gauge: number;
 }
 
 export interface Gap {
@@ -38,7 +43,6 @@ export interface Gap {
 
 const HELPLESS: ReadonlySet<number> = new Set([ST.land, ST.stagger, ST.stun, ST.recoil, ST.slide]);
 const LINGER = 8;
-const BLOW = 120;
 
 function busyFor(f: Fighter): number {
   if (f.st !== ST.act) return f.sd - f.sf;
@@ -52,9 +56,12 @@ export function look(w: World, me: Fighter): Sight {
   for (const f of w.fighters) {
     if (f.team === me.team) continue;
     const swinging = f.st === ST.act && (f.mk !== "" || f.act?.weapon === "melee");
+    const angle = facingError(f, me.x, me.z);
+    const shield = shielded(f, angle);
     foes.push({
-      slot: f.slot, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, left: busyFor(f), rush: swinging ? 1 : 0,
-      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, prize: Math.min(spec(f).cost, w.gauge[f.team as 0 | 1]) / (f.hp + BLOW), target: f.target, lock: spec(f).lock,
+      slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, left: busyFor(f), rush: swinging ? 1 : 0,
+      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, target: f.target, lock: spec(f).lock,
+      wall: shield || walled(f, angle), trap: shield || braced(f),
     });
     if (swinging) threats.push({ id: -1 - f.slot, kind: "rush", target: f.target, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, r: 0 });
   }
@@ -66,7 +73,38 @@ export function look(w: World, me: Fighter): Sight {
   for (const q of w.assists) {
     if (q.team !== me.team && q.spec.style === "rush" && q.state === "work") threats.push({ id: q.id, kind: "rush", target: q.target, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, r: 0 });
   }
-  return { foes, threats };
+  return { foes, threats, gauge: w.gauge[(1 - me.team) as 0 | 1] };
+}
+
+export interface Life {
+  cost: number;
+  full: number;
+  hp: number;
+}
+
+export function toll(gauge: number, first: Life, other: Life): number {
+  const left = gauge - first.cost;
+  if (left <= 0) return first.hp;
+  const back = { ...first, hp: Math.ceil(first.full * Math.min(1, left / first.cost)) };
+  return first.hp + Math.min(toll(left, back, other), toll(left, other, back));
+}
+
+export function stamina(gauge: number, a: Life, b: Life, shares: readonly number[]): { most: number; share: number } {
+  let best = { most: -1, share: 0.5 };
+  for (const share of shares) {
+    const first = a.hp / share <= b.hp / (1 - share);
+    const [q, part, o] = first ? [a, share, b] : [b, 1 - share, a];
+    const taken = q.hp / part;
+    const left = gauge - q.cost;
+    let most = taken;
+    if (left > 0) {
+      const back = { ...q, hp: Math.ceil(q.full * Math.min(1, left / q.cost)) };
+      const rest = { ...o, hp: Math.max(1, o.hp - taken * (1 - part)) };
+      most += first ? stamina(left, back, rest, shares).most : stamina(left, rest, back, shares).most;
+    }
+    if (most > best.most + 1e-6) best = { most, share };
+  }
+  return best;
 }
 
 export function landsIn(w: World, f: Foe): number {

@@ -107,10 +107,14 @@ const FORKS: readonly ReadonlyMap<string, readonly Fork[]>[] = MACHINES.map((m) 
 export const forksOf = (machine: number, key: string): readonly Fork[] => FORKS[machine]!.get(key) ?? [];
 
 export function fallsOf(machine: number, mode = 0): [MoveCard, MoveCard][] {
-  const list = [...CARDS.values()].filter((c) => c.machine === machine && c.weapon !== "melee" && c.weapon !== "counter" && (c.mode < 0 || c.mode === mode));
-  const of = (move: "free" | "stop"): MoveCard[] => list.filter((c) => (c.def as ActionDef).move === move);
-  return of("stop").flatMap((from) => of("free").filter((to) => to.weapon !== "branch" && MACHINES[machine]!.routes.some(([k, when, keys, only]) =>
-    when !== "never" && (k === from.key || k === trunk(from.key)) && keys.includes(to.key as MoveKey) && (only === undefined || only === mode))).map((to): [MoveCard, MoveCard] => [from, to]));
+  const list = (move: "free" | "stop", at: number): MoveCard[] => [...CARDS.values()].filter((c) =>
+    c.machine === machine && c.weapon !== "melee" && c.weapon !== "counter" && (c.mode < 0 || c.mode === at) && (c.def as ActionDef).move === move);
+  return list("stop", mode).flatMap((from) => {
+    const turn = (from.def as ActionDef).mode;
+    const next = turn?.toggle ? 1 - mode : (turn?.set ?? mode);
+    return list("free", next).filter((to) => to.weapon !== "branch" && MACHINES[machine]!.routes.some(([k, when, keys, only]) =>
+      when !== "never" && (k === from.key || k === trunk(from.key)) && keys.includes(to.key as MoveKey) && (only === undefined || only === next))).map((to): [MoveCard, MoveCard] => [from, to]);
+  });
 }
 
 export const HEAVY: Record<string, MeleeStage> = Object.fromEntries([...CARDS.values()].flatMap((c): [string, MeleeStage][] => ("blow" in c.def && c.def.blow ? [[c.id, c.def.blow]] : [])));

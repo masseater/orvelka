@@ -167,10 +167,10 @@ describe("キャンセル表のとおりに動く", () => {
 });
 
 describe("落ちる手", () => {
-  test("BOLLARD と LIMPET には一つもなく、KEDGE は投錨のあいだだけない", () => {
+  test("BOLLARD と LIMPET には一つもなく、KEDGE は投錨のあいだ、換装からしか落ちられない", () => {
     const none = MACHINES.filter((_, i) => fallsOf(i).length === 0).map((m) => m.id);
     expect(none.sort()).toEqual(["bollard", "limpet"]);
-    expect(fallsOf(machineIndex("kedge"), 1)).toEqual([]);
+    expect(fallsOf(machineIndex("kedge"), 1).map(([from, to]) => `${from.id} > ${to.id}`)).toEqual(["kedge.spmelee > kedge.main.a", "kedge.spmelee.side > kedge.main.a"]);
   });
 });
 

@@ -6,6 +6,7 @@ import { groundAt, pushOut } from "./stage.ts";
 import { type Assist, type Fighter, type World, alive, bySlot, emit, nextId } from "./state.ts";
 
 const R = SYSTEM.assist;
+const { rush: RUSH, swing: SWING } = SYSTEM.melee;
 
 const bearing = (a: { x: number; z: number }, b: { x: number; z: number }): number => atan2(b.x - a.x, b.z - a.z);
 
@@ -51,10 +52,10 @@ function drift(q: Assist, x: number, y: number, z: number, speed: number, base: 
   const dy = y - q.y;
   const dz = z - q.z;
   const d = Math.max(0.01, len3(dx, dy, dz));
-  const v = Math.min(speed, d * 0.14);
-  q.vx += (base.vx + (dx / d) * v - q.vx) * 0.3;
-  q.vy += (base.vy + (dy / d) * v - q.vy) * 0.3;
-  q.vz += (base.vz + (dz / d) * v - q.vz) * 0.3;
+  const v = Math.min(speed, d * R.rate);
+  q.vx += (base.vx + (dx / d) * v - q.vx) * R.grip;
+  q.vy += (base.vy + (dy / d) * v - q.vy) * R.grip;
+  q.vz += (base.vz + (dz / d) * v - q.vz) * R.grip;
 }
 
 function shoot(w: World, q: Assist, f: Fighter, t: Fighter | undefined): void {
@@ -74,7 +75,7 @@ function rush(w: World, q: Assist, f: Fighter, t: Fighter | undefined, hits: Hit
     if (live && q.track) q.yaw = turnTo(q.yaw, bearing(q, t), s.bend!);
     q.vx = sin(q.yaw) * s.speed!;
     q.vz = cos(q.yaw) * s.speed!;
-    q.vy = live && q.track ? clamp((t.y - q.y) * 0.14, -s.speed! * 0.75, s.speed! * 0.75) : 0;
+    q.vy = live && q.track ? clamp((t.y - q.y) * RUSH.climb, -s.speed! * RUSH.climbMax, s.speed! * RUSH.climbMax) : 0;
     if (q.af >= s.stay || (live && len2(t.x - q.x, t.z - q.z) <= s.approach!)) {
       q.phase = 1;
       q.af = 0;
@@ -82,17 +83,17 @@ function rush(w: World, q: Assist, f: Fighter, t: Fighter | undefined, hits: Hit
     return;
   }
   if (q.af < b.start && t && alive(t) && q.track) {
-    q.yaw = turnTo(q.yaw, bearing(q, t), 0.16);
-    const close = clamp((len2(t.x - q.x, t.z - q.z) - s.approach! * 0.85) / (b.start - q.af + 1), -0.9, b.lunge * 1.6);
+    q.yaw = turnTo(q.yaw, bearing(q, t), SWING.turn);
+    const close = clamp((len2(t.x - q.x, t.z - q.z) - s.approach! * R.near) / (b.start - q.af + 1), -SWING.back, b.lunge * SWING.lunge);
     q.vx = sin(q.yaw) * close;
     q.vz = cos(q.yaw) * close;
-    q.vy = clamp((t.y - q.y) * 0.2, -2, 2);
+    q.vy = clamp((t.y - q.y) * SWING.climb, -SWING.climbMax, SWING.climbMax);
   } else {
-    q.vx *= 0.86;
-    q.vy *= 0.7;
-    q.vz *= 0.86;
+    q.vx *= SWING.drag;
+    q.vy *= SYSTEM.melee.sink;
+    q.vz *= SWING.drag;
   }
-  if (q.af === Math.max(1, b.start - 5)) emit(w, "swing", null, 3, q.source, q.owner, { x: q.x, y: q.y + SYSTEM.body.center, z: q.z });
+  if (q.af === Math.max(1, b.start - SWING.warn)) emit(w, "swing", null, 3, q.source, q.owner, { x: q.x, y: q.y + SYSTEM.body.center, z: q.z });
   if (!q.shots && q.af >= b.start && q.af < b.start + b.active && swingHit(w, q, f, b, hits, false, q.source, 1, true)) q.shots = 1;
   if (q.af >= b.total) dismiss(w, q, "done");
 }
@@ -110,9 +111,9 @@ export function stepAssists(w: World, hits: Hit[]): void {
       continue;
     }
     if (q.state === "go") {
-      q.vx *= 0.9;
-      q.vy *= 0.9;
-      q.vz *= 0.9;
+      q.vx *= R.drag;
+      q.vy *= R.drag;
+      q.vz *= R.drag;
     } else if (q.spec.style === "shoot") shoot(w, q, f, t);
     else if (q.spec.style === "rush") rush(w, q, f, t, hits);
     else {
