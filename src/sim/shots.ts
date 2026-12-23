@@ -2,7 +2,7 @@ import { SYSTEM, type ShotSpec, type Spawn } from "../tuning.ts";
 import { atan2, clamp, cos, len2, len3, sin } from "./math.ts";
 import { applyHit, endAction, hurtAssist, hurtShot, setState, type Hit, type Pose } from "./hit.ts";
 import { groundAt, segmentHit } from "./stage.ts";
-import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, spec } from "./state.ts";
+import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, nextId, serial, spec } from "./state.ts";
 
 export const reachOf = (s: Shot): number => s.spec.radius + (s.spec.grow ?? 0) * s.age;
 
@@ -72,11 +72,12 @@ function strike(w: World, f: Fighter, sp: Spawn, source: string, rate: number, t
   const x = (aim ? t.x + t.vx * lead * 0.45 : f.x + sin(f.yaw) * 60) + sp.from[0];
   const z = (aim ? t.z + t.vz * lead * 0.45 : f.z + cos(f.yaw) * 60) + sp.from[2];
   const y = (aim ? t.y : f.y) + sp.over!;
+  const id = nextId(f);
   w.shots.push({
-    id: w.nextShot++, spec: sp.shot, owner: f.slot, team: f.team, target: f.target, track: 0, x, y, z, px: x, py: y, pz: z, vx: 0, vy: -sp.shot.speed, vz: 0,
+    id, spec: sp.shot, owner: f.slot, team: f.team, target: f.target, track: 0, x, y, z, px: x, py: y, pz: z, vx: 0, vy: -sp.shot.speed, vz: 0,
     age: 0, dead: 0, hitMask: 0, hits: 0, hp: 0, rate, length: 0, source, tick: 0,
   });
-  emit(w, "shoot", f, 1, `${source}|${sp.shot.look}`, w.nextShot - 1, { x, y, z });
+  emit(w, "shoot", f, 1, `${source}|${sp.shot.look}`, id, { x, y, z });
 }
 
 const curls = (s: ShotSpec): boolean => s.kind === "fin" || s.look === "missile";
@@ -126,7 +127,7 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, n
     dy = sin(e);
   }
   const shot: Shot = {
-    id: w.nextShot++, spec: s, owner: f.slot, team: f.team, target: f.target, track: track && aim ? 1 : 0,
+    id: nextId(f), spec: s, owner: f.slot, team: f.team, target: f.target, track: track && aim ? 1 : 0,
     x: at[0], y: at[1], z: at[2], px: at[0], py: at[1], pz: at[2], vx: dx * s.speed, vy: dy * s.speed, vz: dz * s.speed,
     age: 0, dead: 0, hitMask: 0, hits: 0, hp: s.hp ?? 0, rate, length: 0, source, tick: 0,
   };
@@ -369,9 +370,9 @@ function stepDrone(w: World, s: Shot): void {
   const own = d.around === "owner";
   const near = d.seek && s.age <= (d.park ?? d.life) ? (own ? o : bySlot(w, s.target)) : undefined;
   if (near && alive(near)) {
-    const a = near.yaw + ((s.id * 5) % 8) * 0.785398 + s.age * 0.008;
+    const a = near.yaw + ((serial(s.id) * 5) % 8) * 0.785398 + s.age * 0.008;
     const gx = near.x + sin(a) * d.seek! - s.x;
-    const gy = near.y + 14 + ((s.id * 3) % 5) * 2.6 - s.y;
+    const gy = near.y + 14 + ((serial(s.id) * 3) % 5) * 2.6 - s.y;
     const gz = near.z + cos(a) * d.seek! - s.z;
     const far = Math.max(0.01, len3(gx, gy, gz));
     const v = Math.min(d.speed, far * 0.12);

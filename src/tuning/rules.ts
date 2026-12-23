@@ -2,7 +2,6 @@ import { DEG } from "../sim/math.ts";
 import type { Cuts } from "./moves.ts";
 
 export const SYSTEM = {
-  rev: 3,
   hz: 60,
   matchFrames: 210 * 60,
   teamGauge: 6000,

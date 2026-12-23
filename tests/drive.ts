@@ -1,12 +1,12 @@
 import { BTN, packPad } from "../src/sim/input.ts";
-import { ST, type Fighter, type SimEvent, type World, createWorld } from "../src/sim/state.ts";
+import { ST, type Fighter, type MatchSetup, type SimEvent, type World, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
 import { MACHINES, type ActionDef, type BurstId, type MoveCard, type When } from "../src/tuning.ts";
 
 const DIRS: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = {
   "1": [-1, -1], "2": [0, -1], "3": [1, -1], "4": [-1, 0], "5": [0, 0], "6": [1, 0], "7": [-1, 1], "8": [0, 1], "9": [1, 1],
 };
-const KEYS: Record<string, number> = { A: BTN.shot, B: BTN.melee, C: BTN.jump, D: BTN.search, S: BTN.sub, X: BTN.spShot, Z: BTN.spMelee, E: BTN.burst, L: BTN.line };
+const KEYS: Record<string, number> = { A: BTN.shot, B: BTN.melee, C: BTN.jump, D: BTN.search, S: BTN.sub, X: BTN.spShot, Z: BTN.spMelee, E: BTN.burst, L: BTN.line, O: BTN.order };
 
 export function parse(script: string): number[] {
   const out: number[] = [];
@@ -51,6 +51,10 @@ export function opensAt(when: When, c: MoveCard): number {
   if (when === "start") return 1;
   return when === "last" ? Math.max(a.start, ...(a.spawns ?? []).map((s) => s.at)) : (a.spawns?.[0]?.at ?? a.start);
 }
+
+export const setupOf = (seed: number): MatchSetup => ({
+  stage: seed % 3, seed, slots: [0, 1, 2, 3].map((i) => ({ machine: (seed * 7 + i * 3 + (seed >> i)) % MACHINES.length, burst: ((seed + i) % 4) as BurstId })),
+});
 
 export interface Rig {
   w: World;

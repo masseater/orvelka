@@ -17,6 +17,7 @@ import { DRILLS } from "./drill.ts";
 import { guidePages } from "./guide.ts";
 import { CAUSE, type Wound, clock, lessonOf } from "./ledger.ts";
 import { Match, type MatchConfig, type Mode } from "./match.ts";
+import { REV } from "./rev.ts";
 import { type SavedReplay, load, store } from "./save.ts";
 import { Showroom } from "./showroom.ts";
 import { DUMMY } from "./training.ts";
@@ -390,14 +391,14 @@ function replays(): void {
   } };
   open({
     title: "リプレイ", fine: true, back: () => main(6), lead: save.replays.length ? "" : "試合の結果画面で残せる",
-    rows: [...save.replays.map((r, k) => ({ label: label(r), value: () => `${Math.floor(r.frames / 60)}秒`, lead: `${new Date(r.at).toLocaleString("ja-JP")}${r.rev === SYSTEM.rev ? "" : "  前の版の試合なので再生できない"}`, act: () => replayMenu(k) })), file],
+    rows: [...save.replays.map((r, k) => ({ label: label(r), value: () => `${Math.floor(r.frames / 60)}秒`, lead: `${new Date(r.at).toLocaleString("ja-JP")}${r.rev === REV ? "" : "  前の版の試合なので再生できない"}`, act: () => replayMenu(k) })), file],
   });
 }
 function replayMenu(k: number): void {
   const r = save.replays[k]!;
   open({
     title: "リプレイ", fine: true, back: () => replays(), lead: r.name, rows: [
-      { label: "見る", off: r.rev !== SYSTEM.rev, act: () => void start({ setup: r.setup, humans: [], levels: [], mode: "replay", replay: r }) },
+      { label: "見る", off: r.rev !== REV, act: () => void start({ setup: r.setup, humans: [], levels: [], mode: "replay", replay: r }) },
       { label: "ファイルに書き出す", act: () => {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([JSON.stringify(r)], { type: "application/json" }));

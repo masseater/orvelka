@@ -95,6 +95,11 @@ export class Cpu {
     this.seed = (seed * 7919 + slot * 104729 + 17) >>> 0 || 1;
   }
 
+  clone(): Cpu {
+    const c = new Cpu(this.slot, this.level, 0);
+    return Object.assign(c, this, { memory: this.memory.slice(), queue: this.queue.slice(), judged: new Map(this.judged), dir: [...this.dir] });
+  }
+
   private r(): number {
     let x = this.seed;
     x ^= x << 13;

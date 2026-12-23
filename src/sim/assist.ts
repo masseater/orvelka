@@ -3,7 +3,7 @@ import { dismiss, swingHit, type Hit } from "./hit.ts";
 import { atan2, clamp, cos, len2, len3, sin, turnTo } from "./math.ts";
 import { fire, launch, lockState, muzzle } from "./shots.ts";
 import { groundAt, pushOut } from "./stage.ts";
-import { type Assist, type Fighter, type World, alive, bySlot, emit } from "./state.ts";
+import { type Assist, type Fighter, type World, alive, bySlot, emit, nextId } from "./state.ts";
 
 const R = SYSTEM.assist;
 
@@ -26,7 +26,7 @@ export function callAssists(w: World, f: Fighter, source: string, list: readonly
   for (const s of list) {
     const at = seat(w, f, s, f.side);
     const q: Assist = {
-      id: w.nextShot++, spec: s, source, owner: f.slot, team: f.team, machine: machineIndex(s.unit), side: f.side, act: s.style === "rush" ? s.act : "", af: 0, phase: 0,
+      id: nextId(f), spec: s, source, owner: f.slot, team: f.team, machine: machineIndex(s.unit), side: f.side, act: s.style === "rush" ? s.act : "", af: 0, phase: 0,
       target: f.target, track: lock.red ? 1 : 0, x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, yaw: at.yaw, hp: s.hp, state: "come", sf: 0, gone: "", shots: 0,
     };
     w.assists.push(q);

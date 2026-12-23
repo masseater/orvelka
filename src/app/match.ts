@@ -7,10 +7,10 @@ import { hashWorld, stepWorld } from "../sim/world.ts";
 import { Hud } from "../ui/hud.ts";
 import { BattleView } from "../view/battle.ts";
 import { HitBoxes } from "../view/debug.ts";
-import { SYSTEM } from "../tuning.ts";
 import { type Action, type DeviceId, type Devices, labelOf } from "./devices.ts";
 import { DRILLS, Drill } from "./drill.ts";
 import { Ledger } from "./ledger.ts";
+import { REV } from "./rev.ts";
 import { type SaveData, type SavedReplay, packWords, unpackWords } from "./save.ts";
 import { Training } from "./training.ts";
 
@@ -178,7 +178,7 @@ export class Match {
     const w = this.world;
     const names = w.fighters.length;
     const replay: SavedReplay = this.cfg.replay ?? {
-      name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner, rev: SYSTEM.rev,
+      name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner, rev: REV,
     };
     this.ended = {
       winner: w.winner, frames: w.frame, hash: hashWorld(w), replay,

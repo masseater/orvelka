@@ -170,6 +170,8 @@ export function hashWorld(w: World): number {
   h = mixAny(h, w.gauge);
   h = mixAny(h, w.lines);
   h = mix(h, w.timeLeft);
+  h = mix(h, w.over);
+  h = mix(h, w.winner);
   h = mixAny(h, w.fighters);
   h = mixAny(h, w.shots);
   h = mixAny(h, w.assists);

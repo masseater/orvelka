@@ -89,6 +89,7 @@ export interface Fighter {
   deaths: number;
   landHits: number;
   grounded: number;
+  sent: number;
   saves: number;
   trips: number;
   cuts: number;
@@ -167,7 +168,6 @@ export interface World {
   fighters: Fighter[];
   shots: Shot[];
   assists: Assist[];
-  nextShot: number;
   gauge: [number, number];
   lines: [Line, Line];
   timeLeft: number;
@@ -198,7 +198,7 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     act: null, af: 0, actTrack: 0, actCancelled: 0, actTurned: 0, side: 1, hop: 0, mk: "", mStage: 0, mPhase: 0, mHits: 0, mNext: 0, mSide: 1,
     mode: 0, modeLeft: 0, ammo: [], reload: [], target: slot < 2 ? 2 : 0, targetHold: 0, inv: 0, yellow: 0, hard: 0, downValue: 0, corr: 0, taken: 0,
     comboAge: 0, flinch: 0, guardUsed: 0, guardDrain: 0, guardCool: 0, guardBuff: 0, guardGain: 0, stop: 0, cut: 0, spliceBy: -1, spliceAge: 0,
-    lastHitBy: -1, order: 0, dealt: 0, kills: 0, deaths: 0, landHits: 0, grounded: 1, saves: 0, trips: 0, cuts: 0, caught: 0, caughtOn: 0,
+    lastHitBy: -1, order: 0, dealt: 0, kills: 0, deaths: 0, landHits: 0, grounded: 1, sent: 0, saves: 0, trips: 0, cuts: 0, caught: 0, caughtOn: 0,
   };
   loadAmmo(f, true);
   f.y = groundAt(stage, x, z, 60);
@@ -214,7 +214,7 @@ export function createWorld(setup: MatchSetup): World {
     if (s) fighters.push(createFighter(i, s, stage));
   });
   const w: World = {
-    frame: 0, seed: setup.seed | 0, stage, setup, fighters, shots: [], assists: [], nextShot: 1, gauge: [SYSTEM.teamGauge, SYSTEM.teamGauge], lines: [slack(), slack()],
+    frame: 0, seed: setup.seed | 0, stage, setup, fighters, shots: [], assists: [], gauge: [SYSTEM.teamGauge, SYSTEM.teamGauge], lines: [slack(), slack()],
     timeLeft: setup.frames ?? SYSTEM.matchFrames, over: 0, winner: -1, events: [],
   };
   for (const f of fighters) f.target = pickTarget(w, f, -1);
@@ -223,6 +223,8 @@ export function createWorld(setup: MatchSetup): World {
 
 export const bySlot = (w: World, slot: number): Fighter | undefined => w.fighters.find((f) => f.slot === slot);
 export const allyOf = (w: World, f: Fighter): Fighter | undefined => w.fighters.find((o) => o.team === f.team && o !== f);
+export const nextId = (f: Fighter): number => f.slot + 4 * ++f.sent;
+export const serial = (id: number): number => id >> 2;
 export const alive = (f: Fighter): boolean => f.st !== ST.dead && f.st !== ST.enter;
 
 export function pickTarget(w: World, f: Fighter, not: number): number {
