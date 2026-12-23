@@ -1,13 +1,13 @@
 import type { Paint } from "../../src/mech/build.ts";
 import type { Blueprint } from "./blueprint.ts";
-import { type Shape, type Solid, type V2, type V3, add, around, ball, box, circle, curve, cut, cyl, extrude, fine, flip, frameOf, groove, grow, half, lathe, limb, link, meet, move, paint, plate, poly, pose, prism, rect, ring, row, scale, sink, spin, sym, tint, tube, weld } from "./sdf.ts";
+import { type Shape, type Solid, type V2, type V3, add, around, ball, box, circle, compile, curve, cut, cyl, extrude, fine, flip, frameOf, groove, grow, half, lathe, limb, link, meet, move, paint, plate, poly, pose, prism, rect, ring, row, scale, sink, spin, sym, tint, tube, weld } from "./sdf.ts";
 
 export const M = {
   main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, dark: 9, glass: 10, gun: 11, inner: 12, lamp: 13, extra: 14, more: 15,
   deck: 16, wood: 17, cloth: 18, rope: 19, iron: 20, copper: 21, port: 22, star: 23, white: 24, red: 25,
 } as const;
 
-export const KIND = { deck: 1, cloth: 2, cast: 3, wood: 4, sheath: 5, concrete: 6, stone: 7, works: 8 } as const;
+export const KIND = { deck: 1, cloth: 2, cast: 3, wood: 4, sheath: 5, concrete: 6, stone: 7, works: 8, prism: 9 } as const;
 
 export const HARD: Record<number, Paint> = {
   [M.frame]: { color: 0x4b4e55, rough: 0.5, metal: 0.35 },
@@ -389,4 +389,23 @@ export function cord(points: readonly V3[], r: number, o: { pitch?: number; step
     return [at[0] + s[0] * c + up[0] * k, at[1] + s[1] * c + up[1] * k, at[2] + s[2] * c + up[2] * k];
   }), r * 0.56);
   return paint(add(strand(0), strand(1), strand(2)), o.mat ?? M.rope);
+}
+
+export const probe = (s: Solid): { dist: (x: number, y: number, z: number) => number } => compile(s, 0);
+export function land(dist: (x: number, y: number, z: number) => number, from: V3, dir: V3): [V3, V3] {
+  const p = [...from] as [number, number, number];
+  for (let i = 0; i < 200; i++) {
+    const d = dist(...p);
+    if (d < 1e-3) break;
+    for (let k = 0; k < 3; k++) p[k]! += dir[k]! * Math.max(0.003, d * 0.7);
+  }
+  const e = 0.02;
+  const g = [0, 1, 2].map((k) => {
+    const q = [...p] as [number, number, number], r = [...p] as [number, number, number];
+    q[k]! += e;
+    r[k]! -= e;
+    return dist(...q) - dist(...r);
+  });
+  const l = Math.hypot(...g) || 1;
+  return [p, [g[0]! / l, g[1]! / l, g[2]! / l]];
 }

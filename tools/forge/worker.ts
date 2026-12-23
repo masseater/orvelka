@@ -6,6 +6,7 @@ import { type Shaded, type Skin, compact, lean, plain, proxy, reduce, shade, spl
 import { type Lit, type RefineOptions, plant, refine } from "./occlude.ts";
 import { hammer, rivets } from "./rivet.ts";
 import { compile, compilePins } from "./sdf.ts";
+import { attach, print, sort } from "./trim.ts";
 
 export interface CarveJob {
   kind: "carve";
@@ -39,23 +40,31 @@ async function plan(mech: string): Promise<Blueprint> {
 
 async function carve(job: CarveJob): Promise<Carved> {
   const p = (await plan(job.mech)).parts[job.part]!;
-  const fields = job.errors.map((_, k) => compile(p.solid, p.mat, k));
+  const { soft, trims } = sort(p.solid, job.errors.length, job.coarse);
+  const own = soft ?? p.solid;
+  const fields = job.errors.map((_, k) => compile(own, p.mat, k));
   const body = compile(p.solid, p.mat, 3);
   const pins = compilePins(p.solid);
   const steps = [p.h, Math.max(0.03, p.h), 0.07].map((h, k) => (k < 2 ? h * job.coarse : h));
-  const key = hash("carve", ...fields.map((f) => f.source), body.source, steps.join(), job.errors.join(), p.solid.lo.join(), p.solid.hi.join(), ...(pins ? [pins.source, "1"] : []), ...(p.slack === 1 ? [] : [`slack${p.slack}`]));
+  const key = hash("carve", ...fields.map((f) => f.source), body.source, steps.join(), job.errors.join(), p.solid.lo.join(), p.solid.hi.join(), ...(pins ? [pins.source, "1"] : []), ...(p.slack === 1 ? [] : [`slack${p.slack}`]), ...(trims.length ? ["trim", print(trims), String(p.armor), String(!soft)] : []));
   const out = await kept(key, async () => {
     if (p.solid.lo.some((v) => v < -100) || p.solid.hi.some((v) => v > 100)) throw new Error(`${job.mech} ${p.bone} ${p.name}: unbounded solid`);
     const levels: Skin[] = [];
     let last: Raw | null = null;
     for (const [k, e] of job.errors.entries()) {
+      if (!soft) {
+        levels.push(attach(null, trims[k]!, p.mat));
+        continue;
+      }
       const f = fields[k]!;
-      last = contour(f.dist, p.solid.lo, p.solid.hi, steps[k]!);
+      last = contour(f.dist, own.lo, own.hi, steps[k]!);
       const skin = split(last, f.mat);
       const thin = lean(await reduce(k > 1 ? plain(skin, 31) : skin, (k ? e : (e * p.h) / 0.025) * (k < 2 ? p.slack : 1), k > 0), f.dist);
-      levels.push(k || !pins ? thin : hammer(thin, rivets(last, f, pins, steps[k]!)));
+      const skin1 = k || !pins ? thin : hammer(thin, rivets(last, f, pins, steps[k]!));
+      levels.push(trims.length ? attach(skin1, trims[k]!, p.mat) : skin1);
     }
-    return { levels, solid: await proxy(body.source === fields[2]!.source ? last! : contour(body.dist, p.solid.lo, p.solid.hi, steps[2]!), 0.05) };
+    if (trims.length && !p.armor) return { levels, solid: { pos: new Float32Array(0), idx: new Uint32Array(0) } };
+    return { levels, solid: await proxy(!trims.length && body.source === fields[2]!.source ? last! : contour(body.dist, p.solid.lo, p.solid.hi, steps[2]!), 0.05) };
   });
   return { key, ...out };
 }

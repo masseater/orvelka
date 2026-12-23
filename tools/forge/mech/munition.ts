@@ -1,5 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
 import { CUTWATER, sword } from "./cutwater.ts";
+import { FRESNEL, relay } from "./fresnel.ts";
 import { KEDGE, barge } from "./kedge.ts";
 
 export default function munition(): Blueprint {
@@ -13,5 +14,6 @@ export default function munition(): Blueprint {
   };
   item("blade", CUTWATER, () => sword(b, -5));
   item("drone", KEDGE, () => barge(b));
+  item("lens", FRESNEL, () => relay(b));
   return b;
 }

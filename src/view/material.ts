@@ -1,6 +1,6 @@
 import { BackSide, Color, GreaterDepth, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, type Node, type Texture, Vector3 } from "three/webgpu";
 import {
-  abs, attribute, cameraPosition, clamp, dFdx, dFdy, dot, float, length, max, min, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, normalView, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, screenCoordinate, smoothstep, step, texture, uniform, vec2, vec3, vec4,
+  abs, attribute, cameraPosition, clamp, dFdx, dFdy, dot, float, length, max, min, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, normalView, normalViewGeometry, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, screenCoordinate, smoothstep, step, texture, uniform, vec2, vec3, vec4,
 } from "three/tsl";
 import type { Sheet } from "../mech/sheet.ts";
 import { decalTexture } from "./decals.ts";
@@ -56,7 +56,8 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const rough = surf.x;
   const metal = surf.y;
   const tone = surf.w;
-  const ao = look.x;
+  const prism = like(9);
+  const ao = mix(look.x, float(1), prism);
   const ridge = look.y;
   const paint = float(1).sub(metal);
 
@@ -143,12 +144,16 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
 
   const lit = clamp(glow, 0, 1);
   const buckle = vec3(lot.sub(0.5), hash(leaf.floor().mul(3).add(plank.mul(29))).sub(0.5), 0).mul(only([[sheath, 0.17], [stone, 0.07]], 0)).mul(clamp(float(1.4).sub(blur1.mul(1.6)), 0, 1));
-  m.normalNode = normalize(normalView.add(buckle)) as unknown as Node<"vec3">;
+  const ray = positionViewDirection.negate();
+  const once = normalize(ray.sub(normalViewGeometry.mul(1.4)));
+  const through = once.mul(dot(once, ray)).mul(2).sub(ray);
+  const lens = normalize(through.sub(ray).add(normalViewGeometry.mul(0.06)));
+  m.normalNode = normalize(mix(normalView.add(buckle), lens, prism)) as unknown as Node<"vec3">;
   m.aoNode = ao as unknown as Node<"float">;
-  m.roughnessNode = clamp(rough.add(cloud.sub(0.5).mul(0.14)).add(grain.sub(0.5).mul(mix(float(0.05), float(0.16), metal))).add(film.mul(0.9)).add(crease.mul(0.2)).add(soot.mul(0.5)).add(cast.mul(near.w.sub(0.4)).mul(0.5)).add(max(wood, laid).mul(seam).mul(0.24)).add(patina.mul(0.42)).sub(tide.mul(0.34)).add(rust.mul(0.3)), 0.14, 1);
+  m.roughnessNode = mix(clamp(rough.add(cloud.sub(0.5).mul(0.14)).add(grain.sub(0.5).mul(mix(float(0.05), float(0.16), metal))).add(film.mul(0.9)).add(crease.mul(0.2)).add(soot.mul(0.5)).add(cast.mul(near.w.sub(0.4)).mul(0.5)).add(max(wood, laid).mul(seam).mul(0.24)).add(patina.mul(0.42)).sub(tide.mul(0.34)).add(rust.mul(0.3)), 0.14, 1), rough.add(grain.mul(0.05)), prism);
   m.metalnessNode = clamp(max(metal, max(chip.mul(0.8), scratch.mul(0.5))).sub(film).sub(patina.mul(0.8)), 0, 1);
-  m.clearcoatNode = smoothstep(0.62, 0.42, rough).mul(paint).mul(float(1).sub(max(film.mul(2.4), max(chip, soot)))).mul(float(1).sub(crease)).mul(0.75);
-  m.clearcoatRoughnessNode = clamp(cloud.sub(0.5).mul(0.16).add(0.24).add(grain.mul(0.06)), 0.1, 0.6);
+  m.clearcoatNode = smoothstep(0.62, 0.42, rough).mul(max(paint, prism)).mul(float(1).sub(max(film.mul(2.4), max(chip, soot)))).mul(float(1).sub(crease)).mul(mix(float(0.75), float(1), prism));
+  m.clearcoatRoughnessNode = mix(clamp(cloud.sub(0.5).mul(0.16).add(0.24).add(grain.mul(0.06)), 0.1, 0.6), float(0.08), prism);
 
   const facing = clamp(dot(normalView, positionViewDirection), 0, 1);
   const away = length(positionView);
@@ -161,7 +166,9 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const heatPart = smoothstep(1.5, 1.6, glow);
   const eyePart = lit.sub(heatPart);
   const hot = mix(vec3(0.9, 0.16, 0.02), vec3(1.4, 0.95, 0.5), heat).mul(heat.mul(5).add(0.12));
-  const shine = base.mul(eyePart).mul(3.2).add(hot.mul(heatPart));
+  const front = clamp(dot(normalViewGeometry, positionViewDirection), 0, 1);
+  const core = mix(vec3(0.5, 0.17, 0.02), vec3(0.72, 0.42, 0.14), smoothstep(0.5, 0.92, front)).add(vec3(0.55, 0.42, 0.24).mul(pow(front, 28)));
+  const shine = mix(base, core, prism).mul(eyePart).mul(3.2).add(hot.mul(heatPart)).add(mix(base.mul(0.05), vec3(1.35, 0.62, 0.16), look.x.mul(look.x)).mul(prism).mul(float(1).sub(lit)));
   const struck = vec3(1, 0.86, 0.62).mul(flash).mul(mix(float(0.06), float(0.34), smoothstep(0.35, 0.95, facing)).mul(smoothstep(6.5, 1, length(positionWorld.sub(wound)))));
   const blaze = vec3(tint as unknown as Node<"vec3">).mul(pow(float(1).sub(facing), 3)).mul(burst).mul(1.5);
   const raise = c.mul(lift).mul(ao).mul(float(1).sub(lit)).mul(paint).mul(float(1).sub(max(edge, pale.mul(0.7))));

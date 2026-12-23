@@ -7,6 +7,7 @@ export interface Skin {
   idx: Uint32Array;
   mat: Uint16Array;
   lean?: Float32Array;
+  crisp?: { from: number; ridge: Uint8Array; tone: Uint8Array };
 }
 
 export interface Shaded {
@@ -133,7 +134,7 @@ export function compact(s: Skin): Skin {
     pos.set(s.pos.subarray(v * 3, v * 3 + 3), i * 3);
     mat[i] = s.mat[v]!;
   });
-  return { pos, idx, mat, ...(s.lean ? { lean: s.lean } : {}) };
+  return { pos, idx, mat, ...(s.lean ? { lean: s.lean } : {}), ...(s.crisp ? { crisp: s.crisp } : {}) };
 }
 
 export function lean(s: Skin, f: Field["dist"]): Skin {
@@ -243,6 +244,37 @@ export function weldIds(pos: Float32Array): Int32Array {
 const COS = (d: number): number => Math.cos((d * Math.PI) / 180);
 
 export function shade(s: Skin, seed: number): Shaded {
+  if (!s.crisp) return smooth(s, seed);
+  const { pos, idx, mat, crisp } = s, from = crisp.from, lean = s.lean!;
+  const soft = smooth({ pos, idx: idx.subarray(0, from * 3), mat, lean: lean.subarray(0, from * 9) }, seed);
+  const outPos: number[] = [], outNor: number[] = [], outMat: number[] = [], outTone: number[] = [], outRidge: number[] = [], outIdx: number[] = [];
+  const made = new Map<string, number>();
+  const base = soft.mat.length;
+  for (let i = from * 3; i < idx.length; i++) {
+    const t = Math.floor(i / 3) - from, v = idx[i]!, o = i * 3, r = crisp.ridge[t]!, q = (crisp.tone[t]! + seed * 53) & 255;
+    const key = `${v},${Math.round(lean[o]! * 200)},${Math.round(lean[o + 1]! * 200)},${Math.round(lean[o + 2]! * 200)},${r}`;
+    let id = made.get(key);
+    if (id === undefined) {
+      id = base + outMat.length;
+      made.set(key, id);
+      outPos.push(pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!);
+      outNor.push(lean[o]!, lean[o + 1]!, lean[o + 2]!);
+      outMat.push(mat[v]!);
+      outTone.push(q);
+      outRidge.push(r);
+    }
+    outIdx.push(id);
+  }
+  const both = <T extends Float32Array | Uint8Array | Uint16Array | Uint32Array>(a: T, b: number[]): T => {
+    const out = new (a.constructor as new (n: number) => T)(a.length + b.length);
+    out.set(a);
+    out.set(b, a.length);
+    return out;
+  };
+  return { pos: both(soft.pos, outPos), nor: both(soft.nor, outNor), mat: both(soft.mat, outMat), tone: both(soft.tone, outTone), ridge: both(soft.ridge, outRidge), idx: both(soft.idx, outIdx) };
+}
+
+function smooth(s: Skin, seed: number): Shaded {
   const { pos, idx, mat } = s;
   const tris = idx.length / 3;
   const ids = weldIds(pos);

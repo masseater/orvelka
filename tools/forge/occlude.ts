@@ -158,6 +158,7 @@ export interface RefineOptions {
   step: number;
   rounds: number;
   skin: number;
+  still?: readonly number[];
 }
 
 export function refine(s: Shaded, tree: Tree, o: RefineOptions): Lit {
@@ -168,6 +169,7 @@ export function refine(s: Shaded, tree: Tree, o: RefineOptions): Lit {
   const lift = 0.02 + o.skin / 2;
   const look = (v: number): number => open(tree, pos[v * 3]!, pos[v * 3 + 1]!, pos[v * 3 + 2]!, nor[v * 3]!, nor[v * 3 + 1]!, nor[v * 3 + 2]!, o.far, lift, o.skin * 3);
   const ao = mat.map((_, v) => look(v));
+  const still = new Set(o.still ?? []);
   const settled = new Set<number>();
   const K = 67108864;
   for (let round = 0; round < o.rounds; round++) {
@@ -176,7 +178,7 @@ export function refine(s: Shaded, tree: Tree, o: RefineOptions): Lit {
     for (let i = 0; i < idx.length; i++) {
       const a = idx[i]!, b = idx[i - (i % 3) + ((i + 1) % 3)]!;
       const key = Math.min(a, b) * K + Math.max(a, b);
-      if (settled.has(key) || mids.has(key)) continue;
+      if (settled.has(key) || mids.has(key) || still.has(mat[a]! & 31)) continue;
       const dx = pos[a * 3]! - pos[b * 3]!, dy = pos[a * 3 + 1]! - pos[b * 3 + 1]!, dz = pos[a * 3 + 2]! - pos[b * 3 + 2]!;
       const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (l < o.least) {

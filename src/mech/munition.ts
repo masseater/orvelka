@@ -4,7 +4,6 @@ import { bell, merge, rod } from "./kit.ts";
 import { type Poly, type V2, hull, lathe, slab, tube } from "./poly.ts";
 import { FENDER_PAINT } from "./fender.ts";
 import { FID_PAINT } from "./fid.ts";
-import { FRESNEL_PAINT } from "./fresnel.ts";
 import { HARPOON_PAINT, spear } from "./harpoon.ts";
 import { read } from "./index.ts";
 import { LIMPET_PAINT } from "./limpet.ts";
@@ -88,15 +87,6 @@ const MAKERS: Record<string, () => BufferGeometry> = {
     plates.push({ p: merge(...[4.2, 12.4].map((y) => hull([{ y: y - 0.55, w: 18.4, d: 2, c: 0.3 }, { y: y + 0.55, w: 18.4, d: 2, c: 0.3 }], frame).seam([0, y, 0], [0, 1, 0], 0.4, accent))), b: 0.05 });
     plates.push({ p: merge(...[-7.4, 7.4].flatMap((x) => [rod([x, 9, 0], [x * 0.94, 0, 5.4], 0.42, steel), rod([x, 9, 0], [x * 0.94, 0, -5.4], 0.42, steel)])) });
     return make("wall", 9, plates);
-  },
-  lens: () => {
-    const hoop = lathe([[2.9, -0.2], [3.4, -0.2], [3.4, 0.2], [2.9, 0.2], [2.9, -0.2]], 40, main, "z", [false, false]);
-    const glass = merge(...[2.8, 2.24, 1.68].map((r) => lathe([[r, -0.08], [r, 0.08], [r - 0.48, 0.28], [r - 0.5, 0.02], [r - 0.5, -0.08], [r, -0.08]], 36, MAT.edge, "z", [false, false])));
-    return make("lens", 11, [
-      { p: hoop }, { p: glass, b: 0.008 }, { p: lathe([[1.1, -0.1], [1.1, 0.1], [0.8, 0.34], [0.4, 0.46], [0.02, 0.5]], 28, eye, "z"), b: 0.008 },
-      { p: merge(...[0, 2.094, 4.189].map((a) => hull([{ y: 3.3, w: 0.8, d: 0.7, c: 0.16 }, { y: 4.2, w: 0.5, d: 0.5, c: 0.12 }], accent).turn(0, 0, a))) },
-      { p: bell(0.3, 0.6, frame, 12).move(0, -3.2, 0), b: 0.01 },
-    ], FRESNEL_PAINT);
   },
   dart: () => make("dart", 12, [{ p: dart() }, { p: merge(rod([0, 0, 1.5], [0, 0, 2.7], 0.14, steel), lathe([[0.2, 2.4], [0.2, 2.8], [0.1, 2.84]], 10, MAT.gun, "z")), b: 0.01 }], SEXTANT_PAINT),
   needle: () => make("needle", 13, [

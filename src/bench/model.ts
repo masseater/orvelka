@@ -36,7 +36,7 @@ export async function model(q: URLSearchParams): Promise<void> {
   scene.add(floor);
   const ids = (q.get("m") ?? "halyard").split(",");
   if (q.has("pack")) await Promise.all(ids.map((id) => load(id, true)));
-  if (q.get("lod") !== "1" && q.get("lod") !== "2") await Promise.all(ids.map(refine));
+  if (q.get("lod") !== "2") await Promise.all(ids.map(refine));
   const level = Number(q.get("lod") ?? 0);
   const m = mechOf(ids[0]!);
   const turns = (q.get("a") ?? "0,90,180,-35").split(",").map(Number);

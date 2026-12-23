@@ -4,6 +4,7 @@ import type { PartInfo } from "../../src/mech/build.ts";
 import type { Head, Stamp } from "../../src/mech/pack.ts";
 import type { Blueprint, Decal, PartSpec } from "./blueprint.ts";
 import { hash } from "./cache.ts";
+import { KIND } from "./kit.ts";
 import type { Skin } from "./finish.ts";
 import type { Lit, RefineOptions } from "./occlude.ts";
 import { type Bulk, Packer } from "./pack.ts";
@@ -48,12 +49,33 @@ function kin(b: Blueprint, bone: string): Set<string> {
 const facing = ({ right: r, up: u }: Decal, nor: Float32Array, q: number): boolean =>
   nor[q * 3]! * (r[1] * u[2] - r[2] * u[1]) + nor[q * 3 + 1]! * (r[2] * u[0] - r[0] * u[2]) + nor[q * 3 + 2]! * (r[0] * u[1] - r[1] * u[0]) > 0.15;
 
+function kindle(s: Lit, panes: ReadonlySet<number>, flames: ReadonlySet<number>): void {
+  const fire: number[] = [], glass: number[] = [];
+  s.mat.forEach((m, v) => {
+    if (flames.has(m & 31)) fire.push(v);
+    else if (panes.has(m & 31)) glass.push(v);
+  });
+  const step = Math.max(1, Math.floor(fire.length / 260));
+  const lamps = fire.filter((_, i) => i % step === 0);
+  for (const v of glass) {
+    let best = 0;
+    for (const f of lamps) {
+      const x = s.pos[f * 3]! - s.pos[v * 3]!, y = s.pos[f * 3 + 1]! - s.pos[v * 3 + 1]!, z = s.pos[f * 3 + 2]! - s.pos[v * 3 + 2]!;
+      const d = Math.sqrt(x * x + y * y + z * z) || 1e-6;
+      const face = (x * s.nor[v * 3]! + y * s.nor[v * 3 + 1]! + z * s.nor[v * 3 + 2]!) / d;
+      best = Math.max(best, Math.max(0, face * 1.25 - 0.25) / (1 + (d / 0.8) ** 1.5));
+    }
+    s.ao[v] = Math.round(Math.min(1, best) * 255);
+  }
+}
+
 async function forge(id: string): Promise<void> {
   const t0 = performance.now();
   const b = ((await import(`./mech/${id}.ts`)) as { default: () => Blueprint }).default();
   const coarse = b.loose ? Math.max(1.6, asked) : asked;
   const carved = await Promise.all(b.parts.map((_, part) => pool.run<Carved>({ kind: "carve", mech: id, part, errors: ERRORS.map((e, k) => (k ? e : e * coarse ** 2)), coarse })));
   const t1 = performance.now();
+  const prisms = (bone: string, lit?: boolean): number[] => Object.entries(b.loose?.[bone] ?? b.palette).filter(([, v]) => v.kind === KIND.prism && (lit === undefined || lit === !!v.glow)).map(([k]) => Number(k));
   const pieces: Piece[] = b.parts.flatMap((spec, part) => [{ spec, part, bone: spec.bone, mirror: false }, ...(spec.twin ? [{ spec, part, bone: spec.twin, mirror: true }] : [])]);
   const bones = b.bones.map((q) => q.name);
   const rest = Object.fromEntries(bones.map((n) => [n, b.rest(n)])) as Record<string, V3>;
@@ -90,13 +112,21 @@ async function forge(id: string): Promise<void> {
     const [bone, twin] = key.split("|") as [string, string];
     const wall = wallOf(bone, twin === "1");
     return ERRORS.map(async (_, level) => {
-      const options = coarse > 1 ? { ...REFINE[level]!, rounds: Math.min(2, REFINE[level]!.rounds) } : REFINE[level]!;
+      const still = prisms(bone);
+      const options = { ...REFINE[level]!, ...(b.loose ? { rounds: 1, step: 0.16, least: 0.4 } : coarse > 1 ? { rounds: Math.min(2, REFINE[level]!.rounds) } : {}), ...(still.length ? { still } : {}) };
       const parts = list.map((i) => ({ skin: carved[i]!.levels[level]! as Skin, seed: i }));
       const out = await pool.run<Lit[]>({ kind: "light", key: hash("light", wall.key, list.map((i) => carved[i]!.key + i).join(), String(level), JSON.stringify(options), bone), parts, wall: { pos: wall.pos, idx: wall.idx }, options });
       out.forEach((l, k) => (lit[list[k]!]![level] = l));
     });
   }));
   const t2 = performance.now();
+
+  if (flag("heavy")) {
+    const rows = b.parts.map((p, k) => ({ name: `${p.bone}.${p.name}`, tris: ERRORS.map((_, l) => `${carved[k]!.levels[l]!.idx.length / 3}>${lit[k]![l]!.idx.length / 3}`), n: lit[k]![0]!.idx.length })).sort((p, q) => q.n - p.n);
+    const sum = (pick: (k: number) => number): number => b.parts.reduce((a, p, k) => a + pick(k) * (p.twin ? 2 : 1), 0);
+    console.log(`  carved ${ERRORS.map((_, l) => sum((k) => carved[k]!.levels[l]!.idx.length / 3)).join("/")} lit ${ERRORS.map((_, l) => sum((k) => lit[k]![l]!.idx.length / 3)).join("/")}`);
+    for (const r of rows.slice(0, 25)) console.log(`  ${r.name} ${r.tris.join(" ")}`);
+  }
 
   const stamps: Stamp[] = [];
   const stickers = [...new Set(b.decals.map((d) => d.key))];
@@ -117,6 +147,10 @@ async function forge(id: string): Promise<void> {
     stampOf.set(key, stamps.length);
     return stamps.length;
   };
+  b.parts.forEach((p, i) => {
+    const panes = new Set(prisms(p.bone, false)), flames = new Set(prisms(p.bone, true));
+    if (panes.size) for (const s of lit[i]!) kindle(s, panes, flames);
+  });
   const gather = (level: number, list: readonly Piece[] = pieces): Bulk => {
     const use = list.map((p) => ({ p, s: lit[p.part]![level]! }));
     const n = use.reduce((a, u) => a + u.s.mat.length, 0);
@@ -203,12 +237,6 @@ async function forge(id: string): Promise<void> {
   const tris = [...fine, far, solid].map((l) => l.tris).join("/");
   const verts = [...fine, far, solid].map((l) => l.verts).join("/");
   console.log(`${id} parts ${b.parts.length} tris ${tris} verts ${verts} size ${Math.round(best.length / 1024)}+${Math.round(file.length / 1024)}KB carve ${Math.round(t1 - t0)}ms light ${Math.round(t2 - t1)}ms total ${Math.round(performance.now() - t0)}ms`);
-  if (flag("heavy")) {
-    const rows = b.parts.map((p, k) => ({ name: `${p.bone}.${p.name}`, tris: ERRORS.map((_, l) => `${carved[k]!.levels[l]!.idx.length / 3}>${lit[k]![l]!.idx.length / 3}`), n: lit[k]![0]!.idx.length })).sort((p, q) => q.n - p.n);
-    const sum = (pick: (k: number) => number): number => b.parts.reduce((a, p, k) => a + pick(k) * (p.twin ? 2 : 1), 0);
-    console.log(`  carved ${ERRORS.map((_, l) => sum((k) => carved[k]!.levels[l]!.idx.length / 3)).join("/")} lit ${ERRORS.map((_, l) => sum((k) => lit[k]![l]!.idx.length / 3)).join("/")}`);
-    for (const r of rows.slice(0, 25)) console.log(`  ${r.name} ${r.tris.join(" ")}`);
-  }
 }
 
 try {

@@ -1,6 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
-import { HARD, KIND, M, above, aim, bellows, below, between, blades, bolt, bolts, cord, eyebolt, fromFront, fromSide, hand, hatch, hose, hub, kort, lamp, lay, louver, piston, squash, stout, wing } from "../kit.ts";
-import { type Shape, type Slice, type Solid, type V2, type V3, add, around, ball, box, circle, compile, curve, cut, cut2, cyl, egg, extrude, groove, grow, half, lathe, limb, loft, meet, mirrored, move, ngon, only, paint, plate, poly, prism, rect, ring, sink, spin, spline, stud, sym, sym2, tint, tube, turn, turn2, views, weld, wire2 } from "../sdf.ts";
+import { HARD, KIND, M, above, aim, bellows, below, between, blades, bolt, bolts, cord, eyebolt, fromFront, fromSide, hand, hatch, hose, hub, kort, lamp, land, lay, louver, piston, probe, squash, stout, wing } from "../kit.ts";
+import { type Shape, type Slice, type Solid, type V2, type V3, add, around, ball, box, circle, curve, cut, cut2, cyl, egg, extrude, groove, grow, half, lathe, limb, loft, meet, mirrored, move, ngon, only, paint, plate, poly, prism, rect, ring, sink, spin, spline, stud, sym, sym2, tint, tube, turn, turn2, views, weld, wire2 } from "../sdf.ts";
 
 const { main, second, accent, frame, steel, rubber, eye, trim, dark, glass, gun, rope, cloth, extra: lead, more: hide, lamp: glow, star: amber } = M;
 
@@ -247,25 +247,6 @@ function corselet(b: Blueprint): void {
     cord([[0.4, 1.14, 1.78], [0.38, 1.0, 1.92], [0.34, 0.8, 1.94]], 0.05),
     paint(move(turn(ring(0.075, 0.03, "z"), -0.1, 0, 0), 0.34, 0.82, 1.94), steel),
   )), { h: 0.018, name: "lanyards" });
-}
-
-const probe = (s: Solid): { dist: (x: number, y: number, z: number) => number } => compile(s, 0);
-function land(dist: (x: number, y: number, z: number) => number, from: V3, dir: V3): [V3, V3] {
-  const p = [...from] as [number, number, number];
-  for (let i = 0; i < 200; i++) {
-    const d = dist(...p);
-    if (d < 1e-3) break;
-    for (let k = 0; k < 3; k++) p[k]! += dir[k]! * Math.max(0.003, d * 0.7);
-  }
-  const e = 0.02;
-  const g = [0, 1, 2].map((k) => {
-    const q = [...p] as [number, number, number], r = [...p] as [number, number, number];
-    q[k]! += e;
-    r[k]! -= e;
-    return dist(...q) - dist(...r);
-  });
-  const l = Math.hypot(...g) || 1;
-  return [p, [g[0]! / l, g[1]! / l, g[2]! / l]];
 }
 
 function helmet(b: Blueprint): void {
@@ -651,7 +632,7 @@ function boot(b: Blueprint): void {
   c = cut(c, aim(cyl(0.43, -0.7, 1.4, "y"), out, [0, -2.42, -1.2]), { mat: dark, c: 0.04 });
   b.armor("knee", c, { mat: main, name: "hull", marks: [{ key: "draft/w/6", at: [0.52, -1.6, 0.6], n: [0.62, 0, 0.78], w: 0.18 }] });
   const row = [-1.16, -1.36, -1.56, -1.76, -1.94];
-  const { dist } = compile(c, 0);
+  const { dist } = probe(c);
   const spot = (x: number, y: number, lift: number): V3 => {
     const [p, n] = land(dist, [x, y, -3], [0, 0, 1]);
     return [p[0] + n[0] * lift, p[1] + n[1] * lift, p[2] + n[2] * lift];
