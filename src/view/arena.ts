@@ -1,6 +1,6 @@
 import { NeutralToneMapping, FogExp2, Color, Mesh, PCFShadowMap, Scene, type Vector3, WebGPURenderer } from "three/webgpu";
 import { type Stage } from "../sim/stage.ts";
-import { propMaterial, soilMaterial } from "./material.ts";
+import { propMaterial, soilMaterial } from "./ground.ts";
 import { environment, fill, skyDome, sunLight } from "./sky.ts";
 import { LOOKS, buildGround, buildStage, linear } from "./stagebuild.ts";
 
