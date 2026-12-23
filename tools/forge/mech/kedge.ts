@@ -1,6 +1,8 @@
 import { Blueprint } from "../blueprint.ts";
+import { nut as hexNut } from "../joinery.ts";
 import { HARD, KIND, M, above, aim, bellows, below, between, blades, bolt, bolts, cord, eyebolt, fromFront, fromSide, hand, hatch, hose, hub, kort, lamp, land, lay, louver, piston, probe, squash, stout, wing } from "../kit.ts";
-import { type Shape, type Slice, type Solid, type V2, type V3, add, around, ball, box, circle, curve, cut, cut2, cyl, egg, extrude, groove, grow, half, lathe, limb, loft, meet, mirrored, move, ngon, only, paint, plate, poly, prism, rect, ring, sink, spin, spline, stud, sym, sym2, tint, tube, turn, turn2, views, weld, wire2 } from "../sdf.ts";
+import { type Shape, type Slice, type Solid, type V2, type V3, add, around, ball, box, circle, curve, cut, cut2, cyl, egg, extrude, groove, grow, half, lathe, limb, link, loft, meet, mirrored, move, ngon, only, paint, plate, poly, prism, rect, ring, sink, spin, spline, stud, sym, sym2, tint, tube, turn, turn2, views, weld, wire2 } from "../sdf.ts";
+import { mix, oct, strip, turnZ, turned } from "../turnery.ts";
 
 const { main, second, accent, frame, steel, rubber, eye, trim, dark, glass, gun, rope, cloth, extra: lead, more: hide, lamp: glow, star: amber } = M;
 
@@ -798,4 +800,33 @@ export function barge(b: Blueprint): void {
     move(lay(0.27, 0.075, [0.05, 0.18], { turns: 6 }), 0.72, 0.36, -1.6),
     move(add(paint(box(0.42, 0.09, 0.3, 0.03), main), paint(move(box(0.34, 0.03, 0.22, 0.015), 0, 0.09, 0), second)), -0.66, 0.42, -1.5),
   ), { h: 0.02, name: "fittings" });
+}
+
+export function flukeShot(b: Blueprint): void {
+  const arc = strip(Array.from({ length: 13 }, (_, i): V2 => {
+    const a = mix(-0.2, Math.PI + 0.2, i / 12);
+    return [Math.cos(a) * 0.62, 0.34 + Math.sin(a) * 0.62];
+  }), (t) => 0.12 * Math.sin(Math.PI * mix(0.14, 0.86, t)) ** 0.7);
+  const palm = move(turn(paint(extrude(poly([[0, 0.34], [0.2, 0.06, 0.03], [0.16, -0.18, 0.03], [-0.16, -0.18, 0.03], [-0.2, 0.06, 0.03]]), "x", -0.05, 0.05, 0.015), accent), 0, 0, 0.18), 0.6, 0.28, 0);
+  b.frame("fluke", turnZ(add(
+    paint(extrude(poly(arc), "z", -0.1, 0.1, 0.025), lead), sym(palm), paint(loft("y", [oct(-1.0, 0.07, 0.07, 0.08, 0.08, 0.02), oct(0.9, 0.12, 0.12, 0.13, 0.13, 0.04)], { c: 0.015, linear: true }), main),
+    turned([[0, 0.82], [0.22, 0.82, 0.02], [0.2, 0.98, 0.03], [0.06, 1.16, 0.02], [0, 1.16]], steel), paint(add(move(cyl(0.06, -0.6, 0.6, "z", 0.01), 0, -0.72, 0), ...[-0.6, 0.6].map((z) => move(ball(0.105), 0, -0.72, z))), second),
+    turned([[0.05, -0.84], [0.14, -0.84, 0.02], [0.14, -0.6, 0.02], [0.05, -0.6]], trim), paint(move(ring(0.14, 0.042, "x"), 0, -1.1, 0), trim),
+  )), { h: 0.03, name: "fluke shot" });
+}
+
+export function buoyMine(b: Blueprint): void {
+  const horn = add(turned([[0, 1.5], [0.27, 1.5], [0.27, 1.66, 0.02], [0.2, 1.7, 0.01], [0, 1.7]], gun), turned([[0, 1.68], [0.15, 1.68], [0.12, 2.02, 0.05], [0, 2.1, 0.05]], trim));
+  const horns = [0, 1, 2, 3, 4, 5].map((i) => {
+    const a = (i * Math.PI) / 3, e = i % 2 ? 0.52 : -0.46;
+    return aim(horn, [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)], [0, 0, 0]);
+  });
+  b.frame("mine", add(
+    turned([[0, -1.6, 0, 0.427], [1.594, -0.13], [0, -0.13]], main), turned([[1.594, 0.13, 0, 0.427], [0, 1.6], [0, 0.13]], accent), turned([[1.2, -0.15], [1.61, -0.15], [1.61, 0.15], [1.2, 0.15]], second),
+    turned([[1.4, -0.07], [1.76, -0.07, 0.02], [1.76, 0.07, 0.02], [1.4, 0.07]], steel), around(move(hexNut(0.075), 0, 0.075, 1.69), "y", 12), ...horns,
+    turned([[0, 1.5], [0.46, 1.5, 0.02], [0.42, 1.68, 0.03], [0.28, 1.74], [0, 1.74]], gun), turned([[0, 1.7], [0.13, 1.7], [0.13, 2.36], [0.27, 2.4, 0.02], [0.27, 2.48], [0, 2.48]], frame), turned([[0, 2.44], [0.21, 2.44], [0.24, 2.62, 0.08], [0.16, 2.84], [0, 2.84]], amber),
+    paint(around(tube([[0, 1.62, 0.4], [0, 2.3, 0.36], [0, 2.86, 0.27]], 0.034), "y", 4, Math.PI / 4), steel), turned([[0, 2.8], [0.36, 2.8, 0.02], [0.34, 2.88, 0.02], [0.07, 3.06, 0.02], [0, 3.06]], trim),
+    ...[1, -1].map((k) => paint(move(ring(0.17, 0.05, "x"), k * 0.7, 1.5, 0), steel)), turned([[0, -1.78], [0.2, -1.78, 0.02], [0.3, -1.56], [0, -1.5]], gun),
+    paint(add(move(turn(link(0.1, 0.12, 0.05), 0, 0, Math.PI / 2), 0, -1.96, 0), move(turn(link(0.1, 0.12, 0.05), 0, Math.PI / 2, Math.PI / 2), 0, -2.3, 0)), steel),
+  ), { h: 0.03, name: "buoy mine" });
 }

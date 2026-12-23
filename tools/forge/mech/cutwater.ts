@@ -1,6 +1,8 @@
 import { Blueprint } from "../blueprint.ts";
+import { tracer } from "../joinery.ts";
 import { type Dots, HARD, KIND, M, above, aim, anchor, bell, bellows, below, between, blades, chain, cowl, fromFront, fromSide, hand, hatch, hose, hub, louver, piston, porthole, volute } from "../kit.ts";
-import { type Knot, type Shape, type Slice, type Solid, type V2, type V3, add, add2, around, ball, box, circle, cut, cut2, cyl, deg, extrude, flip, groove, grow, half, lathe, limb, loft, meet, mirrored, move, none, only, paint, plate, poly, pose, prism, rect, ring, row, scale, sink, spin, stud, sym, tint, tube, turn, views, wire2 } from "../sdf.ts";
+import { type Knot, type Shape, type Slice, type Solid, type V2, type V3, add, add2, around, ball, box, circle, cut, cut2, cyl, deg, extrude, flip, groove, grow, half, lathe, limb, link, loft, meet, mirrored, move, none, only, paint, plate, poly, pose, prism, rect, ring, row, scale, sink, spin, stud, sym, tint, tube, turn, views, wire2 } from "../sdf.ts";
+import { mix, oct, strip, turnZ, turned } from "../turnery.ts";
 
 const { main, second, accent, frame, steel, rubber, eye, trim, dark, glass, iron, copper, red, extra, more, rope } = M;
 
@@ -677,4 +679,33 @@ export function sword(b: Blueprint, away = 0): void {
   ), 0, 0, away), { h: 0.02, name: "tiller" });
   b.muzzles.blade = { bone: "blade", at: [0, -0.4, 13] };
   b.muzzles.bladeRoot = { bone: "blade", at: [0, -0.4, 2] };
+}
+
+export function ramShot(b: Blueprint): void {
+  const rib = (y: number, tall: number, w: number, k: number): Slice => ({ at: y, p: [[0, tall, 1], [w * k, tall * 0.7, 1], [w, 0, 1], [w * k, -tall * 0.7, 1], [0, -tall, 1], [-w * k, -tall * 0.7, 1], [-w, 0, 1], [-w * k, tall * 0.7, 1]] });
+  const beak = paint(loft("y", [rib(0.46, 0.45, 0.45, 0.7), rib(0.9, 0.53, 0.33, 0.72), rib(1.36, 0.5, 0.15, 0.7), rib(1.66, 0.34, 0.045, 0.7), rib(1.8, 0.16, 0.012, 0.7)], { c: 0.006, linear: true }), steel);
+  b.frame("shell", turnZ(add(
+    beak, turned([[0, -1.1], [0.36, -1.1, 0.02], [0.5, -1.02, 0.03], [0.5, -0.9, 0.02], [0.41, -0.86], [0.41, -0.78], [0, -0.78]], trim),
+    tracer(0.13, -1.1), turned([[0, -0.8], [0.46, -0.8, 0.01], [0.46, 0.3], [0, 0.3]], main),
+    ...[-0.6, -0.34].map((y) => turned([[0.4, y - 0.08], [0.505, y - 0.06, 0.01], [0.505, y + 0.06, 0.01], [0.4, y + 0.08]], copper)),
+    turned([[0.3, 0.26], [0.5, 0.26, 0.015], [0.5, 0.44, 0.02], [0.44, 0.52], [0.3, 0.52]], extra),
+  )), { h: 0.03, name: "ram shot" });
+}
+
+export function dragAnchor(b: Blueprint): void {
+  const arc = strip(Array.from({ length: 17 }, (_, i): V2 => {
+    const a = mix(-0.24, Math.PI + 0.24, i / 16);
+    return [Math.cos(a) * 1.24, 0.16 + Math.sin(a) * 1.2];
+  }), (t) => 0.21 * Math.sin(Math.PI * mix(0.1, 0.9, t)) ** 0.7);
+  const palm = move(turn(add(
+    paint(extrude(poly([[0, 0.52], [0.3, 0.1, 0.04], [0.24, -0.26, 0.04], [-0.24, -0.26, 0.04], [-0.3, 0.1, 0.04]]), "x", -0.06, 0.05, 0.02), steel),
+    paint(extrude(poly([[0, 0.34], [0.05, -0.2], [-0.05, -0.2]]), "x", -0.13, 0, 0.015), more),
+  ), 0, 0, 0.2), 1.16, 0.08, 0);
+  const stock = extrude(poly([[-1.24, -0.08], [-0.24, -0.15], [0.24, -0.15], [1.24, -0.08], [1.24, 0.08], [0.24, 0.15], [-0.24, 0.15], [-1.24, 0.08]]), "x", -0.12, 0.12, 0.025);
+  b.frame("hook", turnZ(add(
+    paint(extrude(poly(arc), "z", -0.16, 0.16, 0.035), more), palm, flip(palm), paint(loft("y", [oct(-1.86, 0.1, 0.1, 0.12, 0.12, 0.04), oct(0.6, 0.15, 0.15, 0.2, 0.2, 0.06), oct(1.36, 0.22, 0.22, 0.24, 0.24, 0.08)], { c: 0.02, linear: true }), main),
+    turned([[0, 1.24], [0.34, 1.24, 0.03], [0.32, 1.44, 0.04], [0.1, 1.74, 0.03], [0, 1.74]], steel), move(paint(stock, accent), 0, -1.34, 0),
+    ...[-1.08, -0.3, 0.3, 1.08].map((z) => paint(move(box(0.14, 0.17 - Math.abs(z) * 0.06, 0.06, 0.015), 0, -1.34, z), trim)),
+    paint(add(move(ring(0.19, 0.055, "x"), 0, -2.0, 0), move(turn(link(0.09, 0.12, 0.05), 0, 0, Math.PI / 2), 0, -2.3, 0), move(turn(link(0.09, 0.12, 0.05), 0, Math.PI / 2, Math.PI / 2), 0, -2.62, 0)), steel),
+  )), { h: 0.03, name: "drag anchor" });
 }

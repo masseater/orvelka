@@ -77,7 +77,7 @@ async function forge(id: string): Promise<void> {
   const coarse = b.loose ? Math.max(1.6, asked) : asked;
   const carved = await Promise.all(b.parts.map((_, part) => pool.run<Carved>({ kind: "carve", mech: id, part, errors: ERRORS.map((e, k) => (k ? e : e * coarse ** 2)), coarse })));
   const t1 = performance.now();
-  const prisms = (bone: string, lit?: boolean): number[] => Object.entries(b.loose?.[bone] ?? b.palette).filter(([, v]) => v.kind === KIND.prism && (lit === undefined || lit === !!v.glow)).map(([k]) => Number(k));
+  const prisms = (bone: string, lit?: boolean): number[] => Object.entries(b.loose?.[bone]?.palette ?? b.palette).filter(([, v]) => v.kind === KIND.prism && (lit === undefined || lit === !!v.glow)).map(([k]) => Number(k));
   const pieces: Piece[] = b.parts.flatMap((spec, part) => [{ spec, part, bone: spec.bone, mirror: false }, ...(spec.twin ? [{ spec, part, bone: spec.twin, mirror: true }] : [])]);
   const bones = b.bones.map((q) => q.name);
   const rest = Object.fromEntries(bones.map((n) => [n, b.rest(n)])) as Record<string, V3>;
@@ -195,8 +195,8 @@ async function forge(id: string): Promise<void> {
   };
   if (b.loose) {
     const pack = new Packer();
-    const items = Object.entries(b.loose).map(([name, palette]) => {
-      const bulk = gather(0, pieces.filter((p) => p.bone === name));
+    const items = Object.entries(b.loose).map(([name, { palette, level }]) => {
+      const bulk = gather(level, pieces.filter((p) => p.bone === name));
       const { lo, step } = frameOf([bulk]);
       return { name, palette, lo, step, lump: pack.lump(bulk, lo, step, false) };
     });

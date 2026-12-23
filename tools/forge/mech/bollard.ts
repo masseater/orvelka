@@ -1,8 +1,10 @@
 import { Blueprint } from "../blueprint.ts";
 import { HARD, KIND, M, above, aim, archFender, bell, bellows, below, between, blades, bolt, bolts, chain, cord, eyebolt, fromFront, fromSide, fromTop, hand, hose, hub, lay, louver, mooringRing, mushroom, piston } from "../kit.ts";
+import { nut as hexNut, tracer, wrapped } from "../joinery.ts";
 import { type Knot, type Slice, type Solid, type V2, type V3, add, around, ball, box, circle, cut, cut2, cyl, deg, extrude, groove, grow, half, lathe, limb, loft, meet, mirrored, move, none, only, paint, plate, poly, prism, rect, ring, shell, sink, spin, sym, tint, tube, turn, views, weld } from "../sdf.ts";
+import { turnZ, turned } from "../turnery.ts";
 
-const { main, second, accent, frame, steel, rubber, eye, trim, dark, glass, iron, gun, red, rope, lamp: glow } = M;
+const { main, second, accent, frame, steel, rubber, eye, heat, trim, dark, glass, iron, gun, red, rope, lamp: glow } = M;
 
 export const BOLLARD = {
   ...HARD,
@@ -555,4 +557,59 @@ function tetrapod(b: Blueprint): void {
     paint(move(cyl(0.28, -0.78, 0.78, "x", 0.04), 0, 0.04, 0.0), frame),
     ...[-1, 1].map((k) => paint(add(...[0.4, 0.85, 1.25].map((z) => move(box(0.28, 0.07, 0.15, 0.03), k * (0.36 + z * 0.42), -0.6, z))), rubber)),
   ), { h: 0.022, name: "pads" });
+}
+
+const strapped = (r: number, y: number, n = 6): Solid => add(turned([[r - 0.16, y - 0.09], [r + 0.03, y - 0.09, 0.015], [r + 0.03, y + 0.09, 0.015], [r - 0.16, y + 0.09]], trim), around(aim(hexNut(0.055), [0, 0, 1], [0, y, r + 0.03]), "y", n));
+
+export function breaker(b: Blueprint): void {
+  b.frame("bolt", turnZ(add(
+    turned([[0, -1.9], [0.44, -1.9, 0.02], [0.66, -1.7, 0.03], [0.66, -1.42], [0, -1.42]], steel), tracer(0.17, -1.9),
+    wrapped(0.68, -1.44, 0.66, { cols: 8, turns: 0.42, n: 3, ink: (c) => (c % 2 ? iron : main) }), strapped(0.68, -1.32), strapped(0.68, 0.56),
+    turned([[0, 0.62], [0.68, 0.62], [0.68, 1.16, 0.14], [0.36, 2.2, 0.03], [0, 2.2]], second), turned([[0, 2.12], [0.27, 2.12], [0.27, 2.3, 0.02], [0.14, 2.48, 0.03], [0, 2.48]], trim),
+  )), { h: 0.03, name: "breaker shell" });
+}
+
+export function roamer(b: Blueprint): void {
+  b.frame("missile", turnZ(add(
+    turned([[0, -1.46], [0.28, -1.46], [0.43, -1.1, 0.12], [0.43, 0.66], [0, 0.66]], main), turned([[0, 0.62], [0.43, 0.62], [0.43, 0.9], [0, 0.9]], accent), turned([[0, 0.88], [0.43, 0.88], [0.41, 1.3, 0.24], [0.25, 1.66, 0.02], [0, 1.66]], iron),
+    turned([[0.17, 1.6], [0.27, 1.6], [0.26, 1.72, 0.02], [0.2, 1.76, 0.01], [0.17, 1.72]], steel), turned([[0, 1.6], [0.19, 1.6], [0.19, 1.7, 0, 0.04], [0, 1.86]], eye), turned([[0.36, -0.7], [0.455, -0.68, 0.01], [0.455, -0.54, 0.01], [0.36, -0.52]], iron),
+    turned([[0.69, -1.68], [0.755, -1.68, 0.02], [0.8, -1.4, 0.02], [0.77, -1.02, 0.015], [0.73, -1.02, 0.015], [0.74, -1.4]], main), turned([[0.75, -1.3], [0.815, -1.29], [0.808, -1.17], [0.75, -1.16]], iron),
+    paint(around(move(box(0.026, 0.2, 0.2, 0.01), 0, -1.32, 0.56), "y", 4, Math.PI / 4), frame), paint(around(extrude(poly([[0.4, -0.36], [0.58, -0.3, 0.02], [0.52, 0.42, 0.02], [0.4, 0.56]]), "x", -0.022, 0.022, 0.008), "y", 4), accent),
+    turned([[0.16, -1.76], [0.25, -1.78, 0.01], [0.3, -1.42], [0.16, -1.42]], gun), turned([[0, -1.62], [0.2, -1.62], [0.2, -1.5], [0, -1.5]], heat),
+  )), { h: 0.03, name: "roaming missile" });
+}
+
+export function keg(b: Blueprint): void {
+  const end = add(turned([[0, 1.22], [0.56, 1.22], [0.56, 1.36, 0.02], [0.4, 1.4, 0.02], [0, 1.4]], trim), turned([[0, 1.36], [0.2, 1.36], [0.2, 1.52, 0.03], [0, 1.52]], steel), around(move(hexNut(0.06), 0, 1.37, 0.47), "y", 6));
+  b.frame("lob", turnZ(add(
+    turned([[0, -1.26], [0.84, -1.26], [0.88, -1.42, 0.02], [1.0, -1.42, 0.03], [1.06, -1.28, 0.05], [1.06, 1.28, 0.05], [1.0, 1.42, 0.03], [0.88, 1.42, 0.02], [0.84, 1.26], [0, 1.26]], main),
+    ...[-0.72, 0.72].map((y) => turned([[0.98, y - 0.13], [1.13, y - 0.09, 0.04], [1.13, y + 0.09, 0.04], [0.98, y + 0.13]], iron)),
+    wrapped(1.075, -0.38, 0.38, { cols: 16, turns: 0.1, n: 2, ink: (c) => (c % 2 ? iron : accent) }), end, turn(end, Math.PI, 0, 0),
+    ...[1, -1].map((k) => paint(tube([[k * 1.02, -0.32, 0], [k * 1.3, -0.24, 0], [k * 1.36, 0, 0], [k * 1.3, 0.24, 0], [k * 1.02, 0.32, 0]], 0.055), steel)),
+  )), { h: 0.03, name: "depth charge" });
+}
+
+export function boom(b: Blueprint): void {
+  const posts = [-8.5, -2.86, 2.86, 8.5], bays = [-5.68, 0, 5.68];
+  const beam = poly([[-0.56, -0.98], [0.56, -0.98], [0.56, -0.7], [0.17, -0.7], [0.17, 0.7], [0.56, 0.7], [0.56, 0.98], [-0.56, 0.98], [-0.56, 0.7], [-0.17, 0.7], [-0.17, -0.7], [-0.56, -0.7]]);
+  const plank = extrude(poly([[-2.24, -2.12], [2.24, -2.12], [2.24, 2.12], [-2.24, 2.12]]), "z", -0.46, 0.46, 0.13);
+  const pad = add(
+    paint(extrude(poly([[-0.7, 0.4], [0.7, 0.4], [0.5, 0.92, 0.1], [-0.5, 0.92, 0.1]]), "y", 1.2, 15.4, 0.1), rubber),
+    ...[3.2, 8.3, 13.4].map((y) => add(move(paint(box(0.62, 2.1, 0.08, 0.05), accent), 0, y, 0.98), ...[-1.5, 1.5].flatMap((v) => [-0.36, 0.36].map((x) => aim(hexNut(0.13), [0, 0, 1], [x, y + v, 1.06]))))),
+  );
+  const shore = (x: number): Solid => paint(add(
+    tube([[x, 13.4, -0.9], [x, 0.3, -6.2]], 0.34), tube([[x, 6.6, -0.9], [x, 0.3, -3.6]], 0.24), move(box(0.9, 0.18, 1.7, 0.06), x, 0.18, -5.0), move(box(0.5, 0.7, 0.16, 0.04), x, 13.4, -0.98), move(box(0.42, 0.56, 0.16, 0.04), x, 6.6, -0.98),
+  ), trim);
+  const bitt = turned([[0, 18.7], [0.86, 18.7, 0.05], [0.86, 18.95, 0.05], [0.5, 19.06, 0.05], [0.44, 19.5, 0.1], [0.74, 19.78, 0.06], [0.7, 20.06, 0.12], [0, 20.16]], iron);
+  b.frame("wall", add(
+    paint(add(...posts.map((x) => move(extrude(beam, "y", 0, 17.7, 0.04), x, 0, 0))), main), ...bays.flatMap((x) => [0, 1, 2, 3].map((i) => paint(move(plank, x, 2.14 + i * 4.36, 0), second))),
+    paint(move(box(8.4, 8.6, 0.2), 0, 8.7, 0), dark), paint(move(box(9.05, 0.62, 1.06, 0.1), 0, 18.16, 0), main),
+    paint(add(...[1, -1].flatMap((s) => Array.from({ length: 9 }, (_, i) => {
+      const x = -8.9 + i * 2.0;
+      return extrude(poly([[x, 17.62], [x + 0.9, 17.62], [x + 1.7, 18.7], [x + 0.8, 18.7]]), "z", Math.min(s * 1.04, s * 1.085), Math.max(s * 1.04, s * 1.085));
+    }))), iron),
+    ...bays.map((x) => move(pad, x, 0, 0)), ...[4.18, 12.5].map((y) => paint(move(box(8.9, 0.32, 0.2, 0.05), 0, y, -0.86), trim)), ...[-5.68, 5.68].map(shore), ...[-5.68, 5.68].map((x) => move(bitt, x, 0, 0)),
+    paint(add(...[-0.62, 0.62].map((x) => tube([[x, 0.4, -1.3], [x, 17.9, -1.3], [x, 19.2, -1.1], [x, 19.3, -0.5]], 0.09)), ...Array.from({ length: 13 }, (_, i) => move(cyl(0.065, -0.62, 0.62, "x"), 0, 1.2 + i * 1.32, -1.3))), accent),
+    turned([[0, 18.7], [0.3, 18.7, 0.03], [0.24, 19.0], [0, 19.0]], gun), turned([[0, 18.96], [0.22, 18.96], [0.22, 19.36, 0.08], [0, 19.46]], eye),
+  ), { h: 0.05, name: "boom" });
 }

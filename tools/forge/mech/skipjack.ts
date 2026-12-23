@@ -2,7 +2,7 @@ import { Blueprint } from "../blueprint.ts";
 import { type Form, type Rib, type Ribbed, glide, pin, plank, ribbed } from "../form.ts";
 import { HARD, KIND, M, aim, bellows, hand } from "../kit.ts";
 import { type Knot, type Shape, type Slice, type Solid, type Stop, type V2, type V3, add, around, ball, box, circle, cut2, cyl, extrude, fine, flip, half, loft, meet, move, move2, paint, patch, poly, pose, rect, ring, rotation, spin, tube, turn, turn2 } from "../sdf.ts";
-import { TAU, cylm, mix, nut, run, step, strip, turnX, turned, unit } from "../turnery.ts";
+import { type Dot, TAU, cylm, mix, nut, run, step, strip, turnX, turned, unit } from "../turnery.ts";
 
 const { main: shell, second: stripe, accent: lemon, frame, steel, rubber, eye, heat, trim: vein, dark, gun, inner, lamp: light, extra: rock, more: slate, deck: navy, cloth: sail, iron: belly } = M;
 
@@ -502,3 +502,23 @@ function board(b: Blueprint): void {
   b.muzzles.blade = { bone: "blade", at: [0, spine(BLADE), BLADE] };
 }
 
+export function skimmer(b: Blueprint): void {
+  const s = pebble(1.66, 1.42, 0.42, { back: 0.34, pole: 62, veins: [[0.36, 0.4], [0.425, 0.44], [0.66, 0.685]], egg: 0.12, crown: 3 });
+  b.frame("stone", s.body, { h: 0.03, name: "skimming stone" });
+}
+
+export function drifter(b: Blueprint): void {
+  const R = 1.46, globe = patch((u, v) => {
+    const a = u * TAU, e = (v - 0.5) * Math.PI;
+    return [Math.sin(a) * Math.cos(e) * R, Math.sin(e) * R, Math.cos(a) * Math.cos(e) * R];
+  }, { u: run(0, 1, 18), v: [[0], [0.1], [0.2, 1], [0.32, 1], [0.44], [0.56], [0.68, 1], [0.8, 1], [0.9], [1]], ring: true, ink: (_, v) => (v > 0.32 && v < 0.68 ? light : v > 0.2 && v < 0.8 ? eye : lemon) });
+  const line = (way: number, i: number): Solid => tube(Array.from({ length: 9 }, (_, k): V3 => {
+    const t = k / 8, e = mix(-1.22, 1.22, t), a = (i / 6 + way * t * 0.36) * TAU, q = R + 0.03;
+    return [Math.sin(a) * Math.cos(e) * q, Math.sin(e) * q, Math.cos(a) * Math.cos(e) * q];
+  }), 0.05);
+  const cup: Dot[] = [[0, 1.3], [0.56, 1.3, 0.02], [0.6, 1.42, 0.02], [0.4, 1.66, 0.04], [0.22, 1.72, 0.02], [0, 1.72]];
+  b.frame("lamp", add(
+    globe, paint(add(...[0, 1, 2, 3, 4, 5].flatMap((i) => [line(1, i), line(-1, i + 0.5)])), navy), turned(cup, navy), turn(turned(cup, navy), Math.PI, 0, 0), ...[1.34, -1.34].map((y) => paint(move(ring(0.6, 0.055, "y"), 0, y, 0), lemon)),
+    paint(tube([[-0.2, 1.66, 0], [-0.24, 1.98, 0], [0, 2.22, 0], [0.24, 1.98, 0], [0.2, 1.66, 0]], 0.06), steel), turned([[0, -2.44], [0.16, -2.42, 0.05], [0.3, -2.2, 0.1], [0.2, -1.84, 0.05], [0.08, -1.7], [0, -1.7]], rock),
+  ), { h: 0.03, name: "drifting lamp" });
+}

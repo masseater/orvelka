@@ -1,8 +1,9 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Form, form, glide, horn, hull, pin, round, skin, trail } from "../form.ts";
+import { tracer, wrapped } from "../joinery.ts";
 import { HARD, KIND, M, aim, hand } from "../kit.ts";
 import { type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, curve, cut2, cyl, extrude, fine, flip, lathe, limb, move, paint, patch, poly, rect, ring, sym, tube, turn } from "../sdf.ts";
-import { type Dot, TAU, alongZ, cylm, join, mix, nut, run, step, turnX, turned, unit } from "../turnery.ts";
+import { type Dot, TAU, alongZ, cylm, join, mix, nut, run, step, turnX, turnZ, turned, unit } from "../turnery.ts";
 
 const { main, second: blue, accent: scarlet, frame, steel, rubber, eye, heat, trim: brass, dark, gun, inner: leather, lamp, extra: yellow, more: navy, cloth: canvas, rope, red: beacon, port: buntR, star: buntY, copper: buntB, deck: buntW } = M;
 
@@ -671,4 +672,26 @@ function bunting(b: Blueprint, bone: string, k: number): void {
     alongZ([[0, Z0], [0.19, Z0, 0.02], [0.2, Z0 + 0.3], [0.2, Z1 - 0.3], [0.19, Z1, 0.02], [0, Z1]], canvas), ...[Z0 + 0.06, (Z0 + Z1) / 2 - 0.05, Z1 - 0.16].map((z) => alongZ([[0.1, z], [0.235, z, 0.02], [0.235, z + 0.1, 0.02], [0.1, z + 0.1]], brass)),
     fine(add(line([Y0 + I, Z1 - I], [Y1 - I, Z1 - I], 0.052, buntY), line([Y0, Z0], [Y1, Z1], 0.05, buntR), line([Y0 + I, Z0 + I], [Y1 - I, Z0 + I], 0.052, buntR), line([Y1 - I, Z0 + I], [Y1 - I, Z1 - I], 0.052, buntR, 6)), 1),
   ), { h: 0.018, name: `${bone} sleeve` });
+}
+
+export function broadside(b: Blueprint): void {
+  b.frame("salvo", turnZ(add(
+    turned([[0, -2.2], [0.54, -2.2, 0.02], [0.84, -1.84, 0.12], [0.89, -1.5], [0, -1.5]], brass), tracer(0.2, -2.2),
+    turned([[0, -1.54], [0.92, -1.54, 0.01], [0.92, -0.84], [0, -0.84]], navy), ...[-1.34, -1.06].map((y) => turned([[0.84, y - 0.1], [0.985, y - 0.07, 0.02], [0.985, y + 0.07, 0.02], [0.84, y + 0.1]], brass)),
+    wrapped(0.92, -0.86, 0.16, { cols: 8, rows: 2, n: 2, ink: (c, r) => ((c + r) % 2 ? blue : main) }), turned([[0, 0.14], [0.92, 0.14], [0.92, 0.5], [0, 0.5]], yellow),
+    turned([[0, 0.48], [0.92, 0.48, 0, 0.16], [0.33, 2.36], [0, 2.36]], scarlet), turned([[0, 2.3], [0.38, 2.3, 0.02], [0.34, 2.5, 0.02], [0.24, 2.54], [0.16, 2.86, 0.05], [0, 2.9]], brass),
+  )), { h: 0.03, name: "broadside shell" });
+}
+
+export function signal(b: Blueprint): void {
+  const ribbon = (a: number, mat: number, l: number): Solid => patch((u, v) => {
+    const w = (u - 0.5) * 0.3, q = 0.2 + 0.2 * v, y = -1.2 - l * v, k = a + Math.sin(v * 5 + a) * 0.22;
+    return [Math.sin(k) * q + Math.cos(k) * w, y, Math.cos(k) * q - Math.sin(k) * w];
+  }, { u: run(0, 1, 1), v: run(0, 1, 6), t: 0.05, twin: true, lip: 0, ink: () => mat });
+  b.frame("flare", turnZ(add(
+    turned([[0, -1.3], [0.3, -1.3, 0.02], [0.4, -1.22, 0.02], [0.4, -1.08, 0.02], [0.33, -1.02], [0, -1.02]], brass), turned([[0, -1.04], [0.35, -1.04], [0.35, 0.56], [0, 0.56]], scarlet),
+    ...[-0.78, 0.26].map((y) => turned([[0.3, y - 0.12], [0.362, y - 0.12], [0.362, y + 0.12], [0.3, y + 0.12]], main)), turned([[0.3, -0.5], [0.362, -0.5], [0.362, -0.02], [0.3, -0.02]], yellow),
+    turned([[0.24, 0.5], [0.4, 0.52, 0.02], [0.46, 0.74, 0.02], [0.4, 0.78, 0.01], [0.24, 0.7]], brass), turned([[0, 0.6], [0.3, 0.6], [0.4, 0.96, 0.16], [0.26, 1.44, 0.1], [0, 1.66]], beacon),
+    paint(around(tube([[0, 0.72, 0.42], [0, 1.02, 0.47], [0, 1.4, 0.33]], 0.028), "y", 4), brass), ribbon(0, buntR, 1.5), ribbon(2.09, buntY, 1.2), ribbon(4.19, buntW, 1.7),
+  )), { h: 0.03, name: "signal flare" });
 }

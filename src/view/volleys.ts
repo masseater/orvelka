@@ -1,6 +1,6 @@
 import { type Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { uniform } from "three/tsl";
-import { munition } from "../mech/munition.ts";
+import { ROUNDS, munition, roundOf } from "../mech/munition.ts";
 import { reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
 import { type Shot, type World, bySlot } from "../sim/state.ts";
@@ -25,9 +25,6 @@ const DULL: V = lin(0x8d857b);
 const SMOKE: V = [0.62, 0.58, 0.53];
 const ASHEN: V = [0.12, 0.1, 0.09];
 
-const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone", lens: "lens", dart: "dart", needle: "needle", spear: "spear", buoy: "buoy", barnacle: "barnacle", stone: "stone", flare: "flare", torpedo: "torpedo", lamp: "lamp" };
-const OWN: Record<string, Partial<Record<Look, string>>> = { ballast: { lob: "weight" } };
-const solid = (s: Shot): string | undefined => OWN[s.source.split(".", 1)[0]!]?.[s.spec.look] ?? SOLID[s.spec.look];
 const MOST = 96;
 const ROLL = 17;
 const SPAN = 6.6;
@@ -94,7 +91,7 @@ export class Volleys {
       pierce(material, HAZY);
       uniforms.dust.value = 0;
       uniforms.heat.value = 1;
-      for (const name of new Set([...Object.values(SOLID), ...Object.values(OWN).flatMap((o) => Object.values(o))])) {
+      for (const name of ROUNDS) {
         const mesh = new InstancedMesh(munition(name), material, MOST);
         mesh.count = 0;
         mesh.castShadow = true;
@@ -126,7 +123,7 @@ export class Volleys {
 
   private track(s: Shot, off = new Vector3()): Track {
     const p = new Vector3(s.x, s.y, s.z);
-    return { id: s.id, look: s.spec.look, body: solid(s), spec: s.spec, owner: s.owner, target: s.target, team: s.team, live: true, age: s.age, hp: s.hp, length: s.length, after: s.after, turn: new Vector3(s.px, s.py, s.pz), v: new Vector3(s.vx, s.vy, s.vz), pts: [], off, roll: 0, dying: 0, homing: s.track ? 1 : 0, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize() };
+    return { id: s.id, look: s.spec.look, body: roundOf(s.source, s.spec.look), spec: s.spec, owner: s.owner, target: s.target, team: s.team, live: true, age: s.age, hp: s.hp, length: s.length, after: s.after, turn: new Vector3(s.px, s.py, s.pz), v: new Vector3(s.vx, s.vy, s.vz), pts: [], off, roll: 0, dying: 0, homing: s.track ? 1 : 0, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize() };
   }
 
   tick(w: World): void {

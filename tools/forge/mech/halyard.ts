@@ -1,17 +1,20 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Dots, HARD, M, above, aim, bell, bellows, below, between, blades, fromFront, fromSide, fromTop, hand, hose, hub, louver, piston, rail } from "../kit.ts";
-import { type Solid, type V3, add, ball, box, circle, cut, cyl, extrude, groove, half, lathe, limb, meet, mirrored, move, none, paint, plate, poly, prism, rect, ring, row, sink, spin, sym, tint, tube, turn, views } from "../sdf.ts";
+import { type Slice, type Solid, type V3, add, ball, box, circle, cut, cyl, extrude, groove, half, lathe, limb, loft, meet, mirrored, move, none, paint, patch, plate, poly, prism, rect, ring, row, sink, spin, sym, tint, tube, turn, views } from "../sdf.ts";
+import { mix, run, turnZ, turned } from "../turnery.ts";
 
-const { main, second, accent, frame, steel, rubber, eye, trim, dark, glass, port, star, rope, deck, wood, cloth: canvas } = M;
+const { main, second, accent, frame, steel, rubber, eye, heat, trim, dark, glass, port, star, rope, deck, wood, cloth: canvas } = M;
+
+export const HALYARD = {
+  ...HARD,
+  [main]: { color: 0xe9e2d3, rough: 0.34, metal: 0 },
+  [second]: { color: 0x565c64, rough: 0.46, metal: 0 },
+  [accent]: { color: 0xc4341d, rough: 0.36, metal: 0 },
+  [eye]: { color: 0xffb84a, rough: 0.2, metal: 0, glow: 1 },
+};
 
 export default function halyard(): Blueprint {
-  const b = new Blueprint("halyard", 18.6, {
-    ...HARD,
-    [main]: { color: 0xe9e2d3, rough: 0.34, metal: 0 },
-    [second]: { color: 0x565c64, rough: 0.46, metal: 0 },
-    [accent]: { color: 0xc4341d, rough: 0.36, metal: 0 },
-    [eye]: { color: 0xffb84a, rough: 0.2, metal: 0, glow: 1 },
-  });
+  const b = new Blueprint("halyard", 18.6, HALYARD);
   b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 9.4, 0]);
   b.joint("waist", "pelvis", [0, 0.9, 0]);
@@ -678,4 +681,25 @@ function shield(b: Blueprint): void {
     paint(add(move(box(0.14, 0.72, 0.34, 0.05), -0.04, -0.05, 0), row(move(cyl(0.16, -0.36, 0.42, "x", 0.03), 0, 0, 0), "y", 0.8, -0.5, 0.5)), frame),
     rail([[0.06, 1.6, -0.3], [-0.14, 1.5, -0.3], [-0.14, 1.5, 0.4], [0.06, 1.6, 0.4]], 0.05),
   ), { name: "mount" });
+}
+
+export function wingSail(b: Blueprint): void {
+  const luff = (u: number): V3 => [mix(0.16, 1.28, u), 0.1 * u, mix(1.72, -1.1, u ** 1.15)], leech = (u: number): V3 => [mix(0.16, 1.24, u), 0.1 * u, mix(-0.96, -1.42, u) + 0.22 * Math.sin(Math.PI * u)];
+  const cambered = (k: number, u: number, v: number): V3 => {
+    const w = Math.max(0, u), p = luff(w), q = leech(w);
+    return [k * mix(p[0], q[0], v), mix(p[1], q[1], v) + 0.16 * Math.sin(Math.PI * v) * (1 - 0.7 * w), mix(p[2], q[2], v)];
+  };
+  const sail = (k: number): Solid => patch((u, v) => cambered(k, u, v), { u: [[0, 1], [0.24], [0.5, 1], [0.7, 1], [0.86], [1, 1]], v: run(0, 1, 5), t: 0.055, twin: true, lip: 0, flip: k > 0, ink: (u) => (u > 0.5 && u < 0.7 ? accent : canvas) });
+  const spars = (k: number): Solid => add(
+    paint(tube([0, 0.33, 0.66, 1].map((u): V3 => [k * luff(u)[0], luff(u)[1], luff(u)[2]]), 0.06, { taper: 0.032 }), trim), ...[0.26, 0.5, 0.78].map((u) => paint(tube([0.02, 0.5, 0.98].map((v) => cambered(k, u, v)), 0.03), wood)),
+  );
+  const body = (y: number, w: number, h: number): Slice => ({ at: y, p: [[0, h, 1], [w * 0.8, h * 0.6, 1], [w, 0, 1], [w * 0.6, -h * 0.9, 1], [0, -h * 1.3, 1], [-w * 0.6, -h * 0.9, 1], [-w, 0, 1], [-w * 0.8, h * 0.6, 1]] });
+  b.frame("fin", add(
+    ...[1, -1].flatMap((k) => [sail(k), spars(k)]),
+    turnZ(add(
+      loft("y", [body(-1.06, 0.14, 0.14), body(-0.6, 0.22, 0.2), body(0.5, 0.24, 0.21), body(1.4, 0.13, 0.13), body(2.0, 0.015, 0.02)], { c: 0.012, ink: [accent, main, main, accent, accent, main, main, accent], ends: main }),
+      turned([[0.1, -1.24], [0.17, -1.25, 0.01], [0.15, -1.04], [0.1, -1.04]], frame), turned([[0, -1.14], [0.12, -1.14], [0.12, -1.06], [0, -1.06]], heat), turned([[0, 1.88], [0.045, 1.88], [0.02, 2.14, 0.01], [0, 2.14]], trim),
+    )),
+    ...[1, -1].map((k) => paint(extrude(poly([[-1.02, k * 0.1], [-0.3, k * 0.12], [-0.98, k * 0.58, 0.03], [-1.2, k * 0.6, 0.03]]), "x", -0.028, 0.028, 0.01), accent)),
+  ), { h: 0.03, name: "wing sail" });
 }

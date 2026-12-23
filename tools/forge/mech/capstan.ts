@@ -673,3 +673,13 @@ function cannon(b: Blueprint): void {
   b.armor("gun", held(stock), { mat: oak, h: 0.03, name: "gun stock" });
   b.frame("gun", held(add(bands, mech, grip, slide, hoops)), { mat: brass, h: 0.02, name: "gun fittings" });
 }
+
+export function throwGrapnel(b: Blueprint): void {
+  const fluke = add(tube([[0, 0.96, 0.1], [0, 1.34, 0.16], [0, 1.5, 0.42], [0, 1.24, 0.72], [0, 0.84, 0.8]], 0.105, { taper: 0.05 }), move(turn(extrude(poly([[0, -0.3], [0.13, 0.02, 0.02], [0.07, 0.2, 0.02], [-0.07, 0.2, 0.02], [-0.13, 0.02, 0.02]]), "z", -0.035, 0.035, 0.015), 0.1, 0, 0), 0, 0.82, 0.79));
+  b.frame("grapnel", turnZ(add(
+    turned([[0, -0.9], [0.13, -0.9, 0.02], [0.13, 0.96, 0.03], [0.2, 1.06, 0.02], [0.2, 1.3, 0.05], [0, 1.4]], steel), paint(around(fluke, "y", 4, Math.PI / 4), steel),
+    turned([[0, -0.36], [0.24, -0.36, 0.03], [0.42, -0.16, 0.08], [0.42, 0.3, 0.08], [0.24, 0.5, 0.03], [0, 0.5]], marigold), turned([[0.3, 0.0], [0.45, 0.02, 0.015], [0.45, 0.12, 0.015], [0.3, 0.14]], brass), move(whip(0.13, 0.42, 5), 0, -0.6, 0),
+    turned([[0.08, 0.6], [0.24, 0.6, 0.02], [0.24, 0.84, 0.02], [0.08, 0.84]], brass), paint(move(ring(0.17, 0.05, "x"), 0, -1.04, 0), brass),
+    ...[0, 1].map((i) => paint(tube([[0.02, -1.08, i ? 0.1 : -0.1], [i ? 0.16 : -0.14, -1.42, 0.05], [i ? -0.1 : 0.12, -1.86, -0.1], [i ? 0.08 : -0.06, -2.3, 0.08]], 0.062, { taper: 0.045 }), cord)),
+  )), { h: 0.03, name: "thrown grapnel" });
+}

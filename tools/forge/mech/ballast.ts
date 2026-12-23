@@ -265,7 +265,7 @@ function loop(b: Blueprint): void {
   b.frame("waist", add(cylm(1.22, -0.4, 0.9, gun), turned([[1.1, 0.44], [1.42, 0.47], [1.34, 0.53], [1.44, 0.59], [1.35, 0.65], [1.44, 0.71], [1.34, 0.77], [1.1, 0.8]], cover)), { name: "race and gaiter" });
 }
 
-function weights(b: Blueprint): void {
+const BOB = ((): { face(y: number): number; bob: Solid; eyes: Solid } => {
   const cast = (y: number, w: number, k: number, c = 0.15): Slice => oct(y, w, w, k, k, c);
   const BODY = [[-0.36, 0.24, 0.2, 0.08], [-0.5, 0.34, 0.27, 0.1], [-0.72, 0.42, 0.33, 0.12], [-2.12, 0.6, 0.46, 0.17], [-2.3, 0.53, 0.39, 0.15]] as const;
   const face = (y: number): number => mix(0.33, 0.46, (-0.72 - y) / 1.4), side = (y: number): number => mix(0.42, 0.6, (-0.72 - y) / 1.4);
@@ -275,14 +275,23 @@ function weights(b: Blueprint): void {
     paint(loft("y", [cast(-0.42, 0.16, 0.13, 0.05), cast(-0.16, 0.13, 0.1, 0.04), cast(-0.02, 0.09, 0.08, 0.03)], { c: 0.02, linear: true }), lead),
   );
   const bail = (k: number): Solid => paint(tube([[k * side(-1.2) - k * 0.04, -1.16, 0], [k * (side(-1.2) + 0.12), -1.2, 0], [k * (side(-1.5) + 0.12), -1.5, 0], [k * side(-1.5) - k * 0.04, -1.56, 0]], 0.04), steel);
+  return { face, bob: body, eyes: add(paint(tube([[-0.07, -0.02, 0], [-0.1, 0.06, 0], [-0.07, 0.15, 0], [0, 0.18, 0], [0.07, 0.15, 0], [0.1, 0.06, 0], [0.07, -0.02, 0]], 0.035), steel), bail(1), bail(-1)) };
+})();
+
+export function castLead(b: Blueprint): void {
+  b.frame("weight", turn(move(add(BOB.bob, BOB.eyes, turned([[0, -2.34], [0.2, -2.34, 0.02], [0.2, -2.26], [0, -2.26]], brass)), 0, 1.18, 0), -Math.PI / 2, 0, 0), { h: 0.03, name: "cast lead" });
+}
+
+function weights(b: Blueprint): void {
+  const { face, bob, eyes } = BOB;
   [...("ABCD")].forEach((n, i) => {
     b.frame(`weight${n}`, move(add(
       ...[1, -1].map((z) => add(paint(loft("y", [{ at: -0.42, p: [[-0.13, z * 0.24 - 0.025, 1], [0.13, z * 0.24 - 0.025, 1], [0.13, z * 0.24 + 0.025, 1], [-0.13, z * 0.24 + 0.025, 1]] }, { at: 0.02, p: [[-0.27, z * 0.24 - 0.025, 1], [0.27, z * 0.24 - 0.025, 1], [0.27, z * 0.24 + 0.025, 1], [-0.27, z * 0.24 + 0.025, 1]] }], { c: 0.01, linear: true }), steel), ...[-0.17, 0.17].map((x) => add(move(paint(cyl(0.095, 0, 0.12, "z", 0.02), gun), x, -0.02, z > 0 ? 0.08 : -0.2), fine(move(paint(cyl(0.04, -0.03, 0.03, "z", 0.008), brass), x, -0.02, z * 0.27), 0))))),
       paint(cyl(0.055, -0.3, 0.3, "z", 0.012), gun),
     ), 0, -HI + 0.02, RAIL), { h: 0.018, name: "trolley" });
-    b.armor(`bob${n}`, body, { mat: lead, h: 0.022, name: "bob", marks: [{ key: `num/w/${i + 1}`, at: [0, -1.36, face(-1.36)], n: [0, 0.09, 1], w: 0.36 }, { key: `num/w/${i + 1}`, at: [0, -1.36, -face(-1.36)], n: [0, 0.09, -1], w: 0.36 }, { key: "text/w/25T", at: [0, -0.86, face(-0.86)], n: [0, 0.09, 1], w: 0.46 }] });
+    b.armor(`bob${n}`, bob, { mat: lead, h: 0.022, name: "bob", marks: [{ key: `num/w/${i + 1}`, at: [0, -1.36, face(-1.36)], n: [0, 0.09, 1], w: 0.36 }, { key: `num/w/${i + 1}`, at: [0, -1.36, -face(-1.36)], n: [0, 0.09, -1], w: 0.36 }, { key: "text/w/25T", at: [0, -0.86, face(-0.86)], n: [0, 0.09, 1], w: 0.46 }] });
     b.frame(`bob${n}`, add(
-      paint(tube([[-0.07, -0.02, 0], [-0.1, 0.06, 0], [-0.07, 0.15, 0], [0, 0.18, 0], [0.07, 0.15, 0], [0.1, 0.06, 0], [0.07, -0.02, 0]], 0.035), steel), bail(1), bail(-1),
+      eyes,
       fine(add(...[1, -1].flatMap((k) => [1, -1].map((x) => aim(screw(0.045), [0, 0.09, k], [x * 0.24, -0.86, k * face(-0.86)])))), 0), turned([[0, -2.34], [0.2, -2.34, 0.02], [0.2, -2.26], [0, -2.26]], brass),
     ), { h: 0.018, name: "bail" });
   });

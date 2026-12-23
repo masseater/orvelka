@@ -79,7 +79,7 @@ export class Blueprint {
   muzzles: Record<string, { bone: string; at: V3 }> = {};
   parts: PartSpec[] = [];
   decals: Decal[] = [];
-  loose: Record<string, Record<number, Paint>> | null = null;
+  loose: Record<string, { palette: Record<number, Paint>; level: number }> | null = null;
   ease: [number, number] = [1, 1];
   craft: Craft | null = null;
   lone: ReadonlySet<string> = new Set();

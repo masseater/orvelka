@@ -1,9 +1,9 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Ribbed, glide, pin, ribbed } from "../form.ts";
-import { type Along, type Corner, type Lap, type Rail, type Spot3, bellowsOf, both, clad, cleat, cloth, cross, facing, hexa, lames, less, level, lie, louvre, nut, octa, panel, rail3, ribs, rivets, spotOf, spread, spun, sweep, whip } from "../joinery.ts";
+import { type Along, type Corner, type Lap, type Rail, type Spot3, bellowsOf, both, clad, cleat, cloth, cross, facing, hexa, lames, less, level, lie, louvre, nut, octa, panel, rail3, ribs, rivets, spotOf, spread, spun, sweep, tracer, whip } from "../joinery.ts";
 import { HARD, KIND, M, aim, hand } from "../kit.ts";
 import { type Knot, type Slice, type Solid, type V2, type V3, add, apart, around, ball, box, cyl, egg, extrude, fine, loft, move, paint, patch, poly, pose, rect, ring, tube, turn } from "../sdf.ts";
-import { TAU, cylm, join, mix, pare, run, step, turnX, turned, unit } from "../turnery.ts";
+import { TAU, cylm, join, mix, pare, run, step, turnX, turnZ, turned, unit } from "../turnery.ts";
 
 const { main: teal, second: salt, accent: coral, frame, steel, rubber, heat, trim: brass, dark, glass, gun, inner, lamp: amber, extra: sun, more: deep, deck: node, wood: cane, cloth: weft, rope: cord, iron: saffron, copper, port: indigo, star: mat, white: linen, red: cover } = M;
 
@@ -608,4 +608,36 @@ function feet(b: Blueprint): void {
     cross1(0.72, 0.42, 0.82, cord), turnX(turned([[0, -0.8], [0.14, -0.8, 0.02], [0.17, -0.74, 0.02], [0.17, 0.78, 0.02], [0.14, 0.84, 0.02], [0, 0.84]], steel)),
     ...X.flatMap((x, i) => spread(-1.24, -2.0, 3).map((y) => spot(i ? 1 : 3, x, y, 0.42, 0.012, true)(nut(0.026)))),
   ), { mat: steel, h: 0.02, name: "toe hinge and beam" });
+}
+
+export function caneShot(b: Blueprint): void {
+  const culm = (y: number): V2[] => [[0.52, y - 0.15], [0.6, y - 0.06], [0.6, y + 0.06], [0.52, y + 0.15]];
+  b.frame("cane", turnZ(add(
+    turned([[0, -1.84], [0.42, -1.84, 0.02], [0.6, -1.68, 0.05], [0.6, -1.3, 0.02], [0.5, -1.22], [0, -1.22]], teal), turned([[0.4, -1.38], [0.64, -1.36, 0.02], [0.64, -1.24, 0.02], [0.4, -1.22]], brass), tracer(0.15, -1.84),
+    turned([[0, -1.24], [0.52, -1.24], ...culm(-0.56), ...culm(0.3), [0.52, 0.98], [0, 0.98]], cane), ...[-0.56, 0.3].map((y) => turned([[0.5, y - 0.05], [0.635, y - 0.035, 0.01], [0.635, y + 0.035, 0.01], [0.5, y + 0.05]], node)),
+    move(whip(0.51, 0.3, 4), 0, -1.0, 0), move(whip(0.51, 0.24, 3), 0, 0.74, 0),
+    turned([[0, 0.92], [0.6, 0.92, 0.02], [0.62, 1.1, 0, 0.12], [0.17, 2.2], [0, 2.2]], coral), turned([[0, 2.14], [0.2, 2.14, 0.01], [0.17, 2.32, 0.02], [0.07, 2.46, 0.02], [0, 2.46]], brass), turned([[0.5, 0.9], [0.645, 0.92, 0.01], [0.645, 1.02, 0.01], [0.5, 1.04]], sun),
+  )), { h: 0.03, name: "cane shot" });
+}
+
+export function dropMine(b: Blueprint): void {
+  const horn = add(turned([[0, 1.38], [0.25, 1.38], [0.25, 1.56, 0.02], [0.17, 1.6], [0, 1.6]], brass), turned([[0, 1.56], [0.14, 1.56], [0.045, 2.06, 0.03], [0, 2.06]], coral));
+  const k = 1 / Math.sqrt(3), flag = patch((u, v) => [0.04 + u * 1.35, 3.62 - v * 0.86 - 0.12 * u, 0.16 * Math.sin(u * 5.4) * (0.3 + u)], { u: run(0, 1, 7), v: run(0, 1, 2), t: 0.05, twin: true, lip: 0, edge: saffron, ink: (u) => (u > 0.72 ? coral : saffron) });
+  b.frame("trap", add(
+    turned([[0, -1.42, 0, 0.416], [1.42, 0, 0, 0.416], [0, 1.42]], mat), paint(add(ring(1.45, 0.085, "y"), ring(1.45, 0.085, "x"), ring(1.45, 0.085, "z")), cane),
+    ...([[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0, 0], [0, -1, 0]] as V3[]).map((n) => aim(turned([[0, 1.3], [0.24, 1.3], [0.24, 1.56, 0.03], [0.16, 1.62, 0.02], [0, 1.62]], cord), n, [0, 0, 0])),
+    ...[1, -1].flatMap((x) => [1, -1].flatMap((y) => [1, -1].map((z) => aim(horn, [x * k, y * k, z * k], [0, 0, 0])))),
+    turned([[0, 1.3], [0.34, 1.3], [0.3, 1.62, 0.03], [0.13, 1.72, 0.02], [0, 1.72]], teal), turned([[0, 1.6], [0.07, 1.6], [0.07, 2.3], [0.095, 2.34], [0.095, 2.4], [0.065, 2.44], [0.055, 3.72, 0.02], [0, 3.72]], cane),
+    flag, turned([[0, 2.52], [0.2, 2.52, 0.02], [0.24, 2.58], [0.24, 2.62], [0, 2.62]], gun), turned([[0, 2.6], [0.17, 2.6], [0.19, 2.78, 0.06], [0.1, 2.9, 0.03], [0, 2.9]], amber),
+  ), { h: 0.03, name: "drop mine" });
+}
+
+export function swimmer(b: Blueprint): void {
+  const screwOf = (y: number, s: number): Solid => move(add(turned([[0, -0.08], [0.15, -0.08, 0.02], [0.13, 0.08, 0.02], [0, 0.08]], brass), paint(around(move(turn(box(0.095, 0.014, 0.19, 0.006), 0, 0, s * 0.62), 0, 0, 0.3), "y", 4, s > 0 ? 0 : Math.PI / 4), copper)), 0, y, 0);
+  b.frame("torpedo", turnZ(add(
+    turned([[0, -0.84], [0.5, -0.84], [0.56, -0.5, 0.2], [0.56, 0.86, 0.02], [0, 0.86]], teal), turned([[0, -1.5], [0.12, -1.5, 0.02], [0.17, -1.4], [0.5, -0.82], [0, -0.82]], deep),
+    turned([[0, 0.84], [0.56, 0.84, 0, 0.2], [0, 1.6]], coral), turned([[0.4, 0.76], [0.59, 0.78, 0.01], [0.59, 0.9, 0.01], [0.4, 0.92]], brass), turned([[0.4, 0.28], [0.572, 0.28], [0.572, 0.52], [0.4, 0.52]], sun), turned([[0.4, -0.6], [0.575, -0.6], [0.58, -0.48], [0.4, -0.46]], salt),
+    screwOf(-1.16, 1), screwOf(-1.36, -1), turned([[0.555, -1.52], [0.6, -1.52, 0.015], [0.63, -1.24, 0.02], [0.6, -0.96, 0.015], [0.565, -0.96], [0.575, -1.24]], salt),
+    paint(around(extrude(poly([[0.4, -0.98], [0.6, -1.06], [0.6, -1.36], [0.2, -1.36]]), "x", -0.02, 0.02, 0.006), "y", 4), deep), paint(around(move(box(0.05, 0.5, 0.05, 0.015), 0, -0.02, 0.58), "y", 4, Math.PI / 4), cane),
+  )), { h: 0.03, name: "short torpedo" });
 }

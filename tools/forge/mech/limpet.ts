@@ -1,8 +1,9 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Form, form, glide, hull, pin, skin } from "../form.ts";
+import { spun, tracer } from "../joinery.ts";
 import { HARD, KIND, M, aim, hand } from "../kit.ts";
 import { type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, curve, cut2, cyl, circle, extrude, fine, lathe, limb, move, paint, patch, poly, pose, rect, ring, sym, tube, turn } from "../sdf.ts";
-import { type Dot, TAU, cylm, screw, step, turnX, turnZ, turned, unit } from "../turnery.ts";
+import { type Dot, TAU, cylm, run, screw, step, turnX, turnZ, turned, unit } from "../turnery.ts";
 
 const { main, second: bone, accent: coral, frame, steel, rubber, eye, heat, trim: khaki, dark, gun, inner: pearl, extra: brass, more: moss, port: scar, iron, white, glass } = M;
 
@@ -669,4 +670,32 @@ export function limpetRound(b: Blueprint): void {
     ...Array.from({ length: n }, (_, i) => turn(paint(add(extrude(poly([[1.6, 0.16], [2.3, 0.62, 0.08], [2.86, 0.3, 0.06], [3.0, -0.3, 0.02], [2.7, 0.1, 0.05], [2.3, 0.3, 0.05], [1.6, -0.06]]), "z", -0.16, 0.16, 0.05)), coral), 0, ((i + 0.5) / n) * TAU, 0)),
     turned([[0, -0.1], [1.5, -0.1, 0.04], [1.6, 0.14], [0, 0.14]], rubber), turned([[0, 1.1], [0.5, 1.1], [0.3, 1.46, 0.05], [0, 1.5]], eye),
   ), { h: 0.03, name: "crawler legs" });
+}
+
+export function whelk(b: Blueprint): void {
+  const whorls = 5, way = (v: number): number => ((v * whorls) % 1 + 1) % 1;
+  const spire = patch((u, v) => {
+    const s = Math.max(1e-4, v + (u - 0.5) / whorls), a = u * TAU, q = (0.03 + 0.53 * s ** 0.85) * (0.82 + 0.18 * Math.max(0, Math.sin(Math.PI * way(v))) ** 0.7);
+    return [Math.sin(a) * q, 1.62 - 2.5 * s ** 0.9, Math.cos(a) * q];
+  }, { u: run(0, 1, 14, 1), v: Array.from({ length: whorls * 4 + 1 }, (_, i): Stop => [i / (whorls * 4), i % 4 ? (i % 4 === 1 ? 1 : 0) : 3]), flip: true, ink: (_, v) => (way(v) < 0.25 ? coral : bone) });
+  b.frame("whelk", turnZ(add(
+    spire, turned([[0, -1.16], [0.44, -1.16, 0.02], [0.62, -1.04, 0.04], [0.62, -0.68, 0.02], [0.5, -0.6], [0, -0.6]], iron), turned([[0.4, -0.86], [0.665, -0.84, 0.015], [0.665, -0.74, 0.015], [0.4, -0.72]], brass),
+    tracer(0.16, -1.16),
+  )), { h: 0.03, name: "whelk" });
+}
+
+export function urchin(b: Blueprint): void {
+  const n = 36, lobes = 5;
+  const test = patch((u, v) => {
+    const a = u * TAU, e = (v - 0.5) * Math.PI, q = Math.cos(e) * (0.9 + 0.035 * Math.cos(a * lobes));
+    return [Math.sin(a) * q, Math.sin(e) * 0.8, Math.cos(a) * q];
+  }, { u: Array.from({ length: lobes * 4 + 1 }, (_, i): Stop => [i / (lobes * 4), i % 4 < 2 ? 1 : 0]), v: run(0, 1, 9), ring: true, ink: (u) => (Math.floor(u * lobes * 4) % 4 ? scar : pearl) });
+  const spine = (l: number): Solid => spun([[0.1, 0.66], [0.062, 0.74 + l * 0.6], [0.004, 0.74 + l]], [moss, coral], 5);
+  b.frame("urchin", add(
+    test, ...Array.from({ length: n }, (_, i): Solid => {
+      const y = 1 - (2 * (i + 0.5)) / n, q = Math.sqrt(1 - y * y), a = i * 2.39996;
+      return aim(spine(i % 3 ? 0.76 : 0.5), [Math.sin(a) * q, y, Math.cos(a) * q], [0, 0, 0]);
+    }),
+    turned([[0, 0.74], [0.3, 0.74], [0.3, 0.86, 0.02], [0.2, 0.92, 0.02], [0, 0.92]], brass), turned([[0, -0.9], [0.24, -0.9], [0.32, -0.8, 0.02], [0.32, -0.7], [0, -0.7]], iron), turned([[0, -0.95], [0.15, -0.95, 0.02], [0.15, -0.88], [0, -0.88]], eye),
+  ), { h: 0.03, name: "urchin" });
 }

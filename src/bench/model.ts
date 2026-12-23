@@ -56,13 +56,17 @@ export async function model(q: URLSearchParams): Promise<void> {
     await stock();
     const { material, uniforms } = mechMaterial();
     uniforms.dust.value = 0;
-    const g = new Group();
-    const mesh = new Mesh(munition(item), material);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.position.y = Number(q.get("up") ?? 4);
-    g.add(mesh);
-    scene.add(g);
-    stands.push(g);
+    uniforms.heat.value = 1;
+    const names = item.split(",");
+    names.forEach((name, i) => {
+      const mesh = new Mesh(munition(name), material);
+      mesh.castShadow = mesh.receiveShadow = true;
+      const g = new Group();
+      g.add(mesh);
+      g.position.set(((i % cols) - (Math.min(cols, names.length) - 1) / 2) * gap, Number(q.get("up") ?? 4) - Math.floor(i / cols) * drop, 0);
+      scene.add(g);
+      stands.push(g);
+    });
   } else angles.forEach((a, i) => {
     const model = mechOf(ids[Math.floor(i / turns.length)] ?? m.id);
     const r = createRig(model);

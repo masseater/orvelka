@@ -106,3 +106,14 @@ export const lames = (f: Ribbed, y0: number, y1: number, n: number, a0: number, 
   const p = mix(y0, y1, i / n), q = mix(y0, y1, (i + 1) / n) - 0.05;
   return panel(f, [p, (p + q) / 2, q], a0, a1, coat(i), (y) => base + high * ((y - p) / (q - p)), 0.07, 0.014);
 }));
+export const tracer = (r: number, y: number): Solid => add(turned([[0, y - 0.02], [r, y - 0.02], [r, y + 0.05], [0, y + 0.05]], M.heat), turned([[r * 0.9, y + 0.05], [r * 0.94, y - 0.05, 0.01], [r * 1.5, y - 0.05, 0.01], [r * 1.75, y + 0.05]], gun));
+export const wrapped = (r: Along, y0: number, y1: number, o: { cols: number; rows?: number; turns?: number; n?: number; ink: (col: number, row: number) => number }): Solid => {
+  const { cols, rows = 1, turns = 0, n = 2, ink } = o, k = cols * n, tall = rows * Math.max(turns ? 3 : 1, Math.ceil((Math.abs(turns) * 10) / rows));
+  return patch((u, v) => {
+    const y = mix(y0, y1, v), a = (u + turns * v) * TAU, q = typeof r === "number" ? r : r(y);
+    return [Math.sin(a) * q, y, Math.cos(a) * q];
+  }, {
+    u: Array.from({ length: k + 1 }, (_, i): Stop => [i / k, i % n ? 0 : 1]), v: Array.from({ length: tall + 1 }, (_, i): Stop => [i / tall, (i * rows) % tall ? 0 : 1]), ring: true,
+    ink: (u, v) => ink(Math.floor(u * cols), Math.floor(v * rows)),
+  });
+};
