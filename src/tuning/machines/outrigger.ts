@@ -3,7 +3,7 @@ import * as cam from "../cameras.ts";
 import { STRINGS, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
 import { type MachineSpec, type ShotSpec, type Spawn, shot, sides, spread, stage, swing } from "../moves.ts";
 
-const GUN: [number, number, number] = [5.8, 10.2, 9.4];
+const GUN: [number, number, number] = [4.6, 8.9, 9.8];
 const AWAY: [number, number, number] = [30, 11, 4];
 const ray = (o: Partial<ShotSpec> = {}): ShotSpec =>
   shot({ look: "laser", kind: "laser", dmg: 16, corr: 0.045, down: 0.3, speed: 17, home: 0.42 * DEG, radius: 1.5, life: 42, every: 3, pierce: true, ...o });
@@ -81,7 +81,7 @@ export const outrigger: MachineSpec = {
       id: "outrigger.sub", label: "短魚雷", help: "左右から3本ずつ。遅いが、大きく曲がって追い続ける", weapon: "shot", ammo: { max: 2, reload: 400, mode: "each" },
       use: { for: "poke", at: [40, 180], weight: 1.9 },
       start: 13, total: 40, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(6, 36),
-      spawns: salvo([3.7, 13.9, 1.6], 13),
+      spawns: salvo([2.2, 11.5, 4.2], 13),
     }],
     spShot: {
       id: "outrigger.spshot", label: "浮き送り", help: "両腕の浮きを左右へ送り出す。もう一度押すと呼び戻す", weapon: "special",
@@ -92,7 +92,7 @@ export const outrigger: MachineSpec = {
           id: "outrigger.spshot.fore", label: "挟み照射", help: "左右の浮きから細い照射を外へ開いて撃ち、相手へ向けて閉じる。横へ逃げる相手を捕まえる。浮きを離していれば、離れた所から挟む", weapon: "shot", ammo: { max: 1, reload: 900, mode: "all" },
           use: { for: "punish", at: [50, 180], weight: 2.4 },
           start: 22, total: 80, move: "stop", slip: 0.88, face: "follow", camera: cam.beam(22, 66, { orbit: 8, dolly: 1.12 }),
-          spawns: sides((s) => ({ at: 22, from: [s * GUN[0], GUN[1], GUN[2]], away: [s * AWAY[0], AWAY[1], AWAY[2]], yaw: -s * 9 * DEG, shot: ray() })),
+          spawns: sides((s) => ({ at: 22, from: [s * 5.9, 8, 10.6], away: [s * AWAY[0], AWAY[1], AWAY[2]], yaw: -s * 9 * DEG, shot: ray() })),
         },
       },
     },
