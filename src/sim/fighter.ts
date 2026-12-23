@@ -649,7 +649,8 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const begins = f.af >= a.start && was < a.start;
   if (a.loop && f.af >= a.loop.to && was < a.loop.to && again(w, f, a)) f.af = a.loop.from;
   const d = a.dive;
-  if (d && was === d.from + 1) f.af = f.grounded ? a.total - landingFrames(f) : f.sf < DIVE.limit ? was : a.total;
+  const diving = d !== undefined && was === d.from + 1;
+  if (diving) f.af = f.grounded ? a.total - landingFrames(f) : f.sf < DIVE.limit ? was : a.total;
   if (a.evade && f.af >= a.evade.from && f.af <= a.evade.to) cutHoming(w, f);
   for (const s of a.spawns ?? []) {
     if (f.af === s.at || (quick && f.af === s.at + 1)) {
@@ -700,19 +701,17 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     } else if (m && alive(m)) emit(w, "tow", f, 0, "", m.slot);
   }
   const blow = a.blow;
-  if (blow && f.af >= blow.start && f.af < blow.start + blow.active) {
-    const every = blow.every ?? 99;
-    if (blow.hits ? (f.af - blow.start) % every === 0 && f.mHits < blow.hits : f.mHits === 0) {
-      if (f.af === blow.start || blow.hits) emit(w, "swing", f, 3, a.id);
-      if (swingHit(w, f, f, tail(f, blow), hits, true, a.id)) f.mHits++;
-    }
+  const most = blow?.hits ?? 1;
+  if (blow && f.mHits < most && ((diving && f.grounded) || (f.af >= blow.start && f.af < blow.start + blow.active && (!blow.hits || (f.af - blow.start) % (blow.every ?? 99) === 0)))) {
+    if (f.af === blow.start || blow.hits) emit(w, "swing", f, 3, a.id);
+    if (swingHit(w, f, f, tail(f, blow), hits, true, a.id)) f.mHits++;
   }
   const stopped = a.move === "stop" || f.actTurned === 1;
   if (stopped && f.st === ST.act) {
     const mark = goalOf(w, f);
     const aim = mark.slot >= 0 ? bearing(f, mark) : f.yaw;
     const g = a.glide;
-    const struck = blow !== undefined && f.mHits >= (blow.hits ?? 1);
+    const struck = blow !== undefined && f.mHits >= most;
     if (d && !f.grounded && (f.af === d.from || f.af === d.from + 1)) {
       const free = g?.toward === "lever";
       if (was < d.from && !free) {
