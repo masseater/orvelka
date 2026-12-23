@@ -1,5 +1,5 @@
 import { type Fighter, type SimEvent, type World, aimedAt, bySlot, spec } from "../sim/state.ts";
-import { type Look, MACHINES, bladed, machineIndex } from "../tuning.ts";
+import { type Look, MACHINES, SYSTEM, bladed, machineIndex } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { Music } from "./music.ts";
@@ -43,13 +43,17 @@ const RUSH = { gap: 6, most: 8 };
 const RUNGS = [100, 50] as const;
 const REFUEL = 600;
 const JET = { own: 0.3, other: 0.26 };
+const SHIP = { own: 0.36, other: 0.3, yield: 0.5 };
 const HOLD: Partial<Record<Look, number>> = { tracer: 0.028, missile: 0.07, fin: 0.05 };
+const DRUM = { free: 4 };
+const GUNS: Record<string, SoundName> = { "ballast|tracer": "gun", "outrigger|bolt": "battery" };
 const ALARM = { lock: "warnLock", shot: "warnShot", missile: "warnMissile", laser: "warnLaser", melee: "warnMelee", mine: "warnMine" } as const;
 const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.2, laser: 1.35, melee: 1.3, mine: 1.2 } as const;
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "pose"] as const;
 const isSound = (name: string): name is SoundName => (SOUNDS as readonly string[]).includes(name);
+const barrel = (source: string, look: Look): SoundName => GUNS[`${source.split(".")[0]}|${look}`] ?? (isSound(look) ? look : "shell");
 const weight = (machine: number): number => 1.07 - ((MACHINES[machine]?.hp ?? 640) - 430) / 420 * 0.15;
 
 export class Sound {
@@ -67,7 +71,7 @@ export class Sound {
   private hall!: ConvolverNode;
   private wet!: GainNode;
   private berth = -1;
-  private jets = new Map<number, { voice: Voice; tone: BiquadFilterNode; pan: StereoPannerNode }>();
+  private jets = new Map<number, { voice: Voice; ship: Voice | null; tone: BiquadFilterNode; pan: StereoPannerNode }>();
   private lasers = new Map<number, { voice: Voice; born: number; seen: number }>();
   private air: Voice | null = null;
   private alarmAt = new Map<string, number>();
@@ -244,7 +248,7 @@ export class Sound {
       return this.bank.play(c, name, this.bus(own ? { pan: side, far: 0, vol: 1 } : at, rank === "key" ? this.key : own ? this.own : this.field, wet * (own ? 0.5 : 1)), { ...cue, gain });
     };
     for (const e of w.events) if (!crowded || e.t === "over") this.tell(w, e, mine, say, ears);
-    for (const h of bodies) this.jet(h, place, mine(h.slot), say);
+    for (const h of bodies) this.jet(h, bySlot(w, h.slot)!, place, mine(h.slot), say);
     this.beams(w, place, mine);
     if (!crowded) this.alarms(w, ears, threats);
     this.clock(w, ears, crowded);
@@ -263,9 +267,9 @@ export class Sound {
     const heft = weight(actor?.machine ?? 0);
     switch (e.t) {
       case "shoot": {
-        const look = e.s.split("|")[1] as Look;
+        const [source, look] = e.s.split("|") as [string, Look];
         if (look === "laser") say("laserOn", e, deed);
-        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(isSound(look) ? look : "shell", e, deed, { rate: heft });
+        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look), e, deed, { rate: heft });
         break;
       }
       case "hit": {
@@ -302,7 +306,7 @@ export class Sound {
         say(e.v >= 9 ? "boom" : "blast", e, "near", { gain: clamp(0.7 + e.v / 24, 0.7, 1.2) });
         break;
       case "wall":
-        if (this.once("wall", 0.035)) say("tick", e, "far");
+        if (this.once(e.v ? "hop" : "wall", 0.035)) say(e.v ? "hop" : "tick", e, e.v ? "near" : "far");
         break;
       case "fizzle": {
         const rank = ours ? "near" : "far";
@@ -342,6 +346,12 @@ export class Sound {
       case "land":
         say(e.v ? "stomp" : "land", e, own ? "own" : e.v && toMe ? "near" : "far", { rate: heft });
         break;
+      case "morph":
+        say(e.v ? "fold" : "unfold", e, own ? "own" : e.v && toMe ? "near" : "far", { rate: heft });
+        break;
+      case "skip":
+        say("skim", e, own ? "own" : toMe ? "near" : "far", { rate: heft });
+        break;
       case "down":
         say("down", e, deed);
         break;
@@ -375,9 +385,13 @@ export class Sound {
       case "order":
         if (ears.some((q) => bySlot(w, q.slot)!.team === actor?.team)) this.bank.play(this.ctx!, "order", this.ui);
         break;
-      case "mode":
-        say("mode", e, act);
+      case "mode": {
+        const drum = actor && MACHINES[actor.machine]!.id === "capstan";
+        if (!drum) say("mode", e, act);
+        else if (e.v === DRUM.free) say("unwind", e, deed);
+        else if (e.v) say("winch", e, act, { rate: 0.94 + e.v * 0.05 });
         break;
+      }
       case "tow":
         say("tow", e, news);
         break;
@@ -431,7 +445,7 @@ export class Sound {
     }
   }
 
-  private jet(h: Body, place: (x: number, y: number, z: number) => Place, own: boolean, say: Say): void {
+  private jet(h: Body, f: Fighter, place: (x: number, y: number, z: number) => Place, own: boolean, say: Say): void {
     const c = this.ctx!;
     const t = c.currentTime;
     let j = this.jets.get(h.slot);
@@ -443,12 +457,22 @@ export class Sound {
       tone.connect(pan).connect(this.hum);
       const voice = this.bank.play(c, "boost", { head: tone, nodes: [tone, pan] }, { gain: 0, loop: true });
       if (!voice) return;
-      j = { voice, tone, pan };
+      j = { voice, ship: null, tone, pan };
       this.jets.set(h.slot, j);
     }
     const p = place(h.x, h.y, h.z);
-    const heat = clamp(h.heat, 0, 1.25);
-    j.voice.gain.gain.setTargetAtTime(heat ** 1.3 * (own ? JET.own : JET.other * p.vol), t, 0.045);
+    const sail = f.fold / SYSTEM.morph.fold;
+    const heat = Math.max(clamp(h.heat, 0, 1.25), sail * 0.6);
+    if (sail > 0) j.ship ??= this.bank.play(c, "cruise", { head: j.tone, nodes: [] }, { gain: 0, loop: true });
+    if (j.ship) {
+      j.ship.gain.gain.setTargetAtTime(sail * (own ? SHIP.own : SHIP.other * p.vol), t, 0.05);
+      j.ship.node.playbackRate.setTargetAtTime(clamp(0.8 + Math.hypot(f.vx, f.vz) * 0.1 - f.vy * 0.08, 0.72, 1.4), t, 0.09);
+      if (!sail) {
+        this.bank.end(j.ship, c, 0.06);
+        j.ship = null;
+      }
+    }
+    j.voice.gain.gain.setTargetAtTime(heat ** 1.3 * (1 - sail * SHIP.yield) * (own ? JET.own : JET.other * p.vol), t, 0.045);
     j.voice.node.playbackRate.setTargetAtTime(0.82 + heat * 0.42, t, 0.07);
     j.tone.frequency.setTargetAtTime((420 + heat * 7600) * (1 - p.far * 0.7), t, 0.05);
     j.pan.pan.setTargetAtTime(own ? 0 : p.pan, t, 0.05);
@@ -567,7 +591,7 @@ export class Sound {
   quiet(): void {
     const c = this.ctx;
     if (!c) return;
-    for (const j of this.jets.values()) this.bank.end(j.voice, c, 0.05);
+    for (const j of this.jets.values()) for (const v of [j.voice, j.ship]) if (v) this.bank.end(v, c, 0.05);
     for (const v of this.lasers.values()) this.bank.end(v.voice, c, 0.05);
     if (this.air) this.bank.end(this.air, c, 0.3);
     this.music.hush();

@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 138本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 148本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -52,10 +52,12 @@
 | [Launching/Shooting Propelled Grenade](https://freesound.org/s/162361/) | qubodup |
 | [F-35B Jet Vertical Landing.flac](https://freesound.org/s/162439/) | qubodup |
 | [Toy Train Whistle2.aif](https://freesound.org/s/162802/) | timgormly |
+| [Rollercoaster ratchet.wav](https://freesound.org/s/171510/) | esperar |
 | [021.wav](https://freesound.org/s/173601/) | gevaroy |
 | [CrashingMetalAndGlass.wav](https://freesound.org/s/177959/) | Sclolex |
 | [kitchen window 15 - 3.2.11.wav](https://freesound.org/s/182904/) | toiletrolltube |
 | [living room window 7 - 3.2.11.wav](https://freesound.org/s/182912/) | toiletrolltube |
+| [Hovercraft Loop.flac](https://freesound.org/s/187684/) | qubodup |
 | [F-15 Launch.flac](https://freesound.org/s/187708/) | qubodup |
 | [Cannon Shot](https://freesound.org/s/187767/) | qubodup |
 | [Explosive.flac](https://freesound.org/s/189778/) | qubodup |
@@ -84,12 +86,14 @@
 | [JCB_Bucket_Rotating_2.wav](https://freesound.org/s/340731/) | mickyman5000 |
 | [JCB_Bucket_Rotating_1.wav](https://freesound.org/s/340732/) | mickyman5000 |
 | [Sound Of Strong Wind.mp3](https://freesound.org/s/344887/) | thearxx08 |
+| [road flare ignite burns.wav](https://freesound.org/s/348767/) | frankelmedico |
 | [BottleRocket03.wav](https://freesound.org/s/349786/) | kingsrow |
 | [BottleRocket07-Misfire.wav](https://freesound.org/s/349790/) | kingsrow |
 | [Fireworks03.wav](https://freesound.org/s/349815/) | kingsrow |
 | [Fireworks01.wav](https://freesound.org/s/349817/) | kingsrow |
 | [Ship Bell Two Chimes](https://freesound.org/s/353232/) | Sojan |
 | [Ship Bell Single Ring](https://freesound.org/s/353233/) | Sojan |
+| [Large Fan Running](https://freesound.org/s/361212/) | josepharaoh99 |
 | [160928_0049 wind.wav](https://freesound.org/s/361414/) | toiletrolltube |
 | [Japan_Tokyo_Train_Departing_Engine.wav](https://freesound.org/s/364866/) | RutgerMuller |
 | [freno tren.wav](https://freesound.org/s/367438/) | lluiset7 |
@@ -147,6 +151,7 @@
 | [bmb0.wav](https://freesound.org/s/388553/) | suzenako |
 | [caja3.wav](https://freesound.org/s/388556/) | suzenako |
 | [Train Air Brake 02.wav](https://freesound.org/s/388565/) | totalcult |
+| [Tiny Hammer on Stone.wav](https://freesound.org/s/389692/) | meggiepie |
 | [Shattering Glass.wav](https://freesound.org/s/389804/) | krnash |
 | [Arrow Loose and Flyby](https://freesound.org/s/394180/) | saturdaysoundguy |
 | [Humming Electric Sound.mp3](https://freesound.org/s/394731/) | jasonlee3071 |
@@ -159,12 +164,17 @@
 | [Ventilation shut down.wav](https://freesound.org/s/395881/) | jokallset |
 | [Welding_Electric Sparks.wav](https://freesound.org/s/396240/) | weaveofkev |
 | [Steam.wav](https://freesound.org/s/398077/) | SukritSen |
+| [footsteps - gravel 01.wav](https://freesound.org/s/398778/) | Anthousai |
 | [cemeterygate16.aif](https://freesound.org/s/399449/) | celadon_noise |
 | [Bottle Smash](https://freesound.org/s/401619/) | Roxis_Boy |
+| [Water splash](https://freesound.org/s/404829/) | nilbul |
 | [door metal big heavy close kinda slam thud echo offmic.wav](https://freesound.org/s/406197/) | kyles |
 | [Steam Whistle.wav](https://freesound.org/s/407394/) | mike_stranks |
 | [Vintage Doorbell Buzz](https://freesound.org/s/407637/) | jph298 |
 | [Thunder big](https://freesound.org/s/414050/) | s-light |
 | [metal bang.mp3](https://freesound.org/s/414848/) | Link-Boy |
+| [Water splash, emptying a bucket 2](https://freesound.org/s/415670/) | wormer2 |
+| [Water splash, emptying a bucket 6](https://freesound.org/s/417752/) | wormer2 |
+| [Water splash, emptying a bucket 8](https://freesound.org/s/417992/) | wormer2 |
 | [ship horn very close](https://freesound.org/s/420716/) | tierrafilm@gmail.com |
 | [Sound of the sea](https://freesound.org/s/424870/) | joanaseabra |
