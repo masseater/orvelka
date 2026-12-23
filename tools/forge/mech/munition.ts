@@ -3,6 +3,7 @@ import { CUTWATER, sword } from "./cutwater.ts";
 import { FID, stitch } from "./fid.ts";
 import { FRESNEL, relay } from "./fresnel.ts";
 import { KEDGE, barge } from "./kedge.ts";
+import { SEXTANT, wander } from "./sextant.ts";
 
 export default function munition(): Blueprint {
   const b = new Blueprint("munition", 1, CUTWATER);
@@ -17,5 +18,6 @@ export default function munition(): Blueprint {
   item("drone", KEDGE, () => barge(b));
   item("lens", FRESNEL, () => relay(b));
   item("needle", FID, () => stitch(b));
+  item("dart", SEXTANT, () => wander(b));
   return b;
 }

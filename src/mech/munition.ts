@@ -7,7 +7,6 @@ import { HARPOON_PAINT, spear } from "./harpoon.ts";
 import { read } from "./index.ts";
 import { LIMPET_PAINT } from "./limpet.ts";
 import { scatter } from "./pack.ts";
-import { SEXTANT_PAINT, dart } from "./sextant.ts";
 
 const { main, second, accent, frame, steel, rubber, trim, brass, mark, deep, eye, heat } = MAT;
 
@@ -87,7 +86,6 @@ const MAKERS: Record<string, () => BufferGeometry> = {
     plates.push({ p: merge(...[-7.4, 7.4].flatMap((x) => [rod([x, 9, 0], [x * 0.94, 0, 5.4], 0.42, steel), rod([x, 9, 0], [x * 0.94, 0, -5.4], 0.42, steel)])) });
     return make("wall", 9, plates);
   },
-  dart: () => make("dart", 12, [{ p: dart() }, { p: merge(rod([0, 0, 1.5], [0, 0, 2.7], 0.14, steel), lathe([[0.2, 2.4], [0.2, 2.8], [0.1, 2.84]], 10, MAT.gun, "z")), b: 0.01 }], SEXTANT_PAINT),
   spear: () => make("spear", 14, spear().map((p) => ({ p: p.move(0, 0, -4), b: 0.015 })), HARPOON_PAINT),
   buoy: () => make("buoy", 15, [
     { p: torus(1.36, 0.56, 32, 12), b: 0.01 },
