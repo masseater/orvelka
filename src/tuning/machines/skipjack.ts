@@ -3,7 +3,7 @@ import * as cam from "../cameras.ts";
 import { STRINGS, flurry, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
 import { type MachineSpec, type ShotSpec, shot, spread, stage, swing } from "../moves.ts";
 
-const LAMP: [number, number, number] = [2.6, 12, 7];
+const LAMP: [number, number, number] = [-2.6, 11.5, 6.4];
 const lamp = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "beam", dmg: 70, speed: 7, home: 0.5 * DEG, radius: 1, ...o });
 const stone = (o: Partial<ShotSpec> = {}): ShotSpec =>
   shot({ look: "stone", kind: "skim", dmg: 47, corr: 0.2, down: 1.2, speed: 4.5, home: 26 * DEG, hops: 5, radius: 1.7, life: 130, ...o });
@@ -34,13 +34,13 @@ export const skipjack: MachineSpec = {
         id: "skipjack.fly.main", label: "舳先灯", help: "変形中。前寄りの広い向きへ灯を撃つ", weapon: "shot", feed: "skipjack.main",
         use: { for: "poke", at: [26, 150], weight: 5 },
         start: 9, total: 26, move: "free", face: "keep",
-        spawns: [{ at: 9, from: [0, 7, 10], nose: 45 * DEG, shot: lamp({ dmg: 66 }) }],
+        spawns: [{ at: 9, from: [-2.6, 4.7, 2], nose: 45 * DEG, shot: lamp({ dmg: 66 }) }],
       },
       sub: {
         id: "skipjack.fly.sub", label: "撒き石", help: "変形中。船底から石を2つ、舳先の向きへ滑らせる", weapon: "shot", feed: "skipjack.sub",
         use: { for: "punish", at: [30, 140], weight: 2 },
         start: 8, total: 24, move: "free", face: "keep",
-        spawns: [-1, 1].map((s) => ({ at: 8, from: [s * 4, 4, 8], nose: 30 * DEG, shot: stone() })),
+        spawns: [-1, 1].map((s) => ({ at: 8, from: [s * 1.4, 3, 6], nose: 30 * DEG, shot: stone() })),
       },
       spShot: {
         id: "skipjack.fly.spshot", label: "撒き潮", help: "変形中。飛びながら、真下の地面へ潮だまりを落とす", weapon: "special", feed: "skipjack.spshot",
@@ -79,7 +79,7 @@ export const skipjack: MachineSpec = {
       id: "skipjack.sub", label: "水切り石", help: "地面を跳ねて走る石を3つ。跳ねるたびに相手へ向き直り、着地した足元を打つ", weapon: "shot", ammo: { max: 2, reload: 420, mode: "all" },
       use: { for: "punish", at: [26, 140], weight: 2.8 },
       start: 11, total: 38, move: "stop", slip: 0.96, face: "follow", camera: cam.wide(4, 32, { dolly: 1.12 }),
-      spawns: spread(3, (i) => ({ at: 11, from: [(i - 1) * -2, 6, 6], yaw: (i - 1) * 13 * DEG, shot: stone() })),
+      spawns: spread(3, (i) => ({ at: 11, from: [(1 - i) * 1.4 + 1.2, 5.6, 6], yaw: (i - 1) * 13 * DEG, shot: stone() })),
     }],
     spShot: {
       id: "skipjack.spshot", label: "潮だまり", help: "足元の地面に半径16mの水たまりを8秒張る。入った敵は足が鈍る。自分はその上なら何度でも跳ねられる", weapon: "special", ammo: { max: 1, reload: 780, mode: "all" },
@@ -97,7 +97,7 @@ export const skipjack: MachineSpec = {
       id: "skipjack.cs", label: "漂い灯", help: "ゆっくり追う大きな灯を浮かべる。足が止まらず、どの技の途中からでも落ちられる", weapon: "shot",
       use: { for: "setup", at: [14, 130], weight: 2 },
       start: 12, total: 30, move: "free", face: "keep",
-      spawns: [{ at: 12, from: [0, 14, 7], shot: shot({ look: "lamp", dmg: 90, corr: 0.3, down: 2, hit: "stagger", speed: 3.1, home: 1 * DEG, radius: 2.4, life: 150 }) }],
+      spawns: [{ at: 12, from: [-1.8, 13, 6.4], shot: shot({ look: "lamp", dmg: 90, corr: 0.3, down: 2, hit: "stagger", speed: 3.1, home: 1 * DEG, radius: 2.4, life: 150 }) }],
     },
     super: {
       id: "skipjack.super", label: "大水切り", help: "覚醒中の一度きり。水切り石を海面へ撒き続け、最後に大岩を滑らせる", weapon: "shot",

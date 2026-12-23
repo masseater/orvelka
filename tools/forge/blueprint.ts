@@ -82,6 +82,7 @@ export class Blueprint {
   loose: Record<string, Record<number, Paint>> | null = null;
   ease: [number, number] = [1, 1];
   craft: Craft | null = null;
+  lone: ReadonlySet<string> = new Set();
 
   constructor(id: string, height: number, palette: Record<number, Paint>, rival: Record<number, Paint> = palette) {
     this.id = id;

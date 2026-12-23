@@ -38,7 +38,9 @@ function kin(b: Blueprint, bone: string): Set<string> {
   const me = b.bones.find((q) => q.name === bone)!;
   const side = /[LR]$/.exec(bone)?.[0];
   const out = new Set([bone]);
+  if (b.lone.has(bone)) return out;
   for (const q of b.bones) {
+    if (b.lone.has(q.name)) continue;
     const hand = /[LR]$/.exec(q.name)?.[0];
     if (side && hand && hand !== side) continue;
     if (q.name === me.parent || q.parent === bone || (q.parent && q.parent === me.parent && q.parent !== "root")) out.add(q.name);
