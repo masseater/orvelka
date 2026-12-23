@@ -93,7 +93,7 @@ export const harpoon: MachineSpec = {
       id: "harpoon.cs", label: "打ち上げ銛", help: "背中から5本を空へ打ち上げる。頭上から順に相手を追いかける", weapon: "shot",
       use: { for: "poke", at: [44, 170], weight: 2.2 },
       start: 14, total: 52, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(8, 42, { rise: 4 }),
-      spawns: spread(5, (i) => ({ at: 14 + i * 4, from: [i % 2 ? 2.6 : -2.6, 15, -3.5], yaw: (i % 2 ? -1 : 1) * (10 + i * 8) * DEG, pitch: (62 - i * 4) * DEG, shot: shot({ look: "missile", dmg: 37, corr: 0.12, down: 0.9, speed: 3.7, home: 1.8 * DEG, radius: 1.1, blast: 3, life: 130 }) })),
+      spawns: spread(5, (i) => ({ at: 14 + i * 4, from: [0.6, 14.4 - i * 0.2, -1 - i * 0.85], yaw: (i % 2 ? -1 : 1) * (10 + i * 8) * DEG, pitch: (62 - i * 4) * DEG, shot: shot({ look: "missile", dmg: 37, corr: 0.12, down: 0.9, speed: 3.7, home: 1.8 * DEG, radius: 1.1, blast: 3, life: 130 }) })),
     },
     super: {
       id: "harpoon.super", label: "鯨落とし", help: "覚醒中の一度きり。高く跳び、槍ごと落ちる", weapon: "melee",

@@ -30,7 +30,7 @@ const MUZZLES: Record<string, string[]> = {
   "fresnel.main": ["gun"], "fresnel.spshot": ["gun"], "fresnel.cs": ["gun"], "fresnel.super": ["lens"], "fresnel.spmelee": ["palm"],
   "fid.main": ["palm"], "fid.sub": ["palm"], "fid.spshot": ["packL", "packR"], "fid.cs": ["blade"],
   "sextant.main": ["gun"], "sextant.spshot": ["gun"], "sextant.cs": ["gun"], "sextant.sub": ["packL", "packR"], "sextant.super": ["packL", "packR"],
-  "harpoon.main.a": ["palm"], "harpoon.main.b": ["hand"], "harpoon.spshot": ["blade"],
+  "harpoon.main.a": ["palm"], "harpoon.main.b": ["hand"], "harpoon.spshot": ["blade"], "harpoon.cs": ["lance1", "lance2", "lance3", "lance4", "lance5"],
   "fender.main": ["palm"], "fender.super": ["palm", "fistR"], "fender.sub": ["palm", "fistR"],
   "foghorn.main": ["gun"], "foghorn.spshot": ["bugle"], "foghorn.cs": ["bugle"], "foghorn.super": ["bugle"],
   "limpet.main": ["gunR", "gunL"], "limpet.mouth": ["mouth"], "limpet.spshot": ["top"], "limpet.sub": ["packL", "packR"],

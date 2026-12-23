@@ -57,6 +57,7 @@ export default function harpoon(): Blueprint {
   spine(b);
   trypots(b);
   rack(b);
+  battery(b);
   head(b);
   spaulder(b);
   tub(b);
@@ -305,6 +306,42 @@ function rack(b: Blueprint): void {
     move(turn(spare("flued", -4.1), 0, 0.5, -0.045), 0.56, 0, -0.1), move(turn(spare("toggle", -4.0), 0, -0.4, 0.03), -0.54, -1.25, -0.08),
   ), { mat: steel, h: 0.02, name: "irons" });
   b.frame("rack", paint(add(lash(0.5, 0.78, 0.5), lash(-0.78, 0.84, 0.5)), M.rope), { h: 0.02, name: "lashings" });
+}
+
+const BARREL = [1.66, 1.8, 1.86, 1.8, 1.62].map((l, i) => {
+  const a = 0.06 + i * 0.085, d = unit([-Math.sin(a), Math.cos(a), -0.2]);
+  return { l, d, at: [-0.98 - i * 0.35, 2.62 - i * 0.035, -1.62 + i * 0.05] as V3 };
+});
+function battery(b: Blueprint): void {
+  const each = (f: (l: number, i: number) => Solid): Solid => add(...BARREL.map(({ l, d, at }, i) => aim(f(l, i), d, at)));
+  const on = (i: number, h: number, back = 0): V3 => {
+    const { at, d } = BARREL[i]!, p = step(at, d, h);
+    return [p[0], p[1], p[2] - back];
+  };
+  b.armor("chest", each((l) => add(
+    turned([[0.105, l - 0.5], [0.15, l - 0.5], [0.15, 0.1], [0.15, l - 0.16], [0.2, l - 0.13, 0.02], [0.2, l - 0.03, 0.02], [0.165, l, 0.015], [0.105, l]].filter(([, y]) => y !== 0.1) as Dot[], brass),
+    turned([[0, 0.12], [0.15, 0.12], [0.15, l - 0.48], [0, l - 0.48]], brass), ...[0.36, 0.64].map((k) => turned([[0.1, l * k - 0.045], [0.172, l * k - 0.045, 0.012], [0.172, l * k + 0.045, 0.012], [0.1, l * k + 0.045]], brass)),
+  )), { mat: brass, h: 0.018, name: "bomb gun barrels" });
+  b.armor("chest", each((l) => add(
+    turned([[0, l - 0.5], [0.075, l - 0.5], [0.075, l + 0.06], [0, l + 0.06]], tar), turned([[0, l + 0.02], [0.095, l + 0.02, 0.01], [0.095, l + 0.13, 0.01], [0, l + 0.13]], main),
+    paint(loft("y", [diamond(l + 0.12, 0.085, 0.085), diamond(l + 0.24, 0.12, 0.12), diamond(l + 0.62, 0.012, 0.012)], { steps: 1, linear: true }), steel),
+  )), { mat: steel, h: 0.018, name: "bomb lances" });
+  b.frame("chest", add(
+    each(() => add(turned([[0, -0.16], [0.1, -0.16, 0.02], [0.13, -0.08, 0.02], [0.19, -0.02, 0.03], [0.2, 0.2, 0.02], [0.14, 0.24], [0, 0.24]], iron), fine(paint(move(box(0.045, 0.1, 0.05, 0.015), 0, 0.1, 0.21), gun), 1))),
+    ...[0.5, 1.12].map((h) => add(
+      paint(tube(BARREL.map((_, i) => on(i, h, 0.17)), 0.062), iron), paint(tube(BARREL.map((_, i) => on(i, h, -0.17)), 0.05), iron),
+      ...[0, 4].map((i) => paint(tube([on(i, h, 0.17), [on(i, h)[0] + (i ? -0.2 : 0.2), on(i, h)[1], on(i, h)[2]], on(i, h, -0.17)], 0.055), iron)),
+    )),
+    paint(tube([on(1, 0.5, -0.17), [-1.36, 2.72, -1.0]], 0.13), frame), paint(tube([on(3, 0.5, -0.17), [-1.72, 2.5, -0.9]], 0.13), frame),
+    fine(add(...BARREL.map((_, i) => {
+      const [x, y, z] = on(i, -0.14);
+      return paint(tube([[x, y, z], [x * 0.96 - 0.05, y - 0.14, z - 0.1], [-1.66 + (x + 1.68) * 0.3, 2.12, -1.98]], 0.026), rope);
+    })), 1),
+    cord([[-1.66, 2.16, -1.98], [-1.68, 1.9, -2.06], [-1.72, 1.62, -2.04]], 0.05), move(turnZ(turned([[0, -0.2], [0.05, -0.2, 0.03], [0.07, -0.08, 0.03], [0.05, 0, 0.02], [0.07, 0.08, 0.03], [0.05, 0.2, 0.03], [0, 0.2]], bone)), -1.72, 1.58, -2.04),
+  ), { h: 0.018, name: "bomb gun rack" });
+  BARREL.forEach((_, i) => {
+    b.muzzles[`lance${i + 1}`] = { bone: "chest", at: on(i, BARREL[i]!.l + 0.1) };
+  });
 }
 
 const STATION = [-2.36, -2.24, -1.95, -1.5, -0.95, -0.35, 0.3, 0.85, 1.15, 1.33, 1.42];
