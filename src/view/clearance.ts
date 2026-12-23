@@ -175,16 +175,16 @@ const both = (make: (n: "L" | "R") => Rule[]): Rule[] => [...make("L"), ...make(
 const CORE = ["chest", "waist", "pelvis", "head"] as const;
 
 export const RULES: readonly Rule[] = [
-  { move: "chest", by: "turn", with: ["chest"], from: ["pelvis"], limit: 0.3 },
-  { move: "head", by: "turn", with: ["head"], from: ["chest", "bow"], limit: 0.4 },
-  { move: "head", by: "lift", with: ["head"], from: ["chest"], limit: 0.7 },
+  { move: "chest", by: "turn", with: ["chest"], from: ["pelvis"], limit: 0.4 },
+  { move: "head", by: "turn", with: ["head"], from: ["chest", "bow"], limit: 0.7 },
+  { move: "head", by: "lift", with: ["head"], from: ["chest"], limit: 1 },
   ...both((n) => [
     { move: `pack${n}`, by: "turn", with: [`pack${n}`], from: ["chest", "head"], limit: 0.4 },
-    { move: `shoulder${n}`, by: "turn", with: [`shoulder${n}`, `elbow${n}`], from: [...CORE, "hipL", "hipR", "skirtFL", "skirtFR", `skirtS${n}`, "kneeL", "kneeR", ...(n === "L" ? ["bow"] : [])], limit: 0.9 },
-    { move: `elbow${n}`, by: "turn", with: [`elbow${n}`], from: [`shoulder${n}`, "chest", "head", ...(n === "L" ? ["bow"] : [])], limit: 0.9 },
+    { move: `shoulder${n}`, by: "turn", with: [`shoulder${n}`, `elbow${n}`], from: [...CORE, "hipL", "hipR", "skirtFL", "skirtFR", `skirtS${n}`, "kneeL", "kneeR", ...(n === "L" ? ["bow"] : [])], limit: 1.4 },
+    { move: `elbow${n}`, by: "turn", with: [`elbow${n}`], from: [`shoulder${n}`, "chest", "head", ...(n === "L" ? ["bow"] : [])], limit: 1.4 },
   ]),
-  { move: "wristR", by: "turn", with: ["blade", "gun"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "elbowL", "shoulderR", "pauldronR", "bow", "sailL", "sailR", "ankleL", "ankleR"], limit: 1.1 },
-  { move: "wristR", by: "turn", with: ["blade"], from: ["elbowR"], limit: 1.2 },
+  { move: "wristR", by: "turn", with: ["blade", "gun"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "elbowL", "shoulderR", "pauldronR", "bow", "sailL", "sailR", "ankleL", "ankleR"], limit: 1.6 },
+  { move: "wristR", by: "turn", with: ["blade"], from: ["elbowR"], limit: 1.5 },
   ...both((n) => [
     { move: `pauldron${n}`, by: "turn", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: ["head", "chest", `shoulder${n}`, `elbow${n}`, ...(n === "R" ? ["blade"] : ["hipL", "kneeL", "skirtSL"])], limit: 0.35 },
     { move: `pauldron${n}`, by: "slide", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: [`shoulder${n}`, `elbow${n}`, "head", "chest", ...(n === "R" ? ["blade"] : ["hipL", "kneeL", "skirtSL"])], limit: 2 },
@@ -192,12 +192,12 @@ export const RULES: readonly Rule[] = [
     { move: `gaiter${n}`, by: "lift", with: [`gaiter${n}`], from: [`ankle${n}`, `toe${n}`], limit: 0.3 },
     { move: `jib${n}`, by: "turn", with: [`jib${n}`], from: [`sail${n}`], limit: 0.3 },
     { move: `jib${n}`, by: "slide", with: [`jib${n}`], from: [`sail${n}`], limit: 0.6 },
-    { move: `skirtF${n}`, by: "turn", with: [`skirtF${n}`], from: [`hip${n}`, "chest", "waist", `elbow${n}`], limit: 0.4 },
+    { move: `skirtF${n}`, by: "turn", with: [`skirtF${n}`], from: [`hip${n}`, "chest", "waist", `elbow${n}`], limit: 0.7 },
     { move: `skirtF${n}`, by: "slide", with: [`skirtF${n}`], from: [`hip${n}`, "chest", "waist"], limit: 1.4 },
     { move: `skirtS${n}`, by: "turn", with: [`skirtS${n}`], from: [`hip${n}`, `knee${n}`, "chest"], limit: 0.5 },
     { move: `skirtS${n}`, by: "slide", with: [`skirtS${n}`], from: [`hip${n}`, `knee${n}`, "chest"], limit: 0.6 },
   ]),
-  { move: "lens", by: "slide", with: ["lens"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 1.2 },
+  { move: "lens", by: "slide", with: ["lens"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 1.5 },
   { move: "fan", by: "turn", with: ["fan", "index"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 0.4 },
   { move: "rack", by: "turn", with: ["rack"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL"], limit: 0.4 },
   { move: "shell", by: "turn", with: ["shell"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 0.5 },
@@ -215,17 +215,32 @@ interface Pair {
   b: Shell;
   slack: number;
 }
-interface Task {
+interface Fix {
   bone: Bone;
+  turn: Quaternion;
+  move: Vector3;
+  shown: Quaternion;
+  shownWas: Quaternion;
+  slid: Vector3;
+  slidWas: Vector3;
+}
+interface Task {
+  fix: Fix;
   by: Rule["by"];
   limit: number;
   pairs: Pair[];
 }
 
-const GAP = 0.06;
+const EASE = 0.07;
+const CHASE = 0.55;
+const BEND = 0.4;
+const SHIFT = 0.45;
+const LAG = 0.08;
+const NONE = new Quaternion();
 
 export class Clearance {
   private tasks: Task[] = [];
+  private fixes: Fix[] = [];
   private rel = new Matrix4();
   private inv = new Matrix4();
   private p = new Vector3();
@@ -239,13 +254,20 @@ export class Clearance {
   private q2 = new Quaternion();
 
   private held: { bone: Bone; shell: Shell }[] = [];
-  private hand: Bone | undefined;
+  private hand: Fix | undefined;
 
   constructor(model: MechModel, bones: Record<string, Bone>) {
     const shells = shellsOf(model);
     bones["root"]!.updateMatrixWorld(true);
-    this.hand = bones["wristR"];
     for (const n of ["blade", "gun", "long", "short"]) if (bones[n] && shells.has(n)) this.held.push({ bone: bones[n]!, shell: shells.get(n)! });
+    const fixOf = (bone: Bone): Fix => {
+      let fix = this.fixes.find((x) => x.bone === bone);
+      if (!fix) {
+        fix = { bone, turn: new Quaternion(), move: new Vector3(), shown: new Quaternion(), shownWas: new Quaternion(), slid: new Vector3(), slidWas: new Vector3() };
+        this.fixes.push(fix);
+      }
+      return fix;
+    };
     for (const r of RULES) {
       const bone = bones[r.move];
       if (!bone) continue;
@@ -258,7 +280,34 @@ export class Clearance {
         pair.slack = /^(pack|sail|lens|fan|rack|shell|bugle|piper|tail|skirtB)/.test(m) ? this.probe(pair) : 0;
         pairs.push(pair);
       }
-      if (pairs.length) this.tasks.push({ bone, by: r.by, limit: r.limit, pairs });
+      if (pairs.length) this.tasks.push({ fix: fixOf(bone), by: r.by, limit: r.limit, pairs });
+    }
+    if (this.held.length && bones["wristR"]) this.hand = fixOf(bones["wristR"]);
+  }
+
+  copy(o: Clearance): void {
+    this.fixes.forEach((x, i) => {
+      const y = o.fixes[i]!;
+      x.turn.copy(y.turn);
+      x.move.copy(y.move);
+      x.shown.copy(y.shown);
+      x.shownWas.copy(y.shownWas);
+      x.slid.copy(y.slid);
+      x.slidWas.copy(y.slidWas);
+    });
+  }
+
+  hold(): void {
+    for (const x of this.fixes) {
+      x.shownWas.copy(x.shown);
+      x.slidWas.copy(x.slid);
+    }
+  }
+
+  show(alpha: number): void {
+    for (const x of this.fixes) {
+      x.bone.quaternion.premultiply(this.q.copy(x.shownWas).slerp(x.shown, alpha));
+      x.bone.position.add(this.c.lerpVectors(x.slidWas, x.slid, alpha));
     }
   }
 
@@ -310,21 +359,24 @@ export class Clearance {
     return deep;
   }
 
-  private swivel(b: Bone, at: Vector3, push: Vector3, depth: number, most: number): number {
+  private swivel(x: Fix, at: Vector3, push: Vector3, depth: number, most: number): number {
+    const b = x.bone;
     const axis = at.sub(this.c.setFromMatrixPosition(b.matrixWorld)).cross(push);
     const lever = axis.length();
     if (lever < 0.35) return 0;
-    const step = Math.min(depth / lever, most, 0.35);
+    const step = Math.min(depth / lever, most);
     this.q.setFromAxisAngle(axis.divideScalar(lever), step);
     b.parent!.getWorldQuaternion(this.q2);
-    b.quaternion.premultiply(this.q2).premultiply(this.q).premultiply(this.q2.invert());
+    const local = this.q.multiply(this.q2).premultiply(this.q2.invert());
+    x.turn.premultiply(local).normalize();
+    b.quaternion.premultiply(local);
     b.updateMatrixWorld(true);
     return step;
   }
 
   private lift(floor: number): void {
     if (!this.hand) return;
-    for (let n = 0; n < 6; n++) {
+    for (let n = 0; n < 3; n++) {
       let worst = 0;
       for (const x of this.held) {
         const d = this.low(x, floor);
@@ -332,53 +384,73 @@ export class Clearance {
         worst = d;
         this.pivot.copy(this.hitP);
       }
-      if (worst < 0.05) return;
-      this.swivel(this.hand, this.pivot, this.hitN.set(0, 1, 0), worst + GAP, 0.35);
+      if (worst < 0.02) return;
+      this.swivel(this.hand, this.pivot, this.hitN.set(0, 1, 0), worst, BEND);
     }
   }
 
+  private bound(t: Task): void {
+    const { turn, move } = t.fix;
+    if (t.by === "turn") {
+      const wide = turn.angleTo(NONE);
+      if (wide > t.limit) turn.slerp(NONE, 1 - t.limit / wide);
+    } else if (move.length() > t.limit) move.setLength(t.limit);
+  }
+
   solve(root: Bone, floor: number): void {
+    this.hold();
+    for (const x of this.fixes) {
+      x.turn.slerp(NONE, EASE);
+      x.move.multiplyScalar(1 - EASE);
+      x.bone.quaternion.premultiply(x.turn);
+      x.bone.position.add(x.move);
+    }
     root.parent?.updateWorldMatrix(true, false);
     root.updateMatrixWorld(true);
-    let moved = true;
-    for (let round = 0; round < 5 && moved; round++) {
-      moved = false;
-      this.lift(floor);
+    for (let round = 0; round < 2; round++) {
+      let moved = false;
+      if (round === 0) this.lift(floor);
       for (const t of this.tasks) {
-      let spent = 0;
-      for (let n = 0; n < 5 && spent < t.limit; n++) {
-        let worst = 0;
-        const at = this.pivot;
-        const push = this.axis;
-        for (const x of t.pairs) {
-          const d = this.probe(x) - Math.max(0, x.slack);
-          if (d <= worst) continue;
-          worst = d;
-          at.copy(this.hitP);
-          push.copy(this.hitN);
+        let spent = 0;
+        const most = t.by === "turn" ? BEND : SHIFT;
+        for (let n = 0; n < 3 && spent < most; n++) {
+          let worst = 0;
+          for (const x of t.pairs) {
+            const d = this.probe(x) - Math.max(0, x.slack);
+            if (d <= worst) continue;
+            worst = d;
+            this.pivot.copy(this.hitP);
+            this.axis.copy(this.hitN);
+          }
+          if (worst < 0.03) break;
+          const b = t.fix.bone;
+          if (t.by === "turn") {
+            const step = this.swivel(t.fix, this.pivot, this.axis, worst, most - spent);
+            if (!step) break;
+            spent += step;
+          } else {
+            const step = Math.min(worst, most - spent);
+            spent += step;
+            if (t.by === "lift") this.c.set(0, step, 0);
+            else {
+              b.parent!.getWorldQuaternion(this.q2);
+              this.c.copy(this.axis).applyQuaternion(this.q2.invert()).multiplyScalar(step);
+            }
+            t.fix.move.add(this.c);
+            b.position.add(this.c);
+            b.updateMatrixWorld(true);
+          }
+          moved = true;
         }
-        if (worst < 0.05) break;
-        const go = worst + GAP;
-        const b = t.bone;
-        if (t.by === "lift") {
-          const step = Math.min(go, t.limit - spent);
-          spent += step;
-          b.position.y += step;
-        } else if (t.by === "slide") {
-          const step = Math.min(go, t.limit - spent);
-          spent += step;
-          this.c.setFromMatrixPosition(b.matrixWorld).addScaledVector(push, step);
-          b.position.copy(b.parent!.worldToLocal(this.c));
-        } else {
-          const step = this.swivel(b, at, push, go, t.limit - spent);
-          if (!step) break;
-          spent += step;
-        }
-        moved = true;
-        b.updateMatrixWorld(true);
+        this.bound(t);
       }
-      }
+      if (!moved) break;
     }
     this.lift(floor);
+    for (const x of this.fixes) {
+      const gap = x.shown.angleTo(x.turn);
+      x.shown.slerp(x.turn, Math.max(CHASE, 1 - LAG / Math.max(LAG, gap)));
+      x.slid.lerp(x.move, CHASE);
+    }
   }
 }

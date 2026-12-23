@@ -96,6 +96,11 @@ export class Motion {
       a.d.copy(b.d);
       a.e.copy(b.e);
     }
+    for (const n of ["L", "R"] as const) {
+      this.poles[n].copy(o.poles[n]);
+      this.polesWas[n].copy(o.polesWas[n]);
+    }
+    this.clear.copy(o.clear);
   }
 
   reset(): void {
@@ -109,7 +114,12 @@ export class Motion {
     this.gripWas.h.copy(this.grip.h);
     this.gripWas.d.copy(this.grip.d);
     this.gripWas.e.copy(this.grip.e);
-    if (f.stop > 0) return;
+    if (f.stop > 0) {
+      this.clear.hold();
+      this.polesWas.R.copy(this.poles.R);
+      this.polesWas.L.copy(this.poles.L);
+      return;
+    }
     const p = zero();
     const s = this.style;
     this.idle += 1 / 60;
@@ -514,6 +524,11 @@ export class Motion {
     }
     this.drag(f, ahead, side);
     this.sight(f, aimY, aimP);
+    this.polesWas.R.copy(this.poles.R);
+    this.polesWas.L.copy(this.poles.L);
+    this.frame(1, f, w, true);
+    const base = this.rig.bones["root"]!.parent!.getWorldPosition(this.tmp.v).y;
+    this.clear.solve(this.rig.bones["root"]!, base + Math.max(-40, groundAt(w.stage, f.x, f.z, f.y + 2) - f.y));
   }
 
   private look = { x: 0, y: 0, k: 0 };
@@ -688,7 +703,10 @@ export class Motion {
     return out;
   }
 
-  private reach(side: "L" | "R", goal: Vector3, turn: Quaternion | null, k: number, pole: Vector3): void {
+  private poles = { R: new Vector3(-0.5, -0.3, -0.8), L: new Vector3(0.5, -0.3, -0.8) };
+  private polesWas = { R: new Vector3(-0.5, -0.3, -0.8), L: new Vector3(0.5, -0.3, -0.8) };
+
+  private reach(side: "L" | "R", goal: Vector3, turn: Quaternion | null, k: number, alpha: number, learn: boolean): void {
     const b = this.rig.bones;
     const chest = this.chain("chest", new Matrix4());
     const base = new Quaternion().setFromRotationMatrix(chest);
@@ -698,7 +716,16 @@ export class Motion {
     const wr = b[`wrist${side}`]!;
     const from = sh.position.clone().applyMatrix4(chest);
     const way = goal.clone().sub(from).applyQuaternion(inv);
-    const p = pole.clone().applyQuaternion(inv);
+    const p = new Vector3();
+    if (learn) {
+      const s = SIDE[side];
+      const up = ease((way.y / Math.max(0.1, way.length()) - 0.05) / 0.75);
+      p.set(s * mix(0.5, 0.75, up), mix(-0.32, 0.25, up), mix(-0.8, 0.62, up));
+      const dir = way.clone().normalize();
+      p.addScaledVector(dir, -p.dot(dir)).normalize();
+      this.poles[side].lerp(p, 0.3).normalize();
+      p.copy(this.poles[side]);
+    } else p.lerpVectors(this.polesWas[side], this.poles[side], alpha);
     const e = el.position;
     const w = wr.position;
     const A = e.length();
@@ -798,6 +825,12 @@ export class Motion {
   }
 
   apply(alpha: number, f: Fighter, w: World | null): void {
+    this.frame(alpha, f, w, false);
+    this.clear.show(alpha);
+    this.rig.bones["root"]!.updateMatrixWorld(true);
+  }
+
+  private frame(alpha: number, f: Fighter, w: World | null, learn: boolean): void {
     const { v, q, q2, q3, e } = this.tmp;
     const b = this.rig.bones;
     const lag = (k: "x" | "y" | "z"): number => mix(this.swayWas[k], this.sway[k], alpha);
@@ -888,13 +921,13 @@ export class Motion {
       const turn = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x, y, d));
       const at = o.h.clone().lerp(n.h, alpha).add(chest);
       at.sub(new Vector3(...rest("blade")).applyQuaternion(turn));
-      this.reach("R", at, turn, on, v.set(-0.8, -1, -0.5));
+      this.reach("R", at, turn, on, alpha, learn);
     }
     const hold = g("hold");
     if (hold > 0.02 && model.muzzles["fore"]) {
       const m = model.muzzles["fore"];
       const at = new Vector3(...m.at).applyMatrix4(this.chain(m.bone, new Matrix4()));
-      this.reach("L", at, null, hold, v.set(0.7, -1, -0.2));
+      this.reach("L", at, null, hold, alpha, learn);
     }
 
     const pq = pelvis.quaternion;
@@ -1002,8 +1035,6 @@ export class Motion {
       set("bugle", lift - jolt * 0.5, clamp(this.look.x * this.look.k, -0.35, 0.35), 0);
       set("piper", lift * 0.5 + sz * 0.1, 0, sx * 0.1);
     }
-    const base = root.parent?.getWorldPosition(v).y ?? 0;
-    this.clear.solve(root, w ? Math.max(base - 40, groundAt(w.stage, f.x, f.z, f.y + 2)) : base);
     this.rig.uniforms.heat.value = clamp(g("heat"), 0, 1);
   }
 }
