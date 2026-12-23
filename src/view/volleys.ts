@@ -249,6 +249,7 @@ export class Volleys {
       if (t.after > 0) shaft(xyz(t.turn), [t.turn.x + t.v.x * t.after, t.turn.y - t.v.y * t.after, t.turn.z + t.v.z * t.after]);
       return;
     }
+    if (look === "fog") this.rim(w, t, floor);
     if (look === "wave" || look === "fog") return;
     const name = `${SOLID[look]!}${t.team}`;
     const mesh = this.solids[name]!;
@@ -261,6 +262,17 @@ export class Volleys {
     }
     const scale = this.pose(w, actors, t, alpha, p, floor, r);
     mesh.setMatrixAt(i, this.m.compose(p, this.q, this.s.setScalar(scale)));
+  }
+
+  private rim(w: World, t: Track, floor: number): void {
+    const k = Math.min(1, t.age / 30, (t.spec.life - t.age) / 60);
+    const r = t.spec.radius * (0.3 + 0.7 * k);
+    const pts = Array.from({ length: 49 }, (_, i) => {
+      const a = (i / 48) * Math.PI * 2;
+      const [x, z] = [t.now.x + Math.cos(a) * r, t.now.z + Math.sin(a) * r];
+      return { x, y: groundAt(w.stage, x, z, t.now.y + 8) + 0.5, z };
+    });
+    this.kit.trails.add(pts, () => Math.max(0.3, floor * 0.55), this.kit.sides.tone(t.team, 1.1), () => 0.8 * k);
   }
 
   private upright(yaw: number): void {
