@@ -2,9 +2,11 @@ import { ACESFilmicToneMapping, Color, CylinderGeometry, Group, Mesh, MeshBasicN
 import { parse, rig } from "../../tests/drive.ts";
 import { mechOf, refine } from "../mech/index.ts";
 import { NEUTRAL } from "../sim/input.ts";
+import { ST } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
 import { MACHINES } from "../tuning.ts";
 import { Motion } from "../view/motion.ts";
+import type { ShowName } from "../view/shows.ts";
 import { pick, scriptOf } from "./pick.ts";
 import { createRig } from "../view/rig.ts";
 import { STUDIO, environment, sunLight } from "../view/sky.ts";
@@ -44,6 +46,13 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const source = createRig(mech);
   const motion = new Motion(source);
   const f = w.fighters[0]!;
+  const show = q.get("show") as ShowName | null;
+  const kneel = Number(q.get("kneel") ?? 12);
+  const act = (t: number): void => {
+    const down = show === "enter" && t < kneel;
+    Object.assign(f, { target: -1, st: down ? ST.land : ST.ground, sf: down ? t : t - kneel, sd: down ? 38 : 0, vy: down && !t ? -1.6 : 0 });
+    motion.show = down ? null : { name: show!, t: show === "enter" ? t - kneel : t };
+  };
   let n = 0;
   const last = Math.max(...times);
   for (let t = 0; t <= last; t++) {
@@ -79,7 +88,8 @@ export async function strip(q: URLSearchParams): Promise<void> {
       document.body.append(label);
       n++;
     }
-    stepWorld(w, [inputs[t] ?? NEUTRAL, NEUTRAL, foe[t] ?? NEUTRAL, NEUTRAL]);
+    if (show) act(t);
+    else stepWorld(w, [inputs[t] ?? NEUTRAL, NEUTRAL, foe[t] ?? NEUTRAL, NEUTRAL]);
     motion.tick(w, f);
     w.events.length = 0;
   }

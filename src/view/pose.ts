@@ -5,7 +5,7 @@ export const CHANNELS = [
   "lx", "ly", "lz", "le", "lt", "lw", "lwy", "lg",
   "Lx", "Lz", "Lp", "Lk", "Rx", "Rz", "Rp", "Rk",
   "Lh", "Lb", "La", "Ls", "Lt", "Rh", "Rb", "Ra", "Rs", "Rt",
-  "sail", "sailL", "sailUp", "sailBack", "skirt", "heat", "blade", "gun", "aimP", "pack", "hold", "grip",
+  "sail", "sailL", "sailUp", "sailBack", "skirt", "heat", "blade", "gun", "aimP", "pack", "hold", "grip", "twirl",
 ] as const;
 export type Channel = (typeof CHANNELS)[number];
 export type Pose = Record<Channel, number>;

@@ -144,12 +144,13 @@ export class Dress {
       this.tails.forEach((s, i) => {
         const rest = s.rest.clone().applyQuaternion(parent);
         const wave = Math.sin(this.t * 5.4 - i * 0.9) * (0.05 + 0.04 * i);
-        const want = rest.clone().multiplyScalar(0.5).add(new Vector3(-v.x * 0.55 + wave * Math.cos(at.yaw), -0.62 - v.y * 0.55, -v.z * 0.55 - wave * Math.sin(at.yaw))).normalize();
+        const upturned = clamp(rest.y + 0.1, 0, 1);
+        const want = rest.clone().multiplyScalar(0.5 - 0.42 * upturned).add(new Vector3(-v.x * 0.55 + wave * Math.cos(at.yaw), -0.62 - v.y * 0.55, -v.z * 0.55 - wave * Math.sin(at.yaw))).normalize();
         const w = 13 - i * 2;
         s.v.addScaledVector(want.sub(s.dir), w * w * DT).multiplyScalar(Math.exp(-w * DT)).clampLength(0, 13);
         s.dir.addScaledVector(s.v, DT).normalize();
         const wide = rest.angleTo(s.dir);
-        const most = i ? 0.95 : 0.75;
+        const most = (i ? 0.95 : 0.75) + 0.8 * upturned;
         if (wide > most) s.dir.copy(rest).lerp(s.dir, most / wide).normalize();
         const q = new Quaternion().setFromUnitVectors(s.rest, s.dir.clone().applyQuaternion(parent.clone().invert()));
         const turned = s.q.angleTo(q);

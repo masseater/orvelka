@@ -32,6 +32,7 @@ export interface Deed {
   armed: boolean;
   step: number;
   look: number;
+  sunk: number;
 }
 export interface Setting {
   f: Fighter;
@@ -253,7 +254,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
 
 export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
   const { f, s, id } = o;
-  const out: Deed = { key: "", foot: null, stiff: 24, arms: 22, aim: undefined, aimK: 0, point: false, loose: false, trail: null, armed: false, step: 0, look: 1 };
+  const out: Deed = { key: "", foot: null, stiff: 24, arms: 22, aim: undefined, aimK: 0, point: false, loose: false, trail: null, armed: false, step: 0, look: 1, sunk: 0 };
   if (f.mk) {
     const list = STRIKES[`${id}.${f.mk}`]!;
     const S = list[Math.min(f.mStage, list.length - 1)]!;

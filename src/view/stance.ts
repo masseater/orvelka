@@ -76,11 +76,15 @@ const tilt = (p: Pose, c: Ctx, k: number): { fwd: number; lat: number } => {
   return { fwd, lat };
 };
 
+export function breathe(p: Pose, t: number, k: number): void {
+  const breath = Math.sin(t * 1.65);
+  const shift = Math.sin(t * 0.58) + 0.35 * Math.sin(t * 0.23 + 1.2);
+  add(p, { py: -0.045 * breath - 0.1 * Math.abs(shift), px: 0.2 * shift, roll: 0.014 * shift, waistZ: -0.022 * shift, chestX: 0.018 * breath, chestZ: -0.008 * shift, chestY: 0.02 * Math.sin(t * 0.41), re: 0.025 * breath, le: 0.03 * breath, rz: 0.012 * breath, lz: 0.016 * breath }, k);
+}
+
 function stand(p: Pose, c: Ctx, k: number): void {
-  const breath = Math.sin(c.t * 1.65);
-  const shift = Math.sin(c.t * 0.58) + 0.35 * Math.sin(c.t * 0.23 + 1.2);
+  breathe(p, c.t, k);
   const bounce = c.s.bounce ? Math.sin(c.t * 7.2) : 0;
-  add(p, { py: -0.045 * breath - 0.1 * Math.abs(shift), px: 0.2 * shift, roll: 0.014 * shift, waistZ: -0.022 * shift, chestX: 0.018 * breath, chestZ: -0.008 * shift, chestY: 0.02 * Math.sin(c.t * 0.41), re: 0.025 * breath, le: 0.03 * breath, rz: 0.012 * breath, lz: 0.016 * breath }, k);
   if (bounce) add(p, { py: 0.16 * bounce, chestX: -0.02 * bounce, rx: 0.05 * bounce, lx: -0.05 * bounce }, k);
 }
 
@@ -388,13 +392,17 @@ const arrive = (p: Pose, c: Ctx): Plan => {
   return { foot: "free", stiff: 18, arms: 14, pace: 8, slack: 9, look: near, limp: 0 };
 };
 
-export function stance(p: Pose, c: Ctx): Plan {
-  const { f, s } = c;
-  const g = f.grounded === 1;
+export function ready(p: Pose, s: Style): void {
   put(p, s.poses.float);
   for (const n of LEG) p[n] = s.poses.float[n] ?? 0;
   for (const n of FEET) p[n] = s.poses.land[n] ?? 0;
   put(p, s.carry);
+}
+
+export function stance(p: Pose, c: Ctx): Plan {
+  const { f, s } = c;
+  const g = f.grounded === 1;
+  ready(p, s);
   switch (f.st) {
     case ST.rise: return push(p, c);
     case ST.fall: return sink(p, c);

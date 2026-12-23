@@ -12,6 +12,7 @@ import { clamp, ease, mix, settle } from "./keys.ts";
 import { type Side, chain } from "./limb.ts";
 import { CHANNELS, type Channel, type HoldName, type Pose, STYLES, type Style, zero } from "./pose.ts";
 import type { MechRig } from "./rig.ts";
+import { type Playing, present } from "./shows.ts";
 import { type Blow, type Ctx, type Entry, type Plan, add, stance } from "./stance.ts";
 import { MIGHT } from "./strike.ts";
 
@@ -27,7 +28,7 @@ const ARMS = set("rx", "ry", "rz", "re", "rt", "rw", "rwy", "rg", "lx", "ly", "l
 const SOFT = set("sail", "sailL", "sailUp", "sailBack", "skirt", "heat", "pack");
 const HIPS = set("py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "spin", "sink");
 const LENGTH = set("py", "pz", "px", "Lx", "Lz", "Rx", "Rz");
-const ROUND = set("tumble", "spin");
+const ROUND = set("tumble", "spin", "twirl");
 
 export interface Shot extends Base {
   bones: Float32Array;
@@ -67,6 +68,7 @@ export class Motion {
   marks: FootMark[] = [];
   scrape = 0;
   deed: Deed | null = null;
+  show: Playing | null = null;
   foot: Footing = "plant";
   private readonly list: Bone[];
   private readonly dress: Dress;
@@ -189,7 +191,8 @@ export class Motion {
     const goal = zero();
     const plan = stance(goal, ctx);
     const hands: Hands = { R: null, L: null, two: 0, firm: false };
-    const deed = perform(goal, hands, { f, s, id: this.rig.model.id, t: f.af + creep, scale: this.body.scale, aimY: sight.y, aimP: sight.p, jolt: this.jolt, speed });
+    const { id } = this.rig.model;
+    const deed = this.show ? present(goal, hands, s, id, this.show) : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, aimY: sight.y, aimP: sight.p, jolt: this.jolt, speed });
     this.deed = deed;
     this.extras(w, f, goal, deed);
     const key = `${f.st}|${deed?.key ?? ""}`;
@@ -204,7 +207,7 @@ export class Motion {
     if (!still) this.dress.drag(f.vy, ahead, side);
     this.recoil(f, deed, sight, still);
     this.stand(w, f, goal, deed?.foot ?? plan.foot, plan, deed, jumped, still, floor);
-    this.build(f, floor, sight, deed ? Math.max(plan.look, 0.9) : plan.look);
+    this.build(f, floor, sight, this.show ? 0 : deed ? Math.max(plan.look, 0.9) : plan.look, deed?.sunk ?? 0);
     this.grounded = f.grounded === 1;
     this.born = true;
     now.heat = clamp(this.p.heat, 0, 1);
@@ -389,7 +392,7 @@ export class Motion {
     }
   }
 
-  private build(f: Fighter, floor: number, sight: { y: number; p: number; on: number }, look: number): void {
+  private build(f: Fighter, floor: number, sight: { y: number; p: number; on: number }, look: number, sunk: number): void {
     const { body, dress, aim } = this;
     const b = this.rig.bones;
     const r = body.rest;
@@ -415,7 +418,10 @@ export class Motion {
         if (grasp !== undefined) this.easy = body.comfort(body.leash(at, now.d, grasp, 1).addScaledVector(now.d, grasp));
         at.copy(body.leash(at, now.d, grasp ?? 0, grasp === undefined ? 0 : ease(this.two)));
       }
-      body.wield(s, tool, at, now.d, now.e.clone().negate(), ease(on));
+      const [co, si] = s === "R" ? [Math.cos(p.twirl), Math.sin(p.twirl)] : [1, 0];
+      const d = now.d.clone().multiplyScalar(co).addScaledVector(now.e, si);
+      const e = now.e.clone().multiplyScalar(-co).addScaledVector(now.d, si);
+      body.wield(s, tool, at, d.normalize(), e, ease(on));
     }
     this.clasp();
     const fore = this.rig.model.muzzles["fore"];
@@ -428,7 +434,7 @@ export class Motion {
     const root = b["root"]!;
     const gun = this.stow > 0.3 ? b["gun"] : undefined;
     gun?.scale.setScalar(0.0001);
-    this.clear.solve(root, root.parent!.getWorldPosition(new Vector3()).y + Math.max(-40, floor));
+    this.clear.solve(root, root.parent!.getWorldPosition(new Vector3()).y + Math.max(-40, floor) - sunk);
     gun?.scale.setScalar(1);
     this.clasp(true);
     this.sheathe();
