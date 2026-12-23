@@ -480,12 +480,16 @@ const scenes = {
       if (plan.endsWith("t")) sunder(2);
       const until = Date.now() + seconds * 1000;
       await a.hears("カワセミ の接続が切れた。CPU が代わる", k + 1);
-      await a.hears("カワセミ が戻った", k + 1);
-      back.push(`${plan} ${((Date.now() - until) / 1000).toFixed(1)}`);
+      await a.until((n) => window.told.filter((x) => ["カワセミ が戻った", "カワセミ が部屋に入った"].includes(x)).length > n, k + 1);
+      const over = (await a.see()).match.over > 0;
+      back.push(`${plan} ${((Date.now() - until) / 1000).toFixed(1)}${over ? "（相手の試合は終わっていた）" : ""}`);
       console.log(back.at(-1), JSON.stringify(await b.page.evaluate(() => window.wires.map((w) => ({ made: w.made, told: w.told, ice: w.ice })))), (await b.see()).told.join(" "));
+      if (over) break;
       await a.page.waitForTimeout(3000);
     }
     for (const t of [a, b]) await t.bot();
+    const { hash } = await a.settled();
+    await b.until((h) => window.orvelka.match?.ended?.hash === h, hash);
     return `${await same([a, b])} 回線が戻ってから席に戻るまで ${back.join("、")}`;
   },
   async bridge(opened) {

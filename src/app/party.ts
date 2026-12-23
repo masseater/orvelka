@@ -178,13 +178,14 @@ export class Party {
 
   private watch(room: Room, members: readonly Member[]): News[] {
     const news: News[] = [];
+    if (!this.met.has(room.no)) this.met.clear();
     const first = !this.met.size;
     for (const m of members) {
       const was = this.met.get(m.no)?.at;
       const heard = was === "lost" ? room.quiet(m.no) < BACK : room.alive(m.no);
       const at = room.parted(m.no) ? "left" : heard ? "here" : "lost";
       const name = nameOf(m);
-      if (was !== at && !(first && at === "here")) news.push({ what: at === "here" ? (was === "lost" ? "back" : "join") : at, no: m.no, name });
+      if (was !== at && !first) news.push({ what: at === "here" ? (was === "lost" ? "back" : "join") : at, no: m.no, name });
       this.met.set(m.no, { name, at });
     }
     for (const [no, { name, at }] of this.met) {

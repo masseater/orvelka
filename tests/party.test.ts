@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
 import { Helm } from "../src/app/helm.ts";
 import { Ledger } from "../src/app/ledger.ts";
@@ -142,6 +142,49 @@ describe("部屋にいる人", () => {
     expect(a.plan!.seats).toEqual([1, null, null, null]);
   });
 
+  it("切れているあいだに試合が無くなっていたら、全員で切り上げたのか、次の試合まで進んだのかを言い分ける", async () => {
+    const { sea, board, sail, link } = crew();
+    const a = board("a", { opens: 0 });
+    const b = board("b");
+    await Promise.resolve();
+    link("a", "b");
+    sail(1500, a, b);
+    for (const p of [a, b]) p.wish({ do: "ready", ready: true });
+    sail(1000, a, b);
+    b.board(b.plan!, () => NEUTRAL);
+    expect(b.calledOff).toBe(null);
+    sea.isolate("b", sea.now + 10500);
+    sail(9000, a, b);
+    a.wish({ do: "drop", bout: a.plan!.id, on: true });
+    sail(1000, a, b);
+    expect([a.plan, b.calledOff]).toEqual([null, null]);
+    sail(2500, a, b);
+    expect(b.calledOff).toBe("dropped");
+    for (const p of [a, b]) p.wish({ do: "ready", ready: true });
+    sail(1000, a, b);
+    expect(a.plan).not.toBe(null);
+    expect(b.calledOff).toBe("missed");
+  });
+
+  it("決着を見たあとで、部屋の試合が別の進み方をしたと分かったら、その試合へもう一度乗る", async () => {
+    const { board, sail, link } = crew();
+    const a = board("a", { opens: 0 });
+    const b = board("b");
+    await Promise.resolve();
+    link("a", "b");
+    sail(1500, a, b);
+    for (const p of [a, b]) p.wish({ do: "ready", ready: true });
+    sail(1000, a, b);
+    const voyage = b.board(b.call!, () => NEUTRAL);
+    expect(b.call).toBe(null);
+    vi.spyOn(voyage, "revised").mockReturnValue(true);
+    b.tick();
+    expect([b.strayed, b.call]).toEqual([true, voyage.plan]);
+    b.board(b.call!, () => NEUTRAL);
+    b.tick();
+    expect([b.strayed, b.call]).toEqual([false, null]);
+  });
+
   it("名前のない人は番号で、2人で遊ぶ PC は手ごとに呼び分ける", async () => {
     const { board, sail, link } = crew();
     const a = board("a", { name: "", opens: 0 });
@@ -169,6 +212,26 @@ describe("部屋にいる人", () => {
     expect(sail(1500, a, b).map((n) => n.what)).toEqual(["back"]);
     b.close();
     expect(sail(1500, a).map((n) => n.what)).toEqual(["left"]);
+  });
+
+  it("長く切れて部屋から外された人が戻ると、ほかの人には入室として知らせ、本人には自分の出入りを知らせない", async () => {
+    const { sea, board, sail, link } = crew();
+    const a = board("a", { opens: 0 });
+    const b = board("b");
+    await Promise.resolve();
+    link("a", "b");
+    sail(1500, a, b);
+    sea.isolate("b", sea.now + 16000);
+    sail(15900, a, b);
+    expect(a.room!.table!.members.map((m) => m.no)).toEqual([1]);
+    const news: string[] = [];
+    const until = sea.now + 3000;
+    while (sea.now < until) {
+      sail(1000 / 60, a);
+      news.push(...b.tick().map((n) => `${n.what} ${n.name}`));
+    }
+    expect(b.room!.no).toBe(3);
+    expect(news).toEqual(["back a"]);
   });
 
   it.each([[0, 1], [10, 2], [35, 4], [90, 4]])("片道 %dms の相手がいると、入力の遅れは %d コマになる", async (delay, frames) => {
