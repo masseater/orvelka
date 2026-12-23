@@ -130,7 +130,16 @@ export class Dress {
     }
     if (bones["lens"]) body.set("lens", clamp(-p.pitch * 0.5 - p.chestX * 0.5 - aim.p * aim.R, -0.4, 0.5) + sz * 0.2, sx * 0.25, t * 0.12 + jolt * 0.6);
     if (bones["rack"]) body.set("rack", 0.16 + sz * 0.18, 0, sx * 0.25);
-    if (bones["shell"]) body.set("shell", clamp(p.pack, 0, 1.1) * 0.85 - (1 - clamp(p.pack, 0, 1)) * clamp(tilt, 0, 0.5) + sz * 0.12 - sy * 0.1, 0, sx * 0.14);
+    if (bones["shell"]) body.set("shell", clamp(p.pack, 0, 1.1) * 0.45 - (1 - clamp(p.pack, 0, 1)) * clamp(tilt, 0, 0.5) + sz * 0.08 - sy * 0.08, 0, sx * 0.06);
+    if (bones["stalkL"]) {
+      const fold = ease(clamp(p.pack, 0, 1)) * 1.85;
+      const open = 1 - fold / 1.85;
+      for (const m of BOTH) {
+        const s = SIDE[m];
+        body.set(`stalk${m}`, fold + sz * 0.5 - sy * 0.3 + jolt * 0.3 + 0.05 * open * Math.sin(t * 1.3 + s), 0, sx * 0.4 + s * 0.05 * open * Math.sin(t * 0.8 + s * 2));
+        body.set(`scope${m}`, -fold * 0.98 - sz * 0.3, open * 0.55 * Math.sin(t * 0.55 + s * 1.7) * Math.sin(t * 0.23 + s), 0);
+      }
+    }
     if (bones["bugle"]) {
       this.horn = mix(this.horn, f.act && !f.mk && f.act.move === "stop" ? 1 : 0, 0.12);
       const lift = clamp(-aim.p * this.horn - tilt * 0.7, -0.45, 0.4);

@@ -68,7 +68,7 @@ export function geometryOf(head: Head, body: Uint8Array, l: Lump, sheet: Sheet =
   const skin = new Uint8Array(n * 4), weight = new Uint8Array(n * 4);
   const paints = Object.fromEntries(Object.entries(head.palette).map(([k, p]) => {
     const c = new Color(p.color);
-    return [k, { c: [c.r, c.g, c.b, (p.kind ?? 0) / 16].map((v) => Math.round(v * 65535)), s: [p.rough, p.metal, (p.glow ?? 0) / 2].map((v) => Math.round(v * 255)) }];
+    return [k, { c: [c.r, c.g, c.b, (p.kind ?? 0) / 32].map((v) => Math.round(v * 65535)), s: [p.rough, p.metal, (p.glow ?? 0) / 2].map((v) => Math.round(v * 255)) }];
   }));
   for (let i = 0; i < n; i++) {
     const o = i * STRIDE;

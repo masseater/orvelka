@@ -3,7 +3,6 @@ import { Builder, MAT, type Palette } from "./build.ts";
 import { bell, merge, rod } from "./kit.ts";
 import { type Poly, type V2, hull, lathe, slab, tube } from "./poly.ts";
 import { read } from "./index.ts";
-import { LIMPET_PAINT } from "./limpet.ts";
 import { scatter } from "./pack.ts";
 
 const { main, second, accent, frame, steel, rubber, trim, brass, mark, deep, eye, heat } = MAT;
@@ -86,11 +85,6 @@ const MAKERS: Record<string, () => BufferGeometry> = {
     plates.push({ p: merge(...[4.2, 12.4].map((y) => hull([{ y: y - 0.55, w: 18.4, d: 2, c: 0.3 }, { y: y + 0.55, w: 18.4, d: 2, c: 0.3 }], frame).seam([0, y, 0], [0, 1, 0], 0.4, accent))), b: 0.05 });
     plates.push({ p: merge(...[-7.4, 7.4].flatMap((x) => [rod([x, 9, 0], [x * 0.94, 0, 5.4], 0.42, steel), rod([x, 9, 0], [x * 0.94, 0, -5.4], 0.42, steel)])) });
     return make("wall", 9, plates);
-  },
-  barnacle: () => {
-    const cone = lathe([[1.9, 0], [2.0, 0.2], [1.6, 0.9], [1.0, 1.7], [0.5, 2.2]], 16, main, "y").seam([0, 0.5, 0], [0, 1, 0], 0.2, second);
-    const legs = merge(...[0, 1, 2, 3, 4, 5].map((i) => hull([{ y: 0, w: 0.3, d: 0.8, z: 2.0, c: 0.08 }, { y: 0.5, w: 0.3, d: 1.1, z: 1.6, c: 0.08 }], accent).turn(0, (i * Math.PI) / 3 + 0.52, 0)));
-    return make("barnacle", 16, [{ p: cone }, { p: legs }, { p: lathe([[0.5, 2.1], [0.56, 2.3], [0.4, 2.7], [0.02, 2.8]], 12, eye, "y"), b: 0.01 }, { p: rod([0, 1.4, 0.6], [0, 1.6, 2.6], 0.26, frame, 10), b: 0.01 }], LIMPET_PAINT);
   },
   drone: () => {
     const body = slab([[-2.2, -0.5], [-1.9, 0.6], [1.0, 0.7], [2.9, 0.1], [2.2, -0.6]], 1.9, second, { inset: 0.5, shoulder: 0.5 });

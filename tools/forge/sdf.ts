@@ -1,4 +1,4 @@
-import { type Detail, type Loop, type Mesh, type Plane, type Tier, affine, brick, clip, empty, extruded, gather, lofted, loopOf, mapLoop, pierced, revolve, rounded, sphere, stain, sweep, twist } from "./mesh.ts";
+import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, mapLoop, pierced, revolve, rounded, sphere, stain, sweep, twist } from "./mesh.ts";
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
@@ -6,6 +6,7 @@ export type Axis = "x" | "y" | "z";
 
 const FAR = 1e3;
 const WOVEN = 987654.25;
+const DRAPED = 987655.25;
 const S = Math.SQRT1_2;
 const n = (v: number): string => {
   const s = String(+v.toFixed(9));
@@ -139,6 +140,20 @@ for(let i=0;i<E.length;i+=6){const wx=u-E[i],wy=v-E[i+1],ex=E[i+2],ey=E[i+3];
 if(E[i+5]!==0){let t=(wx*ex+wy*ey)*E[i+4];t=t<0?0:t>1?1:t;const bx=wx-ex*t,by=wy-ey*t,q=bx*bx+by*by;if(q<d)d=q;}
 const a=wy>=0,b=wy<ey,c=ex*wy>ey*wx;if(a?b&&c:!b&&!c)s=-s;}
 return s*sqrt(d);};};
+const drape=(T)=>{const nu=T[1],nv=T[2],h=T[3],K=[];const at=(i,j)=>4+(j*nu+i)*3;
+for(let j=0;j+1<nv;j++)for(let i=0;i+1<nu;i++){const a=at(i,j),b=at(i+1,j),c=at(i+1,j+1),d=at(i,j+1);K.push([a,b,c],[a,c,d]);}
+const Q=[];const grow=(L)=>{const id=Q.length;const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(const t of L)for(const v of t)for(let k=0;k<3;k++){lo[k]=min(lo[k],T[v+k]);hi[k]=max(hi[k],T[v+k]);}
+Q.push(null);if(L.length<5){Q[id]=[lo,hi,L.map((t)=>{const o=[T[t[0]],T[t[0]+1],T[t[0]+2]];return[...o,T[t[1]]-o[0],T[t[1]+1]-o[1],T[t[1]+2]-o[2],T[t[2]]-o[0],T[t[2]+1]-o[1],T[t[2]+2]-o[2]];}),0,0];return id;}
+let k=0;for(let q=1;q<3;q++)if(hi[q]-lo[q]>hi[k]-lo[k])k=q;L.sort((s,t)=>T[s[0]+k]+T[s[1]+k]+T[s[2]+k]-T[t[0]+k]-T[t[1]+k]-T[t[2]+k]);const m=L.length>>1;const a=grow(L.slice(0,m)),b=grow(L.slice(m));Q[id]=[lo,hi,null,a,b];return id;};grow(K);
+const gapTo=(q,x,y,z)=>{const a=max(max(q[0][0]-x,x-q[1][0]),0),b=max(max(q[0][1]-y,y-q[1][1]),0),c=max(max(q[0][2]-z,z-q[1][2]),0);return a*a+b*b+c*c;};
+const tri=(t,x,y,z)=>{const px=x-t[0],py=y-t[1],pz=z-t[2],bx=t[3],by=t[4],bz=t[5],cx=t[6],cy=t[7],cz=t[8];
+const bb=bx*bx+by*by+bz*bz,bc=bx*cx+by*cy+bz*cz,cc=cx*cx+cy*cy+cz*cz,pb=px*bx+py*by+pz*bz,pc=px*cx+py*cy+pz*cz,D=bb*cc-bc*bc;
+let u=D>1e-14?(cc*pb-bc*pc)/D:-1,v=D>1e-14?(bb*pc-bc*pb)/D:-1;
+if(u<0||v<0||u+v>1){let best=1e18,bu=0,bv=0;const tryit=(s,t)=>{const dx=px-bx*s-cx*t,dy=py-by*s-cy*t,dz=pz-bz*s-cz*t,q=dx*dx+dy*dy+dz*dz;if(q<best){best=q;bu=s;bv=t;}};
+tryit(clamp(pb/max(bb,1e-18),0,1),0);tryit(0,clamp(pc/max(cc,1e-18),0,1));const ex=cx-bx,ey=cy-by,ez=cz-bz,w=clamp(((px-bx)*ex+(py-by)*ey+(pz-bz)*ez)/max(ex*ex+ey*ey+ez*ez,1e-18),0,1);tryit(1-w,w);return best;}
+const dx=px-bx*u-cx*v,dy=py-by*u-cy*v,dz=pz-bz*u-cz*v;return dx*dx+dy*dy+dz*dz;};
+const heap=new Int32Array(128);return(x,y,z)=>{let best=1e18,n=0;heap[n++]=0;while(n){const q=Q[heap[--n]];if(gapTo(q,x,y,z)>=best)continue;if(q[2]){for(const t of q[2]){const d=tri(t,x,y,z);if(d<best)best=d;}continue;}
+const a=gapTo(Q[q[3]],x,y,z),b=gapTo(Q[q[4]],x,y,z);if(a<b){if(b<best)heap[n++]=q[4];if(a<best)heap[n++]=q[3];}else{if(a<best)heap[n++]=q[3];if(b<best)heap[n++]=q[4];}}return sqrt(best)-h;};};
 let along=0;
 const chain=(T,x,y,z)=>{let d=1e18;
 for(let i=0;i<T.length;i+=10){const wx=x-T[i],wy=y-T[i+1],wz=z-T[i+2],ex=T[i+3],ey=T[i+4],ez=T[i+5];
@@ -162,7 +177,7 @@ export function compile(s: Solid, fallback: number, far = 0): Field {
   const one = (want: boolean): { code: string; tables: Float64Array[] } => {
     const g = new Gen(want, far);
     const [d, m] = s.e(g, "x", "y", "z");
-    const polys = g.tables.map((_, i) => `const T${i}=TT[${i}],P${i}=T${i}[0]===${WOVEN}?loom(T${i}):poly(T${i});`).join("");
+    const polys = g.tables.map((_, i) => `const T${i}=TT[${i}],P${i}=T${i}[0]===${WOVEN}?loom(T${i}):T${i}[0]===${DRAPED}?drape(T${i}):poly(T${i});`).join("");
     return { code: `${PRELUDE}${polys}const O=new Float64Array(16);return (x,y,z)=>{${g.body.join("")}return ${want ? `${m}<0?${m}===-33?${fallback | 32}:${fallback}:${m}` : d};};`, tables: g.tables };
   };
   const a = one(false);
@@ -181,7 +196,7 @@ export function compilePins(s: Solid): Pins | null {
   const g = new Gen(false, 0, true);
   s.e(g, "x", "y", "z");
   if (!g.pinned) return null;
-  const code = `${PRELUDE}${g.tables.map((_, i) => `const T${i}=TT[${i}],P${i}=T${i}[0]===${WOVEN}?loom(T${i}):poly(T${i});`).join("")}const O=new Float64Array(16);let pin=1e9,pinR=0,pinM=-1;return (x,y,z,out)=>{pin=1e9;${g.body.join("")}out[0]=pinR;out[1]=pinM;return pin;};`;
+  const code = `${PRELUDE}${g.tables.map((_, i) => `const T${i}=TT[${i}],P${i}=T${i}[0]===${WOVEN}?loom(T${i}):T${i}[0]===${DRAPED}?drape(T${i}):poly(T${i});`).join("")}const O=new Float64Array(16);let pin=1e9,pinR=0,pinM=-1;return (x,y,z,out)=>{pin=1e9;${g.body.join("")}out[0]=pinR;out[1]=pinM;return pin;};`;
   return { near: new Function("TT", code)(g.tables) as Pins["near"], source: `${code}|${g.tables.map((t) => Array.from(t).join()).join(";")}` };
 }
 
@@ -749,6 +764,18 @@ export function loft(axis: Axis, slices: readonly Slice[], o: { c?: number; step
     return lofted(tiers, full(crease, (v) => v), axis, o.c ?? 0, q, veil);
   });
 }
+
+export type { Stop, Weave } from "./mesh.ts";
+export const patch = (at: (u: number, v: number) => V3, o: Weave): Solid => {
+  const { u, p, n: lean } = lattice(at, o, 0.004, false), thick = Math.max(o.t ?? 0, 0.06);
+  const mid = p.flatMap((r, j) => r.flatMap((q, i) => q.map((v, k) => v - (lean[j]![i]![k]! * thick) / 2)));
+  const data = [DRAPED, u.length, p.length, thick / 2, ...mid], room = thick + (o.lip ?? 0) + 0.02;
+  const all = p.flat();
+  return solid([0, 1, 2].map((k) => Math.min(...all.map((q) => q[k]!)) - room) as unknown as V3, [0, 1, 2].map((k) => Math.max(...all.map((q) => q[k]!)) + room) as unknown as V3, (g, x, y, z) => {
+    const d = g.v(`P${g.table(data).slice(1)}(${x},${y},${z})`);
+    return [g.far > 2 ? g.v(`${d}-${n(Math.max(0, 0.08 - thick / 2))}`) : d, "-1"];
+  }, (d) => draped(at, o, d));
+};
 
 export const half = (nx: number, ny: number, nz: number, d: number): Solid => {
   const l = Math.hypot(nx, ny, nz);

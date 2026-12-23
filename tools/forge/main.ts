@@ -122,12 +122,12 @@ async function forge(id: string): Promise<void> {
   const t2 = performance.now();
 
   if (flag("heavy")) {
-    const rows = b.parts.map((p, k) => ({ name: `${p.bone}.${p.name}`, tris: ERRORS.map((_, l) => `${carved[k]!.levels[l]!.idx.length / 3}>${lit[k]![l]!.idx.length / 3}`), n: lit[k]![0]!.idx.length })).sort((p, q) => q.n - p.n);
-    const sum = (pick: (k: number) => number): number => b.parts.reduce((a, p, k) => a + pick(k) * (p.twin ? 2 : 1), 0);
-    console.log(`  carved ${ERRORS.map((_, l) => sum((k) => carved[k]!.levels[l]!.idx.length / 3)).join("/")} lit ${ERRORS.map((_, l) => sum((k) => lit[k]![l]!.idx.length / 3)).join("/")}`);
-    const far = Number(flag("heavy")) === 2;
-    if (far) rows.sort((p, q) => Number(q.tris[2]!.split(">")[1]) - Number(p.tris[2]!.split(">")[1]));
-    for (const r of rows.slice(0, far ? 60 : 25)) console.log(`  ${r.name} ${r.tris.join(" ")}`);
+    const tris = (k: number, l: number): number => (lit[k]![l]!.idx.length / 3) * (b.parts[k]!.twin ? 2 : 1);
+    const sum = (l: number): number => b.parts.reduce((a, _, k) => a + tris(k, l), 0);
+    const by = flag("heavy") === "" ? 0 : Number(flag("heavy"));
+    console.log(`  lit ${ERRORS.map((_, l) => sum(l)).join("/")}`);
+    const rows = b.parts.map((p, k) => ({ name: `${p.bone}.${p.name}${p.twin ? " x2" : ""}`, n: ERRORS.map((_, l) => tris(k, l)) })).sort((p, q) => q.n[by]! - p.n[by]!);
+    for (const r of rows.slice(0, 48)) console.log(`  ${r.name} ${r.n.join("/")}`);
   }
 
   const stamps: Stamp[] = [];

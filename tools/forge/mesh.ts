@@ -628,6 +628,134 @@ export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: A
   return pen.mesh;
 }
 
+export type Stop = readonly [at: number, kind?: number];
+export interface Weave {
+  u: readonly Stop[];
+  v: readonly Stop[];
+  ring?: boolean;
+  t?: number;
+  flip?: boolean;
+  ink?: (u: number, v: number) => number;
+  worn?: (u: number, v: number) => number;
+  back?: number;
+  lip?: number;
+  edge?: number;
+  blind?: readonly [from: number, to: number];
+}
+type Lay = (u: number, v: number) => V3;
+
+function sieve(stops: readonly Stop[], lines: readonly (readonly V3[])[], tol: number, loose: boolean, ring: boolean): number[] {
+  const last = stops.length - 1, keep = new Set([0, last]);
+  if (!loose) stops.forEach((s, i) => {
+    if ((s[1] ?? 0) & 1) keep.add(i);
+  });
+  if (ring) for (const k of [1, 2]) keep.add(Math.round((last * k) / 3));
+  const walk = (a: number, b: number): void => {
+    if (b - a < 2) return;
+    let far = 0, at = -1;
+    for (let i = a + 1; i < b; i++) for (const l of lines) {
+      const p = l[a]!, e = sub(l[b]!, p), w = sub(l[i]!, p), q = dot3(e, e);
+      const t = q ? Math.max(0, Math.min(1, dot3(w, e) / q)) : 0;
+      const dev = Math.hypot(w[0] - e[0] * t, w[1] - e[1] * t, w[2] - e[2] * t);
+      if (dev > far) {
+        far = dev;
+        at = i;
+      }
+    }
+    if (far <= tol) return;
+    keep.add(at);
+    walk(a, at);
+    walk(at, b);
+  };
+  const posts = [...keep].sort((a, b) => a - b);
+  posts.slice(1).forEach((b, i) => walk(posts[i]!, b));
+  return [...keep].sort((a, b) => a - b);
+}
+
+export function lattice(at: Lay, o: Weave, tol: number, loose: boolean): { u: number[]; v: number[]; p: V3[][]; n: V3[][] } {
+  const rows = o.v.map((v) => o.u.map((u) => at(u[0], v[0])));
+  const iu = sieve(o.u, rows, tol, loose, !!o.ring);
+  const iv = sieve(o.v, iu.map((i) => rows.map((r) => r[i]!)), tol, loose, false);
+  const p = iv.map((j) => iu.map((i) => rows[j]![i]!));
+  const s = o.flip ? -1 : 1, nu = iu.length, nv = iv.length;
+  const n = p.map((r, j) => r.map((_, i): V3 => {
+    const l = i ? i - 1 : o.ring ? nu - 2 : 0, k = i < nu - 1 ? i + 1 : o.ring ? 1 : i;
+    const a = sub(r[k]!, r[l]!), b = sub(p[Math.min(nv - 1, j + 1)]![i]!, p[Math.max(0, j - 1)]![i]!), c = cross3(unit3(...a), unit3(...b));
+    return unit3(c[0] * s, c[1] * s, c[2] * s);
+  }));
+  return { u: iu, v: iv, p, n };
+}
+
+export function draped(at: Lay, o: Weave, d: Detail): Mesh {
+  const pen = new Pen(), { u: iu, v: iv, p, n: mean } = lattice(at, o, d.tol * 0.6, d.level > 1);
+  const nu = iu.length, nv = iv.length, s = o.flip ? -1 : 1, t = o.t ?? 0;
+  const U = iu.map((i) => o.u[i]![0]), V = iv.map((j) => o.v[j]![0]);
+  const bent = (list: readonly Stop[], i: number): boolean => ((list[i]![1] ?? 0) & 2) > 0;
+  const bow = (a: V3, m: V3, b: V3): [V3, V3] => [
+    unit3(4 * m[0] - 3 * a[0] - b[0], 4 * m[1] - 3 * a[1] - b[1], 4 * m[2] - 3 * a[2] - b[2]),
+    unit3(a[0] - 4 * m[0] + 3 * b[0], a[1] - 4 * m[1] + 3 * b[1], a[2] - 4 * m[2] + 3 * b[2]),
+  ];
+  const along = p.map((r, j) => r.slice(1).map((b, i) => bow(r[i]!, at((U[i]! + U[i + 1]!) / 2, V[j]!), b)));
+  const up = p.slice(1).map((r, j) => r.map((b, i) => bow(p[j]![i]!, at(U[i]!, (V[j]! + V[j + 1]!) / 2), b)));
+  const gap = (a: V3, b: V3): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  const blend = (a: V3, b: V3, wa: number, wb: number): V3 => unit3(a[0] * wb + b[0] * wa, a[1] * wb + b[1] * wa, a[2] * wb + b[2] * wa);
+  const tu = (i: number, j: number, right: boolean): V3 => {
+    const l = i ? i - 1 : o.ring ? nu - 2 : -1, k = i < nu - 1 ? i : o.ring ? 0 : -1;
+    const a = l < 0 ? null : along[j]![l]![1], b = k < 0 ? null : along[j]![k]![0];
+    if (!a || !b) return (a ?? b)!;
+    if (bent(o.u, iu[i]!)) return right ? b : a;
+    return blend(a, b, gap(p[j]![l]!, p[j]![l + 1]!), gap(p[j]![k]!, p[j]![k + 1]!));
+  };
+  const tv = (i: number, j: number, above: boolean): V3 => {
+    const a = j ? up[j - 1]![i]![1] : null, b = j < nv - 1 ? up[j]![i]![0] : null;
+    if (!a || !b) return (a ?? b)!;
+    if (bent(o.v, iv[j]!)) return above ? b : a;
+    return blend(a, b, gap(p[j - 1]![i]!, p[j]![i]!), gap(p[j]![i]!, p[j + 1]![i]!));
+  };
+  const facing = (i: number, j: number, right: boolean, above: boolean): V3 => {
+    const c = cross3(tu(i, j, right), tv(i, j, above)), l = Math.hypot(...c);
+    return l < 0.05 ? mean[j]![i]! : [(c[0] / l) * s, (c[1] / l) * s, (c[2] / l) * s];
+  };
+  const back = p.map((r, j) => r.map((q, i): V3 => [q[0] - mean[j]![i]![0] * t, q[1] - mean[j]![i]![1] * t, q[2] - mean[j]![i]![2] * t]));
+  const minus = (v: V3): V3 => [-v[0], -v[1], -v[2]];
+  const cell = (q: readonly [V3, V3, V3, V3], n: readonly [V3, V3, V3, V3], ridge: number, mat: number): void => {
+    if (gap(q[0], q[2]) <= gap(q[1], q[3])) {
+      pen.face(q[0], q[1], q[2], n[0], n[1], n[2], ridge, mat);
+      pen.face(q[0], q[2], q[3], n[0], n[2], n[3], ridge, mat);
+    } else {
+      pen.face(q[0], q[1], q[3], n[0], n[1], n[3], ridge, mat);
+      pen.face(q[1], q[2], q[3], n[1], n[2], n[3], ridge, mat);
+    }
+  };
+  for (let j = 0; j + 1 < nv; j++) for (let i = 0; i + 1 < nu; i++) {
+    const u = (U[i]! + U[i + 1]!) / 2, v = (V[j]! + V[j + 1]!) / 2;
+    const n = [facing(i, j, true, true), facing(i + 1, j, false, true), facing(i + 1, j + 1, false, false), facing(i, j + 1, true, false)] as const;
+    cell([p[j]![i]!, p[j]![i + 1]!, p[j + 1]![i + 1]!, p[j + 1]![i]!], n, Math.round((o.worn?.(u, v) ?? 0) * 255), o.ink?.(u, v) ?? -1);
+    if (t && !(o.blind && v > o.blind[0] && v < o.blind[1])) cell([back[j]![i]!, back[j]![i + 1]!, back[j + 1]![i + 1]!, back[j + 1]![i]!], [minus(n[0]), minus(n[1]), minus(n[2]), minus(n[3])], 0, o.back ?? -1);
+  }
+  if (!t) return pen.mesh;
+  const k = o.lip ?? t * 0.5, mat = o.edge ?? -1;
+  const lip = (i: number, j: number, out: V3): { a: V3; m: V3; b: V3; n: V3; f: V3; g: V3 } => {
+    const a = p[j]![i]!, b = back[j]![i]!, n = mean[j]![i]!;
+    return { a, b, n: out, m: [(a[0] + b[0]) / 2 + out[0] * k, (a[1] + b[1]) / 2 + out[1] * k, (a[2] + b[2]) / 2 + out[2] * k], f: unit3(n[0] + out[0] * 0.6, n[1] + out[1] * 0.6, n[2] + out[2] * 0.6), g: unit3(out[0] * 0.6 - n[0], out[1] * 0.6 - n[1], out[2] * 0.6 - n[2]) };
+  };
+  const bind = (run: readonly ReturnType<typeof lip>[]): void => run.slice(1).forEach((y, i) => {
+    const x = run[i]!;
+    if (k < d.tol) cell([x.a, y.a, y.b, x.b], [x.n, y.n, y.n, x.n], 255, mat);
+    else {
+      cell([x.a, y.a, y.m, x.m], [x.f, y.f, y.n, x.n], 255, mat);
+      cell([x.m, y.m, y.b, x.b], [x.n, y.n, y.g, x.g], 255, mat);
+    }
+  });
+  if (!o.blind || o.blind[0] > V[0]!) bind(p[0]!.map((_, i) => lip(i, 0, minus(tv(i, 0, true)))));
+  if (!o.blind || o.blind[1] < V[nv - 1]!) bind(p[0]!.map((_, i) => lip(i, nv - 1, tv(i, nv - 1, false))));
+  if (!o.ring) {
+    bind(p.map((_, j) => lip(0, j, minus(tu(0, j, true)))));
+    bind(p.map((_, j) => lip(nu - 1, j, tu(nu - 1, j, false))));
+  }
+  return pen.mesh;
+}
+
 export function brick(w: number, h: number, d: number, bevel: number, o: Detail): Mesh {
   const pen = new Pen();
   let c = Math.min(bevel, Math.min(w, h, d) * 0.96);

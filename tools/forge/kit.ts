@@ -7,7 +7,7 @@ export const M = {
   deck: 16, wood: 17, cloth: 18, rope: 19, iron: 20, copper: 21, port: 22, star: 23, white: 24, red: 25,
 } as const;
 
-export const KIND = { deck: 1, cloth: 2, cast: 3, wood: 4, sheath: 5, concrete: 6, stone: 7, works: 8, prism: 9, leather: 10, anod: 11, bone: 12, tyre: 13, quilt: 14, tape: 15 } as const;
+export const KIND = { deck: 1, cloth: 2, cast: 3, wood: 4, sheath: 5, concrete: 6, stone: 7, works: 8, prism: 9, leather: 10, anod: 11, bone: 12, tyre: 13, quilt: 14, tape: 15, shell: 16, nacre: 17 } as const;
 
 export const HARD: Record<number, Paint> = {
   [M.frame]: { color: 0x4b4e55, rough: 0.5, metal: 0.35 },

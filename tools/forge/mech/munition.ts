@@ -5,6 +5,7 @@ import { FID, stitch } from "./fid.ts";
 import { FRESNEL, relay } from "./fresnel.ts";
 import { HARPOON, dartHead } from "./harpoon.ts";
 import { KEDGE, barge } from "./kedge.ts";
+import { LIMPET, limpetRound } from "./limpet.ts";
 import { SEXTANT, wander } from "./sextant.ts";
 
 export default function munition(): Blueprint {
@@ -23,5 +24,6 @@ export default function munition(): Blueprint {
   item("dart", SEXTANT, () => wander(b));
   item("spear", HARPOON, () => dartHead(b));
   item("buoy", FENDER, () => thrown(b));
+  item("barnacle", LIMPET, () => limpetRound(b));
   return b;
 }

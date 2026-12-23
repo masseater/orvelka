@@ -39,7 +39,7 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const wound = uniform(new Vector3());
   const paintIn = attribute("aColor", "vec4") as unknown as Node<"vec4">;
   const own = paintIn.xyz as unknown as Node<"vec3">;
-  const kind = paintIn.w.mul(16);
+  const kind = paintIn.w.mul(32);
   const like = (k: number): Node<"float"> => step(abs(kind.sub(k)), 0.4) as unknown as Node<"float">;
   const surf = attribute("aSurf", "vec4") as unknown as Node<"vec4">;
   const look = attribute("aLook", "vec4") as unknown as Node<"vec4">;
@@ -88,6 +88,8 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const tyre = like(13);
   const quilt = like(14);
   const tape = like(15);
+  const chalky = like(16);
+  const nacre = like(17);
   const soft = max(tyre, max(quilt, tape));
   const laid = max(max(sheath, works), max(concrete, stone));
   const only = (list: readonly (readonly [Node<"float">, number])[], rest: number): Node<"float"> => list.reduce((sum, [on, v]) => sum.add(on.mul(v - rest)) as unknown as Node<"float">, float(rest) as unknown as Node<"float">);
@@ -122,7 +124,7 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
 
   const crease = smoothstep(0.62, 0.16, ao);
   const down = clamp(float(1).sub(p.y.div(9)), 0, 1).mul(dust);
-  const hard = float(1).sub(max(max(soft, max(wood, leather)), max(max(cloth, bone), max(concrete, stone)))).mul(smoothstep(0.75, 0.69, rough)).mul(mix(float(0.18), float(1), smoothstep(0.03, 0.16, dot(own, luma))));
+  const hard = float(1).sub(max(max(max(soft, max(wood, leather)), max(chalky, nacre)), max(max(cloth, bone), max(concrete, stone)))).mul(smoothstep(0.75, 0.69, rough)).mul(mix(float(0.18), float(1), smoothstep(0.03, 0.16, dot(own, luma))));
   const chip = smoothstep(0.665, 0.69, flake.add(damage.mul(0.14)).add(down.mul(0.05))).mul(ridge).mul(smoothstep(0.2, 0.05, metal)).mul(hard);
   const scratch = near.z.mul(smoothstep(0.42, 0.7, wide.w.add(damage.mul(0.25)))).mul(paint).mul(mix(float(0.16), float(0.75), damage)).mul(hard);
   const low = clamp(float(1).sub(p.y.div(4.6)), 0, 1).mul(dust);
@@ -145,6 +147,9 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const aged = clamp(smoothstep(0.98, 0.55, ao).mul(0.75).add(smoothstep(0.5, 0.78, fibre.x.mul(0.6).add(cloud.mul(0.4))).mul(0.55)), 0, 1);
   const pore = smoothstep(0.62, 0.74, near.w).mul(smoothstep(0.35, 0.65, wide.w)).mul(clamp(float(1.3).sub(abs(gx.x).add(abs(gy.x)).mul(26)), 0, 1));
   c = c.mul(mix(vec3(1, 1, 1), mix(vec3(1.03, 1.03, 1.03), vec3(0.86, 0.74, 0.56), aged).mul(float(1).sub(pore.mul(0.3))), bone)) as unknown as Node<"vec3">;
+  const algae = clamp(smoothstep(0.96, 0.5, ao).mul(0.8).add(smoothstep(0.52, 0.76, cloud.mul(0.55).add(fibre.x.mul(0.45))).mul(0.42)), 0, 1).mul(float(1).sub(ridge.mul(0.7)));
+  const growth = mix(float(0.88), float(1.08), fibre.x.mul(0.6).add(near.y.mul(0.4))).mul(float(1).sub(pore.mul(0.14)));
+  c = c.mul(mix(vec3(1, 1, 1), mix(vec3(1.02, 1.02, 1.02), vec3(0.72, 0.71, 0.5), algae).mul(growth), chalky)) as unknown as Node<"vec3">;
   const mesh = uvp.mul(mix(float(7.4), float(13), tape));
   const thin = abs(gx.x).add(abs(gx.y)).add(abs(gy.x)).add(abs(gy.y)).mul(mix(float(7.4), float(13), tape));
   const cell = abs(mesh.add(vec2(mesh.y, mesh.x.negate()).mul(tape)).fract().sub(0.5)).mul(2) as unknown as Node<"vec2">;
@@ -174,6 +179,9 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   m.clearcoatRoughnessNode = mix(clamp(cloud.sub(0.5).mul(0.16).add(0.24).add(grain.mul(0.06)), 0.1, 0.6), float(0.08), prism);
 
   const facing = clamp(dot(normalView, positionViewDirection), 0, 1);
+  const play = facing.mul(1.7).add(cloud.mul(1.2)).add(near.w.mul(0.16));
+  const sheen = vec3(play.mul(6.283).cos(), play.add(0.36).mul(6.283).cos(), play.add(0.7).mul(6.283).cos());
+  c = c.mul(mix(vec3(1, 1, 1), sheen.mul(vec3(0.2, 0.13, 0.17)).add(1), nacre)) as unknown as Node<"vec3">;
   const away = length(positionView);
   const afar = smoothstep(80, 190, away);
   const dark = smoothstep(0.03, 0.4, dot(base, luma));
