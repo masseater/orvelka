@@ -466,7 +466,7 @@ export class Shell implements App {
 
   private async gauge(): Promise<void> {
     this.loading = true;
-    await this.forge([0, 1, 2, 3], "ケイソク", 0, true);
+    await this.forge(crew([0, 1, 2, 3]), "ケイソク", 0, true);
     this.room?.dispose();
     this.room = null;
     this.match?.dispose();
