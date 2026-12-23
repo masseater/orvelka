@@ -1,4 +1,4 @@
-import { glyphs } from "./strokes.ts";
+import { type Glyph, glyphs } from "./strokes.ts";
 
 const EM = 1000;
 const UNIT = 86;
@@ -35,6 +35,49 @@ class Bytes {
   u32(v: number): this { return this.u16(v >>> 16).u16(v & 65535); }
   tag(s: string): this { for (const c of s) this.u8(c.charCodeAt(0)); return this; }
   pad(): this { while (this.data.length % 4) this.u8(0); return this; }
+}
+
+const BINS = 24;
+
+function profile(g: Glyph, half: number): { l: number[]; r: number[] } {
+  const l = Array.from({ length: BINS }, () => Infinity);
+  const r = Array.from({ length: BINS }, () => -Infinity);
+  for (const s of g.strokes) s.forEach(([x, y], i) => {
+    const [px, py] = s[i - 1] ?? [x, y];
+    for (let k = 0; k <= 12; k++) {
+      const at = px + ((x - px) * k) / 12;
+      const up = py + ((y - py) * k) / 12;
+      for (let b = Math.max(0, Math.ceil(((up - half) / 8) * BINS - 0.5)); b < BINS && ((b + 0.5) / BINS) * 8 <= up + half; b++) {
+        l[b] = Math.min(l[b]!, at - half);
+        r[b] = Math.max(r[b]!, at + half);
+      }
+    }
+  });
+  return { l, r };
+}
+
+function kernPairs(list: readonly { g: Glyph; id: number }[], half: number, side: number): [number, number, number][] {
+  const kin = (c: number): number => (c >= 65 && c <= 90 ? 1 : c >= 0x30a1 && c <= 0x30fc ? 2 : 0);
+  const near = (v: readonly number[], pick: (...n: number[]) => number): number[] => v.map((_, k) => pick(...v.slice(Math.max(0, k - 3), k + 4)));
+  const cuts = list.filter(({ g }) => kin(g.code)).map(({ g, id }) => {
+    const { l, r } = profile(g, half);
+    return { id, kin: kin(g.code), width: g.width, l, r, wideL: near(l, Math.min), wideR: near(r, Math.max) };
+  });
+  const pairs: [number, number, number][] = [];
+  for (const a of cuts) for (const b of cuts) {
+    if (a.kin !== b.kin) continue;
+    let sum = 0;
+    let least = Infinity;
+    for (let k = 0; k < BINS; k++) {
+      const gap = a.width - a.r[k]! + b.l[k]! + side * 2;
+      least = Math.min(least, a.width - a.wideR[k]! + b.l[k]! + side * 2, a.width - a.r[k]! + b.wideL[k]! + side * 2);
+      sum += Math.min(gap, side * 2 + 2.6);
+    }
+    const loose = sum / BINS - (side * 2 - half * 2) - 0.5;
+    const cut = Math.min(loose * 0.7, least - half * 1.1);
+    if (cut > 0.2) pairs.push([a.id, b.id, -Math.round(cut * UNIT)]);
+  }
+  return pairs;
 }
 
 export function buildFont(weight: number): ArrayBuffer {
@@ -97,6 +140,10 @@ export function buildFont(weight: number): ArrayBuffer {
   os2.u16(0);
   for (let i = 0; i < 10; i++) os2.u8(0);
   os2.u32(0).u32(0).u32(0).u32(0).tag("ORVK").u16(0x40).u16(32).u16(0xffff).u16(asc).u16(desc).u16(0).u16(asc).u16(-desc).u32(1).u32(0).u16(500).u16(688).u16(0).u16(32).u16(0);
+  const pairs = kernPairs(full.map((g, i) => ({ g, id: i + 2 })), half, side / UNIT);
+  const fold = 2 ** Math.floor(Math.log2(Math.max(1, pairs.length)));
+  const kern = new Bytes().u16(0).u16(1).u16(0).u16(14 + pairs.length * 6).u16(1).u16(pairs.length).u16(fold * 6).u16(Math.log2(fold)).u16((pairs.length - fold) * 6);
+  for (const [a, b, v] of pairs) kern.u16(a).u16(b).u16(v);
   const names: [number, string][] = [[1, "Orvelka Draft"], [2, "Regular"], [4, "Orvelka Draft"], [6, "OrvelkaDraft"]];
   const store = new Bytes();
   const name = new Bytes().u16(0).u16(names.length).u16(6 + names.length * 12);
@@ -106,7 +153,7 @@ export function buildFont(weight: number): ArrayBuffer {
   }
   name.data.push(...store.data);
   const post = new Bytes().u32(0x30000).u32(0).u16(-80).u16(60).u32(0).u32(0).u32(0).u32(0).u32(0);
-  const tables: [string, Bytes][] = [["OS/2", os2], ["cmap", cmap], ["glyf", glyf], ["head", head], ["hhea", hhea], ["hmtx", hmtx], ["loca", locaB], ["maxp", maxp], ["name", name], ["post", post]];
+  const tables: [string, Bytes][] = [["OS/2", os2], ["cmap", cmap], ["glyf", glyf], ["head", head], ["hhea", hhea], ["hmtx", hmtx], ["kern", kern], ["loca", locaB], ["maxp", maxp], ["name", name], ["post", post]];
   const file = new Bytes().u32(0x10000).u16(tables.length).u16(128).u16(3).u16(tables.length * 16 - 128);
   let at = 12 + tables.length * 16;
   const body: number[] = [];
