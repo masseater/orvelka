@@ -21,18 +21,18 @@ const SEA: V = lin(0x63c7a6);
 export const BURST_TINT: readonly V[] = [lin(0xff5a26), lin(0x5fd0a8), lin(0xffb01e), lin(0xf2e6ff)];
 
 const MUZZLES: Record<string, string[]> = {
-  "halyard.main": ["gun"], "halyard.spshot": ["gun"], "halyard.cs": ["gun"], "halyard.super": ["gun"],
+  "halyard.main": ["gun"], "halyard.main.sail": ["gun"], "halyard.spshot": ["gun"], "halyard.cs": ["gun"], "halyard.super": ["gun"],
   "cutwater.main": ["palm"], "cutwater.sub": ["palm"], "cutwater.cs": ["palm", "palmR"],
-  "bollard.main": ["cannonL", "cannonR"], "bollard.super": ["cannonL", "cannonR"], "bollard.cs": ["cannonL"], "bollard.sub": ["podL", "podR"], "bollard.spshot": ["mortar"],
+  "bollard.main": ["cannonL", "cannonR"], "bollard.super": ["cannonL", "cannonR"], "bollard.cs": ["cannonL"], "bollard.sub": ["podL", "podR"], "bollard.spshot": ["cannonL", "cannonR"], "bollard.spshot.side": ["mortar"], "bollard.spshot.back": ["mortar"], "bollard.brace": ["cannonL", "cannonR"],
   "kedge.main.a": ["gun"], "kedge.main.b": ["gunLong"], "kedge.sub.b": ["gunLong"], "kedge.sub.a": ["packL", "packR"],
   "fresnel.main": ["gun"], "fresnel.spshot": ["gun"], "fresnel.cs": ["gun"], "fresnel.super": ["lens"], "fresnel.spmelee": ["palm"],
   "fid.main": ["palm"], "fid.sub": ["palm"], "fid.spshot": ["packL", "packR"], "fid.cs": ["blade"],
   "sextant.main": ["gun"], "sextant.spshot": ["gun"], "sextant.cs": ["gun"], "sextant.sub": ["packL", "packR"], "sextant.super": ["packL", "packR"],
-  "harpoon.main.a": ["palm"], "harpoon.cs": ["palm"], "harpoon.main.b": ["hand"], "harpoon.spshot": ["blade"],
+  "harpoon.main.a": ["palm"], "harpoon.main.b": ["hand"], "harpoon.spshot": ["blade"],
   "fender.main": ["palm"], "fender.super": ["palm", "fistR"], "fender.sub": ["palm", "fistR"],
   "foghorn.main": ["gun"], "foghorn.spshot": ["bugle"], "foghorn.cs": ["bugle"], "foghorn.super": ["bugle"],
   "limpet.main": ["gunR", "gunL"], "limpet.spshot": ["top"], "limpet.sub": ["packL", "packR"],
-  "semaphore.main": ["gun"],
+  "semaphore.main": ["gun"], "semaphore.spshot": ["palm"],
 };
 const QUIET = new Set<Look>(["drone", "wall", "mine", "lens", "dart", "fog", "barnacle"]);
 const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torpedo"]);

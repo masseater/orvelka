@@ -110,7 +110,7 @@ describe("巻き戻し", () => {
           }
         } else {
           hands[0]!.put("5*3 5Z 5*60");
-          hands[2]!.put("5*9 5B 5*30");
+          hands[2]!.put(beat === own.length ? "5 5A 5*30" : "5*9 5B 5*30");
           w.fighters[0]!.ammo.fill(1);
         }
       }

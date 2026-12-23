@@ -85,7 +85,7 @@ export const CARDS: ReadonlyMap<string, MoveCard> = new Map(MACHINES.flatMap((m,
   put("chargeShot", a.chargeShot);
   put("chargeMelee", a.chargeMelee);
   put("super", a.super);
-  if (m.counterBack) out.push({ id: m.counterBack.id, base: m.counterBack.id, machine, weapon: "counter", key: "counter", mode: -1, fly: false, slot: -1, def: m.counterBack, forks: [] });
+  for (const d of [m.counterBack, m.counterShot]) if (d) out.push({ id: d.id, base: d.id, machine, weapon: "counter", key: "counter", mode: -1, fly: false, slot: -1, def: d, forks: [] });
   const strike = (name: string, d: ActionDef | MeleeDef, fly = false): void => {
     out.push({ id: d.id, base: d.id, machine, weapon: "melee", key: `melee.${name}`, mode: -1, fly, slot: isMelee(d) ? -1 : slotOf(d), def: d, forks: [] });
   };

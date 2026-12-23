@@ -157,7 +157,7 @@ export interface ActionDef {
   blow?: MeleeStage;
   assist?: AssistSpec[];
   join?: boolean;
-  barrier?: { from: number; to: number; around?: boolean; dome?: number };
+  barrier?: { from: number; to: number; around?: boolean; dome?: number; split?: ShotSpec };
   armor?: { from: number; to: number };
   counter?: { from: number; to: number };
   mode?: { set?: number; toggle?: boolean; wind?: number; release?: number; frames?: number };
@@ -279,6 +279,7 @@ export interface MachineSpec {
   actions: { main: ActionDef[]; sub: ActionDef[]; spShot: ActionDef; spMelee: ActionDef; chargeShot: ActionDef; chargeMelee?: ActionDef; super: ActionDef };
   melee: Record<Exclude<MeleeKey, "b">, MeleeDef> & { b: MeleeDef | ActionDef };
   counterBack?: ActionDef;
+  counterShot?: ActionDef;
 }
 
 export const shot = (o: Partial<ShotSpec> & Pick<ShotSpec, "look" | "dmg">): ShotSpec => ({

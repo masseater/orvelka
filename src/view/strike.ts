@@ -178,13 +178,12 @@ export const STRIKES: Record<string, readonly Strike[]> = {
   "halyard.n": [BASE.kesa, BASE.gyaku, on(BASE.kabuto, { hit: { sail: 0.5, sailUp: 0.4 } })],
   "halyard.f": [BASE.tsuki, on(BASE.tsuki, { lead: "L", wind: { ...COIL("L"), pz: 0.2, ...armL([0.75, 0.7, -0.75]) }, hit: { ...DRIVE("L"), pz: 2.0, pitch: 0.4, ...armL([1.15, 0.6, -0.2]) } })],
   "halyard.s": [on(BASE.gyaku, { arc: { tilt: 0.05 }, hit: { roll: 0.2 } }), on(BASE.age, { turns: 1 })],
-  "halyard.b": [BASE.age],
   "halyard.d": [BASE.nuki],
   "cutwater.n": [
     on(BASE.kesa, { ...TWO, both: wide, arc: { tilt: 0.75, reach: 5.6 } }),
     on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.3, reach: 5.6 } }),
     on(BASE.dou, { ...TWO, both: wide, turns: 1, arc: { tilt: 0.16, reach: 5.8 } }),
-    on(BASE.kabuto, { ...TWO, both: wide, hit: { py: -4.4, pz: 1.6 }, arc: { reach: 5.9 } }),
+    on(BASE.kabuto, { ...TWO, both: wide, hit: { ...twist(0.1, 1.05), py: -4.4, pz: 1.6 }, arc: { reach: 5.9 } }),
   ],
   "cutwater.f": [
     on(BASE.tsuki, { ...TWO, both: wide, lance: { wind: [-2.6, 0.9, -1.8], hit: [-0.6, 1.0, 5.4] } }),
@@ -192,11 +191,10 @@ export const STRIKES: Record<string, readonly Strike[]> = {
     on(BASE.age, { ...TWO, both: wide, wind: { ...twist(-0.1, 0.9), py: -3.8 }, hit: { ...twist(0.2, -1.1), pitch: -0.24 }, arc: { tilt: 1.5, reach: 5.6 } }),
   ],
   "cutwater.s": [
-    on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.1, reach: 5.8 }, hit: { py: -3.4 } }),
-    on(BASE.kesa, { ...TWO, both: wide, arc: { tilt: 0.5, reach: 5.6 } }),
+    on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.1, hand: [1.64, -1.2], reach: 5.8 }, hit: { py: -3.4 } }),
+    on(BASE.kesa, { ...TWO, both: wide, arc: { tilt: 0.5, reach: 5.9 } }),
     on(BASE.age, { ...TWO, both: wide, arc: { reach: 5.6 } }),
   ],
-  "cutwater.b": [on(BASE.age, { ...TWO, both: wide, turns: 1, wind: { py: -4.4, ...twist(-0.9, 1.1) }, hit: { py: 0.6, ...twist(0.7, -1.05) }, arc: { reach: 5.9 } })],
   "cutwater.d": [on(BASE.nuki, { ...TWO, both: wide, arc: { tilt: 0.12, reach: 5.8 } })],
   "bollard.n": [on(FIST.hook, { both: wide }), on(FIST.shove, { both: wide })],
   "bollard.f": [on(FIST.tackle, { both: wide })],
@@ -235,7 +233,6 @@ export const STRIKES: Record<string, readonly Strike[]> = {
   ],
   "harpoon.f": [on(BASE.tsuki, { hit: { ...lunge("R", 4.6, 4.2, 3.8, 1.9), pitch: 0.38 }, lance: { wind: [-3.8, 0.8, -3.0], hit: [-1.4, 1.4, 6.8] } })],
   "harpoon.s": [on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.05, reach: 4.6 }, hit: { py: -3.6 } }), on(BASE.dou, { ...TWO, both: wide, turns: 1, arc: { reach: 4.8 } })],
-  "harpoon.b": [on(BASE.age, { ...TWO, both: wide, arc: { reach: 4.8 } })],
   "harpoon.d": [on(BASE.tsuki, { ...TWO, hit: { pitch: 0.55, pz: 1.8 }, lance: { wind: [-3.6, 0.3, -1.6], hit: [-1.9, 0.8, 4.4] } })],
   "fender.n": [on(FIST.hook, { swing: 4 }), on(FIST.straight, { swing: 4, both: wide, arc: {} }), on(FIST.upper, {})],
   "fender.f": [on(FIST.shove, { both: wide })],
@@ -264,7 +261,8 @@ export const STRIKES: Record<string, readonly Strike[]> = {
 };
 
 export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]; every?: number; last?: Strike }> = {
-  "halyard.spmelee": { strike: on(BASE.kabuto, { ...TWO, wind: { sail: 0.9, sailUp: 0.7 }, hit: { py: -4.6, pz: 1.6, sail: 0.3, sailUp: -0.2 } }) },
+  "halyard.b": { strike: on(BASE.kabuto, { ...TWO, wind: { sail: 0.9, sailUp: 0.7 }, hit: { py: -4.6, pz: 1.6, sail: 0.3, sailUp: -0.2 } }) },
+  "cutwater.b": { strike: on(BASE.kabuto, { ...TWO, both: wide, wind: { ...twist(-0.2, -0.7), pitch: -0.1 }, hit: { py: -4.8, pz: 1.8 }, arc: { tilt: 1.45, reach: 5.9 } }) },
   "cutwater.cm": { strike: on(BASE.kabuto, { ...TWO, both: wide, wind: { ...twist(-0.9, -0.5), pitch: 0.24 }, hit: { py: -4.8, pz: 1.9, ...twist(0.3, 1.3) }, arc: { tilt: 1.2, hand: [-2.1, 1.0], edge: [-2.8, 1.5], reach: 6 } }) },
   "cutwater.super": {
     flurry: [on(BASE.kesa, { ...TWO, both: wide, arc: { tilt: 0.8, reach: 5.7 } }), on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.25, reach: 5.7 } }), on(BASE.dou, { ...TWO, both: wide, turns: 1, arc: { reach: 5.8 } }), on(BASE.kaeshi, { ...TWO, both: wide, arc: { reach: 5.7 } }), on(BASE.kesa, { ...TWO, both: wide, arc: { tilt: 1.2, reach: 5.7 } }), on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.05, reach: 5.7 }, turns: -1 })],
@@ -276,8 +274,10 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
     every: 10,
     last: on(BASE.tsuki, { hit: { ...lunge("R", 4.6, 4.2, 4.0, 1.8), pitch: 0.4 } }),
   },
+  "harpoon.b": { strike: on(BASE.tsuki, { ...TWO, wind: { ...twist(-0.3, -0.4), ...legs([1.2, 1.8, 0.5], [0.7, 1.9, 0.8]) }, hit: { pitch: 0.5, py: -4.4, pz: 1.0 }, lance: { wind: [-1.9, 3.4, 0.6], hit: [-1.5, -0.6, 3.6], dir: [0.02, -1, 0.55] } }) },
   "harpoon.super": { strike: on(BASE.kabuto, { ...TWO, both: wide, wind: { ...twist(-0.3, -1.0), ...legs([1.1, 1.7, 0.5], [0.6, 1.8, 0.8]) }, hit: { py: -4.6, pz: 1.4 }, arc: { tilt: 1.5, hand: [-2.0, 0.7], edge: [-2.7, 1.2], reach: 5.2 } }) },
   "harpoon.sub.a": { strike: on(BASE.dou, { ...TWO, both: wide, turns: 1, arc: { tilt: 0.12, reach: 4.8 }, hit: { py: -3.6 } }) },
   "fender.cs": { strike: on(FIST.tackle, { both: wide, hit: { pitch: 0.6, py: -2.4 } }) },
+  "fender.bound": { strike: FIST.stomp },
   "fender.back": { strike: on(FIST.straight, { hit: { pz: 1.9, pitch: 0.34 } }) },
 };

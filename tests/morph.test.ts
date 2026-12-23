@@ -341,7 +341,7 @@ describe("重り、写し灯、足を鈍らせるもの", () => {
     r.play([`${ready(at(r), CARDS.get("ballast.spshot.back")!)} 5*110`, undefined, "6C 6 6C*60 6*30"]);
     const left = r.w.shots.filter((s) => s.spec.kind === "mine" && s.source === "ballast.spshot.back");
     expect(left.length).toBe(4);
-    expect(left.every((s) => s.y < 1)).toBe(true);
+    expect(left.every((s) => Math.abs(s.y - SYSTEM.shot.mine.rest) < 0.01)).toBe(true);
     Object.assign(at(r, 2), { x: left[0]!.x, z: left[0]!.z, y: 0, grounded: 1, st: ST.ground });
     r.play(["5*40"]);
     expect(r.log.some((e) => e.t === "hit" && e.a === 2 && e.s === "ballast.spshot.back")).toBe(true);

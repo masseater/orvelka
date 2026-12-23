@@ -101,6 +101,7 @@ export function exercise(machine: number, look: Look): void {
   }
   beat("melee guarded", 20, "B", 60, "2 8*50");
   if (MACHINES[machine]!.counterBack) beat("counter", 22, "Z", 90, "5*6 B");
+  if (MACHINES[machine]!.counterShot) for (const d of ["5", "6", "2"]) beat(`bound ${d}`, 60, `Z ${d}*20`, 90, "5 A");
   for (const [k, d] of [["n", "5"], ["f", "8"], ["s", "6"], ["s", "4"], ["b", "2"]] as const) {
     beat(`melee ${k}${d}`, 20, `${d}B ${"5*7 B ".repeat(12)}`, 50);
     beat(`melee ${k}${d} miss`, 200, `${d}B`, 90);

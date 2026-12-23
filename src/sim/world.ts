@@ -4,7 +4,8 @@ import { PI, TAU, clamp, cos, len2, sin } from "./math.ts";
 import { endAction, gainEx, setState, type Hit } from "./hit.ts";
 import { NEUTRAL, readInput } from "./input.ts";
 import { settle, stepFighter } from "./fighter.ts";
-import { resolveHits, stepShots } from "./shots.ts";
+import { resolveHits } from "./resolve.ts";
+import { stepShots } from "./shots.ts";
 import { pushOut } from "./stage.ts";
 import { ST, type Fighter, type World, alive, allyOf, bySlot, emit, loadAmmo, spec, stageOf } from "./state.ts";
 

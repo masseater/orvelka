@@ -10,12 +10,12 @@ export const limpet: MachineSpec = {
   creed: "ここと決めたら、波のほうが退く",
   character: {
     plan: "砲台と這い貝で場所を作り、来た相手の弾を殻で弾きながら追い返す",
-    strong: ["砲台と貝が、自分が逃げているあいだも撃つ", "殻は全方向の射撃を弾く", "地上を走るあいだは着地をしなくてよい"],
+    strong: ["殻は全方向の射撃を弾き、閉じたまま口から撃ち返せる", "砲台と貝が、自分が逃げているあいだも撃つ", "地上を走るあいだは着地をしなくてよい"],
     weak: ["落ちる手が一つもない", "殻は格闘を防げない", "足が全機でいちばん遅い"],
     range: [92, 146],
     beats: ["fresnel"], fears: ["fid", "harpoon", "semaphore", "outrigger"],
     partner: "作った場所へ敵を連れてくること",
-    unique: "殻をかぶったまま横へ滑れる。弾の雨の中で位置を変えられる",
+    unique: "殻を閉じると、その場で砲台になる。横へ滑れば、弾の雨の中で位置を変えられる",
     assist: "呼ばない。据えた砲台がその役をする",
     style: { melee: 0.12, high: 0.1, hop: 0.2 },
   },
@@ -32,6 +32,15 @@ export const limpet: MachineSpec = {
     ["chargeShot", "fire", ["sub", "spMelee"]],
   ],
   branches: [
+    {
+      from: ["spMelee"], press: "main", when: "fire",
+      to: {
+        id: "limpet.mouth", label: "殻口砲", help: "殻を閉じたまま、口から速い弾を撃つ。押し続けると3発まで撃てる", weapon: "shot", feed: "limpet.main",
+        use: { for: "punish", at: [24, 156], weight: 3 },
+        start: 12, total: 58, move: "stop", slip: 0.9, face: "follow", barrier: { from: 0, to: 46, around: true }, loop: { from: 8, to: 40, max: 3 }, camera: cam.snipe(12, { dolly: 0.86, orbit: 0, fov: -5 }),
+        spawns: [{ at: 12, from: [0, 9, 8], shot: shot({ look: "shell", dmg: 80, corr: 0.3, down: 2, speed: 8.4, home: 0.25 * DEG, radius: 1.4, life: 60 }) }],
+      },
+    },
     { from: STRINGS, press: "main", to: pointBlank("limpet.shot", "貝付け", "貝を押し付けて爆ぜさせる。すぐ終わる強制ダウン", 11, [{ at: 11, from: [3.4, 8, 6], shot: muzzleShot({ look: "barnacle", dmg: 95, speed: 4.6, blast: 9 }) }]) },
   ],
   actions: {
@@ -62,7 +71,7 @@ export const limpet: MachineSpec = {
       spawns: spread(4, (i) => ({ at: 18 + i * 5, from: [0, 15, -4], yaw: (i - 1.5) * 6 * DEG, shot: shot({ look: "lob", kind: "lob", dmg: 56, corr: 0.2, down: 1.6, speed: 3.1, home: 0, radius: 1.5, blast: 10, life: 200, hit: "knock" }) })),
     },
     spMelee: {
-      id: "limpet.spmelee", label: "殻ごもり", help: "殻をかぶって全方向の射撃を弾く", weapon: "special", ammo: { max: 1, reload: 600, mode: "all" }, cost: 600,
+      id: "limpet.spmelee", label: "殻ごもり", help: "殻をかぶって全方向の射撃を弾く。主射を続けると、閉じたまま撃てる", weapon: "special", ammo: { max: 1, reload: 600, mode: "all" }, cost: 600,
       use: { for: "ward", at: [30, 400], weight: 1 },
       start: 6, total: 80, move: "stop", slip: 0.93, face: "keep", barrier: { from: 6, to: 70, around: true }, camera: [{ from: 2, to: 70, ease: 14, back: 24, dolly: 0.92, rise: -3 }],
       lever: {

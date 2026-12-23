@@ -1,7 +1,7 @@
 import { BTN, packPad } from "../src/sim/input.ts";
 import { ST, type Fighter, type MatchSetup, type SimEvent, type World, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
-import { CARDS, MACHINES, type ActionDef, type BurstId, type MoveCard, type When, derived, isMelee } from "../src/tuning.ts";
+import { CARDS, MACHINES, type ActionDef, type BurstId, type MoveCard, type When, derived, isMelee, trunk } from "../src/tuning.ts";
 
 const DIRS: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = {
   "1": [-1, -1], "2": [0, -1], "3": [1, -1], "4": [-1, 0], "5": [0, 0], "6": [1, 0], "7": [-1, 1], "8": [0, 1], "9": [1, 1],
@@ -37,7 +37,7 @@ export const sourceOf = (c: MoveCard): MoveCard | undefined => {
   const b = derived(c) ? c.forks[0]! : undefined;
   return b && [...CARDS.values()].find((q) => q.machine === c.machine && q.key === b.from[0] && (q.mode < 0 || b.mode === undefined || q.mode === b.mode));
 };
-export const close = (c: MoveCard): boolean => isMelee(c.def) || (derived(c) && close(sourceOf(c)!));
+export const close = (c: MoveCard): boolean => trunk(c.key) === "melee" || isMelee(c.def) || (derived(c) && close(sourceOf(c)!));
 
 export function ready(f: Fighter, c: MoveCard): string {
   const need = MACHINES[c.machine]!.charge;

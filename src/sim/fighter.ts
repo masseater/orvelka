@@ -5,7 +5,7 @@ import { callAssists, echo } from "./assist.ts";
 import { beat, cutOpen, firesAt, forkFor, forkLive, forkOpen, leanOf, routeOpen } from "./cancel.ts";
 import { BTN, gripped } from "./input.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
-import { bearing, fire, goalOf, lockOn } from "./shots.ts";
+import { bearing, fire, goalOf, lockOn, relay } from "./shots.ts";
 import { groundAt } from "./stage.ts";
 import { ST, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, bySlot, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec } from "./state.ts";
 
@@ -287,6 +287,8 @@ function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LINK.none,
   } else emit(w, "charge", f, 0, a.id);
   return true;
 }
+
+export const rebound = (w: World, f: Fighter, a: ActionDef): boolean => startAction(w, f, a, LINK.none, false, f.input.x, f.input.y);
 
 function startMelee(w: World, f: Fighter, link: Link = LINK.none): void {
   const { melee, morph } = spec(f);
@@ -655,11 +657,18 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
       const g = goalOf(w, f);
       if (a.face === "follow" && g.slot >= 0) f.yaw = bearing(f, g);
       fire(w, f, s, a.id, f.actCancelled ? SYSTEM.damage.cancelRate : 1, g);
-      if (s === a.spawns![0]) echo(w, f, a.id, g);
+      if (s === a.spawns![0]) {
+        echo(w, f, a.id, g);
+        relay(w, f, a.id, g);
+      }
       if (a.kick && s.at !== a.spawns![a.spawns!.indexOf(s) - 1]?.at) recoil(f, a.kick, s.nose === undefined && g.slot >= 0 ? bearing(f, g) : f.yaw);
     }
   }
-  if (a.assist && begins) callAssists(w, f, a.id, a.assist, goalOf(w, f), a.join);
+  if (a.assist && begins) {
+    const g = goalOf(w, f);
+    callAssists(w, f, a.id, a.assist, g, a.join);
+    relay(w, f, a.id, g);
+  }
   if (a.mode && begins) reform(w, f, a);
   if (a.aid && begins) {
     const m = allyOf(w, f);

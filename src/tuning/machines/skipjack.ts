@@ -115,7 +115,7 @@ export const skipjack: MachineSpec = {
       use: { for: "ward", at: [0, 17], weight: 1.8 },
       start: 10, total: 38, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(2, 32, { dolly: 1.06 }),
       glide: { from: 14, to: 32, speed: 2.8, toward: "lever", lift: 0.6 },
-      blow: stage({ dmg: 74, corr: 0.2, down: 1.7, start: 10, active: 4, total: 38, reach: 15.5, arc: 110 * DEG, hit: "knock", launch: [1.6, 0.9], camera: cam.cut(40) }),
+      blow: stage({ dmg: 74, corr: 0.2, down: 1.7, start: 10, active: 4, total: 38, reach: 16.5, arc: 110 * DEG, hit: "knock", launch: [1.6, 0.9], camera: cam.cut(40) }),
     },
     d: through("skipjack.d", "流し竜骨", 3.8, { dmg: 80, corr: 0.18, start: 14, launch: [0.8, 1.2] }, { rush: 28, speed: 3.7 }),
   },

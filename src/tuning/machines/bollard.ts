@@ -10,13 +10,13 @@ export const bollard: MachineSpec = {
   id: "bollard", name: "BOLLARD", kana: "ボラード", cost: 2000, role: "射撃・地走",
   creed: "動かないことが、いちばん遠くまで届く",
   character: {
-    plan: "地面を走りながら誰よりも遠くから撃ち、防材で相方の着地をかばう",
-    strong: ["赤ロックが全機でいちばん長い", "地上を走るあいだは着地をしなくてよい", "防材は敵の弾だけを止め、味方の弾を通す"],
+    plan: "地面を走りながら誰よりも遠くから撃ち、防材の陰から着地を撃ち抜く",
+    strong: ["赤ロックが全機でいちばん長い", "地上を走るあいだは着地をしなくてよい", "防材は敵の弾だけを止め、自分と相方の弾を通す"],
     weak: ["落ちる手が一つもない。飛んだら着地を必ず見られる", "空での動きが遅い", "懐に入られると足元臼砲しかない"],
     range: [118, 172],
     beats: ["fender", "harpoon"], fears: ["cutwater", "sextant"],
     partner: "前へ出て、敵の目を引きつけること",
-    unique: "地走機。防材は自分の前にも、相方の前にも立てられる",
+    unique: "地走機。立てた防材に砲を据えると、守られたまま重い弾を撃てる",
     assist: "呼ばない。自分が相方を後ろから撃って助ける側",
     style: { melee: 0.1, high: 0.12, hop: 0.2 },
   },
@@ -31,6 +31,15 @@ export const bollard: MachineSpec = {
     ["spMelee", "fire", ["sub", "spShot"]],
   ],
   branches: [
+    {
+      from: ["spMelee"], press: "main", when: "fire",
+      to: {
+        id: "bollard.brace", label: "支え撃ち", help: "立てた防材に砲を据え、重い弾を2発撃つ。自分の弾は防材を通る", weapon: "shot", feed: "bollard.main",
+        use: { for: "poke", at: [40, 205], weight: 3 },
+        start: 13, total: 46, move: "stop", slip: 0.9, face: "follow", camera: cam.snipe(13, { dolly: 0.84, orbit: -9 }),
+        spawns: sides((s) => ({ at: s < 0 ? 13 : 19, from: [s * 5, 15, 6], shot: shot({ look: "bolt", dmg: 70, corr: 0.2, down: 1.9, radius: 1.5, speed: 7.4, home: 0.3 * DEG }) })),
+      },
+    },
     { from: STRINGS, press: "main", to: pointBlank("bollard.shot", "砲口押し当て", "両方の砲を押し当てて撃つ。すぐ終わる強制ダウン", 12, sides((s) => ({ at: s < 0 ? 12 : 15, from: [s * 5, 15, 6], shot: muzzleShot({ look: "bolt", dmg: 58, corr: 0.1, down: s < 0 ? 1 : 5, hit: s < 0 ? "stagger" : "hard", speed: 5.5 }) }))) },
   ],
   actions: {
@@ -50,11 +59,17 @@ export const bollard: MachineSpec = {
       spawns: spread(6, (i) => ({ at: 14 + i * 3, from: [i % 2 ? 5 : -5, 17, -1], yaw: (i % 2 ? -1 : 1) * (18 + i * 7) * DEG, pitch: (26 + i * 5) * DEG, shot: shot({ look: "missile", dmg: 38, corr: 0.12, down: 0.9, speed: 2.7, home: 1.55 * DEG, radius: 1, blast: 3, life: 150, hit: "stagger" }) })),
     }],
     spShot: {
-      id: "bollard.spshot", label: "潮待ち臼砲", help: "山なりの3発。相手の着地点をふさぐ", weapon: "shot", ammo: { max: 1, reload: 600, mode: "all" },
-      use: { for: "poke", at: [70, 180], weight: 1.6 },
-      start: 20, total: 56, move: "stop", slip: 0.94, face: "follow", camera: cam.wide(12, 42, { rise: 5 }),
-      spawns: [-1, 0, 1].map((i) => ({ at: 20 + (i + 1) * 5, from: [i * 3, 18, 0], yaw: i * 7 * DEG, shot: shot({ look: "lob", kind: "lob", dmg: 75, corr: 0.25, down: 2, speed: 3.1, home: 0, radius: 1.6, blast: 12, life: 200, hit: "knock" }) })),
+      id: "bollard.spshot", label: "揃え撃ち", help: "左右の砲を同時に撃つ。曲がらないが、全機でいちばん速く届く", weapon: "shot", ammo: { max: 2, reload: 540, mode: "all" },
+      use: { for: "punish", at: [80, 230], weight: 3 },
+      start: 20, total: 52, move: "stop", slip: 0.93, face: "follow", camera: cam.snipe(20, { dolly: 0.86, orbit: 0, fov: -8 }),
+      spawns: sides((s) => ({ at: 20, from: [s * 5, 15, 6], shot: shot({ look: "lance", dmg: 64, corr: 0.2, down: 2.5, hit: "knock", speed: 11.5, home: 0, radius: 1, life: 50 }) })),
       lever: {
+        side: {
+          id: "bollard.spshot.side", label: "潮待ち臼砲", help: "山なりの3発。相手の着地点をふさぐ", weapon: "shot", ammo: { max: 1, reload: 600, mode: "all" },
+          use: { for: "poke", at: [70, 180], weight: 1.6 },
+          start: 20, total: 56, move: "stop", slip: 0.94, face: "follow", camera: cam.wide(12, 42, { rise: 5 }),
+          spawns: [-1, 0, 1].map((i) => ({ at: 20 + (i + 1) * 5, from: [i * 3, 18, 0], yaw: i * 7 * DEG, shot: shot({ look: "lob", kind: "lob", dmg: 75, corr: 0.25, down: 2, speed: 3.1, home: 0, radius: 1.6, blast: 12, life: 200, hit: "knock" }) })),
+        },
         back: {
           id: "bollard.spshot.back", label: "足元臼砲", help: "足元へ撃ち込み、近づいた相手を吹き飛ばす", weapon: "shot", ammo: { max: 1, reload: 480, mode: "all" },
           use: { for: "ward", at: [0, 22], weight: 4 },
@@ -64,7 +79,7 @@ export const bollard: MachineSpec = {
       },
     },
     spMelee: {
-      id: "bollard.spmelee", label: "防材", help: "味方の射撃だけを通す鋼板を立てる", weapon: "special", ammo: { max: 1, reload: 900, mode: "all" },
+      id: "bollard.spmelee", label: "防材", help: "味方の射撃だけを通す鋼板を立てる。主射を続けると支え撃ちになる", weapon: "special", ammo: { max: 1, reload: 900, mode: "all" },
       use: { for: "ward", at: [50, 170], weight: 0.8 },
       start: 16, total: 38, move: "stop", slip: 0.94, face: "snap", camera: cam.wide(4, 30, { dolly: 1.08 }),
       spawns: [{ at: 16, from: [0, 0, 12], shot: plate(260) }],

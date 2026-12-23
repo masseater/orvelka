@@ -136,7 +136,7 @@ describe("キャンセル表のとおりに動く", () => {
     return (fly && list.find((c) => c.key === `${key}.fly`)) || list.find((c) => c.key === (key === "melee" ? "melee.n" : key));
   };
   const OUT: Record<string, [script: string, event: SimEvent["t"]]> = { step: ["6 5 6", "step"], morph: ["5C*2 6C 5C 6C", "morph"] };
-  const run = (from: MoveCard, key: MoveKey | "step", mode: number, wait: number): string => {
+  const run = (from: MoveCard, key: MoveKey | "step", mode: number, wait: number, hit: boolean): string => {
     const r = rig([from.machine, null, 0, null], { dist: close(from) ? 16 : 90 });
     const f = r.w.fighters[0]!;
     for (const q of close(from) ? r.w.fighters : [f]) Object.assign(q, { y: 60, grounded: 0, st: ST.fall });
@@ -146,6 +146,7 @@ describe("キャンセル表のとおりに動く", () => {
     for (let i = 0; i < 40 && f.act !== from.def; i++) r.play(["5"]);
     const fly = from.fly && act(from).move === "free";
     r.play([`${fly ? 8 : 5}*${wait}`]);
+    for (let i = 0; i < 60 && ((hit && !f.mHits) || f.stop); i++) r.play(["5"]);
     const held = f.mode;
     const away = OUT[key];
     if (away) {
@@ -157,7 +158,7 @@ describe("キャンセル表のとおりに動く", () => {
     return r.log.some((e) => e.t === "cancel" && e.s === to.id) ? "out" : "held";
   };
   test.each(rows.map(([c, when, k, mode]) => [`${c.id} > ${k}`, c, when, k, mode] as const))("%s", (_, c, when, k, mode) => {
-    expect(run(c, k as MoveKey, mode, opensAt(when, c) + (when === "hit" ? 6 : 1))).toBe("out");
+    expect(run(c, k as MoveKey, mode, opensAt(when, c) + 1, when === "hit")).toBe("out");
   });
   test("表にないつなぎは出ない", () => {
     const r = rig([machineIndex("bollard"), null, 0, null], { dist: 90 });

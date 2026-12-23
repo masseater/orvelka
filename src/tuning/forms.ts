@@ -19,7 +19,7 @@ export const through = (id: string, label: string, speed: number, blow: Blow, o:
   swing(id, label, [stage({ start: 14, active: 5, total: 40, arc: 85 * DEG, corr: 0.18, down: 1.7, hit: "knock", launch: [0.6, 1.25], camera: cam.pass(36), pass: speed, ...blow })], { approach: 46, ...o });
 
 const LEAP = 13;
-export const pounce = (id: string, label: string, help: string, leap: { lift: number; speed: number; sink: number; bend?: number }, blow: Blow, o: Partial<ActionDef> = {}): ActionDef => {
+export const pounce = (id: string, label: string, help: string, leap: { lift: number; speed: number; sink: number; bend?: number; bounce?: number }, blow: Blow, o: Partial<ActionDef> = {}): ActionDef => {
   const { lift, ...dive } = leap;
   return {
     id, label, help, weapon: "melee", cost: 900, start: LEAP, total: LEAP + 2 + SYSTEM.landing.overheat, move: "stop", face: "follow", slip: 0.92,

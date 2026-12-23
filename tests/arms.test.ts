@@ -175,17 +175,25 @@ describe("アシスト", () => {
 describe("受け止める技", () => {
   const H = id("halyard");
   const GUARD = "2 8*40";
-  test("返し技は、格闘を受け止めて殴り返す。弾は前からだけ弾く", () => {
+  test("返し技は、格闘を受け止めて殴り返す", () => {
     const r = rig([id("fender"), null, id("fid"), null], { dist: 40 });
     r.play([`5*6 ${ready(at(r, 0), card("fender.spmelee"))}`, undefined, "5B"], 90);
     expect(r.log.filter((e) => e.t === "counter").map((e) => e.a)).toEqual([0]);
     expect(hurt(r, 0)).toEqual([]);
     expect(hurt(r, 2, "fender.back").length).toBe(1);
-    const q = rig([id("fender"), null, H, H], { dist: 120 });
-    put(q, 3, { x: 0, z: 240 });
-    q.play([`5*6 ${press("spMelee")}`, undefined, "5A", "5A"], 60);
-    expect(q.log.filter((e) => e.t === "deflect").map((e) => e.b)).toEqual([2]);
-    expect(hurt(q, 0).map((e) => e.b)).toEqual([3]);
+  });
+  test("正面を守る技は、前からの弾だけを弾く", () => {
+    const shot = (z: number): Rig => {
+      const r = rig([id("cutwater"), null, H, H], { dist: 150 });
+      put(r, 3, { x: 0, z });
+      r.play([`5*12 ${press("spMelee")}`, undefined, undefined, "5A"], 60);
+      return r;
+    };
+    const [front, behind] = [shot(-60), shot(200)];
+    expect(front.log.filter((e) => e.t === "deflect").map((e) => e.b)).toEqual([3]);
+    expect(hurt(front, 0)).toEqual([]);
+    expect(behind.log.some((e) => e.t === "deflect")).toBe(false);
+    expect(hurt(behind, 0).map((e) => e.b)).toEqual([3]);
   });
   test("かばいは、包んだ相方への弾もまとめて受け止める", () => {
     const shoot = (cover: string): number => {
@@ -282,8 +290,8 @@ describe("相方を助ける技", () => {
     put(r, 1, { y: 60 });
     m.boost = 1000;
     m.ammo = m.ammo.map(() => 0);
-    r.play([press("spShot")], 24);
-    const aid = (card("semaphore.spshot").def as ActionDef).aid!;
+    r.play([press("spShot.back")], 24);
+    const aid = (card("semaphore.spshot.back").def as ActionDef).aid!;
     expect(m.boost).toBeGreaterThan(1000 + SYSTEM.boostMax * aid.boost * 0.9);
     expect(m.ammo[0]).toBe(aid.ammo);
   });

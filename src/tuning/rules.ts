@@ -184,10 +184,11 @@ export const SYSTEM = {
     lose: { after: 30, facing: 0.12 },
     missile: { after: 45, facing: -0.35 },
     boomerang: { turn: 34, steer: 0.2, catch: 7 },
-    mine: { arm: 24, drag: 0.93, sink: 0.9, wake: 30, sight: 78 },
+    mine: { arm: 24, drag: 0.93, sink: 0.9, wake: 30, sight: 78, rest: 1.2 },
     drone: { rate: 0.12, grip: 0.16, drag: 0.86, spin: 0.008, height: 14, layer: 2.6 },
     skim: { gravity: 0.09, hop: 0.85 },
     pool: { tall: 6 },
+    split: { most: 3, yaw: 40 * DEG },
   },
   fog: { clear: 46, tall: 34 },
   assist: {

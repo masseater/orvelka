@@ -1,31 +1,31 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
-import { STRINGS, flurry, launcher } from "../forms.ts";
+import { STRINGS, flurry, launcher, pounce } from "../forms.ts";
 import { type MachineSpec, shot, sides, spread, stage, swing } from "../moves.ts";
 
 export const fender: MachineSpec = {
   id: "fender", name: "FENDER", kana: "フェンダー", cost: 2000, role: "防御・返し技",
   creed: "ぶつかるために、やわらかくできている",
   character: {
-    plan: "大きく遅い浮輪で道をふさいで近づかせ、格闘を受け止めて殴り返す",
-    strong: ["受け身構えは射撃を弾き、格闘を受ければ殴り返す", "防舷突進は撃たれても止まらない", "相方の所へ飛び、まわりの弾をまとめて受け止められる"],
-    weak: ["足が遅く、逃げる相手を追えない", "弾が遅く、離れた相手にはまず当たらない", "構えを外すと大きな隙ができる"],
+    plan: "大きく遅い浮輪で道をふさぎ、撃たれた弾の勢いで弾んで懐へ入る",
+    strong: ["受け身構えで弾を受けると、レバーの方向へ弾んで踏みつける。着地の隙もない", "格闘を受け止めれば殴り返す", "防舷突進は撃たれても止まらない"],
+    weak: ["弾が遅く、離れた相手にはまず当たらない", "構えを外すと大きな隙ができる", "撃ってこない相手には、弾む手がない"],
     range: [40, 86],
     beats: ["fid", "cutwater", "harpoon"], fears: ["bollard", "foghorn"],
     partner: "敵を自分の近くへ追い込むこと",
-    unique: "格闘を受け止める構え。相方をかばうときは全方向の弾を止める",
+    unique: "受けた力で動く。弾を受ければ弾み、格闘を受ければ殴り返す",
     assist: "呼ばない。自分が相方の盾になる",
     exception: "後派生は打ち上げず、叩きつけて弾ませる。離れるより、その場で相方と追撃するほうが盾役に合う。射撃派生はない。弾が遅いので、すぐ終わる強制ダウンは特殊格闘派生の投げが受け持つ",
     style: { melee: 0.72, high: 0.18, hop: 0.35 },
   },
-  hp: 650, dashes: 6, lock: 136, walk: 0.44, rise: 1.02, dash: 3.3, cruise: 1.9, turn: 5 * DEG, crawler: false,
+  hp: 620, dashes: 7, lock: 136, walk: 0.47, rise: 1.08, dash: 3.5, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
   inertia: { hold: 0.988, push: 0.01, brake: 0.96, bend: 0.6 * DEG, low: 0.68 },
-  modes: [{ name: "通常", speed: 1, dashes: 6 }],
+  modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 90, melee: 100 },
   routes: [
     ["main", "fire", ["sub", "spShot", "spMelee", "melee"]],
     ["sub", "fire", ["main", "spShot", "spMelee", "melee"]],
-    ["spShot", "fire", ["sub", "spMelee"]],
+    ["spShot", "fire", ["main", "sub", "spMelee"]],
     ["spMelee", "start", ["step"]],
     ["spMelee.back", "fire", ["sub", "melee"]],
     ["chargeShot", "start", ["step"]],
@@ -61,7 +61,7 @@ export const fender: MachineSpec = {
       spawns: [{ at: 19, from: [0, 10, 7], shot: shot({ look: "buoy", kind: "boomerang", dmg: 62, corr: 0.2, down: 1.5, speed: 3, home: 0.8 * DEG, radius: 4.6, life: 92, pierce: true, hit: "stagger" }) }],
     },
     spMelee: {
-      id: "fender.spmelee", label: "受け身構え", help: "構えている間に格闘を受けると、受け止めて殴り返す", weapon: "special", cost: 500, ammo: { max: 2, reload: 300, mode: "each" },
+      id: "fender.spmelee", label: "受け身構え", help: "弾を受けると、その勢いでレバーの方向へ弾んで踏みつける。格闘を受けると殴り返す", weapon: "special", cost: 500, ammo: { max: 2, reload: 300, mode: "each" },
       use: { for: "ward", at: [0, 34], weight: 1 },
       start: 3, total: 44, move: "stop", slip: 0.92, face: "snap", counter: { from: 3, to: 34 }, barrier: { from: 3, to: 34 }, camera: [{ from: 1, to: 34, ease: 10, back: 20, dolly: 0.86, orbit: 14, rise: -5 }],
       lever: {
@@ -86,6 +86,9 @@ export const fender: MachineSpec = {
       spawns: spread(12, (i) => ({ at: 30 + i * 5, from: [i % 2 ? 4 : -4, 11, 4], yaw: (((i * 5) % 7) - 3) * 8 * DEG, shot: shot({ look: "buoy", dmg: 48, corr: 0.08, down: 0.6, speed: 4.4, home: 1.2 * DEG, radius: 2.8, life: 120 }) })),
     },
   },
+  counterShot: pounce("fender.bound", "弾み返し", "受けた弾の勢いで跳ね、レバーの方向へ落ちて踏みつける。地面でもう一度弾む", { lift: 1.5, speed: 3.1, sink: 2.3, bounce: 1.25 }, { dmg: 84, down: 1.8 }, {
+    cost: undefined, use: undefined, face: "lever", barrier: { from: 0, to: 12, around: true }, glide: { from: 1, to: 26, speed: 2.4, toward: "lever", lift: 1.5 },
+  }),
   counterBack: {
     id: "fender.back", label: "返し", help: "受け止めた相手を殴り飛ばす", weapon: "melee",
     start: 14, total: 44, move: "stop", slip: 0.9, face: "snap", armor: { from: 0, to: 20 }, camera: [{ from: 0, to: 14, ease: 9, orbit: 48, dolly: 0.76, rise: -9, focus: 0.5 }, ...cam.finish(36, { ease: 6, orbit: 60, dolly: 0.96, fov: 5, rise: -9, roll: 4 })],

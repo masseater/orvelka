@@ -206,7 +206,7 @@ export const RULES: readonly Rule[] = [
   { move: "piper", by: "turn", with: ["piper"], from: ["chest", "head", "pauldronL", "shoulderL", "elbowL", "bugle"], limit: 0.4 },
   { move: "piper", by: "slide", with: ["piper"], from: ["pauldronL", "chest"], limit: 0.8 },
   { move: "tailA", by: "turn", with: ["tailA", "tailB"], from: ["head", "chest"], limit: 0.5 },
-  { move: "tailB", by: "turn", with: ["tailB"], from: ["chest"], limit: 0.5 },
+  { move: "tailB", by: "turn", with: ["tailB"], from: ["chest"], limit: 0.9 },
   { move: "skirtB", by: "turn", with: ["skirtB"], from: ["hipL", "hipR", "kneeL", "kneeR", "chest"], limit: 0.8 },
 ];
 

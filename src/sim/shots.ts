@@ -1,6 +1,6 @@
 import { SYSTEM, swarms, type ShotSpec, type Spawn } from "../tuning.ts";
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
-import { applyHit, endAction, hurtAssist, hurtShot, setState, type Hit, type Pose } from "./hit.ts";
+import { hurtAssist, hurtShot, type Hit, type Pose } from "./hit.ts";
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, nextId, serial, spec } from "./state.ts";
 
@@ -96,12 +96,18 @@ export function fire(w: World, f: Fighter, sp: Spawn, source: string, rate: numb
   const shot = launch(w, f, sp.shot, at, yaw, (sp.yaw ?? 0) * side, sp.pitch ?? 0, source, rate, goal);
   if (unit) return;
   if (sp.shot.kind === "laser") shot.spot = f.act?.spawns?.indexOf(sp) ?? 0;
+}
+
+export function relay(w: World, f: Fighter, source: string, g: Goal): void {
   for (const s of w.shots) {
-    if (s.dead || s.owner !== f.slot || !s.spec.child || !s.spec.relay?.includes(source) || s.hits >= (s.spec.shots ?? 1)) continue;
+    const { child, shots = 1, look, life } = s.spec;
+    if (s.dead || s.owner !== f.slot || !child || !s.spec.relay?.includes(source) || s.hits >= shots) continue;
     s.hits++;
     if (g.live) s.length = bearing(s, g);
-    launch(w, f, s.spec.child, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.rate, g);
-    if (s.hits >= (s.spec.shots ?? 1)) s.age = Math.max(s.age, s.spec.life - 20);
+    launch(w, f, child, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.rate, g);
+    if (s.hits < shots) continue;
+    if (child.look === look) s.dead = 1;
+    else s.age = Math.max(s.age, life - 20);
   }
 }
 
@@ -485,7 +491,7 @@ function crawl(w: World, s: Shot, speed: number): void {
       best = v;
     }
   }
-  const floor = groundAt(w.stage, s.x, s.z, s.y + 3) + 1.2;
+  const floor = groundAt(w.stage, s.x, s.z, s.y + 3) + MINE.rest;
   s.vy = clamp(floor - s.y, -0.7, 0.7);
   if (!best) return;
   const k = speed / Math.max(1, far);
@@ -628,46 +634,11 @@ export function stepShots(w: World): Hit[] {
       }
       s.dead = 1;
       if (stop) struck(w, s, stop, s);
-      else if (d.leave) place(w, bySlot(w, s.owner)!, d.leave, s.source, s.rate, s, { target: s.target });
+      else if (d.leave) place(w, bySlot(w, s.owner)!, d.leave, s.source, s.rate, { x: s.x, y: groundAt(w.stage, s.x, s.z, s.y) + MINE.rest, z: s.z }, { target: s.target });
       if (stop?.dome) continue;
       if (d.blast) blast(w, s, hits);
       else emit(w, "wall", null, 0, d.look, s.owner, s);
     }
   }
   return hits;
-}
-
-export function resolveHits(w: World, hits: Hit[]): void {
-  for (const h of hits) {
-    const r = applyHit(w, h);
-    if (r === "guard" && h.melee && !h.remote) {
-      h.attacker.st = ST.recoil;
-      h.attacker.sf = 0;
-      h.attacker.sd = SYSTEM.react.guardRecoil;
-      h.attacker.act = null;
-      h.attacker.mk = "";
-      h.attacker.vx = -h.dirX * SYSTEM.react.guardRebound;
-      h.attacker.vz = -h.dirZ * SYSTEM.react.guardRebound;
-    }
-    const back = spec(h.victim).counterBack;
-    if (r === "counter" && back) {
-      const v = h.victim;
-      endAction(h.attacker);
-      setState(h.attacker, ST.stagger, SYSTEM.react.counter);
-      h.attacker.vx = 0;
-      h.attacker.vy = 0;
-      h.attacker.vz = 0;
-      endAction(v);
-      setState(v, ST.act);
-      v.act = back;
-      v.actTrack = 1;
-      v.red = 1;
-      v.mark = h.attacker.slot;
-      v.yaw = atan2(h.attacker.x - v.x, h.attacker.z - v.z);
-      v.inv = Math.max(v.inv, SYSTEM.react.counterInvincible);
-      v.stop = SYSTEM.react.counterStop;
-    }
-    if (r === "hit" && h.shot > h.attacker.actSent && h.attacker.act?.id === h.source && !h.attacker.act.blow) h.attacker.mHits++;
-    if (r === "hit" && h.melee && !h.remote) h.attacker.stop = Math.max(h.attacker.stop, h.heavy ? SYSTEM.react.heavyHitstop : SYSTEM.react.hitstop);
-  }
 }

@@ -10,16 +10,16 @@ export const foghorn: MachineSpec = {
   creed: "見えないときほど、よく聞こえる",
   character: {
     plan: "霧で相方を隠し、広がる音の輪で逃げ道をふさぐ",
-    strong: ["音の輪は進むほど広がり、横へ歩いても避けきれない", "霧をまたぐと、敵は遠くから狙いを定められない", "共鳴がまわりの敵をまとめて弾く"],
+    strong: ["音の輪は進むほど広がり、横へ歩いても避けきれない", "大霧笛が当たった敵は、痺れたあと4秒のあいだ足が遅い", "霧をまたぐと、敵は遠くから狙いを定められない"],
     weak: ["音の輪は途中で消え、遠い相手に届かない", "足が遅い", "一手ごとの溜めが長く、外したあとを狙われる"],
-    range: [84, 136],
+    range: [74, 126],
     beats: ["fender", "semaphore"], fears: ["kedge", "fresnel"],
     partner: "霧の縁に立ち、狙われないところから撃つこと",
     unique: "霧を足元、前、相方の所の三か所へ出し分け、狙いを断つ",
     assist: "FENDER を突進させる。足の遅さを、硬い前衛で補う",
-    style: { melee: 0.12, high: 0.22, hop: 0.3 },
+    style: { melee: 0.35, high: 0.22, hop: 0.3 },
   },
-  hp: 630, dashes: 6, lock: 182, walk: 0.42, rise: 1.0, dash: 3.18, cruise: 1.86, turn: 4.6 * DEG, crawler: false,
+  hp: 660, dashes: 6, lock: 176, walk: 0.42, rise: 1.0, dash: 3.18, cruise: 1.86, turn: 4.6 * DEG, crawler: false,
   inertia: { hold: 0.986, push: 0.009, brake: 0.955, bend: 0.5 * DEG, low: 0.7 },
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 100, melee: 110 },
@@ -36,10 +36,10 @@ export const foghorn: MachineSpec = {
   ],
   actions: {
     main: [{
-      id: "foghorn.main", label: "拡声銃", help: "進むほど広がる音の輪。遠いと消える", weapon: "shot", ammo: { max: 5, reload: 185, mode: "each" },
-      use: { for: "poke", at: [20, 182], weight: 5 },
+      id: "foghorn.main", label: "拡声銃", help: "進むほど広がる音の輪。遠いと消える", weapon: "shot", ammo: { max: 4, reload: 200, mode: "each" },
+      use: { for: "poke", at: [20, 176], weight: 5 },
       start: 17, total: 38, move: "free", face: "arc",
-      spawns: [{ at: 17, from: [2.6, 12, 7], shot: shot({ look: "wave", dmg: 74, corr: 0.3, down: 1.8, speed: 5.2, home: 0.36 * DEG, radius: 1.2, grow: 0.05, life: 44 }) }],
+      spawns: [{ at: 17, from: [2.6, 12, 7], shot: shot({ look: "wave", dmg: 78, corr: 0.3, down: 1.8, speed: 5.2, home: 0.36 * DEG, radius: 1.2, grow: 0.05, life: 44 }) }],
     }],
     sub: [{
       id: "foghorn.sub", label: "煙霧", help: "霧をはさむと、敵は遠くから狙いを定められない", weapon: "special", ammo: { max: 1, reload: 960, mode: "all" },
@@ -62,10 +62,10 @@ export const foghorn: MachineSpec = {
       },
     }],
     spShot: {
-      id: "foghorn.spshot", label: "大霧笛", help: "目の前をまとめて痺れさせる太い音", weapon: "shot", ammo: { max: 1, reload: 640, mode: "all" },
+      id: "foghorn.spshot", label: "大霧笛", help: "目の前をまとめて痺れさせる太い音。当たった敵は、しばらく足が遅くなる", weapon: "shot", ammo: { max: 1, reload: 640, mode: "all" },
       use: { for: "poke", at: [20, 120], weight: 2.6 },
       start: 24, total: 60, move: "stop", slip: 0.92, face: "follow", camera: cam.beam(24, 46, { orbit: 13, rise: -9 }),
-      spawns: [{ at: 24, from: [2, 16, 6], shot: shot({ look: "wave", dmg: 62, corr: 0.2, down: 1, hit: "stun", speed: 4.6, home: 0.24 * DEG, radius: 3, grow: 0.16, life: 30, pierce: true }) }],
+      spawns: [{ at: 24, from: [2, 16, 6], shot: shot({ look: "wave", dmg: 62, corr: 0.2, down: 1, hit: "stun", speed: 4.6, home: 0.24 * DEG, radius: 3, grow: 0.16, life: 30, pierce: true, slow: 330 }) }],
       lever: {
         side: {
           id: "foghorn.spshot.side", label: "フェンダー呼び出し", help: "弾を止めながらぶつかる突進。遅いが壊れにくい", weapon: "special", ammo: { max: 1, reload: 480, mode: "all" },
@@ -86,7 +86,7 @@ export const foghorn: MachineSpec = {
     },
     chargeShot: {
       id: "foghorn.cs", label: "三声", help: "続けて3つ鳴らす。ステップで切られても、次の一声がまた狙い直す", weapon: "shot", rehome: true,
-      use: { for: "punish", at: [40, 182], weight: 2 },
+      use: { for: "punish", at: [40, 176], weight: 2 },
       start: 15, total: 62, move: "stop", slip: 0.93, face: "follow", camera: cam.beam(15, 48, { dolly: 0.82, orbit: 9, rise: -3 }),
       spawns: [0, 1, 2].map((i) => ({ at: 15 + i * 11, from: [2, 16, 6], shot: shot({ look: "wave", dmg: 54, corr: 0.18, down: 1.7, speed: 6.6, home: 0.34 * DEG, radius: 1.8, grow: 0.05, life: 42 }) })),
     },
@@ -98,8 +98,8 @@ export const foghorn: MachineSpec = {
   },
   melee: {
     n: swing("foghorn.n", "殴り 二段", [stage({ dmg: 66, corr: 0.2, down: 1.7, start: 15, camera: cam.cut(45, { rise: -5 }) }), stage({ dmg: 87, corr: 0.2, down: 1.3, start: 13, total: 48, hit: "knock", launch: [2.2, 0.6], camera: cam.finish(42, { rise: -9 }) })], { approach: 14, hold: 11.5, rush: 20, speed: 2.6 }),
-    f: swing("foghorn.f", "押し蹴り", [stage({ dmg: 87, corr: 0.22, down: 2, start: 13, total: 46, hit: "knock", launch: [2.7, 0.5], lunge: 2, camera: cam.finish(40, { orbit: 46, dolly: 0.74, rise: -8 }) })], { approach: 14, hold: 11.5, rush: 24, speed: 2.8 }),
-    s: swing("foghorn.s", "振り回し 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 15, arc: 120 * DEG, camera: cam.cut(46, { rise: -6 }) }), stage({ dmg: 72, corr: 0.18, down: 1.3, start: 13, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1], camera: cam.finish(40, { orbit: 52, rise: -8 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
+    f: swing("foghorn.f", "押し蹴り", [stage({ dmg: 95, corr: 0.22, down: 2, start: 13, total: 46, hit: "knock", launch: [2.7, 0.5], lunge: 2, camera: cam.finish(40, { orbit: 46, dolly: 0.74, rise: -8 }) })], { approach: 14, hold: 11.5, rush: 24, speed: 2.8 }),
+    s: swing("foghorn.s", "振り回し 二段", [stage({ dmg: 66, corr: 0.2, down: 1.7, start: 14, arc: 120 * DEG, camera: cam.cut(46, { rise: -6 }) }), stage({ dmg: 78, corr: 0.18, down: 1.3, start: 13, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1], camera: cam.finish(40, { orbit: 52, rise: -8 }) })], { approach: 14, hold: 11.5, rush: 21, speed: 2.7 }),
     b: swing("foghorn.b", "踏みつけ", [stage({ dmg: 85, corr: 0.22, down: 2, start: 17, total: 48, hit: "hard", launch: [0.4, -1], camera: cam.finish(42, { orbit: 40, dolly: 0.8, rise: -13, roll: 4 }) })], { approach: 14, hold: 11.5, rush: 14, speed: 2.4 }),
     d: swing("foghorn.d", "体当たり", [stage({ dmg: 83, corr: 0.22, down: 1.8, start: 15, total: 44, hit: "knock", launch: [1, 1.1], lunge: 2.6, camera: cam.finish(38, { orbit: 48, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 3 }),
   },

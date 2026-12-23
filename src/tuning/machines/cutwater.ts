@@ -1,8 +1,9 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
-import { STRINGS, flurry, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
+import { STRINGS, flurry, launcher, muzzleShot, pointBlank, pounce, through } from "../forms.ts";
 import { type MachineSpec, type MoveKey, shot, stage, swing } from "../moves.ts";
 
+const wake = shot({ look: "fin", dmg: 44, corr: 0.15, down: 1, speed: 5, home: 0, radius: 2.4, life: 26, pierce: true });
 const chain: readonly MoveKey[] = [...STRINGS, "melee.reel"];
 
 export const cutwater: MachineSpec = {
@@ -10,12 +11,12 @@ export const cutwater: MachineSpec = {
   creed: "舳先は波を割るためにある",
   character: {
     plan: "波切りで弾を割って正面から入り、錨で引き寄せて逃がさない",
-    strong: ["正面の射撃を弾きながら前へ出られる", "引き錨が当たれば、離れた相手も格闘の間合いになる", "引き寄せてからの格闘も、乱舞や斬り抜けへつながる"],
-    weak: ["弾を割れるのは正面だけ。横、後ろ、真上からの弾は通る", "落ちる手が波切りと呼び出しだけ", "遠い相手には何も届かない"],
+    strong: ["正面の射撃を割りながら前へ出られる", "割った弾は左右へ走る波になり、横にいるもう一人の敵へ当たる", "引き錨が当たれば、離れた相手も格闘の間合いになる"],
+    weak: ["弾を割れるのは正面だけ。横、後ろ、真上からの弾は通る", "掌砲が遅く短いので、撃ち合いには勝てない", "遠い相手には何も届かない"],
     range: [34, 72],
     beats: ["bollard", "kedge", "ballast", "outrigger"], fears: ["sextant", "semaphore", "fender"],
     partner: "横から撃つ敵を引き受け、正面の一対一を作ること",
-    unique: "盾で受け止めるのではなく、弾を弾きながら距離を詰める",
+    unique: "弾を受け止めるのではなく割る。割れた弾は波になって左右へ走る",
     assist: "HARPOON に槍で突かせる。痺れて止まった相手へ自分が入る",
     style: { melee: 0.95, high: 0.2, hop: 0.55 },
   },
@@ -78,16 +79,16 @@ export const cutwater: MachineSpec = {
       },
     },
     spMelee: {
-      id: "cutwater.spmelee", label: "波切り", help: "正面の射撃を弾きながら突進する", weapon: "special", ammo: { max: 2, reload: 420, mode: "each" }, cost: 1000,
+      id: "cutwater.spmelee", label: "波切り", help: "正面の射撃を割りながら突進する。割った弾は左右へ走る波になる", weapon: "special", ammo: { max: 2, reload: 420, mode: "each" }, cost: 1000,
       use: { for: "enter", at: [34, 105], weight: 2.8 },
       start: 8, total: 44, move: "stop", face: "snap", camera: [cam.charge(4, 34)],
-      glide: { from: 4, to: 34, speed: 3.5, toward: "enemy", lift: 0, bend: 2.4 * DEG }, barrier: { from: 6, to: 34 },
+      glide: { from: 4, to: 34, speed: 3.5, toward: "enemy", lift: 0, bend: 2.4 * DEG }, barrier: { from: 6, to: 34, split: wake },
       lever: {
         side: {
-          id: "cutwater.spmelee.side", label: "斜め波", help: "敵へ舳先を向けたまま横へ流れる", weapon: "special", cost: 800,
+          id: "cutwater.spmelee.side", label: "斜め波", help: "敵へ舳先を向けたまま横へ流れ、来た弾を割る", weapon: "special", cost: 800,
           use: { for: "ward", at: [20, 90], weight: 1.8 },
           start: 6, total: 34, move: "stop", face: "follow", camera: [cam.charge(3, 24, { dolly: 0.94, rise: -3 })],
-          glide: { from: 3, to: 24, speed: 3.4, toward: "lever", lift: 0 }, barrier: { from: 4, to: 24 },
+          glide: { from: 3, to: 24, speed: 3.4, toward: "lever", lift: 0 }, barrier: { from: 4, to: 24, split: wake },
         },
       },
     },
@@ -128,7 +129,7 @@ export const cutwater: MachineSpec = {
       stage({ dmg: 55, corr: 0.12, down: 0.3, start: 8, arc: 115 * DEG, reach: 15.5, camera: cam.cut(53) }),
       stage({ dmg: 79, corr: 0.13, down: 1, start: 11, total: 44, hit: "knock", launch: [1, 1.2], arc: 115 * DEG, reach: 15.5, camera: cam.finish(38, { roll: 4 }) }),
     ], { rush: 30, speed: 3.35, bend: 6 * DEG }),
-    b: swing("cutwater.b", "錨上げ", [stage({ dmg: 79, corr: 0.18, down: 1.7, start: 11, total: 38, hit: "knock", launch: [0.3, 1.9], reach: 15.5, camera: cam.loft(32) })], { rush: 22 }),
+    b: pounce("cutwater.b", "波落とし", "跳び上がり、大剣の重さで真っ逆さまに落ちる", { lift: 1.6, speed: 3.2, sink: 2.8 }, { dmg: 88, reach: 16.5, arc: 100 * DEG }),
     d: through("cutwater.d", "通り波", 4, { dmg: 88, start: 13, reach: 15.5 }, { rush: 32, speed: 3.9 }),
   },
 };
