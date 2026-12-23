@@ -21,7 +21,7 @@ export const skipjack: MachineSpec = {
     partner: "跳ね終わりの着地を見せないこと",
     unique: "地面で3回まで跳ね返り、跳ねるたびに向きを選べる。潮だまりを張れば、その上では何度でも跳ねられる",
     assist: "呼ばない。一人で敵のあいだを跳ね回る",
-    style: { melee: 0.4, high: 0.28, hop: 0.72, fly: 0.42 },
+    style: { melee: 0.4, high: 0.28, hop: 0.72, fly: 0.67 },
   },
   hp: 580, dashes: 7, lock: 146, walk: 0.48, rise: 1.12, dash: 3.5, cruise: 1.98, turn: 5.6 * DEG, crawler: false,
   inertia: { hold: 0.992, push: 0.012, brake: 0.962, bend: 0.8 * DEG, low: 0.7 },
@@ -32,7 +32,7 @@ export const skipjack: MachineSpec = {
     arms: {
       main: {
         id: "skipjack.fly.main", label: "舳先灯", help: "変形中。前寄りの広い向きへ灯を撃つ", weapon: "shot", feed: "skipjack.main",
-        use: { for: "poke", at: [26, 150], weight: 5 },
+        use: { for: "poke", at: [26, 150], weight: 8.1 },
         start: 9, total: 26, move: "free", face: "keep",
         spawns: [{ at: 9, from: [-2.6, 4.7, 2], nose: 45 * DEG, shot: lamp({ dmg: 66 }) }],
       },
@@ -71,7 +71,7 @@ export const skipjack: MachineSpec = {
   actions: {
     main: [{
       id: "skipjack.main", label: "探り灯", help: "足を止めない細い光。水切りの途中からも撃てる", weapon: "shot", ammo: { max: 6, reload: 165, mode: "each" },
-      use: { for: "poke", at: [16, 146], weight: 5 },
+      use: { for: "poke", at: [16, 146], weight: 7.2 },
       start: 14, total: 31, move: "free", face: "arc", arc: 120 * DEG,
       spawns: [{ at: 14, from: LAMP, shot: lamp() }],
     }],
@@ -89,7 +89,7 @@ export const skipjack: MachineSpec = {
     },
     spMelee: {
       id: "skipjack.spmelee", label: "水切り", help: "ブーストを使わずにレバーの向きへ跳ぶ。地面で跳ねるか着地すると、また使える", weapon: "special", ammo: { max: 1, reload: 1, mode: "land" },
-      use: { for: "flee", at: [0, 90], weight: 2 },
+      use: { for: "flee", at: [0, 90], weight: 3 },
       start: 4, total: 24, move: "stop", slip: 0.98, face: "follow", camera: cam.wide(2, 22, { dolly: 1.1 }),
       glide: { from: 2, to: 22, speed: 3.6, toward: "lever", lift: 0.5 },
     },

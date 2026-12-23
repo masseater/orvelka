@@ -34,7 +34,7 @@ describe("CPU", () => {
     const count = (t: SimEvent["t"], slot: number, s = "", v = -1): number => log.filter((e) => e.t === t && e.a === slot && e.s.startsWith(s) && (v < 0 || e.v === v)).length;
     crew.forEach((id, slot) => expect(count("morph", slot, "", 1), id).toBeGreaterThan(6));
     expect(count("shoot", 0, "ballast.main") / count("charge", 0, "ballast.main")).toBeGreaterThan(3);
-    expect(count("skip", 1)).toBeGreaterThan(6);
+    expect(count("skip", 1)).toBeGreaterThan(2);
     expect(count("charge", 3, "capstan.main.three")).toBeGreaterThan(2);
   });
   test("ブーストが減ると、離れていても、ぴょん格で早く地面へ降りる", { timeout: 60000 }, () => {

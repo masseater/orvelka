@@ -51,7 +51,7 @@ export const sextant: MachineSpec = {
     }],
     sub: [{
       id: "sextant.sub", label: "星針", help: "2基が相手の横へ回り込んで撃つ。足は止まらない", weapon: "shot", ammo: { max: 2, reload: 400, mode: "all" },
-      use: { for: "poke", at: [30, 170], weight: 3.4 },
+      use: { for: "poke", at: [30, 170], weight: 14 },
       start: 8, total: 26, move: "free", face: "keep",
       spawns: sides((s) => ({ at: 8, from: [s * 4, 18, -2], shot: dart(38, 2, 44, 34) })),
       lever: {
@@ -77,13 +77,13 @@ export const sextant: MachineSpec = {
     },
     chargeShot: {
       id: "sextant.cs", label: "天測照射", help: "地面へ当てて跳ね返す照射。手前の低い所と奥の高い所を、一筋の光で同時に焼く", weapon: "shot",
-      use: { for: "punish", at: [36, 170], weight: 2.2 },
+      use: { for: "punish", at: [36, 170], weight: 0.55 },
       start: 16, total: 60, move: "stop", slip: 0.92, face: "follow", camera: cam.beam(16, 52, { orbit: 15 }),
       spawns: [{ at: 16, from: [2.6, 13, 8], shot: shot({ look: "laser", kind: "laser", mirror: true, dmg: 20, corr: 0.05, down: 0.42, speed: 17, home: 0.12 * DEG, radius: 1.5, life: 36, every: 3, pierce: true }) }],
     },
     super: {
       id: "sextant.super", label: "全天儀", help: "覚醒中の一度きり。8基で囲んで撃ち続ける", weapon: "shot",
-      use: { for: "setup", at: [30, 160], weight: 1 },
+      use: { for: "setup", at: [30, 160], weight: 2 },
       start: 26, total: 62, move: "stop", face: "follow", armor: { from: 1, to: 26 }, noDash: true, camera: cam.reveal(20, 58, { dolly: 1.22 }),
       spawns: spread(8, (i) => ({ at: 26 + (i >> 1) * 4, from: [(i % 2 ? 1 : -1) * (4 + (i >> 1) * 2), 17, -2], shot: dart(30, 4, 46 + i * 3, 30 + (i % 3) * 6) })),
     },

@@ -1,6 +1,7 @@
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { cpus } from "node:os";
 import { CPU, MACHINES, machineIndex } from "../src/tuning.ts";
+import { witsOf } from "./wits.mjs";
 
 const flags = new Map(process.argv.slice(2).filter((a) => a.startsWith("--")).map((a) => a.slice(2).split("=")));
 const tries = process.argv.slice(2).filter((a) => !a.startsWith("--"));
@@ -10,23 +11,12 @@ const against = Number(flags.get("against") ?? level);
 const among = flags.get("with")?.split(",").map((team) => team.split("+").map(machineIndex));
 const listed = ([a, b]) => !among || among.some(([p, q]) => (q === undefined ? a === p || b === p : (a === p && b === q) || (a === q && b === p)));
 
-function witsOf(text) {
-  const wits = structuredClone(CPU.wits);
-  for (const part of text.split(",").filter(Boolean)) {
-    const [path, value] = part.split("=");
-    const [group, key] = path.split(".");
-    if (!(key in (wits[group] ?? {}))) throw new Error(`${path} がない`);
-    wits[group][key] = Number(value);
-  }
-  return wits;
-}
-
 if (!isMainThread) {
   const { playMatch } = await import("../src/ai/league.ts");
   parentPort.on("message", ({ text, jobs }) => {
     const mine = witsOf(text);
     parentPort.postMessage(jobs.map(({ pair, side, setup }) => {
-      const t = playMatch(setup, [0, 1, 2, 3].map((s) => (s >> 1 === side ? level : against)), undefined, side ? [undefined, mine] : [mine]);
+      const t = playMatch(setup, [0, 1, 2, 3].map((s) => (s >> 1 === side ? level : against)), undefined, side ? [undefined, undefined, mine, mine] : [mine, mine]);
       return { pair, won: t.winner === 2 ? 0.5 : t.winner === side ? 1 : 0, frames: t.frames };
     }));
   });

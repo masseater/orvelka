@@ -54,7 +54,7 @@ export const semaphore: MachineSpec = {
       from: ["sub.side"], press: "sub", when: "fire",
       to: {
         id: "semaphore.again", label: "挟み撃ちの合図", help: "突撃の合図の途中でもう一度押すと、反対側からもフィッドが斬り込む", weapon: "special", feed: "semaphore.sub", join: true,
-        use: { for: "poke", at: [30, 130], weight: 2 },
+        use: { for: "poke", at: [30, 130], weight: 2.9 },
         start: 7, total: 32, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 26, { dolly: 1.2 }),
         assist: [raider([-9, 1, 4])],
       },
@@ -63,19 +63,19 @@ export const semaphore: MachineSpec = {
   actions: {
     main: [{
       id: "semaphore.main", label: "旗先銃", help: "旗竿の先から撃つ", weapon: "shot", ammo: { max: 6, reload: 170, mode: "each" },
-      use: { for: "poke", at: [24, 166], weight: 5 },
+      use: { for: "poke", at: [24, 166], weight: 7.3 },
       start: 15, total: 34, move: "free", face: "arc", arc: 115 * DEG,
       spawns: [{ at: 15, from: [2.4, 12, 10], shot: shot({ look: "beam", dmg: 58, corr: 0.3, down: 1.8, speed: 6.8, home: 0.5 * DEG, radius: 1 }) }],
     }],
     sub: [{
       id: "semaphore.sub", label: "砲撃の合図", help: "相手の真上へ3発落とさせる", weapon: "shot", ammo: { max: 2, reload: 460, mode: "all" },
-      use: { for: "poke", at: [20, 166], weight: 2.6 },
+      use: { for: "poke", at: [20, 166], weight: 1.8 },
       start: 14, total: 44, move: "stop", slip: 0.96, face: "follow", camera: cam.wide(8, 40, { rise: -5 }),
       spawns: [shell(0, 0, 0, 46), shell(1, 5, 7, 46), shell(2, -5, -7, 46)],
       lever: {
         side: {
           id: "semaphore.sub.side", label: "突撃の合図", help: "フィッドが斬り込み、当てると打ち上げる", weapon: "special",
-          use: { for: "poke", at: [30, 130], weight: 2.2 },
+          use: { for: "poke", at: [30, 130], weight: 3.3 },
           start: 9, total: 34, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 28),
           assist: [raider([9, 1, 4])],
         },

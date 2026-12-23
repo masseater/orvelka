@@ -104,14 +104,24 @@ EXVS2 を触った人が、初めての機体でも何が出るかを読める�
 | `aid` | 相方のブーストと弾を戻す |
 | `power` | 強化や、形態の切り替え |
 
-どの場面をどれだけ重く見るかは `src/tuning/cpu.ts` にある。勝率が上がるかは、重みだけを変えた同じ機体どうしを戦わせて確かめる。
+どの場面をどれだけ重く見るかは `src/tuning/cpu.ts` にある。勝率が上がるかは、重みだけを変えた同じ機体どうしを戦わせて確かめる。技の `weight` も、技の名前で同じように試せる。
 
 ```sh
 node tools/spar.mjs "dodge.slip=0.3"
-node tools/spar.mjs --with=kedge,limpet "pick.punish=3"
+node tools/spar.mjs --with=kedge,limpet "pick.punish=3,limpet.cs=6"
 ```
 
 `--with` は、その機体のいる組だけに絞る。`--with=bollard+fender` と書けば、その2機の組だけになる。
+
+技や規則を大きく変えたあとは、どの重みが古くなったか分からない。全部の重みを試合ごとにばらばらに上げ下げし、勝ち負けに効いたものをまとめて探す。
+
+```sh
+node tools/sway.mjs --out=next.json
+node tools/spar.mjs next.json
+node tools/sway.mjs --from=next.json --out=after.json
+```
+
+`sway.mjs` は効いた重みだけを並べ、`--out` のファイルへ次に試す重みを書く。その重みが勝ったら、そこからもう一度測る。勝たなくなったところで `src/tuning/` へ写す。
 
 ## 弾倉
 

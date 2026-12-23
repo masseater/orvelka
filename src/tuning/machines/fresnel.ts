@@ -40,13 +40,13 @@ export const fresnel: MachineSpec = {
   actions: {
     main: [{
       id: "fresnel.main", label: "灯条ライフル", help: "置きレンズがあれば、同時に別の角度からも撃つ", weapon: "shot", ammo: { max: 7, reload: 150, mode: "each" },
-      use: { for: "poke", at: [24, 190], weight: 5 },
+      use: { for: "poke", at: [24, 190], weight: 8.8 },
       start: 16, total: 34, move: "free", face: "arc",
       spawns: [{ at: 16, from: [2.6, 13, 8], shot: shot({ look: "beam", dmg: 80, speed: 7.8, home: 0.52 * DEG, radius: 1.1 }) }],
     }],
     sub: [{
       id: "fresnel.sub", label: "置きレンズ", help: "左右に2枚置く。主射と溜め撃ちに合わせて撃つ", weapon: "special", ammo: { max: 1, reload: 480, mode: "all" },
-      use: { for: "setup", at: [40, 190], weight: 3.2 },
+      use: { for: "setup", at: [40, 190], weight: 2 },
       start: 12, total: 30, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 28, { dolly: 1.2 }),
       spawns: sides((s) => ({ at: 12, from: [s * 20, 15, 4], shot: lens() })),
       lever: {
@@ -79,7 +79,7 @@ export const fresnel: MachineSpec = {
         },
         back: {
           id: "fresnel.spmelee.back", label: "引き環", help: "後ろへ跳びながら輪を残す", weapon: "special", cost: 700,
-          use: { for: "flee", at: [0, 40], weight: 2.2 },
+          use: { for: "flee", at: [0, 40], weight: 0.97 },
           start: 13, total: 40, move: "stop", slip: 0.96, face: "follow", camera: cam.wide(3, 24, { dolly: 1.08 }),
           glide: { from: 3, to: 24, speed: 2.7, toward: "lever", lift: 0.5 },
           spawns: [{ at: 13, from: [0, 13, 5], shot: shot({ look: "wave", dmg: 32, corr: 0.15, down: 0.6, hit: "stun", speed: 2.6, home: 0, radius: 2.4, grow: 0.2, life: 15, pierce: true }) }],

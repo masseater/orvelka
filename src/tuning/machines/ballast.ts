@@ -72,24 +72,24 @@ export const ballast: MachineSpec = {
       spawns: [{ at: 9, from: GUN, shot: round(14, { home: 0.55 * DEG, speed: 6.8, life: 34 }) }],
     }, {
       id: "ballast.main.light", label: "空撃ち", help: "空船のとき。どの向きへも撃てるが軽く、反動で後ろへ流れる", weapon: "shot", feed: "ballast.main",
-      use: { for: "poke", at: [16, 130], weight: 5 },
+      use: { for: "poke", at: [16, 130], weight: 3.5 },
       start: 8, total: 24, move: "free", face: "keep", kick: 0.07, loop: { from: 8, to: 12, least: 3, swap: true },
       spawns: [{ at: 8, from: GUN, shot: round(11, { flinch: 0.25, down: 0.34, life: 24 }) }],
     }],
     sub: [{
       id: "ballast.sub", label: "閉じ撃ち", help: "足を止め、左右の外側から正面へ弾の壁を閉じていく。横へ逃げる相手を捕まえる", weapon: "shot", ammo: { max: 2, reload: 420, mode: "all" },
-      use: { for: "poke", at: [24, 130], weight: 2.6 },
+      use: { for: "poke", at: [24, 130], weight: 3.8 },
       start: 12, total: 48, move: "stop", slip: 0.94, face: "follow", camera: cam.wide(6, 40, { dolly: 1.12 }),
       spawns: spread(7, closing).flat(),
     }],
     spShot: {
       id: "ballast.spshot", label: "積み替え", help: "重りを前と後ろで動かす。前は落ちるのが速くなり、後ろは銃が強くなる。空船のあいだは重りを呼び戻す", weapon: "special",
-      use: { for: "power", at: [0, 400], weight: 0.5 },
+      use: { for: "power", at: [0, 400], weight: 0.34 },
       start: 7, total: 20, move: "stop", slip: 0.97, face: "keep", mode: { toggle: true }, camera: cam.pose(14, { ease: 6, back: 18, dolly: 0.84, orbit: -18, rise: -5, fov: 0 }),
       lever: {
         back: {
           id: "ballast.spshot.back", label: "投げ荷", help: "4つの重りをまとめて投げ捨てる。12秒だけ身軽になる。重りは地面に7秒残り、近づいた敵の足元で弾ける", weapon: "shot", ammo: { max: 1, reload: 720, mode: "all" },
-          use: { for: "poke", at: [20, 110], weight: 1.4 },
+          use: { for: "poke", at: [20, 110], weight: 2 },
           start: 13, total: 40, move: "stop", slip: 0.95, face: "follow", mode: { set: 2, frames: 720 }, camera: cam.burst(13),
           spawns: [-15, -5, 5, 15].map((a, i) => ({ at: 13 + (i % 2) * 3, from: [-a * 0.14, 9, 3], yaw: a * DEG, shot: weight(52, { kind: "lob", blast: undefined, life: 110, leave: cargo }) })),
         },
@@ -104,7 +104,7 @@ export const ballast: MachineSpec = {
       lever: {
         back: {
           id: "ballast.spmelee.back", label: "反動跳び", help: "二丁の反動でレバーの向きへ跳び退きながら撃つ", weapon: "shot", cost: 800,
-          use: { for: "flee", at: [0, 70], weight: 1.4 },
+          use: { for: "flee", at: [0, 70], weight: 5.3 },
           start: 5, total: 30, move: "stop", slip: 0.97, face: "follow", camera: cam.wide(2, 24, { dolly: 1.1 }),
           glide: { from: 2, to: 20, speed: 2.7, toward: "lever", lift: 1.25 },
           spawns: spread(3, (i) => sides((s): Spawn => ({ at: 5 + i * 4, from: [s * GUN[0], GUN[1], GUN[2]], shot: round(14, { flinch: 0.5 }) }))).flat(),
@@ -113,13 +113,13 @@ export const ballast: MachineSpec = {
     },
     chargeShot: {
       id: "ballast.cs", label: "鉛玉", help: "重りを1つ振りかぶって投げつける。連射で止めた相手へつながる", weapon: "shot",
-      use: { for: "punish", at: [14, 140], weight: 2.2 },
+      use: { for: "punish", at: [14, 140], weight: 3.4 },
       start: 12, total: 44, move: "stop", slip: 0.93, face: "follow", camera: cam.burst(12),
       spawns: [{ at: 12, from: [3, 14, 6], shot: weight(90, { corr: 0.35, down: 3, speed: 5.8, home: 0.34 * DEG, radius: 2.2, blast: 8 }) }],
     },
     super: {
       id: "ballast.super", label: "総投錨", help: "覚醒中の一度きり。4つの重りが巨大な錘になって頭上から落ちる", weapon: "shot",
-      use: { for: "punish", at: [16, 152], weight: 1 },
+      use: { for: "punish", at: [16, 152], weight: 1.5 },
       start: 26, total: 92, move: "stop", face: "follow", armor: { from: 1, to: 40 }, noDash: true, camera: cam.reveal(20, 84, { dolly: 1.24, rise: -6 }),
       spawns: spread(4, (i) => ({ at: 26 + i * 9, over: 112, from: [[0, 7, -7, 0][i]!, 0, [0, 4, 4, 0][i]!], shot: weight(i < 3 ? 78 : 120, { corr: 0.12, down: i < 3 ? 0.9 : 5, hit: i < 3 ? "stagger" : "hard", speed: 5.4, home: 0, radius: 4, blast: 13, life: 60 }) })),
     },

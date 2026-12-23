@@ -70,13 +70,13 @@ export const kedge: MachineSpec = {
     }],
     spShot: {
       id: "kedge.spshot", label: "曳索", help: "攻撃を受けている相方を引き抜く。無事なら相方へ飛ぶ", weapon: "special", ammo: { max: 1, reload: 1020, mode: "all" }, cost: 600,
-      use: { for: "aid", at: [0, 400], weight: 1 },
+      use: { for: "aid", at: [0, 400], weight: 0.67 },
       start: 10, total: 46, move: "stop", face: "keep", tow: true, camera: cam.wide(4, 38, { dolly: 1.25 }),
       glide: { from: 10, to: 40, speed: 3.6, toward: "ally", lift: 0.12 },
     },
     spMelee: {
       id: "kedge.spmelee", label: "換装", help: "曳航(連射と機雷)と投錨(長砲と散弾)を切り替える", weapon: "special",
-      use: { for: "power", at: [0, 400], weight: 0.5 },
+      use: { for: "power", at: [0, 400], weight: 0.31 },
       start: 6, total: 20, move: "stop", slip: 0.97, face: "keep", mode: { toggle: true }, camera: cam.pose(14, { ease: 6, back: 18, dolly: 0.84, orbit: 16, rise: -5, fov: 0 }),
       lever: {
         side: {
@@ -89,7 +89,7 @@ export const kedge: MachineSpec = {
     },
     chargeShot: {
       id: "kedge.cs", label: "艀呼び", help: "2艘が付いてきて、主射のたびに一緒に撃つ", weapon: "special", ammo: { max: 1, reload: 480, mode: "all" },
-      use: { for: "setup", at: [60, 220], weight: 1.8 },
+      use: { for: "setup", at: [60, 220], weight: 1.9 },
       start: 8, total: 30, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 28),
       assist: sides((s) => ({
         unit: "barge", style: "follow", act: "kedge.cs", from: [s * 11, 15, -2], hp: 1, stay: 480, shots: 4, with: ["kedge.main.a", "kedge.main.b"], speed: 3.4,

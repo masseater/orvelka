@@ -24,7 +24,7 @@ export const outrigger: MachineSpec = {
     partner: "近づく敵を引き受け、撃ち続ける時間を作ること",
     unique: "両腕の浮きを30m離れた所まで送り出し、そこから撃つ",
     assist: "呼ばない。離した浮きが横から撃つ",
-    style: { melee: 0.12, high: 0.3, hop: 0.36, fly: 0.46 },
+    style: { melee: 0.12, high: 0.3, hop: 0.36, fly: 0.74 },
   },
   hp: 610, dashes: 6, lock: 180, walk: 0.42, rise: 1, dash: 3.1, cruise: 1.86, turn: 4.4 * DEG, crawler: false,
   inertia: { hold: 0.988, push: 0.01, brake: 0.96, bend: 0.6 * DEG, low: 0.66 },
@@ -40,13 +40,13 @@ export const outrigger: MachineSpec = {
       },
       sub: {
         id: "outrigger.fly.sub", label: "艇首魚雷", help: "変形中。舳先の左右から短い魚雷を放つ", weapon: "shot", feed: "outrigger.sub",
-        use: { for: "poke", at: [40, 170], weight: 2.4 },
+        use: { for: "poke", at: [40, 170], weight: 3.6 },
         start: 10, total: 30, move: "free", face: "keep",
         spawns: salvo([8, 5, 8], 10),
       },
       spShot: {
         id: "outrigger.fly.spshot", label: "投下機雷", help: "変形中。真下へ機雷を落としていく。長く残り、着地をふさぐ", weapon: "shot", ammo: { max: 2, reload: 480, mode: "all" },
-        use: { for: "setup", at: [0, 90], weight: 2 },
+        use: { for: "setup", at: [0, 90], weight: 3.3 },
         start: 8, total: 34, move: "free", face: "keep",
         spawns: spread(3, (i): Spawn => ({ at: 8 + i * 9, from: [0, 3, -4], pitch: -70 * DEG, shot: shot({ look: "mine", kind: "mine", dmg: 58, corr: 0.25, down: 1.8, hit: "knock", speed: 1.4, home: 0, radius: 9, blast: 12, life: 260 }) })),
       },
@@ -79,13 +79,13 @@ export const outrigger: MachineSpec = {
     }],
     sub: [{
       id: "outrigger.sub", label: "短魚雷", help: "左右から3本ずつ。遅いが、大きく曲がって追い続ける", weapon: "shot", ammo: { max: 2, reload: 400, mode: "each" },
-      use: { for: "poke", at: [40, 180], weight: 2.8 },
+      use: { for: "poke", at: [40, 180], weight: 1.9 },
       start: 13, total: 40, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(6, 36),
       spawns: salvo([5, 13, 2], 13),
     }],
     spShot: {
       id: "outrigger.spshot", label: "浮き送り", help: "両腕の浮きを左右へ送り出す。もう一度押すと呼び戻す", weapon: "special",
-      use: { for: "power", at: [60, 400], weight: 1 },
+      use: { for: "power", at: [60, 400], weight: 0.67 },
       start: 8, total: 24, move: "stop", slip: 0.97, face: "keep", mode: { toggle: true }, camera: cam.wide(2, 22, { dolly: 1.2 }),
       lever: {
         fore: {
@@ -98,7 +98,7 @@ export const outrigger: MachineSpec = {
     },
     spMelee: {
       id: "outrigger.spmelee", label: "横揺れ", help: "浮きの重さで、レバーの向きへ体を振る", weapon: "special", ammo: { max: 2, reload: 420, mode: "each" }, cost: 650,
-      use: { for: "flee", at: [0, 80], weight: 1.8 },
+      use: { for: "flee", at: [0, 80], weight: 1 },
       start: 5, total: 28, move: "stop", slip: 0.97, face: "follow", camera: cam.wide(2, 24, { dolly: 1.1 }),
       glide: { from: 2, to: 22, speed: 3.1, toward: "lever", lift: 0.25 },
       lever: {

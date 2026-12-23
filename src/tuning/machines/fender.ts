@@ -50,7 +50,7 @@ export const fender: MachineSpec = {
     }],
     sub: [{
       id: "fender.sub", label: "挟み浮輪", help: "左右から弧を描いて挟む", weapon: "shot", ammo: { max: 1, reload: 340, mode: "all" },
-      use: { for: "poke", at: [24, 120], weight: 2.6 },
+      use: { for: "poke", at: [24, 120], weight: 8.8 },
       start: 13, total: 42, move: "stop", slip: 0.96, face: "follow", camera: cam.wide(6, 32),
       spawns: sides((s) => ({ at: 13, from: [s * 4, 10, 3], yaw: -s * 48 * DEG, shot: shot({ look: "buoy", kind: "fin", dmg: 52, corr: 0.2, down: 1.3, speed: 4.1, home: 2.6 * DEG, radius: 2.4, life: 100 }) })),
     }],
@@ -62,7 +62,7 @@ export const fender: MachineSpec = {
     },
     spMelee: {
       id: "fender.spmelee", label: "受け身構え", help: "弾を受けると、その勢いでレバーの方向へ弾んで踏みつける。格闘を受けると殴り返す", weapon: "special", cost: 500, ammo: { max: 2, reload: 300, mode: "each" },
-      use: { for: "ward", at: [0, 150], weight: 1.4 },
+      use: { for: "ward", at: [0, 150], weight: 2.5 },
       start: 3, total: 44, move: "stop", slip: 0.92, face: "snap", counter: { from: 3, to: 34 }, barrier: { from: 3, to: 34 }, camera: [{ from: 1, to: 34, ease: 10, back: 20, dolly: 0.86, orbit: 14, rise: -5 }],
       lever: {
         back: {
@@ -75,7 +75,7 @@ export const fender: MachineSpec = {
     },
     chargeShot: {
       id: "fender.cs", label: "防舷突進", help: "射撃を受けても止まらずにぶつかる", weapon: "melee",
-      use: { for: "punish", at: [20, 90], weight: 1.6 },
+      use: { for: "punish", at: [20, 90], weight: 4 },
       start: 12, total: 58, move: "stop", slip: 0.92, face: "snap", armor: { from: 4, to: 40 }, camera: [cam.charge(6, 40), ...cam.finish(50, { orbit: 48 })],
       glide: { from: 8, to: 40, speed: 3.3, toward: "enemy", lift: 0, bend: 2.2 * DEG },
       blow: stage({ dmg: 100, corr: 0.3, down: 3, start: 12, active: 28, hit: "knock", launch: [2.8, 0.6], reach: 13, arc: 60 * DEG }),

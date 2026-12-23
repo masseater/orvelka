@@ -36,7 +36,7 @@ export const limpet: MachineSpec = {
       from: ["spMelee"], press: "main", when: "fire",
       to: {
         id: "limpet.mouth", label: "殻口砲", help: "殻を閉じたまま、口から速い弾を撃つ。押し続けると3発まで撃てる", weapon: "shot", feed: "limpet.main",
-        use: { for: "poke", at: [24, 156], weight: 3 },
+        use: { for: "poke", at: [24, 156], weight: 6 },
         start: 12, total: 58, move: "stop", slip: 0.9, face: "follow", barrier: { from: 0, to: 46, around: true }, loop: { from: 8, to: 40, max: 3 }, camera: cam.snipe(12, { dolly: 0.86, orbit: 0, fov: -5 }),
         spawns: [{ at: 12, from: [0, 5.5, 5], shot: shot({ look: "shell", dmg: 88, corr: 0.3, down: 2, speed: 8.4, home: 0.25 * DEG, radius: 1.4, life: 60 }) }],
       },
@@ -46,19 +46,19 @@ export const limpet: MachineSpec = {
   actions: {
     main: [{
       id: "limpet.main", label: "双管銃", help: "左右の腕から1発ずつ", weapon: "shot", ammo: { max: 7, reload: 175, mode: "each" },
-      use: { for: "poke", at: [20, 156], weight: 5 },
+      use: { for: "poke", at: [20, 156], weight: 3 },
       start: 14, total: 34, move: "free", face: "arc",
       spawns: sides((s) => ({ at: s < 0 ? 14 : 18, from: [s * 3.4, 8, 5], shot: shot({ look: "shell", dmg: 42, corr: 0.16, down: 0.95, speed: 5.7, home: 0.42 * DEG, radius: 1.1, life: 84 }) })),
     }],
     sub: [{
       id: "limpet.sub", label: "這い貝", help: "近い敵へ這い寄って爆ぜる3つ", weapon: "shot", ammo: { max: 1, reload: 480, mode: "all" },
-      use: { for: "poke", at: [10, 110], weight: 2.6 },
+      use: { for: "poke", at: [10, 110], weight: 1.7 },
       start: 12, total: 36, move: "stop", slip: 0.96, face: "follow", camera: cam.wide(4, 28, { rise: 5, dolly: 1.08 }),
       spawns: [-1, 0, 1].map((i) => ({ at: 12 + (i + 1) * 3, from: [i * 4, 9, 4], yaw: -i * 38 * DEG, pitch: 12 * DEG, shot: crawler(52) })),
       lever: {
         back: {
           id: "limpet.sub.back", label: "据え貝", help: "足元に2つ埋める。動かないが長く残り、広く爆ぜる", weapon: "shot",
-          use: { for: "setup", at: [0, 150], weight: 1.4 },
+          use: { for: "setup", at: [0, 150], weight: 2.4 },
           start: 12, total: 32, move: "stop", slip: 0.96, face: "keep", camera: cam.wide(4, 26, { rise: 4, dolly: 1.06 }),
           spawns: sides((s) => ({ at: 12, from: [s * 9, 3, 2], yaw: -s * 60 * DEG, shot: shot({ look: "barnacle", kind: "mine", dmg: 74, corr: 0.25, down: 2, hit: "stun", speed: 0.9, home: 0, radius: 9, blast: 12, life: 900 }) })),
         },
@@ -72,7 +72,7 @@ export const limpet: MachineSpec = {
     },
     spMelee: {
       id: "limpet.spmelee", label: "殻ごもり", help: "殻をかぶって全方向の射撃を弾く。主射を続けると、閉じたまま撃てる", weapon: "special", ammo: { max: 1, reload: 600, mode: "all" }, cost: 600,
-      use: { for: "ward", at: [30, 400], weight: 1 },
+      use: { for: "ward", at: [30, 400], weight: 1.8 },
       start: 6, total: 80, move: "stop", slip: 0.93, face: "keep", barrier: { from: 6, to: 70, around: true }, camera: [{ from: 2, to: 70, ease: 14, back: 24, dolly: 0.92, rise: -3 }],
       lever: {
         side: {
@@ -85,7 +85,7 @@ export const limpet: MachineSpec = {
     },
     chargeShot: {
       id: "limpet.cs", label: "貝砲台", help: "その場に据えて撃たせる", weapon: "shot", ammo: { max: 1, reload: 660, mode: "all" },
-      use: { for: "setup", at: [30, 156], weight: 1.8 },
+      use: { for: "setup", at: [30, 156], weight: 4.1 },
       start: 12, total: 36, move: "stop", slip: 0.95, face: "keep", cuts: { spMelee: "never" }, camera: cam.wide(4, 28, { dolly: 1.06 }),
       spawns: [{ at: 12, from: [0, 3, 7], shot: shot({ look: "barnacle", kind: "drone", dmg: 0, speed: 0, home: 0, radius: 2.4, life: 420, every: 62, delay: 40, shots: 6, hp: 1, child: shot({ look: "shell", dmg: 43, corr: 0.2, down: 1.3, speed: 5.4, home: 0.4 * DEG }) }) }],
     },

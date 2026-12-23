@@ -57,13 +57,13 @@ export const cutwater: MachineSpec = {
     }],
     sub: [{
       id: "cutwater.sub", label: "引き錨", help: "当たると目の前へ引き寄せる。格闘の途中からも出せる", weapon: "special", ammo: { max: 1, reload: 260, mode: "all" },
-      use: { for: "poke", at: [20, 80], weight: 2.4 },
+      use: { for: "poke", at: [20, 80], weight: 4.4 },
       start: 13, total: 46, move: "stop", slip: 0.95, face: "follow", camera: cam.snipe(13, { dolly: 0.88, orbit: 6, fov: -4 }),
       spawns: [{ at: 13, from: [-3, 12, 6], shot: shot({ look: "hook", dmg: 29, corr: 0.1, down: 0.4, hit: "pull", speed: 5.6, home: 1.1 * DEG, radius: 2.6, life: 22 }) }],
     }],
     spShot: {
       id: "cutwater.spshot", label: "竜骨投げ", help: "大剣を投げる。行きと戻りの両方に当たる", weapon: "shot", ammo: { max: 1, reload: 540, mode: "all" },
-      use: { for: "poke", at: [40, 130], weight: 2 },
+      use: { for: "poke", at: [40, 130], weight: 1.1 },
       start: 17, total: 48, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(14, 44),
       spawns: [{ at: 17, from: [3, 13, 5], shot: shot({ look: "blade", kind: "boomerang", dmg: 54, corr: 0.2, down: 1.4, speed: 3.7, home: 0.9 * DEG, radius: 3.4, life: 88, pierce: true }) }],
       lever: {
@@ -80,13 +80,13 @@ export const cutwater: MachineSpec = {
     },
     spMelee: {
       id: "cutwater.spmelee", label: "波切り", help: "正面の射撃を割りながら突進する。割った弾は左右へ走る波になる", weapon: "special", ammo: { max: 2, reload: 420, mode: "each" }, cost: 1000,
-      use: { for: "enter", at: [34, 105], weight: 2.8 },
+      use: { for: "enter", at: [34, 105], weight: 1.9 },
       start: 8, total: 44, move: "stop", face: "snap", camera: [cam.charge(4, 34)],
       glide: { from: 4, to: 34, speed: 3.5, toward: "enemy", lift: 0, bend: 2.4 * DEG }, barrier: { from: 6, to: 34, split: wake },
       lever: {
         side: {
           id: "cutwater.spmelee.side", label: "斜め波", help: "敵へ舳先を向けたまま横へ流れ、来た弾を割る", weapon: "special", cost: 800,
-          use: { for: "ward", at: [20, 90], weight: 1.8 },
+          use: { for: "ward", at: [20, 90], weight: 4.7 },
           start: 6, total: 34, move: "stop", face: "follow", camera: [cam.charge(3, 24, { dolly: 0.94, rise: -3 })],
           glide: { from: 3, to: 24, speed: 3.4, toward: "lever", lift: 0 }, barrier: { from: 4, to: 24, split: wake },
         },
@@ -94,13 +94,13 @@ export const cutwater: MachineSpec = {
     },
     chargeShot: {
       id: "cutwater.cs", label: "両掌砲", help: "散る5発。近いほど重い", weapon: "shot",
-      use: { for: "ward", at: [12, 60], weight: 1.4 },
+      use: { for: "ward", at: [12, 60], weight: 0.65 },
       start: 13, total: 46, move: "stop", slip: 0.94, face: "snap", camera: cam.burst(13),
       spawns: [-9, -4.5, 0, 4.5, 9].map((a) => ({ at: 13, from: [a * 0.15, 12, 6], yaw: a * DEG, shot: shot({ look: "shell", dmg: 32, corr: 0.12, down: 1.2, speed: 5.6, home: 0.12 * DEG, radius: 1, life: 26, hit: "knock" }) })),
     },
     chargeMelee: {
       id: "cutwater.cm", label: "大断ち", help: "攻撃を受けても止まらない重い一撃", weapon: "melee",
-      use: { for: "punish", at: [20, 62], weight: 0.8 },
+      use: { for: "punish", at: [20, 62], weight: 0.94 },
       start: 30, total: 66, move: "stop", slip: 0.9, face: "snap", armor: { from: 2, to: 34 }, camera: [cam.charge(2, 30, { ease: 18, orbit: 26, dolly: 0.78, rise: -10, fov: 0 }), ...cam.finish(56, { orbit: 66, dolly: 0.8, rise: -10, roll: 5 })],
       glide: { from: 8, to: 32, speed: 2.7, toward: "enemy", lift: 0, bend: 2 * DEG },
       blow: stage({ dmg: 145, corr: 0.4, down: 5, start: 30, active: 6, hit: "hard", launch: [2.6, 0.7], reach: 17.5, arc: 95 * DEG }),

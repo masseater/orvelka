@@ -50,7 +50,7 @@ export const fid: MachineSpec = {
   actions: {
     main: [{
       id: "fid.main", label: "投げ針", help: "細く速い針。横や後ろの敵にも足を止めずに撃てる", weapon: "shot", ammo: { max: 5, reload: 160, mode: "each" },
-      use: { for: "poke", at: [16, 125], weight: 4 },
+      use: { for: "poke", at: [16, 125], weight: 3.6 },
       start: 13, total: 32, move: "free", face: "arc", arc: 125 * DEG,
       spawns: [{ at: 13, from: [-3, 13, 6], shot: shot({ look: "needle", dmg: 64, corr: 0.25, down: 1.6, speed: 7, home: 0.4 * DEG, radius: 0.8, life: 70 }) }],
     }],
@@ -62,13 +62,13 @@ export const fid: MachineSpec = {
     }],
     spShot: {
       id: "fid.spshot", label: "散らし針", help: "5本が開いてから相手へ集まる", weapon: "shot", ammo: { max: 1, reload: 560, mode: "all" },
-      use: { for: "poke", at: [24, 120], weight: 2.2 },
+      use: { for: "poke", at: [24, 120], weight: 8.8 },
       start: 14, total: 42, move: "stop", slip: 0.96, face: "follow", camera: cam.wide(6, 32),
       spawns: spread(5, (n) => n - 2).map((i) => ({ at: 14, from: [i * 1.4, 15, 2], yaw: i * 26 * DEG, pitch: (26 - Math.abs(i) * 6) * DEG, shot: shot({ look: "needle", kind: "fin", dmg: 33, corr: 0.1, down: 0.8, speed: 4.6, home: 3.2 * DEG, radius: 1.2, life: 80 }) })),
     },
     spMelee: {
       id: "fid.spmelee", label: "抜け綱", help: "レバーの方向へ鋭く滑る。格闘の途中からも出せる", weapon: "special", ammo: { max: 2, reload: 330, mode: "each" }, cost: 760,
-      use: { for: "enter", at: [26, 110], weight: 2.4 },
+      use: { for: "enter", at: [26, 110], weight: 1.6 },
       start: 4, total: 22, move: "stop", slip: 0.9, face: "follow", camera: [cam.charge(2, 15, { ease: 6, back: 18, dolly: 0.94, rise: -2, fov: 6 })],
       glide: { from: 2, to: 15, speed: 4.1, toward: "lever", lift: 0 },
       lever: {
@@ -82,7 +82,7 @@ export const fid: MachineSpec = {
     },
     chargeShot: {
       id: "fid.cs", label: "通し針", help: "壁際まで貫く一本", weapon: "shot",
-      use: { for: "punish", at: [40, 125], weight: 1.4 },
+      use: { for: "punish", at: [40, 125], weight: 3.8 },
       start: 13, total: 46, move: "stop", slip: 0.94, face: "follow", camera: cam.snipe(13),
       spawns: [{ at: 13, from: [2.6, 13, 9], shot: shot({ look: "spear", dmg: 104, corr: 0.35, down: 3, hit: "knock", speed: 8.4, home: 0.2 * DEG, radius: 1.3, life: 60, pierce: true }) }],
     },

@@ -196,6 +196,10 @@ export class Cpu {
     return btn === BTN.shot ? me.input.shotHold >= need.shot : me.input.meleeHold >= need.melee;
   }
 
+  private taste(q: Play): number {
+    return this.wits.use?.[q.id] ?? q.weight;
+  }
+
   private stocked(me: Fighter, q: Play): boolean {
     return actionsOf(spec(me))[q.slot]?.ammo === undefined || me.ammo[q.slot]! >= 1;
   }
@@ -420,7 +424,8 @@ export class Cpu {
     const W = this.wits.pick;
     const m = this.m;
     const a = q.def;
-    if (q.weight <= 0 || a.evade || s.bow > q.nose + W.nose || !this.stocked(me, q)) return 0;
+    const weight = this.taste(q);
+    if (weight <= 0 || a.evade || s.bow > q.nose + W.nose || !this.stocked(me, q)) return 0;
     if (q.charged ? !this.full(me, q.btn) : q.weapon === "main" && this.full(me, BTN.shot)) return 0;
     if (me.act && !linked && !routeOpen(me, q.key)) return 0;
     if (a.cost && me.boost < a.cost * 1.3) return 0;
@@ -430,27 +435,28 @@ export class Cpu {
     if (q.stays && w.shots.some((o) => o.owner === me.slot && o.source === q.id)) return 0;
     if (a.assist && !a.join && w.assists.some((o) => o.owner === me.slot && o.state !== "go")) return 0;
     if (stop && !q.drops.length && !me.grounded && me.boost < this.reserve(me) * W.spare && this.roll(`e${w.frame >> 5}`, L.thrift)) return 0;
-    if (q.aim === "cover") return s.mateHot ? q.weight * W.cover : 0;
-    if (q.aim === "aid") {
-      if (!s.mate || !alive(s.mate) || s.hot) return 0;
-      if (a.tow) return s.mate.st >= ST.stagger && s.mate.st <= ST.knock && !s.mate.yellow ? q.weight * 9 * L.focus : 0;
-      return s.mate.boost < SYSTEM.boostMax * 0.45 && !s.mate.grounded ? q.weight * 6 * L.focus : 0;
+    if (q.aim === "cover" || q.aim === "aid") {
+      if (!s.mate || !alive(s.mate) || len2(s.mate.x - me.x, s.mate.z - me.z) > q.escort) return 0;
+      if (q.aim === "cover") return s.mateHot ? weight * W.cover : 0;
+      if (s.hot) return 0;
+      if (a.tow) return s.mate.st >= ST.stagger && s.mate.st <= ST.knock && !s.mate.yellow ? weight * 9 * L.focus : 0;
+      return s.mate.boost < SYSTEM.boostMax * 0.45 && !s.mate.grounded ? weight * 6 * L.focus : 0;
     }
     const shield = a.barrier !== undefined || q.stays || (linked && !me.mk);
     const falling = q.drops.length > 0 && !me.grounded;
     const bare = stop && s.seen && !shield ? Math.max(0.05, 1 - (open ? W.bareOpen : falling ? W.bareFall : W.bare) * L.thrift * Math.max(0.6, q.spent / 30)) : 1;
     if (q.aim === "power") {
       if (s.hot || s.d < 40 || (s.seen && this.roll(`e${w.frame >> 5}`, L.thrift))) return 0;
-      if (a.mode?.toggle) return this.suits(me, s.d) === me.mode ? 0 : q.weight * 6;
+      if (a.mode?.toggle) return this.suits(me, s.d) === me.mode ? 0 : weight * 6;
       if (a.mode?.release && me.mode < a.mode.release - 1) return 0;
       if (a.mode && formAfter(a, me.mode) === me.mode) return 0;
-      return s.d < s.far * 2 ? q.weight * W.power : 0;
+      return s.d < s.far * 2 ? weight * W.power : 0;
     }
     if (q.aim === "flee") {
-      if (a.mode?.toggle && this.suits(me, s.d) !== me.mode) return q.weight * 4;
-      return inside && (s.closing || s.hot) && s.d < Math.max(30, s.near) && !a.mode?.toggle ? q.weight * W.flee : 0;
+      if (a.mode?.toggle && this.suits(me, s.d) !== me.mode) return weight * 4;
+      return inside && (s.closing || s.hot) && s.d < Math.max(30, s.near) && !a.mode?.toggle ? weight * W.flee : 0;
     }
-    if (q.aim === "setup") return !s.hot && (inside || q.stays) && (down || !open) && (s.red || q.stays) ? q.weight * (down ? W.setupDown : W.setup) * (s.seen ? 1 - 0.6 * L.thrift : 1) : 0;
+    if (q.aim === "setup") return !s.hot && (inside || q.stays) && (down || !open) && (s.red || q.stays) ? weight * (down ? W.setupDown : W.setup) * (s.seen ? 1 - 0.6 * L.thrift : 1) : 0;
     if (down || !inside || !s.red || (s.blind && !q.over)) return 0;
     if (stop && s.hot && !shield && this.roll(`d${w.frame >> 5}`, L.thrift)) return 0;
     const wall = (a.blow || a.assist?.[0]?.blow ? s.foe.trap : s.foe.wall && !q.over) ? W.wall : 1;
@@ -459,14 +465,14 @@ export class Cpu {
     const fits = open !== null && t >= open.from && t <= open.to - 2;
     const force = Math.min(1.8, Math.max(0.6, q.power / 75));
     if (q.aim === "ward") {
-      if (shield) return s.shelled ? q.weight * W.shell : 0;
-      return wall * (fits ? q.weight * W.wardOpen * force : s.closing || s.foe.rush || s.d < s.near * 0.8 ? q.weight * W.ward : 0);
+      if (shield) return s.shelled ? weight * W.shell : 0;
+      return wall * (fits ? weight * W.wardOpen * force : s.closing || s.foe.rush || s.d < s.near * 0.8 ? weight * W.ward : 0);
     }
-    if (open) return fits ? q.weight * (q.aim === "punish" ? W.punish : W.open) * force * turn * bare * wall : 0;
-    if (q.aim === "enter") return a.dive ? q.weight * wall * (W.dive + spec(me).character.style.melee) : s.d > s.far * 0.75 || a.assist ? q.weight * wall : 0;
-    if (q.aim === "punish") return q.charged && m.brim > 70 + 60 * L.thrift ? q.weight * bare : 0;
+    if (open) return fits ? weight * (q.aim === "punish" ? W.punish : W.open) * force * turn * bare * wall : 0;
+    if (q.aim === "enter") return a.dive ? weight * wall * (W.dive + spec(me).character.style.melee) : s.d > s.far * 0.75 || a.assist ? weight * wall : 0;
+    if (q.aim === "punish") return q.charged && m.brim > 70 + 60 * L.thrift ? weight * bare : 0;
     const spare = q.weapon === "main" && a.ammo && a.ammo.max >= 4 && me.ammo[q.slot]! <= 1 ? W.last : 1;
-    return q.weight * spare * turn * bare * wall * (s.foe.st === ST.dash || s.foe.st === ST.morph ? 1 - W.dashing * L.focus : 1);
+    return weight * spare * turn * bare * wall * (s.foe.st === ST.dash || s.foe.st === ST.morph ? 1 - W.dashing * L.focus : 1);
   }
 
   private suits(me: Fighter, d: number): number {
@@ -482,7 +488,7 @@ export class Cpu {
     if (s.hot || s.foe.out || s.foe.st === ST.down || !s.red || s.blind || Math.abs(s.foe.y - me.y) > 24 || this.full(me, BTN.melee) || (me.act && !routeOpen(me, "melee"))) return out;
     const W = this.wits.chop;
     const order = s.mate?.order ?? 0;
-    const bold = spec(me).character.style.melee * (order === 1 ? 1.5 : order === 2 ? 0.3 : 1) * (me.burstLeft > 0 && me.burstType === 0 ? 1.8 : 1) * (0.4 + L.aggression * 0.6);
+    const bold = spec(me).character.style.melee * (order === 1 ? 1.5 : order === 2 ? 0.3 : 1) * (me.burstLeft > 0 && me.burstType === 0 ? 1.8 : 1) * (0.7 + L.aggression * 0.3);
     const dashing = me.st === ST.dash || me.st === ST.dashEnd;
     const flying = me.st === ST.morph;
     if (flying && s.bow > this.wits.wing.nose) return out;
@@ -524,7 +530,7 @@ export class Cpu {
     if (q.charged) {
       m.held &= ~q.btn;
       m.brim = 0;
-      m.keen = Math.round((this.wits.pick.keen + this.r() * this.wits.pick.keenMore) / Math.max(0.5, q.weight) / (0.4 + 0.6 * this.skill.thrift));
+      m.keen = Math.round((this.wits.pick.keen + this.r() * this.wits.pick.keenMore) / Math.max(0.5, this.taste(q)) / (0.4 + 0.6 * this.skill.thrift));
       return this.pad();
     }
     const [x, y] = this.leverFor(q);
@@ -580,7 +586,7 @@ export class Cpu {
       const list = q.links.flatMap((id): Pick<string> => {
         const p = PLAYS.get(id);
         if (!p) return id === "melee" && open ? [[id, spec(me).character.style.melee * 3]] : [];
-        return !p.charged && this.stocked(me, p) && (p.aim === "poke" || p.aim === "punish" || (p.aim === "enter" && open)) ? [[id, p.weight]] : [];
+        return !p.charged && this.stocked(me, p) && (p.aim === "poke" || p.aim === "punish" || (p.aim === "enter" && open)) ? [[id, this.taste(p)]] : [];
       });
       m.next = this.draw(list) ?? "";
     }
@@ -902,8 +908,8 @@ export class Cpu {
     }
     if (!m.trick) {
       const bag: Pick<string> = [["drop", W.drop + W.dropMore * (1 - L.thrift)]];
-      if (!crawling && !s.foe.out && s.red && !this.full(me, BTN.shot)) {
-        for (const q of BOOK[me.machine]![me.mode]!) {
+      if (!crawling && !s.foe.out && s.red) {
+        for (const q of this.full(me, BTN.shot) ? [] : BOOK[me.machine]![me.mode]!) {
           if (q.def.move !== "stop" || !q.drops.length || q.charged || q.aim === "cover" || q.aim === "aid" || !this.stocked(me, q) || s.d < q.near * 0.6 || s.d > q.far * 1.15) continue;
           if ((q.def.face === "keep" && s.bow > SYSTEM.lock.sideArc) || q.def.mode?.toggle || (q.def.assist && w.assists.some((o) => o.owner === me.slot && o.state !== "go")) || (q.def.cost ?? 0) * 1.1 > me.boost || !q.drops.some((id) => this.stocked(me, PLAYS.get(id)!))) continue;
           bag.push([q.id, W.shot * L.thrift]);

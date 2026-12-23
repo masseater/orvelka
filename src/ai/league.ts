@@ -23,9 +23,9 @@ export interface Tally {
   hash: number;
 }
 
-export function playMatch(setup: MatchSetup, level: number | number[], watch?: (w: World) => void, wits: readonly [Wits?, Wits?] = []): Tally {
+export function playMatch(setup: MatchSetup, level: number | number[], watch?: (w: World) => void, wits: readonly (Wits | undefined)[] = []): Tally {
   const w = createWorld(setup);
-  const minds = w.fighters.map((f) => new Cpu(f.slot, Array.isArray(level) ? level[f.slot]! : level, setup.seed, wits[f.team as 0 | 1]));
+  const minds = w.fighters.map((f) => new Cpu(f.slot, Array.isArray(level) ? level[f.slot]! : level, setup.seed, wits[f.slot]));
   const t: Tally = { winner: 2, frames: 0, gauge: [0, 0], dealt: [0, 0, 0, 0], byAction: {}, deeds: {}, opens: {}, caught: 0, hash: 0 };
   const row = (id: string) => (t.byAction[id] ??= { uses: 0, hits: 0, damage: 0 });
   while (!w.over && w.frame < 60 * 60 * 6) {

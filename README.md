@@ -59,6 +59,7 @@ pnpm build
 | 手触りの差の表 | `node tools/feel.mjs` |
 | CPU 同士の総当たり | `node tools/balance.mjs --write`(結果を [docs/results.md](docs/results.md) に書く) |
 | CPU の判断の重みを変えたときの勝率 | `node tools/spar.mjs "dodge.slip=0.3"`([書き方](docs/definitions.md#cpu-が技を選ぶ手がかり)) |
+| 勝ち負けに効いている CPU の重み | `node tools/sway.mjs`(使い方は同上) |
 | 起動から再戦までの自動操作 | `node tools/e2e.mjs out solo`(ほかに tag、pair、course、training、options、bench) |
 | 入力から画面が変わるまで | `node tools/latency.mjs` |
 | 1440p の速さ | 画面の「ケイソク」 |

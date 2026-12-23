@@ -45,7 +45,7 @@ export const bollard: MachineSpec = {
   actions: {
     main: [{
       id: "bollard.main", label: "連装砲", help: "重い実弾を2発。片方だけでもよろける。砲が横を向かないので射角は狭い", weapon: "shot", ammo: { max: 6, reload: 225, mode: "each" },
-      use: { for: "poke", at: [24, 205], weight: 5 },
+      use: { for: "poke", at: [24, 205], weight: 8.8 },
       start: 17, total: 38, move: "free", face: "arc", arc: 80 * DEG,
       spawns: [
         { at: 17, from: [-5, 15, 6], shot: shot({ look: "bolt", dmg: 51, corr: 0.18, down: 1.1, radius: 1.1, speed: 5.5, home: 0.34 * DEG }) },
@@ -54,7 +54,7 @@ export const bollard: MachineSpec = {
     }],
     sub: [{
       id: "bollard.sub", label: "回遊ミサイル", help: "遅いが曲がり続ける6発", weapon: "shot", ammo: { max: 1, reload: 390, mode: "all" },
-      use: { for: "poke", at: [60, 205], weight: 2.6 },
+      use: { for: "poke", at: [60, 205], weight: 6.4 },
       start: 14, total: 50, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(8, 38, { rise: -4 }),
       spawns: spread(6, (i) => ({ at: 14 + i * 3, from: [i % 2 ? 5 : -5, 17, -1], yaw: (i % 2 ? -1 : 1) * (18 + i * 7) * DEG, pitch: (26 + i * 5) * DEG, shot: shot({ look: "missile", dmg: 38, corr: 0.12, down: 0.9, speed: 2.7, home: 1.55 * DEG, radius: 1, blast: 3, life: 150, hit: "stagger" }) })),
     }],
@@ -66,13 +66,13 @@ export const bollard: MachineSpec = {
       lever: {
         side: {
           id: "bollard.spshot.side", label: "潮待ち臼砲", help: "山なりの3発。相手の着地点をふさぐ", weapon: "shot", ammo: { max: 1, reload: 600, mode: "all" },
-          use: { for: "poke", at: [70, 180], weight: 1.6 },
+          use: { for: "poke", at: [70, 180], weight: 0.91 },
           start: 20, total: 56, move: "stop", slip: 0.94, face: "follow", camera: cam.wide(12, 42, { rise: 5 }),
           spawns: [-1, 0, 1].map((i) => ({ at: 20 + (i + 1) * 5, from: [i * 3, 18, 0], yaw: i * 7 * DEG, shot: shot({ look: "lob", kind: "lob", dmg: 75, corr: 0.25, down: 2, speed: 3.1, home: 0, radius: 1.6, blast: 12, life: 200, hit: "knock" }) })),
         },
         back: {
           id: "bollard.spshot.back", label: "足元臼砲", help: "足元へ撃ち込み、近づいた相手を吹き飛ばす", weapon: "shot", ammo: { max: 1, reload: 480, mode: "all" },
-          use: { for: "ward", at: [0, 22], weight: 4 },
+          use: { for: "ward", at: [0, 22], weight: 2.6 },
           start: 11, total: 48, move: "stop", slip: 0.92, face: "snap", camera: cam.burst(11, { rise: 7 }),
           spawns: [[0, 9], [-8, -4], [8, -4]].map(([x, z], i) => ({ at: 11 + i, from: [x!, 4, z!], shot: burst(64) })),
         },
@@ -94,7 +94,7 @@ export const bollard: MachineSpec = {
     },
     chargeShot: {
       id: "bollard.cs", label: "係留照射", help: "太い照射。銃口がよく動く", weapon: "shot",
-      use: { for: "punish", at: [80, 230], weight: 2.4 },
+      use: { for: "punish", at: [80, 230], weight: 1.3 },
       start: 32, total: 104, move: "stop", slip: 0.84, face: "follow", cuts: { melee: "never" }, camera: cam.beam(32, 90, { dolly: 0.72, rise: -9 }),
       spawns: [{ at: 32, from: [0, 15, 9], shot: shot({ look: "laser", kind: "laser", dmg: 14, corr: 0.05, down: 0.38, speed: 15, home: 0.1 * DEG, radius: 2.9, life: 54, every: 3, pierce: true }) }],
     },

@@ -60,7 +60,7 @@ export const harpoon: MachineSpec = {
     }],
     sub: [{
       id: "harpoon.sub.a", label: "石突き払い", help: "扇の風圧で近い射撃戦を断つ", weapon: "shot", ammo: { max: 1, reload: 330, mode: "all" },
-      use: { for: "ward", at: [14, 80], weight: 2.4 },
+      use: { for: "ward", at: [14, 80], weight: 1.2 },
       start: 14, total: 42, move: "stop", slip: 0.95, face: "snap", camera: cam.burst(14),
       spawns: [{ at: 14, from: [0, 12, 6], shot: shot({ look: "wave", dmg: 67, corr: 0.25, down: 2, hit: "knock", speed: 4.4, home: 0.2 * DEG, radius: 2.2, grow: 0.1, life: 24, pierce: true }) }],
     }, {
@@ -77,7 +77,7 @@ export const harpoon: MachineSpec = {
       lever: {
         back: {
           id: "harpoon.spshot.back", label: "山なり投げ", help: "障害物を越えて落とす。落ちた所で弾ける", weapon: "shot",
-          use: { for: "poke", at: [70, 170], weight: 1.2 },
+          use: { for: "poke", at: [70, 170], weight: 0.3 },
           start: 18, total: 46, move: "stop", slip: 0.95, face: "follow", mode: { set: 1, frames: 540 }, camera: cam.snipe(18, { dolly: 0.8, orbit: 16, rise: -12 }),
           spawns: [{ at: 18, from: [3, 15, 4], shot: shot({ look: "spear", kind: "lob", dmg: 92, corr: 0.3, down: 2.5, hit: "knock", speed: 3.1, home: 0, radius: 2, blast: 11, life: 200 }) }],
         },
@@ -91,7 +91,7 @@ export const harpoon: MachineSpec = {
     },
     chargeShot: {
       id: "harpoon.cs", label: "打ち上げ銛", help: "背中から5本を空へ打ち上げる。頭上から順に相手を追いかける", weapon: "shot",
-      use: { for: "poke", at: [44, 170], weight: 2.2 },
+      use: { for: "poke", at: [44, 170], weight: 8.8 },
       start: 14, total: 52, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(8, 42, { rise: 4 }),
       spawns: spread(5, (i) => ({ at: 14 + i * 4, from: [0.6, 14.4 - i * 0.2, -1 - i * 0.85], yaw: (i % 2 ? -1 : 1) * (10 + i * 8) * DEG, pitch: (62 - i * 4) * DEG, shot: shot({ look: "missile", dmg: 37, corr: 0.12, down: 0.9, speed: 3.7, home: 1.8 * DEG, radius: 1.1, blast: 3, life: 130 }) })),
     },
