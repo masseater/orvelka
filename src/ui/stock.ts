@@ -134,8 +134,15 @@ export function stockOf(w: World, f: Fighter): Item[] {
 export interface Form {
   name: string;
   on: boolean;
+  boat?: true;
 }
+const wound = (m: MachineSpec): number => Math.max(0, ...KEYS.flatMap((key) => held(m, key).map((a) => a?.mode?.wind ?? 0)));
+
 export const formsOf = (f: Fighter): Form[] => {
-  const { modes } = spec(f);
-  return modes.length > 1 ? modes.map((q, i) => ({ name: q.name, on: i === f.mode })) : [];
+  const m = spec(f);
+  const top = wound(m);
+  const modes = m.modes.map((q, i): Form => ({ name: q.name, on: i === f.mode || (i > 0 && i < f.mode && f.mode <= top) })).slice(top ? 1 : 0);
+  if (!m.morph) return modes.length > 1 ? modes : [];
+  const fly = f.st === ST.morph;
+  return [...(modes.length > 1 ? modes : [{ name: "人型", on: !fly }]), { name: m.morph.name, on: fly, boat: true }];
 };

@@ -4,7 +4,7 @@ import { munition } from "../mech/munition.ts";
 import { reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
 import { type Shot, type World, bySlot } from "../sim/state.ts";
-import type { Look, ShotSpec } from "../tuning.ts";
+import { CARDS, type Look, type ShotSpec, isMelee } from "../tuning.ts";
 import type { Actor } from "./actor.ts";
 import { HAZY, type V, lin, pierce } from "./air.ts";
 import { SHAFT } from "./beams.ts";
@@ -13,8 +13,10 @@ import { GLOW } from "./glows.ts";
 import { barges } from "./helpers.ts";
 import type { Kit } from "./kit.ts";
 import { mechMaterial } from "./material.ts";
+import { Mirage } from "./mirage.ts";
 import type { F1 } from "./node.ts";
 import { BOOK } from "./plume.ts";
+import { Pools, brim } from "./pools.ts";
 import { MOVES } from "./sun.ts";
 
 export const JET: V = [1.0, 0.24, 0.02];
@@ -23,7 +25,7 @@ const SMOKE: V = [0.62, 0.58, 0.53];
 const ASHEN: V = [0.12, 0.1, 0.09];
 
 const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone", lens: "lens", dart: "dart", needle: "needle", spear: "spear", buoy: "buoy", barnacle: "barnacle", stone: "stone", flare: "flare", torpedo: "torpedo" };
-const LIMIT: Record<string, number> = { shell: 40, bolt: 40, missile: 48, lob: 32, mine: 24, hook: 4, blade: 4, fin: 8, wall: 4, drone: 24, lens: 8, dart: 32, needle: 24, spear: 16, buoy: 48, barnacle: 40, stone: 24, flare: 64, torpedo: 48 };
+const MOST = 96;
 const KEEP: Partial<Record<Look, number>> = { missile: 26, flare: 30, torpedo: 26, lob: 20, tracer: 6, lance: 14 };
 const LONG: Partial<Record<Look, number>> = { beam: 24, lance: 44, tracer: 12, shell: 13, bolt: 20, needle: 10, spear: 16 };
 
@@ -41,6 +43,7 @@ interface Track {
   team: number;
   live: boolean;
   age: number;
+  hp: number;
   length: number;
   after: number;
   turn: Vector3;
@@ -56,18 +59,29 @@ interface Track {
 }
 
 const xyz = (p: { x: number; y: number; z: number }): V => [p.x, p.y, p.z];
+const lures = (id: string): boolean => [...CARDS.values()].some(({ id: card, def }) => card.startsWith(`${id}.`) && !isMelee(def) && def.spawns?.some((s) => s.shot.lure));
 
 export class Volleys {
   private readonly tracks = new Map<number, Track>();
   private readonly solids: Record<string, InstancedMesh> = {};
   private readonly codes = [uniform(1), uniform(1)];
+  private readonly pools: Pools;
+  private readonly mirages = new Map<number, Mirage>();
+  private fresh = false;
   private readonly m = new Matrix4();
   private readonly q = new Quaternion();
   private readonly turn = new Quaternion();
   private readonly s = new Vector3();
   private readonly z = new Vector3(0, 0, 1);
 
-  constructor(group: Group, private readonly kit: Kit) {
+  constructor(group: Group, private readonly kit: Kit, actors: readonly Actor[]) {
+    this.pools = new Pools(kit.air, kit.sides, 3);
+    group.add(this.pools.mesh);
+    for (const a of actors) if (lures(a.rig.model.id)) {
+      const m = new Mirage(a.rig, kit.sides);
+      this.mirages.set(a.slot, m);
+      group.add(m.mesh);
+    }
     this.codes.forEach((code, team) => {
       const { material, uniforms } = mechMaterial();
       material.mrtNode = stamped(code as unknown as F1);
@@ -75,7 +89,7 @@ export class Volleys {
       uniforms.dust.value = 0;
       uniforms.heat.value = 1;
       for (const name of Object.values(SOLID)) {
-        const mesh = new InstancedMesh(munition(name), material, LIMIT[name]!);
+        const mesh = new InstancedMesh(munition(name), material, MOST);
         mesh.count = 0;
         mesh.castShadow = true;
         mesh.layers.enable(MOVES);
@@ -101,14 +115,17 @@ export class Volleys {
 
   clear(): void {
     this.tracks.clear();
+    this.pools.clear();
   }
 
   private track(s: Shot, off = new Vector3()): Track {
     const p = new Vector3(s.x, s.y, s.z);
-    return { id: s.id, look: s.spec.look, spec: s.spec, owner: s.owner, target: s.target, team: s.team, live: true, age: s.age, length: s.length, after: s.after, turn: new Vector3(s.px, s.py, s.pz), v: new Vector3(s.vx, s.vy, s.vz), pts: [], off, roll: 0, dying: 0, homing: s.track ? 1 : 0, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize() };
+    return { id: s.id, look: s.spec.look, spec: s.spec, owner: s.owner, target: s.target, team: s.team, live: true, age: s.age, hp: s.hp, length: s.length, after: s.after, turn: new Vector3(s.px, s.py, s.pz), v: new Vector3(s.vx, s.vy, s.vz), pts: [], off, roll: 0, dying: 0, homing: s.track ? 1 : 0, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize() };
   }
 
   tick(w: World): void {
+    this.fresh = true;
+    this.pools.tick(w);
     const live = new Set<number>();
     for (const s of [...w.shots, ...barges(w)]) {
       live.add(s.id);
@@ -117,7 +134,7 @@ export class Volleys {
       t.prev.copy(t.now);
       t.now.set(s.x, s.y, s.z);
       t.v.set(s.vx, s.vy, s.vz);
-      Object.assign(t, { spec: s.spec, age: s.age, length: s.length, after: s.after, target: s.target, live: true, dying: 0 });
+      Object.assign(t, { spec: s.spec, age: s.age, hp: s.hp, length: s.length, after: s.after, target: s.target, live: true, dying: 0 });
       t.turn.set(s.px, s.py, s.pz);
       if (t.off.lengthSq() > 0) t.off.multiplyScalar(s.spec.kind === "laser" ? 1 : 0.8);
       if (t.v.lengthSq() > 0) t.dir.copy(t.v).normalize();
@@ -141,10 +158,24 @@ export class Volleys {
     const { glows, clouds, sides } = kit;
     const at = xyz(s);
     switch (t.look) {
-      case "missile":
-      case "torpedo":
-        if (s.age % 2 === 0) clouds.add({ at: [s.x - t.dir.x * 2, s.y - t.dir.y * 2, s.z - t.dir.z * 2], size: 0.95, grow: 0.05, life: 34, tint: SMOKE, alpha: 0.55, from: 4, drag: 0.9 });
+      case "flare": {
+        const hot = kit.r(1.25, 0.75);
+        const tip: V = [s.x + t.dir.x * 1.5, s.y + t.dir.y * 1.5, s.z + t.dir.z * 1.5];
+        if (s.age % 2 === 0) {
+          glows.add(GLOW.orb, { at: tip, size: 2.5 * hot, color: sides.tone(s.team, 2.6, 0.35), life: 3, alpha: 0.9, hold: 0.8 });
+          glows.add(GLOW.star, { at: tip, size: 3.6 * hot, color: sides.tone(s.team, 4, 0.7), life: 2, hold: 0.6 });
+        }
+        if (s.age % 3 === 0) kit.sparks(tip, 1, 0.5, { life: 22, size: 0.1, color: sides.tone(s.team, 4, 0.4) });
+        if (s.age % 6 === 0) clouds.add({ at: [tip[0], tip[1] + 0.6, tip[2]], size: 0.8, grow: 0.05, life: 52, tint: [0.72, 0.6, 0.57], alpha: 0.42, vel: [kit.r(0.03), 0.13, kit.r(0.03)], lift: 0.002, from: 5 });
         return;
+      }
+      case "missile":
+      case "torpedo": {
+        if (s.age % 2 === 0) clouds.add({ at: [s.x - t.dir.x * 2, s.y - t.dir.y * 2, s.z - t.dir.z * 2], size: 0.95, grow: 0.05, life: 34, tint: SMOKE, alpha: 0.55, from: 4, drag: 0.9 });
+        const g = t.look === "torpedo" && s.age % 4 === 0 ? groundAt(w.stage, s.x, s.z, s.y) : -999;
+        if (s.y - g < 8) kit.puffs([s.x - t.dir.x * 3, g, s.z - t.dir.z * 3], 2, { stage: w.stage, size: 1.2, speed: 0.4, alpha: 0.5, life: 26, up: 0.03, ring: 0.7 });
+        return;
+      }
       case "mine":
         if (s.age > 24 && s.age % 40 === 0) glows.add(GLOW.ring, { at, size: 2, grow: 0.42, color: sides.tone(s.team, 1.05), alpha: 0.9, life: 22, spin: 0, hold: 0.95 });
         return;
@@ -209,7 +240,10 @@ export class Volleys {
 
   frame(w: World, actors: readonly Actor[], alpha: number, eye: Vector3): void {
     const counts: Record<string, number> = {};
+    this.pools.frame(w.frame + alpha);
     for (const t of this.tracks.values()) this.draw(w, actors, t, alpha, eye, counts);
+    this.fresh = false;
+    for (const m of this.mirages.values()) if (!this.tracks.get(m.id)?.live) m.snuff();
     for (const [name, mesh] of Object.entries(this.solids)) {
       mesh.count = counts[name] ?? 0;
       mesh.visible = mesh.count > 0;
@@ -249,12 +283,15 @@ export class Volleys {
       if (t.after > 0) shaft(xyz(t.turn), [t.turn.x + t.v.x * t.after, t.turn.y - t.v.y * t.after, t.turn.z + t.v.z * t.after]);
       return;
     }
-    if (look === "fog") this.rim(w, t, floor);
-    if (look === "wave" || look === "fog") return;
+    if (look === "fog") this.rim(w, t, floor, 0.3 + 0.7 * Math.min(1, t.age / 30, (spec.life - t.age) / 60), 0.8);
+    if (look === "pool") this.rim(w, t, floor, brim(t), 1);
+    const mirage = spec.lure && this.mirages.get(t.owner);
+    if (mirage) return this.stand(mirage, t, p, alpha, w.frame);
+    if (!SOLID[look]) return;
     const name = `${SOLID[look]!}${t.team}`;
     const mesh = this.solids[name]!;
     const i = counts[name] ?? 0;
-    if (i >= LIMIT[SOLID[look]!]!) return;
+    if (i >= MOST) return;
     counts[name] = i + 1;
     if (LONG[look]) {
       const wide = look === "spear" ? Math.max(0.55, floor * 0.75) : look === "needle" ? Math.max(0.38, floor * 0.75) : Math.max(look === "bolt" ? 0.68 : 0.46, floor * 0.8);
@@ -264,15 +301,27 @@ export class Volleys {
     mesh.setMatrixAt(i, this.m.compose(p, this.q, this.s.setScalar(scale)));
   }
 
-  private rim(w: World, t: Track, floor: number): void {
-    const k = Math.min(1, t.age / 30, (t.spec.life - t.age) / 60);
-    const r = t.spec.radius * (0.3 + 0.7 * k);
+  private stand(m: Mirage, t: Track, p: Vector3, alpha: number, frame: number): void {
+    const { glows, sides } = this.kit;
+    const left = t.spec.life - t.age;
+    if (m.id !== t.id) m.cast(t.id, t.team, t.hp);
+    m.place(p, t.age + alpha, left - alpha, t.hp, frame + alpha);
+    if (!this.fresh) return;
+    const k = Math.min(1, t.age / 10, Math.max(0, left / 12));
+    const beat = 1 + 0.12 * Math.sin((frame + alpha) * 0.21);
+    glows.add(GLOW.orb, { at: xyz(p), size: 3.4 * k * beat, color: [2.4, 1.8, 1], life: 1, alpha: 0.9, hold: 0.8, spin: 0 });
+    glows.add(GLOW.star, { at: xyz(p), size: 6.5 * k * beat, color: sides.tone(t.team, 2.2, 0.55), life: 1, alpha: 0.7, hold: 0.5, spin: 0 });
+    glows.add(GLOW.ring, { at: xyz(p), size: 2.7 * k, color: sides.tone(t.team, 1.3, 0.3), life: 1, alpha: 0.9, hold: 0.95, spin: 0 });
+  }
+
+  private rim(w: World, t: Track, floor: number, k: number, alpha: number): void {
+    const r = t.spec.radius * k;
     const pts = Array.from({ length: 49 }, (_, i) => {
       const a = (i / 48) * Math.PI * 2;
       const [x, z] = [t.now.x + Math.cos(a) * r, t.now.z + Math.sin(a) * r];
       return { x, y: groundAt(w.stage, x, z, t.now.y + 8) + 0.5, z };
     });
-    this.kit.trails.add(pts, () => Math.max(0.3, floor * 0.55), this.kit.sides.tone(t.team, 1.1), () => 0.8 * k);
+    this.kit.trails.add(pts, () => Math.max(0.3, floor * 0.55), this.kit.sides.tone(t.team, 1.1), () => alpha * Math.min(1, k * 2));
   }
 
   private upright(yaw: number): void {
@@ -284,7 +333,7 @@ export class Volleys {
     const { look, spec, dir, age } = t;
     const now = w.frame + alpha;
     const left = spec.life - age;
-    const blink = (at: V, size: number): void => glows.add(GLOW.orb, { at, size, color: sides.tone(t.team, 4, 0.4), life: 2 });
+    const blink = (at: V, size: number): void => void (this.fresh && glows.add(GLOW.orb, { at, size, color: sides.tone(t.team, 4, 0.4), life: 2 }));
     switch (look) {
       case "wall": {
         this.upright(t.length);
@@ -295,7 +344,7 @@ export class Volleys {
         const mark = bySlot(w, t.target);
         this.upright(mark ? Math.atan2(mark.x - p.x, mark.z - p.z) : t.length);
         p.y += Math.sin(now * 0.05 + t.id) * 0.5;
-        const fresh = w.shots.some((o) => o.age < 6 && o.id !== t.id && Math.abs(o.x - o.vx * o.age - t.now.x) + Math.abs(o.z - o.vz * o.age - t.now.z) < 1);
+        const fresh = this.fresh && w.shots.some((o) => o.age < 6 && o.id !== t.id && Math.abs(o.x - o.vx * o.age - t.now.x) + Math.abs(o.z - o.vz * o.age - t.now.z) < 1);
         if (fresh) glows.add(GLOW.star, { at: xyz(p), size: 6, color: sides.tone(t.team, 4, 0.3), life: 3 });
         beams.jet(new Vector3(p.x, p.y - 2.9, p.z), new Vector3(0, -1, 0), 0.3, 1.8, JET, t.id);
         return 0.8 * Math.min(1, age / 14, Math.max(0.01, left / 14));

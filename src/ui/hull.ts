@@ -62,6 +62,7 @@ export class Hull {
   private readonly full = [0, 0];
   private loaded: readonly boolean[] = [true, true];
   private spent = 0;
+  private mire = 1;
 
   constructor(private readonly b: Brush) {}
 
@@ -79,6 +80,7 @@ export class Hull {
       this.full[i] = k >= 1 ? this.full[i]! + 1 : 0;
     });
     this.spent = me.boost <= 0 ? this.spent + 1 : 0;
+    this.mire = me.slow > 0 ? Math.max(this.mire, me.slow) : 1;
   }
 
   private tags(me: Fighter): Tag[] {
@@ -89,6 +91,7 @@ export class Hull {
       if (!me.superUsed) list.push({ text: "覚醒技", key: "A+B+C", color: burst, fill: 1, blink: true });
     } else if (me.ex >= 50) list.push({ text: me.ex >= 100 ? "全覚醒" : "半覚醒", key: "A+B+C", color: burst, fill: 1, blink: true });
     if (me.yellow > 0 || me.inv > 0) list.push({ text: "無敵", color: GOLD, fill: 1 });
+    if (me.slow > 0) list.push({ text: "足が鈍い", color: ALERT, fill: me.slow / this.mire });
     if (me.guardBuff > 0) list.push({ text: `与ダメージ +${Math.round(damage.guardBuff * 100)}%`, color: GOLD, fill: me.guardBuff / damage.guardBuffFrames });
     if (me.st === ST.guard || me.st === ST.guardHit) list.push({ text: "盾", color: SEA, fill: 1 - me.guardDrain / SYSTEM.boost.guardHoldMax, room: 150 });
     else if (me.guardCool > 0) list.push({ text: "盾 使用不可", color: alpha(SALT, 0.5), fill: 1 - me.guardCool / react.guardCooldown });

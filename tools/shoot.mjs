@@ -13,7 +13,7 @@ const one = async (item) => {
   await page.waitForFunction(() => window.benchReady, null, { timeout: 150000 }).catch((e) => console.log(name, String(e).slice(0, 200)));
   await page.waitForTimeout(300);
   const views = await page.evaluate(() => window.benchViews ?? 0);
-  if (!views) await (/mode=(strip|reel|cue|arms|sight)/.test(q) ? page.locator("canvas").first() : page).screenshot({ path: `${out}/${name}.png`, timeout: 110000 });
+  if (!views) await (/mode=(strip|reel|cue|arms|sight|plant)/.test(q) ? page.locator("canvas").first() : page).screenshot({ path: `${out}/${name}.png`, timeout: 110000 });
   for (let i = 0; i < views; i++) {
     await page.evaluate((k) => window.benchView(k), i);
     await page.waitForTimeout(60);

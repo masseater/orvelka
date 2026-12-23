@@ -70,11 +70,22 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
 
   test("形が2つ以上あれば、名前といまの形が出る", () => {
     const { f } = seat();
-    if (m.modes.length < 2) return expect(formsOf(f)).toEqual([]);
+    const names = (fly: boolean): string[] => {
+      f.st = fly ? ST.morph : ST.ground;
+      return formsOf(f).filter((s) => s.on).map((s) => s.name);
+    };
+    const boat = m.morph ? [m.morph.name] : [];
+    if (m.modes.length < 2) {
+      expect([names(false), names(true)]).toEqual(m.morph ? [["人型"], boat] : [[], []]);
+      return;
+    }
+    const wound = m.modes.findIndex((_q, i) => i > 0 && [m.actions.main, m.actions.sub].flat().some((a) => a.mode?.wind === i));
     m.modes.forEach((q, i) => {
       f.mode = i;
-      expect(formsOf(f).filter((s) => s.on).map((s) => s.name)).toEqual([q.name]);
-      expect(formsOf(f).length).toBe(m.modes.length);
+      const now = i === 0 && wound > 0 ? [] : [q.name];
+      expect(names(false).slice(-1)).toEqual(now);
+      expect(names(true)).toEqual([...names(false), ...boat]);
+      expect(names(false).length).toBe(wound > 0 && i <= wound ? i : 1);
     });
   });
 });

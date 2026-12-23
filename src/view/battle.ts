@@ -85,7 +85,7 @@ export class BattleView {
       this.arena.scene.add(mesh);
       return { mesh, k };
     });
-    this.effects = new Effects(this.arena.scene, LOOKS[world.stage.id]!);
+    this.effects = new Effects(this.arena.scene, LOOKS[world.stage.id]!, this.actors);
     this.viewers = slots.map(({ slot, target }) => {
       const follow = new Follow();
       const marks = new Marks();

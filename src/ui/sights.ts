@@ -112,8 +112,10 @@ export class Sights {
     const gap = r + (mate ? 36 : 18);
     this.ring = { x: flip ? m.x - gap : m.x + gap, y: m.y, left: flip };
     b.rim(String(f.hp), this.ring.x, m.y + 16, 46, down ? GOLD : vigour(f.hp / f.hpMax), flip ? "right" : "left", 9);
-    const tag = down || f.inv > 0 ? "ムテキ" : wall ? "シャヘイ" : "";
-    if (tag) this.label(tag, m.x, m.y - r - 20, down || f.inv > 0 ? GOLD : SALT);
+    const free = down || f.inv > 0;
+    const decoy = w.shots.some((s) => s.spec.lure && !s.dead && s.owner === f.slot);
+    const tag = free ? "ムテキ" : decoy ? "オトリ" : wall ? "シャヘイ" : f.slow > 0 ? "ドンソク" : "";
+    if (tag) this.label(tag, m.x, m.y - r - 20, free ? GOLD : SALT);
   }
 
   private label(s: string, x: number, y: number, color: string, family = "Orvelka"): void {

@@ -1,7 +1,7 @@
 import type { Fighter, World } from "../sim/state.ts";
 import type { Lever } from "../tuning.ts";
 import type { Brush } from "./brush.ts";
-import { ALERT, BODY, GOLD, INK, SALT, SIDE, alpha } from "./palette.ts";
+import { ALERT, BODY, GOLD, INK, SALT, SEA, SIDE, alpha } from "./palette.ts";
 import { SIGNS, signOf, trace } from "./signs.ts";
 import { type Form, type Item, type Key, type Load, type Tab, formsOf, stockOf } from "./stock.ts";
 
@@ -64,7 +64,7 @@ export class Rack {
     this.frames++;
     this.items = stockOf(w, me);
     const forms = formsOf(me);
-    if (forms.length && this.forms.length && forms.findIndex((f) => f.on) !== this.forms.findIndex((f) => f.on)) this.lift = 1;
+    if (forms.some((f, i) => f.on !== (this.forms[i] ?? f).on)) this.lift = 1;
     this.forms = forms;
     this.lift *= 0.88;
     if (me.modeLeft > this.left) this.total = me.modeLeft;
@@ -116,13 +116,14 @@ export class Rack {
     const { b, forms } = this;
     const gap = 4;
     const w = (right - x - gap * (forms.length - 1)) / forms.length;
+    const last = forms.findLastIndex((f) => f.on && !f.boat);
     forms.forEach((f, i) => {
       const at = x + i * (w + gap);
       const flash = f.on && this.lift > 0.3 && this.frames % 6 < 3;
-      b.g.fillStyle = f.on ? (flash ? SALT : GOLD) : alpha(INK, 0.7);
+      b.g.fillStyle = f.on ? (flash ? SALT : f.boat ? SEA : GOLD) : alpha(INK, 0.7);
       b.g.fillRect(at, y, w, 32);
-      b.fit(f.name, at + w / 2, y + 23, 19, w - 16, f.on ? INK : alpha(SALT, 0.7), "center");
-      if (f.on && this.left > 0) {
+      b.fit(f.name, at + w / 2, y + 23, 19, w - 8, f.on ? INK : alpha(SALT, 0.7), "center");
+      if (i === last && this.left > 0) {
         b.g.fillStyle = alpha(INK, 0.35);
         b.g.fillRect(at, y + 27, w, 5);
         b.g.fillStyle = INK;

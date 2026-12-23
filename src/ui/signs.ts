@@ -1,7 +1,7 @@
 import type { ActionDef, Look } from "../tuning.ts";
 import { MARKS, type Stroke } from "./marks.ts";
 
-export type Sign = Look | "assist" | "swap" | "shield" | "counter" | "aid" | "tow" | "slash" | "ram" | "leap";
+export type Sign = Look | "assist" | "swap" | "shield" | "counter" | "aid" | "tow" | "slash" | "ram" | "leap" | "dodge";
 
 const line = (d: string, w = 3.6): Stroke => ({ d, line: w });
 const solid = (d: string): Stroke => ({ d, line: 0, fill: true });
@@ -42,6 +42,7 @@ export const SIGNS: Record<Sign, readonly Stroke[]> = {
   tow: [line("M-14 10Q-2 14 2 2Q6 -10 14 -8", 3.6), solid(ring(-13, 9, 4)), solid(ring(13, -8, 4))],
   slash: MARKS.melee,
   ram: [solid("M-3 -13L15 0L-3 13L2 0Z"), line("M-14 -8L-7 -4M-15 0H-6M-14 8L-7 4", 3.2)],
+  dodge: [line("M-13 13Q-14 -7 5 -8", 4), solid("M4 -15L15 -8L4 -1Z"), line("M2 5L11 14M11 5L2 14", 3)],
   leap: [line("M-12 4L0 -8L12 4M-12 13L0 1L12 13", 4)],
 };
 
@@ -54,6 +55,7 @@ export function signOf(a: ActionDef): Sign {
   if (a.spawns?.length) return a.spawns[0]!.shot.look;
   if (a.mode) return "swap";
   if (a.blow) return a.glide || a.armor ? "ram" : "slash";
+  if (a.evade) return "dodge";
   return a.glide ? "leap" : "beam";
 }
 
