@@ -18,6 +18,7 @@ SECTIONS = [("intro", 0, 4), ("riff", 4, 8), ("march", 12, 8), ("climb", 20, 4),
 LOOP = (6, 62)
 HOT = (24, 40)
 END = 63
+LOUD = -11.0
 
 GUITAR = {
     0: ["r16", "B15!s4 r12", "r16", "B15!s4 r4 G15!s4 A15!s4"],
@@ -63,7 +64,7 @@ for b in (27, 31, 35):
     SHOUT[b] = [(8, "A3", "o", 2), (12, "A3", "o", 3)]
 del SHOUT[31]
 SOLO = "B4^2!:6 D5:2 B4h:2 A4:2 F#4:4 | E4:2 F#4h:2 A4:2 B4h:2 D5^2~:8 | E5:6 C#5h:2 A4:2 B4h:2 C#5:4 | E5^2~!:12 F#5:4 | G5!:2 F#5h:2 D5:2 B4:2 G5:2 F#5h:2 D5:2 B4:2 | D5:1 E5h:1 F#5h:1 G5h:1 A5^2~:12 | F#5:1 E5h:1 C#5:1 A#4:1 F#5:1 E5h:1 C#5:1 A#4:1 C#5:2 E5h:2 F#5:2 A#5h:2 | B5^2~!:14 -:2"
-ANSWER = "-:16 | -:8 B4:2 D5h:2 E5:2 G5h:2 | F#5~:12 -:4 | -:8 A4:2 C#5h:2 E5:2 A5h:2 | F#5~:12 -:4 | -:8 B5:4 A5h:4 | G5:6 B5h:2 G5:4 E5h:4 | F#5^2~:12 -:4 | F#5!:4 E5h:4 D5:8 | B4:4 D5h:4 G5~:8 | A5:4 F#5h:4 D5:8 | E5:4 C#5h:4 A4:8 | B4:4 D5h:4 G5:8 | A5:4 E5h:4 C#5:8 | D5:4 F#5h:4 B5~:8 | B5v:12 -:4"
+ANSWER = "-:16 | -:8 B4:2 D5h:2 E5:2 G5h:2 | F#5~:12 -:4 | -:8 A4:2 C#5h:2 E5:2 A5h:2 | F#5~:12 -:4 | -:8 B5:4 A5h:4 | G5:4 B5h:4 G5:4 E5h:4 | F#5^2~:12 -:4 | F#5!:4 E5h:4 D5:8 | B4:4 D5h:4 G5~:8 | A5:4 F#5h:4 D5:8 | E5:4 C#5h:4 A4:8 | B4:4 D5h:4 G5:8 | A5:4 E5h:4 C#5:8 | D5:4 F#5h:4 B5~:8 | B5v:12 -:4"
 HIGH = "F#5:8 B5h:8 | G5:16 | F#5:8 A5h:8 | E5:8 C#5h:8 | F#5:8 B5h:8 | B5:16 | B5:8 G5h:8 | F#5:8 A#5h:8 | B5:16 | D6:8 B5h:8 | A5:16 | C#6:8 A5h:8 | D6:16 | C#6:8 E6h:8 | D6:8 F#6h:8 | B5:16"
 RUN = lambda a: " ".join(f"{n}':2" for n in a.split())
 SPIN = " | ".join(RUN(b) for b in ["B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 G3 B3 D4 B3 G3 B3 D4", "A3 F#3 A3 D4 A3 F#3 A3 D4", "A3 E3 A3 C#4 A3 E3 A3 C#4", "B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 G3 B3 D4 B3 G3 B3 D4", "B3 G3 B3 E4 B3 G3 B3 E4", "A#3 F#3 A#3 C#4 A#3 F#3 A#3 C#4", "B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 G3 B3 D4 B3 G3 B3 D4", "A3 F#3 A3 D4 A3 F#3 A3 D4", "A3 E3 A3 C#4 A3 E3 A3 C#4", "B3 G3 B3 D4 B3 G3 B3 D4", "A3 E3 A3 C#4 A3 E3 A3 C#4", "B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 F#3 B3 D4 B3 A3 F#3 E3"])
@@ -121,5 +122,5 @@ def stems(st):
     return out
 
 
-LEVEL = dict(drums=-15.0, guitars=-17.5, bass=-19.0, lead=-18.5, choir=-17.5, hum=-21.0, shout=-17.5, brass=-19.0, strings=-23.5, iron=-20.5)
+LEVEL = dict(drums=-13.5, guitars=-18.7, bass=-19.0, lead=-18.5, choir=-17.5, hum=-21.0, shout=-17.5, brass=-19.0, strings=-23.5, iron=-20.5)
 RIDE = dict(guitars=[(0, 12, 1.0), (12, 24, -1.5), (24, 40, -1.5), (40, 48, 0.5), (48, 56, -1.5), (56, 60, -1.0), (60, 70, 1.0)], lead=[(24, 40, -3.0), (48, 56, 1.0)])

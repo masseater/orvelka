@@ -7,9 +7,10 @@ import time
 import numpy as np
 import soundfile as sf
 
+import check
+import press
 import studio
 from dsp import db, peak, stereo
-from score import line
 from stock import SR
 
 
@@ -42,13 +43,25 @@ def mixdown(song, parts):
     return sum(bed.values())
 
 
-if __name__ == "__main__":
-    name, out = sys.argv[1], sys.argv[2]
-    os.makedirs(out, exist_ok=True)
+def make(name, out, target, beats):
     t = time.time()
     song, parts = blend(name)
     x, curve = studio.master(mixdown(song, parts), getattr(song, "LOUD", -12.5), amount=getattr(song, "MATCH", 0.75))
     print("仕上げ", round(time.time() - t, 1), "LUFS", round(studio.loud(x), 1), "山", round(20 * np.log10(peak(x).max()), 2), "補正", curve.round(1).tolist())
-    print("帯域差", (studio.balance(x) - studio.TARGET).round(1).tolist())
     sf.write(os.path.join(out, name + ".wav"), x, SR, subtype="PCM_24")
     np.savez(os.path.join(out, name + "-parts.npz"), **{k: v.astype(np.float32) for k, v in parts.items()})
+    bad, note = check.inspect(name, song, parts, x, beats)
+    print(name, "不合格" if bad else "合格", json.dumps(note, ensure_ascii=False), *bad, sep="\n   ", flush=True)
+    json.dump(note, open(os.path.join(out, name + "-check.json"), "w"), ensure_ascii=False, indent=1)
+    if bad:
+        return False
+    press.press(name, song, x, target)
+    return True
+
+
+if __name__ == "__main__":
+    out, target = sys.argv[1:3]
+    os.makedirs(out, exist_ok=True)
+    beats = check.Beats()
+    done = [make(name, out, target, beats) for name in sys.argv[3:] or press.FILES]
+    sys.exit(0 if all(done) else 1)

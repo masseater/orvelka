@@ -43,11 +43,11 @@ def survey(name):
     for p in sorted(glob.glob(os.path.join(HOME, "crocell", name, "samples", "*.flac"))):
         x, sr = raw(p)
         k = 5 if x.shape[1] > 5 else 0
-        e = envelope(x[:, k:] if k else x[:, :2], sr // 2000)
+        e = envelope(signal.sosfilt(signal.butter(4, 1800, "hp", fs=sr, output="sos"), x[:, k : k + 1] if k else x[:, :2], axis=0), sr // 2000)
         top = float(e.max())
         head = int(np.argmax(e > top * 0.08))
         loud = float(20 * np.log10(np.sqrt((x[int(head / 2000 * sr) :][: sr // 12, k:] ** 2).mean()) + 1e-9)) if k else float(20 * np.log10(np.sqrt((x[int(head / 2000 * sr) :][: sr // 4, :2] ** 2).mean()) + 1e-9))
-        out.append(dict(path=p, onset=max(0.0, head / 2000 - 0.001), db=round(loud, 2)))
+        out.append(dict(path=p, onset=max(0.0, head / 2000 - 0.001), lead=min(0.001, head / 2000), db=round(loud, 2)))
     return sorted(out, key=lambda r: r["db"])
 
 
@@ -57,7 +57,7 @@ class Kit:
 
     @functools.lru_cache(maxsize=None)
     def rows(self, name):
-        rows = catalog("crocell_" + name, lambda: survey(name))
+        rows = catalog("crocell_lead_" + name, lambda: survey(name))
         top = np.percentile([r["db"] for r in rows], 92)
         return [dict(r, rel=r["db"] - top) for r in rows]
 
@@ -91,7 +91,8 @@ def perform(hits, seconds, key="kit"):
         v = float(np.clip(vel * (1 + rng.normal(0, 0.03)), 0.03, 1.0))
         row, gain = kit.pick(name, v, rng)
         x = load(row["path"])[int(row["onset"] * SR) :]
-        when = at + float(rng.normal(0, 0.0016 if piece in "KSR" else 0.003))
+        loose = 0.0011 if piece in "KSR" else 0.002
+        when = at - row["lead"] + float(np.clip(rng.normal(0, loose), -2.5 * loose, 2.5 * loose))
         stop = None
         if piece in HATS:
             later = [h for h in hats if h > at + 0.01]

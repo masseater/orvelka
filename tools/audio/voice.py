@@ -221,10 +221,12 @@ def choir(notes, seconds, style="forte", key="crew", take=0, shift=0, who=None, 
     names = who or sorted(bank, key=lambda w: int(w[1:]))
     out = np.zeros((int(seconds * SR), 2), np.float32)
     moved = [dict(e, note=e["note"] + shift) for e in sorted(notes, key=lambda e: e["at"])]
+    drift = seeded("drift", key, take).normal(0, detune, len(names))
+    drift -= drift.mean()
     for i, w in enumerate(names):
         rng = seeded("sing", key, w, take)
         x = np.zeros(len(out))
-        sing(x, bank, w, moved, rng, detune=float(rng.normal(0, detune)), late=float(rng.normal(0.004, late)), breath=breath)
+        sing(x, bank, w, moved, rng, detune=float(drift[i]), late=float(rng.normal(0.004, late)), breath=breath)
         x = eq(x.astype(np.float32), ("hp", 110))
         side = (i / max(1, len(names) - 1) * 2 - 1) * width if len(names) > 1 else 0.0
         side = side if take % 2 == 0 else -side * 0.8

@@ -1,8 +1,9 @@
 import { type SimEvent, type World, bySlot } from "../sim/state.ts";
 import { type Look, MACHINES, SYSTEM } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
-import { Bank, type Cue, RATE, type Voice } from "./bank.ts";
+import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { Music } from "./music.ts";
+import { SOUNDS, type SoundName } from "./names.ts";
 
 export interface Ear {
   slot: number;
@@ -19,6 +20,12 @@ export interface Body {
   z: number;
 }
 
+export interface StageCue {
+  name: string;
+  slot?: number;
+  k: number;
+}
+
 interface Place {
   pan: number;
   far: number;
@@ -29,6 +36,9 @@ const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(
 const HOLD: Partial<Record<Look, number>> = { tracer: 0.028, missile: 0.07, fin: 0.05 };
 const ALARM = { lock: "warnLock", shot: "warnShot", missile: "warnMissile", laser: "warnLaser", melee: "warnMelee", mine: "warnMine", line: "warnLine" } as const;
 const HALL_WET = [0.2, 0.42, 0.4];
+const AIR = ["air0", "air1", "air2"] as const;
+const OPENING = ["sweep", "drop", "moor", "pose"] as const;
+const isSound = (name: string): name is SoundName => (SOUNDS as readonly string[]).includes(name);
 const weight = (machine: number): number => 1.07 - ((MACHINES[machine]?.hp ?? 640) - 430) / 420 * 0.15;
 
 export class Sound {
@@ -43,7 +53,7 @@ export class Sound {
   private ui!: GainNode;
   private hall!: ConvolverNode;
   private wet!: GainNode;
-  private stage = -1;
+  private berth = -1;
   private jets = new Map<number, { voice: Voice; tone: BiquadFilterNode; pan: StereoPannerNode }>();
   private lasers = new Map<number, Voice>();
   private strain = new Map<number, { voice: Voice; pan: StereoPannerNode }>();
@@ -51,7 +61,10 @@ export class Sound {
   private alarmAt = new Map<string, number>();
   private recent = new Map<string, number>();
   private gauge = new Map<number, number>();
+  private fuel = new Map<number, number>();
   private bell = 0;
+  private scene: Voice[] = [];
+  private fatal: Voice | null = null;
   volume = { sfx: 0.8, music: 0.55 };
 
   get state(): string {
@@ -59,12 +72,12 @@ export class Sound {
   }
 
   get opened(): Promise<unknown> {
-    return Promise.all([this.bank.opened, this.music.opened]);
+    return this.bank.opened;
   }
 
   start(): void {
     if (this.ctx) {
-      if (this.ctx.state === "suspended") void this.ctx.resume();
+      if (this.ctx.state !== "running") void this.ctx.resume();
       return;
     }
     const c = new AudioContext({ latencyHint: "interactive", sampleRate: RATE });
@@ -107,24 +120,26 @@ export class Sound {
   }
 
   private room(k: number): void {
-    if (this.stage === k || !this.bank.ready || !this.ctx) return;
-    this.stage = k;
+    if (this.berth === k || !this.bank.ready || !this.ctx) return;
+    this.berth = k;
     this.hall.buffer = this.bank.hall(this.ctx, k % HALL_WET.length);
     this.wet.gain.value = HALL_WET[k % HALL_WET.length]! * 0.36;
     if (this.air) this.bank.end(this.air, this.ctx, 0.3);
-    this.air = this.bank.play(this.ctx, `air${k}`, this.sfx, { gain: 0.5, loop: true });
+    this.air = this.bank.play(this.ctx, AIR[k % AIR.length]!, this.sfx, { gain: 0.5, loop: true });
   }
 
-  private bus(p: Place, to: AudioNode, wet = 1): AudioNode {
+  private bus(p: Place, to: AudioNode, wet = 1): Lane {
     const c = this.ctx!;
     const pan = c.createStereoPanner();
     pan.pan.value = clamp(p.pan, -1, 1);
+    const nodes: AudioNode[] = [pan];
     let head: AudioNode = pan;
     if (p.far > 0.04) {
       const f = c.createBiquadFilter();
       f.type = "lowpass";
       f.frequency.value = 900 + 15000 * (1 - p.far) ** 2.2;
       f.connect(pan);
+      nodes.push(f);
       head = f;
     }
     pan.connect(to);
@@ -132,8 +147,9 @@ export class Sound {
       const s = c.createGain();
       s.gain.value = wet * (0.6 + p.far * 1.6);
       pan.connect(s).connect(this.hall);
+      nodes.push(s);
     }
-    return head;
+    return { head, nodes };
   }
 
   private once(key: string, gap: number): boolean {
@@ -150,11 +166,8 @@ export class Sound {
     node.setTargetAtTime(node === this.veil.frequency ? 20000 : 1, t + hold, back);
   }
 
-  battle(w: World, ears: Ear[], threats: Threat[][], bodies: Body[]): void {
-    const c = this.ctx;
-    if (!c || c.state !== "running" || !this.bank.ready) return;
-    this.room(w.setup.stage);
-    const place = (x: number, y: number, z: number): Place => {
+  private locate(w: World, ears: Ear[]): (x: number, y: number, z: number) => Place {
+    return (x, y, z) => {
       let best = { pan: 0, far: 1, vol: 0 };
       for (const e of ears) {
         const f = bySlot(w, e.slot)!;
@@ -166,8 +179,16 @@ export class Sound {
       }
       return best;
     };
+  }
+
+  battle(w: World, ears: Ear[], threats: Threat[][], bodies: Body[]): void {
+    const c = this.ctx;
+    if (!c || c.state !== "running" || !this.bank.ready) return;
+    this.room(w.setup.stage);
+    this.music.clear();
+    const place = this.locate(w, ears);
     const mine = (s: number): boolean => ears.some((e) => e.slot === s);
-    const say = (name: string, e: SimEvent, own: boolean, cue: Cue = {}, wet = 1): Voice | null => {
+    const say = (name: SoundName, e: SimEvent, own: boolean, cue: Cue = {}, wet = 1): Voice | null => {
       const p = own ? { pan: 0, far: 0, vol: 1 } : place(e.x, e.y, e.z);
       if (ears.length > 1 && own) p.pan = (ears.find((q) => q.slot === e.a || q.slot === e.b)?.bias ?? 0) * 0.8;
       const gain = (cue.gain ?? 1) * (own ? 1 : p.vol * 0.86);
@@ -183,14 +204,14 @@ export class Sound {
     this.music.heat = this.pressure(w, ears);
   }
 
-  private tell(w: World, e: SimEvent, mine: (s: number) => boolean, say: (name: string, e: SimEvent, own: boolean, cue?: Cue, wet?: number) => Voice | null, ears: Ear[]): void {
+  private tell(w: World, e: SimEvent, mine: (s: number) => boolean, say: (name: SoundName, e: SimEvent, own: boolean, cue?: Cue, wet?: number) => Voice | null, ears: Ear[]): void {
     const own = mine(e.a);
     const actor = bySlot(w, e.a);
     switch (e.t) {
       case "shoot": {
         const look = e.s.split("|")[1] as Look;
         if (look === "laser") say("laserOn", e, own);
-        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(look, e, own, { rate: weight(actor?.machine ?? 0) });
+        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(isSound(look) ? look : "shell", e, own, { rate: weight(actor?.machine ?? 0) });
         break;
       }
       case "hit": {
@@ -229,7 +250,7 @@ export class Sound {
         if (this.once("wall", 0.035)) say("tick", e, false);
         break;
       case "kill":
-        say("kill", e, own || mine(e.b), { gain: own || mine(e.b) ? 1 : 1.5 });
+        this.fatal = say("kill", e, own || mine(e.b), { gain: own || mine(e.b) ? 1 : 1.5 });
         this.music.dip(0.3, 0.7);
         if (own) this.dip(this.veil.frequency, 700, 0.5, 0.4);
         break;
@@ -307,13 +328,53 @@ export class Sound {
         say("spawn", e, own, { gain: own ? 1 : 0.8 });
         break;
       case "over":
-        this.music.close(w.winner === 2 ? 0 : ears.some((q) => bySlot(w, q.slot)!.team === w.winner) ? 1 : -1);
+        this.music.close(this.outcome(w, ears), 2.6);
         break;
       default:
     }
   }
 
-  private jet(h: Body, place: (x: number, y: number, z: number) => Place, own: boolean, say: (name: string, e: SimEvent, own: boolean, cue?: Cue) => Voice | null): void {
+  private outcome(w: World, ears: Ear[]): number {
+    return w.winner === 2 ? 0 : ears.some((q) => bySlot(w, q.slot)!.team === w.winner) ? 1 : -1;
+  }
+
+  stage(cues: StageCue[], w: World, ears: Ear[]): void {
+    const c = this.ctx;
+    if (!c || c.state !== "running" || !this.bank.ready || !cues.length) return;
+    this.room(w.setup.stage);
+    const place = this.locate(w, ears);
+    const mine = (s: number): boolean => ears.some((e) => e.slot === s);
+    for (const q of cues) {
+      const f = q.slot === undefined ? undefined : bySlot(w, q.slot);
+      const own = !f || mine(f.slot);
+      const p = own ? { pan: 0, far: 0, vol: 1 } : place(f.x, f.y, f.z);
+      const near = own ? 1 : Math.max(0.45, p.vol);
+      const say = (name: SoundName, gain: number, rate = 1, wet = 1): Voice | null => this.bank.play(c, name, this.bus({ ...p, far: p.far * 0.5 }, this.sfx, wet), { gain: gain * near, rate });
+      const heft = f ? weight(f.machine) : 1;
+      const opening = OPENING.find((n) => n === q.name);
+      if (opening) {
+        if (opening === "sweep") this.music.rewind();
+        const v = say(opening, 0.55 + q.k * 0.45, q.name === "sweep" || q.name === "moor" ? 1 : heft, 1.4);
+        if (v) this.scene.push(v);
+      } else if (q.name === "ready") {
+        for (const v of this.scene) if (v.ends > c.currentTime + 0.7) this.bank.end(v, c, 0.12);
+        this.scene = [];
+        this.bank.play(c, "yoi", this.ui, { pick: 0 });
+      } else if (q.name === "go") {
+        this.bank.play(c, "kakare", this.ui, { pick: 0 });
+        this.music.enter();
+      } else if (q.name === "final") {
+        if (this.fatal) this.bank.end(this.fatal, c, 0.03);
+        this.fatal = null;
+        say("final", 1, 1, 1.4);
+        this.music.dip(0.12, 1.5);
+        this.dip(this.field.gain, 0.4, 1.1, 0.4);
+      } else if (q.name === "fall") say("fall", 0.6 + q.k * 0.4, heft, 1.4);
+      else if (q.name === "win" || q.name === "lose" || q.name === "draw") this.music.close(q.name === "win" ? 1 : q.name === "lose" ? -1 : 0, 0.03);
+    }
+  }
+
+  private jet(h: Body, place: (x: number, y: number, z: number) => Place, own: boolean, say: (name: SoundName, e: SimEvent, own: boolean, cue?: Cue) => Voice | null): void {
     const c = this.ctx!;
     const t = c.currentTime;
     let j = this.jets.get(h.slot);
@@ -323,7 +384,7 @@ export class Sound {
       tone.frequency.value = 400;
       const pan = c.createStereoPanner();
       tone.connect(pan).connect(own ? this.own : this.field);
-      const voice = this.bank.play(c, "boost", tone, { gain: 0, loop: true });
+      const voice = this.bank.play(c, "boost", { head: tone, nodes: [tone, pan] }, { gain: 0, loop: true });
       if (!voice) return;
       j = { voice, tone, pan };
       this.jets.set(h.slot, j);
@@ -379,7 +440,7 @@ export class Sound {
       if (!s) {
         const pan = c.createStereoPanner();
         pan.connect(this.field);
-        const voice = this.bank.play(c, "strain", pan, { gain: 0, loop: true });
+        const voice = this.bank.play(c, "strain", { head: pan, nodes: [pan] }, { gain: 0, loop: true });
         if (!voice) return;
         s = { voice, pan };
         this.strain.set(team, s);
@@ -418,6 +479,8 @@ export class Sound {
       const was = this.gauge.get(e.slot) ?? f.ex;
       for (const k of [50, 100]) if (was < k && f.ex >= k && !f.burstLeft) this.bank.play(c, "gauge", this.ui, { pick: 0, gain: 0.7, rate: k === 100 ? 1.122 : 1 });
       this.gauge.set(e.slot, f.ex);
+      if (f.boost <= 0 && (this.fuel.get(e.slot) ?? 0) > 0 && f.hp > 0) this.bank.play(c, "spent", this.bus({ pan: ears.length > 1 ? e.bias * 0.8 : 0, far: 0, vol: 1 }, this.own, 0.4), { gain: 0.9 });
+      this.fuel.set(e.slot, f.boost);
     }
     const left = Math.ceil(w.timeLeft / 60);
     if (left === 30 && this.bell !== 30 && !w.over) this.bank.play(c, "time", this.ui, { pick: 0 });
@@ -438,7 +501,7 @@ export class Sound {
   blip(kind: "move" | "ok" | "back" | "go" | "count" | "last" | "done"): void {
     if (!this.ctx) return;
     const c = this.ctx;
-    const name = { move: "move", ok: "ok", back: "leave", go: "depart", count: "count", last: "count", done: "gauge" }[kind];
+    const name = ({ move: "move", ok: "ok", back: "leave", go: "depart", count: "count", last: "count", done: "gauge" } as const)[kind];
     void this.bank.opened.then(() => this.bank.play(c, name, this.ui, kind === "count" ? { pick: 0 } : kind === "last" ? { pick: 1 } : {}));
   }
 
@@ -449,11 +512,13 @@ export class Sound {
     for (const v of this.lasers.values()) this.bank.end(v, c, 0.05);
     for (const s of this.strain.values()) this.bank.end(s.voice, c, 0.05);
     if (this.air) this.bank.end(this.air, c, 0.3);
+    this.music.hush();
     this.air = null;
-    this.stage = -1;
+    this.berth = -1;
     this.jets.clear();
     this.lasers.clear();
     this.strain.clear();
     this.gauge.clear();
+    this.fuel.clear();
   }
 }

@@ -27,33 +27,34 @@ def debris(i, r, seconds, spec="f:263925"):
     return eq(x, ("hp", 350), ("lp", 7000))
 
 
-@sound(-12.5, 5, 0.8, glue=2, drive=4)
+@sound(-12, 5, 1.0, glue=2, drive=3)
 def hurt(i, r):
-    slam = decay(take(STOMP[i % 4], 0.55, hit=[0, 1, 0, 1, 0][i], semi=2 - 0.8 * i, tail=0.25), 0.6)
-    ring = iron(GOOD[i % len(GOOD)], 0.8, -10 + i, 0.7)
+    slam = decay(take("f:406197", 1.0, semi=3 - 0.9 * i, tail=0.5), 1.3)
+    ring = iron(GOOD[i % len(GOOD)], 0.9, -9 + i, 0.8)
     bang = decay(eq(take("f:414848", 0.4, semi=2 - i * 0.6), ("hp", 120), ("lp", 7000)), 0.4)
-    low = decay(eq(take("f:189778", 0.4, hit=i % 3, semi=-4), ("lp", 220), ("bell", 68, 5, 1)), 0.32)
-    crunch = decay(eq(take(CRASH[i % 4], 0.4, semi=-2), ("hp", 900)), 0.3)
-    return layer((slam, 0), (ring, -5, 2), (bang, -2), (low, 0), (crunch, -8, 6))
+    low = decay(eq(take("f:189778", 0.5, hit=i % 3, semi=-4), ("lp", 220), ("bell", 68, 5, 1)), 0.4)
+    crunch = decay(eq(take("f:177959", 0.6, semi=1 - i), ("hp", 700)), 0.5)
+    return layer((slam, 0), (ring, -4, 2), (bang, -3), (low, 0), (crunch, -5, 4))
 
 
-@sound(-10.5, 3, 1.6, glue=2, drive=4)
+@sound(-10.5, 3, 2.0, glue=2, drive=3)
 def maul(i, r):
     base = hurt(i, r)
-    boom = decay(eq(take("f:189778", 1.2, hit=i % 3, semi=-3), ("lp", 1600)), 0.9)
-    hull = iron(GOOD[(i + 3) % len(GOOD)], 1.5, -15 + i, 1.4)
-    tear = vol(eq(take("f:399453", 1.1, at=0.4 + 0.6 * i, semi=-9), ("hp", 160), ("lp", 5200)), [(0, -20), (0.12, 0), (1.0, -30)])
+    boom = decay(eq(take("f:189778", 1.4, hit=i % 3, semi=-3), ("lp", 1600)), 1.1)
+    wreck = decay(eq(take("f:177959", 1.9, semi=-3 - i, tail=0.9), ("hp", 120)), 2.2)
+    hull = iron(GOOD[(i + 3) % len(GOOD)], 1.6, -15 + i, 1.4)
     glass = decay(eq(take(["f:378285", "f:321139", "f:401619"][i], 0.9, semi=-3), ("hp", 1400)), 0.9)
-    return layer((base, 0), (boom, -1), (hull, -6, 6), (tear, -13, 60), (glass, -14, 40), (debris(i, r, 1.0), -15, 120))
+    return layer((base, 0), (boom, -1), (wreck, -2, 8), (hull, -7, 6), (glass, -12, 40), (debris(i, r, 1.2), -15, 160))
 
 
 @sound(-15, 5, 0.6, glue=2, drive=4)
 def hit(i, r):
-    clank = iron(GOOD[(i * 2) % len(GOOD)], 0.5, -2 + 1.2 * i, 0.34)
-    strike = decay(take(["f:386116", "f:386117", "f:386119", "f:386120", "f:386108"][i], 0.35, semi=-3 + r.uniform(-1, 1)), 0.26)
-    pop = decay(eq(take("f:189778", 0.4, hit=i % 3, semi=5), ("hp", 90), ("lp", 7500)), 0.34)
+    clank = iron(GOOD[(i * 2) % len(GOOD)], 0.4, -4 + 1.2 * i, 0.22)
+    strike = decay(take(["f:386116", "f:386117", "f:386119", "f:386120", "f:386108"][i], 0.35, semi=-6 + r.uniform(-1, 1)), 0.18)
+    pop = decay(eq(take("f:189778", 0.5, hit=i % 3, semi=5), ("hp", 90), ("lp", 7500)), 0.45)
+    bite = decay(eq(take("f:177959", 0.4, semi=4 - i), ("hp", 1200)), 0.3)
     spray = vol(eq(take("f:386221", 0.4, at=0.05 + 0.08 * i, semi=2), ("hp", 2200)), [(0, 0), (0.35, -34)])
-    return layer((clank, -2), (strike, -5), (pop, 0), (spray, -14, 18))
+    return layer((clank, -7), (strike, -9), (pop, 0), (bite, -3, 2), (spray, -13, 18))
 
 
 @sound(-13, 4, 1.1, glue=2, drive=4)
@@ -72,13 +73,13 @@ def tick(i, r):
     return layer((slap, 0), (dirt, -5, 4), (low, -5))
 
 
-@sound(-13.5, 5, 1.1, glue=1.8, drive=2)
+@sound(-13.5, 5, 1.5, glue=1.6, drive=1)
 def guard(i, r):
-    shield = iron(GOOD[i % len(GOOD)], 1.0, -5 + 0.7 * i, 0.9)
-    second = iron(GOOD[(i + 2) % len(GOOD)], 0.8, -9 + i, 0.7)
-    edge = decay(eq(take(WIRE[i % 5], 0.6, semi=-3 + i), ("hp", 900)), 0.45)
+    shield = iron(GOOD[i % len(GOOD)], 1.5, -8 + 0.7 * i, 1.6)
+    second = iron(GOOD[(i + 2) % len(GOOD)], 1.3, -12 + i, 1.4)
+    edge = decay(eq(take(WIRE[i % 5], 0.9, semi=-3 + i), ("hp", 900)), 0.8)
     push = decay(eq(take("f:414848", 0.3, semi=0), ("lp", 1800)), 0.2)
-    return layer((shield, 0), (second, -3), (edge, -10), (push, -4), (pew(i, r), -13, 2))
+    return layer((shield, 0), (second, -1), (edge, -9), (push, -7))
 
 
 def pew(i, r):
@@ -157,9 +158,10 @@ def heave(i, r):
     return layer((air, 0), (jet, -1), (chain, -13), (low, -2))
 
 
-@sound(-13, 2, 1.1, glue=1.6, drive=2)
+@sound(-13, 2, 1.7, glue=1.5, drive=1)
 def counter(i, r):
-    bell = decay(take("f:353233", 1.0, semi=5 + 2 * i), 0.8)
-    edge = decay(take(CLASH[(i * 4) % len(CLASH)], 0.7, semi=0), 0.7)
+    edge = decay(take(CLASH[(i * 4) % len(CLASH)], 0.8, semi=3, tail=0.4), 0.9)
+    bell = decay(take("f:353233", 1.6, semi=3 + 2 * i, tail=0.9), 1.8)
+    glass = decay(eq(take("f:255659", 1.4, semi=4 + 3 * i, tail=0.8), ("hp", 400)), 1.4)
     push = decay(eq(take("f:414848", 0.3, semi=2), ("lp", 2200)), 0.2)
-    return layer((edge, 0), (bell, -4), (push, -2), (pew(i, r), -9))
+    return layer((edge, -4), (bell, 0), (glass, -2, 4), (push, -4))

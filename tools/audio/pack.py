@@ -87,12 +87,12 @@ def main():
     err = y[shift : shift + n] - x[:n]
     print(f"{len(x) / SR:.1f}秒 {os.path.getsize(path) / 1e6:.2f}MB ずれ{shift}標本 差{20 * np.log10(np.sqrt((err**2).mean()) / np.sqrt((x**2).mean())):.1f}dB")
     json.dump(dict(mark=MARK, sounds=sounds, loops=loops, halls=rooms), open(os.path.join(target, "sfx.json"), "w"), separators=(",", ":"))
+    names = "".join(f'  "{n}",\n' for n in sorted(sounds))
+    with open(os.path.join(os.path.dirname(__file__), "../../src/audio/names.ts"), "w") as f:
+        f.write(f"export const SOUNDS = [\n{names}] as const;\nexport type SoundName = (typeof SOUNDS)[number];\n")
 
 
 if __name__ == "__main__":
-    import arms
-    import hits
-    import moves
-    import signals
+    import sfx
 
     main()

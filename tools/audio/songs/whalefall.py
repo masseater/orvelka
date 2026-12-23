@@ -19,6 +19,7 @@ SECTIONS = [("intro", 0, 4), ("riff", 4, 8), ("theme", 12, 8), ("climb", 20, 4),
 LOOP = (6, 62)
 HOT = (24, 40)
 END = 63
+LOUD = -11.0
 
 GUITAR = {
     0: ["r16", "r16", "E25!s16", "D25!s8 B15!s4 r4"],
@@ -115,5 +116,5 @@ def stems(st):
     return out
 
 
-LEVEL = dict(drums=-15.5, guitars=-18.5, bass=-19.5, lead=-18.5, harmony=-20.0, choir=-17.5, shout=-19.0, brass=-19.5, strings=-20.5, pluck=-20.5, iron=-22.0)
+LEVEL = dict(drums=-14.0, guitars=-19.7, bass=-19.5, lead=-18.5, harmony=-20.0, choir=-17.5, shout=-19.0, brass=-19.5, strings=-20.5, pluck=-20.5, iron=-22.0)
 RIDE = dict(guitars=[(0, 12, 0.5), (12, 24, -2.0), (24, 40, -2.0), (40, 48, 0), (48, 56, -2.0), (56, 70, 0.5)], lead=[(12, 20, -1.0), (24, 40, -3.5), (48, 56, 1.0)], brass=[(0, 4, 2.0), (24, 40, 0), (40, 48, 2.0)])

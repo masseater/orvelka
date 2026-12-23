@@ -107,14 +107,14 @@ def needle(i, r):
     return layer((tick, 0), (ping, -9, 2), (dart, -4, 3), (low, -3))
 
 
-@sound(-14.5, 3, 1.0, drive=3)
+@sound(-14.5, 3, 1.1, drive=3)
 def spear(i, r):
+    loose = take("f:394180", 0.5, semi=-5 + i, tail=0.2)
     pop = eq(launch(0.5, 0 + i, 0.4), ("lp", 5200))
-    snap = decay(eq(take(HEAVY[i % 2], 0.25, semi=1, tail=0.15), ("hp", 300)), 0.2)
-    shaft = decay(take(WIRE[i], 0.7, semi=-8 + i), 0.55)
-    chain = vol(eq(take("o:chain-winch-sounds/x/winch.zip/winch/winch - Marker #8.wav", 0.8, at=0.3 + 0.4 * i, semi=5), ("hp", 700)), [(0, -8), (0.05, 0), (0.7, -20)])
-    air = vol(eq(take("f:349817", 0.5, at=0.6, semi=-3 + i), ("hp", 200)), [(0, -10), (0.05, 0), (0.45, -38)])
-    return layer((pop, 0), (snap, -1), (shaft, -11, 4), (chain, -9, 40), (air, -7, 6))
+    snap = decay(eq(take(HEAVY[i % 2], 0.3, semi=1, tail=0.2), ("hp", 300)), 0.3)
+    chain = vol(eq(take("f:386172", 0.75, semi=-3 + i), ("hp", 400)), [(0, 0), (0.7, -14)])
+    air = vol(eq(take("f:88532", 0.7, at=0.72, semi=1 + i), ("hp", 160)), [(0, -8), (0.05, 0), (0.6, -34)])
+    return layer((loose, 0), (pop, -2), (snap, -4), (chain, -7, 60), (air, -4, 6))
 
 
 @sound(-16, 3, 0.8, drive=2)
@@ -150,12 +150,12 @@ def barnacle(i, r):
     return layer((clank, -3), (suck, -2, 6), (pop, 0))
 
 
-@sound(-17.5, 6, 0.36, glue=2, drive=4)
+@sound(-17.5, 6, 0.55, glue=2, drive=3)
 def tracer(i, r):
-    shot = decay(take(["g:AR-15/D_32P.wav", "g:SKS/U_14P.wav", "g:PPSh/P_30P.wav"][i % 3], 0.3, semi=0.5 + r.uniform(-1, 1), tail=0.16), 0.22)
-    low = decay(eq(take("f:162258", 0.2, at=0.02, semi=2 + 0.4 * i), ("lp", 380)), 0.13)
+    shot = decay(take(["g:AR-15/D_32P.wav", "g:SKS/U_14P.wav", "g:PPSh/P_30P.wav"][i % 3], 0.55, semi=-0.5 + r.uniform(-1, 1), tail=0.35), 0.8)
+    low = decay(eq(take("f:162258", 0.25, at=0.02, semi=2 + 0.4 * i), ("lp", 380)), 0.16)
     port = eq(take("f:386308", 0.05, semi=2 + r.uniform(-1, 1), tail=0.03), ("hp", 1400))
-    return layer((shot, 0), (low, -4), (port, -12, 34 + i))
+    return layer((shot, 0), (low, -5), (port, -14, 34 + i))
 
 
 @sound(-16, 5, 1.0, drive=3)
@@ -167,12 +167,13 @@ def missile(i, r):
     return layer((kick, -1), (motor, -2, 8), (burn, -3, 8))
 
 
-@sound(-15.5, 3, 1.0, drive=2)
+@sound(-15.5, 3, 1.1, drive=2)
 def hook(i, r):
     pop = eq(launch(0.4, 3 + i, 0.3), ("lp", 3600))
-    chain = vol(eq(take("o:chain-winch-sounds/x/winch.zip/winch/winch - Marker #9.wav", 0.9, at=0.3 + 0.5 * i, semi=3 + i), ("hp", 300)), [(0, -6), (0.06, 0), (0.6, -6), (0.9, -30)])
+    links = vol(eq(take("f:386213", 0.9, semi=-3 + i, tail=0.4), ("hp", 250)), [(0, -3), (0.05, 0), (0.9, -16)])
+    pulley = vol(eq(take("f:386172", 0.75, semi=1 + i), ("hp", 300)), [(0, 0), (0.6, -8)])
     air = vol(eq(take(["f:60003", "f:60004", "f:60005"][i], 0.4, semi=-4), ("hp", 200)), [(0, -10), (0.1, 0), (0.4, -30)])
-    return layer((pop, 0), (chain, -3, 14), (air, -6, 10))
+    return layer((pop, -2), (links, 0, 14), (pulley, -3, 90), (air, -5, 10))
 
 
 @sound(-16, 3, 0.9, drive=2, glue=1.4)
@@ -186,12 +187,12 @@ def blade(i, r):
     return layer(*turns, (edge, -8), (push, -5))
 
 
-@sound(-17.5, 4, 0.6, drive=2)
+@sound(-17.5, 4, 0.75, drive=1)
 def fin(i, r):
     kick = eq(take(["f:386245", "f:386242", "f:386304", "f:386308"][i], 0.1, semi=1, tail=0.06), ("hp", 200))
-    air = vol(eq(take("f:349817", 0.55, at=0.62, semi=3 + 1.2 * i), ("hp", 500)), [(0, -10), (0.05, 0), (0.2, -3), (0.5, -36)])
-    jet = vol(eq(take("f:386384", 0.4, semi=-2 + i, tail=0.2), ("hp", 700)), [(0, -6), (0.02, 0), (0.35, -34)])
-    return layer((kick, 0), (air, -6, 8), (jet, -3, 4))
+    air = take(["f:349786", "f:349790", "f:349786", "f:349790"][i], 0.6, at=[0.5, 0.24, 0.52, 0.27][i], semi=2 + 1.1 * i, tail=0.2)
+    air = vol(eq(bend(air, [(0, 0), (0.1, 3), (0.6, -3)], 0.55), ("hp", 350)), [(0, -8), (0.03, 0), (0.18, -4), (0.55, -32)])
+    return layer((kick, -4), (air, 0, 6))
 
 
 @sound(-18, 3, 0.7, drive=2)

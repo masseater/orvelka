@@ -3,44 +3,51 @@ import { decode, slip } from "./bank.ts";
 export type Mood = "menu" | "battle0" | "battle1" | "battle2" | "off";
 
 interface Track {
-  stems: string[];
+  file: string;
   mark: number;
-  from: number;
-  to: number;
+  start: number;
   bar: number;
-  loop: boolean;
+  loop: [number, number] | null;
+  hot: [number, number] | null;
+  enter: number | null;
 }
 
-interface Playing {
-  name: string;
-  nodes: AudioBufferSourceNode[];
-  gains: GainNode[];
-  out: GainNode;
-  since: number;
+interface Deck {
   track: Track;
+  tape: AudioBuffer;
+  late: number;
+  node: AudioBufferSourceNode;
+  gain: GainNode;
+  begun: number;
+  from: number;
+  turning: number;
 }
 
 const LOUD = 0.9;
+const SEAM = 0.012;
+const AHEAD = 0.12;
+const ENCORES = 2;
+const REST = 24;
+const VERDICT = ["draw", "win", "lose"] as const;
 
 export class Music {
   private ctx: BaseAudioContext | null = null;
   private master!: GainNode;
   private duck!: GainNode;
+  private veil!: BiquadFilterNode;
   private tapes = new Map<string, Promise<AudioBuffer>>();
   private score: Promise<Record<string, Track>>;
-  private now: Playing | null = null;
+  private deck: Deck | null = null;
   private mood: Mood = "off";
   private turn = 0;
   private wanted = 0.55;
-  private hot = false;
+  private encores = 0;
+  private cooled = -REST;
+  private verdict = "";
 
   constructor(private base: string) {
     this.score = fetch(`${base}music.json`).then((r) => r.json() as Promise<Record<string, Track>>);
     this.score.catch(() => undefined);
-  }
-
-  get opened(): Promise<unknown> {
-    return this.score.then((s) => Promise.all(Object.keys(s).map((k) => this.fetch(k))));
   }
 
   join(c: BaseAudioContext, out: AudioNode): void {
@@ -48,7 +55,10 @@ export class Music {
     this.master = c.createGain();
     this.master.gain.value = this.wanted * LOUD;
     this.duck = c.createGain();
-    this.duck.connect(this.master).connect(out);
+    this.veil = c.createBiquadFilter();
+    this.veil.type = "lowpass";
+    this.veil.frequency.value = 20000;
+    this.duck.connect(this.veil).connect(this.master).connect(out);
   }
 
   set level(v: number) {
@@ -56,78 +66,133 @@ export class Music {
     if (this.ctx) this.master.gain.setTargetAtTime(v * LOUD, this.ctx.currentTime, 0.1);
   }
 
-  private async fetch(name: string): Promise<AudioBuffer[]> {
-    const t = (await this.score)[name];
-    if (!t) return [];
-    return Promise.all(t.stems.map((file) => {
-      let tape = this.tapes.get(file);
-      if (!tape) {
-        tape = fetch(this.base + file).then((r) => r.arrayBuffer()).then(decode);
-        this.tapes.set(file, tape);
-      }
-      return tape;
-    }));
+  private async load(name: string): Promise<{ track: Track; tape: AudioBuffer } | null> {
+    const track = (await this.score)[name];
+    if (!track) return null;
+    let tape = this.tapes.get(name);
+    if (!tape) {
+      tape = fetch(this.base + track.file).then((r) => r.arrayBuffer()).then(decode);
+      this.tapes.set(name, tape);
+      tape.catch(() => this.tapes.delete(name));
+    }
+    return { track, tape: await tape };
   }
 
-  prepare(mood: Mood): void {
-    void this.fetch(mood).catch(() => undefined);
+  prepare(mood: Mood): Promise<unknown> {
+    if (mood === "off") return Promise.resolve();
+    for (const k of this.tapes.keys()) if (k.startsWith("battle") && k !== mood && k !== this.mood) this.tapes.delete(k);
+    return Promise.all([mood, "win", "lose", "draw"].map((k) => this.load(k))).catch(() => undefined);
   }
 
-  private fade(p: Playing, seconds: number): void {
-    const t = this.ctx!.currentTime;
-    p.out.gain.setTargetAtTime(0, t, seconds / 3);
-    for (const n of p.nodes) n.stop(t + seconds * 1.6);
+  private spin(track: Track, tape: AudioBuffer, from: number, at: number, rise: number): Deck {
+    const c = this.ctx!;
+    const late = slip(tape, track.mark);
+    const node = c.createBufferSource();
+    node.buffer = tape;
+    const gain = c.createGain();
+    node.connect(gain).connect(this.duck);
+    if (track.loop) {
+      node.loop = true;
+      node.loopStart = track.loop[0] + late;
+      node.loopEnd = track.loop[1] + late;
+    }
+    gain.gain.setValueAtTime(rise ? 0 : 1, at);
+    if (rise) gain.gain.linearRampToValueAtTime(1, at + rise);
+    node.start(at, Math.max(0, from + late));
+    node.onended = () => {
+      node.disconnect();
+      gain.disconnect();
+    };
+    return { track, tape, late, node, gain, begun: at, from, turning: 0 };
+  }
+
+  private drop(d: Deck, at: number, fall: number): void {
+    d.gain.gain.cancelScheduledValues(at);
+    d.gain.gain.setValueAtTime(1, at);
+    d.gain.gain.linearRampToValueAtTime(0, at + fall);
+    d.node.stop(at + fall + 0.05);
+  }
+
+  private where(d: Deck, t: number): number {
+    const p = d.from + Math.max(0, t - d.begun);
+    const l = d.track.loop;
+    return l && p >= l[1] ? l[0] + (p - l[0]) % (l[1] - l[0]) : p;
   }
 
   play(mood: Mood): void {
-    if (mood === this.mood && this.now) return;
+    if (mood === this.mood) return;
     this.mood = mood;
+    this.verdict = "";
     const turn = ++this.turn;
     if (!this.ctx) return;
-    if (this.now) this.fade(this.now, 0.7);
-    this.now = null;
-    if (mood !== "off") void this.begin(mood, turn, 0.05);
+    this.clear();
+    if (this.deck) this.drop(this.deck, this.ctx.currentTime, 0.7);
+    this.deck = null;
+    this.encores = 0;
+    this.cooled = -REST;
+    if (mood === "off") return;
+    void this.prepare(mood);
+    void this.begin(mood, turn, 0.05);
   }
 
   private async begin(name: string, turn: number, lead: number): Promise<void> {
-    const [score, tapes] = await Promise.all([this.score, this.fetch(name)]).catch(() => [null, []] as [null, AudioBuffer[]]);
+    const got = await this.load(name).catch(() => null);
     const c = this.ctx;
-    const track = score?.[name];
-    if (!c || !track || !tapes.length || turn !== this.turn) return;
-    const out = c.createGain();
-    out.connect(this.duck);
-    const since = c.currentTime + lead;
-    const gains: GainNode[] = [];
-    const nodes = tapes.map((tape, k) => {
-      const late = slip(tape, track.mark);
-      const n = c.createBufferSource();
-      n.buffer = tape;
-      const g = c.createGain();
-      g.gain.value = k === 0 || this.hot ? 1 : 0;
-      n.connect(g).connect(out);
-      if (track.loop) {
-        n.loop = true;
-        n.loopStart = track.from + late;
-        n.loopEnd = track.to + late;
-      }
-      n.start(since, Math.max(0, track.from + late));
-      gains.push(g);
-      return n;
+    if (!c || !got || turn !== this.turn) return;
+    const { track, tape } = got;
+    this.deck = this.spin(track, tape, track.start, c.currentTime + lead, 0);
+    if (track.loop) return;
+    this.deck.node.addEventListener("ended", () => {
+      if (turn === this.turn) this.play("menu");
     });
-    this.now = { name, nodes, gains, out, since, track };
   }
 
   set heat(v: number) {
-    const next = this.hot ? v > 0.3 : v >= 0.5;
-    if (next === this.hot) return;
-    this.hot = next;
-    const p = this.now;
-    if (!p || !this.ctx || p.gains.length < 2) return;
-    const t = this.ctx.currentTime;
-    const bars = Math.ceil((t - p.since) / p.track.bar);
-    const at = Math.max(t, p.since + bars * p.track.bar);
-    p.gains[1]!.gain.cancelScheduledValues(t);
-    p.gains[1]!.gain.setTargetAtTime(next ? 1 : 0, at - (next ? 0.012 : 0), next ? 0.01 : 0.5);
+    const c = this.ctx;
+    const d = this.deck;
+    const h = d?.track.hot;
+    if (!c || !d || !h) return;
+    const t = c.currentTime;
+    if (t < d.turning) return;
+    const p = this.where(d, t);
+    if (p >= h[0] && p < h[1]) {
+      if (h[1] - p > AHEAD * 2) return;
+      if (v >= 0.3 && this.encores < ENCORES) this.jump(d, t + (h[1] - p));
+      else {
+        this.encores = 0;
+        this.cooled = t;
+      }
+      return;
+    }
+    if (v < 0.5 || t - this.cooled < REST) return;
+    const bars = Math.ceil((p + AHEAD - d.track.start) / d.track.bar);
+    this.jump(d, t + d.track.start + bars * d.track.bar - p);
+  }
+
+  private jump(d: Deck, at: number): void {
+    this.encores++;
+    this.leap(d, d.track.hot![0], at);
+  }
+
+  private leap(d: Deck, to: number, at: number): void {
+    this.drop(d, at - SEAM, SEAM * 2);
+    this.deck = this.spin(d.track, d.tape, to - SEAM, at - SEAM, SEAM);
+    this.deck.turning = at + d.track.bar;
+  }
+
+  enter(): void {
+    const c = this.ctx;
+    const d = this.deck;
+    const e = d?.track.enter;
+    if (!c || !d || !e) return;
+    if (this.where(d, c.currentTime) < e - 0.05) this.leap(d, e, c.currentTime + SEAM * 2);
+  }
+
+  rewind(): void {
+    const c = this.ctx;
+    const d = this.deck;
+    if (!c || !d?.track.enter) return;
+    if (this.where(d, c.currentTime) - d.track.start > 0.4) this.leap(d, d.track.start, c.currentTime + SEAM * 2);
   }
 
   dip(to: number, hold: number): void {
@@ -139,12 +204,29 @@ export class Music {
     g.setTargetAtTime(1, t + hold, 0.22);
   }
 
-  close(result: number): void {
-    if (!this.ctx) return;
+  hush(): void {
+    if (!this.ctx || !this.mood.startsWith("battle")) return;
+    this.veil.frequency.setTargetAtTime(620, this.ctx.currentTime, 0.05);
+  }
+
+  clear(): void {
+    if (this.ctx && this.veil.frequency.value < 19000) this.veil.frequency.setTargetAtTime(20000, this.ctx.currentTime, 0.06);
+  }
+
+  close(result: number, wait = 0.4): void {
+    const c = this.ctx;
+    if (!c) return;
+    const name = VERDICT.at(Math.sign(result))!;
+    if (this.verdict === name && this.deck && this.deck.begun < c.currentTime + wait) return;
+    this.verdict = name;
     const turn = ++this.turn;
     this.mood = "off";
-    if (this.now) this.fade(this.now, 0.25);
-    this.now = null;
-    void this.begin(result > 0 ? "win" : result < 0 ? "lose" : "draw", turn, 0.35);
+    const d = this.deck;
+    if (d) {
+      if (d.begun > c.currentTime) d.node.stop();
+      else this.drop(d, c.currentTime, Math.min(1.2, 0.35 + wait * 0.3));
+    }
+    this.deck = null;
+    void this.begin(name, turn, wait);
   }
 }

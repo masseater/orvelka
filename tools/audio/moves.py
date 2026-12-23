@@ -34,11 +34,12 @@ def step(i, r):
     return layer((pop, 0), (gas, -2), (slide, -3, 4), (tick, -8))
 
 
-@sound(-16.5, 4, 0.7, glue=1.6, drive=2)
+@sound(-16.5, 4, 0.9, glue=1.6, drive=1)
 def cancel(i, r):
     base = step(i, r)
-    ring = decay(eq(take(WIRE[[1, 0, 3, 2][i]], 0.8, semi=[4, 6, 4, 9][i]), ("hp", 1100)), 0.75)
-    return layer((base, 0), (ring, -5, 4), (pew(i, r), -5, 2))
+    ring = decay(eq(take("f:255659", 0.9, semi=[7, 9, 7, 12][i], tail=0.5), ("hp", 900)), 0.9)
+    wire = decay(eq(take(WIRE[[1, 0, 3, 2][i]], 0.5, semi=[4, 6, 4, 9][i]), ("hp", 1100)), 0.5)
+    return layer((base, -4), (ring, 1, 2), (wire, -4, 4))
 
 
 @sound(-18.5, 4, 0.7, glue=1.6, drive=2)
@@ -58,21 +59,22 @@ def land(i, r):
     return layer((foot, 0), (low, 0), (knee, -10, 30), (dust, -14, 14))
 
 
-@sound(-13, 4, 1.05, glue=2, drive=4)
+@sound(-13, 4, 1.3, glue=2, drive=3)
 def stomp(i, r):
+    slam = decay(take("f:406197", 1.2, semi=-3 - 0.8 * i, tail=0.6), 1.5)
     foot = decay(take(STOMP[(i + 1) % 4], 0.8, hit=i % 2, semi=-2 - 0.7 * i, tail=0.4), 0.9)
-    hull = iron(GOOD[i % len(GOOD)], 0.9, -13 + i, 0.6)
+    hull = iron(GOOD[i % len(GOOD)], 0.9, -13 + i, 0.7)
     low = decay(eq(take("f:189778", 0.7, hit=i % 3, semi=-7), ("lp", 240), ("bell", 58, 5, 1)), 0.6)
     chain = vol(eq(take("f:386213", 0.6, semi=-3 + i), ("hp", 500)), [(0, -4), (0.6, -30)])
-    vent = vol(eq(take("f:140036", 0.8, at=0.3 + 0.3 * i, semi=0), ("hp", 700)), [(0, -20), (0.1, 0), (0.7, -32)])
-    return layer((foot, 0), (hull, -5), (low, 1), (chain, -13, 40), (vent, -12, 120), (debris(i, r, 0.8), -13, 30))
+    return layer((slam, 0), (foot, -2), (hull, -5), (low, 1), (chain, -12, 40), (debris(i, r, 0.9), -13, 30))
 
 
-@sound(-24, 6, 0.34, glue=1.6, drive=2)
+@sound(-24, 6, 0.42, glue=1.6, drive=1)
 def walk(i, r):
-    foot = decay(eq(take(STOMP[i % 4], 0.3, hit=i % 2, semi=6 - i * 0.6, tail=0.15), ("lp", 5000)), 0.3)
-    knee = vol(eq(take(SERVO[i % 4], 0.3, at=0.25 + 0.06 * i, semi=7), ("hp", 400), ("lp", 7000)), [(0, -20), (0.05, 0), (0.28, -30)])
-    return layer((foot, 0), (knee, -9))
+    foot = decay(take(STOMP[i % 4], 0.42, hit=i % 2, semi=4 - i * 0.6, tail=0.2), 0.5)
+    plate = iron(GOOD[(i + 1) % len(GOOD)], 0.4, -7 + i, 0.3)
+    knee = vol(eq(take(SERVO[i % 4], 0.3, at=0.25 + 0.06 * i, semi=5), ("hp", 300), ("lp", 5000)), [(0, -20), (0.05, 0), (0.28, -30)])
+    return layer((foot, 0), (plate, -6), (knee, -15))
 
 
 @sound(-13, 3, 1.4, glue=2, drive=4)
@@ -91,12 +93,23 @@ def wake(i, r):
     return layer((servo, 0), (chain, -10, 60))
 
 
-@sound(-17, 2, 0.75, glue=1.6, drive=2)
+@sound(-17, 2, 0.9, glue=1.6, drive=2)
 def empty(i, r):
-    cough = decay(eq(take(["f:113194", "f:54512"][i], 0.6, semi=-3, tail=0.2), ("hp", 90), ("lp", 6000)), 0.8)
+    crank = take("f:141534", 0.62, at=[0.35, 1.6][i], semi=-2 - i, tail=0.12)
+    crank = vol(eq(crank, ("hp", 110), ("lp", 6000)), [(0, 0), (0.35, -3), (0.6, -24)])
     vent = vol(eq(take("f:386371", 0.4, semi=-7), ("hp", 200)), [(0, 0), (0.4, -30)])
     knock = decay(take("f:386196", 0.4, semi=-8), 0.3)
-    return layer((cough, 0), (vent, -5, 40), (knock, -5))
+    return layer((crank, 0), (vent, -9, 30), (knock, -6, 480))
+
+
+@sound(-15, 2, 0.95, glue=1.6, drive=2)
+def spent(i, r):
+    rotor = eq(take("f:320474", 0.95, at=0.78 + 0.05 * i, semi=7 + i, tail=0.3), ("hp", 130), ("lp", 5200))
+    rotor = vol(rotor, [(0, -3), (0.3, 0), (0.9, -14)])
+    latch = decay(eq(take("f:386196", 0.3, semi=-3 - i), ("hp", 160)), 0.22)
+    drop = decay(eq(iron(GOOD[i], 0.5, -7, 0.35), ("hp", 90)), 0.4)
+    vent = vol(eq(take("f:388565", 0.5, at=0.08, semi=1 + i, tail=0.2), ("hp", 1200)), [(0, 0), (0.12, -4), (0.45, -30)])
+    return layer((rotor, -7), (latch, 1, 0), (drop, 2, 95), (vent, -5, 102))
 
 
 @sound(0, 1, 6, loop=True)

@@ -2,7 +2,7 @@
 
 ブラウザで動く2対2の3D対戦アクション。[すぐに遊ぶ](https://masseater.github.io/orvelka/)
 
-WebGPU が動くブラウザ([Chrome、Edge、Safari 26 以降、Windows と macOS の Firefox](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status))で開く。動かないブラウザでは WebGL 2 で描く。形、動き、音、書体はすべてコードで作っていて、外部の素材は使っていない。設定とリプレイはブラウザに保存される。
+WebGPU が動くブラウザ([Chrome、Edge、Safari 26 以降、Windows と macOS の Firefox](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status))で開く。動かないブラウザでは WebGL 2 で描く。形、動き、書体はすべてコードで作っている。曲と効果音は、楽器の演奏と実物の音の録音から作った([素材の一覧](docs/sources.md))。設定とリプレイはブラウザに保存される。
 
 ## 操作
 
@@ -50,5 +50,8 @@ pnpm build
 | 起動から再戦までの自動操作 | `node tools/e2e.mjs out solo`(ほかに tag、pair、course、training、options、bench) |
 | 入力から画面が変わるまで | `node tools/latency.mjs` |
 | 1440p の速さ | 画面の「ケイソク」 |
+| 音の負荷と途切れ | `node tools/soak.mjs 90` |
+
+曲の譜面は [tools/audio/songs](tools/audio/songs)、効果音の作り方は [tools/audio](tools/audio) にある。書き出しには [素材](docs/sources.md) を手元に置く必要がある。
 
 合格条件ごとの結果は [docs/results.md](docs/results.md)、決めたことは [DECISIONS.md](DECISIONS.md)、手触りの基準は [FEEL.md](FEEL.md)。

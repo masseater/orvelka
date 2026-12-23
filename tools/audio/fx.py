@@ -14,7 +14,7 @@ from stock import SR
 
 BASE = os.environ["ORVELKA_CLIPS"]
 USED = {}
-WHERE = {"f": "fsd/raw/{}.wav", "o": "oga/packs/{}", "g": "guns/Prepared SFX Library/{}", "v": "stock/vsco/{}", "i": "ir/palimpsest/{}"}
+WHERE = {"f": "fsd/raw/{}.wav", "o": "oga/packs/{}", "g": "guns/Prepared SFX Library/{}", "v": "stock/vsco/{}", "s": "stock/{}", "i": "ir/palimpsest/{}"}
 
 
 def file(spec):

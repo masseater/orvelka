@@ -28,6 +28,7 @@ def keep(name, needs, make, *what):
     key = hashlib.sha1(json.dumps([name, [SOURCE[n] for n in needs], repr(what)]).encode()).hexdigest()[:16]
     path = os.path.join(TAKES, f"{name}-{key}.npy")
     if os.path.exists(path):
+        os.utime(path)
         return np.load(path)
     x = np.asarray(make(), np.float32)
     np.save(path, x)
@@ -214,13 +215,14 @@ def minimum(x, g):
 def master(x, want=-12.5, top=-1.2, amount=0.75):
     x = eq(x, ("hp", 38, 4))
     x, curve = match(x, amount=amount) if amount else (x, np.zeros(len(CENTERS)))
+    if amount:
+        x = eq(x, ("bell", 310, -2.0, 1.0))
     x = seat(x, want)
     x = squeeze(x, -14, 1.7, 0.025, 0.16)
     x = warm(seat(x, want), 2.0)
     for _ in range(3):
         x = ceiling(seat(x, want), top)
     return x, curve
-
 
 
 def kitchen(hits, seconds, name):
