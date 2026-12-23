@@ -3,6 +3,7 @@ import { Cpu } from "../src/ai/cpu.ts";
 import { COURSES } from "../src/app/course.ts";
 import { type Cue, Devices, type Intent, type KeyPress, type PadLike } from "../src/app/devices.ts";
 import { ANY, type Form, type Kind, type Seat, formOf } from "../src/app/form.ts";
+import { guidePages } from "../src/app/guide.ts";
 import { Ledger } from "../src/app/ledger.ts";
 import { Lots } from "../src/app/lots.ts";
 import type { Live, MatchConfig } from "../src/app/match.ts";
@@ -23,6 +24,7 @@ import { STAGES } from "../src/sim/stage.ts";
 import { createWorld } from "../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../src/sim/world.ts";
 import { MACHINES } from "../src/tuning.ts";
+import { armsPanel } from "../src/ui/panels.ts";
 import { spread } from "../src/ui/why.ts";
 import { Sailor } from "./net/sailor.ts";
 import { Sea } from "./net/sea.ts";
@@ -268,6 +270,20 @@ describe("背景のステージ", () => {
     s.menu.refresh();
     s.menu.spec!.rows.find((r) => r.id === "leg")!.table!.pick(2);
     expect(s.stood).toBe(COURSES[0]!.legs[2]!.stage);
+  });
+});
+
+describe("派生技の案内", () => {
+  it("全機の派生技が、武装の表と操作説明のどちらにも載る", () => {
+    const pages = new Map(guidePages((a) => a, "keys").map((p) => [p.name, p.html]));
+    const lean = { fore: "前＋", side: "横＋", back: "後ろ＋" };
+    const push = { main: "shot", melee: "melee", sub: "sub", spShot: "spShot", spMelee: "spMelee" };
+    for (const [i, m] of MACHINES.entries()) for (const b of m.branches) {
+      expect(armsPanel(i).html, `${m.name} ${b.to.label}`).toContain(b.to.label);
+      const how = `${b.lever ? lean[b.lever] : ""}<kbd>${push[b.press]}</kbd></td>`;
+      const [name, want] = b.from.includes("melee.n") ? ["格闘からの派生", `<td>${how}`] : ["ほかの技からの派生", `<td>${b.to.label}<small>`];
+      expect(pages.get(name), `${m.name} ${b.to.label}`).toContain(want);
+    }
   });
 });
 

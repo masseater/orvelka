@@ -1,13 +1,15 @@
 import type { Panel } from "../app/menu.ts";
 import { STAGES, type Solid } from "../sim/stage.ts";
-import { type ActionDef, BURSTS, CPU, type Lever, MACHINES, type MeleeKey, SYSTEM, machineIndex, variantsOf } from "../tuning.ts";
+import { type ActionDef, BURSTS, type Button, CARDS, CPU, type Fork, type Lever, MACHINES, type MeleeKey, SYSTEM, forksOf, machineIndex, variantsOf } from "../tuning.ts";
 
 export const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 export type Press = "shot" | "melee" | "sub" | "spShot" | "spMelee" | "burst";
 export type KeyOf = (a: Press) => string;
 
-const MELEE: readonly [MeleeKey, string][] = [["f", "前"], ["s", "横"], ["b", "後ろ"], ["d", "ダッシュ"]];
+const LEAN: Record<Lever, string> = { fore: "前", side: "横", back: "後ろ" };
+const MELEE: readonly [MeleeKey, string][] = [["f", LEAN.fore], ["s", LEAN.side], ["b", LEAN.back], ["d", "ダッシュ"]];
+const PUSH: Record<Button, string> = { main: "A", melee: "B", sub: "A+B", spShot: "A+C", spMelee: "B+C" };
 const WAY: Record<Lever, string> = { fore: "↑", side: "←→", back: "↓" };
 const FARTHEST = 210;
 const least = Math.min(...MACHINES.map((m) => m.dash)) - 0.4;
@@ -26,12 +28,19 @@ export function armsPanel(i: number, key?: KeyOf): Panel {
   const m = MACHINES[i]!;
   const a = m.actions;
   const row = (how: string, act: Press | null, label: string, help: string): string => `<dt>${how}${act && key ? `<kbd>${esc(key(act))}</kbd>` : ""}</dt><dd>${label}<small>${help}</small></dd>`;
-  const move = (how: string, act: Press | null, d: ActionDef | undefined): string => (d ? row(how, act, d.label, d.help) + variantsOf(d).map(([k, v]) => `<dt class="by">${WAY[k]}</dt><dd>${v.label}<small>${v.help}</small></dd>`).join("") : "");
+  const under = (how: string, label: string, help: string): string => `<dt class="by">${how}</dt><dd>${label}<small>${help}</small></dd>`;
+  const forks = (d: ActionDef): string => {
+    const { key: from, mode } = CARDS.get(d.id)!;
+    return forksOf(i, from).filter((b) => b.mode === undefined || b.mode === mode).map((b) => under(`${(b.when ?? "hit") === "hit" ? "当てて" : "続けて"} ${PUSH[b.press]}`, b.to.label, b.to.help ?? "")).join("");
+  };
+  const move = (how: string, act: Press | null, d: ActionDef | undefined): string => (d ? row(how, act, d.label, d.help) + forks(d) + variantsOf(d).map(([k, v]) => under(WAY[k], v.label, v.help) + forks(v)).join("") : "");
   const other = m.modes[1]?.name ?? "";
-  const melee = MELEE.map(([k, n]) => `<span><i>${n}</i>${m.melee[k].label}</span>`).join("");
+  const kinds = (list: readonly (readonly [string, string])[]): string => list.map(([n, label]) => `<span><i>${n}</i>${label}</span>`).join("");
+  const melee = kinds(MELEE.map(([k, n]) => [n, m.melee[k].label]));
+  const chain = kinds(forksOf(i, "melee.n").map((b: Fork) => [b.lever ? LEAN[b.lever] : PUSH[b.press], `${b.to.label}${b.mode === undefined ? "" : `（${m.modes[b.mode]!.name}）`}`]));
   return {
     kind: "spec",
-    html: `${plate(i)}<dl>${move("A", "shot", a.main[0])}${move(other, null, a.main[1])}${row("B", "melee", m.melee.n.label, melee)}${move("A+B", "sub", a.sub[0])}${move(other, null, a.sub[1])}${move("A+C", "spShot", a.spShot)}${move("B+C", "spMelee", a.spMelee)}${move("A 溜め", null, a.chargeShot)}${move("B 溜め", null, a.chargeMelee)}${move("覚醒中", "burst", a.super)}</dl>`,
+    html: `${plate(i)}<dl>${move("A", "shot", a.main[0])}${move(other, null, a.main[1])}${row("B", "melee", m.melee.n.label, melee)}<dt class="by">当てて</dt><dd><small>${chain}</small></dd>${move("A+B", "sub", a.sub[0])}${move(other, null, a.sub[1])}${move("A+C", "spShot", a.spShot)}${move("B+C", "spMelee", a.spMelee)}${move("A 溜め", null, a.chargeShot)}${move("B 溜め", null, a.chargeMelee)}${move("覚醒中", "burst", a.super)}</dl>`,
   };
 }
 
@@ -39,7 +48,7 @@ export function traitPanel(i: number): Panel {
   const { character: c, creed } = MACHINES[i]!;
   const names = (ids: readonly string[]): string => ids.map((id) => MACHINES[machineIndex(id)]!.kana).join("、");
   const line = (name: string, ...text: readonly string[]): string => (text[0] ? `<dt>${name}</dt><dd>${text.map((t) => `<p>${t}</p>`).join("")}</dd>` : "");
-  return { kind: "spec trait", html: `${plate(i)}<dl>${line("強み", ...c.strong)}${line("弱み", ...c.weak)}${line("仕組み", c.unique)}${line("相方には", c.partner)}${line("有利", names(c.beats))}${line("不利", names(c.fears))}</dl><p class="creed">「${creed}」</p>` };
+  return { kind: "spec trait", html: `${plate(i)}<dl>${line("強み", ...c.strong)}${line("弱み", ...c.weak)}${line("仕組み", c.unique)}${line("派生", c.exception ?? "")}${line("相方には", c.partner)}${line("有利", names(c.beats))}${line("不利", names(c.fears))}</dl><p class="creed">「${creed}」</p>` };
 }
 
 const gain = (v: number): string => (Math.abs(v - 1) < 0.005 ? "±0" : `${v > 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`);

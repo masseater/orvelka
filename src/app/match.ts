@@ -125,6 +125,7 @@ export class Match {
     if (cfg.title) for (const h of this.huds) h.heading = { mark: `ダイ${(cfg.course?.leg ?? 0) + 1}セン`, title: cfg.title };
     for (const v of this.view.viewers) v.follow.shake = save.settings.shake;
     this.boxes = new HitBoxes(this.view.arena.scene);
+    if (this.drill) this.drill.moved = () => this.snap();
     this.resize();
   }
 
@@ -389,11 +390,18 @@ export class Match {
     const w = createWorld(this.cfg.setup);
     const into = this.world as unknown as Record<string, unknown>;
     for (const [k, v] of Object.entries(w)) if (k !== "stage" && k !== "fighters") into[k] = v;
-    for (const f of w.fighters) Object.assign(bySlot(this.world, f.slot)!, f);
-    this.drill?.place(this.world);
+    for (const f of w.fighters) {
+      const now = bySlot(this.world, f.slot)!;
+      Object.assign(now, f, { input: now.input });
+    }
+    this.training?.rewind();
+    if (this.drill) this.drill.place(this.world);
+    else this.snap();
+  }
+
+  private snap(): void {
     this.view.effects.clear();
     for (const a of this.view.actors) a.snap(bySlot(this.world, a.slot)!);
-    this.training?.rewind();
   }
 
   dispose(): void {

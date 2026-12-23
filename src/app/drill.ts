@@ -1,8 +1,8 @@
 import { Cpu } from "../ai/cpu.ts";
 import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type World, bySlot, isReacting, spec as machineOf } from "../sim/state.ts";
-import { SYSTEM, actionsOf } from "../tuning.ts";
+import { ST, type Fighter, type World, bySlot, createFighter, isReacting, spec as machineOf } from "../sim/state.ts";
+import { SYSTEM, actionsOf, meleeBy } from "../tuning.ts";
 import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
 import type { Action } from "./devices.ts";
 
@@ -29,6 +29,12 @@ const good = (note = ""): Verdict => ({ ok: true, note });
 const bad = (note: string): Verdict => ({ ok: false, note });
 const mine = (w: World, t: string, slot = 0) => w.events.find((e) => e.t === t && e.a === slot);
 const landed = (w: World, by = 0) => w.events.find((e) => e.t === "hit" && e.b === by);
+const blade = (w: World): string => /^halyard\.([a-z]+)$/.exec(landed(w)?.s.split("|")[0] ?? "")?.[1] ?? "";
+const stray = (w: World, me: Fighter): Verdict => {
+  const by = blade(w);
+  if (by === "f" || by === "b" || by === "d") return bad("この格闘からは変わらない。最初はレバーを入れずに押す");
+  return (by === "n" || by === "s") && me.mStage === meleeBy(0, by).stages.length - 1 ? bad("最後の段まで出した。その前に押す") : null;
+};
 
 const idle: Hand = () => NEUTRAL;
 const hop: Hand = (d) => {
@@ -41,6 +47,7 @@ const cpu = (level: number): Hand => (d, w, f) => (d.minds[f.slot] ??= new Cpu(f
 
 const F = 60;
 const QUICK = 45;
+const LYING = 20;
 const FAR: [number, number] = [-10, 142];
 const HERE: [number, number] = [-10, 58];
 
@@ -116,7 +123,7 @@ export const DRILLS: readonly DrillSpec[] = [
   },
   {
     id: "triple", reseat: true, name: "射撃、ダッシュ、射撃", why: "3発でダウンを奪う。1発目が当たれば、残りも間に合う", need: 3, slots: [0, null, 1, null], at: [HERE, null, [-10, 128], null], hands: [null, null, idle, null],
-    goal: (k) => `${k("shot")}、${k("jump")}を2回、${k("shot")}、${k("jump")}を2回、${k("shot")} を途切れさせずに当てる`,
+    goal: (k) => `${k("shot")}、${k("jump")} を2回、${k("shot")}、${k("jump")} を2回、${k("shot")} を途切れさせずに当てる`,
     judge: (d, w, me) => {
       const foe = bySlot(w, 2)!;
       if (landed(w)) d.memo.hits = (d.memo.hits ?? 0) + 1;
@@ -150,6 +157,16 @@ export const DRILLS: readonly DrillSpec[] = [
       const out = w.events.find((e) => e.t === "charge" && e.a === 0 && e.s === "halyard.cs");
       return !out ? null : w.events.some((e) => e.t === "cancel" && e.a === 0 && e.v === 1) ? good("打ち切った") : bad("何も打ち切っていない。技を出した直後に離す");
     },
+  },
+  {
+    id: "muzzle", reseat: true, name: "格闘を射撃で終える", why: "当てた格闘は、途中で射撃を押すと、すぐ終わる強制ダウンに変わる。もう一人の敵に撃たれる前に離れられる", need: 3, slots: [0, null, 1, null], at: [HERE, null, [-10, 92], null], hands: [null, null, idle, null],
+    goal: (k) => `${k("melee")} が当たったら、すぐ ${k("shot")}`,
+    judge: (_d, w, me) => (blade(w) === "shot" ? good("強制ダウン") : stray(w, me)),
+  },
+  {
+    id: "rush", reseat: true, name: "乱舞へつなぐ", why: "当てた格闘は、途中でレバーの前と格闘を押すと、威力の高い乱舞に変わる。終わるまで動けない", need: 3, slots: [0, null, 1, null], at: [HERE, null, [-10, 92], null], hands: [null, null, idle, null],
+    goal: (k) => `${k("melee")} が当たったら、レバーを前に入れて ${k("melee")}`,
+    judge: (_d, w, me) => (blade(w) === "rush" ? (bySlot(w, 2)!.yellow ? good(`${bySlot(w, 2)!.taken} ダメージ`) : null) : stray(w, me)),
   },
   {
     id: "rainbow", reseat: true, name: "格闘をステップでつなぐ", why: "当てた後の戻りを消し、別の格闘か射撃へつなげる", need: 3, slots: [0, null, 1, null], at: [HERE, null, [-10, 92], null], hands: [null, null, idle, null],
@@ -190,6 +207,7 @@ export class Drill {
   private noteAge = 999;
   private away = 0;
   private cover = 0;
+  moved: () => void = () => undefined;
 
   constructor(readonly spec: DrillSpec, private key: Name) {}
 
@@ -197,7 +215,8 @@ export class Drill {
     for (const f of w.fighters) {
       const [x, z] = this.spec.at[f.slot]!;
       const foe = this.spec.at[f.slot < 2 ? 2 : 0]!;
-      Object.assign(f, { x, z, y: groundAt(w.stage, x, z, 60), vx: 0, vy: 0, vz: 0, st: ST.ground, sf: 0, sd: 0, boost: SYSTEM.boostMax, grounded: 1, taken: 0, corr: 0, downValue: 0, act: null, mk: "" });
+      const { input, target, sent, ex, burstLeft, superUsed } = f;
+      Object.assign(f, createFighter(f.slot, w.setup.slots[f.slot]!, w.stage), { input, target, sent, ex, burstLeft, superUsed, x, z, y: groundAt(w.stage, x, z, 60) });
       f.yaw = f.slot < 2 ? 0 : Math.PI;
       if (Math.abs(foe[0] - x) > 200) f.yaw = 0;
     }
@@ -206,6 +225,7 @@ export class Drill {
     this.clock = 0;
     this.seat = 0;
     this.cover = 10;
+    this.moved();
   }
 
   fresh(slot: number): boolean {
@@ -246,7 +266,8 @@ export class Drill {
     const d = Math.sqrt((me.x - foe.x) ** 2 + (me.z - foe.z) ** 2);
     this.away = this.spec.id !== "spar" && (d > 176 || Math.abs(me.x) > 90) && me.grounded ? this.away + 1 : 0;
     const calm = this.spec.reseat && this.seat > 0 && !isReacting(foe) && foe.st === ST.ground && me.grounded === 1 && me.st !== ST.act;
-    if (this.away > 50 || (calm && --this.seat === 0)) {
+    const lying = this.spec.reseat && foe.st === ST.down && foe.sf > LYING;
+    if (this.away > 50 || lying || (calm && --this.seat === 0)) {
       this.away = 0;
       this.place(w);
     }

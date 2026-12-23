@@ -1,4 +1,4 @@
-import { MACHINES, SYSTEM, actionsOf, variantsOf } from "../tuning.ts";
+import { type Button, CARDS, type Lever, MACHINES, type MachineSpec, type MoveCard, SYSTEM, forksOf, isMelee, machineIndex } from "../tuning.ts";
 import { type Mark, markSvg } from "../ui/marks.ts";
 import { esc } from "../ui/panels.ts";
 import type { Action } from "./devices.ts";
@@ -14,7 +14,26 @@ const list = (...lines: string[]): string => `<ul>${lines.map((t) => `<li>${t}</
 const table = (...rows: string[][]): string => `<table>${rows.map((r) => `<tr>${r.map((t, i) => (i ? `<td>${t}</td>` : `<th>${t}</th>`)).join("")}</tr>`).join("")}</table>`;
 const signs = (...rows: [Mark | "lock", string, string][]): string => `<table class="signs">${rows.map(([m, name, when]) => `<tr><td>${markSvg(m)}</td><th>${name}</th><td>${when}</td></tr>`).join("")}</table>`;
 const ranked = [...MACHINES].sort((x, y) => y.cost - x.cost);
-const calls = ranked.flatMap((m) => [...new Set(actionsOf(m).flatMap((a) => (a ? [a, ...variantsOf(a).map(([, v]) => v)] : [])))].filter((a) => a.assist).map((a) => `<tr><th>${m.kana}</th><td>${a.label}</td><td>${a.help}</td></tr>`));
+const cardsOf = (m: MachineSpec): MoveCard[] => [...CARDS.values()].filter((c) => MACHINES[c.machine] === m);
+const calls = ranked.flatMap((m) => cardsOf(m).flatMap(({ def: d }) => (!isMelee(d) && d.assist ? [`<tr><th>${m.kana}</th><td>${d.label}</td><td>${d.help}</td></tr>`] : [])));
+
+const PUSH: Record<Button, Action> = { main: "shot", melee: "melee", sub: "sub", spShot: "spShot", spMelee: "spMelee" };
+const LEAN: Record<Lever, string> = { fore: "前", side: "横", back: "後ろ" };
+const KINDS: readonly [Button, Lever | undefined, string, string][] = [
+  ["melee", "fore", "乱舞", "威力が高い。終わるまで動けないので、もう一人の敵が遠いときに出す"],
+  ["melee", "back", "打ち上げ", "すぐ終わる。浮いた敵へ、続けて当てられる"],
+  ["melee", "side", "斬り抜け", "敵の後ろへ抜けて、もう一人の敵から離れる"],
+  ["main", undefined, "接射", "すぐ終わる強制ダウン。狙われているときは、これで切り上げる"],
+  ["spMelee", undefined, "大技", "その機体でいちばん重い。終わるまで何もできない"],
+];
+const owners = (press: Button, lever?: Lever): string => {
+  const has = ranked.filter((m) => forksOf(machineIndex(m.id), "melee.n").some((b) => b.press === press && b.lever === lever));
+  const rest = ranked.filter((m) => !has.includes(m));
+  return rest.length > 2 ? has.map((m) => m.kana).join("、") : `${rest.map((m) => m.kana).join("、")} のほか全機`;
+};
+const others = ranked.flatMap((m) => m.branches.filter((b) => !b.from.includes("melee.n")).map((b) => ({
+  who: m.kana, from: cardsOf(m).filter((c) => b.from.includes(c.key as never) && (b.mode === undefined || c.mode < 0 || c.mode === b.mode)).map((c) => c.def.label).join("、"), press: b.press, hit: (b.when ?? "hit") === "hit", to: b.to,
+})));
 
 export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): Page[] {
   const k = (a: Action): string => `<kbd>${esc(label(a))}</kbd>`;
@@ -36,7 +55,7 @@ export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): 
       "レバーを同じ方向へ2回でステップ。向かってくる弾と格闘の誘導が切れる",
       "慣性ジャンプ: ダッシュの終わりにレバーを一度離してジャンプし、すぐ行きたい向きへ入れると、勢いを保って遠くへ跳べる。レバーを入れたまま跳ぶと、低く短くなる",
       "下、上とレバーを入れると盾。正面を守り、受けるとブーストが少し戻る",
-      "格闘中のダッシュは通り抜ける格闘になる") },
+      "ダッシュ中の格闘は、敵の横を斬り抜けるか、体ごとぶつかる") },
     { name: "読み合いの中心", html: list(
       `着地すると動けない時間がある。ブーストを使うほど長く、${landing.base}F から ${landing.overheat}F まで伸びる(60F で1秒)`,
       "相手の着地に合わせて撃つ。自分の着地は、陰か、相手が別の方を見ているときに取る",
@@ -46,6 +65,8 @@ export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): 
       "チャージショットは、射撃、格闘、アシスト、飛び起きの途中を打ち切って出せる。盾、受け身、着地の間は出せない",
       "格闘中のステップは、多くブーストを使う代わりに攻撃の戻りを消す",
       `つないで出した射撃は威力が ${pct(1 - damage.cancelRate)} 下がる。足を止めない主射とチャージショットは下がらない`) },
+    { name: "格闘からの派生", html: `${list("当てた格闘の途中でボタンを押すと、別の技へ変わる。早めに押しておけば、当たった瞬間に出る。外したときと、最後の段からは出ない")}<table>${KINDS.map(([press, lever, name, what]) => `<tr><td>${lever ? `${LEAN[lever]}＋` : ""}${k(PUSH[press])}</td><th>${name}</th><td>${what}<small>${owners(press, lever)}</small></td></tr>`).join("")}</table>` },
+    { name: "ほかの技からの派生", html: `${list("格闘のほかにも、途中でボタンを押すと別の技へ続く技がある。「続けて」とある技は、当たらなくても出る")}<table>${others.map((o) => `<tr><th>${o.who}</th><td>${o.from}${o.hit ? "を当てて" : "に続けて"} ${k(PUSH[o.press])}</td><td>${o.to.label}<small>${o.to.help}</small></td></tr>`).join("")}</table>` },
     { name: "アシスト", html: `${list("支援機を呼ぶ武装。一人につき同時に一組で、次を呼ぶと前の機体は帰る", "支援機は撃たれると壊れる。弾は、支援機が帰ってから回復する")}<table>${calls.join("")}</table>` },
     { name: "戦力とコスト", html: list(
       `両軍とも戦力は${SYSTEM.teamGauge}。撃墜されると、その機体のコストだけ減る`,

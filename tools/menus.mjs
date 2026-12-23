@@ -67,6 +67,7 @@ const audit = () => {
   }
   const tips = [...root.querySelectorAll(".help span")];
   if (tips.some((e) => box(e).top > box(tips[0]).top + 2)) bad.push(`操作の案内が折れる ${name(root.querySelector(".help"))}`);
+  for (const e of panel.querySelectorAll("header b")) if (text(e).height > parseFloat(getComputedStyle(e).fontSize) * 1.8) bad.push(`見出しが折れる ${name(e)}`);
   if (panel.scrollHeight > panel.clientHeight + 2) bad.push("右の説明が下で切れる");
   if (panel.scrollWidth > panel.clientWidth + 2) bad.push("右の説明が横で切れる");
   if (rows.scrollHeight > rows.clientHeight + 2) bad.push("行が収まらない");

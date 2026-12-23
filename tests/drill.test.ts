@@ -42,6 +42,8 @@ const PLAYERS: Record<string, Player> = {
   drop: cycle("C*3 C*22 5*2 S*2 5*9 A*2", 110),
   call: cycle("C*3 C*22 5*2 6X*2 5*12 A*2", 110),
   charge: cycle("A*95 AS*3 A*14 5*2", 60),
+  muzzle: cycle("B*2 5*20 A*2", 200),
+  rush: cycle("B*2 5*20 8B*2", 300),
   rainbow: chaser(),
   burst: (_w, me, t) => (t % 40 < 3 ? pad(0, 0, BTN.shot | BTN.melee | BTN.jump) : me.burstLeft > 0 && t % 40 > 20 && t % 40 < 24 ? pad(0, 0, BTN.shot | BTN.melee | BTN.jump) : NEUTRAL),
 };
@@ -74,6 +76,13 @@ describe("ケイコ", () => {
       const r = run(spec.id, PLAYERS[spec.id]!, 60 * 60);
       expect(r.d.count, r.said.slice(0, 12).join(" ")).toBe(spec.need);
     });
+  test("格闘からの派生は、前格闘から始めるか最後の段まで出すと数えず、直し方が出る", () => {
+    for (const [id, script] of [["rush", "8B*2 5*20 8B*2"], ["muzzle", "8B*2 5*20 A*2"], ["muzzle", "B*2 5*20 B*2 5*20 B*2 5*20 A*2"]] as const) {
+      const r = run(id, cycle(script, 300), 900);
+      expect(r.d.count, script).toBe(0);
+      expect(r.said.some((s) => s.endsWith("bad")), script).toBe(true);
+    }
+  });
   test("慣性ジャンプは、レバーを入れたまま跳ぶと数えない", () => {
     const r = run("glide", cycle("6C*3 6*3 6C*8 6 6C*14 6*30", 120), 900);
     expect(r.d.count).toBe(0);
