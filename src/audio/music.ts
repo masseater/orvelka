@@ -31,6 +31,7 @@ const AHEAD = 0.12;
 const ENCORES = 2;
 const REST = 24;
 const FANFARE = 1.4;
+const PATIENCE = 5000;
 const VERDICT = ["draw", "win", "lose"] as const;
 
 export class Music {
@@ -82,6 +83,10 @@ export class Music {
       tape.catch(() => this.tapes.delete(name));
     }
     return { track, tape: await tape };
+  }
+
+  prime(mood: Mood): Promise<unknown> {
+    return Promise.race([this.load(mood), new Promise((go) => setTimeout(go, PATIENCE))]).catch(() => undefined);
   }
 
   prepare(mood: Mood): Promise<unknown> {

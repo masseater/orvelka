@@ -2,9 +2,11 @@ import { type Fighter, type SimEvent, type World, aimedAt, bySlot, spec } from "
 import { type Look, MACHINES, SYSTEM, machineIndex } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
-import { armOf, burning, impactOf } from "./impact.ts";
+import { BLIPS, type Blip } from "./blips.ts";
+import { LOAD, barrel } from "./guns.ts";
+import { burning, impactOf } from "./impact.ts";
 import { Music } from "./music.ts";
-import { SOUNDS, type SoundName } from "./names.ts";
+import type { SoundName } from "./names.ts";
 
 export interface Ear {
   slot: number;
@@ -53,24 +55,18 @@ const BLOW = { heavy: 90, light: 30, accent: 0.6 };
 const BEAT = { topple: 0.05, sever: 0.04 };
 const TRIM = 0.94;
 const TOLL = { lull: 0.09, most: 0.34, yield: 0.5, hold: 0.42 };
-const GUNS: Record<string, SoundName> = {
-  "ballast|tracer": "gun", "outrigger|bolt": "battery", "outrigger|lance": "cannon", "capstan|lance": "cannon", "bollard|lance": "broadside", "kedge|lance": "longgun", "limpet|shell": "tubes",
-  "fresnel|beam": "prism", "sextant|beam": "sight", "semaphore|beam": "pennant", "skipjack|beam": "glint", "fresnel|wave": "halo", "harpoon|wave": "gust", "skipjack|wave": "lantern", "cutwater|wave": "surge",
-};
-const LOAD: Record<string, number> = { "capstan.main.one": 0.96, "capstan.main.two": 0.9, "capstan.main.three": 0.84, "capstan.main.reverse": 1.08 };
 const ALARM = { lock: "warnLock", shot: "warnShot", missile: "warnMissile", laser: "warnLaser", melee: "warnMelee", mine: "warnMine" } as const;
 const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.35, laser: 1.35, melee: 1.5, mine: 1.2 } as const;
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "pose"] as const;
-const isSound = (name: string): name is SoundName => (SOUNDS as readonly string[]).includes(name);
-const barrel = (source: string, look: Look): SoundName => GUNS[armOf(source, look)] ?? (isSound(look) ? look : "shell");
 const weight = (machine: number): number => 1.07 - ((MACHINES[machine]?.hp ?? 640) - 430) / 420 * 0.15;
 
 export class Sound {
   private ctx: AudioContext | null = null;
-  private bank = new Bank();
   readonly music = new Music();
+  private desk = new Bank("cues");
+  private bank = new Bank("sfx", this.desk.opened.catch(() => undefined).then(() => this.music.prime("menu")));
   private out!: GainNode;
   private key!: GainNode;
   private own!: GainNode;
@@ -114,7 +110,7 @@ export class Sound {
   }
 
   get opened(): Promise<unknown> {
-    return this.bank.opened;
+    return Promise.all([this.desk.opened, this.bank.opened]);
   }
 
   start(): void {
@@ -639,11 +635,10 @@ export class Sound {
     return Math.min(1, poor + hurt + lit + late);
   }
 
-  blip(kind: "move" | "ok" | "back" | "go" | "count" | "last" | "done" | "no" | "join" | "ready" | "lost"): void {
+  blip(kind: Blip): void {
     if (!this.ctx) return;
     const c = this.ctx;
-    const name = ({ move: "move", ok: "ok", back: "leave", go: "depart", count: "count", last: "count", done: "gauge", no: "no", join: "join", ready: "muster", lost: "adrift" } as const)[kind];
-    void this.bank.opened.then(() => this.bank.play(c, name, this.ui, kind === "count" || kind === "done" ? { pick: 0 } : kind === "last" ? { pick: 1 } : {}));
+    void this.desk.opened.then(() => this.desk.play(c, BLIPS[kind], this.ui, kind === "count" || kind === "done" ? { pick: 0 } : kind === "last" ? { pick: 1 } : {}));
   }
 
   quiet(): void {

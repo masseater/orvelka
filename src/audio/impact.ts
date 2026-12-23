@@ -1,4 +1,4 @@
-import { CARDS, type Look, type ShotSpec, isMelee } from "../tuning.ts";
+import { type ActionDef, CARDS, type Look, type MeleeDef, type ShotSpec, isMelee } from "../tuning.ts";
 import { MIGHT, STRIKES } from "../view/strike.ts";
 
 export type Impact = "cut" | "bash" | "scorch" | "chip" | "hit";
@@ -22,11 +22,16 @@ const swung = (id: string, stage: number): Impact => {
 const chain = (s: ShotSpec | undefined): ShotSpec[] => (s ? [s, ...chain(s.child), ...chain(s.leave)] : []);
 const landed = (id: string, s: ShotSpec): Impact => (burning(id, s.look) ? "scorch" : SMALL.has(s.look) && s.dmg < PINPRICK ? "chip" : "hit");
 
+export const shotsOf = (def: ActionDef | MeleeDef): ShotSpec[] => {
+  if (isMelee(def)) return [];
+  const own = (def.spawns ?? []).flatMap((q) => chain(q.shot));
+  return own.length ? own : (def.assist ?? []).flatMap((h) => [...(h.spawns ?? []).flatMap((q) => chain(q.shot)), ...chain(h.shot)]);
+};
+
 const FLOWN: ReadonlyMap<string, Impact> = new Map([...CARDS.values()].flatMap(({ id, def }): [string, Impact][] => {
   if (isMelee(def)) return [];
   const helpers = def.assist ?? [];
-  const own = (def.spawns ?? []).flatMap((q) => chain(q.shot));
-  const shots = own.length ? own : helpers.flatMap((h) => [...(h.spawns ?? []).flatMap((q) => chain(q.shot)), ...chain(h.shot)]);
+  const shots = shotsOf(def);
   const worst = shots.reduce<ShotSpec | undefined>((a, b) => (a && a.dmg >= b.dmg ? a : b), undefined);
   if (worst) return [[id, landed(id, worst)]];
   const striker = helpers.find((h) => h.blow);

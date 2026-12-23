@@ -33,10 +33,10 @@ const MOST = 44;
 const TRIES = 8;
 export const RATE = 48000;
 
-export async function grab<T>(url: string, read: (r: Response) => Promise<T>): Promise<T> {
+export async function grab<T>(url: string, read: (r: Response) => Promise<T>, priority: RequestPriority = "auto"): Promise<T> {
   for (let k = 1; ; k++) {
     try {
-      const r = await fetch(url, k > 1 ? { cache: "reload" } : {});
+      const r = await fetch(url, k > 1 ? { cache: "reload", priority } : { priority });
       if (!r.ok) throw new Error(`${url} ${r.status}`);
       return await read(r);
     } catch (e) {
@@ -70,15 +70,15 @@ export class Bank {
   private last = new Map<SoundName, number>();
   private voices: Voice[] = [];
 
-  constructor() {
-    this.opened = this.open();
+  constructor(name: "cues" | "sfx", turn?: Promise<unknown>) {
+    this.opened = turn ? turn.then(() => this.open(name, "low")) : this.open(name, "high");
     this.opened.catch(() => undefined);
   }
 
-  private async open(): Promise<void> {
+  private async open(name: string, priority: RequestPriority): Promise<void> {
     const [sheet, tape] = await Promise.all([
-      grab(fileOf("audio/sfx.json"), (r) => r.json() as Promise<Sheet>),
-      grab(fileOf("audio/sfx.mp3"), (r) => r.arrayBuffer().then(decode)),
+      grab(fileOf(`audio/${name}.json`), (r) => r.json() as Promise<Sheet>, priority),
+      grab(fileOf(`audio/${name}.mp3`), (r) => r.arrayBuffer().then(decode), priority),
     ]);
     this.sheet = sheet;
     this.late = slip(tape, sheet.mark);
