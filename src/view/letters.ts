@@ -74,13 +74,8 @@ function shape(word: string, o: Plate): { at: number; width: number; parts: Poly
 
 function baked(id: string, palette: Palette, parts: Poly[], bevel: number): BufferGeometry {
   const b = new StageBuilder(id, palette, 11);
-  b.joint("root", null, [0, 0, 0]);
   for (const p of parts) b.frame("root", p, { bevel });
-  const g = b.geometry();
-  g.deleteAttribute("skinIndex");
-  g.deleteAttribute("skinWeight");
-  g.computeBoundingSphere();
-  return g;
+  return b.geometry();
 }
 
 export function letters(word: string, palette: Palette, o: Plate): { list: Letter[]; width: number } {

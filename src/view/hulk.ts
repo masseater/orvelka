@@ -87,6 +87,14 @@ export function hulk(b: StageBuilder, at: V3, yaw: number, roll: number, seed: n
     put(merge(...rails), 0.01);
     y += h + 0.7;
   }
+  const foot = sheer(-138);
+  for (const [w, d, from, to] of [[23, 23, -2, 10], [16, 21.6, 10, 20.8]] as const) {
+    const p = hull([{ y: foot + from, w, d, z: -135.4, c: 1.4 }, { y: foot + to, w: w - 0.8, d: d - 0.8, z: -135.4, c: 1.4 }], mark);
+    for (const dir of [[1, 0, 0], [-1, 0, 0], [0, 0, -1]] as V3[]) {
+      p.strips(p.pick(dir), dir[2] ? [1, 0, 0] : [0, 0, 1], dir[2] ? 3 : 4).forEach((g, i) => (i % 2 ? p.recess(g, 1.2, 0.5, deep) : p.panel(g, 0.5, 0.15)));
+    }
+    decks.push(p);
+  }
   put(merge(...decks), 0.12);
   const funnel = loft([0, 1, 2, 3].map((k): V3[] => Array.from({ length: 18 }, (_, i): V3 => {
     const a = (i / 18) * Math.PI * 2;
@@ -95,7 +103,7 @@ export function hulk(b: StageBuilder, at: V3, yaw: number, roll: number, seed: n
   for (const f of funnel.faces) if (f.tag[0] === "r") f.soft = true;
   funnel.seam([0, 17, 0], [0, 1, 0], 5, accent);
   funnel.recess(funnel.pick([0, 1, 0], "cap1"), 0.8, 4, deep);
-  put(merge(funnel.move(0, sheer(-138) + 20, -134), rod([0, y, -104], [1.5, y + 30, -106], 0.8, frame, 8), rod([-9, y + 19, -105], [10, y + 21, -105], 0.4, frame, 6), hull([{ y: y + 9, w: 11, d: 1.4, z: -103, c: 0.3 }, { y: y + 11, w: 11, d: 1.4, z: -103, c: 0.3 }], trim)), 0.08);
+  put(merge(funnel.move(0, foot + 20, -134), rod([0, y, -104], [1.5, y + 30, -106], 0.8, frame, 8), rod([-9, y + 19, -105], [10, y + 21, -105], 0.4, frame, 6), hull([{ y: y + 9, w: 11, d: 1.4, z: -103, c: 0.3 }, { y: y + 11, w: 11, d: 1.4, z: -103, c: 0.3 }], trim)), 0.08);
 
   const gear: Poly[] = [];
   for (const z of [-58, 62]) {

@@ -208,7 +208,10 @@ export function dress(b: StageBuilder, stage: Stage): void {
       const lz = side ? span(-rim, rim) * s.hz : e * s.hz * rim;
       const x = s.x + lx * Math.cos(s.yaw) + lz * Math.sin(s.yaw);
       const z = s.z - lx * Math.sin(s.yaw) + lz * Math.cos(s.yaw);
-      for (const p of make()) b.place(p, [x, s.y1, z], s.yaw + (side ? 0 : Math.PI / 2) + span(-0.08, 0.08), { bevel: 0.025 });
+      const yaw = s.yaw + (side ? 0 : Math.PI / 2);
+      b.under(stage.solids.indexOf(s) + 1, () => {
+        for (const p of make()) b.place(p, [x, s.y1, z], yaw + span(-0.08, 0.08), { bevel: 0.025 });
+      });
     }
   };
 

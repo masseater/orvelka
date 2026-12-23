@@ -1,7 +1,8 @@
 import { BufferAttribute, BufferGeometry, Color } from "three/webgpu";
 import { hulk, shed, vertebra } from "./hulk.ts";
 import { dress } from "./dressing.ts";
-import { type AddOptions, Builder, MAT, type Palette } from "../mech/build.ts";
+import { type Span, hostsOf, spanOf } from "./glass.ts";
+import { type AddOptions, Builder, MAT, type Palette, type PartInfo } from "../mech/build.ts";
 import { bolts, merge, rod } from "../mech/kit.ts";
 import { type Poly, type V2, type V3, hull, lathe, loft, slab, tube } from "../mech/poly.ts";
 import { type Solid, type Stage, hillHeight, surfaceAt } from "../sim/stage.ts";
@@ -42,9 +43,68 @@ export const LOOKS: Record<string, StageLook> = {
   },
 };
 
+const BODY = 0.05;
+
 export class StageBuilder extends Builder {
+  readonly spans: Span[] = [];
+  private host = "root";
+  private readonly fine = new Set<PartInfo>();
+
+  constructor(id: string, palette: Palette, seed: number, hosts = 0) {
+    super(id, palette, seed);
+    this.joint("root", null, [0, 0, 0]);
+    for (let i = 1; i <= hosts; i++) this.joint(`${i}`, null, [0, 0, 0]);
+  }
+
+  under(host: number, build: () => void): void {
+    this.host = host ? `${host}` : "root";
+    build();
+    this.host = "root";
+  }
+
   place(p: Poly, at: V3, yaw = 0, o: AddOptions = {}): void {
-    this.armor("root", yaw ? p.turn(0, yaw, 0) : p, { ...o, at });
+    const from = this.parts.length;
+    this.armor(this.host, yaw ? p.turn(0, yaw, 0) : p, { ...o, at });
+    for (const x of this.parts.slice(from)) if (!x.armor || (o.bevel ?? 0) < BODY) this.fine.add(x);
+  }
+
+  override geometry(): BufferGeometry {
+    const g = super.geometry();
+    const of = g.getAttribute("skinIndex");
+    g.setAttribute("aHost", new BufferAttribute(Float32Array.from({ length: of.count }, (_, i) => of.getX(i)), 1));
+    for (const name of ["skinIndex", "skinWeight", "aLook"]) g.deleteAttribute(name);
+    this.group(g);
+    g.computeBoundingSphere();
+    return g;
+  }
+
+  private group(g: BufferGeometry): void {
+    const index = g.getIndex()!.array as Uint32Array;
+    let from = 0;
+    const runs = this.parts.map((part) => {
+      let end = from;
+      while (end < index.length && index[end]! < part.to) end += 3;
+      const run = { part, tris: index.subarray(from, end) };
+      from = end;
+      return run;
+    });
+    const out = new Uint32Array(index.length);
+    g.setIndex(new BufferAttribute(out, 1));
+    let at = 0;
+    this.bones.forEach(({ name }, host) => {
+      const own = runs.filter((r) => r.part.bone === name).toReversed();
+      const lay = (list: typeof own): number => {
+        const start = at;
+        for (const { tris } of list) {
+          out.set(tris, at);
+          at += tris.length;
+        }
+        return start;
+      };
+      lay(own.filter((r) => this.fine.has(r.part)));
+      const start = lay(own.filter((r) => !this.fine.has(r.part)));
+      if (host && at > start) this.spans.push(spanOf(g, host, start, at - start));
+    });
   }
 }
 
@@ -488,21 +548,13 @@ function rim(stage: Stage, x: number, z: number): number {
   return k * k * (12 * Math.sin(x * 0.007 + 1.3) * Math.cos(z * 0.006) + 7 * Math.sin(x * 0.013 + z * 0.011)) + (d > 700 ? (d - 700) * 0.045 * (1 + 0.7 * Math.sin(x * 0.0021 + z * 0.0033)) : 0);
 }
 
-function trimmed(b: StageBuilder): BufferGeometry {
-  const g = b.geometry();
-  g.deleteAttribute("skinIndex");
-  g.deleteAttribute("skinWeight");
-  g.computeBoundingSphere();
-  return g;
-}
-
-export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeometry } {
+export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeometry; hosts: Span[] } {
   salt = 97 + stage.id.length * 13;
   const look = LOOKS[stage.id]!;
-  const b = new StageBuilder(stage.id, look.palette, 5);
-  b.joint("root", null, [0, 0, 0]);
+  const b = new StageBuilder(stage.id, look.palette, 5, stage.solids.length);
   const gantries = stage.solids.filter((s): s is Extract<Solid, { t: "box" }> => s.tag === "gantry" && s.t === "box");
-  for (const s of stage.solids) {
+  const host = hostsOf(stage);
+  stage.solids.forEach((s, i) => b.under(host[i]!, () => {
     if (s.t === "ramp") wedge(b, s);
     if (s.t === "cyl") {
       if (s.tag === "rib") rib(b, s, 1, s.z < 0 ? -Math.PI / 2 : Math.PI / 2);
@@ -510,7 +562,7 @@ export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeo
       else rock(b, s, trim, mark);
     }
     if (s.t === "box") {
-      if (s.tag === "beam" || (s.tag.startsWith("ship") && s.tag !== "ship.stern")) continue;
+      if (s.tag === "beam" || (s.tag.startsWith("ship") && s.tag !== "ship.stern")) return;
       if (s.tag === "ship.stern") hulk(b, [s.x, -1, s.z + 84], s.yaw, 0, 9, main, true);
       else if (s.tag === "hull") wreck(b, s);
       else if (s.tag === "quay") quay(b, s);
@@ -527,14 +579,13 @@ export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeo
         b.place(bolts([[-s.hx + 1.4, s.y1, -s.hz + 1.4], [s.hx - 1.4, s.y1, -s.hz + 1.4], [-s.hx + 1.4, s.y1, s.hz - 1.4], [s.hx - 1.4, s.y1, s.hz - 1.4]], 0.5, "y", steel), [s.x, 0, s.z], s.yaw, { bevel: 0.05 });
       }
     }
-  }
+  }));
   for (const s of stage.solids) if (s.tag !== "beam" && s.tag !== "ship.house") drift(b, stage, s, s.tag === "hull" ? 3.4 : s.tag === "quay" || s.tag === "container" || s.tag === "gantry" ? 1.3 : 2.4);
   dress(b, stage);
   litter(b, stage);
   const distant = new StageBuilder(`${stage.id}-far`, look.palette, 6);
-  distant.joint("root", null, [0, 0, 0]);
   horizon(distant, stage);
-  return { near: trimmed(b), far: trimmed(distant) };
+  return { near: b.geometry(), far: distant.geometry(), hosts: b.spans };
 }
 
 export function buildGround(stage: Stage): BufferGeometry {

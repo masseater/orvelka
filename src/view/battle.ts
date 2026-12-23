@@ -153,6 +153,7 @@ export class BattleView {
       const at = staging.focus(i);
       if (at) v.follow.rattle(this.effects.shakes, at, -9);
       else v.follow.tick(w.stage, f, bySlot(w, f.target), this.effects.shakes, staging.cue);
+      this.arena.glass.tick(i, v.follow.camera.position, at ? null : this.actors.find((q) => q.slot === v.slot)!.at);
       for (const e of w.events) if (e.t === "hit" && e.a === v.slot) v.hurt = Math.min(1, v.hurt + 0.3 + e.v / 220);
       v.hurt *= 0.9;
     });
@@ -214,7 +215,7 @@ export class BattleView {
         });
         this.effects.present(guest);
       }
-      this.arena.focus(staged ? null : a.at);
+      this.arena.focus(i, camera.position, staged ? null : a.at);
       if (staged) this.arena.tighten(Math.round((take?.look ?? a.at).x), Math.round((take?.look ?? a.at).z), staging.wide ? 330 : CLOSE);
       else {
         this.p.copy(seen ?? a.at).sub(a.at).multiplyScalar(0.5).clampLength(0, NEAR - 40).add(a.at);

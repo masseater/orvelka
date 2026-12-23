@@ -1,6 +1,7 @@
 import { type BufferGeometry, NeutralToneMapping, Mesh, PCFShadowMap, Scene, type Vector3, WebGPURenderer } from "three/webgpu";
 import { type Stage } from "../sim/stage.ts";
 import { Air } from "./air.ts";
+import { Glass } from "./glass.ts";
 import { propMaterial, soilMaterial } from "./ground.ts";
 import { loam } from "./loam.ts";
 import { environment, fill, skyDome } from "./sky.ts";
@@ -22,7 +23,8 @@ export async function createRenderer(antialias = false, forceWebGL = false): Pro
 export interface Arena {
   scene: Scene;
   stand(shape: BufferGeometry): Mesh;
-  focus(at: Vector3 | null): void;
+  glass: Glass;
+  focus(i: number, eye: Vector3, at: Vector3 | null): void;
   shade(size: number): void;
   tighten(x: number, z: number, r: number): void;
   aim(x: number, y: number, z: number, r: number): void;
@@ -39,37 +41,40 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   (scene as unknown as { fogNode: unknown }).fogNode = new Air(look.sky).fog();
   const rock = rockOf(stage);
   const shade = look.shade;
-  const veil = propMaterial(linear(look.dust), shade);
-  const props = new Mesh(rock.near, veil.material);
-  const distant = new Mesh(rock.far, veil.material);
+  const { solid, glass: pane, focus, melt, hosts } = propMaterial(linear(look.dust), shade, stage.solids.length);
+  const props = new Mesh(rock.near, solid);
+  const distant = new Mesh(rock.far, solid);
+  const glass = new Glass(stage, rock.near, rock.hosts, pane, hosts);
   props.castShadow = props.receiveShadow = true;
   props.layers.enable(STANDS);
   const { soil } = look;
   const paint = { ...soil, low: linear(soil.low), high: linear(soil.high), patch: linear(soil.patch), pool: linear(soil.pool) };
   const ground = new Mesh(rock.ground, soilMaterial(loam(renderer, soil.kind), paint, shade));
   ground.receiveShadow = true;
-  scene.add(props, distant, ground);
+  scene.add(props, distant, ground, ...glass.meshes);
+  const kept = new Set<BufferGeometry>([rock.near, rock.far, rock.ground, ...glass.meshes.map((m) => m.geometry)]);
   const sun = new Sun(look.sky, stage.half * 1.12, shadow);
   scene.add(...sun.parts, fill(look.sky));
   return {
     scene,
     stand(shape) {
-      const m = new Mesh(shape, veil.material);
+      const m = new Mesh(shape, solid);
       m.castShadow = m.receiveShadow = true;
       m.layers.enable(MOVES);
       scene.add(m);
       return m;
     },
-    focus(at) {
-      if (at) veil.focus.value.set(at.x, at.y + 9, at.z);
-      else veil.focus.value.set(0, -900, 0);
-      veil.melt.value = at ? 1 : 0;
+    glass,
+    focus(i, eye, at) {
+      if (at) focus.value.set(at.x, at.y + 9, at.z);
+      melt.value = at ? 1 : 0;
+      glass.show(i, eye, at);
     },
     shade: (size) => sun.size(size),
     tighten: (x, z, r) => sun.aim(x, 8, z, r),
     aim: (x, y, z, r) => sun.aim(x, y, z, r),
     dispose() {
-      release(scene, (x) => x === rock.ground || x === rock.near || x === rock.far || x.hasAttribute("skinIndex"));
+      release(scene, (x) => kept.has(x) || x.hasAttribute("skinIndex"));
       sun.dispose();
       env.dispose();
     },

@@ -1,11 +1,12 @@
-import { MeshStandardNodeMaterial, type Node, type Texture, Vector3 } from "three/webgpu";
+import { MeshStandardNodeMaterial, type Node, type Texture, Vector3, Vector4 } from "three/webgpu";
 import {
-  abs, attribute, bool, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, float, floor, fract, fwidth, length, max, mix, normalize, normalWorld, normalWorldGeometry, positionWorld, screenCoordinate, sin, smoothstep, step, texture, uniform, vec2, vec3,
+  abs, attribute, bool, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, float, floor, fract, fwidth, int, length, max, mix, normalize, normalWorld, normalWorldGeometry, positionWorld, screenCoordinate, sin, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3,
 } from "three/tsl";
 import type { V } from "./air.ts";
+import { silent } from "./batch.ts";
 import { grainTexture } from "./grain.ts";
 import { type Soil, TILE, joints } from "./loam.ts";
-import { type F1, type F2, type F3, type F4, f1, f2, f3 } from "./node.ts";
+import { type F1, type F2, type F3, type F4, either, f1, f2, f3, f4 } from "./node.ts";
 
 const LUMA = [0.3, 0.55, 0.15] as const;
 
@@ -19,9 +20,55 @@ const faced = (p: F3, n: F3): { at: F2; gx: F2; gy: F2 } => {
   return { at: lay(p), gx: lay(f3(dFdx(p))), gy: lay(f3(dFdy(p))) };
 };
 
-export function propMaterial(dust: V, shade: V): { material: MeshStandardNodeMaterial; focus: { value: Vector3 }; melt: { value: number } } {
-  const focus = uniform(new Vector3(0, -900, 0));
-  const melt = uniform(1);
+export interface Prop {
+  solid: MeshStandardNodeMaterial;
+  glass: MeshStandardNodeMaterial;
+  focus: { value: Vector3 };
+  melt: { value: number };
+  hosts: Vector4[];
+}
+
+const PANE = 0.2;
+const TRACE = 0.01;
+
+function clearance(p: F3, hosts: Vector4[]): { focus: { value: Vector3 }; melt: { value: number }; owned: F1; gone: F1 } {
+  const focus = uniform(new Vector3());
+  const melt = uniform(0);
+  const host = attribute("aHost", "float") as unknown as F1;
+  const state = f4(varying(uniformArray(hosts, "vec4").element(int(host)) as unknown as F4));
+  const rel = f3(p.sub(cameraPosition));
+  const to = f3(focus.sub(cameraPosition));
+  const span = f1(max(length(to), 0.01));
+  const ray = f3(to.div(span));
+  const along = f1(dot(rel, ray));
+  const off = f1(length(rel.sub(ray.mul(along))));
+  const wide = f1(clamp(along.div(span), 0, 1).mul(8).add(0.5));
+  const above = smoothstep(focus.y.sub(9.5), focus.y.sub(7.5), p.y);
+  const cone = smoothstep(wide.mul(1.7), wide, off).mul(smoothstep(span.sub(3), span.sub(8), along)).mul(above);
+  const close = smoothstep(18, 10, length(rel));
+  const hole = smoothstep(34, 20, off).mul(smoothstep(span.add(8), span.sub(2), along)).mul(above);
+  const whole = state.x.mul(mix(float(1), hole, state.y));
+  return { focus: focus as unknown as { value: Vector3 }, melt: melt as unknown as { value: number }, owned: f1(varying(host)), gone: f1(max(whole, max(cone, close)).mul(melt)) };
+}
+
+export function propMaterial(dust: V, shade: V, owners = 0): Prop {
+  const hosts = Array.from({ length: owners + 1 }, () => new Vector4());
+  const { owned, gone, focus, melt } = clearance(f3(positionWorld), hosts);
+  const solid = propSurface(dust, shade);
+  const grid = screenCoordinate.xy.floor();
+  const dither = fract(fract(grid.x.mul(0.06711056).add(grid.y.mul(0.00583715))).mul(52.9829189));
+  solid.maskNode = either(owned.lessThan(0.5), dither.greaterThan(gone.mul(1.02).sub(0.01)), gone.lessThan(TRACE)) as unknown as Node<"bool">;
+  solid.maskShadowNode = bool(true) as unknown as Node<"bool">;
+  const glass = propSurface(dust, shade);
+  glass.maskNode = gone.greaterThanEqual(TRACE) as unknown as Node<"bool">;
+  glass.opacityNode = mix(float(1), float(PANE), gone);
+  glass.transparent = glass.premultipliedAlpha = true;
+  glass.depthWrite = false;
+  glass.mrtNode = silent();
+  return { solid, glass, focus, melt, hosts };
+}
+
+function propSurface(dust: V, shade: V): MeshStandardNodeMaterial {
   const m = new MeshStandardNodeMaterial();
   const base = attribute("aColor", "vec3") as unknown as F3;
   const surf = attribute("aSurf", "vec4") as unknown as F4;
@@ -50,24 +97,7 @@ export function propMaterial(dust: V, shade: V): { material: MeshStandardNodeMat
   m.metalnessNode = surf.y.mul(float(1).sub(settle)).mul(0.7);
   m.emissiveNode = f3(base.mul(clamp(surf.z, 0, 1)).mul(2).add(body.mul(vec3(...shade)).mul(0.12)));
   m.receivedShadowNode = leak(shade) as unknown as typeof m.receivedShadowNode;
-  const rel = p.sub(cameraPosition);
-  const hole = (spot: typeof focus, small: number, open: number): F1 => {
-    const to = spot.sub(cameraPosition);
-    const span = length(to);
-    const ray = to.div(max(span, 0.01));
-    const along = dot(rel, ray);
-    const off = length(rel.sub(ray.mul(along)));
-    const ring = mix(float(small), float(open), clamp(along.div(span), 0, 1));
-    return f1(smoothstep(ring.mul(2.1), ring.mul(0.5), off).mul(0.76).mul(smoothstep(span.sub(3), span.sub(9), along)));
-  };
-  const above = smoothstep(focus.y.sub(9.5), focus.y.sub(7.5), p.y);
-  const veil = hole(focus, 5, 12).mul(above);
-  const grid = screenCoordinate.xy.floor();
-  const dither = fract(fract(grid.x.mul(0.06711056).add(grid.y.mul(0.00583715))).mul(52.9829189));
-  const close = smoothstep(34, 24, length(rel));
-  m.maskNode = dither.greaterThan(max(veil, close).mul(melt).mul(1.02).sub(0.01)) as unknown as Node<"bool">;
-  m.maskShadowNode = bool(true) as unknown as Node<"bool">;
-  return { material: m, focus: focus as unknown as { value: Vector3 }, melt: melt as unknown as { value: number } };
+  return m;
 }
 
 export interface SoilLook {
