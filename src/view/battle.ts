@@ -4,7 +4,7 @@ import { groundAt } from "../sim/stage.ts";
 import { ST, type World, bySlot } from "../sim/state.ts";
 import { Actor } from "./actor.ts";
 import { type Arena, createArena } from "./arena.ts";
-import { Follow } from "./camera.ts";
+import { Follow, crestOf } from "./camera.ts";
 import { Effects } from "./effects.ts";
 import { Helpers } from "./helpers.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
@@ -119,6 +119,7 @@ export class BattleView {
     const enters = staging.enters;
     this.viewers.forEach((v, i) => {
       const f = bySlot(w, v.slot)!;
+      v.follow.crest = crestOf(this.actors.find((q) => q.slot === v.slot)!.rig.model);
       if (enters) v.follow.reset();
       const at = staging.focus(i);
       if (at) v.follow.rattle(this.effects.shakes, at, -9);

@@ -1,4 +1,5 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
+import type { MechModel } from "../mech/build.ts";
 import { segmentHit, surfaceAt, type Stage } from "../sim/stage.ts";
 import { ST, type Fighter, meleeOf, stageOf } from "../sim/state.ts";
 import type { CameraCue } from "../tuning.ts";
@@ -8,15 +9,12 @@ import { clamp, mix } from "./keys.ts";
 const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 const RAD = Math.PI / 180;
 
-export const CAMERA = { distance: 41, pivot: 12, fov: 56, turn: 0.17, tilt: 0.12, shake: 1 };
+export const CAMERA = { distance: 41, pivot: 12, fov: 56, turn: 0.17, tilt: 0.12, shake: 1, low: 0.3, clash: 0.46, gap: 0.06, sole: 1 };
 
-const CREST = 20;
 const CORE = 9.5;
 const HEAD = 17;
-const CLEAR = 0.045;
-const LOW = 0.2;
+const NARROW = 5;
 const STEEP = 1.05;
-const CLASH = 0.46;
 const TURN = 0.7;
 const SKY = 0.6;
 const FEET = 0.8;
@@ -57,6 +55,17 @@ interface State {
 }
 type Plain = Exclude<keyof State, "yaw">;
 
+const TOPS = new Map<string, number>();
+export function crestOf({ id, solid }: MechModel): number {
+  const had = TOPS.get(id);
+  if (had !== undefined) return had;
+  const at = solid.getAttribute("position");
+  let top = 0;
+  for (let i = 0; i < at.count; i++) if (Math.abs(at.getX(i)) < NARROW) top = Math.max(top, at.getY(i));
+  TOPS.set(id, top + 0.7);
+  return top + 0.7;
+}
+
 export function cueOf(f: Fighter): CameraCue | null {
   const list = f.mk ? stageOf(f)?.camera : f.act?.camera;
   return list?.findLast((c) => f.af >= c.from && f.af < c.to && (!c.hit || f.mHits > 0)) ?? null;
@@ -83,7 +92,7 @@ function clear(f: Fighter, t: Fighter, yaw: number, far: number): number {
 
 export class Follow {
   readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.6, 5200);
-  private cur: State = { yaw: 0, rise: LOW, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 };
+  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 };
   private prev: State = { ...this.cur };
   private dial: Dials = { ...REST };
   private past: Dials = { ...REST };
@@ -98,6 +107,7 @@ export class Follow {
   private v = new Vector3();
   private look = new Vector3();
   shake = 1;
+  crest = 19;
 
   tick(stage: Stage, f: Fighter, t: Fighter | undefined, shakes: Shake[], forced?: CameraCue | null): void {
     this.prev = { ...this.cur };
@@ -107,7 +117,7 @@ export class Follow {
     let near = 0;
     let far = 0;
     let foe = [Math.sin(c.yaw) * 60, 0, Math.cos(c.yaw) * 60];
-    let rise = LOW;
+    let rise = CAMERA.low;
     if (t) {
       const dx = t.x - f.x;
       const dz = t.z - f.z;
@@ -118,10 +128,10 @@ export class Follow {
       near = clamp((46 - d) / 26, 0, 1) * (Math.abs(over) < 30 ? 1 : 0);
       far = clamp((d - 70) / 90, 0, 1);
       foe = [dx, over, dz];
-      rise = this.over(d, over, c.reach, STEEP + (CLASH - STEEP) * near);
+      rise = this.over(d, over, c.reach, STEEP + (CAMERA.clash - STEEP) * near);
       const o = Math.abs(this.swing(c.near, this.dial));
       const beside = Math.atan2(d * Math.sin(o), c.reach + d * Math.cos(o));
-      rise = mix(rise, Math.min(rise, LOW), clamp(beside / BESIDE - 1, 0, 1));
+      rise = mix(rise, Math.min(rise, CAMERA.low), clamp(beside / BESIDE - 1, 0, 1));
     }
     if (!this.ready) {
       c.yaw = yaw;
@@ -233,14 +243,21 @@ export class Follow {
   }
 
   private over(d: number, y: number, r: number, most: number): number {
-    const lead = Math.atan2(y, Math.max(30, d));
-    let e = clamp(LOW - Math.max(0, lead) * 0.5, -0.12, LOW);
-    for (; e < most; e += 0.02) {
+    const gap = (e: number): number => {
       const back = r * Math.cos(e);
       const high = CAMERA.pivot + r * Math.sin(e);
-      if (Math.atan2(y + CORE - high, d + back) - Math.atan2(CREST - high, back) > CLEAR) break;
+      return Math.atan2(y + CAMERA.sole - high, d + back) - Math.atan2(this.crest - high, back) - CAMERA.gap;
+    };
+    let lo = clamp(CAMERA.low - Math.max(0, Math.atan2(y, Math.max(30, d))) * 0.5, -0.12, CAMERA.low);
+    let hi = Math.max(lo, most);
+    if (gap(lo) >= 0) return lo;
+    if (gap(hi) <= 0) return hi;
+    for (let i = 0; i < 10; i++) {
+      const mid = (lo + hi) / 2;
+      if (gap(mid) < 0) lo = mid;
+      else hi = mid;
     }
-    return Math.min(e, most);
+    return hi;
   }
 
   private swing(near: number, d: Dials): number {
@@ -262,7 +279,7 @@ export class Follow {
     for (const k of DIALS) d[k] = mix(this.past[k], this.dial[k], alpha);
     const near = m("near");
     const yaw = a.yaw + wrap(b.yaw - a.yaw) * alpha;
-    const rise = clamp(mix(m("rise"), LOW * 0.6, d.solo) + d.rise * RAD, -0.32, 1.2);
+    const rise = clamp(mix(m("rise"), 0.12, d.solo) + d.rise * RAD, -0.32, 1.2);
     const fov = m("fov") + d.fov;
     const half = Math.tan((fov * Math.PI) / 360);
     const lx = clamp((m("wx") - m("vx")) * 1.1, -2.4, 2.4);
