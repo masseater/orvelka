@@ -7,6 +7,7 @@ import { type Arena, createArena } from "./arena.ts";
 import { Follow, crestOf } from "./camera.ts";
 import { GUEST, HIDDEN, Marks, type Pen } from "./contour.ts";
 import { Effects } from "./effects.ts";
+import { haul } from "./haul.ts";
 import { Helpers } from "./helpers.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
 import { LOOKS } from "./stagebuild.ts";
@@ -121,12 +122,14 @@ export class BattleView {
   tick(): void {
     const { staging } = this;
     const w = staging.world;
+    const other = (slot: number): Actor["motion"] | undefined => this.actors.find((q) => q.slot === slot)?.motion;
     for (const f of w.fighters) {
       const a = this.actors.find((q) => q.slot === f.slot)!;
       a.motion.show = staging.show(f.slot);
-      a.tick(w, f);
+      a.tick(w, f, other);
     }
-    this.helpers.tick(w);
+    haul(w, this.actors);
+    this.helpers.tick(w, other);
     if (staging.wipe) this.effects.clear();
     this.effects.tick(w, this.actors);
     for (const t of staging.thuds) this.effects.thud(w, t);

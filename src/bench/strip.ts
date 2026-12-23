@@ -16,7 +16,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const index = MACHINES.findIndex((m) => m.id === id);
   const range = Number(q.get("dist") ?? (q.has("move") ? 44 : 60));
   const script = (f: Fighter): string => (q.has("move") ? scriptOf(f, q.get("move")!, q.has("air")) : (q.get("in") ?? "5*200"));
-  const times = q.has("t") || !q.has("move") ? (q.get("t") ?? "10,20,30,40,50,60").split(",").map(Number) : pick(index, script, { dist: range });
+  const times = q.has("t") || !q.has("move") ? (q.get("t") ?? "10,20,30,40,50,60").split(",").map(Number) : pick(index, script, { dist: range, move: q.get("move")! });
   const cols = Number(q.get("cols") ?? times.length);
   const rows = Math.ceil(times.length / cols);
   const gap = Number(q.get("gap") ?? 20);

@@ -34,7 +34,7 @@ export const cut = (orbit: number, o: Tweak = {}): CameraCue[] => [{ from: 0, to
 
 export const finish = (to: number, o: Tweak = {}): CameraCue[] => [{ from: 0, to, hit: true, ease: 16, back: 32, orbit: 60, dolly: 0.76, rise: -5, fov: -3, focus: 0.5, ...o }];
 
-export const rally = (i: number): CameraCue[] => [{ from: 0, to: 60, hit: true, ease: 20, back: 30, orbit: 68, dolly: 0.94 - Math.min(i, 6) * 0.03, rise: -5 - i, fov: -1, focus: 0.5 }];
+export const rally = (i: number): CameraCue[] => [{ from: 0, to: 60, hit: true, ease: 20, back: 30, orbit: 68, dolly: 0.86 - Math.min(i, 6) * 0.045, rise: -5 - i, fov: -1, focus: 0.5 }];
 
 export const press = (fire: number, o: Tweak = {}): CameraCue[] => [
   { from: 0, to: fire, ease: 9, back: 26, orbit: 44, dolly: 0.8, rise: -7, fov: -4, focus: 0.4, ...o },

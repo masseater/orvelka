@@ -10,6 +10,7 @@ export interface BladeRow {
   a: [number, number, number];
   b: [number, number, number];
   age: number;
+  stroke: number;
 }
 
 const LIMB: Record<Exclude<Tool, "blade" | "pole">, string> = { fistR: "@wristR", fistL: "@wristL", legR: "@toeR", legL: "@toeL", head: "@head", body: "@elbowL" };
@@ -25,6 +26,8 @@ export class Actor {
   yaw = 0;
   flash = 0;
   blade: BladeRow[] = [];
+  private stroke = "";
+  private strokes = 0;
   private v = new Vector3();
   private jolt = new Vector3();
 
@@ -56,13 +59,13 @@ export class Actor {
     this.flash = 1;
   }
 
-  tick(w: World, f: Fighter): void {
+  tick(w: World, f: Fighter, other?: (slot: number) => Motion | undefined): void {
     if (f.st === ST.dead) {
       if (this.wreck.on) this.wreck.tick(w.stage);
       return;
     }
     if (this.wreck.on) this.wreck.clear();
-    this.motion.tick(w, f);
+    this.motion.tick(w, f, other);
     const { was, now } = this.motion;
     this.from.set(was.x, was.y, was.z);
     this.to.set(now.x, now.y, now.z);
@@ -74,13 +77,29 @@ export class Actor {
     if (f.stop <= 0) for (const r of this.blade) r.age++;
     this.blade = this.blade.filter((r) => r.age < 7);
     const tool = this.motion.deed?.trail;
+    const stroke = tool && f.st === ST.act ? `${f.mk}${f.mStage}${tool}` : "";
+    if (stroke !== this.stroke) this.strokes++;
+    this.stroke = stroke;
     if (!tool || f.stop > 0 || f.st !== ST.act) return;
     for (let i = 1; i <= ROWS; i++) {
       const k = i / ROWS;
       this.place(w, f, k);
       const [root, tip] = this.edge(tool);
-      this.blade.push({ a: [root.x, root.y, root.z], b: [tip.x, tip.y, tip.z], age: 1 - k });
+      this.blade.push({ a: [root.x, root.y, root.z], b: [tip.x, tip.y, tip.z], age: 1 - k, stroke: this.strokes });
     }
+  }
+
+  touch(p: readonly [number, number, number]): [number, number, number] | null {
+    const row = this.blade.at(-1);
+    if (!row || row.age > 1) return null;
+    const { a, b } = row;
+    const way = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+    const long = way[0] ** 2 + way[1] ** 2 + way[2] ** 2 || 1;
+    const k = Math.min(0.92, Math.max(0.3, ((p[0] - a[0]) * way[0] + (p[1] - a[1]) * way[1] + (p[2] - a[2]) * way[2]) / long));
+    const at = [a[0] + way[0] * k, a[1] + way[1] * k, a[2] + way[2] * k] as [number, number, number];
+    const far = Math.hypot(at[0] - p[0], at[1] - p[1], at[2] - p[2]);
+    const pull = Math.max(0.15, 1 - 4 / Math.max(4, far));
+    return [at[0] + (p[0] - at[0]) * pull, at[1] + (p[1] - at[1]) * pull, at[2] + (p[2] - at[2]) * pull];
   }
 
   private edge(tool: Tool): [Vector3, Vector3] {

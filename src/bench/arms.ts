@@ -1,4 +1,4 @@
-import { parse, press, ready, rig } from "../../tests/drive.ts";
+import { close, parse, rig } from "../../tests/drive.ts";
 import { crew } from "../app/foundry.ts";
 import { refine } from "../mech/index.ts";
 import { stock } from "../mech/munition.ts";
@@ -6,14 +6,14 @@ import { NEUTRAL } from "../sim/input.ts";
 import { STAGES } from "../sim/stage.ts";
 import { type World, bySlot } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
-import { type BurstId, CARDS, MACHINES } from "../tuning.ts";
+import { type BurstId, CARDS, MACHINES, derived, isMelee } from "../tuning.ts";
 import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { plumes } from "../view/plume.ts";
+import { during, open } from "./pick.ts";
 
 const WARM = 14;
-const LEAD: Record<string, string> = { n: "5", f: "8", s: "6", b: "2", d: "5" };
 
 export async function arms(q: URLSearchParams): Promise<void> {
   const num = (k: string, v: number): number => Number(q.get(k) ?? v);
@@ -46,37 +46,31 @@ export async function arms(q: URLSearchParams): Promise<void> {
   board.height = ch * shown;
   document.body.append(board);
   const ctx = board.getContext("2d")!;
-  const scriptOf = (world: World, i: number): string => {
-    const c = cards[i]!;
-    const me = world.fighters[0]!;
-    if (c.weapon !== "melee") return `${ready(me, c)} 5*400`;
-    const key = c.id.split(".")[1]!;
-    const lead = key === "d" ? "5C 5*2 5C*10 " : "";
-    return `${lead}${LEAD[key] ?? press(c.key)}B 5*9 ${Array.from({ length: 9 }, () => "5B 5*9").join(" ")} 5*300`;
-  };
+  const doing = (world: World, i: number): boolean => !derived(cards[i]!) || during(world.fighters[0]!, cards[i]!);
   const notes: string[] = [];
   for (let i = 0; i < shown && i < cards.length; i++) {
     const c = cards[i]!;
-    const melee = c.weapon === "melee";
+    const melee = isMelee(c.def);
     const run = (world: World, seen: (t: number) => boolean | Promise<boolean>): Promise<void> => (async () => {
       let words: number[] = [];
       for (let t = 0; t < 420; t++) {
-        if (t === WARM) words = parse(scriptOf(world, i));
+        if (t === WARM) words = parse(`${open(world.fighters[0]!, c)} 5*400`);
         stepWorld(world, [t < WARM ? NEUTRAL : (words[t - WARM] ?? NEUTRAL), NEUTRAL, NEUTRAL, NEUTRAL]);
         if (await seen(t)) return;
       }
     })();
-    const dry = make(melee);
+    const dry = make(close(c));
     let zero = -1;
     let opened = -1;
     await run(dry, (t) => {
+      if (!doing(dry, i)) return false;
       if (opened < 0 && dry.fighters[0]!.st === 11) opened = t;
       if (dry.events.some((e) => (melee ? e.t === "hit" && e.b === 0 : (e.t === "shoot" || e.t === "call" || e.t === "mode") && (e.a === 0 || e.b === 0)))) zero = t;
       return zero >= 0;
     });
     if (zero < 0) zero = opened + 12;
     notes.push(`${c.id}@${zero - WARM}`);
-    Object.assign(w, make(melee));
+    Object.assign(w, make(close(c)));
     view.effects.clear();
     for (const a of view.actors) a.snap(bySlot(w, a.slot)!);
     view.viewers[0]!.follow.reset();

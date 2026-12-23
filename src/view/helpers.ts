@@ -51,7 +51,7 @@ export class Helpers {
     for (const h of this.list) if (h.body.st !== ST.dead) run(h.actor, h.team);
   }
 
-  tick(w: World): void {
+  tick(w: World, other: (slot: number) => Actor["motion"] | undefined): void {
     for (const h of this.list) {
       const q = w.assists.find((a) => a.owner === h.owner && a.machine === h.body.machine);
       const fresh = h.body.st === ST.dead;
@@ -63,7 +63,7 @@ export class Helpers {
       h.lift = q.state === "come" ? (1 - q.sf / R.come) ** 2 * 40 : q.state === "go" ? (q.sf / R.go) ** 2 * 60 : 0;
       h.body.y += h.lift;
       if (fresh) h.actor.snap(h.body);
-      h.actor.tick(w, h.body);
+      h.actor.tick(w, h.body, other);
     }
   }
 

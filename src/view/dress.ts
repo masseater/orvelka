@@ -99,9 +99,11 @@ export class Dress {
     const { x: sx, y: sy, z: sz } = this.sway;
     for (const m of BOTH) {
       const s = SIDE[m];
-      const wide = p.sail + (m === "L" ? p.sailL : 0) + 0.02 * Math.sin(t * 2.3 + s);
-      body.set(`sail${m}`, p.sailBack * 0.7, s * (-wide * 0.35), s * (wide * 0.75 + p.sailUp * 0.5), "ZYX");
-      body.set(`jib${m}`, p.sailBack * 0.25, s * wide * 0.3, s * (wide * 0.75), "ZYX");
+      const wide = clamp(p.sail + (m === "L" ? p.sailL : 0) + 0.02 * Math.sin(t * 2.3 + s), 0, 1.35);
+      const lift = clamp(wide * 0.75 + p.sailUp * 0.5, -0.05, 1.3);
+      const back = clamp(p.sailBack, -0.08 - 0.9 * Math.max(0, lift), 1.25);
+      body.set(`sail${m}`, back * 0.7, s * (-wide * 0.35), s * lift, "ZYX");
+      body.set(`jib${m}`, back * 0.25, s * wide * 0.3, s * (wide * 0.75), "ZYX");
       body.set(`pack${m}`, -p.pack * 0.5, 0, 0);
     }
     const grow = (name: string, k: number): void => {

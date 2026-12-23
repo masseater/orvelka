@@ -2,26 +2,39 @@ import { parse, ready, rig } from "../../tests/drive.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { type Fighter, spec, stageOf } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
-import { CARDS, isMelee } from "../tuning.ts";
+import { CARDS, type MoveCard, derived, isMelee } from "../tuning.ts";
 
 export const MASH = Array.from({ length: 9 }, () => "5B 5*9").join(" ");
 
-export function scriptOf(f: Fighter, move: string, air: boolean): string {
-  const up = air ? "5C*30 5*6" : "5*12";
+export function cardOf(f: Fighter, move: string): MoveCard {
   const c = [...CARDS.values()].find((q) => q.machine === f.machine && (q.id === `${spec(f).id}.${move}` || q.key === move));
   if (!c) throw new Error(`${spec(f).id} に ${move} はない`);
-  const start = ready(f, c);
-  if (c.weapon === "chargeShot") return `${up} 5A*${spec(f).charge.shot} 5*140`;
-  return `${up} ${start} ${isMelee(c.def) ? `5*7 ${MASH} 5*60` : "5*160"}`;
+  return c;
 }
 
-export function pick(machine: number, script: (f: Fighter) => string, o: { dist: number }): number[] {
+export const during = (f: Fighter, c: MoveCard): boolean => f.act?.id === c.id || (f.mk !== "" && `${spec(f).id}.${f.mk}` === c.id && f.mPhase === 1);
+
+export function open(f: Fighter, c: MoveCard): string {
+  const start = ready(f, c);
+  const again = derived(c) ? Array.from({ length: 5 }, () => `5*6 ${start.split(" ").at(-1)}`).join(" ") : "";
+  return `${start} ${again} ${isMelee(c.def) && !c.def.auto ? `5*7 ${MASH}` : ""}`;
+}
+
+export function scriptOf(f: Fighter, move: string, air: boolean): string {
+  const up = air ? "5C*30 5*6" : "5*12";
+  const c = cardOf(f, move);
+  if (c.weapon === "chargeShot") return `${up} 5A*${spec(f).charge.shot} 5*140`;
+  return `${up} ${open(f, c)} 5*${isMelee(c.def) ? 200 : 160}`;
+}
+
+export function pick(machine: number, script: (f: Fighter) => string, o: { dist: number; move?: string }): number[] {
   const { w } = rig([machine, null, machine === 1 ? 0 : 1], { dist: o.dist });
   const f = w.fighters[0]!;
   const words = parse(script(f));
+  const c = o.move ? cardOf(f, o.move) : undefined;
   const out: number[] = [];
   for (let t = 0; t < words.length; t++) {
-    if (f.stop > 0) {
+    if (f.stop > 0 || (c && derived(c) && !during(f, c))) {
       stepWorld(w, [words[t]!, NEUTRAL, NEUTRAL, NEUTRAL]);
       continue;
     }

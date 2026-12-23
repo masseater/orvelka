@@ -167,18 +167,20 @@ export class Effects {
       return;
     }
     if (QUIET.has(look)) return;
-    const big = BORE[look] ?? 1;
+    const volley = w.events.filter((q) => q.t === "shoot" && q.a === e.a && q.v === 0);
+    const big = (BORE[look] ?? 1) / volley.length ** 0.3;
+    const lead = volley[0] === e ? 1 : 0;
     const p = xyz(pos);
     const way: V = shot ? xyz(new Vector3(shot.vx, shot.vy, shot.vz).normalize()) : f ? [Math.sin(f.yaw), 0, Math.cos(f.yaw)] : [0, 1, 0];
     if (BLAZE.has(look)) {
-      kit.lamps.flash(p, [1, 0.6, 0.3], 340 * big * big, 6);
+      if (lead) kit.lamps.flash(p, [1, 0.6, 0.3], 300 * big * big, 6);
       kit.glows.add(GLOW.star, { at: p, size: 2.7 * big, color: [8, 5.6, 2.8], life: 4, hold: 0.5 });
       kit.clouds.add({ at: p, book: BOOK.blast, size: 1.7 * big, life: 15, to: 44, tint: ASH, alpha: 0.85, fire: 1.2, vel: gain(way, 0.5 * big), drag: 0.84, tilt: 3, rush: 1.4 });
       const lit = kit.lit(w.stage, ...p);
       for (let i = 0; i < Math.round(3 * big); i++) kit.clouds.add({ at: p, size: kit.r(1.7, 1.1) * big, grow: 0.05, life: kit.r(44, 30), tint: [0.55, 0.5, 0.45], alpha: 0.5, vel: [way[0] * kit.r(0.9, 0.2) + kit.r(0.14), way[1] * 0.5 + kit.r(0.12, 0), way[2] * kit.r(0.9, 0.2) + kit.r(0.14)], drag: 0.86, lit, from: 4, lift: 0.002 });
       kit.sparks(p, Math.round(5 * big), 1.5, { way, spread: 0.45, life: 12, size: 0.1 });
     } else {
-      kit.lamps.flash(p, kit.sides.rgb(team), 250 * big * big, 6);
+      if (lead) kit.lamps.flash(p, kit.sides.rgb(team), 190 * big * big, 6);
       kit.glows.add(GLOW.star, { at: p, size: 2.5 * big, color: kit.sides.tone(team, 5, 0.45), life: 4, hold: 0.4 });
       kit.glows.add(GLOW.orb, { at: p, size: 3.6 * big, color: kit.sides.tone(team, 2.2, 0.1), life: 7, alpha: 0.7, hold: 0.2 });
       kit.sparks(p, Math.round(4 * big), 1.4, { way, spread: 0.5, life: 10, size: 0.09, color: kit.sides.tone(team, 5, 0.5) });
@@ -194,19 +196,27 @@ export class Effects {
     const striker = actors.find((q) => q.slot === e.b);
     const melee = bladed(e.s);
     const k = Math.min(1.5, Math.max(0.5, e.v / 75));
-    const at: V = [e.x, e.y, e.z];
+    const at: [number, number, number] = [e.x, e.y, e.z];
     const paint = actor ? PAINT[actor.rig.model.id] : undefined;
     const floor = f ? groundAt(stage, f.x, f.z, f.y + 3) : -999;
     const [dx, dz] = by ? [e.x - by.x, e.z - by.z] : [0, 1];
     const l = Math.hypot(dx, dz) || 1;
     const [nx, nz] = [dx / l, dz / l];
-    if (melee && by) {
+    if (actor) {
+      const { tow } = actor.motion;
+      at[0] += tow.x;
+      at[1] += tow.y;
+      at[2] += tow.z;
+    }
+    const touch = melee ? striker?.touch(at) : null;
+    if (touch) at.splice(0, 3, ...touch);
+    else if (melee && by) {
       at[0] -= nx * 2.4;
       at[2] -= nz * 2.4;
     }
-    kit.lamps.flash([at[0] - nx * 3, at[1] + 1, at[2] - nz * 3], [1, 0.72, 0.42], (melee ? 900 : 560) * k * k, melee ? 8 : 7);
-    kit.glows.add(GLOW.star, { at, size: (melee ? 7.5 : 5) * k, color: [9, 7.6, 5], life: melee ? 6 : 5, hold: 0.7, front: 7 });
-    kit.glows.add(GLOW.orb, { at, size: (melee ? 8 : 6) * k, color: [3.2, 1.2, 0.26], alpha: 0.85, life: 9, hold: 0.45, front: 5 });
+    kit.lamps.flash([at[0] - nx * 3, at[1] + 1, at[2] - nz * 3], [1, 0.72, 0.42], (melee ? 500 : 400) * k ** 1.2, 7);
+    kit.glows.add(GLOW.star, { at, size: (melee ? 8.6 : 6.5) * k ** 0.7, color: [9, 7.4, 4.6], life: 5, hold: melee ? 0.3 : 0.7, front: 7 });
+    kit.glows.add(GLOW.orb, { at, size: (melee ? 4.4 : 4.6) * k ** 0.8, color: [3, 0.95, 0.18], alpha: melee ? 0.6 : 0.75, life: melee ? 6 : 8, hold: melee ? 0.2 : 0.45, front: 5 });
     kit.sparks(at, Math.round((melee ? 16 : 12) * k), melee ? 2.2 : 1.6, { life: 22, size: 0.15, floor });
     if (melee && by) {
       const cut = this.cutOf(striker, nx, nz);
@@ -422,7 +432,8 @@ export class Effects {
     else if (show?.name === "fall" && f.st === ST.dead) this.crumble(w, a, show.t);
     if (f.st === ST.dead) return void this.wakes.delete(a.slot);
     const g = groundAt(stage, f.x, f.z, f.y + 2);
-    for (const m of a.motion.marks) kit.puffs([m.x, f.y, m.z], m.hard > 0.5 ? 5 : 2, { stage, size: 1.2 + m.hard * 1.5, speed: 0.12 + m.hard * 0.5, alpha: 0.34 + m.hard * 0.4, life: 26 + m.hard * 16, up: 0.03, ring: 1 });
+    const busy = f.mk ? 0.55 : 1;
+    for (const m of a.motion.marks) kit.puffs([m.x, f.y, m.z], m.hard > 0.5 && !f.mk ? 5 : 2, { stage, size: (1.2 + m.hard * 1.5) * busy, speed: 0.12 + m.hard * 0.5, alpha: (0.34 + m.hard * 0.4) * busy, life: (26 + m.hard * 16) * busy, up: 0.03, ring: 1 });
     if (a.motion.scrape > 0.35 && f.grounded && w.frame % 2 === 0) for (const n of ["@toeL", "@toeR"]) {
       const p = a.point(n);
       if (p.y - f.y < 1.6) kit.clouds.add({ at: [p.x, f.y + 1, p.z], vel: [-f.vx * 0.12 + kit.r(0.1), 0.05, -f.vz * 0.12 + kit.r(0.1)], size: kit.r(1.9, 1.2), grow: 0.05, life: 34, tint: kit.dust, alpha: 0.6, from: 3, lit: kit.lit(stage, p.x, f.y, p.z) });
@@ -510,11 +521,11 @@ export class Effects {
     });
     for (const pts of this.wakes.get(a.slot)?.sides ?? []) if (pts.length > 2) trails.add(pts, (t) => 0.08 + t * 0.5, gain(tint, 2.1), (t) => t ** 1.6 * 0.62);
     if (a.rig.model.id === "halyard" && a.motion.cur.blade > 0.5) beams.put(xyz(a.point("blade")), xyz(a.point("blade", [0, 0, 10.6])), 0.5, sides.tone(f.team, 1.3), SHAFT.blade, 1, 0.5);
-    if (a.blade.length > 2) {
-      const rows = a.blade.slice().sort((x, y) => y.age - x.age);
+    for (const n of new Set(a.blade.map((r) => r.stroke))) {
+      const rows = a.blade.filter((r) => r.stroke === n).sort((x, y) => y.age - x.age);
       const root = 0.04;
       const edge = rows.map((r): Edge => ({ a: [r.a[0] + (r.b[0] - r.a[0]) * root, r.a[1] + (r.b[1] - r.a[1]) * root, r.a[2] + (r.b[2] - r.a[2]) * root], b: r.b }));
-      arcs.add(edge, sides.tone(f.team, 1.7, 0.22), ARC.slash, a.slot * 0.31 + f.mStage * 0.17, () => 0.95, 5);
+      arcs.add(edge, sides.tone(f.team, 1.7, 0.22), ARC.slash, a.slot * 0.31 + n * 0.17, () => 0.95 * Math.min(1, 1.35 - rows.at(-1)!.age / 7), 5);
     }
     const guard = f.act?.barrier;
     if (guard && f.af >= guard.from && f.af <= guard.to) this.ward(w, f, a, !!guard.around);

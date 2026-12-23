@@ -126,15 +126,40 @@ export class Trails {
   }
 }
 
+const soften = (list: readonly V[], passes: number): V[] => {
+  let now = [...list];
+  for (let n = 0; n < passes; n++) {
+    const old = now;
+    now = old.map((p, i): V => {
+      const q = old[i - 1];
+      const r = old[i + 1];
+      return q && r ? [p[0] * 0.5 + (q[0] + r[0]) * 0.25, p[1] * 0.5 + (q[1] + r[1]) * 0.25, p[2] * 0.5 + (q[2] + r[2]) * 0.25] : p;
+    });
+  }
+  return now;
+};
+
 function eased(rows: readonly Edge[], fine: number): Edge[] {
-  const at = (i: number): Edge => rows[Math.min(rows.length - 1, Math.max(0, i))]!;
   const blend = (p: V, q: V, r: V, s: V, t: number): V => [0, 1, 2].map((k) => {
     const [w, x, y, z] = [p[k]!, q[k]!, r[k]!, s[k]!];
     return x + 0.5 * t * (y - w + t * (2 * w - 5 * x + 4 * y - z + t * (3 * (x - y) + z - w)));
   }) as V;
+  const hilt = soften(rows.map((r) => r.a), 10);
+  const raw = rows.map(({ a, b }): V => [b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
+  const long = raw.map((d) => Math.hypot(...d));
+  const blade = soften(raw.map((d, i): V => [d[0] / long[i]!, d[1] / long[i]!, d[2] / long[i]!]), 10);
+  const near = <T>(list: readonly T[], i: number): T => list[Math.min(list.length - 1, Math.max(0, i))]!;
   const out: Edge[] = [];
-  for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < fine; j++) out.push({ a: blend(at(i - 1).a, at(i).a, at(i + 1).a, at(i + 2).a, j / fine), b: blend(at(i - 1).b, at(i).b, at(i + 1).b, at(i + 2).b, j / fine) });
-  if (rows.length) out.push(at(rows.length - 1));
+  for (let i = 0; i < rows.length - 1; i++) {
+    for (let j = 0; j < fine; j++) {
+      const t = j / fine;
+      const a = blend(near(hilt, i - 1), near(hilt, i), near(hilt, i + 1), near(hilt, i + 2), t);
+      const d = blend(near(blade, i - 1), near(blade, i), near(blade, i + 1), near(blade, i + 2), t);
+      const k = (long[i]! + (long[i + 1]! - long[i]!) * t) / (Math.hypot(...d) || 1);
+      out.push({ a, b: [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k] });
+    }
+  }
+  if (rows.length) out.push(rows.at(-1)!);
   return out;
 }
 

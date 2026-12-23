@@ -31,6 +31,7 @@ export interface Ctx {
   phase: number;
   blow: Blow;
   from: Entry;
+  load: number | null;
 }
 export interface Plan {
   foot: Footing;
@@ -277,6 +278,19 @@ const numb = (p: Pose, c: Ctx): Plan => {
   return { foot: g ? (c.speed > 0.34 ? "ride" : "plant") : "free", stiff: 34, arms: 34, pace: 6, slack: 1.6, look: 0, limp: 1 };
 };
 
+const hang = (p: Pose, c: Ctx, tip: number): Plan => {
+  const n = (a: number, b: number): number => Math.sin(c.t * a + b);
+  const fold = clamp(Math.abs(tip) / 1.5, 0, 1);
+  const face = tip < 0 ? -1 : 1;
+  p.tumble = tip;
+  put(p, {
+    pitch: 0, roll: 0, yaw: 0, py: 0, waistX: 0.3 - face * 0.1 * fold, chestX: 0.42 - face * 0.2 * fold, headX: 0.45 - face * 0.5 * fold,
+    ...armR([clamp(tip, -2.2, 0.9) + 0.12 * n(9, 0), 0.35 + 0.3 * fold, -0.45 + 0.1 * n(7, 1)]), ...armL([clamp(tip, -2.2, 0.9) + 0.12 * n(8, 2), 0.4 + 0.3 * fold, -0.55 + 0.1 * n(6.4, 3)]),
+    ...legs([clamp(-tip, -0.3, 1.5) + 0.3 + 0.1 * n(6, 1), 0.8, 0.8, 0.16, 0.1], [clamp(-tip, -0.3, 1.5) + 0.1 + 0.1 * n(5.3, 2), 0.95, 0.9, 0.2, 0.1]), sail: 0.5, sailUp: 0.3,
+  });
+  return { foot: "free", stiff: 20, arms: 12, pace: 8, slack: 9, look: 0, limp: 1 };
+};
+
 const fling = (p: Pose, c: Ctx): Plan => {
   const { sf, blow: z } = c;
   const face = z.ahead > 0.25 ? -1 : 1;
@@ -285,7 +299,8 @@ const fling = (p: Pose, c: Ctx): Plan => {
   const long = clamp((sf - 26) / 60, 0, 1);
   const flail = Math.sin(sf * 0.21) * late;
   const flail2 = Math.sin(sf * 0.17 + 1.3) * late;
-  p.tumble = face * (0.32 + 1.18 * roll + long * 0.35);
+  const over = Math.abs(c.from.tumble) > 1.7 && c.from.st === ST.stun;
+  p.tumble = over ? mix(c.from.tumble, Math.sign(c.from.tumble) * 4.71, ease(sf / 22)) : face * (0.32 + 1.18 * roll + long * 0.35);
   p.spin = -(z.across || 0.35) * (0.9 * ease(sf / 34) + long * 0.8);
   p.cart = -z.across * 0.5 * Math.sin(Math.min(1, sf / 30) * Math.PI) + 0.12 * Math.sin(sf * 0.08);
   p.sink = ease(sf / 18);
@@ -402,6 +417,7 @@ export function stance(p: Pose, c: Ctx): Plan {
   const { f, s } = c;
   const g = f.grounded === 1;
   ready(p, s);
+  if (c.load !== null) return hang(p, c, c.load);
   switch (f.st) {
     case ST.rise: return push(p, c);
     case ST.fall: return sink(p, c);

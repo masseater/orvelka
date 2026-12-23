@@ -78,8 +78,8 @@ export class Glows {
     const orb = f1(power(clamp(float(1).sub(r), 0, 1), 2.2).add(power(clamp(float(1).sub(r.mul(2.1)), 0, 1), 1.5).mul(1.3)));
     const spark = f1(power(clamp(float(1).sub(abs(p.x)), 0, 1), 1.6).mul(smoothstep(-1, 0.86, p.y)).mul(smoothstep(1, 0.9, p.y)));
     const ray = (n: number, at: number, sharp: number): F1 => power(abs(cos(angle.mul(n * 0.5).add(seed.mul(at)))), sharp);
-    const spike = f1(ray(5, 9, 22).mul(0.5).add(ray(9, 23, 16).mul(0.42)).add(ray(13, 41, 9).mul(0.2)).add(rag.mul(0.3)).add(0.14));
-    const star = f1(power(clamp(float(1).sub(r.div(spike)), 0, 1), 1.3).add(power(clamp(float(1).sub(r.mul(1.5)), 0, 1), 1.8).mul(1.4)));
+    const spike = f1(ray(5, 9, 34).mul(0.6).add(ray(9, 23, 26).mul(0.42)).add(ray(13, 41, 14).mul(0.2)).add(rag.mul(0.24)).add(0.1));
+    const star = f1(power(clamp(float(1).sub(r.div(spike)), 0, 1), 1.2).add(power(clamp(float(1).sub(r.mul(2.2)), 0, 1), 1.8).mul(1.5)));
     const thick = f1(mix(float(0.26), float(0.05), power(life, 0.6)));
     const wall = f1(r.sub(float(0.9).sub(rag.mul(0.1))));
     const ring = f1(smoothstep(thick, 0, abs(wall)).mul(mix(float(0.35), float(1), smoothstep(0.35, 0.65, rag))));
