@@ -1,13 +1,13 @@
 import type { Paint } from "../../src/mech/build.ts";
 import type { Blueprint } from "./blueprint.ts";
-import { type Shape, type Solid, type V2, type V3, add, around, ball, box, circle, compile, curve, cut, cyl, extrude, fine, flip, frameOf, groove, grow, half, lathe, limb, link, meet, move, paint, plate, poly, pose, prism, rect, ring, row, scale, sink, spin, sym, tint, tube, weld } from "./sdf.ts";
+import { type Shape, type Solid, type Spot, type V2, type V3, add, apart, around, ball, box, circle, compile, curve, cut, cyl, extrude, fine, flip, frameOf, groove, grow, half, lathe, limb, link, lobed, meet, move, paint, plate, poly, pose, prism, rect, ring, row, scale, sink, spin, sym, tint, tube, weld } from "./sdf.ts";
 
 export const M = {
   main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, dark: 9, glass: 10, gun: 11, inner: 12, lamp: 13, extra: 14, more: 15,
   deck: 16, wood: 17, cloth: 18, rope: 19, iron: 20, copper: 21, port: 22, star: 23, white: 24, red: 25,
 } as const;
 
-export const KIND = { deck: 1, cloth: 2, cast: 3, wood: 4, sheath: 5, concrete: 6, stone: 7, works: 8, prism: 9 } as const;
+export const KIND = { deck: 1, cloth: 2, cast: 3, wood: 4, sheath: 5, concrete: 6, stone: 7, works: 8, prism: 9, leather: 10, anod: 11 } as const;
 
 export const HARD: Record<number, Paint> = {
   [M.frame]: { color: 0x4b4e55, rough: 0.5, metal: 0.35 },
@@ -361,34 +361,39 @@ export function mushroom(r: number, h: number, o: { mat?: number; cap?: number }
 export const eyebolt = (r: number, mat: number = M.steel): Solid => paint(add(cyl(r * 0.9, -0.06, 0.04, "y", 0.012), move(ring(r, r * 0.34, "x"), 0, r * 1.05, 0)), mat);
 
 
-export function cord(points: readonly V3[], r: number, o: { pitch?: number; steps?: number; mat?: number } = {}): Solid {
+export function cord(points: readonly V3[], r: number, o: { pitch?: number; steps?: number; mat?: number; end?: number; phase?: number; plain?: number } = {}): Solid {
   const path = curve(points, 10);
   const lens = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i]![0], p[1] - path[i]![1], p[2] - path[i]![2]));
   const total = lens.reduce((a, b) => a + b, 0);
-  const pitch = o.pitch ?? r * 7;
-  const count = Math.max(6, Math.ceil((total / pitch) * (o.steps ?? 7)));
-  const spots: { at: V3; up: V3; side: V3; run: number }[] = [];
-  let side: V3 = [1, 0, 0];
-  let i = 0, left = 0;
-  for (let k = 0; k <= count; k++) {
-    const run = (total * k) / count;
-    while (i + 1 < lens.length && run > left + lens[i]!) left += lens[i++]!;
-    const p = path[i]!, q = path[i + 1]!, l = lens[i]! || 1, t = (run - left) / l;
-    const d: V3 = [(q[0] - p[0]) / l, (q[1] - p[1]) / l, (q[2] - p[2]) / l];
-    const dot = side[0] * d[0] + side[1] * d[1] + side[2] * d[2];
-    let s: V3 = [side[0] - d[0] * dot, side[1] - d[1] * dot, side[2] - d[2] * dot];
-    const m = Math.hypot(...s);
-    if (m < 0.05) s = Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [0, -d[2], d[1]];
-    const w = Math.hypot(...s);
-    side = [s[0] / w, s[1] / w, s[2] / w];
-    const up: V3 = [d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]];
-    spots.push({ at: [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t], up, side, run });
-  }
-  const strand = (n: number): Solid => tube(spots.map(({ at, up, side: s, run }): V3 => {
-    const a = (run / pitch + n / 3) * Math.PI * 2, c = Math.cos(a) * r * 0.5, k = Math.sin(a) * r * 0.5;
+  const pitch = o.pitch ?? r * 7, end = o.end ?? r;
+  const walk = (steps: number): (Spot & { run: number })[] => {
+    const count = Math.max(6, Math.ceil((total / pitch) * steps));
+    const spots: (Spot & { run: number })[] = [];
+    let side: V3 = [1, 0, 0];
+    let i = 0, left = 0;
+    for (let k = 0; k <= count; k++) {
+      const run = (total * k) / count;
+      while (i + 1 < lens.length && run > left + lens[i]!) left += lens[i++]!;
+      const p = path[i]!, q = path[i + 1]!, l = lens[i]! || 1, t = (run - left) / l;
+      const d: V3 = [(q[0] - p[0]) / l, (q[1] - p[1]) / l, (q[2] - p[2]) / l];
+      const dot = side[0] * d[0] + side[1] * d[1] + side[2] * d[2];
+      let s: V3 = [side[0] - d[0] * dot, side[1] - d[1] * dot, side[2] - d[2] * dot];
+      const m = Math.hypot(...s);
+      if (m < 0.05) s = Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [0, -d[2], d[1]];
+      const w = Math.hypot(...s);
+      side = [s[0] / w, s[1] / w, s[2] / w];
+      const up: V3 = [d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]];
+      spots.push({ at: [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t], up, side, run, r: r + ((end - r) * run) / total, a: (run / pitch) * Math.PI * 2 + (o.phase ?? 0) });
+    }
+    return spots;
+  };
+  const near = walk(o.steps ?? 7);
+  const strand = (n: number): Solid => tube(near.map(({ at, up, side: s, r: q, a: a0 }): V3 => {
+    const a = a0 + (n * Math.PI * 2) / 3, c = Math.cos(a) * q * 0.5, k = Math.sin(a) * q * 0.5;
     return [at[0] + s[0] * c + up[0] * k, at[1] + s[1] * c + up[1] * k, at[2] + s[2] * c + up[2] * k];
-  }), r * 0.56);
-  return paint(add(strand(0), strand(1), strand(2)), o.mat ?? M.rope);
+  }), r * 0.56, { taper: end * 0.56 });
+  const laid = add(strand(0), strand(1), strand(2)), smooth = tube(path, r * 0.98, { taper: end * 0.98 });
+  return paint(apart(laid, (o.plain ?? 2) > 1 ? lobed(walk(5), laid) : smooth, smooth), o.mat ?? M.rope);
 }
 
 export const probe = (s: Solid): { dist: (x: number, y: number, z: number) => number } => compile(s, 0);

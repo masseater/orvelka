@@ -141,7 +141,11 @@ function sift(p: readonly V2[], soft: readonly boolean[], tol: number): { p: V2[
 export function loopOf(points: readonly V2[], flags: readonly boolean[], tol: number): Loop {
   const ccw = area2(points) >= 0;
   const s = sift(ccw ? points : points.slice().reverse(), ccw ? flags : flags.slice().reverse(), tol * 0.6);
-  const p = s.p, soft = s.soft, count = p.length;
+  return edged(s.p, s.soft);
+}
+
+function edged(p: readonly V2[], soft: readonly boolean[], fixed = false): Edge[] {
+  const count = p.length;
   const len: number[] = [], g: V2[] = [];
   for (let i = 0; i < count; i++) {
     const a = p[i]!, b = p[(i + 1) % count]!;
@@ -154,7 +158,7 @@ export function loopOf(points: readonly V2[], flags: readonly boolean[], tol: nu
   for (let i = 0; i < count; i++) {
     const h = (i + count - 1) % count;
     const turn = Math.abs(bend(g[h]!, g[i]!));
-    smooth[i] = soft[i] ? turn < 100 : turn < 20;
+    smooth[i] = fixed ? soft[i]! : soft[i] ? turn < 100 : turn < 20;
     if (!smooth[i]) continue;
     const n = len[h]! > 2.5 * len[i]! ? g[h]! : len[i]! > 2.5 * len[h]! ? g[i]! : unit2(g[h]![0] + g[i]![0], g[h]![1] + g[i]![1]);
     out[h]!.m = n;
@@ -399,6 +403,29 @@ export function sweep(points: readonly V3[], r: number, o: SweepOptions, d: Deta
   return pen.mesh;
 }
 
+export function twist(spots: readonly { at: V3; up: V3; side: V3; r: number; a: number }[]): Mesh {
+  const pen = new Pen();
+  const point = (i: number, k: number, r: number): V3 => {
+    const s = spots[i]!, a = s.a + (k * Math.PI) / 3, c = Math.cos(a) * r, z = Math.sin(a) * r;
+    return [s.at[0] + s.side[0] * c + s.up[0] * z, s.at[1] + s.side[1] * c + s.up[1] * z, s.at[2] + s.side[2] * c + s.up[2] * z];
+  };
+  const way = (i: number, k: number, lean: number): V3 => {
+    const s = spots[i]!, a = s.a + (k * Math.PI) / 3 + lean, c = Math.cos(a), z = Math.sin(a);
+    return unit3(s.side[0] * c + s.up[0] * z, s.side[1] * c + s.up[1] * z, s.side[2] * c + s.up[2] * z);
+  };
+  for (let i = 0; i + 1 < spots.length; i++) for (let k = 0; k < 6; k++) {
+    const r = (q: number, z: number): number => spots[q]!.r * (z % 2 ? 0.64 : 1.04);
+    const lean = (z: number): number => (z % 2 ? (z === k ? 0.8 : -0.8) : 0);
+    const h = i + 1, j = k + 1;
+    pen.quad(point(i, k, r(i, k)), point(i, j, r(i, j)), point(h, j, r(h, j)), point(h, k, r(h, k)), way(i, k, lean(k)), way(i, j, lean(j)), way(h, j, lean(j)), way(h, k, lean(k)));
+  }
+  for (const [i, h] of [[0, 1], [spots.length - 1, spots.length - 2]] as const) {
+    const s = spots[i]!, n = unit3(...sub(s.at, spots[h]!.at));
+    for (let k = 0; k < 6; k++) pen.face(point(i, k, s.r * (k % 2 ? 0.64 : 1.04)), point(i, k + 1, s.r * (k % 2 ? 1.04 : 0.64)), [s.at[0] + n[0] * s.r * 0.5, s.at[1] + n[1] * s.r * 0.5, s.at[2] + n[2] * s.r * 0.5], n, n, n);
+  }
+  return pen.mesh;
+}
+
 const placed = (axis: Axis, u: number, v: number, w: number): V3 => (axis === "x" ? [w, v, u] : axis === "y" ? [u, w, v] : [u, v, w]);
 
 function inset(loops: readonly Loop[], t: number): V2[][] | null {
@@ -475,6 +502,123 @@ function lid(pen: Pen, rings: readonly (readonly V2[])[], at: (p: V2) => V3, n: 
     const vec = (l: readonly V2[]): Vector2[] => l.map((p) => new Vector2(p[0], p[1]));
     for (const t of ShapeUtils.triangulateShape(vec(r), holes.map(vec))) pen.face(at(all[t[0]!]!), at(all[t[1]!]!), at(all[t[2]!]!), n, n, n, 0, mat);
   });
+}
+
+export interface Tier {
+  w: number;
+  p: readonly V2[];
+  up: readonly V2[];
+  down?: readonly V2[];
+}
+
+const bendAt = (p: readonly V2[], i: number): number => {
+  const n = p.length, a = p[(i + n - 1) % n]!, b = p[i]!, c = p[(i + 1) % n]!;
+  const ux = b[0] - a[0], uy = b[1] - a[1], vx = c[0] - b[0], vy = c[1] - b[1];
+  if (Math.hypot(ux, uy) < 1e-6 || Math.hypot(vx, vy) < 1e-6) return 0;
+  return Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)) * (180 / Math.PI);
+};
+
+export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: Axis, c: number, d: Detail): Mesh {
+  const pen = new Pen();
+  const count = hard.length;
+  const wide = tiers.reduce((a, t) => (Math.abs(area2(t.p)) > Math.abs(area2(a.p)) ? t : a));
+  const ccw = area2(wide.p) >= 0;
+  const order = Array.from({ length: count }, (_, i) => (ccw ? i : count - 1 - i));
+  let rows = tiers.map((t) => ({ w: t.w, p: order.map((i) => t.p[i]!), up: order.map((i) => t.up[i]!), down: order.map((i) => (t.down ?? t.up)[i]!) }));
+  const crease = order.map((i, k) => hard[i]! && rows.some((r) => bendAt(r.p, k) > 18));
+  const keep = new Set<number>();
+  crease.forEach((v, k) => {
+    if (v) keep.add(k);
+  });
+  if (keep.size < 2) {
+    const first = keep.size ? [...keep][0]! : 0;
+    keep.add(first);
+    let far = 0, best = (first + Math.floor(count / 2)) % count;
+    for (let k = 0; k < count; k++) {
+      const l = Math.max(...rows.map((r) => Math.hypot(r.p[k]![0] - r.p[first]![0], r.p[k]![1] - r.p[first]![1])));
+      if (l > far) {
+        far = l;
+        best = k;
+      }
+    }
+    keep.add(best);
+  }
+  const tol = d.tol * 0.6;
+  const walk = (a: number, b: number): void => {
+    if (b - a < 2) return;
+    let far = 0, at = -1;
+    for (let k = a + 1; k < b; k++) {
+      let dev = 0;
+      for (const { p } of rows) {
+        const p0 = p[a % count]!, p1 = p[b % count]!, q = p[k % count]!;
+        const ex = p1[0] - p0[0], ey = p1[1] - p0[1], l = ex * ex + ey * ey;
+        const t = l ? Math.max(0, Math.min(1, ((q[0] - p0[0]) * ex + (q[1] - p0[1]) * ey) / l)) : 0;
+        dev = Math.max(dev, Math.hypot(q[0] - p0[0] - ex * t, q[1] - p0[1] - ey * t));
+      }
+      if (dev > far) {
+        far = dev;
+        at = k;
+      }
+    }
+    if (far <= tol) return;
+    keep.add(at % count);
+    walk(a, at);
+    walk(at, b);
+  };
+  const posts = [...keep].sort((a, b) => a - b);
+  posts.forEach((a, i) => walk(a, i + 1 < posts.length ? posts[i + 1]! : posts[0]! + count));
+  const used = [...keep].sort((a, b) => a - b);
+  if (used.length < 3) return pen.mesh;
+  const soft = used.map((k) => !crease[k]);
+  rows = rows.map((r) => ({ w: r.w, p: used.map((k) => r.p[k]!), up: used.map((k) => r.up[k]!), down: used.map((k) => r.down[k]!) }));
+  const n = used.length;
+  const top = rows.length - 1, span = rows[top]!.w - rows[0]!.w;
+  let cut = Math.min(Math.abs(c), span / 3, (rows[1]!.w - rows[0]!.w) * 0.8, (rows[top]!.w - rows[top - 1]!.w) * 0.8);
+  if (cut * 0.707 < d.tol) cut = 0;
+  const loops = rows.map((r) => edged(r.p, soft, true));
+  const lean = (e: V2, g: V2): V3 => unit3(...placed(axis, e[0], e[1], -(e[0] * g[0] + e[1] * g[1])));
+  const at = (p: V2, w: number): V3 => placed(axis, p[0], p[1], w);
+  const caps = [0, top].map((i) => {
+    let k = cut, inner: V2[] | null = null;
+    for (let q = 0; q < 4 && k > 0 && !inner; q++) {
+      inner = inset([loops[i]!], k)?.[0] ?? null;
+      if (!inner) k *= 0.7;
+    }
+    if (!inner || k * 0.707 < d.tol) return { i, k: 0, inner: rows[i]!.p, outer: rows[i]!.p };
+    const near = rows[i ? top - 1 : 1]!, t = k / Math.abs(near.w - rows[i]!.w), r = rows[i]!, slope = i ? r.down : r.up;
+    const outer = r.p.map((p, j): V2 => {
+      const s = i ? -k : k, u = p[0] + slope[j]![0] * s, v = p[1] + slope[j]![1] * s;
+      return t < 0.3 ? [u, v] : [p[0] + (near.p[j]![0] - p[0]) * t, p[1] + (near.p[j]![1] - p[1]) * t];
+    });
+    return { i, k, inner, outer };
+  });
+  const ringAt = (i: number): { p: readonly V2[]; w: number } => (i === 0 ? { p: caps[0]!.outer, w: rows[0]!.w + caps[0]!.k } : i === top ? { p: caps[1]!.outer, w: rows[top]!.w - caps[1]!.k } : { p: rows[i]!.p, w: rows[i]!.w });
+  for (let i = 0; i < top; i++) {
+    const a = ringAt(i), b = ringAt(i + 1), la = loops[i]!, lb = loops[i + 1]!, ra = rows[i]!, rb = rows[i + 1]!;
+    for (let j = 0; j < n; j++) {
+      const k = (j + 1) % n;
+      const p = at(a.p[j]!, a.w), q = at(a.p[k]!, a.w), r = at(b.p[k]!, b.w), s = at(b.p[j]!, b.w);
+      const np = lean(la[j]!.n, ra.up[j]!), nq = lean(la[j]!.m, ra.up[k]!), nr = lean(lb[j]!.m, rb.down[k]!), ns = lean(lb[j]!.n, rb.down[j]!);
+      const ridge = Math.min(la[j]!.ridge, lb[j]!.ridge);
+      if (Math.hypot(...sub(p, r)) <= Math.hypot(...sub(q, s))) {
+        pen.face(p, q, r, np, nq, nr, ridge);
+        pen.face(p, r, s, np, nr, ns, ridge);
+      } else {
+        pen.face(p, q, s, np, nq, ns, ridge);
+        pen.face(q, r, s, nq, nr, ns, ridge);
+      }
+    }
+  }
+  caps.forEach(({ i, k, inner, outer }, end) => {
+    const face = placed(axis, 0, 0, end ? 1 : -1), w = rows[i]!.w;
+    if (k > 0) for (let j = 0; j < n; j++) {
+      const q = (j + 1) % n, l = loops[i]![j]!, g = end ? rows[i]!.down : rows[i]!.up;
+      const wo = end ? w - k : w + k, na = lean(l.n, g[j]!), nb = lean(l.m, g[q]!);
+      pen.quad(at(outer[j]!, wo), at(outer[q]!, wo), at(inner[q]!, w), at(inner[j]!, w), na, nb, face, face, 255);
+    }
+    lid(pen, [inner], (p) => at(p, w), face);
+  });
+  return pen.mesh;
 }
 
 export function brick(w: number, h: number, d: number, bevel: number, o: Detail): Mesh {

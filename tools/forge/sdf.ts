@@ -1,4 +1,4 @@
-import { type Detail, type Loop, type Mesh, type Plane, affine, brick, clip, empty, extruded, gather, loopOf, mapLoop, pierced, revolve, rounded, sphere, stain, sweep } from "./mesh.ts";
+import { type Detail, type Loop, type Mesh, type Plane, type Tier, affine, brick, clip, empty, extruded, gather, lofted, loopOf, mapLoop, pierced, revolve, rounded, sphere, stain, sweep, twist } from "./mesh.ts";
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
@@ -572,7 +572,61 @@ export function limb(rings: readonly Ring[], o: { round?: boolean; cap?: number;
       : g.v(`max(${a},${b},(${a}+${b}+${c})*${S})*${n(k)}`);
     const e = g.v(`abs(${y}-${n((y0 + y1) / 2)})-${n((y1 - y0) / 2)}`);
     return [bevel(g, d, e, o.cap ?? 0.05), "-1"];
+  }, (q) => {
+    const arc = o.round ? (q.level === 0 ? 4 : q.level === 1 ? 2 : 1) : 1;
+    const count = (arc + 1) * 4;
+    const outline = (v: readonly number[]): V2[] => {
+      const [hw, mid, hd, r0, off] = v as [number, number, number, number, number];
+      const r = Math.min(r0, hw * 0.98, hd * 0.98);
+      return ([[1, 1], [-1, 1], [-1, -1], [1, -1]] as const).flatMap(([sx, sy], i) => Array.from({ length: arc + 1 }, (_, k): V2 => {
+        const t = o.round ? (k / arc) * (Math.PI / 2) : k * (Math.PI / 2);
+        const a = i % 2 ? Math.sin(t) : Math.cos(t), b = i % 2 ? Math.cos(t) : Math.sin(t);
+        return [off! + sx * (hw - r + r * a), mid + sy * (hd - r + r * b)];
+      }));
+    };
+    const at = props.map((v) => outline(v));
+    const tiers = woven(list.map((r) => r.y), at, (i, j, k) => {
+      const e = 1e-4, v = props[i]!, m = slopes[i]!;
+      const a = outline(v.map((x, z) => x - m[z]! * e))[j]![k], b = outline(v.map((x, z) => x + m[z]! * e))[j]![k];
+      return (b - a) / (2 * e);
+    }, o.smooth === false, q.tol);
+    return lofted(tiers, Array.from({ length: count }, (_, i) => (o.round ? i % (arc + 1) === 0 || i % (arc + 1) === arc ? false : false : true)), "y", o.cap ?? 0.05, q);
   });
+}
+
+function woven(at: readonly number[], rows: readonly (readonly V2[])[], slope: (i: number, j: number, k: 0 | 1) => number, linear: boolean, tol: number): Tier[] {
+  const count = rows[0]!.length;
+  const m = rows.map((r, i) => r.map((_, j): V2 => (linear ? [0, 0] : [slope(i, j, 0), slope(i, j, 1)])));
+  const out: Tier[] = [];
+  for (let i = 0; i + 1 < at.length; i++) {
+    const a = rows[i]!, b = rows[i + 1]!, h = at[i + 1]! - at[i]!;
+    if (linear) {
+      const flat = a.map((p, j): V2 => [(b[j]![0] - p[0]) / h, (b[j]![1] - p[1]) / h]);
+      const last = out.at(-1);
+      if (last) out[out.length - 1] = { ...last, up: flat, down: last.up };
+      else out.push({ w: at[i]!, p: a, up: flat });
+      out.push({ w: at[i + 1]!, p: b, up: flat });
+      continue;
+    }
+    let bend = 0;
+    for (let j = 0; j < count; j++) for (const k of [0, 1] as const) {
+      const d = (6 * (b[j]![k] - a[j]![k])) / h, p = m[i]![j]![k], q = m[i + 1]![j]![k];
+      bend = Math.max(bend, Math.abs(d - 4 * p - 2 * q) * h, Math.abs(-d + 2 * p + 4 * q) * h);
+    }
+    const steps = Math.max(1, Math.min(14, Math.ceil(Math.sqrt(bend / (8 * tol)))));
+    for (let s = i ? 1 : 0; s <= steps; s++) {
+      const t = s / steps, t2 = t * t, t3 = t2 * t;
+      const p: V2[] = [], up: V2[] = [];
+      for (let j = 0; j < count; j++) {
+        const f = (k: 0 | 1): number => (2 * t3 - 3 * t2 + 1) * a[j]![k] + (t3 - 2 * t2 + t) * h * m[i]![j]![k] + (3 * t2 - 2 * t3) * b[j]![k] + (t3 - t2) * h * m[i + 1]![j]![k];
+        const g = (k: 0 | 1): number => ((6 * t2 - 6 * t) * a[j]![k] + (6 * t - 6 * t2) * b[j]![k]) / h + (3 * t2 - 4 * t + 1) * m[i]![j]![k] + (3 * t2 - 2 * t) * m[i + 1]![j]![k];
+        p.push([f(0), f(1)]);
+        up.push([g(0), g(1)]);
+      }
+      out.push({ w: at[i]! + h * t, p, up });
+    }
+  }
+  return out;
 }
 
 export type Knot = readonly [number, number, number?];
@@ -649,6 +703,22 @@ export function loft(axis: Axis, slices: readonly Slice[], o: { c?: number; step
     const s = g.v(`(P${g.table(data).slice(1)}(${u},${v},${h}<${n((a + b) / 2)}?${h}+0.004:${h}-0.004)-${d})*250`);
     const e = g.v(`abs(${w}-${n((a + b) / 2)})-${n((b - a) / 2)}`);
     return [bevel(g, g.v(`${d}/sqrt(1+min(${s}*${s},24))`), e, o.c ?? 0), "-1"];
+  }, (q) => {
+    const crease = list[0]!.p.flatMap((_, i): boolean[] => {
+      const j = (i + 1) % list[0]!.p.length;
+      if (o.mirror && j === 0) return [hard[i]!];
+      return hard[i] && hard[j] ? [true] : [hard[i]!, ...Array.from({ length: (o.steps ?? 6) - 1 }, () => false)];
+    });
+    const open = rows.map((r) => (o.mirror ? r.slice(0, -2) : r));
+    const last = crease.length - 1;
+    const k0 = o.mirror === "u" ? 0 : 1;
+    const seam = o.mirror ? [0, last].map((j) => open.every((r) => Math.abs(r[j]![k0]) < 1e-6)) : [];
+    const from = seam[1] ? last - 1 : last, to = seam[0] ? 1 : 0;
+    const back = o.mirror ? Array.from({ length: Math.max(0, from - to + 1) }, (_, i) => from - i) : [];
+    const turned = ([x, y]: V2): V2 => (o.mirror === "u" ? [-x, y] : [x, -y]);
+    const full = <T>(r: readonly T[], f: (v: T) => T): T[] => [...r, ...back.map((j) => f(r[j]!))];
+    const tiers = woven(list.map((r) => r.at), open, slope, !!o.linear, q.tol).map((t): Tier => ({ w: t.w, p: full(t.p, turned), up: full(t.up, turned), ...(t.down ? { down: full(t.down, turned) } : {}) }));
+    return lofted(tiers, full(crease, (v) => v), axis, o.c ?? 0, q);
   });
 }
 
@@ -961,6 +1031,23 @@ export const link = (a: number, big: number, small: number): Solid =>
     return sweep([...path, path[0]!], small, { closed: true }, o);
   });
 
+export const apart = (...list: readonly Solid[]): Solid => {
+  const at = (level: number): Solid => list[Math.min(level, list.length - 1)]!;
+  return solid([0, 1, 2].map((k) => Math.min(...list.map((s) => s.lo[k]!))) as unknown as V3, [0, 1, 2].map((k) => Math.max(...list.map((s) => s.hi[k]!))) as unknown as V3, (g, x, y, z) => at(g.far).e(g, x, y, z), (d) => {
+    const made = bits(at(d.level)).map((k) => k.make?.(d) ?? null);
+    return made.every((m) => m) ? gather(made as Mesh[]) : null;
+  });
+};
+
+export interface Spot {
+  at: V3;
+  up: V3;
+  side: V3;
+  r: number;
+  a: number;
+}
+export const lobed = (spots: readonly Spot[], as: Solid): Solid => solid(as.lo, as.hi, (g, x, y, z) => as.e(g, x, y, z), () => twist(spots));
+
 export const fine = (s: Solid, upto = 0): Solid => each(solid(s.lo, s.hi, (g, x, y, z) => (g.far > upto ? [String(FAR), "-1"] : s.e(g, x, y, z))), s, (k) => fine(k, upto), (m, d) => (d.level > upto ? empty() : m));
 
 export const paint = (s: Solid, mat: number): Solid => each(solid(s.lo, s.hi, (g, x, y, z) => {
@@ -990,6 +1077,25 @@ export function tint(s: Solid, region: Solid | readonly Solid[], mat: number, ov
     }
     return [d, k];
   }), s, (k) => (list.every((r) => clear(k, r, 0.004)) ? k : dyed(k)), (rest) => tint(rest, region, mat, over));
+}
+
+export function edging(s: Solid, base: Solid, region: Solid, w: number, mat: number): Solid {
+  return spare(solid(s.lo, s.hi, (g, x, y, z) => {
+    const [d, m] = s.e(g, x, y, z);
+    if (!g.want || g.far > 1) return [d, m];
+    const k = g.l(m);
+    const near = reach(region, g, x, y, z);
+    g.raw(near ? `if(${near}<=0.012){` : "{");
+    const r = region.e(g, x, y, z)[0];
+    g.raw(`if(${r}<0.012&&${r}>${n(-w)}){`);
+    const e = 0.004, at: [string, string, string][] = [[g.v(`${x}+${e}`), y, z], [x, g.v(`${y}+${e}`), z], [x, y, g.v(`${z}+${e}`)]];
+    const b = base.e(g, x, y, z)[0];
+    const u = at.map((q) => g.v(`(${region.e(g, ...q)[0]}-${r})*${1 / e}`)), v = at.map((q) => g.v(`(${base.e(g, ...q)[0]}-${b})*${1 / e}`));
+    const dot = (a: readonly string[], c: readonly string[]): string => a.map((q, i) => `${q}*${c[i]}`).join("+");
+    const f = g.v(`${dot(u, u)}-(${dot(u, v)})**2/max(${dot(v, v)},1e-9)`);
+    g.raw(`if(${r}>${n(-w)}*sqrt(max(${f},0.05)))${k}=${mat};}}`);
+    return [d, k];
+  }), s, (k) => (clear(k, region, 0.01) ? k : null), (rest) => edging(rest, base, region, w, mat));
 }
 
 export function label(s: Solid, region: Solid, code: number): Solid {

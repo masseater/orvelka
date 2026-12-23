@@ -4,7 +4,7 @@ import { deserialize, serialize } from "node:v8";
 
 const DIR = new URL("../../node_modules/.cache/forge/", import.meta.url).pathname;
 mkdirSync(DIR, { recursive: true });
-export const VERSION = "10";
+export const VERSION = "11";
 export const FINISH = "2";
 export const hash = (...parts: string[]): string => createHash("sha1").update([parts[0] === "carve" ? VERSION : `${VERSION}.${FINISH}`, ...parts].join("\u0000")).digest("hex");
 export async function kept<T>(key: string, make: () => T | Promise<T>): Promise<T> {

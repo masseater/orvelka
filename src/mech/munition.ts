@@ -3,7 +3,6 @@ import { Builder, MAT, type Palette } from "./build.ts";
 import { bell, merge, rod } from "./kit.ts";
 import { type Poly, type V2, hull, lathe, slab, tube } from "./poly.ts";
 import { FENDER_PAINT } from "./fender.ts";
-import { FID_PAINT } from "./fid.ts";
 import { HARPOON_PAINT, spear } from "./harpoon.ts";
 import { read } from "./index.ts";
 import { LIMPET_PAINT } from "./limpet.ts";
@@ -89,10 +88,6 @@ const MAKERS: Record<string, () => BufferGeometry> = {
     return make("wall", 9, plates);
   },
   dart: () => make("dart", 12, [{ p: dart() }, { p: merge(rod([0, 0, 1.5], [0, 0, 2.7], 0.14, steel), lathe([[0.2, 2.4], [0.2, 2.8], [0.1, 2.84]], 10, MAT.gun, "z")), b: 0.01 }], SEXTANT_PAINT),
-  needle: () => make("needle", 13, [
-    { p: lathe([[0.05, -2.2], [0.2, -1.9], [0.22, -1.1], [0.13, -0.8], [0.13, 1.0], [0.02, 2.6]], 12, MAT.edge, "z"), b: 0.006 },
-    { p: merge(lathe([[0.14, -1.7], [0.3, -1.64], [0.3, -1.3], [0.14, -1.24]], 12, accent, "z"), tube([[0, 0.2, -1.5], [0.2, 0.5, -2.6], [-0.2, 0.1, -3.6], [0.1, 0.3, -4.6]], 0.08, brass, 6)), b: 0.006 },
-  ], FID_PAINT),
   spear: () => make("spear", 14, spear().map((p) => ({ p: p.move(0, 0, -4), b: 0.015 })), HARPOON_PAINT),
   buoy: () => make("buoy", 15, [
     { p: torus(1.36, 0.56, 32, 12), b: 0.01 },
