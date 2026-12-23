@@ -713,6 +713,49 @@ const scenes = {
     return "キーボード、パッド、貼り付けで打つ、止めない試合を開いたまま決着まで";
   },
 
+  async slow(opened) {
+    let arrive;
+    const gate = new Promise((r) => (arrive = r));
+    let late = 0;
+    const t = await begin(opened, { route: ["**/mech/*.bin", async (r) => {
+      const name = r.request().url();
+      if (name.endsWith("bollard.bin")) await gate;
+      if (name.includes(".fine.")) await new Promise((done) => setTimeout(done, 700 * ++late));
+      await r.continue();
+    }] });
+    const { page } = t;
+    const stands = () => page.evaluate(() => window.orvelka.shell.room.machine);
+    await t.press("KeyZ");
+    await t.choose("2×2 タッグ");
+    await t.choose("自分の機体");
+    await t.press("ArrowRight", "ArrowRight");
+    must((await t.row()).value.startsWith("ボラード") && (await stands()) !== 2, "選んだ機体がもう届いている");
+    await page.waitForTimeout(900);
+    must((await stands()) === null, `届くのを待つ間、違う機体(${await stands()})が立っている`);
+    arrive();
+    await t.until(() => window.orvelka.shell.room.machine === 2);
+    await t.press("Enter");
+    await page.evaluate(() => {
+      window.bar = [];
+      new MutationObserver(() => {
+        const v = parseFloat(document.querySelector(".load i")?.style.getPropertyValue("--v"));
+        if (v >= 0 && window.bar.at(-1) !== v) window.bar.push(v);
+      }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["style"] });
+    });
+    await t.choose("シュツゲキ");
+    await t.inMatch("battle");
+    const bar = await page.evaluate(() => window.bar);
+    must(bar.length >= 6 && bar.every((v, i) => !i || v > bar[i - 1]) && bar.at(-1) > 99.9, `読み込みの棒の進みが ${bar.map(Math.round)}`);
+    await t.press("Escape");
+    await t.choose("やめて");
+    await t.arrive("メニュー");
+    await t.choose("ケイソク");
+    await t.until(() => window.orvelka.mode === "bench" && !document.querySelector(".load"));
+    await page.goBack().catch(() => undefined);
+    await t.arrive("メニュー");
+    must((await t.row()).id === "bench", "ケイソクをやめると、違う行へ戻る");
+    return `届くまでステージだけを見せ、読み込みの棒は${bar.length}段で進む。ケイソクはブラウザの戻るでもやめられる`;
+  },
   async lost(opened) {
     const t = await begin(opened, { route: ["**/mech/*.fine.bin", (r) => r.abort()] });
     await t.press("KeyZ");

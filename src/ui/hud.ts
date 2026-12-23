@@ -4,15 +4,15 @@ import { lockState } from "../sim/shots.ts";
 import { segmentHit } from "../sim/stage.ts";
 import { BURSTS, SYSTEM } from "../tuning.ts";
 import type { BattleView } from "../view/battle.ts";
+import { LOCK, MARKS, type Mark } from "./marks.ts";
 import { BODY, BURST, GOLD, INK, ROSE, SALT, SEA, SIDE, alpha } from "./palette.ts";
 import { type Billing, type Heading, type Pen, titles } from "./titles.ts";
 
 const ORDER = ["ジユウ", "マエへ", "サガレ", "ネライ"];
 const SLOT_LABEL = ["A", "A", "A+B", "A+B", "A+C", "B+C", "A長", "B長"];
 
-type Kind = "shot" | "laser" | "missile" | "melee" | "mine" | "lock";
 export interface Threat {
-  kind: Kind;
+  kind: Mark | "lock";
   x: number;
   z: number;
   y: number;
@@ -548,7 +548,7 @@ export class Hud implements Pen, Billing {
       const ey = vh * 0.5 - fwd * vh * 0.32;
       if (inside) {
         const q = { x: (p.x * 0.5 + 0.5) * vw, y: (0.5 - p.y * 0.5) * vh };
-        if (this.frames % 8 < 5) this.icon(t.kind, q.x, q.y - 92, 1.1, ROSE);
+        if (this.frames % 8 < 5) this.icon("melee", q.x, q.y - 92, 1.1, ROSE);
         continue;
       }
       this.arrow(t, ex, ey, Math.atan2(ey - vh / 2, ex - vw / 2));
@@ -566,11 +566,7 @@ export class Hud implements Pen, Billing {
       for (const [w, c] of [[8, alpha(INK, 0.6)], [3.4, SALT]] as const) {
         g.lineWidth = w;
         g.strokeStyle = c;
-        g.beginPath();
-        g.moveTo(16, -26);
-        g.lineTo(28, 0);
-        g.lineTo(16, 26);
-        g.stroke();
+        g.stroke(new Path2D(LOCK));
       }
       g.restore();
       return;
@@ -603,60 +599,18 @@ export class Hud implements Pen, Billing {
     this.icon(t.kind, x, y, 1, color);
   }
 
-  private icon(kind: Kind, x: number, y: number, k: number, color: string): void {
+  private icon(kind: Mark, x: number, y: number, k: number, color: string): void {
     const g = this.g;
     g.save();
     g.translate(x, y);
     g.scale(k, k);
     g.fillStyle = color;
     g.strokeStyle = color;
-    g.lineWidth = 5;
-    g.beginPath();
-    if (kind === "shot") {
-      for (const o of [-7, 7]) {
-        g.moveTo(-9, o + 6);
-        g.lineTo(9, o - 6);
-      }
-      g.stroke();
-    } else if (kind === "laser") {
-      g.lineWidth = 9;
-      g.moveTo(-14, 9);
-      g.lineTo(14, -9);
-      g.stroke();
-      g.lineWidth = 2.5;
-      g.beginPath();
-      g.moveTo(-14, -3);
-      g.lineTo(5, -15);
-      g.moveTo(-5, 15);
-      g.lineTo(14, 3);
-      g.stroke();
-    } else if (kind === "missile") {
-      g.moveTo(0, -15);
-      g.lineTo(6, -4);
-      g.lineTo(6, 7);
-      g.lineTo(13, 14);
-      g.lineTo(-13, 14);
-      g.lineTo(-6, 7);
-      g.lineTo(-6, -4);
-      g.closePath();
-      g.fill();
-    } else if (kind === "melee") {
-      g.moveTo(-14, 13);
-      g.quadraticCurveTo(13, 9, 12, -15);
-      g.quadraticCurveTo(4, 2, -14, 13);
-      g.fill();
-      g.stroke();
-    } else {
-      g.arc(0, 0, 8, 0, 7);
-      g.fill();
-      g.lineWidth = 4;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * 6.283;
-        g.beginPath();
-        g.moveTo(Math.cos(a) * 9, Math.sin(a) * 9);
-        g.lineTo(Math.cos(a) * 15, Math.sin(a) * 15);
-        g.stroke();
-      }
+    for (const { d, line, fill } of MARKS[kind]) {
+      const path = new Path2D(d);
+      if (fill) g.fill(path);
+      g.lineWidth = line;
+      if (line) g.stroke(path);
     }
     g.restore();
   }

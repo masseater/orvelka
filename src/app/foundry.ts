@@ -41,10 +41,13 @@ export class Foundry {
     await Promise.race([refine(MACHINES[i]!.id).catch((e: unknown) => console.warn(e)), rest(LATE)]);
   }
 
-  async warm(free: () => boolean): Promise<void> {
-    for (const i of ROSTER) {
-      if (this.done.has(i)) continue;
+  async warm(free: () => boolean, soon: () => readonly number[]): Promise<void> {
+    const tried = new Set<number>();
+    for (;;) {
       while (!free()) await rest(4000);
+      const i = [...soon(), ...ROSTER].find((k) => !this.done.has(k) && !tried.has(k));
+      if (i === undefined) return;
+      tried.add(i);
       await this.make(i).catch((e: unknown) => console.warn(e));
       await rest(900);
     }

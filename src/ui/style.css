@@ -153,9 +153,8 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .chart .foe { fill: var(--rose); }
 .chart .rule path { stroke: var(--gold); stroke-width: 3; }
 .chart text { font: 700 18px var(--body); text-anchor: middle; }
-.panel .key { display: flex; align-items: center; gap: 0.5em; font-size: calc(var(--u) * 1.7); }
-.panel .key i { width: 0.9em; height: 0.9em; clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--gold); }
-.panel .key i.foe { background: var(--rose); margin-left: 1em; }
+.chart text.own, .chart text.foe { font-size: 20px; text-anchor: start; paint-order: stroke; stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; }
+.chart text.foe { fill: color-mix(in srgb, var(--rose) 62%, var(--salt)); }
 
 .fleet { position: absolute; left: calc(var(--w) - var(--b) * 8.4); right: calc(var(--p) + var(--b) * 2); bottom: calc(var(--b) * 3); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); gap: calc(var(--u) * 0.8); font-size: calc(var(--u) * 1.75); font-weight: 700; }
 .fleet:empty { display: none; }
@@ -218,6 +217,10 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .panel.page table td, .panel.page table th { text-align: left; color: var(--salt); vertical-align: baseline; padding-right: calc(var(--u) * 1.4); }
 .panel.page table td:last-child { white-space: normal; text-wrap: pretty; word-break: auto-phrase; line-height: 1.5; padding-right: 0; }
 .panel.page table td:first-child { color: var(--gold); }
+.panel.page table th { white-space: nowrap; }
+.panel.page ul + table, .panel.page table + ul { margin-top: calc(var(--u) * 1.4); }
+.mark { display: block; width: 1.7em; height: 1.7em; fill: var(--gold); stroke: var(--gold); }
+.signs td { vertical-align: middle !important; }
 
 .board { display: block; width: 100%; max-height: calc(var(--u) * 30); margin-top: calc(var(--u) * 0.6); }
 .board rect, .board circle { fill: none; stroke: color-mix(in srgb, var(--salt) 26%, transparent); stroke-width: 2; }

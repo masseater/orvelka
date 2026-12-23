@@ -102,14 +102,15 @@ export function chart(k: number, lock?: number): string {
     const [x, z, yaw] = s.spawns[i]!;
     return `<path class="${i < 2 ? "own" : "foe"}" transform="translate(${(x * q).toFixed(1)} ${(z * q).toFixed(1)}) rotate(${((-yaw * 180) / Math.PI).toFixed(0)})" d="M0 11L7 -7H-7Z" />`;
   };
+  const side = (i: number, kind: string, name: string): string => `<text class="${kind}" x="${(s.spawns[i]![0] * q + 13).toFixed(1)}" y="${(s.spawns[i]![1] * q + 7).toFixed(1)}">${name}</text>`;
   const wide = (lock ?? 0) * q;
   const rule = lock ? `<g class="rule"><path d="M${(-wide / 2).toFixed(1)} ${h + 26}h${wide.toFixed(1)}m0 -6v12m${(-wide).toFixed(1)} 0v-12" /><text x="0" y="${h + 50}">赤ロック ${lock}</text></g>` : "";
-  return `<svg class="chart" viewBox="${-h - 14} ${-h - 4} ${h * 2 + 18} ${h * 2 + (lock ? 60 : 18)}" role="img" aria-label="${s.kana}の見取り図"><clipPath id="shore"><rect x="${-h}" y="${-h}" width="${h * 2}" height="${h * 2}" /></clipPath><rect class="sea" x="${-h}" y="${-h}" width="${h * 2}" height="${h * 2}" /><g clip-path="url(#shore)">${s.solids.filter((x) => x.t === "hill").map((x) => solidSvg(x, q)).join("")}${s.solids.filter((x) => x.t !== "hill").map((x) => solidSvg(x, q)).join("")}</g>${[0, 1, 2, 3].map(mark).join("")}<g class="ticks">${ticks}</g>${rule}</svg>`;
+  return `<svg class="chart" viewBox="${-h - 14} ${-h - 4} ${h * 2 + 18} ${h * 2 + (lock ? 60 : 18)}" role="img" aria-label="${s.kana}の見取り図"><clipPath id="shore"><rect x="${-h}" y="${-h}" width="${h * 2}" height="${h * 2}" /></clipPath><rect class="sea" x="${-h}" y="${-h}" width="${h * 2}" height="${h * 2}" /><g clip-path="url(#shore)">${s.solids.filter((x) => x.t === "hill").map((x) => solidSvg(x, q)).join("")}${s.solids.filter((x) => x.t !== "hill").map((x) => solidSvg(x, q)).join("")}</g>${[0, 1, 2, 3].map(mark).join("")}${side(1, "own", "自軍")}${side(3, "foe", "敵軍")}<g class="ticks">${ticks}</g>${rule}</svg>`;
 }
 
 export function stagePanel(k: number, lock?: number): Panel {
   const s = STAGES[k]!;
-  return { kind: "spec place", html: `<header><b class="draft">${s.name}</b><small>${s.kana}</small></header><p>${s.note}</p>${chart(k, lock)}<p class="key"><i class="own"></i>自軍<i class="foe"></i>敵軍</p>` };
+  return { kind: "spec place", html: `<header><b class="draft">${s.name}</b><small>${s.kana}</small></header><p>${s.note}</p>${chart(k, lock)}` };
 }
 
 export function anyPanel(what: string, list: readonly string[], gone: readonly string[] = []): Panel {

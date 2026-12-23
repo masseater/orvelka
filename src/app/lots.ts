@@ -58,6 +58,10 @@ export class Lots {
     return this.past().own.filter((i) => me?.from !== null || i !== me.machine);
   }
 
+  get drawn(): number[] {
+    return Object.values(this.hands).map((d) => d.machine);
+  }
+
   choose(seat: Seat, v: number): void {
     if (v !== ANY) delete this.hands[seat];
     else if (this.hands[seat]?.from !== null) delete this.hands[seat];

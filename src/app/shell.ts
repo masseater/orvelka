@@ -29,6 +29,7 @@ const POSE: Record<Pose, { shift: number; near: number; rise: number }> = {
 };
 const REST = 400;
 const SETTLE = 220;
+const LATE = 300;
 const DIM = 130;
 const GUARD = 600;
 const BASE = "base";
@@ -134,6 +135,7 @@ export class Shell implements App {
       history.pushState(HELD, "");
       if (this.devices.waiting) this.devices.refuse("cancel");
       else if (this.menu.spec) this.menu.back();
+      else if (this.probe) this.abandon();
       else this.halt();
     });
     watch(this.save, () => {
@@ -201,12 +203,16 @@ export class Shell implements App {
     clearTimeout(this.calling);
     if (machine === ANY) return this.room.show(null);
     if (this.foundry.has(machine)) return this.room.show(machine);
-    this.calling = window.setTimeout(() => this.foundry.make(machine).then(() => {
-      if (this.wanted === machine) this.room?.show(machine);
-    }, (e: unknown) => {
-      console.warn(e);
-      this.menu.say("機体の形が届かない。もう一度選ぶと読み直す");
-    }), SETTLE);
+    this.calling = window.setTimeout(() => {
+      const show = (who: number | null) => (): void => {
+        if (this.wanted === machine) this.room?.show(who);
+      };
+      const late = setTimeout(show(null), LATE);
+      void this.foundry.make(machine).then(show(machine), (e: unknown) => {
+        console.warn(e);
+        this.menu.say("機体の形が届かない。もう一度選ぶと読み直す");
+      }).finally(() => clearTimeout(late));
+    }, SETTLE);
   }
 
   stand(stage: number): void {
@@ -227,18 +233,21 @@ export class Shell implements App {
     this.stage.classList.remove("dim");
   }
 
-  private async forge(list: number[], label: string, stage: number): Promise<void> {
+  private async forge(list: readonly number[], label: string, stage: number, fine = false): Promise<void> {
     const ground = quarry(STAGES[stage]!);
-    const need = [...new Set(list)].filter((i) => !this.foundry.has(i));
     this.veil.innerHTML = `<b class="draft">${label}</b><i></i>`;
     this.stage.after(this.veil);
     const bar = this.veil.querySelector("i")!;
-    for (const [k, i] of need.entries()) {
-      bar.style.setProperty("--v", `${((k + 0.4) / (need.length + 1)) * 100}%`);
+    let done = 0;
+    const step = (): void => bar.style.setProperty("--v", `${((done++ + 0.4) / (list.length * (fine ? 2 : 1) + 1.4)) * 100}%`);
+    step();
+    for (const i of list) {
       await this.foundry.make(i);
+      step();
     }
-    bar.style.setProperty("--v", "92%");
     await ground;
+    step();
+    if (fine) await Promise.all(list.map((i) => this.foundry.sharpen(i).then(step)));
     await new Promise((r) => setTimeout(r, 20));
   }
 
@@ -279,7 +288,8 @@ export class Shell implements App {
   private warm(): void {
     if (this.warming) return;
     this.warming = true;
-    setTimeout(() => this.watchOver(this.foundry.warm(() => !this.match && !this.loading)), 900);
+    const soon = (): number[] => [...this.lots.drawn, this.form.me, this.form.mate, this.form.foeA, this.form.foeB].filter((i) => i !== ANY);
+    setTimeout(() => this.watchOver(this.foundry.warm(() => !this.match && !this.loading, soon)), 900);
   }
 
   private watchOver(work: Promise<void>): void {
@@ -304,8 +314,7 @@ export class Shell implements App {
     this.loading = true;
     this.flush();
     const list = crew(cfg.setup.slots.flatMap((s) => (s ? [s.machine] : [])));
-    await this.forge(list, cfg.clip ? "リプレイ" : "シュツゲキ", cfg.setup.stage);
-    await Promise.all(list.map((i) => this.foundry.sharpen(i)));
+    await this.forge(list, cfg.clip ? "リプレイ" : "シュツゲキ", cfg.setup.stage, true);
     this.room?.dispose();
     this.room = null;
     this.match?.dispose();
@@ -353,7 +362,7 @@ export class Shell implements App {
 
   private async gauge(): Promise<void> {
     this.loading = true;
-    await this.forge([0, 1, 2, 3], "ケイソク", 0);
+    await this.forge([0, 1, 2, 3], "ケイソク", 0, true);
     this.room?.dispose();
     this.room = null;
     this.match?.dispose();
@@ -439,11 +448,13 @@ export class Shell implements App {
     else if (!mute) this.room?.frame(now, this.save.settings.scale);
   }
 
+  private abandon(): void {
+    this.sound.blip("back");
+    this.leave("home", "bench");
+  }
+
   private measuring(b: Bench, now: number): void {
-    if (this.devices.cues.some((c) => c.go === "back")) {
-      this.sound.blip("back");
-      return this.leave("home", "bench");
-    }
+    if (this.devices.cues.some((c) => c.go === "back")) return this.abandon();
     const done = b.tick(this.match!, now);
     const text = `1440p で測っている ${Math.floor(b.progress * 100)}%　${this.devices.prompt().back} でやめる`;
     if (this.note.textContent !== text) this.note.innerHTML = `<span>${text}</span>`;
