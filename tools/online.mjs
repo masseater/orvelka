@@ -363,7 +363,7 @@ const scenes = {
     await b.at("online");
     await b.press("Enter");
     await b.stage("refused");
-    await b.until(() => document.querySelector(".lead").textContent.includes("版が違う"));
+    await b.until(() => document.querySelector(".lead").textContent.includes("バージョンが違う"));
     const lost = await sail({ ...fleet, harbor: new Harbor() }, "ツバメ", { hash: "#room=ABCDEF" });
     await lost.press("Enter");
     await lost.at("online");
@@ -378,7 +378,7 @@ const scenes = {
     await dry.at("online");
     await dry.press("Enter");
     await dry.until(() => document.querySelector(".warn")?.textContent.includes("中継サーバーにつながらない"));
-    return "版違い、相手なし、中継なしを画面で伝える";
+    return "バージョン違い、相手なし、中継なしを画面で伝える";
   },
 };
 

@@ -10,7 +10,7 @@ const when = (r: SavedReplay): string => new Date(r.at).toLocaleString("ja-JP", 
 const side = (r: SavedReplay): number => r.seat >> 1;
 const word = (r: SavedReplay): string => (r.winner === 2 ? "引き分け" : r.winner === side(r) ? "勝ち" : "負け");
 const leader = (r: SavedReplay): number => r.setup.slots[r.seat]!.machine;
-const OLD = "前の版の試合なので再生できない";
+const OLD = "前のバージョンの試合なので再生できない";
 
 function sheet(r: SavedReplay): Panel {
   const team = (n: number): Seat[] => r.setup.slots.slice(n * 2, n * 2 + 2).flatMap((s) => (s ? [{ who: "", machine: MACHINES[s.machine]!.kana, cost: MACHINES[s.machine]!.cost, burst: BURSTS[s.burst]!.name, mind: "" }] : []));
@@ -61,7 +61,7 @@ export const replays = (app: App): Page => ({
       title: "リプレイ", fine: true, enter: () => app.pose(save.replays.length ? "setup" : "home"),
       rows: [
         ...save.replays.map((r) => ({
-          id: replayId(r), label: `${r.kept ? "◆ " : ""}${word(r)}　${MACHINES[leader(r)]!.kana}`, value: () => (playable(r) ? when(r) : "前の版"), lead: `${r.name}　${minutes(r.frames)}`,
+          id: replayId(r), label: `${r.kept ? "◆ " : ""}${word(r)}　${MACHINES[leader(r)]!.kana}`, value: () => (playable(r) ? when(r) : "前のバージョン"), lead: `${r.name}　${minutes(r.frames)}`,
           panel: () => sheet(r), act: () => menu.open(replay(app, replayId(r))), focus: () => {
             app.show(leader(r));
             app.stand(r.setup.stage);

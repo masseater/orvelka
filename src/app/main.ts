@@ -22,7 +22,7 @@ async function boot(): Promise<Shell | null> {
     return new Shell(renderer, document.querySelector<HTMLElement>("#stage")!, document.querySelector<HTMLElement>("#ui")!, q);
   } catch (e) {
     console.warn(e);
-    fatal("エガケナイ", ["このブラウザか PC では、3D の描画(WebGPU か WebGL 2)を始められない。", "Chrome、Edge、Firefox、Safari の新しい版で開くか、ブラウザの設定でハードウェア アクセラレーションを有効にする。"], e instanceof Error ? e.message : String(e));
+    fatal("エガケナイ", ["このブラウザか PC では、3D の描画(WebGPU か WebGL 2)を始められない。", "Chrome、Edge、Firefox、Safari の新しいバージョンで開くか、ブラウザの設定でハードウェア アクセラレーションを有効にする。"], e instanceof Error ? e.message : String(e));
     return null;
   }
 }

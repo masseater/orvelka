@@ -90,7 +90,7 @@ const awaited = (t: Table, but: number): string[] => [...new Set(t.seats.flatMap
 
 function seeking(app: App, party: Party): Spec {
   const { stage, trouble, room } = party;
-  const refused = room?.refused === "full" ? "部屋がいっぱいで入れない。一度に入れるのは8人まで" : "版が違うので入れない。両方がページを読み直すと、同じ版にそろう";
+  const refused = room?.refused === "full" ? "部屋がいっぱいで入れない。一度に入れるのは8人まで" : "バージョンが違うので入れない。両方がページを読み直すと、同じバージョンにそろう";
   const lead = stage === "failed" ? "通信の部品を読み込めない。ネットワークを確かめて、もう一度入る" : stage === "refused" ? refused : stage === "reaching" ? "つなぐ用意をしている" : `番号 ${party.code} の部屋を探している`;
   return {
     title: "ヘヤ", rows: [

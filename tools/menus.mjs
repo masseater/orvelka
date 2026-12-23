@@ -306,7 +306,7 @@ const scenes = {
       return t.said();
     };
     for (const body of ["x", "{}", '{"setup":{}}', JSON.stringify({ ...replay, words: "@" }), JSON.stringify({ ...replay, setup: { ...replay.setup, stage: 99 } })]) must((await give(body)).includes("ではない"), `違うファイルを受け取った ${body.slice(0, 20)}`);
-    must((await give(JSON.stringify({ ...replay, rev: 0 }))).includes("前の版"), "前の版のファイルの説明が無い");
+    must((await give(JSON.stringify({ ...replay, rev: 0 }))).includes("前のバージョン"), "前のバージョンのファイルの説明が無い");
     must((await give(text)).includes("読み込んだ"), "書き出したファイルを読めない");
     await t.press("Escape");
     must((await give(text)).includes("もうあった"), "同じファイルが二重に入る");
@@ -322,7 +322,7 @@ const scenes = {
     await t.press("Escape");
     await t.choose("リプレイの一覧へ");
     await t.arrive("リプレイ");
-    return `書き出し(${(text.length / 1024).toFixed(1)}KB)、消す、違うファイル5通り、前の版、二重、再生を止めてコマ送り`;
+    return `書き出し(${(text.length / 1024).toFixed(1)}KB)、消す、違うファイル5通り、前のバージョン、二重、再生を止めてコマ送り`;
   },
 
   async interrupt(opened) {
