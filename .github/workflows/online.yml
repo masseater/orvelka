@@ -41,7 +41,9 @@ jobs:
       - &node
         run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
       - &install
-        run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
+        run: |
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/pnpm" "$(node -p 'require("./package.json").packageManager')"
+          node "$RUNNER_TEMP/pnpm/node_modules/pnpm/bin/pnpm.mjs" install --frozen-lockfile
       - &driver
         run: |
           npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
@@ -61,18 +63,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ship: [ミナミ, カワセミ]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+        include:
+          - { pair: Chrome と Chrome, ship: ミナミ, os: ubuntu-latest, browser: chromium, channel: chrome }
+          - { pair: Chrome と Chrome, ship: カワセミ, os: ubuntu-latest, browser: chromium, channel: chrome }
+          - { pair: Edge と Firefox, ship: ミナミ, os: windows-latest, browser: chromium, channel: msedge }
+          - { pair: Edge と Firefox, ship: カワセミ, os: macos-latest, browser: firefox }
+          - { pair: Firefox と WebKit, ship: ミナミ, os: windows-latest, browser: firefox }
+          - { pair: Firefox と WebKit, ship: カワセミ, os: macos-latest, browser: webkit }
+    name: crossing ${{ matrix.pair }} ${{ matrix.ship }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
       - *clone
       - *node
       - *install
       - *driver
+      - if: '!matrix.channel'
+        run: node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
       - run: node tools/online.mjs crossing
         env:
-          CHANNEL: chrome
-          CROSSING: ${{ github.run_id }}.${{ github.run_attempt }}
+          BROWSER: ${{ matrix.browser }}
+          CHANNEL: ${{ matrix.channel }}
+          CROSSING: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.pair }}
           SHIP: ${{ matrix.ship }}
           URL: ${{ inputs.url }}
 

@@ -1,17 +1,16 @@
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
+import { launch } from "./browser.mjs";
 import { serve } from "./serve.mjs";
 
-const playwright = createRequire("/")("playwright");
 const names = (process.argv[2] ?? "chromium,firefox,webkit").split(",");
 const bouts = Number(process.argv[3] ?? 120);
 const server = await serve();
 
 const fight = async (count) => {
-  const [{ createWorld }, { hashWorld, stepWorld }, { Cpu }] = await Promise.all(["sim/state", "sim/world", "ai/cpu"].map((m) => import(`/src/${m}.ts`)));
+  const [{ createWorld }, { hashWorld, stepWorld }, { Cpu }, { MACHINES }] = await Promise.all(["sim/state", "sim/world", "ai/cpu", "tuning"].map((m) => import(`/src/${m}.ts`)));
   const seats = [0, 1, 2, 3];
   return Array.from({ length: count }, (_, seed) => {
-    const w = createWorld({ stage: seed % 3, seed, slots: seats.map((n) => ({ machine: (seed * 5 + n * 7) % 12, burst: (seed + n) % 4 })) });
+    const w = createWorld({ stage: seed % 3, seed, slots: seats.map((n) => ({ machine: (seed * 5 + n * 7) % MACHINES.length, burst: (seed + n) % 4 })) });
     const minds = seats.map((n) => new Cpu(n, (seed + n) % 5, seed));
     const marks = [];
     while (!w.over) {
@@ -24,7 +23,7 @@ const fight = async (count) => {
 
 const logs = [];
 for (const name of names) {
-  const browser = await playwright[name].launch();
+  const browser = await launch([], { name });
   const page = await browser.newPage();
   await page.route("**/blank", (r) => r.fulfill({ contentType: "text/html", body: "" }));
   await page.goto(`${server.url}blank`);

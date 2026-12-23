@@ -356,7 +356,7 @@ export class Shell implements App {
       return this.menu.say("全員が選んだので、試合を切り上げた");
     }
     const late = live?.cfg.live!.voyage.bout ? [] : p.late;
-    if (live && !this.menu.spec) this.signals.render(p.lamps(), now, late.length ? `${late.join("、")} の用意を待っている` : p.adrift ? "自分の回線が切れている。つながると、ほかの人が続けている試合へ戻る" : "");
+    if (live && !this.menu.spec) this.signals.render(live.view.staging.hud ? p.lamps() : [], now, late.length ? `${late.join("、")} の用意を待っている` : p.adrift ? "自分の回線が切れている。つながると、ほかの人が続けている試合へ戻る" : "");
     else this.signals.clear();
   }
 
