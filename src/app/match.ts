@@ -161,14 +161,14 @@ export class Match {
     });
     const many = this.huds.length > 1;
     const ears: Ear[] = this.huds.map((h, i) => ({ slot: h.slot, heading: this.view.viewers[i]!.follow.heading, bias: many ? (i ? 0.55 : -0.55) : 0 }));
-    this.sound.battle(this.world, ears, this.huds.map((h) => (this.save.settings.alerts ? h.threats : [])), this.view.actors.map((a) => ({ slot: a.slot, heat: a.motion.cur.heat, x: a.to.x, y: a.to.y, z: a.to.z })));
+    this.sound.battle(this.world, ears, this.huds.map((h) => (this.save.settings.alerts ? h.threats : [])), this.view.actors.map((a) => ({ slot: a.slot, heat: a.motion.cur.heat, plant: a.motion.marks.some((m) => m.hard <= 0.35), x: a.to.x, y: a.to.y, z: a.to.z })));
   }
 
   private practice(d: Drill): void {
     const r = d.after(this.world);
-    if (r === "count") this.sound.blip("ok");
+    if (r === "count") this.sound.blip("count");
     if (r === "done") {
-      this.sound.blip("go");
+      this.sound.blip("done");
       this.huds[0]?.notice("デキタ", d.spec.why, "#6fc3a6", 110);
     }
     if (d.done > 100 && !this.ended) this.finish();

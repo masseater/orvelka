@@ -2,6 +2,7 @@ import { Cpu } from "../ai/cpu.ts";
 import { hasMech, mechOf } from "../mech/index.ts";
 import { STAGES } from "../sim/stage.ts";
 import { type Slot, actionsOf } from "../sim/state.ts";
+import type { Mood } from "../audio/music.ts";
 import { Sound } from "../audio/sound.ts";
 import { BURSTS, CPU, MACHINES, SYSTEM, type BurstId } from "../tuning.ts";
 import { Sheet, type SheetSpec } from "../ui/sheet.ts";
@@ -93,7 +94,7 @@ async function enterRoom(): Promise<void> {
     room = new Showroom(renderer, save.settings.quality);
   }
   room.show(form.me);
-  sound.music?.play("menu");
+  sound.music.play("menu");
 }
 function leaveRoom(): void {
   room?.dispose();
@@ -108,7 +109,7 @@ function title(): void {
   waiting = () => {
     waiting = null;
     sound.start();
-    sound.music?.play("menu");
+    sound.music.play("menu");
     sound.blip("go");
     main();
     warm();
@@ -240,7 +241,7 @@ async function start(cfg: MatchConfig): Promise<void> {
   leaveRoom();
   match?.dispose();
   match = new Match(renderer, cfg, devices, sound, save, host);
-  sound.music?.play(cfg.mode === "training" ? "menu" : "battle");
+  sound.music.play(cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage}` as Mood));
   sound.blip("go");
   ui.replaceChildren();
   if (cfg.drill) match.huds[0]!.hint = "T 位置を戻す";

@@ -74,13 +74,13 @@ def growly(kind):
 
 
 def vsco(path, name):
-    pat = re.compile(r".*?_?" + NOTE + r"_v(\d+)(?:_(?:RR|rr)?(\d+))?.*\.wav")
+    pat = re.compile(r".*?_?" + NOTE + r"_(?:v(\d+)(?:_(?:RR|rr)?(\d+))?.*|([pf]))\.wav")
 
     def parse(n):
         m = pat.fullmatch(n)
-        return m and (number(m[1]), int(m[2]), int(m[3] or 1))
+        return m and (number(m[1]), int(m[2]) if m[2] else "pf".index(m[4]), int(m[3] or 1))
 
-    return keys("vsco_" + name, f"vsco/{path}/*.wav", parse, 12)
+    return keys("vsco_" + name, f"vsco/{path}/*.wav", parse, 0 if "Solo Violin" in path else 12)
 
 
 @functools.lru_cache(maxsize=None)

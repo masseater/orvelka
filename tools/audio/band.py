@@ -42,13 +42,13 @@ def riff(text, bpm, start=0.0):
     at = start
     out = []
     for word in text.replace("|", " ").split():
-        m = re.fullmatch(r"(?:([A-G](?:#|b)?\d)([58436o279k]?))?([msxhrb-])(\d+(?:\.\d+)?)(!?)", word)
+        m = re.fullmatch(r"(?:([A-G](?:#|b)?\d)([58436o279k]?))?(!?)([msxhrb-])(\d+(?:\.\d+)?)", word)
         if not m:
             raise ValueError(word)
-        n = float(m[4]) * step
-        if m[3] not in "-r":
+        n = float(m[5]) * step
+        if m[4] not in "-r":
             root = number(m[1]) if m[1] else None
-            out.append(dict(at=at, dur=n, notes=[root + k for k in SHAPE[m[2]]] if root is not None else [], art=m[3], hard=bool(m[5])))
+            out.append(dict(at=at, dur=n, notes=[root + k for k in SHAPE[m[2]]] if root is not None else [], art=m[4], hard=bool(m[3])))
         at += n
     return out, at
 

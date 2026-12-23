@@ -1,0 +1,54 @@
+import importlib
+import json
+import os
+import sys
+import time
+
+import numpy as np
+import soundfile as sf
+
+import studio
+from dsp import db, peak, stereo
+from score import line
+from stock import SR
+
+
+def blend(name, only=None):
+    song = importlib.import_module("songs." + name)
+    t = time.time()
+    parts = song.stems(studio)
+    n = min(len(x) for x in parts.values())
+    out = {}
+    for k, x in parts.items():
+        x = stereo(x)[:n]
+        if k in song.RIDE:
+            x = studio.ride(x, song.RIDE[k], song.song)
+        out[k] = studio.seat(x, song.LEVEL[k])
+    print("演奏", round(time.time() - t, 1), {k: round(studio.loud(v), 1) for k, v in out.items()}, flush=True)
+    return song, out
+
+
+def mixdown(song, parts):
+    n = len(next(iter(parts.values())))
+    zero = np.zeros((n, 2), np.float32)
+    voice = parts.get("lead", zero) + parts.get("choir", zero) + parts.get("shout", zero) * 0.6
+    bed = dict(parts)
+    for k in ("guitars", "strings", "brass"):
+        if k in bed:
+            bed[k] = studio.duck(bed[k], voice, depth=3.5 if k == "guitars" else 2.0)
+    kick = parts["drums"] if "drums" in parts else zero
+    if "bass" in bed and "drums" in parts:
+        bed["bass"] = studio.squeeze(bed["bass"], -18, 2.2, 0.004, 0.09, key=studio.eq(kick, ("lp", 110)), mix=0.8)
+    return sum(bed.values())
+
+
+if __name__ == "__main__":
+    name, out = sys.argv[1], sys.argv[2]
+    os.makedirs(out, exist_ok=True)
+    t = time.time()
+    song, parts = blend(name)
+    x, curve = studio.master(mixdown(song, parts), getattr(song, "LOUD", -12.5), amount=getattr(song, "MATCH", 0.75))
+    print("仕上げ", round(time.time() - t, 1), "LUFS", round(studio.loud(x), 1), "山", round(20 * np.log10(peak(x).max()), 2), "補正", curve.round(1).tolist())
+    print("帯域差", (studio.balance(x) - studio.TARGET).round(1).tolist())
+    sf.write(os.path.join(out, name + ".wav"), x, SR, subtype="PCM_24")
+    np.savez(os.path.join(out, name + "-parts.npz"), **{k: v.astype(np.float32) for k, v in parts.items()})
