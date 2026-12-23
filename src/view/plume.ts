@@ -1,9 +1,9 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, UnsignedByteType } from "three/webgpu";
 import { fileOf } from "../files.ts";
 
-export const BOOK = { blast: 0, puff: 1 } as const;
+export const BOOK = { blast: 0, puff: 1, skirt: 2 } as const;
 export const FRAMES = 64;
-const NAMES = ["blast", "puff"] as const;
+const NAMES = ["blast", "puff", "skirt"] as const;
 const COLS = 8;
 const RES = 144;
 const PLANES = 8;

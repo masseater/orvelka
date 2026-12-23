@@ -36,6 +36,10 @@ const RIVAL: Record<string, { keep: number; wash: [number, number, number]; alt:
   foghorn: { keep: 0, wash: [0.75, 0.5, 0.45], alt: [0.7, 0.62, 0.45] },
   limpet: { keep: 0, wash: [1.5, 0.9, 1.7], alt: [0.2, 0.16, 0.2] },
   semaphore: { keep: 0, wash: [0.35, 0.75, 0.9], alt: [0.85, 0.75, 0.5] },
+  ballast: { keep: 0, wash: [0.55, 0.85, 1.05], alt: [0.6, 0.3, 0.12] },
+  skipjack: { keep: 0, wash: [1.5, 0.7, 0.5], alt: [0.14, 0.2, 0.3] },
+  outrigger: { keep: 0, wash: [0.6, 0.8, 1.2], alt: [0.7, 0.62, 0.5] },
+  capstan: { keep: 0, wash: [0.8, 1.1, 0.8], alt: [0.3, 0.2, 0.14] },
 };
 
 const TRIM = { own: 0x8f8f80, foe: 0x7c2c42 };

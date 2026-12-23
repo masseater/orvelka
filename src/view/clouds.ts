@@ -22,7 +22,7 @@ export interface PuffOptions {
   lift?: number;
   spin?: number;
   tilt?: number;
-  floor?: number;
+  wide?: number;
   delay?: number;
   lit?: number;
   rush?: number;
@@ -36,7 +36,7 @@ interface Puff extends Required<Omit<PuffOptions, "at" | "vel" | "tint">> {
   roll: number;
   turn: number;
   flip: number;
-  seed: number;
+  hx: number; hz: number;
   d: number;
 }
 
@@ -61,7 +61,7 @@ export class Clouds {
     const ax = f3(right.mul(cr).add(up.mul(sr)));
     const ay = f3(up.mul(cr).sub(right.mul(sr)));
     const m = b.material;
-    const at = f3(A.xyz.add(ax.mul(q.x).add(ay.mul(q.y)).mul(A.w)));
+    const at = f3(A.xyz.add(ax.mul(q.x.mul(D.z)).add(ay.mul(q.y.add(D.w))).mul(A.w)));
     m.positionNode = at;
     const local = (d: F3): F3 => f3(vec3(dot(d, ax).mul(D.y), dot(d, ay), dot(d, back)));
     const plus = (d: F3): F3 => f3(max(d, 0).mul(max(d, 0)));
@@ -107,8 +107,8 @@ export class Clouds {
     const tilt = o.tilt ?? 0.5;
     this.list.push({
       x: o.at[0], y: o.at[1], z: o.at[2], vx: v[0], vy: v[1], vz: v[2], tint: o.tint, size: o.size, life: o.life, book: o.book ?? 1, grow: o.grow ?? 0, alpha: o.alpha ?? 1, from: o.from ?? 0, to: o.to ?? FRAMES - 1,
-      fire: o.fire ?? 0, drag: o.drag ?? 0.92, lift: o.lift ?? 0, spin: o.spin ?? 0.003, tilt, floor: o.floor ?? -999, delay: o.delay ?? 0, lit: o.lit ?? 1, rush: o.rush ?? 1,
-      age: 0, roll: (this.dice() * 2 - 1) * tilt, turn: (o.spin ?? 0.003) * (this.dice() > 0.5 ? 1 : -1), flip: this.dice() > 0.5 ? 1 : -1, seed: this.dice(), d: 0,
+      fire: o.fire ?? 0, drag: o.drag ?? 0.92, lift: o.lift ?? 0, spin: o.spin ?? 0.003, tilt, wide: o.wide ?? 0, delay: o.delay ?? 0, lit: o.lit ?? 1, rush: o.rush ?? 1,
+      age: 0, roll: (this.dice() * 2 - 1) * tilt, turn: (o.spin ?? 0.003) * (this.dice() > 0.5 ? 1 : -1), flip: this.dice() > 0.5 ? 1 : -1, hx: v[0] / (Math.hypot(v[0], v[2]) || 1), hz: v[2] / (Math.hypot(v[0], v[2]) || 1), d: 0,
     });
   }
 
@@ -142,11 +142,12 @@ export class Clouds {
       if (near <= 0) continue;
       const fade = Math.min(1, (1 - t) * 2.4) * Math.min(1, (s.age + alpha) / 2);
       const frame = s.from + (s.to - s.from) * (1 - (1 - t) ** s.rush);
+      const face = s.wide ? Math.abs((eye.x - s.x) * s.hx + (eye.z - s.z) * s.hz) / Math.max(0.01, Math.hypot(eye.x - s.x, eye.z - s.z)) : 0;
       this.batch.put(
         [s.x - s.vx * back, s.y - s.vy * back, s.z - s.vz * back, Math.max(0.01, s.size)],
         [s.tint[0], s.tint[1], s.tint[2], s.alpha * fade * near],
         [frame, s.roll, s.fire, s.book],
-        [s.lit, s.flip, s.floor, s.seed],
+        [s.lit, s.flip, s.wide ? s.wide * (0.45 + 0.55 * face) : 1, s.wide ? 1 : 0],
       );
     }
     this.batch.end();

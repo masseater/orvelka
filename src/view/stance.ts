@@ -183,6 +183,19 @@ const brake = (p: Pose, c: Ctx): Plan => {
   return { foot: g ? "ride" : "free", stiff: 28, arms: 13, pace: 7, slack: 3, look: 1, limp: 0 };
 };
 
+export function drift(p: Pose, across: number, along: number, k: number, ground = false): void {
+  const wide = Math.abs(across);
+  const way = Math.sign(across) || 1;
+  const side: Part = ground
+    ? { ...(way > 0 ? feet(1.1, 0.7, 3.3, -0.7, 0.35, 0.3, 0.2) : feet(3.3, -0.7, 1.1, 0.7, 0.3, 0.35, 0, 0.2)), py: -3, roll: -way * 0.34, waistZ: way * 0.1, chestZ: way * 0.12, chestY: -way * 0.16, yaw: way * 0.26 }
+    : { ...lateral(way, [0.85, 1.35, 0.4, 0.42, 0.2], [0.02, 0.22, 0.95, 0.72, 0.1]), roll: -way * 0.62, waistZ: way * 0.16, chestZ: way * 0.26, chestY: -way * 0.2, yaw: way * 0.22 };
+  const ahead: Part = along >= 0
+    ? { pitch: 0.66, chestX: -0.16, headX: -0.4, ...legs([0.75, 1.4, 0.6, 0.12], [-0.42, 0.25, 1.0, 0.14]) }
+    : { pitch: -0.42, chestX: 0.34, waistX: 0.14, headX: 0, ...legs([1.15, 0.7, -0.1, 0.14], [0.7, 1.25, 0.2, 0.18]) };
+  put(p, side, wide * k);
+  put(p, ahead, Math.abs(along) * k * (1 - wide * 0.5));
+}
+
 const sidestep = (p: Pose, c: Ctx): Plan => {
   const s = c.s.poses;
   const { sf } = c;
@@ -194,12 +207,7 @@ const sidestep = (p: Pose, c: Ctx): Plan => {
   const kick = ease(sf / 5) * (1 - ease((sf - 8) / 16));
   const coil = 1 - ease(sf / 4);
   put(p, s.float);
-  const side: Part = { ...lateral(way, [0.85, 1.35, 0.4, 0.42, 0.2], [0.02, 0.22, 0.95, 0.72, 0.1]), roll: -way * 0.62, waistZ: way * 0.16, chestZ: way * 0.26, chestY: -way * 0.2, yaw: way * 0.22 };
-  const ahead: Part = fwd >= 0
-    ? { pitch: 0.66, chestX: -0.16, headX: -0.4, ...legs([0.75, 1.4, 0.6, 0.12], [-0.42, 0.25, 1.0, 0.14]) }
-    : { pitch: -0.42, chestX: 0.34, waistX: 0.14, headX: 0, ...legs([1.15, 0.7, -0.1, 0.14], [0.7, 1.25, 0.2, 0.18]) };
-  put(p, side, wide * Math.max(kick, 0.22));
-  put(p, ahead, Math.abs(fwd) * Math.max(kick, 0.22) * (1 - wide * 0.5));
+  drift(p, dir, fwd, Math.max(kick, 0.22));
   put(p, CROUCH, coil * 0.8);
   add(p, { rz: 0.3 + (way < 0 ? 0.35 * wide : 0), lz: 0.35 + (way > 0 ? 0.35 * wide : 0), sail: 0.35, sailUp: 0.2 }, kick);
   p.heat = 0.5 + 0.5 * (1 - ease((sf - 9) / 8));

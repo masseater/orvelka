@@ -24,6 +24,9 @@ export async function arms(q: URLSearchParams): Promise<void> {
   const rel = (q.get("rel") ?? "-6,1,4,8,14,24").split(",").map(Number);
   const [cw, ch, rows] = [num("cw", 480), num("ch", 270), num("rows", 0)];
   const list = [machine, null, num("foe", machine ? 0 : 6), null];
+  const reply = parse(q.get("reply") ?? "5*1");
+  const way = q.get("way");
+  const press = (f: World["fighters"][number], c: (typeof cards)[number]): string => (way ? open(f, c).replace(/\d(?=[A-Z]+\s*$)/, way) : open(f, c));
   const renderer = await createRenderer(false, q.has("gl"));
   renderer.setPixelRatio(1);
   renderer.setSize(cw, ch);
@@ -54,8 +57,8 @@ export async function arms(q: URLSearchParams): Promise<void> {
     const run = (world: World, seen: (t: number) => boolean | Promise<boolean>): Promise<void> => (async () => {
       let words: number[] = [];
       for (let t = 0; t < 420; t++) {
-        if (t === WARM) words = parse(`${open(world.fighters[0]!, c)} 5*400`);
-        stepWorld(world, [t < WARM ? NEUTRAL : (words[t - WARM] ?? NEUTRAL), NEUTRAL, NEUTRAL, NEUTRAL]);
+        if (t === WARM) words = parse(`${press(world.fighters[0]!, c)} ${way ?? 5}*400`);
+        stepWorld(world, [t < WARM ? NEUTRAL : (words[t - WARM] ?? NEUTRAL), NEUTRAL, reply[t] ?? NEUTRAL, NEUTRAL]);
         if (await seen(t)) return;
       }
     })();

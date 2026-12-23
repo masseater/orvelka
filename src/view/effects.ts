@@ -1,7 +1,8 @@
 import { Group, type Scene, Vector3 } from "three/webgpu";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type SimEvent, type World, aimedAt, alive, bySlot } from "../sim/state.ts";
+import { ST, type Fighter, type SimEvent, type World, aimedAt, alive, bySlot, spec } from "../sim/state.ts";
 import { CARDS, type Look, bladed } from "../tuning.ts";
+import { actOf } from "./act.ts";
 import type { Actor } from "./actor.ts";
 import { type V, lin } from "./air.ts";
 import { SHAFT } from "./beams.ts";
@@ -18,7 +19,7 @@ import { FUSE } from "./wreck.ts";
 
 export type { Shake } from "./kit.ts";
 
-export const PAINT: Record<string, V> = { halyard: [0.72, 0.68, 0.6], cutwater: [0.24, 0.05, 0.2], bollard: [0.7, 0.36, 0.06], kedge: [0.05, 0.3, 0.25], fresnel: [0.05, 0.08, 0.22], fid: [0.4, 0.62, 0.72], sextant: [0.36, 0.16, 0.08], harpoon: [0.32, 0.02, 0.05], fender: [0.75, 0.13, 0.01], foghorn: [0.26, 0.31, 0.34], limpet: [0.1, 0.12, 0.03], semaphore: [0.6, 0.58, 0.55] };
+export const PAINT: Record<string, V> = { halyard: [0.72, 0.68, 0.6], cutwater: [0.24, 0.05, 0.2], bollard: [0.7, 0.36, 0.06], kedge: [0.05, 0.3, 0.25], fresnel: [0.05, 0.08, 0.22], fid: [0.4, 0.62, 0.72], sextant: [0.36, 0.16, 0.08], harpoon: [0.32, 0.02, 0.05], fender: [0.75, 0.13, 0.01], foghorn: [0.26, 0.31, 0.34], limpet: [0.1, 0.12, 0.03], semaphore: [0.6, 0.58, 0.55], ballast: [0.2, 0.21, 0.24], skipjack: [0.1, 0.3, 0.4], outrigger: [0.5, 0.28, 0.08], capstan: [0.3, 0.24, 0.16] };
 const SEA: V = lin(0x63c7a6);
 export const BURST_TINT: readonly V[] = [lin(0xff5a26), lin(0x5fd0a8), lin(0xffb01e), lin(0xf2e6ff)];
 
@@ -35,6 +36,14 @@ const MUZZLES: Record<string, string[]> = {
   "foghorn.main": ["gun"], "foghorn.spshot": ["bugle"], "foghorn.cs": ["bugle"], "foghorn.super": ["bugle"],
   "limpet.main": ["gunR", "gunL"], "limpet.mouth": ["mouth"], "limpet.spshot": ["top"], "limpet.sub": ["packL", "packR"],
   "semaphore.main": ["gun"], "semaphore.spshot": ["palm"],
+  "ballast.main": ["gunR", "gunL"], "ballast.sub": ["gunR", "gunL"], "ballast.spmelee.back": ["gunR", "gunL"], "ballast.fly.main": ["gunR", "gunL"],
+  "skipjack.main": ["lamp"], "skipjack.cs": ["lamp"], "skipjack.fly.main": ["lamp"],
+  "outrigger.main": ["gunR", "gunL"], "outrigger.sub": ["gunR", "gunL"], "outrigger.spshot.fore": ["gunR", "gunL"], "outrigger.cs": ["gunR", "gunL"], "outrigger.super": ["gunR", "gunL", "chest"], "outrigger.fly.main": ["gunR", "gunL"], "outrigger.fly.sub": ["gunR", "gunL"],
+  "capstan.main": ["gun"], "capstan.cs": ["gun"], "capstan.super": ["gun"], "capstan.fly.main": ["gun"],
+};
+const muzzlesOf = (source: string): readonly string[] | undefined => {
+  for (let id = source; id.includes("."); id = id.slice(0, id.lastIndexOf("."))) if (MUZZLES[id]) return MUZZLES[id];
+  return MUZZLES[CARDS.get(source)?.base ?? ""];
 };
 const QUIET = new Set<Look>(["drone", "wall", "mine", "lens", "dart", "fog", "barnacle", "pool"]);
 const FOAM: V = [1.9, 1.95, 1.9];
@@ -45,6 +54,7 @@ const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torped
 const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4 };
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
 const WAKE = 13;
+const SHINE = 20;
 
 interface Wake {
   sides: { x: number; y: number; z: number }[][];
@@ -61,6 +71,7 @@ export class Effects {
   private readonly wakes = new Map<number, Wake>();
   private readonly counter = new Map<number, number>();
   private readonly dodges = new Set<number>();
+  private pillars: { at: V; tall: number; team: number; t: number }[] = [];
   private readonly echoes: Map<number, { actor: Actor; image: Afterimage }>;
 
   constructor(scene: Scene, look: StageLook, actors: readonly Actor[] = []) {
@@ -93,12 +104,13 @@ export class Effects {
     this.volleys.clear();
     this.wakes.clear();
     this.dodges.clear();
+    this.pillars.length = 0;
     for (const { image } of this.echoes.values()) image.clear();
   }
 
   thud(w: World, { x, y, z }: { x: number; y: number; z: number }): void {
     const { kit } = this;
-    for (const s of [-9, 0, 9]) kit.puffs([x + s * 0.4, y, z + s * 0.2], 9, { stage: w.stage, size: 5, speed: 1.5, alpha: 0.85, life: 62, ring: 3 });
+    for (const s of [-9, 0, 9]) kit.skirt([x + s * 0.4, y, z + s * 0.2], 21, { stage: w.stage, from: 4, tall: 6, alpha: 0.85, life: 66 });
     kit.debris([x, y + 0.6, z], 16, 0.8, y, { paint: kit.dust, size: 0.45 });
     kit.marks.add(GLOW.disc, { at: [x, y + 0.35, z], size: 8, grow: 2, color: [1.5, 1.35, 1.1], alpha: 0.45, life: 18, spin: 0 });
     kit.quake(x, y, z, 2.6);
@@ -160,17 +172,21 @@ export class Effects {
     const { kit } = this;
     const [source, look] = e.s.split("|") as [string, Look];
     const shot = w.shots.find((s) => s.id === e.b);
-    const names = MUZZLES[source] ?? MUZZLES[CARDS.get(source)?.base ?? ""];
+    const names = muzzlesOf(source);
     const n = this.counter.get(e.a) ?? 0;
     this.counter.set(e.a, n + 1);
     const team = f?.team ?? shot?.team ?? 0;
     const at = new Vector3(e.x, e.y, e.z);
     let pos = at.clone();
-    const name = names?.[n % names.length];
     const own = !!f && fired(e, f);
-    if (own && actor && name && actor.rig.model.muzzles[name]) {
+    const holes = own && actor ? (names ?? []).filter((q) => actor.rig.model.muzzles[q]) : [];
+    if (own && actor && holes.length) {
       actor.place(w, f, 1);
-      pos = actor.point(name);
+      const spots = holes.map((q) => actor.point(q).clone());
+      const gaps = spots.map((q) => q.distanceTo(at));
+      const near = Math.min(...gaps);
+      const even = gaps.every((g) => g < near + 1.5);
+      pos = spots[even ? n % spots.length : gaps.indexOf(near)]!;
     }
     if (shot) this.volleys.launch(shot, pos.clone().sub(at));
     if (e.v && f && actor) {
@@ -186,21 +202,54 @@ export class Effects {
     const lead = volley[0] === e ? 1 : 0;
     const p = xyz(pos);
     const way: V = shot ? xyz(new Vector3(shot.vx, shot.vy, shot.vz).normalize()) : f ? [Math.sin(f.yaw), 0, Math.cos(f.yaw)] : [0, 1, 0];
+    const jab = own && !!f?.act && !!actOf(f.act.id, f.act.weapon).jab;
     if (BLAZE.has(look)) {
-      if (lead) kit.lamps.flash(p, [1, 0.6, 0.3], 300 * big * big, 6);
+      if (lead && !jab) kit.lamps.flash(p, [1, 0.6, 0.3], 300 * big * big, 6);
       kit.glows.add(GLOW.star, { at: p, size: 2.7 * big, color: [8, 5.6, 2.8], life: 4, hold: 0.5 });
       kit.clouds.add({ at: p, book: BOOK.blast, size: 1.7 * big, life: 15, to: 44, tint: ASH, alpha: 0.85, fire: 1.2, vel: gain(way, 0.5 * big), drag: 0.84, tilt: 3, rush: 1.4 });
       const lit = kit.lit(w.stage, ...p);
       for (let i = 0; i < Math.round(3 * big); i++) kit.clouds.add({ at: p, size: kit.r(1.7, 1.1) * big, grow: 0.05, life: kit.r(44, 30), tint: [0.55, 0.5, 0.45], alpha: 0.5, vel: [way[0] * kit.r(0.9, 0.2) + kit.r(0.14), way[1] * 0.5 + kit.r(0.12, 0), way[2] * kit.r(0.9, 0.2) + kit.r(0.14)], drag: 0.86, lit, from: 4, lift: 0.002 });
       kit.sparks(p, Math.round(5 * big), 1.5, { way, spread: 0.45, life: 12, size: 0.1 });
     } else {
-      if (lead) kit.lamps.flash(p, kit.sides.rgb(team), 190 * big * big, 6);
+      if (lead && !jab) kit.lamps.flash(p, kit.sides.rgb(team), 190 * big * big, 6);
       kit.glows.add(GLOW.star, { at: p, size: 2.5 * big, color: kit.sides.tone(team, 5, 0.45), life: 4, hold: 0.4 });
       kit.glows.add(GLOW.orb, { at: p, size: 3.6 * big, color: kit.sides.tone(team, 2.2, 0.1), life: 7, alpha: 0.7, hold: 0.2 });
       kit.sparks(p, Math.round(4 * big), 1.4, { way, spread: 0.5, life: 10, size: 0.09, color: kit.sides.tone(team, 5, 0.5) });
     }
-    if (own && big > 1.2 && f.y - groundAt(w.stage, f.x, f.z, f.y) < 2) kit.puffs([f.x, f.y, f.z], 10, { stage: w.stage, size: 2.4, speed: 0.8 * big, alpha: 0.55, life: 34, ring: 3 });
+    if (jab) this.muzzled(w, p, way, big * (f!.af > f!.act!.start + 1 ? 0.6 : 1), team, BLAZE.has(look) || look === "tracer");
+    if (own && big > 1.2 && f.y - groundAt(w.stage, f.x, f.z, f.y) < 2) kit.skirt([f.x, f.y, f.z], 6 + 5 * big, { stage: w.stage, from: 3, tall: 2.2, alpha: 0.55, life: 34 });
     if (big > 1.2) kit.quake(at.x, at.y, at.z, 0.35 * big, e.a);
+  }
+
+  private muzzled(w: World, p: V, way: V, big: number, team: number, hot: boolean): void {
+    const { kit } = this;
+    const { stage } = w;
+    const k = clamp(big, 0.6, 1.8);
+    const tone: V = hot ? [8, 5.4, 2.6] : kit.sides.tone(team, 5, 0.5);
+    kit.glows.add(GLOW.star, { at: p, size: 6.8 * k, color: tone, life: 5, hold: 0.55, front: 5 });
+    kit.glows.add(GLOW.disc, { at: p, normal: way, size: 2 * k, grow: 1.5 * k, color: hot ? [2.4, 1.9, 1.25] : kit.sides.tone(team, 1.6, 0.4), alpha: 0.8, life: 9, spin: 0, hold: 0.6 });
+    for (const s of [-1, 1]) for (let i = 0; i < Math.round(3 * k); i++) {
+      const v = kit.r(1.5, 0.7) * s;
+      kit.clouds.add({ at: p, vel: [way[2] * v - way[0] * 0.25, kit.r(0.26, 0), -way[0] * v - way[2] * 0.25], size: kit.r(1.5, 0.9) * k, grow: 0.07, life: kit.r(32, 22), tint: [0.64, 0.58, 0.5], alpha: 0.5, drag: 0.84, from: 3 });
+    }
+    kit.sparks(p, Math.round(13 * k), 2.5, { way, spread: 0.32, life: 17, size: 0.16, stretch: 3.2, ...(hot ? {} : { color: tone }) });
+    kit.lamps.flash([p[0] - way[0] * 4, p[1] + 5, p[2] - way[2] * 4], hot ? [1, 0.66, 0.36] : kit.sides.rgb(team), (hot ? 520 : 170) * k ** 0.5, 8);
+    const g = groundAt(stage, p[0], p[2], p[1]);
+    if (p[1] - g < 14) kit.skirt([p[0], g, p[2]], 13 * k, { stage, tall: 2.6 * k, alpha: 0.55, life: 34 });
+    kit.quake(p[0], p[1], p[2], 0.7 * k);
+  }
+
+  private crash(w: World, [x, y, z]: V, k: number, slot: number): void {
+    const { kit } = this;
+    const { stage } = w;
+    kit.skirt([x, y, z], 23 * k, { stage, from: 4 * k, tall: 5 * k, alpha: 0.8, life: 52 });
+    kit.puffs([x, y, z], 6, { stage, size: 2.6 * k, speed: 0.5, alpha: 0.6, life: 58, ring: 2, up: 0.16 });
+    kit.debris([x, y + 0.5, z], Math.round(13 * k), 0.95 * k ** 0.5, y, { paint: gain(kit.dust, 0.7), size: 0.5 });
+    kit.sparks([x, y + 0.6, z], Math.round(12 * k), 2, { life: 20, size: 0.13, floor: y });
+    kit.marks.add(GLOW.disc, { at: [x, y + 0.35, z], size: 4 * k, grow: 2.3 * k, color: [1.7, 1.55, 1.25], alpha: 0.6, life: 14, spin: 0, hold: 0.5 });
+    kit.marks.add(GLOW.scar, { at: [x, y + 0.24, z], size: 5.4 * k, color: [0.06, 0.05, 0.045], alpha: 0.6, life: 300, spin: 0 });
+    kit.lamps.flash([x, y + 3, z], [1, 0.8, 0.55], 420 * k, 8);
+    kit.quake(x, y, z, 1.5 * k, slot);
   }
 
   private hurt(w: World, e: SimEvent, actors: readonly Actor[], f: Fighter | undefined, actor: Actor | undefined): void {
@@ -223,13 +272,18 @@ export class Effects {
       at[2] += tow.z;
     }
     const touch = melee ? striker?.touch(at) : null;
+    if (e.s === "fresnel.lift") {
+      const g = groundAt(stage, e.x, e.z, e.y);
+      this.pillars.push({ at: [e.x, g, e.z], tall: e.y - g + 34, team: by?.team ?? 0, t: 0 });
+      kit.skirt([e.x, g, e.z], 18, { stage, tall: 3.4, alpha: 0.65, life: 40 });
+    }
     if (touch) at.splice(0, 3, ...touch);
     else if (melee && by) {
       at[0] -= nx * 2.4;
       at[2] -= nz * 2.4;
     }
-    kit.lamps.flash([at[0] - nx * 3, at[1] + 1, at[2] - nz * 3], [1, 0.72, 0.42], (melee ? 500 : 400) * k ** 1.2, 7);
-    kit.glows.add(GLOW.star, { at, size: (melee ? 8.6 : 6.5) * k ** 0.7, color: [9, 7.4, 4.6], life: 5, hold: melee ? 0.3 : 0.7, front: 7 });
+    kit.lamps.flash([at[0] - nx * 5, at[1] + 3, at[2] - nz * 5], [1, 0.72, 0.42], (melee ? 340 : 250) * k ** 0.6, 7);
+    kit.glows.add(GLOW.star, { at, size: (melee ? 8.6 : 6.5) * k ** 0.7, color: [9, 7.4, 4.6], life: 5, hold: melee ? 0.3 : 0.7, front: melee ? 16 : 7 });
     kit.glows.add(GLOW.orb, { at, size: (melee ? 4.4 : 4.6) * k ** 0.8, color: [3, 0.95, 0.18], alpha: melee ? 0.6 : 0.75, life: melee ? 6 : 8, hold: melee ? 0.2 : 0.45, front: 5 });
     kit.sparks(at, Math.round((melee ? 16 : 12) * k), melee ? 2.2 : 1.6, { life: 22, size: 0.15, floor });
     if (melee && by) {
@@ -240,6 +294,7 @@ export class Effects {
       kit.sparks(at, Math.round(18 * k), 2.9, { way: [cx / n, cy / n + 0.12, cz / n], spread: 0.36, size: 0.2, life: 24, stretch: 3.4, floor });
       kit.debris(at, k > 0.9 ? 6 : 4, 0.85, floor, { ...(paint ? { paint } : {}), size: 0.55, hot: 1, way: [(cx / n) * 0.9, 0.8, (cz / n) * 0.9], smoky: k > 1 ? 1 : 0 });
       kit.puffs(at, 2, { stage, size: 2.2 * k, speed: 0.2, alpha: 0.45, life: 26, tint: ASH, up: 0.06 });
+      if (f && k > 0.95 && f.y - floor < 9) kit.skirt([f.x, floor, f.z], 14 * k, { stage, tall: 2.7 * k, alpha: 0.6, life: 34 });
     } else {
       kit.clouds.add({ at, book: BOOK.blast, size: 3.1 * k, life: 24, to: 56, tint: SOOT, alpha: 0.85, fire: 1.05, vel: [-nx * 0.1, 0.05, -nz * 0.1], tilt: 3, rush: 1.7 });
       kit.puffs(at, 2, { stage, size: 2 * k, speed: 0.16, alpha: 0.5, life: 34, tint: ASH, up: 0.07 });
@@ -289,6 +344,8 @@ export class Effects {
         kit.sparks(at, 16, 1.9, { color: [3, 7, 5.8], size: 0.13, life: 18 });
         kit.lamps.flash(at, [0.5, 1, 0.85], 700, 8);
         kit.quake(e.x, e.y, e.z, 0.5, e.a);
+        actor?.motion.kick("pz", -13);
+        actor?.motion.kick("chestX", -4);
         break;
       case "blast":
         kit.boom(at, Math.max(3.4, e.v * 0.92), { stage });
@@ -319,12 +376,13 @@ export class Effects {
       case "jump":
         if (f) {
           const g = groundAt(stage, f.x, f.z, f.y + 2);
-          if (f.y - g < 5) kit.puffs([f.x, g, f.z], 11, { stage, size: 2.6, speed: 0.85, alpha: 0.62, life: 38, ring: 2.4 });
+          if (f.y - g < 5) kit.skirt([f.x, g, f.z], 11, { stage, tall: 2.7, alpha: 0.62, life: 36 });
           if (e.v) this.spring(w, f, e.v === 1 ? 1 : 0.7);
         }
         break;
       case "skip":
-        if (f) {
+        if (f && !spec(f).skip) this.crash(w, [f.x, f.y, f.z], 0.72, e.a);
+        else if (f) {
           this.skim(w, [f.x, f.y, f.z], 2.1);
           kit.quake(f.x, f.y, f.z, 0.45, e.a);
         }
@@ -333,17 +391,19 @@ export class Effects {
         if (f) this.refit(w, f, e.v > 0);
         break;
       case "land":
-        if (f) {
+        if (f?.act?.dive) this.crash(w, [f.x, f.y, f.z], 1, e.a);
+        else if (f) {
           const hard = e.v ? 1.5 : 1.1;
-          kit.puffs([f.x, f.y, f.z], Math.round(13 * hard), { stage, size: 2.9 * hard, speed: 1.5 * hard, alpha: 0.82, life: 44 * hard, ring: 3, up: 0.02 });
+          kit.skirt([f.x, f.y, f.z], 14 * hard, { stage, from: 3, tall: 3.2 * hard, alpha: 0.78, life: 40 * hard });
           kit.debris([f.x, f.y + 0.4, f.z], Math.round(5 * hard), 0.55, f.y, { paint: gain(kit.dust, 0.75), size: 0.34 });
           kit.marks.add(GLOW.disc, { at: [f.x, f.y + 0.3, f.z], size: 3, grow: 1.1 * hard, color: [1.5, 1.35, 1.1], alpha: 0.42, life: 14, spin: 0 });
           kit.quake(f.x, f.y, f.z, 0.62 * hard, e.a);
         }
         break;
       case "down":
-        if (f) {
-          kit.puffs([f.x, f.y, f.z], 14, { stage, size: 3.4, speed: 1.05, alpha: 0.75, life: 52, ring: 4 });
+        if (f && !e.v) this.crash(w, [f.x, f.y, f.z], 1.15, e.a);
+        else if (f) {
+          kit.skirt([f.x, f.y, f.z], 16, { stage, from: 4.5, tall: 4, alpha: 0.75, life: 54 });
           kit.debris([f.x, f.y + 1, f.z], 7, 0.6, f.y, { paint: gain(kit.dust, 0.75), size: 0.4 });
           kit.quake(f.x, f.y, f.z, 0.9, e.a);
         }
@@ -361,7 +421,7 @@ export class Effects {
         kit.lamps.flash(at, c, 5200, 24);
         if (f) {
           const g = groundAt(stage, f.x, f.z, f.y + 2);
-          if (f.y - g < 8) kit.puffs([f.x, g, f.z], 18, { stage, size: 3.6, speed: 2.2, alpha: 0.75, life: 44, ring: 4 });
+          if (f.y - g < 8) kit.skirt([f.x, g, f.z], 25, { stage, from: 5, tall: 4.4, alpha: 0.75, life: 46 });
         }
         if (actor) actor.rig.uniforms.tint.value.setRGB(...c);
         kit.quake(e.x, e.y, e.z, 0.9, e.a);
@@ -398,7 +458,7 @@ export class Effects {
     const g = groundAt(stage, x, z, y + 3);
     kit.marks.add(GLOW.disc, { at: [x, g + 0.35, z], size: 1.6 * k, grow: 0.75 * k, color: FOAM, alpha: 0.75, life: 12, spin: 0, hold: 0.85 });
     kit.marks.add(GLOW.disc, { at: [x, g + 0.35, z], size: 1.1 * k, grow: 0.42 * k, color: FOAM, alpha: 0.8, life: 17, spin: 0, hold: 0.85 });
-    kit.puffs([x, g, z], Math.round(5 + 3 * k), { stage, size: 1.5 * k, speed: 0.62 * k, alpha: 0.6, life: 24 + 6 * k, ring: 1.3 * k, up: 0.03 });
+    kit.skirt([x, g, z], 7.5 * k, { stage, tall: 1.9 * k, alpha: 0.6, life: 24 + 6 * k });
     const n = Math.round(6 + 4 * k);
     for (let i = 0; i < n; i++) {
       const a = ((i + kit.r(0.4)) / n) * Math.PI * 2;
@@ -412,7 +472,7 @@ export class Effects {
     const { stage } = w;
     const c = kit.sides.tone(team, 1.3, 0.6);
     kit.marks.add(GLOW.disc, { at: [x, y + 0.5, z], size: 5 * k, grow: 1.5 * k, color: c, alpha: 0.95, life: 15, spin: 0, hold: 0.95 });
-    kit.puffs([x, y, z], 11, { stage, size: 2.6 * k, speed: 1.25 * k, alpha: 0.55, life: 30, ring: 3 * k, up: 0.1, tint: [0.74, 0.8, 0.82] });
+    kit.skirt([x, y, z], 15 * k, { stage, from: 3 * k, tall: 3.4 * k, alpha: 0.6, life: 32, tint: [0.74, 0.8, 0.82] });
     for (let ring = 0; ring < 2; ring++) for (let i = 0; i < 20; i++) {
       const a = ((i + kit.r(0.5)) / 20) * Math.PI * 2;
       const v = kit.r(1.25, 0.8) * (ring ? 1.25 : 0.8);
@@ -434,7 +494,7 @@ export class Effects {
       const [x, z] = [way[2] * s, -way[0] * s];
       kit.clouds.add({ at: [at[0] + x * 2.4, at[1] + kit.r(3), at[2] + z * 2.4], vel: [x * kit.r(0.7, 0.3) + back[0] * 0.5, kit.r(0.12), z * kit.r(0.7, 0.3) + back[2] * 0.5], size: kit.r(1.7, 1), grow: 0.07, life: 26, tint: [0.86, 0.84, 0.8], alpha: 0.5, drag: 0.88, from: 2 });
     }
-    if (f.y - g < 9) kit.puffs([f.x, g, f.z], 10, { stage, size: 2.6, speed: 1.1, alpha: 0.6, life: 34, ring: 3 });
+    if (f.y - g < 9) kit.skirt([f.x, g, f.z], 13, { stage, tall: 2.6, alpha: 0.6, life: 34 });
   }
 
   private evasion(w: World, f: Fighter): void {
@@ -473,7 +533,7 @@ export class Effects {
     for (let i = 0; i < 6; i++) kit.clouds.add({ at: [from[0] + kit.r(1.6), from[1] + kit.r(1.6), from[2] + kit.r(1.6)], vel: [jet[0] * kit.r(1.2, 0.5), jet[1] * kit.r(1.2, 0.5), jet[2] * kit.r(1.2, 0.5)], size: kit.r(2, 1.2) * k, grow: 0.09, life: 26, tint: ASH, alpha: 0.4 * k, drag: 0.86, from: 2 });
     kit.lamps.flash(from, [1, 0.72, 0.4], 620 * k, 9);
     const g = groundAt(w.stage, f.x, f.z, f.y + 2);
-    if (f.y - g < 14) kit.puffs([f.x + way[0] * 4, g, f.z + way[2] * 4], 8, { stage: w.stage, size: 2.5, speed: 1.1, alpha: 0.55, life: 36, ring: 2 });
+    if (f.y - g < 14) kit.skirt([f.x + way[0] * 4, g, f.z + way[2] * 4], 12, { stage: w.stage, tall: 2.5, alpha: 0.55, life: 36 });
   }
 
   private kickoff(w: World, f: Fighter): void {
@@ -482,7 +542,7 @@ export class Effects {
     const g = groundAt(stage, f.x, f.z, f.y + 2);
     const back: V = [f.x - f.dirX * 3.4, f.y + 9.5, f.z - f.dirZ * 3.4];
     if (f.y - g < 9) {
-      kit.puffs([f.x, g, f.z], 9, { stage, size: 2.7, speed: 0.95, alpha: 0.62, life: 38, ring: 2.6 });
+      kit.skirt([f.x, g, f.z], 11.5, { stage, tall: 2.5, alpha: 0.6, life: 34 });
       const lit = kit.lit(stage, f.x, g, f.z);
       for (let i = 0; i < 5; i++) kit.clouds.add({ at: [f.x - f.dirX * 3 + kit.r(2), g + 1.6, f.z - f.dirZ * 3 + kit.r(2)], vel: [-f.dirX * kit.r(1.7, 0.7), kit.r(0.22, 0.04), -f.dirZ * kit.r(1.7, 0.7)], size: kit.r(3.2, 2.1), grow: 0.07, life: 40, tint: kit.dust, alpha: 0.65, drag: 0.89, lit, from: 3 });
     }
@@ -504,7 +564,7 @@ export class Effects {
     kit.marks.add(GLOW.disc, { at: [f.x, Math.max(g + 0.3, f.y + 0.4), f.z], size: 3, grow: 0.8, color: c, alpha: 0.7, life: 11, spin: 0 });
     if (rainbow) kit.marks.add(GLOW.disc, { at: [f.x, f.y + 1, f.z], size: 4, grow: 0.7, color: [4, 3.4, 2.2], alpha: 0.9, life: 14, spin: 0 });
     for (let i = 0; i < 9; i++) kit.glows.add(GLOW.streak, { at: [f.x + kit.r(3), f.y + kit.r(16, 2), f.z + kit.r(3)], vel: [-dx * 0.9, 0, -dz * 0.9], size: 0.13, color: rainbow ? [5, 3.8, 1.8] : gain(SEA, 4), life: 12, drag: 0.9, stretch: 6 });
-    if (f.y - g < 3) kit.puffs([f.x, g, f.z], 7, { stage, size: 2.3, speed: 0.75, alpha: 0.55, life: 32, ring: 2.4 });
+    if (f.y - g < 3) kit.skirt([f.x, g, f.z], 9.5, { stage, tall: 2, alpha: 0.55, life: 30 });
   }
 
   tick(w: World, actors: readonly Actor[]): void {
@@ -512,6 +572,7 @@ export class Effects {
     for (const e of w.events) this.onEvent(w, e, actors);
     this.volleys.tick(w);
     for (const { image } of this.echoes.values()) image.tick();
+    this.pillars = this.pillars.filter((c) => ++c.t < SHINE);
     for (const a of actors) this.around(w, bySlot(w, a.slot)!, a);
   }
 
@@ -597,6 +658,11 @@ export class Effects {
     kit.open(alpha);
     this.volleys.frame(w, actors, alpha, eye);
     for (const a of actors) this.dress(w, bySlot(w, a.slot)!, a);
+    for (const c of this.pillars) {
+      const k = clamp((c.t + alpha) / SHINE, 0, 1);
+      const [x, y, z] = c.at;
+      kit.beams.put([x, y, z], [x, y + c.tall * Math.min(1, 0.35 + k * 3), z], 3.1 * (1 - k) ** 0.7, kit.sides.tone(c.team, 1.2, 0.25), SHAFT.pillar, 1.2 - k * 0.7, 0.61);
+    }
     kit.close();
     kit.eye(alpha, eye);
   }

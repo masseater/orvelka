@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
-import { segmentHit, surfaceAt, type Stage } from "../sim/stage.ts";
+import { groundAt, segmentHit, surfaceAt, type Stage } from "../sim/stage.ts";
 import { ST, type Fighter, meleeOf, stageOf } from "../sim/state.ts";
 import type { CameraCue } from "../tuning.ts";
 import type { Shake } from "./effects.ts";
@@ -24,11 +24,12 @@ const BESIDE = 0.06;
 const EASE = 10;
 const BACK = 24;
 const SWEEP = 8.5 * RAD;
+const HANG = 14;
 
-const DIALS = ["dolly", "orbit", "rise", "fov", "roll", "focus", "on", "solo"] as const;
+const DIALS = ["dolly", "orbit", "rise", "fov", "roll", "focus", "hang", "on", "solo"] as const;
 type Dial = (typeof DIALS)[number];
 type Dials = Record<Dial, number>;
-const REST: Dials = { dolly: 1, orbit: 0, rise: 0, fov: 0, roll: 0, focus: 0, on: 0, solo: 0 };
+const REST: Dials = { dolly: 1, orbit: 0, rise: 0, fov: 0, roll: 0, focus: 0, hang: 0, on: 0, solo: 0 };
 
 export interface Take {
   eye: Vector3;
@@ -43,6 +44,7 @@ interface State {
   reach: number;
   fov: number;
   lift: number;
+  hang: number;
   near: number;
   tx: number;
   ty: number;
@@ -67,8 +69,8 @@ export function crestOf({ id, solid }: MechModel): number {
 }
 
 export function cueOf(f: Fighter): CameraCue | null {
-  const list = f.mk ? stageOf(f)?.camera : f.act?.camera;
-  return list?.findLast((c) => f.af >= c.from && f.af < c.to && (!c.hit || f.mHits > 0)) ?? null;
+  const now = (list?: readonly CameraCue[]): CameraCue | undefined => list?.findLast((c) => f.af >= c.from && f.af < c.to && (!c.hit || f.mHits > 0));
+  return (f.mk ? now(stageOf(f)?.camera) : ((f.mHits > 0 && now(f.act?.blow?.camera)) || now(f.act?.camera))) ?? null;
 }
 
 const widening = (f: Fighter): number => {
@@ -92,11 +94,11 @@ function clear(f: Fighter, t: Fighter, yaw: number, far: number): number {
 
 export class Follow {
   readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.6, 5200);
-  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 };
+  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 };
   private prev: State = { ...this.cur };
   private dial: Dials = { ...REST };
   private past: Dials = { ...REST };
-  private rate: Dials = { dolly: 0, orbit: 0, rise: 0, fov: 0, roll: 0, focus: 0, on: 0, solo: 0 };
+  private rate: Dials = { dolly: 0, orbit: 0, rise: 0, fov: 0, roll: 0, focus: 0, hang: 0, on: 0, solo: 0 };
   private cue: CameraCue | null = null;
   private span = BACK;
   private side = 1;
@@ -128,7 +130,7 @@ export class Follow {
       near = clamp((46 - d) / 26, 0, 1) * (Math.abs(over) < 30 ? 1 : 0);
       far = clamp((d - 70) / 90, 0, 1);
       foe = [dx, over, dz];
-      rise = this.over(d, over, c.reach, STEEP + (CAMERA.clash - STEEP) * near);
+      rise = this.over(d, over + c.hang, c.reach, STEEP + (CAMERA.clash - STEEP) * near);
       const o = Math.abs(this.swing(c.near, this.dial));
       const beside = Math.atan2(d * Math.sin(o), c.reach + d * Math.cos(o));
       rise = mix(rise, Math.min(rise, CAMERA.low), clamp(beside / BESIDE - 1, 0, 1));
@@ -155,6 +157,7 @@ export class Follow {
     c.wx += (f.vx - c.wx) * 0.09;
     c.wz += (f.vz - c.wz) * 0.09;
     this.steer(stage, f, t, forced === undefined ? cueOf(f) : forced);
+    c.hang = this.dial.hang > 0.01 ? this.dial.hang * clamp(f.y - groundAt(stage, f.x, f.z, f.y), 0, HANG) : 0;
     const reach = CAMERA.distance * clamp(this.open(stage, f, c.yaw + this.swing(c.near, this.dial), c.rise + this.dial.rise * RAD), 0.7, 1);
     c.reach += (reach - c.reach) * (reach < c.reach ? 0.45 : 0.06);
     this.rattle(shakes, f, f.slot);
@@ -177,7 +180,7 @@ export class Follow {
     this.ready = false;
     this.trauma = 0;
     this.push.set(0, 0, 0);
-    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 });
+    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 });
     this.cut(null);
   }
 
@@ -198,7 +201,7 @@ export class Follow {
     if (!cue) return REST;
     const orbit = (cue.orbit ?? 0) * this.side;
     return {
-      dolly: cue.dolly ?? 1, orbit, rise: cue.rise ?? 0, fov: cue.fov ?? 0, roll: (cue.roll ?? 0) * this.side, focus: cue.focus ?? 0,
+      dolly: cue.dolly ?? 1, orbit, rise: cue.rise ?? 0, fov: cue.fov ?? 0, roll: (cue.roll ?? 0) * this.side, focus: cue.focus ?? 0, hang: cue.hang ?? 0,
       on: cue.orbit || cue.focus ? 1 : 0, solo: clamp((Math.abs(orbit) - 85) / 25, 0, 1),
     };
   }
@@ -285,7 +288,7 @@ export class Follow {
     const lx = clamp((m("wx") - m("vx")) * 1.1, -2.4, 2.4);
     const lz = clamp((m("wz") - m("vz")) * 1.1, -2.4, 2.4);
     const px = at.x + lx;
-    const py = at.y + CAMERA.pivot + m("lift");
+    const py = at.y + CAMERA.pivot + m("lift") - m("hang");
     const pz = at.z + lz;
     const tx = at.x + m("tx");
     const ty = at.y + m("ty");

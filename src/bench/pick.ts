@@ -33,6 +33,7 @@ export function pick(machine: number, script: (f: Fighter) => string, o: { dist:
   const words = parse(script(f));
   const c = o.move ? cardOf(f, o.move) : undefined;
   const out: number[] = [];
+  let was = 0;
   for (let t = 0; t < words.length; t++) {
     if (f.stop > 0 || (c && derived(c) && !during(f, c))) {
       stepWorld(w, [words[t]!, NEUTRAL, NEUTRAL, NEUTRAL]);
@@ -43,6 +44,12 @@ export function pick(machine: number, script: (f: Fighter) => string, o: { dist:
     if (s) {
       const list = [Math.round(s.start * 0.6), s.start - 3, s.start - 1, s.start, s.start + 3, ...(s.active > 8 ? [s.start + 9, s.start + 15] : []), s.start + 12, s.total - 6];
       if (list.includes(f.af)) out.push(t);
+    } else if (f.act?.dive) {
+      const { from } = f.act.dive;
+      if (f.af > from + 1) {
+        if (was <= from + 1) out.push(t, t + 3, t + 9);
+      } else if (f.af >= from || f.af === 4 || f.af === from - 4) out.push(t);
+      was = f.af;
     } else if (f.act) {
       const a = f.act;
       const last = Math.max(a.start, ...(a.spawns ?? []).map((q) => q.at));

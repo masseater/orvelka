@@ -178,6 +178,27 @@ export class Kit {
     }
   }
 
+  skirt([x, y, z]: V, R: number, o: { stage: Stage; from?: number; tall?: number; alpha?: number; life?: number; tint?: V; n?: number; drag?: number }): void {
+    const { from = R * 0.24, tall = R * 0.2 + 0.6, life = 30 + R * 1.2, drag = 0.88 } = o;
+    const n = o.n ?? Math.max(8, Math.min(13, Math.round(R * 0.9)));
+    const lit = this.lit(o.stage, x, y, z);
+    const tint = o.tint ?? this.dust;
+    const span = (R * Math.PI * 2.5) / n;
+    const v = (R - from) * (1 - drag) / drag;
+    const turn = this.r(Math.PI);
+    for (let i = 0; i < n; i++) {
+      const a = turn + ((i + this.r(0.3)) / n) * Math.PI * 2;
+      const k = this.r(1.14, 0.86);
+      const w = this.r(1.06, 0.94);
+      const size = tall * this.r(1.2, 0.82);
+      const own = life * this.r(1.15, 0.85);
+      this.clouds.add({
+        at: [x + Math.sin(a) * from, y, z + Math.cos(a) * from], vel: [Math.sin(a) * v * k, 0, Math.cos(a) * v * k], book: BOOK.skirt, size: size * 0.42, grow: (size * 1.16) / own, life: own, wide: span / size,
+        tint: [tint[0] * w, tint[1] * w, tint[2] * w], alpha: o.alpha ?? 0.7, drag, lit, rush: 1.9, tilt: 0, spin: 0, from: this.r(5, 0),
+      });
+    }
+  }
+
   boom(at: V, R: number, o: Boom): void {
     const [x, y, z] = at;
     const k = R / 6;
@@ -206,7 +227,7 @@ export class Kit {
     this.debris(at, o.lumps ?? Math.round(2 + 3 * k), 0.42 + 0.055 * R, floor, { ...(o.paint ? { paint: o.paint } : {}), size: 0.3 + 0.03 * R, hot: 0.9, smoky: Math.round(k) });
     if (R > 8) this.puffs([x, y, z], Math.round(R * 0.5), { stage: o.stage, size: R * 0.55, speed: 0.12, up: 0.12, alpha: 0.6 * soot, life: 70 * long, tint: ASH, ring: R * 0.35, from: 8, drag: 0.96 });
     if (!low) return;
-    this.puffs([x, floor, z], Math.round(9 + 3 * k), { stage: o.stage, size: R * 0.46, speed: 0.14 * R + 0.3, up: 0.03, alpha: 0.72, life: 44 + R, ring: R * 0.45, drag: 0.87 });
+    this.skirt([x, floor, z], R * 1.65 + 2, { stage: o.stage, from: R * 0.45, tall: R * 0.34 + 0.4, alpha: 0.72, life: 40 + R });
     this.marks.add(GLOW.disc, { at: [x, floor + 0.35, z], size: R * 0.8, grow: 0.42 * R, color: [1.5, 1.35, 1.1], alpha: 0.4, life: 10, spin: 0, hold: 0.2 });
     if (o.scar ?? true) this.marks.add(GLOW.scar, { at: [x, floor + 0.24, z], size: R * 1.05, color: [0.03, 0.024, 0.022], alpha: 0.85, life: 620, spin: 0 });
   }

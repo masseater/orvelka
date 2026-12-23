@@ -41,7 +41,7 @@ const LAG: Partial<Record<Channel, number>> = {
 
 type Set = (p: Poses) => Record<Exclude<ShowName, "fall">, Show>;
 
-export const CLICK: Record<string, number> = { halyard: 38, cutwater: 36, bollard: 32, kedge: 38, fresnel: 32, fid: 41, sextant: 28, harpoon: 40, fender: 38, foghorn: 48, limpet: 32, semaphore: 42 };
+export const CLICK: Record<string, number> = { halyard: 38, cutwater: 36, bollard: 32, kedge: 38, fresnel: 32, fid: 41, sextant: 28, harpoon: 40, fender: 38, foghorn: 48, limpet: 32, semaphore: 42, ballast: 36, skipjack: 40, outrigger: 34, capstan: 40 };
 
 const topple = (p: Poses): Show => {
   const low = p.kneel.py ?? -4;
@@ -382,6 +382,104 @@ const SHOWS: Record<string, Set> = {
       },
     };
   },
+  ballast: (p) => ({
+    enter: {
+      keys: [
+        at(0, p.kneel), at(9, p.kneel, { py: -3.9, chestX: 0.44 }),
+        at(20, { py: -2.4, yaw: 0.1, waistX: 0.1, chestX: 0.24, headX: -0.3, ...feet(1.5, 1.4, 1.5, -1.3, 0.25, 0.45), ...both(-0.1, 0.9, -1.5) }),
+        at(30, { py: -0.7, yaw: 0.1, waistX: 0, chestX: -0.06, headX: -0.1, ...feet(1.5, 1.4, 1.5, -1.3, 0.25, 0.45), ...both(-0.3, 1.1, -2.1) }),
+        at(37, { py: -1.9, yaw: 0.16, waistX: 0.14, chestX: 0.24, headX: -0.32, ...feet(1.5, 1.5, 1.4, -1.4, 0.2, 0.5), ...both(-0.62, 0.3, -0.94) }),
+        at(52, { py: -1.4, yaw: 0.16, waistX: 0.12, chestX: 0.18, headX: -0.28, ...feet(1.5, 1.5, 1.4, -1.4, 0.2, 0.5), ...both(-0.56, 0.32, -0.98) }),
+      ],
+    },
+    win: {
+      keys: [
+        at(0, { py: -1.8, chestX: 0.2, ...both(-0.6, 0.3, -1) }), at(12, { py: -2.3, waistX: 0.1, chestX: 0.26, headX: -0.2, ...feet(1.5, 0.8, 1.5, -0.5, 0.35, 0.4), ...both(-0.2, 0.6, -1.4) }),
+        at(24, { py: -0.4, waistX: -0.06, chestX: -0.16, headX: -0.2, ...feet(1.5, 0.8, 1.5, -0.5, 0.35, 0.4), ...both(-2.7, 0.5, -0.5) }), at(40, { py: -0.7, waistX: -0.04, chestX: -0.12, headX: -0.16, ...feet(1.5, 0.8, 1.5, -0.5, 0.35, 0.4), ...both(-2.6, 0.5, -0.6) }),
+        at(54, { py: -1.2, waistX: 0, chestX: -0.04, headX: -0.12, ...feet(1.5, 0.8, 1.5, -0.5, 0.35, 0.4), ...both(-0.7, 0.66, -2.05) }),
+      ],
+    },
+    lose: {
+      keys: [
+        at(0, { py: -1.6, chestX: 0.24, ...both(-0.3, 0.4, -0.7) }), at(22, p.kneel, { py: -4, chestX: 0.5, headX: 0.05 }),
+        at(42, p.kneel, { py: -3.8, chestX: 0.44, headX: 0.46, ...both(-0.55, 0.36, -0.2), rg: 0.3, lg: 0.3 }),
+      ],
+    },
+  }),
+  skipjack: (p) => ({
+    enter: {
+      armed: [26, FOREVER],
+      R: [[0, null], [26, hold([-3.2, 3.4, -1.6], [0.1, 0.4, -0.9], [0, 0.9, 0.4])], [33, hold([-4.4, 3.6, 1.6], [-0.2, 0.9, 0.36], [0, -0.36, 0.9])], [40, hold([-4.6, -0.2, 2.8], [-0.5, -0.36, 0.78])]],
+      keys: [
+        at(0, p.kneel), at(8, p.kneel, { py: -4.7 }), at(15, { py: 0.3, chestX: 0, headX: -0.2, ...feet(0.7, -0.6, 0.7, 0.8, 0.8, 0.7), ...both(0.3, 0.9, -0.6) }), at(21, { py: -2.9, waistX: 0.2, chestX: 0.3, headX: -0.4, ...feet(0.85, -1.1, 0.8, 1.4, 0.6, 0.3), ...armR([0.5, 0.7, -0.6]), ...armL([-0.6, 0.4, -0.8]) }),
+        at(33, { py: -0.4, yaw: 0.3, chestX: -0.04, chestY: 0.2, headX: -0.1, ...feet(0.8, -1.3, 0.75, 1.7, 0.75, 0.05), ...armL([-0.5, 0.5, -0.9]) }),
+        at(41, { py: -2.6, yaw: 0.44, waistX: 0.16, chestX: 0.24, chestY: -0.26, headX: -0.34, ...feet(0.85, -1.7, 0.8, 2.1, 0.75, 0.05, 0, 0.3), ...armL([-1.3, 0.2, -0.3]) }),
+        at(54, { py: -2.1, yaw: 0.44, waistX: 0.14, chestX: 0.2, chestY: -0.24, headX: -0.3, ...feet(0.85, -1.7, 0.8, 2.1, 0.75, 0.05, 0, 0.3), ...armL([-1.15, 0.2, -0.45]) }),
+      ],
+    },
+    win: {
+      keys: [
+        at(0, { py: -1.8, chestX: 0.2, ...both(-0.2, 0.5, -0.8) }), at(12, { py: -2.6, yaw: 0.7, waistY: 0.2, chestX: 0.3, chestY: 0.4, headX: -0.3, headY: -0.7, ...feet(1, -1.6, 0.9, 1.8, 0.7, 0.1), ...armR([0.9, 0.8, -0.7]), ...armL([-0.6, 0.6, -0.6]) }),
+        at(20, { py: -2.4, yaw: -0.2, waistY: -0.2, chestX: 0.24, chestY: -0.5, headX: -0.2, headY: 0.4, ...feet(1, -1.6, 0.9, 1.8, 0.7, 0.1), ...armR([-1.1, 0.7, -0.1]), ...armL([0.5, 0.7, -0.6]) }),
+        at(36, { py: -0.6, yaw: 0.1, waistY: 0, chestX: -0.08, chestY: -0.1, headX: -0.1, headY: 0, ...feet(0.7, -0.6, 0.7, 0.8, 0.5, 0.2), ...armR([-2.75, 0.4, -0.35]), ...HIP }), at(56, { py: -0.8, yaw: 0.1, waistY: 0, chestX: -0.06, chestY: -0.1, headX: -0.08, headY: 0, ...feet(0.7, -0.6, 0.7, 0.8, 0.5, 0.2), ...armR([-2.7, 0.4, -0.4]), ...HIP }),
+      ],
+      live: (q, t) => {
+        q.py += 0.5 * Math.abs(Math.sin((t - 36) * 0.16)) * ease((t - 34) / 10);
+      },
+    },
+    lose: {
+      keys: [
+        at(0, { py: -1.8, chestX: 0.3, ...both(-0.2, 0.4, -0.6) }), at(22, p.kneel, { py: -4.8, chestX: 0.5, headX: 0.1 }),
+        at(42, p.kneel, { py: -4.6, chestX: 0.46, chestY: 0.1, headX: 0.52, headZ: 0.14, ...armR([-0.3, 0.3, -0.3]), ...armL([-0.8, 0.16, -0.7]) }),
+      ],
+    },
+  }),
+  outrigger: (p) => ({
+    enter: {
+      keys: [
+        at(0, p.kneel), at(10, p.kneel, { py: -3.7, ...both(-0.7, 0.2, -1.5) }), at(24, { py: -1.4, chestX: 0.1, headX: -0.2, ...feet(1.4, 0.9, 1.4, -0.8, 0.3, 0.4), ...both(-0.6, 0.5, -1.4) }),
+        at(35, { py: -0.7, waistX: -0.04, chestX: -0.14, headX: -0.1, ...feet(1.4, 0.9, 1.4, -0.8, 0.3, 0.4), ...both(-0.2, 1.36, -0.3) }),
+        at(48, { py: -1.2, waistX: 0.06, chestX: 0.06, headX: -0.16, ...feet(1.4, 0.9, 1.4, -0.8, 0.3, 0.4), ...both(-0.42, 0.56, -1.08) }),
+      ],
+      live: (q, t) => {
+        q.chestZ += 0.05 * Math.sin(t * 0.09) * ease((t - 40) / 12);
+      },
+    },
+    win: {
+      keys: [
+        at(0, { py: -1.6, chestX: 0.14, ...both(-0.4, 0.5, -1.1) }), at(14, { py: -2.4, waistX: 0.1, chestX: 0.24, headX: -0.2, ...feet(1.7, 0.6, 1.7, -0.4, 0.4, 0.4), ...both(-0.5, 0.3, -1.6) }),
+        at(28, { py: -0.4, waistX: -0.08, chestX: -0.2, headX: -0.26, ...feet(1.7, 0.6, 1.7, -0.4, 0.4, 0.4), ...both(-2.2, 1.0, -0.5) }), at(50, { py: -0.7, waistX: -0.06, chestX: -0.16, headX: -0.2, ...feet(1.7, 0.6, 1.7, -0.4, 0.4, 0.4), ...both(-2.1, 1.0, -0.6) }),
+      ],
+    },
+    lose: {
+      keys: [
+        at(0, { py: -1.4, chestX: 0.2, ...both(-0.3, 0.5, -0.8) }), at(24, p.kneel, { py: -3.7, chestX: 0.44, headX: 0.05 }),
+        at(44, p.kneel, { py: -3.5, chestX: 0.4, headX: 0.44, ...both(-0.5, 0.62, -0.16), rg: 0.3, lg: 0.3 }),
+      ],
+    },
+  }),
+  capstan: (p) => ({
+    enter: {
+      keys: [
+        at(0, p.kneel), at(9, p.kneel, { py: -4.4 }), at(24, { py: -1.6, yaw: 0.3, chestX: 0.16, headX: -0.2, ...feet(1.1, -1.3, 1.1, 1.7, 0.6, 0.1), ...armR([-0.3, 0.36, -1.7]), ...armL([-0.8, 0.5, -1.2]) }),
+        at(34, { py: -0.5, yaw: 0.34, waistX: -0.04, chestX: -0.12, headX: -0.06, ...feet(1.1, -1.3, 1.1, 1.7, 0.6, 0.1), ...armR([-0.7, 0.34, -2.1]), ...armL([-0.3, 0.8, -1.0]) }),
+        at(41, { py: -1.5, yaw: 0.36, waistX: 0.08, chestX: 0.12, headX: -0.18, ...feet(1.1, -1.5, 1.1, 1.9, 0.6, 0.1), ...armR([-0.36, 0.28, -1.2]), ...armL([-0.6, 0.46, -1.3]) }),
+        at(56, { py: -1.1, yaw: 0.36, waistX: 0.05, chestX: 0.06, headX: -0.12, ...feet(1.1, -1.5, 1.1, 1.9, 0.6, 0.1), ...armR([-0.32, 0.28, -1.22]), ...armL([-0.56, 0.48, -1.32]) }),
+      ],
+    },
+    win: {
+      keys: [
+        at(0, { py: -1.6, chestX: 0.16 }), at(16, { py: -1.9, yaw: 0.2, chestX: 0.2, headX: -0.1, ...feet(1.2, -0.9, 1.2, 1.2, 0.5, 0.2), ...armR([-0.5, 0.4, -1.6]), ...armL([-0.8, 0.4, -1.3]) }),
+        at(32, { py: -0.4, yaw: 0.2, waistX: -0.06, chestX: -0.16, headX: -0.18, ...feet(1.2, -0.9, 1.2, 1.2, 0.5, 0.2), ...armR([-0.95, 0.36, -2.2]), ...HIP }), at(52, { py: -0.6, yaw: 0.2, waistX: -0.04, chestX: -0.12, headX: -0.14, ...feet(1.2, -0.9, 1.2, 1.2, 0.5, 0.2), ...armR([-0.92, 0.36, -2.14]), ...HIP }),
+      ],
+    },
+    lose: {
+      keys: [
+        at(0, { py: -1.4, chestX: 0.22 }), at(24, p.kneel, { py: -4.4, chestX: 0.46, headX: 0.1 }),
+        at(44, p.kneel, { py: -4.2, chestX: 0.42, headX: 0.5, ...armR([-0.5, 0.36, -0.5]), ...armL([-0.8, 0.2, -0.9]) }),
+      ],
+    },
+  }),
 };
 
 const made = new Map<string, Record<ShowName, Show>>();

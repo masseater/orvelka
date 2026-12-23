@@ -160,4 +160,36 @@ export const PLUMES: Record<string, Plume> = {
       stir(f, 7 * s, 0.17 * s, rnd);
     },
   },
+  skirt: {
+    frames: 64,
+    seed: 29,
+    steps: (k) => (k < 14 ? 1 : 2),
+    set: { lift: 0.012, weigh: 0.0006, curl: 0.1, cool: 0.01, chill: 0.0035, thin: 0.0013, fade: 0.9915, drag: 0.018, bleed: 0.03, floor: true },
+    gaze: { thick: 0.17, shade: 0.42, fire: 0, zoom: 1.06, sink: 0, tall: 2 },
+    feed(f, t, rnd) {
+      const { n } = f;
+      const s = n / DOMAIN;
+      f.push.fill(0);
+      if (t === 0) {
+        const lay = (o: number, k: number): void => {
+          f.heat[o] = Math.max(f.heat[o]!, Math.min(1, k * 2));
+          f.dust[o] = Math.max(f.dust[o]!, Math.min(1, k * 2.2));
+        };
+        for (let i = 0; i < 140; i++) {
+          const a = ((i + rnd()) / 140) * 2 - 1;
+          ball(f, n / 2 + a * n * 0.4, s * (2 + 4.5 * rnd() ** 2), n * 0.2 + s * (rnd() * 9 - 4.5), s * (2.2 + 3.2 * rnd() ** 1.5) * (1 - 0.35 * a * a), lay);
+        }
+        stir(f, 7 * s, 1.1 * s, rnd);
+        stir(f, 12 * s, 0.5 * s, rnd);
+      }
+      if (t >= 18) return;
+      const rush = 0.8 * s * (1 - t / 18);
+      burn(f, rnd, 6, (o, h, g) => {
+        f.w[o] += rush * Math.min(1, h * 1.3) * Math.max(0.1, 1 + 0.6 * g);
+        f.push[o] = 0.1 * (1 - t / 18) * Math.min(1, h * 1.4) * Math.max(0, 1 + 1.2 * g);
+        f.dust[o] = Math.min(1, f.dust[o]! + 0.1 * Math.min(1, h));
+      });
+      stir(f, 6 * s, 0.24 * s, rnd);
+    },
+  },
 };

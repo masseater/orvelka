@@ -82,6 +82,7 @@ export interface CameraCue {
   fov?: number;
   roll?: number;
   focus?: number;
+  hang?: number;
   hit?: boolean;
 }
 

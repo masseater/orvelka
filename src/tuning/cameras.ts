@@ -44,3 +44,5 @@ export const press = (fire: number, o: Tweak = {}): CameraCue[] => [
 export const pass = (to: number, o: Tweak = {}): CameraCue[] => [{ from: 0, to, hit: true, ease: 12, back: 30, orbit: 34, dolly: 1.06, rise: -7, fov: 5, focus: 0.3, ...o }];
 
 export const loft = (to: number, o: Tweak = {}): CameraCue[] => finish(to, { orbit: 40, dolly: 0.88, rise: -14, fov: 2, focus: 0.3, ...o });
+
+export const leap = (to: number, o: Tweak = {}): CameraCue[] => [{ from: 1, to, ease: 9, back: 26, orbit: 15, dolly: 0.94, rise: -9, fov: 4, hang: 1, ...o }];

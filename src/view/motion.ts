@@ -1,7 +1,8 @@
 import { type Bone, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { wrap } from "../sim/math.ts";
-import { groundAt } from "../sim/stage.ts";
+import { groundAt, surfaceAt } from "../sim/stage.ts";
 import { ST, type Fighter, type SimEvent, type World, aimedAt, alive, meleeOf } from "../sim/state.ts";
+import { type ActionDef, SYSTEM } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import { type Base, Body, type Kick } from "./body.ts";
 import { Clearance } from "./clearance.ts";
@@ -31,7 +32,7 @@ const ARMS = set("rx", "ry", "rz", "re", "rt", "rw", "rwy", "rg", "lx", "ly", "l
 const SOFT = set("sail", "sailL", "sailUp", "sailBack", "skirt", "heat", "pack");
 const HIPS = set("py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "spin", "sink");
 const LENGTH = set("py", "pz", "px", "Lx", "Lz", "Rx", "Rz");
-const ROUND = set("tumble", "spin", "twirl");
+const ROUND = set("tumble", "spin", "twirl", "cart");
 
 export interface Shot extends Base {
   bones: Float32Array;
@@ -57,6 +58,12 @@ interface Touch {
   goal: Vector3;
   k: number;
 }
+interface Barrel {
+  side: Side | null;
+  far: number;
+  bone: string;
+  at: Vector3;
+}
 
 const JOINT: Record<Tool, string> = { blade: "shoulderR", pole: "shoulderL", fistR: "shoulderR", fistL: "shoulderL", legR: "hipR", legL: "hipL", head: "head", body: "shoulderL" };
 const STOP: Record<Tool, number> = { blade: 0, pole: 0, fistR: 1.4, fistL: 1.4, legR: 1.7, legL: 1.7, head: 1.6, body: 1.7 };
@@ -69,6 +76,10 @@ const SKEW = 0.3;
 const SABRE = 11;
 const CATCH = 7;
 const STRIDE = 4.2;
+const MUZZLE = 0.35;
+const TUCKED = -0.72;
+const STRETCHED = 0.92;
+const SWOOP = 6;
 const UP = new Vector3(0, 1, 0);
 const FLAT = new Vector3(1, 0, 1);
 const NUDGE = 0.32;
@@ -115,6 +126,9 @@ export class Motion {
   private firm = false;
   private readonly mark = { at: new Vector3(), k: 0 };
   private readonly meet: Meet = { tool: "blade", at: new Vector3(), k: 0 };
+  private readonly jab = { muzzle: "", k: 0, yaw: 0, side: null as Side | null };
+  private readonly barrels: Record<string, Barrel> = {};
+  private swoop = 0;
   private readonly edge: Record<Side, number>;
   private readonly staff: boolean;
   private foe: Vector3 | null = null;
@@ -154,6 +168,7 @@ export class Motion {
     this.left = this.clear.gauge([["elbowL", "chest"], ["elbowL", "head"], ["elbowL", "pelvis"], ["elbowL", "hipL"], ["elbowL", "skirtFL"], ["elbowL", "skirtFR"], ["shoulderL", "chest"], ["elbowL", "elbowR"]]);
     const { blade, gunL } = rig.model.muzzles;
     this.staff = this.body.butt < -4;
+    for (const [name, m] of Object.entries(rig.model.muzzles)) this.barrels[name] = this.barrel(m);
     const { shoulderR, elbowR, wristR } = this.body.rest as Record<"shoulderR" | "elbowR" | "wristR", Vector3>;
     this.span = (Math.abs(shoulderR.x) + elbowR.length() + wristR.length()) * 0.95;
     this.edge = { R: ((blade?.at[2] ?? 0) + (rig.model.id === "halyard" ? SABRE : 0)) * (this.staff ? HEAD : EDGE), L: (gunL?.at[2] ?? 0) * EDGE };
@@ -164,6 +179,18 @@ export class Motion {
     this.now = shot();
     this.capture();
     this.was.bones.set(this.now.bones);
+  }
+
+  private barrel(m: { bone: string; at: readonly number[] }): Barrel {
+    const at = new Vector3(m.at[0], m.at[1], m.at[2]);
+    const sum = at.clone();
+    const { bones } = this.rig.model;
+    for (let b = bones.find((q) => q.name === m.bone); b; b = bones.find((q) => q.name === b!.parent)) {
+      const side = b.name === "elbowR" ? "R" : b.name === "elbowL" ? "L" : null;
+      if (side) return { side, far: Math.hypot(sum.y, sum.z), bone: m.bone, at };
+      sum.add(this.body.rest[b.name]!);
+    }
+    return { side: null, far: 0, bone: m.bone, at };
   }
 
   get cur(): Pose {
@@ -240,12 +267,13 @@ export class Motion {
       veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry, load: load ? tow.tip : null,
     };
     const target = w.fighters.find((o) => o.slot === aimedAt(f));
-    const sight = this.sight(f, target && alive(target) ? target : undefined);
+    const sight = this.sight(w, f, target && alive(target) ? target : undefined);
     const goal = zero();
     const plan = stance(goal, ctx);
     const hands: Hands = { R: null, L: null, two: 0, firm: false };
     const { id } = this.rig.model;
-    const deed = this.show ? present(goal, hands, s, id, this.show) : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, aimY: sight.y, aimP: sight.p, jolt: this.jolt, speed, ...this.prey(f, target && alive(target) ? target : null, target && other?.(target.slot)) });
+    const prey = this.prey(f, target && alive(target) ? target : null, target && other?.(target.slot));
+    const deed = this.show ? present(goal, hands, s, id, this.show) : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, aimY: sight.y, aimP: sight.p, jolt: this.jolt, speed, ahead, across: side, swoop: this.dive(f, target && alive(target) ? target : undefined, floor), ...prey });
     this.deed = deed;
     this.near = jumped ? 0 : this.near + (this.orbit(deed) - this.near) * 0.5;
     this.extras(w, f, goal, deed);
@@ -256,7 +284,7 @@ export class Motion {
     if (cut) this.since = 0;
     else if (!still) this.since++;
     const drive = deed ?? plan;
-    this.join(goal, { cut, jumped, frozen, firm: hands.firm, stiff: drive.stiff * s.heavy, arms: drive.arms * s.heavy });
+    this.join(goal, { cut, jumped, frozen, firm: hands.firm, stiff: drive.stiff * s.heavy, arms: drive.arms * s.heavy, flap: deed?.flap ?? 9 });
     this.hitch(hands, jumped);
     this.firm = hands.firm;
     this.grasp(f, hands, deed, { cut, jumped, frozen, limp: plan.limp });
@@ -323,12 +351,44 @@ export class Motion {
     this.curl += (turn - this.curl) * 0.22;
   }
 
-  private sight(f: Fighter, t: Fighter | undefined): { y: number; p: number; on: number } {
+  private sight(w: World, f: Fighter, t: Fighter | undefined): { y: number; p: number; on: number } {
     if (!t) return { y: 0, p: 0, on: 0 };
     const dx = t.x - f.x;
     const dz = t.z - f.z;
     const eye = this.body.rest["pelvis"]!.y + 3.6;
-    return { y: clamp(wrap(Math.atan2(dx, dz) - this.yaw), -2.1, 2.1), p: Math.atan2(t.y + 9.5 - f.y - eye, Math.max(5, Math.hypot(dx, dz))), on: 1 };
+    const high = f.act?.spawns?.[0]?.shot.mirror ? 2 * surfaceAt(w.stage, t.x, t.z) - t.y - 9.5 : t.y + 9.5;
+    return { y: clamp(wrap(Math.atan2(dx, dz) - this.yaw), -2.1, 2.1), p: Math.atan2(high - f.y - eye, Math.max(5, Math.hypot(dx, dz))), on: 1 };
+  }
+
+  private dive(f: Fighter, t: Fighter | undefined, floor: number): number {
+    const a = f.act;
+    const d = a?.dive;
+    if (!d || f.af < d.from - SWOOP - 1 || f.af > d.from + 1) return (this.swoop = 0);
+    if (f.stop > 0) return this.swoop;
+    if (f.grounded && f.af >= d.from) return (this.swoop = Math.max(1.2, this.swoop));
+    const goal = f.mHits > 0 ? 1.8 : 1 - clamp((this.soon(f, t, a, d, floor) - 1) / SWOOP, 0, 1);
+    return (this.swoop = clamp(goal, this.swoop, this.swoop + 0.28));
+  }
+
+  private soon(f: Fighter, t: Fighter | undefined, a: ActionDef, d: NonNullable<ActionDef["dive"]>, floor: number): number {
+    const { start, reach } = a.blow!;
+    const [dx, dz] = t ? [t.x - f.x, t.z - f.z] : [0, 0];
+    let far = t ? Math.hypot(dx, dz) : 999;
+    let over = t ? f.y - t.y : 999;
+    let high = -floor;
+    const run = (vx: number, vz: number): number => (t && far > 0.1 ? ((vx - t.vx) * dx + (vz - t.vz) * dz) / far : 0);
+    const now = run(f.vx, f.vz);
+    const then = a.glide?.toward === "lever" ? run(f.dirX * d.speed, f.dirZ * d.speed) : d.speed;
+    for (let k = 1; k <= SWOOP + 1; k++) {
+      if (f.af + k >= start && far <= reach && Math.abs(over) <= SYSTEM.melee.tall) return k;
+      const fall = f.af + k >= d.from;
+      const sink = fall ? d.sink : -f.vy;
+      far = Math.max(4, far - (fall ? then : now));
+      over -= sink;
+      high -= sink;
+      if (fall && high <= 0) return k;
+    }
+    return 99;
   }
 
   private prey(f: Fighter, t: Fighter | null, o?: Motion): { mark: Vector3 | null; live: Vector3 | null } {
@@ -357,7 +417,7 @@ export class Motion {
   }
 
   private extras(w: World, f: Fighter, p: Pose, deed: Deed | null): void {
-    if (f.grounded && deed?.aim && this.jolt > 0) add(p, { pz: -1.6, pitch: -0.16 }, this.jolt);
+    if (f.grounded && deed?.aim && this.jolt > 0) add(p, { pz: -1.2, pitch: -0.1 }, this.jolt);
     if (f.burstLeft > 0) p.heat = Math.max(p.heat, 0.7);
     if (f.mode === 1 && this.rig.model.id === "halyard") {
       p.sail = Math.max(p.sail, 0) + 0.55;
@@ -369,7 +429,7 @@ export class Motion {
     p.blade = this.style.swap ? (deed?.armed ? 1 : 0) : thrown || !this.rig.bones["blade"] ? 0 : 1;
   }
 
-  private join(goal: Pose, o: { cut: boolean; jumped: boolean; frozen: boolean; firm: boolean; stiff: number; arms: number }): void {
+  private join(goal: Pose, o: { cut: boolean; jumped: boolean; frozen: boolean; firm: boolean; stiff: number; arms: number; flap: number }): void {
     const n = this.p;
     const old = { ...n };
     const soft = this.yielding(o.frozen);
@@ -388,7 +448,7 @@ export class Motion {
           this.rush[c] = o.cut && !(ROUND.has(c) && o.firm) ? clamp((n[c] - this.prior[c]) * 33, -22, 22) : 0;
         }
         this.rush[c] += this.shove[c];
-        const w0 = SOFT.has(c) ? 9 : ARMS.has(c) ? o.arms : o.stiff;
+        const w0 = SOFT.has(c) ? o.flap : ARMS.has(c) ? o.arms : o.stiff;
         const z = SOFT.has(c) ? 0.42 : ARMS.has(c) ? 0.66 : HIPS.has(c) ? 0.84 : 0.74;
         [this.gap[c], this.rush[c]] = settle(this.gap[c], this.rush[c], w0 * soft, z);
         n[c] = goal[c] + this.gap[c];
@@ -444,7 +504,9 @@ export class Motion {
   }
 
   private hitch(hands: Hands, jumped: boolean): void {
-    const { meet } = this;
+    const { meet, jab } = this;
+    if (hands.jab) jab.muzzle = hands.jab.muzzle;
+    jab.k = jumped ? 0 : jab.k + clamp((hands.jab?.k ?? 0) - jab.k, -0.4, 0.5);
     if (hands.meet) Object.assign(meet, { R: undefined, L: undefined }, hands.meet, { k: meet.k });
     meet.k = jumped ? 0 : meet.k + clamp((hands.meet?.k ?? 0) - meet.k, -0.3, 0.7);
   }
@@ -508,13 +570,13 @@ export class Motion {
     body.settle();
     body.torso(p, dress.thud);
     const touch = this.close(p);
+    this.poke(p);
     const kick: Kick | null = touch && (touch.tool === "legR" || touch.tool === "legL") ? { side: touch.tool === "legR" ? "R" : "L", goal: touch.goal, k: touch.k } : null;
     this.gaze(p, sight, look);
     body.legs(p, this.now, floor, this.feet.s.sole, this.free, kick);
     body.arms(p);
     if (touch && (touch.tool === "fistR" || touch.tool === "fistL")) body.meet(touch.tool === "fistR" ? "R" : "L", touch.goal, touch.k);
-    body.level("R", aim.R, aim.y, aim.p + jolt * 0.6);
-    body.level("L", aim.L, aim.y, aim.p + jolt * 0.6);
+    for (const m of BOTH) body.level(m, aim[m], this.jab.side === m ? aim.y + wrap(this.jab.yaw - aim.y) * this.jab.k : aim.y, aim.p + jolt * 0.6);
     dress.wear(p, f, jolt, aim);
     const chest = new Vector3().setFromMatrixPosition(chain(b["chest"]!, new Matrix4()));
     for (const s of BOTH) {
@@ -594,6 +656,37 @@ export class Motion {
     p.pz += lack.z;
     body.torso(p, this.dress.thud);
     return { tool, goal, k };
+  }
+
+  private poke(p: Pose): void {
+    const { jab, body } = this;
+    const gun = this.barrels[jab.muzzle];
+    jab.side = null;
+    if (jab.k < 0.01 || !this.foe || !gun) return;
+    const { side } = gun;
+    const { k } = jab;
+    const goal = this.local(this.foe);
+    const from = side ? body.spot(`shoulder${side}`) : body.spot(gun.bone, gun.at.clone());
+    const way = goal.sub(from).multiply(FLAT);
+    const far = way.length() - this.deep - MUZZLE;
+    way.normalize();
+    const step = (by: number): void => {
+      p.px += way.x * by * k;
+      p.pz += way.z * by * k;
+      body.torso(p, this.dress.thud);
+    };
+    if (!side) return step(clamp(far, -2, STRIDE));
+    const upper = body.rest[`elbow${side}`]!.length();
+    const room = far - gun.far;
+    const by = clamp(room > upper * STRETCHED ? room - upper * STRETCHED : Math.min(0, room - upper * TUCKED), -3, STRIDE);
+    step(by);
+    const [x, e] = side === "R" ? (["rx", "re"] as const) : (["lx", "le"] as const);
+    const sum = p[x] + p[e];
+    const at = -Math.asin(clamp((room - by) / upper, TUCKED, STRETCHED)) - (p.pitch + p.waistX + p.chestX) * 0.9;
+    p[x] = mix(p[x], at, k);
+    p[e] = mix(p[e], sum - at, k);
+    jab.side = side;
+    jab.yaw = Math.atan2(way.x, way.z);
   }
 
   private toward(at: Vector3, d: Vector3): Vector3 {

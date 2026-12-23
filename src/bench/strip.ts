@@ -72,7 +72,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
       g.rotation.y = m.base(1).yaw - Math.PI + view;
       const col = n % cols;
       const row = Math.floor(n / cols);
-      const lift = Math.min(6, f.y);
+      const lift = Math.min(Math.max(6, drop - 22), f.y);
       g.position.set((col - (cols - 1) / 2) * gap, (rows - 1 - row) * drop + lift, 0);
       scene.add(g);
       {

@@ -8,6 +8,7 @@ export interface Gaze {
   fire: number;
   zoom: number;
   sink: number;
+  tall?: number;
 }
 
 function sums(n: number, body: Field, shade: number): Field[] {
@@ -46,7 +47,7 @@ export function picture(n: number, dust: Field, heat: Field, res: number, g: Gaz
   const order = [0, 1, 5, 3, 4, 2] as const;
   for (let py = 0; py < res; py++) for (let px = 0; px < res; px++) {
     const x = ((px + 0.5) / res - 0.5) * (n / g.zoom) + n / 2 - 0.5;
-    const y = (0.5 - (py + 0.5) / res) * (n / g.zoom) + n / 2 - 0.5 - g.sink * n;
+    const y = g.tall ? (1 - (py + 0.5) / res) * (n / (g.zoom * g.tall)) + 0.5 : (0.5 - (py + 0.5) / res) * (n / g.zoom) + n / 2 - 0.5 - g.sink * n;
     if (x < 0 || y < 0 || x > n - 1.01 || y > n - 1.01) continue;
     const [i, j] = [x | 0, y | 0];
     const [a, b] = [x - i, y - j];
