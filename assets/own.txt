@@ -19,7 +19,7 @@ halyard.fine-D1ogM0jn.bin
 harpoon-D7NcnizL.bin
 harpoon.fine-C08-Yo5L.bin
 index-4qje0tt5.css
-index-DDoypZMH.js
+index-NaYFhsv7.js
 kedge-DsOjmRY2.bin
 kedge.fine-DSfzzO4-.bin
 lose-D4jxZ_R6.mp3
@@ -27,7 +27,7 @@ menu-Buo0UfUb.mp3
 munition-B8sUZ8Nm.bin
 music-r2StNzhi.json
 puff-BDj96ccw.webp
-quarry.worker-Lp2sp6gp.js
+quarry.worker-Cechwx1J.js
 saltpan-BDWLIUzf.mp3
 sextant-CjYJt4XL.bin
 sextant.fine-D4F6f0j3.bin
