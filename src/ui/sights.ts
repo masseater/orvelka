@@ -3,12 +3,14 @@ import { lockState } from "../sim/shots.ts";
 import { segmentHit } from "../sim/stage.ts";
 import { SYSTEM } from "../tuning.ts";
 import type { BattleView } from "../view/battle.ts";
+import { Ahead } from "./ahead.ts";
 import type { Brush } from "./brush.ts";
+import { eaves, lane } from "./forces.ts";
 import { vigour } from "./hull.ts";
-import { LOCK, MARKS, type Mark } from "./marks.ts";
+import { LOCK } from "./marks.ts";
 import { ALERT, BODY, GOLD, INK, NEAR, SALT, alpha } from "./palette.ts";
-import { trace } from "./signs.ts";
-import type { Threat } from "./threats.ts";
+import { badge } from "./signs.ts";
+import { type Threat, hueOf, worst } from "./threats.ts";
 
 interface Spot {
   x: number;
@@ -17,6 +19,8 @@ interface Spot {
 }
 
 const RIM: readonly (readonly [number, number, number])[] = [[0, 0, -0.35], [45, 0.29, -0.29], [90, 0.43, 0], [120, 0.36, 0.13], [150, 0.262, 0.3], [165, 0.2, 0.415], [180, 0, 0.415]];
+const EAVE = 160;
+const SPLIT = Math.cos(0.4);
 const CHAIN = 110;
 const LINGER = 56;
 
@@ -36,10 +40,13 @@ export class Sights {
   private combo = { hits: 0, dmg: 0, age: 999 };
   private ring = { x: 0, y: 0, left: false };
   private readonly notch = new Map<number, [number, number]>();
+  private readonly ahead: Ahead;
   covered = false;
   crossed = false;
 
-  constructor(private readonly b: Brush) {}
+  constructor(private readonly b: Brush) {
+    this.ahead = new Ahead(b);
+  }
 
   tick(w: World, me: Fighter): void {
     this.frames++;
@@ -79,7 +86,7 @@ export class Sights {
       if (foe && f.slot === me.target && mid.front) this.lock(w, me, f, mid, spot, side(me.team), vw, vh);
       else {
         const inside = mid.front && mid.x > 24 && mid.x < vw - 24 && mid.y > 24 && mid.y < vh - 24;
-        if (inside) this.crown(f, spot(f, 21.5), side(f.team), names[f.slot] ?? "", said[f.slot] ?? "");
+        if (inside) this.crown(f, spot(f, 21.5), side(f.team), names[f.slot] ?? "", said[f.slot] ?? "", (x, half) => eaves(x, half, vw, w.fighters.filter((q) => q.team !== me.team).length));
         else if (!foe || !hot.some((a) => Math.cos(a - bearing(f)) > 0.94)) this.beyond(f, me, bearing(f), side(f.team), vw, vh);
       }
     }
@@ -96,7 +103,8 @@ export class Sights {
     const wall = segmentHit(w.stage, me.x, me.y + 11, me.z, f.x, f.y + SYSTEM.body.center, f.z) >= 0;
     const color = down ? GOLD : red ? ALERT : NEAR;
     this.shackle(m.x, m.y, r, red, color, wall);
-    this.notch.set(f.slot, [m.x - r * 0.8, m.y - r * 0.8]);
+    const out = (r + 40) * Math.SQRT1_2;
+    this.notch.set(f.slot, [m.x - out, m.y - out]);
     const mate = w.fighters.find((q) => q.team === me.team && q !== me && alive(q) && q.target === f.slot);
     if (mate) for (const s of [-1, 1]) {
       const x = m.x + s * (r + 12);
@@ -115,7 +123,7 @@ export class Sights {
     const free = down || f.inv > 0;
     const decoy = w.shots.some((s) => s.spec.lure && !s.dead && s.owner === f.slot);
     const tag = free ? "ムテキ" : decoy ? "オトリ" : wall ? "シャヘイ" : f.slow > 0 ? "ドンソク" : "";
-    if (tag) this.label(tag, m.x, m.y - r - 20, free ? GOLD : SALT);
+    if (tag) this.label(tag, m.x, m.y - r - 42 > EAVE ? m.y - r - 20 : m.y + r * 1.2 + 34, free ? GOLD : SALT);
   }
 
   private label(s: string, x: number, y: number, color: string, family = "Orvelka"): void {
@@ -150,10 +158,10 @@ export class Sights {
     g.restore();
   }
 
-  private crown(f: Fighter, p: Spot, color: string, name: string, word: string): void {
+  private crown(f: Fighter, p: Spot, color: string, name: string, word: string, roof: (x: number, half: number) => number): void {
     const { b } = this;
     const { g } = b;
-    const y = Math.max(40, p.y);
+    const y = Math.max(roof(p.x, 40) + (word ? 102 : 50) + (name ? 28 : 0), p.y);
     if (word) {
       const top = y - (name ? 122 : 94);
       const wide = b.wide(word, 28) + 28;
@@ -175,7 +183,8 @@ export class Sights {
     g.fillStyle = vigour(k);
     g.fillRect(p.x - w / 2, y - 39, w * k, 7);
     if (name) this.label(name, p.x, y - 52, SALT, BODY);
-    this.notch.set(f.slot, [p.x, y - (name ? 112 : 82)]);
+    const high = y - (name ? 112 : 82);
+    this.notch.set(f.slot, high - 36 > roof(p.x, 36) ? [p.x, high] : [p.x + w / 2 + 42, y - 30]);
   }
 
   private beyond(f: Fighter, me: Fighter, bearing: number, color: string, vw: number, vh: number): void {
@@ -197,32 +206,31 @@ export class Sights {
   }
 
   private alarms(view: BattleView, index: number, me: Fighter, threats: readonly Threat[], heading: number, vw: number, vh: number): void {
-    const merged = new Map<string, Threat>();
+    const fore: Threat[] = [];
+    const rest: Threat[] = [];
     for (const t of threats) {
-      const key = `${t.kind}${Math.round(Math.atan2(t.x - me.x, t.z - me.z) * 3)}`;
-      const o = merged.get(key);
-      if (!o || o.near < t.near) merged.set(key, t);
-    }
-    for (const t of merged.values()) {
       const p = view.project(index, t.x, t.y + (t.kind === "melee" || t.kind === "lock" ? 9 : 0), t.z);
-      const inside = p.front && Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.94;
-      if (inside) {
-        const at = this.notch.get(t.by ?? -1);
-        if (at && this.frames % 8 < 5) this.badge("melee", at[0], Math.max(44, at[1]), 1.3, ALERT);
-        continue;
-      }
-      const [x, y] = around(Math.atan2(t.x - me.x, t.z - me.z) - heading, vw, vh);
+      (p.front && Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.94 ? fore : rest).push(t);
+    }
+    const taken: number[] = [];
+    for (const t of worst(rest)) {
+      const way = Math.atan2(t.x - me.x, t.z - me.z) - heading;
+      if (taken.some((a) => Math.cos(a - way) > SPLIT)) continue;
+      taken.push(way);
+      const [x, y] = around(way, vw, vh);
       this.arrow(t, x, y, Math.atan2(y - vh / 2, x - vw / 2));
     }
+    for (const [slot, at] of this.notch) {
+      const t = worst(fore.filter((q) => q.by === slot))[0];
+      if (t) this.intent(t, at[0], at[1], slot === me.target);
+    }
+    this.ahead.draw(fore, this.frames, vw / 2, lane(vw) / 2);
   }
 
-  private badge(kind: Mark, x: number, y: number, k: number, color: string): void {
-    const { g } = this.b;
-    g.beginPath();
-    g.arc(x, y, 25 * k, 0, 7);
-    g.fillStyle = alpha(INK, 0.9);
-    g.fill();
-    trace(g, MARKS[kind], x, y, k, color);
+  private intent(t: Threat, x: number, y: number, marked: boolean): void {
+    const { b } = this;
+    if (t.kind === "lock" || (marked && t.kind === "shot")) return;
+    badge(b, t.kind, x, y, 1.14 + 0.12 * Math.sin(this.frames * 0.6), hueOf(t));
   }
 
   private arrow(t: Threat, x: number, y: number, angle: number): void {
@@ -233,8 +241,7 @@ export class Sights {
     g.rotate(angle);
     if (t.kind === "lock") {
       g.translate(18, 0);
-      const lit = this.frames % 40 < 26;
-      for (const [w, c] of [[13, alpha(INK, 0.8)], [6, lit ? GOLD : SALT]] as const) {
+      for (const [w, c] of [[14, alpha(INK, 0.85)], [7, GOLD]] as const) {
         g.lineWidth = w;
         g.strokeStyle = c;
         g.stroke(new Path2D(LOCK));
@@ -244,7 +251,7 @@ export class Sights {
     }
     const pulse = 0.5 + 0.5 * Math.sin(this.frames * (0.25 + t.near * 0.6));
     const k = 1.05 + t.near * 0.4 + pulse * 0.1;
-    const color = t.kind === "melee" || t.near > 0.62 ? ALERT : GOLD;
+    const color = hueOf(t);
     g.scale(k, k);
     b.shape([[74, 0], [24, -50], [38, 0], [24, 50]]);
     g.lineWidth = 8;
@@ -255,7 +262,7 @@ export class Sights {
     g.fillStyle = color;
     g.fill();
     g.restore();
-    this.badge(t.kind, x, y, 1.12, color);
+    badge(b, t.kind, x, y, 1.12, color);
   }
 
   chain(vw: number, vh: number): void {

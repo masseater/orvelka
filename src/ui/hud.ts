@@ -22,11 +22,6 @@ interface Notice {
   life: number;
 }
 
-export interface HudOptions {
-  threats: boolean;
-  names: boolean;
-}
-
 export class Hud implements Billing {
   private readonly b: Brush;
   private readonly rack: Rack;

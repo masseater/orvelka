@@ -1,6 +1,7 @@
 import { type Bone, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
 import { share } from "../mech/craft.ts";
+import { floatAt } from "../sim/shots.ts";
 import { surfaceAt } from "../sim/stage.ts";
 import { type Fighter, ST, type World, aimedAt, alive } from "../sim/state.ts";
 import type { Base, Body } from "./body.ts";
@@ -186,8 +187,7 @@ export class Floats implements Reacher {
     const foe = w.fighters.find((o) => o.slot === aimedAt(f) && alive(o));
     const yaw = foe ? Math.atan2(foe.x - f.x, foe.z - f.z) : f.yaw;
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-    const right = -SIDE[x.side] * this.wide;
-    const mouth = new Vector3(f.x - c * right + s * STATION.fore, f.y + STATION.high, f.z + s * right + c * STATION.fore);
+    const mouth = new Vector3(...floatAt(w, f, [-SIDE[x.side] * this.wide, STATION.high, STATION.fore], { live: !!foe, x: foe?.x ?? 0, z: foe?.z ?? 0 }));
     if (!firing) mouth.y = Math.max(mouth.y + 0.5 * Math.sin(this.t * 1.9 + SIDE[x.side]), surfaceAt(w.stage, mouth.x, mouth.z) + 4);
     const way = foe ? new Vector3(foe.x, foe.y + 9.5, foe.z).sub(mouth).normalize() : new Vector3(s, 0, c);
     const beam = w.shots.find((q) => !q.dead && q.owner === f.slot && q.spec.kind === "laser" && Math.hypot(q.x - mouth.x, q.z - mouth.z) < NEAR);

@@ -228,7 +228,8 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .panel.page table td:first-child { color: var(--gold); }
 .panel.page table th { white-space: nowrap; }
 .panel.page ul + table, .panel.page table + ul, .panel.page table + table { margin-top: calc(var(--u) * 1.4); }
-.mark { display: block; width: 1.7em; height: 1.7em; fill: var(--gold); stroke: var(--gold); }
+.mark { display: block; width: 1.7em; height: 1.7em; fill: var(--foe); stroke: var(--foe); }
+.mark.aim { stroke: var(--gold); }
 .signs td { vertical-align: middle !important; }
 
 .board { display: block; width: 100%; max-height: calc(var(--u) * 30); margin-top: calc(var(--u) * 0.6); }

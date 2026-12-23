@@ -1,5 +1,7 @@
 import type { ActionDef, Look } from "../tuning.ts";
-import { MARKS, type Stroke } from "./marks.ts";
+import type { Brush } from "./brush.ts";
+import { MARKS, type Mark, type Stroke } from "./marks.ts";
+import { INK, alpha } from "./palette.ts";
 
 export type Sign = Look | "assist" | "swap" | "shield" | "counter" | "aid" | "tow" | "slash" | "ram" | "leap" | "dodge";
 
@@ -76,4 +78,12 @@ export function trace(g: CanvasRenderingContext2D, list: readonly Stroke[], x: n
     if (w) g.stroke(path);
   }
   g.restore();
+}
+
+export function badge({ g }: Brush, kind: Mark, x: number, y: number, k: number, color: string): void {
+  g.beginPath();
+  g.arc(x, y, 25 * k, 0, 7);
+  g.fillStyle = alpha(INK, 0.9);
+  g.fill();
+  trace(g, MARKS[kind], x, y, k, color);
 }

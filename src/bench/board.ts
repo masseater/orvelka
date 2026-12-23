@@ -11,6 +11,7 @@ export interface Case {
   scene?: number;
   crew?: (number | null)[];
   put?: Record<string, unknown>;
+  at?: Record<number, [number, number, number]>;
   events?: Partial<SimEvent>[];
   ticks?: number;
   names?: Record<number, string>;
@@ -82,12 +83,13 @@ export async function board(q: URLSearchParams): Promise<void> {
     const hud = new Hud(layer, 0, 0);
     if (c.names) hud.names = c.names;
     if (c.hint) hud.hint = c.hint;
-    const view = viewOf(k);
+    const view = viewOf({ ...k, at: k.at.map((q) => (c.at?.[q[0]] ? [q[0], ...c.at[q[0]]!] : q)) });
     const ticks = c.ticks ?? 40;
     for (let t = 0; t < ticks; t++) {
       w.events = t === 0 ? (c.events ?? []).map((e) => ({ t: "hit", a: 0, b: -1, x: 0, y: 0, z: 0, v: 0, s: "", ...e })) : [];
       if (t === 0 && c.notice) hud.notice(c.notice[0], c.notice[1], c.notice[2], 200);
       hud.tick(w);
+      hud.draw(w, view);
     }
     for (let i = 0; i < 12; i++) {
       const t = performance.now();

@@ -14,7 +14,17 @@ const HOLD = 100;
 const HAIL = 150;
 const longOf = (vw: number): number => Math.min(470, vw * 0.29);
 const edgeOf = (vw: number): number => CORE + longOf(vw) + 106;
+const PITCH = HIGH + 8;
+const DECK = TOP + BAR + 26;
+const AHEAD = 156;
 export const lane = (vw: number): number => (edgeOf(vw) - CARD - 36) * 2;
+
+export function eaves(x: number, half: number, vw: number, foes: number): number {
+  const off = Math.abs(x - vw / 2);
+  const edge = edgeOf(vw);
+  if (off + half > edge - CARD - 24 && off - half < edge) return DECK + (x < vw / 2 ? HIGH + 34 : foes * PITCH);
+  return off < edge - CARD ? AHEAD : off - half < edge ? TOP + BAR + 6 : 0;
+}
 
 interface Beat {
   hp: number;
@@ -71,7 +81,7 @@ export class Forces {
       this.wing(w.gauge[t], this.ghost[t], next && alive(next) ? spec(next).cost : 0, side(t), vw / 2, long, dir);
       w.fighters.filter((f) => f.team === t && f !== me).forEach((f, n) => {
         const edge = vw / 2 + dir * edgeOf(vw);
-        this.card(w, f, me, side(t), names[f.slot] ?? "", dir > 0 ? edge - CARD : edge, TOP + BAR + 26 + n * (HIGH + 8), dir);
+        this.card(w, f, me, side(t), names[f.slot] ?? "", dir > 0 ? edge - CARD : edge, DECK + n * PITCH, dir);
       });
     });
     this.clock(w, vw / 2);
