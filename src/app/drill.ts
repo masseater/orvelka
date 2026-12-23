@@ -2,8 +2,8 @@ import { Cpu } from "../ai/cpu.ts";
 import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
 import { canHaul, savable } from "../sim/line.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type World, bySlot, isReacting } from "../sim/state.ts";
-import { SYSTEM } from "../tuning.ts";
+import { ST, type Fighter, type World, bySlot, isReacting, spec as machineOf } from "../sim/state.ts";
+import { SYSTEM, actionsOf } from "../tuning.ts";
 import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
 import type { Action } from "./devices.ts";
 
@@ -76,6 +76,7 @@ const helper: Hand = (d, w, f) => {
 const cpu = (level: number): Hand => (d, w, f) => (d.minds[f.slot] ??= new Cpu(f.slot, level, 11 + f.slot)).think(w);
 
 const F = 60;
+const QUICK = 45;
 const FAR: [number, number] = [-10, 142];
 const HERE: [number, number] = [-10, 58];
 
@@ -93,6 +94,23 @@ export const DRILLS: readonly DrillSpec[] = [
       const left = d.was.boost / SYSTEM.boostMax;
       if (d.was.st === ST.ground || left > 0.97) return null;
       return left >= 0.5 ? good(`硬直 ${me.sd}F`) : bad(`硬直 ${me.sd}F。残りは${Math.round(left * 100)}%だった`);
+    },
+  },
+  {
+    id: "glide", name: "慣性ジャンプ", why: "ダッシュの勢いのまま跳ぶ。少ないブーストで遠くまで動ける", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+    goal: (k) => `ダッシュ中にレバーを離して ${k("jump")}、すぐ行きたい向きへ入れる`,
+    judge: (d, w, me) => {
+      const hop = mine(w, "jump");
+      if (hop) {
+        Object.assign(d.memo, { x: me.x, z: me.z, up: hop.v === 1 ? 1 : 0 });
+        return hop.v === 2 ? bad("低くなった。レバーを離してから跳ぶ") : null;
+      }
+      if (!d.memo.up) return null;
+      const far = Math.sqrt((me.x - d.memo.x!) ** 2 + (me.z - d.memo.z!) ** 2);
+      if (far > 40) d.memo.up = 0;
+      else if (me.st === ST.rise || me.st === ST.fall) return null;
+      d.memo.up = 0;
+      return far > 40 ? good("勢いが乗った") : bad(`${Math.round(far)}m で止まった。跳んだらすぐレバーを入れる`);
     },
   },
   {
@@ -150,6 +168,23 @@ export const DRILLS: readonly DrillSpec[] = [
       if (w.events.some((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith("halyard.sub"))) d.memo.sub = w.frame;
       const main = w.events.some((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith("halyard.main"));
       return main && w.frame - (d.memo.sub ?? -99) < 30 ? (me.grounded ? bad("地面では落ちない。跳んでから撃つ") : good("落下")) : null;
+    },
+  },
+  {
+    id: "call", name: "支援機を呼んで落ちる", why: "呼び出しでも足は止まる。主射でつなぐと、支援機に撃たせながら自分は落ちられる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+    goal: (k) => `空中でレバーを横に入れて ${k("spShot")}、すぐに ${k("shot")}`,
+    judge: (d, w, me) => {
+      if (mine(w, "call")) d.memo.call = w.frame;
+      const main = w.events.some((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith("halyard.main"));
+      return main && w.frame - (d.memo.call ?? -99) < 34 ? (me.grounded ? bad("地面では落ちない。跳んでから呼ぶ") : good("落下")) : null;
+    },
+  },
+  {
+    id: "charge", name: "溜め撃ちで隙を消す", why: "チャージショットは、射撃と格闘の戻りを打ち切って出る。外した後の隙を埋められる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+    goal: (k) => `${k("shot")} を押し続けて溜め、${k("sub")} が出たらすぐ ${k("shot")} を離す`,
+    judge: (_d, w) => {
+      const out = w.events.find((e) => e.t === "charge" && e.a === 0 && e.s === "halyard.cs");
+      return !out ? null : w.events.some((e) => e.t === "cancel" && e.a === 0 && e.v === 1) ? good("打ち切った") : bad("何も打ち切っていない。技を出した直後に離す");
     },
   },
   {
@@ -269,6 +304,9 @@ export class Drill {
     w.gauge[0] = SYSTEM.teamGauge;
     w.gauge[1] = SYSTEM.teamGauge;
     w.timeLeft = 210 * F;
+    if (this.spec.id !== "spar") actionsOf(machineOf(me)).forEach((a, k) => {
+      if (a?.ammo && me.ammo[k] === 0) me.reload[k] = Math.max(me.reload[k]!, a.ammo.reload - QUICK);
+    });
     if (this.spec.id === "haul" || this.spec.id === "trip" || this.spec.id === "hauled") for (const l of w.lines) if (l.cool > 90) l.cool = 90;
     if (this.done) {
       this.done++;

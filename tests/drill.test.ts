@@ -25,6 +25,7 @@ const chaser = (): Player => {
 const PLAYERS: Record<string, Player> = {
   dash: cycle("8C*3 8*3 8C*20", 60),
   land: cycle("6C*3 6*3 6C*16", 90),
+  glide: cycle("6C*3 6*3 6C*8 5 C*2 6C*12 6*30", 120),
   punish: (w, me) => {
     const v = bySlot(w, 2)!;
     return me.st === ST.ground && v.st === ST.fall && v.y < 12 ? pad(0, 0, BTN.shot) : NEUTRAL;
@@ -40,6 +41,8 @@ const PLAYERS: Record<string, Player> = {
   })(),
   triple: cycle("A*2 5*8 8C*3 8*3 8C*5 5*2 A*2 5*8 8C*3 8*3 8C*5 5*2 A*2", 330),
   drop: cycle("C*3 C*22 5*2 S*2 5*9 A*2", 110),
+  call: cycle("C*3 C*22 5*2 6X*2 5*12 A*2", 110),
+  charge: cycle("A*95 AS*3 A*14 5*2", 60),
   rainbow: chaser(),
   haul: (w, me) => (savable(bySlot(w, 1)!) && canHaul(w, me) && w.frame % 2 ? pad(0, 0, BTN.line) : NEUTRAL),
   hauled: (() => {
@@ -91,6 +94,28 @@ describe("ケイコ", () => {
       const r = run(spec.id, PLAYERS[spec.id]!, 60 * 60);
       expect(r.d.count, r.said.slice(0, 12).join(" ")).toBe(spec.need);
     });
+  test("慣性ジャンプは、レバーを入れたまま跳ぶと数えない", () => {
+    const r = run("glide", cycle("6C*3 6*3 6C*8 6 6C*14 6*30", 120), 900);
+    expect(r.d.count).toBe(0);
+    expect(r.said.some((s) => s.endsWith("bad"))).toBe(true);
+  });
+  test("溜め撃ちは、立ったまま離しても数えない", () => {
+    expect(run("charge", cycle("A*110 5*2", 60), 900).d.count).toBe(0);
+  });
+  test("地面で呼んで撃っても、落ちたことにならない", () => {
+    expect(run("call", cycle("6X*2 5*12 A*2", 110), 900).d.count).toBe(0);
+  });
+  test("弾を撃ち尽くしても、技が終われば1秒とかからず戻る", () => {
+    let empty = 0;
+    let longest = 0;
+    run("drop", (_w, me, t) => {
+      empty = me.act === null && me.ammo.some((n, k) => n === 0 && (me.reload[k] ?? 0) > 0) ? empty + 1 : 0;
+      longest = Math.max(longest, empty);
+      return t % 52 < 2 ? pad(0, 0, BTN.sub) : NEUTRAL;
+    }, 1200);
+    expect(longest).toBeGreaterThan(20);
+    expect(longest).toBeLessThan(60);
+  });
   test("何もしなければ終わらない", () => {
     for (const spec of DRILLS.filter((x) => x.id !== "spar")) expect(run(spec.id, () => NEUTRAL, 900).d.count, spec.id).toBe(0);
   });
