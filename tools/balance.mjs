@@ -1,7 +1,7 @@
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { cpus } from "node:os";
 import { readFileSync, writeFileSync } from "node:fs";
-import { CARDS, MACHINES, SYSTEM, derived, machineIndex } from "../src/tuning.ts";
+import { BURSTS, CARDS, MACHINES, SYSTEM, derived, machineIndex } from "../src/tuning.ts";
 
 const flags = new Map();
 for (let i = 2; i < process.argv.length; i++) {
@@ -27,7 +27,7 @@ function schedule() {
   for (let round = 0; round < Math.ceil(share); round++) for (const x of pairs) for (const y of pairs) {
     seed += 7919;
     if ((seed * 48271) % 2147483647 > Math.min(1, share) * 2147483647) continue;
-    const slots = [...x, ...y].map((machine, i) => ({ machine, burst: (seed + i) % 4 }));
+    const slots = [...x, ...y].map((machine, i) => ({ machine, burst: Math.imul(seed + i, 2654435761) >>> 30 }));
     jobs.push({ x, y, setup: { stage: jobs.length % 3, seed, slots } });
   }
   return jobs;
@@ -86,7 +86,7 @@ async function run(jobs) {
 if (!isMainThread) {
   edits.forEach(edit);
   const { playMatch } = await import("../src/ai/league.ts");
-  parentPort.postMessage(workerData.map((j) => ({ x: j.x, y: j.y, t: playMatch(j.setup, level) })));
+  parentPort.postMessage(workerData.map((j) => ({ x: j.x, y: j.y, bursts: j.setup.slots.map((s) => s.burst), t: playMatch(j.setup, level) })));
 } else {
   const rows = await run(schedule());
   const M = rows.length;
@@ -123,6 +123,11 @@ if (!isMainThread) {
   const power = (p) => p.reduce((s, i) => s + weights[i], 0) + weights[MACHINES.length + sortOf(p)];
 
   const mechs = MACHINES.map((m) => ({ name: m.name, played: 0, won: 0, dealt: 0, seen: 0 }));
+  const bursts = BURSTS.map((b) => ({ name: b.name, played: 0, won: 0 }));
+  for (const r of fair) r.bursts.forEach((b, i) => {
+    bursts[b].played++;
+    if (r.t.winner === i >> 1) bursts[b].won++;
+  });
   const teams = {};
   const duel = MACHINES.map(() => MACHINES.map(() => ({ n: 0, won: 0, due: 0 })));
   for (const r of rows) {
@@ -159,6 +164,7 @@ if (!isMainThread) {
     landings: each(deeds.land ?? 0), caught: each(rows.reduce((n, r) => n + r.t.caught, 0), 2), starts: each(starts),
     opens: Object.fromEntries(Object.entries(opens).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, pct(v, starts)])),
     deeds: Object.fromEntries(Object.entries(deeds).sort((a, b) => b[1] - a[1]).map(([k, v]) => [k, each(v, 2)])),
+    bursts: Object.fromEntries(bursts.map((b) => [b.name, pct(b.won, b.played)])),
     spread: { teams: rate.length, best: rate[0], worst: rate.at(-1), inside: rate.filter((q) => q.win >= 40 && q.win <= 60).length },
     sorts: Object.fromEntries(sorts.map((k, i) => {
       const list = Object.values(teams).filter((e) => e.sort === k);

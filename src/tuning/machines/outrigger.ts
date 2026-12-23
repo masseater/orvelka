@@ -6,9 +6,9 @@ import { type MachineSpec, type ShotSpec, type Spawn, shot, sides, spread, stage
 const GUN: [number, number, number] = [6.4, 10, 6];
 const AWAY: [number, number, number] = [30, 11, 4];
 const ray = (o: Partial<ShotSpec> = {}): ShotSpec =>
-  shot({ look: "laser", kind: "laser", dmg: 16, corr: 0.045, down: 0.3, speed: 17, home: 0.42 * DEG, radius: 1.5, life: 42, every: 3, pierce: true, ...o });
-const round = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "bolt", dmg: 57, corr: 0.24, down: 1.35, speed: 6, home: 0.44 * DEG, radius: 1.1, life: 100, ...o });
-const torpedo = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "torpedo", dmg: 32, corr: 0.13, down: 0.8, speed: 3.2, home: 1.5 * DEG, radius: 1, life: 150, blast: 4, ...o });
+  shot({ look: "laser", kind: "laser", dmg: 15, corr: 0.045, down: 0.3, speed: 17, home: 0.42 * DEG, radius: 1.5, life: 42, every: 3, pierce: true, ...o });
+const round = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "bolt", dmg: 52, corr: 0.24, down: 1.35, speed: 6, home: 0.44 * DEG, radius: 1.1, life: 100, ...o });
+const torpedo = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "torpedo", dmg: 28, corr: 0.13, down: 0.8, speed: 3.2, home: 1.5 * DEG, radius: 1, life: 150, blast: 4, ...o });
 const salvo = (from: [number, number, number], at: number): Spawn[] =>
   spread(3, (i) => sides((s): Spawn => ({ at: at + i * 3, from: [s * from[0], from[1] + i * 1.4, from[2]], yaw: -s * (26 + i * 10) * DEG, pitch: (12 + i * 8) * DEG, shot: torpedo() }))).flat();
 
@@ -20,7 +20,7 @@ export const outrigger: MachineSpec = {
     strong: ["主射を押し続けて、12発まで切れ目なく撃てる", "浮きを左右へ離せば、体から離れた2か所から撃てる", "左右から閉じる照射で、横へ逃げる相手を捕まえる"],
     weak: ["足が遅く、着地を狙われやすい", "浮きを離しているあいだは、近づかれると撃ち返しにくい", "格闘の威力が低い"],
     range: [84, 148],
-    beats: ["limpet"], fears: ["cutwater"],
+    beats: ["skipjack", "kedge"], fears: ["limpet", "bollard"],
     partner: "近づく敵を引き受け、撃ち続ける時間を作ること",
     unique: "両腕の浮きを30m離れた所まで送り出し、そこから撃つ",
     assist: "呼ばない。離した浮きが横から撃つ",
@@ -36,7 +36,7 @@ export const outrigger: MachineSpec = {
         id: "outrigger.fly.main", label: "舷側砲", help: "変形中。左右の浮きから交互に、前寄りの向きへ撃ち続ける", weapon: "shot", feed: "outrigger.main",
         use: { for: "poke", at: [30, 170], weight: 5 },
         start: 9, total: 26, move: "free", face: "keep", loop: { from: 9, to: 24, swap: true },
-        spawns: [{ at: 9, from: [9, 6, 6], nose: 38 * DEG, shot: round({ dmg: 52 }) }],
+        spawns: [{ at: 9, from: [9, 6, 6], nose: 38 * DEG, shot: round({ dmg: 47 }) }],
       },
       sub: {
         id: "outrigger.fly.sub", label: "艇首魚雷", help: "変形中。舳先の左右から短い魚雷を放つ", weapon: "shot", feed: "outrigger.sub",
@@ -48,7 +48,7 @@ export const outrigger: MachineSpec = {
         id: "outrigger.fly.spshot", label: "投下機雷", help: "変形中。真下へ機雷を落としていく。長く残り、着地をふさぐ", weapon: "shot", ammo: { max: 2, reload: 480, mode: "all" },
         use: { for: "setup", at: [0, 90], weight: 2 },
         start: 8, total: 34, move: "free", face: "keep",
-        spawns: spread(3, (i): Spawn => ({ at: 8 + i * 9, from: [0, 3, -4], pitch: -70 * DEG, shot: shot({ look: "mine", kind: "mine", dmg: 62, corr: 0.25, down: 1.8, hit: "knock", speed: 1.4, home: 0, radius: 9, blast: 12, life: 260 }) })),
+        spawns: spread(3, (i): Spawn => ({ at: 8 + i * 9, from: [0, 3, -4], pitch: -70 * DEG, shot: shot({ look: "mine", kind: "mine", dmg: 58, corr: 0.25, down: 1.8, hit: "knock", speed: 1.4, home: 0, radius: 9, blast: 12, life: 260 }) })),
       },
       melee: through("outrigger.fly.melee", "腕木流し", 3.2, { dmg: 68, corr: 0.2, start: 13, reach: 17, arc: 110 * DEG, launch: [1, 1] }, { rush: 18, speed: 3.1 }),
     },
@@ -75,7 +75,7 @@ export const outrigger: MachineSpec = {
       id: "outrigger.main.away", label: "張り出し砲", help: "浮きを離しているとき。左右30mの所から交互に撃つ", weapon: "shot", feed: "outrigger.main",
       use: { for: "poke", at: [20, 180], weight: 5 },
       start: 13, total: 32, move: "free", face: "arc", arc: 120 * DEG, loop: { from: 13, to: 29, swap: true },
-      spawns: [{ at: 13, from: AWAY, shot: round({ dmg: 54, home: 0.5 * DEG }) }],
+      spawns: [{ at: 13, from: AWAY, shot: round({ dmg: 47, home: 0.5 * DEG }) }],
     }],
     sub: [{
       id: "outrigger.sub", label: "短魚雷", help: "左右から3本ずつ。遅いが、大きく曲がって追い続ける", weapon: "shot", ammo: { max: 2, reload: 400, mode: "each" },
@@ -106,7 +106,7 @@ export const outrigger: MachineSpec = {
           id: "outrigger.spmelee.back", label: "腕木払い", help: "腕木を振り回し、まわりの敵を弾き飛ばす", weapon: "special", cost: 700,
           use: { for: "ward", at: [0, 20], weight: 2 },
           start: 14, total: 46, move: "stop", slip: 0.94, face: "snap", camera: cam.wide(4, 34, { dolly: 1.06 }),
-          blow: stage({ dmg: 74, corr: 0.2, down: 2, start: 14, active: 6, total: 46, reach: 19, arc: 180 * DEG, hit: "knock", launch: [2.2, 0.8] }),
+          blow: stage({ dmg: 70, corr: 0.2, down: 2, start: 14, active: 6, total: 46, reach: 19, arc: 180 * DEG, hit: "knock", launch: [2.2, 0.8] }),
         },
       },
     },
@@ -114,13 +114,13 @@ export const outrigger: MachineSpec = {
       id: "outrigger.cs", label: "挟み砲", help: "左右の浮きから撃った2発が、相手のところで交わる", weapon: "shot",
       use: { for: "punish", at: [40, 180], weight: 2.2 },
       start: 16, total: 48, move: "stop", slip: 0.93, face: "follow", camera: cam.burst(16),
-      spawns: sides((s) => ({ at: 16, from: [s * 9, 11, 5], away: [s * AWAY[0], AWAY[1], AWAY[2]], shot: shot({ look: "shell", dmg: 78, corr: 0.3, down: 2.5, hit: "knock", speed: 7.4, home: 0.3 * DEG, radius: 1.6, blast: 5 }) })),
+      spawns: sides((s) => ({ at: 16, from: [s * 9, 11, 5], away: [s * AWAY[0], AWAY[1], AWAY[2]], shot: shot({ look: "shell", dmg: 66, corr: 0.3, down: 2.5, hit: "knock", speed: 7.4, home: 0.3 * DEG, radius: 1.6, blast: 5 }) })),
     },
     super: {
       id: "outrigger.super", label: "両舷斉射", help: "覚醒中の一度きり。左右へ広げた浮きと胴の砲で撃ち込み続ける", weapon: "shot",
       start: 28, total: 124, move: "stop", slip: 0.88, face: "follow", armor: { from: 1, to: 28 }, noDash: true, camera: cam.reveal(20, 114, { dolly: 1.3 }),
-      spawns: spread(7, (i) => sides((s): Spawn => ({ at: 28 + i * 9, from: [s * (18 + i * 2), 11, 4], shot: round({ dmg: 52, corr: 0.05, down: 0.42, speed: 6.8, home: 0.5 * DEG, radius: 1.5 }) }))).flat()
-        .concat([{ at: 92, from: [0, 12, 8], shot: shot({ look: "lance", dmg: 120, corr: 0.1, down: 5, hit: "hard", speed: 8.6, home: 0.3 * DEG, radius: 2.2 }) }]),
+      spawns: spread(7, (i) => sides((s): Spawn => ({ at: 28 + i * 9, from: [s * (18 + i * 2), 11, 4], shot: round({ dmg: 48, corr: 0.05, down: 0.42, speed: 6.8, home: 0.5 * DEG, radius: 1.5 }) }))).flat()
+        .concat([{ at: 92, from: [0, 12, 8], shot: shot({ look: "lance", dmg: 112, corr: 0.1, down: 5, hit: "hard", speed: 8.6, home: 0.3 * DEG, radius: 2.2 }) }]),
     },
   },
   melee: {

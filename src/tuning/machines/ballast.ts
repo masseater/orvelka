@@ -9,7 +9,7 @@ const weight = (dmg: number, o: Partial<ShotSpec> = {}): ShotSpec =>
   shot({ look: "lob", dmg, corr: 0.25, down: 1.8, hit: "knock", speed: 4.8, home: 0.4 * DEG, radius: 2, blast: 7, life: 44, ...o });
 const cargo = shot({ look: "lob", kind: "mine", dmg: 58, corr: 0.25, down: 2, hit: "knock", speed: 0, home: 0, radius: 8, blast: 11, life: 420 });
 const GUN: [number, number, number] = [3.4, 10.5, 7];
-const closing = (i: number): Spawn[] => sides((s) => ({ at: 12 + i * 3, from: [s * GUN[0], GUN[1], GUN[2]], yaw: -s * (30 - i * 5) * DEG, shot: round(17, { corr: 0.06, down: 0.5, flinch: 0.5, home: 0.3 * DEG, life: 26 }) }));
+const closing = (i: number): Spawn[] => sides((s) => ({ at: 12 + i * 3, from: [s * GUN[0], GUN[1], GUN[2]], yaw: -s * (30 - i * 5) * DEG, shot: round(16, { corr: 0.06, down: 0.5, flinch: 0.5, home: 0.3 * DEG, life: 26 }) }));
 
 export const ballast: MachineSpec = {
   id: "ballast", draft: true, name: "BALLAST", kana: "バラスト", cost: 1500, role: "連射・重心変え",
@@ -17,9 +17,9 @@ export const ballast: MachineSpec = {
   character: {
     plan: "二丁の連射銃を撃ち続け、重りの置き場所で、沈む速さ、銃、足のどれを取るかを選ぶ",
     strong: ["連射は3発でよろけ、撃ちながらどこへでも動ける", "重りを前へ積むと速く落ち、着地までの隙が短い", "重りを投げ捨てると12秒だけ足が速くなり、捨てた重りは爆弾になって残る"],
-    weak: ["弾倉が空になるまで弾が戻らない", "前積みは速く沈むぶん、高い所から攻められない", "1発ごとの威力が全機でいちばん軽い"],
+    weak: ["弾倉が空になるまで弾が戻らない", "前積みは速く沈むぶん、高い所から攻められない", "1発ごとの威力が全機でいちばん軽く、重い一発との撃ち合いに負ける"],
     range: [62, 122],
-    beats: ["semaphore", "skipjack"], fears: ["cutwater"],
+    beats: ["skipjack", "cutwater", "fid"], fears: ["capstan"],
     partner: "連射でよろけた相手に、重い一発を合わせること",
     unique: "4つの重りを前、後ろ、投げ捨てで動かす。前は速く沈み、後ろは銃の反動を押さえ、捨てると軽くなる",
     assist: "呼ばない。二丁で撃ち続ける",
@@ -69,7 +69,7 @@ export const ballast: MachineSpec = {
       id: "ballast.main.aft", label: "据え撃ち", help: "後ろ積みのとき。反動が消え、速く正確に撃ち続ける", weapon: "shot", feed: "ballast.main",
       use: { for: "poke", at: [16, 176], weight: 5 },
       start: 9, total: 26, move: "free", face: "arc", arc: 100 * DEG, loop: { from: 9, to: 13, least: 3, swap: true },
-      spawns: [{ at: 9, from: GUN, shot: round(15, { home: 0.55 * DEG, speed: 6.8, life: 34 }) }],
+      spawns: [{ at: 9, from: GUN, shot: round(14, { home: 0.55 * DEG, speed: 6.8, life: 34 }) }],
     }, {
       id: "ballast.main.light", label: "空撃ち", help: "空船のとき。どの向きへも撃てるが軽く、反動で後ろへ流れる", weapon: "shot", feed: "ballast.main",
       use: { for: "poke", at: [16, 130], weight: 5 },
@@ -115,7 +115,7 @@ export const ballast: MachineSpec = {
       id: "ballast.cs", label: "鉛玉", help: "重りを1つ振りかぶって投げつける。連射で止めた相手へつながる", weapon: "shot",
       use: { for: "punish", at: [14, 140], weight: 2.2 },
       start: 12, total: 44, move: "stop", slip: 0.93, face: "follow", camera: cam.burst(12),
-      spawns: [{ at: 12, from: [3, 14, 6], shot: weight(98, { corr: 0.35, down: 3, speed: 5.8, home: 0.34 * DEG, radius: 2.2, blast: 8 }) }],
+      spawns: [{ at: 12, from: [3, 14, 6], shot: weight(90, { corr: 0.35, down: 3, speed: 5.8, home: 0.34 * DEG, radius: 2.2, blast: 8 }) }],
     },
     super: {
       id: "ballast.super", label: "総投錨", help: "覚醒中の一度きり。4つの重りが巨大な錘になって頭上から落ちる", weapon: "shot",

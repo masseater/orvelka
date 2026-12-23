@@ -2,7 +2,11 @@ import { writeFileSync } from "node:fs";
 import { ST, rig } from "../tests/drive.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
 
-const NAME = MACHINES.map((m) => m.name);
+const COSTS = [3000, 2500, 2000, 1500];
+const durability = (cost) => {
+  const hp = MACHINES.filter((m) => m.cost === cost).map((m) => m.hp);
+  return `${Math.min(...hp)}〜${Math.max(...hp)}`;
+};
 const solo = (m, foe = 0, dist = 100, o = {}) => rig([m, null, foe, null], { dist, ...o });
 const count = (r, script, extra, test) => {
   let n = 0;
@@ -93,7 +97,7 @@ const rows = [
   ["半覚 襲 / 走(秒)", "7.0 / 6.5", [0, 2].map((b) => burst(50, b).toFixed(1)).join(" / ")],
   ["全覚 襲 / 走(秒)", "17.5 / 16.5", [0, 2].map((b) => burst(100, b).toFixed(1)).join(" / ")],
   ["戦力1000で3000が再出撃した耐久", "3分の1", `${respawn(4000)} / ${MACHINES[0].hp}`],
-  ["耐久 3000/2500/2000/1500", "650 / 620 / 600 / 450", MACHINES.map((m) => m.hp).join(" / ")],
+  ["耐久 3000/2500/2000/1500", "650 / 620 / 600 / 450", COSTS.map(durability).join(" / ")],
   ["試合時間の上限(秒)", "210", String(SYSTEM.matchFrames / 60)],
 ];
 const same = (a, b) => a === b || a.split(" / ").includes(b) || a.replace("約", "") === b;
@@ -107,6 +111,6 @@ const why = {
   "耐久 3000/2500/2000/1500": "総当たりの勝率で調整",
 };
 const table = rows.map(([k, want, got]) => `| ${k} | ${want} | ${got} | ${same(want, got) ? "一致" : (why[k] ?? "差がある")} |`).join("\n");
-const text = `# 手触りの基準と実装の差\n\n\`node tools/feel.mjs\` が入力記録を流して測り、この表を書き出す。元の値の出典は [FEEL.md](../FEEL.md)。機体は ${NAME.join("、")} の順。\n\n| 性質 | EXVS2 の値 | 実装を動かした値 | 差 |\n| --- | --- | --- | --- |\n${table}\n`;
+const text = `# 手触りの基準と実装の差\n\n\`node tools/feel.mjs\` が入力記録を流して測り、この表を書き出す。元の値の出典は [FEEL.md](../FEEL.md)。3000/2500/2000/1500 と並べた値は ${[0, 1, 2, 3].map((m) => MACHINES[m].name).join("、")} で測った。耐久だけは、そのコストの全機の幅。\n\n| 性質 | EXVS2 の値 | 実装を動かした値 | 差 |\n| --- | --- | --- | --- |\n${table}\n`;
 writeFileSync(new URL("../docs/feel-diff.md", import.meta.url), text);
 console.log(text);
