@@ -373,7 +373,7 @@ export class Sound {
         if (own) this.bank.play(this.ctx!, "search", this.ui);
         break;
       case "order":
-        if (own) this.bank.play(this.ctx!, "order", this.ui);
+        if (ears.some((q) => bySlot(w, q.slot)!.team === actor?.team)) this.bank.play(this.ctx!, "order", this.ui);
         break;
       case "mode":
         say("mode", e, act);

@@ -18,6 +18,7 @@ interface Deck {
   late: number;
   node: AudioBufferSourceNode;
   gain: GainNode;
+  level: number;
   begun: number;
   from: number;
   turning: number;
@@ -28,6 +29,7 @@ const SEAM = 0.012;
 const AHEAD = 0.12;
 const ENCORES = 2;
 const REST = 24;
+const FANFARE = 1.4;
 const VERDICT = ["draw", "win", "lose"] as const;
 
 export class Music {
@@ -99,19 +101,20 @@ export class Music {
       node.loopStart = track.loop[0] + late;
       node.loopEnd = track.loop[1] + late;
     }
-    gain.gain.setValueAtTime(rise ? 0 : 1, at);
-    if (rise) gain.gain.linearRampToValueAtTime(1, at + rise);
+    const level = track.loop ? 1 : FANFARE;
+    gain.gain.setValueAtTime(rise ? 0 : level, at);
+    if (rise) gain.gain.linearRampToValueAtTime(level, at + rise);
     node.start(at, Math.max(0, from + late));
     node.onended = () => {
       node.disconnect();
       gain.disconnect();
     };
-    return { track, tape, late, node, gain, begun: at, from, turning: 0 };
+    return { track, tape, late, node, gain, level, begun: at, from, turning: 0 };
   }
 
   private drop(d: Deck, at: number, fall: number): void {
     d.gain.gain.cancelScheduledValues(at);
-    d.gain.gain.setValueAtTime(1, at);
+    d.gain.gain.setValueAtTime(d.level, at);
     d.gain.gain.linearRampToValueAtTime(0, at + fall);
     d.node.stop(at + fall + 0.05);
   }
