@@ -75,6 +75,8 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .code { display: inline-flex; gap: calc(var(--u) * 0.5); }
 .code i { width: calc(var(--u) * 2.7); height: calc(var(--u) * 3.5); display: grid; place-items: center; font: 700 calc(var(--u) * 2.5) / 1 "Orvelka", var(--body); border-bottom: calc(var(--u) * 0.3) solid color-mix(in srgb, currentColor 45%, transparent); }
 .code i.on { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+.rows .field { width: calc(var(--t) * 2.1 * var(--n)); height: calc(var(--u) * 3.2); padding: 0 calc(var(--u) * 0.4); font: 700 calc(var(--t) * 2) / calc(var(--u) * 2.9) var(--body); color: inherit; background: none; border: 0; border-bottom: calc(var(--u) * 0.3) solid color-mix(in srgb, currentColor 45%, transparent); outline: none; caret-color: var(--gold); white-space: pre; overflow: hidden; user-select: text; -webkit-user-select: text; }
+.field::selection { background: var(--gold); color: var(--ink); }
 .rows li.go b { font: 700 calc(var(--u) * 3.2) / 1.15 "Orvelka", var(--body); }
 .rows li.go { margin-top: calc(var(--u) * 1.2); background: var(--rose); border: 0; min-height: calc(var(--u) * 5.4); }
 .rows li.go[aria-selected="true"] { background: var(--gold); }

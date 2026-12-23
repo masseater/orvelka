@@ -28,6 +28,7 @@ export interface Entry {
   set: (v: string) => void;
   size: number;
   letters: string;
+  free?: boolean;
   read?: (pasted: string) => string;
 }
 
@@ -84,6 +85,7 @@ export interface Hint {
   on: "move" | "all" | "side" | "ok" | "back";
   text: string;
   key?: string;
+  pad?: boolean;
 }
 
 export interface Cell {
@@ -96,6 +98,7 @@ export interface Cell {
 const AGAIN = 350;
 const flat = (t: Table): number[] => t.columns.flat();
 const fitting = (text: string, letters: string): string => Array.from(text.normalize("NFKC"), (c) => [c, c.toUpperCase(), c.toLowerCase()].find((x) => letters.includes(x)) ?? "").join("");
+const plain = (text: string): string => text.normalize("NFC").replace(/\p{C}/gu, "");
 export const turns = (r: Row): boolean => !!(r.change || r.gauge || r.table);
 
 export class Menu {
@@ -333,10 +336,16 @@ export class Menu {
     this.refresh();
   }
 
+  private wrote(): void {
+    this.word = "";
+    this.blip("move");
+    this.refresh();
+  }
+
   private spell(go: Way): void {
     const { at, set, size, letters } = this.row!.entry!;
     const t = this.typing!;
-    const text = at();
+    const text = [...at()];
     if (go === "left" || go === "right") {
       const to = t.caret + (go === "right" ? 1 : -1);
       if (to < 0 || to > Math.min(text.length, size - 1)) return;
@@ -344,10 +353,22 @@ export class Menu {
     } else {
       const now = text[t.caret] ? letters.indexOf(text[t.caret]!) : -1;
       const to = now < 0 ? (go === "up" ? 0 : letters.length - 1) : (now + (go === "up" ? 1 : -1) + letters.length) % letters.length;
-      set(text.slice(0, t.caret) + letters[to] + text.slice(t.caret + 1));
+      text[t.caret] = letters[to]!;
+      set(text.join(""));
     }
-    this.blip("move");
-    this.refresh();
+    this.wrote();
+  }
+
+  private get filled(): boolean {
+    const { at, size } = this.row!.entry!;
+    const { caret } = this.typing!;
+    return caret < Math.min([...at()].length, size - 1);
+  }
+
+  private advance(off: string): void {
+    if (this.filled) return this.spell("right");
+    this.blip("no");
+    this.say(off);
   }
 
   type(key: string): void {
@@ -366,8 +387,17 @@ export class Menu {
       e.set(text.slice(0, t.caret) + fit + text.slice(t.caret + 1));
       t.caret = Math.min(e.size - 1, t.caret + 1);
     }
-    this.blip("move");
-    this.refresh();
+    this.wrote();
+  }
+
+  write(text: string): void {
+    const e = this.row?.entry;
+    const t = this.typing;
+    if (!e || !t) return;
+    const all = [...plain(text)];
+    e.set(all.slice(0, e.size).join(""));
+    t.caret = Math.min(e.size - 1, all.length);
+    this.wrote();
   }
 
   paste(text: string): void {
@@ -375,24 +405,25 @@ export class Menu {
     const i = this.row?.entry ? this.at : rows.findIndex((r) => r.entry);
     const e = rows[i]?.entry;
     if (!e) return;
-    const fit = fitting(e.read?.(text) ?? text, e.letters).slice(0, e.size);
-    if (!fit) return this.blip("no");
+    const fit = [...(e.free ? plain(text).trim() : fitting(e.read?.(text) ?? text, e.letters))].slice(0, e.size);
+    if (!fit.length) return this.blip("no");
     this.go(i, false);
     this.typing = { caret: Math.min(e.size - 1, fit.length), was: this.typing?.was ?? e.at() };
-    e.set(fit);
-    this.blip("move");
-    this.refresh();
+    e.set(fit.join(""));
+    this.wrote();
   }
 
   ok(): void {
     const r = this.row;
     if (!r) return;
     if (this.typing) {
+      if (r.off) return this.advance(r.off);
+      const { free, at, set } = r.entry!;
+      if (free) set(at().trim());
       this.typing = null;
       this.refresh();
-      const { off, act } = this.row!;
-      this.blip(off ? "no" : "ok");
-      return off ? this.say(off) : act?.();
+      this.blip("ok");
+      return this.row!.act?.();
     }
     if (r.off && !r.entry) {
       this.blip("no");
@@ -406,7 +437,7 @@ export class Menu {
     }
     if (r.entry) {
       const text = r.entry.at();
-      this.typing = { caret: Math.min(text.length, r.entry.size - 1), was: text };
+      this.typing = { caret: Math.min([...text].length, r.entry.size - 1), was: text };
       this.word = "";
       this.blip("ok");
       this.version++;
@@ -503,7 +534,7 @@ export class Menu {
     if (!s) return [];
     const quit = s.asking?.();
     if (quit) return [{ on: "back", text: "やめる", key: quit }];
-    if (this.typing) return [{ on: "all", text: "文字と桁" }, { on: "ok", text: "決める" }, { on: "back", text: "やめる" }];
+    if (this.typing) return [{ on: "all", text: "文字と桁", pad: !!r!.entry!.free }, ...(!r!.off ? [{ on: "ok" as const, text: "決める" }] : this.filled ? [{ on: "ok" as const, text: "次の桁" }] : []), { on: "back", text: "やめる" }];
     if (this.cell) return [{ on: "all", text: "選ぶ" }, { on: "ok", text: "決める" }, { on: "back", text: "やめる" }];
     if (this.armed) return [{ on: "ok", text: "実行する" }, { on: "back", text: "やめる" }];
     const out: Hint[] = [];

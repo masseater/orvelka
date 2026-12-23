@@ -320,10 +320,14 @@ const scenes = {
     must((await page.evaluate(() => window.orvelka.match.world.frame)) === at, "再生を止められない");
     await t.press("ArrowRight");
     must((await page.evaluate(() => window.orvelka.match.world.frame)) === at + 1, "1コマ進まない");
+    await page.keyboard.down("ArrowRight");
+    await t.drive(60);
+    await page.keyboard.up("ArrowRight");
+    must((await page.evaluate(() => window.orvelka.match.world.frame)) > at + 4, "押し続けてもコマ送りが続かない");
     await t.press("Escape");
     await t.choose("リプレイの一覧へ");
     await t.arrive("リプレイ");
-    return `書き出し(${(text.length / 1024).toFixed(1)}KB)、消す、違うファイル5通り、前のバージョン、二重、再生を止めてコマ送り`;
+    return `書き出し(${(text.length / 1024).toFixed(1)}KB)、消す、違うファイル5通り、前のバージョン、二重、再生を止めてコマ送り、押し続けて連続`;
   },
 
   async interrupt(opened) {
@@ -677,6 +681,51 @@ const scenes = {
     return "キーボード、パッド、貼り付けで打つ";
   },
 
+  async name(opened) {
+    const t = await begin(opened, { init: PADS });
+    const { page } = t;
+    const cdp = await t.ctx.newCDPSession(page);
+    const name = () => page.evaluate(() => window.orvelka.save.online.name);
+    const field = () => page.evaluate(() => { const e = document.querySelector("input"); return e && [e.value, e === document.activeElement, e.value.slice(e.selectionStart, e.selectionEnd)]; });
+    const convert = async (kana, kanji) => {
+      await cdp.send("Input.imeSetComposition", { text: kana, selectionStart: kana.length, selectionEnd: kana.length });
+      for (const key of ["Enter", "Escape"]) {
+        await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key, code: key, windowsVirtualKeyCode: 229 });
+        await t.drive(2);
+        await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key, code: key });
+      }
+      must((await field())?.[0].endsWith(kana), "変換を決める Enter か、やめる Esc で欄が閉じた");
+      await cdp.send("Input.insertText", { text: kanji });
+      await t.drive(2);
+    };
+    await t.press("KeyZ");
+    await t.choose("ツウシンタイセン");
+    await t.choose("名前");
+    must((await field())?.[1], "欄に入っても、打てる状態にならない");
+    await convert("みなみ", "南");
+    await page.keyboard.type("Kaze");
+    await t.drive(2);
+    must((await name()) === "南Kaze", `変換と直接の入力で ${await name()}`);
+    await convert("しおのはらから", "塩の原から");
+    must((await name()) === "南Kaze塩の原" && (await field())[0] === "南Kaze塩の原", `8文字で切ると ${await name()}`);
+    await t.press("Escape");
+    must((await name()) === "" && (await field()) === null, "Esc で打つ前に戻らない");
+    await t.press("Enter");
+    await convert("しお", "塩");
+    await page.locator(".rows input").click();
+    await t.drive(2);
+    must((await field())?.[1], "欄をクリックすると閉じる");
+    await page.evaluate(() => window.padOn(0));
+    for (const b of [12, 15, 12, 12]) await t.tap(0, b);
+    must((await name()) === "塩アイ" && (await field())[2] === "イ", `パッドで足すと ${await name()} ${await field()}`);
+    must(!(await page.locator(".help").innerText()).includes("Enter"), "パッドの案内にならない");
+    await t.tap(0, 0);
+    must((await field()) === null && (await t.row()).id === "name", "パッドの決めるで閉じない");
+    await t.press("ArrowDown", "ArrowUp", "Enter", "Enter");
+    must((await name()) === "塩アイ", `開いて閉じただけで ${await name()}`);
+    return "日本語の変換、直接、パッドで名前を打つ";
+  },
+
   async slow(opened) {
     let arrive;
     const gate = new Promise((r) => (arrive = r));
@@ -772,7 +821,7 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
   };
   await t.press("KeyZ");
   await walk("メニュー");
-  for (const name of ["2×2 タッグ", "フタリ", "コース", "ケイコ", "リプレイ", "アソビカタ", "セッテイ"]) {
+  for (const name of ["2×2 タッグ", "フタリ", "コース", "ツウシンタイセン", "ケイコ", "リプレイ", "アソビカタ", "セッテイ"]) {
     await t.choose(name);
     await walk(name);
     if (name === "2×2 タッグ") {

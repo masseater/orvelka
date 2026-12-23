@@ -169,6 +169,21 @@ describe("文字を打つ", () => {
     expect(tap("KeyW", { key: "w" })).toEqual(["up"]);
   });
 
+  it("本物の入力欄へ打つ間は、変換中の Enter と Esc も文字もブラウザに任せ、変換が済んだ Enter と Esc だけを受ける", () => {
+    let text = "";
+    d.paste = (v) => (text = v);
+    d.writing = true;
+    for (const more of [{ key: "n" }, { key: "Process", isComposing: true }, { key: "Enter", isComposing: true }, { key: "Enter", keyCode: 229 }, { key: "Escape", isComposing: true }, { key: "ArrowLeft" }, { key: "v", ctrlKey: true }]) expect(tap("KeyN", more)).toEqual([]);
+    expect(desk.kept).toEqual([]);
+    expect(tap("Enter", { key: "Enter", repeat: true })).toEqual([]);
+    expect(tap("Enter", { key: "Enter" })).toEqual(["ok"]);
+    expect(tap("Escape", { key: "Escape" })).toEqual(["back"]);
+    expect(tap("Tab", { key: "Tab" })).toEqual([]);
+    expect(desk.kept).toEqual(["Enter", "Enter", "Escape", "Tab"]);
+    desk.send("paste", "", { clipboardData: { getData: () => "二重" } });
+    expect(text).toBe("");
+  });
+
   it("貼った文字は、欄を開いていなくても届く", () => {
     let text = "";
     d.paste = (v) => (text = v);

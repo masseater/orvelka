@@ -534,7 +534,6 @@ export class Shell implements App {
     this.silent = now - this.hush > 1200;
     if (devices.cues.length) this.sheet.byKeys();
     devices.away = !!menu.spec;
-    devices.sink = menu.typing ? (letter) => menu.type(letter) : null;
     if (this.loading) return devices.settle();
     if (this.probe) this.measuring(this.probe, now);
     else if (menu.spec) this.browse(now, mute);
@@ -542,6 +541,8 @@ export class Shell implements App {
     const m = this.match;
     document.documentElement.classList.toggle("playing", !menu.spec && !!m);
     this.stage.classList.toggle("bare", !!menu.spec && !!m && !(m.cfg.live && !m.ended) && !menu.row?.hud);
+    devices.writing = !!menu.typing && !!menu.row?.entry?.free;
+    devices.sink = menu.typing && !devices.writing ? (letter) => menu.type(letter) : null;
     this.sheet.render();
   }
 
@@ -615,15 +616,14 @@ export class Shell implements App {
     const key = keyOf(this);
     const p = devices.prompt();
     for (const { go, again } of devices.cues) {
-      if (again) continue;
       const d = go === "right" ? 1 : go === "left" ? -1 : 0;
-      if (d && m.paused) {
-        if (d > 0) m.step(true);
-      } else if (d) m.speed = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(m.speed) + d))]!;
+      if (m.paused && d > 0) m.step(true);
+      if (again) continue;
+      if (d && !m.paused) m.speed = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(m.speed) + d))]!;
       if (go === "ok") m.paused = !m.paused;
       if (go === "up" || go === "down") m.look(go === "down" ? 1 : -1);
     }
     if (devices.hit("search")) m.look(1);
-    m.huds[0]!.hint = `${m.paused ? `止めている   ${p.side} 1コマ進める   ${p.ok} 再開` : `速さ ×${m.speed}   ${p.side} 速さ   ${p.ok} 止める`}   ${p.move} 視点   ${key("pause")} ${m.cfg.clip ? "結果へ戻る" : "メニュー"}`;
+    m.huds[0]!.hint = `${m.paused ? `止めている   → 1コマ進める   ${p.ok} 再開` : `速さ ×${m.speed}   ${p.side} 速さ   ${p.ok} 止める`}   ${p.move} 視点   ${key("pause")} ${m.cfg.clip ? "結果へ戻る" : "メニュー"}`;
   }
 }

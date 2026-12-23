@@ -22,6 +22,10 @@ function fit(el: HTMLElement, box: HTMLElement, least: number): void {
 function valueHtml(r: Row, caret: number, start: string): string {
   const v = r.value?.() ?? "";
   if (r.go && start) return `<span class="value"><kbd>${esc(start)}</kbd></span>`;
+  if (r.entry?.free) {
+    const size = `class="field" style="--n:${r.entry.size}"`;
+    return caret < 0 ? `<span ${size}>${esc(r.entry.at())}</span>` : `<input ${size} aria-label="${esc(r.label)}" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">`;
+  }
   if (r.entry) {
     const text = r.entry.at();
     return `<span class="code">${Array.from({ length: r.entry.size }, (_, i) => `<i${i === caret ? ' class="on"' : ""}>${esc(text[i] ?? "")}</i>`).join("")}</span>`;
@@ -56,6 +60,7 @@ export class Sheet {
   private clickedAt = -1;
   private mouse = { x: NaN, y: NaN };
   private drag = -1;
+  private composing = false;
 
   constructor(private root: HTMLElement, private menu: Menu, private prompt: () => Prompt) {
     this.ink.className = "ink";
@@ -79,6 +84,13 @@ export class Sheet {
       menu.back();
     });
     addEventListener("resize", () => this.refit());
+    root.addEventListener("compositionstart", () => (this.composing = true));
+    root.addEventListener("compositionend", (e) => {
+      this.composing = false;
+      menu.write((e.target as HTMLInputElement).value);
+    });
+    root.addEventListener("input", (e) => this.composing || menu.write((e.target as HTMLInputElement).value));
+    root.addEventListener("focusout", () => setTimeout(() => this.pen()));
   }
 
   byKeys(): void {
@@ -123,7 +135,7 @@ export class Sheet {
     if (on === "back") return this.menu.back();
     if (on === "ok") return this.menu.ok();
     const i = this.index(e);
-    if (i >= 0 && !t.closest(".gauge")) this.menu.press(i, t.closest(".less") ? "less" : t.closest(".more") ? "more" : "row");
+    if (i >= 0 && !t.closest(".gauge, input")) this.menu.press(i, t.closest(".less") ? "less" : t.closest(".more") ? "more" : "row");
   }
 
   render(): void {
@@ -157,7 +169,8 @@ export class Sheet {
     grown = put(this.lead, esc((menu.armed && menu.row?.sure) || menu.word || (!menu.row?.entry && menu.row?.off) || menu.row?.lead || s.lead || "")) || grown;
     grown = put(this.body, s.body ?? "") || grown;
     grown = this.rows(s.rows, fresh, s.start ? p.start : "") || grown;
-    put(this.help, menu.hints().map((h) => this.hint(h, p)).join(""));
+    this.pen();
+    put(this.help, menu.hints().filter((h) => !h.pad || p.kind === "pad").map((h) => this.hint(h, p)).join(""));
     const table = menu.row?.table;
     put(this.fleet, table ? tableHtml(table) : "");
     this.fleet.style.setProperty("--n", String(table?.columns.length ?? 1));
@@ -200,6 +213,20 @@ export class Sheet {
       put(li, label);
     });
     return grown;
+  }
+
+  private pen(): void {
+    const { row, typing, at } = this.menu;
+    const input = typing && row?.entry?.free && this.items[at]?.querySelector("input");
+    if (!input) return void (this.composing = false);
+    if (this.composing) return;
+    const text = [...row.entry!.at()];
+    const fresh = document.activeElement !== input;
+    if (input.value !== text.join("")) input.value = text.join("");
+    if (fresh) input.focus({ preventScroll: true });
+    if (!fresh && this.prompt().kind === "keys") return;
+    const from = text.slice(0, typing.caret).join("").length;
+    input.setSelectionRange(from, from + (text[typing.caret]?.length ?? 0));
   }
 
   private hint(h: Hint, p: Prompt): string {

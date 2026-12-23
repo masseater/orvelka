@@ -65,6 +65,8 @@ export interface KeyPress {
   metaKey: boolean;
   altKey: boolean;
   shiftKey: boolean;
+  isComposing?: boolean;
+  keyCode?: number;
   timeStamp: number;
   clipboardData?: { getData(kind: string): string } | null;
   preventDefault(): void;
@@ -170,6 +172,7 @@ export class Devices {
   lost: readonly DeviceId[] = [];
   touch: () => void = () => undefined;
   sink: ((letter: string) => void) | null = null;
+  writing = false;
   paste: (text: string) => void = () => undefined;
   away = false;
 
@@ -186,7 +189,7 @@ export class Devices {
       this.forget();
       this.refuse("cancel");
     });
-    port.listen("paste", (e) => this.paste(e.clipboardData?.getData("text") ?? ""));
+    port.listen("paste", (e) => this.writing || this.paste(e.clipboardData?.getData("text") ?? ""));
     port.listen("pointerdown", () => {
       this.poked = true;
       this.touch();
@@ -204,7 +207,18 @@ export class Devices {
     return ACTIONS.some((a) => this.bindings.keysA[a] === code || this.bindings.keysB[a] === code);
   }
 
+  private write(e: KeyPress): void {
+    this.touch();
+    this.lastKind = "keys";
+    if (e.isComposing || e.keyCode === 229) return;
+    const go: Intent | null = e.key === "Enter" ? "ok" : e.key === "Escape" ? "back" : null;
+    if (!go && e.key !== "Tab") return;
+    e.preventDefault();
+    if (go && !e.repeat) this.pending.push({ go, again: false });
+  }
+
   private press(e: KeyPress): void {
+    if (this.writing) return this.write(e);
     const alt = e.altKey && !(e.code.startsWith("Alt") && this.bound(e.code)) && !this.bound("AltLeft") && !this.bound("AltRight");
     if (e.ctrlKey || e.metaKey || alt || /^F\d/.test(e.code)) {
       if (this.asking && !e.repeat && !isPad(this.asking.id) && barred(e.code)) this.refuse("barred");

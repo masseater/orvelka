@@ -40,7 +40,7 @@ export function online(app: App, invited = ""): Page {
           ...(isCode(code) ? [enter] : []),
           { id: "make", label: "部屋をつくる", lead: "番号と招待リンクが出る。相手に送ると、同じ部屋に入れる", act: () => app.enterRoom(newCode(), true) },
           { id: "code", label: "番号ではいる", lead: "部屋をつくった人が送ってきた6文字。招待リンクを貼り付けてもよい", act: join, entry: { at: () => code, size: SIZE, letters: LETTERS, set: (v) => (code = v), read: (text) => codeIn(text.slice(text.indexOf("#"))) ?? text }, ...(isCode(code) ? {} : { off: `番号は${SIZE}文字` }) },
-          { id: "name", label: "名前", head: "自分", lead: own.name ? "部屋の人に見える名前" : "部屋の人に見える名前。空なら、ゲストと番号になる", entry: { at: () => own.name, size: NAME, letters: SPELL, set: (v) => {
+          { id: "name", label: "名前", head: "自分", lead: own.name ? "部屋の人に見える名前" : "部屋の人に見える名前。空なら、ゲストと番号になる", entry: { at: () => own.name, size: NAME, letters: SPELL, free: true, set: (v) => {
             own.name = v;
             app.keep();
           } } },

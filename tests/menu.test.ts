@@ -209,13 +209,42 @@ describe("文字の欄", () => {
     expect(t.menu.at).toBe(0);
   });
 
-  it("使えない間も打て、決めると理由を出す", () => {
-    const t = room({ off: "4文字そろっていない" });
+  it("そろうまでの決めるは次の桁へ進み、桁が空なら理由を出して打ち続けられる。そろうと実行する", () => {
+    const t = room();
+    const off = "4文字そろっていない";
+    const spec = t.menu.spec!;
+    t.menu.open({ id: "c", make: () => ({ ...spec, rows: spec.rows.map((r) => ({ ...r, ...(r.entry && t.code.text.length < 4 ? { off } : {}) })) }) });
+    const ok = (): string | undefined => t.menu.hints().find((h) => h.on === "ok")?.text;
     t.feed("down", "ok");
-    t.type("AB");
+    expect(ok()).toBeUndefined();
     t.feed("ok");
-    expect(t.code).toEqual({ text: "AB", sent: 0 });
-    expect(t.menu.word).toBe("4文字そろっていない");
+    expect([t.menu.word, t.menu.typing!.caret]).toEqual([off, 0]);
+    t.feed("up");
+    expect([t.menu.word, ok()]).toEqual(["", "次の桁"]);
+    t.feed("ok", "up", "ok", "up", "ok");
+    expect([t.code.text, t.menu.typing!.caret, ok()]).toEqual(["222", 3, undefined]);
+    t.feed("up");
+    expect(ok()).toBe("決める");
+    t.feed("ok");
+    expect([t.code, t.menu.typing]).toEqual([{ text: "2222", sent: 1 }, null]);
+  });
+
+  it("自由な文字の欄は、漢字も絵文字も1文字ずつ数え、見えない文字と余りを捨てる。決めると端の空白を落とす", () => {
+    const t = room({ entry: { at: () => t.code.text, set: (v) => (t.code.text = v), size: 4, letters: "アイウ", free: true } });
+    t.feed("down", "ok");
+    t.menu.write(" 南\u202E𠮷\n");
+    expect([t.code.text, t.menu.typing!.caret]).toEqual([" 南𠮷", 3]);
+    t.menu.write(" 南𠮷か\u3099ぜ");
+    expect(t.code.text).toBe(" 南𠮷が");
+    t.feed("left", "up", "right", "up");
+    expect(t.code.text).toBe(" 南アア");
+    expect(t.menu.hints()[0]).toEqual({ on: "all", text: "文字と桁", pad: true });
+    t.feed("ok");
+    expect(t.code).toEqual({ text: "南アア", sent: 1 });
+    t.menu.paste("  北の海の風 ");
+    expect(t.code.text).toBe("北の海の");
+    t.feed("back");
+    expect(t.code.text).toBe("南アア");
   });
 
   it("貼ると、どの行にいても欄に入る。戻ると貼る前に戻る", () => {
