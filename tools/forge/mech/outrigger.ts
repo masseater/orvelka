@@ -1,7 +1,8 @@
 import { Blueprint } from "../blueprint.ts";
-import { type Form, type Rib, type Ribbed, glide, pin, plank, ribbed } from "../form.ts";
+import { type Ribbed, glide, pin, ribbed } from "../form.ts";
+import { type Along, type Corner, type Lap, type Rail, type Spot3, bellowsOf, both, clad, cleat, cloth, cross, facing, hexa, lames, less, level, lie, louvre, nut, octa, panel, rail3, ribs, rivets, spotOf, spread, spun, sweep, whip } from "../joinery.ts";
 import { HARD, KIND, M, aim, hand } from "../kit.ts";
-import { type Knot, type Slice, type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, cyl, egg, extrude, fine, flip, loft, move, ngon, paint, patch, poly, pose, rect, ring, tube, turn } from "../sdf.ts";
+import { type Knot, type Slice, type Solid, type V2, type V3, add, apart, around, ball, box, cyl, egg, extrude, fine, loft, move, paint, patch, poly, pose, rect, ring, tube, turn } from "../sdf.ts";
 import { TAU, cylm, join, mix, pare, run, step, turnX, turned, unit } from "../turnery.ts";
 
 const { main: teal, second: salt, accent: coral, frame, steel, rubber, heat, trim: brass, dark, glass, gun, inner, lamp: amber, extra: sun, more: deep, deck: node, wood: cane, cloth: weft, rope: cord, iron: saffron, copper, port: indigo, star: mat, white: linen, red: cover } = M;
@@ -97,45 +98,12 @@ export default function outrigger(): Blueprint {
   return b;
 }
 
-type Along = number | ((y: number) => number);
-const cross = (a: V3, c: V3): V3 => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
-const less = (a: V3, c: V3): V3 => [a[0] - c[0], a[1] - c[1], a[2] - c[2]];
-const spread = (y0: number, y1: number, n: number): number[] => Array.from({ length: n + 1 }, (_, i) => mix(y0, y1, i / n));
-const rivets = (f: Form, list: readonly V2[], out: number, r = 0.032): Solid => add(...list.map(([y, a]) => pin(f, nut(r), y, a, out)));
-const level = (y: number, a0: number, a1: number, n: number): V2[] => Array.from({ length: n }, (_, i): V2 => [y, mix(a0, a1, (i + 0.5) / n)]);
 const nine = (f: number, x1: number, z1: number, x2: number, z2: number, x3: number, z3: number, x4: number, z4: number): Knot[] => [[0, f, 1], [x1, z1, 1], [x2, z2, 1], [x3, z3, 1], [x4, z4, 1], [-x4, z4, 1], [-x3, z3, 1], [-x2, z2, 1], [-x1, z1, 1]];
-const panel = (f: Ribbed, ys: readonly number[], a0: number, a1: number, coat: number, out: Along = 0.07, t = 0.1, c = 0.025): Solid => {
-  const mids: [number, number][] = [];
-  for (let i = Math.ceil(a0 + 0.01); i < a1 - 0.01; i++) mids.push([i, 1]);
-  return paint(plank(f, { y: ys, a: [[a0, 1], ...mids, [a1, 1]], out, t, c }), coat);
-};
 const pairOf = (f: Ribbed, ys: readonly number[], a0: number, a1: number, coat: number, out: Along = 0.07, t = 0.1, c = 0.025): Solid => add(panel(f, ys, a0, a1, coat, out, t, c), panel(f, ys, 9 - a1, 9 - a0, coat, out, t, c));
 
-const spun = (points: readonly V2[], inks: readonly number[], n = 14): Solid => {
-  const k = points.length - 1;
-  return patch((u, v) => {
-    const w = Math.min(k, Math.max(0, v * k)), i = Math.min(k - 1, Math.floor(w)), p = points[i]!, q = points[i + 1]!, r = mix(p[0], q[0], w - i), a = u * TAU;
-    return [Math.sin(a) * r, mix(p[1], q[1], w - i), Math.cos(a) * r];
-  }, { u: run(0, 1, n), v: points.map((_, i): Stop => [i / k, 3]), ring: true, ink: (_, v) => inks[Math.min(k - 1, Math.floor(v * k))]! });
-};
 const knuckle = (r: number, k = 1): Solid => spun([[r * 0.94, -0.1 * k], [r * 1.075, -0.045 * k], [r * 1.02, -0.018 * k], [r * 1.02, 0.014 * k], [r * 1.085, 0.036 * k], [r * 0.94, 0.11 * k]], [cane, cane, node, cane, cane], r > 0.2 ? 16 : 12);
 const plainKnot = (r: number, k = 1): Solid => turned([[r * 0.9, -0.045 * k], [r * 1.06, -0.045 * k], [r * 1.06, 0.045 * k], [r * 0.9, 0.045 * k]], node);
 const joint = (r: number, k = 1): Solid => fine(apart(knuckle(r, k), plainKnot(r, k), plainKnot(r, k)), 1);
-const whip = (r: number, w: number, turns: number, coat: number = cord): Solid => {
-  const h = w / turns;
-  const near = spun([[r * 0.9, -w / 2], ...Array.from({ length: turns }, (_, i): V2[] => [[r + 0.012, -w / 2 + h * i], [r + 0.052, -w / 2 + h * (i + 0.5)]]).flat(), [r + 0.012, w / 2], [r * 0.9, w / 2]], Array.from({ length: turns * 2 + 2 }, () => coat), r > 0.2 ? 16 : 12);
-  const far = turned([[r * 0.9, -w / 2], [r + 0.036, -w / 2], [r + 0.036, w / 2], [r * 0.9, w / 2]], coat);
-  return apart(near, far, far);
-};
-const nut = (r: number): Solid => fine(paint(extrude(ngon(6, r), "y", -0.012, r * 0.55), steel), 0);
-interface Rail {
-  at(t: number): V3;
-  dir(t: number): V3;
-}
-const rail3 = (points: readonly V3[]): Rail => {
-  const t = points.map((_, i) => i / (points.length - 1)), f = [0, 1, 2].map((i) => glide(t, points.map((p) => p[i]!))), at = (u: number): V3 => [f[0]!(u), f[1]!(u), f[2]!(u)];
-  return { at, dir: (u) => unit(less(at(u + 0.01), at(u - 0.01))) };
-};
 const bough = (r: Rail, r0: number, r1: number, knots: readonly number[], n = 20, k = 1): Solid => add(
   paint(tube(spread(0, 1, n).map((t) => r.at(t)), r0, { taper: r1 }), cane), ...knots.map((u) => aim(joint(mix(r0, r1, u), k), r.dir(u), r.at(u))),
 );
@@ -143,14 +111,6 @@ const pole = (r: number, l: number, knots: readonly number[], ends: number = sal
   turned([[0, -l], [r * 0.9, -l, 0.012], [r, -l + 0.03], [r, l - 0.03], [r * 0.9, l, 0.012], [0, l]], cane), ...knots.map((y) => move(joint(r, k), 0, y, 0)),
   ...[1, -1].map((s) => paint(cyl(r * 0.74, Math.min(s * (l - 0.02), s * (l + 0.012)), Math.max(s * (l - 0.02), s * (l + 0.012)), "y"), ends)),
 );
-const sweep = (r: Rail, up: V3, section: (t: number) => readonly V2[], ts: readonly number[], inks: readonly number[]): Solid => {
-  const k = inks.length;
-  const at = (u: number, t: number): V3 => {
-    const d = r.dir(t), side = unit(cross(up, d)), top = cross(d, side), p = section(t), w = (((u * k) % k) + k) % k, i = Math.floor(w), a = p[i]!, c = p[(i + 1) % k]!, s = w - i, x = mix(a[0], c[0], s), y = mix(a[1], c[1], s), o = r.at(t);
-    return [o[0] + side[0] * x + top[0] * y, o[1] + side[1] * x + top[1] * y, o[2] + side[2] * x + top[2] * y];
-  };
-  return patch(at, { u: Array.from({ length: k + 1 }, (_, i): Stop => [i / k, 3]), v: ts.map((t): Stop => [t]), ring: true, flip: true, ink: (u) => inks[Math.min(k - 1, Math.floor(u * k))]! });
-};
 
 const RUN = [-4.1, -3.5, -2.6, -1.3, 0, 1.5, 3.0, 4.2, 4.9];
 const along = (v: readonly number[], at: readonly number[] = RUN): ((y: number) => number) => {
@@ -176,21 +136,6 @@ const strakes = (list: readonly Strake[], ys: readonly number[], ends: number): 
     return { at: y, p: [...h, ...h.slice().reverse().map(([x, z]): V2 => [x, -z]), [d, 0.13 - w], [d + 0.12, 0.13 - w], [d + 0.12, w - 0.13], [d, w - 0.13]].map(([x, z]): Knot => [x!, z!, 1]) };
   }), { c: 0.012, ink: [...inks.slice(0, n - 1), inks[n - 1]!, ...inks.slice(0, n - 1).reverse(), inks[0]!, node, deep, node, inks[0]!], ends });
 };
-interface Spot3 {
-  at: V3;
-  n: V3;
-  fore: V3;
-  down: V3;
-}
-const spotOf = (f: (y: number, q: number) => V2, s: number) => (y: number, q: number, out = 0): Spot3 => {
-  const e = 0.02, p = (u: number, v: number): V3 => {
-    const [x, z] = f(u, v);
-    return [x, u, z * s];
-  };
-  const fore = unit(less(p(y - e, q), p(y + e, q))), w = less(p(y, q + e), p(y, q - e)), n = unit(cross(fore, w)).map((v) => v * s) as unknown as V3;
-  return { at: step(p(y, q), n, out), n, fore, down: unit(cross(n, fore)).map((v) => v * s) as unknown as V3 };
-};
-const lie = (s: Solid, p: Spot3): Solid => pose(s, cross(p.n, p.fore), p.n, p.fore, p.at);
 const fifteen = (h: number, coat: number, t = 0.012): Solid => {
   const k = (list: readonly V2[], x: number): V2[] => list.map(([u, v]): V2 => [(u + x) * h, (v - 0.5) * h]);
   return paint(add(
@@ -199,13 +144,6 @@ const fifteen = (h: number, coat: number, t = 0.012): Solid => {
   ), coat);
 };
 const tri = (a: number, h: number, coat: number, t = 0.014): Solid => paint(extrude(poly([[-a, 0], [a, 0], [0, h]]), "y", -0.03, t), coat);
-const louvre = (w: number, l: number, n: number, coat: number = gun): Solid => add(
-  paint(extrude(rect(w, l, 0.04), "y", -0.03, 0.022, 0.008), coat), paint(extrude(rect(w * 0.8, l * 0.86, 0.02), "y", 0, 0.026), dark),
-  ...spread(-l * 0.74, l * 0.74, n - 1).map((z) => fine(paint(move(turn(box(w * 0.78, 0.01, l * 0.5 / n, 0.003), 0.6, 0, 0), 0, 0.034, z), steel), 0)),
-);
-const cleat = (l: number, coat: number = brass): Solid => paint(add(
-  tube([[0, 0.1, -l], [0, 0.135, -l * 0.4], [0, 0.135, l * 0.4], [0, 0.1, l]], 0.034, { taper: 0.03 }), ...[1, -1].map((s) => move(cyl(0.036, -0.04, 0.12, "y"), 0, 0, s * l * 0.36)), box(0.06, 0.02, l * 0.62, 0.012),
-), coat);
 
 const JAW = [4.4, 5.1, 5.8, 6.45, 7.1], LIPX = along([0.08, 0, -0.2, -0.54, -1.08], JAW), LIPW = along([0.68, 0.56, 0.42, 0.27, 0.05], JAW), LIPH = along([0.32, 0.29, 0.23, 0.16, 0.05], JAW);
 const GUMX = along([0.82, 0.86, 0.88, 0.87, 0.8], JAW), GUMW = along([0.6, 0.48, 0.34, 0.2, 0.03], JAW), RAM = along([1.51, 1.41, 1.27, 1.1, 0.88], JAW);
@@ -349,28 +287,6 @@ function tails(b: Blueprint): void {
   b.nozzle("tail", mouth, WAY, 0.5, "back", true);
 }
 
-type Corner = (y: number) => V2;
-type Lap = readonly [seg: number, q: number, out: number, ink: number];
-const ribs = (ys: readonly number[], list: readonly (readonly [xs: readonly number[], zs: readonly number[]])[]): Corner[] => list.map(([xs, zs]) => {
-  const x = glide(ys, xs), z = glide(ys, zs);
-  return (y) => [x(y), z(y)];
-});
-const clad = (corner: readonly Corner[], list: readonly Lap[], back: readonly (readonly [Corner, number])[], ys: readonly number[], ends: number, c = 0.012): Solid => loft("y", ys.map((y): Slice => ({
-  at: y, p: [...list.map(([s, q, out]): Knot => {
-    const a = corner[s]!(y), e = corner[s + 1]!(y), l = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1, k = (out / l) * Math.min(1, l * 2.6);
-    return [mix(a[0], e[0], q) + (a[1] - e[1]) * k, mix(a[1], e[1], q) + (e[0] - a[0]) * k, 1];
-  }), ...back.map(([f]): Knot => [...f(y), 1])],
-})), { c, ink: [...list.map((s) => s[3]), ...back.map((s) => s[1])], ends });
-const facing = (corner: readonly Corner[], s: number) => {
-  const p = (y: number, q: number): V3 => {
-    const a = corner[s]!(y), e = corner[s + 1]!(y);
-    return [mix(a[0], e[0], q), y, mix(a[1], e[1], q)];
-  };
-  return (y: number, q: number, out = 0): Spot3 => {
-    const e = 0.02, fore = unit(less(p(y - e, q), p(y + e, q))), w = unit(less(p(y, q + e), p(y, q - e))), n = unit(cross(fore, w));
-    return { at: step(p(y, q), n, out), n, fore, down: w };
-  };
-};
 
 const BY = [-0.4, 0.3, 1.0, 1.65, 2.12];
 const BREAST = ribs(BY, [
@@ -380,7 +296,6 @@ const TORSO = ribbed([
   { y: -0.5, p: nine(0.72, 0.5, 0.66, 1.02, 0.1, 0.96, -0.72, 0.5, -0.98) }, { y: 0.6, p: nine(0.96, 0.8, 0.86, 1.62, 0.1, 1.48, -0.86, 0.7, -1.16) }, { y: 1.7, p: nine(0.98, 0.95, 0.88, 2.0, 0.08, 1.84, -0.92, 0.8, -1.28) }, { y: 2.2, p: nine(0.9, 0.86, 0.8, 1.86, 0.05, 1.72, -0.82, 0.76, -1.16) }, { y: 2.56, p: nine(0.62, 0.56, 0.52, 1.05, 0.02, 1.0, -0.62, 0.5, -0.84) },
 ]);
 const GONG: V3 = [0, 1.06, 1.98], GONGWAY = unit([0, 0.1, 1]);
-const both = (s: Solid): Solid => add(s, flip(s));
 function torso(b: Blueprint): void {
   b.armor("chest", paint(TORSO.body({ out: -0.03, c: 0.04 }), deep), { mat: deep, h: 0.03, name: "torso core" });
   const laps: readonly Lap[] = [[0, 0, 0.02, salt], [0, 0.17, 0.045, dark], [0, 0.17, 0, teal], [0, 0.82, 0.045, coral], [0, 1, 0.05, coral], [1, 0, 0.05, coral], [1, 0.15, 0.05, dark], [1, 0.15, 0, teal], [1, 0.83, 0.05, dark], [1, 0.83, 0, salt], [1, 1, 0.03, salt], [2, 0, 0.03, dark], [2, 0.06, 0, teal], [2, 1, 0, teal], [3, 0, 0, teal]];
@@ -492,7 +407,6 @@ function face(b: Blueprint): void {
     ...[-0.18, 0.0, 0.18].map((k) => pin(FACE, nut(0.026), 0.58, k * 3, 0.05)),
   ), { mat: amber, h: 0.016, name: "wheelhouse windows" });
 }
-const bellowsOf = (r: number, y0: number, y1: number, n: number): Solid => turned([[0, y0], ...Array.from({ length: n }, (_, i): V2[] => [[r * 0.86, mix(y0, y1, (i + 0.02) / n)], [r, mix(y0, y1, (i + 0.5) / n)]]).flat(), [r * 0.86, y1], [0, y1]], rubber);
 
 function hat(b: Blueprint): void {
   const line: readonly V2[] = [[0.34, 3.12], [0.7, 2.86], [1.2, 2.44], [1.75, 1.98], [2.25, 1.62], [2.62, 1.42]], u = line.map((_, i) => i / (line.length - 1)), gr = glide(u, line.map((p) => p[0])), gy = glide(u, line.map((p) => p[1]));
@@ -548,14 +462,6 @@ function belly(b: Blueprint): void {
 const SEAT = ribbed([
   { y: -1.0, p: nine(0.46, 0.24, 0.4, 0.44, 0.02, 0.4, -0.4, 0.24, -0.54) }, { y: -0.5, p: nine(0.84, 0.44, 0.74, 0.72, 0.05, 0.66, -0.62, 0.36, -0.9) }, { y: 0.05, p: nine(1.0, 0.62, 0.86, 1.14, 0.1, 1.04, -0.74, 0.5, -1.04) }, { y: 0.42, p: nine(0.9, 0.58, 0.76, 1.1, 0.06, 1.0, -0.68, 0.48, -0.94) },
 ]);
-const cloth = (at: (u: number, v: number) => V3, cols: readonly (readonly [number, number])[], hems: readonly (readonly [number, number])[], n = 14): Solid => {
-  const us = [0, ...cols.map((c) => c[0])], grid = [...us.map((u): Stop => [u, 1]), ...run(0, 1, n).filter(([u]) => us.every((w) => Math.abs(w - u) > 0.02))].sort((p, q) => p[0] - q[0]);
-  const vs = [0, ...hems.map((h) => h[0])], down = [...vs.map((v): Stop => [v, 1]), ...run(0, 1, 8).filter(([v]) => vs.every((w) => Math.abs(w - v) > 0.03))].sort((p, q) => p[0] - q[0]);
-  return patch(at, { u: grid, v: down, t: 0.058, twin: true, lip: 0, ink: (u, v) => {
-    const h = hems.findIndex((k) => v < k[0]), c = cols.find((k) => u < k[0])!;
-    return h >= 0 && hems[h]![1] >= 0 ? hems[h]![1] : c[1];
-  } });
-};
 const VINTA = [[0.22, weft], [0.3, saffron], [0.52, linen], [0.6, indigo], [0.78, weft], [0.84, saffron], [1, linen]] as const;
 const HEM = [[0.8, -1], [0.84, saffron], [0.93, indigo], [1, weft]] as const;
 const rodX = (x0: number, x1: number, y: number, z: number, r = 0.062): Solid => add(paint(tube([[x0, y, z], [(x0 + x1) / 2, y, z + 0.01], [x1, y, z]], r), cane), ...[[x0, -1], [x1, 1]].map(([x, s]) => aim(turned([[0, -0.08], [r + 0.022, -0.08, 0.01], [r + 0.022, 0.03, 0.012], [r * 0.6, 0.08, 0.02], [0, 0.09]], brass), [s!, 0, 0], [x!, y, z])));
@@ -575,12 +481,6 @@ function pelvis(b: Blueprint): void {
   b.frame("skirtB", add(rodX(-1.06, 1.06, 0.16, -0.06), rodX(-1.18, 1.18, -2.14, -0.24, 0.075), ...[1, -1].map((s) => fine(paint(tube([[s * 1.12, -2.18, -0.24], [s * 1.12, -2.4, -0.26], [s * 1.12, -2.62, -0.27]], 0.05, { taper: 0.075 }), cover), 1))), { mat: cane, h: 0.02, name: "back battens" });
 }
 
-const octa = (y: number, f: number, o: number, i: number, k: number, z = 0): Rib => ({ y, p: ([[0, f], [o * 0.7, f * 0.62], [o, -0.04], [o * 0.74, -k * 0.7], [0, -k], [-i * 0.74, -k * 0.7], [-i, -0.04], [-i * 0.7, f * 0.62]] as V2[]).map(([u, v]): Knot => [u, v + z, 1]) });
-const hexa = (y: number, fw: number, f: number, o: number, i: number, m: number, k: number, kw: number, z = 0): Rib => ({ y, p: ([[fw, f], [o, m], [o * 0.92, -m], [kw, -k], [-kw, -k], [-i * 0.92, -m], [-i, m], [-fw, f]] as V2[]).map(([u, v]): Knot => [u, v + z, 1]) });
-const lames = (f: Ribbed, y0: number, y1: number, n: number, a0: number, a1: number, coat: (i: number) => number, high = 0.075, base = 0.02): Solid => add(...Array.from({ length: n }, (_, i) => {
-  const p = mix(y0, y1, i / n), q = mix(y0, y1, (i + 1) / n) - 0.05;
-  return panel(f, [p, (p + q) / 2, q], a0, a1, coat(i), (y) => base + high * ((y - p) / (q - p)), 0.07, 0.014);
-}));
 const PAULDRON = ribs([-1.95, -1.5, -0.8, 0, 0.8, 1.4], [
   [[0.14, 0.12, 0.05, 0.02, 0.06, 0.16], [0.03, 0.36, 0.74, 0.86, 0.78, 0.5]], [[0.22, 0.38, 0.52, 0.52, 0.5, 0.5], [0.03, 0.3, 0.61, 0.74, 0.68, 0.44]], [[0.28, 0.64, 0.93, 1.0, 0.96, 0.84], [0, 0, 0, 0, 0, 0]], [[0.2, 0.26, 0.33, 0.34, 0.34, 0.36], [-0.03, -0.4, -0.8, -0.96, -0.86, -0.54]], [[0.1, -0.1, -0.42, -0.58, -0.48, -0.18], [-0.03, -0.48, -0.96, -1.14, -1.0, -0.58]],
 ]);

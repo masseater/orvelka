@@ -94,6 +94,8 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const scaly = like(19);
   const cane = like(20);
   const wicker = like(21);
+  const nashiji = like(23);
+  const urushi = max(like(22), nashiji);
   const soft = max(tyre, max(quilt, tape));
   const laid = max(max(sheath, works), max(concrete, stone));
   const only = (list: readonly (readonly [Node<"float">, number])[], rest: number): Node<"float"> => list.reduce((sum, [on, v]) => sum.add(on.mul(v - rest)) as unknown as Node<"float">, float(rest) as unknown as Node<"float">);
@@ -128,7 +130,7 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
 
   const crease = smoothstep(0.62, 0.16, ao);
   const down = clamp(float(1).sub(p.y.div(9)), 0, 1).mul(dust);
-  const hard = float(1).sub(max(max(max(soft, max(wood, leather)), max(max(chalky, nacre), max(max(pebble, scaly), max(cane, wicker)))), max(max(cloth, bone), max(concrete, stone)))).mul(smoothstep(0.75, 0.69, rough)).mul(mix(float(0.18), float(1), smoothstep(0.03, 0.16, dot(own, luma))));
+  const hard = float(1).sub(max(max(max(soft, max(wood, leather)), max(max(chalky, nacre), max(max(pebble, scaly), max(max(cane, wicker), urushi)))), max(max(cloth, bone), max(concrete, stone)))).mul(smoothstep(0.75, 0.69, rough)).mul(mix(float(0.18), float(1), smoothstep(0.03, 0.16, dot(own, luma))));
   const chip = smoothstep(0.665, 0.69, flake.add(damage.mul(0.14)).add(down.mul(0.05))).mul(ridge).mul(smoothstep(0.2, 0.05, metal)).mul(hard);
   const scratch = near.z.mul(smoothstep(0.42, 0.7, wide.w.add(damage.mul(0.25)))).mul(paint).mul(mix(float(0.16), float(0.75), damage)).mul(hard);
   const low = clamp(float(1).sub(p.y.div(4.6)), 0, 1).mul(dust);
@@ -170,6 +172,15 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const plait = mix(float(0.82), split, clamp(float(1.3).sub(thin.mul(0.9)), 0, 1));
   const culm = mix(float(0.88), float(1.08), cloud.mul(0.5).add(near.w.mul(0.5))).mul(float(1).sub(smoothstep(0.6, 0.76, flake).mul(0.2)));
   c = c.mul(mix(float(1), plait, wicker)).mul(mix(float(1), culm, cane)) as unknown as Node<"vec3">;
+  const depth = clamp(dot(normalView, positionViewDirection), 0, 1);
+  c = mix(c, c.mul(mix(float(0.62), float(1.16), depth)).mul(mix(vec3(1, 1, 1), vec3(1.9, 1.35, 0.8), ridge)).add(vec3(0.085, 0.011, 0.006).mul(ridge)), urushi) as unknown as Node<"vec3">;
+  const sown = uvp.mul(23), sprung = abs(gx.x).add(abs(gx.y)).add(abs(gy.x)).add(abs(gy.y)).mul(23);
+  const seed = sown.floor(), chance = hash(seed.x.add(seed.y.mul(57))), drift = hash(seed.x.mul(3).add(seed.y.mul(91)));
+  const leafy = smoothstep(0.3, 0.62, cloud.mul(0.6).add(near.w.mul(0.4)));
+  const grit = mix(float(0.12), float(0.34), smoothstep(0.55, 1, chance)).mul(mix(float(0.6), float(1.1), leafy));
+  const speck = smoothstep(grit.add(0.05), grit.sub(0.04), length(sown.fract().sub(0.5).add(vec2(drift.sub(0.5), chance.mul(7).fract().sub(0.5)).mul(0.5)))).mul(smoothstep(0.5, 0.56, chance));
+  const sparkle = mix(speck, float(0.05).mul(mix(float(0.4), float(1.3), leafy)), smoothstep(0.35, 1.1, sprung)).mul(nashiji);
+  c = mix(c, vec3(0.86, 0.56, 0.2).mul(mix(float(0.55), float(1.25), drift)), sparkle) as unknown as Node<"vec3">;
   const chalk = ridge.mul(smoothstep(0.3, 0.62, flake)).mul(0.6).add(smoothstep(0.58, 0.8, near.w.mul(0.55).add(cloud.mul(0.45))).mul(0.4));
   c = c.mul(mix(float(1), mix(float(0.72), float(1.3), near.w), tyre)).add(vec3(0.075, 0.073, 0.07).mul(chalk.mul(tyre))) as unknown as Node<"vec3">;
   c = c.mul(mix(float(1), float(1).add(thread.mul(0.13)).mul(mix(float(0.9), float(1.08), cloud)).mul(float(1).add(ridge.mul(0.1))), quilt)) as unknown as Node<"vec3">;
@@ -190,9 +201,9 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   m.normalNode = normalize(mix(normalView.add(buckle), lens, prism)) as unknown as Node<"vec3">;
   m.aoNode = ao as unknown as Node<"float">;
   m.roughnessNode = mix(clamp(rough.add(cloud.sub(0.5).mul(mix(float(0.14), float(0.05), anod))).add(grain.sub(0.5).mul(mix(float(0.05), float(0.16), metal))).add(film.mul(0.9)).add(crease.mul(0.2)).add(soot.mul(0.5)).add(cast.mul(near.w.sub(0.4)).mul(0.5)).add(max(wood, laid).mul(seam).mul(0.24)).add(leather.mul(near.w.sub(0.5)).mul(0.36)).add(tyre.mul(near.w.sub(0.55)).mul(0.4)).add(patina.mul(0.42)).sub(tide.mul(0.34)).add(rust.mul(0.3)), 0.14, 1), rough.add(grain.mul(0.05)), prism);
-  m.metalnessNode = clamp(max(metal, max(chip.mul(0.8), scratch.mul(0.5))).sub(film).sub(patina.mul(0.8)), 0, 1);
+  m.metalnessNode = clamp(max(max(metal, sparkle), max(chip.mul(0.8), scratch.mul(0.5))).sub(film).sub(patina.mul(0.8)), 0, 1);
   m.clearcoatNode = smoothstep(0.62, 0.42, rough).mul(max(paint, prism)).mul(float(1).sub(max(film.mul(2.4), max(chip, soot)))).mul(float(1).sub(crease)).mul(mix(float(0.75), float(1), prism));
-  m.clearcoatRoughnessNode = mix(clamp(cloud.sub(0.5).mul(0.16).add(0.24).add(grain.mul(0.06)), 0.1, 0.6), float(0.08), prism);
+  m.clearcoatRoughnessNode = mix(clamp(cloud.sub(0.5).mul(0.16).add(mix(float(0.24), float(0.09), urushi)).add(grain.mul(mix(float(0.06), float(0.02), urushi))), 0.05, 0.6), float(0.08), prism);
 
   const facing = clamp(dot(normalView, positionViewDirection), 0, 1);
   const play = facing.mul(1.7).add(cloud.mul(1.2)).add(near.w.mul(0.16));

@@ -34,7 +34,7 @@ export const capstan: MachineSpec = {
         id: "capstan.fly.main", label: "舳先砲", help: "変形中。舳先の向いた先へ撃つ。向きを合わせないと当たらない。巻胴は緩まない", weapon: "shot", feed: "capstan.main",
         use: { for: "poke", at: [40, 190], weight: 4 },
         start: 11, total: 34, move: "free", face: "keep", kick: 0.2,
-        spawns: [{ at: 11, from: [0, 8, 16], nose: 12 * DEG, shot: slug({ dmg: 92, speed: 8.8 }) }],
+        spawns: [{ at: 11, from: [0, 2.6, 12.3], nose: 12 * DEG, shot: slug({ dmg: 92, speed: 8.8 }) }],
       },
       sub: {
         id: "capstan.fly.sub", label: "空巻き", help: "変形中。飛びながら巻胴を1回巻く", weapon: "special", cost: 300, mode: { wind: 3 },
