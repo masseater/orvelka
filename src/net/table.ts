@@ -107,11 +107,17 @@ export function admit(t: Table, id: string, name: string, hands: unknown): Membe
   return m;
 }
 
+function refill(t: Table): void {
+  arrange(t);
+  const seated = new Set(t.seats.flatMap((q) => (q.no === null ? [] : [q.no])));
+  if (!t.bout && seated.size < 2) for (const q of t.seats) q.ready = false;
+}
+
 export function dismiss(t: Table, no: number, random: () => number): boolean {
   if (t.bout?.seats.includes(no) || !t.members.some((m) => m.no === no)) return false;
   t.members = t.members.filter((m) => m.no !== no);
   for (const q of t.seats) if (q.no === no) vacate(q);
-  arrange(t);
+  refill(t);
   muster(t, random);
   return true;
 }
@@ -180,7 +186,7 @@ function obey(t: Table, m: Member, wish: Wish, host: number): boolean {
     if (hand.rests) return false;
     hand.rests = true;
     if (at >= 0) vacate(t.seats[at]!);
-    arrange(t);
+    refill(t);
     return true;
   }
   if (wish.do !== "sit" || !whole(wish.seat, 4) || !open(t, wish.seat) || wish.seat === at) return false;

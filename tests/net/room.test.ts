@@ -95,6 +95,17 @@ describe("部屋の決まり", () => {
     }
   });
 
+  test("席に残った人が1人になると準備は外れ、CPU との試合が勝手に始まらない", () => {
+    for (const leave of [(t: Table) => ask(t, 2, { do: "stand", hand: 0 }), (t: Table) => dismiss(t, 2, even)]) {
+      const t = fill(1, 1);
+      ask(t, 1, { do: "ready", ready: true });
+      expect(leave(t)).toBe(true);
+      expect([t.bout, t.seats[0]]).toEqual([null, { no: 1, hand: 0, ready: false }]);
+      ask(t, 1, { do: "ready", ready: true });
+      expect(t.bout!.seats).toEqual([1, null, null, null]);
+    }
+  });
+
   test("準備をした人がいるときだけ、残りの席を待たずに始められる", () => {
     const t = fill(1, 1, 1);
     hurry(t, even);

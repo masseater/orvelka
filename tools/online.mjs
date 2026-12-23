@@ -9,10 +9,10 @@ import { serve } from "./serve.mjs";
 
 const only = process.argv[2]?.split(",");
 const weather = process.argv[3]?.split(",");
-const { CROSSING, SHIP } = process.env;
+const { CROSSING, SHIP, FLEET = "ミナミ,カワセミ", START = "0", ROUNDS = "8" } = process.env;
 const SHELL = "/opt/pw-browsers/chromium_headless_shell";
 const SAVE = "orvelka.save.v1";
-const WAIT = weather || CROSSING ? 240000 : 90000;
+const WAIT = CROSSING ? 1200000 : weather ? 240000 : 90000;
 const GUARD = 40;
 const server = await serve(weather && "0.0.0.0");
 const hulls = new Map();
@@ -80,7 +80,7 @@ async function sail(fleet, name, { hash = "", save = {}, page: more = {} } = {})
   const rush = strait ? 1 : fleet.rush;
   fleet.berths = (fleet.berths ?? 0) + 1;
   const init = [haste(rush), `localStorage.getItem("${SAVE}") ?? localStorage.setItem("${SAVE}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`];
-  const t = await open(await hull(fleet.berths), { url: server.url, query: `?manual&short&seed=11${hash}`, init, harbor, context: { permissions: ["clipboard-read", "clipboard-write"] }, ...more });
+  const t = await open(await hull(fleet.berths), { url: server.url, query: `?manual&short&seed=11${hash}`, init, harbor, ...more });
   opened.push(t);
   await t.page.evaluate(GOING, rush);
   t.name = name;
@@ -110,7 +110,7 @@ async function sail(fleet, name, { hash = "", save = {}, page: more = {} } = {})
     const { shell, match: m } = window.orvelka;
     const b = shell.party?.room?.bout;
     return {
-      page: shell.menu.page, stage: shell.party?.stage, rows: shell.menu.spec?.rows.map((r) => `${r.id}|${r.label}|${r.value?.() ?? ""}|${r.off ?? ""}`), crew: document.querySelector(".crew")?.innerText.replace(/\s+/g, " "), lead: document.querySelector(".lead")?.textContent, note: document.querySelector(".signals")?.innerText.replace(/\s+/g, " "), told: window.told,
+      page: shell.menu.page, stage: shell.party?.stage, trouble: shell.party?.trouble, relays: shell.party?.span?.relays, unreached: shell.party?.span?.unreached?.size, rows: shell.menu.spec?.rows.map((r) => `${r.id}|${r.label}|${r.value?.() ?? ""}|${r.off ?? ""}`), crew: document.querySelector(".crew")?.innerText.replace(/\s+/g, " "), lead: document.querySelector(".lead")?.textContent, note: document.querySelector(".signals")?.innerText.replace(/\s+/g, " "), told: window.told,
       match: m && { frame: m.world.frame, over: m.world.over, hint: m.huds[0].hint, ended: m.ended && { winner: m.ended.winner, hash: m.ended.hash, frames: m.ended.frames } }, bout: b && { phase: Math.round(b.phase(performance.now())), final: b.final, head: b.timeline.head, delay: b.delay },
     };
   });
@@ -144,8 +144,9 @@ async function sail(fleet, name, { hash = "", save = {}, page: more = {} } = {})
     const { span } = window.orvelka.shell.party;
     return Promise.all(Object.values(span.harbor.getPeers()).map(async ({ connection }) => {
       const all = new Map(await connection.getStats());
-      const { selectedCandidatePairId: id } = [...all.values()].find((s) => s.type === "transport");
-      const pair = all.get(id);
+      const list = [...all.values()];
+      const id = list.find((s) => s.type === "transport")?.selectedCandidatePairId;
+      const pair = all.get(id) ?? list.find((s) => s.type === "candidate-pair" && s.state === "succeeded" && s.nominated);
       const end = ({ candidateType, protocol }) => `${candidateType}/${protocol}`;
       return `${end(all.get(pair.localCandidateId))} - ${end(all.get(pair.remoteCandidateId))} ${Math.round(pair.currentRoundTripTime * 1000)}ms`;
     }));
@@ -185,6 +186,13 @@ const join = async (fleet, name, hash, more) => enter(await sail(fleet, name, { 
 
 const crewed = (t, n) => t.until((k) => window.orvelka.shell.party.room.table.members.length === k, n);
 
+const codeOf = (text) => {
+  const seed = createHash("sha256").update(text).digest();
+  return Array.from({ length: 6 }, (_, i) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[seed[i] % 31]).join("");
+};
+
+const berth = (t, code, founder) => t.page.evaluate(([c, first]) => window.orvelka.shell.enterRoom(c, first), [code, founder]);
+
 async function sortie(ships) {
   for (const t of ships) {
     await t.drive(GUARD);
@@ -205,7 +213,7 @@ async function same(ships) {
 const scenes = {
   async room(opened) {
     const fleet = { opened, harbor: new Harbor(), rush: 4 };
-    const a = await found(fleet, "ミナミ");
+    const a = await found(fleet, "ミナミ", { page: { context: { permissions: ["clipboard-read", "clipboard-write"] } } });
     await a.choose("招待リンクをコピー");
     const link = await a.page.evaluate(() => navigator.clipboard.readText());
     must(link.endsWith(a.hash), `リンクが違う ${link}`);
@@ -410,18 +418,16 @@ const scenes = {
     return same([a, b, c]);
   },
   async crossing(opened) {
-    const names = ["ミナミ", "カワセミ"];
-    const seed = createHash("sha256").update(CROSSING).digest();
-    const code = Array.from({ length: 6 }, (_, i) => "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[seed[i] % 31]).join("");
+    const names = FLEET.split(",");
     const fleet = { opened, rush: 1 };
     const ships = await Promise.all((SHIP ? [SHIP] : names).map(async (name) => {
       const t = await sail(fleet, name);
       await t.press("Enter");
       await t.at("home");
       const from = Date.now();
-      await t.page.evaluate(([c, founder]) => window.orvelka.shell.enterRoom(c, founder), [code, name === names[0]]);
+      await berth(t, codeOf(CROSSING), name === names[0]);
       await t.stage("in");
-      await crewed(t, 2);
+      await crewed(t, names.length);
       console.log(name, `${Math.round((Date.now() - from) / 1000)}秒で相手とつながった`, JSON.stringify(await t.page.evaluate(() => window.orvelka.shell.party.span.relays)), ...(await t.lines()));
       await t.page.waitForTimeout(3000);
       return t;
@@ -441,6 +447,51 @@ const scenes = {
       t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !dry.includes(e)));
     }
     return end;
+  },
+  async meet(opened) {
+    const names = FLEET.split(",");
+    const fleet = { opened, rush: 1 };
+    const ships = await Promise.all((SHIP ? [SHIP] : names).map(async (name) => {
+      const t = await sail(fleet, name);
+      t.lanes = new Map();
+      t.page.on("websocket", (ws) => {
+        const lane = { sent: 0, got: 0, bad: new Set() };
+        t.lanes.set(new URL(ws.url()).host, lane);
+        ws.on("framesent", ({ payload }) => (lane.sent += String(payload).startsWith('["EVENT"') ? 1 : 0));
+        ws.on("framereceived", ({ payload }) => {
+          const [kind, a, ok, why] = JSON.parse(String(payload));
+          if (kind === "EVENT") lane.got++;
+          else if (kind === "OK" && !ok) lane.bad.add(why);
+          else if (kind === "NOTICE") lane.bad.add(a);
+          else if (kind === "CLOSED") lane.bad.add(ok);
+        });
+      });
+      await t.press("Enter");
+      await t.at("home");
+      return t;
+    }));
+    const from = Number(START) * 1000 || Date.now();
+    let late = 0;
+    for (let k = 0; k < Number(ROUNDS); k++) {
+      const at = from + k * 60000;
+      if (at + 5000 < Date.now()) continue;
+      await new Promise((done) => setTimeout(done, at - Date.now()));
+      await Promise.all(ships.map(async (t) => {
+        t.lanes.clear();
+        const began = Date.now();
+        await berth(t, codeOf(`${CROSSING} ${k}`), t.name === names[0]);
+        const met = await t.page.waitForFunction((n) => window.orvelka.shell.party?.room?.table?.members.length === n && window.orvelka.shell.party.room.me, names.length, { timeout: 45000, polling: 50 }).then(() => true, () => false);
+        const took = ((Date.now() - began) / 1000).toFixed(1);
+        const { stage, trouble, relays, unreached } = await t.see();
+        console.log(t.name, `${k + 1}回目`, met ? `${took}秒でつながった ${await t.lines()}` : `つながらない ${JSON.stringify({ stage, trouble, unreached })}`, `中継 ${relays?.open}/${relays?.all}`, [...t.lanes].map(([host, l]) => `${host} 送${l.sent} 受${l.got}${l.bad.size ? ` ${[...l.bad]}` : ""}`).join("、"));
+        if (!met) late++;
+      }));
+      await new Promise((done) => setTimeout(done, Math.max(0, at + 50000 - Date.now())));
+      for (const t of ships) await t.page.evaluate(() => window.orvelka.shell.leaveRoom());
+    }
+    for (const t of ships) t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !e.includes("wss://")));
+    must(!late, `${late}回つながらなかった`);
+    return `${ROUNDS}回`;
   },
   async barred(opened) {
     const fleet = { opened, harbor: new Harbor(), rush: 4 };
@@ -469,7 +520,10 @@ const scenes = {
   },
 };
 
-if (!CROSSING) delete scenes.crossing;
+if (!CROSSING) {
+  delete scenes.crossing;
+  delete scenes.meet;
+}
 if (!strait) delete scenes.sever;
 const ok = await runAll(scenes, only, Number(process.env.WIDTH ?? 1), () => undefined);
 for (const b of hulls.values()) await (await b).close();

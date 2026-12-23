@@ -103,7 +103,7 @@ function seeking(app: App, party: Party): Spec {
   return {
     title: "ヘヤ", rows: [
       { id: "cancel", label: "やめる", act: () => app.leaveRoom() },
-      ...(stage === "seeking" && trouble ? [{ id: "found", label: "この番号で部屋を開く", lead: "先に開いておくと、同じ番号で入った人とつながる", act: () => party.found() }] : []),
+      ...(stage === "seeking" && trouble ? [{ id: "go", label: "この番号で部屋を開く", lead: "先に開いておくと、同じ番号で入った人とつながる", act: () => party.found() }] : []),
     ],
     body: trouble ? `<p class="warn">${WHY[trouble]}</p>` : "", lead,
   };
@@ -213,11 +213,12 @@ export function room(app: App): Page {
       });
       const { delay } = app.save.online;
       const auto = fairDelay(r);
+      const go = readyRow(app, party, r, t);
       return {
-        title: "ヘヤ", ...head, body: crewHtml(berths(app, party, r, t), [["見学", watching], ["席待ち", standing]], party.trouble && party.trouble !== "nobody" ? WHY[party.trouble] : ""),
+        title: "ヘヤ", ...head, ...(go.off ? {} : { start: go.act }), body: crewHtml(berths(app, party, r, t), [["見学", watching], ["席待ち", standing]], party.trouble && party.trouble !== "nobody" ? WHY[party.trouble] : ""),
         panel: () => tiesPanel(ties, delay ? `${delay}コマ` : `${auto}コマ<small>おまかせ。回線に合わせて試合ごとに決まる</small>`, [`まとめ役は${r.hosting ? "自分" : esc(host ? nameOf(host) : "")}。抜けても、ほかの人が引き継ぐ`]),
         rows: [
-          readyRow(app, party, r, t), ...handRows(app, party, t, me),
+          go, ...handRows(app, party, t, me),
           { id: "rules", label: "試合の決まり", head: "部屋", value: () => `${t.rule.duel ? "1対1" : "2対2"}　${stageName(t.rule.stage)}`, lead: r.hosting ? "人数、ステージ、組の決め方、CPU を決める" : `決めるのは ${host ? nameOf(host) : ""}`, act: () => app.menu.open(rules(app)) },
           invite(app, party), quit(app, party),
         ].map((row) => ({ focus: beside(app, "me"), ...row })),

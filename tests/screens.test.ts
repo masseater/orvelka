@@ -458,6 +458,14 @@ describe("部屋でのランダム", () => {
     s.tick([]);
   };
 
+  it("どの行にいても、START で準備ができる", async () => {
+    const s = await enter();
+    s.menu.to("room", "rules");
+    press(s, "start");
+    wait(s);
+    expect(s.played).toEqual(["live"]);
+  });
+
   it("一覧から決めると引いた機体が席に着き、回っている間の決定は止めるだけになる", async () => {
     const s = await enter();
     s.menu.to("room", "machine0");

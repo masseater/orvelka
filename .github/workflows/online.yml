@@ -4,23 +4,33 @@ on:
   workflow_dispatch:
     inputs:
       check:
-        description: crossing は別の場所の2台で対戦する。engines はブラウザの種類ごとの計算を比べる
+        description: meet は別の場所の2台が会えるかを8回ずつ、crossing はその2台の対戦を最後まで、engines はブラウザの種類ごとの計算を確かめる
         type: choice
-        options: [crossing, engines]
+        options: [meet, crossing, engines]
       url:
-        description: crossing で開くページの住所。空なら、選んだブランチを手元で動かす
+        description: meet と crossing で開くページの住所。空なら、選んだブランチを手元で動かす
 
 permissions: {}
 
 jobs:
-  crossing:
-    if: inputs.check == 'crossing'
+  clock:
+    if: inputs.check == 'meet'
+    runs-on: ubuntu-latest
+    outputs:
+      start: ${{ steps.now.outputs.start }}
+    steps:
+      - id: now
+        run: echo "start=$(($(date +%s) + 180))" >> "$GITHUB_OUTPUT"
+
+  meet:
+    needs: clock
     strategy:
       fail-fast: false
       matrix:
+        pair: [1, 2, 3, 4]
         ship: [ミナミ, カワセミ]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - &clone
         run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
@@ -34,6 +44,27 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: node tools/online.mjs meet
+        env:
+          CHANNEL: chrome
+          CROSSING: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.pair }}
+          SHIP: ${{ matrix.ship }}
+          START: ${{ needs.clock.outputs.start }}
+          URL: ${{ inputs.url }}
+
+  crossing:
+    if: inputs.check == 'crossing'
+    strategy:
+      fail-fast: false
+      matrix:
+        ship: [ミナミ, カワセミ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - *clone
+      - *node
+      - *install
+      - *driver
       - run: node tools/online.mjs crossing
         env:
           CHANNEL: chrome
