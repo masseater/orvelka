@@ -215,6 +215,17 @@ describe("被弾", () => {
     expect(cut).toBeDefined();
     expect(r.log.filter((e) => e.t === "hit" && e.b === 0 && e.f > cut!.f).length).toBe(0);
   });
+  test("正面から格闘を出し合うと、先に刃が出た方だけが当たり、同じ格闘なら両方に当たる", () => {
+    const meet = (foe: string) => {
+      const r = rig([0, null, 0, null], { dist: 60 });
+      r.play(["5B*2 5*40", undefined, `${foe}B*2 5*40`]);
+      return r.log.filter((e) => e.t === "hit" || e.t === "clash");
+    };
+    const even = meet("5");
+    expect(even.slice(0, 3).map((e) => [e.t, e.f - even[0]!.f])).toEqual([["hit", 0], ["hit", 0], ["clash", 0]]);
+    const beaten = meet("8");
+    expect(beaten.map((e) => [e.t, e.a])).toEqual([["hit", 0]]);
+  });
   test("補正の下限は1割、350を超えた分は4分の1", () => {
     const r = solo(0, 0, 90);
     const v = r.w.fighters[1]!;

@@ -113,6 +113,7 @@ SKIPJACK は、ブーストを使わずに跳ねる特殊格闘と、レバー�
 | 項目 | 元の値 | 版 | 出典 | 採用値 |
 | --- | --- | --- | --- | --- |
 | 横格闘が当たるまで | 11F〜21F | MBON | [横格の発生](https://exvsmbon.fc2.net/blog-entry-16.html) | 格闘機11F〜14F、万能13F、射撃機と支援機14F〜17F |
+| 正面からの出し合い | 発生の早い格闘が勝つ。同時なら相打ちになり、当てた効果の重い側が有利 | 2 | [フリーダム](https://w.atwiki.jp/exvs2/pages/26.html)、[アヴァランチエクシア](https://w.atwiki.jp/exvs2/pages/167.html)、[百式](https://w.atwiki.jp/exvs2/pages/79.html) | 先に刃が出た方だけが当たる。同じフレームなら両方に当たる |
 | 格闘初段 | 補正-20%(格闘機-18%)、ダウン値1.7 | 2 | [ダメージ計算](https://www.dragonicfighter.net/entry/2018/11/03/230142)、[覚醒](https://www.dragonicfighter.net/entry/2019/09/30/082740) | 同じ |
 | 格闘を出し切ったダウン値 | 一般は3.0 | 2 | [覚醒](https://www.dragonicfighter.net/entry/2019/09/30/082740) | 3.0 |
 | 強制ダウン | ダウン値5 | 2 | [検証](https://w.atwiki.jp/exvs2/pages/249.html) | 5 |

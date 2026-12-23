@@ -3,7 +3,7 @@ import { clearAssists, dismissAll, stepAssists } from "./assist.ts";
 import { PI, TAU, clamp, cos, len2, sin } from "./math.ts";
 import { endAction, gainEx, setState, type Hit } from "./hit.ts";
 import { NEUTRAL, readInput } from "./input.ts";
-import { settle, stepFighter } from "./fighter.ts";
+import { settle, stepFighter, travel } from "./fighter.ts";
 import { resolveHits } from "./resolve.ts";
 import { stepShots } from "./shots.ts";
 import { pushOut } from "./stage.ts";
@@ -108,7 +108,8 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
     readInput(f.input, inputs[f.slot] ?? NEUTRAL, m.charge.shot, m.charge.melee, f.st === ST.guard || f.st === ST.guardHit, m.morph !== undefined);
   }
   const order = w.frame % 2 ? w.fighters : w.fighters.slice().reverse();
-  for (const f of order) stepFighter(w, f, hits);
+  const moving = order.filter((f) => stepFighter(w, f, hits));
+  for (const f of moving) travel(f);
   separate(w);
   for (const f of w.fighters) {
     if (f.st === ST.dead) continue;

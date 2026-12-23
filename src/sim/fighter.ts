@@ -1028,9 +1028,9 @@ function reloadAll(w: World, f: Fighter): void {
   });
 }
 
-export function stepFighter(w: World, f: Fighter, hits: Hit[]): void {
+export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
   const i = f.input;
-  if (f.st === ST.dead) return;
+  if (f.st === ST.dead) return false;
   if (i.searchHit) {
     f.target = pickTarget(w, f, f.target);
     emit(w, "search", f, 0, "", f.target);
@@ -1079,7 +1079,7 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): void {
   if (f.stop > 0) {
     f.stop--;
     if (i.cmd === CMD.burst) command(w, f);
-    return;
+    return false;
   }
   if (f.boost <= 0 && !f.grounded && isFree(f)) f.airborneOver++;
   if (f.airborneOver < M.overheatPenalty) command(w, f);
@@ -1088,7 +1088,10 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): void {
   if (f.hop && ++f.hopAge === SYSTEM.input.hopSure) emit(w, "jump", f, f.hop === HOP.low ? 2 : 1);
   if (f.mk) updateMelee(w, f, hits);
   else if (f.act) updateAction(w, f, hits);
+  return true;
+}
 
+export function travel(f: Fighter): void {
   f.x += f.vx + f.kickX;
   f.y += f.vy;
   f.z += f.vz + f.kickZ;
