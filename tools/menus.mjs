@@ -1,0 +1,500 @@
+import { createRequire } from "node:module";
+import { launch } from "./browser.mjs";
+import { URL, open, runAll } from "./driver.mjs";
+
+const only = process.argv[2]?.split(",");
+const SIZES = (process.argv[3] ?? "1280x720,1024x768,1920x950,820x1100").split(",").map((s) => s.split("x").map(Number));
+const KEY = "orvelka.save.v1";
+const browser = await launch();
+const must = (ok, why) => {
+  if (!ok) throw new Error(why);
+};
+
+const PADS = `(() => {
+  const list = [null, null, null, null];
+  window.padOn = (i, id = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)") => { list[i] = { id, index: i, connected: true, mapping: "standard", timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) }; };
+  window.padOff = (i) => { list[i] = null; };
+  window.padPress = (i, b, on) => { list[i].buttons[b] = { pressed: on, touched: on, value: on ? 1 : 0 }; };
+  navigator.getGamepads = () => list.slice();
+})()`;
+
+const COUNT = `(() => {
+  if (!window.GPUDevice) return;
+  const textures = new Set(), buffers = new Set();
+  const wrap = (proto, make, set) => { const f = proto[make]; proto[make] = function (d) { const x = f.call(this, d); set.add(x); return x; }; };
+  wrap(GPUDevice.prototype, "createTexture", textures);
+  wrap(GPUDevice.prototype, "createBuffer", buffers);
+  for (const [p, set] of [[GPUTexture.prototype, textures], [GPUBuffer.prototype, buffers]]) { const f = p.destroy; p.destroy = function () { set.delete(this); return f.call(this); }; }
+  window.gpuHeld = () => [textures.size, buffers.size];
+})()`;
+
+async function begin(opened, more = {}) {
+  const t = await open(browser, { size: [1280, 720], ...more });
+  opened.push(t);
+  t.settle = () => t.page.evaluate(() => {
+    window.orvelka.drive(2, false);
+    for (const a of document.getAnimations()) a.finish();
+    window.orvelka.drive(1, false);
+  });
+  t.tap = async (i, b) => {
+    await t.page.evaluate(([p, n]) => window.padPress(p, n, true), [i, b]);
+    await t.drive(2);
+    await t.page.evaluate(([p, n]) => window.padPress(p, n, false), [i, b]);
+    await t.drive(2);
+  };
+  return t;
+}
+
+const audit = () => {
+  const bad = [];
+  const box = (e) => e.getBoundingClientRect();
+  const root = document.querySelector("#ui > div");
+  const [sheet, panel, fleet, rows, ink] = [".sheet", ".panel", ".fleet", ".rows", ".ink"].map((s) => root.querySelector(s));
+  const seen = (e) => box(e).width > 0 && box(e).height > 0;
+  const name = (e) => `${e.tagName}「${e.textContent.trim().slice(0, 18)}」`;
+  const text = (e) => {
+    const r = document.createRange();
+    r.selectNodeContents(e);
+    return r.getBoundingClientRect();
+  };
+  for (const e of root.querySelectorAll(".sheet *, .panel *, .fleet *")) {
+    if (!seen(e) || (e.closest("svg") && e.tagName !== "svg")) continue;
+    const r = box(e);
+    const listed = e.closest(".rows");
+    if (r.right > innerWidth + 1 || r.left < -1 || (!listed && (r.bottom > innerHeight + 1 || r.top < -1))) bad.push(`窓の外 ${name(e)}`);
+    if (!e.children.length && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < 9.5) bad.push(`文字が小さい ${name(e)}`);
+  }
+  if (panel.scrollHeight > panel.clientHeight + 2) bad.push("右の説明が下で切れる");
+  if (panel.scrollWidth > panel.clientWidth + 2) bad.push("右の説明が横で切れる");
+  if (rows.scrollHeight > rows.clientHeight + 2) bad.push("行が収まらない");
+  for (const li of rows.children) {
+    const [b, v] = [li.querySelector("b"), li.querySelector(".value, small")];
+    if (b && v?.textContent && text(b).right > box(v).left + 1) bad.push(`名前と値が重なる ${name(li)}`);
+    if (b && text(b).height > parseFloat(getComputedStyle(b).fontSize) * 2.2) bad.push(`行が折れる ${name(li)}`);
+  }
+  const parts = [...sheet.children].filter((e) => seen(e) && e.textContent.trim());
+  parts.forEach((p, i) => parts.slice(i + 1).forEach((q) => box(p).bottom > box(q).top + 1 && box(p).top < box(q).bottom - 1 && bad.push(`上下が重なる ${name(p)} ${name(q)}`)));
+  const slant = parseFloat(getComputedStyle(root.querySelector(".help")).columnGap) / 2.4 * 12;
+  for (const e of sheet.querySelectorAll("h1, .lead, .rows b, .value, .rows small, kbd, td")) {
+    if (seen(e) && e.textContent.trim() && text(e).right > box(ink).right - (text(e).bottom / innerHeight) * slant) bad.push(`地の外へ出る ${name(e)}`);
+  }
+  if (seen(fleet) && fleet.textContent && innerWidth > innerHeight * 1.1 && box(fleet).right > (panel.textContent ? box(panel).left + slant : innerWidth)) bad.push("一覧が右の説明に重なる");
+  return [...new Set(bad)];
+};
+
+const scenes = {
+  async mouse(opened) {
+    const t = await begin(opened);
+    const { page } = t;
+    const spot = async (label, part) => {
+      await t.settle();
+      const r = await page.evaluate(([l, p]) => {
+        const li = [...document.querySelectorAll(".rows [data-i]")].find((e) => e.querySelector("b").textContent.startsWith(l));
+        const { left, top, width, height } = li.querySelector(p).getBoundingClientRect();
+        return [left + width / 2, top + height / 2, width];
+      }, [label, part ?? "b"]);
+      await page.mouse.move(r[0], r[1]);
+      return r;
+    };
+    const click = async (label, part) => {
+      const [x, y] = await spot(label, part);
+      await page.mouse.click(x, y);
+      await t.drive(3);
+    };
+    await page.mouse.click(640, 300);
+    await t.drive(3);
+    await t.expect("メニュー", "題名をクリック");
+    await page.mouse.move(5, 5);
+    await spot("セッテイ");
+    await t.drive(1);
+    must((await t.row()).label === "セッテイ", "マウスを乗せても選ばれない");
+    const [x, y] = await spot("2×2 タッグ");
+    await page.mouse.down();
+    await page.mouse.up();
+    await t.drive(2);
+    await page.mouse.down({ clickCount: 2 });
+    await page.mouse.up({ clickCount: 2 });
+    await t.drive(2);
+    await t.expect("2×2 タッグ", "二度押しで1つだけ進む");
+    must((await t.row()).id === "me" && x > 0 && y > 0, "二度押しの2回目が次の画面に当たった");
+    const level = () => page.evaluate(() => window.orvelka.shell.form.level);
+    const was = await level();
+    await click("CPU の強さ", ".less");
+    must((await level()) === was - 1, "◀ で減らない");
+    await click("CPU の強さ", ".more");
+    must((await level()) === was, "▶ で増えない");
+    await click("自分の機体");
+    must(await page.evaluate(() => window.orvelka.sheet.cell !== null), "機体の一覧が開かない");
+    await page.locator(".fleet [data-v]", { hasText: "フィッド" }).click();
+    await t.drive(2);
+    must((await t.row()).value.startsWith("フィッド"), "一覧を押しても選べない");
+    await page.mouse.click(300, 300, { button: "right" });
+    await t.drive(2);
+    await t.expect("メニュー", "右クリックで戻る");
+    await click("セッテイ");
+    const [gx, gy, width] = await spot("効果音", ".gauge");
+    await page.mouse.move(gx - width / 4, gy);
+    await page.mouse.down();
+    await t.drive(1);
+    const quarter = await page.evaluate(() => window.orvelka.save.settings.sfx);
+    await page.mouse.move(gx + width * 2, gy, { steps: 4 });
+    await t.drive(1);
+    const full = await page.evaluate(() => window.orvelka.save.settings.sfx);
+    await page.mouse.up();
+    must(Math.abs(quarter - 0.25) < 0.06 && full === 1, `音量の目盛りが ${quarter} と ${full}`);
+    await page.locator(".help [data-on=back]").click();
+    await t.drive(2);
+    await t.expect("メニュー", "下の「戻る」を押す");
+    return "選ぶ、二度押し、◀ ▶、一覧、右クリック、目盛り、戻る";
+  },
+
+  async saves(opened) {
+    const t = await begin(opened);
+    const { page } = t;
+    const again = async () => {
+      await page.reload();
+      await t.until(() => window.orvelka);
+      await t.press("KeyZ");
+    };
+    await t.press("KeyZ");
+    await t.choose("1×1");
+    await t.press("Enter", "ArrowDown", "Enter");
+    await t.press("Escape");
+    await t.choose("セッテイ");
+    await t.pick("効果音");
+    await t.press("ArrowLeft", "ArrowLeft");
+    await t.choose("キーボード 左");
+    await t.choose("射撃 A");
+    await t.press("KeyG");
+    await t.drive(40);
+    const read = () => page.evaluate(() => ({ me: window.orvelka.shell.form.me, sfx: window.orvelka.save.settings.sfx, shot: window.orvelka.save.bindings.keysA.shot }));
+    const before = await read();
+    await again();
+    const after = await read();
+    must(JSON.stringify(before) === JSON.stringify(after) && after.shot === "KeyG" && after.sfx === 0.7 && after.me !== 0, `読み直すと ${JSON.stringify(before)} が ${JSON.stringify(after)}`);
+    const broken = ["{", '{"settings":{"sfx":1e9,"scale":"a","quality":"z"},"last":{"me":999,"stage":-7,"level":2.5},"bindings":{"keysA":{"shot":"KeyW","up":"KeyW"}},"replays":[{"setup":{}},{"words":"@@"}],"training":{"dummy":"none"}}'];
+    for (const raw of broken) {
+      await page.evaluate(([k, v]) => {
+        window.orvelka.shell.stay = true;
+        localStorage.setItem(k, v);
+      }, [KEY, raw]);
+      await again();
+      await t.expect("メニュー", `保存が「${raw.slice(0, 24)}」のとき`);
+      await t.choose("2×2 タッグ");
+      const v = await page.evaluate(() => {
+        const { save, shell } = window.orvelka;
+        return save.settings.sfx >= 0 && save.settings.sfx <= 1 && [0.5, 0.7, 0.85, 1].includes(save.settings.scale) && new Set(Object.values(save.bindings.keysA)).size === 15 && shell.form.me < 12 && save.replays.length === 0;
+      });
+      must(v, `壊れた保存がそのまま使われた ${raw.slice(0, 40)}`);
+    }
+    await page.evaluate((k) => {
+      localStorage.setItem("other.app", "1");
+      localStorage.setItem(k, "{}");
+    }, KEY);
+    await again();
+    await t.choose("セッテイ");
+    await t.pick("保存した内容を全て消す");
+    await t.press("Enter");
+    await t.drive(24);
+    await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter").then(() => page.evaluate(() => setTimeout(() => window.orvelka.drive(2, false))))]);
+    await t.until(() => window.orvelka);
+    must(await page.evaluate((k) => localStorage.getItem("other.app") === "1" && JSON.parse(localStorage.getItem(k)).settings.sfx === 0.8, KEY), "消したあとの保存が違う");
+    return `読み直しても残る、壊れた保存${broken.length}通りで起動、消しても他のページの保存は残る`;
+  },
+
+  async assign(opened) {
+    const t = await begin(opened, { init: PADS });
+    const { page } = t;
+    const bound = (id, a) => page.evaluate(([d, x]) => window.orvelka.save.bindings[d][x], [id, a]);
+    await t.press("KeyZ");
+    await t.choose("セッテイ");
+    await t.choose("キーボード 左");
+    await t.choose("射撃 A");
+    must((await t.row()).value.startsWith("押す"), "待っている表示が出ない");
+    await t.press("Escape");
+    must((await bound("keysA", "shot")) === "KeyJ" && (await t.said()).includes("やめた"), "Esc でやめられない");
+    await t.expect("キーボード", "Esc で画面まで戻った");
+    await t.press("Enter");
+    await t.press("KeyK");
+    must((await bound("keysA", "shot")) === "KeyK" && (await bound("keysA", "melee")) === "KeyJ", "使用中のキーが入れ替わらない");
+    await t.press("Enter");
+    await t.press("F5");
+    must((await t.said()).includes("割り当てられない"), "ブラウザのキーを断らない");
+    await t.press("Enter");
+    await page.mouse.click(700, 660);
+    await t.drive(2);
+    must((await t.said()).includes("やめた"), "クリックでやめられない");
+    await t.choose("ポーズ");
+    await t.press("KeyG");
+    must((await bound("keysA", "pause")) === "KeyG", "ポーズを変えられない");
+    await t.press("Escape");
+    await t.expect("セッテイ", "ポーズのキーを変えたあとの Esc");
+    await t.choose("パッド 1");
+    await t.press("Enter");
+    must((await t.said()).includes("つながっていない"), "つながっていないパッドの理由が出ない");
+    await page.evaluate(() => window.padOn(0));
+    await t.tap(0, 3);
+    await t.choose("射撃 A");
+    await t.tap(0, 0);
+    must((await bound("pad0", "shot")) === "b0", "決定のボタンを割り当てられない");
+    await t.expect("パッド", "割り当てに使ったボタンが決定にもなった");
+    await t.press("Enter");
+    await page.evaluate(() => window.padOff(0));
+    await t.drive(2);
+    must((await t.said()).includes("切れた"), "抜けたパッドを待ち続ける");
+    await page.evaluate(() => window.padOn(0, "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)"));
+    await t.tap(0, 1);
+    must((await page.locator(".help").textContent()).includes("A決める"), "任天堂のパッドで決定の表記が違う");
+    return "やめる、入れ替え、断る、ポーズの変更、パッドの割り当てと切断";
+  },
+
+  async files(opened) {
+    const t = await begin(opened);
+    const { page } = t;
+    await t.press("KeyZ");
+    await t.choose("1×1");
+    await t.pick("CPU の強さ");
+    await t.press("ArrowLeft", "ArrowLeft");
+    await t.choose("シュツゲキ");
+    await t.inMatch("battle");
+    for (let k = 0; k < 40 && !(await t.title()); k++) await t.drive(600);
+    await t.drive(45);
+    await t.choose("メニューへ");
+    await t.arrive("メニュー");
+    await t.choose("リプレイ");
+    await t.press("Enter");
+    const [saved] = await Promise.all([page.waitForEvent("download"), t.choose("ファイルに書き出す")]);
+    const chunks = [];
+    for await (const c of await saved.createReadStream()) chunks.push(c);
+    const text = Buffer.concat(chunks).toString();
+    const replay = JSON.parse(text);
+    await t.choose("消す");
+    await t.drive(2);
+    must((await page.evaluate(() => window.orvelka.save.replays.length)) === 0, "リプレイを消せない");
+    const give = async (body) => {
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), t.choose("ファイルから読む")]);
+      await chooser.setFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from(body) });
+      await page.waitForTimeout(150);
+      await t.drive(3);
+      return t.said();
+    };
+    for (const body of ["x", "{}", '{"setup":{}}', JSON.stringify({ ...replay, words: "@" }), JSON.stringify({ ...replay, setup: { ...replay.setup, stage: 99 } })]) must((await give(body)).includes("ではない"), `違うファイルを受け取った ${body.slice(0, 20)}`);
+    must((await give(JSON.stringify({ ...replay, rev: 0 }))).includes("前の版"), "前の版のファイルの説明が無い");
+    must((await give(text)).includes("読み込んだ"), "書き出したファイルを読めない");
+    await t.press("Escape");
+    must((await give(text)).includes("もうあった"), "同じファイルが二重に入る");
+    must((await page.evaluate(() => window.orvelka.save.replays.length)) === 1, "件数が合わない");
+    await t.choose("見る");
+    await t.inMatch("replay");
+    await t.press("Enter");
+    const at = await page.evaluate(() => window.orvelka.match.world.frame);
+    await t.drive(30);
+    must((await page.evaluate(() => window.orvelka.match.world.frame)) === at, "再生を止められない");
+    await t.press("ArrowRight");
+    must((await page.evaluate(() => window.orvelka.match.world.frame)) === at + 1, "1コマ進まない");
+    await t.press("Escape");
+    await t.choose("リプレイの一覧へ");
+    await t.arrive("リプレイ");
+    return `書き出し(${(text.length / 1024).toFixed(1)}KB)、消す、違うファイル5通り、前の版、二重、再生を止めてコマ送り`;
+  },
+
+  async interrupt(opened) {
+    const t = await begin(opened, { init: PADS });
+    const { page } = t;
+    await t.press("KeyZ");
+    await t.choose("2×2 タッグ");
+    await t.choose("シュツゲキ");
+    await t.inMatch("battle");
+    const paused = async (what, word) => {
+      await t.drive(2);
+      await t.expect("ポーズ", what);
+      must((await t.said()).includes(word), `${what}: 理由が「${await t.said()}」`);
+      const at = await page.evaluate(() => window.orvelka.match.world.frame);
+      await t.drive(20);
+      must((await page.evaluate(() => window.orvelka.match.world.frame)) === at, `${what}: 止まっていない`);
+      await t.press("Escape");
+      must((await t.title()) === null, `${what}: 続けられない`);
+      await t.drive(4);
+    };
+    await page.evaluate(() => dispatchEvent(new Event("blur")));
+    await paused("別の窓へ移る", "別の窓");
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete document.hidden;
+    });
+    await paused("タブを隠す", "");
+    await page.evaluate(() => document.dispatchEvent(new Event("fullscreenchange")));
+    await paused("全画面を抜ける", "全画面");
+    await page.evaluate(() => window.padOn(0));
+    await t.tap(0, 2);
+    await page.evaluate(() => window.padOff(0));
+    await paused("パッドが抜ける", "切れた");
+    await t.press("Escape");
+    await page.setViewportSize({ width: 900, height: 700 });
+    await t.drive(2);
+    must(await page.evaluate(() => [...document.querySelectorAll("canvas")].every((c) => c.style.width === "900px" && c.style.height === "700px")), "止めている間に窓を変えると絵が合わない");
+    await t.press("Enter");
+    const words = await page.evaluate(() => {
+      window.orvelka.drive(1, false);
+      return window.orvelka.match.tracks[0].at(-1);
+    });
+    must(words === 5, `再開の決定が攻撃になった ${words}`);
+    await t.press("Escape");
+    await t.choose("セッテイ");
+    await t.expect("セッテイ", "試合中に設定を開く");
+    await t.press("Escape");
+    await t.pick("やめて");
+    await t.press("Enter", "Enter");
+    await t.expect("ポーズ", "連打で試合を捨てた");
+    await t.drive(24);
+    await t.press("Enter");
+    await t.arrive("メニュー");
+    return "窓、タブ、全画面、パッド、止めている間の窓の大きさ、連打での中断";
+  },
+
+  async mash(opened) {
+    const t = await begin(opened, { init: PADS, size: [640, 360] });
+    const { page } = t;
+    const seen = new Set();
+    const keys = ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "ArrowRight", "Enter", "Enter", "Enter", "Escape", "Space", "KeyJ", "KeyK", "Tab", "KeyT", "KeyR", "KeyL", "KeyG", "Backspace"];
+    let n = 5;
+    const random = () => ((n = (Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) + 0x297a2d39) | 0) >>> 0) / 2 ** 32;
+    await page.evaluate(() => {
+      window.orvelka.shell.wipe = () => undefined;
+      window.orvelka.shell.desk.fullscreen = () => undefined;
+      window.orvelka.shell.desk.pickFile = (done) => done("{}");
+      window.orvelka.shell.desk.download = () => undefined;
+    });
+    const t0 = Date.now();
+    let steps = 0;
+    while (Date.now() - t0 < 45000) {
+      const list = Array.from({ length: 40 }, () => [keys[Math.floor(random() * keys.length)], 1 + Math.floor(random() * 9), random() < 0.2]);
+      const out = await page.evaluate(async (todo) => {
+        const { drive } = window.orvelka;
+        const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
+        const pages = [];
+        for (const [code, frames, hold] of todo) {
+          key("keydown", code);
+          drive(hold ? frames * 6 : frames, false);
+          key("keyup", code);
+          drive(1, false);
+          if (window.orvelka.mode === "battle" && !window.orvelka.sheet) drive(400, false);
+          await new Promise((r) => setTimeout(r));
+          pages.push(window.orvelka.shell.menu.page ?? window.orvelka.mode);
+          if (document.querySelector(".fatal")) return ["fatal"];
+        }
+        return pages;
+      }, list);
+      for (const p of out) seen.add(p);
+      steps += list.length;
+      must(!seen.has("fatal") && !t.errors.length, `${steps}回目あたりで止まった`);
+    }
+    for (let k = 0; k < 30 && (await page.evaluate(() => window.orvelka.shell.menu.page)) !== "title"; k++) {
+      await t.until(() => !document.querySelector(".load"));
+      if (await page.evaluate(() => ["pause", "drilled"].includes(window.orvelka.shell.menu.page))) await t.choose(await page.evaluate(() => window.orvelka.sheet.spec.rows.at(-1).label));
+      else await t.press("Escape");
+      await t.drive(24);
+    }
+    must((await page.evaluate(() => window.orvelka.shell.menu.page)) === "title", "題名まで戻れない");
+    return `${steps}回押して${seen.size}種の画面を通り、題名まで戻れた`;
+  },
+
+  async memory(opened) {
+    const t = await begin(opened, { init: COUNT, size: [480, 270] });
+    const { page } = t;
+    await t.press("KeyZ");
+    const held = [];
+    for (let i = 0; i < 3; i++) {
+      await t.choose("2×2 タッグ");
+      await t.choose("シュツゲキ");
+      await t.inMatch("battle");
+      await page.evaluate(() => window.orvelka.drive(2));
+      await t.press("Escape");
+      await t.choose("やめてメニューへ");
+      await t.arrive("メニュー");
+      await page.evaluate(() => window.orvelka.drive(2));
+      held.push(await page.evaluate(() => window.gpuHeld?.() ?? [0, 0]));
+    }
+    must(held[1][0] === held[2][0] && Math.abs(held[1][1] - held[2][1]) < 8, `試合のたびに GPU の持ち物が増える ${JSON.stringify(held)}`);
+    return `3往復して画像とバッファが ${held.map((h) => h.join("/")).join("、")}`;
+  },
+
+  async live(opened) {
+    const t = await open(browser, { query: "?short&seed=11", size: [480, 270] });
+    opened.push(t);
+    const { page } = t;
+    const on = () => page.evaluate(() => window.orvelka.shell.menu.page);
+    must((await on()) === "title" && !(await page.locator("#boot").count()), "題名が出ない");
+    await page.keyboard.press("KeyZ");
+    await t.until(() => window.orvelka.shell.menu.page === "home");
+    await page.keyboard.down("ArrowDown");
+    await t.until(() => window.orvelka.shell.menu.at === window.orvelka.shell.menu.spec.rows.length - 1);
+    await page.waitForTimeout(600);
+    must((await page.evaluate(() => window.orvelka.shell.menu.at)) > 0, "押し続けると端を越えて回る");
+    await page.keyboard.up("ArrowDown");
+    await page.goBack();
+    await t.until(() => window.orvelka.shell.menu.page === "title");
+    return "起動、押し続け、ブラウザの戻る";
+  },
+
+  async nogpu() {
+    const { chromium } = createRequire("/")("playwright");
+    const bare = await chromium.launch({ args: ["--disable-gpu", "--disable-3d-apis", "--disable-software-rasterizer"] });
+    const page = await bare.newPage();
+    await page.goto(URL);
+    await page.locator(".fatal").waitFor({ timeout: 60000 });
+    const text = await page.locator(".fatal").textContent();
+    await bare.close();
+    must(text.includes("WebGPU か WebGL 2") && text.includes("読み込み直す"), `説明が「${text.slice(0, 60)}」`);
+    return "描けないブラウザでは理由と対処を出す";
+  },
+};
+
+for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => {
+  const t = await begin(opened, { size });
+  const all = [];
+  let count = 0;
+  const look = async (where) => {
+    await t.settle();
+    count++;
+    for (const b of await t.page.evaluate(audit)) all.push(`${where}: ${b}`);
+  };
+  const walk = async (where) => {
+    const rows = await t.page.evaluate(() => window.orvelka.sheet.spec.rows.length);
+    for (let i = 0; i < rows; i++) {
+      await look(`${where}/${(await t.row()).label}`);
+      await t.press("ArrowDown");
+    }
+  };
+  await t.press("KeyZ");
+  await walk("メニュー");
+  for (const name of ["2×2 タッグ", "フタリ", "コース", "ケイコ", "リプレイ", "アソビカタ", "セッテイ"]) {
+    await t.choose(name);
+    await walk(name);
+    if (name === "2×2 タッグ") {
+      await t.choose("自分の機体");
+      for (let i = 0; i < 12; i++) {
+        await look(`機体の一覧 ${(await t.row()).value}`);
+        await t.press(i % 3 === 2 ? "ArrowRight" : "ArrowDown");
+      }
+      await t.press("Escape");
+      for (let i = 0; i < 12; i++) {
+        await look(`機体の武装 ${(await t.row()).value}`);
+        await t.press("ArrowRight");
+      }
+    }
+    if (name === "セッテイ") for (const d of ["キーボード 左", "キーボード 右", "パッド 1"]) {
+      await t.choose(d);
+      await look(d);
+      await t.press("Escape");
+    }
+    await t.press("Escape");
+  }
+  must(!all.length, `${all.length}件\n${all.slice(0, 12).join("\n")}`);
+  return `${count}か所を点検`;
+};
+
+const ok = await runAll(scenes, only, 2, () => undefined);
+await browser.close();
+process.exit(ok ? 0 : 1);

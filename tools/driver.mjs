@@ -1,0 +1,84 @@
+export const URL = process.env.URL ?? "http://localhost:5199/";
+
+export async function open(browser, { query = "?manual&short&seed=11", size = [960, 540], init, context = {} } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...context });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 300)));
+  page.on("pageerror", (e) => errors.push(String(e.stack ?? e).slice(0, 400)));
+  for (const s of [init ?? []].flat()) await page.addInitScript(s);
+  await page.goto(URL + query);
+  await page.waitForFunction(() => window.orvelka, null, { timeout: 240000 });
+  const drive = (n) => page.evaluate((k) => window.orvelka.drive(k, false), n);
+  const press = async (...codes) => {
+    for (const c of codes) {
+      await page.keyboard.down(c);
+      await drive(2);
+      await page.keyboard.up(c);
+      await drive(2);
+    }
+  };
+  const title = () => page.evaluate(() => window.orvelka.sheet?.spec.title ?? null);
+  const row = () => page.evaluate(() => {
+    const r = window.orvelka.sheet?.row;
+    return r ? { id: r.id, label: r.label, value: r.value?.() ?? "", off: r.off ?? "", sure: !!r.sure } : null;
+  });
+  const said = () => page.evaluate(() => document.querySelector(".lead").textContent);
+  const pick = async (label) => {
+    const [i, aside] = await page.evaluate((l) => {
+      const { spec, row: now } = window.orvelka.sheet;
+      const n = spec.rows.findIndex((r) => r.label.startsWith(l));
+      return [n, (spec.rows[n]?.col ?? 0) - (now?.col ?? 0)];
+    }, label);
+    if (i < 0) throw new Error(`「${label}」が無い (${await title()})`);
+    if (aside) await press(aside > 0 ? "ArrowRight" : "ArrowLeft");
+    for (let k = 0; k < 40 && (await page.evaluate(() => window.orvelka.sheet.at)) !== i; k++) await press("ArrowDown");
+  };
+  const choose = async (label) => {
+    await pick(label);
+    const { sure } = await row();
+    await press("Enter");
+    if (!sure) return;
+    await drive(24);
+    await press("Enter");
+  };
+  const expect = async (want, what) => {
+    const got = await title();
+    if (got !== want) throw new Error(`${what}: 「${want}」のはずが「${got}」`);
+  };
+  const until = (f, arg) => page.waitForFunction(f, arg, { timeout: 240000, polling: 50 });
+  const arrive = (name) => until((n) => window.orvelka.sheet?.spec.title === n, name);
+  const inMatch = async (mode) => {
+    await until((m) => window.orvelka.mode === m && !window.orvelka.sheet && window.orvelka.match && !window.orvelka.match.ended && !document.querySelector(".load"), mode);
+    await drive(16);
+  };
+  return { ctx, page, errors, drive, press, title, row, said, pick, choose, expect, until, arrive, inMatch };
+}
+
+export async function runAll(scenes, only, width, report) {
+  const queue = Object.keys(scenes).filter((n) => !only || only.includes(n));
+  const done = [];
+  const run = async (name) => {
+    const t0 = Date.now();
+    const opened = [];
+    let note;
+    let ok = true;
+    try {
+      note = await scenes[name](opened);
+    } catch (e) {
+      ok = false;
+      note = String(e.message ?? e).slice(0, 400);
+      await opened.at(-1)?.fail?.(name).catch(() => undefined);
+    }
+    const errors = opened.flatMap((t) => t.errors);
+    if (errors.length) ok = false;
+    done.push({ name, ok, note, errors, seconds: Math.round((Date.now() - t0) / 1000) });
+    console.log(ok ? "OK" : "NG", name, `${done.at(-1).seconds}s`, note, errors.slice(0, 5).join("\n"));
+    for (const t of opened) await t.ctx.close();
+  };
+  await Promise.all(Array.from({ length: width }, async () => {
+    while (queue.length) await run(queue.shift());
+  }));
+  report(done);
+  return done.every((r) => r.ok);
+}
