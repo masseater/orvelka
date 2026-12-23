@@ -1,4 +1,5 @@
 import { type BoutPlan, STEP } from "../net/bout.ts";
+import type { Side } from "../net/exits.ts";
 import { Room } from "../net/room.ts";
 import { type Member, type Wish, seatOf } from "../net/table.ts";
 import { SEATS } from "../net/timeline.ts";
@@ -10,7 +11,7 @@ import { OPENING } from "../view/staging.ts";
 
 const RELAYS = 6000;
 const SEARCH = 12000;
-const RECENT = 30000;
+const RECENT = 100000;
 const LEAD = 900;
 export const SLOWEST = 4;
 const BACK = 600;
@@ -29,7 +30,7 @@ export interface Crossing {
 }
 
 export type Stage = "reaching" | "failed" | "seeking" | "refused" | "in";
-export type Trouble = "relay" | "direct" | "nobody";
+export type Trouble = "relay" | "direct" | "nobody" | Side;
 export interface News {
   what: "join" | "back" | "lost" | "left";
   no: number;
@@ -96,18 +97,24 @@ export class Party {
   }
 
   get trouble(): Trouble | null {
-    const { span } = this;
-    if (!span) return null;
+    const { span, room, stage } = this;
+    if (!span || !room) return null;
     const now = this.crossing.now();
     const waited = now - this.since;
     if (waited > RELAYS && !span.relays.open) return "relay";
-    if ([...span.unreached.values()].some((at) => now - at < RECENT)) return "direct";
-    return waited > SEARCH && this.stage === "seeking" ? "nobody" : null;
+    const unmet = [...span.unreached.values()].filter((at) => now - at < RECENT).length;
+    const roundabout = room.table?.members.filter((m) => m.no !== room.no && !room.link(m.no)).length ?? 0;
+    if (unmet > roundabout) return span.blame ?? "direct";
+    return stage === "seeking" && waited > SEARCH && !this.sighted ? "nobody" : null;
+  }
+
+  get sighted(): boolean {
+    return !!this.span && this.crossing.now() - this.span.sighted < RECENT;
   }
 
   get state(): string {
     const { room } = this;
-    return [this.stage, this.trouble, this.grace, room?.table?.turn, room?.waiting, room?.hosting, ...(room?.table?.members ?? []).map((m) => `${m.no}:${this.bars(m.no)}`)].join();
+    return [this.stage, this.trouble, this.sighted, this.grace, room?.table?.turn, room?.waiting, room?.hosting, ...(room?.table?.members ?? []).map((m) => `${m.no}:${this.bars(m.no)}`)].join();
   }
 
   get grace(): number {

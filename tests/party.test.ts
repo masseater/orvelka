@@ -75,7 +75,7 @@ it("決着のあとに入力の記録から数え直すと、同じ結末と同�
 
 interface Crew {
   sea: Sea;
-  board: (id: string, more?: { name?: string; hands?: number; opens?: number }) => Party;
+  board: (id: string, more?: { name?: string; hands?: number; opens?: number; rev?: number }) => Party;
   sail: (ms: number, ...ships: Party[]) => News[];
   link: (...ids: string[]) => void;
 }
@@ -85,9 +85,9 @@ function crew(weather: Partial<Weather> = {}): Crew {
   const slot = (machine: number): Slot => ({ machine, burst: 0 });
   return {
     sea,
-    board: (id, { name = id, hands = 1, opens = Number.POSITIVE_INFINITY } = {}) => new Party({
-      code: "ABCDEF", founder: !opens, opens, name, hands: [slot(0), slot(1)].slice(0, hands), delay: 0, rev: 1, now: () => sea.now + 1e6, random: () => sea.random(),
-      reach: () => Promise.resolve({ ...sea.port(id), relays: { open: 3, all: 5 }, unreached: new Map() }),
+    board: (id, { name = id, hands = 1, opens = Number.POSITIVE_INFINITY, rev = 1 } = {}) => new Party({
+      code: "ABCDEF", founder: !opens, opens, name, hands: [slot(0), slot(1)].slice(0, hands), delay: 0, rev, now: () => sea.now + 1e6, random: () => sea.random(),
+      reach: () => Promise.resolve({ ...sea.port(id), relays: { open: 3, all: 5 }, unreached: new Map(), sighted: Number.NEGATIVE_INFINITY, blame: null }),
     }),
     sail: (ms, ...ships) => {
       const news: News[] = [];
@@ -235,7 +235,8 @@ describe("部屋にいる人", () => {
     const sea = new Sea(3, CALM);
     const relays = { open: 0, all: 5 };
     const unreached = new Map<string, number>();
-    const a = new Party({ code: "ABCDEF", founder: false, opens: Number.POSITIVE_INFINITY, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, now: () => sea.now + 1e6, random: () => 0.5, reach: () => Promise.resolve({ ...sea.port("a"), relays, unreached }) });
+    const span = { ...sea.port("a"), relays, unreached, sighted: Number.NEGATIVE_INFINITY, blame: null as "own" | "far" | null };
+    const a = new Party({ code: "ABCDEF", founder: false, opens: Number.POSITIVE_INFINITY, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, now: () => sea.now + 1e6, random: () => 0.5, reach: () => Promise.resolve(span) });
     expect(a.stage).toBe("reaching");
     await Promise.resolve();
     expect(a.stage).toBe("seeking");
@@ -246,11 +247,33 @@ describe("部屋にいる人", () => {
     expect(a.trouble).toBe(null);
     sea.sail(13000);
     expect(a.trouble).toBe("nobody");
+    span.sighted = sea.now + 1e6;
+    expect([a.trouble, a.sighted]).toEqual([null, true]);
+    sea.sail(sea.now + 23000);
     unreached.set("x", sea.now + 1e6);
     expect(a.trouble).toBe("direct");
+    span.blame = "far";
+    sea.sail(sea.now + 85000);
+    expect(a.trouble).toBe("far");
+    sea.sail(sea.now + 85000);
+    expect([a.trouble, a.sighted]).toEqual(["nobody", false]);
     a.found();
     a.tick();
     expect(a.stage).toBe("in");
+    expect(a.trouble).toBe(null);
+    unreached.set("x", sea.now + 1e6);
+    expect(a.trouble).toBe("far");
+  });
+
+  it("バージョンが違って断られたことを、つながらないことと区別する", async () => {
+    const { board, sail, link } = crew();
+    const a = board("a", { opens: 0 });
+    const b = board("b", { rev: 2 });
+    await Promise.resolve();
+    link("a", "b");
+    sail(1500, a, b);
+    expect([b.stage, b.trouble, b.bars(1)]).toEqual(["refused", null, 0]);
+    expect(b.state).toContain("refused");
   });
 
   it("通信の部品を読み込めないと、部屋に入れないことが分かる", async () => {

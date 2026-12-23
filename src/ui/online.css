@@ -27,7 +27,7 @@
 
 .told dl, .rule dl { row-gap: calc(var(--u) * 1.6); }
 .rule dt:not(.on), .rule dt:not(.on) + dd { color: var(--dim); }
-.page-home .lead + .body .warn { margin-top: calc(var(--u) * 0.8); }
+:is(.page-home, .page-room) .lead + .body .warn { margin-top: calc(var(--u) * 0.8); }
 .ties table th:first-child { color: var(--salt); }
 
 .signals { position: fixed; --s: min(100vh / 1080, 100vw / 1380); right: calc(var(--s) * 34); top: calc(var(--s) * 212); display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--s) * 6); font: 700 calc(var(--s) * 16) / 1.5 var(--body); pointer-events: none; }

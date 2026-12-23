@@ -22,9 +22,13 @@ const SIDES = ["1組", "2組"];
 
 const WHY: Record<Trouble, string> = {
   relay: "中継サーバーにつながらない。通信を絞っている回線では使えないことがある",
-  direct: "相手は見つかったが、直接つながらない。どちらかの回線が、直接の通信を通していない",
+  own: "この PC の回線が直接の通信を通していない。VPN を切る、別の回線に替える、3人目が部屋に入る、のどれかでつながることがある",
+  far: "相手の回線が直接の通信を通していない。相手が VPN を切る、別の回線に替える、3人目が部屋に入る、のどれかでつながることがある",
+  direct: "直接つながらない。どちらかが VPN を切る、別の回線に替える、3人目が部屋に入る、のどれかでつながることがある",
   nobody: "部屋がまだ見つからない。番号が合っていれば、部屋の人が開いているあいだに入れる",
 };
+const SIGHTED: readonly (Trouble | null)[] = ["own", "far", "direct"];
+const why = (trouble: Trouble, found: string): string => (SIGHTED.includes(trouble) ? `${found}、${WHY[trouble]}` : WHY[trouble]);
 
 export function online(app: App, invited = ""): Page {
   let code = invited;
@@ -99,13 +103,13 @@ function muster({ ready, grace }: Party, room: Room, t: Table): string {
 function seeking(app: App, party: Party): Spec {
   const { stage, trouble, room } = party;
   const refused = room?.refused === "full" ? "部屋がいっぱいで入れない。一度に入れるのは8人まで" : "バージョンが違うので入れない。両方がページを読み直すと、同じバージョンにそろう";
-  const lead = stage === "failed" ? "通信の部品を読み込めない。ネットワークを確かめて、もう一度入る" : stage === "refused" ? refused : stage === "reaching" ? "つなぐ用意をしている" : `番号 ${party.code} の部屋を探している`;
+  const lead = stage === "failed" ? "通信の部品を読み込めない。ネットワークを確かめて、もう一度入る" : stage === "refused" ? refused : stage === "reaching" ? "つなぐ用意をしている" : party.sighted ? `番号 ${party.code} の部屋の人を見つけた。${trouble ? "つながるまで試し続ける" : "つないでいる"}` : `番号 ${party.code} の部屋を探している`;
   return {
     title: "ヘヤ", rows: [
       { id: "cancel", label: "やめる", act: () => app.leaveRoom() },
-      ...(stage === "seeking" && trouble ? [{ id: "go", label: "この番号で部屋を開く", lead: "先に開いておくと、同じ番号で入った人とつながる", act: () => party.found() }] : []),
+      ...(stage === "seeking" && trouble === "nobody" ? [{ id: "go", label: "この番号で部屋を開く", lead: "先に開いておくと、同じ番号で入った人とつながる", act: () => party.found() }] : []),
     ],
-    body: trouble ? `<p class="warn">${WHY[trouble]}</p>` : "", lead,
+    body: trouble ? `<p class="warn">${why(trouble, "相手は見つかったが")}</p>` : "", lead,
   };
 }
 
@@ -215,7 +219,7 @@ export function room(app: App): Page {
       const auto = fairDelay(r);
       const go = readyRow(app, party, r, t);
       return {
-        title: "ヘヤ", ...head, ...(go.off ? {} : { start: go.act }), body: crewHtml(berths(app, party, r, t), [["見学", watching], ["席待ち", standing]], party.trouble && party.trouble !== "nobody" ? WHY[party.trouble] : ""),
+        title: "ヘヤ", ...head, ...(go.off ? {} : { start: go.act }), body: crewHtml(berths(app, party, r, t), [["見学", watching], ["席待ち", standing]], party.trouble ? why(party.trouble, "入ろうとしている人がいるが") : ""),
         panel: () => tiesPanel(ties, delay ? `${delay}コマ` : `${auto}コマ<small>おまかせ。回線に合わせて試合ごとに決まる</small>`, [`まとめ役は${r.hosting ? "自分" : esc(host ? nameOf(host) : "")}。抜けても、ほかの人が引き継ぐ`]),
         rows: [
           go, ...handRows(app, party, t, me),

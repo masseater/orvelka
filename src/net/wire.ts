@@ -1,3 +1,5 @@
+import type { Side } from "./exits.ts";
+
 export interface Ears {
   join(id: string): void;
   leave(id: string): void;
@@ -16,4 +18,6 @@ export interface Wire {
 export interface Span extends Wire {
   readonly relays: { open: number; all: number };
   readonly unreached: ReadonlyMap<string, number>;
+  readonly sighted: number;
+  readonly blame: Side | null;
 }

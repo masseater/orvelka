@@ -1,5 +1,6 @@
 import type { MessageAction, Room as Harbor, UserIdentity } from "@trystero-p2p/nostr";
 import { keysOf } from "./code.ts";
+import { blame, type Side } from "./exits.ts";
 import { RELAYS } from "./relays.ts";
 import type { Ears, Span } from "./wire.ts";
 
@@ -10,6 +11,7 @@ const SEAT = "orvelka.seat.v1";
 const FAST: RTCDataChannelInit = { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 };
 const FULL = 16384;
 const LETGO = 1500;
+const SETTLED = 4000;
 
 export interface Ticket {
   code: string;
@@ -77,9 +79,38 @@ async function identify(t: Trystero, code: string, founder: boolean): Promise<[U
   return seal(id, (await claim(id.userId)) ?? (() => undefined));
 }
 
+class Lookout {
+  sighted = Number.NEGATIVE_INFINITY;
+  blame: Side | null = null;
+}
+
+const watched = (lookout: Lookout): typeof RTCPeerConnection => class extends RTCPeerConnection {
+  private told = Number.POSITIVE_INFINITY;
+  private met = false;
+
+  constructor(config?: RTCConfiguration) {
+    super(config);
+    this.addEventListener("connectionstatechange", () => {
+      this.met ||= this.connectionState === "connected";
+    });
+  }
+
+  override setRemoteDescription(d: RTCSessionDescriptionInit): Promise<void> {
+    this.told = lookout.sighted = performance.now();
+    return super.setRemoteDescription(d);
+  }
+
+  override close(): void {
+    const { localDescription: own, remoteDescription: far } = this;
+    if (own && far && !this.met && performance.now() - this.told > SETTLED) lookout.blame = blame(own.sdp, far.sdp);
+    super.close();
+  }
+};
+
 export class Mesh implements Span {
   readonly me: string;
   readonly unreached = new Map<string, number>();
+  private readonly lookout: Lookout;
   private readonly trystero: Trystero;
   private readonly harbor: Harbor;
   private readonly notes: MessageAction<string>;
@@ -87,9 +118,10 @@ export class Mesh implements Span {
   private readonly piers = new Map<string, Pier>();
   private ears: Ears | null = null;
 
-  private constructor(trystero: Trystero, harbor: Harbor, me: string, free: () => void) {
+  private constructor(trystero: Trystero, harbor: Harbor, lookout: Lookout, me: string, free: () => void) {
     this.trystero = trystero;
     this.harbor = harbor;
+    this.lookout = lookout;
     this.me = me;
     this.free = free;
     this.notes = harbor.makeAction<string>("note");
@@ -98,8 +130,17 @@ export class Mesh implements Span {
   static async reach(code: string, founder: boolean): Promise<Mesh> {
     const [trystero, { room, secret }] = await Promise.all([import("@trystero-p2p/nostr"), keysOf(code)]);
     const [identity, free] = await identify(trystero, code, founder);
-    const harbor = trystero.joinRoom({ appId: APP, password: secret, identity, relayConfig: { urls: RELAYS, warnOnRelayFailure: false } }, room);
-    return new Mesh(trystero, harbor, identity.userId, free);
+    const lookout = new Lookout();
+    const harbor = trystero.joinRoom({ appId: APP, password: secret, identity, rtcPolyfill: watched(lookout), relayConfig: { urls: RELAYS, warnOnRelayFailure: false } }, room);
+    return new Mesh(trystero, harbor, lookout, identity.userId, free);
+  }
+
+  get sighted(): number {
+    return this.lookout.sighted;
+  }
+
+  get blame(): Side | null {
+    return this.lookout.blame;
   }
 
   get relays(): { open: number; all: number } {
