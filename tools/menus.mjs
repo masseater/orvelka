@@ -518,7 +518,7 @@ const scenes = {
     });
     const t0 = Date.now();
     let steps = 0;
-    while (steps < 800 && Date.now() - t0 < 120000) {
+    while (steps < 800 && (seen.size < 8 || Date.now() - t0 < 120000)) {
       const list = Array.from({ length: 40 }, () => (random() < 0.4 ? ["row", random()] : [keys[Math.floor(random() * keys.length)], 1 + Math.floor(random() * 9), random() < 0.2]));
       const out = await page.evaluate(async (todo) => {
         const { drive } = window.orvelka;
@@ -539,6 +539,8 @@ const scenes = {
           }
           if (["battle", "course"].includes(window.orvelka.mode) && !window.orvelka.sheet) drive(400, false);
           await new Promise((r) => setTimeout(r));
+          window.blind = document.querySelector(".load") ? (window.blind ?? 0) + 1 : 0;
+          while (window.blind > 3 && document.querySelector(".load")) await new Promise((r) => setTimeout(r, 20));
           pages.push(window.orvelka.shell.menu.page ?? window.orvelka.mode);
           if (document.querySelector(".fatal")) return ["fatal"];
         }
