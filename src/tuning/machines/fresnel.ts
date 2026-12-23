@@ -4,7 +4,7 @@ import { type MachineSpec, type ShotSpec, shot, sides, stage, swing } from "../m
 
 const lens = (o: Partial<ShotSpec> = {}): ShotSpec => shot({
   look: "lens", kind: "drone", dmg: 0, speed: 0, home: 0, radius: 2.6, life: 620, delay: 9999, shots: 4, hp: 1, relay: ["fresnel.main", "fresnel.cs"],
-  child: shot({ look: "beam", dmg: 41, corr: 0.2, down: 1.2, speed: 6.4, home: 0.3 * DEG }), ...o,
+  child: shot({ look: "beam", dmg: 45, corr: 0.2, down: 1.2, speed: 6.4, home: 0.3 * DEG }), ...o,
 });
 
 export const fresnel: MachineSpec = {
@@ -21,7 +21,7 @@ export const fresnel: MachineSpec = {
     assist: "呼ばない。レンズが二人目の射手になる",
     style: { melee: 0.14, high: 0.34, hop: 0.45 },
   },
-  hp: 740, dashes: 8, lock: 190, walk: 0.45, rise: 1.1, dash: 3.52, cruise: 1.96, turn: 4.8 * DEG, crawler: false,
+  hp: 750, dashes: 8, lock: 190, walk: 0.45, rise: 1.1, dash: 3.52, cruise: 1.96, turn: 4.8 * DEG, crawler: false,
   hop: { keep: 0.9, low: 0.5, glide: 0.99, drift: 0.957, brake: 0.93, turn: 0.9 * DEG },
   modes: [{ name: "通常", speed: 1, dashes: 8 }],
   charge: { shot: 95, melee: 110 },
@@ -37,10 +37,10 @@ export const fresnel: MachineSpec = {
       id: "fresnel.main", label: "灯条ライフル", help: "置きレンズがあれば、同時に別の角度からも撃つ", weapon: "shot", ammo: { max: 7, reload: 150, mode: "each" },
       use: { for: "poke", at: [24, 190], weight: 5 },
       start: 16, total: 34, move: "free", face: "arc",
-      spawns: [{ at: 16, from: [2.6, 13, 8], shot: shot({ look: "beam", dmg: 69, speed: 7.4, home: 0.52 * DEG, radius: 1.1 }) }],
+      spawns: [{ at: 16, from: [2.6, 13, 8], shot: shot({ look: "beam", dmg: 74, speed: 7.8, home: 0.52 * DEG, radius: 1.1 }) }],
     }],
     sub: [{
-      id: "fresnel.sub", label: "置きレンズ", help: "左右に2枚置く。主射と溜め撃ちに合わせて撃つ", weapon: "special", ammo: { max: 1, reload: 540, mode: "all" },
+      id: "fresnel.sub", label: "置きレンズ", help: "左右に2枚置く。主射と溜め撃ちに合わせて撃つ", weapon: "special", ammo: { max: 1, reload: 480, mode: "all" },
       use: { for: "setup", at: [40, 190], weight: 3.2 },
       start: 12, total: 30, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 28, { dolly: 1.2 }),
       spawns: sides((s) => ({ at: 12, from: [s * 20, 15, 4], shot: lens() })),
@@ -54,10 +54,10 @@ export const fresnel: MachineSpec = {
       },
     }],
     spShot: {
-      id: "fresnel.spshot", label: "灯台照射", help: "太い照射。撃っているあいだ、レバーの左右で曲がる", weapon: "shot", ammo: { max: 1, reload: 1020, mode: "all" },
+      id: "fresnel.spshot", label: "灯台照射", help: "太い照射。撃っているあいだ、レバーの左右で曲がる", weapon: "shot", ammo: { max: 1, reload: 930, mode: "all" },
       use: { for: "punish", at: [60, 210], weight: 2.6 },
       start: 30, total: 96, move: "stop", slip: 0.86, face: "follow", camera: cam.beam(30, 84, { orbit: 11 }),
-      spawns: [{ at: 30, from: [2.6, 13, 9], shot: shot({ look: "laser", kind: "laser", dmg: 20, corr: 0.05, down: 0.36, speed: 16, home: 0.1 * DEG, bend: 0.42 * DEG, radius: 2.5, life: 52, every: 3, pierce: true }) }],
+      spawns: [{ at: 30, from: [2.6, 13, 9], shot: shot({ look: "laser", kind: "laser", dmg: 22, corr: 0.05, down: 0.36, speed: 16, home: 0.1 * DEG, bend: 0.42 * DEG, radius: 2.5, life: 52, every: 3, pierce: true }) }],
     },
     spMelee: {
       id: "fresnel.spmelee", label: "閃光環", help: "目の前に広がる光の輪。触れた相手の足を止める", weapon: "special", ammo: { max: 1, reload: 660, mode: "all" },
@@ -78,7 +78,7 @@ export const fresnel: MachineSpec = {
       id: "fresnel.cs", label: "集光", help: "太く速い一撃。置きレンズも同時に撃つ", weapon: "shot",
       use: { for: "punish", at: [70, 190], weight: 2 },
       start: 15, total: 52, move: "stop", slip: 0.93, face: "follow", camera: cam.snipe(15),
-      spawns: [{ at: 15, from: [2.6, 13, 10], shot: shot({ look: "lance", dmg: 111, corr: 0.4, down: 4, hit: "knock", speed: 9, home: 0.18 * DEG, radius: 1.4 }) }],
+      spawns: [{ at: 15, from: [2.6, 13, 10], shot: shot({ look: "lance", dmg: 113, corr: 0.4, down: 4, hit: "knock", speed: 9, home: 0.18 * DEG, radius: 1.4 }) }],
     },
     super: {
       id: "fresnel.super", label: "全灯", help: "覚醒中の一度きり。光輪で束ねた光で焼き払う", weapon: "shot",

@@ -43,7 +43,8 @@ describe("定義のつじつま", () => {
     const reach = (m: (typeof MACHINES)[number]): number => Math.max(...Object.values(m.melee).flatMap((d) => d.stages.map((s) => s.reach)));
     expect(by((m) => m.lock)[0]).toBe("bollard");
     expect(by((m) => m.lock).at(-1)).toBe("fid");
-    expect(by((m) => m.hp).at(-1)).toBe("limpet");
+    expect(by((m) => m.hp).at(-1)).toBe("semaphore");
+    expect(by((m) => m.cruise).at(-1)).toBe("limpet");
     expect(by((m) => m.hop.glide * m.hop.keep)[0]).toBe("fid");
     expect(by(reach)[0]).toBe("harpoon");
     expect(MACHINES.filter((m) => m.cost === 2500).sort((p, q) => p.hp - q.hp)[0]!.id).toBe("sextant");
@@ -194,9 +195,12 @@ describe("チャージショットで打ち切る", () => {
   test("溜めは、離しても少しずつ減るだけ。盾のあいだは進まない", () => {
     const r = rig([0, null, 0, null], { dist: 90 });
     const f = r.w.fighters[0]!;
+    const need = MACHINES[0]!.charge.shot;
     r.play(["A*61 5*5"]);
     expect(f.input.shotHold).toBe(61 - 5 * SYSTEM.charge.drain);
-    r.play(["A*45 5"], 1);
+    r.play([`A*${need - 61 + 5 * SYSTEM.charge.drain - 1} 5`], 1);
+    expect(f.act?.id).not.toBe("halyard.cs");
+    r.play([`A*${SYSTEM.charge.drain * 2 + 1} 5`], 1);
     expect(f.act?.id).toBe("halyard.cs");
     const g = rig([0, null, 0, null], { dist: 90 });
     g.play(["A*40 2A 8A*20"]);
@@ -206,7 +210,7 @@ describe("チャージショットで打ち切る", () => {
   test("打ち切って撃った弾に、つなぎの減衰はかからない", () => {
     const hit = (script: string): number => {
       const r = rig([0, null, 0, null], { dist: 90 });
-      r.w.fighters[0]!.input.shotHold = 90;
+      r.w.fighters[0]!.input.shotHold = MACHINES[0]!.charge.shot;
       r.play([script], 60);
       return r.log.find((e) => e.t === "hit" && e.s === "halyard.cs")!.v;
     };

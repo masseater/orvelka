@@ -10,7 +10,7 @@ export const semaphore: MachineSpec = {
   character: {
     plan: "号令で砲撃と味方を動かし、二人で三人分の手数を出す",
     strong: ["砲撃、突撃、盾の三つの号令を、敵と相方の位置で使い分けられる", "どの号令からも主射で落ちられる", "相方のブーストと弾を戻せる"],
-    weak: ["自分の弾は主射しかない", "号令は1つの弾倉を分け合うので、続けては出せない", "耐久が低い"],
+    weak: ["自分の弾は主射しかない", "号令は1つの弾倉を分け合うので、続けては出せない", "耐久が全機でいちばん低い"],
     range: [90, 148],
     beats: ["cutwater", "limpet"], fears: ["foghorn"],
     partner: "号令に合わせて前へ出ること",
@@ -18,7 +18,7 @@ export const semaphore: MachineSpec = {
     assist: "FID の突撃と LIMPET の盾を呼び分ける。呼ぶことそのものが役割",
     style: { melee: 0.22, high: 0.36, hop: 0.55 },
   },
-  hp: 490, dashes: 7, lock: 166, walk: 0.5, rise: 1.1, dash: 3.36, cruise: 1.92, turn: 5.8 * DEG, crawler: false,
+  hp: 500, dashes: 7, lock: 166, walk: 0.5, rise: 1.1, dash: 3.36, cruise: 1.92, turn: 5.8 * DEG, crawler: false,
   hop: { keep: 0.94, low: 0.5, glide: 0.993, drift: 0.96, brake: 0.93, turn: 1.3 * DEG },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 100, melee: 110 },
@@ -76,7 +76,7 @@ export const semaphore: MachineSpec = {
       id: "semaphore.cs", label: "一斉砲撃", help: "相手を中心に5発が横一列に落ちる", weapon: "shot",
       use: { for: "punish", at: [30, 166], weight: 2 },
       start: 16, total: 48, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(6, 42, { rise: -5 }),
-      spawns: [-2, -1, 0, 1, 2].map((i) => ({ at: 16, over: 100 + Math.abs(i) * 5, from: [i * 11, 0, 0], shot: shot({ look: "bolt", dmg: 65, corr: 0.25, down: 2, speed: 4.2, home: 0, radius: 1.6, blast: 7, life: 60, hit: "knock" }) })),
+      spawns: [-2, -1, 0, 1, 2].map((i) => ({ at: 16, over: 100 + Math.abs(i) * 5, from: [i * 11, 0, 0], shot: shot({ look: "bolt", dmg: 60, corr: 0.25, down: 2, speed: 4.2, home: 0, radius: 1.6, blast: 7, life: 60, hit: "knock" }) })),
     },
     super: {
       id: "semaphore.super", label: "全艦に告ぐ", help: "覚醒中の一度きり。空から降り注ぐ艦砲射撃", weapon: "shot",

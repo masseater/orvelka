@@ -16,7 +16,7 @@ export const cutwater: MachineSpec = {
     assist: "HARPOON に槍で突かせる。痺れて止まった相手へ自分が入る",
     style: { melee: 0.95, high: 0.2, hop: 0.55 },
   },
-  hp: 670, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
+  hp: 710, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
   hop: { keep: 0.96, low: 0.5, glide: 0.994, drift: 0.959, brake: 0.93, turn: 1.1 * DEG },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 80, melee: 100 },
@@ -38,7 +38,7 @@ export const cutwater: MachineSpec = {
       id: "cutwater.main", label: "掌砲", help: "短い射程の実弾。格闘へつながる", weapon: "shot", ammo: { max: 5, reload: 170, mode: "each" },
       use: { for: "poke", at: [18, 130], weight: 4 },
       start: 15, total: 34, move: "free", face: "arc",
-      spawns: [{ at: 15, from: [-3, 12, 6], shot: shot({ look: "shell", dmg: 69, corr: 0.3, down: 1.6, speed: 5.6, home: 0.45 * DEG, radius: 1.3, life: 70 }) }],
+      spawns: [{ at: 15, from: [-3, 12, 6], shot: shot({ look: "shell", dmg: 71, corr: 0.3, down: 1.6, speed: 5.6, home: 0.45 * DEG, radius: 1.3, life: 70 }) }],
     }],
     sub: [{
       id: "cutwater.sub", label: "引き錨", help: "当たると目の前へ引き寄せる。格闘の途中からも出せる", weapon: "special", ammo: { max: 1, reload: 260, mode: "all" },
@@ -81,7 +81,7 @@ export const cutwater: MachineSpec = {
       id: "cutwater.cs", label: "両掌砲", help: "散る5発。近いほど重い", weapon: "shot",
       use: { for: "ward", at: [12, 60], weight: 1.4 },
       start: 13, total: 46, move: "stop", slip: 0.94, face: "snap", camera: cam.burst(13),
-      spawns: [-9, -4.5, 0, 4.5, 9].map((a) => ({ at: 13, from: [a * 0.15, 12, 6], yaw: a * DEG, shot: shot({ look: "shell", dmg: 41, corr: 0.12, down: 1.2, speed: 5.6, home: 0.12 * DEG, radius: 1, life: 26, hit: "knock" }) })),
+      spawns: [-9, -4.5, 0, 4.5, 9].map((a) => ({ at: 13, from: [a * 0.15, 12, 6], yaw: a * DEG, shot: shot({ look: "shell", dmg: 37, corr: 0.12, down: 1.2, speed: 5.6, home: 0.12 * DEG, radius: 1, life: 26, hit: "knock" }) })),
     },
     chargeMelee: {
       id: "cutwater.cm", label: "大断ち", help: "攻撃を受けても止まらない重い一撃", weapon: "melee",
@@ -99,22 +99,22 @@ export const cutwater: MachineSpec = {
   },
   melee: {
     n: swing("cutwater.n", "竜骨 四段", [
-      stage({ dmg: 69, corr: 0.18, down: 1.7, start: 8, reach: 15.5, camera: cam.cut(40) }),
+      stage({ dmg: 72, corr: 0.18, down: 1.7, start: 8, reach: 15.5, camera: cam.cut(40) }),
       stage({ dmg: 57, corr: 0.12, down: 0.3, start: 8, reach: 15.5, camera: cam.cut(47) }),
       stage({ dmg: 61, corr: 0.12, down: 0.3, start: 9, reach: 15.5, camera: cam.cut(53) }),
       stage({ dmg: 93, corr: 0.12, down: 1, start: 13, total: 48, hit: "hard", launch: [1.2, -1.2], reach: 16.5, camera: cam.finish(42, { orbit: 66, dolly: 0.74, rise: -11, roll: 5 }) }),
     ], { rush: 32, speed: 3.3, bend: 4 * DEG }),
     f: swing("cutwater.f", "舳先突き", [
-      stage({ dmg: 29, corr: 0.08, down: 0.9, start: 11, reach: 17.5, arc: 36 * DEG, lunge: 2.4, camera: cam.cut(45) }),
+      stage({ dmg: 32, corr: 0.08, down: 0.9, start: 11, reach: 17.5, arc: 36 * DEG, lunge: 2.4, camera: cam.cut(45) }),
       stage({ dmg: 22, corr: 0.03, down: 0.2, start: 6, hits: 4, every: 4, active: 18, total: 38, lunge: 1.8, reach: 17.5, camera: cam.cut(68, { ease: 16, dolly: 0.84, rise: -6, fov: -4, focus: 0.5 }) }),
-      stage({ dmg: 79, corr: 0.13, down: 1.2, start: 10, total: 46, hit: "knock", launch: [2.8, 0.5], reach: 17.5, camera: cam.finish(40, { ease: 7, orbit: 46, dolly: 0.98, fov: 6 }) }),
+      stage({ dmg: 86, corr: 0.13, down: 1.2, start: 10, total: 46, hit: "knock", launch: [2.8, 0.5], reach: 17.5, camera: cam.finish(40, { ease: 7, orbit: 46, dolly: 0.98, fov: 6 }) }),
     ], { rush: 36, speed: 3.6 }),
     s: swing("cutwater.s", "払い", [
-      stage({ dmg: 67, corr: 0.18, down: 1.7, start: 10, arc: 115 * DEG, reach: 15.5, camera: cam.cut(44) }),
+      stage({ dmg: 71, corr: 0.18, down: 1.7, start: 10, arc: 115 * DEG, reach: 15.5, camera: cam.cut(44) }),
       stage({ dmg: 55, corr: 0.12, down: 0.3, start: 8, arc: 115 * DEG, reach: 15.5, camera: cam.cut(53) }),
       stage({ dmg: 79, corr: 0.13, down: 1, start: 11, total: 44, hit: "knock", launch: [1, 1.2], arc: 115 * DEG, reach: 15.5, camera: cam.finish(38, { roll: 4 }) }),
     ], { rush: 30, speed: 3.35, bend: 6 * DEG }),
     b: swing("cutwater.b", "錨上げ", [stage({ dmg: 79, corr: 0.18, down: 1.7, start: 11, total: 38, hit: "knock", launch: [0.3, 1.9], reach: 15.5, camera: cam.loft(32) })], { rush: 22 }),
-    d: swing("cutwater.d", "通り波", [stage({ dmg: 84, corr: 0.18, down: 1.7, start: 9, total: 36, lunge: 3.4, arc: 85 * DEG, hit: "knock", launch: [0.7, 1.2], reach: 15.5, camera: cam.finish(32, { orbit: 54, dolly: 0.84, fov: 4 }) })], { rush: 40, speed: 3.9 }),
+    d: swing("cutwater.d", "通り波", [stage({ dmg: 88, corr: 0.18, down: 1.7, start: 9, total: 36, lunge: 3.4, arc: 85 * DEG, hit: "knock", launch: [0.7, 1.2], reach: 15.5, camera: cam.finish(32, { orbit: 54, dolly: 0.84, fov: 4 }) })], { rush: 40, speed: 3.9 }),
   },
 };

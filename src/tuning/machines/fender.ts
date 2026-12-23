@@ -16,7 +16,7 @@ export const fender: MachineSpec = {
     assist: "呼ばない。自分が相方の盾になる",
     style: { melee: 0.72, high: 0.18, hop: 0.35 },
   },
-  hp: 630, dashes: 6, lock: 136, walk: 0.44, rise: 1.02, dash: 3.3, cruise: 1.9, turn: 5 * DEG, crawler: false,
+  hp: 650, dashes: 6, lock: 136, walk: 0.44, rise: 1.02, dash: 3.3, cruise: 1.9, turn: 5 * DEG, crawler: false,
   hop: { keep: 0.9, low: 0.55, glide: 0.988, drift: 0.954, brake: 0.92, turn: 0.8 * DEG },
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 90, melee: 100 },
@@ -66,7 +66,7 @@ export const fender: MachineSpec = {
       use: { for: "punish", at: [20, 90], weight: 1.6 },
       start: 12, total: 58, move: "stop", slip: 0.92, face: "snap", armor: { from: 4, to: 40 }, camera: [cam.charge(6, 40), ...cam.finish(50, { orbit: 48 })],
       glide: { from: 8, to: 40, speed: 3.3, toward: "enemy", lift: 0, bend: 2.2 * DEG },
-      blow: stage({ dmg: 105, corr: 0.3, down: 3, start: 12, active: 28, hit: "knock", launch: [2.8, 0.6], reach: 13, arc: 60 * DEG }),
+      blow: stage({ dmg: 100, corr: 0.3, down: 3, start: 12, active: 28, hit: "knock", launch: [2.8, 0.6], reach: 13, arc: 60 * DEG }),
     },
     super: {
       id: "fender.super", label: "総出し", help: "覚醒中の一度きり。浮輪で埋め尽くす", weapon: "shot",

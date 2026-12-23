@@ -13,7 +13,7 @@ export interface Foe {
   left: number;
   rush: number;
   out: number;
-  hp: number;
+  prize: number;
   target: number;
   lock: number;
 }
@@ -38,6 +38,7 @@ export interface Gap {
 
 const HELPLESS: ReadonlySet<number> = new Set([ST.land, ST.stagger, ST.stun, ST.recoil, ST.slide]);
 const LINGER = 8;
+const BLOW = 120;
 
 function busyFor(f: Fighter): number {
   if (f.st !== ST.act) return f.sd - f.sf;
@@ -53,7 +54,7 @@ export function look(w: World, me: Fighter): Sight {
     const swinging = f.st === ST.act && (f.mk !== "" || f.act?.weapon === "melee");
     foes.push({
       slot: f.slot, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, left: busyFor(f), rush: swinging ? 1 : 0,
-      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, target: f.target, lock: spec(f).lock,
+      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, prize: Math.min(spec(f).cost, w.gauge[f.team as 0 | 1]) / (f.hp + BLOW), target: f.target, lock: spec(f).lock,
     });
     if (swinging) threats.push({ id: -1 - f.slot, kind: "rush", target: f.target, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, r: 0 });
   }
@@ -116,9 +117,9 @@ export function miss(t: Threat, me: Fighter, lag: number): { at: number; off: nu
   return { at, off: len3(dx, dy, dz) - t.r, dx, dz };
 }
 
-export function pressed(sight: Sight, slot: number, x: number, z: number, lag: number): boolean {
+export function pressed(sight: Sight, slot: number, x: number, z: number, lag: number, rush = true): boolean {
   return sight.threats.some((t) => {
-    if (t.target !== slot || t.kind === "mine") return false;
+    if (t.target !== slot || t.kind === "mine" || (t.kind === "rush" && !rush)) return false;
     const dx = x - t.x - t.vx * lag;
     const dz = z - t.z - t.vz * lag;
     if (t.kind === "rush") return len2(dx, dz) < 70;

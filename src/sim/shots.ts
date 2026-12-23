@@ -68,9 +68,9 @@ export function fire(w: World, f: Fighter, sp: Spawn, source: string, rate: numb
 function strike(w: World, f: Fighter, sp: Spawn, source: string, rate: number, track: boolean): void {
   const t = bySlot(w, f.target);
   const aim = t && alive(t);
-  const lead = track ? sp.over! / sp.shot.speed : 0;
-  const x = (aim ? t.x + t.vx * lead * 0.45 : f.x + sin(f.yaw) * 60) + sp.from[0];
-  const z = (aim ? t.z + t.vz * lead * 0.45 : f.z + cos(f.yaw) * 60) + sp.from[2];
+  const lead = track ? (sp.over! / sp.shot.speed) * SYSTEM.shot.guess : 0;
+  const x = (aim ? t.x + t.vx * lead : f.x + sin(f.yaw) * 60) + sp.from[0];
+  const z = (aim ? t.z + t.vz * lead : f.z + cos(f.yaw) * 60) + sp.from[2];
   const y = (aim ? t.y : f.y) + sp.over!;
   const id = nextId(f);
   w.shots.push({
@@ -134,8 +134,9 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, n
   if (s.kind === "lob") {
     const T = SYSTEM.shot.loft;
     const g = 0.09;
-    const gx = aim ? t.x + (track ? t.vx * 16 : 0) : at[0] + sin(yaw) * 120;
-    const gz = aim ? t.z + (track ? t.vz * 16 : 0) : at[2] + cos(yaw) * 120;
+    const lead = track ? T * SYSTEM.shot.guess : 0;
+    const gx = aim ? t.x + t.vx * lead : at[0] + sin(yaw) * 120;
+    const gz = aim ? t.z + t.vz * lead : at[2] + cos(yaw) * 120;
     const a = atan2(gx - at[0], gz - at[2]) + yawOff;
     const d = len2(gx - at[0], gz - at[2]);
     shot.vx = (sin(a) * d) / T;

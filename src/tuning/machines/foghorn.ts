@@ -18,7 +18,7 @@ export const foghorn: MachineSpec = {
     assist: "FENDER を突進させる。足の遅さを、硬い前衛で補う",
     style: { melee: 0.12, high: 0.22, hop: 0.3 },
   },
-  hp: 620, dashes: 6, lock: 182, walk: 0.42, rise: 1.0, dash: 3.18, cruise: 1.86, turn: 4.6 * DEG, crawler: false,
+  hp: 630, dashes: 6, lock: 182, walk: 0.42, rise: 1.0, dash: 3.18, cruise: 1.86, turn: 4.6 * DEG, crawler: false,
   hop: { keep: 0.82, low: 0.55, glide: 0.986, drift: 0.952, brake: 0.92, turn: 0.7 * DEG },
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 100, melee: 110 },
@@ -84,7 +84,7 @@ export const foghorn: MachineSpec = {
       id: "foghorn.cs", label: "三声", help: "同じ所へ続けて3つ鳴らす", weapon: "shot",
       use: { for: "punish", at: [40, 182], weight: 2 },
       start: 15, total: 62, move: "stop", slip: 0.93, face: "follow", camera: cam.beam(15, 48, { dolly: 0.82, orbit: 9, rise: -3 }),
-      spawns: [0, 1, 2].map((i) => ({ at: 15 + i * 11, from: [2, 16, 6], shot: shot({ look: "wave", dmg: 59, corr: 0.18, down: 1.7, speed: 6.6, home: 0.34 * DEG, radius: 1.8, grow: 0.05, life: 42 }) })),
+      spawns: [0, 1, 2].map((i) => ({ at: 15 + i * 11, from: [2, 16, 6], shot: shot({ look: "wave", dmg: 54, corr: 0.18, down: 1.7, speed: 6.6, home: 0.34 * DEG, radius: 1.8, grow: 0.05, life: 42 }) })),
     },
     super: {
       id: "foghorn.super", label: "総員起こし", help: "覚醒中の一度きり。鳴り止まない大音響", weapon: "shot",

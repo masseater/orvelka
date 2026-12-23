@@ -2,6 +2,9 @@ import { describe, expect, test } from "vitest";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import { ST, rig } from "./drive.ts";
 
+const RIFLE = MACHINES[0]!.actions.main[0]!.spawns![0]!.shot.dmg;
+const cut = (rate: number): number => Math.ceil(RIFLE * rate - 1e-6);
+
 const solo = (m: number, target = 0, dist = 100, o = {}) => rig([m, null, target, null], { dist, ...o });
 
 describe("着地とブースト", () => {
@@ -77,7 +80,7 @@ describe("キャンセル", () => {
     r.play(["A 5*17 8C 8 8C 5*3 A 5*17 8C 8 8C 5*3 A 5*17"], 60);
     expect(r.log.filter((e) => e.t === "shoot").length).toBe(3);
     const hits = r.log.filter((e) => e.t === "hit");
-    expect(hits.map((e) => e.v)).toEqual([75, 53, 30]);
+    expect(hits.map((e) => e.v)).toEqual([cut(1), cut(0.7), cut(0.4)]);
     expect(r.log.some((e) => e.t === "forced")).toBe(true);
   });
   test("足を止める射撃も発射後すぐダッシュで消せる", () => {
@@ -217,7 +220,7 @@ describe("被弾", () => {
     const v = r.w.fighters[1]!;
     v.corr = 0.9;
     r.play(["A"], 60);
-    expect(r.log.find((e) => e.t === "hit")!.v).toBe(8);
+    expect(r.log.find((e) => e.t === "hit")!.v).toBe(cut(0.1));
   });
 });
 

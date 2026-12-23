@@ -114,7 +114,7 @@ export const SYSTEM = {
     } as Cuts,
   },
   melee: { tall: 12 },
-  shot: { curl: 0.85, tighten: 1.15, loft: 72 },
+  shot: { curl: 0.85, tighten: 1.15, loft: 60, guess: 0.45 },
   fog: { clear: 46, tall: 34 },
   assist: {
     come: 20,

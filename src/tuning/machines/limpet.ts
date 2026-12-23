@@ -10,7 +10,7 @@ export const limpet: MachineSpec = {
   character: {
     plan: "砲台と這い貝で場所を作り、来た相手の弾を殻で弾きながら追い返す",
     strong: ["砲台と貝が、自分が逃げているあいだも撃つ", "殻は全方向の射撃を弾く", "地上を走るあいだは着地をしなくてよい"],
-    weak: ["落ちる手が一つもない", "殻は格闘を防げない", "耐久が全機でいちばん低い"],
+    weak: ["落ちる手が一つもない", "殻は格闘を防げない", "足が全機でいちばん遅い"],
     range: [92, 146],
     beats: ["fresnel"], fears: ["fid", "harpoon", "semaphore"],
     partner: "作った場所へ敵を連れてくること",
@@ -18,7 +18,7 @@ export const limpet: MachineSpec = {
     assist: "呼ばない。据えた砲台がその役をする",
     style: { melee: 0.12, high: 0.1, hop: 0.2 },
   },
-  hp: 430, dashes: 6, lock: 156, walk: 0.42, rise: 0.94, dash: 3.06, cruise: 1.82, turn: 4.8 * DEG, crawler: true,
+  hp: 550, dashes: 6, lock: 156, walk: 0.42, rise: 0.94, dash: 3.06, cruise: 1.82, turn: 4.8 * DEG, crawler: true,
   hop: { keep: 0.78, low: 0.55, glide: 0.984, drift: 0.95, brake: 0.92, turn: 0.6 * DEG },
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 105, melee: 110 },
@@ -35,7 +35,7 @@ export const limpet: MachineSpec = {
       id: "limpet.main", label: "双管銃", help: "左右の腕から1発ずつ", weapon: "shot", ammo: { max: 7, reload: 175, mode: "each" },
       use: { for: "poke", at: [20, 156], weight: 5 },
       start: 14, total: 34, move: "free", face: "arc",
-      spawns: sides((s) => ({ at: s < 0 ? 14 : 18, from: [s * 3.4, 8, 5], shot: shot({ look: "shell", dmg: 32, corr: 0.16, down: 0.95, speed: 5.7, home: 0.42 * DEG, radius: 1.1, life: 84 }) })),
+      spawns: sides((s) => ({ at: s < 0 ? 14 : 18, from: [s * 3.4, 8, 5], shot: shot({ look: "shell", dmg: 38, corr: 0.16, down: 0.95, speed: 5.7, home: 0.42 * DEG, radius: 1.1, life: 84 }) })),
     }],
     sub: [{
       id: "limpet.sub", label: "這い貝", help: "近い敵へ這い寄って爆ぜる3つ", weapon: "shot", ammo: { max: 1, reload: 480, mode: "all" },
@@ -55,7 +55,7 @@ export const limpet: MachineSpec = {
       id: "limpet.spshot", label: "殻砲", help: "殻のてっぺんから山なりに4発", weapon: "shot", ammo: { max: 1, reload: 580, mode: "all" },
       use: { for: "poke", at: [50, 156], weight: 2.2 },
       start: 18, total: 52, move: "stop", slip: 0.94, face: "follow", camera: cam.wide(12, 42, { rise: 5 }),
-      spawns: spread(4, (i) => ({ at: 18 + i * 5, from: [0, 15, -4], yaw: (i - 1.5) * 6 * DEG, shot: shot({ look: "lob", kind: "lob", dmg: 51, corr: 0.2, down: 1.6, speed: 3.1, home: 0, radius: 1.5, blast: 8, life: 200, hit: "knock" }) })),
+      spawns: spread(4, (i) => ({ at: 18 + i * 5, from: [0, 15, -4], yaw: (i - 1.5) * 6 * DEG, shot: shot({ look: "lob", kind: "lob", dmg: 56, corr: 0.2, down: 1.6, speed: 3.1, home: 0, radius: 1.5, blast: 10, life: 200, hit: "knock" }) })),
     },
     spMelee: {
       id: "limpet.spmelee", label: "殻ごもり", help: "殻をかぶって全方向の射撃を弾く", weapon: "special", ammo: { max: 1, reload: 600, mode: "all" }, cost: 600,
@@ -78,6 +78,7 @@ export const limpet: MachineSpec = {
     },
     super: {
       id: "limpet.super", label: "大繁殖", help: "覚醒中の一度きり。殻砲と這い貝をばらまく", weapon: "shot",
+      use: { for: "setup", at: [20, 150], weight: 1 },
       start: 26, total: 84, move: "stop", face: "follow", armor: { from: 1, to: 60 }, noDash: true, camera: cam.reveal(18, 80, { dolly: 1.22 }),
       spawns: [
         ...spread(10, (i) => ({ at: 26 + i * 4, from: [0, 15, -4] as [number, number, number], yaw: (((i * 3) % 7) - 3) * 5 * DEG, shot: shot({ look: "lob", kind: "lob", dmg: 46, corr: 0.1, down: 0.9, speed: 3.1, home: 0, radius: 1.6, blast: 9, life: 200, hit: "knock" }) })),

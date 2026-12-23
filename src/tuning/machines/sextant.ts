@@ -25,7 +25,7 @@ export const sextant: MachineSpec = {
     assist: "呼ばない。星針が手数を足す",
     style: { melee: 0.2, high: 0.4, hop: 0.45 },
   },
-  hp: 620, dashes: 7, lock: 176, walk: 0.46, rise: 1.08, dash: 3.44, cruise: 1.92, turn: 5 * DEG, crawler: false,
+  hp: 610, dashes: 7, lock: 176, walk: 0.46, rise: 1.08, dash: 3.44, cruise: 1.92, turn: 5 * DEG, crawler: false,
   hop: { keep: 0.9, low: 0.55, glide: 0.991, drift: 0.961, brake: 0.94, turn: 1 * DEG },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 95, melee: 110 },
@@ -43,13 +43,13 @@ export const sextant: MachineSpec = {
       id: "sextant.main", label: "測距銃", help: "足を止めない基本の射撃", weapon: "shot", ammo: { max: 7, reload: 150, mode: "each" },
       use: { for: "poke", at: [24, 176], weight: 5 },
       start: 16, total: 34, move: "free", face: "arc",
-      spawns: [{ at: 16, from: [2.6, 13, 7], shot: shot({ look: "beam", dmg: 66, speed: 7, home: 0.5 * DEG, radius: 1.1 }) }],
+      spawns: [{ at: 16, from: [2.6, 13, 7], shot: shot({ look: "beam", dmg: 68, speed: 7, home: 0.5 * DEG, radius: 1.1 }) }],
     }],
     sub: [{
       id: "sextant.sub", label: "星針", help: "2基が相手の横へ回り込んで撃つ。足は止まらない", weapon: "shot", ammo: { max: 2, reload: 400, mode: "all" },
       use: { for: "poke", at: [30, 170], weight: 3.4 },
       start: 8, total: 26, move: "free", face: "keep",
-      spawns: sides((s) => ({ at: 8, from: [s * 4, 18, -2], shot: dart(34, 2, 44, 34) })),
+      spawns: sides((s) => ({ at: 8, from: [s * 4, 18, -2], shot: dart(33, 2, 44, 34) })),
       lever: {
         back: {
           id: "sextant.sub.back", label: "守り星", help: "2基を手元に残す。主射のたびに一緒に撃つ", weapon: "shot",
@@ -79,6 +79,7 @@ export const sextant: MachineSpec = {
     },
     super: {
       id: "sextant.super", label: "全天儀", help: "覚醒中の一度きり。8基で囲んで撃ち続ける", weapon: "shot",
+      use: { for: "setup", at: [30, 176], weight: 1 },
       start: 26, total: 62, move: "stop", face: "follow", armor: { from: 1, to: 26 }, noDash: true, camera: cam.reveal(20, 58, { dolly: 1.22 }),
       spawns: spread(8, (i) => ({ at: 26 + (i >> 1) * 4, from: [(i % 2 ? 1 : -1) * (4 + (i >> 1) * 2), 17, -2], shot: dart(26, 4, 46 + i * 3, 30 + (i % 3) * 6) })),
     },

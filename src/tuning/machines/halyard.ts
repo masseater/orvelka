@@ -2,7 +2,7 @@ import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
 import { type MachineSpec, shot, spread, stage, swing } from "../moves.ts";
 
-const fin = (life = 90) => shot({ look: "fin", kind: "fin", dmg: 64, corr: 0.18, down: 1.1, speed: 5, home: 4 * DEG, radius: 2.2, life });
+const fin = (life = 90) => shot({ look: "fin", kind: "fin", dmg: 48, corr: 0.18, down: 1.1, speed: 5, home: 4 * DEG, radius: 2.2, life });
 
 export const halyard: MachineSpec = {
   id: "halyard", name: "HALYARD", kana: "ハリヤード", cost: 3000, role: "万能・前衛",
@@ -10,7 +10,7 @@ export const halyard: MachineSpec = {
   character: {
     plan: "着地を取りながら展帆を溜め、開いた10秒で前へ出て落とし切る",
     strong: ["どの距離にも手がある", "双帆フィン、呼び出し、逆帆のどれからも主射で落ちられる", "展帆のあいだだけ、主射が格闘へ直接つながる"],
-    weak: ["一手の威力が軽い", "展帆が溜まるまでは、逃げる相手を捕まえにくい", "近づかれたときの手が帆走跳びしかない"],
+    weak: ["一手の威力が軽い", "展帆が溜まるまでは、逃げる相手を捕まえにくい", "弾く技も返す技もなく、懐に入られたら離れるしかない"],
     range: [78, 128],
     beats: ["sextant", "kedge"], fears: ["fresnel"],
     partner: "展帆の10秒に合わせて、もう一人の敵を足止めすること",
@@ -18,10 +18,10 @@ export const halyard: MachineSpec = {
     assist: "KEDGE に後ろから撃たせ、前へ出るあいだの弾数を補う",
     style: { melee: 0.32, high: 0.3, hop: 0.5 },
   },
-  hp: 850, dashes: 8, lock: 172, walk: 0.46, rise: 1.12, dash: 3.62, cruise: 2.0, turn: 5 * DEG, crawler: false,
+  hp: 700, dashes: 8, lock: 172, walk: 0.46, rise: 1.12, dash: 3.62, cruise: 2.0, turn: 5 * DEG, crawler: false,
   hop: { keep: 0.96, low: 0.5, glide: 0.994, drift: 0.96, brake: 0.93, turn: 1.2 * DEG },
   modes: [{ name: "巻帆", speed: 1, dashes: 8 }, { name: "展帆", speed: 1.1, dashes: 9 }],
-  charge: { shot: 90, melee: 110 },
+  charge: { shot: 105, melee: 110 },
   routes: [
     ["main", "fire", ["sub", "spShot", "spMelee"]],
     ["main", "fire", ["melee"], 1],
@@ -37,13 +37,13 @@ export const halyard: MachineSpec = {
   ],
   actions: {
     main: [{
-      id: "halyard.main", label: "灯火ライフル", help: "足を止めない基本の射撃", weapon: "shot", ammo: { max: 8, reload: 140, mode: "each" },
+      id: "halyard.main", label: "灯火ライフル", help: "足を止めない基本の射撃", weapon: "shot", ammo: { max: 7, reload: 155, mode: "each" },
       use: { for: "poke", at: [24, 172], weight: 5 },
       start: 16, total: 34, move: "free", face: "arc",
-      spawns: [{ at: 16, from: [2.6, 13, 8], shot: shot({ look: "beam", dmg: 75, speed: 7.2, home: 0.56 * DEG, radius: 1.2 }) }],
+      spawns: [{ at: 16, from: [2.6, 13, 8], shot: shot({ look: "beam", dmg: 69, speed: 7.2, home: 0.56 * DEG, radius: 1.2 }) }],
     }],
     sub: [{
-      id: "halyard.sub", label: "双帆フィン", help: "左右から挟む2枚。主射とつなぐと足が落ちる", weapon: "shot", ammo: { max: 2, reload: 300, mode: "all" },
+      id: "halyard.sub", label: "双帆フィン", help: "左右から挟む2枚。主射とつなぐと足が落ちる", weapon: "shot", ammo: { max: 2, reload: 390, mode: "all" },
       use: { for: "poke", at: [30, 130], weight: 3 },
       start: 12, total: 40, move: "stop", slip: 0.965, face: "follow", camera: cam.wide(6, 28),
       spawns: [
@@ -64,15 +64,15 @@ export const halyard: MachineSpec = {
       id: "halyard.spshot", label: "潮汐照射", help: "細く長い照射。着地に合わせる", weapon: "shot", ammo: { max: 1, reload: 960, mode: "all" },
       use: { for: "punish", at: [60, 190], weight: 2.6 },
       start: 26, total: 84, move: "stop", slip: 0.86, face: "follow", camera: cam.beam(26, 74),
-      spawns: [{ at: 26, from: [2.6, 13, 9], shot: shot({ look: "laser", kind: "laser", dmg: 24, corr: 0.05, down: 0.42, speed: 17, home: 0.06 * DEG, radius: 1.7, life: 44, every: 3, hit: "stagger", pierce: true }) }],
+      spawns: [{ at: 26, from: [2.6, 13, 9], shot: shot({ look: "laser", kind: "laser", dmg: 21, corr: 0.05, down: 0.42, speed: 17, home: 0.06 * DEG, radius: 1.7, life: 44, every: 3, hit: "stagger", pierce: true }) }],
       lever: {
         side: {
-          id: "halyard.spshot.side", label: "KEDGE 呼び出し", help: "横に並んで連射させる。すぐ主射を撃てば落ちられる", weapon: "special", ammo: { max: 2, reload: 420, mode: "all" },
+          id: "halyard.spshot.side", label: "KEDGE 呼び出し", help: "横に並んで連射させる。すぐ主射を撃てば落ちられる", weapon: "special", ammo: { max: 2, reload: 520, mode: "all" },
           use: { for: "poke", at: [30, 150], weight: 2.4 },
           start: 8, total: 32, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 26),
           assist: [{
             unit: "kedge", style: "shoot", act: "kedge.main.a", from: [10, 2, 4], hp: 1, stay: 46,
-            spawns: spread(6, (i) => ({ at: 10 + i * 5, from: [2.4, 11, 6], shot: shot({ look: "tracer", dmg: 19, corr: 0.07, down: 0.4, flinch: 0.34, speed: 6.2, home: 0.5 * DEG, radius: 0.8, life: 64 }) })),
+            spawns: spread(6, (i) => ({ at: 10 + i * 5, from: [2.4, 11, 6], shot: shot({ look: "tracer", dmg: 17, corr: 0.07, down: 0.4, flinch: 0.34, speed: 6.2, home: 0.5 * DEG, radius: 0.8, life: 64 }) })),
           }],
         },
       },
@@ -96,7 +96,7 @@ export const halyard: MachineSpec = {
       id: "halyard.cs", label: "帆柱狙撃", help: "太く速い一撃。強制ダウン", weapon: "shot",
       use: { for: "punish", at: [70, 172], weight: 1.8 },
       start: 14, total: 52, move: "stop", slip: 0.93, face: "follow", camera: cam.snipe(14),
-      spawns: [{ at: 14, from: [2.6, 13, 10], shot: shot({ look: "lance", dmg: 128, corr: 0.4, down: 5, hit: "hard", speed: 9.2, home: 0.2 * DEG, radius: 1.5 }) }],
+      spawns: [{ at: 14, from: [2.6, 13, 10], shot: shot({ look: "lance", dmg: 95, corr: 0.4, down: 5, hit: "hard", speed: 8.6, home: 0.2 * DEG, radius: 1.5 }) }],
     },
     chargeMelee: {
       id: "halyard.cm", label: "展帆", help: "10秒間、速度とダッシュ回数が増える", weapon: "special", ammo: { max: 1, reload: 1500, mode: "all", start: 0 },
