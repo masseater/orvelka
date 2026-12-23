@@ -59,9 +59,11 @@ export class Sailor {
   passes = 0;
   widest = 0;
   returns = 0;
+  fell = 0;
   reloads = 0;
   voyage: Voyage | null = null;
   readonly seen: Glimpse[] = [];
+  private record = { bout: 0, most: 0 };
   private closing: Ending | null = null;
   private minds = new Map<number, Cpu>();
   private held: (() => void)[] = [];
@@ -161,11 +163,19 @@ export class Sailor {
     }
     if (b && !this.endings.some((e) => e.bout === b.plan.id)) this.play(b);
     room.tick();
+    this.watch(room.bout);
     if (!this.voyage?.revised(this.clock())) return;
     this.voyage = null;
     this.closing = null;
     if (this.endings.at(-1)?.bout === b!.plan.id) this.endings.pop();
     this.returns++;
+  }
+
+  private watch(b: Bout | null): void {
+    if (!b) return;
+    if (this.record.bout !== b.plan.id) this.record = { bout: b.plan.id, most: 0 };
+    this.fell = Math.max(this.fell, this.record.most - b.final);
+    this.record.most = Math.max(this.record.most, b.final);
   }
 
   private look(b: Bout): void {

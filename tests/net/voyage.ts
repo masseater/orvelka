@@ -57,4 +57,9 @@ export const dropped = (c: Sailor, slot: number): number => {
   return n;
 };
 
+export const united = (crew: Sailor[]): boolean => {
+  const [host, ...rest] = crew.filter((c) => c.room.hosting);
+  return !!host && !rest.length && crew.every((c) => c.room.host === host.room.no);
+};
+
 export const seatOf = (c: Sailor): number => c.bouts.at(-1)!.plan.seats.indexOf(c.room.no);

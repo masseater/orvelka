@@ -64,7 +64,7 @@ export type Wish =
   | { do: "pick"; hand: number; pick: Slot }
   | { do: "ready"; ready: boolean }
   | { do: "loaded"; bout: number }
-  | { do: "done"; verdict: Verdict }
+  | { do: "done"; verdict: Verdict; seal: number }
   | { do: "drop"; bout: number; on: boolean }
   | { do: "rule"; rule: Partial<Rule> };
 

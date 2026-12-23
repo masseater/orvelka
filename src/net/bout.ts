@@ -32,6 +32,7 @@ interface Progress {
   final: number;
   have: number[];
   cursor: number;
+  fresh: boolean;
 }
 
 export class Bout {
@@ -136,6 +137,10 @@ export class Bout {
     if (!this.over) this.timeline.advance(this.final, this.final);
   }
 
+  deafen(since: number, now: number): void {
+    this.nap = { from: since, until: now + NAP };
+  }
+
   private attend(now: number, court: Court | null): void {
     const present = this.watch(now);
     this.testify(present);
@@ -211,7 +216,7 @@ export class Bout {
   }
 
   write(w: Writer, to: number): void {
-    const p = this.progress.get(to) ?? { final: 0, have: [0, 0, 0, 0], cursor: 0 };
+    const p = this.progress.get(to) ?? { final: 0, have: [0, 0, 0, 0], cursor: 0, fresh: false };
     w.hash(this.plan.id);
     w.time(this.zero);
     w.byte(this.hops);
@@ -233,13 +238,15 @@ export class Bout {
     const from = behind > BULK ? Math.max(p.final, p.cursor >= this.final ? 0 : p.cursor) : Math.min(p.final, this.final);
     const until = Math.min(this.final, from + BULK);
     p.cursor = until;
+    p.fresh = !p.fresh;
     this.progress.set(to, p);
     w.count(from);
     w.count(until);
     for (const s of SEATS) w.runs(from, until, (f) => this.tape[s]!.at(f));
     for (const s of SEATS) {
       const said = this.said[s]!;
-      const start = this.plan.seats[s] === to ? said.end : said.next(Math.max(p.have[s]!, this.final - GRACE * 2));
+      const owed = this.plan.seats[s] === to ? said.end : said.next(Math.max(p.have[s]!, this.final - GRACE * 2));
+      const start = p.fresh ? said.next(Math.max(owed, said.end - SPOKEN)) : owed;
       const end = Math.min(said.gap(start), start + SPOKEN);
       w.count(start);
       w.count(end);
@@ -264,7 +271,8 @@ export class Bout {
     const check = r.hash();
     const start = r.count();
     const until = r.count();
-    this.progress.set(from, { final: agreed ? final : 0, have, cursor: this.progress.get(from)?.cursor ?? 0 });
+    const { cursor, fresh } = this.progress.get(from) ?? { cursor: 0, fresh: false };
+    this.progress.set(from, { final: agreed ? final : 0, have, cursor, fresh });
     for (const s of SEATS) r.runs(start, until, (f, w) => agreed && f >= this.final && this.tape[s]!.put(f, w));
     if (agreed) {
       this.final = Math.min(...this.tape.map((t) => t.gap(this.final)));

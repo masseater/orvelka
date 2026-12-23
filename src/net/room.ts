@@ -222,6 +222,10 @@ export class Room {
     return this.others.filter((m) => this.alive(m.no) && !this.parted(m.no));
   }
 
+  private get adrift(): boolean {
+    return !this.near.length && this.others.some((m) => !this.gone(m.no));
+  }
+
   private get closed(): boolean {
     return !!this.bout && this.bout.plan.id !== this.table!.bout?.id;
   }
@@ -462,7 +466,7 @@ export class Room {
       if (!a || !whole(a.n, 2 ** 31) || a.n <= m.heard || !a.wish || typeof a.wish !== "object") continue;
       m.heard = a.n;
       news = true;
-      grant(t, m, a.wish, this.host, this.options.random);
+      if (a.wish.do !== "done" || a.wish.seal === latest(this.line!).seal) grant(t, m, a.wish, this.host, this.options.random);
     }
     if (news) this.publish();
   }
@@ -480,7 +484,7 @@ export class Room {
     if (this.ready === b.id && !this.table!.loaded.includes(no)) insist({ do: "loaded", bout: b.id });
     const verdict = this.bout?.over && this.bout.plan.id === b.id ? this.bout.verdict() : null;
     if (!verdict) this.asked = this.asked.filter((a) => a.wish.do !== "done");
-    else if (!this.table!.done.some((d) => d.no === no && agree(d.verdict, verdict))) insist({ do: "done", verdict });
+    else if (!this.table!.done.some((d) => d.no === no && agree(d.verdict, verdict))) insist({ do: "done", verdict, seal: latest(this.line!).seal });
   }
 
   private court(now: number): Court | null {
@@ -546,7 +550,9 @@ export class Room {
       if (this.bout) {
         const rest = this.bout.plan.seats.filter((n): n is number => n !== null && n !== this.no);
         this.bout.gone = new Set(rest.filter((n) => this.gone(n)));
-        this.bout.near = new Set(this.probe && !this.online ? [] : rest.filter((n) => this.alive(n)));
+        const cut = !!this.probe && !this.online;
+        this.bout.near = new Set(cut ? [] : rest.filter((n) => this.alive(n)));
+        if (cut && this.adrift) this.bout.deafen(now - Math.min(...this.others.map((m) => this.quiet(m.no))), now);
       }
       if (this.reigning) this.keep(now);
       else this.succeed(now);
@@ -625,15 +631,13 @@ export class Room {
   }
 
   private succeed(now: number): void {
-    const { length } = this.near;
     const ripe = this.ripe(now);
     if (ripe && !this.vowed && this.probe) this.inquire(now);
     this.vowed = ripe;
-    const lone = !length && this.others.some((m) => !this.gone(m.no));
-    if (!ripe || (this.probe?.alive === null && now - this.probedAt < SWIFT) || (lone && !this.online)) return;
+    if (!ripe || (this.probe?.alive === null && now - this.probedAt < SWIFT) || (this.adrift && !this.online)) return;
     this.vowed = false;
     this.reign(this.claim([]));
-    this.backedAt = length ? now : this.beatAt;
+    this.backedAt = this.near.length ? now : this.beatAt;
     this.reigning = true;
     this.stale = false;
     this.beat = this.since = 0;

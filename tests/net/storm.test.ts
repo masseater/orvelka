@@ -7,6 +7,6 @@ test.each([2, 5, 13, 16, 30, 45, 1007, 1021, 2016, 2034, 3003, 3008])("回線の
 });
 
 test.each([9, 145, 1103, 2177])("回線がまるごと11〜70秒落ちる人がいても、残った全員の結果と部屋がそろう（%i）", (seed) => {
-  const s = storm(seed, true);
+  const s = storm(seed, { long: true });
   expect(s.fault, s.log.join(" / ")).toBeNull();
 });

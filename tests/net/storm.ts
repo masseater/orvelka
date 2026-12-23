@@ -6,22 +6,33 @@ export interface Storm {
   fault: string | null;
   log: string[];
   crew: Sailor[];
+  struck: ReadonlySet<Sailor>;
   sea: Sea;
 }
 
-export function storm(seed: number, long = false, watch?: (s: Storm) => void): Storm {
+export interface Season {
+  long?: boolean;
+  many?: boolean;
+}
+
+export function storm(seed: number, { long = false, many = false }: Season = {}): Storm {
   const dice = new Sea(seed * 7919, { delay: 0, sway: 0, loss: 0, twice: 0 });
   const roll = (n: number): number => Math.floor(dice.random() * n);
   const span = (a: number, b: number): number => a + dice.random() * (b - a);
   const weather = (): Weather => ({ delay: span(5, 90), sway: span(1, 40), loss: dice.random() < 0.3 ? span(0.03, 0.15) : span(0, 0.02), twice: span(0, 0.01), ...(dice.random() < 0.3 ? { burst: { every: span(2000, 6000), last: span(80, 300), delay: span(50, 300) } } : {}) });
   const sea = new Sea(seed, weather());
   sea.mute = seed % 3 === 0;
-  const n = 2 + roll(3);
-  const ids = ["a", "b", "c", "d", "e"].slice(0, n + (roll(4) ? 0 : 1));
+  const n = many ? 5 + roll(4) : 2 + roll(3);
+  const ids = ["a", "b", "c", "d", "e", "f", "g", "h"].slice(0, many || roll(4) ? n : n + 1);
   const crew = ids.map((id, i) => new Sailor(sea, id, { opens: i === 0, skew: span(-20000, 20000), drift: 1 + span(-8e-5, 8e-5), delay: 1 + roll(4), machine: (seed + i * 5) % MACHINES.length, jitter: span(1, 12), load: span(100, 1500), ready: false, sight: true }));
-  const s: Storm = { fault: null, log: [], crew, sea };
-  const note = (text: string): void => {
+  const struck = new Set<Sailor>();
+  const s: Storm = { fault: null, log: [], crew, struck, sea };
+  const note = (text: string, ...who: Sailor[]): void => {
     s.log.push(`${Math.round(sea.now)} ${text}`);
+    for (const c of who) struck.add(c);
+  };
+  const fail = (x: Sailor, last: number): void => {
+    if (!many || dice.random() < 0.8) sea.fail(x.id, sea.now + last);
   };
   for (const [i, a] of crew.entries()) for (const b of crew.slice(i + 1)) {
     if (dice.random() < 0.3) {
@@ -42,7 +53,7 @@ export function storm(seed: number, long = false, watch?: (s: Storm) => void): S
   const dead = new Set<Sailor>();
   const reading = new Set<Sailor>();
   const keeper = (x: Sailor): boolean => crew.some((c) => c !== x && !dead.has(c) && !reading.has(c) && c.room.me);
-  for (let k = 1 + roll(6), at = span(9000, 16000); k > 0; k--, at += span(500, 9000)) {
+  for (let k = many ? 2 + roll(8) : 1 + roll(6), at = span(9000, 16000); k > 0; k--, at += span(500, 9000)) {
     const x = crew[roll(crew.length)]!;
     const y = crew.filter((c) => c !== x)[roll(crew.length - 1)]!;
     const kind = roll(long ? 12 : 8);
@@ -51,26 +62,26 @@ export function storm(seed: number, long = false, watch?: (s: Storm) => void): S
     sea.at(at, () => {
       if (dead.has(x) || x.frozen > sea.now) return;
       if (kind === 0) {
-        note(`${x.id} が ${Math.round(last)}ms 孤立`);
+        note(`${x.id} が ${Math.round(last)}ms 孤立`, x);
         sea.isolate(x.id, sea.now + last);
       } else if (kind === 1) {
-        note(`${x.id} と ${y.id} の間が ${Math.round(last)}ms 切れる`);
+        note(`${x.id} と ${y.id} の間が ${Math.round(last)}ms 切れる`, x, y);
         sea.cut(x.id, y.id, sea.now + last);
       } else if (kind === 2) {
-        note(`${x.id} から外へ ${Math.round(last)}ms 届かない`);
-        sea.fail(x.id, sea.now + last);
+        note(`${x.id} から外へ ${Math.round(last)}ms 届かない`, x);
+        fail(x, last);
         for (const c of crew) if (c !== x) sea.block(x.id, c.id, sea.now + last);
       } else if (kind === 3) {
-        note(`${x.id} へ ${Math.round(last)}ms 届かない`);
-        sea.fail(x.id, sea.now + last);
+        note(`${x.id} へ ${Math.round(last)}ms 届かない`, x);
+        fail(x, last);
         for (const c of crew) if (c !== x) sea.block(c.id, x.id, sea.now + last);
       } else if (kind === 4) {
         const asleep = Math.floor(last) % 2;
-        note(`${x.id} の${asleep ? " PC が" : "画面が"} ${Math.round(last)}ms ${asleep ? "眠る" : "止まる"}`);
+        note(`${x.id} の${asleep ? " PC が" : "画面が"} ${Math.round(last)}ms ${asleep ? "眠る" : "止まる"}`, x);
         if (asleep) x.doze(last);
         else x.frozen = sea.now + last;
       } else if (kind === 5 && keeper(x)) {
-        note(`${x.id} が読み直す（${Math.round(last)}ms）`);
+        note(`${x.id} が読み直す（${Math.round(last)}ms）`, x);
         sea.vanish(x.id);
         reading.add(x);
         x.frozen = sea.now + last + 1;
@@ -80,16 +91,16 @@ export function storm(seed: number, long = false, watch?: (s: Storm) => void): S
           for (const c of crew) if (c !== x && !dead.has(c)) sea.connect(c.id, x.id);
         });
       } else if (kind === 6 && keeper(x)) {
-        note(`${x.id} が消える`);
+        note(`${x.id} が消える`, x);
         dead.add(x);
         x.dead = true;
         sea.vanish(x.id);
       } else if (kind === 7) {
-        note(`${x.id} と ${y.id}、ほかの2つに ${Math.round(last)}ms 分かれる`);
+        note(`${x.id} と ${y.id}、ほかの2つに ${Math.round(last)}ms 分かれる`, ...crew);
         for (const a of [x, y]) for (const b of crew) if (b !== x && b !== y) sea.cut(a.id, b.id, sea.now + last);
       } else if (kind > 7 && keeper(x)) {
         const asleep = Math.floor(last) % 2;
-        note(`${x.id} の${asleep ? " PC が" : "回線が"} ${Math.round(last)}ms ${asleep ? "眠る" : "落ちる"}`);
+        note(`${x.id} の${asleep ? " PC が" : "回線が"} ${Math.round(last)}ms ${asleep ? "眠る" : "落ちる"}`, x);
         if (asleep) x.doze(last);
         const all = (run: (id: string) => void) => (): void => {
           for (const c of crew) if (c !== x && !dead.has(c) && !dead.has(x)) run(c.id);
@@ -108,7 +119,6 @@ export function storm(seed: number, long = false, watch?: (s: Storm) => void): S
   for (let t = sea.now; !settled(); t += 1000) {
     if (t > 420000) break;
     sea.sail(t);
-    watch?.(s);
   }
   sea.sail(sea.now + 9000);
   const crowd = living();

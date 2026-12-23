@@ -145,7 +145,7 @@ describe("部屋の決まり", () => {
   test("計算し直した人の申告は、前の申告と置き換わる", () => {
     const t = fill(1, 1);
     allReady(t);
-    const said = (no: number, hash: number): boolean => ask(t, no, { do: "done", verdict: { bout: t.bout!.id, winner: 0, hash } });
+    const said = (no: number, hash: number): boolean => ask(t, no, { do: "done", verdict: { bout: t.bout!.id, winner: 0, hash }, seal: 1 });
     expect([said(1, 5), said(2, 6), said(2, 6), said(2, 5)]).toEqual([true, true, false, true]);
     expect(t.done.map((d) => [d.no, d.verdict.hash])).toEqual([[1, 5], [2, 5]]);
     closeBout(t, { bout: t.bout!.id, winner: 0, hash: 5 }, even);
