@@ -293,6 +293,8 @@ FRONT = dict(
     fiddle=lambda e, low: (strings, [("solo", e, 1, 0.95, -0.1)]),
     strings=lambda e, low: (strings, [("vln", e, 3, 0.95, -0.4), ("vla", low, 2, 0.95, 0.3)]),
     brass=lambda e, low: (brass, [("tpt", low, 2, 0.95, 0.15), ("horn", low, 3, 0.98, -0.2)]),
+    cellos=lambda e, low: (strings, [("vc", low, 3, 0.95, 0.2), ("vla", e, 2, 0.95, -0.3)]),
+    bones=lambda e, low: (brass, [("tbn", low, 2, 0.95, 0.3), ("horn", e, 3, 0.95, -0.3)]),
 )
 
 

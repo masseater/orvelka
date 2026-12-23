@@ -13,6 +13,9 @@ import studio
 from dsp import peak, stereo
 from stock import SR
 
+SLOW = ("choir", "strings", "brass", "front")
+EARLY = int(0.012 * SR)
+
 
 def blend(name, only=None):
     song = importlib.import_module("songs." + name)
@@ -22,6 +25,9 @@ def blend(name, only=None):
     out = {}
     for k, x in parts.items():
         x = stereo(x)[:n]
+        if k in SLOW:
+            x = np.concatenate([x[EARLY:], np.zeros((EARLY, 2), x.dtype)])
+            x[: EARLY // 2] *= np.linspace(0, 1, EARLY // 2, dtype=x.dtype)[:, None]
         if k in song.RIDE:
             x = studio.ride(x, song.RIDE[k], song.song)
         out[k] = studio.seat(x, song.LEVEL[k]) if k in song.LEVEL else x
