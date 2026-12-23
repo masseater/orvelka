@@ -28,6 +28,11 @@ def raise_link(name, address, *where):
     ip(*where, "link", "set", name, "mtu", "1500", "up")
 
 
+def flow(packet, src, dst):
+    from_port, to_port = struct.unpack_from("!HH", packet, (packet[0] & 15) * 4)
+    return packet[9], frozenset(((src, from_port), (dst, to_port)))
+
+
 def clear(count):
     for n in range(1, count + 1):
         subprocess.run(["ip", "netns", "del", f"ship{n}"], stderr=subprocess.DEVNULL)
@@ -48,7 +53,7 @@ def main():
         ip("-n", ship, "link", "set", "lo", "up")
         ip("-n", ship, "route", "add", "default", "via", f"{NET}.1")
     who = {fd: n for n, fd in shores.items()}
-    waiting, cuts, sent, lost, order = [], {}, 0, 0, 0
+    waiting, cuts, flows, dead, order = [], {}, set(), set(), 0
     print("ready", flush=True)
     while True:
         wait = max(0, waiting[0][0] - time.monotonic()) if waiting else None
@@ -65,8 +70,8 @@ def main():
                         weather = [float(v) for v in rest]
                     elif word == "cut":
                         cuts[frozenset((int(rest[0]) + 1, int(rest[1]) + 1))] = now + float(rest[2]) / 1000
-                    elif word == "tally":
-                        print(sent, lost, flush=True)
+                    elif word == "sunder":
+                        dead |= {f for f in flows if any(ship == int(rest[0]) + 1 for ship, _ in f[1])}
                 continue
             try:
                 packet = os.read(fd, 2048)
@@ -78,11 +83,13 @@ def main():
             if dst not in shores:
                 continue
             at = now
+            known = flow(packet, src, dst)
+            flows.add(known)
+            if known in dead or cuts.get(frozenset((src, dst)), 0) > now:
+                continue
             if src > 1 and dst > 1:
                 delay, sway, loss, every, last, more = [*weather, *[0] * 6][:6]
-                sent += 1
-                if random.random() < loss or cuts.get(frozenset((src, dst)), 0) > now:
-                    lost += 1
+                if random.random() < loss:
                     continue
                 at += (delay + random.expovariate(1) * sway * 0.5) / 1000
                 if every and (now * 1000) % every < last:

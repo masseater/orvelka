@@ -1,6 +1,22 @@
+import { WebSocketServer } from "ws";
+
 export class Harbor {
   shut = false;
   #lanes = new Map();
+
+  async moor(count) {
+    const quays = await Promise.all(Array.from({ length: count }, () => new Promise((done) => {
+      const quay = new WebSocketServer({ port: 0, host: "0.0.0.0" }, () => done(quay));
+    })));
+    for (const quay of quays) {
+      const { port } = quay.address();
+      quay.on("connection", (ws) => this.#dock({
+        url: () => String(port), send: (text) => ws.send(text), close: () => ws.close(),
+        onMessage: (f) => ws.on("message", (data) => f(String(data))), onClose: (f) => ws.on("close", f),
+      }));
+    }
+    return { urls: quays.map((q) => `ws://localhost:${q.address().port}`), close: () => quays.forEach((q) => q.close()) };
+  }
 
   async attach(ctx) {
     await ctx.routeWebSocket(/^wss:/, (ws) => this.#dock(ws));
@@ -34,9 +50,5 @@ export class Harbor {
   close() {
     this.shut = true;
     for (const lane of this.#lanes.values()) for (const { ws } of lane) ws.close();
-  }
-
-  open() {
-    this.shut = false;
   }
 }

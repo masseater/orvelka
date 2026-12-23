@@ -42,6 +42,15 @@ function cut(n, seconds, from = [1, 2, 3, 4]) {
   for (const m of from) if (m !== n) strait.stdin.write(`cut ${n} ${m} ${seconds * 1000}\n`);
 }
 
+const sunder = (n) => strait.stdin.write(`sunder ${n}\n`);
+
+async function fleetOf(opened, rush) {
+  const harbor = new Harbor();
+  if (!strait) return { opened, harbor, rush };
+  const { urls } = await harbor.moor(8);
+  return { opened, harbor, rush: 1, route: ["**/src/net/relays.ts*", (r) => r.fulfill({ contentType: "text/javascript", body: `export const RELAYS = ${JSON.stringify(urls)};` })] };
+}
+
 const must = (ok, why) => {
   if (!ok) throw new Error(why);
 };
@@ -89,6 +98,7 @@ const GOING = (rush) => {
     const m = o.match;
     const seat = m?.cfg.humans.find((h) => h.devices.join() === own.join());
     if (!window.bot || !seat || devices.away) return read(own);
+    if (window.bot === "stroll") return Math.floor(m.world.frame / 60) % 2 ? 4 : 6;
     const key = `${m.cfg.setup.seed} ${seat.slot}`;
     if (!minds.has(key)) minds.set(key, o.pilot(seat.slot, 3, 5));
     return minds.get(key).think(m.world);
@@ -106,11 +116,10 @@ const GOING = (rush) => {
 };
 
 async function sail(fleet, name, { hash = "", save = {}, page: more = {} } = {}) {
-  const { opened, harbor } = fleet;
-  const rush = strait ? 1 : fleet.rush;
+  const { opened, harbor, route, rush } = fleet;
   fleet.berths = (fleet.berths ?? 0) + 1;
   const init = [haste(rush), `localStorage.getItem("${SAVE}") ?? localStorage.setItem("${SAVE}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`, `(${tap})(${!CROSSING})`];
-  const t = await open(await hull(fleet.berths), { url: server.url, query: `?manual&short&seed=11${hash}`, init, harbor, ...more });
+  const t = await open(await hull(fleet.berths), { url: server.url, query: `?manual&short&seed=11${hash}`, init, harbor, route, ...more });
   opened.push(t);
   if (CROSSING) t.page.on("pageerror", (e) => console.log(name, new Date().toISOString(), String(e)));
   await t.page.evaluate(GOING, rush);
@@ -139,14 +148,19 @@ async function sail(fleet, name, { hash = "", save = {}, page: more = {} } = {})
   t.stage = (stage) => t.until((k) => window.orvelka.shell.party?.stage === k, stage);
   t.see = () => t.page.evaluate(() => {
     const { shell, match: m } = window.orvelka;
-    const b = shell.party?.room?.bout;
+    const { room, voyage, span } = shell.party ?? {};
+    const b = room?.bout;
+    const { table: t } = room ?? {};
     return {
-      fatal: document.querySelector(".fatal")?.innerText, page: shell.menu.page, stage: shell.party?.stage, trouble: shell.party?.trouble, relays: shell.party?.span?.relays, unreached: shell.party?.span?.unreached?.size, rows: shell.menu.spec?.rows.map((r) => `${r.id}|${r.label}|${r.value?.() ?? ""}|${r.off ?? ""}`), crew: document.querySelector(".crew")?.innerText.replace(/\s+/g, " "), lead: document.querySelector(".lead")?.textContent, warn: document.querySelector(".warn")?.textContent, note: document.querySelector(".signals")?.innerText.replace(/\s+/g, " "), told: window.told,
-      match: m && { frame: m.world.frame, over: m.world.over, hint: m.huds[0].hint, ended: m.ended && { winner: m.ended.winner, hash: m.ended.hash, frames: m.ended.frames } }, bout: b && { phase: Math.round(b.phase(performance.now())), final: b.final, head: b.timeline.head, delay: b.delay },
+      fatal: document.querySelector(".fatal")?.innerText, page: shell.menu.page, stage: shell.party?.stage, trouble: shell.party?.trouble, relays: span?.relays, unmet: span?.unmet, rows: shell.menu.spec?.rows.map((r) => `${r.id}|${r.label}|${r.value?.() ?? ""}|${r.off ?? ""}`), crew: document.querySelector(".crew")?.innerText.replace(/\s+/g, " "), lead: document.querySelector(".lead")?.textContent, warn: document.querySelector(".warn")?.textContent, note: document.querySelector(".signals")?.innerText.replace(/\s+/g, " "), told: window.told,
+      match: m && { frame: m.world.frame, over: m.world.over, hint: m.huds[0].hint, ended: m.ended && { winner: m.ended.winner, hash: m.ended.hash, frames: m.ended.frames } }, bout: b && { id: b.plan.id, me: b.me, phase: Math.round(b.phase(performance.now())), final: b.final, head: b.timeline.head, delay: b.delay },
+      table: t && { no: room.no, host: room.host, hosting: room.hosting, reigns: room.reigns, turn: t.turn, bout: t.bout?.id, start: t.start !== null, last: t.last?.bout, done: t.done.length, aboard: voyage?.plan.id, members: t.members.map((x) => `${x.no}${x.name} ${room.link(x.no) ? "直" : ""}${room.alive(x.no) ? "" : "切"}`) },
     };
   });
-  t.fail = async () => console.log(name, JSON.stringify(await t.see()));
-  t.hears = (text) => t.until((v) => window.told.includes(v), text);
+  t.fail = async () => {
+    for (const x of opened) console.log(x.name, JSON.stringify(await x.see()));
+  };
+  t.hears = (text, times = 1) => t.until(([v, n]) => window.told.filter((x) => x === v).length >= n, [text, times]);
   t.bot = (on = true) => t.page.evaluate((v) => (window.bot = v), on);
   t.frame = (n) => t.until((k) => (window.orvelka.match?.world.frame ?? 0) >= k || window.orvelka.match?.ended, n);
   t.fighting = () => t.until(() => window.orvelka.match && !window.orvelka.match.ended && window.orvelka.shell.party?.room.bout && !window.orvelka.sheet);
@@ -243,7 +257,7 @@ async function same(ships) {
 
 const scenes = {
   async room(opened) {
-    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const fleet = await fleetOf(opened, 4);
     const a = await found(fleet, "ミナミ", { page: { context: { permissions: ["clipboard-read", "clipboard-write"] } } });
     await a.choose("招待リンクをコピー");
     const link = await a.page.evaluate(() => navigator.clipboard.readText());
@@ -282,7 +296,7 @@ const scenes = {
     return `${first} / ひとりで ${await same([a])}`;
   },
   async cut(opened) {
-    const fleet = { opened, harbor: new Harbor(), rush: 2 };
+    const fleet = await fleetOf(opened, 2);
     const a = await found(fleet, "ミナミ");
     const [b, c] = await Promise.all([join(fleet, "カワセミ", a.hash), join(fleet, "ツバメ", a.hash)]);
     await crewed(a, 3);
@@ -302,7 +316,7 @@ const scenes = {
     return same([a, b, c]);
   },
   async host(opened) {
-    const fleet = { opened, harbor: new Harbor(), rush: 2 };
+    const fleet = await fleetOf(opened, 2);
     const a = await found(fleet, "ミナミ");
     const [b, c] = await Promise.all([join(fleet, "カワセミ", a.hash), join(fleet, "ツバメ", a.hash)]);
     await crewed(a, 3);
@@ -321,7 +335,7 @@ const scenes = {
     return `${first} / 引き継いだ部屋で ${await same([b, c, d])}`;
   },
   async watch(opened) {
-    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const fleet = await fleetOf(opened, 4);
     const a = await found(fleet, "ミナミ");
     const b = await join(fleet, "カワセミ", a.hash);
     await crewed(a, 2);
@@ -347,7 +361,7 @@ const scenes = {
     return same([a, b, c]);
   },
   async couch(opened) {
-    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const fleet = await fleetOf(opened, 4);
     const a = await found(fleet, "ミナミ", { save: { online: { name: "ミナミ", hands: 2 }, last: { me: -1, mate: -1, devA: 1, devB: 2 } } });
     const b = await join(fleet, "カワセミ", a.hash);
     await crewed(a, 2);
@@ -364,7 +378,7 @@ const scenes = {
     return `${end}、ランダムの機体は ${was} の次に ${is}`;
   },
   async away(opened) {
-    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const fleet = await fleetOf(opened, 4);
     const a = await found(fleet, "ミナミ");
     const b = await join(fleet, "カワセミ", a.hash);
     await crewed(a, 2);
@@ -398,7 +412,7 @@ const scenes = {
     return `${end}（片方はメニューを開いたまま）`;
   },
   async idle(opened) {
-    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const fleet = await fleetOf(opened, 4);
     const a = await found(fleet, "ミナミ");
     const b = await join(fleet, "カワセミ", a.hash);
     await crewed(a, 2);
@@ -417,7 +431,7 @@ const scenes = {
     return `${end}、次の試合は${Math.round((Date.now() - from) / 1000)}秒で始まる ${await same([a])}`;
   },
   async storm(opened) {
-    const fleet = { opened, harbor: new Harbor(), rush: 1 };
+    const fleet = await fleetOf(opened, 1);
     const a = await found(fleet, "ミナミ");
     const [b, c] = await Promise.all([join(fleet, "カワセミ", a.hash), join(fleet, "ツバメ", a.hash)]);
     await crewed(a, 3);
@@ -432,7 +446,7 @@ const scenes = {
     return end;
   },
   async sever(opened) {
-    const fleet = { opened, harbor: new Harbor() };
+    const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ");
     const b = await join(fleet, "カワセミ", a.hash);
     const c = await join(fleet, "ツバメ", a.hash);
@@ -450,8 +464,32 @@ const scenes = {
     }
     return same([a, b, c]);
   },
+  async blackout(opened) {
+    const fleet = await fleetOf(opened);
+    const a = await found(fleet, "ミナミ");
+    await a.page.evaluate(() => window.orvelka.shell.party.wish({ do: "rule", rule: { duel: true, level: 0 } }));
+    const b = await join(fleet, "カワセミ", a.hash);
+    await crewed(a, 2);
+    await sortie([a, b]);
+    for (const t of [a, b]) await t.bot("stroll");
+    await a.frame(300);
+    const back = [];
+    for (const [k, plan] of (process.env.BLACKOUT ?? "15,25t").split(",").entries()) {
+      const seconds = parseFloat(plan);
+      cut(2, seconds, [0, 1, 3, 4]);
+      if (plan.endsWith("t")) sunder(2);
+      const until = Date.now() + seconds * 1000;
+      await a.hears("カワセミ の接続が切れた。CPU が代わる", k + 1);
+      await a.hears("カワセミ が戻った", k + 1);
+      back.push(`${plan} ${((Date.now() - until) / 1000).toFixed(1)}`);
+      console.log(back.at(-1), JSON.stringify(await b.page.evaluate(() => window.wires.map((w) => ({ made: w.made, told: w.told, ice: w.ice })))), (await b.see()).told.join(" "));
+      await a.page.waitForTimeout(3000);
+    }
+    for (const t of [a, b]) await t.bot();
+    return `${await same([a, b])} 回線が戻ってから席に戻るまで ${back.join("、")}`;
+  },
   async bridge(opened) {
-    const fleet = { opened, harbor: new Harbor() };
+    const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ");
     const b = await sail(fleet, "カワセミ", { hash: a.hash });
     cut(1, 3600, [2]);
@@ -544,8 +582,8 @@ const scenes = {
         await berth(t, codeOf(`${CROSSING} ${k}`), first);
         const met = await t.page.waitForFunction((n) => window.orvelka.shell.party?.room?.table?.members.length === n && window.orvelka.shell.party.room.me, names.length, { timeout: both + LIMIT - Date.now(), polling: 50 }).then(() => true, () => false);
         const took = ((Date.now() - both) / 1000).toFixed(1);
-        const { fatal, stage, trouble, relays, unreached, lead, warn } = await t.see();
-        console.log(t.name, `${late}秒ずらす`, met ? `${took}秒でつながった ${await t.lines()}` : `つながらない ${JSON.stringify({ fatal, stage, trouble, unreached, lead, warn })}`, `中継 ${relays?.open}/${relays?.all}`, [...t.lanes].map(([host, l]) => `${host} 送${l.sent} 受${l.got}${l.bad.size ? ` ${[...l.bad]}` : ""}`).join("、"));
+        const { fatal, stage, trouble, relays, unmet, lead, warn } = await t.see();
+        console.log(t.name, `${late}秒ずらす`, met ? `${took}秒でつながった ${await t.lines()}` : `つながらない ${JSON.stringify({ fatal, stage, trouble, unmet, lead, warn })}`, `中継 ${relays?.open}/${relays?.all}`, [...t.lanes].map(([host, l]) => `${host} 送${l.sent} 受${l.got}${l.bad.size ? ` ${[...l.bad]}` : ""}`).join("、"));
         console.log(t.name, "回線", JSON.stringify(await t.page.evaluate(() => window.wires)));
         tally[met ? "つながった" : ["own", "far"].includes(trouble) ? "回線が通さない" : "わからない"]++;
       }));
@@ -558,7 +596,7 @@ const scenes = {
     return said;
   },
   async barred(opened) {
-    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const fleet = await fleetOf(opened, 4);
     const a = await found(fleet, "ミナミ");
     const b = await sail(fleet, "カワセミ", { hash: a.hash, page: { route: ["**/src/app/rev.ts*", (r) => r.fulfill({ contentType: "text/javascript", body: "export const REV = 1, ROOM_REV = 1;" })] } });
     await b.press("Enter");
@@ -589,6 +627,7 @@ if (!CROSSING) {
   delete scenes.meet;
 }
 if (!strait) {
+  delete scenes.blackout;
   delete scenes.sever;
   delete scenes.bridge;
 }

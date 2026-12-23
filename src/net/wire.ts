@@ -17,7 +17,8 @@ export interface Wire {
 
 export interface Span extends Wire {
   readonly relays: { open: number; all: number };
-  readonly unreached: ReadonlyMap<string, number>;
-  readonly sighted: number;
+  readonly sighted: boolean;
+  readonly unmet: number;
   readonly blame: Side | null;
+  tend(): void;
 }

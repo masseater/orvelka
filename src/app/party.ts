@@ -11,7 +11,6 @@ import { OPENING } from "../view/staging.ts";
 
 const RELAYS = 6000;
 const SEARCH = 12000;
-const RECENT = 100000;
 const LEAD = 900;
 export const SLOWEST = 4;
 const BACK = 600;
@@ -99,17 +98,15 @@ export class Party {
   get trouble(): Trouble | null {
     const { span, room, stage } = this;
     if (!span || !room) return null;
-    const now = this.crossing.now();
-    const waited = now - this.since;
+    const waited = this.crossing.now() - this.since;
     if (waited > RELAYS && !span.relays.open) return "relay";
-    const unmet = [...span.unreached.values()].filter((at) => now - at < RECENT).length;
     const roundabout = room.table?.members.filter((m) => m.no !== room.no && !room.link(m.no)).length ?? 0;
-    if (unmet > roundabout) return span.blame ?? "direct";
+    if (span.unmet > roundabout) return span.blame ?? "direct";
     return stage === "seeking" && waited > SEARCH && !this.sighted ? "nobody" : null;
   }
 
   get sighted(): boolean {
-    return !!this.span && this.crossing.now() - this.span.sighted < RECENT;
+    return !!this.span?.sighted;
   }
 
   get state(): string {
@@ -162,8 +159,9 @@ export class Party {
   }
 
   tick(): News[] {
-    const { room } = this;
-    if (!room) return [];
+    const { room, span } = this;
+    if (!room || !span) return [];
+    span.tend();
     room.tick();
     const { me, table } = room;
     if (!me || !table) return [];

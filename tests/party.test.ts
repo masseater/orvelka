@@ -87,7 +87,7 @@ function crew(weather: Partial<Weather> = {}): Crew {
     sea,
     board: (id, { name = id, hands = 1, opens = Number.POSITIVE_INFINITY, rev = 1 } = {}) => new Party({
       code: "ABCDEF", founder: !opens, opens, name, hands: [slot(0), slot(1)].slice(0, hands), delay: 0, rev, now: () => sea.now + 1e6, random: () => sea.random(),
-      reach: () => Promise.resolve({ ...sea.port(id), relays: { open: 3, all: 5 }, unreached: new Map(), sighted: Number.NEGATIVE_INFINITY, blame: null }),
+      reach: () => Promise.resolve({ ...sea.port(id), relays: { open: 3, all: 5 }, sighted: false, unmet: 0, blame: null, tend: () => undefined }),
     }),
     sail: (ms, ...ships) => {
       const news: News[] = [];
@@ -234,8 +234,7 @@ describe("部屋にいる人", () => {
   it("相手が見つからない、中継へつながらない、直接つながらないを区別する", async () => {
     const sea = new Sea(3, CALM);
     const relays = { open: 0, all: 5 };
-    const unreached = new Map<string, number>();
-    const span = { ...sea.port("a"), relays, unreached, sighted: Number.NEGATIVE_INFINITY, blame: null as "own" | "far" | null };
+    const span = { ...sea.port("a"), relays, sighted: false, unmet: 0, blame: null as "own" | "far" | null, tend: () => undefined };
     const a = new Party({ code: "ABCDEF", founder: false, opens: Number.POSITIVE_INFINITY, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, now: () => sea.now + 1e6, random: () => 0.5, reach: () => Promise.resolve(span) });
     expect(a.stage).toBe("reaching");
     await Promise.resolve();
@@ -247,21 +246,18 @@ describe("部屋にいる人", () => {
     expect(a.trouble).toBe(null);
     sea.sail(13000);
     expect(a.trouble).toBe("nobody");
-    span.sighted = sea.now + 1e6;
+    span.sighted = true;
     expect([a.trouble, a.sighted]).toEqual([null, true]);
-    sea.sail(sea.now + 23000);
-    unreached.set("x", sea.now + 1e6);
+    span.unmet = 1;
     expect(a.trouble).toBe("direct");
     span.blame = "far";
-    sea.sail(sea.now + 85000);
     expect(a.trouble).toBe("far");
-    sea.sail(sea.now + 85000);
-    expect([a.trouble, a.sighted]).toEqual(["nobody", false]);
+    span.unmet = 0;
     a.found();
     a.tick();
     expect(a.stage).toBe("in");
     expect(a.trouble).toBe(null);
-    unreached.set("x", sea.now + 1e6);
+    span.unmet = 1;
     expect(a.trouble).toBe("far");
   });
 

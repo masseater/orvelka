@@ -67,9 +67,11 @@ jobs:
           - { pair: Chrome と Chrome, ship: ミナミ, os: ubuntu-latest, browser: chromium, channel: chrome }
           - { pair: Chrome と Chrome, ship: カワセミ, os: ubuntu-latest, browser: chromium, channel: chrome }
           - { pair: Edge と Firefox, ship: ミナミ, os: windows-latest, browser: chromium, channel: msedge }
-          - { pair: Edge と Firefox, ship: カワセミ, os: macos-latest, browser: firefox }
+          - { pair: Edge と Firefox, ship: カワセミ, os: windows-latest, browser: firefox }
           - { pair: Firefox と WebKit, ship: ミナミ, os: windows-latest, browser: firefox }
-          - { pair: Firefox と WebKit, ship: カワセミ, os: macos-latest, browser: webkit }
+          - { pair: Firefox と WebKit, ship: カワセミ, os: ubuntu-latest, browser: webkit }
+          - { pair: WebKit と Chrome, ship: ミナミ, os: ubuntu-latest, browser: webkit }
+          - { pair: WebKit と Chrome, ship: カワセミ, os: windows-latest, browser: chromium, channel: chrome }
     name: crossing ${{ matrix.pair }} ${{ matrix.ship }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40

@@ -23,6 +23,7 @@ export class Sea {
   private readonly weather = new Map<string, Weather>();
   private readonly cutUntil = new Map<string, number>();
   private readonly lanes = new Map<string, number>();
+  private readonly lines = new Map<string, number>();
   sent = 0;
   bytes = 0;
   largest = 0;
@@ -103,6 +104,27 @@ export class Sea {
     for (const b of this.ports.keys()) if (b !== a) this.cut(a, b, until);
   }
 
+  sever(a: string, b: string): void {
+    for (const [x, y] of [[a, b], [b, a]] as const) {
+      this.lanes.delete(`${x}>${y}`);
+      this.lines.set(`${x}>${y}`, this.line(x, y) + 1);
+      const p = this.ports.get(x);
+      if (p?.mates.delete(y)) p.ears.leave(y);
+    }
+  }
+
+  private line(a: string, b: string): number {
+    return this.lines.get(`${a}>${b}`) ?? 0;
+  }
+
+  private carry(from: string, to: string, at: number, give: (ears: Ears) => void): void {
+    const line = this.line(from, to);
+    this.at(at, () => {
+      const p = this.ports.get(to);
+      if (p?.mates.has(from) && this.line(from, to) === line) give(p.ears);
+    });
+  }
+
   private torn(a: string, b: string): number {
     return this.cutUntil.get(`${a}>${b}`) ?? 0;
   }
@@ -134,7 +156,7 @@ export class Sea {
         if (this.now < this.torn(id, to)) return;
         for (let k = this.random() < w.twice ? 2 : 1; k > 0; k--) {
           if (this.random() < w.loss) continue;
-          this.at(this.now + this.trip(id, to), () => this.ports.get(to)?.mates.has(id) && this.ports.get(to)!.ears.fast(id, bytes));
+          this.carry(id, to, this.now + this.trip(id, to), (ears) => ears.fast(id, bytes));
         }
       },
       sure: (to, text) => {
@@ -145,7 +167,7 @@ export class Sea {
         const lane = `${id}>${to}`;
         at = Math.max(at, (this.lanes.get(lane) ?? 0) + 0.01);
         this.lanes.set(lane, at);
-        this.at(at, () => this.ports.get(to)?.mates.has(id) && this.ports.get(to)!.ears.sure(id, text));
+        this.carry(id, to, at, (ears) => ears.sure(id, text));
       },
       close: () => {
         if (!live()) return;

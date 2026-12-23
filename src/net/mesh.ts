@@ -1,6 +1,8 @@
 import type { MessageAction, Room as Harbor, UserIdentity } from "@trystero-p2p/nostr";
+import { Beacons } from "./beacons.ts";
 import { keysOf } from "./code.ts";
-import { blame, type Side } from "./exits.ts";
+import type { Side } from "./exits.ts";
+import { Lookout } from "./lookout.ts";
 import { RELAYS } from "./relays.ts";
 import type { Ears, Span } from "./wire.ts";
 
@@ -11,8 +13,6 @@ const SEAT = "orvelka.seat.v1";
 const FAST: RTCDataChannelInit = { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 };
 const FULL = 16384;
 const LETGO = 1500;
-const GATHER = 3000;
-const GIVEN_UP = 25000;
 
 export interface Ticket {
   code: string;
@@ -22,6 +22,7 @@ export interface Ticket {
 
 interface Pier {
   peer: string;
+  line: RTCPeerConnection;
   fast: RTCDataChannel;
 }
 
@@ -80,54 +81,19 @@ async function identify(t: Trystero, code: string, founder: boolean): Promise<[U
   return seal(id, (await claim(id.userId)) ?? (() => undefined));
 }
 
-class Lookout {
-  sighted = Number.NEGATIVE_INFINITY;
-  readonly unmet = new Set<RTCPeerConnection>();
-
-  blame(): Side | null {
-    const sides = [...this.unmet].map(({ localDescription: own, remoteDescription: far }) => own && far && blame(own.sdp, far.sdp));
-    return sides.includes("own") ? "own" : sides.includes("far") ? "far" : null;
-  }
-}
-
-const watched = (lookout: Lookout): typeof RTCPeerConnection => class extends RTCPeerConnection {
-  constructor(config?: RTCConfiguration) {
-    super(config);
-    setTimeout(() => this.dispatchEvent(new RTCPeerConnectionIceEvent("icecandidate")), GATHER);
-    this.addEventListener("connectionstatechange", () => {
-      if (this.connectionState === "connected") lookout.unmet.delete(this);
-      if (this.connectionState === "failed" && !lookout.unmet.has(this)) this.close();
-    });
-  }
-
-  override setRemoteDescription(d: RTCSessionDescriptionInit): Promise<void> {
-    lookout.sighted = performance.now();
-    lookout.unmet.add(this);
-    setTimeout(() => lookout.unmet.has(this) && this.close(), GIVEN_UP);
-    return super.setRemoteDescription(d);
-  }
-
-  override close(): void {
-    lookout.unmet.delete(this);
-    super.close();
-  }
-};
-
 export class Mesh implements Span {
   readonly me: string;
-  readonly unreached = new Map<string, number>();
-  blame: Side | null = null;
   private readonly lookout: Lookout;
-  private readonly trystero: Trystero;
+  private readonly beacons: Beacons;
   private readonly harbor: Harbor;
   private readonly notes: MessageAction<string>;
   private readonly free: () => void;
   private readonly piers = new Map<string, Pier>();
   private ears: Ears | null = null;
 
-  private constructor(trystero: Trystero, harbor: Harbor, lookout: Lookout, me: string, free: () => void) {
-    this.trystero = trystero;
+  private constructor(harbor: Harbor, beacons: Beacons, lookout: Lookout, me: string, free: () => void) {
     this.harbor = harbor;
+    this.beacons = beacons;
     this.lookout = lookout;
     this.me = me;
     this.free = free;
@@ -138,32 +104,42 @@ export class Mesh implements Span {
     const [trystero, { room, secret }] = await Promise.all([import("@trystero-p2p/nostr"), keysOf(code)]);
     const [identity, free] = await identify(trystero, code, founder);
     const lookout = new Lookout();
-    const harbor = trystero.joinRoom({ appId: APP, password: secret, identity, rtcPolyfill: watched(lookout), trickleIce: false, relayConfig: { urls: RELAYS, warnOnRelayFailure: false } }, room);
-    return new Mesh(trystero, harbor, lookout, identity.userId, free);
+    const harbor = trystero.joinRoom({ appId: APP, password: secret, identity, rtcPolyfill: lookout.line, trickleIce: false, relayConfig: { urls: RELAYS, warnOnRelayFailure: false } }, room);
+    return new Mesh(harbor, new Beacons(trystero), lookout, identity.userId, free);
   }
 
-  get sighted(): number {
+  get sighted(): boolean {
     return this.lookout.sighted;
   }
 
+  get unmet(): number {
+    return this.lookout.unmet;
+  }
+
+  get blame(): Side | null {
+    return this.lookout.blame;
+  }
+
   get relays(): { open: number; all: number } {
-    const all = Object.values(this.trystero.getRelaySockets());
-    return { open: all.filter((s) => s.readyState === WebSocket.OPEN).length, all: all.length };
+    return this.beacons.lit;
+  }
+
+  tend(): void {
+    this.beacons.tend();
   }
 
   listen(ears: Ears): void {
     this.ears = ears;
-    this.harbor.onError((e) => {
-      if (e.code !== "peer-connect-failed") return;
-      this.unreached.set(e.peerId, performance.now());
-      this.blame = this.lookout.blame();
-    });
+    this.harbor.onError((e) => e.code === "peer-connect-failed" && this.lookout.lose(e.peerId));
     this.notes.onMessage((text, { userId, peerId }) => {
       if (typeof text === "string" && this.piers.get(userId)?.peer === peerId) ears.sure(userId, text);
     });
     this.harbor.onPeerJoin(({ peerId, userId }) => this.moor(peerId, userId));
     this.harbor.onPeerLeave(({ peerId, userId }) => {
-      if (this.piers.get(userId)?.peer !== peerId) return;
+      this.beacons.ask();
+      const pier = this.piers.get(userId);
+      if (pier?.peer !== peerId) return;
+      pier.line.close();
       this.piers.delete(userId);
       ears.leave(userId);
     });
@@ -177,8 +153,9 @@ export class Mesh implements Span {
     fast.onmessage = (e) => {
       if (e.data instanceof ArrayBuffer && this.piers.get(id)?.fast === fast) this.ears?.fast(id, new Uint8Array(e.data));
     };
-    this.piers.set(id, { peer, fast });
-    this.unreached.delete(peer);
+    this.piers.get(id)?.line.close();
+    this.piers.set(id, { peer, line, fast });
+    this.lookout.meet(peer);
     this.ears?.join(id);
   }
 
