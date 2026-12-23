@@ -1,5 +1,6 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
+import { STRINGS, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
 import { type MachineSpec, type ShotSpec, shot, sides, stage, swing } from "../moves.ts";
 
 const lens = (o: Partial<ShotSpec> = {}): ShotSpec => shot({
@@ -31,6 +32,10 @@ export const fresnel: MachineSpec = {
     ["spMelee", "fire", ["sub", "spShot"]],
     ["spMelee.back", "start", ["step"]],
     ["chargeShot", "fire", ["sub", "spMelee"]],
+  ],
+  branches: [
+    { from: STRINGS, press: "melee", lever: "back", to: launcher("fresnel.lift", "灯柱", "蹴り上げて浮かせる。落ちるまでにレンズを置ける", { dmg: 66, start: 11 }, { hold: 11.5 }) },
+    { from: STRINGS, press: "main", to: pointBlank("fresnel.shot", "焦点", "銃口を押し当てて撃つ。すぐ終わる強制ダウン", 10, [{ at: 10, from: [2.6, 13, 8], shot: muzzleShot({ look: "beam", dmg: 108, speed: 7.8 }) }]) },
   ],
   actions: {
     main: [{
@@ -88,9 +93,9 @@ export const fresnel: MachineSpec = {
   },
   melee: {
     n: swing("fresnel.n", "銃床 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 13, camera: cam.cut(44) }), stage({ dmg: 77, corr: 0.18, down: 1.3, start: 12, total: 46, hit: "knock", launch: [2.1, 0.7], camera: cam.finish(40, { orbit: 56 }) })], { approach: 14, hold: 11.5, rush: 22, speed: 2.7 }),
-    f: swing("fresnel.f", "押し蹴り", [stage({ dmg: 75, corr: 0.2, down: 1.8, start: 13, total: 44, hit: "knock", launch: [2.6, 0.5], lunge: 2, camera: cam.finish(38, { orbit: 50, dolly: 0.84 }) })], { approach: 14, hold: 11.5, rush: 24, speed: 2.9 }),
-    s: swing("fresnel.s", "回し打ち", [stage({ dmg: 69, corr: 0.2, down: 1.7, start: 14, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1.1], camera: cam.finish(40, { orbit: 54 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.6, bend: 4 * DEG }),
+    f: swing("fresnel.f", "押し蹴り", [stage({ dmg: 75, corr: 0.2, down: 1.8, start: 11, total: 44, hit: "knock", launch: [2.6, 0.5], lunge: 2, camera: cam.finish(38, { orbit: 50, dolly: 0.84 }) })], { approach: 14, hold: 11.5, rush: 24, speed: 2.9 }),
+    s: swing("fresnel.s", "回し打ち 二段", [stage({ dmg: 56, corr: 0.2, down: 1.7, start: 13, arc: 120 * DEG, camera: cam.cut(46) }), stage({ dmg: 68, corr: 0.18, down: 1.3, start: 11, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1.1], camera: cam.finish(40, { orbit: 54 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.6, bend: 4 * DEG }),
     b: swing("fresnel.b", "蹴り上げ", [stage({ dmg: 68, corr: 0.2, down: 1.7, start: 14, total: 42, hit: "knock", launch: [0.3, 1.75], camera: cam.loft(36) })], { approach: 14, hold: 11.5, rush: 16 }),
-    d: swing("fresnel.d", "蹴り抜け", [stage({ dmg: 71, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.9, 1.1], lunge: 2.7, camera: cam.finish(34, { orbit: 52, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 28, speed: 3.2 }),
+    d: through("fresnel.d", "蹴り抜け", 3.5, { dmg: 71, corr: 0.2, start: 16, reach: 14.5, launch: [0.9, 1.1] }, { rush: 18, speed: 3.2 }),
   },
 };

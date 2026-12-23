@@ -1,6 +1,6 @@
 import { Vector3 } from "three/webgpu";
-import { type Fighter, spec } from "../sim/state.ts";
-import { type ActionDef, HEAVY } from "../tuning.ts";
+import { type Fighter, meleeOf } from "../sim/state.ts";
+import { type ActionDef, HEAVY, SYSTEM } from "../tuning.ts";
 import { type Act, BRACES, actOf } from "./act.ts";
 import type { Footing } from "./foot.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
@@ -252,13 +252,22 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   out.loose = !!A.loose;
 }
 
+function strikesOf(id: string, key: string, stages: number): readonly Strike[] {
+  const own = STRIKES[`${id}.${key}`];
+  if (own) return own;
+  const plain = STRIKES[`${id}.n`]!;
+  const turns = Math.max(1, plain.length - 1);
+  return Array.from({ length: stages }, (_, i) => (i === stages - 1 ? plain.at(-1)! : plain[i % turns]!));
+}
+
 export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
   const { f, s, id } = o;
   const out: Deed = { key: "", foot: null, stiff: 24, arms: 22, aim: undefined, aimK: 0, point: false, loose: false, trail: null, armed: false, step: 0, look: 1, sunk: 0 };
   if (f.mk) {
-    const list = STRIKES[`${id}.${f.mk}`]!;
+    const { stages } = meleeOf(f)!;
+    const list = strikesOf(id, f.mk, stages.length);
     const S = list[Math.min(f.mStage, list.length - 1)]!;
-    const T = spec(f).melee[f.mk].stages[Math.min(f.mStage, spec(f).melee[f.mk].stages.length - 1)]!;
+    const T = stages[Math.min(f.mStage, stages.length - 1)]!;
     out.key = `${f.mk}${f.mStage}.${f.mPhase}`;
     if (f.mPhase === 0) {
       put(p, approach(s, S, ease(o.t / 8)));
@@ -275,7 +284,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
       return out;
     }
     const before = f.mStage > 0 ? list[Math.min(f.mStage - 1, list.length - 1)]! : null;
-    strike(p, hands, S, o.t / (f.burstLeft > 0 ? 0.9 : 1), T, o, out, before ? short(before.hit, o.scale, f.grounded === 1) : approach(s, S, 1), before ? !!before.two : !!S.two);
+    strike(p, hands, S, o.t / (f.burstLeft > 0 ? SYSTEM.melee.tempo : 1), T, o, out, before ? short(before.hit, o.scale, f.grounded === 1) : approach(s, S, 1), before ? !!before.two : !!S.two);
     return out;
   }
   const a = f.act;

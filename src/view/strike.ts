@@ -192,7 +192,7 @@ export const STRIKES: Record<string, readonly Strike[]> = {
     on(BASE.age, { ...TWO, both: wide, wind: { ...twist(-0.1, 0.9), py: -3.8 }, hit: { ...twist(0.2, -1.1), pitch: -0.24 }, arc: { tilt: 1.5, reach: 5.6 } }),
   ],
   "cutwater.s": [
-    on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.1, reach: 5.6 }, hit: { py: -3.4 } }),
+    on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.1, reach: 5.8 }, hit: { py: -3.4 } }),
     on(BASE.kesa, { ...TWO, both: wide, arc: { tilt: 0.5, reach: 5.6 } }),
     on(BASE.age, { ...TWO, both: wide, arc: { reach: 5.6 } }),
   ],

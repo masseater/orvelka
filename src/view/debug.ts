@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, LineBasicNodeMaterial, LineSegments, type Scene } from "three/webgpu";
 import { attribute, mrt, vec4 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { ST, type World, alive, spec } from "../sim/state.ts";
+import { ST, type World, alive, stageOf } from "../sim/state.ts";
 import { HEAVY, SYSTEM } from "../tuning.ts";
 
 const MAX = 9000;
@@ -59,7 +59,7 @@ export class HitBoxes {
         const a = (i / 6) * Math.PI * 2;
         this.line([f.x + Math.sin(a) * radius, f.y, f.z + Math.cos(a) * radius], [f.x + Math.sin(a) * radius, f.y + height, f.z + Math.cos(a) * radius], c);
       }
-      const s = f.mk && f.mPhase === 1 ? spec(f).melee[f.mk].stages[f.mStage] : f.act ? HEAVY[f.act.id] : undefined;
+      const s = stageOf(f) ?? (f.act ? HEAVY[f.act.id] : undefined);
       if (s) {
         const hot = f.af >= s.start && f.af < s.start + s.active;
         const k = hot ? [1, 0.05, 0.1] : [0.5, 0.3, 0.5];

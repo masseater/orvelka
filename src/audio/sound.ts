@@ -1,5 +1,5 @@
 import { type Fighter, type SimEvent, type World, bySlot, spec } from "../sim/state.ts";
-import { type Look, MACHINES, machineIndex } from "../tuning.ts";
+import { type Look, MACHINES, bladed, machineIndex } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { Music } from "./music.ts";
@@ -269,7 +269,7 @@ export class Sound {
         break;
       }
       case "hit": {
-        const melee = bySlot(w, e.b)?.act?.weapon === "melee";
+        const melee = bladed(e.s);
         if (!this.once(`hit${e.a}`, 0.03)) break;
         if (own) {
           const heavy = e.v >= 95;

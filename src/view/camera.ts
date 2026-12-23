@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
 import { segmentHit, surfaceAt, type Stage } from "../sim/stage.ts";
-import { ST, type Fighter, spec } from "../sim/state.ts";
+import { ST, type Fighter, meleeOf, stageOf } from "../sim/state.ts";
 import type { CameraCue } from "../tuning.ts";
 import type { Shake } from "./effects.ts";
 import { clamp, mix } from "./keys.ts";
@@ -25,6 +25,7 @@ const SELF = 0.56;
 const BESIDE = 0.06;
 const EASE = 10;
 const BACK = 24;
+const SWEEP = 8.5 * RAD;
 
 const DIALS = ["dolly", "orbit", "rise", "fov", "roll", "focus", "on", "solo"] as const;
 type Dial = (typeof DIALS)[number];
@@ -57,14 +58,13 @@ interface State {
 type Plain = Exclude<keyof State, "yaw">;
 
 export function cueOf(f: Fighter): CameraCue | null {
-  const list = f.mk ? (f.mPhase === 1 ? spec(f).melee[f.mk].stages[f.mStage]?.camera : undefined) : f.act?.camera;
+  const list = f.mk ? stageOf(f)?.camera : f.act?.camera;
   return list?.findLast((c) => f.af >= c.from && f.af < c.to && (!c.hit || f.mHits > 0)) ?? null;
 }
 
 const between = (f: Fighter): boolean => {
-  if (!f.mk || f.mPhase !== 1 || f.mStage < 1 || f.mHits > 0) return false;
-  const s = spec(f).melee[f.mk].stages[f.mStage];
-  return !!s && f.af <= s.start + s.active;
+  const s = stageOf(f);
+  return s !== undefined && f.mHits === 0 && (f.mStage > 0 || meleeOf(f)!.rush === 0) && f.af <= s.start + s.active;
 };
 
 function clear(f: Fighter, t: Fighter, yaw: number, far: number): number {
@@ -123,14 +123,14 @@ export class Follow {
       this.prev = { ...c };
     }
     const gap = wrap(yaw - c.yaw);
-    c.yaw += gap * clamp(CAMERA.turn * (1 - near * 0.6) + Math.abs(gap) * 0.03, 0, 0.3);
+    c.yaw += clamp(gap * clamp(CAMERA.turn * (1 - near * 0.6) + Math.abs(gap) * 0.03, 0, 0.3), -SWEEP, SWEEP);
     c.rise += (rise - c.rise) * mix(CAMERA.tilt, 0.2, this.dial.on);
     const rush = f.st === ST.dash || (f.mk !== "" && f.mPhase === 0) ? 1 : 0;
     const strike = f.mk !== "" && f.mPhase === 1 ? 1 : 0;
     c.fov += (CAMERA.fov - c.far * 10 + (f.st === ST.dash && f.sf < 16 ? 7 : rush * 3.5) - strike * 2 - c.fov) * (rush ? 0.2 : 0.09);
     c.lift += ((f.st === ST.land && f.sf < 8 ? -3.2 : 0) + clamp(-f.vy * 0.5, -0.9, 0.9) - c.lift) * 0.3;
     const brawl = near * (f.mk !== "" || (t && t.mk) ? 1 : 0);
-    for (const [k, v] of [["tx", foe[0]!], ["ty", foe[1]!], ["tz", foe[2]!]] as const) c[k] += (v - c[k]) * 0.2;
+    for (const [k, v, rate] of [["tx", foe[0]!, 0.2], ["ty", foe[1]!, mix(0.2, 0.42, near)], ["tz", foe[2]!, 0.2]] as const) c[k] += (v - c[k]) * rate;
     c.near += (brawl - c.near) * (brawl > c.near ? 0.15 : 0.045);
     c.far += (far - c.far) * 0.05;
     c.vx = f.vx;

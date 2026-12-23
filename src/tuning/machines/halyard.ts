@@ -1,7 +1,9 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
+import { STRINGS, flurry, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
 import { type MachineSpec, shot, spread, stage, swing } from "../moves.ts";
 
+const flare = pointBlank("halyard.shot", "接舷灯火", "銃口を押し当てて撃つ。すぐ終わる強制ダウン", 9, [{ at: 9, from: [2.6, 13, 8], shot: muzzleShot({ look: "beam", dmg: 105, speed: 7.2 }) }]);
 const fin = (life = 90) => shot({ look: "fin", kind: "fin", dmg: 48, corr: 0.18, down: 1.1, speed: 5, home: 4 * DEG, radius: 2.2, life });
 
 export const halyard: MachineSpec = {
@@ -31,9 +33,13 @@ export const halyard: MachineSpec = {
     ["spMelee.back", "fire", ["main", "sub"]],
     ["chargeShot", "fire", ["spMelee"]],
     ["chargeMelee", "fire", ["main", "sub"]],
-    ["melee.n", "hit", ["melee.b"]],
-    ["melee.s", "hit", ["melee.b"]],
     ["melee", "hit", ["spMelee"], 1],
+  ],
+  branches: [
+    { from: STRINGS, press: "melee", lever: "fore", to: flurry("halyard.rush", "千灯", "その場で斬り続ける。威力は最大だが、動けない", 6, { dmg: 26 }, { dmg: 95 }) },
+    { from: STRINGS, press: "melee", lever: "back", to: launcher("halyard.lift", "帆上げ", "真上へ打ち上げる。続けて接舷灯火が撃てる", { dmg: 70 }) },
+    { from: STRINGS, press: "main", to: flare },
+    { from: ["melee.lift"], stages: [1], press: "main", to: flare },
   ],
   actions: {
     main: [{
@@ -111,19 +117,19 @@ export const halyard: MachineSpec = {
   },
   melee: {
     n: swing("halyard.n", "灯刃 三段", [
-      stage({ dmg: 75, corr: 0.2, down: 1.7, start: 10, camera: cam.cut(42) }),
+      stage({ dmg: 75, corr: 0.2, down: 1.7, start: 11, camera: cam.cut(42) }),
       stage({ dmg: 64, corr: 0.15, down: 0.3, start: 9, camera: cam.cut(52) }),
       stage({ dmg: 90, corr: 0.13, down: 1, start: 12, total: 46, hit: "knock", launch: [2.1, 0.75], camera: cam.finish(38) }),
     ]),
     f: swing("halyard.f", "突き", [
-      stage({ dmg: 38, corr: 0.1, down: 1.2, start: 12, reach: 16.5, arc: 34 * DEG, lunge: 2.2, camera: cam.cut(47, { dolly: 0.84 }) }),
+      stage({ dmg: 38, corr: 0.1, down: 1.2, start: 9, reach: 16.5, arc: 34 * DEG, lunge: 2.2, camera: cam.cut(47, { dolly: 0.84 }) }),
       stage({ dmg: 75, corr: 0.18, down: 1.2, start: 7, total: 48, hit: "knock", launch: [2.6, 0.4], reach: 17.5, lunge: 2, camera: cam.finish(40, { orbit: 48, dolly: 0.78, fov: -7 }) }),
     ], { rush: 28, speed: 3.1 }),
     s: swing("halyard.s", "回り込み", [
-      stage({ dmg: 69, corr: 0.18, down: 1.7, start: 12, arc: 95 * DEG, camera: cam.cut(47) }),
+      stage({ dmg: 69, corr: 0.18, down: 1.7, start: 11, arc: 95 * DEG, camera: cam.cut(47) }),
       stage({ dmg: 75, corr: 0.17, down: 1, start: 10, total: 44, hit: "knock", launch: [1.1, 1.15], camera: cam.finish(36) }),
     ], { bend: 5 * DEG, rush: 26 }),
     b: swing("halyard.b", "斬り上げ", [stage({ dmg: 75, corr: 0.2, down: 1.7, start: 13, total: 40, hit: "knock", launch: [0.35, 1.75], camera: cam.loft(34) })], { rush: 18 }),
-    d: swing("halyard.d", "抜き胴", [stage({ dmg: 85, corr: 0.2, down: 1.7, start: 11, total: 38, arc: 80 * DEG, lunge: 3, hit: "knock", launch: [0.6, 1.25], camera: cam.finish(32, { orbit: 50, dolly: 0.84, fov: 4 }) })], { rush: 34, speed: 3.5 }),
+    d: through("halyard.d", "抜き胴", 3.7, { dmg: 85, corr: 0.2, start: 15 }, { rush: 25, speed: 3.5 }),
   },
 };

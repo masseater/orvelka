@@ -49,7 +49,7 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 
 | 項目 | 元の値 | 版 | 出典 | 採用値 |
 | --- | --- | --- | --- | --- |
-| 横格闘の発生 | 11F〜21F | MBON | [横格の発生](https://exvsmbon.fc2.net/blog-entry-16.html) | 格闘機12F、万能14F、射撃18F、支援17F |
+| 横格闘が当たるまで | 11F〜21F | MBON | [横格の発生](https://exvsmbon.fc2.net/blog-entry-16.html) | 格闘機11F〜14F、万能13F、射撃機と支援機14F〜17F |
 | 格闘初段 | 補正-20%(格闘機-18%)、ダウン値1.7 | 2 | [ダメージ計算](https://www.dragonicfighter.net/entry/2018/11/03/230142)、[覚醒](https://www.dragonicfighter.net/entry/2019/09/30/082740) | 同じ |
 | 格闘を出し切ったダウン値 | 一般は3.0 | 2 | [覚醒](https://www.dragonicfighter.net/entry/2019/09/30/082740) | 3.0 |
 | 強制ダウン | ダウン値5 | 2 | [検証](https://w.atwiki.jp/exvs2/pages/249.html) | 5 |
@@ -76,7 +76,7 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 入力 | EXVS での役割 | 例 | 採用 |
 | --- | --- | --- | --- |
 | N格闘 | 威力は高いが、まっすぐにしか伸びない | [ダリルバルデ](https://w.atwiki.jp/exvs2infiniteboost/pages/311.html)、[ストライクフリーダム](https://w.atwiki.jp/exvs2infiniteboost/pages/138.html) | 2段から4段。発生は横格と同じ |
-| 横格闘 | 入力した側へ回り込む。威力は控えめ。射撃機でも2段以上ある | [Ex-S](https://w.atwiki.jp/exvs2/pages/135.html)と[ヘビーアームズ改](https://w.atwiki.jp/exvs2infiniteboost/pages/386.html)は2段、[ウイングゼロ(EW)](https://w.atwiki.jp/exvs2infiniteboost/pages/333.html)は3段 | 全機が2段以上。2段目で吹き飛ばす |
+| 横格闘 | 入力した側へ回り込む。威力は控えめ。射撃機でも2段以上ある | [Ex-S](https://w.atwiki.jp/exvs2/pages/135.html)と[ヘビーアームズ改](https://w.atwiki.jp/exvs2infiniteboost/pages/386.html)は2段、[ウイングゼロ(EW)](https://w.atwiki.jp/exvs2infiniteboost/pages/333.html)は3段 | 全機が2段以上。最後の段で吹き飛ばす。KEDGE だけは痺れさせる |
 | 前格闘 | 発生と判定がよく、段数は少ない | [AGE-1 フルグランサ](https://w.atwiki.jp/exvs2infiniteboost/pages/93.html)は突き2段、[エクセリア](https://w.atwiki.jp/exvs2infiniteboost/pages/422.html)は1段 | 発生が全格闘でいちばん早い |
 | 後格闘 | 打ち上げ、格闘カウンター、飛び上がりなど、機体ごとに違う | [ガンダム](https://w.atwiki.jp/exvs2infiniteboost/pages/78.html)は格闘カウンター | 8機は打ち上げ、4機は踏みつけ |
 | ダッシュ格闘 | よく伸びる。敵の向こうへ走り抜ける斬り抜けが多い | [ダリルバルデ](https://w.atwiki.jp/exvs2infiniteboost/pages/311.html)は斬り抜け2段 | 8機は斬り抜け、重い4機は体当たり |
@@ -109,6 +109,18 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 横格闘 | 斬り抜け、回り込み | 敵の横か後ろへ抜ける。持つ機体は少ない | 打ち上げるか、よろけのまま続ける | [ストライクフリーダム](https://w.atwiki.jp/exvs2infiniteboost/pages/138.html)、[∞ジャスティス](https://w.atwiki.jp/exvs2infiniteboost/pages/297.html) | CUTWATER、FID |
 | 射撃 | 接射 | 足は止まるが短い | 1発で強制ダウン | [ヤークトアルケー](https://w.atwiki.jp/exvs2infiniteboost/pages/200.html)、[アルケー](https://w.atwiki.jp/exvs2infiniteboost/pages/398.html)、[ウイングゼロ(EW)](https://w.atwiki.jp/exvs2infiniteboost/pages/333.html)、[ビルドストライク](https://w.atwiki.jp/exvs2infiniteboost/pages/35.html) | FENDER を除く11機 |
 | 特殊格闘 | 機体ごとの大技 | 長く、途中で止められない技が多い | その機体でいちばん威力が高い | [レッドフレーム改](https://w.atwiki.jp/exvs2infiniteboost/pages/192.html)、[DX](https://w.atwiki.jp/exvs2infiniteboost/pages/154.html)、[イフリート改](https://w.atwiki.jp/exvs2infiniteboost/pages/119.html)、[マスター](https://w.atwiki.jp/exvs2infiniteboost/pages/237.html) | HARPOON、FENDER |
+
+### 格闘からの派生の威力
+
+N格闘の1段目を当てて派生し、最後まで当てたときの合計。採用値は [docs/machines.md](docs/machines.md) に技ごとに載せる。
+
+| 入力 | EXVS での例 | 採用 |
+| --- | --- | --- |
+| 前格闘 | [クアンタ](https://w.atwiki.jp/exvs2infiniteboost/pages/438.html)235、[ダリルバルデ](https://w.atwiki.jp/exvs2infiniteboost/pages/311.html)258、[ルプスレクス](https://w.atwiki.jp/exvs2infiniteboost/pages/416.html)288 | 243〜287 |
+| 特殊格闘 | [レッドフレーム改](https://w.atwiki.jp/exvs2infiniteboost/pages/192.html)275〜284 | 266〜278 |
+| 射撃 | [アルケー](https://w.atwiki.jp/exvs2infiniteboost/pages/398.html)約150、[DX](https://w.atwiki.jp/exvs2infiniteboost/pages/154.html)163 | 125〜163 |
+| 横格闘 | 比べられる値が見つからない | 141、142(推定) |
+| 後格闘 | 比べられる値が見つからない | 107〜134(推定)。浮いた敵へ追撃できる |
 
 ### 格闘のほかからの派生の型
 

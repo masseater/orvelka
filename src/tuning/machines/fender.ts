@@ -1,5 +1,6 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
+import { STRINGS, flurry, launcher } from "../forms.ts";
 import { type MachineSpec, shot, sides, spread, stage, swing } from "../moves.ts";
 
 export const fender: MachineSpec = {
@@ -14,6 +15,7 @@ export const fender: MachineSpec = {
     partner: "敵を自分の近くへ追い込むこと",
     unique: "格闘を受け止める構え。相方をかばうときは全方向の弾を止める",
     assist: "呼ばない。自分が相方の盾になる",
+    exception: "後派生は打ち上げず、叩きつけて弾ませる。離れるより、その場で相方と追撃するほうが盾役に合う。射撃派生はない。弾が遅いので、すぐ終わる強制ダウンは特殊格闘派生の投げが受け持つ",
     style: { melee: 0.72, high: 0.18, hop: 0.35 },
   },
   hp: 650, dashes: 6, lock: 136, walk: 0.44, rise: 1.02, dash: 3.3, cruise: 1.9, turn: 5 * DEG, crawler: false,
@@ -27,7 +29,17 @@ export const fender: MachineSpec = {
     ["spMelee", "start", ["step"]],
     ["spMelee.back", "fire", ["sub", "melee"]],
     ["chargeShot", "start", ["step"]],
-    ["melee.n", "hit", ["melee.b"]],
+  ],
+  branches: [
+    { from: STRINGS, press: "melee", lever: "fore", to: flurry("fender.rush", "殴り込み", "その場で殴り続ける。威力は高いが、動けない", 6, { dmg: 27, start: 8 }, { dmg: 108, start: 17, launch: [3.2, 0.6] }, { hold: 11.5 }) },
+    { from: STRINGS, press: "melee", lever: "back", to: launcher("fender.slam", "叩き伏せ", "地面へ叩きつけて弾ませる", { dmg: 80, start: 12, hit: "bounce", launch: [0.3, -1.4], camera: cam.finish(40, { orbit: 40, dolly: 0.8, rise: -13, roll: 4 }) }, { hold: 11.5 }) },
+    {
+      from: STRINGS, press: "spMelee",
+      to: swing("fender.throw", "背負い投げ", [
+        stage({ dmg: 20, corr: 0.05, down: 0.1, start: 9, active: 4, total: 40, hit: "stun", launch: [0, 0], camera: cam.cut(50, { dolly: 0.8, rise: -8 }) }),
+        stage({ dmg: 250, corr: 0.2, down: 5, start: 30, active: 5, total: 66, hit: "hard", launch: [-2.6, 1], camera: cam.finish(60, { ease: 14, orbit: 70, dolly: 0.92, rise: -13, fov: 4 }) }),
+      ], { help: "つかんで後ろへ投げる。FENDER でいちばん重い一撃。終わるまで何もできない", rush: 0, auto: true, noDash: true, hold: 9 }),
+    },
   ],
   actions: {
     main: [{
@@ -81,10 +93,10 @@ export const fender: MachineSpec = {
     blow: stage({ dmg: 120, corr: 0.3, down: 3, start: 14, active: 6, hit: "hard", launch: [3, 0.8], reach: 18, arc: 90 * DEG }),
   },
   melee: {
-    n: swing("fender.n", "殴り 三段", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 11, camera: cam.cut(42) }), stage({ dmg: 56, corr: 0.14, down: 0.3, start: 10, camera: cam.cut(52, { dolly: 0.84 }) }), stage({ dmg: 84, corr: 0.15, down: 1.1, start: 13, total: 46, hit: "knock", launch: [2.6, 0.6], camera: cam.finish(40, { dolly: 0.74, rise: -9 }) })], { approach: 14, hold: 11.5, rush: 24, speed: 2.8 }),
-    f: swing("fender.f", "押し出し", [stage({ dmg: 86, corr: 0.22, down: 2, start: 13, total: 46, hit: "knock", launch: [3, 0.4], lunge: 2.4, camera: cam.finish(40, { orbit: 46, dolly: 0.74 }) })], { approach: 14, hold: 11.5, rush: 28, speed: 3 }),
-    s: swing("fender.s", "ぶん回し", [stage({ dmg: 26, corr: 0.06, down: 0.6, start: 13, hits: 3, every: 6, active: 20, total: 50, arc: 180 * DEG, reach: 15, camera: cam.finish(44, { orbit: 56, dolly: 0.84, fov: 0 }) })], { approach: 14, hold: 11.5, rush: 20, speed: 2.7 }),
+    n: swing("fender.n", "殴り 三段", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 12, camera: cam.cut(42) }), stage({ dmg: 56, corr: 0.14, down: 0.3, start: 10, camera: cam.cut(52, { dolly: 0.84 }) }), stage({ dmg: 84, corr: 0.15, down: 1.1, start: 13, total: 46, hit: "knock", launch: [2.6, 0.6], camera: cam.finish(40, { dolly: 0.74, rise: -9 }) })], { approach: 14, hold: 11.5, rush: 24, speed: 2.8 }),
+    f: swing("fender.f", "押し出し", [stage({ dmg: 86, corr: 0.22, down: 2, start: 10, total: 46, hit: "knock", launch: [3, 0.4], lunge: 2.4, camera: cam.finish(40, { orbit: 46, dolly: 0.74 }) })], { approach: 14, hold: 11.5, rush: 28, speed: 3 }),
+    s: swing("fender.s", "ぶん回し", [stage({ dmg: 58, corr: 0.2, down: 1.7, start: 12, arc: 110 * DEG, camera: cam.cut(46) }), stage({ dmg: 20, corr: 0.05, down: 0.4, start: 11, hits: 3, every: 6, active: 20, end: { dmg: 36, hit: "knock", launch: [2, 0.8] }, total: 50, arc: 180 * DEG, reach: 15, camera: cam.finish(44, { orbit: 56, dolly: 0.84, fov: 0 }) })], { approach: 14, hold: 11.5, rush: 20, speed: 2.7, bend: 4.4 * DEG }),
     b: swing("fender.b", "踏みつけ", [stage({ dmg: 82, corr: 0.2, down: 2, start: 15, total: 46, hit: "hard", launch: [0.4, -1], camera: cam.finish(40, { orbit: 40, dolly: 0.74, rise: -13, roll: 4 }) })], { approach: 14, hold: 11.5, rush: 16 }),
-    d: swing("fender.d", "体当たり", [stage({ dmg: 78, corr: 0.2, down: 1.7, start: 12, total: 42, hit: "knock", launch: [1.2, 1.1], lunge: 2.8, camera: cam.finish(36, { orbit: 48, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 30, speed: 3.2 }),
+    d: swing("fender.d", "体当たり", [stage({ dmg: 78, corr: 0.2, down: 1.7, start: 13, total: 42, hit: "knock", launch: [1.2, 1.1], lunge: 2.8, camera: cam.finish(36, { orbit: 48, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 30, speed: 3.2 }),
   },
 };

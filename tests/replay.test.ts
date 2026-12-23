@@ -2,10 +2,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
 import { packWords, unpackWords } from "../src/app/save.ts";
-import { ST, type MatchSetup, type SimEvent, type World, alive, createWorld, spec } from "../src/sim/state.ts";
+import { ST, type MatchSetup, type SimEvent, type World, alive, createWorld, meleeOf } from "../src/sim/state.ts";
+import { type Stage, groundAt } from "../src/sim/stage.ts";
 import { cloneWorld, hashWorld, stepWorld } from "../src/sim/world.ts";
 import { CARDS, MACHINES } from "../src/tuning.ts";
-import { ready, setupOf } from "./drive.ts";
+import { close, ready, setupOf } from "./drive.ts";
 import { Masher } from "./masher.ts";
 
 const SEATS = [0, 1, 2, 3];
@@ -22,6 +23,17 @@ function record(setup: MatchSetup): { tracks: number[][]; hashes: number[]; end:
     hashes.push(hashWorld(w));
   }
   return { tracks, hashes, end: w };
+}
+
+const RING = [-40, -30, -20, -10, 0, 10, 20, 30, 40];
+function clearing(stage: Stage): { x: number; z: number } {
+  for (let r = 0; r < 300; r += 10) {
+    for (const [x, z] of [[r, 0], [-r, 0], [0, r], [0, -r], [r, r], [-r, r], [r, -r], [-r, -r]] as const) {
+      const heights = RING.flatMap((a) => RING.map((b) => groundAt(stage, x + a, z + b, 99)));
+      if (Math.max(...heights) - Math.min(...heights) < 5) return { x, z };
+    }
+  }
+  throw new Error("開けた場所がない");
 }
 
 const FIXED = new Set(["spec", "act", "stage", "setup", "events"]);
@@ -79,17 +91,20 @@ describe("巻き戻し", () => {
   test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s を入れた4機がでたらめに操作しても、どのコマの写しも元と同じ結果になる", (_, machine) => {
     const w = createWorld({ stage: machine % 3, seed: machine, slots: SEATS.map((s) => ({ machine: (machine + s * 5) % MACHINES.length, burst: ((machine + s) % 4) as 0 | 1 | 2 | 3 })), frames: 1e6 });
     w.fighters.forEach((f, i) => Object.assign(f, { x: i * 14 - 20, z: f.team ? -24 : 24 }));
+    const spot = clearing(w.stage);
     const hands = SEATS.map((s) => new Masher(machine * 4 + s + 1));
-    const own = [...CARDS.values()].filter((c) => c.machine === machine && c.weapon !== "counter" && c.key !== "melee.d");
+    const own = [...CARDS.values()].filter((c) => c.machine === machine && c.weapon !== "counter");
     const wrong: number[] = [];
     let shared = 0;
     for (let i = 0; i < 5400; i++) {
       if (i % 700 === 0) for (const f of w.fighters) f.ex = 100;
-      if (i % 120 === 0) {
-        const beat = (i / 120) % (own.length + 3);
-        w.fighters.filter((f) => f.slot === 0 || alive(f)).forEach((f) => Object.assign(f, { x: f.slot % 2 ? 90 : 0, z: f.team ? -11 : 11, y: 0, st: ST.ground, act: null, mk: "", inv: 0, yellow: 0, stop: 0, hp: f.slot === 3 ? 40 : f.hpMax, grounded: 1 }));
-        if (beat < own.length) hands[0]!.put(`${ready(w.fighters[0]!, own[beat]!)} 5*30`);
-        else {
+      if (i % 90 === 0) {
+        const beat = (i / 90) % (own.length + 3);
+        w.fighters.filter((f) => f.slot === 0 || alive(f)).forEach((f) => Object.assign(f, { x: spot.x + (f.slot % 2 ? 90 : 0), z: spot.z + (f.team ? -11 : 11), y: 0, st: ST.ground, act: null, mk: "", inv: 0, yellow: 0, stop: 0, hp: f.slot === 3 ? 40 : f.hpMax, grounded: 1 }));
+        if (beat < own.length) {
+          hands[0]!.put(`5 ${ready(w.fighters[0]!, own[beat]!)} 5*30`);
+          if (close(own[beat]!)) hands[2]!.put("5*60");
+        } else {
           hands[0]!.put("5*3 5Z 5*60");
           hands[2]!.put("5*9 5B 5*30");
           w.fighters[0]!.ammo.fill(1);
@@ -108,7 +123,7 @@ describe("巻き戻し", () => {
       for (const e of w.events) events.add(e.t);
       for (const q of w.assists) units.add(`${q.source}|${q.spec.unit}`);
       for (const s of w.shots) kinds.add(s.spec.kind);
-      for (const f of w.fighters) if (f.act || f.mk) moves.add(f.act?.id ?? spec(f).melee[f.mk || "n"].id);
+      for (const f of w.fighters) if (f.act || f.mk) moves.add((f.act ?? meleeOf(f)!).id);
     }
     expect(wrong).toEqual([]);
     expect(shared).toBe(0);

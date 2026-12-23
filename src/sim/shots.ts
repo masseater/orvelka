@@ -229,16 +229,15 @@ const BODY = 2.7;
 
 function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, scale = 1): Hit {
   const a = bySlot(w, s.owner)!;
-  let dx = s.vx;
-  let dz = s.vz;
-  if (len2(dx, dz) < 0.05) {
-    dx = v.x - s.x;
-    dz = v.z - s.z;
-  }
+  const plumb = len2(s.vx, s.vz) < 0.05;
+  const above = plumb && s.vy < -1;
+  const from = above ? a : s;
+  const dx = plumb ? v.x - from.x : s.vx;
+  const dz = plumb ? v.z - from.z : s.vz;
   const l = Math.max(0.001, len2(dx, dz));
   return {
     victim: v, attacker: a, dmg: s.spec.dmg * scale, corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, flinch: s.spec.flinch ?? 1,
-    fromX: v.x - (dx / l) * 20, fromZ: v.z - (dz / l) * 20, dirX: dx / l, dirZ: dz / l, push: 0, lift: 0, melee: false, rate: s.rate, heavy: false, remote: false, source: s.source, x, y, z,
+    fromX: v.x - (dx / l) * 20, fromZ: v.z - (dz / l) * 20, above, dirX: dx / l, dirZ: dz / l, push: 0, lift: 0, melee: false, rate: s.rate, heavy: false, remote: false, source: s.source, shot: serial(s.id), x, y, z,
   };
 }
 
@@ -569,6 +568,7 @@ export function resolveHits(w: World, hits: Hit[]): void {
       v.inv = Math.max(v.inv, 10);
       v.stop = 8;
     }
+    if (r === "hit" && h.shot > h.attacker.actSent && h.attacker.act?.id === h.source && !h.attacker.act.blow) h.attacker.mHits++;
     if (r === "hit" && h.melee && !h.remote) h.attacker.stop = Math.max(h.attacker.stop, h.heavy ? SYSTEM.react.heavyHitstop : SYSTEM.react.hitstop);
   }
 }

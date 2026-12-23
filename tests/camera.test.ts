@@ -2,11 +2,11 @@ import { Vector3 } from "three/webgpu";
 import { describe, expect, it } from "vitest";
 import { NEUTRAL } from "../src/sim/input.ts";
 import { stepWorld } from "../src/sim/world.ts";
-import { type ActionDef, CARDS, MACHINES, type MoveCard } from "../src/tuning.ts";
+import { fixed } from "../src/sim/state.ts";
+import { CARDS, MACHINES, type MoveCard, isMelee } from "../src/tuning.ts";
 import { Follow, cueOf } from "../src/view/camera.ts";
 import { parse, ready, rig } from "./drive.ts";
 
-const LEAN: Record<string, string> = { n: "5", f: "8", s: "6", b: "2" };
 const MASH = `5*9 ${"5B 5*9 ".repeat(5)}`;
 const HOLD = 20;
 
@@ -18,12 +18,6 @@ interface Seen {
   feet: number;
   turn: number;
 }
-
-const script = (c: MoveCard, start: () => string): string => {
-  if (c.weapon !== "melee") return start();
-  const key = c.id.split(".")[1]!;
-  return key === "d" ? `8C 8 8C 8*8 8B ${MASH}` : `${LEAN[key]}B ${MASH}`;
-};
 
 function watch(c: MoveCard, dist: number, aspect: number): Seen[] {
   const { w } = rig([c.machine, null, c.machine ? 0 : 6, null], { dist });
@@ -41,7 +35,7 @@ function watch(c: MoveCard, dist: number, aspect: number): Seen[] {
   let words = parse(`5*${HOLD + 1}`);
   let last = 0;
   for (let t = 0; t < words.length; t++) {
-    if (t === HOLD) words = words.slice(0, HOLD).concat(parse(`${script(c, () => ready(me!, c))} 5*150`));
+    if (t === HOLD) words = words.slice(0, HOLD).concat(parse(`${ready(me!, c)} ${isMelee(c.def) ? MASH : ""} 5*150`));
     stepWorld(w, [words[t]!, NEUTRAL, NEUTRAL, NEUTRAL]);
     cam.tick(w.stage, me!, w.fighters.find((f) => f.slot === me!.target), []);
     cam.frame(1, new Vector3(me!.x, me!.y, me!.z), w.stage, aspect);
@@ -49,7 +43,7 @@ function watch(c: MoveCard, dist: number, aspect: number): Seen[] {
     last = cam.heading;
     if (t < HOLD) continue;
     seen.push({
-      cue: cueOf(me!), busy: !!me!.act?.noDash, foe: spot(foe!.x, foe!.y + 9.5, foe!.z), crown: spot(foe!.x, foe!.y + 17, foe!.z)[1], feet: spot(me!.x, me!.y + 2, me!.z)[1],
+      cue: cueOf(me!), busy: fixed(me!), foe: spot(foe!.x, foe!.y + 9.5, foe!.z), crown: spot(foe!.x, foe!.y + 17, foe!.z)[1], feet: spot(me!.x, me!.y + 2, me!.z)[1],
       turn: (Math.abs(gap - Math.round(gap / (Math.PI * 2)) * Math.PI * 2) * 180) / Math.PI,
     });
   }
@@ -83,6 +77,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
   });
 
   it("前から写すのは、動けない技だけ", () => {
-    expect(cards.filter((c) => (c.def as ActionDef).camera?.some((q) => Math.abs(q.orbit ?? 0) > 85) && !(c.def as ActionDef).noDash).map((c) => c.id)).toEqual([]);
+    const cues = (c: MoveCard) => (isMelee(c.def) ? c.def.stages.flatMap((s) => s.camera ?? []) : (c.def.camera ?? []));
+    expect(cards.filter((c) => !c.def.noDash && cues(c).some((q) => Math.abs(q.orbit ?? 0) > 85)).map((c) => c.id)).toEqual([]);
   });
 });

@@ -19,6 +19,7 @@ export interface Hit {
   flinch: number;
   fromX: number;
   fromZ: number;
+  above: boolean;
   dirX: number;
   dirZ: number;
   push: number;
@@ -28,6 +29,7 @@ export interface Hit {
   heavy: boolean;
   remote: boolean;
   source: string;
+  shot: number;
   x: number;
   y: number;
   z: number;
@@ -61,7 +63,7 @@ export function endAction(f: Fighter): void {
   f.mStage = 0;
   f.mPhase = 0;
   f.mHits = 0;
-  f.mNext = 0;
+  f.next = 0;
   f.actTrack = 0;
   f.actTurned = 0;
 }
@@ -76,7 +78,7 @@ export function setState(f: Fighter, st: Fighter["st"], frames = 0): void {
 export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect" | "counter" {
   const v = h.victim;
   if (v.inv > 0 || v.yellow || v.st === ST.dead || v.st === ST.enter) return "miss";
-  const angle = facingError(v, h.fromX, h.fromZ);
+  const angle = h.above ? Math.PI : facingError(v, h.fromX, h.fromZ);
   if ((v.st === ST.guard && v.sf < v.sd - SYSTEM.react.guardEnd) && angle <= 60 * DEG) {
     const strong = h.melee && !h.remote && burstOf(h.attacker)?.key === "F";
     setState(v, ST.guardHit, strong ? 60 : SYSTEM.react.guardLock);
@@ -159,10 +161,10 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
 
   endAction(v);
   const falling = v.st === ST.knock;
-  const knock = forced || h.hit === "knock" || h.hit === "hard" || falling;
+  const knock = forced || h.hit === "knock" || h.hit === "hard" || h.hit === "bounce" || falling;
   if (knock) {
     setState(v, ST.knock, 0);
-    v.hard = h.hit === "hard" || forced ? 1 : 0;
+    v.hard = h.hit === "bounce" ? 2 : h.hit === "hard" || forced ? 1 : 0;
     const soft = falling && (h.hit === "stagger" || h.hit === "stun");
     v.vx = h.dirX * (soft ? 0.35 : h.push || 1.1);
     v.vz = h.dirZ * (soft ? 0.35 : h.push || 1.1);
@@ -228,8 +230,8 @@ export function swingHit(w: World, o: Pose, by: Fighter, s: MeleeStage, hits: Hi
     const nz = d > 0.1 ? (v.z - o.z) / d : cos(o.yaw);
     n++;
     hits.push({
-      victim: v, attacker: by, dmg: s.dmg, corr: s.corr, down: s.down, hit: s.hit, flinch: 1, fromX: o.x, fromZ: o.z, dirX: nx, dirZ: nz,
-      push: s.launch[0], lift: s.launch[1], melee: true, rate: 1, heavy, remote, source, x: o.x + nx * Math.max(3, d - 2), y: o.y + 11, z: o.z + nz * Math.max(3, d - 2),
+      victim: v, attacker: by, dmg: s.dmg, corr: s.corr, down: s.down, hit: s.hit, flinch: 1, fromX: o.x, fromZ: o.z, above: false, dirX: nx, dirZ: nz,
+      push: s.launch[0], lift: s.launch[1], melee: true, rate: 1, heavy, remote, source, shot: 0, x: o.x + nx * Math.max(3, d - 2), y: o.y + 11, z: o.z + nz * Math.max(3, d - 2),
     });
   }
   for (const q of w.assists) if (q.team !== by.team && q.state === "work" && inside(q.x, q.y, q.z, 0) >= 0) hurtAssist(w, q, s.dmg);

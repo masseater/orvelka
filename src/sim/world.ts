@@ -6,7 +6,7 @@ import { NEUTRAL, readInput } from "./input.ts";
 import { settle, stepFighter } from "./fighter.ts";
 import { resolveHits, stepShots } from "./shots.ts";
 import { pushOut } from "./stage.ts";
-import { ST, type Fighter, type World, alive, allyOf, bySlot, emit, loadAmmo, spec } from "./state.ts";
+import { ST, type Fighter, type World, alive, allyOf, bySlot, emit, loadAmmo, spec, stageOf } from "./state.ts";
 
 export { createWorld } from "./state.ts";
 
@@ -68,13 +68,15 @@ function respawn(w: World, slot: number): void {
   emit(w, "spawn", f, left < m.cost ? 1 : 0);
 }
 
+const ghost = (f: Fighter): boolean => !alive(f) || f.st === ST.knock || stageOf(f)?.pass !== undefined;
+
 function separate(w: World): void {
   const r = SYSTEM.body.radius * 1.75;
   for (let a = 0; a < w.fighters.length; a++) {
     for (let b = a + 1; b < w.fighters.length; b++) {
       const p = w.fighters[a]!;
       const q = w.fighters[b]!;
-      if (!alive(p) || !alive(q) || Math.abs(p.y - q.y) > SYSTEM.body.height - 2) continue;
+      if (ghost(p) || ghost(q) || Math.abs(p.y - q.y) > SYSTEM.body.height - 2) continue;
       const dx = q.x - p.x;
       const dz = q.z - p.z;
       const d = len2(dx, dz);

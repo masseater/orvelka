@@ -1,14 +1,15 @@
-import { parse, ready, rig } from "../../tests/drive.ts";
+import { close, parse, ready, rig } from "../../tests/drive.ts";
 import { refine } from "../mech/index.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { STAGES } from "../sim/stage.ts";
 import { stepWorld } from "../sim/world.ts";
-import { type BurstId, CARDS, MACHINES } from "../tuning.ts";
+import { type BurstId, CARDS, MACHINES, isMelee } from "../tuning.ts";
 import { Hud } from "../ui/hud.ts";
 import { loadTypeface } from "../ui/typeface.ts";
 import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
 import type { Quality } from "../view/pipeline.ts";
+import { MASH } from "./pick.ts";
 
 export async function reel(q: URLSearchParams): Promise<void> {
   const num = (k: string, v: number): number => Number(q.get(k) ?? v);
@@ -21,7 +22,7 @@ export async function reel(q: URLSearchParams): Promise<void> {
   const renderer = await createRenderer(false, q.has("gl"));
   renderer.setPixelRatio(1);
   renderer.setSize(cw, ch);
-  const { w } = rig(list, { dist: num("dist", card?.weapon === "melee" ? 40 : 80), stage: num("s", 0), burst: num("burst", 0) as BurstId });
+  const { w } = rig(list, { dist: num("dist", card && close(card) ? 40 : 80), stage: num("s", 0), burst: num("burst", 0) as BurstId });
   if (!q.has("flat")) w.stage = STAGES[num("s", 0)]!;
   const [cx, cz] = [num("x", 0), num("z", 0)];
   for (const f of w.fighters) {
@@ -42,14 +43,13 @@ export async function reel(q: URLSearchParams): Promise<void> {
   const hud = new Hud(layer, 0, 0);
   const warm = num("warm", 14);
   const me = w.fighters[0]!;
-  const base = card?.weapon === "melee" ? `${{ n: "5", f: "8", s: "6", b: "2", d: "5" }[card.id.split(".")[1]!]}B 5*9 ${Array.from({ length: 6 }, () => "5B 5*9").join(" ")} 5*200` : "";
   let words = parse(`5*${warm}`);
   const foe = parse(q.get("foe") ?? "5*1");
   let n = 0;
   const air = num("air", 0);
   if (air) words = parse(`5C*${air} 5*${Math.max(2, warm - air)}`);
   for (let t = 0; n < count; t++) {
-    if (t === words.length && !q.has("in")) words = words.concat(parse(base || (card ? `${ready(me, card)} 5*300` : "5*300")));
+    if (t === words.length && !q.has("in")) words = words.concat(parse(card ? `${ready(me, card)} ${isMelee(card.def) ? `5*9 ${MASH}` : ""} 5*300` : "5*300"));
     else if (t === warm && q.has("in")) words = words.slice(0, warm).concat(parse(q.get("in")!));
     stepWorld(w, [words[t] ?? NEUTRAL, NEUTRAL, foe[t] ?? NEUTRAL, NEUTRAL]);
     view.tick();

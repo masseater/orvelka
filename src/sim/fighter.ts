@@ -1,12 +1,12 @@
-import { BURSTS, CARDS, CMD, SYSTEM, type ActionDef, type Cmd, type Lever, type MeleeDef, type MeleeKey, type MoveKey } from "../tuning.ts";
+import { BURSTS, CARDS, CMD, SYSTEM, isMelee, type ActionDef, type Button, type Cmd, type Fork, type MeleeKey, type MeleeStage, type MoveKey } from "../tuning.ts";
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { callAssists, echo } from "./assist.ts";
-import { cutOpen, firesAt, routeOpen } from "./cancel.ts";
+import { beat, cutOpen, firesAt, forkFor, forkLive, forkOpen, leanOf, routeOpen } from "./cancel.ts";
 import { BTN } from "./input.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { fire, lockState } from "./shots.ts";
 import { groundAt } from "./stage.ts";
-import { ST, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, emit, isFree, isReacting, noCmd, pickTarget, spec } from "./state.ts";
+import { ST, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec } from "./state.ts";
 
 const M = SYSTEM.move;
 const B = SYSTEM.boost;
@@ -86,7 +86,6 @@ function cutHoming(w: World, f: Fighter): void {
   if (cut) emit(w, "cut", f);
 }
 
-const BRANCH: readonly MeleeKey[] = ["n", "f", "s", "b"];
 const meleeKey = (f: Fighter, fromDash: boolean): MeleeKey => {
   if (f.input.cmdX !== 0) return "s";
   if (f.input.cmdY > 0) return fromDash ? "d" : "f";
@@ -94,15 +93,9 @@ const meleeKey = (f: Fighter, fromDash: boolean): MeleeKey => {
   return fromDash ? "d" : "n";
 };
 
-export function meleeOf(f: Fighter): MeleeDef | null {
-  return f.mk ? spec(f).melee[f.mk] : null;
-}
-
-const leverOf = (f: Fighter): Lever | undefined => (f.input.cmdX !== 0 ? "side" : f.input.cmdY > 0 ? "fore" : f.input.cmdY < 0 ? "back" : undefined);
-
 function actionFor(f: Fighter, cmd: Cmd): ActionDef | undefined {
   const a = spec(f).actions;
-  const lean = leverOf(f);
+  const lean = leanOf(f.input.cmdX, f.input.cmdY);
   const pick = (q: ActionDef | undefined): ActionDef | undefined => (lean && q?.lever?.[lean]) || q;
   if (f.burstLeft > 0 && cmd === CMD.burst) return f.superUsed ? undefined : a.super;
   switch (cmd) {
@@ -119,7 +112,7 @@ function actionFor(f: Fighter, cmd: Cmd): ActionDef | undefined {
 const isMeleeAct = (f: Fighter): boolean => f.mk !== "" || f.act?.weapon === "melee";
 
 function canCancel(f: Fighter, cmd: Cmd, to: MoveKey): boolean {
-  if (f.act?.noDash) return false;
+  if (fixed(f)) return false;
   const b = burstOf(f);
   if (b && f.act?.weapon === "shot" && f.af >= firesAt(f.act)) {
     if (b.shotToMelee && cmd === CMD.melee) return true;
@@ -207,23 +200,24 @@ function coast(f: Fighter, lx: number, lz: number): boolean {
   return true;
 }
 
-const LINK = { none: 0, route: 1, cut: 2 } as const;
+const LINK = { none: 0, route: 1, cut: 2, fork: 3 } as const;
 type Link = (typeof LINK)[keyof typeof LINK];
 
-function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LINK.none, penal = false): boolean {
+function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LINK.none, penal = false, x = f.input.cmdX, y = f.input.cmdY): boolean {
   const slot = ammoSlot(a);
   const stock = actionsOf(spec(f))[slot]?.ammo !== undefined;
   if (stock && f.ammo[slot]! < 1) {
     emit(w, "empty", f);
     return false;
   }
-  const lean = CARDS.get(a.id)!.key.split(".")[1];
-  const [lx, lz] = lean ? lever(w, f, f.input.cmdX, f.input.cmdY) : lever(w, f);
+  const lean = CARDS.get(a.id)!.lever;
+  const [lx, lz] = lean || link === LINK.fork ? lever(w, f, x, y) : lever(w, f);
   endAction(f);
   if (stock) f.ammo[slot]!--;
   f.act = a;
   f.af = 0;
-  f.side = lean === "side" && f.input.cmdX < 0 ? -1 : 1;
+  f.actSent = f.sent;
+  if (link !== LINK.fork) f.side = lean === "side" && x < 0 ? -1 : 1;
   f.actCancelled = penal ? 1 : 0;
   const lock = lockState(w, f);
   f.actTrack = lock.red ? 1 : 0;
@@ -243,7 +237,7 @@ function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LINK.none,
     if (a.face === "snap") f.yaw = aim;
     if (a.face === "lever") f.yaw = atan2(f.dirX, f.dirZ);
   } else if (f.st === ST.act) setState(f, f.grounded ? ST.ground : ST.fall);
-  if (link) emit(w, "cancel", f, link === LINK.cut ? 1 : 0, a.id);
+  if (link === LINK.route || link === LINK.cut) emit(w, "cancel", f, link === LINK.cut ? 1 : 0, a.id);
   if (a.id === spec(f).actions.super.id) {
     f.superUsed = 1;
     emit(w, "super", f, 0, a.id);
@@ -272,6 +266,28 @@ function startMelee(w: World, f: Fighter, link: Link = LINK.none): void {
     f.dirX = b.fx;
     f.dirZ = b.fz;
   }
+}
+
+function fork(w: World, f: Fighter, b: Fork, x: number, y: number): void {
+  const { to } = b;
+  if (!isMelee(to)) {
+    startAction(w, f, to, LINK.fork, false, x, y);
+    return;
+  }
+  const side = x || (f.mk ? f.mSide : f.side);
+  const caught = f.mHits > 0;
+  endAction(f);
+  f.mk = b.key.slice(b.key.indexOf(".") + 1);
+  f.mSide = side;
+  f.actTrack = caught || lockState(w, f).red ? 1 : 0;
+  if (f.st !== ST.act) setState(f, ST.act);
+  const base = basis(w, f);
+  f.dirX = base.fx;
+  f.dirZ = base.fz;
+  if (to.rush > 0) return;
+  f.mPhase = 1;
+  spend(f, B.meleeSwing);
+  emit(w, "charge", f, 1, to.id);
 }
 
 const NO_REFILL: ReadonlySet<string> = new Set(["spMelee", "chargeMelee"]);
@@ -311,6 +327,19 @@ export function tryBurst(w: World, f: Fighter): boolean {
   return true;
 }
 const burstTypeOf = (f: Fighter) => BURSTS[f.burstType]!;
+
+const PRESS: Partial<Record<Cmd, Button>> = { [CMD.main]: "main", [CMD.sub]: "sub", [CMD.spShot]: "spShot", [CMD.spMelee]: "spMelee", [CMD.melee]: "melee" };
+const CHAIN = CMD.melee * 9 + 4;
+
+function runNext(w: World, f: Fighter): void {
+  if (!f.next || (!f.act && !f.mk)) return;
+  const x = (Math.floor(f.next / 3) % 3) - 1;
+  const y = (f.next % 3) - 1;
+  const b = forkFor(f, PRESS[Math.floor(f.next / 9) as Cmd]!, x, y);
+  if (!b || !forkOpen(f, b)) return;
+  f.next = 0;
+  fork(w, f, b, x, y);
+}
 
 function command(w: World, f: Fighter): void {
   const i = f.input;
@@ -359,7 +388,7 @@ function command(w: World, f: Fighter): void {
   if (cmd === CMD.step) {
     if (f.boost <= 0) return;
     if (acting && !isMeleeAct(f) && burstOf(f)?.shotStep !== true && !routeOpen(f, "step")) return;
-    if (f.act?.noDash) return;
+    if (fixed(f)) return;
     if (f.st === ST.step && f.sf < M.stepRechain) return;
     const next = i.follow;
     noCmd(f);
@@ -372,22 +401,30 @@ function command(w: World, f: Fighter): void {
     return;
   }
   if (cmd === CMD.dash) {
-    if (f.boost <= 0 || f.act?.noDash) return;
+    if (f.boost <= 0 || fixed(f)) return;
     noCmd(f);
     startDash(w, f);
     return;
   }
   if (cmd === CMD.jump) {
-    if (f.boost <= 0 || (acting && !routeOpen(f, "jump"))) return;
+    if (f.boost <= 0 || (acting && (fixed(f) || !routeOpen(f, "jump")))) return;
     if (f.st === ST.dash && f.sf < 3) return;
     noCmd(f);
     startJump(w, f);
     return;
   }
   const busy = f.act !== null || f.mk !== "";
+  const press = busy ? PRESS[cmd] : undefined;
+  const b = press && forkFor(f, press, i.cmdX, i.cmdY);
+  if (b && forkLive(f, b)) {
+    f.next = cmd * 9 + (i.cmdX + 1) * 3 + i.cmdY + 1;
+    noCmd(f);
+    return;
+  }
   if (cmd === CMD.melee) {
     if (f.mk) {
-      f.mNext = 1 + BRANCH.indexOf(meleeKey(f, false));
+      if (f.mStage + 1 === meleeOf(f)!.stages.length) return;
+      f.next = CHAIN;
       noCmd(f);
       return;
     }
@@ -429,6 +466,13 @@ function chase(w: World, f: Fighter, speed: number, bend: number): number {
   return dist;
 }
 
+const tail = (f: Fighter, s: MeleeStage): MeleeStage => (s.hits && f.mHits === s.hits - 1 ? { ...s, ...s.end } : s);
+
+function sweep(f: Fighter, speed: number): void {
+  f.vx = sin(f.yaw) * speed;
+  f.vz = cos(f.yaw) * speed;
+}
+
 function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   const d = meleeOf(f)!;
   const b = burstOf(f);
@@ -449,56 +493,54 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
     return;
   }
   const s = d.stages[f.mStage]!;
-  const tempo = f.burstLeft > 0 ? 0.9 : 1;
-  const at = Math.round(s.start * tempo);
-  const end = Math.round(s.total * tempo);
-  if (f.af === Math.max(1, at - 5)) emit(w, "swing", f, f.mStage, d.id);
+  const { at, past, end } = beat(f);
+  const heavy = s.hit === "hard" || (f.mStage > 0 && f.mStage === d.stages.length - 1);
+  if (f.af === Math.max(1, at - 5)) emit(w, "swing", f, heavy ? 3 : Math.min(f.mStage, 1), d.id);
   if (f.af < at) {
     const t = lockState(w, f).target;
     if (t && f.actTrack && alive(t)) {
       const dx = t.x - f.x;
       const dz = t.z - f.z;
       const dd = Math.max(0.01, len2(dx, dz));
-      f.yaw = turnTo(f.yaw, atan2(dx, dz), 0.16);
-      const close = clamp((dd - d.hold * scale) / Math.max(1, at - f.af + 1), -0.9, s.lunge * 1.6);
+      f.yaw = turnTo(f.yaw, atan2(dx, dz) - (s.pass ? f.mSide * atan2(SYSTEM.melee.beside, dd) : 0), 0.16);
+      const left = Math.max(1, at - f.af + 1);
+      const close = s.pass ? clamp((dd - s.reach * scale * 0.6) / left, -0.4, s.pass) : clamp((dd - d.hold * scale) / left, -0.9, s.lunge * 1.6);
       f.vx = sin(f.yaw) * close;
       f.vz = cos(f.yaw) * close;
       f.vy = clamp((t.y - f.y) * 0.2, -2, 2);
       if (f.vy > 0.02) f.grounded = 0;
     } else {
-      f.vx = sin(f.yaw) * s.lunge * 0.7;
-      f.vz = cos(f.yaw) * s.lunge * 0.7;
+      const v = s.pass ?? s.lunge * 0.7;
+      f.vx = sin(f.yaw) * v;
+      f.vz = cos(f.yaw) * v;
       f.vy = 0;
     }
-  } else if (f.af < at + s.active) {
+  } else if (f.af < past) {
     const every = s.every ?? 99;
     if (s.hits ? (f.af - at) % every === 0 && f.mHits < s.hits : f.mHits === 0) {
-      const n = swingHit(w, f, f, s, hits, s.hit === "hard" || (f.mStage > 0 && f.mStage === d.stages.length - 1), d.id, scale);
-      if (n) f.mHits++;
+      if (swingHit(w, f, f, tail(f, s), hits, heavy, d.id, scale)) f.mHits++;
     }
-    f.vx *= 0.86;
-    f.vz *= 0.86;
+    if (s.pass) sweep(f, s.pass);
+    else {
+      f.vx *= 0.86;
+      f.vz *= 0.86;
+    }
     f.vy *= 0.6;
   } else {
-    f.vx *= 0.84;
-    f.vz *= 0.84;
+    if (s.pass && f.af < past + SYSTEM.melee.carry) sweep(f, s.pass);
+    else {
+      f.vx *= SYSTEM.melee.brake;
+      f.vz *= SYSTEM.melee.brake;
+    }
     f.vy *= 0.7;
-    if (f.mNext && f.mHits > 0) {
-      const key = BRANCH[f.mNext - 1]!;
-      const turn = key !== f.mk && routeOpen(f, `melee.${key}`);
-      if (turn || f.mStage + 1 < d.stages.length) {
-        if (turn) {
-          f.mk = key;
-          emit(w, "cancel", f, 0, meleeOf(f)!.id);
-        }
-        f.mStage = turn ? 0 : f.mStage + 1;
-        f.af = 0;
-        f.mHits = 0;
-        f.mNext = 0;
-        f.actTrack = 1;
-        spend(f, B.meleeSwing);
-        return;
-      }
+    if ((d.auto || f.next === CHAIN) && f.mHits > 0 && f.mStage + 1 < d.stages.length) {
+      f.mStage++;
+      f.af = 0;
+      f.mHits = 0;
+      f.next = 0;
+      f.actTrack = 1;
+      spend(f, B.meleeSwing);
+      return;
     }
   }
   if (f.af >= end) {
@@ -521,7 +563,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
       if (s === a.spawns![0]) echo(w, f, a.id, lock.red);
     }
   }
-  if (a.assist && begins) callAssists(w, f, a.id, a.assist);
+  if (a.assist && begins) callAssists(w, f, a.id, a.assist, a.join);
   if (a.mode && begins) {
     f.mode = a.mode.toggle ? 1 - f.mode : (a.mode.set ?? 0);
     f.modeLeft = a.mode.frames ?? 0;
@@ -560,8 +602,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     const every = blow.every ?? 99;
     if (blow.hits ? (f.af - blow.start) % every === 0 && f.mHits < blow.hits : f.mHits === 0) {
       if (f.af === blow.start || blow.hits) emit(w, "swing", f, 3, a.id);
-      const last = blow.hits !== undefined && f.mHits === blow.hits - 1;
-      if (swingHit(w, f, f, last ? { ...blow, dmg: blow.dmg * 3, down: 5, hit: "hard", launch: [2.8, 0.9] } : blow, hits, true, a.id)) f.mHits++;
+      if (swingHit(w, f, f, tail(f, blow), hits, true, a.id)) f.mHits++;
     }
   }
   const stopped = a.move === "stop" || f.actTurned === 1;
@@ -569,7 +610,8 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     const lock = lockState(w, f);
     const aim = lock.target ? atan2(lock.target.x - f.x, lock.target.z - f.z) : f.yaw;
     const g = a.glide;
-    if (g && f.af >= g.from && f.af <= g.to && f.boost >= 0) {
+    const struck = blow !== undefined && f.mHits >= (blow.hits ?? 1);
+    if (g && !struck && f.af >= g.from && f.af <= g.to && f.boost >= 0) {
       if (g.toward === "ally") {
         const m = allyOf(w, f);
         if (m && alive(m) && !(f.dirX === 0 && f.dirZ === 0)) {
@@ -615,7 +657,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         } else if (!f.actTrack) f.vy = rise * 0.8;
       }
     } else {
-      const slip = a.slip ?? M.stopSlip;
+      const slip = struck ? SYSTEM.melee.brake : (a.slip ?? M.stopSlip);
       f.vx *= slip;
       f.vz *= slip;
       if (a.ground && f.af > a.start - 2 && !f.grounded) f.vy = Math.max(M.terminal * 1.3, f.vy - M.gravity * 2);
@@ -924,6 +966,7 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): void {
   }
   if (f.boost <= 0 && !f.grounded && isFree(f)) f.airborneOver++;
   if (f.airborneOver < M.overheatPenalty) command(w, f);
+  runNext(w, f);
   updateBody(w, f);
   if (f.hop && ++f.hopAge === SYSTEM.input.hopSure) emit(w, "jump", f, f.hop === HOP.low ? 2 : 1);
   if (f.mk) updateMelee(w, f, hits);
@@ -967,6 +1010,12 @@ export function settle(w: World, f: Fighter): void {
       f.vy = 0;
       break;
     case ST.knock:
+      if (f.hard === 2 && !f.yellow) {
+        f.hard = 1;
+        f.vy = SYSTEM.react.bounce;
+        emit(w, "down", f, 0);
+        return;
+      }
       f.vy = 0;
       f.grounded = 1;
       emit(w, "down", f, len3(f.vx, 0, f.vz));

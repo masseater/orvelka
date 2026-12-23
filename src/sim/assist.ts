@@ -20,8 +20,8 @@ function seat(w: World, f: Fighter, s: AssistSpec, side: number): { x: number; y
   return { x, y, z, yaw };
 }
 
-export function callAssists(w: World, f: Fighter, source: string, list: readonly AssistSpec[]): void {
-  dismissAll(w, f.slot, "done");
+export function callAssists(w: World, f: Fighter, source: string, list: readonly AssistSpec[], join = false): void {
+  if (!join) dismissAll(w, f.slot, "done");
   const lock = lockState(w, f);
   for (const s of list) {
     const at = seat(w, f, s, f.side);

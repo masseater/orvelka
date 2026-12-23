@@ -1,5 +1,6 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
+import { STRINGS, muzzleShot, pointBlank } from "../forms.ts";
 import { type MachineSpec, shot, spread, stage, swing } from "../moves.ts";
 
 const fog = (radius: number, life: number) => shot({ look: "fog", kind: "fog", dmg: 0, corr: 0, down: 0, speed: 0, home: 0, radius, life });
@@ -29,6 +30,9 @@ export const foghorn: MachineSpec = {
     ["spShot.side", "fire", ["main"]],
     ["spMelee", "fire", ["sub", "spShot"]],
     ["chargeShot", "last", ["sub", "spMelee"]],
+  ],
+  branches: [
+    { from: STRINGS, press: "main", to: pointBlank("foghorn.shot", "耳元", "拡声銃を押し当てて鳴らす。すぐ終わる強制ダウン", 12, [{ at: 12, from: [2.6, 12, 7], shot: muzzleShot({ look: "wave", dmg: 105, speed: 5.2, grow: 0.3, life: 8 }) }]) },
   ],
   actions: {
     main: [{
@@ -93,10 +97,10 @@ export const foghorn: MachineSpec = {
     },
   },
   melee: {
-    n: swing("foghorn.n", "殴り 二段", [stage({ dmg: 66, corr: 0.2, down: 1.7, start: 14, camera: cam.cut(45, { rise: -5 }) }), stage({ dmg: 87, corr: 0.2, down: 1.3, start: 13, total: 48, hit: "knock", launch: [2.2, 0.6], camera: cam.finish(42, { rise: -9 }) })], { approach: 14, hold: 11.5, rush: 20, speed: 2.6 }),
-    f: swing("foghorn.f", "押し蹴り", [stage({ dmg: 87, corr: 0.22, down: 2, start: 14, total: 46, hit: "knock", launch: [2.7, 0.5], lunge: 2, camera: cam.finish(40, { orbit: 46, dolly: 0.74, rise: -8 }) })], { approach: 14, hold: 11.5, rush: 24, speed: 2.8 }),
-    s: swing("foghorn.s", "振り回し", [stage({ dmg: 81, corr: 0.22, down: 1.8, start: 16, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1], camera: cam.finish(40, { orbit: 52, rise: -8 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
+    n: swing("foghorn.n", "殴り 二段", [stage({ dmg: 66, corr: 0.2, down: 1.7, start: 15, camera: cam.cut(45, { rise: -5 }) }), stage({ dmg: 87, corr: 0.2, down: 1.3, start: 13, total: 48, hit: "knock", launch: [2.2, 0.6], camera: cam.finish(42, { rise: -9 }) })], { approach: 14, hold: 11.5, rush: 20, speed: 2.6 }),
+    f: swing("foghorn.f", "押し蹴り", [stage({ dmg: 87, corr: 0.22, down: 2, start: 13, total: 46, hit: "knock", launch: [2.7, 0.5], lunge: 2, camera: cam.finish(40, { orbit: 46, dolly: 0.74, rise: -8 }) })], { approach: 14, hold: 11.5, rush: 24, speed: 2.8 }),
+    s: swing("foghorn.s", "振り回し 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 15, arc: 120 * DEG, camera: cam.cut(46, { rise: -6 }) }), stage({ dmg: 72, corr: 0.18, down: 1.3, start: 13, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1], camera: cam.finish(40, { orbit: 52, rise: -8 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
     b: swing("foghorn.b", "踏みつけ", [stage({ dmg: 85, corr: 0.22, down: 2, start: 17, total: 48, hit: "hard", launch: [0.4, -1], camera: cam.finish(42, { orbit: 40, dolly: 0.8, rise: -13, roll: 4 }) })], { approach: 14, hold: 11.5, rush: 14, speed: 2.4 }),
-    d: swing("foghorn.d", "体当たり", [stage({ dmg: 83, corr: 0.22, down: 1.8, start: 13, total: 44, hit: "knock", launch: [1, 1.1], lunge: 2.6, camera: cam.finish(38, { orbit: 48, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 3 }),
+    d: swing("foghorn.d", "体当たり", [stage({ dmg: 83, corr: 0.22, down: 1.8, start: 15, total: 44, hit: "knock", launch: [1, 1.1], lunge: 2.6, camera: cam.finish(38, { orbit: 48, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 3 }),
   },
 };

@@ -1,4 +1,4 @@
-import { BURSTS, CARDS, CMD, MACHINES, SYSTEM, actionsOf, type ActionDef, type AssistSpec, type BurstId, type MachineSpec, type MeleeKey, type ShotSpec } from "../tuning.ts";
+import { BURSTS, CARDS, CMD, MACHINES, SYSTEM, actionsOf, meleeBy, type ActionDef, type AssistSpec, type BurstId, type MachineSpec, type MeleeDef, type MeleeStage, type ShotSpec } from "../tuning.ts";
 import { createInput, type InputState } from "./input.ts";
 import { STAGES, type Stage, groundAt } from "./stage.ts";
 
@@ -46,17 +46,18 @@ export interface Fighter {
   airborneOver: number;
   act: ActionDef | null;
   af: number;
+  actSent: number;
   actTrack: number;
   actCancelled: number;
   actTurned: number;
   side: number;
   hop: number;
   hopAge: number;
-  mk: MeleeKey | "";
+  mk: string;
   mStage: number;
   mPhase: number;
   mHits: number;
-  mNext: number;
+  next: number;
   mSide: number;
   mode: number;
   modeLeft: number;
@@ -165,6 +166,9 @@ export const spec = (f: Fighter): MachineSpec => MACHINES[f.machine]!;
 export const burstOf = (f: Fighter) => (f.burstLeft > 0 ? BURSTS[f.burstType]! : null);
 
 export const ammoSlot = (a: ActionDef): number => CARDS.get(a.id)!.slot;
+export const meleeOf = (f: Fighter): MeleeDef | undefined => (f.mk ? meleeBy(f.machine, f.mk) : undefined);
+export const stageOf = (f: Fighter): MeleeStage | undefined => (f.mPhase === 1 ? meleeOf(f)?.stages[f.mStage] : undefined);
+export const fixed = (f: Fighter): boolean => (f.act ?? meleeOf(f))?.noDash === true;
 
 export function loadAmmo(f: Fighter, start: boolean): void {
   actionsOf(spec(f)).forEach((a, i) => {
@@ -180,7 +184,7 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     slot, team: slot < 2 ? 0 : 1, machine: s.machine, burstType: s.burst, input: createInput(),
     x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, hp: m.hp, hpMax: m.hp, boost: SYSTEM.boostMax, ex: 0, burstLeft: 0, superUsed: 0,
     st: ST.ground, sf: 0, sd: 0, dirX: 0, dirZ: 1, tapBoost: 0, rainbow: 0, airborneOver: 0,
-    act: null, af: 0, actTrack: 0, actCancelled: 0, actTurned: 0, side: 1, hop: 0, hopAge: 0, mk: "", mStage: 0, mPhase: 0, mHits: 0, mNext: 0, mSide: 1,
+    act: null, af: 0, actSent: 0, actTrack: 0, actCancelled: 0, actTurned: 0, side: 1, hop: 0, hopAge: 0, mk: "", mStage: 0, mPhase: 0, mHits: 0, next: 0, mSide: 1,
     mode: 0, modeLeft: 0, ammo: [], reload: [], target: slot < 2 ? 2 : 0, targetHold: 0, inv: 0, yellow: 0, hard: 0, downValue: 0, corr: 0, taken: 0,
     comboAge: 0, flinch: 0, guardUsed: 0, guardDrain: 0, guardCool: 0, guardBuff: 0, guardGain: 0, stop: 0, cut: 0,
     lastHitBy: -1, order: 0, dealt: 0, kills: 0, deaths: 0, landHits: 0, grounded: 1, sent: 0, caught: 0, caughtOn: 0,

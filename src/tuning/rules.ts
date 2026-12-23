@@ -65,6 +65,7 @@ export const SYSTEM = {
     stun: 90,
     hardStagger: 60,
     knockLock: 24,
+    bounce: 1.25,
     ukemi: 24,
     ukemiLock: 10,
     downMin: 40,
@@ -113,7 +114,7 @@ export const SYSTEM = {
       super: "never", guard: "never", ukemi: "never", land: "never",
     } as Cuts,
   },
-  melee: { tall: 12 },
+  melee: { tall: 12, link: 4, carry: 4, beside: 5, tempo: 0.9, brake: 0.84 },
   shot: { curl: 0.85, tighten: 1.15, loft: 60, guess: 0.45 },
   fog: { clear: 46, tall: 34 },
   assist: {

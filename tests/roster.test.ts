@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { CARDS, MACHINES, SYSTEM, actionsOf, fallsOf, machineIndex, type ActionDef, type MoveCard, type MoveKey } from "../src/tuning.ts";
+import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, forksOf, isMelee, machineIndex, trunk, variantsOf, type ActionDef, type Branch, type MoveCard, type MoveKey } from "../src/tuning.ts";
 import { ST, type Fighter } from "../src/sim/state.ts";
-import { type Rig, opensAt, press, ready, rig } from "./drive.ts";
+import { type Rig, close, opensAt, press, ready, rig } from "./drive.ts";
 
 const cards = [...CARDS.values()];
 const own = (m: number): MoveCard[] => cards.filter((c) => c.machine === m);
@@ -18,17 +18,47 @@ function trial(c: MoveCard, dist: number, foe = "5"): { hits: number; r: Rig } {
 
 describe("定義のつじつま", () => {
   test("技の名札は重ならず、レバー技は親の名前に向きを足したもの", () => {
-    const ids = MACHINES.flatMap((m) => [...actionsOf(m).flatMap((a) => (a ? [a.id] : [])), ...Object.values(m.melee).map((d) => d.id)]);
-    expect(new Set(ids).size).toBe(ids.length);
+    const defs = new Set(MACHINES.flatMap((m) => [...actionsOf(m).flatMap((a) => (a ? [a, ...variantsOf(a).map(([, v]) => v)] : [])), ...Object.values(m.melee), ...m.branches.map((b) => b.to)]));
+    expect(new Set([...defs].map((d) => d.id)).size).toBe(defs.size);
     for (const c of cards) {
       expect(c.id.startsWith(`${MACHINES[c.machine]!.id}.`), c.id).toBe(true);
-      const lean = c.weapon === "melee" ? "" : c.key.split(".")[1];
-      if (lean) expect(c.id.endsWith(`.${lean}`), c.id).toBe(true);
+      if (c.lever) expect(c.id.endsWith(`.${c.lever}`), c.id).toBe(true);
     }
   });
-  test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のキャンセル表は、実在する技だけを指す", (_, i) => {
-    const keys = new Set(own(i).flatMap((c) => [c.key as string, c.key.split(".")[0]!]));
+  test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のキャンセル表と派生表は、実在する技だけを指す", (_, i) => {
+    const keys = new Set(own(i).flatMap((c) => [c.key as string, trunk(c.key)]));
     for (const [from, , to] of MACHINES[i]!.routes) for (const k of [from, ...to]) expect(k === "step" || k === "jump" || keys.has(k), `${from} > ${k}`).toBe(true);
+    for (const b of MACHINES[i]!.branches) for (const from of b.from) {
+      const roots = own(i).filter((c) => c.key === from);
+      expect(roots.length, `${from} > ${b.to.id}`).toBeGreaterThan(0);
+      for (const n of b.stages ?? []) expect(roots.every((c) => isMelee(c.def) && n <= c.def.stages.length), `${from} の${n}段目 > ${b.to.id}`).toBe(true);
+    }
+  });
+  test("同じ所から同じ入力で、二つの派生が重ならない", () => {
+    const both = (p?: number, q?: number): boolean => p === undefined || q === undefined || p === q;
+    const clash = (p: Branch, q: Branch): boolean => p.press === q.press && p.lever === q.lever && both(p.mode, q.mode) && !p.burst === !q.burst && (!p.stages || !q.stages || p.stages.some((n) => q.stages!.includes(n)));
+    for (const [i, m] of MACHINES.entries()) for (const from of new Set(m.branches.flatMap((b) => b.from))) {
+      const list = forksOf(i, from);
+      expect(list.flatMap((p, k) => list.slice(k + 1).filter((q) => clash(p, q)).map((q) => `${from} > ${p.to.id} と ${q.to.id}`))).toEqual([]);
+    }
+  });
+  test("格闘からの派生は、どの機体でも入力どおりの型。外した機体は理由が書いてある", () => {
+    const odd = MACHINES.filter((m) => {
+      const list = m.branches.filter((b) => b.from.includes("melee.n"));
+      const top = (d: Branch["to"]): number => (isMelee(d) ? d.stages.reduce((n, s) => n + s.dmg * (s.hits ?? 1), 0) : 0);
+      const fits = (b: Branch): boolean => {
+        const d = b.to;
+        if (b.press === "main") return !isMelee(d) && d.move === "stop" && !d.mode && d.spawns!.every((s) => !s.over) && d.spawns!.reduce((n, s) => n + s.shot.down, 1.7) >= 5;
+        if (!isMelee(d)) return false;
+        const last = d.stages.at(-1)!;
+        if (b.press === "spMelee") return list.every((q) => q === b || top(q.to) < top(d) * 1.1);
+        if (b.lever === "fore") return d.auto === true && d.stages.length > 3 && last.down >= 5;
+        if (b.lever === "back") return d.stages.length === 1 && last.hit === "hard" && last.launch[1] > 1.5;
+        return b.lever === "side" && last.pass !== undefined;
+      };
+      return !list.every(fits) || !list.some((b) => b.press === "main");
+    });
+    expect(odd.map((m) => m.name)).toEqual(MACHINES.filter((m) => m.character.exception).map((m) => m.name));
   });
   test("得意と苦手は、相手の側から見ても同じ", () => {
     for (const m of MACHINES) {
@@ -48,21 +78,21 @@ describe("定義のつじつま", () => {
     expect(by((m) => m.hop.glide * m.hop.keep)[0]).toBe("fid");
     expect(by(reach)[0]).toBe("harpoon");
     expect(MACHINES.filter((m) => m.cost === 2500).sort((p, q) => p.hp - q.hp)[0]!.id).toBe("sextant");
-    expect(by((m) => m.routes.reduce((n, [from, when, to]) => n + (from.startsWith("melee") && when === "hit" ? to.length : 0), 0))[0]).toBe("cutwater");
+    expect(forksOf(machineIndex("cutwater"), "melee.reel").map((b) => b.to.id)).toEqual(forksOf(machineIndex("cutwater"), "melee.n").map((b) => b.to.id));
   });
   test("docs/machines.md は、いまの定義から書き出したもの", () => {
     const at = (p: string): string => new URL(`../${p}`, import.meta.url).pathname;
     expect(readFileSync(at("docs/machines.md"), "utf8")).toBe(execFileSync("node", [at("tools/roster.mjs"), "--print"], { encoding: "utf8" }));
   });
   test("どの技にも、CPU が選ぶための使いどころがある", () => {
-    for (const c of cards) if (!["melee", "counter", "super"].includes(c.weapon)) expect(act(c).use, c.id).toBeDefined();
+    for (const c of cards) if (!["melee", "counter", "super"].includes(c.weapon) && !(derived(c) && c.forks.every((b) => (b.when ?? "hit") === "hit"))) expect(act(c).use, c.id).toBeDefined();
   });
 });
 
 describe("攻撃は当たる", () => {
   const attacks = cards.filter((c) => {
-    if (c.weapon === "melee" || c.weapon === "counter" || c.weapon === "super") return false;
-    const a = act(c);
+    if (isMelee(c.def) || c.weapon === "counter" || c.weapon === "super" || c.weapon === "branch") return false;
+    const a = c.def;
     if (a.use!.for === "setup" || a.use!.for === "cover" || a.use!.for === "flee") return false;
     return a.blow !== undefined || a.assist?.some((s) => s.blow ?? s.spawns) || a.spawns?.some((s) => s.shot.dmg > 0 || s.shot.child);
   });
@@ -70,6 +100,12 @@ describe("攻撃は当たる", () => {
     const [near, far] = act(c).use!.at;
     const limit = Math.min(far, MACHINES[c.machine]!.lock - 6);
     for (const k of [0.3, 0.55, 0.8]) expect(trial(c, near + (limit - near) * k).hits, `${Math.round(near + (limit - near) * k)}m`).toBeGreaterThan(0);
+  });
+  test.each(cards.filter(derived).map((c) => [c.id, c] as const))("派生の %s は、元の技からつないで相手に当たる", (_, c) => {
+    for (const dist of close(c) ? [14, 40] : [40]) {
+      const { r } = trial(c, dist);
+      expect(r.log.filter((e) => e.t === "hit" && e.b === 0 && e.s === c.id).length, `${dist}m`).toBeGreaterThan(0);
+    }
   });
   test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の足が止まらない主射は、横へダッシュし続ける相手には当たらず、着地には当たる", (_, i) => {
     const c = own(i).find((q) => q.key === "main")!;
@@ -86,19 +122,20 @@ describe("攻撃は当たる", () => {
 
 describe("キャンセル表のとおりに動く", () => {
   const rows = MACHINES.flatMap((m, i) => m.routes.flatMap(([from, when, to, mode]) => {
-    const froms = own(i).filter((c) => (c.key === from || c.key.split(".")[0] === from) && c.weapon !== "melee" && (mode === undefined || c.mode < 0 || c.mode === mode));
-    return froms.flatMap((c) => to.filter((k) => k !== "jump").map((k) => [c, when, k, mode ?? Math.max(0, c.mode)] as const));
+    const froms = own(i).filter((c) => (c.key === from || trunk(c.key) === from) && !isMelee(c.def) && (mode === undefined || c.mode < 0 || c.mode === mode));
+    const forked = (c: MoveCard, k: string): boolean => forksOf(i, c.key).some((b) => b.press === trunk(k) && (b.lever ?? "") === (k.split(".")[1] ?? "") && (b.when ?? "hit") !== "hit");
+    return froms.flatMap((c) => to.filter((k) => k !== "jump" && !forked(c, k)).map((k) => [c, when, k, mode ?? Math.max(0, c.mode)] as const));
   }));
   const target = (m: number, key: MoveKey | "step", mode: number): MoveCard | undefined => own(m).find((c) => (key === "melee" ? c.key === "melee.n" : c.key === key) && (c.mode < 0 || c.mode === mode));
   const run = (from: MoveCard, key: MoveKey | "step", mode: number, wait: number): string => {
-    const r = rig([from.machine, null, 0, null], { dist: 90 });
+    const r = rig([from.machine, null, 0, null], { dist: close(from) ? 16 : 90 });
     const f = r.w.fighters[0]!;
-    f.y = 60;
-    f.grounded = 0;
-    f.st = ST.fall;
+    for (const q of close(from) ? r.w.fighters : [f]) Object.assign(q, { y: 60, grounded: 0, st: ST.fall });
     const start = ready(f, from);
     f.mode = mode;
-    r.play([`${start} 5*${Math.max(0, wait - 1)}`]);
+    r.play([start]);
+    for (let i = 0; i < 40 && f.act !== from.def; i++) r.play(["5"]);
+    r.play([`5*${wait}`]);
     const held = f.mode;
     if (key === "step") r.play(["6 5 6"]);
     else {
@@ -109,7 +146,7 @@ describe("キャンセル表のとおりに動く", () => {
     return r.log.some((e) => e.t === "step") ? "out" : "held";
   };
   test.each(rows.map(([c, when, k, mode]) => [`${c.id} > ${k}`, c, when, k, mode] as const))("%s", (_, c, when, k, mode) => {
-    expect(run(c, k as MoveKey, mode, opensAt(when, c) + 1)).toBe("out");
+    expect(run(c, k as MoveKey, mode, opensAt(when, c) + (when === "hit" ? 6 : 1))).toBe("out");
   });
   test("表にないつなぎは出ない", () => {
     const r = rig([machineIndex("bollard"), null, 0, null], { dist: 90 });
@@ -117,17 +154,7 @@ describe("キャンセル表のとおりに動く", () => {
     expect(r.log.some((e) => e.t === "cancel")).toBe(false);
     expect(r.w.fighters[0]!.act?.id).toBe("bollard.sub");
   });
-  test("格闘が当たったあと、レバーを入れて押すと表の派生へ変わる。空振りなら変わらない", () => {
-    const m = machineIndex("cutwater");
-    const go = (dist: number): string => {
-      const r = rig([m, null, 0, null], { dist });
-      let seen = "";
-      r.play(["B 5*14 8B 5*20"], 0, (w) => (seen += w.fighters[0]!.mk));
-      return seen.includes("nf") ? "f" : "n";
-    };
-    expect(go(16)).toBe("f");
-    expect(go(400)).toBe("n");
-  });
+
   test("FID は、格闘が当たればジャンプで抜けられる", () => {
     const go = (m: string): number => {
       const r = rig([machineIndex(m), null, 0, null], { dist: 16 });

@@ -2,7 +2,7 @@ import { ACESFilmicToneMapping, Color, CylinderGeometry, Group, Mesh, MeshBasicN
 import { parse, rig } from "../../tests/drive.ts";
 import { mechOf, refine } from "../mech/index.ts";
 import { NEUTRAL } from "../sim/input.ts";
-import { ST } from "../sim/state.ts";
+import { type Fighter, ST } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
 import { MACHINES } from "../tuning.ts";
 import { Motion } from "../view/motion.ts";
@@ -15,7 +15,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const id = q.get("m") ?? "halyard";
   const index = MACHINES.findIndex((m) => m.id === id);
   const range = Number(q.get("dist") ?? (q.has("move") ? 44 : 60));
-  const script = q.has("move") ? scriptOf(q.get("move")!, q.has("air")) : (q.get("in") ?? "5*200");
+  const script = (f: Fighter): string => (q.has("move") ? scriptOf(f, q.get("move")!, q.has("air")) : (q.get("in") ?? "5*200"));
   const times = q.has("t") || !q.has("move") ? (q.get("t") ?? "10,20,30,40,50,60").split(",").map(Number) : pick(index, script, { dist: range });
   const cols = Number(q.get("cols") ?? times.length);
   const rows = Math.ceil(times.length / cols);
@@ -38,7 +38,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
   scene.environment = environment(renderer, STUDIO).texture;
   scene.environmentIntensity = 0.75;
   const { w } = rig([index, null, index === 1 ? 0 : 1], { dist: range });
-  const inputs = parse(script);
+  const inputs = parse(script(w.fighters[0]!));
   const foe = parse(q.get("foe") ?? "5*1");
   const view = (Number(q.get("a") ?? 60) * Math.PI) / 180;
   await refine(id);

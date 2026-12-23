@@ -1,6 +1,7 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
-import { type MachineSpec, shot, spread, stage, swing } from "../moves.ts";
+import { STRINGS, muzzleShot, pointBlank } from "../forms.ts";
+import { type MachineSpec, shot, sides, spread, stage, swing } from "../moves.ts";
 
 const plate = (hp: number) => shot({ look: "wall", kind: "wall", dmg: 0, corr: 0, down: 0, speed: 0, home: 0, radius: 9, life: 420, hp });
 const burst = (dmg: number) => shot({ look: "lob", kind: "mine", dmg, corr: 0.25, down: 2, hit: "knock", speed: 0, home: 0, radius: 0, blast: 13, life: 3 });
@@ -28,6 +29,9 @@ export const bollard: MachineSpec = {
     ["sub", "fire", ["spShot", "spMelee"]],
     ["spShot", "fire", ["sub", "spMelee"]],
     ["spMelee", "fire", ["sub", "spShot"]],
+  ],
+  branches: [
+    { from: STRINGS, press: "main", to: pointBlank("bollard.shot", "砲口押し当て", "両方の砲を押し当てて撃つ。すぐ終わる強制ダウン", 12, sides((s) => ({ at: s < 0 ? 12 : 15, from: [s * 5, 15, 6], shot: muzzleShot({ look: "bolt", dmg: 58, corr: 0.1, down: s < 0 ? 1 : 5, hit: s < 0 ? "stagger" : "hard", speed: 5.5 }) }))) },
   ],
   actions: {
     main: [{
@@ -90,9 +94,9 @@ export const bollard: MachineSpec = {
   },
   melee: {
     n: swing("bollard.n", "砲身打ち", [stage({ dmg: 65, corr: 0.2, down: 1.7, start: 15, camera: cam.cut(45, { rise: -5 }) }), stage({ dmg: 86, corr: 0.2, down: 1.3, start: 14, total: 48, hit: "knock", launch: [2.2, 0.6], camera: cam.finish(42, { rise: -9 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
-    f: swing("bollard.f", "体当たり", [stage({ dmg: 91, corr: 0.25, down: 2, start: 14, total: 48, hit: "knock", launch: [2.6, 0.5], lunge: 2.4, camera: cam.finish(42, { orbit: 44, dolly: 0.8, rise: -9 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 2.9 }),
-    s: swing("bollard.s", "振り回し", [stage({ dmg: 81, corr: 0.22, down: 1.8, start: 16, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1], camera: cam.finish(40, { orbit: 52, rise: -8 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
+    f: swing("bollard.f", "体当たり", [stage({ dmg: 91, corr: 0.25, down: 2, start: 13, total: 48, hit: "knock", launch: [2.6, 0.5], lunge: 2.4, camera: cam.finish(42, { orbit: 44, dolly: 0.8, rise: -9 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 2.9 }),
+    s: swing("bollard.s", "振り回し 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 15, arc: 120 * DEG, camera: cam.cut(46, { rise: -6 }) }), stage({ dmg: 72, corr: 0.18, down: 1.3, start: 13, total: 48, arc: 120 * DEG, hit: "knock", launch: [1.2, 1], camera: cam.finish(40, { orbit: 52, rise: -8 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
     b: swing("bollard.b", "踏みつけ", [stage({ dmg: 86, corr: 0.22, down: 2, start: 17, total: 48, hit: "hard", launch: [0.4, -1], camera: cam.finish(42, { orbit: 40, dolly: 0.8, rise: -13, roll: 4 }) })], { approach: 14, hold: 11.5, rush: 14, speed: 2.4 }),
-    d: swing("bollard.d", "轢き", [stage({ dmg: 84, corr: 0.22, down: 1.8, start: 13, total: 44, hit: "knock", launch: [1, 1.1], lunge: 2.6, camera: cam.finish(38, { orbit: 48, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 3 }),
+    d: swing("bollard.d", "轢き", [stage({ dmg: 84, corr: 0.22, down: 1.8, start: 15, total: 44, hit: "knock", launch: [1, 1.1], lunge: 2.6, camera: cam.finish(38, { orbit: 48, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 3 }),
   },
 };

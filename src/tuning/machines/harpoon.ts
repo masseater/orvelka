@@ -1,5 +1,6 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
+import { STRINGS, flurry, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
 import { type MachineSpec, shot, stage, swing } from "../moves.ts";
 
 export const harpoon: MachineSpec = {
@@ -14,6 +15,7 @@ export const harpoon: MachineSpec = {
     partner: "槍が刺さって止まった敵を、一緒に追うこと",
     unique: "槍を投げると素手になり、主射とサブが変わる。手繰りで取り戻すと元へ戻る",
     assist: "呼ばない。投げた槍と綱が次の手になる",
+    exception: "射撃派生は槍を手放し、素手になる。すぐ終わる強制ダウンの代わりに、槍が戻るまで格闘が短くなる",
     style: { melee: 0.75, high: 0.22, hop: 0.5 },
   },
   hp: 710, dashes: 7, lock: 140, walk: 0.47, rise: 1.06, dash: 3.5, cruise: 1.93, turn: 5.2 * DEG, crawler: false,
@@ -29,8 +31,19 @@ export const harpoon: MachineSpec = {
     ["spMelee", "start", ["melee", "step"]],
     ["spMelee", "fire", ["main", "sub", "spShot"]],
     ["chargeShot", "fire", ["spMelee", "melee"]],
-    ["melee.n", "hit", ["melee.f"]],
-    ["melee.s", "hit", ["melee.b"]],
+  ],
+  branches: [
+    { from: STRINGS, press: "melee", lever: "fore", to: flurry("harpoon.rush", "滅多突き", "その場で突き続ける。威力は高いが、動けない", 7, { dmg: 24, corr: 0.03, reach: 18, arc: 45 * DEG }, { dmg: 112, start: 16, reach: 19, launch: [3, 0.6] }, { hold: 15 }) },
+    { from: STRINGS, press: "melee", lever: "back", to: launcher("harpoon.lift", "潮吹き", "真上へ打ち上げる", { dmg: 72, start: 11, reach: 17 }, { hold: 15 }) },
+    {
+      from: STRINGS, press: "spMelee",
+      to: swing("harpoon.deep", "深打ち", [
+        stage({ dmg: 40, corr: 0.05, down: 0.1, start: 10, active: 4, total: 40, reach: 18, arc: 45 * DEG, lunge: 1.8, hit: "stun", launch: [0.1, 0], camera: cam.cut(58, { dolly: 0.8, rise: -8 }) }),
+        stage({ dmg: 12, corr: 0.02, down: 0.05, start: 8, hits: 5, every: 7, active: 32, total: 54, reach: 18, hit: "stun", launch: [0, 0], camera: cam.cut(72, { ease: 26, dolly: 0.7, rise: -11, focus: 0.5 }) }),
+        stage({ dmg: 200, corr: 0.2, down: 5, start: 22, active: 5, total: 62, reach: 19, hit: "hard", launch: [3, 1], camera: cam.finish(56, { ease: 6, orbit: 50, dolly: 1.02, rise: -13, fov: 7, roll: 4 }) }),
+      ], { help: "槍を深く刺して持ち上げ、吹き飛ばす。HARPOON でいちばん重い一撃。終わるまで何もできない", rush: 0, auto: true, noDash: true, hold: 15 }),
+    },
+    { from: STRINGS, press: "main", mode: 0, to: pointBlank("harpoon.shot", "打ち込み", "槍を打ち込んで手放す。すぐ終わる強制ダウンだが、素手になる", 9, [{ at: 9, from: [3, 13, 6], shot: muzzleShot({ look: "spear", dmg: 118, speed: 7.4 }) }], { feed: "harpoon.spshot", mode: { set: 1, frames: 540 } }) },
   ],
   actions: {
     main: [{
@@ -89,10 +102,10 @@ export const harpoon: MachineSpec = {
     },
   },
   melee: {
-    n: swing("harpoon.n", "槍 三段", [stage({ dmg: 65, corr: 0.18, down: 1.7, start: 10, reach: 17, arc: 40 * DEG, lunge: 1.8, camera: cam.cut(44) }), stage({ dmg: 55, corr: 0.13, down: 0.3, start: 9, reach: 17, arc: 95 * DEG, camera: cam.cut(53) }), stage({ dmg: 83, corr: 0.13, down: 1, start: 13, total: 48, hit: "knock", launch: [2.3, 0.7], reach: 17.5, camera: cam.finish(40, { rise: -8 }) })], { rush: 26, speed: 3.1, approach: 17, hold: 15 }),
-    f: swing("harpoon.f", "長突き", [stage({ dmg: 94, corr: 0.2, down: 2, start: 12, total: 46, hit: "knock", launch: [2.8, 0.5], reach: 20, arc: 28 * DEG, lunge: 2.6, camera: cam.finish(40, { orbit: 58, dolly: 0.84, fov: -5 }) })], { rush: 34, speed: 3.4, approach: 18, hold: 15 }),
-    s: swing("harpoon.s", "大払い", [stage({ dmg: 69, corr: 0.18, down: 1.7, start: 13, arc: 130 * DEG, reach: 18, camera: cam.cut(48) }), stage({ dmg: 73, corr: 0.16, down: 1, start: 12, total: 46, hit: "knock", launch: [1.2, 1.1], arc: 130 * DEG, reach: 18, camera: cam.finish(40, { orbit: 58, dolly: 0.84 }) })], { rush: 22, bend: 4 * DEG, approach: 17, hold: 15 }),
+    n: swing("harpoon.n", "槍 三段", [stage({ dmg: 65, corr: 0.18, down: 1.7, start: 12, reach: 17, arc: 40 * DEG, lunge: 1.8, camera: cam.cut(44) }), stage({ dmg: 55, corr: 0.13, down: 0.3, start: 9, reach: 17, arc: 95 * DEG, camera: cam.cut(53) }), stage({ dmg: 83, corr: 0.13, down: 1, start: 13, total: 48, hit: "knock", launch: [2.3, 0.7], reach: 17.5, camera: cam.finish(40, { rise: -8 }) })], { rush: 26, speed: 3.1, approach: 17, hold: 15 }),
+    f: swing("harpoon.f", "長突き", [stage({ dmg: 94, corr: 0.2, down: 2, start: 11, total: 46, hit: "knock", launch: [2.8, 0.5], reach: 20, arc: 28 * DEG, lunge: 2.6, camera: cam.finish(40, { orbit: 58, dolly: 0.84, fov: -5 }) })], { rush: 34, speed: 3.4, approach: 18, hold: 15 }),
+    s: swing("harpoon.s", "大払い", [stage({ dmg: 69, corr: 0.18, down: 1.7, start: 12, arc: 130 * DEG, reach: 18, camera: cam.cut(48) }), stage({ dmg: 73, corr: 0.16, down: 1, start: 12, total: 46, hit: "knock", launch: [1.2, 1.1], arc: 130 * DEG, reach: 18, camera: cam.finish(40, { orbit: 58, dolly: 0.84 }) })], { rush: 22, bend: 4 * DEG, approach: 17, hold: 15 }),
     b: swing("harpoon.b", "跳ね上げ", [stage({ dmg: 75, corr: 0.18, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.3, 1.9], reach: 17, camera: cam.loft(34) })], { rush: 18, approach: 17, hold: 15 }),
-    d: swing("harpoon.d", "突き抜け", [stage({ dmg: 86, corr: 0.18, down: 1.8, start: 11, total: 40, lunge: 3.2, arc: 60 * DEG, hit: "knock", launch: [1, 1], reach: 18, camera: cam.finish(34, { orbit: 52, dolly: 0.84, fov: 4 }) })], { rush: 34, speed: 3.5, approach: 17, hold: 15 }),
+    d: through("harpoon.d", "突き抜け", 3.7, { dmg: 86, down: 1.8, start: 15, total: 42, arc: 60 * DEG, launch: [1, 1], reach: 18 }, { rush: 26, speed: 3.5 }),
   },
 };

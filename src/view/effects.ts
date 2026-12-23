@@ -2,7 +2,7 @@ import { type BufferGeometry, Color, Group, InstancedMesh, Matrix4, Quaternion, 
 import { munition } from "../mech/munition.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Fighter, type Shot, type SimEvent, type World, alive, bySlot } from "../sim/state.ts";
-import { CARDS, HEAVY, type Look } from "../tuning.ts";
+import { CARDS, type Look, bladed } from "../tuning.ts";
 import { reachOf } from "../sim/shots.ts";
 import type { Actor } from "./actor.ts";
 import { barges } from "./helpers.ts";
@@ -216,7 +216,7 @@ export class Effects {
       case "hit": {
         const by = bySlot(w, e.b);
         const c = by ? TEAM[by.team]! : TEAM[1]!;
-        const melee = /\.(n|f|s|b|d)$/.test(e.s) || e.s in HEAVY;
+        const melee = bladed(e.s);
         const k = Math.min(1.5, Math.max(0.5, e.v / 75));
         if (melee && by) {
           const l = Math.hypot(e.x - by.x, e.z - by.z) || 1;

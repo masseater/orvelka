@@ -1,5 +1,6 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
+import { STRINGS, muzzleShot, pointBlank } from "../forms.ts";
 import { type MachineSpec, shot, sides, spread, stage, swing } from "../moves.ts";
 
 const crawler = (dmg: number) => shot({ look: "barnacle", kind: "mine", dmg, corr: 0.2, down: 1.3, hit: "knock", speed: 1.9, home: 0, crawl: 0.72, radius: 5, blast: 7, life: 520 });
@@ -29,6 +30,9 @@ export const limpet: MachineSpec = {
     ["spMelee", "fire", ["sub", "spShot"]],
     ["spMelee.side", "start", ["step"]],
     ["chargeShot", "fire", ["sub", "spMelee"]],
+  ],
+  branches: [
+    { from: STRINGS, press: "main", to: pointBlank("limpet.shot", "貝付け", "貝を押し付けて爆ぜさせる。すぐ終わる強制ダウン", 11, [{ at: 11, from: [3.4, 8, 6], shot: muzzleShot({ look: "barnacle", dmg: 95, speed: 4.6, blast: 9 }) }]) },
   ],
   actions: {
     main: [{
@@ -87,10 +91,10 @@ export const limpet: MachineSpec = {
     },
   },
   melee: {
-    n: swing("limpet.n", "管打ち", [stage({ dmg: 49, corr: 0.2, down: 1.7, start: 13, camera: cam.cut(45) }), stage({ dmg: 62, corr: 0.18, down: 1.3, start: 12, total: 46, hit: "knock", launch: [2, 0.7], camera: cam.finish(40, { rise: -8 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
-    f: swing("limpet.f", "頭突き", [stage({ dmg: 67, corr: 0.22, down: 2, start: 14, total: 46, hit: "knock", launch: [2.5, 0.5], lunge: 2.4, camera: cam.finish(40, { orbit: 46, dolly: 0.74 }) })], { approach: 14, hold: 11.5, rush: 24, speed: 2.8 }),
-    s: swing("limpet.s", "振り回し", [stage({ dmg: 61, corr: 0.2, down: 1.7, start: 15, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.1, 1.1], camera: cam.finish(40, { orbit: 52 }) })], { approach: 14, hold: 11.5, rush: 16, speed: 2.5 }),
+    n: swing("limpet.n", "管打ち", [stage({ dmg: 49, corr: 0.2, down: 1.7, start: 14, camera: cam.cut(45) }), stage({ dmg: 62, corr: 0.18, down: 1.3, start: 12, total: 46, hit: "knock", launch: [2, 0.7], camera: cam.finish(40, { rise: -8 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
+    f: swing("limpet.f", "頭突き", [stage({ dmg: 67, corr: 0.22, down: 2, start: 12, total: 46, hit: "knock", launch: [2.5, 0.5], lunge: 2.4, camera: cam.finish(40, { orbit: 46, dolly: 0.74 }) })], { approach: 14, hold: 11.5, rush: 24, speed: 2.8 }),
+    s: swing("limpet.s", "振り回し 二段", [stage({ dmg: 46, corr: 0.2, down: 1.7, start: 14, arc: 120 * DEG, camera: cam.cut(46) }), stage({ dmg: 54, corr: 0.18, down: 1.3, start: 12, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.1, 1.1], camera: cam.finish(40, { orbit: 52 }) })], { approach: 14, hold: 11.5, rush: 16, speed: 2.5 }),
     b: swing("limpet.b", "踏みつけ", [stage({ dmg: 64, corr: 0.2, down: 2, start: 16, total: 46, hit: "hard", launch: [0.4, -1], camera: cam.finish(40, { orbit: 40, dolly: 0.84, rise: -12 }) })], { approach: 14, hold: 11.5, rush: 14 }),
-    d: swing("limpet.d", "体当たり", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 13, total: 42, hit: "knock", launch: [1, 1.1], lunge: 2.6, camera: cam.finish(36, { orbit: 48, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 2.9 }),
+    d: swing("limpet.d", "体当たり", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 14, total: 42, hit: "knock", launch: [1, 1.1], lunge: 2.6, camera: cam.finish(36, { orbit: 48, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 2.9 }),
   },
 };

@@ -1,5 +1,6 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
+import { STRINGS, muzzleShot, pointBlank, through } from "../forms.ts";
 import { type MachineSpec, shot, sides, spread, stage, swing } from "../moves.ts";
 
 export const kedge: MachineSpec = {
@@ -30,6 +31,19 @@ export const kedge: MachineSpec = {
     ["spMelee.side", "start", ["step"]],
     ["chargeShot", "fire", ["main"], 0],
     ["chargeShot", "fire", ["sub", "spMelee"]],
+  ],
+  branches: [
+    { from: STRINGS, press: "main", mode: 0, to: pointBlank("kedge.volley", "至近連射", "弾倉を使わずに8発を浴びせる。最後の1発で強制ダウン", 8, spread(8, (i) => ({ at: 8 + i * 3, from: [2.4, 11, 6], shot: muzzleShot({ look: "tracer", dmg: 16, corr: 0.03, down: i < 7 ? 0.05 : 5, hit: i < 7 ? "stagger" : "hard", speed: 6 }) })), { total: 56 }) },
+    { from: STRINGS, press: "main", mode: 1, to: pointBlank("kedge.slug", "至近長砲", "長砲を押し当てて撃つ。すぐ終わる強制ダウン", 11, [{ at: 11, from: [2.4, 11, 8], shot: muzzleShot({ look: "lance", dmg: 112, speed: 10.5, life: 6 }) }]) },
+    {
+      from: ["main"], press: "main", mode: 1, when: "fire",
+      to: {
+        id: "kedge.second", label: "二の砲", help: "長砲を撃った直後にもう一度押すと、続けて撃つ", weapon: "shot", feed: "kedge.main.b",
+        use: { for: "poke", at: [60, 200], weight: 4 },
+        start: 13, total: 42, move: "stop", slip: 0.92, face: "follow", camera: cam.snipe(13, { dolly: 0.84, orbit: 8, fov: -9 }),
+        spawns: [{ at: 13, from: [2.4, 11, 10], shot: shot({ look: "lance", dmg: 72, corr: 0.35, down: 2.5, speed: 10.5, home: 0.16 * DEG, radius: 0.9, life: 60, hit: "knock" }) }],
+      },
+    },
   ],
   actions: {
     main: [{
@@ -90,10 +104,10 @@ export const kedge: MachineSpec = {
     },
   },
   melee: {
-    n: swing("kedge.n", "銃床 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 13, camera: cam.cut(45) }), stage({ dmg: 75, corr: 0.18, down: 1.3, start: 11, total: 44, hit: "knock", launch: [2, 0.8], camera: cam.finish(38) })], { approach: 14, hold: 11.5, rush: 22, speed: 2.7 }),
-    f: swing("kedge.f", "錨突き", [stage({ dmg: 78, corr: 0.22, down: 1.9, start: 14, total: 44, hit: "knock", launch: [2.4, 0.5], reach: 16.5, lunge: 2.1, camera: cam.finish(38, { orbit: 50, dolly: 0.84 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 2.9 }),
-    s: swing("kedge.s", "鎖回し", [stage({ dmg: 28, corr: 0.07, down: 0.6, start: 15, hits: 3, every: 6, active: 20, total: 50, arc: 180 * DEG, reach: 18.5, hit: "stun", camera: cam.finish(44, { orbit: 56, dolly: 0.84, fov: 0 }) })], { approach: 14, hold: 11.5, rush: 14, speed: 2.4 }),
+    n: swing("kedge.n", "銃床 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 14, camera: cam.cut(45) }), stage({ dmg: 75, corr: 0.18, down: 1.3, start: 11, total: 44, hit: "knock", launch: [2, 0.8], camera: cam.finish(38) })], { approach: 14, hold: 11.5, rush: 22, speed: 2.7 }),
+    f: swing("kedge.f", "錨突き", [stage({ dmg: 78, corr: 0.22, down: 1.9, start: 12, total: 44, hit: "knock", launch: [2.4, 0.5], reach: 16.5, lunge: 2.1, camera: cam.finish(38, { orbit: 50, dolly: 0.84 }) })], { approach: 14, hold: 11.5, rush: 26, speed: 2.9 }),
+    s: swing("kedge.s", "回り込み鎖", [stage({ dmg: 52, corr: 0.2, down: 1.7, start: 14, arc: 110 * DEG, reach: 15.5, camera: cam.cut(46) }), stage({ dmg: 22, corr: 0.06, down: 0.5, start: 12, hits: 3, every: 6, active: 20, total: 50, arc: 180 * DEG, reach: 18.5, hit: "stun", camera: cam.finish(44, { orbit: 56, dolly: 0.84, fov: 0 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5, bend: 4.4 * DEG }),
     b: swing("kedge.b", "跳ね上げ", [stage({ dmg: 70, corr: 0.2, down: 1.7, start: 15, total: 42, hit: "knock", launch: [0.3, 1.7], camera: cam.loft(36) })], { approach: 14, hold: 11.5, rush: 16 }),
-    d: swing("kedge.d", "蹴り抜け", [stage({ dmg: 72, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.9, 1], lunge: 2.7, camera: cam.finish(34, { orbit: 52, dolly: 0.84, fov: 4 }) })], { approach: 14, hold: 11.5, rush: 28, speed: 3.1 }),
+    d: through("kedge.d", "蹴り抜け", 3.4, { dmg: 72, corr: 0.2, start: 16, reach: 14.5, launch: [0.9, 1] }, { rush: 18, speed: 3.1, approach: 44 }),
   },
 };

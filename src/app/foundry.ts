@@ -1,9 +1,9 @@
 import { load, mechOf, refine } from "../mech/index.ts";
 import { stock } from "../mech/munition.ts";
-import { MACHINES, actionsOf, machineIndex, variantsOf } from "../tuning.ts";
+import { MACHINES, machineIndex, unitsOf } from "../tuning.ts";
 import { ROSTER } from "./form.ts";
 
-export const crew = (list: readonly number[]): number[] => [...new Set(list.flatMap((i) => [i, ...actionsOf(MACHINES[i]!).flatMap((a) => [a, ...variantsOf(a).map(([, v]) => v)]).flatMap((a) => a?.assist?.map((s) => machineIndex(s.unit)) ?? [])]))].filter((i) => i >= 0);
+export const crew = (list: readonly number[]): number[] => [...new Set(list.flatMap((i) => [i, ...unitsOf(i).map(machineIndex)]))].filter((i) => i >= 0);
 
 const LATE = 6000;
 const rest = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));

@@ -7,8 +7,9 @@ export type Cmd = (typeof CMD)[keyof typeof CMD];
 
 export type Weapon = "main" | "sub" | "spShot" | "spMelee" | "chargeShot" | "chargeMelee" | "super";
 export type Lever = "fore" | "side" | "back";
+export type Button = "main" | "sub" | "spShot" | "spMelee" | "melee";
 export type MeleeKey = "n" | "f" | "s" | "b" | "d";
-export type MoveKey = Weapon | `${"main" | "sub" | "spShot" | "spMelee"}.${Lever}` | "melee" | `melee.${MeleeKey}`;
+export type MoveKey = Weapon | `${Weapon}.${string}` | "melee" | `melee.${string}`;
 export type Escape = "step" | "jump";
 
 export type When = "start" | "fire" | "last" | "hit" | "never" | number;
@@ -18,7 +19,7 @@ export type Cuts = Partial<Record<CutKey, When>>;
 
 export type Facing = "snap" | "follow" | "keep" | "lever" | "arc";
 
-export type HitKind = "stagger" | "knock" | "hard" | "stun" | "pull";
+export type HitKind = "stagger" | "knock" | "hard" | "bounce" | "stun" | "pull";
 export type Look =
   | "beam" | "bolt" | "lance" | "shell" | "tracer" | "missile" | "lob" | "mine" | "hook" | "blade" | "fin" | "wall" | "drone" | "laser"
   | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle";
@@ -105,6 +106,8 @@ export interface MeleeStage {
   launch: [number, number];
   hits?: number;
   every?: number;
+  end?: Partial<Pick<MeleeStage, "dmg" | "down" | "hit" | "launch">>;
+  pass?: number;
   camera?: CameraCue[];
 }
 
@@ -133,6 +136,7 @@ export interface ActionDef {
   weapon: "shot" | "special" | "melee";
   use?: Use;
   ammo?: Magazine;
+  feed?: string;
   cost?: number;
   start: number;
   total: number;
@@ -145,6 +149,7 @@ export interface ActionDef {
   spawns?: Spawn[];
   blow?: MeleeStage;
   assist?: AssistSpec[];
+  join?: boolean;
   barrier?: { from: number; to: number; around?: boolean; dome?: number };
   armor?: { from: number; to: number };
   counter?: { from: number; to: number };
@@ -160,12 +165,27 @@ export interface ActionDef {
 export interface MeleeDef {
   id: string;
   label: string;
+  help?: string;
   rush: number;
   speed: number;
   bend: number;
   approach: number;
   hold: number;
   stages: MeleeStage[];
+  auto?: boolean;
+  noDash?: boolean;
+}
+
+export interface Branch {
+  from: readonly MoveKey[];
+  press: Button;
+  lever?: Lever;
+  when?: When;
+  until?: number;
+  stages?: readonly number[];
+  mode?: number;
+  burst?: boolean;
+  to: ActionDef | MeleeDef;
 }
 
 export interface Hop {
@@ -194,6 +214,7 @@ export interface Character {
   partner: string;
   unique: string;
   assist: string;
+  exception?: string;
   style: { melee: number; high: number; hop: number };
 }
 
@@ -218,6 +239,7 @@ export interface MachineSpec {
   modes: Mode[];
   charge: { shot: number; melee: number };
   routes: readonly Route[];
+  branches: readonly Branch[];
   actions: { main: ActionDef[]; sub: ActionDef[]; spShot: ActionDef; spMelee: ActionDef; chargeShot: ActionDef; chargeMelee?: ActionDef; super: ActionDef };
   melee: Record<MeleeKey, MeleeDef>;
   counterBack?: ActionDef;

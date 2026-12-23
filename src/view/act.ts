@@ -123,8 +123,8 @@ export const ACTS: Record<string, Act> = {
   },
   "harpoon.sub.b": { ready: { ...lean(0.45), pitch: 0.75, headX: -0.8, ...arms([0.75, 0.55, -0.9], [-2.4, 0.1, -0.08]), lg: 1.2 }, legs: "charge", loose: true },
   "harpoon.spshot": {
-    ready: { ...lean(-0.6, -1.3), pitch: -0.12, headX: 0.2, ...arms([-2.75, 0.35, -1.35, -0.3, 0.3], [-1.6, 0.05, -0.05]) },
-    fire: { ...lean(1.0, 1.3), pitch: 0.34, headX: -0.6, ...arms([-0.95, 0.05, -0.05, 0.3], [0.95, 0.55, -0.6]), rg: -0.1 }, legs: "charge", loose: true,
+    ready: { ...lean(-0.6, -1.3), pitch: -0.12, headX: 0.2, ...arms([-2.6, 0.35, -1.35, 0.3, 0.3], [-1.6, 0.05, -0.05]) },
+    fire: { ...lean(1.0, 1.3), pitch: 0.34, headX: -0.6, ...arms([-1.1, 0.05, -0.05, 0.3], [0.95, 0.55, -0.6]), rg: -0.1 }, legs: "charge", loose: true,
   },
   "harpoon.spmelee": { ready: { ...lean(-0.2, 0.2), ...arms([-1.35, 0.1, -0.35], [-1.5, 0.1, -0.15]), rg: 1.2, lg: 1.2 }, fire: { ...lean(-0.45, -0.4), pitch: -0.14, ...arms([0.5, 0.3, -1.6], [0.3, 0.45, -1.7]), rg: 1.2, lg: 1.2 }, legs: "charge", loose: true },
   "harpoon.cs": { ready: { ...lean(0.15), rx: 0.3, rz: 0.4, re: -0.6 }, aim: "L", lead: -0.5, kick: 2.6, legs: "brace" },
@@ -154,7 +154,7 @@ export const ACTS: Record<string, Act> = {
     fire: { ...lean(0.55, 0.9), headX: -0.3, ...arms([0.7, 0.8, -0.4], [-1.0, 0.75, -0.05]), lg: -0.2 }, legs: "wide",
   },
   "limpet.spshot": { ready: { ...lean(1.15), headX: -0.8, ...arms([-1.05, 0.65, -0.1], [-1.05, 0.65, -0.1]), pack: 0.6 }, kick: 2.4, legs: "wide" },
-  "limpet.spmelee": { ready: { ...lean(0.8), headX: 0, py: -2.2, ...arms([-0.6, 0.05, -1.6], [-0.6, 0.05, -1.6]), pack: 1 }, legs: "wide" },
+  "limpet.spmelee": { ready: { ...lean(0.8), headX: 0, py: -2.2, ...arms([-0.3, 0.14, -1.6], [-0.3, 0.14, -1.6]), pack: 1 }, legs: "wide" },
   "limpet.cs": { ready: { ...lean(-0.2), ...arms([-1.9, 0.3, -1.3], [-1.9, 0.3, -1.3]) }, fire: { ...lean(0.95), headX: -0.3, ...arms([-0.85, 0.2, -0.1], [-0.85, 0.2, -0.1]) }, legs: "kneel" },
   "limpet.super": { ready: { ...lean(0.8), headX: -0.6, ...arms([0.35, 1.05, -0.4], [0.35, 1.05, -0.4]), pack: 0.7 }, kick: 1, legs: "wide" },
 

@@ -1,6 +1,6 @@
 import type { Scene } from "three/webgpu";
-import { CARDS, MACHINES, SYSTEM, type ActionDef, type MeleeKey } from "../tuning.ts";
-import { ST, type Assist, type Fighter, type Shot, type World, actionsOf, createFighter, spec } from "../sim/state.ts";
+import { CARDS, MACHINES, SYSTEM, isMelee, unitsOf } from "../tuning.ts";
+import { ST, type Assist, type Fighter, type Shot, type World, createFighter } from "../sim/state.ts";
 import { Actor } from "./actor.ts";
 
 const R = SYSTEM.assist;
@@ -18,10 +18,10 @@ function take(q: Assist, f: Fighter): void {
   f.st = card ? ST.act : q.state === "go" ? ST.rise : ST.fall;
   if (!card) return;
   f.af = q.af;
-  if (card.weapon === "melee") {
-    f.mk = card.key.split(".")[1] as MeleeKey;
+  if (isMelee(card.def)) {
+    f.mk = card.key.split(".")[1]!;
     f.mPhase = q.phase;
-  } else f.act = card.def as ActionDef;
+  } else f.act = card.def;
 }
 
 export class Helpers {
@@ -29,8 +29,7 @@ export class Helpers {
 
   constructor(scene: Scene, w: World, dress: (a: Actor, team: number) => void) {
     for (const f of w.fighters) {
-      const units = new Set(actionsOf(spec(f)).flatMap((a) => [a, ...Object.values(a?.lever ?? {})]).flatMap((a) => a?.assist?.map((s) => s.unit) ?? []));
-      for (const unit of units) {
+      for (const unit of unitsOf(f.machine)) {
         const machine = MACHINES.findIndex((m) => m.id === unit);
         if (machine < 0) continue;
         const body = createFighter(f.slot, { machine, burst: 0 }, w.stage);

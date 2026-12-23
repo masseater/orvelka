@@ -1,26 +1,41 @@
 import { writeFileSync } from "node:fs";
-import { rig } from "../tests/drive.ts";
-import { CARDS, MACHINES, fallsOf, machineIndex } from "../src/tuning.ts";
+import { close, ready, rig } from "../tests/drive.ts";
+import { meleeOf } from "../src/sim/state.ts";
+import { CARDS, MACHINES, derived, fallsOf, isMelee, machineIndex, trunk } from "../src/tuning.ts";
 
-const KEY = { main: "A", sub: "A+B", spShot: "A+C", spMelee: "B+C", chargeShot: "A長押し", chargeMelee: "B長押し", super: "覚醒中にA+B+C" };
+const KEY = { main: "A", melee: "B", sub: "A+B", spShot: "A+C", spMelee: "B+C", chargeShot: "A長押し", chargeMelee: "B長押し", super: "覚醒中にA+B+C" };
 const ARROW = { fore: "↑", side: "←→", back: "↓" };
 const STYLE = { n: "B", f: "↑B", s: "←→B", b: "↓B", d: "ダッシュ中B" };
 const AIM = { poke: "牽制", punish: "着地を撃つ", ward: "近づく敵を止める", enter: "近づく", setup: "置く", flee: "離れる", cover: "相方をかばう", aid: "相方を助ける", power: "強化、切り替え" };
 const WHEN = { start: "すぐ", fire: "撃ってから", last: "撃ち切ってから", hit: "当ててから" };
+const OPENS = { start: "途中でいつでも", fire: "撃ったあと", last: "撃ち切ったあと", hit: "当たったあと" };
 const GROUP = { main: "主射", sub: "サブ", spShot: "特殊射撃", spMelee: "特殊格闘", chargeShot: "チャージショット", melee: "格闘", step: "ステップ", jump: "ジャンプ" };
 
 const cards = [...CARDS.values()];
 const own = (i) => cards.filter((c) => c.machine === i);
 const name = (id) => MACHINES[machineIndex(id)].name;
-const command = (c) => {
-  const [head, lean] = c.key.split(".");
-  return c.weapon === "melee" ? STYLE[lean] : `${lean ? ARROW[lean] : ""}${KEY[head]}`;
+const command = (c) => (c.weapon === "melee" ? STYLE[c.key.split(".")[1]] : `${c.lever ? ARROW[c.lever] : ""}${KEY[trunk(c.key)]}`);
+const stringOf = { "melee.n": "N格", "melee.s": "横格" };
+const origin = (i, b) => b.from.map((k) => stringOf[k] ?? own(i).filter((c) => c.key === k && (b.mode === undefined || c.mode < 0 || c.mode === b.mode)).map((c) => c.def.label).join("/")).join("、");
+const press = (b) => `${b.lever ? ARROW[b.lever] : ""}${KEY[b.press]}`;
+const moment = (b) => OPENS[b.when ?? "hit"] ?? `${b.when}Fから`;
+const forkRows = (i, c) => {
+  const by = Map.groupBy(c.forks, (b) => [press(b), moment(b), b.mode ?? ""].join());
+  return [...by.values()].map(([b, ...more]) => [c.def.label, `${[b, ...more].map((q) => origin(i, q)).join("、")}${b.mode === undefined ? "" : `(${MACHINES[i].modes[b.mode].name})`}`, press(b), moment(b), damage(c), c.def.help]);
+};
+const damage = (c) => {
+  const r = rig([c.machine, null, c.machine ? 0 : 1, null], { dist: close(c) ? 16 : 60 });
+  Object.assign(r.w.fighters[1], { hp: 9999, hpMax: 9999 });
+  const f = r.w.fighters[0];
+  r.play([ready(f, c)]);
+  for (let i = 0; i < 260; i++) r.play([isMelee(c.def) && meleeOf(f) === c.def && f.mHits && !f.next && f.mStage + 1 < c.def.stages.length && i % 2 ? "B" : "5"]);
+  return r.log.filter((e) => e.t === "hit" && e.b === 0).reduce((n, e) => n + e.v, 0);
 };
 const target = (i, key) => own(i).filter((c) => c.key === key && !key.startsWith("melee")).map((c) => c.def.label).join("/") || (key.startsWith("melee.") ? STYLE[key.at(-1)] : GROUP[key]);
 const next = (i, c) => {
   const by = new Map();
   for (const [from, when, to, mode] of MACHINES[i].routes) {
-    if ((from !== c.key && from !== c.weapon) || when === "never" || (mode !== undefined && c.mode >= 0 && c.mode !== mode)) continue;
+    if ((from !== c.key && from !== trunk(c.key)) || when === "never" || (mode !== undefined && c.mode >= 0 && c.mode !== mode)) continue;
     const word = `${typeof when === "number" ? `${when}Fから` : WHEN[when]}${mode !== undefined && c.mode < 0 ? `(${MACHINES[i].modes[mode].name})` : ""}`;
     by.set(word, [...(by.get(word) ?? []), ...to.map((k) => target(i, k))]);
   }
@@ -59,6 +74,12 @@ ${table(["機体", "コスト", "役割", "得意な距離(m)", "耐久", "ダ�
 
 着地をごまかせる技は、足の止まらない射撃へつないで、撃ちながら落ちられるもの。
 
+## 表の読み方
+
+- 威力は、立っている相手に最後まで当てたときの実測。派生技は、元の技の1段目からつないだ合計
+- N格と横格の派生技は、最終段のほかなら、どの段からでも出る。早く押しておけば、当たった瞬間に出る
+- どの機体でも、格闘中の前＋格闘は乱舞、後ろ＋格闘は打ち上げ、横＋格闘は斬り抜け、射撃はすぐ終わる強制ダウン、特殊格闘はその機体でいちばん重い技。外した機体は理由を書いてある
+
 ## 相性の狙い
 
 ${table(["機体", "有利", "不利"], MACHINES.map((m) => [m.name, m.character.beats.map(name).join("、"), m.character.fears.map(name).join("、")]))}
@@ -71,10 +92,14 @@ ${m.character.plan}。
 - 弱み: ${m.character.weak.join("。")}
 - ほかにない仕組み: ${m.character.unique}
 - 相方に求めること: ${m.character.partner}
-- アシスト: ${m.character.assist}
+- アシスト: ${m.character.assist}${m.character.exception ? `\n- 型から外した派生: ${m.character.exception}` : ""}
 
-${table(["技", "入力", "使いどころ", "距離(m)", "弾", "つながる先"], own(i).filter((c) => c.weapon !== "melee" && c.weapon !== "counter").map((c) =>
+${table(["技", "入力", "使いどころ", "距離(m)", "弾", "つながる先"], own(i).filter((c) => !["melee", "counter", "branch"].includes(c.weapon)).map((c) =>
     [`${c.def.label}${c.mode >= 0 ? `(${m.modes[c.mode].name})` : ""}`, command(c), c.def.use ? AIM[c.def.use.for] : "決め手", c.def.use && c.def.use.at[1] < 400 ? c.def.use.at.join("〜") : "", ammo(c), next(i, c)]))}
+
+${table(["格闘", "入力", "段", "出だし(F)", "威力"], own(i).filter((c) => c.weapon === "melee" && !derived(c)).map((c) => [c.def.label, command(c), c.def.stages.length, c.def.stages[0].start, damage(c)]))}
+
+${table(["派生技", "元の技", "押すボタン", "押せる間", "威力", "動き"], own(i).filter(derived).flatMap((c) => forkRows(i, c)))}
 `).join("\n")}`;
 
 if (process.argv.includes("--print")) process.stdout.write(page);
