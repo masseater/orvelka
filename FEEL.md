@@ -69,6 +69,56 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | スタンの長さ | 90F | 2 | [鈍足武装の検証](https://www.dragonicfighter.net/entry/2020/01/26/220618) | 90F |
 | よろけの長さ | 見つからない |  |  | 46F(推定) |
 
+## 格闘の入力ごとの役割
+
+入力ごとの役割は[初心者指南](https://w.atwiki.jp/exvs2infiniteboost/pages/452.html)による。初めて触る機体でも、入力から何が出るか予想できるように、全機をこの役割にそろえる。
+
+| 入力 | EXVS での役割 | 例 | 採用 |
+| --- | --- | --- | --- |
+| N格闘 | 威力は高いが、まっすぐにしか伸びない | [ダリルバルデ](https://w.atwiki.jp/exvs2infiniteboost/pages/311.html)、[ストライクフリーダム](https://w.atwiki.jp/exvs2infiniteboost/pages/138.html) | 2段から4段。発生は横格と同じ |
+| 横格闘 | 入力した側へ回り込む。威力は控えめ。射撃機でも2段以上ある | [Ex-S](https://w.atwiki.jp/exvs2/pages/135.html)と[ヘビーアームズ改](https://w.atwiki.jp/exvs2infiniteboost/pages/386.html)は2段、[ウイングゼロ(EW)](https://w.atwiki.jp/exvs2infiniteboost/pages/333.html)は3段 | 全機が2段以上。2段目で吹き飛ばす |
+| 前格闘 | 発生と判定がよく、段数は少ない | [AGE-1 フルグランサ](https://w.atwiki.jp/exvs2infiniteboost/pages/93.html)は突き2段、[エクセリア](https://w.atwiki.jp/exvs2infiniteboost/pages/422.html)は1段 | 発生が全格闘でいちばん早い |
+| 後格闘 | 打ち上げ、格闘カウンター、飛び上がりなど、機体ごとに違う | [ガンダム](https://w.atwiki.jp/exvs2infiniteboost/pages/78.html)は格闘カウンター | 8機は打ち上げ、4機は踏みつけ |
+| ダッシュ格闘 | よく伸びる。敵の向こうへ走り抜ける斬り抜けが多い | [ダリルバルデ](https://w.atwiki.jp/exvs2infiniteboost/pages/311.html)は斬り抜け2段 | 8機は斬り抜け、重い4機は体当たり |
+| レバー入れ特殊格闘 | 前は飛び込み、横は回り込み、後ろは飛び上がりか守り | [エクシア](https://w.atwiki.jp/exvs2infiniteboost/pages/430.html)、[バルバトス](https://w.atwiki.jp/exvs2infiniteboost/pages/312.html)、[ゴッド](https://w.atwiki.jp/exvs2infiniteboost/pages/52.html) | 横は滑る移動、後ろは後ろへ跳ぶ移動 |
+
+## 派生技
+
+派生は、技のモーション中に決まったボタンを押すと、その技からだけ出る技へ移る操作。[用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html)は、別の武装へつなぐキャンセルと分けて扱っている。
+
+### 受け付けの規則
+
+| 項目 | EXVS での扱い | 採用 |
+| --- | --- | --- |
+| 受け付ける間 | 技ごとに決まっていて、次の動作が始まると出せない | 同じ。早く押した入力は取っておき、受け付けが始まったコマで出す |
+| 多段の段 | [イニブから](https://w.atwiki.jp/exvs2infiniteboost/pages/30.html)、各段の1ヒット目で出せる | 同じ |
+| 命中 | 格闘からの派生は命中が条件。[フェニーチェ](https://w.atwiki.jp/exvs2infiniteboost/pages/46.html)や[百式](https://w.atwiki.jp/exvs2infiniteboost/pages/168.html)には空振りでも出る技がある | 格闘からは命中が条件。技ごとに空振りも許せる |
+| 出せる段 | [バルバトス](https://w.atwiki.jp/exvs2infiniteboost/pages/312.html)のように、最終段を除くのがふつう | 最終段を除く |
+| 補正 | キャンセル補正はかからない | 同じ |
+| 弾 | [FA・ZZ](https://w.atwiki.jp/exvs2infiniteboost/pages/467.html)と[ヴァサーゴCB](https://w.atwiki.jp/exvs2infiniteboost/pages/291.html)は消費なし。[ケンプファー](https://w.atwiki.jp/exvs2infiniteboost/pages/215.html)はサブと分け合う | 格闘からの接射は消費なし。武装の続きを撃つ派生は、元の弾倉から減る |
+
+### 格闘からの派生の型
+
+| 入力 | 型 | 動き | 終わり方 | 例 | 採用 |
+| --- | --- | --- | --- | --- | --- |
+| 前格闘 | 乱舞 | その場で斬り続けるので、もう一人の敵に邪魔されやすい | 途中のダウン値はほとんど増えず、最後に強制ダウン | [ルプスレクス](https://w.atwiki.jp/exvs2infiniteboost/pages/416.html)、[バルバトス](https://w.atwiki.jp/exvs2infiniteboost/pages/312.html)、[スサノオ](https://w.atwiki.jp/exvs2infiniteboost/pages/135.html)、[ダリルバルデ](https://w.atwiki.jp/exvs2infiniteboost/pages/311.html)、[クアンタ](https://w.atwiki.jp/exvs2infiniteboost/pages/438.html) | HALYARD、CUTWATER、FID、HARPOON、FENDER。1回押せば最後まで出る |
+| 前格闘 | 斬り抜け | 短く、大きく動いて離れる | 打ち上げ | [デスティニー](https://w.atwiki.jp/exvs2ob/pages/482.html)、[バンシィ・ノルン](https://w.atwiki.jp/exvs2infiniteboost/pages/229.html)、[ジ・O](https://w.atwiki.jp/exvs2infiniteboost/pages/387.html) | 前には置かない。前を押せば乱舞、と決めて斬り抜けは横に置く |
+| 後格闘 | 打ち上げ | 1段で短い | 受け身を取れない。落ちるまでのあいだに追撃するか離れる | [ユニコーン](https://w.atwiki.jp/exvs2infiniteboost/pages/251.html)、[クアンタ](https://w.atwiki.jp/exvs2infiniteboost/pages/438.html)、[エクシア](https://w.atwiki.jp/exvs2infiniteboost/pages/430.html)、[ガンダム](https://w.atwiki.jp/exvs2infiniteboost/pages/78.html) | HALYARD、CUTWATER、FRESNEL、FID、SEXTANT、HARPOON、SEMAPHORE |
+| 後格闘 | 叩きつけ | 1段か2段で短い | 地面で弾む | [レッドフレーム改](https://w.atwiki.jp/exvs2infiniteboost/pages/192.html)、[バルバトス](https://w.atwiki.jp/exvs2infiniteboost/pages/312.html) | FENDER |
+| 後格闘 | 連続攻撃 | 長く動かない | 最後に吹き飛ばす | [ダハック](https://w.atwiki.jp/exvs2infiniteboost/pages/402.html)、[アルケー](https://w.atwiki.jp/exvs2infiniteboost/pages/398.html)、[ゴッド](https://w.atwiki.jp/exvs2infiniteboost/pages/52.html) | 置かない。長い連続攻撃は前にそろえる |
+| 横格闘 | 斬り抜け、回り込み | 敵の横か後ろへ抜ける。持つ機体は少ない | 打ち上げるか、よろけのまま続ける | [ストライクフリーダム](https://w.atwiki.jp/exvs2infiniteboost/pages/138.html)、[∞ジャスティス](https://w.atwiki.jp/exvs2infiniteboost/pages/297.html) | CUTWATER、FID |
+| 射撃 | 接射 | 足は止まるが短い | 1発で強制ダウン | [ヤークトアルケー](https://w.atwiki.jp/exvs2infiniteboost/pages/200.html)、[アルケー](https://w.atwiki.jp/exvs2infiniteboost/pages/398.html)、[ウイングゼロ(EW)](https://w.atwiki.jp/exvs2infiniteboost/pages/333.html)、[ビルドストライク](https://w.atwiki.jp/exvs2infiniteboost/pages/35.html) | FENDER を除く11機 |
+| 特殊格闘 | 機体ごとの大技 | 長く、途中で止められない技が多い | その機体でいちばん威力が高い | [レッドフレーム改](https://w.atwiki.jp/exvs2infiniteboost/pages/192.html)、[DX](https://w.atwiki.jp/exvs2infiniteboost/pages/154.html)、[イフリート改](https://w.atwiki.jp/exvs2infiniteboost/pages/119.html)、[マスター](https://w.atwiki.jp/exvs2infiniteboost/pages/237.html) | HARPOON、FENDER |
+
+### 格闘のほかからの派生の型
+
+| 元の技 | 型 | 例 | 採用 |
+| --- | --- | --- | --- |
+| 当てたアンカー | 格闘ボタンで、引き寄せた敵を斬る | [グフ・カスタム](https://w.atwiki.jp/exvs2ob/pages/79.html)、[ダークハウンド](https://w.atwiki.jp/exvs2infiniteboost/pages/405.html)、[クロスボーンX1改](https://w.atwiki.jp/exvs2infiniteboost/pages/253.html) | CUTWATER の引き錨 |
+| 射撃 | もう一度押すと続きを撃つ | [ストライクノワール](https://w.atwiki.jp/exvs2infiniteboost/pages/73.html)、[クアンタ フルセイバー](https://w.atwiki.jp/exvs2infiniteboost/pages/407.html)、[Fインパルス](https://w.atwiki.jp/exvs2infiniteboost/pages/195.html) | KEDGE の長砲 |
+| 移動する特殊格闘 | 格闘ボタンで攻撃へ移る | [イニブで増えた](https://w.atwiki.jp/exvs2infiniteboost/pages/30.html) | FID の解き返り |
+| アシスト | 同じ例は見つからない | | SEMAPHORE の突撃の合図。もう一度押すと、反対側からも来る |
+
 ## 覚醒と戦力
 
 | 項目 | 元の値 | 版 | 出典 | 採用値 |
