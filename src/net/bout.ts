@@ -118,10 +118,14 @@ export class Bout {
   }
 
   tick(now: number, to: number, read: (slot: number) => number, court: Court | null): Pass {
-    if (to > this.timeline.head) for (const s of this.mine) this.say(s, to, read(s));
+    if (to > this.timeline.head && !this.over) for (const s of this.mine) this.say(s, to, read(s));
     this.testify(now);
     if (court && !this.over) this.judge(this.phase(now), court);
     return this.timeline.advance(Math.min(to, this.final + (this.mine.length || this.over ? FARTHEST : 0)), this.final);
+  }
+
+  follow(): void {
+    if (!this.over) this.timeline.advance(this.final, this.final);
   }
 
   private say(slot: number, to: number, word: number): void {
@@ -178,10 +182,11 @@ export class Bout {
     this.hops = judging ? 0 : 99;
     this.source = -1;
     this.progress.clear();
-    if (frame >= this.final) return;
-    for (const t of this.tape) t.cut(frame);
-    this.final = frame;
-    this.timeline.cut(frame);
+    const at = Math.min(frame, this.final);
+    for (const t of this.tape) t.cut(at);
+    if (at === this.final) return;
+    this.final = at;
+    this.timeline.cut(at);
   }
 
   write(w: Writer, to: number): void {

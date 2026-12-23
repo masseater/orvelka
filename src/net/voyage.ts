@@ -1,13 +1,15 @@
 import type { World } from "../sim/state.ts";
-import { type Bout, type BoutPlan, STEP } from "./bout.ts";
+import { type Bout, type BoutPlan, SILENT, STEP } from "./bout.ts";
 import type { Room } from "./room.ts";
 import { Show } from "./show.ts";
+import type { Verdict } from "./table.ts";
 
 const CLOSE = 0.9;
 const SWAY = 0.25;
 const RUSH = 5;
 const ROOM = 4;
 const LONG = 24;
+const DOUBT = 2000;
 
 export interface Due {
   steps: number;
@@ -28,6 +30,8 @@ export class Voyage {
   private readonly room: Room;
   private readonly read: (slot: number) => number;
   private lag = ROOM;
+  private seen: Verdict | null = null;
+  private doubt = 0;
 
   constructor(room: Room, plan: BoutPlan, read: (slot: number) => number) {
     this.room = room;
@@ -73,9 +77,19 @@ export class Voyage {
     for (let f = Math.max(this.world.frame + 1, to - RUSH + 1); f <= to; f++) {
       b.timeline.kept = this.world.frame;
       this.room.play(f, this.read);
-      if (b.timeline.head <= this.world.frame) return;
+      if (b.timeline.head <= this.world.frame && !b.over) return;
       this.show.turn(b.timeline, Math.min(f, b.timeline.head), (slot) => b.known(slot));
+      if (this.over) this.seen ??= b.verdict();
       seen();
     }
+  }
+
+  revised(now: number): boolean {
+    const b = this.bout;
+    if (!this.seen || !b) return false;
+    b.follow();
+    if (b.over) return b.verdict().hash !== this.seen.hash;
+    this.doubt ||= now;
+    return this.room.running && now - this.doubt > DOUBT && b.phase(now) - b.final < SILENT;
   }
 }

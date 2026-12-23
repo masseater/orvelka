@@ -69,6 +69,7 @@ export class Party {
   private aboard = -1;
   private resting = false;
   private missed: number | null | undefined = undefined;
+  strayed = false;
   private readonly met = new Map<number, { name: string; at: Whereabouts }>();
 
   constructor(crossing: Crossing) {
@@ -163,6 +164,7 @@ export class Party {
     if (!room || !span) return [];
     span.tend();
     room.tick();
+    this.strayed = !!this.voyage?.revised(this.crossing.now());
     const { me, table } = room;
     if (!me || !table) return [];
     if (this.missed === undefined) this.missed = table.bout?.id ?? null;
@@ -202,6 +204,7 @@ export class Party {
   }
 
   get call(): BoutPlan | null {
+    if (this.strayed) return this.voyage!.plan;
     const { plan } = this;
     if (!plan || !this.room!.me || plan.id === this.aboard) return null;
     return this.playing || plan.id !== this.missed ? plan : null;
@@ -209,6 +212,7 @@ export class Party {
 
   board(plan: BoutPlan, read: (slot: number) => number): Voyage {
     this.aboard = plan.id;
+    this.strayed = false;
     this.voyage = new Voyage(this.room!, plan, read);
     return this.voyage;
   }
@@ -220,11 +224,13 @@ export class Party {
 
   ashore(): void {
     this.voyage = null;
+    this.strayed = false;
   }
 
-  get calledOff(): boolean {
-    const { voyage } = this;
-    return !!voyage && !voyage.over && !voyage.bout && this.plan?.id !== voyage.plan.id;
+  get calledOff(): "dropped" | "missed" | null {
+    const { voyage, room } = this;
+    if (!voyage || voyage.over || voyage.bout || this.plan?.id === voyage.plan.id) return null;
+    return (room?.table?.serial ?? 0) > voyage.plan.serial ? "missed" : "dropped";
   }
 
   get adrift(): boolean {

@@ -8,6 +8,7 @@ import { Room } from "../../src/net/room.ts";
 import type { Wish } from "../../src/net/table.ts";
 import { AUTO, type End, SEATS, Timeline } from "../../src/net/timeline.ts";
 import { Voyage } from "../../src/net/voyage.ts";
+import type { Wire } from "../../src/net/wire.ts";
 import type { Sea } from "./sea.ts";
 
 export interface Habit {
@@ -54,9 +55,13 @@ export class Sailor {
   dead = false;
   passes = 0;
   widest = 0;
+  returns = 0;
+  reloads = 0;
   voyage: Voyage | null = null;
   readonly seen: Glimpse[] = [];
+  private closing: Ending | null = null;
   private minds = new Map<number, Cpu>();
+  private held: (() => void)[] = [];
   private loading = 0;
   private loadedAt = 0;
   private readonly sea: Sea;
@@ -75,15 +80,28 @@ export class Sailor {
   }
 
   private board(opens: number): Room {
-    return new Room(this.sea.port(this.id), {
+    return new Room(this.wire(), {
       rev: 1, name: this.id, hands: Array.from({ length: this.habit.hands ?? 1 }, (_, i) => ({ machine: (this.id.charCodeAt(0) * 5 + i * 3) % 12, burst: ((this.id.charCodeAt(0) + i) % 4) as BurstId })), opens, lead: () => 1500, delay: () => this.habit.delay ?? 2, now: () => this.clock(), random: () => this.sea.random(),
     });
   }
 
+  private wire(): Wire {
+    const port = this.sea.port(this.id);
+    const hold = <A extends unknown[]>(run: (...a: A) => void) => (...a: A): void => {
+      if (this.sea.now < this.frozen) this.held.push(() => run(...a));
+      else run(...a);
+    };
+    return { ...port, listen: ({ join, leave, fast, sure }) => port.listen({ join: hold(join), leave: hold(leave), fast: hold(fast), sure: hold(sure) }) };
+  }
+
   reload(): void {
+    this.held = [];
     this.room = this.board(this.habit.opens ? 4000 : Number.POSITIVE_INFINITY);
     this.minds.clear();
+    this.reloads++;
     this.loading = 0;
+    this.voyage = null;
+    this.closing = null;
   }
 
   wish(w: Wish): void {
@@ -103,7 +121,10 @@ export class Sailor {
 
   private loop(): void {
     if (this.dead) return;
-    if (this.sea.now >= this.frozen) this.frame();
+    if (this.sea.now >= this.frozen) {
+      this.frame();
+      for (const run of this.held.splice(0)) run();
+    }
     const wobble = (this.sea.random() - 0.5) * (this.habit.jitter ?? 3);
     this.sea.at(this.sea.now + 1000 / 60 + wobble, () => this.loop());
   }
@@ -127,16 +148,25 @@ export class Sailor {
     }
     if (b && !this.endings.some((e) => e.bout === b.plan.id)) this.play(b);
     room.tick();
+    if (!this.voyage?.revised(this.clock())) return;
+    this.voyage = null;
+    this.closing = null;
+    if (this.endings.at(-1)?.bout === b!.plan.id) this.endings.pop();
+    this.returns++;
   }
 
   private look(b: Bout): void {
-    if (this.voyage?.plan.id !== b.plan.id) this.voyage = new Voyage(this.room, b.plan, (slot) => this.read(this.voyage!.world, slot));
+    if (this.voyage?.plan.id !== b.plan.id) {
+      this.voyage = new Voyage(this.room, b.plan, (slot) => this.read(this.voyage!.world, slot));
+      this.closing = null;
+    }
     const { voyage } = this;
     voyage.step(voyage.due(this.clock(), 1000 / 60).steps, () => {
       const w = voyage.world;
       this.seen.push({ frame: w.frame, events: w.events, gauge: [...w.gauge], over: w.over, fighters: w.fighters.map((f) => ({ slot: f.slot, x: f.x, y: f.y, z: f.z, v: Math.hypot(f.vx, f.vy, f.vz), st: f.st, deaths: f.deaths })) });
     });
-    if (w150(voyage)) this.endings.push({ ...b.verdict(), frames: b.timeline.end!.frame });
+    if (voyage.over) this.closing ??= { ...b.verdict(), frames: b.timeline.end!.frame };
+    if (w150(voyage)) this.endings.push(this.closing!);
   }
 
   private play(b: Bout): void {

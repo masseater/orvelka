@@ -8,7 +8,7 @@ export interface Storm {
   sea: Sea;
 }
 
-export function storm(seed: number, watch?: (s: Storm) => void): Storm {
+export function storm(seed: number, long = false, watch?: (s: Storm) => void): Storm {
   const dice = new Sea(seed * 7919, { delay: 0, sway: 0, loss: 0, twice: 0 });
   const roll = (n: number): number => Math.floor(dice.random() * n);
   const span = (a: number, b: number): number => a + dice.random() * (b - a);
@@ -16,7 +16,7 @@ export function storm(seed: number, watch?: (s: Storm) => void): Storm {
   const sea = new Sea(seed, weather());
   const n = 2 + roll(3);
   const ids = ["a", "b", "c", "d", "e"].slice(0, n + (roll(4) ? 0 : 1));
-  const crew = ids.map((id, i) => new Sailor(sea, id, { opens: i === 0, skew: span(-20000, 20000), drift: 1 + span(-8e-5, 8e-5), delay: 1 + roll(4), jitter: span(1, 12), load: span(100, 1500), ready: false }));
+  const crew = ids.map((id, i) => new Sailor(sea, id, { opens: i === 0, skew: span(-20000, 20000), drift: 1 + span(-8e-5, 8e-5), delay: 1 + roll(4), jitter: span(1, 12), load: span(100, 1500), ready: false, sight: long }));
   const s: Storm = { fault: null, log: [], crew, sea };
   const note = (text: string): void => {
     s.log.push(`${Math.round(sea.now)} ${text}`);
@@ -43,8 +43,8 @@ export function storm(seed: number, watch?: (s: Storm) => void): Storm {
   for (let k = 1 + roll(6), at = span(9000, 16000); k > 0; k--, at += span(500, 9000)) {
     const x = crew[roll(crew.length)]!;
     const y = crew.filter((c) => c !== x)[roll(crew.length - 1)]!;
-    const last = span(200, 7000);
-    const kind = roll(8);
+    const kind = roll(long ? 12 : 8);
+    const last = kind < 8 ? span(200, 7000) : span(11000, 70000);
     calm = Math.max(calm, at + last + 1500);
     sea.at(at, () => {
       if (dead.has(x) || x.frozen > sea.now) return;
@@ -81,27 +81,37 @@ export function storm(seed: number, watch?: (s: Storm) => void): Storm {
       } else if (kind === 7) {
         note(`${x.id} と ${y.id}、ほかの2つに ${Math.round(last)}ms 分かれる`);
         for (const a of [x, y]) for (const b of crew) if (b !== x && b !== y) sea.cut(a.id, b.id, sea.now + last);
+      } else if (kind > 7 && keeper(x)) {
+        note(`${x.id} の回線が ${Math.round(last)}ms 落ちる`);
+        const all = (run: (id: string) => void) => (): void => {
+          for (const c of crew) if (c !== x && !dead.has(c) && !dead.has(x)) run(c.id);
+        };
+        sea.isolate(x.id, sea.now + last);
+        sea.at(sea.now + 10000, all((id) => sea.sever(id, x.id)));
+        sea.at(sea.now + last, all((id) => sea.connect(id, x.id)));
       }
     });
   }
   const started = sea.sail(60000, () => crew.some((c) => c.bouts.length));
   if (!started) return { ...s, fault: "試合が始まらない" };
   const living = (): Sailor[] => crew.filter((c) => !dead.has(c));
-  const settled = (): boolean => sea.now > calm + 9000 && living().every((c) => c.endings.length && c.room.table && !c.room.table.bout);
+  const idle = (c: Sailor): boolean => c.reloads > 0 && !!c.room.me && !c.room.bout;
+  const settled = (): boolean => sea.now > calm + 9000 && living().every((c) => (c.endings.length || idle(c)) && c.room.table && !c.room.table.bout);
   for (let t = sea.now; !settled(); t += 1000) {
     if (t > 420000) break;
     sea.sail(t);
     watch?.(s);
   }
   sea.sail(sea.now + 9000);
-  const rest = living();
+  const crowd = living();
+  const rest = crowd.filter((c) => c.endings.length || !idle(c));
   const ends = rest.map((c) => c.endings.at(-1));
   const faults: string[] = [];
   if (ends.some((e) => !e)) faults.push(`決着していない: ${rest.filter((c) => !c.endings.length).map((c) => c.id)}`);
   else if (new Set(ends.map((e) => `${e!.bout} ${e!.hash} ${e!.winner}`)).size > 1) faults.push(`結果が食い違う: ${ends.map((e) => `${e!.hash}/${e!.winner}`)}`);
   else if (rest.some((c) => plain(c.bouts.at(-1)!) !== ends[0]!.hash)) faults.push("記録を計算し直すと違う結果になる");
   if (rest.some((c) => c.bouts.some((b) => b.mended))) faults.push("途中の計算が食い違う");
-  const view = rest.map((c) => JSON.stringify([c.room.host, c.room.reigns, { ...c.room.table, start: 0 }]));
+  const view = crowd.map((c) => JSON.stringify([c.room.host, c.room.reigns, { ...c.room.table, start: 0 }]));
   if (new Set(view).size > 1) faults.push(`部屋の状態が食い違う: ${view.join("\n")}`);
   if (rest.some((c) => c.room.table?.last?.split)) faults.push("結果の申告が食い違った");
   s.fault = faults.length ? faults.join(" / ") : null;

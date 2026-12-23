@@ -35,17 +35,23 @@ export function extend(l: Line, r: Omit<Reign, "seal">): Line {
   return { ...l, at: l.at + drop, reigns: reigns.slice(drop) };
 }
 
-function fork(a: Line, b: Line): [Reign | undefined, Reign | undefined] {
+function apart(a: Line, b: Line): [Reign[], Reign[]] {
   const least = Math.max(a.at, b.at);
   let i = Math.max(least, Math.min(a.at + a.reigns.length, b.at + b.reigns.length));
   while (i > least && a.reigns[i - 1 - a.at]!.seal !== b.reigns[i - 1 - b.at]!.seal) i--;
-  return [a.reigns[i - a.at], b.reigns[i - b.at]];
+  return [a.reigns.slice(i - a.at), b.reigns.slice(i - b.at)];
+}
+
+export function heir(a: Line, b: Line): Reign | null {
+  if (a.opened !== b.opened || a.root !== b.root) return null;
+  const [[x], [y]] = apart(a, b);
+  return x && !y ? x : null;
 }
 
 export function outranks(a: Line, b: Line): boolean {
   if (a.opened !== b.opened) return a.opened < b.opened;
   if (a.root !== b.root) return a.root < b.root;
-  const [x, y] = fork(a, b);
+  const [[x], [y]] = apart(a, b);
   if (!x || !y) return !!x;
   if (x.weight !== y.weight) return x.weight > y.weight;
   if (x.host !== y.host) return x.host < y.host;
@@ -54,9 +60,8 @@ export function outranks(a: Line, b: Line): boolean {
 
 export function parting(a: Line, b: Line, serial: number): number {
   if (a.opened !== b.opened || a.root !== b.root) return 0;
-  const start = (r: Reign | undefined): number => (!r || r.serial > serial ? Number.POSITIVE_INFINITY : r.serial < serial ? 0 : r.from);
-  const [x, y] = fork(a, b);
-  return Math.min(start(x), start(y));
+  const start = (r: Reign): number => (r.serial > serial ? Number.POSITIVE_INFINITY : r.serial < serial ? 0 : r.from);
+  return Math.min(...apart(a, b).flat().map(start), Number.POSITIVE_INFINITY);
 }
 
 export function writeLine(w: Writer, l: Line): void {

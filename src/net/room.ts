@@ -1,7 +1,7 @@
 import { Bout, type BoutPlan, type Court } from "./bout.ts";
 import { Reader, Writer } from "./bytes.ts";
 import { Link } from "./link.ts";
-import { type Line, extend, found, latest, outranks, parting, readLine, soundLine, writeLine } from "./reign.ts";
+import { type Line, extend, found, heir, latest, outranks, parting, readLine, soundLine, writeLine } from "./reign.ts";
 import type { Slot } from "../sim/state.ts";
 import { CREW, type Member, type Table, type Wish, admit, closeBout, dismiss, grant, hurry, openTable, sound, tardy, whole } from "./table.ts";
 import type { Pass } from "./timeline.ts";
@@ -29,7 +29,8 @@ interface Asked {
 
 type Hello = { k: "hello"; id: string; hops: number; rev: number; name: string; hands: readonly Slot[] };
 type Ask = { k: "wish"; id: string; hops: number; asked: Asked[] };
-type Note = Hello | Ask | { k: "no"; id: string; hops: number; why: Refusal } | { k: "table"; line: Line; at: number; table: Table } | { k: "bye" };
+type Claim = { k: "claim"; id: string; hops: number; line: Line };
+type Note = Hello | Ask | Claim | { k: "no"; id: string; hops: number; why: Refusal } | { k: "table"; line: Line; at: number; table: Table } | { k: "bye" };
 
 interface Mate {
   id: string;
@@ -69,6 +70,8 @@ export class Room {
   private stale = false;
   private beat = 0;
   private beatAt: number;
+  private wokenAt: number;
+  private toldAt = Number.NEGATIVE_INFINITY;
   private flock: ReadonlySet<number> = new Set();
   private readonly signs = new Map<number, Sign>();
   private readonly mates = new Map<string, Mate>();
@@ -86,8 +89,7 @@ export class Room {
   constructor(wire: Wire, options: RoomOptions) {
     this.wire = wire;
     this.options = options;
-    this.beatAt = options.now();
-    this.bornAt = options.now();
+    this.beatAt = this.wokenAt = this.bornAt = options.now();
     if (!options.opens) this.open();
     wire.listen({
       join: (id) => this.join(id),
@@ -181,7 +183,7 @@ export class Room {
     this.wire.sure(to, JSON.stringify(note));
   }
 
-  private toHost(note: Hello | Ask, from = ""): void {
+  private toHost(note: Hello | Ask | Claim, from = ""): void {
     const host = this.member(this.host);
     const direct = host && this.mates.get(host.id);
     if (direct && this.options.now() - direct.link.heard < LOST[this.pace]) return this.send(host.id, note);
@@ -218,6 +220,7 @@ export class Room {
       if (this.me) this.toHost(note, id);
     } else if (note.k === "hello") this.greet(note);
     else if (note.k === "wish") this.obey(note);
+    else if (note.k === "claim" && soundLine(note.line)) this.weigh(note.line);
   }
 
   private farewell(id: string): void {
@@ -273,8 +276,7 @@ export class Room {
   private adopt(mate: Mate, note: Note & { k: "table" }): void {
     const { line, table, at } = note;
     if (!sound(table) || !soundLine(line) || !Number.isFinite(at)) return;
-    if (!this.line || outranks(line, this.line)) this.heed(line);
-    else if (this.reigning || latest(line).seal !== latest(this.line).seal) return;
+    if (!this.weigh(line) && (this.reigning || latest(line).seal !== latest(this.line!).seal)) return;
     if (!this.stale && this.table && table.turn <= this.table.turn) return;
     if (table.start !== null) table.start -= Number.isNaN(mate.link.skew) ? at - this.options.now() : mate.link.skew;
     this.table = table;
@@ -283,6 +285,22 @@ export class Room {
     this.asks = Math.max(this.asks, heard);
     this.asked = this.asked.filter((a) => a.n > heard);
     this.settle();
+  }
+
+  private weigh(line: Line): boolean {
+    const now = this.options.now();
+    const claim = this.line && heir(line, this.line);
+    if (claim && this.reigning && now - this.beatAt < FAINT.bout) this.reign(1 + this.flock.size);
+    else if (claim && !this.reigning && claim.host !== this.host && now - this.beatAt < HEARS[this.pace]) {
+      if (now - this.toldAt > RELAY) {
+        this.toldAt = now;
+        this.toHost({ k: "claim", id: this.wire.me, hops: 0, line });
+      }
+      return false;
+    }
+    if (this.line && !outranks(line, this.line)) return false;
+    this.heed(line);
+    return true;
   }
 
   private heed(line: Line): void {
@@ -386,6 +404,8 @@ export class Room {
 
   tick(): void {
     const now = this.options.now();
+    const slept = now - this.wokenAt > LOST[this.pace];
+    this.wokenAt = now;
     if (!this.table && now - this.bornAt > this.options.opens) this.open();
     if (!this.me) {
       if (now - this.askedAt > AGAIN * 2) {
@@ -394,6 +414,8 @@ export class Room {
       }
     } else {
       if (this.bout) this.bout.gone = new Set(this.bout.plan.seats.filter((n) => n !== null && n !== this.no && this.gone(n)) as number[]);
+      if (slept && this.reigning) this.reign(0);
+      else if (slept) this.beatAt = now;
       if (this.reigning) this.keep(now);
       else this.succeed(now);
       this.report();
@@ -525,7 +547,7 @@ export class Room {
     const line = kind === 2 ? readLine(r) : null;
     m.turn = kind ? r.count() : 0;
     if (!kind || !this.me) return;
-    if (line && outranks(line, this.line!)) this.heed(line);
+    if (line) this.weigh(line);
     const agreed = m.seal === latest(this.line!).seal;
     const beat = r.count();
     if (agreed && !this.reigning && beat > this.beat) {

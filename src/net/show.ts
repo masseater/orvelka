@@ -11,8 +11,12 @@ const FAR = 30;
 const EASE = 0.18;
 const MOST = 2;
 const PATIENT = 12;
-const SURE: ReadonlySet<SimEvent["t"]> = new Set(["kill", "over"]);
-const OWN: ReadonlySet<SimEvent["t"]> = new Set(["jump", "land", "charge", "mode", "swing", "cancel", "wake", "empty", "call"]);
+const WAITS: Record<SimEvent["t"], "settled" | "input" | null> = {
+  kill: "settled", over: "settled",
+  jump: "input", land: "input", charge: "input", mode: "input", swing: "input", cancel: "input", wake: "input", empty: "input", call: "input", morph: "input", skip: "input", shell: "input",
+  shoot: null, hit: null, guard: null, deflect: null, blast: null, wall: null, step: null, dash: null, clash: null, down: null, forced: null, burst: null, burstEnd: null, search: null,
+  counter: null, tow: null, spawn: null, order: null, cut: null, super: null, fizzle: null, leave: null,
+};
 
 interface Drift {
   x: number;
@@ -41,7 +45,7 @@ export class Show {
 
   turn(line: Timeline, to: number, known: (slot: number) => number): void {
     const at = this.world.frame;
-    const leapt = to - at > LEAP;
+    const leapt = to - at > LEAP || to < at;
     const next = cloneWorld(line.worldAt(to) ?? line.settled);
     const before = leapt ? undefined : line.worldAt(at);
     const { settled } = line;
@@ -112,7 +116,7 @@ export class Show {
     }
     for (const t of free) t.undone = true;
     const out: SimEvent[] = [];
-    const early = (e: SimEvent, frame: number): boolean => (SURE.has(e.t) ? frame >= line.base : OWN.has(e.t) && to - frame < PATIENT && known(e.a) <= frame);
+    const early = (e: SimEvent, frame: number): boolean => (WAITS[e.t] === "settled" ? frame >= line.base : WAITS[e.t] === "input" && to - frame < PATIENT && known(e.a) <= frame);
     for (const { e, key, frame } of fresh) {
       const t = same(key, (x) => Math.abs(x.frame - frame) <= NEAR);
       if (t) {
@@ -121,7 +125,7 @@ export class Show {
       } else if (early(e, frame)) this.owed = Math.min(this.owed, frame);
       else {
         this.told.push({ key, frame, undone: false });
-        if (SURE.has(e.t) || to - frame <= STALE) out.push(e);
+        if (WAITS[e.t] === "settled" || to - frame <= STALE) out.push(e);
       }
     }
     this.told = this.told.filter((t) => t.frame > to - 120);

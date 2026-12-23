@@ -341,7 +341,12 @@ export class Shell implements App {
   private crew(p: Party, now: number): void {
     for (const n of p.tick()) this.hail(p, n, now);
     if (this.loading) return;
-    if (p.call) return this.board(p, p.call);
+    if (p.call) {
+      const { strayed } = p;
+      this.board(p, p.call);
+      if (strayed) this.signals.tell("つながり直した。ほかの人の画面で進んだ試合に合わせる", now);
+      return;
+    }
     matchHands(this);
     const hasty = !p.ready && p.grace <= HASTE && p.hands.some((_, hand) => p.seat(hand) >= 0);
     if (hasty && !this.hasty) {
@@ -351,9 +356,10 @@ export class Shell implements App {
     this.hasty = hasty;
     const m = this.match;
     const live = m?.cfg.live && !m.ended ? m : null;
-    if (live && p.calledOff) {
+    const { calledOff } = p;
+    if (live && calledOff) {
       this.leave("room");
-      return this.menu.say("全員が選んだので、試合を切り上げた");
+      return this.menu.say(calledOff === "missed" ? "回線が切れているあいだに、試合は終わっていた" : "全員が選んだので、試合を切り上げた");
     }
     const late = live?.cfg.live!.voyage.bout ? [] : p.late;
     if (live && !this.menu.spec) this.signals.render(live.view.staging.hud ? p.lamps() : [], now, late.length ? `${late.join("、")} の用意を待っている` : p.adrift ? "自分の回線が切れている。つながると、ほかの人が続けている試合へ戻る" : "");

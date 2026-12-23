@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { Sailor } from "./sailor.ts";
-import { alike, autos, dropped, fibre, finish, seatOf, voyage, wifi } from "./voyage.ts";
+import { type Voyage, alike, autos, dropped, fibre, finish, seatOf, voyage, wifi } from "./voyage.ts";
 
 const sides = [["参加した側", 1], ["部屋を作った側", 0]] as const;
 
@@ -58,6 +58,25 @@ test.each(sides)("%s がページを読み直しても、同じ席に戻って�
   expect(n).toBeLessThan(600);
 });
 
+test("長く切れていた1人が戻っても、続けて遊んでいた3人の入力は残る", () => {
+  const v = voyage(141, wifi, 4);
+  const [a, b, c, d] = v.crew;
+  v.underway(8000, () => [a!, b!, c!].forEach((o) => v.sea.block(d!.id, o.id, v.sea.now + 60000)));
+  v.underway(9500, () => v.sea.isolate(d!.id, v.sea.now + 20000));
+  finish(v);
+  alike(v.crew);
+  for (const o of [a!, b!, c!]) expect(dropped(o, seatOf(o))).toBe(0);
+});
+
+test.each(sides)("1対1で%s の画面が6秒固まっても、相手の入力は残る", (_, i) => {
+  const v = voyage(151 + i, wifi, 2);
+  const [still, awake] = [v.crew[i]!, v.crew[1 - i]!];
+  v.underway(9000, () => (still.frozen = v.sea.now + 6000));
+  finish(v);
+  alike(v.crew);
+  expect(dropped(awake, seatOf(awake))).toBeLessThan(10);
+});
+
 test("2人と2人に分かれた回線がつながり直すと、1つの試合に戻る", () => {
   const v = voyage(51, wifi, 4);
   v.underway(15000, () => {
@@ -95,6 +114,37 @@ test.each(sides)("1対1で%s が消えても、CPU を相手に決着まで続�
   finish(v, [rest]);
   alike([rest]);
   expect(dropped(rest, seatOf(rest))).toBe(0);
+});
+
+const settled = (c: Sailor): boolean => c.endings.length > 0;
+
+function reunion(wait: number, ready: (a: Sailor, b: Sailor) => boolean): Voyage {
+  for (let seed = 161; seed < 191; seed++) {
+    const v = voyage(seed, wifi, 2, { sight: true });
+    const [a, b] = [v.crew[0]!, v.crew[1]!];
+    v.underway(3000, () => v.sea.isolate("b", 1e9));
+    v.underway(13000, () => v.sea.sever("a", "b"));
+    v.sea.sail(200000, () => settled(a) || settled(b));
+    v.sea.sail(v.sea.now + wait);
+    if (!ready(a, b)) continue;
+    v.sea.isolate("b", 0);
+    v.sea.connect("a", "b");
+    return v;
+  }
+  throw new Error("条件に合う試合が無い");
+}
+
+test.each([
+  ["相手の側だけ、10秒以上前に決着していた", 11000, (a: Sailor, b: Sailor) => settled(a) && !settled(b), 0],
+  ["自分の側だけ決着していた", 500, (a: Sailor, b: Sailor) => !settled(a) && settled(b), 1],
+  ["両方で別々に決着していた", 40000, (a: Sailor, b: Sailor) => settled(a) && settled(b) && a.endings[0]!.hash !== b.endings[0]!.hash, 1],
+] as const)("回線が長く落ちているあいだに%sときも、つながり直すと2人とも同じ結果を見る", (_, wait, ready, returns) => {
+  const v = reunion(wait, ready);
+  v.sea.sail(200000, () => v.crew.every(settled) && v.crew[0]!.endings[0]!.hash === v.crew[1]!.endings[0]!.hash);
+  v.sea.sail(v.sea.now + 9000);
+  alike(v.crew);
+  expect(v.crew[0]!.returns).toBe(0);
+  expect(v.crew[1]!.returns).toBeGreaterThanOrEqual(returns);
 });
 
 test("画面を裏へ回した人の機体は CPU が動かし、戻ると操作が返る", () => {

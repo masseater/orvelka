@@ -52,6 +52,13 @@ describe("判定役の系譜", () => {
     expect(parting(old, many, 0)).toBe(Number.POSITIVE_INFINITY);
   });
 
+  test("続けて代わった判定役が、前の判定役より早いコマから決め直していたら、そこまで戻る", () => {
+    const old = found(1, 5, 5);
+    const first = extend(old, { host: 1, weight: 1, serial: 1, from: 909 });
+    const second = extend(first, { host: 3, weight: 1, serial: 1, from: 392 });
+    expect([parting(old, second, 1), parting(first, second, 1), parting(second, first, 1)]).toEqual([392, 392, 392]);
+  });
+
   test("古い分を落としても、同じ系譜として続く", () => {
     let l = found(1, 5, 5);
     const early = l;
