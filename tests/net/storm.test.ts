@@ -1,0 +1,7 @@
+import { expect, test } from "vitest";
+import { storm } from "./storm.ts";
+
+test.each([2, 5, 13, 16, 30, 45, 1007, 1021, 2016, 2034, 3003, 3008])("回線の切断、読み直し、固まりを乱数で重ねても、残った全員の結果と部屋がそろう（%i）", (seed) => {
+  const s = storm(seed);
+  expect(s.fault, s.log.join(" / ")).toBeNull();
+});

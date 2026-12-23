@@ -1,0 +1,264 @@
+import { NEUTRAL } from "../sim/input.ts";
+import type { MatchSetup } from "../sim/state.ts";
+import type { Reader, Writer } from "./bytes.ts";
+import type { Verdict } from "./table.ts";
+import { AUTO, type Pass, SEATS, Timeline } from "./timeline.ts";
+import { Track } from "./track.ts";
+
+export const STEP = 1000 / 60;
+export const GRACE = 15;
+export const HOLD = 10;
+export const SILENT = 90;
+const BULK = 240;
+const SPOKEN = 120;
+const FARTHEST = 600;
+
+export interface BoutPlan {
+  id: number;
+  serial: number;
+  setup: MatchSetup;
+  seats: (number | null)[];
+  levels: number[];
+}
+
+export interface Court {
+  witnesses: ReadonlySet<number>;
+  alone: boolean;
+}
+
+interface Progress {
+  final: number;
+  have: number[];
+  cursor: number;
+}
+
+export class Bout {
+  readonly plan: BoutPlan;
+  readonly me: number;
+  readonly mine: number[];
+  readonly timeline: Timeline;
+  readonly tape = SEATS.map(() => new Track());
+  readonly said = SEATS.map(() => new Track());
+  readonly late = [0, 0, 0, 0];
+  gone: ReadonlySet<number> = new Set();
+  final = 0;
+  zero: number;
+  delay: number;
+  torn = -1;
+  private hops: number;
+  private source = -1;
+  private sourceAt = Number.NEGATIVE_INFINITY;
+  private readonly timely = SEATS.map(() => new Track());
+  private readonly ruled = new Map<number, number[]>();
+  private readonly progress = new Map<number, Progress>();
+
+  constructor(plan: BoutPlan, me: number, judging: boolean, zero: number, delay: number) {
+    this.plan = plan;
+    this.me = me;
+    this.zero = zero;
+    this.delay = delay;
+    this.mine = SEATS.filter((s) => plan.setup.slots[s] && plan.seats[s] === me);
+    this.hops = judging ? 0 : 99;
+    this.timeline = new Timeline(plan.setup, (f, s) => this.key(f, s));
+    for (const s of this.mine) for (let f = 0; f < delay; f++) this.said[s]!.put(f, NEUTRAL);
+  }
+
+  get over(): boolean {
+    return this.timeline.end !== null;
+  }
+
+  verdict(): Verdict {
+    const { winner, hash } = this.timeline.end!;
+    return { bout: this.plan.id, winner, hash };
+  }
+
+  phase(now: number): number {
+    return (now - this.zero) / STEP;
+  }
+
+  finalOf(no: number): number {
+    return this.progress.get(no)?.final ?? 0;
+  }
+
+  private level(slot: number): number {
+    return AUTO + this.plan.levels[slot]!;
+  }
+
+  private counts(frame: number, slot: number): boolean {
+    return this.plan.seats[slot] === this.me || this.timely[slot]!.at(frame) === 1;
+  }
+
+  key(frame: number, slot: number): number {
+    if (!this.plan.setup.slots[slot]) return NEUTRAL;
+    if (this.plan.seats[slot] === null) return this.level(slot);
+    if (frame < this.final) return this.tape[slot]!.at(frame);
+    const w = this.said[slot]!.at(frame);
+    return w >= 0 && this.counts(frame, slot) ? w : this.guess(frame, slot);
+  }
+
+  private guess(frame: number, slot: number): number {
+    const said = this.said[slot]!;
+    const tape = this.tape[slot]!;
+    let k = frame - 1;
+    const least = Math.max(0, frame - SILENT);
+    while (k >= least && !(said.at(k) >= 0 && (k < this.final ? tape.at(k) === said.at(k) : this.counts(k, slot)))) k--;
+    const known = k >= least;
+    const word = known ? said.at(k) : NEUTRAL;
+    if (word >= AUTO) return word;
+    const quiet = known ? frame - k : frame + 1;
+    if (quiet > SILENT || (quiet > HOLD && this.gone.has(this.plan.seats[slot]!))) return this.level(slot);
+    return quiet <= HOLD ? word : NEUTRAL;
+  }
+
+  tick(now: number, to: number, read: (slot: number) => number, court: Court | null): Pass {
+    if (to > this.timeline.head) for (const s of this.mine) this.say(s, to, read(s));
+    this.testify(now);
+    if (court && !this.over) this.judge(this.phase(now), court);
+    return this.timeline.advance(Math.min(to, this.final + (this.mine.length ? FARTHEST : 0)), this.final);
+  }
+
+  private say(slot: number, to: number, word: number): void {
+    const said = this.said[slot]!;
+    const from = Math.max(said.end, this.final);
+    const last = Math.max(said.at(from - 1), NEUTRAL);
+    for (let f = from; f < to - 1; f++) said.put(f, f - from < HOLD ? last : NEUTRAL);
+    for (let f = Math.max(from, to - 1); f < to + this.delay; f++) said.put(f, word);
+  }
+
+  private testify(now: number): void {
+    const due = Math.max(0, Math.floor(this.phase(now) - GRACE) + 1);
+    const seen = this.ruled.get(this.me) ?? [0, 0, 0, 0];
+    for (const s of SEATS) {
+      if (this.plan.seats[s] === this.me) continue;
+      const have = this.said[s]!.gap(this.final);
+      for (let f = Math.max(seen[s]!, due); f < have; f++) this.timely[s]!.put(f, 1);
+      seen[s] = Math.max(seen[s]!, have, due);
+    }
+    this.ruled.set(this.me, seen);
+  }
+
+  private judge(present: number, court: Court): void {
+    const ahead = this.timeline.head + 30;
+    while (this.final < ahead) {
+      const words: number[] = [];
+      for (const s of SEATS) {
+        const w = this.rule(this.final, s, present, court);
+        if (w < 0) return;
+        words.push(w);
+      }
+      words.forEach((w, s) => this.tape[s]!.put(this.final, w));
+      this.final++;
+    }
+  }
+
+  private rule(frame: number, slot: number, present: number, court: Court): number {
+    const owner = this.plan.seats[slot]!;
+    if (owner === null || !this.plan.setup.slots[slot]) return this.key(frame, slot);
+    const w = this.said[slot]!.at(frame);
+    const proven = this.timely[slot]!.at(frame) === 1;
+    if (w >= 0 && (proven || court.alone)) return w;
+    if (frame >= present) return -1;
+    if (this.gone.has(owner)) return this.guess(frame, slot);
+    if (court.alone && present - frame <= GRACE) return -1;
+    if (proven && present - frame < SILENT) return -1;
+    for (const n of court.witnesses) if (n !== owner && (this.ruled.get(n)?.[slot] ?? 0) <= frame) return -1;
+    return this.guess(frame, slot);
+  }
+
+  part(frame: number, judging: boolean): void {
+    this.hops = judging ? 0 : 99;
+    this.source = -1;
+    this.torn = -1;
+    this.progress.clear();
+    if (frame >= this.final) return;
+    for (const t of this.tape) t.cut(frame);
+    this.final = frame;
+    this.timeline.cut(frame);
+  }
+
+  write(w: Writer, to: number): void {
+    const p = this.progress.get(to) ?? { final: 0, have: [0, 0, 0, 0], cursor: 0 };
+    w.hash(this.plan.id);
+    w.time(this.zero);
+    w.byte(this.hops);
+    w.count(this.final);
+    for (const s of SEATS) w.count(this.said[s]!.gap(this.final));
+    const since = Math.max(p.final, this.final);
+    const seen = this.ruled.get(this.me) ?? [0, 0, 0, 0];
+    w.count(since);
+    for (const s of SEATS) {
+      const until = Math.max(since, Math.min(seen[s]!, since + BULK));
+      w.count(until);
+      w.runs(since, until, (f) => Math.max(0, this.timely[s]!.at(f)));
+    }
+    const [check, hash] = this.timeline.lastHash;
+    w.count(check);
+    w.hash(hash);
+    const behind = this.final - p.final;
+    const from = behind > BULK ? Math.max(p.final, p.cursor >= this.final ? 0 : p.cursor) : Math.min(p.final, this.final);
+    const until = Math.min(this.final, from + BULK);
+    p.cursor = until;
+    this.progress.set(to, p);
+    w.count(from);
+    w.count(until);
+    for (const s of SEATS) w.runs(from, until, (f) => this.tape[s]!.at(f));
+    for (const s of SEATS) {
+      const said = this.said[s]!;
+      const start = this.plan.seats[s] === to ? said.end : said.next(Math.max(p.have[s]!, this.final - GRACE * 2));
+      const end = Math.min(said.gap(start), start + SPOKEN);
+      w.count(start);
+      w.count(end);
+      w.runs(start, end, (f) => said.at(f));
+    }
+  }
+
+  read(r: Reader, from: number, agreed: boolean, skew: number, now: number): void {
+    const zero = r.time();
+    const hops = r.byte();
+    const final = r.count();
+    const have = SEATS.map(() => r.count());
+    const since = r.count();
+    const ruled = this.ruled.get(from) ?? [0, 0, 0, 0];
+    for (const s of SEATS) {
+      const until = r.count();
+      r.runs(since, until, (f, w) => w && this.timely[s]!.put(f, 1));
+      ruled[s] = Math.max(ruled[s]!, until);
+    }
+    this.ruled.set(from, ruled);
+    const checkAt = r.count();
+    const check = r.hash();
+    const start = r.count();
+    const until = r.count();
+    this.progress.set(from, { final: agreed ? final : 0, have, cursor: this.progress.get(from)?.cursor ?? 0 });
+    for (const s of SEATS) r.runs(start, until, (f, w) => agreed && f >= this.final && this.tape[s]!.put(f, w));
+    if (agreed) {
+      this.final = Math.min(...this.tape.map((t) => t.gap(this.final)));
+      if (this.hops) this.followClock(zero - skew, hops, from, now);
+      const mine = this.timeline.hashes.get(checkAt);
+      if (mine !== undefined && mine !== check) this.torn = checkAt;
+    }
+    for (const s of SEATS) {
+      const a = r.count();
+      const b = r.count();
+      let fresh = false;
+      r.runs(a, b, (f, w) => {
+        if (this.said[s]!.at(f) >= 0) return;
+        this.said[s]!.put(f, w);
+        fresh = true;
+      });
+      if (fresh) this.late[s]! += (this.phase(now) - (b - 1) - this.late[s]!) * 0.05;
+    }
+    this.testify(now);
+  }
+
+  private followClock(target: number, hops: number, from: number, now: number): void {
+    if (Number.isNaN(target)) return;
+    const better = hops + 1 < this.hops || now - this.sourceAt > 1000;
+    if (from !== this.source && !better) return;
+    this.source = from;
+    this.sourceAt = now;
+    this.hops = hops + 1;
+    const off = target - this.zero;
+    this.zero += Math.abs(off) > 60 ? off : Math.max(-0.2, Math.min(0.2, off * 0.1));
+  }
+}

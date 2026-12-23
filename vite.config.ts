@@ -12,5 +12,5 @@ export default defineConfig({
   base: "./",
   build: { target: "esnext", chunkSizeWarningLimit: 3000 },
   define: { __REV__: rules.digest().readUInt32BE() },
-  test: { include: ["tests/**/*.test.ts"] },
+  test: { include: ["tests/**/*.test.ts"], testTimeout: 60000 },
 });
