@@ -2,7 +2,7 @@ import { BURSTS, CARDS, CMD, SYSTEM, formAfter, isMelee, type ActionDef, type Bu
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
-import { beat, cutOpen, firesAt, forkFor, forkLive, forkOpen, leanOf, routeOpen } from "./cancel.ts";
+import { beat, burstOpen, cutOpen, forkFor, forkLive, forkOpen, leanOf, routeOpen } from "./cancel.ts";
 import { BTN, gripped } from "./input.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { bearing, fire, goalOf, lockOn, relay } from "./shots.ts";
@@ -26,6 +26,7 @@ function drag(f: Fighter, keep: number): void {
 }
 
 export const speedRate = (f: Fighter): number => (burstOf(f)?.speed ?? 1) * spec(f).modes[f.mode]!.speed * (f.slow > 0 ? R.slow : 1);
+export const rushRate = (f: Fighter): number => speedRate(f) * (1 + ((burstOf(f)?.chase ?? 1) - 1) * RUSH.burst);
 export const dashCost = (f: Fighter): number => Math.round((SYSTEM.boostMax / spec(f).modes[f.mode]!.dashes) * (burstOf(f)?.boostCost ?? 1));
 
 function spend(f: Fighter, amount: number): void {
@@ -128,13 +129,7 @@ function actionFor(f: Fighter, cmd: Cmd): ActionDef | undefined {
 const isMeleeAct = (f: Fighter): boolean => f.mk !== "" || f.act?.weapon === "melee";
 
 function canCancel(f: Fighter, cmd: Cmd, to: MoveKey): boolean {
-  if (fixed(f)) return false;
-  const b = burstOf(f);
-  if (b && f.act?.weapon === "shot" && f.af >= firesAt(f.act)) {
-    if (b.shotToMelee && cmd === CMD.melee) return true;
-    if (b.shotChain && (cmd === CMD.main || cmd === CMD.sub || cmd === CMD.spShot)) return true;
-  }
-  return routeOpen(f, to);
+  return !fixed(f) && (burstOpen(f, PRESS[cmd] ?? "") || routeOpen(f, to));
 }
 
 function startDash(w: World, f: Fighter): void {
@@ -543,15 +538,13 @@ function sweep(f: Fighter, speed: number): void {
 
 function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   const d = meleeOf(f)!;
-  const b = burstOf(f);
-  const rate = b ? b.chase : 1;
   const scale = spec(f).modes[f.mode]!.reach ?? 1;
   f.af++;
   if (f.mPhase === 0) {
     if (f.af === 1) emit(w, "charge", f, 1, d.id);
-    const limit = f.actTrack ? Math.round(d.rush * rate) : RUSH.lost;
+    const limit = f.actTrack ? Math.round(d.rush * (burstOf(f)?.chase ?? 1)) : RUSH.lost;
     if (f.boost > 0) spend(f, B.meleeRushDrain);
-    const dist = chase(w, f, d.speed * speedRate(f) * (b ? 1 + (rate - 1) * RUSH.burst : 1), d.bend);
+    const dist = chase(w, f, d.speed * rushRate(f), d.bend);
     if (f.af >= 2 && (dist <= d.approach * scale || f.af >= limit)) {
       f.mPhase = 1;
       f.af = 0;

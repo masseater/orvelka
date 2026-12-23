@@ -1,12 +1,12 @@
 import { type ActionDef, BURSTS, CPU, MACHINES, SYSTEM, type Wits, actionsOf, formAfter, isMelee, type Fork, type Lever } from "../tuning.ts";
-import { beat, cutOpen, forksNow, routeOpen } from "../sim/cancel.ts";
-import { basis, dashCost, speedRate } from "../sim/fighter.ts";
+import { beat, burstOpen, cutOpen, forksNow, routeOpen } from "../sim/cancel.ts";
+import { basis, dashCost, rushRate } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
 import { braced, facingError } from "../sim/hit.ts";
 import { atan2, len2, len3, wrap } from "../sim/math.ts";
 import { lockState } from "../sim/shots.ts";
 import { segmentHit } from "../sim/stage.ts";
-import { ST, type Fighter, type World, aimedAt, alive, allyOf, bySlot, fixed, isReacting, meleeOf, spec, stageOf } from "../sim/state.ts";
+import { ST, type Fighter, type World, aimedAt, alive, allyOf, burstOf, bySlot, fixed, isReacting, meleeOf, spec, stageOf } from "../sim/state.ts";
 import { BOOK, BUTTONS, CHOPS, PLAYS, WINGS, type Chop, type Play } from "./book.ts";
 import { type Way, land, prospect, strokeOf, waysFrom } from "./combo.ts";
 import { type Foe, type Gap, type Life, type Sight, type Threat, gapOf, look, miss, pressed, stamina, toll, watched } from "./eye.ts";
@@ -427,7 +427,7 @@ export class Cpu {
     const weight = this.taste(q);
     if (weight <= 0 || a.evade || s.bow > q.nose + W.nose || !this.stocked(me, q)) return 0;
     if (q.charged ? !this.full(me, q.btn) : q.weapon === "main" && this.full(me, BTN.shot)) return 0;
-    if (me.act && !linked && !routeOpen(me, q.key)) return 0;
+    if (me.act && !linked && !routeOpen(me, q.key) && !burstOpen(me, q.weapon)) return 0;
     if (a.cost && me.boost < a.cost * 1.3) return 0;
     const inside = s.d >= q.near && s.d <= q.far;
     const down = s.foe.out === 1 || s.foe.st === ST.down;
@@ -485,7 +485,7 @@ export class Cpu {
   private chops(me: Fighter, s: Scene, open: Gap | null): Pick<Chop> {
     const L = this.skill;
     const out: Pick<Chop> = [];
-    if (s.hot || s.foe.out || s.foe.st === ST.down || !s.red || s.blind || Math.abs(s.foe.y - me.y) > 24 || this.full(me, BTN.melee) || (me.act && !routeOpen(me, "melee"))) return out;
+    if (s.hot || s.foe.out || s.foe.st === ST.down || !s.red || s.blind || Math.abs(s.foe.y - me.y) > 24 || this.full(me, BTN.melee) || (me.act && !routeOpen(me, "melee") && !burstOpen(me, "melee"))) return out;
     const W = this.wits.chop;
     const order = s.mate?.order ?? 0;
     const bold = spec(me).character.style.melee * (order === 1 ? 1.5 : order === 2 ? 0.3 : 1) * (me.burstLeft > 0 && me.burstType === 0 ? 1.8 : 1) * (0.7 + L.aggression * 0.3);
@@ -495,8 +495,8 @@ export class Cpu {
     for (const c of CHOPS[me.machine]!) {
       if (flying !== (c.key === "fly")) continue;
       if (dashing ? c.key === "n" || c.key === "f" : c.key === "d") continue;
-      const rate = speedRate(me);
-      if (s.d > c.reach * rate * 0.92) continue;
+      const rate = rushRate(me);
+      if (s.d > c.reach * rate * (burstOf(me)?.chase ?? 1) * 0.92) continue;
       const t = Math.max(0, s.d - c.approach) / (c.speed * rate) + c.first;
       const fits = open !== null && t <= open.to - 1 && t >= open.from;
       if (open && !fits) continue;
@@ -626,14 +626,14 @@ export class Cpu {
       return ripe && this.roll(`x${me.burstLeft >> 6}`, 0.5 * L.punish) ? to(0, 0, BTN.burst) : undefined;
     }
     if (me.ex < 50 || m.spark > 0) return undefined;
-    const last = w.gauge[me.team as 0 | 1] <= spec(me).cost;
     const W = this.wits.burst;
     const low = me.hp < me.hpMax * W.low;
-    if ((me.ex >= 100 && (low || this.r() < W.full)) || (low && (last || spec(me).cost >= W.dear) && this.r() < W.half * L.thrift)) {
-      m.spark = 40;
-      return to(0, 0, BTN.burst);
-    }
-    return undefined;
+    const last = w.gauge[me.team as 0 | 1] <= spec(me).cost;
+    const spare = BURSTS[me.burstType]!.escapeAt < 100 && !(low && last);
+    const p = me.ex >= 100 ? (low ? 1 : W.full) : spare || me.boost > SYSTEM.boostMax * W.dry ? 0 : W.half * L.thrift;
+    if (this.r() >= p) return undefined;
+    m.spark = 40;
+    return to(0, 0, BTN.burst);
   }
 
   private finish(w: World, me: Fighter, s: Scene, seen: Sight): number {
@@ -657,15 +657,18 @@ export class Cpu {
     const pick = this.roll(`f${w.frame - me.af}`, this.wits.tempo.cut + (1 - this.wits.tempo.cut) * L.thrift);
     if (!pick) return stay;
     if (this.full(me, BTN.shot) && this.cuts(me) && s.red && !s.foe.out && (s.gap || (spec(me).actions.chargeShot.total < 70 && this.roll(`c${w.frame - me.af}`, 0.4)))) return this.release(me);
-    if (s.gap && !s.gap.soft) {
+    const open = s.gap && !s.gap.soft ? s.gap : null;
+    const chain = burstOpen(me, "main");
+    const pounce = burstOpen(me, "melee");
+    if (open || chain || pounce) {
       s.blind = blocked(w, me, s.foe);
-      const bag: Pick<Play> = [];
-      for (const p of BOOK[me.machine]![me.mode]!) {
-        const v = p.charged ? 0 : this.worth(w, me, p, s, s.gap);
+      const bag: Pick<Play | Chop> = pounce ? this.chops(me, s, open) : [];
+      if (open || chain) for (const p of BOOK[me.machine]![me.mode]!) {
+        const v = p.charged ? 0 : this.worth(w, me, p, s, open);
         if (v > 0) bag.push([p, v]);
       }
-      const p = this.draw(bag);
-      if (p) return this.perform(me, p);
+      const p = open || this.r() * this.wits.tempo.eager < bag.reduce((n, [, v]) => n + v, 0) ? this.draw(bag) : undefined;
+      if (p) return "id" in p ? this.perform(me, p) : this.chop(me, p);
     }
     const low = me.boost < this.reserve(me);
     if (low && !me.grounded) {

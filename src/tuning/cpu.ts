@@ -19,7 +19,7 @@ export const CPU = {
     wing: { least: 70, far: 1.5, near: 0.9, hot: 0.7, look: 84, bow: 1.1, helm: 0.35, nose: 1.3, leg: 16, legMore: 18, stay: 31, stayMore: 64, rise: 44, riseNear: 18, first: 14, again: 34, due: 20, off: 12 },
     settle: { drop: 0.4, dropMore: 0.7, shot: 2.7, step: 0.7, leap: 1, dive: 10, diveFar: 3, rest: 0.6, skim: 100 },
     hurt: { lie: 20, lieMore: 40, weak: 0.55, breakWeak: 1, break: 0.35, ukemi: 0.35 },
-    burst: { low: 0.48, full: 0.006, half: 0.03, dear: 2500 },
+    burst: { low: 0.48, full: 0.006, half: 0.1, dry: 0.5 },
   },
 };
 

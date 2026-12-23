@@ -1,5 +1,5 @@
 import { CARDS, SYSTEM, forksOf, trunk, type ActionDef, type Button, type CutKey, type Cuts, type Escape, type Fork, type Lever, type MoveKey, type When } from "../tuning.ts";
-import { ST, type Fighter, fixed, meleeOf, spec, stageOf } from "./state.ts";
+import { ST, type Fighter, burstOf, fixed, meleeOf, spec, stageOf } from "./state.ts";
 
 export function moveKey(f: Fighter): string {
   if (f.mk) return `melee.${f.mk}`;
@@ -44,6 +44,12 @@ export function routeOpen(f: Fighter, to: MoveKey | Escape): boolean {
     open ||= reached(f, when);
   }
   return open;
+}
+
+export function burstOpen(f: Fighter, press: string): boolean {
+  const b = burstOf(f);
+  if (!b || f.act?.weapon !== "shot" || f.af < firesAt(f.act)) return false;
+  return press === "melee" ? b.shotToMelee : b.shotChain && (press === "main" || press === "sub" || press === "spShot");
 }
 
 function stance(f: Fighter): CutKey[] {
