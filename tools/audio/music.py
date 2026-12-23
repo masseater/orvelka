@@ -70,5 +70,5 @@ if __name__ == "__main__":
     out, target = sys.argv[1:3]
     os.makedirs(out, exist_ok=True)
     beats = check.Beats()
-    done = [make(name, out, target, beats) for name in sys.argv[3:] or press.FILES]
+    done = [make(name, out, target, beats) for name in sys.argv[3:] or press.SONGS]
     sys.exit(0 if all(done) else 1)

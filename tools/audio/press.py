@@ -8,7 +8,7 @@ from stock import SR
 
 HEAD = 0.3
 SEAM = 0.03
-FILES = {"menu": "menu", "saltpan": "battle0", "drydock": "battle1", "whalefall": "battle2", "win": "win", "lose": "lose", "draw": "draw"}
+SONGS = ("menu", "saltpan", "mirage", "drydock", "rivet", "whalefall", "undertow", "win", "lose", "draw")
 
 
 def tape(module, x):
@@ -43,8 +43,7 @@ def press(name, module, x, target, rate="192k"):
     os.makedirs(target, exist_ok=True)
     song = module.song
     y = tape(module, x)
-    file = f"{name}.mp3"
-    path = os.path.join(target, file)
+    path = os.path.join(target, f"{name}.mp3")
     encode(y, path, rate)
     z = decode(path)
     slip = int(np.argmax(np.abs(z[: int(0.2 * SR)]).max(axis=1))) - int(MARK * SR)
@@ -52,18 +51,17 @@ def press(name, module, x, target, rate="192k"):
     gap = 20 * np.log10(np.sqrt(((z[slip : slip + n] - y[:n]) ** 2).mean()) / np.sqrt((y**2).mean()))
     if gap > -12:
         raise ValueError(f"{name}: 圧縮後のずれが大きい {gap:.1f}dB")
-    row = dict(file=file, mark=MARK, start=HEAD, bar=round(song.bar, 6), loop=None, hot=None, enter=None)
+    row = dict(mark=MARK, start=HEAD, bar=round(song.bar, 6), loop=None, hot=None, enter=None)
     if module.LOOP:
         row["loop"] = [round(HEAD + song.at(k), 6) for k in module.LOOP]
         step, usual = wrap(z[slip:], HEAD, module.LOOP, song)
         if step > usual * 1.5:
             raise ValueError(f"{name}: つなぎ目が跳ねる {step:.3f}/{usual:.3f}")
-    if name in ("saltpan", "drydock", "whalefall"):
-        row["enter"] = round(HEAD + song.at(module.SECTIONS[1][1]), 6)
     if module.HOT:
+        row["enter"] = round(HEAD + song.at(module.SECTIONS[1][1]), 6)
         row["hot"] = [round(HEAD + song.at(k), 6) for k in module.HOT]
     book = os.path.join(target, "music.json")
     old = json.load(open(book)) if os.path.exists(book) else {}
-    old[FILES[name]] = row
-    json.dump({k: old[k] for k in FILES.values() if k in old}, open(book, "w"), separators=(",", ":"))
+    old[name] = row
+    json.dump({k: old[k] for k in SONGS if k in old}, open(book, "w"), separators=(",", ":"))
     print(f"{name} {len(y) / SR:.1f}秒 {os.path.getsize(path) / 1e6:.2f}MB 先頭のずれ{slip}標本 差{gap:.1f}dB")

@@ -4,7 +4,6 @@ import { decode, grab, slip } from "./bank.ts";
 export type Mood = "menu" | "battle0" | "battle1" | "battle2" | "off";
 
 interface Track {
-  file: string;
   mark: number;
   start: number;
   bar: number;
@@ -33,6 +32,8 @@ const REST = 24;
 const FANFARE = 1.4;
 const PATIENCE = 5000;
 const VERDICT = ["draw", "win", "lose"] as const;
+export const SIDES: Partial<Record<Mood, readonly [string, string]>> = { battle0: ["saltpan", "mirage"], battle1: ["drydock", "rivet"], battle2: ["whalefall", "undertow"] };
+const SCORES = new Set(Object.values(SIDES).flat());
 
 export class Music {
   private ctx: BaseAudioContext | null = null;
@@ -43,6 +44,8 @@ export class Music {
   private score: Promise<Record<string, Track>>;
   private deck: Deck | null = null;
   private mood: Mood = "off";
+  private name = "";
+  private side = new Map<Mood, number>();
   private turn = 0;
   private wanted = 0.55;
   private encores = 0;
@@ -78,7 +81,7 @@ export class Music {
     if (!track) return null;
     let tape = this.tapes.get(name);
     if (!tape) {
-      tape = grab(fileOf(`audio/${track.file}`), (r) => r.arrayBuffer().then(decode));
+      tape = grab(fileOf(`audio/${name}.mp3`), (r) => r.arrayBuffer().then(decode));
       this.tapes.set(name, tape);
       tape.catch(() => this.tapes.delete(name));
     }
@@ -89,10 +92,19 @@ export class Music {
     return Promise.race([this.load(mood), new Promise((go) => setTimeout(go, PATIENCE))]).catch(() => undefined);
   }
 
+  private tune(mood: Mood): string {
+    const pair = SIDES[mood];
+    if (!pair) return mood;
+    if (mood === this.mood && this.name) return this.name;
+    if (!this.side.has(mood)) this.side.set(mood, Math.random() < 0.5 ? 0 : 1);
+    return pair[this.side.get(mood)!]!;
+  }
+
   prepare(mood: Mood): Promise<unknown> {
     if (mood === "off") return Promise.resolve();
-    for (const k of this.tapes.keys()) if (k.startsWith("battle") && k !== mood && k !== this.mood) this.tapes.delete(k);
-    return Promise.all([mood, "win", "lose", "draw"].map((k) => this.load(k))).catch(() => undefined);
+    const name = this.tune(mood);
+    for (const k of this.tapes.keys()) if (SCORES.has(k) && k !== name && k !== this.name) this.tapes.delete(k);
+    return Promise.all([name, "win", "lose", "draw"].map((k) => this.load(k))).catch(() => undefined);
   }
 
   private spin(track: Track, tape: AudioBuffer, from: number, at: number, rise: number): Deck {
@@ -133,7 +145,9 @@ export class Music {
 
   play(mood: Mood): void {
     if (mood === this.mood) return;
+    const name = this.tune(mood);
     this.mood = mood;
+    this.name = "";
     this.verdict = "";
     const turn = ++this.turn;
     if (!this.ctx) return;
@@ -143,8 +157,10 @@ export class Music {
     this.encores = 0;
     this.cooled = -REST;
     if (mood === "off") return;
+    this.name = name;
+    if (this.side.has(mood)) this.side.set(mood, 1 - this.side.get(mood)!);
     void this.prepare(mood);
-    void this.begin(mood, turn, 0.05);
+    void this.begin(name, turn, 0.05);
   }
 
   private async begin(name: string, turn: number, lead: number): Promise<void> {

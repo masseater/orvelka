@@ -40,6 +40,9 @@ type Say = (name: SoundName, e: SimEvent, rank: Rank, cue?: Cue, wet?: number) =
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 const PRESENCE = { near: 0.86, far: 0.48 } as const;
+const REAR = 0.7;
+const FRONT = 1.2;
+const GLARE = { frequency: 3200, gain: -6, q: 0.6 };
 const LATCH = 24;
 const LINGER = 0.05;
 const RUSH = { gap: 6, most: 8 };
@@ -135,6 +138,7 @@ export class Sound {
     this.sfx = c.createGain();
     this.ui = c.createGain();
     this.key = c.createGain();
+    this.key.gain.value = FRONT;
     this.own = c.createGain();
     this.hum = c.createGain();
     this.field = c.createGain();
@@ -144,8 +148,15 @@ export class Sound {
     this.key.connect(this.sfx);
     this.own.connect(this.sfx);
     this.hum.connect(this.veil);
-    this.field.connect(this.veil).connect(this.sfx);
-    this.sfx.connect(this.out);
+    const rear = c.createGain();
+    rear.gain.value = REAR;
+    this.field.connect(rear).connect(this.veil).connect(this.sfx);
+    const glare = c.createBiquadFilter();
+    glare.type = "peaking";
+    glare.frequency.value = GLARE.frequency;
+    glare.gain.value = GLARE.gain;
+    glare.Q.value = GLARE.q;
+    this.sfx.connect(glare).connect(this.out);
     this.ui.connect(this.out);
     this.hall = c.createConvolver();
     this.hall.normalize = false;

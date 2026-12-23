@@ -21,7 +21,7 @@ def thrust(i, seconds, points, shape, low=120, high=8000):
     return vol(unit(layer((unit(fire), 0), (unit(spin), -3), (unit(roar), -4))[: int(seconds * SR)]), shape)
 
 
-@sound(-17, 5, 0.62, glue=1.8, drive=2)
+@sound(-21, 5, 0.62, glue=1.8, drive=2)
 def dash(i, r):
     pop = eq(take(PUFF[i % 4], 0.35, semi=3 - 0.7 * i), ("hp", 50), ("lp", 1600))
     gas = vol(eq(take("f:386384", 0.5, semi=-4 + r.uniform(-1, 1), tail=0.2), ("hp", 500), ("lp", 11000)), [(0, -8), (0.008, 0), (0.07, -5), (0.4, -34)])
@@ -30,7 +30,7 @@ def dash(i, r):
     return layer((pop, 4), (gas, -4, 2), (air, -4, 4), (valve, -9))
 
 
-@sound(-18, 4, 0.34, glue=1.8, drive=2)
+@sound(-21.5, 4, 0.34, glue=1.8, drive=2)
 def step(i, r):
     pop = eq(take(PUFF[(i + 1) % 4], 0.2, semi=8 - i), ("hp", 70), ("lp", 2200))
     gas = vol(eq(take("f:386384", 0.3, semi=3 + r.uniform(-1, 1), tail=0.1), ("hp", 900)), [(0, -4), (0.005, 0), (0.05, -6), (0.22, -36)])
@@ -39,7 +39,7 @@ def step(i, r):
     return layer((pop, -8), (gas, 0), (slide, -1, 4), (tick, -6))
 
 
-@sound(-16.5, 4, 0.9, glue=1.6, drive=1)
+@sound(-18.5, 4, 0.9, glue=1.6, drive=1)
 def cancel(i, r):
     base = step(i, r)
     ring = decay(eq(take("f:255659", 0.9, semi=[7, 9, 7, 12][i], tail=0.5), ("hp", 900)), 0.9)
@@ -47,7 +47,7 @@ def cancel(i, r):
     return layer((base, -14), (ring, 1, 2), (wire, -12, 4))
 
 
-@sound(-18.5, 4, 0.7, glue=1.6, drive=2)
+@sound(-22.5, 4, 0.7, glue=1.6, drive=2)
 def jump(i, r):
     pop = eq(take(PUFF[i], 0.4, semi=-1 + i * 0.5), ("lp", 1200))
     air = thrust(i, 0.6, [(0, -3), (0.25, 3), (0.6, 7)], [(0, -16), (0.05, -2), (0.2, 0), (0.6, -34)], 140, 7000)
@@ -63,7 +63,7 @@ def chop(i, r):
     return layer((rivet, 0), (slug, 0), (vent, -5, 8), (shine, -4, 10))
 
 
-@sound(-16, 4, 0.8, glue=1.8, drive=2)
+@sound(-20, 4, 0.8, glue=1.8, drive=2)
 def vault(i, r):
     pop = eq(take(PUFF[(i + 2) % 4], 0.4, semi=-2 + i * 0.5), ("lp", 1500))
     air = thrust(i, 0.75, [(0, 4), (0.16, 9), (0.75, -5)], [(0, -8), (0.03, 0), (0.22, -2), (0.75, -34)], 140, 9000)
@@ -72,7 +72,7 @@ def vault(i, r):
     return layer((pop, 4), (air, -4, 2), (past, -5, 6), (knee, -5))
 
 
-@sound(-17, 5, 0.6, glue=2, drive=3)
+@sound(-20, 5, 0.6, glue=2, drive=3)
 def land(i, r):
     foot = decay(take(STOMP[i % 4], 0.5, hit=[0, 1, 0, 1, 0][i], semi=3 - i * 0.8, tail=0.25), 0.5)
     low = decay(eq(take(PUFF[i % 4], 0.25, semi=-5), ("lp", 260)), 0.22)
@@ -88,7 +88,7 @@ def aim(i, r):
     return layer((servo, -3), (latch, 0, 110))
 
 
-@sound(-13, 4, 1.3, glue=2, drive=3)
+@sound(-15, 4, 1.3, glue=2, drive=3)
 def stomp(i, r):
     slam = decay(take("f:406197", 1.2, semi=-3 - 0.8 * i, tail=0.6), 1.5)
     foot = decay(take(STOMP[(i + 1) % 4], 0.8, hit=i % 2, semi=-2 - 0.7 * i, tail=0.4), 0.9)
@@ -98,7 +98,7 @@ def stomp(i, r):
     return layer((slam, 0), (foot, -2), (hull, -5), (low, 1), (chain, -12, 40), (debris(i, r, 0.9), -13, 30))
 
 
-@sound(-24, 6, 0.42, glue=1.6, drive=1)
+@sound(-28, 6, 0.42, glue=1.6, drive=1)
 def walk(i, r):
     foot = decay(take(STOMP[i % 4], 0.42, hit=i % 2, semi=4 - i * 0.6, tail=0.2), 0.5)
     plate = iron(GOOD[(i + 1) % len(GOOD)], 0.4, -7 + i, 0.3)
@@ -106,7 +106,7 @@ def walk(i, r):
     return layer((foot, 0), (plate, -6), (knee, -15))
 
 
-@sound(-13, 3, 1.4, glue=2, drive=4)
+@sound(-15, 3, 1.4, glue=2, drive=4)
 def down(i, r):
     slam = decay(take(STOMP[i], 0.9, hit=i % 2, semi=-5 + i, tail=0.4), 1.0)
     second = decay(take("f:386215", 0.9, semi=-8 + i, tail=0.4), 0.8)
@@ -115,7 +115,7 @@ def down(i, r):
     return layer((slam, 0), (second, -4, 90), (low, 1), (drag, -7, 60), (debris(i, r, 1.1), -11, 60))
 
 
-@sound(-18, 2, 0.9, glue=1.4, drive=1)
+@sound(-21, 2, 0.9, glue=1.4, drive=1)
 def wake(i, r):
     servo = vol(eq(take(["f:340646", "f:340732"][i], 0.9, at=0.3, semi=0), ("hp", 140), ("lp", 7000)), [(0, -14), (0.2, 0), (0.8, -30)])
     chain = vol(eq(take("f:386213", 0.6, semi=2 * i), ("hp", 600)), [(0, 0), (0.6, -30)])

@@ -1,8 +1,9 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BLIPS } from "../src/audio/blips.ts";
 import { GUNS, isSound } from "../src/audio/guns.ts";
 import { armOf, impactOf, shotsOf } from "../src/audio/impact.ts";
+import { SIDES } from "../src/audio/music.ts";
 import { SOUNDS } from "../src/audio/names.ts";
 import { CARDS } from "../src/tuning.ts";
 
@@ -13,6 +14,14 @@ const fight = sheet("sfx").sounds;
 const arms = new Set([...CARDS.values()].flatMap(({ id, def }) => [...shotsOf(def), ...("barrier" in def && def.barrier?.split ? [def.barrier.split] : [])].map((s) => armOf(id, s.look))));
 
 describe("音", () => {
+  it("どのステージにも戦闘の曲が2つあり、繰り返しとサビと試合の始まりの位置を持つ", () => {
+    const score = JSON.parse(readFileSync(new URL("../public/audio/music.json", import.meta.url), "utf8")) as Record<string, { loop: number[] | null; hot: number[] | null; enter: number | null }>;
+    expect(Object.keys(SIDES)).toEqual(["battle0", "battle1", "battle2"]);
+    for (const name of Object.values(SIDES).flat()) {
+      expect(score[name], name).toMatchObject({ loop: [expect.any(Number), expect.any(Number)], hot: [expect.any(Number), expect.any(Number)], enter: expect.any(Number) });
+      expect(existsSync(new URL(`../public/audio/${name}.mp3`, import.meta.url)), name).toBe(true);
+    }
+  });
   it("画面の音は、先に届く小さい束に全部ある", () => {
     expect(Object.values(BLIPS).filter((name) => !cues[name])).toEqual([]);
     expect(cues.count!.length).toBeGreaterThan(1);
