@@ -413,22 +413,26 @@ export class Shell implements App {
     this.watchOver(this.begin(cfg));
   }
 
-  private async begin(cfg: MatchConfig): Promise<void> {
+  private async launch(cfg: MatchConfig, label: string): Promise<Match> {
     this.loading = true;
-    this.flush();
-    const list = crew(cfg.setup.slots.flatMap((s) => (s ? [s.machine] : [])));
-    await this.forge(list, cfg.clip ? "リプレイ" : "シュツゲキ", cfg.setup.stage, true);
+    await this.forge(crew(cfg.setup.slots.flatMap((s) => (s ? [s.machine] : []))), label, cfg.setup.stage, true);
     this.room?.dispose();
     this.room = null;
     this.match?.dispose();
     const m = new Match(this.renderer, cfg, this.devices, this.sound, this.save, this.stage);
     this.match = m;
-    this.sound.music.play(cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage}` as Mood));
-    this.sound.blip("go");
-    if (cfg.clip) m.speed = 0.5;
     this.veil.remove();
     this.devices.hush();
     this.loading = false;
+    return m;
+  }
+
+  private async begin(cfg: MatchConfig): Promise<void> {
+    this.flush();
+    const m = await this.launch(cfg, cfg.clip ? "リプレイ" : "シュツゲキ");
+    this.sound.music.play(cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage}` as Mood));
+    this.sound.blip("go");
+    if (cfg.clip) m.speed = 0.5;
     if (this.playing && !cfg.live && !document.hasFocus()) this.halt("別の窓に移ったので止めた");
   }
 
@@ -465,17 +469,9 @@ export class Shell implements App {
   }
 
   private async gauge(): Promise<void> {
-    this.loading = true;
-    await this.forge(crew([0, 1, 2, 3]), "ケイソク", 0, true);
-    this.room?.dispose();
-    this.room = null;
-    this.match?.dispose();
-    this.match = new Match(this.renderer, { setup: { stage: 0, seed: 7, slots: [{ machine: 0, burst: 0 }, { machine: 1, burst: 1 }, { machine: 2, burst: 1 }, { machine: 3, burst: 2 }] }, humans: [{ slot: 0, devices: [] }], levels: [3, 3, 3, 3], mode: "bench" }, this.devices, this.sound, this.save, this.stage);
+    await this.launch({ setup: { stage: 0, seed: 7, slots: [{ machine: 0, burst: 0 }, { machine: 1, burst: 1 }, { machine: 2, burst: 1 }, { machine: 3, burst: 2 }] }, humans: [{ slot: 0, devices: [] }], levels: [3, 3, 3, 3], mode: "bench" }, "ケイソク");
     this.probe = new Bench(this.renderer, this.quick ? 6 : 2400);
-    this.veil.remove();
     this.note.hidden = false;
-    this.devices.hush();
-    this.loading = false;
   }
 
   halt(why = ""): void {

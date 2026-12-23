@@ -44,7 +44,7 @@ async function fight({ page, title, drive }, bot, limit = 22000) {
 }
 
 async function boot(opened) {
-  const t = await open(browser);
+  const t = await open(browser, { cold: true });
   opened.push(t);
   const shot = async (name) => {
     await t.page.evaluate(() => window.orvelka.drive(1));

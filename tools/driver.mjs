@@ -1,6 +1,6 @@
 export const URL = process.env.URL ?? "http://localhost:5199/";
 
-export async function open(browser, { url = URL, query = "?manual&short&seed=11", size = [960, 540], init, route, context = {}, harbor } = {}) {
+export async function open(browser, { url = URL, query = "?manual&short&seed=11", size = [960, 540], init, route, context = {}, harbor, cold = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...context });
   await harbor?.attach(ctx);
   const page = await ctx.newPage();
@@ -11,6 +11,7 @@ export async function open(browser, { url = URL, query = "?manual&short&seed=11"
   if (route) await page.route(...route);
   await page.goto(url + query, { waitUntil: "commit" });
   await page.waitForFunction(() => window.orvelka, null, { timeout: 240000 });
+  if (cold) await page.evaluate(() => (window.orvelka.shell.foundry.warm = () => new Promise(() => undefined)));
   const drive = (n) => page.evaluate((k) => window.orvelka.drive(k, false), n);
   const press = async (...codes) => {
     for (const c of codes) {
