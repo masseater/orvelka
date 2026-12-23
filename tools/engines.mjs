@@ -28,10 +28,11 @@ for (const name of names) {
   const page = await browser.newPage();
   await page.route("**/blank", (r) => r.fulfill({ contentType: "text/html", body: "" }));
   await page.goto(`${server.url}blank`);
+  const has = await page.evaluate(() => [["WebRTC", "RTCPeerConnection" in window], ["WebGPU", "gpu" in navigator], ["WebGL2", !!document.createElement("canvas").getContext("webgl2")]].map(([what, on]) => `${what}${on ? "あり" : "なし"}`).join(" "));
   const from = Date.now();
   const log = await page.evaluate(fight, bouts);
   logs.push(log);
-  console.log(process.arch, name, browser.version(), `${bouts}試合 ${log.flat().length}か所 ${((Date.now() - from) / 1000).toFixed(1)}秒 指紋 ${createHash("sha256").update(JSON.stringify(log)).digest("hex").slice(0, 16)}`);
+  console.log(process.platform, process.arch, name, browser.version(), has, `${bouts}試合 ${log.flat().length}か所 ${((Date.now() - from) / 1000).toFixed(1)}秒 指紋 ${createHash("sha256").update(JSON.stringify(log)).digest("hex").slice(0, 16)}`);
   await browser.close();
 }
 await server.close();

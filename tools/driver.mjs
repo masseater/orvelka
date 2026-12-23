@@ -5,8 +5,8 @@ export async function open(browser, { url = URL, query = "?manual&short&seed=11"
   await harbor?.attach(ctx);
   const page = await ctx.newPage();
   const errors = [];
-  page.on("console", (m) => m.type() === "error" && errors.push((m.text().trim() || `文のないエラー ${JSON.stringify([m.text(), m.args().map(String), m.location()])}`).slice(0, 300)));
-  page.on("pageerror", (e) => errors.push(String(e.stack ?? e).slice(0, 400)));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 300)));
+  page.on("pageerror", (e) => errors.push(String(e.stack || e).slice(0, 400)));
   for (const s of [init ?? []].flat()) await page.addInitScript(s);
   if (route) await page.route(...route);
   await page.goto(url + query);

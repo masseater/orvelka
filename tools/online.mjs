@@ -9,11 +9,14 @@ import { serve } from "./serve.mjs";
 
 const only = process.argv[2]?.split(",");
 const weather = process.argv[3]?.split(",");
-const { CROSSING, SHIP, FLEET = "ミナミ,カワセミ", START = "0", ROUNDS = "8" } = process.env;
+const { CROSSING, SHIP, FLEET = "ミナミ,カワセミ", START = "0", ROUNDS = "4" } = process.env;
 const SHELL = "/opt/pw-browsers/chromium_headless_shell";
 const SAVE = "orvelka.save.v1";
 const WAIT = CROSSING ? 1200000 : weather ? 240000 : 90000;
 const GUARD = 40;
+const ROUND = 75000;
+const LATE = [0, 3, 10, 25];
+const LIMIT = 40000;
 const server = await serve(weather && "0.0.0.0");
 const hulls = new Map();
 const strait = weather && spawn("python3", [`${import.meta.dirname}/strait.py`, "4", ...weather], { stdio: ["pipe", "pipe", "inherit"] });
@@ -49,6 +52,26 @@ const haste = (rush) => `(() => {
   performance.now = () => from + (real() - from) * ${rush};
 })()`;
 
+const tap = () => {
+  const Real = window.RTCPeerConnection;
+  const brief = (line) => (([, , , , , port, , type]) => `${type}:${port}`)(line.split(" "));
+  window.wires = [];
+  window.RTCPeerConnection = class extends Real {
+    constructor(...args) {
+      super(...args);
+      this.log = { ice: [], out: [], in: [] };
+      window.wires.push(this.log);
+      this.addEventListener("iceconnectionstatechange", () => this.log.ice.push(this.iceConnectionState));
+      this.addEventListener("icecandidate", ({ candidate: c }) => c?.candidate && this.log.out.push(brief(c.candidate)));
+    }
+
+    addIceCandidate(c) {
+      if (c?.candidate) this.log.in.push(brief(c.candidate));
+      return super.addIceCandidate(c);
+    }
+  };
+};
+
 const GOING = (rush) => {
   const o = window.orvelka;
   const { devices } = o.shell;
@@ -79,7 +102,7 @@ async function sail(fleet, name, { hash = "", save = {}, page: more = {} } = {})
   const { opened, harbor } = fleet;
   const rush = strait ? 1 : fleet.rush;
   fleet.berths = (fleet.berths ?? 0) + 1;
-  const init = [haste(rush), `localStorage.getItem("${SAVE}") ?? localStorage.setItem("${SAVE}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`];
+  const init = [haste(rush), `localStorage.getItem("${SAVE}") ?? localStorage.setItem("${SAVE}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`, ...(CROSSING ? [`(${tap})()`] : [])];
   const t = await open(await hull(fleet.berths), { url: server.url, query: `?manual&short&seed=11${hash}`, init, harbor, ...more });
   opened.push(t);
   await t.page.evaluate(GOING, rush);
@@ -470,28 +493,35 @@ const scenes = {
       await t.at("home");
       return t;
     }));
-    const from = Number(START) * 1000 || Date.now();
-    let late = 0;
+    const from = Number(START) * 1000 || Date.now() + 5000;
+    const rest = (until) => new Promise((done) => setTimeout(done, Math.max(0, until - Date.now())));
+    let lost = 0;
+    let done = 0;
     for (let k = 0; k < Number(ROUNDS); k++) {
-      const at = from + k * 60000;
-      if (at + 5000 < Date.now()) continue;
-      await new Promise((done) => setTimeout(done, at - Date.now()));
+      const at = from + k * ROUND;
+      if (at < Date.now()) continue;
+      const late = LATE[k % LATE.length];
+      const both = at + late * 1000;
       await Promise.all(ships.map(async (t) => {
+        const first = t.name === names[0];
+        await rest(first ? at : both);
         t.lanes.clear();
-        const began = Date.now();
-        await berth(t, codeOf(`${CROSSING} ${k}`), t.name === names[0]);
-        const met = await t.page.waitForFunction((n) => window.orvelka.shell.party?.room?.table?.members.length === n && window.orvelka.shell.party.room.me, names.length, { timeout: 45000, polling: 50 }).then(() => true, () => false);
-        const took = ((Date.now() - began) / 1000).toFixed(1);
+        await t.page.evaluate(() => (window.wires.length = 0));
+        await berth(t, codeOf(`${CROSSING} ${k}`), first);
+        const met = await t.page.waitForFunction((n) => window.orvelka.shell.party?.room?.table?.members.length === n && window.orvelka.shell.party.room.me, names.length, { timeout: both + LIMIT - Date.now(), polling: 50 }).then(() => true, () => false);
+        const took = ((Date.now() - both) / 1000).toFixed(1);
         const { stage, trouble, relays, unreached } = await t.see();
-        console.log(t.name, `${k + 1}回目`, met ? `${took}秒でつながった ${await t.lines()}` : `つながらない ${JSON.stringify({ stage, trouble, unreached })}`, `中継 ${relays?.open}/${relays?.all}`, [...t.lanes].map(([host, l]) => `${host} 送${l.sent} 受${l.got}${l.bad.size ? ` ${[...l.bad]}` : ""}`).join("、"));
-        if (!met) late++;
+        console.log(t.name, `${late}秒ずらす`, met ? `${took}秒でつながった ${await t.lines()}` : `つながらない ${JSON.stringify({ stage, trouble, unreached })}`, `中継 ${relays?.open}/${relays?.all}`, [...t.lanes].map(([host, l]) => `${host} 送${l.sent} 受${l.got}${l.bad.size ? ` ${[...l.bad]}` : ""}`).join("、"));
+        console.log(t.name, "回線", JSON.stringify(await t.page.evaluate(() => window.wires)));
+        done++;
+        if (!met) lost++;
       }));
-      await new Promise((done) => setTimeout(done, Math.max(0, at + 50000 - Date.now())));
+      await rest(both + LIMIT + 1000);
       for (const t of ships) await t.page.evaluate(() => window.orvelka.shell.leaveRoom());
     }
     for (const t of ships) t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !e.includes("wss://")));
-    must(!late, `${late}回つながらなかった`);
-    return `${ROUNDS}回`;
+    must(done && !lost, `${done}回のうち${lost}回つながらなかった`);
+    return `${done}回`;
   },
   async barred(opened) {
     const fleet = { opened, harbor: new Harbor(), rush: 4 };

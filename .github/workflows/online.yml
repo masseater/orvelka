@@ -4,13 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       check:
-        description: meet は別の場所の2台が会えるかを8回ずつ、crossing はその2台の対戦を最後まで、engines はブラウザの種類ごとの計算を確かめる
+        description: meet は別の場所の2台が会えるかを8組で4回ずつ、crossing はその2台の対戦を最後まで、engines は機械とブラウザの種類ごとの計算を確かめる
         type: choice
         options: [meet, crossing, engines]
       url:
         description: meet と crossing で開くページの住所。空なら、選んだブランチを手元で動かす
 
 permissions: {}
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
   clock:
@@ -27,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pair: [1, 2, 3, 4]
+        pair: [1, 2, 3, 4, 5, 6, 7, 8]
         ship: [ミナミ, カワセミ]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -35,7 +39,7 @@ jobs:
       - &clone
         run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
       - &node
-        run: ls -d "$RUNNER_TOOL_CACHE"/node/24.*/*/bin | tail -1 >> "$GITHUB_PATH"
+        run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
       - &install
         run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
       - &driver
@@ -77,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, ubuntu-26.04-arm, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
