@@ -5,7 +5,7 @@ from stock import SR, number
 from fx import bend, decay, layer, take, vol, wide
 from hits import GOOD, STOMP, boom, debris, iron, maul
 from moves import SERVO
-from signals import WINCH, horn, thrum
+from signals import horn
 
 
 @sound(-15, 2, 3.2, glue=1.4, drive=1)
@@ -27,15 +27,6 @@ def drop(i, r):
     knees = vol(eq(take(SERVO[i % 4], 0.8, at=0.3, semi=-3), ("hp", 180), ("lp", 5000)), [(0, -20), (0.15, 0), (0.7, -30)])
     vent = vol(eq(take("f:140036", 1.4, at=0.3 + 0.3 * i, tail=0.7), ("hp", 500)), [(0, -20), (0.15, 0), (1.3, -34)])
     return layer((slam, 0), (foot, -1), (ground, 0, 4), (hull, -6, 4), (links, -11, 60), (knees, -13, 120), (vent, -13, 260), (debris(i, r, 1.6), -11, 90))
-
-
-@sound(-13, 2, 2.2, glue=1.6, drive=2)
-def moor(i, r):
-    links = vol(take(WINCH.format([9, 8][i]), 0.7, at=0.3, semi=-2, tail=0.2), [(0, -6), (0.5, 0), (0.7, -14)])
-    creak = vol(eq(take("f:159645", 0.6, at=[4.2, 5.62][i], semi=-7, tail=0.15), ("hp", 80), ("lp", 6000)), [(0, -10), (0.3, 0), (0.6, -14)])
-    lock = decay(take("f:386196", 0.8, semi=-5, tail=0.4), 0.8)
-    ring = iron(GOOD[i], 1.0, -8, 0.8)
-    return layer((eq(links, ("lp", 4200)), -6), (creak, 0, 180), (thrum(["eb1", "gb1"][i], 1.6, 1 + i), 2, 560), (lock, -2, 556), (ring, -7, 560))
 
 
 @sound(-14.5, 4, 1.2, glue=1.6, drive=2)

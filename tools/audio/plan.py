@@ -40,7 +40,7 @@ class Plan:
         self.put("lead-" + name[-1], events)
         return hush()
 
-    def crew(self, events, seconds, name, style="forte"):
+    def crew(self, events, seconds, name, style="forte", lift=()):
         self.put("choir", events)
         self.put("choir-low", events, -12)
         return hush()

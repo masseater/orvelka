@@ -1,9 +1,9 @@
-from arms import HEAVY, PUFF
+from arms import PUFF
 from bank import sound
 from dsp import eq
 from fx import bend, carry, decay, layer, take, vol
-from hits import GOOD, STOMP, blast, debris, iron
-from moves import SERVO, WHIP, land, thrust
+from hits import GOOD, blast, debris, iron
+from moves import SERVO, land, thrust
 
 
 def thrum(note, seconds, k=1, semi=0.0):
@@ -55,61 +55,6 @@ def calm(i, r):
     steam = vol(eq(take("f:140036", 1.5, at=1.5, tail=0.6), ("hp", 300)), [(0, -6), (0.1, 0), (1.4, -34)])
     fall = horn("f:261847", 1.2, 1.0, -5, [(0, -20), (0.1, -3), (0.3, -4), (1.1, -40)])
     return layer((steam, 0), (bend(fall, [(0, 0), (1.0, -5)], 1.0), -3))
-
-
-@sound(-11, 3, 1.25, glue=1.6, drive=2)
-def haul(i, r):
-    crank = vol(take("f:386172", 0.75, semi=-2 + 1.5 * i, tail=0.2), [(0, -3), (0.36, 0), (0.7, -12)])
-    under = vol(take("f:386172", 0.7, semi=-9 + i, tail=0.2), [(0, -3), (0.36, 0), (0.7, -12)])
-    rush = vol(eq(take("f:88532", 0.9, at=0.34, semi=1 + i), ("hp", 160)), [(0, -16), (0.38, 0), (0.85, -36)])
-    lash = eq(take(WHIP[i], 0.3, semi=-5), ("hp", 120))
-    catch = decay(take("f:406197", 0.8, semi=4 + i, tail=0.4), 0.8)
-    ring = iron(GOOD[(i + 1) % len(GOOD)], 0.7, -5 + i, 0.5)
-    kick = decay(eq(take(PUFF[i], 0.4, semi=-3), ("lp", 900)), 0.3)
-    return layer((crank, 0), (under, -3, 6), (rush, -4, 10), (lash, -6), (kick, -3), (catch, -1, 415), (ring, -4, 420))
-
-
-@sound(-11.5, 3, 1.1, glue=1.8, drive=3)
-def snap(i, r):
-    crack = decay(take("f:82802", 0.35, semi=-3 + i, floor=-10, tail=0.15), 0.3)
-    whip = decay(take("f:394099", 0.4, semi=[-2, -5, 1][i], tail=0.2), 0.4)
-    twang = bend(take("f:321129", 0.9, semi=5 + i, tail=0.3), [(0, 3), (0.15, -4), (0.6, -14)], 0.6)
-    twang = vol(twang, [(0, 0), (0.3, -5), (0.6, -40)])
-    fall = vol(take(WINCH.format(2), 1.0, at=0.3, semi=-2 + i), [(0, -4), (0.9, -26)])
-    bang = decay(eq(take(HEAVY[i % 2], 0.3, semi=-1, tail=0.2), ("hp", 200)), 0.24)
-    return layer((crack, 0), (whip, -1), (twang, -3, 6), (fall, -8, 120), (bang, -3))
-
-
-@sound(-15, 3, 1.2, glue=1.6, drive=2)
-def taut(i, r):
-    creak = vol(eq(take("f:159645", 0.5, at=[0.68, 4.2, 5.62][i], semi=-4, tail=0.1), ("hp", 110), ("lp", 7000)), [(0, -8), (0.1, 0), (0.45, -16)])
-    cable = decay(eq(take(PING[i], 1.0, at=[0.02, 3.68, 0.05][i], semi=-7 + 2 * i, tail=0.5), ("hp", 140)), 1.1)
-    string = thrum(["a1", "c2", "eb2"][i], 1.0, i + 1)
-    lock = eq(take("f:386196", 0.4, semi=-2), ("hp", 120))
-    return layer((creak, 0), (string, 1, 150), (cable, -7, 150), (lock, -2, 148))
-
-
-@sound(-12.5, 3, 1.1, glue=1.8, drive=2)
-def trip(i, r):
-    twang = thrum(["eb2", "gb2", "a2"][i], 1.0, i + 1, 2.0)
-    slam = decay(take("f:406197", 0.8, semi=1 + i, tail=0.4), 0.8)
-    foot = decay(take(STOMP[i], 0.6, hit=i % 2, semi=1, tail=0.3), 0.6)
-    ring = iron(GOOD[(i + 2) % len(GOOD)], 0.7, -4 + i, 0.5)
-    links = vol(take("f:386213", 0.7, semi=1 + i), [(0, 0), (0.6, -20)])
-    return layer((twang, 0), (slam, 0, 6), (foot, -3, 4), (ring, -6, 6), (links, -8, 40))
-
-
-@sound(-17, 1, 1.7, glue=0, drive=0)
-def ready(i, r):
-    return layer((decay(eq(take("f:353232", 1.8, semi=3, tail=0.8), ("hp", 200)), 2.0), 0))
-
-
-@sound(-15, 3, 1.2, glue=1.3, drive=1)
-def splice(i, r):
-    bell = decay(eq(take("f:353233", 1.2, semi=[0, 3, 7][i], tail=0.5), ("hp", 200)), 1.4)
-    tie = eq(take(["f:386206", "f:386207", "f:386206"][i], 0.3, semi=2), ("hp", 500))
-    cloth = eq(take(WHIP[i], 0.25, semi=0), ("hp", 200))
-    return layer((bell, -2, 50), (tie, -6), (cloth, -3))
 
 
 @sound(-14, 2, 1.4, glue=1.6, drive=2)
@@ -247,11 +192,6 @@ def warnMelee(i, r):
 def warnMine(i, r):
     a = eq(take("f:13985", 0.08, semi=10, tail=0.04), ("hp", 400))
     return layer((a, 0), (a, 0, 70))
-
-
-@sound(-16, 1, 0.3, glue=1.4, drive=2)
-def warnLine(i, r):
-    return vol(eq(take("f:321129", 0.32, semi=14, tail=0.1), ("hp", 200)), [(0, 0), (0.3, -20)])
 
 
 @sound(-24, 4, 0.18, glue=0, drive=0)

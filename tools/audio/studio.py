@@ -70,23 +70,22 @@ def low(events, floor=26):
     return out
 
 
-RIGS = [("lead333cab", None, 0.0), ("5150", "lead333", -4.0)]
+RIGS = [("precision", -12.0, "jvm2cab", None, 0.0), (None, -14.0, "jvmcrunch", "lead1990", -4.0)]
 
 
 def rhythm(events, seconds, side, name):
     outs = []
-    for layer, (head, cab, gain) in enumerate(RIGS):
+    for layer, (pedal, push, head, cab, gain) in enumerate(RIGS):
         di = keep(f"{name}-di{side}{layer}", ["band"], lambda: band.guitar(events, seconds, side, layer), events, seconds)
         di = di / np.percentile(peak(di)[:: 48], 99.9) * db(-6)
-        x = keep(f"{name}-amp{side}{layer}", ["band", "amp"], lambda: play(di, head, cab), events, seconds, head, cab)
-        x = eq(x, ("hp", 82, 4), ("bell", 123, -2.0, 2.0), ("bell", 250, -1.5, 1.0), ("bell", 420, -2.0, 1.0), ("bell", 1750, 1.0, 0.8), ("bell", 3400, -2.5, 1.4), ("bell", 5200, -1.0, 1.5), ("lp", 9800))
+        x = keep(f"{name}-amp{side}{layer}", ["band", "amp"], lambda: play(di, pedal, push, head, cab), events, seconds, pedal, push, head, cab)
+        x = eq(x, ("hp", 82, 4), ("bell", 123, -2.0, 2.0), ("bell", 250, -1.5, 1.0), ("bell", 420, -2.0, 1.0), ("bell", 1750, 1.0, 0.8), ("bell", 3000, -3.0, 0.8), ("bell", 3400, -2.5, 1.4), ("bell", 5200, -1.0, 1.5), ("lp", 9800))
         outs.append(x / rms_live(x) * db(gain))
     return sum(outs)
 
 
-def play(di, head, cab):
-    x = amp.run("screamer", di, 0.0)
-    y = amp.run(head, x, 0.0)
+def play(di, pedal, push, head, cab):
+    y = amp.run(head, amp.run(pedal, di, push)) if pedal else amp.run(head, di, push)
     return amp.through(y, amp.cabinet(cab)) if cab else y
 
 
@@ -104,7 +103,7 @@ def lows(events, seconds, name):
     dirt = keep(f"{name}-bassamp", ["band", "amp"], lambda: amp.run("bassdug", di, 0.0), events, seconds)
     deep = squeeze(eq(di, ("hp", 46, 4), ("bell", 78, 2.5, 1.0), ("lp", 260, 4)), -22, 5, 0.01, 0.12)
     grit = squeeze(eq(dirt, ("hp", 210, 4), ("bell", 420, -2.5, 1.0), ("bell", 1500, 2.5, 0.9), ("bell", 3000, 1.5, 1.2), ("lp", 5600)), -20, 4, 0.006, 0.1)
-    return deep / rms_live(deep) + grit / rms_live(grit) * db(-5.5)
+    return deep / rms_live(deep) + eq(grit, ("lp", 2400)) / rms_live(grit) * db(-9.0)
 
 
 def ride(x, spans, song, floor=0.0):
@@ -228,7 +227,7 @@ def kitchen(hits, seconds, name):
     raw = keep(f"{name}-kit", ["kit"], lambda: pack(kit.perform(hits, seconds, name)), hits, seconds)
     parts = kit.mix(unpack(raw), None)
     parts["plate"] = space(eq(parts["snare"] * 0.55 + parts["toms"] * 0.4, ("hp", 240), ("lp", 7000)), "yarn", -21.5, 0.9, 0.006, 260, 7000)
-    return kit.bus(parts)
+    return squeeze(seat(eq(kit.bus(parts), ("bell", 400, -2.5, 0.8)), -14.5), -18, 3.0, 0.01, 0.12)
 
 
 ORDER = ["oh", "amb", "ohc", "kin", "kout", "top", "wire", "hat", "ride", "tom1", "tom2", "tom3", "tom4"]
@@ -251,23 +250,27 @@ def solo(events, seconds, name, side, song, head="lead333cab", drive=2.0):
     return x + echo(x, song, 6, 0.33) * db(-3) + space(x, "mezz", -21, 1.8, 0.02, 300, 6500)
 
 
-def crew(events, seconds, name, style="forte"):
-    high = keep(f"{name}-choir0", ["voice"], lambda: voice.choir(events, seconds, style, name, 0), events, seconds, style)
-    more = keep(f"{name}-choir1", ["voice"], lambda: voice.choir(events, seconds, "straight", name, 1, detune=13, late=0.02), events, seconds)
-    deep = keep(f"{name}-choir2", ["voice"], lambda: voice.choir(events, seconds, style, name, 2, shift=-12), events, seconds, style)
-    x = high + more * db(-2) + deep * db(-1)
-    x = eq(x, ("hp", 105), ("bell", 260, -1.5, 1.0), ("bell", 600, -2.5, 0.8), ("bell", 1250, 1.5, 0.8), ("bell", 2900, 4.0, 0.8), ("high", 7000, 3.0))
-    x = squeeze(x, -20, 2.5, 0.015, 0.18)
-    return x + space(x, "slip", -16.5, 2.6, 0.022, 180, 7000)
+CAST = dict(
+    forte=(("T", 0, 0.0, -0.2, "mf"), ("B", -12, -1.0, 0.2, "mf"), ("A", 0, -3.0, 0.35, "mf")),
+    lift=(("S", 12, -4.0, -0.35, "mf"), ("A", 12, -5.0, 0.35, "mf")),
+    pp=(("T", 0, 0.0, -0.25, "p"), ("B", -12, -1.0, 0.25, "p"), ("A", 0, -4.0, 0.35, "p")),
+    straight=(("T", 0, 0.0, -0.25, "mf"), ("B", -12, -1.0, 0.25, "mf"), ("A", 0, -3.0, 0.35, "mf")),
+)
+
+
+def crew(events, seconds, name, style="forte", lift=()):
+    x = keep(f"{name}-choir", ["voice"], lambda: voice.choir(events, seconds, CAST[style], name), events, seconds, CAST[style])
+    if lift:
+        x = x + keep(f"{name}-lift", ["voice"], lambda: voice.choir(lift, seconds, CAST["lift"], name), lift, seconds, CAST["lift"])
+    x = eq(x, ("hp", 100), ("bell", 300, -1.5, 0.9), ("bell", 2800, 1.5, 0.8), ("high", 7000, 2.0))
+    x = squeeze(x, -20, 2.0, 0.02, 0.2)
+    return x + space(x, "slip", -14.0, 2.8, 0.028, 180, 7500)
 
 
 def yell(events, seconds, name):
-    parts = []
-    for k, (style, shift) in enumerate((("forte", 0), ("straight", 0), ("forte", -5), ("forte", 3))):
-        parts.append(keep(f"{name}-shout{k}", ["voice"], lambda: voice.choir(events, seconds, style, name + "yell", k, shift=shift, detune=70, late=0.02, breath=0.8), events, seconds, k))
-    x = sum(parts)
-    x = warm(eq(x, ("hp", 150), ("bell", 900, 3.0, 0.8), ("bell", 2600, 5.0, 0.8), ("high", 6000, 3.0)) / rms_live(x) * db(-12), 9)
-    return x + space(x, "slip", -15, 2.4, 0.015, 200, 7000)
+    x = keep(f"{name}-hail", ["voice"], lambda: voice.hail(events, seconds, name), events, seconds)
+    x = eq(x, ("hp", 130), ("bell", 420, 1.5, 0.8), ("bell", 3200, 2.0, 0.8))
+    return x + space(x, "slip", -13.0, 2.4, 0.018, 200, 7000)
 
 
 def brass(parts, seconds, name):

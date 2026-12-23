@@ -30,6 +30,7 @@ HEADS = {
     "jvm2": "Phillipe P JVM-OD2-RD-NoDrive-ESR0,003",
     "jvmcleancab": "Phillipe P JVM-CL-GR-NoDrive-Cab-ESR0,007",
     "jvmclean": "Phillipe P JVM-CL-GR-NoDrive-ESR0,005",
+    "jvmcrunch": "Phillipe P JVM-CR-OR-SD1-ESR0,018",
     "6505": "Helga B 6505+ Red ch - MXR Drive V2",
     "5150": "Helga B 5150 BlockLetter - Boosted",
     "driftwood": "Tudor N Driftwood Nightmare High Gain",

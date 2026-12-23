@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Sam Gossner ほか | 弦、金管、ハープ、大太鼓、ティンパニ、金床 | CC0 |
 | [CrocellKit](https://drumgizmo.org/wiki/doku.php?id=kits:crocellkit) | Drum samples provided by DrumGizmo.org | ドラム | CC BY 4.0 |
-| [VocalSet](https://zenodo.org/records/1193957) | Julia Wilkins、Prem Seetharaman、Alison Wahl、Bryan Pardo | 合唱と掛け声 | CC BY 4.0 |
+| [epic-choir](https://github.com/thepok/epic-choir) | thepok。Choir samples derived from [VocalSet](https://doi.org/10.5281/zenodo.1442513) (Wilkins, Seetharaman, Wahl, Pardo 2018), CC BY 4.0 | 合唱 | CC BY 4.0 |
 | [METAL-GTX、Standard Bass V2](https://unreal-instruments.wixsite.com/unreal-instruments) | Unreal Instruments | 歪ませたギター、ベース | 作品への利用は自由、音源の再配布は禁止 |
 | [Black And Green Guitars](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars) | Karoryfer Samples | メニューと負けの曲のギター | CC0 |
 | [Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass) | Karoryfer Samples | コントラバス、綱の鳴り | CC0 |
@@ -19,12 +19,11 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 142本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 141本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
 | [20 Sword Sound Effects (Attacks and Clashes)](https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes) | StarNinjas |
-| [31 pings and metal filing sounds](https://opengameart.org/content/31-pings-and-metal-filing-sounds) | bart |
 | [33 metal clang sounds from cast iron pans](https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans) | bart |
 | [87 Clickety Clips](https://opengameart.org/content/87-clickety-clips) | OwlishMedia |
 | [Chain winch sounds](https://opengameart.org/content/chain-winch-sounds) | bart |
@@ -35,6 +34,9 @@
 | [classic double swwosh .wav](https://freesound.org/s/19312/) | martian |
 | [Sword.wav](https://freesound.org/s/37596/) | hello_flowers |
 | [fog horn sample(wet).wav](https://freesound.org/s/37915/) | kathol |
+| [pandora huuto1.wav](https://freesound.org/s/45603/) | jukkis111 |
+| [pandora huuto2.wav](https://freesound.org/s/45604/) | jukkis111 |
+| [pandora huuto3.wav](https://freesound.org/s/45605/) | jukkis111 |
 | [Loud Swosh 16](https://freesound.org/s/60003/) | qubodup |
 | [Fast Sword Swing Sound](https://freesound.org/s/60004/) | qubodup |
 | [Sharp Swosh 18](https://freesound.org/s/60005/) | qubodup |
@@ -47,7 +49,6 @@
 | [Depressurization of the brakes of a train.mp3](https://freesound.org/s/140036/) | Oscar de Ávila |
 | [starting2.wav](https://freesound.org/s/141534/) | escortmarius |
 | [huge_hammer.aif](https://freesound.org/s/146257/) | Ferdinger |
-| [CHAIR,_WOODEN_SQUEAKS2.wav](https://freesound.org/s/159645/) | rightpurdy |
 | [Mk 46 30mm gun - single shot](https://freesound.org/s/162258/) | qubodup |
 | [Launching/Shooting Propelled Grenade](https://freesound.org/s/162361/) | qubodup |
 | [F-35B Jet Vertical Landing.flac](https://freesound.org/s/162439/) | qubodup |
@@ -71,7 +72,6 @@
 | [Staten Island Ferry Horn (Close).mp3](https://freesound.org/s/261847/) | nathanvladimirovich |
 | [Ice 4  - Slow](https://freesound.org/s/263925/) | JarredGibb |
 | [cleaning ends](https://freesound.org/s/320474/) | voho |
-| [arrow hitting target.wav](https://freesound.org/s/321129/) | dleigh |
 | [Breaking glass](https://freesound.org/s/321139/) | jsbarrett |
 | [Creak 3.wav](https://freesound.org/s/323558/) | jameswrowles |
 | [2000 Nissan Maxima Car Horn.wav](https://freesound.org/s/331540/) | jmpeeples |
@@ -151,7 +151,6 @@
 | [caja3.wav](https://freesound.org/s/388556/) | suzenako |
 | [Train Air Brake 02.wav](https://freesound.org/s/388565/) | totalcult |
 | [Shattering Glass.wav](https://freesound.org/s/389804/) | krnash |
-| [Whip Crack Swish](https://freesound.org/s/394099/) | deleted_user_6479820 |
 | [Arrow Loose and Flyby](https://freesound.org/s/394180/) | saturdaysoundguy |
 | [Sword Movement Single 3](https://freesound.org/s/395264/) | deleted_user_6479820 |
 | [Sword Movement Single 1](https://freesound.org/s/395266/) | deleted_user_6479820 |
@@ -164,7 +163,6 @@
 | [Steam.wav](https://freesound.org/s/398077/) | SukritSen |
 | [Ferry Horn](https://freesound.org/s/398415/) | bone666138 |
 | [cemeterygate16.aif](https://freesound.org/s/399449/) | celadon_noise |
-| [cemeterygate3.aif](https://freesound.org/s/399453/) | celadon_noise |
 | [Bottle Smash](https://freesound.org/s/401619/) | Roxis_Boy |
 | [door metal big heavy close kinda slam thud echo offmic.wav](https://freesound.org/s/406197/) | kyles |
 | [Steam Whistle.wav](https://freesound.org/s/407394/) | mike_stranks |

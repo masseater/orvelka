@@ -161,10 +161,3 @@ def beamLoop(i, r):
     jet = loop(eq(take("f:162439", 8, at=6, semi=-2, tail=0.01), ("hp", 60), ("lp", 1400)), 6, 1.0)
     parts = [(arc, -5), (fire, -1), (jet, 1)]
     return settle(sum(x / 10 ** (rms(x) / 20) * 10 ** (g / 20) for x, g in parts), -17)
-
-
-@sound(0, 1, 2, loop=True)
-def strain(i, r):
-    rope = loop(eq(take("f:323558", 5.5, at=0.5, semi=5, tail=0.01), ("hp", 200), ("lp", 6000)), 3.4, 0.6)
-    hum = loop(eq(take("f:399453", 5.5, at=0.3, semi=-14, tail=0.01), ("hp", 60), ("lp", 1600)), 3.4, 0.6)
-    return settle(rope / 10 ** (rms(rope) / 20) + hum / 10 ** (rms(hum) / 20) * 0.6, -20)

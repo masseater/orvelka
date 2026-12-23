@@ -7,7 +7,7 @@ from fx import BASE
 PACKS = [
     ("[VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)", "Sam Gossner ほか", "弦、金管、ハープ、大太鼓、ティンパニ、金床", "CC0"),
     ("[CrocellKit](https://drumgizmo.org/wiki/doku.php?id=kits:crocellkit)", "Drum samples provided by DrumGizmo.org", "ドラム", "CC BY 4.0"),
-    ("[VocalSet](https://zenodo.org/records/1193957)", "Julia Wilkins、Prem Seetharaman、Alison Wahl、Bryan Pardo", "合唱と掛け声", "CC BY 4.0"),
+    ("[epic-choir](https://github.com/thepok/epic-choir)", "thepok。Choir samples derived from [VocalSet](https://doi.org/10.5281/zenodo.1442513) (Wilkins, Seetharaman, Wahl, Pardo 2018), CC BY 4.0", "合唱", "CC BY 4.0"),
     ("[METAL-GTX、Standard Bass V2](https://unreal-instruments.wixsite.com/unreal-instruments)", "Unreal Instruments", "歪ませたギター、ベース", "作品への利用は自由、音源の再配布は禁止"),
     ("[Black And Green Guitars](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars)", "Karoryfer Samples", "メニューと負けの曲のギター", "CC0"),
     ("[Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass)", "Karoryfer Samples", "コントラバス、綱の鳴り", "CC0"),
@@ -17,6 +17,9 @@ PACKS = [
     ("[NAM の機材モデル](https://github.com/pelennor2170/nam_models)", "各作者", "ギターアンプの歪みの計算", "GPLv3(モデルは配布物に含まない)"),
 ]
 SONGS = [
+    ("45603", "曲の掛け声"),
+    ("45604", "曲の掛け声"),
+    ("45605", "曲の掛け声"),
     ("386213", "曲の鎖"),
     ("353233", "曲の衝撃"),
     ("424870", "メニューの波"),

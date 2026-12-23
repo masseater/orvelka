@@ -104,7 +104,8 @@ def stems(st):
     out["bass"] = st.stereo(st.lows(st.low(st.riffs(st.merge(GUITAR, BASS), song), 28), T, name))
     out["lead"] = st.solo(part(LEADTHEME, 12) + part(DUET, 48) + part(ANSWER, 24), T, name + "-a", -0.22, song)
     out["harmony"] = st.solo(part(UPPER, 48), T, name + "-b", 0.42, song)
-    out["choir"] = st.crew(part(HAUL, 24) + part(CLIMB, 20), T, name)
+    haul = part(HAUL, 24)
+    out["choir"] = st.crew(haul + part(CLIMB, 20), T, name, lift=[e for e in haul if e["at"] > song.at(31.9)])
     shouts = [dict(at=song.at(b, s), dur=d * song.step, note=st.number(n), mods="!v", bend=0, vowel=v) for b, row in SHOUT.items() for s, n, v, d in row]
     out["shout"] = st.yell(shouts, T, name)
     out["brass"] = st.brass([("horn", part(HORN, 24) + part(CALLS, 0) + part(DEEP, 40), 3, 0.95, -0.3), ("tbn", part(ROOT, 24), 2, 0.95, 0.3), ("tbn", part(FIFTH, 24), 2, 0.92, 0.1), ("tba", part(ROOT, 24), 1, 0.95, 0.1)], T, name)
@@ -116,5 +117,5 @@ def stems(st):
     return out
 
 
-LEVEL = dict(drums=-14.0, guitars=-19.7, bass=-19.5, lead=-18.5, harmony=-20.0, choir=-17.5, shout=-19.0, brass=-19.5, strings=-20.5, pluck=-20.5, iron=-22.0)
+LEVEL = dict(drums=-15.5, guitars=-22.0, bass=-19.5, lead=-16.5, harmony=-18.0, choir=-21.5, shout=-21.0, brass=-17.5, strings=-17.5, pluck=-20.5, iron=-22.5)
 RIDE = dict(guitars=[(0, 12, 0.5), (12, 24, -2.0), (24, 40, -2.0), (40, 48, 0), (48, 56, -2.0), (56, 70, 0.5)], lead=[(12, 20, -1.0), (24, 40, -3.5), (48, 56, 1.0)], brass=[(0, 4, 2.0), (24, 40, 0), (40, 48, 2.0)])

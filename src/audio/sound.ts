@@ -48,7 +48,7 @@ const ALARM = { lock: "warnLock", shot: "warnShot", missile: "warnMissile", lase
 const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.2, laser: 1.35, melee: 1.3, mine: 1.2 } as const;
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
-const OPENING = ["sweep", "drop", "moor", "pose"] as const;
+const OPENING = ["sweep", "drop", "pose"] as const;
 const isSound = (name: string): name is SoundName => (SOUNDS as readonly string[]).includes(name);
 const weight = (machine: number): number => 1.07 - ((MACHINES[machine]?.hp ?? 640) - 430) / 420 * 0.15;
 
@@ -411,7 +411,7 @@ export class Sound {
       const opening = OPENING.find((n) => n === q.name);
       if (opening) {
         if (opening === "sweep") this.music.rewind();
-        const v = say(opening, 0.55 + q.k * 0.45, q.name === "sweep" || q.name === "moor" ? 1 : heft, 1.4);
+        const v = say(opening, 0.55 + q.k * 0.45, q.name === "sweep" ? 1 : heft, 1.4);
         if (v) this.scene.push(v);
       } else if (q.name === "ready") {
         for (const v of this.scene) if (v.ends > c.currentTime + 0.7) this.bank.end(v, c, 0.12);

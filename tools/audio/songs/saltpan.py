@@ -136,7 +136,7 @@ def stems(st):
     haul = part(HAUL, 28)
     climb = part(CLIMB, 20)
     shouts = [dict(at=song.at(b, s), dur=d * song.step, note=st.number(n), mods="!v", bend=0, vowel=v) for b, row in SHOUT.items() for s, n, v, d in row]
-    out["choir"] = st.crew(haul + climb, T, "saltpan")
+    out["choir"] = st.crew(haul + climb, T, "saltpan", lift=[e for e in haul if e["at"] > song.at(35.9)])
     out["shout"] = st.yell(shouts, T, "saltpan")
     out["brass"] = st.brass([("horn", part(HORN, 28), 3, 0.95, -0.25), ("tbn", part(BONE, 28) + part(FIFTH, 28) + part(LOW, 44, shift=12), 2, 0.95, 0.3), ("tba", part(BONE, 28, shift=0) + part(LOW, 44), 1, 0.95, 0.1), ("tbn", part(STABS, 8, shift=-12), 2, 0.98, 0.3), ("horn", part(STABS, 8), 3, 0.98, -0.25)], T, "saltpan")
     out["strings"] = st.strings([("vln", part(HIGH, 28), 2, 0.95, -0.45), ("vla", part(SPIN, 28), 2, 0.9, 0.25), ("vc", part(SPIN, 28, shift=-12), 2, 0.9, 0.45), ("vlntrem", part(RISE, 20), 2, 0.9, -0.4), ("vctrem", part(RISE, 20, shift=-12), 2, 0.9, 0.4), ("solo", part(QUIET, 68), 1, 0.9, -0.1)], T, "saltpan")
@@ -146,5 +146,5 @@ def stems(st):
     return out
 
 
-LEVEL = dict(drums=-13.5, guitars=-19.2, bass=-19.5, lead=-18.5, harmony=-20.5, choir=-17.5, shout=-18.0, brass=-20.5, strings=-23.5, pluck=-20.0, iron=-22.0)
+LEVEL = dict(drums=-15.0, guitars=-21.5, bass=-19.5, lead=-16.5, harmony=-18.5, choir=-21.5, shout=-20.0, brass=-18.5, strings=-19.5, pluck=-20.0, iron=-22.5)
 RIDE = dict(guitars=[(0, 4, 0.5), (4, 12, 1.0), (12, 20, -1.5), (20, 28, -1.0), (28, 44, -1.5), (44, 52, 0.5), (52, 68, -1.5), (68, 76, 0), (76, 90, 1.0)], lead=[(12, 20, 0), (28, 44, -3.0), (52, 68, 1.0)], strings=[(20, 28, 1.5), (28, 44, 0), (68, 76, 4.0)])
