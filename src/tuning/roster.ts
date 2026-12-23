@@ -44,7 +44,13 @@ export const LEVERS: readonly Lever[] = ["fore", "side", "back"];
 export const trunk = (key: string): string => key.split(".")[0]!;
 const tip = (id: string): string => id.slice(id.lastIndexOf(".") + 1);
 export const isMelee = (d: ActionDef | MeleeDef): d is MeleeDef => "stages" in d;
-export const formAfter = (a: ActionDef, form: number): number => (a.mode?.toggle ? (form ? 0 : 1) : (a.mode?.set ?? form));
+export function formAfter(a: ActionDef, form: number): number {
+  const q = a.mode;
+  if (q?.toggle) return form ? 0 : 1;
+  if (q?.wind) return form < q.wind ? form + 1 : form;
+  if (q?.release) return form > 0 ? q.release : form;
+  return q?.set ?? form;
+}
 export const variantsOf = (a: ActionDef | undefined): [Lever, ActionDef][] => LEVERS.flatMap((k): [Lever, ActionDef][] => (a?.lever?.[k] ? [[k, a.lever[k]]] : []));
 
 const FIXED = (m: MachineSpec): (ActionDef | undefined)[] => {

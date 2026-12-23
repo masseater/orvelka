@@ -4,7 +4,7 @@ import { applyHit, endAction, hurtAssist, hurtShot, setState, type Hit, type Pos
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, nextId, serial, spec } from "./state.ts";
 
-const { drone: DRONE, mine: MINE, boomerang: BOOMERANG, skim: SKIM } = SYSTEM.shot;
+const { drone: DRONE, mine: MINE, boomerang: BOOMERANG, skim: SKIM, pool: POOL } = SYSTEM.shot;
 
 export const reachOf = (s: Shot): number => s.spec.radius + (s.spec.grow ?? 0) * s.age;
 
@@ -60,8 +60,11 @@ export function muzzle(o: Pose, from: readonly [number, number, number]): [numbe
   return [o.x - c * from[0] + s * from[2], o.y + from[1], o.z + s * from[0] + c * from[2]];
 }
 
+const mouth = (f: Fighter, sp: Spawn): readonly [number, number, number] => (sp.away && f.mode === 1 ? sp.away : sp.from);
+
 function seat(w: World, f: Fighter, sp: Spawn, o: Pose, side: number, g: Goal): { at: [number, number, number]; yaw: number } {
-  const from: [number, number, number] = [sp.from[0] * side, sp.from[1], sp.from[2]];
+  const [right, up, front] = mouth(f, sp);
+  const from: [number, number, number] = [right * side, up, front];
   if (sp.place === "ally") {
     const m = allyOf(w, f);
     const c = m && alive(m) ? m : f;
@@ -102,16 +105,22 @@ export function fire(w: World, f: Fighter, sp: Spawn, source: string, rate: numb
   }
 }
 
+function place(w: World, f: Fighter, s: ShotSpec, source: string, rate: number, at: { x: number; y: number; z: number }, o: Partial<Shot>): Shot {
+  const { x, y, z } = at;
+  const shot: Shot = {
+    id: nextId(f), spec: s, owner: f.slot, team: f.team, target: -1, track: 0, x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0,
+    age: 0, dead: 0, hitMask: 0, hits: 0, hp: s.hp ?? 0, rate, length: 0, source, spot: 0, after: 0, ...o,
+  };
+  w.shots.push(shot);
+  return shot;
+}
+
 function strike(w: World, f: Fighter, sp: Spawn, source: string, rate: number, g: Goal): void {
   const lead = g.track ? (sp.over! / sp.shot.speed) * SYSTEM.shot.guess : 0;
   const x = (g.live ? g.x + g.vx * lead : f.x + sin(f.yaw) * 60) + sp.from[0];
   const z = (g.live ? g.z + g.vz * lead : f.z + cos(f.yaw) * 60) + sp.from[2];
   const y = (g.live ? g.y : f.y) + sp.over!;
-  const id = nextId(f);
-  w.shots.push({
-    id, spec: sp.shot, owner: f.slot, team: f.team, target: g.slot, track: 0, x, y, z, px: x, py: y, pz: z, vx: 0, vy: -sp.shot.speed, vz: 0,
-    age: 0, dead: 0, hitMask: 0, hits: 0, hp: 0, rate, length: 0, source, spot: 0, after: 0,
-  });
+  const { id } = place(w, f, sp.shot, source, rate, { x, y, z }, { target: g.slot, vy: -sp.shot.speed });
   emit(w, "shoot", f, 1, `${source}|${sp.shot.look}`, id, { x, y, z });
 }
 
@@ -160,11 +169,7 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, n
     dz = cos(a) * cos(e);
     dy = sin(e);
   }
-  const shot: Shot = {
-    id: nextId(f), spec: s, owner: f.slot, team: f.team, target: g.slot, track: g.track ? 1 : 0,
-    x: at[0], y: at[1], z: at[2], px: at[0], py: at[1], pz: at[2], vx: dx * s.speed, vy: dy * s.speed, vz: dz * s.speed,
-    age: 0, dead: 0, hitMask: 0, hits: 0, hp: s.hp ?? 0, rate, length: 0, source, spot: 0, after: 0,
-  };
+  const shot = place(w, f, s, source, rate, { x: at[0], y: at[1], z: at[2] }, { target: g.slot, track: g.track ? 1 : 0, vx: dx * s.speed, vy: dy * s.speed, vz: dz * s.speed });
   if (s.kind === "lob") {
     const T = SYSTEM.shot.loft;
     const lead = g.track ? T * SYSTEM.shot.guess : 0;
@@ -176,9 +181,9 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, n
     shot.vz = (cos(a) * d) / T;
     const floor = groundAt(w.stage, gx, gz, 60);
     shot.vy = (floor - at[1]) / T + 0.5 * SYSTEM.shot.gravity * T;
-  } else if (s.kind === "drone" || s.kind === "wall" || s.kind === "fog") {
+  } else if (s.kind === "drone" || s.kind === "wall" || s.kind === "fog" || s.kind === "pool") {
     shot.vx = 0; shot.vy = 0; shot.vz = 0;
-    if (s.kind === "wall") shot.y = groundAt(w.stage, at[0], at[2], at[1] + 4);
+    if (s.kind === "wall" || s.kind === "pool") shot.y = groundAt(w.stage, at[0], at[2], at[1] + 4);
     shot.length = yaw;
   } else if (s.kind === "laser") {
     shot.vx = dx; shot.vy = dy; shot.vz = dz;
@@ -186,7 +191,6 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, n
     const flat = Math.max(0.0001, len2(dx, dz));
     shot.vx = (dx / flat) * s.speed; shot.vy = 0; shot.vz = (dz / flat) * s.speed;
   }
-  w.shots.push(shot);
   emit(w, "shoot", f, 0, `${source}|${s.look}`, shot.id, { x: at[0], y: at[1], z: at[2] });
   return shot;
 }
@@ -354,20 +358,28 @@ function blast(w: World, s: Shot, hits: Hit[]): void {
   for (const q of w.shots) if (q.team !== s.team && q.spec.kind === "drone" && len3(q.x - s.x, q.y - s.y, q.z - s.z) <= r + q.spec.radius) hurtShot(w, q, s.spec.dmg);
 }
 
-function stepLaser(w: World, s: Shot, hits: Hit[]): void {
+interface Mark {
+  x: number; y: number; z: number;
+}
+
+const lureOf = (lures: readonly Shot[], s: Shot): Shot | undefined => lures.find((q) => !q.dead && q.owner === s.target && q.team !== s.team);
+
+function markOf(lures: readonly Shot[], s: Shot, t: Fighter): Mark {
+  return lureOf(lures, s) ?? { x: t.x, y: t.y + SYSTEM.body.center, z: t.z };
+}
+
+function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void {
   const o = bySlot(w, s.owner)!;
   if (s.age > s.spec.life || !o.act || o.act.id !== s.source || o.st === ST.dead) {
     s.dead = 1;
     return;
   }
   const sp = o.act.spawns![s.spot]!;
-  [s.x, s.y, s.z] = muzzle(o, sp.from);
+  [s.x, s.y, s.z] = muzzle(o, mouth(o, sp));
   const t = bySlot(w, s.target);
-  if (t && s.track) steer(s, t.x, s.spec.mirror ? 2 * surfaceAt(w.stage, t.x, t.z) - t.y - SYSTEM.body.center : t.y + SYSTEM.body.center, t.z, s.spec.home);
-  if (sp.nose !== undefined) {
-    const flat = len2(s.vx, s.vz);
-    s.vx = sin(o.yaw) * flat;
-    s.vz = cos(o.yaw) * flat;
+  if (t && s.track) {
+    const m = markOf(lures, s, t);
+    steer(s, m.x, s.spec.mirror ? 2 * surfaceAt(w.stage, m.x, m.z) - m.y : m.y, m.z, s.spec.home);
   }
   if (s.spec.bend && o.input.x) {
     const flat = len2(s.vx, s.vz);
@@ -375,7 +387,7 @@ function stepLaser(w: World, s: Shot, hits: Hit[]): void {
     s.vx = sin(a) * flat;
     s.vz = cos(a) * flat;
   }
-  if (sp.nose === undefined) o.yaw = atan2(s.vx, s.vz);
+  if (o.act.spawns!.every((q) => q === sp || q.shot.kind !== "laser")) o.yaw = atan2(s.vx, s.vz);
   const long = Math.min(SYSTEM.shot.laser, s.length + s.after + s.spec.speed);
   const tick = s.age % (s.spec.every ?? 3) === 0;
   const near = ray(w, s, { x: s.x, y: s.y, z: s.z }, s.vy, long, tick);
@@ -481,8 +493,16 @@ function crawl(w: World, s: Shot, speed: number): void {
   s.vz += ((best.z - s.z) * k - s.vz) * 0.2;
 }
 
+function wet(w: World, s: Shot): void {
+  for (const v of w.fighters) {
+    if (v.team === s.team || !alive(v) || len2(v.x - s.x, v.z - s.z) > s.spec.radius || Math.abs(v.y - s.y) > POOL.tall) continue;
+    v.slow = Math.max(v.slow, s.spec.slow ?? 0);
+  }
+}
+
 export function stepShots(w: World): Hit[] {
   const hits: Hit[] = [];
+  const lures = w.shots.filter((s) => s.spec.lure);
   const n = w.shots.length;
   for (let i = 0; i < n; i++) {
     const s = w.shots[i]!;
@@ -490,15 +510,16 @@ export function stepShots(w: World): Hit[] {
     s.age++;
     const d = s.spec;
     if (d.kind === "laser") {
-      stepLaser(w, s, hits);
+      stepLaser(w, s, hits, lures);
       continue;
     }
     if (d.kind === "drone") {
       stepDrone(w, s);
       continue;
     }
-    if (d.kind === "fog") {
+    if (d.kind === "fog" || d.kind === "pool") {
       if (s.age > d.life) s.dead = 1;
+      else if (d.kind === "pool") wet(w, s);
       continue;
     }
     if (d.kind === "wall") {
@@ -514,6 +535,7 @@ export function stepShots(w: World): Hit[] {
       continue;
     }
     const t = bySlot(w, s.target);
+    const mark = s.track && t ? markOf(lures, s, t) : undefined;
     if (d.kind === "mine") {
       s.vx *= MINE.drag; s.vy *= MINE.sink; s.vz *= MINE.drag;
       if (d.crawl && s.age > MINE.wake) crawl(w, s, d.crawl);
@@ -547,10 +569,10 @@ export function stepShots(w: World): Hit[] {
           s.dead = 1;
           continue;
         }
-      } else if (s.track && t) steer(s, t.x, t.y + SYSTEM.body.center, t.z, d.home);
-    } else if (s.track && t && veiled(w, t, s.x, s.y, s.z)) s.track = 0;
-    else if (s.track && t) {
-      const facing = steer(s, t.x, t.y + SYSTEM.body.center, t.z, d.kind === "fin" ? arcRate(s, t.x, t.y + SYSTEM.body.center, t.z) : d.home);
+      } else if (mark) steer(s, mark.x, mark.y, mark.z, d.home);
+    } else if (mark && veiled(w, t!, s.x, s.y, s.z)) s.track = 0;
+    else if (mark) {
+      const facing = steer(s, mark.x, mark.y, mark.z, d.kind === "fin" ? arcRate(s, mark.x, mark.y, mark.z) : d.home);
       const lose = swarms(d) ? SYSTEM.shot.missile : SYSTEM.shot.lose;
       if (facing < lose.facing && s.age > lose.after) s.track = 0;
     }
@@ -596,8 +618,8 @@ export function stepShots(w: World): Hit[] {
         s.hits++;
         s.y += 0.2;
         s.vy = SKIM.hop;
-        if (s.track && t) {
-          const to = turnTo(atan2(s.vx, s.vz), bearing(s, t), d.home);
+        if (mark) {
+          const to = turnTo(atan2(s.vx, s.vz), bearing(s, mark), d.home);
           s.vx = sin(to) * d.speed;
           s.vz = cos(to) * d.speed;
         }
@@ -606,6 +628,7 @@ export function stepShots(w: World): Hit[] {
       }
       s.dead = 1;
       if (stop) struck(w, s, stop, s);
+      else if (d.leave) place(w, bySlot(w, s.owner)!, d.leave, s.source, s.rate, s, { target: s.target });
       if (stop?.dome) continue;
       if (d.blast) blast(w, s, hits);
       else emit(w, "wall", null, 0, d.look, s.owner, s);

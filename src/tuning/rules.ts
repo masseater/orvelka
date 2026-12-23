@@ -75,6 +75,7 @@ export const SYSTEM = {
     slideFrames: 22,
     overheatPenalty: 25 * 60,
     ceiling: 170,
+    kickKeep: 0.88,
     enter: { gravity: 0.05, terminal: -2.4 },
   },
   morph: { fold: 8, least: 10, still: 4, fade: 26, grip: 0.16, veer: { frames: 16, turn: 9 * DEG } },
@@ -186,6 +187,7 @@ export const SYSTEM = {
     mine: { arm: 24, drag: 0.93, sink: 0.9, wake: 30, sight: 78 },
     drone: { rate: 0.12, grip: 0.16, drag: 0.86, spin: 0.008, height: 14, layer: 2.6 },
     skim: { gravity: 0.09, hop: 0.85 },
+    pool: { tall: 6 },
   },
   fog: { clear: 46, tall: 34 },
   assist: {

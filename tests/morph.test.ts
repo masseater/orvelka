@@ -152,34 +152,50 @@ describe("押し続けて撃つ武装", () => {
     r.play(["5*30 A 5*14"]);
     expect(r.w.shots.filter((s) => s.owner === 0 && s.age < 12).every((s) => s.target === 3)).toBe(true);
   });
-  test("OUTRIGGER はブーストで撃ち、使い切ると撃てない", () => {
-    const r = solo("outrigger", 170);
-    lift(at(r), 150);
-    const before = at(r).boost;
-    r.play(["A*60"]);
-    const { cost } = CARDS.get("outrigger.main")!.def as ActionDef;
-    expect(before - at(r).boost).toBe(count(r, "shoot") * cost!);
-    at(r).boost = 0;
-    r.play(["5*30"]);
-    const shot = count(r, "shoot");
-    r.play(["A*30"]);
-    expect(count(r, "shoot")).toBe(shot);
-    expect(count(r, "empty")).toBeGreaterThan(0);
+  test("OUTRIGGER は左右の砲を交互に使い、浮きを離すと体から30m離れた所で撃つ", () => {
+    const sides = (mode: number): number[] => {
+      const r = solo("outrigger", 170);
+      const f = at(r);
+      f.mode = mode;
+      const seen: number[] = [];
+      r.play(["A*60"], 0, (w) => {
+        for (const s of w.shots) if (s.age === 1) seen.push(Math.round((s.px - f.x) * -Math.cos(f.yaw)));
+      });
+      return seen;
+    };
+    const near = Math.round((CARDS.get("outrigger.main")!.def as ActionDef).spawns![0]!.from[0]);
+    expect(sides(0)).toEqual([near, -near, near]);
+    expect(sides(1)).toEqual([30, -30, 30]);
+  });
+  test("左右の浮きから出る照射は、外へ開いて始まり、相手のところで閉じる", () => {
+    for (const mode of [0, 1]) {
+      const r = solo("outrigger", 120);
+      const f = at(r);
+      f.mode = mode;
+      const gap: number[] = [];
+      r.play([`${ready(f, CARDS.get("outrigger.spshot.fore")!)} 5*70`], 0, (w) => {
+        const [a, b] = w.shots.filter((s) => s.spec.kind === "laser").map((s) => s.x + (s.vx / s.vz) * (at(r, 2).z - s.z));
+        if (a !== undefined && b !== undefined) gap.push(Math.abs(a - b));
+      });
+      expect(Math.max(...gap), String(mode)).toBeGreaterThan(25);
+      expect(Math.min(...gap), String(mode)).toBeLessThan(2);
+      expect(r.log.some((e) => e.t === "hit" && e.a === 2 && e.s === "outrigger.spshot.fore"), String(mode)).toBe(true);
+    }
   });
 });
 
 describe("跳び上がって斬り下ろす格闘", () => {
   test("跳んでから斜めに落ち、当たれば地面へ叩きつける", () => {
-    const r = solo("skipjack", 34);
+    const r = solo("ballast", 34);
     let high = 0;
     r.play(["2B 5*60"], 0, () => { high = Math.max(high, at(r).y); });
     expect(high).toBeGreaterThan(9);
-    expect(r.log.some((e) => e.t === "hit" && e.s === "skipjack.b")).toBe(true);
+    expect(r.log.some((e) => e.t === "hit" && e.s === "ballast.b")).toBe(true);
     expect(at(r).y).toBe(0);
   });
   test("地面に着いた瞬間からステップで抜けられる。ふつうの着地は抜けられない", () => {
     const land = (script: string): Rig => {
-      const r = solo("skipjack", 60);
+      const r = solo("ballast", 60);
       r.play([script]);
       while (!r.log.some((e) => e.t === "land")) r.play(["5"]);
       r.play(["6 5 6 5*2"]);
@@ -190,7 +206,7 @@ describe("跳び上がって斬り下ろす格闘", () => {
   });
   test("抜けずに待つと、使ったブーストに見合う着地の隙が残る", () => {
     const stuck = (boost: number): number => {
-      const r = solo("skipjack", 60);
+      const r = solo("ballast", 60);
       lift(at(r), 12);
       at(r).boost = boost;
       r.play(["2B"]);
@@ -213,7 +229,7 @@ describe("跳び上がって斬り下ろす格闘", () => {
       r.play([key]);
       return at(r).act !== null;
     };
-    expect(go("skipjack", "2B")).toBe(true);
+    expect(go("ballast", "2B")).toBe(true);
     expect(go("capstan", "5Z")).toBe(false);
     expect(go("skipjack", "6Z")).toBe(true);
   });
@@ -240,76 +256,127 @@ describe("着地せずに跳ねる", () => {
     expect(count(r, "skip")).toBe(0);
     expect(count(r, "land")).toBe(1);
   });
-  test("跳ねる回数と水切りの回数は、着地で戻る", () => {
-    const r = solo("skipjack", 900);
+  test("水切りは一度使うと空になり、地面で跳ねるか着地すると戻る", () => {
+    const { slot } = CARDS.get("skipjack.spmelee")!;
+    const r = solo("skipjack", 1600);
     lift(at(r), 60);
-    r.play(["8Z 5*8 6Z 5*8"]);
-    expect(at(r).ammo[CARDS.get("skipjack.spmelee")!.slot]).toBe(0);
-    r.play(["5*160"]);
-    expect(at(r).ammo[CARDS.get("skipjack.spmelee")!.slot]).toBe(2);
+    r.play(["8Z 8*30 8Z 8*8"]);
+    expect(at(r).ammo[slot]).toBe(0);
+    expect(count(r, "empty")).toBe(1);
+    while (!count(r, "skip")) r.play(["8"]);
+    expect(at(r).ammo[slot]).toBe(1);
+    r.play(["8Z 8*4 5*160"]);
+    expect(at(r).ammo[slot]).toBe(1);
     expect(at(r).skips).toBe(times);
   });
-});
-
-describe("自分で巻く弾倉", () => {
-  const [gun, reel] = [CARDS.get("capstan.main")!.slot, CARDS.get("capstan.spshot")!.slot];
-  test("撃った弾は待っても戻らず、巻くと2発ずつ戻る", () => {
-    const r = solo("capstan", 170);
-    at(r).ammo[gun] = 1;
-    r.play(["5*900"]);
-    expect(at(r).ammo[gun]).toBe(1);
-    r.play(["Z 5*50"]);
-    expect(at(r).ammo[gun]).toBe(3);
-  });
-  test("3回巻くまで逆巻きは使えず、使うと10秒続く", () => {
-    const r = solo("capstan", 170);
-    r.play(["Z 5*50 X 5*40"]);
-    expect(at(r).mode).toBe(0);
-    expect(at(r).ammo[reel]).toBe(1);
-    r.play(["Z 5*50 Z 5*50 X 5*40"]);
-    expect(at(r).mode).toBe(1);
-    expect(at(r).ammo[reel]).toBe(0);
-    r.play(["5*600"]);
-    expect(at(r).mode).toBe(0);
-  });
-  test("変形しているあいだにも巻ける", () => {
-    const r = solo("capstan", 400);
-    at(r).ammo[gun] = 0;
-    r.play([`${SOAR} 8Z 8*30`]);
-    expect(at(r).st).toBe(ST.morph);
-    expect(at(r).ammo[gun]).toBe(1);
+  test("潮だまりの上では、回数も速さも関係なく跳ね続けられる", () => {
+    const r = solo("skipjack", 1600);
+    r.play(["5X 5*30"]);
+    const pool = r.w.shots.find((s) => s.spec.kind === "pool")!;
+    expect(pool.y).toBe(0);
+    const f = at(r);
+    lift(f, 20);
+    f.skips = 0;
+    r.play(["6*6 4*12 6*12 4*12 6*12 4*12 6*12 4*12 6*12"]);
+    expect(Math.hypot(f.x - pool.x, f.z - pool.z)).toBeLessThan(pool.spec.radius);
+    expect(count(r, "skip")).toBeGreaterThan(2);
+    expect(count(r, "land")).toBe(0);
   });
 });
 
-describe("弾を防ぐ、足を鈍らせる", () => {
-  const hurt = (r: Rig): number[] => r.log.filter((e) => e.t === "hit" && e.a === 2).map((e) => e.v);
-  test("重りを前へ積んだ BALLAST は、正面からの弾を半分に抑え、後ろからは抑えない", () => {
-    const shoot = (mode: number, yaw: number): number => {
-      const r = solo("halyard", 80, "ballast");
-      Object.assign(at(r, 2), { mode, yaw });
-      r.play(["A 5*60"]);
-      return hurt(r)[0]!;
+describe("巻いた数だけ重くなる一発", () => {
+  const turns = (r: Rig, n: number): void => { for (let i = 0; i < n; i++) r.play(["S 5*40"]); };
+  const dmg = (id: string): number => (CARDS.get(id)!.def as ActionDef).spawns![0]!.shot.dmg;
+  test("3回まで巻け、撃つと巻いた数に応じた弾が出て緩む", () => {
+    const ids = ["capstan.main", "capstan.main.one", "capstan.main.two", "capstan.main.three"];
+    [0, 1, 2, 3, 4].forEach((n) => {
+      const r = solo("capstan", 170);
+      turns(r, n);
+      expect(at(r).mode).toBe(Math.min(n, 3));
+      r.play(["A 5*24"]);
+      expect(r.w.shots.map((s) => s.source)).toEqual([ids[Math.min(n, 3)]]);
+      expect(at(r).mode).toBe(0);
+    });
+    expect(ids.every((id, i) => i === 0 || dmg(id) > dmg(ids[i - 1]!))).toBe(true);
+  });
+  test("逆巻きは、巻いた数だけ長く続く。巻いていなければ滑るだけ", () => {
+    const { frames } = (CARDS.get("capstan.spmelee")!.def as ActionDef).mode!;
+    const last = (n: number): number => {
+      const r = solo("capstan", 170);
+      turns(r, n);
+      let k = 0;
+      r.play(["6Z 5*700"], 0, () => { if (at(r).mode === 4) k++; });
+      expect(at(r).mode).toBe(0);
+      return k;
     };
-    expect(shoot(0, 0)).toBe(Math.ceil(shoot(1, 0) / 2));
-    expect(shoot(0, Math.PI)).toBe(shoot(1, Math.PI));
+    expect([0, 1, 2, 3].map(last)).toEqual([0, 1, 2, 3].map((n) => n * frames!));
   });
-  test("巻きレンズは、決まった威力までどの向きの弾も止め、使い切ると消える", () => {
-    const r = solo("halyard", 80, "fresnel");
-    r.play(["5*30", undefined, "2S"]);
-    const f = at(r, 2);
-    expect(f.shell).toBe((CARDS.get("fresnel.sub.back")!.def as ActionDef).shell!.hp);
-    f.yaw = Math.PI;
-    r.play(["A 5*60 A 5*60"]);
+  test("変形しているあいだにも巻け、変形中に撃っても緩まない", () => {
+    const r = solo("capstan", 400);
+    r.play([`${SOAR} 8S 8*32 8S 8*32 8A 8*20`]);
+    expect(at(r).st).toBe(ST.morph);
+    expect(count(r, "shoot")).toBe(1);
+    expect(at(r).mode).toBe(2);
+  });
+});
+
+describe("重り、写し灯、足を鈍らせるもの", () => {
+  const hurt = (r: Rig): number[] => r.log.filter((e) => e.t === "hit" && e.a === 2).map((e) => e.v);
+  test("重りを前へ積んだ BALLAST は、後ろへ積んだときより早く地面に着く", () => {
+    const fall = (mode: number): number => {
+      const r = solo("ballast", 300);
+      lift(at(r), 60);
+      at(r).mode = mode;
+      let n = 0;
+      while (!at(r).grounded) {
+        r.play(["5"]);
+        n++;
+      }
+      return n;
+    };
+    expect(fall(0)).toBeLessThan(fall(1) * 0.8);
+  });
+  test("投げ捨てた重りは地面に残り、近づいた敵の足元で弾ける", () => {
+    const r = solo("ballast", 120);
+    r.play([`${ready(at(r), CARDS.get("ballast.spshot.back")!)} 5*110`, undefined, "6C 6 6C*60 6*30"]);
+    const left = r.w.shots.filter((s) => s.spec.kind === "mine" && s.source === "ballast.spshot.back");
+    expect(left.length).toBe(4);
+    expect(left.every((s) => s.y < 1)).toBe(true);
+    Object.assign(at(r, 2), { x: left[0]!.x, z: left[0]!.z, y: 0, grounded: 1, st: ST.ground });
+    r.play(["5*40"]);
+    expect(r.log.some((e) => e.t === "hit" && e.a === 2 && e.s === "ballast.spshot.back")).toBe(true);
+  });
+  test("写し灯を残すと、狙ってきた弾は像へ曲がり、像が消えるとまた本人へ飛ぶ", () => {
+    const shoot = (aside: string): Rig => {
+      const r = solo("halyard", 110, "fresnel");
+      r.play(["A 5*70", undefined, `5*18 ${ready(at(r, 2), CARDS.get(aside)!)}`]);
+      return r;
+    };
+    const r = shoot("fresnel.spmelee.side");
+    const image = r.w.shots.find((s) => s.spec.lure)!;
+    expect(Math.abs(image.x - at(r, 2).x)).toBeGreaterThan(20);
     expect(hurt(r)).toEqual([]);
-    expect(f.shell).toBe(0);
+    expect(image.hp).toBeLessThan(image.spec.hp!);
     r.play(["A 5*60"]);
+    expect(hurt(r)).toEqual([]);
+    r.play([`5*${image.spec.life} A 5*60`]);
+    expect(r.w.shots.includes(image)).toBe(false);
     expect(hurt(r).length).toBe(1);
-    expect(r.log.filter((e) => e.t === "shell").map((e) => e.v)).toEqual([1, 2]);
+  });
+  test("真上から落ちる弾と格闘は、写し灯に欺かれない", () => {
+    const go = (id: string, key: string, dist: number): boolean => {
+      const r = solo(id, dist, "fresnel");
+      r.play(["5*4", undefined, ready(at(r, 2), CARDS.get("fresnel.spmelee.side")!)]);
+      r.play([`5*30 ${key} 5*110`]);
+      return r.log.some((e) => e.t === "hit" && e.a === 2);
+    };
+    expect(go("halyard", "8B", 50)).toBe(true);
+    expect(go("limpet", "5X", 150)).toBe(true);
   });
   test("絡め綱に当たると、しばらく足が遅くなる", () => {
     const far = (slow: boolean): number => {
       const r = solo("capstan", 70);
-      r.play([slow ? "S 5*90" : "5*91"]);
+      r.play([slow ? "X 5*90" : "5*91"]);
       const f = at(r, 2);
       const { x, z } = f;
       r.play(["5*40", undefined, "6C 6 6C 6*37"]);
@@ -320,19 +387,18 @@ describe("弾を防ぐ、足を鈍らせる", () => {
 });
 
 describe("地面で跳ね返る光と石", () => {
-  test("折れ光は地面で折れ、手前の低い所と奥の高い所の両方を通る", () => {
-    const r = solo("skipjack", 100);
+  test("天測照射は地面で折れ、手前の低い所と奥の高い所の両方を通る", () => {
+    const r = solo("sextant", 100);
     let after = 0;
-    r.play(["X 5*50"], 0, (w) => { after = Math.max(after, ...w.shots.map((s) => s.after)); });
+    r.play([`${ready(at(r), CARDS.get("sextant.cs")!)} 5*50`], 0, (w) => { after = Math.max(after, ...w.shots.map((s) => s.after)); });
     expect(after).toBeGreaterThan(40);
-    expect(r.log.filter((e) => e.t === "hit" && e.s === "skipjack.spshot").length).toBeGreaterThan(5);
+    expect(r.log.filter((e) => e.t === "hit" && e.s === "sextant.cs").length).toBeGreaterThan(5);
   });
-  test("折れ光は、地面から離れた相手にも下から当たる", () => {
-    const r = solo("skipjack", 90);
-    at(r).ammo.fill(1);
+  test("天測照射は、地面から離れた相手にも下から当たる", () => {
+    const r = solo("sextant", 90);
     lift(at(r, 2), 46);
-    r.play(["X 5*24"]);
-    expect(r.log.some((e) => e.t === "hit" && e.s === "skipjack.spshot")).toBe(true);
+    r.play([`${ready(at(r), CARDS.get("sextant.cs")!)} 5*24`]);
+    expect(r.log.some((e) => e.t === "hit" && e.s === "sextant.cs")).toBe(true);
   });
   test("水切り石は跳ねるたびに向き直り、横へ走って着地した相手に当たる", () => {
     const land = (wait: number): boolean => {
@@ -343,5 +409,19 @@ describe("地面で跳ね返る光と石", () => {
       return hops > 1 && hit !== undefined && r.log.some((e) => e.t === "land" && e.a === 2 && e.f <= hit.f);
     };
     expect(Array.from({ length: 24 }, (_, k) => 20 + k * 4).some(land)).toBe(true);
+  });
+  test("潮だまりに入った敵は足が鈍り、出れば戻る。味方は鈍らない", () => {
+    const r = rig([machineIndex("skipjack"), 0, 0, null], { dist: 40 });
+    const [mate, foe] = [at(r, 1), at(r, 2)];
+    r.play(["5X 5*20"]);
+    const pool = r.w.shots.find((s) => s.spec.kind === "pool")!;
+    Object.assign(foe, { x: pool.x + 4, z: pool.z });
+    Object.assign(mate, { x: pool.x - 4, z: pool.z });
+    r.play(["5*4"]);
+    expect(foe.slow).toBe(pool.spec.slow!);
+    expect(mate.slow).toBe(0);
+    foe.x += 60;
+    r.play([`5*${pool.spec.slow!}`]);
+    expect(foe.slow).toBe(0);
   });
 });

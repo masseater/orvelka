@@ -1,4 +1,4 @@
-import { BURSTS, CPU, MACHINES, SYSTEM, type Wits, actionsOf, isMelee, type Fork, type Lever } from "../tuning.ts";
+import { BURSTS, CPU, MACHINES, SYSTEM, type Wits, actionsOf, formAfter, isMelee, type Fork, type Lever } from "../tuning.ts";
 import { beat, cutOpen, forksNow, routeOpen } from "../sim/cancel.ts";
 import { basis, dashCost, speedRate } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
@@ -399,6 +399,7 @@ export class Cpu {
     if (q.aim === "power") {
       if (s.hot || s.d < 40 || (s.seen && this.roll(`e${w.frame >> 5}`, L.thrift))) return 0;
       if (a.mode?.toggle) return this.suits(me, s.d) === me.mode ? 0 : q.weight * 6;
+      if (a.mode && formAfter(a, me.mode) === me.mode) return 0;
       return s.d < s.far * 2 ? q.weight * 3 : 0;
     }
     if (q.aim === "flee") {

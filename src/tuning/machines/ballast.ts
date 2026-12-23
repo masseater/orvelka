@@ -1,12 +1,13 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
-import { STRINGS, flurry, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
+import { STRINGS, flurry, launcher, muzzleShot, pointBlank, pounce, through } from "../forms.ts";
 import { type MachineSpec, type ShotSpec, type Spawn, shot, sides, spread, stage, swing } from "../moves.ts";
 
 const round = (dmg: number, o: Partial<ShotSpec> = {}): ShotSpec =>
   shot({ look: "tracer", dmg, corr: 0.045, down: 0.4, flinch: 0.34, speed: 6.4, home: 0.42 * DEG, radius: 0.8, life: 28, ...o });
 const weight = (dmg: number, o: Partial<ShotSpec> = {}): ShotSpec =>
   shot({ look: "lob", dmg, corr: 0.25, down: 1.8, hit: "knock", speed: 4.8, home: 0.4 * DEG, radius: 2, blast: 7, life: 44, ...o });
+const cargo = shot({ look: "lob", kind: "mine", dmg: 58, corr: 0.25, down: 2, hit: "knock", speed: 0, home: 0, radius: 8, blast: 11, life: 420 });
 const GUN: [number, number, number] = [3.4, 10.5, 7];
 const closing = (i: number): Spawn[] => sides((s) => ({ at: 12 + i * 3, from: [s * GUN[0], GUN[1], GUN[2]], yaw: -s * (30 - i * 5) * DEG, shot: round(17, { corr: 0.06, down: 0.5, flinch: 0.5, home: 0.3 * DEG, life: 26 }) }));
 
@@ -14,19 +15,19 @@ export const ballast: MachineSpec = {
   id: "ballast", draft: true, name: "BALLAST", kana: "バラスト", cost: 1500, role: "連射・重心変え",
   creed: "重い船ほど、まっすぐ沈まない",
   character: {
-    plan: "二丁の連射銃を撃ち続け、重りの置き場所で守りと攻めを切り替える",
-    strong: ["連射は3発でよろけ、撃ちながらどこへでも動ける", "重りを前へ積めば、正面の弾の威力が半分になる", "重りを投げ捨てれば、12秒だけ足が速くなる"],
-    weak: ["弾倉が空になるまで弾が戻らない", "前積みの足は遅く、格闘は防げない", "1発ごとの威力が全機でいちばん軽い"],
+    plan: "二丁の連射銃を撃ち続け、重りの置き場所で、沈む速さ、銃、足のどれを取るかを選ぶ",
+    strong: ["連射は3発でよろけ、撃ちながらどこへでも動ける", "重りを前へ積むと速く落ち、着地までの隙が短い", "重りを投げ捨てると12秒だけ足が速くなり、捨てた重りは爆弾になって残る"],
+    weak: ["弾倉が空になるまで弾が戻らない", "前積みは速く沈むぶん、高い所から攻められない", "1発ごとの威力が全機でいちばん軽い"],
     range: [62, 122],
     beats: ["semaphore", "skipjack"], fears: ["cutwater"],
     partner: "連射でよろけた相手に、重い一発を合わせること",
-    unique: "4つの重りを前、後ろ、投げ捨てで動かす。前は弾を防ぎ、後ろは銃の反動を押さえ、捨てると軽くなる",
+    unique: "4つの重りを前、後ろ、投げ捨てで動かす。前は速く沈み、後ろは銃の反動を押さえ、捨てると軽くなる",
     assist: "呼ばない。二丁で撃ち続ける",
     style: { melee: 0.26, high: 0.24, hop: 0.4, fly: 0.3 },
   },
   hp: 520, dashes: 6, lock: 152, walk: 0.45, rise: 1, dash: 3.14, cruise: 1.88, turn: 5.2 * DEG, crawler: false,
   inertia: { hold: 0.988, push: 0.011, brake: 0.96, bend: 0.7 * DEG, low: 0.66 },
-  modes: [{ name: "前積み", speed: 0.94, dashes: 6, plate: { rate: 0.5, arc: 60 * DEG } }, { name: "後ろ積み", speed: 0.99, dashes: 6 }, { name: "空船", speed: 1.13, dashes: 8 }],
+  modes: [{ name: "前積み", speed: 0.97, dashes: 6, sink: 1.5 }, { name: "後ろ積み", speed: 0.99, dashes: 6 }, { name: "空船", speed: 1.13, dashes: 8 }],
   morph: {
     name: "砲台船", speed: 2.14, burst: 3.2, turn: 2.4 * DEG, climb: 0.72, dive: 1, cost: 650, drain: 17, slide: 18,
     arms: {
@@ -82,24 +83,24 @@ export const ballast: MachineSpec = {
       spawns: spread(7, closing).flat(),
     }],
     spShot: {
-      id: "ballast.spshot", label: "積み替え", help: "重りを前と後ろで動かす。前は正面の弾を半分に防ぎ、後ろは銃が強くなる。空船のあいだは重りを呼び戻す", weapon: "special",
+      id: "ballast.spshot", label: "積み替え", help: "重りを前と後ろで動かす。前は落ちるのが速くなり、後ろは銃が強くなる。空船のあいだは重りを呼び戻す", weapon: "special",
       use: { for: "power", at: [0, 400], weight: 0.5 },
       start: 7, total: 20, move: "stop", slip: 0.97, face: "keep", mode: { toggle: true }, camera: cam.pose(14, { ease: 6, back: 18, dolly: 0.84, orbit: -18, rise: -5, fov: 0 }),
       lever: {
         back: {
-          id: "ballast.spshot.back", label: "投げ荷", help: "4つの重りをまとめて投げ捨てる。12秒だけ身軽になり、そのあと前積みに戻る", weapon: "shot", ammo: { max: 1, reload: 720, mode: "all" },
-          use: { for: "poke", at: [10, 90], weight: 1.4 },
+          id: "ballast.spshot.back", label: "投げ荷", help: "4つの重りをまとめて投げ捨てる。12秒だけ身軽になる。重りは地面に7秒残り、近づいた敵の足元で弾ける", weapon: "shot", ammo: { max: 1, reload: 720, mode: "all" },
+          use: { for: "poke", at: [20, 110], weight: 1.4 },
           start: 13, total: 40, move: "stop", slip: 0.95, face: "follow", mode: { set: 2, frames: 720 }, camera: cam.burst(13),
-          spawns: [-13, -4, 4, 13].map((a, i) => ({ at: 13 + (i % 2) * 3, from: [-a * 0.3, 12, 4], yaw: a * DEG, shot: weight(56) })),
+          spawns: [-15, -5, 5, 15].map((a, i) => ({ at: 13 + (i % 2) * 3, from: [-a * 0.3, 12, 4], yaw: a * DEG, shot: weight(52, { kind: "lob", blast: undefined, life: 110, leave: cargo }) })),
         },
       },
     },
     spMelee: {
-      id: "ballast.spmelee", label: "船首当て", help: "重りを前へ束ね、正面の弾を弾きながらぶつかる", weapon: "special", ammo: { max: 1, reload: 540, mode: "all" }, cost: 900,
-      use: { for: "ward", at: [0, 74], weight: 1.6 },
-      start: 9, total: 50, move: "stop", slip: 0.88, face: "follow", barrier: { from: 4, to: 32 }, camera: [cam.charge(4, 34)],
-      glide: { from: 6, to: 32, speed: 3.1, toward: "enemy", lift: 0 },
-      blow: stage({ dmg: 88, corr: 0.2, down: 2, start: 9, active: 24, total: 50, hit: "knock", launch: [1.4, 1], reach: 12.5, arc: 80 * DEG }),
+      id: "ballast.spmelee", label: "錘引き", help: "重りを放り、引かれる勢いでレバーの向きへ跳ぶ。跳んだ先に敵がいれば、重りごとぶつかる", weapon: "special", ammo: { max: 2, reload: 420, mode: "each" }, cost: 600,
+      use: { for: "flee", at: [0, 80], weight: 1.8 },
+      start: 6, total: 32, move: "stop", slip: 0.96, face: "lever", camera: cam.wide(2, 26, { dolly: 1.1 }),
+      glide: { from: 2, to: 22, speed: 3.3, toward: "lever", lift: 0.2 },
+      blow: stage({ dmg: 72, corr: 0.2, down: 2, start: 6, active: 16, total: 32, hit: "knock", launch: [1.4, 1], reach: 12.5, arc: 80 * DEG }),
       lever: {
         back: {
           id: "ballast.spmelee.back", label: "反動跳び", help: "二丁の反動でレバーの向きへ跳び退きながら撃つ", weapon: "shot", cost: 800,
@@ -127,7 +128,7 @@ export const ballast: MachineSpec = {
     n: swing("ballast.n", "鉛拳 二段", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 13, camera: cam.cut(44) }), stage({ dmg: 78, corr: 0.18, down: 1.3, start: 12, total: 45, hit: "knock", launch: [2.1, 0.7], camera: cam.finish(38) })], { approach: 14, hold: 11.5, rush: 22, speed: 2.8 }),
     f: swing("ballast.f", "錘突き", [stage({ dmg: 81, corr: 0.22, down: 1.9, start: 13, total: 46, hit: "knock", launch: [2.6, 0.4], lunge: 2.2, camera: cam.finish(38, { orbit: 48, dolly: 0.8 }) })], { approach: 14, hold: 11.5, rush: 25, speed: 3 }),
     s: swing("ballast.s", "振り子 二段", [stage({ dmg: 54, corr: 0.2, down: 1.7, start: 14, arc: 110 * DEG, reach: 15.5, camera: cam.cut(48) }), stage({ dmg: 66, corr: 0.18, down: 1.3, start: 12, total: 45, arc: 110 * DEG, reach: 15.5, hit: "knock", launch: [1.2, 1.1], camera: cam.finish(38, { orbit: 54 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.6, bend: 4.4 * DEG }),
-    b: swing("ballast.b", "吊り鐘落とし", [stage({ dmg: 76, corr: 0.2, down: 1.7, start: 15, total: 44, hit: "bounce", launch: [0.4, -1.1], camera: cam.finish(38, { orbit: 40, dolly: 0.84, rise: -12 }) })], { approach: 14, hold: 11.5, rush: 16 }),
+    b: pounce("ballast.b", "底荷落とし", "跳び上がり、重りを足元へ束ねて相手の上へ落ちる", { lift: 1.4, speed: 2.4, sink: 3.3 }, { dmg: 80, reach: 14.5 }),
     d: through("ballast.d", "流し錘", 3.4, { dmg: 73, corr: 0.2, start: 16, reach: 14.5, launch: [0.9, 1] }, { rush: 20, speed: 3.2, approach: 44 }),
   },
 };

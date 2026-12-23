@@ -41,14 +41,12 @@ const next = (i, c) => {
   }
   return [...by].map(([word, to]) => `${word} ${[...new Set(to)].join("、")}`).join("。");
 };
-const REFILL = { land: "着地で全部", never: "技で戻す" };
 const ammo = (c) => {
   const a = c.def.ammo;
   const time = a && Math.round(a.reload / 6) / 10;
-  if (a) return `${a.max}発、${a.mode === "each" ? `${time}秒で1発` : a.mode === "all" ? `${time}秒で全部` : REFILL[a.mode]}`;
+  if (a) return `${a.max}発、${a.mode === "each" ? `${time}秒で1発` : a.mode === "all" ? `${time}秒で全部` : "着地で全部"}`;
   const lender = actionsOf(MACHINES[c.machine])[c.slot];
-  if (lender?.ammo && lender.id !== c.id) return `${lender.label}と共用`;
-  return c.def.loop?.cost ? "ブーストで撃つ" : "";
+  return lender?.ammo && lender.id !== c.id ? `${lender.label}と共用` : "";
 };
 const flight = (m) => {
   const q = m.morph;

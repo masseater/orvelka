@@ -43,6 +43,7 @@ export function ready(f: Fighter, c: MoveCard): string {
   const need = MACHINES[c.machine]!.charge;
   f.ammo = f.ammo.map(() => 9);
   if (c.mode >= 0) f.mode = c.mode;
+  if (!isMelee(c.def) && c.def.mode?.release) f.mode = c.def.mode.release - 1;
   const source = sourceOf(c);
   if (source) return `${ready(f, source)} 5*5 ${LEAN[c.forks[0]!.lever ?? "n"]}${BUTTON[c.forks[0]!.press]}`;
   if (c.fly) return `${SOAR} ${press(c.key)}`;

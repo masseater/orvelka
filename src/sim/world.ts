@@ -27,6 +27,7 @@ function kill(w: World, slot: number): void {
   setState(f, ST.dead, SYSTEM.react.respawnFrames);
   f.hp = 0;
   f.vx = 0; f.vy = 0; f.vz = 0;
+  f.kickX = 0; f.kickZ = 0;
   f.stop = 0;
   w.gauge[f.team as 0 | 1] = Math.max(0, w.gauge[f.team as 0 | 1] - m.cost);
 }
@@ -63,7 +64,7 @@ function respawn(w: World, slot: number): void {
   f.hp = Math.ceil(m.hp * Math.min(1, left / m.cost) - 1e-9);
   f.boost = SYSTEM.boostMax;
   f.corr = 0; f.taken = 0; f.downValue = 0; f.yellow = 0; f.hard = 0; f.flinch = 0; f.grounded = 0; f.mode = 0; f.modeLeft = 0;
-  f.fold = 0; f.skips = m.skip?.times ?? 0; f.slow = 0; f.shell = 0; f.shellLeft = 0;
+  f.fold = 0; f.skips = m.skip?.times ?? 0; f.slow = 0;
   loadAmmo(f, true);
   setState(f, ST.enter);
   emit(w, "spawn", f, left < m.cost ? 1 : 0);

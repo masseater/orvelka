@@ -100,6 +100,7 @@ export const ACTS: Record<string, Act> = {
     ready: { ...lean(0.65), headX: 0.1, ...arms([0.3, 0.3, -1.3], [-0.65, 0.05, -2.0, -0.2]) },
     fire: { ...lean(-0.45), ...arms([0.55, 0.8, -0.6], [-1.6, 0.06, -0.04]), lg: -0.4 }, legs: "brace",
   },
+  "fresnel.spmelee.side": { ready: { ...lean(-0.3, 0.4), headX: -0.1, ...arms([0.55, 0.8, -0.5], [-2.6, 0.3, -0.1]) }, legs: "charge" },
   "fresnel.cs": { ready: { ...SUPPORT }, aim: "R", two: true, kick: 2.3, legs: "brace" },
   "fresnel.super": { ready: { ...SUPPORT, ...lean(0.1) }, aim: "R", two: true, kick: 0.6, legs: "kneel", shake: 1.7 },
 
@@ -113,7 +114,7 @@ export const ACTS: Record<string, Act> = {
   "sextant.sub": { ready: { ...lean(0.1, 0.3), ...armL([-1.2, 0.35, -1.7, -0.2]), pack: 0.5 }, fire: { ...lean(-0.25, -0.1), ...armL([-2.75, 0.3, -0.08]), pack: 1 }, legs: "none" },
   "sextant.spshot": { ready: { ...SUPPORT }, aim: "R", two: true, kick: 1.8, legs: "brace" },
   "sextant.spmelee": { ready: { ...lean(-0.25), ...arms([0.55, 0.8, -0.5], [0.6, 0.95, -0.35]), pack: 0.9 }, legs: "leap" },
-  "sextant.cs": { ready: { ...SUPPORT }, aim: "R", two: true, kick: 2.3, legs: "kneel" },
+  "sextant.cs": { ready: { ...SUPPORT, ...lean(0.1) }, aim: "R", two: true, kick: 0.5, legs: "kneel", shake: 1.1 },
   "sextant.super": { ready: { ...lean(0.5), headX: 0.2, ...arms([-0.6, 0.05, -1.9, 0.3], [-0.6, 0.05, -1.9, -0.3]) }, fire: { ...lean(-0.5), headX: -0.2, ...arms([-1.9, 1.0, -0.12], [-1.9, 1.0, -0.12]), pack: 1.3 }, legs: "stand" },
 
   "harpoon.main.a": { ready: { ...lean(0.1), rx: 0.3, rz: 0.4, re: -0.6 }, aim: "L", lead: -0.5, kick: 1.4, legs: "none" },

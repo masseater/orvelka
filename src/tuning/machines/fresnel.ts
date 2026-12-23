@@ -13,8 +13,8 @@ export const fresnel: MachineSpec = {
   creed: "光は、曲げた数だけ逃げ道を消す",
   character: {
     plan: "左右にレンズを置き、一人で三方向から撃って着地の逃げ道を消す",
-    strong: ["置きレンズがあるあいだ、1発の主射が3本になる", "主射も照射も遠くまで届く", "照射をレバーで横へ曲げられる"],
-    weak: ["レンズは弾1発で壊れる", "近づかれたときの手が閃光環しかない", "落ちる手がレンズを置いた直後だけ"],
+    strong: ["置きレンズがあるあいだ、1発の主射が3本になる", "主射も照射も遠くまで届き、照射はレバーで横へ曲げられる", "光の像を残し、自分を狙う弾をそちらへ曲げられる"],
+    weak: ["レンズは弾1発で壊れる", "像は格闘を欺けず、近づかれたときの手が閃光環しかない", "落ちる手がレンズを置いた直後だけ"],
     range: [104, 160],
     beats: ["halyard", "foghorn"], fears: ["fid", "limpet"],
     partner: "近づく敵を止め、レンズを置く時間を作ること",
@@ -56,11 +56,6 @@ export const fresnel: MachineSpec = {
           start: 12, total: 34, move: "stop", slip: 0.96, face: "keep", camera: cam.wide(4, 30),
           spawns: sides((s) => ({ at: 12, from: [s * 8, 16, 4], shot: lens({ speed: 5, seek: 42, park: 48, life: 420, shots: 3 }) })),
         },
-        back: {
-          id: "fresnel.sub.back", label: "巻きレンズ", help: "2枚を自分のまわりに回し、合わせて90の威力まで、どの向きの弾も曲げて逃がす。攻めのレンズは置けなくなる", weapon: "special",
-          use: { for: "power", at: [60, 260], weight: 0.9 },
-          start: 9, total: 24, move: "stop", slip: 0.97, face: "keep", shell: { hp: 90, frames: 720 }, camera: cam.wide(2, 20, { dolly: 1.06 }),
-        },
       },
     }],
     spShot: {
@@ -75,6 +70,13 @@ export const fresnel: MachineSpec = {
       start: 13, total: 40, move: "stop", slip: 0.95, face: "snap", camera: cam.burst(13),
       spawns: [{ at: 13, from: [0, 13, 5], shot: shot({ look: "wave", dmg: 29, corr: 0.15, down: 0.6, hit: "stun", speed: 3.2, home: 0, radius: 2.4, grow: 0.22, life: 17, pierce: true }) }],
       lever: {
+        side: {
+          id: "fresnel.spmelee.side", label: "写し灯", help: "レバーの向きへ滑り、元の場所に自分の光の像を残す。3秒のあいだ、自分を狙う弾は像へ曲がる。格闘と、真上から落ちる弾は欺けない", weapon: "special", ammo: { max: 1, reload: 900, mode: "all" },
+          use: { for: "ward", at: [50, 260], weight: 1.4 },
+          start: 3, total: 30, move: "stop", slip: 0.97, face: "follow", camera: cam.wide(2, 26, { dolly: 1.1 }),
+          glide: { from: 4, to: 24, speed: 2.9, toward: "lever", lift: 0.2 },
+          spawns: [{ at: 3, from: [0, 9.5, 0], shot: shot({ look: "lens", kind: "drone", dmg: 0, speed: 0, home: 0, radius: 3.4, life: 180, hp: 90, lure: true }) }],
+        },
         back: {
           id: "fresnel.spmelee.back", label: "引き環", help: "後ろへ跳びながら輪を残す", weapon: "special", cost: 700,
           use: { for: "flee", at: [0, 40], weight: 2.2 },

@@ -85,10 +85,9 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 昇る、降りる | ジャンプで昇り、2回押すと降りる。昇ってもブーストは余分に減らない | IB | [用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html)、[システム](https://w.atwiki.jp/exvs2infiniteboost/pages/500.html) | 同じ |
 | 前へ2回入れる | ロックした相手の方へ急に向く | IB | [用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html) | 同じ。16F で最大144度 |
 | 解いたとき | 大きく滑る。変形してすぐ解くことが移動の手段になる | IB | 同上 | 勢いのまま31〜45m 滑る。ダッシュの終わりの約2倍 |
-| 飛び続けられる長さ | 7.7秒が標準。ダッシュは4秒前後 | IB | 同上 | 7.3秒。飛びながらブーストで撃つ OUTRIGGER だけ9.6秒 |
+| 飛び続けられる長さ | 7.7秒が標準。ダッシュは4秒前後 | IB | 同上 | 7.3秒。幅の広い OUTRIGGER だけ7.8秒 |
 | 誘導 | 変形しても切れない | IB | 同上 | 同じ |
-| 変形中の照射 | 機首を相手に合わせて当てる | 2 | [変形機体の解説](https://dengekionline.com/articles/8916/) | 同じ。撃っているあいだ、旋回が半分になる |
-| 弱み | 軸が合うと、ふつうの射撃も避けきれない。2機に狙われると着地を取られる | 2 | 同上 | 規則で作る。変形中に避ける手段がないので、そのまま弱みになる |
+| 弱み | 軸が合うと、ふつうの射撃も避けきれない。2機に狙われると着地を取られる | 2 | [変形機体の解説](https://dengekionline.com/articles/8916/) | 規則で作る。変形中に避ける手段がないので、そのまま弱みになる |
 
 ## 押し続けて撃つ射撃
 
@@ -97,7 +96,7 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 足 | 止めずに撃ち続ける | [ペイルライダー](https://w.atwiki.jp/exvs2infiniteboost/pages/359.html) | 同じ |
 | よろけるまで | 3発か4発が多い | [DV](https://w.atwiki.jp/exvs2infiniteboost/pages/486.html)と[テスタロッサ](https://w.atwiki.jp/exvs2infiniteboost/pages/810.html)は3発、[カラミティ](https://w.atwiki.jp/exvs2infiniteboost/pages/131.html)は4発 | BALLAST は3発。空船のときは4発 |
 | 強制ダウンまで | 13発が多い | [ハルート](https://w.atwiki.jp/exvs2infiniteboost/pages/334.html)、[カラミティ](https://w.atwiki.jp/exvs2infiniteboost/pages/131.html) | BALLAST は13発。OUTRIGGER は1発が重く、よろけは1発、強制ダウンは4発 |
-| 弾の戻り方 | 撃ち切ってから全部戻る | [ペイルライダー](https://w.atwiki.jp/exvs2infiniteboost/pages/359.html) | BALLAST は同じ。OUTRIGGER は弾を持たず、ブーストで撃つ |
+| 弾の戻り方 | 撃ち切ってから全部戻る | [ペイルライダー](https://w.atwiki.jp/exvs2infiniteboost/pages/359.html) | BALLAST は同じ。OUTRIGGER は1.2秒に1発ずつ戻り、12発まで続けて撃てる |
 
 ## ブーストを使い切ったあとの動き
 
@@ -105,7 +104,7 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 
 | 出せるもの | 出せないもの |
 | --- | --- |
-| 射撃、格闘、跳び上がって斬り下ろす格闘、ブーストを使わない特殊格闘、盾 | ダッシュ、ステップ、ジャンプ、変形、ブーストを使う特殊格闘、ブーストで撃つ射撃 |
+| 射撃、格闘、跳び上がって斬り下ろす格闘、ブーストを使わない特殊格闘、盾 | ダッシュ、ステップ、ジャンプ、変形、ブーストを使う特殊格闘 |
 
 SKIPJACK は、ブーストを使わずに跳ねる特殊格闘と、レバーを入れて落ちると着地せずに跳ね返る性質で、使い切ったあとも動く。
 

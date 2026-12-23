@@ -4,10 +4,10 @@ import { type ActionDef, CARDS, MACHINES, type MoveCard, actionsOf, isMelee, var
 import { type Item, formsOf, linesOf, stockOf } from "../src/ui/stock.ts";
 import { ready, rig } from "./drive.ts";
 
-const LASTS = new Set(["mine", "wall", "drone", "fog"]);
+const LASTS = new Set(["mine", "wall", "drone", "fog", "pool"]);
 const lasting = (c: MoveCard): boolean => {
   if (isMelee(c.def) || c.weapon === "super" || c.weapon === "counter") return false;
-  return !!c.def.assist || !!c.def.mode?.frames || !!c.def.shell || !!c.def.spawns?.some((s) => LASTS.has(s.shot.kind) && s.shot.life >= 60);
+  return !!c.def.assist || !!c.def.mode?.frames || !!c.def.spawns?.some((s) => LASTS.has(s.shot.kind) && s.shot.life >= 60);
 };
 const sorted = <T>(list: readonly T[]): T[] => list.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 

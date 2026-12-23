@@ -104,14 +104,6 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     emit(w, "deflect", v, 0, "", h.attacker.slot, h);
     return "deflect";
   }
-  if (!h.melee && v.shell > 0) {
-    v.shell = Math.max(0, v.shell - h.dmg);
-    emit(w, "deflect", v, 0, "", h.attacker.slot, h);
-    if (v.shell > 0) return "deflect";
-    v.shellLeft = 0;
-    emit(w, "shell", v, 2);
-    return "deflect";
-  }
   if (h.melee && braced(v)) {
     emit(w, h.remote ? "deflect" : "counter", v, 0, "", h.attacker.slot, h);
     return h.remote ? "deflect" : "counter";
@@ -120,10 +112,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const vb = burstOf(v);
   const ab = burstOf(h.attacker);
   const lying = v.st === ST.down;
-  const plate = spec(v).modes[v.mode]!.plate;
-  const plated = plate !== undefined && !h.melee && angle <= plate.arc;
-  const flinch = h.flinch * (plated ? plate.rate : 1);
-  let rate = h.rate * (vb ? vb.guard : 1) * (plated ? plate.rate : 1);
+  let rate = h.rate * (vb ? vb.guard : 1);
   if (ab) rate *= h.melee ? ab.melee : ab.shot;
   rate *= tier(SYSTEM.guts.attack, h.attacker.hp / h.attacker.hpMax) * tier(SYSTEM.guts.guard[spec(v).cost]!, v.hp / v.hpMax);
   if (lying) rate *= SYSTEM.damage.downedRate;
@@ -169,8 +158,8 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     if (forced) v.sf = 0;
     return "hit";
   }
-  if (!forced && flinch < 1) {
-    v.flinch += flinch;
+  if (!forced && h.flinch < 1) {
+    v.flinch += h.flinch;
     if (v.flinch < 1 - 1e-9 && !isReacting(v)) return "hit";
     v.flinch = 0;
   }

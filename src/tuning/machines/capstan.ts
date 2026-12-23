@@ -1,40 +1,43 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
 import { STRINGS, flurry, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
-import { type MachineSpec, type ShotSpec, shot, spread, stage, swing } from "../moves.ts";
+import { type ActionDef, type MachineSpec, type ShotSpec, shot, spread, stage, swing } from "../moves.ts";
 
 const GUN: [number, number, number] = [3.6, 12, 12];
-const slug = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "lance", dmg: 98, corr: 0.35, down: 2.5, hit: "stagger", speed: 8.8, home: 0.34 * DEG, radius: 1.5, ...o });
-const wound = [{ of: "capstan.main", add: 2 }, { of: "capstan.spshot", add: 1 }] as const;
+const slug = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "lance", dmg: 84, corr: 0.3, down: 2, speed: 8.4, home: 0.4 * DEG, radius: 1.3, ...o });
+const wound = (id: string, label: string, help: string, start: number, total: number, kick: number, o: Partial<ShotSpec>): ActionDef => ({
+  id, label, help, weapon: "shot", feed: "capstan.main", use: { for: "poke", at: [24, 186], weight: 5 }, start, total, move: "free", face: "arc", arc: 85 * DEG, kick, mode: { set: 0 },
+  spawns: [{ at: start, from: GUN, shot: slug(o) }],
+});
 
 export const capstan: MachineSpec = {
   id: "capstan", draft: true, name: "CAPSTAN", kana: "キャプスタン", cost: 3000, role: "重射撃・巻き上げ",
   creed: "回した数だけ、重いものが動く",
   character: {
-    plan: "重い一発で着地を撃ち、隙を見て巻胴を巻き、溜まったら逆に回して攻める",
-    strong: ["主射が1発で100近い威力を持ち、太くて速い", "3回巻けば、10秒のあいだ速い2連射になる", "変形しているあいだにも弾を巻ける"],
-    weak: ["弾は自分で巻かないと戻らない", "撃つたびに反動で後ろへ下がり、連射が遅い", "巻いているあいだは無防備になる"],
+    plan: "隙を見て巻胴を巻き、重くした一発で着地を撃つ。巻いた分をほどけば、速くなって攻められる",
+    strong: ["巻いた数だけ、次の主射が重く、太く、速くなる", "巻いた分をほどくと足が速くなり、反動も消える", "変形して飛んでいるあいだにも巻ける"],
+    weak: ["巻いているあいだは無防備で、撃てば緩みに戻る", "巻いていない主射は平凡", "重い一発ほど、反動で後ろへ下がる"],
     range: [92, 156],
     beats: ["sextant"], fears: ["fid"],
     partner: "巻くための数秒を、敵の目を引いて作ること",
-    unique: "棒を押して巻胴を回すと、弾と逆巻きのゲージが同時に溜まる",
+    unique: "棒を押して巻胴を3回まで巻く。巻いた分は、次の一発の重さにも、速く動く時間にも換えられる",
     assist: "呼ばない。巻く時間を相方に頼る",
     style: { melee: 0.2, high: 0.32, hop: 0.46, fly: 0.36 },
   },
   hp: 700, dashes: 8, lock: 186, walk: 0.45, rise: 1.08, dash: 3.5, cruise: 1.95, turn: 4.6 * DEG, crawler: false,
   inertia: { hold: 0.99, push: 0.01, brake: 0.962, bend: 0.6 * DEG, low: 0.65 },
-  modes: [{ name: "巻き", speed: 0.96, dashes: 8 }, { name: "逆巻き", speed: 1.1, dashes: 9 }],
+  modes: [...["緩み", "一巻き", "二巻き", "三巻き"].map((name) => ({ name, speed: 0.98, dashes: 8 })), { name: "逆巻き", speed: 1.1, dashes: 9 }],
   morph: {
     name: "砲艦", speed: 2.95, burst: 4.2, turn: 1.8 * DEG, climb: 0.8, dive: 1.2, cost: 680, drain: 17, slide: 20,
     arms: {
       main: {
-        id: "capstan.fly.main", label: "舳先砲", help: "変形中。舳先の向いた先へ重い一発を撃つ。向きを合わせないと当たらない", weapon: "shot", feed: "capstan.main",
+        id: "capstan.fly.main", label: "舳先砲", help: "変形中。舳先の向いた先へ撃つ。向きを合わせないと当たらない。巻胴は緩まない", weapon: "shot", feed: "capstan.main",
         use: { for: "punish", at: [40, 190], weight: 4 },
         start: 11, total: 34, move: "free", face: "keep", kick: 0.2,
-        spawns: [{ at: 11, from: [0, 8, 16], nose: 12 * DEG, shot: slug({ dmg: 92 }) }],
+        spawns: [{ at: 11, from: [0, 8, 16], nose: 12 * DEG, shot: slug({ dmg: 88, speed: 8.8 }) }],
       },
-      spMelee: {
-        id: "capstan.fly.spmelee", label: "空巻き", help: "変形中。飛びながら巻胴を回し、弾を1発巻く", weapon: "special", cost: 300, refill: [{ of: "capstan.main", add: 1 }],
+      sub: {
+        id: "capstan.fly.sub", label: "空巻き", help: "変形中。飛びながら巻胴を1回巻く", weapon: "special", cost: 300, mode: { wind: 3 },
         use: { for: "power", at: [60, 400], weight: 2 },
         start: 14, total: 30, move: "free", face: "keep", pace: 0.88,
       },
@@ -44,9 +47,9 @@ export const capstan: MachineSpec = {
   charge: { shot: 105, melee: 110 },
   routes: [
     ["main", "fire", ["sub", "spShot", "spMelee"]],
-    ["sub", "fire", ["main", "spShot", "spMelee"]],
-    ["spShot", "fire", ["main", "sub", "spMelee", "melee"]],
-    ["spMelee", "fire", ["main", "spShot", "spMelee", "morph"]],
+    ["sub", "fire", ["main", "sub", "spShot", "spMelee", "morph"]],
+    ["spShot", "fire", ["main", "sub", "spMelee"]],
+    ["spMelee", "fire", ["main", "sub", "spShot", "melee", "morph"]],
     ["chargeShot", "fire", ["main", "sub", "spMelee"]],
     ["melee", "hit", ["spMelee"]],
   ],
@@ -56,47 +59,54 @@ export const capstan: MachineSpec = {
     { from: STRINGS, press: "main", to: pointBlank("capstan.shot", "砲口当て", "大砲を押し当てて撃つ。すぐ終わる強制ダウン", 12, [{ at: 12, from: [3, 11, 9], shot: muzzleShot({ look: "lance", dmg: 124, speed: 8.8 }) }]) },
   ],
   actions: {
-    main: [{
-      id: "capstan.main", label: "巻き砲", help: "太くて速い一発。5発を撃ち切ると、巻くまで戻らない", weapon: "shot", ammo: { max: 5, reload: 1, mode: "never" },
-      use: { for: "poke", at: [24, 186], weight: 5 },
-      start: 17, total: 44, move: "free", face: "arc", arc: 85 * DEG, kick: 0.55,
-      spawns: [{ at: 17, from: GUN, shot: slug() }],
-    }, {
-      id: "capstan.main.reverse", label: "逆巻き砲", help: "逆巻きのとき。反動が消え、1発の弾で2回続けて撃つ", weapon: "shot", feed: "capstan.main",
-      use: { for: "poke", at: [24, 186], weight: 5 },
-      start: 13, total: 40, move: "free", face: "arc", arc: 100 * DEG,
-      spawns: [13, 23].map((at) => ({ at, from: GUN, shot: slug({ dmg: 78, down: 2, home: 0.44 * DEG }) })),
-    }],
+    main: [
+      {
+        id: "capstan.main", label: "巻き砲", help: "足を止めない一発。巻胴を巻いてから撃つと重くなる", weapon: "shot", ammo: { max: 4, reload: 270, mode: "each" },
+        use: { for: "poke", at: [24, 186], weight: 5 },
+        start: 15, total: 38, move: "free", face: "arc", arc: 85 * DEG, kick: 0.12,
+        spawns: [{ at: 15, from: GUN, shot: slug() }],
+      },
+      wound("capstan.main.one", "一巻き砲", "1回巻いたとき。太く速い一発。撃つと緩む", 16, 40, 0.3, { dmg: 98, down: 2.5, speed: 9, radius: 1.5 }),
+      wound("capstan.main.two", "二巻き砲", "2回巻いたとき。当たれば吹き飛ばす。撃つと緩む", 17, 43, 0.5, { dmg: 114, corr: 0.35, down: 3, hit: "knock", speed: 9.6, home: 0.38 * DEG, radius: 1.8 }),
+      wound("capstan.main.three", "三巻き砲", "3回巻いたとき。いちばん重い一発。反動で大きく下がり、撃つと緩む", 18, 47, 0.8, { dmg: 136, corr: 0.4, down: 4, hit: "knock", speed: 10.2, home: 0.36 * DEG, radius: 2.2 }),
+      {
+        id: "capstan.main.reverse", label: "ほどき砲", help: "逆巻きのとき。反動が消え、出が速くなる", weapon: "shot", feed: "capstan.main",
+        use: { for: "poke", at: [24, 186], weight: 5 },
+        start: 12, total: 29, move: "free", face: "arc", arc: 110 * DEG,
+        spawns: [{ at: 12, from: GUN, shot: slug({ dmg: 78, speed: 8.8, home: 0.46 * DEG }) }],
+      },
+    ],
     sub: [{
-      id: "capstan.sub", label: "絡め綱", help: "重りの付いた綱を投げて絡める。当たった相手は5秒のあいだ足が鈍る", weapon: "shot", ammo: { max: 1, reload: 420, mode: "all" },
-      use: { for: "poke", at: [20, 140], weight: 2.6 },
-      start: 13, total: 40, move: "stop", slip: 0.95, face: "follow",
-      spawns: [{ at: 13, from: [-3, 12, 5], shot: shot({ look: "hook", dmg: 38, corr: 0.15, down: 0.8, speed: 6, home: 0.9 * DEG, radius: 1.4, slow: 300 }) }],
-    }],
-    spShot: {
-      id: "capstan.spshot", label: "逆巻き", help: "巻胴を逆に回す。10秒のあいだ速くなり、主射が2連射になる。3回巻くと使える", weapon: "special", ammo: { max: 3, reload: 1, mode: "never", start: 0, use: 3 },
-      use: { for: "power", at: [0, 400], weight: 3 },
-      start: 10, total: 22, move: "stop", slip: 0.97, face: "keep", mode: { set: 1, frames: 600 }, camera: cam.pose(18, { orbit: 30, dolly: 0.72 }),
-    },
-    spMelee: {
-      id: "capstan.spmelee", label: "巻き込み", help: "棒を押して巻胴を回し、弾を2発巻く。まわりの敵は棒で払う", weapon: "special", cost: 800, refill: wound,
+      id: "capstan.sub", label: "巻き込み", help: "棒を押して巻胴を1回巻く。3回まで溜まり、次の主射が重くなる。まわりの敵は棒で払う", weapon: "special", cost: 600, mode: { wind: 3 },
       use: { for: "power", at: [44, 400], weight: 2.4 },
-      start: 15, total: 40, move: "stop", slip: 0.95, face: "keep", camera: cam.wide(2, 34, { dolly: 1.08 }),
-      blow: stage({ dmg: 70, corr: 0.2, down: 2, start: 10, active: 8, total: 40, reach: 16, arc: 180 * DEG, hit: "knock", launch: [2, 0.8] }),
+      start: 15, total: 36, move: "stop", slip: 0.95, face: "keep", camera: cam.wide(2, 32, { dolly: 1.08 }),
+      blow: stage({ dmg: 66, corr: 0.2, down: 2, start: 8, active: 8, total: 36, reach: 16, arc: 180 * DEG, hit: "knock", launch: [2, 0.8] }),
       lever: {
         side: {
-          id: "capstan.spmelee.side", label: "巻き流し", help: "横へ滑りながら巻く。巻けるのは1発だけ", weapon: "special", cost: 900, refill: [{ of: "capstan.main", add: 1 }],
+          id: "capstan.sub.side", label: "巻き流し", help: "横へ滑りながら巻胴を1回巻く", weapon: "special", cost: 800, mode: { wind: 3 },
           use: { for: "flee", at: [0, 120], weight: 1.6 },
           start: 13, total: 32, move: "stop", slip: 0.97, face: "follow", camera: cam.wide(2, 28, { dolly: 1.1 }),
           glide: { from: 2, to: 24, speed: 3, toward: "lever", lift: 0.2 },
         },
       },
+    }],
+    spShot: {
+      id: "capstan.spshot", label: "絡め綱", help: "重りの付いた綱を投げて絡める。当たった相手は5秒のあいだ足が鈍る", weapon: "shot", ammo: { max: 1, reload: 480, mode: "all" },
+      use: { for: "poke", at: [20, 140], weight: 2.6 },
+      start: 13, total: 40, move: "stop", slip: 0.95, face: "follow",
+      spawns: [{ at: 13, from: [-3, 12, 5], shot: shot({ look: "hook", dmg: 38, corr: 0.15, down: 0.8, speed: 6, home: 0.9 * DEG, radius: 1.4, slow: 300 }) }],
+    },
+    spMelee: {
+      id: "capstan.spmelee", label: "逆巻き", help: "巻胴がほどける勢いで、レバーの向きへ滑る。巻いてあれば、1巻きにつき3.5秒のあいだ速くなり、主射の反動が消える", weapon: "special", cost: 700, mode: { release: 4, frames: 210 },
+      use: { for: "power", at: [0, 170], weight: 3 },
+      start: 7, total: 28, move: "stop", slip: 0.97, face: "follow", camera: cam.wide(2, 24, { dolly: 1.1 }),
+      glide: { from: 2, to: 20, speed: 3.2, toward: "lever", lift: 0.2 },
     },
     chargeShot: {
-      id: "capstan.cs", label: "芯抜き", help: "二人まとめて貫く長い一発。巻いた弾は使わない", weapon: "shot",
+      id: "capstan.cs", label: "芯抜き", help: "二人まとめて貫く長い一発。巻胴は緩まない", weapon: "shot",
       use: { for: "punish", at: [50, 200], weight: 2.4 },
       start: 16, total: 54, move: "stop", slip: 0.93, face: "follow", camera: cam.snipe(16),
-      spawns: [{ at: 16, from: GUN, shot: shot({ look: "lance", dmg: 126, corr: 0.4, down: 4, hit: "knock", speed: 10, home: 0.16 * DEG, radius: 1.4, pierce: true }) }],
+      spawns: [{ at: 16, from: GUN, shot: shot({ look: "lance", dmg: 108, corr: 0.35, down: 3, hit: "knock", speed: 10.4, home: 0.16 * DEG, radius: 1.4, pierce: true }) }],
     },
     super: {
       id: "capstan.super", label: "総巻き戻し", help: "覚醒中の一度きり。巻胴を一気に逆回転させ、重い弾を8発撃ち込む", weapon: "shot",

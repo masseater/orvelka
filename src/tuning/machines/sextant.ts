@@ -76,10 +76,10 @@ export const sextant: MachineSpec = {
       glide: { from: 2, to: 22, speed: 2.9, toward: "lever", lift: 1.35 },
     },
     chargeShot: {
-      id: "sextant.cs", label: "天測射撃", help: "細く速い一撃", weapon: "shot",
-      use: { for: "punish", at: [70, 176], weight: 1.8 },
-      start: 14, total: 48, move: "stop", slip: 0.93, face: "follow", camera: cam.snipe(14),
-      spawns: [{ at: 14, from: [2.6, 13, 8], shot: shot({ look: "lance", dmg: 99, corr: 0.4, down: 3.5, hit: "knock", speed: 9.2, home: 0.18 * DEG, radius: 1.2 }) }],
+      id: "sextant.cs", label: "天測照射", help: "地面へ当てて跳ね返す照射。手前の低い所と奥の高い所を、一筋の光で同時に焼く", weapon: "shot",
+      use: { for: "punish", at: [36, 170], weight: 2.2 },
+      start: 16, total: 60, move: "stop", slip: 0.92, face: "follow", camera: cam.beam(16, 52, { orbit: 15 }),
+      spawns: [{ at: 16, from: [2.6, 13, 8], shot: shot({ look: "laser", kind: "laser", mirror: true, dmg: 18, corr: 0.05, down: 0.42, speed: 17, home: 0.12 * DEG, radius: 1.5, life: 36, every: 3, pierce: true }) }],
     },
     super: {
       id: "sextant.super", label: "全天儀", help: "覚醒中の一度きり。8基で囲んで撃ち続ける", weapon: "shot",

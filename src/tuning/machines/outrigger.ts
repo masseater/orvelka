@@ -5,6 +5,8 @@ import { type MachineSpec, type ShotSpec, type Spawn, shot, sides, spread, stage
 
 const GUN: [number, number, number] = [6.4, 10, 6];
 const AWAY: [number, number, number] = [30, 11, 4];
+const ray = (o: Partial<ShotSpec> = {}): ShotSpec =>
+  shot({ look: "laser", kind: "laser", dmg: 16, corr: 0.045, down: 0.3, speed: 17, home: 0.42 * DEG, radius: 1.5, life: 42, every: 3, pierce: true, ...o });
 const round = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "bolt", dmg: 57, corr: 0.24, down: 1.35, speed: 6, home: 0.44 * DEG, radius: 1.1, life: 100, ...o });
 const torpedo = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "torpedo", dmg: 32, corr: 0.13, down: 0.8, speed: 3.2, home: 1.5 * DEG, radius: 1, life: 150, blast: 4, ...o });
 const salvo = (from: [number, number, number], at: number): Spawn[] =>
@@ -14,9 +16,9 @@ export const outrigger: MachineSpec = {
   id: "outrigger", draft: true, name: "OUTRIGGER", kana: "アウトリガー", cost: 2000, role: "砲撃・張り出し射撃",
   creed: "横へ張り出した分だけ、波に強い",
   character: {
-    plan: "ブーストを弾に変えて撃ち続け、左右へ張り出した浮きで逃げ道を狭める",
-    strong: ["主射に弾数がなく、ブーストが続くかぎり撃てる", "浮きを左右へ離せば、体から離れた2か所から撃てる", "変形すると燃費がよく、撃ちながら長く飛べる"],
-    weak: ["撃つほどブーストが減り、着地が増える", "足が遅く、浮きを離しているあいだは近づかれると弱い", "格闘の威力が低い"],
+    plan: "押し続ける砲で道をふさぎ、左右へ張り出した浮きから挟んで逃げ道を狭める",
+    strong: ["主射を押し続けて、12発まで切れ目なく撃てる", "浮きを左右へ離せば、体から離れた2か所から撃てる", "左右から閉じる照射で、横へ逃げる相手を捕まえる"],
+    weak: ["足が遅く、着地を狙われやすい", "浮きを離しているあいだは、近づかれると撃ち返しにくい", "格闘の威力が低い"],
     range: [84, 148],
     beats: ["limpet"], fears: ["cutwater"],
     partner: "近づく敵を引き受け、撃ち続ける時間を作ること",
@@ -28,12 +30,12 @@ export const outrigger: MachineSpec = {
   inertia: { hold: 0.988, push: 0.01, brake: 0.96, bend: 0.6 * DEG, low: 0.66 },
   modes: [{ name: "抱え", speed: 1, dashes: 6 }, { name: "張り出し", speed: 0.95, dashes: 6 }],
   morph: {
-    name: "双胴船", speed: 2.2, burst: 3.2, turn: 2.1 * DEG, climb: 0.7, dive: 0.95, cost: 620, drain: 13, slide: 22,
+    name: "双胴船", speed: 2.2, burst: 3.2, turn: 2.1 * DEG, climb: 0.7, dive: 0.95, cost: 620, drain: 16, slide: 22,
     arms: {
       main: {
-        id: "outrigger.fly.main", label: "舷側砲", help: "変形中。左右の浮きから交互に、前寄りの向きへ撃ち続ける", weapon: "shot", cost: 170,
+        id: "outrigger.fly.main", label: "舷側砲", help: "変形中。左右の浮きから交互に、前寄りの向きへ撃ち続ける", weapon: "shot", feed: "outrigger.main",
         use: { for: "poke", at: [30, 170], weight: 5 },
-        start: 9, total: 26, move: "free", face: "keep", loop: { from: 9, to: 23, cost: 170, swap: true },
+        start: 9, total: 26, move: "free", face: "keep", loop: { from: 9, to: 24, swap: true },
         spawns: [{ at: 9, from: [9, 6, 6], nose: 38 * DEG, shot: round({ dmg: 52 }) }],
       },
       sub: {
@@ -65,14 +67,14 @@ export const outrigger: MachineSpec = {
   ],
   actions: {
     main: [{
-      id: "outrigger.main", label: "交互砲", help: "弾の代わりにブーストを使う。押しているあいだ、左右の砲が交互に撃ち続ける", weapon: "shot", cost: 240,
+      id: "outrigger.main", label: "交互砲", help: "押しているあいだ、足を止めずに左右の砲が交互に撃ち続ける", weapon: "shot", ammo: { max: 12, reload: 72, mode: "each" },
       use: { for: "poke", at: [20, 180], weight: 5 },
-      start: 13, total: 32, move: "free", face: "arc", arc: 80 * DEG, loop: { from: 13, to: 29, cost: 240, swap: true },
+      start: 13, total: 32, move: "free", face: "arc", arc: 80 * DEG, loop: { from: 13, to: 29, swap: true },
       spawns: [{ at: 13, from: GUN, shot: round() }],
     }, {
-      id: "outrigger.main.away", label: "張り出し砲", help: "浮きを離しているとき。左右30mの所から交互に撃つ", weapon: "shot", cost: 240,
+      id: "outrigger.main.away", label: "張り出し砲", help: "浮きを離しているとき。左右30mの所から交互に撃つ", weapon: "shot", feed: "outrigger.main",
       use: { for: "poke", at: [20, 180], weight: 5 },
-      start: 13, total: 32, move: "free", face: "arc", arc: 120 * DEG, loop: { from: 13, to: 29, cost: 240, swap: true },
+      start: 13, total: 32, move: "free", face: "arc", arc: 120 * DEG, loop: { from: 13, to: 29, swap: true },
       spawns: [{ at: 13, from: AWAY, shot: round({ dmg: 54, home: 0.5 * DEG }) }],
     }],
     sub: [{
@@ -85,6 +87,14 @@ export const outrigger: MachineSpec = {
       id: "outrigger.spshot", label: "浮き送り", help: "両腕の浮きを左右へ送り出す。もう一度押すと呼び戻す", weapon: "special",
       use: { for: "power", at: [60, 400], weight: 1 },
       start: 8, total: 24, move: "stop", slip: 0.97, face: "keep", mode: { toggle: true }, camera: cam.wide(2, 22, { dolly: 1.2 }),
+      lever: {
+        fore: {
+          id: "outrigger.spshot.fore", label: "挟み照射", help: "左右の浮きから細い照射を外へ開いて撃ち、相手へ向けて閉じる。横へ逃げる相手を捕まえる。浮きを離していれば、離れた所から挟む", weapon: "shot", ammo: { max: 1, reload: 900, mode: "all" },
+          use: { for: "punish", at: [50, 180], weight: 2.4 },
+          start: 22, total: 80, move: "stop", slip: 0.88, face: "follow", camera: cam.beam(22, 66, { orbit: 8, dolly: 1.12 }),
+          spawns: sides((s) => ({ at: 22, from: [s * 6.4, 10, 6], away: [s * AWAY[0], AWAY[1], AWAY[2]], yaw: -s * 9 * DEG, shot: ray() })),
+        },
+      },
     },
     spMelee: {
       id: "outrigger.spmelee", label: "横揺れ", help: "浮きの重さで、レバーの向きへ体を振る", weapon: "special", ammo: { max: 2, reload: 420, mode: "each" }, cost: 650,
@@ -101,10 +111,10 @@ export const outrigger: MachineSpec = {
       },
     },
     chargeShot: {
-      id: "outrigger.cs", label: "挟み砲", help: "外へ開いた2発が、相手のところで交わる", weapon: "shot",
+      id: "outrigger.cs", label: "挟み砲", help: "左右の浮きから撃った2発が、相手のところで交わる", weapon: "shot",
       use: { for: "punish", at: [40, 180], weight: 2.2 },
       start: 16, total: 48, move: "stop", slip: 0.93, face: "follow", camera: cam.burst(16),
-      spawns: sides((s) => ({ at: 16, from: [s * 16, 11, 5], shot: shot({ look: "shell", dmg: 78, corr: 0.3, down: 2.5, hit: "knock", speed: 7.4, home: 0.3 * DEG, radius: 1.6, blast: 5 }) })),
+      spawns: sides((s) => ({ at: 16, from: [s * 9, 11, 5], away: [s * AWAY[0], AWAY[1], AWAY[2]], shot: shot({ look: "shell", dmg: 78, corr: 0.3, down: 2.5, hit: "knock", speed: 7.4, home: 0.3 * DEG, radius: 1.6, blast: 5 }) })),
     },
     super: {
       id: "outrigger.super", label: "両舷斉射", help: "覚醒中の一度きり。左右へ広げた浮きと胴の砲で撃ち込み続ける", weapon: "shot",

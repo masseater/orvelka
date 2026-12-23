@@ -20,6 +20,7 @@ export interface Foe {
   hp: number;
   target: number;
   lock: number;
+  sink: number;
 }
 export interface Threat {
   id: number;
@@ -60,14 +61,14 @@ export function look(w: World, me: Fighter): Sight {
     const shield = shielded(f, angle);
     foes.push({
       slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, left: busyFor(f), rush: swinging ? 1 : 0,
-      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, target: aimedAt(f), lock: spec(f).lock,
+      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, target: aimedAt(f), lock: spec(f).lock, sink: spec(f).modes[f.mode]!.sink ?? 1,
       wall: shield || walled(f, angle), trap: shield || braced(f),
     });
     if (swinging) threats.push({ id: -1 - f.slot, kind: "rush", target: aimedAt(f), x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, r: 0 });
   }
   for (const s of w.shots) {
     const k = s.spec.kind;
-    if (s.team === me.team || k === "drone" || k === "wall" || k === "fog") continue;
+    if (s.team === me.team || k === "drone" || k === "wall" || k === "fog" || k === "pool") continue;
     threats.push({ id: s.id, kind: k === "mine" ? "mine" : k === "laser" ? "beam" : "shot", target: s.target, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, r: reachOf(s) });
   }
   for (const q of w.assists) {
@@ -112,7 +113,7 @@ export function landsIn(w: World, f: Foe): number {
   let v = Math.min(0, f.vy);
   let n = f.st === ST.dashEnd || f.st === ST.stepEnd ? Math.max(0, f.left) : 0;
   while (y > 0 && n < 90) {
-    v = Math.max(SYSTEM.move.terminal, v - SYSTEM.move.gravity);
+    v = Math.max(SYSTEM.move.terminal * f.sink, v - SYSTEM.move.gravity * f.sink);
     y += v;
     n++;
   }

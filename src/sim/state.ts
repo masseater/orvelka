@@ -30,6 +30,7 @@ export interface Fighter {
   input: InputState;
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
+  kickX: number; kickZ: number;
   yaw: number;
   hp: number;
   hpMax: number;
@@ -69,8 +70,6 @@ export interface Fighter {
   plunge: number;
   skips: number;
   slow: number;
-  shell: number;
-  shellLeft: number;
   rounds: number;
   ammo: number[];
   reload: number[];
@@ -152,7 +151,7 @@ export type SimEvent = {
   t:
     | "shoot" | "hit" | "guard" | "deflect" | "blast" | "wall" | "step" | "dash" | "jump" | "land" | "swing" | "clash" | "down" | "forced"
     | "kill" | "burst" | "burstEnd" | "search" | "empty" | "counter" | "tow" | "mode" | "wake" | "spawn" | "order" | "charge" | "over" | "cut" | "super" | "fizzle" | "cancel" | "call" | "leave"
-    | "morph" | "skip" | "shell";
+    | "morph" | "skip";
   a: number;
   b: number;
   x: number; y: number; z: number;
@@ -195,10 +194,10 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
   const [x, z, yaw] = stage.spawns[slot]!;
   const f: Fighter = {
     slot, team: slot < 2 ? 0 : 1, machine: s.machine, burstType: s.burst, input: createInput(),
-    x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, hp: m.hp, hpMax: m.hp, boost: SYSTEM.boostMax, ex: 0, burstLeft: 0, superUsed: 0,
+    x, y: 0, z, vx: 0, vy: 0, vz: 0, kickX: 0, kickZ: 0, yaw, hp: m.hp, hpMax: m.hp, boost: SYSTEM.boostMax, ex: 0, burstLeft: 0, superUsed: 0,
     st: ST.ground, sf: 0, sd: 0, dirX: 0, dirZ: 1, tapBoost: 0, rainbow: 0, airborneOver: 0,
     act: null, af: 0, actSent: 0, actTrack: 0, mark: -1, red: 0, aimX: 0, aimY: 0, aimZ: 0, actCancelled: 0, actTurned: 0, side: 1, hop: 0, hopAge: 0, mk: "", mStage: 0, mPhase: 0, mHits: 0, next: 0, mSide: 1,
-    mode: 0, modeLeft: 0, fold: 0, veer: 0, plunge: 0, skips: m.skip?.times ?? 0, slow: 0, shell: 0, shellLeft: 0, rounds: 0, ammo: [], reload: [], target: slot < 2 ? 2 : 0, targetHold: 0, inv: 0, yellow: 0, hard: 0, downValue: 0, corr: 0, taken: 0,
+    mode: 0, modeLeft: 0, fold: 0, veer: 0, plunge: 0, skips: m.skip?.times ?? 0, slow: 0, rounds: 0, ammo: [], reload: [], target: slot < 2 ? 2 : 0, targetHold: 0, inv: 0, yellow: 0, hard: 0, downValue: 0, corr: 0, taken: 0,
     comboAge: 0, flinch: 0, guardUsed: 0, guardDrain: 0, guardCool: 0, guardBuff: 0, guardGain: 0, stop: 0, cut: 0,
     lastHitBy: -1, order: 0, dealt: 0, kills: 0, deaths: 0, landHits: 0, grounded: 1, sent: 0, caught: 0, caughtOn: 0,
   };

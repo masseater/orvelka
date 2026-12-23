@@ -246,16 +246,15 @@ function lockIn(w: World, f: Fighter, link: Link, was: Held): Fighter | undefine
 function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LINK.none, penal = false, x = f.input.cmdX, y = f.input.cmdY): boolean {
   const slot = ammoSlot(a);
   const stock = actionsOf(spec(f))[slot]?.ammo;
-  const use = a.ammo?.use ?? 1;
-  if ((stock && f.ammo[slot]! < (a.loop ? 1 : use)) || (f.boost <= 0 && (a.loop?.cost || (a.cost && a.weapon === "special")))) {
+  if ((stock && f.ammo[slot]! < 1) || (f.boost <= 0 && a.cost && a.weapon === "special")) {
     emit(w, "empty", f);
     return false;
   }
   const lean = CARDS.get(a.id)!.lever;
-  const [lx, lz] = lean || link === LINK.fork ? lever(w, f, x, y) : lever(w, f);
+  const [lx, lz] = lean || link === LINK.fork || a.weapon === "melee" ? lever(w, f, x, y) : lever(w, f);
   const was = held(f);
   endAction(f);
-  if (stock) f.ammo[slot] = Math.max(0, f.ammo[slot]! - use);
+  if (stock) f.ammo[slot]!--;
   f.act = a;
   f.af = 0;
   f.actSent = f.sent;
@@ -615,15 +614,29 @@ function again(w: World, f: Fighter, a: ActionDef): boolean {
   const c = CARDS.get(a.id)!;
   const grip = gripped(f.input.btn, c.weapon === "branch" ? c.forks[0]!.press : (c.weapon as Weapon));
   if ((!grip && f.rounds + 1 >= (r.least ?? 1)) || (r.max !== undefined && f.rounds + 1 >= r.max)) return false;
-  const stock = actionsOf(spec(f))[c.slot]?.ammo !== undefined;
-  if ((stock && f.ammo[c.slot]! < 1) || (r.cost && f.boost <= 0)) return false;
-  if (stock) f.ammo[c.slot]!--;
-  if (r.cost) spend(f, r.cost);
+  if (actionsOf(spec(f))[c.slot]?.ammo) {
+    if (f.ammo[c.slot]! < 1) return false;
+    f.ammo[c.slot]!--;
+  }
   if (r.swap) f.side = -f.side;
   f.red = lockOn(w, f, bySlot(w, f.mark)).red ? 1 : 0;
   f.actTrack = f.red;
   f.rounds++;
   return true;
+}
+
+function reform(w: World, f: Fighter, a: ActionDef): void {
+  const q = a.mode!;
+  const form = formAfter(a, f.mode);
+  if (form === f.mode && q.set === undefined) return;
+  f.modeLeft = (q.frames ?? 0) * (q.release ? f.mode : 1);
+  f.mode = form;
+  emit(w, "mode", f, form);
+}
+
+function recoil(f: Fighter, kick: number, yaw: number): void {
+  f.kickX -= sin(yaw) * kick;
+  f.kickZ -= cos(yaw) * kick;
 }
 
 function updateAction(w: World, f: Fighter, hits: Hit[]): void {
@@ -635,7 +648,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   if (a.loop && f.af >= a.loop.to && was < a.loop.to && again(w, f, a)) f.af = a.loop.from;
   const d = a.dive;
   if (d && was === d.from + 1) f.af = f.grounded ? a.total - landingFrames(f) : f.sf < DIVE.limit ? was : a.total;
-  let kick = 0;
+  if (a.evade && f.af >= a.evade.from && f.af <= a.evade.to) cutHoming(w, f);
   for (const s of a.spawns ?? []) {
     if (f.af === s.at || (quick && f.af === s.at + 1)) {
       if (a.rehome) f.actTrack = f.red;
@@ -643,30 +656,11 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
       if (a.face === "follow" && g.slot >= 0) f.yaw = bearing(f, g);
       fire(w, f, s, a.id, f.actCancelled ? SYSTEM.damage.cancelRate : 1, g);
       if (s === a.spawns![0]) echo(w, f, a.id, g);
-      kick = a.kick ?? 0;
+      if (a.kick && s.at !== a.spawns![a.spawns!.indexOf(s) - 1]?.at) recoil(f, a.kick, s.nose === undefined && g.slot >= 0 ? bearing(f, g) : f.yaw);
     }
   }
-  if (kick) {
-    f.vx -= sin(f.yaw) * kick;
-    f.vz -= cos(f.yaw) * kick;
-  }
   if (a.assist && begins) callAssists(w, f, a.id, a.assist, goalOf(w, f), a.join);
-  if (a.mode && begins) {
-    f.mode = formAfter(a, f.mode);
-    f.modeLeft = a.mode.frames ?? 0;
-    emit(w, "mode", f, f.mode);
-  }
-  if (a.refill && begins) for (const q of a.refill) {
-    const { slot } = CARDS.get(q.of)!;
-    const { max } = actionsOf(spec(f))[slot]!.ammo!;
-    f.ammo[slot] = Math.min(max, f.ammo[slot]! + q.add);
-    f.reload[slot] = 0;
-  }
-  if (a.shell && begins) {
-    f.shell = a.shell.hp;
-    f.shellLeft = a.shell.frames;
-    emit(w, "shell", f, 1);
-  }
+  if (a.mode && begins) reform(w, f, a);
   if (a.aid && begins) {
     const m = allyOf(w, f);
     if (m && alive(m)) {
@@ -723,7 +717,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
       f.vx = f.dirX * v * k;
       f.vz = f.dirZ * v * k;
       f.vy = -d.sink;
-    } else if (g && !struck && f.af >= g.from && f.af <= g.to) {
+    } else if (g && (!struck || g.from > blow.start) && f.af >= g.from && f.af <= g.to) {
       if (g.toward === "ally") {
         const m = allyOf(w, f);
         if (m && alive(m) && !(f.dirX === 0 && f.dirZ === 0)) {
@@ -808,7 +802,8 @@ function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.fall: {
-      f.vy = Math.max(M.terminal, f.vy - M.gravity);
+      const sink = m.modes[f.mode]!.sink ?? 1;
+      f.vy = Math.max(M.terminal * sink, f.vy - M.gravity * sink);
       soar(f, lx, lz, rate);
       break;
     }
@@ -839,7 +834,7 @@ function updateBody(w: World, f: Fighter): void {
         f.veer--;
         const b = basis(w, f);
         f.yaw = turnTo(f.yaw, atan2(b.fx, b.fz), V.veer.turn);
-      } else if (steered) f.yaw = turnTo(f.yaw, atan2(lx, lz), q.turn * (a?.helm ?? 1));
+      } else if (steered) f.yaw = turnTo(f.yaw, atan2(lx, lz), q.turn);
       const k = clamp(1 - f.sf / V.fade, 0, 1);
       const v = (q.speed + (q.burst - q.speed) * k * (2 - k)) * rate * (a?.pace ?? 1);
       if (!holdJump) f.plunge = 0;
@@ -1009,7 +1004,7 @@ function reloadAll(w: World, f: Fighter): void {
   const away = w.assists.filter((q) => q.owner === f.slot).map((q) => CARDS.get(q.source)!.slot);
   actionsOf(spec(f)).forEach((a, k) => {
     const d = a?.ammo;
-    if (!d || d.mode === "never" || f.ammo[k]! >= d.max || k === using || away.includes(k)) return;
+    if (!d || f.ammo[k]! >= d.max || k === using || away.includes(k)) return;
     if (d.mode === "land") {
       if (f.st === ST.ground || f.st === ST.land) f.ammo[k] = d.max;
       return;
@@ -1050,10 +1045,6 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): void {
   if (f.guardCool > 0) f.guardCool--;
   if (f.guardBuff > 0) f.guardBuff--;
   if (f.slow > 0) f.slow--;
-  if (f.shellLeft > 0 && --f.shellLeft === 0) {
-    f.shell = 0;
-    emit(w, "shell", f, 0);
-  }
   if (f.st === ST.morph) f.fold = Math.min(V.fold, f.fold + 1);
   else if (f.fold > 0) {
     if (f.fold === V.fold) emit(w, "morph", f, 0);
@@ -1089,17 +1080,28 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): void {
   if (f.mk) updateMelee(w, f, hits);
   else if (f.act) updateAction(w, f, hits);
 
-  f.x += f.vx;
+  f.x += f.vx + f.kickX;
   f.y += f.vy;
-  f.z += f.vz;
+  f.z += f.vz + f.kickZ;
+  f.kickX *= M.kickKeep;
+  f.kickZ *= M.kickKeep;
 }
+
+const pooled = (w: World, f: Fighter): boolean =>
+  w.shots.some((s) => s.spec.kind === "pool" && !s.dead && s.team === f.team && len2(f.x - s.x, f.z - s.z) < s.spec.radius && Math.abs(f.y - s.y) < 1);
 
 function skim(w: World, f: Fighter): boolean {
   const q = spec(f).skip;
-  if (!q || f.skips <= 0 || !f.input.rest || len2(f.vx, f.vz) < q.least) return false;
-  f.skips--;
+  if (!q || !f.input.rest) return false;
+  if (!pooled(w, f)) {
+    if (f.skips <= 0 || len2(f.vx, f.vz) < q.least) return false;
+    f.skips--;
+  }
   drag(f, q.keep);
   f.vy = q.lift;
+  actionsOf(spec(f)).forEach((a, k) => {
+    if (a?.ammo?.mode === "land") f.ammo[k] = a.ammo.max;
+  });
   emit(w, "skip", f, f.skips);
   return true;
 }
@@ -1135,7 +1137,12 @@ export function settle(w: World, f: Fighter): void {
       break;
     case ST.act:
       if (f.act?.dive) {
-        if (skim(w, f)) {
+        const { bounce } = f.act.dive;
+        if (bounce) {
+          f.vy = bounce;
+          emit(w, "skip", f, f.skips);
+        }
+        if (bounce || skim(w, f)) {
           endAction(f);
           setState(f, ST.fall);
           return;

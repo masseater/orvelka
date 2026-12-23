@@ -72,7 +72,7 @@ function powerOf(a: ActionDef): number {
 
 const over = (a: ActionDef): boolean => a.spawns?.some((s) => s.over !== undefined || s.shot.kind === "lob" || swarms(s.shot) || s.shot.kind === "drone") ?? false;
 
-const stays = (a: ActionDef): boolean => a.spawns?.some((s) => s.shot.kind === "drone" || s.shot.kind === "fog" || s.shot.kind === "wall") || a.assist?.some((q) => q.style === "follow" || q.style === "guard") || false;
+const stays = (a: ActionDef): boolean => a.spawns?.some((s) => ["drone", "fog", "wall", "pool"].includes(s.shot.kind)) || a.assist?.some((q) => q.style === "follow" || q.style === "guard") || false;
 
 export const PLAYS: ReadonlyMap<string, Play> = new Map([...CARDS.values()].flatMap((c): [string, Play][] => {
   const { def } = c;

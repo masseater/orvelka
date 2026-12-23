@@ -22,11 +22,11 @@ export type Facing = "snap" | "follow" | "keep" | "lever" | "arc";
 export type HitKind = "stagger" | "knock" | "hard" | "bounce" | "stun" | "pull";
 export type Look =
   | "beam" | "bolt" | "lance" | "shell" | "tracer" | "missile" | "lob" | "mine" | "hook" | "blade" | "fin" | "wall" | "drone" | "laser"
-  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo";
+  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool";
 
 export interface ShotSpec {
   look: Look;
-  kind: "shot" | "laser" | "mine" | "wall" | "drone" | "boomerang" | "lob" | "fin" | "fog" | "skim";
+  kind: "shot" | "laser" | "mine" | "wall" | "drone" | "boomerang" | "lob" | "fin" | "fog" | "skim" | "pool";
   dmg: number;
   corr: number;
   down: number;
@@ -54,6 +54,8 @@ export interface ShotSpec {
   mirror?: boolean;
   hops?: number;
   slow?: number;
+  lure?: true;
+  leave?: ShotSpec;
 }
 
 export type Place = "ally" | "toward";
@@ -61,6 +63,7 @@ export interface Spawn {
   over?: number;
   at: number;
   from: [number, number, number];
+  away?: [number, number, number];
   yaw?: number;
   pitch?: number;
   nose?: number;
@@ -85,9 +88,8 @@ export interface CameraCue {
 export interface Magazine {
   max: number;
   reload: number;
-  mode: "each" | "all" | "land" | "never";
+  mode: "each" | "all" | "land";
   start?: number;
-  use?: number;
 }
 
 export type Aim = "poke" | "punish" | "ward" | "enter" | "setup" | "flee" | "cover" | "aid" | "power";
@@ -158,14 +160,12 @@ export interface ActionDef {
   barrier?: { from: number; to: number; around?: boolean; dome?: number };
   armor?: { from: number; to: number };
   counter?: { from: number; to: number };
-  mode?: { set?: number; toggle?: boolean; frames?: number };
+  mode?: { set?: number; toggle?: boolean; wind?: number; release?: number; frames?: number };
   aid?: { boost: number; ammo: number };
-  refill?: readonly { of: string; add: number }[];
-  shell?: { hp: number; frames: number };
-  loop?: { from: number; to: number; least?: number; max?: number; cost?: number; swap?: boolean };
-  dive?: { from: number; speed: number; sink: number; bend?: number };
+  loop?: { from: number; to: number; least?: number; max?: number; swap?: boolean };
+  dive?: { from: number; speed: number; sink: number; bend?: number; bounce?: number };
+  evade?: { from: number; to: number };
   kick?: number;
-  helm?: number;
   pace?: number;
   tow?: boolean;
   noDash?: boolean;
@@ -214,7 +214,7 @@ export interface Mode {
   speed: number;
   dashes: number;
   reach?: number;
-  plate?: { rate: number; arc: number };
+  sink?: number;
 }
 
 export interface Morph {

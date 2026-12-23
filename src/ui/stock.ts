@@ -24,7 +24,6 @@ export interface Load {
   max: number;
   part: number;
   each: boolean;
-  need: number;
 }
 export interface Span {
   left: number;
@@ -40,7 +39,7 @@ export interface Item {
   ready: boolean;
 }
 
-const PLACED = new Set(["mine", "wall", "drone", "fog"]);
+const PLACED = new Set(["mine", "wall", "drone", "fog", "pool"]);
 const STAYS = 60;
 const WIDE_STYLES = new Set(["guard", "follow"]);
 
@@ -96,10 +95,10 @@ export function linesOf(machine: number, mode: number, fly = false): readonly Li
   return lines;
 }
 
-const loadOf = (f: Fighter, a: ActionDef, slot: number): Load => {
+const loadOf = (f: Fighter, slot: number): Load => {
   const { max, reload, mode } = actionsOf(spec(f))[slot]!.ammo!;
   const count = f.ammo[slot] ?? 0;
-  return { count, max, part: count >= max ? 1 : Math.min(1, (f.reload[slot] ?? 0) / reload), each: mode !== "all", need: a.ammo?.use ?? 1 };
+  return { count, max, part: count >= max ? 1 : Math.min(1, (f.reload[slot] ?? 0) / reload), each: mode !== "all" };
 };
 
 function outside(w: World, f: Fighter, kin: ReadonlySet<string>): Span | null {
@@ -117,20 +116,18 @@ function outside(w: World, f: Fighter, kin: ReadonlySet<string>): Span | null {
 
 const timed = (f: Fighter, act: ActionDef): Span | null => {
   const all = [act, ...variantsOf(act).map(([, v]) => v)];
-  const shell = all.find((q) => q.shell)?.shell;
-  if (shell && f.shellLeft > 0) return { left: f.shellLeft, total: shell.frames, n: 1 };
-  const a = all.find((q) => q.mode?.frames && f.mode === (q.mode.set ?? f.mode));
-  return a && f.modeLeft > 0 ? { left: f.modeLeft, total: a.mode!.frames!, n: 1 } : null;
+  const q = all.find(({ mode }) => mode?.frames && f.mode === (mode.set ?? mode.release))?.mode;
+  return q && f.modeLeft > 0 ? { left: f.modeLeft, total: q.frames! * (q.release ? q.release - 1 : 1), n: 1 } : null;
 };
 
 export function stockOf(w: World, f: Fighter): Item[] {
   const need = spec(f).charge;
   return linesOf(f.machine, f.mode, f.st === ST.morph).map((line) => {
     const { key, act, slot } = line;
-    const load = slot >= 0 ? loadOf(f, act, slot) : null;
+    const load = slot >= 0 ? loadOf(f, slot) : null;
     const hold = key === "chargeShot" ? f.input.shotHold / need.shot : key === "chargeMelee" ? f.input.meleeHold / need.melee : 0;
-    const ready = load ? load.count >= load.need : !act.loop?.cost || f.boost > 0;
-    return { line, load, tabs: line.tabs.map((tab) => ({ tab, load: loadOf(f, tab.act, tab.slot) })), hold: Math.min(1, hold), out: timed(f, act) ?? outside(w, f, line.kin), ready };
+    const ready = load ? load.count > 0 : !act.mode?.release || (f.mode > 0 && f.mode !== act.mode.release);
+    return { line, load, tabs: line.tabs.map((tab) => ({ tab, load: loadOf(f, tab.slot) })), hold: Math.min(1, hold), out: timed(f, act) ?? outside(w, f, line.kin), ready };
   });
 }
 
