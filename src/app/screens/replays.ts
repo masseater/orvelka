@@ -7,13 +7,14 @@ import { type App, minutes } from "./app.ts";
 
 export const replayId = (r: SavedReplay): string => `${r.at}.${r.hash}`;
 const when = (r: SavedReplay): string => new Date(r.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-const word = (r: SavedReplay): string => ["勝ち", "負け", "引き分け"][r.winner]!;
-const leader = (r: SavedReplay): number => (r.setup.slots[0] ?? r.setup.slots[1])!.machine;
+const side = (r: SavedReplay): number => r.seat >> 1;
+const word = (r: SavedReplay): string => (r.winner === 2 ? "引き分け" : r.winner === side(r) ? "勝ち" : "負け");
+const leader = (r: SavedReplay): number => r.setup.slots[r.seat]!.machine;
 const OLD = "前の版の試合なので再生できない";
 
 function sheet(r: SavedReplay): Panel {
-  const side = (from: number): Seat[] => r.setup.slots.slice(from, from + 2).flatMap((s) => (s ? [{ who: "", machine: MACHINES[s.machine]!.kana, cost: MACHINES[s.machine]!.cost, burst: BURSTS[s.burst]!.name, mind: "" }] : []));
-  const p = lineupPanel(side(0), side(2), `${STAGES[r.setup.stage]!.kana}　${minutes(r.frames)}`);
+  const team = (n: number): Seat[] => r.setup.slots.slice(n * 2, n * 2 + 2).flatMap((s) => (s ? [{ who: "", machine: MACHINES[s.machine]!.kana, cost: MACHINES[s.machine]!.cost, burst: BURSTS[s.burst]!.name, mind: "" }] : []));
+  const p = lineupPanel(team(side(r)), team(1 - side(r)), `${STAGES[r.setup.stage]!.kana}　${minutes(r.frames)}`);
   return { kind: p.kind, html: `<header><b>${word(r)}</b><small>${when(r)}</small></header>${p.html}<p>${playable(r) ? (r.kept ? "残した試合。自分で消すまで残る" : "直近の試合。10試合を過ぎると古い方から消える") : OLD}</p>` };
 }
 

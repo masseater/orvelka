@@ -1,6 +1,6 @@
 import type { Cue, Way } from "./devices.ts";
 
-export type Tone = "move" | "ok" | "back" | "go" | "no";
+export type Tone = "move" | "ok" | "back" | "go" | "no" | "join" | "ready" | "lost";
 
 export interface Panel {
   kind: string;
@@ -26,6 +26,7 @@ export interface Entry {
   set: (v: string) => void;
   size: number;
   letters: string;
+  read?: (pasted: string) => string;
 }
 
 export interface Row {
@@ -363,7 +364,7 @@ export class Menu {
     const i = this.row?.entry ? this.at : rows.findIndex((r) => r.entry);
     const e = rows[i]?.entry;
     if (!e) return;
-    const fit = fitting(text, e.letters).slice(0, e.size);
+    const fit = fitting(e.read?.(text) ?? text, e.letters).slice(0, e.size);
     if (!fit) return this.blip("no");
     this.go(i, false);
     this.typing = { caret: Math.min(e.size - 1, fit.length), was: this.typing?.was ?? e.at() };

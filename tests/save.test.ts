@@ -27,7 +27,7 @@ const from = (raw: unknown): SaveData => {
 };
 const replay = (more: Partial<SavedReplay> = {}): SavedReplay => ({
   name: "2対2 塩の原", at: 1, setup: { stage: 0, seed: 7, slots: [{ machine: 0, burst: 0 }, { machine: 1, burst: 1 }, { machine: 2, burst: 0 }, { machine: 3, burst: 1 }] },
-  words: packWords([[5, 5, 21], [5, 5, 5], [5, 5, 5], [5, 5, 5]]), frames: 3, hash: 9, winner: 0, rev: REV, kept: true, ...more,
+  words: packWords([[5, 5, 21], [5, 5, 5], [5, 5, 5], [5, 5, 5]]), frames: 3, hash: 9, winner: 0, seat: 0, rev: REV, kept: true, ...more,
 });
 
 describe("壊れたセーブ", () => {

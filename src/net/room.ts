@@ -2,7 +2,8 @@ import { Bout, type Court } from "./bout.ts";
 import { Reader, Writer } from "./bytes.ts";
 import { Link } from "./link.ts";
 import { type Line, extend, found, latest, outranks, parting, readLine, soundLine, writeLine } from "./reign.ts";
-import { CREW, type Member, type Table, type Wish, admit, clean, closeBout, dismiss, grant, openTable, sound, whole } from "./table.ts";
+import type { Slot } from "../sim/state.ts";
+import { CREW, type Member, type Table, type Wish, admit, closeBout, dismiss, grant, openTable, sound, whole } from "./table.ts";
 import type { Pass } from "./timeline.ts";
 import type { Wire } from "./wire.ts";
 
@@ -26,7 +27,7 @@ interface Asked {
   wish: Wish;
 }
 
-type Hello = { k: "hello"; id: string; hops: number; proto: number; rev: number; name: string; hands: number };
+type Hello = { k: "hello"; id: string; hops: number; proto: number; rev: number; name: string; hands: readonly Slot[] };
 type Ask = { k: "wish"; id: string; hops: number; asked: Asked[] };
 type Note = Hello | Ask | { k: "no"; id: string; hops: number; why: Refusal } | { k: "table"; line: Line; at: number; table: Table } | { k: "bye" };
 
@@ -48,7 +49,7 @@ interface Sign {
 export interface RoomOptions {
   rev: number;
   name: string;
-  hands: number;
+  hands: readonly Slot[];
   opens: number;
   lead: number;
   delay: (room: Room) => number;
@@ -77,6 +78,7 @@ export class Room {
   private asks = 0;
   private ready = 0;
   private settledAt = 0;
+  private called = -1;
   private calledAt = 0;
   private overAt = 0;
   private readonly bornAt: number;
@@ -232,7 +234,7 @@ export class Room {
     const mate = this.mates.get(note.id);
     if (this.known(note.id)) return mate && this.tell(mate);
     if (t.members.length >= CREW) return refuse("full");
-    admit(t, note.id, clean(note.name), note.hands);
+    admit(t, note.id, note.name, note.hands);
     this.publish();
   }
 
@@ -245,6 +247,11 @@ export class Room {
   }
 
   private publish(): void {
+    const { bout } = this.table!;
+    if (bout && bout.id !== this.called) {
+      this.called = bout.id;
+      this.calledAt = this.options.now();
+    }
     this.table!.turn++;
     for (const m of this.mates.values()) this.tell(m);
     this.settle();
@@ -289,6 +296,7 @@ export class Room {
     this.settledAt = now;
     for (const m of t.members) if (!this.signs.has(m.no)) this.signs.set(m.no, { pulse: 0, at: now, hears: false });
     const plan = t.bout;
+    if (this.bout && ![plan?.id, t.last?.bout].includes(this.bout.plan.id)) this.bout = null;
     if (plan && t.start !== null && this.no >= 0 && (this.bout?.plan.id !== plan.id || this.bout.me !== this.no)) {
       this.bout = new Bout(plan, this.no, this.reigning, t.start, this.options.delay(this));
       this.overAt = 0;
@@ -319,7 +327,6 @@ export class Room {
     const t = this.table!;
     const m = this.known(note.id);
     if (!m || !Array.isArray(note.asked)) return;
-    const before = t.bout?.id;
     let news = false;
     for (const a of note.asked) {
       if (!a || !whole(a.n, 2 ** 31) || a.n <= m.heard || !a.wish || typeof a.wish !== "object") continue;
@@ -327,7 +334,6 @@ export class Room {
       news = true;
       grant(t, m, a.wish, this.host, this.options.random);
     }
-    if (t.bout?.id !== before) this.calledAt = this.options.now();
     if (news) this.publish();
   }
 
@@ -405,24 +411,31 @@ export class Room {
     if (strayed) this.reign(1 + flock.size);
     this.launch(now);
     this.conclude(now);
-    if (this.others.filter((m) => this.gone(m.no) && dismiss(t, m.no)).length) this.publish();
+    if (this.others.filter((m) => this.gone(m.no) && dismiss(t, m.no, this.options.random)).length) this.publish();
+  }
+
+  private awaited(answered: readonly number[]): boolean {
+    return this.table!.bout!.seats.some((n) => n !== null && this.alive(n) && !answered.includes(n));
   }
 
   private launch(now: number): void {
     const t = this.table!;
     if (!t.bout || t.start !== null || !t.loaded.length) return;
-    const waiting = t.bout.seats.some((n) => n !== null && this.alive(n) && !t.loaded.includes(n));
-    if (waiting && now - this.calledAt < LOADING) return;
+    if (this.awaited(t.loaded) && now - this.calledAt < LOADING) return;
     t.start = now + this.options.lead;
     this.publish();
   }
 
   private conclude(now: number): void {
     const t = this.table!;
-    if (!t.bout || !this.bout?.over || this.bout.plan.id !== t.bout.id) return;
+    if (!t.bout) return;
+    if (t.dropped.length && !this.awaited(t.dropped)) {
+      closeBout(t, null, this.options.random);
+      return this.publish();
+    }
+    if (!this.bout?.over || this.bout.plan.id !== t.bout.id) return;
     this.overAt ||= now;
-    const waiting = t.bout.seats.some((n) => n !== null && this.alive(n) && !t.done.some((d) => d.no === n));
-    if (waiting && now - this.overAt < CLOSING) return;
+    if (this.awaited(t.done.map((d) => d.no)) && now - this.overAt < CLOSING) return;
     closeBout(t, this.bout.verdict(), this.options.random);
     this.publish();
   }

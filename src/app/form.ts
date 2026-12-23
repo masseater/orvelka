@@ -1,4 +1,5 @@
 import { hasMech } from "../mech/index.ts";
+import { ANY } from "../net/table.ts";
 import { STAGES } from "../sim/stage.ts";
 import type { Slot } from "../sim/state.ts";
 import { BURSTS, CPU, MACHINES, type BurstId } from "../tuning.ts";
@@ -7,7 +8,7 @@ import { DEVICES, type DeviceId } from "./devices.ts";
 import type { MatchConfig } from "./match.ts";
 
 export type Kind = "tag" | "solo" | "pair" | "training" | "course";
-export const ANY = -1;
+export { ANY };
 export const ROSTER: readonly number[] = MACHINES.map((m, i) => ({ m, i })).filter(({ m }) => hasMech(m.id)).sort((p, q) => q.m.cost - p.m.cost || p.i - q.i).map(({ i }) => i);
 export const COSTS: readonly number[] = [...new Set(ROSTER.map((i) => MACHINES[i]!.cost))];
 

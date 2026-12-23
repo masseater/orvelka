@@ -79,7 +79,7 @@ export class Match {
     this.drill = cfg.drill ? new Drill(DRILLS.find((d) => d.id === cfg.drill)!, (a) => this.keyName(0, a)) : null;
     this.drill?.place(this.world);
     if (cfg.clip && this.play) while (this.world.frame < cfg.clip.from) stepWorld(this.world, this.words());
-    const views = cfg.humans.length ? cfg.humans.map((h) => h.slot) : [cfg.clip?.slot ?? 0];
+    const views = cfg.humans.length ? cfg.humans.map((h) => h.slot) : [cfg.clip?.slot ?? cfg.replay?.seat ?? 0];
     this.minds = cfg.drill ? [] : this.world.fighters.filter((f) => !cfg.humans.some((h) => h.slot === f.slot) || cfg.mode === "bench").map((f) => new Cpu(f.slot, cfg.levels[f.slot] ?? 2, cfg.setup.seed));
     this.training = cfg.mode === "training" && !cfg.drill ? new Training(views[0]!, 2) : null;
     if (this.training) this.training.options = { ...save.training };
@@ -192,7 +192,7 @@ export class Match {
     const w = this.world;
     const names = w.fighters.length;
     const replay: SavedReplay = this.cfg.replay ?? {
-      name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner, rev: REV, kept: false,
+      name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner, seat: this.cfg.humans[0]?.slot ?? w.fighters[0]!.slot, rev: REV, kept: false,
     };
     this.ended = {
       winner: w.winner, frames: w.frame, hash: hashWorld(w), replay,

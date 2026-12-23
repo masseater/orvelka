@@ -1,6 +1,6 @@
 import type { MessageAction, Room as Harbor, UserIdentity } from "@trystero-p2p/nostr";
 import { keysOf } from "./code.ts";
-import type { Ears, Wire } from "./wire.ts";
+import type { Ears, Span } from "./wire.ts";
 
 type Trystero = typeof import("@trystero-p2p/nostr");
 
@@ -76,7 +76,7 @@ async function identify(t: Trystero, code: string, founder: boolean): Promise<[U
   return seal(id, (await claim(id.userId)) ?? (() => undefined));
 }
 
-export class Mesh implements Wire {
+export class Mesh implements Span {
   readonly me: string;
   readonly unreached = new Map<string, number>();
   private readonly trystero: Trystero;

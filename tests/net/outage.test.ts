@@ -14,9 +14,9 @@ test.each(sides)("%s の回線が3秒途切れても、CPU が代わり、戻っ
   expect(n).toBeLessThan(400);
 });
 
-test.each(sides)("%s の回線が1秒途切れても、ほかの3人の入力は捨てられない", (_, i) => {
+test.each(sides)("%s の回線が1秒ずつ3度途切れても、ほかの3人の入力は捨てられない", (_, i) => {
   const v = voyage(21 + i, fibre, 4);
-  v.underway(12000, () => v.sea.isolate(v.crew[i]!.id, v.sea.now + 1000));
+  for (const at of [9000, 15000, 21000]) v.underway(at, () => v.sea.isolate(v.crew[i]!.id, v.sea.now + 1000));
   finish(v);
   alike(v.crew);
   for (const [k, c] of v.crew.entries()) {

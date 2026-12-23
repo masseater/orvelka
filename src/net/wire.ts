@@ -12,3 +12,8 @@ export interface Wire {
   listen(ears: Ears): void;
   close(): void;
 }
+
+export interface Span extends Wire {
+  readonly relays: { open: number; all: number };
+  readonly unreached: ReadonlyMap<string, number>;
+}

@@ -6,6 +6,7 @@ import { COURSES } from "./course.ts";
 import { ACTIONS, type Bindings, DEVICES, barred, defaultBindings, isPad } from "./devices.ts";
 import { type TrainingOptions, DUMMY, defaultTraining } from "./dummy.ts";
 import { REV } from "./rev.ts";
+import { clean } from "../net/table.ts";
 
 export const QUALITIES: readonly Quality[] = ["low", "mid", "high"];
 export const SCALES: readonly number[] = [0.5, 0.7, 0.85, 1];
@@ -20,6 +21,12 @@ export interface Settings {
   fps: boolean;
 }
 
+export interface Online {
+  name: string;
+  delay: number;
+  hands: number;
+}
+
 export interface SavedReplay {
   name: string;
   at: number;
@@ -28,6 +35,7 @@ export interface SavedReplay {
   frames: number;
   hash: number;
   winner: number;
+  seat: number;
   rev: number;
   kept: boolean;
 }
@@ -40,6 +48,7 @@ export interface SaveData {
   replays: SavedReplay[];
   last: Record<string, number>;
   training: TrainingOptions;
+  online: Online;
 }
 
 export interface Shelf {
@@ -52,6 +61,7 @@ const KEY = "orvelka.save.v1";
 const LONGEST = 60 * 60 * 10;
 export const RECENT = 10;
 export const KEPT = 50;
+export const DELAYS = 6;
 
 type Loose = Record<string, unknown>;
 const loose = (v: unknown): Loose => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Loose) : {});
@@ -107,6 +117,11 @@ function trainingOf(raw: unknown): TrainingOptions {
   return out;
 }
 
+function onlineOf(raw: unknown): Online {
+  const d = loose(raw);
+  return { name: clean(d["name"]), delay: whole(d["delay"], 0, DELAYS) ? d["delay"] : 0, hands: d["hands"] === 2 ? 2 : 1 };
+}
+
 export function replayOf(raw: unknown): SavedReplay | null {
   const d = loose(raw);
   const s = loose(d["setup"]);
@@ -128,7 +143,7 @@ export function replayOf(raw: unknown): SavedReplay | null {
   for (const k of ["training", "noSplice", "noLine"] as const) if (typeof s[k] === "boolean") setup[k] = s[k];
   return {
     name: typeof d["name"] === "string" ? d["name"].slice(0, 40) : "リプレイ", at: between(d["at"], 0, 8.64e15, 0), setup, words: d["words"], frames: d["frames"], hash: d["hash"], winner: d["winner"],
-    rev: typeof d["rev"] === "number" ? d["rev"] : 0, kept: d["kept"] !== false,
+    seat: whole(d["seat"], 0, 3) && seats[d["seat"]] ? d["seat"] : seats.findIndex((x) => x), rev: typeof d["rev"] === "number" ? d["rev"] : 0, kept: d["kept"] !== false,
   };
 }
 
@@ -148,6 +163,7 @@ export function parse(raw: unknown): SaveData {
     replays: (Array.isArray(d["replays"]) ? d["replays"] : []).map(replayOf).filter((r) => r !== null).slice(0, RECENT + KEPT),
     last: Object.fromEntries(Object.entries(last).filter(([, v]) => Number.isInteger(v))) as Record<string, number>,
     training: trainingOf(d["training"]),
+    online: onlineOf(d["online"]),
   };
 }
 

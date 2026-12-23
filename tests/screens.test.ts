@@ -34,7 +34,7 @@ function fight(cfg: MatchConfig, frames = 700): Outcome {
     stepWorld(w, words);
     ledger.after(w);
   }
-  const replay: SavedReplay = { name: "2対2 塩の原", at: 1, setup: cfg.setup, words: packWords(tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner, rev: REV, kept: false };
+  const replay: SavedReplay = { name: "2対2 塩の原", at: 1, setup: cfg.setup, words: packWords(tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner, seat: cfg.humans[0]?.slot ?? cfg.setup.slots.findIndex((s) => s), rev: REV, kept: false };
   return {
     cfg, seats: cfg.humans.length ? cfg.humans.map((h) => h.slot) : [cfg.setup.slots.findIndex((s) => s)], ledger, world: w,
     ended: { winner: w.winner, frames: w.frame, hash: replay.hash, replay, fighters: w.fighters.map((f) => ({ slot: f.slot, machine: f.machine, dealt: f.dealt, kills: f.kills, deaths: f.deaths, team: f.team })) },

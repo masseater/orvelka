@@ -27,6 +27,7 @@ export interface Pass {
 const MARK = 300;
 const CHECK = 60;
 const HEARD = 120;
+const MOST = 600;
 
 export class Timeline {
   base = 0;
@@ -121,7 +122,7 @@ export class Timeline {
     return -1;
   }
 
-  advance(to: number, sure: number, most = 4000): Pass {
+  advance(to: number, sure: number, most = MOST): Pass {
     let steps = 0;
     while (this.moments.length === 1 && this.base < Math.min(to, sure) && steps < most) {
       const m = this.moments[0]!;

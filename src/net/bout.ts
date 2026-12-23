@@ -18,6 +18,7 @@ export interface BoutPlan {
   serial: number;
   setup: MatchSetup;
   seats: (number | null)[];
+  hands: number[];
   levels: number[];
 }
 
