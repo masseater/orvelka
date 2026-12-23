@@ -534,6 +534,7 @@ function drive(n: number, show = true): void {
 function loop(now: number): void {
   if (!manual) requestAnimationFrame(loop);
   try {
+    devices.poll();
     if (loading) {
       devices.clearFresh();
       return;

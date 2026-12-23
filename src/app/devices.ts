@@ -38,6 +38,9 @@ export class Devices {
   private down = new Set<string>();
   private fresh = new Set<string>();
   private capture: ((code: string) => void) | null = null;
+  private pressed = new Set<string>();
+  private touched = false;
+  struck = false;
   bindings: Bindings;
   lastKind: "keys" | "pad" = "keys";
   stamp = 0;
@@ -64,6 +67,14 @@ export class Devices {
     });
     addEventListener("keyup", (e) => this.down.delete(e.code));
     addEventListener("blur", () => this.down.clear());
+    addEventListener("pointerdown", () => (this.touched = true));
+  }
+
+  poll(): void {
+    const now = new Set(this.pads().flatMap((p) => p.buttons.flatMap((b, i) => (b.pressed || b.value > 0.5 ? [`${p.index}:${i}`] : []))));
+    this.struck = this.touched || this.fresh.size > 0 || [...now].some((b) => !this.pressed.has(b));
+    this.pressed = now;
+    this.touched = false;
   }
 
   private used(code: string): boolean {
