@@ -3,7 +3,7 @@ import { len2, len3 } from "../sim/math.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
 import { reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type World, aimedAt, spec } from "../sim/state.ts";
+import { ST, type Assist, type Fighter, type World, aimedAt, bySlot, meleeOf, spec } from "../sim/state.ts";
 import { PLAYS } from "./book.ts";
 
 export interface Foe {
@@ -31,6 +31,8 @@ export interface Threat {
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
   r: number;
+  due: number;
+  past: number;
 }
 export interface Sight {
   foes: Foe[];
@@ -53,6 +55,29 @@ function busyFor(f: Fighter): number {
   return (f.act.noDash ? f.act.total : Math.min(f.act.total, (PLAYS.get(f.act.id)?.spent ?? f.act.total) + LINGER)) - f.af;
 }
 
+const closing = (a: { x: number; z: number }, b: { x: number; z: number }, near: number, speed: number): number => Math.max(0, len2(a.x - b.x, a.z - b.z) - near) / speed;
+
+type Blade = Pick<Threat, "due" | "past" | "r">;
+
+function bladeOf(w: World, f: Fighter): Blade {
+  const t = bySlot(w, aimedAt(f));
+  const d = meleeOf(f);
+  if (d) {
+    const s = d.stages[f.mStage]!;
+    const due = f.mPhase === 0 ? (t ? closing(t, f, d.approach, d.speed) : d.rush) + s.start : s.start - f.af;
+    return { due, past: due + s.active, r: s.reach };
+  }
+  const b = f.act?.blow;
+  return b ? { due: b.start - f.af, past: b.start + b.active - f.af, r: b.reach } : { due: 0, past: f.act!.total - f.af, r: 0 };
+}
+
+function hornOf(w: World, q: Assist): Blade {
+  const t = bySlot(w, q.target);
+  const b = q.spec.blow!;
+  const due = q.phase === 0 ? (t ? closing(t, q, q.spec.approach!, q.spec.speed!) : q.spec.stay) + b.start : b.start - q.af;
+  return { due, past: due + b.active, r: b.reach };
+}
+
 export function look(w: World, me: Fighter): Sight {
   const foes: Foe[] = [];
   const threats: Threat[] = [];
@@ -67,15 +92,15 @@ export function look(w: World, me: Fighter): Sight {
       wall: shield || walled(f, angle), trap: shield || braced(f), slip: f.act?.evade ? Math.max(0, f.act.evade.to - f.af) : 0,
       skims: f.skips > 0,
     });
-    if (swinging) threats.push({ id: -1 - f.slot, kind: "rush", target: aimedAt(f), x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, r: 0 });
+    if (swinging) threats.push({ id: -1 - f.slot, kind: "rush", target: aimedAt(f), x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, ...bladeOf(w, f) });
   }
   for (const s of w.shots) {
     const k = s.spec.kind;
     if (s.team === me.team || k === "drone" || k === "wall" || k === "fog" || k === "pool") continue;
-    threats.push({ id: s.id, kind: k === "mine" ? "mine" : k === "laser" ? "beam" : "shot", target: s.target, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, r: reachOf(s) });
+    threats.push({ id: s.id, kind: k === "mine" ? "mine" : k === "laser" ? "beam" : "shot", target: s.target, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, r: reachOf(s), due: 0, past: 0 });
   }
   for (const q of w.assists) {
-    if (q.team !== me.team && q.spec.style === "rush" && q.state === "work") threats.push({ id: q.id, kind: "rush", target: q.target, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, r: 0 });
+    if (q.team !== me.team && q.spec.style === "rush" && q.state === "work") threats.push({ id: q.id, kind: "rush", target: q.target, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, ...hornOf(w, q) });
   }
   return { foes, threats, gauge: w.gauge[(1 - me.team) as 0 | 1] };
 }

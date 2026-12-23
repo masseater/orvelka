@@ -9,7 +9,7 @@ import { segmentHit } from "../sim/stage.ts";
 import { ST, type Fighter, type World, aimedAt, alive, allyOf, bySlot, fixed, isReacting, meleeOf, spec, stageOf } from "../sim/state.ts";
 import { BOOK, BUTTONS, CHOPS, PLAYS, WINGS, type Chop, type Play } from "./book.ts";
 import { type Way, land, prospect, strokeOf, waysFrom } from "./combo.ts";
-import { type Foe, type Gap, type Life, type Sight, gapOf, look, miss, pressed, stamina, toll, watched } from "./eye.ts";
+import { type Foe, type Gap, type Life, type Sight, type Threat, gapOf, look, miss, pressed, stamina, toll, watched } from "./eye.ts";
 
 type X = Pad["x"];
 type Y = Pad["y"];
@@ -70,6 +70,16 @@ interface Scene {
   far: number;
   mate: Fighter | undefined;
   mateHot: boolean;
+}
+
+function counted(w: World, me: Fighter, foe: Foe | undefined): Foe | undefined {
+  const f = foe && bySlot(w, foe.slot);
+  return f && (f.yellow || !alive(f)) && f.lastHitBy === me.slot ? { ...foe!, out: 1 } : foe;
+}
+
+function lost(w: World, t: Threat): boolean {
+  const f = t.id < 0 ? bySlot(w, -1 - t.id) : undefined;
+  return f?.st === ST.act && f.actTrack === 0;
 }
 
 export class Cpu {
@@ -217,7 +227,7 @@ export class Cpu {
       m.queue = dodge;
     }
     if (m.queue.length) return m.queue.shift()!;
-    const foe = seen.foes.find((f) => f.slot === aimedAt(me));
+    const foe = counted(w, me, seen.foes.find((f) => f.slot === aimedAt(me)));
     if (!foe) return flying ? NEUTRAL : this.pad();
     this.charge(me, len2(foe.x - me.x, foe.z - me.z));
     const turn = this.choose(w, me, seen, allyOf(w, me));
@@ -286,6 +296,8 @@ export class Cpu {
     const stuck = me.st === ST.act && !me.mk && me.act?.weapon !== "melee" && !(me.burstLeft > 0 && BURSTS[me.burstType]!.shotStep) && !routeOpen(me, "step");
     const free = me.st !== ST.act && !me.act;
     const book = BOOK[me.machine]![me.mode]!;
+    const b = basis(w, me, aimedAt(me));
+    const faced = (x: number, z: number): boolean => (x - me.x) * b.fx + (z - me.z) * b.fz > len2(x - me.x, z - me.z) * W.front;
     for (const t of seen.threats) {
       if (t.kind === "mine") {
         if (len2(t.x - me.x, t.z - me.z) < W.mine && this.roll(`m${t.id}`, L.step)) {
@@ -298,15 +310,17 @@ export class Cpu {
       if (t.kind === "rush") {
         if (braced(me) || (me.st === ST.act && me.act !== null && PLAYS.get(me.act.id)?.aim === "ward" && me.af <= PLAYS.get(me.act.id)!.spent)) continue;
         const d = len3(t.x + t.vx * L.delay - me.x, t.y - me.y, t.z + t.vz * L.delay - me.z);
-        if (d > W.rushFar || !this.roll(`r${t.id}.${w.frame >> 5}`, W.rush + L.step * W.rushMore)) continue;
+        if (d > W.rushFar || t.past < L.delay || !this.roll(`r${t.id}.${w.frame >> 5}`, W.rush + L.step * W.rushMore)) continue;
+        const due = t.due - L.delay;
+        const v = Math.max(1.5, len3(t.vx, t.vy, t.vz));
+        if (d - v * Math.max(0, due) > t.r + W.slack || (d > t.r && lost(w, t))) continue;
+        const ahead = faced(t.x, t.z);
         if (free) {
-          const v = Math.max(1.5, len3(t.vx, t.vy, t.vz));
-          const due = (d - 14) / v + 8;
-          const back = book.find((q) => !q.charged && !q.def.evade && this.stocked(me, q) && (q.def.counter ? due <= q.def.counter.to - 10 : q.aim === "ward" && q.near < 20 && due >= q.lead && d - v * q.lead <= q.far * 0.8));
+          const back = book.find((q) => !q.charged && !q.def.evade && (ahead || q.round) && this.stocked(me, q) && (q.def.counter ? due <= q.def.counter.to - 10 : q.aim === "ward" && q.near < 20 && due >= q.lead && d - v * q.lead <= q.far * 0.8));
           if (back && this.roll(`w${t.id}.${w.frame >> 5}`, W.ward + L.guard * W.wardMore)) return [this.perform(me, back), ...m.queue];
-          if (d <= W.near && me.guardCool === 0 && this.r() < L.guard * W.shield) return [to(0, -1) | STEP, ...many(22, to(0, 1) | STEP)];
         }
-        if (d > W.near) continue;
+        if (due > W.brace) continue;
+        if (free && ahead && due <= W.block && me.guardCool === 0 && this.r() < L.guard * W.shield) return [to(0, -1) | STEP, ...many(Math.max(8, Math.round(due) + 10), to(0, 1) | STEP)];
         if (stuck) return me.boost > dashCost(me) && this.r() < L.thrift * W.fleeRush ? this.escape(w, me, t.x - me.x, t.z - me.z) : null;
         return this.r() < W.side ? this.step(me, this.aside(w, me, t.x - me.x, t.z - me.z), 0) : this.step(me, 0, -1);
       }
@@ -322,7 +336,7 @@ export class Cpu {
       }
       if (stuck) return me.boost > dashCost(me) && this.r() < L.thrift * W.fleeShot ? this.escape(w, me, p.dx, p.dz) : null;
       if (me.boost < SYSTEM.boost.step && !me.grounded) {
-        if (free && me.guardCool === 0 && this.r() < L.guard * W.shieldLow) return [to(0, -1) | STEP, ...many(14, to(0, 1) | STEP)];
+        if (free && p.at > 0 && p.off < W.graze && faced(t.x, t.z) && me.guardCool === 0 && this.r() < L.guard * W.shieldLow) return [to(0, -1) | STEP, ...many(14, to(0, 1) | STEP)];
         continue;
       }
       return this.step(me, this.aside(w, me, p.dx, p.dz), 0);

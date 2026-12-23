@@ -25,6 +25,7 @@ export interface Play {
   stays: boolean;
   nose: number;
   relayed: boolean;
+  round: boolean;
 }
 
 export interface Chop {
@@ -42,6 +43,8 @@ export const BUTTONS: Record<Weapon | Button, number> = { main: BTN.shot, sub: B
 const INSTANT = 1e6;
 const LANDS = 3;
 const VOLLEY = 6;
+const ROUND = 3;
+const CREEP = 0.1;
 
 function flight(a: ActionDef): { lead: number; pace: number } {
   const q = a.assist?.[0];
@@ -81,6 +84,8 @@ const over = (a: ActionDef): boolean => a.spawns?.some((s) => s.over !== undefin
 
 const stays = (a: ActionDef): boolean => a.spawns?.some((s) => ["drone", "fog", "wall", "pool"].includes(s.shot.kind)) || a.assist?.some((q) => q.style === "follow" || q.style === "guard") || false;
 
+const round = (a: ActionDef): boolean => a.counter !== undefined || a.barrier?.around === true || (a.blow?.arc ?? 0) >= ROUND || a.spawns?.some((s) => s.shot.speed < CREEP) === true;
+
 export const PLAYS: ReadonlyMap<string, Play> = new Map([...CARDS.values()].flatMap((c): [string, Play][] => {
   const { def } = c;
   if (isMelee(def) || c.weapon === "counter") return [];
@@ -92,7 +97,7 @@ export const PLAYS: ReadonlyMap<string, Play> = new Map([...CARDS.values()].flat
     id: c.id, key: c.key as MoveKey, weapon: c.weapon, def, aim: def.use?.for ?? "punish", near: def.use?.at[0] ?? 0, far: def.use?.at[1] ?? 999, weight: def.use?.weight ?? 0,
     btn: BUTTONS[c.weapon === "branch" ? c.forks[0]!.press : c.weapon], lean: c.lever ?? c.forks[0]?.lever ?? (c.weapon === "melee" && !c.fly ? "back" : undefined), slot: c.slot, charged: c.weapon === "chargeShot" || c.weapon === "chargeMelee",
     ...flight(def), spent: spentAt(def), power: powerOf(def), drops: [...new Set(drops)], links, over: over(def), stays: stays(def),
-    nose: def.spawns?.[0]?.nose ?? Math.PI, relayed: RELAYS.has(c.id),
+    nose: def.spawns?.[0]?.nose ?? Math.PI, relayed: RELAYS.has(c.id), round: round(def),
   }]];
 }));
 

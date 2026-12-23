@@ -9,7 +9,7 @@ export const CPU = {
   wits: {
     target: { every: 27, everyMore: 40, reach: 36, out: 6, onMe: 0.5, rushing: 1, together: 0.55, rescue: 2.2, red: 1.5, open: 1.5, toll: 0.005, keep: 0.5 },
     stand: { least: 0.35, back: 0.6, front: 0.25, pushed: 0.62, held: 1.5 },
-    dodge: { mine: 17, rushFar: 70, near: 20, rush: 0.35, rushMore: 0.5, ward: 0.15, wardMore: 1.6, shield: 1.2, shieldLow: 1.5, fleeRush: 0.5, fleeShot: 0.6, side: 0.7, due: 15, off: 12, slip: 0.55, stomp: 26 },
+    dodge: { front: 0.6, mine: 17, rushFar: 70, slack: 10, graze: 5, brace: 20, block: 12, rush: 0.35, rushMore: 0.5, ward: 0.15, wardMore: 1.6, shield: 1.2, shieldLow: 1.5, fleeRush: 0.5, fleeShot: 0.6, side: 0.7, due: 15, off: 12, slip: 0.55, stomp: 26 },
     pick: { spare: 0.7, bare: 0.88, bareOpen: 0.45, bareFall: 0.35, cover: 5, flee: 2, setup: 1.1, setupDown: 2.5, shell: 1.6, ward: 1.8, wardOpen: 2, punish: 2.6, open: 1.4, last: 0.25, wall: 0.1, dashing: 0.55, keen: 90, keenMore: 420, primed: 2.4, hoard: 0.3, nose: 0.1, dive: 0.4, power: 2 },
     chop: { open: 4, near: 0.8, seen: 0.15, free: 1, trap: 0.05 },
     tempo: { idle: 0.12, idleMore: 0.2, eager: 5, again: 24, pause: 190, pauseLess: 115, pauseMore: 80, linkOpen: 0.7, linkSeen: 0.08, link: 0.3, cut: 0.4, spray: 26, sprayMore: 46 },
