@@ -5,9 +5,18 @@ import { SYSTEM } from "../tuning.ts";
 const OWN = "#c98b00";
 const FOE = "#d12a52";
 
-function tide(l: Ledger, team: number, lesson: Lesson): string {
-  const W = 420;
-  const H = 132;
+const W = 420;
+const H = 132;
+const APART = 50;
+
+export function spread(at: readonly number[]): number[] {
+  const out = at.map((x) => Math.min(W - 20, Math.max(20, x)));
+  for (let i = 1; i < out.length; i++) out[i] = Math.max(out[i]!, out[i - 1]! + APART);
+  for (let i = out.length - 1, top = W - 20; i >= 0; i--, top = out[i + 1]! - APART) out[i] = Math.min(out[i]!, top);
+  return out;
+}
+
+function tide(l: Ledger, team: number, lesson: Lesson, sides: readonly [string, string]): string {
   const n = Math.max(2, l.gauge.length);
   const x = (frame: number): number => (frame / 30 / n) * W;
   const y = (v: number): number => 14 + (1 - v / SYSTEM.teamGauge) * (H - 44);
@@ -26,19 +35,20 @@ function tide(l: Ledger, team: number, lesson: Lesson): string {
   const ya = y(end(team));
   let yb = y(end(1 - team));
   if (Math.abs(ya - yb) < 24) yb = ya + (yb >= ya && ya < y(0) - 20 ? 24 : -24);
-  const marks = lesson.scenes.map((o) => `<path d="M${x(o.frame).toFixed(1)} ${H - 24}v14" /><text x="${Math.min(W - 20, Math.max(20, x(o.frame))).toFixed(1)}" y="${H + 14}">${clock(o.frame)}</text>`).join("");
+  const spots = spread(lesson.scenes.map((o) => x(o.frame)));
+  const marks = lesson.scenes.map((o, i) => `<path d="M${x(o.frame).toFixed(1)} ${H - 26}v8L${spots[i]!.toFixed(1)} ${H - 6}" /><text x="${spots[i]!.toFixed(1)}" y="${H + 14}">${clock(o.frame)}</text>`).join("");
   return `<svg class="tide" viewBox="-4 0 ${W + 122} ${H + 18}" role="img" aria-label="両軍の戦力の移り変わり">
 <path class="base" d="M0 ${y(0)}H${W}" /><path d="${step(1 - team)}" stroke="${FOE}" /><path d="${step(team)}" stroke="${OWN}" />
-<text class="end" x="${W + 8}" y="${ya + 7}">自軍 ${end(team)}</text><text class="end" x="${W + 8}" y="${yb + 7}">敵軍 ${end(1 - team)}</text><g class="marks">${marks}</g></svg>`;
+<text class="end" x="${W + 8}" y="${ya + 7}">${sides[0]} ${end(team)}</text><text class="end" x="${W + 8}" y="${yb + 7}">${sides[1]} ${end(1 - team)}</text><g class="marks">${marks}</g></svg>`;
 }
 
-export function whyHtml(l: Ledger, w: World, slot: number, lesson: Lesson, who = ""): string {
+export function whyHtml(l: Ledger, w: World, slot: number, lesson: Lesson, sides: readonly [string, string], who = ""): string {
   const f = bySlot(w, slot)!;
   const top = lesson.rows[0]?.damage ?? 1;
   const causes = lesson.rows.map((r) => `<li style="--v:${Math.max(2, (r.damage / top) * 100).toFixed(0)}%"><b>${CAUSE[r.cause].name}</b><span>${r.count}回</span><em class="draft">${r.damage}</em></li>`).join("");
   const tag = w.fighters.length > 2;
   const tie = tag ? `<dl><div><dt>相方を引いた</dt><dd class="draft">${f.saves}</dd></div><div><dt>引けたのに引かなかった</dt><dd class="draft">${l.missed[slot]}</dd></div><div><dt>敵を綱に掛けた</dt><dd class="draft">${f.trips}</dd></div><div><dt>継ぎ縄</dt><dd class="draft">${l.splices[slot]}</dd></div><div><dt>敵の着地を取った</dt><dd class="draft">${f.caughtOn}</dd></div><div><dt>着地を取られた</dt><dd class="draft">${f.caught}</dd></div></dl>` : `<dl><div><dt>敵の着地を取った</dt><dd class="draft">${f.caughtOn}</dd></div><div><dt>着地を取られた</dt><dd class="draft">${f.caught}</dd></div></dl>`;
-  return `<aside class="why"><h2>戦力の移り変わり</h2>${tide(l, f.team, lesson)}
+  return `<aside class="why"><h2>戦力の移り変わり</h2>${tide(l, f.team, lesson, sides)}
 <h2>${who}どこで撃たれたか <span class="draft">${lesson.total}</span></h2>${causes ? `<ul>${causes}</ul>` : "<p>一度も被弾していない</p>"}
 ${lesson.advice.slice(0, 2).map((t) => `<p>${t}</p>`).join("")}${tie}</aside>`;
 }

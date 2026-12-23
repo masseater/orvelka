@@ -60,7 +60,7 @@ export interface Spec {
   back?: (() => void) | null;
   backLabel?: string;
   start?: () => void;
-  startLabel?: string;
+  asking?: () => string | null;
   live?: () => string;
   enter?: () => void;
 }
@@ -76,8 +76,9 @@ export interface Frame {
 }
 
 export interface Hint {
-  on: "move" | "all" | "side" | "ok" | "back" | "start";
+  on: "move" | "all" | "side" | "ok" | "back";
   text: string;
+  key?: string;
 }
 
 export interface Cell {
@@ -242,10 +243,6 @@ export class Menu {
   private launch(): void {
     this.blip("go");
     this.spec!.start!();
-  }
-
-  start(): void {
-    if (this.spec?.start) this.launch();
   }
 
   private go(i: number, loud: boolean): void {
@@ -490,14 +487,15 @@ export class Menu {
     const s = this.spec;
     const r = this.row;
     if (!s) return [];
+    const quit = s.asking?.();
+    if (quit) return [{ on: "back", text: "やめる", key: quit }];
     if (this.typing) return [{ on: "all", text: "文字と桁" }, { on: "ok", text: "決める" }, { on: "back", text: "やめる" }];
     if (this.cell) return [{ on: "all", text: "選ぶ" }, { on: "ok", text: "決める" }, { on: "back", text: "やめる" }];
     if (this.armed) return [{ on: "ok", text: "実行する" }, { on: "back", text: "やめる" }];
     const out: Hint[] = [];
     if (s.rows.length > 1) out.push({ on: r?.col !== undefined && !turns(r) ? "all" : "move", text: "選ぶ" });
-    if (r && turns(r)) out.push({ on: "side", text: "変える" });
-    if (r && !r.off && (r.act || r.entry || (turns(r) && !r.gauge))) out.push({ on: "ok", text: r.entry ? "文字を入れる" : !r.act && r.table && flat(r.table).length > 2 ? "一覧から選ぶ" : r.act ? "決める" : "切り替える" });
-    if (s.start) out.push({ on: "start", text: s.startLabel ?? "始める" });
+    if (r?.gauge) out.push({ on: "side", text: "変える" });
+    if (r && !r.off && (r.act || r.entry || (turns(r) && !r.gauge))) out.push({ on: "ok", text: r.entry ? "文字を入れる" : r.act ? "決める" : r.table && flat(r.table).length > 2 ? "一覧" : "切り替える" });
     if (s.back !== null) out.push({ on: "back", text: s.backLabel ?? "戻る" });
     return out;
   }

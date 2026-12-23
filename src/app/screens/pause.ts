@@ -66,7 +66,7 @@ export function pause(app: App, m: Bout, why = ""): Page {
   const list = cfg.drill ? "drills" : watching ? "replays" : "home";
   return {
     id: "pause", make: () => ({
-      title: t ? "トレーニング" : live ? "メニュー" : "ポーズ", fine: true, lead: why || (live ? "開いている間も試合は進む" : ""), back: () => app.resume(), backLabel: "続ける", start: () => app.resume(), startLabel: "続ける", live: () => `${app.devices.last()} ${live?.state()}`,
+      title: t ? "トレーニング" : live ? "メニュー" : "ポーズ", fine: true, lead: why || (live ? "開いている間も試合は進む" : ""), back: () => app.resume(), backLabel: "続ける", start: () => app.resume(), live: () => `${app.devices.last()} ${live?.state()}`,
       ...(humans.length === 1 ? { panel: arms(humans[0]!) } : {}),
       rows: [
         { id: "resume", label: "続ける", act: () => app.resume() }, ...(t ? drill(t) : []), ...(watching ? [speed] : []),

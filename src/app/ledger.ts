@@ -101,7 +101,7 @@ export interface Lesson {
 
 export const clock = (frame: number): string => `${Math.floor(frame / 3600)}:${String(Math.floor(frame / 60) % 60).padStart(2, "0")}`;
 
-export function lessonOf(l: Ledger, w: World, slot: number): Lesson {
+export function lessonOf(l: Ledger, w: World, slot: number, shown = 3): Lesson {
   const mine = l.wounds.filter((o) => o.slot === slot);
   const total = mine.reduce((s, o) => s + o.damage, 0);
   const rows = (Object.keys(CAUSE) as Cause[]).map((cause) => {
@@ -116,6 +116,6 @@ export function lessonOf(l: Ledger, w: World, slot: number): Lesson {
   if (blind > 0.45 && w.fighters.length > 2) advice.push("見ていない敵からの被弾が半分に近い。サーチで2機を交互に見て、離れた敵の位置を覚える");
   if (l.missed[slot]! >= 2) advice.push(`相方が着地で撃たれたとき、綱を引けたのに引かなかった場面が${l.missed[slot]}回ある`);
   if (f.deaths && MACHINES[f.machine]!.cost === 3000 && w.gauge[f.team] <= 0 && f.deaths > 1) advice.push("コスト3000が2回落ちると、それだけで戦力が尽きる。1回目は先に、2回目は相方の後に落ちる");
-  const scenes = [...mine].sort((a, b) => b.damage + (b.dead ? 60 : 0) - a.damage - (a.dead ? 60 : 0)).slice(0, 3).sort((a, b) => a.frame - b.frame);
+  const scenes = [...mine].sort((a, b) => b.damage + (b.dead ? 60 : 0) - a.damage - (a.dead ? 60 : 0)).slice(0, shown).sort((a, b) => a.frame - b.frame);
   return { rows, total, blind, advice, scenes };
 }

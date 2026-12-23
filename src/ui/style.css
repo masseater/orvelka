@@ -17,6 +17,8 @@ html, body { height: 100%; background: var(--ink); overflow: hidden; color: var(
 #ui .ink, #ui .sheet, #ui .panel, #ui .fleet { pointer-events: auto; }
 .keys, .keys *, .playing, .playing * { cursor: none !important; }
 canvas.world, canvas.hud { position: absolute; top: 0; display: block; }
+canvas.world { transition: opacity 0.12s linear; }
+.dim canvas.world { opacity: 0; }
 canvas.hud { pointer-events: none; }
 .draft { font-family: "Orvelka", var(--body); font-weight: 700; letter-spacing: 0.01em; line-height: 1.15; }
 kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--salt); padding: 0 0.45em; display: inline-block; }
@@ -76,10 +78,9 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .rows.two { display: grid; grid-template-rows: repeat(var(--lines), auto); grid-auto-flow: column; grid-auto-columns: 1fr; column-gap: calc(var(--u) * 5); }
 
 .help { margin-top: auto; padding-top: calc(var(--u) * 1.6); display: flex; flex-wrap: wrap; align-content: flex-end; flex: none; gap: calc(var(--b) * 0.6) calc(var(--b) * 2.4); font-size: calc(var(--b) * 1.75); color: var(--dim); }
-.beside .help { min-height: calc(var(--b) * 6.2 + var(--u) * 1.6); }
 .help kbd { margin-right: 0.5em; }
-.help [data-on="back"], .help [data-on="start"] { cursor: pointer; }
-.help [data-on="back"]:hover, .help [data-on="start"]:hover { color: var(--salt); }
+.help [data-on="back"] { cursor: pointer; }
+.help [data-on="back"]:hover { color: var(--salt); }
 
 .panel { position: absolute; right: 0; top: 0; bottom: 0; width: calc(var(--b) * 47); padding: calc(var(--u) * 6) calc(var(--b) * 3) calc(var(--u) * 3) calc(var(--b) * 8); font-size: calc(var(--u) * 1.9); overflow: hidden; }
 .panel:empty { display: none; }
@@ -160,7 +161,7 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 @media (max-aspect-ratio: 11/10) { .fleet { left: calc(var(--b) * 9); right: calc(var(--b) * 3); bottom: calc(var(--b) * 12); } }
 .browsing .fleet li[aria-current] { background: var(--gold); color: var(--ink); }
 
-.title .sheet { inset: auto auto calc(var(--b) * 12) calc(var(--b) * 9); width: auto; padding: 0; }
+.title .sheet { inset: auto auto calc(var(--b) * 9) calc(var(--b) * 9); width: auto; padding: 0; }
 .title h1 { font-size: calc(var(--b) * 21); text-shadow: calc(var(--b) * 0.55) calc(var(--b) * 0.55) 0 var(--ink); line-height: 0.95; letter-spacing: -0.01em; }
 .title header p, .title header small { display: table; margin-top: calc(var(--b) * 2); padding: calc(var(--b) * 0.8) calc(var(--b) * 2.4); background: var(--ink); font-size: calc(var(--b) * 2.4); }
 .title header small { display: none; font-size: calc(var(--b) * 2); }

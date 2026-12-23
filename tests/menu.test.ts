@@ -268,3 +268,23 @@ describe("画面の行き来", () => {
     expect(did).toBe("出撃");
   });
 });
+
+describe("操作の案内", () => {
+  const hints = (row: Row, more: Partial<Spec> = {}): string[] => {
+    const t = set();
+    t.menu.open(make({ ...more, rows: [row, ...plain(1)] }));
+    return t.menu.hints().map((h) => `${h.key ?? h.on} ${h.text}`);
+  };
+  const table = { columns: [[0], [1], [2]], name: String, at: () => 0, pick: () => undefined };
+
+  it("行の種類が変わっても3つまでに収まり、◀ ▶ が見えている行では左右を書かない", () => {
+    expect(hints({ id: "x", label: "", act: () => undefined })).toEqual(["move 選ぶ", "ok 決める", "back 戻る"]);
+    expect(hints({ id: "x", label: "", table })).toEqual(["move 選ぶ", "ok 一覧", "back 戻る"]);
+    expect(hints({ id: "x", label: "", change: () => undefined })).toEqual(["move 選ぶ", "ok 切り替える", "back 戻る"]);
+    expect(hints({ id: "x", label: "", gauge: { at: () => 0, set: () => undefined, steps: 4 } })).toEqual(["move 選ぶ", "side 変える", "back 戻る"]);
+  });
+
+  it("ボタンを待っている間は、やめ方だけを出す", () => {
+    expect(hints({ id: "x", label: "", act: () => undefined }, { asking: () => "Esc" })).toEqual(["Esc やめる"]);
+  });
+});

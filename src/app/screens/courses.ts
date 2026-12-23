@@ -16,7 +16,7 @@ export const courses = (app: App): Page => ({
       const done = app.save.course[c.id] ?? 0;
       return {
         id: c.id, label: c.name, sub: done >= c.legs.length ? `${c.sub} 制覇` : done ? `${c.sub} ${done}戦突破` : c.sub, lead: done > 0 && done < c.legs.length ? `第${done + 1}戦から続ける` : "第1戦から始める",
-        panel: () => legs(c, done), act: () => app.menu.open(setup(app, "course", c.id)),
+        panel: () => legs(c, done), focus: () => app.stand((c.legs[done] ?? c.legs[0]!).stage), act: () => app.menu.open(setup(app, "course", c.id)),
       };
     }),
   }),

@@ -6,7 +6,9 @@ import type { Page, Row } from "../menu.ts";
 import { QUALITIES, SCALES } from "../save.ts";
 import type { App } from "./app.ts";
 
-const GRADE: Record<Quality, string> = { low: "軽い", mid: "標準", high: "高い" };
+const GRADE: Record<Quality, [name: string, lead: string]> = {
+  low: ["軽い", "物と地面が触れる所の影を省き、影の縁を粗くする"], mid: ["標準", "物と地面が触れる所の影を、粗めに描く"], high: ["高い", "物と地面が触れる所の影まで細かく描く"],
+};
 
 export const settings = (app: App): Page => ({
   id: "settings", make: () => {
@@ -25,7 +27,7 @@ export const settings = (app: App): Page => ({
     } });
     return {
       title: "セッテイ", fine: true, enter: () => app.pose("home"), live: () => `${app.desk.full}${DEVICES.map((d) => app.devices.padName(d)).join()}`, rows: [
-        { id: "quality", label: "画質", head: "画面", value: () => GRADE[s.quality], lead: "軽いは接地の影を省く", change: (d) => {
+        { id: "quality", label: "画質", head: "画面", value: () => GRADE[s.quality][0], lead: GRADE[s.quality][1], change: (d) => {
           s.quality = QUALITIES[(QUALITIES.indexOf(s.quality) + d + QUALITIES.length) % QUALITIES.length]!;
           app.regrade();
           app.keep();
@@ -39,7 +41,7 @@ export const settings = (app: App): Page => ({
           app.menu.say("全画面は、Enter かクリックでしか始められない");
         } },
         level("shake", "画面の揺れ", "0% で揺れなくなる"),
-        flag("fps", "速さの表示", "出す", "出さない", "右下に fps と1コマの時間を出す"),
+        flag("fps", "fps の表示", "出す", "出さない", "右下に fps と1コマの時間を出す"),
         level("sfx", "効果音", "警告音もこの大きさで鳴る", "音"), level("music", "音楽", "0% で止まる"),
         flag("alerts", "攻撃の警告音", "鳴らす", "鳴らさない", "狙われたときと、攻撃が来たときの音"),
         ...DEVICES.map((d, i): Row => ({
@@ -74,7 +76,7 @@ export function binds(app: App, id: DeviceId): Page {
       const off = pad && !devices.ready(id) ? { off: `${DEVICE_NAME[id]}がつながっていない。つないで一度ボタンを押す` } : {};
       const rows: Row[] = ACTIONS.map((a, i) => ({
         id: a, label: ACTION_NAME[a], col: i < 8 ? 0 : 1, value: () => (wait?.action === a ? `押す… ${wait.left}` : devices.label(id, a)), act: () => take(a), ...off,
-        lead: wait?.action === a ? `${ACTION_NAME[a]} に使う${pad ? "ボタン" : "キー"}を押す。やめるときは Esc` : "選んでから、割り当てたいボタンを押す。使用中のものは入れ替わる",
+        lead: wait?.action === a ? `${ACTION_NAME[a]} に使う${pad ? "ボタン" : "キー"}を押す` : "選んでから、割り当てたいボタンを押す。使用中のものは入れ替わる",
       }));
       rows.push({ id: "reset", label: "初めの配置に戻す", col: 1, sure: `${DEVICE_NAME[id]}の割り当てを、全て初めの配置に戻す`, act: () => {
         Object.assign(app.save.bindings[id], defaultBindings()[id]);
@@ -86,7 +88,7 @@ export function binds(app: App, id: DeviceId): Page {
       const make = devices.makeOf(id);
       const draw = !pad ? keyboardSvg(app.save.bindings, id, on) : make === "plain" ? `<p>このパッドは${esc(devices.padName(id))}。ボタンの並びが分からないので、図は出せない</p>` : padSvg(app.save.bindings[id], make, on);
       return {
-        title: pad ? "パッド" : "キーボード", top: `<h1 class="draft">${pad ? "パッド" : "キーボード"}<small>${{ keysA: "左の配置", keysB: "右の配置", pad0: "1台目", pad1: "2台目" }[id]}</small></h1>`, kind: "wide", fine: true, rows, live: () => `${devices.waiting?.action}${devices.waiting?.left}${devices.padName(id)}${menu.at}`, body: `<div class="figure">${draw}</div>`,
+        title: pad ? "パッド" : "キーボード", top: `<h1 class="draft">${pad ? "パッド" : "キーボード"}<small>${{ keysA: "左の配置", keysB: "右の配置", pad0: "1台目", pad1: "2台目" }[id]}</small></h1>`, kind: "wide", fine: true, rows, asking: () => devices.waiting && (!pad && devices.waiting.action === "pause" ? "クリック" : "Esc"), live: () => `${devices.waiting?.action}${devices.waiting?.left}${devices.padName(id)}${menu.at}`, body: `<div class="figure">${draw}</div>`,
       };
     },
   };

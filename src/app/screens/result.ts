@@ -29,8 +29,9 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
   const body = `<table><tr><th colspan="2">${world.stage.kana}　${minutes(r.frames)}</th><th>与えたダメージ</th><th>撃墜</th><th>被撃墜</th></tr>${r.fighters.map((f) => `<tr class="${seats.includes(f.slot) ? "me" : ""}"><td><span class="draft">${MACHINES[f.machine]!.name}</span></td><td>${who(f.slot)}</td><td><span class="draft">${f.dealt}</span></td><td><span class="draft">${f.kills}</span></td><td><span class="draft">${f.deaths}</span></td></tr>`).join("")}</table>`;
   const many = seats.length > 1;
   const views = seats.map((slot, k) => {
-    const lesson = lessonOf(ledger, world, slot);
-    return { slot, name: many ? `${k + 1}P ` : "", lesson, html: whyHtml(ledger, world, slot, lesson, many ? `${k + 1}P が` : "") };
+    const lesson = lessonOf(ledger, world, slot, many ? 2 : 3);
+    const sides: [string, string] = versus ? [`${k + 1}P 側`, `${2 - k}P 側`] : ["自軍", "敵軍"];
+    return { slot, name: many ? `${k + 1}P ` : "", lesson, html: whyHtml(ledger, world, slot, lesson, sides, many ? `${k + 1}P が` : "") };
   });
   type View = (typeof views)[number];
   const why = (v: View) => (): Panel => ({ kind: "why", html: v.html });
@@ -38,7 +39,7 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
     id: `scene${v.slot}.${i}`, label: `${v.name}${clock(o.frame)} の被弾を見る`, panel: why(v), value: () => `${CAUSE[o.cause].name} ${o.damage}`, lead: o.savable ? "相方が綱で引ける状態だった" : o.blind ? "狙っていない敵からの攻撃" : "狙っていた敵からの攻撃",
     act: () => app.play({ setup: r.replay.setup, humans: [], levels: [], mode: "replay", replay: r.replay, clip: { from: Math.max(1, o.frame - 170), until: Math.min(r.frames + 140, o.last + 70), slot: v.slot } }),
   });
-  const scenes = views.flatMap((v) => v.lesson.scenes.slice(0, many ? 2 : 3).map(scene(v)));
+  const scenes = views.flatMap((v) => v.lesson.scenes.map(scene(v)));
   const saved: Row = { id: "keep", label: "リプレイを残す", value: () => (r.replay.kept ? "残した" : ""), lead: r.replay.kept ? "メニューの「リプレイ」で見られる" : "残さなくても、直近の10試合は「リプレイ」で見られる", act: () => {
     const full = retain(app, r.replay);
     app.menu.refresh();

@@ -60,14 +60,22 @@ export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id): Page {
       const missing = kind === "pair" ? (["devA", "devB"] as const).map((k) => DEVICES[f[k]]!).find((id) => !app.devices.ready(id)) : undefined;
       const go: Row = { id: "go", label: "シュツゲキ", go: true, act: launch, panel: lineup, lead: kind === "course" ? to.note : "この組み合わせで始める", ...(missing ? { off: `${DEVICE_NAME[missing]}がつながっていない。つないで一度ボタンを押す` } : {}) };
       const both = [machine("me", "自分の機体", "自軍"), burst("meBurst", "自分の覚醒"), machine("mate", "相方の機体"), burst("mateBurst", "相方の覚醒")];
-      const stage = stageRow(of("stage", "ステージ", { head: "試合" }), MACHINES[f.me]!.lock);
+      const place = { ...of("stage", "ステージ", { head: "試合" }), set: (v: number): void => {
+        f.stage = v;
+        app.stand(v);
+        app.keep();
+      } };
+      const stage = stageRow(place, MACHINES[f.me]!.lock);
       const level = levelRow(of("level", "CPU の強さ", kind === "tag" ? { lead: "相方の CPU は、弱くても強風で戦う" } : {}));
       const rows: Row[] = {
         tag: () => [...both, machine("foeA", "敵 1", "敵軍"), machine("foeB", "敵 2"), stage, level, go],
         course: () => [
           ...(progress > 0 ? [{
             id: "leg", label: "始める戦い", head: course.name === "" ? "" : "コース", value: () => `第${leg.at + 1}戦`, lead: to.note,
-            table: { columns: line(upTo(Math.min(course.legs.length, progress + 1))), name: (v: number) => `第${v + 1}戦`, at: () => leg.at, pick: (v: number) => { leg.at = v; } }, panel: lineup,
+            table: { columns: line(upTo(Math.min(course.legs.length, progress + 1))), name: (v: number) => `第${v + 1}戦`, at: () => leg.at, pick: (v: number) => {
+              leg.at = v;
+              app.stand(course.legs[v]!.stage);
+            } }, panel: lineup,
           }] : []), ...both, go,
         ],
         solo: () => [machine("me", "自分の機体", "自軍"), burst("meBurst", "自分の覚醒"), machine("foeA", "相手の機体", "敵軍"), stage, level, go],
@@ -79,7 +87,10 @@ export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id): Page {
         ],
       }[kind]();
       return {
-        title: kind === "course" ? course.name : KIND_NAME[kind], rows, fine: true, enter: () => app.pose("setup"), start: go.off ? undefined : launch, startLabel: "出撃",
+        title: kind === "course" ? course.name : KIND_NAME[kind], rows, fine: true, enter: () => {
+          app.pose("setup");
+          app.stand(kind === "course" ? to.stage : f.stage);
+        }, start: go.off ? undefined : launch,
         live: () => (kind === "pair" ? DEVICES.map((d) => app.devices.padName(d)).join() : ""),
       };
     },

@@ -30,6 +30,7 @@ export interface App {
   keep(): void;
   pose(at: Pose): void;
   show(machine: number): void;
+  stand(stage: number): void;
   play(cfg: MatchConfig): void;
   again(): void;
   resume(): void;

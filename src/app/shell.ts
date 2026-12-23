@@ -1,8 +1,10 @@
 import type { WebGPURenderer } from "three/webgpu";
 import type { Mood } from "../audio/music.ts";
 import { Sound } from "../audio/sound.ts";
+import { STAGES } from "../sim/stage.ts";
 import { fatal } from "../ui/fatal.ts";
 import { Sheet } from "../ui/sheet.ts";
+import { quarry } from "../view/quarry.ts";
 import { Bench } from "./bench.ts";
 import { desk } from "./desk.ts";
 import { DEVICE_NAME, Devices } from "./devices.ts";
@@ -22,9 +24,11 @@ import { setup } from "./screens/setup.ts";
 import { Showroom } from "./showroom.ts";
 
 const POSE: Record<Pose, { shift: number; near: number; rise: number }> = {
-  title: { shift: 0.2, near: 60, rise: 0 }, home: { shift: 0.21, near: 62, rise: 0 }, setup: { shift: 0.04, near: 68, rise: 0.085 },
+  title: { shift: 0.31, near: 66, rise: 0 }, home: { shift: 0.21, near: 62, rise: 0 }, setup: { shift: 0.04, near: 68, rise: 0.085 },
 };
 const REST = 400;
+const SETTLE = 220;
+const DIM = 130;
 const GUARD = 600;
 
 export class Shell implements App {
@@ -53,6 +57,9 @@ export class Shell implements App {
   private trapped = false;
   private quick = false;
   private warming = false;
+  private scene = 0;
+  private moving = 0;
+  private calling = 0;
 
   constructor(private renderer: WebGPURenderer, private stage: HTMLElement, ui: HTMLElement, private q: URLSearchParams) {
     this.form = formOf({ ...this.save.last, ...Object.fromEntries([...q].map(([k, v]) => [k, Number(v)])) });
@@ -70,6 +77,7 @@ export class Shell implements App {
     this.veil.remove();
     this.note.hidden = true;
     this.quick = q.has("short");
+    this.scene = Math.max(0, this.form.stage);
     this.volume();
     this.listen();
     this.flush();
@@ -91,14 +99,24 @@ export class Shell implements App {
     document.addEventListener("fullscreenchange", () => {
       if (!this.desk.full && this.playing && !this.match?.cfg.live) this.halt("全画面を抜けたので止めた");
     });
-    addEventListener("pointerdown", () => this.devices.refuse("cancel"));
+    let spent = false;
+    addEventListener("pointerdown", () => {
+      spent = this.devices.waiting !== null;
+      this.devices.refuse("cancel");
+    }, true);
+    for (const type of ["click", "contextmenu"]) addEventListener(type, (e) => {
+      if (!spent) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
     addEventListener("popstate", () => {
       if (this.menu.page === "title" || this.loading) {
         this.trapped = false;
         return;
       }
       history.pushState(null, "");
-      if (this.menu.spec) this.menu.back();
+      if (this.devices.waiting) this.devices.refuse("cancel");
+      else if (this.menu.spec) this.menu.back();
       else this.halt();
     });
     watch(this.save, () => {
@@ -117,7 +135,7 @@ export class Shell implements App {
   }
 
   blip(tone: Tone): void {
-    this.sound.blip(tone === "no" ? "back" : tone);
+    this.sound.blip(tone);
   }
 
   volume(): void {
@@ -157,11 +175,35 @@ export class Shell implements App {
   }
 
   show(machine: number): void {
-    if (this.room && this.foundry.has(machine)) this.room.show(machine);
-    else if (this.room) this.foundry.make(machine).then(() => this.menu.row?.focus?.(), (e: unknown) => console.warn(e));
+    if (!this.room) return;
+    clearTimeout(this.calling);
+    if (this.foundry.has(machine)) return this.room.show(machine);
+    this.calling = window.setTimeout(() => this.foundry.make(machine).then(() => this.menu.row?.focus?.(), (e: unknown) => {
+      console.warn(e);
+      this.menu.say("機体の形が届かない。もう一度選ぶと読み直す");
+    }), SETTLE);
   }
 
-  private async forge(list: number[], label: string): Promise<void> {
+  stand(stage: number): void {
+    if (stage < 0 || !this.room) return;
+    this.scene = stage;
+    clearTimeout(this.moving);
+    if (stage === this.room.stage) return this.stage.classList.remove("dim");
+    this.moving = window.setTimeout(() => void this.move(stage), SETTLE);
+  }
+
+  private async move(stage: number): Promise<void> {
+    await quarry(STAGES[stage]!);
+    const still = (): boolean => !!this.room && this.scene === stage && this.room.stage !== stage;
+    if (!still()) return;
+    this.stage.classList.add("dim");
+    await new Promise((r) => setTimeout(r, DIM));
+    if (still()) this.room!.stand(stage);
+    this.stage.classList.remove("dim");
+  }
+
+  private async forge(list: number[], label: string, stage: number): Promise<void> {
+    const ground = quarry(STAGES[stage]!);
     const need = [...new Set(list)].filter((i) => !this.foundry.has(i));
     this.veil.innerHTML = `<b class="draft">${label}</b><i></i>`;
     this.stage.after(this.veil);
@@ -171,12 +213,13 @@ export class Shell implements App {
       await this.foundry.make(i);
     }
     bar.style.setProperty("--v", "92%");
+    await ground;
     await new Promise((r) => setTimeout(r, 20));
   }
 
   async open(): Promise<void> {
     this.loading = true;
-    await this.forge([this.form.me], "ORVELKA");
+    await this.forge([this.form.me], "ORVELKA", this.scene);
     this.enter();
     this.loading = false;
     const kind = this.q.get("auto") as Kind | null;
@@ -187,10 +230,12 @@ export class Shell implements App {
   }
 
   private enter(): void {
+    if (this.match) this.scene = this.match.cfg.setup.stage;
     this.match?.dispose();
     this.match = null;
     this.stage.replaceChildren(this.renderer.domElement);
-    this.room ??= new Showroom(this.renderer, this.save.settings.quality);
+    this.stage.classList.remove("dim");
+    this.room ??= new Showroom(this.renderer, this.save.settings.quality, this.scene);
     this.room.show(this.form.me);
     this.veil.remove();
     this.sound.music.play("menu");
@@ -234,7 +279,7 @@ export class Shell implements App {
     this.loading = true;
     this.flush();
     const list = crew(cfg.setup.slots.flatMap((s) => (s ? [s.machine] : [])));
-    await this.forge(list, cfg.clip ? "リプレイ" : "シュツゲキ");
+    await this.forge(list, cfg.clip ? "リプレイ" : "シュツゲキ", cfg.setup.stage);
     await Promise.all(list.map((i) => this.foundry.sharpen(i)));
     this.room?.dispose();
     this.room = null;
@@ -248,6 +293,7 @@ export class Shell implements App {
     this.veil.remove();
     this.devices.hush();
     this.loading = false;
+    if (this.playing && !cfg.live && !document.hasFocus()) this.halt("別の窓に移ったので止めた");
   }
 
   again(): void {
@@ -283,7 +329,7 @@ export class Shell implements App {
 
   private async gauge(): Promise<void> {
     this.loading = true;
-    await this.forge([0, 1, 2, 3], "ケイソク");
+    await this.forge([0, 1, 2, 3], "ケイソク", 0);
     this.room?.dispose();
     this.room = null;
     this.match?.dispose();

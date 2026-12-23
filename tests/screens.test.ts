@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
+import { COURSES } from "../src/app/course.ts";
 import { type Cue, Devices, type Intent, type KeyPress, type PadLike } from "../src/app/devices.ts";
-import { type Form, formOf } from "../src/app/form.ts";
+import { ANY, type Form, formOf } from "../src/app/form.ts";
 import { Ledger } from "../src/app/ledger.ts";
 import type { MatchConfig } from "../src/app/match.ts";
 import { type Frame, Menu } from "../src/app/menu.ts";
@@ -13,10 +14,13 @@ import { drilled } from "../src/app/screens/drills.ts";
 import { home, title } from "../src/app/screens/home.ts";
 import { pause } from "../src/app/screens/pause.ts";
 import { type Outcome, result } from "../src/app/screens/result.ts";
+import { setup } from "../src/app/screens/setup.ts";
 import { Training } from "../src/app/training.ts";
+import { STAGES } from "../src/sim/stage.ts";
 import { createWorld } from "../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../src/sim/world.ts";
 import { MACHINES } from "../src/tuning.ts";
+import { spread } from "../src/ui/why.ts";
 
 function fight(cfg: MatchConfig, frames = 700): Outcome {
   const w = createWorld({ ...cfg.setup, frames });
@@ -57,6 +61,7 @@ class Stage implements App {
   silent = false;
   now = 0;
   picked = "";
+  stood = NaN;
 
   constructor(private shows: (cfg: MatchConfig) => Outcome, readonly random: () => number) {
     this.devices = new Devices(this.save.bindings, { listen: (t, f) => (this.hear[t] = f), pads: () => this.pads });
@@ -77,6 +82,10 @@ class Stage implements App {
   pose(): void {}
   show(m: number): void {
     expect(MACHINES[m]).toBeDefined();
+  }
+  stand(k: number): void {
+    expect(k === ANY || STAGES[k]).toBeTruthy();
+    this.stood = k;
   }
   keep(): void {
     this.save.last = { ...this.form };
@@ -156,6 +165,7 @@ function sound(s: Stage): void {
   if (new Set(spec.rows.map((r) => r.id)).size !== spec.rows.length) bad("行の id が重なっている");
   if (spec.rows.some((r) => !r.label)) bad("名前の無い行がある");
   if (!menu.hints().some((h) => h.on === "back" || (h.on === "ok" && menu.armed))) bad("戻れない");
+  if (menu.hints().length > 3) bad("操作の案内が4つ以上ある");
   const said = [spec.title, spec.lead, spec.top, spec.body, menu.word, ...spec.rows.flatMap((r) => [r.label, r.sub, r.lead, r.head, r.off, r.value?.()]), (menu.row!.panel ?? spec.panel)?.()?.html];
   for (const t of said) if (/undefined|NaN|\[object|Infinity/.test(t ?? "")) bad(t!);
 }
@@ -205,6 +215,38 @@ describe("全ての画面", () => {
     expect(s.visited.has("wipe")).toBe(true);
     expect(rows.size).toBeGreaterThan(120);
   }, 60000);
+});
+
+describe("背景のステージ", () => {
+  it("選んだステージと、コースで選んだ戦いのステージになる", () => {
+    const s = new Stage(shows, () => 0.5);
+    s.form.stage = 2;
+    s.menu.open(setup(s, "tag"));
+    expect(s.stood).toBe(2);
+    s.menu.spec!.rows.find((r) => r.id === "stage")!.table!.pick(1);
+    expect([s.stood, s.form.stage, s.save.last.stage]).toEqual([1, 1, 1]);
+    s.menu.open(setup(s, "course"));
+    expect(s.stood).toBe(COURSES[0]!.legs[0]!.stage);
+    s.save.course[COURSES[0]!.id] = 3;
+    s.menu.refresh();
+    s.menu.spec!.rows.find((r) => r.id === "leg")!.table!.pick(2);
+    expect(s.stood).toBe(COURSES[0]!.legs[2]!.stage);
+  });
+});
+
+describe("戦力の移り変わりの図", () => {
+  it("近い時刻どうしの文字も、離して図の中に収める", () => {
+    for (const at of [[], [5], [100, 104, 109], [398, 400, 419], [0, 1, 2], [20, 200, 380]]) {
+      const x = spread(at);
+      expect(x.length).toBe(at.length);
+      for (const [i, v] of x.entries()) {
+        expect(v).toBeGreaterThanOrEqual(20);
+        expect(v).toBeLessThanOrEqual(400);
+        if (i) expect(v - x[i - 1]!).toBeGreaterThanOrEqual(50);
+      }
+    }
+    expect(spread([20, 200, 380])).toEqual([20, 200, 380]);
+  });
 });
 
 describe("止めない試合", () => {

@@ -8,6 +8,7 @@ import { type App, minutes } from "./app.ts";
 export const replayId = (r: SavedReplay): string => `${r.at}.${r.hash}`;
 const when = (r: SavedReplay): string => new Date(r.at).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const word = (r: SavedReplay): string => ["勝ち", "負け", "引き分け"][r.winner]!;
+const leader = (r: SavedReplay): number => (r.setup.slots[0] ?? r.setup.slots[1])!.machine;
 const OLD = "前の版の試合なので再生できない";
 
 function sheet(r: SavedReplay): Panel {
@@ -59,8 +60,11 @@ export const replays = (app: App): Page => ({
       title: "リプレイ", fine: true, enter: () => app.pose("setup"),
       rows: [
         ...save.replays.map((r) => ({
-          id: replayId(r), label: `${r.kept ? "◆ " : ""}${word(r)}　${MACHINES[(r.setup.slots[0] ?? r.setup.slots[1])!.machine]!.kana}`, value: () => (playable(r) ? when(r) : "前の版"), lead: `${r.name}　${minutes(r.frames)}`,
-          panel: () => sheet(r), act: () => menu.open(replay(app, replayId(r))),
+          id: replayId(r), label: `${r.kept ? "◆ " : ""}${word(r)}　${MACHINES[leader(r)]!.kana}`, value: () => (playable(r) ? when(r) : "前の版"), lead: `${r.name}　${minutes(r.frames)}`,
+          panel: () => sheet(r), act: () => menu.open(replay(app, replayId(r))), focus: () => {
+            app.show(leader(r));
+            app.stand(r.setup.stage);
+          },
         })),
         {
           id: "file", label: "ファイルから読む", ...(save.replays.length ? { head: "ファイル" } : {}), lead: save.replays.length ? "書き出したリプレイ(.json)を選ぶ" : "試合をすると、直近の10試合がここに残る。書き出したファイルも読める", act: () => {

@@ -19,8 +19,9 @@ function fit(el: HTMLElement, box: HTMLElement, least: number): void {
   }
 }
 
-function valueHtml(r: Row, caret: number): string {
+function valueHtml(r: Row, caret: number, start: string): string {
   const v = r.value?.() ?? "";
+  if (r.go && start) return `<span class="value"><kbd>${esc(start)}</kbd></span>`;
   if (r.entry) {
     const text = r.entry.at();
     return `<span class="code">${Array.from({ length: r.entry.size }, (_, i) => `<i${i === caret ? ' class="on"' : ""}>${esc(text[i] ?? "")}</i>`).join("")}</span>`;
@@ -119,7 +120,6 @@ export class Sheet {
     if (cell) return this.menu.choose(Number(cell.dataset["v"]));
     const on = t.closest<HTMLElement>("[data-on]")?.dataset["on"];
     if (on === "back") return this.menu.back();
-    if (on === "start") return this.menu.start();
     if (on === "ok") return this.menu.ok();
     const i = this.index(e);
     if (i >= 0 && !t.closest(".gauge")) this.menu.press(i, t.closest(".less") ? "less" : t.closest(".more") ? "more" : "row");
@@ -155,7 +155,7 @@ export class Sheet {
     let grown = put(this.top, s.top ?? `<h1 class="draft">${esc(s.title)}</h1>`);
     grown = put(this.lead, esc((menu.armed && menu.row?.sure) || menu.word || menu.row?.off || menu.row?.lead || s.lead || "")) || grown;
     grown = put(this.body, s.body ?? "") || grown;
-    grown = this.rows(s.rows, fresh) || grown;
+    grown = this.rows(s.rows, fresh, s.start ? p.start : "") || grown;
     put(this.help, menu.hints().map((h) => this.hint(h, p)).join(""));
     const table = menu.row?.table;
     put(this.fleet, table ? tableHtml(table) : "");
@@ -168,7 +168,7 @@ export class Sheet {
     if (table && menu.cell) this.fleet.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
   }
 
-  private rows(list: readonly Row[], fresh: boolean): boolean {
+  private rows(list: readonly Row[], fresh: boolean, start: string): boolean {
     const shape = list.map((r) => `${r.id}/${r.head ?? ""}/${r.col ?? ""}`).join("\n");
     let grown = false;
     if (fresh || written.get(this.list) !== shape) {
@@ -195,15 +195,14 @@ export class Sheet {
       const li = this.items[i]!;
       li.className = `${r.go ? "go" : ""}${r.sure && this.menu.armed && i === this.menu.at ? " sure" : ""}`;
       li.toggleAttribute("aria-disabled", !!r.off);
-      const label = r.sure && this.menu.armed && i === this.menu.at ? `<b>もう一度押すと実行する</b><small>${esc(r.label)}</small>` : `<b>${esc(r.label)}</b>${valueHtml(r, i === this.menu.at && this.menu.typing ? this.menu.typing.caret : -1)}`;
+      const label = r.sure && this.menu.armed && i === this.menu.at ? `<b>もう一度押すと実行する</b><small>${esc(r.label)}</small>` : `<b>${esc(r.label)}</b>${valueHtml(r, i === this.menu.at && this.menu.typing ? this.menu.typing.caret : -1, start)}`;
       put(li, label);
     });
     return grown;
   }
 
   private hint(h: Hint, p: Prompt): string {
-    const key = { move: p.move, all: `${p.move}${p.side}`, side: p.side, ok: p.ok, back: p.back, start: p.start }[h.on];
-    if (!key) return "";
+    const key = h.key ?? { move: p.move, all: `${p.move}${p.side}`, side: p.side, ok: p.ok, back: p.back }[h.on];
     return `<span data-on="${h.on}"><kbd>${esc(key)}</kbd>${h.text}</span>`;
   }
 

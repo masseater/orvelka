@@ -64,6 +64,8 @@ const audit = () => {
     if (r.right > innerWidth + 1 || r.left < -1 || (!listed && (r.bottom > innerHeight + 1 || r.top < -1))) bad.push(`窓の外 ${name(e)}`);
     if (!e.children.length && e.textContent.trim() && parseFloat(getComputedStyle(e).fontSize) < 9.5) bad.push(`文字が小さい ${name(e)}`);
   }
+  const tips = [...root.querySelectorAll(".help span")];
+  if (tips.some((e) => box(e).top > box(tips[0]).top + 2)) bad.push(`操作の案内が折れる ${name(root.querySelector(".help"))}`);
   if (panel.scrollHeight > panel.clientHeight + 2) bad.push("右の説明が下で切れる");
   if (panel.scrollWidth > panel.clientWidth + 2) bad.push("右の説明が横で切れる");
   if (rows.scrollHeight > rows.clientHeight + 2) bad.push("行が収まらない");
@@ -172,13 +174,21 @@ const scenes = {
     await again();
     const after = await read();
     must(JSON.stringify(before) === JSON.stringify(after) && after.shot === "KeyG" && after.sfx === 0.7 && after.me !== 0, `読み直すと ${JSON.stringify(before)} が ${JSON.stringify(after)}`);
+    return "機体、音量、キーの割り当てが、読み直しても残る";
+  },
+
+  async broken(opened) {
+    const t = await begin(opened);
+    const { page } = t;
     const broken = ["{", '{"settings":{"sfx":1e9,"scale":"a","quality":"z"},"last":{"me":999,"stage":-7,"level":2.5},"bindings":{"keysA":{"shot":"KeyW","up":"KeyW"}},"replays":[{"setup":{}},{"words":"@@"}],"training":{"dummy":"none"}}'];
     for (const raw of broken) {
       await page.evaluate(([k, v]) => {
         window.orvelka.shell.stay = true;
         localStorage.setItem(k, v);
       }, [KEY, raw]);
-      await again();
+      await page.reload();
+      await t.until(() => window.orvelka);
+      await t.press("KeyZ");
       await t.expect("メニュー", `保存が「${raw.slice(0, 24)}」のとき`);
       await t.choose("2×2 タッグ");
       const v = await page.evaluate(() => {
@@ -187,11 +197,14 @@ const scenes = {
       });
       must(v, `壊れた保存がそのまま使われた ${raw.slice(0, 40)}`);
     }
-    await page.evaluate((k) => {
-      localStorage.setItem("other.app", "1");
-      localStorage.setItem(k, "{}");
-    }, KEY);
-    await again();
+    return `壊れた保存${broken.length}通りで起動する`;
+  },
+
+  async wipe(opened) {
+    const t = await begin(opened, { init: `localStorage.getItem("other.app") ?? (localStorage.setItem("other.app", "1"), localStorage.setItem("${KEY}", '{"settings":{"sfx":0.3}}'))` });
+    const { page } = t;
+    await t.press("KeyZ");
+    must((await page.evaluate(() => window.orvelka.save.settings.sfx)) === 0.3, "保存を読んでいない");
     await t.choose("セッテイ");
     await t.pick("保存した内容を全て消す");
     await t.press("Enter");
@@ -199,7 +212,7 @@ const scenes = {
     await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter").then(() => page.evaluate(() => setTimeout(() => window.orvelka.drive(2, false))))]);
     await t.until(() => window.orvelka);
     must(await page.evaluate((k) => localStorage.getItem("other.app") === "1" && JSON.parse(localStorage.getItem(k)).settings.sfx === 0.8, KEY), "消したあとの保存が違う");
-    return `読み直しても残る、壊れた保存${broken.length}通りで起動、消しても他のページの保存は残る`;
+    return "全て消すと初めの設定に戻り、他のページの保存は残る";
   },
 
   async assign(opened) {
@@ -220,10 +233,23 @@ const scenes = {
     await t.press("Enter");
     await t.press("F5");
     must((await t.said()).includes("割り当てられない"), "ブラウザのキーを断らない");
-    await t.press("Enter");
-    await page.mouse.click(700, 660);
-    await t.drive(2);
-    must((await t.said()).includes("やめた"), "クリックでやめられない");
+    const other = await page.locator(".rows [data-i] b", { hasText: "サーチ D" }).boundingBox();
+    const quit = {
+      "別の行のクリック": () => page.mouse.click(other.x + 4, other.y + 4), "右クリック": () => page.mouse.click(700, 660, { button: "right" }),
+      "下の「やめる」": () => page.locator(".help [data-on=back]").click(), "ブラウザの戻る": () => page.goBack().catch(() => undefined),
+    };
+    for (const [how, act] of Object.entries(quit)) {
+      await t.press("Enter");
+      await t.settle();
+      const hint = await page.locator(".help").textContent();
+      must(hint === "Escやめる", `待っている間の案内が「${hint}」`);
+      await act();
+      await t.drive(2);
+      await t.expect("キーボード", `${how}で画面ごと戻った`);
+      const now = await page.evaluate(() => ({ asking: !!window.orvelka.shell.devices.waiting, row: window.orvelka.sheet.row.id }));
+      must((await t.said()).includes("やめた") && !now.asking && now.row === "shot", `${how}でやめるだけにならない ${JSON.stringify(now)}`);
+      await page.mouse.move(5, 5);
+    }
     await t.choose("ポーズ");
     await t.press("KeyG");
     must((await bound("keysA", "pause")) === "KeyG", "ポーズを変えられない");
@@ -243,7 +269,7 @@ const scenes = {
     await t.drive(2);
     must((await t.said()).includes("切れた"), "抜けたパッドを待ち続ける");
     await page.evaluate(() => window.padOn(0, "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)"));
-    await t.tap(0, 1);
+    await t.tap(0, 3);
     must((await page.locator(".help").textContent()).includes("A決める"), "任天堂のパッドで決定の表記が違う");
     return "やめる、入れ替え、断る、ポーズの変更、パッドの割り当てと切断";
   },
@@ -369,17 +395,25 @@ const scenes = {
     const t0 = Date.now();
     let steps = 0;
     while (Date.now() - t0 < 45000) {
-      const list = Array.from({ length: 40 }, () => [keys[Math.floor(random() * keys.length)], 1 + Math.floor(random() * 9), random() < 0.2]);
+      const list = Array.from({ length: 40 }, () => (random() < 0.4 ? ["row", random()] : [keys[Math.floor(random() * keys.length)], 1 + Math.floor(random() * 9), random() < 0.2]));
       const out = await page.evaluate(async (todo) => {
         const { drive } = window.orvelka;
-        const key = (type, code) => dispatchEvent(new KeyboardEvent(type, { code }));
-        const pages = [];
-        for (const [code, frames, hold] of todo) {
-          key("keydown", code);
-          drive(hold ? frames * 6 : frames, false);
-          key("keyup", code);
+        const tap = (code, frames) => {
+          dispatchEvent(new KeyboardEvent("keydown", { code }));
+          drive(frames, false);
+          dispatchEvent(new KeyboardEvent("keyup", { code }));
           drive(1, false);
-          if (window.orvelka.mode === "battle" && !window.orvelka.sheet) drive(400, false);
+        };
+        const pages = [];
+        for (const [code, much, hold] of todo) {
+          const rows = window.orvelka.sheet?.spec.rows.length ?? 0;
+          if (code !== "row") tap(code, hold ? much * 6 : much);
+          else if (rows) {
+            const to = Math.floor(much * rows);
+            for (let k = 0; k < rows && window.orvelka.sheet?.at !== to; k++) tap("ArrowDown", 1);
+            tap("Enter", 1);
+          }
+          if (["battle", "course"].includes(window.orvelka.mode) && !window.orvelka.sheet) drive(400, false);
           await new Promise((r) => setTimeout(r));
           pages.push(window.orvelka.shell.menu.page ?? window.orvelka.mode);
           if (document.querySelector(".fatal")) return ["fatal"];
@@ -397,7 +431,7 @@ const scenes = {
       await t.drive(24);
     }
     must((await page.evaluate(() => window.orvelka.shell.menu.page)) === "title", "題名まで戻れない");
-    return `${steps}回押して${seen.size}種の画面を通り、題名まで戻れた`;
+    return `${steps}回押して${seen.size}種の画面(${[...seen].join(" ")})を通り、題名まで戻れた`;
   },
 
   async memory(opened) {
@@ -418,6 +452,51 @@ const scenes = {
     }
     must(held[1][0] === held[2][0] && Math.abs(held[1][1] - held[2][1]) < 8, `試合のたびに GPU の持ち物が増える ${JSON.stringify(held)}`);
     return `3往復して画像とバッファが ${held.map((h) => h.join("/")).join("、")}`;
+  },
+
+  async backdrop(opened) {
+    const t = await begin(opened, { init: COUNT, size: [480, 270] });
+    const { page } = t;
+    const reach = (n) => t.until((k) => window.orvelka.shell.room?.stage === k && !document.querySelector("#stage.dim"), n);
+    await t.press("KeyZ");
+    await t.choose("1×1");
+    await t.pick("ステージ");
+    await page.evaluate(() => {
+      window.stall = 0;
+      let was = performance.now();
+      setInterval(() => {
+        const now = performance.now();
+        window.stall = Math.max(window.stall, now - was);
+        was = now;
+      }, 10);
+    });
+    await t.press("ArrowRight");
+    await reach(1);
+    const stall = Math.round(await page.evaluate(() => window.stall));
+    must(stall < 1500, `ステージを替えると画面が ${stall}ms 固まる`);
+    const held = [];
+    for (let lap = 0; lap < 3; lap++) {
+      await t.press("ArrowRight");
+      await reach(2);
+      await t.press("ArrowRight", "ArrowRight");
+      await reach(0);
+      await t.press("ArrowRight");
+      await reach(1);
+      await page.evaluate(() => window.orvelka.drive(2));
+      held.push(await page.evaluate(() => window.gpuHeld?.() ?? [0, 0]));
+    }
+    must(held[1][0] === held[2][0] && Math.abs(held[1][1] - held[2][1]) < 8, `背景を替えるたびに GPU の持ち物が増える ${JSON.stringify(held)}`);
+    await t.press("ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight");
+    await reach(2);
+    must((await page.evaluate(() => window.orvelka.shell.form.stage)) === 2, "選んだステージと背景が違う");
+    await t.choose("シュツゲキ");
+    await t.inMatch("battle");
+    must((await page.evaluate(() => window.orvelka.match.world.stage.id)) === "whalefall", "選んだステージで始まらない");
+    await t.press("Escape");
+    await t.choose("やめてメニューへ");
+    await t.arrive("メニュー");
+    await reach(2);
+    return `替える間に固まるのは最長${stall}ms、3周しても画像とバッファは ${held.map((h) => h.join("/")).join("、")}`;
   },
 
   async live(opened) {

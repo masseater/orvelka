@@ -19,7 +19,10 @@ export const nextDrill = (app: App): string => (DRILLS.find((d) => !app.save.les
 
 export const drills = (app: App): Page => ({
   id: "drills", make: () => ({
-    title: "ケイコ", fine: true, lead: `${DRILLS.filter((d) => app.save.lessons[d.id]).length} / ${DRILLS.length} できた`, enter: () => app.pose("setup"), live: () => app.devices.last() ?? "",
+    title: "ケイコ", fine: true, lead: `${DRILLS.filter((d) => app.save.lessons[d.id]).length} / ${DRILLS.length} できた`, enter: () => {
+      app.pose("setup");
+      app.stand(practice(DRILLS[0]!.id).setup.stage);
+    }, live: () => app.devices.last() ?? "",
     rows: DRILLS.map((d): Row => ({
       id: d.id, label: d.name, value: () => (app.save.lessons[d.id] ? "できた" : ""), act: () => app.play(practice(d.id)), panel: () => goal(app, d), focus: () => app.show(d.slots[0]!),
     })),
