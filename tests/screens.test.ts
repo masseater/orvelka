@@ -406,6 +406,35 @@ describe("ランダムの枠のある編成", () => {
   });
 });
 
+describe("部屋で待つ時間", () => {
+  it("準備をしない人がいると、残りの秒を両方に出し、0になるとそのまま始まる", async () => {
+    const s = new Stage(shows, () => 0.9);
+    s.menu.put([home(s)]);
+    s.enterRoom("ABCDEF", true);
+    const go = async (n: number): Promise<string> => {
+      for (let i = 0; i < n; i++) {
+        await Promise.resolve();
+        s.tick([]);
+      }
+      return s.menu.spec!.rows.find((r) => r.go)?.lead ?? "";
+    };
+    expect(await go(20)).toBe("席に着いた人がほかにいないので、CPU と始まる");
+    const z = new Sailor(s.sea, "z", { ready: false });
+    s.sea.connect("me", "z");
+    expect(await go(30)).toBe("席に着いた全員の準備がそろうと始まる");
+    z.wish({ do: "ready", ready: true });
+    expect(await go(100)).toMatch(/^ほかの人は準備ができている。あと5[45]秒で、いまの機体のまま始まる$/);
+    z.wish({ do: "ready", ready: false });
+    await go(5);
+    s.party!.wish({ do: "ready", ready: true });
+    expect(await go(100)).toMatch(/^z の準備を待っている。あと5[45]秒で、そのまま始まる$/);
+    expect(s.played).toEqual([]);
+    await go(920);
+    expect(s.played).toEqual(["live"]);
+    expect(s.bouts[0]!.setup.slots.length).toBe(4);
+  });
+});
+
 describe("部屋でのランダム", () => {
   const enter = async (hands: 1 | 2 = 1): Promise<Stage> => {
     let n = 3;

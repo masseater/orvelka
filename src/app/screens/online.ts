@@ -86,7 +86,15 @@ const sideOf = (party: Party): number => {
   return at === undefined ? -1 : at >> 1;
 };
 
-const awaited = (t: Table, but: number): string[] => [...new Set(t.seats.flatMap((q) => (q.no !== null && !q.ready && q.no !== but ? [q.no] : [])))].map((no) => nameOf(t.members.find((m) => m.no === no)!));
+const alone = (room: Room, t: Table): boolean => t.seats.every((q) => q.no === null || q.no === room.no);
+
+function muster({ ready, grace }: Party, room: Room, t: Table): string {
+  if (alone(room, t)) return "席に着いた人がほかにいないので、CPU と始まる";
+  const late = [...new Set(t.seats.flatMap((q) => (q.no !== null && !q.ready && q.no !== room.no ? [q.no] : [])))].map((no) => nameOf(room.member(no)!)).join("、");
+  if (ready) return `${late} の準備を待っている。あと${grace}秒で、そのまま始まる`;
+  const soon = grace >= 0 ? `あと${grace}秒で、いまの機体のまま始まる` : "";
+  return late ? soon || "席に着いた全員の準備がそろうと始まる" : `ほかの人は準備ができている。${soon || "決めると始まる"}`;
+}
 
 function seeking(app: App, party: Party): Spec {
   const { stage, trouble, room } = party;
@@ -101,6 +109,8 @@ function seeking(app: App, party: Party): Spec {
   };
 }
 
+const titleOf = (machine: number): string => (machine === ANY ? machineName(ANY) : MACHINES[machine]!.name);
+
 function berths(app: App, party: Party, room: Room, t: Table): Side[] {
   const own = sideOf(party);
   const plan = t.bout;
@@ -111,15 +121,14 @@ function berths(app: App, party: Party, room: Room, t: Table): Side[] {
       const q = t.seats[n]!;
       const m = q.no === null ? undefined : room.member(q.no);
       if (!m) {
-        const machine = t.rule.crew[n]!;
-        return [{ machine: machine === ANY ? "" : MACHINES[machine]!.name, burst: machine === ANY ? "おまかせ" : "", who: `CPU　${CPU.levels[t.rule.level]!.name}`, record: "", bars: null, ready: "", kind: "cpu" }];
+        return [{ machine: titleOf(t.rule.crew[n]!), burst: "", who: `CPU　${CPU.levels[t.rule.level]!.name}`, record: "", bars: null, ready: "", kind: "cpu" }];
       }
       const me = m.no === room.no;
       const k = HANDS[q.hand]!;
       const { machine, burst } = me ? { machine: app.menu.cell && app.form[k] === ANY ? ANY : faceOf(app, k), burst: app.form[`${k}Burst`] } : m.hands[q.hand]!;
       const hidden = own >= 0 && side !== own;
       return [{
-        machine: hidden ? "" : machine === ANY ? machineName(ANY) : MACHINES[machine]!.name, burst: hidden ? "始まるまで見えない" : BURSTS[burst]!.name, who: nameOf(m, q.hand), record: m.wins + m.losses ? `${m.wins}勝${m.losses}敗` : "",
+        machine: hidden ? "" : titleOf(machine), burst: hidden ? "始まるまで見えない" : BURSTS[burst]!.name, who: nameOf(m, q.hand), record: m.wins + m.losses ? `${m.wins}勝${m.losses}敗` : "",
         bars: me ? null : party.bars(m.no), ready: plan ? (plan.seats.includes(m.no) ? "試合中" : "") : q.ready ? "準備よし" : "", kind: me ? "me" : "man",
       }];
     }),
@@ -156,10 +165,9 @@ function readyRow(app: App, party: Party, room: Room, t: Table): Row {
     return { ...go, label: "シアイ ヲ ミル", lead: "途中からでも、いまの場面まで早送りで追いつく", act: () => party.watchBout() };
   }
   if (sideOf(party) < 0) return { ...go, label: "ジュンビ", off: room.me!.hands.some((h) => !h.rests) ? "席が空くのを待っている" : "見学している。「組」で席に着くと押せる" };
-  const wait = awaited(t, room.no).join("、");
-  if (party.ready) return { ...go, label: "ジュンビ ヲ ヤメル", lead: `${wait} の準備を待っている`, act: () => party.wish({ do: "ready", ready: false }) };
-  const alone = t.seats.every((q) => q.no === null || q.no === room.no);
-  return { ...go, label: alone ? "シュツゲキ" : "ジュンビ", lead: alone ? "席に着いた人がほかにいないので、CPU と始まる" : wait ? "席に着いた全員が押すと始まる" : "ほかの人は準備ができている。押すと始まる", ...(lots.rolling ? { tone: "ok" } : {}), act: () => (lots.rolling ? lots.land() : party.wish({ do: "ready", ready: true })) };
+  const lead = muster(party, room, t);
+  if (party.ready) return { ...go, label: "ジュンビ ヲ ヤメル", lead, act: () => party.wish({ do: "ready", ready: false }) };
+  return { ...go, label: alone(room, t) ? "シュツゲキ" : "ジュンビ", lead, ...(lots.rolling ? { tone: "ok" } : {}), act: () => (lots.rolling ? lots.land() : party.wish({ do: "ready", ready: true })) };
 }
 
 function handRows(app: App, party: Party, t: Table, me: Member): Row[] {
@@ -266,11 +274,10 @@ function rows(app: App, party: Party): Row[] {
   const back: Row = { id: "room", label: "部屋へ戻る", lead: `${split}機体、組、試合の決まりを変える`, act: () => app.leave("room") };
   const side = sideOf(party);
   if (!r?.me || !t || t.bout || side < 0) return [back];
-  const wait = awaited(t, r.no).join("、");
   const next = [`次は${SIDES[side]}`, ...HANDS.flatMap((k, i) => (party.hands[i] && app.form[k] === ANY ? [machineName(party.hands[i].machine)] : []))].join("　");
   const again: Row = party.ready
-    ? { id: "again", label: "もう一度をやめる", value: () => next, lead: `${wait} の準備を待っている`, act: () => party.wish({ do: "ready", ready: false }) }
-    : { id: "again", label: "もう一度戦う", value: () => next, lead: split || (wait ? "席に着いた全員が選ぶと始まる" : "ほかの人は準備ができている。選ぶと始まる"), act: () => party.wish({ do: "ready", ready: true }) };
+    ? { id: "again", label: "もう一度をやめる", value: () => next, lead: muster(party, r, t), act: () => party.wish({ do: "ready", ready: false }) }
+    : { id: "again", label: "もう一度戦う", value: () => next, lead: `${split}${muster(party, r, t)}`, act: () => party.wish({ do: "ready", ready: true }) };
   return [again, back];
 }
 

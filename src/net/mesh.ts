@@ -1,5 +1,6 @@
 import type { MessageAction, Room as Harbor, UserIdentity } from "@trystero-p2p/nostr";
 import { keysOf } from "./code.ts";
+import { RELAYS } from "./relays.ts";
 import type { Ears, Span } from "./wire.ts";
 
 type Trystero = typeof import("@trystero-p2p/nostr");
@@ -97,7 +98,7 @@ export class Mesh implements Span {
   static async reach(code: string, founder: boolean): Promise<Mesh> {
     const [trystero, { room, secret }] = await Promise.all([import("@trystero-p2p/nostr"), keysOf(code)]);
     const [identity, free] = await identify(trystero, code, founder);
-    const harbor = trystero.joinRoom({ appId: APP, password: secret, identity, relayConfig: { warnOnRelayFailure: false } }, room);
+    const harbor = trystero.joinRoom({ appId: APP, password: secret, identity, relayConfig: { urls: RELAYS, warnOnRelayFailure: false } }, room);
     return new Mesh(trystero, harbor, identity.userId, free);
   }
 

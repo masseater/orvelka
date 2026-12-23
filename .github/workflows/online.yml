@@ -1,0 +1,58 @@
+name: online
+
+on:
+  workflow_dispatch:
+    inputs:
+      check:
+        description: crossing は別の場所の2台で対戦する。engines はブラウザの種類ごとの計算を比べる
+        type: choice
+        options: [crossing, engines]
+      url:
+        description: crossing で開くページの住所。空なら、選んだブランチを手元で動かす
+
+permissions: {}
+
+jobs:
+  crossing:
+    if: inputs.check == 'crossing'
+    strategy:
+      fail-fast: false
+      matrix:
+        ship: [ミナミ, カワセミ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - &clone
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - &node
+        run: ls -d "$RUNNER_TOOL_CACHE"/node/24.*/*/bin | tail -1 >> "$GITHUB_PATH"
+      - &install
+        run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
+      - &driver
+        run: |
+          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
+          echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: node tools/online.mjs crossing
+        env:
+          CHANNEL: chrome
+          CROSSING: ${{ github.run_id }}.${{ github.run_attempt }}
+          SHIP: ${{ matrix.ship }}
+          URL: ${{ inputs.url }}
+
+  engines:
+    if: inputs.check == 'engines'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - *clone
+      - *node
+      - *install
+      - *driver
+      - run: node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --with-deps chromium firefox webkit
+      - run: node tools/engines.mjs

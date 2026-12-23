@@ -67,6 +67,7 @@ export class Party {
   private closed = false;
   private since = 0;
   private aboard = -1;
+  private resting = false;
   private missed: number | null | undefined = undefined;
   private readonly met = new Map<number, { name: string; at: Whereabouts }>();
 
@@ -106,7 +107,11 @@ export class Party {
 
   get state(): string {
     const { room } = this;
-    return [this.stage, this.trouble, room?.table?.turn, room?.waiting, room?.hosting, ...(room?.table?.members ?? []).map((m) => `${m.no}:${this.bars(m.no)}`)].join();
+    return [this.stage, this.trouble, this.grace, room?.table?.turn, room?.waiting, room?.hosting, ...(room?.table?.members ?? []).map((m) => `${m.no}:${this.bars(m.no)}`)].join();
+  }
+
+  get grace(): number {
+    return Math.ceil((this.room?.patience ?? Number.NaN) / 1000);
   }
 
   found(): void {
@@ -124,6 +129,10 @@ export class Party {
   wish(w: Wish): void {
     if (w.do === "pick") this.hands[w.hand] = { ...w.pick };
     this.room!.wish(w);
+  }
+
+  rest(): void {
+    this.resting = true;
   }
 
   get free(): boolean {
@@ -152,6 +161,10 @@ export class Party {
     const { me, table } = room;
     if (!me || !table) return [];
     if (this.missed === undefined) this.missed = table.bout?.id ?? null;
+    if (this.resting && !table.bout) {
+      this.resting = false;
+      me.hands.forEach((_, hand) => this.wish({ do: "stand", hand }));
+    }
     if (!room.waiting) me.hands.forEach(({ machine, burst }, i) => (this.hands[i] = { machine, burst }));
     return this.watch(room, table.members);
   }

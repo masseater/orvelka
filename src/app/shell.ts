@@ -43,6 +43,7 @@ const DIM = 130;
 const GUARD = 600;
 const BASE = "base";
 const HELD = "held";
+const HASTE = 10;
 
 function dice(seed: string | null): () => number {
   if (seed === null) return Math.random;
@@ -82,6 +83,7 @@ export class Shell implements App {
   private dirty = 0;
   private hush = 0;
   private stay = false;
+  private hasty = false;
   private begun = false;
   private quick = false;
   private warming = false;
@@ -341,6 +343,12 @@ export class Shell implements App {
     if (this.loading) return;
     if (p.call) return this.board(p, p.call);
     matchHands(this);
+    const hasty = !p.ready && p.grace <= HASTE && p.hands.some((_, hand) => p.seat(hand) >= 0);
+    if (hasty && !this.hasty) {
+      this.blip("ready");
+      this.menu.say("まもなく、いまの機体のまま始まる");
+    }
+    this.hasty = hasty;
     const m = this.match;
     const live = m?.cfg.live && !m.ended ? m : null;
     if (live && p.calledOff) {
@@ -504,6 +512,10 @@ export class Shell implements App {
     this.sound.quiet();
     this.devices.refuse("cancel");
     this.menu.put([page]);
+    if (cfg.live && this.helm?.unmanned) {
+      this.party?.rest();
+      this.menu.say("一度も操作しなかったので、見学に回る。部屋の「組」で席に戻れる");
+    }
     this.menu.mute(this.now + GUARD);
     this.devices.hush();
   }

@@ -206,6 +206,16 @@ function revise(t: Table, rule: Partial<Rule> | undefined): boolean {
   return true;
 }
 
+export function tardy(t: Table): Seat[] {
+  const seated = t.seats.filter((q) => q.no !== null);
+  return !t.bout && seated.some((q) => q.ready) ? seated.filter((q) => !q.ready) : [];
+}
+
+export function hurry(t: Table, random: () => number): void {
+  for (const q of tardy(t)) q.ready = true;
+  muster(t, random);
+}
+
 function muster(t: Table, random: () => number): void {
   const seated = t.seats.filter((q) => q.no !== null);
   if (t.bout || !seated.length || !seated.every((q) => q.ready)) return;

@@ -3,7 +3,7 @@ import { Reader, Writer } from "./bytes.ts";
 import { Link } from "./link.ts";
 import { type Line, extend, found, latest, outranks, parting, readLine, soundLine, writeLine } from "./reign.ts";
 import type { Slot } from "../sim/state.ts";
-import { CREW, type Member, type Table, type Wish, admit, closeBout, dismiss, grant, openTable, sound, whole } from "./table.ts";
+import { CREW, type Member, type Table, type Wish, admit, closeBout, dismiss, grant, hurry, openTable, sound, tardy, whole } from "./table.ts";
 import type { Pass } from "./timeline.ts";
 import type { Wire } from "./wire.ts";
 
@@ -17,6 +17,7 @@ const AGAIN = 1000;
 const PACE = { player: 12, spectator: 50, rest: 200 };
 const LOADING = 20000;
 const CLOSING = 5000;
+const PATIENCE = 60000;
 const AFTER = 2 ** 31 - 1;
 
 export type Refusal = "rev" | "full";
@@ -129,6 +130,10 @@ export class Room {
 
   get running(): boolean {
     return !!this.bout && !this.bout.over && this.bout.plan.id === this.table?.bout?.id;
+  }
+
+  get patience(): number {
+    return this.table && tardy(this.table).length ? Math.max(0, this.settledAt + PATIENCE - this.options.now()) : Number.NaN;
   }
 
   private known(id: string): Member | undefined {
@@ -419,6 +424,10 @@ export class Room {
     if (strayed) this.reign(1 + flock.size);
     this.launch(now);
     this.conclude(now);
+    if (this.patience === 0) {
+      hurry(t, this.options.random);
+      this.publish();
+    }
     if (this.others.filter((m) => this.gone(m.no) && dismiss(t, m.no, this.options.random)).length) this.publish();
   }
 

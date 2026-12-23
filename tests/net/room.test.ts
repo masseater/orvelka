@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Room } from "../../src/net/room.ts";
-import { ANY, type Table, type Wish, admit, closeBout, dismiss, grant, openTable, sound } from "../../src/net/table.ts";
+import { ANY, type Table, type Wish, admit, closeBout, dismiss, grant, hurry, openTable, sound, tardy } from "../../src/net/table.ts";
 import type { Slot } from "../../src/sim/state.ts";
 import type { BurstId } from "../../src/tuning.ts";
 import { Sailor } from "./sailor.ts";
@@ -93,6 +93,17 @@ describe("部屋の決まり", () => {
       expect(leave(t)).toBe(true);
       expect(t.bout!.seats).toEqual([1, null, 2, null]);
     }
+  });
+
+  test("準備をした人がいるときだけ、残りの席を待たずに始められる", () => {
+    const t = fill(1, 1, 1);
+    hurry(t, even);
+    expect([tardy(t), t.bout]).toEqual([[], null]);
+    ask(t, 2, { do: "ready", ready: true });
+    expect(tardy(t).map((q) => q.no)).toEqual([1, 3]);
+    hurry(t, even);
+    expect(t.bout!.seats).toEqual([1, 3, 2, null]);
+    expect(tardy(t)).toEqual([]);
   });
 
   test("座れなかった人は席が空くと座り、見学を選んだ人は座らされない", () => {
@@ -253,6 +264,23 @@ describe("部屋の進行", () => {
     }
     finish(v);
     alike(v.crew);
+  });
+
+  test("準備をした人がいれば、残りの人を待つのは60秒まで。だれかが動くと、そこから待ち直す", () => {
+    const sea = new Sea(113, wifi);
+    const crew = ["a", "b", "c"].map((id, i) => new Sailor(sea, id, { opens: !i, ready: false, skew: i * 5000 }));
+    for (const [i, c] of crew.entries()) for (const d of crew.slice(i + 1)) sea.at(100, () => sea.connect(c.id, d.id));
+    const left = (after: number): number[] => {
+      sea.sail(sea.now + after);
+      return crew.map((c) => (c.room.table!.bout ? 0 : Math.round(c.room.patience / 1000)));
+    };
+    expect(left(100000)).toEqual([NaN, NaN, NaN]);
+    crew[1]!.wish({ do: "ready", ready: true });
+    expect(left(40000)).toEqual([20, 20, 20]);
+    crew[2]!.wish({ do: "pick", hand: 0, pick: slot(9) });
+    expect(left(40000)).toEqual([20, 20, 20]);
+    expect(left(21000)).toEqual([0, 0, 0]);
+    expect(crew[2]!.room.table!.bout).toMatchObject({ seats: [1, 3, 2, null], setup: { slots: [{}, { machine: 9 }, {}, {}] } });
   });
 
   test("座らずに入った人も、途中で席に着ける", () => {

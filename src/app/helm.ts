@@ -18,6 +18,7 @@ export class Helm {
   private readonly asleep = new Set<number>();
   private readonly levels: readonly number[];
   private readonly deck: Deck;
+  private steered = false;
 
   constructor(levels: readonly number[], deck: Deck) {
     this.levels = levels;
@@ -28,6 +29,10 @@ export class Helm {
     return this.asleep.size > 0;
   }
 
+  get unmanned(): boolean {
+    return this.relieved && !this.steered;
+  }
+
   private get patience(): number {
     const { deck } = this;
     return deck.hidden() ? HIDDEN : deck.busy() ? BUSY : deck.focused() ? IDLE : BLURRED;
@@ -35,6 +40,7 @@ export class Helm {
 
   read(slot: number, word: number): number {
     const now = this.deck.now();
+    if (word !== NEUTRAL) this.steered = true;
     if (word !== NEUTRAL || !this.touched.has(slot)) this.touched.set(slot, now);
     if (now - this.touched.get(slot)! <= this.patience) {
       this.asleep.delete(slot);

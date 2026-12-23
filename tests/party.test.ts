@@ -35,6 +35,16 @@ describe("操作を手放した席", () => {
     expect(after(14000)).toBe(NEUTRAL);
   });
 
+  it("試合を通して一度も触らなかったときだけ、だれもいなかったと分かる", () => {
+    const { h, after } = helm();
+    expect(h.unmanned).toBe(false);
+    after(16000);
+    expect(h.unmanned).toBe(true);
+    after(16, PRESS);
+    after(16000);
+    expect([h.relieved, h.unmanned]).toEqual([true, false]);
+  });
+
   it.each([["画面を裏へ回した", { hidden: true }, 1000], ["別の窓を使っている", { blurred: true }, 3000], ["メニューを開いている", { busy: true }, 5000]] as const)("%s ときは早く任せる", (_, deck, wait) => {
     const { after } = helm(deck);
     expect(after(wait)).toBe(NEUTRAL);
@@ -109,6 +119,27 @@ describe("部屋にいる人", () => {
     expect([a.bars(2), a.bars(3), b.bars(1), b.bars(3)]).toEqual([3, 0, 3, 0]);
     sail(1500, ...all);
     expect(c.adrift).toBe(false);
+  });
+
+  it("試合にいなかった人は、試合が閉じると見学に回り、次の試合を待たせない", async () => {
+    const { board, sail, link } = crew();
+    const a = board("a", { opens: 0 });
+    const b = board("b", { hands: 2 });
+    await Promise.resolve();
+    link("a", "b");
+    sail(1500, a, b);
+    for (const p of [a, b]) p.wish({ do: "ready", ready: true });
+    sail(1000, a, b);
+    b.rest();
+    sail(1000, a, b);
+    expect([0, 1].map((hand) => b.seat(hand))).toEqual([2, 3]);
+    for (const p of [a, b]) p.wish({ do: "drop", bout: a.plan!.id, on: true });
+    sail(1000, a, b);
+    expect([0, 1].map((hand) => b.seat(hand))).toEqual([-1, -1]);
+    expect(a.plan).toBe(null);
+    a.wish({ do: "ready", ready: true });
+    sail(1000, a, b);
+    expect(a.plan!.seats).toEqual([1, null, null, null]);
   });
 
   it("名前のない人は番号で、2人で遊ぶ PC は手ごとに呼び分ける", async () => {

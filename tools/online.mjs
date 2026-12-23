@@ -356,6 +356,25 @@ const scenes = {
     must(rows[0].startsWith("again|") && rows.at(-1).startsWith("quit|"), `結果の行 ${rows}`);
     return `${end}（片方はメニューを開いたまま）`;
   },
+  async idle(opened) {
+    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const a = await found(fleet, "ミナミ");
+    const b = await join(fleet, "カワセミ", a.hash);
+    await crewed(a, 2);
+    await b.hide();
+    await a.drive(GUARD);
+    await a.choose("ジュンビ");
+    await a.until(() => document.querySelector(".lead").textContent.includes("カワセミ の準備を待っている。あと"));
+    await a.fighting();
+    await a.bot();
+    const end = await same([a, b]);
+    const { told, lead } = await b.see();
+    must(lead.includes("見学に回る"), `見学に回った案内が無い ${lead} ${told}`);
+    await a.until(() => window.orvelka.shell.party.room.table.seats.filter((q) => q.no !== null).length === 1);
+    const from = Date.now();
+    await sortie([a]);
+    return `${end}、次の試合は${Math.round((Date.now() - from) / 1000)}秒で始まる ${await same([a])}`;
+  },
   async storm(opened) {
     const fleet = { opened, harbor: new Harbor(), rush: 1 };
     const a = await found(fleet, "ミナミ");
@@ -413,7 +432,14 @@ const scenes = {
       await t.bot();
     }
     const end = await same(ships);
-    for (const t of ships) console.log(t.name, JSON.stringify(await t.tally()), (await t.see()).told.join(" "));
+    for (const t of ships) {
+      console.log(t.name, JSON.stringify(await t.tally()), (await t.see()).told.join(" "));
+      const { open, all } = await t.page.evaluate(() => window.orvelka.shell.party.span.relays);
+      const dry = t.errors.filter((e) => e.includes("wss://"));
+      console.log(t.name, `中継 ${open}/${all}`, ...dry);
+      must(open * 2 > all, "中継の半分以上につながらない");
+      t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !dry.includes(e)));
+    }
     return end;
   },
   async barred(opened) {
