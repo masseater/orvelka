@@ -1,4 +1,4 @@
-import type { Ears, Wire } from "../../src/net/wire.ts";
+import type { Ears, Probe, Wire } from "../../src/net/wire.ts";
 
 export interface Weather {
   delay: number;
@@ -22,6 +22,8 @@ export class Sea {
   private readonly ports = new Map<string, { ears: Ears; mates: Set<string>; life: number }>();
   private readonly weather = new Map<string, Weather>();
   private readonly cutUntil = new Map<string, number>();
+  private readonly downs = new Map<string, number>();
+  mute = false;
   private readonly lanes = new Map<string, number>();
   private readonly lines = new Map<string, number>();
   sent = 0;
@@ -97,11 +99,16 @@ export class Sea {
   }
 
   block(from: string, to: string, until: number): void {
-    this.cutUntil.set(`${from}>${to}`, until);
+    this.cutUntil.set(`${from}>${to}`, Math.max(this.torn(from, to), until));
   }
 
   isolate(a: string, until: number): void {
+    this.fail(a, until);
     for (const b of this.ports.keys()) if (b !== a) this.cut(a, b, until);
+  }
+
+  fail(a: string, until: number): void {
+    this.downs.set(a, until);
   }
 
   sever(a: string, b: string): void {
@@ -168,6 +175,14 @@ export class Sea {
         at = Math.max(at, (this.lanes.get(lane) ?? 0) + 0.01);
         this.lanes.set(lane, at);
         this.carry(id, to, at, (ears) => ears.sure(id, text));
+      },
+      probe: () => {
+        const line: Probe = { alive: null };
+        const back = Math.max(this.now, this.downs.get(id) ?? 0) + 100;
+        const last = this.now + 1500;
+        const alive = !this.mute && back < last;
+        this.at(alive ? back : last, () => (line.alive = alive));
+        return line;
       },
       close: () => {
         if (!live()) return;

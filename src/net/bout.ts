@@ -54,6 +54,7 @@ export class Bout {
   private readonly progress = new Map<number, Progress>();
   private readonly ease: () => number;
   private trusted = 0;
+  private solo = 0;
   private looked = Number.POSITIVE_INFINITY;
   private nap = { from: 0, until: 0 };
 
@@ -121,9 +122,14 @@ export class Bout {
 
   tick(now: number, to: number, read: (slot: number) => number, court: Court | null): Pass {
     if (to > this.timeline.head && !this.over) for (const s of this.mine) this.say(s, to, read(s));
-    this.testify(now);
-    if (court && !this.over) this.judge(this.phase(now), court);
+    const present = this.watch(now);
+    this.testify(present);
+    if (court && !this.over) this.judge(present, court);
     return this.timeline.advance(Math.min(to, this.final + (this.mine.length || this.over ? FARTHEST : 0)), this.final);
+  }
+
+  vouch(now: number): void {
+    this.solo = this.phase(now);
   }
 
   follow(): void {
@@ -140,10 +146,15 @@ export class Bout {
     for (let f = Math.max(from, to - 1); f < to + this.delay; f++) said.put(f, word);
   }
 
-  private testify(now: number): void {
+  private watch(now: number): number {
     if (now - this.looked > NAP) this.nap = { from: this.looked, until: now + NAP };
     this.looked = now;
-    const due = Math.max(0, Math.floor(this.phase(now < this.nap.until ? this.nap.from : now) - GRACE) + 1);
+    return this.phase(now < this.nap.until ? this.nap.from : now);
+  }
+
+  private testify(present: number): void {
+    const here = new Set(this.plan.seats.filter((n) => n !== null && !this.gone.has(n)));
+    const due = Math.max(0, Math.floor(present - (here.size > 2 ? GRACE : SILENT)) + 1);
     const seen = this.ruled.get(this.me) ?? [0, 0, 0, 0];
     for (const s of SEATS) {
       if (this.plan.seats[s] === this.me) continue;
@@ -173,7 +184,7 @@ export class Bout {
     if (owner === null || !this.plan.setup.slots[slot]) return this.key(frame, slot);
     const w = this.said[slot]!.at(frame);
     const proven = this.timely[slot]!.at(frame) === 1;
-    if (w >= 0 && (proven || court.alone)) return w;
+    if (w >= 0 && (proven || court.alone || (owner === this.me && frame < this.solo))) return w;
     if (frame >= present) return -1;
     if (this.gone.has(owner)) return this.guess(frame, slot);
     if (court.alone && present - frame <= GRACE) return -1;
@@ -252,14 +263,15 @@ export class Bout {
       this.final = Math.min(...this.tape.map((t) => t.gap(this.final)));
       if (this.hops) this.followClock(zero - skew, hops, from, now);
       const mine = this.timeline.hashes.get(checkAt);
-      if (mine !== undefined && mine !== check && checkAt > this.trusted) this.mend();
+      const upstream = hops < this.hops || !this.hops;
+      if (upstream && mine !== undefined && mine !== check && checkAt > this.trusted) this.mend();
     }
     for (const s of SEATS) {
       const a = r.count();
       const b = r.count();
       r.runs(a, b, (f, w) => this.said[s]!.at(f) < 0 && this.said[s]!.put(f, w));
     }
-    this.testify(now);
+    this.testify(this.watch(now));
   }
 
   private mend(): void {

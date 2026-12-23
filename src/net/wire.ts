@@ -7,10 +7,15 @@ export interface Ears {
   sure(from: string, text: string): void;
 }
 
+export interface Probe {
+  alive: boolean | null;
+}
+
 export interface Wire {
   readonly me: string;
   fast(to: string, bytes: Uint8Array<ArrayBuffer>): void;
   sure(to: string, text: string): void;
+  probe(): Probe;
   listen(ears: Ears): void;
   close(): void;
 }

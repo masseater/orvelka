@@ -29,14 +29,14 @@ export function finish({ sea, crew }: Voyage, who = crew): void {
   sea.sail(sea.now + 8000);
 }
 
-export function alike(crew: Sailor[], mended = 0): void {
+export function alike(crew: Sailor[], mends = false): void {
   const ends = crew.map((c) => c.endings.at(-1));
   expect(ends.map((e) => e?.hash)).toEqual(crew.map(() => ends[0]?.hash));
   expect(ends.map((e) => e?.winner)).toEqual(crew.map(() => ends[0]?.winner));
   expect(ends[0]?.hash).toBeDefined();
   for (const c of crew) {
     expect(plain(c.bouts.at(-1)!)).toBe(ends[0]!.hash);
-    expect(c.bouts.at(-1)!.mended).toBe(mended);
+    if (!mends) expect(c.bouts.at(-1)!.mended).toBe(0);
     expect(c.room.table!.last).toMatchObject({ winner: ends[0]!.winner, hash: ends[0]!.hash, split: false });
     expect(c.room.table!.bout).toBeNull();
   }

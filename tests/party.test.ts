@@ -121,6 +121,21 @@ describe("部屋にいる人", () => {
     expect(c.adrift).toBe(false);
   });
 
+  it("2人だけのときは、自分の回線が切れているほうにだけ、そう出す", async () => {
+    const { sea, board, sail, link } = crew();
+    const all = [board("a", { opens: 0 }), board("b")] as const;
+    await Promise.resolve();
+    link("a", "b");
+    sail(1500, ...all);
+    for (const p of all) p.wish({ do: "ready", ready: true });
+    sail(1500, ...all);
+    sea.isolate("a", sea.now + 7000);
+    sail(6500, ...all);
+    expect(all.map((p) => p.adrift)).toEqual([true, false]);
+    sail(1500, ...all);
+    expect(all.map((p) => p.adrift)).toEqual([false, false]);
+  });
+
   it("試合にいなかった人は、試合が閉じると見学に回り、次の試合を待たせない", async () => {
     const { board, sail, link } = crew();
     const a = board("a", { opens: 0 });
@@ -214,7 +229,7 @@ describe("部屋にいる人", () => {
     expect(sail(1500, a).map((n) => n.what)).toEqual(["left"]);
   });
 
-  it("長く切れて部屋から外された人が戻ると、ほかの人には入室として知らせ、本人には自分の出入りを知らせない", async () => {
+  it("長く切れて部屋から外された人が戻ると、互いに相手の入室として知らせ、自分の出入りは知らせない", async () => {
     const { sea, board, sail, link } = crew();
     const a = board("a", { opens: 0 });
     const b = board("b");
@@ -231,7 +246,7 @@ describe("部屋にいる人", () => {
       news.push(...b.tick().map((n) => `${n.what} ${n.name}`));
     }
     expect(b.room!.no).toBe(3);
-    expect(news).toEqual(["back a"]);
+    expect(news).toEqual(["join a"]);
   });
 
   it.each([[0, 1], [10, 2], [35, 4], [90, 4]])("片道 %dms の相手がいると、入力の遅れは %d コマになる", async (delay, frames) => {

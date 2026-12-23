@@ -71,7 +71,7 @@ export class Party {
   private resting = false;
   private missed: number | null | undefined = undefined;
   strayed = false;
-  private readonly met = new Map<number, { name: string; at: Whereabouts }>();
+  private readonly met = new Map<string, { no: number; name: string; at: Whereabouts }>();
 
   constructor(crossing: Crossing) {
     this.crossing = crossing;
@@ -179,19 +179,18 @@ export class Party {
 
   private watch(room: Room, members: readonly Member[]): News[] {
     const news: News[] = [];
-    if (!this.met.has(room.no)) this.met.clear();
     const first = !this.met.size;
     for (const m of members) {
-      const was = this.met.get(m.no)?.at;
+      const was = this.met.get(m.id)?.at;
       const heard = was === "lost" ? room.quiet(m.no) < BACK : room.alive(m.no);
       const at = room.parted(m.no) ? "left" : heard ? "here" : "lost";
       const name = nameOf(m);
       if (was !== at && !first) news.push({ what: at === "here" ? (was === "lost" ? "back" : "join") : at, no: m.no, name });
-      this.met.set(m.no, { name, at });
+      this.met.set(m.id, { no: m.no, name, at });
     }
-    for (const [no, { name, at }] of this.met) {
-      if (members.some((m) => m.no === no)) continue;
-      this.met.delete(no);
+    for (const [id, { no, name, at }] of this.met) {
+      if (members.some((m) => m.id === id)) continue;
+      this.met.delete(id);
       if (at === "here") news.push({ what: "left", no, name });
     }
     return news;
@@ -238,7 +237,7 @@ export class Party {
   get adrift(): boolean {
     const { plan, room } = this;
     const others = this.playing ? room!.table!.members.filter((m) => m.no !== room!.no && plan!.seats.includes(m.no) && !room!.parted(m.no)) : [];
-    return others.length > 1 && !others.some((m) => room!.alive(m.no));
+    return !(room!.online ?? others.length < 2) && others.length > 0 && !others.some((m) => room!.alive(m.no));
   }
 
   get late(): string[] {

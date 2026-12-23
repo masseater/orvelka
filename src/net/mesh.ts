@@ -4,7 +4,7 @@ import { keysOf } from "./code.ts";
 import type { Side } from "./exits.ts";
 import { Lookout } from "./lookout.ts";
 import { RELAYS } from "./relays.ts";
-import type { Ears, Span } from "./wire.ts";
+import type { Ears, Probe, Span } from "./wire.ts";
 
 type Trystero = typeof import("@trystero-p2p/nostr");
 
@@ -13,6 +13,7 @@ const SEAT = "orvelka.seat.v1";
 const FAST: RTCDataChannelInit = { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 };
 const FULL = 16384;
 const LETGO = 1500;
+const ANSWER = 1500;
 
 export interface Ticket {
   code: string;
@@ -167,6 +168,12 @@ export class Mesh implements Span {
   sure(to: string, text: string): void {
     const target = this.piers.get(to)?.peer;
     if (target) this.notes.send(text, { target }).catch(() => undefined);
+  }
+
+  probe(): Probe {
+    const line: Probe = { alive: null };
+    fetch(location.href, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(ANSWER) }).then(() => (line.alive = true), () => (line.alive = false));
+    return line;
   }
 
   close(): void {

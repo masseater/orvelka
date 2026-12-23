@@ -68,6 +68,7 @@ export type Wish =
   | { do: "drop"; bout: number; on: boolean }
   | { do: "rule"; rule: Partial<Rule> };
 
+export const agree = (a: Verdict, b: Verdict): boolean => a.hash === b.hash && a.winner === b.winner;
 export const whole = (v: unknown, below: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0 && v < below;
 export const clean = (v: unknown): string => (typeof v === "string" ? [...v.trim()].slice(0, NAME).join("") : "");
 const orAny = (v: unknown, below: number): v is number => v === ANY || whole(v, below);
@@ -130,7 +131,7 @@ export function closeBout(t: Table, verdict: Verdict | null, random: () => numbe
     if (sides.has(verdict!.winner)) m.wins++;
     else m.losses++;
   }
-  if (verdict) t.last = { ...verdict, split: t.done.some((d) => d.verdict.hash !== verdict.hash || d.verdict.winner !== verdict.winner) };
+  if (verdict) t.last = { ...verdict, split: t.done.some((d) => !agree(d.verdict, verdict)) };
   Object.assign(t, { bout: null, start: null, loaded: [], done: [], dropped: [] });
   for (const q of t.seats) q.ready = false;
   if (verdict && t.rule.shuffle) deal(t, random);
@@ -158,8 +159,8 @@ function obey(t: Table, m: Member, wish: Wish, host: number): boolean {
   }
   if (wish.do === "done") {
     const v = wish.verdict;
-    if (!v || t.bout?.id !== v.bout || t.done.some((d) => d.no === m.no) || !whole(v.winner, 4) || !whole(v.hash, 2 ** 32)) return false;
-    t.done.push({ no: m.no, verdict: { bout: v.bout, winner: v.winner, hash: v.hash } });
+    if (!v || t.bout?.id !== v.bout || t.done.some((d) => d.no === m.no && agree(d.verdict, v)) || !whole(v.winner, 4) || !whole(v.hash, 2 ** 32)) return false;
+    t.done = [...t.done.filter((d) => d.no !== m.no), { no: m.no, verdict: { bout: v.bout, winner: v.winner, hash: v.hash } }];
     return true;
   }
   if (wish.do === "drop") {
