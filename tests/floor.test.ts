@@ -32,7 +32,7 @@ test.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の装甲と武器は�
     const idle = [ST.dead, ST.down, ST.getUp, ST.knock, ST.ukemi] as number[];
     if (i % 5 || !f.grounded || idle.includes(f.st)) continue;
     actor.place(w, f, 1);
-    if (groundAt(w.stage, f.x + 9, f.z, 99) !== groundAt(w.stage, f.x - 9, f.z, 99)) continue;
+    if ([[9, 0], [-9, 0], [0, 9], [0, -9]].some(([x, z]) => Math.abs(groundAt(w.stage, f.x + x!, f.z + z!, 99) - f.y) > 0.3)) continue;
     poses++;
     const floor = actor.rig.mesh.position.y;
     const deep = new Map<string, number>();

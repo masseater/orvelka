@@ -1,6 +1,13 @@
-import { SYSTEM, type HitKind } from "../tuning.ts";
-import { DEG, atan2, clamp, len2, wrap } from "./math.ts";
-import { ST, type Fighter, type World, allyOf, burstOf, bySlot, emit, isReacting, spec } from "./state.ts";
+import { SYSTEM, type HitKind, type MeleeStage } from "../tuning.ts";
+import { DEG, atan2, clamp, cos, len2, sin, wrap } from "./math.ts";
+import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, isReacting, spec } from "./state.ts";
+
+export interface Pose {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
 
 export interface Hit {
   victim: Fighter;
@@ -19,6 +26,7 @@ export interface Hit {
   melee: boolean;
   rate: number;
   heavy: boolean;
+  remote: boolean;
   source: string;
   x: number;
   y: number;
@@ -59,6 +67,7 @@ export function endAction(f: Fighter): void {
 }
 
 export function setState(f: Fighter, st: Fighter["st"], frames = 0): void {
+  if (st !== ST.rise && st !== ST.fall) f.hop = 0;
   f.st = st;
   f.sf = 0;
   f.sd = frames;
@@ -69,7 +78,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   if (v.inv > 0 || v.yellow || v.st === ST.dead || v.st === ST.enter) return "miss";
   const angle = facingError(v, h.fromX, h.fromZ);
   if ((v.st === ST.guard && v.sf < v.sd - SYSTEM.react.guardEnd) && angle <= 60 * DEG) {
-    const strong = h.melee && burstOf(h.attacker)?.key === "F";
+    const strong = h.melee && !h.remote && burstOf(h.attacker)?.key === "F";
     setState(v, ST.guardHit, strong ? 60 : SYSTEM.react.guardLock);
     v.yaw = atan2(h.fromX - v.x, h.fromZ - v.z);
     v.vx = h.dirX * 0.6;
@@ -90,8 +99,8 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     return "deflect";
   }
   if (v.act?.counter && h.melee && v.af >= v.act.counter.from && v.af <= v.act.counter.to) {
-    emit(w, "counter", v, 0, "", h.attacker.slot);
-    return "counter";
+    emit(w, h.remote ? "deflect" : "counter", v, 0, "", h.attacker.slot, h);
+    return h.remote ? "deflect" : "counter";
   }
 
   const vb = burstOf(v);
@@ -190,4 +199,51 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     v.vy = h.melee && !v.grounded ? h.lift : 0;
   }
   return "hit";
+}
+
+export function dismiss(w: World, q: Assist, gone: Exclude<Assist["gone"], "">): void {
+  if (q.state === "go") return;
+  q.state = "go";
+  q.sf = 0;
+  q.gone = gone;
+  emit(w, "leave", bySlot(w, q.owner)!, gone === "done" ? 0 : gone === "broken" ? 1 : 2, `${q.source}|${q.spec.unit}`, q.id, { x: q.x, y: q.y + SYSTEM.body.center, z: q.z });
+}
+
+export function hurtAssist(w: World, q: Assist, dmg: number): void {
+  if (q.state !== "work") return;
+  q.hp -= dmg;
+  if (q.hp <= 0) dismiss(w, q, "broken");
+}
+
+export function hurtShot(w: World, q: Shot, dmg: number): void {
+  if (q.dead || q.hp <= 0) return;
+  q.hp -= dmg;
+  if (q.hp > 0) return;
+  q.dead = 1;
+  emit(w, "fizzle", null, 0, q.spec.look, q.owner, q);
+}
+
+export function swingHit(w: World, o: Pose, by: Fighter, s: MeleeStage, hits: Hit[], heavy: boolean, source: string, scale = 1, remote = false): number {
+  let n = 0;
+  const reach = s.reach * scale;
+  const inside = (x: number, y: number, z: number, pad: number): number => {
+    const d = len2(x - o.x, z - o.z);
+    if (d > reach + pad || Math.abs(y - o.y) > SYSTEM.melee.tall) return -1;
+    return d > 4 && Math.abs(wrap(atan2(x - o.x, z - o.z) - o.yaw)) > s.arc ? -1 : d;
+  };
+  for (const v of w.fighters) {
+    if (v.team === by.team || !alive(v) || v.inv > 0 || v.yellow) continue;
+    const d = inside(v.x, v.y, v.z, 0);
+    if (d < 0) continue;
+    const nx = d > 0.1 ? (v.x - o.x) / d : sin(o.yaw);
+    const nz = d > 0.1 ? (v.z - o.z) / d : cos(o.yaw);
+    n++;
+    hits.push({
+      victim: v, attacker: by, dmg: s.dmg, corr: s.corr, down: s.down, hit: s.hit, flinch: 1, fromX: o.x, fromZ: o.z, dirX: nx, dirZ: nz,
+      push: s.launch[0], lift: s.launch[1], melee: true, rate: 1, heavy, remote, source, x: o.x + nx * Math.max(3, d - 2), y: o.y + 11, z: o.z + nz * Math.max(3, d - 2),
+    });
+  }
+  for (const q of w.assists) if (q.team !== by.team && q.state === "work" && inside(q.x, q.y, q.z, 0) >= 0) hurtAssist(w, q, s.dmg);
+  for (const q of w.shots) if (q.team !== by.team && q.hp > 0 && q.spec.kind === "drone" && inside(q.x, q.y - 9, q.z, q.spec.radius) >= 0) hurtShot(w, q, s.dmg);
+  return n;
 }

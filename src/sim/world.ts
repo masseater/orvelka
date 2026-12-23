@@ -1,4 +1,5 @@
 import { MACHINES, SYSTEM } from "../tuning.ts";
+import { clearAssists, dismissAll, stepAssists } from "./assist.ts";
 import { len2 } from "./math.ts";
 import { endAction, gainEx, setState, type Hit } from "./hit.ts";
 import { NEUTRAL, readInput } from "./input.ts";
@@ -23,6 +24,7 @@ function kill(w: World, slot: number): void {
   const mate = allyOf(w, f);
   if (mate) gainEx(mate, SYSTEM.ex.allyDeath[m.cost]!);
   endAction(f);
+  dismissAll(w, slot, "lost");
   setState(f, ST.dead, SYSTEM.react.respawnFrames);
   f.hp = 0;
   f.vx = 0; f.vy = 0; f.vz = 0;
@@ -84,7 +86,7 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   const hits: Hit[] = [];
   for (const f of w.fighters) {
     const c = MACHINES[f.machine]!.charge;
-    readInput(f.input, inputs[f.slot] ?? NEUTRAL, c.shot, c.melee);
+    readInput(f.input, inputs[f.slot] ?? NEUTRAL, c.shot, c.melee, f.st === ST.guard || f.st === ST.guardHit);
   }
   const order = w.frame % 2 ? w.fighters : w.fighters.slice().reverse();
   for (const f of order) stepFighter(w, f, hits);
@@ -94,10 +96,12 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
     pushOut(w.stage, f, f.st === ST.dash || f.st === ST.step || (f.st === ST.act && (f.mk !== "" || !!f.act?.glide)));
     settle(w, f);
   }
+  stepAssists(w, hits);
   hits.push(...stepShots(w));
   stepLines(w);
   resolveHits(w, hits);
   w.shots = w.shots.filter((s) => !s.dead);
+  clearAssists(w);
 
   for (const f of w.fighters) {
     if (f.st !== ST.dead && f.hp <= 0) kill(w, f.slot);
@@ -153,6 +157,7 @@ export function hashWorld(w: World): number {
   h = mix(h, w.timeLeft);
   h = mixAny(h, w.fighters);
   h = mixAny(h, w.shots);
+  h = mixAny(h, w.assists);
   return h >>> 0;
 }
 
@@ -164,5 +169,6 @@ export function cloneWorld(w: World): World {
     lines: [{ ...w.lines[0] }, { ...w.lines[1] }],
     fighters: w.fighters.map((f) => ({ ...f, input: { ...f.input }, ammo: f.ammo.slice(), reload: f.reload.slice() })),
     shots: w.shots.map((s) => ({ ...s })),
+    assists: w.assists.map((q) => ({ ...q })),
   };
 }

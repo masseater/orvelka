@@ -1,13 +1,16 @@
 import { SYSTEM, type ShotSpec, type Spawn } from "../tuning.ts";
 import { atan2, clamp, cos, len2, len3, sin } from "./math.ts";
-import { applyHit, endAction, setState, type Hit } from "./hit.ts";
+import { applyHit, endAction, hurtAssist, hurtShot, setState, type Hit, type Pose } from "./hit.ts";
 import { groundAt, segmentHit } from "./stage.ts";
-import { ST, type Fighter, type Shot, type World, alive, burstOf, bySlot, emit, spec } from "./state.ts";
+import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, spec } from "./state.ts";
 
 export const reachOf = (s: Shot): number => s.spec.radius + (s.spec.grow ?? 0) * s.age;
 
-export function veiled(w: World, t: Fighter, x: number, z: number): boolean {
-  return w.shots.some((s) => s.spec.kind === "fog" && !s.dead && s.team === t.team && len2(t.x - s.x, t.z - s.z) < s.spec.radius && Math.abs(t.y - s.y) < 34 && len2(t.x - x, t.z - z) > 46);
+const inFog = (s: Shot, x: number, y: number, z: number): boolean => len2(x - s.x, z - s.z) < s.spec.radius && Math.abs(y - s.y) < SYSTEM.fog.tall;
+
+export function veiled(w: World, t: Fighter, x: number, y: number, z: number): boolean {
+  if (len2(t.x - x, t.z - z) <= SYSTEM.fog.clear) return false;
+  return w.shots.some((s) => s.spec.kind === "fog" && !s.dead && s.team === t.team && (inFog(s, t.x, t.y, t.z) || inFog(s, x, y, z)));
 }
 
 export function lockState(w: World, f: Fighter): { target: Fighter | undefined; dist: number; red: boolean } {
@@ -19,24 +22,45 @@ export function lockState(w: World, f: Fighter): { target: Fighter | undefined; 
   const flat = len2(dx, dz);
   const limit = spec(f).lock + (burstOf(f)?.lockBonus ?? 0);
   const steep = Math.abs(dy) > flat * 1.6 && len3(dx, dy, dz) > 14;
-  return { target: t, dist: len3(dx, dy, dz), red: alive(t) && len3(dx, dy, dz) <= limit && !steep && !veiled(w, t, f.x, f.z) };
+  return { target: t, dist: len3(dx, dy, dz), red: alive(t) && len3(dx, dy, dz) <= limit && !steep && !veiled(w, t, f.x, f.y, f.z) };
 }
 
-export function muzzle(f: Fighter, from: [number, number, number]): [number, number, number] {
-  const s = sin(f.yaw);
-  const c = cos(f.yaw);
-  return [f.x - c * from[0] + s * from[2], f.y + from[1], f.z + s * from[0] + c * from[2]];
+export function muzzle(o: Pose, from: readonly [number, number, number]): [number, number, number] {
+  const s = sin(o.yaw);
+  const c = cos(o.yaw);
+  return [o.x - c * from[0] + s * from[2], o.y + from[1], o.z + s * from[0] + c * from[2]];
 }
 
-export function fire(w: World, f: Fighter, sp: Spawn, source: string, rate: number, track: boolean): void {
+function seat(w: World, f: Fighter, sp: Spawn, o: Pose, side: number): { at: [number, number, number]; yaw: number } {
+  const from: [number, number, number] = [sp.from[0] * side, sp.from[1], sp.from[2]];
+  const t = bySlot(w, f.target);
+  if (sp.place === "ally") {
+    const m = allyOf(w, f);
+    const c = m && alive(m) ? m : f;
+    const yaw = t ? atan2(t.x - c.x, t.z - c.z) : c.yaw;
+    return { at: muzzle({ x: c.x, y: c.y, z: c.z, yaw }, from), yaw };
+  }
+  if (sp.place === "toward" && t) {
+    const yaw = atan2(t.x - o.x, t.z - o.z);
+    const far = Math.max(1, len2(t.x - o.x, t.z - o.z));
+    const reach = Math.min(from[2], far);
+    return { at: muzzle({ x: o.x, y: o.y + ((t.y - o.y) * reach) / far, z: o.z, yaw }, [from[0], from[1], reach]), yaw };
+  }
+  return { at: muzzle(o, from), yaw: o.yaw };
+}
+
+export function fire(w: World, f: Fighter, sp: Spawn, source: string, rate: number, track: boolean, unit?: Pose): void {
   if (sp.over) return strike(w, f, sp, source, rate, track);
-  launch(w, f, sp.shot, muzzle(f, sp.from), sp.yaw ?? 0, sp.pitch ?? 0, source, rate, track);
+  const side = unit ? 1 : f.side;
+  const { at, yaw } = seat(w, f, sp, unit ?? f, side);
+  launch(w, f, sp.shot, at, yaw, (sp.yaw ?? 0) * side, sp.pitch ?? 0, source, rate, track);
+  if (unit) return;
   for (const s of w.shots) {
     if (s.dead || s.owner !== f.slot || !s.spec.child || !s.spec.relay?.includes(source) || s.hits >= (s.spec.shots ?? 1)) continue;
     s.hits++;
     const t = bySlot(w, f.target);
     if (t) s.length = atan2(t.x - s.x, t.z - s.z);
-    launch(w, f, s.spec.child, [s.x, s.y, s.z], 0, 0, s.source, s.rate, track);
+    launch(w, f, s.spec.child, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.rate, track);
     if (s.hits >= (s.spec.shots ?? 1)) s.age = Math.max(s.age, s.spec.life - 20);
   }
 }
@@ -55,11 +79,29 @@ function strike(w: World, f: Fighter, sp: Spawn, source: string, rate: number, t
   emit(w, "shoot", f, 1, `${source}|${sp.shot.look}`, w.nextShot - 1, { x, y, z });
 }
 
-function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, number], yawOff: number, pitchOff: number, source: string, rate: number, track: boolean): void {
+const curls = (s: ShotSpec): boolean => s.kind === "fin" || s.look === "missile";
+
+function reachable(s: ShotSpec, far: number): number {
+  const q = Math.min(1, (far * s.home) / (2 * s.speed));
+  return atan2(q, Math.sqrt(1 - q * q)) * SYSTEM.shot.curl;
+}
+
+function arcRate(s: Shot, x: number, y: number, z: number): number {
+  const v = len3(s.vx, s.vy, s.vz);
+  const dx = x - s.x;
+  const dy = y - s.y;
+  const dz = z - s.z;
+  const far = Math.max(0.001, len3(dx, dy, dz));
+  const along = (dx * s.vx + dy * s.vy + dz * s.vz) / (far * v);
+  if (along <= 0) return s.spec.home;
+  return Math.min(s.spec.home, (2 * v * Math.sqrt(Math.max(0, 1 - along * along)) * SYSTEM.shot.tighten) / far);
+}
+
+export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, number], yaw: number, yawOff: number, pitchOff: number, source: string, rate: number, track: boolean): void {
   const t = bySlot(w, f.target);
-  let dx = sin(f.yaw);
+  let dx = sin(yaw);
   let dy = 0;
-  let dz = cos(f.yaw);
+  let dz = cos(yaw);
   const aim = t && alive(t);
   if (aim) {
     dx = t.x - at[0];
@@ -69,6 +111,11 @@ function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, number],
     dx /= l;
     dy /= l;
     dz /= l;
+  }
+  if (aim && curls(s) && (yawOff || pitchOff)) {
+    const k = Math.min(1, reachable(s, len3(t.x - at[0], t.y + SYSTEM.body.center - at[1], t.z - at[2])) / len2(yawOff, pitchOff));
+    yawOff *= k;
+    pitchOff *= k;
   }
   if (yawOff || pitchOff) {
     const flat = Math.max(0.0001, len2(dx, dz));
@@ -86,8 +133,8 @@ function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, number],
   if (s.kind === "lob") {
     const T = 72;
     const g = 0.09;
-    const gx = aim ? t.x + (track ? t.vx * 16 : 0) : at[0] + sin(f.yaw) * 120;
-    const gz = aim ? t.z + (track ? t.vz * 16 : 0) : at[2] + cos(f.yaw) * 120;
+    const gx = aim ? t.x + (track ? t.vx * 16 : 0) : at[0] + sin(yaw) * 120;
+    const gz = aim ? t.z + (track ? t.vz * 16 : 0) : at[2] + cos(yaw) * 120;
     const a = atan2(gx - at[0], gz - at[2]) + yawOff;
     const d = len2(gx - at[0], gz - at[2]);
     shot.vx = (sin(a) * d) / T;
@@ -96,8 +143,8 @@ function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, number],
     shot.vy = (floor - at[1]) / T + 0.5 * g * T;
   } else if (s.kind === "drone" || s.kind === "wall" || s.kind === "fog") {
     shot.vx = 0; shot.vy = 0; shot.vz = 0;
-    if (s.kind === "wall") shot.y = groundAt(w.stage, at[0], at[2], f.y + 4);
-    shot.length = f.yaw;
+    if (s.kind === "wall") shot.y = groundAt(w.stage, at[0], at[2], at[1] + 4);
+    shot.length = yaw;
   } else if (s.kind === "laser") {
     shot.vx = dx; shot.vy = dy; shot.vz = dz;
   }
@@ -132,16 +179,14 @@ function steer(s: Shot, tx: number, ty: number, tz: number, rate: number): numbe
   return cx * (dx / d) + cy * (dy / d) + cz * (dz / d);
 }
 
-export function segToBody(ax: number, ay: number, az: number, bx: number, by: number, bz: number, f: Fighter): { d: number; t: number } {
-  const top = f.y + SYSTEM.body.height - 2.2;
-  const low = f.st === ST.down ? f.y + 1 : f.y + 2.4;
+function segToPole(ax: number, ay: number, az: number, bx: number, by: number, bz: number, x: number, z: number, low: number, top: number): { d: number; t: number } {
   const ux = bx - ax;
   const uy = by - ay;
   const uz = bz - az;
-  const len = Math.max(low + 0.01, f.st === ST.down ? low + 1 : top) - low;
-  const wx = ax - f.x;
+  const len = Math.max(low + 0.01, top) - low;
+  const wx = ax - x;
   const wy = ay - low;
-  const wz = az - f.z;
+  const wz = az - z;
   const a = ux * ux + uy * uy + uz * uz;
   const b = uy * len;
   const c = len * len;
@@ -158,6 +203,26 @@ export function segToBody(ax: number, ay: number, az: number, bx: number, by: nu
   return { d: len3(px, py, pz), t: s };
 }
 
+export const segToBody = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, f: Fighter): { d: number; t: number } =>
+  f.st === ST.down ? segToPole(ax, ay, az, bx, by, bz, f.x, f.z, f.y + 1, f.y + 2) : segToPole(ax, ay, az, bx, by, bz, f.x, f.z, f.y + 2.4, f.y + SYSTEM.body.height - 2.2);
+
+function entry(ax: number, ay: number, az: number, bx: number, by: number, bz: number, x: number, y: number, z: number, r: number): number {
+  const ux = bx - ax;
+  const uy = by - ay;
+  const uz = bz - az;
+  const wx = ax - x;
+  const wy = ay - y;
+  const wz = az - z;
+  const c = wx * wx + wy * wy + wz * wz - r * r;
+  if (c <= 0) return 0;
+  const a = ux * ux + uy * uy + uz * uz;
+  const b = ux * wx + uy * wy + uz * wz;
+  const q = b * b - a * c;
+  if (a < 1e-9 || b >= 0 || q < 0) return -1;
+  const t = (-b - Math.sqrt(q)) / a;
+  return t <= 1 ? t : -1;
+}
+
 const BODY = 2.7;
 
 function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, scale = 1): Hit {
@@ -171,11 +236,9 @@ function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, s
   const l = Math.max(0.001, len2(dx, dz));
   return {
     victim: v, attacker: a, dmg: s.spec.dmg * scale, corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, flinch: s.spec.flinch ?? 1,
-    fromX: v.x - (dx / l) * 20, fromZ: v.z - (dz / l) * 20, dirX: dx / l, dirZ: dz / l, push: 0, lift: 0, melee: false, rate: s.rate, heavy: false, source: s.source, x, y, z,
+    fromX: v.x - (dx / l) * 20, fromZ: v.z - (dz / l) * 20, dirX: dx / l, dirZ: dz / l, push: 0, lift: 0, melee: false, rate: s.rate, heavy: false, remote: false, source: s.source, x, y, z,
   };
 }
-
-const blocks = (o: Shot, s: Shot): boolean => o.spec.kind === "wall" && o.team !== s.team && !o.dead;
 
 function wallHit(o: Shot, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
   const sn = sin(o.length);
@@ -191,6 +254,49 @@ function wallHit(o: Shot, ax: number, ay: number, az: number, bx: number, by: nu
   return Math.abs(side) <= o.spec.radius && y >= -1 && y <= 21 ? t : -1;
 }
 
+interface Block {
+  t: number;
+  wall?: Shot;
+  unit?: Assist;
+  dome?: Fighter;
+}
+
+const domeOf = (v: Fighter): number => (v.act?.barrier?.dome && v.af >= v.act.barrier.from && v.af <= v.act.barrier.to ? v.act.barrier.dome : 0);
+
+function obstacle(w: World, s: Shot, ax: number, ay: number, az: number, bx: number, by: number, bz: number, graze: boolean): Block | null {
+  let best: Block | null = null;
+  const keep = (b: Block): void => {
+    if (b.t >= 0 && (!best || b.t < best.t)) best = b;
+  };
+  for (const v of w.fighters) if (v.team !== s.team && domeOf(v)) keep({ t: entry(ax, ay, az, bx, by, bz, v.x, v.y + SYSTEM.body.center, v.z, domeOf(v)), dome: v });
+  const touched = (id: number): boolean => {
+    const bit = 1 << (4 + (id % 26));
+    if (s.spec.kind !== "laser" && s.hitMask & bit) return true;
+    s.hitMask |= bit;
+    return false;
+  };
+  const through = s.spec.pierce === true || s.spec.kind === "laser";
+  for (const q of w.shots) {
+    if (q.team === s.team || q.dead) continue;
+    if (q.spec.kind === "wall") keep({ t: wallHit(q, ax, ay, az, bx, by, bz), wall: q });
+    else if (q.spec.kind === "drone" && q.hp > 0) {
+      const t = entry(ax, ay, az, bx, by, bz, q.x, q.y, q.z, q.spec.radius + s.spec.radius);
+      if (t < 0) continue;
+      if (!through) keep({ t, wall: q });
+      else if (graze && !touched(q.id)) hurtShot(w, q, s.spec.dmg);
+    }
+  }
+  for (const q of w.assists) {
+    if (q.team === s.team || q.state !== "work") continue;
+    const small = q.machine < 0;
+    const r = segToPole(ax, ay, az, bx, by, bz, q.x, q.z, small ? q.y : q.y + 2.4, small ? q.y : q.y + SYSTEM.assist.height - 2.2);
+    if (r.d > reachOf(s) + (q.spec.shield ? SYSTEM.assist.shield : SYSTEM.assist.radius)) continue;
+    if (q.spec.shield || !through) keep({ t: r.t, unit: q });
+    else if (graze && !touched(q.id)) hurtAssist(w, q, s.spec.dmg);
+  }
+  return best;
+}
+
 function blast(w: World, s: Shot, hits: Hit[]): void {
   emit(w, "blast", null, s.spec.blast ?? 0, s.spec.look, s.owner, s);
   const r = s.spec.blast ?? 0;
@@ -203,6 +309,11 @@ function blast(w: World, s: Shot, hits: Hit[]): void {
       hits.push(hitOf(w, s, v, s.x, s.y, s.z));
     }
   }
+  for (const q of w.assists) {
+    if (q.team === s.team || q.state !== "work") continue;
+    if (len3(q.x - s.x, clamp(s.y, q.y, q.y + SYSTEM.assist.height) - s.y, q.z - s.z) <= r + SYSTEM.assist.radius) hurtAssist(w, q, s.spec.dmg * SYSTEM.assist.blast);
+  }
+  for (const q of w.shots) if (q.team !== s.team && q.spec.kind === "drone" && len3(q.x - s.x, q.y - s.y, q.z - s.z) <= r + q.spec.radius) hurtShot(w, q, s.spec.dmg);
 }
 
 function stepLaser(w: World, s: Shot, hits: Hit[]): void {
@@ -211,29 +322,30 @@ function stepLaser(w: World, s: Shot, hits: Hit[]): void {
     s.dead = 1;
     return;
   }
-  const sp = o.act.spawns![0]!;
-  [s.x, s.y, s.z] = muzzle(o, sp.from);
+  [s.x, s.y, s.z] = muzzle(o, o.act.spawns![0]!.from);
   const t = bySlot(w, s.target);
   if (t && s.track) steer(s, t.x, t.y + SYSTEM.body.center, t.z, s.spec.home);
+  if (s.spec.bend && o.input.x) {
+    const flat = len2(s.vx, s.vz);
+    const a = atan2(s.vx, s.vz) - o.input.x * s.spec.bend;
+    s.vx = sin(a) * flat;
+    s.vz = cos(a) * flat;
+  }
   o.yaw = atan2(s.vx, s.vz);
   s.length = Math.min(430, s.length + s.spec.speed);
+  const tick = s.age % (s.spec.every ?? 3) === 0;
   let ex = s.x + s.vx * s.length;
   let ey = s.y + s.vy * s.length;
   let ez = s.z + s.vz * s.length;
   const block = segmentHit(w.stage, s.x, s.y, s.z, ex, ey, ez);
   if (block >= 0) s.length *= block;
-  for (const q of w.shots) {
-    if (!blocks(q, s)) continue;
-    const k = wallHit(q, s.x, s.y, s.z, s.x + s.vx * s.length, s.y + s.vy * s.length, s.z + s.vz * s.length);
-    if (k >= 0) {
-      s.length *= k;
-      if (s.age % (s.spec.every ?? 3) === 0) q.hp -= s.spec.dmg;
-    }
-  }
+  const stop = obstacle(w, s, s.x, s.y, s.z, s.x + s.vx * s.length, s.y + s.vy * s.length, s.z + s.vz * s.length, tick);
+  if (stop) s.length *= stop.t;
   ex = s.x + s.vx * s.length;
   ey = s.y + s.vy * s.length;
   ez = s.z + s.vz * s.length;
-  if (s.age % (s.spec.every ?? 3) !== 0) return;
+  if (!tick) return;
+  if (stop) struck(w, s, stop, { x: ex, y: ey, z: ez });
   for (const v of w.fighters) {
     if (v.team === s.team) continue;
     const r = segToBody(s.x, s.y, s.z, ex, ey, ez, v);
@@ -241,36 +353,48 @@ function stepLaser(w: World, s: Shot, hits: Hit[]): void {
   }
 }
 
+function struck(w: World, s: Shot, b: Block, at: { x: number; y: number; z: number }): void {
+  if (b.wall) hurtShot(w, b.wall, s.spec.dmg);
+  if (b.unit) hurtAssist(w, b.unit, s.spec.dmg);
+  if (b.dome) emit(w, "deflect", b.dome, 0, "", s.owner, at);
+}
+
 function stepDrone(w: World, s: Shot): void {
   const o = bySlot(w, s.owner)!;
   const d = s.spec;
-  if (s.age > d.life) {
+  if (s.age > d.life || (d.around === "owner" && !alive(o))) {
     s.dead = 1;
     return;
   }
-  const near = d.seek ? bySlot(w, s.target) : undefined;
-  if (d.seek && near && alive(near)) {
+  const own = d.around === "owner";
+  const near = d.seek && s.age <= (d.park ?? d.life) ? (own ? o : bySlot(w, s.target)) : undefined;
+  if (near && alive(near)) {
     const a = near.yaw + ((s.id * 5) % 8) * 0.785398 + s.age * 0.008;
-    const gx = near.x + sin(a) * d.seek - s.x;
+    const gx = near.x + sin(a) * d.seek! - s.x;
     const gy = near.y + 14 + ((s.id * 3) % 5) * 2.6 - s.y;
-    const gz = near.z + cos(a) * d.seek - s.z;
+    const gz = near.z + cos(a) * d.seek! - s.z;
     const far = Math.max(0.01, len3(gx, gy, gz));
     const v = Math.min(d.speed, far * 0.12);
-    s.vx += ((gx / far) * v - s.vx) * 0.16;
-    s.vy += ((gy / far) * v - s.vy) * 0.16;
-    s.vz += ((gz / far) * v - s.vz) * 0.16;
-    s.x += s.vx;
-    s.y += s.vy;
-    s.z += s.vz;
-    s.length = atan2(near.x - s.x, near.z - s.z);
+    const k = own ? 1 : 0;
+    s.vx += ((gx / far) * v + o.vx * k - s.vx) * 0.16;
+    s.vy += ((gy / far) * v + o.vy * k - s.vy) * 0.16;
+    s.vz += ((gz / far) * v + o.vz * k - s.vz) * 0.16;
+    if (!own) s.length = atan2(near.x - s.x, near.z - s.z);
+  } else {
+    s.vx *= 0.86;
+    s.vy *= 0.86;
+    s.vz *= 0.86;
   }
+  s.x += s.vx;
+  s.y += s.vy;
+  s.z += s.vz;
   const at = s.age - (d.delay ?? 0);
   if (at >= 0 && at % (d.every ?? 40) === 0 && s.hits < (d.shots ?? 1) && d.child) {
     s.hits++;
     const lock = lockState(w, o);
     if (lock.target && alive(lock.target)) {
       s.length = atan2(lock.target.x - s.x, lock.target.z - s.z);
-      launch(w, o, d.child, [s.x, s.y, s.z], 0, 0, s.source, s.rate, lock.red);
+      launch(w, o, d.child, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.rate, lock.red);
     }
   }
 }
@@ -315,7 +439,7 @@ export function stepShots(w: World): Hit[] {
       continue;
     }
     if (d.kind === "wall") {
-      if (s.age > d.life || s.hp <= 0) {
+      if (s.age > d.life) {
         s.dead = 1;
         emit(w, "fizzle", null, 0, "wall", s.owner, s);
       }
@@ -360,24 +484,15 @@ export function stepShots(w: World): Hit[] {
           continue;
         }
       } else if (s.track && t) steer(s, t.x, t.y + SYSTEM.body.center, t.z, d.home);
-    } else if (s.track && t && veiled(w, t, s.x, s.z)) s.track = 0;
-    else if (s.track && t && (d.kind !== "fin" || s.age > 16)) {
-      const facing = steer(s, t.x, t.y + SYSTEM.body.center, t.z, d.home);
+    } else if (s.track && t && veiled(w, t, s.x, s.y, s.z)) s.track = 0;
+    else if (s.track && t) {
+      const facing = steer(s, t.x, t.y + SYSTEM.body.center, t.z, d.kind === "fin" ? arcRate(s, t.x, t.y + SYSTEM.body.center, t.z) : d.home);
       if (d.look !== "missile" && facing < 0.12 && s.age > 30) s.track = 0;
       if (d.look === "missile" && facing < -0.35 && s.age > 45) s.track = 0;
     }
     s.px = s.x; s.py = s.y; s.pz = s.z;
     s.x += s.vx; s.y += s.vy; s.z += s.vz;
     let stopAt = segmentHit(w.stage, s.px, s.py, s.pz, s.x, s.y, s.z);
-    let wall: Shot | null = null;
-    for (const q of w.shots) {
-      if (!blocks(q, s)) continue;
-      const k = wallHit(q, s.px, s.py, s.pz, s.x, s.y, s.z);
-      if (k >= 0 && (stopAt < 0 || k < stopAt)) {
-        stopAt = k;
-        wall = q;
-      }
-    }
     if (d.kind === "mine") {
       if (stopAt >= 0) {
         s.x = s.px; s.y = s.py; s.z = s.pz;
@@ -385,6 +500,9 @@ export function stepShots(w: World): Hit[] {
       }
       continue;
     }
+    let stop = obstacle(w, s, s.px, s.py, s.pz, s.x, s.y, s.z, true);
+    if (stop && (stopAt < 0 || stop.t < stopAt)) stopAt = stop.t;
+    else stop = null;
     let best: { v: Fighter; t: number } | null = null;
     for (const v of w.fighters) {
       if (v.team === s.team || s.hitMask & (1 << v.slot) || !alive(v) || v.inv > 0 || v.yellow) continue;
@@ -411,7 +529,8 @@ export function stepShots(w: World): Hit[] {
       }
       s.x = s.px + s.vx * stopAt; s.y = s.py + s.vy * stopAt; s.z = s.pz + s.vz * stopAt;
       s.dead = 1;
-      if (wall) wall.hp -= d.dmg;
+      if (stop) struck(w, s, stop, s);
+      if (stop?.dome) continue;
       if (d.blast) blast(w, s, hits);
       else emit(w, "wall", null, 0, d.look, s.owner, s);
     }
@@ -422,7 +541,7 @@ export function stepShots(w: World): Hit[] {
 export function resolveHits(w: World, hits: Hit[]): void {
   for (const h of hits) {
     const r = applyHit(w, h);
-    if (r === "guard" && h.melee) {
+    if (r === "guard" && h.melee && !h.remote) {
       h.attacker.st = ST.recoil;
       h.attacker.sf = 0;
       h.attacker.sd = SYSTEM.react.guardRecoil;
@@ -448,6 +567,6 @@ export function resolveHits(w: World, hits: Hit[]): void {
       v.inv = Math.max(v.inv, 10);
       v.stop = 8;
     }
-    if (r === "hit" && h.melee) h.attacker.stop = Math.max(h.attacker.stop, h.heavy ? SYSTEM.react.heavyHitstop : SYSTEM.react.hitstop);
+    if (r === "hit" && h.melee && !h.remote) h.attacker.stop = Math.max(h.attacker.stop, h.heavy ? SYSTEM.react.heavyHitstop : SYSTEM.react.hitstop);
   }
 }

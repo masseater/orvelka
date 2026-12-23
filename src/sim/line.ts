@@ -1,5 +1,5 @@
 import { SYSTEM } from "../tuning.ts";
-import { applyHit, endAction, gainEx, setState } from "./hit.ts";
+import { applyHit, dismiss, endAction, gainEx, setState } from "./hit.ts";
 import { BTN } from "./input.ts";
 import { clamp, len2, len3 } from "./math.ts";
 import { segmentHit } from "./stage.ts";
@@ -85,19 +85,20 @@ function trip(w: World, a: Fighter, b: Fighter, by: Fighter, k: Line): void {
   const l = Math.max(1, len2(ux, uz));
   const edge = L.ends / l;
   if (edge > 0.45) return;
-  for (const v of w.fighters) {
-    if (v.team === by.team || !alive(v) || v.inv > 0 || v.yellow || isReacting(v) || v.st === ST.step || v.st === ST.haul) continue;
+  const crosses = (v: { x: number; y: number; z: number }): boolean => {
     const t = ((v.x - a.x) * ux + (v.z - a.z) * uz) / (l * l);
-    if (t < edge || t > 1 - edge) continue;
-    if (len2(v.x - a.x - ux * t, v.z - a.z - uz * t) > L.tripRadius) continue;
-    if (Math.abs(a.y + (b.y - a.y) * t - v.y) > L.tripHeight) continue;
+    return t >= edge && t <= 1 - edge && len2(v.x - a.x - ux * t, v.z - a.z - uz * t) <= L.tripRadius && Math.abs(a.y + (b.y - a.y) * t - v.y) <= L.tripHeight;
+  };
+  for (const q of w.assists) if (q.team !== by.team && q.spec.style === "rush" && q.state === "work" && crosses(q)) dismiss(w, q, "broken");
+  for (const v of w.fighters) {
+    if (v.team === by.team || !alive(v) || v.inv > 0 || v.yellow || isReacting(v) || v.st === ST.step || v.st === ST.haul || !crosses(v)) continue;
     const nx = v.vx || -uz / l;
     const nz = v.vz || ux / l;
     const n = Math.max(0.01, len2(nx, nz));
     const at = { x: v.x, y: v.y + C, z: v.z };
     const r = applyHit(w, {
       victim: v, attacker: by, dmg: L.tripDamage, corr: 0.05, down: 0.3, hit: "stagger", flinch: 1, fromX: v.x + nx, fromZ: v.z + nz, dirX: -nx / n, dirZ: -nz / n, push: 0.3, lift: 0,
-      melee: false, rate: 1, heavy: false, source: "line.trip", ...at,
+      melee: false, rate: 1, heavy: false, remote: false, source: "line.trip", ...at,
     });
     if (r === "miss") continue;
     if (r === "hit") {

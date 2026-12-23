@@ -1,0 +1,97 @@
+import { DEG } from "../../sim/math.ts";
+import { type MachineSpec, shot, spread, stage, swing } from "../moves.ts";
+
+const plate = (hp: number) => shot({ look: "wall", kind: "wall", dmg: 0, corr: 0, down: 0, speed: 0, home: 0, radius: 9, life: 420, hp });
+const burst = (dmg: number) => shot({ look: "lob", kind: "mine", dmg, corr: 0.25, down: 2, hit: "knock", speed: 0, home: 0, radius: 0, blast: 13, life: 3 });
+
+export const bollard: MachineSpec = {
+  id: "bollard", name: "BOLLARD", kana: "ボラード", cost: 2000, role: "射撃・地走",
+  creed: "動かないことが、いちばん遠くまで届く",
+  character: {
+    plan: "地面を走りながら誰よりも遠くから撃ち、防材で相方の着地をかばう",
+    strong: ["赤ロックが全機でいちばん長い", "地上を走るあいだは着地をしなくてよい", "防材は敵の弾だけを止め、味方の弾を通す"],
+    weak: ["落ちる手が一つもない。飛んだら着地を必ず見られる", "空での動きが遅い", "懐に入られると足元臼砲しかない"],
+    range: [118, 172],
+    beats: ["fender", "harpoon"], fears: ["cutwater", "sextant"],
+    partner: "前へ出て、敵の目を引きつけること",
+    unique: "地走機。防材は自分の前にも、相方の前にも立てられる",
+    assist: "呼ばない。自分が相方を後ろから撃って助ける側",
+    style: { melee: 0.1, high: 0.12, hop: 0.2 },
+  },
+  hp: 580, dashes: 6, lock: 205, walk: 0.4, rise: 0.96, dash: 3.2, cruise: 1.92, turn: 4.4 * DEG, crawler: true,
+  hop: { keep: 0.78, low: 0.55, glide: 0.984, drift: 0.95, brake: 0.92, turn: 0.6 * DEG },
+  modes: [{ name: "通常", speed: 1, dashes: 6 }],
+  charge: { shot: 110, melee: 110 },
+  routes: [
+    ["main", "fire", ["sub", "spShot", "spMelee"]],
+    ["sub", "fire", ["spShot", "spMelee"]],
+    ["spShot", "fire", ["sub", "spMelee"]],
+    ["spMelee", "fire", ["sub", "spShot"]],
+  ],
+  actions: {
+    main: [{
+      id: "bollard.main", label: "連装砲", help: "重い実弾を2発。片方だけでもよろける。砲が横を向かないので射角は狭い", weapon: "shot", ammo: { max: 6, reload: 225, mode: "each" },
+      use: { for: "poke", at: [24, 205], weight: 5 },
+      start: 17, total: 38, move: "free", face: "arc", arc: 80 * DEG,
+      spawns: [
+        { at: 17, from: [-5, 15, 6], shot: shot({ look: "bolt", dmg: 43, corr: 0.18, down: 1.1, radius: 1.1, speed: 5.5, home: 0.34 * DEG }) },
+        { at: 21, from: [5, 15, 6], shot: shot({ look: "bolt", dmg: 43, corr: 0.18, down: 1.1, radius: 1.1, speed: 5.5, home: 0.34 * DEG }) },
+      ],
+    }],
+    sub: [{
+      id: "bollard.sub", label: "回遊ミサイル", help: "遅いが曲がり続ける6発", weapon: "shot", ammo: { max: 1, reload: 420, mode: "all" },
+      use: { for: "poke", at: [60, 205], weight: 2.6 },
+      start: 14, total: 50, move: "stop", slip: 0.95, face: "follow",
+      spawns: spread(6, (i) => ({ at: 14 + i * 3, from: [i % 2 ? 5 : -5, 17, -1], yaw: (i % 2 ? -1 : 1) * (18 + i * 7) * DEG, pitch: (26 + i * 5) * DEG, shot: shot({ look: "missile", dmg: 35, corr: 0.12, down: 0.9, speed: 2.7, home: 1.55 * DEG, radius: 1, blast: 3, life: 150, hit: "stagger" }) })),
+    }],
+    spShot: {
+      id: "bollard.spshot", label: "潮待ち臼砲", help: "山なりの3発。相手の着地点をふさぐ", weapon: "shot", ammo: { max: 1, reload: 600, mode: "all" },
+      use: { for: "poke", at: [70, 180], weight: 1.6 },
+      start: 20, total: 56, move: "stop", slip: 0.94, face: "follow",
+      spawns: [-1, 0, 1].map((i) => ({ at: 20 + (i + 1) * 5, from: [i * 3, 18, 0], yaw: i * 7 * DEG, shot: shot({ look: "lob", kind: "lob", dmg: 75, corr: 0.25, down: 2, speed: 3.1, home: 0, radius: 1.6, blast: 9, life: 200, hit: "knock" }) })),
+      lever: {
+        back: {
+          id: "bollard.spshot.back", label: "足元臼砲", help: "足元へ撃ち込み、近づいた相手を吹き飛ばす", weapon: "shot", ammo: { max: 1, reload: 480, mode: "all" },
+          use: { for: "ward", at: [0, 22], weight: 4 },
+          start: 11, total: 48, move: "stop", slip: 0.92, face: "snap",
+          spawns: [[0, 9], [-8, -4], [8, -4]].map(([x, z], i) => ({ at: 11 + i, from: [x!, 4, z!], shot: burst(64) })),
+        },
+      },
+    },
+    spMelee: {
+      id: "bollard.spmelee", label: "防材", help: "味方の射撃だけを通す鋼板を立てる", weapon: "special", ammo: { max: 1, reload: 900, mode: "all" },
+      use: { for: "ward", at: [50, 170], weight: 0.8 },
+      start: 16, total: 38, move: "stop", slip: 0.94, face: "snap",
+      spawns: [{ at: 16, from: [0, 0, 12], shot: plate(260) }],
+      lever: {
+        back: {
+          id: "bollard.spmelee.back", label: "貸し防材", help: "相方の前に鋼板を立てる", weapon: "special",
+          use: { for: "cover", at: [0, 400], weight: 2 },
+          start: 16, total: 38, move: "stop", slip: 0.94, face: "keep",
+          spawns: [{ at: 16, from: [0, 0, 12], place: "ally", shot: plate(200) }],
+        },
+      },
+    },
+    chargeShot: {
+      id: "bollard.cs", label: "係留照射", help: "太い照射。銃口がよく動く", weapon: "shot",
+      use: { for: "punish", at: [80, 230], weight: 2.4 },
+      start: 32, total: 104, move: "stop", slip: 0.84, face: "follow", cuts: { melee: "never" },
+      spawns: [{ at: 32, from: [0, 15, 9], shot: shot({ look: "laser", kind: "laser", dmg: 14, corr: 0.05, down: 0.38, speed: 15, home: 0.1 * DEG, radius: 2.9, life: 54, every: 3, pierce: true }) }],
+    },
+    super: {
+      id: "bollard.super", label: "全砲開放", help: "覚醒中の一度きり。全門の一斉射", weapon: "shot",
+      start: 34, total: 130, move: "stop", face: "follow", armor: { from: 1, to: 34 }, noDash: true,
+      spawns: [
+        ...spread(10, (i) => ({ at: 34 + i * 4, from: [i % 2 ? 5 : -5, 15 + (i % 3), 5] as [number, number, number], yaw: ((i % 5) - 2) * 3 * DEG, shot: shot({ look: "bolt", dmg: 54, corr: 0.08, down: 0.6, radius: 1.8, speed: 6.6, home: 0.5 * DEG }) })),
+        ...spread(8, (i) => ({ at: 40 + i * 3, from: [i % 2 ? 5 : -5, 17, -1] as [number, number, number], yaw: (i % 2 ? -1 : 1) * (14 + i * 6) * DEG, pitch: 34 * DEG, shot: shot({ look: "missile", dmg: 37, corr: 0.06, down: 0.5, speed: 3, home: 1.7 * DEG, radius: 1.2, blast: 3, life: 150 }) })),
+      ],
+    },
+  },
+  melee: {
+    n: swing("bollard.n", "砲身打ち", [stage({ dmg: 65, corr: 0.2, down: 1.7, start: 15 }), stage({ dmg: 86, corr: 0.2, down: 1.3, start: 14, total: 48, hit: "knock", launch: [2.2, 0.6] })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
+    f: swing("bollard.f", "体当たり", [stage({ dmg: 91, corr: 0.25, down: 2, start: 14, total: 48, hit: "knock", launch: [2.6, 0.5], lunge: 2.4 })], { approach: 14, hold: 11.5, rush: 26, speed: 2.9 }),
+    s: swing("bollard.s", "振り回し", [stage({ dmg: 81, corr: 0.22, down: 1.8, start: 16, total: 46, arc: 120 * DEG, hit: "knock", launch: [1.2, 1] })], { approach: 14, hold: 11.5, rush: 18, speed: 2.5 }),
+    b: swing("bollard.b", "踏みつけ", [stage({ dmg: 86, corr: 0.22, down: 2, start: 17, total: 48, hit: "hard", launch: [0.4, -1] })], { approach: 14, hold: 11.5, rush: 14, speed: 2.4 }),
+    d: swing("bollard.d", "轢き", [stage({ dmg: 84, corr: 0.22, down: 1.8, start: 13, total: 44, hit: "knock", launch: [1, 1.1], lunge: 2.6 })], { approach: 14, hold: 11.5, rush: 26, speed: 3 }),
+  },
+};

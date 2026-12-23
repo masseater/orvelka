@@ -58,7 +58,17 @@ function put(s: InputState, cmd: Cmd): void {
   s.follow = CMD.none;
 }
 
-export function readInput(s: InputState, word: number, chargeShot: number, chargeMelee: number): void {
+function charge(s: InputState, hold: number, button: number, full: number, cmd: Cmd, frozen: boolean): number {
+  if (!full) return 0;
+  if (s.btn & button) return frozen ? hold : Math.min(full, hold + 1);
+  if (s.prev & button && hold >= full) {
+    put(s, cmd);
+    return 0;
+  }
+  return Math.max(0, hold - SYSTEM.charge.drain);
+}
+
+export function readInput(s: InputState, word: number, chargeShot: number, chargeMelee: number, frozen = false): void {
   const p = unpackPad(word);
   s.prev = s.btn;
   s.prevX = s.x;
@@ -74,7 +84,6 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   s.shotAge = Math.min(99, s.shotAge + 1);
   s.meleeAge = Math.min(99, s.meleeAge + 1);
   const press = s.btn & ~s.prev;
-  const release = s.prev & ~s.btn;
   s.searchHit = press & BTN.search ? 1 : 0;
   s.orderHit = press & BTN.order ? 1 : 0;
   s.lineAge = press & BTN.line ? 0 : Math.min(99, s.lineAge + 1);
@@ -123,14 +132,6 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   else if (press & BTN.melee) put(s, CMD.melee);
   else if (press & BTN.shot) put(s, CMD.main);
 
-  if (s.btn & BTN.shot) s.shotHold++;
-  if (s.btn & BTN.melee) s.meleeHold++;
-  if (release & BTN.shot) {
-    if (s.shotHold >= chargeShot) put(s, CMD.chargeShot);
-    s.shotHold = 0;
-  }
-  if (release & BTN.melee) {
-    if (chargeMelee > 0 && s.meleeHold >= chargeMelee) put(s, CMD.chargeMelee);
-    s.meleeHold = 0;
-  }
+  s.shotHold = charge(s, s.shotHold, BTN.shot, chargeShot, CMD.chargeShot, frozen);
+  s.meleeHold = charge(s, s.meleeHold, BTN.melee, chargeMelee, CMD.chargeMelee, frozen);
 }

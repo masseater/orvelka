@@ -1,0 +1,97 @@
+import { DEG } from "../../sim/math.ts";
+import { type MachineSpec, shot, spread, stage, swing } from "../moves.ts";
+
+export const fid: MachineSpec = {
+  id: "fid", name: "FID", kana: "フィッド", cost: 3000, role: "格闘・高機動",
+  creed: "ほどけない結び目は、まだ見つかっていない",
+  character: {
+    plan: "抜け綱で向きを変えながら懐へ入り、格闘の途中でも抜けて相手の迎撃を空振りさせる",
+    strong: ["慣性ジャンプが全機でいちばん遠くへ伸びる", "格闘が当たればジャンプで抜けて攻め直せる", "抜け綱から主射を撃てば、滑りながら落ちる"],
+    weak: ["抜け綱を2回使い切ると、近づく手がダッシュだけになる", "赤ロックが全機でいちばん短い", "射撃だけでは着地を取れない"],
+    range: [30, 66],
+    beats: ["fresnel", "sextant", "limpet"], fears: ["fender", "harpoon"],
+    partner: "敵の足を止め、自分から目をそらさせること",
+    unique: "抜け綱は格闘の途中からも出る。滑る向きをレバーで選び、当てる角度を作り直す",
+    assist: "呼ばない。一人で敵の周りを回るのが強み",
+    style: { melee: 0.95, high: 0.24, hop: 0.7 },
+  },
+  hp: 850, dashes: 8, lock: 128, walk: 0.5, rise: 1.14, dash: 3.68, cruise: 2.02, turn: 5.8 * DEG, crawler: false,
+  hop: { keep: 1, low: 0.45, glide: 0.997, drift: 0.964, brake: 0.92, turn: 1.6 * DEG },
+  modes: [{ name: "通常", speed: 1, dashes: 8 }],
+  charge: { shot: 85, melee: 100 },
+  routes: [
+    ["main", "fire", ["sub", "spShot", "spMelee", "melee"]],
+    ["sub", "fire", ["spMelee", "melee"]],
+    ["spShot", "fire", ["sub", "spMelee", "melee"]],
+    ["spMelee", "start", ["melee", "step"]],
+    ["spMelee", "fire", ["main", "sub", "spShot"]],
+    ["chargeShot", "fire", ["spMelee", "melee"]],
+    ["melee", "start", ["spMelee"]],
+    ["melee", "hit", ["jump"]],
+    ["melee.n", "hit", ["melee.f"]],
+  ],
+  actions: {
+    main: [{
+      id: "fid.main", label: "投げ針", help: "細く速い針。横や後ろの敵にも足を止めずに撃てる", weapon: "shot", ammo: { max: 5, reload: 160, mode: "each" },
+      use: { for: "poke", at: [16, 125], weight: 4 },
+      start: 13, total: 32, move: "free", face: "arc", arc: 125 * DEG,
+      spawns: [{ at: 13, from: [-3, 13, 6], shot: shot({ look: "needle", dmg: 65, corr: 0.25, down: 1.6, speed: 7, home: 0.4 * DEG, radius: 0.8, life: 70 }) }],
+    }],
+    sub: [{
+      id: "fid.sub", label: "縫い止め", help: "当たると縫い付けて動きを止める", weapon: "shot", ammo: { max: 1, reload: 400, mode: "all" },
+      use: { for: "poke", at: [18, 110], weight: 2.8 },
+      start: 14, total: 40, move: "stop", slip: 0.96, face: "follow",
+      spawns: [{ at: 14, from: [-3, 13, 6], shot: shot({ look: "needle", dmg: 33, corr: 0.15, down: 0.5, hit: "stun", speed: 6.6, home: 0.7 * DEG, radius: 1.3, life: 48 }) }],
+    }],
+    spShot: {
+      id: "fid.spshot", label: "散らし針", help: "5本が開いてから相手へ集まる", weapon: "shot", ammo: { max: 1, reload: 560, mode: "all" },
+      use: { for: "poke", at: [24, 120], weight: 2.2 },
+      start: 14, total: 42, move: "stop", slip: 0.96, face: "follow",
+      spawns: spread(5, (n) => n - 2).map((i) => ({ at: 14, from: [i * 1.4, 15, 2], yaw: i * 26 * DEG, pitch: (26 - Math.abs(i) * 6) * DEG, shot: shot({ look: "needle", kind: "fin", dmg: 38, corr: 0.1, down: 0.8, speed: 4.6, home: 3.2 * DEG, radius: 1.2, life: 80 }) })),
+    },
+    spMelee: {
+      id: "fid.spmelee", label: "抜け綱", help: "レバーの方向へ鋭く滑る。格闘の途中からも出せる", weapon: "special", ammo: { max: 2, reload: 330, mode: "each" }, cost: 760,
+      use: { for: "enter", at: [26, 110], weight: 2.4 },
+      start: 4, total: 22, move: "stop", slip: 0.9, face: "follow",
+      glide: { from: 2, to: 15, speed: 4.1, toward: "lever", lift: 0 },
+      lever: {
+        back: {
+          id: "fid.spmelee.back", label: "解き返り", help: "後ろへ高く跳んで格闘の上を抜ける", weapon: "special", cost: 900,
+          use: { for: "flee", at: [0, 34], weight: 2 },
+          start: 5, total: 30, move: "stop", slip: 0.95, face: "follow",
+          glide: { from: 2, to: 21, speed: 2.8, toward: "lever", lift: 1.5 },
+        },
+      },
+    },
+    chargeShot: {
+      id: "fid.cs", label: "通し針", help: "壁際まで貫く一本", weapon: "shot",
+      use: { for: "punish", at: [40, 125], weight: 1.4 },
+      start: 13, total: 46, move: "stop", slip: 0.94, face: "follow",
+      spawns: [{ at: 13, from: [2.6, 13, 9], shot: shot({ look: "spear", dmg: 109, corr: 0.35, down: 3, hit: "knock", speed: 8.4, home: 0.2 * DEG, radius: 1.3, life: 60, pierce: true }) }],
+    },
+    super: {
+      id: "fid.super", label: "総解き", help: "覚醒中の一度きり。すれ違いながら斬り続ける", weapon: "melee",
+      start: 24, total: 106, move: "stop", face: "snap", armor: { from: 1, to: 58 }, noDash: true,
+      glide: { from: 6, to: 58, speed: 4.1, toward: "enemy", lift: 0, bend: 4.4 * DEG },
+      blow: stage({ dmg: 27, corr: 0.045, down: 0.33, start: 24, active: 60, hits: 12, every: 5, hit: "stagger", launch: [0.6, 0.15], reach: 17.5, arc: 120 * DEG }),
+    },
+  },
+  melee: {
+    n: swing("fid.n", "解き 四段", [
+      stage({ dmg: 69, corr: 0.18, down: 1.7, start: 8, reach: 15.5 }),
+      stage({ dmg: 56, corr: 0.12, down: 0.3, start: 7, reach: 15.5 }),
+      stage({ dmg: 29, corr: 0.04, down: 0.15, start: 7, hits: 3, every: 4, active: 13, total: 34, reach: 16.5, lunge: 1.6 }),
+      stage({ dmg: 95, corr: 0.12, down: 1, start: 12, total: 44, hit: "knock", launch: [2.2, 0.8], reach: 16.5 }),
+    ], { rush: 30, speed: 3.4, bend: 4 * DEG }),
+    f: swing("fid.f", "貫き", [
+      stage({ dmg: 38, corr: 0.08, down: 1, start: 10, reach: 18, arc: 32 * DEG, lunge: 2.6 }),
+      stage({ dmg: 85, corr: 0.16, down: 1.2, start: 8, total: 44, hit: "knock", launch: [2.7, 0.4], reach: 18, lunge: 2 }),
+    ], { rush: 34, speed: 3.6 }),
+    s: swing("fid.s", "巻き込み", [
+      stage({ dmg: 69, corr: 0.18, down: 1.7, start: 10, arc: 105 * DEG, reach: 15.5 }),
+      stage({ dmg: 82, corr: 0.16, down: 1, start: 10, total: 42, hit: "knock", launch: [1, 1.2], arc: 105 * DEG, reach: 15.5 }),
+    ], { rush: 28, speed: 3.3, bend: 6.4 * DEG }),
+    b: swing("fid.b", "すくい上げ", [stage({ dmg: 75, corr: 0.18, down: 1.7, start: 11, total: 38, hit: "knock", launch: [0.3, 1.9], reach: 15.5 })], { rush: 20 }),
+    d: swing("fid.d", "すれ違い", [stage({ dmg: 85, corr: 0.18, down: 1.7, start: 9, total: 34, lunge: 3.6, arc: 85 * DEG, hit: "knock", launch: [0.6, 1.3], reach: 15.5 })], { rush: 38, speed: 3.9 }),
+  },
+};

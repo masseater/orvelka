@@ -344,7 +344,7 @@ export class Hud {
     let y = vh - 30 - rows.length * (rh + 5);
     for (const i of rows) {
       const a = list[i]!;
-      const has = !a.ammo || me.ammo[i]! >= (a.ammo.use ?? 1);
+      const has = !a.ammo || me.ammo[i]! >= 1;
       this.plate(x, y, rw, rh, alpha(INK, (has ? 0.56 : 0.4) * thin), 0.12);
       this.text(SLOT_LABEL[i]!, x + 9, y + 28, 18, has ? GOLD : alpha(SALT, 0.45), "left", 700, i > 5 ? BODY : "Orvelka");
       this.text(a.label, x + 55, y + 28, 18, alpha(SALT, (has ? 1 : 0.45) * thin), "left", 700, BODY);

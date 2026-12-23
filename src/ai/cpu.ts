@@ -344,11 +344,11 @@ export class Cpu {
       return this.pad();
     }
     if (me.st === ST.act && me.act) {
-      if (this.wait === 0 && me.act.cancels.length && me.af > me.act.start + 2 && this.r() < 0.1 * L.thrift) {
+      if (this.wait === 0 && me.af > me.act.start + 2 && this.r() < 0.1 * L.thrift) {
         for (const q of h.list) {
           const def = list[q.slot];
           if (!def || (q.hold ?? 1) > 1 || !lock.red || d < q.min || d > q.max || q.when === "far") continue;
-          if (def.ammo && me.ammo[q.slot]! < (def.ammo.use ?? 1)) continue;
+          if (def.ammo && me.ammo[q.slot]! < 1) continue;
           if (def.weapon === "melee" && d > 50) continue;
           this.wait = 14;
           return this.pad(q.btn);
@@ -401,7 +401,7 @@ export class Cpu {
       if (!def || d < q.min || d > q.max) return false;
       const slot = held(q.slot);
       const a = list[slot] ?? def;
-      if (a.ammo && me.ammo[slot]! < (a.ammo.use ?? 1)) return false;
+      if (a.ammo && me.ammo[slot]! < 1) return false;
       if (q.when === "punish" && !punish) return (q.hold ?? 1) > 1 && this.r() < 0.4;
       if (q.when === "far" && d < 85) return false;
       if (q.when === "near" && d > 62) return false;

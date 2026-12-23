@@ -1,0 +1,93 @@
+import { DEG } from "../../sim/math.ts";
+import { type MachineSpec, type Spawn, shot, spread, stage, swing } from "../moves.ts";
+
+const shell = (i: number, x: number, z: number, dmg: number): Spawn => ({ at: 14 + i * 7, over: 105 + i * 3, from: [x, 0, z], shot: shot({ look: "bolt", dmg, corr: 0.18, down: 1.4, speed: 3.6, home: 0, radius: 1.6, blast: 7, life: 60, hit: "stagger" }) });
+
+export const semaphore: MachineSpec = {
+  id: "semaphore", name: "SEMAPHORE", kana: "セマフォア", cost: 1500, role: "指揮・高機動",
+  creed: "合図ひとつで、空が落ちてくる",
+  character: {
+    plan: "号令で砲撃と味方を動かし、二人で三人分の手数を出す",
+    strong: ["砲撃、突撃、盾の三つの号令を、敵と相方の位置で使い分けられる", "どの号令からも主射で落ちられる", "相方のブーストと弾を戻せる"],
+    weak: ["自分の弾は主射しかない", "号令は1つの弾倉を分け合うので、続けては出せない", "耐久が低い"],
+    range: [90, 148],
+    beats: ["cutwater", "limpet"], fears: ["foghorn"],
+    partner: "号令に合わせて前へ出ること",
+    unique: "号令は敵の頭上から当たる。正面の盾や波切りでは止められない",
+    assist: "FID の突撃と LIMPET の盾を呼び分ける。呼ぶことそのものが役割",
+    style: { melee: 0.22, high: 0.36, hop: 0.55 },
+  },
+  hp: 490, dashes: 7, lock: 166, walk: 0.5, rise: 1.1, dash: 3.36, cruise: 1.92, turn: 5.8 * DEG, crawler: false,
+  hop: { keep: 0.94, low: 0.5, glide: 0.993, drift: 0.96, brake: 0.93, turn: 1.3 * DEG },
+  modes: [{ name: "通常", speed: 1, dashes: 7 }],
+  charge: { shot: 100, melee: 110 },
+  routes: [
+    ["main", "fire", ["sub", "spShot", "spMelee"]],
+    ["sub", "fire", ["main", "spShot", "spMelee"]],
+    ["spShot", "fire", ["main", "sub", "spMelee"]],
+    ["spMelee", "start", ["melee", "step"]],
+    ["spMelee", "fire", ["main", "sub", "spShot"]],
+    ["chargeShot", "fire", ["main", "sub", "spMelee"]],
+    ["melee.n", "hit", ["melee.b"]],
+  ],
+  actions: {
+    main: [{
+      id: "semaphore.main", label: "旗先銃", help: "旗竿の先から撃つ", weapon: "shot", ammo: { max: 6, reload: 170, mode: "each" },
+      use: { for: "poke", at: [24, 166], weight: 5 },
+      start: 15, total: 34, move: "free", face: "arc", arc: 115 * DEG,
+      spawns: [{ at: 15, from: [2.4, 12, 10], shot: shot({ look: "beam", dmg: 67, corr: 0.3, down: 1.8, speed: 6.8, home: 0.5 * DEG, radius: 1 }) }],
+    }],
+    sub: [{
+      id: "semaphore.sub", label: "砲撃の合図", help: "相手の真上へ3発落とさせる", weapon: "shot", ammo: { max: 2, reload: 460, mode: "all" },
+      use: { for: "poke", at: [20, 166], weight: 2.6 },
+      start: 14, total: 44, move: "stop", slip: 0.96, face: "follow",
+      spawns: [shell(0, 0, 0, 52), shell(1, 5, 7, 52), shell(2, -5, -7, 52)],
+      lever: {
+        side: {
+          id: "semaphore.sub.side", label: "突撃の合図", help: "FID が斬り込み、当てると打ち上げる", weapon: "special",
+          use: { for: "poke", at: [30, 130], weight: 2.2 },
+          start: 9, total: 34, move: "stop", slip: 0.97, face: "keep",
+          assist: [{
+            unit: "fid", style: "rush", act: "fid.f", from: [9, 1, 4], hp: 50, stay: 60, speed: 4.6, bend: 2.8 * DEG, approach: 16,
+            blow: stage({ dmg: 64, corr: 0.2, down: 1.8, start: 8, active: 5, total: 34, hit: "knock", launch: [0.7, 1.5], reach: 18, arc: 40 * DEG }),
+          }],
+        },
+        back: {
+          id: "semaphore.sub.back", label: "盾の合図", help: "LIMPET が前に立ち、弾を受け止める", weapon: "special",
+          use: { for: "ward", at: [50, 200], weight: 1.6 },
+          start: 8, total: 30, move: "stop", slip: 0.97, face: "keep",
+          assist: [{ unit: "limpet", style: "guard", act: "limpet.spmelee", from: [0, 0, 11], hp: 190, stay: 200, speed: 2.4, shield: true }],
+        },
+      },
+    }],
+    spShot: {
+      id: "semaphore.spshot", label: "補給の合図", help: "相方のブーストと弾を回復する", weapon: "special", ammo: { max: 1, reload: 900, mode: "all" },
+      use: { for: "aid", at: [0, 400], weight: 1 },
+      start: 16, total: 40, move: "stop", slip: 0.96, face: "keep", aid: { boost: 0.4, ammo: 2 },
+    },
+    spMelee: {
+      id: "semaphore.spmelee", label: "旗返し", help: "旗で射撃を払いながら、レバーの方向へ流れる", weapon: "special", ammo: { max: 2, reload: 400, mode: "each" }, cost: 800,
+      use: { for: "flee", at: [0, 80], weight: 1 },
+      start: 4, total: 26, move: "stop", slip: 0.92, face: "follow", barrier: { from: 2, to: 17 },
+      glide: { from: 2, to: 17, speed: 3.6, toward: "lever", lift: 0 },
+    },
+    chargeShot: {
+      id: "semaphore.cs", label: "一斉砲撃", help: "相手を中心に5発が横一列に落ちる", weapon: "shot",
+      use: { for: "punish", at: [30, 166], weight: 2 },
+      start: 16, total: 48, move: "stop", slip: 0.95, face: "follow",
+      spawns: [-2, -1, 0, 1, 2].map((i) => ({ at: 16, over: 100 + Math.abs(i) * 5, from: [i * 11, 0, 0], shot: shot({ look: "bolt", dmg: 65, corr: 0.25, down: 2, speed: 4.2, home: 0, radius: 1.6, blast: 7, life: 60, hit: "knock" }) })),
+    },
+    super: {
+      id: "semaphore.super", label: "全艦に告ぐ", help: "覚醒中の一度きり。空から降り注ぐ艦砲射撃", weapon: "shot",
+      start: 26, total: 112, move: "stop", face: "follow", armor: { from: 1, to: 40 }, noDash: true,
+      spawns: spread(16, (i) => ({ at: 26 + i * 5, over: 100, from: [(((i * 5) % 7) - 3) * 3.4, 0, (((i * 3) % 7) - 3) * 3.4], shot: shot({ look: "bolt", dmg: 58, corr: 0.08, down: 0.7, speed: 5, home: 0, radius: 2, blast: 9, life: 60 }) })),
+    },
+  },
+  melee: {
+    n: swing("semaphore.n", "旗打ち 三段", [stage({ dmg: 54, corr: 0.18, down: 1.7, start: 10, reach: 15.5 }), stage({ dmg: 48, corr: 0.13, down: 0.3, start: 8, reach: 15.5 }), stage({ dmg: 73, corr: 0.14, down: 1, start: 12, total: 44, hit: "knock", launch: [2, 0.8], reach: 15.5 })], { rush: 26, speed: 3, approach: 16, hold: 14 }),
+    f: swing("semaphore.f", "竿突き", [stage({ dmg: 75, corr: 0.2, down: 1.8, start: 12, total: 44, hit: "knock", launch: [2.5, 0.4], reach: 17.5, arc: 32 * DEG, lunge: 2.2 })], { rush: 28, speed: 3.1, approach: 16, hold: 14 }),
+    s: swing("semaphore.s", "翻し", [stage({ dmg: 69, corr: 0.2, down: 1.7, start: 12, total: 42, arc: 115 * DEG, hit: "knock", launch: [1, 1.2], reach: 15.5 })], { rush: 24, bend: 5 * DEG, approach: 16, hold: 14 }),
+    b: swing("semaphore.b", "掲揚", [stage({ dmg: 69, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.3, 1.8], reach: 15.5 })], { rush: 18, approach: 16, hold: 14 }),
+    d: swing("semaphore.d", "流し旗", [stage({ dmg: 71, corr: 0.2, down: 1.7, start: 10, total: 38, lunge: 3, arc: 85 * DEG, hit: "knock", launch: [0.6, 1.2], reach: 15.5 })], { rush: 32, speed: 3.4, approach: 16, hold: 14 }),
+  },
+};

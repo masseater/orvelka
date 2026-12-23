@@ -1,4 +1,4 @@
-import { BURSTS, CMD, MACHINES, SYSTEM, type ActionDef, type BurstId, type MachineSpec, type ShotSpec } from "../tuning.ts";
+import { BURSTS, CARDS, CMD, MACHINES, SYSTEM, actionsOf, type ActionDef, type AssistSpec, type BurstId, type MachineSpec, type MeleeKey, type ShotSpec } from "../tuning.ts";
 import { createInput, type InputState } from "./input.ts";
 import { STAGES, type Stage, groundAt } from "./stage.ts";
 
@@ -22,7 +22,7 @@ export interface MatchSetup {
   frames?: number;
 }
 
-export type MeleeKey = "n" | "f" | "s" | "b" | "d";
+export { actionsOf };
 
 export interface Fighter {
   slot: number;
@@ -51,6 +51,8 @@ export interface Fighter {
   actTrack: number;
   actCancelled: number;
   actTurned: number;
+  side: number;
+  hop: number;
   mk: MeleeKey | "";
   mStage: number;
   mPhase: number;
@@ -123,10 +125,33 @@ export interface Shot {
   tick: number;
 }
 
+export interface Assist {
+  id: number;
+  spec: AssistSpec;
+  source: string;
+  owner: number;
+  team: number;
+  machine: number;
+  side: number;
+  act: string;
+  af: number;
+  phase: number;
+  target: number;
+  track: number;
+  x: number; y: number; z: number;
+  vx: number; vy: number; vz: number;
+  yaw: number;
+  hp: number;
+  state: "come" | "work" | "go";
+  sf: number;
+  gone: "" | "done" | "broken" | "lost";
+  shots: number;
+}
+
 export type SimEvent = {
   t:
     | "shoot" | "hit" | "guard" | "deflect" | "blast" | "wall" | "step" | "dash" | "jump" | "land" | "swing" | "clash" | "down" | "forced"
-    | "kill" | "burst" | "burstEnd" | "search" | "empty" | "counter" | "splice" | "tow" | "mode" | "wake" | "spawn" | "order" | "charge" | "over" | "cut" | "super" | "fizzle" | "haul" | "snap" | "taut" | "trip" | "lineReady";
+    | "kill" | "burst" | "burstEnd" | "search" | "empty" | "counter" | "splice" | "tow" | "mode" | "wake" | "spawn" | "order" | "charge" | "over" | "cut" | "super" | "fizzle" | "haul" | "snap" | "taut" | "trip" | "lineReady" | "cancel" | "call" | "leave";
   a: number;
   b: number;
   x: number; y: number; z: number;
@@ -141,6 +166,7 @@ export interface World {
   setup: MatchSetup;
   fighters: Fighter[];
   shots: Shot[];
+  assists: Assist[];
   nextShot: number;
   gauge: [number, number];
   lines: [Line, Line];
@@ -153,16 +179,7 @@ export interface World {
 export const spec = (f: Fighter): MachineSpec => MACHINES[f.machine]!;
 export const burstOf = (f: Fighter) => (f.burstLeft > 0 ? BURSTS[f.burstType]! : null);
 
-export const SLOT = { main: 0, mainB: 1, sub: 2, subB: 3, spShot: 4, spMelee: 5, chargeShot: 6, chargeMelee: 7 } as const;
-
-export function actionsOf(m: MachineSpec): (ActionDef | undefined)[] {
-  const a = m.actions;
-  return [a.main[0], a.main[1], a.sub[0], a.sub[1], a.spShot, a.spMelee, a.chargeShot, a.chargeMelee];
-}
-
-export function ammoSlot(f: Fighter, a: ActionDef): number {
-  return actionsOf(spec(f)).indexOf(a);
-}
+export const ammoSlot = (a: ActionDef): number => CARDS.get(a.id)!.slot;
 
 export function loadAmmo(f: Fighter, start: boolean): void {
   actionsOf(spec(f)).forEach((a, i) => {
@@ -178,7 +195,7 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     slot, team: slot < 2 ? 0 : 1, machine: s.machine, burstType: s.burst, input: createInput(),
     x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, hp: m.hp, hpMax: m.hp, boost: SYSTEM.boostMax, ex: 0, burstLeft: 0, superUsed: 0,
     st: ST.ground, sf: 0, sd: 0, dirX: 0, dirZ: 1, tapBoost: 0, rainbow: 0, airborneOver: 0,
-    act: null, af: 0, actTrack: 0, actCancelled: 0, actTurned: 0, mk: "", mStage: 0, mPhase: 0, mHits: 0, mNext: 0, mSide: 1,
+    act: null, af: 0, actTrack: 0, actCancelled: 0, actTurned: 0, side: 1, hop: 0, mk: "", mStage: 0, mPhase: 0, mHits: 0, mNext: 0, mSide: 1,
     mode: 0, modeLeft: 0, ammo: [], reload: [], target: slot < 2 ? 2 : 0, targetHold: 0, inv: 0, yellow: 0, hard: 0, downValue: 0, corr: 0, taken: 0,
     comboAge: 0, flinch: 0, guardUsed: 0, guardDrain: 0, guardCool: 0, guardBuff: 0, guardGain: 0, stop: 0, cut: 0, spliceBy: -1, spliceAge: 0,
     lastHitBy: -1, order: 0, dealt: 0, kills: 0, deaths: 0, landHits: 0, grounded: 1, saves: 0, trips: 0, cuts: 0, caught: 0, caughtOn: 0,
@@ -197,7 +214,7 @@ export function createWorld(setup: MatchSetup): World {
     if (s) fighters.push(createFighter(i, s, stage));
   });
   const w: World = {
-    frame: 0, seed: setup.seed | 0, stage, setup, fighters, shots: [], nextShot: 1, gauge: [SYSTEM.teamGauge, SYSTEM.teamGauge], lines: [slack(), slack()],
+    frame: 0, seed: setup.seed | 0, stage, setup, fighters, shots: [], assists: [], nextShot: 1, gauge: [SYSTEM.teamGauge, SYSTEM.teamGauge], lines: [slack(), slack()],
     timeLeft: setup.frames ?? SYSTEM.matchFrames, over: 0, winner: -1, events: [],
   };
   for (const f of fighters) f.target = pickTarget(w, f, -1);
