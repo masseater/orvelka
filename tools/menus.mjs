@@ -304,6 +304,7 @@ const scenes = {
     must((await page.evaluate(() => window.orvelka.save.replays.length)) === 0, "リプレイを消せない");
     const give = async (body) => {
       const [chooser] = await Promise.all([page.waitForEvent("filechooser"), t.choose("ファイルから読む")]);
+      await page.evaluate(() => (window.orvelka.shell.menu.word = ""));
       await chooser.setFiles({ name: "x.json", mimeType: "application/json", buffer: Buffer.from(body) });
       await t.until(() => window.orvelka.shell.menu.word);
       await t.drive(3);
