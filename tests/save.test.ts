@@ -68,6 +68,7 @@ describe("壊れたセーブ", () => {
       for (const id of DEVICES) {
         const used = ACTIONS.map((a) => d.bindings[id][a]).filter(Boolean);
         expect(new Set(used).size, JSON.stringify(d.bindings[id])).toBe(used.length);
+        expect(ACTIONS.filter((a) => a !== "pause" && d.bindings[id][a] === "Escape")).toEqual([]);
       }
       for (const q of d.replays) expect(unpackWords(q.words)).toHaveLength(4);
       for (const kind of ["tag", "solo", "pair", "training"] as const) {

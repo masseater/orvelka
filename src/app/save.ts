@@ -91,7 +91,7 @@ function bindingsOf(raw: unknown): Bindings {
   for (const id of DEVICES) {
     const old = loose(saved[id]);
     const fits = (v: unknown): v is string => typeof v === "string" && (v === "" || (isPad(id) ? /^(b\d{1,2}|x\d[+-]|x9:\d)$/.test(v) : /^[A-Za-z][A-Za-z0-9]{0,30}$/.test(v) && !barred(v)));
-    const given = ACTIONS.filter((a) => fits(old[a]));
+    const given = ACTIONS.filter((a) => fits(old[a]) && (a === "pause" || old[a] !== "Escape"));
     const set = { ...base[id] };
     for (const a of given) set[a] = old[a] as string;
     const used = new Set<string>();

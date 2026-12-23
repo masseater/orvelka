@@ -315,7 +315,7 @@ describe("試合へ渡す入力", () => {
     expect(word().btn).toBe(BTN.shot | BTN.jump);
   });
 
-  it("ポーズは割り当てたボタンで効き、Esc と START は別の動作に使っていなければいつでも効く", () => {
+  it("ポーズは割り当てたボタンで効き、Esc でもいつでも効く", () => {
     const pressed = (code: string): boolean => {
       desk.send("keydown", code);
       frame();
@@ -326,8 +326,8 @@ describe("試合へ渡す入力", () => {
     };
     d.bindings.keysA.pause = "KeyM";
     expect([pressed("KeyM"), pressed("Escape"), pressed("KeyJ")]).toEqual([true, true, false]);
-    d.bindings.keysA.shot = "Escape";
-    expect(pressed("Escape")).toBe(false);
+    d.bindings.keysB.pause = "Escape";
+    expect(pressed("Escape")).toBe(true);
   });
 });
 
@@ -429,6 +429,14 @@ describe("割り当て", () => {
     expect([set.shot, set.melee]).toEqual(["KeyK", "KeyJ"]);
     expect(assign(set, "shot", "KeyK")).toBeNull();
     expect(new Set(Object.values(set)).size).toBe(Object.values(set).length);
+  });
+
+  it("ポーズを使用中のキーへ替えても、Esc はほかの動作へ移らない", () => {
+    const set = defaultBindings().keysA;
+    expect(assign(set, "pause", "KeyJ")).toBe("shot");
+    expect([set.pause, set.shot]).toEqual(["KeyJ", ""]);
+    expect(assign(set, "pause", "KeyK")).toBe("melee");
+    expect([set.pause, set.melee]).toEqual(["KeyK", "KeyJ"]);
   });
 });
 

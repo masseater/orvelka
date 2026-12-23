@@ -64,7 +64,8 @@ export function binds(app: App, id: DeviceId): Page {
     app.keep();
     app.blip("ok");
     menu.refresh();
-    menu.say(other ? `${ACTION_NAME[a]} を ${devices.label(id, a)} にした。${ACTION_NAME[other]} は ${devices.label(id, other)} へ移した` : `${ACTION_NAME[a]} を ${devices.label(id, a)} にした`);
+    const moved = !other ? "" : app.save.bindings[id][other] ? `。${ACTION_NAME[other]} は ${devices.label(id, other)} へ移した` : `。${ACTION_NAME[other]} のキーが無くなったので、選び直す`;
+    menu.say(`${ACTION_NAME[a]} を ${devices.label(id, a)} にした${moved}`);
   }, (why) => {
     app.blip(why === "cancel" ? "back" : "no");
     menu.refresh();

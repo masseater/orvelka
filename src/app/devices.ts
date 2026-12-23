@@ -28,7 +28,7 @@ export const defaultBindings = (): Bindings => ({
 
 export function assign(set: Record<Action, string>, action: Action, code: string): Action | null {
   const other = ACTIONS.find((a) => a !== action && set[a] === code) ?? null;
-  if (other) set[other] = set[action];
+  if (other) set[other] = set[action] === "Escape" ? "" : set[action];
   set[action] = code;
   return other;
 }
@@ -392,7 +392,7 @@ export class Devices {
       if (set[a] && this.edges.has(`${i}/${set[a]}`)) return true;
       if (a === "pause" && this.edges.has(`${i}/b9`) && !ACTIONS.some((x) => set[x] === "b9")) return true;
     }
-    return a === "pause" && this.edges.has("Escape") && !this.bound("Escape");
+    return a === "pause" && this.edges.has("Escape");
   }
 
   tapped(code: string): boolean {
