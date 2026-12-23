@@ -194,17 +194,12 @@ export function clips(machine: number, every = 7): Clip[] {
   return [...found.values()].map((e) => ({ pair: e.pair, parts: `${e.parts} rest=${e.base.toFixed(2)}`, depth: +e.depth.toFixed(2), often: +(e.n / poses).toFixed(2), state: e.state })).sort((p, q) => q.depth * q.often - p.depth * p.often);
 }
 
-const UNTIL_NEW_MOTION: Record<string, string[]> = {
-  cutwater: ["blade-hipR", "elbowR-hipL", "blade-hipL", "blade-kneeL"],
-  harpoon: ["blade-chest", "elbowR-pauldronR", "blade-pauldronL", "pauldronR-shoulderR"],
-};
-
 export const overlaps = (cost: number): void => {
   const list = MACHINES.flatMap((m, i) => (m.cost === cost ? [[m.name, m.id, i] as const] : []));
   test.each(list)("%s の装甲と武器は、演習のどの姿勢でも0.7(全高の約4%)より深くめり込まず、0.45を超えるのは全姿勢の2%まで", (_, id, i) => {
     const all = clips(i);
     if (process.env.CLIP) writeFileSync(`${process.env.CLIP}/${id}.json`, JSON.stringify(all.filter((c) => c.depth > 0.3), null, 1));
-    const over = all.filter((c) => (UNTIL_NEW_MOTION[id]?.includes(c.pair) ? c.depth > 1.2 : c.depth > 0.7 || (c.depth > 0.45 && c.often > 0.02)));
+    const over = all.filter((c) => c.depth > 0.7 || (c.depth > 0.45 && c.often > 0.02));
     expect(over.map((c) => `${c.pair} ${c.depth} ${c.often} ${c.state}`)).toEqual([]);
   }, 120000);
 };

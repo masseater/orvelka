@@ -1,17 +1,28 @@
-import { ACESFilmicToneMapping, Color, Group, Mesh, MeshStandardNodeMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, WebGPURenderer } from "three/webgpu";
+import { ACESFilmicToneMapping, Color, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, WebGPURenderer } from "three/webgpu";
 import { parse, rig } from "../../tests/drive.ts";
-import { mechOf } from "../mech/index.ts";
+import { mechOf, refine } from "../mech/index.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { stepWorld } from "../sim/world.ts";
 import { MACHINES } from "../tuning.ts";
 import { Motion } from "../view/motion.ts";
+import { pick, scriptOf } from "./pick.ts";
 import { createRig } from "../view/rig.ts";
 import { STUDIO, environment, sunLight } from "../view/sky.ts";
 
 export async function strip(q: URLSearchParams): Promise<void> {
+  const id = q.get("m") ?? "halyard";
+  const index = MACHINES.findIndex((m) => m.id === id);
+  const range = Number(q.get("dist") ?? (q.has("move") ? 44 : 60));
+  const script = q.has("move") ? scriptOf(q.get("move")!, q.has("air")) : (q.get("in") ?? "5*200");
+  const times = q.has("t") || !q.has("move") ? (q.get("t") ?? "10,20,30,40,50,60").split(",").map(Number) : pick(index, script, { dist: range });
+  const cols = Number(q.get("cols") ?? times.length);
+  const rows = Math.ceil(times.length / cols);
+  const gap = Number(q.get("gap") ?? 20);
+  const drop = Number(q.get("row") ?? 24);
   const W = innerWidth;
-  const H = innerHeight;
-  const renderer = new WebGPURenderer({ antialias: true });
+  const H = Math.round((W * rows * drop) / (gap * cols));
+  const quick = q.has("quick");
+  const renderer = new WebGPURenderer({ antialias: !quick });
   renderer.setPixelRatio(devicePixelRatio);
   renderer.setSize(W, H);
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -24,17 +35,11 @@ export async function strip(q: URLSearchParams): Promise<void> {
   scene.background = new Color(0xcfc6ae);
   scene.environment = environment(renderer, STUDIO).texture;
   scene.environmentIntensity = 0.75;
-  const id = q.get("m") ?? "halyard";
-  const index = MACHINES.findIndex((m) => m.id === id);
-  const times = (q.get("t") ?? "10,20,30,40,50,60").split(",").map(Number);
-  const cols = Number(q.get("cols") ?? times.length);
-  const rows = Math.ceil(times.length / cols);
-  const gap = Number(q.get("gap") ?? 20);
-  const drop = Number(q.get("row") ?? 24);
-  const { w } = rig([index, null, index], { dist: Number(q.get("dist") ?? 60) });
-  const inputs = parse(q.get("in") ?? "5*200");
+  const { w } = rig([index, null, index === 1 ? 0 : 1], { dist: range });
+  const inputs = parse(script);
   const foe = parse(q.get("foe") ?? "5*1");
   const view = (Number(q.get("a") ?? 60) * Math.PI) / 180;
+  await refine(id);
   const mech = mechOf(id);
   const source = createRig(mech);
   const motion = new Motion(source);
@@ -46,10 +51,16 @@ export async function strip(q: URLSearchParams): Promise<void> {
       const r = createRig(mech);
       const m = new Motion(r);
       m.mirror(motion);
-      m.apply(1, f, w);
+      m.apply(1);
+      if (id === "halyard" && m.cur.blade > 0.5) {
+        const glow = new Mesh(new CylinderGeometry(0.22, 0.3, 11, 8).rotateX(Math.PI / 2).translate(0, 0, 5.5), new MeshBasicNodeMaterial({ color: 0xff7a1a }));
+        const at = mech.muzzles["blade"]!;
+        glow.position.set(...at.at);
+        r.bones[at.bone]!.add(glow);
+      }
       const g = new Group();
       g.add(r.mesh);
-      g.rotation.y = f.yaw - Math.PI + view;
+      g.rotation.y = m.base(1).yaw - Math.PI + view;
       const col = n % cols;
       const row = Math.floor(n / cols);
       const lift = Math.min(6, f.y);
@@ -64,7 +75,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
       }
       const label = document.createElement("div");
       label.textContent = `${t}F`;
-      label.style.cssText = `position:absolute;left:${((col + 0.06) / cols) * 100}%;top:${((row + 0.03) / rows) * 100}%;font:14px monospace;color:#322`;
+      label.style.cssText = `position:absolute;left:${((col + 0.06) / cols) * W}px;top:${((row + 0.03) / rows) * H}px;font:14px monospace;color:#322`;
       document.body.append(label);
       n++;
     }
@@ -72,7 +83,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
     motion.tick(w, f);
     w.events.length = 0;
   }
-  const sun = sunLight(STUDIO, Math.max(gap * cols, drop * rows) * 0.6, 4096);
+  const sun = sunLight(STUDIO, Math.max(gap * cols, drop * rows) * 0.6, quick ? 1024 : 4096);
   sun.position.set(...STUDIO.sunDir).multiplyScalar(160);
   sun.target.position.set(0, (rows * drop) / 2, 0);
   sun.position.y += (rows * drop) / 2;
@@ -85,5 +96,5 @@ export async function strip(q: URLSearchParams): Promise<void> {
   cam.position.set(0, cy + dist * 0.1, dist);
   cam.lookAt(0, cy, 0);
   renderer.render(scene, cam);
-  renderer.render(scene, cam);
+  if (!quick) renderer.render(scene, cam);
 }

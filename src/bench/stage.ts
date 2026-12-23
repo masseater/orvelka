@@ -31,7 +31,7 @@ export async function stage(q: URLSearchParams): Promise<void> {
     for (const e of list) e.m.tick(w, e.f);
   }
   for (const e of list) {
-    e.m.apply(1, e.f, w);
+    e.m.apply(1);
     e.m.rig.mesh.position.set(e.f.x, groundAt(s, e.f.x, e.f.z, 60), e.f.z);
     e.m.rig.mesh.rotation.y = e.f.yaw;
     arena.scene.add(e.m.rig.mesh);

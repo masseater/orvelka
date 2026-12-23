@@ -6,10 +6,9 @@ import { MACHINES } from "../src/tuning.ts";
 import { Actor } from "../src/view/actor.ts";
 import { exercise } from "./exercise.ts";
 
-const UNTIL_NEW_MOTION = ["semaphore flagL"];
 const LYING = [ST.dead, ST.down, ST.getUp, ST.knock, ST.ukemi] as number[];
 
-test.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の装甲と武器は、立っているあいだ床に0.7より深く沈まない", (id, machine) => {
+test.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の装甲と武器は、立っているあいだ床に0.7より深く沈まない", (_, machine) => {
   const actor = new Actor(0, createFighter(0, { machine, burst: 0 }, STAGES[0]!));
   const { model, bones } = actor.rig;
   const pos = model.solid.getAttribute("position");
@@ -42,5 +41,5 @@ test.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の装甲と武器は�
       if (d > (worst.get(b)?.deep ?? 0)) worst.set(b, { deep: +d.toFixed(2), state: `${beat} ${f.act || f.mk ? f.af : f.sf}` });
     }
   });
-  expect([...worst].filter(([b, x]) => x.deep > 0.7 && sunk.get(b)! / poses > 0.02 && !UNTIL_NEW_MOTION.includes(`${id} ${b}`)).map(([b, x]) => `${b} ${x.deep} ${(sunk.get(b)! / poses).toFixed(2)} ${x.state}`)).toEqual([]);
+  expect([...worst].filter(([b, x]) => x.deep > 0.7 && sunk.get(b)! / poses > 0.02).map(([b, x]) => `${b} ${x.deep} ${(sunk.get(b)! / poses).toFixed(2)} ${x.state}`)).toEqual([]);
 }, 60000);

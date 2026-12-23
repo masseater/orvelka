@@ -62,7 +62,7 @@ export async function model(q: URLSearchParams): Promise<void> {
       Object.assign(w.fighters[1]!, { x: 0, z: -100, y: 0 });
       const act = new Motion(r, 0);
       for (let k = 0; k < 90; k++) act.tick(w, f);
-      act.apply(1, f, null);
+      act.apply(1);
     }
     const pose = JSON.parse(q.get("pose") ?? "{}") as Record<string, [number, number, number]>;
     for (const [k, v] of Object.entries(pose)) r.bones[k]?.rotation.set(...v);

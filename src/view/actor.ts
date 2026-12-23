@@ -2,10 +2,8 @@ import { Vector3 } from "three/webgpu";
 import { mechOf } from "../mech/index.ts";
 import { ST, type Fighter, type World, spec } from "../sim/state.ts";
 import { Motion } from "./motion.ts";
-import { ACTS, MOVES } from "./pose.ts";
 import { type MechRig, createRig } from "./rig.ts";
-
-const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+import type { Tool } from "./strike.ts";
 
 export interface BladeRow {
   a: [number, number, number];
@@ -13,14 +11,15 @@ export interface BladeRow {
   age: number;
 }
 
+const LIMB: Record<Exclude<Tool, "blade" | "pole">, string> = { fistR: "@wristR", fistL: "@wristL", legR: "@toeR", legL: "@toeL", head: "@head", body: "@elbowL" };
+const ROWS = 6;
+
 export class Actor {
   readonly rig: MechRig;
   readonly motion: Motion;
   readonly from = new Vector3();
   readonly to = new Vector3();
   readonly at = new Vector3();
-  yawFrom = 0;
-  yawTo = 0;
   yaw = 0;
   flash = 0;
   blade: BladeRow[] = [];
@@ -36,8 +35,8 @@ export class Actor {
   snap(f: Fighter): void {
     this.from.set(f.x, f.y, f.z);
     this.to.copy(this.from);
-    this.yawFrom = f.yaw;
-    this.yawTo = f.yaw;
+    this.yaw = f.yaw;
+    this.motion.reset();
   }
 
   hit(x: number, z: number, k: number, at: readonly [number, number, number]): void {
@@ -47,12 +46,10 @@ export class Actor {
   }
 
   tick(w: World, f: Fighter): void {
-    this.from.copy(this.to);
-    this.yawFrom = this.yawTo;
-    this.to.set(f.x, f.y, f.z);
-    if (this.from.distanceTo(this.to) > 30) this.from.copy(this.to);
-    this.yawTo = this.yawFrom + wrap(f.yaw - this.yawFrom);
     this.motion.tick(w, f);
+    const { was, now } = this.motion;
+    this.from.set(was.x, was.y, was.z);
+    this.to.set(now.x, now.y, now.z);
     this.jolt.multiplyScalar(-0.62);
     this.flash *= 0.3;
     const u = this.rig.uniforms;
@@ -60,46 +57,37 @@ export class Actor {
     u.burst.value += ((f.burstLeft > 0 ? 1 : 0) - u.burst.value) * 0.14;
     if (f.stop <= 0) for (const r of this.blade) r.age++;
     this.blade = this.blade.filter((r) => r.age < 7);
-    if (this.striking(f)) {
-      for (let i = 1; i <= 6; i++) {
-        const k = i / 6;
-        this.place(w, f, k);
-        const m = this.rig.model.muzzles;
-        const halyard = this.rig.model.id === "halyard";
-        const armed = m["blade"] && this.motion.cur.blade > 0.5;
-        const tip = armed ? this.point("blade", halyard ? [0, 0, 11] : [0, 0, 0]) : this.point(this.limb(f), [0, 0, 0.6]);
-        const root = armed && m["bladeRoot"] ? this.point("bladeRoot", [0, 0, 4]) : armed ? this.point("blade", [0, 0, 4.4]) : this.point(this.limb(f), [0, 0, -1.4]);
-        this.blade.push({ a: [root.x, root.y, root.z], b: [tip.x, tip.y, tip.z], age: 1 - k });
-      }
+    const tool = this.motion.deed?.trail;
+    if (!tool || f.stop > 0 || f.st !== ST.act) return;
+    for (let i = 1; i <= ROWS; i++) {
+      const k = i / ROWS;
+      this.place(w, f, k);
+      const [root, tip] = this.edge(tool);
+      this.blade.push({ a: [root.x, root.y, root.z], b: [tip.x, tip.y, tip.z], age: 1 - k });
     }
   }
 
-  private limb(f: Fighter): string {
-    const list = MOVES[`${this.rig.model.id}.${f.mk}`];
-    const name = f.mk && list ? list[Math.min(f.mStage, list.length - 1)]! : (f.act && ACTS[f.act.id]?.swing) || "punch";
-    return name === "kick" || name === "stomp" ? "@toeR" : name === "hook" ? "@wristL" : name === "butt" ? "@head" : "@wristR";
-  }
-
-  private striking(f: Fighter): boolean {
-    if (f.st !== ST.act || f.stop > 0) return false;
-    if (f.mk && f.mPhase === 1) {
-      const s = spec(f).melee[f.mk].stages[f.mStage]!;
-      return f.af >= s.start - 3 && f.af <= s.start + s.active + 4;
+  private edge(tool: Tool): [Vector3, Vector3] {
+    const m = this.rig.model.muzzles;
+    if (tool === "pole" && m["gunL"]) return [this.point("gunL", [0, 0, -5]), this.point("gunL")];
+    if (tool === "blade" && m["blade"]) {
+      const long = this.rig.model.id === "halyard" ? 11 : 0;
+      return [m["bladeRoot"] ? this.point("bladeRoot", [0, 0, 4]) : this.point("blade", [0, 0, 4.4]), this.point("blade", [0, 0, long])];
     }
-    const a = f.act;
-    if (!a || a.weapon !== "melee") return false;
-    return f.af >= a.start - 4 && f.af <= a.start + (a.id.endsWith("super") ? 64 : 9);
+    const limb = LIMB[tool as keyof typeof LIMB] ?? "@wristR";
+    return [this.point(limb, [0, 0, -1.4]), this.point(limb, [0, 0, 0.6])];
   }
 
-  place(w: World, f: Fighter, alpha: number): void {
-    this.at.lerpVectors(this.from, this.to, alpha);
-    this.yaw = this.yawFrom + (this.yawTo - this.yawFrom) * alpha;
+  place(_w: World, f: Fighter, alpha: number): void {
+    const b = this.motion.base(alpha);
+    this.at.set(b.x, b.y, b.z);
+    this.yaw = b.yaw;
     const m = this.rig.mesh;
     m.position.copy(this.at).add(this.jolt);
     if (f.stop > 0 && f.st !== ST.act) m.position.x += Math.sin(f.stop * 9) * 0.35;
     m.rotation.y = this.yaw;
     m.visible = f.st !== ST.dead;
-    this.motion.apply(alpha, f, w);
+    this.motion.apply(alpha);
     this.rig.uniforms.flash.value = this.flash;
     m.updateMatrixWorld(true);
   }

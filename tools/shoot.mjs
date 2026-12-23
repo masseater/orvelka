@@ -9,7 +9,7 @@ const one = async (item) => {
   await page.goto(`http://localhost:5199/bench.html?${q}`);
   await page.waitForFunction(() => window.benchReady, null, { timeout: 60000 }).catch((e) => console.log(name, String(e).slice(0, 200)));
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${out}/${name}.png`, timeout: 110000 });
+  await (q.includes("mode=strip") ? page.locator("canvas").first() : page).screenshot({ path: `${out}/${name}.png`, timeout: 110000 });
   const info = await page.evaluate(() => window.benchInfo ?? null);
   if (info) console.log(name, JSON.stringify(info));
   await page.close();
