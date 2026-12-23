@@ -17,7 +17,7 @@ function fit(el: HTMLElement, box: HTMLElement, least: number): void {
   el.style.removeProperty("--k");
   while (k > least && over(box)) {
     k = Math.max(least, k - 0.03);
-    el.style.setProperty("--k", k.toFixed(3));
+    el.style.setProperty("--k", String(Math.ceil(k * 1000) / 1000));
   }
 }
 
@@ -30,10 +30,12 @@ function fitPanel(panel: HTMLElement, fleet: HTMLElement): void {
   panel.removeAttribute("data-brief");
   const [p, f] = [panel.getBoundingClientRect(), fleet.getBoundingClientRect()];
   if (f.width && f.right > p.left) panel.style.bottom = `${p.bottom - f.top}px`;
-  fit(panel, panel, Math.min(1, Math.max(0.66, LEGIBLE / (SMALL * parseFloat(getComputedStyle(panel).fontSize)))));
+  const legible = Math.min(1, Math.max(0.66, LEGIBLE / (SMALL * parseFloat(getComputedStyle(panel).fontSize))));
+  fit(panel, panel, legible);
   if (!over(panel)) return;
   panel.setAttribute("data-brief", "");
-  fit(panel, panel, 0.66);
+  fit(panel, panel, legible);
+  if (over(panel)) fit(panel, panel, 0.66);
 }
 
 function valueHtml(r: Row, caret: number, start: string): string {

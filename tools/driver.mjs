@@ -63,6 +63,8 @@ export async function open(browser, { url = URL, query = "?manual&short&seed=11"
 }
 
 export async function runAll(scenes, only, width, report) {
+  const lacking = only?.filter((n) => !(n in scenes)) ?? [];
+  if (lacking.length) throw new Error(`${lacking.join("、")} という場面は無い。あるのは ${Object.keys(scenes).join("、")}`);
   const [part, parts] = (process.env.SHARD || "1/1").split("/").map(Number);
   const queue = Object.keys(scenes).filter((n) => !only || only.includes(n)).filter((_, i) => i % parts === part - 1);
   const done = [];

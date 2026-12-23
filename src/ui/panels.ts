@@ -30,7 +30,7 @@ const after = (lead: string, text: string): string => (text.startsWith(lead) ? t
 export function armsPanel(i: number, key?: KeyOf): Panel {
   const m = MACHINES[i]!;
   const a = m.actions;
-  const row = (how: string, press: Press | null, label: string, help: string): string => `<dt>${how}${press && key ? `<kbd>${esc(key(press))}</kbd>` : ""}</dt><dd>${label}<small>${help}</small></dd>`;
+  const row = (how: string, press: Press | null, label: string, help: string, known = false): string => `<dt>${how}${press && key ? `<kbd>${esc(key(press))}</kbd>` : ""}</dt><dd>${label}<small${known ? ' class="extra"' : ""}>${help}</small></dd>`;
   const under = (how: string, label: string, help = ""): string => `<dt class="by">${how}</dt><dd>${label}${help && `<small class="extra">${help}</small>`}</dd>`;
   const forks = (d: ActionDef): string => {
     const { key: from, mode } = CARDS.get(d.id)!;
@@ -42,7 +42,7 @@ export function armsPanel(i: number, key?: KeyOf): Panel {
   const leap = isMelee(m.melee.b) ? null : m.melee.b;
   const melee = kinds(MELEE.filter(([k]) => m.melee[k] !== leap).map(([k, n]) => [n, m.melee[k].label]));
   const chain = kinds(forksOf(i, "melee.n").map((b: Fork) => [b.lever ? LEAN[b.lever] : PUSH[b.press], `${b.to.label}${b.mode === undefined ? "" : `（${m.modes[b.mode]!.name}）`}`]));
-  const flight = m.morph ? row("C", "jump", `${m.morph.name}に変形`, "押したまま、レバーを同じ向きへ2回。両方を放すと解ける") + BUTTONS.map((b) => [b, m.morph!.arms[b]] as const).map(([b, d]) => (d ? under(`変形中 ${PUSH[b]}`, d.label, after("変形中。", d.help ?? "")) : "")).join("") : "";
+  const flight = m.morph ? row("C", "jump", `${m.morph.name}に変形`, "押したまま、レバーを同じ向きへ2回。両方を放すと解ける", true) + BUTTONS.map((b) => [b, m.morph!.arms[b]] as const).map(([b, d]) => (d ? under(`変形中 ${PUSH[b]}`, d.label, after("変形中。", d.help ?? "")) : "")).join("") : "";
   const skip = m.skip ? row("着地", null, "跳ね返り", `レバーを入れたまま落ちると、着地せずにその向きへ${m.skip.times}回まで跳ねる`) : "";
   return {
     kind: "spec",
