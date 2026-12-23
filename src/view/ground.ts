@@ -3,8 +3,9 @@ import {
   abs, attribute, bool, cameraPosition, clamp, cross, dFdx, dFdy, dot, float, fract, length, max, mix, normalize, positionView, sign, mx_noise_float, mx_worley_noise_vec2, normalView, normalWorld, positionWorld, screenCoordinate, sin, smoothstep, uniform, vec2, vec3,
 } from "three/tsl";
 
-export function propMaterial(dustColor: [number, number, number]): { material: MeshStandardNodeMaterial; focus: { value: Vector3 } } {
+export function propMaterial(dustColor: [number, number, number]): { material: MeshStandardNodeMaterial; focus: { value: Vector3 }; melt: { value: number } } {
   const focus = uniform(new Vector3(0, -900, 0));
+  const melt = uniform(1);
   const m = new MeshStandardNodeMaterial();
   const base = attribute("aColor", "vec3") as unknown as Node<"vec3">;
   const surf = attribute("aSurf", "vec4") as unknown as Node<"vec4">;
@@ -39,9 +40,9 @@ export function propMaterial(dustColor: [number, number, number]): { material: M
   const grid = screenCoordinate.xy.floor();
   const dither = fract(fract(grid.x.mul(0.06711056).add(grid.y.mul(0.00583715))).mul(52.9829189));
   const close = smoothstep(34, 24, length(rel));
-  m.maskNode = dither.greaterThan(max(veil, close).mul(1.02).sub(0.01)) as unknown as Node<"bool">;
+  m.maskNode = dither.greaterThan(max(veil, close).mul(melt).mul(1.02).sub(0.01)) as unknown as Node<"bool">;
   m.maskShadowNode = bool(true) as unknown as Node<"bool">;
-  return { material: m, focus: focus as unknown as { value: Vector3 } };
+  return { material: m, focus: focus as unknown as { value: Vector3 }, melt: melt as unknown as { value: number } };
 }
 
 export function soilMaterial(o: { soil: [number, number, number][]; crack: number; crackScale: number; ripple: number; pool: number; poolTint: [number, number, number]; pave: number; strand: number }): MeshStandardNodeMaterial {

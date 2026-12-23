@@ -1,4 +1,4 @@
-import { NeutralToneMapping, FogExp2, Color, Mesh, PCFShadowMap, Scene, type Vector3, WebGPURenderer } from "three/webgpu";
+import { type BufferGeometry, NeutralToneMapping, FogExp2, Color, Mesh, PCFShadowMap, Scene, type Vector3, WebGPURenderer } from "three/webgpu";
 import { type Stage } from "../sim/stage.ts";
 import { propMaterial, soilMaterial } from "./ground.ts";
 import { environment, fill, skyDome, sunLight } from "./sky.ts";
@@ -18,10 +18,12 @@ export async function createRenderer(antialias = false, forceWebGL = false): Pro
 
 export interface Arena {
   scene: Scene;
-  focus(at: Vector3): void;
+  stand(shape: BufferGeometry): Mesh;
+  focus(at: Vector3 | null): void;
   refreshShadow(on: boolean): void;
   shade(size: number): void;
   tighten(x: number, z: number, r: number): void;
+  loosen(): void;
   dispose(): void;
 }
 
@@ -43,16 +45,41 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   const ground = new Mesh(rock.ground, soil);
   ground.receiveShadow = true;
   scene.add(props, distant, ground);
-  const sun = sunLight(look.sky, stage.half * 1.12, shadow);
+  const wide = stage.half * 1.12;
+  const sun = sunLight(look.sky, wide, shadow);
   sun.position.set(...look.sky.sunDir).normalize().multiplyScalar(stage.half * 2.4);
   sun.shadow.camera.far = stage.half * 5;
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.2;
   scene.add(sun, sun.target, fill(look.sky));
+  let aimed = "";
+  const tighten = (x: number, z: number, r: number): void => {
+    const next = `${x} ${z} ${r}`;
+    if (next === aimed) return;
+    aimed = next;
+    sun.target.position.set(x, 0, z);
+    sun.target.updateMatrixWorld();
+    sun.position.set(...look.sky.sunDir).normalize().multiplyScalar(stage.half * 2.4);
+    sun.position.x += x;
+    sun.position.z += z;
+    const c = sun.shadow.camera;
+    c.left = c.bottom = -r;
+    c.right = c.top = r;
+    c.updateProjectionMatrix();
+  };
   return {
     scene,
-    focus: (at) => {
-      veil.focus.value.set(at.x, at.y + 9, at.z);
+    stand(shape) {
+      const m = new Mesh(shape, veil.material);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      scene.add(m);
+      return m;
+    },
+    focus(at) {
+      if (at) veil.focus.value.set(at.x, at.y + 9, at.z);
+      else veil.focus.value.set(0, -900, 0);
+      veil.melt.value = at ? 1 : 0;
     },
     refreshShadow(on) {
       sun.shadow.autoUpdate = on;
@@ -60,17 +87,8 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     shade(size) {
       sun.shadow.mapSize.set(size, size);
     },
-    tighten(x, z, r) {
-      sun.target.position.set(x, 0, z);
-      sun.target.updateMatrixWorld();
-      sun.position.set(...look.sky.sunDir).normalize().multiplyScalar(stage.half * 2.4);
-      sun.position.x += x;
-      sun.position.z += z;
-      const c = sun.shadow.camera;
-      c.left = c.bottom = -r;
-      c.right = c.top = r;
-      c.updateProjectionMatrix();
-    },
+    tighten,
+    loosen: () => tighten(0, 0, wide),
     dispose() {
       release(scene, (x) => x === rock.ground || x === rock.near || x === rock.far || x.hasAttribute("skinIndex"));
       env.dispose();

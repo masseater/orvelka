@@ -5,6 +5,7 @@ import { duel } from "./duel.ts";
 import { type } from "./type.ts";
 import { strip } from "./strip.ts";
 import { reel } from "./reel.ts";
+import { cue } from "./cue.ts";
 
 const q = new URLSearchParams(location.search);
 const mode = q.get("mode") ?? "sheet";
@@ -16,6 +17,7 @@ const run = async (): Promise<void> => {
   if (mode === "type") await type();
   if (mode === "strip") await strip(q);
   if (mode === "reel") await reel(q);
+  if (mode === "cue") await cue(q);
   (window as unknown as { benchReady: boolean }).benchReady = true;
 };
 run().catch((e: unknown) => {

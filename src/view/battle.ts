@@ -9,6 +9,7 @@ import { Effects } from "./effects.ts";
 import { Helpers } from "./helpers.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
 import { LOOKS, linear } from "./stagebuild.ts";
+import { Staging } from "./staging.ts";
 
 export interface Viewer {
   slot: number;
@@ -35,8 +36,17 @@ const RIVAL: Record<string, { keep: number; wash: [number, number, number]; alt:
 
 const SHADOW: Record<Quality, number> = { low: 2048, mid: 4096, high: 4096 };
 
+const CLOSE = 130;
+
+export interface Stagecraft {
+  opening: "full" | "brief" | null;
+  ends: boolean;
+  fixed?: boolean;
+}
+
 export class BattleView {
   readonly arena: Arena;
+  readonly staging: Staging;
   readonly actors: Actor[];
   readonly effects: Effects;
   readonly helpers: Helpers;
@@ -44,8 +54,9 @@ export class BattleView {
   private p = new Vector3();
   private spots: { mesh: Mesh; k: { value: number } }[];
 
-  constructor(readonly renderer: WebGPURenderer, readonly world: World, slots: { slot: number; target: CanvasTarget | null }[], quality: Quality) {
+  constructor(readonly renderer: WebGPURenderer, readonly world: World, slots: { slot: number; target: CanvasTarget | null }[], quality: Quality, craft: Stagecraft = { opening: null, ends: false }) {
     this.arena = createArena(renderer, world.stage, SHADOW[quality]);
+    this.staging = new Staging(this.arena, world, slots.map((s) => s.slot), craft);
     this.actors = world.fighters.map((f) => new Actor(f.slot, f));
     const mine = world.fighters.find((f) => f.slot === slots[0]?.slot)?.team ?? 0;
     const dress = (a: Actor, team: number): void => {
@@ -85,20 +96,33 @@ export class BattleView {
   }
 
   tick(): void {
-    const w = this.world;
-    for (const f of w.fighters) this.actors.find((a) => a.slot === f.slot)!.tick(w, f);
+    const { staging } = this;
+    const w = staging.world;
+    for (const f of w.fighters) {
+      const a = this.actors.find((q) => q.slot === f.slot)!;
+      a.motion.show = staging.show(f.slot);
+      a.tick(w, f);
+    }
     this.helpers.tick(w);
+    if (staging.wipe) this.effects.clear();
     this.effects.tick(w, this.actors);
-    for (const v of this.viewers) {
+    for (const t of staging.thuds) this.effects.thud(t);
+    const enters = staging.enters;
+    this.viewers.forEach((v, i) => {
       const f = bySlot(w, v.slot)!;
-      v.follow.tick(w.stage, f, bySlot(w, f.target), this.effects.shakes);
+      if (enters) v.follow.reset();
+      const at = staging.focus(i);
+      if (at) v.follow.rattle(this.effects.shakes, at, -9);
+      else v.follow.tick(w.stage, f, bySlot(w, f.target), this.effects.shakes, staging.cue);
       for (const e of w.events) if (e.t === "hit" && e.a === v.slot) v.hurt = Math.min(1, v.hurt + 0.3 + e.v / 220);
       v.hurt *= 0.9;
-    }
+    });
+    if (enters) staging.settle();
   }
 
-  frame(alpha: number, aspect: (i: number) => number): void {
-    const w = this.world;
+  frame(alpha: number, aspect: (i: number) => number, real = alpha): void {
+    const { staging } = this;
+    const w = staging.world;
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
     this.helpers.frame(w, alpha);
     this.actors.forEach((a, i) => {
@@ -116,19 +140,23 @@ export class BattleView {
     });
     this.viewers.forEach((v, i) => {
       const a = this.actors.find((q) => q.slot === v.slot)!;
-      v.follow.frame(alpha, a.at, w.stage, aspect(i));
+      const take = staging.take(i, real, aspect(i));
+      v.follow.frame(real, a.at, w.stage, aspect(i), take);
       if (i === 0) this.effects.frame(w, this.actors, alpha, v.follow.camera.position);
       else this.effects.eye(alpha, v.follow.camera.position);
+      const staged = !!take || staging.holds;
       const mark = bySlot(w, bySlot(w, v.slot)!.target);
       const seen = mark && mark.st !== ST.dead ? this.actors.find((q) => q.slot === mark.slot)!.at : null;
       for (const q of this.actors) {
         const target = q.slot === mark?.slot;
-        q.rig.edge.visible = target && !!seen;
-        q.rig.ghost.visible = target && !!seen;
+        q.rig.edge.visible = target && !!seen && !staged;
+        q.rig.ghost.visible = target && !!seen && !staged;
       }
-      this.arena.focus(a.at);
-      this.arena.refreshShadow(i === 0);
-      v.pipe.hurt.value = v.hurt;
+      this.arena.focus(staged ? null : a.at);
+      if (staged) this.arena.tighten(Math.round((take?.look ?? a.at).x), Math.round((take?.look ?? a.at).z), staging.wide ? 330 : CLOSE);
+      else this.arena.loosen();
+      this.arena.refreshShadow(i === 0 || staged);
+      v.pipe.hurt.value = staged ? 0 : v.hurt;
       if (v.target) this.renderer.setCanvasTarget(v.target);
       v.pipe.render();
     });
@@ -152,6 +180,7 @@ export class BattleView {
 
   dispose(): void {
     for (const v of this.viewers) v.pipe.dispose();
+    this.staging.dispose();
     this.arena.dispose();
   }
 }

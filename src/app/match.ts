@@ -37,6 +37,8 @@ export interface MatchConfig {
   kind?: Kind;
   course?: { id: string; leg: number };
   live?: Live;
+  brief?: true;
+  fixed?: true;
 }
 
 export interface Result {
@@ -48,6 +50,7 @@ export interface Result {
 }
 
 const STEP = 1000 / 60;
+const AFTER = 150;
 
 export class Match {
   readonly world: World;
@@ -62,6 +65,11 @@ export class Match {
   private boxes: HitBoxes;
   private last = 0;
   private bank = 0;
+  private flow = 0;
+  private part = 1;
+  private beats = 0;
+  private struck = false;
+  private sealed: Result | null = null;
   private gaps: number[] = [];
   private refresh = STEP;
   private extra: HTMLCanvasElement | null = null;
@@ -96,7 +104,11 @@ export class Match {
       host.append(c);
       this.huds.push(new Hud(c, slot, i));
     });
-    this.view = new BattleView(renderer, this.world, views.map((slot, i) => ({ slot, target: targets[i]! })), cfg.mode === "bench" ? "high" : save.settings.quality);
+    const staged = !cfg.clip && !cfg.drill && cfg.mode !== "training" && cfg.mode !== "bench";
+    this.view = new BattleView(renderer, this.world, views.map((slot, i) => ({ slot, target: targets[i]! })), cfg.mode === "bench" ? "high" : save.settings.quality, {
+      opening: !staged ? null : cfg.brief || cfg.mode === "replay" ? "brief" : "full", ends: staged, fixed: !!cfg.fixed,
+    });
+    if (cfg.title) for (const h of this.huds) h.heading = { mark: `ダイ${(cfg.course?.leg ?? 0) + 1}セン`, title: cfg.title };
     for (const v of this.view.viewers) v.follow.shake = save.settings.shake;
     this.boxes = new HitBoxes(this.view.arena.scene);
     this.resize();
@@ -157,22 +169,54 @@ export class Match {
   }
 
   step(show: boolean): void {
+    if (show) return this.beat();
+    this.view.staging.close();
+    this.advance(false);
+  }
+
+  private beat(): void {
+    const s = this.view.staging;
+    this.beats++;
+    s.beat(this.struck);
+    this.struck = false;
+    if (s.holds) {
+      this.view.tick();
+      this.hear({ ...s.world, events: [] });
+    } else if ((this.flow += s.pace) > 0.999) {
+      this.flow = Math.max(0, this.flow - 1);
+      this.advance(true);
+    }
+    this.sound.stage(s.cues, s.world, this.ears());
+    if (s.done && !this.ended) this.finish();
+  }
+
+  private advance(show: boolean): void {
+    const { world, view } = this;
     const words = this.words();
-    if (!this.world.over) words.forEach((v, i) => this.tracks[i]!.push(v));
-    this.ledger.before(this.world);
-    this.drill?.before(this.world);
-    stepWorld(this.world, words);
-    this.ledger.after(this.world);
+    if (!world.over) words.forEach((v, i) => this.tracks[i]!.push(v));
+    this.ledger.before(world);
+    this.drill?.before(world);
+    stepWorld(world, words);
+    this.ledger.after(world);
     if (this.drill) this.practice(this.drill);
     this.steps++;
-    this.training?.after(this.world);
-    if (!this.ended && (this.world.over === 150 || (this.cfg.clip && this.world.frame >= this.cfg.clip.until))) this.finish();
+    this.training?.after(world);
+    if (world.over === 1) this.sealed = this.seal();
+    if (!this.ended && (this.cfg.clip ? world.over === AFTER || world.frame >= this.cfg.clip.until : world.over >= AFTER && !(show && view.staging.ends))) this.finish();
     if (!show) return;
-    this.view.tick();
-    for (const h of this.huds) h.tick(this.world);
+    view.staging.watch(world);
+    view.tick();
+    for (const h of this.huds) h.tick(world);
+    this.hear(view.staging.world);
+  }
+
+  private ears(): Ear[] {
     const many = this.huds.length > 1;
-    const ears: Ear[] = this.huds.map((h, i) => ({ slot: h.slot, heading: this.view.viewers[i]!.follow.heading, bias: many ? (i ? 0.55 : -0.55) : 0 }));
-    this.sound.battle(this.world, ears, this.huds.map((h) => (this.save.settings.alerts ? h.threats : [])), this.view.actors.map((a) => ({ slot: a.slot, heat: a.motion.cur.heat, plant: a.motion.marks.some((m) => m.hard <= 0.35), x: a.to.x, y: a.to.y, z: a.to.z })));
+    return this.huds.map((h, i) => ({ slot: h.slot, heading: this.view.viewers[i]!.follow.heading, bias: many ? (i ? 0.55 : -0.55) : 0 }));
+  }
+
+  private hear(w: World): void {
+    this.sound.battle(w, this.ears(), this.huds.map((h) => (this.save.settings.alerts && !this.view.staging.holds ? h.threats : [])), this.view.actors.map((a) => ({ slot: a.slot, heat: a.motion.cur.heat, plant: a.motion.marks.some((m) => m.hard <= 0.35), x: a.to.x, y: a.to.y, z: a.to.z })));
   }
 
   private practice(d: Drill): void {
@@ -185,20 +229,24 @@ export class Match {
     if (d.done > 100 && !this.ended) this.finish();
   }
 
-  private finish(): void {
+  private seal(): Result {
     const w = this.world;
     const names = w.fighters.length;
-    const replay: SavedReplay = this.cfg.replay ?? {
-      name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash: hashWorld(w), winner: w.winner, seat: this.cfg.humans[0]?.slot ?? w.fighters[0]!.slot, rev: REV, kept: false,
-    };
-    this.ended = {
-      winner: w.winner, frames: w.frame, hash: hashWorld(w), replay,
+    const hash = hashWorld(w);
+    return {
+      winner: w.winner, frames: w.frame, hash,
+      replay: this.cfg.replay ?? {
+        name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash, winner: w.winner, seat: this.cfg.humans[0]?.slot ?? w.fighters[0]!.slot, rev: REV, kept: false,
+      },
       fighters: w.fighters.map((f) => ({ slot: f.slot, machine: f.machine, dealt: f.dealt, kills: f.kills, deaths: f.deaths, team: f.team })),
     };
   }
 
-  frame(now: number, mute = false): void {
-    this.resize();
+  private finish(): void {
+    this.ended = this.sealed ?? this.seal();
+  }
+
+  private run(now: number, speed: number, beat: () => void): void {
     const gap = this.last ? now - this.last : STEP;
     this.last = now;
     if (gap < 60) {
@@ -206,37 +254,50 @@ export class Match {
       if (this.gaps.length > 50) this.gaps.shift();
       if (this.gaps.length > 20) this.refresh = this.gaps.slice().sort((a, b) => a - b)[Math.floor(this.gaps.length / 2)]!;
     }
-    let alpha = 1;
-    const before = this.steps;
-    if (!this.paused) {
-      const over = this.world.over;
-      const speed = this.speed * (over > 0 && over < 40 && this.world.winner !== 2 ? 0.3 : 1);
-      const locked = Math.abs(this.refresh - STEP) < 0.9 && gap < STEP * 1.5 && speed === 1;
-      if (locked) {
-        this.step(true);
-        this.bank = 0;
-      } else {
-        this.bank = Math.min(this.bank + gap * speed, STEP * 5);
-        while (this.bank >= STEP) {
-          this.step(true);
-          this.bank -= STEP;
-        }
-        alpha = speed >= 1 && this.refresh > STEP + 0.9 ? 1 : this.bank / STEP;
-      }
+    if (Math.abs(this.refresh - STEP) < 0.9 && gap < STEP * 1.5 && speed === 1) {
+      beat();
+      this.bank = 0;
+      this.part = 1;
+      return;
     }
-    if (this.steps !== before) this.devices.settle();
-    if (!mute) this.draw(alpha);
+    this.bank = Math.min(this.bank + gap * speed, STEP * 5);
+    while (this.bank >= STEP) {
+      beat();
+      this.bank -= STEP;
+    }
+    this.part = speed >= 1 && this.refresh > STEP + 0.9 ? 1 : this.bank / STEP;
   }
 
-  idle(_now: number, mute = false): void {
+  frame(now: number, mute = false): void {
     this.resize();
-    if (!mute) this.draw(1);
+    const { over, winner } = this.world;
+    const before = this.beats;
+    if (this.paused) this.last = 0;
+    else {
+      this.struck = this.devices.struck;
+      const drag = !this.view.staging.ends && over > 0 && over < 40 && winner !== 2;
+      this.run(now, this.speed * (drag ? 0.3 : 1), () => this.beat());
+    }
+    if (this.beats !== before) this.devices.settle();
+    if (!mute) this.draw(this.part);
   }
 
-  draw(alpha: number): void {
+  idle(now: number, mute = false): void {
+    this.resize();
+    const { staging } = this.view;
+    if (this.ended && staging.holds) this.run(now, 1, () => {
+      staging.beat();
+      this.view.tick();
+    });
+    else this.last = 0;
+    if (!mute) this.draw(this.part);
+  }
+
+  draw(part: number): void {
+    const s = this.view.staging;
     this.boxes.update(this.world, this.training?.options.boxes ?? false);
     const n = this.huds.length;
-    this.view.frame(alpha, () => (this.cfg.mode === "bench" ? 16 / 9 : (innerWidth / n) / innerHeight));
+    this.view.frame(s.holds ? part : Math.min(1, this.flow + s.pace * part), () => (this.cfg.mode === "bench" ? 16 / 9 : (innerWidth / n) / innerHeight), part);
     this.huds.forEach((h, i) => {
       h.draw(this.world, this.view);
       if (i === 0 && !this.ended) this.drill?.draw(h.canvas.getContext("2d")!, h.canvas.width, h.canvas.height);
@@ -250,6 +311,7 @@ export class Match {
     const i = s.findIndex((f) => f.slot === h.slot);
     h.slot = s[(i + d + s.length) % s.length]!.slot;
     this.view.viewers[0]!.slot = h.slot;
+    this.view.staging.sit(0, h.slot);
   }
 
   resetTraining(): void {

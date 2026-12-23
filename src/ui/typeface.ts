@@ -80,6 +80,33 @@ function kernPairs(list: readonly { g: Glyph; id: number }[], half: number, side
   return pairs;
 }
 
+export interface Mark {
+  x: number;
+  width: number;
+  strokes: { line: [number, number][]; half: number; edge: [number, number][] }[];
+}
+
+export function typeset(text: string, weight = 132): { width: number; marks: Mark[] } {
+  const half = weight / 2 / UNIT;
+  const side = (weight * 0.7) / UNIT;
+  const all = glyphs();
+  const list = [...text].map((c, id) => ({ id, g: all.find((g) => g.code === c.codePointAt(0))! }));
+  const pairs = kernPairs(list, half, side);
+  let x = 0;
+  const marks = list.map(({ g }, i) => {
+    const at = x + side;
+    x += g.width + side * 2 + (pairs.find(([a, b]) => a === i && b === i + 1)?.[2] ?? 0) / UNIT;
+    return {
+      x: at, width: g.width,
+      strokes: g.strokes.map((line, k) => {
+        const h = k >= g.strokes.length - g.thin ? Math.min(half, 0.52) * 0.8 : half;
+        return { line, half: h, edge: outline(line, h) };
+      }),
+    };
+  });
+  return { width: x, marks };
+}
+
 export function buildFont(weight: number): ArrayBuffer {
   const half = weight / 2 / UNIT;
   const side = weight * 0.7;

@@ -299,7 +299,7 @@ export class Shell implements App {
   }
 
   again(): void {
-    if (this.match) this.play(this.match.cfg);
+    if (this.match) this.play({ ...this.match.cfg, brief: true });
   }
 
   resume(): void {

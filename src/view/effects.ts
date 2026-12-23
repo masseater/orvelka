@@ -159,6 +159,14 @@ export class Effects {
     }
   }
 
+  thud({ x, y, z }: { x: number; y: number; z: number }): void {
+    const pale: V = [this.dust[0] * 1.6, this.dust[1] * 1.6, this.dust[2] * 1.6];
+    for (const s of [-9, 0, 9]) this.puff([x + s * 0.4, y, z + s * 0.2], 16, 1.7, 3.4, pale, 0.8, 52, y, 0.04);
+    this.flakes([x, y + 0.6, z], 16, 0.8, y);
+    this.smoke.add(SPRITE.ground, { at: [x, y + 0.4, z], size: 8, grow: 2, color: PALE, alpha: 0.5, life: 20, spin: 0 });
+    this.shakes.push({ x, y, z, power: 2.6, slot: -1 });
+  }
+
   private onEvent(w: World, e: SimEvent, actors: Actor[]): void {
     const f = e.a >= 0 ? bySlot(w, e.a) : undefined;
     const actor = actors.find((a) => a.slot === e.a);

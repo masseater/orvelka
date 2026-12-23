@@ -1,10 +1,12 @@
 import { type Camera, type Node, RenderPipeline, type Scene, type WebGPURenderer } from "three/webgpu";
 import { BlendMode, MaterialBlending } from "three/webgpu";
-import { clamp, convertToTexture, dot, float, luminance, mix, mrt, normalView, output, pass, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { clamp, convertToTexture, dot, float, luminance, min, mix, mrt, normalView, output, pass, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { renderOutput } from "three/tsl";
+
+const GLARE = 6;
 
 export type Quality = "low" | "mid" | "high";
 
@@ -39,7 +41,7 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
     const shade = gtao.getTextureNode().r;
     lit = lit.mul(mix(vec3(0.34, 0.29, 0.36), vec3(1, 1, 1), shade)) as unknown as Node<"vec3">;
   }
-  const glow = bloom(color as unknown as Node<"vec4">, 0.42, 0.55, 1.05);
+  const glow = bloom(vec4(min(color.rgb, GLARE), 1) as unknown as Node<"vec4">, 0.42, 0.55, 1.05);
   let c: Node<"vec3"> = lit.add(vec3(glow.rgb)) as unknown as Node<"vec3">;
   const toned = renderOutput(vec4(c, 1), renderer.toneMapping, renderer.outputColorSpace);
   c = toned.rgb as unknown as Node<"vec3">;

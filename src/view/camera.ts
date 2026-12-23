@@ -140,16 +140,28 @@ export class Follow {
     this.steer(stage, f, t, forced === undefined ? cueOf(f) : forced);
     const reach = CAMERA.distance * clamp(this.open(stage, f, c.yaw + this.swing(c.near, this.dial), c.rise + this.dial.rise * RAD), 0.7, 1);
     c.reach += (reach - c.reach) * (reach < c.reach ? 0.45 : 0.06);
+    this.rattle(shakes, f, f.slot);
+  }
+
+  rattle(shakes: Shake[], at: { x: number; y: number; z: number }, slot: number): void {
     for (const s of shakes) {
-      const d = Math.hypot(s.x - f.x, s.y - f.y, s.z - f.z);
-      const own = s.slot === f.slot ? 1 : 0.42;
+      const d = Math.hypot(s.x - at.x, s.y - at.y, s.z - at.z);
+      const own = s.slot === slot ? 1 : 0.42;
       const k = s.power * own * clamp(1.15 - d / 170, 0, 1);
       this.trauma = Math.min(1.5, this.trauma + k * 0.42);
-      if (d > 1) this.push.add(this.v.set((f.x - s.x) / d, 0.2, (f.z - s.z) / d).multiplyScalar(k * 0.5));
+      if (d > 1) this.push.add(this.v.set((at.x - s.x) / d, 0.2, (at.z - s.z) / d).multiplyScalar(k * 0.5));
     }
     this.trauma *= 0.87;
     this.push.multiplyScalar(0.76);
     this.clock++;
+  }
+
+  reset(): void {
+    this.ready = false;
+    this.trauma = 0;
+    this.push.set(0, 0, 0);
+    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 });
+    this.cut(null);
   }
 
   cut(cue: CameraCue | null, side = 1): void {
@@ -233,6 +245,7 @@ export class Follow {
     if (take) {
       cam.position.copy(take.eye);
       this.look.copy(take.look);
+      this.heading = Math.atan2(take.look.x - take.eye.x, take.look.z - take.eye.z);
       return this.settle(alpha, take.fov, take.roll, aspect);
     }
     const a = this.prev;

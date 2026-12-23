@@ -5,6 +5,7 @@ import { segmentHit } from "../sim/stage.ts";
 import { BURSTS, SYSTEM } from "../tuning.ts";
 import type { BattleView } from "../view/battle.ts";
 import { BODY, BURST, GOLD, INK, ROSE, SALT, SEA, SIDE, alpha } from "./palette.ts";
+import { type Billing, type Heading, type Pen, titles } from "./titles.ts";
 
 const ORDER = ["ジユウ", "マエへ", "サガレ", "ネライ"];
 const SLOT_LABEL = ["A", "A", "A+B", "A+B", "A+C", "B+C", "A長", "B長"];
@@ -64,8 +65,8 @@ export interface HudOptions {
   names: boolean;
 }
 
-export class Hud {
-  private g: CanvasRenderingContext2D;
+export class Hud implements Pen, Billing {
+  readonly g: CanvasRenderingContext2D;
   private notices: Notice[] = [];
   private combo = { hits: 0, dmg: 0, age: 999, burst: 0 };
   private shownHp = 0;
@@ -78,9 +79,20 @@ export class Hud {
   private gaugeGhost: [number, number] = [6000, 6000];
   threats: Threat[] = [];
   hint = "";
+  heading: Heading | null = null;
+  names: Record<number, string> = {};
+  private home: number | null = null;
 
-  constructor(readonly canvas: HTMLCanvasElement, public slot: number, private index: number) {
+  constructor(readonly canvas: HTMLCanvasElement, public slot: number, readonly index: number) {
     this.g = canvas.getContext("2d")!;
+  }
+
+  side(team: number): 0 | 1 {
+    return team === this.home ? 0 : 1;
+  }
+
+  private paint(team: number): string {
+    return SIDE[this.side(team)];
   }
 
   notice(text: string, sub: string, color: string, life = 90): void {
@@ -95,6 +107,7 @@ export class Hud {
 
   tick(w: World): void {
     const me = bySlot(w, this.slot)!;
+    this.home ??= me.team;
     this.frames++;
     this.combo.age++;
     this.lockAge++;
@@ -118,7 +131,7 @@ export class Hud {
       if (e.t === "hit" && e.a === this.slot) this.hurt = 1;
       if (e.t === "kill") {
         const v = bySlot(w, e.a)!;
-        if (v.team !== me.team) this.notice("ゲキハ", `${spec(v).name}  -${e.v}`, SIDE[me.team]!, 110);
+        if (v.team !== me.team) this.notice("ゲキハ", `${spec(v).name}  -${e.v}`, this.paint(me.team), 110);
         else if (v !== me) this.notice("アイカタ ダウン", `-${e.v}`, ROSE, 100);
       }
       if (e.t === "deflect" && e.a === this.slot) this.notice("ハジイタ", "", SEA, 40);
@@ -128,7 +141,7 @@ export class Hud {
     this.notices = this.notices.filter((n) => n.age < n.life);
   }
 
-  private text(s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = "left", weight = 700, family = "Orvelka"): void {
+  text(s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = "left", weight = 700, family = "Orvelka"): void {
     const g = this.g;
     g.font = `${weight} ${size}px ${family}`;
     g.textAlign = align;
@@ -136,7 +149,7 @@ export class Hud {
     g.fillText(s, x, y);
   }
 
-  private plate(x: number, y: number, w: number, h: number, color: string, skew = 0.22): void {
+  plate(x: number, y: number, w: number, h: number, color: string, skew = 0.22): void {
     const g = this.g;
     const k = h * skew;
     g.beginPath();
@@ -161,21 +174,36 @@ export class Hud {
     const vw = W / s;
     const vh = H / s;
     const me = bySlot(w, this.slot)!;
+    this.home ??= me.team;
     g.textBaseline = "alphabetic";
     g.lineJoin = "miter";
-    this.markers(w, view, me, vw, vh);
-    this.gauges(w, me, vw);
-    this.condition(me, vh);
-    this.weapons(me, vw, vh);
-    if (alive(me)) this.boost(me, vw, vh);
-    this.comboBox(vw, vh);
-    this.messages(vw, vh);
-    if (me.st === ST.dead && !w.over) {
-      this.plate(vw / 2 - 150, vh * 0.52, 300, 58, alpha(INK, 0.86));
-      this.text("サイシュツゲキ", vw / 2, vh * 0.52 + 40, 30, SALT, "center");
-      g.fillStyle = GOLD;
-      g.fillRect(vw / 2 - 150, vh * 0.52 + 62, 300 * Math.min(1, me.sf / Math.max(1, me.sd)), 5);
+    const show = view.staging.hud;
+    if (show >= 1) this.markers(w, view, me, vw, vh);
+    const part = (x: number, y: number, run: () => void): void => {
+      g.save();
+      g.translate(x * (1 - show), y * (1 - show));
+      run();
+      g.restore();
+    };
+    if (show > 0) {
+      part(0, -190, () => this.gauges(w, me, vw));
+      part(-440, 0, () => this.condition(me, vh));
+      part(340, 0, () => this.weapons(me, vw, vh));
+      if (alive(me)) part(-60, 360, () => this.boost(me, vw, vh));
     }
+    if (show >= 1) {
+      this.comboBox(vw, vh);
+      this.messages(vw, vh);
+      if (me.st === ST.dead && !w.over) this.redeploy(me, vw, vh);
+    }
+    titles(this, w, view, this, vw, vh);
+  }
+
+  private redeploy(me: Fighter, vw: number, vh: number): void {
+    this.plate(vw / 2 - 150, vh * 0.52, 300, 58, alpha(INK, 0.86));
+    this.text("サイシュツゲキ", vw / 2, vh * 0.52 + 40, 30, SALT, "center");
+    this.g.fillStyle = GOLD;
+    this.g.fillRect(vw / 2 - 150, vh * 0.52 + 62, 300 * Math.min(1, me.sf / Math.max(1, me.sd)), 5);
   }
 
   private gauges(w: World, me: Fighter, vw: number): void {
@@ -202,7 +230,7 @@ export class Hud {
       };
       bar(-0.006, 1.006, alpha(INK, 0.8), 30);
       bar(0, ghost, SALT);
-      bar(0, k, SIDE[t]!);
+      bar(0, k, this.paint(t));
       const f = w.fighters.filter((q) => q.team === t && alive(q));
       const next = Math.max(0, ...f.map((q) => spec(q).cost));
       if (next && k > 0) {
@@ -230,7 +258,7 @@ export class Hud {
         const py = 96 + n * 52;
         const locked = q.slot === me.target;
         this.plate(px, py, pw, 42, alpha(INK, 0.76), 0.12);
-        g.fillStyle = SIDE[t]!;
+        g.fillStyle = this.paint(t);
         g.fillRect(i === 0 ? px - 7 : px + pw + 1, py, 6, 42);
         this.text(spec(q).name, px + 12, py + 27, 19, locked ? GOLD : SALT, "left", 700);
         const dead = !alive(q);
@@ -255,7 +283,7 @@ export class Hud {
     const k = me.hp / me.hpMax;
     const shake = this.hurt > 0.1 ? Math.sin(this.frames * 2.4) * this.hurt * 6 : 0;
     this.plate(x - 8, y - 92, 322, 122, alpha(INK, 0.78), 0.1);
-    g.fillStyle = SIDE[me.team]!;
+    g.fillStyle = this.paint(me.team);
     g.fillRect(x - 26, y - 92, 7, 122);
     const color = k < 0.25 ? ROSE : k < 0.5 ? GOLD : SALT;
     this.text(String(me.hp), x + 4 + shake, y - 18, 84, color);
@@ -384,7 +412,7 @@ export class Hud {
 
   private mateMark(x: number, y: number, angle: number, me: Fighter, mate: Fighter): void {
     const g = this.g;
-    const color = mate.hp / mate.hpMax < 0.3 ? ROSE : SIDE[me.team]!;
+    const color = mate.hp / mate.hpMax < 0.3 ? ROSE : this.paint(me.team);
     g.save();
     g.translate(x, y);
     g.rotate(angle);
@@ -448,7 +476,7 @@ export class Hud {
     for (const f of w.fighters) {
       if (f === me || !alive(f)) continue;
       const p = spot(f, 21.5);
-      const color = SIDE[f.team]!;
+      const color = this.paint(f.team);
       if (f.slot === me.target && f.team !== me.team) {
         const m = spot(f, SYSTEM.body.center);
         if (!m.front) continue;

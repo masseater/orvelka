@@ -8,6 +8,8 @@ import { createArena, createRenderer } from "../view/arena.ts";
 import { Motion } from "../view/motion.ts";
 import { createPipeline, type Quality } from "../view/pipeline.ts";
 import { createRig } from "../view/rig.ts";
+import { type Mount, sign } from "../view/letters.ts";
+import { LOOKS } from "../view/stagebuild.ts";
 
 export async function stage(q: URLSearchParams): Promise<void> {
   const renderer = await createRenderer(false, q.has("gl"));
@@ -37,6 +39,16 @@ export async function stage(q: URLSearchParams): Promise<void> {
     e.m.rig.mesh.rotation.y = e.f.yaw;
     arena.scene.add(e.m.rig.mesh);
   }
+  if (q.has("sign")) {
+    const [word, tall, deep, x, y, z, yaw, mount, face, side, back] = q.get("sign")!.split(",");
+    const t = performance.now();
+    const g = sign(word!, LOOKS[s.id]!.palette, { tall: Number(tall), deep: Number(deep), face: Number(face), side: Number(side), back: back ? Number(back) : undefined }, mount as Mount, () => (mount === "hang" ? Number(tall) * 1.2 : 0));
+    console.log(`${word} ${Math.round(performance.now() - t)}ms ${g.index!.count / 3}`);
+    const m = arena.stand(g);
+    m.position.set(Number(x), Number(y), Number(z));
+    m.rotation.y = (Number(yaw) * Math.PI) / 180;
+  }
+  if (q.has("none")) for (const e of list) e.m.rig.mesh.visible = false;
   const p = createPipeline(renderer, arena.scene, cam, (q.get("quality") ?? "mid") as Quality);
   p.render();
   p.render();
