@@ -7,7 +7,7 @@ export const M = {
   deck: 16, wood: 17, cloth: 18, rope: 19, iron: 20, copper: 21, port: 22, star: 23, white: 24, red: 25,
 } as const;
 
-export const KIND = { deck: 1, cloth: 2, cast: 3, wood: 4, sheath: 5 } as const;
+export const KIND = { deck: 1, cloth: 2, cast: 3, wood: 4, sheath: 5, concrete: 6, stone: 7, works: 8 } as const;
 
 export const HARD: Record<number, Paint> = {
   [M.frame]: { color: 0x4b4e55, rough: 0.5, metal: 0.35 },
@@ -285,3 +285,77 @@ export const squash = (s: Solid, k: number): Solid => (k === 1 ? s : pose(s, [1,
 export const twin = (s: Solid): Solid => add(s, flip(s));
 export const mirror = (s: Solid): Solid => sym(s);
 export { weld, around, circle, plate };
+
+
+export const hawser = (big: number, r: number, turns = 5, phase = 0): Solid => ({
+  lo: [-big - r * 1.05, -r * 1.05, -big - r * 1.05],
+  hi: [big + r * 1.05, r * 1.05, big + r * 1.05],
+  e(g, x, y, z) {
+    const u = g.v(`sqrt(${x}*${x}+${z}*${z})-${big}`);
+    const q = g.v(`sqrt(${u}*${u}+${y}*${y})`);
+    if (g.far > 1) return [g.v(`${q}-${r}`), "-1"];
+    const a = g.v(`atan2(${y},${u})-atan2(${x},${z})*${turns / 3}-${phase}`);
+    const b = g.v(`${a}-${(Math.PI * 2) / 3}*round(${a}*${3 / (Math.PI * 2)})`);
+    return [g.v(`(hypot(${q}*cos(${b})-${r * 0.48},${q}*sin(${b}))-${r * 0.56})*0.86`), "-1"];
+  },
+});
+
+export const lay = (big: number, r: number, at: readonly number[], o: { turns?: number; mat?: number } = {}): Solid =>
+  paint(add(...at.map((y, i) => move(hawser(big, r, o.turns ?? 5, i * 1.3), 0, y, 0))), o.mat ?? M.rope);
+
+export function archFender(w: number, h: number, o: { high?: number; mat?: number; bolt?: number } = {}): Solid {
+  const high = o.high ?? 0.34;
+  const s = extrude(poly([[-w, -0.1], [w, -0.1], [w, 0.07, 0.02], [w * 0.62, 0.11, 0.05], [w * 0.42, high, 0.06], [-w * 0.42, high, 0.06], [-w * 0.62, 0.11, 0.05], [-w, 0.07, 0.02]]), "y", -h, h, 0.05);
+  const n = Math.max(2, Math.round(h / 0.32));
+  const at = Array.from({ length: n }, (_, i): number => (n === 1 ? 0 : -h + 0.16 + (i * (h - 0.16) * 2) / (n - 1)));
+  return add(paint(s, o.mat ?? M.rubber), fine(add(...at.flatMap((y) => [-1, 1].map((k) => aim(bolt(0.045, 0.035, o.bolt ?? M.steel), [0, 0, 1], [k * w * 0.83, y, 0.07]))))));
+}
+
+export function mooringRing(big: number, r: number, o: { mat?: number; lean?: number } = {}): Solid {
+  return paint(add(
+    move(extrude(poly([[-0.2, -0.2, 0.06], [0.2, -0.2, 0.06], [0.2, 0.2, 0.06], [-0.2, 0.2, 0.06]]), "z", -0.12, 0.05, 0.03), 0, 0, 0),
+    move(ring(0.13, 0.065, "x"), 0, 0, 0.08),
+    move(turn2(ring(big, r, "z"), o.lean ?? 0.12), 0, -big + 0.02, 0.13),
+  ), o.mat ?? M.iron);
+}
+const turn2 = (s: Solid, a: number): Solid => spin(s, (a * 180) / Math.PI);
+
+export function mushroom(r: number, h: number, o: { mat?: number; cap?: number } = {}): Solid {
+  return add(
+    paint(lathe(poly([[0, -0.1], [r * 0.9, -0.1], [r * 0.9, 0.04, 0.02], [r * 0.56, 0.1, 0.03], [r * 0.52, h * 0.7], [0, h * 0.7]]), "y"), o.mat ?? M.second),
+    paint(lathe(poly([[0, h * 0.62], [r * 0.86, h * 0.56, 0.03], [r, h * 0.7, 0.04], [r * 0.72, h * 0.96, 0, 0.03], [0, h * 1.04]]), "y"), o.cap ?? M.main),
+  );
+}
+
+export const eyebolt = (r: number, mat: number = M.steel): Solid => paint(add(cyl(r * 0.9, -0.06, 0.04, "y", 0.012), move(ring(r, r * 0.34, "x"), 0, r * 1.05, 0)), mat);
+
+
+export function cord(points: readonly V3[], r: number, o: { pitch?: number; steps?: number; mat?: number } = {}): Solid {
+  const path = curve(points, 10);
+  const lens = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i]![0], p[1] - path[i]![1], p[2] - path[i]![2]));
+  const total = lens.reduce((a, b) => a + b, 0);
+  const pitch = o.pitch ?? r * 7;
+  const count = Math.max(6, Math.ceil((total / pitch) * (o.steps ?? 7)));
+  const spots: { at: V3; up: V3; side: V3; run: number }[] = [];
+  let side: V3 = [1, 0, 0];
+  let i = 0, left = 0;
+  for (let k = 0; k <= count; k++) {
+    const run = (total * k) / count;
+    while (i + 1 < lens.length && run > left + lens[i]!) left += lens[i++]!;
+    const p = path[i]!, q = path[i + 1]!, l = lens[i]! || 1, t = (run - left) / l;
+    const d: V3 = [(q[0] - p[0]) / l, (q[1] - p[1]) / l, (q[2] - p[2]) / l];
+    const dot = side[0] * d[0] + side[1] * d[1] + side[2] * d[2];
+    let s: V3 = [side[0] - d[0] * dot, side[1] - d[1] * dot, side[2] - d[2] * dot];
+    const m = Math.hypot(...s);
+    if (m < 0.05) s = Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [0, -d[2], d[1]];
+    const w = Math.hypot(...s);
+    side = [s[0] / w, s[1] / w, s[2] / w];
+    const up: V3 = [d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]];
+    spots.push({ at: [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t], up, side, run });
+  }
+  const strand = (n: number): Solid => tube(spots.map(({ at, up, side: s, run }): V3 => {
+    const a = (run / pitch + n / 3) * Math.PI * 2, c = Math.cos(a) * r * 0.5, k = Math.sin(a) * r * 0.5;
+    return [at[0] + s[0] * c + up[0] * k, at[1] + s[1] * c + up[1] * k, at[2] + s[2] * c + up[2] * k];
+  }), r * 0.56);
+  return paint(add(strand(0), strand(1), strand(2)), o.mat ?? M.rope);
+}
