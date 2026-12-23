@@ -139,7 +139,7 @@ export function stamina(gauge: number, a: Life, b: Life, shares: readonly number
 export function landsIn(w: World, f: Foe): number {
   let y = f.y - groundAt(w.stage, f.x, f.z, f.y);
   let v = Math.min(0, f.vy);
-  let n = f.st === ST.dashEnd || f.st === ST.stepEnd ? Math.max(0, f.left) : 0;
+  let n = f.st === ST.dashEnd || f.st === ST.stepEnd || f.st === ST.ukemi ? Math.max(0, f.left) : 0;
   while (y > 0 && n < 90) {
     v = Math.max(SYSTEM.move.terminal * f.sink, v - SYSTEM.move.gravity * f.sink);
     y += v;
@@ -156,8 +156,8 @@ export function gapOf(w: World, f: Foe, lag: number, me: number): Gap | null {
     return f.left - lag > 6 ? { from: Math.max(0, f.slip - lag), to: f.left - lag, soft: false } : null;
   }
   if (f.st === ST.knock) return { from: 0, to: 18, soft: false };
-  if (f.st !== ST.fall && f.st !== ST.dashEnd && f.st !== ST.stepEnd) return null;
-  if (f.vy > 0.1 || f.skims) return null;
+  if (f.st !== ST.fall && f.st !== ST.dashEnd && f.st !== ST.stepEnd && f.st !== ST.ukemi) return null;
+  if (f.st !== ST.ukemi && (f.vy > 0.1 || f.skims)) return null;
   const at = landsIn(w, f) - lag;
   const to = at + SYSTEM.landing.base + 4;
   return to > 2 ? { from: Math.max(0, at), to, soft: true } : null;

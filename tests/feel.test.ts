@@ -197,8 +197,8 @@ describe("被弾", () => {
       v.st = ST.down; v.sf = 0; v.yellow = 1;
       let free = -1;
       let end = -1;
-      r.play([undefined, undefined, `5*50 8 5*41 ${after}`], 120, (w) => {
-        if (v.st === ST.ground && free < 0) free = w.frame;
+      r.play([undefined, undefined, `5*50 8 5*31 ${after}`], 120, (w) => {
+        if (v.st === ST.fall && free < 0) free = w.frame;
         if (v.inv === 0 && free > 0 && end < 0) end = w.frame;
       });
       return end - free;

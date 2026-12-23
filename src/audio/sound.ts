@@ -390,6 +390,7 @@ export class Sound {
         if (own) say("sever", e, "own", { at: BEAT.sever });
         break;
       case "wake":
+      case "ukemi":
         say("wake", e, act, { gain: 0.8 });
         break;
       case "swing":

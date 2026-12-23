@@ -122,7 +122,7 @@ export class Cpu {
       m.held = 0;
       return NEUTRAL;
     }
-    return this.press(me, isReacting(me) ? this.suffer(w, me) : this.fight(w, me, seen));
+    return this.press(me, isReacting(me) ? this.suffer(w, me, seen) : this.fight(w, me, seen));
   }
 
   private get skill() {
@@ -204,20 +204,26 @@ export class Cpu {
     return actionsOf(spec(me))[q.slot]?.ammo === undefined || me.ammo[q.slot]! >= 1;
   }
 
-  private suffer(w: World, me: Fighter): number {
+  private lean(me: Fighter, seen: Sight, key: string): [Pad["x"], Pad["y"]] {
+    const W = this.wits.hurt;
+    if (this.roll(`${key}o`, W.upright)) return [0, 0];
+    const side = this.roll(`${key}s`, 0.5) ? 1 : -1;
+    return [side, seen.foes.some((f) => !f.out && len2(f.x - me.x, f.z - me.z) < W.crowd) ? -1 : 0];
+  }
+
+  private suffer(w: World, me: Fighter, seen: Sight): number {
     const L = this.skill;
     const W = this.wits.hurt;
     const m = this.m;
     this.forget();
     if (me.st === ST.down) {
       if (m.nap === 0) m.nap = W.lie + Math.floor(this.r() * W.lieMore);
-      if (me.sf < m.nap) return NEUTRAL;
-      m.nap = 0;
-      return to(0, 0, BTN.jump);
+      return me.sf < m.nap ? NEUTRAL : to(...this.lean(me, seen, `d${w.frame - me.sf}`), BTN.jump);
     }
     if (me.st === ST.getUp) return NEUTRAL;
     if (me.burstLeft === 0 && me.ex >= BURSTS[me.burstType]!.escapeAt && me.sf === L.delay && this.r() < L.punish * (me.hp < me.hpMax * W.weak ? W.breakWeak : W.break)) return to(0, 0, BTN.burst);
-    if (me.st === ST.knock && !me.hard && me.sf > SYSTEM.react.knockLock + 2 && this.roll(`u${w.frame - me.sf}`, me.boost > 2500 ? W.ukemi * (1 + L.thrift) : 0.1)) return to(m.x, 0, w.frame % 2 ? BTN.jump : 0);
+    const key = `u${w.frame - me.sf}`;
+    if (me.st === ST.knock && !me.hard && me.sf > SYSTEM.react.knockLock + 2 && this.roll(key, W.ukemi * (1 + L.thrift))) return to(...this.lean(me, seen, key), BTN.jump);
     return NEUTRAL;
   }
 

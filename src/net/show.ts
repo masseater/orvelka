@@ -13,7 +13,7 @@ const MOST = 2;
 const PATIENT = 12;
 const WAITS: Record<SimEvent["t"], "settled" | "input" | null> = {
   kill: "settled", over: "settled",
-  jump: "input", land: "input", charge: "input", mode: "input", swing: "input", cancel: "input", wake: "input", empty: "input", call: "input", morph: "input", skip: "input",
+  jump: "input", land: "input", charge: "input", mode: "input", swing: "input", cancel: "input", wake: "input", empty: "input", call: "input", morph: "input", skip: "input", ukemi: "input",
   shoot: null, hit: null, guard: null, deflect: null, blast: null, wall: null, step: null, dash: null, clash: null, down: null, forced: null, burst: null, burstEnd: null, search: null,
   counter: null, tow: null, spawn: null, order: null, cut: null, super: null, fizzle: null, leave: null,
 };

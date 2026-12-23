@@ -123,7 +123,12 @@ SKIPJACK は、ブーストを使わずに跳ねる特殊格闘と、レバー�
 | 350を超えた分 | -75% | 2 | [ダメージ計算](https://www.dragonicfighter.net/entry/2018/11/03/230142) | 同じ |
 | 倒れた相手への追撃 | -75% | 2 | 同上 | 同じ |
 | 根性補正 | 高コストの防御は最大-10%。ほかは画像だけ | 2 | 同上 | 高コストは同じ、ほかは推定 |
+| 受け身の入力 | 吹き飛んでから一定の時間のあとに、ジャンプ | XB | [XB の用語集](https://w.atwiki.jp/exvs2xb/pages/694.html)、[電撃オンライン](https://dengekionline.com/articles/75837/) | 吹き飛んで24F 後から、ジャンプ。押してから30F のあいだと、押し続けているあいだは、出せるようになった瞬間に出る(時間は推定) |
+| 受け身の効果 | 誘導を切り、ブーストを半分まで戻す | XB | 同上 | 同じ。無敵はなく、着地の隙で終わる |
+| 受け身の動き | 上へ一度跳ねる | 2 | [移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | レバーの方向へ約45m 跳ぶ。地面まで6m 未満なら約27m 滑る。レバーを入れなければその場(距離は推定) |
+| 受け身を取れない間 | 縦や横の回転、跳ね返り、強制ダウン | OB | [OB の用語集](https://w.atwiki.jp/exvs2ob/pages/82.html)、[OB のシステム](https://w.atwiki.jp/exvs2ob/pages/593.html) | 叩きつけ、跳ね返り、強制ダウン |
 | 起き上がり | 41F、跳ね起き31F | MBON | [MBON データ保管庫](https://exvsmbon.fc2.net/blog-entry-18.html) | 同じ |
+| 跳ね起きる方向 | ジャンプかレバーで起き、レバーの方向へ跳ねる | IB / OB | [IB の用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html)、[OB の用語集](https://w.atwiki.jp/exvs2ob/pages/82.html) | 同じ。約34m(推定) |
 | 起き上がりの無敵 | 動けるようになって47F。攻撃すると14F | MBON | 同上 | 同じ |
 | 復帰時の無敵 | 47F | MBON | 同上 | 同じ |
 | 盾の発生 | 0F。前方の斜め45度まで | EX | [シールド編](https://www.dragonicfighter.net/entry/2021/04/10/012511) | 0F、60度 |

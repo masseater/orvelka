@@ -7,7 +7,7 @@ import { BTN, gripped } from "./input.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { bearing, fire, goalOf, lockOn, relay } from "./shots.ts";
 import { groundAt } from "./stage.ts";
-import { ST, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, bySlot, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec } from "./state.ts";
+import { ST, UKEMI, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, bySlot, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec } from "./state.ts";
 
 const M = SYSTEM.move;
 const B = SYSTEM.boost;
@@ -109,6 +109,33 @@ function cutHoming(w: World, f: Fighter): void {
   }
   for (const q of w.assists) if (q.team !== f.team && q.target === f.slot && q.spec.style === "rush") q.track = 0;
   if (cut) emit(w, "cut", f);
+}
+
+const willing = (f: Fighter): boolean => f.rouse > 0 && !f.hard && f.hp > 0;
+
+function recover(w: World, f: Fighter): void {
+  const q = R.ukemi;
+  const [lx, lz] = lever(w, f);
+  const still = lx === 0 && lz === 0;
+  const low = f.grounded === 1 || f.y - groundAt(w.stage, f.x, f.z, f.y) < q.low;
+  const { speed } = low ? q.slide : q.leap;
+  noCmd(f);
+  cutHoming(w, f);
+  f.rouse = 0;
+  f.boost = Math.max(f.boost, SYSTEM.boostMax * q.refill);
+  setState(f, ST.ukemi, q.frames);
+  f.ukemi = low ? (still ? UKEMI.kneel : UKEMI.slide) : still ? UKEMI.spot : UKEMI.leap;
+  f.dirX = lx;
+  f.dirZ = lz;
+  f.vx = lx * speed;
+  f.vz = lz * speed;
+  f.vy = low ? Math.min(0, f.vy) : q.leap.lift;
+  emit(w, "ukemi", f, f.ukemi);
+}
+
+function regard(w: World, f: Fighter): void {
+  const b = basis(w, f);
+  f.yaw = turnTo(f.yaw, atan2(b.fx, b.fz), M.stopTurn);
 }
 
 const meleeKey = (f: Fighter, fromDash: boolean): MeleeKey => {
@@ -409,7 +436,7 @@ function command(w: World, f: Fighter): void {
   }
   const a = cmd === CMD.melee ? undefined : actionFor(f, cmd);
   const cut = a !== undefined && (cmd === CMD.chargeShot || cmd === CMD.chargeMelee);
-  const early = f.st === ST.ukemi && f.sf < R.ukemiLock;
+  const early = f.st === ST.ukemi && f.sf < R.ukemi.lock;
   if (cut && (early || f.st === ST.land || f.st === ST.guard || f.st === ST.getUp)) {
     if (!cutOpen(f, a)) return;
     noCmd(f);
@@ -946,32 +973,27 @@ function updateBody(w: World, f: Fighter): void {
     case ST.knock: {
       drag(f, D.knock);
       f.vy = Math.max(M.terminal, f.vy - R.knockGravity);
-      if (!f.hard && f.sf >= R.knockLock && (i.btn & ~i.prev & 7) !== 0 && f.hp > 0) {
-        noCmd(f);
-        cutHoming(w, f);
-        f.boost = Math.min(SYSTEM.boostMax, f.boost + B.ukemi);
-        setState(f, ST.ukemi, R.ukemi);
-        f.vx = lx * R.ukemiHop.speed;
-        f.vz = lz * R.ukemiHop.speed;
-        f.vy = R.ukemiHop.lift;
-        emit(w, "wake", f, 0);
-      }
+      if (f.sf >= R.knockLock && willing(f)) recover(w, f);
       break;
     }
     case ST.ukemi: {
-      drag(f, D.ukemi);
-      f.vy -= R.ukemiHop.gravity;
-      if (f.sf >= f.sd) setState(f, ST.fall);
+      const q = f.ukemi >= UKEMI.slide ? R.ukemi.slide : R.ukemi.leap;
+      drag(f, q.drag);
+      f.vy = f.grounded ? 0 : f.vy - q.gravity;
+      regard(w, f);
+      if (f.sf >= f.sd) setState(f, f.grounded ? ST.land : ST.fall, f.grounded ? landingFrames(f) : 0);
       break;
     }
     case ST.down: {
       drag(f, D.down);
       f.vy = 0;
-      const press = (i.btn & ~i.prev) !== 0 || steered;
-      if (f.sf >= R.downMin && (press || f.sf >= R.downMax)) {
-        const pop = (i.btn & BTN.jump) !== 0;
-        setState(f, ST.getUp, pop ? R.popUp : R.getUp);
+      const pop = steered || f.rouse > 0;
+      if (f.sf >= R.downMin && (pop || f.sf >= R.downMax)) {
+        setState(f, ST.getUp, pop ? R.popUp.frames : R.getUp);
         f.rainbow = pop ? 1 : 0;
+        f.rouse = 0;
+        f.dirX = lx;
+        f.dirZ = lz;
         f.inv = f.sd + R.wakeInvincible;
         f.yellow = 0;
         noCmd(f);
@@ -979,13 +1001,19 @@ function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.getUp: {
-      f.vx = 0;
-      f.vz = 0;
+      const q = R.popUp;
       f.yellow = 0;
-      if (f.rainbow) {
-        f.vy = f.sf < f.sd - R.popUpHop.frames ? 0 : R.popUpHop.lift;
-        if (f.vy > 0) f.grounded = 0;
-      } else f.vy = 0;
+      if (f.rainbow) regard(w, f);
+      if (f.rainbow && f.sf === q.from) {
+        f.vx = f.dirX * q.speed;
+        f.vz = f.dirZ * q.speed;
+        f.vy = q.lift;
+        f.grounded = 0;
+      } else if (f.grounded) {
+        f.vx = 0;
+        f.vz = 0;
+        f.vy = 0;
+      } else f.vy -= M.gravity;
       if (f.sf >= f.sd) {
         stand(w, f);
         setState(f, f.grounded ? ST.ground : ST.fall);
@@ -1069,6 +1097,9 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
     }
     if (f.comboAge > R.flinchFrames) f.flinch = 0;
   }
+  if (!isReacting(f)) f.rouse = 0;
+  else if (i.jumpEdge) f.rouse = SYSTEM.input.rouse;
+  else if (f.rouse > 0 && !(i.btn & BTN.jump)) f.rouse--;
   if (f.stop > 0) {
     f.stop--;
     if (i.cmd === CMD.burst) command(w, f);
@@ -1140,10 +1171,16 @@ export function settle(w: World, f: Fighter): void {
     case ST.fall:
     case ST.dashEnd:
     case ST.stepEnd:
+      if (f.act && f.actTurned) return;
+      if (skim(w, f)) setState(f, ST.fall);
+      else touchDown(w, f);
+      break;
     case ST.ukemi:
       if (f.act && f.actTurned) return;
-      if (f.st !== ST.ukemi && skim(w, f)) setState(f, ST.fall);
-      else touchDown(w, f);
+      if (f.ukemi < UKEMI.slide) return touchDown(w, f);
+      f.vy = 0;
+      f.grounded = 1;
+      emit(w, "land", f, 0);
       break;
     case ST.act:
       if (f.act?.dive) {
@@ -1175,6 +1212,11 @@ export function settle(w: World, f: Fighter): void {
       }
       f.vy = 0;
       f.grounded = 1;
+      if (willing(f)) {
+        recover(w, f);
+        emit(w, "land", f, 0);
+        return;
+      }
       emit(w, "down", f, len3(f.vx, 0, f.vz));
       setState(f, ST.down);
       break;

@@ -36,11 +36,28 @@ const wake = (after) => {
   v.st = ST.down; v.sf = 0; v.yellow = 1;
   let free = 0;
   let end = 0;
-  r.play([undefined, undefined, `5*50 8 5*41 ${after}`], 120, (w) => {
-    if (v.st === ST.ground && !free) free = w.frame;
+  r.play([undefined, undefined, `5*50 8 5*31 ${after}`], 120, (w) => {
+    if (v.st === ST.fall && !free) free = w.frame;
     if (v.inv === 0 && free && !end) end = w.frame;
   });
   return end - free;
+};
+const recovery = (st, script, o = {}) => {
+  const r = solo(0, 0, 90);
+  const f = r.w.fighters[0];
+  Object.assign(f, { y: o.y ?? 0, vy: o.y ? 0.8 : 0, grounded: o.y ? 0 : 1, st, sf: 0, boost: o.boost ?? SYSTEM.boostMax });
+  const up = st === ST.down ? ST.getUp : ST.ukemi;
+  const got = { at: 0, frames: 0, boost: 0, moved: 0 };
+  let from = 0;
+  r.play([script], 260, (w) => {
+    if (f.st === up && !got.at) {
+      Object.assign(got, { at: w.frame, boost: f.boost / SYSTEM.boostMax });
+      from = f.x;
+    }
+    if (f.st === up) got.frames++;
+    if (got.at && f.st !== ST.ground) got.moved = Math.round(f.x - from);
+  });
+  return got;
 };
 const burst = (ex, b) => {
   const r = solo(0, 0, 100, { burst: b });
@@ -113,6 +130,11 @@ const rows = [
   ["歩く相手への命中 赤ロック / 緑ロック", "当たる / 当たらない", [130, 260].map((d) => (lockRange(d) ? "当たる" : "当たらない")).join(" / ")],
   ["横格闘の発生(F) 3000/2500/2000/1500", "11〜21", [0, 1, 2, 3].map(meleeStart).join(" / ")],
   ["よろけ(F)", "数値の出典なし", String(stagger())],
+  ["吹き飛んでから受け身が出せるまで(F)", "数値の出典なし", String(recovery(ST.knock, "6C", { y: 10 }).at)],
+  ["ブーストが空のときの受け身で戻る量", "半分まで", `${recovery(ST.knock, "6C", { y: 10, boost: 0 }).boost * 100}%`],
+  ["受け身の移動 跳ぶ / 滑る / レバーなし(m)", "数値の出典なし", [["6C 6*60", 10], ["6C 6*60", 0], ["C", 10]].map(([s, y]) => recovery(ST.knock, s, { y }).moved).join(" / ")],
+  ["起き上がり 放っておく / 跳ね起き(F)", "41 / 31", ["5", "5*50 C"].map((s) => recovery(ST.down, s).frames).join(" / ")],
+  ["跳ね起きの移動 レバーあり / なし(m)", "数値の出典なし", ["5*50 6*40", "5*50 C"].map((s) => recovery(ST.down, s).moved).join(" / ")],
   ["起き上がりの無敵 何もしない / 攻撃(F)", "47 / 14", `${wake("5")} / ${wake("A")}`],
   ["半覚 襲 / 走(秒)", "7.0 / 6.5", [0, 2].map((b) => burst(50, b).toFixed(1)).join(" / ")],
   ["全覚 襲 / 走(秒)", "17.5 / 16.5", [0, 2].map((b) => burst(100, b).toFixed(1)).join(" / ")],
@@ -129,6 +151,10 @@ const why = {
   "主射3発の威力": "減り方は同じ。もとの威力は総当たりの勝率で調整",
   "横格闘の発生(F) 3000/2500/2000/1500": "近距離で当たるまでを測ったので、踏み込みを含む",
   "よろけ(F)": "推定",
+  "吹き飛んでから受け身が出せるまで(F)": "推定。早めの一押しも、この瞬間に出る",
+  "ブーストが空のときの受け身で戻る量": "一致",
+  "受け身の移動 跳ぶ / 滑る / レバーなし(m)": "推定。着地の隙が終わるまで。滑るのは、地面まで6m 未満のとき",
+  "跳ね起きの移動 レバーあり / なし(m)": "推定。着地の隙が終わるまで",
   "起き上がりの無敵 何もしない / 攻撃(F)": "攻撃は入力から発生までの差",
   "戦力1000で3000が再出撃した耐久": "一致。端数は切り上げ",
   "耐久 3000/2500/2000/1500": "総当たりの勝率で調整",

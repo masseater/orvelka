@@ -26,8 +26,8 @@ describe("CPU", () => {
   test("変形して飛び、押し続けて撃ち、巻き切ってから撃ち、水面を跳ねる", { timeout: 60000 }, () => {
     const crew = ["ballast", "skipjack", "outrigger", "capstan"];
     const log: SimEvent[] = [];
-    for (const s of [0, 1, 2] as const) {
-      playMatch({ stage: s, seed: 41 + s, slots: crew.map((id) => ({ machine: machineIndex(id), burst: s })) }, 4, (w) => {
+    for (const s of [0, 1, 2, 3, 4, 5]) {
+      playMatch({ stage: s % 3, seed: 41 + s, slots: crew.map((id) => ({ machine: machineIndex(id), burst: (s % 4) as BurstId })) }, 4, (w) => {
         log.push(...w.events);
       });
     }

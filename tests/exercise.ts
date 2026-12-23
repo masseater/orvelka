@@ -115,6 +115,21 @@ export function exercise(machine: number, look: Look): void {
       return side === "left" ? "5*100 C*3" : side === "front" ? "5*30 6C*4" : side === "back" ? "5*100 6*3" : "5";
     }, hit === "stagger" ? 50 : hit === "stun" || hit === "pull" ? 95 : side === "right" ? 90 : 50);
   }
+  for (const [name, y] of [["low", 0], ["high", 20]] as const) for (const d of ["5", "8", "6"]) {
+    beat(`recover ${name} ${d}`, 60, () => {
+      if (y) {
+        Object.assign(me, { y, grounded: 0 });
+        setState(me, ST.fall);
+      }
+      return "5*8";
+    }, 0);
+    struck("knock", 0, 1, false);
+    run(`recover ${name} ${d}`, [`${d}C ${d}*${y ? 60 : 47}`]);
+  }
+  for (const d of ["8", "6"]) beat(`wake ${d}`, 60, () => {
+    struck("knock", 0, 1, false);
+    return `5*72 ${d}*44`;
+  }, 0);
   beat("struck guard", 24, "5*4 2 8*46", 30, "5*10 B");
   beat("burst", 70, () => {
     me.ex = 100;

@@ -1,0 +1,154 @@
+import { describe, expect, test } from "vitest";
+import { applyHit, type Hit } from "../src/sim/hit.ts";
+import { ST, UKEMI, type Fighter } from "../src/sim/state.ts";
+import { MACHINES, SYSTEM } from "../src/tuning.ts";
+import { type Rig, rig } from "./drive.ts";
+
+const R = SYSTEM.react;
+const AROUND: [string, number, number][] = [["8", 0, 1], ["9", 1, 1], ["6", 1, 0], ["3", 1, -1], ["2", 0, -1], ["1", -1, -1], ["4", -1, 0], ["7", -1, 1]];
+const HIGH = 20;
+
+function thrown(o: Partial<Hit> = {}, y = 0): { r: Rig; me: Fighter; foe: Fighter } {
+  const r = rig([0, null, 0, null], { dist: 90 });
+  const [me, foe] = r.w.fighters as [Fighter, Fighter];
+  if (y) Object.assign(me, { y, grounded: 0, st: ST.fall });
+  applyHit(r.w, {
+    victim: me, attacker: foe, dmg: 1, corr: 0, down: 0, hit: "knock", flinch: 1, slow: 0, fromX: foe.x, fromZ: foe.z, above: false, dirX: 0, dirZ: 1, push: 0, lift: 0,
+    melee: false, rate: 1, heavy: false, remote: false, source: "", shot: 0, x: me.x, y: 9, z: me.z, ...o,
+  });
+  return { r, me, foe };
+}
+
+function until(r: Rig, me: Fighter, script: string, st: number, rest = 200): number {
+  let at = -1;
+  r.play([script], rest, () => { if (at < 0 && me.st === st) at = r.w.frame; });
+  return at;
+}
+
+const upTo = (r: Rig, me: Fighter, script: string, done: () => boolean): void => {
+  for (let i = 0; i < 300 && !done(); i++) r.play([script]);
+  expect([me.st, done()]).toEqual([me.st, true]);
+};
+
+describe("受け身", () => {
+  test("ジャンプで、立て直せる最初の瞬間に出る。早めの一押しでも、押し続けてもよい", () => {
+    for (const script of ["C", "C*90", "5*8 C", "5*23 C"]) {
+      const { r, me } = thrown();
+      expect([script, until(r, me, script, ST.ukemi)]).toEqual([script, R.knockLock]);
+    }
+  });
+  test("当たった瞬間に止まっているあいだに押しても出る", () => {
+    const { r, me } = thrown({ melee: true });
+    expect(me.stop).toBeGreaterThan(0);
+    expect(until(r, me, "C", ST.ukemi)).toBe(R.knockLock + R.hitstop);
+  });
+  test("射撃と格闘、当たる前から押していたジャンプでは出ない", () => {
+    const { r, me } = thrown();
+    expect(until(r, me, "5*4 A 5 B 5*20 A 5 B 5*4", ST.ukemi)).toBe(-1);
+    const held = rig([0, null, 0, null], { dist: 90 });
+    const f = held.w.fighters[0]!;
+    held.play(["C*6"]);
+    f.st = ST.knock;
+    f.sf = 0;
+    expect(until(held, f, "C*80", ST.ukemi)).toBe(-1);
+  });
+  test("レバーを入れていると、その方向へ跳ぶか、地面の近くでは滑る。入れなければその場", () => {
+    for (const y of [0, HIGH]) {
+      for (const [d, x, z] of AROUND) {
+        const { r, me } = thrown({}, y);
+        upTo(r, me, `${d}C`, () => me.st === ST.ukemi);
+        const [kind, from] = [me.ukemi, [me.x, me.z] as const];
+        upTo(r, me, d, () => me.st !== ST.ukemi);
+        const [dx, dz] = [me.x - from[0], from[1] - me.z];
+        const l = Math.hypot(x, z);
+        expect([y, d, kind]).toEqual([y, d, y ? UKEMI.leap : UKEMI.slide]);
+        expect((dx * x + dz * z) / l).toBeGreaterThan(24);
+        expect(Math.abs(dx * z - dz * x) / l).toBeLessThan(2);
+      }
+      const { r, me } = thrown({}, y);
+      upTo(r, me, "C", () => me.st === ST.ukemi);
+      const from = [me.x, me.z] as const;
+      expect(me.ukemi).toBe(y ? UKEMI.spot : UKEMI.kneel);
+      upTo(r, me, "5", () => me.st !== ST.ukemi);
+      expect(Math.hypot(me.x - from[0], me.z - from[1])).toBeLessThan(1);
+    }
+  });
+  test("叩きつけ、跳ね返り、強制ダウンからは出ない", () => {
+    for (const o of [{ hit: "hard" }, { hit: "bounce" }, { down: 9 }] as Partial<Hit>[]) {
+      const { r, me } = thrown(o);
+      expect([o, until(r, me, "6C*120", ST.ukemi)]).toEqual([o, -1]);
+    }
+  });
+  test("誘導を切り、ブーストを半分まで戻す。半分より多ければ増やさない", () => {
+    const half = SYSTEM.boostMax * R.ukemi.refill;
+    for (const [had, then] of [[0, half], [half + 900, half + 900]] as const) {
+      const { r, me } = thrown();
+      me.boost = had;
+      upTo(r, me, "C", () => me.st === ST.ukemi);
+      expect(me.boost).toBe(then);
+    }
+    const { r, me } = thrown({}, HIGH);
+    r.play(["C", undefined, "A"], 16);
+    const shot = r.w.shots.find((s) => s.target === me.slot)!;
+    expect(shot.track).toBe(1);
+    upTo(r, me, "5", () => me.st === ST.ukemi);
+    expect(shot.track).toBe(0);
+  });
+  test("無敵は無い。滑っても跳んでも、着地の隙で終わる", () => {
+    for (const y of [0, HIGH]) {
+      const { r, me } = thrown({}, y);
+      let safe = 0;
+      let idle = 0;
+      r.play(["6C 6*30"], 120, () => {
+        if (me.st === ST.ukemi && me.inv > 0) safe++;
+        if (me.st === ST.land) idle++;
+      });
+      expect([y, safe, idle]).toEqual([y, 0, SYSTEM.landing.base]);
+    }
+  });
+});
+
+describe("起き上がり", () => {
+  const lying = (): { r: Rig; me: Fighter } => {
+    const { r, me } = thrown({ hit: "hard" });
+    upTo(r, me, "5", () => me.st === ST.down);
+    return { r, me };
+  };
+  test("ジャンプかレバーで跳ね起きる。レバーを入れていれば、その方向へ大きく動く", () => {
+    for (const [script, x, z] of [["C", 0, 0], ...AROUND, ["6C", 1, 0]] as [string, number, number][]) {
+      const { r, me } = lying();
+      upTo(r, me, script, () => me.st === ST.getUp);
+      const from = [me.x, me.z] as const;
+      const start = r.w.frame;
+      upTo(r, me, script.replace("C", "") || "5", () => me.st !== ST.getUp);
+      expect([script, r.w.frame - start]).toEqual([script, R.popUp.frames]);
+      expect(me.inv).toBe(R.wakeInvincible);
+      upTo(r, me, "5", () => me.st === ST.ground);
+      expect([script, r.w.frame - start]).toEqual([script, 58]);
+      const [dx, dz] = [me.x - from[0], from[1] - me.z];
+      const l = Math.hypot(x, z) || 1;
+      if (x || z) expect((dx * x + dz * z) / l).toBeGreaterThan(24);
+      else expect(Math.hypot(dx, dz)).toBeLessThan(1);
+    }
+  });
+  test("射撃と格闘では起きない。放っておくと、その場でゆっくり起きる", () => {
+    const { r, me } = lying();
+    const start = r.w.frame;
+    const up = until(r, me, "5*50 A 5 B 5", ST.getUp);
+    expect(up - start).toBe(R.downMax);
+    expect(me.st).toBe(ST.ground);
+  });
+  test("壁ぎわでも、段の上でも、めり込まずに起きる", () => {
+    for (let stage = 0; stage < 3; stage++) {
+      for (const m of [0, 2]) {
+        const r = rig([m, null, 0, null], { stage, dist: 60 });
+        const me = r.w.fighters[0]!;
+        for (const [d] of AROUND) {
+          Object.assign(me, { st: ST.down, sf: R.downMin, yellow: 1, vx: 0, vz: 0, y: 0, grounded: 1 });
+          r.play([`${d} ${d}*70`]);
+          expect([MACHINES[m]!.id, stage, d, me.y >= 0, Number.isFinite(me.x)]).toEqual([MACHINES[m]!.id, stage, d, true, true]);
+        }
+      }
+    }
+  });
+});
