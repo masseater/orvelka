@@ -62,6 +62,13 @@ export function cueOf(f: Fighter): CameraCue | null {
   return list?.findLast((c) => f.af >= c.from && f.af < c.to && (!c.hit || f.mHits > 0)) ?? null;
 }
 
+const widening = (f: Fighter): number => {
+  if (f.mk) return f.mPhase === 0 ? 3.5 : 0;
+  if (f.st === ST.step || f.st === ST.knock) return 0;
+  const v = Math.hypot(f.vx, f.vz);
+  return 3.5 * clamp((v - 1.4) / 0.45, 0, 1) + 4 * clamp((v - 2.05) / 0.7, 0, 1);
+};
+
 const between = (f: Fighter): boolean => {
   const s = stageOf(f);
   return s !== undefined && f.mHits === 0 && (f.mStage > 0 || meleeOf(f)!.rush === 0) && f.af <= s.start + s.active;
@@ -125,9 +132,9 @@ export class Follow {
     const gap = wrap(yaw - c.yaw);
     c.yaw += clamp(gap * clamp(CAMERA.turn * (1 - near * 0.6) + Math.abs(gap) * 0.03, 0, 0.3), -SWEEP, SWEEP);
     c.rise += (rise - c.rise) * mix(CAMERA.tilt, 0.2, this.dial.on);
-    const rush = f.st === ST.dash || (f.mk !== "" && f.mPhase === 0) ? 1 : 0;
     const strike = f.mk !== "" && f.mPhase === 1 ? 1 : 0;
-    c.fov += (CAMERA.fov - c.far * 10 + (f.st === ST.dash && f.sf < 16 ? 7 : rush * 3.5) - strike * 2 - c.fov) * (rush ? 0.2 : 0.09);
+    const wide = widening(f);
+    c.fov += (CAMERA.fov - c.far * 10 + wide - strike * 2 - c.fov) * (wide > 0 ? 0.2 : 0.09);
     c.lift += ((f.st === ST.land && f.sf < 8 ? -3.2 : 0) + clamp(-f.vy * 0.5, -0.9, 0.9) - c.lift) * 0.3;
     const brawl = near * (f.mk !== "" || (t && t.mk) ? 1 : 0);
     for (const [k, v, rate] of [["tx", foe[0]!, 0.2], ["ty", foe[1]!, mix(0.2, 0.42, near)], ["tz", foe[2]!, 0.2]] as const) c[k] += (v - c[k]) * rate;

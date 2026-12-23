@@ -106,6 +106,8 @@ export class Motion {
   private blow: Blow = { ahead: -1, across: 0, k: 1 };
   private yaw = 0;
   private yawV = 0;
+  private way = 0;
+  private curl = 0;
   private grounded = true;
   private born = false;
 
@@ -181,6 +183,7 @@ export class Motion {
     const ahead = f.vx * sn + f.vz * cs;
     const side = f.vx * cs - f.vz * sn;
     const speed = Math.hypot(f.vx, f.vz);
+    if (!still) this.bank(f, speed);
     const hurting = f.st === ST.stagger || f.st === ST.stun || f.st === ST.knock || f.st === ST.recoil || f.st === ST.guardHit;
     if (still) this.caught = { af: f.af, key: `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}`, by: Math.min(0.55, this.halted * 0.09) };
     const creep = this.caught.af === f.af && this.caught.key === `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}` ? this.caught.by : 0;
@@ -188,7 +191,7 @@ export class Motion {
     if (enters) this.enter(f, still);
     const ctx: Ctx = {
       f, s, t: this.dress.t, sf: hurting ? Math.max(f.sf, Math.min(3, this.halted * 0.75)) : f.sf + creep, ahead, side, speed, walk: WALK,
-      veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry,
+      veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry,
     };
     const target = w.fighters.find((o) => o.slot === f.target);
     const sight = this.sight(f, target && alive(target) ? target : undefined);
@@ -225,6 +228,8 @@ export class Motion {
   private start(f: Fighter): void {
     this.yaw = f.yaw;
     this.yawV = 0;
+    this.way = Math.atan2(f.vx, f.vz);
+    this.curl = 0;
     this.gap = zero();
     this.rush = zero();
     this.shove = zero();
@@ -248,6 +253,13 @@ export class Motion {
     const k = this.yawV + w0 * x;
     this.yawV = (this.yawV - w0 * k * DT) * e;
     this.yaw += (x + k * DT) * e - x;
+  }
+
+  private bank(f: Fighter, speed: number): void {
+    const way = Math.atan2(f.vx, f.vz);
+    const turn = speed > 0.9 && (f.st === ST.rise || f.st === ST.fall) ? clamp(wrap(way - this.way), -0.06, 0.06) : 0;
+    this.way = way;
+    this.curl += (turn - this.curl) * 0.22;
   }
 
   private sight(f: Fighter, t: Fighter | undefined): { y: number; p: number; on: number } {

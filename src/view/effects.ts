@@ -6,6 +6,7 @@ import type { Actor } from "./actor.ts";
 import { type V, lin } from "./air.ts";
 import { SHAFT } from "./beams.ts";
 import { GLOW } from "./glows.ts";
+import { clamp } from "./keys.ts";
 import { ASH, Kit, SOOT, SPARK, type Shake } from "./kit.ts";
 import { BOOK } from "./plume.ts";
 import type { StageLook } from "./stagebuild.ts";
@@ -45,6 +46,7 @@ interface Wake {
 
 const gain = (c: V, k: number): V => [c[0] * k, c[1] * k, c[2] * k];
 const xyz = (p: { x: number; y: number; z: number }): V => [p.x, p.y, p.z];
+const soaring = (f: Fighter): boolean => (f.st === ST.rise || f.st === ST.fall) && Math.hypot(f.vx, f.vz) > 1.6;
 
 export class Effects {
   readonly group = new Group();
@@ -281,6 +283,7 @@ export class Effects {
         if (f) {
           const g = groundAt(stage, f.x, f.z, f.y + 2);
           if (f.y - g < 5) kit.puffs([f.x, g, f.z], 11, { stage, size: 2.6, speed: 0.85, alpha: 0.62, life: 38, ring: 2.4 });
+          if (e.v) this.spring(w, f, e.v === 1 ? 1 : 0.7);
         }
         break;
       case "land":
@@ -343,6 +346,24 @@ export class Effects {
     }
   }
 
+  private spring(w: World, f: Fighter, k: number): void {
+    const { kit } = this;
+    const v = Math.max(0.01, Math.hypot(f.vx, f.vz));
+    const up = 0.45 * k;
+    const l = Math.hypot(1, up);
+    const way: V = [-f.vx / v / l, -up / l, -f.vz / v / l];
+    const from: V = [f.x + way[0] * 3.6, f.y + 9 + way[1] * 3, f.z + way[2] * 3.6];
+    const jet = gain(way, 1.5 * k);
+    kit.glows.add(GLOW.disc, { at: from, size: 3.4 * k, grow: 1.7 * k, color: [3, 2, 1.1], life: 10, alpha: 0.6, normal: gain(way, -1), spin: 0, hold: 0.1 });
+    kit.glows.add(GLOW.disc, { at: [from[0] + way[0] * 5, from[1] + way[1] * 5, from[2] + way[2] * 5], vel: gain(way, 0.5), size: 2, grow: 1.1 * k, color: [2.2, 1.5, 0.9], life: 12, alpha: 0.4, normal: gain(way, -1), spin: 0, hold: 0.1 });
+    kit.glows.add(GLOW.orb, { at: from, size: 7.5 * k, color: [3.6, 1.7, 0.5], life: 7, alpha: 0.7, hold: 0.1 });
+    kit.sparks(from, Math.round(16 * k), 2.4, { way, spread: 0.3, life: 16, size: 0.13 });
+    for (let i = 0; i < 6; i++) kit.clouds.add({ at: [from[0] + kit.r(1.6), from[1] + kit.r(1.6), from[2] + kit.r(1.6)], vel: [jet[0] * kit.r(1.2, 0.5), jet[1] * kit.r(1.2, 0.5), jet[2] * kit.r(1.2, 0.5)], size: kit.r(2, 1.2) * k, grow: 0.09, life: 26, tint: ASH, alpha: 0.4 * k, drag: 0.86, from: 2 });
+    kit.lamps.flash(from, [1, 0.72, 0.4], 620 * k, 9);
+    const g = groundAt(w.stage, f.x, f.z, f.y + 2);
+    if (f.y - g < 14) kit.puffs([f.x + way[0] * 4, g, f.z + way[2] * 4], 8, { stage: w.stage, size: 2.5, speed: 1.1, alpha: 0.55, life: 36, ring: 2 });
+  }
+
   private kickoff(w: World, f: Fighter): void {
     const { kit } = this;
     const { stage } = w;
@@ -397,7 +418,7 @@ export class Effects {
       const p = a.point(n);
       if (p.y - f.y < 1.6) kit.clouds.add({ at: [p.x, f.y + 1, p.z], vel: [-f.vx * 0.12 + kit.r(0.1), 0.05, -f.vz * 0.12 + kit.r(0.1)], size: kit.r(1.9, 1.2), grow: 0.05, life: 34, tint: kit.dust, alpha: 0.6, from: 3, lit: kit.lit(stage, p.x, f.y, p.z) });
     }
-    if (f.st === ST.dash && f.sf > 2) this.rush(w, f, g);
+    if ((f.st === ST.dash && f.sf > 2) || soaring(f)) this.rush(w, f, g);
     if (f.st === ST.rise && f.y - g < 14 && w.frame % 3 === 0) {
       const k = 1 - (f.y - g) / 14;
       kit.puffs([f.x + kit.r(1.4), g, f.z + kit.r(1.4)], 3, { stage, size: 2.4 * k + 0.5, speed: 0.7, alpha: 0.5 * k, life: 32, ring: 1.6 });
@@ -419,20 +440,22 @@ export class Effects {
 
   private rush(w: World, f: Fighter, g: number): void {
     const { kit } = this;
-    if (w.frame % 2 === 0) for (let i = 0; i < (f.sf < 16 ? 3 : 1); i++) {
+    const v = Math.hypot(f.vx, f.vz);
+    const [dx, dz] = [f.vx / v, f.vz / v];
+    if (w.frame % 2 === 0) for (let i = 0; i < Math.round(clamp((v - 1.1) * 1.4, 1, 3)); i++) {
       const o = kit.r(8);
-      kit.glows.add(GLOW.streak, { at: [f.x + f.dirZ * o + f.dirX * 6, f.y + kit.r(18, 0), f.z - f.dirX * o + f.dirZ * 6], vel: [-f.vx * 0.12, 0, -f.vz * 0.12], size: 0.08, color: [1.9, 1.75, 1.5], alpha: 0.6, life: 13, drag: 0.98, stretch: 26 });
+      kit.glows.add(GLOW.streak, { at: [f.x + dz * o + dx * 6, f.y + kit.r(18, 0), f.z - dx * o + dz * 6], vel: [-f.vx * 0.12, -f.vy * 0.12, -f.vz * 0.12], size: 0.08, color: [1.9, 1.75, 1.5], alpha: 0.6, life: 13, drag: 0.98, stretch: 26 });
     }
     const high = f.y - g;
     if (high >= 16) return;
     const k = 1 - high / 16;
     const lit = kit.lit(w.stage, f.x, g, f.z);
-    for (const s of [-1, 1]) kit.clouds.add({ at: [f.x + f.dirZ * s * kit.r(3.4, 1.4) - f.dirX * kit.r(4, 0), g + 1.1 + k * kit.r(1.4, 0.4), f.z - f.dirX * s * kit.r(3.4, 1.4) - f.dirZ * kit.r(4, 0)], vel: [f.dirZ * s * 0.42 + f.vx * 0.12, 0.06 + 0.06 * k, -f.dirX * s * 0.42 + f.vz * 0.12], size: kit.r(1.7, 1.1) + 1.3 * k, grow: 0.11, life: kit.r(38, 24), tint: kit.dust, alpha: 0.5 * k + 0.04, drag: 0.93, from: kit.r(20, 6), lit });
+    for (const s of [-1, 1]) kit.clouds.add({ at: [f.x + dz * s * kit.r(3.4, 1.4) - dx * kit.r(4, 0), g + 1.1 + k * kit.r(1.4, 0.4), f.z - dx * s * kit.r(3.4, 1.4) - dz * kit.r(4, 0)], vel: [dz * s * 0.42 + f.vx * 0.12, 0.06 + 0.06 * k, -dx * s * 0.42 + f.vz * 0.12], size: kit.r(1.7, 1.1) + 1.3 * k, grow: 0.11, life: kit.r(38, 24), tint: kit.dust, alpha: 0.5 * k + 0.04, drag: 0.93, from: kit.r(20, 6), lit });
   }
 
   private wake(f: Fighter, a: Actor): void {
     let wake = this.wakes.get(a.slot);
-    const fast = (f.st === ST.dash && f.sf > 1) || (f.st === ST.act && Math.hypot(f.vx, f.vz) > 2) || f.st === ST.step;
+    const fast = (f.st === ST.dash && f.sf > 1) || soaring(f) || (f.st === ST.act && Math.hypot(f.vx, f.vz) > 2) || f.st === ST.step;
     if (!wake) this.wakes.set(a.slot, (wake = { sides: [[], []] }));
     const back = a.rig.model.nozzles.filter((n) => n.group === "back").sort((p, q) => q.r - p.r);
     wake.sides.forEach((pts, i) => {
@@ -465,7 +488,8 @@ export class Effects {
     if (f.st === ST.dead) return;
     const { beams, trails, arcs, sides } = this.kit;
     const heat = Math.max(0, a.motion.cur.heat);
-    const flare = f.st === ST.dash ? (f.sf < 4 ? 0.6 : f.sf < 13 ? 2.2 : 1.35) : 1;
+    const hop = f.st === ST.rise && f.hop > 0;
+    const flare = f.st === ST.dash ? (f.sf < 4 ? 0.6 : f.sf < 13 ? 2.2 : 1.35) : hop ? (f.sf < 14 ? 2 : 1.3) : 1;
     const tint = f.burstLeft > 0 ? BURST_TINT[f.burstType]! : JET;
     const n = new Vector3();
     a.rig.model.nozzles.forEach((z, i) => {

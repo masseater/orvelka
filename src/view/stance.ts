@@ -26,6 +26,7 @@ export interface Ctx {
   speed: number;
   walk: number;
   veer: number;
+  curl: number;
   drop: number;
   phase: number;
   blow: Blow;
@@ -76,6 +77,18 @@ const tilt = (p: Pose, c: Ctx, k: number): { fwd: number; lat: number } => {
   return { fwd, lat };
 };
 
+const lean = (p: Pose, c: Ctx, k: number): void => {
+  const bend = clamp(c.curl * 24, -1, 1) * k;
+  p.roll -= bend * 0.62;
+  p.waistZ += bend * 0.1;
+  p.chestZ += bend * 0.16;
+  p.chestY += bend * 0.18;
+  p.headZ += bend * 0.3;
+  p.Ls += Math.max(0, bend) * 0.3;
+  p.Rs += Math.max(0, -bend) * 0.3;
+  p.sailBack += Math.abs(bend) * 0.2;
+};
+
 export function breathe(p: Pose, t: number, k: number): void {
   const breath = Math.sin(t * 1.65);
   const shift = Math.sin(t * 0.58) + 0.35 * Math.sin(t * 0.23 + 1.2);
@@ -111,6 +124,7 @@ const push = (p: Pose, c: Ctx): Plan => {
   play(p, hop, c.sf);
   const k = ease((c.sf - 4) / 8);
   const { fwd } = tilt(p, c, k);
+  lean(p, c, k);
   add(p, { Lh: 0.05 * Math.sin(c.t * 3.1), Lb: 0.09 * Math.sin(c.t * 3.1 + 0.6), Rh: 0.05 * Math.sin(c.t * 2.7 + 2), Rb: 0.08 * Math.sin(c.t * 2.7 + 2.6), py: 0.12 * Math.sin(c.t * 4.4) }, ease((c.sf - 18) / 12));
   p.sailBack += -0.08 + fwd * 0.4 * k;
   p.heat = 1;
@@ -123,6 +137,7 @@ const sink = (p: Pose, c: Ctx): Plan => {
   const fast = clamp(-c.f.vy / 1.5, 0, 1);
   put(p, s.float);
   tilt(p, c, 1 - near * 0.7);
+  lean(p, c, 1 - near);
   put(p, s.reach, ease(near));
   const sway = 1 - near;
   add(p, { Lh: 0.09 * Math.sin(c.t * 2.6), Lb: 0.12 * Math.sin(c.t * 2.6 + 0.7), Rh: 0.09 * Math.sin(c.t * 2.2 + 2.2), Rb: 0.12 * Math.sin(c.t * 2.2 + 2.9), chestY: 0.03 * Math.sin(c.t * 1.9), rz: 0.05 * Math.sin(c.t * 3), lz: 0.06 * Math.sin(c.t * 3.3 + 1) }, sway);
