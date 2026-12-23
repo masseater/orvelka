@@ -68,6 +68,19 @@ def held(i, chair, key):
     return steady(loop(x[int(1.2 * SR) : int(8.6 * SR)], 6, 1.0))
 
 
+KNELL = [38, 47, 40]
+
+
+@sound(-13, 3, 1.2, glue=1.6, drive=2)
+def topple(i, r):
+    head = studio.drumhead(KNELL[i], 1.0)
+    head = decay(head / abs(head).max(), 0.95)
+    slam = decay(take(STOMP[i], 0.7, hit=i % 2, semi=-4 + i, tail=0.3), 0.6)
+    fold = decay(eq(take("f:386215", 0.8, semi=-3 + i, tail=0.4), ("hp", 160)), 0.6)
+    links = vol(eq(take("f:386213", 0.8, semi=-2 + i, tail=0.3), ("hp", 420)), [(0, -8), (0.06, 0), (0.7, -28)])
+    return layer((head, 0), (slam, -3), (fold, -5, 25), (links, -12, 70))
+
+
 @sound(0, 3, 6, loop=True)
 def beamLoop(i, r):
     low = held(i, [("tba", [-12], 1, 0.0), ("tbn", [-12, -5], 2, 0.3)], "beamlow")

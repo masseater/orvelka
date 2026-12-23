@@ -37,6 +37,15 @@ def finisher(i, r):
     return layer((gong, 2), (boom, -4), (chain, -10, 30), (rise, -8))
 
 
+@sound(-18, 4, 0.7, glue=1.4, drive=1)
+def sever(i, r):
+    cord = decay(eq(take(["f:394185", "f:394178", "f:394185", "f:394180"][i], 0.4, semi=[1, 2, 3, 4][i], tail=0.2), ("hp", 110)), 0.4)
+    gut = decay(thrum("a1", 0.5, 1 + i % 4, 5), 0.32)
+    slip = vol(eq(take("f:394181", 0.4, semi=2 - i % 2), ("hp", 900)), [(0, -12), (0.06, 0), (0.3, -28)])
+    chime = decay(eq(take("f:245858", 0.6, semi=-0.69, tail=0.4), ("hp", 700)), 0.5)
+    return layer((cord, 0), (gut, -3), (slip, -5, 15), (chime, -15, 25))
+
+
 @sound(-17, 1, 1.5, glue=1.4, drive=1)
 def calm(i, r):
     steam = vol(eq(take("f:140036", 1.5, at=1.5, tail=0.6), ("hp", 300)), [(0, -6), (0.1, 0), (1.4, -34)])

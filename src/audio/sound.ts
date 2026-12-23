@@ -50,6 +50,7 @@ const DRUM = { free: 4 };
 const SKIRT = { reach: 15, slack: 1.6, gap: 0.06, least: 0.45, keep: 512 };
 const PARKED: ReadonlySet<string> = new Set(["laser", "mine", "wall", "drone", "fog", "pool"]);
 const BLOW = { heavy: 90, light: 30, accent: 0.6 };
+const BEAT = { topple: 0.05, sever: 0.04 };
 const TRIM = 0.94;
 const TOLL = { lull: 0.09, most: 0.34, yield: 0.5, hold: 0.42 };
 const GUNS: Record<string, SoundName> = {
@@ -373,6 +374,12 @@ export class Sound {
         break;
       case "down":
         say("down", e, deed);
+        break;
+      case "forced":
+        if (ours) say("topple", e, "key", { pick: w.setup.stage, gain: own ? 0.7 : 0.95, at: BEAT.topple });
+        break;
+      case "cut":
+        if (own) say("sever", e, "own", { at: BEAT.sever });
         break;
       case "wake":
         say("wake", e, act, { gain: 0.8 });

@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 182本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 186本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -72,6 +72,7 @@
 | [20131112_Bicycle_Bell_1](https://freesound.org/s/206080/) | Soundscape_Leuphana |
 | [Cell door 4.aiff](https://freesound.org/s/214232/) | kd_jack |
 | [Large Rocket Engine](https://freesound.org/s/237974/) | Zovex |
+| [Glass ding.wav](https://freesound.org/s/245858/) | blukotek |
 | [BOOMING PUNCHY EXPLOSION - close, big SCHOEPS MK41.wav](https://freesound.org/s/251759/) | misosound |
 | [Wine Glass Hit G#5](https://freesound.org/s/255650/) | spectral9 |
 | [Wine Glass Hit A5](https://freesound.org/s/255651/) | spectral9 |
@@ -181,7 +182,10 @@
 | [Shattering Glass.wav](https://freesound.org/s/389804/) | krnash |
 | [Tearing Cotton Cloth.wav](https://freesound.org/s/389805/) | krnash |
 | [swing](https://freesound.org/s/391952/) | ssierra1202 |
+| [Longbow Release 1.wav](https://freesound.org/s/394178/) | saturdaysoundguy |
 | [Arrow Loose and Flyby](https://freesound.org/s/394180/) | saturdaysoundguy |
+| [ARCHERY flyby 2.wav](https://freesound.org/s/394181/) | saturdaysoundguy |
+| [Arrow  Loose.wav](https://freesound.org/s/394185/) | saturdaysoundguy |
 | [Humming Electric Sound.mp3](https://freesound.org/s/394731/) | jasonlee3071 |
 | [Sword Movement Single 3](https://freesound.org/s/395264/) | deleted_user_6479820 |
 | [Sword Movement Single 1](https://freesound.org/s/395266/) | deleted_user_6479820 |
