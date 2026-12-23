@@ -46,9 +46,14 @@ const JET = { own: 0.3, other: 0.26 };
 const SHIP = { own: 0.36, other: 0.3, yield: 0.5 };
 const HOLD: Partial<Record<Look, number>> = { tracer: 0.028, missile: 0.07, fin: 0.05 };
 const DRUM = { free: 4 };
+const SKIRT = { reach: 15, slack: 1.6, gap: 0.06, least: 0.45, keep: 512 };
+const PARKED: ReadonlySet<string> = new Set(["laser", "mine", "wall", "drone", "fog", "pool"]);
+const HOT: ReadonlySet<Look> = new Set<Look>(["beam", "lance", "wave", "flare"]);
+const TRIM = 0.94;
+const TOLL = { lull: 0.09, most: 0.34, yield: 0.5, hold: 0.42 };
 const GUNS: Record<string, SoundName> = { "ballast|tracer": "gun", "outrigger|bolt": "battery" };
 const ALARM = { lock: "warnLock", shot: "warnShot", missile: "warnMissile", laser: "warnLaser", melee: "warnMelee", mine: "warnMine" } as const;
-const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.2, laser: 1.35, melee: 1.3, mine: 1.2 } as const;
+const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.35, laser: 1.35, melee: 1.5, mine: 1.2 } as const;
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "pose"] as const;
@@ -77,6 +82,9 @@ export class Sound {
   private alarmAt = new Map<string, number>();
   private recent = new Map<string, number>();
   private rung = new Map<number, number>();
+  private toll = new Map<number, { full: boolean; since: number }>();
+  private struck = -9;
+  private skirted = new Set<number>();
   private dry = new Set<number>();
   private held = new Map<string, number>();
   private winding = new Map<string, Voice>();
@@ -116,7 +124,9 @@ export class Sound {
     limiter.ratio.value = 20;
     limiter.attack.value = 0.002;
     limiter.release.value = 0.11;
-    limiter.connect(c.destination);
+    const trim = c.createGain();
+    trim.gain.value = TRIM;
+    limiter.connect(trim).connect(c.destination);
     this.out = c.createGain();
     this.out.gain.value = 0.7;
     this.out.connect(limiter);
@@ -245,12 +255,14 @@ export class Sound {
       const side = ears.length > 1 ? (ears.find((q) => q.slot === e.a || q.slot === e.b)?.bias ?? 0) * 0.8 : rank === "key" ? at.pan * 0.4 : 0;
       const gain = (cue.gain ?? 1) * (own ? 1 : at.vol * PRESENCE[rank as "near" | "far"]);
       if (gain < 0.035) return null;
+      if (rank === "key") this.struck = c.currentTime;
       return this.bank.play(c, name, this.bus(own ? { pan: side, far: 0, vol: 1 } : at, rank === "key" ? this.key : own ? this.own : this.field, wet * (own ? 0.5 : 1)), { ...cue, gain });
     };
     for (const e of w.events) if (!crowded || e.t === "over") this.tell(w, e, mine, say, ears);
     for (const h of bodies) this.jet(h, bySlot(w, h.slot)!, place, mine(h.slot), say);
     this.beams(w, place, mine);
     if (!crowded) this.alarms(w, ears, threats);
+    if (!crowded) this.skirt(w, ears);
     this.clock(w, ears, crowded);
     this.music.heat = this.pressure(w, ears);
   }
@@ -503,6 +515,31 @@ export class Sound {
     }
   }
 
+  private skirt(w: World, ears: Ear[]): void {
+    for (const s of w.shots) {
+      if (s.dead || PARKED.has(s.spec.kind) || this.skirted.has(s.id)) continue;
+      const v = Math.hypot(s.vx, s.vy, s.vz);
+      if (v < 1) continue;
+      for (const e of ears) {
+        const f = bySlot(w, e.slot)!;
+        if (f.team === s.team || f.hp <= 0 || s.hitMask & (1 << f.slot)) continue;
+        const [x, y, z] = [s.x - f.x, s.y - f.y - SYSTEM.body.center, s.z - f.z];
+        const past = (x * s.vx + y * s.vy + z * s.vz) / v;
+        if (past < 0 || past > v * SKIRT.slack) continue;
+        const [dx, dy, dz] = [x - s.vx / v * past, y - s.vy / v * past, z - s.vz / v * past];
+        const miss = Math.hypot(dx, dy, dz);
+        if (miss > SKIRT.reach) continue;
+        this.skirted.add(s.id);
+        const hot = HOT.has(s.spec.look);
+        if (!this.once(`skirt${hot}${e.slot}`, SKIRT.gap)) break;
+        const side = -Math.sin(Math.atan2(dx, dz) - e.heading) * Math.min(1, miss / 4);
+        this.bank.play(this.ctx!, hot ? "sear" : "whizz", this.bus({ pan: ears.length > 1 ? e.bias : side * 0.9, far: 0, vol: 1 }, this.own, 0.4), { gain: 1 - miss / SKIRT.reach * (1 - SKIRT.least) });
+        break;
+      }
+    }
+    if (this.skirted.size > SKIRT.keep) this.skirted = new Set([...this.skirted].slice(-SKIRT.keep / 2));
+  }
+
   private alarms(w: World, ears: Ear[], threats: Threat[][]): void {
     const c = this.ctx!;
     threats.forEach((list, i) => {
@@ -555,8 +592,15 @@ export class Sound {
       this.wind(f, pan);
       const at = RUNGS.find((k) => f.ex >= k) ?? 0;
       const rung = this.rung.get(e.slot) ?? at;
-      if (at > rung && !f.burstLeft) ring("gauge", this.ui, { pick: at === 100 ? 1 : 0, gain: at === 100 ? 1.1 : 0.95 });
+      if (at > rung && !f.burstLeft) this.toll.set(e.slot, { full: at === 100, since: c.currentTime });
       this.rung.set(e.slot, at > rung || f.ex < rung - 4 ? at : rung);
+      const due = this.toll.get(e.slot);
+      if (due && (f.burstLeft || f.hp <= 0)) this.toll.delete(e.slot);
+      else if (due && (c.currentTime - this.struck > TOLL.lull || c.currentTime - due.since > TOLL.most)) {
+        this.toll.delete(e.slot);
+        if (!silent) this.makeWay(TOLL.yield, TOLL.hold);
+        ring("gauge", this.ui, { pick: due.full ? 1 : 0, gain: due.full ? 1.1 : 0.95 });
+      }
       if (f.boost > REFUEL || f.hp <= 0) this.dry.delete(e.slot);
       else if (f.boost <= 0 && !this.dry.has(e.slot)) {
         this.dry.add(e.slot);
@@ -601,6 +645,8 @@ export class Sound {
     this.lasers.clear();
     for (const v of this.winding.values()) if (v.ends > c.currentTime) this.bank.end(v, c, 0.03);
     this.rung.clear();
+    this.toll.clear();
+    this.skirted.clear();
     this.dry.clear();
     this.held.clear();
     this.winding.clear();

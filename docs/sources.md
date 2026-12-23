@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 148本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 151本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -151,8 +151,11 @@
 | [bmb0.wav](https://freesound.org/s/388553/) | suzenako |
 | [caja3.wav](https://freesound.org/s/388556/) | suzenako |
 | [Train Air Brake 02.wav](https://freesound.org/s/388565/) | totalcult |
+| [Small Knife Whoosh.wav](https://freesound.org/s/389690/) | meggiepie |
 | [Tiny Hammer on Stone.wav](https://freesound.org/s/389692/) | meggiepie |
 | [Shattering Glass.wav](https://freesound.org/s/389804/) | krnash |
+| [Tearing Cotton Cloth.wav](https://freesound.org/s/389805/) | krnash |
+| [swing](https://freesound.org/s/391952/) | ssierra1202 |
 | [Arrow Loose and Flyby](https://freesound.org/s/394180/) | saturdaysoundguy |
 | [Humming Electric Sound.mp3](https://freesound.org/s/394731/) | jasonlee3071 |
 | [Sword Movement Single 3](https://freesound.org/s/395264/) | deleted_user_6479820 |

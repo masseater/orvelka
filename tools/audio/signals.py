@@ -130,7 +130,7 @@ def tow(i, r):
     return layer((chain, -2), (last, 0, 380))
 
 
-@sound(-22, 2, 0.4, glue=0, drive=0)
+@sound(-20, 2, 0.4, glue=0, drive=0)
 def search(i, r):
     tick = eq(take(CLICK.format([75, 63][i]), 0.12, semi=3), ("hp", 400))
     ping = decay(eq(take("f:383598", 0.35, semi=5 * i - 2, tail=0.2), ("hp", 1200)), 0.25)

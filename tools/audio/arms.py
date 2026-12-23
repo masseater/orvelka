@@ -139,7 +139,7 @@ def dart(i, r):
     return layer((snap, 0), (string, -4), (air, -3, 6), (ping, -14, 2))
 
 
-@sound(-16.5, 4, 0.6, drive=2)
+@sound(-14.5, 4, 0.6, drive=2)
 def barnacle(i, r):
     clank = decay(take("f:340533", 0.4, hit=i, semi=1, tail=0.2), 0.4)
     suck = eq(take("f:386182", 0.2, semi=-5 + i), ("hp", 200))

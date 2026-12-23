@@ -172,3 +172,23 @@ def settle(x, want=-20):
     x = x * 10 ** ((want - rms(x)) / 20)
     peak = float(np.abs(x).max())
     return (np.tanh(x / 0.7) * 0.7 if peak > 0.7 else x).astype(np.float32)
+
+
+@sound(-17, 5, 0.6, drive=1)
+def whizz(i, r):
+    shape = [(0, -26), (0.05, 0), (0.12, -4), (0.42, -36)]
+    arrow = eq(bend(take(WHIP[i % 3], 0.44, semi=3, tail=0.1), [(0, 8), (0.05, 5), (0.1, 0.5 * i), (0.4, -8)], 0.42), ("hp", 220))
+    cable = eq(bend(take("f:391952", 0.38, semi=0.6 * i - 2, tail=0.1), [(0, 7), (0.05, 4), (0.1, -1), (0.4, -8)], 0.4), ("hp", 500))
+    knife = eq(bend(take("f:389690", 0.9, at=0.46, semi=0.6 * i - 4, tail=0.1), [(0, 7), (0.05, 4), (0.1, -1), (0.4, -7)], 0.42), ("hp", 1200))
+    tear = eq(take("f:389805", 0.3, hit=i % 3, semi=0.6 * i + 1, tail=0.1), ("hp", 1400))
+    return layer((vol(unit(arrow), shape), 0), (vol(unit(cable), shape), -3), (vol(unit(knife), shape), -4), (vol(unit(tear), shape), -13))
+
+
+@sound(-17, 5, 0.75, drive=1)
+def sear(i, r):
+    shape = [(0, -24), (0.06, 0), (0.15, -4), (0.55, -36)]
+    drop = [(0, 8), (0.06, 5), (0.13, -1), (0.55, -9)]
+    gas = eq(bend(take(["f:349790", "f:349786", "f:349790", "f:349786", "f:349790"][i], 0.8, at=[0.24, 0.42, 0.28, 1.44, 0.33][i], semi=-2 + 0.6 * i, tail=0.1), drop, 0.6), ("hp", 260), ("lp", 10000))
+    fire = eq(bend(take(FIRE, 1.4, at=1.2 + 0.8 * i, tail=0.02), drop, 0.6), ("hp", 70), ("lp", 2600))
+    arc = eq(bend(take(SPIN, 1.2, at=0.1 + 0.14 * i, semi=2, tail=0.02), drop, 0.55), ("hp", 500), ("lp", 9000))
+    return layer((vol(unit(gas), shape), 0), (vol(unit(fire), shape), -1), (vol(unit(arc), shape), -7))
