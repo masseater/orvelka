@@ -304,6 +304,28 @@ const KIND: Record<string, Kind> = {
     size: (a) => ETCHINGS[a]!.size,
     draw: (g, _w, _h, ink, a) => ETCHINGS[a]!.draw(g, ink),
   },
+  arc: {
+    size: () => [440, 440],
+    draw: (g, w, _h, ink, t) => {
+      const [top, low] = t.split("+") as [string, string?];
+      const r = 190, gap = 1.2;
+      const round = (text: string, under: boolean): void => {
+        const k = Math.min(4.6, (0.72 * r) / (wide(text) * gap)), span = (wide(text) * k * gap) / r;
+        let run = 0;
+        for (const c of text) {
+          const own = (c === " " ? 3 : (STROKES[c]?.[0] ?? 4)) + TRACK, a = ((run + (own - TRACK) / 2) * k * gap) / r - span / 2;
+          g.save();
+          g.translate(w / 2, w / 2);
+          g.rotate(under ? -a : a);
+          write(g, c, (-(own - TRACK) * k) / 2, (under ? r : -r) + k * 3.5, k, 1.7, ink);
+          g.restore();
+          run += own;
+        }
+      };
+      round(top, false);
+      if (low) round(low, true);
+    },
+  },
   code: {
     size: () => [120, 40],
     draw: (g, w, h, ink) => {

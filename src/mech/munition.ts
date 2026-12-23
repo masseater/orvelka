@@ -2,7 +2,6 @@ import type { BufferGeometry } from "three/webgpu";
 import { Builder, MAT, type Palette } from "./build.ts";
 import { bell, merge, rod } from "./kit.ts";
 import { type Poly, type V2, hull, lathe, slab, tube } from "./poly.ts";
-import { FENDER_PAINT } from "./fender.ts";
 import { read } from "./index.ts";
 import { LIMPET_PAINT } from "./limpet.ts";
 import { scatter } from "./pack.ts";
@@ -30,14 +29,6 @@ function make(name: string, seed: number, list: { p: Poly; b?: number }[], palet
   g.deleteAttribute("skinWeight");
   return g;
 }
-
-const torus = (R: number, r: number, n: number, m: number): Poly => {
-  const p = lathe(Array.from({ length: m + 1 }, (_, i): V2 => [R + Math.cos((i / m) * Math.PI * 2) * r, Math.sin((i / m) * Math.PI * 2) * r]), n, main, "y", [false, false]);
-  p.faces.forEach((f, i) => {
-    if (Math.floor(((i % n) + 1) / (n / 8)) % 2) f.mat = second;
-  });
-  return p;
-};
 
 const MAKERS: Record<string, () => BufferGeometry> = {
   shell: () => make("shell", 1, [
@@ -96,10 +87,6 @@ const MAKERS: Record<string, () => BufferGeometry> = {
     plates.push({ p: merge(...[-7.4, 7.4].flatMap((x) => [rod([x, 9, 0], [x * 0.94, 0, 5.4], 0.42, steel), rod([x, 9, 0], [x * 0.94, 0, -5.4], 0.42, steel)])) });
     return make("wall", 9, plates);
   },
-  buoy: () => make("buoy", 15, [
-    { p: torus(1.36, 0.56, 32, 12), b: 0.01 },
-    { p: merge(...[0.39, 1.96, 3.53, 5.1].map((a) => tube([0, 0.4, 1.1, 1.5].map((k, i): [number, number, number] => [Math.cos(a + k) * (i % 3 ? 2.12 : 1.9), 0, Math.sin(a + k) * (i % 3 ? 2.12 : 1.9)]), 0.07, brass, 6))), b: 0.008 },
-  ], FENDER_PAINT),
   barnacle: () => {
     const cone = lathe([[1.9, 0], [2.0, 0.2], [1.6, 0.9], [1.0, 1.7], [0.5, 2.2]], 16, main, "y").seam([0, 0.5, 0], [0, 1, 0], 0.2, second);
     const legs = merge(...[0, 1, 2, 3, 4, 5].map((i) => hull([{ y: 0, w: 0.3, d: 0.8, z: 2.0, c: 0.08 }, { y: 0.5, w: 0.3, d: 1.1, z: 1.6, c: 0.08 }], accent).turn(0, (i * Math.PI) / 3 + 0.52, 0)));

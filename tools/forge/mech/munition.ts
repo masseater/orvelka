@@ -1,5 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
 import { CUTWATER, sword } from "./cutwater.ts";
+import { FENDER, thrown } from "./fender.ts";
 import { FID, stitch } from "./fid.ts";
 import { FRESNEL, relay } from "./fresnel.ts";
 import { HARPOON, dartHead } from "./harpoon.ts";
@@ -21,5 +22,6 @@ export default function munition(): Blueprint {
   item("needle", FID, () => stitch(b));
   item("dart", SEXTANT, () => wander(b));
   item("spear", HARPOON, () => dartHead(b));
+  item("buoy", FENDER, () => thrown(b));
   return b;
 }

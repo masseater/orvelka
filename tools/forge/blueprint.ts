@@ -32,6 +32,7 @@ export interface Mark {
   up?: V3;
   turn?: number;
   deep?: number;
+  free?: boolean;
 }
 
 export interface PartOptions {
@@ -112,7 +113,7 @@ export class Blueprint {
         const h = m.h ?? m.w / aspect(m.key);
         let at: V3;
         try {
-          at = settle(dist, m.at, m.n);
+          at = m.free ? m.at : settle(dist, m.at, m.n);
         } catch {
           throw new Error(`${this.id} ${bone} ${o.name ?? ""}: ${m.key} misses the surface`);
         }

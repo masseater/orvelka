@@ -1,13 +1,12 @@
 import { fileOf } from "../files.ts";
 import type { MechModel } from "./build.ts";
-import { fender } from "./fender.ts";
 import { foghorn } from "./foghorn.ts";
 import { limpet } from "./limpet.ts";
 import { geometryOf, open, unpack } from "./pack.ts";
 import { semaphore } from "./semaphore.ts";
 
-const make: Record<string, () => MechModel> = { fender, foghorn, limpet, semaphore };
-const PACKED = ["halyard", "cutwater", "bollard", "kedge", "fresnel", "fid", "sextant", "harpoon"];
+const make: Record<string, () => MechModel> = { foghorn, limpet, semaphore };
+const PACKED = ["halyard", "cutwater", "bollard", "kedge", "fresnel", "fid", "sextant", "harpoon", "fender"];
 
 export async function read(name: string): Promise<Uint8Array> {
   if (import.meta.env.SSR) {
