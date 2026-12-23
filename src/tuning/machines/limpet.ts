@@ -19,7 +19,7 @@ export const limpet: MachineSpec = {
     assist: "呼ばない。据えた砲台がその役をする",
     style: { melee: 0.12, high: 0.1, hop: 0.2 },
   },
-  hp: 570, dashes: 6, lock: 156, walk: 0.42, rise: 0.94, dash: 3.06, cruise: 1.82, turn: 4.8 * DEG, crawler: true,
+  hp: 540, dashes: 6, lock: 156, walk: 0.42, rise: 0.94, dash: 3.06, cruise: 1.82, turn: 4.8 * DEG, crawler: true,
   inertia: { hold: 0.984, push: 0.008, brake: 0.95, bend: 0.4 * DEG, low: 0.7 },
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 105, melee: 110 },
@@ -48,7 +48,7 @@ export const limpet: MachineSpec = {
       id: "limpet.main", label: "双管銃", help: "左右の腕から1発ずつ", weapon: "shot", ammo: { max: 7, reload: 175, mode: "each" },
       use: { for: "poke", at: [20, 156], weight: 3 },
       start: 14, total: 34, move: "free", face: "arc",
-      spawns: sides((s) => ({ at: s < 0 ? 14 : 18, from: [s * 3.4, 8, 5], shot: shot({ look: "shell", dmg: 42, corr: 0.16, down: 0.95, speed: 5.7, home: 0.42 * DEG, radius: 1.1, life: 84 }) })),
+      spawns: sides((s) => ({ at: s < 0 ? 14 : 18, from: [s * 3.4, 8, 5], shot: shot({ look: "shell", dmg: 40, corr: 0.16, down: 0.95, speed: 5.7, home: 0.42 * DEG, radius: 1.1, life: 84 }) })),
     }],
     sub: [{
       id: "limpet.sub", label: "這い貝", help: "近い敵へ這い寄って爆ぜる3つ", weapon: "shot", ammo: { max: 1, reload: 480, mode: "all" },

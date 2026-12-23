@@ -4,7 +4,7 @@ import { STRINGS, flurry, launcher, muzzleShot, pointBlank, through } from "../f
 import { type ActionDef, type MachineSpec, type ShotSpec, shot, spread, stage, swing } from "../moves.ts";
 
 const GUN: [number, number, number] = [3.6, 12, 12];
-const slug = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "lance", dmg: 84, corr: 0.3, down: 2, speed: 8.4, home: 0.4 * DEG, radius: 1.3, ...o });
+const slug = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "lance", dmg: 90, corr: 0.3, down: 2, speed: 8.4, home: 0.4 * DEG, radius: 1.3, ...o });
 const wound = (id: string, label: string, help: string, start: number, total: number, kick: number, o: Partial<ShotSpec>): ActionDef => ({
   id, label, help, weapon: "shot", feed: "capstan.main", use: { for: "poke", at: [24, 186], weight: 5 }, start, total, move: "free", face: "arc", arc: 85 * DEG, kick, mode: { set: 0 },
   spawns: [{ at: start, from: GUN, shot: slug(o) }],
@@ -34,14 +34,14 @@ export const capstan: MachineSpec = {
         id: "capstan.fly.main", label: "舳先砲", help: "変形中。舳先の向いた先へ撃つ。向きを合わせないと当たらない。巻胴は緩まない", weapon: "shot", feed: "capstan.main",
         use: { for: "poke", at: [40, 190], weight: 4 },
         start: 11, total: 34, move: "free", face: "keep", kick: 0.2,
-        spawns: [{ at: 11, from: [0, 2.6, 12.3], nose: 12 * DEG, shot: slug({ dmg: 92, speed: 8.8 }) }],
+        spawns: [{ at: 11, from: [0, 2.6, 12.3], nose: 12 * DEG, shot: slug({ dmg: 96, speed: 8.8 }) }],
       },
       sub: {
         id: "capstan.fly.sub", label: "空巻き", help: "変形中。飛びながら巻胴を1回巻く", weapon: "special", cost: 300, mode: { wind: 3 },
         use: { for: "power", at: [60, 400], weight: 2 },
         start: 14, total: 30, move: "free", face: "keep", pace: 0.88,
       },
-      melee: through("capstan.fly.melee", "舳先当て", 4.4, { dmg: 92, corr: 0.2, start: 12, reach: 16, launch: [1.6, 1] }, { rush: 30, speed: 4.1, bend: 2 * DEG }),
+      melee: through("capstan.fly.melee", "舳先当て", 4.4, { dmg: 98, corr: 0.2, start: 12, reach: 16, launch: [1.6, 1] }, { rush: 30, speed: 4.1, bend: 2 * DEG }),
     },
   },
   charge: { shot: 105, melee: 110 },
@@ -66,14 +66,14 @@ export const capstan: MachineSpec = {
         start: 15, total: 38, move: "free", face: "arc", arc: 85 * DEG, kick: 0.12,
         spawns: [{ at: 15, from: GUN, shot: slug() }],
       },
-      wound("capstan.main.one", "一巻き砲", "一巻きのとき。太く速い一発。撃つと緩む", 16, 40, 0.3, { dmg: 108, down: 2.5, speed: 9, radius: 1.5 }),
-      wound("capstan.main.two", "二巻き砲", "二巻きのとき。当たれば吹き飛ばす。撃つと緩む", 17, 43, 0.5, { dmg: 130, corr: 0.35, down: 3, hit: "knock", speed: 9.6, home: 0.38 * DEG, radius: 1.8 }),
-      wound("capstan.main.three", "三巻き砲", "三巻きのとき。いちばん重い一発。反動で大きく下がり、撃つと緩む", 18, 47, 0.8, { dmg: 158, corr: 0.4, down: 4, hit: "knock", speed: 10.2, home: 0.36 * DEG, radius: 2.2 }),
+      wound("capstan.main.one", "一巻き砲", "一巻きのとき。太く速い一発。撃つと緩む", 16, 40, 0.3, { dmg: 114, down: 2.5, speed: 9, radius: 1.5 }),
+      wound("capstan.main.two", "二巻き砲", "二巻きのとき。当たれば吹き飛ばす。撃つと緩む", 17, 43, 0.5, { dmg: 138, corr: 0.35, down: 3, hit: "knock", speed: 9.6, home: 0.38 * DEG, radius: 1.8 }),
+      wound("capstan.main.three", "三巻き砲", "三巻きのとき。いちばん重い一発。反動で大きく下がり、撃つと緩む", 18, 47, 0.8, { dmg: 166, corr: 0.4, down: 4, hit: "knock", speed: 10.2, home: 0.36 * DEG, radius: 2.2 }),
       {
         id: "capstan.main.reverse", label: "ほどき砲", help: "逆巻きのとき。反動が消え、出が速くなる", weapon: "shot", feed: "capstan.main",
         use: { for: "poke", at: [24, 186], weight: 2.9 },
         start: 12, total: 29, move: "free", face: "arc", arc: 110 * DEG,
-        spawns: [{ at: 12, from: GUN, shot: slug({ dmg: 84, speed: 8.8, home: 0.46 * DEG }) }],
+        spawns: [{ at: 12, from: GUN, shot: slug({ dmg: 90, speed: 8.8, home: 0.46 * DEG }) }],
       },
     ],
     sub: [{
@@ -94,7 +94,7 @@ export const capstan: MachineSpec = {
       id: "capstan.spshot", label: "絡め綱", help: "重りの付いた綱を投げて絡める。当たった相手は5秒のあいだ足が鈍る", weapon: "shot", ammo: { max: 1, reload: 480, mode: "all" },
       use: { for: "poke", at: [20, 140], weight: 3.9 },
       start: 13, total: 40, move: "stop", slip: 0.95, face: "follow",
-      spawns: [{ at: 13, from: [-3, 12, 5], shot: shot({ look: "hook", dmg: 44, corr: 0.15, down: 0.8, speed: 6, home: 0.9 * DEG, radius: 1.4, slow: 300 }) }],
+      spawns: [{ at: 13, from: [-3, 12, 5], shot: shot({ look: "hook", dmg: 48, corr: 0.15, down: 0.8, speed: 6, home: 0.9 * DEG, radius: 1.4, slow: 300 }) }],
     },
     spMelee: {
       id: "capstan.spmelee", label: "逆巻き", help: "巻胴がほどける勢いで、レバーの向きへ滑る。巻いてあれば、1巻きにつき3.5秒のあいだ速くなり、主射の反動が消える", weapon: "special", cost: 700, mode: { release: 4, frames: 210 },
@@ -106,7 +106,7 @@ export const capstan: MachineSpec = {
       id: "capstan.cs", label: "芯抜き", help: "二人まとめて貫く長い一発。巻胴は緩まない", weapon: "shot",
       use: { for: "punish", at: [50, 200], weight: 9.6 },
       start: 16, total: 54, move: "stop", slip: 0.93, face: "follow", camera: cam.snipe(16),
-      spawns: [{ at: 16, from: GUN, shot: shot({ look: "lance", dmg: 112, corr: 0.35, down: 3, hit: "knock", speed: 10.4, home: 0.16 * DEG, radius: 1.4, pierce: true }) }],
+      spawns: [{ at: 16, from: GUN, shot: shot({ look: "lance", dmg: 122, corr: 0.35, down: 3, hit: "knock", speed: 10.4, home: 0.16 * DEG, radius: 1.4, pierce: true }) }],
     },
     super: {
       id: "capstan.super", label: "総巻き戻し", help: "覚醒中の一度きり。巻胴を一気に逆回転させ、重い弾を8発撃ち込む", weapon: "shot",
@@ -115,10 +115,10 @@ export const capstan: MachineSpec = {
     },
   },
   melee: {
-    n: swing("capstan.n", "棒打ち 三段", [stage({ dmg: 72, corr: 0.2, down: 1.7, start: 13, reach: 15.5, camera: cam.cut(44) }), stage({ dmg: 62, corr: 0.12, down: 0.3, start: 10, reach: 15.5, camera: cam.cut(52) }), stage({ dmg: 90, corr: 0.12, down: 1, start: 12, total: 46, reach: 15.5, hit: "knock", launch: [2, 0.8], camera: cam.finish(40) })], { rush: 24, speed: 2.9 }),
+    n: swing("capstan.n", "棒打ち 三段", [stage({ dmg: 76, corr: 0.2, down: 1.7, start: 13, reach: 15.5, camera: cam.cut(44) }), stage({ dmg: 66, corr: 0.12, down: 0.3, start: 10, reach: 15.5, camera: cam.cut(52) }), stage({ dmg: 96, corr: 0.12, down: 1, start: 12, total: 46, reach: 15.5, hit: "knock", launch: [2, 0.8], camera: cam.finish(40) })], { rush: 24, speed: 2.9 }),
     f: swing("capstan.f", "押し回し", [stage({ dmg: 92, corr: 0.2, down: 1.9, start: 13, total: 46, hit: "knock", launch: [2.7, 0.5], lunge: 2.1, camera: cam.finish(38, { orbit: 48, dolly: 0.82 }) })], { rush: 28, speed: 3.1 }),
     s: swing("capstan.s", "回し棒 二段", [stage({ dmg: 66, corr: 0.2, down: 1.7, start: 13, arc: 120 * DEG, reach: 16.5, camera: cam.cut(46) }), stage({ dmg: 82, corr: 0.15, down: 1, start: 11, total: 46, arc: 120 * DEG, reach: 16.5, hit: "knock", launch: [1.2, 1.1], camera: cam.finish(40, { orbit: 54 }) })], { rush: 22, speed: 2.8, bend: 4 * DEG }),
     b: swing("capstan.b", "棒落とし", [stage({ dmg: 80, corr: 0.2, down: 2, start: 15, total: 46, hit: "bounce", launch: [0.5, -1.1], camera: cam.finish(38, { orbit: 40, dolly: 0.86, rise: -12 }) })], { rush: 18 }),
-    d: through("capstan.d", "巻き抜け", 3.6, { dmg: 88, corr: 0.2, start: 15, reach: 16, launch: [0.9, 1.1] }, { rush: 24, speed: 3.4 }),
+    d: through("capstan.d", "巻き抜け", 3.6, { dmg: 94, corr: 0.2, start: 15, reach: 16, launch: [0.9, 1.1] }, { rush: 24, speed: 3.4 }),
   },
 };

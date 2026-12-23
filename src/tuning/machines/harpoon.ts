@@ -18,7 +18,7 @@ export const harpoon: MachineSpec = {
     exception: "射撃派生は槍を手放し、素手になる。すぐ終わる強制ダウンの代わりに、槍が戻るまで格闘が短くなる",
     style: { melee: 0.4, high: 0.26, hop: 0.5 },
   },
-  hp: 690, dashes: 7, lock: 158, walk: 0.47, rise: 1.06, dash: 3.5, cruise: 1.93, turn: 5.2 * DEG, crawler: false,
+  hp: 710, dashes: 7, lock: 158, walk: 0.47, rise: 1.06, dash: 3.5, cruise: 1.93, turn: 5.2 * DEG, crawler: false,
   inertia: { hold: 0.992, push: 0.011, brake: 0.965, bend: 0.7 * DEG, low: 0.65 },
   modes: [{ name: "槍", speed: 1, dashes: 7 }, { name: "素手", speed: 1.05, dashes: 8, reach: 0.78 }],
   charge: { shot: 85, melee: 105 },

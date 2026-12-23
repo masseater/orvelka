@@ -6,9 +6,9 @@ import { type MachineSpec, type ShotSpec, type Spawn, shot, sides, spread, stage
 const GUN: [number, number, number] = [5.8, 10.2, 9.4];
 const AWAY: [number, number, number] = [30, 11, 4];
 const ray = (o: Partial<ShotSpec> = {}): ShotSpec =>
-  shot({ look: "laser", kind: "laser", dmg: 15, corr: 0.045, down: 0.3, speed: 17, home: 0.42 * DEG, radius: 1.5, life: 42, every: 3, pierce: true, ...o });
-const round = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "bolt", dmg: 52, corr: 0.24, down: 1.35, speed: 6, home: 0.44 * DEG, radius: 1.1, life: 100, ...o });
-const torpedo = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "torpedo", dmg: 28, corr: 0.13, down: 0.8, speed: 3.2, home: 1.5 * DEG, radius: 1, life: 150, blast: 4, ...o });
+  shot({ look: "laser", kind: "laser", dmg: 16, corr: 0.045, down: 0.3, speed: 17, home: 0.42 * DEG, radius: 1.5, life: 42, every: 3, pierce: true, ...o });
+const round = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "bolt", dmg: 56, corr: 0.24, down: 1.35, speed: 6, home: 0.44 * DEG, radius: 1.1, life: 100, ...o });
+const torpedo = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "torpedo", dmg: 31, corr: 0.13, down: 0.8, speed: 3.2, home: 1.5 * DEG, radius: 1, life: 150, blast: 4, ...o });
 const salvo = (from: [number, number, number], at: number): Spawn[] =>
   spread(3, (i) => sides((s): Spawn => ({ at: at + i * 3, from: [s * (from[0] + (i - 1) * 0.95), from[1], from[2]], yaw: -s * (26 + i * 10) * DEG, pitch: (12 + i * 8) * DEG, shot: torpedo() }))).flat();
 
@@ -26,7 +26,7 @@ export const outrigger: MachineSpec = {
     assist: "呼ばない。離した浮きが横から撃つ",
     style: { melee: 0.12, high: 0.3, hop: 0.36, fly: 0.74 },
   },
-  hp: 610, dashes: 6, lock: 180, walk: 0.42, rise: 1, dash: 3.1, cruise: 1.86, turn: 4.4 * DEG, crawler: false,
+  hp: 640, dashes: 6, lock: 180, walk: 0.42, rise: 1, dash: 3.1, cruise: 1.86, turn: 4.4 * DEG, crawler: false,
   inertia: { hold: 0.988, push: 0.01, brake: 0.96, bend: 0.6 * DEG, low: 0.66 },
   modes: [{ name: "抱え", speed: 1, dashes: 6 }, { name: "張り出し", speed: 0.95, dashes: 6 }],
   morph: {
@@ -36,7 +36,7 @@ export const outrigger: MachineSpec = {
         id: "outrigger.fly.main", label: "舷側砲", help: "変形中。左右の浮きから交互に、前寄りの向きへ撃ち続ける", weapon: "shot", feed: "outrigger.main",
         use: { for: "poke", at: [30, 170], weight: 5 },
         start: 9, total: 26, move: "free", face: "keep", loop: { from: 9, to: 24, swap: true },
-        spawns: [{ at: 9, from: [6.4, 3.4, 6.7], nose: 38 * DEG, shot: round({ dmg: 47 }) }],
+        spawns: [{ at: 9, from: [6.4, 3.4, 6.7], nose: 38 * DEG, shot: round({ dmg: 51 }) }],
       },
       sub: {
         id: "outrigger.fly.sub", label: "艇首魚雷", help: "変形中。舳先の左右から短い魚雷を放つ", weapon: "shot", feed: "outrigger.sub",
@@ -75,7 +75,7 @@ export const outrigger: MachineSpec = {
       id: "outrigger.main.away", label: "張り出し砲", help: "浮きを離しているとき。左右30mの所から交互に撃つ", weapon: "shot", feed: "outrigger.main",
       use: { for: "poke", at: [20, 180], weight: 5 },
       start: 13, total: 32, move: "free", face: "arc", arc: 120 * DEG, loop: { from: 13, to: 29, swap: true },
-      spawns: [{ at: 13, from: GUN, away: AWAY, shot: round({ dmg: 47, home: 0.5 * DEG }) }],
+      spawns: [{ at: 13, from: GUN, away: AWAY, shot: round({ dmg: 51, home: 0.5 * DEG }) }],
     }],
     sub: [{
       id: "outrigger.sub", label: "短魚雷", help: "左右から3本ずつ。遅いが、大きく曲がって追い続ける", weapon: "shot", ammo: { max: 2, reload: 400, mode: "each" },
@@ -114,7 +114,7 @@ export const outrigger: MachineSpec = {
       id: "outrigger.cs", label: "挟み砲", help: "左右の浮きから撃った2発が、相手のところで交わる", weapon: "shot",
       use: { for: "punish", at: [40, 180], weight: 2.2 },
       start: 16, total: 48, move: "stop", slip: 0.93, face: "follow", camera: cam.burst(16),
-      spawns: sides((s) => ({ at: 16, from: [s * GUN[0], GUN[1], GUN[2]], away: [s * AWAY[0], AWAY[1], AWAY[2]], shot: shot({ look: "shell", dmg: 66, corr: 0.3, down: 2.5, hit: "knock", speed: 7.4, home: 0.3 * DEG, radius: 1.6, blast: 5 }) })),
+      spawns: sides((s) => ({ at: 16, from: [s * GUN[0], GUN[1], GUN[2]], away: [s * AWAY[0], AWAY[1], AWAY[2]], shot: shot({ look: "shell", dmg: 72, corr: 0.3, down: 2.5, hit: "knock", speed: 7.4, home: 0.3 * DEG, radius: 1.6, blast: 5 }) })),
     },
     super: {
       id: "outrigger.super", label: "両舷斉射", help: "覚醒中の一度きり。左右へ広げた浮きと胴の砲で撃ち込み続ける", weapon: "shot",
@@ -124,10 +124,10 @@ export const outrigger: MachineSpec = {
     },
   },
   melee: {
-    n: swing("outrigger.n", "浮き打ち 二段", [stage({ dmg: 58, corr: 0.2, down: 1.7, start: 14, camera: cam.cut(44) }), stage({ dmg: 72, corr: 0.18, down: 1.3, start: 13, total: 46, hit: "knock", launch: [2.1, 0.7], camera: cam.finish(38) })], { approach: 15, hold: 12.5, rush: 18, speed: 2.5 }),
-    f: swing("outrigger.f", "舷当て", [stage({ dmg: 76, corr: 0.2, down: 1.9, start: 14, total: 46, hit: "knock", launch: [2.8, 0.5], lunge: 2, camera: cam.finish(38, { orbit: 48 }) })], { approach: 15, hold: 12.5, rush: 24, speed: 2.8 }),
+    n: swing("outrigger.n", "浮き打ち 二段", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 14, camera: cam.cut(44) }), stage({ dmg: 78, corr: 0.18, down: 1.3, start: 13, total: 46, hit: "knock", launch: [2.1, 0.7], camera: cam.finish(38) })], { approach: 15, hold: 12.5, rush: 18, speed: 2.5 }),
+    f: swing("outrigger.f", "舷当て", [stage({ dmg: 82, corr: 0.2, down: 1.9, start: 14, total: 46, hit: "knock", launch: [2.8, 0.5], lunge: 2, camera: cam.finish(38, { orbit: 48 }) })], { approach: 15, hold: 12.5, rush: 24, speed: 2.8 }),
     s: swing("outrigger.s", "腕木回し 二段", [stage({ dmg: 52, corr: 0.2, down: 1.7, start: 14, arc: 130 * DEG, reach: 17, camera: cam.cut(46) }), stage({ dmg: 62, corr: 0.18, down: 1.3, start: 13, total: 46, arc: 130 * DEG, reach: 17, hit: "knock", launch: [1.4, 1], camera: cam.finish(38, { orbit: 54 }) })], { approach: 16, hold: 13, rush: 16, speed: 2.4, bend: 4.4 * DEG }),
     b: swing("outrigger.b", "浮き伏せ", [stage({ dmg: 72, corr: 0.2, down: 2, start: 16, total: 46, hit: "hard", launch: [0.4, -0.9], camera: cam.finish(38, { orbit: 36, dolly: 0.9, rise: -10 }) })], { approach: 15, hold: 12.5, rush: 14, speed: 2.4 }),
-    d: through("outrigger.d", "流し腕木", 3.1, { dmg: 70, corr: 0.2, start: 17, reach: 17, arc: 110 * DEG, launch: [1, 1] }, { rush: 20, speed: 3 }),
+    d: through("outrigger.d", "流し腕木", 3.1, { dmg: 76, corr: 0.2, start: 17, reach: 17, arc: 110 * DEG, launch: [1, 1] }, { rush: 20, speed: 3 }),
   },
 };

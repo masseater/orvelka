@@ -20,7 +20,7 @@ export const cutwater: MachineSpec = {
     assist: "HARPOON に槍で突かせる。痺れて止まった相手へ自分が入る",
     style: { melee: 0.95, high: 0.2, hop: 0.55 },
   },
-  hp: 710, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
+  hp: 690, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
   inertia: { hold: 0.994, push: 0.012, brake: 0.965, bend: 0.8 * DEG, low: 0.65 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 80, melee: 100 },
@@ -130,6 +130,6 @@ export const cutwater: MachineSpec = {
       stage({ dmg: 70, corr: 0.13, down: 1, start: 11, total: 44, hit: "knock", launch: [1, 1.2], arc: 115 * DEG, reach: 15.5, camera: cam.finish(38, { roll: 4 }) }),
     ], { rush: 30, speed: 3.35, bend: 6 * DEG }),
     b: pounce("cutwater.b", "波落とし", "跳び上がり、大剣の重さで真っ逆さまに落ちる", { lift: 1.6, speed: 3.2, sink: 2.8 }, { dmg: 82, reach: 16.5, arc: 100 * DEG }),
-    d: through("cutwater.d", "通り波", 4, { dmg: 76, start: 13, reach: 15.5 }, { rush: 32, speed: 3.9 }),
+    d: through("cutwater.d", "通り波", 4, { dmg: 74, start: 13, reach: 15.5 }, { rush: 32, speed: 3.9 }),
   },
 };

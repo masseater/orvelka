@@ -12,7 +12,7 @@ const shell = (i: number, x: number, z: number, dmg: number): Spawn => ({ at: 14
 const flare: ShotSpec = shot({
   look: "flare", kind: "drone", dmg: 0, speed: 4.4, home: 1, seek: 22, park: 70, radius: 1.8, life: 480, delay: 9999, hp: 1,
   relay: ["semaphore.sub", "semaphore.sub.side", "semaphore.sub.back", "semaphore.again", "semaphore.cs"],
-  child: shot({ look: "flare", dmg: 33, corr: 0.15, down: 1, speed: 4.4, home: 2.4 * DEG, radius: 1.5, blast: 4, life: 90 }),
+  child: shot({ look: "flare", dmg: 31, corr: 0.15, down: 1, speed: 4.4, home: 2.4 * DEG, radius: 1.5, blast: 4, life: 90 }),
 });
 
 export const semaphore: MachineSpec = {
@@ -30,7 +30,7 @@ export const semaphore: MachineSpec = {
     exception: "射撃派生は銃を押し当てず、目の前へ砲撃を落とさせる。攻め手を号令でそろえるため",
     style: { melee: 0.34, high: 0.36, hop: 0.55 },
   },
-  hp: 480, dashes: 7, lock: 166, walk: 0.5, rise: 1.1, dash: 3.36, cruise: 1.92, turn: 5.8 * DEG, crawler: false,
+  hp: 470, dashes: 7, lock: 166, walk: 0.5, rise: 1.1, dash: 3.36, cruise: 1.92, turn: 5.8 * DEG, crawler: false,
   inertia: { hold: 0.993, push: 0.013, brake: 0.965, bend: 1 * DEG, low: 0.65 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 100, melee: 110 },
@@ -65,7 +65,7 @@ export const semaphore: MachineSpec = {
       id: "semaphore.main", label: "旗先銃", help: "旗竿の先から撃つ", weapon: "shot", ammo: { max: 6, reload: 170, mode: "each" },
       use: { for: "poke", at: [24, 166], weight: 7.3 },
       start: 15, total: 34, move: "free", face: "arc", arc: 115 * DEG,
-      spawns: [{ at: 15, from: [2.4, 12, 10], shot: shot({ look: "beam", dmg: 58, corr: 0.3, down: 1.8, speed: 6.8, home: 0.5 * DEG, radius: 1 }) }],
+      spawns: [{ at: 15, from: [2.4, 12, 10], shot: shot({ look: "beam", dmg: 56, corr: 0.3, down: 1.8, speed: 6.8, home: 0.5 * DEG, radius: 1 }) }],
     }],
     sub: [{
       id: "semaphore.sub", label: "砲撃の合図", help: "相手の真上へ3発落とさせる", weapon: "shot", ammo: { max: 2, reload: 460, mode: "all" },
@@ -123,6 +123,6 @@ export const semaphore: MachineSpec = {
     f: swing("semaphore.f", "竿突き", [stage({ dmg: 66, corr: 0.2, down: 1.8, start: 9, total: 44, hit: "knock", launch: [2.5, 0.4], reach: 17.5, arc: 32 * DEG, lunge: 2.2, camera: cam.finish(38, { orbit: 50, dolly: 0.74, fov: -5 }) })], { rush: 29, speed: 3.35, approach: 16, hold: 14 }),
     s: swing("semaphore.s", "翻し 二段", [stage({ dmg: 47, corr: 0.18, down: 1.7, start: 11, arc: 115 * DEG, reach: 15.5, camera: cam.cut(46) }), stage({ dmg: 56, corr: 0.17, down: 1, start: 9, total: 42, arc: 115 * DEG, hit: "knock", launch: [1, 1.2], reach: 15.5, camera: cam.finish(36, { orbit: 56, dolly: 0.84, fov: 0 }) })], { rush: 25, speed: 3.2, bend: 5 * DEG, approach: 16, hold: 14 }),
     b: swing("semaphore.b", "掲揚", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.3, 1.8], reach: 15.5, camera: cam.loft(34) })], { rush: 18, approach: 16, hold: 14 }),
-    d: through("semaphore.d", "流し旗", 3.6, { dmg: 62, corr: 0.2, start: 14, reach: 15.5, launch: [0.6, 1.2] }, { rush: 23, speed: 3.4 }),
+    d: through("semaphore.d", "流し旗", 3.6, { dmg: 60, corr: 0.2, start: 14, reach: 15.5, launch: [0.6, 1.2] }, { rush: 23, speed: 3.4 }),
   },
 };

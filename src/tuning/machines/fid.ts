@@ -17,7 +17,7 @@ export const fid: MachineSpec = {
     assist: "呼ばない。一人で敵の周りを回るのが強み",
     style: { melee: 0.95, high: 0.24, hop: 0.7 },
   },
-  hp: 760, dashes: 8, lock: 128, walk: 0.5, rise: 1.14, dash: 3.68, cruise: 2.02, turn: 5.8 * DEG, crawler: false,
+  hp: 780, dashes: 8, lock: 128, walk: 0.5, rise: 1.14, dash: 3.68, cruise: 2.02, turn: 5.8 * DEG, crawler: false,
   inertia: { hold: 0.9965, push: 0.014, brake: 0.96, bend: 1.2 * DEG, low: 0.6 },
   modes: [{ name: "通常", speed: 1, dashes: 8 }],
   charge: { shot: 85, melee: 100 },

@@ -5,7 +5,7 @@ import { type MachineSpec, type ShotSpec, shot, sides, stage, swing } from "../m
 
 const lens = (o: Partial<ShotSpec> = {}): ShotSpec => shot({
   look: "lens", kind: "drone", dmg: 0, speed: 0, home: 0, radius: 2.6, life: 620, delay: 9999, shots: 4, hp: 1, relay: ["fresnel.main", "fresnel.cs"],
-  child: shot({ look: "beam", dmg: 50, corr: 0.2, down: 1.2, speed: 6.4, home: 0.3 * DEG }), ...o,
+  child: shot({ look: "beam", dmg: 46, corr: 0.2, down: 1.2, speed: 6.4, home: 0.3 * DEG }), ...o,
 });
 
 export const fresnel: MachineSpec = {
@@ -22,7 +22,7 @@ export const fresnel: MachineSpec = {
     assist: "呼ばない。レンズが二人目の射手になる",
     style: { melee: 0.14, high: 0.34, hop: 0.45 },
   },
-  hp: 760, dashes: 8, lock: 190, walk: 0.45, rise: 1.1, dash: 3.52, cruise: 1.96, turn: 4.8 * DEG, crawler: false,
+  hp: 740, dashes: 8, lock: 190, walk: 0.45, rise: 1.1, dash: 3.52, cruise: 1.96, turn: 4.8 * DEG, crawler: false,
   inertia: { hold: 0.99, push: 0.01, brake: 0.962, bend: 0.6 * DEG, low: 0.65 },
   modes: [{ name: "通常", speed: 1, dashes: 8 }],
   charge: { shot: 95, melee: 110 },
@@ -42,7 +42,7 @@ export const fresnel: MachineSpec = {
       id: "fresnel.main", label: "灯条ライフル", help: "置きレンズがあれば、同時に別の角度からも撃つ", weapon: "shot", ammo: { max: 7, reload: 150, mode: "each" },
       use: { for: "poke", at: [24, 190], weight: 8.8 },
       start: 16, total: 34, move: "free", face: "arc",
-      spawns: [{ at: 16, from: [2.6, 13, 8], shot: shot({ look: "beam", dmg: 80, speed: 7.8, home: 0.52 * DEG, radius: 1.1 }) }],
+      spawns: [{ at: 16, from: [2.6, 13, 8], shot: shot({ look: "beam", dmg: 76, speed: 7.8, home: 0.52 * DEG, radius: 1.1 }) }],
     }],
     sub: [{
       id: "fresnel.sub", label: "置きレンズ", help: "左右に2枚置く。主射と溜め撃ちに合わせて撃つ", weapon: "special", ammo: { max: 1, reload: 480, mode: "all" },
@@ -90,7 +90,7 @@ export const fresnel: MachineSpec = {
       id: "fresnel.cs", label: "集光", help: "太く速い一撃。置きレンズも同時に撃つ", weapon: "shot",
       use: { for: "punish", at: [70, 190], weight: 2 },
       start: 15, total: 52, move: "stop", slip: 0.93, face: "follow", camera: cam.snipe(15),
-      spawns: [{ at: 15, from: [2.6, 13, 10], shot: shot({ look: "lance", dmg: 122, corr: 0.4, down: 4, hit: "knock", speed: 9, home: 0.18 * DEG, radius: 1.4 }) }],
+      spawns: [{ at: 15, from: [2.6, 13, 10], shot: shot({ look: "lance", dmg: 114, corr: 0.4, down: 4, hit: "knock", speed: 9, home: 0.18 * DEG, radius: 1.4 }) }],
     },
     super: {
       id: "fresnel.super", label: "全灯", help: "覚醒中の一度きり。光輪で束ねた光で焼き払う", weapon: "shot",
