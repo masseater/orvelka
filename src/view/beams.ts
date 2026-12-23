@@ -79,7 +79,7 @@ export class Beams {
     const hot = f1(core.mul(shock).mul(either(isFlame, smoothstep(0.8, 0.05, u), 1)));
     const white = either3(isFlame, vec3(6.2, 4.6, 2.6), vec3(6.4, 6, 5.2));
     const lit = f3(cool.mul(body.mul(1.9).add(halo.mul(0.95))).add(white.mul(hot)));
-    const hold = f1(clamp(body.mul(0.96).add(halo.mul(0.72)), 0, 1).mul(either(isFlame, 0.86, 1)));
+    const hold = f1(clamp(body.mul(0.96).add(halo.mul(1.3)), 0, 1).mul(either(isFlame, 0.86, 1)));
     const force = f1(life.mul(B.w).mul(float(1).sub(mist.mul(0.45))));
     m.outputNode = vec4(lit.mul(force), hold.mul(min(force, 1))) as unknown as F4;
     this.batch = b;

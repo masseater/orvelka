@@ -1,6 +1,6 @@
-import { BackSide, Color, GreaterDepth, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, type Node, type Texture, Vector3 } from "three/webgpu";
+import { Color, MeshPhysicalNodeMaterial, type Node, type Texture, Vector3 } from "three/webgpu";
 import {
-  abs, attribute, cameraPosition, clamp, dFdx, dFdy, dot, float, length, max, min, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, normalView, normalViewGeometry, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, screenCoordinate, smoothstep, step, texture, uniform, vec2, vec3, vec4,
+  abs, attribute, clamp, dFdx, dFdy, dot, float, length, max, min, mix, normalGeometry, normalView, normalViewGeometry, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, pow, smoothstep, step, texture, uniform, vec2, vec3,
 } from "three/tsl";
 import type { Sheet } from "../mech/sheet.ts";
 import { decalTexture } from "./decals.ts";
@@ -20,7 +20,6 @@ export interface MechUniforms {
   swap: { value: number };
   ink: { value: number };
   wound: { value: Vector3 };
-  trace: { value: Color };
 }
 
 export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: MeshPhysicalNodeMaterial; uniforms: MechUniforms } {
@@ -38,7 +37,6 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const swap = uniform(0);
   const ink = uniform(0);
   const wound = uniform(new Vector3());
-  const trace = uniform(new Color(0x1c0a1b));
   const paintIn = attribute("aColor", "vec4") as unknown as Node<"vec4">;
   const own = paintIn.xyz as unknown as Node<"vec3">;
   const kind = paintIn.w.mul(16);
@@ -196,21 +194,5 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const mirror = own.mul(tape).mul(pow(facing, 3)).mul(ao).mul(0.16);
   const fuzz = c.mul(quilt).mul(pow(float(1).sub(facing), 3)).mul(ao).mul(0.35);
   m.emissiveNode = shine.add(mirror).add(fuzz).add(struck).add(blaze).add(raise).add(rim) as unknown as Node<"vec3">;
-  return { material: m, uniforms: { heat, flash, tint, burst, damage, dust, side, alt, wash, keep, swap, ink, wound, trace } as unknown as MechUniforms };
-}
-
-export function outlineMaterial(foe: { value: Color }): MeshBasicNodeMaterial {
-  const m = new MeshBasicNodeMaterial({ side: BackSide, fog: false });
-  m.colorNode = mix(vec3(...new Color(0x1c0a1b).toArray()), foe as unknown as Node<"vec3">, smoothstep(70, 170, length(positionWorld.sub(cameraPosition))).mul(0.62)) as unknown as Node<"vec3">;
-  const away = positionLocal.sub(modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz);
-  const far = length(away);
-  m.positionNode = positionLocal.add(normalLocal.mul(clamp(far.mul(0.0017), 0.04, 0.3))).add(away.div(far).mul(5));
-  return m;
-}
-
-export function ghostMaterial(): MeshBasicNodeMaterial {
-  const m = new MeshBasicNodeMaterial({ color: 0xff6a92, fog: false, depthWrite: false, depthFunc: GreaterDepth });
-  const grid = screenCoordinate.xy.floor();
-  m.maskNode = grid.x.add(grid.y).mod(2).lessThan(1) as unknown as Node<"bool">;
-  return m;
+  return { material: m, uniforms: { heat, flash, tint, burst, damage, dust, side, alt, wash, keep, swap, ink, wound } as unknown as MechUniforms };
 }

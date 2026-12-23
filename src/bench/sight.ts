@@ -144,8 +144,7 @@ export async function sight(q: URLSearchParams): Promise<void> {
           hide(o);
           continue;
         }
-        const { mesh, edge, ghost } = view.actors.find((a) => a.slot === slot)!.rig;
-        hide(edge);
+        const { mesh, ghost } = view.actors.find((a) => a.slot === slot)!.rig;
         hide(ghost);
         const was = mesh.material;
         mesh.material = paint[slot] as unknown as typeof mesh.material;

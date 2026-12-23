@@ -10,41 +10,35 @@ const { main, second, accent, frame, steel, rubber, trim, brass, mark, deep } = 
 
 export interface StageLook {
   sky: import("./sky.ts").SkyLook;
-  soil: [number, number, number];
-  crack: number;
-  crackScale: number;
-  ripple: number;
-  pool: number;
-  poolTint: number;
+  soil: { kind: import("./loam.ts").Soil; low: number; high: number; patch: number; pool: number; relief: number; slab?: number };
+  shade: [number, number, number];
   palette: Palette;
   dust: number;
-  pave?: number;
-  strand?: number;
 }
 
 const paint = (c: Record<string, number>): Palette => ({
   [main]: { color: c["main"]!, rough: 0.86, metal: 0 }, [second]: { color: c["second"]!, rough: 0.84, metal: 0 }, [accent]: { color: c["accent"]!, rough: 0.7, metal: 0 },
   [frame]: { color: c["frame"]!, rough: 0.8, metal: 0.2 }, [steel]: { color: 0x7c756c, rough: 0.55, metal: 0.6 }, [rubber]: { color: 0x25211f, rough: 0.9, metal: 0 },
   [trim]: { color: c["trim"]!, rough: 0.8, metal: 0 }, [brass]: { color: 0xa9864a, rough: 0.5, metal: 0.6 }, [mark]: { color: 0xe6dfcd, rough: 0.8, metal: 0 },
-  [deep]: { color: 0x2b2420, rough: 0.95, metal: 0 }, [MAT.gun]: { color: 0x4a4642, rough: 0.7, metal: 0.4 }, [MAT.edge]: { color: 0xbab2a4, rough: 0.6, metal: 0.4 },
+  [deep]: { color: 0x5b4c45, rough: 0.95, metal: 0 }, [MAT.gun]: { color: 0x4a4642, rough: 0.7, metal: 0.4 }, [MAT.edge]: { color: 0xbab2a4, rough: 0.6, metal: 0.4 },
   [MAT.eye]: { color: 0xffc060, rough: 0.4, metal: 0, glow: 1 }, [MAT.heat]: { color: 0x2a2320, rough: 0.6, metal: 0.4, glow: 0 },
 });
 
 export const LOOKS: Record<string, StageLook> = {
   saltpan: {
-    sky: { zenith: 0x2f7f9c, mid: 0x86c0c6, haze: 0xf6e3c4, ground: 0xcbb8a4, sun: 0xffefd2, sunPower: 4.6, sunDir: [-0.62, 0.55, 0.5], ambient: 0.4, fogNear: 180, fogFar: 1250, cloud: 0.55 },
-    soil: [0xbfb2a0, 0xa77c68, 0xdcd0bb], crack: 0.55, crackScale: 0.055, ripple: 0.25, pool: 0.75, poolTint: 0xb4596a, dust: 0xe6dccb,
-    palette: paint({ main: 0x9c4a30, second: 0x3f7f86, accent: 0xe0a02c, frame: 0x4a3a34, trim: 0xe4d8c6 }),
+    sky: { zenith: 0x2f7f9c, mid: 0x86c0c6, haze: 0xf4e6d0, ground: 0xc9bcad, sun: 0xfff1da, sunPower: 4.6, sunDir: [-0.62, 0.55, 0.5], ambient: 0.4, half: 480, cloud: 0.55 },
+    soil: { kind: "crust", low: 0xa59c93, high: 0xd2ccc2, patch: 0xb39a8a, pool: 0xa88590, relief: 0.75 }, shade: [0.34, 0.4, 0.5], dust: 0xe5dfd4,
+    palette: paint({ main: 0xb0664a, second: 0x5c8f92, accent: 0xd9a648, frame: 0x6d5a50, trim: 0xe4d8c6 }),
   },
   drydock: {
-    sky: { zenith: 0x4b6c9c, mid: 0xd0a8a0, haze: 0xffcf96, ground: 0x8f8078, sun: 0xffd9a8, sunPower: 5.6, sunDir: [0.72, 0.5, 0.38], ambient: 0.75, fogNear: 200, fogFar: 1300, cloud: 0.7 },
-    soil: [0xb9b8b2, 0x8c9092, 0xd2cbbd], crack: 0.16, crackScale: 0.03, ripple: 0.05, pool: 0.5, poolTint: 0x39514f, dust: 0xc4b6a2, pave: 1,
-    palette: paint({ main: 0xb4b0a6, second: 0x2f7272, accent: 0x99513a, frame: 0x545054, trim: 0xe6b23a }),
+    sky: { zenith: 0x5b7fae, mid: 0xb7b3c4, haze: 0xf4dcc2, ground: 0x9a9490, sun: 0xffe6c6, sunPower: 5.2, sunDir: [0.72, 0.5, 0.38], ambient: 0.6, half: 480, cloud: 0.7 },
+    soil: { kind: "slab", low: 0xa3a5a4, high: 0xc3c4c0, patch: 0xa99e90, pool: 0x68777a, relief: 0.6, slab: 0.06 }, shade: [0.36, 0.4, 0.5], dust: 0xc9bfb0,
+    palette: paint({ main: 0xbdb9b0, second: 0x55898a, accent: 0xb0735a, frame: 0x6e6a6b, trim: 0xe0b95a }),
   },
   whalefall: {
-    sky: { zenith: 0x3f7480, mid: 0x9cc6c4, haze: 0xe9e6d2, ground: 0x7a7a66, sun: 0xfff0d8, sunPower: 5.8, sunDir: [-0.55, 0.48, -0.5], ambient: 0.42, fogNear: 160, fogFar: 1300, cloud: 0.9 },
-    soil: [0xa8b09c, 0x3f666c, 0xf0ecdc], crack: 0, crackScale: 0.05, ripple: 1, pool: 0.4, poolTint: 0x3e5c55, strand: 1, dust: 0xaeb09a,
-    palette: { ...paint({ main: 0xf3f2ec, second: 0xcfcabb, accent: 0x7fa58c, frame: 0x8b7a62, trim: 0x9db39a }), [MAT.heat]: { color: 0x9a4a32, rough: 0.8, metal: 0.1 } },
+    sky: { zenith: 0x3f7480, mid: 0x9cc6c4, haze: 0xf0e7d3, ground: 0x8a8272, sun: 0xfff0d8, sunPower: 5.4, sunDir: [-0.55, 0.48, -0.5], ambient: 0.42, half: 480, cloud: 0.9 },
+    soil: { kind: "silt", low: 0x7f8c84, high: 0xa9b0a3, patch: 0x9c8873, pool: 0x4f6f6a, relief: 0.75 }, shade: [0.34, 0.42, 0.46], dust: 0xdcd3bd,
+    palette: { ...paint({ main: 0xf6efdf, second: 0xdfd3bd, accent: 0xc08a72, frame: 0x9c8d76, trim: 0xb0826e }), [MAT.heat]: { color: 0xa66048, rough: 0.8, metal: 0.1 } },
   },
 };
 

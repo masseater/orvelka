@@ -1,12 +1,14 @@
-import { type Camera, type Node, RenderPipeline, type Scene, type WebGPURenderer } from "three/webgpu";
-import { BlendMode, MaterialBlending } from "three/webgpu";
-import { clamp, convertToTexture, dot, float, luminance, min, mix, mrt, normalView, output, pass, screenUV, smoothstep, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { BlendMode, type Camera, MaterialBlending, NearestFilter, type Node, RenderPipeline, type Scene, type TextureNode, UnsignedByteType, type WebGPURenderer } from "three/webgpu";
+import { clamp, convertToTexture, dot, float, luminance, min, mix, mrt, output, pass, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4 } from "three/tsl";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { renderOutput } from "three/tsl";
+import { type Marks, plainNormal } from "./contour.ts";
+import type { F1, F3 } from "./node.ts";
 
 const GLARE = 6;
+const BRIGHT = 1.9;
 
 export type Quality = "low" | "mid" | "high";
 
@@ -17,20 +19,24 @@ export interface ViewPipeline {
   dispose(): void;
 }
 
-export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: Camera, quality: Quality): ViewPipeline {
+export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: Camera, quality: Quality, marks: Marks | null = null): ViewPipeline {
   const hurt = uniform(0);
   const scenePass = pass(scene, camera, { samples: 0 });
   const held: { dispose(): void }[] = [scenePass];
   const useAo = quality !== "low";
-  if (useAo) {
-    const targets = mrt({ output, normal: normalView });
+  if (useAo || marks) {
+    const targets = mrt({ output, normal: plainNormal() });
     (targets as unknown as { setBlendMode(n: string, b: unknown): void }).setBlendMode("normal", new BlendMode(MaterialBlending));
     scenePass.setMRT(targets);
+    const t = scenePass.getTexture("normal");
+    t.type = UnsignedByteType;
+    t.minFilter = t.magFilter = NearestFilter;
   }
   const color = scenePass.getTextureNode("output");
   let lit: Node<"vec3"> = color.rgb as unknown as Node<"vec3">;
   if (useAo) {
-    const gtao = ao(scenePass.getTextureNode("depth"), scenePass.getTextureNode("normal"), camera);
+    const facing = scenePass.getTextureNode("normal");
+    const gtao = ao(scenePass.getTextureNode("depth"), sample((at: Node<"vec2">) => unpackRGBToNormal(facing.sample(at).rgb)) as unknown as Node<"vec3">, camera);
     gtao.resolutionScale = quality === "high" ? 0.75 : 0.5;
     gtao.radius.value = 3.2;
     gtao.thickness.value = 2;
@@ -41,7 +47,7 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
     const shade = gtao.getTextureNode().r;
     lit = lit.mul(mix(vec3(0.34, 0.29, 0.36), vec3(1, 1, 1), shade)) as unknown as Node<"vec3">;
   }
-  const glow = bloom(vec4(min(color.rgb, GLARE), 1) as unknown as Node<"vec4">, 0.42, 0.55, 1.05);
+  const glow = bloom(vec4(min(color.rgb, GLARE), 1) as unknown as Node<"vec4">, 0.42, 0.55, BRIGHT);
   let c: Node<"vec3"> = lit.add(vec3(glow.rgb)) as unknown as Node<"vec3">;
   const toned = renderOutput(vec4(c, 1), renderer.toneMapping, renderer.outputColorSpace);
   c = toned.rgb as unknown as Node<"vec3">;
@@ -49,6 +55,7 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
   c = mix(vec3(l), c, float(1.2)) as unknown as Node<"vec3">;
   c = mix(c, c.mul(c).mul(vec3(3).sub(c.mul(2))), 0.42) as unknown as Node<"vec3">;
   c = c.mul(mix(vec3(0.97, 0.94, 1.04), vec3(1.01, 1.0, 0.985), smoothstep(0.08, 0.7, l))) as unknown as Node<"vec3">;
+  if (marks) c = marks.draw(c as unknown as F3, scenePass.getTextureNode("normal") as unknown as TextureNode, scenePass.getViewZNode().negate() as unknown as F1);
   const flat = convertToTexture(vec4(clamp(c, 0, 1), 1));
   held.push(glow, flat as unknown as { dispose(): void });
   const aa = fxaa(flat) as unknown as Node<"vec4">;

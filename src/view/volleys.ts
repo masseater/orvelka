@@ -1,17 +1,21 @@
 import { type Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three/webgpu";
+import { uniform } from "three/tsl";
 import { munition } from "../mech/munition.ts";
 import { reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
 import { type Shot, type World, bySlot } from "../sim/state.ts";
 import type { Look, ShotSpec } from "../tuning.ts";
 import type { Actor } from "./actor.ts";
-import { type V, lin } from "./air.ts";
+import { HAZY, type V, lin, pierce } from "./air.ts";
 import { SHAFT } from "./beams.ts";
+import { GUEST, Marks, stamped } from "./contour.ts";
 import { GLOW } from "./glows.ts";
 import { barges } from "./helpers.ts";
 import type { Kit } from "./kit.ts";
 import { mechMaterial } from "./material.ts";
+import type { F1 } from "./node.ts";
 import { BOOK } from "./plume.ts";
+import { MOVES } from "./sun.ts";
 
 export const JET: V = [1.0, 0.24, 0.02];
 const DULL: V = lin(0x8d857b);
@@ -56,6 +60,7 @@ const xyz = (p: { x: number; y: number; z: number }): V => [p.x, p.y, p.z];
 export class Volleys {
   private readonly tracks = new Map<number, Track>();
   private readonly solids: Record<string, InstancedMesh> = {};
+  private readonly codes = [uniform(1), uniform(1)];
   private readonly m = new Matrix4();
   private readonly q = new Quaternion();
   private readonly turn = new Quaternion();
@@ -63,18 +68,31 @@ export class Volleys {
   private readonly z = new Vector3(0, 0, 1);
 
   constructor(group: Group, private readonly kit: Kit) {
-    const { material, uniforms } = mechMaterial();
-    uniforms.dust.value = 0;
-    uniforms.heat.value = 1;
-    for (const name of Object.values(SOLID)) {
-      const mesh = new InstancedMesh(munition(name), material, LIMIT[name]!);
-      mesh.count = 0;
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      this.solids[name] = mesh;
-      group.add(mesh);
-    }
+    this.codes.forEach((code, team) => {
+      const { material, uniforms } = mechMaterial();
+      material.mrtNode = stamped(code as unknown as F1);
+      pierce(material, HAZY);
+      uniforms.dust.value = 0;
+      uniforms.heat.value = 1;
+      for (const name of Object.values(SOLID)) {
+        const mesh = new InstancedMesh(munition(name), material, LIMIT[name]!);
+        mesh.count = 0;
+        mesh.castShadow = true;
+        mesh.layers.enable(MOVES);
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        this.solids[`${name}${team}`] = mesh;
+        group.add(mesh);
+      }
+    });
+  }
+
+  face(team: number): void {
+    this.codes.forEach((code, t) => (code.value = Marks.code(GUEST + (t === team ? 0 : 1))));
+  }
+
+  present(run: (at: Vector3, r: number, team: number) => void): void {
+    for (const t of this.tracks.values()) if (t.live && SOLID[t.look]) run(t.now, t.look === "wall" ? 16 : t.look === "drone" ? 9 : 4, t.team);
   }
 
   launch(s: Shot, off: Vector3): void {
@@ -128,7 +146,7 @@ export class Volleys {
         if (s.age % 2 === 0) clouds.add({ at: [s.x - t.dir.x * 2, s.y - t.dir.y * 2, s.z - t.dir.z * 2], size: 0.95, grow: 0.05, life: 34, tint: SMOKE, alpha: 0.55, from: 4, drag: 0.9 });
         return;
       case "mine":
-        if (s.age > 24 && s.age % 40 === 0) glows.add(GLOW.ring, { at, size: 2, grow: 0.42, color: sides.tone(s.team, 1.4), alpha: 0.7, life: 22, spin: 0 });
+        if (s.age > 24 && s.age % 40 === 0) glows.add(GLOW.ring, { at, size: 2, grow: 0.42, color: sides.tone(s.team, 1.05), alpha: 0.9, life: 22, spin: 0, hold: 0.95 });
         return;
       case "wave": {
         const r = reachOf(s);
@@ -136,11 +154,11 @@ export class Volleys {
         const n: V = still ? [0, 1, 0] : xyz(t.dir);
         const k = Math.min(1, (s.spec.life - s.age) / 12 + 0.15);
         if (still) {
-          glows.add(GLOW.disc, { at: [s.x, s.y + 2, s.z], size: r * 1.05, color: sides.tone(s.team, 2.2, 0.2), alpha: 0.6 * k, life: 9, normal: n, spin: 0 });
+          glows.add(GLOW.disc, { at: [s.x, s.y + 2, s.z], size: r * 1.05, color: sides.tone(s.team, 1.15, 0.05), alpha: 0.8 * k, life: 9, normal: n, spin: 0, hold: 0.95 });
           glows.add(GLOW.disc, { at: [s.x, s.y - 5, s.z], size: r * 0.9, color: [2, 1.8, 1.4], alpha: 0.36 * k, life: 7, normal: n, spin: 0 });
         } else {
-          if (s.age % 2 === 0) glows.add(GLOW.disc, { at, size: r * 1.15, grow: 0.05, color: sides.tone(s.team, 2.4, 0.15), alpha: 0.85 * k, life: 9, normal: n, spin: 0 });
-          if (s.age % 3 === 0) glows.add(GLOW.disc, { at, size: r * 0.62, grow: 0.09, color: [2.6, 2.2, 1.6], alpha: 0.5 * k, life: 7, normal: n, spin: 0 });
+          if (s.age % 2 === 0) glows.add(GLOW.disc, { at, size: r * 1.15, grow: 0.05, color: sides.tone(s.team, 1.15, 0.05), alpha: k, life: 9, normal: n, spin: 0, hold: 1 });
+          if (s.age % 3 === 0) glows.add(GLOW.disc, { at, size: r * 0.62, grow: 0.09, color: [2.6, 2.2, 1.6], alpha: 0.6 * k, life: 7, normal: n, spin: 0, hold: 0.7 });
         }
         const g = groundAt(w.stage, s.x, s.z, s.y);
         if (!still && s.y - g < r + 10 && s.age % 2 === 0) kit.puffs([s.x, g, s.z], 3, { stage: w.stage, size: 1.6 + r * 0.3, speed: 0.6, alpha: 0.5, life: 30, up: 0.05 });
@@ -232,10 +250,10 @@ export class Volleys {
       return;
     }
     if (look === "wave" || look === "fog") return;
-    const name = SOLID[look]!;
+    const name = `${SOLID[look]!}${t.team}`;
     const mesh = this.solids[name]!;
     const i = counts[name] ?? 0;
-    if (i >= LIMIT[name]!) return;
+    if (i >= LIMIT[SOLID[look]!]!) return;
     counts[name] = i + 1;
     if (LONG[look]) {
       const wide = look === "spear" ? Math.max(0.55, floor * 0.75) : look === "needle" ? Math.max(0.38, floor * 0.75) : Math.max(look === "bolt" ? 0.68 : 0.46, floor * 0.8);

@@ -1,8 +1,9 @@
 import { type Mesh, Vector3 } from "three/webgpu";
-import { cameraFar, cameraNear, cameraWorldMatrix, clamp, cos, dot, floor, fract, linearDepth, max, min, mix, positionGeometry, sin, smoothstep, texture, varying, vec2, vec3, vec4, viewportLinearDepth } from "three/tsl";
+import { cameraFar, cameraNear, cameraWorldMatrix, clamp, cos, dot, float, floor, fract, linearDepth, max, min, mix, positionGeometry, sin, smoothstep, texture, varying, vec2, vec3, vec4, viewportLinearDepth } from "three/tsl";
 import { type Air, type V, flame } from "./air.ts";
 import { Batch, QUAD } from "./batch.ts";
 import { type F1, type F2, type F3, type F4, f1, f2, f3, f4 } from "./node.ts";
+import type { Peek } from "./peek.ts";
 import { FRAMES, plumeSheets } from "./plume.ts";
 
 export interface PuffOptions {
@@ -39,6 +40,8 @@ interface Puff extends Required<Omit<PuffOptions, "at" | "vel" | "tint">> {
   d: number;
 }
 
+const PARTED = 0.8;
+
 type Layered = { depth(n: unknown): F4 };
 const page = (sheet: unknown, at: F2, layer: F1): F4 => (texture(sheet as never, at) as unknown as Layered).depth(layer);
 
@@ -48,7 +51,7 @@ export class Clouds {
   private list: Puff[] = [];
   private seed = 11;
 
-  constructor(private readonly limit: number, air: Air, order: number) {
+  constructor(private readonly limit: number, air: Air, peek: Peek, order: number) {
     const b = new Batch(limit, 4, QUAD.position, QUAD.index, order);
     const [A, B, C, D] = [b.row(0), b.row(1), b.row(2), b.row(3)];
     const q = positionGeometry.xy;
@@ -84,7 +87,8 @@ export class Clouds {
     const shade = f3(f3(air.light).mul(lit.mul(D.x)).add(f3(air.sky).mul(high.mul(0.72).add(t.z.mul(0.28)))).add(f3(air.bounce).mul(low)));
     const heat = f1(t.w.mul(t.w));
     const soft = clamp(f1(viewportLinearDepth).sub(f1(linearDepth())).mul(f1(cameraFar).sub(f1(cameraNear))).div(A.w.mul(0.32).add(0.4)), 0, 1);
-    const cover = f1(mix(smoothstep(0, 0.62, s.w), s.w, C.w).mul(B.w).mul(soft));
+    const clear = f1(float(1).sub(peek.through(f3(varying(at, "vAt"))).mul(PARTED)));
+    const cover = f1(mix(smoothstep(0, 0.62, s.w), s.w, C.w).mul(B.w).mul(soft).mul(clear));
     const body = f3(mix(f3(B.xyz).mul(shade), f3(air.haze), mist.mul(0.8)));
     const out = f3(body.add(flame(heat).mul(C.z)).mul(cover));
     m.outputNode = vec4(out, cover) as unknown as F4;

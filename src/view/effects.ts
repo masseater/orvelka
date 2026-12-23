@@ -67,6 +67,15 @@ export class Effects {
 
   face(team: number): void {
     this.kit.sides.face(team);
+    this.volleys.face(team);
+  }
+
+  peek(at: Vector3 | null): void {
+    this.kit.peek.at(at);
+  }
+
+  present(run: (at: Vector3, r: number, team: number) => void): void {
+    this.volleys.present(run);
   }
 
   clear(): void {
@@ -154,7 +163,7 @@ export class Effects {
     if (e.v && f && actor) {
       for (const m of ["gun", "gunL"]) if (actor.rig.model.muzzles[m]) kit.glows.add(GLOW.star, { at: xyz(actor.point(m)), size: 2.6, color: kit.sides.tone(team, 3, 0.2), life: 6 });
       const g = groundAt(w.stage, e.x, e.z, (bySlot(w, aimedAt(f))?.y ?? 0) + 6);
-      for (let i = 0; i < 2; i++) kit.marks.add(GLOW.disc, { at: [e.x, g + 0.5, e.z], size: 9 - i * 4, grow: -0.12, color: kit.sides.tone(team, 2.4), alpha: 0.9, life: 26, spin: 0.02 });
+      for (let i = 0; i < 2; i++) kit.marks.add(GLOW.disc, { at: [e.x, g + 0.5, e.z], size: 9 - i * 4, grow: -0.12, color: kit.sides.tone(team, 1.2), alpha: 0.95, life: 26, spin: 0.02, hold: 0.95 });
       return;
     }
     if (QUIET.has(look)) return;

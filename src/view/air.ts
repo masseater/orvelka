@@ -1,6 +1,6 @@
-import { Color, Vector3 } from "three/webgpu";
-import { cameraPosition, dot, exp, float, mix, smoothstep, uniform, vec3 } from "three/tsl";
-import { type F1, type F3, either3, f1, f3 } from "./node.ts";
+import { Color, type Node, type NodeBuilder, type NodeMaterial, Vector3 } from "three/webgpu";
+import { cameraPosition, dot, exp, float, min, mix, output, positionWorld, smoothstep, uniform, vec3, vec4 } from "three/tsl";
+import { type F1, type F3, type F4, either3, f1, f3 } from "./node.ts";
 import type { SkyLook } from "./sky.ts";
 
 export type V = [number, number, number];
@@ -11,6 +11,8 @@ export const lin = (hex: number): V => {
 };
 
 const vec = (v: V): Vector3 => new Vector3(...v);
+const HALF = Math.sqrt(Math.LN2);
+const DEEPEST = 0.8;
 const gain = (v: V, k: number): V => [v[0] * k, v[1] * k, v[2] * k];
 
 export class Air {
@@ -31,13 +33,23 @@ export class Air {
     this.sky = uniform(vec([0, 1, 2].map((i) => (mid[i]! * 0.6 + haze[i]! * 0.4) * 0.5 + (mid[i]! * look.ambient) / Math.PI) as V));
     this.bounce = uniform(vec(gain(ground, 0.22)));
     this.haze = uniform(vec([0, 1, 2].map((i) => haze[i]! + (mid[i]! - haze[i]!) * 0.35) as V));
-    this.thick = 1.15 / look.fogFar;
+    this.thick = HALF / look.half;
   }
 
   fade(at: F3): F1 {
     const d = f1(cameraPosition.distance(at)).mul(this.thick);
-    return f1(float(1).sub(exp(d.mul(d).negate())));
+    return f1(min(float(1).sub(exp(d.mul(d).negate())), DEEPEST));
   }
+
+  fog(): Node<"vec4"> {
+    return vec4(mix(output.xyz, f3(this.haze), this.fade(f3(positionWorld))), output.w) as unknown as Node<"vec4">;
+  }
+}
+
+export const HAZY = 0.4;
+export function pierce(m: NodeMaterial, share: number): void {
+  const thick = m.setupFog.bind(m) as (b: NodeBuilder, out: Node) => Node;
+  m.setupFog = ((b: NodeBuilder, out: Node) => mix(out as F4, thick(b, out) as F4, share)) as unknown as typeof m.setupFog;
 }
 
 const OWN = lin(0x12c2ea);

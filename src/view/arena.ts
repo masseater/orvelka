@@ -1,10 +1,13 @@
-import { type BufferGeometry, NeutralToneMapping, FogExp2, Color, Mesh, PCFShadowMap, Scene, type Vector3, WebGPURenderer } from "three/webgpu";
+import { type BufferGeometry, NeutralToneMapping, Mesh, PCFShadowMap, Scene, type Vector3, WebGPURenderer } from "three/webgpu";
 import { type Stage } from "../sim/stage.ts";
+import { Air } from "./air.ts";
 import { propMaterial, soilMaterial } from "./ground.ts";
-import { environment, fill, skyDome, sunLight } from "./sky.ts";
+import { loam } from "./loam.ts";
+import { environment, fill, skyDome } from "./sky.ts";
 import { release } from "./release.ts";
 import { rockOf } from "./quarry.ts";
 import { LOOKS, linear } from "./stagebuild.ts";
+import { MOVES, STANDS, Sun } from "./sun.ts";
 
 export async function createRenderer(antialias = false, forceWebGL = false): Promise<WebGPURenderer> {
   const r = new WebGPURenderer({ antialias, forceWebGL, powerPreference: "high-performance" });
@@ -20,10 +23,9 @@ export interface Arena {
   scene: Scene;
   stand(shape: BufferGeometry): Mesh;
   focus(at: Vector3 | null): void;
-  refreshShadow(on: boolean): void;
   shade(size: number): void;
   tighten(x: number, z: number, r: number): void;
-  loosen(): void;
+  aim(x: number, y: number, z: number, r: number): void;
   dispose(): void;
 }
 
@@ -34,45 +36,27 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   const env = environment(renderer, look.sky);
   scene.environment = env.texture;
   scene.environmentIntensity = 0.62;
-  scene.fog = new FogExp2(new Color(look.sky.haze).lerp(new Color(look.sky.mid), 0.35), 1.15 / look.sky.fogFar);
+  (scene as unknown as { fogNode: unknown }).fogNode = new Air(look.sky).fog();
   const rock = rockOf(stage);
-  const veil = propMaterial(linear(look.dust));
+  const shade = look.shade;
+  const veil = propMaterial(linear(look.dust), shade);
   const props = new Mesh(rock.near, veil.material);
   const distant = new Mesh(rock.far, veil.material);
-  props.castShadow = true;
-  props.receiveShadow = true;
-  const soil = soilMaterial({ soil: look.soil.map(linear), crack: look.crack, crackScale: look.crackScale, ripple: look.ripple, pool: look.pool, poolTint: linear(look.poolTint), pave: look.pave ?? 0, strand: look.strand ?? 0 });
-  const ground = new Mesh(rock.ground, soil);
+  props.castShadow = props.receiveShadow = true;
+  props.layers.enable(STANDS);
+  const { soil } = look;
+  const paint = { ...soil, low: linear(soil.low), high: linear(soil.high), patch: linear(soil.patch), pool: linear(soil.pool) };
+  const ground = new Mesh(rock.ground, soilMaterial(loam(renderer, soil.kind), paint, shade));
   ground.receiveShadow = true;
   scene.add(props, distant, ground);
-  const wide = stage.half * 1.12;
-  const sun = sunLight(look.sky, wide, shadow);
-  sun.position.set(...look.sky.sunDir).normalize().multiplyScalar(stage.half * 2.4);
-  sun.shadow.camera.far = stage.half * 5;
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.2;
-  scene.add(sun, sun.target, fill(look.sky));
-  let aimed = "";
-  const tighten = (x: number, z: number, r: number): void => {
-    const next = `${x} ${z} ${r}`;
-    if (next === aimed) return;
-    aimed = next;
-    sun.target.position.set(x, 0, z);
-    sun.target.updateMatrixWorld();
-    sun.position.set(...look.sky.sunDir).normalize().multiplyScalar(stage.half * 2.4);
-    sun.position.x += x;
-    sun.position.z += z;
-    const c = sun.shadow.camera;
-    c.left = c.bottom = -r;
-    c.right = c.top = r;
-    c.updateProjectionMatrix();
-  };
+  const sun = new Sun(look.sky, stage.half * 1.12, shadow);
+  scene.add(...sun.parts, fill(look.sky));
   return {
     scene,
     stand(shape) {
       const m = new Mesh(shape, veil.material);
-      m.castShadow = true;
-      m.receiveShadow = true;
+      m.castShadow = m.receiveShadow = true;
+      m.layers.enable(MOVES);
       scene.add(m);
       return m;
     },
@@ -81,16 +65,12 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
       else veil.focus.value.set(0, -900, 0);
       veil.melt.value = at ? 1 : 0;
     },
-    refreshShadow(on) {
-      sun.shadow.autoUpdate = on;
-    },
-    shade(size) {
-      sun.shadow.mapSize.set(size, size);
-    },
-    tighten,
-    loosen: () => tighten(0, 0, wide),
+    shade: (size) => sun.size(size),
+    tighten: (x, z, r) => sun.aim(x, 8, z, r),
+    aim: (x, y, z, r) => sun.aim(x, y, z, r),
     dispose() {
       release(scene, (x) => x === rock.ground || x === rock.near || x === rock.far || x.hasAttribute("skinIndex"));
+      sun.dispose();
       env.dispose();
     },
   };

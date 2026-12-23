@@ -9,6 +9,7 @@ import { cue } from "./cue.ts";
 import { arms } from "./arms.ts";
 import { sight } from "./sight.ts";
 import { board } from "./board.ts";
+import { load } from "./load.ts";
 
 const q = new URLSearchParams(location.search);
 const mode = q.get("mode") ?? "sheet";
@@ -24,6 +25,7 @@ const run = async (): Promise<void> => {
   if (mode === "arms") await arms(q);
   if (mode === "sight") await sight(q);
   if (mode === "board") await board(q);
+  if (mode === "load") await load(q);
   (window as unknown as { benchReady: boolean }).benchReady = true;
 };
 run().catch((e: unknown) => {

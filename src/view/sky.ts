@@ -11,8 +11,7 @@ export interface SkyLook {
   sunPower: number;
   sunDir: [number, number, number];
   ambient: number;
-  fogNear: number;
-  fogFar: number;
+  half: number;
   cloud: number;
 }
 
@@ -72,5 +71,5 @@ export function sunLight(look: SkyLook, size: number, map: number): DirectionalL
 export const fill = (look: SkyLook): HemisphereLight => new HemisphereLight(look.mid, look.ground, look.ambient);
 
 export const STUDIO: SkyLook = {
-  zenith: 0x8fa7a4, mid: 0xcfc8ae, haze: 0xe8dcbb, ground: 0x8d7a5e, sun: 0xfff0d2, sunPower: 4.2, sunDir: [-0.55, 0.62, 0.6], ambient: 0.25, fogNear: 200, fogFar: 900, cloud: 0.3,
+  zenith: 0x8fa7a4, mid: 0xcfc8ae, haze: 0xe8dcbb, ground: 0x8d7a5e, sun: 0xfff0d2, sunPower: 4.2, sunDir: [-0.55, 0.62, 0.6], ambient: 0.25, half: 650, cloud: 0.3,
 };

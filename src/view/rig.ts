@@ -1,14 +1,18 @@
 import { Bone, type BufferGeometry, type Camera, LOD, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
 import { refine } from "../mech/index.ts";
-import { type MechUniforms, ghostMaterial, mechMaterial, outlineMaterial } from "./material.ts";
+import { uniform } from "three/tsl";
+import { HAZY, pierce } from "./air.ts";
+import { ghostMaterial, stamped } from "./contour.ts";
+import { type MechUniforms, mechMaterial } from "./material.ts";
+import type { F1 } from "./node.ts";
 
 export interface MechRig {
   model: MechModel;
   mesh: SkinnedMesh;
   bones: Record<string, Bone>;
   uniforms: MechUniforms;
-  edge: SkinnedMesh;
+  code: { value: number };
   ghost: SkinnedMesh;
   sight: Sight;
 }
@@ -52,6 +56,9 @@ class Sight extends LOD {
 
 export function createRig(model: MechModel): MechRig {
   const { material, uniforms } = mechMaterial(model.sheet, model.levels[0]!.getAttribute("aSurf").normalized ? 2 : 1);
+  const code = uniform(1);
+  material.mrtNode = stamped(code as unknown as F1);
+  pierce(material, HAZY);
   const mesh = new SkinnedMesh(model.levels[0]!, material);
   const bones: Record<string, Bone> = {};
   const list = model.bones.map((d) => {
@@ -79,13 +86,12 @@ export function createRig(model: MechModel): MechRig {
   const caster = twin(material);
   caster.castShadow = true;
   caster.layers.set(CAST);
-  const edge = twin(outlineMaterial(uniforms.trace));
   const ghost = twin(ghostMaterial());
-  edge.visible = ghost.visible = false;
-  mesh.renderOrder = edge.renderOrder = 2;
-  ghost.renderOrder = 1;
+  ghost.visible = false;
+  mesh.renderOrder = 2;
+  ghost.renderOrder = 3;
   const sight = new Sight(mesh, model.levels);
   mesh.add(sight);
   if (!import.meta.env.SSR) refine(model.id).catch((e: unknown) => console.warn(e));
-  return { model, mesh, bones, uniforms, edge, ghost, sight };
+  return { model, mesh, bones, uniforms, code: code as unknown as { value: number }, ghost, sight };
 }

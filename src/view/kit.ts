@@ -5,6 +5,7 @@ import { Beams } from "./beams.ts";
 import { Clouds } from "./clouds.ts";
 import { GLOW, Glows } from "./glows.ts";
 import { Lamps } from "./lamps.ts";
+import { Peek } from "./peek.ts";
 import { BOOK, plumes } from "./plume.ts";
 import { Shards } from "./shards.ts";
 import type { StageLook } from "./stagebuild.ts";
@@ -36,6 +37,7 @@ export interface Shake {
 export class Kit {
   readonly air: Air;
   readonly sides = new Sides();
+  readonly peek = new Peek();
   readonly clouds: Clouds;
   readonly glows: Glows;
   readonly marks: Glows;
@@ -56,7 +58,7 @@ export class Kit {
     this.dust = lin(look.dust);
     this.marks = new Glows(90, this.air, this.sides, 2);
     this.trails = new Trails(9000, this.air, this.sides, 4);
-    this.clouds = new Clouds(760, this.air, 5);
+    this.clouds = new Clouds(760, this.air, this.peek, 5);
     this.glows = new Glows(900, this.air, this.sides, 6);
     this.beams = new Beams(420, this.air, this.sides, 7);
     this.arcs = new Arcs(9000, this.air, this.sides, 6, this.beams.clock);

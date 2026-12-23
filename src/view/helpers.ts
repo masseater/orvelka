@@ -47,6 +47,10 @@ export class Helpers {
     for (const h of this.list) run(h.actor, h.team);
   }
 
+  present(run: (a: Actor, team: number) => void): void {
+    for (const h of this.list) if (h.body.st !== ST.dead) run(h.actor, h.team);
+  }
+
   tick(w: World): void {
     for (const h of this.list) {
       const q = w.assists.find((a) => a.owner === h.owner && a.machine === h.body.machine);
