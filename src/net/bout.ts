@@ -40,7 +40,6 @@ export class Bout {
   readonly timeline: Timeline;
   readonly tape = SEATS.map(() => new Track());
   readonly said = SEATS.map(() => new Track());
-  readonly late = [0, 0, 0, 0];
   gone: ReadonlySet<number> = new Set();
   final = 0;
   zero: number;
@@ -253,13 +252,7 @@ export class Bout {
     for (const s of SEATS) {
       const a = r.count();
       const b = r.count();
-      let fresh = false;
-      r.runs(a, b, (f, w) => {
-        if (this.said[s]!.at(f) >= 0) return;
-        this.said[s]!.put(f, w);
-        fresh = true;
-      });
-      if (fresh) this.late[s]! += (this.phase(now) - (b - 1) - this.late[s]!) * 0.05;
+      r.runs(a, b, (f, w) => this.said[s]!.at(f) < 0 && this.said[s]!.put(f, w));
     }
     this.testify(now);
   }

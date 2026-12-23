@@ -28,12 +28,6 @@ export class Track {
     return f;
   }
 
-  before(frame: number): number {
-    let f = Math.min(frame, this.end) - 1;
-    while (f >= 0 && this.words[f]! < 0) f--;
-    return f;
-  }
-
   cut(frame: number): void {
     if (frame >= this.end) return;
     this.words.fill(-1, frame, this.end);

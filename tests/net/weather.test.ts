@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { SEATS } from "../../src/net/timeline.ts";
 import type { Weather } from "./sea.ts";
 import { abroad, alike, autos, awful, dropped, fibre, finish, phone, seatOf, voyage, wifi } from "./voyage.ts";
 
@@ -26,11 +25,17 @@ describe("回線の条件", () => {
       v.sea.set(c, "d", awful);
       v.sea.set("d", c, awful);
     }
+    const wait: number[] = [];
+    const near = v.crew.slice(0, 3);
+    for (let at = 0; at < 20000; at += 70) v.underway(at, () => {
+      for (const c of near) {
+        const b = c.bouts[0]!;
+        for (const o of near) if (o !== c) wait.push(b.phase(c.clock()) - b.known(seatOf(o)));
+      }
+    });
     finish(v);
     alike(v.crew);
-    for (const c of v.crew.slice(0, 3)) {
-      const b = c.bouts[0]!;
-      for (const s of SEATS) if (s !== seatOf(v.crew[3]!) && s !== seatOf(c)) expect(b.late[s]!).toBeLessThan(0.5);
-    }
+    expect(wait.length).toBeGreaterThan(1500);
+    expect(wait.filter((w) => w > 0.5).length / wait.length).toBeLessThan(0.01);
   });
 });

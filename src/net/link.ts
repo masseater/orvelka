@@ -12,7 +12,6 @@ interface Sample {
 
 export class Link {
   heard = Number.NEGATIVE_INFINITY;
-  trip = Number.NaN;
   private echo = 0;
   private samples: Sample[] = [];
 
@@ -30,7 +29,6 @@ export class Link {
     this.echo = sent;
     const trip = now - echo - held;
     if (!echo || !(trip >= 0 && trip < 20000)) return;
-    this.trip = Number.isNaN(this.trip) ? trip : this.trip + (trip - this.trip) * 0.05;
     const skew = sent + trip / 2 - now;
     const last = this.samples.at(-1);
     if (!last || now - last.at > SPAN) {

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       check:
-        description: meet は別の場所の2台が会えるかを8組で4回ずつ、crossing はその2台の対戦を最後まで、engines は機械とブラウザの種類ごとの計算を確かめる
+        description: meet は別の場所の2台が会えるかを8組で4回ずつ、crossing はその2台の対戦を最後まで(GPU のない Mac は画面を描かない)、engines は機械とブラウザの種類ごとの計算を確かめる
         type: choice
         options: [meet, crossing, engines]
       url:
@@ -69,8 +69,8 @@ jobs:
           - { pair: Edge と Firefox, ship: ミナミ, os: windows-latest, browser: chromium, channel: msedge }
           - { pair: Edge と Firefox, ship: カワセミ, os: windows-latest, browser: firefox }
           - { pair: Firefox と WebKit, ship: ミナミ, os: windows-latest, browser: firefox }
-          - { pair: Firefox と WebKit, ship: カワセミ, os: macos-15-intel, browser: webkit }
-          - { pair: WebKit と Chrome, ship: ミナミ, os: macos-15-intel, browser: webkit }
+          - { pair: Firefox と WebKit, ship: カワセミ, os: macos-15-intel, browser: webkit, bare: 1 }
+          - { pair: WebKit と Chrome, ship: ミナミ, os: macos-15-intel, browser: webkit, bare: 1 }
           - { pair: WebKit と Chrome, ship: カワセミ, os: ubuntu-latest, browser: chromium, channel: chrome }
     name: crossing ${{ matrix.pair }} ${{ matrix.ship }}
     runs-on: ${{ matrix.os }}
@@ -86,11 +86,12 @@ jobs:
           BROWSER: ${{ matrix.browser }}
       - run: node tools/online.mjs crossing
         env:
+          BARE: ${{ matrix.bare }}
           BROWSER: ${{ matrix.browser }}
           CHANNEL: ${{ matrix.channel }}
           CROSSING: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.pair }}
           SHIP: ${{ matrix.ship }}
-          URL: ${{ inputs.url }}
+          URL: ${{ !matrix.bare && inputs.url || '' }}
 
   engines:
     if: inputs.check == 'engines'
