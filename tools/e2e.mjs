@@ -246,7 +246,7 @@ const scenes = {
     await t.press("Escape");
     await t.choose("セッテイ");
     await t.shot("settings");
-    for (const l of ["描画の細かさ", "効果音", "音楽", "画面の揺れ", "攻撃の警告音", "速さの表示"]) {
+    for (const l of ["描画の細かさ", "効果音", "音楽", "画面の揺れ", "攻撃の警告音", "fps の表示"]) {
       await t.pick(l);
       await t.press("ArrowLeft");
     }

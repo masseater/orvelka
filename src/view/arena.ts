@@ -20,6 +20,7 @@ export interface Arena {
   scene: Scene;
   focus(at: Vector3): void;
   refreshShadow(on: boolean): void;
+  shade(size: number): void;
   tighten(x: number, z: number, r: number): void;
   dispose(): void;
 }
@@ -55,6 +56,9 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     },
     refreshShadow(on) {
       sun.shadow.autoUpdate = on;
+    },
+    shade(size) {
+      sun.shadow.mapSize.set(size, size);
     },
     tighten(x, z, r) {
       sun.target.position.set(x, 0, z);

@@ -33,6 +33,8 @@ const RIVAL: Record<string, { keep: number; wash: [number, number, number]; alt:
   semaphore: { keep: 0, wash: [0.35, 0.75, 0.9], alt: [0.85, 0.75, 0.5] },
 };
 
+const SHADOW: Record<Quality, number> = { low: 2048, mid: 4096, high: 4096 };
+
 export class BattleView {
   readonly arena: Arena;
   readonly actors: Actor[];
@@ -43,7 +45,7 @@ export class BattleView {
   private spots: { mesh: Mesh; k: { value: number } }[];
 
   constructor(readonly renderer: WebGPURenderer, readonly world: World, slots: { slot: number; target: CanvasTarget | null }[], quality: Quality) {
-    this.arena = createArena(renderer, world.stage, quality === "low" ? 2048 : 4096);
+    this.arena = createArena(renderer, world.stage, SHADOW[quality]);
     this.actors = world.fighters.map((f) => new Actor(f.slot, f));
     const mine = world.fighters.find((f) => f.slot === slots[0]?.slot)?.team ?? 0;
     const dress = (a: Actor, team: number): void => {
@@ -133,6 +135,7 @@ export class BattleView {
   }
 
   grade(quality: Quality): void {
+    this.arena.shade(SHADOW[quality]);
     for (const v of this.viewers) {
       v.pipe.dispose();
       v.pipe = createPipeline(this.renderer, this.arena.scene, v.follow.camera, quality);

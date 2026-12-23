@@ -352,6 +352,8 @@ const scenes = {
     await paused("タブを隠す", "");
     await page.evaluate(() => document.dispatchEvent(new Event("fullscreenchange")));
     await paused("全画面を抜ける", "全画面");
+    await page.goBack().catch(() => undefined);
+    await paused("ブラウザの戻る", "");
     await page.evaluate(() => window.padOn(0));
     await t.tap(0, 2);
     await page.evaluate(() => window.padOff(0));
@@ -376,7 +378,7 @@ const scenes = {
     await t.drive(24);
     await t.press("Enter");
     await t.arrive("メニュー");
-    return "窓、タブ、全画面、パッド、止めている間の窓の大きさ、連打での中断";
+    return "窓、タブ、全画面、ブラウザの戻る、パッド、止めている間の窓の大きさ、連打での中断";
   },
 
   async mash(opened) {
@@ -394,7 +396,7 @@ const scenes = {
     });
     const t0 = Date.now();
     let steps = 0;
-    while (Date.now() - t0 < 45000) {
+    while (steps < 800 && Date.now() - t0 < 120000) {
       const list = Array.from({ length: 40 }, () => (random() < 0.4 ? ["row", random()] : [keys[Math.floor(random() * keys.length)], 1 + Math.floor(random() * 9), random() < 0.2]));
       const out = await page.evaluate(async (todo) => {
         const { drive } = window.orvelka;
@@ -431,6 +433,7 @@ const scenes = {
       await t.drive(24);
     }
     must((await page.evaluate(() => window.orvelka.shell.menu.page)) === "title", "題名まで戻れない");
+    must(seen.size > 7, `${seen.size}種の画面にしか届かない`);
     return `${steps}回押して${seen.size}種の画面(${[...seen].join(" ")})を通り、題名まで戻れた`;
   },
 
@@ -514,7 +517,13 @@ const scenes = {
     await page.keyboard.up("ArrowDown");
     await page.goBack();
     await t.until(() => window.orvelka.shell.menu.page === "title");
-    return "起動、押し続け、ブラウザの戻る";
+    await page.keyboard.press("KeyZ");
+    await t.until(() => window.orvelka.shell.menu.page === "home");
+    await page.reload();
+    await t.until(() => window.orvelka?.shell.menu.page === "title");
+    await page.goBack();
+    await page.waitForURL("about:blank", { timeout: 20000 });
+    return "起動、押し続け、ブラウザの戻る(題名からは1回でページを出る)";
   },
 
   async room(opened) {

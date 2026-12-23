@@ -30,6 +30,7 @@ const REST = 400;
 const SETTLE = 220;
 const DIM = 130;
 const GUARD = 600;
+const HELD = "held";
 
 export class Shell implements App {
   readonly save: SaveData = load();
@@ -54,7 +55,7 @@ export class Shell implements App {
   private dirty = 0;
   private hush = 0;
   private stay = false;
-  private trapped = false;
+  private begun = false;
   private quick = false;
   private warming = false;
   private scene = 0;
@@ -109,12 +110,10 @@ export class Shell implements App {
       e.preventDefault();
       e.stopImmediatePropagation();
     }, true);
-    addEventListener("popstate", () => {
-      if (this.menu.page === "title" || this.loading) {
-        this.trapped = false;
-        return;
-      }
-      history.pushState(null, "");
+    addEventListener("popstate", ({ state }) => {
+      if (state) return;
+      if (!this.begun || this.menu.page === "title") return history.back();
+      history.pushState(HELD, "");
       if (this.devices.waiting) this.devices.refuse("cancel");
       else if (this.menu.spec) this.menu.back();
       else this.halt();
@@ -242,8 +241,8 @@ export class Shell implements App {
   }
 
   private start(): void {
-    if (!this.trapped) history.pushState(null, "");
-    this.trapped = true;
+    this.begun = true;
+    if (!history.state) history.pushState(HELD, "");
     this.sound.blip("go");
     this.menu.put([home(this)]);
     this.menu.to("home", firstRow(this));
