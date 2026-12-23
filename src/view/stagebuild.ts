@@ -33,7 +33,7 @@ const paint = (c: Record<string, number>): Palette => ({
 export const LOOKS: Record<string, StageLook> = {
   saltpan: {
     sky: { zenith: 0x2f7f9c, mid: 0x86c0c6, haze: 0xf6e3c4, ground: 0xcbb8a4, sun: 0xffefd2, sunPower: 4.6, sunDir: [-0.62, 0.55, 0.5], ambient: 0.4, fogNear: 180, fogFar: 1250, cloud: 0.55 },
-    soil: [0xe9e1d3, 0xd3a795, 0xf6f1e6], crack: 0.55, crackScale: 0.055, ripple: 0.25, pool: 0.75, poolTint: 0xb4596a, dust: 0xe6dccb,
+    soil: [0xbfb2a0, 0xa77c68, 0xdcd0bb], crack: 0.55, crackScale: 0.055, ripple: 0.25, pool: 0.75, poolTint: 0xb4596a, dust: 0xe6dccb,
     palette: paint({ main: 0x9c4a30, second: 0x3f7f86, accent: 0xe0a02c, frame: 0x4a3a34, trim: 0xe4d8c6 }),
   },
   drydock: {

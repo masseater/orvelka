@@ -8,7 +8,7 @@ import { Follow } from "./camera.ts";
 import { Effects } from "./effects.ts";
 import { Helpers } from "./helpers.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
-import { LOOKS, linear } from "./stagebuild.ts";
+import { LOOKS } from "./stagebuild.ts";
 import { Staging } from "./staging.ts";
 
 export interface Viewer {
@@ -34,6 +34,9 @@ const RIVAL: Record<string, { keep: number; wash: [number, number, number]; alt:
   semaphore: { keep: 0, wash: [0.35, 0.75, 0.9], alt: [0.85, 0.75, 0.5] },
 };
 
+const TRIM = { own: 0x8f8f80, foe: 0x7c2c42 };
+const LINE = { own: 0x1c0a1b, foe: 0xc21f49 };
+
 const SHADOW: Record<Quality, number> = { low: 2048, mid: 4096, high: 4096 };
 
 const CLOSE = 130;
@@ -52,33 +55,15 @@ export class BattleView {
   readonly helpers: Helpers;
   readonly viewers: Viewer[];
   private p = new Vector3();
+  private facing = -1;
   private spots: { mesh: Mesh; k: { value: number } }[];
 
   constructor(readonly renderer: WebGPURenderer, readonly world: World, slots: { slot: number; target: CanvasTarget | null }[], quality: Quality, craft: Stagecraft = { opening: null, ends: false }) {
     this.arena = createArena(renderer, world.stage, SHADOW[quality]);
     this.staging = new Staging(this.arena, world, slots.map((s) => s.slot), craft);
     this.actors = world.fighters.map((f) => new Actor(f.slot, f));
-    const mine = world.fighters.find((f) => f.slot === slots[0]?.slot)?.team ?? 0;
-    const dress = (a: Actor, team: number): void => {
-      const own = team === mine;
-      a.rig.uniforms.side.value.set(own ? 0x8f8f80 : 0x7c2c42);
-      if (!own) a.rig.uniforms.trace.value.set(0xc21f49);
-      a.rig.uniforms.ink.value = own ? 0 : world.stage.id === "saltpan" ? 0.4 : 0.22;
-    };
-    this.helpers = new Helpers(this.arena.scene, world, dress);
-    for (const a of this.actors) {
-      this.arena.scene.add(a.rig.mesh);
-      const own = world.fighters.find((f) => f.slot === a.slot)!.team === mine;
-      dress(a, own ? mine : 1 - mine);
-      const id = a.rig.model.id;
-      if (!own && this.actors.some((q) => q.rig.model.id === id && world.fighters.find((f) => f.slot === q.slot)!.team === mine)) {
-        const r = RIVAL[id]!;
-        a.rig.uniforms.swap.value = 1;
-        a.rig.uniforms.keep.value = r.keep;
-        a.rig.uniforms.wash.value.set(...r.wash);
-        a.rig.uniforms.alt.value.set(...r.alt);
-      }
-    }
+    this.helpers = new Helpers(this.arena.scene, world);
+    for (const a of this.actors) this.arena.scene.add(a.rig.mesh);
     this.spots = this.actors.map(() => {
       const k = uniform(0.5);
       const m = new MeshBasicNodeMaterial({ color: 0x0b0708, transparent: true, depthWrite: false });
@@ -88,11 +73,35 @@ export class BattleView {
       this.arena.scene.add(mesh);
       return { mesh, k };
     });
-    this.effects = new Effects(this.arena.scene, linear(LOOKS[world.stage.id]!.dust));
+    this.effects = new Effects(this.arena.scene, LOOKS[world.stage.id]!);
     this.viewers = slots.map(({ slot, target }) => {
       const follow = new Follow();
       return { slot, target, follow, pipe: createPipeline(renderer, this.arena.scene, follow.camera, quality), hurt: 0 };
     });
+  }
+
+  private face(team: number): void {
+    if (team === this.facing) return;
+    this.facing = team;
+    const { fighters, stage } = this.world;
+    const teamOf = (slot: number): number => fighters.find((f) => f.slot === slot)!.team;
+    const ours = new Set(this.actors.filter((a) => teamOf(a.slot) === team).map((a) => a.rig.model.id));
+    const dress = (a: Actor, side: number): void => {
+      const own = side === team;
+      const { uniforms, model } = a.rig;
+      uniforms.side.value.set(own ? TRIM.own : TRIM.foe);
+      uniforms.trace.value.set(own ? LINE.own : LINE.foe);
+      uniforms.ink.value = own ? 0 : stage.id === "saltpan" ? 0.4 : 0.22;
+      const rival = !own && ours.has(model.id) ? RIVAL[model.id]! : null;
+      uniforms.swap.value = rival ? 1 : 0;
+      if (!rival) return;
+      uniforms.keep.value = rival.keep;
+      uniforms.wash.value.set(...rival.wash);
+      uniforms.alt.value.set(...rival.alt);
+    };
+    for (const a of this.actors) dress(a, teamOf(a.slot));
+    this.helpers.each(dress);
+    this.effects.face(team);
   }
 
   tick(): void {
@@ -106,7 +115,7 @@ export class BattleView {
     this.helpers.tick(w);
     if (staging.wipe) this.effects.clear();
     this.effects.tick(w, this.actors);
-    for (const t of staging.thuds) this.effects.thud(t);
+    for (const t of staging.thuds) this.effects.thud(w, t);
     const enters = staging.enters;
     this.viewers.forEach((v, i) => {
       const f = bySlot(w, v.slot)!;
@@ -142,6 +151,7 @@ export class BattleView {
       const a = this.actors.find((q) => q.slot === v.slot)!;
       const take = staging.take(i, real, aspect(i));
       v.follow.frame(real, a.at, w.stage, aspect(i), take);
+      this.face(bySlot(w, v.slot)!.team);
       if (i === 0) this.effects.frame(w, this.actors, alpha, v.follow.camera.position);
       else this.effects.eye(alpha, v.follow.camera.position);
       const staged = !!take || staging.holds;

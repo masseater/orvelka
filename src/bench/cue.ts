@@ -11,6 +11,7 @@ import { loadTypeface } from "../ui/typeface.ts";
 import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
 import type { Quality } from "../view/pipeline.ts";
+import { plumes } from "../view/plume.ts";
 import { parse } from "../../tests/drive.ts";
 
 export async function cue(q: URLSearchParams): Promise<void> {
@@ -23,7 +24,7 @@ export async function cue(q: URLSearchParams): Promise<void> {
   renderer.setPixelRatio(1);
   renderer.setSize(cw, ch);
   const w = createWorld({ stage: num("s", 0), seed: 1, slots: list.map((m) => (m === null ? null : { machine: m, burst: 0 })) });
-  await Promise.all([loadTypeface(), stock(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
+  await Promise.all([loadTypeface(), stock(), plumes(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const slots = (q.get("me") ?? "0").split(",").map(Number);
   const born = performance.now();
   const view = new BattleView(renderer, w, slots.map((slot) => ({ slot, target: null })), (q.get("quality") ?? "mid") as Quality, { opening: kind === "end" ? null : (kind as "full" | "brief"), ends: true });

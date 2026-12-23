@@ -8,7 +8,7 @@ import { type Arena, createArena } from "../view/arena.ts";
 import { Effects } from "../view/effects.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "../view/pipeline.ts";
 import { release } from "../view/release.ts";
-import { LOOKS, linear } from "../view/stagebuild.ts";
+import { LOOKS } from "../view/stagebuild.ts";
 
 interface Spot {
   x: number;
@@ -60,7 +60,7 @@ export class Showroom {
     const spot = SPOTS[stage.id]!;
     const arena = createArena(this.renderer, stage, 2048);
     arena.tighten(spot.x, spot.z, 95);
-    return { index, home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z), spot, arena, effects: new Effects(arena.scene, linear(LOOKS[stage.id]!.dust)), pipe: createPipeline(this.renderer, arena.scene, this.camera, this.quality) };
+    return { index, home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z), spot, arena, effects: new Effects(arena.scene, LOOKS[stage.id]!), pipe: createPipeline(this.renderer, arena.scene, this.camera, this.quality) };
   }
 
   grade(quality: Quality): void {

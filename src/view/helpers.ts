@@ -7,6 +7,7 @@ const R = SYSTEM.assist;
 
 interface Helper {
   owner: number;
+  team: number;
   body: Fighter;
   actor: Actor;
   lift: number;
@@ -27,7 +28,7 @@ function take(q: Assist, f: Fighter): void {
 export class Helpers {
   private list: Helper[] = [];
 
-  constructor(scene: Scene, w: World, dress: (a: Actor, team: number) => void) {
+  constructor(scene: Scene, w: World) {
     for (const f of w.fighters) {
       for (const unit of unitsOf(f.machine)) {
         const machine = MACHINES.findIndex((m) => m.id === unit);
@@ -35,12 +36,15 @@ export class Helpers {
         const body = createFighter(f.slot, { machine, burst: 0 }, w.stage);
         body.st = ST.dead;
         const actor = new Actor(-1, body);
-        dress(actor, f.team);
         actor.rig.mesh.visible = false;
         scene.add(actor.rig.mesh);
-        this.list.push({ owner: f.slot, body, actor, lift: 0 });
+        this.list.push({ owner: f.slot, team: f.team, body, actor, lift: 0 });
       }
     }
+  }
+
+  each(run: (a: Actor, team: number) => void): void {
+    for (const h of this.list) run(h.actor, h.team);
   }
 
   tick(w: World): void {

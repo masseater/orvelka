@@ -4,6 +4,7 @@ import { ST, type Fighter, type World, spec } from "../sim/state.ts";
 import { Motion } from "./motion.ts";
 import { type MechRig, createRig } from "./rig.ts";
 import type { Tool } from "./strike.ts";
+import { Wreck } from "./wreck.ts";
 
 export interface BladeRow {
   a: [number, number, number];
@@ -17,6 +18,7 @@ const ROWS = 6;
 export class Actor {
   readonly rig: MechRig;
   readonly motion: Motion;
+  readonly wreck: Wreck;
   readonly from = new Vector3();
   readonly to = new Vector3();
   readonly at = new Vector3();
@@ -29,6 +31,7 @@ export class Actor {
   constructor(readonly slot: number, f: Fighter) {
     this.rig = createRig(mechOf(spec(f).id));
     this.motion = new Motion(this.rig, slot);
+    this.wreck = new Wreck(this.rig);
     this.snap(f);
   }
 
@@ -37,6 +40,14 @@ export class Actor {
     this.to.copy(this.from);
     this.yaw = f.yaw;
     this.motion.reset();
+    this.wreck.clear();
+  }
+
+  perish(w: World, f: Fighter, seed: number): void {
+    this.place(w, f, 1);
+    this.blade = [];
+    this.flash = 0;
+    this.wreck.start(this.v.subVectors(this.to, this.from), seed);
   }
 
   hit(x: number, z: number, k: number, at: readonly [number, number, number]): void {
@@ -46,6 +57,11 @@ export class Actor {
   }
 
   tick(w: World, f: Fighter): void {
+    if (f.st === ST.dead) {
+      if (this.wreck.on) this.wreck.tick(w.stage);
+      return;
+    }
+    if (this.wreck.on) this.wreck.clear();
     this.motion.tick(w, f);
     const { was, now } = this.motion;
     this.from.set(was.x, was.y, was.z);
@@ -79,6 +95,13 @@ export class Actor {
   }
 
   place(_w: World, f: Fighter, alpha: number): void {
+    if (this.wreck.on) {
+      this.wreck.place(alpha);
+      this.rig.uniforms.damage.value = 1;
+      this.rig.uniforms.flash.value = 0;
+      this.rig.mesh.updateMatrixWorld(true);
+      return;
+    }
     const b = this.motion.base(alpha);
     this.at.set(b.x, b.y, b.z);
     this.yaw = b.yaw;

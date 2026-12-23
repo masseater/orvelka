@@ -1,0 +1,324 @@
+import { type Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three/webgpu";
+import { munition } from "../mech/munition.ts";
+import { reachOf } from "../sim/shots.ts";
+import { groundAt } from "../sim/stage.ts";
+import { type Shot, type World, bySlot } from "../sim/state.ts";
+import type { Look, ShotSpec } from "../tuning.ts";
+import type { Actor } from "./actor.ts";
+import { type V, lin } from "./air.ts";
+import { SHAFT } from "./beams.ts";
+import { GLOW } from "./glows.ts";
+import { barges } from "./helpers.ts";
+import type { Kit } from "./kit.ts";
+import { mechMaterial } from "./material.ts";
+import { BOOK } from "./plume.ts";
+
+export const JET: V = [1.0, 0.24, 0.02];
+const DULL: V = lin(0x8d857b);
+const SMOKE: V = [0.62, 0.58, 0.53];
+const ASHEN: V = [0.12, 0.1, 0.09];
+
+const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone", lens: "lens", dart: "dart", needle: "needle", spear: "spear", buoy: "buoy", barnacle: "barnacle" };
+const LIMIT: Record<string, number> = { shell: 40, bolt: 40, missile: 48, lob: 12, mine: 24, hook: 4, blade: 4, fin: 8, wall: 4, drone: 24, lens: 8, dart: 32, needle: 24, spear: 16, buoy: 48, barnacle: 40 };
+const KEEP: Partial<Record<Look, number>> = { missile: 26, lob: 20, tracer: 6, lance: 14 };
+const LONG: Partial<Record<Look, number>> = { beam: 24, lance: 44, tracer: 12, shell: 13, bolt: 20, needle: 10, spear: 16 };
+
+type Trace = readonly [root: number, tip: number, floor: number, alpha: number];
+const TRACE: Partial<Record<Look, Trace>> = {
+  needle: [0, 0.34, 0.8, 0.85], spear: [0, 0.6, 0.8, 0.85], missile: [0.18, 0.5, 0, 0.4], beam: [0.05, 0.62, 0.7, 0.8], lance: [0.1, 1.1, 0.7, 0.85], tracer: [0, 0.24, 0.7, 0.75], shell: [0.15, 0.6, 0.8, 0.8], bolt: [0.15, 0.9, 0.8, 0.8], fin: [0.1, 0.55, 0.8, 0.75], lob: [0.1, 0.6, 0.8, 0.75],
+};
+
+interface Track {
+  id: number;
+  look: Look;
+  spec: ShotSpec;
+  owner: number;
+  target: number;
+  team: number;
+  live: boolean;
+  age: number;
+  length: number;
+  v: Vector3;
+  pts: { x: number; y: number; z: number }[];
+  off: Vector3;
+  roll: number;
+  dying: number;
+  homing: number;
+  prev: Vector3;
+  now: Vector3;
+  dir: Vector3;
+}
+
+const xyz = (p: { x: number; y: number; z: number }): V => [p.x, p.y, p.z];
+
+export class Volleys {
+  private readonly tracks = new Map<number, Track>();
+  private readonly solids: Record<string, InstancedMesh> = {};
+  private readonly m = new Matrix4();
+  private readonly q = new Quaternion();
+  private readonly turn = new Quaternion();
+  private readonly s = new Vector3();
+  private readonly z = new Vector3(0, 0, 1);
+
+  constructor(group: Group, private readonly kit: Kit) {
+    const { material, uniforms } = mechMaterial();
+    uniforms.dust.value = 0;
+    uniforms.heat.value = 1;
+    for (const name of Object.values(SOLID)) {
+      const mesh = new InstancedMesh(munition(name), material, LIMIT[name]!);
+      mesh.count = 0;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      this.solids[name] = mesh;
+      group.add(mesh);
+    }
+  }
+
+  launch(s: Shot, off: Vector3): void {
+    this.tracks.set(s.id, this.track(s, off));
+  }
+
+  clear(): void {
+    this.tracks.clear();
+  }
+
+  private track(s: Shot, off = new Vector3()): Track {
+    const p = new Vector3(s.x, s.y, s.z);
+    return { id: s.id, look: s.spec.look, spec: s.spec, owner: s.owner, target: s.target, team: s.team, live: true, age: s.age, length: s.length, v: new Vector3(s.vx, s.vy, s.vz), pts: [], off, roll: 0, dying: 0, homing: s.track ? 1 : 0, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize() };
+  }
+
+  tick(w: World): void {
+    const live = new Set<number>();
+    for (const s of [...w.shots, ...barges(w)]) {
+      live.add(s.id);
+      let t = this.tracks.get(s.id);
+      if (!t) this.tracks.set(s.id, (t = this.track(s)));
+      t.prev.copy(t.now);
+      t.now.set(s.x, s.y, s.z);
+      t.v.set(s.vx, s.vy, s.vz);
+      Object.assign(t, { spec: s.spec, age: s.age, length: s.length, target: s.target, live: true, dying: 0 });
+      if (t.off.lengthSq() > 0) t.off.multiplyScalar(s.spec.kind === "laser" ? 1 : 0.8);
+      if (t.v.lengthSq() > 0) t.dir.copy(t.v).normalize();
+      t.roll += t.look === "blade" ? 0.52 : t.look === "lob" ? 0.16 : t.look === "buoy" ? 0.12 : 0.03;
+      t.homing += ((s.track ? 1 : 0) - t.homing) * 0.3;
+      t.pts.push({ x: s.x + t.off.x, y: s.y + t.off.y, z: s.z + t.off.z });
+      if (t.pts.length > (KEEP[t.look] ?? 11)) t.pts.shift();
+      this.shed(w, s, t);
+    }
+    for (const [id, t] of this.tracks) {
+      if (live.has(id)) continue;
+      t.live = false;
+      t.dying++;
+      t.pts.shift();
+      if (t.dying > 6 && t.pts.length < 2) this.tracks.delete(id);
+    }
+  }
+
+  private shed(w: World, s: Shot, t: Track): void {
+    const { kit } = this;
+    const { glows, clouds, sides } = kit;
+    const at = xyz(s);
+    switch (t.look) {
+      case "missile":
+        if (s.age % 2 === 0) clouds.add({ at: [s.x - t.dir.x * 2, s.y - t.dir.y * 2, s.z - t.dir.z * 2], size: 0.95, grow: 0.05, life: 34, tint: SMOKE, alpha: 0.55, from: 4, drag: 0.9 });
+        return;
+      case "mine":
+        if (s.age > 24 && s.age % 40 === 0) glows.add(GLOW.ring, { at, size: 2, grow: 0.42, color: sides.tone(s.team, 1.4), alpha: 0.7, life: 22, spin: 0 });
+        return;
+      case "wave": {
+        const r = reachOf(s);
+        const still = s.spec.speed < 0.1;
+        const n: V = still ? [0, 1, 0] : xyz(t.dir);
+        const k = Math.min(1, (s.spec.life - s.age) / 12 + 0.15);
+        if (still) {
+          glows.add(GLOW.disc, { at: [s.x, s.y + 2, s.z], size: r * 1.05, color: sides.tone(s.team, 2.2, 0.2), alpha: 0.6 * k, life: 9, normal: n, spin: 0 });
+          glows.add(GLOW.disc, { at: [s.x, s.y - 5, s.z], size: r * 0.9, color: [2, 1.8, 1.4], alpha: 0.36 * k, life: 7, normal: n, spin: 0 });
+        } else {
+          if (s.age % 2 === 0) glows.add(GLOW.disc, { at, size: r * 1.15, grow: 0.05, color: sides.tone(s.team, 2.4, 0.15), alpha: 0.85 * k, life: 9, normal: n, spin: 0 });
+          if (s.age % 3 === 0) glows.add(GLOW.disc, { at, size: r * 0.62, grow: 0.09, color: [2.6, 2.2, 1.6], alpha: 0.5 * k, life: 7, normal: n, spin: 0 });
+        }
+        const g = groundAt(w.stage, s.x, s.z, s.y);
+        if (!still && s.y - g < r + 10 && s.age % 2 === 0) kit.puffs([s.x, g, s.z], 3, { stage: w.stage, size: 1.6 + r * 0.3, speed: 0.6, alpha: 0.5, life: 30, up: 0.05 });
+        return;
+      }
+      case "fog": {
+        if (s.age % 3) return;
+        const out = Math.min(1, s.age / 30) * Math.min(1, (s.spec.life - s.age) / 60);
+        for (let i = 0; i < 3; i++) {
+          const a = kit.r(Math.PI);
+          const d = s.spec.radius * Math.sqrt(kit.r(1, 0)) * out;
+          const x = s.x + Math.cos(a) * d;
+          const z = s.z + Math.sin(a) * d;
+          clouds.add({ at: [x, groundAt(w.stage, x, z, s.y + 8) + kit.r(16, 3), z], vel: [kit.r(0.05), 0.02, kit.r(0.05)], size: kit.r(12, 8), grow: 0.02, tint: [0.78, 0.83, 0.86], alpha: 0.34 * out, life: 84, drag: 0.99, from: 18, tilt: 3 });
+        }
+        return;
+      }
+      case "laser":
+        this.scorch(w, s, t);
+        return;
+      default:
+    }
+  }
+
+  private scorch(w: World, s: Shot, t: Track): void {
+    const { kit } = this;
+    const r = s.spec.radius;
+    const from = t.now.clone().add(t.off);
+    const face = kit.sides.rgb(s.team);
+    const power = Math.min(1, s.age / 4) * Math.min(1, (s.spec.life - s.age) / 8 + 0.15);
+    if (s.age % 2 === 0) {
+      const mouth: V = [from.x + t.dir.x * r * 0.6, from.y + t.dir.y * r * 0.6, from.z + t.dir.z * r * 0.6];
+      kit.glows.add(GLOW.orb, { at: mouth, size: (3 + r * 2.6) * power, color: kit.sides.tone(s.team, 3.4, 0.35), life: 5, alpha: 0.9, hold: 0.5 });
+      kit.glows.add(GLOW.star, { at: mouth, size: (2.4 + r * 1.7) * power, color: kit.sides.tone(s.team, 4.6, 0.5), life: 3, alpha: 0.8, hold: 0.35 });
+    }
+    kit.lamps.flash(xyz(from), face, 560 * power, 2);
+    if (s.length >= 425) return;
+    const e: V = [s.x + s.vx * s.length, s.y + s.vy * s.length, s.z + s.vz * s.length];
+    const back: V = [-t.dir.x, -t.dir.y + 0.35, -t.dir.z];
+    kit.lamps.flash([e[0] + back[0] * 5, e[1] + back[1] * 5, e[2] + back[2] * 5], [1, 0.6, 0.3], 1300 * power, 2);
+    kit.glows.add(GLOW.star, { at: e, size: 5 + r * 2.6, color: [6, 4.6, 2.8], life: 3, hold: 0.4 });
+    kit.sparks(e, 4, 1.7, { way: back, spread: 0.85, life: 20, size: 0.16 });
+    if (s.age % 3 === 0) kit.clouds.add({ at: e, book: BOOK.blast, size: 2.6 + r, life: 26, tint: ASHEN, alpha: 0.7, fire: 0.9, vel: [back[0] * 0.3 + kit.r(0.12), back[1] * 0.3 + 0.1, back[2] * 0.3 + kit.r(0.12)], rush: 1.6, tilt: 3 });
+    if (s.age % 4 === 0) kit.debris(e, 1, 0.8, groundAt(w.stage, e[0], e[2], e[1] + 3), { size: 0.4, hot: 1, way: back });
+    const g = groundAt(w.stage, e[0], e[2], e[1] + 3);
+    if (s.age % 5 === 0 && e[1] - g < 4) kit.marks.add(GLOW.scar, { at: [e[0], g + 0.24, e[2]], size: 2.4 + r * 1.3, color: [0.03, 0.024, 0.022], alpha: 0.7, life: 420, spin: 0 });
+  }
+
+  frame(w: World, actors: readonly Actor[], alpha: number, eye: Vector3): void {
+    const counts: Record<string, number> = {};
+    for (const t of this.tracks.values()) this.draw(w, actors, t, alpha, eye, counts);
+    for (const [name, mesh] of Object.entries(this.solids)) {
+      mesh.count = counts[name] ?? 0;
+      mesh.visible = mesh.count > 0;
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  private draw(w: World, actors: readonly Actor[], t: Track, alpha: number, eye: Vector3, counts: Record<string, number>): void {
+    const { beams, trails, sides } = this.kit;
+    const { look, spec, dir } = t;
+    const p = new Vector3().lerpVectors(t.prev, t.now, alpha).add(t.off);
+    const floor = p.distanceTo(eye) * 0.0052;
+    const r = spec.radius;
+    const fade = t.live ? 1 : Math.max(0, 1 - t.dying / 7);
+    const trace = TRACE[look];
+    if (trace && t.pts.length > 1) {
+      const pts = t.live ? [...t.pts.slice(0, -1), p] : t.pts;
+      const wide = Math.max(trace[1], floor * trace[2]);
+      const side = sides.rgb(t.team);
+      const tail: V = t.homing > 0.95 ? sides.tone(t.team) : [DULL[0] + (side[0] - DULL[0]) * t.homing, DULL[1] + (side[1] - DULL[1]) * t.homing, DULL[2] + (side[2] - DULL[2]) * t.homing];
+      trails.add(pts, (k) => trace[0] + k * wide, tail, (k) => k * trace[3] * fade);
+    }
+    if (!t.live) return;
+    const speed = t.v.length();
+    const long = Math.min(LONG[look] ?? 0, t.age * speed);
+    const tail: V = [p.x - dir.x * long, p.y - dir.y * long, p.z - dir.z * long];
+    if (look === "beam" || look === "lance" || look === "tracer") {
+      const wide = Math.max(look === "lance" ? Math.max(1.7, r * 0.95) : look === "tracer" ? 0.44 : 1.3, floor * (look === "tracer" ? 0.6 : 1.1));
+      beams.put(tail, [p.x + dir.x, p.y + dir.y, p.z + dir.z], wide, sides.tone(t.team, 1.15), SHAFT.bolt, 1, t.id * 0.137);
+      return;
+    }
+    if (look === "laser") {
+      const k = Math.min(1, t.age / 4) * Math.min(1, (spec.life - t.age) / 8 + 0.12);
+      const e = new Vector3().copy(t.now).addScaledVector(t.v, t.length);
+      beams.put(xyz(p), xyz(e), (r * 1.12 + 0.25) * (0.3 + 0.7 * k), sides.tone(t.team, 1.2), SHAFT.pillar, 0.4 + 0.75 * k, t.id * 0.137);
+      return;
+    }
+    if (look === "wave" || look === "fog") return;
+    const name = SOLID[look]!;
+    const mesh = this.solids[name]!;
+    const i = counts[name] ?? 0;
+    if (i >= LIMIT[name]!) return;
+    counts[name] = i + 1;
+    if (LONG[look]) {
+      const wide = look === "spear" ? Math.max(0.55, floor * 0.75) : look === "needle" ? Math.max(0.38, floor * 0.75) : Math.max(look === "bolt" ? 0.68 : 0.46, floor * 0.8);
+      beams.put(tail, xyz(p), wide, sides.tone(t.team, 1.1), SHAFT.bolt, 1, t.id * 0.137);
+    }
+    const scale = this.pose(w, actors, t, alpha, p, floor, r);
+    mesh.setMatrixAt(i, this.m.compose(p, this.q, this.s.setScalar(scale)));
+  }
+
+  private upright(yaw: number): void {
+    this.q.setFromAxisAngle(this.s.set(0, 1, 0), yaw);
+  }
+
+  private pose(w: World, actors: readonly Actor[], t: Track, alpha: number, p: Vector3, floor: number, r: number): number {
+    const { beams, glows, sides, trails } = this.kit;
+    const { look, spec, dir, age } = t;
+    const now = w.frame + alpha;
+    const left = spec.life - age;
+    const blink = (at: V, size: number): void => glows.add(GLOW.orb, { at, size, color: sides.tone(t.team, 4, 0.4), life: 2 });
+    switch (look) {
+      case "wall": {
+        this.upright(t.length);
+        p.y -= (1 - Math.min(1, age / 12, left / 14) ** 0.6) * 21;
+        return 1;
+      }
+      case "lens": {
+        const mark = bySlot(w, t.target);
+        this.upright(mark ? Math.atan2(mark.x - p.x, mark.z - p.z) : t.length);
+        p.y += Math.sin(now * 0.05 + t.id) * 0.5;
+        const fresh = w.shots.some((o) => o.age < 6 && o.id !== t.id && Math.abs(o.x - o.vx * o.age - t.now.x) + Math.abs(o.z - o.vz * o.age - t.now.z) < 1);
+        if (fresh) glows.add(GLOW.star, { at: xyz(p), size: 6, color: sides.tone(t.team, 4, 0.3), life: 3 });
+        beams.jet(new Vector3(p.x, p.y - 2.9, p.z), new Vector3(0, -1, 0), 0.3, 1.8, JET, t.id);
+        return 0.8 * Math.min(1, age / 14, Math.max(0.01, left / 14));
+      }
+      case "dart": {
+        const mark = bySlot(w, t.target);
+        const to = mark ? new Vector3(mark.x - p.x, mark.y + 9 - p.y, mark.z - p.z).normalize() : dir.clone();
+        this.q.setFromUnitVectors(this.z, to);
+        beams.jet(p.clone().addScaledVector(to, -1.9), to.clone().negate(), 0.3, 1.6 + t.v.length() * 1.4, JET, t.id);
+        return 1.5 * Math.min(1, 0.3 + age / 8, Math.max(0.01, left / 10));
+      }
+      case "barnacle": {
+        const fixed = spec.kind === "drone";
+        const step = Math.hypot(t.v.x, t.v.z);
+        this.upright(fixed ? t.length : step > 0.05 ? Math.atan2(t.v.x, t.v.z) : t.id);
+        if (fixed) p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4);
+        else p.y += Math.abs(Math.sin(now * 0.4 + t.id)) * step * 0.7 - 1;
+        const scale = (fixed ? 1.75 : 1.05) * Math.min(1, 0.2 + age / 12, Math.max(0.01, left / 10));
+        if ((w.frame + t.id * 7) % (step > 0.3 ? 10 : 40) < 4) blink([p.x, p.y + 2.4 * scale, p.z], 1.3);
+        return scale;
+      }
+      case "drone": {
+        this.upright(t.length || bySlot(w, t.owner)!.yaw);
+        p.y += Math.sin(now * 0.07 + t.id) * 0.5;
+        beams.jet(new Vector3(p.x, p.y - 0.6, p.z), new Vector3(0, -1, 0), 0.4, 2.4, JET, t.id);
+        return Math.min(1, age / 10, left / 8 + 0.01);
+      }
+      case "mine": {
+        this.upright(now * 0.012 + t.id);
+        p.y += Math.sin(now * 0.05 + t.id) * 0.35;
+        if ((w.frame + t.id * 7) % (age > 24 ? 18 : 60) < 5) blink([p.x, p.y + 2.7, p.z], 1.5);
+        return Math.min(1, 0.3 + age / 14);
+      }
+      case "buoy":
+        this.upright(t.roll * 2 + alpha * 0.24 + t.id);
+        this.q.premultiply(this.turn.setFromAxisAngle(this.s.set(dir.z, 0, -dir.x).normalize(), 0.22));
+        return Math.max(r / 1.9, floor);
+      default:
+    }
+    this.q.setFromUnitVectors(this.z, dir);
+    if (look === "blade") {
+      this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), t.roll + alpha * 0.52)).premultiply(this.turn.setFromAxisAngle(dir, 1.35));
+      return 1;
+    }
+    this.q.multiply(this.turn.setFromAxisAngle(look === "lob" ? this.s.set(1, 0, 0) : this.z, t.roll));
+    if (look === "missile" || look === "fin") beams.jet(p.clone().addScaledVector(dir, -1.8), dir.clone().negate(), 0.34, 3.6, JET, t.id);
+    if (look === "hook") {
+      const o = actors.find((a) => a.slot === t.owner);
+      if (o?.rig.model.muzzles["palm"]) {
+        const h = o.point("palm");
+        const chain = Array.from({ length: 15 }, (_, k) => ({ x: h.x + (p.x - h.x) * (k / 14), y: h.y + (p.y - h.y) * (k / 14) - Math.sin((k / 14) * Math.PI) * 0.8 + (k % 2) * 0.18, z: h.z + (p.z - h.z) * (k / 14) }));
+        trails.add(chain, () => 0.62, [0.1, 0.07, 0.09], () => 1);
+        trails.add(chain, (u) => (Math.floor(u * 28) % 2 ? 0.42 : 0.2), [1.1, 0.95, 0.7], () => 1);
+      }
+      return 1.6;
+    }
+    if (look === "spear") return Math.max(0.62 + r * 0.24, floor * 1.7);
+    if (look === "needle") return Math.max(1.5, floor * 1.7);
+    const own = look === "fin" ? 1.7 : look === "shell" ? 1.35 : look === "missile" ? 1.25 : 1;
+    return Math.max(own, floor * (look === "bolt" ? 1.5 : 1.9));
+  }
+}

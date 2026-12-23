@@ -1,0 +1,211 @@
+import type { Group, Vector3 } from "three/webgpu";
+import { type Stage, groundAt, segmentHit } from "../sim/stage.ts";
+import { Air, Sides, type V, lin } from "./air.ts";
+import { Beams } from "./beams.ts";
+import { Clouds } from "./clouds.ts";
+import { GLOW, Glows } from "./glows.ts";
+import { Lamps } from "./lamps.ts";
+import { BOOK, plumes } from "./plume.ts";
+import { Shards } from "./shards.ts";
+import type { StageLook } from "./stagebuild.ts";
+import { Arcs, Trails } from "./trails.ts";
+
+export const RUST: V = lin(0x7a3b22);
+export const IRON: V = lin(0x4a4340);
+export const SOOT: V = [0.075, 0.066, 0.062];
+export const ASH: V = [0.3, 0.27, 0.25];
+export const EMBER: V = [7.5, 2.9, 0.62];
+export const SPARK: V = [8, 5.4, 2.4];
+
+export interface Boom {
+  stage: Stage;
+  long?: number;
+  paint?: V;
+  lumps?: number;
+  soot?: number;
+  scar?: boolean;
+  force?: number;
+}
+
+export interface Shake {
+  x: number; y: number; z: number;
+  power: number;
+  slot: number;
+}
+
+export class Kit {
+  readonly air: Air;
+  readonly sides = new Sides();
+  readonly clouds: Clouds;
+  readonly glows: Glows;
+  readonly marks: Glows;
+  readonly beams: Beams;
+  readonly trails: Trails;
+  readonly arcs: Arcs;
+  readonly shards = new Shards();
+  readonly lamps: Lamps;
+  readonly dust: V;
+  shakes: Shake[] = [];
+  private queue: { wait: number; run: () => void }[] = [];
+  private seed = 7;
+  private beat = 0;
+
+  constructor(group: Group, look: StageLook) {
+    void plumes();
+    this.air = new Air(look.sky);
+    this.dust = lin(look.dust);
+    this.marks = new Glows(90, this.air, this.sides, 2);
+    this.trails = new Trails(9000, this.air, this.sides, 4);
+    this.clouds = new Clouds(760, this.air, 5);
+    this.glows = new Glows(900, this.air, this.sides, 6);
+    this.beams = new Beams(420, this.air, this.sides, 7);
+    this.arcs = new Arcs(9000, this.air, this.sides, 6, this.beams.clock);
+    this.lamps = new Lamps(group);
+    group.add(this.marks.mesh, this.trails.mesh, this.clouds.mesh, this.glows.mesh, this.beams.mesh, this.arcs.mesh, ...this.shards.meshes);
+  }
+
+  r(a = 1, b = -a): number {
+    this.seed = (this.seed * 48271) % 2147483647;
+    return b + (a - b) * (this.seed / 2147483647);
+  }
+
+  around(flat = 1): V {
+    const a = this.r(Math.PI);
+    const e = this.r(1) * flat;
+    const s = Math.sqrt(1 - e * e);
+    return [Math.cos(a) * s, e, Math.sin(a) * s];
+  }
+
+  after(wait: number, run: () => void): void {
+    this.queue.push({ wait, run });
+  }
+
+  tick(): void {
+    this.beat++;
+    this.shakes.length = 0;
+    const due = this.queue.filter((q) => --q.wait <= 0);
+    this.queue = this.queue.filter((q) => q.wait > 0);
+    this.clouds.tick();
+    this.glows.tick();
+    this.marks.tick();
+    this.lamps.tick();
+    this.shards.tick((at, k, hot) => {
+      this.clouds.add({ at, size: 0.7 + 0.5 * k, grow: 0.07, life: 30, tint: SOOT, alpha: 0.62 * k, from: 6, lift: 0.004 });
+      if (hot > 0.3) this.glows.add(GLOW.orb, { at, size: 0.9 * hot, color: EMBER, life: 5, alpha: 0.7 });
+    });
+    for (const q of due) q.run();
+  }
+
+  open(alpha: number): void {
+    this.beams.begin((this.beat + alpha) / 60);
+    this.trails.begin();
+    this.arcs.begin();
+  }
+
+  close(): void {
+    this.beams.end();
+    this.trails.end();
+    this.arcs.end();
+  }
+
+  eye(alpha: number, eye: Vector3): void {
+    this.clouds.write(alpha, eye);
+    this.glows.write(alpha, eye);
+    this.marks.write(alpha, eye);
+    this.shards.write(alpha);
+    this.lamps.write(alpha);
+  }
+
+  clear(): void {
+    this.queue = [];
+    this.clouds.clear();
+    this.glows.clear();
+    this.marks.clear();
+    this.shards.clear();
+    this.lamps.clear();
+  }
+
+  lit(stage: Stage, x: number, y: number, z: number): number {
+    const [dx, dy, dz] = this.air.dir;
+    return segmentHit(stage, x, y + 2, z, x + dx * 260, y + 2 + dy * 260, z + dz * 260) < 0 ? 1 : 0.14;
+  }
+
+  quake(x: number, y: number, z: number, power: number, slot = -1): void {
+    this.shakes.push({ x, y, z, power, slot });
+  }
+
+  sparks(at: V, n: number, speed: number, o: { color?: V; size?: number; life?: number; way?: V; spread?: number; floor?: number; fall?: number; stretch?: number } = {}): void {
+    const { way, spread = 1 } = o;
+    for (let i = 0; i < n; i++) {
+      const d = this.around();
+      const k = speed * this.r(1, 0.25);
+      const v: V = way ? [way[0] * k + d[0] * k * spread, way[1] * k + d[1] * k * spread, way[2] * k + d[2] * k * spread] : [d[0] * k, (d[1] * 0.8 + 0.25) * k, d[2] * k];
+      this.glows.add(GLOW.streak, { at, vel: v, size: (o.size ?? 0.14) * this.r(1.3, 0.6), color: o.color ?? (i % 3 ? EMBER : SPARK), life: (o.life ?? 22) * this.r(1.35, 0.55), drag: 0.93, fall: o.fall ?? 0.034, stretch: o.stretch ?? 2.4, floor: o.floor ?? -999 });
+    }
+  }
+
+  debris(at: V, n: number, speed: number, floor: number, o: { paint?: V; size?: number; hot?: number; smoky?: number; way?: V } = {}): void {
+    for (let i = 0; i < n; i++) {
+      const d = this.around(0.7);
+      const k = speed * this.r(1, 0.35);
+      const way = o.way ?? [0, 0.75, 0];
+      this.shards.add({
+        at: [at[0] + d[0], at[1] + d[1], at[2] + d[2]], vel: [(d[0] + way[0]) * k, (Math.abs(d[1]) * 0.6 + way[1]) * k, (d[2] + way[2]) * k], size: (o.size ?? 0.5) * this.r(1.35, 0.5),
+        color: o.paint && i % 4 ? o.paint : i % 2 ? RUST : IRON, life: this.r(150, 80), floor, hot: (o.hot ?? 0) * this.r(1, 0.4), smoky: i < (o.smoky ?? 0),
+      });
+    }
+  }
+
+  puffs(at: V, n: number, o: { stage: Stage; size: number; speed?: number; up?: number; alpha?: number; life?: number; tint?: V; floor?: number; ring?: number; from?: number; drag?: number }): void {
+    const lit = this.lit(o.stage, at[0], at[1], at[2]);
+    const tint = o.tint ?? this.dust;
+    const drag = o.drag ?? 0.9;
+    const ring = o.ring ?? o.size * 0.4;
+    const reach = ring + (o.speed ?? 0) / (1 - drag);
+    const full = n > 5 ? Math.max(o.size * 1.5, (reach * Math.PI * 0.92) / n) : o.size * 1.6;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + this.r(0.42)) / n) * Math.PI * 2;
+      const k = (o.speed ?? 0) * this.r(1.15, 0.7);
+      const w = this.r(1.1, 0.9);
+      const size = o.size * this.r(1.2, 0.72);
+      const life = (o.life ?? 40) * this.r(1.25, 0.75);
+      this.clouds.add({
+        at: [at[0] + Math.cos(a) * ring, at[1] + size * 0.42, at[2] + Math.sin(a) * ring], vel: [Math.cos(a) * k, (o.up ?? 0.04) * this.r(1.4, 0.5), Math.sin(a) * k],
+        size, grow: (2 * Math.max(0, full * this.r(1.15, 0.8) - size)) / life, life, tint: [tint[0] * w, tint[1] * w, tint[2] * w], alpha: o.alpha ?? 0.6, drag, from: o.from ?? this.r(16, 8), lit, rush: 1.5, tilt: 0.7,
+      });
+    }
+  }
+
+  boom(at: V, R: number, o: Boom): void {
+    const [x, y, z] = at;
+    const k = R / 6;
+    const long = o.long ?? 1;
+    const floor = groundAt(o.stage, x, z, y + 4);
+    const low = y - floor < R + 2.5;
+    const lit = this.lit(o.stage, x, y, z);
+    const soot = o.soot ?? 0.92;
+    this.lamps.flash([x, y + R * 0.7, z], [1, 0.6, 0.3], 10 * R * R * (o.force ?? 1), 13 + R);
+    this.glows.add(GLOW.star, { at, size: 1.9 * R, grow: 0.12 * R, color: [9, 7, 4.4], life: 5, hold: 0.7 });
+    this.glows.add(GLOW.orb, { at, size: 2.7 * R, color: [2.7, 1.1, 0.3], alpha: 0.75, life: 9, hold: 0.2 });
+    this.glows.add(GLOW.ring, { at, size: 0.9 * R, grow: 0.36 * R, color: [1.7, 1.25, 0.8], alpha: 0.42, life: 8, spin: 0, hold: 0.1 });
+    const life = (28 + 2.7 * R) * long;
+    this.clouds.add({ at, book: BOOK.blast, size: 1.28 * R, grow: 0.012 * R, life, tint: SOOT, alpha: soot, fire: 1.05, vel: [0, 0.03 * k, 0], lift: 0.0012, rush: 1.75, lit, spin: 0.004, tilt: 3 });
+    const n = 3 + Math.round(k * 1.5);
+    for (let i = 0; i < n; i++) {
+      const d = this.around(0.8);
+      const far = R * this.r(0.78, 0.42);
+      if (low) d[1] = Math.abs(d[1]) * 0.8;
+      this.clouds.add({
+        at: [x + d[0] * far, y + d[1] * far, z + d[2] * far], vel: [d[0] * R * 0.024, d[1] * R * 0.024, d[2] * R * 0.024], book: BOOK.blast, size: R * this.r(0.86, 0.52), grow: 0.01 * R, life: life * this.r(1, 0.66), tint: SOOT, alpha: soot * 0.92,
+        fire: this.r(1.25, 0.8), delay: Math.floor(this.r(4, 0)), drag: 0.93, lift: 0.0016, rush: 1.7, lit, tilt: 3,
+      });
+    }
+    this.sparks(at, Math.round(10 + 9 * k), 0.75 + 0.16 * R, { size: 0.1 + 0.012 * R, life: 20 + R, floor });
+    this.debris(at, o.lumps ?? Math.round(2 + 3 * k), 0.42 + 0.055 * R, floor, { ...(o.paint ? { paint: o.paint } : {}), size: 0.3 + 0.03 * R, hot: 0.9, smoky: Math.round(k) });
+    if (R > 8) this.puffs([x, y, z], Math.round(R * 0.5), { stage: o.stage, size: R * 0.55, speed: 0.12, up: 0.12, alpha: 0.6 * soot, life: 70 * long, tint: ASH, ring: R * 0.35, from: 8, drag: 0.96 });
+    if (!low) return;
+    this.puffs([x, floor, z], Math.round(9 + 3 * k), { stage: o.stage, size: R * 0.46, speed: 0.14 * R + 0.3, up: 0.03, alpha: 0.72, life: 44 + R, ring: R * 0.45, drag: 0.87 });
+    this.marks.add(GLOW.disc, { at: [x, floor + 0.35, z], size: R * 0.8, grow: 0.42 * R, color: [1.5, 1.35, 1.1], alpha: 0.4, life: 10, spin: 0, hold: 0.2 });
+    if (o.scar ?? true) this.marks.add(GLOW.scar, { at: [x, floor + 0.24, z], size: R * 1.05, color: [0.03, 0.024, 0.022], alpha: 0.85, life: 620, spin: 0 });
+  }
+}

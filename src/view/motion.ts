@@ -1,7 +1,7 @@
 import { type Bone, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { wrap } from "../sim/math.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type World, alive } from "../sim/state.ts";
+import { ST, type Fighter, type SimEvent, type World, alive } from "../sim/state.ts";
 import { actOf } from "./act.ts";
 import { type Base, Body } from "./body.ts";
 import { Clearance } from "./clearance.ts";
@@ -22,6 +22,8 @@ const BOTH = ["L", "R"] as const;
 const DT = 1 / 60;
 const FIELDS = 8;
 const WALK = 0.46;
+const ROLLBACK = 8;
+const REACH = 16;
 
 const set = (...list: Channel[]): ReadonlySet<Channel> => new Set(list);
 const ARMS = set("rx", "ry", "rz", "re", "rt", "rw", "rwy", "rg", "lx", "ly", "lz", "le", "lt", "lw", "lwy", "lg", "hold", "grip");
@@ -51,6 +53,8 @@ interface Hold {
 
 const NUDGE = 0.32;
 const DETOUR: Record<Side, Vector3> = { R: new Vector3(-0.6, 0.35, 0.7), L: new Vector3(0.6, 0.35, 0.7) };
+
+const fired = (e: SimEvent, f: Fighter): boolean => e.t === "shoot" && e.a === f.slot && e.v === 0 && Math.hypot(e.x - f.x, e.y - f.y - 8, e.z - f.z) < REACH;
 
 const grip = (): Grip => ({ h: new Vector3(), d: new Vector3(), e: new Vector3() });
 const PARTS = ["h", "d", "e"] as const;
@@ -180,7 +184,7 @@ export class Motion {
     const hurting = f.st === ST.stagger || f.st === ST.stun || f.st === ST.knock || f.st === ST.recoil || f.st === ST.guardHit;
     if (still) this.caught = { af: f.af, key: `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}`, by: Math.min(0.55, this.halted * 0.09) };
     const creep = this.caught.af === f.af && this.caught.key === `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}` ? this.caught.by : 0;
-    const enters = f.st !== this.st || f.sf < this.sf;
+    const enters = f.st !== this.st || (f.sf < this.sf && (f.sf <= 1 || this.sf - f.sf > ROLLBACK));
     if (enters) this.enter(f, still);
     const ctx: Ctx = {
       f, s, t: this.dress.t, sf: hurting ? Math.max(f.sf, Math.min(3, this.halted * 0.75)) : f.sf + creep, ahead, side, speed, walk: WALK,
@@ -205,7 +209,7 @@ export class Motion {
     this.join(goal, { cut, jumped, frozen, firm: hands.firm, stiff: drive.stiff * s.heavy, arms: drive.arms * s.heavy });
     this.grasp(f, hands, deed, { cut, jumped, frozen, limp: plan.limp });
     if (!still) this.dress.drag(f.vy, ahead, side);
-    this.recoil(f, deed, sight, still);
+    this.recoil(w, f, deed, sight, still);
     this.stand(w, f, goal, deed?.foot ?? plan.foot, plan, deed, jumped, still, floor);
     this.build(f, floor, sight, this.show ? 0 : deed ? Math.max(plan.look, 0.9) : plan.look, deed?.sunk ?? 0);
     this.grounded = f.grounded === 1;
@@ -350,7 +354,7 @@ export class Motion {
     return carryHold(this.style, name);
   }
 
-  private recoil(f: Fighter, deed: Deed | null, sight: { y: number; p: number }, still: boolean): void {
+  private recoil(w: World, f: Fighter, deed: Deed | null, sight: { y: number; p: number }, still: boolean): void {
     const a = this.aim;
     const on = deed?.aim;
     const lost = Math.max(a.R, a.L) < 0.05;
@@ -358,9 +362,9 @@ export class Motion {
     a.y = lost ? sight.y : a.y + wrap(sight.y - a.y) * 0.5;
     a.p = lost ? sight.p : a.p + (sight.p - a.p) * 0.5;
     if (still) return;
-    const shots = f.act && deed ? (f.act.spawns ?? []) : [];
-    const kick = !f.act || f.mk || MIGHT[f.act.id] ? 0 : (actOf(f.act.id, f.act.weapon).kick ?? 0);
-    for (const o of shots) if (kick && o.at === f.af) this.joltV += (kick * 7.5) / Math.sqrt(shots.length);
+    const kick = !f.act || !deed || f.mk || MIGHT[f.act.id] ? 0 : (actOf(f.act.id, f.act.weapon).kick ?? 0);
+    const volley = f.act?.spawns?.length ?? 1;
+    if (kick) for (const e of w.events) if (fired(e, f)) this.joltV += (kick * 7.5) / Math.sqrt(volley);
     const w0 = 15 * this.style.heavy;
     this.joltV += (-w0 * w0 * this.jolt - 2 * 0.55 * w0 * this.joltV) * DT;
     this.jolt = clamp(this.jolt + this.joltV * DT, -0.2, 0.6);

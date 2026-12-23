@@ -1,5 +1,7 @@
 import { close, parse, ready, rig } from "../../tests/drive.ts";
+import { crew } from "../app/foundry.ts";
 import { refine } from "../mech/index.ts";
+import { stock } from "../mech/munition.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { STAGES } from "../sim/stage.ts";
 import { stepWorld } from "../sim/world.ts";
@@ -9,6 +11,7 @@ import { loadTypeface } from "../ui/typeface.ts";
 import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
 import type { Quality } from "../view/pipeline.ts";
+import { plumes } from "../view/plume.ts";
 import { MASH } from "./pick.ts";
 
 export async function reel(q: URLSearchParams): Promise<void> {
@@ -30,7 +33,7 @@ export async function reel(q: URLSearchParams): Promise<void> {
     f.z += cz;
     f.ex = num("ex", 0);
   }
-  await Promise.all([loadTypeface(), ...list.map((i) => (i === null ? null : refine(MACHINES[i]!.id)))]);
+  await Promise.all([loadTypeface(), stock(), plumes(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);
   const board = document.createElement("canvas");
   board.width = cw * cols;
