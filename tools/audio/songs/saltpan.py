@@ -62,6 +62,7 @@ FIFTH = "A3!:14 -:2 | A3:14 -:2 | F3!:14 -:2 | G3:14 -:2 | A3!:14 -:2 | A3:14 -:
 HIGH = "A5:16 | A5:16 | D5:8 F5h:8 | G5:16 | D5:8 A5h:8 | A5:8 C6h:8 | D6:16 | C#6:16 | D6:16 | A5:8 D6h:8 | A#5:16 | G5:8 C6h:8 | C6:16 | G5:8 C6h:8 | A#5:8 C6h:8 | D6:16"
 RUN = lambda a: " ".join(f"{n}':2" for n in a.split())
 SPIN = " | ".join(RUN(b) for b in ["D4 F4 A4 F4 D4 F4 A4 F4", "D4 A4 F4 A4 D4 A4 F4 D5", "D4 F4 A#4 F4 D4 F4 A#4 F4", "E4 G4 C5 G4 E4 G4 C5 G4", "D4 F4 A4 D5 D4 F4 A4 F4", "F4 A4 C5 A4 F4 A4 C5 A4", "D4 G4 A#4 G4 D4 G4 A#4 G4", "E4 A4 C#5 A4 E4 A4 C#5 A4", "D4 F4 A4 F4 D4 F4 A4 F4", "D4 A4 F4 A4 D4 A4 F4 D5", "D4 F4 A#4 F4 D4 F4 A#4 F4", "E4 G4 C5 G4 E4 G4 C5 G4", "F4 A4 C5 A4 F4 A4 C5 A4", "E4 G4 C5 G4 E4 G4 C5 G4", "D4 F4 A#4 F4 E4 G4 C5 G4", "D4 F4 A4 D5 A4 F4 D4 F4"])
+GRIND = " | ".join(RUN(b) for b in ["D5 A4 D5 F5 D5 A4 G5 F5", "D5 A4 D5 C6 C6 A5 G5 F5", "D5 A4 D5 F5 D5 A4 G5 F5", "D5 A4 F5 G5 A5 D5 C6 A5", "D5 A4 D5 F5 D5 A4 G5 C5", "D5 A4 D5 C6 C6 A5 G5 F5", "D5 A4 D5 F5 D5 A4 G5 F5", "D5 A4 F5 G5 A#5 D5 A5 G5"])
 RISE = "G4:16 | A#4:16 | A#4:16 | D5:16 | C5:16 | E5:16 | E5:8 A5:8 | A5!:8 -:8"
 QUIET = "D5:12 C5h:2 A4h:2 | F5:8 D5:8 | A5:8 G5h:4 F5h:4 | G5:12 E5:4 | F5:6 E5h:2 D5:8 | F5:8 A#5h:8 | A5:8 G5:8 | A5:8 C#6!:4 -:4"
 PLUCK = [
@@ -132,7 +133,7 @@ def stems(st):
     second = third(part(TWIN, 60), MINOR, 2)
     out["lead"] = st.solo(first, T, "saltpan-a", -0.18, song)
     out["harmony"] = st.solo(second, T, "saltpan-b", 0.42, song)
-    lines = [(part(FANFARE, 0) + part(SURGE, 8), dict(brass=-18.0)), (part(STRAIN, 48), dict(strings=-17.0)), (part(CALL, 12), dict(strings=-16.5, brass=-19.0)), (part(SOLO, 52), dict(fiddle=-16.0, strings=-18.0, brass=-20.0)), (part(TWIN, 60), dict(strings=-16.0, brass=-17.0))]
+    lines = [(part(FANFARE, 0) + part(SURGE, 8), dict(brass=-18.0)), (part(STRAIN, 48), dict(strings=-17.0)), (part(CALL, 12), dict(strings=-16.5, brass=-19.0)), (part(SOLO, 52), dict(fiddle=-16.0, strings=-18.0, brass=-20.0)), (part(TWIN, 60), dict(strings=-16.0, brass=-17.0)), (part(GRIND, 4) + part(" | ".join(GRIND.split(" | ")[:3]), 76), dict(strings=-20.0))]
     out["front"] = st.front(lines, T, "saltpan")
     haul = part(HAUL, 28)
     climb = part(CLIMB, 20)

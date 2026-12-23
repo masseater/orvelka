@@ -435,8 +435,10 @@ export class Shell implements App {
 
   private async begin(cfg: MatchConfig): Promise<void> {
     this.flush();
+    const mood = cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage}` as Mood);
+    void this.sound.music.prepare(mood);
     const m = await this.launch(cfg, cfg.clip ? "リプレイ" : "シュツゲキ");
-    this.sound.music.play(cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage}` as Mood));
+    this.sound.music.play(mood);
     this.sound.blip("go");
     if (cfg.clip) m.speed = 0.5;
     if (this.playing && !cfg.live && !document.hasFocus()) this.halt("別の窓に移ったので止めた");

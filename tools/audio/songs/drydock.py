@@ -66,6 +66,8 @@ ANSWER = "-:16 | -:8 B4:2 D5h:2 E5:2 G5h:2 | F#5~:12 -:4 | -:8 A4:2 C#5h:2 E5:2 
 HIGH = "F#5:8 B5h:8 | G5:16 | F#5:8 A5h:8 | E5:8 C#5h:8 | F#5:8 B5h:8 | B5:16 | B5:8 G5h:8 | F#5:8 A#5h:8 | B5:16 | D6:8 B5h:8 | A5:16 | C#6:8 A5h:8 | D6:16 | C#6:8 E6h:8 | D6:8 F#6h:8 | B5:16"
 RUN = lambda a: " ".join(f"{n}':2" for n in a.split())
 SPIN = " | ".join(RUN(b) for b in ["B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 G3 B3 D4 B3 G3 B3 D4", "A3 F#3 A3 D4 A3 F#3 A3 D4", "A3 E3 A3 C#4 A3 E3 A3 C#4", "B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 G3 B3 D4 B3 G3 B3 D4", "B3 G3 B3 E4 B3 G3 B3 E4", "A#3 F#3 A#3 C#4 A#3 F#3 A#3 C#4", "B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 G3 B3 D4 B3 G3 B3 D4", "A3 F#3 A3 D4 A3 F#3 A3 D4", "A3 E3 A3 C#4 A3 E3 A3 C#4", "B3 G3 B3 D4 B3 G3 B3 D4", "A3 E3 A3 C#4 A3 E3 A3 C#4", "B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 F#3 B3 D4 B3 A3 F#3 E3"])
+STAIR = "G4!:6 A4h:2 B4:4 E5h:4 | A4!:6 B4h:2 C#5:4 F#5h:4 | B4!:6 A4h:2 B4:4 G5h:4 | E5!:4 A5h:4 -:8"
+LONE = "F#5!:12 E5h:4 | D5:8 B4h:8 | F#5!:12 G5h:4 | E5:8 C#5h:4 A#4h:4 | B5!:12 A5h:4 | F#5:8 D5h:4 E5h:4 | G5:4 F#5h:4 E5:4 D5h:4 | E5!':4 E5!':4 F#5!':4 F#5!':4"
 RISE = "B4:16 | C#5:16 | D5:16 | E5!:8 -:8"
 SURGE = "B4!:12 D5h:4 | F#5:8 F5:2 E5h:2 D5h:2 C#5h:2 | B4!:10 D5:4 E5h:2 | F#5!:8 D5:2 E5h:2 F5h:2 F#5h:2"
 LAMENT = "B4:12 D5h:4 | C#5:12 E5h:4 | D5:8 F#5h:8 | F#5:4 -:12"
@@ -110,7 +112,7 @@ def stems(st):
     out["guitars"] = np.stack([sides[0] + 0.12 * sides[1], sides[1] + 0.12 * sides[0]], axis=1)
     out["bass"] = st.stereo(st.lows(st.low(st.riffs(st.merge(GUITAR, BASS), song), 28), T, name))
     out["lead"] = st.solo(part(ANSWER, 24), T, name + "-a", -0.12, song)
-    out["front"] = st.front([(part(SURGE, 8), dict(strings=-17.5, brass=-20.0)), (part(LAMENT, 56), dict(strings=-19.0)), (part(MARCH, 12, shift=12), dict(fiddle=-16.5, strings=-19.0)), (part(SOLO, 48), dict(fiddle=-17.0, strings=-19.0, brass=-21.0))], T, name)
+    out["front"] = st.front([(part(SURGE, 8), dict(strings=-17.5, brass=-20.0)), (part(LAMENT, 56), dict(strings=-19.0)), (part(MARCH, 12, shift=12), dict(fiddle=-16.5, strings=-19.0)), (part(SOLO, 48), dict(fiddle=-17.0, strings=-19.0, brass=-21.0)), (part(STAIR, 20), dict(fiddle=-17.5, strings=-18.5, brass=-20.5)), (part(LONE, 40), dict(fiddle=-18.0, strings=-20.0))], T, name)
     haul = part(HAUL, 24)
     out["choir"] = st.crew(haul + part(CLIMB, 20), T, name, lift=[e for e in haul if e["at"] > song.at(31.9)])
     out["hum"] = st.crew(part(HUM, 56), T, name + "-hum", "straight")

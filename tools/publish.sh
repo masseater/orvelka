@@ -13,11 +13,13 @@ site=$(mktemp -d)
 old=$(mktemp -d)
 git fetch -q origin gh-pages
 git worktree add -q --detach "$site" origin/gh-pages
-trap 'git worktree remove --force "$site"' EXIT
-(cd "$site/assets" && cp $(cat own.txt 2> /dev/null || ls) "$old")
+trap 'git worktree remove --force "$site"; rm -rf "$old" "$old.txt"' EXIT
+now=$(date +%s)
+(cd "$site/assets" && { sed "s/^/$now /" own.txt; cat kept.txt 2> /dev/null || true; } | awk -v after=$((now - 86400)) '$1 > after && !seen[$2]++' | while read -r at name; do if [ -f "$name" ]; then cp "$name" "$old/"; echo "$at $name"; fi; done) > "$old.txt"
 (cd "$site" && git rm -rfq . && cp -r "$built/." . && touch .nojekyll)
 (cd "$built/assets" && ls) > "$site/assets/own.txt"
-cp -n "$old"/* "$site/assets/" 2>/dev/null || true
+cp -n "$old"/* "$site/assets/" 2> /dev/null || true
+awk 'NR == FNR { own[$1]; next } !($2 in own)' "$site/assets/own.txt" "$old.txt" > "$site/assets/kept.txt"
 cd "$site"
 git add -A
 git commit -qm "Publish the production build
