@@ -171,6 +171,13 @@ export class Staging {
     return this.phase === "open" && this.scene.cast === "title";
   }
 
+  get whole(): boolean {
+    if (this.phase === "play") return false;
+    const cast = this.phase === "open" ? this.scene.cast : null;
+    if (cast === "front") return false;
+    return cast === "title" || this.phase === "blow" || new Set(this.slots.map((_, i) => this.team(i))).size === 1;
+  }
+
   get cue(): CameraCue | null | undefined {
     if (this.phase !== "open") return undefined;
     const s = this.scene;
@@ -634,10 +641,10 @@ export class Staging {
     const edge = this.edge(team) - this.words[this.result(i)].width;
     const word = bearing(c.x + n * edge - s * WORD.back, c.z - s * edge - n * WORD.back, 0);
     const left = mix(Math.min(word, ...crew.map((f) => bearing(f.x, f.z, -WING))), bearing(own.x, own.z, -18), later);
-    const right = Math.max(...crew.map((f) => bearing(f.x, f.z, WING)));
+    const right = mix(Math.max(...crew.map((f) => bearing(f.x, f.z, WING))), bearing(own.x, own.z, WING), both ? later : 0);
     const half = mix(Math.max(0.36 * aspect, 0.42), Math.max(0.39 * aspect, Math.tan((right - left) / 2) / SAFE), k);
     const room = Math.atan(SAFE * half);
-    const want = Math.atan(half * mix(-0.25, mix(crew.length > 1 ? -0.12 : -0.36, -0.12, later), k));
+    const want = Math.atan(half * mix(-0.25, mix(crew.length > 1 ? -0.12 : -0.36, -0.12, later), k)) + bearing(own.x, own.z, 0) * later;
     const pan = mix(want, clamp(want, right - room, Math.max(right - room, left + room)), k);
     const tall = half / aspect;
     const low = mix(0.35, (floor - eye.y) / far + mix(0.92, 0.55, clamp((tall - 0.39) / 0.4, 0, 1)) * tall, k);

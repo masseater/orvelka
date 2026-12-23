@@ -112,6 +112,43 @@ describe("決着の演出", () => {
     expect([s.result(0), s.result(1)]).toEqual(["win", "lose"]);
   });
 
+  it.each([["味方", [0, 1], [true, true, true, true]], ["敵", [0, 2], [true, false, false, false]]] as const)("2人で遊ぶとき、%s 同士なら同じ場面を1枚で見せ、操作が始まると分ける", (...[, slots, want]: readonly [string, readonly number[], readonly boolean[]]) => {
+    const w = world(0);
+    const s = new Staging(arena, w, [...slots], { opening: "full", ends: true });
+    const seen = new Map<string, boolean>();
+    while (s.phase === "open") {
+      s.beat();
+      if (s.phase === "open") seen.set(s.scene.cast, s.whole);
+    }
+    expect(s.whole).toBe(false);
+    finish(w, "melee");
+    toEnd(w, s);
+    expect(s.whole).toBe(true);
+    close(w, s);
+    expect([seen.get("title"), seen.get("rival"), seen.get("own"), s.whole]).toEqual(want);
+    expect(seen.get("front")).toBe(false);
+  });
+
+  it.each([[[0]], [[2]], [[0, 1]], [[2, 3]]])("席 %j の結果の画面では、自機が左右の面の間に立つ", (slots) => {
+    for (const aspect of [1.78, 2.37]) for (const [stage] of STAGES.entries()) {
+      const w = world(stage);
+      const s = new Staging(arena, w, slots, { opening: null, ends: true });
+      finish(w, "melee");
+      toEnd(w, s);
+      close(w, s);
+      for (let t = 0; t < 60; t++) s.beat();
+      const take = s.take(0, 1, aspect)!;
+      const cam = new PerspectiveCamera(take.fov, aspect);
+      cam.position.copy(take.eye);
+      cam.lookAt(take.look);
+      cam.updateMatrixWorld();
+      const own = s.world.fighters.find((f) => f.slot === slots[0])!;
+      const { x } = new Vector3(own.x, own.y + 10, own.z).project(cam);
+      expect(x, `${stage} ${aspect}`).toBeGreaterThan(-0.05);
+      expect(x, `${stage} ${aspect}`).toBeLessThan(0.2);
+    }
+  });
+
   it("止めの直後の連打では飛ばず、少し後の一押しで姿勢まで、次の一押しで終わりまで進む", () => {
     const w = world(0);
     const s = new Staging(arena, w, [0], { opening: null, ends: true });

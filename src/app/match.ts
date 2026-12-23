@@ -121,26 +121,36 @@ export class Match {
     this.view = new BattleView(renderer, this.world, views.map((slot, i) => ({ slot, target: targets[i]! })), cfg.mode === "bench" ? "high" : save.settings.quality, {
       opening: !staged ? null : cfg.brief || cfg.mode === "replay" ? "brief" : "full", ends: staged, fixed: !!cfg.live,
     });
-    if (cfg.names) for (const h of this.huds) h.names = cfg.names;
+    const names = cfg.names ?? (views.length > 1 ? Object.fromEntries(views.map((slot, i) => [slot, `${i + 1}P`])) : null);
+    if (names) for (const h of this.huds) h.names = names;
     if (cfg.title) for (const h of this.huds) h.heading = { mark: `ダイ${(cfg.course?.leg ?? 0) + 1}セン`, title: cfg.title };
     for (const v of this.view.viewers) v.follow.shake = save.settings.shake;
     this.boxes = new HitBoxes(this.view.arena.scene);
     if (this.drill) this.drill.moved = () => this.snap();
-    this.resize();
+    this.lay();
   }
 
-  resize(): void {
-    const n = this.huds.length;
-    const W = innerWidth;
+  private get solo(): number {
+    if (this.huds.length < 2) return 0;
+    const { ended } = this;
+    if (ended) return Math.max(0, this.huds.findIndex((h) => bySlot(this.world, h.slot)!.team === ended.winner));
+    return this.view.staging.whole ? 0 : -1;
+  }
+
+  private wide(i: number): number {
+    return this.solo === i ? innerWidth : Math.floor(innerWidth / 2) - 2;
+  }
+
+  private lay(): void {
     const H = innerHeight;
     const s = this.save.settings.scale;
     const bench = this.cfg.mode === "bench";
-    const key = `${W}x${H}x${s}`;
+    const { solo } = this;
+    const key = `${innerWidth}x${H}x${s}x${solo}`;
     if (key === this.size) return;
     this.size = key;
-    const side = n > 1;
-    const w = side ? Math.floor(W / 2) - 2 : W;
     this.view.viewers.forEach((v, i) => {
+      const w = this.wide(i);
       if (v.target) this.renderer.setCanvasTarget(v.target);
       if (bench) {
         this.renderer.setPixelRatio(1);
@@ -152,7 +162,7 @@ export class Match {
       }
       const c = v.target!.domElement as HTMLCanvasElement;
       c.className = "world";
-      const css = `left:${i * (w + 4)}px;width:${w}px;height:${H}px`;
+      const css = `left:${solo < 0 ? i * (w + 4) : 0}px;width:${w}px;height:${H}px${solo < 0 || solo === i ? "" : ";display:none"}`;
       c.style.cssText = css;
       const hud = this.huds[i]!.canvas;
       const r = Math.min(devicePixelRatio, 2);
@@ -277,8 +287,8 @@ export class Match {
   }
 
   private ears(): Ear[] {
-    const many = this.huds.length > 1;
-    return this.huds.map((h, i) => ({ slot: h.slot, heading: this.view.viewers[i]!.follow.heading, bias: many ? (i ? 0.55 : -0.55) : 0 }));
+    const apart = this.solo < 0;
+    return this.huds.map((h, i) => ({ slot: h.slot, heading: this.view.viewers[i]!.follow.heading, bias: apart ? (i ? 0.55 : -0.55) : 0 }));
   }
 
   private hear(w: World): void {
@@ -339,7 +349,6 @@ export class Match {
   }
 
   frame(now: number, mute = false): void {
-    this.resize();
     const { over, winner } = this.world;
     const before = this.beats;
     if (this.paused) this.last = 0;
@@ -355,7 +364,6 @@ export class Match {
   }
 
   idle(now: number, mute = false): void {
-    this.resize();
     const { staging } = this.view;
     if (this.ended && staging.holds) this.run(this.lap(now), 1, () => {
       staging.beat();
@@ -366,11 +374,13 @@ export class Match {
   }
 
   draw(part: number): void {
+    this.lay();
     const s = this.view.staging;
+    const { solo } = this;
     this.boxes.update(this.world, this.training?.options.boxes ?? false);
-    const n = this.huds.length;
-    this.view.frame(s.holds ? part : Math.min(1, this.flow + s.pace * part), () => (this.cfg.mode === "bench" ? 16 / 9 : (innerWidth / n) / innerHeight), part);
+    this.view.frame(s.holds ? part : Math.min(1, this.flow + s.pace * part), (i) => (this.cfg.mode === "bench" ? 16 / 9 : this.wide(i) / innerHeight), part, (i) => solo < 0 || solo === i || this.drawn < WARMED);
     this.huds.forEach((h, i) => {
+      if (solo >= 0 && solo !== i) return;
       h.draw(this.world, this.view);
       if (i === 0 && !this.ended) this.drill?.draw(h.canvas.getContext("2d")!, h.canvas.width, h.canvas.height);
       if (i === 0) this.training?.draw(h.canvas.getContext("2d")!, this.world, h.canvas.width, h.canvas.height);

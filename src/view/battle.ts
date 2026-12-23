@@ -129,7 +129,7 @@ export class BattleView {
     if (enters) staging.settle();
   }
 
-  frame(alpha: number, aspect: (i: number) => number, real = alpha): void {
+  frame(alpha: number, aspect: (i: number) => number, real = alpha, open: (i: number) => boolean = () => true): void {
     const { staging } = this;
     const w = staging.world;
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
@@ -147,12 +147,14 @@ export class BattleView {
       mesh.scale.setScalar(5.6 + Math.min(5, up * 0.05));
       k.value = 0.62 * Math.max(0.35, 1 - up / 90);
     });
+    const first = this.viewers.findIndex((_, i) => open(i));
     this.viewers.forEach((v, i) => {
+      if (!open(i)) return;
       const a = this.actors.find((q) => q.slot === v.slot)!;
       const take = staging.take(i, real, aspect(i));
       v.follow.frame(real, a.at, w.stage, aspect(i), take);
       this.face(bySlot(w, v.slot)!.team);
-      if (i === 0) this.effects.frame(w, this.actors, alpha, v.follow.camera.position);
+      if (i === first) this.effects.frame(w, this.actors, alpha, v.follow.camera.position);
       else this.effects.eye(alpha, v.follow.camera.position);
       const staged = !!take || staging.holds;
       const mark = bySlot(w, bySlot(w, v.slot)!.target);
@@ -165,7 +167,7 @@ export class BattleView {
       this.arena.focus(staged ? null : a.at);
       if (staged) this.arena.tighten(Math.round((take?.look ?? a.at).x), Math.round((take?.look ?? a.at).z), staging.wide ? 330 : CLOSE);
       else this.arena.loosen();
-      this.arena.refreshShadow(i === 0 || staged);
+      this.arena.refreshShadow(i === first || staged);
       v.pipe.hurt.value = staged ? 0 : v.hurt;
       if (v.target) this.renderer.setCanvasTarget(v.target);
       v.pipe.render();
