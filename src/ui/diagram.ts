@@ -37,7 +37,7 @@ export function keyboardSvg(b: Bindings, id: DeviceId, on: Action | null): strin
     const mid = (x + w / 2) * U;
     if (!a) return `<g class="${kind}">${box}</g>`;
     const name = keyName(code).replace("テンキー ", "");
-    return `<g class="${kind}">${box}<text class="cap" x="${mid}" y="${y * U + 15}">${esc(name)}</text><text x="${mid}" y="${(y + h) * U - 9}" ${SHORT[a].length > 3 && w < 1.4 ? `textLength="${w * U - 9}" lengthAdjust="spacingAndGlyphs"` : ""}>${SHORT[a]}</text></g>`;
+    return `<g class="${kind}">${box}<text class="cap" x="${mid}" y="${y * U + 15}">${esc(name)}</text><text x="${mid}" y="${(y + h) * U - 9}" ${SHORT[a].length > 2 && w < 1.4 ? `textLength="${w * U - 8}" lengthAdjust="spacingAndGlyphs"` : ""}>${SHORT[a]}</text></g>`;
   };
   const main = MAIN.map((line, y) => {
     let x = 0;
@@ -49,7 +49,7 @@ export function keyboardSvg(b: Bindings, id: DeviceId, on: Action | null): strin
   }).join("");
   const rest = [...ARROWS.map(([c, x, y]) => cap(c, x, y, 1, 1)), ...NUMPAD.map(([c, x, y, w, h]) => cap(c, 18.8 + x, y, w, h))].join("");
   const away = [...mine].filter(([code]) => !drawn.has(code)).map(([code, a], i) => `<text class="away" x="${2 * U + i * 5 * U}" y="26">${esc(keyName(code))} ${SHORT[a]}</text>`).join("");
-  return `<svg class="board" viewBox="-2 -2 ${22.8 * U + 4} ${6 * U + 4}" role="img" aria-label="キーの配置">${main}${rest}${away}</svg>`;
+  return `<svg class="board" preserveAspectRatio="xMinYMid" viewBox="-2 -2 ${22.8 * U + 4} ${6 * U + 4}" role="img" aria-label="キーの配置">${main}${rest}${away}</svg>`;
 }
 
 interface Spot {

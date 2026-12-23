@@ -47,6 +47,7 @@ export interface Row {
   head?: string;
   panel?: () => Panel | null;
   focus?: () => void;
+  hud?: boolean;
 }
 
 export interface Spec {

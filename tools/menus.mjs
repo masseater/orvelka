@@ -508,6 +508,9 @@ const scenes = {
     const { page } = t;
     const on = () => page.evaluate(() => window.orvelka.shell.menu.page);
     must((await on()) === "title" && !(await page.locator("#boot").count()), "題名が出ない");
+    await page.evaluate(() => (location.hash = "room"));
+    await page.waitForTimeout(200);
+    must(page.url().endsWith("#room") && (await on()) === "title", "URL の # を変えると、前のページへ戻ってしまう");
     await page.keyboard.press("KeyZ");
     await t.until(() => window.orvelka.shell.menu.page === "home");
     await page.keyboard.down("ArrowDown");

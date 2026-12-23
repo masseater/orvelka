@@ -30,6 +30,7 @@ const REST = 400;
 const SETTLE = 220;
 const DIM = 130;
 const GUARD = 600;
+const BASE = "base";
 const HELD = "held";
 
 export class Shell implements App {
@@ -110,8 +111,10 @@ export class Shell implements App {
       e.preventDefault();
       e.stopImmediatePropagation();
     }, true);
+    if (history.state !== HELD) history.replaceState(BASE, "");
     addEventListener("popstate", ({ state }) => {
-      if (state) return;
+      if (state === HELD) return;
+      if (state !== BASE) return history.replaceState(BASE, "");
       if (!this.begun || this.menu.page === "title") return history.back();
       history.pushState(HELD, "");
       if (this.devices.waiting) this.devices.refuse("cancel");
@@ -242,7 +245,7 @@ export class Shell implements App {
 
   private start(): void {
     this.begun = true;
-    if (!history.state) history.pushState(HELD, "");
+    if (history.state !== HELD) history.pushState(HELD, "");
     this.sound.blip("go");
     this.menu.put([home(this)]);
     this.menu.to("home", firstRow(this));
@@ -392,7 +395,9 @@ export class Shell implements App {
     if (this.probe) this.measuring(this.probe, now);
     else if (menu.spec) this.browse(now, mute);
     else if (this.match) this.fight(this.match, now, mute);
-    document.documentElement.classList.toggle("playing", !menu.spec && !!this.match);
+    const m = this.match;
+    document.documentElement.classList.toggle("playing", !menu.spec && !!m);
+    this.stage.classList.toggle("bare", !!menu.spec && !!m && !(m.cfg.live && !m.ended) && !menu.row?.hud);
     this.sheet.render();
   }
 

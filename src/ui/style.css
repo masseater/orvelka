@@ -19,7 +19,8 @@ html, body { height: 100%; background: var(--ink); overflow: hidden; color: var(
 canvas.world, canvas.hud { position: absolute; top: 0; display: block; }
 canvas.world { transition: opacity 0.12s linear; }
 .dim canvas.world { opacity: 0; }
-canvas.hud { pointer-events: none; }
+canvas.hud { pointer-events: none; transition: opacity 0.16s linear; }
+.bare canvas.hud { opacity: 0; }
 .draft { font-family: "Orvelka", var(--body); font-weight: 700; letter-spacing: 0.01em; line-height: 1.15; }
 kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--salt); padding: 0 0.45em; display: inline-block; }
 

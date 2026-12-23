@@ -27,7 +27,7 @@ export function pause(app: App, m: Bout, why = ""): Page {
   };
   const t = m.training;
   const flag = (k: Exclude<keyof TrainingOptions, "dummy">, label: string, on: string, off: string, lead: string, head?: string): Row => ({
-    id: k, label, lead, ...(head ? { head } : {}), value: () => (t!.options[k] ? on : off), change: () => {
+    id: k, label, lead, hud: true, ...(head ? { head } : {}), value: () => (t!.options[k] ? on : off), change: () => {
       t!.options[k] = !t!.options[k];
       app.save.training = { ...t!.options };
       app.keep();

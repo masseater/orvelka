@@ -58,7 +58,7 @@ export const replays = (app: App): Page => ({
       menu.say(same ? "同じ試合がもうあった" : "読み込んだ");
     };
     return {
-      title: "リプレイ", fine: true, enter: () => app.pose("setup"),
+      title: "リプレイ", fine: true, enter: () => app.pose(save.replays.length ? "setup" : "home"),
       rows: [
         ...save.replays.map((r) => ({
           id: replayId(r), label: `${r.kept ? "◆ " : ""}${word(r)}　${MACHINES[leader(r)]!.kana}`, value: () => (playable(r) ? when(r) : "前の版"), lead: `${r.name}　${minutes(r.frames)}`,
