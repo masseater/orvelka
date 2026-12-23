@@ -10,13 +10,30 @@ function put(el: Element, html: string): boolean {
   return true;
 }
 
+const over = (box: HTMLElement): boolean => box.scrollHeight > box.clientHeight + 1;
+
 function fit(el: HTMLElement, box: HTMLElement, least: number): void {
   let k = 1;
   el.style.removeProperty("--k");
-  while (k > least && box.scrollHeight > box.clientHeight + 1) {
+  while (k > least && over(box)) {
     k = Math.max(least, k - 0.03);
-    el.style.setProperty("--k", k.toFixed(2));
+    el.style.setProperty("--k", k.toFixed(3));
   }
+}
+
+const LEGIBLE = 9.5;
+const SMALL = 0.89;
+
+function fitPanel(panel: HTMLElement, fleet: HTMLElement): void {
+  panel.style.removeProperty("--k");
+  panel.style.removeProperty("bottom");
+  panel.removeAttribute("data-brief");
+  const [p, f] = [panel.getBoundingClientRect(), fleet.getBoundingClientRect()];
+  if (f.width && f.right > p.left) panel.style.bottom = `${p.bottom - f.top}px`;
+  fit(panel, panel, Math.min(1, Math.max(0.66, LEGIBLE / (SMALL * parseFloat(getComputedStyle(panel).fontSize)))));
+  if (!over(panel)) return;
+  panel.setAttribute("data-brief", "");
+  fit(panel, panel, 0.66);
 }
 
 function valueHtml(r: Row, caret: number, start: string): string {
@@ -174,10 +191,10 @@ export class Sheet {
     this.pen();
     put(this.help, menu.hints().filter((h) => !h.pad || p.kind === "pad").map((h) => this.hint(h, p)).join(""));
     const table = menu.row?.table;
-    put(this.fleet, table ? tableHtml(table) : "");
+    const relisted = put(this.fleet, table ? tableHtml(table) : "");
     this.fleet.style.setProperty("--n", String(table?.columns.length ?? 1));
     this.panel.className = `panel ${panel?.kind ?? ""}`;
-    if (put(this.panel, panel?.html ?? "") || fresh) fit(this.panel, this.panel, 0.66);
+    if (put(this.panel, panel?.html ?? "") || relisted || fresh) fitPanel(this.panel, this.fleet);
     if (grown || fresh) fit(this.el, this.list, 0.8);
     if (fresh) this.span();
     this.items.forEach((li, i) => li.setAttribute("aria-selected", String(i === menu.at)));
@@ -250,7 +267,7 @@ export class Sheet {
 
   private refit(): void {
     if (!this.menu.spec || this.menu.spec.kind === "title") return;
-    fit(this.panel, this.panel, 0.66);
+    fitPanel(this.panel, this.fleet);
     fit(this.el, this.list, 0.8);
     this.span();
     this.reveal();

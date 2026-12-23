@@ -1,15 +1,16 @@
 import type { Panel } from "../app/menu.ts";
 import { STAGES, type Solid } from "../sim/stage.ts";
-import { type ActionDef, BURSTS, type Button, CARDS, CPU, type Fork, type Lever, MACHINES, type MeleeKey, SYSTEM, forksOf, machineIndex, variantsOf } from "../tuning.ts";
+import { type ActionDef, BURSTS, type Button, CARDS, CPU, type Fork, type Lever, MACHINES, type MeleeKey, SYSTEM, forksOf, isMelee, machineIndex, variantsOf } from "../tuning.ts";
 
 export const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-export type Press = "shot" | "melee" | "sub" | "spShot" | "spMelee" | "burst";
+export type Press = "shot" | "melee" | "jump" | "sub" | "spShot" | "spMelee" | "burst";
 export type KeyOf = (a: Press) => string;
 
 const LEAN: Record<Lever, string> = { fore: "前", side: "横", back: "後ろ" };
 const MELEE: readonly [MeleeKey, string][] = [["f", LEAN.fore], ["s", LEAN.side], ["b", LEAN.back], ["d", "ダッシュ"]];
 const PUSH: Record<Button, string> = { main: "A", melee: "B", sub: "A+B", spShot: "A+C", spMelee: "B+C" };
+const BUTTONS: readonly Button[] = ["main", "sub", "spShot", "spMelee", "melee"];
 const WAY: Record<Lever, string> = { fore: "↑", side: "←→", back: "↓" };
 const FARTHEST = 210;
 const least = Math.min(...MACHINES.map((m) => m.dash)) - 0.4;
@@ -24,23 +25,28 @@ function plate(i: number): string {
 <div class="bars">${bar(`耐久 ${m.hp}`, m.hp / most((x) => x.hp))}${bar("速度", (m.dash - least) / (most((x) => x.dash) - least))}${bar(`ダッシュ ${m.dashes}回`, m.dashes / most((x) => x.dashes))}<div class="reach" style="--from:${at(near)};--to:${at(far)};--lock:${at(m.lock)}">得意な距離 ${near}〜${far}<i>赤ロック ${m.lock}</i></div></div>`;
 }
 
+const after = (lead: string, text: string): string => (text.startsWith(lead) ? text.slice(lead.length) : text);
+
 export function armsPanel(i: number, key?: KeyOf): Panel {
   const m = MACHINES[i]!;
   const a = m.actions;
-  const row = (how: string, act: Press | null, label: string, help: string): string => `<dt>${how}${act && key ? `<kbd>${esc(key(act))}</kbd>` : ""}</dt><dd>${label}<small>${help}</small></dd>`;
-  const under = (how: string, label: string, help: string): string => `<dt class="by">${how}</dt><dd>${label}<small>${help}</small></dd>`;
+  const row = (how: string, press: Press | null, label: string, help: string): string => `<dt>${how}${press && key ? `<kbd>${esc(key(press))}</kbd>` : ""}</dt><dd>${label}<small>${help}</small></dd>`;
+  const under = (how: string, label: string, help = ""): string => `<dt class="by">${how}</dt><dd>${label}${help && `<small class="extra">${help}</small>`}</dd>`;
   const forks = (d: ActionDef): string => {
     const { key: from, mode } = CARDS.get(d.id)!;
-    return forksOf(i, from).filter((b) => b.mode === undefined || b.mode === mode).map((b) => under(`${(b.when ?? "hit") === "hit" ? "当てて" : "続けて"} ${PUSH[b.press]}`, b.to.label, b.to.help ?? "")).join("");
+    return forksOf(i, from).filter((b) => b.mode === undefined || b.mode === mode).map((b) => under(`${(b.when ?? "hit") === "hit" ? "当てて" : "続けて"} ${PUSH[b.press]}`, b.to.label, b.to.help)).join("");
   };
-  const move = (how: string, act: Press | null, d: ActionDef | undefined): string => (d ? row(how, act, d.label, d.help) + forks(d) + variantsOf(d).map(([k, v]) => under(WAY[k], v.label, v.help) + forks(v)).join("") : "");
-  const other = m.modes[1]?.name ?? "";
+  const move = (how: string, press: Press | null, d: ActionDef | undefined): string => (d ? row(how, press, d.label, d.help) + forks(d) + variantsOf(d).map(([k, v]) => under(WAY[k], v.label, v.help) + forks(v)).join("") : "");
+  const forms = (how: string, press: Press, list: readonly ActionDef[]): string => list.map((d, n) => (n ? row(m.modes[n]!.name, null, d.label, after(`${m.modes[n]!.name}のとき。`, d.help)) + forks(d) : move(how, press, d))).join("");
   const kinds = (list: readonly (readonly [string, string])[]): string => list.map(([n, label]) => `<span><i>${n}</i>${label}</span>`).join("");
-  const melee = kinds(MELEE.map(([k, n]) => [n, m.melee[k].label]));
+  const leap = isMelee(m.melee.b) ? null : m.melee.b;
+  const melee = kinds(MELEE.filter(([k]) => m.melee[k] !== leap).map(([k, n]) => [n, m.melee[k].label]));
   const chain = kinds(forksOf(i, "melee.n").map((b: Fork) => [b.lever ? LEAN[b.lever] : PUSH[b.press], `${b.to.label}${b.mode === undefined ? "" : `（${m.modes[b.mode]!.name}）`}`]));
+  const flight = m.morph ? row("C", "jump", `${m.morph.name}に変形`, "押したまま、レバーを同じ向きへ2回。両方を放すと解ける") + BUTTONS.map((b) => [b, m.morph!.arms[b]] as const).map(([b, d]) => (d ? under(`変形中 ${PUSH[b]}`, d.label, after("変形中。", d.help ?? "")) : "")).join("") : "";
+  const skip = m.skip ? row("着地", null, "跳ね返り", `レバーを入れたまま落ちると、着地せずに${m.skip.times}回まで跳ねる`) : "";
   return {
     kind: "spec",
-    html: `${plate(i)}<dl>${move("A", "shot", a.main[0])}${move(other, null, a.main[1])}${row("B", "melee", m.melee.n.label, melee)}<dt class="by">当てて</dt><dd><small>${chain}</small></dd>${move("A+B", "sub", a.sub[0])}${move(other, null, a.sub[1])}${move("A+C", "spShot", a.spShot)}${move("B+C", "spMelee", a.spMelee)}${move("溜A", null, a.chargeShot)}${move("溜B", null, a.chargeMelee)}${move("覚醒中", "burst", a.super)}</dl>`,
+    html: `${plate(i)}<dl>${forms("A", "shot", a.main)}${row("B", "melee", m.melee.n.label, melee)}${leap ? under(WAY.back, leap.label, leap.help) : ""}<dt class="by">当てて</dt><dd><small>${chain}</small></dd>${forms("A+B", "sub", a.sub)}${move("A+C", "spShot", a.spShot)}${move("B+C", "spMelee", a.spMelee)}${move("溜A", null, a.chargeShot)}${move("溜B", null, a.chargeMelee)}${move("覚醒中", "burst", a.super)}${flight}${skip}</dl>`,
   };
 }
 

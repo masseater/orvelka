@@ -21,7 +21,7 @@ import { type Outcome, result } from "../src/app/screens/result.ts";
 import { setup } from "../src/app/screens/setup.ts";
 import { Training } from "../src/app/training.ts";
 import { STAGES } from "../src/sim/stage.ts";
-import { createWorld } from "../src/sim/state.ts";
+import { ST, createWorld } from "../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../src/sim/world.ts";
 import { MACHINES } from "../src/tuning.ts";
 import { armsPanel } from "../src/ui/panels.ts";
@@ -273,6 +273,28 @@ describe("背景のステージ", () => {
   });
 });
 
+describe("変形と形態の案内", () => {
+  it("変形中の技、形態ごとの主射、跳び上がる格闘が、武装の表に全て載る", () => {
+    for (const [i, m] of MACHINES.entries()) {
+      const { html } = armsPanel(i, (a) => a);
+      const leap = m.melee.b;
+      for (const d of [...m.actions.main, ...m.actions.sub, ...Object.values(m.morph?.arms ?? {}), ..."help" in leap && leap.help ? [leap] : []]) {
+        expect(html, `${m.name} ${d.label}`).toContain(d.label);
+      }
+      expect(html.includes("<kbd>jump</kbd>"), m.name).toBe(!!m.morph);
+      expect(html.includes("着地せずに"), m.name).toBe(!!m.skip);
+      expect(html, m.name).not.toMatch(/undefined|変形中。|<small><\/small>/);
+    }
+  });
+
+  it("操作説明の変形のページは、変形する機体が選べるときだけ出る", () => {
+    const fliers = MACHINES.filter((m) => m.morph && !m.draft);
+    const page = guidePages((a) => a, "keys").find((p) => p.name === "変形");
+    expect(!!page).toBe(fliers.length > 0);
+    for (const m of fliers) for (const d of [m.kana, m.morph!.name, ...Object.values(m.morph!.arms).map((x) => x.label)]) expect(page!.html).toContain(d);
+  });
+});
+
 describe("派生技の案内", () => {
   it("全機の派生技が、武装の表と操作説明のどちらにも載る", () => {
     const pages = new Map(guidePages((a) => a, "keys").map((p) => [p.name, p.html]));
@@ -284,6 +306,18 @@ describe("派生技の案内", () => {
       const [name, want] = b.from.includes("melee.n") ? ["格闘からの派生", `<td>${how}`] : ["ほかの技からの派生", `<td>${b.to.label}<small>`];
       expect(pages.get(name), `${m.name} ${b.to.label}`).toContain(want);
     }
+  });
+});
+
+describe("どこで撃たれたか", () => {
+  it.each([["land", ST.land, {}], ["dry", ST.fall, { boost: 0 }], ["act", ST.act, {}], ["melee", ST.act, { mk: "n" }], ["fly", ST.morph, {}], ["move", ST.dash, {}], ["still", ST.ground, {}]] as const)("%s", (cause, st, more) => {
+    const w = createWorld({ stage: 0, seed: 1, slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null] });
+    Object.assign(w.fighters[0]!, { st }, more);
+    const ledger = new Ledger();
+    ledger.before(w);
+    w.events.push({ t: "hit", a: 0, b: 2, x: 0, y: 0, z: 0, v: 50, s: "cutwater.main" });
+    ledger.after(w);
+    expect(ledger.wounds.map((o) => [o.cause, o.damage])).toEqual([[cause, 50]]);
   });
 });
 

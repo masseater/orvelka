@@ -83,7 +83,9 @@ const audit = () => {
   for (const e of sheet.querySelectorAll("h1, .lead, .rows b, .value, .rows small, kbd, td")) {
     if (seen(e) && e.textContent.trim() && text(e).right > box(ink).right - (text(e).bottom / innerHeight) * slant) bad.push(`地の外へ出る ${name(e)}`);
   }
-  if (seen(fleet) && fleet.textContent && innerWidth > innerHeight * 1.1 && box(fleet).right > (panel.textContent ? box(panel).left + slant : innerWidth)) bad.push("一覧が右の説明に重なる");
+  const cross = (p, q, slack = 0) => seen(p) && seen(q) && p.textContent && q.textContent && box(p).right > box(q).left + slack && box(p).left < box(q).right && box(p).bottom > box(q).top + 1 && box(p).top < box(q).bottom - 1;
+  if (cross(fleet, panel, slant)) bad.push("一覧が右の説明に重なる");
+  for (const e of [rows, root.querySelector(".help")]) if (cross(e, fleet)) bad.push(`一覧が左に重なる ${name(e)}`);
   return [...new Set(bad)];
 };
 
@@ -826,21 +828,22 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
     await t.choose(name);
     await walk(name);
     if (name === "2×2 タッグ") {
+      const columns = await t.page.evaluate(() => window.orvelka.sheet.row.table.columns);
+      const machines = columns.flat().filter((v) => v >= 0);
       await t.choose("自分の機体");
-      for (let i = 0; i < 12; i++) {
-        await look(`機体の一覧 ${(await t.row()).value}`);
-        await t.press(i % 3 === 2 ? "ArrowRight" : "ArrowDown");
+      for (const column of columns) {
+        for (const _ of column) {
+          await look(`機体の一覧 ${(await t.row()).value}`);
+          await t.press("ArrowDown");
+        }
+        await t.press("ArrowRight");
       }
       await t.press("Escape");
-      for (let i = 0; i < 12; i++) {
+      for (const _ of machines) {
         await look(`機体の武装 ${(await t.row()).value}`);
         await t.press("ArrowRight");
       }
-      await t.press("Enter");
-      for (let i = 0; i < 5 && (await t.row()).value !== "ランダム"; i++) await t.press("ArrowRight");
-      await look("ランダムの説明");
-      await t.press("Escape");
-      for (let i = 0; i < 12; i++) {
+      for (const i of machines) {
         await t.page.evaluate((machine) => {
           const { lots, form, menu } = window.orvelka.shell;
           for (const k of ["me", "mate", "foeA", "foeB"]) {

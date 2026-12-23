@@ -1,7 +1,7 @@
 import { ST, type Fighter, type World, bySlot } from "../sim/state.ts";
 import { MACHINES, SYSTEM } from "../tuning.ts";
 
-export type Cause = "land" | "dry" | "act" | "melee" | "move" | "still";
+export type Cause = "land" | "dry" | "act" | "melee" | "fly" | "move" | "still";
 
 export interface Wound {
   frame: number;
@@ -30,6 +30,7 @@ export const CAUSE: Record<Cause, { name: string; advice: string }> = {
   dry: { name: "ブースト切れの落下", advice: "使い切る前に降り始める。落ちている間は避ける手が何も残らない" },
   act: { name: "足を止めて撃つ間", advice: "足の止まる武装は、相手の着地の直後か、相手が別の方を見ているときに使う" },
   melee: { name: "格闘の途中", advice: "踏み込む前に、もう1機の敵がこちらを見ていないかを確かめる。当てた後はステップで離れる" },
+  fly: { name: "変形中", advice: "飛んでいる間は、ステップも盾も出ない。狙われたら早めに解いて、ステップで避ける" },
   move: { name: "動いている間", advice: "同じ向きに動き続けると当たる。ダッシュの終わりにステップを挟むと誘導が切れる" },
   still: { name: "立ち止まり、歩き", advice: "赤い照準の距離では歩かない。小さく跳ぶだけでも射線がずれる" },
 };
@@ -37,6 +38,7 @@ export const CAUSE: Record<Cause, { name: string; advice: string }> = {
 const causeOf = (b: Before): Cause => {
   if (b.st === ST.land) return "land";
   if (b.mk) return "melee";
+  if (b.st === ST.morph) return "fly";
   if (b.acting) return "act";
   if ((b.st === ST.fall || b.st === ST.dashEnd || b.st === ST.stepEnd) && b.boost < SYSTEM.boostMax * 0.06) return "dry";
   return b.st === ST.ground || b.st === ST.slide ? "still" : "move";

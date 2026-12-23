@@ -17,9 +17,10 @@ interface Draw {
 const PLAYING: Record<Kind, readonly Seat[]> = { tag: ["me", "mate", "foeA", "foeB"], pair: ["me", "mate", "foeA", "foeB"], solo: ["me", "foeA"], training: ["me", "foeA"], course: ["me", "mate"] };
 const KEEP: Record<keyof Past, number> = { own: 3, rest: 5 };
 const HOPS: readonly number[] = [50, 100, 155, 215, 285, 365, 460, 575];
-const STRIDE = 5;
 const STAGGER = 130;
 const SLOWEST = 50;
+
+export const stride = (n: number): number => [5, 7, 11].find((k) => n % k)!;
 
 export class Lots {
   private hands: Partial<Record<Seat, Draw>> = {};
@@ -80,7 +81,7 @@ export class Lots {
   face(seat: Seat): number {
     const d = this.hands[seat]!;
     if (d.from === null) d.from = this.clock + Object.values(this.hands).filter((x) => x.from !== null && x.from >= this.clock).length * STAGGER;
-    return ROSTER[(ROSTER.indexOf(d.machine) + (HOPS.length - this.hop(d)) * STRIDE) % ROSTER.length]!;
+    return ROSTER[(ROSTER.indexOf(d.machine) + (HOPS.length - this.hop(d)) * stride(ROSTER.length)) % ROSTER.length]!;
   }
 
   still(seat: Seat): boolean {

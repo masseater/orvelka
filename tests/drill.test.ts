@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { DRILLS, Drill, folded } from "../src/app/drill.ts";
+import { DRILLS, Drill, type DrillSpec, flight, folded } from "../src/app/drill.ts";
 import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
 import { ST, type Fighter, type World, bySlot, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
+import { MACHINES } from "../src/tuning.ts";
 import { parse } from "./drive.ts";
 
 type Player = (w: World, me: Fighter, t: number) => number;
@@ -21,6 +22,8 @@ const chaser = (): Player => {
     return me.st === ST.ground && t % 60 === 0 ? pad(0, 1, BTN.melee) : NEUTRAL;
   };
 };
+const takeoff = cycle("C*3 8C*3 C*3 8C*3", 60);
+const flier: Player = (w, me, t) => (me.st !== ST.morph ? takeoff(w, me, t) : me.sf < 40 ? pad(0, 1, me.sf % 24 < 2 ? BTN.shot : 0) : NEUTRAL);
 const PLAYERS: Record<string, Player> = {
   dash: cycle("8C*3 8*3 8C*20", 60),
   land: cycle("6C*3 6*3 6C*16", 90),
@@ -45,13 +48,14 @@ const PLAYERS: Record<string, Player> = {
   muzzle: cycle("B*2 5*20 A*2", 200),
   rush: cycle("B*2 5*20 8B*2", 300),
   rainbow: chaser(),
+  morph: flier,
   burst: (_w, me, t) => (t % 40 < 3 ? pad(0, 0, BTN.shot | BTN.melee | BTN.jump) : me.burstLeft > 0 && t % 40 > 20 && t % 40 < 24 ? pad(0, 0, BTN.shot | BTN.melee | BTN.jump) : NEUTRAL),
 };
 
 const key = (): string => "K";
 
-function run(id: string, player: Player, limit: number): { d: Drill; w: World; frames: number; said: string[] } {
-  const spec = DRILLS.find((d) => d.id === id)!;
+function run(id: string | DrillSpec, player: Player, limit: number): { d: Drill; w: World; frames: number; said: string[] } {
+  const spec = typeof id === "string" ? DRILLS.find((d) => d.id === id)! : id;
   const w = createWorld({ stage: 0, seed: 11, training: true, slots: spec.slots.map((m) => (m === null ? null : { machine: m, burst: 0 })) });
   const d = new Drill(spec, key);
   d.place(w);
@@ -76,6 +80,15 @@ describe("ケイコ", () => {
       const r = run(spec.id, PLAYERS[spec.id]!, 60 * 60);
       expect(r.d.count, r.said.slice(0, 12).join(" ")).toBe(spec.need);
     });
+  test.each(MACHINES.flatMap((m, i) => (m.morph ? [[m.id, i] as const] : [])))("変形して撃つ課題は、%s でも終わる。当てずに解くと数えず、直し方が出る", (_, i) => {
+    const r = run(flight(i), flier, 60 * 40);
+    expect(r.d.count, r.said.join(" ")).toBe(3);
+    const off = run(flight(i), cycle("C*3 8C*3 C*3 8C*3 8*40", 150), 900);
+    expect(off.d.count).toBe(0);
+    expect(off.said.some((s) => s.endsWith("bad"))).toBe(true);
+    const walking = run(flight(i), cycle("A*2", 60), 900);
+    expect(walking.said).toEqual([]);
+  });
   test("格闘からの派生は、前格闘から始めるか最後の段まで出すと数えず、直し方が出る", () => {
     for (const [id, script] of [["rush", "8B*2 5*20 8B*2"], ["muzzle", "8B*2 5*20 A*2"], ["muzzle", "B*2 5*20 B*2 5*20 B*2 5*20 A*2"]] as const) {
       const r = run(id, cycle(script, 300), 900);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ANY, type Form, ROSTER, formOf, sortie } from "../src/app/form.ts";
-import { Lots, type Past } from "../src/app/lots.ts";
+import { Lots, type Past, stride } from "../src/app/lots.ts";
 
 const dice = (seed: number): (() => number) => {
   let s = seed;
@@ -98,6 +98,20 @@ describe("ランダムの枠", () => {
     const over = { ...all, me: c.mate };
     expect(lots.cast("tag", over, true).mate).toBe(c.mate);
     expect(lots.cast("tag", over).mate).not.toBe(c.mate);
+  });
+
+  it("回っているあいだ、同じ名前は二度出ない。機体が12から16まで増えても変わらない", () => {
+    for (let n = 12; n <= 16; n++) expect(new Set(Array.from({ length: 9 }, (_, hop) => (hop * stride(n)) % n)).size, `${n}機`).toBe(9);
+    const { lots } = fresh(6);
+    const me = lots.cast("solo", all).me;
+    const seen = [lots.face("me")];
+    while (lots.rolling) {
+      lots.tick((lots as unknown as { last: number }).last + 16);
+      if (lots.face("me") !== seen.at(-1)) seen.push(lots.face("me"));
+    }
+    expect(seen).toHaveLength(9);
+    expect(new Set(seen).size).toBe(9);
+    expect(seen.at(-1)).toBe(me);
   });
 
   it("名前が回ってから、自分、相方、敵の順に止まる。途中で押すとすぐに止まる", () => {

@@ -17,6 +17,11 @@ const ranked = MACHINES.filter((m) => !m.draft).sort((x, y) => y.cost - x.cost);
 const cardsOf = (m: MachineSpec): MoveCard[] => [...CARDS.values()].filter((c) => MACHINES[c.machine] === m);
 const calls = ranked.flatMap((m) => cardsOf(m).flatMap(({ def: d }) => (!isMelee(d) && d.assist ? [`<tr><th>${m.kana}</th><td>${d.label}</td><td>${d.help}</td></tr>`] : [])));
 
+const named = (of: (m: MachineSpec) => unknown): string => ranked.filter(of).map((m) => m.kana).join("、");
+const leapers = named((m) => !isMelee(m.melee.b));
+const holders = named((m) => m.actions.main[0]!.loop);
+const fliers = ranked.flatMap(({ morph, ...m }) => (morph ? [{ ...m, morph }] : []));
+
 const PUSH: Record<Button, Action> = { main: "shot", melee: "melee", sub: "sub", spShot: "spShot", spMelee: "spMelee" };
 const LEAN: Record<Lever, string> = { fore: "前", side: "横", back: "後ろ" };
 const KINDS: readonly [Button, Lever | undefined, string, string][] = [
@@ -42,7 +47,7 @@ export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): 
   return [
     { name: "基本の操作", html: table(
       ["移動", lever, "いつも、狙っている敵のいる方がレバーの前になる"],
-      ["射撃 A", k("shot"), "溜めて離すと、別の一撃が出る。離すのが早くても、溜めは少しずつしか減らない"],
+      ["射撃 A", k("shot"), `溜めて離すと、別の一撃が出る。離すのが早くても、溜めは少しずつしか減らない${holders && "。押しているあいだ撃ち続ける機体は、撃ちながら溜まる"}`],
       ["格闘 B", k("melee"), "レバーの前、横、後ろで技が変わる。溜めて離す技を持つ機体もいる"],
       ["ジャンプ C", k("jump"), "続けて2回で、ブーストダッシュ"],
       ["サーチ D", k("search"), "狙う敵を変える"],
@@ -55,9 +60,11 @@ export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): 
       "レバーを同じ方向へ2回でステップ。向かってくる弾と格闘の誘導が切れる",
       "慣性ジャンプ: ダッシュ中にレバーを離してジャンプすると、勢いのまま遠くへ跳ぶ。跳んだ後は、進む向きへ入れると伸び、横で曲がり、逆で止まる。レバーを入れたまま跳ぶと低くなる",
       "下、上とレバーを入れると盾。正面を守り、受けるとブーストが少し戻る",
-      "ダッシュ中の格闘は、敵の横を斬り抜けるか、体ごとぶつかる") },
+      "ダッシュ中の格闘は、敵の横を斬り抜けるか、体ごとぶつかる",
+      ...(leapers ? [`${leapers}は、レバーを後ろに入れた格闘で、跳び上がって斬り下ろす。地面に着いた瞬間に、ステップで抜けられる`] : [])) },
     { name: "読み合いの中心", html: list(
       `着地すると動けない時間がある。ブーストを使うほど長く、${landing.base}F から ${landing.overheat}F まで伸びる(60F で1秒)`,
+      "使い切ると、ダッシュ、ステップ、ジャンプと、ブーストを使う技が出なくなる。残るのは、射撃と格闘と盾",
       "相手の着地に合わせて撃つ。自分の着地は、陰か、相手が別の方を見ているときに取る",
       "狙っている敵を囲む印が赤い間は、弾が誘導する。緑は誘導しない。黄色は無敵、点線は物に隠れている",
       "誘導するかどうかは、ボタンを押した瞬間の色で決まる。そのあと狙う敵を変えても、技は最後まで元の敵を狙う") },
@@ -70,6 +77,11 @@ export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): 
     { name: "格闘からの派生", html: `${list("当てた格闘の途中でボタンを押すと、別の技へ変わる。早めに押しておけば、当たった瞬間に出る。外したときと、最後の段からは出ない")}<table>${KINDS.map(([press, lever, name, what]) => `<tr><td>${lever ? `${LEAN[lever]}＋` : ""}${k(PUSH[press])}</td><th>${name}</th><td>${what}<small>${owners(press, lever)}</small></td></tr>`).join("")}</table>` },
     { name: "ほかの技からの派生", html: `${list("格闘のほかにも、途中でボタンを押すと別の技へ続く技がある。「続けて」とある技は、当たらなくても出る")}<table>${others.map((o) => `<tr><th>${o.who}</th><td>${o.from}${o.hit ? "を当てて" : "に続けて"} ${k(PUSH[o.press])}</td><td>${o.to.label}<small>${o.to.help}</small></td></tr>`).join("")}</table>` },
     { name: "アシスト", html: `${list("支援機を呼ぶ武装。一人につき同時に一組で、次を呼ぶと前の機体は帰る", "支援機は撃たれると壊れる。弾は、支援機が帰ってから回復する")}<table>${calls.join("")}</table>` },
+    ...(fliers.length ? [{ name: "変形", html: `${list(
+      `${k("jump")} を押したまま、レバーを同じ方向へ2回で変形して飛ぶ。ブーストが続くあいだ、ダッシュより長く飛べる`,
+      "飛んでいるあいだは、ダッシュ、ステップ、盾が出ない。誘導を切れないので、狙われたら解いてからステップを踏む",
+      "技は変形中のものに替わる。変形中の技がないボタンを押すか、足の止まる技を出すと解ける")}${table(
+      ["曲がる", lever, "前へ2回で、狙っている敵の方へ急に向き直る"], ["昇る、降りる", k("jump"), "押しているあいだ昇る。2回押して押さえると降りる"], ["解く", "", "レバーとジャンプを両方放す。勢いのまま長く滑る"])}<table>${fliers.map((m) => `<tr><td>${m.cost}</td><th>${m.kana}</th><td>${m.morph.name}</td><td>${seconds((SYSTEM.boostMax - m.morph.cost) / m.morph.drain)}秒飛べる</td><td>${Object.values(m.morph.arms).map((d) => d.label).join("、")}</td></tr>`).join("")}</table>` }] : []),
     { name: "戦力とコスト", html: list(
       `両軍とも戦力は${SYSTEM.teamGauge}。撃墜されると、その機体のコストだけ減る`,
       "残りがコストに足りないと、減った耐久で出撃する。落ちる順番も作戦になる",
@@ -81,6 +93,7 @@ export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): 
       ["上", "両軍の残りの戦力と、残り時間。帯の縞は、自分か狙っている敵が落ちると減る分"],
       ["左上", "相方の耐久。その下に、ブーストと覚醒ゲージ、出した指示と相方からの合図"],
       ["右上", "敵の耐久。三角が付いた方を狙っている。「ラスト」と出た機体が落ちると、そこで決着がつく"],
+      ["機体の縁", "敵は赤、相方は水色。狙っている敵は縁が太く、物に隠れても桃色に透けて見える"],
       ["機体の左", "ブーストの残り。数字は、あと何回ダッシュできるか"],
       ["機体の右", "溜めの進み具合。溜めている間だけ出て、点滅したら、離すと撃てる"],
       ["左の丸", "上から見た位置。上が画面の奥で、内側の輪は、弾が誘導する距離。狙ってくる敵とは赤い線でつながる"],

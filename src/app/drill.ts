@@ -2,7 +2,7 @@ import { Cpu } from "../ai/cpu.ts";
 import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Fighter, type World, bySlot, createFighter, isReacting, spec as machineOf } from "../sim/state.ts";
-import { SYSTEM, actionsOf, meleeBy } from "../tuning.ts";
+import { CARDS, MACHINES, SYSTEM, actionsOf, meleeBy } from "../tuning.ts";
 import { lane } from "../ui/forces.ts";
 import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
 import type { Action } from "./devices.ts";
@@ -59,6 +59,20 @@ const LYING = 20;
 const HERE: [number, number] = [50, 150];
 const ahead = (far: number, side = 0): [number, number] => [HERE[0] + side, HERE[1] + far];
 const FAR = ahead(84);
+
+export const flight = (machine: number): DrillSpec => ({
+  id: "morph", reseat: true, name: "変形して撃つ", why: "撃ちながら長く飛べる。飛んでいるあいだはステップも盾も出ないので、狙われたら解く", need: 3, slots: [machine, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+  goal: (k) => `${k("jump")} を押したまま、レバーを同じ向きへ2回で変形し、飛びながら ${k("shot")} を当てる`,
+  judge: (d, w, me) => {
+    if (mine(w, "morph")?.v === 1) d.memo.fly = 1;
+    if (me.st === ST.morph) d.memo.on = w.frame;
+    if (!d.memo.fly) return null;
+    const hit = CARDS.get(landed(w)?.s.split("|")[0] ?? "")?.fly;
+    if (!hit && w.frame - d.memo.on! < 50) return null;
+    d.memo.fly = 0;
+    return hit ? good("命中") : bad("当てる前に解けた。レバーを前へ2回で、敵の方へ向き直る");
+  },
+});
 
 export const DRILLS: readonly DrillSpec[] = [
   {
@@ -194,6 +208,7 @@ export const DRILLS: readonly DrillSpec[] = [
     goal: (k) => `${k("shot")}＋${k("melee")}＋${k("jump")} を同時に押し、覚醒中にもう一度`,
     judge: (_d, w) => (mine(w, "super") ? good("大技") : null),
   },
+  ...MACHINES.flatMap((m, i) => (m.morph && !m.draft ? [flight(i)] : [])).slice(0, 1),
   {
     id: "spar", name: "仕上げ", why: "弱い敵2機と、相方つきの実戦。ここまでの動きを混ぜる", need: 3, slots: [0, 1, 2, 3], at: [HERE, ahead(0, 34), FAR, ahead(84, 34)], hands: [null, cpu(3), cpu(1), cpu(1)],
     goal: () => "敵の着地を取る",
