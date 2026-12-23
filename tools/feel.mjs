@@ -76,6 +76,23 @@ const stagger = () => {
   r.play(["A"], 140, () => { if (r.w.fighters[1].st === ST.stagger) n++; });
   return n;
 };
+const hop = (after) => {
+  const r = solo(0, 0, 1200);
+  const f = r.w.fighters[0];
+  let from = 0;
+  let to = 0;
+  let top = 0;
+  let turn = 0;
+  let n = 0;
+  r.play([`6C 6 6C 6*10 ${after}`], 300, () => {
+    if (to) return;
+    if (++n === 13) from = f.x;
+    if (r.log.some((e) => e.t === "land" && e.a === 0)) to = f.x;
+    top = Math.max(top, f.y);
+    if (f.y > 0.5) turn = (Math.atan2(Math.abs(f.vz), f.vx) * 180) / Math.PI;
+  });
+  return { reach: Math.round(to - from), top: Math.round(top), turn: Math.round(turn) };
+};
 const c = chain();
 const rows = [
   ["ブーストダッシュの回数 3000/2500/2000/1500", "8 / 7 / 6 / 6", [0, 1, 2, 3].map((m) => dashes(m, "C 5 C 5*11")).join(" / ")],
@@ -86,6 +103,9 @@ const rows = [
   ["着地硬直 残りわずか(F)", "28 / 30", String(landing("C*146 5"))],
   ["着地硬直 使い切り(F)", "40 / 41 / 42", String(landing("C*200 5"))],
   ["ダッシュの初速と巡航(m/F)", "数値の出典なし", speed()],
+  ["慣性ジャンプの距離 離す / 進む向き / 逆(m)", "数値の出典なし", ["5C*20 5*200", "5C*4 6C*16 6*200", "5C*4 4C*16 4*200"].map((s) => hop(s).reach).join(" / ")],
+  ["慣性ジャンプの高さ 離す / 入れたまま(m)", "数値の出典なし", ["5C*20 5*200", "6C*20 6*200"].map((s) => hop(s).top).join(" / ")],
+  ["慣性ジャンプが横で曲がる角度(度)", "数値の出典なし", String(hop("5C*4 8C*16 8*200").turn)],
   ["主射の発生(F)", "16", String(c.start)],
   ["主射3発の威力", "75、53、30", c.hits.join("、")],
   ["主射3発で強制ダウン", "する", c.forced ? "する" : "しない"],
@@ -103,6 +123,9 @@ const rows = [
 const same = (a, b) => a === b || a.split(" / ").includes(b) || a.replace("約", "") === b;
 const why = {
   "ダッシュの初速と巡航(m/F)": "推定。横ダッシュが主射に当たらず、着地で当たる値",
+  "慣性ジャンプの距離 離す / 進む向き / 逆(m)": "推定。離せば遠く、進む向きへ入れるとさらに伸び、逆で止まる",
+  "慣性ジャンプの高さ 離す / 入れたまま(m)": "推定。入れたままは低くなる",
+  "慣性ジャンプが横で曲がる角度(度)": "推定。弧を描く",
   "主射3発の威力": "減り方は同じ。もとの威力は総当たりの勝率で調整",
   "横格闘の発生(F) 3000/2500/2000/1500": "近距離で当たるまでを測ったので、踏み込みを含む",
   "よろけ(F)": "推定",

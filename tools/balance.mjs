@@ -199,14 +199,14 @@ if (!isMainThread) {
     const forks = report.actions.filter((a) => derived(CARDS.get(a.id))).reduce((n, a) => n + a.uses, 0);
     const section = `## CPU 同士の総当たり
 
-2対2の組み合わせを、3ステージに散らして${M}試合戦わせた。CPU の強さは最高。\`node tools/balance.mjs --write\` がこの節を書き出す。
+2対2の組み合わせを、3ステージに散らして${M}試合戦わせた。CPU の強さは最高。${MACHINES.some((m) => m.draft) ? `まだ選べない ${MACHINES.filter((m) => m.draft).map((m) => m.name).join("、")} も含む。` : ""}\`node tools/balance.mjs --write\` がこの節を書き出す。
 
 ${table([["機体", "コスト", "勝率", "1試合の与ダメージ"], ["---", "---", "---", "---"], ...byCost])}
 
 ${table([["", "値"], ["---", "---"], ["勝率が40〜60%に収まる組", `${rate.length}組のうち${report.spread.inside}組`],
     ["最も勝つ組", `${report.spread.best.team.replace("+", " と ")} ${report.spread.best.win}%`], ["最も負ける組", `${report.spread.worst.team.replace("+", " と ")} ${report.spread.worst.win}%`],
     ["ダメージに占める割合が最大の行動", `${MACHINES[kin(top.id)].name} の${CARDS.get(top.id).def.label} ${top.share}%`], ["攻めの始まり", starts],
-    ["着地の隙に当てた回数", `1試合に${report.caught}回`], ["派生技を出した回数", `1試合に${forks.toFixed(1)}回`], ["1試合の長さ", `${report.seconds}秒`], ["引き分け", `${report.draws}試合`]])}
+    ["着地の隙に当てた回数", `1試合に${report.caught.toFixed(1)}回`], ["派生技を出した回数", `1試合に${forks.toFixed(1)}回`], ["1試合の長さ", `${report.seconds}秒`], ["引き分け", `${report.draws}試合`]])}
 
 `;
     writeFileSync(page, readFileSync(page, "utf8").replace(/## CPU 同士の総当たり\n[^]*?(?=\n## )/, () => section.trimEnd() + "\n"));
