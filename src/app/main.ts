@@ -26,9 +26,15 @@ async function boot(): Promise<Shell | null> {
   }
 }
 
+const opened = (shell: Shell): Promise<boolean> => shell.open().then(() => true, (e: unknown) => {
+  console.warn(e);
+  fatal("トドカナイ", ["機体の形を読み込めなかった。通信を確かめてから、もう一度読み込む。設定とリプレイは残っている。"], e instanceof Error ? e.message : String(e));
+  return false;
+});
+
 const shell = await boot();
 document.querySelector("#boot")?.remove();
-if (shell) {
+if (shell && (await opened(shell))) {
   let failed = 0;
   const prints = document.createElement("div");
   prints.className = "fps";
@@ -66,7 +72,6 @@ if (shell) {
     }
   };
 
-  await shell.open();
   (window as unknown as { orvelka: unknown }).orvelka = {
     get match() {
       return shell.match;

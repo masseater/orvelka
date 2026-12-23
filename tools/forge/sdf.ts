@@ -3,6 +3,7 @@ export type V3 = readonly [number, number, number];
 export type Axis = "x" | "y" | "z";
 
 const FAR = 1e3;
+const WOVEN = 987654.25;
 const S = Math.SQRT1_2;
 const n = (v: number): string => {
   const s = String(+v.toFixed(9));
@@ -15,10 +16,13 @@ export class Gen {
   private count = 0;
   readonly want: boolean;
   readonly far: number;
+  readonly pins: boolean;
+  pinned = false;
 
-  constructor(want: boolean, far = 0) {
+  constructor(want: boolean, far = 0, pins = false) {
     this.want = want;
     this.far = far;
+    this.pins = pins;
   }
 
   v(e: string): string {
@@ -68,6 +72,16 @@ for(let i=0;i<N;i+=6){const wx=u-T[i],wy=v-T[i+1],ex=T[i+2],ey=T[i+3];
 if(T[i+5]!==0){let t=(wx*ex+wy*ey)*T[i+4];t=t<0?0:t>1?1:t;const bx=wx-ex*t,by=wy-ey*t,q=bx*bx+by*by;if(q<d)d=q;}
 const a=wy>=0,b=wy<ey,c=ex*wy>ey*wx;if(a?b&&c:!b&&!c)s=-s;}
 return ld=s*sqrt(d);};};
+const loom=(T)=>{const K=T[1],N=T[2],M=4+K,Z=M+K*N*4,E=new Float64Array(N*6);let lw=NaN;
+const at=(w)=>{lw=w;let i=0;while(i<K-2&&w>T[5+i])i++;const a=T[4+i],h=T[5+i]-a;let t=(w-a)/h;t=t<0?0:t>1?1:t;
+const t2=t*t,t3=t2*t,L=T[3],p=L?1-t:2*t3-3*t2+1,q=L?0:(t3-2*t2+t)*h,r=L?t:3*t2-2*t3,s=L?0:(t3-t2)*h;
+for(let j=0,c=M+i*N*4,d=c+N*4,o=0;j<N;j++,c+=4,d+=4,o+=6){E[o]=p*T[c]+q*T[c+1]+r*T[d]+s*T[d+1];E[o+1]=p*T[c+2]+q*T[c+3]+r*T[d+2]+s*T[d+3];}
+for(let j=0,o=0;j<N;j++,o+=6){const k=j===N-1?0:o+6,ex=E[k]-E[o],ey=E[k+1]-E[o+1];E[o+2]=ex;E[o+3]=ey;E[o+4]=1/max(1e-18,ex*ex+ey*ey);E[o+5]=T[Z+j];}};
+return(u,v,w)=>{if(w!==lw)at(w);let d=1e18,s=1;
+for(let i=0;i<E.length;i+=6){const wx=u-E[i],wy=v-E[i+1],ex=E[i+2],ey=E[i+3];
+if(E[i+5]!==0){let t=(wx*ex+wy*ey)*E[i+4];t=t<0?0:t>1?1:t;const bx=wx-ex*t,by=wy-ey*t,q=bx*bx+by*by;if(q<d)d=q;}
+const a=wy>=0,b=wy<ey,c=ex*wy>ey*wx;if(a?b&&c:!b&&!c)s=-s;}
+return s*sqrt(d);};};
 let along=0;
 const chain=(T,x,y,z)=>{let d=1e18;
 for(let i=0;i<T.length;i+=10){const wx=x-T[i],wy=y-T[i+1],wz=z-T[i+2],ex=T[i+3],ey=T[i+4],ez=T[i+5];
@@ -91,7 +105,7 @@ export function compile(s: Solid, fallback: number, far = 0): Field {
   const one = (want: boolean): { code: string; tables: Float64Array[] } => {
     const g = new Gen(want, far);
     const [d, m] = s.e(g, "x", "y", "z");
-    const polys = g.tables.map((_, i) => `const T${i}=TT[${i}],P${i}=poly(T${i});`).join("");
+    const polys = g.tables.map((_, i) => `const T${i}=TT[${i}],P${i}=T${i}[0]===${WOVEN}?loom(T${i}):poly(T${i});`).join("");
     return { code: `${PRELUDE}${polys}const O=new Float64Array(16);return (x,y,z)=>{${g.body.join("")}return ${want ? `${m}<0?${m}===-33?${fallback | 32}:${fallback}:${m}` : d};};`, tables: g.tables };
   };
   const a = one(false);
@@ -99,6 +113,19 @@ export function compile(s: Solid, fallback: number, far = 0): Field {
   const make = (x: { code: string; tables: Float64Array[] }): Field["dist"] => new Function("TT", x.code)(x.tables) as Field["dist"];
   const source = `${b.code}|${b.tables.map((t) => Array.from(t).join()).join(";")}`;
   return { dist: make(a), mat: make(b), source };
+}
+
+export interface Pins {
+  near: (x: number, y: number, z: number, out: Float64Array) => number;
+  source: string;
+}
+
+export function compilePins(s: Solid): Pins | null {
+  const g = new Gen(false, 0, true);
+  s.e(g, "x", "y", "z");
+  if (!g.pinned) return null;
+  const code = `${PRELUDE}${g.tables.map((_, i) => `const T${i}=TT[${i}],P${i}=T${i}[0]===${WOVEN}?loom(T${i}):poly(T${i});`).join("")}const O=new Float64Array(16);let pin=1e9,pinR=0,pinM=-1;return (x,y,z,out)=>{pin=1e9;${g.body.join("")}out[0]=pinR;out[1]=pinM;return pin;};`;
+  return { near: new Function("TT", code)(g.tables) as Pins["near"], source: `${code}|${g.tables.map((t) => Array.from(t).join()).join(";")}` };
 }
 
 type Corner = readonly [number, number, number?, number?];
@@ -457,6 +484,83 @@ export function limb(rings: readonly Ring[], o: { round?: boolean; cap?: number;
   });
 }
 
+export type Knot = readonly [number, number, number?];
+export interface Slice {
+  at: number;
+  p: readonly Knot[];
+}
+
+function thread(p: readonly Knot[], hard: readonly boolean[], steps: number, open: boolean): V2[] {
+  const count = p.length;
+  const out: V2[] = [];
+  for (let i = 0; i < count; i++) {
+    const j = (i + 1) % count;
+    if (open && j === 0) {
+      out.push([p[i]![0], p[i]![1]]);
+      break;
+    }
+    const b = p[i]!, c = p[j]!;
+    if (hard[i] && hard[j]) {
+      out.push([b[0], b[1]]);
+      continue;
+    }
+    const a = hard[i] ? null : p[(i + count - 1) % count]!, d = hard[j] ? null : p[(j + 1) % count]!;
+    const l = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    const lean = (from: Knot, mid: Knot, to: Knot, k: 0 | 1): number => {
+      const u = Math.hypot(mid[0] - from[0], mid[1] - from[1]) || 1e-6, v = Math.hypot(to[0] - mid[0], to[1] - mid[1]) || 1e-6;
+      return (((mid[k] - from[k]) / u) * v + ((to[k] - mid[k]) / v) * u) / (u + v);
+    };
+    const m0 = ([0, 1] as const).map((k) => (a ? lean(a, b, c, k) * l : Number.NaN)), m1 = ([0, 1] as const).map((k) => (d ? lean(b, c, d, k) * l : Number.NaN));
+    for (const k of [0, 1] as const) {
+      const chord = c[k] - b[k];
+      if (!a) m0[k] = d ? 1.5 * chord - 0.5 * m1[k]! : chord;
+      if (!d) m1[k] = a ? 1.5 * chord - 0.5 * m0[k]! : chord;
+    }
+    for (let s = 0; s < steps; s++) {
+      const t = s / steps, t2 = t * t, t3 = t2 * t;
+      const f = (k: 0 | 1): number => (2 * t3 - 3 * t2 + 1) * b[k] + (t3 - 2 * t2 + t) * m0[k]! + (3 * t2 - 2 * t3) * c[k] + (t3 - t2) * m1[k]!;
+      out.push([f(0), f(1)]);
+    }
+  }
+  return out;
+}
+
+export function loft(axis: Axis, slices: readonly Slice[], o: { c?: number; steps?: number; linear?: boolean; mirror?: "u" | "v" } = {}): Solid {
+  const list = slices.slice().sort((a, b) => a.at - b.at);
+  const hard = list[0]!.p.map((_, i) => list.some((q) => !!q.p[i]![2]));
+  if (o.mirror) hard[0] = hard[hard.length - 1] = true;
+  const rows = list.map((q) => {
+    const line = thread(q.p, hard, o.steps ?? 6, !!o.mirror);
+    if (!o.mirror) return line;
+    const a = line[0]!, b = line.at(-1)!;
+    return o.mirror === "u" ? [...line, [-50, b[1]] as V2, [-50, a[1]] as V2] : [...line, [b[0], -50] as V2, [a[0], -50] as V2];
+  });
+  const count = rows[0]!.length;
+  const seen = rows[0]!.map((_, i) => (o.mirror && i >= count - 3 ? 0 : 1));
+  const slope = (i: number, j: number, k: 0 | 1): number => {
+    if (i === 0 || i === list.length - 1) {
+      const a = i === 0 ? 0 : i - 1;
+      return (rows[a + 1]![j]![k] - rows[a]![j]![k]) / (list[a + 1]!.at - list[a]!.at);
+    }
+    const p = list[i]!.at - list[i - 1]!.at, q = list[i + 1]!.at - list[i]!.at;
+    const a = (rows[i]![j]![k] - rows[i - 1]![j]![k]) / p, b = (rows[i + 1]![j]![k] - rows[i]![j]![k]) / q;
+    return a * b <= 0 ? 0 : (3 * (p + q)) / ((2 * q + p) / a + (q + 2 * p) / b);
+  };
+  const data = [WOVEN, list.length, count, o.linear ? 1 : 0, ...list.map((q) => q.at), ...rows.flatMap((r, i) => r.flatMap((v, j) => [v[0], slope(i, j, 0), v[1], slope(i, j, 1)])), ...seen];
+  const shown = rows.flatMap((r) => r.filter((v) => v[0] > -49 && v[1] > -49));
+  const u0 = Math.min(...shown.map((v) => v[0])), u1 = Math.max(...shown.map((v) => v[0])), v0 = Math.min(...shown.map((v) => v[1])), v1 = Math.max(...shown.map((v) => v[1]));
+  const a = list[0]!.at, b = list.at(-1)!.at;
+  return solid(place(axis, o.mirror === "u" ? -u1 : u0, o.mirror === "v" ? -v1 : v0, a), place(axis, u1, v1, b), (g, x, y, z) => {
+    const [p, q, w] = plane(axis, x, y, z);
+    const u = o.mirror === "u" ? g.v(`abs(${p})`) : p, v = o.mirror === "v" ? g.v(`abs(${q})`) : q;
+    const h = g.v(`clamp(${w},${n(a)},${n(b)})`);
+    const d = g.v(`P${g.table(data).slice(1)}(${u},${v},${h})`);
+    const s = g.v(`(P${g.table(data).slice(1)}(${u},${v},${h}<${n((a + b) / 2)}?${h}+0.004:${h}-0.004)-${d})*250`);
+    const e = g.v(`abs(${w}-${n((a + b) / 2)})-${n((b - a) / 2)}`);
+    return [bevel(g, g.v(`${d}/sqrt(1+min(${s}*${s},24))`), e, o.c ?? 0), "-1"];
+  });
+}
+
 export const half = (nx: number, ny: number, nz: number, d: number): Solid => {
   const l = Math.hypot(nx, ny, nz);
   const lim = (v: number, s: number): number => (Math.abs(v / l) > 0.999 ? (v > 0 ? (s > 0 ? d : -FAR) : s > 0 ? FAR : -d) : s * FAR);
@@ -685,6 +789,50 @@ export function groove(base: Solid, lines: Solid | readonly Solid[], o: GrooveOp
     return [d, m || "-1"];
   });
 }
+
+export interface StudOptions {
+  r?: number;
+  off?: number;
+  phase?: number;
+  mat?: number;
+  on?: Solid;
+  ring?: V2;
+}
+
+export function stud(base: Solid, lines: Solid | readonly Solid[], axis: Axis, pitch: number, o: StudOptions = {}): Solid {
+  const r = o.r ?? 0.06;
+  const list = Array.isArray(lines) ? (lines as readonly Solid[]) : [lines as Solid];
+  return solid(base.lo, base.hi, (g, x, y, z) => {
+    const p = base.e(g, x, y, z);
+    if (!g.pins) return p;
+    g.pinned = true;
+    g.raw(`if(abs(${p[0]})<0.3){`);
+    const mask = o.on ? o.on.e(g, x, y, z)[0] : "";
+    if (mask) g.raw(`if(${mask}<0){`);
+    let along: string;
+    if (o.ring) {
+      const [c, k] = axis === "x" ? [y, z] : axis === "y" ? [x, z] : [x, y];
+      const u = g.v(`${c}-${n(o.ring[0])}`), v = g.v(`${k}-${n(o.ring[1])}`), step = (Math.PI * 2) / pitch;
+      const a = g.v(`atan2(${v},${u})-${n(o.phase ?? 0)}`);
+      along = g.v(`(${a}-${n(step)}*round(${a}/${n(step)}))*hypot(${u},${v})`);
+    } else {
+      const u = axis === "x" ? x : axis === "y" ? y : z;
+      along = g.v(`${u}-${n(o.phase ?? 0)}-${n(pitch)}*round((${u}-${n(o.phase ?? 0)})/${n(pitch)})`);
+    }
+    for (const s of list) {
+      const near = reach(s, g, x, y, z);
+      g.raw(near ? `if(${near}<0.4){` : "{");
+      const q = g.v(`hypot(abs(${s.e(g, x, y, z)[0]})-${n(o.off ?? 0)},${along})`);
+      g.raw(`if(${q}<pin){pin=${q};pinR=${n(r)};pinM=${o.mat ?? -1};}}`);
+    }
+    if (mask) g.raw("}");
+    g.raw("}");
+    return p;
+  });
+}
+
+export const link = (a: number, big: number, small: number): Solid =>
+  solid([-a - big - small, -big - small, -small], [a + big + small, big + small, small], (g, x, y, z) => [g.v(`hypot(hypot(max(abs(${x})-${n(a)},0),${y})-${n(big)},${z})-${n(small)}`), "-1"]);
 
 export const fine = (s: Solid, upto = 0): Solid => solid(s.lo, s.hi, (g, x, y, z) => (g.far > upto ? [String(FAR), "-1"] : s.e(g, x, y, z)));
 

@@ -4,7 +4,8 @@ import { hash, kept } from "./cache.ts";
 import { type Raw, contour } from "./contour.ts";
 import { type Shaded, type Skin, compact, lean, plain, proxy, reduce, shade, split } from "./finish.ts";
 import { type Lit, type RefineOptions, plant, refine } from "./occlude.ts";
-import { compile } from "./sdf.ts";
+import { hammer, rivets } from "./rivet.ts";
+import { compile, compilePins } from "./sdf.ts";
 
 export interface CarveJob {
   kind: "carve";
@@ -40,8 +41,9 @@ async function carve(job: CarveJob): Promise<Carved> {
   const p = (await plan(job.mech)).parts[job.part]!;
   const fields = job.errors.map((_, k) => compile(p.solid, p.mat, k));
   const body = compile(p.solid, p.mat, 3);
+  const pins = compilePins(p.solid);
   const steps = [p.h, Math.max(0.03, p.h), 0.07].map((h, k) => (k < 2 ? h * job.coarse : h));
-  const key = hash("carve", ...fields.map((f) => f.source), body.source, steps.join(), job.errors.join(), p.solid.lo.join(), p.solid.hi.join());
+  const key = hash("carve", ...fields.map((f) => f.source), body.source, steps.join(), job.errors.join(), p.solid.lo.join(), p.solid.hi.join(), ...(pins ? [pins.source, "1"] : []));
   const out = await kept(key, async () => {
     if (p.solid.lo.some((v) => v < -100) || p.solid.hi.some((v) => v > 100)) throw new Error(`${job.mech} ${p.bone} ${p.name}: unbounded solid`);
     const levels: Skin[] = [];
@@ -50,7 +52,8 @@ async function carve(job: CarveJob): Promise<Carved> {
       const f = fields[k]!;
       last = contour(f.dist, p.solid.lo, p.solid.hi, steps[k]!);
       const skin = split(last, f.mat);
-      levels.push(lean(await reduce(k > 1 ? plain(skin, 31) : skin, k ? e : (e * p.h) / 0.025, k > 0), f.dist));
+      const thin = lean(await reduce(k > 1 ? plain(skin, 31) : skin, k ? e : (e * p.h) / 0.025, k > 0), f.dist);
+      levels.push(k || !pins ? thin : hammer(thin, rivets(last, f, pins, steps[k]!)));
     }
     return { levels, solid: await proxy(body.source === fields[2]!.source ? last! : contour(body.dist, p.solid.lo, p.solid.hi, steps[2]!), 0.05) };
   });

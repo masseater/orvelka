@@ -515,18 +515,18 @@ const scenes = {
     await t.choose("2×2 タッグ");
     await t.choose("シュツゲキ");
     await t.inMatch("battle");
-    t.errors.length = 0;
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     await page.route("**/mech/*.bin", (r) => r.abort());
     await page.goto(URL);
-    await page.locator("#boot button").waitFor({ timeout: 60000 });
-    const text = await page.locator("#boot").textContent();
+    await page.locator(".fatal button").waitFor({ timeout: 60000 });
+    const text = await page.locator(".fatal").textContent();
     await page.unroute("**/mech/*.bin");
-    await page.locator("#boot button").click();
+    await page.locator(".fatal button").click();
     await page.waitForFunction(() => window.orvelka, null, { timeout: 240000 });
     await ctx.close();
     must(text.includes("読み込めなかった"), `説明が「${text}」`);
+    t.errors.splice(0, t.errors.length, ...t.errors.filter((e) => !e.includes("Failed to load resource")));
     return "細かい形が届かなくても出撃でき、起動に要る物が届かなければ読み込み直せる";
   },
 

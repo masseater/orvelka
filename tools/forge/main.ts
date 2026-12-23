@@ -17,7 +17,7 @@ const ids = args.filter((a) => !a.startsWith("--"));
 const coarse = Number(flag("coarse") ?? 1);
 const OUT = flag("out") ?? new URL("../../public/mech/", import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
-const ERRORS = [0.009, 0.02, 0.06];
+const ERRORS = [0.005, 0.02, 0.06];
 const REFINE: RefineOptions[] = [
   { far: 1.7, least: 0.2, most: 2, step: 0.1, rounds: 4, skin: 0.01 },
   { far: 1.7, least: 0.5, most: 4, step: 0.16, rounds: 3, skin: 0.03 },
@@ -51,7 +51,7 @@ const facing = ({ right: r, up: u }: Decal, nor: Float32Array, q: number): boole
 async function forge(id: string): Promise<void> {
   const t0 = performance.now();
   const b = ((await import(`./mech/${id}.ts`)) as { default: () => Blueprint }).default();
-  const carved = await Promise.all(b.parts.map((_, part) => pool.run<Carved>({ kind: "carve", mech: id, part, errors: ERRORS, coarse })));
+  const carved = await Promise.all(b.parts.map((_, part) => pool.run<Carved>({ kind: "carve", mech: id, part, errors: ERRORS.map((e, k) => (k ? e : e * coarse ** 2)), coarse })));
   const t1 = performance.now();
   const pieces: Piece[] = b.parts.flatMap((spec, part) => [{ spec, part, bone: spec.bone, mirror: false }, ...(spec.twin ? [{ spec, part, bone: spec.twin, mirror: true }] : [])]);
   const bones = b.bones.map((q) => q.name);
@@ -116,8 +116,8 @@ async function forge(id: string): Promise<void> {
     stampOf.set(key, stamps.length);
     return stamps.length;
   };
-  const gather = (level: number): Bulk => {
-    const use = pieces.map((p) => ({ p, s: lit[p.part]![level]! }));
+  const gather = (level: number, list: readonly Piece[] = pieces): Bulk => {
+    const use = list.map((p) => ({ p, s: lit[p.part]![level]! }));
     const n = use.reduce((a, u) => a + u.s.mat.length, 0);
     const out: Bulk = { pos: new Float32Array(n * 3), nor: new Float32Array(n * 3), bone: new Uint8Array(n), mat: new Uint8Array(n), ao: new Uint8Array(n), tone: new Uint8Array(n), ridge: new Uint8Array(n), stamp: new Uint8Array(n), idx: new Uint32Array(use.reduce((a, u) => a + u.s.idx.length, 0)) };
     let v = 0, i = 0;
@@ -146,13 +146,28 @@ async function forge(id: string): Promise<void> {
     }
     return out;
   };
-  const bulks = ERRORS.map((_, level) => gather(level));
-  const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-  for (const m of bulks) for (let q = 0; q < m.pos.length; q++) {
-    lo[q % 3] = Math.min(lo[q % 3]!, m.pos[q]!);
-    hi[q % 3] = Math.max(hi[q % 3]!, m.pos[q]!);
+  const frameOf = (bulks: readonly Bulk[]): { lo: [number, number, number]; step: [number, number, number] } => {
+    const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    for (const m of bulks) for (let q = 0; q < m.pos.length; q++) {
+      lo[q % 3] = Math.min(lo[q % 3]!, m.pos[q]!);
+      hi[q % 3] = Math.max(hi[q % 3]!, m.pos[q]!);
+    }
+    return { lo: lo as [number, number, number], step: lo.map((v, k) => Math.max(1 / 512, (hi[k]! - v) / 65535)) as [number, number, number] };
+  };
+  if (b.loose) {
+    const pack = new Packer();
+    const items = Object.entries(b.loose).map(([name, palette]) => {
+      const bulk = gather(1, pieces.filter((p) => p.bone === name));
+      const { lo, step } = frameOf([bulk]);
+      return { name, palette, lo, step, lump: pack.lump(bulk, lo, step, false) };
+    });
+    const file = pack.file({ items });
+    writeFileSync(`${OUT}${id}.bin`, file);
+    console.log(`${id} ${items.map((i) => `${i.name} ${i.lump.tris}`).join(", ")} size ${Math.round(file.length / 1024)}KB total ${Math.round(performance.now() - t0)}ms`);
+    return;
   }
-  const step = lo.map((v, k) => Math.max(1 / 512, (hi[k]! - v) / 65535)) as [number, number, number];
+  const bulks = ERRORS.map((_, level) => gather(level));
+  const { lo, step } = frameOf(bulks);
 
   const infos: PartInfo[] = [];
   const walls = pieces.filter((p) => p.spec.armor);
@@ -174,7 +189,7 @@ async function forge(id: string): Promise<void> {
     }
   }
 
-  const head = (levels: Head["levels"], solid: Head["solid"]): Head => ({ id: b.id, height: b.height, bones: b.bones, nozzles: b.nozzles, muzzles: b.muzzles as Head["muzzles"], parts: infos, palette: b.palette, rival: b.rival, stamps, stickers, lo: lo as [number, number, number], step, levels, solid });
+  const head = (levels: Head["levels"], solid: Head["solid"]): Head => ({ id: b.id, height: b.height, bones: b.bones, nozzles: b.nozzles, muzzles: b.muzzles as Head["muzzles"], parts: infos, palette: b.palette, rival: b.rival, stamps, stickers, lo, step, levels, solid });
   const base = new Packer();
   const far = base.lump(bulks[2]!, lo, step, false);
   const solid = base.lump(hull, lo, step, true);

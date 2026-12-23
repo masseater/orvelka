@@ -131,3 +131,19 @@ export async function unpack(file: Uint8Array): Promise<MechModel> {
   const levels = head.levels.map((l) => geometryOf(head, body, l, sheet));
   return { id: head.id, geometry: levels[0]!, levels, solid: solidOf(head, body), bones: head.bones, nozzles: head.nozzles, muzzles: head.muzzles, parts: head.parts, sheet: head.stickers.length ? sheet : null, props: {}, height: head.height };
 }
+
+export interface Loose {
+  items: { name: string; palette: Record<number, Paint>; lo: V3; step: V3; lump: Lump }[];
+}
+
+export async function scatter(file: Uint8Array): Promise<Record<string, BufferGeometry>> {
+  const { head, body } = (await open(file)) as unknown as { head: Loose; body: Uint8Array };
+  return Object.fromEntries(head.items.map(({ name, palette, lo, step, lump }) => {
+    const g = geometryOf({ palette, lo, step, stamps: [], stickers: [] } as unknown as Head, body, lump, { size: 1, spots: [] });
+    const surf = g.getAttribute("aSurf").array;
+    g.setAttribute("aSurf", new BufferAttribute(Float32Array.from(surf, (v, i) => (v / 255) * (i % 4 === 2 ? 2 : 1)), 4));
+    g.deleteAttribute("skinIndex");
+    g.deleteAttribute("skinWeight");
+    return [name, g];
+  }));
+}

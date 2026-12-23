@@ -12,7 +12,13 @@ const one = async (item) => {
   await page.goto(`${server.url}bench.html?${q}`);
   await page.waitForFunction(() => window.benchReady, null, { timeout: 150000 }).catch((e) => console.log(name, String(e).slice(0, 200)));
   await page.waitForTimeout(300);
-  await (/mode=(strip|reel)/.test(q) ? page.locator("canvas").first() : page).screenshot({ path: `${out}/${name}.png`, timeout: 110000 });
+  const views = await page.evaluate(() => window.benchViews ?? 0);
+  if (!views) await (/mode=(strip|reel)/.test(q) ? page.locator("canvas").first() : page).screenshot({ path: `${out}/${name}.png`, timeout: 110000 });
+  for (let i = 0; i < views; i++) {
+    await page.evaluate((k) => window.benchView(k), i);
+    await page.waitForTimeout(60);
+    await page.screenshot({ path: `${out}/${name}${i}.png`, timeout: 110000 });
+  }
   const info = await page.evaluate(() => window.benchInfo ?? null);
   if (info) console.log(name, JSON.stringify(info));
   await page.close();

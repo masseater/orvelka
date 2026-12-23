@@ -1,6 +1,6 @@
 import { BackSide, Color, GreaterDepth, MeshBasicNodeMaterial, MeshPhysicalNodeMaterial, type Node, type Texture, Vector3 } from "three/webgpu";
 import {
-  abs, attribute, cameraPosition, clamp, dFdx, dFdy, dot, float, length, max, min, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, normalView, normalWorld, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, screenCoordinate, smoothstep, step, texture, uniform, vec2, vec3, vec4,
+  abs, attribute, cameraPosition, clamp, dFdx, dFdy, dot, float, length, max, min, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, normalView, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, screenCoordinate, smoothstep, step, texture, uniform, vec2, vec3, vec4,
 } from "three/tsl";
 import type { Sheet } from "../mech/sheet.ts";
 import { decalTexture } from "./decals.ts";
@@ -79,6 +79,7 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const cloth = like(2);
   const cast = like(3);
   const wood = max(deck, like(4));
+  const sheath = like(5);
   const run = uvp.x.div(0.17);
   const plank = run.floor();
   const hash = (v: Node<"float">): Node<"float"> => v.mul(12.9898).sin().mul(43758.5453).fract() as unknown as Node<"float">;
@@ -90,6 +91,15 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const board = mix(float(0.78), float(1.16), hash(plank.add(butt.floor().mul(7)))).mul(mix(float(0.72), float(1.2), fibre.x)).mul(mix(float(1), float(0.16), seam));
   const weave = wide.x.mul(0.5).add(fibre.y.mul(0.5));
 
+  const tier = uvp.y.div(0.42);
+  const leaf = uvp.x.div(1.15).add(tier.floor().mul(0.5));
+  const lot = hash(leaf.floor().add(tier.floor().mul(17)));
+  const wide3 = abs(gx.x).add(abs(gy.x)).div(1.15);
+  const wide4 = abs(gx.y).add(abs(gy.y)).div(0.42);
+  const lap = max(smoothstep(float(0.968).sub(wide3.mul(1.4)), 0.98, abs(leaf.fract().sub(0.5)).mul(2)), smoothstep(float(0.93).sub(wide4.mul(1.4)), 0.96, abs(tier.fract().sub(0.5)).mul(2))).mul(clamp(float(1.2).sub(wide4.mul(1.6)), 0, 1)).mul(sheath);
+  const streak = (texture(tex, uvp.mul(vec2(0.55, 0.07)).add(0.4)) as unknown as { grad(a: unknown, b: unknown): Node<"vec4"> }).grad(gx.mul(vec2(0.55, 0.07)), gy.mul(vec2(0.55, 0.07)));
+  const patina = smoothstep(0.5, 0.72, cloud.mul(0.44).add(streak.x.mul(0.44)).add(lot.mul(0.08)).add(float(1).sub(ao).mul(0.12))).mul(sheath);
+
   const crease = smoothstep(0.62, 0.16, ao);
   const down = clamp(float(1).sub(p.y.div(9)), 0, 1).mul(dust);
   const chip = smoothstep(0.665, 0.69, flake.add(damage.mul(0.14)).add(down.mul(0.05))).mul(ridge).mul(smoothstep(0.2, 0.05, metal)).mul(float(1).sub(max(wood, cloth)));
@@ -100,6 +110,8 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
 
   let c: Node<"vec3"> = base.mul(mix(float(0.93), float(1.05), tone)).mul(mix(float(0.965), float(1.035), cloud)) as unknown as Node<"vec3">;
   c = c.mul(mix(float(1), board, wood)).mul(mix(float(1), mix(float(0.9), float(1.07), weave), cloth)).mul(mix(float(1), mix(float(0.8), float(1.12), near.w), cast)) as unknown as Node<"vec3">;
+  c = c.mul(mix(float(1), mix(float(0.8), float(1.12), lot).mul(mix(float(1.04), float(0.86), smoothstep(0.35, 0.75, flake))), sheath)) as unknown as Node<"vec3">;
+  c = mix(c, vec3(0.21, 0.43, 0.36).mul(mix(float(0.8), float(1.15), near.w)), patina.mul(0.72)).mul(float(1).sub(lap.mul(0.26))) as unknown as Node<"vec3">;
   const stuck = texture(decalTexture(sheet) as Texture, look.zw) as unknown as Node<"vec4">;
   const worn = step(0.0005, look.z).mul(float(1).sub(smoothstep(0.675, 0.7, flake).mul(0.75)));
   c = c.mul(float(1).sub(stuck.w.mul(worn))).add(stuck.xyz.mul(worn).mul(mix(float(0.93), float(1.05), tone))) as unknown as Node<"vec3">;
@@ -112,9 +124,11 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   c = mix(c, vec3(0.3, 0.29, 0.285), max(chip.mul(0.8), scratch)) as unknown as Node<"vec3">;
 
   const lit = clamp(glow, 0, 1);
+  const buckle = vec3(lot.sub(0.5), hash(leaf.floor().mul(3).add(tier.floor().mul(29))).sub(0.5), 0).mul(sheath.mul(0.17)).mul(clamp(float(1.4).sub(wide4.mul(1.6)), 0, 1));
+  m.normalNode = normalize(normalView.add(buckle)) as unknown as Node<"vec3">;
   m.aoNode = ao as unknown as Node<"float">;
-  m.roughnessNode = clamp(rough.add(cloud.sub(0.5).mul(0.14)).add(grain.sub(0.5).mul(mix(float(0.05), float(0.16), metal))).add(film.mul(0.9)).add(crease.mul(0.2)).add(soot.mul(0.5)).add(cast.mul(near.w.sub(0.4)).mul(0.5)).add(wood.mul(seam).mul(0.3)), 0.14, 1);
-  m.metalnessNode = clamp(max(metal, max(chip.mul(0.8), scratch.mul(0.5))).sub(film), 0, 1);
+  m.roughnessNode = clamp(rough.add(cloud.sub(0.5).mul(0.14)).add(grain.sub(0.5).mul(mix(float(0.05), float(0.16), metal))).add(film.mul(0.9)).add(crease.mul(0.2)).add(soot.mul(0.5)).add(cast.mul(near.w.sub(0.4)).mul(0.5)).add(wood.mul(seam).mul(0.3)).add(patina.mul(0.42)).add(lap.mul(0.2)), 0.14, 1);
+  m.metalnessNode = clamp(max(metal, max(chip.mul(0.8), scratch.mul(0.5))).sub(film).sub(patina.mul(0.8)), 0, 1);
   m.clearcoatNode = smoothstep(0.62, 0.42, rough).mul(paint).mul(float(1).sub(max(film.mul(2.4), max(chip, soot)))).mul(float(1).sub(crease)).mul(0.75);
   m.clearcoatRoughnessNode = clamp(cloud.sub(0.5).mul(0.16).add(0.24).add(grain.mul(0.06)), 0.1, 0.6);
 

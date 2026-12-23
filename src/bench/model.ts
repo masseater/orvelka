@@ -33,7 +33,7 @@ export async function model(q: URLSearchParams): Promise<void> {
   floor.visible = !q.has("cols");
   scene.add(floor);
   const ids = (q.get("m") ?? "halyard").split(",");
-  if (q.has("pack")) await Promise.all(ids.map(load));
+  if (q.has("pack")) await Promise.all(ids.map((id) => load(id, true)));
   if (q.get("lod") !== "1" && q.get("lod") !== "2") await Promise.all(ids.map(refine));
   const level = Number(q.get("lod") ?? 0);
   const m = mechOf(ids[0]!);
@@ -46,6 +46,7 @@ export async function model(q: URLSearchParams): Promise<void> {
   const dist = Number(q.get("d") ?? 60);
   const at = (q.get("at") ?? "0,9,0").split(",").map(Number);
   const el = (Number(q.get("el") ?? 6) * Math.PI) / 180;
+  const stands: Group[] = [];
   angles.forEach((a, i) => {
     const model = mechOf(ids[Math.floor(i / turns.length)] ?? m.id);
     const r = createRig(model);
@@ -68,12 +69,26 @@ export async function model(q: URLSearchParams): Promise<void> {
     for (const [k, v] of Object.entries(pose)) r.bones[k]?.rotation.set(...v);
     for (const k of (q.get("hide") ?? "").split(",")) r.bones[k]?.scale.setScalar(0.0001);
     scene.add(g);
+    stands.push(g);
   });
   const cam = new PerspectiveCamera(Number(q.get("fov") ?? 26), W / H, 0.5, 600);
-  const c = new Vector3(at[0], at[1], at[2]);
-  cam.position.set(c.x, c.y + Math.sin(el) * dist, c.z + Math.cos(el) * dist);
-  cam.lookAt(c);
-  renderer.render(scene, cam);
-  renderer.render(scene, cam);
+  const look = (x: number, y: number, z: number, far: number, tilt: number): void => {
+    const c = new Vector3(x, y, z);
+    cam.position.set(c.x, c.y + Math.sin(tilt) * far, c.z + Math.cos(tilt) * far);
+    cam.lookAt(c);
+    renderer.render(scene, cam);
+    renderer.render(scene, cam);
+  };
+  look(at[0]!, at[1]!, at[2]!, dist, el);
+  const views = (q.get("views") ?? "").split(";").filter(Boolean).map((v) => v.split(",").map(Number));
+  Object.assign(window, {
+    benchViews: views.length,
+    benchView: (i: number) => {
+      const [a = 0, far = 60, y = 9, tilt = 6, x = 0, z = 0] = views[i]!;
+      const turned = new Vector3(x, 0, z).applyAxisAngle(new Vector3(0, 1, 0), (-a * Math.PI) / 180);
+      for (const g of stands) g.rotation.y = (-a * Math.PI) / 180;
+      look(turned.x, y, turned.z, far, (tilt * Math.PI) / 180);
+    },
+  });
   (window as unknown as { benchInfo: unknown }).benchInfo = { tris: m.levels.map((g) => g.index!.count / 3).join("/"), verts: m.levels.map((g) => g.getAttribute("position").count).join("/") };
 }

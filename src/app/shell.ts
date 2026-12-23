@@ -158,7 +158,7 @@ export class Shell implements App {
 
   show(machine: number): void {
     if (this.room && this.foundry.has(machine)) this.room.show(machine);
-    else if (this.room) void this.foundry.make(machine).then(() => this.menu.row?.focus?.());
+    else if (this.room) this.foundry.make(machine).then(() => this.menu.row?.focus?.(), (e: unknown) => console.warn(e));
   }
 
   private async forge(list: number[], label: string): Promise<void> {

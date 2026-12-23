@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { MeshoptEncoder } from "meshoptimizer";
-import { type Head, type Lump, STRIDE } from "../../src/mech/pack.ts";
+import { type Head, type Loose, type Lump, STRIDE } from "../../src/mech/pack.ts";
 
 export interface Bulk {
   pos: Float32Array;
@@ -63,7 +63,7 @@ export class Packer {
     return { verts, tris: idx.length / 3, at: [...a, ...b] };
   }
 
-  file(head: Head): Uint8Array {
+  file(head: Head | Loose): Uint8Array {
     const text = new TextEncoder().encode(JSON.stringify(head));
     const out = new Uint8Array(4 + text.length + this.size);
     new DataView(out.buffer).setUint32(0, text.length, true);

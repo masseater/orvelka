@@ -261,6 +261,27 @@ const KIND: Record<string, Kind> = {
       }
     },
   },
+  oculus: {
+    size: () => [150, 92],
+    draw: (g, w, h, ink) => {
+      const shape = (k: number): void => {
+        g.beginPath();
+        g.moveTo(w / 2 - 74 * k, h * 0.56);
+        g.quadraticCurveTo(w / 2 - 20 * k, h * 0.56 - 62 * k, w / 2 + 40 * k, h * 0.56 - 26 * k);
+        g.lineTo(w / 2 + 74 * k, h * 0.56 - 12 * k);
+        g.quadraticCurveTo(w / 2 + 26 * k, h * 0.56 + 52 * k, w / 2 - 74 * k, h * 0.56);
+        g.fill();
+      };
+      g.fillStyle = INK.k!;
+      shape(1);
+      g.fillStyle = ink;
+      shape(0.8);
+      g.fillStyle = INK.k!;
+      g.beginPath();
+      g.arc(w / 2 + 2, h * 0.5, 25, 0, Math.PI * 2);
+      g.fill();
+    },
+  },
   ring: {
     size: () => [96, 96],
     draw: (g, w, h, ink, a) => {

@@ -86,6 +86,6 @@ export function createRig(model: MechModel): MechRig {
   ghost.renderOrder = 1;
   const sight = new Sight(mesh, model.levels);
   mesh.add(sight);
-  if (!import.meta.env.SSR) void refine(model.id);
+  if (!import.meta.env.SSR) refine(model.id).catch((e: unknown) => console.warn(e));
   return { model, mesh, bones, uniforms, edge, ghost, sight };
 }

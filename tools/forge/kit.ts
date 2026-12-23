@@ -1,13 +1,13 @@
 import type { Paint } from "../../src/mech/build.ts";
 import type { Blueprint } from "./blueprint.ts";
-import { type Shape, type Solid, type V2, type V3, add, around, ball, box, circle, cut, cyl, extrude, flip, frameOf, groove, grow, half, lathe, limb, meet, move, paint, plate, poly, pose, prism, rect, ring, row, scale, sink, spin, sym, tint, tube, weld } from "./sdf.ts";
+import { type Shape, type Solid, type V2, type V3, add, around, ball, box, circle, curve, cut, cyl, extrude, fine, flip, frameOf, groove, grow, half, lathe, limb, link, meet, move, paint, plate, poly, pose, prism, rect, ring, row, scale, sink, spin, sym, tint, tube, weld } from "./sdf.ts";
 
 export const M = {
   main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, dark: 9, glass: 10, gun: 11, inner: 12, lamp: 13, extra: 14, more: 15,
   deck: 16, wood: 17, cloth: 18, rope: 19, iron: 20, copper: 21, port: 22, star: 23, white: 24, red: 25,
 } as const;
 
-export const KIND = { deck: 1, cloth: 2, cast: 3, wood: 4 } as const;
+export const KIND = { deck: 1, cloth: 2, cast: 3, wood: 4, sheath: 5 } as const;
 
 export const HARD: Record<number, Paint> = {
   [M.frame]: { color: 0x4b4e55, rough: 0.5, metal: 0.35 },
@@ -129,6 +129,28 @@ export function lamp(r: number, o: { bezel?: number; lens?: number; hood?: boole
   );
 }
 
+export function porthole(r: number, o: { rim?: number; glass?: number; bolts?: number } = {}): Solid {
+  return add(
+    paint(lathe(poly([[r * 0.98, -0.16], [r * 1.42, -0.16], [r * 1.42, 0.03], [r * 1.34, 0.065, 0.015], [r * 1.08, 0.065, 0.015], [r * 0.98, 0.02]]), "y"), o.rim ?? M.trim),
+    paint(cyl(r, -0.16, -0.035, "y"), o.glass ?? M.glass),
+    fine(paint(around(move(ball(0.036), 0, 0.06, r * 1.21), "y", o.bolts ?? 6), o.rim ?? M.trim)),
+  );
+}
+
+export function hatch(w: number, h: number, o: { mat?: number; dog?: number; wheel?: number; dogs?: number } = {}): Solid {
+  const mat = o.mat ?? M.main, r = Math.min(w, h) * 0.5;
+  const leaf = extrude(rect(w, h, r), "z", -0.3, 0.06, 0.03);
+  const door = plate(plate(leaf, prism(rect(w - 0.06, h - 0.06, r - 0.06), "z"), 0.03, { c: 0.02 }), prism(rect(w * 0.6, h * 0.66, r * 0.6), "z"), 0.03, { c: 0.02 });
+  const n = o.dogs ?? 2;
+  const dog = add(cyl(0.05, 0, 0.13, "z", 0.012), move(box(0.105, 0.028, 0.022, 0.008), 0.05, 0, 0.115));
+  const dogs = Array.from({ length: n * 2 }, (_, i) => {
+    const side = i % 2 ? 1 : -1, y = n === 1 ? 0 : (h - r * 0.75) * ((Math.floor(i / 2) / (n - 1)) * 2 - 1);
+    return move(spin(dog, 0, 0, side > 0 ? 160 : 20), side * (w - 0.03), y, 0.02);
+  });
+  const wheel = add(ring(w * 0.42, 0.03, "z"), around(move(box(w * 0.21, 0.022, 0.018), w * 0.21, 0, 0), "z", 4), cyl(0.055, -0.14, 0.04, "z", 0.01));
+  return add(paint(door, mat), paint(add(...dogs), o.dog ?? M.steel), paint(move(wheel, 0, 0, 0.2), o.wheel ?? M.trim));
+}
+
 export function rail(points: readonly V3[], r = 0.05, mat: number = M.steel): Solid {
   return paint(tube(points, r), mat);
 }
@@ -205,6 +227,57 @@ export function bellows(r: number, a: number, b: number, n: number, o: { squash?
   const q = o.squash ?? 1;
   const s = lathe(poly([[0, a], [r * 0.86, a], ...Array.from({ length: n }, (_, i) => [[r * 0.86, a + l * (i + 0.06)], [r, a + l * (i + 0.34), 0.03], [r, a + l * (i + 0.66), 0.03], [r * 0.86, a + l * (i + 0.94)]] as V2[]).flat(), [r * 0.86, b], [0, b]]), "y");
   return paint(squash(s, q), o.mat ?? M.rubber);
+}
+
+export function volute(from: number, to: number, turns: number, start = 0, steps = 26): V2[] {
+  return Array.from({ length: steps + 1 }, (_, i): V2 => {
+    const t = i / steps, r = from * (to / from) ** t, a = start + t * turns * Math.PI * 2;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  });
+}
+
+export function chain(points: readonly V3[], k = 1, o: { mat?: number; steps?: number } = {}): Solid {
+  const path = curve(points, o.steps ?? 10);
+  const a = 0.07 * k, big = 0.085 * k, small = 0.036 * k;
+  const pitch = 2 * (a + big - small) * 0.98;
+  const spots: { at: V3; dir: V3 }[] = [];
+  let left = 0;
+  for (let i = 0; i + 1 < path.length; i++) {
+    const p = path[i]!, q = path[i + 1]!;
+    const d: V3 = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+    const l = Math.hypot(...d);
+    for (; left <= l; left += pitch) spots.push({ at: [p[0] + (d[0] * left) / l, p[1] + (d[1] * left) / l, p[2] + (d[2] * left) / l], dir: [d[0] / l, d[1] / l, d[2] / l] });
+    left -= l;
+  }
+  const one = link(a, big, small);
+  return paint(add(...spots.map(({ at, dir }, i) => {
+    const f = frameOf(dir, undefined, 45 + (i % 2) * 90);
+    return pose(one, f.n, f.right, f.up, at);
+  })), o.mat ?? M.iron);
+}
+
+export function cowl(r: number, h: number, o: { mat?: number; mouth?: number; band?: number } = {}): Solid {
+  const mat = o.mat ?? M.main, inside = o.mouth ?? M.red;
+  const y = h + r * 0.55;
+  const skin = weld(r * 0.35, cyl(r * 0.62, -0.05, h + r * 0.2, "y"), move(ball(r * 0.86), 0, y, -r * 0.08));
+  const flare = move(lathe(poly([[0, -r * 0.1], [r * 0.86, -r * 0.1], [r * 0.94, r * 0.35], [r * 1.24, r * 0.84], [r * 1.26, r * 0.98, 0.03], [0, r * 0.98]]), "z"), 0, y, 0);
+  const bore = move(lathe(poly([[0, -r * 0.55], [r * 0.44, -r * 0.44, r * 0.2], [r * 0.64, r * 0.1], [r * 0.98, r * 0.88], [r * 1.0, r * 1.2], [0, r * 1.2]]), "z"), 0, y, 0);
+  return add(cut(paint(weld(r * 0.12, skin, flare), mat), paint(bore, inside)), paint(add(cyl(r * 0.74, h * 0.12, h * 0.12 + 0.1, "y", 0.02), cyl(r * 0.8, -0.05, 0.05, "y", 0.02)), o.band ?? M.trim));
+}
+
+export function anchor(l: number, o: { mat?: number; stock?: number; ring?: boolean } = {}): Solid {
+  const mat = o.mat ?? M.iron, w = l * 0.52;
+  const arm = (k: number): V3 => [k * w * 0.94, -l * 0.5 + Math.abs(k) ** 1.8 * l * 0.36, 0];
+  const arms = tube(curve([-1, -0.6, 0, 0.6, 1].map(arm), 6), l * 0.05);
+  const fluke = move(spin(extrude(poly([[0, l * 0.2], [l * 0.12, -l * 0.02, 0.02], [l * 0.09, -l * 0.12, 0.02], [-l * 0.09, -l * 0.12, 0.02], [-l * 0.12, -l * 0.02, 0.02]]), "x", -l * 0.02, l * 0.02, 0.012), 0, 0, 22), w * 0.86, -l * 0.18, 0);
+  return add(
+    paint(add(
+      limb([{ y: -l * 0.54, w: l * 0.055, f: l * 0.055, b: -l * 0.055, c: 0.02 }, { y: l * 0.4, w: l * 0.036, f: l * 0.036, b: -l * 0.036, c: 0.015 }], { cap: 0.02 }),
+      arms, sym(fluke), move(ball(l * 0.075), 0, -l * 0.5, 0),
+    ), mat),
+    o.ring === false ? null : paint(move(ring(l * 0.075, l * 0.02, "x"), 0, l * 0.46, 0), mat),
+    o.stock === undefined ? null : paint(add(move(cyl(l * 0.028, -l * 0.34, l * 0.34, "z", 0.01), 0, l * 0.32, 0), move(ball(l * 0.05), 0, l * 0.32, l * 0.34), move(ball(l * 0.05), 0, l * 0.32, -l * 0.34)), o.stock),
+  );
 }
 
 export const squash = (s: Solid, k: number): Solid => (k === 1 ? s : pose(s, [1, 0, 0], [0, 1, 0], [0, 0, k], [0, 0, 0]));

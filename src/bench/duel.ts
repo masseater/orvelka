@@ -1,5 +1,7 @@
 import { parse, rig } from "../../tests/drive.ts";
+import { crew } from "../app/foundry.ts";
 import { refine } from "../mech/index.ts";
+import { stock } from "../mech/munition.ts";
 import { STAGES } from "../sim/stage.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { stepWorld } from "../sim/world.ts";
@@ -21,8 +23,8 @@ export async function duel(q: URLSearchParams): Promise<void> {
   for (const f of w.fighters) f.ex = Number(q.get("ex") ?? 0);
   const words = [q.get("in") ?? "5*1", "5*1", q.get("foe") ?? "5*1", "5*1"].map(parse);
   const until = Number(q.get("t") ?? 60);
+  await Promise.all([loadTypeface(), stock(), ...crew(pick.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const view = new BattleView(renderer, w, [{ slot: Number(q.get("me") ?? 0), target: null }], (q.get("quality") ?? "mid") as Quality);
-  await Promise.all([loadTypeface(), ...pick.map((i) => (i === null ? null : refine(MACHINES[i]!.id)))]);
   const board = document.createElement("canvas");
   board.width = innerWidth * devicePixelRatio;
   board.height = innerHeight * devicePixelRatio;

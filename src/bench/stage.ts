@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
 import { rig, parse } from "../../tests/drive.ts";
-import { mechOf } from "../mech/index.ts";
+import { load, mechOf } from "../mech/index.ts";
 import { STAGES, groundAt } from "../sim/stage.ts";
 import { stepWorld } from "../sim/world.ts";
 import { MACHINES } from "../tuning.ts";
@@ -25,6 +25,7 @@ export async function stage(q: URLSearchParams): Promise<void> {
   cam.lookAt(new Vector3(to[0], to[1], to[2]));
   const { w } = rig([0, 1, 1, 0], { dist: 70 });
   const words = parse("8*30");
+  await Promise.all(w.fighters.map((f) => load(MACHINES[f.machine]!.id)));
   const list = w.fighters.map((f) => ({ f, m: new Motion(createRig(mechOf(MACHINES[f.machine]!.id))) }));
   for (let i = 0; i < 30; i++) {
     stepWorld(w, [words[i]!, words[i]!, words[i]!, words[i]!]);

@@ -2,12 +2,13 @@ import type { BufferGeometry } from "three/webgpu";
 import { Builder, MAT, type Palette } from "./build.ts";
 import { bell, merge, rod } from "./kit.ts";
 import { type Poly, type V2, hull, lathe, slab, tube } from "./poly.ts";
-import { keelSword, CUTWATER_PAINT } from "./cutwater.ts";
 import { FENDER_PAINT } from "./fender.ts";
 import { FID_PAINT } from "./fid.ts";
 import { FRESNEL_PAINT } from "./fresnel.ts";
 import { HARPOON_PAINT, spear } from "./harpoon.ts";
+import { read } from "./index.ts";
 import { LIMPET_PAINT } from "./limpet.ts";
+import { scatter } from "./pack.ts";
 import { SEXTANT_PAINT, dart } from "./sextant.ts";
 
 const { main, second, accent, frame, steel, rubber, trim, brass, mark, deep, eye, heat } = MAT;
@@ -71,7 +72,6 @@ const MAKERS: Record<string, () => BufferGeometry> = {
       { p: lathe([[0.34, -0.9], [0.44, -0.8], [0.44, 1.9], [0.3, 2.3], [0.08, 2.7]], 12, accent, "z"), b: 0.015 },
     ]);
   },
-  blade: () => make("thrown", 7, keelSword().map((p) => ({ p: p.move(0, 0, -5) })), CUTWATER_PAINT),
   fin: () => {
     const sail = slab([[-2.6, -0.4], [-1.6, 0.9], [1.4, 0.55], [3.4, 0], [1.0, -0.6], [-1.8, -1.3]], 0.3, main, { axis: "y", inset: 0.12 });
     sail.panel(sail.pick([0, 1, 0]), 0.2, 0.06, 0.04, accent);
@@ -127,5 +127,9 @@ const MAKERS: Record<string, () => BufferGeometry> = {
 };
 
 const done: Record<string, BufferGeometry> = {};
-export const MUNITIONS = Object.keys(MAKERS);
+let coming: Promise<void> | null = null;
+export const stock = (): Promise<void> => (coming ??= read("munition.bin").then(scatter).then((all) => void Object.assign(done, all)).catch((e: unknown) => {
+  coming = null;
+  throw e;
+}));
 export const munition = (name: string): BufferGeometry => (done[name] ??= MAKERS[name]!());
