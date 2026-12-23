@@ -1,17 +1,19 @@
 import { CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, SRGBColorSpace, type Texture } from "three/webgpu";
 import { type Sheet, draw } from "../mech/sheet.ts";
 
+const PLAIN: Sheet = { size: 4, spots: [] };
 const made = new WeakMap<Sheet, Texture>();
 let blank: Texture | null = null;
 
-export function decalTexture(sheet: Sheet | null): Texture {
-  if (!sheet || typeof OffscreenCanvas === "undefined") {
+export function decalTexture(wanted: Sheet | null): Texture {
+  if (typeof OffscreenCanvas === "undefined") {
     if (!blank) {
       blank = new DataTexture(new Uint8Array(4), 1, 1, RGBAFormat);
       blank.needsUpdate = true;
     }
     return blank;
   }
+  const sheet = wanted ?? PLAIN;
   let t = made.get(sheet);
   if (!t) {
     const c = new OffscreenCanvas(sheet.size, sheet.size);
