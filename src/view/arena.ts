@@ -3,7 +3,8 @@ import { type Stage } from "../sim/stage.ts";
 import { propMaterial, soilMaterial } from "./ground.ts";
 import { environment, fill, skyDome, sunLight } from "./sky.ts";
 import { release } from "./release.ts";
-import { LOOKS, buildGround, buildStage, linear } from "./stagebuild.ts";
+import { rockOf } from "./quarry.ts";
+import { LOOKS, linear } from "./stagebuild.ts";
 
 export async function createRenderer(antialias = false, forceWebGL = false): Promise<WebGPURenderer> {
   const r = new WebGPURenderer({ antialias, forceWebGL, powerPreference: "high-performance" });
@@ -14,8 +15,6 @@ export async function createRenderer(antialias = false, forceWebGL = false): Pro
   await r.init();
   return r;
 }
-
-const cache = new Map<string, { props: ReturnType<typeof buildStage>; ground: ReturnType<typeof buildGround> }>();
 
 export interface Arena {
   scene: Scene;
@@ -33,18 +32,14 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   scene.environment = env.texture;
   scene.environmentIntensity = 0.62;
   scene.fog = new FogExp2(new Color(look.sky.haze).lerp(new Color(look.sky.mid), 0.35), 1.15 / look.sky.fogFar);
-  let g = cache.get(stage.id);
-  if (!g) {
-    g = { props: buildStage(stage), ground: buildGround(stage) };
-    cache.set(stage.id, g);
-  }
+  const rock = rockOf(stage);
   const veil = propMaterial(linear(look.dust));
-  const props = new Mesh(g.props.near, veil.material);
-  const distant = new Mesh(g.props.far, veil.material);
+  const props = new Mesh(rock.near, veil.material);
+  const distant = new Mesh(rock.far, veil.material);
   props.castShadow = true;
   props.receiveShadow = true;
   const soil = soilMaterial({ soil: look.soil.map(linear), crack: look.crack, crackScale: look.crackScale, ripple: look.ripple, pool: look.pool, poolTint: linear(look.poolTint), pave: look.pave ?? 0, strand: look.strand ?? 0 });
-  const ground = new Mesh(g.ground, soil);
+  const ground = new Mesh(rock.ground, soil);
   ground.receiveShadow = true;
   scene.add(props, distant, ground);
   const sun = sunLight(look.sky, stage.half * 1.12, shadow);
@@ -73,7 +68,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
       c.updateProjectionMatrix();
     },
     dispose() {
-      release(scene, (x) => x === g.ground || x === g.props.near || x === g.props.far || x.hasAttribute("skinIndex"));
+      release(scene, (x) => x === rock.ground || x === rock.near || x === rock.far || x.hasAttribute("skinIndex"));
       env.dispose();
     },
   };

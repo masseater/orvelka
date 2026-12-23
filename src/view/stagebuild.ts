@@ -4,7 +4,7 @@ import { dress } from "./dressing.ts";
 import { type AddOptions, Builder, MAT, type Palette } from "../mech/build.ts";
 import { bolts, merge, rod } from "../mech/kit.ts";
 import { type Poly, type V2, type V3, hull, lathe, loft, slab, tube } from "../mech/poly.ts";
-import { type Solid, type Stage, surfaceAt } from "../sim/stage.ts";
+import { type Solid, type Stage, hillHeight, surfaceAt } from "../sim/stage.ts";
 
 const { main, second, accent, frame, steel, rubber, trim, brass, mark, deep } = MAT;
 
@@ -555,10 +555,11 @@ export function buildGround(stage: Stage): BufferGeometry {
   const n = coords.length;
   const pos = new Float32Array(n * n * 3);
   const idx: number[] = [];
+  const hills = stage.solids.filter((s) => s.t === "hill");
   coords.forEach((z, j) => coords.forEach((x, i) => {
     const k = j * n + i;
     pos[k * 3] = x;
-    const hill = stage.solids.reduce((h, s) => (s.t === "hill" ? Math.max(h, surfaceAt({ ...stage, solids: [s] }, x, z)) : h), 0);
+    const hill = hills.reduce((h, s) => Math.max(h, hillHeight(s, x, z)), 0);
     pos[k * 3 + 1] = hill + rim(stage, x, z);
     pos[k * 3 + 2] = z;
     if (i && j) idx.push(k - n - 1, k - 1, k, k - n - 1, k, k - n);
