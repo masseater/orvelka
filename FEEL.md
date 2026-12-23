@@ -76,6 +76,39 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 撃つ前にステップされる | 誘導だけでなく銃口補正も切れる | 2 | [移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 切られた時の場所へ撃つ。同じ技の残りの弾も同じ |
 | 1つの技の途中で誘導をかけ直す | 武装による | XB | [テクニック](https://w.atwiki.jp/exvs2xb/pages/555.html) | 既定はかけ直さない。`rehome` と書いた武装だけ、1発ごとにかけ直す |
 
+## 変形
+
+| 項目 | EXVS での扱い | 版 | 出典 | 採用 |
+| --- | --- | --- | --- | --- |
+| 入力 | ブーストを押したまま、レバーを同じ方向へ2回 | 2 | [変形機体の解説](https://dengekionline.com/articles/8916/) | 同じ |
+| 出せない動作 | 変形中はダッシュもステップもできない | 2 | 同上 | 同じ。ガードもジャンプも出ない |
+| 昇る、降りる | ジャンプで昇り、2回押すと降りる。昇ってもブーストは余分に減らない | IB | [用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html)、[システム](https://w.atwiki.jp/exvs2infiniteboost/pages/500.html) | 同じ |
+| 前へ2回入れる | ロックした相手の方へ急に向く | IB | [用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html) | 同じ。16F で最大144度 |
+| 解いたとき | 大きく滑る。変形してすぐ解くことが移動の手段になる | IB | 同上 | 勢いのまま31〜45m 滑る。ダッシュの終わりの約2倍 |
+| 飛び続けられる長さ | 7.7秒が標準。ダッシュは4秒前後 | IB | 同上 | 7.3秒。飛びながらブーストで撃つ OUTRIGGER だけ9.6秒 |
+| 誘導 | 変形しても切れない | IB | 同上 | 同じ |
+| 変形中の照射 | 機首を相手に合わせて当てる | 2 | [変形機体の解説](https://dengekionline.com/articles/8916/) | 同じ。撃っているあいだ、旋回が半分になる |
+| 弱み | 軸が合うと、ふつうの射撃も避けきれない。2機に狙われると着地を取られる | 2 | 同上 | 規則で作る。変形中に避ける手段がないので、そのまま弱みになる |
+
+## 押し続けて撃つ射撃
+
+| 項目 | EXVS での扱い | 出典 | 採用 |
+| --- | --- | --- | --- |
+| 足 | 止めずに撃ち続ける | [ペイルライダー](https://w.atwiki.jp/exvs2infiniteboost/pages/359.html) | 同じ |
+| よろけるまで | 3発か4発が多い | [DV](https://w.atwiki.jp/exvs2infiniteboost/pages/486.html)と[テスタロッサ](https://w.atwiki.jp/exvs2infiniteboost/pages/810.html)は3発、[カラミティ](https://w.atwiki.jp/exvs2infiniteboost/pages/131.html)は4発 | BALLAST は3発。空船のときは4発 |
+| 強制ダウンまで | 13発が多い | [ハルート](https://w.atwiki.jp/exvs2infiniteboost/pages/334.html)、[カラミティ](https://w.atwiki.jp/exvs2infiniteboost/pages/131.html) | BALLAST は13発。OUTRIGGER は1発が重く、よろけは1発、強制ダウンは4発 |
+| 弾の戻り方 | 撃ち切ってから全部戻る | [ペイルライダー](https://w.atwiki.jp/exvs2infiniteboost/pages/359.html) | BALLAST は同じ。OUTRIGGER は弾を持たず、ブーストで撃つ |
+
+## ブーストを使い切ったあとの動き
+
+ダッシュもステップも出なくなり、着地の隙が最も長くなる。それでも動き続けられるかは、ブーストを使わない技と、技どうしのつなぎの多さで決まる。例は[使い切ったあとも数十秒飛び続ける機体](https://agunikai.jimdofree.com/2021/08/24/%E3%82%A8%E3%82%AF%E3%83%90%E3%82%A8%E3%83%AB/)と、[つなぎの多さで逃げる機体](https://anime-labo.net/gundam_vs_extreme2ob_beginner/)。
+
+| 出せるもの | 出せないもの |
+| --- | --- |
+| 射撃、格闘、跳び上がって斬り下ろす格闘、ブーストを使わない特殊格闘、盾 | ダッシュ、ステップ、ジャンプ、変形、ブーストを使う特殊格闘、ブーストで撃つ射撃 |
+
+SKIPJACK は、ブーストを使わずに跳ねる特殊格闘と、レバーを入れて落ちると着地せずに跳ね返る性質で、使い切ったあとも動く。
+
 ## 格闘、被弾、防御
 
 | 項目 | 元の値 | 版 | 出典 | 採用値 |
@@ -112,6 +145,16 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 後格闘 | 打ち上げ、格闘カウンター、飛び上がりなど、機体ごとに違う | [ガンダム](https://w.atwiki.jp/exvs2infiniteboost/pages/78.html)は格闘カウンター | 8機は打ち上げ、4機は踏みつけ |
 | ダッシュ格闘 | よく伸びる。敵の向こうへ走り抜ける斬り抜けが多い | [ダリルバルデ](https://w.atwiki.jp/exvs2infiniteboost/pages/311.html)は斬り抜け2段 | 8機は斬り抜け、重い4機は体当たり |
 | レバー入れ特殊格闘 | 前は飛び込み、横は回り込み、後ろは飛び上がりか守り | [エクシア](https://w.atwiki.jp/exvs2infiniteboost/pages/430.html)、[バルバトス](https://w.atwiki.jp/exvs2infiniteboost/pages/312.html)、[ゴッド](https://w.atwiki.jp/exvs2infiniteboost/pages/52.html) | 横は滑る移動、後ろは後ろへ跳ぶ移動 |
+
+### 跳び上がって斬り下ろす格闘
+
+後格闘の型の1つ。降りる手段と攻めの入り口を兼ねる。
+
+| 項目 | EXVS での扱い | 出典 | 採用 |
+| --- | --- | --- | --- |
+| 動き | その場で跳び上がり、前斜め下へ降りながら斬る | [用語集](https://dengekionline.com/articles/79641/) | 同じ |
+| 着地 | 地面に着く前後で隙が変わる。着いた瞬間にステップを踏めば隙が消える | [用語集 造語編](https://watch0513.hatenablog.com/entry/2020/07/07/154040) | 着いた瞬間からステップで抜けられる。抜けなければ、ふつうの着地と同じ長さの隙が残る |
+| 使い切ったあと | 出せる。逃げる手段になる | [使い切ったあとの足掻き](https://agunikai.jimdofree.com/2021/08/24/%E3%82%A8%E3%82%AF%E3%83%90%E3%82%A8%E3%83%AB/) | 同じ |
 
 ## 派生技
 
