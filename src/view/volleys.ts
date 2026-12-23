@@ -18,14 +18,14 @@ const DULL: V = lin(0x8d857b);
 const SMOKE: V = [0.62, 0.58, 0.53];
 const ASHEN: V = [0.12, 0.1, 0.09];
 
-const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone", lens: "lens", dart: "dart", needle: "needle", spear: "spear", buoy: "buoy", barnacle: "barnacle" };
-const LIMIT: Record<string, number> = { shell: 40, bolt: 40, missile: 48, lob: 12, mine: 24, hook: 4, blade: 4, fin: 8, wall: 4, drone: 24, lens: 8, dart: 32, needle: 24, spear: 16, buoy: 48, barnacle: 40 };
-const KEEP: Partial<Record<Look, number>> = { missile: 26, lob: 20, tracer: 6, lance: 14 };
+const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone", lens: "lens", dart: "dart", needle: "needle", spear: "spear", buoy: "buoy", barnacle: "barnacle", stone: "stone", flare: "flare", torpedo: "torpedo" };
+const LIMIT: Record<string, number> = { shell: 40, bolt: 40, missile: 48, lob: 32, mine: 24, hook: 4, blade: 4, fin: 8, wall: 4, drone: 24, lens: 8, dart: 32, needle: 24, spear: 16, buoy: 48, barnacle: 40, stone: 24, flare: 64, torpedo: 48 };
+const KEEP: Partial<Record<Look, number>> = { missile: 26, flare: 30, torpedo: 26, lob: 20, tracer: 6, lance: 14 };
 const LONG: Partial<Record<Look, number>> = { beam: 24, lance: 44, tracer: 12, shell: 13, bolt: 20, needle: 10, spear: 16 };
 
 type Trace = readonly [root: number, tip: number, floor: number, alpha: number];
 const TRACE: Partial<Record<Look, Trace>> = {
-  needle: [0, 0.34, 0.8, 0.85], spear: [0, 0.6, 0.8, 0.85], missile: [0.18, 0.5, 0, 0.4], beam: [0.05, 0.62, 0.7, 0.8], lance: [0.1, 1.1, 0.7, 0.85], tracer: [0, 0.24, 0.7, 0.75], shell: [0.15, 0.6, 0.8, 0.8], bolt: [0.15, 0.9, 0.8, 0.8], fin: [0.1, 0.55, 0.8, 0.75], lob: [0.1, 0.6, 0.8, 0.75],
+  needle: [0, 0.34, 0.8, 0.85], spear: [0, 0.6, 0.8, 0.85], missile: [0.18, 0.5, 0, 0.4], flare: [0, 0.6, 0.7, 0.8], torpedo: [0.18, 0.5, 0, 0.4], stone: [0, 0.7, 0.7, 0.6], beam: [0.05, 0.62, 0.7, 0.8], lance: [0.1, 1.1, 0.7, 0.85], tracer: [0, 0.24, 0.7, 0.75], shell: [0.15, 0.6, 0.8, 0.8], bolt: [0.15, 0.9, 0.8, 0.8], fin: [0.1, 0.55, 0.8, 0.75], lob: [0.1, 0.6, 0.8, 0.75],
 };
 
 interface Track {
@@ -38,6 +38,8 @@ interface Track {
   live: boolean;
   age: number;
   length: number;
+  after: number;
+  turn: Vector3;
   v: Vector3;
   pts: { x: number; y: number; z: number }[];
   off: Vector3;
@@ -85,7 +87,7 @@ export class Volleys {
 
   private track(s: Shot, off = new Vector3()): Track {
     const p = new Vector3(s.x, s.y, s.z);
-    return { id: s.id, look: s.spec.look, spec: s.spec, owner: s.owner, target: s.target, team: s.team, live: true, age: s.age, length: s.length, v: new Vector3(s.vx, s.vy, s.vz), pts: [], off, roll: 0, dying: 0, homing: s.track ? 1 : 0, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize() };
+    return { id: s.id, look: s.spec.look, spec: s.spec, owner: s.owner, target: s.target, team: s.team, live: true, age: s.age, length: s.length, after: s.after, turn: new Vector3(s.px, s.py, s.pz), v: new Vector3(s.vx, s.vy, s.vz), pts: [], off, roll: 0, dying: 0, homing: s.track ? 1 : 0, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize() };
   }
 
   tick(w: World): void {
@@ -97,10 +99,11 @@ export class Volleys {
       t.prev.copy(t.now);
       t.now.set(s.x, s.y, s.z);
       t.v.set(s.vx, s.vy, s.vz);
-      Object.assign(t, { spec: s.spec, age: s.age, length: s.length, target: s.target, live: true, dying: 0 });
+      Object.assign(t, { spec: s.spec, age: s.age, length: s.length, after: s.after, target: s.target, live: true, dying: 0 });
+      t.turn.set(s.px, s.py, s.pz);
       if (t.off.lengthSq() > 0) t.off.multiplyScalar(s.spec.kind === "laser" ? 1 : 0.8);
       if (t.v.lengthSq() > 0) t.dir.copy(t.v).normalize();
-      t.roll += t.look === "blade" ? 0.52 : t.look === "lob" ? 0.16 : t.look === "buoy" ? 0.12 : 0.03;
+      t.roll += t.look === "blade" ? 0.52 : t.look === "lob" ? 0.16 : t.look === "buoy" ? 0.12 : t.look === "stone" ? 0.42 : 0.03;
       t.homing += ((s.track ? 1 : 0) - t.homing) * 0.3;
       t.pts.push({ x: s.x + t.off.x, y: s.y + t.off.y, z: s.z + t.off.z });
       if (t.pts.length > (KEEP[t.look] ?? 11)) t.pts.shift();
@@ -121,6 +124,7 @@ export class Volleys {
     const at = xyz(s);
     switch (t.look) {
       case "missile":
+      case "torpedo":
         if (s.age % 2 === 0) clouds.add({ at: [s.x - t.dir.x * 2, s.y - t.dir.y * 2, s.z - t.dir.z * 2], size: 0.95, grow: 0.05, life: 34, tint: SMOKE, alpha: 0.55, from: 4, drag: 0.9 });
         return;
       case "mine":
@@ -222,7 +226,9 @@ export class Volleys {
     if (look === "laser") {
       const k = Math.min(1, t.age / 4) * Math.min(1, (spec.life - t.age) / 8 + 0.12);
       const e = new Vector3().copy(t.now).addScaledVector(t.v, t.length);
-      beams.put(xyz(p), xyz(e), (r * 1.12 + 0.25) * (0.3 + 0.7 * k), sides.tone(t.team, 1.2), SHAFT.pillar, 0.4 + 0.75 * k, t.id * 0.137);
+      const shaft = (a: V, b: V): void => beams.put(a, b, (r * 1.12 + 0.25) * (0.3 + 0.7 * k), sides.tone(t.team, 1.2), SHAFT.pillar, 0.4 + 0.75 * k, t.id * 0.137);
+      shaft(xyz(p), xyz(e));
+      if (t.after > 0) shaft(xyz(t.turn), [t.turn.x + t.v.x * t.after, t.turn.y - t.v.y * t.after, t.turn.z + t.v.z * t.after]);
       return;
     }
     if (look === "wave" || look === "fog") return;
@@ -297,6 +303,10 @@ export class Volleys {
         this.upright(t.roll * 2 + alpha * 0.24 + t.id);
         this.q.premultiply(this.turn.setFromAxisAngle(this.s.set(dir.z, 0, -dir.x).normalize(), 0.22));
         return Math.max(r / 1.9, floor);
+      case "stone":
+        this.upright(t.roll + alpha * 0.42);
+        this.q.premultiply(this.turn.setFromAxisAngle(this.s.set(dir.z, 0, -dir.x).normalize(), -0.2));
+        return Math.max(r / 1.7, floor);
       default:
     }
     this.q.setFromUnitVectors(this.z, dir);
@@ -305,7 +315,7 @@ export class Volleys {
       return 1;
     }
     this.q.multiply(this.turn.setFromAxisAngle(look === "lob" ? this.s.set(1, 0, 0) : this.z, t.roll));
-    if (look === "missile" || look === "fin") beams.jet(p.clone().addScaledVector(dir, -1.8), dir.clone().negate(), 0.34, 3.6, JET, t.id);
+    if (look === "missile" || look === "fin" || look === "torpedo") beams.jet(p.clone().addScaledVector(dir, -1.8), dir.clone().negate(), 0.34, 3.6, JET, t.id);
     if (look === "hook") {
       const o = actors.find((a) => a.slot === t.owner);
       if (o?.rig.model.muzzles["palm"]) {
@@ -318,7 +328,7 @@ export class Volleys {
     }
     if (look === "spear") return Math.max(0.62 + r * 0.24, floor * 1.7);
     if (look === "needle") return Math.max(1.5, floor * 1.7);
-    const own = look === "fin" ? 1.7 : look === "shell" ? 1.35 : look === "missile" ? 1.25 : 1;
+    const own = look === "fin" ? 1.7 : look === "shell" ? 1.35 : look === "missile" || look === "torpedo" ? 1.25 : 1;
     return Math.max(own, floor * (look === "bolt" ? 1.5 : 1.9));
   }
 }

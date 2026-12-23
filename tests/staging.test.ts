@@ -239,7 +239,7 @@ describe.each(STAGES.map((s, i) => [s.kana, i] as const))("%s の演出のカメ
 });
 
 describe("決着の姿勢の幅", () => {
-  it.each(MACHINES.map((m, i) => [m.id, i] as const))("%s は、カメラが見込む幅から外側へはみ出さない", async (id, machine) => {
+  it.each(MACHINES.flatMap((m, i) => (m.draft ? [] : [[m.id, i] as const])))("%s は、カメラが見込む幅から外側へはみ出さない", async (id, machine) => {
     await load(id);
     const w = world(0, [machine, null, 2, null]);
     const f = w.fighters[0]!;

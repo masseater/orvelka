@@ -1,6 +1,7 @@
 import { lockState } from "../sim/shots.ts";
 import { ST, type Fighter, type World, aimedAt, alive, bySlot } from "../sim/state.ts";
 import type { Mark } from "./marks.ts";
+import { swarms } from "../tuning.ts";
 
 export interface Threat {
   kind: Mark | "lock";
@@ -29,7 +30,7 @@ export function threatsTo(w: World, me: Fighter): Threat[] {
     if (s.target !== me.slot) continue;
     const closing = (me.x - s.x) * s.vx + (me.z - s.z) * s.vz;
     if (closing <= 0) continue;
-    out.push({ kind: s.spec.look === "missile" ? "missile" : "shot", x: s.x, y: s.y, z: s.z, near: Math.max(0, 1 - d / 190), key: `s${bySlot(w, s.owner)?.slot ?? 9}${s.source}` });
+    out.push({ kind: swarms(s.spec) ? "missile" : "shot", x: s.x, y: s.y, z: s.z, near: Math.max(0, 1 - d / 190), key: `s${bySlot(w, s.owner)?.slot ?? 9}${s.source}` });
   }
   for (const f of w.fighters) {
     if (f.team === me.team || !alive(f) || aimedAt(f) !== me.slot) continue;

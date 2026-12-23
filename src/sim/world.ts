@@ -63,6 +63,7 @@ function respawn(w: World, slot: number): void {
   f.hp = Math.ceil(m.hp * Math.min(1, left / m.cost) - 1e-9);
   f.boost = SYSTEM.boostMax;
   f.corr = 0; f.taken = 0; f.downValue = 0; f.yellow = 0; f.hard = 0; f.flinch = 0; f.grounded = 0; f.mode = 0; f.modeLeft = 0;
+  f.fold = 0; f.skips = m.skip?.times ?? 0; f.slow = 0; f.shell = 0; f.shellLeft = 0;
   loadAmmo(f, true);
   setState(f, ST.enter);
   emit(w, "spawn", f, left < m.cost ? 1 : 0);
@@ -101,15 +102,15 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   w.frame++;
   const hits: Hit[] = [];
   for (const f of w.fighters) {
-    const c = MACHINES[f.machine]!.charge;
-    readInput(f.input, inputs[f.slot] ?? NEUTRAL, c.shot, c.melee, f.st === ST.guard || f.st === ST.guardHit);
+    const m = MACHINES[f.machine]!;
+    readInput(f.input, inputs[f.slot] ?? NEUTRAL, m.charge.shot, m.charge.melee, f.st === ST.guard || f.st === ST.guardHit, m.morph !== undefined);
   }
   const order = w.frame % 2 ? w.fighters : w.fighters.slice().reverse();
   for (const f of order) stepFighter(w, f, hits);
   separate(w);
   for (const f of w.fighters) {
     if (f.st === ST.dead) continue;
-    pushOut(w.stage, f, f.st === ST.dash || f.st === ST.step || (f.st === ST.act && (f.mk !== "" || !!f.act?.glide)));
+    pushOut(w.stage, f, f.st === ST.dash || f.st === ST.step || f.st === ST.morph || (f.st === ST.act && (f.mk !== "" || !!f.act?.glide)));
     settle(w, f);
   }
   stepAssists(w, hits);

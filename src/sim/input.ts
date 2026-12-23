@@ -1,4 +1,4 @@
-import { CMD, SYSTEM, type Cmd } from "../tuning.ts";
+import { CMD, SYSTEM, type Cmd, type Weapon } from "../tuning.ts";
 
 export const BTN = {
   shot: 1, melee: 2, jump: 4, search: 8, sub: 16, spShot: 32, spMelee: 64, burst: 128, order: 256,
@@ -17,6 +17,15 @@ export const unpackPad = (w: number): Pad => ({
   btn: w >> 4,
 });
 export const NEUTRAL = packPad({ x: 0, y: 0, btn: 0 });
+
+const GRIP: Record<Weapon | "melee", readonly [single: number, chord: number]> = {
+  main: [BTN.shot, 0], melee: [BTN.melee, 0], sub: [BTN.sub, BTN.shot | BTN.melee], spShot: [BTN.spShot, BTN.shot | BTN.jump], spMelee: [BTN.spMelee, BTN.melee | BTN.jump],
+  chargeShot: [0, 0], chargeMelee: [0, 0], super: [BTN.burst, 0],
+};
+export function gripped(btn: number, by: Weapon | "melee"): boolean {
+  const [single, chord] = GRIP[by];
+  return (btn & single) !== 0 || (chord !== 0 && (btn & chord) === chord);
+}
 
 export interface InputState {
   x: number;
@@ -40,6 +49,7 @@ export interface InputState {
   cmdY: number;
   cmdRest: number;
   rest: number;
+  still: number;
   searchHit: number;
   orderHit: number;
   jumpEdge: number;
@@ -48,7 +58,7 @@ export interface InputState {
 
 export const createInput = (): InputState => ({
   x: 0, y: 0, btn: 0, prev: 0, prevX: 0, prevY: 0, tapX: 0, tapY: 0, tapAge: 99, downAge: 99, jumpAge: 99, shotAge: 99, meleeAge: 99,
-  shotHold: 0, meleeHold: 0, cmd: CMD.none, cmdAge: 99, cmdX: 0, cmdY: 0, cmdRest: 0, rest: 0, searchHit: 0, orderHit: 0, jumpEdge: 0, follow: CMD.none,
+  shotHold: 0, meleeHold: 0, cmd: CMD.none, cmdAge: 99, cmdX: 0, cmdY: 0, cmdRest: 0, rest: 0, still: 0, searchHit: 0, orderHit: 0, jumpEdge: 0, follow: CMD.none,
 });
 
 function put(s: InputState, cmd: Cmd): void {
@@ -70,7 +80,7 @@ function charge(s: InputState, hold: number, button: number, full: number, cmd: 
   return Math.max(0, hold - SYSTEM.charge.drain);
 }
 
-export function readInput(s: InputState, word: number, chargeShot: number, chargeMelee: number, frozen = false): void {
+export function readInput(s: InputState, word: number, chargeShot: number, chargeMelee: number, frozen = false, morphs = false): void {
   const p = unpackPad(word);
   s.prev = s.btn;
   s.prevX = s.x;
@@ -80,6 +90,7 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   s.btn = p.btn;
   s.cmdAge = Math.min(99, s.cmdAge + 1);
   s.rest = s.x || s.y ? Math.min(99, s.rest + 1) : 0;
+  s.still = s.rest ? 0 : Math.min(99, s.still + 1);
   if (s.cmdAge > SYSTEM.input.buffer) s.cmd = CMD.none;
   s.tapAge = Math.min(99, s.tapAge + 1);
   s.downAge = Math.min(99, s.downAge + 1);
@@ -104,7 +115,7 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
     }
   }
   if (moved && s.x === 0 && s.y === 1 && s.downAge <= SYSTEM.input.guardWindow) put(s, CMD.guard);
-  else if (stepped) put(s, CMD.step);
+  else if (stepped) put(s, morphs && s.btn & s.prev & BTN.jump ? CMD.morph : CMD.step);
   if (s.x === 0 && s.y === -1) s.downAge = 0;
   else if (s.x !== 0) s.downAge = 99;
 

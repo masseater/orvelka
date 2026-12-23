@@ -13,7 +13,7 @@ const seconds = (frames: number): string => String(Math.round((frames / SYSTEM.h
 const list = (...lines: string[]): string => `<ul>${lines.map((t) => `<li>${t}</li>`).join("")}</ul>`;
 const table = (...rows: string[][]): string => `<table>${rows.map((r) => `<tr>${r.map((t, i) => (i ? `<td>${t}</td>` : `<th>${t}</th>`)).join("")}</tr>`).join("")}</table>`;
 const signs = (...rows: [Mark | "lock", string, string][]): string => `<table class="signs">${rows.map(([m, name, when]) => `<tr><td>${markSvg(m)}</td><th>${name}</th><td>${when}</td></tr>`).join("")}</table>`;
-const ranked = [...MACHINES].sort((x, y) => y.cost - x.cost);
+const ranked = MACHINES.filter((m) => !m.draft).sort((x, y) => y.cost - x.cost);
 const cardsOf = (m: MachineSpec): MoveCard[] => [...CARDS.values()].filter((c) => MACHINES[c.machine] === m);
 const calls = ranked.flatMap((m) => cardsOf(m).flatMap(({ def: d }) => (!isMelee(d) && d.assist ? [`<tr><th>${m.kana}</th><td>${d.label}</td><td>${d.help}</td></tr>`] : [])));
 

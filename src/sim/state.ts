@@ -4,7 +4,7 @@ import { STAGES, type Stage, groundAt } from "./stage.ts";
 
 export const ST = {
   ground: 0, rise: 1, fall: 2, dash: 3, dashEnd: 4, step: 5, stepEnd: 6, land: 7, guard: 8, guardHit: 9, slide: 10, act: 11,
-  stagger: 12, stun: 13, knock: 14, down: 15, getUp: 16, dead: 17, enter: 18, ukemi: 19, burst: 20, recoil: 21,
+  stagger: 12, stun: 13, knock: 14, down: 15, getUp: 16, dead: 17, enter: 18, ukemi: 19, burst: 20, recoil: 21, morph: 22,
 } as const;
 export type St = (typeof ST)[keyof typeof ST];
 
@@ -64,6 +64,14 @@ export interface Fighter {
   mSide: number;
   mode: number;
   modeLeft: number;
+  fold: number;
+  veer: number;
+  plunge: number;
+  skips: number;
+  slow: number;
+  shell: number;
+  shellLeft: number;
+  rounds: number;
   ammo: number[];
   reload: number[];
   target: number;
@@ -113,7 +121,8 @@ export interface Shot {
   rate: number;
   length: number;
   source: string;
-  tick: number;
+  spot: number;
+  after: number;
 }
 
 export interface Assist {
@@ -142,7 +151,8 @@ export interface Assist {
 export type SimEvent = {
   t:
     | "shoot" | "hit" | "guard" | "deflect" | "blast" | "wall" | "step" | "dash" | "jump" | "land" | "swing" | "clash" | "down" | "forced"
-    | "kill" | "burst" | "burstEnd" | "search" | "empty" | "counter" | "tow" | "mode" | "wake" | "spawn" | "order" | "charge" | "over" | "cut" | "super" | "fizzle" | "cancel" | "call" | "leave";
+    | "kill" | "burst" | "burstEnd" | "search" | "empty" | "counter" | "tow" | "mode" | "wake" | "spawn" | "order" | "charge" | "over" | "cut" | "super" | "fizzle" | "cancel" | "call" | "leave"
+    | "morph" | "skip" | "shell";
   a: number;
   b: number;
   x: number; y: number; z: number;
@@ -188,7 +198,7 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     x, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, hp: m.hp, hpMax: m.hp, boost: SYSTEM.boostMax, ex: 0, burstLeft: 0, superUsed: 0,
     st: ST.ground, sf: 0, sd: 0, dirX: 0, dirZ: 1, tapBoost: 0, rainbow: 0, airborneOver: 0,
     act: null, af: 0, actSent: 0, actTrack: 0, mark: -1, red: 0, aimX: 0, aimY: 0, aimZ: 0, actCancelled: 0, actTurned: 0, side: 1, hop: 0, hopAge: 0, mk: "", mStage: 0, mPhase: 0, mHits: 0, next: 0, mSide: 1,
-    mode: 0, modeLeft: 0, ammo: [], reload: [], target: slot < 2 ? 2 : 0, targetHold: 0, inv: 0, yellow: 0, hard: 0, downValue: 0, corr: 0, taken: 0,
+    mode: 0, modeLeft: 0, fold: 0, veer: 0, plunge: 0, skips: m.skip?.times ?? 0, slow: 0, shell: 0, shellLeft: 0, rounds: 0, ammo: [], reload: [], target: slot < 2 ? 2 : 0, targetHold: 0, inv: 0, yellow: 0, hard: 0, downValue: 0, corr: 0, taken: 0,
     comboAge: 0, flinch: 0, guardUsed: 0, guardDrain: 0, guardCool: 0, guardBuff: 0, guardGain: 0, stop: 0, cut: 0,
     lastHitBy: -1, order: 0, dealt: 0, kills: 0, deaths: 0, landHits: 0, grounded: 1, sent: 0, caught: 0, caughtOn: 0,
   };
@@ -232,7 +242,7 @@ export const isReacting = (f: Fighter): boolean =>
   f.st === ST.stagger || f.st === ST.stun || f.st === ST.knock || f.st === ST.down || f.st === ST.getUp || f.st === ST.guardHit;
 
 export const isFree = (f: Fighter): boolean =>
-  f.st <= ST.stepEnd || f.st === ST.slide || f.st === ST.ukemi;
+  f.st <= ST.stepEnd || f.st === ST.slide || f.st === ST.ukemi || f.st === ST.morph;
 
 export const noCmd = (f: Fighter): void => {
   f.input.cmd = CMD.none;

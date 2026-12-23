@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { Room } from "../../src/net/room.ts";
 import { ANY, type Table, type Wish, admit, closeBout, dismiss, grant, hurry, openTable, sound, tardy } from "../../src/net/table.ts";
 import type { Slot } from "../../src/sim/state.ts";
-import type { BurstId } from "../../src/tuning.ts";
+import { MACHINES, type BurstId } from "../../src/tuning.ts";
 import { Sailor } from "./sailor.ts";
 import { Sea } from "./sea.ts";
 import { alike, fibre, finish, seatOf, voyage, wifi } from "./voyage.ts";
@@ -180,7 +180,7 @@ describe("部屋の決まり", () => {
     const rule = (r: object): unknown => ({ ...t, rule: { ...t.rule, ...r } });
     for (const bad of [
       null, 3, {}, { ...t, seats: t.seats.slice(1) }, { ...t, turn: -1 }, { ...t, members: [{ no: "x" }] }, { ...t, rule: null }, { ...t, bout: { id: 1 } }, { ...t, done: [{}] }, { ...t, dropped: 1 },
-      hands([]), hands([{ machine: 99, burst: 0, rests: false }]), hands([slot(1)]), rule({ stage: 40 }), rule({ crew: [0, 0, 0] }), rule({ crew: [0, 0, 0, 12] }),
+      hands([]), hands([{ machine: 99, burst: 0, rests: false }]), hands([slot(1)]), rule({ stage: 40 }), rule({ crew: [0, 0, 0] }), rule({ crew: [0, 0, 0, MACHINES.length] }),
     ]) expect(sound(bad)).toBe(false);
   });
 });

@@ -8,7 +8,7 @@ import { exercise } from "./exercise.ts";
 
 const LYING = [ST.dead, ST.down, ST.getUp, ST.knock, ST.ukemi] as number[];
 
-test.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の装甲と武器は、立っているあいだ床に0.7より深く沈まない", (_, machine) => {
+test.each(MACHINES.flatMap((m, i) => (m.draft ? [] : [[m.id, i] as const])))("%s の装甲と武器は、立っているあいだ床に0.7より深く沈まない", (_, machine) => {
   const actor = new Actor(0, createFighter(0, { machine, burst: 0 }, STAGES[0]!));
   const { model, bones } = actor.rig;
   const pos = model.solid.getAttribute("position");

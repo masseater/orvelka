@@ -25,7 +25,8 @@ export function parse(script: string): number[] {
 }
 
 const BUTTON: Record<string, string> = { main: "A", sub: "S", spShot: "X", spMelee: "Z", melee: "B", super: "E" };
-export const LEAN: Record<string, string> = { fore: "8", side: "6", back: "2", n: "5", f: "8", s: "6", b: "2" };
+export const LEAN: Record<string, string> = { fore: "8", side: "6", back: "2", n: "5", f: "8", s: "6", b: "2", fly: "8" };
+export const SOAR = "5C*3 8C 5C 8C*9 8*5";
 
 export const press = (key: string): string => {
   const [head, lean] = key.split(".");
@@ -44,6 +45,7 @@ export function ready(f: Fighter, c: MoveCard): string {
   if (c.mode >= 0) f.mode = c.mode;
   const source = sourceOf(c);
   if (source) return `${ready(f, source)} 5*5 ${LEAN[c.forks[0]!.lever ?? "n"]}${BUTTON[c.forks[0]!.press]}`;
+  if (c.fly) return `${SOAR} ${press(c.key)}`;
   if (c.key === "melee.d") return "8C 8 8C 8*8 8B";
   if (c.weapon === "super") {
     f.burstLeft = 900;
@@ -97,5 +99,12 @@ export function rig(machines: (number | null)[], o: { stage?: number; dist?: num
       }
     },
   };
+}
+
+export function runway(c: MoveCard): number {
+  if (!c.fly) return 0;
+  const r = rig([c.machine, null, 0, null], { dist: 400 });
+  r.play([SOAR]);
+  return 200 - r.w.fighters[0]!.z;
 }
 export { ST };

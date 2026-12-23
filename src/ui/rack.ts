@@ -82,7 +82,7 @@ export class Rack {
       return;
     }
     had.shot = load.count < had.count ? 1 : had.shot * 0.84;
-    had.back = had.count < 1 && load.count >= 1 ? 1 : Math.max(0, had.back - 1 / 34);
+    had.back = had.count < load.need && load.count >= load.need ? 1 : Math.max(0, had.back - 1 / 34);
     had.count = load.count;
   }
 
@@ -219,7 +219,7 @@ export class Rack {
   private tab(tab: Tab, load: Load, x: number, y: number): void {
     const { b } = this;
     const { g } = b;
-    const ready = load.count >= 1;
+    const ready = load.count >= load.need;
     const beat = this.beats.get(tab.act.id);
     const fresh = beat && beat.back > 0 && Math.floor(beat.back * 6) % 2 === 1;
     const thin = 1 - this.veil * 0.62;

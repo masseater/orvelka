@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { bySlot } from "../src/sim/state.ts";
+import { ST, bySlot } from "../src/sim/state.ts";
 import { type ActionDef, CARDS, MACHINES, type MoveCard, actionsOf, isMelee, variantsOf } from "../src/tuning.ts";
 import { type Item, formsOf, linesOf, stockOf } from "../src/ui/stock.ts";
 import { ready, rig } from "./drive.ts";
@@ -7,7 +7,7 @@ import { ready, rig } from "./drive.ts";
 const LASTS = new Set(["mine", "wall", "drone", "fog"]);
 const lasting = (c: MoveCard): boolean => {
   if (isMelee(c.def) || c.weapon === "super" || c.weapon === "counter") return false;
-  return !!c.def.assist || !!c.def.mode?.frames || !!c.def.spawns?.some((s) => LASTS.has(s.shot.kind) && s.shot.life >= 60);
+  return !!c.def.assist || !!c.def.mode?.frames || !!c.def.shell || !!c.def.spawns?.some((s) => LASTS.has(s.shot.kind) && s.shot.life >= 60);
 };
 const sorted = <T>(list: readonly T[]): T[] => list.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
@@ -18,10 +18,11 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
     return { r, f: bySlot(r.w, 0)! };
   };
 
-  test.each(m.modes.map((q, i) => [q.name, i] as const))("%s のとき、使える武装と全部の弾倉とレバー技が、一度ずつ出る", (_name, mode) => {
-    const lines = linesOf(machine, mode);
+  test.each([...m.modes.map((q, i) => [q.name, i, false] as const), ...(m.morph ? [[m.morph.name, 0, true] as const] : [])])("%s のとき、使える武装と全部の弾倉とレバー技が、一度ずつ出る", (_name, mode, fly) => {
+    const lines = linesOf(machine, mode, fly);
     const a = m.actions;
-    const now = [a.main[mode] ?? a.main[0], a.sub[mode] ?? a.sub[0], a.spShot, a.spMelee, a.chargeShot, a.chargeMelee].filter((q): q is ActionDef => q !== undefined);
+    const wing = fly ? m.morph!.arms : {};
+    const now = [wing.main ?? a.main[mode] ?? a.main[0], wing.sub ?? a.sub[mode] ?? a.sub[0], wing.spShot ?? a.spShot, wing.spMelee ?? a.spMelee, a.chargeShot, a.chargeMelee].filter((q): q is ActionDef => q !== undefined);
     expect(lines.map((l) => l.act.id)).toEqual(now.map((q) => q.id));
     const kept = actionsOf(m).flatMap((q, i) => (q?.ammo ? [i] : []));
     expect(sorted(lines.flatMap((l) => [l.slot, ...l.tabs.map((t) => t.slot)]).filter((i) => i >= 0))).toEqual(sorted(kept));
@@ -44,6 +45,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
     for (const l of linesOf(machine, 0)) {
       if (l.slot < 0) continue;
       const { r, f } = seat();
+      if (l.act.ammo!.mode === "land") Object.assign(f, { y: 90, grounded: 0, st: ST.fall });
       const c = CARDS.get(l.act.id)!;
       const script = ready(f, c);
       f.ammo = actionsOf(m).map((q) => q?.ammo?.max ?? 0);

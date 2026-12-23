@@ -18,9 +18,9 @@ export const sextant: MachineSpec = {
   character: {
     plan: "高く跳んで見下ろし、星針と自分の射撃で三方向から挟む",
     strong: ["星針は走りながら、振り向かずに出せる", "正面に盾を構える相手にも横から当たる", "緯度跳びで誰よりも早く高い所へ上がれる"],
-    weak: ["2500でいちばん耐久が低い", "1発の威力が軽い", "高く上がった分だけ、着地までが長い"],
+    weak: ["耐久が低い", "1発の威力が軽い", "高く上がった分だけ、着地までが長い"],
     range: [96, 150],
-    beats: ["cutwater", "bollard"], fears: ["halyard", "fid"],
+    beats: ["cutwater", "bollard"], fears: ["halyard", "fid", "capstan"],
     partner: "自分が降りるあいだ、敵の目を引くこと",
     unique: "星針が敵の横へ回り込んで撃つ。後ろレバーなら手元に残り、主射に合わせて撃つ",
     assist: "呼ばない。星針が手数を足す",

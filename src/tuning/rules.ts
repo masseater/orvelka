@@ -74,8 +74,11 @@ export const SYSTEM = {
     stepCut: 5,
     slideFrames: 22,
     overheatPenalty: 25 * 60,
+    ceiling: 170,
     enter: { gravity: 0.05, terminal: -2.4 },
   },
+  morph: { fold: 8, least: 10, still: 4, fade: 26, grip: 0.16, veer: { frames: 16, turn: 9 * DEG } },
+  dive: { limit: 78, bend: 1.6 * DEG, over: 4, struck: 0.45 },
   drag: {
     dashEnd: 0.965, slide: 0.945, stepEnd: 0.9, land: 0.8, guard: 0.9, guardHit: 0.88, recoil: 0.88, stagger: 0.88, stun: 0.94, knock: 0.978, ukemi: 0.96, down: 0.88,
   },
@@ -97,6 +100,7 @@ export const SYSTEM = {
     knockGravity: 0.048,
     push: { stagger: 0.55, knock: 1.1, lift: 0.8, soft: 0.35, softLift: 0.72 },
     pull: { frames: 54, stop: 13, speed: 0.061, lift: 0.05, liftMax: 1 },
+    slow: 0.68,
     flinchFrames: 60,
     counter: 52,
     counterInvincible: 10,
@@ -181,6 +185,7 @@ export const SYSTEM = {
     boomerang: { turn: 34, steer: 0.2, catch: 7 },
     mine: { arm: 24, drag: 0.93, sink: 0.9, wake: 30, sight: 78 },
     drone: { rate: 0.12, grip: 0.16, drag: 0.86, spin: 0.008, height: 14, layer: 2.6 },
+    skim: { gravity: 0.09, hop: 0.85 },
   },
   fog: { clear: 46, tall: 34 },
   assist: {

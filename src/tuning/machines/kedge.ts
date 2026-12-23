@@ -11,7 +11,7 @@ export const kedge: MachineSpec = {
     strong: ["攻撃を受けている相方を引き抜ける", "投錨の長砲は全機の主射でいちばん速い", "艀が主射に合わせて撃ち、一人で三門になる"],
     weak: ["投錨のあいだは主射で足が止まる。落ちるには、換装で曳航へ戻るしかない", "耐久が低い", "換装の途中を狙われると何も返せない"],
     range: [92, 148],
-    beats: ["foghorn"], fears: ["halyard", "cutwater"],
+    beats: ["foghorn"], fears: ["halyard", "cutwater", "skipjack"],
     partner: "前で戦い続けること。捕まったら引き抜く",
     unique: "曳航(連射と機雷、よく動く)と投錨(長砲と散弾、足が止まる)を切り替える",
     assist: "艀を2艘、手元へ呼ぶ。主射を撃つたびに一緒に撃つ",

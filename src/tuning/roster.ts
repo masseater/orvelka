@@ -1,5 +1,7 @@
 import { CMD, type ActionDef, type Branch, type Cmd, type Lever, type MachineSpec, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type Weapon } from "./moves.ts";
+import { ballast } from "./machines/ballast.ts";
 import { bollard } from "./machines/bollard.ts";
+import { capstan } from "./machines/capstan.ts";
 import { cutwater } from "./machines/cutwater.ts";
 import { fender } from "./machines/fender.ts";
 import { fid } from "./machines/fid.ts";
@@ -9,10 +11,12 @@ import { halyard } from "./machines/halyard.ts";
 import { harpoon } from "./machines/harpoon.ts";
 import { kedge } from "./machines/kedge.ts";
 import { limpet } from "./machines/limpet.ts";
+import { outrigger } from "./machines/outrigger.ts";
 import { semaphore } from "./machines/semaphore.ts";
 import { sextant } from "./machines/sextant.ts";
+import { skipjack } from "./machines/skipjack.ts";
 
-export const MACHINES: readonly MachineSpec[] = [halyard, cutwater, bollard, kedge, fresnel, fid, sextant, harpoon, fender, foghorn, limpet, semaphore];
+export const MACHINES: readonly MachineSpec[] = [halyard, cutwater, bollard, kedge, fresnel, fid, sextant, harpoon, fender, foghorn, limpet, semaphore, ballast, skipjack, outrigger, capstan];
 
 export interface Fork extends Branch {
   key: MoveKey;
@@ -26,6 +30,7 @@ export interface MoveCard {
   key: MoveKey | "counter";
   lever?: Lever;
   mode: number;
+  fly: boolean;
   slot: number;
   def: ActionDef | MeleeDef;
   forks: Branch[];
@@ -39,6 +44,7 @@ export const LEVERS: readonly Lever[] = ["fore", "side", "back"];
 export const trunk = (key: string): string => key.split(".")[0]!;
 const tip = (id: string): string => id.slice(id.lastIndexOf(".") + 1);
 export const isMelee = (d: ActionDef | MeleeDef): d is MeleeDef => "stages" in d;
+export const formAfter = (a: ActionDef, form: number): number => (a.mode?.toggle ? (form ? 0 : 1) : (a.mode?.set ?? form));
 export const variantsOf = (a: ActionDef | undefined): [Lever, ActionDef][] => LEVERS.flatMap((k): [Lever, ActionDef][] => (a?.lever?.[k] ? [[k, a.lever[k]]] : []));
 
 const FIXED = (m: MachineSpec): (ActionDef | undefined)[] => {
@@ -47,20 +53,23 @@ const FIXED = (m: MachineSpec): (ActionDef | undefined)[] => {
 };
 const LISTS = new Map(MACHINES.map((m) => {
   const base = FIXED(m);
-  const forks = m.branches.map((b) => b.to).filter((d): d is ActionDef => !isMelee(d));
-  const more = [...base.flatMap((a) => variantsOf(a).map(([, v]) => v)), ...forks].filter((a) => a.ammo);
+  const acts = (list: readonly (ActionDef | MeleeDef)[]): ActionDef[] => list.filter((d): d is ActionDef => !isMelee(d));
+  const rest = acts([...m.actions.main.slice(2), ...m.actions.sub.slice(2), ...Object.values(m.morph?.arms ?? {}), ...Object.values(m.melee)]);
+  const more = [...[...base, ...rest].flatMap((a) => variantsOf(a).map(([, v]) => v)), ...rest, ...acts(m.branches.map((b) => b.to))].filter((a) => a.ammo);
   return [m.id, [...base, ...new Set(more)]];
 }));
 export const actionsOf = (m: MachineSpec): (ActionDef | undefined)[] => LISTS.get(m.id)!;
 
 export const CARDS: ReadonlyMap<string, MoveCard> = new Map(MACHINES.flatMap((m, machine) => {
   const list = actionsOf(m);
-  const slotOf = (a: ActionDef): number => list.findIndex((q) => q?.id === a.id);
+  const at = (id: string | undefined): number => list.findIndex((q) => q !== undefined && q.id === id);
+  const slotOf = (a: ActionDef): number => at(a.ammo ? a.id : (a.feed ?? a.id));
   const out: MoveCard[] = [];
   const put = (weapon: Weapon, a: ActionDef | undefined, mode = -1): void => {
     if (!a) return;
-    out.push({ id: a.id, base: a.id, machine, weapon, key: weapon, mode, slot: slotOf(a), def: a, forks: [] });
-    for (const [k, v] of variantsOf(a)) out.push({ id: v.id, base: a.id, machine, weapon, key: `${weapon}.${k}`, lever: k, mode, slot: v.ammo ? slotOf(v) : slotOf(a), def: v, forks: [] });
+    const slot = slotOf(a);
+    out.push({ id: a.id, base: a.id, machine, weapon, key: weapon, mode, fly: false, slot, def: a, forks: [] });
+    for (const [k, v] of variantsOf(a)) out.push({ id: v.id, base: a.id, machine, weapon, key: `${weapon}.${k}`, lever: k, mode, fly: false, slot: v.ammo || v.feed ? slotOf(v) : slot, def: v, forks: [] });
   };
   const a = m.actions;
   a.main.forEach((q, i) => put("main", q, a.main.length > 1 ? i : -1));
@@ -70,8 +79,17 @@ export const CARDS: ReadonlyMap<string, MoveCard> = new Map(MACHINES.flatMap((m,
   put("chargeShot", a.chargeShot);
   put("chargeMelee", a.chargeMelee);
   put("super", a.super);
-  if (m.counterBack) out.push({ id: m.counterBack.id, base: m.counterBack.id, machine, weapon: "counter", key: "counter", mode: -1, slot: -1, def: m.counterBack, forks: [] });
-  for (const k of Object.keys(m.melee) as MeleeKey[]) out.push({ id: m.melee[k].id, base: m.melee[k].id, machine, weapon: "melee", key: `melee.${k}`, mode: -1, slot: -1, def: m.melee[k], forks: [] });
+  if (m.counterBack) out.push({ id: m.counterBack.id, base: m.counterBack.id, machine, weapon: "counter", key: "counter", mode: -1, fly: false, slot: -1, def: m.counterBack, forks: [] });
+  const strike = (name: string, d: ActionDef | MeleeDef, fly = false): void => {
+    out.push({ id: d.id, base: d.id, machine, weapon: "melee", key: `melee.${name}`, mode: -1, fly, slot: isMelee(d) ? -1 : slotOf(d), def: d, forks: [] });
+  };
+  for (const k of Object.keys(m.melee) as MeleeKey[]) strike(k, m.melee[k]);
+  const { melee, ...arms } = m.morph?.arms ?? {};
+  for (const [k, d] of Object.entries(arms) as [Weapon, ActionDef][]) {
+    const like = out.find((c) => c.key === k)!;
+    out.push({ id: d.id, base: like.id, machine, weapon: k, key: `${k}.fly`, mode: -1, fly: true, slot: d.ammo || d.feed ? slotOf(d) : like.slot, def: d, forks: [] });
+  }
+  if (melee) strike("fly", melee, true);
   for (const b of m.branches) {
     const had = out.find((c) => c.id === b.to.id);
     if (had) {
@@ -79,17 +97,17 @@ export const CARDS: ReadonlyMap<string, MoveCard> = new Map(MACHINES.flatMap((m,
       continue;
     }
     const { to } = b;
-    const rooted = { id: to.id, machine, mode: b.mode ?? -1, def: to, forks: [b] };
+    const rooted = { id: to.id, machine, mode: b.mode ?? -1, fly: false, def: to, forks: [b] };
     if (isMelee(to)) out.push({ ...rooted, base: to.id, weapon: "melee", key: `melee.${tip(to.id)}`, slot: -1 });
     else {
       const like = out.find((c) => c.key === b.press && (c.mode < 0 || c.mode === (b.mode ?? 0)));
-      out.push({ ...rooted, base: like?.id ?? to.id, weapon: "branch", key: `${trunk(b.from[0]!)}.${tip(to.id)}` as MoveKey, slot: list.findIndex((q) => q !== undefined && q.id === (to.ammo ? to.id : to.feed)) });
+      out.push({ ...rooted, base: like?.id ?? to.id, weapon: "branch", key: `${trunk(b.from[0]!)}.${tip(to.id)}` as MoveKey, slot: at(to.ammo ? to.id : to.feed) });
     }
   }
   return out.map((c): [string, MoveCard] => [c.id, c]);
 }));
 
-export const derived = (c: MoveCard): boolean => c.weapon === "branch" || (c.weapon === "melee" && !(tip(c.key) in MACHINES[c.machine]!.melee));
+export const derived = (c: MoveCard): boolean => c.weapon === "branch" || (c.weapon === "melee" && !c.fly && !(tip(c.key) in MACHINES[c.machine]!.melee));
 export const bladed = (id: string): boolean => {
   const d = CARDS.get(id)?.def;
   return d !== undefined && (isMelee(d) || d.blow !== undefined);
@@ -108,10 +126,9 @@ export const forksOf = (machine: number, key: string): readonly Fork[] => FORKS[
 
 export function fallsOf(machine: number, mode = 0): [MoveCard, MoveCard][] {
   const list = (move: "free" | "stop", at: number): MoveCard[] => [...CARDS.values()].filter((c) =>
-    c.machine === machine && c.weapon !== "melee" && c.weapon !== "counter" && (c.mode < 0 || c.mode === at) && (c.def as ActionDef).move === move);
+    c.machine === machine && !c.fly && c.weapon !== "melee" && c.weapon !== "counter" && (c.mode < 0 || c.mode === at) && (c.def as ActionDef).move === move);
   return list("stop", mode).flatMap((from) => {
-    const turn = (from.def as ActionDef).mode;
-    const next = turn?.toggle ? 1 - mode : (turn?.set ?? mode);
+    const next = formAfter(from.def as ActionDef, mode);
     return list("free", next).filter((to) => to.weapon !== "branch" && MACHINES[machine]!.routes.some(([k, when, keys, only]) =>
       when !== "never" && (k === from.key || k === trunk(from.key)) && keys.includes(to.key as MoveKey) && (only === undefined || only === next))).map((to): [MoveCard, MoveCard] => [from, to]);
   });

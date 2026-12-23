@@ -195,7 +195,7 @@ export function clips(machine: number, every = 7): Clip[] {
 }
 
 export const overlaps = (cost: number): void => {
-  const list = MACHINES.flatMap((m, i) => (m.cost === cost ? [[m.name, m.id, i] as const] : []));
+  const list = MACHINES.flatMap((m, i) => (m.cost === cost && !m.draft ? [[m.name, m.id, i] as const] : []));
   test.each(list)("%s の装甲と武器は、演習のどの姿勢でも0.7(全高の約4%)より深くめり込まず、0.45を超えるのは全姿勢の2%まで", (_, id, i) => {
     const all = clips(i);
     if (process.env.CLIP) writeFileSync(`${process.env.CLIP}/${id}.json`, JSON.stringify(all.filter((c) => c.depth > 0.3), null, 1));

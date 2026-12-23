@@ -1,5 +1,6 @@
 import { DEG } from "../sim/math.ts";
 import * as cam from "./cameras.ts";
+import { SYSTEM } from "./rules.ts";
 import { type ActionDef, type MeleeDef, type MeleeStage, type MoveKey, type ShotSpec, type Spawn, shot, spread, stage, swing } from "./moves.ts";
 
 type Blow = Partial<MeleeStage> & Pick<MeleeStage, "dmg">;
@@ -16,6 +17,18 @@ export const launcher = (id: string, label: string, help: string, blow: Blow, o:
 
 export const through = (id: string, label: string, speed: number, blow: Blow, o: Partial<MeleeDef> = {}): MeleeDef =>
   swing(id, label, [stage({ start: 14, active: 5, total: 40, arc: 85 * DEG, corr: 0.18, down: 1.7, hit: "knock", launch: [0.6, 1.25], camera: cam.pass(36), pass: speed, ...blow })], { approach: 46, ...o });
+
+const LEAP = 13;
+export const pounce = (id: string, label: string, help: string, leap: { lift: number; speed: number; sink: number; bend?: number }, blow: Blow, o: Partial<ActionDef> = {}): ActionDef => {
+  const { lift, ...dive } = leap;
+  return {
+    id, label, help, weapon: "melee", cost: 900, start: LEAP, total: LEAP + 2 + SYSTEM.landing.overheat, move: "stop", face: "follow", slip: 0.92,
+    use: { for: "enter", at: [0, 44], weight: 1 }, camera: cam.wide(1, 40, { dolly: 1.1, rise: -4 }),
+    glide: { from: 1, to: LEAP * 2, speed: 1.5, toward: "enemy", lift }, dive: { from: LEAP, ...dive },
+    blow: stage({ start: LEAP, active: 4, total: 40, reach: 15.5, arc: 85 * DEG, corr: 0.2, down: 1.7, hit: "bounce", launch: [0.9, -1.2], camera: cam.finish(36, { orbit: 44, dolly: 0.86, rise: -10 }), ...blow }),
+    ...o,
+  };
+};
 
 export const pointBlank = (id: string, label: string, help: string, at: number, spawns: Spawn[], o: Partial<ActionDef> = {}): ActionDef => ({
   id, label, help, weapon: "shot", start: at, total: at + 33, move: "stop", slip: 0.9, face: "follow", camera: cam.press(at), spawns, ...o,

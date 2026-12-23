@@ -17,7 +17,7 @@ describe("落ちる手は、本当に落ちる", () => {
   test.each(falls)("%s", (_, from, to, mode) => {
     const when = MACHINES[from.machine]!.routes.find(([k, , keys]) => (k === from.key || k === trunk(from.key)) && keys.includes(to.key as never))![1];
     const run = (link: boolean): { y: number; st: number } => {
-      const r = rig([from.machine, null, 0, null], { dist: 100 });
+      const r = rig([from.machine, null, 0, null], { dist: (from.def as ActionDef).glide?.toward === "enemy" ? 400 : 100 });
       put(r, 0, { y: 90 });
       const start = ready(at(r, 0), from);
       at(r, 0).mode = mode;
@@ -39,7 +39,7 @@ describe("慣性ジャンプ", () => {
     let [high, from, far] = [0, NaN, 0];
     r.play([`6C 6 6C 6*11 ${leap} ${after}`], 0, () => {
       if (f.st === ST.rise && Number.isNaN(from)) from = f.x;
-      if (r.log.some((e) => e.t === "land")) return;
+      if (r.log.some((e) => e.t === "land" || e.t === "skip")) return;
       high = Math.max(high, f.y);
       far = Math.abs(f.x - from);
     });
@@ -95,10 +95,10 @@ describe("慣性ジャンプ", () => {
     expect(late.jumps).toEqual([1]);
     expect(slow.jumps).toEqual([2]);
   });
-  test("伸びは機体で違い、FID が最も遠く、BOLLARD と LIMPET が最も短い", () => {
+  test("伸びは機体で違い、FID が最も遠く、重い BOLLARD、LIMPET、BALLAST が最も短い", () => {
     const order = MACHINES.map((m, i) => ({ id: m.id, far: fly(i, FREE).far })).sort((p, q) => q.far - p.far).map((p) => p.id);
     expect(order[0]).toBe("fid");
-    expect(order.slice(-2).sort()).toEqual(["bollard", "limpet"]);
+    expect(order.slice(-3).sort()).toEqual(["ballast", "bollard", "limpet"]);
   });
   test("ダッシュの1回目の入力と見分けがつくまで、慣性ジャンプとは知らせない", () => {
     const r = rig([0, null, 0, null], { dist: 900 });
@@ -292,7 +292,7 @@ describe("相方を助ける技", () => {
 describe("突っ込む技", () => {
   const dives = [...CARDS.values()].filter((c) => !isMelee(c.def) && c.def.blow && c.def.glide?.toward === "enemy" && c.weapon !== "counter");
   test.each(dives.map((c) => [`${MACHINES[c.machine]!.name} ${(c.def as ActionDef).label}`, c] as const))("%s は、当たった相手を突き抜けない", (_, c) => {
-    const r = rig([c.machine, null, id("bollard"), null], { dist: 60 });
+    const r = rig([c.machine, null, id("bollard"), null], { dist: (c.def as ActionDef).dive ? 34 : 60 });
     at(r, 2).hp = at(r, 2).hpMax = 5000;
     let past = false;
     r.play([ready(at(r, 0), c)], 130, () => { past ||= at(r, 0).z < at(r, 2).z; });

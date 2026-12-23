@@ -19,6 +19,7 @@ export interface Hit {
   down: number;
   hit: HitKind;
   flinch: number;
+  slow: number;
   fromX: number;
   fromZ: number;
   above: boolean;
@@ -68,6 +69,7 @@ export function endAction(f: Fighter): void {
   f.mark = -1;
   f.red = 0;
   f.actTurned = 0;
+  f.rounds = 0;
 }
 
 export function setState(f: Fighter, st: Fighter["st"], frames = 0): void {
@@ -102,6 +104,14 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     emit(w, "deflect", v, 0, "", h.attacker.slot, h);
     return "deflect";
   }
+  if (!h.melee && v.shell > 0) {
+    v.shell = Math.max(0, v.shell - h.dmg);
+    emit(w, "deflect", v, 0, "", h.attacker.slot, h);
+    if (v.shell > 0) return "deflect";
+    v.shellLeft = 0;
+    emit(w, "shell", v, 2);
+    return "deflect";
+  }
   if (h.melee && braced(v)) {
     emit(w, h.remote ? "deflect" : "counter", v, 0, "", h.attacker.slot, h);
     return h.remote ? "deflect" : "counter";
@@ -110,7 +120,10 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const vb = burstOf(v);
   const ab = burstOf(h.attacker);
   const lying = v.st === ST.down;
-  let rate = h.rate * (vb ? vb.guard : 1);
+  const plate = spec(v).modes[v.mode]!.plate;
+  const plated = plate !== undefined && !h.melee && angle <= plate.arc;
+  const flinch = h.flinch * (plated ? plate.rate : 1);
+  let rate = h.rate * (vb ? vb.guard : 1) * (plated ? plate.rate : 1);
   if (ab) rate *= h.melee ? ab.melee : ab.shot;
   rate *= tier(SYSTEM.guts.attack, h.attacker.hp / h.attacker.hpMax) * tier(SYSTEM.guts.guard[spec(v).cost]!, v.hp / v.hpMax);
   if (lying) rate *= SYSTEM.damage.downedRate;
@@ -127,6 +140,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   v.taken += dmg;
   if (w.setup.training) v.hp = Math.max(1, v.hp - dmg);
   else v.hp -= dmg;
+  if (h.slow) v.slow = Math.max(v.slow, h.slow);
   v.lastHitBy = h.attacker.slot;
   h.attacker.dealt += dmg;
   if (v.st === ST.land) {
@@ -155,8 +169,8 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     if (forced) v.sf = 0;
     return "hit";
   }
-  if (!forced && h.flinch < 1) {
-    v.flinch += h.flinch;
+  if (!forced && flinch < 1) {
+    v.flinch += flinch;
     if (v.flinch < 1 - 1e-9 && !isReacting(v)) return "hit";
     v.flinch = 0;
   }
@@ -232,7 +246,7 @@ export function swingHit(w: World, o: Pose, by: Fighter, s: MeleeStage, hits: Hi
     const nz = d > 0.1 ? (v.z - o.z) / d : cos(o.yaw);
     n++;
     hits.push({
-      victim: v, attacker: by, dmg: s.dmg, corr: s.corr, down: s.down, hit: s.hit, flinch: 1, fromX: o.x, fromZ: o.z, above: false, dirX: nx, dirZ: nz,
+      victim: v, attacker: by, dmg: s.dmg, corr: s.corr, down: s.down, hit: s.hit, flinch: 1, slow: 0, fromX: o.x, fromZ: o.z, above: false, dirX: nx, dirZ: nz,
       push: s.launch[0], lift: s.launch[1], melee: true, rate: 1, heavy, remote, source, shot: 0, x: o.x + nx * Math.max(3, d - 2), y: o.y + 11, z: o.z + nz * Math.max(3, d - 2),
     });
   }

@@ -1,0 +1,116 @@
+import { DEG } from "../../sim/math.ts";
+import * as cam from "../cameras.ts";
+import { STRINGS, flurry, launcher, muzzleShot, pointBlank, pounce, through } from "../forms.ts";
+import { type MachineSpec, type ShotSpec, shot, spread, stage, swing } from "../moves.ts";
+
+const LAMP: [number, number, number] = [2.6, 12, 7];
+const lamp = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "beam", dmg: 66, speed: 7, home: 0.5 * DEG, radius: 1, ...o });
+const stone = (o: Partial<ShotSpec> = {}): ShotSpec =>
+  shot({ look: "stone", kind: "skim", dmg: 44, corr: 0.2, down: 1.2, speed: 4.5, home: 26 * DEG, hops: 5, radius: 1.7, life: 130, ...o });
+const glint = (o: Partial<ShotSpec> = {}): ShotSpec =>
+  shot({ look: "laser", kind: "laser", mirror: true, dmg: 21, corr: 0.055, down: 0.42, speed: 17, home: 0.12 * DEG, radius: 1.7, life: 38, every: 3, pierce: true, ...o });
+
+export const skipjack: MachineSpec = {
+  id: "skipjack", draft: true, name: "SKIPJACK", kana: "スキップジャック", cost: 2500, role: "変則機動・水切り",
+  creed: "水面は、落ちる場所ではなく跳ねる場所",
+  character: {
+    plan: "地面に触れても着地せずに跳ね続け、ブーストが切れてからも撃ち、斬る",
+    strong: ["レバーを入れたまま落ちると、3回まで着地せずに跳ねる", "ブーストを使わない水切りで、使い切ったあとも動ける", "地面で折れる照射と、地を走る石で着地を取る"],
+    weak: ["2500でいちばん耐久が低い", "1発の威力が低く、まとまった威力は格闘に頼る", "跳ね終わったところの着地は長い"],
+    range: [48, 104],
+    beats: ["kedge"], fears: ["ballast"],
+    partner: "跳ね終わりの着地を見せないこと",
+    unique: "地面で跳ね返る。機体も、石も、照射も跳ねる",
+    assist: "呼ばない。一人で敵のあいだを跳ね回る",
+    style: { melee: 0.4, high: 0.28, hop: 0.72, fly: 0.42 },
+  },
+  hp: 580, dashes: 7, lock: 146, walk: 0.48, rise: 1.12, dash: 3.5, cruise: 1.98, turn: 5.6 * DEG, crawler: false,
+  inertia: { hold: 0.992, push: 0.012, brake: 0.962, bend: 0.8 * DEG, low: 0.7 },
+  skip: { times: 3, lift: 0.95, keep: 0.93, least: 1.1 },
+  modes: [{ name: "通常", speed: 1, dashes: 7 }],
+  morph: {
+    name: "平底船", speed: 2.6, burst: 3.9, turn: 3.2 * DEG, climb: 0.8, dive: 1.2, cost: 700, drain: 17, slide: 20,
+    arms: {
+      main: {
+        id: "skipjack.fly.main", label: "舳先灯", help: "変形中。前寄りの広い向きへ灯を撃つ", weapon: "shot", feed: "skipjack.main",
+        use: { for: "poke", at: [26, 150], weight: 5 },
+        start: 9, total: 26, move: "free", face: "keep",
+        spawns: [{ at: 9, from: [0, 7, 10], nose: 45 * DEG, shot: lamp({ dmg: 62 }) }],
+      },
+      sub: {
+        id: "skipjack.fly.sub", label: "撒き石", help: "変形中。船底から石を2つ、舳先の向きへ滑らせる", weapon: "shot", feed: "skipjack.sub",
+        use: { for: "punish", at: [30, 140], weight: 2 },
+        start: 8, total: 24, move: "free", face: "keep",
+        spawns: [-1, 1].map((s) => ({ at: 8, from: [s * 4, 4, 8], nose: 30 * DEG, shot: stone() })),
+      },
+      spShot: {
+        id: "skipjack.fly.spshot", label: "舳先照射", help: "変形中。船の向いた先を照らし続ける。向きを変えれば薙げる", weapon: "shot", feed: "skipjack.spshot",
+        use: { for: "punish", at: [30, 150], weight: 2 },
+        start: 12, total: 58, move: "free", face: "keep", helm: 0.5, pace: 0.85, camera: cam.wide(6, 54, { dolly: 1.1 }),
+        spawns: [{ at: 12, from: [0, 7, 11], nose: 0, shot: glint({ mirror: false, dmg: 19 }) }],
+      },
+      melee: through("skipjack.fly.melee", "竜骨流し", 4, { dmg: 76, corr: 0.2, start: 11, reach: 15, launch: [0.9, 1.1] }, { rush: 26, speed: 3.9, bend: 3 * DEG }),
+    },
+  },
+  charge: { shot: 85, melee: 100 },
+  routes: [
+    ["main", "fire", ["sub", "spShot", "spMelee", "melee"]],
+    ["sub", "fire", ["main", "spMelee", "melee"]],
+    ["spShot", "fire", ["main", "spMelee", "morph"]],
+    ["spMelee", "start", ["main", "sub", "melee"]],
+    ["spMelee", 8, ["spMelee", "spShot", "morph"]],
+    ["chargeShot", "fire", ["sub", "spShot", "spMelee", "melee"]],
+    ["melee", "hit", ["spMelee"]],
+    ["melee.b", "fire", ["main", "spMelee"]],
+  ],
+  branches: [
+    { from: STRINGS, press: "melee", lever: "fore", to: flurry("skipjack.rush", "跳ね魚", "跳ね回りながら竜骨で斬り続け、最後に突き飛ばす", 6, { dmg: 24, start: 6 }, { dmg: 98 }) },
+    { from: STRINGS, press: "melee", lever: "back", to: launcher("skipjack.lift", "竿釣り", "竜骨を釣り竿のように振り上げて真上へ打ち上げる", { dmg: 66 }) },
+    { from: STRINGS, press: "melee", lever: "side", to: through("skipjack.pass", "舟抜け", 3.8, { dmg: 78, corr: 0.18, down: 0.8, start: 12, launch: [0.7, 1.2] }, { rush: 0 }) },
+    { from: STRINGS, press: "main", to: pointBlank("skipjack.shot", "灯の口", "灯を押し当てて撃つ。すぐ終わる強制ダウン", 9, [{ at: 9, from: LAMP, shot: muzzleShot({ look: "beam", dmg: 102, speed: 7 }) }]) },
+  ],
+  actions: {
+    main: [{
+      id: "skipjack.main", label: "探り灯", help: "足を止めない細い光。水切りの途中からも撃てる", weapon: "shot", ammo: { max: 6, reload: 165, mode: "each" },
+      use: { for: "poke", at: [16, 146], weight: 5 },
+      start: 14, total: 31, move: "free", face: "arc", arc: 120 * DEG,
+      spawns: [{ at: 14, from: LAMP, shot: lamp() }],
+    }],
+    sub: [{
+      id: "skipjack.sub", label: "水切り石", help: "地面を跳ねて走る石を3つ。跳ねるたびに相手へ向き直り、着地した足元を打つ", weapon: "shot", ammo: { max: 2, reload: 420, mode: "all" },
+      use: { for: "punish", at: [26, 140], weight: 2.8 },
+      start: 11, total: 38, move: "stop", slip: 0.96, face: "follow", camera: cam.wide(4, 32, { dolly: 1.12 }),
+      spawns: spread(3, (i) => ({ at: 11, from: [(i - 1) * -2, 6, 6], yaw: (i - 1) * 13 * DEG, shot: stone() })),
+    }],
+    spShot: {
+      id: "skipjack.spshot", label: "折れ光", help: "地面へ当てて跳ね返す照射。手前も奥も光が通る", weapon: "shot", ammo: { max: 1, reload: 600, mode: "all" },
+      use: { for: "punish", at: [26, 160], weight: 2.4 },
+      start: 14, total: 66, move: "stop", slip: 0.92, face: "follow", camera: cam.beam(14, 56, { orbit: 15 }),
+      spawns: [{ at: 14, from: LAMP, shot: glint() }],
+    },
+    spMelee: {
+      id: "skipjack.spmelee", label: "水切り", help: "ブーストを使わずにレバーの向きへ跳ねる。着地すると回数が戻る", weapon: "special", ammo: { max: 2, reload: 1, mode: "land" },
+      use: { for: "flee", at: [0, 90], weight: 2 },
+      start: 4, total: 24, move: "stop", slip: 0.98, face: "follow", camera: cam.wide(2, 22, { dolly: 1.1 }),
+      glide: { from: 2, to: 22, speed: 3.6, toward: "lever", lift: 0.5 },
+    },
+    chargeShot: {
+      id: "skipjack.cs", label: "漂い灯", help: "ゆっくり追う大きな灯を浮かべる。足が止まらず、どの技の途中からでも落ちられる", weapon: "shot",
+      use: { for: "setup", at: [14, 130], weight: 2 },
+      start: 12, total: 30, move: "free", face: "keep",
+      spawns: [{ at: 12, from: [0, 14, 7], shot: shot({ look: "wave", dmg: 84, corr: 0.3, down: 2, hit: "stagger", speed: 3.1, home: 1 * DEG, radius: 2.4, life: 150 }) }],
+    },
+    super: {
+      id: "skipjack.super", label: "鏡海", help: "覚醒中の一度きり。海面に跳ねる太い光で、手前から奥まで焼き払う", weapon: "shot",
+      start: 34, total: 116, move: "stop", slip: 0.86, face: "follow", armor: { from: 1, to: 34 }, noDash: true, camera: cam.reveal(24, 104, { orbit: 22, rise: -12, focus: 0.4 }),
+      spawns: [{ at: 34, from: [0, 12, 9], shot: glint({ dmg: 28, corr: 0.04, down: 0.29, speed: 20, home: 0.16 * DEG, bend: 0.32 * DEG, radius: 4.4, life: 58 }) }],
+    },
+  },
+  melee: {
+    n: swing("skipjack.n", "竜骨 三段", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 11, camera: cam.cut(44) }), stage({ dmg: 52, corr: 0.12, down: 0.3, start: 9, camera: cam.cut(52) }), stage({ dmg: 78, corr: 0.12, down: 1, start: 11, total: 44, hit: "knock", launch: [1.8, 0.9], camera: cam.finish(40) })], { rush: 26, speed: 3.2, bend: 3.6 * DEG }),
+    f: swing("skipjack.f", "舳先突き", [stage({ dmg: 80, corr: 0.2, down: 1.8, start: 11, total: 44, hit: "knock", launch: [2.4, 0.5], lunge: 2.2, camera: cam.finish(38, { orbit: 50, dolly: 0.8 }) })], { rush: 30, speed: 3.5 }),
+    s: swing("skipjack.s", "回り込み 二段", [stage({ dmg: 60, corr: 0.2, down: 1.7, start: 11, arc: 100 * DEG, camera: cam.cut(48) }), stage({ dmg: 72, corr: 0.15, down: 1, start: 10, total: 44, arc: 100 * DEG, hit: "knock", launch: [1, 1.1], camera: cam.finish(40, { orbit: 54 }) })], { rush: 26, speed: 3.1, bend: 4.6 * DEG }),
+    b: pounce("skipjack.b", "竜骨落とし", "跳び上がり、竜骨を下にして斬り込む。レバーを入れていれば、地面で跳ね返って続けて動ける", { lift: 1.5, speed: 3.1, sink: 2.7 }, { dmg: 82 }),
+    d: through("skipjack.d", "流し竜骨", 3.8, { dmg: 80, corr: 0.18, start: 14, launch: [0.8, 1.2] }, { rush: 28, speed: 3.7 }),
+  },
+};

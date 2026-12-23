@@ -11,7 +11,7 @@ export const fid: MachineSpec = {
     strong: ["慣性ジャンプが全機でいちばん遠くへ伸びる", "格闘が当たればジャンプで抜けて攻め直せる", "抜け綱から主射を撃てば、滑りながら落ちる"],
     weak: ["抜け綱を2回使い切ると、近づく手がダッシュだけになる", "赤ロックが全機でいちばん短い", "射撃だけでは着地を取れない"],
     range: [30, 66],
-    beats: ["fresnel", "sextant", "limpet"], fears: ["fender", "harpoon"],
+    beats: ["fresnel", "sextant", "limpet", "capstan"], fears: ["fender", "harpoon"],
     partner: "敵の足を止め、自分から目をそらさせること",
     unique: "抜け綱は格闘の途中からも出る。滑る向きをレバーで選び、当てる角度を作り直す",
     assist: "呼ばない。一人で敵の周りを回るのが強み",

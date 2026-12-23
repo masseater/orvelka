@@ -13,7 +13,7 @@ export const cutwater: MachineSpec = {
     strong: ["正面の射撃を弾きながら前へ出られる", "引き錨が当たれば、離れた相手も格闘の間合いになる", "引き寄せてからの格闘も、乱舞や斬り抜けへつながる"],
     weak: ["弾を割れるのは正面だけ。横、後ろ、真上からの弾は通る", "落ちる手が波切りと呼び出しだけ", "遠い相手には何も届かない"],
     range: [34, 72],
-    beats: ["bollard", "kedge"], fears: ["sextant", "semaphore", "fender"],
+    beats: ["bollard", "kedge", "ballast", "outrigger"], fears: ["sextant", "semaphore", "fender"],
     partner: "横から撃つ敵を引き受け、正面の一対一を作ること",
     unique: "盾で受け止めるのではなく、弾を弾きながら距離を詰める",
     assist: "HARPOON に槍で突かせる。痺れて止まった相手へ自分が入る",

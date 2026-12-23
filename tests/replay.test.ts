@@ -5,7 +5,7 @@ import { packWords, unpackWords } from "../src/app/save.ts";
 import { ST, type MatchSetup, type SimEvent, type World, alive, createWorld, meleeOf } from "../src/sim/state.ts";
 import { type Stage, groundAt } from "../src/sim/stage.ts";
 import { cloneWorld, hashWorld, stepWorld } from "../src/sim/world.ts";
-import { CARDS, MACHINES } from "../src/tuning.ts";
+import { CARDS, CMD, MACHINES, machineIndex } from "../src/tuning.ts";
 import { close, ready, setupOf } from "./drive.ts";
 import { Masher } from "./masher.ts";
 
@@ -96,14 +96,18 @@ describe("巻き戻し", () => {
     const own = [...CARDS.values()].filter((c) => c.machine === machine && c.weapon !== "counter");
     const wrong: number[] = [];
     let shared = 0;
-    for (let i = 0; i < 5400; i++) {
+    for (let i = 0; i < 90 * 3 * (own.length + 3); i++) {
       if (i % 700 === 0) for (const f of w.fighters) f.ex = 100;
       if (i % 90 === 0) {
         const beat = (i / 90) % (own.length + 3);
         w.fighters.filter((f) => f.slot === 0 || alive(f)).forEach((f) => Object.assign(f, { x: spot.x + (f.slot % 2 ? 90 : 0), z: spot.z + (f.team ? -11 : 11), y: 0, st: ST.ground, act: null, mk: "", inv: 0, yellow: 0, stop: 0, hp: f.slot === 3 ? 40 : f.hpMax, grounded: 1 }));
         if (beat < own.length) {
           hands[0]!.put(`5 ${ready(w.fighters[0]!, own[beat]!)} 5*30`);
-          if (close(own[beat]!)) hands[2]!.put("5*60");
+          if (close(own[beat]!) || own[beat]!.fly) {
+            w.shots = [];
+            for (const h of hands.slice(1)) h.put("5*60");
+            for (const f of w.fighters) f.input.cmd = CMD.none;
+          }
         } else {
           hands[0]!.put("5*3 5Z 5*60");
           hands[2]!.put("5*9 5B 5*30");
@@ -136,7 +140,8 @@ describe("巻き戻し", () => {
     expect([...new Set(emitted)].filter((t) => !events.has(t as SimEvent["t"]) && t !== "over")).toEqual([]);
   });
   test("状態のどの数が変わっても、照合の値が変わる", () => {
-    const w = createWorld(setupOf(40));
+    const crew = ["kedge", "halyard", "semaphore", "cutwater"].map((id) => ({ machine: machineIndex(id), burst: 0 as const }));
+    const w = createWorld({ stage: 1, seed: 40, slots: crew });
     w.fighters.forEach((f, i) => Object.assign(f, { x: i * 14 - 20, z: f.team ? -24 : 24 }));
     const hands = SEATS.map((s) => new Masher(s + 90));
     while (!w.assists.length || w.shots.length < 4) stepWorld(w, hands.map((h) => h.next()));

@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
-import { close, ready, rig } from "../tests/drive.ts";
+import { close, ready, rig, runway } from "../tests/drive.ts";
 import { meleeOf } from "../src/sim/state.ts";
-import { CARDS, MACHINES, derived, fallsOf, isMelee, machineIndex, trunk } from "../src/tuning.ts";
+import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, isMelee, machineIndex, trunk } from "../src/tuning.ts";
 
 const KEY = { main: "A", melee: "B", sub: "A+B", spShot: "A+C", spMelee: "B+C", chargeShot: "A長押し", chargeMelee: "B長押し", super: "覚醒中にA+B+C" };
 const ARROW = { fore: "↑", side: "←→", back: "↓" };
@@ -9,12 +9,12 @@ const STYLE = { n: "B", f: "↑B", s: "←→B", b: "↓B", d: "ダッシュ中B
 const AIM = { poke: "牽制", punish: "着地を撃つ", ward: "近づく敵を止める", enter: "近づく", setup: "置く", flee: "離れる", cover: "相方をかばう", aid: "相方を助ける", power: "強化、切り替え" };
 const WHEN = { start: "すぐ", fire: "撃ってから", last: "撃ち切ってから", hit: "当ててから" };
 const OPENS = { start: "途中でいつでも", fire: "撃ったあと", last: "撃ち切ったあと", hit: "当たったあと" };
-const GROUP = { main: "主射", sub: "サブ", spShot: "特殊射撃", spMelee: "特殊格闘", chargeShot: "チャージショット", melee: "格闘", step: "ステップ", jump: "ジャンプ" };
+const GROUP = { main: "主射", sub: "サブ", spShot: "特殊射撃", spMelee: "特殊格闘", chargeShot: "チャージショット", melee: "格闘", step: "ステップ", jump: "ジャンプ", morph: "変形" };
 
 const cards = [...CARDS.values()];
 const own = (i) => cards.filter((c) => c.machine === i);
 const name = (id) => MACHINES[machineIndex(id)].name;
-const command = (c) => (c.weapon === "melee" ? STYLE[c.key.split(".")[1]] : `${c.lever ? ARROW[c.lever] : ""}${KEY[trunk(c.key)]}`);
+const command = (c) => (c.fly ? `変形中${KEY[trunk(c.key)]}` : c.weapon === "melee" ? STYLE[c.key.split(".")[1]] : `${c.lever ? ARROW[c.lever] : ""}${KEY[trunk(c.key)]}`);
 const stringOf = { "melee.n": "N格", "melee.s": "横格" };
 const origin = (i, b) => b.from.map((k) => stringOf[k] ?? own(i).filter((c) => c.key === k && (b.mode === undefined || c.mode < 0 || c.mode === b.mode)).map((c) => c.def.label).join("/")).join("、");
 const press = (b) => `${b.lever ? ARROW[b.lever] : ""}${KEY[b.press]}`;
@@ -24,7 +24,7 @@ const forkRows = (i, c) => {
   return [...by.values()].map(([b, ...more]) => [c.def.label, `${[b, ...more].map((q) => origin(i, q)).join("、")}${b.mode === undefined ? "" : `(${MACHINES[i].modes[b.mode].name})`}`, press(b), moment(b), damage(c), c.def.help]);
 };
 const damage = (c) => {
-  const r = rig([c.machine, null, c.machine ? 0 : 1, null], { dist: close(c) ? 16 : 60 });
+  const r = rig([c.machine, null, c.machine ? 0 : 1, null], { dist: (close(c) || c.weapon === "melee" ? 16 : 60) + runway(c) });
   Object.assign(r.w.fighters[1], { hp: 9999, hpMax: 9999 });
   const f = r.w.fighters[0];
   r.play([ready(f, c)]);
@@ -41,17 +41,25 @@ const next = (i, c) => {
   }
   return [...by].map(([word, to]) => `${word} ${[...new Set(to)].join("、")}`).join("。");
 };
+const REFILL = { land: "着地で全部", never: "技で戻す" };
 const ammo = (c) => {
   const a = c.def.ammo;
-  if (a) return `${a.max}発、${Math.round(a.reload / 6) / 10}秒で${a.mode === "all" ? "全部" : "1発"}`;
-  return c.base !== c.id && CARDS.get(c.base).def.ammo ? `${CARDS.get(c.base).def.label}と共用` : "";
+  const time = a && Math.round(a.reload / 6) / 10;
+  if (a) return `${a.max}発、${a.mode === "each" ? `${time}秒で1発` : a.mode === "all" ? `${time}秒で全部` : REFILL[a.mode]}`;
+  const lender = actionsOf(MACHINES[c.machine])[c.slot];
+  if (lender?.ammo && lender.id !== c.id) return `${lender.label}と共用`;
+  return c.def.loop?.cost ? "ブーストで撃つ" : "";
+};
+const flight = (m) => {
+  const q = m.morph;
+  return `- 変形: ジャンプを押したまま、同じ向きへ2回入れると${q.name}になる。${Math.round((SYSTEM.boostMax - q.cost) / q.drain / 6) / 10}秒飛べる。レバーを戻すと解ける\n`;
 };
 const travel = (m) => {
   const r = rig([m, null, 0, null], { dist: 900 });
   const f = r.w.fighters[0];
   let end = 0;
   r.play(["6C 6 6C 6*11 5*2 C 6C*7 6*200"], 120, () => {
-    if (!end && r.log.some((e) => e.t === "land" && e.a === 0)) end = f.x;
+    if (!end && r.log.some((e) => (e.t === "land" || e.t === "skip") && e.a === 0)) end = f.x;
   });
   return Math.round(end);
 };
@@ -67,7 +75,7 @@ const page = `# 機体の特性
 - 値の意味と書き方は [definitions.md](definitions.md)
 - 総当たりで測った勝率は [results.md](results.md)
 
-## 12機の比較
+## ${MACHINES.length}機の比較
 
 ${table(["機体", "コスト", "役割", "得意な距離(m)", "耐久", "ダッシュ", "赤ロック(m)", "慣性ジャンプ(m)", "着地をごまかせる技", "呼ぶ支援機"], MACHINES.map((m, i) =>
     [m.name, m.cost, m.role, m.character.range.join("〜"), m.hp, m.dashes, m.lock, travel(i), falls(i), helpers(i)]))}
@@ -91,13 +99,13 @@ ${m.character.plan}。
 - 強み: ${m.character.strong.join("。")}
 - 弱み: ${m.character.weak.join("。")}
 - ほかにない仕組み: ${m.character.unique}
-- 相方に求めること: ${m.character.partner}
+${m.morph ? flight(m) : ""}- 相方に求めること: ${m.character.partner}
 - アシスト: ${m.character.assist}${m.character.exception ? `\n- 型から外した派生: ${m.character.exception}` : ""}
 
 ${table(["技", "入力", "使いどころ", "距離(m)", "弾", "つながる先"], own(i).filter((c) => !["melee", "counter", "branch"].includes(c.weapon)).map((c) =>
     [`${c.def.label}${c.mode >= 0 ? `(${m.modes[c.mode].name})` : ""}`, command(c), c.def.use ? AIM[c.def.use.for] : "決め手", c.def.use && c.def.use.at[1] < 400 ? c.def.use.at.join("〜") : "", ammo(c), next(i, c)]))}
 
-${table(["格闘", "入力", "段", "出だし(F)", "威力"], own(i).filter((c) => c.weapon === "melee" && !derived(c)).map((c) => [c.def.label, command(c), c.def.stages.length, c.def.stages[0].start, damage(c)]))}
+${table(["格闘", "入力", "段", "出だし(F)", "威力"], own(i).filter((c) => c.weapon === "melee" && !derived(c)).map((c) => [c.def.label, command(c), isMelee(c.def) ? c.def.stages.length : 1, isMelee(c.def) ? c.def.stages[0].start : c.def.start, damage(c)]))}
 
 ${table(["派生技", "元の技", "押すボタン", "押せる間", "威力", "動き"], own(i).filter(derived).flatMap((c) => forkRows(i, c)))}
 `).join("\n")}`;

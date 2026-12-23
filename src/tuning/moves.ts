@@ -1,7 +1,7 @@
 import { DEG } from "../sim/math.ts";
 
 export const CMD = {
-  none: 0, main: 1, sub: 2, spShot: 3, spMelee: 4, melee: 5, chargeShot: 6, chargeMelee: 7, dash: 8, step: 9, jump: 10, guard: 11, burst: 12,
+  none: 0, main: 1, sub: 2, spShot: 3, spMelee: 4, melee: 5, chargeShot: 6, chargeMelee: 7, dash: 8, step: 9, jump: 10, guard: 11, burst: 12, morph: 13,
 } as const;
 export type Cmd = (typeof CMD)[keyof typeof CMD];
 
@@ -10,7 +10,7 @@ export type Lever = "fore" | "side" | "back";
 export type Button = "main" | "sub" | "spShot" | "spMelee" | "melee";
 export type MeleeKey = "n" | "f" | "s" | "b" | "d";
 export type MoveKey = Weapon | `${Weapon}.${string}` | "melee" | `melee.${string}`;
-export type Escape = "step" | "jump";
+export type Escape = "step" | "jump" | "morph";
 
 export type When = "start" | "fire" | "last" | "hit" | "never" | number;
 export type Route = readonly [from: MoveKey, when: When, to: readonly (MoveKey | Escape)[], mode?: number];
@@ -22,11 +22,11 @@ export type Facing = "snap" | "follow" | "keep" | "lever" | "arc";
 export type HitKind = "stagger" | "knock" | "hard" | "bounce" | "stun" | "pull";
 export type Look =
   | "beam" | "bolt" | "lance" | "shell" | "tracer" | "missile" | "lob" | "mine" | "hook" | "blade" | "fin" | "wall" | "drone" | "laser"
-  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle";
+  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo";
 
 export interface ShotSpec {
   look: Look;
-  kind: "shot" | "laser" | "mine" | "wall" | "drone" | "boomerang" | "lob" | "fin" | "fog";
+  kind: "shot" | "laser" | "mine" | "wall" | "drone" | "boomerang" | "lob" | "fin" | "fog" | "skim";
   dmg: number;
   corr: number;
   down: number;
@@ -51,6 +51,9 @@ export interface ShotSpec {
   crawl?: number;
   grow?: number;
   bend?: number;
+  mirror?: boolean;
+  hops?: number;
+  slow?: number;
 }
 
 export type Place = "ally" | "toward";
@@ -60,6 +63,7 @@ export interface Spawn {
   from: [number, number, number];
   yaw?: number;
   pitch?: number;
+  nose?: number;
   place?: Place;
   shot: ShotSpec;
 }
@@ -81,8 +85,9 @@ export interface CameraCue {
 export interface Magazine {
   max: number;
   reload: number;
-  mode: "each" | "all";
+  mode: "each" | "all" | "land" | "never";
   start?: number;
+  use?: number;
 }
 
 export type Aim = "poke" | "punish" | "ward" | "enter" | "setup" | "flee" | "cover" | "aid" | "power";
@@ -155,6 +160,13 @@ export interface ActionDef {
   counter?: { from: number; to: number };
   mode?: { set?: number; toggle?: boolean; frames?: number };
   aid?: { boost: number; ammo: number };
+  refill?: readonly { of: string; add: number }[];
+  shell?: { hp: number; frames: number };
+  loop?: { from: number; to: number; least?: number; max?: number; cost?: number; swap?: boolean };
+  dive?: { from: number; speed: number; sink: number; bend?: number };
+  kick?: number;
+  helm?: number;
+  pace?: number;
   tow?: boolean;
   noDash?: boolean;
   rehome?: boolean;
@@ -202,6 +214,27 @@ export interface Mode {
   speed: number;
   dashes: number;
   reach?: number;
+  plate?: { rate: number; arc: number };
+}
+
+export interface Morph {
+  name: string;
+  speed: number;
+  burst: number;
+  turn: number;
+  climb: number;
+  dive: number;
+  cost: number;
+  drain: number;
+  slide: number;
+  arms: Partial<Record<Exclude<Button, "melee">, ActionDef>> & { melee?: MeleeDef | ActionDef };
+}
+
+export interface Skip {
+  times: number;
+  lift: number;
+  keep: number;
+  least: number;
 }
 
 export interface Character {
@@ -215,11 +248,12 @@ export interface Character {
   unique: string;
   assist: string;
   exception?: string;
-  style: { melee: number; high: number; hop: number };
+  style: { melee: number; high: number; hop: number; fly?: number };
 }
 
 export interface MachineSpec {
   id: string;
+  draft?: true;
   name: string;
   kana: string;
   cost: 3000 | 2500 | 2000 | 1500;
@@ -236,12 +270,14 @@ export interface MachineSpec {
   turn: number;
   inertia: Inertia;
   crawler: boolean;
+  morph?: Morph;
+  skip?: Skip;
   modes: Mode[];
   charge: { shot: number; melee: number };
   routes: readonly Route[];
   branches: readonly Branch[];
   actions: { main: ActionDef[]; sub: ActionDef[]; spShot: ActionDef; spMelee: ActionDef; chargeShot: ActionDef; chargeMelee?: ActionDef; super: ActionDef };
-  melee: Record<MeleeKey, MeleeDef>;
+  melee: Record<Exclude<MeleeKey, "b">, MeleeDef> & { b: MeleeDef | ActionDef };
   counterBack?: ActionDef;
 }
 
@@ -256,6 +292,9 @@ export const stage = (o: Partial<MeleeStage> & Pick<MeleeStage, "dmg">): MeleeSt
 export const swing = (id: string, label: string, stages: MeleeStage[], o: Partial<MeleeDef> = {}): MeleeDef => ({
   id, label, rush: 26, speed: 2.9, bend: 3.2 * DEG, approach: 16, hold: 13.5, stages, ...o,
 });
+
+const SWARM: ReadonlySet<Look> = new Set(["missile", "flare", "torpedo"]);
+export const swarms = (s: ShotSpec): boolean => SWARM.has(s.look);
 
 export const spread = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => make(i));
 export const sides = <T>(make: (side: -1 | 1) => T): [T, T] => [make(-1), make(1)];

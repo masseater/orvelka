@@ -35,7 +35,7 @@ const MUZZLES: Record<string, string[]> = {
   "semaphore.main": ["gun"],
 };
 const QUIET = new Set<Look>(["drone", "wall", "mine", "lens", "dart", "fog", "barnacle"]);
-const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile"]);
+const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torpedo"]);
 const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4 };
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
 const WAKE = 13;

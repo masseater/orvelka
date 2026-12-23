@@ -24,7 +24,7 @@ export function exercise(machine: number, look: Look): void {
   const [me, foe] = r.w.fighters as [Fighter, Fighter];
   const struck = (hit: HitKind, dx: number, dz: number, melee: boolean): void => {
     applyHit(r.w, {
-      victim: me, attacker: foe, dmg: 1, corr: 0, down: 0, hit, flinch: 1, fromX: me.x - dx * 20, fromZ: me.z - dz * 20, above: false, dirX: dx, dirZ: dz, push: 1.2, lift: hit === "hard" ? -0.6 : 0.8,
+      victim: me, attacker: foe, dmg: 1, corr: 0, down: 0, hit, flinch: 1, slow: 0, fromX: me.x - dx * 20, fromZ: me.z - dz * 20, above: false, dirX: dx, dirZ: dz, push: 1.2, lift: hit === "hard" ? -0.6 : 0.8,
       melee, rate: 1, heavy: false, remote: false, source: "", shot: 0, x: me.x, y: 9, z: me.z,
     });
   };

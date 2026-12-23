@@ -234,7 +234,7 @@ function muster(t: Table, random: () => number): void {
     return own ? { machine: own.machine, burst: own.burst } : { machine: t.rule.crew[n]!, burst: draw(BURSTS.length) as BurstId };
   });
   for (const s of slots) if (s?.machine === ANY) {
-    const rest = MACHINES.flatMap((_, i) => (slots.some((x) => x?.machine === i) ? [] : [i]));
+    const rest = MACHINES.flatMap((m, i) => (m.draft || slots.some((x) => x?.machine === i) ? [] : [i]));
     s.machine = rest[draw(rest.length)]!;
   }
   const crewed = (side: number): boolean => manned[side * 2]! || manned[side * 2 + 1]!;

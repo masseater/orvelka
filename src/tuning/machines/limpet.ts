@@ -13,7 +13,7 @@ export const limpet: MachineSpec = {
     strong: ["砲台と貝が、自分が逃げているあいだも撃つ", "殻は全方向の射撃を弾く", "地上を走るあいだは着地をしなくてよい"],
     weak: ["落ちる手が一つもない", "殻は格闘を防げない", "足が全機でいちばん遅い"],
     range: [92, 146],
-    beats: ["fresnel"], fears: ["fid", "harpoon", "semaphore"],
+    beats: ["fresnel"], fears: ["fid", "harpoon", "semaphore", "outrigger"],
     partner: "作った場所へ敵を連れてくること",
     unique: "殻をかぶったまま横へ滑れる。弾の雨の中で位置を変えられる",
     assist: "呼ばない。据えた砲台がその役をする",

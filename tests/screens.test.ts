@@ -278,7 +278,7 @@ describe("派生技の案内", () => {
     const pages = new Map(guidePages((a) => a, "keys").map((p) => [p.name, p.html]));
     const lean = { fore: "前＋", side: "横＋", back: "後ろ＋" };
     const push = { main: "shot", melee: "melee", sub: "sub", spShot: "spShot", spMelee: "spMelee" };
-    for (const [i, m] of MACHINES.entries()) for (const b of m.branches) {
+    for (const [i, m] of MACHINES.entries()) if (!m.draft) for (const b of m.branches) {
       expect(armsPanel(i).html, `${m.name} ${b.to.label}`).toContain(b.to.label);
       const how = `${b.lever ? lean[b.lever] : ""}<kbd>${push[b.press]}</kbd></td>`;
       const [name, want] = b.from.includes("melee.n") ? ["格闘からの派生", `<td>${how}`] : ["ほかの技からの派生", `<td>${b.to.label}<small>`];

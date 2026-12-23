@@ -1,0 +1,114 @@
+import { DEG } from "../../sim/math.ts";
+import * as cam from "../cameras.ts";
+import { STRINGS, flurry, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
+import { type MachineSpec, type ShotSpec, shot, spread, stage, swing } from "../moves.ts";
+
+const GUN: [number, number, number] = [3.6, 12, 12];
+const slug = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "lance", dmg: 98, corr: 0.35, down: 2.5, hit: "stagger", speed: 8.8, home: 0.34 * DEG, radius: 1.5, ...o });
+const wound = [{ of: "capstan.main", add: 2 }, { of: "capstan.spshot", add: 1 }] as const;
+
+export const capstan: MachineSpec = {
+  id: "capstan", draft: true, name: "CAPSTAN", kana: "キャプスタン", cost: 3000, role: "重射撃・巻き上げ",
+  creed: "回した数だけ、重いものが動く",
+  character: {
+    plan: "重い一発で着地を撃ち、隙を見て巻胴を巻き、溜まったら逆に回して攻める",
+    strong: ["主射が1発で100近い威力を持ち、太くて速い", "3回巻けば、10秒のあいだ速い2連射になる", "変形しているあいだにも弾を巻ける"],
+    weak: ["弾は自分で巻かないと戻らない", "撃つたびに反動で後ろへ下がり、連射が遅い", "巻いているあいだは無防備になる"],
+    range: [92, 156],
+    beats: ["sextant"], fears: ["fid"],
+    partner: "巻くための数秒を、敵の目を引いて作ること",
+    unique: "棒を押して巻胴を回すと、弾と逆巻きのゲージが同時に溜まる",
+    assist: "呼ばない。巻く時間を相方に頼る",
+    style: { melee: 0.2, high: 0.32, hop: 0.46, fly: 0.36 },
+  },
+  hp: 700, dashes: 8, lock: 186, walk: 0.45, rise: 1.08, dash: 3.5, cruise: 1.95, turn: 4.6 * DEG, crawler: false,
+  inertia: { hold: 0.99, push: 0.01, brake: 0.962, bend: 0.6 * DEG, low: 0.65 },
+  modes: [{ name: "巻き", speed: 0.96, dashes: 8 }, { name: "逆巻き", speed: 1.1, dashes: 9 }],
+  morph: {
+    name: "砲艦", speed: 2.95, burst: 4.2, turn: 1.8 * DEG, climb: 0.8, dive: 1.2, cost: 680, drain: 17, slide: 20,
+    arms: {
+      main: {
+        id: "capstan.fly.main", label: "舳先砲", help: "変形中。舳先の向いた先へ重い一発を撃つ。向きを合わせないと当たらない", weapon: "shot", feed: "capstan.main",
+        use: { for: "punish", at: [40, 190], weight: 4 },
+        start: 11, total: 34, move: "free", face: "keep", kick: 0.2,
+        spawns: [{ at: 11, from: [0, 8, 16], nose: 12 * DEG, shot: slug({ dmg: 92 }) }],
+      },
+      spMelee: {
+        id: "capstan.fly.spmelee", label: "空巻き", help: "変形中。飛びながら巻胴を回し、弾を1発巻く", weapon: "special", cost: 300, refill: [{ of: "capstan.main", add: 1 }],
+        use: { for: "power", at: [60, 400], weight: 2 },
+        start: 14, total: 30, move: "free", face: "keep", pace: 0.88,
+      },
+      melee: through("capstan.fly.melee", "舳先当て", 4.4, { dmg: 86, corr: 0.2, start: 12, reach: 16, launch: [1.6, 1] }, { rush: 30, speed: 4.1, bend: 2 * DEG }),
+    },
+  },
+  charge: { shot: 105, melee: 110 },
+  routes: [
+    ["main", "fire", ["sub", "spShot", "spMelee"]],
+    ["sub", "fire", ["main", "spShot", "spMelee"]],
+    ["spShot", "fire", ["main", "sub", "spMelee", "melee"]],
+    ["spMelee", "fire", ["main", "spShot", "spMelee", "morph"]],
+    ["chargeShot", "fire", ["main", "sub", "spMelee"]],
+    ["melee", "hit", ["spMelee"]],
+  ],
+  branches: [
+    { from: STRINGS, press: "melee", lever: "fore", to: flurry("capstan.rush", "空回し", "4本の棒で打ち据え続け、最後に突き飛ばす", 5, { dmg: 29 }, { dmg: 104 }) },
+    { from: STRINGS, press: "melee", lever: "back", to: launcher("capstan.lift", "巻き上げ", "棒を引っかけて真上へ巻き上げる", { dmg: 70 }) },
+    { from: STRINGS, press: "main", to: pointBlank("capstan.shot", "砲口当て", "大砲を押し当てて撃つ。すぐ終わる強制ダウン", 12, [{ at: 12, from: [3, 11, 9], shot: muzzleShot({ look: "lance", dmg: 124, speed: 8.8 }) }]) },
+  ],
+  actions: {
+    main: [{
+      id: "capstan.main", label: "巻き砲", help: "太くて速い一発。5発を撃ち切ると、巻くまで戻らない", weapon: "shot", ammo: { max: 5, reload: 1, mode: "never" },
+      use: { for: "poke", at: [24, 186], weight: 5 },
+      start: 17, total: 44, move: "free", face: "arc", arc: 85 * DEG, kick: 0.55,
+      spawns: [{ at: 17, from: GUN, shot: slug() }],
+    }, {
+      id: "capstan.main.reverse", label: "逆巻き砲", help: "逆巻きのとき。反動が消え、1発の弾で2回続けて撃つ", weapon: "shot", feed: "capstan.main",
+      use: { for: "poke", at: [24, 186], weight: 5 },
+      start: 13, total: 40, move: "free", face: "arc", arc: 100 * DEG,
+      spawns: [13, 23].map((at) => ({ at, from: GUN, shot: slug({ dmg: 78, down: 2, home: 0.44 * DEG }) })),
+    }],
+    sub: [{
+      id: "capstan.sub", label: "絡め綱", help: "重りの付いた綱を投げて絡める。当たった相手は5秒のあいだ足が鈍る", weapon: "shot", ammo: { max: 1, reload: 420, mode: "all" },
+      use: { for: "poke", at: [20, 140], weight: 2.6 },
+      start: 13, total: 40, move: "stop", slip: 0.95, face: "follow",
+      spawns: [{ at: 13, from: [-3, 12, 5], shot: shot({ look: "hook", dmg: 38, corr: 0.15, down: 0.8, speed: 6, home: 0.9 * DEG, radius: 1.4, slow: 300 }) }],
+    }],
+    spShot: {
+      id: "capstan.spshot", label: "逆巻き", help: "巻胴を逆に回す。10秒のあいだ速くなり、主射が2連射になる。3回巻くと使える", weapon: "special", ammo: { max: 3, reload: 1, mode: "never", start: 0, use: 3 },
+      use: { for: "power", at: [0, 400], weight: 3 },
+      start: 10, total: 22, move: "stop", slip: 0.97, face: "keep", mode: { set: 1, frames: 600 }, camera: cam.pose(18, { orbit: 30, dolly: 0.72 }),
+    },
+    spMelee: {
+      id: "capstan.spmelee", label: "巻き込み", help: "棒を押して巻胴を回し、弾を2発巻く。まわりの敵は棒で払う", weapon: "special", cost: 800, refill: wound,
+      use: { for: "power", at: [44, 400], weight: 2.4 },
+      start: 15, total: 40, move: "stop", slip: 0.95, face: "keep", camera: cam.wide(2, 34, { dolly: 1.08 }),
+      blow: stage({ dmg: 70, corr: 0.2, down: 2, start: 10, active: 8, total: 40, reach: 16, arc: 180 * DEG, hit: "knock", launch: [2, 0.8] }),
+      lever: {
+        side: {
+          id: "capstan.spmelee.side", label: "巻き流し", help: "横へ滑りながら巻く。巻けるのは1発だけ", weapon: "special", cost: 900, refill: [{ of: "capstan.main", add: 1 }],
+          use: { for: "flee", at: [0, 120], weight: 1.6 },
+          start: 13, total: 32, move: "stop", slip: 0.97, face: "follow", camera: cam.wide(2, 28, { dolly: 1.1 }),
+          glide: { from: 2, to: 24, speed: 3, toward: "lever", lift: 0.2 },
+        },
+      },
+    },
+    chargeShot: {
+      id: "capstan.cs", label: "芯抜き", help: "二人まとめて貫く長い一発。巻いた弾は使わない", weapon: "shot",
+      use: { for: "punish", at: [50, 200], weight: 2.4 },
+      start: 16, total: 54, move: "stop", slip: 0.93, face: "follow", camera: cam.snipe(16),
+      spawns: [{ at: 16, from: GUN, shot: shot({ look: "lance", dmg: 126, corr: 0.4, down: 4, hit: "knock", speed: 10, home: 0.16 * DEG, radius: 1.4, pierce: true }) }],
+    },
+    super: {
+      id: "capstan.super", label: "総巻き戻し", help: "覚醒中の一度きり。巻胴を一気に逆回転させ、重い弾を8発撃ち込む", weapon: "shot",
+      start: 30, total: 132, move: "stop", slip: 0.88, face: "follow", armor: { from: 1, to: 30 }, noDash: true, camera: cam.reveal(22, 120, { orbit: 18 }),
+      spawns: spread(8, (i) => ({ at: 30 + i * 9, from: GUN, shot: slug(i < 7 ? { dmg: 66, corr: 0.08, down: 0.6, home: 0.5 * DEG, speed: 9 } : { dmg: 140, corr: 0.1, down: 5, hit: "hard", home: 0.4 * DEG, speed: 9.4, radius: 2.2 }) })),
+    },
+  },
+  melee: {
+    n: swing("capstan.n", "棒打ち 三段", [stage({ dmg: 70, corr: 0.2, down: 1.7, start: 13, reach: 15.5, camera: cam.cut(44) }), stage({ dmg: 60, corr: 0.12, down: 0.3, start: 10, reach: 15.5, camera: cam.cut(52) }), stage({ dmg: 86, corr: 0.12, down: 1, start: 12, total: 46, reach: 15.5, hit: "knock", launch: [2, 0.8], camera: cam.finish(40) })], { rush: 24, speed: 2.9 }),
+    f: swing("capstan.f", "押し回し", [stage({ dmg: 88, corr: 0.2, down: 1.9, start: 13, total: 46, hit: "knock", launch: [2.7, 0.5], lunge: 2.1, camera: cam.finish(38, { orbit: 48, dolly: 0.82 }) })], { rush: 28, speed: 3.1 }),
+    s: swing("capstan.s", "回し棒 二段", [stage({ dmg: 64, corr: 0.2, down: 1.7, start: 13, arc: 120 * DEG, reach: 16.5, camera: cam.cut(46) }), stage({ dmg: 78, corr: 0.15, down: 1, start: 11, total: 46, arc: 120 * DEG, reach: 16.5, hit: "knock", launch: [1.2, 1.1], camera: cam.finish(40, { orbit: 54 }) })], { rush: 22, speed: 2.8, bend: 4 * DEG }),
+    b: swing("capstan.b", "棒落とし", [stage({ dmg: 80, corr: 0.2, down: 2, start: 15, total: 46, hit: "bounce", launch: [0.5, -1.1], camera: cam.finish(38, { orbit: 40, dolly: 0.86, rise: -12 }) })], { rush: 18 }),
+    d: through("capstan.d", "巻き抜け", 3.6, { dmg: 84, corr: 0.2, start: 15, reach: 16, launch: [0.9, 1.1] }, { rush: 24, speed: 3.4 }),
+  },
+};

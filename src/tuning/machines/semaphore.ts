@@ -17,7 +17,7 @@ export const semaphore: MachineSpec = {
     strong: ["砲撃、突撃、盾の三つの号令を、敵と相方の位置で使い分けられる", "どの号令からも主射で落ちられる", "相方のブーストと弾を戻せる"],
     weak: ["自分の弾は主射しかない", "号令は1つの弾倉を分け合うので、続けては出せない", "耐久が全機でいちばん低い"],
     range: [90, 148],
-    beats: ["cutwater", "limpet"], fears: ["foghorn"],
+    beats: ["cutwater", "limpet"], fears: ["foghorn", "ballast"],
     partner: "号令に合わせて前へ出ること",
     unique: "号令は敵の頭上から当たる。正面の盾や波切りでは止められない",
     assist: "FID の突撃と LIMPET の盾を呼び分ける。呼ぶことそのものが役割",

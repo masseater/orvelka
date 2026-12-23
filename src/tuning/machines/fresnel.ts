@@ -56,6 +56,11 @@ export const fresnel: MachineSpec = {
           start: 12, total: 34, move: "stop", slip: 0.96, face: "keep", camera: cam.wide(4, 30),
           spawns: sides((s) => ({ at: 12, from: [s * 8, 16, 4], shot: lens({ speed: 5, seek: 42, park: 48, life: 420, shots: 3 }) })),
         },
+        back: {
+          id: "fresnel.sub.back", label: "巻きレンズ", help: "2枚を自分のまわりに回し、合わせて90の威力まで、どの向きの弾も曲げて逃がす。攻めのレンズは置けなくなる", weapon: "special",
+          use: { for: "power", at: [60, 260], weight: 0.9 },
+          start: 9, total: 24, move: "stop", slip: 0.97, face: "keep", shell: { hp: 90, frames: 720 }, camera: cam.wide(2, 20, { dolly: 1.06 }),
+        },
       },
     }],
     spShot: {

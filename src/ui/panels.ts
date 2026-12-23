@@ -46,7 +46,7 @@ export function armsPanel(i: number, key?: KeyOf): Panel {
 
 export function traitPanel(i: number): Panel {
   const { character: c, creed } = MACHINES[i]!;
-  const names = (ids: readonly string[]): string => ids.map((id) => MACHINES[machineIndex(id)]!.kana).join("、");
+  const names = (ids: readonly string[]): string => ids.map((id) => MACHINES[machineIndex(id)]!).filter((m) => !m.draft).map((m) => m.kana).join("、");
   const line = (name: string, ...text: readonly string[]): string => (text[0] ? `<dt>${name}</dt><dd>${text.map((t) => `<p>${t}</p>`).join("")}</dd>` : "");
   return { kind: "spec trait", html: `${plate(i)}<dl>${line("強み", ...c.strong)}${line("弱み", ...c.weak)}${line("仕組み", c.unique)}${line("派生", c.exception ?? "")}${line("相方には", c.partner)}${line("有利", names(c.beats))}${line("不利", names(c.fears))}</dl><p class="creed">「${creed}」</p>` };
 }
