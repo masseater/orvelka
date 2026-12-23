@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 139本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 142本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -52,6 +52,7 @@
 | [Launching/Shooting Propelled Grenade](https://freesound.org/s/162361/) | qubodup |
 | [F-35B Jet Vertical Landing.flac](https://freesound.org/s/162439/) | qubodup |
 | [Toy Train Whistle2.aif](https://freesound.org/s/162802/) | timgormly |
+| [021.wav](https://freesound.org/s/173601/) | gevaroy |
 | [CrashingMetalAndGlass.wav](https://freesound.org/s/177959/) | Sclolex |
 | [kitchen window 15 - 3.2.11.wav](https://freesound.org/s/182904/) | toiletrolltube |
 | [living room window 7 - 3.2.11.wav](https://freesound.org/s/182912/) | toiletrolltube |
@@ -149,6 +150,7 @@
 | [bmb0.wav](https://freesound.org/s/388553/) | suzenako |
 | [caja3.wav](https://freesound.org/s/388556/) | suzenako |
 | [Train Air Brake 02.wav](https://freesound.org/s/388565/) | totalcult |
+| [Shattering Glass.wav](https://freesound.org/s/389804/) | krnash |
 | [Whip Crack Swish](https://freesound.org/s/394099/) | deleted_user_6479820 |
 | [Arrow Loose and Flyby](https://freesound.org/s/394180/) | saturdaysoundguy |
 | [Sword Movement Single 3](https://freesound.org/s/395264/) | deleted_user_6479820 |
@@ -165,6 +167,7 @@
 | [cemeterygate3.aif](https://freesound.org/s/399453/) | celadon_noise |
 | [Bottle Smash](https://freesound.org/s/401619/) | Roxis_Boy |
 | [door metal big heavy close kinda slam thud echo offmic.wav](https://freesound.org/s/406197/) | kyles |
+| [Steam Whistle.wav](https://freesound.org/s/407394/) | mike_stranks |
 | [Vintage Doorbell Buzz](https://freesound.org/s/407637/) | jph298 |
 | [Thunder big](https://freesound.org/s/414050/) | s-light |
 | [metal bang.mp3](https://freesound.org/s/414848/) | Link-Boy |

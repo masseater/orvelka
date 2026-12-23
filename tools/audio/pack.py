@@ -1,4 +1,3 @@
-import glob
 import json
 import os
 import subprocess
@@ -7,8 +6,7 @@ import sys
 import numpy as np
 import soundfile as sf
 
-from dsp import eq, peak
-from fx import BASE
+from fx import hall
 from stock import SR
 
 GAP = 0.09
@@ -19,17 +17,6 @@ HALLS = [
     ("03 Number 3 Covered Slip/03a-#3Mezz-DPA4061-BURST.wav", 2.0, 150),
     ("03 Number 3 Covered Slip/03b-#3Ground-ST450*Stereo-BURST.wav", 2.4, 170),
 ]
-
-
-def hall(pattern, seconds, low):
-    path = glob.glob(os.path.join(BASE, "ir/palimpsest/*", pattern))[0]
-    x, sr = sf.read(path, dtype="float32", always_2d=True)
-    assert sr == SR
-    at = int(np.argmax(peak(x)))
-    x = x[at + int(0.004 * SR) :][: int(seconds * SR)]
-    t = np.linspace(0, 1, len(x))
-    x = eq(x, ("hp", low), ("lp", 7500)) * (np.cos(t * np.pi / 2) ** 1.2)[:, None]
-    return (x / np.sqrt((x**2).sum(axis=0).mean())).astype(np.float32)
 
 
 def encode(x, path, rate="192k"):

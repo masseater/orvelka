@@ -1,8 +1,8 @@
 from arms import HEAVY, PUFF
 from bank import sound
 from dsp import eq
-from fx import bend, decay, layer, take, vol
-from hits import GOOD, STOMP, blast, iron
+from fx import bend, carry, decay, layer, take, vol
+from hits import GOOD, STOMP, blast, debris, iron
 from moves import SERVO, WHIP, land, thrust
 
 
@@ -118,6 +118,71 @@ def spawn(i, r):
     return layer((fall, -2), (land(i, r), 0, 640), (land(i + 1, r), -6, 700))
 
 
+TOOT = [(4.8, 0.115), (5.012, 0.17)]
+
+
+def toot(i, semi):
+    at, seconds = TOOT[i % 2]
+    seconds = seconds / 2 ** (semi / 12)
+    x = eq(take("f:407394", seconds, at=at, semi=semi, tail=0.03, clean=14), ("hp", 420))
+    return vol(x, [(0, -6), (0.012, 0), (seconds, -3)])
+
+
+@sound(-14, 3, 1.3, glue=1.6, drive=2)
+def call(i, r):
+    pipe = toot(i + 1, -4 + 2 * i)
+    fall = thrust(i, 0.5, [(0, 7), (0.33, 0), (0.5, -4)], [(0, -22), (0.28, 0), (0.5, -28)], 120, 8000)
+    return layer((pipe, -2), (fall, -4, 60), (land(i, r), 0, 330), (land(i + 1, r), -7, 385))
+
+
+@sound(-18, 3, 0.8, glue=1.5, drive=1)
+def gone(i, r):
+    latch = eq(take("f:386182", 0.2, semi=-2 + i), ("hp", 260))
+    rise = thrust(i, 0.75, [(0, -4), (0.4, 3), (0.75, 8)], [(0, -12), (0.12, 0), (0.75, -36)], 160, 8000)
+    return layer((latch, -4), (rise, 0, 20))
+
+
+@sound(-13.5, 3, 1.3, glue=1.9, drive=3)
+def wreck(i, r):
+    slam = decay(take("f:340566", 1.1, semi=[-4, -1, -7][i], tail=0.5), 0.9)
+    plate = decay(eq(take("f:386215", 0.9, semi=-5 + 2 * i, tail=0.4), ("lp", 6000)), 0.8)
+    low = decay(eq(take(PUFF[i], 0.3, semi=-6), ("lp", 420)), 0.24)
+    links = vol(eq(take("f:386213", 0.8, semi=-2 + i, tail=0.3), ("hp", 400)), [(0, -4), (0.7, -28)])
+    return layer((slam, 0), (plate, -4, 40), (low, 0), (links, -10, 90), (debris(i, r, 1.0), -14, 60))
+
+
+@sound(-13.5, 3, 1.3, glue=1.6, drive=2)
+def shatter(i, r):
+    pane = decay(take("f:173601", 1.3, at=0, semi=[-3, 0, -5][i], tail=0.6), 1.3)
+    crack = decay(take("f:389804", 0.5, semi=[-4, -2, 1][i], tail=0.3), 0.4)
+    bits = decay(eq(take(["f:401619", "f:378285", "f:401619"][i], 0.9, hit=[0, 0, 1][i], semi=2 - i, tail=0.4), ("hp", 900)), 0.9)
+    knock = decay(eq(take(PUFF[i], 0.2, semi=0), ("lp", 700)), 0.14)
+    return layer((pane, 0), (crack, -3), (bits, -6, 30), (knock, -3))
+
+
+@sound(-17, 1, 1.5, glue=1.3, drive=1)
+def join(i, r):
+    hull = decay(eq(take("f:386196", 0.5, semi=-5), ("hp", 120)), 0.4)
+    bell = decay(eq(take("f:353233", 1.0, semi=7, tail=0.5), ("hp", 300)), 0.9)
+    return layer((carry(layer((toot(0, -5), 0), (toot(1, -5), 1, 235)), -8), 0), (bell, -7, 235), (hull, -4, 560))
+
+
+@sound(-16, 1, 1.8, glue=1.3, drive=1)
+def muster(i, r):
+    bell = decay(eq(take("f:353233", 1.3, semi=2, tail=0.6), ("hp", 200)), 1.6)
+    links = vol(take(WINCH.format(8), 0.6, at=0.3, semi=1, tail=0.15), [(0, -4), (0.55, -8)])
+    lock = decay(take("f:386196", 0.6, semi=-3), 0.5)
+    return layer((carry(layer((bell, 0), (bell, 1, 190)), -14), 0), (links, -9, 60), (lock, -2, 640))
+
+
+@sound(-15, 1, 2.0, glue=1.4, drive=2)
+def adrift(i, r):
+    part = decay(take("f:82802", 0.3, semi=-4, floor=-10, tail=0.12), 0.26)
+    string = vol(bend(thrum("eb2", 1.4, 1, 0), [(0, 2), (0.2, -5), (0.8, -12)], 0.95), [(0, 0), (0.45, -4), (0.9, -40)])
+    moan = horn("f:261847", 1.3, 1.0, -7, [(0, -24), (0.2, -3), (0.5, -4), (1.3, -40)])
+    return layer((carry(part, -9), 0), (string, -1, 6), (carry(bend(moan, [(0, 0), (1.2, -4)], 1.2), -10), -4, 180))
+
+
 @sound(-16, 3, 0.8, glue=1.5, drive=2)
 def mode(i, r):
     servo = vol(eq(take(SERVO[i], 0.6, at=0.25, semi=3), ("hp", 200), ("lp", 8000)), [(0, -12), (0.1, 0), (0.45, -20)])
@@ -204,6 +269,13 @@ def ok(i, r):
 @sound(-20, 2, 0.5, glue=1.3, drive=1)
 def leave(i, r):
     return layer((eq(take("f:386403", 0.4, semi=-1 - i, tail=0.2), ("hp", 90), ("lp", 7000)), 0))
+
+
+@sound(-19, 1, 0.4, glue=1.3, drive=1)
+def no(i, r):
+    knock = lambda semi: decay(eq(take("f:388553", 0.25, semi=semi, tail=0.12), ("hp", 110), ("lp", 2600)), 0.17)
+    bolt = decay(eq(take("f:386206", 0.1, semi=-5), ("hp", 300), ("lp", 6000)), 0.1)
+    return layer((knock(-1), 0), (bolt, -7), (knock(-5), 0, 100), (bolt, -10, 100))
 
 
 @sound(-11, 1, 2.6, glue=1.7, drive=3)

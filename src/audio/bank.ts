@@ -29,7 +29,21 @@ export interface Voice {
 
 const HEAD = 0.2;
 const MOST = 44;
+const TRIES = 8;
 export const RATE = 48000;
+
+export async function grab<T>(url: string, read: (r: Response) => Promise<T>): Promise<T> {
+  for (let k = 1; ; k++) {
+    try {
+      const r = await fetch(url, k > 1 ? { cache: "reload" } : {});
+      if (!r.ok) throw new Error(`${url} ${r.status}`);
+      return await read(r);
+    } catch (e) {
+      if (k >= TRIES) throw e;
+      await new Promise((go) => setTimeout(go, Math.min(15000, 160 * 2.5 ** k)));
+    }
+  }
+}
 
 export function decode(bytes: ArrayBuffer): Promise<AudioBuffer> {
   return new OfflineAudioContext(2, 1, RATE).decodeAudioData(bytes);
@@ -62,8 +76,8 @@ export class Bank {
 
   private async open(base: string): Promise<void> {
     const [sheet, tape] = await Promise.all([
-      fetch(`${base}sfx.json`).then((r) => r.json() as Promise<Sheet>),
-      fetch(`${base}sfx.mp3`).then((r) => r.arrayBuffer()).then(decode),
+      grab(`${base}sfx.json`, (r) => r.json() as Promise<Sheet>),
+      grab(`${base}sfx.mp3`, (r) => r.arrayBuffer().then(decode)),
     ]);
     this.sheet = sheet;
     this.late = slip(tape, sheet.mark);

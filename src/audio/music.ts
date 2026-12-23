@@ -1,4 +1,4 @@
-import { decode, slip } from "./bank.ts";
+import { decode, grab, slip } from "./bank.ts";
 
 export type Mood = "menu" | "battle0" | "battle1" | "battle2" | "off";
 
@@ -46,7 +46,7 @@ export class Music {
   private verdict = "";
 
   constructor(private base: string) {
-    this.score = fetch(`${base}music.json`).then((r) => r.json() as Promise<Record<string, Track>>);
+    this.score = grab(`${base}music.json`, (r) => r.json() as Promise<Record<string, Track>>);
     this.score.catch(() => undefined);
   }
 
@@ -74,7 +74,7 @@ export class Music {
     if (!track) return null;
     let tape = this.tapes.get(name);
     if (!tape) {
-      tape = fetch(this.base + track.file).then((r) => r.arrayBuffer()).then(decode);
+      tape = grab(this.base + track.file, (r) => r.arrayBuffer().then(decode));
       this.tapes.set(name, tape);
       tape.catch(() => this.tapes.delete(name));
     }

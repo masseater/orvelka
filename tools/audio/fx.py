@@ -9,7 +9,7 @@ import soxr
 from numba import njit
 from scipy import signal
 
-from dsp import biquad, ceiling, db, eq, peak, seeded, squeeze, stereo, times, warm
+from dsp import biquad, ceiling, db, eq, peak, seeded, squeeze, stereo, times, warm, wet
 from stock import SR
 
 BASE = os.environ["ORVELKA_CLIPS"]
@@ -159,6 +159,23 @@ def through(x, body, mix=1.0, length=0.6):
     out = np.zeros_like(w)
     out[: len(x)] = x * (1 - mix)
     return (out + w * mix).astype(np.float32)
+
+
+def hall(pattern, seconds, low):
+    path = glob.glob(os.path.join(BASE, "ir/palimpsest/*", pattern))[0]
+    x, sr = sf.read(path, dtype="float32", always_2d=True)
+    assert sr == SR
+    at = int(np.argmax(peak(x)))
+    x = x[at + int(0.004 * SR) :][: int(seconds * SR)]
+    t = np.linspace(0, 1, len(x))
+    x = eq(x, ("hp", low), ("lp", 7500)) * (np.cos(t * np.pi / 2) ** 1.2)[:, None]
+    return (x / np.sqrt((x**2).sum(axis=0).mean())).astype(np.float32)
+
+
+def carry(x, gain=-11.0, seconds=1.1, low=280):
+    x = stereo(x)
+    far = wet(pad(x, len(x) / SR + seconds), hall("03 Number 3 Covered Slip/03b-#3Ground-ST450*Stereo-BURST.wav", seconds, low))
+    return layer((x, 0), (far, gain))
 
 
 def tight(x, f=140):

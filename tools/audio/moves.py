@@ -50,6 +50,24 @@ def jump(i, r):
     return layer((pop, 0), (air, 0, 3), (knee, -10))
 
 
+@sound(-14.5, 4, 0.6, glue=1.8, drive=3)
+def chop(i, r):
+    rivet = decay(take(["f:386331", "f:386332", "f:386331", "f:386332"][i], 0.07, at=[0.1, 0.156, 0.17, 0.294][i], semi=-2 + 0.8 * i, tail=0.02), 0.12)
+    slug = decay(eq(take(PUFF[i], 0.2, semi=2 - i), ("hp", 60), ("lp", 1500)), 0.16)
+    vent = vol(eq(take("f:386371", 0.34, semi=3 + i, tail=0.1), ("hp", 700)), [(0, 0), (0.03, -3), (0.15, -28)])
+    shine = decay(eq(take("f:255659", 0.6, semi=[10, 12, 10, 14][i], tail=0.4), ("hp", 1200)), 0.55)
+    return layer((rivet, 0), (slug, 0), (vent, -5, 8), (shine, -4, 10))
+
+
+@sound(-16, 4, 0.8, glue=1.8, drive=2)
+def vault(i, r):
+    pop = eq(take(PUFF[(i + 2) % 4], 0.4, semi=-2 + i * 0.5), ("lp", 1500))
+    air = thrust(i, 0.75, [(0, 4), (0.16, 9), (0.75, -5)], [(0, -8), (0.03, 0), (0.22, -2), (0.75, -34)], 140, 9000)
+    past = vol(eq(take("f:88532", 0.7, at=0.6, semi=3 + i, tail=0.2), ("hp", 260)), [(0, -6), (0.1, 0), (0.6, -32)])
+    knee = decay(eq(take(["f:386206", "f:386207", "f:386203", "f:386204"][i], 0.12, semi=-4, tail=0.05), ("hp", 260)), 0.14)
+    return layer((pop, 0), (air, 0, 2), (past, -5, 6), (knee, -5))
+
+
 @sound(-17, 5, 0.6, glue=2, drive=3)
 def land(i, r):
     foot = decay(take(STOMP[i % 4], 0.5, hit=[0, 1, 0, 1, 0][i], semi=3 - i * 0.8, tail=0.25), 0.5)
