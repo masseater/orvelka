@@ -23,7 +23,7 @@ halyard.fine-D1ogM0jn.bin
 harpoon-CGuJFe2X.bin
 harpoon.fine-DQ25RGqg.bin
 index-D72Kqu5x.css
-index-DRAy6DZ6.js
+index-GIUD4CMB.js
 kedge-DsOjmRY2.bin
 kedge.fine-DSfzzO4-.bin
 limpet-BFFMtceX.bin
@@ -33,7 +33,7 @@ menu-Buo0UfUb.mp3
 munition-DeP-fXj7.bin
 music-r2StNzhi.json
 puff-BDj96ccw.webp
-quarry.worker-BkRtUg2d.js
+quarry.worker-BZK1U6uP.js
 saltpan-CKoDLbuU.mp3
 semaphore-DinJMlJP.bin
 semaphore.fine-DZbV1wr5.bin
