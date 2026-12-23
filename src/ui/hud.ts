@@ -1,5 +1,5 @@
 import { dashCost } from "../sim/fighter.ts";
-import { ST, type Fighter, type Shot, type World, actionsOf, alive, allyOf, bySlot, spec } from "../sim/state.ts";
+import { ST, type Fighter, type Shot, type World, actionsOf, aimedAt, alive, allyOf, bySlot, spec } from "../sim/state.ts";
 import { lockState } from "../sim/shots.ts";
 import { segmentHit } from "../sim/stage.ts";
 import { BURSTS, SYSTEM } from "../tuning.ts";
@@ -42,7 +42,7 @@ export function threatsTo(w: World, me: Fighter): Threat[] {
     out.push({ kind: s.spec.look === "missile" ? "missile" : "shot", x: s.x, y: s.y, z: s.z, near: Math.max(0, 1 - d / 190), key: `s${o?.slot ?? 9}${s.source}` });
   }
   for (const f of w.fighters) {
-    if (f.team === me.team || !alive(f) || f.target !== me.slot) continue;
+    if (f.team === me.team || !alive(f) || aimedAt(f) !== me.slot) continue;
     const d = Math.hypot(f.x - me.x, f.y - me.y, f.z - me.z);
     const rushing = f.st === ST.act && (f.mk !== "" || f.act?.weapon === "melee");
     if (rushing && d < 95) out.push({ kind: "melee", x: f.x, y: f.y, z: f.z, near: 1 - d / 120, key: `b${f.slot}` });

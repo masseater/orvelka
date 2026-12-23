@@ -5,7 +5,7 @@ import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
 import { atan2, len2, len3, wrap } from "../sim/math.ts";
 import { lockState } from "../sim/shots.ts";
 import { segmentHit } from "../sim/stage.ts";
-import { ST, type Fighter, type World, alive, allyOf, bySlot, fixed, isReacting, meleeOf, spec, stageOf } from "../sim/state.ts";
+import { ST, type Fighter, type World, aimedAt, alive, allyOf, bySlot, fixed, isReacting, meleeOf, spec, stageOf } from "../sim/state.ts";
 import { BOOK, BUTTONS, CHOPS, PLAYS, type Chop, type Play } from "./book.ts";
 import { type Way, land, prospect, strokeOf, waysFrom } from "./combo.ts";
 import { type Foe, type Gap, type Life, type Sight, gapOf, look, miss, pressed, stamina, toll, watched } from "./eye.ts";
@@ -205,7 +205,7 @@ export class Cpu {
       m.queue = dodge;
     }
     if (m.queue.length) return m.queue.shift()!;
-    const foe = seen.foes.find((f) => f.slot === me.target);
+    const foe = seen.foes.find((f) => f.slot === aimedAt(me));
     if (!foe) return this.pad();
     this.charge(me, len2(foe.x - me.x, foe.z - me.z));
     const turn = this.choose(w, me, seen, allyOf(w, me));
@@ -228,7 +228,7 @@ export class Cpu {
     const dz = foe.z + foe.vz * lag * 0.5 - me.z;
     const flat = Math.max(1, len2(dx, dz));
     return {
-      foe, d: len3(dx, foe.y - me.y, dz), gap: gapOf(w, foe, lag, me.slot), red: lockState(w, me).red, near: near * scale, far: far * scale, mate,
+      foe, d: len3(dx, foe.y - me.y, dz), gap: gapOf(w, foe, lag, me.slot), red: me.mark >= 0 ? me.red === 1 : lockState(w, me).red, near: near * scale, far: far * scale, mate,
       hot: pressed(seen, me.slot, me.x, me.z, lag), shelled: pressed(seen, me.slot, me.x, me.z, lag, false), closing: (foe.vx * dx + foe.vz * dz) / flat < -0.7,
       seen: watched(seen, me), blind: false,
       back: Math.abs(wrap(atan2(dx, dz) - me.yaw)) > SYSTEM.lock.sideArc,
@@ -616,7 +616,7 @@ export class Cpu {
 
   private calm(me: Fighter, seen: Sight): number {
     const W = this.wits.combo;
-    const other = seen.foes.find((f) => f.slot !== me.target);
+    const other = seen.foes.find((f) => f.slot !== aimedAt(me));
     if (!other || other.out || other.st === ST.dead || (other.st >= ST.stagger && other.st <= ST.getUp)) return W.alone;
     const d = len2(other.x - me.x, other.z - me.z);
     if (d > other.lock + 20) return W.away;
@@ -642,7 +642,7 @@ export class Cpu {
       if (landed && !me.mHits) continue;
       const key = `k${b.to.id}.${w.frame - me.af}`;
       if (landed) {
-        const foe = bySlot(w, me.target);
+        const foe = bySlot(w, aimedAt(me));
         if (!foe || !this.roll(key, 0.5 + 0.5 * L.thrift)) continue;
         const now = { corr: foe.corr, down: foe.downValue, taken: foe.taken, hp: foe.hp, at: 0, gain: 0 };
         const calm = this.calm(me, seen);
@@ -661,7 +661,7 @@ export class Cpu {
     const m = this.m;
     const now = stageOf(me);
     if (!now || me.next || fixed(me) || !this.clear(me)) return NEUTRAL;
-    const foe = bySlot(w, me.target);
+    const foe = bySlot(w, aimedAt(me));
     const { link, past } = beat(me);
     if (!me.mHits || !foe) {
       if (me.af < past || !this.roll(`w${w.frame - me.af}`, this.wits.combo.whiff * L.thrift)) return NEUTRAL;

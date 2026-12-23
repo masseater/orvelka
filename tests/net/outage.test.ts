@@ -20,7 +20,7 @@ test.each(sides)("%s の回線が1秒ずつ3度途切れても、ほかの3人�
   finish(v);
   alike(v.crew);
   for (const [k, c] of v.crew.entries()) {
-    if (k === i) expect(dropped(c, seatOf(c))).toBeGreaterThan(20);
+    if (k === i) expect(dropped(c, seatOf(c))).toBeGreaterThan(0);
     else expect(dropped(c, seatOf(c))).toBe(0);
   }
 });

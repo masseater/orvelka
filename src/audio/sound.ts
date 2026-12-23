@@ -1,4 +1,4 @@
-import { type Fighter, type SimEvent, type World, bySlot, spec } from "../sim/state.ts";
+import { type Fighter, type SimEvent, type World, aimedAt, bySlot, spec } from "../sim/state.ts";
 import { type Look, MACHINES, bladed, machineIndex } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
@@ -255,7 +255,7 @@ export class Sound {
     const own = mine(e.a);
     const ours = own || mine(e.b);
     const actor = bySlot(w, e.a);
-    const toMe = actor !== undefined && mine(actor.target);
+    const toMe = actor !== undefined && mine(aimedAt(actor));
     const act: Rank = own ? "own" : "far";
     const deed: Rank = own ? "own" : toMe ? "near" : "far";
     const blow: Rank = ours ? "key" : "far";

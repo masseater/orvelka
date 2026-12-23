@@ -1,7 +1,7 @@
 import { type Bone, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { wrap } from "../sim/math.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type SimEvent, type World, alive } from "../sim/state.ts";
+import { ST, type Fighter, type SimEvent, type World, aimedAt, alive } from "../sim/state.ts";
 import { actOf } from "./act.ts";
 import { type Base, Body } from "./body.ts";
 import { Clearance } from "./clearance.ts";
@@ -193,7 +193,7 @@ export class Motion {
       f, s, t: this.dress.t, sf: hurting ? Math.max(f.sf, Math.min(3, this.halted * 0.75)) : f.sf + creep, ahead, side, speed, walk: WALK,
       veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry,
     };
-    const target = w.fighters.find((o) => o.slot === f.target);
+    const target = w.fighters.find((o) => o.slot === aimedAt(f));
     const sight = this.sight(f, target && alive(target) ? target : undefined);
     const goal = zero();
     const plan = stance(goal, ctx);

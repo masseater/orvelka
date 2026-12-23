@@ -157,6 +157,7 @@ export interface ActionDef {
   aid?: { boost: number; ammo: number };
   tow?: boolean;
   noDash?: boolean;
+  rehome?: boolean;
   cuts?: Cuts;
   lever?: Partial<Record<Lever, ActionDef>>;
   camera?: CameraCue[];

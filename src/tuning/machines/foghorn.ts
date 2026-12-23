@@ -85,7 +85,7 @@ export const foghorn: MachineSpec = {
       spawns: [{ at: 12, from: [0, 9, 0], shot: shot({ look: "wave", dmg: 58, corr: 0.2, down: 2, hit: "knock", speed: 0.02, home: 0, radius: 4, grow: 1.1, life: 13, pierce: true }) }],
     },
     chargeShot: {
-      id: "foghorn.cs", label: "三声", help: "同じ所へ続けて3つ鳴らす", weapon: "shot",
+      id: "foghorn.cs", label: "三声", help: "続けて3つ鳴らす。ステップで切られても、次の一声がまた狙い直す", weapon: "shot", rehome: true,
       use: { for: "punish", at: [40, 182], weight: 2 },
       start: 15, total: 62, move: "stop", slip: 0.93, face: "follow", camera: cam.beam(15, 48, { dolly: 0.82, orbit: 9, rise: -3 }),
       spawns: [0, 1, 2].map((i) => ({ at: 15 + i * 11, from: [2, 16, 6], shot: shot({ look: "wave", dmg: 54, corr: 0.18, down: 1.7, speed: 6.6, home: 0.34 * DEG, radius: 1.8, grow: 0.05, life: 42 }) })),

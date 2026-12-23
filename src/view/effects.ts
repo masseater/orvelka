@@ -1,6 +1,6 @@
 import { Group, type Scene, Vector3 } from "three/webgpu";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type SimEvent, type World, alive, bySlot } from "../sim/state.ts";
+import { ST, type Fighter, type SimEvent, type World, aimedAt, alive, bySlot } from "../sim/state.ts";
 import { CARDS, type Look, bladed } from "../tuning.ts";
 import type { Actor } from "./actor.ts";
 import { type V, lin } from "./air.ts";
@@ -153,7 +153,7 @@ export class Effects {
     if (shot) this.volleys.launch(shot, pos.clone().sub(at));
     if (e.v && f && actor) {
       for (const m of ["gun", "gunL"]) if (actor.rig.model.muzzles[m]) kit.glows.add(GLOW.star, { at: xyz(actor.point(m)), size: 2.6, color: kit.sides.tone(team, 3, 0.2), life: 6 });
-      const g = groundAt(w.stage, e.x, e.z, (bySlot(w, f.target)?.y ?? 0) + 6);
+      const g = groundAt(w.stage, e.x, e.z, (bySlot(w, aimedAt(f))?.y ?? 0) + 6);
       for (let i = 0; i < 2; i++) kit.marks.add(GLOW.disc, { at: [e.x, g + 0.5, e.z], size: 9 - i * 4, grow: -0.12, color: kit.sides.tone(team, 2.4), alpha: 0.9, life: 26, spin: 0.02 });
       return;
     }

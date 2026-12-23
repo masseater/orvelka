@@ -65,6 +65,8 @@ export function endAction(f: Fighter): void {
   f.mHits = 0;
   f.next = 0;
   f.actTrack = 0;
+  f.mark = -1;
+  f.red = 0;
   f.actTurned = 0;
 }
 

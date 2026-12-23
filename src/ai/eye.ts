@@ -3,7 +3,7 @@ import { len2, len3 } from "../sim/math.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
 import { reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type World, spec } from "../sim/state.ts";
+import { ST, type Fighter, type World, aimedAt, spec } from "../sim/state.ts";
 import { PLAYS } from "./book.ts";
 
 export interface Foe {
@@ -60,10 +60,10 @@ export function look(w: World, me: Fighter): Sight {
     const shield = shielded(f, angle);
     foes.push({
       slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, left: busyFor(f), rush: swinging ? 1 : 0,
-      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, target: f.target, lock: spec(f).lock,
+      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, target: aimedAt(f), lock: spec(f).lock,
       wall: shield || walled(f, angle), trap: shield || braced(f),
     });
-    if (swinging) threats.push({ id: -1 - f.slot, kind: "rush", target: f.target, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, r: 0 });
+    if (swinging) threats.push({ id: -1 - f.slot, kind: "rush", target: aimedAt(f), x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, r: 0 });
   }
   for (const s of w.shots) {
     const k = s.spec.kind;

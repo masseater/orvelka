@@ -15,8 +15,13 @@ export function veiled(w: World, t: Fighter, x: number, y: number, z: number): b
   return w.shots.some((s) => s.spec.kind === "fog" && !s.dead && s.team === t.team && (inFog(s, t.x, t.y, t.z) || inFog(s, x, y, z)));
 }
 
-export function lockState(w: World, f: Fighter): { target: Fighter | undefined; dist: number; red: boolean } {
-  const t = bySlot(w, f.target);
+export interface Lock {
+  target: Fighter | undefined;
+  dist: number;
+  red: boolean;
+}
+
+export function lockOn(w: World, f: Fighter, t: Fighter | undefined): Lock {
   if (!t) return { target: undefined, dist: 999, red: false };
   const dx = t.x - f.x;
   const dy = t.y - f.y;
@@ -27,56 +32,74 @@ export function lockState(w: World, f: Fighter): { target: Fighter | undefined; 
   return { target: t, dist: len3(dx, dy, dz), red: alive(t) && len3(dx, dy, dz) <= limit && !steep && !veiled(w, t, f.x, f.y, f.z) };
 }
 
+export const lockState = (w: World, f: Fighter): Lock => lockOn(w, f, bySlot(w, f.target));
+
+export interface Goal {
+  slot: number;
+  live: boolean;
+  track: boolean;
+  x: number; y: number; z: number;
+  vx: number; vz: number;
+}
+
+export function goalAt(slot: number, t: Fighter | undefined, track: boolean): Goal {
+  const live = t !== undefined && alive(t);
+  return { slot, live, track: track && live, x: t?.x ?? 0, y: t?.y ?? 0, z: t?.z ?? 0, vx: t?.vx ?? 0, vz: t?.vz ?? 0 };
+}
+
+export function goalOf(w: World, f: Fighter): Goal {
+  const g = goalAt(f.mark, bySlot(w, f.mark), f.actTrack === 1);
+  return f.actTrack ? g : { ...g, x: f.aimX, y: f.aimY, z: f.aimZ, vx: 0, vz: 0 };
+}
+
+export const bearing = (a: { x: number; z: number }, b: { x: number; z: number }): number => atan2(b.x - a.x, b.z - a.z);
+
 export function muzzle(o: Pose, from: readonly [number, number, number]): [number, number, number] {
   const s = sin(o.yaw);
   const c = cos(o.yaw);
   return [o.x - c * from[0] + s * from[2], o.y + from[1], o.z + s * from[0] + c * from[2]];
 }
 
-function seat(w: World, f: Fighter, sp: Spawn, o: Pose, side: number): { at: [number, number, number]; yaw: number } {
+function seat(w: World, f: Fighter, sp: Spawn, o: Pose, side: number, g: Goal): { at: [number, number, number]; yaw: number } {
   const from: [number, number, number] = [sp.from[0] * side, sp.from[1], sp.from[2]];
-  const t = bySlot(w, f.target);
   if (sp.place === "ally") {
     const m = allyOf(w, f);
     const c = m && alive(m) ? m : f;
-    const yaw = t ? atan2(t.x - c.x, t.z - c.z) : c.yaw;
+    const yaw = g.live ? bearing(c, g) : c.yaw;
     return { at: muzzle({ x: c.x, y: c.y, z: c.z, yaw }, from), yaw };
   }
-  if (sp.place === "toward" && t) {
-    const yaw = atan2(t.x - o.x, t.z - o.z);
-    const far = Math.max(1, len2(t.x - o.x, t.z - o.z));
+  if (sp.place === "toward" && g.live) {
+    const yaw = bearing(o, g);
+    const far = Math.max(1, len2(g.x - o.x, g.z - o.z));
     const reach = Math.min(from[2], far);
-    return { at: muzzle({ x: o.x, y: o.y + ((t.y - o.y) * reach) / far, z: o.z, yaw }, [from[0], from[1], reach]), yaw };
+    return { at: muzzle({ x: o.x, y: o.y + ((g.y - o.y) * reach) / far, z: o.z, yaw }, [from[0], from[1], reach]), yaw };
   }
   return { at: muzzle(o, from), yaw: o.yaw };
 }
 
-export function fire(w: World, f: Fighter, sp: Spawn, source: string, rate: number, track: boolean, unit?: Pose): void {
-  if (sp.over) return strike(w, f, sp, source, rate, track);
+export function fire(w: World, f: Fighter, sp: Spawn, source: string, rate: number, g: Goal, unit?: Pose): void {
+  if (sp.over) return strike(w, f, sp, source, rate, g);
   const side = unit ? 1 : f.side;
-  const { at, yaw } = seat(w, f, sp, unit ?? f, side);
-  launch(w, f, sp.shot, at, yaw, (sp.yaw ?? 0) * side, sp.pitch ?? 0, source, rate, track);
+  const { at, yaw } = seat(w, f, sp, unit ?? f, side, g);
+  launch(w, f, sp.shot, at, yaw, (sp.yaw ?? 0) * side, sp.pitch ?? 0, source, rate, g);
   if (unit) return;
   for (const s of w.shots) {
     if (s.dead || s.owner !== f.slot || !s.spec.child || !s.spec.relay?.includes(source) || s.hits >= (s.spec.shots ?? 1)) continue;
     s.hits++;
-    const t = bySlot(w, f.target);
-    if (t) s.length = atan2(t.x - s.x, t.z - s.z);
-    launch(w, f, s.spec.child, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.rate, track);
+    if (g.live) s.length = bearing(s, g);
+    launch(w, f, s.spec.child, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.rate, g);
     if (s.hits >= (s.spec.shots ?? 1)) s.age = Math.max(s.age, s.spec.life - 20);
   }
 }
 
-function strike(w: World, f: Fighter, sp: Spawn, source: string, rate: number, track: boolean): void {
-  const t = bySlot(w, f.target);
-  const aim = t && alive(t);
-  const lead = track ? (sp.over! / sp.shot.speed) * SYSTEM.shot.guess : 0;
-  const x = (aim ? t.x + t.vx * lead : f.x + sin(f.yaw) * 60) + sp.from[0];
-  const z = (aim ? t.z + t.vz * lead : f.z + cos(f.yaw) * 60) + sp.from[2];
-  const y = (aim ? t.y : f.y) + sp.over!;
+function strike(w: World, f: Fighter, sp: Spawn, source: string, rate: number, g: Goal): void {
+  const lead = g.track ? (sp.over! / sp.shot.speed) * SYSTEM.shot.guess : 0;
+  const x = (g.live ? g.x + g.vx * lead : f.x + sin(f.yaw) * 60) + sp.from[0];
+  const z = (g.live ? g.z + g.vz * lead : f.z + cos(f.yaw) * 60) + sp.from[2];
+  const y = (g.live ? g.y : f.y) + sp.over!;
   const id = nextId(f);
   w.shots.push({
-    id, spec: sp.shot, owner: f.slot, team: f.team, target: f.target, track: 0, x, y, z, px: x, py: y, pz: z, vx: 0, vy: -sp.shot.speed, vz: 0,
+    id, spec: sp.shot, owner: f.slot, team: f.team, target: g.slot, track: 0, x, y, z, px: x, py: y, pz: z, vx: 0, vy: -sp.shot.speed, vz: 0,
     age: 0, dead: 0, hitMask: 0, hits: 0, hp: 0, rate, length: 0, source, tick: 0,
   });
   emit(w, "shoot", f, 1, `${source}|${sp.shot.look}`, id, { x, y, z });
@@ -100,23 +123,22 @@ function arcRate(s: Shot, x: number, y: number, z: number): number {
   return Math.min(s.spec.home, (2 * v * Math.sqrt(Math.max(0, 1 - along * along)) * SYSTEM.shot.tighten) / far);
 }
 
-export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, number], yaw: number, yawOff: number, pitchOff: number, source: string, rate: number, track: boolean): void {
-  const t = bySlot(w, f.target);
+export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, number], yaw: number, yawOff: number, pitchOff: number, source: string, rate: number, g: Goal): void {
   let dx = sin(yaw);
   let dy = 0;
   let dz = cos(yaw);
-  const aim = t && alive(t);
-  if (aim) {
-    dx = t.x - at[0];
-    dy = t.y + SYSTEM.body.center - at[1];
-    dz = t.z - at[2];
-    const l = Math.max(0.001, len3(dx, dy, dz));
-    dx /= l;
-    dy /= l;
-    dz /= l;
+  let far = 0;
+  if (g.live) {
+    dx = g.x - at[0];
+    dy = g.y + SYSTEM.body.center - at[1];
+    dz = g.z - at[2];
+    far = Math.max(0.001, len3(dx, dy, dz));
+    dx /= far;
+    dy /= far;
+    dz /= far;
   }
-  if (aim && curls(s) && (yawOff || pitchOff)) {
-    const k = Math.min(1, reachable(s, len3(t.x - at[0], t.y + SYSTEM.body.center - at[1], t.z - at[2])) / len2(yawOff, pitchOff));
+  if (g.live && curls(s) && (yawOff || pitchOff)) {
+    const k = Math.min(1, reachable(s, far) / len2(yawOff, pitchOff));
     yawOff *= k;
     pitchOff *= k;
   }
@@ -129,22 +151,21 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: [number, number, n
     dy = sin(e);
   }
   const shot: Shot = {
-    id: nextId(f), spec: s, owner: f.slot, team: f.team, target: f.target, track: track && aim ? 1 : 0,
+    id: nextId(f), spec: s, owner: f.slot, team: f.team, target: g.slot, track: g.track ? 1 : 0,
     x: at[0], y: at[1], z: at[2], px: at[0], py: at[1], pz: at[2], vx: dx * s.speed, vy: dy * s.speed, vz: dz * s.speed,
     age: 0, dead: 0, hitMask: 0, hits: 0, hp: s.hp ?? 0, rate, length: 0, source, tick: 0,
   };
   if (s.kind === "lob") {
     const T = SYSTEM.shot.loft;
-    const g = SYSTEM.shot.gravity;
-    const lead = track ? T * SYSTEM.shot.guess : 0;
-    const gx = aim ? t.x + t.vx * lead : at[0] + sin(yaw) * 120;
-    const gz = aim ? t.z + t.vz * lead : at[2] + cos(yaw) * 120;
+    const lead = g.track ? T * SYSTEM.shot.guess : 0;
+    const gx = g.live ? g.x + g.vx * lead : at[0] + sin(yaw) * 120;
+    const gz = g.live ? g.z + g.vz * lead : at[2] + cos(yaw) * 120;
     const a = atan2(gx - at[0], gz - at[2]) + yawOff;
     const d = len2(gx - at[0], gz - at[2]);
     shot.vx = (sin(a) * d) / T;
     shot.vz = (cos(a) * d) / T;
     const floor = groundAt(w.stage, gx, gz, 60);
-    shot.vy = (floor - at[1]) / T + 0.5 * g * T;
+    shot.vy = (floor - at[1]) / T + 0.5 * SYSTEM.shot.gravity * T;
   } else if (s.kind === "drone" || s.kind === "wall" || s.kind === "fog") {
     shot.vx = 0; shot.vy = 0; shot.vz = 0;
     if (s.kind === "wall") shot.y = groundAt(w.stage, at[0], at[2], at[1] + 4);
@@ -369,6 +390,8 @@ function stepDrone(w: World, s: Shot): void {
     s.dead = 1;
     return;
   }
+  const foe = bySlot(w, s.target);
+  if (!foe || !alive(foe)) s.target = o.target;
   const own = d.around === "owner";
   const near = d.seek && s.age <= (d.park ?? d.life) ? (own ? o : bySlot(w, s.target)) : undefined;
   if (near && alive(near)) {
@@ -394,10 +417,10 @@ function stepDrone(w: World, s: Shot): void {
   const at = s.age - (d.delay ?? 0);
   if (at >= 0 && at % (d.every ?? 40) === 0 && s.hits < (d.shots ?? 1) && d.child) {
     s.hits++;
-    const lock = lockState(w, o);
+    const lock = lockOn(w, o, bySlot(w, s.target));
     if (lock.target && alive(lock.target)) {
-      s.length = atan2(lock.target.x - s.x, lock.target.z - s.z);
-      launch(w, o, d.child, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.rate, lock.red);
+      s.length = bearing(s, lock.target);
+      launch(w, o, d.child, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.rate, goalAt(s.target, lock.target, lock.red));
     }
   }
 }
@@ -564,7 +587,8 @@ export function resolveHits(w: World, hits: Hit[]): void {
       setState(v, ST.act);
       v.act = back;
       v.actTrack = 1;
-      v.target = h.attacker.slot;
+      v.red = 1;
+      v.mark = h.attacker.slot;
       v.yaw = atan2(h.attacker.x - v.x, h.attacker.z - v.z);
       v.inv = Math.max(v.inv, SYSTEM.react.counterInvincible);
       v.stop = SYSTEM.react.counterStop;
