@@ -64,6 +64,7 @@ pnpm build
 | 1440p の速さ | 画面の「ケイソク」 |
 | 音の負荷と途切れ | `node tools/soak.mjs 90` |
 | 試合の中での音の聞こえやすさ | `python tools/audio/heard.py <出力先>` |
+| リンクを貼ったときに出る画像の撮り直し | `node tools/card.mjs` |
 
 曲の譜面は [tools/audio/songs](tools/audio/songs)、効果音の作り方は [tools/audio](tools/audio) にある。書き出しには [素材](docs/sources.md) を手元に置く必要がある。
 

@@ -11,12 +11,19 @@ function markOf(...dirs: string[]): number {
   return code.digest().readUInt32BE();
 }
 const FIGHT = ["ai", "sim", "tuning"];
+const CARD = "card.jpg";
 
 export default defineConfig({
   base: "./",
   publicDir: false,
   build: { target: "esnext", chunkSizeWarningLimit: 3000, assetsInlineLimit: 0 },
   worker: { format: "es" },
+  plugins: [{
+    name: "card",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: CARD, source: readFileSync(`${import.meta.dirname}/public/${CARD}`) });
+    },
+  }],
   optimizeDeps: { include: ["@trystero-p2p/nostr"] },
   define: { __REV__: markOf(...FIGHT), __ROOM_REV__: markOf(...FIGHT, "net") },
   test: { include: ["tests/**/*.test.ts"], testTimeout: 60000 },
