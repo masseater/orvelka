@@ -60,7 +60,7 @@ test.each(sides)("%s がページを読み直しても、同じ席に戻って�
 test("長く切れていた1人が戻っても、続けて遊んでいた3人の入力は残る", () => {
   const v = voyage(141, wifi, 4);
   const [a, b, c, d] = v.crew;
-  v.underway(8000, () => [a!, b!, c!].forEach((o) => v.sea.block(d!.id, o.id, v.sea.now + 60000)));
+  v.underway(8000, () => [a!, b!, c!].forEach((o) => v.sea.block(d!.id, o.id, v.sea.now + 21500)));
   v.underway(9500, () => v.sea.isolate(d!.id, v.sea.now + 20000));
   finish(v);
   alike(v.crew);
@@ -133,7 +133,7 @@ test.each([[3, 1500], [3, 3000], [3, 12000], [4, 1500], [4, 3000], [4, 12000]])(
     const [a, b, ...rest] = v.crew;
     v.underway(9000, () => {
       const back = v.sea.now + last;
-      for (const c of [a!, b!]) v.sea.isolate(c.id, back + 400);
+      house(v, [a!, b!], last + 400);
       v.sea.cut(a!.id, b!.id, back);
     });
     v.sea.sail(6000 + 9000 + last + 5000);
@@ -144,8 +144,11 @@ test.each([[3, 1500], [3, 3000], [3, 12000], [4, 1500], [4, 3000], [4, 12000]])(
 });
 
 function house(v: Voyage, inside: Sailor[], last: number): void {
-  for (const c of inside) v.sea.isolate(c.id, v.sea.now + last);
-  for (const [i, c] of inside.entries()) for (const o of inside.slice(i + 1)) v.sea.cut(c.id, o.id, 0);
+  const until = v.sea.now + last;
+  for (const c of inside) {
+    v.sea.fail(c.id, until);
+    for (const o of v.crew) if (!inside.includes(o)) v.sea.cut(c.id, o.id, until);
+  }
 }
 
 test.each([3, 4])("%i人の途中で、同じ家にいるまとめ役ともう1人が、互いにはつながったまま外とだけ切れても、続けていた人の試合は巻き戻らない", (n) => {
@@ -240,7 +243,7 @@ test("次の試合の読み込みでまとめ役の画面が固まっている�
   v.sea.sail(60000, () => three.every((c) => c.room.table!.bout));
   const next = host!.room.table!.bout!.id;
   host!.frozen = v.sea.now + 3000;
-  v.sea.isolate(late!.id, v.sea.now);
+  v.sea.heal(late!.id);
   v.sea.sail(v.sea.now + 9000);
   expect(v.crew.map((c) => c.room.table!.bout?.id)).toEqual(v.crew.map(() => next));
   expect(united(v.crew)).toBe(true);
@@ -527,7 +530,7 @@ function reunion(wait: number, ready: (a: Sailor, b: Sailor) => boolean): Voyage
     v.sea.sail(200000, () => settled(a) || settled(b));
     v.sea.sail(v.sea.now + wait);
     if (!ready(a, b)) continue;
-    v.sea.isolate("b", 0);
+    v.sea.heal("b");
     v.sea.connect("a", "b");
     return v;
   }
@@ -609,7 +612,7 @@ test("名簿から外れた見学者が決着のあとに戻っても、まと�
   });
   finish(v, four);
   const { reigns } = four[0]!.room;
-  v.sea.isolate(late.id, v.sea.now);
+  v.sea.heal(late.id);
   for (const o of four) v.sea.connect(o.id, late.id);
   v.sea.sail(v.sea.now + 12000);
   alike(v.crew);

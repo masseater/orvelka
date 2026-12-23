@@ -101,8 +101,8 @@ export class Sea {
   }
 
   cut(a: string, b: string, until: number): void {
-    this.cutUntil.set(`${a}>${b}`, until);
-    this.cutUntil.set(`${b}>${a}`, until);
+    this.block(a, b, until);
+    this.block(b, a, until);
   }
 
   block(from: string, to: string, until: number): void {
@@ -115,7 +115,12 @@ export class Sea {
   }
 
   fail(a: string, until: number): void {
-    this.downs.set(a, until);
+    this.downs.set(a, Math.max(this.downs.get(a) ?? 0, until));
+  }
+
+  heal(a: string): void {
+    this.downs.delete(a);
+    for (const way of this.cutUntil.keys()) if (way.split(">").includes(a)) this.cutUntil.delete(way);
   }
 
   sever(a: string, b: string): void {
