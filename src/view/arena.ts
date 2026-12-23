@@ -2,6 +2,7 @@ import { NeutralToneMapping, FogExp2, Color, Mesh, PCFShadowMap, Scene, type Vec
 import { type Stage } from "../sim/stage.ts";
 import { propMaterial, soilMaterial } from "./ground.ts";
 import { environment, fill, skyDome, sunLight } from "./sky.ts";
+import { release } from "./release.ts";
 import { LOOKS, buildGround, buildStage, linear } from "./stagebuild.ts";
 
 export async function createRenderer(antialias = false, forceWebGL = false): Promise<WebGPURenderer> {
@@ -29,7 +30,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   const scene = new Scene();
   scene.add(skyDome(look.sky, 3200, true));
   const env = environment(renderer, look.sky);
-  scene.environment = env;
+  scene.environment = env.texture;
   scene.environmentIntensity = 0.62;
   scene.fog = new FogExp2(new Color(look.sky.haze).lerp(new Color(look.sky.mid), 0.35), 1.15 / look.sky.fogFar);
   let g = cache.get(stage.id);
@@ -72,10 +73,8 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
       c.updateProjectionMatrix();
     },
     dispose() {
-      (props.material as { dispose(): void }).dispose();
-      soil.dispose();
+      release(scene, (x) => x === g.ground || x === g.props.near || x === g.props.far || x.hasAttribute("skinIndex"));
       env.dispose();
-      sun.dispose();
     },
   };
 }

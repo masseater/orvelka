@@ -7,6 +7,7 @@ import { Actor } from "../view/actor.ts";
 import { type Arena, createArena } from "../view/arena.ts";
 import { Effects } from "../view/effects.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "../view/pipeline.ts";
+import { release } from "../view/release.ts";
 
 export class Showroom {
   private arena: Arena;
@@ -36,7 +37,10 @@ export class Showroom {
   show(machine: number): void {
     if (machine === this.machine) return;
     this.machine = machine;
-    if (this.actor) this.arena.scene.remove(this.actor.rig.mesh);
+    if (this.actor) {
+      this.arena.scene.remove(this.actor.rig.mesh);
+      release(this.actor.rig.mesh, () => true);
+    }
     this.world = createWorld({ stage: this.stageIndex, seed: 1, slots: [{ machine, burst: 0 }, null, { machine: machine === 0 ? 1 : 0, burst: 0 }], training: true });
     const f = this.world.fighters[0]!;
     const g = this.world.fighters[1]!;

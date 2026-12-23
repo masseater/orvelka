@@ -20,7 +20,7 @@ export async function model(q: URLSearchParams): Promise<void> {
   await renderer.init();
   const scene = new Scene();
   scene.background = new Color(0xbfb59c);
-  scene.environment = environment(renderer, STUDIO);
+  scene.environment = environment(renderer, STUDIO).texture;
   scene.environmentIntensity = 0.75;
   const sun = sunLight(STUDIO, 34, 2048);
   sun.position.set(...STUDIO.sunDir).multiplyScalar(80);

@@ -22,7 +22,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
   await renderer.init();
   const scene = new Scene();
   scene.background = new Color(0xcfc6ae);
-  scene.environment = environment(renderer, STUDIO);
+  scene.environment = environment(renderer, STUDIO).texture;
   scene.environmentIntensity = 0.75;
   const id = q.get("m") ?? "halyard";
   const index = MACHINES.findIndex((m) => m.id === id);

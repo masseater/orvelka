@@ -1,5 +1,6 @@
 import { BackSide, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicNodeMaterial, type Node, PMREMGenerator, Scene, SphereGeometry, type Texture, Vector3, type WebGPURenderer } from "three/webgpu";
 import { clamp, dot, float, mix, mx_fractal_noise_float, normalize, positionLocal, pow, smoothstep, uniform, vec3 } from "three/tsl";
+import { release } from "./release.ts";
 
 export interface SkyLook {
   zenith: number;
@@ -41,12 +42,13 @@ export function skyDome(look: SkyLook, radius: number, sunDisc: boolean): Mesh {
   return mesh;
 }
 
-export function environment(renderer: WebGPURenderer, look: SkyLook): Texture {
+export function environment(renderer: WebGPURenderer, look: SkyLook): { texture: Texture; dispose(): void } {
   const s = new Scene();
   s.add(skyDome(look, 50, false));
   const g = new PMREMGenerator(renderer);
-  const t = g.fromScene(s, 0.02, 0.1, 100).texture;
-  return t;
+  const target = g.fromScene(s, 0.02, 0.1, 100);
+  release(s);
+  return { texture: target.texture, dispose: () => { target.dispose(); g.dispose(); } };
 }
 
 export function sunLight(look: SkyLook, size: number, map: number): DirectionalLight {
