@@ -59,7 +59,7 @@ export interface Spec {
   lead?: string;
   top?: string;
   body?: string;
-  kind?: "title" | "wide" | "result";
+  kind?: "title" | "wide" | "result" | "room";
   fine?: boolean;
   panel?: () => Panel | null;
   back?: (() => void) | null;
@@ -285,6 +285,11 @@ export class Menu {
   private turn(d: 1 | -1, again = false): void {
     const r = this.row;
     if (!r) return;
+    if (r.off && turns(r)) {
+      if (again) return;
+      this.blip("no");
+      return this.say(r.off);
+    }
     if (!turns(r)) {
       if (r.col !== undefined && !again) this.aside(d);
       return;

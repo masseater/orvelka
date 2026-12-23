@@ -8,6 +8,10 @@ export class Pulse {
     this.run = run;
   }
 
+  get on(): boolean {
+    return !!this.worker;
+  }
+
   set on(on: boolean) {
     if (on === !!this.worker) return;
     this.worker?.terminate();

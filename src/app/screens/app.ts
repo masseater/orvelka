@@ -3,6 +3,7 @@ import type { Form } from "../form.ts";
 import type { Lots } from "../lots.ts";
 import type { MatchConfig } from "../match.ts";
 import type { Menu, Tone } from "../menu.ts";
+import type { Party } from "../party.ts";
 import type { SaveData } from "../save.ts";
 
 export interface Desk {
@@ -13,9 +14,10 @@ export interface Desk {
   pickFile(done: (text: string) => void): void;
   copy(text: string): Promise<boolean>;
   gesture(): boolean;
+  readonly page: string;
 }
 
-export type Pose = "title" | "home" | "setup";
+export type Pose = "title" | "home" | "setup" | "room";
 
 export interface App {
   readonly save: SaveData;
@@ -26,6 +28,7 @@ export interface App {
   readonly desk: Desk;
   readonly blocked: boolean;
   readonly silent: boolean;
+  readonly party: Party | null;
   blip(tone: Tone): void;
   volume(): void;
   regrade(): void;
@@ -38,6 +41,8 @@ export interface App {
   resume(): void;
   leave(page: string, at?: string): void;
   measure(): void;
+  enterRoom(code: string, founder: boolean): void;
+  leaveRoom(): void;
   wipe(): void;
   seed(): number;
 }

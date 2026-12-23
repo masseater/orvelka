@@ -1,5 +1,6 @@
 import type { World } from "../../sim/state.ts";
 import { MACHINES } from "../../tuning.ts";
+import { esc } from "../../ui/panels.ts";
 import { whyHtml } from "../../ui/why.ts";
 import { COURSES } from "../course.ts";
 import { sortie } from "../form.ts";
@@ -24,9 +25,11 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
   const watching = cfg.mode === "replay";
   const versus = seats.length > 1 && team(seats[1]!) !== mine;
   const won = r.winner === mine;
-  const word = r.winner === 2 ? "ヒキワケ" : versus ? (won ? "1P ノ カチ" : "2P ノ カチ") : won ? "カチ" : "マケ";
-  const tone = r.winner === 2 ? "" : versus || won ? "win" : "lose";
-  const who = (s: number): string => (seats.includes(s) && !watching ? (seats.length > 1 ? `${seats.indexOf(s) + 1}P` : "自分") : versus ? `${team(s) === mine ? 1 : 2}P の相方` : team(s) === mine ? (watching && s === seats[0] ? "自分" : "相方") : "敵");
+  const aside = !!cfg.live && !cfg.humans.length;
+  const word = r.winner === 2 ? "ヒキワケ" : aside ? `${r.winner + 1}クミ ノ カチ` : versus ? (won ? "1P ノ カチ" : "2P ノ カチ") : won ? "カチ" : "マケ";
+  const tone = r.winner === 2 ? "" : aside || versus || won ? "win" : "lose";
+  const { names } = cfg;
+  const who = (s: number): string => (names && (aside || !seats.includes(s)) ? esc(names[s]!) : seats.includes(s) && !watching ? (seats.length > 1 ? `${seats.indexOf(s) + 1}P` : "自分") : versus ? `${team(s) === mine ? 1 : 2}P の相方` : team(s) === mine ? (watching && s === seats[0] ? "自分" : "相方") : "敵");
   const body = `<table><tr><th colspan="2">${world.stage.kana}　${minutes(r.frames)}</th><th>与えたダメージ</th><th>撃墜</th><th>被撃墜</th></tr>${r.fighters.map((f) => `<tr class="${seats.includes(f.slot) ? "me" : ""}"><td><span class="draft">${MACHINES[f.machine]!.name}</span></td><td>${who(f.slot)}</td><td><span class="draft">${f.dealt}</span></td><td><span class="draft">${f.kills}</span></td><td><span class="draft">${f.deaths}</span></td></tr>`).join("")}</table>`;
   const many = seats.length > 1;
   const views = seats.map((slot, k) => {
@@ -57,7 +60,7 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
     app.keep();
   }
   const rows = (): Row[] => {
-    if (cfg.live) return [...cfg.live.rows(), ...scenes, saved, { id: "quit", label: "対戦をやめる", act: cfg.live.leave }];
+    if (cfg.live) return [...cfg.live.rows(), ...scenes, saved, cfg.live.leave()];
     if (course) {
       const leg = cfg.course!.leg;
       const go = (to: number) => (): void => {
@@ -80,7 +83,7 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
   return {
     id: "result", make: () => ({
       title: word, kind: "result", fine: true, top: `<h1 class="draft verdict ${tone}">${word}</h1>`, body, rows: rows(), panel: why(views[0]!),
-      ...(cfg.live ? { back: null, live: cfg.live.state } : { back: () => app.leave(watching ? "replays" : "setup"), backLabel: watching ? "一覧へ" : "編成へ" }),
+      ...(cfg.live ? { back: () => app.leave("room"), backLabel: "部屋へ", live: cfg.live.state } : { back: () => app.leave(watching ? "replays" : "setup"), backLabel: watching ? "一覧へ" : "編成へ" }),
     }),
   };
 }

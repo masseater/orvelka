@@ -1,14 +1,15 @@
 export const URL = process.env.URL ?? "http://localhost:5199/";
 
-export async function open(browser, { query = "?manual&short&seed=11", size = [960, 540], init, route, context = {} } = {}) {
+export async function open(browser, { url = URL, query = "?manual&short&seed=11", size = [960, 540], init, route, context = {}, harbor } = {}) {
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...context });
+  await harbor?.attach(ctx);
   const page = await ctx.newPage();
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 300)));
   page.on("pageerror", (e) => errors.push(String(e.stack ?? e).slice(0, 400)));
   for (const s of [init ?? []].flat()) await page.addInitScript(s);
   if (route) await page.route(...route);
-  await page.goto(URL + query);
+  await page.goto(url + query);
   await page.waitForFunction(() => window.orvelka, null, { timeout: 240000 });
   const drive = (n) => page.evaluate((k) => window.orvelka.drive(k, false), n);
   const press = async (...codes) => {

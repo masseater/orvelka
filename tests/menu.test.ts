@@ -54,6 +54,16 @@ describe("選ぶ", () => {
     expect(t.heard).toEqual(["no"]);
   });
 
+  it("変えられない行を左右に動かすと、理由を出して値は変わらない", () => {
+    const t = set();
+    let v = 5;
+    t.menu.open(make({ rows: [{ id: "x", label: "", value: () => String(v), change: (d) => (v += d), off: "決めるのは部屋主" }] }));
+    t.feed("right");
+    expect(v).toBe(5);
+    expect(t.menu.word).toBe("決めるのは部屋主");
+    expect(t.heard).toEqual(["no"]);
+  });
+
   it("マウスで ◀ を押すと減り、▶ を押すと増える", () => {
     const t = set();
     let v = 5;

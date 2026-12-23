@@ -21,6 +21,9 @@ export const desk: Desk = {
   get canFull() {
     return document.fullscreenEnabled === true;
   },
+  get page() {
+    return location.href;
+  },
   gesture: () => navigator.userActivation?.isActive ?? true,
   fullscreen(on) {
     if (on) void enter().catch(() => undefined);

@@ -1,0 +1,190 @@
+import { describe, expect, it } from "vitest";
+import { Cpu } from "../src/ai/cpu.ts";
+import { Helm } from "../src/app/helm.ts";
+import { Ledger } from "../src/app/ledger.ts";
+import { type News, Party, fairDelay } from "../src/app/party.ts";
+import { Recount } from "../src/app/recount.ts";
+import { AUTO, SEATS } from "../src/net/timeline.ts";
+import { NEUTRAL } from "../src/sim/input.ts";
+import { type MatchSetup, type Slot, createWorld } from "../src/sim/state.ts";
+import { hashWorld, stepWorld } from "../src/sim/world.ts";
+import { Sea, type Weather } from "./net/sea.ts";
+
+const CALM: Weather = { delay: 20, sway: 0, loss: 0, twice: 0 };
+const PRESS = NEUTRAL | 16;
+
+describe("操作を手放した席", () => {
+  const helm = (deck: { hidden?: boolean; blurred?: boolean; busy?: boolean } = {}) => {
+    let now = 0;
+    const h = new Helm([1, 2, 3, 4], { now: () => now, hidden: () => !!deck.hidden, focused: () => !deck.blurred, busy: () => !!deck.busy });
+    const after = (ms: number, word = NEUTRAL): number => {
+      now += ms;
+      return h.read(2, word);
+    };
+    h.read(2, NEUTRAL);
+    return { h, after };
+  };
+
+  it("触らずにいると、その席の強さの CPU に任せ、何か押すとその場で戻る", () => {
+    const { h, after } = helm();
+    expect(after(14000)).toBe(NEUTRAL);
+    expect(after(1500)).toBe(AUTO + 3);
+    expect(h.relieved).toBe(true);
+    expect(after(16, PRESS)).toBe(PRESS);
+    expect(h.relieved).toBe(false);
+    expect(after(14000)).toBe(NEUTRAL);
+  });
+
+  it.each([["画面を裏へ回した", { hidden: true }, 1000], ["別の窓を使っている", { blurred: true }, 3000], ["メニューを開いている", { busy: true }, 5000]] as const)("%s ときは早く任せる", (_, deck, wait) => {
+    const { after } = helm(deck);
+    expect(after(wait)).toBe(NEUTRAL);
+    expect(after(100)).toBe(AUTO + 3);
+  });
+});
+
+it("決着のあとに入力の記録から数え直すと、同じ結末と同じ内訳になる", () => {
+  const setup: MatchSetup = { stage: 1, seed: 77, frames: 900, slots: [{ machine: 0, burst: 0 }, { machine: 4, burst: 1 }, { machine: 7, burst: 2 }, { machine: 11, burst: 3 }] };
+  const w = createWorld(setup);
+  const minds = SEATS.map((s) => new Cpu(s, 3, 9));
+  const ledger = new Ledger();
+  const words: number[][] = [[], [], [], []];
+  while (!w.over) {
+    const turn = minds.map((m) => m.think(w));
+    turn.forEach((v, i) => words[i]!.push(v));
+    ledger.before(w);
+    stepWorld(w, turn);
+    ledger.after(w);
+  }
+  const again = new Recount(setup, words);
+  again.run(100);
+  expect(again.done).toBe(false);
+  while (!again.done) again.run(100);
+  expect(hashWorld(again.world)).toBe(hashWorld(w));
+  expect(JSON.stringify(again.ledger)).toBe(JSON.stringify(ledger));
+});
+
+interface Crew {
+  sea: Sea;
+  board: (id: string, more?: { name?: string; hands?: number; opens?: number }) => Party;
+  sail: (ms: number, ...ships: Party[]) => News[];
+  link: (...ids: string[]) => void;
+}
+
+function crew(weather: Partial<Weather> = {}): Crew {
+  const sea = new Sea(3, { ...CALM, ...weather });
+  const slot = (machine: number): Slot => ({ machine, burst: 0 });
+  return {
+    sea,
+    board: (id, { name = id, hands = 1, opens = Number.POSITIVE_INFINITY } = {}) => new Party({
+      code: "ABCDEF", founder: !opens, opens, name, hands: [slot(0), slot(1)].slice(0, hands), delay: 0, rev: 1, now: () => sea.now + 1e6, random: () => sea.random(),
+      reach: () => Promise.resolve({ ...sea.port(id), relays: { open: 3, all: 5 }, unreached: new Map() }),
+    }),
+    sail: (ms, ...ships) => {
+      const news: News[] = [];
+      const until = sea.now + ms;
+      while (sea.now < until) {
+        sea.sail(sea.now + 1000 / 60);
+        for (const [i, p] of ships.entries()) for (const n of p.tick()) if (!i) news.push(n);
+      }
+      return news;
+    },
+    link: (...ids) => ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => sea.connect(a, b))),
+  };
+}
+
+describe("部屋にいる人", () => {
+  it("名前のない人は番号で、2人で遊ぶ PC は手ごとに呼び分ける", async () => {
+    const { board, sail, link } = crew();
+    const a = board("a", { name: "", opens: 0 });
+    const b = board("b", { name: "カワセミ", hands: 2 });
+    await Promise.resolve();
+    link("a", "b");
+    sail(1500, a, b);
+    a.wish({ do: "ready", ready: true });
+    b.wish({ do: "ready", ready: true });
+    sail(1500, a, b);
+    expect(Object.values(a.names(a.plan!)).sort()).toEqual(["CPU", "カワセミ 1P", "カワセミ 2P", "ゲスト1"].sort());
+  });
+
+  it("入室、切断、復帰、退室を、それぞれ1度だけ知らせる", async () => {
+    const { sea, board, sail, link } = crew();
+    const a = board("a", { opens: 0 });
+    const b = board("b");
+    await Promise.resolve();
+    link("a", "b");
+    expect(sail(3000, a, b).map((n) => n.what)).toEqual(["join"]);
+    expect(a.bars(2)).toBe(3);
+    sea.cut("a", "b", sea.now + 6500);
+    expect(sail(6400, a, b).map((n) => n.what)).toEqual(["lost"]);
+    expect(a.bars(2)).toBe(0);
+    expect(sail(1500, a, b).map((n) => n.what)).toEqual(["back"]);
+    b.close();
+    expect(sail(1500, a).map((n) => n.what)).toEqual(["left"]);
+  });
+
+  it.each([[0, 1], [10, 2], [35, 4], [90, 4]])("片道 %dms の相手がいると、入力の遅れは %d コマになる", async (delay, frames) => {
+    const { board, sail, link } = crew({ delay });
+    const a = board("a", { opens: 0 });
+    const b = board("b");
+    await Promise.resolve();
+    sail(100, a, b);
+    expect(fairDelay(a.room!)).toBe(0);
+    link("a", "b");
+    sail(3000, a, b);
+    expect(fairDelay(a.room!)).toBe(frames);
+  });
+
+  it("試合の途中で来た人は、見ると決めたときだけ画面が切り替わる", async () => {
+    const { board, sail, link } = crew();
+    const a = board("a", { opens: 0 });
+    const b = board("b");
+    await Promise.resolve();
+    link("a", "b");
+    sail(1500, a, b);
+    a.wish({ do: "ready", ready: true });
+    b.wish({ do: "ready", ready: true });
+    sail(1000, a, b);
+    expect(a.call).toBe(a.plan);
+    expect(b.call?.id).toBe(a.plan!.id);
+    const c = board("c");
+    await Promise.resolve();
+    link("c", "a", "b");
+    sail(1500, a, b, c);
+    expect(c.plan?.id).toBe(a.plan!.id);
+    expect(c.call).toBe(null);
+    c.watchBout();
+    expect(c.call?.id).toBe(a.plan!.id);
+    c.board(c.call!, () => NEUTRAL);
+    expect(c.call).toBe(null);
+  });
+
+  it("相手が見つからない、中継へつながらない、直接つながらないを区別する", async () => {
+    const sea = new Sea(3, CALM);
+    const relays = { open: 0, all: 5 };
+    const unreached = new Map<string, number>();
+    const a = new Party({ code: "ABCDEF", founder: false, opens: Number.POSITIVE_INFINITY, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, now: () => sea.now + 1e6, random: () => 0.5, reach: () => Promise.resolve({ ...sea.port("a"), relays, unreached }) });
+    expect(a.stage).toBe("reaching");
+    await Promise.resolve();
+    expect(a.stage).toBe("seeking");
+    expect(a.trouble).toBe(null);
+    sea.sail(7000);
+    expect(a.trouble).toBe("relay");
+    relays.open = 3;
+    expect(a.trouble).toBe(null);
+    sea.sail(13000);
+    expect(a.trouble).toBe("nobody");
+    unreached.set("x", sea.now + 1e6);
+    expect(a.trouble).toBe("direct");
+    a.found();
+    a.tick();
+    expect(a.stage).toBe("in");
+  });
+
+  it("通信の部品を読み込めないと、部屋に入れないことが分かる", async () => {
+    const a = new Party({ code: "ABCDEF", founder: true, opens: 0, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, now: () => 0, random: () => 0.5, reach: () => Promise.reject(new Error("offline")) });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(a.stage).toBe("failed");
+    a.close();
+  });
+});

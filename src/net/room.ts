@@ -1,4 +1,4 @@
-import { Bout, type Court } from "./bout.ts";
+import { Bout, type BoutPlan, type Court } from "./bout.ts";
 import { Reader, Writer } from "./bytes.ts";
 import { Link } from "./link.ts";
 import { type Line, extend, found, latest, outranks, parting, readLine, soundLine, writeLine } from "./reign.ts";
@@ -51,7 +51,7 @@ export interface RoomOptions {
   name: string;
   hands: readonly Slot[];
   opens: number;
-  lead: number;
+  lead: (plan: BoutPlan) => number;
   delay: (room: Room) => number;
   now: () => number;
   random: () => number;
@@ -120,6 +120,10 @@ export class Room {
     return this.reigning;
   }
 
+  get waiting(): boolean {
+    return this.asked.length > 0;
+  }
+
   get reigns(): number {
     return this.line ? this.line.at + this.line.reigns.length : 0;
   }
@@ -157,9 +161,14 @@ export class Room {
     return this.quiet(no) < LOST[this.pace];
   }
 
+  parted(no: number): boolean {
+    const m = this.member(no);
+    return !m || this.left.has(m.id);
+  }
+
   gone(no: number): boolean {
     const m = this.member(no);
-    if (!m || this.left.has(m.id)) return true;
+    if (!m || this.parted(no)) return true;
     const quiet = this.quiet(no);
     return quiet > GONE || (quiet > LOST[this.pace] && !this.mates.has(m.id));
   }
@@ -406,7 +415,7 @@ export class Room {
     this.beatAt = now;
     const faint = FAINT[this.pace];
     const flock = new Set(this.others.filter((m) => this.quiet(m.no) < faint && this.signs.get(m.no)!.hears).map((m) => m.no));
-    const strayed = [...this.flock].some((no) => !flock.has(no) && this.member(no) && !this.left.has(this.member(no)!.id));
+    const strayed = [...this.flock].some((no) => !flock.has(no) && !this.parted(no));
     this.flock = flock;
     if (strayed) this.reign(1 + flock.size);
     this.launch(now);
@@ -422,7 +431,7 @@ export class Room {
     const t = this.table!;
     if (!t.bout || t.start !== null || !t.loaded.length) return;
     if (this.awaited(t.loaded) && now - this.calledAt < LOADING) return;
-    t.start = now + this.options.lead;
+    t.start = now + this.options.lead(t.bout);
     this.publish();
   }
 
@@ -444,7 +453,7 @@ export class Room {
     const lost = LOST[this.pace];
     const silent = now - this.beatAt;
     if (silent < (this.stale ? lost * 4 : lost)) return;
-    const near = this.others.filter((m) => this.quiet(m.no) < lost && !this.left.has(m.id));
+    const near = this.others.filter((m) => this.quiet(m.no) < lost && !this.parted(m.no));
     if (near.some((m) => this.signs.get(m.no)!.hears)) return;
     if (!near.length && this.others.filter((m) => !this.gone(m.no)).length > 1) return;
     const seated = (no: number): boolean => (this.table!.bout?.seats ?? this.table!.seats.map((q) => q.no)).includes(no);

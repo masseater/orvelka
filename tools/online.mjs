@@ -1,0 +1,387 @@
+import { spawn } from "node:child_process";
+import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { launch } from "./browser.mjs";
+import { open, runAll } from "./driver.mjs";
+import { Harbor } from "./harbor.mjs";
+import { serve } from "./serve.mjs";
+
+const only = process.argv[2]?.split(",");
+const weather = process.argv[3]?.split(",");
+const SHELL = "/opt/pw-browsers/chromium_headless_shell";
+const SAVE = "orvelka.save.v1";
+const WAIT = 90000;
+const GUARD = 40;
+const server = await serve(weather && "0.0.0.0");
+const hulls = new Map();
+const strait = weather && spawn("python3", [`${import.meta.dirname}/strait.py`, "4", ...weather], { stdio: ["pipe", "pipe", "inherit"] });
+await (strait && new Promise((done) => strait.stdout.once("data", done)));
+
+function hull(n) {
+  const at = strait ? n : 0;
+  if (!hulls.has(at)) {
+    const more = {};
+    const flags = ["--disable-features=WebRtcHideLocalIpsWithMdns"];
+    if (strait) {
+      more.executablePath = `${mkdtempSync(`${tmpdir()}/ship`)}/run`;
+      writeFileSync(more.executablePath, `#!/bin/sh\nexec ip netns exec ship${n} ${SHELL} "$@"\n`);
+      chmodSync(more.executablePath, 0o755);
+      flags.push("--host-resolver-rules=MAP localhost 10.9.0.1");
+    }
+    hulls.set(at, launch(flags, more));
+  }
+  return hulls.get(at);
+}
+
+const must = (ok, why) => {
+  if (!ok) throw new Error(why);
+};
+
+const haste = (rush) => `(() => {
+  const real = performance.now.bind(performance);
+  const from = real();
+  performance.now = () => from + (real() - from) * ${rush};
+})()`;
+
+const GOING = (rush) => {
+  const o = window.orvelka;
+  const { devices } = o.shell;
+  const minds = new Map();
+  const read = devices.read.bind(devices);
+  window.bot = false;
+  devices.read = (own) => {
+    const m = o.match;
+    const seat = m?.cfg.humans.find((h) => h.devices.join() === own.join());
+    if (!window.bot || !seat || devices.away) return read(own);
+    const key = `${m.cfg.setup.seed} ${seat.slot}`;
+    if (!minds.has(key)) minds.set(key, o.pilot(seat.slot, 3, 5));
+    return minds.get(key).think(m.world);
+  };
+  const { signals } = o.shell;
+  const tell = signals.tell.bind(signals);
+  window.told = [];
+  signals.tell = (text, now) => {
+    window.told.push(text);
+    tell(text, now);
+  };
+  window.start = () => (window.going = setInterval(() => o.drive(1, false), 1000 / 60 / rush));
+  window.stop = () => clearInterval(window.going);
+  window.start();
+};
+
+async function sail({ opened, harbor, ...fleet }, name, { hash = "", save = {}, page: more = {} } = {}) {
+  const rush = strait ? 1 : fleet.rush;
+  const init = [haste(rush), `localStorage.getItem("${SAVE}") ?? localStorage.setItem("${SAVE}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`];
+  const t = await open(await hull(opened.length + 1), { url: server.url, query: `?manual&short&seed=11${hash}`, init, harbor, context: { permissions: ["clipboard-read", "clipboard-write"] }, ...more });
+  opened.push(t);
+  await t.page.evaluate(GOING, rush);
+  t.name = name;
+  t.stop = () => t.page.evaluate(() => window.stop());
+  t.start = () => t.page.evaluate(() => window.start());
+  t.reload = async () => {
+    await t.page.reload();
+    await t.until(() => window.orvelka);
+    await t.page.evaluate(GOING, rush);
+  };
+  const cover = (on) => t.page.evaluate((v) => {
+    Object.defineProperty(document, "hidden", { configurable: true, get: () => v });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }, on);
+  t.hide = async () => {
+    await t.stop();
+    await cover(true);
+  };
+  t.show = async () => {
+    await cover(false);
+    await t.start();
+  };
+  t.until = (f, arg) => t.page.waitForFunction(f, arg, { timeout: WAIT, polling: 50 });
+  t.at = (page) => t.until((k) => window.orvelka.shell.menu.page === k && window.orvelka.sheet, page);
+  t.stage = (stage) => t.until((k) => window.orvelka.shell.party?.stage === k, stage);
+  t.see = () => t.page.evaluate(() => {
+    const { shell, match: m } = window.orvelka;
+    const b = shell.party?.room?.bout;
+    return {
+      page: shell.menu.page, stage: shell.party?.stage, rows: shell.menu.spec?.rows.map((r) => `${r.id}|${r.label}|${r.value?.() ?? ""}|${r.off ?? ""}`), crew: document.querySelector(".crew")?.innerText.replace(/\s+/g, " "), lead: document.querySelector(".lead")?.textContent, note: document.querySelector(".signals")?.innerText.replace(/\s+/g, " "), told: window.told,
+      match: m && { frame: m.world.frame, over: m.world.over, hint: m.huds[0].hint, ended: m.ended && { winner: m.ended.winner, hash: m.ended.hash, frames: m.ended.frames } }, bout: b && { phase: Math.round(b.phase(performance.now())), final: b.final, head: b.timeline.head, delay: b.delay },
+    };
+  });
+  t.fail = async () => console.log(name, JSON.stringify(await t.see()));
+  t.hears = (text) => t.until((v) => window.told.includes(v), text);
+  t.bot = (on = true) => t.page.evaluate((v) => (window.bot = v), on);
+  t.frame = (n) => t.until((k) => (window.orvelka.match?.world.frame ?? 0) >= k || window.orvelka.match?.ended, n);
+  t.fighting = () => t.until(() => window.orvelka.match && !window.orvelka.match.ended && window.orvelka.shell.party?.room.bout && !window.orvelka.sheet);
+  t.gauge = () => t.page.evaluate(() => {
+    const { room } = window.orvelka.shell.party;
+    const play = room.play.bind(room);
+    window.marks = [];
+    room.play = (to, read) => {
+      const { head } = room.bout.timeline;
+      const pass = play(to, read);
+      window.marks.push([pass.redone < 0 ? 0 : head - pass.redone, room.bout.phase(performance.now()) - room.bout.final, performance.now()]);
+      return pass;
+    };
+  });
+  t.tally = () => t.page.evaluate(() => {
+    const { marks } = window;
+    const { bout, table, no } = window.orvelka.shell.party.room;
+    const sort = (list) => list.sort((a, b) => a - b);
+    const at = (list, k) => +(sort(list)[Math.floor((list.length - 1) * k)] ?? 0).toFixed(1);
+    const back = marks.map(([d]) => d).filter((d) => d);
+    const seconds = (marks.at(-1)[2] - marks[0][2]) / 1000;
+    const links = table.members.filter((m) => m.no !== no).map((m) => window.orvelka.shell.party.room.link(m.no)).filter(Boolean);
+    return { delay: bout.delay, trip: links.map((l) => `${Math.round(l.oneWay * 2)}±${Math.round(l.sway)}`), redoPerSec: +(back.length / seconds).toFixed(2), redo: [at(back, 0.5), at(back, 0.95), at(back, 1)], lag: [at(marks.map((m) => m[1]), 0.5), at(marks.map((m) => m[1]), 0.99), at(marks.map((m) => m[1]), 1)] };
+  });
+  t.settled = async () => {
+    await t.until(() => window.orvelka.match?.ended && window.orvelka.sheet);
+    return t.page.evaluate(() => {
+      const { winner, hash, frames, replay } = window.orvelka.match.ended;
+      const { last, members } = window.orvelka.shell.party.room.table;
+      return { winner, hash, frames, split: last?.split, saved: replay.hash, scores: members.map((m) => `${m.name} ${m.wins}-${m.losses}`).sort() };
+    });
+  };
+  return t;
+}
+
+async function found(fleet, name, more) {
+  const t = await sail(fleet, name, more);
+  await t.press("Enter");
+  await t.at("home");
+  await t.choose("ツウシンタイセン");
+  await t.at("online");
+  await t.choose("部屋をつくる");
+  await t.stage("in");
+  t.hash = await t.page.evaluate(() => location.hash);
+  return t;
+}
+
+async function enter(t) {
+  await t.press("Enter");
+  await t.at("online");
+  await t.press("Enter");
+  await t.stage("in");
+  return t;
+}
+
+const join = async (fleet, name, hash, more) => enter(await sail(fleet, name, { hash, ...more }));
+
+const crewed = (t, n) => t.until((k) => window.orvelka.shell.party.room.table.members.length === k, n);
+
+async function sortie(ships) {
+  for (const t of ships) {
+    await t.drive(GUARD);
+    await t.pick((await t.page.evaluate(() => window.orvelka.sheet.spec.rows.find((r) => r.id === "go" || r.id === "again").label)));
+    await t.press("Enter");
+  }
+  await Promise.all(ships.map((t) => t.fighting()));
+}
+
+async function same(ships) {
+  const all = await Promise.all(ships.map((t) => t.settled()));
+  const [a] = all;
+  for (const [i, r] of all.entries()) must(JSON.stringify(r) === JSON.stringify(a), `結果が違う ${ships[0].name} ${JSON.stringify(a)} / ${ships[i].name} ${JSON.stringify(r)}`);
+  must(a.split === false, `結果が割れた ${JSON.stringify(a)}`);
+  return `${a.winner + 1}組 ${a.frames}F ${a.scores.join(" ")}`;
+}
+
+const scenes = {
+  async room(opened) {
+    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const a = await found(fleet, "ミナミ");
+    await a.choose("招待リンクをコピー");
+    const link = await a.page.evaluate(() => navigator.clipboard.readText());
+    must(link.endsWith(a.hash), `リンクが違う ${link}`);
+    const b = await join(fleet, "カワセミ", a.hash);
+    await crewed(a, 2);
+    for (const t of [a, b]) {
+      const { crew } = await t.see();
+      must(crew.includes("ミナミ") && crew.includes("カワセミ"), `名前が無い ${crew}`);
+    }
+    await b.pick("機体");
+    await b.press("ArrowRight");
+    must((await a.see()).crew.includes("始まるまで見えない"), "相手の機体が見える");
+    await b.choose("試合の決まり");
+    must((await b.row()).off.includes("ミナミ"), "決まりを誰でも変えられる");
+    await b.press("Escape");
+    await b.at("room");
+    await sortie([a, b]);
+    for (const t of [a, b]) await t.bot();
+    await a.frame(240);
+    for (const t of [a, b]) {
+      await t.press("Escape");
+      await t.choose("試合を切り上げる");
+    }
+    for (const t of [a, b]) await t.at("room");
+    await sortie([a, b]);
+    const first = await same([a, b]);
+    await sortie([a, b]);
+    await b.frame(600);
+    await b.press("Escape");
+    await b.choose("部屋を出る");
+    await b.at("online");
+    await a.hears("カワセミ が部屋を出た。CPU が代わる");
+    return `${first} / ひとりで ${await same([a])}`;
+  },
+  async cut(opened) {
+    const fleet = { opened, harbor: new Harbor(), rush: 2 };
+    const a = await found(fleet, "ミナミ");
+    const [b, c] = await Promise.all([join(fleet, "カワセミ", a.hash), join(fleet, "ツバメ", a.hash)]);
+    await crewed(a, 3);
+    await sortie([a, b, c]);
+    for (const t of [a, b, c]) await t.bot();
+    await a.frame(900);
+    await b.stop();
+    await a.hears("カワセミ の接続が切れた。CPU が代わる");
+    await b.start();
+    await a.hears("カワセミ が戻った");
+    await c.reload();
+    await a.hears("ツバメ の接続が切れた。CPU が代わる");
+    await c.fighting();
+    await c.bot();
+    await a.hears("ツバメ が戻った");
+    must((await c.see()).match.hint === "", "戻った席を動かせない");
+    return same([a, b, c]);
+  },
+  async host(opened) {
+    const fleet = { opened, harbor: new Harbor(), rush: 2 };
+    const a = await found(fleet, "ミナミ");
+    const [b, c] = await Promise.all([join(fleet, "カワセミ", a.hash), join(fleet, "ツバメ", a.hash)]);
+    await crewed(a, 3);
+    await sortie([a, b, c]);
+    for (const t of [a, b, c]) await t.bot();
+    await a.frame(900);
+    await a.ctx.close();
+    opened.splice(opened.indexOf(a), 1);
+    for (const t of [b, c]) await t.hears("ミナミ の接続が切れた。CPU が代わる");
+    const first = await same([b, c]);
+    const d = await join(fleet, "モズ", a.hash);
+    for (const t of [b, c]) await crewed(t, 3);
+    for (const t of [b, c]) await t.choose("部屋へ戻る");
+    await sortie([b, c, d]);
+    for (const t of [b, c, d]) await t.bot();
+    return `${first} / 引き継いだ部屋で ${await same([b, c, d])}`;
+  },
+  async watch(opened) {
+    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const a = await found(fleet, "ミナミ");
+    const b = await join(fleet, "カワセミ", a.hash);
+    await crewed(a, 2);
+    const c = await sail(fleet, "ツバメ", { hash: a.hash });
+    await sortie([a, b]);
+    for (const t of [a, b]) await t.bot();
+    await a.frame(900);
+    await enter(c);
+    await c.at("room");
+    await c.drive(4);
+    await c.pick("シアイ ヲ ミル");
+    await c.press("Enter");
+    await c.fighting();
+    const from = (await c.see()).match.hint;
+    must(from.startsWith("見学"), `見学の案内が無い ${from}`);
+    await c.press("ArrowRight");
+    await c.press("Escape");
+    await c.choose("部屋へ戻る");
+    await c.at("room");
+    await c.pick("シアイ ヲ ミル");
+    await c.press("Enter");
+    await c.fighting();
+    return same([a, b, c]);
+  },
+  async couch(opened) {
+    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const a = await found(fleet, "ミナミ", { save: { online: { name: "ミナミ", hands: 2 }, last: { me: -1, mate: -1, devA: 1, devB: 2 } } });
+    const b = await join(fleet, "カワセミ", a.hash);
+    await crewed(a, 2);
+    const aboard = (t) => t.page.evaluate(() => window.orvelka.match.cfg.setup.slots.slice(0, 2).map((s) => s.machine));
+    await a.drive(80);
+    await sortie([a, b]);
+    must((await a.page.evaluate(() => window.orvelka.match.huds.length)) === 2, "画面が分かれない");
+    const was = await aboard(a);
+    for (const t of [a, b]) await t.bot();
+    const end = await same([a, b]);
+    await sortie([a, b]);
+    const [is, seen] = [await aboard(a), await aboard(b)];
+    must(is.join() === seen.join() && is.every((m, i) => m !== was[i]), `ランダムの機体が ${was} の次に ${is}、相手の画面で ${seen}`);
+    return `${end}、ランダムの機体は ${was} の次に ${is}`;
+  },
+  async away(opened) {
+    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const a = await found(fleet, "ミナミ");
+    const b = await join(fleet, "カワセミ", a.hash);
+    await crewed(a, 2);
+    await sortie([a, b]);
+    for (const t of [a, b]) await t.bot();
+    await a.frame(600);
+    await b.hide();
+    await a.frame(1500);
+    const { bout } = await b.see();
+    must(bout.phase - bout.head < 30, `裏で止まっている ${JSON.stringify(bout)}`);
+    must(!(await a.see()).told.includes("カワセミ の接続が切れた。CPU が代わる"), "裏へ回すと切れる");
+    await b.show();
+    await a.page.evaluate(() => {
+      dispatchEvent(new Event("blur"));
+      document.dispatchEvent(new Event("fullscreenchange"));
+    });
+    await a.press("Escape");
+    await a.at("pause");
+    await a.page.keyboard.down("KeyW");
+    const from = (await a.see()).bout.phase + 10;
+    await a.frame(from + 80);
+    const words = await a.page.evaluate((f) => {
+      const { bout } = window.orvelka.shell.party.room;
+      return Array.from({ length: 60 }, (_, i) => bout.said[bout.mine[0]].at(f + i));
+    }, from);
+    must(words.every((w) => w === 5), `メニューの操作が試合に入った ${words}`);
+    await a.page.keyboard.up("KeyW");
+    const end = await same([a, b]);
+    const { rows } = await a.see();
+    must(rows[0].startsWith("again|") && rows.at(-1).startsWith("quit|"), `結果の行 ${rows}`);
+    return `${end}（片方はメニューを開いたまま）`;
+  },
+  async storm(opened) {
+    const fleet = { opened, harbor: new Harbor(), rush: 1 };
+    const a = await found(fleet, "ミナミ");
+    const [b, c] = await Promise.all([join(fleet, "カワセミ", a.hash), join(fleet, "ツバメ", a.hash)]);
+    await crewed(a, 3);
+    await a.page.waitForTimeout(3000);
+    await sortie([a, b, c]);
+    for (const t of [a, b, c]) {
+      await t.gauge();
+      await t.bot();
+    }
+    const end = await same([a, b, c]);
+    for (const t of [a, b, c]) console.log(t.name, JSON.stringify(await t.tally()), (await t.see()).told.slice(2).join(" "));
+    return end;
+  },
+  async barred(opened) {
+    const fleet = { opened, harbor: new Harbor(), rush: 4 };
+    const a = await found(fleet, "ミナミ");
+    const b = await sail(fleet, "カワセミ", { hash: a.hash, page: { route: ["**/src/app/rev.ts*", (r) => r.fulfill({ contentType: "text/javascript", body: "export const REV = 1;" })] } });
+    await b.press("Enter");
+    await b.at("online");
+    await b.press("Enter");
+    await b.stage("refused");
+    await b.until(() => document.querySelector(".lead").textContent.includes("版が違う"));
+    const lost = await sail({ ...fleet, harbor: new Harbor() }, "ツバメ", { hash: "#room=ABCDEF" });
+    await lost.press("Enter");
+    await lost.at("online");
+    await lost.press("Enter");
+    await lost.until(() => document.querySelector(".warn")?.textContent.includes("部屋がまだ見つからない"));
+    await lost.choose("この番号で部屋を開く");
+    await lost.stage("in");
+    const shut = new Harbor();
+    shut.close();
+    const dry = await sail({ ...fleet, harbor: shut }, "モズ", { hash: "#room=ABCDEF" });
+    await dry.press("Enter");
+    await dry.at("online");
+    await dry.press("Enter");
+    await dry.until(() => document.querySelector(".warn")?.textContent.includes("中継サーバーにつながらない"));
+    return "版違い、相手なし、中継なしを画面で伝える";
+  },
+};
+
+const ok = await runAll(scenes, only, Number(process.env.WIDTH ?? 1), () => undefined);
+for (const b of hulls.values()) await (await b).close();
+strait?.stdin.end();
+await server.close();
+process.exit(ok ? 0 : 1);

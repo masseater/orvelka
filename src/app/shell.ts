@@ -1,8 +1,12 @@
 import type { WebGPURenderer } from "three/webgpu";
 import type { Mood } from "../audio/music.ts";
 import { Sound } from "../audio/sound.ts";
+import type { BoutPlan } from "../net/bout.ts";
+import { codeIn, linkTo } from "../net/code.ts";
+import { Mesh, tearTicket, ticketFor } from "../net/mesh.ts";
 import { STAGES } from "../sim/stage.ts";
 import { fatal } from "../ui/fatal.ts";
+import { Signals } from "../ui/online.ts";
 import { Sheet } from "../ui/sheet.ts";
 import { quarry } from "../view/quarry.ts";
 import { Bench } from "./bench.ts";
@@ -10,23 +14,28 @@ import { desk } from "./desk.ts";
 import { DEVICE_NAME, Devices } from "./devices.ts";
 import { ANY, type Form, type Kind, formOf, sortie } from "./form.ts";
 import { Foundry, crew } from "./foundry.ts";
+import { Helm } from "./helm.ts";
 import { Lots } from "./lots.ts";
 import { Match, type MatchConfig, type Mode } from "./match.ts";
 import { type Frame, Menu, type Page, type Tone } from "./menu.ts";
+import { type News, Party } from "./party.ts";
+import { REV } from "./rev.ts";
 import { type SaveData, load, store, trim, watch, wipe } from "./save.ts";
 import type { App, Desk, Pose } from "./screens/app.ts";
 import { keyOf } from "./screens/app.ts";
 import { measured } from "./screens/bench.ts";
 import { drilled } from "./screens/drills.ts";
 import { firstRow, home, title } from "./screens/home.ts";
+import { embark, handsOf, matchHands, online, room } from "./screens/online.ts";
 import { SPEEDS, pause } from "./screens/pause.ts";
 import { result } from "./screens/result.ts";
 import { setup } from "./screens/setup.ts";
 import { Showroom } from "./showroom.ts";
 
 const POSE: Record<Pose, { shift: number; near: number; rise: number }> = {
-  title: { shift: 0.31, near: 66, rise: 0 }, home: { shift: 0.21, near: 62, rise: 0 }, setup: { shift: 0.04, near: 68, rise: 0.085 },
+  title: { shift: 0.31, near: 66, rise: 0 }, home: { shift: 0.21, near: 62, rise: 0 }, setup: { shift: 0.04, near: 68, rise: 0.085 }, room: { shift: 0.1, near: 74, rise: 0.085 },
 };
+const SAID: Record<News["what"], string> = { join: "が部屋に入った", back: "が戻った", lost: "の接続が切れた", left: "が部屋を出た" };
 const REST = 400;
 const SETTLE = 220;
 const LATE = 300;
@@ -58,6 +67,9 @@ export class Shell implements App {
   match: Match | null = null;
   blocked = false;
   silent = false;
+  party: Party | null = null;
+  private helm: Helm | null = null;
+  private signals: Signals;
   private room: Showroom | null = null;
   private probe: Bench | null = null;
   private loading = false;
@@ -92,6 +104,7 @@ export class Shell implements App {
     ui.append(this.note);
     this.sheet = new Sheet(page, this.menu, () => this.devices.prompt());
     ui.after(this.veil);
+    this.signals = new Signals(ui);
     this.veil.remove();
     this.note.hidden = true;
     this.quick = q.has("short");
@@ -112,8 +125,12 @@ export class Shell implements App {
     addEventListener("pagehide", () => this.flush());
     addEventListener("beforeunload", (e) => {
       const m = this.match;
-      if (m && !m.ended && (m.cfg.mode === "battle" || m.cfg.mode === "course") && !this.stay) e.preventDefault();
+      if (!m || m.ended || (m.cfg.mode !== "battle" && m.cfg.mode !== "course") || this.stay) return;
+      if (m.cfg.live && !m.cfg.humans.length) return;
+      e.preventDefault();
+      if (m.cfg.live) e.stopImmediatePropagation();
     });
+    addEventListener("hashchange", () => this.invited());
     document.addEventListener("fullscreenchange", () => {
       if (!this.desk.full && this.playing && !this.match?.cfg.live) this.halt("全画面を抜けたので止めた");
     });
@@ -260,7 +277,84 @@ export class Shell implements App {
     if (kind) {
       this.menu.put([home(this), setup(this, kind)]);
       this.play(sortie(kind, this.lots.cast(kind, this.form), { seed: this.seed(), cpu: this.q.has("cpu"), ...(kind === "course" ? { course: { id: "shoal", leg: 0 } } : {}) }));
-    } else this.menu.put([title(this)]);
+    } else if (!this.rejoin()) this.menu.put([title(this)]);
+  }
+
+  private rejoin(): boolean {
+    const code = codeIn(location.hash);
+    const ticket = code && ticketFor(code);
+    if (!ticket) return false;
+    this.begun = true;
+    if (!history.state) history.pushState(HELD, "");
+    this.menu.put([home(this), online(this, ticket.code)]);
+    this.enterRoom(ticket.code, ticket.founder, ticket.founder ? 4000 : 8000);
+    this.warm();
+    return true;
+  }
+
+  private invited(): void {
+    const code = codeIn(location.hash);
+    if (this.party) {
+      if (code === this.party.code) return;
+      this.mark(this.party.code);
+      this.menu.say("いまの部屋を出てから、招待リンクを開く");
+    } else if (code && this.begun && !this.match && !this.loading && !this.probe) this.menu.put([home(this), online(this, code)]);
+  }
+
+  private mark(code: string): void {
+    const page = location.href.split("#")[0]!;
+    history.replaceState(history.state, "", code ? linkTo(code, page) : page);
+  }
+
+  enterRoom(code: string, founder: boolean, opens = founder ? 0 : Number.POSITIVE_INFINITY): void {
+    const { name, hands, delay } = this.save.online;
+    this.party?.close();
+    this.party = new Party({
+      code, founder, opens, name, delay, rev: REV, hands: handsOf(this, hands),
+      reach: (at, first) => Mesh.reach(at, first), now: () => performance.now(), random: Math.random,
+    });
+    this.mark(code);
+    this.menu.open(room(this));
+  }
+
+  leaveRoom(): void {
+    this.party?.close();
+    this.party = null;
+    tearTicket();
+    this.mark("");
+    if (this.match) this.leave("online");
+    else this.menu.to("online");
+  }
+
+  private board(p: Party, plan: BoutPlan): void {
+    const { devices } = this;
+    const helm = new Helm(plan.levels, { now: () => performance.now(), hidden: () => document.hidden, focused: () => document.hasFocus(), busy: () => devices.away });
+    this.helm = helm;
+    devices.refuse("cancel");
+    this.signals.clear();
+    this.blip("ready");
+    this.play(embark(this, p, plan, (slot, own) => helm.read(slot, devices.read(own))));
+  }
+
+  private crew(p: Party, now: number): void {
+    for (const n of p.tick()) this.hail(p, n, now);
+    if (this.loading) return;
+    if (p.call) return this.board(p, p.call);
+    matchHands(this);
+    const m = this.match;
+    const live = m?.cfg.live && !m.ended ? m : null;
+    if (live && p.calledOff) {
+      this.leave("room");
+      return this.menu.say("全員が選んだので、試合を切り上げた");
+    }
+    const late = live?.cfg.live!.voyage.bout ? [] : p.late;
+    if (live && !this.menu.spec) this.signals.render(p.lamps(), now, late.length ? `${late.join("、")} の用意を待っている` : "");
+    else this.signals.clear();
+  }
+
+  private hail(p: Party, { what, no, name }: News, now: number): void {
+    this.blip(what === "join" || what === "back" ? "join" : "lost");
+    this.signals.tell(`${name} ${SAID[what]}${what !== "join" && what !== "back" && p.plan?.seats.includes(no) ? "。CPU が代わる" : ""}`, now);
   }
 
   private enter(): void {
@@ -279,8 +373,9 @@ export class Shell implements App {
     this.begun = true;
     if (history.state !== HELD) history.pushState(HELD, "");
     this.sound.blip("go");
-    this.menu.put([home(this)]);
-    this.menu.to("home", firstRow(this));
+    const code = codeIn(location.hash);
+    this.menu.put(code ? [home(this), online(this, code)] : [home(this)]);
+    if (!code) this.menu.to("home", firstRow(this));
     this.devices.hush();
     this.warm();
   }
@@ -345,6 +440,7 @@ export class Shell implements App {
     const k = this.lobby.findIndex((f) => f.page.id === page);
     const frames: Frame[] = k >= 0 ? this.lobby.slice(0, k + 1) : [{ page: home(this), at: page }];
     if (at) frames.at(-1)!.at = at;
+    this.party?.ashore();
     this.report = null;
     this.probe = null;
     this.note.hidden = true;
@@ -401,8 +497,8 @@ export class Shell implements App {
       this.save.lessons[cfg.drill] = 1;
       page = drilled(this, cfg.drill);
     } else {
-      if (cfg.mode === "battle" || cfg.mode === "course") this.save.replays = trim([r.replay, ...this.save.replays]);
-      page = result(this, { cfg, ended: r, seats: m.huds.map((h) => h.slot), ledger: m.ledger, world: m.world });
+      if ((cfg.mode === "battle" || cfg.mode === "course") && (!cfg.live || cfg.humans.length)) this.save.replays = trim([r.replay, ...this.save.replays]);
+      page = result(this, { cfg, ended: r, seats: m.huds.map((h) => h.slot), ...m.account });
     }
     this.keep();
     this.sound.quiet();
@@ -413,6 +509,11 @@ export class Shell implements App {
   }
 
   tick(now: number, mute = false): void {
+    this.turn(now, mute);
+    if (this.party) this.crew(this.party, now);
+  }
+
+  private turn(now: number, mute: boolean): void {
     const { devices, menu, sound } = this;
     if (this.dirty && now - this.dirty > REST) this.flush();
     this.now = now;
@@ -473,7 +574,8 @@ export class Shell implements App {
     if (devices.hit("pause")) return this.halt();
     if (m.cfg.mode === "replay") this.watching(m);
     else if (m.cfg.mode === "training") this.training(m);
-    const warp = Number(this.q.get("warp") ?? 0);
+    else if (m.cfg.live) this.sailing(m);
+    const warp = m.cfg.live ? 0 : Number(this.q.get("warp") ?? 0);
     for (let i = 0; i < warp && !m.ended; i++) m.step(false);
     m.frame(now, mute);
     if (m.ended) this.finish(m);
@@ -485,6 +587,14 @@ export class Shell implements App {
     if (devices.hit("order") || devices.tapped("KeyT")) m.resetTraining();
     if (m.training && devices.tapped("KeyR")) m.training.toggleRecord();
     m.huds[0]!.hint = m.drill ? `${key("order")} 位置を戻す   ${key("pause")} メニュー` : `${key("pause")} 相手の行動と表示を選ぶ   ${key("order")} 位置を戻す${devices.lastKind === "keys" ? "   R 記録の開始と終了" : ""}`;
+  }
+
+  private sailing(m: Match): void {
+    const { devices } = this;
+    const own = m.cfg.humans.length > 0;
+    if (!own) for (const { go, again } of devices.cues) if (!again && (go === "left" || go === "right")) m.look(go === "right" ? 1 : -1);
+    const hint = own ? (this.helm?.relieved ? "CPU が動かしている。どれか押すと戻る" : "") : `見学   ${devices.prompt().side} 視点   ${keyOf(this)("pause")} メニュー`;
+    for (const h of m.huds) h.hint = hint;
   }
 
   private watching(m: Match): void {

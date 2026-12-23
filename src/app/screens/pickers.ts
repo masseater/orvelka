@@ -1,7 +1,8 @@
 import { STAGES } from "../../sim/stage.ts";
 import { BURSTS, CPU, MACHINES } from "../../tuning.ts";
-import { type KeyOf, anyPanel, armsPanel, burstPanel, levelPanel, namePanel, stagePanel, traitPanel } from "../../ui/panels.ts";
-import { ANY, COSTS, ROSTER, type Seat } from "../form.ts";
+import { type KeyOf, anyPanel, armsPanel, burstPanel, keysPanel, levelPanel, namePanel, stagePanel, traitPanel } from "../../ui/panels.ts";
+import { ACTIONS, ACTION_NAME, DEVICES, DEVICE_NAME, isPad } from "../devices.ts";
+import { ANY, COSTS, ROSTER, type Seat, hand } from "../form.ts";
 import type { Panel, Row } from "../menu.ts";
 import type { App } from "./app.ts";
 
@@ -22,6 +23,9 @@ export const stageName = (v: number): string => (v === ANY ? "ランダム" : ST
 const burstName = (v: number): string => `${BURSTS[v]!.name} ${BURSTS[v]!.reading}`;
 
 const row = ({ at: _at, set: _set, ...own }: Choice, more: Partial<Row>): Row => ({ ...more, ...own });
+
+export const faceOf = ({ form, lots }: App, seat: Seat): number => (form[seat] === ANY ? lots.face(seat) : form[seat]);
+export const beside = (app: App, seat: Seat) => (): void => app.show(app.form[seat] === ANY && !app.lots.still(seat) ? ANY : faceOf(app, seat));
 
 export function drawnPanel(app: App, seat: Seat, show: (machine: number) => Panel): Panel {
   const i = app.lots.face(seat);
@@ -78,4 +82,17 @@ export function levelRow(c: Choice): Row {
     value: () => CPU.levels[c.at()]!.name, lead: "反応の遅れと、狙いの確かさが変わる", panel: () => levelPanel(c.at()),
     table: { columns: line(upTo(CPU.levels.length)), name: (v) => CPU.levels[v]!.name, at: c.at, pick: c.set },
   });
+}
+
+export function deviceRow(app: App, k: "devA" | "devB", label: string, head = ""): Row {
+  const f = app.form;
+  const id = DEVICES[f[k]]!;
+  return {
+    id: k, label, ...(head ? { head } : {}), value: () => `${DEVICE_NAME[id]}${app.devices.ready(id) ? "" : "(未接続)"}`,
+    lead: "もう一人と同じものを選ぶと入れ替わる", panel: () => keysPanel(DEVICE_NAME[id], !isPad(id) ? "配置はメニューの「セッテイ」で変えられる" : app.devices.padName(id) || "つないでから一度ボタンを押すと使える", ACTIONS.map((a) => [ACTION_NAME[a], app.devices.label(id, a)])),
+    change: (d) => {
+      hand(f, k, (f[k] + d + DEVICES.length) % DEVICES.length);
+      app.keep();
+    },
+  };
 }

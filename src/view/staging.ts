@@ -150,8 +150,8 @@ export class Staging {
   }
 
   get skippable(): boolean {
-    if (this.fixed || this.phase === "play") return false;
-    return this.phase === "open" ? this.t < this.span - LEAP - 10 : this.t >= HOLD && this.t < CLOSING;
+    if (this.phase === "play") return false;
+    return this.phase === "open" ? !this.fixed && this.t < this.span - LEAP - 10 : this.t >= HOLD && this.t < CLOSING;
   }
 
   get scene(): Scene & { u: number } {

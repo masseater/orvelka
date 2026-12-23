@@ -1,4 +1,5 @@
 import { Cpu } from "../ai/cpu.ts";
+import { Pulse } from "../net/pulse.ts";
 import { SYSTEM } from "../tuning.ts";
 import { fatal } from "../ui/fatal.ts";
 import { loadTypeface } from "../ui/typeface.ts";
@@ -64,6 +65,11 @@ if (shell && (await opened(shell))) {
     if (failed < GIVE_UP) requestAnimationFrame(loop);
     turn(now);
   };
+  const pulse = new Pulse(() => {
+    if (keep()) turn(performance.now(), true);
+  });
+  const keep = (): boolean => (pulse.on = document.hidden && shell.party !== null && failed < GIVE_UP);
+  document.addEventListener("visibilitychange", keep);
   let fake = 0;
   const drive = (n: number, show = true): void => {
     for (let i = 0; i < n; i++) {

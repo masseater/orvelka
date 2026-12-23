@@ -12,6 +12,7 @@ export default defineConfig({
   base: "./",
   build: { target: "esnext", chunkSizeWarningLimit: 3000 },
   worker: { format: "es" },
+  optimizeDeps: { include: ["@trystero-p2p/nostr"] },
   define: { __REV__: rules.digest().readUInt32BE() },
   test: { include: ["tests/**/*.test.ts"], testTimeout: 60000 },
 });

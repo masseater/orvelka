@@ -1,12 +1,12 @@
 import { STAGES } from "../../sim/stage.ts";
 import { BURSTS, CPU, MACHINES } from "../../tuning.ts";
-import { type Seat as Chair, type KeyOf, armsPanel, keysPanel, lineupPanel } from "../../ui/panels.ts";
+import { type Seat as Chair, type KeyOf, armsPanel, lineupPanel } from "../../ui/panels.ts";
 import { COURSES } from "../course.ts";
-import { ACTIONS, ACTION_NAME, DEVICES, DEVICE_NAME, isPad } from "../devices.ts";
-import { ANY, type Kind, type Seat, hand, sortie } from "../form.ts";
+import { DEVICES, DEVICE_NAME } from "../devices.ts";
+import { ANY, type Kind, type Seat, sortie } from "../form.ts";
 import type { Page, Row } from "../menu.ts";
 import { type App, keyOf } from "./app.ts";
-import { type Choice, burstRow, drawnPanel, levelRow, line, machineRow, stageName, stageRow, upTo } from "./pickers.ts";
+import { type Choice, beside, burstRow, deviceRow, drawnPanel, faceOf, levelRow, line, machineRow, stageName, stageRow, upTo } from "./pickers.ts";
 
 export const KIND_NAME: Record<Kind, string> = { tag: "2×2 タッグ", solo: "1×1", pair: "フタリ", training: "トレーニング", course: "コース" };
 
@@ -30,21 +30,10 @@ export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id, from = -1
     if (kind !== "pair") return keyOf(app);
     return k === "me" || k === "mate" ? (a) => app.devices.label(DEVICES[f[k === "me" ? "devA" : "devB"]]!, a) : undefined;
   };
-  const face = (k: Seat): number => (f[k] === ANY ? lots.face(k) : f[k]);
-  const beside = (k: Seat) => (): void => app.show(f[k] === ANY && !lots.still(k) ? ANY : face(k));
+  const face = (k: Seat): number => faceOf(app, k);
   const machine = (k: Seat, label: string, head?: string): Row => machineRow(app, of(k, label, head ? { head } : {}), { seat: k, keys: keys(k) });
-  const burst = (k: "meBurst" | "mateBurst", label: string): Row => ({ ...burstRow(of(k, label)), focus: beside(k === "meBurst" ? "me" : "mate") });
-  const device = (k: "devA" | "devB", label: string, head: string): Row => {
-    const id = DEVICES[f[k]]!;
-    return {
-      id: k, label, head, focus: beside(k === "devA" ? "me" : "mate"), value: () => `${DEVICE_NAME[id]}${app.devices.ready(id) ? "" : "(未接続)"}`,
-      lead: "もう一人と同じものを選ぶと入れ替わる", panel: () => keysPanel(DEVICE_NAME[id], !isPad(id) ? "配置はメニューの「セッテイ」で変えられる" : app.devices.padName(id) || "つないでから一度ボタンを押すと使える", ACTIONS.map((a) => [ACTION_NAME[a], app.devices.label(id, a)])),
-      change: (d) => {
-        hand(f, k, (f[k] + d + DEVICES.length) % DEVICES.length);
-        app.keep();
-      },
-    };
-  };
+  const burst = (k: "meBurst" | "mateBurst", label: string): Row => ({ ...burstRow(of(k, label)), focus: beside(app, k === "meBurst" ? "me" : "mate") });
+  const device = (k: "devA" | "devB", label: string, head: string): Row => ({ ...deviceRow(app, k, label, head), focus: beside(app, k === "devA" ? "me" : "mate") });
 
   return {
     id: "setup", make: () => {
@@ -95,7 +84,7 @@ export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id, from = -1
         ],
       }[kind]();
       return {
-        title: kind === "course" ? course.name : KIND_NAME[kind], rows: rows.map((r) => ({ focus: beside("me"), ...r })), fine: true, enter: () => {
+        title: kind === "course" ? course.name : KIND_NAME[kind], rows: rows.map((r) => ({ focus: beside(app, "me"), ...r })), fine: true, enter: () => {
           app.pose("setup");
           app.stand(kind === "course" ? to.stage : f.stage);
         }, start: go.off ? undefined : launch,

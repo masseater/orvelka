@@ -74,7 +74,8 @@ export function pause(app: App, m: Bout, why = ""): Page {
         { id: "guide", label: "アソビカタ", ...(t ? { head: "ほか" } : {}), act: () => app.menu.open(guide(app)) }, { id: "settings", label: "セッテイ", act: () => app.menu.open(settings(app)) },
         ...(t || live ? [] : [{ id: "again", label: watching ? "最初から見る" : "最初からやり直す", ...sure("今の試合を捨てて、同じ組で始めからやり直す"), act: () => app.again() }]),
         ...(watching || cfg.drill || live ? [] : [{ id: "setup", label: "編成を変える", ...sure("今の試合を捨てて、編成に戻る"), act: () => app.leave("setup") }]),
-        live ? { id: "quit", label: "対戦をやめる", sure: live.sure, act: live.leave } : { id: "quit", label: { drills: "ケイコの一覧へ", replays: "リプレイの一覧へ", home: "やめてメニューへ" }[list], ...sure("今の試合を捨てて、メニューに戻る"), act: () => app.leave(list, cfg.drill) },
+        ...(live?.exits() ?? []),
+        live ? live.leave() : { id: "quit", label: { drills: "ケイコの一覧へ", replays: "リプレイの一覧へ", home: "やめてメニューへ" }[list], ...sure("今の試合を捨てて、メニューに戻る"), act: () => app.leave(list, cfg.drill) },
       ],
     }),
   };

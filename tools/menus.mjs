@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import { launch } from "./browser.mjs";
 import { URL, open, runAll } from "./driver.mjs";
+import { Harbor } from "./harbor.mjs";
 
 const only = process.argv[2]?.split(",");
 const SIZES = (process.argv[3] ?? "1280x595,1280x720,1024x768,1920x950,820x1100").split(",").map((s) => s.split("x").map(Number));
@@ -642,7 +643,7 @@ const scenes = {
     return "起動、押し続け、ブラウザの戻る(題名からは1回でページを出る)";
   },
 
-  async room(opened) {
+  async code(opened) {
     const t = await begin(opened, { init: PADS, context: { permissions: ["clipboard-read", "clipboard-write"] } });
     const { page } = t;
     const code = () => page.evaluate(() => window.code);
@@ -672,45 +673,7 @@ const scenes = {
     must((await code()).text === "ABCD23" && (await page.locator(".code .on").count()) === 1, `貼ると ${JSON.stringify(await code())}`);
     await t.press("Escape");
     must((await code()).text === "KW73Z", "貼ったあと元に戻せない");
-    await t.press("Escape");
-    await t.choose("2×2 タッグ");
-    await t.choose("シュツゲキ");
-    await t.inMatch("battle");
-    await page.evaluate(() => {
-      const { shell, match } = window.orvelka;
-      shell.play({ ...match.cfg, live: { state: () => "", sure: "相手の勝ちになる", leave: () => shell.leave("home"), rows: () => [{ id: "rematch", label: "もう一度" }] } });
-    });
-    await t.inMatch("battle");
-    const frame = () => page.evaluate(() => window.orvelka.match.world.frame);
-    const runs = async (what) => {
-      const at = await frame();
-      await t.drive(20);
-      must((await frame()) >= at + 18, `${what}: 試合が止まった`);
-    };
-    await page.evaluate(() => {
-      dispatchEvent(new Event("blur"));
-      Object.defineProperty(document, "hidden", { value: true, configurable: true });
-      document.dispatchEvent(new Event("visibilitychange"));
-      delete document.hidden;
-      document.dispatchEvent(new Event("fullscreenchange"));
-    });
-    must((await t.title()) === null, "別の窓へ移っただけでメニューが開いた");
-    await runs("別の窓へ移る");
-    await t.press("Escape");
-    await t.expect("メニュー", "止めない試合のメニュー");
-    await page.keyboard.down("KeyW");
-    await runs("メニューを開く");
-    must(await page.evaluate(() => window.orvelka.match.tracks[0].slice(-10).every((w) => w === 5)), "メニューの操作が試合に入った");
-    await page.keyboard.up("KeyW");
-    await t.press("Escape");
-    await t.press("Escape");
-    for (let k = 0; k < 40 && (await t.title()) === "メニュー"; k++) await t.drive(600);
-    await t.drive(45);
-    const rows = await page.evaluate(() => window.orvelka.sheet.spec.rows.map((r) => r.label));
-    must(rows[0] === "もう一度" && rows.at(-1) === "対戦をやめる", `結果の行が ${rows.join("、")}`);
-    await t.choose("対戦をやめる");
-    await t.arrive("メニュー");
-    return "キーボード、パッド、貼り付けで打つ、止めない試合を開いたまま決着まで";
+    return "キーボード、パッド、貼り付けで打つ";
   },
 
   async slow(opened) {
@@ -791,7 +754,7 @@ const scenes = {
 };
 
 for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => {
-  const t = await begin(opened, { size });
+  const t = await begin(opened, { size, harbor: new Harbor() });
   const all = [];
   let count = 0;
   const look = async (where) => {
@@ -845,6 +808,19 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
     }
     await t.press("Escape");
   }
+  await t.choose("ツウシンタイセン");
+  await walk("ツウシンタイセン");
+  await t.choose("部屋をつくる");
+  await t.until(() => window.orvelka.shell.party.stage === "in");
+  const crowd = (names) => t.page.evaluate((list) => {
+    const { room } = window.orvelka.shell.party;
+    for (const [i, name] of list.entries()) room.greet({ k: "hello", id: `${name}${room.table.turn}`, hops: 0, proto: 1, rev: room.options.rev, name, hands: [{ machine: i, burst: 0 }] });
+  }, names);
+  await walk("ヘヤ ひとり");
+  await crowd(["ガギグゲゴザジズ", "WWWWWWWW", "ヴヴヴヴヴヴヴヴ", "カワセミ", "ツバメ", "モズ", "シジュウカラ"]);
+  await walk("ヘヤ 満員");
+  await t.choose("試合の決まり");
+  await walk("シアイノキマリ");
   must(!all.length, `${all.length}件\n${all.slice(0, 12).join("\n")}`);
   return `${count}か所を点検`;
 };

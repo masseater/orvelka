@@ -1,6 +1,8 @@
 import { CanvasTarget, type WebGPURenderer } from "three/webgpu";
 import { Cpu } from "../ai/cpu.ts";
 import type { Ear, Sound } from "../audio/sound.ts";
+import { SEATS } from "../net/timeline.ts";
+import { type Voyage, pace } from "../net/voyage.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { type MatchSetup, type World, bySlot, createWorld } from "../sim/state.ts";
 import { hashWorld, stepWorld } from "../sim/world.ts";
@@ -12,6 +14,7 @@ import { DRILLS, Drill } from "./drill.ts";
 import type { Kind } from "./form.ts";
 import { Ledger } from "./ledger.ts";
 import type { Row } from "./menu.ts";
+import { Recount } from "./recount.ts";
 import { REV } from "./rev.ts";
 import { type SaveData, type SavedReplay, packWords, unpackWords } from "./save.ts";
 import { Training } from "./training.ts";
@@ -19,10 +22,13 @@ import { Training } from "./training.ts";
 export type Mode = "battle" | "course" | "training" | "replay" | "bench";
 
 export interface Live {
+  voyage: Voyage;
+  clock: (now: number) => number;
+  drawn: () => void;
   state: () => string;
-  sure: string;
-  leave: () => void;
   rows: () => Row[];
+  exits: () => Row[];
+  leave: () => Row;
 }
 
 export interface MatchConfig {
@@ -37,9 +43,9 @@ export interface MatchConfig {
   kind?: Kind;
   lots?: boolean;
   course?: { id: string; leg: number };
+  names?: Record<number, string>;
   live?: Live;
-  brief?: true;
-  fixed?: true;
+  brief?: boolean;
 }
 
 export interface Result {
@@ -52,6 +58,10 @@ export interface Result {
 
 const STEP = 1000 / 60;
 const AFTER = 150;
+const RECOUNT = 60;
+const RUSH = 600;
+const CATCH = 4;
+const WARMED = 6;
 
 export class Match {
   readonly world: World;
@@ -71,6 +81,8 @@ export class Match {
   private beats = 0;
   private struck = false;
   private sealed: Result | null = null;
+  private recount: Recount | null = null;
+  private drawn = 0;
   private gaps: number[] = [];
   private refresh = STEP;
   private extra: HTMLCanvasElement | null = null;
@@ -83,13 +95,13 @@ export class Match {
 
   constructor(readonly renderer: WebGPURenderer, readonly cfg: MatchConfig, private devices: Devices, private sound: Sound, private save: SaveData, host: HTMLElement) {
     this.stage = host;
-    this.world = createWorld(cfg.setup);
+    this.world = cfg.live?.voyage.world ?? createWorld(cfg.setup);
     this.play = cfg.replay ? unpackWords(cfg.replay.words) : null;
     this.drill = cfg.drill ? new Drill(DRILLS.find((d) => d.id === cfg.drill)!, (a) => this.keyName(0, a)) : null;
     this.drill?.place(this.world);
     if (cfg.clip && this.play) while (this.world.frame < cfg.clip.from) stepWorld(this.world, this.words());
     const views = cfg.humans.length ? cfg.humans.map((h) => h.slot) : [cfg.clip?.slot ?? cfg.replay?.seat ?? 0];
-    this.minds = cfg.drill ? [] : this.world.fighters.filter((f) => !cfg.humans.some((h) => h.slot === f.slot) || cfg.mode === "bench").map((f) => new Cpu(f.slot, cfg.levels[f.slot] ?? 2, cfg.setup.seed));
+    this.minds = cfg.drill || cfg.live ? [] : this.world.fighters.filter((f) => !cfg.humans.some((h) => h.slot === f.slot) || cfg.mode === "bench").map((f) => new Cpu(f.slot, cfg.levels[f.slot] ?? 2, cfg.setup.seed));
     this.training = cfg.mode === "training" && !cfg.drill ? new Training(views[0]!, 2) : null;
     if (this.training) this.training.options = { ...save.training };
     const main = renderer.getCanvasTarget();
@@ -107,8 +119,9 @@ export class Match {
     });
     const staged = !cfg.clip && !cfg.drill && cfg.mode !== "training" && cfg.mode !== "bench";
     this.view = new BattleView(renderer, this.world, views.map((slot, i) => ({ slot, target: targets[i]! })), cfg.mode === "bench" ? "high" : save.settings.quality, {
-      opening: !staged ? null : cfg.brief || cfg.mode === "replay" ? "brief" : "full", ends: staged, fixed: !!cfg.fixed,
+      opening: !staged ? null : cfg.brief || cfg.mode === "replay" ? "brief" : "full", ends: staged, fixed: !!cfg.live,
     });
+    if (cfg.names) for (const h of this.huds) h.names = cfg.names;
     if (cfg.title) for (const h of this.huds) h.heading = { mark: `ダイ${(cfg.course?.leg ?? 0) + 1}セン`, title: cfg.title };
     for (const v of this.view.viewers) v.follow.shake = save.settings.shake;
     this.boxes = new HitBoxes(this.view.arena.scene);
@@ -156,6 +169,7 @@ export class Match {
   }
 
   private words(): number[] {
+    if (this.recount) return [];
     if (this.play) return this.play.map((t) => t[this.world.frame] ?? NEUTRAL);
     const out = [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL];
     for (const m of this.minds) out[m.slot] = m.think(this.world);
@@ -180,15 +194,61 @@ export class Match {
     this.beats++;
     s.beat(this.struck);
     this.struck = false;
-    if (s.holds) {
-      this.view.tick();
-      this.hear({ ...s.world, events: [] });
-    } else if ((this.flow += s.pace) > 0.999) {
+    if (s.holds) this.pose();
+    else if ((this.flow += s.pace) > 0.999) {
       this.flow = Math.max(0, this.flow - 1);
       this.advance(true);
     }
     this.sound.stage(s.cues, s.world, this.ears());
-    if (s.done && !this.ended) this.finish();
+    this.recount?.run(s.done ? RUSH : RECOUNT);
+    if (s.done && !this.ended && this.recount?.done !== false) this.finish();
+  }
+
+  private pose(): void {
+    this.view.tick();
+    this.hear({ ...this.view.staging.world, events: [] });
+  }
+
+  get account(): { ledger: Ledger; world: World } {
+    return this.recount ?? this;
+  }
+
+  private sail(now: number, gap: number): void {
+    const { voyage, clock } = this.cfg.live!;
+    const s = this.view.staging;
+    const at = clock(now);
+    const phase = voyage.phase(at);
+    const waits = s.t + 1 - s.span;
+    if (!voyage.bout || (s.t < 0 && phase < waits)) return this.run(gap, 1, () => {
+      this.beats++;
+      this.pose();
+    });
+    this.bank = 0;
+    const { steps, alpha } = phase < 0 ? pace(waits, phase, this.refresh) : voyage.due(at, this.refresh);
+    this.part = alpha;
+    if (phase < 0) return this.enter(steps);
+    s.close();
+    voyage.step(steps, () => {
+      this.beats++;
+      this.steps++;
+      this.present();
+      this.sound.stage(s.cues, s.world, this.ears());
+      s.beat();
+    });
+    if (!this.world.over) return;
+    const { end, log } = voyage.bout!.timeline;
+    this.recount = new Recount(this.cfg.setup, SEATS.map((n) => Array.from({ length: end!.frame }, (_, f) => log[n]!.at(f))));
+  }
+
+  private enter(steps: number): void {
+    const s = this.view.staging;
+    for (let left = steps; left > 0; left--) {
+      s.beat();
+      if (left > CATCH) continue;
+      this.beats++;
+      this.pose();
+      this.sound.stage(s.cues, s.world, this.ears());
+    }
   }
 
   private advance(show: boolean): void {
@@ -202,9 +262,13 @@ export class Match {
     if (this.drill) this.practice(this.drill);
     this.steps++;
     this.training?.after(world);
-    if (world.over === 1) this.sealed = this.seal();
+    if (world.over === 1) this.sealed = this.seal(world, this.tracks);
     if (!this.ended && (this.cfg.clip ? world.over === AFTER || world.frame >= this.cfg.clip.until : world.over >= AFTER && !(show && view.staging.ends))) this.finish();
-    if (!show) return;
+    if (show) this.present();
+  }
+
+  private present(): void {
+    const { world, view } = this;
     view.staging.watch(world);
     view.tick();
     for (const h of this.huds) h.tick(world);
@@ -230,24 +294,24 @@ export class Match {
     if (d.done > 100 && !this.ended) this.finish();
   }
 
-  private seal(): Result {
-    const w = this.world;
+  private seal(w: World, words: readonly number[][]): Result {
     const names = w.fighters.length;
     const hash = hashWorld(w);
     return {
       winner: w.winner, frames: w.frame, hash,
       replay: this.cfg.replay ?? {
-        name: `${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(this.tracks), frames: w.frame, hash, winner: w.winner, seat: this.cfg.humans[0]?.slot ?? w.fighters[0]!.slot, rev: REV, kept: false,
+        name: `${this.cfg.live ? "通信 " : ""}${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(words), frames: w.frame, hash, winner: w.winner, seat: this.cfg.humans[0]?.slot ?? w.fighters[0]!.slot, rev: REV, kept: false,
       },
       fighters: w.fighters.map((f) => ({ slot: f.slot, machine: f.machine, dealt: f.dealt, kills: f.kills, deaths: f.deaths, team: f.team })),
     };
   }
 
   private finish(): void {
-    this.ended = this.sealed ?? this.seal();
+    const { recount, world, tracks } = this;
+    this.ended = recount ? this.seal(recount.world, recount.words) : (this.sealed ?? this.seal(world, tracks));
   }
 
-  private run(now: number, speed: number, beat: () => void): void {
+  private lap(now: number): number {
     const gap = this.last ? now - this.last : STEP;
     this.last = now;
     if (gap < 60) {
@@ -255,6 +319,10 @@ export class Match {
       if (this.gaps.length > 50) this.gaps.shift();
       if (this.gaps.length > 20) this.refresh = this.gaps.slice().sort((a, b) => a - b)[Math.floor(this.gaps.length / 2)]!;
     }
+    return gap;
+  }
+
+  private run(gap: number, speed: number, beat: () => void): void {
     if (Math.abs(this.refresh - STEP) < 0.9 && gap < STEP * 1.5 && speed === 1) {
       beat();
       this.bank = 0;
@@ -274,19 +342,21 @@ export class Match {
     const { over, winner } = this.world;
     const before = this.beats;
     if (this.paused) this.last = 0;
+    else if (this.cfg.live && !this.recount) this.sail(now, this.lap(now));
     else {
-      this.struck = this.devices.struck;
+      this.struck = this.devices.struck && !this.devices.away;
       const drag = !this.view.staging.ends && over > 0 && over < 40 && winner !== 2;
-      this.run(now, this.speed * (drag ? 0.3 : 1), () => this.beat());
+      this.run(this.lap(now), this.speed * (drag ? 0.3 : 1), () => this.beat());
     }
     if (this.beats !== before) this.devices.settle();
     if (!mute) this.draw(this.part);
+    if (++this.drawn === WARMED) this.cfg.live?.drawn();
   }
 
   idle(now: number, mute = false): void {
     this.resize();
     const { staging } = this.view;
-    if (this.ended && staging.holds) this.run(now, 1, () => {
+    if (this.ended && staging.holds) this.run(this.lap(now), 1, () => {
       staging.beat();
       this.view.tick();
     });
