@@ -98,6 +98,16 @@ def stomp(i, r):
     return layer((slam, 0), (foot, -2), (hull, -5), (low, 1), (chain, -12, 40), (debris(i, r, 0.9), -13, 30))
 
 
+@sound(-14, 4, 1.0, glue=2, drive=3)
+def thud(i, r):
+    slam = decay(take("f:406197", 0.9, semi=-6 - 0.9 * i, tail=0.5), 1.0)
+    lead = iron(GOOD[(i * 2 + 1) % len(GOOD)], 0.7, -16 + 1.3 * i, 0.4)
+    low = decay(eq(take("f:189778", 0.6, hit=i % 3, semi=-8), ("lp", 210), ("bell", 62, 4, 1)), 0.45)
+    chain = vol(eq(take("f:386213", 0.7, semi=-4 + 1.5 * i), ("hp", 380), ("lp", 9000)), [(0, 0), (0.2, -4), (0.7, -30)])
+    salt = vol(eq(take("f:386145", 0.5, semi=-6 + i), ("hp", 350), ("lp", 6500)), [(0, -8), (0.05, 0), (0.45, -32)])
+    return layer((slam, 0), (lead, -5), (low, 0), (chain, -7, 25), (salt, -9, 12), (debris(i, r, 0.8), -14, 60))
+
+
 @sound(-28, 6, 0.42, glue=1.6, drive=1)
 def walk(i, r):
     foot = decay(take(STOMP[i % 4], 0.42, hit=i % 2, semi=4 - i * 0.6, tail=0.2), 0.5)

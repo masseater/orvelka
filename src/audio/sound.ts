@@ -333,7 +333,8 @@ export class Sound {
         say(e.v >= 9 ? "boom" : "blast", e, "near", { gain: clamp(0.7 + e.v / 24, 0.7, 1.2) });
         break;
       case "wall":
-        if (this.once(e.v ? "hop" : "wall", 0.035)) say(e.v ? "hop" : "tick", e, e.v ? "near" : "far");
+        if (e.s === "lob") say("thud", e, "near", { gain: 1.5 });
+        else if (this.once(e.v ? "hop" : "wall", 0.035)) say(e.v ? "hop" : "tick", e, e.v ? "near" : "far");
         break;
       case "fizzle": {
         const rank = ours ? "near" : "far";

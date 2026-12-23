@@ -103,6 +103,7 @@ export const SOUNDS = [
   "surge",
   "sweep",
   "swing",
+  "thud",
   "tick",
   "time",
   "topple",
