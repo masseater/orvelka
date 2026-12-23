@@ -248,7 +248,9 @@ export class Music {
     if (this.verdict === name && this.deck && this.deck.begun < c.currentTime + wait) return;
     this.verdict = name;
     const turn = ++this.turn;
+    const { mood } = this;
     this.mood = "off";
+    if (SIDES[mood]) void this.prepare(mood);
     const d = this.deck;
     if (d) {
       if (d.begun > c.currentTime) d.node.stop();
