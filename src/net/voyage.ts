@@ -87,7 +87,7 @@ export class Voyage {
   revised(now: number): boolean {
     const b = this.bout;
     if (!this.seen || !b) return false;
-    b.follow();
+    this.room.follow();
     if (b.over) return b.verdict().hash !== this.seen.hash;
     this.doubt ||= now;
     return this.room.running && now - this.doubt > DOUBT && b.phase(now) - b.final < SILENT;

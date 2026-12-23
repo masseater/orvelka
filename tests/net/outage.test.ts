@@ -141,6 +141,37 @@ test("4人の途中で、まとめ役の人にだけ何も届かなくなって�
   }
 });
 
+test("4人の途中で、まとめ役の人にだけ1秒あまり何も届かなくなっても、戻ったときに、ほかの3人の入力は消えない", () => {
+  for (const last of [900, 1200, 1500]) for (const seed of [231, 232, 233]) {
+    const v = voyage(seed, wifi, 4);
+    const [host, ...rest] = v.crew;
+    v.underway(9000, () => {
+      v.sea.fail(host!.id, v.sea.now + last);
+      for (const c of rest) v.sea.block(c.id, host!.id, v.sea.now + last);
+    });
+    v.sea.sail(6000 + 9000 + last + 3000);
+    expect(host!.room.hosting).toBe(true);
+    expect(rest.map((c) => dropped(c, seatOf(c))), `${last} ${seed}`).toEqual([0, 0, 0]);
+  }
+});
+
+test.each([[3, 1500], [3, 3000], [3, 12000], [4, 1500], [4, 3000], [4, 12000]])("%i人の途中で、まとめ役ともう1人の回線が%iミリ秒そろって切れ、先に2人どうしがつながり直しても、続けていた人の試合は巻き戻らない", (n, last) => {
+  for (const seed of [241, 242]) {
+    const v = voyage(seed, wifi, n);
+    const [a, b, ...rest] = v.crew;
+    const logs = rest.map(rolls);
+    v.underway(9000, () => {
+      const back = v.sea.now + last;
+      for (const c of [a!, b!]) v.sea.isolate(c.id, back + 400);
+      v.sea.cut(a!.id, b!.id, back);
+    });
+    v.sea.sail(6000 + 9000 + last + 5000);
+    expect(logs.map((l) => l.back)).toEqual(rest.map(() => 0));
+    for (const c of rest) expect(dropped(c, seatOf(c))).toBe(0);
+    expect(hosts(v.crew)).toBe(1);
+  }
+});
+
 test("1人が抜けたあと、まとめ役の人にだけ何も届かなくなっても、残りの1人の入力は消えない", () => {
   const v = voyage(222, wifi, 3);
   const [lost, deaf, other] = v.crew;

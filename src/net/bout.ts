@@ -122,9 +122,7 @@ export class Bout {
 
   tick(now: number, to: number, read: (slot: number) => number, court: Court | null): Pass {
     if (to > this.timeline.head && !this.over) for (const s of this.mine) this.say(s, to, read(s));
-    const present = this.watch(now);
-    this.testify(present);
-    if (court && !this.over) this.judge(present, court);
+    this.attend(now, court);
     return this.timeline.advance(Math.min(to, this.final + (this.mine.length || this.over ? FARTHEST : 0)), this.final);
   }
 
@@ -132,8 +130,15 @@ export class Bout {
     this.solo = this.phase(now);
   }
 
-  follow(): void {
+  follow(now: number, court: Court | null): void {
+    this.attend(now, court);
     if (!this.over) this.timeline.advance(this.final, this.final);
+  }
+
+  private attend(now: number, court: Court | null): void {
+    const present = this.watch(now);
+    this.testify(present);
+    if (court && !this.over) this.judge(present, court);
   }
 
   private say(slot: number, to: number, word: number): void {
@@ -215,7 +220,8 @@ export class Bout {
     const seen = this.ruled.get(this.me) ?? [0, 0, 0, 0];
     w.count(since);
     for (const s of SEATS) {
-      const until = Math.max(since, Math.min(seen[s]!, since + BULK));
+      const known = this.plan.seats[s] === this.me ? Math.max(...[...this.ruled.values()].map((r) => r[s]!)) : seen[s]!;
+      const until = Math.max(since, Math.min(known, since + BULK));
       w.count(until);
       w.runs(since, until, (f) => Math.max(0, this.timely[s]!.at(f)));
     }
