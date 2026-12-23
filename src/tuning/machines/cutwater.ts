@@ -3,7 +3,7 @@ import * as cam from "../cameras.ts";
 import { STRINGS, flurry, launcher, muzzleShot, pointBlank, pounce, through } from "../forms.ts";
 import { type MachineSpec, type MoveKey, shot, stage, swing } from "../moves.ts";
 
-const wake = shot({ look: "fin", dmg: 44, corr: 0.15, down: 1, speed: 5, home: 0, radius: 2.4, life: 26, pierce: true });
+const wake = shot({ look: "wave", dmg: 44, corr: 0.15, down: 1, speed: 5, home: 0, radius: 2.4, life: 26, pierce: true });
 const chain: readonly MoveKey[] = [...STRINGS, "melee.reel"];
 
 export const cutwater: MachineSpec = {

@@ -8,6 +8,7 @@ import { SHAFT } from "./beams.ts";
 import { GLOW } from "./glows.ts";
 import { clamp } from "./keys.ts";
 import { ASH, Kit, SOOT, SPARK, type Shake } from "./kit.ts";
+import { fired } from "./motion.ts";
 import { BOOK } from "./plume.ts";
 import type { StageLook } from "./stagebuild.ts";
 import { ARC, type Edge } from "./trails.ts";
@@ -155,7 +156,8 @@ export class Effects {
     const at = new Vector3(e.x, e.y, e.z);
     let pos = at.clone();
     const name = names?.[n % names.length];
-    if (actor && f && name && actor.rig.model.muzzles[name]) {
+    const own = !!f && fired(e, f);
+    if (own && actor && name && actor.rig.model.muzzles[name]) {
       actor.place(w, f, 1);
       pos = actor.point(name);
     }
@@ -185,7 +187,7 @@ export class Effects {
       kit.glows.add(GLOW.orb, { at: p, size: 3.6 * big, color: kit.sides.tone(team, 2.2, 0.1), life: 7, alpha: 0.7, hold: 0.2 });
       kit.sparks(p, Math.round(4 * big), 1.4, { way, spread: 0.5, life: 10, size: 0.09, color: kit.sides.tone(team, 5, 0.5) });
     }
-    if (f && big > 1.2 && f.y - groundAt(w.stage, f.x, f.z, f.y) < 2) kit.puffs([f.x, f.y, f.z], 10, { stage: w.stage, size: 2.4, speed: 0.8 * big, alpha: 0.55, life: 34, ring: 3 });
+    if (own && big > 1.2 && f.y - groundAt(w.stage, f.x, f.z, f.y) < 2) kit.puffs([f.x, f.y, f.z], 10, { stage: w.stage, size: 2.4, speed: 0.8 * big, alpha: 0.55, life: 34, ring: 3 });
     if (big > 1.2) kit.quake(at.x, at.y, at.z, 0.35 * big, e.a);
   }
 

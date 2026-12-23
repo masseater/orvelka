@@ -68,7 +68,7 @@ describe("弾を割る舳先", () => {
   test("受けた弾は左右へ走る波になり、横にいる敵へ当たる", () => {
     const r = cut("5*4 A");
     expect(count(r, "deflect")).toBe(1);
-    expect(r.log.filter((e) => e.t === "shoot" && e.s === "cutwater.spmelee|fin").length).toBe(2);
+    expect(r.log.filter((e) => e.t === "shoot" && e.s === "cutwater.spmelee|wave").length).toBe(2);
     expect(hurt(r, 0)).toEqual([]);
     expect(hurt(r, 3, "cutwater.spmelee")).toEqual([act("cutwater.spmelee").barrier!.split!.dmg]);
   });

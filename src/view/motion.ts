@@ -74,7 +74,7 @@ const FLAT = new Vector3(1, 0, 1);
 const NUDGE = 0.32;
 const DETOUR: Record<Side, Vector3> = { R: new Vector3(-0.6, 0.35, 0.7), L: new Vector3(0.6, 0.35, 0.7) };
 
-const fired = (e: SimEvent, f: Fighter): boolean => e.t === "shoot" && e.a === f.slot && e.v === 0 && Math.hypot(e.x - f.x, e.y - f.y - 8, e.z - f.z) < REACH;
+export const fired = (e: SimEvent, f: Fighter): boolean => e.t === "shoot" && e.a === f.slot && e.v === 0 && Math.hypot(e.x - f.x, e.y - f.y - 8, e.z - f.z) < REACH;
 
 const grip = (): Grip => ({ h: new Vector3(), d: new Vector3(), e: new Vector3() });
 const PARTS = ["h", "d", "e"] as const;

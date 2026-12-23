@@ -86,7 +86,7 @@ export const fender: MachineSpec = {
       spawns: spread(12, (i) => ({ at: 30 + i * 5, from: [i % 2 ? 4 : -4, 11, 4], yaw: (((i * 5) % 7) - 3) * 8 * DEG, shot: shot({ look: "buoy", dmg: 48, corr: 0.08, down: 0.6, speed: 4.4, home: 1.2 * DEG, radius: 2.8, life: 120 }) })),
     },
   },
-  counterShot: pounce("fender.bound", "弾み返し", "受けた弾の勢いで跳ね、レバーの方向へ落ちて踏みつける。地面でもう一度弾む", { lift: 1.5, speed: 3.1, sink: 2.3, bounce: 1.25 }, { dmg: 84, down: 1.8 }, {
+  counterShot: pounce("fender.bound", "弾み返し", "受けた弾の勢いで跳ね、レバーの方向へ落ちて踏みつける。地面でもう一度弾む", { lift: 1.5, speed: 3.1, sink: 2.3, bounce: 1.25 }, { dmg: 84, down: 1.8, reach: 18, arc: 180 * DEG }, {
     cost: undefined, use: undefined, face: "lever", barrier: { from: 0, to: 12, around: true }, glide: { from: 1, to: 26, speed: 2.4, toward: "lever", lift: 1.5 },
   }),
   counterBack: {
