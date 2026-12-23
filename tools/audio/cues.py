@@ -45,20 +45,44 @@ def yoi(i, r):
     return layer((bell(), 0), (tie(), -8), (bell(), 0, 230), (tie(), -8, 230))
 
 
-@sound(-9, 1, 2.8, glue=1.7, drive=2)
-def kakare(i, r):
-    shape = [(0, -24), (0.08, -2), (0.2, 0), (1.1, -2), (1.7, -14), (2.6, -40)]
-    low = horn("f:420716", 2.6, 1.0, 0, shape)
-    high = horn("f:420716", 2.6, 1.3, 7, shape)
-    drum = decay(eq(take("v:Percussion/BDrumNewhit_v7_rr1_Sum.wav", 2.2, tail=1.2), ("lp", 1800)), 2.0)
-    slam = decay(take("f:406197", 1.2, semi=-4, tail=0.6), 1.4)
-    crew = shout("D4", 0.62, "kakare")
-    return layer((low, -3, 10), (high, -8, 10), (drum, 1), (slam, -4), (crew, 1, 20))
-
-
 def shout(note, dur, key):
     x = studio.yell([dict(at=0.05, dur=dur, note=number(note), mods="!v", bend=0, vowel="o")], 2.6, key)
     return x[int(0.03 * SR) :] / abs(x).max()
+
+
+HOME = ["D3", "B2", "E3"]
+PIPE = number("C3") + 0.16
+
+
+def stab(i, dur, key):
+    n = number(HOME[i])
+    chair = [("tba", [n - 12], 1, 0.0), ("tbn", [n - 5, n], 3, 0.35), ("horn", [n + 7, n + 12], 3, -0.35), ("tpt", [n + 12, n + 19], 2, 0.1)]
+    x = studio.brass([(kind, [dict(at=0.05, dur=dur, note=q, mods="!", bend=0) for q in notes], players, 0.98, side) for kind, notes, players, side in chair], dur + 1.85, f"{key}{i}")
+    x = x[int(0.03 * SR) :] / abs(x).max()
+    return vol(x, [(0, 0), (0.5, -2), (dur, -5), (dur + 0.45, -22), (dur + 1.5, -50)])
+
+
+@sound(-9, 3, 2.8, glue=1.7, drive=2)
+def kakare(i, r):
+    shape = [(0, -24), (0.08, -2), (0.2, 0), (1.1, -2), (1.7, -14), (2.6, -40)]
+    low = horn("f:420716", 2.6, 1.0, number(HOME[i]) - PIPE, shape)
+    high = horn("f:420716", 2.6, 1.3, number(HOME[i]) - PIPE + 7, shape)
+    drum = decay(eq(take("v:Percussion/BDrumNewhit_v7_rr1_Sum.wav", 2.2, tail=1.2), ("lp", 3000)), 2.0)
+    slam = decay(take("f:406197", 1.2, semi=-4, tail=0.6), 1.4)
+    crash = decay(take(f"v:Percussion/cymbal-crash1_ff_rr{2 - i % 2}.wav", 2.6, tail=1.4), 2.6)
+    crew = shout(["D4", "B3", "E4"][i], 0.62, f"kakare{i}")
+    return layer((stab(i, 1.35, "kakare"), 0), (drum, 1), (crew, 0), (low, -6), (high, -11), (slam, -6), (crash, -12))
+
+
+@sound(-9.5, 3, 2.8, glue=1.8, drive=2)
+def burst(i, r):
+    crash = decay(take(f"v:Percussion/cymbal-crash1_ff_rr{1 + i % 2}.wav", 2.6, tail=1.4), 2.6)
+    drum = decay(eq(take(f"v:Percussion/BDrumNewhit_v7_rr{1 + i % 2}_Sum.wav", 2.4, tail=1.2), ("lp", 3000)), 2.0)
+    bang = decay(eq(take("f:189778", 1.8, hit=i, semi=-5, tail=0.8), ("lp", 2600)), 1.6)
+    rise = vol(eq(take("f:88532", 1.5, at=0.1, semi=-2, tail=0.6), ("hp", 200)), [(0, -14), (0.55, 0), (1.4, -30)])
+    whistle = horn("f:420716", 2.4, 1.0, number(HOME[i]) - PIPE, [(0, -26), (0.1, -3), (0.22, 0), (1.2, -4), (1.7, -18), (2.4, -40)])
+    crew = shout(["D4", "B3", "E4"][i], 0.5, f"burst{i}")
+    return layer((stab(i, 1.15, "burst"), 1), (drum, 1), (bang, -1), (crash, -10), (crew, -5), (whistle, -5), (rise, -14))
 
 
 @sound(-8, 2, 5.5, glue=1.8, drive=3)

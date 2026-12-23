@@ -39,6 +39,15 @@ def bloom(path):
     return float(np.argmax(e[s:] > top * 0.5)) / 200
 
 
+@functools.lru_cache(maxsize=None)
+def speak(path):
+    x, sr = raw(path)
+    e = envelope(x, sr // 1000)
+    s = int(onset(path) * 1000)
+    head = e[s : s + 400]
+    return float(np.argmax(head > head.max() * db(-8))) / 1000
+
+
 def section(events, seconds, kind, key="", players=2, vel=0.8, bite=-7.0, where=0.0, width=0.5, swell=None):
     rng = seeded("orch", kind, key)
     long, short = book(kind)
@@ -55,8 +64,9 @@ def section(events, seconds, kind, key="", players=2, vel=0.8, bite=-7.0, where=
             hop = [0, 1, -1, 2][p % 4]
             if quick or bite > -40:
                 x, r = short.note(e["note"] + hop, v, rng)
-                x = load(r["path"], round(e["note"] - r["note"] - (r["cents"] or 0) / 100 + detune, 3))[int(r["onset"] / 2 ** ((e["note"] - r["note"]) / 12) * SR) :]
-                lane.add(stereo(cut(x, max(0.28, min(0.9, e["dur"] + 0.25)), 0.12)), at, db(0 if quick else bite))
+                pace = 2 ** ((e["note"] - r["note"]) / 12)
+                x = load(r["path"], round(e["note"] - r["note"] - (r["cents"] or 0) / 100 + detune, 3))[int(r["onset"] / pace * SR) :]
+                lane.add(stereo(cut(x, max(0.28, min(0.9, e["dur"] + 0.25)), 0.12)), at - min(0.07, speak(r["path"]) / pace), db(0 if quick else bite))
             if quick:
                 continue
             x, r = long.note(e["note"] + hop, v, rng)

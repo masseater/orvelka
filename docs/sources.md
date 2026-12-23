@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 141本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 139本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -62,7 +62,6 @@
 | [Cannon Shot](https://freesound.org/s/187767/) | qubodup |
 | [Explosive.flac](https://freesound.org/s/189778/) | qubodup |
 | [20131112_Bicycle_Bell_1](https://freesound.org/s/206080/) | Soundscape_Leuphana |
-| [P&O Arcadia Ships Horn - Evening Departure from Cozumel. Mexico.wav](https://freesound.org/s/208891/) | T David Pattison |
 | [Cell door 4.aiff](https://freesound.org/s/214232/) | kd_jack |
 | [Large Rocket Engine](https://freesound.org/s/237974/) | Zovex |
 | [BOOMING PUNCHY EXPLOSION - close, big SCHOEPS MK41.wav](https://freesound.org/s/251759/) | misosound |
@@ -161,7 +160,6 @@
 | [Ventilation shut down.wav](https://freesound.org/s/395881/) | jokallset |
 | [Welding_Electric Sparks.wav](https://freesound.org/s/396240/) | weaveofkev |
 | [Steam.wav](https://freesound.org/s/398077/) | SukritSen |
-| [Ferry Horn](https://freesound.org/s/398415/) | bone666138 |
 | [cemeterygate16.aif](https://freesound.org/s/399449/) | celadon_noise |
 | [Bottle Smash](https://freesound.org/s/401619/) | Roxis_Boy |
 | [door metal big heavy close kinda slam thud echo offmic.wav](https://freesound.org/s/406197/) | kyles |

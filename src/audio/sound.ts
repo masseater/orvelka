@@ -359,7 +359,7 @@ export class Sound {
         break;
       case "burst":
         if (own) this.makeWay(0.45, 0.5);
-        say("burst", e, own ? "key" : "near", { gain: own ? 1 : 1.5 }, 1.4);
+        say("burst", e, own ? "key" : "near", { gain: own ? 1 : 1.5, pick: w.setup.stage }, 1.4);
         this.music.dip(0.45, 1.1);
         break;
       case "super":
@@ -418,7 +418,7 @@ export class Sound {
         this.scene = [];
         this.bank.play(c, "yoi", this.ui, { pick: 0 });
       } else if (q.name === "go") {
-        this.bank.play(c, "kakare", this.ui, { pick: 0 });
+        this.bank.play(c, "kakare", this.ui, { pick: w.setup.stage });
         this.music.enter();
       } else if (q.name === "final") {
         if (this.fatal) this.bank.end(this.fatal, c, 0.03);

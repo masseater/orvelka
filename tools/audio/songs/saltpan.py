@@ -43,22 +43,21 @@ BASS = {
 
 CALL = "D5^2:6 C5h:2 A4:4 G4/:4 | A4:6 G4h:2 F4:4 D4:4 | F4:2 G4h:2 A4:4 C5:4 A4h:4 | G4~:10 E4:2 G4:4 | D5!:6 E5h:2 F5:4 E5h:4 | E5:6 C5h:2 A4:4 C5:4 | B4:4 A4h:2 G4h:2 F4:2 G4:2 E4:4 | D4~:14 -:2"
 SOLO = "D5^2!:8 F5:2 E5h:2 D5h:2 C5:2 | A4~:6 C5:2 D5^2:8 | E5:2 D5h:2 C5h:2 A4:2 G4:2 A4h:2 C5:2 D5h:2 | E5^2~:12 G5:4 | F5!:2 D5h:1 A#4:1 F5:2 D5h:1 A#4:1 G5:2 F5h:2 D5:2 F5h:2 | A5^2~!:10 G5:2 F5h:2 D5:2 | E5:1 F5h:1 G5h:1 E5:1 F5:1 G5h:1 A5h:1 F5:1 G5:1 A5h:1 C6h:1 A5h:1 G5:2 E5h:2 | G5:4 E5h:4 C#5:4 E5h:4"
+FANFARE = "D5!:4 -:12 | F5!:4 G5!:4 -:8 | D5!:8 F5h:8 | F5!:4 G5:4 A5!:4 -:4"
+SURGE = "D5!:12 E5h:4 | F5:8 E5h:4 C5:4 | D5!:8 F5:4 G5h:4 | A5!:8 A#5:4 G5h:4"
+STRAIN = "A4!:12 D5h:4 | E5:12 G5h:4 | F5:8 G5h:8 | E5!:8 C#5!:8"
 TWIN = "D5!:6 F5h:2 A#5:8 | G5:6 E5h:2 C5:8 | A5!:6 G5h:2 F5:4 E5h:4 | F5~:12 E5:2 F5h:2 | D5!:6 F5h:2 A#5:4 A5h:4 | G5:6 A5h:2 C6:8 | A5~!:16 | C#5:2 E5h:2 A5:12"
 ANSWER = "-:16 | -:8 A5:2 G5h:2 F5h:2 E5h:2 | F5~:12 -:4 | -:8 G5:2 A5h:2 C6h:2 G5h:2 | A5~:12 -:4 | -:8 C6:4 A5h:4 | A#5^2~:10 A5h:2 G5h:4 | E5:4 C#5h:4 E5:4 A5h:4 | D5!:8 F5:4 A5h:4 | G5~:8 A5:4 F5h:4 | F5:4 D5h:4 A#4:4 D5h:4 | G5~:12 E5:4 | A5~!:16 | G5:6 E5h:2 C5:8 | D5:4 F5h:4 E5:4 G5h:4 | F5~!:14 -:2"
 
 HAUL = "A3@o:6 A3@o:2 D4!@e:8 | E4@o:4 F4h@o:4 E4h@o:4 D4h@o:4 | F4!@e:12 D4@o:4 | E4@o:8 C4@o:8 | D4@o:6 E4h@o:2 F4@a:8 | A4!@a:4 G4h@a:4 F4h@a:4 E4h@a:4 | G4@o:12 F4h@o:4 | E4@o:14 -:2 | A3@o:6 A3@o:2 D4!@e:8 | E4@o:4 F4h@o:4 E4h@o:4 D4h@o:4 | F4!@e:12 G4@o:4 | G4@o:8 E4h@o:8 | A4!@a:12 A4@a:4 | G4@a:8 E4h@o:4 C4@o:4 | D4@o:8 E4@o:8 | D4!@o:14 -:2"
 CLIMB = "G3@o:16 | A#3h@o:16 | D4@o:16 | F4h@a:16 | E4@o:16 | G4h@a:16 | A4!@a:14 -:2 | -:16"
 SHOUT = {27: [(8, "E4", "i", 3), (12, "A3", "o", 3)], 3: [(8, "A3", "e", 3), (12, "A3", "o", 2)]}
-for b in (44, 45, 46, 48, 49, 50):
-    SHOUT[b] = [(0, "D4", "e", 3), (8, "A3", "o", 4)]
-SHOUT[47] = [(0, "D4", "e", 3), (8, "D4", "o", 2), (12, "E4", "o", 2)]
+SHOUT[47] = [(8, "D4", "e", 3), (12, "A3", "o", 3)]
 SHOUT[51] = [(0, "A3", "e", 2), (3, "A3", "e", 2), (6, "A3", "e", 2), (12, "D4", "e", 3)]
 
 HORN = "D4!:6 A3:2 D4:8 | E4:4 F4:4 E4:4 D4:4 | F4!:12 D4:4 | E4:8 C4:8 | D4:6 E4:2 F4:8 | A4!:4 G4:4 F4:4 E4:4 | G4!:12 F4:4 | E4:14 -:2 | D4!:6 A3:2 D4:8 | E4:4 F4:4 E4:4 D4:4 | F4!:12 G4:4 | G4:8 E4:8 | A4!:12 A4:4 | G4:8 E4:4 C4:4 | D4:8 E4:8 | D4!:14 -:2"
 BONE = "D3!:14 -:2 | D3:14 -:2 | A#2!:14 -:2 | C3:14 -:2 | D3!:14 -:2 | F3:12 C3:2 -:2 | G2!:14 -:2 | A2:14 -:2 | D3!:14 -:2 | D3:14 -:2 | A#2!:14 -:2 | C3:14 -:2 | F3!:14 -:2 | C3:14 -:2 | A#2!:8 C3!:8 | D3!:14 -:2"
 FIFTH = "A3!:14 -:2 | A3:14 -:2 | F3!:14 -:2 | G3:14 -:2 | A3!:14 -:2 | A3:14 -:2 | D3!:14 -:2 | E3:14 -:2 | A3!:14 -:2 | A3:14 -:2 | F3!:14 -:2 | G3:14 -:2 | C4!:14 -:2 | G3:14 -:2 | F3!:8 G3!:8 | A3!:14 -:2"
-STABS = "D4!':2 -:4 F4!':2 -:4 G4!':2 F4':2 | D4!':2 -:4 C4!:3 A3:3 G3':2 F3':2 | D4!':2 -:4 F4!':2 -:4 G4!':2 F4':2 | D4!':2 -:2 F4':2 G4':2 A4!:4 C5:2 A4':2"
-LOW = "D2!:6 F2:2 E2:8 | D2!:6 A1:2 A#1:8 | D2!:6 F2:2 G2:8 | F2!:4 E2:4 A#1:4 C2:4 | D2!:6 F2:2 E2:8 | D2!:6 A1:2 A#1:8 | D2!:6 F2:2 G2:8 | A1!:3 A1!:3 A1!:2 -:8"
 
 HIGH = "A5:16 | A5:16 | D5:8 F5h:8 | G5:16 | D5:8 A5h:8 | A5:8 C6h:8 | D6:16 | C#6:16 | D6:16 | A5:8 D6h:8 | A#5:16 | G5:8 C6h:8 | C6:16 | G5:8 C6h:8 | A#5:8 C6h:8 | D6:16"
 RUN = lambda a: " ".join(f"{n}':2" for n in a.split())
@@ -129,16 +128,18 @@ def stems(st):
     sides = [st.rhythm(gtr, T, s, "saltpan") for s in (0, 1)]
     out["guitars"] = np.stack([sides[0] + 0.12 * sides[1], sides[1] + 0.12 * sides[0]], axis=1)
     out["bass"] = st.stereo(st.lows(st.low(st.riffs(st.merge(GUITAR, BASS), song)), T, "saltpan"))
-    first = part(CALL, 12) + part(SOLO, 52) + part(TWIN, 60) + part(ANSWER, 28)
+    first = part(TWIN, 60) + part(ANSWER, 28)
     second = third(part(TWIN, 60), MINOR, 2)
     out["lead"] = st.solo(first, T, "saltpan-a", -0.18, song)
     out["harmony"] = st.solo(second, T, "saltpan-b", 0.42, song)
+    lines = [(part(FANFARE, 0) + part(SURGE, 8), dict(brass=-18.0)), (part(STRAIN, 48), dict(strings=-17.0)), (part(CALL, 12), dict(strings=-16.5, brass=-19.0)), (part(SOLO, 52), dict(fiddle=-16.0, strings=-18.0, brass=-20.0)), (part(TWIN, 60), dict(strings=-16.0, brass=-17.0))]
+    out["front"] = st.front(lines, T, "saltpan")
     haul = part(HAUL, 28)
     climb = part(CLIMB, 20)
     shouts = [dict(at=song.at(b, s), dur=d * song.step, note=st.number(n), mods="!v", bend=0, vowel=v) for b, row in SHOUT.items() for s, n, v, d in row]
     out["choir"] = st.crew(haul + climb, T, "saltpan", lift=[e for e in haul if e["at"] > song.at(35.9)])
     out["shout"] = st.yell(shouts, T, "saltpan")
-    out["brass"] = st.brass([("horn", part(HORN, 28), 3, 0.95, -0.25), ("tbn", part(BONE, 28) + part(FIFTH, 28) + part(LOW, 44, shift=12), 2, 0.95, 0.3), ("tba", part(BONE, 28, shift=0) + part(LOW, 44), 1, 0.95, 0.1), ("tbn", part(STABS, 8, shift=-12), 2, 0.98, 0.3), ("horn", part(STABS, 8), 3, 0.98, -0.25)], T, "saltpan")
+    out["brass"] = st.brass([("horn", part(HORN, 28), 3, 0.95, -0.25), ("tbn", part(BONE, 28) + part(FIFTH, 28), 2, 0.95, 0.3), ("tba", part(BONE, 28), 1, 0.95, 0.1)], T, "saltpan")
     out["strings"] = st.strings([("vln", part(HIGH, 28), 2, 0.95, -0.45), ("vla", part(SPIN, 28), 2, 0.9, 0.25), ("vc", part(SPIN, 28, shift=-12), 2, 0.9, 0.45), ("vlntrem", part(RISE, 20), 2, 0.9, -0.4), ("vctrem", part(RISE, 20, shift=-12), 2, 0.9, 0.4), ("solo", part(QUIET, 68), 1, 0.9, -0.1)], T, "saltpan")
     out["pluck"] = st.pluck([(68 + i, r) for i, r in enumerate(PLUCK)], song, T, "saltpan")
     out["iron"] = st.iron(song, T, chain=CHAIN, swell=SWELL, boom=BOOM, bell=BELL, key="saltpan")
@@ -146,5 +147,6 @@ def stems(st):
     return out
 
 
-LEVEL = dict(drums=-15.0, guitars=-21.5, bass=-19.5, lead=-16.5, harmony=-18.5, choir=-21.5, shout=-20.0, brass=-18.5, strings=-19.5, pluck=-20.0, iron=-22.5)
-RIDE = dict(guitars=[(0, 4, 0.5), (4, 12, 1.0), (12, 20, -1.5), (20, 28, -1.0), (28, 44, -1.5), (44, 52, 0.5), (52, 68, -1.5), (68, 76, 0), (76, 90, 1.0)], lead=[(12, 20, 0), (28, 44, -3.0), (52, 68, 1.0)], strings=[(20, 28, 1.5), (28, 44, 0), (68, 76, 4.0)])
+LEVEL = dict(guitars=-21.3, bass=-17.1, lead=-17.4, harmony=-23.4, choir=-24.1, shout=-22.9, brass=-16.5, strings=-15.4, pluck=-14.0, iron=-24.2, drums=-16.2)
+RIDE = dict(guitars=[(0, 4, 0.5), (4, 12, 1.0), (12, 20, -2.5), (20, 28, -3.0), (28, 44, -2.5), (44, 52, 4.5), (52, 68, -1.5), (76, 88, 1.0)], bass=[(0, 4, 2.0), (4, 12, -2.0), (12, 20, 4.0), (20, 44, 2.0), (44, 52, 4.0), (52, 60, 2.0), (60, 68, 4.0), (68, 76, 2.0), (76, 88, -2.0)], lead=[(28, 44, -1.0), (60, 68, -1.0)], choir=[(28, 44, -4.0)], shout=[(0, 4, -2.0), (44, 52, -5.0)], brass=[(12, 20, -2.0), (28, 44, 1.5)], strings=[(20, 28, 3.5), (28, 44, 5.0), (68, 76, 2.0)], pluck=[(68, 76, 6.0)], drums=[(4, 12, -6.0), (12, 20, -0.6), (20, 28, -2.0), (28, 44, 0.2), (44, 52, -4.4), (52, 60, -0.1), (60, 68, 0.7), (68, 76, -2.0), (76, 88, -6.0)], iron=[(44, 52, -4.0)])
+SHAPE = [(4, 12, 1.8), (28, 44, 0.3), (60, 68, -0.5), (68, 76, -1.5), (76, 88, 1.8)]

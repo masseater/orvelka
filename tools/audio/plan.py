@@ -55,6 +55,11 @@ class Plan:
 
     strings = brass
 
+    def front(self, rows, seconds, name):
+        for events, _ in rows:
+            self.put("front", events)
+        return hush()
+
     def pluck(self, rows, song: Song, seconds, name):
         self.put("pluck", [dict(at=song.at(b, i * 2), dur=song.step * 4, note=number(n)) for b, r in rows for i, n in enumerate(r.split()) if n != "-"])
         return hush()
@@ -93,7 +98,7 @@ def read(song):
     return p
 
 
-TUNES = ("lead", "choir", "horn", "vc0", "vln0")
+TUNES = ("lead", "front", "choir", "horn", "vc0", "vln0")
 LOWEST = ("bass", "upright", "tba")
 
 

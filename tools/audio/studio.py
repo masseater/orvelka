@@ -289,6 +289,24 @@ def strings(parts, seconds, name):
     return x + space(x, "slip", -15.5, 2.6, 0.028, 220, 8000)
 
 
+FRONT = dict(
+    fiddle=lambda e, low: (strings, [("solo", e, 1, 0.95, -0.1)]),
+    strings=lambda e, low: (strings, [("vln", e, 3, 0.95, -0.4), ("vla", low, 2, 0.95, 0.3)]),
+    brass=lambda e, low: (brass, [("tpt", low, 2, 0.95, 0.15), ("horn", low, 3, 0.98, -0.2)]),
+)
+
+
+def front(rows, seconds, name):
+    x = np.zeros((int(seconds * SR), 2), np.float32)
+    for i, (events, mix) in enumerate(rows):
+        low = [dict(e, note=e["note"] - 12) for e in events]
+        for kind, level in mix.items():
+            play_as, parts = FRONT[kind](events, low)
+            y = seat(play_as(parts, seconds, f"{name}-front{i}{kind}"), level)
+            x[: len(y)] += y[: len(x)]
+    return x
+
+
 def pluck(rows, song, seconds, name):
     text = [(b, i, n) for b, r in rows for i, n in enumerate(r.split()) if n != "-"]
     events = [dict(at=song.at(b, i * 2), dur=song.step * 6, notes=[number(n)], art="s", hard=i % 4 == 0) for b, i, n in text]

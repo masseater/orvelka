@@ -28,19 +28,6 @@ def charge(i, r):
     return layer((motor, -1), (latch, 0, 400), (shine, -5, 405))
 
 
-@sound(-9.5, 2, 2.6, glue=1.8, drive=3)
-def burst(i, r):
-    shape = [(0, -26), (0.1, -3), (0.22, 0), (1.3, -2), (1.9, -14), (2.5, -40)]
-    low = horn("f:420716", 2.5, 1.0, -2, shape)
-    mid = horn("f:208891", 2.5, 1.4, -4, shape)
-    top = horn("f:398415", 2.5, 0.8, -2, shape)
-    steam = vol(eq(take("f:140036", 2.4, at=0.2, tail=0.6), ("hp", 500)), [(0, 0), (0.3, -4), (2.3, -34)])
-    boom = decay(eq(take("f:189778", 1.6, hit=i, semi=-6, tail=0.6), ("lp", 900)), 1.5)
-    bell = decay(take("f:353233", 2.4, semi=0, tail=0.8), 2.4)
-    hull = iron(GOOD[i], 1.6, -14, 1.0)
-    return layer((low, 0, 40), (mid, -2, 40), (top, -5, 40), (steam, -7), (boom, 1), (bell, -7), (hull, -6))
-
-
 @sound(-9.5, 2, 3.0, glue=1.6, drive=2)
 def finisher(i, r):
     gong = take(["f:375557", "f:375554"][i], 3.0, semi=[2, -3][i], tail=1.6)

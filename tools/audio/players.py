@@ -26,8 +26,8 @@ class Keys:
         self.last[key] = pick
         return rows[pick]
 
-    def note(self, note, vel, rng, detune=0.0):
-        r = self.choose(note, vel, rng)
+    def note(self, note, vel, rng, detune=0.0, hop=0):
+        r = self.choose(note + hop, vel, rng)
         cents = r["cents"] if r["cents"] is not None and abs(r["cents"]) < 70 else 0.0
         semi = round(note - r["note"] - cents / 100 + detune, 3)
         x = load(r["path"], semi)

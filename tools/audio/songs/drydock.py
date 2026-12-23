@@ -57,18 +57,18 @@ FIFTH = "F#3!:14 -:2 | D3!:14 -:2 | A3!:14 -:2 | E3!:14 -:2 | F#3!:14 -:2 | D3!:
 YARD = "B1!:6 D2:2 C#2:8 | B1!:6 D2:2 E2:4 D2:4 | B1!:6 D2:2 C#2:8 | B1!:8 A1:4 A#1:4 | B1!:6 D2:2 C#2:8 | B1!:6 D2:2 E2:4 F#2:4 | B1!:4 D2:4 E2:4 F2:4 | E2!':4 E2!':4 F#2!':4 F#2!':4"
 CLIMB = "E3@o:16 | F#3h@o:16 | G3@o:8 B3h@o:8 | C#4!@a:8 -:8"
 SHOUT = {23: [(8, "E4", "i", 3), (12, "A3", "o", 3)], 1: [(0, "B3", "o", 4)], 3: [(0, "B3", "o", 4), (8, "B3", "e", 3), (12, "D4", "o", 3)]}
-for b in range(40, 47):
-    SHOUT[b] = [(0, "D4", "e", 3), (8, "B3", "o", 4)]
+SHOUT[43] = [(8, "D4", "e", 3), (12, "B3", "o", 3)]
 SHOUT[47] = [(0, "E4", "e", 2), (4, "E4", "e", 2), (8, "F#4", "o", 2), (12, "F#4", "o", 4)]
-for b in (27, 31, 35):
+for b in (27, 35):
     SHOUT[b] = [(8, "A3", "o", 2), (12, "A3", "o", 3)]
-del SHOUT[31]
 SOLO = "B4^2!:6 D5:2 B4h:2 A4:2 F#4:4 | E4:2 F#4h:2 A4:2 B4h:2 D5^2~:8 | E5:6 C#5h:2 A4:2 B4h:2 C#5:4 | E5^2~!:12 F#5:4 | G5!:2 F#5h:2 D5:2 B4:2 G5:2 F#5h:2 D5:2 B4:2 | D5:1 E5h:1 F#5h:1 G5h:1 A5^2~:12 | F#5:1 E5h:1 C#5:1 A#4:1 F#5:1 E5h:1 C#5:1 A#4:1 C#5:2 E5h:2 F#5:2 A#5h:2 | B5^2~!:14 -:2"
 ANSWER = "-:16 | -:8 B4:2 D5h:2 E5:2 G5h:2 | F#5~:12 -:4 | -:8 A4:2 C#5h:2 E5:2 A5h:2 | F#5~:12 -:4 | -:8 B5:4 A5h:4 | G5:4 B5h:4 G5:4 E5h:4 | F#5^2~:12 -:4 | F#5!:4 E5h:4 D5:8 | B4:4 D5h:4 G5~:8 | A5:4 F#5h:4 D5:8 | E5:4 C#5h:4 A4:8 | B4:4 D5h:4 G5:8 | A5:4 E5h:4 C#5:8 | D5:4 F#5h:4 B5~:8 | B5v:12 -:4"
 HIGH = "F#5:8 B5h:8 | G5:16 | F#5:8 A5h:8 | E5:8 C#5h:8 | F#5:8 B5h:8 | B5:16 | B5:8 G5h:8 | F#5:8 A#5h:8 | B5:16 | D6:8 B5h:8 | A5:16 | C#6:8 A5h:8 | D6:16 | C#6:8 E6h:8 | D6:8 F#6h:8 | B5:16"
 RUN = lambda a: " ".join(f"{n}':2" for n in a.split())
 SPIN = " | ".join(RUN(b) for b in ["B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 G3 B3 D4 B3 G3 B3 D4", "A3 F#3 A3 D4 A3 F#3 A3 D4", "A3 E3 A3 C#4 A3 E3 A3 C#4", "B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 G3 B3 D4 B3 G3 B3 D4", "B3 G3 B3 E4 B3 G3 B3 E4", "A#3 F#3 A#3 C#4 A#3 F#3 A#3 C#4", "B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 G3 B3 D4 B3 G3 B3 D4", "A3 F#3 A3 D4 A3 F#3 A3 D4", "A3 E3 A3 C#4 A3 E3 A3 C#4", "B3 G3 B3 D4 B3 G3 B3 D4", "A3 E3 A3 C#4 A3 E3 A3 C#4", "B3 F#3 B3 D4 B3 F#3 B3 D4", "B3 F#3 B3 D4 B3 A3 F#3 E3"])
 RISE = "B4:16 | C#5:16 | D5:16 | E5!:8 -:8"
+SURGE = "B4!:12 D5h:4 | F#5:8 F5:2 E5h:2 D5h:2 C#5h:2 | B4!:10 D5:4 E5h:2 | F#5!:8 D5:2 E5h:2 F5h:2 F#5h:2"
+LAMENT = "B4:12 D5h:4 | C#5:12 E5h:4 | D5:8 F#5h:8 | F#5:4 -:12"
 HUM = "D4@u:16 | E4h@u:16 | F#4h@u:12 E4h@u:4 | D4h@o:8 -:8"
 
 DRUMS = {
@@ -109,13 +109,14 @@ def stems(st):
     sides = [st.rhythm(gtr, T, s, name) for s in (0, 1)]
     out["guitars"] = np.stack([sides[0] + 0.12 * sides[1], sides[1] + 0.12 * sides[0]], axis=1)
     out["bass"] = st.stereo(st.lows(st.low(st.riffs(st.merge(GUITAR, BASS), song), 28), T, name))
-    out["lead"] = st.solo(part(SOLO, 48) + part(ANSWER, 24), T, name + "-a", -0.12, song)
+    out["lead"] = st.solo(part(ANSWER, 24), T, name + "-a", -0.12, song)
+    out["front"] = st.front([(part(SURGE, 8), dict(strings=-17.5, brass=-20.0)), (part(LAMENT, 56), dict(strings=-19.0)), (part(MARCH, 12, shift=12), dict(fiddle=-16.5, strings=-19.0)), (part(SOLO, 48), dict(fiddle=-17.0, strings=-19.0, brass=-21.0))], T, name)
     haul = part(HAUL, 24)
     out["choir"] = st.crew(haul + part(CLIMB, 20), T, name, lift=[e for e in haul if e["at"] > song.at(31.9)])
     out["hum"] = st.crew(part(HUM, 56), T, name + "-hum", "straight")
     shouts = [dict(at=song.at(b, s), dur=d * song.step, note=st.number(n), mods="!v", bend=0, vowel=v) for b, row in SHOUT.items() for s, n, v, d in row]
     out["shout"] = st.yell(shouts, T, name)
-    out["brass"] = st.brass([("horn", part(HORN, 24) + part(MARCH, 12), 3, 0.97, -0.3), ("tbn", part(ROOT, 24) + part(MARCH, 12, shift=-12), 2, 0.97, 0.3), ("tbn", part(FIFTH, 24), 2, 0.95, 0.1), ("tba", part(ROOT, 24) + part(YARD, 40, shift=12), 2, 0.97, 0.1), ("tbn", part(YARD, 40, shift=12), 2, 0.95, 0.35)], T, name)
+    out["brass"] = st.brass([("horn", part(HORN, 24), 3, 0.97, -0.3), ("tbn", part(ROOT, 24), 2, 0.97, 0.3), ("tbn", part(FIFTH, 24), 2, 0.95, 0.1), ("tba", part(ROOT, 24) + part(YARD, 40, shift=12), 2, 0.97, 0.1), ("tbn", part(YARD, 40, shift=12), 2, 0.95, 0.35)], T, name)
     out["strings"] = st.strings([("vln", part(HIGH, 24), 2, 0.95, -0.45), ("vc", part(SPIN, 24), 3, 0.95, 0.4), ("vlntrem", part(RISE, 20), 2, 0.95, -0.4), ("vctrem", part(RISE, 20, shift=-12), 2, 0.95, 0.4)], T, name)
     out["iron"] = st.iron(song, T, chain=CHAIN, swell=SWELL, boom=BOOM, bell=BELL, anvil=ANVIL, brake=BRAKE, timpani=TIMP, key=name)
     hits = [h for b, rows in DRUMS.items() for i, r in enumerate(rows) for h in st.kit.beat(song, b + i, r)]
@@ -123,5 +124,6 @@ def stems(st):
     return out
 
 
-LEVEL = dict(drums=-15.0, guitars=-21.0, bass=-19.0, lead=-16.5, choir=-21.5, hum=-21.0, shout=-19.5, brass=-17.0, strings=-19.5, iron=-21.0)
-RIDE = dict(guitars=[(0, 12, 1.0), (12, 24, -1.5), (24, 40, -1.5), (40, 48, 0.5), (48, 56, -1.5), (56, 60, -1.0), (60, 70, 1.0)], lead=[(24, 40, -3.0), (48, 56, 1.0)])
+LEVEL = dict(guitars=-21.4, bass=-17.2, lead=-15.3, choir=-24.0, hum=-24.0, shout=-20.9, brass=-13.8, strings=-17.5, iron=-21.4, drums=-15.6)
+RIDE = dict(guitars=[(0, 4, 4.0), (4, 12, -1.0), (12, 20, -2.5), (20, 40, -1.5), (40, 48, 1.5), (48, 56, -3.5), (56, 72, -1.0)], bass=[(4, 12, 4.0), (12, 20, 2.0), (20, 24, 4.0), (40, 48, -2.0), (48, 56, 2.0), (56, 60, 3.0), (60, 72, 4.0)], choir=[(24, 40, -3.0)], hum=[(56, 60, -3.0)], brass=[(24, 40, 3.0), (40, 48, 4.0)], strings=[(20, 24, -2.0), (24, 40, 3.0)], iron=[(0, 4, -2.0), (20, 24, -6.0), (24, 40, 1.0), (40, 48, -1.0)], drums=[(0, 4, 2.0), (4, 12, -3.0), (12, 20, -2.4), (20, 24, -2.3), (24, 40, 1.7), (40, 48, -2.5), (48, 60, -1.0), (60, 72, -3.0)])
+SHAPE = [(4, 12, 0.8), (12, 20, -0.7), (56, 60, -1.5), (60, 72, 0.8)]

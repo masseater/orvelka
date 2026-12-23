@@ -24,8 +24,24 @@ def shelf():
     return out
 
 
-def drift(x, note):
-    seg = x[int(1.5 * SR) : int(4.5 * SR)].mean(axis=1)
+@functools.lru_cache(maxsize=None)
+def sung(path, note):
+    x, sr = sf.read(path, dtype="float32", always_2d=True)
+    x = eq(soxr.resample(x, sr, SR, quality="VHQ"), ("hp", 70))
+    win = np.hanning(int(0.16 * SR))
+    env = np.sqrt(signal.oaconvolve((x**2).mean(axis=1), win / win.sum(), "same").clip(1e-12))
+    mid = float(np.median(env[int(1.2 * SR) : int(4.8 * SR)]))
+    ready = int(np.argmax(env > mid * db(-8)))
+    level = np.clip(mid / env, db(-4), db(7))
+    level[:ready] = level[ready]
+    return (x / mid * level[:, None]).astype(np.float32), ready
+
+
+@functools.lru_cache(maxsize=None)
+def drift(path, note, start, seconds):
+    x, ready = sung(path, note)
+    a = ready + int(start * SR)
+    seg = x[a : a + int(seconds * SR)].mean(axis=1)
     n = 1 << 19
     s = np.abs(np.fft.rfft(seg * np.hanning(len(seg)), n)) ** 2
     f = np.fft.rfftfreq(n, 1 / SR)
@@ -38,23 +54,10 @@ def drift(x, note):
     return top / bottom
 
 
-@functools.lru_cache(maxsize=None)
-def sung(path, note):
-    x, sr = sf.read(path, dtype="float32", always_2d=True)
-    x = eq(soxr.resample(x, sr, SR, quality="VHQ"), ("hp", 70))
-    win = np.hanning(int(0.16 * SR))
-    env = np.sqrt(signal.oaconvolve((x**2).mean(axis=1), win / win.sum(), "same").clip(1e-12))
-    mid = float(np.median(env[int(1.2 * SR) : int(4.8 * SR)]))
-    ready = int(np.argmax(env > mid * db(-8)))
-    level = np.clip(mid / env, db(-4), db(7))
-    level[:ready] = level[ready]
-    return (x / mid * level[:, None]).astype(np.float32), ready, drift(x, note)
-
-
 @functools.lru_cache(maxsize=4000)
-def pitched(path, note, want):
-    x, ready, off = sung(path, note)
-    ratio = 2 ** ((want - note - off) / 12)
+def pitched(path, note, want, start, seconds):
+    x, ready = sung(path, note)
+    ratio = 2 ** ((want - note - drift(path, note, start, seconds)) / 12)
     return soxr.resample(x, SR * ratio, SR, quality="HQ").astype(np.float32), int(ready / ratio)
 
 
@@ -78,12 +81,13 @@ def part(out, notes, cast, key):
         last[want] = last.get(want, -1) + 1
         if abs(want - m) > 2:
             continue
-        x, ready = pitched(path, m, round(want + lean, 3))
         before = notes[i - 1] if i else None
         after = notes[i + 1] if i + 1 < len(notes) else None
         tied = before is not None and "h" in e["mods"] and e["at"] - before["at"] - before["dur"] < 0.03
         flows = after is not None and "h" in after["mods"] and after["at"] - e["at"] - e["dur"] < 0.03
         joins = after is not None and after["at"] - e["at"] - e["dur"] < 0.03
+        span = (1.0, 3.0) if tied else (0.05, min((0.7, 1.4, 2.8), key=lambda q: abs(q - e["dur"])))
+        x, ready = pitched(path, m, round(want + lean, 3), *span)
         at = e["at"] + float(rng.normal(0, 0.007))
         rise = 0.085 if tied else 0.045
         fall = 0.085 if flows else 0.11 if joins else float(rng.uniform(0.2, 0.3))

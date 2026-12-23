@@ -24,7 +24,7 @@ def blend(name, only=None):
         x = stereo(x)[:n]
         if k in song.RIDE:
             x = studio.ride(x, song.RIDE[k], song.song)
-        out[k] = studio.seat(x, song.LEVEL[k])
+        out[k] = studio.seat(x, song.LEVEL[k]) if k in song.LEVEL else x
     print("演奏", round(time.time() - t, 1), {k: round(studio.loud(v), 1) for k, v in out.items()}, flush=True)
     return song, out
 
@@ -32,7 +32,7 @@ def blend(name, only=None):
 def mixdown(song, parts):
     n = len(next(iter(parts.values())))
     zero = np.zeros((n, 2), np.float32)
-    voice = parts.get("lead", zero) + parts.get("choir", zero) + parts.get("shout", zero) * 0.6
+    voice = parts.get("lead", zero) + parts.get("front", zero) + parts.get("choir", zero) + parts.get("shout", zero) * 0.6
     bed = dict(parts)
     for k in ("guitars", "strings", "brass"):
         if k in bed:
@@ -40,7 +40,8 @@ def mixdown(song, parts):
     kick = parts["drums"] if "drums" in parts else zero
     if "bass" in bed and "drums" in parts:
         bed["bass"] = studio.squeeze(bed["bass"], -18, 2.2, 0.004, 0.09, key=studio.eq(kick, ("lp", 110)), mix=0.8)
-    return sum(bed.values())
+    x = sum(bed.values())
+    return studio.ride(x, song.SHAPE, song.song) if getattr(song, "SHAPE", None) else x
 
 
 def make(name, out, target, beats):

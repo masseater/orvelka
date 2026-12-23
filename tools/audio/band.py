@@ -51,6 +51,9 @@ def riff(text, bpm, start=0.0):
     return out, at
 
 
+HOPS = (0, 1, -1)
+
+
 def guitar(events, seconds, side, layer=0):
     rng = seeded("guitar", side, layer)
     kit = {k: gtx(k) for k in ("Sus_Down", "Sus_Up", "Mute_Down", "Mute_Up", "Brush_Down", "Brush_Up", "Picking_Harmonics")}
@@ -69,7 +72,7 @@ def guitar(events, seconds, side, layer=0):
             continue
         name = {"m": "Mute_" + swing, "s": "Sus_" + swing, "b": "Sus_" + swing, "h": "Picking_Harmonics"}[e["art"]]
         for k, n in enumerate(e["notes"]):
-            x, _ = kit[name].note(n, 0, rng)
+            x, _ = kit[name].note(n, 0, rng, 0.0, int(rng.choice(HOPS)))
             lag = k * float(rng.uniform(0.002, 0.005)) if down else (len(e["notes"]) - 1 - k) * 0.003
             lane.add(cut(x[:, side], dur - lag, 0.018 if e["art"] != "m" else 0.01), e["at"] + drift + lag, (1.0 if k == 0 else 0.86) * db(float(rng.normal(0, 0.5))) * (1.12 if e["hard"] else 1.0))
     return lane.x[:, 0]
@@ -86,6 +89,6 @@ def bassline(events, seconds):
         gap = e["at"] - (events[i - 1]["at"] if i else -9)
         down = True if gap > 0.16 else not down
         n = e["notes"][0]
-        x, _ = kit[("Mute_" if e["art"] == "m" else "Sus_") + ("Down" if down else "Up")].note(n, 0, rng)
+        x, _ = kit[("Mute_" if e["art"] == "m" else "Sus_") + ("Down" if down else "Up")].note(n, 0, rng, 0.0, int(rng.choice(HOPS)))
         lane.add(cut(x.mean(axis=1), e["dur"], 0.02), e["at"] + float(rng.normal(0.001, 0.0022)), db(float(rng.normal(0, 0.7))))
     return lane.x[:, 0]

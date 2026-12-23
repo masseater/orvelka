@@ -13,7 +13,7 @@ from stock import SR, hz
 
 BEAT = os.environ.get("ORVELKA_BEAT", os.path.join(os.path.dirname(studio.HOME), "beat"))
 VOICES = {
-    "guitars": ("guitars",), "bass": ("bass",), "lead": ("lead-a",), "harmony": ("lead-b",), "choir": ("choir", "choir-low"),
+    "guitars": ("guitars",), "bass": ("bass",), "lead": ("lead-a",), "harmony": ("lead-b",), "front": ("front",), "choir": ("choir", "choir-low"),
     "brass": ("horn", "tbn", "tba", "tpt"), "horn": ("horn", "tbn", "tba"), "strings": ("vln", "vla", "vc", "solo"), "pluck": ("pluck",),
     "green": ("green",), "black": ("black",), "upright": ("upright",),
 }
@@ -88,9 +88,10 @@ def tuning(x, notes, least=0.22):
             k = int(np.argmax(f[lo:hi])) + lo
             if k in (lo, hi - 1):
                 continue
-            y0, y1, y2 = np.log(f[k - 1 : k + 2] + 1e-12)
-            k = k + 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2 - 1e-12)
-            v = float(f[int(k)])
+            power = f[lo:hi] ** 2
+            v = float(f[k])
+            power = np.where(power > power.max() / 16, power, 0)
+            k = lo + float((np.arange(hi - lo) * power).sum() / power.sum())
             if best is None or v > best[0]:
                 best = (v, 1200 * np.log2(k * SR / n / want))
         if best:
