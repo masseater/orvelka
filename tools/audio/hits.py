@@ -68,7 +68,7 @@ FORGE = ["f:386301", "f:386299", "f:386302", "f:386301", "f:386299"]
 SIZZLE = [("f:334674", 0.04), ("f:405753", 0.88), ("f:334674", 3.14), ("f:396240", 3.7), ("f:405753", 4.52)]
 
 
-@sound(-15, 5, 0.75, glue=2, drive=4)
+@sound(-13.5, 5, 0.75, glue=2, drive=4)
 def scorch(i, r):
     k, at = SIZZLE[i]
     arc = decay(eq(take("f:396240", 0.5, hit=[0, 3, 4, 1, 2][i], semi=-4 + r.uniform(-1, 1)), ("hp", 500)), 0.36)
@@ -100,7 +100,7 @@ def bash(i, r):
     return layer((slam, -1), (forge, -2), (fold, -11, 4), (low, 3), (ring, -3, 2))
 
 
-@sound(-20, 6, 0.32, drive=3)
+@sound(-18, 6, 0.32, drive=3)
 def chip(i, r):
     ping = decay(take(["f:386108", "f:386117", "f:386119", "f:386108", "f:386120", "f:386116"][i], 0.3, semi=-3 + 1.1 * i, tail=0.12), 0.09)
     dent = decay(eq(take("f:275681", 0.2, hit=2 + i, semi=-7 + i, tail=0.1), ("hp", 500)), 0.14)

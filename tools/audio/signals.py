@@ -130,7 +130,7 @@ def tow(i, r):
     return layer((chain, -2), (last, 0, 380))
 
 
-@sound(-20, 2, 0.4, glue=0, drive=0)
+@sound(-19, 2, 0.4, glue=0, drive=0)
 def search(i, r):
     tick = eq(take(CLICK.format([75, 63][i]), 0.12, semi=3), ("hp", 400))
     ping = decay(eq(take("f:383598", 0.35, semi=5 * i - 2, tail=0.2), ("hp", 1200)), 0.25)
@@ -156,7 +156,7 @@ def warnShot(i, r):
     return layer((decay(eq(take("f:353233", 0.22, semi=9, tail=0.06), ("hp", 500), ("bell", 2300, 5, 1)), 0.4), 0), (eq(take(CLICK.format(75), 0.05), ("hp", 1500)), -8))
 
 
-@sound(-17, 1, 0.17, glue=1.5, drive=1)
+@sound(-16, 1, 0.17, glue=1.5, drive=1)
 def warnMissile(i, r):
     toot = bend(take("f:162802", 0.6, at=1.0), [(0, 15), (0.15, 24)], 0.165)
     return vol(eq(toot, ("hp", 1100)), [(0, -14), (0.012, 0), (0.12, 0), (0.165, -24)])
@@ -175,7 +175,7 @@ def warnMelee(i, r):
     return vol(honk, [(0, -10), (0.008, 0), (0.15, 0), (0.2, -28)])
 
 
-@sound(-18, 1, 0.2, glue=1.4, drive=1)
+@sound(-14.3, 1, 0.2, glue=1.4, drive=1)
 def warnMine(i, r):
     a = eq(take("f:13985", 0.08, semi=10, tail=0.04), ("hp", 400))
     return layer((a, 0), (a, 0, 70))
