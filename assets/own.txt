@@ -10,6 +10,8 @@ fender-CnyCAaYv.bin
 fender.fine-CDh1-Yr4.bin
 fid-3QpxQd9V.bin
 fid.fine-BuzviyHl.bin
+foghorn-CmL_5ptJ.bin
+foghorn.fine-B2K3sae-.bin
 fresnel-BKuysHXD.bin
 fresnel.fine-D90U7RZL.bin
 halyard-BUaRvtte.bin
@@ -17,7 +19,7 @@ halyard.fine-D1ogM0jn.bin
 harpoon-D7NcnizL.bin
 harpoon.fine-C08-Yo5L.bin
 index-4qje0tt5.css
-index-B8NaQmOO.js
+index-C_DrahI7.js
 kedge-DsOjmRY2.bin
 kedge.fine-DSfzzO4-.bin
 lose-D4jxZ_R6.mp3
@@ -25,7 +27,7 @@ menu-Buo0UfUb.mp3
 munition-B8sUZ8Nm.bin
 music-r2StNzhi.json
 puff-BDj96ccw.webp
-quarry.worker-BmDiXdqZ.js
+quarry.worker-Lp2sp6gp.js
 saltpan-BDWLIUzf.mp3
 sextant-CjYJt4XL.bin
 sextant.fine-D4F6f0j3.bin
