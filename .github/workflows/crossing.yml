@@ -1,0 +1,29 @@
+name: crossing
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 確かめるページの住所。空なら、選んだブランチを手元で動かす
+
+permissions: {}
+
+jobs:
+  ship:
+    strategy:
+      fail-fast: false
+      matrix:
+        ship: [ミナミ, カワセミ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - run: ls -d "$RUNNER_TOOL_CACHE"/node/24.*/x64/bin | tail -1 >> "$GITHUB_PATH"
+      - run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
+      - run: sudo env "PATH=$PATH" PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm install --prefix / --no-save playwright@1.63.0
+      - run: node tools/online.mjs crossing
+        env:
+          CHANNEL: chrome
+          CROSSING: ${{ github.run_id }}.${{ github.run_attempt }}
+          SHIP: ${{ matrix.ship }}
+          URL: ${{ inputs.url }}
