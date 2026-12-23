@@ -28,7 +28,7 @@ function schedule() {
     seed += 7919;
     if ((seed * 48271) % 2147483647 > Math.min(1, share) * 2147483647) continue;
     const slots = [...x, ...y].map((machine, i) => ({ machine, burst: (seed + i) % 4 }));
-    jobs.push({ x, y, setup: { stage: jobs.length % 3, seed, slots, noSplice: flags.has("no-splice"), noLine: flags.has("no-line") } });
+    jobs.push({ x, y, setup: { stage: jobs.length % 3, seed, slots } });
   }
   return jobs;
 }

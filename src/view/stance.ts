@@ -366,22 +366,6 @@ const blast = (p: Pose, c: Ctx): Plan => {
   return { foot: g ? "plant" : "free", stiff: 36, arms: 34, pace: 6, slack: 2, look: 0.6, limp: 0 };
 };
 
-const hauled = (p: Pose, c: Ctx): Plan => {
-  const { sf } = c;
-  const k = ease(sf / 16);
-  const sway = Math.sin(sf * 0.24) * (1 - k * 0.5);
-  play(p, [
-    [0, { pitch: -0.3, chestX: 0.5, waistX: 0.24, headX: 0.5, ...legs([1.2, 0.6, 0.5, 0.16], [0.9, 0.9, 0.5, 0.2]), ...armR([-1.2, 0.5, -0.4]), ...armL([-1.4, 0.5, -0.3]) }],
-    [6, { pitch: -0.62, chestX: 0.4, waistX: 0.2, headX: 0.45, ...legs([1.35, 0.45, 0.6, 0.18], [1.0, 0.7, 0.6, 0.22]), ...armR([-1.5, 0.6, -0.3]), ...armL([-1.7, 0.6, -0.2]) }],
-    [22, { ...c.s.poses.rise, pitch: 0.2 }],
-  ], sf);
-  add(p, { roll: 0.2 * sway, chestZ: 0.1 * sway, Lh: 0.2 * sway, Rh: -0.2 * sway, rz: 0.15 * sway, lz: -0.15 * sway });
-  p.sail = 0.7;
-  p.sailUp = 0.4;
-  p.heat = 0.4 + 0.4 * k;
-  return { foot: "free", stiff: 28, arms: 22, pace: 8, slack: 9, look: k, limp: 0.5 * (1 - k) };
-};
-
 const arrive = (p: Pose, c: Ctx): Plan => {
   const s = c.s.poses;
   const near = clamp(1 - (c.drop - 2) / 24, 0, 1);
@@ -421,7 +405,6 @@ export function stance(p: Pose, c: Ctx): Plan {
     case ST.getUp: return rise(p, c);
     case ST.ukemi: return recover(p, c);
     case ST.burst: return blast(p, c);
-    case ST.haul: return hauled(p, c);
     case ST.enter: return arrive(p, c);
     case ST.slide: {
       const k = 1 - ease((c.sf - 8) / 14);

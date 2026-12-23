@@ -36,7 +36,7 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
   type View = (typeof views)[number];
   const why = (v: View) => (): Panel => ({ kind: "why", html: v.html });
   const scene = (v: View) => (o: Wound, i: number): Row => ({
-    id: `scene${v.slot}.${i}`, label: `${v.name}${clock(o.frame)} の被弾を見る`, panel: why(v), value: () => `${CAUSE[o.cause].name} ${o.damage}`, lead: o.savable ? "相方が綱で引ける状態だった" : o.blind ? "狙っていない敵からの攻撃" : "狙っていた敵からの攻撃",
+    id: `scene${v.slot}.${i}`, label: `${v.name}${clock(o.frame)} の被弾を見る`, panel: why(v), value: () => `${CAUSE[o.cause].name} ${o.damage}`, lead: o.blind ? "狙っていない敵からの攻撃" : "狙っていた敵からの攻撃",
     act: () => app.play({ setup: r.replay.setup, humans: [], levels: [], mode: "replay", replay: r.replay, clip: { from: Math.max(1, o.frame - 170), until: Math.min(r.frames + 140, o.last + 70), slot: v.slot } }),
   });
   const scenes = views.flatMap((v) => v.lesson.scenes.map(scene(v)));

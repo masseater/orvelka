@@ -1,5 +1,5 @@
 import { type Fighter, type SimEvent, type World, bySlot, spec } from "../sim/state.ts";
-import { type Look, MACHINES, SYSTEM, machineIndex } from "../tuning.ts";
+import { type Look, MACHINES, machineIndex } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { Music } from "./music.ts";
@@ -44,8 +44,8 @@ const RUNGS = [100, 50] as const;
 const REFUEL = 600;
 const JET = { own: 0.3, other: 0.26 };
 const HOLD: Partial<Record<Look, number>> = { tracer: 0.028, missile: 0.07, fin: 0.05 };
-const ALARM = { lock: "warnLock", shot: "warnShot", missile: "warnMissile", laser: "warnLaser", melee: "warnMelee", mine: "warnMine", line: "warnLine" } as const;
-const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.2, laser: 1.35, melee: 1.3, mine: 1.2, line: 1.4 } as const;
+const ALARM = { lock: "warnLock", shot: "warnShot", missile: "warnMissile", laser: "warnLaser", melee: "warnMelee", mine: "warnMine" } as const;
+const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.2, laser: 1.35, melee: 1.3, mine: 1.2 } as const;
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "moor", "pose"] as const;
@@ -69,7 +69,6 @@ export class Sound {
   private berth = -1;
   private jets = new Map<number, { voice: Voice; tone: BiquadFilterNode; pan: StereoPannerNode }>();
   private lasers = new Map<number, { voice: Voice; born: number; seen: number }>();
-  private strain = new Map<number, { voice: Voice; pan: StereoPannerNode; seen: number }>();
   private air: Voice | null = null;
   private alarmAt = new Map<string, number>();
   private recent = new Map<string, number>();
@@ -247,7 +246,6 @@ export class Sound {
     for (const e of w.events) if (!crowded || e.t === "over") this.tell(w, e, mine, say, ears);
     for (const h of bodies) this.jet(h, place, mine(h.slot), say);
     this.beams(w, place, mine);
-    this.ropes(w, ears, place);
     if (!crowded) this.alarms(w, ears, threats);
     this.clock(w, ears, crowded);
     this.music.heat = this.pressure(w, ears);
@@ -371,20 +369,6 @@ export class Sound {
       case "burstEnd":
         say("calm", e, act);
         break;
-      case "splice":
-        say("splice", e, blow, { gain: ours ? 1 : 0.8 }, 0.8);
-        break;
-      case "haul":
-      case "snap":
-      case "trip":
-        say(e.t, e, news, { gain: 1.05 });
-        break;
-      case "taut":
-        say("taut", e, news);
-        break;
-      case "lineReady":
-        if (ears.some((q) => bySlot(w, q.slot)!.team === actor?.team)) this.bank.play(this.ctx!, "ready", this.ui, { gain: 0.8 });
-        break;
       case "search":
         if (own) this.bank.play(this.ctx!, "search", this.ui);
         break;
@@ -495,39 +479,6 @@ export class Sound {
     }
   }
 
-  private ropes(w: World, ears: Ear[], place: (x: number, y: number, z: number) => Place): void {
-    const c = this.ctx!;
-    w.lines.forEach((k, team) => {
-      const on = k.taut > 0 || k.haul > 0;
-      let s = this.strain.get(team);
-      if (!on) {
-        if (s && c.currentTime - s.seen > LINGER) {
-          this.bank.end(s.voice, c, 0.06);
-          this.strain.delete(team);
-        }
-        return;
-      }
-      const [a, b] = w.fighters.filter((f) => f.team === team);
-      if (!a || !b) return;
-      const f = bySlot(w, ears[0]!.slot)!;
-      const l = (b.x - a.x) ** 2 + (b.z - a.z) ** 2 || 1;
-      const q = clamp(((f.x - a.x) * (b.x - a.x) + (f.z - a.z) * (b.z - a.z)) / l, 0, 1);
-      const p = place(a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q, a.z + (b.z - a.z) * q);
-      if (!s) {
-        const pan = c.createStereoPanner();
-        pan.connect(this.field);
-        const voice = this.bank.play(c, "strain", { head: pan, nodes: [pan] }, { gain: 0, loop: true });
-        if (!voice) return;
-        s = { voice, pan, seen: 0 };
-        this.strain.set(team, s);
-      }
-      s.seen = c.currentTime;
-      s.voice.gain.gain.setTargetAtTime(0.9 * p.vol, c.currentTime, 0.04);
-      s.voice.node.playbackRate.setTargetAtTime(0.9 + Math.min(1, k.taut / SYSTEM.line.tautMax) * 0.5, c.currentTime, 0.1);
-      s.pan.pan.setTargetAtTime(p.pan, c.currentTime, 0.05);
-    });
-  }
-
   private alarms(w: World, ears: Ear[], threats: Threat[][]): void {
     const c = this.ctx!;
     threats.forEach((list, i) => {
@@ -540,7 +491,7 @@ export class Sound {
         seen.add(key);
         const bearing = Math.atan2(t.x - me.x, t.z - me.z) - ear.heading;
         const behind = Math.cos(bearing) < -0.2;
-        const gap = t.kind === "lock" ? 1.7 : t.kind === "melee" ? 0.21 : t.kind === "laser" ? 0.19 : t.kind === "line" ? 0.3 : 0.31 - t.near * 0.19;
+        const gap = t.kind === "lock" ? 1.7 : t.kind === "melee" ? 0.21 : t.kind === "laser" ? 0.19 : 0.31 - t.near * 0.19;
         if (c.currentTime - (this.alarmAt.get(key) ?? -9) < gap) continue;
         this.alarmAt.set(key, c.currentTime);
         if (t.kind === "melee" || t.kind === "laser") this.music.dip(0.78, 0.12);
@@ -618,14 +569,12 @@ export class Sound {
     if (!c) return;
     for (const j of this.jets.values()) this.bank.end(j.voice, c, 0.05);
     for (const v of this.lasers.values()) this.bank.end(v.voice, c, 0.05);
-    for (const s of this.strain.values()) this.bank.end(s.voice, c, 0.05);
     if (this.air) this.bank.end(this.air, c, 0.3);
     this.music.hush();
     this.air = null;
     this.berth = -1;
     this.jets.clear();
     this.lasers.clear();
-    this.strain.clear();
     for (const v of this.winding.values()) if (v.ends > c.currentTime) this.bank.end(v, c, 0.03);
     this.rung.clear();
     this.dry.clear();

@@ -46,9 +46,8 @@ export function whyHtml(l: Ledger, w: World, slot: number, lesson: Lesson, sides
   const f = bySlot(w, slot)!;
   const top = lesson.rows[0]?.damage ?? 1;
   const causes = lesson.rows.map((r) => `<li style="--v:${Math.max(2, (r.damage / top) * 100).toFixed(0)}%"><b>${CAUSE[r.cause].name}</b><span>${r.count}回</span><em class="draft">${r.damage}</em></li>`).join("");
-  const tag = w.fighters.length > 2;
-  const tie = tag ? `<dl><div><dt>相方を引いた</dt><dd class="draft">${f.saves}</dd></div><div><dt>引けたのに引かなかった</dt><dd class="draft">${l.missed[slot]}</dd></div><div><dt>敵を綱に掛けた</dt><dd class="draft">${f.trips}</dd></div><div><dt>継ぎ縄</dt><dd class="draft">${l.splices[slot]}</dd></div><div><dt>敵の着地を取った</dt><dd class="draft">${f.caughtOn}</dd></div><div><dt>着地を取られた</dt><dd class="draft">${f.caught}</dd></div></dl>` : `<dl><div><dt>敵の着地を取った</dt><dd class="draft">${f.caughtOn}</dd></div><div><dt>着地を取られた</dt><dd class="draft">${f.caught}</dd></div></dl>`;
+  const landings = `<dl><div><dt>敵の着地を取った</dt><dd class="draft">${f.caughtOn}</dd></div><div><dt>着地を取られた</dt><dd class="draft">${f.caught}</dd></div></dl>`;
   return `<aside class="why"><h2>戦力の移り変わり</h2>${tide(l, f.team, lesson, sides)}
 <h2>${who}どこで撃たれたか <span class="draft">${lesson.total}</span></h2>${causes ? `<ul>${causes}</ul>` : "<p>一度も被弾していない</p>"}
-${lesson.advice.slice(0, 2).map((t) => `<p>${t}</p>`).join("")}${tie}</aside>`;
+${lesson.advice.slice(0, 2).map((t) => `<p>${t}</p>`).join("")}${landings}</aside>`;
 }

@@ -86,19 +86,13 @@ describe("巻き戻し", () => {
     for (let i = 0; i < 5400; i++) {
       if (i % 700 === 0) for (const f of w.fighters) f.ex = 100;
       if (i % 120 === 0) {
-        const beat = (i / 120) % (own.length + 6);
+        const beat = (i / 120) % (own.length + 3);
         w.fighters.filter((f) => f.slot === 0 || alive(f)).forEach((f) => Object.assign(f, { x: f.slot % 2 ? 90 : 0, z: f.team ? -11 : 11, y: 0, st: ST.ground, act: null, mk: "", inv: 0, yellow: 0, stop: 0, hp: f.slot === 3 ? 40 : f.hpMax, grounded: 1 }));
         if (beat < own.length) hands[0]!.put(`${ready(w.fighters[0]!, own[beat]!)} 5*30`);
-        else if (beat % 2) {
+        else {
           hands[0]!.put("5*3 5Z 5*60");
           hands[2]!.put("5*9 5B 5*30");
           w.fighters[0]!.ammo.fill(1);
-        } else {
-          w.lines[0].cool = 0;
-          Object.assign(w.fighters[1]!, { x: 24, y: 26, st: ST.fall, boost: 500, grounded: 0 });
-          hands[0]!.put("5 5L 5*60");
-          hands[1]!.put("5*60");
-          hands[2]!.put("5*5 5A 5*40");
         }
       }
       w.gauge = [6000, 6000];
@@ -119,7 +113,7 @@ describe("巻き戻し", () => {
     expect(wrong).toEqual([]);
     expect(shared).toBe(0);
   });
-  test("でたらめな操作で、全機体の全武装と、アシスト、キャンセル、綱までの全部の出来事を通った", () => {
+  test("でたらめな操作で、全機体の全武装、全アシスト、全部の出来事を通った", () => {
     expect([...CARDS.keys()].filter((id) => !moves.has(id))).toEqual([]);
     const calls = [...CARDS.values()].flatMap((c) => ("assist" in c.def && c.def.assist ? c.def.assist.map((q) => `${c.id}|${q.unit}`) : []));
     expect(calls.filter((k) => !units.has(k))).toEqual([]);

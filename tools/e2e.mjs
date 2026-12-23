@@ -13,7 +13,7 @@ async function fight({ page, title, drive }, bot, limit = 22000) {
     ran += await page.evaluate((play) => {
       const o = window.orvelka;
       const key = (down, code) => dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup", { code }));
-      const names = ["KeyJ", "KeyK", "Space", "KeyL", "KeyU", "KeyI", "KeyO", "KeyP", "KeyH", "Semicolon"];
+      const names = ["KeyJ", "KeyK", "Space", "KeyL", "KeyU", "KeyI", "KeyO", "KeyP", "KeyH"];
       const mind = o.pilot(0, 4, 3);
       let held = new Set();
       let n = 0;

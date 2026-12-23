@@ -4,9 +4,9 @@ import { hashWorld, stepWorld } from "../sim/world.ts";
 
 const STATE_NAMES: Record<number, string> = Object.fromEntries(Object.entries(ST).map(([k, v]) => [v, k]));
 
-export type Deed = "land" | "splice" | "haul" | "snap" | "trip" | "taut" | "route" | "chop" | "hop" | "call" | "burst" | "super" | "guard" | "counter" | "kill";
+export type Deed = "land" | "route" | "chop" | "hop" | "call" | "burst" | "super" | "guard" | "counter" | "kill";
 const DEEDS: Partial<Record<SimEvent["t"], (v: number) => Deed | undefined>> = {
-  land: () => "land", splice: () => "splice", haul: () => "haul", snap: () => "snap", trip: () => "trip", taut: () => "taut", cancel: (v) => (v ? "chop" : "route"),
+  land: () => "land", cancel: (v) => (v ? "chop" : "route"),
   jump: (v) => (v ? "hop" : undefined), call: () => "call", burst: () => "burst", super: () => "super", guard: () => "guard", counter: () => "counter", kill: () => "kill",
 };
 

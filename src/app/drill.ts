@@ -1,6 +1,5 @@
 import { Cpu } from "../ai/cpu.ts";
 import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
-import { canHaul, savable } from "../sim/line.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Fighter, type World, bySlot, isReacting, spec as machineOf } from "../sim/state.ts";
 import { SYSTEM, actionsOf } from "../tuning.ts";
@@ -38,41 +37,6 @@ const hop: Hand = (d) => {
   return k < 40 ? NEUTRAL : k < 84 ? pad(x, 0, BTN.jump) : k < 88 ? pad(x, 0) : k < 190 ? pad(x, 0, BTN.jump) : NEUTRAL;
 };
 const shoot = (every: number, first = 40): Hand => (d) => pad(0, 0, d.clock % every === first ? BTN.shot : 0);
-const stroll: Hand = (d) => pad(d.clock % 150 < 75 ? 1 : -1, 0);
-const drain: Hand = (d, _w, f) => {
-  const k = d.clock % 300;
-  const x = d.clock % 600 < 300 ? 1 : -1;
-  if (f.boost <= 0 || k > 210) return NEUTRAL;
-  return k < 20 ? NEUTRAL : k < 24 ? pad(x, 0, BTN.jump) : k < 27 ? pad(x, 0) : pad(x, 0, BTN.jump);
-};
-const hunter = (prey: number): Hand => (d, w, f) => {
-  const v = bySlot(w, prey)!;
-  const hit = v.st === ST.land && v.sf === 6;
-  if (hit) d.memo.shot = w.frame;
-  return pad(0, 0, hit && f.st === ST.ground ? BTN.shot : 0);
-};
-const toward = (w: World, f: Fighter, to: Fighter): [-1 | 0 | 1, -1 | 0 | 1] => {
-  const foe = bySlot(w, f.target) ?? to;
-  const l = Math.max(1, Math.sqrt((foe.x - f.x) ** 2 + (foe.z - f.z) ** 2));
-  const [fx, fz] = [(foe.x - f.x) / l, (foe.z - f.z) / l];
-  const [dx, dz] = [to.x - f.x, to.z - f.z];
-  const n = Math.max(1, Math.sqrt(dx * dx + dz * dz));
-  const ahead = (dx * fx + dz * fz) / n;
-  const right = (dz * fx - dx * fz) / n;
-  const cut = (v: number): -1 | 0 | 1 => (v > 0.4 ? 1 : v < -0.4 ? -1 : 0);
-  return [cut(right), cut(ahead)];
-};
-const helper: Hand = (d, w, f) => {
-  const me = bySlot(w, 0)!;
-  const ready = savable(me) && canHaul(w, f);
-  d.memo.wait = ready ? (d.memo.wait ?? 0) + 1 : 0;
-  if (d.memo.wait === 5) return pad(0, 0, BTN.line);
-  const gap = Math.sqrt((me.x - f.x) ** 2 + (me.z - f.z) ** 2);
-  if (ready || gap < 50) return NEUTRAL;
-  const [x, y] = toward(w, f, me);
-  const k = d.clock % 90;
-  return gap > 100 && f.boost > 5200 ? pad(x, y, k < 3 || k > 5 ? BTN.jump : 0) : pad(x, y);
-};
 const cpu = (level: number): Hand => (d, w, f) => (d.minds[f.slot] ??= new Cpu(f.slot, level, 11 + f.slot)).think(w);
 
 const F = 60;
@@ -202,46 +166,14 @@ export const DRILLS: readonly DrillSpec[] = [
     },
   },
   {
-    id: "haul", name: "相方を引き上げる", why: "自分の着地は自分では救えない。相方だけが救える", need: 3, slots: [0, 1, 2, null], at: [HERE, [34, 66], [12, 150], null], hands: [null, drain, hunter(1), null],
-    goal: (k) => `相方が着地で動けない間に ${k("line")} を短く押す`,
-    judge: (_d, w) => (w.events.some((e) => e.t === "haul" && e.a === 0) ? good("救った") : mine(w, "hit", 1) ? bad("間に合わなかった。「ヒケル」が出たらすぐ押す") : null),
-  },
-  {
-    id: "hauled", name: "相方に引いてもらう", why: "引かれると2割5分のブーストが戻り、12Fで動ける", need: 2, slots: [0, 1, 2, null], at: [HERE, [30, 62], FAR, null], hands: [null, helper, shoot(200), null],
-    goal: () => "ブーストを使い切って、相方の近くに降りる。引かれたらすぐダッシュで離れる",
-    judge: (d, w, me) => {
-      if (w.events.some((e) => e.t === "haul" && e.b === 0)) d.memo.up = w.frame;
-      if (d.memo.up === undefined) return null;
-      if (me.st === ST.dash) {
-        delete d.memo.up;
-        return good("離れた");
-      }
-      if (w.frame - d.memo.up > 80) {
-        delete d.memo.up;
-        return bad("引かれた後に動いていない");
-      }
-      return null;
-    },
-  },
-  {
-    id: "trip", name: "綱を張る", why: "敵を挟んで張ると、横切った敵がよろける", need: 2, slots: [0, 3, 1, null], at: [HERE, [-10, 138], [-10, 98], null], hands: [null, idle, stroll, null],
-    goal: (k) => `相方と敵を挟む位置で ${k("line")} を押し続ける`,
-    judge: (_d, w) => (w.events.some((e) => e.t === "trip" && e.a === 0) ? good("掛かった") : null),
-  },
-  {
-    id: "splice", name: "継ぎ縄", why: "相方の命中に続けて当てると、威力の低下が半分になり、綱の巻き直しも縮む", need: 3, slots: [0, 2, 1, null], at: [HERE, [34, 58], FAR, null], hands: [null, shoot(150), idle, null],
-    goal: () => "相方の弾が敵に当たった直後に、自分の攻撃を当てる",
-    judge: (_d, w) => (w.events.some((e) => e.t === "splice" && e.a === 0) ? good() : null),
-  },
-  {
     id: "burst", name: "覚醒", why: "ブーストと弾が戻り、攻めにも逃げにも使える。もう一度で一度きりの大技", need: 1, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null], ex: true,
     goal: (k) => `${k("shot")}${k("melee")}${k("jump")} を同時に押し、覚醒中にもう一度`,
     judge: (_d, w) => (mine(w, "super") ? good("大技") : null),
   },
   {
     id: "spar", name: "仕上げ", why: "弱い敵2機と、相方つきの実戦。ここまでの動きを混ぜる", need: 3, slots: [0, 1, 2, 3], at: [HERE, [24, 58], FAR, [24, 142]], hands: [null, cpu(3), cpu(1), cpu(1)],
-    goal: () => "敵の着地を取るか、相方を引き上げる",
-    judge: (d, w, me) => (me.caughtOn > d.memo.caught! ? good("着地に命中") : w.events.some((e) => e.t === "haul" && e.a === 0) ? good("救った") : null),
+    goal: () => "敵の着地を取る",
+    judge: (d, _w, me) => (me.caughtOn > d.memo.caught! ? good("着地に命中") : null),
   },
 ];
 
@@ -269,7 +201,6 @@ export class Drill {
       f.yaw = f.slot < 2 ? 0 : Math.PI;
       if (Math.abs(foe[0] - x) > 200) f.yaw = 0;
     }
-    if (this.spec.hands[1] && this.spec.hands[2] && this.spec.id === "haul") bySlot(w, 2)!.target = 1;
     w.shots.length = 0;
     w.assists.length = 0;
     this.clock = 0;
@@ -307,7 +238,6 @@ export class Drill {
     if (this.spec.id !== "spar") actionsOf(machineOf(me)).forEach((a, k) => {
       if (a?.ammo && me.ammo[k] === 0) me.reload[k] = Math.max(me.reload[k]!, a.ammo.reload - QUICK);
     });
-    if (this.spec.id === "haul" || this.spec.id === "trip" || this.spec.id === "hauled") for (const l of w.lines) if (l.cool > 90) l.cool = 90;
     if (this.done) {
       this.done++;
       return null;

@@ -18,7 +18,7 @@ export function phaseOf(f: Fighter, w: World): Phase {
     if (f.mk) return f.mPhase === 0 ? "start" : f.mHits > 0 || w.events.some((e) => e.t === "swing" && e.a === f.slot) ? "active" : "end";
     return f.act && f.af < f.act.start ? "start" : f.act && f.af < f.act.start + 4 ? "active" : "end";
   }
-  if (f.st === ST.dash || f.st === ST.step || f.st === ST.rise || f.st === ST.haul) return "move";
+  if (f.st === ST.dash || f.st === ST.step || f.st === ST.rise) return "move";
   return "free";
 }
 

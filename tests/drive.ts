@@ -6,7 +6,7 @@ import { MACHINES, type ActionDef, type BurstId, type MoveCard, type When } from
 const DIRS: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = {
   "1": [-1, -1], "2": [0, -1], "3": [1, -1], "4": [-1, 0], "5": [0, 0], "6": [1, 0], "7": [-1, 1], "8": [0, 1], "9": [1, 1],
 };
-const KEYS: Record<string, number> = { A: BTN.shot, B: BTN.melee, C: BTN.jump, D: BTN.search, S: BTN.sub, X: BTN.spShot, Z: BTN.spMelee, E: BTN.burst, L: BTN.line, O: BTN.order };
+const KEYS: Record<string, number> = { A: BTN.shot, B: BTN.melee, C: BTN.jump, D: BTN.search, S: BTN.sub, X: BTN.spShot, Z: BTN.spMelee, E: BTN.burst, O: BTN.order };
 
 export function parse(script: string): number[] {
   const out: number[] = [];

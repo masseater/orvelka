@@ -1,6 +1,6 @@
 import { SYSTEM, type HitKind, type MeleeStage } from "../tuning.ts";
 import { DEG, atan2, clamp, cos, len2, sin, wrap } from "./math.ts";
-import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, isReacting, spec } from "./state.ts";
+import { ST, type Assist, type Fighter, type Shot, type World, alive, burstOf, bySlot, emit, isReacting, spec } from "./state.ts";
 
 export interface Pose {
   x: number;
@@ -116,18 +116,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   if (dmg > room) dmg = Math.max(0, room) + (dmg - Math.max(0, room)) * SYSTEM.damage.bigRate;
   dmg = Math.min(v.hp, Math.ceil(dmg - 1e-6));
 
-  const spliced = !w.setup.noSplice && v.spliceBy >= 0 && v.spliceBy !== h.attacker.slot && v.spliceAge < SYSTEM.splice.window && bySlot(w, v.spliceBy)?.team === h.attacker.team;
-  v.corr = Math.min(1 - SYSTEM.damage.floor, v.corr + h.corr * (spliced ? SYSTEM.splice.corrRate : 1));
-  if (spliced) {
-    emit(w, "splice", h.attacker, 0, "", v.slot, h);
-    gainEx(h.attacker, SYSTEM.splice.ex);
-    const mate = allyOf(w, h.attacker);
-    if (mate) gainEx(mate, SYSTEM.splice.ex);
-    const line = w.lines[h.attacker.team as 0 | 1];
-    if (line.cool > 1) line.cool = Math.max(1, line.cool - SYSTEM.splice.wind);
-  }
-  v.spliceBy = h.attacker.slot;
-  v.spliceAge = 0;
+  v.corr = Math.min(1 - SYSTEM.damage.floor, v.corr + h.corr);
   const downRate = ab ? (h.melee ? ab.meleeDown : SYSTEM.ex.downRate) : 1;
   v.downValue = Math.ceil((v.downValue + h.down * downRate) * 100 - 1e-6) / 100;
   v.comboAge = 0;

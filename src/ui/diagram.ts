@@ -3,7 +3,7 @@ import { type Make, buttonName, keyName } from "../app/keynames.ts";
 import { esc } from "./panels.ts";
 
 export const SHORT: Record<Action, string> = {
-  up: "↑", down: "↓", left: "←", right: "→", shot: "射撃", melee: "格闘", jump: "ジャンプ", search: "サーチ", sub: "サブ", spShot: "特射", spMelee: "特格", burst: "覚醒", line: "綱", order: "指示", pause: "ポーズ",
+  up: "↑", down: "↓", left: "←", right: "→", shot: "射撃", melee: "格闘", jump: "ジャンプ", search: "サーチ", sub: "サブ", spShot: "特射", spMelee: "特格", burst: "覚醒", order: "指示", pause: "ポーズ",
 };
 
 type Cap = readonly [code: string, width: number];

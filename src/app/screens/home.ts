@@ -29,7 +29,7 @@ export function home(app: App): Page {
           { id: "drills", label: "ケイコ", sub: `${learned} / ${DRILLS.length}`, lead: learned ? "条件を満たすまで、動きを1つずつ試す" : "はじめてならここから。条件を満たすまで、動きを1つずつ試す", act: () => app.menu.open(drills(app), nextDrill(app)) },
           { id: "training", label: "トレーニング", sub: "硬直と誘導を見る", lead: "相手の行動を記録して、何度でも再生できる", act: () => app.menu.open(setup(app, "training")) },
           { id: "replays", label: "リプレイ", sub: `${save.replays.length}件`, lead: "直近の試合と、残した試合を見直す", act: open(replays) },
-          { id: "guide", label: "アソビカタ", sub: "操作と規則", lead: "ボタンの割り当て、覚醒、綱、警告の見方", act: open(guide) },
+          { id: "guide", label: "アソビカタ", sub: "操作と規則", lead: "ボタンの割り当て、覚醒、アシスト、警告の見方", act: open(guide) },
           { id: "settings", label: "セッテイ", sub: "画質、音、配置", lead: "変えたらその場で効く", act: open(settings) },
           { id: "bench", label: "ケイソク", sub: "1440p の速さを測る", lead: "約40秒。終わると平均と下位1%が出る", act: () => app.measure() },
         ],

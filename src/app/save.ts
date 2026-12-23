@@ -140,7 +140,7 @@ export function replayOf(raw: unknown): SavedReplay | null {
     return null;
   }
   const setup: MatchSetup = { stage: s["stage"], seed: s["seed"], slots: seats as (Slot | null)[] };
-  for (const k of ["training", "noSplice", "noLine"] as const) if (typeof s[k] === "boolean") setup[k] = s[k];
+  if (typeof s["training"] === "boolean") setup.training = s["training"];
   return {
     name: typeof d["name"] === "string" ? d["name"].slice(0, 40) : "リプレイ", at: between(d["at"], 0, 8.64e15, 0), setup, words: d["words"], frames: d["frames"], hash: d["hash"], winner: d["winner"],
     seat: whole(d["seat"], 0, 3) && seats[d["seat"]] ? d["seat"] : seats.findIndex((x) => x), rev: typeof d["rev"] === "number" ? d["rev"] : 0, kept: d["kept"] !== false,

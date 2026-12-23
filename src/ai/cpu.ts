@@ -2,7 +2,6 @@ import { BURSTS, CPU, SYSTEM, actionsOf, type Lever } from "../tuning.ts";
 import { cutOpen, routeOpen } from "../sim/cancel.ts";
 import { basis, dashCost, speedRate } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
-import { canHaul, lineSpan } from "../sim/line.ts";
 import { atan2, len2, len3, wrap } from "../sim/math.ts";
 import { lockState } from "../sim/shots.ts";
 import { segmentHit } from "../sim/stage.ts";
@@ -36,7 +35,6 @@ interface Mind {
   judged: Map<string, boolean>;
   held: number;
   brim: number;
-  pull: number;
   wait: number;
   glance: number;
   rest: number;
@@ -78,7 +76,7 @@ export class Cpu {
     this.slot = slot;
     this.level = level;
     this.m = {
-      seed: (seed * 7919 + slot * 104729 + 17) >>> 0 || 1, memory: [], queue: [], judged: new Map(), held: 0, brim: 0, pull: 0, wait: 0, glance: 60, rest: 0, nap: 0, spark: 0, keen: 60, x: slot % 2 ? -1 : 1, y: 0, leg: 0,
+      seed: (seed * 7919 + slot * 104729 + 17) >>> 0 || 1, memory: [], queue: [], judged: new Map(), held: 0, brim: 0, wait: 0, glance: 60, rest: 0, nap: 0, spark: 0, keen: 60, x: slot % 2 ? -1 : 1, y: 0, leg: 0,
       sink: false, trick: "", next: "", chain: 0,
     };
   }
@@ -120,7 +118,6 @@ export class Cpu {
     m.next = "";
     m.trick = "";
     m.sink = false;
-    m.pull = 0;
     m.chain = 0;
   }
 
@@ -154,7 +151,7 @@ export class Cpu {
     const i = me.input;
     const p = unpackPad(word & 0xfffff);
     const lift = (word & LIFT_SHOT ? BTN.shot : 0) | (word & LIFT_MELEE ? BTN.melee : 0);
-    p.btn |= (m.held & ~lift) | (m.pull > 0 ? BTN.line : 0);
+    p.btn |= m.held & ~lift;
     const turned = p.x !== i.x || p.y !== i.y;
     if (!(word & STEP) && turned && (p.x || p.y) && !(p.btn & ~i.btn & FACES)) {
       const twice = i.tapAge < SYSTEM.input.doubleTap && i.tapX === p.x && i.tapY === p.y;
@@ -213,8 +210,6 @@ export class Cpu {
     const foe = seen.foes.find((f) => f.slot === me.target);
     if (!foe) return this.pad();
     this.charge(me, len2(foe.x - me.x, foe.z - me.z));
-    const line = this.rope(w, me, seen);
-    if (line !== undefined) return line;
     const turn = this.choose(me, seen, allyOf(w, me));
     if (turn !== undefined) return turn;
     const s = this.scene(w, me, foe, seen);
@@ -274,7 +269,7 @@ export class Cpu {
   private defend(w: World, me: Fighter, seen: Sight): number[] | null {
     const L = this.skill;
     const m = this.m;
-    if (me.act?.noDash || (me.st === ST.step && me.sf < 8) || me.st === ST.land || me.st === ST.guard || me.st === ST.burst || me.st === ST.recoil || me.st === ST.haul) return null;
+    if (me.act?.noDash || (me.st === ST.step && me.sf < 8) || me.st === ST.land || me.st === ST.guard || me.st === ST.burst || me.st === ST.recoil) return null;
     const stuck = me.st === ST.act && !me.mk && !(me.burstLeft > 0 && BURSTS[me.burstType]!.shotStep) && !routeOpen(me, "step");
     const free = me.st !== ST.act && !me.act;
     const braced = me.st === ST.act && me.act !== null && PLAYS.get(me.act.id)?.aim === "ward" && me.af <= PLAYS.get(me.act.id)!.spent;
@@ -336,42 +331,6 @@ export class Cpu {
   private wants(me: Fighter, weapon: "chargeShot" | "chargeMelee"): boolean {
     const q = BOOK[me.machine]![me.mode]!.find((p) => p.weapon === weapon);
     return q !== undefined && this.m.keen === 0 && this.stocked(me, q);
-  }
-
-  private rope(w: World, me: Fighter, seen: Sight): number | undefined {
-    const mate = allyOf(w, me);
-    if (!mate || w.setup.noLine) return undefined;
-    const L = this.skill;
-    const m = this.m;
-    const k = w.lines[me.team as 0 | 1];
-    if (m.pull > 0) {
-      m.pull = k.cool > 0 || isReacting(mate) ? 0 : m.pull - 1;
-      return undefined;
-    }
-    if (k.cool > 0 || k.taut) return undefined;
-    if (canHaul(w, me) && mate.st === ST.land && mate.sf >= 3 + L.delay * 0.3 && me.boost > SYSTEM.line.haulCost * 1.25) {
-      return pressed(seen, mate.slot, mate.x, mate.z, L.delay) && this.roll(`h${(w.frame - mate.sf) >> 4}`, L.focus * 0.8) ? this.pad(BTN.line) : undefined;
-    }
-    const span = lineSpan(w, me.team);
-    if (!span || span.d < 50 || span.d > SYSTEM.line.reach || me.boost < SYSTEM.boostMax * 0.55 || isReacting(mate)) return undefined;
-    const ux = mate.x - me.x;
-    const uz = mate.z - me.z;
-    const l2 = Math.max(1, ux * ux + uz * uz);
-    for (const f of seen.foes) {
-      if (f.out || f.st >= ST.stagger) continue;
-      const near = (n: number): number => {
-        const x = f.x + f.vx * n;
-        const z = f.z + f.vz * n;
-        const t = ((x - me.x) * ux + (z - me.z) * uz) / l2;
-        return t < 0.12 || t > 0.88 ? 999 : len2(x - me.x - ux * t, z - me.z - uz * t);
-      };
-      if (Math.abs((me.y + mate.y) / 2 - f.y) > 14 || near(0) > 64 || Math.min(near(L.delay + 16), near(L.delay + 26)) > 9) continue;
-      if (this.r() < 0.3 * L.focus) {
-        m.pull = 46;
-        return this.pad();
-      }
-    }
-    return undefined;
   }
 
   private choose(me: Fighter, seen: Sight, mate: Fighter | undefined): number | undefined {
@@ -697,7 +656,7 @@ export class Cpu {
       if (wall >= 0) v -= 2.4 * (1 - wall);
       if (s.mate && alive(s.mate)) {
         const q = len2(s.mate.x - nx, s.mate.z - nz);
-        v -= Math.max(0, 40 - q) / 24 + Math.max(0, q - SYSTEM.line.reach) / 60;
+        v -= Math.max(0, 40 - q) / 24 + Math.max(0, q - spec(me).lock) / 60;
       }
       for (const f of seen.foes) if (f !== s.foe && !f.out) v -= Math.max(0, 60 - len2(f.x - nx, f.z - nz)) / 24;
       const hidden = segmentHit(w.stage, nx, me.y + 12, nz, fx, s.foe.y + 9, fz) >= 0;

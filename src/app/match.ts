@@ -169,10 +169,7 @@ export class Match {
     if (!this.ended && (this.world.over === 150 || (this.cfg.clip && this.world.frame >= this.cfg.clip.until))) this.finish();
     if (!show) return;
     this.view.tick();
-    this.huds.forEach((h, i) => {
-      h.lineKey = this.keyName(i, "line").replace("テンキー ", "");
-      h.tick(this.world);
-    });
+    for (const h of this.huds) h.tick(this.world);
     const many = this.huds.length > 1;
     const ears: Ear[] = this.huds.map((h, i) => ({ slot: h.slot, heading: this.view.viewers[i]!.follow.heading, bias: many ? (i ? 0.55 : -0.55) : 0 }));
     this.sound.battle(this.world, ears, this.huds.map((h) => (this.save.settings.alerts ? h.threats : [])), this.view.actors.map((a) => ({ slot: a.slot, heat: a.motion.cur.heat, plant: a.motion.marks.some((m) => m.hard <= 0.35), x: a.to.x, y: a.to.y, z: a.to.z })));

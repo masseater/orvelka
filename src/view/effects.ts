@@ -1,7 +1,6 @@
 import { type BufferGeometry, Color, Group, InstancedMesh, Matrix4, Quaternion, type Scene, Vector3 } from "three/webgpu";
 import { munition } from "../mech/munition.ts";
 import { groundAt } from "../sim/stage.ts";
-import { savable } from "../sim/line.ts";
 import { ST, type Fighter, type Shot, type SimEvent, type World, alive, bySlot } from "../sim/state.ts";
 import { CARDS, HEAVY, type Look } from "../tuning.ts";
 import { reachOf } from "../sim/shots.ts";
@@ -338,36 +337,8 @@ export class Effects {
         this.shakes.push({ x: e.x, y: e.y, z: e.z, power: 0.9, slot: e.a });
         break;
       }
-      case "haul": {
-        const m = actors.find((q) => q.slot === e.b);
-        const v = bySlot(w, e.b);
-        if (!m || !v || !actor) break;
-        actor.motion.kick("chestX", -9);
-        actor.motion.kick("chestY", 8);
-        actor.motion.kick("pitch", -5);
-        m.motion.kick("chestX", 12);
-        m.motion.kick("headX", 14);
-        const g = groundAt(w.stage, v.x, v.z, v.y + 2);
-        this.puff([v.x, g, v.z], 16, 1.3, 2.4, this.dust, 0.62, 34, g, 0.06);
-        this.glow.add(SPRITE.ring, { at: [v.x, v.y + 9, v.z], size: 2.6, grow: 1.1, color: [SEA[0] * 3, SEA[1] * 3, SEA[2] * 3], life: 12, spin: 0 });
-        for (let i = 0; i < 16; i++) this.glow.add(SPRITE.streak, { at: [v.x + this.r(3), v.y + this.r(14, 1), v.z + this.r(3)], vel: [v.vx * 0.5 + this.r(0.2), 0.5 + this.r(0.3), v.vz * 0.5 + this.r(0.2)], size: 0.16, color: [SEA[0] * 3.4, SEA[1] * 3.4, SEA[2] * 3.4], life: 20, drag: 0.94, stretch: 5 });
-        this.shakes.push({ x: v.x, y: v.y, z: v.z, power: 0.9, slot: e.b }, { x: e.x, y: e.y, z: e.z, power: 0.45, slot: e.a });
-        break;
-      }
-      case "snap":
-        this.glow.add(SPRITE.flash, { at, size: 5, color: [4.4, 3.4, 2.2], life: 6 });
-        this.burstOut(at, 26, 2.4, [3.4, 1.2, 0.8], 0.18, 22);
-        this.flakes(at, 14, 0.8, -999);
-        this.shakes.push({ x: e.x, y: e.y, z: e.z, power: 0.7, slot: e.a });
-        break;
-      case "trip":
-        this.glow.add(SPRITE.ring, { at, size: 3, grow: 1.3, color: [team[0] * 2.4, team[1] * 2.4, team[2] * 2.4], life: 14, spin: 0 });
-        this.burstOut(at, 24, 2.2, [3.2, 2.4, 1.3], 0.18, 20);
-        this.shakes.push({ x: e.x, y: e.y, z: e.z, power: 0.9, slot: e.b });
-        break;
       case "counter":
       case "clash":
-      case "splice":
         this.glow.add(SPRITE.ring, { at, size: 2.4, grow: 0.8, color: [2.2, 2.4, 1.4], life: 8, alpha: 0.7, spin: 0 });
         this.burstOut(at, 14, 2, [2.4, 2.4, 1.4], 0.16, 18);
         break;
@@ -615,7 +586,6 @@ export class Effects {
       mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
     }
-    this.ropes(w, actors, alpha, eye);
     for (const a of actors) {
       const f = bySlot(w, a.slot)!;
       if (f.st === ST.dead) continue;
@@ -689,55 +659,6 @@ export class Effects {
     this.lines.end();
     this.arcs.end();
     this.eye(alpha, eye);
-  }
-
-  private ropes(w: World, actors: Actor[], alpha: number, eye: Vector3): void {
-    if (w.setup.noLine) return;
-    for (const team of [0, 1] as const) {
-      const pair = w.fighters.filter((f) => f.team === team);
-      const [a, b] = pair.map((f) => actors.find((q) => q.slot === f.slot)!);
-      if (!a || !b || !alive(pair[0]!) || !alive(pair[1]!)) continue;
-      const k = w.lines[team];
-      const ready = k.cool <= 0;
-      if (!ready && k.haul < 0) continue;
-      const p = a.point("@chest", [0, 0.4, -2.2]);
-      const q = b.point("@chest", [0, 0.4, -2.2]);
-      const d = p.distanceTo(q);
-      if (d > 190) continue;
-      const live = k.haul >= 0 || k.taut > 0;
-      const hot = k.haul >= 0 ? 1 : Math.min(1, k.taut / 8);
-      const t = w.frame + alpha;
-      const sag = live ? 0 : Math.min(9, 2 + d * 0.05);
-      const hum = k.taut > 0 ? 0.28 : k.haul >= 0 ? 0.5 * Math.max(0, 1 - (pair.find((f) => f.slot === k.haul)?.sf ?? 0) / 18) : 0;
-      const n = Math.min(64, 12 + Math.round(d / 3));
-      const pts: { x: number; y: number; z: number }[] = [];
-      for (let i = 0; i <= n; i++) {
-        const u = i / n;
-        const x = p.x + (q.x - p.x) * u;
-        const z = p.z + (q.z - p.z) * u;
-        const low = groundAt(w.stage, x, z, Math.max(p.y, q.y)) + 0.5;
-        const y = p.y + (q.y - p.y) * u - Math.sin(u * Math.PI) * sag + Math.sin(u * Math.PI) * Math.sin(u * 34 + t * 1.9) * hum;
-        pts.push({ x, y: live ? y : Math.max(low, y), z });
-      }
-      const c = TEAM[team]!;
-      const reach = (u: number): number => new Vector3(p.x + (q.x - p.x) * u, p.y + (q.y - p.y) * u, p.z + (q.z - p.z) * u).distanceTo(eye);
-      const wide = (u: number, base: number): number => Math.max(base, reach(u) * (live ? 0.0032 : 0.0013));
-      const near = (u: number): number => Math.min(1, Math.max(0, (reach(u) - 22) / 30));
-      if (!live) {
-        this.lines.trail(pts, (u) => wide(u, 0.16), [0.12, 0.08, 0.09], (u) => 0.55 * near(u));
-        this.lines.trail(pts, (u) => wide(u, 0.16) * 0.6, [c[0] * 0.7 + 0.2, c[1] * 0.7 + 0.2, c[2] * 0.7 + 0.2], (u) => (Math.floor(u * n * 0.5) % 2 ? 0.75 : 0.3) * near(u));
-        continue;
-      }
-      this.arcs.trail(pts, (u) => wide(u, 0.62), [0.1, 0.04, 0.07], (u) => 0.8 * near(u));
-      this.arcs.trail(pts, (u) => wide(u, 0.62) * 0.7, [c[0] * 1.6, c[1] * 1.6, c[2] * 1.6], (u) => (0.45 + 0.55 * hot) * near(u));
-      const run = k.haul >= 0 ? (t * 0.055) % 1 : (t * 0.03) % 1;
-      const flow = k.haul >= 0 && k.haul === a.slot ? -1 : 1;
-      this.arcs.trail(pts, (u) => wide(u, 0.62) * 0.42, [4, 3.6, 2.8], (u) => Math.max(0, 1 - Math.abs(((((u * 4 - flow * run * 4) % 1) + 1) % 1) - 0.5) * 3.4) * hot * near(u));
-    }
-    for (const f of w.fighters) {
-      if (f.st !== ST.land || !savable(f) || w.frame % 6 !== 0 || w.lines[f.team as 0 | 1].cool > 0) continue;
-      this.smoke.add(SPRITE.ground, { at: [f.x, f.y + 0.5, f.z], size: 8, grow: -0.3, color: [SEA[0] * 2, SEA[1] * 2, SEA[2] * 2], alpha: 0.5, life: 12, spin: 0 });
-    }
   }
 
   eye(alpha: number, eye: Vector3): void {

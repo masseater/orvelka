@@ -4,7 +4,6 @@ import { PI, TAU, clamp, cos, len2, sin } from "./math.ts";
 import { endAction, gainEx, setState, type Hit } from "./hit.ts";
 import { NEUTRAL, readInput } from "./input.ts";
 import { settle, stepFighter } from "./fighter.ts";
-import { stepLines } from "./line.ts";
 import { resolveHits, stepShots } from "./shots.ts";
 import { pushOut } from "./stage.ts";
 import { ST, type Fighter, type World, alive, allyOf, bySlot, emit, loadAmmo, spec } from "./state.ts";
@@ -63,7 +62,7 @@ function respawn(w: World, slot: number): void {
   f.vx = 0; f.vz = 0; f.vy = -SYSTEM.respawn.fall;
   f.hp = Math.ceil(m.hp * Math.min(1, left / m.cost) - 1e-9);
   f.boost = SYSTEM.boostMax;
-  f.corr = 0; f.taken = 0; f.downValue = 0; f.yellow = 0; f.hard = 0; f.flinch = 0; f.grounded = 0; f.mode = 0; f.modeLeft = 0; f.spliceBy = -1;
+  f.corr = 0; f.taken = 0; f.downValue = 0; f.yellow = 0; f.hard = 0; f.flinch = 0; f.grounded = 0; f.mode = 0; f.modeLeft = 0;
   loadAmmo(f, true);
   setState(f, ST.enter);
   emit(w, "spawn", f, left < m.cost ? 1 : 0);
@@ -113,7 +112,6 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   }
   stepAssists(w, hits);
   hits.push(...stepShots(w));
-  stepLines(w);
   resolveHits(w, hits);
   w.shots = w.shots.filter((s) => !s.dead);
   clearAssists(w);
@@ -168,7 +166,6 @@ export function hashWorld(w: World): number {
   h = mix(h, w.frame);
   h = mix(h, w.seed);
   h = mixAny(h, w.gauge);
-  h = mixAny(h, w.lines);
   h = mix(h, w.timeLeft);
   h = mix(h, w.over);
   h = mix(h, w.winner);
@@ -183,7 +180,6 @@ export function cloneWorld(w: World): World {
     ...w,
     events: [],
     gauge: [w.gauge[0], w.gauge[1]],
-    lines: [{ ...w.lines[0] }, { ...w.lines[1] }],
     fighters: w.fighters.map((f) => ({ ...f, input: { ...f.input }, ammo: f.ammo.slice(), reload: f.reload.slice() })),
     shots: w.shots.map((s) => ({ ...s })),
     assists: w.assists.map((q) => ({ ...q })),

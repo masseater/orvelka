@@ -16,7 +16,7 @@ const calls = ranked.flatMap((m) => [...new Set(actionsOf(m).flatMap((a) => (a ?
 export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): Page[] {
   const k = (a: Action): string => `<kbd>${esc(label(a))}</kbd>`;
   const lever = kind === "pad" ? "十字ボタンか左スティック" : `${k("up")}${k("left")}${k("down")}${k("right")}`;
-  const { line, landing, damage, splice } = SYSTEM;
+  const { landing, damage } = SYSTEM;
   return [
     { name: "基本の操作", html: list(
       `移動は ${lever}。レバーは、いつも狙っている敵を前とする`,
@@ -46,14 +46,6 @@ export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): 
       "残りがコストに足りないと、減った耐久で出撃する。落ちる順番も作戦になる",
       `${seconds(SYSTEM.matchFrames)}秒で決着がつかないと引き分け`) },
     { name: "機体", html: `<table>${ranked.map((m) => `<tr><td>${m.cost}</td><th>${m.kana}</th><td>${m.role}</td><td>${m.character.unique}</td></tr>`).join("")}</table>` },
-    { name: "綱", html: list(
-      `二人は綱で結ばれている。ボタンは ${k("line")} の1つ。自分の着地は自分では救えない。救えるのは相方だけ`,
-      `<b>引く</b>(短く押す): 相方が着地で動けないとき、ブーストが尽きて落ちているときに、手元へ引き上げる。自分のブーストを ${pct(line.haulCost / SYSTEM.boostMax)} 払い、相方は ${pct(line.haulGive / SYSTEM.boostMax)} もらう`,
-      "引く間も誘導は切れない。被弾した後では間に合わない。敵の弾が綱を横切るか、引き手が撃たれると綱は切れ、相方は落ちる",
-      "<b>張る</b>(押し続ける): 二人の間に見える綱が張り、歩きやダッシュで横切った敵をよろけさせる。ステップなら通れる。盾でも防げる",
-      `使うと${seconds(line.cool)}秒は巻き直し。画面の右に、相方のブーストと綱の残りが出る。<b>ヒケ!</b> と出たら、相方が今撃たれようとしている`,
-      "敵の綱も見える。引き上げを読んで綱を撃てば、二人の計画が崩れる") },
-    { name: "継ぎ縄", html: list(`相方が当てた敵へ続けて攻撃を重ねると、下がった威力が半分戻り、二人の覚醒が溜まり、綱の巻き直しが${seconds(splice.wind)}秒縮む`) },
     { name: "相方への指示", html: list(`${k("order")} とレバー上で前へ、下で下がる、横で自由、レバーなしで狙いを合わせる`) },
     { name: "画面と音の警告", html: list(
       "画面の端の矢印が、来る攻撃の方向。印は射撃、照射、ミサイル、格闘、機雷で違う",

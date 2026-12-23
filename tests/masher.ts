@@ -31,9 +31,8 @@ export class Masher {
     if (k < 74) return `${d}${this.any(["A", "B"])}*118 ${e}${this.any(FACES)} 5*${this.r(20)}`;
     if (k < 80) return `${d} 5 ${d}*9 5C ${d}*12`;
     if (k < 84) return `2 8*${n}`;
-    if (k < 90) return `${d}L*${this.any(["2", "60"])}`;
-    if (k < 93) return `E ${d}*20 E`;
-    if (k < 96) return this.any(["D 5*3", `${d}O 5*3`]);
+    if (k < 87) return `E ${d}*20 E`;
+    if (k < 90) return this.any(["D 5*3", `${d}O 5*3`]);
     return `${d}*${n * 2}`;
   }
 

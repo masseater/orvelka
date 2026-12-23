@@ -1,7 +1,7 @@
 import { CMD, SYSTEM, type Cmd } from "../tuning.ts";
 
 export const BTN = {
-  shot: 1, melee: 2, jump: 4, search: 8, sub: 16, spShot: 32, spMelee: 64, burst: 128, order: 256, line: 512,
+  shot: 1, melee: 2, jump: 4, search: 8, sub: 16, spShot: 32, spMelee: 64, burst: 128, order: 256,
 } as const;
 
 export interface Pad {
@@ -41,13 +41,12 @@ export interface InputState {
   searchHit: number;
   orderHit: number;
   jumpEdge: number;
-  lineAge: number;
   follow: Cmd;
 }
 
 export const createInput = (): InputState => ({
   x: 0, y: 0, btn: 0, prev: 0, prevX: 0, prevY: 0, tapX: 0, tapY: 0, tapAge: 99, downAge: 99, jumpAge: 99, shotAge: 99, meleeAge: 99,
-  shotHold: 0, meleeHold: 0, cmd: CMD.none, cmdAge: 99, cmdX: 0, cmdY: 0, searchHit: 0, orderHit: 0, jumpEdge: 0, lineAge: 99, follow: CMD.none,
+  shotHold: 0, meleeHold: 0, cmd: CMD.none, cmdAge: 99, cmdX: 0, cmdY: 0, searchHit: 0, orderHit: 0, jumpEdge: 0, follow: CMD.none,
 });
 
 function put(s: InputState, cmd: Cmd): void {
@@ -86,7 +85,6 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   const press = s.btn & ~s.prev;
   s.searchHit = press & BTN.search ? 1 : 0;
   s.orderHit = press & BTN.order ? 1 : 0;
-  s.lineAge = press & BTN.line ? 0 : Math.min(99, s.lineAge + 1);
   s.jumpEdge = press & BTN.jump ? 1 : 0;
 
   const moved = s.x !== s.prevX || s.y !== s.prevY;

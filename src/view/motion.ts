@@ -255,11 +255,6 @@ export class Motion {
   }
 
   private extras(w: World, f: Fighter, p: Pose, deed: Deed | null): void {
-    const rope = w.lines[f.team as 0 | 1];
-    if (rope.by === f.slot && (rope.haul >= 0 || rope.taut > 2) && !deed && f.st <= ST.stepEnd) {
-      Object.assign(p, { lx: 0.55 + 0.06 * Math.sin(this.dress.t * 21), lz: 0.7, le: -1.55, ly: -0.4, lg: 1.1 });
-      add(p, { chestY: 0.36, waistY: 0.16, pitch: -0.1 });
-    }
     if (f.grounded && deed?.aim && this.jolt > 0) add(p, { pz: -1.6, pitch: -0.16 }, this.jolt);
     if (f.burstLeft > 0) p.heat = Math.max(p.heat, 0.7);
     if (f.mode === 1 && this.rig.model.id === "halyard") {

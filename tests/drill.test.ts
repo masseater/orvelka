@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { DRILLS, Drill } from "../src/app/drill.ts";
 import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
-import { canHaul, savable } from "../src/sim/line.ts";
 import { ST, type Fighter, type World, bySlot, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
 import { parse } from "./drive.ts";
@@ -44,25 +43,6 @@ const PLAYERS: Record<string, Player> = {
   call: cycle("C*3 C*22 5*2 6X*2 5*12 A*2", 110),
   charge: cycle("A*95 AS*3 A*14 5*2", 60),
   rainbow: chaser(),
-  haul: (w, me) => (savable(bySlot(w, 1)!) && canHaul(w, me) && w.frame % 2 ? pad(0, 0, BTN.line) : NEUTRAL),
-  hauled: (() => {
-    let up = -99;
-    return (_w: World, me: Fighter, t: number) => {
-      if (me.st === ST.haul && t - up > 60) up = t;
-      const k = t - up;
-      if (k < 40) return k < 12 ? NEUTRAL : pad(1, 0, k < 15 || k > 17 ? BTN.jump : 0);
-      const c = t % 260;
-      return c < 200 && me.boost > 0 ? pad(0, 0, BTN.jump) : NEUTRAL;
-    };
-  })(),
-  trip: (w, me) => (w.lines[0].cool === 0 && me.boost > 1000 ? pad(0, 0, BTN.line) : NEUTRAL),
-  splice: (() => {
-    let at = -99;
-    return (w: World, _me: Fighter, t: number) => {
-      if (w.events.some((e) => e.t === "shoot" && e.a === 1)) at = t;
-      return t - at > 12 && t - at < 15 ? pad(0, 0, BTN.shot) : NEUTRAL;
-    };
-  })(),
   burst: (_w, me, t) => (t % 40 < 3 ? pad(0, 0, BTN.shot | BTN.melee | BTN.jump) : me.burstLeft > 0 && t % 40 > 20 && t % 40 < 24 ? pad(0, 0, BTN.shot | BTN.melee | BTN.jump) : NEUTRAL),
 };
 

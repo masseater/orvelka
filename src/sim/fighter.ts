@@ -337,7 +337,7 @@ function command(w: World, f: Fighter): void {
     startAction(w, f, a, LINK.cut);
     return;
   }
-  const free = isFree(f) || (f.st === ST.haul && f.sf >= SYSTEM.line.haulFree);
+  const free = isFree(f);
   const acting = f.st === ST.act;
   if (f.st === ST.recoil && cmd !== CMD.step && cmd !== CMD.dash) return;
   if (!free && !acting && f.st !== ST.recoil) return;
@@ -814,13 +814,6 @@ function updateBody(w: World, f: Fighter): void {
       }
       break;
     }
-    case ST.haul: {
-      f.vx *= 0.975;
-      f.vz *= 0.975;
-      f.vy -= 0.05;
-      if (f.sf >= f.sd) setState(f, ST.fall);
-      break;
-    }
     case ST.ukemi: {
       f.vx *= 0.96;
       f.vz *= 0.96;
@@ -907,7 +900,6 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): void {
   if (f.inv > 0) f.inv--;
   if (f.guardCool > 0) f.guardCool--;
   if (f.guardBuff > 0) f.guardBuff--;
-  if (f.spliceBy >= 0 && ++f.spliceAge > SYSTEM.splice.window) f.spliceBy = -1;
   if (f.modeLeft > 0 && --f.modeLeft === 0) {
     f.mode = 0;
     emit(w, "mode", f, 0);
@@ -967,7 +959,6 @@ export function settle(w: World, f: Fighter): void {
     case ST.dashEnd:
     case ST.stepEnd:
     case ST.ukemi:
-    case ST.haul:
       if (f.act && f.actTurned) return;
       touchDown(w, f);
       break;

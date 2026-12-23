@@ -77,13 +77,10 @@ describe("壊れたセーブ", () => {
 });
 
 describe("キーの配置の引き継ぎ", () => {
-  it("綱が無かった頃の配置は、使っていたキーを動かさずに読む", () => {
+  it("いまは無い操作が残っていても、ほかのキーを動かさずに読む", () => {
     const old = defaultBindings();
-    const { line: _, ...keys } = { ...old.keysA, shot: "Semicolon" };
-    const d = from({ bindings: { keysA: keys } });
-    expect(d.bindings.keysA.shot).toBe("Semicolon");
-    expect(d.bindings.keysA.line).not.toBe("Semicolon");
-    expect(d.bindings.keysB).toEqual(old.keysB);
+    const d = from({ bindings: { keysA: { ...old.keysA, shot: "Semicolon", line: "KeyG" }, pad0: { ...old.pad0, line: "b6" } } });
+    expect(d.bindings).toEqual({ ...old, keysA: { ...old.keysA, shot: "Semicolon" } });
   });
 
   it("Ctrl などの割り当てられないキーと、別の機器の番号は捨てる", () => {
