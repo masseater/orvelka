@@ -103,7 +103,8 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const dist = Math.max(height / 2 / Math.tan((fov * Math.PI) / 360), (gap * cols) / 2 / Math.tan((fov * Math.PI) / 360) / (W / H));
   const cam = new PerspectiveCamera(fov, W / H, 1, dist * 3);
   const cy = height / 2 - 1.5;
-  cam.position.set(0, cy + dist * 0.1, dist);
+  const el = (Number(q.get("el") ?? 5.7) * Math.PI) / 180;
+  cam.position.set(0, cy + dist * Math.sin(el), dist * Math.cos(el));
   cam.lookAt(0, cy, 0);
   renderer.render(scene, cam);
   if (!quick) renderer.render(scene, cam);

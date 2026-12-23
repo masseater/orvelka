@@ -87,7 +87,7 @@ export class Dress {
     this.t += DT;
   }
 
-  ride(jolt: number, aim: Record<Side, number>): Part {
+  ride(jolt: number, aim: Record<Side, number>, arm: Record<Side, number> = { R: jolt, L: jolt }): Part {
     const { x, y, z } = this.sway;
     const calm = 1 - 0.7 * Math.max(aim.R, aim.L);
     const r = 1 - aim.R;
@@ -95,7 +95,7 @@ export class Dress {
     return {
       py: Math.min(0, y) * 1.6 - jolt * 1.1, pz: -jolt * 2.4, waistX: (z * 0.2 - y * 0.16) * calm - jolt * 0.14, chestX: (z * 0.36 - y * 0.3) * calm - jolt * 0.32, chestZ: -x * 0.36 * calm, waistZ: -x * 0.18 * calm,
       rx: -z * 0.8 * r, lx: -z * l, rz: (x * 0.6 + Math.max(-0.25, y) * 0.8) * r, lz: (-x * 0.7 + Math.max(-0.25, y)) * l,
-      re: (y * 0.5 - Math.abs(z) * 0.3) * r - jolt * 1.5 * aim.R, le: (y * 0.7 - Math.abs(z) * 0.35) * l - jolt * 1.5 * aim.L,
+      re: (y * 0.5 - Math.abs(z) * 0.3) * r - arm.R * 1.5 * aim.R, le: (y * 0.7 - Math.abs(z) * 0.35) * l - arm.L * 1.5 * aim.L,
       sailBack: -z * 0.9 + jolt * 0.8, sailUp: y * 1.4, skirt: Math.abs(z) * 0.5 + Math.max(0, y) * 0.8, headX: (y * 0.25 - z * 0.2) * calm + jolt * 0.35,
     };
   }

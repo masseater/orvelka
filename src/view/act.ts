@@ -1,3 +1,4 @@
+import type { Heft } from "./lead.ts";
 import { type Leg, type Part, armL, armR, feet, legs } from "./pose.ts";
 
 export type Brace = "none" | "brace" | "wide" | "kneel" | "charge" | "leap" | "stand";
@@ -13,6 +14,7 @@ export interface Act {
   kick?: number;
   legs: Brace;
   loose?: boolean;
+  wind?: Part;
   point?: boolean;
   shake?: number;
   spin?: number;
@@ -23,6 +25,10 @@ export interface Act {
   pump?: number;
   hand?: boolean;
   late?: number;
+  bend?: number;
+  fan?: readonly [open: number, from: number, to: number];
+  whirl?: readonly [turns: number, from: number, to: number];
+  heft?: Heft;
 }
 
 const lean = (x: number, y = 0, z = 0): Part => ({ waistX: x * 0.42, chestX: x * 0.58, waistY: y * 0.45, chestY: y * 0.55, chestZ: z });
@@ -269,7 +275,7 @@ export const ACTS: Record<string, Act> = {
   },
   "semaphore.spshot": {
     ready: { ...lean(0.35, 0.5), headX: 0.1, ...arms([-0.9, 0.2, -0.9, 0, 0.9], [0.55, 0.7, -0.6, 0, 1.2]) },
-    fire: { ...lean(-0.35, -0.35), headX: -0.25, ...arms([-2.7, 0.55, -0.06, 0, 1.2], [0.35, 1.2, -0.1, 0, 1.45]) }, legs: "stand", loose: true,
+    fire: { ...lean(-0.35, -0.35), headX: -0.25, ...arms([-2.55, 0.85, -0.06, 0, 1.2], [0.35, 1.2, -0.1, 0, 1.45]) }, legs: "stand", loose: true,
   },
   "semaphore.spshot.back": {
     ready: { ...lean(-0.2), headX: -0.2, ...arms([-2.8, 0.5, -0.05, 0, 1.45], [-2.8, 0.5, -0.05, 0, 1.45]) },
@@ -283,6 +289,32 @@ export const ACTS: Record<string, Act> = {
   "semaphore.super": {
     ready: { ...lean(-0.35), headX: -0.3, ...arms([-2.95, 0.22, -0.04, 0, 1.45], [-2.95, 0.22, -0.04, 0, 1.45]) },
     fire: { ...lean(0.1), ...arms([-1.55, 1.0, -0.04, 0, 1.45], [-1.55, 1.0, -0.04, 0, 1.45]) }, legs: "stand", loose: true,
+  },
+
+  "ballast.main": { ready: { ...lean(0.14), headX: -0.1 }, aim: "both", bend: 0.55, kick: 1, legs: "none" },
+  "ballast.main.aft": { ready: { ...lean(0.28), headX: -0.2 }, aim: "both", bend: 0.72, kick: 0.5, legs: "none" },
+  "ballast.main.light": { ready: { ...lean(-0.08), headX: 0.05 }, aim: "both", bend: 0.36, kick: 1.9, legs: "none" },
+  "ballast.fly.main": { ready: {}, kick: 1.1, legs: "none" },
+  "ballast.sub": { ready: { ...lean(0.24), headX: -0.2 }, aim: "both", bend: 0.4, fan: [0.52, 12, 30], kick: 1.3, legs: "wide" },
+  "ballast.shot": jab("gunR", "R", { kick: 2.2, heft: { R: "plug" }, ready: { ...armL([0.35, 0.55, -1.2]) } }),
+  "ballast.spshot": {
+    ready: { ...lean(-0.1, 0.1, 0.1), px: 0.75, roll: 0.13, headX: 0.05, ...arms([-0.75, 1.0, -0.95], [-0.75, 1.0, -0.95]) },
+    fire: { ...lean(0.12, -0.1, -0.12), px: -0.75, roll: -0.13, headX: -0.1, ...arms([-0.55, 1.2, -0.8], [-0.55, 1.2, -0.8]) }, legs: "wide",
+  },
+  "ballast.spshot.back": {
+    ready: { ...lean(0.12, -0.55), headX: 0, ...arms([-0.25, 1.35, -0.3], [-0.25, 1.35, -0.3]) },
+    fire: { ...lean(0.34, 0.3), headX: -0.3, ...arms([-1.25, 0.75, -0.3], [-1.25, 0.75, -0.3]) }, legs: "wide", whirl: [1, 1, 14],
+  },
+  "ballast.spmelee": { ready: { ...lean(0.08), pitch: 0.72, headX: -0.7, ...arms([-2.36, 0.08, -0.08], [-2.36, 0.08, -0.08]), rg: 1.1, lg: 1.1 }, legs: "charge", slip: 0.7, heft: { R: "fist", L: "fist" } },
+  "ballast.spmelee.back": { ready: { ...lean(-0.12), headX: 0 }, aim: "both", bend: 0.34, kick: 1.7, legs: "leap", slip: 0.8 },
+  "ballast.cs": {
+    ready: { ...lean(-0.4, -0.6), headX: 0.15, ...arms([-2.75, 0.35, -1.15], [-1.3, 0.2, -0.35]) },
+    fire: { ...lean(0.6, 0.5), pitch: 0.16, headX: -0.4, ...arms([-1.0, 0.02, -0.12], [0.5, 0.7, -0.8]) }, legs: "brace", heft: { R: "plug" },
+  },
+  "ballast.super": {
+    wind: { ...lean(0.05), headX: 0, ...arms([-0.1, 1.5, -0.12], [-0.1, 1.5, -0.12]) },
+    ready: { ...lean(-0.35), headX: -0.25, ...arms([-2.75, 0.55, -0.1], [-2.75, 0.55, -0.1]) },
+    fire: { ...lean(0.6), headX: -0.45, ...arms([-1.0, 0.35, -0.15], [-1.0, 0.35, -0.15]) }, legs: "wide", whirl: [2, 1, 21], late: 18,
   },
 };
 

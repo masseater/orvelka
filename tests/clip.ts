@@ -1,9 +1,10 @@
 import { writeFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { Matrix4, Triangle, Vector3 } from "three/webgpu";
+import { fold } from "../src/mech/craft.ts";
 import { ST, createFighter } from "../src/sim/state.ts";
 import { STAGES } from "../src/sim/stage.ts";
-import { MACHINES } from "../src/tuning.ts";
+import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import { Actor } from "../src/view/actor.ts";
 import { exercise } from "./exercise.ts";
 
@@ -152,9 +153,10 @@ export function clips(machine: number, every = 7): Clip[] {
   const names = actor.rig.model.bones.map((b) => b.name);
   const bones = names.map((n) => actor.rig.bones[n]!);
   const found = new Map<string, Clip & { base: number; n: number }>();
+  const nest = new Map<string, number>();
   let poses = 0;
   const v = new Vector3();
-  const scan = (at: string, rest = false): void => {
+  const scan = (at: string, kind: "rest" | "nest" | "human" | "craft"): void => {
     const world = bones.map((b) => b.matrixWorld);
     const inv = world.map((x) => new Matrix4().copy(x).invert());
     const rel = new Matrix4();
@@ -173,8 +175,10 @@ export function clips(machine: number, every = 7): Clip[] {
       }
     }
     for (const [key, x] of best) {
+      if (kind === "nest") nest.set(key, x.d);
+      if (kind === "nest" || (kind === "craft" && x.d < (nest.get(key) ?? 0) + 0.25)) continue;
       const e = found.get(key) ?? { pair: key, parts: "", depth: 0, often: 0, state: "", base: 0, n: 0 };
-      if (rest) e.base = x.d;
+      if (kind === "rest") e.base = x.d;
       else {
         if (x.d > 0.3) e.n++;
         if (x.d > e.depth) Object.assign(e, { depth: x.d, parts: x.parts, state: `[${bones[names.indexOf(key.split("-")[0]!)]!.rotation.toArray().slice(0, 3).map((r) => (r as number).toFixed(2))}] ${at}` });
@@ -183,13 +187,18 @@ export function clips(machine: number, every = 7): Clip[] {
     }
   };
   actor.rig.mesh.updateMatrixWorld(true);
-  scan("", true);
+  scan("", "rest");
+  if (actor.rig.model.craft) {
+    fold(actor.rig.model, 1, actor.rig.bones);
+    actor.rig.mesh.updateMatrixWorld(true);
+    scan("", "nest");
+  }
   exercise(machine, (w, f, beat, n) => {
     actor.tick(w, f);
-    if (n % every || f.st === ST.dead) return;
+    if (n % every || f.st === ST.dead || (f.fold > 0 && f.fold < SYSTEM.morph.fold)) return;
     actor.place(w, f, 1);
     poses++;
-    scan(`${beat} ${f.mk ? `${f.mk}${f.mStage}@` : ""}${f.act || f.mk ? f.af : f.sf}`);
+    scan(`${beat} ${f.mk ? `${f.mk}${f.mStage}@` : ""}${f.act || f.mk ? f.af : f.sf}`, f.fold ? "craft" : "human");
   });
   return [...found.values()].map((e) => ({ pair: e.pair, parts: `${e.parts} rest=${e.base.toFixed(2)}`, depth: +e.depth.toFixed(2), often: +(e.n / poses).toFixed(2), state: e.state })).sort((p, q) => q.depth * q.often - p.depth * p.often);
 }

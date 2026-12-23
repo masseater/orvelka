@@ -53,6 +53,10 @@ export interface Style {
   knee?: number;
   fold?: number;
   swap?: boolean;
+  twin?: boolean;
+  curl?: number;
+  heel?: number;
+  dome?: boolean;
   bounce?: number;
   grasp?: number;
   wield?: Wield;
@@ -293,7 +297,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   limpet: {
-    stride: 9, gait: { bob: 1, sway: 1, twist: 0, arms: 0, high: 0.7 }, heavy: 0.86, hover: true, gunBody: false, aimWrist: 0,
+    stride: 9, gait: { bob: 1, sway: 1, twist: 0, arms: 0, high: 0.7 }, heavy: 0.86, hover: true, gunBody: false, aimWrist: 0, dome: true,
     carry: { ...armR([-0.3, 0.34, -0.8]), ...armL([-0.3, 0.34, -0.8]), gun: 1, rg: 0.8, lg: 0.8 },
     poses: scenes(BALL, {
       stand: { yaw: 0, chestX: 0.2, waistX: 0.16, headX: -0.3, py: -1.0, ...feet(0.9, 0.6, 0.9, -0.5, 0.45, 0.45), ...armR([-0.45, 0.4, -0.85]), ...armL([-0.45, 0.4, -0.85]) },
@@ -332,7 +336,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   ballast: {
-    stride: 11, gait: { bob: 1.3, sway: 1.5, twist: 0.6, arms: 0.2, high: 0.95 }, heavy: 0.86, hover: false, gunBody: false, aimWrist: 0,
+    stride: 11, gait: { bob: 1.3, sway: 1.5, twist: 0.6, arms: 0.2, high: 0.95 }, heavy: 0.86, hover: false, gunBody: false, aimWrist: 0, twin: true, curl: 0.2, heel: 0.35,
     carry: { ...armR([-0.46, 0.36, -1.06]), ...armL([-0.46, 0.36, -1.06]), gun: 1, rg: 1, lg: 1 },
     poses: scenes(SKI, {
       stand: { yaw: 0.16, waistX: 0.14, chestX: 0.18, headX: -0.26, py: -1.0, ...feet(1.25, 1.3, 1.2, -1.2, 0.2, 0.5), ...armR([-0.5, 0.36, -1.02]), ...armL([-0.62, 0.34, -0.94]) },

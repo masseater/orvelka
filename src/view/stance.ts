@@ -341,6 +341,12 @@ const flat = (p: Pose, c: Ctx): Plan => {
   p.tumble = face * (1.54 - 0.12 * hop);
   p.spin = c.from.spin;
   p.sink = 1 - 0.13 * hop;
+  if (c.s.dome && face > 0) {
+    const calm = 0.35 + 0.65 * Math.exp(-sf / 50);
+    const row = Math.sin(sf * 0.19) * calm;
+    p.yaw = 0.2 * Math.sin(sf * 0.095) * calm;
+    put(p, { waistX: 0.2, chestX: 0.24, headX: 0.3, headY: 0, ...armR([-1.15 + 0.4 * row, 0.75, -0.75]), ...armL([-1.15 - 0.4 * row, 0.75, -0.75]), ...legs([0.75 + 0.32 * row, 1.05, 0.2, 0.3], [0.75 - 0.32 * row, 1.05, 0.2, 0.3]) });
+  }
   add(p, { waistX: 0.16, chestX: 0.24, headX: 0.35, Lh: 0.3, Rh: 0.24, Lb: 0.25, Rb: 0.2, rx: -0.4, lx: -0.45, rz: -0.12, lz: -0.14 }, thud * hop * 1.6 * face);
   return { foot: "free", stiff: 26, arms: 16, pace: 8, slack: 9, look: 0, limp: 0.7 * Math.exp(-sf / 14) };
 };

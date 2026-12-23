@@ -25,6 +25,7 @@ export class Actor {
   yaw = 0;
   flash = 0;
   blade: BladeRow[] = [];
+  pair: BladeRow[] = [];
   private stroke = "";
   private strokes = 0;
   private v = new Vector3();
@@ -47,6 +48,7 @@ export class Actor {
   perish(w: World, f: Fighter, seed: number): void {
     this.place(w, f, 1);
     this.blade = [];
+    this.pair = [];
     this.flash = 0;
     this.wreck.start(this.v.subVectors(this.to, this.from), seed);
   }
@@ -72,19 +74,26 @@ export class Actor {
     const u = this.rig.uniforms;
     u.damage.value += ((1 - f.hp / f.hpMax) * 0.9 - u.damage.value) * 0.08;
     u.burst.value += ((f.burstLeft > 0 ? 1 : 0) - u.burst.value) * 0.14;
-    if (f.stop <= 0) for (const r of this.blade) r.age++;
+    if (f.stop <= 0) for (const r of [...this.blade, ...this.pair]) r.age++;
     this.blade = this.blade.filter((r) => r.age < 7);
+    this.pair = this.pair.filter((r) => r.age < 7);
     const tool = this.motion.deed?.trail;
     const stroke = tool && f.st === ST.act ? `${f.mk}${f.mStage}${tool}` : "";
     if (stroke !== this.stroke) this.strokes++;
     this.stroke = stroke;
     if (!tool || f.stop > 0 || f.st !== ST.act) return;
+    const also = this.motion.deed?.pair;
     for (let i = 1; i <= ROWS; i++) {
       const k = i / ROWS;
       this.place(w, f, k);
-      const [root, tip] = this.edge(tool);
-      this.blade.push({ a: [root.x, root.y, root.z], b: [tip.x, tip.y, tip.z], age: 1 - k, stroke: this.strokes });
+      this.blade.push(this.row(tool, 1 - k));
+      if (also) this.pair.push(this.row(also, 1 - k));
     }
+  }
+
+  private row(tool: Tool, age: number): BladeRow {
+    const [a, b] = this.edge(tool);
+    return { a: [a.x, a.y, a.z], b: [b.x, b.y, b.z], age, stroke: this.strokes };
   }
 
   touch(p: readonly [number, number, number]): [number, number, number] | null {
@@ -107,6 +116,8 @@ export class Actor {
       const long = this.rig.model.id === "halyard" ? 11 : 0;
       return [m["bladeRoot"] ? this.point("bladeRoot", [0, 0, 4]) : this.point("blade", [0, 0, 4.4]), this.point("blade", [0, 0, long])];
     }
+    const lead = tool === "fistR" || tool === "fistL" ? this.motion.lead?.edge(tool === "fistR" ? "R" : "L") : null;
+    if (lead) return [this.point(lead.bone, lead.root), this.point(lead.bone, lead.tip)];
     const limb = LIMB[tool as keyof typeof LIMB] ?? "@wristR";
     return [this.point(limb, [0, 0, -1.4]), this.point(limb, [0, 0, 0.6])];
   }

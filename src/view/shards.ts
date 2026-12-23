@@ -14,6 +14,7 @@ export interface ShardOptions {
   hot?: number;
   smoky?: boolean;
   delay?: number;
+  kind?: number;
 }
 
 interface Shard extends Required<Omit<ShardOptions, "at" | "vel" | "size">> {
@@ -61,16 +62,16 @@ function block(put: Skin, [x, y, z]: P3, [a, b, c]: P3, paint: number): void {
   put([v(-1, -1, -1), v(1, -1, -1), v(1, -1, 1), v(-1, -1, 1)], 0);
 }
 
-function tube(put: Skin, path: readonly (readonly [x: number, y: number, r: number])[], sides: number): void {
+function tube(put: Skin, path: readonly (readonly [x: number, y: number, r: number])[], sides: number, paint = 0): void {
   const ring = path.map(([x, y, r]) => Array.from({ length: sides }, (_, i): P3 => {
     const a = (i / sides) * Math.PI * 2;
     return [x, y + Math.cos(a) * r, Math.sin(a) * r];
   }));
   for (let k = 1; k < ring.length; k++) for (let i = 0; i < sides; i++) {
     const j = (i + 1) % sides;
-    put([ring[k - 1]![i]!, ring[k - 1]![j]!, ring[k]![j]!, ring[k]![i]!], 0);
+    put([ring[k - 1]![i]!, ring[k - 1]![j]!, ring[k]![j]!, ring[k]![i]!], paint);
   }
-  put(ring[0]!.slice().reverse(), 0);
+  put(ring[0]!.slice().reverse(), paint);
   put(ring[ring.length - 1]!, 0);
 }
 
@@ -84,7 +85,9 @@ const SHAPES: readonly ((put: Skin) => void)[] = [
     block(put, [0.36, 0.1, -0.5], [0.1, 0.12, 0.24], 0);
   },
   (put) => tube(put, [[-0.3, 0, 0.34], [-0.26, 0, 0.6], [-0.08, 0, 0.62], [-0.06, 0, 0.46], [0.08, 0, 0.46], [0.1, 0, 0.58], [0.26, 0, 0.56], [0.3, 0, 0.3]], 11),
+  (put) => tube(put, [[-1, 0, 0.33], [-0.9, 0, 0.33], [-0.86, 0, 0.27], [-0.78, 0, 0.27], [-0.74, 0, 0.32], [0.9, 0, 0.3]], 9, 1),
 ];
+export const CASE = 5;
 const PICK = [0, 0, 1, 1, 1, 2, 2, 3, 3, 4];
 
 function shape(build: (put: Skin) => void): BufferGeometry {
@@ -156,7 +159,7 @@ export class Shards {
 
   add(o: ShardOptions): void {
     if (this.list.length >= LIMIT * SHAPES.length) this.list.shift();
-    const kind = PICK[Math.floor(this.dice(PICK.length - 0.01, 0))]!;
+    const kind = o.kind ?? PICK[Math.floor(this.dice(PICK.length - 0.01, 0))]!;
     this.list.push({
       x: o.at[0], y: o.at[1], z: o.at[2], vx: o.vel[0], vy: o.vel[1], vz: o.vel[2], color: o.color, life: o.life, floor: o.floor, hot: o.hot ?? 0, smoky: o.smoky ?? false, delay: o.delay ?? 0,
       scale: [o.size * this.dice(1.25, 0.75), o.size * this.dice(1.15, 0.7), o.size * this.dice(1.25, 0.75)], turn: new Euler(this.dice(3), this.dice(3), this.dice(3)), spin: [this.dice(0.42), this.dice(0.3), this.dice(0.42)], age: 0, kind, seed: Math.floor(this.dice(31.9, 0)), rest: false,

@@ -173,6 +173,7 @@ export interface Rule {
 const both = (make: (n: "L" | "R") => Rule[]): Rule[] => [...make("L"), ...make("R")];
 
 const CORE = ["chest", "waist", "pelvis", "head"] as const;
+const BOBS = ["bobA", "bobB", "bobC", "bobD"] as const;
 
 export const RULES: readonly Rule[] = [
   { move: "chest", by: "turn", with: ["chest"], from: ["pelvis"], limit: 0.4 },
@@ -185,6 +186,8 @@ export const RULES: readonly Rule[] = [
   ]),
   { move: "wristR", by: "turn", with: ["blade", "gun"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "elbowL", "shoulderR", "pauldronR", "bow", "sailL", "sailR", "ankleL", "ankleR", "bugle", "piper", "rack", "fan", "lens", "shell"], limit: 1.6 },
   { move: "wristR", by: "turn", with: ["blade", "gun"], from: ["elbowR"], limit: 1.5 },
+  { move: "wristL", by: "turn", with: ["gunL"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "elbowR", "shoulderL", "pauldronL", "ankleL", "ankleR", "pumpL", "pumpR"], limit: 1.6 },
+  { move: "wristL", by: "turn", with: ["gunL"], from: ["elbowL"], limit: 1.5 },
   ...both((n) => [
     { move: `pauldron${n}`, by: "turn", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: ["head", "chest", "shell", `shoulder${n}`, `elbow${n}`, ...(n === "R" ? ["blade", "gun"] : ["hipL", "kneeL", "skirtSL"])], limit: 0.5 },
     { move: `pauldron${n}`, by: "slide", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: [`shoulder${n}`, `elbow${n}`, "head", "chest", "shell", `pack${n}`, ...(n === "R" ? ["blade", "gun"] : ["hipL", "kneeL", "skirtSL"])], limit: 2 },
@@ -210,6 +213,7 @@ export const RULES: readonly Rule[] = [
   { move: "hoistA", by: "turn", with: ["hoistA", "hoistB", "hoistC"], from: ["chest", "pauldronL", "shoulderL", "elbowL", "skirtSL"], limit: 0.8 },
   { move: "hoistB", by: "turn", with: ["hoistB", "hoistC"], from: ["elbowL", "skirtSL", "hipL", "kneeL"], limit: 0.9 },
   { move: "skirtB", by: "turn", with: ["skirtB"], from: ["hipL", "hipR", "kneeL", "kneeR", "chest"], limit: 0.8 },
+  ...BOBS.map((n): Rule => ({ move: n, by: "turn", with: [n], from: ["pelvis", "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtB", "gun", "gunL", "elbowL", "elbowR"], limit: 1.2 })),
 ];
 
 interface Pair {
@@ -244,12 +248,12 @@ interface Task {
 const EASE = 0.07;
 const QUIT = 0.4;
 const CHASE = 0.62;
-const LOOSE = /^(pauldron|skirt|gaiter|jib|pack|toe)/;
+const LOOSE = /^(pauldron|skirt|gaiter|jib|pack|toe|bob)/;
 const BEND = 0.4;
 const SHIFT = 0.45;
 const LAG = 0.08;
 const NONE = new Quaternion();
-const HELD: Record<string, readonly string[]> = { wristR: ["blade", "gun", "long", "short", "flagR"], wristL: ["pole", "flagL"] };
+const HELD: Record<string, readonly string[]> = { wristR: ["blade", "gun", "long", "short", "flagR"], wristL: ["pole", "flagL", "gunL"] };
 
 export class Clearance {
   private tasks: Task[] = [];

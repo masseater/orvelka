@@ -1,3 +1,4 @@
+import type { Heft } from "./lead.ts";
 import type { Side } from "./limb.ts";
 import { type Leg, type Part, armL, armR, feet, legs } from "./pose.ts";
 
@@ -40,6 +41,9 @@ export interface Strike {
   press?: number;
   leap?: boolean;
   over?: number;
+  sweep?: boolean;
+  heft?: Heft;
+  heat?: number;
 }
 
 const twist = (y: number, lean = 0, side = 0): Part => ({ yaw: y * 0.42, waistY: y * 0.48, chestY: y * 0.62, waistX: lean * 0.42, chestX: lean * 0.58, chestZ: side, waistZ: side * 0.4 });
@@ -191,6 +195,8 @@ const FIST = {
 } satisfies Record<string, Strike>;
 
 const TWO = { two: true } as const;
+const FISTS: Heft = { R: "fist", L: "fist" };
+const MAULS: Heft = { R: "maulZ", L: "maulZ" };
 const wide: Part = { Lx: 1.3, Rx: 1.3 };
 const BACK: Part = armL([0.55, 0.1, -1.95, -0.35]);
 
@@ -351,6 +357,26 @@ export const STRIKES: Record<string, readonly Strike[]> = {
   "foghorn.s": [on(FIST.swat, { hit: { ...twist(1.05, 0.3, -0.2), ...armR([-1.3, 0.1, -0.08, 0.55]) } }), on(FIST.whirl, {})],
   "foghorn.b": [on(FIST.stomp, {})],
   "foghorn.d": [on(FIST.butt, { both: wide, wind: { ...twist(0, -0.3) }, hit: { ...twist(0, -0.3), pitch: 0.4, headX: -0.2 } })],
+  "ballast.n": [on(FIST.hook, { heft: FISTS, both: wide }), on(FIST.straight, { heft: FISTS, both: wide })],
+  "ballast.f": [on(FIST.straight, { heft: FISTS, both: wide, wind: { ...twist(-1.3, -0.05, 0.1), py: -2.8, pz: -1.7, pitch: -0.1, ...armR([1.05, 0.4, -1.7, 0.1]) }, hit: { ...twist(1.1, 0.45), pitch: 0.36, ...lunge("R", 4.2, 3.8, 3.2, 2.0) } })],
+  "ballast.s": [
+    on(FIST.swat, { heft: { R: "maulX" }, both: wide, wind: { ...twist(-1.25, 0.15, 0.1), py: -2.4 }, hit: { ...twist(1.0, 0.35, -0.2), py: -2.8 } }),
+    on(FIST.whirl, { heft: MAULS, both: wide }),
+  ],
+  "ballast.d": [on(FIST.swat, { apart: true, heft: { R: "maulX" }, wind: { ...twist(-1.3, 0.35), pitch: 0.36, headX: -0.4, py: -2.6, ...armR([-0.2, 1.2, -0.35]) }, hit: { ...twist(1.05, 0.45, -0.22), pitch: 0.42, headX: -0.3, ...lunge("R", 3.6, 3.6, 3.2, 1.0) } })],
+  "ballast.rush": [
+    on(FIST.hook, { heft: FISTS, swing: 4, both: wide }),
+    on(FIST.body, { heft: FISTS, swing: 4, both: wide }),
+    on(FIST.jab, { heft: FISTS, swing: 4, both: wide }),
+    on(FIST.hammer, { heft: FISTS, swing: 4, both: wide }),
+    on(FIST.hook, { heft: FISTS, swing: 4, both: wide, hit: { ...twist(-1.15, 0.45, 0.25), py: -3.4 } }),
+    on(FIST.straight, { heft: FISTS, both: wide, wind: { ...twist(-1.4, -0.1, 0.1), py: -3.4, pz: -1.9, pitch: -0.12, ...armR([1.1, 0.5, -1.7, 0.1]), ...armL([-1.5, 0.1, -0.5, -0.1]) }, hit: { ...twist(1.15, 0.5), pitch: 0.4, ...lunge("R", 4.4, 3.8, 3.4, 2.2) } }),
+  ],
+  "ballast.lift": [on(FIST.upper, {
+    heft: MAULS, sweep: true, swing: 6,
+    wind: { ...twist(0, 1.0), pitch: 0.3, headX: -0.6, py: -3.8, ...armR([0.75, 0.25, -0.3]), ...armL([0.75, 0.25, -0.3]), rg: 1.2, lg: 1.2 },
+    hit: { ...twist(0, -0.7), pitch: -0.14, headX: 0.15, ...armR([-2.6, 0.16, -0.12]), ...armL([-2.6, 0.16, -0.12]), rg: 1.2, lg: 1.2 },
+  })],
   "limpet.n": [on(FIST.swat, { hit: { ...armR([-1.2, 0.2, -0.2, 0.5]) } }), on(FIST.hook, { hit: { ...armL([-1.4, 0.15, -0.25, -0.5]) } })],
   "limpet.f": [on(FIST.butt, {})],
   "limpet.s": [on(FIST.hook, { hit: { ...armL([-1.35, 0.15, -0.2, -0.6]) } }), on(FIST.whirl, { both: { pack: 0.6 } })],
@@ -370,6 +396,13 @@ export const STRIKES: Record<string, readonly Strike[]> = {
   "semaphore.b": [on(BASE.age, { arcL: { tilt: 1.36, hand: [1.35, -1.75], edge: [2.0, -2.35] }, hit: { py: 0.6 } })],
   "semaphore.d": [on(BASE.nuki, { arcL: { tilt: 0.1, hand: [-1.1, -1.6], edge: [-1.4, -2.0] } })],
 };
+
+const DROP: Strike = on(FIST.stomp, {
+  apart: true, heat: 0.3,
+  wind: { ...twist(0, 0.45), pitch: 0.08, headX: 0.3, py: 0.4, pz: 0, ...legs([1.7, 2.0, 0.5, 0.02], [1.65, 2.0, 0.5, 0.02]), ...armR([-0.6, 0.9, -1.2]), ...armL([-0.6, 0.9, -1.2]) },
+  hit: { ...twist(0, 0.1), pitch: -0.1, headX: -0.5, py: 0.5, pz: 0.4, ...legs([0.34, 0.14, -0.2, -0.02, 0], [0.34, 0.14, -0.2, -0.02, 0]), ...armR([-2.2, 0.75, -0.7]), ...armL([-2.2, 0.75, -0.7]) },
+  after: { ...feet(1.7, 1.0, 1.7, -1.0, 0.35, 0.4, 0.2), ...twist(0, 0.75), py: -4.4, pz: 0.2, pitch: 0.24, headX: -0.7, ...armR([-0.35, 1.15, -0.5]), ...armL([-0.35, 1.15, -0.5]) },
+});
 
 export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]; every?: number; last?: Strike }> = {
   "halyard.b": {
@@ -423,4 +456,6 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
     }),
   },
   "fender.back": { strike: on(FIST.straight, { hit: { pz: 1.9, pitch: 0.34 } }) },
+  "ballast.b": { strike: DROP },
+  "ballast.fly.melee": { strike: DROP },
 };

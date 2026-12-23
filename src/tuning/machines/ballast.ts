@@ -12,7 +12,7 @@ const GUN: [number, number, number] = [2.6, 11, 9.6];
 const closing = (i: number): Spawn[] => sides((s) => ({ at: 12 + i * 3, from: [s * GUN[0], GUN[1], GUN[2]], yaw: -s * (30 - i * 5) * DEG, shot: round(16, { corr: 0.06, down: 0.5, flinch: 0.5, home: 0.3 * DEG, life: 26 }) }));
 
 export const ballast: MachineSpec = {
-  id: "ballast", draft: true, name: "BALLAST", kana: "バラスト", cost: 1500, role: "連射・重心変え",
+  id: "ballast", name: "BALLAST", kana: "バラスト", cost: 1500, role: "連射・重心変え",
   creed: "重い船ほど、まっすぐ沈まない",
   character: {
     plan: "二丁の連射銃を撃ち続け、重りの置き場所で、沈む速さ、銃、足のどれを取るかを選ぶ",

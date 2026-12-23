@@ -19,6 +19,8 @@ const HALYARD_PAINT: Palette = {
   ...PAINT, [main]: { color: 0xe6dfd0, rough: 0.33, metal: 0 }, [accent]: { color: 0xb9301d, rough: 0.26, metal: 0 }, [frame]: { color: 0x2f2e35, rough: 0.5, metal: 0.55 },
 };
 
+const LEAD_PAINT: Palette = { ...PAINT, [main]: { color: 0x7b858d, rough: 0.5, metal: 0.35 }, [accent]: { color: 0xd0c62c, rough: 0.5, metal: 0 } };
+
 function make(name: string, seed: number, list: { p: Poly; b?: number }[], palette: Palette = PAINT): BufferGeometry {
   const b = new Builder(name, palette, seed);
   b.joint("root", null, [0, 0, 0]);
@@ -66,6 +68,10 @@ const MAKERS: Record<string, () => BufferGeometry> = {
     { p: lathe([[0.1, -1.5], [0.72, -1.2], [1.12, -0.5], [1.12, 0.5], [0.72, 1.2], [0.1, 1.5]], 14, main, "z").seam([0, 0, 0], [0, 0, 1], 0.36, accent), b: 0.02 },
     { p: merge(...[0, 1, 2].map((i) => tube([[0, 1.0, -1.0], [0, 1.45, 0], [0, 1.0, 1.0]], 0.1, steel, 8).turn(0, 0, (i * Math.PI * 2) / 3))) },
   ]),
+  weight: () => make("weight", 21, [
+    { p: hull([{ y: -1.12, w: 1.06, d: 0.78, c: 0.16 }, { y: -0.94, w: 1.2, d: 0.92, c: 0.17 }, { y: 0.46, w: 0.84, d: 0.66, c: 0.12 }, { y: 0.68, w: 0.68, d: 0.54, c: 0.1 }, { y: 0.82, w: 0.46, d: 0.38, c: 0.08 }], main).seam([0, -0.68, 0], [0, 1, 0], 0.26, accent).turn(-Math.PI / 2, 0, 0) },
+    { p: tube([[-0.1, 0.76, 0], [-0.17, 1.0, 0], [0, 1.2, 0], [0.17, 1.0, 0], [0.1, 0.76, 0]], 0.065, steel, 8).turn(-Math.PI / 2, 0, 0), b: 0.01 },
+  ], LEAD_PAINT),
   mine: () => {
     const body = lathe([[0.2, -1.5], [0.95, -1.25], [1.5, -0.55], [1.62, 0], [1.5, 0.55], [0.95, 1.25], [0.2, 1.5]], 16, trim, "y").seam([0, 0, 0], [0, 1, 0], 0.4, mark);
     const horns: Poly[] = [];

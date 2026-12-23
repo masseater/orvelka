@@ -26,6 +26,8 @@ const SMOKE: V = [0.62, 0.58, 0.53];
 const ASHEN: V = [0.12, 0.1, 0.09];
 
 const SOLID: Partial<Record<Look, string>> = { shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone", lens: "lens", dart: "dart", needle: "needle", spear: "spear", buoy: "buoy", barnacle: "barnacle", stone: "stone", flare: "flare", torpedo: "torpedo", lamp: "lamp" };
+const OWN: Record<string, Partial<Record<Look, string>>> = { ballast: { lob: "weight" } };
+const solid = (s: Shot): string | undefined => OWN[s.source.split(".", 1)[0]!]?.[s.spec.look] ?? SOLID[s.spec.look];
 const MOST = 96;
 const ROLL = 17;
 const SPAN = 6.6;
@@ -40,6 +42,7 @@ const TRACE: Partial<Record<Look, Trace>> = {
 interface Track {
   id: number;
   look: Look;
+  body: string | undefined;
   spec: ShotSpec;
   owner: number;
   target: number;
@@ -91,7 +94,7 @@ export class Volleys {
       pierce(material, HAZY);
       uniforms.dust.value = 0;
       uniforms.heat.value = 1;
-      for (const name of Object.values(SOLID)) {
+      for (const name of new Set([...Object.values(SOLID), ...Object.values(OWN).flatMap((o) => Object.values(o))])) {
         const mesh = new InstancedMesh(munition(name), material, MOST);
         mesh.count = 0;
         mesh.castShadow = true;
@@ -109,7 +112,7 @@ export class Volleys {
   }
 
   present(run: (at: Vector3, r: number, team: number) => void): void {
-    for (const t of this.tracks.values()) if (t.live && SOLID[t.look]) run(t.now, t.look === "wall" ? 16 : t.look === "drone" ? 9 : 4, t.team);
+    for (const t of this.tracks.values()) if (t.live && t.body) run(t.now, t.look === "wall" ? 16 : t.look === "drone" ? 9 : 4, t.team);
   }
 
   launch(s: Shot, off: Vector3): void {
@@ -123,7 +126,7 @@ export class Volleys {
 
   private track(s: Shot, off = new Vector3()): Track {
     const p = new Vector3(s.x, s.y, s.z);
-    return { id: s.id, look: s.spec.look, spec: s.spec, owner: s.owner, target: s.target, team: s.team, live: true, age: s.age, hp: s.hp, length: s.length, after: s.after, turn: new Vector3(s.px, s.py, s.pz), v: new Vector3(s.vx, s.vy, s.vz), pts: [], off, roll: 0, dying: 0, homing: s.track ? 1 : 0, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize() };
+    return { id: s.id, look: s.spec.look, body: solid(s), spec: s.spec, owner: s.owner, target: s.target, team: s.team, live: true, age: s.age, hp: s.hp, length: s.length, after: s.after, turn: new Vector3(s.px, s.py, s.pz), v: new Vector3(s.vx, s.vy, s.vz), pts: [], off, roll: 0, dying: 0, homing: s.track ? 1 : 0, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize() };
   }
 
   tick(w: World): void {
@@ -133,7 +136,10 @@ export class Volleys {
     for (const s of [...w.shots, ...barges(w)]) {
       live.add(s.id);
       let t = this.tracks.get(s.id);
-      if (!t) this.tracks.set(s.id, (t = this.track(s)));
+      if (!t) {
+        this.tracks.set(s.id, (t = this.track(s)));
+        if (t.body === "weight" && s.spec.kind === "mine" && s.age < 12) this.thump(w, s);
+      }
       t.prev.copy(t.now);
       t.now.set(s.x, s.y, s.z);
       t.v.set(s.vx, s.vy, s.vz);
@@ -154,6 +160,16 @@ export class Volleys {
       t.pts.shift();
       if (t.dying > 6 && t.pts.length < 2) this.tracks.delete(id);
     }
+  }
+
+  private thump(w: World, s: Shot): void {
+    const { kit } = this;
+    const at: V = [s.x, groundAt(w.stage, s.x, s.z, s.y + 4), s.z];
+    kit.skirt(at, 6.5, { stage: w.stage, tall: 1.5, alpha: 0.72, life: 30 });
+    kit.puffs(at, 5, { stage: w.stage, size: 1.3, speed: 0.34, alpha: 0.6, life: 38, up: 0.12, ring: 1 });
+    kit.debris(at, 5, 0.42, at[1], { paint: kit.dust, size: 0.34 });
+    kit.marks.add(GLOW.scar, { at: [at[0], at[1] + 0.22, at[2]], size: 3, color: [0.05, 0.04, 0.035], alpha: 0.55, life: 420, spin: 0 });
+    kit.quake(...at, 0.5);
   }
 
   private shed(w: World, s: Shot, t: Track): void {
@@ -195,6 +211,10 @@ export class Volleys {
         if (s.age % 3 === 0) kit.sparks([s.x - t.dir.x * 2, s.y - 1, s.z - t.dir.z * 2], 1, 0.3, { life: 36, size: 0.12, color: [6, 3.4, 1.2], fall: 0.012 });
         return;
       }
+      case "lob":
+        if (s.spec.kind !== "mine" || s.spec.life < 60 || s.age % 40 !== 24) return;
+        glows.add(GLOW.disc, { at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2) + 0.4, s.z], size: 3, grow: 0.34, color: sides.tone(s.team, 1.1), alpha: 0.9, life: 26, spin: 0, hold: 0.95 });
+        return;
       case "mine":
         if (s.age > 24 && s.age % 40 === 0) glows.add(GLOW.ring, { at, size: 2, grow: 0.42, color: sides.tone(s.team, 1.05), alpha: 0.9, life: 22, spin: 0, hold: 0.95 });
         return;
@@ -307,8 +327,8 @@ export class Volleys {
     if (look === "pool") this.rim(w, t, floor, brim(t), 1);
     const mirage = spec.lure && this.mirages.get(t.owner);
     if (mirage) return this.stand(mirage, t, p, alpha, w.frame);
-    if (!SOLID[look]) return;
-    const name = `${SOLID[look]!}${t.team}`;
+    if (!t.body) return;
+    const name = `${t.body}${t.team}`;
     const mesh = this.solids[name]!;
     const i = counts[name] ?? 0;
     if (i >= MOST) return;
@@ -426,6 +446,20 @@ export class Volleys {
         p.y += Math.sin(now * 0.05 + t.id) * 0.35;
         if ((w.frame + t.id * 7) % (age > 24 ? 18 : 60) < 5) blink([p.x, p.y + 2.7, p.z], 1.5);
         return Math.min(1, 0.3 + age / 14);
+      }
+      case "lob": {
+        if (t.body !== "weight") break;
+        if (spec.kind !== "mine") {
+          this.q.setFromUnitVectors(this.z, dir);
+          if (r < 3.5) this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), t.roll * 1.7 + alpha * 0.27));
+          return Math.max(r < 3.5 ? Math.min(3.6, Math.max(1.4, r * 0.9)) : r * 1.35, floor * 1.6);
+        }
+        const drop = Math.min(1, age / 7);
+        this.upright(t.id * 2.4);
+        this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), Math.PI / 2 + 0.24 * Math.cos(t.id * 1.7))).multiply(this.turn.setFromAxisAngle(this.s.set(0, 1, 0), 0.2 * Math.sin(t.id * 2.9)));
+        p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4) + 1.15 + (1 - drop) * 0.8;
+        if ((w.frame + t.id * 7) % (left < 90 ? 12 : 26) < 5) blink([p.x, p.y + 2.1, p.z], 1.4);
+        return 1.8 * Math.min(1, Math.max(0.01, left / 8));
       }
       case "buoy":
         this.upright(t.roll * 2 + alpha * 0.24 + t.id);

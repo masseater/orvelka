@@ -4,6 +4,7 @@ import { type ActionDef, HEAVY, SYSTEM } from "../tuning.ts";
 import { type Act, BRACES, actOf } from "./act.ts";
 import type { Footing } from "./foot.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
+import type { Heft } from "./lead.ts";
 import { type Channel, type Hold, type HoldName, KEEL, type Part, type Pose, type Style } from "./pose.ts";
 import { add, drift, over, put } from "./stance.ts";
 import { type Arc, MIGHT, STRIKES, type Strike, type Tool } from "./strike.ts";
@@ -47,12 +48,15 @@ export interface Deed {
   point: boolean;
   loose: boolean;
   trail: Tool | null;
+  pair?: Tool;
   armed: boolean;
   step: number;
   look: number;
   sunk: number;
   orbit?: number;
   flap?: number;
+  fan?: number;
+  heft?: Heft;
 }
 export interface Setting {
   f: Fighter;
@@ -170,7 +174,7 @@ interface Beat {
 function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting, out: Deed, from: Part = {}, gripped = false): void {
   const g = o.f.grounded === 1;
   const long = T.active > 8;
-  const pierce = !S.arc && !S.arcL;
+  const pierce = !S.arc && !S.arcL && !S.sweep;
   const round = !!S.turns && (long || (S.tool === "fistR" && T.start >= 9));
   const s0 = Math.max(1.6, T.start - (S.swing ?? (pierce ? 6 : 5)));
   const s1 = S.slow ? T.start + T.active * 0.9 : long && !S.drill ? T.start + T.active : T.start + (pierce ? 1.2 : 4.4);
@@ -284,7 +288,10 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   if (g && kick && S.tool === "legR" && !flips && !S.leap && t > 3) out.foot = stand;
   out.step = kick && t < s1 + 6 ? (S.tool === "legR" ? 2 : 1) : 0;
   out.trail = t >= (long ? T.start - 3 : s0) && t <= s1 + 1.5 ? S.tool : null;
+  if (S.arc && S.arcL) out.pair = S.tool === "blade" ? "pole" : "blade";
+  else if (S.heft?.L && S.heft.L !== "fist" && S.heft.R) out.pair = "fistL";
   out.armed = S.tool === "blade" || S.tool === "pole";
+  if (S.heft) out.heft = S.heft;
   p.sailBack += 0.35;
   p.sailUp += 0.15;
   p.sail = 0.35 + 0.5 * p.sail;
@@ -351,7 +358,9 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   const shot = A.fire && (turned ? flipped(A.fire) : A.fire);
   const fire = shot ? { ...ready, ...shot } : ready;
   const kick = (A.jab ? last : start) + (A.late ?? 0);
-  const keys: Key[] = shot
+  const keys: Key[] = A.wind && shot
+    ? [[0, {}], [start * 0.34, A.wind], [start * 0.66, A.wind], [start, over(ready, 1.05)], [Math.max(start + 1, kick - 4), ready], [kick + 1, over(fire, 1.1, ready)], [kick + 7, fire], [Math.max(release, kick + 7.5), over(fire, 0.95, ready)], [end, {}]]
+    : shot
     ? [[0, {}], [start * 0.62, over(ready, 1.06)], [Math.max(start * 0.66, kick - (A.jab ? 2.6 : 3.8)), over(ready, 1.1)], [kick + (A.jab ? 3.5 : 1), over(fire, 1.1, ready)], [kick + 7, fire], [Math.max(release, kick + 7.5), over(fire, 0.95, ready)], [end, {}]]
     : [[0, {}], [start * 0.62, over(ready, 1.05)], [start, ready], [release, ready], [end, {}]];
   play(p, keys, t, (c) => (shot ? (LEAD[c] ?? 0) * 0.7 : 0));
@@ -372,18 +381,19 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
     if (!free) p.yaw += body * 0.1 * on;
     const rest = clamp(o.aimY - body, -0.9, 0.9);
     const lift = -o.aimP - (p.pitch + p.chestX + p.waistX) * 0.9;
-    let bend = A.jab ? DRAWN * load + SPENT * spent : 0;
+    let bend = A.jab ? DRAWN * load + SPENT * spent : (A.bend ?? 0);
     if (A.jab && A.pump && shots.length > 1 && t >= start && t < last) {
       const every = (last - start) / (shots.length - 1);
       bend += A.pump * Math.sin((((t - start) % every) / every) * Math.PI);
     }
     const cock = A.jab ? 0.16 * load : 0;
     if (A.aim === "R" || A.aim === "both") put(p, { rx: -1.54 + lift + bend, ry: rest, rz: 0.02 + cock, re: -0.05 - bend, rw: A.aim === "both" ? 0 : s.aimWrist, rwy: 0 }, on);
-    if (A.aim === "L" || A.aim === "both") put(p, { lx: -1.54 + lift + bend, ly: rest, lz: 0.02 + cock, le: -0.05 - bend, lw: -1.35, lg: -0.3 }, on);
+    if (A.aim === "L" || A.aim === "both") put(p, { lx: -1.54 + lift + bend, ly: rest, lz: 0.02 + cock, le: -0.05 - bend, lw: s.twin ? 0 : -1.35, lg: s.twin ? 1 : -0.3 }, on);
     p.aimP = o.aimP * on;
     if (A.two) p.hold = on;
     out.aim = A.aim;
     out.aimK = on;
+    if (A.fan) out.fan = A.fan[0] * on * (1 - clamp((t + 1.5 - A.fan[1]) / (A.fan[2] - A.fan[1]), 0, 1));
   }
   if (A.jab) hands.jab = { muzzle: A.jab, k: ease((t - start * 0.5) / (start * 0.42)) * (1 - ease((t - last - 1) / 3)) };
   if (A.shake && t > start && t < release) {
@@ -391,6 +401,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
     add(p, { chestX: 0.012 * Math.sin(t * 2.7), chestY: 0.01 * Math.sin(t * 3.3), py: 0.05 * Math.sin(t * 2.1), pz: -0.25 + 0.06 * Math.sin(t * 2.9) }, k);
   }
   if (A.spin && !a.glide) p.spin += TAU * A.spin * ease((t - 1) / (last - 1));
+  if (A.whirl) p.spin += TAU * A.whirl[0] * ease((t - A.whirl[1]) / (A.whirl[2] - A.whirl[1]));
   if (a.glide && t > 1 && t < a.glide.to + 2) p.heat = 1;
   if (a.move === "stop" && !g) p.heat = Math.max(p.heat, 0.5);
   if (A.jab || a.glide) out.flap = 15;
@@ -406,6 +417,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
     if (t > release) hands.R = null;
   }
   out.loose = !!A.loose;
+  if (A.heft && t < release) out.heft = A.heft;
 }
 
 function strikesOf(id: string, key: string, stages: number): readonly Strike[] {
@@ -437,6 +449,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
       out.arms = 22;
       out.foot = "free";
       out.armed = S.tool === "blade" || S.tool === "pole";
+      if (S.heft) out.heft = S.heft;
       return out;
     }
     const before = f.mStage > 0 ? list[Math.min(f.mStage - 1, list.length - 1)]! : null;
@@ -483,7 +496,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     if (S.over) p.tumble -= mix(S.over * ease((o.t - 3) / (ready - 1)), TAU, ease(swoop));
     if (a.glide && (dive ? !f.grounded : o.t < start - 5)) {
       out.foot = "free";
-      p.heat = 1;
+      p.heat = o.t < 9 ? 1 : (S.heat ?? 1);
     }
     return out;
   }

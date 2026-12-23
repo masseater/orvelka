@@ -14,6 +14,7 @@ import { Afterimage } from "./mirage.ts";
 import { fired } from "./motion.ts";
 import { BOOK } from "./plume.ts";
 import { type Keel, Sand } from "./sand.ts";
+import { CASE } from "./shards.ts";
 import type { StageLook } from "./stagebuild.ts";
 import { ARC, type Edge } from "./trails.ts";
 import { JET, Volleys } from "./volleys.ts";
@@ -213,7 +214,15 @@ export class Effects {
     const way: V = shot ? xyz(new Vector3(shot.vx, shot.vy, shot.vz).normalize()) : f ? [Math.sin(f.yaw), 0, Math.cos(f.yaw)] : [0, 1, 0];
     if (look === "surf") return kit.spume(p, 8, { stage: w.stage, way: [way[0], 0.5, way[2]], speed: 1.3, size: 1.7, life: 28 });
     const jab = own && !!f?.act && !!actOf(f.act.id, f.act.weapon).jab;
-    if (BLAZE.has(look)) {
+    if (look === "tracer") {
+      const hot = kit.r(1.2, 0.8) * (volley.length > 2 ? 0.8 : 1);
+      const tip: V = [p[0] + way[0] * 0.8, p[1] + way[1] * 0.8, p[2] + way[2] * 0.8];
+      if (lead && !jab) kit.lamps.flash(tip, [1, 0.66, 0.36], 150, 4);
+      kit.glows.add(GLOW.star, { at: tip, size: 3.7 * hot, color: [8, 5.6, 2.6], life: 3, hold: 0.55, front: 2 });
+      kit.glows.add(GLOW.orb, { at: tip, size: 2.4 * hot, color: kit.sides.tone(team, 2.4, 0.3), life: 5, alpha: 0.8, hold: 0.5 });
+      kit.sparks(tip, 2, 2.6, { way, spread: 0.16, life: 7, size: 0.2, stretch: 2.6 });
+      if (own) this.casing(w, f, p, way);
+    } else if (BLAZE.has(look)) {
       if (lead && !jab) kit.lamps.flash(p, [1, 0.6, 0.3], 300 * big * big, 6);
       kit.glows.add(GLOW.star, { at: p, size: 2.7 * big, color: [8, 5.6, 2.8], life: 4, hold: 0.5 });
       kit.clouds.add({ at: p, book: BOOK.blast, size: 1.7 * big, life: 15, to: 44, tint: ASH, alpha: 0.85, fire: 1.2, vel: gain(way, 0.5 * big), drag: 0.84, tilt: 3, rush: 1.4 });
@@ -229,6 +238,16 @@ export class Effects {
     if (jab) this.muzzled(w, p, way, big * (f!.af > f!.act!.start + 1 ? 0.6 : 1), team, BLAZE.has(look) || look === "tracer");
     if (own && big > 1.2 && f.y - groundAt(w.stage, f.x, f.z, f.y) < 2) kit.skirt([f.x, f.y, f.z], 6 + 5 * big, { stage: w.stage, from: 3, tall: 2.2, alpha: 0.55, life: 34 });
     if (big > 1.2) kit.quake(at.x, at.y, at.z, 0.35 * big, e.a);
+  }
+
+  private casing(w: World, f: Fighter, p: V, way: V): void {
+    const { kit } = this;
+    const flat = Math.hypot(way[0], way[2]) || 1;
+    const [ox, oz] = [way[2] / flat, -way[0] / flat];
+    const side = (p[0] - f.x) * ox + (p[2] - f.z) * oz > 0 ? 1 : -1;
+    const at: V = [p[0] - way[0] * 4 + ox * side * 0.7, p[1] - way[1] * 4 + 0.4, p[2] - way[2] * 4 + oz * side * 0.7];
+    const out = kit.r(0.5, 0.26) * side;
+    kit.shards.add({ at, vel: [f.vx * 0.7 + ox * out - way[0] * 0.12, f.vy * 0.7 + kit.r(0.66, 0.42), f.vz * 0.7 + oz * out - way[2] * 0.12], size: 0.34, color: [0.95, 0.6, 0.2], life: kit.r(80, 56), floor: groundAt(w.stage, at[0], at[2], f.y + 3), kind: CASE });
   }
 
   private muzzled(w: World, p: V, way: V, big: number, team: number, hot: boolean): void {
@@ -753,11 +772,11 @@ export class Effects {
     const banked = clamp((Math.abs(a.motion.helm?.lean ?? 0) - 0.1) * 2.2, 0, 0.9);
     if (banked) for (const pts of tips) if (pts.length > 2) trails.add(pts, (t) => 0.1 + t * 0.34, sides.tone(f.team, 1.25, 0.4), (t) => t ** 1.3 * (1 - t ** 8) * banked);
     if (a.rig.model.id === "halyard" && a.motion.cur.blade > 0.5) beams.put(xyz(a.point("blade")), xyz(a.point("blade", [0, 0, 10.6])), 0.5, sides.tone(f.team, 1.3), SHAFT.blade, 1, 0.5);
-    for (const n of new Set(a.blade.map((r) => r.stroke))) {
-      const rows = a.blade.filter((r) => r.stroke === n).sort((x, y) => y.age - x.age);
+    for (const [list, thick] of [[a.blade, 0.95], [a.pair, 0.7]] as const) for (const n of new Set(list.map((r) => r.stroke))) {
+      const rows = list.filter((r) => r.stroke === n).sort((x, y) => y.age - x.age);
       const root = 0.04;
       const edge = rows.map((r): Edge => ({ a: [r.a[0] + (r.b[0] - r.a[0]) * root, r.a[1] + (r.b[1] - r.a[1]) * root, r.a[2] + (r.b[2] - r.a[2]) * root], b: r.b }));
-      arcs.add(edge, sides.tone(f.team, 1.7, 0.22), ARC.slash, a.slot * 0.31 + n * 0.17, () => 0.95 * Math.min(1, 1.35 - rows.at(-1)!.age / 7), 5);
+      arcs.add(edge, sides.tone(f.team, 1.7, 0.22), ARC.slash, a.slot * 0.31 + n * 0.17, () => thick * Math.min(1, 1.35 - rows.at(-1)!.age / 7), 5);
     }
     const guard = f.act?.barrier;
     if (guard && f.af >= guard.from && f.af <= guard.to) this.ward(w, f, a, !!guard.around);

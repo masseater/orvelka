@@ -2,7 +2,7 @@ import { fileOf } from "../files.ts";
 import type { MechModel } from "./build.ts";
 import { geometryOf, open, unpack } from "./pack.ts";
 
-const PACKED = ["halyard", "cutwater", "bollard", "kedge", "fresnel", "fid", "sextant", "harpoon", "fender", "foghorn", "limpet", "semaphore"];
+const PACKED = ["halyard", "cutwater", "bollard", "kedge", "fresnel", "fid", "sextant", "harpoon", "fender", "foghorn", "limpet", "semaphore", "ballast"];
 
 export async function read(name: string): Promise<Uint8Array> {
   if (import.meta.env.SSR) {
