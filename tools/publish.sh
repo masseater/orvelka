@@ -8,8 +8,8 @@ note=$(mktemp -d)
 git diff --quiet HEAD || { echo "コミットしていない変更がある"; exit 1; }
 pnpm check
 pnpm test
-npx vite build
-npx vite preview --port "$port" --strictPort > "$note/preview.log" 2>&1 &
+node_modules/.bin/vite build
+node_modules/.bin/vite preview --port "$port" --strictPort > "$note/preview.log" 2>&1 &
 server=$!
 trap 'kill $server 2>/dev/null || true' EXIT
 until curl -sf -o /dev/null "http://localhost:$port/"; do sleep 0.3; done
