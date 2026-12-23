@@ -14,22 +14,31 @@ interface Sample {
 export class Link {
   heard = Number.NEGATIVE_INFINITY;
   private echo = 0;
+  private echoAt = 0;
   private samples: Sample[] = [];
 
   write(w: Writer, now: number): void {
     w.time(now);
     w.time(this.echo);
-    w.time(this.echo ? now - this.heard : 0);
+    w.time(this.echo ? now - this.echoAt : 0);
   }
 
-  read(r: Reader, now: number): void {
+  read(r: Reader, now: number): boolean {
     const sent = r.time();
     const echo = r.time();
     const held = r.time();
+    const fresh = sent >= this.echo;
     this.heard = now;
-    this.echo = sent;
-    const trip = now - echo - held;
-    if (!echo || !(trip >= 0 && trip < 20000)) return;
+    if (fresh) {
+      this.echo = sent;
+      this.echoAt = now;
+    }
+    this.time(now, sent, now - echo - held, echo > 0);
+    return fresh;
+  }
+
+  private time(now: number, sent: number, trip: number, answered: boolean): void {
+    if (!answered || !(trip >= 0 && trip < 20000)) return;
     const skew = sent + trip / 2 - now;
     const best = this.best();
     if (best && Math.abs(skew - best.skew) > (trip + best.trip) / 2 + LEAP) this.samples = [];

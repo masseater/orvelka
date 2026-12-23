@@ -51,9 +51,11 @@ export function heir(a: Line, b: Line): Reign | null {
 export function outranks(a: Line, b: Line): boolean {
   if (a.opened !== b.opened) return a.opened < b.opened;
   if (a.root !== b.root) return a.root < b.root;
-  const [[x], [y]] = apart(a, b);
+  const [xs, ys] = apart(a, b);
+  const [[x], [y]] = [xs, ys];
   if (!x || !y) return !!x;
-  if (x.weight !== y.weight) return x.weight > y.weight;
+  const [p, q] = [xs, ys].map((r) => Math.max(...r.map((k) => k.weight))) as [number, number];
+  if (p !== q) return p > q;
   if (x.host !== y.host) return x.host < y.host;
   return x.seal < y.seal;
 }

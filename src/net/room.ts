@@ -14,8 +14,10 @@ const GONE = 8000;
 const TURN = 250;
 const RELAY = 300;
 const SWIFT = 600;
+const RISE = 1000;
 const DOUBT = 10000;
 const AGAIN = 1000;
+const HEFT = { player: [16, 256], spectator: [1, 2] } as const;
 const PACE = { player: 12, spectator: 50, rest: 200 };
 const LOADING = 20000;
 const CLOSING = 5000;
@@ -38,7 +40,6 @@ interface Mate {
   id: string;
   link: Link;
   seal: number;
-  ahead: boolean;
   turn: number;
   told: number;
   sent: number;
@@ -84,6 +85,8 @@ export class Room {
   private missed: readonly number[] = [];
   private doubtAt = Number.NEGATIVE_INFINITY;
   private flock: readonly number[] = [];
+  private vowedAt = Number.NaN;
+  private reignedAt = 0;
   private backedAt = 0;
   private beating = false;
   private readonly signs = new Map<number, Sign>();
@@ -188,7 +191,7 @@ export class Room {
   }
 
   private get absent(): number[] {
-    const due = this.table!.bout ? this.others.filter((m) => this.seated(m.no) && !this.parted(m.no)).map((m) => m.no) : [];
+    const due = this.table!.bout ? this.others.filter((m) => !this.parted(m.no)).map((m) => m.no) : [];
     if (this.reigning) return due.filter((no) => !this.flock.includes(no));
     const lost = due.filter((no) => this.quiet(no) > HEARS[this.pace]);
     return due.length && !lost.includes(this.host) && this.options.now() - this.beatAt > HEARS[this.pace] ? [...lost, this.host] : lost;
@@ -197,17 +200,19 @@ export class Room {
   private ponder(now: number): void {
     const { absent } = this;
     if (!absent.length) this.probe = null;
-    else if (!this.probe || absent.some((no) => !this.missed.includes(no))) {
-      this.probe = this.wire.probe();
-      this.probedAt = now;
-    }
+    else if (!this.probe || absent.some((no) => !this.missed.includes(no))) this.inquire(now);
     this.missed = absent;
-    if (this.probe && !this.probe.alive && now - this.probedAt > SWIFT) this.doubtAt = now;
+    if (this.probe && !this.probe.alive && now - this.probedAt >= SWIFT) this.doubtAt = now;
+  }
+
+  private inquire(now: number): void {
+    if (this.online !== null || !this.probe) this.probedAt = now;
+    this.probe = this.wire.probe();
   }
 
   private worth(near: readonly number[]): number {
     const proven = (this.online ?? near.length > 0) && this.options.now() - this.doubtAt > DOUBT;
-    const heft = (no: number): number => (this.seated(no) ? (proven ? CREW : 1) : Number(proven));
+    const heft = (no: number): number => HEFT[this.seated(no) ? "player" : "spectator"][Number(proven) as 0 | 1];
     const short = this.closed && !this.bout!.over;
     return near.reduce((sum, no) => sum + heft(no), short || !Number.isNaN(this.rousedAt) ? 0 : heft(this.no));
   }
@@ -251,7 +256,7 @@ export class Room {
     const link = new Link();
     link.heard = this.options.now();
     this.left.delete(id);
-    this.mates.set(id, { id, link, seal: 0, ahead: false, turn: 0, told: Number.NEGATIVE_INFINITY, sent: Number.NEGATIVE_INFINITY });
+    this.mates.set(id, { id, link, seal: 0, turn: 0, told: Number.NEGATIVE_INFINITY, sent: Number.NEGATIVE_INFINITY });
     if (!this.me) this.greetings(id);
   }
 
@@ -349,7 +354,7 @@ export class Room {
   private weigh(line: Line, from = ""): boolean {
     const now = this.options.now();
     const claim = this.line && heir(line, this.line);
-    const served = this.host !== this.no && this.beat > 0 && now - this.beatAt < LOST[this.pace];
+    const served = this.host !== this.no && now - this.beatAt < LOST[this.pace];
     if (claim && this.reigning && now - this.beatAt < FAINT.bout) this.reign(this.worth(this.flock));
     else if (claim && served && claim.host !== this.host && this.known(from)?.no !== this.host) {
       if (now - this.toldAt > RELAY) {
@@ -381,6 +386,7 @@ export class Room {
     this.line = extend(this.line!, { host: this.no, weight, serial: t.serial, from });
     for (const s of this.signs.values()) s.hears = false;
     this.flock = [];
+    this.reignedAt = this.options.now();
   }
 
   private settle(): void {
@@ -505,7 +511,11 @@ export class Room {
       }
     } else {
       this.ponder(now);
-      if (this.bout) this.bout.gone = new Set(this.bout.plan.seats.filter((n) => n !== null && n !== this.no && this.gone(n)) as number[]);
+      if (this.bout) {
+        const rest = this.bout.plan.seats.filter((n): n is number => n !== null && n !== this.no);
+        this.bout.gone = new Set(rest.filter((n) => this.gone(n)));
+        this.bout.near = new Set(this.probe && !this.online ? [] : rest.filter((n) => this.alive(n)));
+      }
       if (this.reigning) this.keep(now);
       else this.succeed(now);
       this.report();
@@ -535,6 +545,8 @@ export class Room {
     if (this.flock.length) {
       this.backedAt = Math.max(...this.flock.map((no) => this.signs.get(no)!.at));
       this.rousedAt = Number.NaN;
+      const weight = this.worth(this.flock);
+      if (t.bout && this.reigns > 1 && now - this.reignedAt > RISE && weight > latest(this.line!).weight) this.reign(weight);
     }
     this.launch(now);
     this.conclude(now);
@@ -572,18 +584,29 @@ export class Room {
     this.publish();
   }
 
-  private succeed(now: number): void {
+  private ripe(now: number, near: readonly Member[]): boolean {
     const lost = LOST[this.pace];
     const silent = now - this.beatAt;
-    if (silent < (this.stale ? lost * 4 : this.probe?.alive === null ? lost * 2 : lost)) return;
-    const near = this.others.filter((m) => this.quiet(m.no) < lost && !this.parted(m.no));
-    if (near.some((m) => this.signs.get(m.no)!.hears)) return;
-    const crew = near.filter((m) => this.quiet(m.no) < FAINT[this.pace]).map((m) => m.no);
-    if (!crew.length && !this.online && this.others.some((m) => !this.gone(m.no))) return;
-    const rank = near.filter((m) => (this.seated(m.no) === this.seated(this.no) ? m.no < this.no : this.seated(m.no))).length;
-    if (silent < lost + rank * TURN) return;
-    const close = near.filter((m) => now - (this.link(m.no)?.heard ?? Number.NEGATIVE_INFINITY) < lost);
-    if (close.some((m) => this.mates.get(m.id)!.ahead || (this.bout && this.bout.final + (this.closed ? 0 : 60) < this.bout.finalOf(m.no)))) return;
+    if (silent < (this.stale ? lost * 4 : lost) || near.some((m) => this.signs.get(m.no)!.hears)) return false;
+    const rank = near.filter((m) => m.no !== this.host && (this.seated(m.no) === this.seated(this.no) ? m.no < this.no : this.seated(m.no))).length;
+    if (silent < lost + rank * TURN) return false;
+    return !near.some((m) => now - (this.link(m.no)?.heard ?? Number.NEGATIVE_INFINITY) < lost && this.bout && this.bout.final + (this.closed ? 0 : 60) < this.bout.finalOf(m.no));
+  }
+
+  private succeed(now: number): void {
+    const near = this.others.filter((m) => this.quiet(m.no) < LOST[this.pace] && !this.parted(m.no));
+    if (!this.ripe(now, near)) {
+      this.vowedAt = Number.NaN;
+      return;
+    }
+    if (Number.isNaN(this.vowedAt)) {
+      this.vowedAt = now;
+      if (this.probe) this.inquire(now);
+    }
+    const crew = near.filter((m) => this.signs.get(m.no)!.at > this.vowedAt).map((m) => m.no);
+    const lone = !crew.length && this.others.some((m) => !this.gone(m.no));
+    if ((crew.length < near.length && now - this.vowedAt < SWIFT) || (lone && !this.online)) return;
+    this.vowedAt = Number.NaN;
     this.reign(this.worth(crew));
     this.backedAt = crew.length ? now : this.beatAt;
     this.reigning = true;
@@ -614,7 +637,7 @@ export class Room {
     w.count(this.stale ? 0 : this.table!.turn);
     w.count(this.beat);
     const signs = this.others.filter((x) => this.quiet(x.no) < 2000).map((x) => ({ no: x.no, ...this.signs.get(x.no)! }));
-    signs.push({ no: this.no, pulse: Math.floor(now / 100) % 2 ** 27, at: now, hears: this.reigning ? this.beating : now - this.beatAt < HEARS[this.pace] });
+    signs.push({ no: this.no, pulse: Math.floor(now / 100) % 2 ** 27, at: now, hears: this.reigning ? this.beating : this.host !== this.no && now - this.beatAt < HEARS[this.pace] });
     w.byte(signs.length);
     for (const s of signs) {
       w.count(s.no);
@@ -637,14 +660,15 @@ export class Room {
   private hear(m: Mate, r: Reader): void {
     this.stir();
     const now = this.options.now();
-    m.link.read(r, now);
+    const fresh = m.link.read(r, now);
     const kind = r.byte();
-    m.seal = kind ? r.hash() : 0;
+    const seal = kind ? r.hash() : 0;
     const line = kind === 2 ? readLine(r) : null;
-    m.turn = kind ? r.count() : 0;
+    const turn = kind ? r.count() : 0;
+    if (fresh) Object.assign(m, { seal, turn });
     if (!kind || !this.me) return;
-    m.ahead = !!line && !this.weigh(line, m.id) && !!heir(line, this.line!);
-    const agreed = m.seal === latest(this.line!).seal;
+    if (fresh && line) this.weigh(line, m.id);
+    const agreed = seal === latest(this.line!).seal;
     const beat = r.count();
     if (agreed && !this.reigning && beat > this.beat) {
       this.beat = beat;
@@ -657,7 +681,7 @@ export class Room {
       const v = r.count();
       const pulse = v >>> 1;
       const old = this.signs.get(no);
-      if (no === this.no || (no !== from && old && pulse <= old.pulse)) continue;
+      if (no === this.no || (no === from ? !fresh : old && pulse <= old.pulse)) continue;
       this.signs.set(no, { pulse, at: now, hears: agreed && beat >= this.since && (v & 1) === 1 });
     }
     if (from !== undefined && this.bout && r.left && r.hash() === this.bout.plan.id) this.bout.read(r, from, agreed, m.link.skew, now);

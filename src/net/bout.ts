@@ -42,6 +42,7 @@ export class Bout {
   readonly tape = SEATS.map(() => new Track());
   readonly said = SEATS.map(() => new Track());
   gone: ReadonlySet<number> = new Set();
+  near: ReadonlySet<number> = new Set();
   final = 0;
   zero: number;
   delay = -1;
@@ -158,11 +159,11 @@ export class Bout {
   }
 
   private testify(present: number): void {
-    const here = new Set(this.plan.seats.filter((n) => n !== null && !this.gone.has(n)));
-    const due = Math.max(0, Math.floor(present - (here.size > 2 ? GRACE : SILENT)) + 1);
     const seen = this.ruled.get(this.me) ?? [0, 0, 0, 0];
     for (const s of SEATS) {
-      if (this.plan.seats[s] === this.me) continue;
+      const owner = this.plan.seats[s]!;
+      if (owner === this.me) continue;
+      const due = Math.max(0, Math.floor(present - ([...this.near].some((n) => n !== owner) ? GRACE : SILENT)) + 1);
       const have = this.said[s]!.gap(this.final);
       for (let f = Math.max(seen[s]!, due); f < have; f++) this.timely[s]!.put(f, 1);
       seen[s] = Math.max(seen[s]!, have, due);

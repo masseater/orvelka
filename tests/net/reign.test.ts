@@ -39,13 +39,13 @@ describe("判定役の系譜", () => {
     for (const l of family(3)) expect(outranks(extend(l, { host: 2, weight: 1, serial: 9, from: 0 }), l)).toBe(true);
   });
 
-  test("大勢に支えられた判定役が、1人で名乗った判定役に勝つ", () => {
+  test("大勢に支えられた判定役が、1人で名乗った判定役に勝ち、あとからもっと大勢に支えられた判定役には負ける", () => {
     const old = found(1, 5, 5);
     const many = extend(old, { host: 3, weight: 3, serial: 1, from: 979 });
     const alone = extend(old, { host: 2, weight: 1, serial: 1, from: 940 });
     const later = extend(extend(alone, { host: 2, weight: 1, serial: 1, from: 1200 }), { host: 2, weight: 4, serial: 1, from: 1300 });
     expect(outranks(many, alone)).toBe(true);
-    expect(outranks(many, later)).toBe(true);
+    expect(outranks(many, later)).toBe(false);
     expect(parting(alone, many, 1)).toBe(940);
     expect(parting(old, many, 1)).toBe(979);
     expect(parting(old, many, 2)).toBe(0);

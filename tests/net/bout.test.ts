@@ -26,3 +26,14 @@ test("判定役が代わったら、間が抜けたまま届いていた先の�
   other.part(400, false);
   expect(SEATS.map((s) => other.tape[s]!.end)).toEqual([0, 0, 0, 0]);
 });
+
+test("決着を見たあとで試合が途中まで戻っても、まとめ役は記録を進め、もう一度決着に着く", () => {
+  const judge = new Bout(plan, 1, true, 0, () => 2);
+  const court = { witnesses: new Set([1]), alone: true };
+  let f = 1;
+  for (; f < 30000 && !judge.over; f++) judge.tick(f * STEP, f, () => AUTO + 2, court);
+  judge.part(400, true);
+  expect([judge.over, judge.final]).toEqual([false, 400]);
+  for (let k = 0; k < 1000 && !judge.over; k++) judge.follow((f + k) * STEP, court);
+  expect(judge.over).toBe(true);
+});
