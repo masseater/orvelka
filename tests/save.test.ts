@@ -36,7 +36,7 @@ describe("壊れたセーブ", () => {
   it("どの値が壊れていても、使える値に直して始められる", () => {
     const d = from({ settings: { quality: "ultra", scale: 0, shake: 9, sfx: "大", music: -3, alerts: 0, fps: null }, last: { me: 40, stage: 9, meBurst: 7, level: -4, foeA: 1.5, devA: 2, devB: 2 }, course: { shoal: 99, nowhere: 3 }, lessons: { dash: 1, land: "x" }, replays: [null, 3, { name: "x" }, replay()], training: { dummy: "play", stun: 3 } });
     expect(d.settings).toEqual({ quality: "mid", scale: 0.5, shake: 1, sfx: 0.8, music: 0, alerts: true, fps: false });
-    expect(d.course).toEqual({ shoal: 5 });
+    expect(d.course).toEqual({ shoal: COURSES.find((c) => c.id === "shoal")!.legs.length });
     expect(d.lessons).toEqual({ dash: 1 });
     expect(d.replays).toHaveLength(1);
     expect(d.training).toMatchObject({ dummy: "stand", stun: true });
