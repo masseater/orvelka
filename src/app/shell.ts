@@ -477,7 +477,7 @@ export class Shell implements App {
     if (m.paused) this.sound.quiet();
     this.devices.hush();
     if (m.cfg.clip) return this.recall();
-    this.menu.put([pause(this, m, why)]);
+    this.menu.put([{ page: pause(this, m, why), at: m.training?.recording ? "record" : "" }]);
   }
 
   private recall(): void {
@@ -586,14 +586,15 @@ export class Shell implements App {
     const key = keyOf(this);
     if (devices.hit("order") || devices.tapped("KeyT")) m.resetTraining();
     if (m.training && devices.tapped("KeyR")) m.training.toggleRecord();
-    m.huds[0]!.hint = m.drill ? `${key("order")} 位置を戻す   ${key("pause")} メニュー` : `${key("pause")} 相手の行動と表示を選ぶ   ${key("order")} 位置を戻す${devices.lastKind === "keys" ? "   R 記録の開始と終了" : ""}`;
+    const keys = devices.lastKind === "keys";
+    m.huds[0]!.hint = m.drill ? `${key("order")} 位置を戻す   ${key("pause")} メニュー` : m.training?.recording ? `${keys ? "R" : key("pause")} 記録を終える` : `${key("pause")} 相手の行動と表示を選ぶ   ${key("order")} 位置を戻す${keys ? "   R 相手の行動を記録する" : ""}`;
   }
 
   private sailing(m: Match): void {
     const { devices } = this;
     const own = m.cfg.humans.length > 0;
     if (!own) for (const { go, again } of devices.cues) if (!again && (go === "left" || go === "right")) m.look(go === "right" ? 1 : -1);
-    const hint = own ? (this.helm?.relieved ? "CPU が動かしている。どれか押すと戻る" : "") : `見学   ${devices.prompt().side} 視点   ${keyOf(this)("pause")} メニュー`;
+    const hint = own ? (!this.helm?.relieved ? "" : this.menu.spec ? "メニューを閉じるまで CPU が動かす" : "CPU が動かしている。どれか押すと戻る") : `見学   ${devices.prompt().side} 視点   ${keyOf(this)("pause")} メニュー`;
     for (const h of m.huds) h.hint = hint;
   }
 

@@ -294,6 +294,12 @@ describe("操作の案内", () => {
     expect(hints({ id: "x", label: "", gauge: { at: () => 0, set: () => undefined, steps: 4 } })).toEqual(["move 選ぶ", "side 変える", "back 戻る"]);
   });
 
+  it("文字を入れる行は、まだ使えない間も入れ方を出す。使えない普通の行は、決めるを出さない", () => {
+    const entry = { size: 6, at: () => "", set: () => undefined, letters: "AB" };
+    expect(hints({ id: "x", label: "", entry, off: "あと6文字", act: () => undefined })).toEqual(["move 選ぶ", "ok 文字を入れる", "back 戻る"]);
+    expect(hints({ id: "x", label: "", off: "理由", act: () => undefined })).toEqual(["move 選ぶ", "back 戻る"]);
+  });
+
   it("ボタンを待っている間は、やめ方だけを出す", () => {
     expect(hints({ id: "x", label: "", act: () => undefined }, { asking: () => "Esc" })).toEqual(["Esc やめる"]);
   });

@@ -154,7 +154,7 @@ export class Sheet {
       return;
     }
     let grown = put(this.top, s.top ?? `<h1 class="draft">${esc(s.title)}</h1>`);
-    grown = put(this.lead, esc((menu.armed && menu.row?.sure) || menu.word || menu.row?.off || menu.row?.lead || s.lead || "")) || grown;
+    grown = put(this.lead, esc((menu.armed && menu.row?.sure) || menu.word || (!menu.row?.entry && menu.row?.off) || menu.row?.lead || s.lead || "")) || grown;
     grown = put(this.body, s.body ?? "") || grown;
     grown = this.rows(s.rows, fresh, s.start ? p.start : "") || grown;
     put(this.help, menu.hints().map((h) => this.hint(h, p)).join(""));
@@ -195,7 +195,7 @@ export class Sheet {
     list.forEach((r, i) => {
       const li = this.items[i]!;
       li.className = `${r.go ? "go" : ""}${r.sure && this.menu.armed && i === this.menu.at ? " sure" : ""}`;
-      li.toggleAttribute("aria-disabled", !!r.off);
+      li.toggleAttribute("aria-disabled", !!r.off && !r.entry);
       const label = r.sure && this.menu.armed && i === this.menu.at ? `<b>もう一度押すと実行する</b><small>${esc(r.label)}</small>` : `<b>${esc(r.label)}</b>${valueHtml(r, i === this.menu.at && this.menu.typing ? this.menu.typing.caret : -1, start)}`;
       put(li, label);
     });

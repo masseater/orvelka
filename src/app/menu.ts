@@ -509,7 +509,7 @@ export class Menu {
     const out: Hint[] = [];
     if (s.rows.length > 1) out.push({ on: r?.col !== undefined && !turns(r) ? "all" : "move", text: "選ぶ" });
     if (r?.gauge) out.push({ on: "side", text: "変える" });
-    if (r && !r.off && (r.act || r.entry || (turns(r) && !r.gauge))) out.push({ on: "ok", text: r.entry ? "文字を入れる" : r.act ? "決める" : r.table && flat(r.table).length > 2 ? "一覧" : "切り替える" });
+    if (r && (r.entry || (!r.off && (r.act || (turns(r) && !r.gauge))))) out.push({ on: "ok", text: r.entry ? "文字を入れる" : r.act ? "決める" : r.table && flat(r.table).length > 2 ? "一覧" : "切り替える" });
     if (s.back !== null) out.push({ on: "back", text: s.backLabel ?? "戻る" });
     return out;
   }
