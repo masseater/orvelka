@@ -5,6 +5,7 @@ import type { Slot } from "../sim/state.ts";
 import { BURSTS, CPU, MACHINES, type BurstId } from "../tuning.ts";
 import { COURSES } from "./course.ts";
 import { DEVICES, type DeviceId } from "./devices.ts";
+import type { Cast } from "./lots.ts";
 import type { MatchConfig } from "./match.ts";
 
 export type Kind = "tag" | "solo" | "pair" | "training" | "course";
@@ -35,8 +36,7 @@ export function formOf(raw: Readonly<Record<string, unknown>>): Form {
     if (list.includes(raw[k] as number)) f[k] = raw[k] as number;
   };
   const upTo = (n: number): number[] => Array.from({ length: n }, (_, i) => i);
-  from(ROSTER, "me");
-  for (const k of ["mate", "foeA", "foeB"] as const) from([...ROSTER, ANY], k);
+  for (const k of ["me", "mate", "foeA", "foeB"] as const) from([...ROSTER, ANY], k);
   for (const k of ["meBurst", "mateBurst"] as const) from(upTo(BURSTS.length), k);
   from([...upTo(STAGES.length), ANY], "stage");
   from(upTo(CPU.levels.length), "level");
@@ -61,31 +61,26 @@ export interface Order {
   course?: { id: string; leg: number };
 }
 
-export function sortie(kind: Kind, f: Form, o: Order): MatchConfig {
-  let s = o.seed | 0 || 1;
-  const draw = (list: readonly number[], not: readonly number[] = []): number => {
-    s = Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) ^ 0x297a2d39;
-    const rest = list.filter((i) => !not.includes(i));
-    return rest[(s >>> 8) % rest.length]!;
-  };
+const anywhere = (seed: number): number => ((Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) ^ 0x297a2d39) >>> 8) % STAGES.length;
+
+export function sortie(kind: Kind, f: Cast, o: Order): MatchConfig {
+  const lots = f.lots ? { lots: true } : {};
   const alone = kind === "solo" || kind === "training";
-  const mate = f.mate === ANY ? draw(ROSTER, [f.me]) : f.mate;
-  const foeA = f.foeA === ANY ? draw(ROSTER, alone ? [] : [f.foeB]) : f.foeA;
-  const foeB = f.foeB === ANY ? draw(ROSTER, [foeA]) : f.foeB;
-  const stage = f.stage === ANY ? draw(STAGES.map((_, i) => i)) : f.stage;
+  const stage = f.stage === ANY ? anywhere(o.seed | 0 || 1) : f.stage;
   const me = slot(f.me, f.meBurst);
-  const ally = slot(mate, f.mateBurst);
+  const ally = slot(f.mate, f.mateBurst);
+  const [foeA, foeB] = [slot(f.foeA, alone ? 1 : 0), slot(f.foeB, 1)];
   const helper = Math.max(2, f.level);
   if (kind === "course") {
     const { id, leg } = o.course!;
     const to = COURSES.find((c) => c.id === id)!.legs[leg]!;
-    return { setup: { stage: to.stage, seed: o.seed, slots: [me, ally, slot(to.foes[0], 0), slot(to.foes[1], 1)] }, humans: [{ slot: 0, devices: EVERY }], levels: [2, 3, to.level, to.level], mode: "course", title: to.note, course: o.course! };
+    return { setup: { stage: to.stage, seed: o.seed, slots: [me, ally, slot(to.foes[0], 0), slot(to.foes[1], 1)] }, humans: [{ slot: 0, devices: EVERY }], levels: [2, 3, to.level, to.level], mode: "course", title: to.note, course: o.course!, ...lots };
   }
   if (kind === "pair") {
     const versus = f.two === 1;
-    const slots = versus ? [me, slot(foeA, 1), ally, slot(foeB, 1)] : [me, ally, slot(foeA, 0), slot(foeB, 1)];
-    return { setup: { stage, seed: o.seed, slots }, humans: [{ slot: 0, devices: [DEVICES[f.devA]!] }, { slot: versus ? 2 : 1, devices: [DEVICES[f.devB]!] }], levels: [f.level, f.level, f.level, f.level], mode: "battle", kind };
+    const slots = versus ? [me, slot(f.foeA, 1), ally, foeB] : [me, ally, foeA, foeB];
+    return { setup: { stage, seed: o.seed, slots }, humans: [{ slot: 0, devices: [DEVICES[f.devA]!] }, { slot: versus ? 2 : 1, devices: [DEVICES[f.devB]!] }], levels: [f.level, f.level, f.level, f.level], mode: "battle", kind, ...lots };
   }
-  const slots = alone ? [me, null, slot(foeA, 1), null] : [me, ally, slot(foeA, 0), slot(foeB, 1)];
-  return { setup: { stage, seed: o.seed, slots, training: kind === "training" }, humans: o.cpu ? [] : [{ slot: 0, devices: EVERY }], levels: [o.cpu ? f.level : 2, helper, f.level, f.level], mode: kind === "training" ? "training" : "battle", kind };
+  const slots = alone ? [me, null, foeA, null] : [me, ally, foeA, foeB];
+  return { setup: { stage, seed: o.seed, slots, training: kind === "training" }, humans: o.cpu ? [] : [{ slot: 0, devices: EVERY }], levels: [o.cpu ? f.level : 2, helper, f.level, f.level], mode: kind === "training" ? "training" : "battle", kind, ...lots };
 }

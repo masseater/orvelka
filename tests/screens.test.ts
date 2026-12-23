@@ -2,8 +2,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
 import { COURSES } from "../src/app/course.ts";
 import { type Cue, Devices, type Intent, type KeyPress, type PadLike } from "../src/app/devices.ts";
-import { ANY, type Form, formOf } from "../src/app/form.ts";
+import { ANY, type Form, type Kind, type Seat, formOf } from "../src/app/form.ts";
 import { Ledger } from "../src/app/ledger.ts";
+import { Lots } from "../src/app/lots.ts";
 import type { MatchConfig } from "../src/app/match.ts";
 import { type Frame, Menu } from "../src/app/menu.ts";
 import { REV } from "../src/app/rev.ts";
@@ -46,11 +47,13 @@ const PAD: PadLike = { id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 0
 class Stage implements App {
   readonly save: SaveData = parse(null);
   readonly form: Form = formOf({});
+  readonly lots: Lots;
   readonly menu = new Menu(() => undefined);
   readonly devices: Devices;
   readonly desk: Desk;
   readonly visited = new Set<string>();
   readonly played: string[] = [];
+  readonly bouts: MatchConfig[] = [];
   readonly pads: PadLike[] = [];
   private hear: Record<string, (e: KeyPress) => void> = {};
   private lobby: Frame[] = [];
@@ -62,8 +65,10 @@ class Stage implements App {
   now = 0;
   picked = "";
   stood = NaN;
+  shown = NaN;
 
   constructor(private shows: (cfg: MatchConfig) => Outcome, readonly random: () => number) {
+    this.lots = new Lots(() => this.save.lots, random);
     this.devices = new Devices(this.save.bindings, { listen: (t, f) => (this.hear[t] = f), pads: () => this.pads });
     let full = false;
     this.desk = {
@@ -81,7 +86,8 @@ class Stage implements App {
   regrade(): void {}
   pose(): void {}
   show(m: number): void {
-    expect(MACHINES[m]).toBeDefined();
+    expect(m === ANY || MACHINES[m]).toBeTruthy();
+    this.shown = m;
   }
   stand(k: number): void {
     expect(k === ANY || STAGES[k]).toBeTruthy();
@@ -100,6 +106,7 @@ class Stage implements App {
   play(cfg: MatchConfig): void {
     expect(cfg.setup.slots.some((s) => s && !MACHINES[s.machine])).toBe(false);
     this.played.push(cfg.clip ? "clip" : (cfg.drill ?? cfg.kind ?? cfg.mode));
+    this.bouts.push(cfg);
     const frames = this.menu.take();
     if (cfg.clip) this.report ??= frames;
     else if (!this.bout) this.lobby = frames;
@@ -135,6 +142,7 @@ class Stage implements App {
   tick(cues: Cue[]): void {
     this.now += 200;
     this.devices.poll(this.now);
+    this.lots.tick(this.now);
     if (this.menu.page === "title") {
       if (cues.length) this.menu.put([home(this)]);
     } else if (!this.devices.waiting) this.menu.feed(cues, this.now);
@@ -249,6 +257,110 @@ describe("戦力の移り変わりの図", () => {
   });
 });
 
+const press = (s: Stage, ...list: Intent[]): void => list.forEach((go) => {
+  for (let i = 0; i < 3; i++) s.tick([]);
+  s.tick([{ go, again: false }]);
+});
+
+describe("ランダムの枠のある編成", () => {
+  const SEATS = ["me", "mate", "foeA", "foeB"] as const;
+  const rig = (kind: Kind, form: Partial<Form> = {}): Stage => {
+    const s = new Stage(shows, () => 0.5);
+    Object.assign(s.form, { me: ANY, mate: ANY, foeA: ANY, foeB: ANY }, form);
+    s.menu.put([home(s)]);
+    s.menu.open(setup(s, kind));
+    return s;
+  };
+  const values = (s: Stage): string[] => s.menu.spec!.rows.filter((r) => SEATS.includes(r.id as Seat)).map((r) => r.value!());
+  const shown = (s: Stage): string[] => values(s).map((v) => /^\? (.+) \d{4}$/.exec(v)?.[1] ?? "");
+  const wait = (s: Stage): void => {
+    for (let i = 0; i < 40; i++) {
+      values(s);
+      s.tick([]);
+    }
+  };
+  const crew = (cfg: MatchConfig): string[] => cfg.setup.slots.flatMap((x) => (x ? [MACHINES[x.machine]!.kana] : []));
+  const anew = (was: string[], is: string[]): boolean => is.length > 0 && is.every((m, i) => m !== was[i] && is.indexOf(m) === i);
+  const until = (s: Stage, winner: number): void => {
+    while (s.seed() % 3 !== (winner + 2) % 3);
+  };
+
+  it("回っている間の決定は止めるだけで、見せた4機で始まる。引き直すと4機とも替わる", () => {
+    const s = rig("tag");
+    shown(s);
+    press(s, "start");
+    expect(s.bouts).toEqual([]);
+    const first = shown(s);
+    press(s, "start");
+    expect(crew(s.bouts[0]!)).toEqual(first);
+    expect(s.menu.spec!.rows.slice(0, 2).map((r) => r.id)).toEqual(["anew", "again"]);
+    press(s, "ok");
+    expect([s.menu.page, s.menu.row!.id]).toEqual(["setup", "go"]);
+    wait(s);
+    const next = shown(s);
+    expect(anew(first, next)).toBe(true);
+    press(s, "ok");
+    expect(crew(s.bouts[1]!)).toEqual(next);
+    press(s, "down", "ok");
+    expect(crew(s.bouts[2]!)).toEqual(next);
+    expect([s.bouts[1]!.brief, s.bouts[2]!.brief]).toEqual([undefined, true]);
+  });
+
+  it("一覧でランダムに乗せただけでは、出る機体が分からない。別の機体に決めると、その機体になる", () => {
+    const s = rig("tag", { me: 0, mate: 1 });
+    press(s, "ok", "left");
+    expect(s.form.me).toBe(ANY);
+    expect(s.shown).toBe(ANY);
+    const panel = s.menu.row!.panel!()!.html;
+    expect(panel).not.toContain("gone");
+    expect([s.menu.row!.value!(), s.menu.row!.lead]).toEqual(["ランダム", "試合が終わるたびに引き直す"]);
+    press(s, "ok");
+    wait(s);
+    expect(MACHINES[s.shown]!.kana).toBe(shown(s)[0]);
+    press(s, "right");
+    wait(s);
+    expect(s.form.me).not.toBe(ANY);
+    expect(s.shown).toBe(s.form.me);
+  });
+
+  it("コースで勝つと次の戦いの編成へ進み、負けると引き直すか、同じ機体で挑める", () => {
+    const s = rig("course");
+    until(s, 0);
+    wait(s);
+    const first = shown(s);
+    press(s, "start");
+    expect([crew(s.bouts[0]!).slice(0, 2), s.bouts[0]!.course!.leg]).toEqual([first, 0]);
+    expect(s.menu.row!.id).toBe("next");
+    until(s, 1);
+    press(s, "ok");
+    wait(s);
+    expect([s.menu.page, s.menu.row!.id, s.stood]).toEqual(["setup", "go", COURSES[0]!.legs[1]!.stage]);
+    const second = shown(s);
+    expect(anew(first, second)).toBe(true);
+    press(s, "ok");
+    expect([crew(s.bouts[1]!).slice(0, 2), s.bouts[1]!.course!.leg]).toEqual([second, 1]);
+    expect(s.menu.spec!.rows.slice(0, 2).map((r) => r.id)).toEqual(["anew", "retry"]);
+    until(s, 1);
+    press(s, "down", "ok");
+    expect([crew(s.bouts[2]!).slice(0, 2), s.bouts[2]!.course!.leg, s.bouts[2]!.brief]).toEqual([second, 1, true]);
+    press(s, "ok");
+    wait(s);
+    expect([s.menu.page, s.menu.row!.id]).toEqual(["setup", "go"]);
+    const third = shown(s);
+    expect(anew(second, third)).toBe(true);
+    press(s, "ok");
+    expect([crew(s.bouts[3]!).slice(0, 2), s.bouts[3]!.course!.leg]).toEqual([third, 1]);
+  });
+
+  it("フタリでは1P も2P も選べ、対戦でも見せた席に乗る", () => {
+    const s = rig("pair", { two: 1, devA: 0, devB: 1 });
+    wait(s);
+    const [me, mate, foeA, foeB] = shown(s);
+    press(s, "start");
+    expect(crew(s.bouts[0]!)).toEqual([me, foeA, mate, foeB]);
+  });
+});
+
 describe("止めない試合", () => {
   const rig = () => {
     const s = new Stage(shows, () => 0.5);
@@ -256,11 +368,6 @@ describe("止めない試合", () => {
     const cfg: MatchConfig = { ...outcomes[0]!.cfg, live: { state: () => "", sure: "相手の勝ちになる", leave: () => did.push("leave"), rows: () => [{ id: "rematch", label: "もう一度", act: () => did.push("rematch") }] } };
     return { s, did, cfg };
   };
-  const press = (s: Stage, ...list: Intent[]): void => list.forEach((go) => {
-    for (let i = 0; i < 3; i++) s.tick([]);
-    s.tick([{ go, again: false }]);
-  });
-
   it("メニューにやり直しと編成が無く、抜けるには2回押す", () => {
     const { s, did, cfg } = rig();
     s.menu.put([pause(s, { cfg, training: null, speed: 1, resetTraining: () => undefined })]);

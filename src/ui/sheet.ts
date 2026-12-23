@@ -34,7 +34,8 @@ function valueHtml(r: Row, caret: number, start: string): string {
 
 function tableHtml(t: Table): string {
   const at = t.at();
-  return t.columns.map((c, k) => `<ul>${t.heads ? `<li class="draft">${t.heads[k]}</li>` : ""}${c.map((v) => `<li data-v="${v}"${v === at ? ' aria-current="true"' : ""}>${esc(t.name(v))}</li>`).join("")}</ul>`).join("");
+  const hit = t.hit?.() ?? null;
+  return t.columns.map((c, k) => `<ul>${t.heads ? `<li class="draft">${t.heads[k]}</li>` : ""}${c.map((v) => `<li data-v="${v}"${v === at ? ' aria-current="true"' : ""}${v === hit ? ' class="hit"' : ""}>${esc(t.name(v))}</li>`).join("")}</ul>`).join("");
 }
 
 export class Sheet {

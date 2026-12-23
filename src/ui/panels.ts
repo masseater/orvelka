@@ -112,8 +112,13 @@ export function stagePanel(k: number, lock?: number): Panel {
   return { kind: "spec place", html: `<header><b class="draft">${s.name}</b><small>${s.kana}</small></header><p>${s.note}</p>${chart(k, lock)}<p class="key"><i class="own"></i>自軍<i class="foe"></i>敵軍</p>` };
 }
 
-export function anyPanel(what: string, list: readonly string[]): Panel {
-  return { kind: "spec", html: `<header><b>おまかせ</b></header><p>${what}</p><ul class="flow">${list.map((t) => `<li>${t}</li>`).join("")}</ul>` };
+export function anyPanel(what: string, list: readonly string[], gone: readonly string[] = []): Panel {
+  return { kind: "spec", html: `<header><b>ランダム</b></header><p>${what}</p><ul class="flow">${list.map((t) => `<li${gone.includes(t) ? ' class="gone"' : ""}>${t}</li>`).join("")}</ul>` };
+}
+
+export function namePanel(i: number): Panel {
+  const m = MACHINES[i]!;
+  return { kind: "spec", html: `<header><b class="draft">${m.name}</b><span class="draft">${m.cost}</span></header>` };
 }
 
 export function keysPanel(name: string, note: string, keys: readonly (readonly [string, string])[]): Panel {

@@ -25,6 +25,7 @@ const LEFT_ARMED: ReadonlySet<number> = new Set([1]);
 
 interface Place {
   index: number;
+  home: Vector3;
   spot: Spot;
   arena: Arena;
   effects: Effects;
@@ -36,7 +37,7 @@ export class Showroom {
   private place: Place;
   private world!: World;
   private actor: Actor | null = null;
-  private machine = -1;
+  private machine: number | null = null;
   private clock = 0;
   private bank = 0;
   private last = 0;
@@ -59,7 +60,7 @@ export class Showroom {
     const spot = SPOTS[stage.id]!;
     const arena = createArena(this.renderer, stage, 2048);
     arena.tighten(spot.x, spot.z, 95);
-    return { index, spot, arena, effects: new Effects(arena.scene, linear(LOOKS[stage.id]!.dust)), pipe: createPipeline(this.renderer, arena.scene, this.camera, this.quality) };
+    return { index, home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z), spot, arena, effects: new Effects(arena.scene, linear(LOOKS[stage.id]!.dust)), pipe: createPipeline(this.renderer, arena.scene, this.camera, this.quality) };
   }
 
   grade(quality: Quality): void {
@@ -83,7 +84,7 @@ export class Showroom {
     this.put();
   }
 
-  show(machine: number): void {
+  show(machine: number | null): void {
     if (machine === this.machine) return;
     this.clear();
     this.machine = machine;
@@ -92,6 +93,8 @@ export class Showroom {
 
   private put(): void {
     const { machine } = this;
+    this.place.effects.clear();
+    if (machine === null) return;
     const { x, z, yaw: front } = this.place.spot;
     const yaw = front + (LEFT_ARMED.has(machine) ? SIDE + 0.5 : 0);
     this.world = createWorld({ stage: this.place.index, seed: 1, slots: [{ machine, burst: 0 }, null, { machine: machine === 0 ? 1 : 0, burst: 0 }], training: true });
@@ -101,7 +104,6 @@ export class Showroom {
     this.actor = new Actor(0, f);
     for (let i = 0; i < 40; i++) this.actor.motion.tick(this.world, f);
     this.place.arena.scene.add(this.actor.rig.mesh);
-    this.place.effects.clear();
     this.clock = 0;
   }
 
@@ -125,30 +127,32 @@ export class Showroom {
       this.camera.setViewOffset(w, h, -w * this.shift, h * this.rise, w, h);
       this.camera.updateProjectionMatrix();
     }
-    if (!this.actor) return;
+    const { actor } = this;
     const gap = Math.min(80, this.last ? now - this.last : 16);
     this.last = now;
     this.bank += gap;
-    const f = this.world.fighters[0]!;
+    const f = actor && this.world.fighters[0]!;
     while (this.bank >= 1000 / 60) {
       this.bank -= 1000 / 60;
+      this.turn += 0.0011;
+      if (!f) continue;
       this.clock++;
       const beat = this.clock % 420;
       const pad = beat === 170 ? packPad({ x: 0, y: 0, btn: BTN.shot }) : NEUTRAL;
       stepWorld(this.world, [pad, NEUTRAL, NEUTRAL, NEUTRAL]);
-      this.actor.tick(this.world, f);
-      this.place.effects.tick(this.world, [this.actor]);
-      this.turn += 0.0011;
+      actor.tick(this.world, f);
+      this.place.effects.tick(this.world, [actor]);
     }
-    this.actor.place(this.world, f, this.bank / (1000 / 60));
-    const { spot, effects, pipe } = this.place;
+    actor?.place(this.world, f!, this.bank / (1000 / 60));
+    const { index, home, spot, effects, pipe } = this.place;
+    const { x, y, z } = f ?? home;
     const a = spot.yaw + SIDE + Math.sin(this.turn) * 0.42;
-    const at = new Vector3(f.x + Math.sin(a) * this.near, 0, f.z + Math.cos(a) * this.near);
-    at.y = Math.max(f.y + 7.2, surfaceAt(this.world.stage, at.x, at.z) + 3);
+    const at = new Vector3(x + Math.sin(a) * this.near, 0, z + Math.cos(a) * this.near);
+    at.y = Math.max(y + 7.2, surfaceAt(STAGES[index]!, at.x, at.z) + 3);
     this.camera.position.copy(at);
-    this.camera.lookAt(new Vector3(f.x, f.y + 9.4, f.z));
+    this.camera.lookAt(new Vector3(x, y + 9.4, z));
     this.camera.updateMatrixWorld(true);
-    effects.frame(this.world, [this.actor], this.bank / (1000 / 60), this.camera.position);
+    if (actor) effects.frame(this.world, [actor], this.bank / (1000 / 60), this.camera.position);
     pipe.hurt.value = 0;
     pipe.render();
   }

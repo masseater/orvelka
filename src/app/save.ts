@@ -4,6 +4,7 @@ import { type BurstId, BURSTS, MACHINES } from "../tuning.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { COURSES } from "./course.ts";
 import { ACTIONS, type Bindings, DEVICES, barred, defaultBindings, isPad } from "./devices.ts";
+import type { Past } from "./lots.ts";
 import { type TrainingOptions, DUMMY, defaultTraining } from "./dummy.ts";
 import { REV } from "./rev.ts";
 import { clean } from "../net/table.ts";
@@ -47,6 +48,7 @@ export interface SaveData {
   lessons: Record<string, number>;
   replays: SavedReplay[];
   last: Record<string, number>;
+  lots: Past;
   training: TrainingOptions;
   online: Online;
 }
@@ -117,6 +119,12 @@ function trainingOf(raw: unknown): TrainingOptions {
   return out;
 }
 
+function lotsOf(raw: unknown): Past {
+  const d = loose(raw);
+  const list = (v: unknown): number[] => [...new Set(Array.isArray(v) ? v.filter((x): x is number => whole(x, 0, MACHINES.length - 1)) : [])];
+  return { own: list(d["own"]), rest: list(d["rest"]) };
+}
+
 function onlineOf(raw: unknown): Online {
   const d = loose(raw);
   return { name: clean(d["name"]), delay: whole(d["delay"], 0, DELAYS) ? d["delay"] : 0, hands: d["hands"] === 2 ? 2 : 1 };
@@ -162,6 +170,7 @@ export function parse(raw: unknown): SaveData {
     lessons: Object.fromEntries(Object.entries(loose(d["lessons"])).filter(([, v]) => v === 1)) as Record<string, number>,
     replays: (Array.isArray(d["replays"]) ? d["replays"] : []).map(replayOf).filter((r) => r !== null).slice(0, RECENT + KEPT),
     last: Object.fromEntries(Object.entries(last).filter(([, v]) => Number.isInteger(v))) as Record<string, number>,
+    lots: lotsOf(d["lots"]),
     training: trainingOf(d["training"]),
     online: onlineOf(d["online"]),
   };

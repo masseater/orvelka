@@ -35,6 +35,7 @@ export interface MatchConfig {
   clip?: { from: number; until: number; slot: number };
   drill?: string;
   kind?: Kind;
+  lots?: boolean;
   course?: { id: string; leg: number };
   live?: Live;
   brief?: true;

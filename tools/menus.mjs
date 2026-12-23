@@ -433,6 +433,67 @@ const scenes = {
     return "操作の入れ替え、つながっていないパッド、抜き差し、二人の入力が混ざらない";
   },
 
+  async lots(opened) {
+    const t = await begin(opened);
+    const { page } = t;
+    const NAME = /^\? (.+) \d{4}$/;
+    const own = async () => NAME.exec((await page.evaluate(() => window.orvelka.sheet.spec.rows.find((r) => r.id === "me").value())))?.[1] ?? "";
+    const slot = () => page.evaluate(() => window.orvelka.match.cfg.setup.slots.map((s) => s.machine));
+    const card = () => page.evaluate(() => document.querySelector(".panel header").innerText.replaceAll("\n", " "));
+    await t.press("KeyZ");
+    await t.choose("2×2 タッグ");
+    await t.press("Enter", "ArrowLeft");
+    must((await t.row()).value === "ランダム" && (await card()) === "ランダム" && (await page.evaluate(() => !document.querySelector(".gone"))), "選ぶ前に機体が見える");
+    const got = [];
+    for (let i = 0; i < 12; i++) {
+      await t.press("Enter");
+      await t.drive(45);
+      got.push(await own());
+      must((await card()).includes("赤ロック") || (await page.evaluate(() => document.querySelectorAll(".panel dt").length)) > 6, `決めても武装が出ない ${await card()}`);
+      must((await page.evaluate(() => document.querySelector(".fleet .hit").textContent)) === got.at(-1), "一覧で決まった機体が光らない");
+      await t.press("Enter");
+    }
+    must(new Set(got).size === 12, `一巡する前に同じ機体が出た ${got}`);
+    await t.press("Escape");
+    for (const k of ["相方の機体", "敵 1", "敵 2"]) {
+      await t.pick(k);
+      for (let i = 0; i < 14 && !NAME.test((await t.row()).value); i++) await t.press("ArrowLeft");
+    }
+    await t.drive(90);
+    const seen = await page.evaluate(() => window.orvelka.sheet.spec.rows.filter((r) => ["me", "mate", "foeA", "foeB"].includes(r.id)).map((r) => r.value()));
+    must(new Set(seen).size === 4 && seen.every((v) => NAME.test(v)), `4機が重なる ${seen}`);
+    const names = await page.evaluate(() => [...document.querySelectorAll(".fleet [data-v]")].map((e) => [Number(e.dataset.v), e.textContent]));
+    const number = Object.fromEntries(names.map(([v, n]) => [n, v]));
+    await t.pick("シュツゲキ");
+    await t.press("Enter");
+    await t.inMatch("battle");
+    const first = await slot();
+    must(first.join() === seen.map((v) => number[NAME.exec(v)[1]]).join(), `見せた機体と試合の機体が違う ${seen} ${first}`);
+    for (let i = 0; i < 30 && !(await t.title()); i++) await t.drive(600);
+    await t.drive(60);
+    must((await t.row()).label === "引き直して再戦", `結果の先頭が ${(await t.row()).label}`);
+    await t.press("Enter");
+    await t.arrive("2×2 タッグ");
+    must((await t.row()).id === "go", "引き直したあと、シュツゲキを選んでいない");
+    await t.press("Enter");
+    await t.expect("2×2 タッグ", "回っている途中に押したら、機体を見せずに始まった");
+    const next = await own();
+    await t.press("Enter");
+    await t.inMatch("battle");
+    const second = await slot();
+    must(second[0] === number[next] && second.every((m, i) => m !== first[i]) && new Set(second).size === 4, `引き直した組が ${first} から ${second}`);
+    await t.press("Escape");
+    await t.choose("編成を変える");
+    await t.arrive("2×2 タッグ");
+    await page.reload();
+    await t.until(() => window.orvelka);
+    await t.press("KeyZ");
+    await t.choose("2×2 タッグ");
+    await t.drive(90);
+    must((await own()) !== "" && (await own()) !== next, "読み直すとランダムの枠が消えるか、同じ機体が出る");
+    return `12回で全機、見せた機体で始まる、再戦で4機とも替わる(${got.slice(0, 3).join("、")}…)`;
+  },
+
   async mash(opened) {
     const t = await begin(opened, { init: PADS, size: [640, 360] });
     const { page } = t;
@@ -717,6 +778,21 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
       for (let i = 0; i < 12; i++) {
         await look(`機体の武装 ${(await t.row()).value}`);
         await t.press("ArrowRight");
+      }
+      await t.press("Enter");
+      for (let i = 0; i < 5 && (await t.row()).value !== "ランダム"; i++) await t.press("ArrowRight");
+      await look("ランダムの説明");
+      await t.press("Escape");
+      for (let i = 0; i < 12; i++) {
+        await t.page.evaluate((machine) => {
+          const { lots, form, menu } = window.orvelka.shell;
+          for (const k of ["me", "mate", "foeA", "foeB"]) {
+            form[k] = -1;
+            lots.hands[k] = { machine, from: -Infinity };
+          }
+          menu.refresh();
+        }, i);
+        await look(`ランダムで決まった ${(await t.row()).value}`);
       }
     }
     if (name === "セッテイ") for (const d of ["キーボード 左", "キーボード 右", "パッド 1"]) {

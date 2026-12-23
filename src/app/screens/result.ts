@@ -8,6 +8,7 @@ import type { MatchConfig, Result } from "../match.ts";
 import type { Page, Panel, Row } from "../menu.ts";
 import { type App, minutes } from "./app.ts";
 import { retain } from "./replays.ts";
+import { setup } from "./setup.ts";
 
 export interface Outcome {
   cfg: MatchConfig;
@@ -47,6 +48,8 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
   } };
   const home: Row = { id: "home", label: "メニューへ", act: () => app.leave("home") };
   const refit: Row = { id: "setup", label: "編成を変える", act: () => app.leave("setup") };
+  const rerun = (): void => app.play({ ...cfg, setup: { ...cfg.setup, seed: app.seed() }, brief: true });
+  const anew = "ランダムの枠を引き直す。機体と武装を見てから出撃できる";
 
   const course = cfg.course && COURSES.find((c) => c.id === cfg.course!.id);
   if (course && won) {
@@ -57,8 +60,13 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
     if (cfg.live) return [...cfg.live.rows(), ...scenes, saved, { id: "quit", label: "対戦をやめる", act: cfg.live.leave }];
     if (course) {
       const leg = cfg.course!.leg;
-      const go = (to: number) => (): void => app.play(sortie("course", app.form, { seed: app.seed(), course: { id: course.id, leg: to } }));
+      const go = (to: number) => (): void => {
+        if (!cfg.lots) return app.play({ ...sortie("course", app.lots.cast("course", app.form), { seed: app.seed(), course: { id: course.id, leg: to } }), ...(to === leg ? { brief: true } : {}) });
+        app.leave("courses");
+        app.menu.open(setup(app, "course", course.id, to), "go");
+      };
       const next = course.legs[leg + 1];
+      if (!won && cfg.lots) return [{ id: "anew", label: "引き直して挑む", lead: anew, act: go(leg) }, { id: "retry", label: "同じ機体で挑む", lead: course.legs[leg]!.note, act: rerun }, ...scenes, saved, home];
       const first: Row = !won ? { id: "retry", label: "もう一度挑む", lead: course.legs[leg]!.note, act: go(leg) } : next ? { id: "next", label: "次の戦いへ", lead: `第${leg + 2}戦　${next.note}`, act: go(leg + 1) } : { id: "end", label: "コースを終える", lead: "全ての戦いに勝った", act: () => app.leave("courses") };
       return [first, refit, ...scenes, saved, home];
     }
@@ -66,7 +74,8 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
       const same = r.hash === cfg.replay!.hash;
       return [{ id: "again", label: "もう一度見る", lead: same ? "再生の結果は、記録した試合と最後まで一致した" : "再生の結果が、記録した試合と一致しなかった", act: () => app.play(cfg) }, ...scenes, { id: "list", label: "リプレイの一覧へ", act: () => app.leave("replays") }, home];
     }
-    return [{ id: "again", label: "同じ組で再戦", lead: "機体もステージも同じまま、すぐに始める", act: () => app.play({ ...cfg, setup: { ...cfg.setup, seed: app.seed() } }) }, refit, ...scenes, saved, home];
+    const again: Row = { id: "again", label: "同じ組で再戦", lead: "機体もステージも同じまま、すぐに始める", act: rerun };
+    return [...(cfg.lots ? [{ id: "anew", label: "引き直して再戦", lead: anew, act: () => app.leave("setup", "go") }, again] : [again, refit]), ...scenes, saved, home];
   };
   return {
     id: "result", make: () => ({

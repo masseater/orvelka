@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { COURSES } from "../src/app/course.ts";
 import { ACTIONS, DEVICES, defaultBindings } from "../src/app/devices.ts";
-import { ANY, ROSTER, formOf, hand, sortie } from "../src/app/form.ts";
+import { ANY, type Form, ROSTER, formOf, hand, sortie } from "../src/app/form.ts";
+import { type Cast, Lots } from "../src/app/lots.ts";
 import { REV } from "../src/app/rev.ts";
 import { KEPT, RECENT, type SaveData, type SavedReplay, type Shelf, SCALES, load, packWords, parse, replayOf, store, trim, unpackWords, wipe } from "../src/app/save.ts";
 
@@ -20,6 +21,7 @@ class Drawer implements Shelf {
     this.box.delete(k);
   }
 }
+const fixed = (f: Form): Cast => ({ ...f, lots: false });
 const from = (raw: unknown): SaveData => {
   const d = new Drawer();
   d.setItem(KEY, typeof raw === "string" ? raw : JSON.stringify(raw));
@@ -69,7 +71,7 @@ describe("壊れたセーブ", () => {
       }
       for (const q of d.replays) expect(unpackWords(q.words)).toHaveLength(4);
       for (const kind of ["tag", "solo", "pair", "training"] as const) {
-        const c = sortie(kind, formOf(d.last), { seed: i });
+        const c = sortie(kind, new Lots(() => d.lots, () => 0.5).cast(kind, formOf(d.last)), { seed: i });
         for (const x of c.setup.slots) if (x) expect(ROSTER).toContain(x.machine);
       }
     }
@@ -140,7 +142,7 @@ describe("リプレイのファイル", () => {
 
 describe("編成から試合を作る", () => {
   it("選んだ CPU の強さが、対戦でも使われる", () => {
-    const c = sortie("pair", { ...formOf({}), two: 1, level: 4 }, { seed: 1 });
+    const c = sortie("pair", fixed({ ...formOf({}), two: 1, level: 4 }), { seed: 1 });
     expect(c.levels[1]).toBe(4);
     expect(c.levels[3]).toBe(4);
     expect(c.humans.map((h) => h.slot)).toEqual([0, 2]);
@@ -153,24 +155,15 @@ describe("編成から試合を作る", () => {
     expect(formOf({ devA: 1, devB: 1 })).toMatchObject({ devA: 1, devB: 0 });
   });
 
-  it("おまかせは、敵どうしが同じ機体にならず、くり返すと全機が出る", () => {
-    const f = { ...formOf({}), mate: ANY, foeA: ANY, foeB: ANY, stage: ANY };
-    const seen = new Set<number>();
+  it("ステージをランダムにすると、くり返すうちに全てのステージが出る", () => {
     const places = new Set<number>();
-    for (let seed = 1; seed < 400; seed++) {
-      const { slots, stage } = sortie("tag", f, { seed: seed * 7919 }).setup;
-      expect(slots[2]!.machine).not.toBe(slots[3]!.machine);
-      expect(slots[1]!.machine).not.toBe(f.me);
-      for (const s of slots) seen.add(s!.machine);
-      places.add(stage);
-    }
-    expect(seen.size).toBe(ROSTER.length);
+    for (let seed = 1; seed < 400; seed++) places.add(sortie("tag", fixed({ ...formOf({}), stage: ANY }), { seed: seed * 7919 }).setup.stage);
     expect(places.size).toBe(3);
   });
 
   it("コースの全ての戦いが、いまいる機体で組める", () => {
     for (const c of COURSES) c.legs.forEach((_, leg) => {
-      const cfg = sortie("course", formOf({}), { seed: 1, course: { id: c.id, leg } });
+      const cfg = sortie("course", fixed(formOf({})), { seed: 1, course: { id: c.id, leg } });
       for (const s of cfg.setup.slots) expect(ROSTER).toContain(s!.machine);
     });
   });

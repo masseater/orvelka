@@ -13,6 +13,8 @@ export interface Table {
   name: (v: number) => string;
   at: () => number;
   pick: (v: number) => void;
+  done?: (v: number) => void;
+  hit?: () => number | null;
 }
 
 export interface Gauge {
@@ -41,6 +43,7 @@ export interface Row {
   gauge?: Gauge;
   entry?: Entry;
   go?: boolean;
+  tone?: Tone;
   off?: string;
   sure?: string;
   col?: number;
@@ -243,7 +246,7 @@ export class Menu {
   }
 
   private launch(): void {
-    this.blip("go");
+    this.blip(this.spec!.rows.find((r) => r.go)?.tone ?? "go");
     this.spec!.start!();
   }
 
@@ -298,7 +301,9 @@ export class Menu {
       const list = flat(r.table);
       const i = list.indexOf(r.table.at()) + d;
       if (again && (i < 0 || i >= list.length)) return;
-      r.table.pick(list[(i + list.length) % list.length]!);
+      const v = list[(i + list.length) % list.length]!;
+      r.table.pick(v);
+      r.table.done?.(v);
     } else if (again) return;
     else r.change!(d);
     this.blip("move");
@@ -390,6 +395,7 @@ export class Menu {
     }
     if (this.cell) {
       this.cell = null;
+      r.table!.done?.(r.table!.at());
       this.blip("ok");
       return this.refresh();
     }
@@ -411,7 +417,7 @@ export class Menu {
       }
       if (r.sure && this.now - this.armedAt < AGAIN) return;
       this.armed = false;
-      this.blip(r.go ? "go" : "ok");
+      this.blip(r.tone ?? (r.go ? "go" : "ok"));
       return r.act();
     }
     if (r.table && flat(r.table).length > 2) {
@@ -481,6 +487,7 @@ export class Menu {
     if (!t || !flat(t).includes(v)) return;
     this.cell = null;
     if (t.at() !== v) t.pick(v);
+    t.done?.(v);
     this.blip("ok");
     this.refresh();
   }

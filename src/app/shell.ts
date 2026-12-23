@@ -8,8 +8,9 @@ import { quarry } from "../view/quarry.ts";
 import { Bench } from "./bench.ts";
 import { desk } from "./desk.ts";
 import { DEVICE_NAME, Devices } from "./devices.ts";
-import { type Form, type Kind, formOf, sortie } from "./form.ts";
+import { ANY, type Form, type Kind, formOf, sortie } from "./form.ts";
 import { Foundry, crew } from "./foundry.ts";
+import { Lots } from "./lots.ts";
 import { Match, type MatchConfig, type Mode } from "./match.ts";
 import { type Frame, Menu, type Page, type Tone } from "./menu.ts";
 import { type SaveData, load, store, trim, watch, wipe } from "./save.ts";
@@ -33,9 +34,21 @@ const GUARD = 600;
 const BASE = "base";
 const HELD = "held";
 
+function dice(seed: string | null): () => number {
+  if (seed === null) return Math.random;
+  let s = Number(seed) | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    const t = Math.imul(s ^ (s >>> 15), 1 | s);
+    const u = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((u ^ (u >>> 14)) >>> 0) / 2 ** 32;
+  };
+}
+
 export class Shell implements App {
   readonly save: SaveData = load();
   readonly form: Form;
+  readonly lots: Lots;
   readonly devices: Devices;
   readonly sound = new Sound();
   readonly menu: Menu;
@@ -62,9 +75,11 @@ export class Shell implements App {
   private scene = 0;
   private moving = 0;
   private calling = 0;
+  private wanted = ANY;
 
   constructor(private renderer: WebGPURenderer, private stage: HTMLElement, ui: HTMLElement, private q: URLSearchParams) {
     this.form = formOf({ ...this.save.last, ...Object.fromEntries([...q].map(([k, v]) => [k, Number(v)])) });
+    this.lots = new Lots(() => this.save.lots, dice(q.get("seed")));
     this.devices = new Devices(this.save.bindings);
     this.devices.touch = () => this.sound.start();
     this.devices.paste = (text) => this.menu.paste(text);
@@ -176,11 +191,19 @@ export class Shell implements App {
     if (this.room) Object.assign(this.room, POSE[at]);
   }
 
+  private get own(): number {
+    return this.form.me === ANY ? this.lots.of("me") : this.form.me;
+  }
+
   show(machine: number): void {
+    this.wanted = machine;
     if (!this.room) return;
     clearTimeout(this.calling);
+    if (machine === ANY) return this.room.show(null);
     if (this.foundry.has(machine)) return this.room.show(machine);
-    this.calling = window.setTimeout(() => this.foundry.make(machine).then(() => this.menu.row?.focus?.(), (e: unknown) => {
+    this.calling = window.setTimeout(() => this.foundry.make(machine).then(() => {
+      if (this.wanted === machine) this.room?.show(machine);
+    }, (e: unknown) => {
       console.warn(e);
       this.menu.say("機体の形が届かない。もう一度選ぶと読み直す");
     }), SETTLE);
@@ -221,13 +244,13 @@ export class Shell implements App {
 
   async open(): Promise<void> {
     this.loading = true;
-    await this.forge([this.form.me], "ORVELKA", this.scene);
+    await this.forge([this.own], "ORVELKA", this.scene);
     this.enter();
     this.loading = false;
     const kind = this.q.get("auto") as Kind | null;
     if (kind) {
       this.menu.put([home(this), setup(this, kind)]);
-      this.play(sortie(kind, this.form, { seed: this.seed(), cpu: this.q.has("cpu"), ...(kind === "course" ? { course: { id: "shoal", leg: 0 } } : {}) }));
+      this.play(sortie(kind, this.lots.cast(kind, this.form), { seed: this.seed(), cpu: this.q.has("cpu"), ...(kind === "course" ? { course: { id: "shoal", leg: 0 } } : {}) }));
     } else this.menu.put([title(this)]);
   }
 
@@ -238,7 +261,7 @@ export class Shell implements App {
     this.stage.replaceChildren(this.renderer.domElement);
     this.stage.classList.remove("dim");
     this.room ??= new Showroom(this.renderer, this.save.settings.quality, this.scene);
-    this.room.show(this.form.me);
+    this.show(this.own);
     this.veil.remove();
     this.sound.music.play("menu");
   }
@@ -291,7 +314,6 @@ export class Shell implements App {
     this.sound.music.play(cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage}` as Mood));
     this.sound.blip("go");
     if (cfg.clip) m.speed = 0.5;
-    if (cfg.title) m.huds[0]!.notice(`ダイ${(cfg.course?.leg ?? 0) + 1}セン`, cfg.title, "#f1e9da", 150);
     this.veil.remove();
     this.devices.hush();
     this.loading = false;
@@ -403,6 +425,8 @@ export class Shell implements App {
 
   private browse(now: number, mute: boolean): void {
     const { devices, menu } = this;
+    const beat = this.lots.tick(now);
+    if (beat) this.blip(beat === "land" ? "ok" : "move");
     if (menu.page !== "title") menu.feed(devices.cues, now);
     else if (devices.struck) this.start();
     devices.settle();

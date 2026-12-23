@@ -1,5 +1,6 @@
 import type { Action, Devices } from "../devices.ts";
 import type { Form } from "../form.ts";
+import type { Lots } from "../lots.ts";
 import type { MatchConfig } from "../match.ts";
 import type { Menu, Tone } from "../menu.ts";
 import type { SaveData } from "../save.ts";
@@ -19,6 +20,7 @@ export type Pose = "title" | "home" | "setup";
 export interface App {
   readonly save: SaveData;
   readonly form: Form;
+  readonly lots: Lots;
   readonly devices: Devices;
   readonly menu: Menu;
   readonly desk: Desk;
