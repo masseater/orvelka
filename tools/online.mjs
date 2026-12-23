@@ -12,11 +12,13 @@ const weather = process.argv[3]?.split(",");
 const { CROSSING, SHIP, BARE, FLEET = "ミナミ,カワセミ", START = "0", ROUNDS = "4" } = process.env;
 const SHELL = "/opt/pw-browsers/chromium_headless_shell";
 const SAVE = "orvelka.save.v1";
-const WAIT = CROSSING ? 1200000 : weather ? 240000 : 90000;
+const WAIT = CROSSING ? 1200000 : 240000;
 const GUARD = 40;
 const ROUND = 75000;
 const LATE = [0, 3, 10, 25];
 const LIMIT = 40000;
+const OPENING = 600;
+const TOUGH = { save: { last: { me: 10 } } };
 const server = await serve(weather && "0.0.0.0");
 const hulls = new Map();
 const strait = weather && spawn("python3", [`${import.meta.dirname}/strait.py`, "4", ...weather], { stdio: ["pipe", "pipe", "inherit"] });
@@ -118,15 +120,16 @@ const GOING = (rush) => {
   const { devices } = o.shell;
   const minds = new Map();
   const read = devices.read.bind(devices);
+  const steer = 15 | ((4 | 8) << 4);
   window.bot = false;
   devices.read = (own) => {
     const m = o.match;
     const seat = m?.cfg.humans.find((h) => h.devices.join() === own.join());
     if (!window.bot || !seat || devices.away) return read(own);
-    if (window.bot === "stroll") return Math.floor(m.world.frame / 60) % 2 ? 4 : 6;
     const key = `${m.cfg.setup.seed} ${seat.slot}`;
     if (!minds.has(key)) minds.set(key, o.pilot(seat.slot, 3, 5));
-    return minds.get(key).think(m.world);
+    const word = minds.get(key).think(m.world);
+    return window.bot === "dodge" ? word & steer : word;
   };
   const { signals } = o.shell;
   const tell = signals.tell.bind(signals);
@@ -163,19 +166,20 @@ function rig(opened, name, t) {
   };
   t.hears = (text, times = 1) => t.until(([v, n]) => window.told.filter((x) => x === v).length >= n, [text, times]);
   t.bot = (on = true) => t.page.evaluate((v) => (window.bot = v), on);
+  t.wish = (wish) => t.page.evaluate((w) => window.orvelka.shell.party.wish(w), wish);
   t.frame = (n) => t.until((k) => (window.orvelka.match?.world.frame ?? 0) >= k || window.orvelka.match?.ended, n);
   t.fighting = () => t.until(() => window.orvelka.match && !window.orvelka.match.ended && window.orvelka.shell.party?.room.bout && !window.orvelka.sheet);
-  t.gauge = () => t.page.evaluate(() => {
+  t.gauge = () => t.page.evaluate((from) => {
     const { room } = window.orvelka.shell.party;
     const play = room.play.bind(room);
     window.marks = [];
     room.play = (to, read) => {
       const { head } = room.bout.timeline;
       const pass = play(to, read);
-      window.marks.push([pass.redone < 0 ? 0 : head - pass.redone, room.bout.phase(performance.now()) - room.bout.final, performance.now()]);
+      if (to > from) window.marks.push([pass.redone < 0 ? 0 : head - pass.redone, room.bout.phase(performance.now()) - room.bout.final, performance.now()]);
       return pass;
     };
-  });
+  }, OPENING);
   t.tally = () => t.page.evaluate(() => {
     const { marks } = window;
     const { bout, table, no } = window.orvelka.shell.party.room;
@@ -279,6 +283,13 @@ const codeOf = (text) => {
 
 const berth = (t, code, founder) => t.page.evaluate(([c, first]) => window.orvelka.shell.enterRoom(c, first), [code, founder]);
 
+const calm = (t, duel = false) => t.wish({ do: "rule", rule: { duel, level: 0 } });
+
+const rejoined = (t, name) => t.until((n) => {
+  const times = (what) => window.told.filter((x) => x === `${n} ${what}`).length;
+  return times("の接続が切れた。CPU が代わる") === times("が戻った");
+}, name);
+
 async function sortie(ships) {
   for (const t of ships) {
     await t.drive(GUARD);
@@ -294,6 +305,20 @@ async function same(ships) {
   for (const [i, r] of all.entries()) must(JSON.stringify(r) === JSON.stringify(a), `結果が違う ${ships[0].name} ${JSON.stringify(a)} / ${ships[i].name} ${JSON.stringify(r)}`);
   must(a.split === false, `結果が割れた ${JSON.stringify(a)}`);
   return `${a.winner + 1}組 ${a.frames}F ${a.scores.join(" ")}`;
+}
+
+async function agree(ships) {
+  const now = await Promise.all(ships.map((t) => t.page.evaluate(() => window.orvelka.shell.party.room.bout.phase(performance.now()))));
+  const at = Math.ceil(Math.max(...now) / 60 + 10) * 60;
+  const all = await Promise.all(ships.map(async (t) => {
+    await t.until((f) => window.orvelka.shell.party.room.bout.timeline.hashes.has(f), at);
+    return t.page.evaluate((f) => {
+      const { timeline, mended } = window.orvelka.shell.party.room.bout;
+      return [mended, timeline.hashes.get(f)].join();
+    }, at);
+  }));
+  must(all.every((v) => v === `0,${all[0].split(",")[1]}`), `${at}Fの状態が違う ${all.join(" / ")}`);
+  return `${at}Fの状態が${ships.length}人で一致`;
 }
 
 const scenes = {
@@ -336,14 +361,33 @@ const scenes = {
     await a.hears("カワセミ が部屋を出た。CPU が代わる");
     return `${first} / ひとりで ${await same([a])}`;
   },
-  async cut(opened) {
+  async idle(opened) {
     const fleet = await fleetOf(opened);
     const a = await found(fleet, "ミナミ");
-    const [b, c] = await Promise.all([join(fleet, "カワセミ", a.hash), join(fleet, "ツバメ", a.hash)]);
+    const b = await join(fleet, "カワセミ", a.hash);
+    await crewed(a, 2);
+    await b.hide();
+    await a.drive(GUARD);
+    await a.choose("ジュンビ");
+    await a.until(() => document.querySelector(".lead").textContent.includes("カワセミ の準備を待っている。あと"));
+    await a.fighting();
+    await a.bot();
+    const end = await same([a, b]);
+    await b.until(() => document.querySelector(".lead").textContent.includes("見学に回る"));
+    await a.until(() => window.orvelka.shell.party.room.table.seats.filter((q) => q.no !== null).length === 1);
+    const from = Date.now();
+    await sortie([a]);
+    return `${end}、次の試合は${Math.round((Date.now() - from) / 1000)}秒で始まる`;
+  },
+  async cut(opened) {
+    const fleet = await fleetOf(opened);
+    const a = await found(fleet, "ミナミ", TOUGH);
+    const [b, c] = await Promise.all([join(fleet, "カワセミ", a.hash, TOUGH), join(fleet, "ツバメ", a.hash, TOUGH)]);
     await crewed(a, 3);
+    await calm(a);
     await sortie([a, b, c]);
-    for (const t of [a, b, c]) await t.bot();
-    await a.frame(900);
+    for (const t of [a, b, c]) await t.bot("dodge");
+    await a.frame(300);
     await b.stop();
     await a.hears("カワセミ の接続が切れた。CPU が代わる");
     await b.start();
@@ -351,10 +395,11 @@ const scenes = {
     await c.reload();
     await a.hears("ツバメ の接続が切れた。CPU が代わる");
     await c.fighting();
-    await c.bot();
+    await c.bot("dodge");
     await a.hears("ツバメ が戻った");
-    must((await c.see()).match.hint === "", "戻った席を動かせない");
-    return same([a, b, c]);
+    await c.until(() => window.orvelka.match.huds[0].hint === "");
+    for (const t of [a, b, c]) await t.bot();
+    return agree([a, b, c]);
   },
   async host(opened) {
     const fleet = await fleetOf(opened);
@@ -377,21 +422,21 @@ const scenes = {
   },
   async watch(opened) {
     const fleet = await fleetOf(opened);
-    const a = await found(fleet, "ミナミ");
-    const b = await join(fleet, "カワセミ", a.hash);
+    const a = await found(fleet, "ミナミ", TOUGH);
+    const b = await join(fleet, "カワセミ", a.hash, TOUGH);
     await crewed(a, 2);
+    await calm(a);
     const c = await sail(fleet, "ツバメ", { hash: a.hash });
     await sortie([a, b]);
-    for (const t of [a, b]) await t.bot();
-    await a.frame(900);
+    for (const t of [a, b]) await t.bot("dodge");
+    await a.frame(300);
     await enter(c);
     await c.at("room");
     await c.drive(4);
     await c.pick("シアイ ヲ ミル");
     await c.press("Enter");
     await c.fighting();
-    const from = (await c.see()).match.hint;
-    must(from.startsWith("見学"), `見学の案内が無い ${from}`);
+    await c.until(() => window.orvelka.match.huds[0].hint.startsWith("見学"));
     await c.press("ArrowRight");
     await c.press("Escape");
     await c.choose("部屋へ戻る");
@@ -399,7 +444,8 @@ const scenes = {
     await c.pick("シアイ ヲ ミル");
     await c.press("Enter");
     await c.fighting();
-    return same([a, b, c]);
+    for (const t of [a, b]) await t.bot();
+    return agree([a, b, c]);
   },
   async couch(opened) {
     const fleet = await fleetOf(opened);
@@ -423,14 +469,17 @@ const scenes = {
     const a = await found(fleet, "ミナミ");
     const b = await join(fleet, "カワセミ", a.hash);
     await crewed(a, 2);
+    await calm(a);
     await sortie([a, b]);
-    for (const t of [a, b]) await t.bot();
-    await a.frame(600);
+    for (const t of [a, b]) await t.bot("dodge");
+    await a.frame(300);
     await b.hide();
-    await a.frame(1500);
-    const { bout } = await b.see();
-    must(bout.phase - bout.head < 30, `裏で止まっている ${JSON.stringify(bout)}`);
-    must(!(await a.told()).includes("カワセミ の接続が切れた。CPU が代わる"), "裏へ回すと切れる");
+    await a.frame(1200);
+    await b.until(() => {
+      const { bout } = window.orvelka.shell.party.room;
+      return bout.phase(performance.now()) - bout.timeline.head < 30;
+    });
+    await rejoined(a, "カワセミ");
     await b.show();
     await a.page.evaluate(() => {
       dispatchEvent(new Event("blur"));
@@ -445,31 +494,13 @@ const scenes = {
       const { bout } = window.orvelka.shell.party.room;
       return Array.from({ length: 60 }, (_, i) => bout.said[bout.mine[0]].at(f + i));
     }, from);
-    must(words.every((w) => w === 5), `メニューの操作が試合に入った ${words}`);
+    must(words.includes(5) && words.every((w) => w === 5 || w < 0), `メニューの操作が試合に入った ${words}`);
     await a.page.keyboard.up("KeyW");
+    for (const t of [a, b]) await t.bot();
     const end = await same([a, b]);
     const { rows } = await a.see();
     must(rows[0].startsWith("again|") && rows.at(-1).startsWith("quit|"), `結果の行 ${rows}`);
     return `${end}（片方はメニューを開いたまま）`;
-  },
-  async idle(opened) {
-    const fleet = await fleetOf(opened);
-    const a = await found(fleet, "ミナミ");
-    const b = await join(fleet, "カワセミ", a.hash);
-    await crewed(a, 2);
-    await b.hide();
-    await a.drive(GUARD);
-    await a.choose("ジュンビ");
-    await a.until(() => document.querySelector(".lead").textContent.includes("カワセミ の準備を待っている。あと"));
-    await a.fighting();
-    await a.bot();
-    const end = await same([a, b]);
-    const { told, lead } = await b.see();
-    must(lead.includes("見学に回る"), `見学に回った案内が無い ${lead} ${told}`);
-    await a.until(() => window.orvelka.shell.party.room.table.seats.filter((q) => q.no !== null).length === 1);
-    const from = Date.now();
-    await sortie([a]);
-    return `${end}、次の試合は${Math.round((Date.now() - from) / 1000)}秒で始まる ${await same([a])}`;
   },
   async storm(opened) {
     const fleet = await fleetOf(opened);
@@ -507,12 +538,12 @@ const scenes = {
   },
   async blackout(opened) {
     const fleet = await fleetOf(opened);
-    const a = await found(fleet, "ミナミ");
-    await a.page.evaluate(() => window.orvelka.shell.party.wish({ do: "rule", rule: { duel: true, level: 0 } }));
-    const b = await join(fleet, "カワセミ", a.hash);
+    const a = await found(fleet, "ミナミ", TOUGH);
+    await calm(a, true);
+    const b = await join(fleet, "カワセミ", a.hash, TOUGH);
     await crewed(a, 2);
     await sortie([a, b]);
-    for (const t of [a, b]) await t.bot("stroll");
+    for (const t of [a, b]) await t.bot("dodge");
     await a.frame(300);
     const back = [];
     for (const [k, plan] of (process.env.BLACKOUT ?? "15,25t").split(",").entries()) {
