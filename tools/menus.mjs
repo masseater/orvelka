@@ -366,7 +366,7 @@ const scenes = {
     await paused("パッドが抜ける", "切れた");
     await t.press("Escape");
     await page.setViewportSize({ width: 900, height: 700 });
-    await t.drive(2);
+    await page.evaluate(() => window.orvelka.drive(1));
     must(await page.evaluate(() => [...document.querySelectorAll("canvas")].every((c) => c.style.width === "900px" && c.style.height === "700px")), "止めている間に窓を変えると絵が合わない");
     await t.press("Enter");
     const words = await page.evaluate(() => {
