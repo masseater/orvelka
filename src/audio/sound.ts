@@ -54,8 +54,8 @@ const weight = (machine: number): number => 1.07 - ((MACHINES[machine]?.hp ?? 64
 
 export class Sound {
   private ctx: AudioContext | null = null;
-  private bank = new Bank(`${import.meta.env.BASE_URL}audio/`);
-  readonly music = new Music(`${import.meta.env.BASE_URL}audio/`);
+  private bank = new Bank();
+  readonly music = new Music();
   private out!: GainNode;
   private key!: GainNode;
   private own!: GainNode;

@@ -14,7 +14,8 @@ const FIGHT = ["ai", "sim", "tuning"];
 
 export default defineConfig({
   base: "./",
-  build: { target: "esnext", chunkSizeWarningLimit: 3000 },
+  publicDir: false,
+  build: { target: "esnext", chunkSizeWarningLimit: 3000, assetsInlineLimit: 0 },
   worker: { format: "es" },
   optimizeDeps: { include: ["@trystero-p2p/nostr"] },
   define: { __REV__: markOf(...FIGHT), __ROOM_REV__: markOf(...FIGHT, "net") },

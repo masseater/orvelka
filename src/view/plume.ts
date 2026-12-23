@@ -1,4 +1,5 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, UnsignedByteType } from "three/webgpu";
+import { fileOf } from "../files.ts";
 
 export const BOOK = { blast: 0, puff: 1 } as const;
 export const FRAMES = 64;
@@ -24,7 +25,7 @@ let sheets: [DataArrayTexture, DataArrayTexture] | null = null;
 let coming: Promise<void> | null = null;
 
 async function unroll(name: string, book: number, into: readonly DataArrayTexture[]): Promise<void> {
-  const r = await fetch(`${import.meta.env.BASE_URL}fx/${name}.webp`);
+  const r = await fetch(fileOf(`fx/${name}.webp`));
   if (!r.ok) throw new Error(`fx ${name}: ${r.status}`);
   const image = await createImageBitmap(await r.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
   const [w, h] = [image.width, image.height / PLANES];

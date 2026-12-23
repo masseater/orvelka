@@ -1,3 +1,4 @@
+import { fileOf } from "../files.ts";
 import type { SoundName } from "./names.ts";
 
 interface Sheet {
@@ -69,15 +70,15 @@ export class Bank {
   private last = new Map<SoundName, number>();
   private voices: Voice[] = [];
 
-  constructor(base: string) {
-    this.opened = this.open(base);
+  constructor() {
+    this.opened = this.open();
     this.opened.catch(() => undefined);
   }
 
-  private async open(base: string): Promise<void> {
+  private async open(): Promise<void> {
     const [sheet, tape] = await Promise.all([
-      grab(`${base}sfx.json`, (r) => r.json() as Promise<Sheet>),
-      grab(`${base}sfx.mp3`, (r) => r.arrayBuffer().then(decode)),
+      grab(fileOf("audio/sfx.json"), (r) => r.json() as Promise<Sheet>),
+      grab(fileOf("audio/sfx.mp3"), (r) => r.arrayBuffer().then(decode)),
     ]);
     this.sheet = sheet;
     this.late = slip(tape, sheet.mark);

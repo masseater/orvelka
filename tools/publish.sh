@@ -1,37 +1,33 @@
 #!/bin/bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
-root=$PWD
-port=${PORT:-5230}
+cd "${SHIP:-$(dirname "$0")/..}"
+repo=masseater/orvelka
 home=https://masseater.github.io/orvelka/
-note=$(mktemp -d)
 git diff --quiet HEAD || { echo "コミットしていない変更がある"; exit 1; }
-pnpm check
-pnpm test
+commit=$(git rev-parse HEAD)
+passed=$(gh api "repos/$repo/actions/workflows/check.yml/runs?head_sha=$commit" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')
+[ "$passed" -gt 0 ] || { echo "Actions の check に合格していない: $commit"; exit 1; }
 node_modules/.bin/vite build
-node_modules/.bin/vite preview --port "$port" --strictPort > "$note/preview.log" 2>&1 &
-server=$!
-trap 'kill $server 2>/dev/null || true' EXIT
-until curl -sf -o /dev/null "http://localhost:$port/"; do sleep 0.3; done
-export URL="http://localhost:$port/"
-node tools/e2e.mjs "$note"
-node tools/menus.mjs
-node tools/soak.mjs 60
+built=$PWD/dist
 site=$(mktemp -d)
-git worktree add --detach "$site" > /dev/null
+old=$(mktemp -d)
+git fetch -q origin gh-pages
+git worktree add -q --detach "$site" origin/gh-pages
+trap 'git worktree remove --force "$site"' EXIT
+(cd "$site/assets" && cp $(cat own.txt 2> /dev/null || ls) "$old")
+(cd "$site" && git rm -rfq . && cp -r "$built/." . && touch .nojekyll)
+(cd "$built/assets" && ls) > "$site/assets/own.txt"
+cp -n "$old"/* "$site/assets/" 2>/dev/null || true
 cd "$site"
-if git fetch -q origin gh-pages; then git checkout -q -B gh-pages origin/gh-pages; else git checkout -q --orphan gh-pages; fi
-git rm -rfq . || true
-cp -r "$root/dist/." .
-touch .nojekyll
 git add -A
 git commit -qm "Publish the production build
 
-$1"
-git push -q -u origin gh-pages
-cd "$root"
-git worktree remove --force "$site"
-want=$(cd dist/assets && ls index-*.js)
+元のコミット: $(git log --format='%h %s' -1 "$commit")${1:+
+
+$1}"
+git push -q origin HEAD:gh-pages
+cd - > /dev/null
+want=$(cd "$built/assets" && ls index-*.js)
 for _ in $(seq 60); do
   curl -sf "$home" | grep -q "$want" && break
   sleep 10

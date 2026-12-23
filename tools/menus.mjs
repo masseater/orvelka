@@ -6,6 +6,7 @@ import { Harbor } from "./harbor.mjs";
 const only = process.argv[2]?.split(",");
 const SIZES = (process.argv[3] ?? "1280x595,1280x720,1024x768,1920x950,820x1100").split(",").map((s) => s.split("x").map(Number));
 const KEY = "orvelka.save.v1";
+const MECH = /\.bin$/;
 const browser = await launch();
 const must = (ok, why) => {
   if (!ok) throw new Error(why);
@@ -730,10 +731,10 @@ const scenes = {
     let arrive;
     const gate = new Promise((r) => (arrive = r));
     let late = 0;
-    const t = await begin(opened, { route: ["**/mech/*.bin", async (r) => {
+    const t = await begin(opened, { route: [MECH, async (r) => {
       const name = r.request().url();
-      if (name.endsWith("bollard.bin")) await gate;
-      if (name.includes(".fine.")) await new Promise((done) => setTimeout(done, 700 * ++late));
+      if (/\/bollard(-[^/.]+)?\.bin$/.test(name)) await gate;
+      if (name.includes(".fine")) await new Promise((done) => setTimeout(done, 700 * ++late));
       await r.continue();
     }] });
     const { page } = t;
@@ -770,18 +771,18 @@ const scenes = {
     return `届くまでステージだけを見せ、読み込みの棒は${bar.length}段で進む。ケイソクはブラウザの戻るでもやめられる`;
   },
   async lost(opened) {
-    const t = await begin(opened, { route: ["**/mech/*.fine.bin", (r) => r.abort()] });
+    const t = await begin(opened, { route: [/\.fine(-[^/.]+)?\.bin$/, (r) => r.abort()] });
     await t.press("KeyZ");
     await t.choose("2×2 タッグ");
     await t.choose("シュツゲキ");
     await t.inMatch("battle");
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
-    await page.route("**/mech/*.bin", (r) => r.abort());
+    await page.route(MECH, (r) => r.abort());
     await page.goto(URL, { waitUntil: "commit" });
     await page.locator(".fatal button").waitFor({ timeout: 240000 });
     const text = await page.locator(".fatal").textContent();
-    await page.unroute("**/mech/*.bin");
+    await page.unroute(MECH);
     await page.locator(".fatal button").click();
     await page.waitForFunction(() => window.orvelka, null, { timeout: 240000 });
     await ctx.close();

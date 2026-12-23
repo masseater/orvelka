@@ -1,3 +1,4 @@
+import { fileOf } from "../files.ts";
 import type { MechModel } from "./build.ts";
 import { fender } from "./fender.ts";
 import { foghorn } from "./foghorn.ts";
@@ -14,7 +15,7 @@ export async function read(name: string): Promise<Uint8Array> {
     const here = import.meta.url;
     return readFile(new URL(`../../public/mech/${name}`, here));
   }
-  const r = await fetch(`${import.meta.env.BASE_URL}mech/${name}`);
+  const r = await fetch(fileOf(`mech/${name}`));
   if (!r.ok) throw new Error(`mech/${name} ${r.status}`);
   return new Uint8Array(await r.arrayBuffer());
 }
