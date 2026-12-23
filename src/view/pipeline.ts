@@ -14,6 +14,7 @@ export type Quality = "low" | "mid" | "high";
 
 export interface ViewPipeline {
   render(): void;
+  prepare(): Promise<void>;
   resize(): void;
   hurt: { value: number };
   dispose(): void;
@@ -66,5 +67,5 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
   const pipe = new RenderPipeline(renderer, vec4(out, 1));
   pipe.outputColorTransform = false;
   held.push(pipe);
-  return { render: () => pipe.render(), resize: () => {}, hurt: hurt as unknown as { value: number }, dispose: () => held.forEach((h) => h.dispose()) };
+  return { render: () => pipe.render(), prepare: () => scenePass.compileAsync(renderer), resize: () => {}, hurt: hurt as unknown as { value: number }, dispose: () => held.forEach((h) => h.dispose()) };
 }

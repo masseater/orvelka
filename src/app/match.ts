@@ -85,8 +85,7 @@ export class Match {
   private drawn = 0;
   private gaps: number[] = [];
   private refresh = STEP;
-  private extra: HTMLCanvasElement | null = null;
-  private stage: HTMLElement;
+  private extra: CanvasTarget | null = null;
   private size = "";
   speed = 1;
   paused = false;
@@ -94,7 +93,6 @@ export class Match {
   steps = 0;
 
   constructor(readonly renderer: WebGPURenderer, readonly cfg: MatchConfig, private devices: Devices, private sound: Sound, private save: SaveData, host: HTMLElement) {
-    this.stage = host;
     this.world = cfg.live?.voyage.world ?? createWorld(cfg.setup);
     this.play = cfg.replay ? unpackWords(cfg.replay.words) : null;
     this.drill = cfg.drill ? new Drill(DRILLS.find((d) => d.id === cfg.drill)!, (a) => this.keyName(0, a)) : null;
@@ -104,13 +102,9 @@ export class Match {
     this.minds = cfg.drill || cfg.live ? [] : this.world.fighters.filter((f) => !cfg.humans.some((h) => h.slot === f.slot) || cfg.mode === "bench").map((f) => new Cpu(f.slot, cfg.levels[f.slot] ?? 2, cfg.setup.seed));
     this.training = cfg.mode === "training" && !cfg.drill ? new Training(views[0]!, 2) : null;
     if (this.training) this.training.options = { ...save.training };
-    const main = renderer.getCanvasTarget();
-    const targets: (CanvasTarget | null)[] = [main];
-    if (views.length > 1) {
-      this.extra = document.createElement("canvas");
-      targets.push(new CanvasTarget(this.extra));
-    }
-    host.replaceChildren(renderer.domElement, ...(this.extra ? [this.extra] : []));
+    const targets = [renderer.getCanvasTarget()];
+    if (views.length > 1) targets.push((this.extra = new CanvasTarget(document.createElement("canvas"))));
+    host.replaceChildren(...targets.map((t) => t.domElement as HTMLCanvasElement));
     views.forEach((slot, i) => {
       const c = document.createElement("canvas");
       c.className = "hud";
@@ -375,7 +369,7 @@ export class Match {
     const s = this.view.staging;
     const { solo } = this;
     this.boxes.update(this.world, this.training?.options.boxes ?? false);
-    this.view.frame(s.holds ? part : Math.min(1, this.flow + s.pace * part), (i) => (this.cfg.mode === "bench" ? 16 / 9 : this.wide(i) / innerHeight), part, (i) => solo < 0 || solo === i || this.drawn < WARMED);
+    this.view.frame(s.holds ? part : Math.min(1, this.flow + s.pace * part), (i) => (this.cfg.mode === "bench" ? 16 / 9 : this.wide(i) / innerHeight), part, (i) => solo < 0 || solo === i);
     this.huds.forEach((h, i) => {
       if (solo >= 0 && solo !== i) return;
       h.draw(this.world, this.view);
@@ -412,9 +406,7 @@ export class Match {
   }
 
   dispose(): void {
-    this.sound.quiet();
-    this.renderer.setCanvasTarget(this.view.viewers[0]!.target!);
     this.view.dispose();
-    this.stage.replaceChildren();
+    this.extra?.dispose();
   }
 }

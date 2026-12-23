@@ -30,6 +30,21 @@ const COUNT = `(() => {
   window.gpuHeld = () => [textures.size, buffers.size];
 })()`;
 
+const LATE = `(() => {
+  window.late = [];
+  window.blank = false;
+  if (!window.GPUDevice) return;
+  const make = GPUDevice.prototype.createRenderPipeline;
+  GPUDevice.prototype.createRenderPipeline = function (d) {
+    if (!document.querySelector("#boot, .load, #stage.dim")) window.late.push(d.label);
+    return make.call(this, d);
+  };
+  const submit = GPUQueue.prototype.submit;
+  GPUQueue.prototype.submit = function (list) {
+    submit.call(this, window.blank ? [] : list);
+  };
+})()`;
+
 async function begin(opened, more = {}) {
   const t = await open(browser, { size: [1280, 720], ...more });
   opened.push(t);
@@ -43,6 +58,10 @@ async function begin(opened, more = {}) {
     await t.drive(2);
     await t.page.evaluate(([p, n]) => window.padPress(p, n, false), [i, b]);
     await t.drive(2);
+  };
+  t.shown = async () => {
+    await t.until(() => window.orvelka.shell.room?.lit && !window.orvelka.shell.room.work);
+    await t.page.evaluate(() => window.orvelka.drive(2));
   };
   return t;
 }
@@ -562,58 +581,105 @@ const scenes = {
     return `${steps}回押して${seen.size}種の画面(${[...seen].join(" ")})を通り、題名まで戻れた`;
   },
 
+  async ready(opened) {
+    const t = await begin(opened, { init: LATE, size: [320, 180] });
+    const { page } = t;
+    const clean = async (where) => {
+      const list = await page.evaluate(() => window.late.splice(0));
+      must(!list.length, `${where}で、幕が消えたあとに描画の準備が${list.length}回走る ${list.slice(0, 4).join("、")}`);
+    };
+    const fight = async (slots, stage, humans = []) => {
+      await page.evaluate((c) => window.orvelka.shell.play(c), { setup: { stage, seed: 5, slots: slots.map((machine, i) => ({ machine, burst: i % 3 })) }, humans, levels: [4, 4, 4, 4], mode: "battle" });
+      await t.until(() => window.orvelka.match && !document.querySelector(".load"));
+      return page.evaluate(async () => {
+        const { drive, match } = window.orvelka;
+        window.blank = true;
+        for (let i = 0; i < 400 && !match.ended; i++) {
+          drive(8);
+          if (i % 10 === 9) await new Promise((r) => setTimeout(r));
+        }
+        window.blank = false;
+        return match.world.frame;
+      });
+    };
+    await t.shown();
+    await clean("題名");
+    await t.press("KeyZ");
+    await t.choose("2×2 タッグ");
+    const machines = await page.evaluate(() => window.orvelka.sheet.row.table.columns.flat().filter((v) => v >= 0));
+    for (const _ of machines) {
+      await t.press("ArrowRight");
+      await t.shown();
+    }
+    await clean("機体の見比べ");
+    const frames = [];
+    for (let i = 0; i < machines.length; i += 4) {
+      const four = [0, 1, 2, 3].map((k) => machines[(i + k) % machines.length]);
+      frames.push(await fight(four, (i / 4) % 3));
+      await clean(`機体 ${four} の試合`);
+    }
+    frames.push(await fight(machines.slice(0, 4), 1, [{ slot: 0, devices: ["keysA"] }, { slot: 2, devices: ["keysB"] }]));
+    await clean("フタリの試合");
+    await page.evaluate(() => window.orvelka.shell.leave("home"));
+    await t.shown();
+    await clean("メニューへ戻った所");
+    return `題名、${machines.length}機の見比べ、${frames.join("、")}フレームの試合で、幕が消えたあとの準備は無い`;
+  },
+
   async memory(opened) {
     const t = await begin(opened, { init: COUNT, size: [480, 270] });
     const { page } = t;
     await t.press("KeyZ");
-    const held = [];
-    for (let i = 0; i < 3; i++) {
-      await t.choose("2×2 タッグ");
-      await t.choose("シュツゲキ");
-      await t.inMatch("battle");
-      await page.evaluate(() => window.orvelka.drive(2));
-      await t.press("Escape");
-      await t.choose("やめてメニューへ");
-      await t.arrive("メニュー");
-      await page.evaluate(() => window.orvelka.drive(2));
-      held.push(await page.evaluate(() => window.gpuHeld?.() ?? [0, 0]));
+    const told = [];
+    for (const kind of ["2×2 タッグ", "フタリ"]) {
+      const held = [];
+      for (let i = 0; i < 3; i++) {
+        await t.choose(kind);
+        await t.choose("シュツゲキ");
+        await t.inMatch("battle");
+        await page.evaluate(() => window.orvelka.drive(2));
+        await t.press("Escape");
+        await t.choose("やめてメニューへ");
+        await t.arrive("メニュー");
+        await t.shown();
+        held.push(await page.evaluate(() => window.gpuHeld?.() ?? [0, 0]));
+      }
+      must(held[1][0] === held[2][0] && Math.abs(held[1][1] - held[2][1]) < 8, `${kind}の試合のたびに GPU の持ち物が増える ${JSON.stringify(held)}`);
+      told.push(`${kind} ${held.map((h) => h.join("/")).join("、")}`);
     }
-    must(held[1][0] === held[2][0] && Math.abs(held[1][1] - held[2][1]) < 8, `試合のたびに GPU の持ち物が増える ${JSON.stringify(held)}`);
-    return `3往復して画像とバッファが ${held.map((h) => h.join("/")).join("、")}`;
+    return `3往復ずつして画像とバッファが ${told.join("、")}`;
   },
 
   async backdrop(opened) {
-    const t = await begin(opened, { init: COUNT, size: [480, 270] });
+    const t = await begin(opened, { init: COUNT, size: [480, 270], cold: true });
     const { page } = t;
-    const reach = (n) => t.until((k) => window.orvelka.shell.room?.stage === k && !document.querySelector("#stage.dim"), n);
+    const cdp = await t.ctx.newCDPSession(page);
+    await cdp.send("Performance.enable");
+    const worked = async () => (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "ThreadTime").value;
+    const reach = (n) => t.until((k) => window.orvelka.shell.room?.stage === k && window.orvelka.shell.room.lit && !window.orvelka.shell.room.work, n);
+    const spent = [[], [], []];
+    const move = async (n) => {
+      const from = await worked();
+      await t.press("ArrowRight");
+      await reach(n);
+      spent[n].push((await worked()) - from);
+    };
     await t.press("KeyZ");
     await t.choose("1×1");
     await t.pick("ステージ");
-    await page.evaluate(() => {
-      window.stall = 0;
-      let was = performance.now();
-      setInterval(() => {
-        const now = performance.now();
-        window.stall = Math.max(window.stall, now - was);
-        was = now;
-      }, 10);
-    });
-    await t.press("ArrowRight");
-    await reach(1);
-    const stall = Math.round(await page.evaluate(() => window.stall));
-    must(stall < 1500, `ステージを替えると画面が ${stall}ms 固まる`);
+    await reach(0);
+    await move(1);
     const held = [];
     for (let lap = 0; lap < 3; lap++) {
+      await move(2);
       await t.press("ArrowRight");
-      await reach(2);
-      await t.press("ArrowRight", "ArrowRight");
-      await reach(0);
-      await t.press("ArrowRight");
-      await reach(1);
+      await move(0);
+      await move(1);
       await page.evaluate(() => window.orvelka.drive(2));
       held.push(await page.evaluate(() => window.gpuHeld?.() ?? [0, 0]));
     }
     must(held[1][0] === held[2][0] && Math.abs(held[1][1] - held[2][1]) < 8, `背景を替えるたびに GPU の持ち物が増える ${JSON.stringify(held)}`);
+    for (const list of spent.slice(1)) must(list[0] < list.at(-1) * 4, `初めてのステージに替えると、画面を動かす側の計算が ${list.map((v) => v.toFixed(2)).join("、")}秒かかる`);
     await t.press("ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight");
     await reach(2);
     must((await page.evaluate(() => window.orvelka.shell.form.stage)) === 2, "選んだステージと背景が違う");
@@ -624,7 +690,7 @@ const scenes = {
     await t.choose("やめてメニューへ");
     await t.arrive("メニュー");
     await reach(2);
-    return `替える間に固まるのは最長${stall}ms、3周しても画像とバッファは ${held.map((h) => h.join("/")).join("、")}`;
+    return `替えるときの計算は ${spent.map((l) => l.map((v) => v.toFixed(1)).join("、")).join(" / ")}秒、3周しても画像とバッファは ${held.map((h) => h.join("/")).join("、")}`;
   },
 
   async live(opened) {

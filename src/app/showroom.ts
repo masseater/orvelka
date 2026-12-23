@@ -7,8 +7,10 @@ import { Actor } from "../view/actor.ts";
 import { type Arena, createArena } from "../view/arena.ts";
 import { Effects } from "../view/effects.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "../view/pipeline.ts";
+import { prepare, rehearse } from "../view/rehearse.ts";
 import { release } from "../view/release.ts";
 import { LOOKS } from "../view/stagebuild.ts";
+import type { SaveData } from "./save.ts";
 
 interface Spot {
   x: number;
@@ -30,15 +32,33 @@ interface Place {
   spot: Spot;
   arena: Arena;
   effects: Effects;
+  quality: Quality;
   pipe: ViewPipeline;
 }
 
+interface Model {
+  machine: number;
+  world: World;
+  actor: Actor;
+}
+
+interface Want {
+  stage: number;
+  machine: number | null;
+}
+
+const FADE = 130;
+const rest = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
 export class Showroom {
+  readonly ready: Promise<void>;
   private camera = new PerspectiveCamera(24, 1, 1, 5000);
-  private place: Place;
-  private world!: World;
-  private actor: Actor | null = null;
-  private machine: number | null = null;
+  private place: Place | null = null;
+  private model: Model | null = null;
+  private want: Want;
+  private work: Promise<void> | null = null;
+  private lit = false;
+  private closed = false;
   private clock = 0;
   private bank = 0;
   private last = 0;
@@ -49,64 +69,148 @@ export class Showroom {
   near = 62;
   edge = 0;
 
-  constructor(private renderer: WebGPURenderer, private quality: Quality, stage: number) {
-    this.place = this.raise(stage);
+  constructor(private renderer: WebGPURenderer, private save: SaveData, stage: number, private host: HTMLElement) {
+    this.want = { stage, machine: null };
+    host.classList.add("dim");
+    this.ready = rest(0).then(() => this.move());
+    this.work = this.settle();
   }
 
   get stage(): number {
-    return this.place.index;
+    return this.place?.index ?? -1;
+  }
+
+  get machine(): number | null {
+    return this.model?.machine ?? null;
+  }
+
+  stand(stage: number): void {
+    this.ask({ stage });
+  }
+
+  show(machine: number | null): void {
+    this.ask({ machine });
+  }
+
+  grade(): void {
+    this.ask({});
+  }
+
+  private ask(want: Partial<Want>): void {
+    Object.assign(this.want, want);
+    this.work ??= this.settle();
+  }
+
+  private async settle(): Promise<void> {
+    try {
+      await this.ready;
+      while (!this.closed) {
+        const { stage, machine } = this.want;
+        if (stage !== this.stage) await this.move();
+        else if (machine !== this.machine) await this.swap();
+        else if (this.save.settings.quality !== this.place!.quality) await this.tune();
+        else break;
+      }
+    } finally {
+      this.work = null;
+    }
+  }
+
+  private light(on: boolean): void {
+    this.lit = on;
+    this.host.classList.toggle("dim", !on);
   }
 
   private raise(index: number): Place {
+    const { quality } = this.save.settings;
     const stage = STAGES[index]!;
     const spot = SPOTS[stage.id]!;
     const arena = createArena(this.renderer, stage, 2048);
     arena.tighten(spot.x, spot.z, 34);
-    return { index, home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z), spot, arena, effects: new Effects(arena.scene, LOOKS[stage.id]!), pipe: createPipeline(this.renderer, arena.scene, this.camera, this.quality) };
+    return { index, home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z), spot, arena, effects: new Effects(arena.scene, LOOKS[stage.id]!), quality, pipe: createPipeline(this.renderer, arena.scene, this.camera, quality) };
   }
 
-  grade(quality: Quality): void {
-    this.quality = quality;
-    this.place.pipe.dispose();
-    this.place.pipe = createPipeline(this.renderer, this.place.arena.scene, this.camera, quality);
+  private async move(): Promise<void> {
+    if (this.place) {
+      this.light(false);
+      await rest(FADE);
+    }
+    const { stage, machine } = this.want;
+    if (stage !== this.stage && !this.closed) {
+      this.raze();
+      const place = (this.place = this.raise(stage));
+      this.put(machine === null ? null : this.pose(machine));
+      this.fill(innerWidth, innerHeight);
+      await rehearse(this.renderer, place.arena.scene, [{ target: null, pipe: place.pipe }]);
+    }
+    this.light(true);
   }
 
-  private clear(): void {
-    if (!this.actor) return;
-    this.place.arena.scene.remove(this.actor.rig.mesh);
-    release(this.actor.rig.mesh, () => true);
-    this.actor = null;
+  private async swap(): Promise<void> {
+    const { machine } = this.want;
+    const { arena: { scene }, pipe } = this.place!;
+    const next = machine === null ? null : this.pose(machine);
+    if (next) {
+      const { mesh } = next.actor.rig;
+      scene.add(mesh);
+      const work = pipe.prepare();
+      scene.remove(mesh);
+      await work;
+    }
+    if (this.want.machine === machine) this.put(next);
+    else if (next) release(next.actor.rig.mesh, () => true);
   }
 
-  stand(stage: number): void {
-    if (stage === this.place.index) return;
-    this.clear();
-    this.dispose();
-    this.place = this.raise(stage);
-    this.put();
+  private async tune(): Promise<void> {
+    const place = this.place!;
+    const { quality } = this.save.settings;
+    const pipe = createPipeline(this.renderer, place.arena.scene, this.camera, quality);
+    await prepare(place.arena.scene, [pipe]);
+    place.pipe.dispose();
+    Object.assign(place, { quality, pipe });
   }
 
-  show(machine: number | null): void {
-    if (machine === this.machine) return;
-    this.clear();
-    this.machine = machine;
-    this.put();
-  }
-
-  private put(): void {
-    const { machine } = this;
-    this.place.effects.clear();
-    if (machine === null) return;
-    const { x, z, yaw: front } = this.place.spot;
+  private pose(machine: number): Model {
+    const { index, spot: { x, z, yaw: front } } = this.place!;
     const yaw = front + (LEFT_ARMED.has(machine) ? SIDE + 0.5 : 0);
-    this.world = createWorld({ stage: this.place.index, seed: 1, slots: [{ machine, burst: 0 }, null, { machine: machine === 0 ? 1 : 0, burst: 0 }], training: true });
-    const [f, g] = this.world.fighters as [World["fighters"][0], World["fighters"][0]];
-    Object.assign(f, { x, z, yaw, y: groundAt(this.world.stage, x, z, 200), grounded: 1, st: 0 });
+    const world = createWorld({ stage: index, seed: 1, slots: [{ machine, burst: 0 }, null, { machine: machine === 0 ? 1 : 0, burst: 0 }], training: true });
+    const [f, g] = world.fighters as [World["fighters"][0], World["fighters"][0]];
+    Object.assign(f, { x, z, yaw, y: groundAt(world.stage, x, z, 200), grounded: 1, st: 0 });
     Object.assign(g, { x: x + 160 * Math.sin(yaw), z: z + 160 * Math.cos(yaw) });
-    this.actor = new Actor(0, f);
-    for (let i = 0; i < 40; i++) this.actor.motion.tick(this.world, f);
-    this.place.arena.scene.add(this.actor.rig.mesh);
+    const actor = new Actor(0, f);
+    for (let i = 0; i < 40; i++) actor.motion.tick(world, f);
+    return { machine, world, actor };
+  }
+
+  private put(next: Model | null): void {
+    const { arena: { scene }, effects } = this.place!;
+    if (this.model) {
+      const { mesh } = this.model.actor.rig;
+      scene.remove(mesh);
+      release(mesh, () => true);
+    }
+    if (next) scene.add(next.actor.rig.mesh);
+    this.model = next;
     this.clock = 0;
+    effects.clear();
+  }
+
+  private raze(): void {
+    if (!this.place) return;
+    this.put(null);
+    this.place.pipe.dispose();
+    this.place.arena.dispose();
+    this.place = null;
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+    await Promise.allSettled([this.work]);
+  }
+
+  dispose(): void {
+    this.raze();
+    this.host.classList.remove("dim");
   }
 
   private framing(w: number, h: number): { shift: number; rise: number; near: number } {
@@ -115,19 +219,20 @@ export class Showroom {
     return room < SLIM ? { shift: 0.1, rise: 0, near: 62 } : { shift: this.edge / w / 2, rise: -0.05, near: Math.min(130, Math.max(62, 46 / room)) };
   }
 
-  private fill(w: number, h: number, scale: number): void {
+  private fill(w: number, h: number): void {
     const c = this.renderer.domElement;
-    const ratio = Math.min(devicePixelRatio, 2) * scale;
+    const ratio = Math.min(devicePixelRatio, 2) * this.save.settings.scale;
     if (c.width === Math.floor(w * ratio) && c.height === Math.floor(h * ratio)) return;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     c.style.cssText = `left:0;width:${w}px;height:${h}px`;
   }
 
-  frame(now: number, scale: number): void {
+  frame(now: number): void {
+    if (!this.lit || !this.place) return;
     const w = innerWidth;
     const h = innerHeight;
-    this.fill(w, h, scale);
+    this.fill(w, h);
     const { shift, rise, near } = this.framing(w, h);
     const key = `${w}x${h}x${shift}x${rise}`;
     if (key !== this.key) {
@@ -136,24 +241,26 @@ export class Showroom {
       this.camera.setViewOffset(w, h, -w * shift, h * rise, w, h);
       this.camera.updateProjectionMatrix();
     }
-    const { actor } = this;
+    const { index, home, spot, effects, pipe } = this.place;
+    const { model } = this;
     const gap = Math.min(80, this.last ? now - this.last : 16);
     this.last = now;
     this.bank += gap;
-    const f = actor && this.world.fighters[0]!;
     while (this.bank >= 1000 / 60) {
       this.bank -= 1000 / 60;
       this.turn += 0.0011;
-      if (!f) continue;
+      if (!model) continue;
+      const { world, actor } = model;
       this.clock++;
       const beat = this.clock % 420;
       const pad = beat === 170 ? packPad({ x: 0, y: 0, btn: BTN.shot }) : NEUTRAL;
-      stepWorld(this.world, [pad, NEUTRAL, NEUTRAL, NEUTRAL]);
-      actor.tick(this.world, f);
-      this.place.effects.tick(this.world, [actor]);
+      stepWorld(world, [pad, NEUTRAL, NEUTRAL, NEUTRAL]);
+      actor.tick(world, world.fighters[0]!);
+      effects.tick(world, [actor]);
     }
-    actor?.place(this.world, f!, this.bank / (1000 / 60));
-    const { index, home, spot, effects, pipe } = this.place;
+    const alpha = this.bank / (1000 / 60);
+    const f = model?.world.fighters[0];
+    if (f) model!.actor.place(model!.world, f, alpha);
     const { x, y, z } = f ?? home;
     const a = spot.yaw + SIDE + Math.sin(this.turn) * 0.42;
     const at = new Vector3(x + Math.sin(a) * near, 0, z + Math.cos(a) * near);
@@ -161,13 +268,8 @@ export class Showroom {
     this.camera.position.copy(at);
     this.camera.lookAt(new Vector3(x, y + 9.4, z));
     this.camera.updateMatrixWorld(true);
-    if (actor) effects.frame(this.world, [actor], this.bank / (1000 / 60), this.camera.position);
+    if (model) effects.frame(model.world, [model.actor], alpha, this.camera.position);
     pipe.hurt.value = 0;
     pipe.render();
-  }
-
-  dispose(): void {
-    this.place.pipe.dispose();
-    this.place.arena.dispose();
   }
 }

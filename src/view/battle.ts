@@ -10,6 +10,7 @@ import { Effects } from "./effects.ts";
 import { haul } from "./haul.ts";
 import { Helpers } from "./helpers.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
+import { prepare, rehearse } from "./rehearse.ts";
 import { LOOKS } from "./stagebuild.ts";
 import { Staging } from "./staging.ts";
 
@@ -65,6 +66,7 @@ export class BattleView {
   readonly viewers: Viewer[];
   private p = new Vector3();
   private facing = -1;
+  private graded = 0;
   private spots: { mesh: Mesh; k: { value: number } }[];
 
   constructor(readonly renderer: WebGPURenderer, readonly world: World, slots: { slot: number; target: CanvasTarget | null }[], quality: Quality, craft: Stagecraft = { opening: null, ends: false }) {
@@ -91,6 +93,10 @@ export class BattleView {
       const marks = new Marks();
       return { slot, target, follow, marks, pipe: createPipeline(renderer, this.arena.scene, follow.camera, quality, marks), hurt: 0 };
     });
+  }
+
+  rehearse(): Promise<void> {
+    return rehearse(this.renderer, this.arena.scene, this.viewers);
   }
 
   private face(team: number): void {
@@ -214,12 +220,16 @@ export class BattleView {
     });
   }
 
-  grade(quality: Quality): void {
+  async grade(quality: Quality): Promise<void> {
+    const turn = ++this.graded;
+    const fresh = this.viewers.map((v) => createPipeline(this.renderer, this.arena.scene, v.follow.camera, quality, v.marks));
+    await prepare(this.arena.scene, fresh);
+    if (turn !== this.graded) return fresh.forEach((p) => p.dispose());
     this.arena.shade(SHADOW[quality]);
-    for (const v of this.viewers) {
+    this.viewers.forEach((v, i) => {
       v.pipe.dispose();
-      v.pipe = createPipeline(this.renderer, this.arena.scene, v.follow.camera, quality, v.marks);
-    }
+      v.pipe = fresh[i]!;
+    });
   }
 
   project(i: number, x: number, y: number, z: number): { x: number; y: number; front: boolean } {
@@ -231,6 +241,7 @@ export class BattleView {
   }
 
   dispose(): void {
+    this.graded++;
     for (const v of this.viewers) v.pipe.dispose();
     this.staging.dispose();
     this.arena.dispose();

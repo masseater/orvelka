@@ -1,4 +1,4 @@
-import type { WebGPURenderer } from "three/webgpu";
+import type { CanvasTarget, WebGPURenderer } from "three/webgpu";
 import type { Mood } from "../audio/music.ts";
 import { Sound } from "../audio/sound.ts";
 import type { BoutPlan } from "../net/bout.ts";
@@ -39,7 +39,6 @@ const SAID: Record<News["what"], string> = { join: "が部屋に入った", back
 const REST = 400;
 const SETTLE = 220;
 const LATE = 300;
-const DIM = 130;
 const GUARD = 600;
 const BASE = "base";
 const HELD = "held";
@@ -91,8 +90,10 @@ export class Shell implements App {
   private moving = 0;
   private calling = 0;
   private wanted = ANY;
+  private canvas: CanvasTarget;
 
   constructor(private renderer: WebGPURenderer, private stage: HTMLElement, ui: HTMLElement, private q: URLSearchParams) {
+    this.canvas = renderer.getCanvasTarget();
     this.form = formOf({ ...this.save.last, ...Object.fromEntries([...q].map(([k, v]) => [k, Number(v)])) });
     this.lots = new Lots(() => this.save.lots, dice(q.get("seed")));
     this.devices = new Devices(this.save.bindings);
@@ -184,8 +185,8 @@ export class Shell implements App {
   }
 
   regrade(): void {
-    this.room?.grade(this.save.settings.quality);
-    this.match?.view.grade(this.save.settings.quality);
+    this.room?.grade();
+    void this.match?.view.grade(this.save.settings.quality);
   }
 
   keep(): void {
@@ -238,27 +239,23 @@ export class Shell implements App {
     if (stage < 0 || !this.room) return;
     this.scene = stage;
     clearTimeout(this.moving);
-    if (stage === this.room.stage) return this.stage.classList.remove("dim");
+    if (stage === this.room.stage) return this.room.stand(stage);
     this.moving = window.setTimeout(() => void this.move(stage), SETTLE);
   }
 
   private async move(stage: number): Promise<void> {
     await quarry(STAGES[stage]!);
-    const still = (): boolean => !!this.room && this.scene === stage && this.room.stage !== stage;
-    if (!still()) return;
-    this.stage.classList.add("dim");
-    await new Promise((r) => setTimeout(r, DIM));
-    if (still()) this.room!.stand(stage);
-    this.stage.classList.remove("dim");
+    if (this.scene === stage) this.room?.stand(stage);
   }
 
-  private async forge(list: readonly number[], label: string, stage: number, fine = false): Promise<void> {
+  private async forge<T>(list: readonly number[], label: string, stage: number, fine: boolean, last: () => Promise<T>): Promise<T> {
+    this.loading = true;
     const ground = quarry(STAGES[stage]!);
     this.veil.innerHTML = `<b class="draft">${label}</b><i></i>`;
     this.stage.after(this.veil);
     const bar = this.veil.querySelector("i")!;
     let done = 0;
-    const step = (): void => bar.style.setProperty("--v", `${((done++ + 0.4) / (list.length * (fine ? 2 : 1) + 1.4)) * 100}%`);
+    const step = (): void => bar.style.setProperty("--v", `${((done++ + 0.4) / (list.length * (fine ? 2 : 1) + 2.4)) * 100}%`);
     step();
     for (const i of list) {
       await this.foundry.make(i);
@@ -267,14 +264,22 @@ export class Shell implements App {
     await ground;
     step();
     if (fine) await Promise.all(list.map((i) => this.foundry.sharpen(i).then(step)));
-    await new Promise((r) => setTimeout(r, 20));
+    const paint = (): Promise<void> => new Promise((r) => setTimeout(r, 20));
+    await paint();
+    const made = await last();
+    step();
+    await paint();
+    return made;
+  }
+
+  private unveil(): void {
+    this.veil.remove();
+    this.loading = false;
   }
 
   async open(): Promise<void> {
-    this.loading = true;
-    await this.forge([this.own], "ORVELKA", this.scene);
-    this.enter();
-    this.loading = false;
+    await this.forge([this.own], "ORVELKA", this.scene, false, () => this.enter().ready);
+    this.unveil();
     const kind = this.q.get("auto") as Kind | null;
     if (kind) {
       this.menu.put([home(this), setup(this, kind)]);
@@ -371,16 +376,22 @@ export class Shell implements App {
     this.signals.tell(`${name} ${SAID[what]}${what !== "join" && what !== "back" && p.plan?.seats.includes(no) ? "。CPU が代わる" : ""}`, now);
   }
 
-  private enter(): void {
-    if (this.match) this.scene = this.match.cfg.setup.stage;
-    this.match?.dispose();
-    this.match = null;
+  private clear(): void {
+    this.sound.quiet();
+    this.renderer.setCanvasTarget(this.canvas);
     this.stage.replaceChildren(this.renderer.domElement);
-    this.stage.classList.remove("dim");
-    this.room ??= new Showroom(this.renderer, this.save.settings.quality, this.scene);
+  }
+
+  private enter(): Showroom {
+    const { match } = this;
+    if (match) this.scene = match.cfg.setup.stage;
+    this.match = null;
+    this.clear();
+    const room = (this.room ??= new Showroom(this.renderer, this.save, this.scene, this.stage));
+    void room.ready.finally(() => match?.dispose());
     this.show(this.own);
-    this.veil.remove();
     this.sound.music.play("menu");
+    return room;
   }
 
   private start(): void {
@@ -420,17 +431,21 @@ export class Shell implements App {
   }
 
   private async launch(cfg: MatchConfig, label: string): Promise<Match> {
-    this.loading = true;
-    await this.forge(crew(cfg.setup.slots.flatMap((s) => (s ? [s.machine] : []))), label, cfg.setup.stage, true);
-    this.room?.dispose();
+    const { room, match } = this;
+    const next = await this.forge(crew(cfg.setup.slots.flatMap((s) => (s ? [s.machine] : []))), label, cfg.setup.stage, true, async () => {
+      await room?.close();
+      this.clear();
+      const made = new Match(this.renderer, cfg, this.devices, this.sound, this.save, this.stage);
+      await made.view.rehearse();
+      return made;
+    });
     this.room = null;
-    this.match?.dispose();
-    const m = new Match(this.renderer, cfg, this.devices, this.sound, this.save, this.stage);
-    this.match = m;
-    this.veil.remove();
+    this.match = next;
+    room?.dispose();
+    match?.dispose();
+    this.unveil();
     this.devices.hush();
-    this.loading = false;
-    return m;
+    return next;
   }
 
   private async begin(cfg: MatchConfig): Promise<void> {
@@ -565,7 +580,7 @@ export class Shell implements App {
     } else if (m) m.idle(now, mute);
     else if (this.room && !mute) {
       this.room.edge = this.sheet.edge;
-      this.room.frame(now, this.save.settings.scale);
+      this.room.frame(now);
     }
   }
 
