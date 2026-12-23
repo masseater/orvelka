@@ -28,4 +28,4 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: sudo env "PATH=$PATH" "HOME=/root" node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --with-deps firefox
-      - run: which nft; ls /opt/google/chrome/chrome; uname -r; sudo env "PATH=$PATH" "HOME=/root" "NODE_PATH=$NODE_PATH" node probe/homes.mjs
+      - run: which nft; ls /opt/google/chrome/chrome; uname -r; sudo env -u XDG_RUNTIME_DIR "PATH=$PATH" "HOME=/root" "NODE_PATH=$NODE_PATH" node probe/homes.mjs
