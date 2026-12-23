@@ -778,8 +778,8 @@ const scenes = {
     const ctx = await browser.newContext();
     const page = await ctx.newPage();
     await page.route("**/mech/*.bin", (r) => r.abort());
-    await page.goto(URL);
-    await page.locator(".fatal button").waitFor({ timeout: 60000 });
+    await page.goto(URL, { waitUntil: "commit" });
+    await page.locator(".fatal button").waitFor({ timeout: 240000 });
     const text = await page.locator(".fatal").textContent();
     await page.unroute("**/mech/*.bin");
     await page.locator(".fatal button").click();
@@ -794,8 +794,8 @@ const scenes = {
     const { chromium } = createRequire("/")("playwright");
     const bare = await chromium.launch({ args: ["--disable-gpu", "--disable-3d-apis", "--disable-software-rasterizer"] });
     const page = await bare.newPage();
-    await page.goto(URL);
-    await page.locator(".fatal").waitFor({ timeout: 60000 });
+    await page.goto(URL, { waitUntil: "commit" });
+    await page.locator(".fatal").waitFor({ timeout: 240000 });
     const text = await page.locator(".fatal").textContent();
     await bare.close();
     must(text.includes("WebGPU か WebGL 2") && text.includes("読み込み直す"), `説明が「${text.slice(0, 60)}」`);

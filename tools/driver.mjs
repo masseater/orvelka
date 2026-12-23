@@ -9,7 +9,7 @@ export async function open(browser, { url = URL, query = "?manual&short&seed=11"
   page.on("pageerror", (e) => errors.push(String(e.stack || e).slice(0, 400)));
   for (const s of [init ?? []].flat()) await page.addInitScript(s);
   if (route) await page.route(...route);
-  await page.goto(url + query);
+  await page.goto(url + query, { waitUntil: "commit" });
   await page.waitForFunction(() => window.orvelka, null, { timeout: 240000 });
   const drive = (n) => page.evaluate((k) => window.orvelka.drive(k, false), n);
   const press = async (...codes) => {
