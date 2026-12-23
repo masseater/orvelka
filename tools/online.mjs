@@ -40,7 +40,7 @@ function hull(n) {
   return hulls.get(at);
 }
 
-function cut(n, seconds, from = [1, 2, 3, 4]) {
+function cut(n, seconds, from = [0, 1, 2, 3, 4]) {
   for (const m of from) if (m !== n) strait.stdin.write(`cut ${n} ${m} ${seconds * 1000}\n`);
 }
 
@@ -189,6 +189,18 @@ function rig(opened, name, t) {
     const seconds = (marks.at(-1)[2] - marks[0][2]) / 1000;
     const links = table.members.filter((m) => m.no !== no).map((m) => window.orvelka.shell.party.room.link(m.no)).filter(Boolean);
     return { delay: bout.delay, trip: links.map((l) => `${Math.round(l.oneWay * 2)}±${Math.round(l.sway)}`), redoPerSec: +(back.length / seconds).toFixed(2), redo: [at(back, 0.5), at(back, 0.95), at(back, 1)], lag: [at(marks.map((m) => m[1]), 0.5), at(marks.map((m) => m[1]), 0.99), at(marks.map((m) => m[1]), 1)] };
+  });
+  t.track = () => t.page.evaluate(() => {
+    const { room } = window.orvelka.shell.party;
+    const tick = room.tick.bind(room);
+    let most = 0;
+    window.returned = 0;
+    room.tick = () => {
+      tick();
+      const { final } = room.bout;
+      window.returned = Math.max(window.returned, most - final);
+      most = Math.max(most, final);
+    };
   });
   t.lines = () => t.page.evaluate(async () => {
     const { span } = window.orvelka.shell.party;
@@ -524,15 +536,22 @@ const scenes = {
     const c = await join(fleet, "ツバメ", a.hash);
     await crewed(a, 3);
     await sortie([a, b, c]);
-    for (const t of [a, b, c]) await t.bot();
+    for (const t of [a, b, c]) {
+      await t.track();
+      await t.bot();
+    }
     await a.frame(600);
     for (const [n, name, seconds] of [[2, "カワセミ", 3], [1, "ミナミ", 3], [3, "ツバメ", 12]]) {
       const from = await c.page.evaluate(() => window.told.length);
       cut(n, seconds);
-      const [near] = [a, b, c].filter((t) => t.name !== name);
-      await near.hears(`${name} の接続が切れた。CPU が代わる`);
-      await near.hears(`${name} が戻った`);
-      console.log(name, seconds, JSON.stringify((await c.told()).slice(from)));
+      const stayed = [a, b, c].filter((t) => t.name !== name);
+      await stayed[0].hears(`${name} の接続が切れた。CPU が代わる`);
+      await stayed[0].hears(`${name} が戻った`);
+      await a.page.waitForTimeout(2000);
+      const returned = await Promise.all(stayed.map((t) => t.page.evaluate(() => window.returned)));
+      console.log(name, seconds, returned, JSON.stringify((await c.told()).slice(from)));
+      must(!returned.some((v) => v > 15), `${name} の回線が切れて、ほかの人の試合が ${returned} コマ巻き戻った`);
+      for (const t of [a, b, c]) await t.page.evaluate(() => (window.returned = 0));
     }
     return same([a, b, c]);
   },
@@ -548,7 +567,7 @@ const scenes = {
     const back = [];
     for (const [k, plan] of (process.env.BLACKOUT ?? "15,25t").split(",").entries()) {
       const seconds = parseFloat(plan);
-      cut(2, seconds, [0, 1, 3, 4]);
+      cut(2, seconds);
       if (plan.endsWith("t")) sunder(2);
       const until = Date.now() + seconds * 1000;
       await a.hears("カワセミ の接続が切れた。CPU が代わる", k + 1);

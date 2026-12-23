@@ -48,7 +48,7 @@ describe("判定役の系譜", () => {
     expect(outranks(many, later)).toBe(false);
     expect(parting(alone, many, 1)).toBe(940);
     expect(parting(old, many, 1)).toBe(979);
-    expect(parting(old, many, 2)).toBe(0);
+    expect(parting(old, many, 2)).toBe(Number.NEGATIVE_INFINITY);
     expect(parting(old, many, 0)).toBe(Number.POSITIVE_INFINITY);
   });
 

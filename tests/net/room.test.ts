@@ -196,6 +196,40 @@ describe("部屋の決まり", () => {
 });
 
 describe("部屋の進行", () => {
+  const lobby = (seed: number): { sea: Sea; crew: Sailor[] } => {
+    const sea = new Sea(seed, wifi);
+    const crew = ["a", "b", "c", "d"].map((id, i) => new Sailor(sea, id, { opens: !i, ready: false }));
+    for (const [i, c] of crew.entries()) for (const d of crew.slice(i + 1)) sea.at(100 + i * 300, () => sea.connect(c.id, d.id));
+    sea.sail(3000);
+    return { sea, crew };
+  };
+  const places = (crew: Sailor[]): unknown => crew.map(({ room }) => ({ no: room.no, seats: room.table!.seats.map((q) => q.no === room.no && (q.ready ? "ready" : "here")) }));
+
+  test.each([1, 2, 3, 4])("部屋で待つあいだに%i人目の回線が12秒切れて戻っても、残っていた人の席と準備は変わらない", (n) => {
+    const { sea, crew } = lobby(116 + n);
+    const rest = crew.filter((_, i) => i !== n - 1);
+    rest[1]!.wish({ do: "ready", ready: true });
+    sea.sail(sea.now + 1000);
+    const was = places(rest);
+    sea.isolate(crew[n - 1]!.id, sea.now + 12000);
+    sea.sail(sea.now + 16000);
+    expect(places(rest)).toEqual(was);
+    expect(new Set(crew.map((c) => c.room.host)).size).toBe(1);
+  });
+
+  test("部屋を作った人が抜けると、残った3人は1秒で同じ人に従い、席と準備は変わらない", () => {
+    const { sea, crew } = lobby(124);
+    const rest = crew.slice(1);
+    rest[1]!.wish({ do: "ready", ready: true });
+    sea.sail(sea.now + 1000);
+    const was = places(rest);
+    crew[0]!.room.quit();
+    crew[0]!.dead = true;
+    sea.sail(sea.now + 1000);
+    expect(places(rest)).toEqual(was);
+    expect([new Set(rest.map((c) => c.room.host)).size, rest.filter((c) => c.room.hosting).length]).toEqual([1, 1]);
+  });
+
   test("同じ部屋で3戦続け、勝ち数が全員の画面でそろう", () => {
     const v = voyage(101, fibre, 3);
     for (let n = 1; n <= 3; n++) {

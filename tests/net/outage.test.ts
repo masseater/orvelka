@@ -223,6 +223,108 @@ test.each([300, 700, 1100])("まとめ役が落ちて%iミリ秒後に、残っ�
   }
 });
 
+test("まとめ役の画面が固まって代わり、全員がそろったすぐあとに、新しいまとめ役の回線が切れて戻っても、残った人の試合は巻き戻らない", () => {
+  for (let gap = 0; gap <= 1200; gap += 200) {
+    const v = voyage(273, wifi, 4);
+    let lost: Sailor | undefined;
+    let logs: Log[] = [];
+    v.underway(9000, () => (v.crew[0]!.frozen = v.sea.now + 1750));
+    v.underway(9000 + 1750 + gap, () => {
+      lost = v.crew.find((c) => c.room.hosting && c !== v.crew[0]);
+      logs = v.crew.filter((c) => c !== lost).map(rolls);
+      v.sea.isolate(lost!.id, v.sea.now + 15000);
+    });
+    v.sea.sail(6000 + 9000 + 1750 + gap + 15000 + 5000);
+    expect(logs.map((l) => l.back), `${gap}`).toEqual([0, 0, 0]);
+    expect(united(v.crew), `${gap}`).toBe(true);
+  }
+});
+
+test.each([["届いた分を先に読む", 1], ["先に1コマ進める", 0]])("まとめ役の画面が固まっているあいだに、回線の切れていた人が戻っても、%sブラウザで、残りの人の試合は巻き戻らない", (_, order) => {
+  for (const nap of [700, 1100, 1300, 1500]) {
+    const v = voyage(277, wifi, 4);
+    const [host, late, ...rest] = v.crew;
+    const logs = [host!, ...rest].map(rolls);
+    v.underway(9000, () => v.sea.isolate(late!.id, v.sea.now + 10000));
+    v.underway(18600, () => (host!.frozen = Math.floor((v.sea.now + nap) / 2) * 2 + order));
+    v.sea.sail(6000 + 9000 + 10000 + 4000);
+    expect(logs.map((l) => l.back), `${nap}`).toEqual([0, 0, 0]);
+    expect(united(v.crew), `${nap}`).toBe(true);
+  }
+});
+
+const partings = [
+  ["落ちて", (v: Voyage, c: Sailor) => {
+    c.dead = true;
+    v.sea.vanish(c.id);
+  }],
+  ["部屋を抜けて", (_: Voyage, c: Sailor) => {
+    c.dead = true;
+    c.room.quit();
+  }],
+  ["回線が5秒切れて", (v: Voyage, c: Sailor) => v.sea.isolate(c.id, v.sea.now + 5000)],
+] as const;
+
+test.each(partings)("回線の切れていた人が戻る直前に、まとめ役が%sも、残りの人の試合は巻き戻らない", (_, part) => {
+  for (const n of [3, 4]) for (const lead of [1200, 900, 600, 100]) {
+    const v = voyage(275, wifi, n);
+    const [host, late, ...rest] = v.crew;
+    const logs = rest.map(rolls);
+    v.underway(9000, () => v.sea.isolate(late!.id, v.sea.now + 10000));
+    v.underway(9000 + 10000 - lead, () => part(v, host!));
+    v.sea.sail(6000 + 9000 + 10000 + 5000 + 4000);
+    expect(logs.map((l) => l.back), `${n} ${lead}`).toEqual(rest.map(() => 0));
+    for (const c of rest) expect(dropped(c, seatOf(c)), `${n} ${lead}`).toBe(0);
+    expect(united(v.crew.filter((c) => !c.dead)), `${n} ${lead}`).toBe(true);
+  }
+});
+
+const mute = (v: Voyage, host: Sailor, until: number): void => v.crew.forEach((c) => c !== host && v.sea.block(host.id, c.id, until));
+const deafen = (v: Voyage, host: Sailor, until: number): void => v.crew.slice(1).forEach((c) => c !== host && v.sea.block(c.id, host.id, until));
+
+test.each([
+  ["の声だけが1.1秒届かなくなって", 1100, [900, 600, 400], mute],
+  ["の声だけが2秒届かなくなって", 2000, [400, 300, 100], mute],
+  ["だけに1.7秒何も届かなくなって", 1700, [1400, 1300, 900], deafen],
+] as const)("部屋を作った人が戻る直前に、代わったまとめ役%sも、残りの人の試合は巻き戻らない", (_, last, leads, hush) => {
+  for (const lead of leads) {
+    const v = voyage(275, wifi, 3);
+    const [late, ...rest] = v.crew;
+    const logs = rest.map((c) => ({ c, log: rolls(c) }));
+    v.underway(3000, () => v.sea.isolate(late!.id, v.sea.now + 2500));
+    v.underway(9000, () => v.sea.isolate(late!.id, v.sea.now + 10000));
+    let host: Sailor;
+    v.underway(9000 + 10000 - lead, () => {
+      host = rest.find((c) => c.room.hosting)!;
+      v.sea.fail(host.id, v.sea.now + last);
+      hush(v, host, v.sea.now + last);
+    });
+    v.sea.sail(6000 + 9000 + 10000 + 5000);
+    expect(logs.find(({ c }) => c !== host)!.log.back, `${lead}`).toBe(0);
+    expect(united(v.crew), `${lead}`).toBe(true);
+  }
+});
+
+test("次の試合の読み込みでまとめ役の画面が固まっているあいだに、前の試合で回線の切れた人が戻っても、始まる試合は変わらない", () => {
+  const v = voyage(276, wifi, 4);
+  const [host, late, ...rest] = v.crew;
+  const three = [host!, ...rest];
+  v.underway(9000, () => {
+    v.sea.isolate(late!.id, 1e9);
+    for (const c of three) c.wish({ do: "drop", bout: c.room.table!.bout!.id, on: true });
+  });
+  v.sea.sail(6000 + 9000);
+  v.sea.sail(60000, () => three.every((c) => c.room.table!.bout === null));
+  for (const c of three) c.wish({ do: "ready", ready: true });
+  v.sea.sail(60000, () => three.every((c) => c.room.table!.bout));
+  const next = host!.room.table!.bout!.id;
+  host!.frozen = v.sea.now + 3000;
+  v.sea.isolate(late!.id, v.sea.now);
+  v.sea.sail(v.sea.now + 9000);
+  expect(v.crew.map((c) => c.room.table!.bout?.id)).toEqual(v.crew.map(() => next));
+  expect(united(v.crew)).toBe(true);
+});
+
 test("まとめ役が2度代わったあとに戻った人へ、その間の記録がまとめて届いても、いちばん長い記録に従い、続けていた人の試合は巻き戻らない", () => {
   const v = voyage(271, wifi, 4);
   const [first, second, ...rest] = v.crew;
@@ -369,13 +471,15 @@ test("まとめ役の回線が1.2秒あまり途切れ、引き継ぎと戻り�
   }
 });
 
-test("ページの置き場所に誰も届かないまま、部屋を作った人の PC が20秒眠って戻っても、続けていた相手の試合は巻き戻らない", () => {
+test("部屋を作った人の PC が20秒眠り、起きてから3秒のあいだ1人で進んでも、続けていた相手の試合は巻き戻らない", () => {
   const v = voyage(226, wifi, 2);
   const [still, awake] = v.crew;
   const log = rolls(awake!);
-  v.sea.mute = true;
-  v.underway(9000, () => still!.doze(20000));
-  v.sea.sail(6000 + 9000 + 20000 + 4000);
+  v.underway(9000, () => {
+    still!.doze(20000);
+    v.sea.cut(still!.id, awake!.id, v.sea.now + 23000);
+  });
+  v.sea.sail(6000 + 9000 + 23000 + 4000);
   expect([log.back, dropped(awake!, seatOf(awake!))]).toEqual([0, 0]);
 });
 
@@ -456,11 +560,41 @@ test.each(sides)("%s だけが切り上げを選んだ試合は、もう片方�
   alike(v.crew);
 });
 
-test("2人と2人に分かれた回線がつながり直すと、1つの試合に戻る", () => {
+test("切れていた人が一瞬だけ戻ってまた切れ、どちらの戻りぎわにもまとめ役の声が途切れていても、残りの人の試合は巻き戻らない", () => {
+  const v = voyage(240, wifi, 3);
+  const [late, ...rest] = v.crew;
+  const logs = rest.map(rolls);
+  const part = (last: number): void => rest.forEach((c) => v.sea.cut(late!.id, c.id, v.sea.now + last));
+  const hush = (last: number): void => {
+    const [host, other] = rest[0]!.room.hosting ? rest : rest.toReversed();
+    v.sea.block(host!.id, other!.id, v.sea.now + last);
+  };
+  v.underway(3000, () => v.sea.isolate(late!.id, v.sea.now + 2500));
+  v.underway(9000, () => part(5000));
+  v.underway(13400, () => hush(950));
+  v.underway(14300, () => part(3000));
+  v.underway(16700, () => hush(700));
+  v.sea.sail(6000 + 22000);
+  expect(united(v.crew)).toBe(true);
+  expect(logs.map((l) => l.back)).toEqual([0, 0]);
+});
+
+test("2人と2人に分かれた回線がつながり直すと、0.6秒で同じ人に従い、1つの試合に戻る", () => {
   const v = voyage(51, wifi, 4);
   v.underway(15000, () => {
     for (const a of ["a", "b"]) for (const b of ["c", "d"]) v.sea.cut(a, b, v.sea.now + 4000);
   });
+  v.underway(15000 + 4000 + 600, () => expect(united(v.crew)).toBe(true));
+  finish(v);
+  alike(v.crew);
+});
+
+test("2人と2人に分かれたあと、まとめ役でない2人の間だけが先につながり直しても、その2人が伝えて、3秒で同じ人に従う", () => {
+  const v = voyage(52, wifi, 4);
+  v.underway(15000, () => {
+    for (const a of ["a", "b"]) for (const b of ["c", "d"]) v.sea.cut(a, b, v.sea.now + (a === "b" && b === "d" ? 4000 : 14000));
+  });
+  v.underway(15000 + 4000 + 3000, () => expect(united(v.crew)).toBe(true));
   finish(v);
   alike(v.crew);
 });
@@ -582,6 +716,22 @@ test("名簿から外れた見学者が決着のあとに戻っても、まと�
   v.sea.sail(v.sea.now + 12000);
   alike(v.crew);
   expect(late.room.reigns).toBe(reigns);
+});
+
+test("名簿から外れた見学者が、そのあいだに別の記録へ合わせた部屋へ戻っても、入り直して同じ結果を見る", () => {
+  const v = voyage(99, wifi, 6);
+  v.sea.sail(5000);
+  const [first, second, third, fourth, late, mate] = [1, 2, 3, 4, 5, 6].map((no) => v.crew.find((c) => c.room.no === no)!);
+  v.underway(9000, () => {
+    for (const c of v.crew) if (c !== late) v.sea.block(late!.id, c.id, v.sea.now + 17000);
+  });
+  v.underway(14000, () => {
+    for (const a of [first, late, mate]) for (const b of [second, third, fourth]) v.sea.cut(a!.id, b!.id, v.sea.now + 7000);
+  });
+  v.underway(20500, () => expect([late!.room.me, late!.room.host, second!.room.hosting]).toEqual([undefined, 1, true]));
+  v.underway(22500, () => expect(first!.room.host).toBe(2));
+  finish(v);
+  alike(v.crew);
 });
 
 test("途中から来た人は観戦し、同じ結果を見る", () => {

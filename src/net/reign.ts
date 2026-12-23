@@ -42,12 +42,6 @@ function apart(a: Line, b: Line): [Reign[], Reign[]] {
   return [a.reigns.slice(i - a.at), b.reigns.slice(i - b.at)];
 }
 
-export function heir(a: Line, b: Line): Reign | null {
-  if (a.opened !== b.opened || a.root !== b.root) return null;
-  const [[x], [y]] = apart(a, b);
-  return x && !y ? x : null;
-}
-
 export function outranks(a: Line, b: Line): boolean {
   if (a.opened !== b.opened) return a.opened < b.opened;
   if (a.root !== b.root) return a.root < b.root;
@@ -61,8 +55,8 @@ export function outranks(a: Line, b: Line): boolean {
 }
 
 export function parting(a: Line, b: Line, serial: number): number {
-  if (a.opened !== b.opened || a.root !== b.root) return 0;
-  const start = (r: Reign): number => (r.serial > serial ? Number.POSITIVE_INFINITY : r.serial < serial ? 0 : r.from);
+  if (a.opened !== b.opened || a.root !== b.root) return Number.NEGATIVE_INFINITY;
+  const start = (r: Reign): number => (r.serial > serial ? Number.POSITIVE_INFINITY : r.serial < serial ? Number.NEGATIVE_INFINITY : r.from);
   return Math.min(...apart(a, b).flat().map(start), Number.POSITIVE_INFINITY);
 }
 

@@ -14,6 +14,13 @@ interface Letter {
   run: () => void;
 }
 
+interface Lane {
+  queue: { due: number; text: string }[];
+  wait: number;
+}
+
+const RETRY = { first: 400, most: 3000 };
+
 export class Sea {
   now = 0;
   private n = 0;
@@ -24,7 +31,7 @@ export class Sea {
   private readonly cutUntil = new Map<string, number>();
   private readonly downs = new Map<string, number>();
   mute = false;
-  private readonly lanes = new Map<string, number>();
+  private readonly lanes = new Map<string, Lane>();
   private readonly lines = new Map<string, number>();
   sent = 0;
   bytes = 0;
@@ -132,6 +139,21 @@ export class Sea {
     });
   }
 
+  private draw(from: string, to: string, lane: Lane): void {
+    if (this.lanes.get(`${from}>${to}`) !== lane) return;
+    if (this.now < this.torn(from, to)) {
+      this.at(this.now + lane.wait, () => this.draw(from, to, lane));
+      lane.wait = Math.min(RETRY.most, lane.wait * 2);
+      return;
+    }
+    lane.wait = RETRY.first;
+    const { text } = lane.queue.shift()!;
+    const next = lane.queue[0];
+    if (next) this.at(Math.max(this.now, next.due), () => this.draw(from, to, lane));
+    const p = this.ports.get(to);
+    if (p?.mates.has(from)) p.ears.sure(from, text);
+  }
+
   private torn(a: string, b: string): number {
     return this.cutUntil.get(`${a}>${b}`) ?? 0;
   }
@@ -169,12 +191,13 @@ export class Sea {
       sure: (to, text) => {
         if (!live() || !mates.has(to)) return;
         const w = this.weather.get(`${id}>${to}`) ?? this.base;
-        let at = Math.max(this.now, this.torn(id, to)) + this.trip(id, to);
-        while (this.random() < w.loss) at += 200;
-        const lane = `${id}>${to}`;
-        at = Math.max(at, (this.lanes.get(lane) ?? 0) + 0.01);
-        this.lanes.set(lane, at);
-        this.carry(id, to, at, (ears) => ears.sure(id, text));
+        let due = this.now + this.trip(id, to);
+        while (this.random() < w.loss) due += RETRY.first;
+        const lane = this.lanes.get(`${id}>${to}`) ?? { queue: [], wait: RETRY.first };
+        this.lanes.set(`${id}>${to}`, lane);
+        due = Math.max(due, lane.queue.at(-1)?.due ?? 0);
+        lane.queue.push({ due, text });
+        if (lane.queue.length === 1) this.at(due, () => this.draw(id, to, lane));
       },
       probe: () => {
         const line: Probe = { alive: null };
