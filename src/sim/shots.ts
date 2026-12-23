@@ -67,6 +67,13 @@ const mouth = (f: Fighter, sp: Spawn): Readonly<Point> => (parted(f, sp) ? sp.aw
 
 const along = (a: Point, b: Point, t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
+export function floatAt(w: World, f: Fighter, away: Readonly<Point>, g: { live: boolean; x: number; z: number }): Point {
+  const core: Point = [f.x, f.y + away[1], f.z];
+  const at = muzzle({ x: f.x, y: f.y, z: f.z, yaw: g.live ? bearing(f, g) : f.yaw }, away);
+  const t = segmentHit(w.stage, ...core, ...at);
+  return t < 0 ? at : along(core, at, Math.max(0, t - 1 / len2(away[0], away[2])));
+}
+
 function barrel(w: World, f: Fighter, o: Pose, from: Point): Point {
   const up = from[1] < SYSTEM.body.stepUp ? SYSTEM.body.center : from[1];
   const core: Point = [o.x, o.y + up, o.z];
@@ -100,7 +107,7 @@ function seat(w: World, f: Fighter, sp: Spawn, o: Pose, side: number, g: Goal): 
     const reach = Math.min(from[2], far);
     return { at: muzzle({ x: o.x, y: o.y + ((g.y - o.y) * reach) / far, z: o.z, yaw }, [from[0], from[1], reach]), yaw };
   }
-  return { at: parted(f, sp) ? muzzle(o, from) : barrel(w, f, o, from), yaw: o.yaw };
+  return { at: parted(f, sp) ? floatAt(w, f, from, g) : barrel(w, f, o, from), yaw: o.yaw };
 }
 
 const turns = (f: Fighter, sp: Spawn): boolean => sp.shot.kind === "laser" && !!f.act?.spawns?.every((q) => q === sp || q.shot.kind !== "laser");
@@ -413,7 +420,7 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
   }
   const sp = o.act.spawns![s.spot]!;
   const from: Point = [...mouth(o, sp)];
-  [s.x, s.y, s.z] = parted(o, sp) ? muzzle(o, from) : barrel(w, o, o, from);
+  [s.x, s.y, s.z] = parted(o, sp) ? floatAt(w, o, from, goalOf(w, o)) : barrel(w, o, o, from);
   const t = bySlot(w, s.target);
   if (t && s.track) {
     const m = markOf(lures, s, t);

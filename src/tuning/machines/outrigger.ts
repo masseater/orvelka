@@ -75,7 +75,7 @@ export const outrigger: MachineSpec = {
       id: "outrigger.main.away", label: "張り出し砲", help: "浮きを離しているとき。左右30mの所から交互に撃つ", weapon: "shot", feed: "outrigger.main",
       use: { for: "poke", at: [20, 180], weight: 5 },
       start: 13, total: 32, move: "free", face: "arc", arc: 120 * DEG, loop: { from: 13, to: 29, swap: true },
-      spawns: [{ at: 13, from: AWAY, shot: round({ dmg: 47, home: 0.5 * DEG }) }],
+      spawns: [{ at: 13, from: GUN, away: AWAY, shot: round({ dmg: 47, home: 0.5 * DEG }) }],
     }],
     sub: [{
       id: "outrigger.sub", label: "短魚雷", help: "左右から3本ずつ。遅いが、大きく曲がって追い続ける", weapon: "shot", ammo: { max: 2, reload: 400, mode: "each" },

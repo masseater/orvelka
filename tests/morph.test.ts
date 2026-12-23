@@ -172,6 +172,36 @@ describe("押し続けて撃つ武装", () => {
     expect(sides(0)).toEqual([near, -near, near]);
     expect(sides(1)).toEqual([30, -30, 30]);
   });
+  test("OUTRIGGER が横を向いて走っていても、離した浮きは敵の方角の左右から動かない", () => {
+    const r = solo("outrigger", 170);
+    at(r).mode = 1;
+    const off: number[] = [];
+    r.play(["6C 6 6C*2 6A*40"], 0, (w) => {
+      const f = at(r);
+      const t = at(r, 2);
+      const far = Math.hypot(t.x - f.x, t.z - f.z);
+      for (const e of w.events) {
+        if (e.t !== "shoot" || e.a !== 0) continue;
+        expect(Math.abs(((t.x - f.x) * Math.sin(f.yaw) + (t.z - f.z) * Math.cos(f.yaw)) / far)).toBeLessThan(0.7);
+        off.push(((t.x - f.x) * (e.z - f.z) - (t.z - f.z) * (e.x - f.x)) / far);
+      }
+    });
+    expect(off.map(Math.sign)).toEqual([1, -1]);
+    for (const q of off) expect(Math.abs(q)).toBeCloseTo(30, -1);
+  });
+  test("離した浮きは、間に壁があれば壁の手前で止まり、壁の向こうからは撃てない", () => {
+    const r = solo("outrigger", 170);
+    const f = at(r);
+    f.mode = 1;
+    r.w.stage = { ...r.w.stage, solids: [{ t: "box", tag: "block", x: f.x + 15, z: f.z, hx: 3, hz: 60, y0: 0, y1: 80, yaw: 0 }] };
+    const xs: number[] = [];
+    r.play(["A*60"], 0, (w) => {
+      for (const e of w.events) if (e.t === "shoot" && e.a === 0) xs.push(e.x - f.x);
+    });
+    expect(xs.length).toBeGreaterThan(2);
+    expect(Math.max(...xs)).toBeCloseTo(11, 0);
+    expect(Math.min(...xs)).toBeCloseTo(-30, 0);
+  });
   test("左右の浮きから出る照射は、外へ開いて始まり、相手のところで閉じる", () => {
     for (const mode of [0, 1]) {
       const r = solo("outrigger", 120);
