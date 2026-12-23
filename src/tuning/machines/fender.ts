@@ -38,7 +38,7 @@ export const fender: MachineSpec = {
       to: swing("fender.throw", "背負い投げ", [
         stage({ dmg: 20, corr: 0.05, down: 0.1, start: 9, active: 4, total: 40, hit: "stun", launch: [0, 0], camera: cam.cut(50, { dolly: 0.8, rise: -8 }) }),
         stage({ dmg: 250, corr: 0.2, down: 5, start: 30, active: 5, total: 66, hit: "hard", launch: [-2.6, 1], camera: cam.finish(60, { ease: 14, orbit: 70, dolly: 0.92, rise: -13, fov: 4 }) }),
-      ], { help: "つかんで後ろへ投げる。FENDER でいちばん重い一撃。終わるまで何もできない", rush: 0, auto: true, noDash: true, hold: 9 }),
+      ], { help: "つかんで後ろへ投げる。フェンダーでいちばん重い一撃。終わるまで何もできない", rush: 0, auto: true, noDash: true, hold: 9 }),
     },
   ],
   actions: {

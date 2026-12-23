@@ -68,7 +68,7 @@ export const foghorn: MachineSpec = {
       spawns: [{ at: 24, from: [2, 16, 6], shot: shot({ look: "wave", dmg: 62, corr: 0.2, down: 1, hit: "stun", speed: 4.6, home: 0.24 * DEG, radius: 3, grow: 0.16, life: 30, pierce: true }) }],
       lever: {
         side: {
-          id: "foghorn.spshot.side", label: "FENDER 呼び出し", help: "弾を止めながらぶつかる突進。遅いが壊れにくい", weapon: "special", ammo: { max: 1, reload: 480, mode: "all" },
+          id: "foghorn.spshot.side", label: "フェンダー呼び出し", help: "弾を止めながらぶつかる突進。遅いが壊れにくい", weapon: "special", ammo: { max: 1, reload: 480, mode: "all" },
           use: { for: "enter", at: [20, 120], weight: 2.4 },
           start: 9, total: 36, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 28),
           assist: [{

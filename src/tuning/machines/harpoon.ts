@@ -41,7 +41,7 @@ export const harpoon: MachineSpec = {
         stage({ dmg: 40, corr: 0.05, down: 0.1, start: 10, active: 4, total: 40, reach: 18, arc: 45 * DEG, lunge: 1.8, hit: "stun", launch: [0.1, 0], camera: cam.cut(58, { dolly: 0.8, rise: -8 }) }),
         stage({ dmg: 12, corr: 0.02, down: 0.05, start: 8, hits: 5, every: 7, active: 32, total: 54, reach: 18, hit: "stun", launch: [0, 0], camera: cam.cut(72, { ease: 26, dolly: 0.7, rise: -11, focus: 0.5 }) }),
         stage({ dmg: 200, corr: 0.2, down: 5, start: 22, active: 5, total: 62, reach: 19, hit: "hard", launch: [3, 1], camera: cam.finish(56, { ease: 6, orbit: 50, dolly: 1.02, rise: -13, fov: 7, roll: 4 }) }),
-      ], { help: "槍を深く刺して持ち上げ、吹き飛ばす。HARPOON でいちばん重い一撃。終わるまで何もできない", rush: 0, auto: true, noDash: true, hold: 15 }),
+      ], { help: "槍を深く刺して持ち上げ、吹き飛ばす。ハープーンでいちばん重い一撃。終わるまで何もできない", rush: 0, auto: true, noDash: true, hold: 15 }),
     },
     { from: STRINGS, press: "main", mode: 0, to: pointBlank("harpoon.shot", "打ち込み", "槍を打ち込んで手放す。すぐ終わる強制ダウンだが、素手になる", 9, [{ at: 9, from: [3, 13, 6], shot: muzzleShot({ look: "spear", dmg: 118, speed: 7.4 }) }], { feed: "harpoon.spshot", mode: { set: 1, frames: 540 } }) },
   ],

@@ -73,7 +73,7 @@ export const halyard: MachineSpec = {
       spawns: [{ at: 26, from: [2.6, 13, 9], shot: shot({ look: "laser", kind: "laser", dmg: 21, corr: 0.05, down: 0.42, speed: 17, home: 0.06 * DEG, radius: 1.7, life: 44, every: 3, hit: "stagger", pierce: true }) }],
       lever: {
         side: {
-          id: "halyard.spshot.side", label: "KEDGE 呼び出し", help: "横に並んで連射させる。すぐ主射を撃てば落ちられる", weapon: "special", ammo: { max: 2, reload: 520, mode: "all" },
+          id: "halyard.spshot.side", label: "ケッジ呼び出し", help: "横に並んで連射させる。すぐ主射を撃てば落ちられる", weapon: "special", ammo: { max: 2, reload: 520, mode: "all" },
           use: { for: "poke", at: [30, 150], weight: 2.4 },
           start: 8, total: 32, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 26),
           assist: [{

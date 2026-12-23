@@ -67,7 +67,7 @@ export const cutwater: MachineSpec = {
       spawns: [{ at: 17, from: [3, 13, 5], shot: shot({ look: "blade", kind: "boomerang", dmg: 59, corr: 0.2, down: 1.4, speed: 3.7, home: 0.9 * DEG, radius: 3.4, life: 88, pierce: true }) }],
       lever: {
         side: {
-          id: "cutwater.spshot.side", label: "HARPOON 呼び出し", help: "槍で突進させる。当たると痺れる", weapon: "special", ammo: { max: 1, reload: 440, mode: "all" },
+          id: "cutwater.spshot.side", label: "ハープーン呼び出し", help: "槍で突進させる。当たると痺れる", weapon: "special", ammo: { max: 1, reload: 440, mode: "all" },
           use: { for: "enter", at: [30, 120], weight: 2.6 },
           start: 8, total: 34, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 28),
           assist: [{

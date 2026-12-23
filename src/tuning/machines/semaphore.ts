@@ -47,7 +47,7 @@ export const semaphore: MachineSpec = {
     {
       from: ["sub.side"], press: "sub", when: "fire",
       to: {
-        id: "semaphore.again", label: "挟み撃ちの合図", help: "突撃の合図の途中でもう一度押すと、反対側からも FID が斬り込む", weapon: "special", feed: "semaphore.sub", join: true,
+        id: "semaphore.again", label: "挟み撃ちの合図", help: "突撃の合図の途中でもう一度押すと、反対側からもフィッドが斬り込む", weapon: "special", feed: "semaphore.sub", join: true,
         use: { for: "poke", at: [30, 130], weight: 2 },
         start: 7, total: 32, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 26, { dolly: 1.2 }),
         assist: [raider([-9, 1, 4])],
@@ -68,13 +68,13 @@ export const semaphore: MachineSpec = {
       spawns: [shell(0, 0, 0, 52), shell(1, 5, 7, 52), shell(2, -5, -7, 52)],
       lever: {
         side: {
-          id: "semaphore.sub.side", label: "突撃の合図", help: "FID が斬り込み、当てると打ち上げる", weapon: "special",
+          id: "semaphore.sub.side", label: "突撃の合図", help: "フィッドが斬り込み、当てると打ち上げる", weapon: "special",
           use: { for: "poke", at: [30, 130], weight: 2.2 },
           start: 9, total: 34, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 28),
           assist: [raider([9, 1, 4])],
         },
         back: {
-          id: "semaphore.sub.back", label: "盾の合図", help: "LIMPET が前に立ち、弾を受け止める", weapon: "special",
+          id: "semaphore.sub.back", label: "盾の合図", help: "リンペットが前に立ち、弾を受け止める", weapon: "special",
           use: { for: "ward", at: [50, 200], weight: 1.6 },
           start: 8, total: 30, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 26),
           assist: [{ unit: "limpet", style: "guard", act: "limpet.spmelee", from: [0, 0, 11], hp: 190, stay: 200, speed: 2.4, shield: true }],
