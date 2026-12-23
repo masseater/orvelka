@@ -2,7 +2,7 @@ import numpy as np
 
 from bank import sound
 from dsp import eq, rms
-from fx import level, loop, take, vol, wide
+from fx import loop, take
 from moves import settle
 
 
@@ -33,9 +33,10 @@ def both(spec, dur, at, semi, cut, seconds, cross=1.4):
 
 @sound(0, 1, 9, loop=True)
 def air0(i, r):
-    wind = both("f:361414", 10.6, (0.4, 6.2), -3, (("hp", 110), ("lp", 5200)), 9)
-    grit = both("f:386574", 10.6, (0.1, 0.1), -7, (("hp", 900), ("lp", 9000)), 9)
-    return settle(put(wind, (grit, -13)), -27)
+    wind = both("f:344887", 10.6, (0.2, 8.6), 0, (("hp", 90), ("lp", 7000)), 9)
+    gust = both("f:182912", 10.6, (0.3, 4.2), -3, (("hp", 700), ("lp", 8000)), 9)
+    whistle = both("f:361414", 10.6, (0.4, 6.2), -3, (("hp", 200), ("lp", 5200)), 9)
+    return settle(put(wind, (gust, -12), (whistle, -13)), -27)
 
 
 @sound(0, 1, 9, loop=True)

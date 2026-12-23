@@ -2,7 +2,7 @@ import { launch } from "./browser.mjs";
 
 const URL = process.env.URL ?? "http://localhost:5199/";
 const [secs = "90", query = "auto=tag&seed=7&cpu=1"] = process.argv.slice(2);
-const LIMIT = { capacity: 0.5, drift: 0.12, quiet: 0.02, nodes: 400 };
+const LIMIT = { capacity: 0.5, drift: 0.12, quiet: 0.02, rest: 0.1, nodes: 400 };
 const browser = await launch(["--autoplay-policy=no-user-gesture-required"]);
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 const faults = [];
@@ -45,6 +45,15 @@ await page.evaluate(async () => {
   o.sound.music.play(mood);
   await new Promise((r) => setTimeout(r, 500));
   const buf = new Float32Array(2048);
+  const ear = window.live.createAnalyser();
+  ear.fftSize = 2048;
+  o.sound.music.master.connect(ear);
+  const level = (tap) => {
+    tap.getFloatTimeDomainData(buf);
+    let s = 0;
+    for (const v of buf) s += v * v;
+    return 10 * Math.log10(s / 2048 + 1e-12);
+  };
   const from = performance.now();
   const base = window.live.currentTime;
   let ticks = 0;
@@ -58,10 +67,7 @@ await page.evaluate(async () => {
     }
   }, 16);
   setInterval(() => {
-    window.live.tap.getFloatTimeDomainData(buf);
-    let s = 0;
-    for (const v of buf) s += v * v;
-    window.log.push([performance.now() - from, 10 * Math.log10(s / 2048 + 1e-12), window.live.currentTime - base, o.match?.ended ? 1 : 0]);
+    window.log.push([performance.now() - from, level(window.live.tap), window.live.currentTime - base, o.match?.ended ? 1 : 0, level(ear)]);
   }, 40);
 });
 let failed = false;
@@ -70,8 +76,8 @@ for (let t = 0; t < +secs; t += 10) {
   const { realtimeData: r } = await cdp.send("WebAudio.getRealtimeData", { contextId: id });
   const log = await page.evaluate(() => window.log.splice(0));
   const last = log.at(-1);
-  const row = { 秒: t + 10, 負荷: +r.renderCapacity.toFixed(3), 時計の遅れ: +(last[0] / 1000 - last[2]).toFixed(3), 無音: +(log.filter((x) => x[1] < -60).length / log.length).toFixed(3), 最小dB: +Math.min(...log.map((x) => x[1])).toFixed(1), 部品: wires.size, 終了: last[3] };
-  const bad = row.負荷 > LIMIT.capacity || Math.abs(row.時計の遅れ) > LIMIT.drift || row.無音 > LIMIT.quiet || row.部品 > LIMIT.nodes;
+  const row = { 秒: t + 10, 負荷: +r.renderCapacity.toFixed(3), 時計の遅れ: +(last[0] / 1000 - last[2]).toFixed(3), 無音: +(log.filter((x) => x[1] < -60).length / log.length).toFixed(3), 曲の無音: +(log.filter((x) => x[4] < -60 && !x[3]).length / log.length).toFixed(3), 最小dB: +Math.min(...log.map((x) => x[1])).toFixed(1), 部品: wires.size, 終了: last[3] };
+  const bad = row.負荷 > LIMIT.capacity || Math.abs(row.時計の遅れ) > LIMIT.drift || row.無音 > LIMIT.quiet || row.曲の無音 > LIMIT.rest || row.部品 > LIMIT.nodes;
   failed ||= bad;
   console.log(bad ? "✕" : "○", JSON.stringify(row));
 }

@@ -1,10 +1,10 @@
 import numpy as np
 
 from arms import PUFF, WIRE
-from bank import pool, sound
+from bank import sound
 from dsp import eq, rms
-from fx import back, bend, coil, curve, decay, even, fade, layer, loop, sweep, swell, take, through, unit, vol, wide
-from hits import GOOD, STOMP, debris, iron, pew
+from fx import bend, decay, even, layer, loop, take, vol
+from hits import GOOD, STOMP, debris, iron
 
 JET = ["f:187708", "f:187734", "f:162439"]
 WHIP = ["f:60003", "f:60004", "f:60005", "f:19312"]
@@ -57,6 +57,13 @@ def land(i, r):
     knee = vol(eq(take(SERVO[i % 4], 0.45, at=0.3, semi=2), ("hp", 250), ("lp", 6000)), [(0, -30), (0.05, -4), (0.12, 0), (0.42, -32)])
     dust = vol(eq(take("f:386145", 0.4, semi=-3 + i), ("hp", 500), ("lp", 7000)), [(0, -6), (0.04, 0), (0.36, -32)])
     return layer((foot, 0), (low, 0), (knee, -10, 30), (dust, -14, 14))
+
+
+@sound(-21, 4, 0.36, glue=1.5, drive=1)
+def aim(i, r):
+    servo = vol(eq(take(SERVO[i % 4], 0.3, at=0.28 + 0.07 * i, semi=6 + i % 2), ("hp", 320), ("lp", 7000)), [(0, -16), (0.05, 0), (0.12, -4), (0.28, -30)])
+    latch = decay(eq(take(["f:386206", "f:386207", "f:386203", "f:386204"][i], 0.2, semi=-3), ("hp", 300)), 0.2)
+    return layer((servo, -3), (latch, 0, 110))
 
 
 @sound(-13, 4, 1.3, glue=2, drive=3)
@@ -129,10 +136,12 @@ def settle(x, want=-20):
 
 @sound(0, 1, 6, loop=True)
 def beamLoop(i, r):
-    arc = loop(eq(take("f:341609", 7.4, at=0.4, tail=0.01), ("hp", 120)), 6, 1.0)
+    snap = loop(eq(take("f:396240", 2.75, at=1.6, tail=0.01), ("hp", 400)), 2, 0.6)
+    burr = loop(eq(take("f:396240", 4.0, at=1.6, semi=-7, tail=0.01), ("hp", 90), ("lp", 5000)), 3, 0.9)
+    arc = np.tile(snap, (3, 1)) / 10 ** (rms(snap) / 20) * 0.6 + np.tile(burr, (2, 1)) / 10 ** (rms(burr) / 20)
     fire = loop(eq(take("f:348767", 7.2, at=0.9, semi=-8, tail=0.01), ("hp", 90), ("lp", 5000)), 6, 0.8)
     jet = loop(eq(take("f:162439", 8, at=6, semi=-2, tail=0.01), ("hp", 60), ("lp", 1400)), 6, 1.0)
-    parts = [(arc, 0), (fire, -4), (jet, 1)]
+    parts = [(arc, -5), (fire, -1), (jet, 1)]
     return settle(sum(x / 10 ** (rms(x) / 20) * 10 ** (g / 20) for x, g in parts), -17)
 
 

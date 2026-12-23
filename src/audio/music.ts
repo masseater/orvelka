@@ -59,6 +59,9 @@ export class Music {
     this.veil.type = "lowpass";
     this.veil.frequency.value = 20000;
     this.duck.connect(this.veil).connect(this.master).connect(out);
+    const waiting = this.mood;
+    this.mood = "off";
+    this.play(waiting);
   }
 
   set level(v: number) {

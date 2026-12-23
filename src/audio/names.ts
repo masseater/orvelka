@@ -1,4 +1,5 @@
 export const SOUNDS = [
+  "aim",
   "air0",
   "air1",
   "air2",

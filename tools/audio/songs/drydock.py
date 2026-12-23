@@ -1,6 +1,6 @@
 import numpy as np
 
-from score import Song, line, third
+from score import Song, line
 
 song = Song(128)
 MINOR = [11, 1, 2, 4, 6, 7, 9]

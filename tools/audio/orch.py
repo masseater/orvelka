@@ -5,7 +5,7 @@ import os
 import numpy as np
 
 from band import Lane, cut
-from dsp import db, eq, pan, seeded, spread, stereo
+from dsp import db, pan, seeded, stereo
 from players import vsco
 from stock import HOME, SR, envelope, load, onset, raw
 

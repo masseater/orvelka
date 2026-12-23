@@ -1,12 +1,10 @@
-import functools
 import re
 
 import numpy as np
 
-import amp
-from dsp import ceiling, db, eq, pan, peak, punch, room, seeded, spread, squeeze, stereo, warm, wet
-from players import Drums, bass, growly, gtx, vsco
-from stock import SR, load, number
+from dsp import db, seeded
+from players import bass, gtx
+from stock import SR, number
 
 
 class Lane:
@@ -91,76 +89,3 @@ def bassline(events, seconds):
         x, _ = kit[("Mute_" if e["art"] == "m" else "Sus_") + ("Down" if down else "Up")].note(n, 0, rng)
         lane.add(cut(x.mean(axis=1), e["dur"], 0.02), e["at"] + float(rng.normal(0.001, 0.0022)), db(float(rng.normal(0, 0.7))))
     return lane.x[:, 0]
-
-
-PIECES = {
-    "K": ("kick_24/kick", ("kick", "oh", "sn")),
-    "S": ("snare_14/center", ("top", "btm", "oh")),
-    "R": ("snare_14/rimshot", ("top", "btm", "oh")),
-    "c": ("hihat_14/tc", ("cl", "oh")),
-    "C": ("hihat_14/cl", ("cl", "oh")),
-    "h": ("hihat_14/ho", ("cl", "oh")),
-    "q": ("hihat_14/qo", ("cl", "oh")),
-    "o": ("hihat_14/open", ("cl", "oh")),
-    "p": ("hihat_14/chik", ("cl", "oh")),
-    "1": ("tom_14/center", ("cl", "oh", "sn")),
-    "2": ("tom_15/center", ("cl", "oh", "sn")),
-    "3": ("tom_18/center", ("cl", "oh", "sn")),
-    "4": ("tom_22/center", ("cl", "oh", "sn")),
-    "r": ("ride_22/rd", ("cl", "oh")),
-    "b": ("ride_22/bl", ("cl", "oh")),
-    "A": ("crash_17/cr", ("cl", "oh")),
-    "B": ("crash_sizzle_17/cr", ("cl", "oh")),
-    "N": ("china_18/cn", ("cl", "oh")),
-}
-HATS = "cChqop"
-BUS = {"K": "kick", "S": "snare", "R": "snare", "1": "tom1", "2": "tom2", "3": "tom3", "4": "tom4", "r": "ride", "b": "ride", "A": "crash", "B": "crash", "N": "crash"}
-
-
-def beat(rows, bpm, start=0.0, steps=16):
-    step = 60 / bpm * 4 / steps
-    hits = []
-    for piece, line in rows.items():
-        cells = line.replace("|", "").replace(" ", "")
-        for i, c in enumerate(cells):
-            if c == ".":
-                continue
-            name = piece
-            if piece == "H":
-                name, vel = {"x": ("C", 0.62), "X": ("C", 0.86), "t": ("c", 0.45), "T": ("c", 0.7), "h": ("h", 0.7), "o": ("o", 0.8), "O": ("o", 0.98), "q": ("q", 0.72), "p": ("p", 0.6), "g": ("c", 0.22)}[c]
-            else:
-                vel = {"X": 1.0, "x": 0.84, "m": 0.66, "o": 0.5, "g": 0.2, "f": 0.3}.get(c)
-                if vel is None:
-                    vel = int(c) / 9
-            hits.append((start + i * step, name, vel))
-    return sorted(hits), start + max(len(l.replace("|", "").replace(" ", "")) for l in rows.values()) * step
-
-
-def drums(hits, seconds, name="kit"):
-    rng = seeded(name)
-    kit = Drums()
-    out = {}
-    lane = lambda k, ch=1: out.setdefault(k, Lane(seconds, ch))
-    hats = [at for at, p, _ in hits if p in HATS]
-    for at, piece, vel in hits:
-        folder, mics = PIECES[piece]
-        v = float(np.clip(vel + rng.normal(0, 0.035), 0.02, 1.0))
-        got = kit.hit(folder, mics, v, rng)
-        when = at + float(rng.normal(0, 0.0022 if piece in "KSR" else 0.0034)) + (0.002 if piece in "SR" else 0.0)
-        stop = None
-        if piece in HATS:
-            later = [h for h in hats if h > at + 0.01]
-            stop = later[0] - at + 0.006 if later else None
-        for mic, x in got.items():
-            x = cut(x, stop, 0.03) if stop else x
-            if mic == "oh":
-                lane("oh", 2).add(stereo(x), when)
-            elif mic == "sn":
-                lane("sn").add(x.mean(axis=1), when)
-            elif piece in HATS:
-                lane("hat").add(x.mean(axis=1), when)
-            elif mic == "btm":
-                lane("wire").add(x.mean(axis=1), when)
-            else:
-                lane(BUS[piece]).add(x.mean(axis=1), when)
-    return {k: (v.x if v.x.shape[1] == 2 else v.x[:, 0]) for k, v in out.items()}

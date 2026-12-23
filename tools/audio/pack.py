@@ -7,9 +7,8 @@ import sys
 import numpy as np
 import soundfile as sf
 
-from bank import SOUNDS
-from dsp import db, eq, peak
-from fx import BASE, fade
+from dsp import eq, peak
+from fx import BASE
 from stock import SR
 
 GAP = 0.09
@@ -46,6 +45,8 @@ def decode(path):
 
 
 def main():
+    from sfx import SOUNDS
+
     source, target = sys.argv[1:3]
     os.makedirs(target, exist_ok=True)
     parts, sounds, at = [], {}, 0
@@ -93,6 +94,5 @@ def main():
 
 
 if __name__ == "__main__":
-    import sfx
 
     main()

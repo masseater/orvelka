@@ -6,7 +6,7 @@ import re
 import numpy as np
 
 from band import Lane, cut
-from dsp import db, eq, pan, peak, seeded, squeeze, stereo
+from dsp import db, seeded, stereo
 from players import NOTE, keys
 from stock import HOME, SR, load, number, onset
 

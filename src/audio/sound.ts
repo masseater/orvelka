@@ -1,4 +1,4 @@
-import { type SimEvent, type World, bySlot } from "../sim/state.ts";
+import { type Fighter, type SimEvent, type World, bySlot, spec } from "../sim/state.ts";
 import { type Look, MACHINES, SYSTEM } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
@@ -32,9 +32,16 @@ interface Place {
   vol: number;
 }
 
+type Rank = "key" | "own" | "near" | "far";
+type Say = (name: SoundName, e: SimEvent, rank: Rank, cue?: Cue, wet?: number) => Voice | null;
+
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
+const PRESENCE = { near: 0.86, far: 0.48 } as const;
+const LATCH = 24;
+const JET = { own: 0.3, other: 0.26 };
 const HOLD: Partial<Record<Look, number>> = { tracer: 0.028, missile: 0.07, fin: 0.05 };
 const ALARM = { lock: "warnLock", shot: "warnShot", missile: "warnMissile", laser: "warnLaser", melee: "warnMelee", mine: "warnMine", line: "warnLine" } as const;
+const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.2, laser: 1.35, melee: 1.3, mine: 1.2, line: 1.4 } as const;
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "moor", "pose"] as const;
@@ -46,7 +53,9 @@ export class Sound {
   private bank = new Bank(`${import.meta.env.BASE_URL}audio/`);
   readonly music = new Music(`${import.meta.env.BASE_URL}audio/`);
   private out!: GainNode;
+  private key!: GainNode;
   private own!: GainNode;
+  private hum!: GainNode;
   private field!: GainNode;
   private veil!: BiquadFilterNode;
   private sfx!: GainNode;
@@ -62,6 +71,7 @@ export class Sound {
   private recent = new Map<string, number>();
   private gauge = new Map<number, number>();
   private fuel = new Map<number, number>();
+  private winding = new Map<string, Voice>();
   private bell = 0;
   private scene: Voice[] = [];
   private fatal: Voice | null = null;
@@ -90,16 +100,20 @@ export class Sound {
     limiter.release.value = 0.11;
     limiter.connect(c.destination);
     this.out = c.createGain();
-    this.out.gain.value = 0.86;
+    this.out.gain.value = 0.7;
     this.out.connect(limiter);
     this.sfx = c.createGain();
     this.ui = c.createGain();
+    this.key = c.createGain();
     this.own = c.createGain();
+    this.hum = c.createGain();
     this.field = c.createGain();
     this.veil = c.createBiquadFilter();
     this.veil.type = "lowpass";
     this.veil.frequency.value = 20000;
+    this.key.connect(this.sfx);
     this.own.connect(this.sfx);
+    this.hum.connect(this.veil);
     this.field.connect(this.veil).connect(this.sfx);
     this.sfx.connect(this.out);
     this.ui.connect(this.out);
@@ -166,6 +180,12 @@ export class Sound {
     node.setTargetAtTime(node === this.veil.frequency ? 20000 : 1, t + hold, back);
   }
 
+  private makeWay(depth: number, hold: number): void {
+    this.dip(this.field.gain, depth, hold, 0.12);
+    this.dip(this.hum.gain, depth, hold, 0.16);
+    this.dip(this.own.gain, Math.sqrt(depth), hold, 0.1);
+  }
+
   private locate(w: World, ears: Ear[]): (x: number, y: number, z: number) => Place {
     return (x, y, z) => {
       let best = { pan: 0, far: 1, vol: 0 };
@@ -188,12 +208,13 @@ export class Sound {
     this.music.clear();
     const place = this.locate(w, ears);
     const mine = (s: number): boolean => ears.some((e) => e.slot === s);
-    const say = (name: SoundName, e: SimEvent, own: boolean, cue: Cue = {}, wet = 1): Voice | null => {
-      const p = own ? { pan: 0, far: 0, vol: 1 } : place(e.x, e.y, e.z);
-      if (ears.length > 1 && own) p.pan = (ears.find((q) => q.slot === e.a || q.slot === e.b)?.bias ?? 0) * 0.8;
-      const gain = (cue.gain ?? 1) * (own ? 1 : p.vol * 0.86);
+    const say: Say = (name, e, rank, cue = {}, wet = 1) => {
+      const own = rank === "key" || rank === "own";
+      const at = place(e.x, e.y, e.z);
+      const side = ears.length > 1 ? (ears.find((q) => q.slot === e.a || q.slot === e.b)?.bias ?? 0) * 0.8 : rank === "key" ? at.pan * 0.4 : 0;
+      const gain = (cue.gain ?? 1) * (own ? 1 : at.vol * PRESENCE[rank as "near" | "far"]);
       if (gain < 0.035) return null;
-      return this.bank.play(c, name, this.bus(p, own ? this.own : this.field, wet * (own ? 0.5 : 1)), { ...cue, gain });
+      return this.bank.play(c, name, this.bus(own ? { pan: side, far: 0, vol: 1 } : at, rank === "key" ? this.key : own ? this.own : this.field, wet * (own ? 0.5 : 1)), { ...cue, gain });
     };
     for (const e of w.events) this.tell(w, e, mine, say, ears);
     for (const h of bodies) this.jet(h, place, mine(h.slot), say);
@@ -204,110 +225,115 @@ export class Sound {
     this.music.heat = this.pressure(w, ears);
   }
 
-  private tell(w: World, e: SimEvent, mine: (s: number) => boolean, say: (name: SoundName, e: SimEvent, own: boolean, cue?: Cue, wet?: number) => Voice | null, ears: Ear[]): void {
+  private tell(w: World, e: SimEvent, mine: (s: number) => boolean, say: Say, ears: Ear[]): void {
     const own = mine(e.a);
+    const ours = own || mine(e.b);
     const actor = bySlot(w, e.a);
+    const toMe = actor !== undefined && mine(actor.target);
+    const act: Rank = own ? "own" : "far";
+    const deed: Rank = own ? "own" : toMe ? "near" : "far";
+    const blow: Rank = ours ? "key" : "far";
+    const news: Rank = ours ? "key" : "near";
+    const heft = weight(actor?.machine ?? 0);
     switch (e.t) {
       case "shoot": {
         const look = e.s.split("|")[1] as Look;
-        if (look === "laser") say("laserOn", e, own);
-        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(isSound(look) ? look : "shell", e, own, { rate: weight(actor?.machine ?? 0) });
+        if (look === "laser") say("laserOn", e, deed);
+        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(isSound(look) ? look : "shell", e, deed, { rate: heft });
         break;
       }
       case "hit": {
-        const gave = mine(e.b);
-        const by = bySlot(w, e.b);
-        const blow = by?.act?.weapon === "melee";
+        const melee = bySlot(w, e.b)?.act?.weapon === "melee";
         if (!this.once(`hit${e.a}`, 0.03)) break;
         if (own) {
           const heavy = e.v >= 95;
-          say(heavy ? "maul" : "hurt", e, true, { gain: clamp(0.7 + e.v / 150, 0.75, 1.15) });
-          this.dip(this.field.gain, heavy ? 0.35 : 0.55, 0.12, 0.16);
+          this.makeWay(heavy ? 0.3 : 0.45, 0.12);
           if (heavy) this.dip(this.veil.frequency, 900, 0.2, 0.18);
           this.music.dip(heavy ? 0.4 : 0.65, 0.18);
+          say(heavy ? "maul" : "hurt", e, "key", { gain: clamp(0.7 + e.v / 150, 0.75, 1.15) });
         } else {
-          say(blow ? "cut" : e.v >= 90 ? "crush" : "hit", e, gave, { gain: clamp(0.65 + e.v / 160, 0.65, 1.1) * (gave ? 0.92 : 1) });
+          const crush = !melee && e.v >= 90;
+          if (ours) {
+            this.makeWay(crush ? 0.35 : 0.5, crush ? 0.12 : 0.07);
+            this.music.dip(crush ? 0.6 : 0.8, 0.1);
+          }
+          say(melee ? "cut" : crush ? "crush" : "hit", e, blow, { gain: clamp(0.72 + e.v / 200, 0.72, 1.15) });
         }
         break;
       }
       case "guard":
-        if (this.once(`gd${e.a}`, 0.05)) say("guard", e, own || mine(e.b));
-        break;
       case "deflect":
-        if (this.once(`gd${e.a}`, 0.05)) say("deflect", e, own);
+        if (!this.once(`gd${e.a}`, 0.05)) break;
+        if (ours) this.makeWay(0.55, 0.06);
+        say(e.t, e, blow);
         break;
       case "counter":
-        say("counter", e, own || mine(e.b));
-        break;
       case "clash":
-        say("clash", e, own || mine(e.b));
+        if (ours) this.makeWay(0.4, 0.14);
+        say(e.t, e, news);
         break;
       case "blast":
-        say(e.v >= 9 ? "boom" : "blast", e, false, { gain: clamp(0.7 + e.v / 24, 0.7, 1.2) });
+        say(e.v >= 9 ? "boom" : "blast", e, "near", { gain: clamp(0.7 + e.v / 24, 0.7, 1.2) });
         break;
       case "wall":
       case "fizzle":
-        if (this.once("wall", 0.035)) say("tick", e, false);
+        if (this.once("wall", 0.035)) say("tick", e, "far");
         break;
       case "kill":
-        this.fatal = say("kill", e, own || mine(e.b), { gain: own || mine(e.b) ? 1 : 1.5 });
+        if (ours) this.makeWay(0.25, 0.3);
+        this.fatal = say("kill", e, news, { gain: ours ? 1 : 1.5 });
         this.music.dip(0.3, 0.7);
         if (own) this.dip(this.veil.frequency, 700, 0.5, 0.4);
         break;
       case "dash":
-        say("dash", e, own, { rate: weight(actor?.machine ?? 0), gain: own ? 0.9 : 0.8 });
+        say("dash", e, act, { rate: heft, gain: 0.8 });
         break;
       case "step":
-        say(e.v ? "cancel" : "step", e, own, { gain: own ? 1 : 0.8 });
+        say(e.v ? "cancel" : "step", e, act);
         break;
       case "jump":
-        say("jump", e, own, { rate: weight(actor?.machine ?? 0), gain: own ? 0.8 : 0.7 });
+        say("jump", e, act, { rate: heft, gain: 0.7 });
         break;
       case "land":
-        say(e.v ? "stomp" : "land", e, own, { rate: weight(actor?.machine ?? 0) });
+        say(e.v ? "stomp" : "land", e, own ? "own" : e.v && toMe ? "near" : "far", { rate: heft });
         break;
       case "down":
-        say("down", e, own);
+        say("down", e, deed);
         break;
       case "wake":
-        say("wake", e, own, { gain: 0.8 });
+        say("wake", e, act, { gain: 0.8 });
         break;
       case "swing":
-        say(e.v >= 2 ? "heave" : "swing", e, own, { rate: weight(actor?.machine ?? 0) });
+        say(e.v >= 2 ? "heave" : "swing", e, deed, { rate: heft });
         break;
       case "empty":
-        if (own) say("empty", e, true, {}, 0);
+        if (own) say("empty", e, "own", {}, 0);
         break;
       case "charge":
-        if (own || this.once(`ch${e.a}`, 0.5)) say("charge", e, own, { gain: own ? 0.9 : 0.7 });
+        if (own) say(e.v ? "dash" : "aim", e, "own", e.v ? { rate: heft * 1.14, gain: 0.6 } : { gain: 0.8 });
         break;
       case "burst":
-        say("burst", e, own, { gain: own ? 1 : 1.3 }, 1.4);
+        if (own) this.makeWay(0.45, 0.5);
+        say("burst", e, own ? "key" : "near", { gain: own ? 1 : 1.5 }, 1.4);
         this.music.dip(0.45, 1.1);
-        if (own) this.dip(this.field.gain, 0.5, 0.5, 0.4);
         break;
       case "super":
-        say("finisher", e, own, { gain: own ? 1 : 1.2 }, 1.4);
+        say("finisher", e, own ? "key" : "near", { gain: own ? 1 : 1.3 }, 1.4);
         this.music.dip(0.5, 0.7);
         break;
       case "burstEnd":
-        say("calm", e, own);
+        say("calm", e, act);
         break;
       case "splice":
-        if (own || mine(e.b)) say("splice", e, true, {}, 0.8);
-        else say("splice", e, false, { gain: 0.8 });
+        say("splice", e, blow, { gain: ours ? 1 : 0.8 }, 0.8);
         break;
       case "haul":
-        say("haul", e, own || mine(e.b), { gain: 1.05 });
-        break;
       case "snap":
-        say("snap", e, own || mine(e.b), { gain: 1.1 });
+      case "trip":
+        say(e.t, e, news, { gain: 1.05 });
         break;
       case "taut":
-        say("taut", e, own || mine(e.b));
-        break;
-      case "trip":
-        say("trip", e, own || mine(e.b), { gain: 1.05 });
+        say("taut", e, news);
         break;
       case "lineReady":
         if (ears.some((q) => bySlot(w, q.slot)!.team === actor?.team)) this.bank.play(this.ctx!, "ready", this.ui, { gain: 0.8 });
@@ -319,13 +345,13 @@ export class Sound {
         if (own) this.bank.play(this.ctx!, "order", this.ui);
         break;
       case "mode":
-        say("mode", e, own);
+        say("mode", e, act);
         break;
       case "tow":
-        say("tow", e, own || mine(e.b));
+        say("tow", e, news);
         break;
       case "spawn":
-        say("spawn", e, own, { gain: own ? 1 : 0.8 });
+        say("spawn", e, own ? "own" : "near", { gain: own ? 1 : 0.8 });
         break;
       case "over":
         this.music.close(this.outcome(w, ears), 2.6);
@@ -349,7 +375,7 @@ export class Sound {
       const own = !f || mine(f.slot);
       const p = own ? { pan: 0, far: 0, vol: 1 } : place(f.x, f.y, f.z);
       const near = own ? 1 : Math.max(0.45, p.vol);
-      const say = (name: SoundName, gain: number, rate = 1, wet = 1): Voice | null => this.bank.play(c, name, this.bus({ ...p, far: p.far * 0.5 }, this.sfx, wet), { gain: gain * near, rate });
+      const say = (name: SoundName, gain: number, rate = 1, wet = 1): Voice | null => this.bank.play(c, name, this.bus({ ...p, far: p.far * 0.5 }, this.key, wet), { gain: gain * near, rate });
       const heft = f ? weight(f.machine) : 1;
       const opening = OPENING.find((n) => n === q.name);
       if (opening) {
@@ -368,13 +394,13 @@ export class Sound {
         this.fatal = null;
         say("final", 1, 1, 1.4);
         this.music.dip(0.12, 1.5);
-        this.dip(this.field.gain, 0.4, 1.1, 0.4);
+        this.makeWay(0.4, 1.1);
       } else if (q.name === "fall") say("fall", 0.6 + q.k * 0.4, heft, 1.4);
       else if (q.name === "win" || q.name === "lose" || q.name === "draw") this.music.close(q.name === "win" ? 1 : q.name === "lose" ? -1 : 0, 0.03);
     }
   }
 
-  private jet(h: Body, place: (x: number, y: number, z: number) => Place, own: boolean, say: (name: SoundName, e: SimEvent, own: boolean, cue?: Cue) => Voice | null): void {
+  private jet(h: Body, place: (x: number, y: number, z: number) => Place, own: boolean, say: Say): void {
     const c = this.ctx!;
     const t = c.currentTime;
     let j = this.jets.get(h.slot);
@@ -383,7 +409,7 @@ export class Sound {
       tone.type = "lowpass";
       tone.frequency.value = 400;
       const pan = c.createStereoPanner();
-      tone.connect(pan).connect(own ? this.own : this.field);
+      tone.connect(pan).connect(this.hum);
       const voice = this.bank.play(c, "boost", { head: tone, nodes: [tone, pan] }, { gain: 0, loop: true });
       if (!voice) return;
       j = { voice, tone, pan };
@@ -391,11 +417,11 @@ export class Sound {
     }
     const p = place(h.x, h.y, h.z);
     const heat = clamp(h.heat, 0, 1.25);
-    j.voice.gain.gain.setTargetAtTime(heat ** 1.3 * (own ? 0.5 : 0.62 * p.vol), t, 0.045);
+    j.voice.gain.gain.setTargetAtTime(heat ** 1.3 * (own ? JET.own : JET.other * p.vol), t, 0.045);
     j.voice.node.playbackRate.setTargetAtTime(0.82 + heat * 0.42, t, 0.07);
     j.tone.frequency.setTargetAtTime((420 + heat * 7600) * (1 - p.far * 0.7), t, 0.05);
     j.pan.pan.setTargetAtTime(own ? 0 : p.pan, t, 0.05);
-    if (h.plant) say("walk", { t: "land", a: h.slot, b: -1, x: h.x, y: h.y, z: h.z, v: 0, s: "" }, own, { gain: own ? 0.9 : 0.8 });
+    if (h.plant) say("walk", { t: "land", a: h.slot, b: -1, x: h.x, y: h.y, z: h.z, v: 0, s: "" }, own ? "own" : "far");
   }
 
   private beams(w: World, place: (x: number, y: number, z: number) => Place, mine: (s: number) => boolean): void {
@@ -466,18 +492,37 @@ export class Sound {
         const gap = t.kind === "lock" ? 1.7 : t.kind === "melee" ? 0.21 : t.kind === "laser" ? 0.19 : t.kind === "line" ? 0.3 : 0.31 - t.near * 0.19;
         if (c.currentTime - (this.alarmAt.get(key) ?? -9) < gap) continue;
         this.alarmAt.set(key, c.currentTime);
+        if (t.kind === "melee" || t.kind === "laser") this.music.dip(0.78, 0.12);
         const p = { pan: ears.length > 1 ? ear.bias : -Math.sin(bearing) * 0.9, far: behind ? 0.3 : 0, vol: 1 };
-        this.bank.play(c, ALARM[t.kind], this.bus(p, this.ui, 0), { pick: 0, gain: t.kind === "lock" ? 0.55 : 0.6 + t.near * 0.3, rate: (behind ? 0.75 : 1) * (t.kind === "shot" || t.kind === "missile" ? 1 + t.near * 0.16 : 1) });
+        this.bank.play(c, ALARM[t.kind], this.bus(p, this.ui, 0), { pick: 0, gain: URGENCY[t.kind] * (t.kind === "lock" ? 1 : 0.7 + t.near * 0.35), rate: (behind ? 0.75 : 1) * (t.kind === "shot" || t.kind === "missile" ? 1 + t.near * 0.16 : 1) });
       }
     });
+  }
+
+  private wind(f: Fighter, bias: number): void {
+    const c = this.ctx!;
+    const { charge, actions } = spec(f);
+    const kinds = [["shot", charge.shot, f.input.shotHold, 1], ["melee", actions.chargeMelee ? charge.melee : 0, f.input.meleeHold, 0.92]] as const;
+    for (const [kind, need, hold, rate] of kinds) {
+      const key = `${kind}${f.slot}`;
+      const v = this.winding.get(key);
+      if (need > LATCH && hold === need - LATCH) {
+        const next = this.bank.play(c, "charge", this.bus({ pan: bias, far: 0, vol: 1 }, this.own, 0), { gain: 0.9, rate });
+        if (next) this.winding.set(key, next);
+      } else if (v && hold < need - LATCH) {
+        if (v.ends > c.currentTime + 0.35) this.bank.end(v, c, 0.03);
+        this.winding.delete(key);
+      }
+    }
   }
 
   private clock(w: World, ears: Ear[]): void {
     const c = this.ctx!;
     for (const e of ears) {
       const f = bySlot(w, e.slot)!;
+      this.wind(f, ears.length > 1 ? e.bias * 0.8 : 0);
       const was = this.gauge.get(e.slot) ?? f.ex;
-      for (const k of [50, 100]) if (was < k && f.ex >= k && !f.burstLeft) this.bank.play(c, "gauge", this.ui, { pick: 0, gain: 0.7, rate: k === 100 ? 1.122 : 1 });
+      for (const k of [50, 100]) if (was < k && f.ex >= k && !f.burstLeft) this.bank.play(c, "gauge", this.ui, { pick: k === 100 ? 1 : 0, gain: k === 100 ? 1.1 : 0.95 });
       this.gauge.set(e.slot, f.ex);
       if (f.boost <= 0 && (this.fuel.get(e.slot) ?? 0) > 0 && f.hp > 0) this.bank.play(c, "spent", this.bus({ pan: ears.length > 1 ? e.bias * 0.8 : 0, far: 0, vol: 1 }, this.own, 0.4), { gain: 0.9 });
       this.fuel.set(e.slot, f.boost);
@@ -502,7 +547,7 @@ export class Sound {
     if (!this.ctx) return;
     const c = this.ctx;
     const name = ({ move: "move", ok: "ok", back: "leave", go: "depart", count: "count", last: "count", done: "gauge" } as const)[kind];
-    void this.bank.opened.then(() => this.bank.play(c, name, this.ui, kind === "count" ? { pick: 0 } : kind === "last" ? { pick: 1 } : {}));
+    void this.bank.opened.then(() => this.bank.play(c, name, this.ui, kind === "count" || kind === "done" ? { pick: 0 } : kind === "last" ? { pick: 1 } : {}));
   }
 
   quiet(): void {
@@ -518,7 +563,9 @@ export class Sound {
     this.jets.clear();
     this.lasers.clear();
     this.strain.clear();
+    for (const v of this.winding.values()) if (v.ends > c.currentTime) this.bank.end(v, c, 0.03);
     this.gauge.clear();
     this.fuel.clear();
+    this.winding.clear();
   }
 }

@@ -10,7 +10,7 @@ import soundfile as sf
 import check
 import press
 import studio
-from dsp import db, peak, stereo
+from dsp import peak, stereo
 from stock import SR
 
 

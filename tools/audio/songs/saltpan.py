@@ -4,7 +4,6 @@ from score import Song, line, third
 
 song = Song(156)
 MINOR = [2, 4, 5, 7, 9, 10, 0]
-DORIAN = [2, 4, 5, 7, 9, 11, 0]
 
 R1 = "D25!s2 D2m1 D2m1 D2m2 F25s2 D2m1 D2m1 D2m2 G25s2 F25s2"
 R2 = "D25!s2 D2m1 D2m1 D2m2 C35s3 A25s3 G25s2 F25s2"

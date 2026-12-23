@@ -1,8 +1,7 @@
-import numpy as np
 
-from bank import pool, sound
-from dsp import eq, squeeze
-from fx import back, bend, coil, decay, even, fade, layer, sweep, swell, take, through, unit, vol
+from bank import sound
+from dsp import eq
+from fx import bend, coil, decay, even, layer, sweep, take, unit, vol
 
 RIFLE = ["g:Tikka/W_29P.wav", "g:AR-15/D_32P.wav", "g:Mosin Nagant/M_21P.wav", "g:SKS/U_14P.wav", "g:1917/B_24P.wav"]
 HEAVY = ["g:Nova/O_21P.wav", "g:Mossberg/N_30P.wav"]
@@ -226,14 +225,14 @@ def laserOn(i, r):
     rise = pew(i, r, 0.12, 1000)
     burst = vol(hiss(r, [(0, 600), (0.12, 3200), (0.5, 1500), (1.0, 700)], 1.0, 1.5), [(0, -12), (0.05, 0), (0.4, -6), (1.0, -40)])
     low = decay(eq(take("f:189778", 1.1, hit=i, semi=-4), ("lp", 900)), 1.1)
-    arc = vol(take("f:341609", 1.0, at=1 + i, semi=2), [(0, 0), (0.3, -4), (1.0, -40)])
+    arc = vol(eq(take("f:396240", 1.0, at=1.62 + 1.1 * i, semi=-3), ("hp", 160)), [(0, 0), (0.3, -4), (1.0, -40)])
     return layer((crack, -2), (rise, -2), (burst, -3), (low, 0), (arc, -8))
 
 
 @sound(-18, 2, 1.1, drive=2)
 def laserOff(i, r):
     fall = vol(hiss(r, [(0, 2600), (0.3, 700), (1.0, 220)], 1.0, 2), [(0, 0), (0.2, -5), (1.0, -45)])
-    arc = bend(take("f:341612", 1.0, at=0.5 + i), [(0, 0), (0.7, -14)], 0.7)
+    arc = bend(take("f:396240", 1.0, at=2.2 + i), [(0, 0), (0.7, -14)], 0.7)
     arc = vol(arc, [(0, 0), (0.7, -45)])
-    vent = vol(eq(take("f:386370", 0.7, semi=-3), ("hp", 300)), [(0, -20), (0.1, 0), (0.7, -30)])
-    return layer((fall, 0), (arc, -4), (vent, -9, 120))
+    vent = vol(eq(take("f:386182", 0.7, semi=-6, tail=0.4), ("hp", 300)), [(0, -20), (0.06, 0), (0.7, -34)])
+    return layer((fall, 0), (arc, -6), (vent, -9, 120))

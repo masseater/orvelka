@@ -1,10 +1,8 @@
-from arms import HEAVY, PUFF, RIFLE, WIRE, hiss, launch
+from arms import HEAVY, PUFF, WIRE
 from bank import pool, sound
 from dsp import eq
-from fx import back, bend, coil, decay, even, fade, layer, pad, scatter, swell, take, through, unit, vol, wide
+from fx import bend, coil, decay, even, layer, take, unit, vol
 
-CRASH = ["f:340566", "f:177959", "f:340566", "f:177959"]
-PLATE = ["f:340494", "f:340495", "f:340494", "f:340495"]
 CLASH = pool("20-sword-sound-effects-attacks-and-clashes/**/sword_clash.*")
 SLASH = pool("20-sword-sound-effects-attacks-and-clashes/**/sword.*")
 IRON = pool("33-metal-clang-sounds-cast-iron-pans/**/*.wav")
@@ -116,7 +114,7 @@ def kill(i, r):
     first = maul(i, r)
     rip = vol(eq(take("f:367438", 0.6, at=1.2 + 0.7 * i, semi=-7), ("hp", 250)), [(0, -20), (0.2, 0), (0.6, -20)])
     second = boom(i, r)
-    wreck = decay(eq(take(["f:245581", "f:177959", "f:245581"][i], 2.6, at=[2.0, 0.2, 2.4][i], semi=-6, tail=1.2), ("lp", 5200)), 2.6)
+    wreck = decay(eq(take("f:177959", 2.6, at=0.24, semi=[-7, -4, -10][i], tail=1.2), ("lp", 5200)), 2.6)
     drop = decay(eq(take("f:386215", 1.4, semi=-9, tail=0.6), ("lp", 4500)), 1.2)
     sigh = vol(eq(take("f:73257", 2.4, at=2 + 4 * i, semi=-3), ("hp", 120), ("lp", 2600)), [(0, -30), (0.7, 0), (2.4, -34)])
     return layer((first, -2), (rip, -8, 130), (second, 0, 300), (wreck, -7, 420), (drop, -9, 1150), (sigh, -11, 900))

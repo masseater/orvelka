@@ -13,11 +13,10 @@ import lead
 import orch
 import soft
 import voice
-from band import Lane, cut
-from dsp import ceiling, db, eq, follow, pan, peak, punch, rms, room, seeded, spread, squeeze, stereo, warm, wet
+from band import Lane
+from dsp import ceiling, db, eq, follow, pan, peak, rms, room, seeded, squeeze, stereo, warm, wet
 from fx import clip, loop, take
-from score import line
-from stock import HOME, SR, hz, number
+from stock import HOME, SR, number
 
 TAKES = os.path.join(HOME, "takes")
 os.makedirs(TAKES, exist_ok=True)

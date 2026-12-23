@@ -2,9 +2,9 @@ import studio
 from bank import sound
 from dsp import eq
 from stock import SR, number
-from fx import back, bend, decay, layer, swell, take, vol, wide
+from fx import bend, decay, layer, take, vol, wide
 from hits import GOOD, STOMP, boom, debris, iron, maul
-from moves import SERVO, WHIP
+from moves import SERVO
 from signals import WINCH, horn, thrum
 
 

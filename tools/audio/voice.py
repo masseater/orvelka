@@ -9,9 +9,7 @@ from numba import njit
 from scipy import signal
 
 from dsp import db, eq, pan, seeded
-from stock import CACHE, HOME, SR, hz
-
-VOWELS = "aeiou"
+from stock import HOME, SR, hz
 
 
 @njit(cache=True)

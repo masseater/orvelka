@@ -1,14 +1,13 @@
 import functools
 import glob
 import os
-import re
 
 import numpy as np
 from scipy import signal
 
 from band import Lane, cut
-from dsp import db, eq, peak, punch, room, seeded, spread, squeeze, stereo, warm, wet
-from stock import CACHE, HOME, SR, catalog, envelope, load, raw
+from dsp import db, eq, peak, punch, seeded, squeeze, warm, wet
+from stock import HOME, SR, catalog, envelope, load, raw
 
 PIECES = {
     "K": ("KDrumR", "KDrumL"),

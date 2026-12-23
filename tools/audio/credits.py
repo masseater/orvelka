@@ -8,10 +8,9 @@ PACKS = [
     ("[VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)", "Sam Gossner ほか", "弦、金管、ハープ、大太鼓、ティンパニ、金床", "CC0"),
     ("[CrocellKit](https://drumgizmo.org/wiki/doku.php?id=kits:crocellkit)", "Drum samples provided by DrumGizmo.org", "ドラム", "CC BY 4.0"),
     ("[VocalSet](https://zenodo.org/records/1193957)", "Julia Wilkins、Prem Seetharaman、Alison Wahl、Bryan Pardo", "合唱と掛け声", "CC BY 4.0"),
-    ("[METAL-GTX、Epic Tom、Standard Bass V2](https://unreal-instruments.wixsite.com/unreal-instruments)", "Unreal Instruments", "歪ませたギター、低い太鼓、ベース", "作品への利用は自由、音源の再配布は禁止"),
+    ("[METAL-GTX、Standard Bass V2](https://unreal-instruments.wixsite.com/unreal-instruments)", "Unreal Instruments", "歪ませたギター、ベース", "作品への利用は自由、音源の再配布は禁止"),
     ("[Black And Green Guitars](https://github.com/sfzinstruments/karoryfer.black-and-green-guitars)", "Karoryfer Samples", "メニューと負けの曲のギター", "CC0"),
     ("[Meatbass](https://github.com/sfzinstruments/karoryfer.meatbass)", "Karoryfer Samples", "コントラバス、綱の鳴り", "CC0"),
-    ("[War Tuba](https://github.com/sfzinstruments/karoryfer.war-tuba)", "Karoryfer Samples", "低い金管", "CC0"),
     ("[Virtuosity Drums](https://github.com/sfzinstruments/virtuosity_drums)", "Versilian Studios、Karoryfer Samples", "メニューの軽い打楽器", "CC0"),
     ("[Sonic Palimpsest の残響](https://research.kent.ac.uk/sonic-palimpsest/impulse-responses/)", "University of Kent", "船渠、帆布の作業場、地下室の響き", "CC BY 4.0"),
     ("[The Free Firearm Sound Library](https://opengameart.org/content/the-free-firearm-sound-library)", "bart", "射撃と爆発", "CC0"),
@@ -53,7 +52,7 @@ def main():
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 {len(ids)}本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 {len(ids)}本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 {table(("録音集", "作者"), [(f"[{clean(p['title'])}]({p['url']})", clean(p["author"])) for p in art])}
 

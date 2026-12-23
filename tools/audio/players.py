@@ -1,11 +1,7 @@
-import functools
-import os
 import re
 
-import numpy as np
 
-from dsp import db, seeded
-from stock import SR, catalog, find, load, number, raw, tuned
+from stock import SR, catalog, find, load, number, tuned
 
 NOTE = r"([a-gA-G](?:#|b)?-?\d)"
 
@@ -62,17 +58,6 @@ def bass(kind):
     return keys("bass_" + kind, "bass/**/*.flac", parse, -12)
 
 
-def growly(kind):
-    pat = re.compile(NOTE.lower() + r"_(pp|p|mp|mf|f|ff|fff)_rr(\d+)\.wav")
-    order = ["pp", "p", "mp", "mf", "f", "ff", "fff"]
-
-    def parse(n):
-        m = pat.fullmatch(n)
-        return m and (number(m[1]), order.index(m[2]), int(m[3]))
-
-    return keys("growly_" + kind, f"growly/{kind}/*.wav", parse)
-
-
 def vsco(path, name):
     pat = re.compile(r".*?_?" + NOTE + r"_(?:v(\d+)(?:_(?:RR|rr)?(\d+))?.*|([pf]))\.wav")
 
@@ -81,31 +66,3 @@ def vsco(path, name):
         return m and (number(m[1]), int(m[2]) if m[2] else "pf".index(m[4]), int(m[3] or 1))
 
     return keys("vsco_" + name, f"vsco/{path}/*.wav", parse, 0 if "Solo Violin" in path else 12)
-
-
-@functools.lru_cache(maxsize=None)
-def take(folder, mics):
-    out = {}
-    for mic in mics:
-        for p in find(f"rusty/Samples/{folder}/{mic}/*.flac"):
-            m = re.search(r"_vl(\d+)_rr(\d+)", os.path.basename(p))
-            if m:
-                out.setdefault(int(m[1]), {}).setdefault(int(m[2]), {})[mic] = p
-    return out
-
-
-class Drums:
-    def __init__(self):
-        self.last = {}
-
-    def hit(self, folder, mics, vel, rng):
-        table = take(folder, mics)
-        layers = sorted(table)
-        at = np.clip(vel, 0, 1) * (len(layers) - 1)
-        vl = layers[int(round(at))]
-        rounds = sorted(k for k, v in table[vl].items() if len(v) == len(mics))
-        pick = int(rng.integers(len(rounds)))
-        if len(rounds) > 1 and self.last.get((folder, vl)) == pick:
-            pick = (pick + 1) % len(rounds)
-        self.last[(folder, vl)] = pick
-        return {mic: load(p) for mic, p in table[vl][rounds[pick]].items()}
