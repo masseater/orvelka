@@ -3,14 +3,14 @@ import * as cam from "../cameras.ts";
 import { STRINGS, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
 import { type MachineSpec, type ShotSpec, type Spawn, shot, sides, spread, stage, swing } from "../moves.ts";
 
-const GUN: [number, number, number] = [6.4, 10, 6];
+const GUN: [number, number, number] = [5.8, 10.2, 9.4];
 const AWAY: [number, number, number] = [30, 11, 4];
 const ray = (o: Partial<ShotSpec> = {}): ShotSpec =>
   shot({ look: "laser", kind: "laser", dmg: 15, corr: 0.045, down: 0.3, speed: 17, home: 0.42 * DEG, radius: 1.5, life: 42, every: 3, pierce: true, ...o });
 const round = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "bolt", dmg: 52, corr: 0.24, down: 1.35, speed: 6, home: 0.44 * DEG, radius: 1.1, life: 100, ...o });
 const torpedo = (o: Partial<ShotSpec> = {}): ShotSpec => shot({ look: "torpedo", dmg: 28, corr: 0.13, down: 0.8, speed: 3.2, home: 1.5 * DEG, radius: 1, life: 150, blast: 4, ...o });
 const salvo = (from: [number, number, number], at: number): Spawn[] =>
-  spread(3, (i) => sides((s): Spawn => ({ at: at + i * 3, from: [s * from[0], from[1] + i * 1.4, from[2]], yaw: -s * (26 + i * 10) * DEG, pitch: (12 + i * 8) * DEG, shot: torpedo() }))).flat();
+  spread(3, (i) => sides((s): Spawn => ({ at: at + i * 3, from: [s * (from[0] + (i - 1) * 0.95), from[1], from[2]], yaw: -s * (26 + i * 10) * DEG, pitch: (12 + i * 8) * DEG, shot: torpedo() }))).flat();
 
 export const outrigger: MachineSpec = {
   id: "outrigger", draft: true, name: "OUTRIGGER", kana: "アウトリガー", cost: 2000, role: "砲撃・張り出し射撃",
@@ -36,13 +36,13 @@ export const outrigger: MachineSpec = {
         id: "outrigger.fly.main", label: "舷側砲", help: "変形中。左右の浮きから交互に、前寄りの向きへ撃ち続ける", weapon: "shot", feed: "outrigger.main",
         use: { for: "poke", at: [30, 170], weight: 5 },
         start: 9, total: 26, move: "free", face: "keep", loop: { from: 9, to: 24, swap: true },
-        spawns: [{ at: 9, from: [9, 6, 6], nose: 38 * DEG, shot: round({ dmg: 47 }) }],
+        spawns: [{ at: 9, from: [6.4, 3.4, 6.7], nose: 38 * DEG, shot: round({ dmg: 47 }) }],
       },
       sub: {
         id: "outrigger.fly.sub", label: "艇首魚雷", help: "変形中。舳先の左右から短い魚雷を放つ", weapon: "shot", feed: "outrigger.sub",
         use: { for: "poke", at: [40, 170], weight: 3.6 },
         start: 10, total: 30, move: "free", face: "keep",
-        spawns: salvo([8, 5, 8], 10),
+        spawns: salvo([3.7, 5.6, 4.4], 10),
       },
       spShot: {
         id: "outrigger.fly.spshot", label: "投下機雷", help: "変形中。真下へ機雷を落としていく。長く残り、着地をふさぐ", weapon: "shot", ammo: { max: 2, reload: 480, mode: "all" },
@@ -81,7 +81,7 @@ export const outrigger: MachineSpec = {
       id: "outrigger.sub", label: "短魚雷", help: "左右から3本ずつ。遅いが、大きく曲がって追い続ける", weapon: "shot", ammo: { max: 2, reload: 400, mode: "each" },
       use: { for: "poke", at: [40, 180], weight: 1.9 },
       start: 13, total: 40, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(6, 36),
-      spawns: salvo([5, 13, 2], 13),
+      spawns: salvo([3.7, 13.9, 1.6], 13),
     }],
     spShot: {
       id: "outrigger.spshot", label: "浮き送り", help: "両腕の浮きを左右へ送り出す。もう一度押すと呼び戻す", weapon: "special",
@@ -92,7 +92,7 @@ export const outrigger: MachineSpec = {
           id: "outrigger.spshot.fore", label: "挟み照射", help: "左右の浮きから細い照射を外へ開いて撃ち、相手へ向けて閉じる。横へ逃げる相手を捕まえる。浮きを離していれば、離れた所から挟む", weapon: "shot", ammo: { max: 1, reload: 900, mode: "all" },
           use: { for: "punish", at: [50, 180], weight: 2.4 },
           start: 22, total: 80, move: "stop", slip: 0.88, face: "follow", camera: cam.beam(22, 66, { orbit: 8, dolly: 1.12 }),
-          spawns: sides((s) => ({ at: 22, from: [s * 6.4, 10, 6], away: [s * AWAY[0], AWAY[1], AWAY[2]], yaw: -s * 9 * DEG, shot: ray() })),
+          spawns: sides((s) => ({ at: 22, from: [s * GUN[0], GUN[1], GUN[2]], away: [s * AWAY[0], AWAY[1], AWAY[2]], yaw: -s * 9 * DEG, shot: ray() })),
         },
       },
     },
@@ -114,13 +114,13 @@ export const outrigger: MachineSpec = {
       id: "outrigger.cs", label: "挟み砲", help: "左右の浮きから撃った2発が、相手のところで交わる", weapon: "shot",
       use: { for: "punish", at: [40, 180], weight: 2.2 },
       start: 16, total: 48, move: "stop", slip: 0.93, face: "follow", camera: cam.burst(16),
-      spawns: sides((s) => ({ at: 16, from: [s * 9, 11, 5], away: [s * AWAY[0], AWAY[1], AWAY[2]], shot: shot({ look: "shell", dmg: 66, corr: 0.3, down: 2.5, hit: "knock", speed: 7.4, home: 0.3 * DEG, radius: 1.6, blast: 5 }) })),
+      spawns: sides((s) => ({ at: 16, from: [s * GUN[0], GUN[1], GUN[2]], away: [s * AWAY[0], AWAY[1], AWAY[2]], shot: shot({ look: "shell", dmg: 66, corr: 0.3, down: 2.5, hit: "knock", speed: 7.4, home: 0.3 * DEG, radius: 1.6, blast: 5 }) })),
     },
     super: {
       id: "outrigger.super", label: "両舷斉射", help: "覚醒中の一度きり。左右へ広げた浮きと胴の砲で撃ち込み続ける", weapon: "shot",
       start: 28, total: 124, move: "stop", slip: 0.88, face: "follow", armor: { from: 1, to: 28 }, noDash: true, camera: cam.reveal(20, 114, { dolly: 1.3 }),
       spawns: spread(7, (i) => sides((s): Spawn => ({ at: 28 + i * 9, from: [s * (18 + i * 2), 11, 4], shot: round({ dmg: 48, corr: 0.05, down: 0.42, speed: 6.8, home: 0.5 * DEG, radius: 1.5 }) }))).flat()
-        .concat([{ at: 92, from: [0, 12, 8], shot: shot({ look: "lance", dmg: 112, corr: 0.1, down: 5, hit: "hard", speed: 8.6, home: 0.3 * DEG, radius: 2.2 }) }]),
+        .concat([{ at: 92, from: [0, 11, 3], shot: shot({ look: "lance", dmg: 112, corr: 0.1, down: 5, hit: "hard", speed: 8.6, home: 0.3 * DEG, radius: 2.2 }) }]),
     },
   },
   melee: {

@@ -92,6 +92,8 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   const nacre = like(17);
   const pebble = like(18);
   const scaly = like(19);
+  const cane = like(20);
+  const wicker = like(21);
   const soft = max(tyre, max(quilt, tape));
   const laid = max(max(sheath, works), max(concrete, stone));
   const only = (list: readonly (readonly [Node<"float">, number])[], rest: number): Node<"float"> => list.reduce((sum, [on, v]) => sum.add(on.mul(v - rest)) as unknown as Node<"float">, float(rest) as unknown as Node<"float">);
@@ -126,7 +128,7 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
 
   const crease = smoothstep(0.62, 0.16, ao);
   const down = clamp(float(1).sub(p.y.div(9)), 0, 1).mul(dust);
-  const hard = float(1).sub(max(max(max(soft, max(wood, leather)), max(max(chalky, nacre), max(pebble, scaly))), max(max(cloth, bone), max(concrete, stone)))).mul(smoothstep(0.75, 0.69, rough)).mul(mix(float(0.18), float(1), smoothstep(0.03, 0.16, dot(own, luma))));
+  const hard = float(1).sub(max(max(max(soft, max(wood, leather)), max(max(chalky, nacre), max(max(pebble, scaly), max(cane, wicker)))), max(max(cloth, bone), max(concrete, stone)))).mul(smoothstep(0.75, 0.69, rough)).mul(mix(float(0.18), float(1), smoothstep(0.03, 0.16, dot(own, luma))));
   const chip = smoothstep(0.665, 0.69, flake.add(damage.mul(0.14)).add(down.mul(0.05))).mul(ridge).mul(smoothstep(0.2, 0.05, metal)).mul(hard);
   const scratch = near.z.mul(smoothstep(0.42, 0.7, wide.w.add(damage.mul(0.25)))).mul(paint).mul(mix(float(0.16), float(0.75), damage)).mul(hard);
   const low = clamp(float(1).sub(p.y.div(4.6)), 0, 1).mul(dust);
@@ -154,11 +156,20 @@ export function mechMaterial(sheet: Sheet | null = null, lamp = 1): { material: 
   c = c.mul(mix(vec3(1, 1, 1), mix(vec3(1.02, 1.02, 1.02), vec3(0.72, 0.71, 0.5), algae).mul(growth), chalky)) as unknown as Node<"vec3">;
   const fleck = smoothstep(0.6, 0.74, near.y).mul(clamp(float(1.4).sub(abs(gx.x).add(abs(gy.x)).mul(20)), 0, 1));
   c = c.mul(mix(float(1), mix(float(0.8), float(1.16), cloud.mul(0.45).add(near.w.mul(0.55))).add(fleck.mul(0.5)), pebble)) as unknown as Node<"vec3">;
-  const dense = only([[tape, 13], [scaly, 3.1]], 7.4);
+  const dense = only([[tape, 13], [scaly, 3.1], [wicker, 5.6]], 7.4);
   const mesh = uvp.mul(dense);
   const thin = abs(gx.x).add(abs(gx.y)).add(abs(gy.x)).add(abs(gy.y)).mul(dense);
   const cell = abs(mesh.add(vec2(mesh.y, mesh.x.negate()).mul(max(tape, scaly))).fract().sub(0.5)).mul(2) as unknown as Node<"vec2">;
   const thread = smoothstep(float(0.8).sub(thin.mul(0.4)), float(0.98), max(cell.x, cell.y)).mul(clamp(float(1.25).sub(thin.mul(1.3)), 0, 1));
+  const knot = mesh.floor();
+  const lap = mesh.fract();
+  const under = knot.x.add(knot.y).mul(0.5).fract().mul(2);
+  const across = abs(mix(lap.y, lap.x, under).sub(0.5)).mul(2);
+  const alongs = abs(mix(lap.x, lap.y, under).sub(0.5)).mul(2);
+  const split = mix(float(0.74), float(1.2), hash(mix(knot.y, knot.x.add(57), under))).mul(float(1.1).sub(across.mul(across).mul(0.34))).mul(float(1).sub(smoothstep(0.5, 1, alongs).mul(0.36))).mul(float(1).sub(smoothstep(0.84, 0.95, across).mul(0.55)));
+  const plait = mix(float(0.82), split, clamp(float(1.3).sub(thin.mul(0.9)), 0, 1));
+  const culm = mix(float(0.88), float(1.08), cloud.mul(0.5).add(near.w.mul(0.5))).mul(float(1).sub(smoothstep(0.6, 0.76, flake).mul(0.2)));
+  c = c.mul(mix(float(1), plait, wicker)).mul(mix(float(1), culm, cane)) as unknown as Node<"vec3">;
   const chalk = ridge.mul(smoothstep(0.3, 0.62, flake)).mul(0.6).add(smoothstep(0.58, 0.8, near.w.mul(0.55).add(cloud.mul(0.45))).mul(0.4));
   c = c.mul(mix(float(1), mix(float(0.72), float(1.3), near.w), tyre)).add(vec3(0.075, 0.073, 0.07).mul(chalk.mul(tyre))) as unknown as Node<"vec3">;
   c = c.mul(mix(float(1), float(1).add(thread.mul(0.13)).mul(mix(float(0.9), float(1.08), cloud)).mul(float(1).add(ridge.mul(0.1))), quilt)) as unknown as Node<"vec3">;
