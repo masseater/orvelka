@@ -1,0 +1,118 @@
+import { CARDS, MACHINES, SYSTEM, type ActionDef, type HitKind, type MoveCard } from "../src/tuning.ts";
+import { applyHit, endAction, setState } from "../src/sim/hit.ts";
+import { ST, type Fighter, type World } from "../src/sim/state.ts";
+import { opensAt, press, ready, rig } from "./drive.ts";
+
+export type Look = (w: World, f: Fighter, beat: string, n: number) => void;
+
+const AROUND = ["8", "9", "6", "3", "2", "1", "4", "7"];
+const BLOWS: readonly HitKind[] = ["stagger", "stun", "knock", "hard", "pull"];
+
+function settle(f: Fighter, z: number, yaw: number): void {
+  endAction(f);
+  setState(f, ST.ground);
+  Object.assign(f, {
+    x: 0, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, hp: f.hpMax, boost: SYSTEM.boostMax, ex: 0, burstLeft: 0, superUsed: 0, grounded: 1, mode: 0, modeLeft: 0, inv: 0, yellow: 0, hard: 0,
+    corr: 0, taken: 0, downValue: 0, stop: 0, guardCool: 0, airborneOver: 0,
+  });
+  f.input.shotHold = 0;
+  f.input.meleeHold = 0;
+}
+
+export function exercise(machine: number, look: Look): void {
+  const r = rig([machine, null, machine === 1 ? 0 : 1, null], { dist: 70 });
+  const [me, foe] = r.w.fighters as [Fighter, Fighter];
+  const struck = (hit: HitKind, dx: number, dz: number, melee: boolean): void => {
+    applyHit(r.w, {
+      victim: me, attacker: foe, dmg: 1, corr: 0, down: 0, hit, flinch: 1, fromX: me.x - dx * 20, fromZ: me.z - dz * 20, dirX: dx, dirZ: dz, push: 1.2, lift: hit === "hard" ? -0.6 : 0.8,
+      melee, rate: 1, heavy: false, remote: false, source: "", x: me.x, y: 9, z: me.z,
+    });
+  };
+  let n = 0;
+  const run = (name: string, scripts: (string | undefined)[], rest = 0): void => r.play(scripts, rest, (w) => look(w, me, name, n++));
+  const beat = (name: string, dist: number, script: string | (() => string), rest = 24, reply?: string): void => {
+    n = 0;
+    r.w.shots = [];
+    r.w.assists = [];
+    settle(me, dist / 2, Math.PI);
+    settle(foe, -dist / 2, 0);
+    foe.hp = 9999;
+    run(name, [typeof script === "string" ? script : script(), undefined, reply], rest);
+  };
+
+  beat("stand", 70, "5*40");
+  for (const d of AROUND) beat(`walk ${d}`, 70, `${d}*26`, 14);
+  beat("turn", 70, "6*24 4*24 8*20 2*20", 10);
+  beat("jump", 70, "C*10", 60);
+  beat("rise", 70, "6C*40 6*50", 20);
+  for (const d of AROUND) beat(`dash ${d}`, 70, `${d}C ${d} ${d}C ${d}*20`, 34);
+  beat("dash turn", 70, "6C 6 6C 6*12 8*14 4*14", 34);
+  for (const d of ["8", "6", "2", "4"]) beat(`step ${d}`, 70, `${d} 5 ${d}*12 5 ${d} 5 ${d}*10`, 40);
+  beat("inertia", 70, "8C 8 8C 8*11 5*2 C 8C*8 8*50", 24);
+  beat("inertia low", 70, "6C 6 6C 6*13 6C*8 6*40", 24);
+  beat("overheat", 70, "6C 6 6C 6C*240", 50);
+  beat("guard", 70, "2 8*50", 20);
+
+  const cards = [...CARDS.values()].filter((c: MoveCard) => c.machine === machine && c.weapon !== "melee" && c.weapon !== "counter");
+  for (const c of cards) {
+    const { total, use, blow } = c.def as { total: number; use?: { at: [number, number] }; blow?: unknown };
+    const near = blow ? 26 : Math.max(24, Math.min(110, ((use?.at[0] ?? 60) + (use?.at[1] ?? 120)) / 2));
+    beat(c.id, near, () => ready(me, c), total + 14);
+    if (c.key.endsWith(".side")) beat(`${c.id} left`, near, () => ready(me, c).replace("6", "4"), total + 14);
+    beat(`${c.id} air`, near, () => {
+      me.y = 40;
+      me.grounded = 0;
+      setState(me, ST.fall);
+      return ready(me, c);
+    }, total + 40);
+    if (c.def && "move" in c.def && c.def.move === "free") {
+      beat(`${c.id} walk`, near, () => `${ready(me, c).replace("5", "6")} 6*${total}`, 10);
+      beat(`${c.id} dash`, near, () => {
+        const first = ready(me, c);
+        return `6C 6 6C 6*6 ${first} 6*${total}`;
+      }, 20);
+    }
+  }
+  for (const c of cards.filter((q) => (q.def as ActionDef).move === "stop" && q.weapon !== "super")) {
+    const at = opensAt("fire", c);
+    beat(`${c.id} struck`, 60, () => ready(me, c), 0);
+    run(`${c.id} struck`, [`5*${at}`]);
+    struck("stagger", 0.6, 0.8, false);
+    run(`${c.id} struck`, ["5*30"]);
+  }
+  for (const [from, when, to, mode] of MACHINES[machine]!.routes) {
+    for (const c of cards.filter((q) => (q.key === from || q.key.split(".")[0] === from) && (mode === undefined || q.mode < 0 || q.mode === mode))) {
+      for (const key of to.filter((k) => k !== "jump")) {
+        beat(`${c.id} > ${key}`, 40, () => {
+          const first = ready(me, c);
+          me.mode = mode ?? me.mode;
+          return `${first} 5*${opensAt(when, c) + 1} ${key === "step" ? "6 5 6*12" : press(key)}`;
+        }, 24);
+      }
+    }
+    if (from.startsWith("melee") && when === "hit") {
+      for (const key of to) beat(`${from} > ${key}`, 20, `${from === "melee" ? "5B" : press(from)} 5*16 ${key === "jump" ? "C*4" : press(key)}`, 40);
+    }
+  }
+  beat("melee guarded", 20, "B", 60, "2 8*50");
+  if (MACHINES[machine]!.counterBack) beat("counter", 22, "Z", 90, "5*6 B");
+  for (const [k, d] of [["n", "5"], ["f", "8"], ["s", "6"], ["s", "4"], ["b", "2"]] as const) {
+    beat(`melee ${k}${d}`, 20, `${d}B ${"5*7 B ".repeat(12)}`, 50);
+    beat(`melee ${k}${d} miss`, 200, `${d}B`, 90);
+  }
+  beat("melee d", 60, "8C 8 8C 8*8 8B", 90);
+  for (const d of ["8", "6", "2"]) beat(`branch ${d}`, 20, `B 5*13 ${d}B ${"5*7 B ".repeat(6)}`, 60);
+
+  for (const hit of BLOWS) for (const [side, dx, dz] of [["front", 0, 1], ["back", 0, -1], ["left", 1, 0], ["right", -1, 0]] as const) {
+    beat(`${hit} ${side}`, 60, () => {
+      struck(hit, dx, dz, hit !== "pull");
+      return side === "left" ? "5*100 C*3" : side === "front" ? "5*30 6C*4" : side === "back" ? "5*100 6*3" : "5";
+    }, hit === "stagger" ? 50 : hit === "stun" || hit === "pull" ? 95 : side === "right" ? 90 : 50);
+  }
+  beat("struck guard", 24, "5*4 2 8*46", 30, "5*10 B");
+  beat("burst", 70, () => {
+    me.ex = 100;
+    return "E 5*30 6*20";
+  }, 20);
+}
+

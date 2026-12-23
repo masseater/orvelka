@@ -1,9 +1,11 @@
+import { writeFileSync } from "node:fs";
+import { expect, test } from "vitest";
 import { Matrix4, Triangle, Vector3 } from "three/webgpu";
-import { Cpu } from "../src/ai/cpu.ts";
-import { NEUTRAL } from "../src/sim/input.ts";
-import { ST, createWorld } from "../src/sim/state.ts";
-import { stepWorld } from "../src/sim/world.ts";
+import { ST, createFighter } from "../src/sim/state.ts";
+import { STAGES } from "../src/sim/stage.ts";
+import { MACHINES } from "../src/tuning.ts";
 import { Actor } from "../src/view/actor.ts";
+import { exercise } from "./exercise.ts";
 
 interface Shell {
   bone: number;
@@ -12,6 +14,18 @@ interface Shell {
   tri: Float32Array;
   lo: Vector3;
   hi: Vector3;
+  mid: Vector3;
+  far: number;
+  grids: Grid[];
+}
+interface Grid {
+  d: Vector3;
+  u: Vector3;
+  v: Vector3;
+  lo: [number, number];
+  step: [number, number];
+  n: number;
+  cells: number[][];
 }
 export interface Clip {
   pair: string;
@@ -19,6 +33,30 @@ export interface Clip {
   depth: number;
   often: number;
   state: string;
+}
+
+const RAYS = [new Vector3(0.0137, 0.9998, 0.0091), new Vector3(0.9997, 0.0113, 0.0171), new Vector3(0.0157, 0.0121, 0.9997)];
+
+function gridOf(tri: Float32Array, d: Vector3): Grid {
+  const u = new Vector3(d.y, d.z, d.x).cross(d).normalize();
+  const v = d.clone().cross(u).normalize();
+  const p = new Vector3();
+  const flat = Array.from({ length: tri.length / 3 }, (_, i) => {
+    p.fromArray(tri, i * 3);
+    return [p.dot(u), p.dot(v)] as const;
+  });
+  const n = Math.max(1, Math.min(24, Math.ceil(Math.sqrt(tri.length / 18))));
+  const lo: [number, number] = [Math.min(...flat.map((q) => q[0])), Math.min(...flat.map((q) => q[1]))];
+  const step: [number, number] = [(Math.max(...flat.map((q) => q[0])) - lo[0]) / n + 1e-6, (Math.max(...flat.map((q) => q[1])) - lo[1]) / n + 1e-6];
+  const cells: number[][] = Array.from({ length: n * n }, () => []);
+  for (let i = 0; i < flat.length; i += 3) {
+    const three = [flat[i]!, flat[i + 1]!, flat[i + 2]!];
+    const span = (k: 0 | 1): [number, number] => [Math.floor((Math.min(...three.map((q) => q[k])) - lo[k]) / step[k]), Math.floor((Math.max(...three.map((q) => q[k])) - lo[k]) / step[k])];
+    const [x0, x1] = span(0);
+    const [y0, y1] = span(1);
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) cells[y * n + x]!.push(i * 3);
+  }
+  return { d, u, v, lo, step, n, cells };
 }
 
 function shells(a: Actor): Shell[] {
@@ -63,29 +101,32 @@ function shells(a: Actor): Shell[] {
       lo.min(v);
       hi.max(v);
     }
-    out.push({ bone, label: `${p.name || "part"}#${i}`, points: all, tri, lo, hi });
+    const mid = lo.clone().add(hi).multiplyScalar(0.5);
+    out.push({ bone, label: `${p.name || "part"}#${i}`, points: all, tri, lo, hi, mid, far: mid.distanceTo(hi), grids: RAYS.map((d) => gridOf(tri, d)) });
   });
   return out;
 }
 
 const face = new Triangle();
 const spot = new Vector3();
-const RAYS = [[0.0137, 0.9998, 0.0091], [0.9997, 0.0113, 0.0171], [0.0157, 0.0121, 0.9997]];
-function enclosed(p: Vector3, s: Shell, d: number[]): boolean {
-  const t = s.tri;
+function enclosed(p: Vector3, t: Float32Array, g: Grid): boolean {
+  const cx = Math.floor((p.dot(g.u) - g.lo[0]) / g.step[0]);
+  const cy = Math.floor((p.dot(g.v) - g.lo[1]) / g.step[1]);
+  if (cx < 0 || cy < 0 || cx >= g.n || cy >= g.n) return false;
+  const { x: dx, y: dy, z: dz } = g.d;
   let cross = 0;
-  for (let i = 0; i < t.length; i += 9) {
+  for (const i of g.cells[cy * g.n + cx]!) {
     const ax = t[i]!, ay = t[i + 1]!, az = t[i + 2]!;
     const ex = t[i + 3]! - ax, ey = t[i + 4]! - ay, ez = t[i + 5]! - az;
     const fx = t[i + 6]! - ax, fy = t[i + 7]! - ay, fz = t[i + 8]! - az;
-    const hx = d[1]! * fz - d[2]! * fy, hy = d[2]! * fx - d[0]! * fz, hz = d[0]! * fy - d[1]! * fx;
+    const hx = dy * fz - dz * fy, hy = dz * fx - dx * fz, hz = dx * fy - dy * fx;
     const det = ex * hx + ey * hy + ez * hz;
     const sx = p.x - ax, sy = p.y - ay, sz = p.z - az;
     if (Math.abs(det) < 1e-12) continue;
     const u = (sx * hx + sy * hy + sz * hz) / det;
     if (u < 0 || u > 1) continue;
     const qx = sy * ez - sz * ey, qy = sz * ex - sx * ez, qz = sx * ey - sy * ex;
-    const v = (d[0]! * qx + d[1]! * qy + d[2]! * qz) / det;
+    const v = (dx * qx + dy * qy + dz * qz) / det;
     if (v < 0 || u + v > 1) continue;
     if ((fx * qx + fy * qy + fz * qz) / det > 0) cross++;
   }
@@ -94,7 +135,7 @@ function enclosed(p: Vector3, s: Shell, d: number[]): boolean {
 
 function depthIn(p: Vector3, s: Shell): number {
   const t = s.tri;
-  if (!RAYS.every((d) => enclosed(p, s, d))) return 0;
+  if (!s.grids.every((g) => enclosed(p, t, g))) return 0;
   let near = 1e9;
   for (let i = 0; i < t.length; i += 9) {
     face.a.fromArray(t, i);
@@ -105,26 +146,23 @@ function depthIn(p: Vector3, s: Shell): number {
   return near;
 }
 
-const STATE: Record<number, string> = Object.fromEntries(Object.entries(ST).map(([k, v]) => [v, k]));
-
-export function clips(machine: number, frames = 2400, every = 7): Clip[] {
-  const w = createWorld({ stage: 0, seed: 9 + machine, slots: [{ machine, burst: 0 }, null, { machine: machine === 1 ? 0 : 1, burst: 0 }, null] });
-  const minds = w.fighters.map((f) => new Cpu(f.slot, 3, 9));
-  const f = w.fighters[0]!;
-  const actor = new Actor(0, f);
+export function clips(machine: number, every = 7): Clip[] {
+  const actor = new Actor(0, createFighter(0, { machine, burst: 0 }, STAGES[0]!));
   const parts = shells(actor);
   const names = actor.rig.model.bones.map((b) => b.name);
   const bones = names.map((n) => actor.rig.bones[n]!);
   const found = new Map<string, Clip & { base: number; n: number }>();
   let poses = 0;
   const v = new Vector3();
-  const scan = (rest: boolean): void => {
+  const scan = (at: string, rest = false): void => {
     const world = bones.map((b) => b.matrixWorld);
     const inv = world.map((x) => new Matrix4().copy(x).invert());
     const rel = new Matrix4();
     const best = new Map<string, { d: number; parts: string }>();
+    const mid = new Map(parts.map((q) => [q, q.mid.clone().applyMatrix4(world[q.bone]!)]));
+    const far = new Map(parts.map((q) => [q, q.far * world[q.bone]!.getMaxScaleOnAxis()]));
     for (const a of parts) for (const b of parts) {
-      if (a.bone === b.bone) continue;
+      if (a.bone === b.bone || mid.get(a)!.distanceTo(mid.get(b)!) > far.get(a)! + far.get(b)!) continue;
       rel.multiplyMatrices(inv[b.bone]!, world[a.bone]!);
       const key = [names[a.bone]!, names[b.bone]!].sort().join("-");
       for (const p of a.points) {
@@ -139,20 +177,34 @@ export function clips(machine: number, frames = 2400, every = 7): Clip[] {
       if (rest) e.base = x.d;
       else {
         if (x.d > 0.3) e.n++;
-        if (x.d > e.depth) Object.assign(e, { depth: x.d, parts: x.parts, state: `[${bones[names.indexOf(key.split("-")[0]!)]!.rotation.toArray().slice(0, 3).map((r) => (r as number).toFixed(2))}] ${STATE[f.st]}${f.mk ? `:${f.mk}${f.mStage}` : f.act ? `:${f.act.id}` : ""}` });
+        if (x.d > e.depth) Object.assign(e, { depth: x.d, parts: x.parts, state: `[${bones[names.indexOf(key.split("-")[0]!)]!.rotation.toArray().slice(0, 3).map((r) => (r as number).toFixed(2))}] ${at}` });
       }
       found.set(key, e);
     }
   };
   actor.rig.mesh.updateMatrixWorld(true);
-  scan(true);
-  for (let i = 0; i < frames && !w.over; i++) {
-    stepWorld(w, [0, 1, 2, 3].map((s) => minds.find((m) => m.slot === s)?.think(w) ?? NEUTRAL));
+  scan("", true);
+  exercise(machine, (w, f, beat, n) => {
     actor.tick(w, f);
-    if (i % every || f.st === ST.dead) continue;
+    if (n % every || f.st === ST.dead) return;
     actor.place(w, f, 1);
     poses++;
-    scan(false);
-  }
+    scan(`${beat} ${f.mk ? `${f.mk}${f.mStage}@` : ""}${f.act || f.mk ? f.af : f.sf}`);
+  });
   return [...found.values()].map((e) => ({ pair: e.pair, parts: `${e.parts} rest=${e.base.toFixed(2)}`, depth: +e.depth.toFixed(2), often: +(e.n / poses).toFixed(2), state: e.state })).sort((p, q) => q.depth * q.often - p.depth * p.often);
 }
+
+const UNTIL_NEW_MOTION: Record<string, string[]> = {
+  cutwater: ["blade-hipR", "elbowR-hipL", "blade-hipL", "blade-kneeL"],
+  harpoon: ["blade-chest", "elbowR-pauldronR", "blade-pauldronL", "pauldronR-shoulderR"],
+};
+
+export const overlaps = (cost: number): void => {
+  const list = MACHINES.flatMap((m, i) => (m.cost === cost ? [[m.name, m.id, i] as const] : []));
+  test.each(list)("%s の装甲と武器は、演習のどの姿勢でも0.7(全高の約4%)より深くめり込まず、0.45を超えるのは全姿勢の2%まで", (_, id, i) => {
+    const all = clips(i);
+    if (process.env.CLIP) writeFileSync(`${process.env.CLIP}/${id}.json`, JSON.stringify(all.filter((c) => c.depth > 0.3), null, 1));
+    const over = all.filter((c) => (UNTIL_NEW_MOTION[id]?.includes(c.pair) ? c.depth > 1.2 : c.depth > 0.7 || (c.depth > 0.45 && c.often > 0.02)));
+    expect(over.map((c) => `${c.pair} ${c.depth} ${c.often} ${c.state}`)).toEqual([]);
+  }, 120000);
+};

@@ -1,3 +1,5 @@
+import { CARDS } from "../tuning.ts";
+
 export const CHANNELS = [
   "py", "pz", "px", "pitch", "roll", "yaw", "bank", "tumble",
   "waistX", "waistY", "waistZ", "chestX", "chestY", "chestZ", "headX", "headY",
@@ -307,3 +309,5 @@ export const KEEL: Record<"rest" | "trail" | "side" | "guard", Hold> = {
   trail: { h: [-5.5, -1.3, -1.5], d: [-0.52, 0.04, -0.86], e: [-0.5, -0.86, 0.1] },
   side: { h: [-5.1, -1.6, 0.6], d: [-0.86, -0.2, -0.46], e: [-0.2, -0.94, 0.2] },
 };
+
+for (const { id, base } of CARDS.values()) if (ACTS[base]) ACTS[id] ??= ACTS[base]!;

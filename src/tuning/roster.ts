@@ -16,6 +16,7 @@ export const MACHINES: readonly MachineSpec[] = [halyard, cutwater, bollard, ked
 
 export interface MoveCard {
   id: string;
+  base: string;
   machine: number;
   weapon: Weapon | "melee" | "counter";
   key: MoveKey | "counter";
@@ -47,8 +48,8 @@ export const CARDS: ReadonlyMap<string, MoveCard> = new Map(MACHINES.flatMap((m,
   const out: MoveCard[] = [];
   const put = (weapon: Weapon, a: ActionDef | undefined, mode = -1): void => {
     if (!a) return;
-    out.push({ id: a.id, machine, weapon, key: weapon, mode, slot: slotOf(a), def: a });
-    for (const [k, v] of variantsOf(a)) out.push({ id: v.id, machine, weapon, key: `${weapon}.${k}` as MoveKey, mode, slot: v.ammo ? slotOf(v) : slotOf(a), def: v });
+    out.push({ id: a.id, base: a.id, machine, weapon, key: weapon, mode, slot: slotOf(a), def: a });
+    for (const [k, v] of variantsOf(a)) out.push({ id: v.id, base: a.id, machine, weapon, key: `${weapon}.${k}` as MoveKey, mode, slot: v.ammo ? slotOf(v) : slotOf(a), def: v });
   };
   const a = m.actions;
   a.main.forEach((q, i) => put("main", q, a.main.length > 1 ? i : -1));
@@ -58,10 +59,17 @@ export const CARDS: ReadonlyMap<string, MoveCard> = new Map(MACHINES.flatMap((m,
   put("chargeShot", a.chargeShot);
   put("chargeMelee", a.chargeMelee);
   put("super", a.super);
-  if (m.counterBack) out.push({ id: m.counterBack.id, machine, weapon: "counter", key: "counter", mode: -1, slot: -1, def: m.counterBack });
-  for (const k of Object.keys(m.melee) as MeleeKey[]) out.push({ id: m.melee[k].id, machine, weapon: "melee", key: `melee.${k}`, mode: -1, slot: -1, def: m.melee[k] });
+  if (m.counterBack) out.push({ id: m.counterBack.id, base: m.counterBack.id, machine, weapon: "counter", key: "counter", mode: -1, slot: -1, def: m.counterBack });
+  for (const k of Object.keys(m.melee) as MeleeKey[]) out.push({ id: m.melee[k].id, base: m.melee[k].id, machine, weapon: "melee", key: `melee.${k}`, mode: -1, slot: -1, def: m.melee[k] });
   return out.map((c): [string, MoveCard] => [c.id, c]);
 }));
+
+export function fallsOf(machine: number, mode = 0): [MoveCard, MoveCard][] {
+  const list = [...CARDS.values()].filter((c) => c.machine === machine && c.weapon !== "melee" && c.weapon !== "counter" && (c.mode < 0 || c.mode === mode));
+  const of = (move: "free" | "stop"): MoveCard[] => list.filter((c) => (c.def as ActionDef).move === move);
+  return of("stop").flatMap((from) => of("free").filter((to) => MACHINES[machine]!.routes.some(([k, when, keys, only]) =>
+    when !== "never" && (k === from.key || k === from.weapon) && keys.includes(to.key as MoveKey) && (only === undefined || only === mode))).map((to): [MoveCard, MoveCard] => [from, to]));
+}
 
 export const HEAVY: Record<string, MeleeStage> = Object.fromEntries([...CARDS.values()].flatMap((c): [string, MeleeStage][] => ("blow" in c.def && c.def.blow ? [[c.id, c.def.blow]] : [])));
 

@@ -6,6 +6,7 @@ import { Actor } from "./actor.ts";
 import { type Arena, createArena } from "./arena.ts";
 import { Follow } from "./camera.ts";
 import { Effects } from "./effects.ts";
+import { Helpers } from "./helpers.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
 import { LOOKS, linear } from "./stagebuild.ts";
 
@@ -36,6 +37,7 @@ export class BattleView {
   readonly arena: Arena;
   readonly actors: Actor[];
   readonly effects: Effects;
+  readonly helpers: Helpers;
   readonly viewers: Viewer[];
   private p = new Vector3();
   private spots: { mesh: Mesh; k: { value: number } }[];
@@ -44,12 +46,17 @@ export class BattleView {
     this.arena = createArena(renderer, world.stage, quality === "low" ? 2048 : 4096);
     this.actors = world.fighters.map((f) => new Actor(f.slot, f));
     const mine = world.fighters.find((f) => f.slot === slots[0]?.slot)?.team ?? 0;
-    for (const a of this.actors) {
-      this.arena.scene.add(a.rig.mesh);
-      const own = world.fighters.find((f) => f.slot === a.slot)!.team === mine;
+    const dress = (a: Actor, team: number): void => {
+      const own = team === mine;
       a.rig.uniforms.side.value.set(own ? 0x8f8f80 : 0x7c2c42);
       if (!own) a.rig.uniforms.trace.value.set(0xc21f49);
       a.rig.uniforms.ink.value = own ? 0 : world.stage.id === "saltpan" ? 0.4 : 0.22;
+    };
+    this.helpers = new Helpers(this.arena.scene, world, dress);
+    for (const a of this.actors) {
+      this.arena.scene.add(a.rig.mesh);
+      const own = world.fighters.find((f) => f.slot === a.slot)!.team === mine;
+      dress(a, own ? mine : 1 - mine);
       const id = a.rig.model.id;
       if (!own && this.actors.some((q) => q.rig.model.id === id && world.fighters.find((f) => f.slot === q.slot)!.team === mine)) {
         const r = RIVAL[id]!;
@@ -78,6 +85,7 @@ export class BattleView {
   tick(): void {
     const w = this.world;
     for (const f of w.fighters) this.actors.find((a) => a.slot === f.slot)!.tick(w, f);
+    this.helpers.tick(w);
     this.effects.tick(w, this.actors);
     for (const v of this.viewers) {
       const f = bySlot(w, v.slot)!;
@@ -90,6 +98,7 @@ export class BattleView {
   frame(alpha: number, aspect: (i: number) => number): void {
     const w = this.world;
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
+    this.helpers.frame(w, alpha);
     this.actors.forEach((a, i) => {
       const f = bySlot(w, a.slot)!;
       const { mesh, k } = this.spots[i]!;

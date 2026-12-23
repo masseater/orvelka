@@ -3,9 +3,10 @@ import { munition } from "../mech/munition.ts";
 import { groundAt } from "../sim/stage.ts";
 import { savable } from "../sim/line.ts";
 import { ST, type Fighter, type Shot, type SimEvent, type World, alive, bySlot } from "../sim/state.ts";
-import { HEAVY, type Look } from "../tuning.ts";
+import { CARDS, HEAVY, type Look } from "../tuning.ts";
 import { reachOf } from "../sim/shots.ts";
 import type { Actor } from "./actor.ts";
+import { barges } from "./helpers.ts";
 import { mechMaterial } from "./material.ts";
 import { Beams, Jets, Ribbons, SPRITE, Sprites } from "./particles.ts";
 
@@ -168,7 +169,7 @@ export class Effects {
       case "shoot": {
         const [source, look] = e.s.split("|") as [string, Look];
         const shot = w.shots.find((s) => s.id === e.b);
-        const names = MUZZLES[source];
+        const names = MUZZLES[source] ?? MUZZLES[CARDS.get(source)?.base ?? ""];
         const n = this.counter.get(e.a) ?? 0;
         this.counter.set(e.a, n + 1);
         const off = new Vector3();
@@ -391,7 +392,7 @@ export class Effects {
     this.glow.tick();
     for (const e of w.events) this.onEvent(w, e, actors);
     const live = new Set<number>();
-    for (const s of w.shots) {
+    for (const s of [...w.shots, ...barges(w)]) {
       live.add(s.id);
       let t = this.tracks.get(s.id);
       if (!t) {

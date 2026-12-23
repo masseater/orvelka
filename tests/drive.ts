@@ -1,7 +1,7 @@
 import { BTN, packPad } from "../src/sim/input.ts";
-import { ST, type SimEvent, type World, createWorld } from "../src/sim/state.ts";
+import { ST, type Fighter, type SimEvent, type World, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
-import type { BurstId } from "../src/tuning.ts";
+import { MACHINES, type ActionDef, type BurstId, type MoveCard, type When } from "../src/tuning.ts";
 
 const DIRS: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = {
   "1": [-1, -1], "2": [0, -1], "3": [1, -1], "4": [-1, 0], "5": [0, 0], "6": [1, 0], "7": [-1, 1], "8": [0, 1], "9": [1, 1],
@@ -22,6 +22,34 @@ export function parse(script: string): number[] {
     for (let i = 0; i < Number(count ?? 1); i++) out.push(word);
   }
   return out;
+}
+
+const BUTTON: Record<string, string> = { main: "A", sub: "S", spShot: "X", spMelee: "Z", melee: "B", super: "E" };
+export const LEAN: Record<string, string> = { fore: "8", side: "6", back: "2", n: "5", f: "8", s: "6", b: "2" };
+
+export const press = (key: string): string => {
+  const [head, lean] = key.split(".");
+  return `${lean ? LEAN[lean] : "5"}${BUTTON[head!]}`;
+};
+
+export function ready(f: Fighter, c: MoveCard): string {
+  const need = MACHINES[c.machine]!.charge;
+  f.ammo = f.ammo.map(() => 9);
+  if (c.mode > 0) f.mode = c.mode;
+  if (c.weapon === "super") {
+    f.burstLeft = 900;
+    f.superUsed = 0;
+  }
+  if (c.weapon === "chargeShot") f.input.shotHold = need.shot;
+  if (c.weapon === "chargeMelee") f.input.meleeHold = need.melee;
+  return c.weapon === "chargeShot" ? "A 5" : c.weapon === "chargeMelee" ? "B 5" : press(c.key);
+}
+
+export function opensAt(when: When, c: MoveCard): number {
+  const a = c.def as ActionDef;
+  if (typeof when === "number") return when;
+  if (when === "start") return 1;
+  return when === "last" ? Math.max(a.start, ...(a.spawns ?? []).map((s) => s.at)) : (a.spawns?.[0]?.at ?? a.start);
 }
 
 export interface Rig {
