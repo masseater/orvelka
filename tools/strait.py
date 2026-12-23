@@ -56,17 +56,17 @@ def main():
         now = time.monotonic()
         for fd in ready:
             if fd is sys.stdin:
-                line = sys.stdin.readline()
-                if not line:
+                orders = os.read(0, 4096).decode()
+                if not orders:
                     clear(count)
                     return
-                word, *rest = line.split()
-                if word == "weather":
-                    weather = [float(v) for v in rest]
-                elif word == "cut":
-                    cuts[frozenset((int(rest[0]) + 1, int(rest[1]) + 1))] = now + float(rest[2]) / 1000
-                elif word == "tally":
-                    print(sent, lost, flush=True)
+                for word, *rest in (line.split() for line in orders.splitlines()):
+                    if word == "weather":
+                        weather = [float(v) for v in rest]
+                    elif word == "cut":
+                        cuts[frozenset((int(rest[0]) + 1, int(rest[1]) + 1))] = now + float(rest[2]) / 1000
+                    elif word == "tally":
+                        print(sent, lost, flush=True)
                 continue
             try:
                 packet = os.read(fd, 2048)

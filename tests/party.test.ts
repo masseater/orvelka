@@ -93,6 +93,24 @@ function crew(weather: Partial<Weather> = {}): Crew {
 }
 
 describe("部屋にいる人", () => {
+  it("ほかの全員と同時に切れたら、自分の回線が切れたと分かる。1人だけ切れたときは、その人の名前だけを出す", async () => {
+    const { sea, board, sail, link } = crew();
+    const all = [board("a", { opens: 0 }), board("b"), board("c")] as const;
+    const [a, b, c] = all;
+    await Promise.resolve();
+    link("a", "b", "c");
+    sail(1500, ...all);
+    for (const p of all) p.wish({ do: "ready", ready: true });
+    sail(1500, ...all);
+    expect(all.map((p) => p.adrift)).toEqual([false, false, false]);
+    sea.isolate("c", sea.now + 7000);
+    sail(6500, ...all);
+    expect(all.map((p) => p.adrift)).toEqual([false, false, true]);
+    expect([a.bars(2), a.bars(3), b.bars(1), b.bars(3)]).toEqual([3, 0, 3, 0]);
+    sail(1500, ...all);
+    expect(c.adrift).toBe(false);
+  });
+
   it("名前のない人は番号で、2人で遊ぶ PC は手ごとに呼び分ける", async () => {
     const { board, sail, link } = crew();
     const a = board("a", { name: "", opens: 0 });

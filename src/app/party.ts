@@ -209,6 +209,12 @@ export class Party {
     return !!voyage && !voyage.over && !voyage.bout && this.plan?.id !== voyage.plan.id;
   }
 
+  get adrift(): boolean {
+    const { plan, room } = this;
+    const others = this.playing ? room!.table!.members.filter((m) => m.no !== room!.no && plan!.seats.includes(m.no) && !room!.parted(m.no)) : [];
+    return others.length > 1 && !others.some((m) => room!.alive(m.no));
+  }
+
   get late(): string[] {
     const { plan } = this;
     const t = this.room?.table;
