@@ -63,10 +63,11 @@ export function hillHeight(s: Extract<Solid, { t: "hill" }>, x: number, z: numbe
   return q > 0 ? s.h * q * q : 0;
 }
 
+const rampTop = (s: Extract<Solid, { t: "ramp" }>, lz: number): number => s.h0 + ((s.h1 - s.h0) * (clamp(lz, -s.hz, s.hz) + s.hz)) / (2 * s.hz);
+
 function rampHeight(s: Extract<Solid, { t: "ramp" }>, x: number, z: number): number {
   const [lx, lz] = local(s, x, z);
-  if (Math.abs(lx) > s.hx || Math.abs(lz) > s.hz) return 0;
-  return s.h0 + ((s.h1 - s.h0) * (lz + s.hz)) / (2 * s.hz);
+  return Math.abs(lx) > s.hx || Math.abs(lz) > s.hz ? 0 : rampTop(s, lz);
 }
 
 type Slope = Extract<Solid, { t: "hill" | "ramp" }>;
@@ -99,48 +100,43 @@ export function groundAt(stage: Stage, x: number, z: number, y: number): number 
   return h;
 }
 
-export function pushOut(stage: Stage, p: { x: number; y: number; z: number; vx: number; vz: number }, climb = false): void {
-  const r = SYSTEM.body.radius;
+function overlap(s: Exclude<Solid, { t: "hill" }>, lx: number, lz: number, r: number): [number, number, number] | null {
+  if (s.t === "cyl") {
+    const d = len2(lx, lz);
+    if (d >= s.r + r) return null;
+    return d > 0 ? [lx / d, lz / d, s.r + r - d] : [1, 0, s.r + r];
+  }
+  const ox = s.hx + r - Math.abs(lx);
+  const oz = s.hz + r - Math.abs(lz);
+  if (ox <= 0 || oz <= 0) return null;
+  const c = cos(s.yaw);
+  const n = sin(s.yaw);
+  const ax = ox < oz ? (lx < 0 ? -1 : 1) : 0;
+  const az = ox < oz ? 0 : lz < 0 ? -1 : 1;
+  return [ax * c + az * n, -ax * n + az * c, Math.min(ox, oz)];
+}
+
+export function pushOut(stage: Stage, p: { x: number; y: number; z: number; vx: number; vy: number; vz: number }, climb = false): void {
+  const { radius: r, height, stepUp, vault, vaultRise } = SYSTEM.body;
+  const was = p.y - p.vy;
   for (const { s } of around(stage, p.x, p.z)) {
-    if (s.t === "hill" || s.t === "ramp") continue;
-    if (p.y >= s.y1 - SYSTEM.body.stepUp || p.y + SYSTEM.body.height <= s.y0) continue;
-    const vault = climb && s.y1 - p.y <= SYSTEM.body.vault;
-    if (s.t === "cyl") {
-      const dx = p.x - s.x;
-      const dz = p.z - s.z;
-      const d = len2(dx, dz);
-      const min = s.r + r;
-      if (d >= min) continue;
-      const nx = d > 0 ? dx / d : 1;
-      const nz = d > 0 ? dz / d : 0;
-      p.x = s.x + nx * min;
-      p.z = s.z + nz * min;
-      if (vault) {
-        p.y += SYSTEM.body.vaultRise;
-        continue;
-      }
-      const vn = p.vx * nx + p.vz * nz;
-      if (vn < 0) {
-        p.vx -= vn * nx;
-        p.vz -= vn * nz;
-      }
+    if (s.t === "hill") continue;
+    const [lx, lz] = s.t === "cyl" ? [p.x - s.x, p.z - s.z] : local(s, p.x, p.z);
+    const top = s.t === "ramp" ? rampTop(s, lz) : s.y1;
+    const foot = s.t === "ramp" ? 0 : s.y0;
+    if (Math.max(p.y, was) >= top - stepUp || p.y + height <= foot) continue;
+    const out = overlap(s, lx, lz, r);
+    if (!out) continue;
+    if (was + height <= foot) {
+      p.y = foot - height;
+      p.vy = 0;
       continue;
     }
-    const [lx, lz] = local(s, p.x, p.z);
-    const ox = s.hx + r - Math.abs(lx);
-    const oz = s.hz + r - Math.abs(lz);
-    if (ox <= 0 || oz <= 0) continue;
-    const c = cos(s.yaw);
-    const n = sin(s.yaw);
-    const ax = ox < oz ? (lx < 0 ? -1 : 1) : 0;
-    const az = ox < oz ? 0 : lz < 0 ? -1 : 1;
-    const nx = ax * c + az * n;
-    const nz = -ax * n + az * c;
-    const m = Math.min(ox, oz);
+    const [nx, nz, m] = out;
     p.x += nx * m;
     p.z += nz * m;
-    if (vault) {
-      p.y += SYSTEM.body.vaultRise;
+    if (climb && top - p.y <= vault) {
+      p.y += vaultRise;
       continue;
     }
     const vn = p.vx * nx + p.vz * nz;

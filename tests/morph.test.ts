@@ -42,10 +42,15 @@ describe("変形", () => {
     expect(at(up).y).toBeLessThan(high - 20);
     expect(at(up).st).toBe(ST.morph);
   });
-  test("昇れる高さには上限がある", () => {
+  test("変形していても、人型で昇り続けても、同じ高さで頭打ちになる", () => {
+    const { ceiling } = SYSTEM.move;
     const r = solo("capstan", 1200);
     r.play(["5C*3 8C 5C 8C*400"]);
-    expect(at(r).y).toBeLessThan(SYSTEM.move.ceiling + 12);
+    expect(at(r).y).toBeCloseTo(ceiling);
+    const climb = solo("halyard", 1200);
+    lift(at(climb), 100);
+    climb.play(["5C*120"]);
+    expect(at(climb).y).toBeCloseTo(ceiling);
   });
   test("前へ2回入れると、狙っている敵の方へ舳先を急に向ける", () => {
     const r = solo("ballast");

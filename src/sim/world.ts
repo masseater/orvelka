@@ -6,7 +6,7 @@ import { NEUTRAL, readInput } from "./input.ts";
 import { settle, stepFighter, travel } from "./fighter.ts";
 import { resolveHits } from "./resolve.ts";
 import { stepShots } from "./shots.ts";
-import { pushOut } from "./stage.ts";
+import { groundAt, pushOut } from "./stage.ts";
 import { ST, type Fighter, type World, alive, allyOf, bySlot, emit, loadAmmo, spec, stageOf } from "./state.ts";
 
 export { createWorld } from "./state.ts";
@@ -47,6 +47,7 @@ function haven(w: World, f: Fighter): [number, number] {
     const a = (k / R.ways) * TAU + (f.team ? PI : 0);
     const x = clamp(anchor.x + sin(a) * (helped ? R.apart : R.alone), -lim, lim);
     const z = clamp(anchor.z + cos(a) * (helped ? R.apart : R.alone), -lim, lim);
+    if (groundAt(w.stage, x, z, R.height) > R.roof) continue;
     const score = foes.reduce((n, o) => Math.min(n, len2(x - o.x, z - o.z)), R.safe) - len2(x, z) * R.center;
     if (score <= best) continue;
     best = score;

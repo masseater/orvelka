@@ -846,7 +846,7 @@ function updateBody(w: World, f: Fighter): void {
       const k = clamp(1 - f.sf / V.fade, 0, 1);
       const v = (q.speed + (q.burst - q.speed) * k * (2 - k)) * rate * (a?.pace ?? 1);
       if (!holdJump) f.plunge = 0;
-      const climb = !holdJump ? 0 : f.plunge ? -q.dive : f.y < M.ceiling ? q.climb : 0;
+      const climb = !holdJump ? 0 : f.plunge ? -q.dive : q.climb;
       f.vx = sin(f.yaw) * v;
       f.vz = cos(f.yaw) * v;
       f.vy += (climb * rate - f.vy) * V.grip;
@@ -1092,6 +1092,7 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
 
 export function travel(f: Fighter): void {
   f.x += f.vx + f.kickX;
+  if (f.vy > 0 && f.y + f.vy > M.ceiling) f.vy = Math.max(0, M.ceiling - f.y);
   f.y += f.vy;
   f.z += f.vz + f.kickZ;
   f.kickX *= M.kickKeep;

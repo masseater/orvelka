@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import { nextRandom } from "../src/sim/math.ts";
-import { STAGES, type Solid, type Stage, groundAt, segmentHit, surfaceAt } from "../src/sim/stage.ts";
+import { STAGES, type Solid, type Stage, groundAt, pushOut, segmentHit, surfaceAt } from "../src/sim/stage.ts";
 import { ST, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
 import { NEUTRAL } from "../src/sim/input.ts";
@@ -28,6 +28,18 @@ const rim = (s: Extract<Solid, { y1: number }>): [number, number][] => Array.fro
   const k = 1 / Math.max(Math.abs(Math.cos(a)) / s.hx, Math.abs(Math.sin(a)) / s.hz);
   const [lx, lz] = [Math.cos(a) * k, Math.sin(a) * k];
   return [s.x + lx * Math.cos(s.yaw) + lz * Math.sin(s.yaw), s.z - lx * Math.sin(s.yaw) + lz * Math.cos(s.yaw)];
+});
+
+test("上の面へ速く落ちれば横へ押し出されずに乗り、下から昇れば梁の下で止まる", () => {
+  const stage = STAGES.find((s) => s.solids.some((q) => q.tag === "beam"))!;
+  const quay = stage.solids.find((s) => s.tag === "quay") as Extract<Solid, { t: "box" }>;
+  const p = { x: quay.x, y: quay.y1 - 3, z: quay.z, vx: 0, vy: -4, vz: 0 };
+  pushOut(stage, p);
+  expect([p.x, p.z]).toEqual([quay.x, quay.z]);
+  const beam = stage.solids.find((s) => s.tag === "beam") as Extract<Solid, { t: "box" }>;
+  const q = { x: beam.x, y: beam.y0 - SYSTEM.body.height + 0.5, z: beam.z, vx: 0, vy: 0.8, vz: 0 };
+  pushOut({ ...stage, solids: [beam] }, q);
+  expect(q).toEqual({ x: beam.x, y: beam.y0 - SYSTEM.body.height, z: beam.z, vx: 0, vy: 0, vz: 0 });
 });
 
 describe.each(stages)("%s", (_, stage) => {
@@ -67,9 +79,29 @@ describe.each(stages)("%s", (_, stage) => {
     }
     expect(tight).toEqual([]);
   });
-  test("撃破されたあとは、相方の近くで、敵から離れた所へ戻る", () => {
+  test("どの向きから坂や箱へ入っても、1コマで段差より高くは持ち上がらない", () => {
+    const { radius, stepUp, vaultRise } = SYSTEM.body;
+    for (const s of stage.solids) {
+      if (s.t === "hill") continue;
+      const reach = (s.t === "cyl" ? s.r : Math.hypot(s.hx, s.hz)) + radius + 4;
+      for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        const [vx, vz] = [-Math.cos(a) * 2, -Math.sin(a) * 2];
+        const p = { x: s.x - vx * reach / 2, y: 0, z: s.z - vz * reach / 2, vx, vy: 0, vz };
+        p.y = groundAt(stage, p.x, p.z, 0);
+        for (let n = 0; n < reach; n++) {
+          const from = p.y;
+          Object.assign(p, { x: p.x + vx, z: p.z + vz, vx, vz });
+          pushOut(stage, p, i % 2 === 0);
+          p.y = Math.max(p.y, groundAt(stage, p.x, p.z, p.y));
+          expect(p.y - from, `${s.t} ${s.tag} (${s.x},${s.z}) ${i} ${n}`).toBeLessThan(stepUp + vaultRise);
+        }
+      }
+    }
+  });
+  test("撃破されたあとは、相方の近くで、敵から離れた、低い所へ戻る", () => {
     const r = dice(3);
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 120; i++) {
       const w = createWorld({ stage: STAGES.indexOf(stage), seed: i, slots: [0, 1, 2, 3].map((machine) => ({ machine, burst: 0 })) });
       const [me, mate, a, b] = w.fighters;
       const spot = (): number => r(-0.95, 0.95) * stage.half;
@@ -82,6 +114,7 @@ describe.each(stages)("%s", (_, stage) => {
       expect(to(mate!)).toBeLessThan(SYSTEM.respawn.apart + 5);
       expect(Math.min(to(a!), to(b!))).toBeGreaterThan(50);
       expect(Math.max(Math.abs(me!.x), Math.abs(me!.z))).toBeLessThan(stage.half);
+      expect(groundAt(stage, me!.x, me!.z, SYSTEM.respawn.height)).toBeLessThanOrEqual(SYSTEM.respawn.roof);
     }
   });
 });
