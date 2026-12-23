@@ -594,6 +594,33 @@ export function limb(rings: readonly Ring[], o: { round?: boolean; cap?: number;
   });
 }
 
+function thinned(tiers: readonly Tier[], tol: number): Tier[] {
+  const keep = new Set([0, tiers.length - 1]);
+  const walk = (a: number, b: number): void => {
+    if (b - a < 2) return;
+    const from = tiers[a]!, to = tiers[b]!;
+    let far = 0, at = -1;
+    for (let i = a + 1; i < b; i++) {
+      const mid = tiers[i]!, t = (mid.w - from.w) / (to.w - from.w);
+      let dev = 0;
+      mid.p.forEach((p, j) => {
+        const q = from.p[j]!, r = to.p[j]!;
+        dev = Math.max(dev, Math.hypot(p[0] - q[0] - (r[0] - q[0]) * t, p[1] - q[1] - (r[1] - q[1]) * t));
+      });
+      if (dev > far) {
+        far = dev;
+        at = i;
+      }
+    }
+    if (far <= tol) return;
+    keep.add(at);
+    walk(a, at);
+    walk(at, b);
+  };
+  walk(0, tiers.length - 1);
+  return tiers.filter((_, i) => keep.has(i));
+}
+
 function woven(at: readonly number[], rows: readonly (readonly V2[])[], slope: (i: number, j: number, k: 0 | 1) => number, linear: boolean, tol: number): Tier[] {
   const count = rows[0]!.length;
   const m = rows.map((r, i) => r.map((_, j): V2 => (linear ? [0, 0] : [slope(i, j, 0), slope(i, j, 1)])));
@@ -626,7 +653,7 @@ function woven(at: readonly number[], rows: readonly (readonly V2[])[], slope: (
       out.push({ w: at[i]! + h * t, p, up });
     }
   }
-  return out;
+  return thinned(out, tol * 0.6);
 }
 
 export type Knot = readonly [number, number, number?];
@@ -670,7 +697,7 @@ function thread(p: readonly Knot[], hard: readonly boolean[], steps: number, ope
   return out;
 }
 
-export function loft(axis: Axis, slices: readonly Slice[], o: { c?: number; steps?: number; linear?: boolean; mirror?: "u" | "v" } = {}): Solid {
+export function loft(axis: Axis, slices: readonly Slice[], o: { c?: number; steps?: number; linear?: boolean; mirror?: "u" | "v"; veil?: readonly boolean[] } = {}): Solid {
   const list = slices.slice().sort((a, b) => a.at - b.at);
   const hard = list[0]!.p.map((_, i) => list.some((q) => !!q.p[i]![2]));
   if (o.mirror) hard[0] = hard[hard.length - 1] = true;
@@ -718,7 +745,8 @@ export function loft(axis: Axis, slices: readonly Slice[], o: { c?: number; step
     const turned = ([x, y]: V2): V2 => (o.mirror === "u" ? [-x, y] : [x, -y]);
     const full = <T>(r: readonly T[], f: (v: T) => T): T[] => [...r, ...back.map((j) => f(r[j]!))];
     const tiers = woven(list.map((r) => r.at), open, slope, !!o.linear, q.tol).map((t): Tier => ({ w: t.w, p: full(t.p, turned), up: full(t.up, turned), ...(t.down ? { down: full(t.down, turned) } : {}) }));
-    return lofted(tiers, full(crease, (v) => v), axis, o.c ?? 0, q);
+    const veil = o.veil ? list[0]!.p.flatMap((_, i): boolean[] => Array.from({ length: hard[i] && hard[(i + 1) % list[0]!.p.length] ? 1 : (o.steps ?? 6) }, () => o.veil![i]!)) : null;
+    return lofted(tiers, full(crease, (v) => v), axis, o.c ?? 0, q, veil);
   });
 }
 

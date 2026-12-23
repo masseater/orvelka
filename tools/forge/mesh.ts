@@ -518,7 +518,7 @@ const bendAt = (p: readonly V2[], i: number): number => {
   return Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)) * (180 / Math.PI);
 };
 
-export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: Axis, c: number, d: Detail): Mesh {
+export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: Axis, c: number, d: Detail, veil: readonly boolean[] | null = null): Mesh {
   const pen = new Pen();
   const count = hard.length;
   const wide = tiers.reduce((a, t) => (Math.abs(area2(t.p)) > Math.abs(area2(a.p)) ? t : a));
@@ -572,6 +572,12 @@ export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: A
   const soft = used.map((k) => !crease[k]);
   rows = rows.map((r) => ({ w: r.w, p: used.map((k) => r.p[k]!), up: used.map((k) => r.up[k]!), down: used.map((k) => r.down[k]!) }));
   const n = used.length;
+  const seen = used.map((a, i) => {
+    if (!veil) return true;
+    const b = i + 1 < n ? used[i + 1]! : used[0]! + count;
+    for (let k = a; k < b; k++) if (!veil[ccw ? k % count : (count * 2 - 2 - (k % count)) % count]) return true;
+    return false;
+  });
   const top = rows.length - 1, span = rows[top]!.w - rows[0]!.w;
   let cut = Math.min(Math.abs(c), span / 3, (rows[1]!.w - rows[0]!.w) * 0.8, (rows[top]!.w - rows[top - 1]!.w) * 0.8);
   if (cut * 0.707 < d.tol) cut = 0;
@@ -596,6 +602,7 @@ export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: A
   for (let i = 0; i < top; i++) {
     const a = ringAt(i), b = ringAt(i + 1), la = loops[i]!, lb = loops[i + 1]!, ra = rows[i]!, rb = rows[i + 1]!;
     for (let j = 0; j < n; j++) {
+      if (!seen[j]) continue;
       const k = (j + 1) % n;
       const p = at(a.p[j]!, a.w), q = at(a.p[k]!, a.w), r = at(b.p[k]!, b.w), s = at(b.p[j]!, b.w);
       const np = lean(la[j]!.n, ra.up[j]!), nq = lean(la[j]!.m, ra.up[k]!), nr = lean(lb[j]!.m, rb.down[k]!), ns = lean(lb[j]!.n, rb.down[j]!);
@@ -609,7 +616,7 @@ export function lofted(tiers: readonly Tier[], hard: readonly boolean[], axis: A
       }
     }
   }
-  caps.forEach(({ i, k, inner, outer }, end) => {
+  if (!veil) caps.forEach(({ i, k, inner, outer }, end) => {
     const face = placed(axis, 0, 0, end ? 1 : -1), w = rows[i]!.w;
     if (k > 0) for (let j = 0; j < n; j++) {
       const q = (j + 1) % n, l = loops[i]![j]!, g = end ? rows[i]!.down : rows[i]!.up;
