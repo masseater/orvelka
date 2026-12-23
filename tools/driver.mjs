@@ -51,6 +51,10 @@ export async function open(browser, { query = "?manual&short&seed=11", size = [9
   const arrive = (name) => until((n) => window.orvelka.sheet?.spec.title === n, name);
   const inMatch = async (mode) => {
     await until((m) => window.orvelka.mode === m && !window.orvelka.sheet && window.orvelka.match && !window.orvelka.match.ended && !document.querySelector(".load"), mode);
+    await page.evaluate(() => {
+      const { match, drive: run } = window.orvelka;
+      while (match.view.staging.phase === "open") run(10, false);
+    });
     await drive(16);
   };
   return { ctx, page, errors, drive, press, title, row, said, pick, choose, expect, until, arrive, inMatch };
