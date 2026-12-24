@@ -1,4 +1,4 @@
-import { wrap } from "../sim/math.ts";
+import { clamp, wrap } from "../sim/math.ts";
 import { groundAt } from "../sim/stage.ts";
 import { type Fighter, type MatchSetup, ST, type SimEvent, type World, bySlot, createWorld } from "../sim/state.ts";
 import { cloneWorld } from "../sim/world.ts";
@@ -40,6 +40,7 @@ type PressedUntil = (slot: number) => number;
 
 const identityOf = (e: SimEvent): string => `${e.t} ${e.a} ${e.b} ${e.s}`;
 const withFramesUntilItLands = (e: SimEvent, framesLate: number): SimEvent => (e.t === "swing" ? { ...e, v: Math.max(0, e.v - framesLate) } : e);
+const distanceBetween = (a: Offset, b: Offset): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const offsetFrom = (truth: Fighter, shown: Fighter): Offset => ({ x: shown.x - truth.x, y: shown.y - truth.y, z: shown.z - truth.z, yaw: wrap(shown.yaw - truth.yaw) });
 
 function shrink({ x, y, z, yaw }: Offset): Offset | null {
@@ -52,7 +53,6 @@ function shrink({ x, y, z, yaw }: Offset): Offset | null {
 
 export class ShownWorld {
   readonly world: World;
-  private readonly offsets = new Map<number, Offset>();
   private shownEvents: ShownEvent[] = [];
   private heldBackFrom = Number.POSITIVE_INFINITY;
   private stoppedFrom = Number.NEGATIVE_INFINITY;
@@ -81,7 +81,7 @@ export class ShownWorld {
         return { ...shown, hp: 0 };
       }
       if (returnsUnrevealed && !jumped) return { ...shown };
-      this.glide(next, f, shown, truth && bySlot(truth, f.slot), jumped);
+      if (truth) this.glide(next, f, shown, bySlot(truth, f.slot)!);
       return f;
     });
     if (hidesDeath) next.gauge = [revealed.gauge[0], revealed.gauge[1]];
@@ -90,23 +90,22 @@ export class ShownWorld {
     Object.assign(this.world, next);
   }
 
-  private glide(w: World, f: Fighter, shown: Fighter, truth: Fighter | undefined, jumped: boolean): void {
+  private glide(w: World, f: Fighter, shown: Fighter, truth: Fighter): void {
     const isOtherBody = f.st === ST.dead || shown.st === ST.dead || f.deaths !== shown.deaths;
-    const offset = truth ? offsetFrom(truth, shown) : this.offsets.get(f.slot);
-    const rest = jumped || isOtherBody || !offset ? null : shrink(offset);
-    if (!rest) {
-      this.offsets.delete(f.slot);
-      return;
-    }
-    this.offsets.set(f.slot, rest);
-    const groundUnder = (): number => groundAt(w.stage, f.x, f.z, f.y + 2);
-    const isOnFoot = f.y - groundUnder() < ON_FOOT_WITHIN;
+    const offset = offsetFrom(truth, shown);
+    const rest = shrink(offset);
+    if (isOtherBody || !rest) return;
+    const groundAboveFeet = (): number => groundAt(w.stage, f.x, f.z, f.y) - f.y;
+    const isOnFoot = groundAboveFeet() > -ON_FOOT_WITHIN;
     f.x += rest.x;
     f.y += rest.y;
     f.z += rest.z;
     f.yaw = wrap(f.yaw + rest.yaw);
-    const ground = groundUnder();
-    f.y = isOnFoot && Math.abs(rest.y) < STEP_HEIGHT ? ground : Math.max(ground, f.y);
+    const lift = groundAboveFeet();
+    const isInAir = lift < (isOnFoot ? -STEP_HEIGHT : 0);
+    const isInsideWall = lift > SYSTEM.body.stepUp;
+    const liftAtMost = GLIDE_AT_MOST - distanceBetween(offset, rest);
+    if (!isInAir && !isInsideWall) f.y += clamp(lift, -liftAtMost, liftAtMost);
   }
 
   private framesMovedBetween(from: number, to: number): number {

@@ -80,6 +80,46 @@ describe("画面へ渡す試合", () => {
     for (const p of match.players) expect(Math.max(...movesBeyondMatch(p.shown))).toBeLessThan(2.01);
   });
 
+  describe("建物のそばで、巻き戻しで敵の位置が変わる", () => {
+    const ROOF = 15;
+    const building = { t: "box", tag: "roof", x: 0, z: -20, hx: 20, hz: 20, yaw: 0, y0: 0, y1: ROOF } as const;
+    const ramp = { t: "ramp", tag: "ramp", x: 0, z: -20, hx: 20, hz: 20, yaw: 0, h0: 0, h1: ROOF } as const;
+    type Height = { y: number; z: number };
+    const shownAfterRewind = (solid: World["stage"]["solids"][number], shownAt: Height, [redone, next]: readonly [Height, Height]): Height => {
+      const at = (frame: number, place: Height): World => {
+        const w = worldAt(frame);
+        w.stage = { ...w.stage, solids: [solid] };
+        Object.assign(w.fighters[0]!, { ...place, x: 0 });
+        return w;
+      };
+      const shown = new ShownWorld(duel);
+      const advance = (...worlds: World[]): void => {
+        const now = worlds.at(-1)!;
+        shown.advanceTo({ ...timelineOf({ now, settledWorld: now }), worldAt: (frame: number) => worlds.find((w) => w.frame === frame) } as unknown as Timeline, now.frame, () => 0);
+      };
+      advance(at(1, shownAt));
+      advance(at(1, redone), at(2, next));
+      const { y, z } = shown.world.fighters[0]!;
+      return { y, z };
+    };
+
+    test.each([["建物", building], ["坂", ramp]] as const)("%sの横を走る敵が、上へずれて写っても、壁の中から上まで跳び上がらない", (_, solid) => {
+      expect(shownAfterRewind(solid, { y: 11, z: 1 }, [{ y: 11, z: 6 }, { y: 11, z: 4 }]).y).toBe(11);
+    });
+
+    test("屋根を走る敵が、屋根の外へずれて写っても、地面まで落ちない", () => {
+      expect(shownAfterRewind(building, { y: ROOF, z: 0.9 }, [{ y: ROOF, z: -3 }, { y: ROOF, z: -1 }]).y).toBe(ROOF);
+    });
+
+    test("屋根へ上がる敵が、縁より手前から屋根の上へずれて写っても、1コマのずれは、持ち上げる分も入れて2mまでに抑える", () => {
+      const was = { y: 11, z: 1 };
+      const [redone, next] = [{ y: 15, z: 6 }, { y: 16, z: 5 }];
+      const now = shownAfterRewind(building, was, [redone, next]);
+      expect(now.y).toBeGreaterThan(13);
+      expect(Math.hypot(now.y - was.y - (next.y - redone.y), now.z - was.z - (next.z - redone.z))).toBeLessThanOrEqual(2);
+    });
+  });
+
   test("撃墜が決まるまで、敵は消えず、戦力ゲージも減らない", () => {
     const match = onlineMatch(205, abroad, 4, { playsBack: true, inputDelay: 2 });
     finish(match);
