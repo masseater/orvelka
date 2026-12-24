@@ -1,6 +1,6 @@
 import { unit } from "../../src/mech/vec.ts";
 import { M, aim } from "./kit.ts";
-import { type Solid, type Stop, type V2, type V3, add, cyl, fine, half, lathe, meet, move, paint, poly, turn } from "./sdf.ts";
+import { type Solid, type Stop, type V2, type V3, add, cyl, fine, lathe, move, paint, poly, turn } from "./sdf.ts";
 
 const { steel } = M;
 
@@ -30,7 +30,3 @@ export const nut = (r: number): Solid => fine(screw(r), 0);
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const run = (a: number, b: number, n: number, hard = 0): Stop[] => Array.from({ length: n + 1 }, (_, i): Stop => [a + ((b - a) * i) / n, i === 0 || i === n ? hard : 0]);
 export const join = (...list: Stop[][]): Stop[] => list.flatMap((l, i) => (i ? l.slice(1) : l));
-export const pare = (s: Solid, [y0, z0]: V2, [y1, z1]: V2, [y, z]: V2, coat?: number): Solid => {
-  const v = z1 - z0, w = y0 - y1, l = Math.hypot(v, w), k = v * (y - y0) + w * (z - z0) > 0 ? -1 : 1;
-  return meet(s, half(0, (k * v) / l, (k * w) / l, (k * (v * y0 + w * z0)) / l), 0, coat);
-};

@@ -429,12 +429,6 @@ export const cyl = (r: number, a: number, b: number, axis: Axis = "y", c = 0, r2
 };
 
 export const ball = (r: number): Solid => solid([-r, -r, -r], [r, r, r], (g, x, y, z) => [g.v(`sqrt(${x}*${x}+${y}*${y}+${z}*${z})-${n(r)}`), "-1"], (o) => sphere(r, r, r, o));
-export const egg = (a: number, b: number, c: number): Solid =>
-  solid([-a, -b, -c], [a, b, c], (g, x, y, z) => {
-    const k = g.v(`hypot(${x}*${n(1 / a)},${y}*${n(1 / b)},${z}*${n(1 / c)})`);
-    const q = g.v(`hypot(${x}*${n(1 / a / a)},${y}*${n(1 / b / b)},${z}*${n(1 / c / c)})`);
-    return [g.v(`${k}*(${k}-1)/max(${q},1e-9)`), "-1"];
-  }, (o) => sphere(a, b, c, o));
 export const ring = (big: number, small: number, axis: Axis = "y"): Solid => lathe(circle(small, big, 0), axis);
 
 export interface TubeOptions {
