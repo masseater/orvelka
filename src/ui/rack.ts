@@ -2,7 +2,7 @@ import type { Fighter, World } from "../sim/state.ts";
 import type { Lever } from "../tuning.ts";
 import type { Brush } from "./brush.ts";
 import { ALERT, BODY, GOLD, INK, SALT, SEA, SIDE, alpha } from "./palette.ts";
-import { SIGNS, signOf, trace } from "./signs.ts";
+import { RELOAD, SIGNS, signOf, trace } from "./signs.ts";
 import { type Form, type Item, type Key, type Load, type Tab, formsOf, stockOf } from "./stock.ts";
 
 type Area = readonly (readonly [number, number])[];
@@ -58,6 +58,10 @@ export class Rack {
 
   ready(key: Key): boolean {
     return this.items.find((q) => q.line.key === key)?.ready ?? false;
+  }
+
+  asks(key: Key): boolean {
+    return this.items.find((q) => q.line.key === key)?.load?.hand === "asks";
   }
 
   tick(w: World, me: Fighter): void {
@@ -162,8 +166,10 @@ export class Rack {
     const body = at + TAG + 3;
     const wide = x + WIDE - body;
     const thin = 1 - this.veil * 0.62;
-    this.flag(line.key, at, y, TAG, TALL, ready ? 1 : 0.24);
-    b.text(LABEL[line.key], at + TAG / 2 + 5, y + 31, line.key === "main" ? 26 : 20, ready ? INK : alpha(SALT, 0.85), "center", 800, line.key.startsWith("charge") ? BODY : "Orvelka");
+    const asks = load?.hand === "asks";
+    const lit = ready || asks;
+    this.flag(line.key, at, y, TAG, TALL, ready ? 1 : asks ? (this.frames % 30 < 15 ? 1 : 0.5) : 0.24);
+    b.text(LABEL[line.key], at + TAG / 2 + 5, y + 31, line.key === "main" ? 26 : 20, lit ? INK : alpha(SALT, 0.85), "center", 800, line.key.startsWith("charge") ? BODY : "Orvelka");
     g.fillStyle = alpha(INK, (ready ? 0.8 : 0.62) * thin);
     g.fillRect(body, y, wide, TALL);
     const fill: [number, string, string] | null = hold > 0.02
@@ -178,9 +184,9 @@ export class Rack {
       g.fillRect(body, y, wide * fill[0], TALL);
     }
     const paint = (color: string, dim: string): void => {
-      trace(g, SIGNS[signOf(line.act)], body + 24, y + TALL / 2 - 1, 0.86, dim);
+      trace(g, load?.hand ? RELOAD : SIGNS[signOf(line.act)], body + 24, y + TALL / 2 - 1, 0.86, asks ? GOLD : dim, load?.hand === "fills" ? load.part * Math.PI * 4 : 0);
       const room = wide - 47 - (load ? (load.max > 9 ? 60 : 38) : 12) - line.levers.length * 17;
-      const long = b.fit(load?.waits ? "もう一度押して装填" : line.act.label, body + 45, y + 29, 19, room, dim);
+      const long = b.fit(load?.hand ? "装填" : line.act.label, body + 45, y + 29, 19, room, asks ? GOLD : dim);
       line.levers.forEach((lever, i) => pointer(b, lever, body + 45 + long + 14 + i * 17, y + 22, 7, dim));
       if (load) {
         const size = 40 * (1 + (beat?.shot ?? 0) * 0.22);

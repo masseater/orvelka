@@ -1,6 +1,6 @@
 import { parse, ready, rig, struck } from "../../tests/drive.ts";
 import { NEUTRAL } from "../sim/input.ts";
-import { type Fighter, type World, spec, stageOf } from "../sim/state.ts";
+import { type Fighter, type World, actionsOf, spec, stageOf } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
 import { CARDS, type HitKind, type MoveCard, derived, isMelee } from "../tuning.ts";
 
@@ -60,6 +60,10 @@ export function pick(machine: number, script: (f: Fighter) => string, o: { dist:
   }
   return [...new Set(out)];
 }
+
+export const drain = (f: Fighter): void => actionsOf(spec(f)).forEach((a, i) => {
+  if (a?.ammo?.mode === "hand") f.ammo[i] = 0;
+});
 
 export function strike(w: World, me: Fighter, how: string | null, by = 2): void {
   if (!how) return;

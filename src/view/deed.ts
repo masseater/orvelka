@@ -1,7 +1,7 @@
 import { Vector3 } from "three/webgpu";
-import { type Fighter, meleeOf } from "../sim/state.ts";
+import { type Fighter, actionsOf, meleeOf, spec } from "../sim/state.ts";
 import { type ActionDef, HEAVY, type MeleeStage, type Path, SYSTEM, leaveOf } from "../tuning.ts";
-import { type Act, BRACES, actOf } from "./act.ts";
+import { type Act, BRACES, REFILL, REFILLS, actOf } from "./act.ts";
 import { TRICKS, haste, soar, tumble } from "./flight.ts";
 import type { Footing } from "./foot.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
@@ -464,6 +464,15 @@ function strikesOf(id: string, key: string, stages: number): readonly Strike[] {
   return Array.from({ length: stages }, (_, i) => (i === stages - 1 ? plain.at(-1)! : plain[i % turns]!));
 }
 
+function refill(p: Pose, f: Fighter, out: Deed): Deed | null {
+  const { id, ammo } = actionsOf(spec(f))[f.loading - 1]!;
+  const keys = REFILLS[id];
+  if (!keys) return null;
+  play(p, keys, (f.reload[f.loading - 1]! / ammo!.reload) * REFILL, () => 0);
+  out.key = `${id}#fill`;
+  return out;
+}
+
 export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
   const { f, s, id } = o;
   const out: Deed = { key: "", foot: null, stiff: 24, arms: 22, aim: undefined, aimK: 0, point: false, loose: false, trail: null, armed: false, step: 0, look: 1, sunk: 0 };
@@ -502,7 +511,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     return out;
   }
   const a = f.act;
-  if (!a) return null;
+  if (!a) return f.loading ? refill(p, f, out) : null;
   const might = MIGHT[a.id];
   const heavy = HEAVY[a.id];
   out.key = a.id;

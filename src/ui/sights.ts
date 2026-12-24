@@ -9,7 +9,7 @@ import { eaves, lane } from "./forces.ts";
 import { vigour } from "./hull.ts";
 import { LOCK } from "./marks.ts";
 import { ALERT, BODY, GOLD, INK, NEAR, SALT, alpha } from "./palette.ts";
-import { badge } from "./signs.ts";
+import { RELOAD, badge, trace } from "./signs.ts";
 import { type Threat, beatOf, hueOf, worst } from "./threats.ts";
 
 interface Spot {
@@ -43,6 +43,7 @@ export class Sights {
   private readonly ahead: Ahead;
   covered = false;
   crossed = false;
+  dry = false;
 
   constructor(private readonly b: Brush) {
     this.ahead = new Ahead(b);
@@ -123,7 +124,19 @@ export class Sights {
     const free = down || f.inv > 0;
     const decoy = w.shots.some((s) => s.spec.lure && !s.dead && s.owner === f.slot);
     const tag = free ? "ムテキ" : decoy ? "オトリ" : wall ? "シャヘイ" : f.slow > 0 ? "ドンソク" : "";
-    if (tag) this.label(tag, m.x, m.y - r - 42 > EAVE ? m.y - r - 20 : m.y + r * 1.2 + 34, free ? GOLD : SALT);
+    const above = m.y - r - 42 > EAVE;
+    const under = m.y + r * 1.2 + 34;
+    if (tag) this.label(tag, m.x, above ? m.y - r - 20 : under, free ? GOLD : SALT);
+    if (this.dry) this.spent(m.x, tag && !above ? under + 36 : under);
+  }
+
+  private spent(x: number, y: number): void {
+    const { b } = this;
+    const color = this.frames % 30 < 15 ? GOLD : SALT;
+    b.g.fillStyle = alpha(INK, 0.86);
+    b.g.fillRect(x - 37, y - 24, 74, 34);
+    trace(b.g, RELOAD, x - 17, y - 7, 0.8, color);
+    b.text("A", x + 17, y + 2, 26, color, "center");
   }
 
   private label(s: string, x: number, y: number, color: string, family = "Orvelka"): void {

@@ -2,7 +2,7 @@ import { Group, type Scene, Vector3 } from "three/webgpu";
 import { share } from "../mech/craft.ts";
 import { helpless } from "../sim/rouse.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type SimEvent, UKEMI, type World, aimedAt, alive, bySlot, spec } from "../sim/state.ts";
+import { ST, type Fighter, type SimEvent, UKEMI, type World, actionsOf, aimedAt, alive, bySlot, spec } from "../sim/state.ts";
 import { CARDS, type Look, SYSTEM, bladed } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import type { Actor } from "./actor.ts";
@@ -57,6 +57,7 @@ const MIRE: V = lin(0xf2a900);
 const SLIP: V = lin(0x18b39a);
 const PRISM: V = lin(0xffc21e);
 const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torpedo", "boat"]);
+const SPENT = 0.24;
 const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4, lamp: 1.5, boat: 1.5, star: 1.6 };
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
 const WAKE = 13;
@@ -99,6 +100,7 @@ export class Effects {
   private readonly wakes = new Map<number, Wake>();
   private readonly sand: Sand;
   private readonly counter = new Map<number, number>();
+  private readonly filled = new Map<number, number>();
   private readonly dodges = new Set<number>();
   private pillars: { at: V; tall: number; team: number; t: number }[] = [];
   private readonly echoes: Map<number, { actor: Actor; image: Afterimage }>;
@@ -277,6 +279,36 @@ export class Effects {
     kit.shards.add({ at, vel: [f.vx * 0.7 + ox * out - way[0] * 0.12, f.vy * 0.7 + kit.r(0.66, 0.42), f.vz * 0.7 + oz * out - way[2] * 0.12], size: 0.34, color: [0.95, 0.6, 0.2], life: kit.r(80, 56), floor: groundAt(w.stage, at[0], at[2], f.y + 3), kind: CASE });
   }
 
+  private breeches(w: World, f: Fighter, a: Actor, id: string): { at: V; way: V }[] {
+    a.place(w, f, 1);
+    return (muzzlesOf(id) ?? ["gun"]).map((name) => {
+      const root = a.point(`@${a.rig.model.muzzles[name]!.bone}`);
+      return { at: xyz(root), way: xyz(a.point(name).sub(root).normalize()) };
+    });
+  }
+
+  private refill(w: World, f: Fighter, a: Actor): void {
+    const { kit } = this;
+    const def = f.loading ? actionsOf(spec(f))[f.loading - 1] : undefined;
+    const now = def?.ammo ? f.reload[f.loading - 1]! / def.ammo.reload : 0;
+    const was = this.filled.get(f.slot) ?? 0;
+    this.filled.set(f.slot, now);
+    if (!def || was >= SPENT || now < SPENT) return;
+    for (const { at, way } of this.breeches(w, f, a, def.id)) {
+      for (let i = 0; i < 2; i++) this.casing(w, f, [at[0] + way[0] * 4, at[1] + way[1] * 4, at[2] + way[2] * 4], way);
+      for (let i = 0; i < 4; i++) kit.clouds.add({ at, vel: [f.vx * 0.8 - way[0] * kit.r(0.5, 0.2) + kit.r(0.1), f.vy * 0.8 + kit.r(0.3, 0.1), f.vz * 0.8 - way[2] * kit.r(0.5, 0.2) + kit.r(0.1)], size: kit.r(1, 0.6), grow: 0.05, life: kit.r(34, 24), tint: STEAM, alpha: 0.55, drag: 0.9, from: 2, lift: 0.003 });
+    }
+  }
+
+  private rammed(w: World, f: Fighter, a: Actor, id: string): void {
+    const { kit } = this;
+    for (const { at } of this.breeches(w, f, a, id)) {
+      kit.glows.add(GLOW.star, { at, size: 4.4, color: [6, 4.6, 2.4], life: 5, hold: 0.4, front: 5 });
+      kit.sparks(at, 7, 1.1, { life: 14, size: 0.11 });
+    }
+    a.motion.kick("chestX", 3.5);
+  }
+
   private muzzled(w: World, p: V, way: V, big: number, team: number, hot: boolean): void {
     const { kit } = this;
     const { stage } = w;
@@ -393,6 +425,9 @@ export class Effects {
       case "seek":
         kit.glows.add(GLOW.star, { at, size: 6, color: kit.sides.tone(f?.team ?? 0, 5, 0.45), life: 7, hold: 0.4 });
         kit.sparks(at, 6, 1.2, { size: 0.12, life: 14, color: kit.sides.tone(f?.team ?? 0, 5, 0.5) });
+        break;
+      case "load":
+        if (f && actor && e.v) this.rammed(w, f, actor, e.s);
         break;
       case "hit":
         this.hurt(w, e, actors, f, actor);
@@ -725,6 +760,7 @@ export class Effects {
     if (f.st === ST.morph) this.wash(w, f, a);
     else if ((f.st === ST.dash && f.sf > 2) || soaring(f) || lunging(f)) this.rush(w, f);
     this.evasion(w, f);
+    this.refill(w, f, a);
     if (a.motion.flight.kick.lengthSq()) this.launch(w, f, a.motion.flight.kick);
     if (a.motion.floats) this.part(w, f, a, a.motion.floats);
     if (f.slow > 0) this.mired(w, f, g);

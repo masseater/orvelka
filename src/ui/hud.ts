@@ -71,6 +71,7 @@ export class Hud implements Billing {
     this.forces.tick(w, me);
     this.chart.tick();
     this.sights.tick(w, me);
+    this.sights.dry = alive(me) && this.rack.asks("main");
     for (const e of w.events) {
       if (e.t === "kill") {
         const v = bySlot(w, e.a)!;

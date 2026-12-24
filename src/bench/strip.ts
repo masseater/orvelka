@@ -7,7 +7,7 @@ import { stepWorld } from "../sim/world.ts";
 import { MACHINES } from "../tuning.ts";
 import { Motion } from "../view/motion.ts";
 import type { ShowName } from "../view/shows.ts";
-import { pick, scriptOf, strike } from "./pick.ts";
+import { drain, pick, scriptOf, strike } from "./pick.ts";
 import { createRig } from "../view/rig.ts";
 import { STUDIO, sunLight } from "../view/sky.ts";
 import { studio } from "./album.ts";
@@ -35,6 +35,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const source = createRig(mech);
   const motion = new Motion(source);
   const f = w.fighters[0]!;
+  if (q.has("dry")) drain(f);
   const prey = w.fighters.find((o) => o.slot === 2)!;
   const rival = MACHINES[prey.machine]!.id;
   const pal = q.has("both") ? (await refine(rival), new Motion(createRig(mechOf(rival)))) : null;

@@ -15,7 +15,7 @@ import type { Follow } from "../view/camera.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { plumes } from "../view/plume.ts";
 import { Album, screen } from "./album.ts";
-import { during, open, strike } from "./pick.ts";
+import { drain, during, open, strike } from "./pick.ts";
 
 function beside(follow: Follow, [a, b]: readonly [Fighter, Fighter], lift: number, wide: number): () => void {
   const frame = follow.frame.bind(follow);
@@ -53,6 +53,7 @@ export async function reel(q: URLSearchParams): Promise<void> {
     f.z += cz;
     f.ex = num("ex", 0);
     f.hp = Number((q.get("hp") ?? "").split(",")[f.slot] || f.hp);
+    if (q.has("dry")) drain(f);
   }
   await Promise.all([loadTypeface(), stock(), plumes(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);

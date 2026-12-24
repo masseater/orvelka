@@ -68,14 +68,17 @@ export function signOf(a: ActionDef): Sign {
   return a.glide ? "leap" : "beam";
 }
 
+export const RELOAD: readonly Stroke[] = [line("M11.6 -5.4A12.8 12.8 0 1 0 12.4 3.2", 4.6), solid("M2.6 -8.2L16.4 -14.6L15.4 0.4Z")];
+
 const strokesFor = (d: ActionDef | MeleeDef): readonly Stroke[] => SIGNS[isMelee(d) ? "slash" : signOf(d)];
 export const signSvg = (d: ActionDef | MeleeDef): string => strokesSvg("sign", strokesFor(d));
 export const signPaths = (d: ActionDef | MeleeDef): string => pathsOf(strokesFor(d));
 
 const PATHS = new Map<string, Path2D>();
-export function trace(g: CanvasRenderingContext2D, list: readonly Stroke[], x: number, y: number, k: number, color: string): void {
+export function trace(g: CanvasRenderingContext2D, list: readonly Stroke[], x: number, y: number, k: number, color: string, turn = 0): void {
   g.save();
   g.translate(x, y);
+  g.rotate(turn);
   g.scale(k, k);
   g.fillStyle = color;
   g.strokeStyle = color;
