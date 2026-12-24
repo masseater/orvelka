@@ -1,5 +1,5 @@
 import { Color, type Node, type NodeBuilder, type NodeMaterial, Vector3 } from "three/webgpu";
-import { cameraPosition, dot, exp, float, min, mix, output, positionWorld, smoothstep, uniform, vec3, vec4 } from "three/tsl";
+import { cameraPosition, exp, float, min, mix, output, positionWorld, smoothstep, uniform, vec3, vec4 } from "three/tsl";
 import { type F1, type F3, type F4, either3, f1, f3 } from "./node.ts";
 import { clamp } from "./keys.ts";
 import type { SkyLook } from "./sky.ts";
@@ -96,5 +96,3 @@ export function flame(t: F1): F3 {
     p.mul(0.3).mul(smoothstep(0.45, 1, t)).add(glow.mul(0.012)),
   ));
 }
-
-export const share = (a: F3, b: F3): F1 => f1(dot(a, b));

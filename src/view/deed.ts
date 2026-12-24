@@ -6,7 +6,7 @@ import type { Footing } from "./foot.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
 import type { Heft } from "./lead.ts";
 import { type Channel, type Hold, type HoldName, KEEL, type Part, type Pose, type Style, flipped } from "./pose.ts";
-import { add, drift, over, put } from "./stance.ts";
+import { add, drift, over, put } from "./parts.ts";
 import { type Arc, MIGHT, STRIKES, type Strike, type Tool } from "./strike.ts";
 
 export interface Grip {

@@ -2,7 +2,8 @@ import { Vector3 } from "three/webgpu";
 import type { Deed, Grip, Hands } from "./deed.ts";
 import { type Key, ease, play } from "./keys.ts";
 import { type Channel, type Hold, type Part, type Pose, type Scene, type Style, armL, armR, feet, legs } from "./pose.ts";
-import { breathe, put, ready } from "./stance.ts";
+import { put } from "./parts.ts";
+import { breathe, ready } from "./stance.ts";
 
 export type ShowName = "enter" | "win" | "lose" | "fall";
 export interface Playing {

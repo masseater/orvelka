@@ -1,8 +1,10 @@
+import { clamp } from "../sim/math.ts";
 import type { Channel, Part, Pose } from "./pose.ts";
+
+export { clamp };
 
 export type Key = readonly [at: number, part: Part];
 
-export const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const ease = (t: number): number => {
   const k = clamp(t, 0, 1);

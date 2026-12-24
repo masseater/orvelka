@@ -1,0 +1,100 @@
+import type { Fighter } from "../sim/state.ts";
+import type { Footing } from "./foot.ts";
+import { mix } from "./keys.ts";
+import type { Side } from "./limb.ts";
+import { type Channel, type Leg, type Part, type Pose, type Style, armL, armR, feet, legs } from "./pose.ts";
+
+export interface Blow {
+  ahead: number;
+  across: number;
+  k: number;
+}
+export interface Entry {
+  st: number;
+  fall: number;
+  speed: number;
+  tumble: number;
+  spin: number;
+  grounded: boolean;
+}
+export interface Way {
+  x: number;
+  z: number;
+}
+export interface Ctx {
+  f: Fighter;
+  s: Style;
+  way: Way;
+  size: number;
+  bare: Readonly<Record<Side, boolean>>;
+  t: number;
+  sf: number;
+  ahead: number;
+  side: number;
+  speed: number;
+  walk: number;
+  veer: number;
+  curl: number;
+  drop: number;
+  phase: number;
+  blow: Blow;
+  from: Entry;
+  load: number | null;
+  bound: number;
+}
+export interface Palm {
+  k: number;
+  out: number;
+  fore: number;
+}
+export interface Plan {
+  palm?: Partial<Record<Side, Palm>>;
+  foot: Footing;
+  stiff: number;
+  arms: number;
+  pace: number;
+  slack: number;
+  look: number;
+  limp: number;
+}
+
+export const put = (p: Pose, o: Part, k = 1): void => {
+  for (const c in o) p[c as Channel] = mix(p[c as Channel], o[c as Channel]!, k);
+};
+export const add = (p: Pose, o: Part, k = 1): void => {
+  for (const c in o) p[c as Channel] += o[c as Channel]! * k;
+};
+export const over = (o: Part, k: number, base: Part = {}): Part => Object.fromEntries(Object.entries(o).map(([c, v]) => [c, (base[c as Channel] ?? 0) + (v - (base[c as Channel] ?? 0)) * k])) as Part;
+export const blend = (a: Part, b: Part, k: number): Part => {
+  const out: Part = { ...a };
+  for (const c in b) out[c as Channel] = mix(a[c as Channel] ?? b[c as Channel]!, b[c as Channel]!, k);
+  return out;
+};
+
+const lateral = (dir: number, lead: Leg, trail: Leg): Part => (dir > 0 ? legs(lead, trail) : legs(trail, lead));
+
+export function drift(p: Pose, across: number, along: number, k: number, ground = false): void {
+  const wide = Math.abs(across);
+  const way = Math.sign(across) || 1;
+  const side: Part = ground
+    ? { ...(way > 0 ? feet(1.1, 0.7, 3.3, -0.7, 0.35, 0.3, 0.2) : feet(3.3, -0.7, 1.1, 0.7, 0.3, 0.35, 0, 0.2)), py: -3, roll: -way * 0.34, waistZ: way * 0.1, chestZ: way * 0.12, chestY: -way * 0.16, yaw: way * 0.26 }
+    : { ...lateral(way, [0.85, 1.35, 0.4, 0.42, 0.2], [0.02, 0.22, 0.95, 0.72, 0.1]), roll: -way * 0.62, waistZ: way * 0.16, chestZ: way * 0.26, chestY: -way * 0.2, yaw: way * 0.22 };
+  const ahead: Part = along >= 0
+    ? { pitch: 0.66, chestX: -0.16, headX: -0.4, ...legs([0.75, 1.4, 0.6, 0.12], [-0.42, 0.25, 1.0, 0.14]) }
+    : { pitch: -0.42, chestX: 0.34, waistX: 0.14, headX: 0, ...legs([1.15, 0.7, -0.1, 0.14], [0.7, 1.25, 0.2, 0.18]) };
+  put(p, side, wide * k);
+  put(p, ahead, Math.abs(along) * k * (1 - wide * 0.5));
+}
+
+export function skid({ x, z }: Way, deep: number, size: number): Part {
+  const way = Math.sign(x) || 1;
+  const across: Part = {
+    ...(way > 0 ? feet(3.2 * size, 0.4, 0.3, -0.5 * size, 0.55, 0.2, 0, 0.75) : feet(0.3, -0.5 * size, 3.2 * size, 0.4, 0.2, 0.55, 0.75)),
+    py: -(2.5 + 2 * deep) * size, px: -way * 0.6 * size, pitch: 0.08, roll: way * (0.14 + 0.2 * deep), yaw: way * 0.34, waistX: 0.18, waistY: way * 0.1, waistZ: way * 0.12, chestX: 0.24, chestY: way * 0.18, chestZ: way * 0.2, headX: -0.3,
+    ...(way > 0 ? { ...armL([-0.35, 1.2, -0.45]), ...armR([0.4, 0.9, -0.75]) } : { ...armR([-0.35, 1.2, -0.6]), ...armL([0.4, 0.9, -0.6]) }),
+  };
+  const along: Part = z < 0
+    ? { ...feet(1.5 * size, 1.9 * size, 1.1 * size, -2.9 * size, 0.3, 0.35, 0, 0.55), py: -(2.4 + 1.9 * deep) * size, px: 0, pitch: 0.3 + 0.22 * deep, roll: 0, yaw: -0.2, waistX: 0.26, waistY: 0, waistZ: 0, chestX: 0.34, chestY: -0.12, chestZ: 0, headX: -0.85, ...armR([0.75, 0.8, -0.55]), ...armL([-0.6, 0.6, -0.35]) }
+    : { ...feet(1.4 * size, -1.5 * size, 1.0 * size, (2.6 + 1.2 * deep) * size, 0.5, 0.1, 0.8, -0.16), py: -(2.4 + 2.3 * deep) * size, px: 0, pitch: -0.24 - 0.18 * deep, roll: 0, yaw: 0.24, waistX: 0.12, waistY: 0, waistZ: 0, chestX: 0.3, chestY: 0.1, chestZ: 0, headX: 0, ...armR([-0.7, 0.7, -0.7]), ...armL([0.7, 0.9, -0.35]) };
+  return blend(across, along, Math.abs(z) / Math.max(0.01, Math.abs(x) + Math.abs(z)));
+}

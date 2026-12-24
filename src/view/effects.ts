@@ -1,7 +1,7 @@
 import { Group, type Scene, Vector3 } from "three/webgpu";
 import { share } from "../mech/craft.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type SimEvent, type World, aimedAt, alive, bySlot, spec } from "../sim/state.ts";
+import { ST, type Fighter, type SimEvent, UKEMI, type World, aimedAt, alive, bySlot, spec } from "../sim/state.ts";
 import { CARDS, type Look, SYSTEM, bladed } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import type { Actor } from "./actor.ts";
@@ -9,7 +9,7 @@ import { type V, lin } from "./air.ts";
 import { SHAFT } from "./beams.ts";
 import type { Floats } from "./floats.ts";
 import { GLOW } from "./glows.ts";
-import { clamp } from "./keys.ts";
+import { clamp, mix } from "./keys.ts";
 import { ASH, Kit, SOOT, SPARK, type Shake } from "./kit.ts";
 import { Afterimage } from "./mirage.ts";
 import { fired } from "./motion.ts";
@@ -72,6 +72,7 @@ interface Wake {
 const gain = (c: V, k: number): V => [c[0] * k, c[1] * k, c[2] * k];
 const xyz = (p: { x: number; y: number; z: number }): V => [p.x, p.y, p.z];
 const soaring = (f: Fighter): boolean => (f.st === ST.rise || f.st === ST.fall) && Math.hypot(f.vx, f.vz) > 1.6;
+const caught = (f: Fighter): boolean => (f.st === ST.ukemi || f.st === ST.land) && f.ukemi >= UKEMI.slide && f.grounded === 1;
 
 export class Effects {
   readonly group = new Group();
@@ -412,6 +413,9 @@ export class Effects {
           if (e.v) this.spring(w, f, e.v === 1 ? 1 : 0.7);
         }
         break;
+      case "ukemi":
+        if (f) this.recover(w, f);
+        break;
       case "skip":
         if (f && !spec(f).skip) this.crash(w, [f.x, f.y, f.z], 0.72, e.a);
         else if (f) this.skim(w, [f.x, f.y, f.z], 2.1);
@@ -421,6 +425,7 @@ export class Effects {
         break;
       case "land":
         if (f?.act?.dive) this.crash(w, [f.x, f.y, f.z], 1, e.a);
+        else if (f?.st === ST.ukemi) this.scuff(w, f);
         else if (f) {
           const hard = e.v ? 1.5 : 1.1;
           kit.skirt([f.x, f.y, f.z], 14 * hard, { stage, from: 3, tall: 3.2 * hard, alpha: 0.78, life: 40 * hard });
@@ -579,6 +584,32 @@ export class Effects {
     if (f.y - g < 14) kit.skirt([f.x + way[0] * 4, g, f.z + way[2] * 4], 12, { stage: w.stage, tall: 2.5, alpha: 0.55, life: 36 });
   }
 
+  private recover(w: World, f: Fighter): void {
+    const { kit } = this;
+    const heart: V = [f.x, f.y + 8, f.z];
+    const echo = this.echoes.get(f.slot);
+    if (echo) {
+      echo.actor.place(w, f, 0);
+      echo.image.cast(SLIP);
+    }
+    if (f.ukemi === UKEMI.leap) return this.spring(w, f, 0.9);
+    if (f.ukemi >= UKEMI.slide) return void (f.grounded && this.scuff(w, f));
+    kit.glows.add(GLOW.disc, { at: heart, size: 3, grow: 1.5, color: [3, 2, 1.1], life: 11, alpha: 0.6, normal: [0, 1, 0], spin: 0, hold: 0.1 });
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const [dx, dz] = [Math.sin(a), Math.cos(a)];
+      kit.glows.add(GLOW.streak, { at: [heart[0] + dx * 4, heart[1] - 1, heart[2] + dz * 4], vel: [dx * 1.5, -0.35, dz * 1.5], size: 0.2, color: [4, 2.4, 1], life: 10, drag: 0.86, stretch: 5 });
+    }
+    kit.lamps.flash([f.x, f.y - 3, f.z], [1, 0.72, 0.4], 240, 8);
+  }
+
+  private scuff(w: World, f: Fighter): void {
+    const { kit } = this;
+    const [k, floor] = [f.ukemi === UKEMI.slide ? 1.15 : 0.9, groundAt(w.stage, f.x, f.z, f.y + 2)];
+    kit.skirt([f.x, floor, f.z], 13 * k, { stage: w.stage, from: 3, tall: 3 * k, alpha: 0.76, life: 38 });
+    kit.debris([f.x, floor + 0.4, f.z], 6, 0.6, floor, { paint: gain(kit.dust, 0.75), size: 0.34, way: [f.dirX, 0.3, f.dirZ] });
+  }
+
   private kickoff(w: World, f: Fighter): void {
     const { kit } = this;
     const { stage } = w;
@@ -723,6 +754,7 @@ export class Effects {
       const lean = clamp(helm?.lean ?? 0, -1, 1);
       return { ...at, dx: Math.sin(f.yaw), dz: Math.cos(f.yaw), wide: (helm?.hull.wide ?? 4) * 0.42, tall: 5, lead: 0, deep: [k * (1 + 0.7 * Math.max(0, -lean)), k * (1 + 0.7 * Math.max(0, lean))] };
     }
+    if (caught(f) && v > 0.45) return { ...at, dx: f.vx / v, dz: f.vz / v, wide: 1.6, tall: 3.6, lead: 2.5, deep: [clamp(v / 1.5, 0, 1), clamp(v / 1.5, 0, 1)] };
     if (v < 1.2 || !((f.st === ST.dash && f.sf > 2) || soaring(f))) return null;
     const k = clamp(1 - (f.y - g) / 13, 0, 1) * clamp((v - 1.1) / 1.1, 0, 1);
     return { ...at, dx: f.vx / v, dz: f.vz / v, wide: 1.3, tall: 2.9, lead: 5, deep: [k, k] };
@@ -779,7 +811,8 @@ export class Effects {
     const heat = Math.max(0, a.motion.cur.heat);
     const hop = f.st === ST.rise && f.hop > 0;
     const boat = a.rig.model.craft ? f.fold / SYSTEM.morph.fold : 0;
-    const flare = f.st === ST.dash ? (f.sf < 4 ? 0.6 : f.sf < 13 ? 2.2 : 1.35) : f.st === ST.morph ? (f.sf < 6 ? 0.6 : f.sf < 22 ? 2.4 : 1.6) : hop ? (f.sf < 14 ? 2 : 1.3) : 1;
+    const popped = f.st === ST.ukemi ? f.sf : f.st === ST.getUp && f.rainbow === 1 ? f.sf - SYSTEM.react.popUp.from : -1;
+    const flare = popped >= 0 ? mix(2.4, 1, clamp((popped - 8) / 9, 0, 1)) : f.st === ST.dash ? (f.sf < 4 ? 0.6 : f.sf < 13 ? 2.2 : 1.35) : f.st === ST.morph ? (f.sf < 6 ? 0.6 : f.sf < 22 ? 2.4 : 1.6) : hop ? (f.sf < 14 ? 2 : 1.3) : 1;
     const tint = f.burstLeft > 0 ? BURST_TINT[f.burstType]! : JET;
     const n = new Vector3();
     a.rig.model.nozzles.forEach((z, i) => {

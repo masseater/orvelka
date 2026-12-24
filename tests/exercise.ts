@@ -1,7 +1,7 @@
 import { CARDS, MACHINES, SYSTEM, type ActionDef, type HitKind, type MoveCard, derived, isMelee, trunk } from "../src/tuning.ts";
-import { applyHit, endAction, setState } from "../src/sim/hit.ts";
+import { endAction, setState } from "../src/sim/hit.ts";
 import { ST, type Fighter, type World, meleeOf } from "../src/sim/state.ts";
-import { close, opensAt, press, ready, rig } from "./drive.ts";
+import { close, opensAt, press, ready, rig, struck as strike } from "./drive.ts";
 
 export type Look = (w: World, f: Fighter, beat: string, n: number) => void;
 
@@ -22,12 +22,7 @@ function settle(f: Fighter, z: number, yaw: number): void {
 export function exercise(machine: number, look: Look): void {
   const r = rig([machine, null, machine === 1 ? 0 : 1, null], { dist: 70 });
   const [me, foe] = r.w.fighters as [Fighter, Fighter];
-  const struck = (hit: HitKind, dx: number, dz: number, melee: boolean): void => {
-    applyHit(r.w, {
-      victim: me, attacker: foe, dmg: 1, corr: 0, down: 0, hit, flinch: 1, slow: 0, fromX: me.x - dx * 20, fromZ: me.z - dz * 20, above: false, dirX: dx, dirZ: dz, push: 1.2, lift: hit === "hard" ? -0.6 : 0.8,
-      melee, rate: 1, heavy: false, remote: false, source: "", shot: 0, x: me.x, y: 9, z: me.z,
-    });
-  };
+  const struck = (hit: HitKind, dx: number, dz: number, melee: boolean, y = 0): void => strike(r.w, me, foe, hit, dx, dz, melee, y);
   let n = 0;
   const run = (name: string, scripts: (string | undefined)[], rest = 0): void => r.play(scripts, rest, (w) => look(w, me, name, n++));
   const beat = (name: string, dist: number, script: string | (() => string), rest = 24, reply?: string): void => {
@@ -116,14 +111,8 @@ export function exercise(machine: number, look: Look): void {
     }, hit === "stagger" ? 50 : hit === "stun" || hit === "pull" ? 95 : side === "right" ? 90 : 75);
   }
   for (const [name, y] of [["low", 0], ["high", 20]] as const) for (const d of ["5", "8", "6"]) {
-    beat(`recover ${name} ${d}`, 60, () => {
-      if (y) {
-        Object.assign(me, { y, grounded: 0 });
-        setState(me, ST.fall);
-      }
-      return "5*8";
-    }, 0);
-    struck("knock", 0, 1, false);
+    beat(`recover ${name} ${d}`, 60, "5*8", 0);
+    struck("knock", 0, 1, false, y);
     run(`recover ${name} ${d}`, [`${d}C ${d}*${y ? 60 : 47}`]);
   }
   for (const d of ["8", "6"]) beat(`wake ${d}`, 60, () => {

@@ -67,7 +67,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
       const seen = watch(c, 60, 16 / 9);
       seen.forEach((s, i) => {
         const hop = s.busy && seen.slice(Math.max(0, i - 1), i + 1).some((q) => q.cue?.ease === 0);
-        if (!hop && s.turn > 10) bad.push(`${c.id} ${i}F ${s.turn.toFixed(1)}`);
+        if (!hop && s.turn > 9.5) bad.push(`${c.id} ${i}F ${s.turn.toFixed(1)}`);
       });
       const end = seen.findLastIndex((s) => s.cue);
       const rest = seen.slice(end + 70);

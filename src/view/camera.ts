@@ -118,6 +118,7 @@ export class Follow {
   deck = 19;
 
   tick(stage: Stage, f: Fighter, t: Fighter | undefined, shakes: Shake[], forced?: CameraCue | null): void {
+    const turn = this.swing(this.cur.near, this.dial) - this.swing(this.prev.near, this.past);
     this.prev = { ...this.cur };
     this.past = { ...this.dial };
     const c = this.cur;
@@ -150,7 +151,7 @@ export class Follow {
       this.prev = { ...c };
     }
     const gap = wrap(yaw - c.yaw);
-    c.yaw += clamp(gap * clamp(CAMERA.turn * (1 - near * 0.6) + Math.abs(gap) * 0.03, 0, 0.3), -SWEEP, SWEEP);
+    c.yaw += clamp(gap * clamp(CAMERA.turn * (1 - near * 0.6) + Math.abs(gap) * 0.03, 0, 0.3), Math.min(0, -SWEEP - turn), Math.max(0, SWEEP - turn));
     c.rise += (rise - c.rise) * mix(CAMERA.tilt, 0.2, this.dial.on);
     const strike = f.mk !== "" && f.mPhase === 1 ? 1 : 0;
     const fov = CAMERA.fov - c.far * 10 + widening(f) - strike * 2;
@@ -199,11 +200,6 @@ export class Follow {
     this.dial = { ...this.goal(cue) };
     this.past = { ...this.dial };
     for (const k of DIALS) this.rate[k] = 0;
-  }
-
-  still(): void {
-    this.prev = { ...this.cur };
-    this.past = { ...this.dial };
   }
 
   private goal(cue: CameraCue | null): Dials {

@@ -20,13 +20,13 @@ import { SIDE, type Side, chain } from "./limb.ts";
 import { CHANNELS, type Channel, type HoldName, type Part, type Pose, STYLES, type Style, armL, armR, zero } from "./pose.ts";
 import type { MechRig } from "./rig.ts";
 import { type Playing, present } from "./shows.ts";
-import { type Blow, type Ctx, type Entry, type Plan, add, stance } from "./stance.ts";
+import { type Blow, type Ctx, type Entry, type Palm, type Plan, type Way, add } from "./parts.ts";
+import { stance } from "./stance.ts";
 import { MIGHT, type Tool } from "./strike.ts";
-
-export type { FootMark } from "./foot.ts";
 
 const BOTH = ["L", "R"] as const;
 const DT = 1 / 60;
+const PALM = 1.25;
 const FIELDS = 8;
 const WALK = 0.46;
 const ROLLBACK = 8;
@@ -39,7 +39,7 @@ const HIPS = set("py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "sp
 const LENGTH = set("py", "pz", "px", "Lx", "Lz", "Rx", "Rz");
 const ROUND = set("tumble", "spin", "twirl", "cart");
 
-export interface Shot extends Base {
+interface Shot extends Base {
   bones: Float32Array;
   heat: number;
 }
@@ -151,6 +151,8 @@ export class Motion {
   private readonly barrels: Record<string, Barrel> = {};
   private swoop = 0;
   private readonly edge: Record<Side, number>;
+  private readonly bare: Readonly<Record<Side, boolean>>;
+  private readonly palm: Record<Side, Palm> = { L: { k: 0, out: 0, fore: 0 }, R: { k: 0, out: 0, fore: 0 } };
   private readonly staff: boolean;
   private foe: Vector3 | null = null;
   private deep = DEEP;
@@ -203,6 +205,8 @@ export class Motion {
     const { shoulderR, elbowR, wristR } = this.body.rest as Record<"shoulderR" | "elbowR" | "wristR", Vector3>;
     this.span = (Math.abs(shoulderR.x) + elbowR.length() + wristR.length()) * 0.95;
     this.edge = { R: ((blade?.at[2] ?? 0) + (rig.model.id === "halyard" ? SABRE : 0)) * (this.staff ? HEAD : EDGE), L: (gunL?.at[2] ?? 0) * EDGE };
+    const holding = (...names: string[]): boolean => names.some((n) => n in this.body.rest);
+    this.bare = { L: !holding("gunL", "pole", "floatL"), R: !holding("gun", "floatR") && (!!this.style.swap || !holding("blade")) };
     const hold = (): Hold => ({ on: 0, now: grip(), was: grip(), goal: null, gap: grip(), rush: grip() });
     this.holds = { L: hold(), R: hold() };
     const shot = (): Shot => ({ x: 0, y: 0, z: 0, yaw: 0, heat: 0, bones: new Float32Array(this.list.length * FIELDS) });
@@ -297,11 +301,11 @@ export class Motion {
     const creep = this.caught.af === f.af && this.caught.key === `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}` ? this.caught.by : 0;
     const enters = f.st !== this.st || (f.sf < this.sf && (f.sf <= 1 || this.sf - f.sf > ROLLBACK));
     if (enters) this.enter(f, still);
+    const target = w.fighters.find((o) => o.slot === aimedAt(f));
     const ctx: Ctx = {
-      f, s, t: this.dress.t, sf: hurting ? Math.max(f.sf, Math.min(3, this.halted * 0.75)) : f.sf + creep, ahead, side, speed, walk: WALK,
+      f, s, way: this.heading(f, target), size: this.body.scale, bare: this.bare, t: this.dress.t, sf: hurting ? Math.max(f.sf, Math.min(3, this.halted * 0.75)) : f.sf + creep, ahead, side, speed, walk: WALK,
       veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry, load: load ? tow.tip : null, bound: this.bound,
     };
-    const target = w.fighters.find((o) => o.slot === aimedAt(f));
     const sight = this.sight(w, f, target && alive(target) ? target : undefined);
     const goal = zero();
     const plan = stance(goal, ctx);
@@ -326,7 +330,7 @@ export class Motion {
     const cut = key !== this.key || enters || this.hitNow;
     Object.assign(this, { hitNow: false, key, st: f.st, sf: f.sf });
     const frozen = still && !hurting;
-    if (cut) this.since = touched && f.st === ST.land ? 3 : 0;
+    if (cut) this.since = (touched && f.st === ST.land) || f.st === ST.step ? 3 : 0;
     else if (!still) this.since++;
     const drive = deed ?? plan;
     this.join(goal, { cut, jumped, frozen, firm: hands.firm, stiff: drive.stiff * s.heavy, arms: drive.arms * s.heavy, flap: deed?.flap ?? 9 });
@@ -334,6 +338,10 @@ export class Motion {
     this.firm = hands.firm;
     this.lay = jumped ? +(f.st === ST.down) : clamp(this.lay + (f.st === ST.down && f.sf > 3 ? 0.075 : -0.11), 0, 1);
     this.limp = plan.limp;
+    for (const m of BOTH) {
+      const { k, ...at } = plan.palm?.[m] ?? { k: 0 };
+      Object.assign(this.palm[m], { k: jumped ? k : this.palm[m].k + clamp(k - this.palm[m].k, -0.2, 0.25) }, at);
+    }
     this.grasp(f, hands, deed, { cut, jumped, frozen, limp: plan.limp });
     if (!still) this.dress.drag(f.vy, ahead, side);
     this.recoil(w, f, deed, sight, still);
@@ -422,6 +430,20 @@ export class Motion {
     const k = this.yawV + w0 * x;
     this.yawV = (this.yawV - w0 * k * DT) * e;
     this.yaw += (x + k * DT) * e - x;
+  }
+
+  private heading(f: Fighter, t: Fighter | undefined): Way {
+    const front = t && (f.st === ST.ukemi || f.st === ST.getUp) ? Math.atan2(t.x - f.x, t.z - f.z) : f.yaw;
+    const [s, c] = [Math.sin(front), Math.cos(front)];
+    return { x: f.dirX * c - f.dirZ * s, z: f.dirX * s + f.dirZ * c };
+  }
+
+  private plant(side: Side, floor: number): void {
+    const { k, out, fore } = this.palm[side];
+    if (k < 0.02) return;
+    const root = this.rig.bones["root"]!;
+    const { x, z } = this.body.spot(`shoulder${side}`).applyQuaternion(root.quaternion).add(root.position);
+    this.body.touch(side, this.local(new Vector3(x + SIDE[side] * out, floor + PALM, z + fore)), ease(k));
   }
 
   private bank(f: Fighter, speed: number): void {
@@ -677,6 +699,7 @@ export class Motion {
     }
     for (const m of BOTH) body.level(m, aim[m], aim.y + wrap((this.jab.yaw[m] ?? aim.y) - aim.y) * this.jab.k + SIDE[m] * aim.fan, aim.p + this.knock[m] * (this.style.twin ? 0.4 : 0.6));
     if (this.lay && !(this.style.dome && p.tumble > 0)) body.sprawl(floor, ease(this.lay), { R: !!b["blade"] && (!this.style.swap || p.blade > 0.5), L: !!b["pole"] });
+    for (const m of BOTH) this.plant(m, floor);
     dress.wear(p, f, jolt, aim);
     this.lead?.guns(this.knock);
     this.lead?.hang(this.now, floor, still, jumped);
