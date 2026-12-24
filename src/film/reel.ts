@@ -1,0 +1,196 @@
+import { Vector3 } from "three/webgpu";
+import { crew } from "../app/foundry.ts";
+import type { Sound } from "../audio/sound.ts";
+import { load, refine } from "../mech/index.ts";
+import { stock } from "../mech/munition.ts";
+import { NEUTRAL } from "../sim/input.ts";
+import { STAGES } from "../sim/stage.ts";
+import { type World, bySlot } from "../sim/state.ts";
+import { cloneWorld, stepWorld } from "../sim/world.ts";
+import { MACHINES } from "../tuning.ts";
+import { Hud } from "../ui/hud.ts";
+import { loadTypeface } from "../ui/typeface.ts";
+import { createRenderer } from "../view/arena.ts";
+import { BattleView } from "../view/battle.ts";
+import { type Take, crestOf } from "../view/camera.ts";
+import type { Quality } from "../view/pipeline.ts";
+import { plumes } from "../view/plume.ts";
+import { quarry } from "../view/quarry.ts";
+import type { Playing } from "../view/shows.ts";
+import { LOOKS } from "../view/stagebuild.ts";
+import { FOE, HERO, MATE, type Spot, setting } from "./bout.ts";
+import { ENTER, type Score, type Shot, beatOf, edit } from "./edit.ts";
+import { type Choice, type Pose, type Size, choose, follow } from "./lens.ts";
+import { type Place, placesOf } from "./place.ts";
+import { Plates, TALL, WIDE, loadFaces } from "./plates.ts";
+import { type Act, arrive, stay, watchFace, watchFall, watchLast } from "./pose.ts";
+import { castOf, screenplay } from "./script.ts";
+
+export interface Order {
+  hero: number;
+  foe: number;
+  stage: number;
+  score: Score;
+  quality: Quality;
+  gl: boolean;
+  game: boolean;
+}
+
+const BROAD = 8;
+const WIPE = 34;
+const ALONE = 0.42;
+
+const canvas = (): HTMLCanvasElement => Object.assign(document.createElement("canvas"), { width: WIDE, height: TALL });
+const takeOf = ({ eye, look, fov }: Pose): Take => ({ eye: new Vector3(...eye), look: new Vector3(...look), fov, roll: 0 });
+
+export class Reel {
+  readonly picture = canvas();
+  readonly shots: readonly Shot[];
+  readonly length: number;
+  private readonly glass = canvas();
+  private readonly pen = this.picture.getContext("2d", { alpha: false })!;
+  private readonly hud: Hud;
+  private readonly plates: Plates;
+  private readonly poses: readonly (readonly Pose[] | null)[];
+  private readonly stand: Spot;
+  private readonly side: number;
+  private readonly beat: number;
+  private play: Playing | null = null;
+  private take: Take | null = null;
+  private words: readonly (readonly number[])[] = [];
+  private now = -1;
+
+  static async open(order: Order): Promise<Reel> {
+    const { hero, foe, stage, quality, gl } = order;
+    const cast = castOf(hero, foe, stage);
+    const list = crew(cast.machines);
+    await Promise.all([loadTypeface(), loadFaces(hero), stock(), plumes(), quarry(STAGES[stage]!), ...list.map((i) => load(MACHINES[i]!.id))]);
+    await Promise.all(list.map((i) => refine(MACHINES[i]!.id)));
+    const renderer = await createRenderer(false, gl);
+    renderer.setPixelRatio(1);
+    renderer.setSize(WIDE, TALL, false);
+    const { sunDir } = LOOKS[STAGES[stage]!.id]!.sky;
+    const [here, there] = placesOf(STAGES[stage]!, sunDir, 2);
+    const reel = new Reel(order, setting(cast, here!, 60), renderer.domElement, (w) => new BattleView(renderer, w, [{ slot: HERO, target: null }], quality), [here!, there ?? here!], sunDir);
+    await reel.view.rehearse();
+    return reel;
+  }
+
+  readonly view: BattleView;
+
+  private constructor(private readonly order: Order, readonly world: World, private readonly screen: HTMLCanvasElement, show: (w: World) => BattleView, private readonly places: readonly [Place, Place], sun: readonly [number, number, number]) {
+    const { hero, foe, stage, score } = order;
+    this.beat = beatOf(score);
+    this.view = show(world);
+    this.hud = new Hud(this.glass, HERO, 0);
+    this.plates = new Plates(this.pen, MACHINES[hero]!);
+    this.shots = edit(screenplay(castOf(hero, foe, stage), places), score);
+    this.length = this.shots.at(-1)!.at + this.shots.at(-1)!.frames;
+    const lit = Math.atan2(sun[0], sun[2]);
+    this.side = this.places[0].side;
+    this.stand = { x: places[0].x, z: places[0].z, yaw: lit - this.side * ALONE };
+    const sizes = [HERO, FOE, MATE].map((slot) => this.sizeOf(slot)) as [Size, Size, Size];
+    let past: Choice | null = null;
+    this.poses = this.shots.map(({ cut, from, frames }, i) => {
+      if (!cut || cut.live || order.game) return null;
+      past = choose(follow(cut.bout, from, frames, sizes), this.placeOf(this.shots[i]!), world.stage, sun, past, i);
+      return past.poses;
+    });
+    const { staging } = this.view;
+    staging.show = (slot) => (slot === HERO ? this.play : null);
+    staging.take = () => this.take;
+    staging.focus = () => this.take?.look ?? null;
+  }
+
+  private placeOf({ kind }: Shot): Place {
+    return this.places[kind === "arm" || kind === "craft" ? 0 : 1];
+  }
+
+  private sizeOf(slot: number): Size {
+    return { tall: crestOf(this.view.actors.find((a) => a.slot === slot)!.rig.model), wide: BROAD };
+  }
+
+  shotAt(i: number): number {
+    return this.shots.findLastIndex((s) => s.at <= i);
+  }
+
+  begin(n: number, sound: Sound | null): void {
+    const { view, world } = this;
+    const shot = this.shots[n]!;
+    const { cut, from, kind } = shot;
+    sound?.quiet();
+    this.now = n;
+    if (kind === "face") return;
+    const start = cut ? cut.bout.start : setting(castOf(this.order.hero, this.order.foe, this.order.stage), this.stand, 60);
+    if (!cut) for (const f of start.fighters) if (f.slot !== HERO) Object.assign(f, { st: bySlot(start, MATE)!.st, sd: bySlot(start, MATE)!.sd });
+    Object.assign(world, cloneWorld(start));
+    this.words = cut?.bout.words ?? [];
+    this.play = null;
+    this.take = null;
+    view.effects.clear();
+    for (const a of view.actors) a.snap(bySlot(world, a.slot)!);
+    view.viewers[0]!.follow.reset();
+    if (cut) for (let t = 0; t < from; t++) this.step(t, null, false);
+    else if (kind === "win") this.pose(0, null);
+  }
+
+  private step(t: number, sound: Sound | null, heard = true): void {
+    stepWorld(this.world, [0, 1, 2, 3].map((slot) => this.words[slot]?.[t] ?? NEUTRAL));
+    this.view.tick();
+    this.hud.tick(this.world);
+    if (heard) this.hear(sound);
+  }
+
+  private hear(sound: Sound | null, act: Act | null = null): void {
+    const { view, world } = this;
+    if (!sound) return;
+    const ears = [{ slot: HERO, heading: view.viewers[0]!.follow.heading, bias: 0 }];
+    if (act?.cue) sound.stage([{ name: act.cue, slot: HERO, k: 1 }], world, ears);
+    sound.battle(act ? { ...world, events: [] } : world, ears, [[]], view.actors.map((a) => ({ slot: a.slot, heat: a.motion.cur.heat, plant: a.motion.marks.some((m) => m.hard <= 0.35), x: a.to.x, y: a.to.y, z: a.to.z })));
+  }
+
+  private pose(t: number, sound: Sound | null): void {
+    const last = this.shots[this.now]!.kind === "win";
+    const act = last ? stay(this.world, this.stand, t) : arrive(this.world, this.stand, t, this.beat);
+    this.play = act.play;
+    this.view.tick();
+    this.hear(sound, act);
+  }
+
+  advance(i: number, sound: Sound | null): void {
+    const n = this.shotAt(i);
+    if (n !== this.now) this.begin(n, sound);
+    const shot = this.shots[n]!;
+    const t = i - shot.at;
+    if (shot.cut) this.step(shot.from + t, sound);
+    else this.pose(shot.from + t, sound);
+    this.take = this.aim(shot, n, t);
+  }
+
+  private aim(shot: Shot, n: number, t: number): Take | null {
+    if (shot.cut) return this.poses[n] ? takeOf(this.poses[n][t]!) : null;
+    const { world, stand, beat, side } = this;
+    const size = this.sizeOf(HERO);
+    if (shot.kind === "enter") return takeOf(watchFall(world, stand, t, beat, side, size));
+    if (shot.kind === "win") return takeOf(watchLast(world, stand, t, shot.frames, side, size));
+    const head = this.view.actors.find((a) => a.slot === HERO)!.point("@head");
+    return takeOf(watchFace(world, stand, t, shot.frames, this.shots.slice(0, n).filter((s) => s.kind === "face").length, side, size, [head.x, head.y, head.z]));
+  }
+
+  draw(i: number): void {
+    const { view, world, pen, hud, glass, plates } = this;
+    const n = this.shotAt(i);
+    const shot = this.shots[n]!;
+    const t = i - shot.at;
+    view.frame(1, () => WIDE / TALL);
+    pen.drawImage(this.screen, 0, 0, WIDE, TALL);
+    if (shot.cut && !this.take) {
+      hud.draw(world, view);
+      pen.drawImage(glass, 0, 0);
+    }
+    const peers = this.shots.filter((s) => s.kind === shot.kind);
+    plates.paint(shot, shot.kind === "enter" ? t - Math.round(ENTER.click * this.beat) : shot.kind === "win" ? t - Math.round(2 * this.beat) : t, shot.kind === "combo" ? peers.indexOf(shot) + 1 : 0);
+    if (i < WIPE) plates.wipe(1 + (i + 1) / WIPE);
+    else if (i >= this.length - WIPE) plates.wipe((i - this.length + WIPE + 1) / WIPE);
+  }
+}
