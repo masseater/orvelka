@@ -44,6 +44,7 @@ export interface Fold {
 export interface Craft {
   pose: Record<string, Fold>;
 }
+export type Shut = Record<string, NonNullable<Fold["turn"]>>;
 
 export interface PartInfo {
   bone: string;
@@ -66,6 +67,7 @@ export interface MechModel {
   props: Record<string, BufferGeometry>;
   height: number;
   craft?: Craft;
+  shut?: Shut;
   shells?: Shells;
 }
 

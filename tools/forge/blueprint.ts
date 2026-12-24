@@ -1,5 +1,5 @@
-import { Euler, Quaternion } from "three/webgpu";
-import type { BoneDef, Craft, Fold, Nozzle, Paint } from "../../src/mech/build.ts";
+import { Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
+import type { BoneDef, Craft, Fold, Nozzle, Paint, Shut } from "../../src/mech/build.ts";
 import { aspect } from "../../src/mech/sheet.ts";
 import { type Solid, type V3, compile, frameOf, gradient, label, paint, within } from "./sdf.ts";
 
@@ -77,6 +77,7 @@ export class Blueprint {
   loose: Record<string, { palette: Record<number, Paint>; level: number }> | null = null;
   ease: [number, number] = [1, 1];
   craft: Craft | null = null;
+  shut: Shut | null = null;
   lone: ReadonlySet<string> = new Set();
 
   constructor(id: string, height: number, palette: Record<number, Paint>, rival: Record<number, Paint> = palette) {
@@ -157,6 +158,15 @@ export class Blueprint {
       put(`${bone}L`, 1);
       put(`${bone}R`, -1);
     }
+  }
+
+  close(pair: string, from: readonly [dir: V3, face: V3], to: readonly [dir: V3, face: V3]): void {
+    const facing = ([dir, face]: readonly [V3, V3]): Quaternion => {
+      const up = new Vector3(...dir).normalize(), out = new Vector3(...face), right = new Vector3().crossVectors(up, out).normalize();
+      return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, up, out.crossVectors(right, up)));
+    };
+    const q = facing(to).multiply(facing(from).invert());
+    for (const s of [1, -1]) (this.shut ??= {})[`${pair}${s > 0 ? "L" : "R"}`] = [q.x, q.y * s, q.z * s, q.w].map((v) => Math.round(v * 1e6) / 1e6) as [number, number, number, number];
   }
 
   rest(name: string): V3 {

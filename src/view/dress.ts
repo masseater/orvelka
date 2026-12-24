@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, Vector3 } from "three/webgpu";
+import { type Bone, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { ST, type Fighter } from "../sim/state.ts";
 import type { Base, Body } from "./body.ts";
 import { clamp, ease, mix, settle } from "./keys.ts";
@@ -14,6 +14,8 @@ const LINES: readonly (readonly string[])[] = [["tailA", "tailB", "tailC"], ["ho
 const HANG: Readonly<Record<string, readonly [number, number, number]>> = { tailC: [0, -3.4, -0.6], hoistC: [0, -1, 0] };
 const CREST = ["crestA", "crestB", "crestC", "crestD"] as const;
 const FAN = new Quaternion();
+const WAVE = new Quaternion();
+const LEAN = new Euler();
 const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 
 interface Tail {
@@ -47,6 +49,8 @@ export class Dress {
   private horn = 0;
   private climb = 0;
   private reel = 0;
+  private furl = 0;
+  private readonly drift: Record<string, Quaternion> = {};
   private readonly lines: Line[] = [];
   private readonly flags: Partial<Record<Side, Flag>> = {};
 
@@ -66,6 +70,7 @@ export class Dress {
   reset(): void {
     for (const k of ["x", "y", "z"] as const) this.pace[k] = this.pull[k] = this.sway[k] = 0;
     for (const m of BOTH) if (this.flags[m]) this.flags[m]!.tip = null;
+    for (const n in this.drift) delete this.drift[n];
   }
 
   stamp(v: number): void {
@@ -145,7 +150,7 @@ export class Dress {
     }
     if (bones["lens"]) body.set("lens", clamp(-p.pitch * 0.5 - p.chestX * 0.5 - aim.p * aim.R, -0.4, 0.5) + sz * 0.2, sx * 0.25, t * 0.12 + jolt * 0.6);
     if (bones["rack"]) body.set("rack", 0.16 + sz * 0.18, 0, sx * 0.25);
-    if (bones["shell"]) body.set("shell", clamp(p.pack, 0, 1.1) * 0.45 - (1 - clamp(p.pack, 0, 1)) * clamp(tilt, 0, 0.5) + sz * 0.08 - sy * 0.08, 0, sx * 0.06);
+    if (bones["shell"]) body.set("shell", this.furl * 0.45 + sz * 0.08 - sy * 0.08, 0, sx * 0.06);
     if (bones["stalkL"]) {
       const fold = ease(clamp(p.pack, 0, 1)) * 1.85;
       const open = 1 - fold / 1.85;
@@ -179,6 +184,12 @@ export class Dress {
         bones[n]!.quaternion.identity().slerp(FAN.fromArray(turn!), open);
       }
     }
+    const { shut } = body.rig.model;
+    if (shut) this.furl = mix(this.furl, ease(clamp(p.pack, 0, 1)), 0.24);
+    for (const n in shut) {
+      WAVE.setFromEuler(LEAN.set(sz * 0.24 - sy * 0.18, 0, sx * 0.18 + (n.endsWith("L") ? 0.02 : -0.02) * Math.sin(t * 1.2)));
+      bones[n]!.quaternion.identity().slerp(FAN.fromArray(shut[n]!), this.furl).premultiply(WAVE);
+    }
     if (bones["bugle"]) {
       this.horn = mix(this.horn, f.act && !f.mk && f.act.move === "stop" ? 1 : 0, 0.12);
       const lift = clamp(-aim.p * this.horn - tilt * 0.7, -0.45, 0.4);
@@ -189,6 +200,14 @@ export class Dress {
 
   trail(at: Base, v: { x: number; y: number; z: number }): void {
     const turn = new Quaternion().setFromAxisAngle(Y, at.yaw);
+    const { bones, model } = this.body.rig;
+    for (const n in model.shut) {
+      const parent = new Quaternion().setFromRotationMatrix(chain(bones[n]!.parent as Bone, new Matrix4()));
+      const want = parent.clone().multiply(bones[n]!.quaternion);
+      const now = (this.drift[n] ??= want.clone());
+      now.slerp(want, Math.max(0.3, 1 - 0.22 / Math.max(0.001, now.angleTo(want))));
+      bones[n]!.quaternion.copy(parent.invert().multiply(now));
+    }
     for (const { root, tails } of this.lines) {
       const parent = turn.clone().multiply(turnOf(this.body, root));
       tails.forEach((s, i) => {

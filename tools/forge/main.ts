@@ -228,7 +228,7 @@ async function forge(id: string): Promise<void> {
     }
   }
 
-  const head = (levels: Head["levels"], solid: Head["solid"]): Head => ({ id: b.id, height: b.height, bones: b.bones, nozzles: b.nozzles, muzzles: b.muzzles as Head["muzzles"], parts: infos, palette: b.palette, rival: b.rival, stamps, stickers, lo, step, levels, solid, ...(b.craft ? { craft: b.craft } : {}) });
+  const head = (levels: Head["levels"], solid: Head["solid"]): Head => ({ id: b.id, height: b.height, bones: b.bones, nozzles: b.nozzles, muzzles: b.muzzles as Head["muzzles"], parts: infos, palette: b.palette, rival: b.rival, stamps, stickers, lo, step, levels, solid, ...(b.craft ? { craft: b.craft } : {}), ...(b.shut ? { shut: b.shut } : {}) });
   const base = new Packer();
   const far = base.lump(bulks[2]!, lo, step, false);
   const solid = base.lump(hull, lo, step, true);
