@@ -8,6 +8,7 @@ export type Look = (w: World, f: Fighter, beat: string, n: number) => void;
 const AROUND = ["8", "9", "6", "3", "2", "1", "4", "7"];
 const FELLED = new Set<number>([ST.knock, ST.down, ST.getUp, ST.ukemi]);
 const BLOWS: readonly HitKind[] = ["stagger", "stun", "knock", "hard", "bounce", "pull"];
+const BRACE = 4;
 
 function settle(f: Fighter, z: number, yaw: number): void {
   endAction(f);
@@ -25,12 +26,13 @@ export function exercise(machine: number, look: Look): void {
   const [me, foe] = r.w.fighters as [Fighter, Fighter];
   let n = 0;
   let drill = "";
+  let unseen = false;
   const struck = (hit: HitKind, dx: number, dz: number, melee: boolean, y = 0, more?: Partial<Hit>): void => {
-    if (!n) run(drill, ["5*4"]);
+    if (!n) run(drill, [`5*${BRACE}`]);
     strike(r.w, me, foe, hit, dx, dz, melee, y, more);
     look(r.w, me, drill, n++);
   };
-  const run = (name: string, scripts: (string | undefined)[], rest = 0): void => r.play(scripts, rest, (w) => look(w, me, name, n++));
+  const run = (name: string, scripts: (string | undefined)[], rest = 0): void => r.play(scripts, rest, (w) => look(w, me, name, unseen ? -1 : n++));
   const beat = (name: string, dist: number, script: string | (() => string), rest = 24, reply?: string): void => {
     for (let i = 0; i < 240 && FELLED.has(me.st); i++) r.play(["5"], 0, (w) => look(w, me, drill, -1));
     n = 0;
@@ -42,9 +44,13 @@ export function exercise(machine: number, look: Look): void {
     foe.hp = 9999;
     run(name, [typeof script === "string" ? script : script(), undefined, reply], rest);
   };
-  const enter = (name: string, dist: number, c: MoveCard): void => {
+  const enter = (name: string, dist: number, c: MoveCard, upTo: number, mode?: number): void => {
+    unseen = true;
     beat(name, dist, () => ready(me, c), 0);
     for (let i = 0; i < 60 && me.act !== c.def && meleeOf(me) !== c.def; i++) run(name, ["5"]);
+    me.mode = mode ?? me.mode;
+    run(name, [`5*${upTo}`]);
+    unseen = false;
   };
 
   beat("stand", 70, "5*40");
@@ -84,8 +90,7 @@ export function exercise(machine: number, look: Look): void {
     }
   }
   for (const c of cards.filter((q) => (q.def as ActionDef).move === "stop" && q.weapon !== "super")) {
-    enter(`${c.id} struck`, close(c) ? 20 : 60, c);
-    run(`${c.id} struck`, [`5*${opensAt("fire", c)}`]);
+    enter(`${c.id} struck`, close(c) ? 20 : 60, c, opensAt("fire", c) - BRACE);
     struck("stagger", 0.6, 0.8, false);
     run(`${c.id} struck`, [`5*${SYSTEM.react.stagger}`]);
   }
@@ -93,9 +98,8 @@ export function exercise(machine: number, look: Look): void {
     for (const c of cards.filter((q) => (q.key === from || trunk(q.key) === from) && (mode === undefined || q.mode < 0 || q.mode === mode))) {
       for (const key of to.filter((k) => k !== "jump")) {
         const name = `${c.id} > ${key}`;
-        enter(name, close(c) ? 20 : 40, c);
-        me.mode = mode ?? me.mode;
-        run(name, [`5*${opensAt(when, c) + 1} ${key === "step" ? "6 5 6*12" : press(key)}`], 24);
+        enter(name, close(c) ? 20 : 40, c, opensAt(when, c) + 1, mode);
+        run(name, [key === "step" ? "6 5 6*12" : press(key)], 24);
       }
     }
   }
