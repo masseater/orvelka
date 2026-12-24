@@ -1,4 +1,4 @@
-import { CMD, type ActionDef, type Branch, type Cmd, type Lever, type MachineSpec, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type Weapon } from "./moves.ts";
+import { type ActionDef, type Branch, type Lever, type MachineSpec, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type Weapon } from "./moves.ts";
 import { ballast } from "./machines/ballast.ts";
 import { bollard } from "./machines/bollard.ts";
 import { capstan } from "./machines/capstan.ts";
@@ -36,10 +36,6 @@ export interface MoveCard {
   forks: Branch[];
 }
 
-const WEAPONS: readonly [Weapon, Cmd][] = [
-  ["main", CMD.main], ["sub", CMD.sub], ["spShot", CMD.spShot], ["spMelee", CMD.spMelee], ["chargeShot", CMD.chargeShot], ["chargeMelee", CMD.chargeMelee], ["super", CMD.burst],
-];
-export const COMMAND = Object.fromEntries(WEAPONS) as Record<Weapon, Cmd>;
 export const LEVERS: readonly Lever[] = ["fore", "side", "back"];
 export const trunk = (key: string): string => key.split(".")[0]!;
 const tip = (id: string): string => id.slice(id.lastIndexOf(".") + 1);

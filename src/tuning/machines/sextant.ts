@@ -1,6 +1,6 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
-import { STRINGS, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
+import { FREELY, STRINGS, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
 import { type MachineSpec, type ShotSpec, shot, sides, spread, stage, swing } from "../moves.ts";
 
 const dart = (dmg: number, shots: number, delay: number, seek: number): ShotSpec => shot({
@@ -31,11 +31,7 @@ export const sextant: MachineSpec = {
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 95, melee: 110 },
   routes: [
-    ["main", "fire", ["sub", "spShot", "spMelee"]],
-    ["sub", "fire", ["main", "spShot", "spMelee"]],
-    ["spShot", "fire", ["main", "sub", "spMelee"]],
-    ["spMelee", "start", ["melee", "step"]],
-    ["spMelee", "fire", ["main", "sub", "spShot"]],
+    ...FREELY,
     ["chargeShot", "fire", ["sub", "spMelee"]],
   ],
   branches: [
