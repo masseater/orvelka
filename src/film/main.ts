@@ -47,10 +47,10 @@ async function shoot(): Promise<void> {
   const name = q.get("tune") ?? SIDES[`battle${stage}` as keyof typeof SIDES]![Math.floor(hero / STAGES.length) % 2]!;
   const scores = await grab(fileOf("audio/music.json"), (r) => r.json() as Promise<Record<string, Score & { mark: number }>>);
   const score = scores[name]!;
-  const reel = await Reel.open({ hero, foe, stage, score, quality: "high", gl: q.has("gl"), game: q.has("game"), only: q.get("only")?.split(",") ?? [] });
+  const mute = q.has("sheet");
+  const reel = await Reel.open({ hero, foe, stage, score, quality: "high", gl: q.has("gl"), game: q.has("game"), only: q.get("only")?.split(",") ?? [], size: mute ? 0.5 : 1 });
   const { length, picture } = reel;
   const every = FPS / Number(q.get("fps") ?? FPS);
-  const mute = q.has("sheet");
   const look = Number(q.get("sheet") || LOOK);
   const sheet = new Sheet(Math.ceil(length / look));
   const film = new Output({ format: new Mp4OutputFormat({ fastStart: "in-memory" }), target: new BufferTarget() });
@@ -67,6 +67,7 @@ async function shoot(): Promise<void> {
     reel.advance(i, mute ? null : sound);
     const [shown, kept] = [!mute && i % every === 0, i % look === 0];
     if (!shown && !kept) return;
+    await new Promise(requestAnimationFrame);
     reel.draw(i);
     if (kept) sheet.add(picture, `${(i / FPS).toFixed(1)} ${reel.shots[reel.shotAt(i)]!.kind}`);
     if (shown) await lens.add(i / FPS, every / FPS);

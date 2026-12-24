@@ -36,6 +36,7 @@ export interface Order {
   gl: boolean;
   game: boolean;
   only: readonly string[];
+  size: number;
 }
 
 const BROAD = 8;
@@ -64,14 +65,14 @@ export class Reel {
   private now = -1;
 
   static async open(order: Order): Promise<Reel> {
-    const { hero, foe, stage, quality, gl, game } = order;
+    const { hero, foe, stage, quality, gl, game, size } = order;
     const cast = castOf(hero, foe, stage, game);
     const list = crew(cast.machines);
     await Promise.all([loadTypeface(), loadFaces(hero), stock(), plumes(), quarry(STAGES[stage]!), ...list.map((i) => load(MACHINES[i]!.id))]);
     await Promise.all(list.map((i) => refine(MACHINES[i]!.id)));
     const renderer = await createRenderer(false, gl);
     renderer.setPixelRatio(1);
-    renderer.setSize(WIDE, TALL, false);
+    renderer.setSize(WIDE * size, TALL * size, false);
     const { sunDir } = LOOKS[STAGES[stage]!.id]!.sky;
     const [here, there] = placesOf(STAGES[stage]!, sunDir, 2);
     const reel = new Reel(order, cast, setting(cast, here!, 60), renderer.domElement, (w) => new BattleView(renderer, w, [{ slot: HERO, target: null }], quality), [here!, there ?? here!], sunDir);

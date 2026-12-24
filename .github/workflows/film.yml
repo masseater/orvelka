@@ -1,0 +1,43 @@
+name: film
+
+on:
+  push:
+    branches: [claude/film-tool]
+  workflow_dispatch:
+    inputs:
+      machines:
+        description: 機体の ID を空白で区切る
+        default: fid
+      options:
+        description: tools/film.mjs に渡す引数（--fps 30、--only combo など）
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  film:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
+      - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+      - run: |
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/pnpm" "$(node -p 'require("./package.json").packageManager')"
+          node "$RUNNER_TEMP/pnpm/node_modules/pnpm/bin/pnpm.mjs" install --frozen-lockfile
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
+          echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: node tools/film.mjs ${MACHINES:-halyard} $OPTIONS --out film
+        env:
+          CHANNEL: chrome
+          MACHINES: ${{ inputs.machines }}
+          OPTIONS: ${{ inputs.options }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: film
+          path: film
