@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "overrides": [
+    {
+      "files": ["src/{sim,ai,tuning}/**", "src/tuning.ts"],
+      "jsPlugins": [{ "name": "eslint-js", "specifier": "oxlint-plugin-eslint" }],
+      "rules": {
+        "no-restricted-globals": ["error", "Date", "performance"],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "Math",
+            "allowProperties": ["PI", "abs", "ceil", "floor", "imul", "max", "min", "round", "sqrt"],
+            "message": "答えがブラウザごとに変わるので、通信対戦の結果が食い違う。src/sim/math.ts を使う"
+          }
+        ],
+        "eslint-js/no-restricted-syntax": [
+          "error",
+          { "selector": "[operator=/^\\*\\*=?$/]", "message": "べき乗の答えはブラウザごとに変わるので、通信対戦の結果が食い違う。掛け算で書く" }
+        ]
+      }
+    }
+  ]
+}
