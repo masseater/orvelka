@@ -2,7 +2,7 @@ import { PerspectiveCamera, Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
 import { groundAt, segmentHit, surfaceAt, type Stage } from "../sim/stage.ts";
 import { ST, type Fighter, meleeOf, stageOf } from "../sim/state.ts";
-import { SYSTEM } from "../tuning.ts";
+import { SYSTEM, charges } from "../tuning.ts";
 import { type CameraCue, cuesOf } from "./cues.ts";
 import { DUET, Duet, backing } from "./duet.ts";
 import type { Shake } from "./effects.ts";
@@ -94,7 +94,7 @@ const widening = (f: Fighter): number => {
 
 const between = (f: Fighter): boolean => {
   const s = stageOf(f);
-  return s !== undefined && f.mHits === 0 && (f.mStage > 0 || meleeOf(f)!.rush === 0) && f.af <= s.start + s.active;
+  return s !== undefined && f.mHits === 0 && (f.mStage > 0 || !charges(meleeOf(f)!)) && f.af <= s.start + s.active;
 };
 
 function clear(f: Fighter, t: Fighter, yaw: number, far: number): number {

@@ -158,7 +158,7 @@ describe("格闘から別の格闘へのつなぎ", () => {
   });
   test("レバーを入れないか、同じ格闘を押せば、次の段へ進む", () => {
     for (const again of ["5B", "8B"]) {
-      const { keys, hits } = swing(F, `8B 5*2 ${again} 5*16 ${again} 5*60`);
+      const { keys, hits } = swing(F, `8B 5*2 ${again} 5*24 ${again} 5*60`);
       expect(keys).toEqual(["melee.f"]);
       expect(hits.length).toBe(3);
     }

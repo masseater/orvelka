@@ -13,7 +13,7 @@ interface Told {
   gun: V3;
   said: Readonly<Record<string, Said>>;
   forms: readonly string[];
-  stretch: Readonly<Record<string, number>>;
+  kind: Record<"stretch" | "track", Readonly<Record<string, number>>>;
   keyOf: (name: string) => MoveKey;
 }
 
@@ -158,8 +158,8 @@ function stagesOf(m: Told, type: Bag, rows: readonly Bag[], auto: boolean, opene
 function swingOf(m: Told, { _tag, stages, ...own }: Bag, name: string): MeleeDef {
   const type = (STAGE as Bag)[_tag], [label, help] = m.said[name]!;
   const rows = (stages as Bag[]).flatMap(({ times = 1, ...s }) => Array.from({ length: times }, () => s));
-  const { bend, stretch = m.stretch[name] ?? 0, ...o } = over(SWING, type.swing, own), rush = Math.max(0, Math.ceil((stretch - o["approach"]) / o["speed"]));
-  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, rush, bend: bend * DEG, stages: stagesOf(m, type, rows, o["auto"] === true, STRINGS.has(name)) } as unknown as MeleeDef;
+  const { bend, stretch = m.kind.stretch[name] ?? 0, track = Math.min(stretch, m.kind.track[name] ?? stretch), ...o } = over(SWING, type.swing, own);
+  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, stretch, track, bend: bend * DEG, stages: stagesOf(m, type, rows, o["auto"] === true, STRINGS.has(name)) } as unknown as MeleeDef;
 }
 const moveOf = (m: Told, o: Bag, name: string, slot: string): ActionDef | MeleeDef => (o["stages"] ? swingOf(m, o, name) : actionOf(m, o, name, slot));
 
@@ -186,7 +186,7 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
     if (b) return `${b["to"].stages ? "melee" : keyOf(b["from"]?.[0] ?? FROM[0]).split(".")[0]}.${name}` as MoveKey;
     return (STRINGS.has(name) ? `melee.${name}` : name) as MoveKey;
   };
-  const m: Told = { id, gun: [...gun], said, forms: Object.keys(modes), stretch: KIND[kind].stretch, keyOf }, made = (o: Bag, name: string, slot = name): ActionDef => actionOf(m, o, name, slot);
+  const m: Told = { id, gun: [...gun], said, forms: Object.keys(modes), kind: KIND[kind], keyOf }, made = (o: Bag, name: string, slot = name): ActionDef => actionOf(m, o, name, slot);
   const branch = ([name, { to, also = [], ...row }]: [string, Bag]): Branch[] => {
     const move = moveOf(m, to, name, "fork");
     return [row, ...also.map((q: Bag) => ({ ...row, ...q }))].map(({ from = FROM, ...q }) => ({ from: from.map(keyOf), ...swapped(q, ["mode"], (v) => formOf(m, v)), to: move }) as unknown as Branch);

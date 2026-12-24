@@ -28,7 +28,7 @@ describe("格闘の段の定義", () => {
 });
 
 describe.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の連続技", (_, machine) => {
-  it.each(plansOf(machine).map((p) => [p.name, p] as const))("%s は、締めるまで相手が抜けない", (_name, plan) => {
+  it.each(plansOf(machine).map((p) => [p.name, p] as const))("%s は、締めるまで相手が抜けず、自分も1コマで飛ばない", (_name, plan) => {
     expect(faultsOf(plan)).toEqual([]);
   });
 });
@@ -40,7 +40,7 @@ describe.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の格闘の伸び
       r.play([`${press} 5*110`]);
       return r.log.some((e) => e.t === "hit" && e.b === 0);
     };
-    const reach = stretchOf(meleeBy(machine, key));
+    const reach = Math.min(stretchOf(meleeBy(machine, key)), MACHINES[machine]!.lock);
     expect([lands(reach - 2), lands(reach + 24)]).toEqual([true, false]);
   });
 });

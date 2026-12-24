@@ -1,5 +1,5 @@
 import { SYSTEM, leaveOf, type MeleeDef } from "../tuning.ts";
-import { DEG, PI, clamp, cos, len2, sin } from "./math.ts";
+import { DEG, TAU, clamp, cos, len2, sin, wrap } from "./math.ts";
 import { groundAt, pushOut, segmentHit } from "./stage.ts";
 import type { Fighter, World } from "./state.ts";
 
@@ -19,7 +19,10 @@ export interface Spot {
 }
 
 const P = SYSTEM.melee.path;
-const BERTHS = Array.from({ length: P.berths }, (_, i) => ((i + 1) * PI) / P.berths);
+const SECTOR = TAU / P.sectors;
+const AROUND = Array.from({ length: P.sectors }, (_, i) => wrap(i * SECTOR));
+const INDEX = AROUND.map((_, i) => i);
+const AHEAD = [2, 4];
 const LEGS = new WeakMap<MeleeDef, readonly (Leg | undefined)[]>();
 const CHANNELS = [1, 2, 3] as const;
 
@@ -88,44 +91,82 @@ export function trace({ rows, bends, hit }: Leg, at: number): [turn: number, out
 function room(w: World, f: Fighter, x: number, z: number): number {
   const r = len2(x, z);
   const y = f.aimY + P.eye;
-  const k = segmentHit(w.stage, f.aimX, y, f.aimZ, f.aimX + x, y, f.aimZ + z, true);
+  const past = 1 + P.clear / r;
+  const k = segmentHit(w.stage, f.aimX, y, f.aimZ, f.aimX + x * past, y, f.aimZ + z * past, true);
   const far = w.stage.half - SYSTEM.body.radius;
   const edge = Math.min(...[[f.aimX, x], [f.aimZ, z]].map(([from, go]) => (Math.abs(from! + go!) > far ? clamp(((go! < 0 ? -far : far) - from!) / go!, 0, 1) : 1)));
-  return Math.min(edge * r, k < 0 ? r : Math.max(0, k * r - P.clear));
+  return Math.min(edge * r, k < 0 ? r : clamp(k * past * r - P.clear, 0, r));
 }
 
-function clear(w: World, f: Fighter, x: number, z: number): [x: number, z: number] {
-  const r = len2(x, z);
-  if (r <= P.clear) return [x, z];
-  const berth = Math.min(r, P.berth);
-  const at = (turn: number, k = 1): [number, number] => [(x * cos(turn) + z * sin(turn)) * k, (z * cos(turn) - x * sin(turn)) * k];
-  const free = (turn: number): number => room(w, f, ...at(turn));
-  let turn = 0;
-  if (free(0) < berth) {
-    const sides = BERTHS.flatMap((a) => [f.mSide * a, -f.mSide * a]);
-    const whole = sides.find((a) => free(a) >= r);
-    const need = whole === undefined ? berth : r;
-    turn = whole ?? sides.find((a) => free(a) >= berth) ?? 0;
-    let shut = turn - (turn < 0 ? -PI : PI) / P.berths;
-    for (let i = 0; turn && i < P.halve; i++) {
-      const mid = (shut + turn) / 2;
-      if (free(mid) >= need) turn = mid;
-      else shut = mid;
-    }
-  }
-  return at(turn, free(turn) / r);
-}
-
-export function spotAt(w: World, f: Fighter, leg: Leg, at: number): Spot {
+function planned(f: Fighter, leg: Leg, at: number): [x: number, z: number, up: number] {
   const [turn, out, up] = trace(leg, at);
   const a = f.mTurn + f.mSide * turn * DEG;
   const near = leg.beside && Math.abs(out) < P.width ? 1 - (out * out) / (P.width * P.width) : 0;
   const wide = f.mSide * P.beside * near * near;
-  const [dx, dz] = clear(w, f, sin(a) * out + cos(a) * wide, cos(a) * out - sin(a) * wide);
+  return [sin(a) * out + cos(a) * wide, cos(a) * out - sin(a) * wide, up];
+}
+
+const swerved = (x: number, z: number, turn: number, k = 1): [x: number, z: number] => [(x * cos(turn) + z * sin(turn)) * k, (z * cos(turn) - x * sin(turn)) * k];
+
+function swing(free: readonly number[], need: number, from: number, to: number): number {
+  const near = wrap(to - from);
+  const round = near - (near < 0 ? -TAU : TAU);
+  const shut = (way: number): number => {
+    const [low, high] = way < 0 ? [from + way, from] : [from, from + way];
+    let n = 0;
+    for (let i = Math.floor(low / SECTOR) + 1; i * SECTOR < high; i++) if (free[((i % P.sectors) + P.sectors) % P.sectors]! < need) n++;
+    return n;
+  };
+  return shut(round) < shut(near) ? round : near;
+}
+
+function heave(w: World, f: Fighter, leg: Leg, at: number): number {
+  const rise = (k: number, now: number): number => {
+    const [x, z, up] = planned(f, leg, k);
+    const [dx, dz] = swerved(x, z, f.mShun);
+    return Math.max(0, groundAt(w.stage, f.aimX + dx, f.aimZ + dz, f.aimY + P.eye) - f.aimY - Math.max(up, now));
+  };
+  const [, , now] = planned(f, leg, at);
+  const soon = Math.max(...AHEAD.map((k) => rise(at + k, now)));
+  const drop = at < 0 ? Math.max(P.drop, (f.mLift - rise(0, -Infinity)) / -at) : P.drop;
+  return Math.max(rise(at, now), f.mLift + clamp(soon - f.mLift, -drop, P.hop));
+}
+
+export function steer(w: World, f: Fighter, leg: Leg, at: number): void {
+  f.mLift = heave(w, f, leg, at);
+  const [x, z] = planned(f, leg, at);
+  const r = len2(x, z);
+  if (r <= P.clear) return;
+  const look = (turn: number): number => room(w, f, ...swerved(x, z, turn));
+  const ahead = look(0);
+  if (ahead >= r && !f.mShun && !f.mCut) return;
+  const berth = Math.min(r, P.berth);
+  const free = AROUND.map((a, i) => (i ? look(a) : ahead));
+  const cost = (i: number): number => Math.abs(AROUND[i]!) + P.loath * Math.abs(swing(free, berth, f.mShun, AROUND[i]!));
+  const best = (need: number): number | undefined => {
+    const open = INDEX.filter((i) => free[i]! >= need);
+    return open.length ? open.reduce((p, q) => (cost(q) < cost(p) ? q : p)) : undefined;
+  };
+  const whole = ahead >= r ? 0 : best(r);
+  let goal = AROUND[whole ?? best(berth) ?? 0]!;
+  let shut = goal - (goal < 0 ? -SECTOR : SECTOR);
+  for (let i = 0; goal && i < P.halve; i++) {
+    const mid = (shut + goal) / 2;
+    if (look(mid) >= (whole === undefined ? berth : r)) goal = mid;
+    else shut = mid;
+  }
+  if (goal !== f.mShun) f.mShun = wrap(f.mShun + clamp(swing(free, berth, f.mShun, goal), -P.sway, P.sway));
+  f.mCut += clamp(r - look(f.mShun) - f.mCut, -P.pull, P.pull);
+}
+
+export function spotAt(w: World, f: Fighter, leg: Leg, at: number): Spot {
+  const [x, z, up] = planned(f, leg, at);
+  const r = len2(x, z);
+  const [dx, dz] = r > P.clear ? swerved(x, z, f.mShun, Math.max(P.clear, r - f.mCut) / r) : [x, z];
   const eye = f.aimY + P.eye;
   const p = { x: f.aimX + dx, y: eye, z: f.aimZ + dz, vx: 0, vy: 0, vz: 0 };
   pushOut(w.stage, p);
-  return { x: p.x, y: Math.max(f.aimY + up, groundAt(w.stage, p.x, p.z, eye)), z: p.z };
+  return { x: p.x, y: Math.max(f.aimY + up + f.mLift, groundAt(w.stage, p.x, p.z, eye)), z: p.z };
 }
 
 export function openSide(w: World, f: Fighter): 1 | -1 {

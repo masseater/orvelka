@@ -3,7 +3,7 @@ import { setState } from "../src/sim/hit.ts";
 import { BTN, NEUTRAL, packPad, unpackPad } from "../src/sim/input.ts";
 import { resolveHits } from "../src/sim/resolve.ts";
 import { ST, type Fighter, isReacting, meleeOf, spec } from "../src/sim/state.ts";
-import { type ActionDef, CARDS, type HitKind, MACHINES, type MachineSpec, type MeleeKey, type MoveCard, derived, isMelee, meleeBy, stretchOf } from "../src/tuning.ts";
+import { type ActionDef, CARDS, type HitKind, MACHINES, type MachineSpec, type MeleeKey, type MoveCard, derived, isMelee, meleeBy } from "../src/tuning.ts";
 import { type Rig, blowOn, parse, ready, rig } from "./drive.ts";
 
 type Way = -1 | 0 | 1;
@@ -184,7 +184,7 @@ export class Hand {
   }
   close(key: string): void {
     const d = meleeBy(this.me.machine, key);
-    for (let i = 0; i < 90 && !this.over && this.apart > stretchOf(d) * 0.8; i++) this.tick(0, 0, 1);
+    for (let i = 0; i < 90 && !this.over && this.apart > d.track * 0.8; i++) this.tick(0, 0, 1);
   }
   sees(): boolean {
     for (let i = 0; i < PATIENCE && !this.over; i++) {
@@ -332,7 +332,7 @@ export function suits(machine: number, p: Play): boolean {
   return !p.only || p.only(MACHINES[machine]!);
 }
 export function act(machine: number, late: number, p: Play, o: Field = {}): Tale {
-  const h = new Hand(machine, late, typeof p.from === "number" ? p.from : stretchOf(meleeBy(machine, p.from)) * USUAL, p.prior, o);
+  const h = new Hand(machine, late, typeof p.from === "number" ? p.from : meleeBy(machine, p.from).track * USUAL, p.prior, o);
   p.go(h);
   return h.tale();
 }

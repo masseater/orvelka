@@ -1,7 +1,7 @@
-import { SYSTEM, leaveOf, type ShotSpec } from "../tuning.ts";
+import { SYSTEM, charges, gainOf, leaveOf, type MeleeDef, type ShotSpec } from "../tuning.ts";
 import { DUTY } from "../sim/assist.ts";
 import { beat, firesAt } from "../sim/cancel.ts";
-import { rushRate } from "../sim/fighter.ts";
+import { runOf, rushRate } from "../sim/fighter.ts";
 import { climbOf } from "../sim/legs.ts";
 import { atan2, cos, len2, len3, sin } from "../sim/math.ts";
 import { plunge } from "../sim/rouse.ts";
@@ -182,18 +182,38 @@ interface Runner {
   vx: number; vz: number;
 }
 
-function runs(f: Runner, road: Road, speed: number, near: number, left: number, sure: boolean, last = near): number {
+interface Stride {
+  go: number;
+  led: boolean;
+}
+
+const evenly = (go: number, led: boolean, frames: number): Stride[] => Array.from({ length: Math.min(AHEAD, frames) }, () => ({ go, led }));
+
+function lunge(f: Fighter, d: MeleeDef): Stride[] {
+  const [led, far] = [runOf(f, d, d.track), runOf(f, d, d.stretch)];
+  const [rate, track] = [rushRate(f), f.actTrack > 0];
+  const out: Stride[] = [];
+  let [ran, pace] = [f.mRan, f.mPace];
+  for (let spare = 2; spare > 0 && out.length < AHEAD; ran += pace, pace = Math.min(d.speed, pace + gainOf(d))) {
+    if (track ? ran >= far : f.af + out.length >= SYSTEM.melee.rush.lost) spare--;
+    out.push({ go: pace * rate, led: track && ran < led });
+  }
+  return out;
+}
+
+function runs(f: Runner, road: Road, strides: readonly Stride[], near: number, last = near): number {
   let { x, z } = f;
   const v = len2(f.vx, f.vz);
-  const end = Math.min(AHEAD, left);
-  for (let n = 1; n <= end; n++) {
+  let way = v < 0.1 ? null : [f.vx / v, f.vz / v];
+  for (const [i, { go, led }] of strides.entries()) {
+    const n = i + 1;
     const at = road[n]!;
     const [dx, dz] = [at.x - x, at.z - z];
     const d = len2(dx, dz);
-    if (d <= (n === end ? last : near)) return n;
-    const [ux, uz] = sure || v < 0.1 ? [dx / d, dz / d] : [f.vx / v, f.vz / v];
-    x += ux * speed;
-    z += uz * speed;
+    if (d <= (n === strides.length ? last : near)) return n;
+    if (led || !way) way = [dx / d, dz / d];
+    x += way[0]! * go;
+    z += way[1]! * go;
   }
   return Infinity;
 }
@@ -204,14 +224,14 @@ export function cuts(f: Fighter, road: Road): number {
   if (d) {
     const scale = spec(f).modes[f.mode]!.reach ?? 1;
     const s = d.stages[f.mStage]!;
-    const { lunge, miss } = SYSTEM.melee.swing;
+    const { lunge: step, miss } = SYSTEM.melee.swing;
     const near = d.approach * scale + 2;
-    if (f.mPhase === 0) return runs(f, road, d.speed * rushRate(f), near, (sure ? d.rush : SYSTEM.melee.rush.lost) - f.af + 2, sure, Math.max(near, s.reach * scale + (d.rush ? miss : s.lunge * lunge) * s.start)) + s.start;
+    if (f.mPhase === 0) return runs(f, road, lunge(f, d), near, Math.max(near, s.reach * scale + (charges(d) ? miss : s.lunge * step) * s.start)) + s.start;
     const { at } = beat(f);
     const due = at - f.af;
     if (due < -(s.spawns ? leaveOf(s) : s.active)) return Infinity;
     const here = road[Math.max(0, Math.min(AHEAD, due))]!;
-    const reach = (sure && s.path ? SYSTEM.melee.path.near : s.reach * scale + (sure ? s.lunge * lunge : miss) * Math.max(0, due)) + 3;
+    const reach = (sure && s.path ? SYSTEM.melee.path.near : s.reach * scale + (sure ? s.lunge * step : miss) * Math.max(0, due)) + 3;
     return len2(here.x - f.x, here.z - f.z) <= reach && Math.abs(here.y - f.y) < SYSTEM.melee.path.high ? Math.max(0, due) : Infinity;
   }
   const a = f.act;
@@ -220,7 +240,7 @@ export function cuts(f: Fighter, road: Road): number {
   const fast = Math.max(len2(f.vx, f.vz), a.glide?.speed ?? 0, a.dive ? len2(a.dive.speed, 0) : 0, b.lunge);
   const wait = Math.max(0, b.start - f.af);
   const fall = a.dive ? Math.max(0, f.y - road[0]!.y) / a.dive.sink : 0;
-  const due = runs(f, road, fast, b.reach + 3, wait + b.active + fall, sure);
+  const due = runs(f, road, evenly(fast, sure, wait + b.active + fall), b.reach + 3);
   return due === Infinity ? due : Math.max(due, wait, a.dive ? wait + fall : 0);
 }
 
@@ -228,5 +248,5 @@ export function rams(q: Assist, road: Road): number {
   const b = q.spec.blow!;
   if (q.phase === DUTY.blow) return q.af > b.start + b.active ? Infinity : Math.max(0, b.start - q.af);
   const wait = Math.min(AHEAD, (q.state === "come" ? SYSTEM.assist.come - q.sf : 0) + (q.phase === DUTY.open ? q.spec.opens! - q.af : 0));
-  return runs(q, road.slice(wait), q.spec.speed!, q.spec.approach! + 2, AHEAD - wait, q.track > 0) + b.start + wait;
+  return runs(q, road.slice(wait), evenly(q.spec.speed!, q.track > 0, AHEAD - wait), q.spec.approach! + 2) + b.start + wait;
 }

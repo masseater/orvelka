@@ -14,7 +14,7 @@ export default strings({
     ],
   }),
   s: circle({
-    speed: 2.6, bend: 4, approach: 14,
+    stretch: 62, speed: 2.6, bend: 4, approach: 14,
     stages: [
       { way: "around", start: 14, via: [[-6, 24, 14, 1]], spot: [58, 8, 1], exit: [112, 22, 5], by: 14, total: 46, dmg: 84, reach: 15.5, arc: 115 },
     ],

@@ -2,7 +2,7 @@ import { BTN, packPad } from "../src/sim/input.ts";
 import { beat, moveKey } from "../src/sim/cancel.ts";
 import { ST, type Fighter, isReacting, meleeOf } from "../src/sim/state.ts";
 import type { Solid } from "../src/sim/stage.ts";
-import { MACHINES, forkAt, forksOf, isMelee, machineIndex, meleeBy, stretchOf, turnsOf, type ActionDef, type Fork, type MeleeDef, type MeleeKey } from "../src/tuning.ts";
+import { MACHINES, SYSTEM, forkAt, forksOf, isMelee, machineIndex, meleeBy, turnsOf, type ActionDef, type Fork, type MeleeDef, type MeleeKey } from "../src/tuning.ts";
 import { type Rig, SOAR, parse, rig } from "./drive.ts";
 
 interface Leg {
@@ -42,8 +42,9 @@ const LEVER: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = { n: [0, 0], f: [0, 1], 
 const PRESS: Record<string, number> = { main: BTN.shot, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, melee: BTN.melee };
 const FROM: Record<string, string> = { d: "8C 8 8C 8*7 8B", fly: `${SOAR} 5B` };
 const RUN = 27;
-const gapOf = (d: MeleeDef, root: string): number => (root === "d" ? RUN + stretchOf(d) * 0.8 : root === "fly" ? 110 : 20);
+const gapOf = (d: MeleeDef, root: string): number => (root === "d" ? RUN + d.track * 0.8 : root === "fly" ? 110 : 20);
 const LIMIT = 520;
+const SLACK = 1;
 const MISS = "当たらない";
 
 const word = (lever: string | undefined, btn: number): number => {
@@ -175,6 +176,7 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
 }
 
 export const faultsOf = (p: Plan): string[] => SCENES.flatMap((s) => [false, true].flatMap((late) => {
-  const { fault } = perform(p, s, late);
-  return !fault || (s.foe && fault === MISS) ? [] : [`${s.name}${late ? "(遅)" : ""}: ${fault}`];
+  const { fault, top } = perform(p, s, late);
+  const wrong = [...(!fault || (s.foe && fault === MISS) ? [] : [fault]), ...(top > SYSTEM.melee.path.top + SLACK ? [`1コマに${top.toFixed(1)}m動いた`] : [])];
+  return wrong.map((q) => `${s.name}${late ? "(遅)" : ""}: ${q}`);
 }));

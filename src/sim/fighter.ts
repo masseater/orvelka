@@ -1,10 +1,10 @@
-import { BURSTS, CARDS, CMD, SYSTEM, formAfter, isMelee, leaveOf, stays, type ActionDef, type Button, type Cmd, type Fork, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
-import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
+import { BURSTS, CARDS, CMD, SYSTEM, charges, formAfter, gainOf, isMelee, leaveOf, stays, type ActionDef, type Button, type Cmd, type Fork, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
+import { DEG, atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
 import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, leanOf, missed, moveKey, poised, routeLive, routeOpen } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
-import { legOf, openSide, spotAt, type Leg } from "./course.ts";
+import { legOf, openSide, spotAt, steer, type Leg } from "./course.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
 import { load, regain, reloadAll, unloaded } from "./magazine.ts";
@@ -351,6 +351,16 @@ function refill(w: World, f: Fighter, a: ActionDef): void {
 
 export const rebound = (w: World, f: Fighter, a: ActionDef): boolean => startAction(w, f, a, LINK.none, false, f.input.x, f.input.y);
 
+function setOff(w: World, f: Fighter, d: MeleeDef): void {
+  const t = bySlot(w, f.mark);
+  f.mPace = t && limp(t) ? d.speed : clamp(f.vx * f.dirX + f.vz * f.dirZ, d.early, d.speed);
+  f.mRan = 0;
+  f.mAway = 0;
+  f.mShun = 0;
+  f.mCut = 0;
+  f.mLift = 0;
+}
+
 function startMelee(w: World, f: Fighter, link: Link = LINK.none): void {
   const { melee, morph } = spec(f);
   const key = bladeOf(f, f.st === ST.dash || f.st === ST.dashEnd);
@@ -382,6 +392,7 @@ function startMelee(w: World, f: Fighter, link: Link = LINK.none): void {
     f.dirX = b.fx;
     f.dirZ = b.fz;
   }
+  setOff(w, f, d);
 }
 
 function fork(w: World, f: Fighter, b: Fork, x: number, y: number): void {
@@ -403,7 +414,8 @@ function fork(w: World, f: Fighter, b: Fork, x: number, y: number): void {
   const base = basis(w, f, f.mark);
   f.dirX = base.fx;
   f.dirZ = base.fz;
-  if (to.rush > 0) return;
+  setOff(w, f, to);
+  if (charges(to)) return;
   enter(w, f, to, 0, PATH.near);
   emit(w, "charge", f, 1, to.id);
 }
@@ -596,15 +608,15 @@ function command(w: World, f: Fighter): void {
   startAction(w, f, a, busy && !slip ? (cut ? LINK.cut : LINK.route) : LINK.none, thin);
 }
 
-function chase(w: World, f: Fighter, speed: number, bend: number, hold = 0): number {
+function chase(w: World, f: Fighter, speed: number, bend: number, hold = 0, led = true): number {
   const t = bySlot(w, f.mark);
-  let ty = 0;
+  let ty = led || !f.actTrack ? 0 : f.vy;
   let dist = 999;
   if (t && alive(t)) {
     const dx = t.x - f.x;
     const dz = t.z - f.z;
     dist = len2(dx, dz);
-    if (f.actTrack) {
+    if (f.actTrack && led) {
       const a = turnTo(atan2(f.dirX, f.dirZ), atan2(dx, dz), bend);
       f.dirX = sin(a);
       f.dirZ = cos(a);
@@ -630,6 +642,15 @@ function fleeing(w: World, f: Fighter): number {
   if (!t || !limp(t)) return 0;
   const [dx, dz] = [t.x - f.x, t.z - f.z];
   return Math.max(0, (t.vx * dx + t.vz * dz) / Math.max(1, len2(dx, dz)));
+}
+
+function short(w: World, f: Fighter): number {
+  const t = bySlot(w, f.mark);
+  const v = len2(f.vx, f.vz);
+  if (!t || !limp(t) || v < 0.1) return 1;
+  const [dx, dz] = [t.x - f.x, t.z - f.z];
+  const ahead = (dx * f.vx + dz * f.vz) / v;
+  return ahead > 0 && Math.abs(dx * f.vz - dz * f.vx) / v < G.foe.stop ? clamp((ahead - G.foe.stop) / v, 0, 1) : 1;
 }
 
 const tail = (f: Fighter, s: MeleeStage, at: number): MeleeStage => (s.hits && (f.mHits === s.hits - 1 || f.af + s.every! >= at + s.active) ? { ...s, ...s.end } : s);
@@ -669,6 +690,9 @@ function ride(w: World, f: Fighter, s: MeleeStage, whole: Leg, at: number, past:
   if (freed && f.af === at + 1) {
     if (t) see(f, t);
     f.mTurn = atan2(f.x - f.aimX, f.z - f.aimZ);
+    f.mShun = 0;
+    f.mCut = 0;
+    f.mLift = 0;
   }
   const clock = (k: number): number => (k < at ? ((k - at) * s.start) / at : ((k - at) * leaveOf(s)) / (past - at));
   if (leg.hit + clock(f.af) >= leg.rows.at(-1)![0]) {
@@ -679,6 +703,7 @@ function ride(w: World, f: Fighter, s: MeleeStage, whole: Leg, at: number, past:
   }
   if (f.af <= at && f.actTrack && t && alive(t) && t.gripBy !== f.slot) see(f, t);
   const now = spotAt(w, f, leg, clock(f.af));
+  steer(w, f, leg, clock(f.af + 1));
   const next = spotAt(w, f, leg, clock(f.af + 1));
   const keep = f.af < at ? fade((f.af + 1) / at) / fade(f.af / at) : PATH.keep;
   f.vx = next.x + (f.x - now.x) * keep - f.x;
@@ -694,20 +719,30 @@ function ride(w: World, f: Fighter, s: MeleeStage, whole: Leg, at: number, past:
   f.yaw = turnTo(f.yaw, to, f.af > at ? PATH.turn : Math.max(PATH.turn, Math.abs(wrap(to - f.yaw)) / (at - f.af + 1)));
 }
 
+export const runOf = (f: Fighter, d: MeleeDef, far: number): number => (far - d.approach) * (burstOf(f)?.chase ?? 1) + f.mAway;
+
+function ahead(w: World, f: Fighter): boolean {
+  const t = bySlot(w, f.mark);
+  return t !== undefined && Math.abs(wrap(atan2(t.x - f.x, t.z - f.z) - atan2(f.dirX, f.dirZ))) <= RUSH.front * DEG;
+}
+
 function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   const d = meleeOf(f)!;
   const scale = spec(f).modes[f.mode]!.reach ?? 1;
   f.af++;
   if (f.mPhase === 0) {
     if (f.af === 1) emit(w, "charge", f, 1, d.id);
-    const pace = d.speed * rushRate(f);
-    f.mAway = (f.af === 1 ? 0 : f.mAway) + fleeing(w, f);
-    const limit = f.actTrack ? Math.round(d.rush * (burstOf(f)?.chase ?? 1) + f.mAway / pace) : RUSH.lost;
+    const rate = rushRate(f);
+    f.mAway += fleeing(w, f) / rate;
+    const led = f.mRan < runOf(f, d, d.track);
     if (f.boost > 0) spend(f, B.meleeRushDrain);
-    const dist = Math.max(chase(w, f, pace, d.bend, d.hold * scale), beyond(w, f));
-    if (f.af >= 2 && (dist <= d.approach * scale || f.af >= limit)) {
-      if (d.rush && dist > d.approach * scale) f.actTrack = 0;
-      enter(w, f, d, 0, d.rush ? d.approach * scale : PATH.near);
+    const dist = Math.max(chase(w, f, f.mPace * rate, d.bend, d.hold * scale, led), beyond(w, f));
+    f.mRan += f.mPace;
+    f.mPace = Math.min(d.speed, f.mPace + gainOf(d));
+    const met = dist <= d.approach * scale && (led || ahead(w, f));
+    if (f.af >= 2 && (met || (f.actTrack ? f.mRan >= runOf(f, d, d.stretch) : f.af >= RUSH.lost))) {
+      if (charges(d) && !met) f.actTrack = 0;
+      enter(w, f, d, 0, charges(d) ? d.approach * scale : PATH.near);
       f.vy *= RUSH.halt;
     }
     return;
@@ -753,7 +788,7 @@ function lunge(w: World, f: Fighter, d: MeleeDef, s: MeleeStage, scale: number, 
     const dz = t.z - f.z;
     const gap = len2(dx, dz);
     f.yaw = turnTo(f.yaw, atan2(dx, dz), SWING.turn);
-    const flown = isReacting(t) && gap > 0 ? (t.vx * dx + t.vz * dz) / gap : 0;
+    const flown = gap > 0 ? (t.vx * dx + t.vz * dz) / gap : 0;
     const close = clamp((gap - d.hold * scale) / Math.max(1, due - f.af + 1) + flown, -SWING.back, Math.max(s.lunge * SWING.lunge, limp(t) ? flown : 0));
     f.vx = sin(f.yaw) * close;
     f.vz = cos(f.yaw) * close;
@@ -938,7 +973,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
       const v = len2(f.vx, f.vz);
       const slip = 1 - (1 - (a.slip ?? M.stopSlip)) * M.grip;
       if (d && v > 0) drag(f, Math.min(slip, clamp((len2(mark.x - f.x, mark.z - f.z) - (d.gap ?? DIVE.over)) / v, 0, 1)));
-      else drag(f, struck ? SYSTEM.melee.brake : slip);
+      else drag(f, Math.min(struck ? SYSTEM.melee.brake : slip, short(w, f)));
       const left = a.start - M.plunge.ahead - f.af;
       if (a.ground && !f.grounded && (left < 0 || !g)) f.vy = Math.max(-Math.max(M.plunge.sink, left > 0 ? (f.y - groundAt(w.stage, f.x, f.z, f.y)) / left : 0), f.vy - M.plunge.gravity);
       else f.vy *= M.stopSink;
