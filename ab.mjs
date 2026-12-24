@@ -3,7 +3,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { extname, join, normalize } from "node:path";
 const [site, rounds = "3", many = "240", size = "1920x1080", quality = "mid", scale = "0.7", scenes = "1:420,0:900,2:1300"] = process.argv.slice(2);
-const { CHANNEL, ARGS = "--enable-unsafe-webgpu,--ignore-gpu-blocklist,--autoplay-policy=no-user-gesture-required", SIDES = "was,now" } = process.env;
+const { CHANNEL, ARGS = "--enable-unsafe-webgpu,--ignore-gpu-blocklist,--autoplay-policy=no-user-gesture-required", SIDES = "was,now", LONG } = process.env;
 const { chromium } = createRequire("/")("playwright");
 const KIND = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".mp3": "audio/mpeg", ".webp": "image/webp", ".jpg": "image/jpeg", ".wasm": "application/wasm" };
 const wall = { "cross-origin-opener-policy": "same-origin", "cross-origin-embedder-policy": "require-corp" };
@@ -44,8 +44,31 @@ for (let r = 0; r < +rounds; r++) for (const scene of scenes.split(",")) {
       const v = JSON.parse(localStorage.getItem(k) ?? "{}");
       localStorage.setItem(k, JSON.stringify({ ...v, settings: { ...v.settings, quality, scale } }));
     }, [quality, +scale]);
-    await page.goto(`${root}${side}/?auto=tag&seed=7&cpu=1&manual&short&stage=${stage}`);
+    const [folder, more = ""] = side.split("+");
+    await page.goto(`${root}${folder}/?auto=tag&seed=7&cpu=1&manual&short&stage=${stage}&${more}`);
+    if (!r) console.log(side, await page.evaluate(() => { const g = document.createElement("canvas").getContext("webgl2"); const i = g?.getExtension("WEBGL_debug_renderer_info"); return i ? g.getParameter(i.UNMASKED_RENDERER_WEBGL) : ""; }));
     await page.waitForFunction(() => window.orvelka?.match && !window.orvelka.shell?.loading && !document.querySelector(".load"));
+    if (LONG) {
+      const spikes = await page.evaluate(async (many) => {
+        const m = window.orvelka.match;
+        const spent = [];
+        for (let i = 0; i < many && !m.ended; i++) {
+          const a = performance.now();
+          m.step(true);
+          m.draw(1);
+          spent.push(performance.now() - a);
+          await new Promise(requestAnimationFrame);
+        }
+        return spent;
+      }, +LONG);
+      const base = spikes.map((_, i) => mid(spikes.slice(Math.max(0, i - 15), i + 16)));
+      const over = spikes.map((v, i) => [v - base[i], i]).filter(([d]) => d > 1.5).sort((p, q) => q[0] - p[0]);
+      const row = { 真ん中: mid(spikes), 突出の数: over.length, 突出の合計: over.reduce((t, [d]) => t + d, 0), 最大: over[0]?.[0] ?? 0 };
+      ((kept[scene] ??= {})[side] ??= []).push(row);
+      console.log(r, scene, side, Object.entries(row).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(" / "), over.slice(0, 12).map(([d, i]) => `${i}:+${d.toFixed(1)}`).join(" "));
+      await page.context().close();
+      continue;
+    }
     const got = await page.evaluate(async ([from, many]) => {
       const o = window.orvelka, m = o.match;
       o.drive(from - 100, false);

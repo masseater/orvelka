@@ -10140,69 +10140,48 @@ var fresnel = machine("fresnel", rules({
 					way: "back",
 					start: 15,
 					spot: [
-						34,
-						27,
-						8
+						20,
+						26,
+						6
 					],
 					leave: 7,
 					exit: [
-						60,
-						38,
-						15
-					],
-					reach: 0,
-					dmg: 0,
-					fire: [{
-						shot: "beam",
-						at: -5,
-						dmg: 28,
-						speed: 6.4,
-						home: .4,
-						corr: .035,
-						down: .05,
-						hit: "stun"
-					}]
-				},
-				{
-					way: "around",
-					start: 13,
-					spot: [
-						112,
-						27,
-						12
-					],
-					leave: 7,
-					exit: [
-						138,
-						38,
-						20
-					],
-					reach: 0,
-					dmg: 0,
-					fire: [{
-						shot: "beam",
-						at: -5,
-						dmg: 28,
-						speed: 6.4,
-						home: .4,
-						corr: .035,
-						down: .05,
-						hit: "stun"
-					}]
-				},
-				{
-					way: "around",
-					start: 13,
-					spot: [
-						190,
-						27,
+						30,
+						36,
 						14
 					],
+					reach: 0,
+					dmg: 0,
+					fire: [{
+						shot: "beam",
+						at: -5,
+						dmg: 28,
+						speed: 6.4,
+						home: .4,
+						corr: .035,
+						down: .05,
+						hit: "stun"
+					}]
+				},
+				{
+					way: "over",
+					start: 17,
+					via: [[
+						-8,
+						36,
+						0,
+						25
+					]],
+					spot: [
+						42,
+						-27,
+						17
+					],
 					leave: 7,
 					exit: [
-						216,
-						38,
-						22
+						50,
+						-37,
+						12
 					],
 					reach: 0,
 					dmg: 0,
@@ -10219,17 +10198,50 @@ var fresnel = machine("fresnel", rules({
 				},
 				{
 					way: "around",
-					start: 13,
+					start: 14,
 					spot: [
-						268,
-						27,
-						16
+						122,
+						-25,
+						2
 					],
 					leave: 7,
 					exit: [
-						294,
-						38,
-						26
+						146,
+						-34,
+						6
+					],
+					reach: 0,
+					dmg: 0,
+					fire: [{
+						shot: "beam",
+						at: -5,
+						dmg: 28,
+						speed: 6.4,
+						home: .4,
+						corr: .035,
+						down: .05,
+						hit: "stun"
+					}]
+				},
+				{
+					way: "over",
+					start: 17,
+					via: [[
+						-8,
+						154,
+						0,
+						27
+					]],
+					spot: [
+						160,
+						27,
+						20
+					],
+					leave: 7,
+					exit: [
+						166,
+						39,
+						20
 					],
 					reach: 0,
 					dmg: 0,
@@ -10248,14 +10260,14 @@ var fresnel = machine("fresnel", rules({
 					way: "stay",
 					start: 26,
 					spot: [
-						330,
-						32,
-						15
+						170,
+						34,
+						16
 					],
 					exit: [
-						330,
-						42,
-						12
+						170,
+						46,
+						10
 					],
 					by: 14,
 					total: 58,
@@ -10366,7 +10378,7 @@ var fresnel = machine("fresnel", rules({
 		s: ["回し蹴り", "敵の横を回り抜けて、斜め後ろへ離れる"],
 		b: ["蹴り上げ"],
 		d: ["蹴り抜け"],
-		rush: ["集光環", "まわりを飛びながら4方向から撃ち、最後に光を1点へ集める。威力がいちばん高い"],
+		rush: ["集光環", "敵の頭上を飛び越えながら4方向から撃ち、最後に光を1点へ集める。威力がいちばん高い"],
 		lift: ["灯柱", "蹴り上げて浮かせる。落ちるまでにレンズを置ける"],
 		shot: ["焦点", "跳び退きながら撃つ。すぐ終わる強制ダウン"]
 	}
@@ -20977,12 +20989,17 @@ function insteadOfPlanned(f) {
 	keepPress(f);
 	f.next = 0;
 }
-function afterPlanned(f) {
-	if (!missed(f) && !meleeOf(f)?.auto) keepPress(f);
-}
-function felled(w, f) {
+function beaten(w, f) {
 	const foe = bySlot(w, f.mark);
-	return foe !== void 0 && f.mark === f.target && floored(foe);
+	return foe !== void 0 && floored(foe);
+}
+function aimsAtFallen(w, f) {
+	if (striking(f)) return f.mark === f.target && beaten(w, f);
+	const foe = bySlot(w, f.target);
+	return foe !== void 0 && !alive(foe) && w.fighters.some((o) => o.team !== f.team && alive(o));
+}
+function afterPlanned(w, f) {
+	if (!missed(f) && (!meleeOf(f)?.auto || beaten(w, f))) keepPress(f);
 }
 var slipped = (f, a) => !f.rounds && (f.mk ? f.sf : f.af) <= SYSTEM.input.chord && joined(f.input, CARDS.get(a.id).weapon);
 function command(w, f) {
@@ -21071,9 +21088,9 @@ function command(w, f) {
 	if (cmd === CMD.melee) {
 		const key = bladeOf(f, false);
 		const to = `melee.${key}`;
-		if (striking(f) && felled(w, f)) return;
+		if (aimsAtFallen(w, f)) return;
 		const still = stays(meleeOf(f), f.mk, f.mStage, key);
-		if (f.mk && !missed(f) && (still || !routeLive(f, to))) return f.mStage + 1 < meleeOf(f).stages.length ? plan(f, CHAIN) : afterPlanned(f);
+		if (f.mk && !missed(f) && (still || !routeLive(f, to))) return f.mStage + 1 < meleeOf(f).stages.length && !beaten(w, f) ? plan(f, CHAIN) : afterPlanned(w, f);
 		if (busy && (still || !canCancel(f, cmd, to))) return striking(f) && !missed(f) ? insteadOfPlanned(f) : void 0;
 		noCmd(f);
 		startMelee(w, f, busy ? LINK.route : LINK.none);
@@ -21088,7 +21105,7 @@ function command(w, f) {
 	const to = CARDS.get(a.id).key;
 	if (!(!busy || slip || (cut ? cutOpen(f, a) : canCancel(f, cmd, to))) && !(spent && f.act && ammoSlot(f.act) === ammoSlot(a) && emptied(f.act, f.af))) {
 		if (cut || fixed(f) || !striking(f)) return;
-		return routeLive(f, to) ? insteadOfPlanned(f) : afterPlanned(f);
+		return routeLive(f, to) ? insteadOfPlanned(f) : afterPlanned(w, f);
 	}
 	if (spent) {
 		noCmd(f);
@@ -21215,7 +21232,8 @@ function ride(w, f, d, whole, at, past) {
 	const clock = (k) => k < at ? (k - at) * s.start / at : (k - at) * leaveOf$1(s) / (past - at);
 	const whirl = spinOf(w, f);
 	f.yaw = wrap$5(f.yaw + whirl);
-	if (loose && f.af > at || leg.hit + clock(f.af) >= leg.rows.at(-1)[0]) {
+	const until = loose ? at : leg.last ? 1e400 : past;
+	if (f.af > until || leg.hit + clock(f.af) >= leg.rows.at(-1)[0]) {
 		drag(f, SYSTEM.melee.brake);
 		const { gravity, sink } = climbOf(spec(f), f.mode);
 		f.vy = f.grounded ? 0 : leg.last ? Math.max(-sink, f.vy - gravity) : f.vy * SYSTEM.melee.sink;
@@ -21246,7 +21264,8 @@ function ride(w, f, d, whole, at, past) {
 	const [dx, dz] = ahead ? [f.vx, f.vz] : [f.aimX - f.x, f.aimZ - f.z];
 	if (len2(dx, dz) <= (ahead ? 1 : PATH.faceFrom)) return;
 	const to = atan2(dx, dz);
-	f.yaw = turnTo(f.yaw, to, f.af > at ? PATH.turn : Math.max(PATH.turn, Math.abs(wrap$5(to - f.yaw)) / (at - f.af + 1)));
+	const due = Math.min(at, ...(s.spawns ?? []).map((q) => at + q.at).filter((k) => k >= f.af));
+	f.yaw = turnTo(f.yaw, to, f.af > at ? PATH.turn : Math.max(PATH.turn, Math.abs(wrap$5(to - f.yaw)) / (due - f.af + 1)));
 }
 var runOf = (f, d, far) => (far - windup(d)) * (burstOf(f)?.chase ?? 1) + f.mAway;
 function brace(w, f) {
@@ -21301,7 +21320,7 @@ function updateMelee(w, f, hits) {
 			yaw: atan2(f.aimX - f.x, f.aimZ - f.z)
 		} : f, f, tail(f, s, at), hits, hefty(f), d.id, scale, s.far)) f.mHits++;
 	}
-	if (f.af >= past && (d.auto || f.next === CHAIN) && f.mHits > 0 && f.mStage + 1 < d.stages.length) {
+	if (f.af >= past && (d.auto || f.next === CHAIN) && f.mHits > 0 && f.mStage + 1 < d.stages.length && !beaten(w, f)) {
 		f.actTrack = 1;
 		f.next = 0;
 		enter(w, f, d, f.mStage + 1, PATH.trackWithin);
@@ -108626,6 +108645,1907 @@ AmbientLight.registerNode(AmbientLightNode);
 HemisphereLight.registerNode(HemisphereLightNode);
 IESSpotLight.registerNode(IESSpotLightNode);
 ProjectorLight.registerNode(ProjectorLightNode);
+// public/audio/credits.json?url
+var credits_default = new URL("credits-C1S2956Y.json", import.meta.url).href;
+// public/audio/cues.json?url
+var cues_default$1 = new URL("cues-y908hlo0.json", import.meta.url).href;
+// public/audio/cues.mp3?url
+var cues_default = new URL("cues-DwlErKB5.mp3", import.meta.url).href;
+// public/audio/draw.mp3?url
+var draw_default = new URL("draw-Bs28EOTe.mp3", import.meta.url).href;
+// public/audio/drydock.mp3?url
+var drydock_default = new URL("drydock-DsgsUM9M.mp3", import.meta.url).href;
+// public/audio/lose.mp3?url
+var lose_default = new URL("lose-D4jxZ_R6.mp3", import.meta.url).href;
+// public/audio/menu.mp3?url
+var menu_default = new URL("menu-Buo0UfUb.mp3", import.meta.url).href;
+// public/audio/mirage.mp3?url
+var mirage_default = new URL("mirage-1qYwOBCr.mp3", import.meta.url).href;
+// public/audio/more.json?url
+var more_default$1 = new URL("more-DG3Hpu6N.json", import.meta.url).href;
+// public/audio/more.mp3?url
+var more_default = new URL("more-C5BPXV_5.mp3", import.meta.url).href;
+// public/audio/music.json?url
+var music_default = new URL("music-BFW-FPRk.json", import.meta.url).href;
+// public/audio/rivet.mp3?url
+var rivet_default = new URL("rivet-DSDl4kch.mp3", import.meta.url).href;
+// public/audio/saltpan.mp3?url
+var saltpan_default = new URL("saltpan-CKoDLbuU.mp3", import.meta.url).href;
+// public/audio/sfx.json?url
+var sfx_default$1 = new URL("sfx-CH3dNUfx.json", import.meta.url).href;
+// public/audio/sfx.mp3?url
+var sfx_default = new URL("sfx-D0SVwObF.mp3", import.meta.url).href;
+// public/audio/undertow.mp3?url
+var undertow_default = new URL("undertow-C6oVlmMS.mp3", import.meta.url).href;
+// public/audio/whalefall.mp3?url
+var whalefall_default = new URL("whalefall-C4p0b8Kq.mp3", import.meta.url).href;
+// public/audio/win.mp3?url
+var win_default = new URL("win-COtLFmpL.mp3", import.meta.url).href;
+// public/fx/blast.webp?url
+var blast_default = new URL("blast-E3f3k66Y.webp", import.meta.url).href;
+// public/fx/puff.webp?url
+var puff_default = new URL("puff-BDj96ccw.webp", import.meta.url).href;
+// public/fx/skirt.webp?url
+var skirt_default = new URL("skirt-5cYJ8o-R.webp", import.meta.url).href;
+// public/mech/ballast.bin?url
+var ballast_default = new URL("ballast-B-Wp7QFe.bin", import.meta.url).href;
+// public/mech/ballast.fine.bin?url
+var ballast_fine_default = new URL("ballast.fine-BVwkdGf9.bin", import.meta.url).href;
+// public/mech/bollard.bin?url
+var bollard_default = new URL("bollard-aKIVRmhy.bin", import.meta.url).href;
+// public/mech/bollard.fine.bin?url
+var bollard_fine_default = new URL("bollard.fine-BdsvWHrq.bin", import.meta.url).href;
+// public/mech/capstan.bin?url
+var capstan_default = new URL("capstan-DyGOAxO2.bin", import.meta.url).href;
+// public/mech/capstan.fine.bin?url
+var capstan_fine_default = new URL("capstan.fine-Vbfz2unM.bin", import.meta.url).href;
+// public/mech/cutwater.bin?url
+var cutwater_default = new URL("cutwater-BuJjlrXc.bin", import.meta.url).href;
+// public/mech/cutwater.fine.bin?url
+var cutwater_fine_default = new URL("cutwater.fine-CCS_cD-w.bin", import.meta.url).href;
+// public/mech/davit.bin?url
+var davit_default = new URL("davit-C7T-1_Bi.bin", import.meta.url).href;
+// public/mech/davit.fine.bin?url
+var davit_fine_default = new URL("davit.fine-IZ8PcM8n.bin", import.meta.url).href;
+// public/mech/fender.bin?url
+var fender_default = new URL("fender-VAIgs8XP.bin", import.meta.url).href;
+// public/mech/fender.fine.bin?url
+var fender_fine_default = new URL("fender.fine-DXivhdd8.bin", import.meta.url).href;
+// public/mech/fid.bin?url
+var fid_default = new URL("fid-BvjhU-ib.bin", import.meta.url).href;
+// public/mech/fid.fine.bin?url
+var fid_fine_default = new URL("fid.fine-CdvYkCbq.bin", import.meta.url).href;
+// public/mech/foghorn.bin?url
+var foghorn_default = new URL("foghorn-DtrnHkOe.bin", import.meta.url).href;
+// public/mech/foghorn.fine.bin?url
+var foghorn_fine_default = new URL("foghorn.fine-BzUAo-Jd.bin", import.meta.url).href;
+// public/mech/fresnel.bin?url
+var fresnel_default = new URL("fresnel-C9TNmzKp.bin", import.meta.url).href;
+// public/mech/fresnel.fine.bin?url
+var fresnel_fine_default = new URL("fresnel.fine-D2BbFF-q.bin", import.meta.url).href;
+// public/mech/halyard.bin?url
+var halyard_default = new URL("halyard-BBgVPDoe.bin", import.meta.url).href;
+// public/mech/halyard.fine.bin?url
+var halyard_fine_default = new URL("halyard.fine-DiwXMJTX.bin", import.meta.url).href;
+// public/mech/harpoon.bin?url
+var harpoon_default = new URL("harpoon-g5rpYgnW.bin", import.meta.url).href;
+// public/mech/harpoon.fine.bin?url
+var harpoon_fine_default = new URL("harpoon.fine-VaQSbZrA.bin", import.meta.url).href;
+// public/mech/kedge.bin?url
+var kedge_default = new URL("kedge-CX1cI41c.bin", import.meta.url).href;
+// public/mech/kedge.fine.bin?url
+var kedge_fine_default = new URL("kedge.fine-Dw2GZzC8.bin", import.meta.url).href;
+// public/mech/limpet.bin?url
+var limpet_default = new URL("limpet-DuotlMw_.bin", import.meta.url).href;
+// public/mech/limpet.fine.bin?url
+var limpet_fine_default = new URL("limpet.fine-BQghlagu.bin", import.meta.url).href;
+// public/mech/munition.bin?url
+var munition_default = new URL("munition-CYnu0_fy.bin", import.meta.url).href;
+// public/mech/outrigger.bin?url
+var outrigger_default = new URL("outrigger-3jfKcH6R.bin", import.meta.url).href;
+// public/mech/outrigger.fine.bin?url
+var outrigger_fine_default = new URL("outrigger.fine-DRYQjxfK.bin", import.meta.url).href;
+// public/mech/semaphore.bin?url
+var semaphore_default = new URL("semaphore-BXqTyazh.bin", import.meta.url).href;
+// public/mech/semaphore.fine.bin?url
+var semaphore_fine_default = new URL("semaphore.fine-BOQNopqp.bin", import.meta.url).href;
+// public/mech/sextant.bin?url
+var sextant_default = new URL("sextant-wrTbrJqb.bin", import.meta.url).href;
+// public/mech/sextant.fine.bin?url
+var sextant_fine_default = new URL("sextant.fine-vNaEQCwO.bin", import.meta.url).href;
+// public/mech/skipjack.bin?url
+var skipjack_default = new URL("skipjack-Dg1eFahz.bin", import.meta.url).href;
+// public/mech/skipjack.fine.bin?url
+var skipjack_fine_default = new URL("skipjack.fine-_jUbiSZb.bin", import.meta.url).href;
+// src/files.ts
+var files = /* #__PURE__ */ Object.assign({
+	"/public/audio/credits.json": credits_default,
+	"/public/audio/cues.json": cues_default$1,
+	"/public/audio/cues.mp3": cues_default,
+	"/public/audio/draw.mp3": draw_default,
+	"/public/audio/drydock.mp3": drydock_default,
+	"/public/audio/lose.mp3": lose_default,
+	"/public/audio/menu.mp3": menu_default,
+	"/public/audio/mirage.mp3": mirage_default,
+	"/public/audio/more.json": more_default$1,
+	"/public/audio/more.mp3": more_default,
+	"/public/audio/music.json": music_default,
+	"/public/audio/rivet.mp3": rivet_default,
+	"/public/audio/saltpan.mp3": saltpan_default,
+	"/public/audio/sfx.json": sfx_default$1,
+	"/public/audio/sfx.mp3": sfx_default,
+	"/public/audio/undertow.mp3": undertow_default,
+	"/public/audio/whalefall.mp3": whalefall_default,
+	"/public/audio/win.mp3": win_default,
+	"/public/fx/blast.webp": blast_default,
+	"/public/fx/puff.webp": puff_default,
+	"/public/fx/skirt.webp": skirt_default,
+	"/public/mech/ballast.bin": ballast_default,
+	"/public/mech/ballast.fine.bin": ballast_fine_default,
+	"/public/mech/bollard.bin": bollard_default,
+	"/public/mech/bollard.fine.bin": bollard_fine_default,
+	"/public/mech/capstan.bin": capstan_default,
+	"/public/mech/capstan.fine.bin": capstan_fine_default,
+	"/public/mech/cutwater.bin": cutwater_default,
+	"/public/mech/cutwater.fine.bin": cutwater_fine_default,
+	"/public/mech/davit.bin": davit_default,
+	"/public/mech/davit.fine.bin": davit_fine_default,
+	"/public/mech/fender.bin": fender_default,
+	"/public/mech/fender.fine.bin": fender_fine_default,
+	"/public/mech/fid.bin": fid_default,
+	"/public/mech/fid.fine.bin": fid_fine_default,
+	"/public/mech/foghorn.bin": foghorn_default,
+	"/public/mech/foghorn.fine.bin": foghorn_fine_default,
+	"/public/mech/fresnel.bin": fresnel_default,
+	"/public/mech/fresnel.fine.bin": fresnel_fine_default,
+	"/public/mech/halyard.bin": halyard_default,
+	"/public/mech/halyard.fine.bin": halyard_fine_default,
+	"/public/mech/harpoon.bin": harpoon_default,
+	"/public/mech/harpoon.fine.bin": harpoon_fine_default,
+	"/public/mech/kedge.bin": kedge_default,
+	"/public/mech/kedge.fine.bin": kedge_fine_default,
+	"/public/mech/limpet.bin": limpet_default,
+	"/public/mech/limpet.fine.bin": limpet_fine_default,
+	"/public/mech/munition.bin": munition_default,
+	"/public/mech/outrigger.bin": outrigger_default,
+	"/public/mech/outrigger.fine.bin": outrigger_fine_default,
+	"/public/mech/semaphore.bin": semaphore_default,
+	"/public/mech/semaphore.fine.bin": semaphore_fine_default,
+	"/public/mech/sextant.bin": sextant_default,
+	"/public/mech/sextant.fine.bin": sextant_fine_default,
+	"/public/mech/skipjack.bin": skipjack_default,
+	"/public/mech/skipjack.fine.bin": skipjack_fine_default
+});
+function fileOf(path) {
+	const url = files[`/public/${path}`];
+	if (!url) throw new Error(`${path} が無い`);
+	return url;
+}
+// src/errand.ts
+var post = (worker, order) => new Promise((done, fail) => {
+	worker.onmessage = ({ data }) => {
+		done(data);
+		worker.terminate();
+	};
+	worker.onerror = (e) => {
+		e.preventDefault();
+		fail(new Error(e.message));
+		worker.terminate();
+	};
+	worker.postMessage(order);
+});
+async function errand(hire, order, open, here) {
+	if (typeof Worker === "undefined") return here();
+	try {
+		return open(await post(hire(), order));
+	} catch (e) {
+		console.warn(e);
+		return here();
+	}
+}
+// node_modules/.pnpm/meshoptimizer@1.3.0/node_modules/meshoptimizer/meshopt_decoder.mjs
+var MeshoptDecoder = (function() {
+	var wasm_base = "b9H79Tebbbe8Fv9Gbb9Gvuuuuueu9Giuuub9Geueu9Giuuueuixkbeeeddddillviebeoweuecj:Gdkr;Neqo9TW9T9VV95dbH9F9F939H79T9F9J9H229F9Jt9VV7bb8A9TW79O9V9Wt9F9KW9J9V9KW9wWVtW949c919M9MWVbeY9TW79O9V9Wt9F9KW9J9V9KW69U9KW949c919M9MWVbdE9TW79O9V9Wt9F9KW9J9V9KW69U9KW949tWG91W9U9JWbiL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9p9JtblK9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9r919HtbvL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVT949WboY9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVJ9V29VVbrl79IV9Rbwq;X8:kdbk:kYi5ud9:du8Jjjjjbcjq9Rgv8Kjjjjbc9:hodnalTmbcuhoaiRbbgrc;WeGc:Ge9hmbarcsGgwce0mbc9:hoalcufadcd4cbawEgDadfgrcKcaawEgqaraq0Egk6mbaicefhxcj;abad9Uc;WFbGcjdadca0EhmaialfgPar9Rgoadfhsavaoadz:jjjjbgzceVhHcbhOdndninaeaO9nmeaPax9RaD6mdamaeaO9RaOamfgoae6EgAcsfglc9WGhCaAcethXaxaDfhiaOaeaoaeao6E9RhQalcl4cifcd4hLazcjdfaAfhKcbhYabaOad2fg8AhEaHh3incbh5dnawTmbaxaYcd4fRbbh5kcbh8Eazcjdfhqinaih8Fdndndndna5a8Ecet4ciGgoc9:fPdebdkaPa8F9RaA6mrazcjdfa8EaA2fa8FaAz:jjjjb8Aa8FaAfhixdkazcjdfa8EaA2fcbaAz:kjjjb8Aa8FhixekaPa8F9RaL6mva8FaLfhidnaCTmbaPai9RcK6mbaocdtc:q:G:cjbfcj:G:cjbawEhaczhrcbhlinargoc9Wfghaqfhrdndndndndndnaaa8Fahco4fRbbalcoG4ciGcdtfydbPDbedvivvvlvkar9cb83bwar9cb83bbxlkarcbaiRbdai8Xbb9c:c:qj:bw9:9c:q;c1:I1e:d9c:b:c:e1z9:gg9cjjjjjz:dg8J9qE86bbaqaofgrcGfcbaicdfa8J9c8N1:NfghRbbag9cjjjjjw:dg8J9qE86bbarcVfcbaha8J9c8M1:NfghRbbag9cjjjjjl:dg8J9qE86bbarc7fcbaha8J9c8L1:NfghRbbag9cjjjjjd:dg8J9qE86bbarctfcbaha8J9c8K1:NfghRbbag9cjjjjje:dg8J9qE86bbarc91fcbaha8J9c8J1:NfghRbbag9cjjjj;ab:dg8J9qE86bbarc4fcbaha8J9cg1:NfghRbbag9cjjjja:dg8J9qE86bbarc93fcbaha8J9ch1:NfghRbbag9cjjjjz:dgg9qE86bbarc94fcbahag9ca1:NfghRbbai8Xbe9c:c:qj:bw9:9c:q;c1:I1e:d9c:b:c:e1z9:gg9cjjjjjz:dg8J9qE86bbarc95fcbaha8J9c8N1:NfgiRbbag9cjjjjjw:dg8J9qE86bbarc96fcbaia8J9c8M1:NfgiRbbag9cjjjjjl:dg8J9qE86bbarc97fcbaia8J9c8L1:NfgiRbbag9cjjjjjd:dg8J9qE86bbarc98fcbaia8J9c8K1:NfgiRbbag9cjjjjje:dg8J9qE86bbarc99fcbaia8J9c8J1:NfgiRbbag9cjjjj;ab:dg8J9qE86bbarc9:fcbaia8J9cg1:NfgiRbbag9cjjjja:dg8J9qE86bbarcufcbaia8J9ch1:NfgiRbbag9cjjjjz:dgg9qE86bbaiag9ca1:NfhixikaraiRblaiRbbghco4g8Ka8KciSg8KE86bbaqaofgrcGfaiclfa8Kfg8KRbbahcl4ciGg8La8LciSg8LE86bbarcVfa8Ka8Lfg8KRbbahcd4ciGg8La8LciSg8LE86bbarc7fa8Ka8Lfg8KRbbahciGghahciSghE86bbarctfa8Kahfg8KRbbaiRbeghco4g8La8LciSg8LE86bbarc91fa8Ka8Lfg8KRbbahcl4ciGg8La8LciSg8LE86bbarc4fa8Ka8Lfg8KRbbahcd4ciGg8La8LciSg8LE86bbarc93fa8Ka8Lfg8KRbbahciGghahciSghE86bbarc94fa8Kahfg8KRbbaiRbdghco4g8La8LciSg8LE86bbarc95fa8Ka8Lfg8KRbbahcl4ciGg8La8LciSg8LE86bbarc96fa8Ka8Lfg8KRbbahcd4ciGg8La8LciSg8LE86bbarc97fa8Ka8Lfg8KRbbahciGghahciSghE86bbarc98fa8KahfghRbbaiRbigico4g8Ka8KciSg8KE86bbarc99faha8KfghRbbaicl4ciGg8Ka8KciSg8KE86bbarc9:faha8KfghRbbaicd4ciGg8Ka8KciSg8KE86bbarcufaha8KfgrRbbaiciGgiaiciSgiE86bbaraifhixdkaraiRbwaiRbbghcl4g8Ka8KcsSg8KE86bbaqaofgrcGfaicwfa8Kfg8KRbbahcsGghahcsSghE86bbarcVfa8KahfghRbbaiRbeg8Kcl4g8La8LcsSg8LE86bbarc7faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarctfaha8KfghRbbaiRbdg8Kcl4g8La8LcsSg8LE86bbarc91faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc4faha8KfghRbbaiRbig8Kcl4g8La8LcsSg8LE86bbarc93faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc94faha8KfghRbbaiRblg8Kcl4g8La8LcsSg8LE86bbarc95faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc96faha8KfghRbbaiRbvg8Kcl4g8La8LcsSg8LE86bbarc97faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc98faha8KfghRbbaiRbog8Kcl4g8La8LcsSg8LE86bbarc99faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc9:faha8KfghRbbaiRbrgicl4g8Ka8KcsSg8KE86bbarcufaha8KfgrRbbaicsGgiaicsSgiE86bbaraifhixekarai8Pbw83bwarai8Pbb83bbaiczfhikdnaoaC9pmbalcdfhlaoczfhraPai9RcL0mekkaoaC6moaimexokaCmva8FTmvkaqaAfhqa8Ecefg8Ecl9hmbkdndndndnawTmbasaYcd4fRbbgociGPlbedrbkaATmdazaYfh8Fazcjdfhhcbh8EaEhaina8FRbbhraahocbhlinaoahalfRbbgqce4cbaqceG9R7arfgr86bbaoadfhoaAalcefgl9hmbkaacefhaa8Fcefh8FahaAfhha8Ecefg8Ecl9hmbxikkaATmeazaYfhaazcjdfhhcbhoceh8EaKh8FinaEaofhlaa8Vbbhrcbhoinala8FaofRbbcwtahaofRbbgqVc;:FiGce4cbaqceG9R7arfgr87bbaladfhlaQaocefgofmbka8FaXfh8FcdhoaacdfhaahaXfhha8EceGhlcbh8EalmbxdkkaATmbaocl4h8EazaYfRbbhqcwhoa3hlinalRbbaotaqVhqalcefhlaocwfgoca9hmbkcbhhaEh8FaKhainazcjdfahfRbbhrcwhoaahlinalRbbaotarVhralaAfhlaocwfgoca9hmbkara8E94aq7hqcbhoa8Fhlinalaqao486bbalcefhlaocwfgoca9hmbka8Fadfh8FaacefhaahcefghaA9hmbkkaEclfhEa3clfh3aYclfgYad6mbkaza8AaAcufad2fadz:jjjjb8AaAaOfhOaihxaimbkc9:hoxdkcbc99aPax9RakSEhoxekc9:hokavcjqf8Kjjjjbaok:bsesu8Jjjjjbc;ae9Rgv8Kjjjjbc9:hodnalaeci9UgrcHf6mbcuhoaiRbbgwc;WeGc;Ge9hmbawcsGgwce0mbavc;abfcFecjez:kjjjb8Aav9cu83iUav9cu83i8Wav9cu83iyav9cu83iaav9cu83iKav9cu83izav9cu83iwav9cu83ibaialfc9WfhDaicefgiarfhqdndnaeci9pmbaqhexekcmcsawceSEhkcbhxcbhmaqhecbhlcbhoindndnaiRbbgrc;Ve0mbavc;abfaoarcu7gPcl4fcsGcitfgwydlhsawydbhzdndnarcsGgwak9pmbavalaPfcsGcdtfydbaxawEhraxawTgHfhxxekdnaeaD9nmbc9:hoxokdndnawcsSmbcehHamawcetfcWfhrxekaecefhrae8SbbgwcFeGhPdndnawcu9mmbarhexekaecvfheaPcFbGhPcrhwdninar8SbbgHcFbGawtaPVhPaHcu9kmearcefhrawcrfgwc8J9hmbxdkkarcefhekcehHaPce4cbaPceG9R7amfhrkarhmkavc;abfaocitfgwarBdbawasBdlavalcdtfarBdbavc;abfaocefcsGcitfgwazBdbawarBdlaocdfhoaHalfhldnadcd9hmbabar87elabas87edabaz87ebabcofhbxdkabarBdwabasBdlabazBdbabcxfhbxekdnarcpe0mbavalaDarcsGfRbbgwcl4gP9RcsGcdtfydbaxcefgsaPEhravalaw9RcsGcdtfydbasaPTgzfgsawcsGgPEhwaPThPdndnadcd9hmbabaw87elabar87edabax87ebcohHxekabawBdwabarBdlabaxBdbcxhHkavalcdtfaxBdbavc;abfaocitfgOarBdbaOaxBdlavalcefglcsGcdtfarBdbavc;abfaocefcsGcitfgOawBdbaOarBdlavalazfglcsGcdtfawBdbavc;abfaocdfcsGcitfgraxBdbarawBdlaocifhoabaHfhbalaPfhlasaPfhxxekdnaeaD9nmbc9:hoxlkaxcbaeRbbgwEgHarc;:eSgrfhsawcsGhOdndnawcl4gAmbascefhzxekashzavalaA9RcsGcdtfydbhskdndnaOmbazcefhxxekazhxavalaw9RcsGcdtfydbhzkdndnarTmbaecefhrxekaecdfhrae8SbegPcFeGhwdnaPcu9kmbaecofhHawcFbGhwcrhedninar8SbbgPcFbGaetawVhwaPcu9kmearcefhraecrfgec8J9hmbkaHhrxekarcefhrkawce4cbawceG9R7amfgmhHkdndnaAcsSmbarhwxekarcefhwar8SbbgecFeGhPdnaecu9kmbarcvfhsaPcFbGhPcrhedninaw8SbbgrcFbGaetaPVhParcu9kmeawcefhwaecrfgec8J9hmbkashwxekawcefhwkaPce4cbaPceG9R7amfgmhskdndnaOcsSmbawhexekawcefheaw8SbbgrcFeGhPdnarcu9kmbawcvfhzaPcFbGhPcrhrdninae8SbbgwcFbGartaPVhPawcu9kmeaecefhearcrfgrc8J9hmbkazhexekaecefhekaPce4cbaPceG9R7amfgmhzkdndnadcd9hmbabaz87elabas87edabaH87ebcohrxekabazBdwabasBdlabaHBdbcxhrkavc;abfaocitfgwasBdbawaHBdlavalcdtfaHBdbavc;abfaocefcsGcitfgwazBdbawasBdlavalcefglcsGcdtfasBdbavc;abfaocdfcsGcitfgwaHBdbawazBdlavalaATaAcsSVfglcsGcdtfazBdbalaOTaOcsSVfhlaocifhoabarfhbkaocsGhoalcsGhlaicefgiaq6mbkkcbc99aeaDSEhokavc;aef8Kjjjjbaok:clevu8Jjjjjbcz9Rhvdnalaecvf9pmbc9:skdnaiRbbc;:eGc;qeSmbcuskav9cb83iwaicefhoaialfc98fhrdnaeTmbdnadcdSmbcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcdtfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgiBdbalaiBdbawcefgwae9hmbxdkkcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcetfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgi87ebalaiBdbawcefgwae9hmbkkcbc99aoarSEk:Lvoeue99dud99eud99dndnadcl9hmbaeTmeindndnabcdfgd8Sbb:Yab8Sbbgi:Ygl:l:tabcefgv8Sbbgo:Ygr:l:tgwJbb;:9cawawNJbbbbawawJbbbb9GgDEgq:mgkaqaicb9iEalMgwawNakaqaocb9iEarMgqaqNMM:r:vglNJbbbZJbbb:;aDEMgr:lJbbb9p9DTmbar:Ohixekcjjjj94hikadai86bbdndnaqalNJbbbZJbbb:;aqJbbbb9GEMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkavad86bbdndnawalNJbbbZJbbb:;awJbbbb9GEMgw:lJbbb9p9DTmbaw:Ohdxekcjjjj94hdkabad86bbabclfhbaecufgembxdkkaeTmbindndnabclfgd8Ueb:Yab8Uebgi:Ygl:l:tabcdfgv8Uebgo:Ygr:l:tgwJb;:FSawawNJbbbbawawJbbbb9GgDEgq:mgkaqaicb9iEalMgwawNakaqaocb9iEarMgqaqNMM:r:vglNJbbbZJbbb:;aDEMgr:lJbbb9p9DTmbar:Ohixekcjjjj94hikadai87ebdndnaqalNJbbbZJbbb:;aqJbbbb9GEMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkavad87ebdndnawalNJbbbZJbbb:;awJbbbb9GEMgw:lJbbb9p9DTmbaw:Ohdxekcjjjj94hdkabad87ebabcwfhbaecufgembkkk:4ioiue99dud99dud99dnaeTmbcbhiabhlindndnal8Uebgv:YgoJ:ji:1Salcof8UebgrciVgw:Y:vgDNJbbbZJbbb:;avcu9kEMgq:lJbbb9p9DTmbaq:Ohkxekcjjjj94hkkalclf8Uebhvalcdf8UebhxalarcefciGcetfak87ebdndnax:YgqaDNJbbbZJbbb:;axcu9kEMgm:lJbbb9p9DTmbam:Ohxxekcjjjj94hxkabaiarciGgkfcd7cetfax87ebdndnav:YgmaDNJbbbZJbbb:;avcu9kEMgP:lJbbb9p9DTmbaP:Ohvxekcjjjj94hvkalarcufciGcetfav87ebdndnawaw2:ZgPaPMaoaoN:taqaqN:tamamN:tgoJbbbbaoJbbbb9GE:raDNJbbbZMgD:lJbbb9p9DTmbaD:Ohrxekcjjjj94hrkalakcetfar87ebalcwfhlaiclfhiaecufgembkkk9mbdnadcd4ae2gdTmbinababydbgecwtcw91:Yaece91cjjj98Gcjjj;8if::NUdbabclfhbadcufgdmbkkk:Tvirud99eudndnadcl9hmbaeTmeindndnabRbbgiabcefgl8Sbbgvabcdfgo8Sbbgrf9R:YJbbuJabcifgwRbbgdce4adVgDcd4aDVgDcl4aDVgD:Z:vgqNJbbbZMgk:lJbbb9p9DTmbak:Ohxxekcjjjj94hxkaoax86bbdndnaraif:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohoxekcjjjj94hokalao86bbdndnavaifar9R:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohixekcjjjj94hikabai86bbdndnaDadcetGadceGV:ZaqNJbbbZMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkawad86bbabclfhbaecufgembxdkkaeTmbindndnab8Vebgiabcdfgl8Uebgvabclfgo8Uebgrf9R:YJbFu9habcofgw8Vebgdce4adVgDcd4aDVgDcl4aDVgDcw4aDVgD:Z:vgqNJbbbZMgk:lJbbb9p9DTmbak:Ohxxekcjjjj94hxkaoax87ebdndnaraif:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohoxekcjjjj94hokalao87ebdndnavaifar9R:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohixekcjjjj94hikabai87ebdndnaDadcetGadceGV:ZaqNJbbbZMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkawad87ebabcwfhbaecufgembkkk9teiucbcbyd:K:G:cjbgeabcifc98GfgbBd:K:G:cjbdndnabZbcztgd9nmbcuhiabad9RcFFifcz4nbcuSmekaehikaik;LeeeudndnaeabVciGTmbabhixekdndnadcz9pmbabhixekabhiinaiaeydbBdbaiclfaeclfydbBdbaicwfaecwfydbBdbaicxfaecxfydbBdbaeczfheaiczfhiadc9Wfgdcs0mbkkadcl6mbinaiaeydbBdbaeclfheaiclfhiadc98fgdci0mbkkdnadTmbinaiaeRbb86bbaicefhiaecefheadcufgdmbkkabk;aeedudndnabciGTmbabhixekaecFeGc:b:c:ew2hldndnadcz9pmbabhixekabhiinaialBdbaicxfalBdbaicwfalBdbaiclfalBdbaiczfhiadc9Wfgdcs0mbkkadcl6mbinaialBdbaiclfhiadc98fgdci0mbkkdnadTmbinaiae86bbaicefhiadcufgdmbkkabkk83dbcj:Gdk8Kbbbbdbbblbbbwbbbbbbbebbbdbbblbbbwbbbbc:K:Gdkl8W:qbb";
+	var wasm_simd = "b9H79TebbbeKl9Gbb9Gvuuuuueu9Giuuub9Geueuixkbbebeeddddilve9Weeeviebeoweuecj:Gdkr;Neqo9TW9T9VV95dbH9F9F939H79T9F9J9H229F9Jt9VV7bb8A9TW79O9V9Wt9F9KW9J9V9KW9wWVtW949c919M9MWVbdY9TW79O9V9Wt9F9KW9J9V9KW69U9KW949c919M9MWVblE9TW79O9V9Wt9F9KW9J9V9KW69U9KW949tWG91W9U9JWbvL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9p9JtboK9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9r919HtbrL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVT949WbwY9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVJ9V29VVbDl79IV9Rbqq:I9Dklbzik94evu8Jjjjjbcz9Rhbcbheincbhdcbhiinabcwfadfaicjuaead4ceGglE86bbaialfhiadcefgdcw9hmbkaeai86b:q:W:cjbaecitab8Piw83i:q:G:cjbaecefgecjd9hmbkk:SBlEud97dur978Jjjjjbcj;kb9Rgv8Kjjjjbc9:hodnalTmbcuhoaiRbbgrc;WeGc:Ge9hmbarcsGgwce0mbc9:hoalcufadcd4cbawEgDadfgrcKcaawEgqaraq0Egk6mbaialfgxar9RhodnadTgmmbavaoad;8qbbkaicefhPcj;abad9Uc;WFbGcjdadca0EhsdndndnadTmbaoadfhzcbhHinaeaH9nmdaxaP9RaD6miabaHad2fgOavcjdfasaeaH9RaHasfae6EgAaAcsfgoc9WGgCSEhXaPaDfhQaocl4cifcd4hLavcj;cbfaCcetfhKavcj;cbfaCci2fhYavcj;cbfaCfh8AcbhEaoc;ab6h3incbh5dnawTmbaPaEcd4fRbbh5kcbh8Eavcj;cbfh8Findndndndna5a8Ecet4ciGgoc9:fPdebdkaxaQ9RaC6mwdnaCTmbavcj;cbfa8EaC2faQaC;8qbbkaQaAfhQxdkaCTmeavcj;cbfa8EaC2fcbaC;8kbxekaxaQ9RaL6moaoclVcbawEhraQaLfhocbhidna3mbaxao9Rc;Gb6mbcbhlina8FalfhidndndndndndnaQalco4fRbbgqciGarfPDbedibledibkaipxbbbbbbbbbbbbbbbbpklbxlkaiaopbblaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLgacdp:meaapmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9oghpxiiiiiiiiiiiiiiiip8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaoclffa8JRb:q:W:cjbfhoxikaiaopbbwaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLpxssssssssssssssssp9oghpxssssssssssssssssp8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaocwffa8JRb:q:W:cjbfhoxdkaiaopbbbpklbaoczfhoxekaiaopbbdaoRbbggcitpbi:q:G:cjbagRb:q:W:cjbggpsaoRbeg8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbagaocdffa8JRb:q:W:cjbfhokdndndndndndnaqcd4ciGarfPDbedibledibkaiczfpxbbbbbbbbbbbbbbbbpklbxlkaiczfaopbblaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLgacdp:meaapmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9oghpxiiiiiiiiiiiiiiiip8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaoclffa8JRb:q:W:cjbfhoxikaiczfaopbbwaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLpxssssssssssssssssp9oghpxssssssssssssssssp8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaocwffa8JRb:q:W:cjbfhoxdkaiczfaopbbbpklbaoczfhoxekaiczfaopbbdaoRbbggcitpbi:q:G:cjbagRb:q:W:cjbggpsaoRbeg8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbagaocdffa8JRb:q:W:cjbfhokdndndndndndnaqcl4ciGarfPDbedibledibkaicafpxbbbbbbbbbbbbbbbbpklbxlkaicafaopbblaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLgacdp:meaapmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9oghpxiiiiiiiiiiiiiiiip8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaoclffa8JRb:q:W:cjbfhoxikaicafaopbbwaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLpxssssssssssssssssp9oghpxssssssssssssssssp8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaocwffa8JRb:q:W:cjbfhoxdkaicafaopbbbpklbaoczfhoxekaicafaopbbdaoRbbggcitpbi:q:G:cjbagRb:q:W:cjbggpsaoRbeg8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbagaocdffa8JRb:q:W:cjbfhokdndndndndndnaqco4arfPDbedibledibkaic8Wfpxbbbbbbbbbbbbbbbbpklbxlkaic8Wfaopbblaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLgacdp:meaapmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9oghpxiiiiiiiiiiiiiiiip8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Ngicitpbi:q:G:cjbaiRb:q:W:cjbgipsaap5e9cjF;8;4;W;G;ab9:9cU1:Ngqcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbaiaoclffaqRb:q:W:cjbfhoxikaic8Wfaopbbwaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLpxssssssssssssssssp9oghpxssssssssssssssssp8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Ngicitpbi:q:G:cjbaiRb:q:W:cjbgipsaap5e9cjF;8;4;W;G;ab9:9cU1:Ngqcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbaiaocwffaqRb:q:W:cjbfhoxdkaic8Wfaopbbbpklbaoczfhoxekaic8WfaopbbdaoRbbgicitpbi:q:G:cjbaiRb:q:W:cjbgipsaoRbegqcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbaiaocdffaqRb:q:W:cjbfhokalc;abfhialcjefaC0meaihlaxao9Rc;Fb0mbkkdnaiaC9pmbaici4hlinaxao9RcK6mwa8FaifhqdndndndndndnaQaico4fRbbalcoG4ciGarfPDbedibledibkaqpxbbbbbbbbbbbbbbbbpkbbxlkaqaopbblaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLgacdp:meaapmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9oghpxiiiiiiiiiiiiiiiip8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spkbbagaoclffa8JRb:q:W:cjbfhoxikaqaopbbwaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLpxssssssssssssssssp9oghpxssssssssssssssssp8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spkbbagaocwffa8JRb:q:W:cjbfhoxdkaqaopbbbpkbbaoczfhoxekaqaopbbdaoRbbggcitpbi:q:G:cjbagRb:q:W:cjbggpsaoRbeg8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpkbbagaocdffa8JRb:q:W:cjbfhokalcdfhlaiczfgiaC6mbkkaohQaoTmoka8FaCfh8Fa8Ecefg8Ecl9hmbkdndndndnawTmbazaEcd4fRbbglciGPlbedwbkaCTmdaXaEfhlavaEfpbdbh8Kcbhoinalavcj;cbfaofpblbg8La8Aaofpblbg8MpmbzeHdOiAlCvXoQrLg8NaKaofpblbgyaYaofpblbg8PpmbzeHdOiAlCvXoQrLgIpmbezHdiOAlvCXorQLgacep9Taapxeeeeeeeeeeeeeeeeghp9op9Hp9rgaa8Kp9Ug8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp9Ug8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp9Ug8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp9Ug8Kp9Abbbaladfgla8Ka8NaIpmwDKYqk8AExm35Ps8E8Fgacep9Taaahp9op9Hp9rgap9Ug8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp9Ug8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp9Ug8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp9Ug8Kp9Abbbaladfgla8Ka8La8MpmwKDYq8AkEx3m5P8Es8Fg8Laya8PpmwKDYq8AkEx3m5P8Es8Fg8MpmbezHdiOAlvCXorQLgacep9Taaahp9op9Hp9rgap9Ug8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp9Ug8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp9Ug8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp9Ug8Kp9Abbbaladfgla8Ka8La8MpmwDKYqk8AExm35Ps8E8Fgacep9Taaahp9op9Hp9rgap9Ughp9Abbbaladfglahaaaapmlvorlvorlvorlvorp9Ughp9AbbbaladfglahaaaapmwDqkwDqkwDqkwDqkp9Ughp9AbbbaladfglahaaaapmxmPsxmPsxmPsxmPsp9Ug8Kp9AbbbaladfhlaoczfgoaC6mbxikkaCTmeaXaEfhlavaEfpbdbh8Kcbhoinalavcj;cbfaofpblbg8La8Aaofpblbg8MpmbzeHdOiAlCvXoQrLg8NaKaofpblbgyaYaofpblbg8PpmbzeHdOiAlCvXoQrLgIpmbezHdiOAlvCXorQLgacep:neaapxebebebebebebebebghp9op:bep9rgaa8Kp:oeg8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp:oeg8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp:oeg8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp:oeg8Kp9Abbbaladfgla8Ka8NaIpmwDKYqk8AExm35Ps8E8Fgacep:neaaahp9op:bep9rgap:oeg8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp:oeg8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp:oeg8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp:oeg8Kp9Abbbaladfgla8Ka8La8MpmwKDYq8AkEx3m5P8Es8Fg8Laya8PpmwKDYq8AkEx3m5P8Es8Fg8MpmbezHdiOAlvCXorQLgacep:neaaahp9op:bep9rgap:oeg8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp:oeg8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp:oeg8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp:oeg8Kp9Abbbaladfgla8Ka8La8MpmwDKYqk8AExm35Ps8E8Fgacep:neaaahp9op:bep9rgap:oeghp9Abbbaladfglahaaaapmlvorlvorlvorlvorp:oeghp9AbbbaladfglahaaaapmwDqkwDqkwDqkwDqkp:oeghp9AbbbaladfglahaaaapmxmPsxmPsxmPsxmPsp:oeg8Kp9AbbbaladfhlaoczfgoaC6mbxdkkaCTmbaXaEfhrcbhocbalcl4gl9Rc8FGhiavaEfpbdbhhinaravcj;cbfaofpblbg8Ka8Aaofpblbg8LpmbzeHdOiAlCvXoQrLg8MaKaofpblbg8NaYaofpblbgypmbzeHdOiAlCvXoQrLg8PpmbezHdiOAlvCXorQLgaaip:Reaaalp:Tep9qgaahp9rghp9Abbbaradfgrahaaaapmlvorlvorlvorlvorp9rghp9AbbbaradfgrahaaaapmwDqkwDqkwDqkwDqkp9rghp9AbbbaradfgrahaaaapmxmPsxmPsxmPsxmPsp9rghp9Abbbaradfgraha8Ma8PpmwDKYqk8AExm35Ps8E8Fgaaip:Reaaalp:Tep9qgap9rghp9Abbbaradfgrahaaaapmlvorlvorlvorlvorp9rghp9AbbbaradfgrahaaaapmwDqkwDqkwDqkwDqkp9rghp9AbbbaradfgrahaaaapmxmPsxmPsxmPsxmPsp9rghp9Abbbaradfgraha8Ka8LpmwKDYq8AkEx3m5P8Es8Fg8Ka8NaypmwKDYq8AkEx3m5P8Es8Fg8LpmbezHdiOAlvCXorQLgaaip:Reaaalp:Tep9qgap9rghp9Abbbaradfgrahaaaapmlvorlvorlvorlvorp9rghp9AbbbaradfgrahaaaapmwDqkwDqkwDqkwDqkp9rghp9AbbbaradfgrahaaaapmxmPsxmPsxmPsxmPsp9rghp9Abbbaradfgraha8Ka8LpmwDKYqk8AExm35Ps8E8Fgaaip:Reaaalp:Tep9qgap9rghp9Abbbaradfgrahaaaapmlvorlvorlvorlvorp9rghp9AbbbaradfgrahaaaapmwDqkwDqkwDqkwDqkp9rghp9AbbbaradfgrahaaaapmxmPsxmPsxmPsxmPsp9rghp9AbbbaradfhraoczfgoaC6mbkkaEclfgEad6mbkdnaXavcjdf9hmbaAad2goTmbaOavcjdfao;8qbbkdnammbavaXaAcufad2fad;8qbbkaAaHfhHc9:hoaQhPaQmbxlkkaeTmbaDalfhrcbhocuhlinaralaD9RglfaD6mdasaeao9Raoasfae6Eaofgoae6mbkaial9RhPkcbc99axaP9RakSEhoxekc9:hokavcj;kbf8Kjjjjbaokwbz:bjjjbkpPesu8Jjjjjbc;ae9Rgv8Kjjjjbc9:hodnalaeci9UgrcHf6mbcuhoaiRbbgwc;WeGc;Ge9hmbawcsGgwce0mbavc;abfcFecje;8kbav9cu83iUav9cu83i8Wav9cu83iyav9cu83iaav9cu83iKav9cu83izav9cu83iwav9cu83ibaialfc9WfhDaicefgiarfhqdndnaeci9pmbaqhexekcmcsawceSEhkcbhxcbhmaqhecbhlcbhoindndnaiRbbgrc;Ve0mbavc;abfaoarcu7gPcl4fcsGcitfgwydlhsawydbhzdndnarcsGgwak9pmbavalaPfcsGcdtfydbaxawEhraxawTgHfhxxekdnaeaD9nmbc9:hoxokdndnawcsSmbcehHamawcetfcWfhrxekaecefhrae8SbbgwcFeGhPdndnawcu9mmbarhexekaecvfheaPcFbGhPcrhwdninar8SbbgHcFbGawtaPVhPaHcu9kmearcefhrawcrfgwc8J9hmbxdkkarcefhekcehHaPce4cbaPceG9R7amfhrkarhmkavc;abfaocitfgwarBdbawasBdlavalcdtfarBdbavc;abfaocefcsGcitfgwazBdbawarBdlaocdfhoaHalfhldnadcd9hmbabar87elabas87edabaz87ebabcofhbxdkabarBdwabasBdlabazBdbabcxfhbxekdnarcpe0mbavalaDarcsGfRbbgwcl4gP9RcsGcdtfydbaxcefgsaPEhravalaw9RcsGcdtfydbasaPTgzfgsawcsGgPEhwaPThPdndnadcd9hmbabaw87elabar87edabax87ebcohHxekabawBdwabarBdlabaxBdbcxhHkavalcdtfaxBdbavc;abfaocitfgOarBdbaOaxBdlavalcefglcsGcdtfarBdbavc;abfaocefcsGcitfgOawBdbaOarBdlavalazfglcsGcdtfawBdbavc;abfaocdfcsGcitfgraxBdbarawBdlaocifhoabaHfhbalaPfhlasaPfhxxekdnaeaD9nmbc9:hoxlkaxcbaeRbbgwEgHarc;:eSgrfhsawcsGhOdndnawcl4gAmbascefhzxekashzavalaA9RcsGcdtfydbhskdndnaOmbazcefhxxekazhxavalaw9RcsGcdtfydbhzkdndnarTmbaecefhrxekaecdfhrae8SbegPcFeGhwdnaPcu9kmbaecofhHawcFbGhwcrhedninar8SbbgPcFbGaetawVhwaPcu9kmearcefhraecrfgec8J9hmbkaHhrxekarcefhrkawce4cbawceG9R7amfgmhHkdndnaAcsSmbarhwxekarcefhwar8SbbgecFeGhPdnaecu9kmbarcvfhsaPcFbGhPcrhedninaw8SbbgrcFbGaetaPVhParcu9kmeawcefhwaecrfgec8J9hmbkashwxekawcefhwkaPce4cbaPceG9R7amfgmhskdndnaOcsSmbawhexekawcefheaw8SbbgrcFeGhPdnarcu9kmbawcvfhzaPcFbGhPcrhrdninae8SbbgwcFbGartaPVhPawcu9kmeaecefhearcrfgrc8J9hmbkazhexekaecefhekaPce4cbaPceG9R7amfgmhzkdndnadcd9hmbabaz87elabas87edabaH87ebcohrxekabazBdwabasBdlabaHBdbcxhrkavc;abfaocitfgwasBdbawaHBdlavalcdtfaHBdbavc;abfaocefcsGcitfgwazBdbawasBdlavalcefglcsGcdtfasBdbavc;abfaocdfcsGcitfgwaHBdbawazBdlavalaATaAcsSVfglcsGcdtfazBdbalaOTaOcsSVfhlaocifhoabarfhbkaocsGhoalcsGhlaicefgiaq6mbkkcbc99aeaDSEhokavc;aef8Kjjjjbaok:clevu8Jjjjjbcz9Rhvdnalaecvf9pmbc9:skdnaiRbbc;:eGc;qeSmbcuskav9cb83iwaicefhoaialfc98fhrdnaeTmbdnadcdSmbcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcdtfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgiBdbalaiBdbawcefgwae9hmbxdkkcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcetfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgi87ebalaiBdbawcefgwae9hmbkkcbc99aoarSEk;Toio97eue97aec98Ghedndnadcl9hmbaeTmecbhdinababpbbbgicKp:RecKp:Sep;6eglaicwp:RecKp:Sep;6ealp;Geaiczp:RecKp:Sep;6egvp;Gep;Kep;Legopxbbbbbbbbbbbbbbbbp:2egralpxbbbjbbbjbbbjbbbjgwp9op9rp;Keglpxbb;:9cbb;:9cbb;:9cbb;:9calalp;Meaoaop;Meavaravawp9op9rp;Keglalp;Mep;Kep;Kep;Jep;Negvp;Mepxbbn0bbn0bbn0bbn0grp;KepxFbbbFbbbFbbbFbbbp9oaipxbbbFbbbFbbbFbbbFp9op9qalavp;Mearp;Kecwp:RepxbFbbbFbbbFbbbFbbp9op9qaoavp;Mearp;Keczp:RepxbbFbbbFbbbFbbbFbp9op9qpkbbabczfhbadclfgdae6mbxdkkaeTmbcbhdinabczfgDaDpbbbgipxbbbbbbFFbbbbbbFFgwp9oabpbbbgoaipmbediwDqkzHOAKY8AEgvczp:Reczp:Sep;6eglaoaipmlvorxmPsCXQL358E8FpxFubbFubbFubbFubbp9op;6eavczp:Sep;6egvp;Gealp;Gep;Kep;Legipxbbbbbbbbbbbbbbbbp:2egralpxbbbjbbbjbbbjbbbjgqp9op9rp;Keglpxb;:FSb;:FSb;:FSb;:FSalalp;Meaiaip;Meavaravaqp9op9rp;Keglalp;Mep;Kep;Kep;Jep;Negvp;Mepxbbn0bbn0bbn0bbn0grp;KepxFFbbFFbbFFbbFFbbp9oaiavp;Mearp;Keczp:Rep9qgialavp;Mearp;KepxFFbbFFbbFFbbFFbbp9oglpmwDKYqk8AExm35Ps8E8Fp9qpkbbabaoawp9oaialpmbezHdiOAlvCXorQLp9qpkbbabcafhbadclfgdae6mbkkk;2ileue97euo97dnaec98GgiTmbcbheinabcKfpx:ji:1S:ji:1S:ji:1S:ji:1SabpbbbglabczfgvpbbbgopmlvorxmPsCXQL358E8Fgrczp:Segwpxibbbibbbibbbibbbp9qp;6egDp;NegqaDaDp;MegDaDp;KealaopmbediwDqkzHOAKY8AEgDczp:Reczp:Sep;6eglalp;MeaDczp:Sep;6egoaop;Mearczp:Reczp:Sep;6egrarp;Mep;Kep;Kep;Lepxbbbbbbbbbbbbbbbbp:4ep;Jep;Mepxbbn0bbn0bbn0bbn0gDp;KepxFFbbFFbbFFbbFFbbgkp9oaqaop;MeaDp;Keczp:Rep9qgoaqalp;MeaDp;Keakp9oaqarp;MeaDp;Keczp:Rep9qgDpmwDKYqk8AExm35Ps8E8Fglp5eawclp:RegqpEi:T:j83ibavalp5baqpEd:T:j83ibabcwfaoaDpmbezHdiOAlvCXorQLgDp5eaqpEe:T:j83ibabaDp5baqpEb:T:j83ibabcafhbaeclfgeai6mbkkkuee97dnadcd4ae2c98GgeTmbcbhdinababpbbbgicwp:Recwp:Sep;6eaicep:SepxbbjFbbjFbbjFbbjFp9opxbbjZbbjZbbjZbbjZp:Uep;Mepkbbabczfhbadclfgdae6mbkkk:Sodw97euaec98Ghedndnadcl9hmbaeTmecbhdinabpxbbuJbbuJbbuJbbuJabpbbbgicKp:TeglaicYp:Tep9qgvcdp:Teavp9qgvclp:Teavp9qgop;6ep;Negvaicwp:RecKp:SegraipxFbbbFbbbFbbbFbbbgwp9ogDp:Uep;6ep;Mepxbbn0bbn0bbn0bbn0gqp;Kecwp:RepxbFbbbFbbbFbbbFbbp9oavaDarp:Xeaiczp:RecKp:Segip:Uep;6ep;Meaqp;Keawp9op9qavaDaraip:Uep:Xep;6ep;Meaqp;Keczp:RepxbbFbbbFbbbFbbbFbp9op9qavaoalcep:Rep9oalpxebbbebbbebbbebbbp9op9qp;6ep;Meaqp;KecKp:Rep9qpkbbabczfhbadclfgdae6mbxdkkaeTmbcbhdinabczfgkpxbFu9hbFu9hbFu9hbFu9habpbbbglakpbbbgrpmlvorxmPsCXQL358E8Fgvczp:TegqavcHp:Tep9qgicdp:Teaip9qgiclp:Teaip9qgicwp:Teaip9qgop;6ep;NegialarpmbediwDqkzHOAKY8AEgDpxFFbbFFbbFFbbFFbbglp9ograDczp:Segwp:Ueavczp:Reczp:SegDp:Xep;6ep;Mepxbbn0bbn0bbn0bbn0gvp;Kealp9oaiarawaDp:Uep:Xep;6ep;Meavp;Keczp:Rep9qgwaiaoaqcep:Rep9oaqpxebbbebbbebbbebbbp9op9qp;6ep;Meavp;Keczp:ReaiaDarp:Uep;6ep;Meavp;Kealp9op9qgipmwDKYqk8AExm35Ps8E8FpkbbabawaipmbezHdiOAlvCXorQLpkbbabcafhbadclfgdae6mbkkk9teiucbcbydj:G:cjbgeabcifc98GfgbBdj:G:cjbdndnabZbcztgd9nmbcuhiabad9RcFFifcz4nbcuSmekaehikaikkxebcj:Gdklz:zbb";
+	var detector = new Uint8Array([
+		0,
+		97,
+		115,
+		109,
+		1,
+		0,
+		0,
+		0,
+		1,
+		4,
+		1,
+		96,
+		0,
+		0,
+		3,
+		3,
+		2,
+		0,
+		0,
+		5,
+		3,
+		1,
+		0,
+		1,
+		12,
+		1,
+		0,
+		10,
+		22,
+		2,
+		12,
+		0,
+		65,
+		0,
+		65,
+		0,
+		65,
+		0,
+		252,
+		10,
+		0,
+		0,
+		11,
+		7,
+		0,
+		65,
+		0,
+		253,
+		15,
+		26,
+		11
+	]);
+	var wasmpack = new Uint8Array([
+		32,
+		0,
+		65,
+		2,
+		1,
+		106,
+		34,
+		33,
+		3,
+		128,
+		11,
+		4,
+		13,
+		64,
+		6,
+		253,
+		10,
+		7,
+		15,
+		116,
+		127,
+		5,
+		8,
+		12,
+		40,
+		16,
+		19,
+		54,
+		20,
+		9,
+		27,
+		255,
+		113,
+		17,
+		42,
+		67,
+		24,
+		23,
+		146,
+		148,
+		18,
+		14,
+		22,
+		45,
+		70,
+		69,
+		56,
+		114,
+		101,
+		21,
+		25,
+		63,
+		75,
+		136,
+		108,
+		28,
+		118,
+		29,
+		73,
+		115
+	]);
+	if (typeof WebAssembly !== "object") return { supported: false };
+	var wasm = WebAssembly.validate(detector) ? unpack(wasm_simd) : unpack(wasm_base);
+	var instance;
+	var ready = WebAssembly.instantiate(wasm, {}).then(function(result) {
+		instance = result.instance;
+		instance.exports.__wasm_call_ctors();
+	});
+	function unpack(data) {
+		var result = new Uint8Array(data.length);
+		for (var i = 0; i < data.length; ++i) {
+			var ch = data.charCodeAt(i);
+			result[i] = ch > 96 ? ch - 97 : ch > 64 ? ch - 39 : ch + 4;
+		}
+		var write = 0;
+		for (var i = 0; i < data.length; ++i) result[write++] = result[i] < 60 ? wasmpack[result[i]] : (result[i] - 60) * 64 + result[++i];
+		return result.buffer.slice(0, write);
+	}
+	function decode(instance, fun, target, count, size, source, filter) {
+		var sbrk = instance.exports.sbrk;
+		var count4 = count + 3 & -4;
+		var tp = sbrk(count4 * size);
+		var sp = sbrk(source.length);
+		var heap = new Uint8Array(instance.exports.memory.buffer);
+		heap.set(source, sp);
+		var res = fun(tp, count, size, sp, source.length);
+		if (res == 0 && filter) filter(tp, count4, size);
+		target.set(heap.subarray(tp, tp + count * size));
+		sbrk(tp - sbrk(0));
+		if (res != 0) throw new Error("Malformed buffer data: " + res);
+	}
+	var filters = {
+		NONE: "",
+		OCTAHEDRAL: "meshopt_decodeFilterOct",
+		QUATERNION: "meshopt_decodeFilterQuat",
+		EXPONENTIAL: "meshopt_decodeFilterExp",
+		COLOR: "meshopt_decodeFilterColor"
+	};
+	var decoders = {
+		ATTRIBUTES: "meshopt_decodeVertexBuffer",
+		TRIANGLES: "meshopt_decodeIndexBuffer",
+		INDICES: "meshopt_decodeIndexSequence"
+	};
+	var workers = [];
+	var requestId = 0;
+	function createWorker(url) {
+		var worker = {
+			object: new Worker(url),
+			pending: 0,
+			requests: {}
+		};
+		worker.object.onmessage = function(event) {
+			var data = event.data;
+			worker.pending -= data.count;
+			worker.requests[data.id][data.action](data.value);
+			delete worker.requests[data.id];
+		};
+		return worker;
+	}
+	function initWorkers(count) {
+		var source = "self.ready = WebAssembly.instantiate(new Uint8Array([" + new Uint8Array(wasm) + "]), {}).then(function(result) { result.instance.exports.__wasm_call_ctors(); return result.instance; });self.onmessage = " + workerProcess.name + ";" + decode.toString() + workerProcess.toString();
+		var blob = new Blob([source], { type: "text/javascript" });
+		var url = URL.createObjectURL(blob);
+		for (var i = workers.length; i < count; ++i) workers[i] = createWorker(url);
+		for (var i = count; i < workers.length; ++i) workers[i].object.postMessage({});
+		workers.length = count;
+		URL.revokeObjectURL(url);
+	}
+	function decodeWorker(count, size, source, mode, filter) {
+		var worker = workers[0];
+		for (var i = 1; i < workers.length; ++i) if (workers[i].pending < worker.pending) worker = workers[i];
+		return new Promise(function(resolve, reject) {
+			var data = new Uint8Array(source);
+			var id = ++requestId;
+			worker.pending += count;
+			worker.requests[id] = {
+				resolve,
+				reject
+			};
+			worker.object.postMessage({
+				id,
+				count,
+				size,
+				source: data,
+				mode,
+				filter
+			}, [data.buffer]);
+		});
+	}
+	function workerProcess(event) {
+		var data = event.data;
+		self.ready.then(function(instance) {
+			if (!data.id) return self.close();
+			try {
+				var target = new Uint8Array(data.count * data.size);
+				decode(instance, instance.exports[data.mode], target, data.count, data.size, data.source, instance.exports[data.filter]);
+				self.postMessage({
+					id: data.id,
+					count: data.count,
+					action: "resolve",
+					value: target
+				}, [target.buffer]);
+			} catch (error) {
+				self.postMessage({
+					id: data.id,
+					count: data.count,
+					action: "reject",
+					value: error
+				});
+			}
+		});
+	}
+	return {
+		ready,
+		supported: true,
+		useWorkers: function(count) {
+			initWorkers(count);
+		},
+		decodeVertexBuffer: function(target, count, size, source, filter) {
+			decode(instance, instance.exports.meshopt_decodeVertexBuffer, target, count, size, source, instance.exports[filters[filter]]);
+		},
+		decodeIndexBuffer: function(target, count, size, source) {
+			decode(instance, instance.exports.meshopt_decodeIndexBuffer, target, count, size, source);
+		},
+		decodeIndexSequence: function(target, count, size, source) {
+			decode(instance, instance.exports.meshopt_decodeIndexSequence, target, count, size, source);
+		},
+		decodeGltfBuffer: function(target, count, size, source, mode, filter) {
+			decode(instance, instance.exports[decoders[mode]], target, count, size, source, instance.exports[filters[filter]]);
+		},
+		decodeGltfBufferAsync: function(count, size, source, mode, filter) {
+			if (workers.length > 0) return decodeWorker(count, size, source, decoders[mode], filters[filter]);
+			return ready.then(function() {
+				var target = new Uint8Array(count * size);
+				decode(instance, instance.exports[decoders[mode]], target, count, size, source, instance.exports[filters[filter]]);
+				return target;
+			});
+		}
+	};
+})();
+// src/mech/scrimshaw.ts
+function bend(g, p, closed = false) {
+	const n = p.length;
+	const at = (i) => closed ? p[(i + n) % n] : p[Math.max(0, Math.min(n - 1, i))];
+	g.moveTo(p[0][0], p[0][1]);
+	for (let i = 0; i < (closed ? n : n - 1); i++) {
+		const [a, b, c, d] = [
+			at(i - 1),
+			at(i),
+			at(i + 1),
+			at(i + 2)
+		];
+		g.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]);
+	}
+}
+var line = (g, p, w) => {
+	g.lineWidth = w;
+	g.beginPath();
+	bend(g, p);
+	g.stroke();
+};
+var straight = (g, p, w) => {
+	g.lineWidth = w;
+	g.beginPath();
+	p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+	g.stroke();
+};
+var within$2 = (g, shape, body) => {
+	g.save();
+	g.beginPath();
+	shape();
+	g.clip();
+	body();
+	g.restore();
+};
+var BACK$3 = [
+	[14, 23],
+	[22, 19],
+	[30, 14],
+	[36, 13],
+	[48, 9],
+	[64, 6],
+	[82, 6],
+	[94, 9],
+	[99, 15]
+];
+var BELLY$1 = [
+	[99, 15],
+	[100, 23],
+	[97, 30],
+	[84, 34],
+	[70, 38],
+	[54, 41],
+	[38, 38],
+	[26, 32],
+	[16, 28]
+];
+var FLUKE = [
+	[17, 25],
+	[10, 20],
+	[4, 9],
+	[-5, 3],
+	[-2, 14],
+	[2, 22],
+	[-3, 31],
+	[-8, 41],
+	[2, 38],
+	[10, 31],
+	[17, 27]
+];
+function whale(g, q) {
+	g.beginPath();
+	bend(g, [...BACK$3, ...BELLY$1.slice(1)], true);
+	g.lineWidth = q * 1.5;
+	g.stroke();
+	g.beginPath();
+	bend(g, FLUKE, true);
+	g.fill();
+	within$2(g, () => bend(g, [...BACK$3, ...BELLY$1.slice(1)], true), () => {
+		for (let i = 0; i < 12; i++) line(g, [
+			[14 + i * 4.4, 43],
+			[18 + i * 4.4, 34 - i % 3 * 1.5],
+			[23 + i * 4.4, 24 + i % 4 * 1.8]
+		], q * .62);
+		for (let i = 0; i < 10; i++) line(g, [
+			[36 + i * 5.6, 3],
+			[39 + i * 5.6, 10],
+			[41 + i * 5.6, 14.5 - i % 3 * 1.6]
+		], q * .5);
+	});
+	line(g, [
+		[99, 26.5],
+		[88, 28.6],
+		[75, 29],
+		[69, 30.5]
+	], q * 1.1);
+	line(g, [
+		[96, 31],
+		[86, 34],
+		[76, 35.6]
+	], q * .9);
+	for (let i = 0; i < 7; i++) straight(g, [[78 + i * 2.8, 33.9 - i * .45], [78.8 + i * 2.8, 31.4 - i * .3]], q * .7);
+	g.beginPath();
+	g.arc(71, 26, 1.5, 0, Math.PI * 2);
+	g.fill();
+	line(g, [
+		[67, 24],
+		[71, 22.6],
+		[75, 24.2]
+	], q * .7);
+	g.beginPath();
+	bend(g, [
+		[62, 33],
+		[54, 40],
+		[46, 45],
+		[44, 42],
+		[50, 35],
+		[56, 31]
+	], true);
+	g.fill();
+	for (const [a, b] of [
+		[4, -8],
+		[10, -11],
+		[16, -8],
+		[21, -2]
+	]) line(g, [
+		[95, 7],
+		[95 + a * .5, b * .9],
+		[95 + a, b],
+		[95 + a * 1.35, b + 5]
+	], q * .8);
+}
+function sail(g, x, top, low, a, b, w) {
+	const swell = (low - top) * .18;
+	const edge = () => {
+		g.moveTo(x - a, top);
+		g.lineTo(x + a, top);
+		g.quadraticCurveTo(x + (a + b) / 2 + swell, (top + low) / 2, x + b, low);
+		g.quadraticCurveTo(x, low - swell * 1.1, x - b, low);
+		g.quadraticCurveTo(x - (a + b) / 2 + swell, (top + low) / 2, x - a, top);
+	};
+	g.lineWidth = w;
+	g.beginPath();
+	edge();
+	g.stroke();
+	within$2(g, edge, () => {
+		for (let i = 0; i < 6; i++) straight(g, [[x + b * (.18 + i * .16), top - 4], [x + b * (.26 + i * .17), low + 4]], w * .5);
+	});
+	straight(g, [[x - a - 4, top], [x + a + 4, top]], w * 1.5);
+}
+function ship(g, q) {
+	const hull = () => {
+		g.moveTo(-104, -20);
+		g.quadraticCurveTo(-30, -6, 60, -10);
+		g.quadraticCurveTo(94, -14, 116, -28);
+		g.quadraticCurveTo(110, 6, 92, 22);
+		g.lineTo(-84, 22);
+		g.quadraticCurveTo(-104, 6, -104, -20);
+	};
+	g.beginPath();
+	hull();
+	g.lineWidth = q * 1.3;
+	g.stroke();
+	within$2(g, hull, () => {
+		g.fillRect(-120, 6, 260, 30);
+		for (let i = 0; i < 9; i++) g.fillRect(-84 + i * 20, -7, 9, 7);
+	});
+	straight(g, [[112, -26], [166, -48]], q * 1.6);
+	for (const [m, top] of [
+		[-62, -168],
+		[4, -192],
+		[66, -176]
+	]) straight(g, [[m, -12], [m, top]], q * 1.6);
+	for (const [m, rows] of [
+		[-62, [[
+			-156,
+			-128,
+			13,
+			18
+		], [
+			-122,
+			-84,
+			20,
+			27
+		]]],
+		[4, [
+			[
+				-180,
+				-150,
+				15,
+				21
+			],
+			[
+				-144,
+				-100,
+				24,
+				31
+			],
+			[
+				-94,
+				-40,
+				33,
+				38
+			]
+		]],
+		[66, [
+			[
+				-164,
+				-136,
+				14,
+				20
+			],
+			[
+				-130,
+				-90,
+				22,
+				29
+			],
+			[
+				-84,
+				-36,
+				31,
+				35
+			]
+		]]
+	]) for (const [t, l, a, b] of rows) sail(g, m + 2, t, l, a, b, q);
+	g.beginPath();
+	g.moveTo(-64, -76);
+	g.lineTo(-64, -26);
+	g.lineTo(-122, -22);
+	g.quadraticCurveTo(-110, -52, -96, -70);
+	g.closePath();
+	g.lineWidth = q;
+	g.stroke();
+	for (const [a, b, c] of [
+		[
+			-150,
+			158,
+			-44
+		],
+		[
+			-118,
+			138,
+			-36
+		],
+		[
+			-92,
+			118,
+			-28
+		]
+	]) {
+		g.beginPath();
+		g.moveTo(72, a);
+		g.lineTo(b, c);
+		g.quadraticCurveTo(98, c - 26, 78, c - 22);
+		g.closePath();
+		g.stroke();
+	}
+	for (const [m, top] of [
+		[-62, -168],
+		[4, -192],
+		[66, -176]
+	]) {
+		g.beginPath();
+		g.moveTo(m, top);
+		g.quadraticCurveTo(m - 14, top - 8, m - 26, top - 1);
+		g.lineTo(m - 24, top + 8);
+		g.quadraticCurveTo(m - 13, top + 1, m, top + 9);
+		g.fill();
+	}
+	for (const [m, l] of [
+		[-62, -96],
+		[4, -36],
+		[66, -34]
+	]) for (const s of [-16, 16]) straight(g, [[m + s, -12], [m, l - 40]], q * .5);
+}
+function sea(g, x0, x1, y, rows, w) {
+	for (let r = 0; r < rows; r++) {
+		const n = Math.round((x1 - x0) / 34), d = (x1 - x0) / n, up = y + r * 13;
+		g.lineWidth = w * (1 - r * .09);
+		for (let i = 0; i < n; i++) {
+			const a = x0 + (i + r % 2 * .5) * d;
+			if ((i * 7 + r * 3) % 5 === 4) continue;
+			g.beginPath();
+			g.moveTo(a, up);
+			g.quadraticCurveTo(a + d * .3, up + 9, a + d * .62, up + 2);
+			g.quadraticCurveTo(a + d * .8, up - 5, a + d * .95, up - 1);
+			g.stroke();
+		}
+	}
+}
+function boat(g, q) {
+	g.beginPath();
+	g.moveTo(-46, -10);
+	g.quadraticCurveTo(0, 2, 48, -14);
+	g.quadraticCurveTo(38, 10, 22, 13);
+	g.lineTo(-24, 13);
+	g.quadraticCurveTo(-40, 9, -46, -10);
+	g.fill();
+	for (const i of [
+		-26,
+		-12,
+		2,
+		15
+	]) {
+		g.beginPath();
+		g.arc(i, -13, 3.6, 0, Math.PI * 2);
+		g.fill();
+		straight(g, [[i, -9], [i + 3, -1]], q * 2.6);
+		straight(g, [[i + 2, -4], [i - 13, 20]], q);
+	}
+	g.beginPath();
+	g.arc(35, -37, 4, 0, Math.PI * 2);
+	g.fill();
+	straight(g, [
+		[34, -33],
+		[31, -20],
+		[36, -8]
+	], q * 3);
+	straight(g, [[33, -30], [42, -38]], q * 2);
+	straight(g, [[22, -45], [78, -29]], q * 1.1);
+}
+function twist$1(g, a, b, w, ink) {
+	const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), n = Math.round(l / (w * 1.7));
+	g.save();
+	g.translate(a[0], a[1]);
+	g.rotate(Math.atan2(dy, dx));
+	g.strokeStyle = ink;
+	g.lineWidth = w * .24;
+	for (const s of [-1, 1]) {
+		g.beginPath();
+		g.moveTo(0, s * w * .5);
+		g.lineTo(l, s * w * .5);
+		g.stroke();
+	}
+	for (let i = 0; i <= n; i++) {
+		g.beginPath();
+		g.moveTo(i / n * l - w * .4, w * .5);
+		g.quadraticCurveTo(i / n * l + w * .1, 0, i / n * l + w * .4, -w * .5);
+		g.stroke();
+	}
+	g.restore();
+}
+function star(g, x, y, r, w) {
+	for (let i = 0; i < 16; i++) {
+		const a = i * Math.PI / 8, out = i % 2 ? .42 : i % 4 ? .7 : 1;
+		if (i % 2) continue;
+		const tip = [x + Math.sin(a) * r * out, y - Math.cos(a) * r * out];
+		for (const s of [-1, 1]) {
+			const b = a + s * Math.PI / 8;
+			g.beginPath();
+			g.moveTo(x, y);
+			g.lineTo(...tip);
+			g.lineTo(x + Math.sin(b) * r * .32, y - Math.cos(b) * r * .32);
+			g.closePath();
+			g.lineWidth = w;
+			if (s > 0) g.fill();
+			g.stroke();
+		}
+	}
+}
+function place$2(g, draw, x, y, k, w, tilt = 0) {
+	g.save();
+	g.translate(x, y);
+	g.rotate(tilt);
+	g.scale(k, k);
+	draw(g, w / k);
+	g.restore();
+}
+var ready$3 = (g, ink) => {
+	g.strokeStyle = ink;
+	g.fillStyle = ink;
+	g.lineJoin = "round";
+	g.lineCap = "round";
+};
+var ETCHINGS = {
+	chase: {
+		size: [330, 560],
+		draw: (g, ink) => {
+			ready$3(g, ink);
+			twist$1(g, [6, 22], [324, 22], 15, ink);
+			place$2(g, ship, 158, 250, 1, 3.4);
+			sea(g, 14, 316, 280, 3, 3);
+			place$2(g, whale, 74, 352, 1.95, 3.6, -.1);
+			sea(g, 30, 312, 442, 2, 3);
+			place$2(g, boat, 120, 498, 1.05, 3);
+			sea(g, 60, 250, 526, 2, 2.8);
+		}
+	},
+	whale: {
+		size: [264, 150],
+		draw: (g, ink) => {
+			ready$3(g, ink);
+			place$2(g, whale, 26, 40, 1.85, 4.2, .02);
+			sea(g, 16, 250, 128, 2, 3.4);
+		}
+	},
+	star: {
+		size: [180, 180],
+		draw: (g, ink) => {
+			ready$3(g, ink);
+			star(g, 90, 90, 80, 3);
+			g.lineWidth = 3;
+			for (const r of [50, 57]) {
+				g.beginPath();
+				g.arc(90, 90, r, 0, Math.PI * 2);
+				g.stroke();
+			}
+		}
+	},
+	rope: {
+		size: [320, 24],
+		draw: (g, ink) => {
+			ready$3(g, ink);
+			twist$1(g, [4, 12], [316, 12], 17, ink);
+		}
+	}
+};
+// src/mech/sheet.ts
+var INK$1 = {
+	k: "#1b1d22",
+	w: "#f2ecde",
+	r: "#b3271c",
+	y: "#e8b41f",
+	b: "#22406f",
+	g: "#2f7d6b",
+	o: "#dd6a1c",
+	s: "#8f969b"
+};
+var TRACK = 1.7;
+var EM = 5;
+var wide$4 = (text) => [...text].reduce((a, c) => a + (c === " " ? 3 : STROKES[c]?.[0] ?? 4) + TRACK, -1.7);
+function write(g, text, x, y, k, weight, ink) {
+	g.strokeStyle = ink;
+	g.lineWidth = weight * k;
+	g.lineJoin = "miter";
+	g.lineCap = "butt";
+	g.miterLimit = 3;
+	let at = x;
+	for (const c of text) {
+		const glyph = STROKES[c];
+		if (glyph) for (const line of glyph[1].split("/")) {
+			g.beginPath();
+			line.split(" ").forEach((p, i) => {
+				const [u, v] = p.split(",").map(Number);
+				if (i) g.lineTo(at + u * k, y - v * k);
+				else g.moveTo(at + u * k, y - v * k);
+			});
+			g.stroke();
+		}
+		at += ((c === " " ? 3 : glyph?.[0] ?? 4) + TRACK) * k;
+	}
+}
+var flag$1 = {
+	a: (g, s) => {
+		g.fillStyle = INK$1.w;
+		g.fillRect(0, 0, s, s);
+		g.fillStyle = INK$1.b;
+		g.beginPath();
+		g.moveTo(s * .45, 0);
+		g.lineTo(s, 0);
+		g.lineTo(s * .76, s / 2);
+		g.lineTo(s, s);
+		g.lineTo(s * .45, s);
+		g.fill();
+	},
+	b: (g, s) => {
+		g.fillStyle = INK$1.r;
+		g.fillRect(0, 0, s, s);
+	},
+	c: (g, s) => [
+		"b",
+		"w",
+		"r",
+		"w",
+		"b"
+	].forEach((c, i) => {
+		g.fillStyle = INK$1[c];
+		g.fillRect(0, s * i / 5, s, s / 5 + 1);
+	}),
+	f: (g, s) => {
+		g.fillStyle = INK$1.w;
+		g.fillRect(0, 0, s, s);
+		g.fillStyle = INK$1.r;
+		g.beginPath();
+		g.moveTo(s / 2, 0);
+		g.lineTo(s, s / 2);
+		g.lineTo(s / 2, s);
+		g.lineTo(0, s / 2);
+		g.fill();
+	},
+	h: (g, s) => {
+		g.fillStyle = INK$1.w;
+		g.fillRect(0, 0, s, s);
+		g.fillStyle = INK$1.r;
+		g.fillRect(s / 2, 0, s / 2, s);
+	},
+	k: (g, s) => {
+		g.fillStyle = INK$1.y;
+		g.fillRect(0, 0, s, s);
+		g.fillStyle = INK$1.b;
+		g.fillRect(s / 2, 0, s / 2, s);
+	},
+	l: (g, s) => {
+		g.fillStyle = INK$1.y;
+		g.fillRect(0, 0, s, s);
+		g.fillStyle = INK$1.k;
+		g.fillRect(s / 2, 0, s / 2, s / 2);
+		g.fillRect(0, s / 2, s / 2, s / 2);
+	},
+	o: (g, s) => {
+		g.fillStyle = INK$1.y;
+		g.fillRect(0, 0, s, s);
+		g.fillStyle = INK$1.r;
+		g.beginPath();
+		g.moveTo(0, 0);
+		g.lineTo(s, 0);
+		g.lineTo(s, s);
+		g.fill();
+	},
+	s: (g, s) => {
+		g.fillStyle = INK$1.w;
+		g.fillRect(0, 0, s, s);
+		g.fillStyle = INK$1.b;
+		g.fillRect(s * .28, s * .28, s * .44, s * .44);
+	},
+	x: (g, s) => {
+		g.fillStyle = INK$1.w;
+		g.fillRect(0, 0, s, s);
+		g.fillStyle = INK$1.b;
+		g.fillRect(0, s * .38, s, s * .24);
+		g.fillRect(s * .38, 0, s * .24, s);
+	}
+};
+var KIND$1 = {
+	text: {
+		size: (t) => [wide$4(t) * EM + 10, 50],
+		draw: (g, _w, h, ink, t) => write(g, t, EM, h - EM, EM, 1.35, ink)
+	},
+	num: {
+		size: (t) => [wide$4(t) * 11 + 24, 112],
+		draw: (g, _w, h, ink, t) => write(g, t, 12, h - 12, 11, 2, ink)
+	},
+	box: {
+		size: (t) => [wide$4(t) * EM + 30, 65],
+		draw: (g, w, h, ink, t) => {
+			g.strokeStyle = ink;
+			g.lineWidth = 5;
+			g.strokeRect(3, 3, w - 6, h - 6);
+			write(g, t, 15, h - EM * 2.5, EM, 1.35, ink);
+		}
+	},
+	bar: {
+		size: (t) => [wide$4(t) * EM + 25, 65],
+		draw: (g, w, h, ink, t) => {
+			g.fillStyle = ink;
+			g.fillRect(0, 0, w, h);
+			write(g, t, EM * 2.5, h - EM * 2.5, EM, 1.35, ink === INK$1.w || ink === INK$1.y ? INK$1.k : INK$1.w);
+		}
+	},
+	hazard: {
+		size: (a) => [40 * Number(a || 4), 40],
+		draw: (g, w, h, ink) => {
+			g.fillStyle = ink;
+			g.fillRect(0, 0, w, h);
+			g.fillStyle = INK$1.k;
+			for (let x = -h; x < w + h; x += h) {
+				g.beginPath();
+				g.moveTo(x, h);
+				g.lineTo(x + h, 0);
+				g.lineTo(x + h * 1.5, 0);
+				g.lineTo(x + h * .5, h);
+				g.fill();
+			}
+		}
+	},
+	line: {
+		size: () => [120, 90],
+		draw: (g, w, h, ink) => {
+			g.strokeStyle = ink;
+			g.lineWidth = 8;
+			g.beginPath();
+			g.arc(w / 2, h / 2, 32, 0, Math.PI * 2);
+			g.stroke();
+			g.beginPath();
+			g.moveTo(8, h / 2);
+			g.lineTo(w - 8, h / 2);
+			g.stroke();
+		}
+	},
+	draft: {
+		size: (t) => [70, 34 * Number(t || 5)],
+		draw: (g, w, h, ink, t) => {
+			const rows = Number(t || 5);
+			g.strokeStyle = ink;
+			for (let i = 0; i < rows; i++) {
+				const y = h - 4 - i * 34;
+				g.lineWidth = 5;
+				g.beginPath();
+				g.moveTo(w - 26, y - 3);
+				g.lineTo(w - 4, y - 3);
+				g.stroke();
+				g.beginPath();
+				g.moveTo(w - 16, y - 19);
+				g.lineTo(w - 4, y - 19);
+				g.stroke();
+				write(g, String((i * 2 + 2) % 10), 8, y, 2.8, 1.5, ink);
+			}
+		}
+	},
+	plimsoll: {
+		size: () => [186, 124],
+		draw: (g, _w, _h, ink) => {
+			g.strokeStyle = ink;
+			g.fillStyle = ink;
+			g.lineWidth = 9;
+			g.beginPath();
+			g.arc(52, 66, 31, 0, Math.PI * 2);
+			g.stroke();
+			g.fillRect(4, 62, 96, 8);
+			g.fillRect(14, 4, 76, 8);
+			g.fillRect(124, 12, 7, 108);
+			[16, 34].forEach((y, i) => {
+				g.fillRect(104, y, 24, 6);
+				write(g, ["TF", "F"][i], i ? 93 : 82, y + 11, 2.2, 1.6, ink);
+			});
+			[
+				52,
+				70,
+				88,
+				112
+			].forEach((y, i) => {
+				g.fillRect(126, y, 30, 6);
+				write(g, [
+					"T",
+					"S",
+					"W",
+					"WNA"
+				][i], 160, y + 11, 2.2, 1.6, ink);
+			});
+		}
+	},
+	arrow: {
+		size: () => [90, 60],
+		draw: (g, w, h, ink) => {
+			g.fillStyle = ink;
+			g.beginPath();
+			for (const [i, [x, y]] of [
+				[4, h / 2 - 8],
+				[w - 36, h / 2 - 8],
+				[w - 36, 4],
+				[w - 4, h / 2],
+				[w - 36, h - 4],
+				[w - 36, h / 2 + 8],
+				[4, h / 2 + 8]
+			].entries()) if (i) g.lineTo(x, y);
+			else g.moveTo(x, y);
+			g.fill();
+		}
+	},
+	chev: {
+		size: (a) => [34 * Number(a || 3) + 30, 64],
+		draw: (g, _w, h, ink, a) => {
+			g.fillStyle = ink;
+			for (let i = 0; i < Number(a || 3); i++) {
+				const x = 3 + i * 34;
+				g.beginPath();
+				g.moveTo(x, 3);
+				g.lineTo(x + 18, 3);
+				g.lineTo(x + 42, h / 2);
+				g.lineTo(x + 18, h - 3);
+				g.lineTo(x, h - 3);
+				g.lineTo(x + 24, h / 2);
+				g.fill();
+			}
+		}
+	},
+	tri: {
+		size: () => [72, 66],
+		draw: (g, w, h, ink) => {
+			g.strokeStyle = ink;
+			g.lineWidth = 7;
+			g.lineJoin = "round";
+			g.beginPath();
+			g.moveTo(w / 2, 6);
+			g.lineTo(w - 6, h - 6);
+			g.lineTo(6, h - 6);
+			g.closePath();
+			g.stroke();
+			g.fillStyle = ink;
+			g.fillRect(w / 2 - 3.5, 24, 7, 18);
+			g.fillRect(w / 2 - 3.5, 46, 7, 7);
+		}
+	},
+	anchor: {
+		size: () => [96, 112],
+		draw: (g, w, h, ink) => {
+			g.strokeStyle = ink;
+			g.fillStyle = ink;
+			g.lineWidth = 9;
+			const x = w / 2;
+			g.beginPath();
+			g.arc(x, 15, 9, 0, Math.PI * 2);
+			g.stroke();
+			g.beginPath();
+			g.moveTo(x, 25);
+			g.lineTo(x, h - 8);
+			g.moveTo(x - 24, 40);
+			g.lineTo(x + 24, 40);
+			g.stroke();
+			g.beginPath();
+			g.arc(x, h - 46, 37, .12 * Math.PI, .88 * Math.PI);
+			g.stroke();
+			for (const s of [-1, 1]) {
+				g.beginPath();
+				g.moveTo(x + s * 46, h - 50);
+				g.lineTo(x + s * 22, h - 34);
+				g.lineTo(x + s * 45, h - 20);
+				g.fill();
+			}
+		}
+	},
+	oculus: {
+		size: () => [150, 92],
+		draw: (g, w, h, ink) => {
+			const shape = (k) => {
+				g.beginPath();
+				g.moveTo(w / 2 - 74 * k, h * .56);
+				g.quadraticCurveTo(w / 2 - 20 * k, h * .56 - 62 * k, w / 2 + 40 * k, h * .56 - 26 * k);
+				g.lineTo(w / 2 + 74 * k, h * .56 - 12 * k);
+				g.quadraticCurveTo(w / 2 + 26 * k, h * .56 + 52 * k, w / 2 - 74 * k, h * .56);
+				g.fill();
+			};
+			g.fillStyle = INK$1.k;
+			shape(1);
+			g.fillStyle = ink;
+			shape(.8);
+			g.fillStyle = INK$1.k;
+			g.beginPath();
+			g.arc(w / 2 + 2, h * .5, 25, 0, Math.PI * 2);
+			g.fill();
+		}
+	},
+	ring: {
+		size: () => [96, 96],
+		draw: (g, w, h, ink, a) => {
+			g.fillStyle = ink;
+			g.beginPath();
+			g.arc(w / 2, h / 2, 46, 0, Math.PI * 2);
+			g.fill();
+			g.fillStyle = INK$1[a[0] ?? "w"] ?? INK$1.w;
+			g.beginPath();
+			g.arc(w / 2, h / 2, 31, 0, Math.PI * 2);
+			g.fill();
+			g.fillStyle = INK$1[a[1] ?? "r"] ?? INK$1.r;
+			g.beginPath();
+			g.arc(w / 2, h / 2, 15, 0, Math.PI * 2);
+			g.fill();
+		}
+	},
+	wig: {
+		size: () => [120, 120],
+		draw: (g, w, h, ink) => {
+			for (const s of [-1, 1]) {
+				g.save();
+				g.translate(w / 2, h * .62);
+				g.rotate(s * .66);
+				g.fillStyle = ink;
+				g.fillRect(-3, -66, 6, 104);
+				g.translate(s * 3, -64);
+				g.scale(s, 1);
+				g.fillStyle = INK$1.y;
+				g.fillRect(0, 0, 38, 38);
+				g.fillStyle = INK$1.r;
+				g.beginPath();
+				g.moveTo(38, 0);
+				g.lineTo(38, 38);
+				g.lineTo(0, 38);
+				g.fill();
+				g.restore();
+			}
+		}
+	},
+	scrim: {
+		size: (a) => ETCHINGS[a].size,
+		draw: (g, _w, _h, ink, a) => ETCHINGS[a].draw(g, ink)
+	},
+	arc: {
+		size: () => [440, 440],
+		draw: (g, w, _h, ink, t) => {
+			const [top, low] = t.split("+");
+			const r = 190, gap = 1.2;
+			const round = (text, under) => {
+				const k = Math.min(4.6, .72 * r / (wide$4(text) * gap)), span = wide$4(text) * k * gap / r;
+				let run = 0;
+				for (const c of text) {
+					const own = (c === " " ? 3 : STROKES[c]?.[0] ?? 4) + TRACK, a = (run + (own - TRACK) / 2) * k * gap / r - span / 2;
+					g.save();
+					g.translate(w / 2, w / 2);
+					g.rotate(under ? -a : a);
+					write(g, c, -(own - TRACK) * k / 2, (under ? r : -190) + k * 3.5, k, 1.7, ink);
+					g.restore();
+					run += own;
+				}
+			};
+			round(top, false);
+			if (low) round(low, true);
+		}
+	},
+	code: {
+		size: () => [120, 40],
+		draw: (g, w, h, ink) => {
+			g.fillStyle = ink;
+			let x = 4, s = 77;
+			while (x < w - 8) {
+				s = Math.imul(s, 1664525) + 0x3c6ef35f | 0;
+				const a = 2 + (s >>> 9) % 3 * 2, b = 3 + (s >>> 14) % 3 * 2;
+				g.fillRect(x, 4, a, h - 8);
+				x += a + b;
+			}
+		}
+	},
+	flag: {
+		size: () => [80, 80],
+		draw: (g, w, _h, _ink, a) => {
+			flag$1[a]?.(g, w);
+			g.strokeStyle = INK$1.k;
+			g.lineWidth = 3;
+			g.strokeRect(1.5, 1.5, w - 3, w - 3);
+		}
+	}
+};
+var parse = (key) => {
+	const [kind, ink, ...arg] = key.split("/");
+	const k = KIND$1[kind];
+	if (!k) throw new Error(`sticker ${key}`);
+	return [
+		k,
+		INK$1[ink] ?? INK$1.k,
+		arg.join("/")
+	];
+};
+function layout(keys) {
+	const pad = 8;
+	for (const size of [
+		256,
+		512,
+		1024
+	]) {
+		const items = keys.map((key, i) => {
+			const [k, , arg] = parse(key);
+			const [w, h] = k.size(arg);
+			const fit = Math.min(1, (size - 16) / w);
+			return {
+				key,
+				i,
+				w: Math.ceil(w * fit),
+				h: Math.ceil(h * fit)
+			};
+		}).sort((a, b) => b.h - a.h || a.i - b.i);
+		const spots = Array.from({ length: keys.length });
+		let x = pad, y = pad, tall = 0;
+		for (const o of items) {
+			if (x + o.w + pad > size) {
+				x = pad;
+				y += tall + pad;
+				tall = 0;
+			}
+			spots[o.i] = {
+				key: o.key,
+				x,
+				y,
+				w: o.w,
+				h: o.h
+			};
+			x += o.w + pad;
+			tall = Math.max(tall, o.h);
+		}
+		if (y + tall + pad <= size) return {
+			size,
+			spots
+		};
+	}
+	throw new Error("sticker sheet is full");
+}
+function draw(sheet, g) {
+	for (const s of sheet.spots) {
+		const [k, ink, arg] = parse(s.key);
+		const [w, h] = k.size(arg);
+		g.save();
+		g.translate(s.x, s.y);
+		g.beginPath();
+		g.rect(0, 0, s.w, s.h);
+		g.clip();
+		g.scale(s.w / w, s.h / h);
+		k.draw(g, w, h, ink, arg);
+		g.restore();
+	}
+}
+async function inflate(data) {
+	const s = new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"));
+	return new Uint8Array(await new Response(s).arrayBuffer());
+}
+async function open(file) {
+	await MeshoptDecoder.ready;
+	const raw = await inflate(file);
+	const size = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true);
+	return {
+		head: JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + size))),
+		body: raw.subarray(4 + size)
+	};
+}
+var vertices = (body, l) => {
+	const out = new Uint8Array(l.verts * 16);
+	MeshoptDecoder.decodeVertexBuffer(out, l.verts, 16, body.subarray(l.at[0], l.at[0] + l.at[1]));
+	return out;
+};
+var indices = (body, l) => {
+	const out = new Uint8Array(l.tris * 12);
+	MeshoptDecoder.decodeIndexBuffer(out, l.tris * 3, 4, body.subarray(l.at[2], l.at[2] + l.at[3]));
+	return new Uint32Array(out.buffer);
+};
+function geometryOf(head, body, l, sheet) {
+	const v = vertices(body, l);
+	const d = new DataView(v.buffer);
+	const n = l.verts;
+	const position = new Float32Array(n * 3), normal = new Int16Array(n * 4), color = new Uint16Array(n * 4), surf = new Uint8Array(n * 4), look = new Uint16Array(n * 4);
+	const skin = new Uint32Array(n);
+	const paints = Object.fromEntries(Object.entries(head.palette).map(([k, p]) => {
+		const c = new Color(p.color);
+		return [k, {
+			c: [
+				c.r,
+				c.g,
+				c.b,
+				(p.kind ?? 0) / 32
+			].map((v) => Math.round(v * 65535)),
+			s: [
+				p.rough,
+				p.metal,
+				(p.glow ?? 0) / 2
+			].map((v) => Math.round(v * 255))
+		}];
+	}));
+	for (let i = 0; i < n; i++) {
+		const o = i * 16;
+		for (let k = 0; k < 3; k++) position[i * 3 + k] = head.lo[k] + d.getUint16(o + k * 2, true) * head.step[k];
+		let x = d.getInt16(o + 8, true) / 32736, y = d.getInt16(o + 10, true) / 32736;
+		const z = 1 - Math.abs(x) - Math.abs(y);
+		if (z < 0) {
+			const t = x;
+			x = (1 - Math.abs(y)) * (t < 0 ? -1 : 1);
+			y = (1 - Math.abs(t)) * (y < 0 ? -1 : 1);
+		}
+		const r = Math.hypot(x, y, z) || 1;
+		normal[i * 4] = Math.round(x / r * 32767);
+		normal[i * 4 + 1] = Math.round(y / r * 32767);
+		normal[i * 4 + 2] = Math.round(z / r * 32767);
+		const p = paints[v[o + 7] & 31] ?? paints[0];
+		color.set(p.c, i * 4);
+		surf.set(p.s, i * 4);
+		surf[i * 4 + 3] = v[o + 13];
+		look[i * 4] = Math.round((v[o + 7] & 32 ? Math.min(.1, v[o + 12] / 252) : v[o + 12] / 252) * 65535);
+		look[i * 4 + 1] = Math.round(v[o + 15] / 240 * 65535);
+		const s = v[o + 14];
+		if (s) {
+			const m = head.stamps[s - 1], spot = sheet.spots[m.spot];
+			const q = [
+				0,
+				1,
+				2
+			].map((k) => position[i * 3 + k] - m.at[k]);
+			const side = (w) => .5 + .5 * Math.max(-1, Math.min(1, q[0] * w[0] + q[1] * w[1] + q[2] * w[2]));
+			look[i * 4 + 2] = Math.round((spot.x + spot.w * side(m.right)) / sheet.size * 65535);
+			look[i * 4 + 3] = Math.round((spot.y + spot.h * (1 - side(m.up))) / sheet.size * 65535);
+		}
+		skin[i] = v[o + 6];
+	}
+	const g = new BufferGeometry();
+	g.setAttribute("position", new BufferAttribute(position, 3));
+	g.setAttribute("normal", new BufferAttribute(normal, 4, true));
+	g.setAttribute("aColor", new BufferAttribute(color, 4, true));
+	g.setAttribute("aSurf", new BufferAttribute(surf, 4, true));
+	g.setAttribute("aLook", new BufferAttribute(look, 4, true));
+	g.setAttribute("skinIndex", new BufferAttribute(skin, 1));
+	g.setIndex(new BufferAttribute(indices(body, l), 1));
+	return g;
+}
+function solidOf(head, body) {
+	const l = head.solid;
+	const v = vertices(body, l);
+	const d = new DataView(v.buffer);
+	const position = new Float32Array(l.verts * 3);
+	for (let i = 0; i < l.verts; i++) for (let k = 0; k < 3; k++) position[i * 3 + k] = head.lo[k] + d.getUint16(i * 16 + k * 2, true) * head.step[k];
+	const g = new BufferGeometry();
+	g.setAttribute("position", new BufferAttribute(position, 3));
+	g.setIndex(new BufferAttribute(indices(body, l), 1));
+	return g;
+}
+async function levelsOf(file) {
+	const { head, body } = await open(file);
+	const sheet = layout(head.stickers);
+	return head.levels.map((l) => geometryOf(head, body, l, sheet));
+}
+async function unpack$1(file) {
+	const { head, body } = await open(file);
+	const sheet = layout(head.stickers);
+	const levels = head.levels.map((l) => geometryOf(head, body, l, sheet));
+	return {
+		id: head.id,
+		geometry: levels[0],
+		levels,
+		solid: solidOf(head, body),
+		bones: head.bones,
+		nozzles: head.nozzles,
+		muzzles: head.muzzles,
+		parts: head.parts,
+		sheet: head.stickers.length ? sheet : null,
+		props: {},
+		height: head.height,
+		...head.craft ? { craft: head.craft } : {},
+		...head.shut ? { shut: head.shut } : {}
+	};
+}
+async function scatter(file) {
+	const { head, body } = await open(file);
+	return Object.fromEntries(head.items.map(({ name, palette, lo, step, lump }) => {
+		const g = geometryOf({
+			palette,
+			lo,
+			step,
+			stamps: [],
+			stickers: []
+		}, body, lump, {
+			size: 1,
+			spots: []
+		});
+		const surf = g.getAttribute("aSurf").array;
+		g.setAttribute("aSurf", new BufferAttribute(Float32Array.from(surf, (v, i) => v / 255 * (i % 4 === 2 ? 2 : 1)), 4));
+		g.deleteAttribute("skinIndex");
+		return [name, g];
+	}));
+}
+// src/mech/shells.ts
+var CELL = .25;
+var PAD$1 = 2;
+var SPREAD$1 = .5;
+var CLUMP = {
+	most: 16,
+	wide: .9,
+	slack: .001,
+	step: 5
+};
+var DENT = 1 / 32;
+var WEAVE = .5;
+var tri = new Triangle();
+var long$1 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
+function shellOf(model, bone, rest) {
+	const pos = model.solid.getAttribute("position").array;
+	const index = model.solid.getIndex().array;
+	const parts = model.parts.filter((p) => p.armor && p.bone === bone);
+	if (!parts.length) return null;
+	const faces = parts.map(() => /* @__PURE__ */ new Float32Array(0));
+	const lists = parts.map(() => []);
+	const owner = /* @__PURE__ */ new Map();
+	parts.forEach((p, i) => {
+		for (let k = p.from; k < p.to; k++) owner.set(k, i);
+	});
+	for (let i = 0; i < index.length; i += 3) {
+		const o = owner.get(index[i]);
+		if (o === void 0) continue;
+		for (let k = 0; k < 3; k++) {
+			const v = index[i + k] * 3;
+			lists[o].push(pos[v] - rest.x, pos[v + 1] - rest.y, pos[v + 2] - rest.z);
+		}
+	}
+	lists.forEach((l, i) => {
+		faces[i] = new Float32Array(l);
+	});
+	const lo = new Vector3(1e9, 1e9, 1e9);
+	const hi = new Vector3(-1e9, -1e9, -1e9);
+	const kept = /* @__PURE__ */ new Map();
+	const v = new Vector3();
+	for (const f of faces) for (let i = 0; i < f.length; i += 9) {
+		tri.a.fromArray(f, i);
+		tri.b.fromArray(f, i + 3);
+		tri.c.fromArray(f, i + 6);
+		lo.min(tri.a).min(tri.b).min(tri.c);
+		hi.max(tri.a).max(tri.b).max(tri.c);
+		const long = Math.max(tri.a.distanceTo(tri.b), tri.b.distanceTo(tri.c), tri.c.distanceTo(tri.a));
+		const n = Math.max(1, Math.ceil(long / SPREAD$1));
+		for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) {
+			v.copy(tri.a).multiplyScalar(a / n).addScaledVector(tri.b, b / n).addScaledVector(tri.c, (n - a - b) / n);
+			const key = ((Math.round(v.x / SPREAD$1) + 512) * 1024 + Math.round(v.y / SPREAD$1) + 512) * 1024 + Math.round(v.z / SPREAD$1) + 512;
+			if (!kept.has(key)) kept.set(key, [
+				v.x,
+				v.y,
+				v.z
+			]);
+		}
+	}
+	const mid = lo.clone().add(hi).multiplyScalar(.5);
+	const radius = lo.distanceTo(hi) / 2;
+	lo.addScalar(-2 * CELL);
+	const size = [
+		"x",
+		"y",
+		"z"
+	].map((k) => Math.ceil((hi[k] - lo[k]) / CELL) + PAD$1 + 1);
+	const [nx, ny, nz] = size;
+	const sd = new Float32Array(nx * ny * nz).fill(1);
+	for (const f of faces) if (f.length) carve(f, lo, size, sd);
+	const points = new Float32Array(woven([...kept.values()], lo).flat());
+	const least = leastOf(size, sd);
+	return {
+		points,
+		clumps: clumpsOf(points),
+		lo,
+		size,
+		sd,
+		dents: dentsOf(least),
+		veil: veilOf(size, least),
+		mid,
+		radius
+	};
+}
+function woven(list, lo) {
+	const codeOf = ([x, y, z]) => {
+		let code = 0;
+		const cells = [
+			x - lo.x,
+			y - lo.y,
+			z - lo.z
+		].map((v) => Math.floor(v / WEAVE));
+		for (let bit = 7; bit >= 0; bit--) for (const c of cells) code = code * 2 + (c >> bit & 1);
+		return code;
+	};
+	return list.map((at) => ({
+		at,
+		code: codeOf(at)
+	})).toSorted((a, b) => a.code - b.code).map((q) => q.at);
+}
+function clumpsOf(points) {
+	const out = [];
+	const at = new Vector3();
+	const mid = new Vector3();
+	const box = new Box3();
+	const farOf = (from, to) => {
+		box.setFromArray(points.subarray(from, to)).getCenter(mid);
+		let far = 0;
+		for (let k = from; k < to; k += 3) far = Math.max(far, at.fromArray(points, k).distanceTo(mid));
+		return far;
+	};
+	for (let from = 0, to = 0; from < points.length; from = to) {
+		for (to = from + 3; to < points.length && to - from < CLUMP.most * 3 && farOf(from, to + 3) <= CLUMP.wide;) to += 3;
+		const far = farOf(from, to);
+		out.push(to, mid.x, mid.y, mid.z, far + CLUMP.slack);
+	}
+	return new Float32Array(out);
+}
+function leastOf([nx, ny, nz], sd) {
+	const out = new Float32Array(sd.length).fill(1);
+	const [a, b] = [nx, nx * ny];
+	for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+		const o = i + a * j + b * k;
+		out[o] = Math.min(sd[o], sd[o + 1], sd[o + a], sd[o + a + 1], sd[o + b], sd[o + b + 1], sd[o + a + b], sd[o + a + b + 1]);
+	}
+	return out;
+}
+var dentsOf = (least) => Uint8Array.from(least, (d) => Math.min(255, Math.ceil(Math.max(0, -d) / DENT)));
+function veilOf(size, least) {
+	const rim = Math.ceil((CLUMP.wide + CLUMP.slack) / CELL);
+	let from = least;
+	let now = [...size];
+	for (const axis of [
+		0,
+		1,
+		2
+	]) {
+		const next = [...now];
+		next[axis] = Math.ceil((now[axis] + rim * 2) / 2);
+		const out = new Float32Array(next[0] * next[1] * next[2]).fill(1);
+		for (let k = 0; k < next[2]; k++) for (let j = 0; j < next[1]; j++) for (let i = 0; i < next[0]; i++) {
+			const spot = [
+				i,
+				j,
+				k
+			];
+			const first = spot[axis] * 2 - rim * 2;
+			let low = 1;
+			for (let q = Math.max(0, first); q < Math.min(now[axis], first + 2 + rim * 2); q++) {
+				spot[axis] = q;
+				low = Math.min(low, from[spot[0] + now[0] * (spot[1] + now[1] * spot[2])]);
+			}
+			out[i + next[0] * (j + next[1] * k)] = low;
+		}
+		from = out;
+		now = next;
+	}
+	return {
+		rim,
+		size: now,
+		dents: dentsOf(from)
+	};
+}
+function reach(f, t, px, py, pz) {
+	const ax = f[t], ay = f[t + 1], az = f[t + 2];
+	const bx = f[t + 3], by = f[t + 4], bz = f[t + 5];
+	const cx = f[t + 6], cy = f[t + 7], cz = f[t + 8];
+	const ux = bx - ax, uy = by - ay, uz = bz - az;
+	const wx = cx - ax, wy = cy - ay, wz = cz - az;
+	const d1 = ux * (px - ax) + uy * (py - ay) + uz * (pz - az);
+	const d2 = wx * (px - ax) + wy * (py - ay) + wz * (pz - az);
+	if (d1 <= 0 && d2 <= 0) return long$1(ax - px, ay - py, az - pz);
+	const d3 = ux * (px - bx) + uy * (py - by) + uz * (pz - bz);
+	const d4 = wx * (px - bx) + wy * (py - by) + wz * (pz - bz);
+	if (d3 >= 0 && d4 <= d3) return long$1(bx - px, by - py, bz - pz);
+	const vc = d1 * d4 - d3 * d2;
+	if (vc <= 0 && d1 >= 0 && d3 <= 0 && d1 - d3 > 0) {
+		const k = d1 / (d1 - d3);
+		return long$1(ax + ux * k - px, ay + uy * k - py, az + uz * k - pz);
+	}
+	const d5 = ux * (px - cx) + uy * (py - cy) + uz * (pz - cz);
+	const d6 = wx * (px - cx) + wy * (py - cy) + wz * (pz - cz);
+	if (d6 >= 0 && d5 <= d6) return long$1(cx - px, cy - py, cz - pz);
+	const vb = d5 * d2 - d1 * d6;
+	if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+		const k = d2 / (d2 - d6);
+		return long$1(ax + wx * k - px, ay + wy * k - py, az + wz * k - pz);
+	}
+	const va = d3 * d6 - d5 * d4;
+	if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
+		const k = (d4 - d3) / (d4 - d3 + (d5 - d6));
+		return long$1(bx + (cx - bx) * k - px, by + (cy - by) * k - py, bz + (cz - bz) * k - pz);
+	}
+	const all = 1 / (va + vb + vc);
+	const v = vb * all, w = vc * all;
+	return long$1(ax + ux * v + wx * w - px, ay + uy * v + wy * w - py, az + uz * v + wz * w - pz);
+}
+function carve(f, lo, [nx, ny, nz], sd) {
+	const id = new Int32Array(sd.length).fill(-1);
+	const dist = new Float32Array(sd.length).fill(1e9);
+	const when = new Uint8Array(sd.length);
+	const inside = new Uint8Array(sd.length);
+	const [a, b] = [nx, nx * ny];
+	let pass = 0;
+	const test = (c, x, y, z, t) => {
+		const d = reach(f, t, lo.x + x * CELL, lo.y + y * CELL, lo.z + z * CELL);
+		if (d < dist[c]) {
+			dist[c] = d;
+			id[c] = t;
+			when[c] = pass;
+		}
+	};
+	const lend = (c, x, y, z, from) => {
+		const t = id[from];
+		const known = pass > 2 && when[from] <= pass - 2 && when[c] <= pass - 3;
+		if (t >= 0 && t !== id[c] && !known) test(c, x, y, z, t);
+	};
+	const cells = (o, n, ...v) => {
+		const cell = (at) => Math.min(n - 1, Math.max(0, (at - o) / CELL));
+		return [Math.floor(cell(Math.min(...v))), Math.ceil(cell(Math.max(...v)))];
+	};
+	for (let t = 0; t < f.length; t += 9) {
+		const ax = f[t], ay = f[t + 1], az = f[t + 2], bx = f[t + 3], by = f[t + 4], bz = f[t + 5], cx = f[t + 6], cy = f[t + 7], cz = f[t + 8];
+		const [x0, x1] = cells(lo.x, nx, ax, bx, cx);
+		const [y0, y1] = cells(lo.y, ny, ay, by, cy);
+		const [z0, z1] = cells(lo.z, nz, az, bz, cz);
+		const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+		for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+			const c = x + b * z;
+			for (let y = y0; y <= y1; y++) test(c + a * y, x, y, z, t);
+			if (Math.abs(area) < 1e-10) continue;
+			const qx = lo.x + x * CELL + .00131 - ax;
+			const qz = lo.z + z * CELL + 77e-5 - az;
+			const u = (qx * (cz - az) - (cx - ax) * qz) / area;
+			const w = ((bx - ax) * qz - qx * (bz - az)) / area;
+			if (u < 0 || w < 0 || u + w > 1) continue;
+			const top = (ay + u * (by - ay) + w * (cy - ay) - lo.y) / CELL;
+			for (let y = 0; y < ny && y < top; y++) inside[c + a * y] ^= 1;
+		}
+	}
+	for (let round = 0; round < 3; round++) {
+		pass++;
+		for (let z = 0, c = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, c++) {
+			if (x) lend(c, x, y, z, c - 1);
+			if (y) lend(c, x, y, z, c - a);
+			if (z) lend(c, x, y, z, c - b);
+		}
+		pass++;
+		for (let z = nz - 1, c = sd.length - 1; z >= 0; z--) for (let y = ny - 1; y >= 0; y--) for (let x = nx - 1; x >= 0; x--, c--) {
+			if (x < nx - 1) lend(c, x, y, z, c + 1);
+			if (y < ny - 1) lend(c, x, y, z, c + a);
+			if (z < nz - 1) lend(c, x, y, z, c + b);
+		}
+	}
+	for (let i = 0; i < sd.length; i++) sd[i] = Math.min(sd[i], inside[i] ? -dist[i] : dist[i]);
+}
+function shellsOf(model) {
+	const found = /* @__PURE__ */ new Map();
+	for (const b of model.bones) {
+		const at = new Vector3();
+		for (let q = b; q; q = model.bones.find((n) => n.name === q.parent)) at.add(new Vector3(...q.at));
+		const s = shellOf(model, b.name, at);
+		if (s) found.set(b.name, s);
+	}
+	return found;
+}
+// src/mech/slab.ts
+var block$2 = ({ index, attributes, at, radius }) => {
+	const g = new BufferGeometry().setIndex(new BufferAttribute(index, 1));
+	for (const [name, array, size, normalized] of attributes) g.setAttribute(name, new BufferAttribute(array, size, normalized));
+	g.boundingSphere = new Sphere(new Vector3(...at), radius);
+	return g;
+};
+// src/mech/crate.ts
+function uncrate(c) {
+	const levels = c.levels.map(block$2);
+	return {
+		...c,
+		geometry: levels[0],
+		levels,
+		solid: block$2(c.solid)
+	};
+}
+var uncrateFine = (list) => list.map(block$2);
+// src/mech/hull.ts
+var hire = () => new Worker(new URL(
+	/* @vite-ignore */
+	new URL("hull.worker-CS2sBE9Y.js", import.meta.url).href,
+	"" + import.meta.url
+), { type: "module" });
+var hull$1 = (file) => errand(hire, {
+	file,
+	fine: false
+}, uncrate, () => unpack$1(file));
+var fineHull = (file) => errand(hire, {
+	file,
+	fine: true
+}, uncrateFine, () => levelsOf(file));
+// src/mech/index.ts
+var PACKED = [
+	"halyard",
+	"cutwater",
+	"bollard",
+	"kedge",
+	"fresnel",
+	"fid",
+	"sextant",
+	"harpoon",
+	"fender",
+	"foghorn",
+	"limpet",
+	"semaphore",
+	"ballast",
+	"skipjack",
+	"outrigger",
+	"capstan",
+	"davit"
+];
+async function read$2(name) {
+	const r = await fetch(fileOf(`mech/${name}`));
+	if (!r.ok) throw new Error(`mech/${name} ${r.status}`);
+	return new Uint8Array(await r.arrayBuffer());
+}
+var done$1 = {};
+var packed = /* @__PURE__ */ new Set();
+var near = {};
+var fine = {};
+var once = (list, id, run) => list[id] ??= run().catch((e) => {
+	delete list[id];
+	throw e;
+});
+var load = (id, force = false) => !force && !PACKED.includes(id) ? Promise.resolve() : once(near, id, async () => {
+	done$1[id] = await hull$1(await read$2(`${id}.bin`));
+	packed.add(id);
+});
+var mechOf = (id) => {
+	const m = done$1[id];
+	if (!m) throw new Error(`mech ${id} is not loaded`);
+	return m;
+};
+var hasMech = (id) => PACKED.includes(id);
+async function refine(id) {
+	await load(id);
+	const m = mechOf(id);
+	if (packed.has(id)) await once(fine, id, async () => {
+		m.levels.unshift(...await fineHull(await read$2(`${id}.fine.bin`)));
+	});
+}
+// src/mech/munition.ts
+var COMMON = {
+	shell: "shell",
+	bolt: "bolt",
+	missile: "missile",
+	lob: "lob",
+	mine: "mine",
+	hook: "hook",
+	blade: "blade",
+	fin: "fin",
+	wall: "wall",
+	drone: "drone",
+	lens: "lens",
+	dart: "dart",
+	needle: "needle",
+	spear: "spear",
+	buoy: "buoy",
+	barnacle: "barnacle",
+	stone: "stone",
+	flare: "flare",
+	torpedo: "torpedo",
+	lamp: "lamp",
+	boat: "boat",
+	claw: "claw"
+};
+var OWN$1 = {
+	kedge: { shell: "fluke" },
+	harpoon: { missile: "rocket" },
+	limpet: {
+		shell: "whelk",
+		lob: "urchin"
+	},
+	semaphore: { bolt: "salvo" },
+	ballast: { lob: "weight" },
+	outrigger: {
+		bolt: "cane",
+		shell: "cane",
+		mine: "trap"
+	},
+	capstan: { hook: "grapnel" }
+};
+var ROUNDS = [...new Set([COMMON, ...Object.values(OWN$1)].flatMap((r) => Object.values(r)))];
+var roundOf = (source, look) => OWN$1[source.split(".", 1)[0]]?.[look] ?? COMMON[look];
+var done = {};
+var coming$2 = null;
+var stock = () => coming$2 ??= read$2("munition.bin").then(scatter).then((all) => void Object.assign(done, all)).catch((e) => {
+	coming$2 = null;
+	throw e;
+});
+var munition = (name) => {
+	const g = done[name];
+	if (!g) throw new Error(`munition ${name} is not loaded`);
+	return g;
+};
+var isStock = (g) => Object.values(done).includes(g);
 // src/view/node.ts
 var either = (c, a, b) => select(c, a, b);
 var either3 = (c, a, b) => select(c, a, b);
@@ -108778,19 +110698,19 @@ function pierce(m, share) {
 	const thick = m.setupFog.bind(m);
 	m.setupFog = ((b, out) => mix$1(out, thick(b, out), share));
 }
-var OWN$1 = lin(1229546);
+var OWN = lin(1229546);
 var FOE = lin(0xff2347);
 var Sides = class {
-	first = uniform(vec(OWN$1));
+	first = uniform(vec(OWN));
 	second = uniform(vec(FOE));
 	own = 0;
 	face(team) {
 		this.own = team;
-		this.first.value.set(...team === 0 ? OWN$1 : FOE);
-		this.second.value.set(...team === 0 ? FOE : OWN$1);
+		this.first.value.set(...team === 0 ? OWN : FOE);
+		this.second.value.set(...team === 0 ? FOE : OWN);
 	}
 	rgb(team) {
-		return team === this.own ? OWN$1 : FOE;
+		return team === this.own ? OWN : FOE;
 	}
 	tone(team, k = 1, white = 0) {
 		return [
@@ -109072,7 +110992,7 @@ function share$2(shape, start, count) {
 	g.boundingSphere = shape.boundingSphere;
 	return g;
 }
-var within$2 = (s, p) => {
+var within$1 = (s, p) => {
 	const top = s.t === "ramp" ? Math.max(s.h0, s.h1) : s.y1;
 	const foot = s.t === "ramp" ? 0 : s.y0;
 	if (p.y > top + SHELL || p.y < foot - SHELL) return false;
@@ -109122,7 +111042,7 @@ var Glass = class {
 	}
 	hides(h, eye, at) {
 		const { side, p } = this;
-		return h.bodies.some(({ solid, alone }) => within$2(solid, eye) || SPOTS.some(([x, y]) => {
+		return h.bodies.some(({ solid, alone }) => within$1(solid, eye) || SPOTS.some(([x, y]) => {
 			p.copy(at).addScaledVector(side, x);
 			return segmentHit(alone, eye.x, eye.y, eye.z, p.x, at.y + y, p.z) >= 0;
 		}));
@@ -109214,13 +111134,13 @@ var Batch = class {
 	put(...values) {
 		if (this.count >= this.max) return;
 		const j = this.count++ * 4;
-		values.forEach((v, i) => {
-			const d = this.rows[i];
+		for (let i = 0; i < values.length; i++) {
+			const d = this.rows[i], v = values[i];
 			d[j] = v[0];
 			d[j + 1] = v[1];
 			d[j + 2] = v[2];
 			d[j + 3] = v[3];
-		});
+		}
 	}
 	end() {
 		if (this.count) for (const a of this.attrs) {
@@ -110051,35 +111971,6 @@ function nearby({ near, low, far }) {
 		return out;
 	};
 }
-// src/errand.ts
-var post = (worker, order) => new Promise((done, fail) => {
-	worker.onmessage = ({ data }) => {
-		done(data);
-		worker.terminate();
-	};
-	worker.onerror = (e) => {
-		e.preventDefault();
-		fail(new Error(e.message));
-		worker.terminate();
-	};
-	worker.postMessage(order);
-});
-async function errand(hire, order, open, here) {
-	if (typeof Worker === "undefined") return here();
-	try {
-		return open(await post(hire(), order));
-	} catch (e) {
-		console.warn(e);
-		return here();
-	}
-}
-// src/mech/slab.ts
-var block$2 = ({ index, attributes, at, radius }) => {
-	const g = new BufferGeometry().setIndex(new BufferAttribute(index, 1));
-	for (const [name, array, size, normalized] of attributes) g.setAttribute(name, new BufferAttribute(array, size, normalized));
-	g.boundingSphere = new Sphere(new Vector3(...at), radius);
-	return g;
-};
 // src/mech/vec.ts
 var sub = (a, b) => [
 	a[0] - b[0],
@@ -110103,7 +111994,7 @@ var ROUND$2 = Math.cos(50 * Math.PI / 180);
 var GRID$1 = 5e3;
 var LEAN$3 = 200;
 var KEYS$1 = 6;
-var long$1 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
+var long = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
 var Mesh = class {
 	p;
 	faces;
@@ -110154,7 +112045,7 @@ var Mesh = class {
 			y += az * bx - ax * bz;
 			z += ax * by - ay * bx;
 		}
-		const l = long$1(x, y, z);
+		const l = long(x, y, z);
 		this.area[f] = l / 2;
 		this.normal.set(l > 1e-12 ? [
 			x * (1 / l),
@@ -110225,7 +112116,7 @@ function chamfer(m, bevel) {
 		const at = pos[vert[c]], o = pos[vert[prev[c]]], q = pos[vert[next[c]]];
 		let ax = at[0] - o[0], ay = at[1] - o[1], az = at[2] - o[2];
 		let bx = q[0] - at[0], by = q[1] - at[1], bz = q[2] - at[2];
-		const la = long$1(ax, ay, az), lb = long$1(bx, by, bz);
+		const la = long(ax, ay, az), lb = long(bx, by, bz);
 		if (la > 1e-12) [ax, ay, az] = [
 			ax * (1 / la),
 			ay * (1 / la),
@@ -110254,7 +112145,7 @@ function chamfer(m, bevel) {
 		const s = det < .02 ? Math.max(wa, wb) : (wa - k * wb) / det;
 		const t = det < .02 ? 0 : (wb - k * wa) / det;
 		let ux = ix * s + jx * t, uy = iy * s + jy * t, uz = iz * s + jz * t;
-		const l = long$1(ux, uy, uz);
+		const l = long(ux, uy, uz);
 		const lim = .36 * Math.min(la, lb);
 		if (l > lim) {
 			ux *= lim / l;
@@ -110290,7 +112181,7 @@ function smooth$2(m) {
 				z += normal[g * 3 + 2] * area[g];
 			}
 		}
-		const l = long$1(x, y, z);
+		const l = long(x, y, z);
 		out[c * 3] = l > 1e-12 ? x * (1 / l) : 0;
 		out[c * 3 + 1] = l > 1e-12 ? y * (1 / l) : 1;
 		out[c * 3 + 2] = l > 1e-12 ? z * (1 / l) : 0;
@@ -110359,7 +112250,7 @@ var Weld = class {
 		const ax = at[j] - at[i], ay = at[j + 1] - at[i + 1], az = at[j + 2] - at[i + 2];
 		const bx = at[k] - at[i], by = at[k + 1] - at[i + 1], bz = at[k + 2] - at[i + 2];
 		const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx;
-		if (long$1(x, y, z) < 1e-9) return;
+		if (long(x, y, z) < 1e-9) return;
 		const [p, q, r] = [
 			this.put(a, mat, worn, cav, rnd),
 			this.put(b, mat, worn, cav, rnd),
@@ -110394,7 +112285,7 @@ var Weld = class {
 				0,
 				0
 			], n);
-			const l = 1 / long$1(x, y, z);
+			const l = 1 / long(x, y, z);
 			const ax = [
 				x * l,
 				y * l,
@@ -110872,7 +112763,7 @@ function octagon(r) {
 		at(w, d - fr)
 	];
 }
-var hull$1 = (rings, mat) => loft$1(rings.map(octagon), mat);
+var hull = (rings, mat) => loft$1(rings.map(octagon), mat);
 function offset2(poly, amount) {
 	let a = 0;
 	poly.forEach((p, i) => {
@@ -111220,7 +113111,7 @@ function bolts$1(at, r, dir, mat = MAT.steel) {
 	], 6, mat, dir).move(...p)));
 }
 function grille(w, h, d, n, mat = MAT.frame, slat = MAT.steel) {
-	const p = hull$1([{
+	const p = hull([{
 		y: -h / 2,
 		w,
 		d,
@@ -111429,7 +113320,7 @@ function hulk(b, at, yaw, roll, seed, plate = main$2, pass = false) {
 			9
 		]
 	]) {
-		const p = hull$1([{
+		const p = hull([{
 			y,
 			w,
 			d,
@@ -111531,7 +113422,7 @@ function hulk(b, at, yaw, roll, seed, plate = main$2, pass = false) {
 		10,
 		20.8
 	]]) {
-		const p = hull$1([{
+		const p = hull([{
 			y: foot + from,
 			w,
 			d,
@@ -111616,7 +113507,7 @@ function hulk(b, at, yaw, roll, seed, plate = main$2, pass = false) {
 		10,
 		y + 21,
 		-105
-	], .4, frame$3, 6), hull$1([{
+	], .4, frame$3, 6), hull([{
 		y: y + 9,
 		w: 11,
 		d: 1.4,
@@ -111671,7 +113562,7 @@ function hulk(b, at, yaw, roll, seed, plate = main$2, pass = false) {
 			h + 24,
 			z + 46
 		], .16, rubber$2, 5));
-		gear.push(hull$1([{
+		gear.push(hull([{
 			y: h - 1,
 			w: 24,
 			d: 20,
@@ -111824,7 +113715,7 @@ function shed(b, at, yaw, kind, seed) {
 		const front = [];
 		for (const e of [-1, 1]) {
 			const z = e * (D / 2);
-			const door = hull$1([{
+			const door = hull([{
 				y: 0,
 				w: 22,
 				d: .8,
@@ -111842,7 +113733,7 @@ function shed(b, at, yaw, kind, seed) {
 				0,
 				e
 			]), 1, .5, deep$2);
-			front.push(door, hull$1([{
+			front.push(door, hull([{
 				y: 0,
 				w: 9,
 				d: 1.4,
@@ -111863,7 +113754,7 @@ function shed(b, at, yaw, kind, seed) {
 				W * .25,
 				W * .36
 			]) {
-				const q = hull$1([{
+				const q = hull([{
 					y: 9,
 					w: 6,
 					d: .8,
@@ -111905,7 +113796,7 @@ function shed(b, at, yaw, kind, seed) {
 			22.4,
 			-29 + k * D / 8
 		], .5, k % 4 === 1 ? accent$2 : trim$2, 6));
-		front.push(hull$1([{
+		front.push(hull([{
 			y: 38,
 			w: 7,
 			d: D * .7,
@@ -112014,7 +113905,7 @@ function shed(b, at, yaw, kind, seed) {
 		for (let k = 0; k < 8; k++) {
 			const r = noise(k * 9.1 + e + seed);
 			if (r < (kind === 1 ? .12 : .5)) continue;
-			const q = hull$1([{
+			const q = hull([{
 				y: 0,
 				w: w / 2 - .3,
 				d: .7,
@@ -112040,7 +113931,7 @@ function shed(b, at, yaw, kind, seed) {
 			], 4).forEach((g, i) => i === 2 ? q.recess(g, .8, .4, deep$2) : q.panel(g, .25, .1));
 			cover.push(q);
 		}
-		for (let j = 0; j < 4; j++) if (noise(j + e * 7 + seed) > .3) cover.push(hull$1([{
+		for (let j = 0; j < 4; j++) if (noise(j + e * 7 + seed) > .3) cover.push(hull([{
 			y: 0,
 			w: .7,
 			d: D / 4 - .3,
@@ -112078,7 +113969,7 @@ function dice(seed) {
 // src/view/dressing.ts
 var { main: main$1, second: second$1, accent: accent$1, frame: frame$2, steel: steel$1, rubber: rubber$1, trim: trim$1, mark: mark$2, deep: deep$1, eye } = MAT;
 var { rnd: rnd$1, span: span$2, reseed: reseed$1 } = dice(11);
-var block$1 = (x, y, z, w, h, d, mat, c = .06) => hull$1([{
+var block$1 = (x, y, z, w, h, d, mat, c = .06) => hull([{
 	y,
 	w,
 	d,
@@ -112152,7 +114043,7 @@ function lamp(h = 9) {
 		1.9,
 		h + .35,
 		0
-	], .08, frame$2, 6), hull$1([{
+	], .08, frame$2, 6), hull([{
 		y: h + .15,
 		w: 1.1,
 		d: .5,
@@ -112241,7 +114132,7 @@ function stairs(h) {
 function shack() {
 	const w = span$2(4, 6);
 	const d = span$2(3.2, 4.4);
-	const body = hull$1([{
+	const body = hull([{
 		y: .4,
 		w,
 		d,
@@ -113276,7 +115167,7 @@ function wreck(b, s) {
 			-hx * .55,
 			0,
 			hx * .5
-		]) inner.push(hull$1([{
+		]) inner.push(hull([{
 			y: h * .06,
 			w: .6,
 			d: .9,
@@ -113456,7 +115347,7 @@ function wreck(b, s) {
 	for (let i = 0; i < 5; i++) {
 		const w = span$1(1.6, 3.4);
 		const y = span$1(.7, 1.5);
-		top.push(hull$1([{
+		top.push(hull([{
 			y: h,
 			w,
 			d: span$1(2, 4),
@@ -113524,7 +115415,7 @@ function rock(b, s, a, c) {
 	], 0, { bevel: .08 });
 }
 function crate(b, s, mat) {
-	const p = hull$1([{
+	const p = hull([{
 		y: s.y0,
 		w: s.hx * 2,
 		d: s.hz * 2,
@@ -113580,7 +115471,7 @@ function crate(b, s, mat) {
 		s.z
 	], s.yaw, { bevel: .07 });
 	const f = [];
-	for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [s.y0, s.y1]) f.push(hull$1([{
+	for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [s.y0, s.y1]) f.push(hull([{
 		y: y === s.y0 ? y : y - 1,
 		w: 1,
 		d: 1,
@@ -113623,7 +115514,7 @@ function crib(b, s) {
 				z: along ? 0 : o,
 				c: .16
 			});
-			logs.push(hull$1([ring(i * h + .02), ring((i + 1) * h - .04)], rnd() < .22 ? second : main));
+			logs.push(hull([ring(i * h + .02), ring((i + 1) * h - .04)], rnd() < .22 ? second : main));
 		}
 	}
 	b.place(merge(...logs), [
@@ -113631,7 +115522,7 @@ function crib(b, s) {
 		0,
 		s.z
 	], s.yaw, { bevel: .06 });
-	const top = hull$1([{
+	const top = hull([{
 		y: s.y1 - cap,
 		w: s.hx * 2,
 		d: s.hz * 2,
@@ -113716,7 +115607,7 @@ function quay(b, s) {
 		0,
 		s.z
 	];
-	const p = hull$1([
+	const p = hull([
 		{
 			y: 0,
 			w: s.hx * 2,
@@ -113825,7 +115716,7 @@ function quay(b, s) {
 function gantry(b, s, other) {
 	const h = s.y1;
 	const list = [];
-	for (const x of [-1, 1]) for (const z of [-1, 1]) list.push(hull$1([{
+	for (const x of [-1, 1]) for (const z of [-1, 1]) list.push(hull([{
 		y: 0,
 		w: 1.7,
 		d: 1.7,
@@ -113876,7 +115767,7 @@ function gantry(b, s, other) {
 			e * 3.3
 		], .32, accent, 7));
 	}
-	const foot = hull$1([
+	const foot = hull([
 		{
 			y: 0,
 			w: 9,
@@ -113948,7 +115839,7 @@ function gantry(b, s, other) {
 		0
 	], .7, trim, (n) => Math.abs(n[0]) > .7);
 	b.place(g, at, yaw, { bevel: .1 });
-	const cab = hull$1([
+	const cab = hull([
 		{
 			y: -6,
 			w: 5,
@@ -113994,7 +115885,7 @@ function gantry(b, s, other) {
 		.9,
 		0,
 		0
-	], .12, rubber, 6), hull$1([{
+	], .12, rubber, 6), hull([{
 		y: -21,
 		w: 2.4,
 		d: 1,
@@ -114281,7 +116172,7 @@ function litter(b, stage) {
 				.8
 			]
 		], .16 * k, bone ? main : steel, 7);
-		else p = hull$1([{
+		else p = hull([{
 			y: -.3,
 			w: 1.6 * k,
 			d: 1.1 * k,
@@ -114340,7 +116231,7 @@ function horizon(b, stage) {
 					], .5);
 					silo.push(c.move(-36 + k * 24, 0, 0));
 				}
-				silo.push(hull$1([{
+				silo.push(hull([{
 					y: 58,
 					w: 92,
 					d: 5,
@@ -114520,7 +116411,7 @@ function buildStage(stage) {
 				s.z
 			], s.yaw, s.hx, s.hz, s.y1);
 			else {
-				const p = hull$1([
+				const p = hull([
 					{
 						y: s.y0,
 						w: s.hx * 2,
@@ -114675,31 +116566,31 @@ function cut$2(stage) {
 		}
 	});
 }
-var unpack$1 = ({ shape, ground, hosts, plots }) => stand$1({
+var unpack = ({ shape, ground, hosts, plots }) => stand$1({
 	shape: block$2(shape),
 	ground: block$2(ground),
 	hosts,
 	plots
 });
 // src/view/quarry.ts
-var ready$3 = /* @__PURE__ */ new Map();
-var coming$2 = /* @__PURE__ */ new Map();
+var ready$2 = /* @__PURE__ */ new Map();
+var coming$1 = /* @__PURE__ */ new Map();
 function rockOf(stage) {
-	let r = ready$3.get(stage.id);
-	if (!r) ready$3.set(stage.id, r = cut$2(stage));
+	let r = ready$2.get(stage.id);
+	if (!r) ready$2.set(stage.id, r = cut$2(stage));
 	return r;
 }
 var send = (stage) => errand(() => new Worker(new URL(
 	/* @vite-ignore */
-	new URL("quarry.worker-BMLczSg0.js", import.meta.url).href,
+	new URL("quarry.worker-CWwgsGxB.js", import.meta.url).href,
 	"" + import.meta.url
-), { type: "module" }), stage.id, unpack$1, () => cut$2(stage));
+), { type: "module" }), stage.id, unpack, () => cut$2(stage));
 function quarry(stage) {
-	if (ready$3.has(stage.id) || typeof Worker === "undefined") return Promise.resolve();
-	let p = coming$2.get(stage.id);
+	if (ready$2.has(stage.id) || typeof Worker === "undefined") return Promise.resolve();
+	let p = coming$1.get(stage.id);
 	if (!p) {
-		p = send(stage).then((rock) => void (ready$3.has(stage.id) || ready$3.set(stage.id, rock))).finally(() => coming$2.delete(stage.id));
-		coming$2.set(stage.id, p);
+		p = send(stage).then((rock) => void (ready$2.has(stage.id) || ready$2.set(stage.id, rock))).finally(() => coming$1.delete(stage.id));
+		coming$1.set(stage.id, p);
 	}
 	return p;
 }
@@ -114903,7 +116794,7 @@ function createArena(renderer, stage, shadow = 4096) {
 		tighten: (x, z, r) => sun.aim(x, 8, z, r),
 		aim: (x, y, z, r) => sun.aim(x, y, z, r),
 		dispose() {
-			release(scene, (x) => kept.has(x) || x.hasAttribute("skinIndex"));
+			release(scene, (x) => kept.has(x) || isStock(x) || x.hasAttribute("skinIndex"));
 			sun.dispose();
 			env.dispose();
 		}
@@ -114960,17 +116851,17 @@ function weigh$1(w, e) {
 	return (def && struck(def, bySlot(w, e.b))) ?? landed$1(w, e, def);
 }
 // src/ui/emblem.ts
-var read$2 = (thick, s) => ({
+var read$1 = (thick, s) => ({
 	thick,
 	lines: s.split("/").map((q) => q.trim().split(" ").map((p) => p.split(",").map(Number)))
 });
 var EMBLEM = {
-	襲: read$2(5.4, `26,1 26,9 / 4,10 49,10 / 15,14 17,22 / 37,14 35,22 / 2,25 51,25 / 10,63 10,33 42,33 42,63 36,63 / 10,43 42,43 / 10,53 42,53
+	襲: read$1(5.4, `26,1 26,9 / 4,10 49,10 / 15,14 17,22 / 37,14 35,22 / 2,25 51,25 / 10,63 10,33 42,33 42,63 36,63 / 10,43 42,43 / 10,53 42,53
     / 58,1 58,17 93,17 93,31 58,31 58,62 96,62 96,54 / 58,8 90,8 / 63,38 89,38 / 63,46 89,46 / 63,54 89,54
     / 50,66 50,73 / 3,74 97,74 / 44,75 28,86 4,95 / 31,85 31,99 50,95 / 80,77 66,86 / 52,75 68,90 97,99`),
-	連: read$2(8.4, `7,8 19,21 / 4,39 19,39 19,75 4,92 / 19,75 34,89 97,93 / 35,14 95,14 / 43,30 87,30 87,58 43,58 43,30 / 43,44 87,44 / 33,71 97,71 / 65,2 65,84`),
-	走: read$2(10.4, `20,20 80,20 / 50,2 50,42 / 4,42 96,42 / 53,42 53,88 / 53,63 87,63 / 29,54 25,74 5,96 / 25,74 44,90 97,93`),
-	凌: read$2(8.4, `5,13 19,28 / 4,92 21,58 / 38,17 88,17 / 63,2 63,34 / 28,35 97,35 / 51,36 47,47 32,56 / 74,36 74,50 95,50 / 57,50 34,76 / 45,63 84,63 66,82 32,97 / 45,69 66,83 97,97`)
+	連: read$1(8.4, `7,8 19,21 / 4,39 19,39 19,75 4,92 / 19,75 34,89 97,93 / 35,14 95,14 / 43,30 87,30 87,58 43,58 43,30 / 43,44 87,44 / 33,71 97,71 / 65,2 65,84`),
+	走: read$1(10.4, `20,20 80,20 / 50,2 50,42 / 4,42 96,42 / 53,42 53,88 / 53,63 87,63 / 29,54 25,74 5,96 / 25,74 44,90 97,93`),
+	凌: read$1(8.4, `5,13 19,28 / 4,92 21,58 / 38,17 88,17 / 63,2 63,34 / 28,35 97,35 / 51,36 47,47 32,56 / 74,36 74,50 95,50 / 57,50 34,76 / 45,63 84,63 66,82 32,97 / 45,69 66,83 97,97`)
 };
 function emblem(g, name, size, color) {
 	const { thick, lines } = EMBLEM[name];
@@ -115438,182 +117329,6 @@ var Beams = class {
 		this.batch.end();
 	}
 };
-// public/audio/credits.json?url
-var credits_default = new URL("credits-C1S2956Y.json", import.meta.url).href;
-// public/audio/cues.json?url
-var cues_default$1 = new URL("cues-y908hlo0.json", import.meta.url).href;
-// public/audio/cues.mp3?url
-var cues_default = new URL("cues-DwlErKB5.mp3", import.meta.url).href;
-// public/audio/draw.mp3?url
-var draw_default = new URL("draw-Bs28EOTe.mp3", import.meta.url).href;
-// public/audio/drydock.mp3?url
-var drydock_default = new URL("drydock-DsgsUM9M.mp3", import.meta.url).href;
-// public/audio/lose.mp3?url
-var lose_default = new URL("lose-D4jxZ_R6.mp3", import.meta.url).href;
-// public/audio/menu.mp3?url
-var menu_default = new URL("menu-Buo0UfUb.mp3", import.meta.url).href;
-// public/audio/mirage.mp3?url
-var mirage_default = new URL("mirage-1qYwOBCr.mp3", import.meta.url).href;
-// public/audio/more.json?url
-var more_default$1 = new URL("more-DG3Hpu6N.json", import.meta.url).href;
-// public/audio/more.mp3?url
-var more_default = new URL("more-C5BPXV_5.mp3", import.meta.url).href;
-// public/audio/music.json?url
-var music_default = new URL("music-BFW-FPRk.json", import.meta.url).href;
-// public/audio/rivet.mp3?url
-var rivet_default = new URL("rivet-DSDl4kch.mp3", import.meta.url).href;
-// public/audio/saltpan.mp3?url
-var saltpan_default = new URL("saltpan-CKoDLbuU.mp3", import.meta.url).href;
-// public/audio/sfx.json?url
-var sfx_default$1 = new URL("sfx-CH3dNUfx.json", import.meta.url).href;
-// public/audio/sfx.mp3?url
-var sfx_default = new URL("sfx-D0SVwObF.mp3", import.meta.url).href;
-// public/audio/undertow.mp3?url
-var undertow_default = new URL("undertow-C6oVlmMS.mp3", import.meta.url).href;
-// public/audio/whalefall.mp3?url
-var whalefall_default = new URL("whalefall-C4p0b8Kq.mp3", import.meta.url).href;
-// public/audio/win.mp3?url
-var win_default = new URL("win-COtLFmpL.mp3", import.meta.url).href;
-// public/fx/blast.webp?url
-var blast_default = new URL("blast-E3f3k66Y.webp", import.meta.url).href;
-// public/fx/puff.webp?url
-var puff_default = new URL("puff-BDj96ccw.webp", import.meta.url).href;
-// public/fx/skirt.webp?url
-var skirt_default = new URL("skirt-5cYJ8o-R.webp", import.meta.url).href;
-// public/mech/ballast.bin?url
-var ballast_default = new URL("ballast-B-Wp7QFe.bin", import.meta.url).href;
-// public/mech/ballast.fine.bin?url
-var ballast_fine_default = new URL("ballast.fine-BVwkdGf9.bin", import.meta.url).href;
-// public/mech/bollard.bin?url
-var bollard_default = new URL("bollard-aKIVRmhy.bin", import.meta.url).href;
-// public/mech/bollard.fine.bin?url
-var bollard_fine_default = new URL("bollard.fine-BdsvWHrq.bin", import.meta.url).href;
-// public/mech/capstan.bin?url
-var capstan_default = new URL("capstan-DyGOAxO2.bin", import.meta.url).href;
-// public/mech/capstan.fine.bin?url
-var capstan_fine_default = new URL("capstan.fine-Vbfz2unM.bin", import.meta.url).href;
-// public/mech/cutwater.bin?url
-var cutwater_default = new URL("cutwater-BuJjlrXc.bin", import.meta.url).href;
-// public/mech/cutwater.fine.bin?url
-var cutwater_fine_default = new URL("cutwater.fine-CCS_cD-w.bin", import.meta.url).href;
-// public/mech/davit.bin?url
-var davit_default = new URL("davit-C7T-1_Bi.bin", import.meta.url).href;
-// public/mech/davit.fine.bin?url
-var davit_fine_default = new URL("davit.fine-IZ8PcM8n.bin", import.meta.url).href;
-// public/mech/fender.bin?url
-var fender_default = new URL("fender-VAIgs8XP.bin", import.meta.url).href;
-// public/mech/fender.fine.bin?url
-var fender_fine_default = new URL("fender.fine-DXivhdd8.bin", import.meta.url).href;
-// public/mech/fid.bin?url
-var fid_default = new URL("fid-BvjhU-ib.bin", import.meta.url).href;
-// public/mech/fid.fine.bin?url
-var fid_fine_default = new URL("fid.fine-CdvYkCbq.bin", import.meta.url).href;
-// public/mech/foghorn.bin?url
-var foghorn_default = new URL("foghorn-DtrnHkOe.bin", import.meta.url).href;
-// public/mech/foghorn.fine.bin?url
-var foghorn_fine_default = new URL("foghorn.fine-BzUAo-Jd.bin", import.meta.url).href;
-// public/mech/fresnel.bin?url
-var fresnel_default = new URL("fresnel-C9TNmzKp.bin", import.meta.url).href;
-// public/mech/fresnel.fine.bin?url
-var fresnel_fine_default = new URL("fresnel.fine-D2BbFF-q.bin", import.meta.url).href;
-// public/mech/halyard.bin?url
-var halyard_default = new URL("halyard-BBgVPDoe.bin", import.meta.url).href;
-// public/mech/halyard.fine.bin?url
-var halyard_fine_default = new URL("halyard.fine-DiwXMJTX.bin", import.meta.url).href;
-// public/mech/harpoon.bin?url
-var harpoon_default = new URL("harpoon-g5rpYgnW.bin", import.meta.url).href;
-// public/mech/harpoon.fine.bin?url
-var harpoon_fine_default = new URL("harpoon.fine-VaQSbZrA.bin", import.meta.url).href;
-// public/mech/kedge.bin?url
-var kedge_default = new URL("kedge-CX1cI41c.bin", import.meta.url).href;
-// public/mech/kedge.fine.bin?url
-var kedge_fine_default = new URL("kedge.fine-Dw2GZzC8.bin", import.meta.url).href;
-// public/mech/limpet.bin?url
-var limpet_default = new URL("limpet-DuotlMw_.bin", import.meta.url).href;
-// public/mech/limpet.fine.bin?url
-var limpet_fine_default = new URL("limpet.fine-BQghlagu.bin", import.meta.url).href;
-// public/mech/munition.bin?url
-var munition_default = new URL("munition-CYnu0_fy.bin", import.meta.url).href;
-// public/mech/outrigger.bin?url
-var outrigger_default = new URL("outrigger-3jfKcH6R.bin", import.meta.url).href;
-// public/mech/outrigger.fine.bin?url
-var outrigger_fine_default = new URL("outrigger.fine-DRYQjxfK.bin", import.meta.url).href;
-// public/mech/semaphore.bin?url
-var semaphore_default = new URL("semaphore-BXqTyazh.bin", import.meta.url).href;
-// public/mech/semaphore.fine.bin?url
-var semaphore_fine_default = new URL("semaphore.fine-BOQNopqp.bin", import.meta.url).href;
-// public/mech/sextant.bin?url
-var sextant_default = new URL("sextant-wrTbrJqb.bin", import.meta.url).href;
-// public/mech/sextant.fine.bin?url
-var sextant_fine_default = new URL("sextant.fine-vNaEQCwO.bin", import.meta.url).href;
-// public/mech/skipjack.bin?url
-var skipjack_default = new URL("skipjack-Dg1eFahz.bin", import.meta.url).href;
-// public/mech/skipjack.fine.bin?url
-var skipjack_fine_default = new URL("skipjack.fine-_jUbiSZb.bin", import.meta.url).href;
-// src/files.ts
-var files = /* #__PURE__ */ Object.assign({
-	"/public/audio/credits.json": credits_default,
-	"/public/audio/cues.json": cues_default$1,
-	"/public/audio/cues.mp3": cues_default,
-	"/public/audio/draw.mp3": draw_default,
-	"/public/audio/drydock.mp3": drydock_default,
-	"/public/audio/lose.mp3": lose_default,
-	"/public/audio/menu.mp3": menu_default,
-	"/public/audio/mirage.mp3": mirage_default,
-	"/public/audio/more.json": more_default$1,
-	"/public/audio/more.mp3": more_default,
-	"/public/audio/music.json": music_default,
-	"/public/audio/rivet.mp3": rivet_default,
-	"/public/audio/saltpan.mp3": saltpan_default,
-	"/public/audio/sfx.json": sfx_default$1,
-	"/public/audio/sfx.mp3": sfx_default,
-	"/public/audio/undertow.mp3": undertow_default,
-	"/public/audio/whalefall.mp3": whalefall_default,
-	"/public/audio/win.mp3": win_default,
-	"/public/fx/blast.webp": blast_default,
-	"/public/fx/puff.webp": puff_default,
-	"/public/fx/skirt.webp": skirt_default,
-	"/public/mech/ballast.bin": ballast_default,
-	"/public/mech/ballast.fine.bin": ballast_fine_default,
-	"/public/mech/bollard.bin": bollard_default,
-	"/public/mech/bollard.fine.bin": bollard_fine_default,
-	"/public/mech/capstan.bin": capstan_default,
-	"/public/mech/capstan.fine.bin": capstan_fine_default,
-	"/public/mech/cutwater.bin": cutwater_default,
-	"/public/mech/cutwater.fine.bin": cutwater_fine_default,
-	"/public/mech/davit.bin": davit_default,
-	"/public/mech/davit.fine.bin": davit_fine_default,
-	"/public/mech/fender.bin": fender_default,
-	"/public/mech/fender.fine.bin": fender_fine_default,
-	"/public/mech/fid.bin": fid_default,
-	"/public/mech/fid.fine.bin": fid_fine_default,
-	"/public/mech/foghorn.bin": foghorn_default,
-	"/public/mech/foghorn.fine.bin": foghorn_fine_default,
-	"/public/mech/fresnel.bin": fresnel_default,
-	"/public/mech/fresnel.fine.bin": fresnel_fine_default,
-	"/public/mech/halyard.bin": halyard_default,
-	"/public/mech/halyard.fine.bin": halyard_fine_default,
-	"/public/mech/harpoon.bin": harpoon_default,
-	"/public/mech/harpoon.fine.bin": harpoon_fine_default,
-	"/public/mech/kedge.bin": kedge_default,
-	"/public/mech/kedge.fine.bin": kedge_fine_default,
-	"/public/mech/limpet.bin": limpet_default,
-	"/public/mech/limpet.fine.bin": limpet_fine_default,
-	"/public/mech/munition.bin": munition_default,
-	"/public/mech/outrigger.bin": outrigger_default,
-	"/public/mech/outrigger.fine.bin": outrigger_fine_default,
-	"/public/mech/semaphore.bin": semaphore_default,
-	"/public/mech/semaphore.fine.bin": semaphore_fine_default,
-	"/public/mech/sextant.bin": sextant_default,
-	"/public/mech/sextant.fine.bin": sextant_fine_default,
-	"/public/mech/skipjack.bin": skipjack_default,
-	"/public/mech/skipjack.fine.bin": skipjack_fine_default
-});
-function fileOf(path) {
-	const url = files[`/public/${path}`];
-	if (!url) throw new Error(`${path} が無い`);
-	return url;
-}
 var COLS = 8;
 var PLANES = 8;
 var TEXEL = 4;
@@ -115670,10 +117385,10 @@ function sheet() {
 	return t;
 }
 var sheets = null;
-var coming$1 = null;
+var coming = null;
 function plumes() {
 	const into = plumeSheets();
-	coming$1 ??= Promise.all(NAMES$1.map(fetched)).then(async (books) => {
+	coming ??= Promise.all(NAMES$1.map(fetched)).then(async (books) => {
 		const drawn = await errand(() => new Worker(new URL(
 			/* @vite-ignore */
 			new URL("plume.worker-DWWtRcdc.js", import.meta.url).href,
@@ -115684,7 +117399,7 @@ function plumes() {
 			t.needsUpdate = true;
 		}
 	});
-	return coming$1;
+	return coming;
 }
 function plumeSheets() {
 	return sheets ??= [sheet(), sheet()];
@@ -116357,7 +118072,7 @@ var Weave = class {
 	strip(rows, lanes) {
 		const { links, verts } = this;
 		let j = this.corners;
-		if (rows < 2 || verts + rows * lanes > this.limit || j + (rows - 1) * (lanes - 1) * 6 > links.length) return false;
+		if (rows < 2 || verts + rows * lanes > this.limit || j + (rows - 1) * (lanes - 1) * 6 > links.length) return -1;
 		for (let i = 1; i < rows; i++) for (let k = 1; k < lanes; k++) {
 			const d = verts + i * lanes + k, c = d - 1, b = d - lanes, a = b - 1;
 			links[j++] = a;
@@ -116368,23 +118083,8 @@ var Weave = class {
 			links[j++] = c;
 		}
 		this.corners = j;
-		return true;
-	}
-	put(x, y, z, w, b0, b1, b2, b3, r, g, b, a) {
-		const j = this.verts++ * 4;
-		const [at, by, hue] = this.rows;
-		at[j] = x;
-		at[j + 1] = y;
-		at[j + 2] = z;
-		at[j + 3] = w;
-		by[j] = b0;
-		by[j + 1] = b1;
-		by[j + 2] = b2;
-		by[j + 3] = b3;
-		hue[j] = r;
-		hue[j + 1] = g;
-		hue[j + 2] = b;
-		hue[j + 3] = a;
+		this.verts += rows * lanes;
+		return verts * 4;
 	}
 	end() {
 		this.mesh.visible = this.corners > 0;
@@ -116429,16 +118129,28 @@ var Trails = class {
 	}
 	add(pts, width, color, alpha) {
 		const n = pts.length;
-		const w = this.weave;
-		if (!w.strip(n, 2)) return;
-		const [r, g, b] = color;
+		let j = this.weave.strip(n, 2);
+		if (j < 0) return;
+		const [at, way, hue] = this.weave.rows;
 		for (let i = 0; i < n; i++) {
 			const p = pts[i];
 			const from = pts[Math.max(0, i - 1)];
 			const to = pts[Math.min(n - 1, i + 1)];
-			const t = i / (n - 1);
-			const [wide, k] = [width(t), alpha(t)];
-			for (let side = 1; side >= -1; side -= 2) w.put(p.x, p.y, p.z, wide, to.x - from.x, to.y - from.y, to.z - from.z, side, r, g, b, k);
+			const wide = width(i / (n - 1)), k = alpha(i / (n - 1));
+			for (let side = 1; side >= -1; side -= 2, j += 4) {
+				at[j] = p.x;
+				at[j + 1] = p.y;
+				at[j + 2] = p.z;
+				at[j + 3] = wide;
+				way[j] = to.x - from.x;
+				way[j + 1] = to.y - from.y;
+				way[j + 2] = to.z - from.z;
+				way[j + 3] = side;
+				hue[j] = color[0];
+				hue[j + 1] = color[1];
+				hue[j + 2] = color[2];
+				hue[j + 3] = k;
+			}
 		}
 	}
 	end() {
@@ -116580,14 +118292,27 @@ var Arcs = class {
 		}, color, kind, seed, alpha);
 	}
 	sheet(rows, lanes, at, [r, g, b], kind, seed, alpha) {
-		if (!this.weave.strip(rows, lanes)) return;
+		let j = this.weave.strip(rows, lanes);
+		if (j < 0) return;
+		const [place, by, hue] = this.weave.rows;
 		for (let i = 0; i < rows; i++) {
 			const t = i / (rows - 1);
 			const k = alpha(t);
-			for (let n = 0; n < lanes; n++) {
+			for (let n = 0; n < lanes; n++, j += 4) {
 				const v = n / (lanes - 1);
-				const [x, y, z] = at(i, v);
-				this.weave.put(x, y, z, 0, t, v, seed, kind, r, g, b, k);
+				const p = at(i, v);
+				place[j] = p[0];
+				place[j + 1] = p[1];
+				place[j + 2] = p[2];
+				place[j + 3] = 0;
+				by[j] = t;
+				by[j + 1] = v;
+				by[j + 2] = seed;
+				by[j + 3] = kind;
+				hue[j] = r;
+				hue[j + 1] = g;
+				hue[j + 2] = b;
+				hue[j + 3] = k;
 			}
 		}
 	}
@@ -116614,7 +118339,9 @@ var LANE = Array.from({ length: LANES$1 }, (_, i) => {
 	};
 });
 function billow({ weave }, air, crests, { ahead: [x1, x2, x3], up: [y1, y2, y3], sink, shade = () => 1 }, tint, seed) {
-	if (!weave.strip(crests.length, LANES$1)) return;
+	let j = weave.strip(crests.length, LANES$1);
+	if (j < 0) return;
+	const [at, by, hue] = weave.rows;
 	const [sx, sy, sz] = air.dir;
 	const { dim, sun } = air.tones(tint);
 	const lanes = LANE.map(({ v, at: [b, c, d], slope: [p, q, r] }) => ({
@@ -116627,13 +118354,27 @@ function billow({ weave }, air, crests, { ahead: [x1, x2, x3], up: [y1, y2, y3],
 		across: p * x1 + q * (x2 - x1) + r * (x3 - x2),
 		rise: p * y1 + q * (y2 - y1) + r * (y3 - y2)
 	}));
-	for (const { x, z, way: [wx, wz], out, low, tall, flop, lit, run, worn, alpha } of crests) {
+	for (let i = 0; i < crests.length; i++) {
+		const m = crests[i];
+		const wx = m.way[0], wz = m.way[1], tall = m.tall, flop = m.flop;
 		const toSun = wx * sx + wz * sz;
-		for (const n of lanes) {
-			const o = out + tall * (n.x + n.d * flop);
+		for (let k = 0; k < LANES$1; k++, j += 4) {
+			const n = lanes[k];
+			const o = m.out + tall * (n.x + n.d * flop);
 			const across = n.across + n.r * flop, rise = n.rise - n.r * sink * flop;
-			const k = air.facing((across * sy - rise * toSun) / (Math.sqrt(across * across + rise * rise) || 1), lit);
-			weave.put(x + wx * o, low + tall * (n.y - n.d * sink * flop), z + wz * o, run, worn, n.v, seed, ARC.sand, (dim[0] + sun[0] * k) * n.k, (dim[1] + sun[1] * k) * n.k, (dim[2] + sun[2] * k) * n.k, alpha);
+			const lit = air.facing((across * sy - rise * toSun) / (Math.sqrt(across * across + rise * rise) || 1), m.lit);
+			at[j] = m.x + wx * o;
+			at[j + 1] = m.low + tall * (n.y - n.d * sink * flop);
+			at[j + 2] = m.z + wz * o;
+			at[j + 3] = m.run;
+			by[j] = m.worn;
+			by[j + 1] = n.v;
+			by[j + 2] = seed;
+			by[j + 3] = ARC.sand;
+			hue[j] = (dim[0] + sun[0] * lit) * n.k;
+			hue[j + 1] = (dim[1] + sun[1] * lit) * n.k;
+			hue[j + 2] = (dim[2] + sun[2] * lit) * n.k;
+			hue[j + 3] = m.alpha;
 		}
 	}
 }
@@ -121992,7 +123733,7 @@ var styleOf = (id, bones) => {
 	};
 };
 // src/view/strike.ts
-var twist$1 = (y, lean = 0, side = 0) => ({
+var twist = (y, lean = 0, side = 0) => ({
 	yaw: y * .42,
 	waistY: y * .48,
 	chestY: y * .62,
@@ -122079,13 +123820,13 @@ var cut$1 = (o) => {
 		tool: "blade",
 		lead: o.lead,
 		wind: {
-			...twist$1(-way * .95, (o.lean ?? .5) * .1, way * .12),
+			...twist(-way * .95, (o.lean ?? .5) * .1, way * .12),
 			pitch: -.05,
 			...COIL$1(o.lead),
 			...back
 		},
 		hit: {
-			...twist$1(way * .92, o.lean ?? .5, -way * .3),
+			...twist(way * .92, o.lean ?? .5, -way * .3),
 			pitch: .2,
 			roll: -way * .1,
 			...DRIVE$1(o.lead),
@@ -122109,7 +123850,7 @@ var flash = (way, tilt = .12) => {
 		apart: true,
 		swing: 4.5,
 		wind: {
-			...twist$1(-way * 1.15, .1),
+			...twist(-way * 1.15, .1),
 			pitch: .95,
 			roll: way * .3,
 			headX: -.55,
@@ -122119,7 +123860,7 @@ var flash = (way, tilt = .12) => {
 			...back
 		},
 		hit: {
-			...twist$1(way * 1.12, .3, -way * .16),
+			...twist(way * 1.12, .3, -way * .16),
 			pitch: .9,
 			roll: -way * .5,
 			headX: -.5,
@@ -122146,7 +123887,7 @@ var linger = (way) => {
 	return {
 		poise: true,
 		after: {
-			...twist$1(way * 1.25, .32, -way * .12),
+			...twist(way * 1.25, .32, -way * .12),
 			pitch: .24,
 			headX: -.12,
 			headY: -way * .6,
@@ -122207,7 +123948,7 @@ var BASE = {
 		tool: "blade",
 		lead: "L",
 		wind: {
-			...twist$1(-.25, -.85),
+			...twist(-.25, -.85),
 			pitch: -.14,
 			headX: .4,
 			...COIL$1("L"),
@@ -122220,7 +123961,7 @@ var BASE = {
 			])
 		},
 		hit: {
-			...twist$1(.18, 1.15),
+			...twist(.18, 1.15),
 			pitch: .28,
 			headX: -.7,
 			...DRIVE$1("L"),
@@ -122243,7 +123984,7 @@ var BASE = {
 		tool: "blade",
 		lead: "R",
 		wind: {
-			...twist$1(-.55, .85),
+			...twist(-.55, .85),
 			pitch: .2,
 			headX: -.5,
 			...COIL$1("R"),
@@ -122264,7 +124005,7 @@ var BASE = {
 			])
 		},
 		hit: {
-			...twist$1(.6, -.55),
+			...twist(.6, -.55),
 			pitch: -.1,
 			headX: -.1,
 			...lunge$1("R", 1.2, 1.4, -.3, .3, .9),
@@ -122295,7 +124036,7 @@ var BASE = {
 		lead: "R",
 		apart: true,
 		wind: {
-			...twist$1(-.95, .35),
+			...twist(-.95, .35),
 			pitch: .42,
 			headX: -.4,
 			...COIL$1("R"),
@@ -122307,7 +124048,7 @@ var BASE = {
 			])
 		},
 		hit: {
-			...twist$1(1, .45, -.24),
+			...twist(1, .45, -.24),
 			pitch: .46,
 			headX: -.3,
 			...DRIVE$1("R"),
@@ -122329,7 +124070,7 @@ var BASE = {
 		tool: "blade",
 		lead: "R",
 		wind: {
-			...twist$1(-1.05, .12),
+			...twist(-1.05, .12),
 			pitch: .04,
 			...COIL$1("R"),
 			py: -2.1,
@@ -122342,7 +124083,7 @@ var BASE = {
 			])
 		},
 		hit: {
-			...twist$1(.72, .25),
+			...twist(.72, .25),
 			pitch: .3,
 			headX: -.3,
 			...DRIVE$1("R"),
@@ -122408,7 +124149,7 @@ var FIST$1 = {
 		tool: "fistR",
 		lead: "R",
 		wind: {
-			...twist$1(-1, .12),
+			...twist(-1, .12),
 			...COIL$1("R"),
 			pz: -.9,
 			...armR([
@@ -122427,7 +124168,7 @@ var FIST$1 = {
 			lg: 1.2
 		},
 		hit: {
-			...twist$1(.95, .35),
+			...twist(.95, .35),
 			pitch: .24,
 			headX: -.3,
 			...DRIVE$1("R"),
@@ -122451,7 +124192,7 @@ var FIST$1 = {
 		tool: "fistL",
 		lead: "L",
 		wind: {
-			...twist$1(.6, .12),
+			...twist(.6, .12),
 			...COIL$1("L"),
 			pz: -.5,
 			...armL([
@@ -122470,7 +124211,7 @@ var FIST$1 = {
 			lg: 1.2
 		},
 		hit: {
-			...twist$1(-.7, .32),
+			...twist(-.7, .32),
 			pitch: .22,
 			headX: -.28,
 			...DRIVE$1("L"),
@@ -122494,7 +124235,7 @@ var FIST$1 = {
 		tool: "fistR",
 		lead: "R",
 		wind: {
-			...twist$1(-.95, .5, .2),
+			...twist(-.95, .5, .2),
 			pitch: .1,
 			...COIL$1("R"),
 			py: -3.2,
@@ -122512,7 +124253,7 @@ var FIST$1 = {
 			lg: 1.2
 		},
 		hit: {
-			...twist$1(.95, .5, -.12),
+			...twist(.95, .5, -.12),
 			pitch: .24,
 			headX: -.5,
 			...DRIVE$1("R"),
@@ -122536,7 +124277,7 @@ var FIST$1 = {
 		tool: "fistL",
 		lead: "L",
 		wind: {
-			...twist$1(1, .2, -.1),
+			...twist(1, .2, -.1),
 			...COIL$1("L"),
 			...armL([
 				.45,
@@ -122553,7 +124294,7 @@ var FIST$1 = {
 			lg: 1.2
 		},
 		hit: {
-			...twist$1(-1, .3, .2),
+			...twist(-1, .3, .2),
 			pitch: .18,
 			...DRIVE$1("L"),
 			...armL([
@@ -122575,7 +124316,7 @@ var FIST$1 = {
 		tool: "fistR",
 		lead: "R",
 		wind: {
-			...twist$1(-.7, .85, .15),
+			...twist(-.7, .85, .15),
 			...COIL$1("R"),
 			py: -3.4,
 			...armR([
@@ -122592,7 +124333,7 @@ var FIST$1 = {
 			lg: 1.2
 		},
 		hit: {
-			...twist$1(.75, -.6),
+			...twist(.75, -.6),
 			pitch: -.1,
 			headX: .1,
 			...lunge$1("R", 1.8, 1.8, -.2, .6, .9),
@@ -122623,7 +124364,7 @@ var FIST$1 = {
 		tool: "fistR",
 		lead: "R",
 		wind: {
-			...twist$1(-1.05, .1, .1),
+			...twist(-1.05, .1, .1),
 			...COIL$1("R"),
 			...armR([
 				-1.35,
@@ -122638,7 +124379,7 @@ var FIST$1 = {
 			])
 		},
 		hit: {
-			...twist$1(1, .45, -.25),
+			...twist(1, .45, -.25),
 			pitch: .18,
 			...DRIVE$1("R"),
 			...armR([
@@ -122658,7 +124399,7 @@ var FIST$1 = {
 		tool: "fistR",
 		lead: "R",
 		wind: {
-			...twist$1(-.95, .1),
+			...twist(-.95, .1),
 			...COIL$1("R"),
 			pz: -1,
 			...armR([
@@ -122673,7 +124414,7 @@ var FIST$1 = {
 			])
 		},
 		hit: {
-			...twist$1(.85, .3),
+			...twist(.85, .3),
 			pitch: .26,
 			headX: -.3,
 			...DRIVE$1("R"),
@@ -122695,7 +124436,7 @@ var FIST$1 = {
 		tool: "fistR",
 		lead: "L",
 		wind: {
-			...twist$1(-.5, -.8),
+			...twist(-.5, -.8),
 			pitch: -.12,
 			headX: .35,
 			...COIL$1("L"),
@@ -122713,7 +124454,7 @@ var FIST$1 = {
 			rg: 1.2
 		},
 		hit: {
-			...twist$1(.5, 1.1),
+			...twist(.5, 1.1),
 			pitch: .26,
 			headX: -.7,
 			...DRIVE$1("L"),
@@ -122736,7 +124477,7 @@ var FIST$1 = {
 		tool: "fistR",
 		lead: "L",
 		wind: {
-			...twist$1(0, -.35),
+			...twist(0, -.35),
 			pitch: -.06,
 			...COIL$1("L"),
 			py: -2.4,
@@ -122755,7 +124496,7 @@ var FIST$1 = {
 			lg: -.1
 		},
 		hit: {
-			...twist$1(0, .6),
+			...twist(0, .6),
 			pitch: .36,
 			headX: -.55,
 			...DRIVE$1("L"),
@@ -122778,7 +124519,7 @@ var FIST$1 = {
 		tool: "body",
 		lead: "L",
 		wind: {
-			...twist$1(.2, .3),
+			...twist(.2, .3),
 			pitch: .1,
 			...COIL$1("L"),
 			py: -2.8,
@@ -122795,7 +124536,7 @@ var FIST$1 = {
 			])
 		},
 		hit: {
-			...twist$1(-1.05, .35, .1),
+			...twist(-1.05, .35, .1),
 			pitch: .5,
 			roll: .14,
 			headX: -.35,
@@ -122819,7 +124560,7 @@ var FIST$1 = {
 		tool: "head",
 		lead: "L",
 		wind: {
-			...twist$1(0, -.6),
+			...twist(0, -.6),
 			pitch: -.14,
 			headX: .2,
 			...COIL$1("L"),
@@ -122836,7 +124577,7 @@ var FIST$1 = {
 			])
 		},
 		hit: {
-			...twist$1(0, .9),
+			...twist(0, .9),
 			pitch: .56,
 			headX: -.3,
 			...DRIVE$1("L"),
@@ -122858,7 +124599,7 @@ var FIST$1 = {
 		lead: "L",
 		turns: 1,
 		wind: {
-			...twist$1(-.75, .2),
+			...twist(-.75, .2),
 			...COIL$1("L"),
 			py: -2.6,
 			...armR([
@@ -122874,7 +124615,7 @@ var FIST$1 = {
 			])
 		},
 		hit: {
-			...twist$1(.35, .2),
+			...twist(.35, .2),
 			pitch: .05,
 			...LOOSE$1("L"),
 			py: -2,
@@ -122899,7 +124640,7 @@ var FIST$1 = {
 		press: 3,
 		at: [0, .4],
 		wind: {
-			...twist$1(.12, -.3),
+			...twist(.12, -.3),
 			pitch: -.16,
 			headX: .45,
 			py: 3.8,
@@ -122931,7 +124672,7 @@ var FIST$1 = {
 			])
 		},
 		hit: {
-			...twist$1(-.1, .3),
+			...twist(-.1, .3),
 			pitch: -.1,
 			headX: -.55,
 			py: 2.4,
@@ -122963,7 +124704,7 @@ var FIST$1 = {
 			])
 		},
 		after: {
-			...twist$1(0, .7),
+			...twist(0, .7),
 			pitch: .3,
 			headX: -.6,
 			...lunge$1("R", 3, 1.8, 3.4, 1.6, .4),
@@ -122994,7 +124735,7 @@ var FIST$1 = {
 		tool: "legR",
 		lead: "L",
 		wind: {
-			...twist$1(-.35, .35),
+			...twist(-.35, .35),
 			pitch: 0,
 			py: -1.6,
 			pz: -.6,
@@ -123023,7 +124764,7 @@ var FIST$1 = {
 			])
 		},
 		hit: {
-			...twist$1(.3, -.55),
+			...twist(.3, -.55),
 			pitch: -.42,
 			headX: .4,
 			py: -.9,
@@ -123057,7 +124798,7 @@ var FIST$1 = {
 		tool: "legR",
 		lead: "L",
 		wind: {
-			...twist$1(-.8, .15),
+			...twist(-.8, .15),
 			pitch: .06,
 			py: -1.8,
 			...legs([
@@ -123127,7 +124868,7 @@ var FIST$1 = {
 		flip: -1,
 		at: [0, 1.6],
 		wind: {
-			...twist$1(-.2, .65),
+			...twist(-.2, .65),
 			pitch: .2,
 			py: -3.2,
 			...legs([
@@ -123155,7 +124896,7 @@ var FIST$1 = {
 			])
 		},
 		hit: {
-			...twist$1(.1, -.3),
+			...twist(.1, -.3),
 			pitch: -.32,
 			headX: -.1,
 			py: .6,
@@ -123185,7 +124926,7 @@ var FIST$1 = {
 			])
 		},
 		after: {
-			...twist$1(0, -.2),
+			...twist(0, -.2),
 			pitch: -.2,
 			headX: -.1,
 			py: .2,
@@ -123218,7 +124959,7 @@ var FIST$1 = {
 		tool: "legR",
 		lead: "R",
 		wind: {
-			...twist$1(-.3, .45),
+			...twist(-.3, .45),
 			pitch: .2,
 			py: -.8,
 			...legs([
@@ -123246,7 +124987,7 @@ var FIST$1 = {
 			])
 		},
 		hit: {
-			...twist$1(.35, -.3),
+			...twist(.35, -.3),
 			pitch: -.75,
 			headX: .6,
 			py: .4,
@@ -123304,12 +125045,12 @@ var MAULS = {
 	R: "maulZ",
 	L: "maulZ"
 };
-var wide$4 = {
+var wide$3 = {
 	Lx: 1.3,
 	Rx: 1.3
 };
 var clasp = (up) => ({
-	...wide$4,
+	...wide$3,
 	...armR([
 		up,
 		.02,
@@ -123327,7 +125068,7 @@ var clasp = (up) => ({
 });
 var HEAVE$2 = {
 	...clasp(-1),
-	...twist$1(0, -.3),
+	...twist(0, -.3),
 	pitch: -.34,
 	headX: .3,
 	py: -1.2,
@@ -123344,7 +125085,7 @@ var HEAVE$2 = {
 		.42
 	])
 };
-var BACK$3 = armL([
+var BACK$2 = armL([
 	.55,
 	.1,
 	-1.95,
@@ -123432,9 +125173,9 @@ function sided(S, side) {
 }
 var RAM$2 = on(FIST$1.straight, {
 	heft: BOW,
-	both: wide$4,
+	both: wide$3,
 	wind: {
-		...twist$1(-.8, .12, .06),
+		...twist(-.8, .12, .06),
 		py: -2.2,
 		pz: -1,
 		...armR([
@@ -123449,7 +125190,7 @@ var RAM$2 = on(FIST$1.straight, {
 		])
 	},
 	hit: {
-		...twist$1(.42, .26),
+		...twist(.42, .26),
 		pitch: .2,
 		headX: -.3,
 		...lunge$1("R", 3.8, 3.8, 3, 1),
@@ -123468,11 +125209,11 @@ var RAM$2 = on(FIST$1.straight, {
 });
 var SWAY = on(FIST$1.swat, {
 	heft: BEAM,
-	both: wide$4,
+	both: wide$3,
 	sweep: true,
 	at: [-1.2, .4],
 	wind: {
-		...twist$1(-1.05, .12, .1),
+		...twist(-1.05, .12, .1),
 		py: -2.6,
 		...armR([
 			-.3,
@@ -123488,7 +125229,7 @@ var SWAY = on(FIST$1.swat, {
 		])
 	},
 	hit: {
-		...twist$1(.85, .3, -.16),
+		...twist(.85, .3, -.16),
 		pitch: .14,
 		py: -2.9,
 		...armR([
@@ -123507,13 +125248,13 @@ var SWAY = on(FIST$1.swat, {
 });
 var HEFTY = {
 	two: true,
-	both: wide$4
+	both: wide$3
 };
 var SPINDLE = {
 	tool: "barL",
 	lead: "L",
 	wind: {
-		...twist$1(.7, .05, .12),
+		...twist(.7, .05, .12),
 		...COIL$1("L"),
 		py: -2.6,
 		...armR([
@@ -123528,7 +125269,7 @@ var SPINDLE = {
 		])
 	},
 	hit: {
-		...twist$1(-.7, .18, -.14),
+		...twist(-.7, .18, -.14),
 		pitch: .1,
 		...DRIVE$1("L"),
 		py: -2.8,
@@ -123572,7 +125313,7 @@ var LEVER$1 = {
 };
 var SPEAR = {
 	...TWO,
-	both: wide$4,
+	both: wide$3,
 	swing: 4
 };
 var spear = (lead, y, dir, low = 0, lean = 0) => on(BASE.tsuki, {
@@ -123580,14 +125321,14 @@ var spear = (lead, y, dir, low = 0, lean = 0) => on(BASE.tsuki, {
 	lead,
 	wind: {
 		...COIL$1(lead),
-		...twist$1(-.86, .1 + lean),
+		...twist(-.86, .1 + lean),
 		pitch: -.02,
 		pz: -1.1,
 		py: -2 - low * .4
 	},
 	hit: {
 		...DRIVE$1(lead),
-		...twist$1(-.5, .26 + lean),
+		...twist(-.5, .26 + lean),
 		pitch: .2 + lean * .3,
 		headX: -.2,
 		pz: 1.6,
@@ -123611,7 +125352,7 @@ var THRUST = on(BASE.tsuki, {
 	swing: 4,
 	apart: true,
 	wind: {
-		...twist$1(-1.1, .05),
+		...twist(-1.1, .05),
 		pitch: 1,
 		headX: -.6,
 		py: -1.6,
@@ -123623,7 +125364,7 @@ var THRUST = on(BASE.tsuki, {
 		])
 	},
 	hit: {
-		...twist$1(.75, .05),
+		...twist(.75, .05),
 		pitch: 1.12,
 		headX: -.75,
 		py: -1.8,
@@ -123653,7 +125394,7 @@ var SHEATHE = {
 	about: true,
 	swing: 7,
 	wind: {
-		...twist$1(.55, .3),
+		...twist(.55, .3),
 		pitch: .12,
 		headX: -.5,
 		...lunge$1("L", 2.4, 3, 3.6, 0),
@@ -123677,7 +125418,7 @@ var SHEATHE = {
 		lg: -.2
 	},
 	hit: {
-		...twist$1(-.75, .55),
+		...twist(-.75, .55),
 		pitch: .18,
 		headX: .3,
 		...lunge$1("L", 2.8, 3.4, 4.6, .4),
@@ -123701,7 +125442,7 @@ var SHEATHE = {
 		lg: 1.2
 	},
 	after: {
-		...twist$1(-.6, .45),
+		...twist(-.6, .45),
 		pitch: .16,
 		headX: .34,
 		...lunge$1("L", 2.8, 3.4, 4.4, .4),
@@ -123826,7 +125567,7 @@ var STRIKES$1 = {
 				sailBack: -.3
 			},
 			after: {
-				...twist$1(.7, .3, -.2),
+				...twist(.7, .3, -.2),
 				...lunge$1("R", 4.2, 3.8, 3.2, 1.2),
 				pitch: .2,
 				...armL([
@@ -123854,7 +125595,7 @@ var STRIKES$1 = {
 	"cutwater.n": [
 		on(BASE.kesa, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: {
 				tilt: .75,
 				reach: 5.6
@@ -123862,7 +125603,7 @@ var STRIKES$1 = {
 		}),
 		on(BASE.gyaku, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: {
 				tilt: .3,
 				reach: 5.6
@@ -123870,7 +125611,7 @@ var STRIKES$1 = {
 		}),
 		on(BASE.dou, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			turns: 1,
 			arc: {
 				tilt: .16,
@@ -123879,9 +125620,9 @@ var STRIKES$1 = {
 		}),
 		on(BASE.kabuto, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			hit: {
-				...twist$1(.1, 1.05),
+				...twist(.1, 1.05),
 				py: -4.4,
 				pz: 1.6
 			},
@@ -123891,7 +125632,7 @@ var STRIKES$1 = {
 	"cutwater.f": [
 		on(BASE.tsuki, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			lance: {
 				wind: [
 					-2.6,
@@ -123907,17 +125648,17 @@ var STRIKES$1 = {
 		}),
 		on(BASE.tsuki, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			drill: "bore",
 			lead: "L",
 			wind: {
 				...DRIVE$1("L"),
-				...twist$1(.3, .4),
+				...twist(.3, .4),
 				pitch: .3
 			},
 			hit: {
 				...DRIVE$1("L"),
-				...twist$1(.55, .55),
+				...twist(.55, .55),
 				pitch: .48,
 				pz: 1.8,
 				py: -3.4
@@ -123937,13 +125678,13 @@ var STRIKES$1 = {
 		}),
 		on(BASE.age, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			wind: {
-				...twist$1(-.1, .9),
+				...twist(-.1, .9),
 				py: -3.8
 			},
 			hit: {
-				...twist$1(.2, -.7),
+				...twist(.2, -.7),
 				pitch: -.14
 			},
 			arc: {
@@ -123955,7 +125696,7 @@ var STRIKES$1 = {
 	"cutwater.s": [
 		on(BASE.gyaku, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: {
 				tilt: .1,
 				reach: 6.2
@@ -123964,7 +125705,7 @@ var STRIKES$1 = {
 		}),
 		on(BASE.kesa, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: {
 				tilt: .5,
 				reach: 6.2
@@ -123972,7 +125713,7 @@ var STRIKES$1 = {
 		}),
 		on(BASE.gyaku, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: {
 				tilt: .35,
 				reach: 5.8
@@ -123981,7 +125722,7 @@ var STRIKES$1 = {
 		}),
 		on(BASE.dou, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: {
 				tilt: .2,
 				reach: 6
@@ -123990,14 +125731,14 @@ var STRIKES$1 = {
 		}),
 		on(BASE.gyaku, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			turns: -1,
 			arc: {
 				tilt: .24,
 				reach: 6
 			},
 			hit: {
-				...twist$1(-1.15, .4, .2),
+				...twist(-1.15, .4, .2),
 				...lunge$1("L", 4.6, 4.2, 4.2, 1.6),
 				pitch: .3
 			}
@@ -124005,7 +125746,7 @@ var STRIKES$1 = {
 	],
 	"cutwater.d": [on(BASE.nuki, {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		arc: {
 			tilt: .12,
 			hand: [-1.75, 1.15],
@@ -124021,7 +125762,7 @@ var STRIKES$1 = {
 			lean: .75
 		}), {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: { reach: 5.6 }
 		}),
 		on(cut$1({
@@ -124032,12 +125773,12 @@ var STRIKES$1 = {
 			lean: .2
 		}), {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: { reach: 5.6 }
 		}),
 		on(BASE.dou, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			turns: 1,
 			arc: {
 				tilt: .05,
@@ -124052,7 +125793,7 @@ var STRIKES$1 = {
 			lean: .45
 		}), {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: {
 				hand: [.3, -2.2],
 				reach: 5.6,
@@ -124067,20 +125808,20 @@ var STRIKES$1 = {
 			lean: .1
 		}), {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			turns: 1,
 			arc: { reach: 5.8 }
 		}),
 		on(FULL_SWING, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			wind: {
-				...twist$1(-1.35, .35, .2),
+				...twist(-1.35, .35, .2),
 				py: -3.4,
 				pz: -1.3
 			},
 			hit: {
-				...twist$1(1.15, .1, -.3),
+				...twist(1.15, .1, -.3),
 				pitch: .02,
 				...lunge$1("R", 4, 3.6, 3, 1)
 			},
@@ -124090,7 +125831,7 @@ var STRIKES$1 = {
 	"cutwater.super": [
 		on(BASE.kesa, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			turns: 1,
 			arc: {
 				tilt: .45,
@@ -124099,7 +125840,7 @@ var STRIKES$1 = {
 		}),
 		on(BASE.gyaku, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			turns: -1,
 			arc: {
 				tilt: .2,
@@ -124108,7 +125849,7 @@ var STRIKES$1 = {
 		}),
 		on(BASE.dou, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			turns: 1,
 			arc: {
 				tilt: .12,
@@ -124117,15 +125858,15 @@ var STRIKES$1 = {
 		}),
 		on(BASE.age, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			wind: {
 				py: -4.6,
-				...twist$1(-.45, 1.1),
+				...twist(-.45, 1.1),
 				pitch: .3
 			},
 			hit: {
 				py: .4,
-				...twist$1(.45, -.7),
+				...twist(.45, -.7),
 				pitch: -.15
 			},
 			arc: {
@@ -124135,21 +125876,21 @@ var STRIKES$1 = {
 		}),
 		on(FULL_SWING, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			poise: true,
 			wind: {
-				...twist$1(-1.35, .35, .2),
+				...twist(-1.35, .35, .2),
 				pitch: .2,
 				py: -3.4,
 				pz: -1.3
 			},
 			hit: {
-				...twist$1(1.15, .2, -.3),
+				...twist(1.15, .2, -.3),
 				pitch: .06,
 				...lunge$1("R", 4.6, 4.2, 4.2, 1.4)
 			},
 			after: {
-				...twist$1(1.2, .3, -.2),
+				...twist(1.2, .3, -.2),
 				pitch: .1,
 				headY: -.5,
 				...lunge$1("R", 4.6, 4.2, 4.2, 1)
@@ -124162,15 +125903,15 @@ var STRIKES$1 = {
 	],
 	"cutwater.lift": [on(BASE.age, {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		wind: {
 			py: -4.6,
-			...twist$1(-.45, 1.15),
+			...twist(-.45, 1.15),
 			pitch: .3
 		},
 		hit: {
 			py: .9,
-			...twist$1(.45, -.72),
+			...twist(.45, -.72),
 			pitch: -.15
 		},
 		arc: {
@@ -124180,7 +125921,7 @@ var STRIKES$1 = {
 	})],
 	"cutwater.pass": [on(BASE.nuki, {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		arc: {
 			tilt: .22,
 			hand: [-1.75, 1.15],
@@ -124193,7 +125934,7 @@ var STRIKES$1 = {
 		},
 		hit: { pitch: .42 },
 		after: {
-			...twist$1(1.15, .2, -.1),
+			...twist(1.15, .2, -.1),
 			pitch: .12,
 			headY: -.5,
 			...lunge$1("R", 4.2, 4, 3.9, .6)
@@ -124207,7 +125948,7 @@ var STRIKES$1 = {
 		lean: .65
 	}), {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		arc: { reach: 5.6 }
 	}), on(cut$1({
 		tilt: .3,
@@ -124217,18 +125958,18 @@ var STRIKES$1 = {
 		lean: .25
 	}), {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		turns: -1,
 		arc: { reach: 5.9 },
 		hit: { py: -3.6 }
 	})],
-	"bollard.n": [on(FIST$1.hook, { both: wide$4 }), on(FIST$1.shove, { both: wide$4 })],
-	"bollard.f": [on(FIST$1.tackle, { both: wide$4 })],
+	"bollard.n": [on(FIST$1.hook, { both: wide$3 }), on(FIST$1.shove, { both: wide$3 })],
+	"bollard.f": [on(FIST$1.tackle, { both: wide$3 })],
 	"bollard.s": [on(FIST$1.swat, {
-		both: wide$4,
-		wind: { ...twist$1(-1.2, .15, .1) },
+		both: wide$3,
+		wind: { ...twist(-1.2, .15, .1) },
 		hit: {
-			...twist$1(1.1, .35, -.2),
+			...twist(1.1, .35, -.2),
 			...armR([
 				-1.3,
 				.12,
@@ -124237,13 +125978,13 @@ var STRIKES$1 = {
 			]),
 			py: -2.4
 		}
-	}), on(FIST$1.whirl, { both: wide$4 })],
+	}), on(FIST$1.whirl, { both: wide$3 })],
 	"bollard.b": [on(FIST$1.stomp, {})],
 	"bollard.d": [on(FIST$1.butt, {
-		both: wide$4,
-		wind: { ...twist$1(0, .2) },
+		both: wide$3,
+		wind: { ...twist(0, .2) },
 		hit: {
-			...twist$1(0, .5),
+			...twist(0, .5),
 			pitch: .5,
 			...armR([
 				-.9,
@@ -124265,7 +126006,7 @@ var STRIKES$1 = {
 	"fresnel.n": [FIST$1.swat, FIST$1.round],
 	"fresnel.f": [FIST$1.push],
 	"fresnel.s": [on(FIST$1.swat, { hit: {
-		...twist$1(1.1, .25, -.2),
+		...twist(1.1, .25, -.2),
 		...armR([
 			-1.35,
 			.1,
@@ -124295,7 +126036,7 @@ var STRIKES$1 = {
 	"fresnel.d": [FIST$1.flying],
 	"fresnel.lift": [on(FIST$1.push, {
 		wind: {
-			...twist$1(-.2, .5),
+			...twist(-.2, .5),
 			py: -2.6,
 			...legs([
 				.3,
@@ -124310,7 +126051,7 @@ var STRIKES$1 = {
 			])
 		},
 		hit: {
-			...twist$1(.15, -.65),
+			...twist(.15, -.65),
 			pitch: -.5,
 			py: .1,
 			...legs([
@@ -124411,7 +126152,7 @@ var STRIKES$1 = {
 			swing: 4,
 			poise: true,
 			wind: {
-				...twist$1(-.2, -.7),
+				...twist(-.2, -.7),
 				pitch: .5,
 				headX: -.5,
 				...legs([
@@ -124427,7 +126168,7 @@ var STRIKES$1 = {
 				])
 			},
 			hit: {
-				...twist$1(.1, .7),
+				...twist(.1, .7),
 				pitch: 1,
 				headX: -.7,
 				py: -2.4,
@@ -124461,7 +126202,7 @@ var STRIKES$1 = {
 					.9,
 					.24
 				]),
-				...twist$1(.1, .6),
+				...twist(.1, .6),
 				pitch: .3,
 				headX: -.4,
 				...armL([
@@ -124481,7 +126222,7 @@ var STRIKES$1 = {
 		lead: "L",
 		wind: {
 			py: -4,
-			...twist$1(-.35, .9)
+			...twist(-.35, .9)
 		},
 		hit: {
 			py: 1.2,
@@ -124502,15 +126243,15 @@ var STRIKES$1 = {
 	"fid.pass": [on(flash(1), linger(1))],
 	"sextant.n": [
 		on(BASE.kesa, {
-			both: BACK$3,
+			both: BACK$2,
 			arc: { tilt: .7 }
 		}),
 		on(BASE.gyaku, {
-			both: BACK$3,
+			both: BACK$2,
 			arc: { tilt: -.15 }
 		}),
 		on(BASE.kabuto, {
-			both: BACK$3,
+			both: BACK$2,
 			lead: "R",
 			wind: {
 				...COIL$1("R"),
@@ -124530,19 +126271,19 @@ var STRIKES$1 = {
 			-.1
 		])
 	} })],
-	"sextant.s": [on(BASE.gyaku, { both: BACK$3 }), on(BASE.age, { both: BACK$3 })],
-	"sextant.b": [on(BASE.age, { both: BACK$3 })],
-	"sextant.d": [on(BASE.nuki, { both: BACK$3 })],
+	"sextant.s": [on(BASE.gyaku, { both: BACK$2 }), on(BASE.age, { both: BACK$2 })],
+	"sextant.b": [on(BASE.age, { both: BACK$2 })],
+	"sextant.d": [on(BASE.nuki, { both: BACK$2 })],
 	"sextant.lift": [on(BASE.tsuki, {
-		both: BACK$3,
+		both: BACK$2,
 		wind: {
-			...twist$1(-.5, .7),
+			...twist(-.5, .7),
 			py: -4.2,
 			pitch: .16,
 			headX: -.5
 		},
 		hit: {
-			...twist$1(.3, -.75),
+			...twist(.3, -.75),
 			pitch: -.14,
 			headX: -.3,
 			...lunge$1("R", 2.2, 1.9, -.5, .8, .95),
@@ -124593,11 +126334,11 @@ var STRIKES$1 = {
 				tilt: .35,
 				...STAFF
 			},
-			both: wide$4
+			both: wide$3
 		}),
 		on(BASE.kabuto, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: CHOP$1,
 			hit: { py: -4.2 }
 		})
@@ -124622,7 +126363,7 @@ var STRIKES$1 = {
 	})],
 	"harpoon.s": [on(BASE.dou, {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		arc: {
 			tilt: .1,
 			...STAFF
@@ -124630,7 +126371,7 @@ var STRIKES$1 = {
 		hit: { py: -3.4 }
 	}), on(BASE.dou, {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		turns: 1,
 		arc: {
 			tilt: -.1,
@@ -124661,12 +126402,12 @@ var STRIKES$1 = {
 			lean: .3
 		}), {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: STAFF
 		}),
 		on(BASE.kabuto, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			arc: {
 				...CHOP$1,
 				tilt: 1.2
@@ -124686,7 +126427,7 @@ var STRIKES$1 = {
 		on(BASE.tsuki, {
 			twirl: 1,
 			wind: {
-				...twist$1(-1.25, -.1),
+				...twist(-1.25, -.1),
 				pitch: -.08,
 				py: -2.6,
 				pz: -1.8,
@@ -124700,7 +126441,7 @@ var STRIKES$1 = {
 			},
 			hit: {
 				...lunge$1("R", 5, 4.4, 4, 2.2),
-				...twist$1(.9, .4),
+				...twist(.9, .4),
 				pitch: .42,
 				...armL([
 					1.2,
@@ -124724,14 +126465,14 @@ var STRIKES$1 = {
 	],
 	"harpoon.lift": [on(BASE.age, {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		wind: {
 			py: -4.4,
-			...twist$1(-.75, .9)
+			...twist(-.75, .9)
 		},
 		hit: {
 			py: .5,
-			...twist$1(-.3, -.68),
+			...twist(-.3, -.68),
 			pitch: -.14
 		},
 		arc: {
@@ -124748,31 +126489,31 @@ var STRIKES$1 = {
 			swing: 6,
 			wind: {
 				...COIL$1("L"),
-				...twist$1(-.95, .2),
+				...twist(-.95, .2),
 				py: -2.8,
 				pz: -1.8
 			},
 			hit: {
 				...lunge$1("L", 4.4, 4.2, 4.2, 2.2),
-				...twist$1(-.45, .45),
+				...twist(-.45, .45),
 				pitch: .32
 			}
 		}),
 		on(BASE.tsuki, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			lead: "L",
 			drill: "bore",
 			trick: "none",
 			swing: 6,
 			wind: {
 				...lunge$1("L", 4.4, 4.2, 5.4, 2.2),
-				...twist$1(-.45, .62),
+				...twist(-.45, .62),
 				pitch: .36
 			},
 			hit: {
 				...lunge$1("L", 2.2, 2, .2, 0),
-				...twist$1(-.2, -.6),
+				...twist(-.2, -.6),
 				pitch: -.12,
 				headX: -.55,
 				...legs([
@@ -124812,9 +126553,9 @@ var STRIKES$1 = {
 		}),
 		on(BASE.kabuto, {
 			...TWO,
-			both: wide$4,
+			both: wide$3,
 			wind: {
-				...twist$1(-.2, -.95),
+				...twist(-.2, -.95),
 				pitch: -.12,
 				headX: -.4,
 				...feet(1.3, 1.2, 1.3, -1.8, .2, .4, .1),
@@ -124844,15 +126585,15 @@ var STRIKES$1 = {
 	"davit.n": [
 		on(FIST$1.straight, {
 			swing: 4,
-			both: wide$4
+			both: wide$3
 		}),
 		on(FIST$1.hook, {
 			swing: 4,
-			both: wide$4
+			both: wide$3
 		}),
 		on(mirrored(FIST$1.hook), {
 			swing: 4,
-			both: wide$4
+			both: wide$3
 		}),
 		on(FIST$1.upper, { swing: 4 }),
 		on(FIST$1.hammer, {
@@ -124864,7 +126605,7 @@ var STRIKES$1 = {
 				-.7
 			]) },
 			hit: {
-				...twist$1(0, 1.15),
+				...twist(0, 1.15),
 				...armL([
 					-.9,
 					.05,
@@ -124877,14 +126618,14 @@ var STRIKES$1 = {
 	"davit.f": [
 		on(FIST$1.straight, {
 			swing: 4,
-			both: wide$4
+			both: wide$3
 		}),
 		on(FIST$1.shove, {
 			swing: 4,
 			both: GLOVE
 		}),
 		on(FIST$1.shove, {
-			both: wide$4,
+			both: wide$3,
 			hit: {
 				pz: 2.4,
 				pitch: .44
@@ -124899,10 +126640,10 @@ var STRIKES$1 = {
 			both: GLOVE
 		}),
 		on(FIST$1.hammer, { swing: 4 }),
-		on(FIST$1.tackle, { both: wide$4 })
+		on(FIST$1.tackle, { both: wide$3 })
 	],
 	"davit.d": [on(FIST$1.shove, {
-		both: wide$4,
+		both: wide$3,
 		hit: {
 			pitch: .7,
 			py: -2.2
@@ -124917,7 +126658,7 @@ var STRIKES$1 = {
 			swing: 4,
 			both: GLOVE,
 			hit: {
-				...twist$1(1.2, .2),
+				...twist(1.2, .2),
 				pitch: .7
 			}
 		}),
@@ -124935,7 +126676,7 @@ var STRIKES$1 = {
 			both: GLOVE
 		}),
 		on(FIST$1.shove, {
-			both: wide$4,
+			both: wide$3,
 			hit: {
 				...lunge$1("L", 4.2, 4, 3.4, 1.8),
 				pitch: .5
@@ -124950,14 +126691,14 @@ var STRIKES$1 = {
 		]),
 		py: .6
 	} })],
-	"davit.drag": [on(FIST$1.tackle, { both: wide$4 })],
+	"davit.drag": [on(FIST$1.tackle, { both: wide$3 })],
 	"davit.slam": [
-		on(FIST$1.shove, { both: wide$4 }),
+		on(FIST$1.shove, { both: wide$3 }),
 		on(FIST$1.shove, {
 			apart: true,
 			wind: {
 				...clasp(-1.6),
-				...twist$1(0, .12),
+				...twist(0, .12),
 				pitch: -.05,
 				headX: 0,
 				py: -2.6,
@@ -124982,7 +126723,7 @@ var STRIKES$1 = {
 			poise: true,
 			wind: HEAVE$2,
 			hit: {
-				...twist$1(1.2, -.1),
+				...twist(1.2, -.1),
 				pitch: -.1,
 				roll: .16,
 				headX: -.1,
@@ -125012,7 +126753,7 @@ var STRIKES$1 = {
 				])
 			},
 			after: {
-				...twist$1(.7, .1),
+				...twist(.7, .1),
 				roll: .08,
 				headX: -.2,
 				headY: -.3,
@@ -125046,17 +126787,17 @@ var STRIKES$1 = {
 		on(FIST$1.hook, { swing: 4 }),
 		on(FIST$1.straight, {
 			swing: 4,
-			both: wide$4,
+			both: wide$3,
 			arc: {}
 		}),
 		on(FIST$1.upper, {})
 	],
-	"fender.f": [on(FIST$1.shove, { both: wide$4 })],
+	"fender.f": [on(FIST$1.shove, { both: wide$3 })],
 	"fender.s": [on(FIST$1.hook, {
 		swing: 4,
-		both: wide$4,
+		both: wide$3,
 		hit: {
-			...twist$1(-1.15, .3, .25),
+			...twist(-1.15, .3, .25),
 			...armL([
 				-1.4,
 				.2,
@@ -125066,13 +126807,13 @@ var STRIKES$1 = {
 		}
 	}), FIST$1.whirl],
 	"fender.b": [on(FIST$1.stomp, {})],
-	"fender.d": [on(FIST$1.tackle, { both: wide$4 })],
+	"fender.d": [on(FIST$1.tackle, { both: wide$3 })],
 	"fender.rush": [
 		on(FIST$1.hook, {
 			swing: 4,
 			both: GLOVE,
 			hit: {
-				...twist$1(-1.15, .24, .2),
+				...twist(-1.15, .24, .2),
 				pitch: .36,
 				headX: -.4,
 				...armL([
@@ -125084,14 +126825,14 @@ var STRIKES$1 = {
 			},
 			after: {
 				...GUARD,
-				...twist$1(.2, .2)
+				...twist(.2, .2)
 			}
 		}),
 		on(FIST$1.straight, {
 			swing: 4,
 			both: GLOVE,
 			wind: {
-				...twist$1(-1.3, 0),
+				...twist(-1.3, 0),
 				pitch: .7,
 				headX: -.6,
 				...armR([
@@ -125108,7 +126849,7 @@ var STRIKES$1 = {
 				])
 			},
 			hit: {
-				...twist$1(1.1, .1),
+				...twist(1.1, .1),
 				pitch: 1.05,
 				headX: -.85,
 				...legs([
@@ -125139,7 +126880,7 @@ var STRIKES$1 = {
 			swing: 4,
 			both: GLOVE,
 			wind: {
-				...twist$1(-.5, -.7),
+				...twist(-.5, -.7),
 				pitch: .1,
 				headX: -.1,
 				...legs([
@@ -125165,7 +126906,7 @@ var STRIKES$1 = {
 				])
 			},
 			hit: {
-				...twist$1(.55, .85),
+				...twist(.55, .85),
 				pitch: .46,
 				headX: -.75,
 				py: -3,
@@ -125186,7 +126927,7 @@ var STRIKES$1 = {
 			swing: 4,
 			both: GLOVE,
 			wind: {
-				...twist$1(-.9, 1, .15),
+				...twist(-.9, 1, .15),
 				pitch: .24,
 				py: -4.2,
 				...armR([
@@ -125201,7 +126942,7 @@ var STRIKES$1 = {
 				])
 			},
 			hit: {
-				...twist$1(.85, -.6),
+				...twist(.85, -.6),
 				pitch: -.12,
 				headX: .1,
 				...legs([
@@ -125227,7 +126968,7 @@ var STRIKES$1 = {
 				])
 			},
 			after: {
-				...twist$1(.5, -.3),
+				...twist(.5, -.3),
 				...armR([
 					-2.6,
 					.7,
@@ -125245,7 +126986,7 @@ var STRIKES$1 = {
 			swing: 4.5,
 			both: GLOVE,
 			wind: {
-				...twist$1(0, -1.1),
+				...twist(0, -1.1),
 				pitch: -.2,
 				headX: .5,
 				...legs([
@@ -125271,7 +127012,7 @@ var STRIKES$1 = {
 				])
 			},
 			hit: {
-				...twist$1(0, 1.2),
+				...twist(0, 1.2),
 				pitch: .7,
 				headX: -.5,
 				...legs([
@@ -125301,7 +127042,7 @@ var STRIKES$1 = {
 			swing: 4,
 			both: GLOVE,
 			wind: {
-				...twist$1(.5, .7),
+				...twist(.5, .7),
 				pitch: .4,
 				headX: -.9,
 				py: -4.4,
@@ -125318,7 +127059,7 @@ var STRIKES$1 = {
 				])
 			},
 			hit: {
-				...twist$1(-.85, .1),
+				...twist(-.85, .1),
 				pitch: 1.12,
 				headX: -.85,
 				headY: .5,
@@ -125346,7 +127087,7 @@ var STRIKES$1 = {
 				])
 			},
 			after: {
-				...twist$1(-.8, .1),
+				...twist(-.8, .1),
 				headY: .5,
 				...armL([
 					-1.5,
@@ -125365,7 +127106,7 @@ var STRIKES$1 = {
 			swing: 4,
 			both: GLOVE,
 			wind: {
-				...twist$1(-1.4, 0),
+				...twist(-1.4, 0),
 				pitch: .8,
 				headX: -.7,
 				...legs([
@@ -125393,7 +127134,7 @@ var STRIKES$1 = {
 				])
 			},
 			hit: {
-				...twist$1(1.25, .3),
+				...twist(1.25, .3),
 				pitch: .9,
 				headX: -.8,
 				...legs([
@@ -125421,7 +127162,7 @@ var STRIKES$1 = {
 				])
 			},
 			after: {
-				...twist$1(.7, -.3),
+				...twist(.7, -.3),
 				pitch: .12,
 				headX: -.1,
 				...legs([
@@ -125451,7 +127192,7 @@ var STRIKES$1 = {
 	],
 	"fender.slam": [on(FIST$1.hammer, {
 		wind: {
-			...twist$1(0, -1),
+			...twist(0, -1),
 			pitch: -.2,
 			py: .6,
 			...armR([
@@ -125468,7 +127209,7 @@ var STRIKES$1 = {
 			lg: 1.2
 		},
 		hit: {
-			...twist$1(0, 1.25),
+			...twist(0, 1.25),
 			pitch: .42,
 			py: -4.2,
 			...armR([
@@ -125487,7 +127228,7 @@ var STRIKES$1 = {
 	})],
 	"fender.throw": [
 		on(FIST$1.shove, {
-			both: wide$4,
+			both: wide$3,
 			hit: {
 				...armR([
 					-1.5,
@@ -125509,10 +127250,10 @@ var STRIKES$1 = {
 		}),
 		on(FIST$1.shove, {
 			sweep: true,
-			both: wide$4,
+			both: wide$3,
 			trick: "none",
 			wind: {
-				...twist$1(0, .8),
+				...twist(0, .8),
 				pitch: .24,
 				headX: -.5,
 				py: -4.2,
@@ -125531,7 +127272,7 @@ var STRIKES$1 = {
 				lg: .8
 			},
 			hit: {
-				...twist$1(0, -.45),
+				...twist(0, -.45),
 				pitch: -.1,
 				headX: .45,
 				...legs([
@@ -125559,7 +127300,7 @@ var STRIKES$1 = {
 				lg: 1.2
 			},
 			after: {
-				...twist$1(0, -.35),
+				...twist(0, -.35),
 				pitch: -.06,
 				headX: .4,
 				...legs([
@@ -125589,9 +127330,9 @@ var STRIKES$1 = {
 		}),
 		on(FIST$1.shove, {
 			sweep: true,
-			both: wide$4,
+			both: wide$3,
 			wind: {
-				...twist$1(0, -1),
+				...twist(0, -1),
 				pitch: -.22,
 				headX: .3,
 				...legs([
@@ -125619,7 +127360,7 @@ var STRIKES$1 = {
 				lg: 1.2
 			},
 			hit: {
-				...twist$1(0, 1.1),
+				...twist(0, 1.1),
 				pitch: .42,
 				headX: -.8,
 				...legs([
@@ -125647,7 +127388,7 @@ var STRIKES$1 = {
 				lg: 0
 			},
 			after: {
-				...twist$1(-.2, 1),
+				...twist(-.2, 1),
 				pitch: .36,
 				headX: -.7,
 				...legs([
@@ -125684,7 +127425,7 @@ var STRIKES$1 = {
 	]) } }), on(FIST$1.hammer, {})],
 	"foghorn.f": [on(FIST$1.push, {})],
 	"foghorn.s": [on(FIST$1.swat, { hit: {
-		...twist$1(1.05, .3, -.2),
+		...twist(1.05, .3, -.2),
 		...armR([
 			-1.3,
 			.1,
@@ -125694,26 +127435,26 @@ var STRIKES$1 = {
 	} }), on(FIST$1.whirl, {})],
 	"foghorn.b": [on(FIST$1.stomp, {})],
 	"foghorn.d": [on(FIST$1.butt, {
-		both: wide$4,
-		wind: { ...twist$1(0, -.3) },
+		both: wide$3,
+		wind: { ...twist(0, -.3) },
 		hit: {
-			...twist$1(0, -.3),
+			...twist(0, -.3),
 			pitch: .4,
 			headX: -.2
 		}
 	})],
 	"ballast.n": [on(FIST$1.hook, {
 		heft: FISTS$1,
-		both: wide$4
+		both: wide$3
 	}), on(FIST$1.straight, {
 		heft: FISTS$1,
-		both: wide$4
+		both: wide$3
 	})],
 	"ballast.f": [on(FIST$1.straight, {
 		heft: FISTS$1,
-		both: wide$4,
+		both: wide$3,
 		wind: {
-			...twist$1(-1.3, -.05, .1),
+			...twist(-1.3, -.05, .1),
 			py: -2.8,
 			pz: -1.7,
 			pitch: -.1,
@@ -125725,31 +127466,31 @@ var STRIKES$1 = {
 			])
 		},
 		hit: {
-			...twist$1(1.1, .45),
+			...twist(1.1, .45),
 			pitch: .36,
 			...lunge$1("R", 4.2, 3.8, 3.2, 2)
 		}
 	})],
 	"ballast.s": [on(FIST$1.swat, {
 		heft: { R: "maulX" },
-		both: wide$4,
+		both: wide$3,
 		wind: {
-			...twist$1(-1.25, .15, .1),
+			...twist(-1.25, .15, .1),
 			py: -2.4
 		},
 		hit: {
-			...twist$1(1, .35, -.2),
+			...twist(1, .35, -.2),
 			py: -2.8
 		}
 	}), on(FIST$1.whirl, {
 		heft: MAULS,
-		both: wide$4
+		both: wide$3
 	})],
 	"ballast.d": [on(FIST$1.swat, {
 		apart: true,
 		heft: { R: "maulX" },
 		wind: {
-			...twist$1(-1.3, .35),
+			...twist(-1.3, .35),
 			pitch: .36,
 			headX: -.4,
 			py: -2.6,
@@ -125760,7 +127501,7 @@ var STRIKES$1 = {
 			])
 		},
 		hit: {
-			...twist$1(1.05, .45, -.22),
+			...twist(1.05, .45, -.22),
 			pitch: .42,
 			headX: -.3,
 			...lunge$1("R", 3.6, 3.6, 3.2, 1)
@@ -125770,37 +127511,37 @@ var STRIKES$1 = {
 		on(FIST$1.hook, {
 			heft: FISTS$1,
 			swing: 4,
-			both: wide$4
+			both: wide$3
 		}),
 		on(FIST$1.body, {
 			heft: FISTS$1,
 			swing: 4,
-			both: wide$4
+			both: wide$3
 		}),
 		on(FIST$1.jab, {
 			heft: FISTS$1,
 			swing: 4,
-			both: wide$4
+			both: wide$3
 		}),
 		on(FIST$1.hammer, {
 			heft: FISTS$1,
 			swing: 4,
-			both: wide$4
+			both: wide$3
 		}),
 		on(FIST$1.hook, {
 			heft: FISTS$1,
 			swing: 4,
-			both: wide$4,
+			both: wide$3,
 			hit: {
-				...twist$1(-1.15, .45, .25),
+				...twist(-1.15, .45, .25),
 				py: -3.4
 			}
 		}),
 		on(FIST$1.straight, {
 			heft: FISTS$1,
-			both: wide$4,
+			both: wide$3,
 			wind: {
-				...twist$1(-1.4, -.1, .1),
+				...twist(-1.4, -.1, .1),
 				py: -3.4,
 				pz: -1.9,
 				pitch: -.12,
@@ -125818,7 +127559,7 @@ var STRIKES$1 = {
 				])
 			},
 			hit: {
-				...twist$1(1.15, .5),
+				...twist(1.15, .5),
 				pitch: .4,
 				...lunge$1("R", 4.4, 3.8, 3.4, 2.2)
 			}
@@ -125829,7 +127570,7 @@ var STRIKES$1 = {
 		sweep: true,
 		swing: 6,
 		wind: {
-			...twist$1(0, 1),
+			...twist(0, 1),
 			pitch: .3,
 			headX: -.6,
 			py: -3.8,
@@ -125847,7 +127588,7 @@ var STRIKES$1 = {
 			lg: 1.2
 		},
 		hit: {
-			...twist$1(0, -.7),
+			...twist(0, -.7),
 			pitch: -.14,
 			headX: .15,
 			...armR([
@@ -125868,7 +127609,7 @@ var STRIKES$1 = {
 	"outrigger.f": [on(FIST$1.shove, {
 		tool: "body",
 		both: {
-			...wide$4,
+			...wide$3,
 			...RIGID
 		},
 		heft: {
@@ -125877,7 +127618,7 @@ var STRIKES$1 = {
 		},
 		at: [0, .6],
 		wind: {
-			...twist$1(0, .3),
+			...twist(0, .3),
 			pitch: .08,
 			headX: -.3,
 			py: -3.5,
@@ -125898,7 +127639,7 @@ var STRIKES$1 = {
 			lg: 1.2
 		},
 		hit: {
-			...twist$1(0, .12),
+			...twist(0, .12),
 			pitch: .2,
 			headX: -.34,
 			...lunge$1("L", 4.2, 4, 2.9, 1.8),
@@ -125923,7 +127664,7 @@ var STRIKES$1 = {
 	"outrigger.s": [SWAY, on(FIST$1.whirl, {
 		heft: BEAMS,
 		both: {
-			...wide$4,
+			...wide$3,
 			...RIGID
 		},
 		hit: {
@@ -125941,12 +127682,12 @@ var STRIKES$1 = {
 	})],
 	"outrigger.b": [on(FIST$1.hammer, {
 		heft: BEAMS,
-		both: wide$4,
+		both: wide$3,
 		sweep: true,
 		swing: 6,
 		at: [0, 4.2],
 		wind: {
-			...twist$1(0, -.85),
+			...twist(0, -.85),
 			pitch: -.12,
 			headX: .3,
 			py: -.2,
@@ -125966,7 +127707,7 @@ var STRIKES$1 = {
 			lg: 1.2
 		},
 		hit: {
-			...twist$1(0, 1.05),
+			...twist(0, 1.05),
 			pitch: .24,
 			headX: -.7,
 			py: -3.8,
@@ -125988,7 +127729,7 @@ var STRIKES$1 = {
 	"outrigger.d": [on(SWAY, {
 		apart: true,
 		wind: {
-			...twist$1(-1.2, .3),
+			...twist(-1.2, .3),
 			pitch: .32,
 			headX: -.4,
 			py: -2.8,
@@ -126001,7 +127742,7 @@ var STRIKES$1 = {
 			rf: 1
 		},
 		hit: {
-			...twist$1(1, .4, -.2),
+			...twist(1, .4, -.2),
 			pitch: .36,
 			headX: -.3,
 			...lunge$1("R", 3.6, 3.6, 3.2, 1)
@@ -126011,7 +127752,7 @@ var STRIKES$1 = {
 		apart: true,
 		heft: BEAMS,
 		wind: {
-			...twist$1(-1, .3),
+			...twist(-1, .3),
 			pitch: .7,
 			headX: -.5,
 			py: -2.4,
@@ -126030,7 +127771,7 @@ var STRIKES$1 = {
 			...RIGID
 		},
 		hit: {
-			...twist$1(1, .3, -.2),
+			...twist(1, .3, -.2),
 			pitch: .46,
 			headX: -.3,
 			...lunge$1("R", 3.8, 3.8, 3.2, .8),
@@ -126051,12 +127792,12 @@ var STRIKES$1 = {
 	})],
 	"outrigger.lift": [on(FIST$1.upper, {
 		heft: BEAMS,
-		both: wide$4,
+		both: wide$3,
 		sweep: true,
 		swing: 6,
 		at: [0, -3.4],
 		wind: {
-			...twist$1(0, .85),
+			...twist(0, .85),
 			pitch: .24,
 			headX: -.55,
 			py: -4.6,
@@ -126075,7 +127816,7 @@ var STRIKES$1 = {
 			lg: 1.2
 		},
 		hit: {
-			...twist$1(0, -.55),
+			...twist(0, -.55),
 			pitch: -.12,
 			headX: .1,
 			...armR([
@@ -126127,7 +127868,7 @@ var STRIKES$1 = {
 	"skipjack.f": [on(BASE.tsuki, {
 		swing: 5,
 		wind: {
-			...twist$1(-1.15, .3),
+			...twist(-1.15, .3),
 			pitch: .16,
 			py: -3.2,
 			pz: -1.4,
@@ -126142,7 +127883,7 @@ var STRIKES$1 = {
 		},
 		hit: {
 			...lunge$1("R", 4.8, 4.4, 4, 1.9),
-			...twist$1(.8, .3),
+			...twist(.8, .3),
 			pitch: .46,
 			headX: -.5,
 			sail: .1,
@@ -126189,7 +127930,7 @@ var STRIKES$1 = {
 			py: -3.9
 		},
 		after: {
-			...twist$1(1.15, .3, -.1),
+			...twist(1.15, .3, -.1),
 			pitch: .2,
 			headY: -.5,
 			...lunge$1("R", 4.2, 4, 4.2, .6),
@@ -126214,7 +127955,7 @@ var STRIKES$1 = {
 			arc: { tilt: -.8 },
 			hit: {
 				py: .6,
-				...twist$1(-.9, -.3)
+				...twist(-.9, -.3)
 			}
 		}),
 		on(BASE.kesa, {
@@ -126249,7 +127990,7 @@ var STRIKES$1 = {
 		on(BASE.tsuki, {
 			turns: 1,
 			wind: {
-				...twist$1(-1.2, .4),
+				...twist(-1.2, .4),
 				py: -4,
 				pz: -1.6,
 				sail: 1.2,
@@ -126257,7 +127998,7 @@ var STRIKES$1 = {
 			},
 			hit: {
 				...lunge$1("R", 5, 4.4, 4.2, 2.1),
-				...twist$1(.85, .35),
+				...twist(.85, .35),
 				pitch: .5,
 				headX: -.5,
 				sail: .1,
@@ -126285,13 +128026,13 @@ var STRIKES$1 = {
 	"skipjack.lift": [on(BASE.age, {
 		wind: {
 			py: -4.6,
-			...twist$1(-.5, 1.15),
+			...twist(-.5, 1.15),
 			pitch: .32,
 			headX: -.6
 		},
 		hit: {
 			py: .8,
-			...twist$1(.45, -.68),
+			...twist(.45, -.68),
 			pitch: -.14,
 			sail: 1.3,
 			sailUp: .9
@@ -126317,7 +128058,7 @@ var STRIKES$1 = {
 			sailUp: .3
 		},
 		after: {
-			...twist$1(1.2, .3, -.1),
+			...twist(1.2, .3, -.1),
 			pitch: .16,
 			headY: -.55,
 			...lunge$1("R", 4.4, 4, 4, .5),
@@ -126342,7 +128083,7 @@ var STRIKES$1 = {
 			sail: .8
 		},
 		after: {
-			...twist$1(1.15, .3),
+			...twist(1.15, .3),
 			pitch: .2,
 			headY: -.5,
 			...lunge$1("R", 4.4, 4.2, 4.2, .4),
@@ -126375,7 +128116,7 @@ var STRIKES$1 = {
 	"limpet.d": [on(FIST$1.butt, {
 		both: { pack: .8 },
 		hit: {
-			...twist$1(0, 1.1),
+			...twist(0, 1.1),
 			pitch: .7
 		}
 	})],
@@ -126383,12 +128124,12 @@ var STRIKES$1 = {
 		...HEFTY,
 		swing: 5,
 		wind: {
-			...twist$1(-.95, .2),
+			...twist(-.95, .2),
 			py: -3,
 			pz: -1.4
 		},
 		hit: {
-			...twist$1(.55, .4),
+			...twist(.55, .4),
 			pitch: .36,
 			py: -3.4,
 			pz: 1.8
@@ -126540,11 +128281,11 @@ var STRIKES$1 = {
 	"capstan.b": [on(BASE.kabuto, {
 		...HEFTY,
 		wind: {
-			...twist$1(-.2, -1),
+			...twist(-.2, -1),
 			py: .3
 		},
 		hit: {
-			...twist$1(.14, 1.2),
+			...twist(.14, 1.2),
 			py: -4.8,
 			pz: 1.7
 		},
@@ -126594,7 +128335,7 @@ var STRIKES$1 = {
 		lead: "R",
 		apart: true,
 		wind: {
-			...twist$1(0, -.1),
+			...twist(0, -.1),
 			pitch: 1.05,
 			headX: -.8,
 			...legs([
@@ -126616,7 +128357,7 @@ var STRIKES$1 = {
 			hold: 1
 		},
 		hit: {
-			...twist$1(0, -.1),
+			...twist(0, -.1),
 			pitch: 1.4,
 			headX: -1,
 			...legs([
@@ -126638,7 +128379,7 @@ var STRIKES$1 = {
 			hold: 1
 		},
 		after: {
-			...twist$1(.2, .2),
+			...twist(.2, .2),
 			pitch: .5,
 			headX: -.5,
 			...legs([
@@ -126703,11 +128444,11 @@ var STRIKES$1 = {
 		lead: side > 0 ? "R" : "L",
 		wind: {
 			...SPINDLE.wind,
-			...twist$1(side * .5, .1, side * .16)
+			...twist(side * .5, .1, side * .16)
 		},
 		hit: {
 			...SPINDLE.hit,
-			...twist$1(-side * .55, .2, -side * .2),
+			...twist(-side * .55, .2, -side * .2),
 			...lunge$1(side > 0 ? "R" : "L", 2, 2, 2.4, .8)
 		},
 		reel: [
@@ -126731,12 +128472,12 @@ var STRIKES$1 = {
 		...HEFTY,
 		swing: 5,
 		wind: {
-			...twist$1(-1.1, .25),
+			...twist(-1.1, .25),
 			py: -3.6,
 			pz: -1.8
 		},
 		hit: {
-			...twist$1(.6, .45),
+			...twist(.6, .45),
 			...lunge$1("R", 4.4, 4.2, 3.7, 1.9),
 			pitch: .42
 		},
@@ -126757,12 +128498,12 @@ var STRIKES$1 = {
 		...HEFTY,
 		wind: {
 			py: -4.4,
-			...twist$1(-.4, 1.1),
+			...twist(-.4, 1.1),
 			pitch: .28
 		},
 		hit: {
 			py: .6,
-			...twist$1(.4, -.7),
+			...twist(.4, -.7),
 			pitch: -.14
 		},
 		arc: {
@@ -126806,11 +128547,11 @@ var STRIKES$1 = {
 			tool: "pole",
 			lead: "L",
 			wind: {
-				...twist$1(.95, .1),
+				...twist(.95, .1),
 				...COIL$1("L")
 			},
 			hit: {
-				...twist$1(-.95, .35, .25),
+				...twist(-.95, .35, .25),
 				...DRIVE$1("L")
 			},
 			arc: {
@@ -126888,7 +128629,7 @@ var DROP = on(FIST$1.stomp, {
 	apart: true,
 	heat: .3,
 	wind: {
-		...twist$1(0, .45),
+		...twist(0, .45),
 		pitch: .08,
 		headX: .3,
 		py: .4,
@@ -126916,7 +128657,7 @@ var DROP = on(FIST$1.stomp, {
 		])
 	},
 	hit: {
-		...twist$1(0, .1),
+		...twist(0, .1),
 		pitch: -.1,
 		headX: -.5,
 		py: .5,
@@ -126947,7 +128688,7 @@ var DROP = on(FIST$1.stomp, {
 	},
 	after: {
 		...feet(1.7, 1, 1.7, -1, .35, .4, .2),
-		...twist$1(0, .75),
+		...twist(0, .75),
 		py: -4.4,
 		pz: .2,
 		pitch: .24,
@@ -126972,7 +128713,7 @@ var MIGHT = {
 		dart: true,
 		wake: 18,
 		rise: {
-			...twist$1(-.1, .4),
+			...twist(-.1, .4),
 			pitch: .3,
 			headX: -.2,
 			...legs([
@@ -126996,7 +128737,7 @@ var MIGHT = {
 			sailBack: .95
 		},
 		wind: {
-			...twist$1(-.3, .5),
+			...twist(-.3, .5),
 			pitch: .2,
 			headX: -.3,
 			...legs([
@@ -127015,7 +128756,7 @@ var MIGHT = {
 			sailBack: -.2
 		},
 		hit: {
-			...twist$1(.3, .95),
+			...twist(.3, .95),
 			pitch: .36,
 			headX: -.8,
 			...legs([
@@ -127037,7 +128778,7 @@ var MIGHT = {
 		},
 		after: {
 			...lunge$1("L", 3.2, 2.8, 4.6, 1.2),
-			...twist$1(.4, .9),
+			...twist(.4, .9),
 			pitch: .26,
 			headX: -.8,
 			sail: .25,
@@ -127057,13 +128798,13 @@ var MIGHT = {
 	}) },
 	"cutwater.b": { strike: on(BASE.kabuto, {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		turns: -1,
 		trail: "side",
 		reap: true,
 		wake: 12,
 		rise: {
-			...twist$1(.7, .25),
+			...twist(.7, .25),
 			pitch: .12,
 			headX: -.3,
 			...legs([
@@ -127084,7 +128825,7 @@ var MIGHT = {
 			])
 		},
 		wind: {
-			...twist$1(-.2, -.85),
+			...twist(-.2, -.85),
 			pitch: -.1,
 			headX: -.3,
 			...legs([
@@ -127100,7 +128841,7 @@ var MIGHT = {
 			])
 		},
 		hit: {
-			...twist$1(.08, .98),
+			...twist(.08, .98),
 			pitch: .46,
 			headX: -.75,
 			...legs([
@@ -127119,7 +128860,7 @@ var MIGHT = {
 		},
 		after: {
 			...lunge$1("L", 3, 3, 4.6, 1.4),
-			...twist$1(.05, .84),
+			...twist(.05, .84),
 			pitch: .34,
 			headX: -.8,
 			Lx: 1.7,
@@ -127134,15 +128875,15 @@ var MIGHT = {
 	}) },
 	"cutwater.spshot": { strike: on(BASE.age, {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		wind: {
-			...twist$1(-.1, 1.25),
+			...twist(-.1, 1.25),
 			py: -4.6,
 			pz: -.6,
 			pitch: .3
 		},
 		hit: {
-			...twist$1(.1, -.85),
+			...twist(.1, -.85),
 			py: -.8,
 			pz: 1.8,
 			pitch: -.1
@@ -127154,15 +128895,15 @@ var MIGHT = {
 	}) },
 	"cutwater.cm": { strike: on(BASE.kabuto, {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		wind: {
-			...twist$1(-.9, -.5),
+			...twist(-.9, -.5),
 			pitch: .24
 		},
 		hit: {
 			py: -4.8,
 			pz: 1.9,
-			...twist$1(.3, 1.3)
+			...twist(.3, 1.3)
 		},
 		arc: {
 			tilt: 1.2,
@@ -127177,7 +128918,7 @@ var MIGHT = {
 		dart: true,
 		trail: "lift",
 		rise: {
-			...twist$1(0, -.2),
+			...twist(0, -.2),
 			pitch: -.3,
 			headX: -.2,
 			...legs([
@@ -127198,7 +128939,7 @@ var MIGHT = {
 			])
 		},
 		wind: {
-			...twist$1(-.75, .05),
+			...twist(-.75, .05),
 			pitch: .35,
 			headX: -.3,
 			...legs([
@@ -127214,7 +128955,7 @@ var MIGHT = {
 			])
 		},
 		hit: {
-			...twist$1(-.35, .2),
+			...twist(-.35, .2),
 			pitch: .95,
 			headX: -.8,
 			...legs([
@@ -127233,7 +128974,7 @@ var MIGHT = {
 		},
 		after: {
 			...feet(1.5, 1.2, 1.5, -2.2, .3, .45, .6),
-			...twist$1(-.1, .8),
+			...twist(-.1, .8),
 			py: -5,
 			pz: .6,
 			pitch: .24,
@@ -127259,9 +129000,9 @@ var MIGHT = {
 	}) },
 	"harpoon.super": { strike: on(BASE.kabuto, {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		wind: {
-			...twist$1(-.3, -1),
+			...twist(-.3, -1),
 			...legs([
 				1.1,
 				1.7,
@@ -127283,7 +129024,7 @@ var MIGHT = {
 	}) },
 	"harpoon.sub.a": { strike: on(BASE.dou, {
 		...TWO,
-		both: wide$4,
+		both: wide$3,
 		turns: 1,
 		arc: {
 			tilt: .12,
@@ -127306,21 +129047,21 @@ var MIGHT = {
 		}
 	}) },
 	"davit.spmelee": { strike: on(FIST$1.shove, {
-		both: wide$4,
+		both: wide$3,
 		hit: {
 			pitch: .55,
 			py: -2.6
 		}
 	}) },
 	"davit.spmelee.side": { strike: on(FIST$1.whirl, {
-		both: wide$4,
+		both: wide$3,
 		turns: 3
 	}) },
 	"davit.b": { strike: on(FIST$1.hammer, {
 		leap: true,
 		flip: 1,
 		rise: {
-			...twist$1(0, -.5),
+			...twist(0, -.5),
 			pitch: -.12,
 			headX: .2,
 			...legs([
@@ -127351,7 +129092,7 @@ var MIGHT = {
 			-.7
 		]) },
 		hit: {
-			...twist$1(0, 1.2),
+			...twist(0, 1.2),
 			py: -4.4,
 			...armL([
 				-.9,
@@ -127362,7 +129103,7 @@ var MIGHT = {
 		}
 	}) },
 	"fender.spmelee.fore": { strike: on(FIST$1.tackle, {
-		both: wide$4,
+		both: wide$3,
 		hit: {
 			pitch: .6,
 			py: -2.4
@@ -127371,7 +129112,7 @@ var MIGHT = {
 	"fender.bound": { strike: on(FIST$1.stomp, {
 		flip: 2,
 		wind: {
-			...twist$1(0, .5),
+			...twist(0, .5),
 			pitch: .1,
 			headX: .35,
 			py: .4,
@@ -127401,7 +129142,7 @@ var MIGHT = {
 			])
 		},
 		hit: {
-			...twist$1(0, .15),
+			...twist(0, .15),
 			pitch: -.24,
 			headX: -.55,
 			py: .6,
@@ -127431,7 +129172,7 @@ var MIGHT = {
 			])
 		},
 		after: {
-			...twist$1(0, .4),
+			...twist(0, .4),
 			pitch: 0,
 			headX: -.4,
 			py: .2,
@@ -127477,7 +129218,7 @@ var MIGHT = {
 			sailUp: .5
 		},
 		after: {
-			...twist$1(.3, .45),
+			...twist(.3, .45),
 			pitch: -.42,
 			headX: .05,
 			py: -.4,
@@ -127505,7 +129246,7 @@ var MIGHT = {
 	"outrigger.spmelee": { strike: on(FIST$1.whirl, {
 		heft: BEAMS,
 		both: {
-			...wide$4,
+			...wide$3,
 			...RIGID
 		},
 		wind: { py: -3.4 },
@@ -127529,7 +129270,7 @@ var MIGHT = {
 		heat: .3,
 		wheel: 1,
 		rise: {
-			...twist$1(0, -.2),
+			...twist(0, -.2),
 			pitch: -.05,
 			headX: .1,
 			...legs([
@@ -127557,7 +129298,7 @@ var MIGHT = {
 			lg: 1.2
 		},
 		wind: {
-			...twist$1(0, -.75),
+			...twist(0, -.75),
 			pitch: -.3,
 			headX: .1,
 			...legs([
@@ -127585,7 +129326,7 @@ var MIGHT = {
 			lg: 1.2
 		},
 		hit: {
-			...twist$1(0, .75),
+			...twist(0, .75),
 			pitch: .6,
 			headX: -.85,
 			...legs([
@@ -127616,7 +129357,7 @@ var MIGHT = {
 		},
 		after: {
 			...feet(1.9, 1.4, 1.9, -1.2, .3, .45, .2),
-			...twist$1(0, .7),
+			...twist(0, .7),
 			py: -4.4,
 			pitch: .42,
 			headX: -.85,
@@ -130614,7 +132355,7 @@ var DEVICE_NAME = {
 	pad1: "パッド 2"
 };
 var isPad = (id) => id === "pad0" || id === "pad1";
-var PAD$1 = {
+var PAD = {
 	up: "b12",
 	down: "b13",
 	left: "b14",
@@ -130663,8 +132404,8 @@ var defaultBindings = () => ({
 		order: "Numpad7",
 		pause: "NumpadEnter"
 	},
-	pad0: { ...PAD$1 },
-	pad1: { ...PAD$1 }
+	pad0: { ...PAD },
+	pad1: { ...PAD }
 });
 function assign(set, action, code) {
 	const other = ACTIONS.find((a) => a !== action && set[a] === code) ?? null;
@@ -131131,1647 +132872,6 @@ var Devices = class {
 		};
 	}
 };
-// node_modules/.pnpm/meshoptimizer@1.3.0/node_modules/meshoptimizer/meshopt_decoder.mjs
-var MeshoptDecoder = (function() {
-	var wasm_base = "b9H79Tebbbe8Fv9Gbb9Gvuuuuueu9Giuuub9Geueu9Giuuueuixkbeeeddddillviebeoweuecj:Gdkr;Neqo9TW9T9VV95dbH9F9F939H79T9F9J9H229F9Jt9VV7bb8A9TW79O9V9Wt9F9KW9J9V9KW9wWVtW949c919M9MWVbeY9TW79O9V9Wt9F9KW9J9V9KW69U9KW949c919M9MWVbdE9TW79O9V9Wt9F9KW9J9V9KW69U9KW949tWG91W9U9JWbiL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9p9JtblK9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9r919HtbvL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVT949WboY9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVJ9V29VVbrl79IV9Rbwq;X8:kdbk:kYi5ud9:du8Jjjjjbcjq9Rgv8Kjjjjbc9:hodnalTmbcuhoaiRbbgrc;WeGc:Ge9hmbarcsGgwce0mbc9:hoalcufadcd4cbawEgDadfgrcKcaawEgqaraq0Egk6mbaicefhxcj;abad9Uc;WFbGcjdadca0EhmaialfgPar9Rgoadfhsavaoadz:jjjjbgzceVhHcbhOdndninaeaO9nmeaPax9RaD6mdamaeaO9RaOamfgoae6EgAcsfglc9WGhCaAcethXaxaDfhiaOaeaoaeao6E9RhQalcl4cifcd4hLazcjdfaAfhKcbhYabaOad2fg8AhEaHh3incbh5dnawTmbaxaYcd4fRbbh5kcbh8Eazcjdfhqinaih8Fdndndndna5a8Ecet4ciGgoc9:fPdebdkaPa8F9RaA6mrazcjdfa8EaA2fa8FaAz:jjjjb8Aa8FaAfhixdkazcjdfa8EaA2fcbaAz:kjjjb8Aa8FhixekaPa8F9RaL6mva8FaLfhidnaCTmbaPai9RcK6mbaocdtc:q:G:cjbfcj:G:cjbawEhaczhrcbhlinargoc9Wfghaqfhrdndndndndndnaaa8Fahco4fRbbalcoG4ciGcdtfydbPDbedvivvvlvkar9cb83bwar9cb83bbxlkarcbaiRbdai8Xbb9c:c:qj:bw9:9c:q;c1:I1e:d9c:b:c:e1z9:gg9cjjjjjz:dg8J9qE86bbaqaofgrcGfcbaicdfa8J9c8N1:NfghRbbag9cjjjjjw:dg8J9qE86bbarcVfcbaha8J9c8M1:NfghRbbag9cjjjjjl:dg8J9qE86bbarc7fcbaha8J9c8L1:NfghRbbag9cjjjjjd:dg8J9qE86bbarctfcbaha8J9c8K1:NfghRbbag9cjjjjje:dg8J9qE86bbarc91fcbaha8J9c8J1:NfghRbbag9cjjjj;ab:dg8J9qE86bbarc4fcbaha8J9cg1:NfghRbbag9cjjjja:dg8J9qE86bbarc93fcbaha8J9ch1:NfghRbbag9cjjjjz:dgg9qE86bbarc94fcbahag9ca1:NfghRbbai8Xbe9c:c:qj:bw9:9c:q;c1:I1e:d9c:b:c:e1z9:gg9cjjjjjz:dg8J9qE86bbarc95fcbaha8J9c8N1:NfgiRbbag9cjjjjjw:dg8J9qE86bbarc96fcbaia8J9c8M1:NfgiRbbag9cjjjjjl:dg8J9qE86bbarc97fcbaia8J9c8L1:NfgiRbbag9cjjjjjd:dg8J9qE86bbarc98fcbaia8J9c8K1:NfgiRbbag9cjjjjje:dg8J9qE86bbarc99fcbaia8J9c8J1:NfgiRbbag9cjjjj;ab:dg8J9qE86bbarc9:fcbaia8J9cg1:NfgiRbbag9cjjjja:dg8J9qE86bbarcufcbaia8J9ch1:NfgiRbbag9cjjjjz:dgg9qE86bbaiag9ca1:NfhixikaraiRblaiRbbghco4g8Ka8KciSg8KE86bbaqaofgrcGfaiclfa8Kfg8KRbbahcl4ciGg8La8LciSg8LE86bbarcVfa8Ka8Lfg8KRbbahcd4ciGg8La8LciSg8LE86bbarc7fa8Ka8Lfg8KRbbahciGghahciSghE86bbarctfa8Kahfg8KRbbaiRbeghco4g8La8LciSg8LE86bbarc91fa8Ka8Lfg8KRbbahcl4ciGg8La8LciSg8LE86bbarc4fa8Ka8Lfg8KRbbahcd4ciGg8La8LciSg8LE86bbarc93fa8Ka8Lfg8KRbbahciGghahciSghE86bbarc94fa8Kahfg8KRbbaiRbdghco4g8La8LciSg8LE86bbarc95fa8Ka8Lfg8KRbbahcl4ciGg8La8LciSg8LE86bbarc96fa8Ka8Lfg8KRbbahcd4ciGg8La8LciSg8LE86bbarc97fa8Ka8Lfg8KRbbahciGghahciSghE86bbarc98fa8KahfghRbbaiRbigico4g8Ka8KciSg8KE86bbarc99faha8KfghRbbaicl4ciGg8Ka8KciSg8KE86bbarc9:faha8KfghRbbaicd4ciGg8Ka8KciSg8KE86bbarcufaha8KfgrRbbaiciGgiaiciSgiE86bbaraifhixdkaraiRbwaiRbbghcl4g8Ka8KcsSg8KE86bbaqaofgrcGfaicwfa8Kfg8KRbbahcsGghahcsSghE86bbarcVfa8KahfghRbbaiRbeg8Kcl4g8La8LcsSg8LE86bbarc7faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarctfaha8KfghRbbaiRbdg8Kcl4g8La8LcsSg8LE86bbarc91faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc4faha8KfghRbbaiRbig8Kcl4g8La8LcsSg8LE86bbarc93faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc94faha8KfghRbbaiRblg8Kcl4g8La8LcsSg8LE86bbarc95faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc96faha8KfghRbbaiRbvg8Kcl4g8La8LcsSg8LE86bbarc97faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc98faha8KfghRbbaiRbog8Kcl4g8La8LcsSg8LE86bbarc99faha8LfghRbba8KcsGg8Ka8KcsSg8KE86bbarc9:faha8KfghRbbaiRbrgicl4g8Ka8KcsSg8KE86bbarcufaha8KfgrRbbaicsGgiaicsSgiE86bbaraifhixekarai8Pbw83bwarai8Pbb83bbaiczfhikdnaoaC9pmbalcdfhlaoczfhraPai9RcL0mekkaoaC6moaimexokaCmva8FTmvkaqaAfhqa8Ecefg8Ecl9hmbkdndndndnawTmbasaYcd4fRbbgociGPlbedrbkaATmdazaYfh8Fazcjdfhhcbh8EaEhaina8FRbbhraahocbhlinaoahalfRbbgqce4cbaqceG9R7arfgr86bbaoadfhoaAalcefgl9hmbkaacefhaa8Fcefh8FahaAfhha8Ecefg8Ecl9hmbxikkaATmeazaYfhaazcjdfhhcbhoceh8EaKh8FinaEaofhlaa8Vbbhrcbhoinala8FaofRbbcwtahaofRbbgqVc;:FiGce4cbaqceG9R7arfgr87bbaladfhlaQaocefgofmbka8FaXfh8FcdhoaacdfhaahaXfhha8EceGhlcbh8EalmbxdkkaATmbaocl4h8EazaYfRbbhqcwhoa3hlinalRbbaotaqVhqalcefhlaocwfgoca9hmbkcbhhaEh8FaKhainazcjdfahfRbbhrcwhoaahlinalRbbaotarVhralaAfhlaocwfgoca9hmbkara8E94aq7hqcbhoa8Fhlinalaqao486bbalcefhlaocwfgoca9hmbka8Fadfh8FaacefhaahcefghaA9hmbkkaEclfhEa3clfh3aYclfgYad6mbkaza8AaAcufad2fadz:jjjjb8AaAaOfhOaihxaimbkc9:hoxdkcbc99aPax9RakSEhoxekc9:hokavcjqf8Kjjjjbaok:bsesu8Jjjjjbc;ae9Rgv8Kjjjjbc9:hodnalaeci9UgrcHf6mbcuhoaiRbbgwc;WeGc;Ge9hmbawcsGgwce0mbavc;abfcFecjez:kjjjb8Aav9cu83iUav9cu83i8Wav9cu83iyav9cu83iaav9cu83iKav9cu83izav9cu83iwav9cu83ibaialfc9WfhDaicefgiarfhqdndnaeci9pmbaqhexekcmcsawceSEhkcbhxcbhmaqhecbhlcbhoindndnaiRbbgrc;Ve0mbavc;abfaoarcu7gPcl4fcsGcitfgwydlhsawydbhzdndnarcsGgwak9pmbavalaPfcsGcdtfydbaxawEhraxawTgHfhxxekdnaeaD9nmbc9:hoxokdndnawcsSmbcehHamawcetfcWfhrxekaecefhrae8SbbgwcFeGhPdndnawcu9mmbarhexekaecvfheaPcFbGhPcrhwdninar8SbbgHcFbGawtaPVhPaHcu9kmearcefhrawcrfgwc8J9hmbxdkkarcefhekcehHaPce4cbaPceG9R7amfhrkarhmkavc;abfaocitfgwarBdbawasBdlavalcdtfarBdbavc;abfaocefcsGcitfgwazBdbawarBdlaocdfhoaHalfhldnadcd9hmbabar87elabas87edabaz87ebabcofhbxdkabarBdwabasBdlabazBdbabcxfhbxekdnarcpe0mbavalaDarcsGfRbbgwcl4gP9RcsGcdtfydbaxcefgsaPEhravalaw9RcsGcdtfydbasaPTgzfgsawcsGgPEhwaPThPdndnadcd9hmbabaw87elabar87edabax87ebcohHxekabawBdwabarBdlabaxBdbcxhHkavalcdtfaxBdbavc;abfaocitfgOarBdbaOaxBdlavalcefglcsGcdtfarBdbavc;abfaocefcsGcitfgOawBdbaOarBdlavalazfglcsGcdtfawBdbavc;abfaocdfcsGcitfgraxBdbarawBdlaocifhoabaHfhbalaPfhlasaPfhxxekdnaeaD9nmbc9:hoxlkaxcbaeRbbgwEgHarc;:eSgrfhsawcsGhOdndnawcl4gAmbascefhzxekashzavalaA9RcsGcdtfydbhskdndnaOmbazcefhxxekazhxavalaw9RcsGcdtfydbhzkdndnarTmbaecefhrxekaecdfhrae8SbegPcFeGhwdnaPcu9kmbaecofhHawcFbGhwcrhedninar8SbbgPcFbGaetawVhwaPcu9kmearcefhraecrfgec8J9hmbkaHhrxekarcefhrkawce4cbawceG9R7amfgmhHkdndnaAcsSmbarhwxekarcefhwar8SbbgecFeGhPdnaecu9kmbarcvfhsaPcFbGhPcrhedninaw8SbbgrcFbGaetaPVhParcu9kmeawcefhwaecrfgec8J9hmbkashwxekawcefhwkaPce4cbaPceG9R7amfgmhskdndnaOcsSmbawhexekawcefheaw8SbbgrcFeGhPdnarcu9kmbawcvfhzaPcFbGhPcrhrdninae8SbbgwcFbGartaPVhPawcu9kmeaecefhearcrfgrc8J9hmbkazhexekaecefhekaPce4cbaPceG9R7amfgmhzkdndnadcd9hmbabaz87elabas87edabaH87ebcohrxekabazBdwabasBdlabaHBdbcxhrkavc;abfaocitfgwasBdbawaHBdlavalcdtfaHBdbavc;abfaocefcsGcitfgwazBdbawasBdlavalcefglcsGcdtfasBdbavc;abfaocdfcsGcitfgwaHBdbawazBdlavalaATaAcsSVfglcsGcdtfazBdbalaOTaOcsSVfhlaocifhoabarfhbkaocsGhoalcsGhlaicefgiaq6mbkkcbc99aeaDSEhokavc;aef8Kjjjjbaok:clevu8Jjjjjbcz9Rhvdnalaecvf9pmbc9:skdnaiRbbc;:eGc;qeSmbcuskav9cb83iwaicefhoaialfc98fhrdnaeTmbdnadcdSmbcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcdtfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgiBdbalaiBdbawcefgwae9hmbxdkkcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcetfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgi87ebalaiBdbawcefgwae9hmbkkcbc99aoarSEk:Lvoeue99dud99eud99dndnadcl9hmbaeTmeindndnabcdfgd8Sbb:Yab8Sbbgi:Ygl:l:tabcefgv8Sbbgo:Ygr:l:tgwJbb;:9cawawNJbbbbawawJbbbb9GgDEgq:mgkaqaicb9iEalMgwawNakaqaocb9iEarMgqaqNMM:r:vglNJbbbZJbbb:;aDEMgr:lJbbb9p9DTmbar:Ohixekcjjjj94hikadai86bbdndnaqalNJbbbZJbbb:;aqJbbbb9GEMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkavad86bbdndnawalNJbbbZJbbb:;awJbbbb9GEMgw:lJbbb9p9DTmbaw:Ohdxekcjjjj94hdkabad86bbabclfhbaecufgembxdkkaeTmbindndnabclfgd8Ueb:Yab8Uebgi:Ygl:l:tabcdfgv8Uebgo:Ygr:l:tgwJb;:FSawawNJbbbbawawJbbbb9GgDEgq:mgkaqaicb9iEalMgwawNakaqaocb9iEarMgqaqNMM:r:vglNJbbbZJbbb:;aDEMgr:lJbbb9p9DTmbar:Ohixekcjjjj94hikadai87ebdndnaqalNJbbbZJbbb:;aqJbbbb9GEMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkavad87ebdndnawalNJbbbZJbbb:;awJbbbb9GEMgw:lJbbb9p9DTmbaw:Ohdxekcjjjj94hdkabad87ebabcwfhbaecufgembkkk:4ioiue99dud99dud99dnaeTmbcbhiabhlindndnal8Uebgv:YgoJ:ji:1Salcof8UebgrciVgw:Y:vgDNJbbbZJbbb:;avcu9kEMgq:lJbbb9p9DTmbaq:Ohkxekcjjjj94hkkalclf8Uebhvalcdf8UebhxalarcefciGcetfak87ebdndnax:YgqaDNJbbbZJbbb:;axcu9kEMgm:lJbbb9p9DTmbam:Ohxxekcjjjj94hxkabaiarciGgkfcd7cetfax87ebdndnav:YgmaDNJbbbZJbbb:;avcu9kEMgP:lJbbb9p9DTmbaP:Ohvxekcjjjj94hvkalarcufciGcetfav87ebdndnawaw2:ZgPaPMaoaoN:taqaqN:tamamN:tgoJbbbbaoJbbbb9GE:raDNJbbbZMgD:lJbbb9p9DTmbaD:Ohrxekcjjjj94hrkalakcetfar87ebalcwfhlaiclfhiaecufgembkkk9mbdnadcd4ae2gdTmbinababydbgecwtcw91:Yaece91cjjj98Gcjjj;8if::NUdbabclfhbadcufgdmbkkk:Tvirud99eudndnadcl9hmbaeTmeindndnabRbbgiabcefgl8Sbbgvabcdfgo8Sbbgrf9R:YJbbuJabcifgwRbbgdce4adVgDcd4aDVgDcl4aDVgD:Z:vgqNJbbbZMgk:lJbbb9p9DTmbak:Ohxxekcjjjj94hxkaoax86bbdndnaraif:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohoxekcjjjj94hokalao86bbdndnavaifar9R:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohixekcjjjj94hikabai86bbdndnaDadcetGadceGV:ZaqNJbbbZMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkawad86bbabclfhbaecufgembxdkkaeTmbindndnab8Vebgiabcdfgl8Uebgvabclfgo8Uebgrf9R:YJbFu9habcofgw8Vebgdce4adVgDcd4aDVgDcl4aDVgDcw4aDVgD:Z:vgqNJbbbZMgk:lJbbb9p9DTmbak:Ohxxekcjjjj94hxkaoax87ebdndnaraif:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohoxekcjjjj94hokalao87ebdndnavaifar9R:YaqNJbbbZMgk:lJbbb9p9DTmbak:Ohixekcjjjj94hikabai87ebdndnaDadcetGadceGV:ZaqNJbbbZMgq:lJbbb9p9DTmbaq:Ohdxekcjjjj94hdkawad87ebabcwfhbaecufgembkkk9teiucbcbyd:K:G:cjbgeabcifc98GfgbBd:K:G:cjbdndnabZbcztgd9nmbcuhiabad9RcFFifcz4nbcuSmekaehikaik;LeeeudndnaeabVciGTmbabhixekdndnadcz9pmbabhixekabhiinaiaeydbBdbaiclfaeclfydbBdbaicwfaecwfydbBdbaicxfaecxfydbBdbaeczfheaiczfhiadc9Wfgdcs0mbkkadcl6mbinaiaeydbBdbaeclfheaiclfhiadc98fgdci0mbkkdnadTmbinaiaeRbb86bbaicefhiaecefheadcufgdmbkkabk;aeedudndnabciGTmbabhixekaecFeGc:b:c:ew2hldndnadcz9pmbabhixekabhiinaialBdbaicxfalBdbaicwfalBdbaiclfalBdbaiczfhiadc9Wfgdcs0mbkkadcl6mbinaialBdbaiclfhiadc98fgdci0mbkkdnadTmbinaiae86bbaicefhiadcufgdmbkkabkk83dbcj:Gdk8Kbbbbdbbblbbbwbbbbbbbebbbdbbblbbbwbbbbc:K:Gdkl8W:qbb";
-	var wasm_simd = "b9H79TebbbeKl9Gbb9Gvuuuuueu9Giuuub9Geueuixkbbebeeddddilve9Weeeviebeoweuecj:Gdkr;Neqo9TW9T9VV95dbH9F9F939H79T9F9J9H229F9Jt9VV7bb8A9TW79O9V9Wt9F9KW9J9V9KW9wWVtW949c919M9MWVbdY9TW79O9V9Wt9F9KW9J9V9KW69U9KW949c919M9MWVblE9TW79O9V9Wt9F9KW9J9V9KW69U9KW949tWG91W9U9JWbvL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9p9JtboK9TW79O9V9Wt9F9KW9J9V9KWS9P2tWV9r919HtbrL9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVT949WbwY9TW79O9V9Wt9F9KW9J9V9KWS9P2tWVJ9V29VVbDl79IV9Rbqq:I9Dklbzik94evu8Jjjjjbcz9Rhbcbheincbhdcbhiinabcwfadfaicjuaead4ceGglE86bbaialfhiadcefgdcw9hmbkaeai86b:q:W:cjbaecitab8Piw83i:q:G:cjbaecefgecjd9hmbkk:SBlEud97dur978Jjjjjbcj;kb9Rgv8Kjjjjbc9:hodnalTmbcuhoaiRbbgrc;WeGc:Ge9hmbarcsGgwce0mbc9:hoalcufadcd4cbawEgDadfgrcKcaawEgqaraq0Egk6mbaialfgxar9RhodnadTgmmbavaoad;8qbbkaicefhPcj;abad9Uc;WFbGcjdadca0EhsdndndnadTmbaoadfhzcbhHinaeaH9nmdaxaP9RaD6miabaHad2fgOavcjdfasaeaH9RaHasfae6EgAaAcsfgoc9WGgCSEhXaPaDfhQaocl4cifcd4hLavcj;cbfaCcetfhKavcj;cbfaCci2fhYavcj;cbfaCfh8AcbhEaoc;ab6h3incbh5dnawTmbaPaEcd4fRbbh5kcbh8Eavcj;cbfh8Findndndndna5a8Ecet4ciGgoc9:fPdebdkaxaQ9RaC6mwdnaCTmbavcj;cbfa8EaC2faQaC;8qbbkaQaAfhQxdkaCTmeavcj;cbfa8EaC2fcbaC;8kbxekaxaQ9RaL6moaoclVcbawEhraQaLfhocbhidna3mbaxao9Rc;Gb6mbcbhlina8FalfhidndndndndndnaQalco4fRbbgqciGarfPDbedibledibkaipxbbbbbbbbbbbbbbbbpklbxlkaiaopbblaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLgacdp:meaapmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9oghpxiiiiiiiiiiiiiiiip8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaoclffa8JRb:q:W:cjbfhoxikaiaopbbwaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLpxssssssssssssssssp9oghpxssssssssssssssssp8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaocwffa8JRb:q:W:cjbfhoxdkaiaopbbbpklbaoczfhoxekaiaopbbdaoRbbggcitpbi:q:G:cjbagRb:q:W:cjbggpsaoRbeg8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbagaocdffa8JRb:q:W:cjbfhokdndndndndndnaqcd4ciGarfPDbedibledibkaiczfpxbbbbbbbbbbbbbbbbpklbxlkaiczfaopbblaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLgacdp:meaapmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9oghpxiiiiiiiiiiiiiiiip8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaoclffa8JRb:q:W:cjbfhoxikaiczfaopbbwaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLpxssssssssssssssssp9oghpxssssssssssssssssp8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaocwffa8JRb:q:W:cjbfhoxdkaiczfaopbbbpklbaoczfhoxekaiczfaopbbdaoRbbggcitpbi:q:G:cjbagRb:q:W:cjbggpsaoRbeg8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbagaocdffa8JRb:q:W:cjbfhokdndndndndndnaqcl4ciGarfPDbedibledibkaicafpxbbbbbbbbbbbbbbbbpklbxlkaicafaopbblaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLgacdp:meaapmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9oghpxiiiiiiiiiiiiiiiip8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaoclffa8JRb:q:W:cjbfhoxikaicafaopbbwaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLpxssssssssssssssssp9oghpxssssssssssssssssp8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbagaocwffa8JRb:q:W:cjbfhoxdkaicafaopbbbpklbaoczfhoxekaicafaopbbdaoRbbggcitpbi:q:G:cjbagRb:q:W:cjbggpsaoRbeg8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbagaocdffa8JRb:q:W:cjbfhokdndndndndndnaqco4arfPDbedibledibkaic8Wfpxbbbbbbbbbbbbbbbbpklbxlkaic8Wfaopbblaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLgacdp:meaapmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9oghpxiiiiiiiiiiiiiiiip8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Ngicitpbi:q:G:cjbaiRb:q:W:cjbgipsaap5e9cjF;8;4;W;G;ab9:9cU1:Ngqcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbaiaoclffaqRb:q:W:cjbfhoxikaic8Wfaopbbwaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLpxssssssssssssssssp9oghpxssssssssssssssssp8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Ngicitpbi:q:G:cjbaiRb:q:W:cjbgipsaap5e9cjF;8;4;W;G;ab9:9cU1:Ngqcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spklbaiaocwffaqRb:q:W:cjbfhoxdkaic8Wfaopbbbpklbaoczfhoxekaic8WfaopbbdaoRbbgicitpbi:q:G:cjbaiRb:q:W:cjbgipsaoRbegqcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpklbaiaocdffaqRb:q:W:cjbfhokalc;abfhialcjefaC0meaihlaxao9Rc;Fb0mbkkdnaiaC9pmbaici4hlinaxao9RcK6mwa8FaifhqdndndndndndnaQaico4fRbbalcoG4ciGarfPDbedibledibkaqpxbbbbbbbbbbbbbbbbpkbbxlkaqaopbblaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLgacdp:meaapmbzeHdOiAlCvXoQrLpxiiiiiiiiiiiiiiiip9oghpxiiiiiiiiiiiiiiiip8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spkbbagaoclffa8JRb:q:W:cjbfhoxikaqaopbbwaopbbbgaclp:meaapmbzeHdOiAlCvXoQrLpxssssssssssssssssp9oghpxssssssssssssssssp8Jgap5b9cjF;8;4;W;G;ab9:9cU1:Nggcitpbi:q:G:cjbagRb:q:W:cjbggpsaap5e9cjF;8;4;W;G;ab9:9cU1:Ng8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPahaap9spkbbagaocwffa8JRb:q:W:cjbfhoxdkaqaopbbbpkbbaoczfhoxekaqaopbbdaoRbbggcitpbi:q:G:cjbagRb:q:W:cjbggpsaoRbeg8Jcitpbi:q:G:cjbp9UpmbedilvorzHOACXQLpPpkbbagaocdffa8JRb:q:W:cjbfhokalcdfhlaiczfgiaC6mbkkaohQaoTmoka8FaCfh8Fa8Ecefg8Ecl9hmbkdndndndnawTmbazaEcd4fRbbglciGPlbedwbkaCTmdaXaEfhlavaEfpbdbh8Kcbhoinalavcj;cbfaofpblbg8La8Aaofpblbg8MpmbzeHdOiAlCvXoQrLg8NaKaofpblbgyaYaofpblbg8PpmbzeHdOiAlCvXoQrLgIpmbezHdiOAlvCXorQLgacep9Taapxeeeeeeeeeeeeeeeeghp9op9Hp9rgaa8Kp9Ug8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp9Ug8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp9Ug8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp9Ug8Kp9Abbbaladfgla8Ka8NaIpmwDKYqk8AExm35Ps8E8Fgacep9Taaahp9op9Hp9rgap9Ug8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp9Ug8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp9Ug8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp9Ug8Kp9Abbbaladfgla8Ka8La8MpmwKDYq8AkEx3m5P8Es8Fg8Laya8PpmwKDYq8AkEx3m5P8Es8Fg8MpmbezHdiOAlvCXorQLgacep9Taaahp9op9Hp9rgap9Ug8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp9Ug8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp9Ug8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp9Ug8Kp9Abbbaladfgla8Ka8La8MpmwDKYqk8AExm35Ps8E8Fgacep9Taaahp9op9Hp9rgap9Ughp9Abbbaladfglahaaaapmlvorlvorlvorlvorp9Ughp9AbbbaladfglahaaaapmwDqkwDqkwDqkwDqkp9Ughp9AbbbaladfglahaaaapmxmPsxmPsxmPsxmPsp9Ug8Kp9AbbbaladfhlaoczfgoaC6mbxikkaCTmeaXaEfhlavaEfpbdbh8Kcbhoinalavcj;cbfaofpblbg8La8Aaofpblbg8MpmbzeHdOiAlCvXoQrLg8NaKaofpblbgyaYaofpblbg8PpmbzeHdOiAlCvXoQrLgIpmbezHdiOAlvCXorQLgacep:neaapxebebebebebebebebghp9op:bep9rgaa8Kp:oeg8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp:oeg8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp:oeg8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp:oeg8Kp9Abbbaladfgla8Ka8NaIpmwDKYqk8AExm35Ps8E8Fgacep:neaaahp9op:bep9rgap:oeg8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp:oeg8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp:oeg8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp:oeg8Kp9Abbbaladfgla8Ka8La8MpmwKDYq8AkEx3m5P8Es8Fg8Laya8PpmwKDYq8AkEx3m5P8Es8Fg8MpmbezHdiOAlvCXorQLgacep:neaaahp9op:bep9rgap:oeg8Kp9Abbbaladfgla8Kaaaapmlvorlvorlvorlvorp:oeg8Kp9Abbbaladfgla8KaaaapmwDqkwDqkwDqkwDqkp:oeg8Kp9Abbbaladfgla8KaaaapmxmPsxmPsxmPsxmPsp:oeg8Kp9Abbbaladfgla8Ka8La8MpmwDKYqk8AExm35Ps8E8Fgacep:neaaahp9op:bep9rgap:oeghp9Abbbaladfglahaaaapmlvorlvorlvorlvorp:oeghp9AbbbaladfglahaaaapmwDqkwDqkwDqkwDqkp:oeghp9AbbbaladfglahaaaapmxmPsxmPsxmPsxmPsp:oeg8Kp9AbbbaladfhlaoczfgoaC6mbxdkkaCTmbaXaEfhrcbhocbalcl4gl9Rc8FGhiavaEfpbdbhhinaravcj;cbfaofpblbg8Ka8Aaofpblbg8LpmbzeHdOiAlCvXoQrLg8MaKaofpblbg8NaYaofpblbgypmbzeHdOiAlCvXoQrLg8PpmbezHdiOAlvCXorQLgaaip:Reaaalp:Tep9qgaahp9rghp9Abbbaradfgrahaaaapmlvorlvorlvorlvorp9rghp9AbbbaradfgrahaaaapmwDqkwDqkwDqkwDqkp9rghp9AbbbaradfgrahaaaapmxmPsxmPsxmPsxmPsp9rghp9Abbbaradfgraha8Ma8PpmwDKYqk8AExm35Ps8E8Fgaaip:Reaaalp:Tep9qgap9rghp9Abbbaradfgrahaaaapmlvorlvorlvorlvorp9rghp9AbbbaradfgrahaaaapmwDqkwDqkwDqkwDqkp9rghp9AbbbaradfgrahaaaapmxmPsxmPsxmPsxmPsp9rghp9Abbbaradfgraha8Ka8LpmwKDYq8AkEx3m5P8Es8Fg8Ka8NaypmwKDYq8AkEx3m5P8Es8Fg8LpmbezHdiOAlvCXorQLgaaip:Reaaalp:Tep9qgap9rghp9Abbbaradfgrahaaaapmlvorlvorlvorlvorp9rghp9AbbbaradfgrahaaaapmwDqkwDqkwDqkwDqkp9rghp9AbbbaradfgrahaaaapmxmPsxmPsxmPsxmPsp9rghp9Abbbaradfgraha8Ka8LpmwDKYqk8AExm35Ps8E8Fgaaip:Reaaalp:Tep9qgap9rghp9Abbbaradfgrahaaaapmlvorlvorlvorlvorp9rghp9AbbbaradfgrahaaaapmwDqkwDqkwDqkwDqkp9rghp9AbbbaradfgrahaaaapmxmPsxmPsxmPsxmPsp9rghp9AbbbaradfhraoczfgoaC6mbkkaEclfgEad6mbkdnaXavcjdf9hmbaAad2goTmbaOavcjdfao;8qbbkdnammbavaXaAcufad2fad;8qbbkaAaHfhHc9:hoaQhPaQmbxlkkaeTmbaDalfhrcbhocuhlinaralaD9RglfaD6mdasaeao9Raoasfae6Eaofgoae6mbkaial9RhPkcbc99axaP9RakSEhoxekc9:hokavcj;kbf8Kjjjjbaokwbz:bjjjbkpPesu8Jjjjjbc;ae9Rgv8Kjjjjbc9:hodnalaeci9UgrcHf6mbcuhoaiRbbgwc;WeGc;Ge9hmbawcsGgwce0mbavc;abfcFecje;8kbav9cu83iUav9cu83i8Wav9cu83iyav9cu83iaav9cu83iKav9cu83izav9cu83iwav9cu83ibaialfc9WfhDaicefgiarfhqdndnaeci9pmbaqhexekcmcsawceSEhkcbhxcbhmaqhecbhlcbhoindndnaiRbbgrc;Ve0mbavc;abfaoarcu7gPcl4fcsGcitfgwydlhsawydbhzdndnarcsGgwak9pmbavalaPfcsGcdtfydbaxawEhraxawTgHfhxxekdnaeaD9nmbc9:hoxokdndnawcsSmbcehHamawcetfcWfhrxekaecefhrae8SbbgwcFeGhPdndnawcu9mmbarhexekaecvfheaPcFbGhPcrhwdninar8SbbgHcFbGawtaPVhPaHcu9kmearcefhrawcrfgwc8J9hmbxdkkarcefhekcehHaPce4cbaPceG9R7amfhrkarhmkavc;abfaocitfgwarBdbawasBdlavalcdtfarBdbavc;abfaocefcsGcitfgwazBdbawarBdlaocdfhoaHalfhldnadcd9hmbabar87elabas87edabaz87ebabcofhbxdkabarBdwabasBdlabazBdbabcxfhbxekdnarcpe0mbavalaDarcsGfRbbgwcl4gP9RcsGcdtfydbaxcefgsaPEhravalaw9RcsGcdtfydbasaPTgzfgsawcsGgPEhwaPThPdndnadcd9hmbabaw87elabar87edabax87ebcohHxekabawBdwabarBdlabaxBdbcxhHkavalcdtfaxBdbavc;abfaocitfgOarBdbaOaxBdlavalcefglcsGcdtfarBdbavc;abfaocefcsGcitfgOawBdbaOarBdlavalazfglcsGcdtfawBdbavc;abfaocdfcsGcitfgraxBdbarawBdlaocifhoabaHfhbalaPfhlasaPfhxxekdnaeaD9nmbc9:hoxlkaxcbaeRbbgwEgHarc;:eSgrfhsawcsGhOdndnawcl4gAmbascefhzxekashzavalaA9RcsGcdtfydbhskdndnaOmbazcefhxxekazhxavalaw9RcsGcdtfydbhzkdndnarTmbaecefhrxekaecdfhrae8SbegPcFeGhwdnaPcu9kmbaecofhHawcFbGhwcrhedninar8SbbgPcFbGaetawVhwaPcu9kmearcefhraecrfgec8J9hmbkaHhrxekarcefhrkawce4cbawceG9R7amfgmhHkdndnaAcsSmbarhwxekarcefhwar8SbbgecFeGhPdnaecu9kmbarcvfhsaPcFbGhPcrhedninaw8SbbgrcFbGaetaPVhParcu9kmeawcefhwaecrfgec8J9hmbkashwxekawcefhwkaPce4cbaPceG9R7amfgmhskdndnaOcsSmbawhexekawcefheaw8SbbgrcFeGhPdnarcu9kmbawcvfhzaPcFbGhPcrhrdninae8SbbgwcFbGartaPVhPawcu9kmeaecefhearcrfgrc8J9hmbkazhexekaecefhekaPce4cbaPceG9R7amfgmhzkdndnadcd9hmbabaz87elabas87edabaH87ebcohrxekabazBdwabasBdlabaHBdbcxhrkavc;abfaocitfgwasBdbawaHBdlavalcdtfaHBdbavc;abfaocefcsGcitfgwazBdbawasBdlavalcefglcsGcdtfasBdbavc;abfaocdfcsGcitfgwaHBdbawazBdlavalaATaAcsSVfglcsGcdtfazBdbalaOTaOcsSVfhlaocifhoabarfhbkaocsGhoalcsGhlaicefgiaq6mbkkcbc99aeaDSEhokavc;aef8Kjjjjbaok:clevu8Jjjjjbcz9Rhvdnalaecvf9pmbc9:skdnaiRbbc;:eGc;qeSmbcuskav9cb83iwaicefhoaialfc98fhrdnaeTmbdnadcdSmbcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcdtfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgiBdbalaiBdbawcefgwae9hmbxdkkcbhwindnaoar6mbc9:skaocefhlao8SbbgicFeGhddndnaicu9mmbalhoxekaocvfhoadcFbGhdcrhidninal8SbbgDcFbGaitadVhdaDcu9kmealcefhlaicrfgic8J9hmbxdkkalcefhokabawcetfadc8Etc8F91adcd47avcwfadceGcdtVglydbfgi87ebalaiBdbawcefgwae9hmbkkcbc99aoarSEk;Toio97eue97aec98Ghedndnadcl9hmbaeTmecbhdinababpbbbgicKp:RecKp:Sep;6eglaicwp:RecKp:Sep;6ealp;Geaiczp:RecKp:Sep;6egvp;Gep;Kep;Legopxbbbbbbbbbbbbbbbbp:2egralpxbbbjbbbjbbbjbbbjgwp9op9rp;Keglpxbb;:9cbb;:9cbb;:9cbb;:9calalp;Meaoaop;Meavaravawp9op9rp;Keglalp;Mep;Kep;Kep;Jep;Negvp;Mepxbbn0bbn0bbn0bbn0grp;KepxFbbbFbbbFbbbFbbbp9oaipxbbbFbbbFbbbFbbbFp9op9qalavp;Mearp;Kecwp:RepxbFbbbFbbbFbbbFbbp9op9qaoavp;Mearp;Keczp:RepxbbFbbbFbbbFbbbFbp9op9qpkbbabczfhbadclfgdae6mbxdkkaeTmbcbhdinabczfgDaDpbbbgipxbbbbbbFFbbbbbbFFgwp9oabpbbbgoaipmbediwDqkzHOAKY8AEgvczp:Reczp:Sep;6eglaoaipmlvorxmPsCXQL358E8FpxFubbFubbFubbFubbp9op;6eavczp:Sep;6egvp;Gealp;Gep;Kep;Legipxbbbbbbbbbbbbbbbbp:2egralpxbbbjbbbjbbbjbbbjgqp9op9rp;Keglpxb;:FSb;:FSb;:FSb;:FSalalp;Meaiaip;Meavaravaqp9op9rp;Keglalp;Mep;Kep;Kep;Jep;Negvp;Mepxbbn0bbn0bbn0bbn0grp;KepxFFbbFFbbFFbbFFbbp9oaiavp;Mearp;Keczp:Rep9qgialavp;Mearp;KepxFFbbFFbbFFbbFFbbp9oglpmwDKYqk8AExm35Ps8E8Fp9qpkbbabaoawp9oaialpmbezHdiOAlvCXorQLp9qpkbbabcafhbadclfgdae6mbkkk;2ileue97euo97dnaec98GgiTmbcbheinabcKfpx:ji:1S:ji:1S:ji:1S:ji:1SabpbbbglabczfgvpbbbgopmlvorxmPsCXQL358E8Fgrczp:Segwpxibbbibbbibbbibbbp9qp;6egDp;NegqaDaDp;MegDaDp;KealaopmbediwDqkzHOAKY8AEgDczp:Reczp:Sep;6eglalp;MeaDczp:Sep;6egoaop;Mearczp:Reczp:Sep;6egrarp;Mep;Kep;Kep;Lepxbbbbbbbbbbbbbbbbp:4ep;Jep;Mepxbbn0bbn0bbn0bbn0gDp;KepxFFbbFFbbFFbbFFbbgkp9oaqaop;MeaDp;Keczp:Rep9qgoaqalp;MeaDp;Keakp9oaqarp;MeaDp;Keczp:Rep9qgDpmwDKYqk8AExm35Ps8E8Fglp5eawclp:RegqpEi:T:j83ibavalp5baqpEd:T:j83ibabcwfaoaDpmbezHdiOAlvCXorQLgDp5eaqpEe:T:j83ibabaDp5baqpEb:T:j83ibabcafhbaeclfgeai6mbkkkuee97dnadcd4ae2c98GgeTmbcbhdinababpbbbgicwp:Recwp:Sep;6eaicep:SepxbbjFbbjFbbjFbbjFp9opxbbjZbbjZbbjZbbjZp:Uep;Mepkbbabczfhbadclfgdae6mbkkk:Sodw97euaec98Ghedndnadcl9hmbaeTmecbhdinabpxbbuJbbuJbbuJbbuJabpbbbgicKp:TeglaicYp:Tep9qgvcdp:Teavp9qgvclp:Teavp9qgop;6ep;Negvaicwp:RecKp:SegraipxFbbbFbbbFbbbFbbbgwp9ogDp:Uep;6ep;Mepxbbn0bbn0bbn0bbn0gqp;Kecwp:RepxbFbbbFbbbFbbbFbbp9oavaDarp:Xeaiczp:RecKp:Segip:Uep;6ep;Meaqp;Keawp9op9qavaDaraip:Uep:Xep;6ep;Meaqp;Keczp:RepxbbFbbbFbbbFbbbFbp9op9qavaoalcep:Rep9oalpxebbbebbbebbbebbbp9op9qp;6ep;Meaqp;KecKp:Rep9qpkbbabczfhbadclfgdae6mbxdkkaeTmbcbhdinabczfgkpxbFu9hbFu9hbFu9hbFu9habpbbbglakpbbbgrpmlvorxmPsCXQL358E8Fgvczp:TegqavcHp:Tep9qgicdp:Teaip9qgiclp:Teaip9qgicwp:Teaip9qgop;6ep;NegialarpmbediwDqkzHOAKY8AEgDpxFFbbFFbbFFbbFFbbglp9ograDczp:Segwp:Ueavczp:Reczp:SegDp:Xep;6ep;Mepxbbn0bbn0bbn0bbn0gvp;Kealp9oaiarawaDp:Uep:Xep;6ep;Meavp;Keczp:Rep9qgwaiaoaqcep:Rep9oaqpxebbbebbbebbbebbbp9op9qp;6ep;Meavp;Keczp:ReaiaDarp:Uep;6ep;Meavp;Kealp9op9qgipmwDKYqk8AExm35Ps8E8FpkbbabawaipmbezHdiOAlvCXorQLpkbbabcafhbadclfgdae6mbkkk9teiucbcbydj:G:cjbgeabcifc98GfgbBdj:G:cjbdndnabZbcztgd9nmbcuhiabad9RcFFifcz4nbcuSmekaehikaikkxebcj:Gdklz:zbb";
-	var detector = new Uint8Array([
-		0,
-		97,
-		115,
-		109,
-		1,
-		0,
-		0,
-		0,
-		1,
-		4,
-		1,
-		96,
-		0,
-		0,
-		3,
-		3,
-		2,
-		0,
-		0,
-		5,
-		3,
-		1,
-		0,
-		1,
-		12,
-		1,
-		0,
-		10,
-		22,
-		2,
-		12,
-		0,
-		65,
-		0,
-		65,
-		0,
-		65,
-		0,
-		252,
-		10,
-		0,
-		0,
-		11,
-		7,
-		0,
-		65,
-		0,
-		253,
-		15,
-		26,
-		11
-	]);
-	var wasmpack = new Uint8Array([
-		32,
-		0,
-		65,
-		2,
-		1,
-		106,
-		34,
-		33,
-		3,
-		128,
-		11,
-		4,
-		13,
-		64,
-		6,
-		253,
-		10,
-		7,
-		15,
-		116,
-		127,
-		5,
-		8,
-		12,
-		40,
-		16,
-		19,
-		54,
-		20,
-		9,
-		27,
-		255,
-		113,
-		17,
-		42,
-		67,
-		24,
-		23,
-		146,
-		148,
-		18,
-		14,
-		22,
-		45,
-		70,
-		69,
-		56,
-		114,
-		101,
-		21,
-		25,
-		63,
-		75,
-		136,
-		108,
-		28,
-		118,
-		29,
-		73,
-		115
-	]);
-	if (typeof WebAssembly !== "object") return { supported: false };
-	var wasm = WebAssembly.validate(detector) ? unpack(wasm_simd) : unpack(wasm_base);
-	var instance;
-	var ready = WebAssembly.instantiate(wasm, {}).then(function(result) {
-		instance = result.instance;
-		instance.exports.__wasm_call_ctors();
-	});
-	function unpack(data) {
-		var result = new Uint8Array(data.length);
-		for (var i = 0; i < data.length; ++i) {
-			var ch = data.charCodeAt(i);
-			result[i] = ch > 96 ? ch - 97 : ch > 64 ? ch - 39 : ch + 4;
-		}
-		var write = 0;
-		for (var i = 0; i < data.length; ++i) result[write++] = result[i] < 60 ? wasmpack[result[i]] : (result[i] - 60) * 64 + result[++i];
-		return result.buffer.slice(0, write);
-	}
-	function decode(instance, fun, target, count, size, source, filter) {
-		var sbrk = instance.exports.sbrk;
-		var count4 = count + 3 & -4;
-		var tp = sbrk(count4 * size);
-		var sp = sbrk(source.length);
-		var heap = new Uint8Array(instance.exports.memory.buffer);
-		heap.set(source, sp);
-		var res = fun(tp, count, size, sp, source.length);
-		if (res == 0 && filter) filter(tp, count4, size);
-		target.set(heap.subarray(tp, tp + count * size));
-		sbrk(tp - sbrk(0));
-		if (res != 0) throw new Error("Malformed buffer data: " + res);
-	}
-	var filters = {
-		NONE: "",
-		OCTAHEDRAL: "meshopt_decodeFilterOct",
-		QUATERNION: "meshopt_decodeFilterQuat",
-		EXPONENTIAL: "meshopt_decodeFilterExp",
-		COLOR: "meshopt_decodeFilterColor"
-	};
-	var decoders = {
-		ATTRIBUTES: "meshopt_decodeVertexBuffer",
-		TRIANGLES: "meshopt_decodeIndexBuffer",
-		INDICES: "meshopt_decodeIndexSequence"
-	};
-	var workers = [];
-	var requestId = 0;
-	function createWorker(url) {
-		var worker = {
-			object: new Worker(url),
-			pending: 0,
-			requests: {}
-		};
-		worker.object.onmessage = function(event) {
-			var data = event.data;
-			worker.pending -= data.count;
-			worker.requests[data.id][data.action](data.value);
-			delete worker.requests[data.id];
-		};
-		return worker;
-	}
-	function initWorkers(count) {
-		var source = "self.ready = WebAssembly.instantiate(new Uint8Array([" + new Uint8Array(wasm) + "]), {}).then(function(result) { result.instance.exports.__wasm_call_ctors(); return result.instance; });self.onmessage = " + workerProcess.name + ";" + decode.toString() + workerProcess.toString();
-		var blob = new Blob([source], { type: "text/javascript" });
-		var url = URL.createObjectURL(blob);
-		for (var i = workers.length; i < count; ++i) workers[i] = createWorker(url);
-		for (var i = count; i < workers.length; ++i) workers[i].object.postMessage({});
-		workers.length = count;
-		URL.revokeObjectURL(url);
-	}
-	function decodeWorker(count, size, source, mode, filter) {
-		var worker = workers[0];
-		for (var i = 1; i < workers.length; ++i) if (workers[i].pending < worker.pending) worker = workers[i];
-		return new Promise(function(resolve, reject) {
-			var data = new Uint8Array(source);
-			var id = ++requestId;
-			worker.pending += count;
-			worker.requests[id] = {
-				resolve,
-				reject
-			};
-			worker.object.postMessage({
-				id,
-				count,
-				size,
-				source: data,
-				mode,
-				filter
-			}, [data.buffer]);
-		});
-	}
-	function workerProcess(event) {
-		var data = event.data;
-		self.ready.then(function(instance) {
-			if (!data.id) return self.close();
-			try {
-				var target = new Uint8Array(data.count * data.size);
-				decode(instance, instance.exports[data.mode], target, data.count, data.size, data.source, instance.exports[data.filter]);
-				self.postMessage({
-					id: data.id,
-					count: data.count,
-					action: "resolve",
-					value: target
-				}, [target.buffer]);
-			} catch (error) {
-				self.postMessage({
-					id: data.id,
-					count: data.count,
-					action: "reject",
-					value: error
-				});
-			}
-		});
-	}
-	return {
-		ready,
-		supported: true,
-		useWorkers: function(count) {
-			initWorkers(count);
-		},
-		decodeVertexBuffer: function(target, count, size, source, filter) {
-			decode(instance, instance.exports.meshopt_decodeVertexBuffer, target, count, size, source, instance.exports[filters[filter]]);
-		},
-		decodeIndexBuffer: function(target, count, size, source) {
-			decode(instance, instance.exports.meshopt_decodeIndexBuffer, target, count, size, source);
-		},
-		decodeIndexSequence: function(target, count, size, source) {
-			decode(instance, instance.exports.meshopt_decodeIndexSequence, target, count, size, source);
-		},
-		decodeGltfBuffer: function(target, count, size, source, mode, filter) {
-			decode(instance, instance.exports[decoders[mode]], target, count, size, source, instance.exports[filters[filter]]);
-		},
-		decodeGltfBufferAsync: function(count, size, source, mode, filter) {
-			if (workers.length > 0) return decodeWorker(count, size, source, decoders[mode], filters[filter]);
-			return ready.then(function() {
-				var target = new Uint8Array(count * size);
-				decode(instance, instance.exports[decoders[mode]], target, count, size, source, instance.exports[filters[filter]]);
-				return target;
-			});
-		}
-	};
-})();
-// src/mech/scrimshaw.ts
-function bend(g, p, closed = false) {
-	const n = p.length;
-	const at = (i) => closed ? p[(i + n) % n] : p[Math.max(0, Math.min(n - 1, i))];
-	g.moveTo(p[0][0], p[0][1]);
-	for (let i = 0; i < (closed ? n : n - 1); i++) {
-		const [a, b, c, d] = [
-			at(i - 1),
-			at(i),
-			at(i + 1),
-			at(i + 2)
-		];
-		g.bezierCurveTo(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6, c[0] - (d[0] - b[0]) / 6, c[1] - (d[1] - b[1]) / 6, c[0], c[1]);
-	}
-}
-var line = (g, p, w) => {
-	g.lineWidth = w;
-	g.beginPath();
-	bend(g, p);
-	g.stroke();
-};
-var straight = (g, p, w) => {
-	g.lineWidth = w;
-	g.beginPath();
-	p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-	g.stroke();
-};
-var within$1 = (g, shape, body) => {
-	g.save();
-	g.beginPath();
-	shape();
-	g.clip();
-	body();
-	g.restore();
-};
-var BACK$2 = [
-	[14, 23],
-	[22, 19],
-	[30, 14],
-	[36, 13],
-	[48, 9],
-	[64, 6],
-	[82, 6],
-	[94, 9],
-	[99, 15]
-];
-var BELLY$1 = [
-	[99, 15],
-	[100, 23],
-	[97, 30],
-	[84, 34],
-	[70, 38],
-	[54, 41],
-	[38, 38],
-	[26, 32],
-	[16, 28]
-];
-var FLUKE = [
-	[17, 25],
-	[10, 20],
-	[4, 9],
-	[-5, 3],
-	[-2, 14],
-	[2, 22],
-	[-3, 31],
-	[-8, 41],
-	[2, 38],
-	[10, 31],
-	[17, 27]
-];
-function whale(g, q) {
-	g.beginPath();
-	bend(g, [...BACK$2, ...BELLY$1.slice(1)], true);
-	g.lineWidth = q * 1.5;
-	g.stroke();
-	g.beginPath();
-	bend(g, FLUKE, true);
-	g.fill();
-	within$1(g, () => bend(g, [...BACK$2, ...BELLY$1.slice(1)], true), () => {
-		for (let i = 0; i < 12; i++) line(g, [
-			[14 + i * 4.4, 43],
-			[18 + i * 4.4, 34 - i % 3 * 1.5],
-			[23 + i * 4.4, 24 + i % 4 * 1.8]
-		], q * .62);
-		for (let i = 0; i < 10; i++) line(g, [
-			[36 + i * 5.6, 3],
-			[39 + i * 5.6, 10],
-			[41 + i * 5.6, 14.5 - i % 3 * 1.6]
-		], q * .5);
-	});
-	line(g, [
-		[99, 26.5],
-		[88, 28.6],
-		[75, 29],
-		[69, 30.5]
-	], q * 1.1);
-	line(g, [
-		[96, 31],
-		[86, 34],
-		[76, 35.6]
-	], q * .9);
-	for (let i = 0; i < 7; i++) straight(g, [[78 + i * 2.8, 33.9 - i * .45], [78.8 + i * 2.8, 31.4 - i * .3]], q * .7);
-	g.beginPath();
-	g.arc(71, 26, 1.5, 0, Math.PI * 2);
-	g.fill();
-	line(g, [
-		[67, 24],
-		[71, 22.6],
-		[75, 24.2]
-	], q * .7);
-	g.beginPath();
-	bend(g, [
-		[62, 33],
-		[54, 40],
-		[46, 45],
-		[44, 42],
-		[50, 35],
-		[56, 31]
-	], true);
-	g.fill();
-	for (const [a, b] of [
-		[4, -8],
-		[10, -11],
-		[16, -8],
-		[21, -2]
-	]) line(g, [
-		[95, 7],
-		[95 + a * .5, b * .9],
-		[95 + a, b],
-		[95 + a * 1.35, b + 5]
-	], q * .8);
-}
-function sail(g, x, top, low, a, b, w) {
-	const swell = (low - top) * .18;
-	const edge = () => {
-		g.moveTo(x - a, top);
-		g.lineTo(x + a, top);
-		g.quadraticCurveTo(x + (a + b) / 2 + swell, (top + low) / 2, x + b, low);
-		g.quadraticCurveTo(x, low - swell * 1.1, x - b, low);
-		g.quadraticCurveTo(x - (a + b) / 2 + swell, (top + low) / 2, x - a, top);
-	};
-	g.lineWidth = w;
-	g.beginPath();
-	edge();
-	g.stroke();
-	within$1(g, edge, () => {
-		for (let i = 0; i < 6; i++) straight(g, [[x + b * (.18 + i * .16), top - 4], [x + b * (.26 + i * .17), low + 4]], w * .5);
-	});
-	straight(g, [[x - a - 4, top], [x + a + 4, top]], w * 1.5);
-}
-function ship(g, q) {
-	const hull = () => {
-		g.moveTo(-104, -20);
-		g.quadraticCurveTo(-30, -6, 60, -10);
-		g.quadraticCurveTo(94, -14, 116, -28);
-		g.quadraticCurveTo(110, 6, 92, 22);
-		g.lineTo(-84, 22);
-		g.quadraticCurveTo(-104, 6, -104, -20);
-	};
-	g.beginPath();
-	hull();
-	g.lineWidth = q * 1.3;
-	g.stroke();
-	within$1(g, hull, () => {
-		g.fillRect(-120, 6, 260, 30);
-		for (let i = 0; i < 9; i++) g.fillRect(-84 + i * 20, -7, 9, 7);
-	});
-	straight(g, [[112, -26], [166, -48]], q * 1.6);
-	for (const [m, top] of [
-		[-62, -168],
-		[4, -192],
-		[66, -176]
-	]) straight(g, [[m, -12], [m, top]], q * 1.6);
-	for (const [m, rows] of [
-		[-62, [[
-			-156,
-			-128,
-			13,
-			18
-		], [
-			-122,
-			-84,
-			20,
-			27
-		]]],
-		[4, [
-			[
-				-180,
-				-150,
-				15,
-				21
-			],
-			[
-				-144,
-				-100,
-				24,
-				31
-			],
-			[
-				-94,
-				-40,
-				33,
-				38
-			]
-		]],
-		[66, [
-			[
-				-164,
-				-136,
-				14,
-				20
-			],
-			[
-				-130,
-				-90,
-				22,
-				29
-			],
-			[
-				-84,
-				-36,
-				31,
-				35
-			]
-		]]
-	]) for (const [t, l, a, b] of rows) sail(g, m + 2, t, l, a, b, q);
-	g.beginPath();
-	g.moveTo(-64, -76);
-	g.lineTo(-64, -26);
-	g.lineTo(-122, -22);
-	g.quadraticCurveTo(-110, -52, -96, -70);
-	g.closePath();
-	g.lineWidth = q;
-	g.stroke();
-	for (const [a, b, c] of [
-		[
-			-150,
-			158,
-			-44
-		],
-		[
-			-118,
-			138,
-			-36
-		],
-		[
-			-92,
-			118,
-			-28
-		]
-	]) {
-		g.beginPath();
-		g.moveTo(72, a);
-		g.lineTo(b, c);
-		g.quadraticCurveTo(98, c - 26, 78, c - 22);
-		g.closePath();
-		g.stroke();
-	}
-	for (const [m, top] of [
-		[-62, -168],
-		[4, -192],
-		[66, -176]
-	]) {
-		g.beginPath();
-		g.moveTo(m, top);
-		g.quadraticCurveTo(m - 14, top - 8, m - 26, top - 1);
-		g.lineTo(m - 24, top + 8);
-		g.quadraticCurveTo(m - 13, top + 1, m, top + 9);
-		g.fill();
-	}
-	for (const [m, l] of [
-		[-62, -96],
-		[4, -36],
-		[66, -34]
-	]) for (const s of [-16, 16]) straight(g, [[m + s, -12], [m, l - 40]], q * .5);
-}
-function sea(g, x0, x1, y, rows, w) {
-	for (let r = 0; r < rows; r++) {
-		const n = Math.round((x1 - x0) / 34), d = (x1 - x0) / n, up = y + r * 13;
-		g.lineWidth = w * (1 - r * .09);
-		for (let i = 0; i < n; i++) {
-			const a = x0 + (i + r % 2 * .5) * d;
-			if ((i * 7 + r * 3) % 5 === 4) continue;
-			g.beginPath();
-			g.moveTo(a, up);
-			g.quadraticCurveTo(a + d * .3, up + 9, a + d * .62, up + 2);
-			g.quadraticCurveTo(a + d * .8, up - 5, a + d * .95, up - 1);
-			g.stroke();
-		}
-	}
-}
-function boat(g, q) {
-	g.beginPath();
-	g.moveTo(-46, -10);
-	g.quadraticCurveTo(0, 2, 48, -14);
-	g.quadraticCurveTo(38, 10, 22, 13);
-	g.lineTo(-24, 13);
-	g.quadraticCurveTo(-40, 9, -46, -10);
-	g.fill();
-	for (const i of [
-		-26,
-		-12,
-		2,
-		15
-	]) {
-		g.beginPath();
-		g.arc(i, -13, 3.6, 0, Math.PI * 2);
-		g.fill();
-		straight(g, [[i, -9], [i + 3, -1]], q * 2.6);
-		straight(g, [[i + 2, -4], [i - 13, 20]], q);
-	}
-	g.beginPath();
-	g.arc(35, -37, 4, 0, Math.PI * 2);
-	g.fill();
-	straight(g, [
-		[34, -33],
-		[31, -20],
-		[36, -8]
-	], q * 3);
-	straight(g, [[33, -30], [42, -38]], q * 2);
-	straight(g, [[22, -45], [78, -29]], q * 1.1);
-}
-function twist(g, a, b, w, ink) {
-	const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), n = Math.round(l / (w * 1.7));
-	g.save();
-	g.translate(a[0], a[1]);
-	g.rotate(Math.atan2(dy, dx));
-	g.strokeStyle = ink;
-	g.lineWidth = w * .24;
-	for (const s of [-1, 1]) {
-		g.beginPath();
-		g.moveTo(0, s * w * .5);
-		g.lineTo(l, s * w * .5);
-		g.stroke();
-	}
-	for (let i = 0; i <= n; i++) {
-		g.beginPath();
-		g.moveTo(i / n * l - w * .4, w * .5);
-		g.quadraticCurveTo(i / n * l + w * .1, 0, i / n * l + w * .4, -w * .5);
-		g.stroke();
-	}
-	g.restore();
-}
-function star(g, x, y, r, w) {
-	for (let i = 0; i < 16; i++) {
-		const a = i * Math.PI / 8, out = i % 2 ? .42 : i % 4 ? .7 : 1;
-		if (i % 2) continue;
-		const tip = [x + Math.sin(a) * r * out, y - Math.cos(a) * r * out];
-		for (const s of [-1, 1]) {
-			const b = a + s * Math.PI / 8;
-			g.beginPath();
-			g.moveTo(x, y);
-			g.lineTo(...tip);
-			g.lineTo(x + Math.sin(b) * r * .32, y - Math.cos(b) * r * .32);
-			g.closePath();
-			g.lineWidth = w;
-			if (s > 0) g.fill();
-			g.stroke();
-		}
-	}
-}
-function place$2(g, draw, x, y, k, w, tilt = 0) {
-	g.save();
-	g.translate(x, y);
-	g.rotate(tilt);
-	g.scale(k, k);
-	draw(g, w / k);
-	g.restore();
-}
-var ready$2 = (g, ink) => {
-	g.strokeStyle = ink;
-	g.fillStyle = ink;
-	g.lineJoin = "round";
-	g.lineCap = "round";
-};
-var ETCHINGS = {
-	chase: {
-		size: [330, 560],
-		draw: (g, ink) => {
-			ready$2(g, ink);
-			twist(g, [6, 22], [324, 22], 15, ink);
-			place$2(g, ship, 158, 250, 1, 3.4);
-			sea(g, 14, 316, 280, 3, 3);
-			place$2(g, whale, 74, 352, 1.95, 3.6, -.1);
-			sea(g, 30, 312, 442, 2, 3);
-			place$2(g, boat, 120, 498, 1.05, 3);
-			sea(g, 60, 250, 526, 2, 2.8);
-		}
-	},
-	whale: {
-		size: [264, 150],
-		draw: (g, ink) => {
-			ready$2(g, ink);
-			place$2(g, whale, 26, 40, 1.85, 4.2, .02);
-			sea(g, 16, 250, 128, 2, 3.4);
-		}
-	},
-	star: {
-		size: [180, 180],
-		draw: (g, ink) => {
-			ready$2(g, ink);
-			star(g, 90, 90, 80, 3);
-			g.lineWidth = 3;
-			for (const r of [50, 57]) {
-				g.beginPath();
-				g.arc(90, 90, r, 0, Math.PI * 2);
-				g.stroke();
-			}
-		}
-	},
-	rope: {
-		size: [320, 24],
-		draw: (g, ink) => {
-			ready$2(g, ink);
-			twist(g, [4, 12], [316, 12], 17, ink);
-		}
-	}
-};
-// src/mech/sheet.ts
-var INK$1 = {
-	k: "#1b1d22",
-	w: "#f2ecde",
-	r: "#b3271c",
-	y: "#e8b41f",
-	b: "#22406f",
-	g: "#2f7d6b",
-	o: "#dd6a1c",
-	s: "#8f969b"
-};
-var TRACK = 1.7;
-var EM = 5;
-var wide$3 = (text) => [...text].reduce((a, c) => a + (c === " " ? 3 : STROKES[c]?.[0] ?? 4) + TRACK, -1.7);
-function write(g, text, x, y, k, weight, ink) {
-	g.strokeStyle = ink;
-	g.lineWidth = weight * k;
-	g.lineJoin = "miter";
-	g.lineCap = "butt";
-	g.miterLimit = 3;
-	let at = x;
-	for (const c of text) {
-		const glyph = STROKES[c];
-		if (glyph) for (const line of glyph[1].split("/")) {
-			g.beginPath();
-			line.split(" ").forEach((p, i) => {
-				const [u, v] = p.split(",").map(Number);
-				if (i) g.lineTo(at + u * k, y - v * k);
-				else g.moveTo(at + u * k, y - v * k);
-			});
-			g.stroke();
-		}
-		at += ((c === " " ? 3 : glyph?.[0] ?? 4) + TRACK) * k;
-	}
-}
-var flag$1 = {
-	a: (g, s) => {
-		g.fillStyle = INK$1.w;
-		g.fillRect(0, 0, s, s);
-		g.fillStyle = INK$1.b;
-		g.beginPath();
-		g.moveTo(s * .45, 0);
-		g.lineTo(s, 0);
-		g.lineTo(s * .76, s / 2);
-		g.lineTo(s, s);
-		g.lineTo(s * .45, s);
-		g.fill();
-	},
-	b: (g, s) => {
-		g.fillStyle = INK$1.r;
-		g.fillRect(0, 0, s, s);
-	},
-	c: (g, s) => [
-		"b",
-		"w",
-		"r",
-		"w",
-		"b"
-	].forEach((c, i) => {
-		g.fillStyle = INK$1[c];
-		g.fillRect(0, s * i / 5, s, s / 5 + 1);
-	}),
-	f: (g, s) => {
-		g.fillStyle = INK$1.w;
-		g.fillRect(0, 0, s, s);
-		g.fillStyle = INK$1.r;
-		g.beginPath();
-		g.moveTo(s / 2, 0);
-		g.lineTo(s, s / 2);
-		g.lineTo(s / 2, s);
-		g.lineTo(0, s / 2);
-		g.fill();
-	},
-	h: (g, s) => {
-		g.fillStyle = INK$1.w;
-		g.fillRect(0, 0, s, s);
-		g.fillStyle = INK$1.r;
-		g.fillRect(s / 2, 0, s / 2, s);
-	},
-	k: (g, s) => {
-		g.fillStyle = INK$1.y;
-		g.fillRect(0, 0, s, s);
-		g.fillStyle = INK$1.b;
-		g.fillRect(s / 2, 0, s / 2, s);
-	},
-	l: (g, s) => {
-		g.fillStyle = INK$1.y;
-		g.fillRect(0, 0, s, s);
-		g.fillStyle = INK$1.k;
-		g.fillRect(s / 2, 0, s / 2, s / 2);
-		g.fillRect(0, s / 2, s / 2, s / 2);
-	},
-	o: (g, s) => {
-		g.fillStyle = INK$1.y;
-		g.fillRect(0, 0, s, s);
-		g.fillStyle = INK$1.r;
-		g.beginPath();
-		g.moveTo(0, 0);
-		g.lineTo(s, 0);
-		g.lineTo(s, s);
-		g.fill();
-	},
-	s: (g, s) => {
-		g.fillStyle = INK$1.w;
-		g.fillRect(0, 0, s, s);
-		g.fillStyle = INK$1.b;
-		g.fillRect(s * .28, s * .28, s * .44, s * .44);
-	},
-	x: (g, s) => {
-		g.fillStyle = INK$1.w;
-		g.fillRect(0, 0, s, s);
-		g.fillStyle = INK$1.b;
-		g.fillRect(0, s * .38, s, s * .24);
-		g.fillRect(s * .38, 0, s * .24, s);
-	}
-};
-var KIND$1 = {
-	text: {
-		size: (t) => [wide$3(t) * EM + 10, 50],
-		draw: (g, _w, h, ink, t) => write(g, t, EM, h - EM, EM, 1.35, ink)
-	},
-	num: {
-		size: (t) => [wide$3(t) * 11 + 24, 112],
-		draw: (g, _w, h, ink, t) => write(g, t, 12, h - 12, 11, 2, ink)
-	},
-	box: {
-		size: (t) => [wide$3(t) * EM + 30, 65],
-		draw: (g, w, h, ink, t) => {
-			g.strokeStyle = ink;
-			g.lineWidth = 5;
-			g.strokeRect(3, 3, w - 6, h - 6);
-			write(g, t, 15, h - EM * 2.5, EM, 1.35, ink);
-		}
-	},
-	bar: {
-		size: (t) => [wide$3(t) * EM + 25, 65],
-		draw: (g, w, h, ink, t) => {
-			g.fillStyle = ink;
-			g.fillRect(0, 0, w, h);
-			write(g, t, EM * 2.5, h - EM * 2.5, EM, 1.35, ink === INK$1.w || ink === INK$1.y ? INK$1.k : INK$1.w);
-		}
-	},
-	hazard: {
-		size: (a) => [40 * Number(a || 4), 40],
-		draw: (g, w, h, ink) => {
-			g.fillStyle = ink;
-			g.fillRect(0, 0, w, h);
-			g.fillStyle = INK$1.k;
-			for (let x = -h; x < w + h; x += h) {
-				g.beginPath();
-				g.moveTo(x, h);
-				g.lineTo(x + h, 0);
-				g.lineTo(x + h * 1.5, 0);
-				g.lineTo(x + h * .5, h);
-				g.fill();
-			}
-		}
-	},
-	line: {
-		size: () => [120, 90],
-		draw: (g, w, h, ink) => {
-			g.strokeStyle = ink;
-			g.lineWidth = 8;
-			g.beginPath();
-			g.arc(w / 2, h / 2, 32, 0, Math.PI * 2);
-			g.stroke();
-			g.beginPath();
-			g.moveTo(8, h / 2);
-			g.lineTo(w - 8, h / 2);
-			g.stroke();
-		}
-	},
-	draft: {
-		size: (t) => [70, 34 * Number(t || 5)],
-		draw: (g, w, h, ink, t) => {
-			const rows = Number(t || 5);
-			g.strokeStyle = ink;
-			for (let i = 0; i < rows; i++) {
-				const y = h - 4 - i * 34;
-				g.lineWidth = 5;
-				g.beginPath();
-				g.moveTo(w - 26, y - 3);
-				g.lineTo(w - 4, y - 3);
-				g.stroke();
-				g.beginPath();
-				g.moveTo(w - 16, y - 19);
-				g.lineTo(w - 4, y - 19);
-				g.stroke();
-				write(g, String((i * 2 + 2) % 10), 8, y, 2.8, 1.5, ink);
-			}
-		}
-	},
-	plimsoll: {
-		size: () => [186, 124],
-		draw: (g, _w, _h, ink) => {
-			g.strokeStyle = ink;
-			g.fillStyle = ink;
-			g.lineWidth = 9;
-			g.beginPath();
-			g.arc(52, 66, 31, 0, Math.PI * 2);
-			g.stroke();
-			g.fillRect(4, 62, 96, 8);
-			g.fillRect(14, 4, 76, 8);
-			g.fillRect(124, 12, 7, 108);
-			[16, 34].forEach((y, i) => {
-				g.fillRect(104, y, 24, 6);
-				write(g, ["TF", "F"][i], i ? 93 : 82, y + 11, 2.2, 1.6, ink);
-			});
-			[
-				52,
-				70,
-				88,
-				112
-			].forEach((y, i) => {
-				g.fillRect(126, y, 30, 6);
-				write(g, [
-					"T",
-					"S",
-					"W",
-					"WNA"
-				][i], 160, y + 11, 2.2, 1.6, ink);
-			});
-		}
-	},
-	arrow: {
-		size: () => [90, 60],
-		draw: (g, w, h, ink) => {
-			g.fillStyle = ink;
-			g.beginPath();
-			for (const [i, [x, y]] of [
-				[4, h / 2 - 8],
-				[w - 36, h / 2 - 8],
-				[w - 36, 4],
-				[w - 4, h / 2],
-				[w - 36, h - 4],
-				[w - 36, h / 2 + 8],
-				[4, h / 2 + 8]
-			].entries()) if (i) g.lineTo(x, y);
-			else g.moveTo(x, y);
-			g.fill();
-		}
-	},
-	chev: {
-		size: (a) => [34 * Number(a || 3) + 30, 64],
-		draw: (g, _w, h, ink, a) => {
-			g.fillStyle = ink;
-			for (let i = 0; i < Number(a || 3); i++) {
-				const x = 3 + i * 34;
-				g.beginPath();
-				g.moveTo(x, 3);
-				g.lineTo(x + 18, 3);
-				g.lineTo(x + 42, h / 2);
-				g.lineTo(x + 18, h - 3);
-				g.lineTo(x, h - 3);
-				g.lineTo(x + 24, h / 2);
-				g.fill();
-			}
-		}
-	},
-	tri: {
-		size: () => [72, 66],
-		draw: (g, w, h, ink) => {
-			g.strokeStyle = ink;
-			g.lineWidth = 7;
-			g.lineJoin = "round";
-			g.beginPath();
-			g.moveTo(w / 2, 6);
-			g.lineTo(w - 6, h - 6);
-			g.lineTo(6, h - 6);
-			g.closePath();
-			g.stroke();
-			g.fillStyle = ink;
-			g.fillRect(w / 2 - 3.5, 24, 7, 18);
-			g.fillRect(w / 2 - 3.5, 46, 7, 7);
-		}
-	},
-	anchor: {
-		size: () => [96, 112],
-		draw: (g, w, h, ink) => {
-			g.strokeStyle = ink;
-			g.fillStyle = ink;
-			g.lineWidth = 9;
-			const x = w / 2;
-			g.beginPath();
-			g.arc(x, 15, 9, 0, Math.PI * 2);
-			g.stroke();
-			g.beginPath();
-			g.moveTo(x, 25);
-			g.lineTo(x, h - 8);
-			g.moveTo(x - 24, 40);
-			g.lineTo(x + 24, 40);
-			g.stroke();
-			g.beginPath();
-			g.arc(x, h - 46, 37, .12 * Math.PI, .88 * Math.PI);
-			g.stroke();
-			for (const s of [-1, 1]) {
-				g.beginPath();
-				g.moveTo(x + s * 46, h - 50);
-				g.lineTo(x + s * 22, h - 34);
-				g.lineTo(x + s * 45, h - 20);
-				g.fill();
-			}
-		}
-	},
-	oculus: {
-		size: () => [150, 92],
-		draw: (g, w, h, ink) => {
-			const shape = (k) => {
-				g.beginPath();
-				g.moveTo(w / 2 - 74 * k, h * .56);
-				g.quadraticCurveTo(w / 2 - 20 * k, h * .56 - 62 * k, w / 2 + 40 * k, h * .56 - 26 * k);
-				g.lineTo(w / 2 + 74 * k, h * .56 - 12 * k);
-				g.quadraticCurveTo(w / 2 + 26 * k, h * .56 + 52 * k, w / 2 - 74 * k, h * .56);
-				g.fill();
-			};
-			g.fillStyle = INK$1.k;
-			shape(1);
-			g.fillStyle = ink;
-			shape(.8);
-			g.fillStyle = INK$1.k;
-			g.beginPath();
-			g.arc(w / 2 + 2, h * .5, 25, 0, Math.PI * 2);
-			g.fill();
-		}
-	},
-	ring: {
-		size: () => [96, 96],
-		draw: (g, w, h, ink, a) => {
-			g.fillStyle = ink;
-			g.beginPath();
-			g.arc(w / 2, h / 2, 46, 0, Math.PI * 2);
-			g.fill();
-			g.fillStyle = INK$1[a[0] ?? "w"] ?? INK$1.w;
-			g.beginPath();
-			g.arc(w / 2, h / 2, 31, 0, Math.PI * 2);
-			g.fill();
-			g.fillStyle = INK$1[a[1] ?? "r"] ?? INK$1.r;
-			g.beginPath();
-			g.arc(w / 2, h / 2, 15, 0, Math.PI * 2);
-			g.fill();
-		}
-	},
-	wig: {
-		size: () => [120, 120],
-		draw: (g, w, h, ink) => {
-			for (const s of [-1, 1]) {
-				g.save();
-				g.translate(w / 2, h * .62);
-				g.rotate(s * .66);
-				g.fillStyle = ink;
-				g.fillRect(-3, -66, 6, 104);
-				g.translate(s * 3, -64);
-				g.scale(s, 1);
-				g.fillStyle = INK$1.y;
-				g.fillRect(0, 0, 38, 38);
-				g.fillStyle = INK$1.r;
-				g.beginPath();
-				g.moveTo(38, 0);
-				g.lineTo(38, 38);
-				g.lineTo(0, 38);
-				g.fill();
-				g.restore();
-			}
-		}
-	},
-	scrim: {
-		size: (a) => ETCHINGS[a].size,
-		draw: (g, _w, _h, ink, a) => ETCHINGS[a].draw(g, ink)
-	},
-	arc: {
-		size: () => [440, 440],
-		draw: (g, w, _h, ink, t) => {
-			const [top, low] = t.split("+");
-			const r = 190, gap = 1.2;
-			const round = (text, under) => {
-				const k = Math.min(4.6, .72 * r / (wide$3(text) * gap)), span = wide$3(text) * k * gap / r;
-				let run = 0;
-				for (const c of text) {
-					const own = (c === " " ? 3 : STROKES[c]?.[0] ?? 4) + TRACK, a = (run + (own - TRACK) / 2) * k * gap / r - span / 2;
-					g.save();
-					g.translate(w / 2, w / 2);
-					g.rotate(under ? -a : a);
-					write(g, c, -(own - TRACK) * k / 2, (under ? r : -190) + k * 3.5, k, 1.7, ink);
-					g.restore();
-					run += own;
-				}
-			};
-			round(top, false);
-			if (low) round(low, true);
-		}
-	},
-	code: {
-		size: () => [120, 40],
-		draw: (g, w, h, ink) => {
-			g.fillStyle = ink;
-			let x = 4, s = 77;
-			while (x < w - 8) {
-				s = Math.imul(s, 1664525) + 0x3c6ef35f | 0;
-				const a = 2 + (s >>> 9) % 3 * 2, b = 3 + (s >>> 14) % 3 * 2;
-				g.fillRect(x, 4, a, h - 8);
-				x += a + b;
-			}
-		}
-	},
-	flag: {
-		size: () => [80, 80],
-		draw: (g, w, _h, _ink, a) => {
-			flag$1[a]?.(g, w);
-			g.strokeStyle = INK$1.k;
-			g.lineWidth = 3;
-			g.strokeRect(1.5, 1.5, w - 3, w - 3);
-		}
-	}
-};
-var parse = (key) => {
-	const [kind, ink, ...arg] = key.split("/");
-	const k = KIND$1[kind];
-	if (!k) throw new Error(`sticker ${key}`);
-	return [
-		k,
-		INK$1[ink] ?? INK$1.k,
-		arg.join("/")
-	];
-};
-function layout(keys) {
-	const pad = 8;
-	for (const size of [
-		256,
-		512,
-		1024
-	]) {
-		const items = keys.map((key, i) => {
-			const [k, , arg] = parse(key);
-			const [w, h] = k.size(arg);
-			const fit = Math.min(1, (size - 16) / w);
-			return {
-				key,
-				i,
-				w: Math.ceil(w * fit),
-				h: Math.ceil(h * fit)
-			};
-		}).sort((a, b) => b.h - a.h || a.i - b.i);
-		const spots = Array.from({ length: keys.length });
-		let x = pad, y = pad, tall = 0;
-		for (const o of items) {
-			if (x + o.w + pad > size) {
-				x = pad;
-				y += tall + pad;
-				tall = 0;
-			}
-			spots[o.i] = {
-				key: o.key,
-				x,
-				y,
-				w: o.w,
-				h: o.h
-			};
-			x += o.w + pad;
-			tall = Math.max(tall, o.h);
-		}
-		if (y + tall + pad <= size) return {
-			size,
-			spots
-		};
-	}
-	throw new Error("sticker sheet is full");
-}
-function draw(sheet, g) {
-	for (const s of sheet.spots) {
-		const [k, ink, arg] = parse(s.key);
-		const [w, h] = k.size(arg);
-		g.save();
-		g.translate(s.x, s.y);
-		g.beginPath();
-		g.rect(0, 0, s.w, s.h);
-		g.clip();
-		g.scale(s.w / w, s.h / h);
-		k.draw(g, w, h, ink, arg);
-		g.restore();
-	}
-}
-async function inflate(data) {
-	const s = new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"));
-	return new Uint8Array(await new Response(s).arrayBuffer());
-}
-async function open(file) {
-	await MeshoptDecoder.ready;
-	const raw = await inflate(file);
-	const size = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true);
-	return {
-		head: JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + size))),
-		body: raw.subarray(4 + size)
-	};
-}
-var vertices = (body, l) => {
-	const out = new Uint8Array(l.verts * 16);
-	MeshoptDecoder.decodeVertexBuffer(out, l.verts, 16, body.subarray(l.at[0], l.at[0] + l.at[1]));
-	return out;
-};
-var indices = (body, l) => {
-	const out = new Uint8Array(l.tris * 12);
-	MeshoptDecoder.decodeIndexBuffer(out, l.tris * 3, 4, body.subarray(l.at[2], l.at[2] + l.at[3]));
-	return new Uint32Array(out.buffer);
-};
-function geometryOf(head, body, l, sheet) {
-	const v = vertices(body, l);
-	const d = new DataView(v.buffer);
-	const n = l.verts;
-	const position = new Float32Array(n * 3), normal = new Int16Array(n * 4), color = new Uint16Array(n * 4), surf = new Uint8Array(n * 4), look = new Uint16Array(n * 4);
-	const skin = new Uint32Array(n);
-	const paints = Object.fromEntries(Object.entries(head.palette).map(([k, p]) => {
-		const c = new Color(p.color);
-		return [k, {
-			c: [
-				c.r,
-				c.g,
-				c.b,
-				(p.kind ?? 0) / 32
-			].map((v) => Math.round(v * 65535)),
-			s: [
-				p.rough,
-				p.metal,
-				(p.glow ?? 0) / 2
-			].map((v) => Math.round(v * 255))
-		}];
-	}));
-	for (let i = 0; i < n; i++) {
-		const o = i * 16;
-		for (let k = 0; k < 3; k++) position[i * 3 + k] = head.lo[k] + d.getUint16(o + k * 2, true) * head.step[k];
-		let x = d.getInt16(o + 8, true) / 32736, y = d.getInt16(o + 10, true) / 32736;
-		const z = 1 - Math.abs(x) - Math.abs(y);
-		if (z < 0) {
-			const t = x;
-			x = (1 - Math.abs(y)) * (t < 0 ? -1 : 1);
-			y = (1 - Math.abs(t)) * (y < 0 ? -1 : 1);
-		}
-		const r = Math.hypot(x, y, z) || 1;
-		normal[i * 4] = Math.round(x / r * 32767);
-		normal[i * 4 + 1] = Math.round(y / r * 32767);
-		normal[i * 4 + 2] = Math.round(z / r * 32767);
-		const p = paints[v[o + 7] & 31] ?? paints[0];
-		color.set(p.c, i * 4);
-		surf.set(p.s, i * 4);
-		surf[i * 4 + 3] = v[o + 13];
-		look[i * 4] = Math.round((v[o + 7] & 32 ? Math.min(.1, v[o + 12] / 252) : v[o + 12] / 252) * 65535);
-		look[i * 4 + 1] = Math.round(v[o + 15] / 240 * 65535);
-		const s = v[o + 14];
-		if (s) {
-			const m = head.stamps[s - 1], spot = sheet.spots[m.spot];
-			const q = [
-				0,
-				1,
-				2
-			].map((k) => position[i * 3 + k] - m.at[k]);
-			const side = (w) => .5 + .5 * Math.max(-1, Math.min(1, q[0] * w[0] + q[1] * w[1] + q[2] * w[2]));
-			look[i * 4 + 2] = Math.round((spot.x + spot.w * side(m.right)) / sheet.size * 65535);
-			look[i * 4 + 3] = Math.round((spot.y + spot.h * (1 - side(m.up))) / sheet.size * 65535);
-		}
-		skin[i] = v[o + 6];
-	}
-	const g = new BufferGeometry();
-	g.setAttribute("position", new BufferAttribute(position, 3));
-	g.setAttribute("normal", new BufferAttribute(normal, 4, true));
-	g.setAttribute("aColor", new BufferAttribute(color, 4, true));
-	g.setAttribute("aSurf", new BufferAttribute(surf, 4, true));
-	g.setAttribute("aLook", new BufferAttribute(look, 4, true));
-	g.setAttribute("skinIndex", new BufferAttribute(skin, 1));
-	g.setIndex(new BufferAttribute(indices(body, l), 1));
-	return g;
-}
-function solidOf(head, body) {
-	const l = head.solid;
-	const v = vertices(body, l);
-	const d = new DataView(v.buffer);
-	const position = new Float32Array(l.verts * 3);
-	for (let i = 0; i < l.verts; i++) for (let k = 0; k < 3; k++) position[i * 3 + k] = head.lo[k] + d.getUint16(i * 16 + k * 2, true) * head.step[k];
-	const g = new BufferGeometry();
-	g.setAttribute("position", new BufferAttribute(position, 3));
-	g.setIndex(new BufferAttribute(indices(body, l), 1));
-	return g;
-}
-async function levelsOf(file) {
-	const { head, body } = await open(file);
-	const sheet = layout(head.stickers);
-	return head.levels.map((l) => geometryOf(head, body, l, sheet));
-}
-async function unpack(file) {
-	const { head, body } = await open(file);
-	const sheet = layout(head.stickers);
-	const levels = head.levels.map((l) => geometryOf(head, body, l, sheet));
-	return {
-		id: head.id,
-		geometry: levels[0],
-		levels,
-		solid: solidOf(head, body),
-		bones: head.bones,
-		nozzles: head.nozzles,
-		muzzles: head.muzzles,
-		parts: head.parts,
-		sheet: head.stickers.length ? sheet : null,
-		props: {},
-		height: head.height,
-		...head.craft ? { craft: head.craft } : {},
-		...head.shut ? { shut: head.shut } : {}
-	};
-}
-async function scatter(file) {
-	const { head, body } = await open(file);
-	return Object.fromEntries(head.items.map(({ name, palette, lo, step, lump }) => {
-		const g = geometryOf({
-			palette,
-			lo,
-			step,
-			stamps: [],
-			stickers: []
-		}, body, lump, {
-			size: 1,
-			spots: []
-		});
-		const surf = g.getAttribute("aSurf").array;
-		g.setAttribute("aSurf", new BufferAttribute(Float32Array.from(surf, (v, i) => v / 255 * (i % 4 === 2 ? 2 : 1)), 4));
-		g.deleteAttribute("skinIndex");
-		return [name, g];
-	}));
-}
-// src/mech/shells.ts
-var CELL = .25;
-var PAD = 2;
-var SPREAD$1 = .5;
-var CLUMP = {
-	most: 16,
-	wide: .9,
-	slack: .001,
-	step: 5
-};
-var DENT = 1 / 32;
-var WEAVE = .5;
-var tri = new Triangle();
-var long = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
-function shellOf(model, bone, rest) {
-	const pos = model.solid.getAttribute("position").array;
-	const index = model.solid.getIndex().array;
-	const parts = model.parts.filter((p) => p.armor && p.bone === bone);
-	if (!parts.length) return null;
-	const faces = parts.map(() => /* @__PURE__ */ new Float32Array(0));
-	const lists = parts.map(() => []);
-	const owner = /* @__PURE__ */ new Map();
-	parts.forEach((p, i) => {
-		for (let k = p.from; k < p.to; k++) owner.set(k, i);
-	});
-	for (let i = 0; i < index.length; i += 3) {
-		const o = owner.get(index[i]);
-		if (o === void 0) continue;
-		for (let k = 0; k < 3; k++) {
-			const v = index[i + k] * 3;
-			lists[o].push(pos[v] - rest.x, pos[v + 1] - rest.y, pos[v + 2] - rest.z);
-		}
-	}
-	lists.forEach((l, i) => {
-		faces[i] = new Float32Array(l);
-	});
-	const lo = new Vector3(1e9, 1e9, 1e9);
-	const hi = new Vector3(-1e9, -1e9, -1e9);
-	const kept = /* @__PURE__ */ new Map();
-	const v = new Vector3();
-	for (const f of faces) for (let i = 0; i < f.length; i += 9) {
-		tri.a.fromArray(f, i);
-		tri.b.fromArray(f, i + 3);
-		tri.c.fromArray(f, i + 6);
-		lo.min(tri.a).min(tri.b).min(tri.c);
-		hi.max(tri.a).max(tri.b).max(tri.c);
-		const long = Math.max(tri.a.distanceTo(tri.b), tri.b.distanceTo(tri.c), tri.c.distanceTo(tri.a));
-		const n = Math.max(1, Math.ceil(long / SPREAD$1));
-		for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) {
-			v.copy(tri.a).multiplyScalar(a / n).addScaledVector(tri.b, b / n).addScaledVector(tri.c, (n - a - b) / n);
-			const key = ((Math.round(v.x / SPREAD$1) + 512) * 1024 + Math.round(v.y / SPREAD$1) + 512) * 1024 + Math.round(v.z / SPREAD$1) + 512;
-			if (!kept.has(key)) kept.set(key, [
-				v.x,
-				v.y,
-				v.z
-			]);
-		}
-	}
-	const mid = lo.clone().add(hi).multiplyScalar(.5);
-	const radius = lo.distanceTo(hi) / 2;
-	lo.addScalar(-2 * CELL);
-	const size = [
-		"x",
-		"y",
-		"z"
-	].map((k) => Math.ceil((hi[k] - lo[k]) / CELL) + PAD + 1);
-	const [nx, ny, nz] = size;
-	const sd = new Float32Array(nx * ny * nz).fill(1);
-	for (const f of faces) if (f.length) carve(f, lo, size, sd);
-	const points = new Float32Array(woven([...kept.values()], lo).flat());
-	const least = leastOf(size, sd);
-	return {
-		points,
-		clumps: clumpsOf(points),
-		lo,
-		size,
-		sd,
-		dents: dentsOf(least),
-		veil: veilOf(size, least),
-		mid,
-		radius
-	};
-}
-function woven(list, lo) {
-	const codeOf = ([x, y, z]) => {
-		let code = 0;
-		const cells = [
-			x - lo.x,
-			y - lo.y,
-			z - lo.z
-		].map((v) => Math.floor(v / WEAVE));
-		for (let bit = 7; bit >= 0; bit--) for (const c of cells) code = code * 2 + (c >> bit & 1);
-		return code;
-	};
-	return list.map((at) => ({
-		at,
-		code: codeOf(at)
-	})).toSorted((a, b) => a.code - b.code).map((q) => q.at);
-}
-function clumpsOf(points) {
-	const out = [];
-	const at = new Vector3();
-	const mid = new Vector3();
-	const box = new Box3();
-	const farOf = (from, to) => {
-		box.setFromArray(points.subarray(from, to)).getCenter(mid);
-		let far = 0;
-		for (let k = from; k < to; k += 3) far = Math.max(far, at.fromArray(points, k).distanceTo(mid));
-		return far;
-	};
-	for (let from = 0, to = 0; from < points.length; from = to) {
-		for (to = from + 3; to < points.length && to - from < CLUMP.most * 3 && farOf(from, to + 3) <= CLUMP.wide;) to += 3;
-		const far = farOf(from, to);
-		out.push(to, mid.x, mid.y, mid.z, far + CLUMP.slack);
-	}
-	return new Float32Array(out);
-}
-function leastOf([nx, ny, nz], sd) {
-	const out = new Float32Array(sd.length).fill(1);
-	const [a, b] = [nx, nx * ny];
-	for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
-		const o = i + a * j + b * k;
-		out[o] = Math.min(sd[o], sd[o + 1], sd[o + a], sd[o + a + 1], sd[o + b], sd[o + b + 1], sd[o + a + b], sd[o + a + b + 1]);
-	}
-	return out;
-}
-var dentsOf = (least) => Uint8Array.from(least, (d) => Math.min(255, Math.ceil(Math.max(0, -d) / DENT)));
-function veilOf(size, least) {
-	const rim = Math.ceil((CLUMP.wide + CLUMP.slack) / CELL);
-	let from = least;
-	let now = [...size];
-	for (const axis of [
-		0,
-		1,
-		2
-	]) {
-		const next = [...now];
-		next[axis] = Math.ceil((now[axis] + rim * 2) / 2);
-		const out = new Float32Array(next[0] * next[1] * next[2]).fill(1);
-		for (let k = 0; k < next[2]; k++) for (let j = 0; j < next[1]; j++) for (let i = 0; i < next[0]; i++) {
-			const spot = [
-				i,
-				j,
-				k
-			];
-			const first = spot[axis] * 2 - rim * 2;
-			let low = 1;
-			for (let q = Math.max(0, first); q < Math.min(now[axis], first + 2 + rim * 2); q++) {
-				spot[axis] = q;
-				low = Math.min(low, from[spot[0] + now[0] * (spot[1] + now[1] * spot[2])]);
-			}
-			out[i + next[0] * (j + next[1] * k)] = low;
-		}
-		from = out;
-		now = next;
-	}
-	return {
-		rim,
-		size: now,
-		dents: dentsOf(from)
-	};
-}
-function reach(f, t, px, py, pz) {
-	const ax = f[t], ay = f[t + 1], az = f[t + 2];
-	const bx = f[t + 3], by = f[t + 4], bz = f[t + 5];
-	const cx = f[t + 6], cy = f[t + 7], cz = f[t + 8];
-	const ux = bx - ax, uy = by - ay, uz = bz - az;
-	const wx = cx - ax, wy = cy - ay, wz = cz - az;
-	const d1 = ux * (px - ax) + uy * (py - ay) + uz * (pz - az);
-	const d2 = wx * (px - ax) + wy * (py - ay) + wz * (pz - az);
-	if (d1 <= 0 && d2 <= 0) return long(ax - px, ay - py, az - pz);
-	const d3 = ux * (px - bx) + uy * (py - by) + uz * (pz - bz);
-	const d4 = wx * (px - bx) + wy * (py - by) + wz * (pz - bz);
-	if (d3 >= 0 && d4 <= d3) return long(bx - px, by - py, bz - pz);
-	const vc = d1 * d4 - d3 * d2;
-	if (vc <= 0 && d1 >= 0 && d3 <= 0 && d1 - d3 > 0) {
-		const k = d1 / (d1 - d3);
-		return long(ax + ux * k - px, ay + uy * k - py, az + uz * k - pz);
-	}
-	const d5 = ux * (px - cx) + uy * (py - cy) + uz * (pz - cz);
-	const d6 = wx * (px - cx) + wy * (py - cy) + wz * (pz - cz);
-	if (d6 >= 0 && d5 <= d6) return long(cx - px, cy - py, cz - pz);
-	const vb = d5 * d2 - d1 * d6;
-	if (vb <= 0 && d2 >= 0 && d6 <= 0) {
-		const k = d2 / (d2 - d6);
-		return long(ax + wx * k - px, ay + wy * k - py, az + wz * k - pz);
-	}
-	const va = d3 * d6 - d5 * d4;
-	if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) {
-		const k = (d4 - d3) / (d4 - d3 + (d5 - d6));
-		return long(bx + (cx - bx) * k - px, by + (cy - by) * k - py, bz + (cz - bz) * k - pz);
-	}
-	const all = 1 / (va + vb + vc);
-	const v = vb * all, w = vc * all;
-	return long(ax + ux * v + wx * w - px, ay + uy * v + wy * w - py, az + uz * v + wz * w - pz);
-}
-function carve(f, lo, [nx, ny, nz], sd) {
-	const id = new Int32Array(sd.length).fill(-1);
-	const dist = new Float32Array(sd.length).fill(1e9);
-	const when = new Uint8Array(sd.length);
-	const inside = new Uint8Array(sd.length);
-	const [a, b] = [nx, nx * ny];
-	let pass = 0;
-	const test = (c, x, y, z, t) => {
-		const d = reach(f, t, lo.x + x * CELL, lo.y + y * CELL, lo.z + z * CELL);
-		if (d < dist[c]) {
-			dist[c] = d;
-			id[c] = t;
-			when[c] = pass;
-		}
-	};
-	const lend = (c, x, y, z, from) => {
-		const t = id[from];
-		const known = pass > 2 && when[from] <= pass - 2 && when[c] <= pass - 3;
-		if (t >= 0 && t !== id[c] && !known) test(c, x, y, z, t);
-	};
-	const cells = (o, n, ...v) => {
-		const cell = (at) => Math.min(n - 1, Math.max(0, (at - o) / CELL));
-		return [Math.floor(cell(Math.min(...v))), Math.ceil(cell(Math.max(...v)))];
-	};
-	for (let t = 0; t < f.length; t += 9) {
-		const ax = f[t], ay = f[t + 1], az = f[t + 2], bx = f[t + 3], by = f[t + 4], bz = f[t + 5], cx = f[t + 6], cy = f[t + 7], cz = f[t + 8];
-		const [x0, x1] = cells(lo.x, nx, ax, bx, cx);
-		const [y0, y1] = cells(lo.y, ny, ay, by, cy);
-		const [z0, z1] = cells(lo.z, nz, az, bz, cz);
-		const area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
-		for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
-			const c = x + b * z;
-			for (let y = y0; y <= y1; y++) test(c + a * y, x, y, z, t);
-			if (Math.abs(area) < 1e-10) continue;
-			const qx = lo.x + x * CELL + .00131 - ax;
-			const qz = lo.z + z * CELL + 77e-5 - az;
-			const u = (qx * (cz - az) - (cx - ax) * qz) / area;
-			const w = ((bx - ax) * qz - qx * (bz - az)) / area;
-			if (u < 0 || w < 0 || u + w > 1) continue;
-			const top = (ay + u * (by - ay) + w * (cy - ay) - lo.y) / CELL;
-			for (let y = 0; y < ny && y < top; y++) inside[c + a * y] ^= 1;
-		}
-	}
-	for (let round = 0; round < 3; round++) {
-		pass++;
-		for (let z = 0, c = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, c++) {
-			if (x) lend(c, x, y, z, c - 1);
-			if (y) lend(c, x, y, z, c - a);
-			if (z) lend(c, x, y, z, c - b);
-		}
-		pass++;
-		for (let z = nz - 1, c = sd.length - 1; z >= 0; z--) for (let y = ny - 1; y >= 0; y--) for (let x = nx - 1; x >= 0; x--, c--) {
-			if (x < nx - 1) lend(c, x, y, z, c + 1);
-			if (y < ny - 1) lend(c, x, y, z, c + a);
-			if (z < nz - 1) lend(c, x, y, z, c + b);
-		}
-	}
-	for (let i = 0; i < sd.length; i++) sd[i] = Math.min(sd[i], inside[i] ? -dist[i] : dist[i]);
-}
-function shellsOf(model) {
-	const found = /* @__PURE__ */ new Map();
-	for (const b of model.bones) {
-		const at = new Vector3();
-		for (let q = b; q; q = model.bones.find((n) => n.name === q.parent)) at.add(new Vector3(...q.at));
-		const s = shellOf(model, b.name, at);
-		if (s) found.set(b.name, s);
-	}
-	return found;
-}
-// src/mech/crate.ts
-function uncrate(c) {
-	const levels = c.levels.map(block$2);
-	return {
-		...c,
-		geometry: levels[0],
-		levels,
-		solid: block$2(c.solid)
-	};
-}
-var uncrateFine = (list) => list.map(block$2);
-// src/mech/hull.ts
-var hire = () => new Worker(new URL(
-	/* @vite-ignore */
-	new URL("hull.worker-CS2sBE9Y.js", import.meta.url).href,
-	"" + import.meta.url
-), { type: "module" });
-var hull = (file) => errand(hire, {
-	file,
-	fine: false
-}, uncrate, () => unpack(file));
-var fineHull = (file) => errand(hire, {
-	file,
-	fine: true
-}, uncrateFine, () => levelsOf(file));
-// src/mech/index.ts
-var PACKED = [
-	"halyard",
-	"cutwater",
-	"bollard",
-	"kedge",
-	"fresnel",
-	"fid",
-	"sextant",
-	"harpoon",
-	"fender",
-	"foghorn",
-	"limpet",
-	"semaphore",
-	"ballast",
-	"skipjack",
-	"outrigger",
-	"capstan",
-	"davit"
-];
-async function read$1(name) {
-	const r = await fetch(fileOf(`mech/${name}`));
-	if (!r.ok) throw new Error(`mech/${name} ${r.status}`);
-	return new Uint8Array(await r.arrayBuffer());
-}
-var done$1 = {};
-var packed = /* @__PURE__ */ new Set();
-var near = {};
-var fine = {};
-var once = (list, id, run) => list[id] ??= run().catch((e) => {
-	delete list[id];
-	throw e;
-});
-var load = (id, force = false) => !force && !PACKED.includes(id) ? Promise.resolve() : once(near, id, async () => {
-	done$1[id] = await hull(await read$1(`${id}.bin`));
-	packed.add(id);
-});
-var mechOf = (id) => {
-	const m = done$1[id];
-	if (!m) throw new Error(`mech ${id} is not loaded`);
-	return m;
-};
-var hasMech = (id) => PACKED.includes(id);
-async function refine(id) {
-	await load(id);
-	const m = mechOf(id);
-	if (packed.has(id)) await once(fine, id, async () => {
-		m.levels.unshift(...await fineHull(await read$1(`${id}.fine.bin`)));
-	});
-}
 var NAME_LENGTH = 10;
 var DEPARTED_REMEMBERED = 8;
 var WEAKEST_PARTNER_LEVEL = 2;
@@ -133450,60 +133550,6 @@ function sortie(kind, f, o) {
 		...lots
 	};
 }
-// src/mech/munition.ts
-var COMMON = {
-	shell: "shell",
-	bolt: "bolt",
-	missile: "missile",
-	lob: "lob",
-	mine: "mine",
-	hook: "hook",
-	blade: "blade",
-	fin: "fin",
-	wall: "wall",
-	drone: "drone",
-	lens: "lens",
-	dart: "dart",
-	needle: "needle",
-	spear: "spear",
-	buoy: "buoy",
-	barnacle: "barnacle",
-	stone: "stone",
-	flare: "flare",
-	torpedo: "torpedo",
-	lamp: "lamp",
-	boat: "boat",
-	claw: "claw"
-};
-var OWN = {
-	kedge: { shell: "fluke" },
-	harpoon: { missile: "rocket" },
-	limpet: {
-		shell: "whelk",
-		lob: "urchin"
-	},
-	semaphore: { bolt: "salvo" },
-	ballast: { lob: "weight" },
-	outrigger: {
-		bolt: "cane",
-		shell: "cane",
-		mine: "trap"
-	},
-	capstan: { hook: "grapnel" }
-};
-var ROUNDS = [...new Set([COMMON, ...Object.values(OWN)].flatMap((r) => Object.values(r)))];
-var roundOf = (source, look) => OWN[source.split(".", 1)[0]]?.[look] ?? COMMON[look];
-var done = {};
-var coming = null;
-var stock = () => coming ??= read$1("munition.bin").then(scatter).then((all) => void Object.assign(done, all)).catch((e) => {
-	coming = null;
-	throw e;
-});
-var munition = (name) => {
-	const g = done[name];
-	if (!g) throw new Error(`munition ${name} is not loaded`);
-	return g;
-};
 // src/app/foundry.ts
 var crew = (list) => [...new Set(list.flatMap((i) => [i, ...unitsOf(i).map(machineIndex)]))].filter((i) => i >= 0);
 var LATE = 6e3;
@@ -135364,6 +135410,12 @@ var Brush = class {
 	}
 };
 var FAR$2 = 420;
+var SHORES = [
+	[1, 0],
+	[-1, 0],
+	[0, 1],
+	[0, -1]
+];
 var Chart = class {
 	b;
 	frames = 0;
@@ -135438,24 +135490,19 @@ var Chart = class {
 		g.strokeStyle = ALERT;
 		g.lineWidth = 3.5;
 		g.beginPath();
-		for (const [nx, nz] of [
-			[1, 0],
-			[-1, 0],
-			[0, 1],
-			[0, -1]
-		]) {
+		for (const [nx, nz] of SHORES) {
+			if (Math.abs(nx ? nx * half - me.x : nz * half - me.z) > FAR$2) continue;
 			let on = false;
 			for (let q = -half; q <= half; q += half / 44) {
-				const [dx, dz] = [(nx ? nx * half : q) - me.x, (nz ? nz * half : q) - me.z];
-				const far = Math.hypot(dx, dz);
+				const dx = (nx ? nx * half : q) - me.x, dz = (nz ? nz * half : q) - me.z;
+				const far = Math.sqrt(dx * dx + dz * dz);
 				if (far > FAR$2) {
 					on = false;
 					continue;
 				}
-				const a = Math.atan2(dx, dz) - heading;
-				const p = [x - Math.sin(a) * scale(far), y - Math.cos(a) * scale(far)];
-				if (on) g.lineTo(...p);
-				else g.moveTo(...p);
+				const a = Math.atan2(dx, dz) - heading, r = scale(far);
+				if (on) g.lineTo(x - Math.sin(a) * r, y - Math.cos(a) * r);
+				else g.moveTo(x - Math.sin(a) * r, y - Math.cos(a) * r);
 				on = true;
 			}
 		}
@@ -154053,6 +154100,9 @@ var Motion = class {
 	get cur() {
 		return this.p;
 	}
+	get slung() {
+		return Math.max(this.stow, this.clutch);
+	}
 	kick(c, v) {
 		this.shove[PLACE[c]] += v;
 	}
@@ -154793,18 +154843,18 @@ var Motion = class {
 			z: f.vz
 		};
 		if (!this.folded) dress.trail(this.now, flow);
-		if (this.style.swap) this.stow = clamp$4(this.stow + (this.p.blade > .5 ? .22 : -.22), 0, 1);
+		if (this.style.swap) this.trade();
 		this.sheathe();
 		this.unship(true);
 		const root = b["root"];
 		if (this.folded < 1) {
 			const gun = b["gun"];
-			const drawn = this.stow > .3 && this.p.blade <= .5;
+			const drawn = !this.dock && this.stow > .3 && this.p.blade <= .5;
 			if (gun && drawn) {
 				gun.position.copy(body.rest["gun"]);
 				gun.quaternion.identity();
 			}
-			const away = drawn ? void 0 : this.stow > .3 ? gun : this.dock && b["blade"];
+			const away = drawn ? void 0 : this.slung > .3 ? gun : this.dock && b["blade"];
 			const size = away?.scale.x ?? 1;
 			away?.scale.setScalar(NIL);
 			this.floats?.ghost(NIL);
@@ -155017,9 +155067,15 @@ var Motion = class {
 		this.body.set("neck", hx * .35, hy * .35, p.headZ * .4);
 		this.body.set("head", hx * .65, hy * .65, p.headZ * .6);
 	}
+	trade() {
+		this.stow = clamp$4(this.stow + (this.p.blade > .5 ? .22 : -.22), 0, 1);
+		if (!this.dock) return;
+		const busy = !!this.deed && !this.deed.armed;
+		this.clutch = clamp$4(this.clutch + (this.deed?.armed ? .34 : busy ? -.34 : this.stow > 0 ? 0 : -.17), 0, 1);
+	}
 	sheathe() {
 		const gun = this.rig.bones["gun"];
-		const k = ease(this.stow);
+		const k = ease(this.slung);
 		if (!gun || k < .01) return;
 		gun.position.copy(this.body.rest["gun"]);
 		const chest = chain(this.rig.bones["chest"], new Matrix4());
@@ -155031,9 +155087,9 @@ var Motion = class {
 		const arc = Math.sin(k * Math.PI);
 		const { at, turn } = this.style.sling ?? SLING;
 		pos.lerp(new Vector3(...at), k);
-		const round = this.body.around(pos.clone().add(new Vector3(-2 * arc, .6 * arc, 0)), -1, 1.7, 0);
+		const round = this.body.around(pos.clone().add(new Vector3(-3 * arc, -.6 * arc, 0)), -1, 1.7, 0);
 		pos.lerp(round, ease(arc * 1.6));
-		q.slerp(new Quaternion().setFromEuler(new Euler(...turn)), k);
+		q.slerp(new Quaternion().setFromEuler(new Euler(...turn)), k * k);
 		hand.invert().multiply(chest).multiply(new Matrix4().compose(pos, q, one)).decompose(gun.position, gun.quaternion, new Vector3());
 	}
 	unship(hold = false) {
@@ -155041,10 +155097,6 @@ var Motion = class {
 		const { body, dock } = this;
 		if (!dock || !blade || !wristR) return;
 		const home = body.rest["blade"];
-		if (hold) {
-			const busy = !!this.deed && !this.deed.armed;
-			this.clutch = clamp$4(this.clutch + (this.deed?.armed ? .34 : busy ? -.34 : this.stow > 0 ? 0 : -.17), 0, 1);
-		}
 		const k = ease(this.stow);
 		dock.bone.scale.setScalar(1);
 		const berth = chain(dock.bone, new Matrix4());
@@ -155272,12 +155324,14 @@ var Joints = class {
 		this.sheet.needsUpdate = true;
 	}
 	span(from) {
+		const { bones, reach } = this;
 		let far = 0;
-		this.bones.forEach((b, i) => {
-			const reach = this.reach[i];
-			const e = b.matrixWorld.elements;
-			if (reach) far = Math.max(far, Math.hypot(e[12] - from.x, e[13] - from.y, e[14] - from.z) + reach * Math.hypot(e[0], e[1], e[2]));
-		});
+		for (let i = 0; i < bones.length; i++) {
+			if (!reach[i]) continue;
+			const e = bones[i].matrixWorld.elements;
+			const x = e[12] - from.x, y = e[13] - from.y, z = e[14] - from.z;
+			far = Math.max(far, Math.sqrt(x * x + y * y + z * z) + reach[i] * Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]));
+		}
 		return far;
 	}
 	dispose() {
@@ -164301,6 +164355,7 @@ function createPipeline(renderer, scene, camera, quality, marks = null, cut = nu
 			}
 			ready(main);
 		},
+		glance: () => scenePass.updateBefore({ renderer }),
 		hold,
 		insert: () => within && lay(within).render(),
 		prepare: () => scenePass.compileAsync(renderer),
@@ -164340,6 +164395,35 @@ function bare(scene, run) {
 	for (const f of undo.reverse()) f();
 	return out;
 }
+function parade(scene, look) {
+	const undo = [];
+	const sights = [];
+	for (const o of scene.children) {
+		const { visible, frustumCulled } = o;
+		const sight = o.children.find((c) => c instanceof Sight && c.autoUpdate);
+		if (sight) sights.push(sight);
+		else if (!("geometry" in o) && !o.isGroup) continue;
+		undo.push(() => Object.assign(o, {
+			visible,
+			frustumCulled
+		}));
+		Object.assign(o, {
+			visible: !!sight,
+			frustumCulled: false
+		});
+	}
+	for (const g of new Set(sights.flatMap((s) => s.shapes))) {
+		const { start, count } = g.drawRange;
+		undo.push(() => g.setDrawRange(start, count));
+		g.setDrawRange(start, GLIMPSE);
+	}
+	for (let rank = 2; rank >= 0; rank--) {
+		for (const s of sights) s.pin(rank);
+		look();
+	}
+	for (const s of sights) s.autoUpdate = true;
+	for (const f of undo.reverse()) f();
+}
 async function prepare(scene, pipes) {
 	await Promise.all(bare(scene, () => pipes.map((p) => p.prepare())));
 }
@@ -164349,6 +164433,7 @@ async function rehearse(renderer, scene, angles) {
 		if (target) renderer.setCanvasTarget(target);
 		pipe.warm();
 	}));
+	parade(scene, () => angles[0].pipe.glance());
 	const { device, gl } = renderer.backend;
 	gl?.finish();
 	await device?.queue.onSubmittedWorkDone();
@@ -166781,6 +166866,6 @@ function planOf(machine) {
 		blocks: blocksOf(machine)
 	};
 }
-export { ACTION_NAME as $, MACHINES as $n, esc as $t, WATCHED as A, beat$1 as An, createRenderer as At, isCount as B, spec as Bn, mrt as Bt, crew as C, cloneWorld as Cn, running as Ct, PLAYERS as D, Cpu as Dn, shotsOf as Dt, EVERY as E, icon as En, fileOf as Et, admit as F, createFighter as Fn, release as Ft, readyEveryone as G, STAGES as Gn, LineSegments as Gt, isTable as H, groundAt as Hn, BufferAttribute as Ht, applyRequest as I, createWorld as In, CanvasTarget as It, seatOf as J, packPad as Jn, loadTypeface as Jt, removeMember as K, BTN as Kn, PerspectiveCamera as Kt, callBoutWhenReady as L, isReacting as Ln, GPUTimer as Lt, hand$1 as M, UKEMI as Mn, rockOf as Mt, sortie as N, alive as Nn, LOOKS as Nt, ROSTER as O, BUTTONS$1 as On, weigh$1 as Ot, COURSES as P, bySlot as Pn, dice as Pt, ACTIONS as Q, HEAVY$2 as Qn, burstPanel as Qt, cleanName as R, isStray as Rn, LineBasicNodeMaterial as Rt, Foundry as S, markSvg as Sn, opensAt as St, COSTS as T, stepWorld as Tn, plumes as Tt, newTable as U, segmentHit as Un, BufferGeometry as Ut, isInUse as V, stageOf as Vn, vec4 as Vt, notReadyYet as W, surfaceAt as Wn, DynamicDrawUsage as Wt, load as X, CPU as Xn, anyPanel as Xt, vacantSeats as Y, unpackPad as Yn, fatal as Yt, refine as Z, CARDS as Zn, armsPanel as Zt, CLICK as _, ROSE as _n, decode as _t, planOf as a, spacing as an, machineIndex as ar, defaultBindings as at, Brush as b, SIDE$3 as bn, armsOf as bt, timingsOn as c, signOf as cn, BURSTS as cr, keyName as ct, OPENING as d, trace as dn, trunk as dr, Timeline as dt, keysPanel as en, actionsOf as er, DEVICES as et, prepare as f, ALERT as fn, Track as ft, Actor as g, NEAR$4 as gn, RATE$1 as gt, Effects as h, INK$2 as hn, TUNES as ht, callOf as i, namePanel as in, isMelee as ir, barred$1 as it, formOf as j, ST as jn, quarry as jt, SQUADS as k, setState as kn, createArena as kt, wide as l, signPaths as ln, SYSTEM as lr, CPU_PLAYS as lt, createPipeline as m, GOLD$1 as mn, SIDES$1 as mt, PRESS as n, lineupPanel as nn, forksOf as nr, Devices as nt, pressOf as o, stagePanel as on, meleeBy as or, isPad as ot, rehearse as p, BODY$3 as pn, Sound as pt, sameResult as q, NEUTRAL as qn, Vector3 as qt, SIZE as r, meters as rn, formAfter as rr, assign as rt, termsOf as s, SIGNS as sn, KIND$2 as sr, buttonName as st, GOALS as t, levelPanel as tn, derived as tr, DEVICE_NAME as tt, BattleView as u, strokesFor as un, wrap$5 as ur, SEATS as ut, Hud as v, SALT$1 as vn, grab as vt, stock as w, hashWorld as wn, seam as wt, crestOf as x, alpha as xn, kinsOf as xt, lane as y, SEA$1 as yn, slip as yt, closeBout as z, meleeOf as zn, attribute as zt };
+export { DEVICE_NAME as $, HEAVY$2 as $n, burstPanel as $t, WATCHED as A, setState as An, LOOKS as At, isCount as B, meleeOf as Bn, attribute as Bt, Foundry as C, markSvg as Cn, plumes as Ct, PLAYERS as D, icon as Dn, createRenderer as Dt, EVERY as E, stepWorld as En, createArena as Et, admit as F, bySlot as Fn, refine as Ft, readyEveryone as G, surfaceAt as Gn, DynamicDrawUsage as Gt, isTable as H, stageOf as Hn, vec4 as Ht, applyRequest as I, createFighter as In, fileOf as It, seatOf as J, NEUTRAL as Jn, Vector3 as Jt, removeMember as K, STAGES as Kn, LineSegments as Kt, callBoutWhenReady as L, createWorld as Ln, CanvasTarget as Lt, hand$1 as M, ST as Mn, release as Mt, sortie as N, UKEMI as Nn, stock as Nt, ROSTER as O, Cpu as On, quarry as Ot, COURSES as P, alive as Pn, load as Pt, DEVICES as Q, CARDS as Qn, armsPanel as Qt, cleanName as R, isReacting as Rn, GPUTimer as Rt, crestOf as S, alpha as Sn, seam as St, COSTS as T, hashWorld as Tn, weigh$1 as Tt, newTable as U, groundAt as Un, BufferAttribute as Ut, isInUse as V, spec as Vn, mrt as Vt, notReadyYet as W, segmentHit as Wn, BufferGeometry as Wt, ACTIONS as X, unpackPad as Xn, fatal as Xt, vacantSeats as Y, packPad as Yn, loadTypeface as Yt, ACTION_NAME as Z, CPU as Zn, anyPanel as Zt, CLICK as _, NEAR$4 as _n, slip as _t, planOf as a, namePanel as an, isMelee as ar, buttonName as at, lane as b, SEA$1 as bn, opensAt as bt, timingsOn as c, SIGNS as cn, KIND$2 as cr, SEATS as ct, OPENING as d, strokesFor as dn, wrap$5 as dr, Sound as dt, esc as en, MACHINES as er, Devices as et, prepare as f, trace as fn, trunk as fr, SIDES$1 as ft, Actor as g, INK$2 as gn, grab as gt, Effects as h, GOLD$1 as hn, decode as ht, callOf as i, meters as in, formAfter as ir, isPad as it, formOf as j, beat$1 as jn, dice as jt, SQUADS as k, BUTTONS$1 as kn, rockOf as kt, wide as l, signOf as ln, BURSTS as lr, Timeline as lt, createPipeline as m, BODY$3 as mn, RATE$1 as mt, PRESS as n, levelPanel as nn, derived as nr, barred$1 as nt, pressOf as o, spacing as on, machineIndex as or, keyName as ot, rehearse as p, ALERT as pn, TUNES as pt, sameResult as q, BTN as qn, PerspectiveCamera as qt, SIZE as r, lineupPanel as rn, forksOf as rr, defaultBindings as rt, termsOf as s, stagePanel as sn, meleeBy as sr, CPU_PLAYS as st, GOALS as t, keysPanel as tn, actionsOf as tr, assign as tt, BattleView as u, signPaths as un, SYSTEM as ur, Track as ut, Hud as v, ROSE as vn, armsOf as vt, crew as w, cloneWorld as wn, shotsOf as wt, Brush as x, SIDE$3 as xn, running as xt, proclaim as y, SALT$1 as yn, kinsOf as yt, closeBout as z, isStray as zn, LineBasicNodeMaterial as zt };
 
-//# sourceMappingURL=plan-DLlf_COC.js.map
+//# sourceMappingURL=plan-C4ZyDtsw.js.map

@@ -1,5 +1,5 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./main-miFsNI-1.js","./plan-DLlf_COC.js","./main-CMMT1Wen.css"])))=>i.map(i=>d[i]);
-import { $ as ACTION_NAME, $n as MACHINES, $t as esc, A as WATCHED, An as beat, At as createRenderer, B as isCount, Bn as spec, Bt as mrt, C as crew, Cn as cloneWorld, Ct as running, D as PLAYERS, Dn as Cpu, Dt as shotsOf, E as EVERY, En as icon, F as admit, Fn as createFighter, Ft as release, G as readyEveryone, Gn as STAGES, Gt as LineSegments, H as isTable, Hn as groundAt, Ht as BufferAttribute, I as applyRequest, In as createWorld, It as CanvasTarget, J as seatOf, Jn as packPad, Jt as loadTypeface, K as removeMember, Kn as BTN, Kt as PerspectiveCamera, L as callBoutWhenReady, Ln as isReacting, Lt as GPUTimer$1, M as hand, Mn as UKEMI, N as sortie, Nn as alive, Nt as LOOKS, O as ROSTER, Ot as weigh, P as COURSES, Pn as bySlot, Q as ACTIONS, Qn as HEAVY$2, Qt as burstPanel, R as cleanName, Rn as isStray, Rt as LineBasicNodeMaterial, S as Foundry, Sn as markSvg, St as opensAt, T as COSTS, Tn as stepWorld, U as newTable, Ut as BufferGeometry, V as isInUse, Vn as stageOf, Vt as vec4, W as notReadyYet, Wn as surfaceAt, Wt as DynamicDrawUsage, Xn as CPU, Xt as anyPanel, Y as vacantSeats, Yn as unpackPad, Yt as fatal, Zn as CARDS, Zt as armsPanel, _n as ROSE, a as planOf, an as spacing, ar as machineIndex, at as defaultBindings, b as Brush, bn as SIDE$1, bt as armsOf, c as timingsOn, cr as BURSTS, ct as keyName, d as OPENING, dn as trace, dr as trunk, dt as Timeline, en as keysPanel, er as actionsOf, et as DEVICES, f as prepare, fn as ALERT, ft as Track, g as Actor, gn as NEAR$1, h as Effects, hn as INK, ht as TUNES, i as callOf, in as namePanel, ir as isMelee, it as barred, j as formOf$1, jn as ST, jt as quarry, k as SQUADS, kt as createArena, l as wide, ln as signPaths, lr as SYSTEM, lt as CPU_PLAYS, m as createPipeline, mn as GOLD, n as PRESS, nn as lineupPanel, nr as forksOf, nt as Devices, o as pressOf, on as stagePanel, or as meleeBy, ot as isPad, p as rehearse, pn as BODY, pt as Sound, q as sameResult, qn as NEUTRAL, qt as Vector3, r as SIZE, rn as meters, rt as assign, s as termsOf, sr as KIND, st as buttonName, t as GOALS, tn as levelPanel, tr as derived, tt as DEVICE_NAME, u as BattleView, un as strokesFor, ur as wrap, ut as SEATS, v as Hud, vn as SALT, wn as hashWorld, wt as seam, xn as alpha, xt as kinsOf, y as lane, yn as SEA, z as closeBout, zn as meleeOf, zt as attribute } from "./plan-DLlf_COC.js";
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./main-_t93DBPp.js","./plan-C4ZyDtsw.js","./main-CMMT1Wen.css"])))=>i.map(i=>d[i]);
+import { $ as DEVICE_NAME, $n as HEAVY$2, $t as burstPanel, A as WATCHED, At as LOOKS, B as isCount, Bn as meleeOf, Bt as attribute, C as Foundry, Cn as markSvg, D as PLAYERS, Dn as icon, Dt as createRenderer, E as EVERY, En as stepWorld, Et as createArena, F as admit, Fn as bySlot, G as readyEveryone, Gn as surfaceAt, Gt as DynamicDrawUsage, H as isTable, Hn as stageOf, Ht as vec4, I as applyRequest, In as createFighter, J as seatOf, Jn as NEUTRAL, Jt as Vector3, K as removeMember, Kn as STAGES, Kt as LineSegments, L as callBoutWhenReady, Ln as createWorld, Lt as CanvasTarget, M as hand, Mn as ST, Mt as release, N as sortie, Nn as UKEMI, O as ROSTER, On as Cpu, Ot as quarry, P as COURSES, Pn as alive, Q as DEVICES, Qn as CARDS, Qt as armsPanel, R as cleanName, Rn as isReacting, Rt as GPUTimer$1, Sn as alpha, St as seam, T as COSTS, Tn as hashWorld, Tt as weigh, U as newTable, Un as groundAt, Ut as BufferAttribute, V as isInUse, Vn as spec, Vt as mrt, W as notReadyYet, Wt as BufferGeometry, X as ACTIONS, Xn as unpackPad, Xt as fatal, Y as vacantSeats, Yn as packPad, Yt as loadTypeface, Z as ACTION_NAME, Zn as CPU, Zt as anyPanel, _n as NEAR$1, a as planOf, an as namePanel, ar as isMelee, at as buttonName, b as lane, bn as SEA, bt as opensAt, c as timingsOn, cr as KIND, ct as SEATS, d as OPENING, dn as strokesFor, dr as wrap, dt as Sound, en as esc, er as MACHINES, et as Devices, f as prepare, fn as trace, fr as trunk, g as Actor, gn as INK, h as Effects, hn as GOLD, i as callOf, in as meters, it as isPad, j as formOf$1, jn as beat, k as SQUADS, l as wide, lr as BURSTS, lt as Timeline, m as createPipeline, mn as BODY, n as PRESS, nn as levelPanel, nr as derived, nt as barred, o as pressOf, on as spacing, or as machineIndex, ot as keyName, p as rehearse, pn as ALERT, pt as TUNES, q as sameResult, qn as BTN, qt as PerspectiveCamera, r as SIZE, rn as lineupPanel, rr as forksOf, rt as defaultBindings, s as termsOf, sn as stagePanel, sr as meleeBy, st as CPU_PLAYS, t as GOALS, tn as keysPanel, tr as actionsOf, tt as assign, u as BattleView, un as signPaths, ur as SYSTEM, ut as Track, v as Hud, vn as ROSE, vt as armsOf, w as crew, wn as cloneWorld, wt as shotsOf, x as Brush, xn as SIDE$1, xt as running, yn as SALT, yt as kinsOf, z as closeBout, zn as isStray, zt as LineBasicNodeMaterial } from "./plan-C4ZyDtsw.js";
 // \0vite/modulepreload-polyfill.js
 (function polyfill() {
 	const relList = document.createElement("link").relList;
@@ -49,6 +49,113 @@ var BackgroundTicker = class {
 		this.worker = new Worker(`data:text/javascript,${encodeURIComponent(TICK_AT_60_HZ)}`);
 		this.worker.onmessage = this.tick;
 	}
+};
+// \0vite/preload-helper.js
+var scriptRel = "modulepreload";
+var assetsURL = function(dep, importerUrl) {
+	return new URL(dep, importerUrl).href;
+};
+var seen = {};
+var failedCssLinks = {};
+var isCssPreloadUrl = function isCssPreloadUrl(url) {
+	return url.pathname.endsWith(".css");
+};
+var preloadOnce = function preloadOnce(seen, href, preload) {
+	if (href in seen) return seen[href];
+	const promise = preload();
+	if (!promise) {
+		seen[href] = void 0;
+		return;
+	}
+	const preloadPromise = promise.then(() => {
+		seen[href] = void 0;
+	}, (err) => {
+		delete seen[href];
+		throw err;
+	});
+	seen[href] = preloadPromise;
+	return preloadPromise;
+};
+var __vitePreload = function preload(baseModule, deps, importerUrl) {
+	let promise = Promise.resolve();
+	if (deps && deps.length > 0) {
+		let preloadedHrefs;
+		const cspNonceMeta = document.querySelector("meta[property=csp-nonce]");
+		const cspNonce = cspNonceMeta?.nonce || cspNonceMeta?.getAttribute("nonce");
+		function allSettled(promises) {
+			return Promise.all(promises.map((p) => Promise.resolve(p).then((value) => ({
+				status: "fulfilled",
+				value
+			}), (reason) => ({
+				status: "rejected",
+				reason
+			}))));
+		}
+		function importMetaResolve(specifier) {
+			if (import.meta.resolve) return new URL(import.meta.resolve(specifier));
+			return new URL(
+				specifier,
+				/** #__KEEP__ */
+				import.meta.url
+			);
+		}
+		promise = allSettled(deps.map((depString) => {
+			depString = assetsURL(depString, importerUrl);
+			const dep = importMetaResolve(depString);
+			const isCss = isCssPreloadUrl(dep);
+			return preloadOnce(seen, dep.href, () => {
+				if (preloadedHrefs === void 0) {
+					preloadedHrefs = {
+						all: /* @__PURE__ */ new Set(),
+						styles: /* @__PURE__ */ new Set()
+					};
+					const links = document.getElementsByTagName("link");
+					for (let i = links.length - 1; i >= 0; i--) {
+						const link = links[i];
+						preloadedHrefs.all.add(link.href);
+						if (link.rel === "stylesheet") preloadedHrefs.styles.add(link.href);
+					}
+				}
+				const preloadedHrefSet = isCss ? preloadedHrefs.styles : preloadedHrefs.all;
+				const failedCssLink = isCss ? failedCssLinks[dep.href] : void 0;
+				if (!failedCssLink && preloadedHrefSet.has(dep.href)) return;
+				const link = document.createElement("link");
+				link.rel = isCss ? "stylesheet" : scriptRel;
+				if (!isCss) link.as = "script";
+				link.crossOrigin = "";
+				link.href = dep.href;
+				if (cspNonce) link.setAttribute("nonce", cspNonce);
+				if (failedCssLink) delete failedCssLinks[dep.href];
+				if (failedCssLink?.isConnected) failedCssLink.replaceWith(link);
+				else document.head.appendChild(link);
+				if (isCss) return new Promise((res, rej) => {
+					const handleSettle = (e) => {
+						link.removeEventListener("load", handleSettle);
+						link.removeEventListener("error", handleSettle);
+						if (e.type === "error") {
+							failedCssLinks[dep.href] = link;
+							rej(/* @__PURE__ */ new Error(`Unable to preload CSS for ${dep}`));
+						} else res(e);
+					};
+					link.addEventListener("load", handleSettle);
+					link.addEventListener("error", handleSettle);
+				});
+			});
+		}).filter((p) => p !== void 0));
+	}
+	function handlePreloadError(err) {
+		const e = new Event("vite:preloadError", { cancelable: true });
+		e.payload = err;
+		window.dispatchEvent(e);
+		if (!e.defaultPrevented) throw err;
+	}
+	return promise.then((res) => {
+		for (const item of res || []) {
+			if (item.status !== "rejected") continue;
+			handlePreloadError(item.reason);
+		}
+		return baseModule().catch(handlePreloadError);
+	});
 };
 // src/net/code.ts
 var CODE_LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -263,113 +370,6 @@ async function reachSite() {
 	if (siteDate) pcClockIsBehindBy = siteDate - Date.now();
 	return !!answer;
 }
-// \0vite/preload-helper.js
-var scriptRel = "modulepreload";
-var assetsURL = function(dep, importerUrl) {
-	return new URL(dep, importerUrl).href;
-};
-var seen = {};
-var failedCssLinks = {};
-var isCssPreloadUrl = function isCssPreloadUrl(url) {
-	return url.pathname.endsWith(".css");
-};
-var preloadOnce = function preloadOnce(seen, href, preload) {
-	if (href in seen) return seen[href];
-	const promise = preload();
-	if (!promise) {
-		seen[href] = void 0;
-		return;
-	}
-	const preloadPromise = promise.then(() => {
-		seen[href] = void 0;
-	}, (err) => {
-		delete seen[href];
-		throw err;
-	});
-	seen[href] = preloadPromise;
-	return preloadPromise;
-};
-var __vitePreload = function preload(baseModule, deps, importerUrl) {
-	let promise = Promise.resolve();
-	if (deps && deps.length > 0) {
-		let preloadedHrefs;
-		const cspNonceMeta = document.querySelector("meta[property=csp-nonce]");
-		const cspNonce = cspNonceMeta?.nonce || cspNonceMeta?.getAttribute("nonce");
-		function allSettled(promises) {
-			return Promise.all(promises.map((p) => Promise.resolve(p).then((value) => ({
-				status: "fulfilled",
-				value
-			}), (reason) => ({
-				status: "rejected",
-				reason
-			}))));
-		}
-		function importMetaResolve(specifier) {
-			if (import.meta.resolve) return new URL(import.meta.resolve(specifier));
-			return new URL(
-				specifier,
-				/** #__KEEP__ */
-				import.meta.url
-			);
-		}
-		promise = allSettled(deps.map((depString) => {
-			depString = assetsURL(depString, importerUrl);
-			const dep = importMetaResolve(depString);
-			const isCss = isCssPreloadUrl(dep);
-			return preloadOnce(seen, dep.href, () => {
-				if (preloadedHrefs === void 0) {
-					preloadedHrefs = {
-						all: /* @__PURE__ */ new Set(),
-						styles: /* @__PURE__ */ new Set()
-					};
-					const links = document.getElementsByTagName("link");
-					for (let i = links.length - 1; i >= 0; i--) {
-						const link = links[i];
-						preloadedHrefs.all.add(link.href);
-						if (link.rel === "stylesheet") preloadedHrefs.styles.add(link.href);
-					}
-				}
-				const preloadedHrefSet = isCss ? preloadedHrefs.styles : preloadedHrefs.all;
-				const failedCssLink = isCss ? failedCssLinks[dep.href] : void 0;
-				if (!failedCssLink && preloadedHrefSet.has(dep.href)) return;
-				const link = document.createElement("link");
-				link.rel = isCss ? "stylesheet" : scriptRel;
-				if (!isCss) link.as = "script";
-				link.crossOrigin = "";
-				link.href = dep.href;
-				if (cspNonce) link.setAttribute("nonce", cspNonce);
-				if (failedCssLink) delete failedCssLinks[dep.href];
-				if (failedCssLink?.isConnected) failedCssLink.replaceWith(link);
-				else document.head.appendChild(link);
-				if (isCss) return new Promise((res, rej) => {
-					const handleSettle = (e) => {
-						link.removeEventListener("load", handleSettle);
-						link.removeEventListener("error", handleSettle);
-						if (e.type === "error") {
-							failedCssLinks[dep.href] = link;
-							rej(/* @__PURE__ */ new Error(`Unable to preload CSS for ${dep}`));
-						} else res(e);
-					};
-					link.addEventListener("load", handleSettle);
-					link.addEventListener("error", handleSettle);
-				});
-			});
-		}).filter((p) => p !== void 0));
-	}
-	function handlePreloadError(err) {
-		const e = new Event("vite:preloadError", { cancelable: true });
-		e.payload = err;
-		window.dispatchEvent(e);
-		if (!e.defaultPrevented) throw err;
-	}
-	return promise.then((res) => {
-		for (const item of res || []) {
-			if (item.status !== "rejected") continue;
-			handlePreloadError(item.reason);
-		}
-		return baseModule().catch(handlePreloadError);
-	});
-};
 // src/net/mesh.ts
 var APP_ID = "orvelka";
 var TICKET_KEY = "orvelka.seat.v1";
@@ -4290,8 +4290,8 @@ function restart(w) {
 	}
 }
 // src/app/rev.ts
-var REV = 0x42291de3;
-var ROOM_REV = 0x50fa7977;
+var REV = 0xf1a2a752;
+var ROOM_REV = 0x885e5eca;
 // src/app/rumble.ts
 var FULL$1 = 130;
 var KICK = 85;
@@ -4702,7 +4702,7 @@ var Match = class {
 				hash,
 				winner: w.winner,
 				seat: this.cfg.humans[0]?.slot ?? (w.fighters.find((f) => f.team === w.winner) ?? w.fighters[0]).slot,
-				rev: 0x42291de3,
+				rev: 0xf1a2a752,
 				kept: false,
 				...this.cfg.names ? { names: this.cfg.names } : {}
 			},
@@ -9875,16 +9875,16 @@ var all = [
 						"at": 46,
 						"hits": [
 							57,
-							79,
-							99,
-							119,
-							152
+							81,
+							103,
+							127,
+							162
 						],
 						"damage": 109
 					}
 				],
 				"damage": 247,
-				"frames": 152,
+				"frames": 162,
 				"reach": 70
 			}
 		},
@@ -9947,16 +9947,16 @@ var all = [
 						"at": 37,
 						"hits": [
 							48,
-							70,
-							90,
-							110,
-							143
+							72,
+							94,
+							118,
+							153
 						],
 						"damage": 109
 					}
 				],
 				"damage": 234,
-				"frames": 143,
+				"frames": 153,
 				"reach": 28
 			}
 		},
@@ -10044,16 +10044,16 @@ var all = [
 						"at": 35,
 						"hits": [
 							46,
-							68,
-							88,
-							108,
-							141
+							70,
+							92,
+							116,
+							151
 						],
 						"damage": 139
 					}
 				],
 				"damage": 296,
-				"frames": 141,
+				"frames": 151,
 				"reach": 0
 			}
 		},
@@ -10116,16 +10116,16 @@ var all = [
 						"at": 38,
 						"hits": [
 							49,
-							71,
-							91,
-							111,
-							144
+							73,
+							95,
+							119,
+							154
 						],
 						"damage": 136
 					}
 				],
 				"damage": 289,
-				"frames": 144,
+				"frames": 154,
 				"reach": 0
 			}
 		},
@@ -10188,16 +10188,16 @@ var all = [
 						"at": 34,
 						"hits": [
 							45,
-							67,
-							87,
-							107,
-							140
+							69,
+							91,
+							115,
+							150
 						],
 						"damage": 139
 					}
 				],
 				"damage": 296,
-				"frames": 140,
+				"frames": 150,
 				"reach": 0
 			}
 		},
@@ -10260,16 +10260,16 @@ var all = [
 						"at": 38,
 						"hits": [
 							49,
-							71,
-							91,
-							111,
-							144
+							73,
+							95,
+							119,
+							154
 						],
 						"damage": 136
 					}
 				],
 				"damage": 281,
-				"frames": 144,
+				"frames": 154,
 				"reach": 0
 			}
 		},
@@ -10332,16 +10332,16 @@ var all = [
 						"at": 35,
 						"hits": [
 							46,
-							68,
-							88,
-							108,
-							141
+							70,
+							92,
+							116,
+							151
 						],
 						"damage": 136
 					}
 				],
 				"damage": 285,
-				"frames": 141,
+				"frames": 151,
 				"reach": 0
 			}
 		},
@@ -22736,7 +22736,7 @@ var handle = (shell, drive) => ({
 	drive,
 	pilot: (slot, level, seed) => new Cpu(slot, level, seed)
 });
-if (filming) __vitePreload(() => import("./main-miFsNI-1.js"), __vite__mapDeps([0,1,2]), import.meta.url);
+if (filming) __vitePreload(() => import("./main-_t93DBPp.js"), __vite__mapDeps([0,1,2]), import.meta.url);
 var shell = filming ? null : await boot();
 if (!filming) document.querySelector("#boot")?.remove();
 if (shell && await opened(shell)) {
@@ -22784,4 +22784,4 @@ if (shell && await opened(shell)) {
 	else requestAnimationFrame(loop);
 }
 
-//# sourceMappingURL=index-BN3Ncrxf.js.map
+//# sourceMappingURL=index-DjzWRhYw.js.map

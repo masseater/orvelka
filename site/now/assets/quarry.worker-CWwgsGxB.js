@@ -9966,69 +9966,48 @@ const fresnel = machine("fresnel", rules({
 					way: "back",
 					start: 15,
 					spot: [
-						34,
-						27,
-						8
+						20,
+						26,
+						6
 					],
 					leave: 7,
 					exit: [
-						60,
-						38,
-						15
-					],
-					reach: 0,
-					dmg: 0,
-					fire: [{
-						shot: "beam",
-						at: -5,
-						dmg: 28,
-						speed: 6.4,
-						home: .4,
-						corr: .035,
-						down: .05,
-						hit: "stun"
-					}]
-				},
-				{
-					way: "around",
-					start: 13,
-					spot: [
-						112,
-						27,
-						12
-					],
-					leave: 7,
-					exit: [
-						138,
-						38,
-						20
-					],
-					reach: 0,
-					dmg: 0,
-					fire: [{
-						shot: "beam",
-						at: -5,
-						dmg: 28,
-						speed: 6.4,
-						home: .4,
-						corr: .035,
-						down: .05,
-						hit: "stun"
-					}]
-				},
-				{
-					way: "around",
-					start: 13,
-					spot: [
-						190,
-						27,
+						30,
+						36,
 						14
 					],
+					reach: 0,
+					dmg: 0,
+					fire: [{
+						shot: "beam",
+						at: -5,
+						dmg: 28,
+						speed: 6.4,
+						home: .4,
+						corr: .035,
+						down: .05,
+						hit: "stun"
+					}]
+				},
+				{
+					way: "over",
+					start: 17,
+					via: [[
+						-8,
+						36,
+						0,
+						25
+					]],
+					spot: [
+						42,
+						-27,
+						17
+					],
 					leave: 7,
 					exit: [
-						216,
-						38,
-						22
+						50,
+						-37,
+						12
 					],
 					reach: 0,
 					dmg: 0,
@@ -10045,17 +10024,50 @@ const fresnel = machine("fresnel", rules({
 				},
 				{
 					way: "around",
-					start: 13,
+					start: 14,
 					spot: [
-						268,
-						27,
-						16
+						122,
+						-25,
+						2
 					],
 					leave: 7,
 					exit: [
-						294,
-						38,
-						26
+						146,
+						-34,
+						6
+					],
+					reach: 0,
+					dmg: 0,
+					fire: [{
+						shot: "beam",
+						at: -5,
+						dmg: 28,
+						speed: 6.4,
+						home: .4,
+						corr: .035,
+						down: .05,
+						hit: "stun"
+					}]
+				},
+				{
+					way: "over",
+					start: 17,
+					via: [[
+						-8,
+						154,
+						0,
+						27
+					]],
+					spot: [
+						160,
+						27,
+						20
+					],
+					leave: 7,
+					exit: [
+						166,
+						39,
+						20
 					],
 					reach: 0,
 					dmg: 0,
@@ -10074,14 +10086,14 @@ const fresnel = machine("fresnel", rules({
 					way: "stay",
 					start: 26,
 					spot: [
-						330,
-						32,
-						15
+						170,
+						34,
+						16
 					],
 					exit: [
-						330,
-						42,
-						12
+						170,
+						46,
+						10
 					],
 					by: 14,
 					total: 58,
@@ -10192,7 +10204,7 @@ const fresnel = machine("fresnel", rules({
 		s: ["回し蹴り", "敵の横を回り抜けて、斜め後ろへ離れる"],
 		b: ["蹴り上げ"],
 		d: ["蹴り抜け"],
-		rush: ["集光環", "まわりを飛びながら4方向から撃ち、最後に光を1点へ集める。威力がいちばん高い"],
+		rush: ["集光環", "敵の頭上を飛び越えながら4方向から撃ち、最後に光を1点へ集める。威力がいちばん高い"],
 		lift: ["灯柱", "蹴り上げて浮かせる。落ちるまでにレンズを置ける"],
 		shot: ["焦点", "跳び退きながら撃つ。すぐ終わる強制ダウン"]
 	}
@@ -35782,4 +35794,4 @@ self.onmessage = ({ data }) => {
 	self.postMessage(s, { transfer: buffers(s) });
 };
 
-//# sourceMappingURL=quarry.worker-BMLczSg0.js.map
+//# sourceMappingURL=quarry.worker-CWwgsGxB.js.map

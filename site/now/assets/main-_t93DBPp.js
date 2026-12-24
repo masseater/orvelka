@@ -1,4 +1,4 @@
-import { $n as MACHINES, At as createRenderer, Bn as spec, C as crew, Cn as cloneWorld, Et as fileOf, Gn as STAGES, Hn as groundAt, In as createWorld, Jn as packPad, Jt as loadTypeface, Kn as BTN, Ln as isReacting, Mt as rockOf, Nt as LOOKS, On as BUTTONS$1, Pn as bySlot, Pt as dice, Tn as stepWorld, Tt as plumes, Un as segmentHit, Wn as surfaceAt, X as load, Yt as fatal, Z as refine, Zn as CARDS, _ as CLICK, _n as ROSE, _t as decode, ar as machineIndex, b as Brush, bt as armsOf, cn as signOf, dn as trace, dr as trunk, er as actionsOf, gt as RATE, hn as INK, i as callOf, ir as isMelee, jn as ST, jt as quarry, kn as setState, lr as SYSTEM, mn as GOLD, mt as SIDES, pn as BODY, pt as Sound, qn as NEUTRAL, qt as Vector3, rr as formAfter, sn as SIGNS, tr as derived, u as BattleView, v as Hud, vn as SALT, vt as grab, w as stock, x as crestOf, xn as alpha, yn as SEA, yt as slip, zn as meleeOf } from "./plan-DLlf_COC.js";
+import { An as setState, At as LOOKS, Bn as meleeOf, Ct as plumes, Dt as createRenderer, En as stepWorld, Fn as bySlot, Ft as refine, Gn as surfaceAt, It as fileOf, Jn as NEUTRAL, Jt as Vector3, Kn as STAGES, Ln as createWorld, Mn as ST, Nt as stock, Ot as quarry, Pt as load, Qn as CARDS, Rn as isReacting, S as crestOf, Sn as alpha, Un as groundAt, Vn as spec, Wn as segmentHit, Xt as fatal, Yn as packPad, Yt as loadTypeface, _ as CLICK, _t as slip, ar as isMelee, bn as SEA, cn as SIGNS, dt as Sound, er as MACHINES, fn as trace, fr as trunk, ft as SIDES, gn as INK, gt as grab, hn as GOLD, ht as decode, i as callOf, ir as formAfter, jt as dice, kn as BUTTONS$1, kt as rockOf, ln as signOf, mn as BODY, mt as RATE, nr as derived, or as machineIndex, qn as BTN, tr as actionsOf, u as BattleView, ur as SYSTEM, v as Hud, vn as ROSE, vt as armsOf, w as crew, wn as cloneWorld, x as Brush, y as proclaim, yn as SALT } from "./plan-C4ZyDtsw.js";
 var __commonJSMin = (cb, mod) => () => (mod || (cb((mod = { exports: {} }).exports, mod, mod.exports), cb = null), mod.exports);
 // node_modules/.pnpm/mediabunny@1.66.8/node_modules/mediabunny/dist/modules/src/misc.js
 /*!
@@ -12367,8 +12367,8 @@ var FINALISTS = 12;
 var CLEAR = 2.6;
 var GUEST = 70;
 var LOFT = {
-	free: 16,
-	rate: .35
+	free: 24,
+	rate: .6
 };
 var PUSH = .05;
 var AIM = {
@@ -12390,6 +12390,7 @@ var GRID$1 = [
 	.5,
 	.92
 ].flatMap((x) => [
+	-.6,
 	-.1,
 	.4,
 	.85
@@ -12664,7 +12665,7 @@ function judge(track, views, stage, solid, sun) {
 	};
 	return {
 		...v,
-		score: -Math.abs(Math.log(v.tall / aim)) * 2.4 - v.rival * 5 - v.hidden * 7 - v.clutter * 6 - v.worst * 2 - v.buried * 9 - v.cover * 6 - v.mixed * 3 - v.out * 5 + n.light * by * .7 + n.front * by * .6
+		score: -Math.abs(Math.log(v.tall / aim)) * 2.4 - v.rival * 5 - v.hidden * 7 - v.clutter * 6 - v.worst * 6 - v.buried * 9 - v.cover * 6 - v.mixed * 3 - v.out * 5 + n.light * by * .7 + n.front * by * .6
 	};
 }
 function choose(track, place, stage, solid, sun, past, order) {
@@ -12746,7 +12747,7 @@ function obstaclesOf(stage, shape) {
 }
 // src/film/place.ts
 var GRID = 20;
-var EDGE = 130;
+var EDGE$1 = 130;
 var FENCE = {
 	gap: 95,
 	reach: [-60, 210],
@@ -12835,7 +12836,7 @@ function mess(stage, solid, { x, z, yaw }, side) {
 function placesOf(stage, solid, sun, count) {
 	const lit = Math.atan2(sun[0], sun[2]);
 	const list = [];
-	for (let x = EDGE - stage.half; x <= stage.half - EDGE; x += GRID) for (let z = EDGE - stage.half; z <= stage.half - EDGE; z += GRID) for (let n = 0; n < TURNS; n++) {
+	for (let x = EDGE$1 - stage.half; x <= stage.half - EDGE$1; x += GRID) for (let z = EDGE$1 - stage.half; z <= stage.half - EDGE$1; z += GRID) for (let n = 0; n < TURNS; n++) {
 		const yaw = n / TURNS * Math.PI * 2;
 		for (const side of [-1, 1]) {
 			const warm = Math.cos(yaw + side * Math.PI / 2 - lit);
@@ -12906,6 +12907,10 @@ var TAGS = {
 		INK
 	]
 };
+var AGAIN = callOf({
+	fork: null,
+	key: "melee"
+});
 var pressOf$1 = (c) => c.weapon === "super" ? "A+B+C" : c.weapon === "counter" ? "" : callOf({
 	fork: derived(c) ? c.forks[0] : null,
 	key: c.key === "melee.d" ? "melee" : c.key
@@ -12923,7 +12928,7 @@ function chipsOf({ bout, press }) {
 		const c = CARDS.get(m.id);
 		const last = out.at(-1);
 		if (m.by === "chain" && last?.id === m.id) {
-			last.press += pressOf$1(c);
+			last.press += AGAIN;
 			continue;
 		}
 		out.push({
@@ -13116,6 +13121,8 @@ async function loadFaces(machine) {
 }
 // src/film/pose.ts
 var KNEEL = 12;
+var EDGE = .94;
+var ROOMIEST = 1.5;
 var RAD = Math.PI / 180;
 var descent = (s) => s > 0 ? 1.5 * s + .03 * s * s : 0;
 var clamp = (x) => Math.min(1, Math.max(0, x));
@@ -13212,12 +13219,27 @@ var round = ({ x, z }, floor, yaw, far, high, look, fov, shift = 0) => {
 		fov
 	};
 };
-function watchFall(w, spot, t, beat, side, { tall }) {
+function outlineOf({ model, mesh: { joints } }) {
+	const far = model.levels.at(-1);
+	const [at, bone] = [far.getAttribute("position"), far.getAttribute("skinIndex")];
+	const moved = joints.bones.map((b, i) => b.matrixWorld.clone().multiply(joints.rest[i]));
+	return Array.from({ length: at.count }, (_, i) => new Vector3().fromBufferAttribute(at, i).applyMatrix4(moved[bone.getX(i)]).toArray());
+}
+function roomFor(outline, from) {
+	const held = (view) => outline.every((p) => {
+		const { x, y } = onScreen(view, ...p);
+		return Math.abs(x) < EDGE && y < EDGE;
+	});
+	let room = 1;
+	while (room < ROOMIEST && !held(from(room))) room += .02;
+	return room;
+}
+function watchFall(w, spot, t, beat, side, { tall }, room) {
 	const s = landing(beat) - t;
 	const floor = groundAt(w.stage, spot.x, spot.z, 60);
 	const k = out((t - landing(beat)) / 150);
-	const far = mix(tall * 2.5, tall * 2.05, k);
-	return round(spot, floor, spot.yaw + side * mix(.5, .3, k), far, tall * .16, tall * .5 + Math.min(70, descent(s) * .92), 40, .4);
+	const far = tall * mix(2.5, 2.05, k) * room;
+	return round(spot, floor, spot.yaw + side * mix(.5, .3, k), far, tall * .16, tall * .5 * room + Math.min(70, descent(s) * .92), 40, .4);
 }
 function watchFace(w, spot, t, long, nth, side, { tall }, head) {
 	const k = smooth(t / long);
@@ -13242,11 +13264,11 @@ function watchFace(w, spot, t, long, nth, side, { tall }, head) {
 	}
 	return round(spot, floor, spot.yaw - side * mix(.62, .42, k), tall * 1.15, tall * .34, tall * mix(.4, .82, out(t / long)), 36);
 }
-function watchLast(w, spot, t, long, side, { tall }) {
+function watchLast(w, spot, t, long, side, { tall }, room) {
 	const floor = groundAt(w.stage, spot.x, spot.z, 60);
 	const k = out(t / 60);
 	const drift = clamp(t / long);
-	return round(spot, floor, spot.yaw - side * mix(.7, .34 - .1 * drift, k), tall * mix(1.35, 2.1, k), tall * .24, tall * .52, 40, mix(.1, .4, k));
+	return round(spot, floor, spot.yaw - side * mix(.7, .34 - .1 * drift, k), tall * mix(1.35, 2.1, k) * room, tall * .24, tall * .52 * room, 40, mix(.1, .4, k));
 }
 // src/film/seek.ts
 var BUTTONS = [
@@ -13885,6 +13907,7 @@ var Reel = class Reel {
 	length;
 	glass = canvas();
 	pen = this.picture.getContext("2d", { alpha: false });
+	brush = new Brush(this.pen);
 	hud;
 	plates;
 	views;
@@ -13893,6 +13916,7 @@ var Reel = class Reel {
 	beat;
 	play = null;
 	take = null;
+	room = 1;
 	words = [];
 	now = -1;
 	static async open(order) {
@@ -13973,7 +13997,8 @@ var Reel = class Reel {
 	}
 	begin(n, sound) {
 		const { view, world } = this;
-		const { cut, from, kind } = this.clips[n];
+		const clip = this.clips[n];
+		const { cut, from, frames, kind } = clip;
 		this.now = n;
 		if (n > 0 && (kind === "face" || cut && this.clips[n - 1].cut === cut)) return;
 		sound?.quiet();
@@ -13982,15 +14007,33 @@ var Reel = class Reel {
 			whole: false
 		}, this.stand, 60);
 		if (!cut) setState(bySlot(start, 2), ST.dead, GONE);
-		Object.assign(world, cloneWorld(start));
 		this.words = cut?.bout.words ?? [];
 		this.play = null;
 		this.take = null;
-		view.effects.clear();
-		for (const a of view.actors) a.snap(bySlot(world, a.slot));
-		view.viewers[0].follow.reset();
-		if (cut) for (let t = 0; t < from; t++) this.step(t, null, false);
-		else for (let t = 0; t < COOL; t++) this.pose(0, null);
+		const rewind = () => {
+			Object.assign(world, cloneWorld(start));
+			view.effects.clear();
+			for (const a of view.actors) a.snap(bySlot(world, a.slot));
+			view.viewers[0].follow.reset();
+		};
+		rewind();
+		if (cut) {
+			for (let t = 0; t < from; t++) this.step(t, null, false);
+			return;
+		}
+		for (let t = 0; t < frames; t++) this.pose(t, null);
+		this.hero.place(world, bySlot(world, 0), 1);
+		this.room = roomFor(outlineOf(this.hero.rig), (room) => this.still(clip, frames, room));
+		rewind();
+		for (let t = 0; t < COOL; t++) this.pose(0, null);
+	}
+	get hero() {
+		return this.view.actors.find((a) => a.slot === 0);
+	}
+	still({ kind, frames }, t, room) {
+		const { world, stand, beat, side } = this;
+		const size = this.sizeOf(0);
+		return kind === "win" ? watchLast(world, stand, t, frames, side, size, room) : watchFall(world, stand, t, beat, side, size, room);
 	}
 	step(t, sound, heard = true) {
 		stepWorld(this.world, [
@@ -14038,19 +14081,11 @@ var Reel = class Reel {
 	}
 	aim(clip, n, t) {
 		if (clip.cut) return this.views[n] ? takeOf(this.views[n][t]) : null;
-		const { world, stand, beat, side } = this;
-		const size = this.sizeOf(0);
-		if (clip.kind === "enter") return takeOf(watchFall(world, stand, t, beat, side, size));
-		if (clip.kind === "win") return takeOf(watchLast(world, stand, t, clip.frames, side, size));
-		const head = this.view.actors.find((a) => a.slot === 0).point("@head");
-		return takeOf(watchFace(world, stand, t, clip.frames, this.clips.slice(0, n).filter((s) => s.kind === "face").length, side, size, [
-			head.x,
-			head.y,
-			head.z
-		]));
+		if (clip.kind !== "face") return takeOf(this.still(clip, t, this.room));
+		return takeOf(watchFace(this.world, this.stand, t, clip.frames, this.clips.slice(0, n).filter((s) => s.kind === "face").length, this.side, this.sizeOf(0), this.hero.point("@head").toArray()));
 	}
 	draw(i) {
-		const { view, world, pen, hud, glass, plates } = this;
+		const { view, world, pen, brush, hud, glass, plates } = this;
 		const now = this.clips[this.clipAt(i)];
 		const clip = this.clips.find((s) => s.cut && s.cut === now.cut) ?? now;
 		const t = i - clip.at;
@@ -14060,7 +14095,7 @@ var Reel = class Reel {
 		if (clip.cut && !this.take) {
 			hud.draw(world, view);
 			pen.drawImage(glass, 0, 0);
-		}
+		} else proclaim(brush, world, view, bySlot(world, 0).team, {}, WIDE, TALL);
 		const late = clip.kind === "enter" ? clickAt(world, this.beat) : clip.kind === "win" ? Math.round(2 * this.beat) : 0;
 		plates.paint(clip, t - late, clip.kind === "combo" ? this.clips.filter((s) => s.kind === "combo").indexOf(clip) + 1 : 0);
 		if (i < WIPE) plates.wipe(1 + (i + 1) / WIPE);
@@ -14225,6 +14260,7 @@ async function shoot() {
 		if (i % look) continue;
 		await new Promise(requestAnimationFrame);
 		reel.draw(i);
+		if (reel.view.cutin.on) reel.draw(i);
 		keep(i);
 	}
 	else show(Object.assign(document.createElement("video"), {
@@ -14242,4 +14278,4 @@ await shoot().catch((e) => {
 	throw e;
 });
 
-//# sourceMappingURL=main-miFsNI-1.js.map
+//# sourceMappingURL=main-_t93DBPp.js.map
