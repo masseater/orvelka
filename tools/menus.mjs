@@ -672,7 +672,7 @@ const scenes = {
   async lots(opened) {
     const t = await begin(opened);
     const { page } = t;
-    const NAME = /^\? (.+) \d{4}$/;
+    const NAME = /^\?\u2009(.+) \d{4}$/;
     const own = async () => NAME.exec((await page.evaluate(() => window.orvelka.sheet.spec.rows.find((r) => r.id === "me").value())))?.[1] ?? "";
     const slot = () => page.evaluate(() => window.orvelka.match.cfg.setup.slots.map((s) => s.machine));
     const card = () => page.evaluate(() => document.querySelector(".panel header").innerText.replaceAll("\n", " "));
