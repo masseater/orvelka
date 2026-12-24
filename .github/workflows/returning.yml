@@ -1,0 +1,44 @@
+name: returning
+
+on:
+  push:
+    branches: [online-probe]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  returning:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - run: |
+          git init -q probe
+          git -C probe fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C probe checkout -q FETCH_HEAD
+          git init -q game
+          git -C game fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" 6c57128495a7e5e36aa4807f1d25d18807a05e2f
+          git -C game checkout -q FETCH_HEAD
+      - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+      - run: |
+          npm install --ignore-scripts --prefix "$RUNNER_TEMP/pnpm" "$(node -p 'require("./package.json").packageManager')"
+          node "$RUNNER_TEMP/pnpm/node_modules/pnpm/bin/pnpm.mjs" install --frozen-lockfile
+          npx vite build --outDir "$RUNNER_TEMP/site-old"
+          git apply ../probe/new.patch
+          npx vite build --outDir "$RUNNER_TEMP/site-new"
+        working-directory: game
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
+          echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: node probe/returning.mjs 4 "$RUNNER_TEMP/site-old" "$RUNNER_TEMP/site-new"
+        env:
+          CHANNEL: chrome
