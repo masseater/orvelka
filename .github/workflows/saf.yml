@@ -1,0 +1,39 @@
+name: saf
+on:
+  push:
+    branches: [claude/ci-gpu]
+permissions:
+  contents: read
+jobs:
+  kit:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: mkdir -p kit && cp kit.mjs kit/ && cd kit && npm init -y > /dev/null && npm i playwright@latest > /dev/null && npx playwright install --with-deps webkit > install.log 2>&1 || (tail -20 kit/install.log; exit 1)
+      - run: cd kit && node kit.mjs
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: { name: "kit-${{ matrix.os }}", path: kit/shots }
+  safari:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 24 }
+      - run: sudo safaridriver --enable
+      - run: node control.mjs
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with: { name: "safari-${{ matrix.os }}", path: shots }
