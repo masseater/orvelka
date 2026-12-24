@@ -98,9 +98,6 @@ export function exercise(machine: number, look: Look): void {
         run(name, [`5*${opensAt(when, c) + 1} ${key === "step" ? "6 5 6*12" : press(key)}`], 24);
       }
     }
-    if (from.startsWith("melee") && when === "hit") {
-      for (const key of to) beat(`${from} > ${key}`, 20, `${from === "melee" ? "5B" : press(from)} 5*16 ${key === "jump" ? "C*4" : press(key)}`, 40);
-    }
   }
   beat("melee guarded", 20, "B", 60, "2 8*50");
   if (MACHINES[machine]!.counterBack) beat("counter", 22, "Z", 90, "5*6 B");
@@ -138,5 +135,8 @@ export function exercise(machine: number, look: Look): void {
     me.ex = 100;
     return "E 5*30 6*20";
   }, 20);
+  for (const [from, , to] of MACHINES[machine]!.routes.filter((r) => r[0].startsWith("melee") && r[1] === "hit")) {
+    for (const key of to) beat(`${from} > ${key}`, 20, `${from === "melee" ? "5B" : press(from)} 5*16 ${key === "jump" ? "C*4" : press(key)}`, 40);
+  }
 }
 

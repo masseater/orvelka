@@ -204,7 +204,7 @@ function drill(machine: number): { clips: Clip[]; shake: number } {
     actor.tick(w, f);
     if (n < 0) return;
     needle.take(w, f, beat, n);
-    if (n % EVERY || f.st === ST.dead || (f.fold > 0 && f.fold < SYSTEM.morph.fold)) return;
+    if (!n || n % EVERY || f.st === ST.dead || (f.fold > 0 && f.fold < SYSTEM.morph.fold)) return;
     poses++;
     scan(`${beat} ${f.mk ? `${f.mk}${f.mStage}@` : ""}${f.act || f.mk ? f.af : f.sf}`, f.fold ? "craft" : "human");
   });

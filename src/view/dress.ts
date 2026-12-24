@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from "three/webgpu";
-import type { Fighter } from "../sim/state.ts";
+import { ST, type Fighter } from "../sim/state.ts";
 import type { Base, Body } from "./body.ts";
 import { clamp, ease, mix, settle } from "./keys.ts";
 import { SIDE, type Side, chain } from "./limb.ts";
@@ -164,7 +164,8 @@ export class Dress {
       const drop = mix(mix(SHAFT, 0.36, clamp((-f.vy - 0.2) * 2.5, 0, 1)), mix(0.14, 1.02, this.climb), ease(p.heat * 1.3));
       const tail = clamp(SHAFT - tilt - drop, -0.42, 0.7) + sz * 0.3 - sy * 0.12;
       const lift = clamp(p.sailUp * 0.5 - sy * 0.5 + 0.03 * Math.sin(t * 1.4), -0.35, 0.6);
-      const sweep = clamp(p.sailBack * 0.5 + sz * 0.34 - p.sail * 0.3, -0.5, 0.75);
+      const rise = f.st === ST.getUp ? ease(f.sf / 4) * (1 - ease((f.sf - 10) / 8)) : 0;
+      const sweep = clamp(p.sailBack * 0.5 + sz * 0.34 - p.sail * 0.3 + rise * 0.5, -0.5, 0.75);
       for (const m of BOTH) {
         const s = SIDE[m];
         body.set(`tail${m}`, clamp(tail, -0.5, 0.8), -sx * 0.4, s * 0.06 * Math.sin(t * 1.1 + s));

@@ -97,6 +97,7 @@ const SOLIDS: readonly { bone: string; a: Spot; b: Spot; r: number; jib: boolean
   { bone: "ankle", a: [0, -0.5, -0.4], b: [0, -0.6, 1.4], r: 0.7, jib: false },
 ];
 const ONE = new Vector3(1, 1, 1);
+const AHEAD = new Vector3(1, -FAR, 4.5);
 const Y = new Vector3(0, 1, 0);
 const Z = new Vector3(0, 0, 1);
 
@@ -283,7 +284,7 @@ export class Davits {
         const at = flat(this.mark.clone().applyMatrix4(inv), x.side);
         const way = at.clone().sub(x.root);
         const far = way.length();
-        at.addScaledVector(way, -Math.min(HAND, far * 0.6) / Math.max(0.01, far)).add(new Vector3(1.1, 0, 0));
+        at.addScaledVector(way, -Math.min(HAND, far * 0.6) / Math.max(0.01, far)).add(new Vector3(1.1, 0, 0)).max(AHEAD);
         x.near += ((1 - ease((far - 20) / 8)) * ease((way.z - 2) / 5) - x.near) * 0.25;
         goal.lerp(at, x.foe * x.near);
       }
