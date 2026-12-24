@@ -1,5 +1,6 @@
-import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, NoBlending, type Node, NodeMaterial, QuadMesh, RenderTarget, RepeatWrapping, type Texture, UnsignedByteType, type WebGPURenderer } from "three/webgpu";
+import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, type Node, RenderTarget, RepeatWrapping, type Texture, UnsignedByteType, type WebGPURenderer } from "three/webgpu";
 import { Fn, abs, cos, dot, exp, float, floor, fract, hash, ivec2, length, max, min, mix, mod, screenCoordinate, sin, smoothstep, sqrt, textureLoad, vec2, vec3, vec4 } from "three/tsl";
+import { bake } from "./bake.ts";
 import { type F1, type F2, type F4, f1, f2 } from "./node.ts";
 
 export type Soil = "crust" | "slab" | "silt";
@@ -116,25 +117,14 @@ export function loam(renderer: WebGPURenderer, soil: Soil): Texture {
   made.set(renderer, had);
   const old = had.get(soil);
   if (old) return old;
-  const draw = (target: RenderTarget, node: Node<"vec4">): void => {
-    const m = new NodeMaterial();
-    m.fragmentNode = node;
-    m.blending = NoBlending;
-    m.depthTest = m.depthWrite = false;
-    const was = renderer.getRenderTarget();
-    renderer.setRenderTarget(target);
-    new QuadMesh(m).render(renderer);
-    renderer.setRenderTarget(was);
-    m.dispose();
-  };
   const rough = new RenderTarget(SIZE, SIZE, { type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter });
-  draw(rough, Fn(() => layers[soil](f2(screenCoordinate.xy.div(SIZE))))() as unknown as Node<"vec4">);
+  bake(renderer, rough, Fn(() => layers[soil](f2(screenCoordinate.xy.div(SIZE))))() as unknown as Node<"vec4">);
   const map = new RenderTarget(SIZE, SIZE, { type: UnsignedByteType, depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, anisotropy: 8 });
   const read = (x: number, y: number): Node<"vec4"> => textureLoad(rough.texture, ivec2(screenCoordinate.xy).add(ivec2(x + SIZE, y + SIZE)).mod(ivec2(SIZE, SIZE))) as unknown as Node<"vec4">;
   const step = (2 * TILE[soil]) / SIZE;
   const here = read(0, 0);
   const slope = vec2(read(-1, 0).x.sub(read(1, 0).x), read(0, -1).x.sub(read(0, 1).x)).div(step);
-  draw(map, vec4(slope.div(length(vec3(slope, 1))).mul(0.5).add(0.5), here.y.clamp(0, 1), here.z.clamp(0, 1)) as unknown as Node<"vec4">);
+  bake(renderer, map, vec4(slope.div(length(vec3(slope, 1))).mul(0.5).add(0.5), here.y.clamp(0, 1), here.z.clamp(0, 1)) as unknown as Node<"vec4">);
   rough.dispose();
   had.set(soil, map.texture);
   return map.texture;

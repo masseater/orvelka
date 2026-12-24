@@ -1,19 +1,20 @@
-import { Bone, type BufferGeometry, type Camera, LOD, Matrix4, Skeleton, SkinnedMesh, Sphere, Vector3 } from "three/webgpu";
+import { Bone, type BufferGeometry, type Camera, LOD } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
 import { refine } from "../mech/index.ts";
 import { uniform } from "three/tsl";
 import { HAZY, pierce } from "./air.ts";
 import { ghostMaterial, stamped } from "./contour.ts";
-import { type MechUniforms, mechMaterial } from "./material.ts";
+import { Jointed, Joints, joint } from "./joint.ts";
+import { type MechUniforms, mechMaterial, prismatic } from "./material.ts";
 import type { F1 } from "./node.ts";
 
 export interface MechRig {
   model: MechModel;
-  mesh: SkinnedMesh;
+  mesh: Jointed;
   bones: Record<string, Bone>;
   uniforms: MechUniforms;
   code: { value: number };
-  ghost: SkinnedMesh;
+  ghost: Jointed;
   sight: Sight;
 }
 
@@ -24,10 +25,10 @@ const SLACK = 1.12;
 
 class Sight extends LOD {
   private rank = 2;
-  private readonly mesh: SkinnedMesh;
+  private readonly mesh: Jointed;
   private readonly shapes: BufferGeometry[];
 
-  constructor(mesh: SkinnedMesh, shapes: BufferGeometry[]) {
+  constructor(mesh: Jointed, shapes: BufferGeometry[]) {
     super();
     this.mesh = mesh;
     this.shapes = shapes;
@@ -55,11 +56,10 @@ class Sight extends LOD {
 }
 
 export function createRig(model: MechModel): MechRig {
-  const { material, uniforms } = mechMaterial(model.sheet, model.levels[0]!.getAttribute("aSurf").normalized ? 2 : 1);
+  const { material, uniforms } = mechMaterial(model.sheet, model.levels[0]!.getAttribute("aSurf").normalized ? 2 : 1, prismatic(model.levels.at(-1)!));
   const code = uniform(1);
   material.mrtNode = stamped(code as unknown as F1);
   pierce(material, HAZY);
-  const mesh = new SkinnedMesh(model.levels[0]!, material);
   const bones: Record<string, Bone> = {};
   const list = model.bones.map((d) => {
     const b = new Bone();
@@ -67,26 +67,20 @@ export function createRig(model: MechModel): MechRig {
     b.position.set(...d.at);
     bones[d.name] = b;
     if (d.parent) bones[d.parent]!.add(b);
-    else mesh.add(b);
     return b;
   });
-  mesh.updateMatrixWorld(true);
-  mesh.bind(new Skeleton(list), new Matrix4());
+  const roots = list.filter((b) => !b.parent);
+  for (const b of roots) b.updateMatrixWorld(true);
+  const joints = new Joints(list);
+  const mesh = new Jointed(model.levels[0]!, joint(material), joints);
+  mesh.add(...roots);
   mesh.receiveShadow = true;
-  mesh.boundingSphere = new Sphere(new Vector3(0, 9, 0), 22);
-  mesh.frustumCulled = false;
   const far = model.levels.at(-1)!;
-  const twin = (m: ConstructorParameters<typeof SkinnedMesh>[1]): SkinnedMesh => {
-    const t = new SkinnedMesh(far, m);
-    t.bind(mesh.skeleton, new Matrix4());
-    t.frustumCulled = false;
-    mesh.add(t);
-    return t;
-  };
-  const caster = twin(material);
+  const caster = new Jointed(far, material, joints);
   caster.castShadow = true;
   caster.layers.set(CAST);
-  const ghost = twin(ghostMaterial());
+  const ghost = new Jointed(far, joint(ghostMaterial()), joints);
+  mesh.add(caster, ghost);
   ghost.visible = false;
   mesh.renderOrder = 2;
   ghost.renderOrder = 3;

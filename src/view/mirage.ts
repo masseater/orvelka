@@ -1,7 +1,8 @@
-import { Bone, FrontSide, Matrix4, Skeleton, SkinnedMesh, Vector3 } from "three/webgpu";
-import { cameraPosition, clamp, dot, float, fract, mix, normalLocal, normalWorld, normalize, positionLocal, positionWorld, sin, smoothstep, uniform, varying, vec3, vec4 } from "three/tsl";
+import { Bone, FrontSide, Matrix4, Vector3 } from "three/webgpu";
+import { cameraPosition, clamp, dot, float, fract, mix, normalWorld, normalize, positionWorld, sin, smoothstep, uniform, varying, vec3, vec4 } from "three/tsl";
 import { type Sides, type V, lin } from "./air.ts";
 import { shining } from "./batch.ts";
+import { Jointed, Joints, joint } from "./joint.ts";
 import { type F1, type F3, type F4, f1, f3, power } from "./node.ts";
 import type { MechRig } from "./rig.ts";
 
@@ -11,7 +12,7 @@ const FADE = 15;
 const ridge = (n: F1): F1 => f1(n.sub(0.5).abs().mul(2));
 
 class Figure {
-  readonly mesh: SkinnedMesh;
+  readonly mesh: Jointed;
   protected readonly bones: Bone[];
   protected readonly stance: Matrix4[];
   protected readonly show = uniform(0);
@@ -20,23 +21,21 @@ class Figure {
   protected readonly root = new Vector3();
 
   constructor(protected readonly rig: MechRig, sides: Sides, paint: (edge: F1, tone: F3, show: F1) => F4) {
-    const { bones, boneInverses } = rig.mesh.skeleton;
+    const { bones, rest } = rig.mesh.joints;
     this.bones = bones.map(() => new Bone());
     this.stance = bones.map(() => new Matrix4());
     this.material.side = FrontSide;
     const facing = f1(clamp(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))), 0, 1));
     const tone = f3(varying(sides.read(f3(this.tint as unknown as F3)), "vFigureTone"));
     this.material.outputNode = paint(power(float(1).sub(facing), 2.4), tone, f1(this.show));
-    this.mesh = new SkinnedMesh(rig.model.levels.at(-1)!, this.material);
-    this.mesh.bind(new Skeleton(this.bones, boneInverses.map((q) => q.clone())), new Matrix4());
-    this.mesh.frustumCulled = false;
+    this.mesh = new Jointed(rig.model.levels.at(-1)!, joint(this.material), new Joints(this.bones, rest));
     this.mesh.renderOrder = 5;
     this.mesh.visible = false;
   }
 
   protected copy(): void {
     this.root.setFromMatrixPosition(this.rig.mesh.matrixWorld);
-    this.rig.mesh.skeleton.bones.forEach((b, i) => this.stance[i]!.copy(b.matrixWorld));
+    this.rig.mesh.joints.bones.forEach((b, i) => this.stance[i]!.copy(b.matrixWorld));
   }
 
   protected stand(x: number, y: number, z: number): void {
@@ -57,7 +56,7 @@ const COAT = 0.09;
 const GOLD = [1, 0.6, 0.1] as const;
 
 export class Mantle {
-  readonly mesh: SkinnedMesh;
+  readonly mesh: Jointed;
   private readonly show = uniform(0);
   private readonly sting = uniform(0);
   private readonly clock = uniform(0);
@@ -67,7 +66,6 @@ export class Mantle {
   constructor(private readonly rig: MechRig) {
     const m = shining();
     m.side = FrontSide;
-    m.positionNode = positionLocal.add(normalLocal.mul(COAT));
     const facing = f1(clamp(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))), 0, 1));
     const rim = power(float(1).sub(facing), 3.4);
     const t = f1(this.clock);
@@ -80,9 +78,7 @@ export class Mantle {
     const coat = f3(mix(vec3(...GOLD).mul(1.5), vec3(2.6, 2.3, 1.8), white).mul(body));
     const blaze = f3(mix(this.hue as unknown as F3, vec3(2.4, 2.3, 2.1), power(rim, 2).mul(0.6)).mul(lit));
     m.outputNode = vec4(coat.mul(float(1).sub(lit)).add(blaze), body.mul(0.86).mul(float(1).sub(lit)).add(lit)) as unknown as F4;
-    this.mesh = new SkinnedMesh(rig.mesh.geometry, m);
-    this.mesh.bind(rig.mesh.skeleton, new Matrix4());
-    this.mesh.frustumCulled = false;
+    this.mesh = new Jointed(rig.mesh.geometry, joint(m, COAT), rig.mesh.joints);
     this.mesh.renderOrder = 4;
     this.mesh.visible = false;
     rig.mesh.add(this.mesh);

@@ -43,7 +43,7 @@ export async function model(q: URLSearchParams): Promise<void> {
   const item = q.get("item");
   if (item) {
     await stock();
-    const { material, uniforms } = mechMaterial();
+    const { material, uniforms } = mechMaterial(null, 1, true);
     uniforms.dust.value = 0;
     uniforms.heat.value = 1;
     const names = item.split(",");

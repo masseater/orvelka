@@ -1,7 +1,9 @@
-import { type Group, PointLight } from "three/webgpu";
+import { Color, type NodeBuilder, PointLight, PointLightNode } from "three/webgpu";
+import { If, dot, lightPosition, renderGroup, uniform } from "three/tsl";
 import type { V } from "./air.ts";
+import { type F1, type F3, f1, f3 } from "./node.ts";
 
-interface Lamp {
+interface Burst {
   at: V;
   color: V;
   power: number;
@@ -10,18 +12,53 @@ interface Lamp {
 }
 
 const COUNT = 3;
+export const REACH = 130;
+
+export class Flash extends PointLight {
+  private readonly square = uniform(0).setGroup(renderGroup);
+  private readonly tint = uniform(new Color()).setGroup(renderGroup);
+  readonly at: F3 = f3(lightPosition(this));
+  readonly glow: F3 = f3(this.tint);
+  readonly range: F1 = f1(this.square);
+
+  shine(power: number, color?: V, at?: V): void {
+    this.intensity = power;
+    if (color) this.color.setRGB(...color);
+    if (at) this.position.set(...at);
+    this.square.value = power > 0 ? REACH ** 2 : 0;
+    this.tint.value.copy(this.color).multiplyScalar(power);
+  }
+}
+
+export const lit = (flash: Flash, away: F3, draw: () => void): void => {
+  If(flash.range.greaterThan(0), () => {
+    If(dot(away, away).lessThan(flash.range), draw);
+  });
+};
+
+interface LightingContext {
+  reflectedLight: Record<"directDiffuse" | "directSpecular", F3>;
+}
+
+class FlashNode extends PointLightNode {
+  override setup(builder: NodeBuilder): undefined {
+    const { directDiffuse, directSpecular } = (builder.context as LightingContext).reflectedLight;
+    directDiffuse.toStack();
+    directSpecular.toStack();
+    lit(this.light as Flash, f3(this.getLightVector(builder)), () => {
+      super.setup(builder);
+    });
+  }
+}
+
+Flash.registerNode(FlashNode as unknown as Parameters<typeof Flash.registerNode>[0]);
 
 export class Lamps {
-  private readonly lights: PointLight[];
-  private list: Lamp[] = [];
+  readonly flashes = Array.from({ length: COUNT }, () => new Flash(0xffffff, 0, REACH, 2));
+  private list: Burst[] = [];
 
-  constructor(group: Group) {
-    this.lights = Array.from({ length: COUNT }, () => {
-      const l = new PointLight(0xffffff, 0, 130, 2);
-      l.position.set(0, -500, 0);
-      group.add(l);
-      return l;
-    });
+  constructor() {
+    for (const f of this.flashes) f.position.set(0, -500, 0);
   }
 
   flash(at: V, color: V, power: number, life: number): void {
@@ -29,19 +66,16 @@ export class Lamps {
   }
 
   tick(): void {
-    for (const l of this.list) l.age++;
-    this.list = this.list.filter((l) => l.age < l.life);
+    for (const b of this.list) b.age++;
+    this.list = this.list.filter((b) => b.age < b.life);
   }
 
   write(alpha: number): void {
-    const force = (l: Lamp): number => l.power * Math.max(0, 1 - (l.age - 1 + alpha) / l.life) ** 1.7;
-    const best = this.list.map((l) => ({ l, k: force(l) })).sort((a, b) => b.k - a.k);
-    this.lights.forEach((light, i) => {
-      const b = best[i];
-      light.intensity = b ? b.k : 0;
-      if (!b) return;
-      light.position.set(...b.l.at);
-      light.color.setRGB(...b.l.color);
+    const force = (b: Burst): number => b.power * Math.max(0, 1 - (b.age - 1 + alpha) / b.life) ** 1.7;
+    const best = this.list.map((b) => ({ b, k: force(b) })).sort((a, b) => b.k - a.k);
+    this.flashes.forEach((f, i) => {
+      const { b, k } = best[i] ?? {};
+      f.shine(k ?? 0, b?.color, b?.at);
     });
   }
 

@@ -67,7 +67,7 @@ function geometryOf(head: Head, body: Uint8Array, l: Lump, sheet: Sheet): Buffer
   const d = new DataView(v.buffer);
   const n = l.verts;
   const position = new Float32Array(n * 3), normal = new Int16Array(n * 4), color = new Uint16Array(n * 4), surf = new Uint8Array(n * 4), look = new Uint16Array(n * 4);
-  const skin = new Uint32Array(n * 4), weight = new Uint8Array(n * 4);
+  const skin = new Uint32Array(n);
   const paints = Object.fromEntries(Object.entries(head.palette).map(([k, p]) => {
     const c = new Color(p.color);
     return [k, { c: [c.r, c.g, c.b, (p.kind ?? 0) / 32].map((v) => Math.round(v * 65535)), s: [p.rough, p.metal, (p.glow ?? 0) / 2].map((v) => Math.round(v * 255)) }];
@@ -100,8 +100,7 @@ function geometryOf(head: Head, body: Uint8Array, l: Lump, sheet: Sheet): Buffer
       look[i * 4 + 2] = Math.round(((spot.x + spot.w * side(m.right)) / sheet.size) * 65535);
       look[i * 4 + 3] = Math.round(((spot.y + spot.h * (1 - side(m.up))) / sheet.size) * 65535);
     }
-    skin[i * 4] = v[o + 6]!;
-    weight[i * 4] = 255;
+    skin[i] = v[o + 6]!;
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(position, 3));
@@ -109,8 +108,7 @@ function geometryOf(head: Head, body: Uint8Array, l: Lump, sheet: Sheet): Buffer
   g.setAttribute("aColor", new BufferAttribute(color, 4, true));
   g.setAttribute("aSurf", new BufferAttribute(surf, 4, true));
   g.setAttribute("aLook", new BufferAttribute(look, 4, true));
-  g.setAttribute("skinIndex", new BufferAttribute(skin, 4));
-  g.setAttribute("skinWeight", new BufferAttribute(weight, 4, true));
+  g.setAttribute("skinIndex", new BufferAttribute(skin, 1));
   g.setIndex(new BufferAttribute(indices(body, l), 1));
   return g;
 }
@@ -151,7 +149,6 @@ export async function scatter(file: Uint8Array): Promise<Record<string, BufferGe
     const surf = g.getAttribute("aSurf").array;
     g.setAttribute("aSurf", new BufferAttribute(Float32Array.from(surf, (v, i) => (v / 255) * (i % 4 === 2 ? 2 : 1)), 4));
     g.deleteAttribute("skinIndex");
-    g.deleteAttribute("skinWeight");
     return [name, g];
   }));
 }

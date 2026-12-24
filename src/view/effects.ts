@@ -1,4 +1,4 @@
-import { Group, type Scene, Vector3 } from "three/webgpu";
+import { Group, Vector3 } from "three/webgpu";
 import { share } from "../mech/craft.ts";
 import { armored } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
@@ -9,6 +9,7 @@ import { CARDS, type Look, SYSTEM, bladed, isMelee } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import type { Actor } from "./actor.ts";
 import { type V, lin } from "./air.ts";
+import type { Arena } from "./arena.ts";
 import { SHAFT } from "./beams.ts";
 import type { Floats } from "./floats.ts";
 import { GLOW } from "./glows.ts";
@@ -130,8 +131,8 @@ export class Effects {
   private readonly mantles: Map<number, Mantle>;
   private readonly seams = new Seams();
 
-  constructor(scene: Scene, look: StageLook, actors: readonly Actor[] = []) {
-    this.kit = new Kit(this.group, look);
+  constructor({ scene, lamps }: Pick<Arena, "scene" | "lamps">, look: StageLook, actors: readonly Actor[] = []) {
+    this.kit = new Kit(this.group, look, lamps);
     this.sand = new Sand(this.kit);
     this.volleys = new Volleys(this.group, this.kit, actors);
     this.echoes = new Map(actors.map((actor) => [actor.slot, { actor, image: new Afterimage(actor.rig, this.kit.sides) }]));

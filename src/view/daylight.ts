@@ -1,0 +1,96 @@
+import type { CubeTexture, Texture } from "three/webgpu";
+import { DFGLUT, Fn, abs, cameraPosition, clamp, cubeTexture, dFdx, dFdy, dot, exp2, float, max, min, mix, normalWorldGeometry, normalize, positionWorld, reflect, vec3 } from "three/tsl";
+import { type V, lin } from "./air.ts";
+import { type Flash, REACH, lit } from "./lamps.ts";
+import { type F1, type F3, f1, f2, f3 } from "./node.ts";
+import type { SkyLook } from "./sky.ts";
+import type { Sun } from "./sun.ts";
+
+export interface Skin {
+  color: F3;
+  rough: F1;
+  normal: F3;
+  metal?: F1;
+  glow?: F3;
+}
+
+const PLAIN = 0.04;
+const GRAZE = 1 / 21;
+const SMOOTHEST = 0.045;
+const scaled = (v: V, k: number): F3 => f3(vec3(v[0] * k, v[1] * k, v[2] * k));
+
+const blur = (): F1 => {
+  const d = f3(max(abs(dFdx(normalWorldGeometry)), abs(dFdy(normalWorldGeometry))));
+  return f1(max(d.x, d.y, d.z));
+};
+
+export class Daylight {
+  private readonly way: F3;
+  private readonly rays: F3;
+  private readonly above: F3;
+  private readonly below: F3;
+  private readonly deepest: number;
+
+  constructor(look: SkyLook, private readonly sky: Texture, private readonly power: number, private readonly sun: Sun, private readonly flashes: readonly Flash[], private readonly shade: V) {
+    this.way = f3(normalize(vec3(...look.sunDir)));
+    this.rays = scaled(lin(look.sun), look.sunPower);
+    this.above = scaled(lin(look.mid), look.ambient / Math.PI);
+    this.below = scaled(lin(look.ground), look.ambient / Math.PI);
+    this.deepest = sky.mipmaps.length - 1;
+  }
+
+  private seen(way: F3, rough: F1): F3 {
+    return f3(cubeTexture(this.sky as CubeTexture, way).level(rough.mul(rough.negate().add(2)).mul(this.deepest)).rgb);
+  }
+
+  on({ color, rough, normal, metal, glow }: Skin): F3 {
+    return Fn(() => {
+      const n = f3(normal.toVar());
+      const base = f3(color.toVar());
+      const eye = f3(cameraPosition.sub(positionWorld));
+      const v = f3(normalize(eye).toVar());
+      const r = f1(min(max(rough, SMOOTHEST).add(blur()), 1).toVar());
+      const a = f1(r.mul(r).toVar());
+      const a2 = f1(a.mul(a).toVar());
+      const nv = f1(clamp(dot(n, v), 0, 1).toVar());
+      const matte = metal ? f3(base.mul(metal.oneMinus())) : base;
+      const table = f2(f2(DFGLUT({ roughness: r, dotNV: nv })).toVar());
+      const kept = f1(table.x.add(table.y).toVar());
+      const thrown = <T extends F1 | F3>(f0: T): T => {
+        const once = f3(f0 as F3).mul(table.x).add(table.y);
+        const again = f3(f0 as F3).oneMinus().mul(GRAZE).add(f0 as F3);
+        return once.add(once.mul(again).div(again.mul(kept.oneMinus()).oneMinus()).mul(kept.oneMinus())) as unknown as T;
+      };
+      const facing = metal ? f3(mix(vec3(PLAIN), base, metal)) : f1(float(PLAIN));
+      const spare = f3((facing as F3).mul(kept.reciprocal().sub(1)).add(1));
+      const struck = (l: F3, light: F3): F3 => {
+        const h = normalize(l.add(v));
+        const nl = clamp(dot(n, l), 0, 1);
+        const nh = clamp(dot(n, h), 0, 1);
+        const vh = clamp(dot(v, h), 0, 1);
+        const edge = exp2(vh.mul(-5.55473).sub(6.98316).mul(vh));
+        const bright = (f0: F3): F3 => f3(f0.mul(edge.oneMinus()).add(edge));
+        const spread = nh.mul(nh).mul(a2.oneMinus()).oneMinus();
+        const peak = a2.div(spread.mul(spread)).mul(0.5 / Math.PI).div(max(mix(nl.mul(nv).mul(2), nl.add(nv), a), 1e-6));
+        const deep = bright(float(PLAIN) as unknown as F3).oneMinus().mul(1 / Math.PI);
+        return f3(light.mul(nl).mul(matte.mul(deep).add(bright(facing as F3).mul(peak).mul(spare))));
+      };
+      const bounced = f1(thrown(f1(float(PLAIN))).toVar());
+      const around = f3(this.seen(n, f1(float(1))).mul(this.power).add(mix(this.below, this.above, n.y.mul(0.5).add(0.5))));
+      const mirrored = f3(this.seen(f3(mix(reflect(v.negate(), n), n, a2)), r).mul(this.power));
+      const total = metal ? f3(mix(vec3(bounced), thrown(base), metal)) : (bounced as unknown as F3);
+      const lamp = this.rays.mul(mix(vec3(...this.shade), vec3(1, 1, 1), this.sun.open));
+      const sum = f3(struck(this.way, f3(lamp)).add(around.mul(matte).mul(bounced.oneMinus())).add(mirrored.mul(total)));
+      const out = f3((glow ? sum.add(glow) : sum).toVar());
+      for (const flash of this.flashes) {
+        const to = f3(flash.at.sub(positionWorld));
+        lit(flash, to, () => {
+          const off = f1(dot(to, to).toVar());
+          const near = clamp(off.mul(off).mul(REACH ** -4).oneMinus(), 0, 1);
+          (out as F3 & { addAssign(v: F3): void }).addAssign(struck(f3(to.mul(off.inverseSqrt())), f3(flash.glow.mul(near.mul(near)).div(max(off, 0.01)))));
+        });
+      }
+      return out;
+    })() as unknown as F3;
+  }
+}

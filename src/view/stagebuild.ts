@@ -73,7 +73,7 @@ export class StageBuilder extends Builder {
     const g = super.geometry();
     const of = g.getAttribute("skinIndex");
     g.setAttribute("aHost", new BufferAttribute(Float32Array.from({ length: of.count }, (_, i) => of.getX(i)), 1));
-    for (const name of ["skinIndex", "skinWeight", "aLook"]) g.deleteAttribute(name);
+    for (const name of ["skinIndex", "aLook"]) g.deleteAttribute(name);
     this.group(g);
     g.computeBoundingSphere();
     return g;

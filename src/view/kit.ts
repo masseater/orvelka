@@ -4,7 +4,7 @@ import { Air, Sides, type V, lin } from "./air.ts";
 import { Beams } from "./beams.ts";
 import { Clouds } from "./clouds.ts";
 import { GLOW, Glows } from "./glows.ts";
-import { Lamps } from "./lamps.ts";
+import type { Lamps } from "./lamps.ts";
 import { Peek } from "./peek.ts";
 import { BOOK, plumes } from "./plume.ts";
 import { Shards } from "./shards.ts";
@@ -48,14 +48,13 @@ export class Kit {
   readonly arcs: Arcs;
   readonly shards = new Shards();
   readonly surge = new Surge();
-  readonly lamps: Lamps;
   readonly dust: V;
   shakes: Shake[] = [];
   private queue: { wait: number; run: () => void }[] = [];
   private seed = 7;
   private beat = 0;
 
-  constructor(group: Group, look: StageLook) {
+  constructor(group: Group, look: StageLook, readonly lamps: Lamps) {
     void plumes();
     this.air = new Air(look.sky);
     this.dust = lin(look.dust);
@@ -65,7 +64,6 @@ export class Kit {
     this.glows = new Glows(900, this.air, this.sides, 6);
     this.beams = new Beams(420, this.air, this.sides, 7);
     this.arcs = new Arcs(9000, this.air, this.sides, 6, this.beams.clock);
-    this.lamps = new Lamps(group);
     group.add(this.marks.mesh, this.trails.mesh, this.clouds.mesh, this.glows.mesh, this.beams.mesh, this.arcs.mesh, ...this.shards.meshes);
   }
 

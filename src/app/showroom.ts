@@ -134,7 +134,7 @@ export class Showroom {
     const spot = SPOTS[stage.id]!;
     const arena = createArena(this.renderer, stage, 2048);
     arena.tighten(spot.x, spot.z, 34);
-    return { index, home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z), spot, arena, effects: new Effects(arena.scene, LOOKS[stage.id]!), quality, pipe: createPipeline(this.renderer, arena.scene, this.camera, quality) };
+    return { index, home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z), spot, arena, effects: new Effects(arena, LOOKS[stage.id]!), quality, pipe: createPipeline(this.renderer, arena.scene, this.camera, quality) };
   }
 
   private async move(): Promise<void> {

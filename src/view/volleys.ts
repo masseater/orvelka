@@ -120,7 +120,7 @@ export class Volleys {
       group.add(m.mesh);
     }
     this.codes.forEach((code, team) => {
-      const { material, uniforms } = mechMaterial();
+      const { material, uniforms } = mechMaterial(null, 1, true);
       material.mrtNode = stamped(code as unknown as F1);
       pierce(material, HAZY);
       uniforms.dust.value = 0;

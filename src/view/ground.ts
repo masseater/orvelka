@@ -1,16 +1,15 @@
-import { MeshStandardNodeMaterial, type Node, type Texture, Vector3, Vector4 } from "three/webgpu";
+import { type Node, NodeMaterial, type Texture, Vector3, Vector4 } from "three/webgpu";
 import {
-  abs, attribute, bool, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, float, floor, fract, fwidth, int, length, max, mix, normalize, normalWorld, normalWorldGeometry, positionWorld, screenCoordinate, sin, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3,
+  abs, attribute, bool, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, float, floor, fract, fwidth, int, length, max, mix, normalize, normalWorldGeometry, positionWorld, screenCoordinate, sin, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3,
 } from "three/tsl";
 import type { V } from "./air.ts";
 import { silent } from "./batch.ts";
+import type { Daylight } from "./daylight.ts";
 import { grainTexture } from "./grain.ts";
 import { type Soil, TILE, joints } from "./loam.ts";
 import { type F1, type F2, type F3, type F4, either, f1, f2, f3, f4 } from "./node.ts";
 
 const LUMA = [0.3, 0.55, 0.15] as const;
-
-export const leak = (shade: V) => (lit: Node): Node => mix(vec3(...shade), vec3(1, 1, 1), lit as F1) as unknown as Node;
 
 const faced = (p: F3, n: F3): { at: F2; gx: F2; gy: F2 } => {
   const a = abs(n);
@@ -20,9 +19,11 @@ const faced = (p: F3, n: F3): { at: F2; gx: F2; gy: F2 } => {
   return { at: lay(p), gx: lay(f3(dFdx(p))), gy: lay(f3(dFdy(p))) };
 };
 
+const worn = (m: NodeMaterial, light: F3, normal: F3): NodeMaterial => Object.assign(m, { colorNode: light, normalNode: cameraViewMatrix.transformDirection(normal) });
+
 export interface Prop {
-  solid: MeshStandardNodeMaterial;
-  glass: MeshStandardNodeMaterial;
+  solid: NodeMaterial;
+  glass: NodeMaterial;
   focus: { value: Vector3 };
   melt: { value: number };
   hosts: Vector4[];
@@ -51,15 +52,15 @@ function clearance(p: F3, hosts: Vector4[]): { focus: { value: Vector3 }; melt: 
   return { focus: focus as unknown as { value: Vector3 }, melt: melt as unknown as { value: number }, owned: f1(varying(host)), gone: f1(max(whole, max(cone, close)).mul(melt)) };
 }
 
-export function propMaterial(dust: V, shade: V, owners = 0): Prop {
+export function propMaterial(dust: V, shade: V, day: Daylight, owners = 0): Prop {
   const hosts = Array.from({ length: owners + 1 }, () => new Vector4());
   const { owned, gone, focus, melt } = clearance(f3(positionWorld), hosts);
-  const solid = propSurface(dust, shade);
+  const solid = propSurface(dust, shade, day);
   const grid = screenCoordinate.xy.floor();
   const dither = fract(fract(grid.x.mul(0.06711056).add(grid.y.mul(0.00583715))).mul(52.9829189));
   solid.maskNode = either(owned.lessThan(0.5), dither.greaterThan(gone.mul(1.02).sub(0.01)), gone.lessThan(TRACE)) as unknown as Node<"bool">;
   solid.maskShadowNode = bool(true) as unknown as Node<"bool">;
-  const glass = propSurface(dust, shade);
+  const glass = propSurface(dust, shade, day);
   glass.maskNode = gone.greaterThanEqual(TRACE) as unknown as Node<"bool">;
   glass.opacityNode = mix(float(1), float(PANE), gone);
   glass.transparent = glass.premultipliedAlpha = true;
@@ -68,12 +69,13 @@ export function propMaterial(dust: V, shade: V, owners = 0): Prop {
   return { solid, glass, focus, melt, hosts };
 }
 
-function propSurface(dust: V, shade: V): MeshStandardNodeMaterial {
-  const m = new MeshStandardNodeMaterial();
+function propSurface(dust: V, shade: V, day: Daylight): NodeMaterial {
+  const m = new NodeMaterial();
   const base = attribute("aColor", "vec3") as unknown as F3;
   const surf = attribute("aSurf", "vec4") as unknown as F4;
   const wear = attribute("aWear", "vec2") as unknown as F2;
   const p = positionWorld;
+  const normal = f3(normalize(normalWorldGeometry));
   const lie = faced(f3(p), f3(normalWorldGeometry));
   const grain = grainTexture();
   const read = (kx: number, ky: number): F4 => {
@@ -83,7 +85,7 @@ function propSurface(dust: V, shade: V): MeshStandardNodeMaterial {
   const wide = read(0.013, 0.013);
   const near = read(0.09, 0.09);
   const run = read(0.071, 0.0052).x;
-  const up = clamp(normalWorld.y, 0, 1);
+  const up = clamp(normal.y, 0, 1);
   const broad = smoothstep(0.25, 0.75, wide.x);
   const chip = smoothstep(0.6, 0.66, near.w).mul(wear.x);
   let c = f3(base.mul(mix(float(0.93), float(1.05), surf.w)).mul(mix(float(0.9), float(1.08), broad)));
@@ -92,12 +94,13 @@ function propSurface(dust: V, shade: V): MeshStandardNodeMaterial {
   const settle = clamp(smoothstep(0.35, 0.95, up).mul(mix(float(0.55), float(0.92), broad)).add(smoothstep(5, 0, p.y).mul(0.5).mul(mix(float(0.6), float(1), near.x))), 0, 0.9);
   c = f3(mix(vec3(dot(c, vec3(...LUMA))), c, 0.88));
   const body = f3(mix(c, vec3(...dust), settle.mul(0.94).add(0.06)));
-  m.colorNode = body;
-  m.roughnessNode = clamp(surf.x.add(settle.mul(0.4)), 0.35, 1);
-  m.metalnessNode = surf.y.mul(float(1).sub(settle)).mul(0.7);
-  m.emissiveNode = f3(base.mul(clamp(surf.z, 0, 1)).mul(2).add(body.mul(vec3(...shade)).mul(0.12)));
-  m.receivedShadowNode = leak(shade) as unknown as typeof m.receivedShadowNode;
-  return m;
+  return worn(m, day.on({
+    color: body,
+    normal,
+    rough: f1(clamp(surf.x.add(settle.mul(0.4)), 0.35, 1)),
+    metal: f1(surf.y.mul(float(1).sub(settle)).mul(0.7)),
+    glow: f3(base.mul(clamp(surf.z, 0, 1)).mul(2).add(body.mul(vec3(...shade)).mul(0.12))),
+  }), normal);
 }
 
 export interface SoilLook {
@@ -113,8 +116,7 @@ export interface SoilLook {
 const TURN = [0.8, 0.6] as const;
 const FINER = 7.3;
 
-export function soilMaterial(map: Texture, o: SoilLook, shade: V): MeshStandardNodeMaterial {
-  const m = new MeshStandardNodeMaterial();
+export function soilMaterial(map: Texture, o: SoilLook, day: Daylight): NodeMaterial {
   const at = f2(positionWorld.xz);
   const away = cameraPosition.distance(positionWorld);
   const tile = TILE[o.kind];
@@ -141,14 +143,9 @@ export function soilMaterial(map: Texture, o: SoilLook, shade: V): MeshStandardN
   const shore = smoothstep(0.6, 0.655, wide.w.add(fine.z.sub(0.5).mul(0.012))).mul(flat);
   const pool = smoothstep(0.655, 0.662, wide.w.add(fine.z.sub(0.5).mul(0.012))).mul(flat);
   col = f3(col.mul(float(1).sub(shore.mul(0.14))));
-  m.colorNode = mix(col, vec3(...o.pool), pool.mul(0.86));
-  m.roughnessNode = mix(float(0.94), float(0.56), pool);
-  m.metalnessNode = float(0);
   const slope = (n: F4): F2 => f2(n.xy.mul(2).sub(1));
   const a = slope(wide), b = slope(fine);
   const lean = a.add(vec2(b.x.mul(c).add(b.y.mul(s)), b.y.mul(c).sub(b.x.mul(s))).mul(near.mul(0.5))).mul(o.relief).mul(float(1).sub(pool));
-  const n = normalize(normalWorldGeometry.add(vec3(lean.x, 0, lean.y)));
-  m.normalNode = normalize(cameraViewMatrix.transformDirection(n)) as unknown as Node<"vec3">;
-  m.receivedShadowNode = leak(shade) as unknown as typeof m.receivedShadowNode;
-  return m;
+  const normal = f3(normalize(normalWorldGeometry.add(vec3(lean.x, 0, lean.y))));
+  return worn(new NodeMaterial(), day.on({ color: f3(mix(col, vec3(...o.pool), pool.mul(0.86))), rough: f1(mix(float(0.94), float(0.56), pool)), normal }), normal);
 }

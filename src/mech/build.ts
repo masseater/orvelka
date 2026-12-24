@@ -129,7 +129,7 @@ export class Builder {
     const n = this.count;
     const position = new Float32Array(n * 3), normal = new Float32Array(n * 3), color = new Float32Array(n * 3);
     const surf = new Float32Array(n * 4), wear = new Float32Array(n * 2), look = new Float32Array(n * 4);
-    const skin = new Uint16Array(n * 4), weight = new Float32Array(n * 4);
+    const skin = new Uint32Array(n);
     const index = new Uint32Array(this.pieces.reduce((sum, { of }) => sum + of.idx.length, 0));
     const rest = this.restMatrices();
     const v = new Vector3();
@@ -163,8 +163,7 @@ export class Builder {
         look[at * 4] = 1 - wear[at * 2 + 1]! * 0.7;
         look[at * 4 + 1] = edge;
         v.fromArray(position, at * 3).applyMatrix4(rest[bone]!).toArray(position, at * 3);
-        skin[at * 4] = bone;
-        weight[at * 4] = 1;
+        skin[at] = bone;
       }
     }
     const g = new BufferGeometry();
@@ -174,8 +173,7 @@ export class Builder {
     g.setAttribute("aSurf", new BufferAttribute(surf, 4));
     g.setAttribute("aWear", new BufferAttribute(wear, 2));
     g.setAttribute("aLook", new BufferAttribute(look, 4));
-    g.setAttribute("skinIndex", new BufferAttribute(skin, 4));
-    g.setAttribute("skinWeight", new BufferAttribute(weight, 4));
+    g.setAttribute("skinIndex", new BufferAttribute(skin, 1));
     g.setIndex(new BufferAttribute(index, 1));
     return g;
   }

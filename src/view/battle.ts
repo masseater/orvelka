@@ -104,7 +104,7 @@ export class BattleView {
       this.arena.scene.add(mesh);
       return { mesh, k };
     });
-    this.effects = new Effects(this.arena.scene, LOOKS[world.stage.id]!, this.actors);
+    this.effects = new Effects(this.arena, LOOKS[world.stage.id]!, this.actors);
     this.verge = new Verge(world.stage, this.effects.kit.air);
     this.arena.scene.add(this.verge.group);
     this.viewers = slots.map(({ slot, target }) => {

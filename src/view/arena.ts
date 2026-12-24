@@ -1,8 +1,10 @@
 import { type BufferGeometry, NeutralToneMapping, Mesh, PCFShadowMap, Scene, type Vector3, WebGPURenderer } from "three/webgpu";
 import { type Stage } from "../sim/stage.ts";
 import { Air } from "./air.ts";
+import { Daylight } from "./daylight.ts";
 import { Glass } from "./glass.ts";
 import { propMaterial, soilMaterial } from "./ground.ts";
+import { Lamps } from "./lamps.ts";
 import { loam } from "./loam.ts";
 import { environment, fill, skyDome } from "./sky.ts";
 import { release } from "./release.ts";
@@ -20,8 +22,11 @@ export async function createRenderer(antialias = false, forceWebGL = false): Pro
   return r;
 }
 
+const AMBIENCE = 0.62;
+
 export interface Arena {
   scene: Scene;
+  lamps: Lamps;
   stand(shape: BufferGeometry): Mesh;
   glass: Glass;
   focus(i: number, eye: Vector3, at: Vector3 | null): void;
@@ -34,14 +39,17 @@ export interface Arena {
 export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 4096): Arena {
   const look = LOOKS[stage.id]!;
   const scene = new Scene();
-  scene.add(skyDome(look.sky, 3200, true));
+  scene.add(skyDome(renderer, look.sky, 3200, true));
   const env = environment(renderer, look.sky);
   scene.environment = env.texture;
-  scene.environmentIntensity = 0.62;
+  scene.environmentIntensity = AMBIENCE;
   (scene as unknown as { fogNode: unknown }).fogNode = new Air(look.sky).fog();
   const rock = rockOf(stage);
-  const shade = look.shade;
-  const { solid, glass: pane, focus, melt, hosts } = propMaterial(linear(look.dust), shade, stage.solids.length);
+  const lamps = new Lamps();
+  const sun = new Sun(look.sky, stage.half * 1.12, shadow);
+  const { shade } = look;
+  const day = new Daylight(look.sky, env.texture, AMBIENCE, sun, lamps.flashes, shade);
+  const { solid, glass: pane, focus, melt, hosts } = propMaterial(linear(look.dust), shade, day, stage.solids.length);
   const props = new Mesh(rock.near, solid);
   const distant = new Mesh(rock.far, solid);
   const glass = new Glass(stage, rock.near, rock.hosts, pane, hosts);
@@ -49,14 +57,14 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   props.layers.enable(STANDS);
   const { soil } = look;
   const paint = { ...soil, low: linear(soil.low), high: linear(soil.high), patch: linear(soil.patch), pool: linear(soil.pool) };
-  const ground = new Mesh(rock.ground, soilMaterial(loam(renderer, soil.kind), paint, shade));
+  const ground = new Mesh(rock.ground, soilMaterial(loam(renderer, soil.kind), paint, day));
   ground.receiveShadow = true;
   scene.add(props, distant, ground, ...glass.meshes);
   const kept = new Set<BufferGeometry>([rock.near, rock.far, rock.ground, ...glass.meshes.map((m) => m.geometry)]);
-  const sun = new Sun(look.sky, stage.half * 1.12, shadow);
-  scene.add(...sun.parts, fill(look.sky));
+  scene.add(...sun.parts, ...lamps.flashes, fill(look.sky));
   return {
     scene,
+    lamps,
     stand(shape) {
       const m = new Mesh(shape, solid);
       m.castShadow = m.receiveShadow = true;
