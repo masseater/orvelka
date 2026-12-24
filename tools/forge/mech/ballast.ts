@@ -1,8 +1,10 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Form, type Rib, type Ribbed, pin, plank, ribbed, trail, vane } from "../form.ts";
 import { HARD, KIND, M, aim, chain, eyebolt, hand } from "../kit.ts";
-import { type Knot, type Slice, type Solid, type V2, type V3, add, apart, around, ball, box, cut2, cyl, extrude, fine, flip, lathe, loft, move, paint, poly, rect, ring, scale, sym, tube, turn } from "../sdf.ts";
+import { type Knot, type Slice, type Solid, type V2, type V3, add, apart, around, ball, box, cut2, cyl, extrude, fine, flip, half, lathe, loft, meet, move, paint, poly, rect, ring, scale, sym, tint, tube, turn } from "../sdf.ts";
 import { type Dot, TAU, cylm, mix, nut, oct, pare, screw, step, turnX, turned, unit } from "../turnery.ts";
+
+type Wedge = readonly [coat: number, ...sides: (readonly [x: number, y: number, z: number, d: number])[]];
 
 const { main: pink, second: salt, accent: lime, frame, steel, rubber, eye, heat, trim: brass, dark, gun, inner, extra: lead, more: bottom, deck: cover, iron, white: zinc } = M;
 
@@ -29,9 +31,24 @@ export const BALLAST = {
 const HIP: V3 = [1.32, -0.4, 0], KNEE: V3 = [0, -3.45, -0.1], ANKLE: V3 = [0, -3.6, 0.1], TOE: V3 = [0, -0.7, 1.05];
 const RAIL = 2.45, SLING = -0.38, KEEL = [-1.8, 0.5, 2.8, 5.1] as const, SCOPE: V3 = [-0.46, 1.3, -0.4];
 
+const dazzle = (s: Solid, paints: readonly Wedge[], at: V3 = [0, 0, 0]): Solid => paints.reduce((q, [coat, ...sides]) => {
+  const [first, ...rest] = sides.map(([x, y, z, d]) => {
+    const l = Math.hypot(x, y, z);
+    return half(x / l, y / l, z / l, d - (x * at[0] + y * at[1] + z * at[2]) / l);
+  });
+  return tint(q, rest.reduce((a, c) => meet(a, c), first!), coat);
+}, s);
+const band = (coat: number, x: number, y: number, z: number, from: number, to: number, ...more: (readonly [number, number, number, number])[]): Wedge => [coat, [x, y, z, to], [-x, -y, -z, -from], ...more];
+const FORE: readonly (readonly [number, number, number, number])[] = [[0, 0, -1, 0.3]];
+const CHEST: readonly Wedge[] = [
+  band(bottom, -0.62, 0.78, 0, 0.5, 1.24, ...FORE), band(salt, -0.62, 0.78, 0, 1.36, 1.54, ...FORE), band(bottom, -0.62, 0.78, 0, 1.66, 1.84, ...FORE), band(bottom, 0.9, 0.44, 0, 2.05, 2.36, [-0.62, 0.78, 0, 0.36], ...FORE),
+];
+const eight = (a: number, f: number, x1: number, z1: number, x2: number, z2: number, x3: number, z3: number): Knot[] => [[-a, f, 1], [a, f, 1], [x1, z1, 1], [x2, z2, 1], [x3, z3, 1], [-x3, z3, 1], [-x2, z2, 1], [-x1, z1, 1]];
+const mid2 = (a: V2, c: V2, t: number): V2 => [mix(a[0], c[0], t), mix(a[1], c[1], t)];
+
 export default function ballast(): Blueprint {
   const b = new Blueprint("ballast", 17.5, BALLAST);
-  b.ease = [1.3, 1.7];
+  b.ease = [1.75, 1.9];
   b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 8.7, 0]);
   b.joint("waist", "pelvis", [0, 0.85, 0]);
@@ -110,67 +127,60 @@ const axle = (r: number, w: number, body: number, cap: number = steel, n = 8): S
   return add(turnX(turned([[0, -w], [r * 0.88, -w], [r, -w + r * 0.12, 0.02], [r, w - r * 0.12, 0.02], [r * 0.88, w], [0, w]], body)), aim(face, [1, 0, 0], [w, 0, 0]), aim(face, [-1, 0, 0], [-w, 0, 0]));
 };
 
-const nine = (f: number, x1: number, z1: number, x2: number, z2: number, x3: number, z3: number, x4: number, z4: number): Knot[] => [[0, f, 1], [x1, z1, 1], [x2, z2, 1], [x3, z3, 1], [x4, z4, 1], [-x4, z4, 1], [-x3, z3, 1], [-x2, z2, 1], [-x1, z1, 1]];
 const TIER: readonly Rib[] = [
-  { y: -0.42, p: nine(1.62, 1.1, 0.9, 1.48, 0.24, 1.36, -0.9, 0.7, -1.32) },
-  { y: 0.65, p: nine(2.35, 1.62, 1.15, 2.1, 0.3, 1.92, -1.1, 0.95, -1.6) },
-  { y: 1.85, p: nine(2.6, 1.78, 1.28, 2.24, 0.34, 2.04, -1.18, 1.02, -1.7) },
-  { y: 2.85, p: nine(1.35, 1.0, 0.85, 1.42, 0.2, 1.3, -0.85, 0.7, -1.2) },
+  { y: -0.42, p: eight(0.62, 1.5, 1.4, 0.62, 1.36, -0.88, 0.7, -1.32) },
+  { y: 0.55, p: eight(1.14, 2.34, 2.12, 1.1, 2.0, -1.1, 0.95, -1.6) },
+  { y: 1.72, p: eight(1.32, 2.3, 2.28, 0.94, 2.08, -1.18, 1.02, -1.7) },
+  { y: 2.85, p: eight(0.86, 1.14, 1.4, 0.36, 1.3, -0.85, 0.7, -1.2) },
 ];
 const UNDER = ribbed([TIER[0]!, TIER[1]!]), WALL = ribbed([TIER[1]!, TIER[2]!]), GLACIS = ribbed([TIER[2]!, TIER[3]!]);
 const slab = (f: Ribbed, y: readonly [number, number], a: readonly [number, number], mat: number, out = 0.1, t = 0.13, c = 0.035): Solid => paint(plank(f, { y, a: [[a[0], 1], [a[1], 1]], out, t, c }), mat);
 const both = (f: Ribbed, y: readonly [number, number], [a, c]: readonly [number, number], mat: number, out = 0.1, t = 0.13): Solid => add(slab(f, y, [a, c], mat, out, t), slab(f, y, [9 - c, 9 - a], mat, out, t));
 const twinned = (f: Form, list: readonly V2[], out: number, r = 0.034): Solid => add(rivets(f, list, out, r), rivets(f, list.map(([y, a]): V2 => [y, 9 - a]), out, r));
-
 function turret(b: Blueprint): void {
   b.armor("chest", add(paint(UNDER.body({ out: -0.05 }), bottom), paint(WALL.body({ out: -0.05 }), inner), paint(GLACIS.body({ out: -0.05 }), inner)), { mat: inner, h: 0.03, name: "turret core" });
-  const Y: V2 = [0.69, 1.81];
-  b.armor("chest", slab(WALL, Y, [0.075, 0.975], pink, 0.12, 0.15), { mat: pink, h: 0.022, name: "load line plate", marks: [{ key: "plimsoll/w", at: WALL.at(1.27, 0.5, 0.12), n: WALL.n(1.27, 0.5), w: 1.14 }] });
-  b.armor("chest", add(slab(WALL, [1.27, 1.81], [8.025, 8.925], pink, 0.14, 0.17), slab(WALL, [0.69, 1.3], [8.025, 8.925], pink, 0.085, 0.12)), { mat: pink, h: 0.022, name: "strakes", marks: [{ key: "draft/w/5", at: WALL.at(0.98, 8.8, 0.085), n: WALL.n(0.98, 8.8), w: 0.2 }] });
-  b.armor("chest", add(both(WALL, Y, [1.03, 1.97], pink), both(WALL, Y, [2.03, 2.97], inner, 0.05, 0.08), both(WALL, Y, [3.03, 3.97], pink), slab(WALL, Y, [4.03, 4.97], pink)), { mat: pink, h: 0.022, name: "turret wall" });
+  const Y: V2 = [0.6, 1.66];
+  b.armor("chest", dazzle(slab(WALL, Y, [0.025, 0.975], pink, 0.1, 0.13), CHEST), { mat: pink, h: 0.022, name: "face plate" });
+  b.armor("chest", dazzle(slab(WALL, [0.72, 1.56], [0.09, 0.91], pink, 0.185, 0.1, 0.03), CHEST), { mat: pink, h: 0.022, name: "face laminate", marks: [{ key: "plimsoll/w", at: WALL.at(1.13, 0.7, 0.185), n: WALL.n(1.13, 0.7), w: 1.02 }] });
+  b.armor("chest", dazzle(add(both(WALL, Y, [1.03, 1.97], pink), both(WALL, Y, [2.03, 2.97], inner, 0.05, 0.08), both(WALL, Y, [3.03, 3.97], pink), slab(WALL, Y, [4.03, 4.97], pink)), CHEST), { mat: pink, h: 0.022, name: "turret wall" });
   b.frame("chest", add(
-    twinned(WALL, [...level(1.74, 0.08, 0.97, 8), ...level(0.76, 0.08, 0.97, 8)], 0.12), twinned(WALL, [...level(1.74, 1.04, 1.96, 4), ...level(0.76, 1.04, 1.96, 4), ...level(1.74, 3.04, 3.96, 5), ...level(0.76, 3.04, 3.96, 5)], 0.1), rivets(WALL, [...level(1.74, 4.05, 4.95, 7), ...level(0.76, 4.05, 4.95, 7)], 0.1),
-    rivets(WALL, level(1.36, 8.05, 8.9, 8), 0.14),
+    rivets(WALL, [...[0.055, 0.945].flatMap((a) => upright(a, 0.68, 1.6, 6)), ...level(0.655, 0.09, 0.91, 12), ...level(1.61, 0.09, 0.91, 12)], 0.1, 0.036), rivets(WALL, [...[0.125, 0.875].flatMap((a) => upright(a, 0.78, 1.5, 5)), ...[0.46, 0.5].flatMap((a) => upright(a, 0.78, 1.5, 5))], 0.185, 0.036),
+    twinned(WALL, [...level(1.59, 1.06, 1.94, 6), ...level(0.67, 1.06, 1.94, 6), ...level(1.59, 3.04, 3.96, 5), ...level(0.67, 3.04, 3.96, 5)], 0.1), rivets(WALL, [...level(1.59, 4.05, 4.95, 7), ...level(0.67, 4.05, 4.95, 7)], 0.1),
   ), { h: 0.018, name: "wall rivets" });
   const door = add(
-    paint(extrude(rect(0.27, 0.19, 0.07), "y", -0.03, 0.075, 0.02), pink), paint(extrude(rect(0.2, 0.12, 0.05), "y", 0.05, 0.095, 0.015), inner),
-    paint(add(...[-0.1, 0.1].map((z) => move(turnX(cyl(0.035, -0.06, 0.06, "y", 0.01)), -0.28, 0.07, z))), steel), paint(tube([[0.12, 0.06, -0.07], [0.12, 0.13, -0.05], [0.12, 0.13, 0.05], [0.12, 0.06, 0.07]], 0.018), lime),
+    paint(extrude(cut2(rect(0.46, 0.35, 0.13), rect(0.38, 0.27, 0.08)), "y", -0.03, 0.06, 0.018), gun), paint(extrude(rect(0.375, 0.265, 0.08), "y", -0.02, 0.085, 0.03), pink), paint(add(...[-0.16, 0.16].map((z) => move(turnX(cyl(0.05, -0.07, 0.07, "y", 0.012)), -0.45, 0.06, z))), steel),
+    ...([[0.42, 0.14], [0.42, -0.14], [0, 0.31], [0, -0.31], [0.22, 0.31], [0.22, -0.31], [-0.22, 0.31], [-0.22, -0.31]] as const).map(([x, z]) => move(turn(add(cylm(0.035, 0.02, 0.1, steel), paint(move(box(0.022, 0.016, 0.075, 0.006), 0, 0.1, -0.05), steel)), 0, Math.atan2(x, z * 1.3), 0), x, 0, z)),
+    move(aim(wheelOf(0.15, lime), [0, 1, 0], [0, 0.16, 0]), 0, 0, 0),
   );
-  b.frame("chest", pin(WALL, door, 0.98, 8.36, 0.085), { h: 0.018, name: "loading door" });
-  const lap = (y: readonly [number, number], mat: number, out: number): Solid => add(...[0, 1, 2, 3].map((i) => both(UNDER, y, [i + (i ? 0.03 : 0.08), i + 0.97], mat, out, 0.1)), slab(UNDER, y, [4.03, 4.97], mat, out, 0.1));
-  b.armor("chest", add(lap([0.2, 0.62], pink, 0.07), lap([-0.36, 0.17], bottom, 0.05)), { mat: pink, h: 0.022, name: "overhang plates" });
+  b.frame("chest", pin(WALL, door, 1.13, 0.27, 0.185), { h: 0.018, name: "access door" });
+  const lap = (y: readonly [number, number], mat: number, out: number): Solid => add(...[1, 2, 3].map((i) => both(UNDER, y, [i + 0.03, i + 0.97], mat, out, 0.1)), slab(UNDER, y, [4.03, 4.97], mat, out, 0.1), slab(UNDER, y, [0.03, 0.49], mat, out, 0.1), slab(UNDER, y, [0.51, 0.97], mat, out, 0.1));
+  b.armor("chest", add(lap([0.13, 0.52], bottom, 0.07), lap([-0.36, 0.1], bottom, 0.04)), { mat: bottom, h: 0.022, name: "overhang plates" });
+  b.armor("chest", add(slab(WALL, [1.66, 1.77], [0.0, 1.0], salt, 0.15, 0.12, 0.02), ...[1, 2, 3].map((i) => both(WALL, [1.66, 1.77], [i, i + 1], salt, 0.15, 0.12)), slab(WALL, [1.66, 1.77], [4, 5], salt, 0.15, 0.12), slab(UNDER, [0.5, 0.6], [0, 1], salt, 0.13, 0.12, 0.02), ...[1, 2, 3].map((i) => both(UNDER, [0.5, 0.6], [i, i + 1], salt, 0.13, 0.12)), slab(UNDER, [0.5, 0.6], [4, 5], salt, 0.13, 0.12)), { mat: salt, h: 0.02, name: "sheer lines" });
   b.frame("chest", add(
-    ...[0, 1, 2, 3].map((i) => twinned(UNDER, level(0.28, i + 0.12, i + 0.9, 4), 0.07)), rivets(UNDER, level(0.28, 4.08, 4.92, 5), 0.07),
+    rivets(UNDER, [...level(0.2, 0.06, 0.94, 10), ...level(0.2, 4.08, 4.92, 5)], 0.07), ...[1, 2, 3].map((i) => twinned(UNDER, level(0.2, i + 0.12, i + 0.9, 4), 0.07)),
     ...[1.5, 3.5].flatMap((a) => [a, 9 - a]).map((a) => pin(UNDER, add(turned([[0, -0.03], [0.17, -0.03], [0.17, 0.05, 0.015], [0.12, 0.09, 0.015], [0.1, 0.16, 0.01], [0, 0.16]], steel)), -0.1, a, 0.05)),
     ...[1.5, 3.5].flatMap((a) => [a, 9 - a]).map((a) => {
       const p = UNDER.at(-0.1, a, 0.15), n = UNDER.n(-0.1, a), l = Math.hypot(p[0], p[2]);
       return paint(tube([p, step(p, n, 0.16), [p[0] * 1.06, -0.62, p[2] * 1.06], [(p[0] / l) * 1.3, -0.72, (p[2] / l) * 1.3]], 0.085), rubber);
     }),
-  ), { h: 0.018, name: "slewing hoses" });
-  b.frame("chest", add(
-    ...[UNDER, WALL, GLACIS].map((f, i) => {
-      const [y0, y1] = [[-0.4, 0.66], [0.66, 1.86], [1.86, 2.8]][i]! as [number, number], w = 0.095, rows = [y0, y1].map((y): Slice => {
-        const z = f.flat(y, 0)[1];
-        return { at: y, p: [[-w, z - 0.12, 1], [-w * 0.7, z + 0.15, 1], [0, z + 0.2, 1], [w * 0.7, z + 0.15, 1], [w, z - 0.12, 1]] };
-      });
-      return paint(loft("y", rows, { c: 0.012 }), i === 1 ? salt : steel);
-    }),
-    fine(sym(add(...[0.82, 1.06, 1.3, 1.54, 1.72].map((y) => move(aim(nut(0.026), [0.55, 0, 0.8], [0, 0, 0]), 0.075, y, WALL.flat(y, 0)[1] + 0.155)))), 0),
-    sym(move(axle(0.56, 0.42, frame), 2.32, 1.9, -0.05)),
-  ), { h: 0.02, name: "stem and trunnions" });
+    sym(add(move(axle(0.5, 0.42, frame), 2.32, 1.9, -0.05), move(turnX(turned([[0, -0.62], [0.72, -0.62], [0.8, -0.5, 0.05], [0.66, -0.4, 0.04], [0.76, -0.28, 0.05], [0.62, -0.18, 0.04], [0.7, -0.06, 0.05], [0.56, 0.04, 0.04], [0, 0.04]], cover)), 2.3, 2.2, -0.05))),
+  ), { h: 0.02, name: "slewing hoses and trunnions" });
 }
 
 function roof(b: Blueprint): void {
-  const Y: V2 = [1.9, 2.8];
-  b.armor("chest", add(both(GLACIS, Y, [0.085, 0.97], salt, 0.1, 0.12), both(GLACIS, Y, [1.04, 1.96], salt, 0.1, 0.12), both(GLACIS, Y, [2.04, 2.96], pink, 0.1, 0.12), both(GLACIS, Y, [3.04, 3.96], pink, 0.1, 0.12)), { mat: salt, h: 0.022, name: "glacis" });
+  const Y: V2 = [1.8, 2.8], CROWN = CHEST.slice(0, 3);
+  b.armor("chest", dazzle(add(slab(GLACIS, Y, [0.03, 0.97], pink, 0.1, 0.12), both(GLACIS, Y, [1.04, 1.96], pink, 0.1, 0.12), both(GLACIS, Y, [2.04, 2.96], pink, 0.1, 0.12), both(GLACIS, Y, [3.04, 3.96], pink, 0.1, 0.12)), CROWN), { mat: pink, h: 0.022, name: "glacis" });
   b.armor("chest", slab(GLACIS, Y, [4.04, 4.96], pink, 0.1, 0.12), { mat: pink, h: 0.022, name: "rear glacis", marks: [{ key: "num/w/13", at: GLACIS.at(2.33, 4.5, 0.07), n: GLACIS.n(2.33, 4.5), w: 0.78 }] });
   const lift = 0.07;
-  const grille = add(paint(extrude(rect(0.34, 0.24, 0.06), "y", -0.02, 0.05, 0.015), gun), ...[-2, -1, 0, 1, 2].map((i) => paint(move(turn(box(0.29, 0.012, 0.034, 0.006), 0.5, 0, 0), 0, 0.055, i * 0.082), steel)));
-  const lid = add(turned([[0, -0.02], [0.3, -0.02], [0.3, 0.05, 0.015], [0.25, 0.085, 0.015], [0, 0.1]], salt), paint(ring(0.3, 0.022), steel), move(paint(box(0.13, 0.03, 0.05, 0.012), steel), 0, 0.05, -0.34), paint(tube([[-0.1, 0.07, 0.12], [-0.08, 0.15, 0.12], [0.08, 0.15, 0.12], [0.1, 0.07, 0.12]], 0.018), lime));
+  const grille = add(paint(extrude(rect(0.52, 0.17, 0.05), "y", -0.02, 0.06, 0.015), gun), ...[-3, -2, -1, 0, 1, 2, 3].map((i) => paint(move(turn(box(0.018, 0.012, 0.13, 0.006), 0, 0, 0.5), i * 0.13, 0.065, 0), steel)));
+  const hood = add(
+    paint(loft("y", [oct(-0.06, 0.34, 0.34, 0.3, 0.24, 0.1), oct(0.2, 0.3, 0.3, 0.26, 0.22, 0.1), oct(0.32, 0.2, 0.2, 0.16, 0.16, 0.07)], { c: 0.03, linear: true }), pink), paint(move(box(0.2, 0.045, 0.03, 0.01), 0, 0.15, 0.27), dark), paint(move(box(0.24, 0.02, 0.07, 0.01), 0, 0.22, 0.29), steel), paint(extrude(rect(0.4, 0.33, 0.12), "y", -0.03, 0.035, 0.012), gun),
+    fine(add(...[-0.36, 0.36].flatMap((x) => [-0.18, 0.06, 0.24].map((z) => move(nut(0.028), x, 0.035, z)))), 0),
+  );
   b.frame("chest", add(
-    pin(GLACIS, grille, 2.3, 0.52, lift), pin(GLACIS, lid, 2.3, 8.45, lift),
-    ...[1.5, 7.5].map((a) => pin(GLACIS, eyebolt(0.085, steel), 2.35, a, lift)),
-    fine(add(twinned(GLACIS, [...level(1.98, 0.1, 0.95, 7), ...level(1.98, 1.08, 1.92, 4), ...level(1.98, 3.08, 3.92, 4), ...level(2.72, 0.12, 0.92, 4)], lift), rivets(GLACIS, level(1.98, 4.08, 4.92, 6), lift)), 0),
+    pin(GLACIS, grille, 2.52, 0.5, lift), pin(GLACIS, hood, 2.02, 0.77, lift), ...[1.5, 7.5].map((a) => pin(GLACIS, eyebolt(0.085, steel), 2.3, a, lift)),
+    fine(add(rivets(GLACIS, [...level(1.9, 0.06, 0.94, 12), ...level(2.72, 0.1, 0.9, 7), ...[0.055, 0.945].flatMap((a) => upright(a, 1.98, 2.66, 4))], lift), twinned(GLACIS, [...level(1.9, 1.08, 1.92, 4), ...level(1.9, 3.08, 3.92, 4), ...level(2.72, 1.12, 1.88, 3)], lift), rivets(GLACIS, level(1.9, 4.08, 4.92, 6), lift)), 0),
+    paint(tube([GLACIS.at(1.95, 0.12, lift - 0.02), GLACIS.at(1.95, 0.12, 0.24), GLACIS.at(1.95, 0.42, 0.24), GLACIS.at(1.95, 0.42, lift - 0.02)], 0.032), lime),
     move(add(
       turned([[0.62, -0.3], [1.04, -0.3], [1.04, -0.02, 0.03], [0.94, 0.12, 0.04], [0.84, 0.14, 0.03], [0.78, 0.06, 0.02], [0.78, -0.3]], steel), cylm(0.8, -0.5, -0.06, dark), fine(paint(around(move(cyl(0.04, -0.03, 0.03, "y", 0.008), 0, 0.02, 0.98), "y", 16), steel), 0),
     ), 0, 2.85, -0.1),
@@ -338,6 +348,9 @@ const vent = (w: number, h: number, n: number): Solid => add(
   ...Array.from({ length: n }, (_, i) => paint(move(turn(box(w - 0.07, 0.014, (h / n) * 0.62, 0.005), 0.55, 0, 0), 0, 0.03, mix(-h + 0.07, h - 0.07, (i + 0.5) / n)), steel)),
 );
 
+const LEG: readonly Wedge[] = [band(bottom, 0, 0.62, -0.78, -4.6, -3.42), band(salt, 0, 0.62, -0.78, -3.32, -3.16)];
+const WAKE: readonly Wedge[] = [[salt, [0, 1, -0.26, -0.36], [0, 0, -1, 0.1], [0, -1, 0, 0.4]]];
+
 function thighs(b: Blueprint): void {
   const kneeCut = (s: Solid): Solid => pare(s, [-2.98, 0.2], [-1.5, -1.2], [-1, 0], bottom);
   b.armor("hip", kneeCut(THIGH.body({ ys: [0.34, 0.12, -0.5, -1.5, -2.9], ink: SHEET, ends: frame, c: 0.05 })), { mat: inner, h: 0.025, name: "thigh hull" });
@@ -382,12 +395,12 @@ function shins(b: Blueprint): void {
   b.armor("knee", aim(add(paint(extrude(poly([[-0.76, -0.38, 0.05], [0.76, -0.38, 0.05], [0.7, 0.36, 0.05], [-0.7, 0.36, 0.05]]), "y", -0.03, 0.08, 0.025), pink), move(vent(0.42, 0.15, 3), 0, 0.08, -0.02), fine(add(...[0.62, -0.62].flatMap((x) => [-0.27, 0.25].map((z) => move(nut(0.036), x, 0.08, z)))), 0)), HAM, [cxs, 0.55 - 0.6736 * 1.9, 0.56 - 0.739 * 1.9], [0, 1, 0]), { mat: pink, h: 0.02, name: "calf transom" });
   const wide = (y: number): number => mix(0.9, 0.78, Math.max(0, -0.2 - y) / 0.5), slim = (y: number): number => mix(0.08, 0.2, Math.max(0, -0.2 - y) / 0.5);
   b.armor("knee", add(
-    paint(plank(SHIN, { y: [-0.68, -0.44, -0.2, 0.2, 0.5], a: [[slim, 1], [0.5], [wide, 1]], out: 0.16, t: 0.21, c: 0.05 }), pink), paint(plank(SHIN, { y: [0.16, 0.36], a: [[0.16, 1], [0.5], [0.82, 1]], out: 0.18, t: 0.06, c: 0.012 }), lime),
+    paint(plank(SHIN, { y: [-0.68, -0.44, -0.2, 0.2, 0.5], a: [[slim, 1], [0.5], [wide, 1]], out: 0.16, t: 0.21, c: 0.05 }), pink)
   ), { mat: pink, h: 0.022, name: "kneecap" });
-  b.armor("knee", toeCut(add(
+  b.armor("knee", dazzle(toeCut(add(
     strake(SHIN, [0.46, 0, -0.66], [[1.02, 1], [1.5], [1.96, 1]], pink, 0.075), strake(SHIN, [-0.72, -1.3, -1.9], [[0.76, 1], [1, 1], [1.09, 1]], pink, 0.08), strake(SHIN, [-1.96, -2.4, -3.1], EDGE, pink, 0.08), strake(SHIN, [-0.72, -1.7, -3.1], LIP, pink, 0.08),
     strake(SHIN, [0.3, 0, -0.66], LOW, pink, 0.035), strake(SHIN, [-1.96, -2.3, -2.6], LOW, pink, 0.035),
-  )), { mat: pink, h: 0.022, name: "calf plating" });
+  )), LEG, KNEE), { mat: pink, h: 0.022, name: "calf plating" });
   b.armor("knee", strake(SHIN, [-0.72, -1.3, -1.9], [[1.11, 1], [1.5], [2], [2.5], [2.96, 1]], pink, 0.08), { mat: pink, h: 0.022, name: "number strake", marks: [{ key: "num/w/13", at: SHIN.at(-1.31, 2.02, 0.08), n: SHIN.n(-1.31, 2.02), up: [0, 0, 1], w: 0.84 }] });
   b.armor("knee", heelCut(kneeCut(add(
     ...[BILGE, CHINE, FLAT].flatMap((a) => [strake(SHIN, [-0.5, -1.0, -1.62], a, bottom, 0.045), strake(SHIN, [-1.68, -2.2, -2.9], a, bottom, 0.045)]),
@@ -399,7 +412,7 @@ function shins(b: Blueprint): void {
     move(turnX(turned([[0, -0.25], [0.2, -0.25, 0.012], [0.2, -0.2, 0.012], [0.11, -0.16], [0.11, 0.16], [0.2, 0.2, 0.012], [0.2, 0.25, 0.012], [0, 0.25]], steel)), 0, 0.2, 0), move(turnX(cylm(0.07, 0.29, 0.43, brass)), 0, 0.2, 0),
   );
   const RUNNER = trail(SHIN, [[-1.06, 0.4], [-1.5, 0.4], [-1.98, 0.4]], 0.05);
-  const cowl = turned([[0, 0], [0.065, 0], [0.06, 0.12], [0.14, 0.13, 0.015], [0.14, 0.18, 0.02], [0, 0.24]], salt);
+  const cowl = turned([[0, 0], [0.065, 0], [0.06, 0.12], [0.14, 0.13, 0.015], [0.14, 0.18, 0.02], [0, 0.24]], steel);
   b.frame("knee", add(
     pin(SHIN, drumlet, -0.98, 0.4), chain([step(RUNNER[0]!, SHIN.n(-1.06, 0.4), 0.3), step(RUNNER[1]!, SHIN.n(-1.06, 0.4), 0.12), ...RUNNER.slice(3).filter((_, i) => i % 3 === 0)], 0.78, { mat: iron, steps: 6 }),
     paint(plank(SHIN, { y: [-1.98, -1.6, -1.2], a: [[0.31, 1], [0.49, 1]], out: 0.012, t: 0.03, c: 0.004 }), steel), pin(SHIN, turned([[0.1, -0.02], [0.21, -0.02], [0.21, 0.05, 0.02], [0.14, 0.09, 0.02], [0.1, 0.07]], steel), -2.02, 0.4), pin(SHIN, cylm(0.11, -0.02, 0.015, dark), -2.02, 0.4),
@@ -443,17 +456,17 @@ const pin2 = (s: Solid, at: V3, n: V3): Solid => aim(s, unit(n), at, [0, 1, 0]);
 const flat = (s: Solid): Solid => turn(s, -Math.PI / 2, 0, 0);
 const bow = (s: Solid): Solid => move(flat(s), -TOE[0], -TOE[1], -TOE[2]);
 function feet(b: Blueprint): void {
-  const PAINT = [cover, pink, pink, salt, bottom, bottom, bottom, bottom, bottom, salt, pink], NOSE = [pink, ...PAINT.slice(1)];
+  const PAINT = [cover, pink, pink, bottom, bottom, bottom, bottom, bottom, bottom, bottom, pink], NOSE = [pink, ...PAINT.slice(1)];
   b.armor("ankle", flat(FOOT.body({ ys: [0.98, 0.72, 0.2, -0.5, -1.02], ink: PAINT, ends: bottom, c: 0.04 })), { mat: inner, h: 0.025, name: "foot hull" });
   b.armor("toe", bow(FOOT.body({ ys: [-1.06, -1.7, -2.15, -2.45, -2.62], ink: NOSE, ends: bottom, c: 0.03 })), { mat: inner, h: 0.025, name: "bow hull" });
   const shoe = (y: readonly number[]): Solid => strake(FOOT, y, [[6.08, 1], [6.92, 1]], rubber, 0.07, 0.11, 0.03);
-  b.armor("ankle", flat(add(
+  b.armor("ankle", dazzle(flat(add(
     shoe([0.24, 0.5, 0.86]), shoe([-0.36, -0.1, 0.14]), shoe([-0.98, -0.7, -0.46]), strake(FOOT, [0.66, 0.2, -0.4, -1.0], [[0.78, 1], [1, 1], [1.6], [2.4, 1]], pink, 0.05, 0.08), strake(FOOT, [0.92, 0.8, 0.66], [[0.06, 1], [0.94, 1]], pink, 0.07, 0.1),
     strake(FOOT, [0.88, 0.2, -0.4, -1.0], CHINE, bottom, 0.05, 0.08), strake(FOOT, [0.88, 0.2, -0.4, -1.0], [[10.12, 1], [11, 1], [11.05, 1]], pink, 0.05, 0.08),
-  )), { mat: pink, h: 0.022, name: "foot plating" });
-  b.armor("toe", bow(add(
+  )), WAKE), { mat: pink, h: 0.022, name: "foot plating" });
+  b.armor("toe", dazzle(bow(add(
     shoe([-1.62, -1.36, -1.1]), shoe([-2.1, -1.9, -1.72]), strake(FOOT, [-1.09, -1.5, -1.98], [[0.05, 1], [0.92, 1]], pink, 0.055, 0.08), strake(FOOT, [-1.09, -1.7, -2.15, -2.42], [[1.06, 1], [1.6], [2.4, 1]], pink, 0.05, 0.08), strake(FOOT, [-1.09, -1.7, -2.15, -2.42], CHINE, bottom, 0.05, 0.08), strake(FOOT, [-1.09, -1.7, -2.15, -2.42], [[10.12, 1], [10.94, 1]], pink, 0.05, 0.08),
-  )), { mat: pink, h: 0.022, name: "bow plating" });
+  )), WAKE, TOE), { mat: pink, h: 0.022, name: "bow plating" });
   const anchor = add(
     paint(move(box(0.055, 0.05, 0.27, 0.015), 0, 0.05, -0.12), iron), paint(move(box(0.25, 0.07, 0.08, 0.025), 0, 0.06, 0.17), iron), ...[1, -1].map((k) => move(paint(extrude(poly([[-0.075, -0.02], [0.075, -0.02], [0.06, -0.3], [0, -0.42], [-0.06, -0.3]]), "y", 0.02, 0.09, 0.015), iron), k * 0.18, 0, 0.17)),
     move(add(turned([[0.1, -0.03], [0.21, -0.03], [0.21, 0.05, 0.02], [0.14, 0.09, 0.02], [0.1, 0.06]], steel), cylm(0.11, -0.03, 0.02, dark)), 0, 0, -0.42),
@@ -503,28 +516,34 @@ function stern(b: Blueprint): void {
 
 const ARCH: V3 = [0.6, -0.35, 0];
 function shields(b: Blueprint): void {
-  const OUT: readonly V2[] = [[-0.3, 0.84], [0.5, 1.02], [1.24, 0.68], [1.7, -0.14], [1.78, -1.36]], thick = 0.11;
-  const INNER = OUT.map(([x, y], i): V2 => {
-    const p = OUT[Math.max(0, i - 1)]!, q = OUT[Math.min(4, i + 1)]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
-    return [x + ((q[1] - p[1]) / l) * thick, y - ((q[0] - p[0]) / l) * thick];
+  const OUT: readonly V2[] = [[-0.3, 0.84], [0.5, 1.02], [1.24, 0.68], [1.7, -0.14], [1.78, -1.36]], thick = 0.13, J: V3 = [2.35, 2.25, -0.05];
+  const inward = (list: readonly V2[], t: number): V2[] => list.map(([x, y], i): V2 => {
+    const p = list[Math.max(0, i - 1)]!, q = list[Math.min(list.length - 1, i + 1)]!, l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    return [x + ((q[1] - p[1]) / l) * t, y - ((q[0] - p[0]) / l) * t];
   });
-  const shrink = (p: readonly V2[], k: number): V2[] => p.map(([x, y]): V2 => [ARCH[0] + (x - ARCH[0]) * k, ARCH[1] + (y - ARCH[1]) * k]);
-  const slice = (at: number, k: number): Slice => ({ at, p: [...shrink(OUT, k), ...shrink(INNER, k).reverse()].map(([x, y]): Knot => [x, y, 1]) });
-  b.armor("pauldron", paint(loft("z", [slice(-1.26, 0.86), slice(-0.96, 1), slice(0.86, 1), slice(1.16, 0.86)], { c: 0.02, linear: true }), pink), { mat: pink, h: 0.022, name: "gun shield", marks: [{ key: "text/w/DW 1500", at: [1.76, -0.98, -0.05], n: [1, 0.06, 0], w: 1.2 }] });
+  const INNER = inward(OUT, thick), shrink = (p: readonly V2[], k: number): V2[] => p.map(([x, y]): V2 => [ARCH[0] + (x - ARCH[0]) * k, ARCH[1] + (y - ARCH[1]) * k]);
+  const shell = (list: readonly V2[], ins: readonly V2[]) => (at: number, k: number): Slice => ({ at, p: [...shrink(list, k), ...shrink(ins, k).reverse()].map(([x, y]): Knot => [x, y, 1]) });
+  const base = shell(OUT, INNER), PAINT: readonly Wedge[] = [
+    band(bottom, 0.2, 0.62, 0.76, 1.55, 2.2), band(salt, 0.2, 0.62, 0.76, 2.32, 2.48), band(bottom, 0.2, 0.62, 0.76, 2.6, 2.74), band(bottom, 0.1, 0.66, -0.74, 2.4, 2.74, [0.2, 0.62, 0.76, 1.4]),
+  ];
+  b.armor("pauldron", dazzle(paint(loft("z", [base(-1.26, 0.86), base(-0.96, 1), base(0.86, 1), base(1.16, 0.86)], { c: 0.02, linear: true }), pink), PAINT, J), { mat: pink, h: 0.022, name: "gun shield", marks: [{ key: "text/w/DW 1500", at: [1.76, -0.98, -0.05], n: [1, 0.06, 0], w: 1.2 }] });
+  const lay = inward(OUT.slice(1), -0.07), over = shell([mid2(lay[0]!, lay[1]!, 0.12), lay[1]!, lay[2]!, mid2(lay[2]!, lay[3]!, 0.52)], inward([mid2(OUT[1]!, OUT[2]!, 0.12), OUT[2]!, OUT[3]!, mid2(OUT[3]!, OUT[4]!, 0.52)], 0.02));
+  b.armor("pauldron", dazzle(paint(loft("z", [over(-0.72, 1), over(0.62, 1)], { c: 0.022, linear: true }), pink), PAINT, J), { mat: pink, h: 0.022, name: "applique plate" });
   const arc = Array.from({ length: 9 }, (_, i): V2 => {
-    const a = (-0.12 + (i / 8) * (Math.PI + 0.12)) * 1;
-    return [ARCH[0] + Math.cos(a) * 0.68, ARCH[1] + Math.sin(a) * 0.68];
+    const a = -0.12 + (i / 8) * (Math.PI + 0.12);
+    return [ARCH[0] + Math.cos(a) * 0.72, ARCH[1] + Math.sin(a) * 0.72];
   });
   const rimmed = shrink(OUT, 0.88), face = poly([...rimmed.slice().reverse(), ...arc.slice().reverse()].map(([x, y]): Dot => [x, y]));
-  b.armor("pauldron", add(paint(extrude(face, "z", 1.08, 1.17, 0.02), salt), paint(extrude(face, "z", -1.27, -1.18, 0.02), salt)), { mat: salt, h: 0.022, name: "shield cheeks" });
+  b.armor("pauldron", dazzle(add(paint(extrude(face, "z", 1.06, 1.15, 0.02), pink), paint(extrude(face, "z", -1.25, -1.16, 0.02), pink)), PAINT, J), { mat: pink, h: 0.022, name: "shield cheeks" });
   const edge = (z: number, k: number): V3[] => shrink(OUT.map(([x, y], i): V2 => [mix(x, INNER[i]![0], 0.5), mix(y, INNER[i]![1], 0.5)]), k).map(([x, y]): V3 => [x, y, z]);
   const LOWER = [edge(-1.26, 0.86)[4]!, edge(-0.96, 1)[4]!, edge(0.86, 1)[4]!, edge(1.16, 0.86)[4]!];
-  const slope = unit([0.94, 0.53, 0]), mid: V3 = [1.49, 0.29, -0.05], out = (y: number, z: number, d = 0): V3 => [mix(1.7, 1.78, (-0.14 - y) / 1.22) + d, y, z];
+  const slope = unit([0.94, 0.53, 0]), mid: V3 = [1.53, 0.31, -0.05], out = (y: number, z: number, d = 0): V3 => [mix(1.7, 1.78, (-0.14 - y) / 1.22) + d, y, z];
+  const lip = extrude(poly([...arc.map(([x, y]): V2 => [x, y]), ...arc.map(([x, y]): V2 => [ARCH[0] + (x - ARCH[0]) * 0.9, ARCH[1] + (y - ARCH[1]) * 0.9]).reverse()]), "z", 1.04, 1.21, 0.012);
   b.frame("pauldron", add(
-    paint(tube(LOWER, 0.085), lime), paint(extrude(poly([...arc.map(([x, y]): V2 => [x, y]), ...arc.map(([x, y]): V2 => [ARCH[0] + (x - ARCH[0]) * 0.93, ARCH[1] + (y - ARCH[1]) * 0.93]).reverse()]), "z", 1.06, 1.22, 0.012), gun),
+    paint(tube(LOWER, 0.085), lime), paint(lip, salt), paint(move(lip, 0, 0, -2.36), salt),
     aim(add(paint(extrude(rect(0.26, 0.13, 0.04), "y", -0.03, 0.05, 0.015), gun), paint(move(turn(box(0.27, 0.022, 0.15, 0.012), -0.4, 0, 0), 0, 0.12, -0.04), pink), paint(add(...[-0.2, 0.2].map((x) => move(turnX(cyl(0.03, -0.04, 0.04, "y", 0.008)), x, 0.075, -0.17))), steel)), slope, mid, [0, 1, 0]),
     paint(tube([[0.3, 0.96, 0.5], [0.3, 1.13, 0.46], [0.3, 1.13, -0.56], [0.3, 0.96, -0.6]], 0.035), steel),
-    fine(add(...[-0.78, -0.39, 0, 0.39, 0.7].flatMap((z) => [-0.26, -1.18].map((y) => aim(nut(0.034), [1, 0.06, 0], out(y, z)))), ...[-0.7, 0.6].flatMap((z) => [0.2, 0.8].map((t) => aim(nut(0.034), slope, [mix(1.24, 1.7, t), mix(0.68, -0.14, t), z])))), 0),
+    fine(add(...[-0.86, 0.74].flatMap((z) => [-0.26, -0.58, -0.9, -1.2].map((y) => aim(nut(0.036), [1, 0.06, 0], out(y, z)))), ...[-0.42, 0, 0.36].map((z) => aim(nut(0.036), [1, 0.06, 0], out(-1.2, z))), ...[-0.62, 0.52].flatMap((z) => [-0.2, -0.44].map((y) => aim(nut(0.036), [1, 0.06, 0], out(y, z, 0.07)))), ...[-0.62, 0.52].flatMap((z) => [0.25, 0.8].map((t) => aim(nut(0.036), slope, step([mix(1.24, 1.7, t), mix(0.68, -0.14, t), z], slope, 0.07))))), 0),
     ...[0.5, -0.6].map((z) => paint(tube([[1.6, -0.9, z], [1.15, -0.5, z * 0.8], [0.72, -0.1, z * 0.5]], 0.05), gun)),
   ), { h: 0.018, name: "shield fittings" });
 }
@@ -544,7 +563,7 @@ const drumOf = (r: number, h: number): Solid => {
   );
 };
 function arms(b: Blueprint): void {
-  b.frame("shoulder", add(paint(ball(0.55), frame), cylm(0.3, -2.3, -0.2, steel), turnX(cylm(0.3, -0.62, 0.62, gun)), fine(coil(0.38, 0.045, -1.86, -1.42, 3), 1)), { h: 0.02, name: "upper rod" });
+  b.frame("shoulder", add(turned([[0, -0.66], [0.5, -0.66, 0.02], [0.66, -0.57, 0.05], [0.55, -0.47, 0.04], [0.71, -0.36, 0.05], [0.59, -0.25, 0.04], [0.74, -0.12, 0.05], [0.62, 0, 0.04], [0.72, 0.13, 0.05], [0.5, 0.28, 0.05], [0, 0.34]], cover), cylm(0.3, -2.3, -0.2, steel), turnX(cylm(0.3, -0.62, 0.62, gun)), fine(coil(0.38, 0.045, -1.86, -1.42, 3), 1)), { h: 0.02, name: "upper rod" });
   b.armor("shoulder", add(
     paint(loft("y", [oct(-0.5, 0.42, 0.42, 0.44, 0.44, 0.14), oct(-0.86, 0.5, 0.48, 0.52, 0.52, 0.16), oct(-1.42, 0.43, 0.42, 0.45, 0.45, 0.14)], { c: 0.03, linear: true }), pink), paint(loft("y", [oct(-1.06, 0.49, 0.47, 0.51, 0.51, 0.155), oct(-1.22, 0.475, 0.455, 0.495, 0.495, 0.15)], { c: 0.01, linear: true }), salt),
   ), { mat: pink, h: 0.022, name: "upper sleeve" });
