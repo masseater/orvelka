@@ -24,7 +24,7 @@ export default rules({
   }),
   spMelee: pulse({ start: 34, total: 66, dmg: 80, ammo: { max: 1, reload: 840 }, from: [0, 9.5, 0], armor: { from: 1, to: 34 }, use: { for: "ward", at: [0, 40], weight: 4.9 }, slip: 0.95, face: "keep" }),
   chargeShot: wave({ start: 15, total: 62, dmg: 40, n: 3, gap: 11, speed: 6.6, home: 0.34, radius: 1.8, life: 42, corr: 0.18, down: 1.7, rehome: true, use: { for: "punish", at: [40, 200], weight: 8 }, without: ["pierce"] }),
-  super: wave({ start: 34, total: 124, dmg: 52, n: 10, gap: 7, speed: 6, home: 0.4, radius: 3.4, life: 46, corr: 0.07, down: 0.55, grow: 0.12, armor: { from: 1, to: 60 }, noDash: true }),
+  super: wave({ start: 34, total: 124, dmg: 52, n: 10, gap: 7, speed: 6, home: 0.4, radius: 3.4, life: 46, corr: 0.07, grow: 0.12, armor: { from: 1, to: 60 }, noDash: true }),
   routes: [
     ["spShot.side", "fire", ["main"]],
     ["chargeShot", "last", ["sub", "spMelee"]],

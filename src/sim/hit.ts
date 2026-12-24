@@ -121,6 +121,7 @@ export function hoist(w: World, by: Fighter, v: Fighter, frames: number): void {
   if (v.st === ST.knock) v.vy = Math.max(v.vy, loft(w, v, frames));
 }
 
+export const launches = (hit: HitKind): boolean => hit === "knock" || hit === "hard" || hit === "bounce";
 export const stopOf = (h: Hit): number => h.stop ?? (h.heavy ? R.heavyHitstop : R.hitstop);
 
 export function downRate(by: Fighter, melee: boolean): number {
@@ -214,7 +215,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
 
   endAction(v);
   const falling = v.st === ST.knock && (!h.melee || h.remote);
-  const knock = forced || h.hit === "knock" || h.hit === "hard" || h.hit === "bounce" || falling;
+  const knock = forced || launches(h.hit) || falling;
   if (knock) {
     const light = h.hit === "stagger" || h.hit === "stun";
     const soft = light && !forced;

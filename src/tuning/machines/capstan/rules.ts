@@ -32,7 +32,7 @@ export default rules({
   }),
   spMelee: shift({ start: 7, total: 22, cost: 500, mode: { release: "reverse", frames: 210 }, use: { for: "power", at: [0, 206], weight: 2 } }),
   chargeShot: lance({ start: 16, total: 54, dmg: 122, speed: 10.4, home: 0.16, radius: 1.4, corr: 0.35, down: 3, hit: "knock", pierce: true, use: { for: "punish", at: [50, 242], weight: 9.6 } }),
-  super: lance({ start: 30, total: 132, dmg: 70, n: 8, gap: 9, home: 0.5, corr: 0.08, down: 0.6, last: { corr: 0.1, down: 5, hit: "hard", speed: 9.4, radius: 2.2, dmg: 140, home: 0.4 }, slip: 0.88, armor: { from: 1, to: 30 }, noDash: true }),
+  super: lance({ start: 30, total: 132, dmg: 70, n: 8, gap: 9, home: 0.5, corr: 0.08, last: { corr: 0.1, hit: "hard", speed: 9.4, radius: 2.2, dmg: 140, home: 0.4 }, slip: 0.88, armor: { from: 1, to: 30 }, noDash: true }),
   morph: {
     speed: 2.95, burst: 4.2, climb: 0.8, dive: 1.2, cost: 680, drain: 17, slide: 20, turn: 1.8,
     main: lance({ start: 11, total: 34, dmg: 96, speed: 8.8, from: [0, 2.6, 12.3], nose: 12, use: { for: "poke", at: [40, 230], weight: 4 }, kick: 0.2, feed: "main" }),

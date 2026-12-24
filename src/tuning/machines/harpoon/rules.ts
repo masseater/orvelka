@@ -28,7 +28,7 @@ export default rules({
     b: shift({ start: 9, total: 26, ammo: { max: 1, reload: 180 }, use: { for: "setup", at: [0, 186], weight: 2.4 }, mode: { set: "a" } }),
   },
   chargeShot: missile({ start: 14, total: 52, dmg: 37, n: 5, gap: 4, speed: 3.7, home: 1.8, life: 190, phases: [{ for: 36 }, { for: 20, home: 20, speed: 0.6, seek: true }, { home: 1.4, speed: 5.8 }], pitch: 62, from: [0.6, 14.4, -1], step: { pitch: -4, from: [0, -0.2, -0.85] }, each: { yaw: [10, -18, 26, -34, 42] }, use: { for: "poke", at: [44, 200], weight: 8.8 } }),
-  super: ram({ start: 44, total: 92, slip: 0.97, armor: { from: 1, to: 50 }, noDash: true, ground: true, mode: { set: "a" }, glide: { from: 4, to: 46, speed: 3.4, toward: "enemy", lift: 1.5, bend: 4 }, blow: { active: 8, reach: 20, corr: 0.5, down: 5, hit: "hard", launch: [1.4, -1], dmg: 235 } }),
+  super: ram({ start: 44, total: 92, slip: 0.97, armor: { from: 1, to: 50 }, noDash: true, ground: true, mode: { set: "a" }, glide: { from: 4, to: 46, speed: 3.4, toward: "enemy", lift: 1.5, bend: 4 }, blow: { active: 8, reach: 20, corr: 0.5, hit: "hard", launch: [1.4, -1], dmg: 235 } }),
   routes: [
     ["main", "fire", ["melee"]],
     ["sub", "fire", ["spMelee", "melee"], "a"],

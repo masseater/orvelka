@@ -86,6 +86,7 @@ export const STAGE_SPEED = { timesDash: 1.9, atLeast: 5 } as const;
 export const STANDING_STAGE = { active: 4, total: 34, reach: 14.5, arc: 70, lunge: 1.3, hit: "stagger", launch: [0.5, 0.1] } as const;
 
 export const STRING_TOTAL = { down: 3.3, lastDownAtLeast: 1, middle: { down: 0.6, corr: 0.2 } } as const;
+export const SUPER_TOTAL = { middle: { down: 1 } } as const;
 
 export const ROUTES_FOR_ALL = [
   ["main", "fire", ["sub", "spShot", "spMelee"]],

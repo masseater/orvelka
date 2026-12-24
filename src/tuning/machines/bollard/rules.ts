@@ -24,7 +24,7 @@ export default rules({
     back: wall({ start: 12, total: 32, hp: 200, life: 420, cling: "ally", use: { for: "cover", at: [0, 400], weight: 2 }, face: "keep" }),
   }),
   chargeShot: lance({ start: 18, total: 50, dmg: 60, speed: 11.5, home: 0, radius: 1, life: 50, corr: 0.2, down: 2.5, hit: "knock", twin: true, from: [5, 15, 6], use: { for: "punish", at: [80, 286], weight: 3 } }),
-  super: bolt({ start: 34, total: 130, dmg: 54, n: 10, gap: 4, speed: 6.6, radius: 1.8, life: 110, corr: 0.08, down: 0.6, each: { from: [[-5, 15, 5], [5, 16, 5], [-5, 17, 5], [5, 15, 5], [-5, 16, 5], [5, 17, 5]], yaw: [-6, -3, 0, 3, 6] }, armor: { from: 1, to: 34 }, noDash: true, fire: [{ shot: "missile", dmg: 37, n: 8, gap: 3, at: 40, swap: true, yaw: -14, from: [5, 17, -1], pitch: 34, step: { yaw: -6 } }] }),
+  super: bolt({ start: 34, total: 130, dmg: 54, n: 10, gap: 4, speed: 6.6, radius: 1.8, life: 110, corr: 0.08, each: { from: [[-5, 15, 5], [5, 16, 5], [-5, 17, 5], [5, 15, 5], [-5, 16, 5], [5, 17, 5]], yaw: [-6, -3, 0, 3, 6] }, armor: { from: 1, to: 34 }, noDash: true, fire: [{ shot: "missile", dmg: 37, n: 8, gap: 3, at: 40, swap: true, yaw: -14, from: [5, 17, -1], pitch: 34, step: { yaw: -6 } }] }),
   routes: [
     ["sub", "never", ["main"]],
     ["spMelee", "never", ["main"]],

@@ -1,6 +1,6 @@
 import { type Cling, type Fells, type Phase, SYSTEM, type ShotSpec, type Spawn, swarms } from "../tuning.ts";
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
-import { hurtAssist, hurtShot, type Hit, type Pose } from "./hit.ts";
+import { hurtAssist, hurtShot, launches, type Hit, type Pose } from "./hit.ts";
 import { flung, limp } from "./rouse.ts";
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, heartOf, nextId, serial, spec } from "./state.ts";
@@ -442,7 +442,7 @@ function coming(s: Shot, v: Fighter): boolean {
 }
 
 function sealed(w: World, s: Shot, v: Fighter): Fells | undefined {
-  if (s.spec.fells !== "must") return s.spec.fells;
+  if (s.spec.fells !== "must" || launches(s.spec.hit)) return s.spec.fells;
   const o = bySlot(w, s.owner)!;
   const queued = o.act?.id === s.source && o.act.spawns?.some((sp) => sp.at > o.af && !FIXED.includes(sp.shot.kind));
   return queued || ticks(s) || w.shots.some((q) => q !== s && !q.dead && q.owner === s.owner && q.source === s.source && coming(q, v)) ? "never" : "must";

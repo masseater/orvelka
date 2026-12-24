@@ -25,7 +25,7 @@ export default rules({
   }),
   chargeShot: shell({ start: 13, total: 46, dmg: 26, n: 5, home: 0.12, life: 26, corr: 0.12, down: 0.4, hit: "stagger", fan: 4.5, row: 0.675, from: [0, 12, 6], use: { for: "ward", at: [12, 60], weight: 0.4 }, slip: 0.94, face: "snap" }),
   chargeMelee: ram({ start: 30, total: 66, green: "turn", use: { for: "punish", at: [20, 62], weight: 0.94 }, slip: 0.9, armor: { from: 2, to: 34 }, glide: { from: 8, to: 32, speed: 2.7, toward: "enemy", lift: 0, bend: 2 }, blow: { active: 6, corr: 0.4, down: 5, hit: "hard", launch: [2.6, 0.7], dmg: 145, arc: 95 } }),
-  super: ram({ start: 26, total: 110, armor: { from: 1, to: 60 }, noDash: true, glide: { from: 6, to: 60, speed: 3.9, toward: "enemy", lift: 0, bend: 4 }, blow: { active: 60, corr: 0.05, down: 0.35, hit: "stagger", launch: [0.6, 0.15], dmg: 28, hits: 12, every: 5, end: { dmg: 86, down: 5, hit: "hard", launch: [2.8, 0.9] }, arc: 120 } }),
+  super: ram({ start: 26, total: 110, armor: { from: 1, to: 60 }, noDash: true, glide: { from: 6, to: 60, speed: 3.9, toward: "enemy", lift: 0, bend: 4 }, blow: { active: 60, corr: 0.05, hit: "stagger", launch: [0.6, 0.15], dmg: 28, hits: 12, every: 5, end: { dmg: 86, hit: "hard", launch: [2.8, 0.9] }, arc: 120 } }),
   routes: [
     ["spShot.side", "fire", ["main"]],
     ["spMelee", "start", ["melee", "step"]],

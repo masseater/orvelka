@@ -23,7 +23,7 @@ export default rules({
     side: drone({ start: 6, total: 28, ammo: { max: 1, reload: 900 }, home: 0, radius: 3.4, life: 210, from: [0, 9.5, 0], yaw: 90, look: "lens", hp: 90, lure: true, run: 2.2, use: { for: "ward", at: [50, 300], weight: 1.4 }, without: ["every"] }),
   }),
   chargeShot: lance({ start: 15, total: 52, dmg: 114, home: 0.18, radius: 1.4, corr: 0.4, down: 4, hit: "knock", from: [2.6, 13, 10], use: { for: "punish", at: [70, 225], weight: 2 } }),
-  super: laser({ start: 40, total: 126, dmg: 27, speed: 20, home: 0.16, radius: 12, life: 60, corr: 0.04, down: 0.29, from: [0, 15, 9], bend: 0.3, slip: 0.85, armor: { from: 1, to: 40 }, noDash: true }),
+  super: laser({ start: 40, total: 126, dmg: 27, speed: 20, home: 0.16, radius: 12, life: 60, corr: 0.04, from: [0, 15, 9], bend: 0.3, slip: 0.85, armor: { from: 1, to: 40 }, noDash: true }),
   routes: [
     ["spShot", "never", ["sub", "spMelee"]],
     ["spMelee", "never", ["main"]],

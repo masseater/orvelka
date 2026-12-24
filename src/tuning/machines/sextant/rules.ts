@@ -24,7 +24,7 @@ export default rules({
     back: mine({ start: 12, total: 46, dmg: 78, speed: 0, radius: 0, life: 4, look: "star", blast: 17, from: [0, 7, 9], weapon: "shot", cost: 300, use: { for: "ward", at: [0, 24], weight: 3.2 }, slip: 0.9, glide: { from: 16, to: 34, speed: 2.5, toward: "lever", lift: 2.6 } }),
   }),
   chargeShot: laser({ start: 16, total: 68, dmg: 21, home: 0.12, from: [2.6, 13, 8], mirror: true, use: { for: "punish", at: [36, 224], weight: 0.55 }, slip: 0.92 }),
-  super: drone({ start: 23, total: 59, n: 4, gap: 4, until: "stun", twin: true, from: [4, 17, -2], step: { from: [2, 0, 0] }, each: { delay: [14, 17, 20, 23, 26, 29, 32, 35], life: [158, 161, 164, 167, 170, 173, 176, 179], seek: [30, 36, 42, 30, 36, 42, 30, 36] }, shots: 4, child: { shot: "beam", dmg: 36, down: 0.17 }, use: { for: "setup", at: [30, 210], weight: 2 }, armor: { from: 1, to: 23 }, noDash: true }),
+  super: drone({ start: 23, total: 59, n: 4, gap: 4, until: "stun", twin: true, from: [4, 17, -2], step: { from: [2, 0, 0] }, each: { delay: [14, 17, 20, 23, 26, 29, 32, 35], life: [158, 161, 164, 167, 170, 173, 176, 179], seek: [30, 36, 42, 30, 36, 42, 30, 36] }, shots: 4, child: { shot: "beam", dmg: 36 }, use: { for: "setup", at: [30, 210], weight: 2 }, armor: { from: 1, to: 23 }, noDash: true }),
   routes: [
     ["spShot", "fire", ["main"]],
   ],

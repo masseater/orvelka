@@ -1,7 +1,7 @@
 import { DEG } from "../../sim/math.ts";
 import { type ActionDef, type AssistSpec, type Branch, type Fells, LEVERS, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, SHAPED, type ShotSpec, type Spawn, shapesOf, trunk } from "../moves.ts";
 import { SYSTEM } from "../rules.ts";
-import { BLOW, BULLET, EXTRA_BULLET, FORK_BULLET, LEAP_BLOW, MOVING_STAGE, ROUTES_BY_KIND, ROUTES_FOR_ALL, ROUTE_AFTER_ONE_HIT, RUN_IN, SLOT, STAGES_OF, STAGE_SPEED, STANDING_STAGE, STRING_TOTAL, WORD } from "./defaults.ts";
+import { BLOW, BULLET, EXTRA_BULLET, FORK_BULLET, LEAP_BLOW, MOVING_STAGE, ROUTES_BY_KIND, ROUTES_FOR_ALL, ROUTE_AFTER_ONE_HIT, RUN_IN, SLOT, STAGES_OF, STAGE_SPEED, STANDING_STAGE, STRING_TOTAL, SUPER_TOTAL, WORD } from "./defaults.ts";
 import { KIND, type Kind } from "./kinds.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
@@ -99,10 +99,15 @@ const blowOf = (b: Bag, base: Bag, fells: Fells = "always"): MeleeStage => {
   return { ...rest, arc: arc * DEG, ...(many ? { fells: "never", end: { ...rest["end"], fells } } : fells === "always" ? {} : { fells }) } as MeleeStage;
 };
 const FIELD: readonly string[] = ["mine", "fog", "pool"];
-const closed = (list: readonly Spawn[]): Spawn[] => list.map(({ shot, ...q }) => {
-  const fells = FIELD.includes(shot.kind) ? "never" : "must";
-  return { ...q, shot: shot.child ? { ...shot, child: { ...shot.child, fells } } : { ...shot, fells } };
-});
+const strikesOf = ({ child, shots = 1, kind, life, every = 1 }: ShotSpec): number => (child ? shots * strikesOf(child) : kind === "laser" ? Math.floor(life / every) : 1);
+const crownDown = (strikes = 1): number => Math.floor((SUPER_TOTAL.middle.down / strikes) * 100) / 100;
+const closed = (list: readonly Spawn[]): Spawn[] => {
+  const down = crownDown(list.reduce((n, { shot }) => n + strikesOf(shot), 0));
+  return list.map(({ shot, ...q }) => {
+    const share = { down, fells: FIELD.includes(shot.kind) ? "never" : "must" } as const;
+    return { ...q, shot: shot.child ? { ...shot, child: { ...shot.child, ...share } } : { ...shot, ...share } };
+  });
+};
 const assistOf = (m: Told, { fire, shot, blow, with: led, act, draw, twin, from, ...c }: Bag, start: number): AssistSpec[] => {
   const spawns = roundsOf(m, fire ?? [], start), opens = c["style"] === "rush" && fire ? Math.max(...spawns.map((s) => s.at)) + SYSTEM.assist.lower : 0;
   return (twin ? [[-from[0], from[1], from[2]], from] : [from]).map((at) => ({
@@ -132,7 +137,7 @@ export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot:
     ...(glide ? { glide: turned(glide) } : {}), ...(dive ? { dive: { over: dive.speed, gather: 1, ...dive } } : {}), ...(arc === undefined ? {} : { arc: arc * DEG }),
     ...(mode ? { mode: swapped(mode, ["set", "wind", "release"], (v) => formOf(m, v)) } : {}),
     ...(barrier ? { barrier: { ...barrier, ...(barrier.split ? { split: roundOf(m, barrier.split) } : {}) } } : {}),
-    ...(blow ? { blow: blowOf(blow, { ...BLOW, start }, crown ? "must" : undefined) } : {}), ...(assist ? { assist: assistOf(m, assist, start) } : {}),
+    ...(blow ? { blow: crown ? blowOf({ ...blow, down: crownDown(blow.hits) }, { ...BLOW, start }, "must") : blowOf(blow, { ...BLOW, start }) } : {}), ...(assist ? { assist: assistOf(m, assist, start) } : {}),
     ...(spawns.length ? { spawns: crown ? closed(spawns) : spawns } : {}), ...(Object.keys(lever).length ? { lever } : {}),
   } as ActionDef;
 }

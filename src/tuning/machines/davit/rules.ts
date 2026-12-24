@@ -23,7 +23,7 @@ export default rules({
     side: ram({ start: 13, total: 56, use: { for: "ward", at: [0, 20], weight: 3 }, slip: 0.95, glide: { from: 6, to: 34, speed: 1.9, toward: "lever", lift: 0 }, blow: { active: 21, reach: 22, arc: 180, corr: 0.1, down: 0.5, hit: "stagger", launch: [0, 0], dmg: 24, hits: 3, every: 7, end: { dmg: 48, down: 2, hit: "knock", launch: [2.6, 1.2] } } }),
   }),
   chargeShot: beam({ start: 18, total: 52, dmg: 44, n: 4, gap: 0, speed: 7.6, home: 0.36, radius: 1.5, down: 0.95, corr: 0.12, hit: "knock", each: { from: [[8, 19, 5], [-8, 19, 5], [4, 10, 7], [-4, 10, 7]] }, use: { for: "punish", at: [30, 170], weight: 3 }, slip: 0.93 }),
-  super: shell({ start: 30, total: 128, dmg: 26, n: 14, gap: 5, look: "claw", speed: 5.6, home: 3, radius: 2.4, corr: 0.03, down: 0.16, hit: "stagger", each: { from: [[9, 16, 2], [-9, 16, 2], [12, 22, 0], [-12, 22, 0], [6, 27, -1], [-6, 27, -1], [0, 30, -2]], yaw: [16, -16, 24, -24, 10, -10, 0], pitch: [0, 0, 6, 6, 16, 16, 22] }, last: { dmg: 120, down: 5, radius: 5, speed: 6.4, hit: "hard", from: [0, 16, 8], yaw: 0, pitch: 0 }, armor: { from: 1, to: 40 }, noDash: true }),
+  super: shell({ start: 30, total: 128, dmg: 26, n: 14, gap: 5, look: "claw", speed: 5.6, home: 3, radius: 2.4, corr: 0.03, hit: "stagger", each: { from: [[9, 16, 2], [-9, 16, 2], [12, 22, 0], [-12, 22, 0], [6, 27, -1], [-6, 27, -1], [0, 30, -2]], yaw: [16, -16, 24, -24, 10, -10, 0], pitch: [0, 0, 6, 6, 16, 16, 22] }, last: { dmg: 120, radius: 5, speed: 6.4, hit: "hard", from: [0, 16, 8], yaw: 0, pitch: 0 }, armor: { from: 1, to: 40 }, noDash: true }),
   routes: [
     ["spShot", "fire", ["main", "melee"]],
     ["chargeShot", "fire", ["melee"]],

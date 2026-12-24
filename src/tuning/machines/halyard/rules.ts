@@ -32,7 +32,7 @@ export default rules({
   },
   chargeShot: lance({ start: 14, total: 52, dmg: 95, speed: 8.6, home: 0.2, radius: 1.5, corr: 0.4, down: 5, hit: "hard", from: [2.6, 13, 10], use: { for: "punish", at: [70, 200], weight: 1.2 } }),
   chargeMelee: shift({ start: 14, total: 26, ammo: { max: 1, reload: 1320, start: 0 }, use: { for: "power", at: [60, 400], weight: 1.6 }, mode: { set: "sail", frames: 600 } }),
-  super: laser({ start: 38, total: 120, dmg: 29, speed: 20, radius: 8, life: 58, corr: 0.04, down: 0.3, from: [0, 14, 9], slip: 0.85, armor: { from: 1, to: 38 }, noDash: true }),
+  super: laser({ start: 38, total: 120, dmg: 29, speed: 20, radius: 8, life: 58, corr: 0.04, from: [0, 14, 9], slip: 0.85, armor: { from: 1, to: 38 }, noDash: true }),
   routes: [
     ["main", "fire", ["melee"], "sail"],
     ["spShot.side", "fire", ["main", "spMelee"]],

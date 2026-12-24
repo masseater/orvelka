@@ -24,7 +24,7 @@ export default rules({
   }),
   spMelee: ram({ start: 14, total: 46, ammo: { max: 1, reload: 300 }, weapon: "special", cost: 500, use: { for: "ward", at: [0, 20], weight: 3 }, slip: 0.94, armor: { from: 1, to: 20 }, blow: { active: 6, total: 46, reach: 20, down: 2, hit: "knock", launch: [2.2, 1.1], dmg: 74 } }),
   chargeShot: shell({ start: 16, total: 48, dmg: 72, speed: 7.4, home: 0.3, radius: 1.6, down: 2.5, twin: true, away: [30, 11, 4], blast: 5, use: { for: "punish", at: [40, 225], weight: 2.2 } }),
-  super: bolt({ start: 28, total: 124, dmg: 48, n: 7, gap: 9, speed: 6.8, radius: 1.5, corr: 0.05, down: 0.42, twin: true, from: [18, 11, 4], step: { from: [2, 0, 0] }, slip: 0.88, armor: { from: 1, to: 28 }, noDash: true, fire: [{ shot: "lance", dmg: 112, at: 92, from: [0, 11, 3] }] }),
+  super: bolt({ start: 28, total: 124, dmg: 48, n: 7, gap: 9, speed: 6.8, radius: 1.5, corr: 0.05, twin: true, from: [18, 11, 4], step: { from: [2, 0, 0] }, slip: 0.88, armor: { from: 1, to: 28 }, noDash: true, fire: [{ shot: "lance", dmg: 112, at: 92, from: [0, 11, 3] }] }),
   morph: {
     speed: 2.2, burst: 3.2, climb: 0.7, dive: 0.95, cost: 620, drain: 16, slide: 22, turn: 2.1,
     main: bolt({ start: 9, total: 26, dmg: 51, home: 0.6, from: [6.4, 3.4, 6.7], nose: 60, use: { for: "poke", at: [30, 212], weight: 5 }, loop: { from: 9, to: 24, swap: true }, feed: "main" }),
