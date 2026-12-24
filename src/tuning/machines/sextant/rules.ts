@@ -29,6 +29,6 @@ export default rules({
     ["spShot", "fire", ["main"]],
   ],
   branches: {
-    shot: { press: "main", to: beam({ start: 10, total: 43, dmg: 110 }) },
+    shot: { press: "main", to: beam({ start: 12, total: 46, dmg: 110, glide: { from: 1, to: 24, speed: 2, toward: "away", lift: 1.3 } }) },
   },
 });

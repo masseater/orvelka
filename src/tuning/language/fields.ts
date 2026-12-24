@@ -90,7 +90,7 @@ const more = {
 const time = { start: Frame, total: Frame };
 const deed = {
   ...time, ...more, fore: opt(Move), side: opt(Move), back: opt(Move),
-  glide: opt(Schema.Struct({ from: Frame, to: Frame, speed: num, toward: oneOf("enemy", "lever", "ally"), lift: num, bend: opt(num) }).annotate({ identifier: "Glide" })),
+  glide: opt(Schema.Struct({ from: Frame, to: Frame, speed: num, toward: oneOf("enemy", "lever", "ally", "away"), lift: num, bend: opt(num) }).annotate({ identifier: "Glide" })),
   dive: opt(Schema.Struct({ from: Frame, speed: num, sink: num, bend: opt(num), bounce: opt(num), gap: opt(num) }).annotate({ identifier: "Dive" })),
 };
 export const act = { shoot: { ...deed, ...bullet, ...volley, child: opt(Round), leave: opt(Round) }, deed, leap: { ...more, up: Frame, lift: num, along: num, hold: opt(Frame), speed: num, sink: num, gap: opt(num), bounce: opt(num), toward: opt(Schema.Literal("lever")) } };

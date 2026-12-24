@@ -513,12 +513,11 @@ export const STRIKES: Record<string, readonly Strike[]> = {
   "limpet.s": [on(FIST.hook, { hit: { ...armL([-1.35, 0.15, -0.2, -0.6]) } }), on(FIST.whirl, { both: { pack: 0.6 } })],
   "limpet.b": [on(FIST.stomp, {})],
   "limpet.d": [on(FIST.butt, { both: { pack: 0.8 }, hit: { ...twist(0, 1.1), pitch: 0.7 } })],
-  "capstan.n": [
+  "capstan.n": [on(BASE.tsuki, { ...HEFTY, swing: 5, wind: { ...twist(-0.95, 0.2), py: -3.0, pz: -1.4 }, hit: { ...twist(0.55, 0.4), pitch: 0.36, py: -3.4, pz: 1.8 }, lance: { wind: [-3.0, 0.4, -2.4], hit: [-0.8, 0.8, 5.0] } })],
+  "capstan.f": [
     on(BASE.kesa, { ...HEFTY, arc: { tilt: 0.85, reach: 5.4 }, reel: [[0, 0, 0], [6, 0.12, 0.4], [14, -0.3, 0.7], [24, -0.9, 0.3], [32, -1, 0]] }),
     on(BASE.gyaku, { ...HEFTY, arc: { tilt: 0.22, reach: 5.5 }, reel: [[0, 0, 0.3], [5, -0.12, 0.6], [12, 0.4, 0.8], [22, 1, 0.3], [30, 1, 0]] }),
-    on(BASE.kabuto, { ...HEFTY, hit: { ...twist(0.12, 1.1), py: -4.4, pz: 1.5 }, arc: { tilt: 1.35, reach: 5.7 } }),
   ],
-  "capstan.f": [on(BASE.tsuki, { ...HEFTY, swing: 5, wind: { ...twist(-0.95, 0.2), py: -3.0, pz: -1.4 }, hit: { ...twist(0.55, 0.4), pitch: 0.36, py: -3.4, pz: 1.8 }, lance: { wind: [-3.0, 0.4, -2.4], hit: [-0.8, 0.8, 5.0] } })],
   "capstan.s": [
     on(BASE.dou, { ...HEFTY, turns: 1, arc: { tilt: 0.08, reach: 5.8 }, reel: [[0, 0, 0], [4, 0.1, 0.7], [15, -1.2, 1], [26, -2, 0.4], [32, -2, 0]] }),
     { ...SPINDLE, reel: [[0, 0, 0.5], [5, 0.15, 1], [20, -1.5, 1], [34, -2, 0.4], [40, -2, 0]] },

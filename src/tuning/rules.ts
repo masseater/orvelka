@@ -198,13 +198,13 @@ export const SYSTEM = {
   },
   melee: {
     tall: 12, link: 4, tempo: 0.9, brake: 0.84, sink: 0.7, raise: 0.5,
-    rush: { climb: 0.14, climbMax: 0.75, lost: 6, burst: 0.6, halt: 0.3, side: [0.8, 0.6] },
+    rush: { climb: 0.14, climbMax: 0.75, tall: 20, lost: 6, burst: 0.6, halt: 0.3, side: [0.8, 0.6] },
     swing: { turn: 0.16, climb: 0.2, climbMax: 2.6, back: 0.9, lunge: 1.6, miss: 0.9, drag: 0.86, sink: 0.6, warn: 5 },
     path: { near: 44, high: 36, top: 7.5, climb: 6, keep: 0.75, turn: 0.42, blind: 2, beside: 5, width: 14, eye: 8, clear: 4.2, berth: 9, berths: 10, halve: 5, room: 26, tug: 2.4 },
   },
   tow: { reach: 70, stop: 14, speed: 0.075, lift: 0.5 },
   shot: {
-    curl: 0.85, tighten: 1.15, loft: 60, brisk: 24, gravity: 0.09, guess: 0.45, laser: 430, wall: 21, surge: 0.15,
+    curl: 0.85, tighten: 1.15, loft: 60, brisk: 24, gravity: 0.09, guess: 0.45, laser: 430, wall: 21, shy: 1, surge: 0.15,
     lose: { after: 30, facing: 0.12 },
     missile: { after: 45, facing: -0.35 },
     boomerang: { turn: 34, steer: 0.2, catch: 7 },

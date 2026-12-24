@@ -39,6 +39,6 @@ export default rules({
     ["spMelee", "never", ["spShot"]],
   ],
   branches: {
-    shot: { press: "main", to: bolt({ start: 12, total: 45, dmg: 54, corr: 0.05, down: 2.5, twin: true, from: [4, 11, 7] }) },
+    shot: { press: "main", to: bolt({ start: 12, total: 46, dmg: 54, corr: 0.05, down: 2.5, twin: true, from: [4, 11, 7], glide: { from: 6, to: 24, speed: 1.8, toward: "away", lift: 0 } }) },
   },
 });

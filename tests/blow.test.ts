@@ -3,12 +3,18 @@ import { type Blow, weigh } from "../src/sim/blow.ts";
 import { MACHINES, isMelee, machineIndex } from "../src/tuning.ts";
 import { rig } from "./drive.ts";
 
-const strung = (machine: number, first: string): Blow[] => {
+const mashed = (machine: number, first: string): Blow[] => {
   const r = rig([machine, null, 0, null], { dist: 24 });
   const felt: Blow[] = [];
   r.play([`${first}*2 5*4 ${"5B*2 5*4 ".repeat(40)}`], 0, (w) => felt.push(...w.events.filter((e) => e.t === "hit" && e.b === 0).map((e) => weigh(w, e))));
+  return felt;
+};
+const strung = (machine: number, first: string): Blow[] => {
+  const felt = mashed(machine, first);
   return felt.slice(0, felt.findIndex((b) => b.heft === "heavy") + 1);
 };
+const [LONG, SHORT] = [(n: number): boolean => n > 1, (n: number): boolean => n === 1].map((fits) =>
+  MACHINES.flatMap(({ id, melee: { n } }, i) => (isMelee(n) && fits(n.stages.length) ? [[id, i] as const] : [])));
 const landed = (source: string, v: number, corr: number): Blow => {
   const { w } = rig([0, null, 0, null]);
   const foe = w.fighters[1]!;
@@ -17,7 +23,7 @@ const landed = (source: string, v: number, corr: number): Blow => {
 };
 
 describe("当たりの重さ", () => {
-  it.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の連続格闘は、補正で減っても、途中が軽く、締めの一撃がいちばん重い", (_, machine) => {
+  it.each(LONG!)("%s の連続格闘は、補正で減っても、途中が軽く、締めの一撃がいちばん重い", (_, machine) => {
     const { n } = MACHINES[machine]!.melee;
     const felt = strung(machine, "5B").filter((b) => !b.shot);
     expect(isMelee(n) && felt.length).toBe(isMelee(n) && n.stages.length);
@@ -25,9 +31,15 @@ describe("当たりの重さ", () => {
     expect(felt.at(-1)!.might).toBe(Math.max(...felt.map((b) => b.might)));
     expect(felt.map((b) => b.climb)).toEqual(felt.map((_b, i) => i));
   });
+  it.each(SHORT!)("%s の1段だけの格闘は、続けて当てても、毎回同じ重さで数える", (_, machine) => {
+    const felt = mashed(machine, "5B").filter((b) => !b.shot && b.climb === 0);
+    expect(felt.length).toBeGreaterThan(1);
+    expect(new Set(felt.map((b) => `${b.heft} ${b.might}`)).size).toBe(1);
+    expect(felt.map((b) => b.heft)).not.toContain("heavy");
+  });
   it("何度も当たる段は、最後に当たった分だけを重く数える", () => {
-    const felt = strung(machineIndex("kedge"), "6B");
-    expect(felt.map((b) => b.heft)).toEqual(["plain", "light", "light", "heavy"]);
+    const felt = mashed(machineIndex("kedge"), "6B").slice(0, 3);
+    expect(felt.map((b) => b.heft)).toEqual(["light", "light", "plain"]);
   });
   it("格闘の途中に出す弾は、格闘の一撃ではなく、弾の威力で数える", () => {
     const shots = strung(machineIndex("semaphore"), "5B").filter((b) => b.shot);

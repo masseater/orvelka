@@ -29,6 +29,6 @@ export default rules({
     ["spMelee", "never", ["main"]],
   ],
   branches: {
-    shot: { press: "main", to: beam({ start: 10, total: 43, dmg: 116, speed: 7.8, from: [2.6, 13, 8] }) },
+    shot: { press: "main", to: beam({ start: 12, total: 46, dmg: 116, speed: 7.8, from: [2.6, 13, 8], glide: { from: 1, to: 22, speed: 2.4, toward: "away", lift: 0.7 } }) },
   },
 });

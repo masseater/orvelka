@@ -121,8 +121,9 @@ describe("相方と同じ敵を攻めるとき", () => {
   const said = ({ hit, when, blade }: Aid): string => `${when}F後に${hit === "knock" ? "吹き飛ばす" : "よろけさせる"}${blade ? "格闘" : "弾"}`;
   const JOINT = ["横が当たるたびに、ステップして横", "横が当たったら、ステップして横を出し切る", "Nが当たったら、ステップしてNを出し切る", "横を出し切って、主射", "ダッシュ格闘が当たったら、横を出し切る"];
   it.each(PLAYS.filter((p) => JOINT.includes(p.name)).map((p) => [p.name, p] as const))("%s: 途中のどこで相方の弾が当たっても、落とすのは自分", (_, p) => {
-    const mine = (t: Tale): boolean => p.fine(t) || (t.end === "強制ダウン" && t.parts.at(-1) === "締め");
-    const taken = CREW.filter(([, i]) => suits(i, p)).flatMap(([name, i]) => during(2, 10, 18, 26, 34, 42, 50).map((aid) => [name, aid, act(i, BRISK, p, { aid })] as const));
+    const mine = (t: Tale): boolean => p.fine(t) || (t.end === "強制ダウン" && ["締め", "単発"].includes(t.parts.at(-1)!));
+    const spans = (i: number): number[] => [2, 10, 18, 26, 34, 42, 50].filter((when) => meleeBy(i, "s").stages.length > 1 || when < SYSTEM.react.claim);
+    const taken = CREW.filter(([, i]) => suits(i, p)).flatMap(([name, i]) => during(...spans(i)).map((aid) => [name, aid, act(i, BRISK, p, { aid })] as const));
     expect(taken.filter(([, , t]) => !mine(t)).map(([name, aid, t]) => `${name}、${said(aid)}: ${told(t)}`)).toEqual([]);
   });
   it.each(CREW)("%s: 格闘を出し切る途中のどこで相方の弾が当たっても、掴んだ敵を離さず、締めまで入る", (_, i) => {

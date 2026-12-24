@@ -104,7 +104,7 @@ function barrel(w: World, f: Fighter, o: Pose, from: Point): Point {
     const touch = Math.max(0, near.t - BODY / Math.max(0.001, Math.abs(from[2])));
     if (near.d <= BODY + wide && (t < 0 || touch < t)) t = touch;
   }
-  const at = wing >= 0 ? along(core, root, wing) : t < 0 ? tip : along(root, tip, t);
+  const at = wing >= 0 ? along(core, root, Math.max(0, wing - SYSTEM.shot.shy / wide)) : t < 0 ? tip : along(root, tip, t);
   return [at[0], o.y + from[1], at[2]];
 }
 

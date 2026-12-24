@@ -125,6 +125,7 @@ export const STAGE = {
     first: { start: 11, corr: 0.2, down: 1.7 },
     mid: { start: 9, reach: 15.5, corr: 0.12, down: 0.3 },
     last: { start: 12, total: 46, corr: 0.18, down: 2, hit: "knock", launch: [2, 1.4], pin: 52 },
+    only: { launch: [0.5, 1.6], pin: 78 },
   },
   thrust: {
     swing: { hold: 11.5 },
@@ -138,6 +139,7 @@ export const STAGE = {
     first: { start: 14, arc: 120, corr: 0.2, down: 1.7 },
     mid: { start: 8, reach: 15.5, arc: 115, corr: 0.12, down: 0.3 },
     last: { start: 11, total: 46, arc: 120, corr: 0.18, down: 2, hit: "knock", launch: [1.2, 1.4], pin: 52 },
+    only: { launch: [0.5, 1.6], pin: 78 },
   },
   smash: {
     swing: { approach: 14, hold: 11.5 },

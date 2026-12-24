@@ -46,6 +46,6 @@ export default rules({
     ["melee", "hit", ["spMelee"]],
   ],
   branches: {
-    shot: { press: "main", to: lance({ start: 12, total: 45, dmg: 124, speed: 8.8, from: [3, 11, 9] }) },
+    shot: { press: "main", to: lance({ start: 12, total: 46, dmg: 124, speed: 8.8, from: [3, 11, 9], kick: 3 }) },
   },
 });

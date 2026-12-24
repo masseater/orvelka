@@ -620,6 +620,11 @@ function chase(w: World, f: Fighter, speed: number, bend: number, hold = 0): num
   return dist;
 }
 
+function beyond(w: World, f: Fighter): number {
+  const t = bySlot(w, f.mark);
+  return t && alive(t) ? Math.abs(t.y - f.y) - RUSH.tall : 0;
+}
+
 function fleeing(w: World, f: Fighter): number {
   const t = bySlot(w, f.mark);
   if (!t || !limp(t)) return 0;
@@ -699,7 +704,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
     f.mAway = (f.af === 1 ? 0 : f.mAway) + fleeing(w, f);
     const limit = f.actTrack ? Math.round(d.rush * (burstOf(f)?.chase ?? 1) + f.mAway / pace) : RUSH.lost;
     if (f.boost > 0) spend(f, B.meleeRushDrain);
-    const dist = chase(w, f, pace, d.bend, d.hold * scale);
+    const dist = Math.max(chase(w, f, pace, d.bend, d.hold * scale), beyond(w, f));
     if (f.af >= 2 && (dist <= d.approach * scale || f.af >= limit)) {
       if (d.rush && dist > d.approach * scale) f.actTrack = 0;
       enter(w, f, d, 0, d.rush ? d.approach * scale : PATH.near);
@@ -901,14 +906,15 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
           f.vx = lx * g.speed;
           f.vz = lz * g.speed;
         }
-      } else if (g.toward === "lever") {
+      } else if (g.toward === "lever" || g.toward === "away") {
         const k = (f.af - g.from) / (g.to - g.from);
         const v = g.speed * speedRate(f) * (1 - k * k * G.fade);
-        f.vx = f.dirX * v;
-        f.vz = f.dirZ * v;
+        const away = g.toward === "away";
+        f.vx = (away ? -sin(aim) : f.dirX) * v;
+        f.vz = (away ? -cos(aim) : f.dirZ) * v;
         f.vy = g.lift * (1 - k);
         if (g.lift) f.grounded = 0;
-        if (a.face === "follow") f.yaw = turnTo(f.yaw, aim, G.turn);
+        if (away || a.face === "follow") f.yaw = turnTo(f.yaw, aim, G.turn);
       } else {
         if (f.af === g.from) {
           const b = basis(w, f, f.mark);

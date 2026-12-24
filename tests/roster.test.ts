@@ -54,7 +54,7 @@ describe("定義のつじつま", () => {
         if (!isMelee(d)) return false;
         const last = d.stages.at(-1)!;
         if (b.press === "spMelee") return list.every((q) => q === b || top(q.to) < top(d) * 1.1);
-        if (b.lever === "fore") return d.auto === true && d.stages.length > 3 && last.down >= 5;
+        if (b.lever === "fore") return d.auto === true && d.stages.reduce((n, s) => n + (s.hits ?? 1), 0) > 3 && last.down >= 5;
         if (b.lever === "back") return d.stages.length === 1 && last.hit === "hard" && last.launch[1] > 1.5;
         return b.lever === "side" && last.path?.way === "through";
       };

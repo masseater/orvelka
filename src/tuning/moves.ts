@@ -175,7 +175,7 @@ export interface ActionDef {
   face: Facing;
   arc?: number;
   slip?: number;
-  glide?: { from: number; to: number; speed: number; toward: "enemy" | "lever" | "ally"; lift: number; bend?: number };
+  glide?: { from: number; to: number; speed: number; toward: "enemy" | "lever" | "ally" | "away"; lift: number; bend?: number };
   ground?: boolean;
   spawns?: Spawn[];
   blow?: MeleeStage;
