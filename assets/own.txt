@@ -20,12 +20,12 @@ foghorn-CmL_5ptJ.bin
 foghorn.fine-B2K3sae-.bin
 fresnel-BKuysHXD.bin
 fresnel.fine-D90U7RZL.bin
-halyard-BUaRvtte.bin
-halyard.fine-D1ogM0jn.bin
+halyard-DbOdmOgu.bin
+halyard.fine-DZOsHxcH.bin
 harpoon-CGuJFe2X.bin
 harpoon.fine-DQ25RGqg.bin
-index-Dt1jNXmw.js
-index-DwGaAZRu.css
+index-Dx6O73kE.js
+index-F4KFUxAt.css
 kedge-DsOjmRY2.bin
 kedge.fine-DSfzzO4-.bin
 limpet-BFFMtceX.bin
@@ -38,7 +38,7 @@ music-BFW-FPRk.json
 outrigger-WZOkzPP_.bin
 outrigger.fine-CJY9sHcu.bin
 puff-BDj96ccw.webp
-quarry.worker-CiXmD5l7.js
+quarry.worker-CYJrbE-Q.js
 rivet-DSDl4kch.mp3
 saltpan-CKoDLbuU.mp3
 semaphore-DinJMlJP.bin
