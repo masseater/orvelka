@@ -8,7 +8,7 @@ import { ACTIONS, type Bindings, DEVICES, barred, defaultBindings, isPad } from 
 import type { Past } from "./lots.ts";
 import { type TrainingOptions, DUMMY, defaultTraining } from "./dummy.ts";
 import { REV } from "./rev.ts";
-import { clean } from "../net/table.ts";
+import { cleanName } from "../net/table.ts";
 import { SEATS } from "../net/timeline.ts";
 import { LONGEST, unpackWords } from "./words.ts";
 
@@ -141,7 +141,7 @@ function lotsOf(raw: unknown): Past {
 
 function onlineOf(raw: unknown): Online {
   const d = loose(raw);
-  return { name: clean(d["name"]), delay: whole(d["delay"], 0, DELAYS) ? d["delay"] : 0, hands: d["hands"] === 2 ? 2 : 1 };
+  return { name: cleanName(d["name"]), delay: whole(d["delay"], 0, DELAYS) ? d["delay"] : 0, hands: d["hands"] === 2 ? 2 : 1 };
 }
 
 function namesOf(raw: unknown): Pick<SavedReplay, "names"> {

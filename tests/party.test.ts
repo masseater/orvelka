@@ -1,271 +1,271 @@
 import { describe, expect, it, vi } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
-import { Helm } from "../src/app/helm.ts";
+import { Autopilot } from "../src/app/autopilot.ts";
 import { Ledger } from "../src/app/ledger.ts";
-import { type News, Party, SLOWEST, fairDelay } from "../src/app/party.ts";
+import { type News, Party, INPUT_DELAY_AT_MOST, fairInputDelay } from "../src/app/party.ts";
 import { Recount } from "../src/app/recount.ts";
-import { AUTO, SEATS } from "../src/net/timeline.ts";
+import { CPU_PLAYS, SEATS } from "../src/net/timeline.ts";
 import { NEUTRAL } from "../src/sim/input.ts";
 import { type MatchSetup, type Slot, createWorld } from "../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../src/sim/world.ts";
-import { Sea, type Weather } from "./net/sea.ts";
+import { Network, type Quality, connection } from "./net/network.ts";
 
-const CALM: Weather = { delay: 20, sway: 0, loss: 0, twice: 0 };
+const CALM: Quality = { delay: 20, jitter: 0, loss: 0, duplicated: 0 };
 const PRESS = NEUTRAL | 16;
 
 describe("操作を手放した席", () => {
-  const helm = (deck: { hidden?: boolean; blurred?: boolean; busy?: boolean } = {}) => {
+  const seat = (page: { hidden?: boolean; blurred?: boolean; inMenu?: boolean } = {}) => {
     let now = 0;
-    const h = new Helm([1, 2, 3, 4], { now: () => now, hidden: () => !!deck.hidden, focused: () => !deck.blurred, busy: () => !!deck.busy });
+    const autopilot = new Autopilot([1, 2, 3, 4], { now: () => now, hidden: () => !!page.hidden, focused: () => !page.blurred, inMenu: () => !!page.inMenu });
     const after = (ms: number, word = NEUTRAL): number => {
       now += ms;
-      return h.read(2, word);
+      return autopilot.read(2, word);
     };
-    h.read(2, NEUTRAL);
-    return { h, after };
+    autopilot.read(2, NEUTRAL);
+    return { autopilot, after };
   };
 
   it("触らずにいると、その席の強さの CPU に任せ、何か押すとその場で戻る", () => {
-    const { h, after } = helm();
+    const { autopilot, after } = seat();
     expect(after(14000)).toBe(NEUTRAL);
-    expect(after(1500)).toBe(AUTO + 3);
-    expect(h.relieved).toBe(true);
+    expect(after(1500)).toBe(CPU_PLAYS + 3);
+    expect(autopilot.isFlying).toBe(true);
     expect(after(16, PRESS)).toBe(PRESS);
-    expect(h.relieved).toBe(false);
+    expect(autopilot.isFlying).toBe(false);
     expect(after(14000)).toBe(NEUTRAL);
   });
 
   it("試合を通して一度も触らなかったときだけ、だれもいなかったと分かる", () => {
-    const { h, after } = helm();
-    expect(h.unmanned).toBe(false);
+    const { autopilot, after } = seat();
+    expect(autopilot.wasNeverSteered).toBe(false);
     after(16000);
-    expect(h.unmanned).toBe(true);
+    expect(autopilot.wasNeverSteered).toBe(true);
     after(16, PRESS);
     after(16000);
-    expect([h.relieved, h.unmanned]).toEqual([true, false]);
+    expect([autopilot.isFlying, autopilot.wasNeverSteered]).toEqual([true, false]);
   });
 
-  it.each([["画面を裏へ回した", { hidden: true }, 1000], ["別の窓を使っている", { blurred: true }, 3000], ["メニューを開いている", { busy: true }, 5000]] as const)("%s ときは早く任せる", (_, deck, wait) => {
-    const { after } = helm(deck);
+  it.each([["画面を裏へ回した", { hidden: true }, 1000], ["別の窓を使っている", { blurred: true }, 3000], ["メニューを開いている", { inMenu: true }, 5000]] as const)("%s ときは早く任せる", (_, page, wait) => {
+    const { after } = seat(page);
     expect(after(wait)).toBe(NEUTRAL);
-    expect(after(100)).toBe(AUTO + 3);
+    expect(after(100)).toBe(CPU_PLAYS + 3);
   });
 });
 
 it("決着のあとに入力の記録から数え直すと、同じ結末と同じ内訳になる", () => {
   const setup: MatchSetup = { stage: 1, seed: 77, frames: 900, slots: [{ machine: 0, burst: 0 }, { machine: 4, burst: 1 }, { machine: 7, burst: 2 }, { machine: 11, burst: 3 }] };
-  const w = createWorld(setup);
-  const minds = SEATS.map((s) => new Cpu(s, 3, 9));
+  const world = createWorld(setup);
+  const cpus = SEATS.map((slot) => new Cpu(slot, 3, 9));
   const ledger = new Ledger();
-  const words: number[][] = [[], [], [], []];
-  while (!w.over) {
-    const turn = minds.map((m) => m.think(w));
-    turn.forEach((v, i) => words[i]!.push(v));
-    ledger.before(w);
-    stepWorld(w, turn);
-    ledger.after(w);
+  const record: number[][] = [[], [], [], []];
+  while (!world.over) {
+    const words = cpus.map((cpu) => cpu.think(world));
+    words.forEach((word, slot) => record[slot]!.push(word));
+    ledger.before(world);
+    stepWorld(world, words);
+    ledger.after(world);
   }
-  const again = new Recount(setup, words);
-  again.run(100);
-  expect(again.done).toBe(false);
-  while (!again.done) again.run(100);
-  expect(hashWorld(again.world)).toBe(hashWorld(w));
-  expect(JSON.stringify(again.ledger)).toBe(JSON.stringify(ledger));
+  const recount = new Recount(setup, record);
+  recount.run(100);
+  expect(recount.done).toBe(false);
+  while (!recount.done) recount.run(100);
+  expect(hashWorld(recount.world)).toBe(hashWorld(world));
+  expect(JSON.stringify(recount.ledger)).toBe(JSON.stringify(ledger));
 });
 
-interface Crew {
-  sea: Sea;
-  board: (id: string, more?: { name?: string; hands?: number; opens?: number; rev?: number; shift?: (rev: number) => Promise<boolean> }) => Party;
-  sail: (ms: number, ...ships: Party[]) => News[];
-  link: (...ids: string[]) => void;
+interface Friends {
+  network: Network;
+  enter: (id: string, options?: { name?: string; hands?: number; openAfterMs?: number; rev?: number; moveToVersion?: (rev: number) => Promise<boolean> }) => Party;
+  run: (ms: number, ...parties: Party[]) => News[];
+  connect: (...ids: string[]) => void;
 }
 
-function crew(weather: Partial<Weather> = {}): Crew {
-  const sea = new Sea(3, { ...CALM, ...weather });
+function friends(quality: Partial<Quality> = {}): Friends {
+  const network = new Network(3, { ...CALM, ...quality });
   const slot = (machine: number): Slot => ({ machine, burst: 0 });
   return {
-    sea,
-    board: (id, { name = id, hands = 1, opens = Number.POSITIVE_INFINITY, rev = 1, shift = async () => false } = {}) => new Party({
-      code: "ABCDEF", founder: !opens, opens, name, hands: [slot(0), slot(1)].slice(0, hands), delay: 0, rev, shift, now: () => sea.now + 1e6, date: () => sea.now, random: () => sea.random(),
-      reach: () => Promise.resolve({ ...sea.port(id), relays: { open: 3, all: 5 }, sighted: false, unmet: 0, blame: null, tend: () => undefined }),
+    network,
+    enter: (id, { name = id, hands = 1, openAfterMs = Number.POSITIVE_INFINITY, rev = 1, moveToVersion = async () => false } = {}) => new Party({
+      code: "ABCDEF", founder: !openAfterMs, openAfterMs, name, hands: [slot(0), slot(1)].slice(0, hands), inputDelay: 0, rev, moveToVersion, now: () => network.now + 1e6, wallClock: () => network.now, random: () => network.random(),
+      connect: () => Promise.resolve(connection(network, id)),
     }),
-    sail: (ms, ...ships) => {
-      const news: News[] = [];
-      const until = sea.now + ms;
-      while (sea.now < until) {
-        sea.sail(sea.now + 1000 / 60);
-        for (const [i, p] of ships.entries()) for (const n of p.tick()) if (!i) news.push(n);
+    run: (ms, ...parties) => {
+      const newsOfFirst: News[] = [];
+      const until = network.now + ms;
+      while (network.now < until) {
+        network.run(network.now + 1000 / 60);
+        for (const [i, p] of parties.entries()) for (const n of p.tick()) if (!i) newsOfFirst.push(n);
       }
-      return news;
+      return newsOfFirst;
     },
-    link: (...ids) => ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => sea.connect(a, b))),
+    connect: (...ids) => ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => network.connect(a, b))),
   };
 }
 
 describe("部屋にいる人", () => {
   it("ほかの全員と同時に切れたら、自分の回線が切れたと分かる。1人だけ切れたときは、その人の名前だけを出す", async () => {
-    const { sea, board, sail, link } = crew();
-    const all = [board("a", { opens: 0 }), board("b"), board("c")] as const;
+    const { network, enter, run, connect } = friends();
+    const all = [enter("a", { openAfterMs: 0 }), enter("b"), enter("c")] as const;
     const [a, b, c] = all;
     await Promise.resolve();
-    link("a", "b", "c");
-    sail(1500, ...all);
-    for (const p of all) p.wish({ do: "ready", ready: true });
-    sail(1500, ...all);
-    expect(all.map((p) => p.adrift)).toEqual([false, false, false]);
-    sea.isolate("c", sea.now + 7000);
-    sail(6500, ...all);
-    expect(all.map((p) => p.adrift)).toEqual([false, false, true]);
+    connect("a", "b", "c");
+    run(1500, ...all);
+    for (const p of all) p.request({ do: "ready", ready: true });
+    run(1500, ...all);
+    expect(all.map((p) => p.isCutOff)).toEqual([false, false, false]);
+    network.isolate("c", network.now + 7000);
+    run(6500, ...all);
+    expect(all.map((p) => p.isCutOff)).toEqual([false, false, true]);
     expect([a.bars(2), a.bars(3), b.bars(1), b.bars(3)]).toEqual([3, 0, 3, 0]);
-    sail(1500, ...all);
-    expect(c.adrift).toBe(false);
+    run(1500, ...all);
+    expect(c.isCutOff).toBe(false);
   });
 
   it("2人だけのときは、自分の回線が切れているほうにだけ、そう出す", async () => {
-    const { sea, board, sail, link } = crew();
-    const all = [board("a", { opens: 0 }), board("b")] as const;
+    const { network, enter, run, connect } = friends();
+    const all = [enter("a", { openAfterMs: 0 }), enter("b")] as const;
     await Promise.resolve();
-    link("a", "b");
-    sail(1500, ...all);
-    for (const p of all) p.wish({ do: "ready", ready: true });
-    sail(1500, ...all);
-    sea.isolate("a", sea.now + 7000);
-    sail(6500, ...all);
-    expect(all.map((p) => p.adrift)).toEqual([true, false]);
-    sail(1500, ...all);
-    expect(all.map((p) => p.adrift)).toEqual([false, false]);
+    connect("a", "b");
+    run(1500, ...all);
+    for (const p of all) p.request({ do: "ready", ready: true });
+    run(1500, ...all);
+    network.isolate("a", network.now + 7000);
+    run(6500, ...all);
+    expect(all.map((p) => p.isCutOff)).toEqual([true, false]);
+    run(1500, ...all);
+    expect(all.map((p) => p.isCutOff)).toEqual([false, false]);
   });
 
   it("試合にいなかった人は、試合が閉じると見学に回り、次の試合を待たせない", async () => {
-    const { board, sail, link } = crew();
-    const a = board("a", { opens: 0 });
-    const b = board("b", { hands: 2 });
+    const { enter, run, connect } = friends();
+    const a = enter("a", { openAfterMs: 0 });
+    const b = enter("b", { hands: 2 });
     await Promise.resolve();
-    link("a", "b");
-    sail(1500, a, b);
-    for (const p of [a, b]) p.wish({ do: "ready", ready: true });
-    sail(1000, a, b);
-    b.rest();
-    sail(1000, a, b);
-    expect([0, 1].map((hand) => b.seat(hand))).toEqual([2, 3]);
-    for (const p of [a, b]) p.wish({ do: "drop", bout: a.plan!.id, on: true });
-    sail(1000, a, b);
-    expect([0, 1].map((hand) => b.seat(hand))).toEqual([-1, -1]);
+    connect("a", "b");
+    run(1500, a, b);
+    for (const p of [a, b]) p.request({ do: "ready", ready: true });
+    run(1000, a, b);
+    b.sitOutAfterBout();
+    run(1000, a, b);
+    expect([0, 1].map((hand) => b.seatOf(hand))).toEqual([2, 3]);
+    for (const p of [a, b]) p.request({ do: "stop", bout: a.plan!.id, on: true });
+    run(1000, a, b);
+    expect([0, 1].map((hand) => b.seatOf(hand))).toEqual([-1, -1]);
     expect(a.plan).toBe(null);
-    a.wish({ do: "ready", ready: true });
-    sail(1000, a, b);
+    a.request({ do: "ready", ready: true });
+    run(1000, a, b);
     expect(a.plan!.seats).toEqual([1, null, null, null]);
   });
 
-  it("切れているあいだに試合が無くなっていたら、全員で切り上げたのか、次の試合まで進んだのかを言い分ける", async () => {
-    const { sea, board, sail, link } = crew();
-    const a = board("a", { opens: 0 });
-    const b = board("b");
+  it("切れているあいだに試合が無くなっていたら、全員で切り上げたのか、次の試合まで進んだのかが分かる", async () => {
+    const { network, enter, run, connect } = friends();
+    const a = enter("a", { openAfterMs: 0 });
+    const b = enter("b");
     await Promise.resolve();
-    link("a", "b");
-    sail(1500, a, b);
-    for (const p of [a, b]) p.wish({ do: "ready", ready: true });
-    sail(1000, a, b);
-    b.board(b.plan!, () => NEUTRAL);
+    connect("a", "b");
+    run(1500, a, b);
+    for (const p of [a, b]) p.request({ do: "ready", ready: true });
+    run(1000, a, b);
+    b.enterBout(b.plan!, () => NEUTRAL);
     expect(b.calledOff).toBe(null);
-    sea.isolate("b", sea.now + 10500);
-    sail(9000, a, b);
-    a.wish({ do: "drop", bout: a.plan!.id, on: true });
-    sail(1000, a, b);
+    network.isolate("b", network.now + 10500);
+    run(9000, a, b);
+    a.request({ do: "stop", bout: a.plan!.id, on: true });
+    run(1000, a, b);
     expect([a.plan, b.calledOff]).toEqual([null, null]);
-    sail(2500, a, b);
-    expect(b.calledOff).toBe("dropped");
-    for (const p of [a, b]) p.wish({ do: "ready", ready: true });
-    sail(1000, a, b);
+    run(2500, a, b);
+    expect(b.calledOff).toBe("stopped");
+    for (const p of [a, b]) p.request({ do: "ready", ready: true });
+    run(1000, a, b);
     expect(a.plan).not.toBe(null);
     expect(b.calledOff).toBe("missed");
   });
 
   it("決着を見たあとで、部屋の試合が別の進み方をしたと分かったら、その試合へもう一度乗る", async () => {
-    const { board, sail, link } = crew();
-    const a = board("a", { opens: 0 });
-    const b = board("b");
+    const { enter, run, connect } = friends();
+    const a = enter("a", { openAfterMs: 0 });
+    const b = enter("b");
     await Promise.resolve();
-    link("a", "b");
-    sail(1500, a, b);
-    for (const p of [a, b]) p.wish({ do: "ready", ready: true });
-    sail(1000, a, b);
-    const voyage = b.board(b.call!, () => NEUTRAL);
-    expect(b.call).toBe(null);
-    vi.spyOn(voyage, "revised").mockReturnValue(true);
+    connect("a", "b");
+    run(1500, a, b);
+    for (const p of [a, b]) p.request({ do: "ready", ready: true });
+    run(1000, a, b);
+    const playback = b.enterBout(b.boutToEnter!, () => NEUTRAL);
+    expect(b.boutToEnter).toBe(null);
+    vi.spyOn(playback, "resultOverturned").mockReturnValue(true);
     b.tick();
-    expect([b.strayed, b.call]).toEqual([true, voyage.plan]);
-    b.board(b.call!, () => NEUTRAL);
+    expect([b.resultOverturned, b.boutToEnter]).toEqual([true, playback.plan]);
+    b.enterBout(b.boutToEnter!, () => NEUTRAL);
     b.tick();
-    expect([b.strayed, b.call]).toEqual([false, null]);
+    expect([b.resultOverturned, b.boutToEnter]).toEqual([false, null]);
   });
 
   it("名前のない人は番号で、2人で遊ぶ PC は手ごとに呼び分ける。試合中は、切れている人の機体を CPU と呼ぶ", async () => {
-    const { sea, board, sail, link } = crew();
-    const a = board("a", { name: "", opens: 0 });
-    const b = board("b", { name: "カワセミ", hands: 2 });
+    const { network, enter, run, connect } = friends();
+    const a = enter("a", { name: "", openAfterMs: 0 });
+    const b = enter("b", { name: "カワセミ", hands: 2 });
     await Promise.resolve();
-    link("a", "b");
-    sail(1500, a, b);
-    a.wish({ do: "ready", ready: true });
-    b.wish({ do: "ready", ready: true });
-    sail(1500, a, b);
-    const called = (here?: boolean): string[] => Object.values(a.names(a.plan!, here)).sort();
+    connect("a", "b");
+    run(1500, a, b);
+    a.request({ do: "ready", ready: true });
+    b.request({ do: "ready", ready: true });
+    run(1500, a, b);
+    const namesShown = (here?: boolean): string[] => Object.values(a.names(a.plan!, here)).sort();
     const all = ["CPU", "カワセミ 1P", "カワセミ 2P", "ゲスト1"].sort();
-    expect([called(), called(true)]).toEqual([all, all]);
-    sea.cut("a", "b", sea.now + 6500);
-    sail(6400, a, b);
-    expect([called(), called(true)]).toEqual([all, ["CPU", "CPU", "CPU", "ゲスト1"]]);
-    sail(1500, a, b);
-    expect(called(true)).toEqual(all);
+    expect([namesShown(), namesShown(true)]).toEqual([all, all]);
+    network.cut("a", "b", network.now + 6500);
+    run(6400, a, b);
+    expect([namesShown(), namesShown(true)]).toEqual([all, ["CPU", "CPU", "CPU", "ゲスト1"]]);
+    run(1500, a, b);
+    expect(namesShown(true)).toEqual(all);
   });
 
   it("別の画面を見ていても、タブの名前で、部屋の人数と、自分の準備を待つ残り時間が分かる", async () => {
-    const { board, sail, link } = crew();
-    const a = board("a", { opens: 0 });
-    const b = board("b");
-    expect(a.heading).toBe("");
+    const { enter, run, connect } = friends();
+    const a = enter("a", { openAfterMs: 0 });
+    const b = enter("b");
+    expect(a.tabTitle).toBe("");
     await Promise.resolve();
-    sail(100, a);
-    expect(a.heading).toBe("1人");
-    link("a", "b");
-    sail(1500, a, b);
-    expect([a.heading, b.heading]).toEqual(["2人", "2人"]);
-    b.wish({ do: "ready", ready: true });
-    sail(1000, a, b);
-    expect([a.heading, b.heading]).toEqual(["あと60秒", "2人"]);
+    run(100, a);
+    expect(a.tabTitle).toBe("1人");
+    connect("a", "b");
+    run(1500, a, b);
+    expect([a.tabTitle, b.tabTitle]).toEqual(["2人", "2人"]);
+    b.request({ do: "ready", ready: true });
+    run(1000, a, b);
+    expect([a.tabTitle, b.tabTitle]).toEqual(["あと60秒", "2人"]);
   });
 
   it("入室、切断、復帰、退室を、それぞれ1度だけ知らせる", async () => {
-    const { sea, board, sail, link } = crew();
-    const a = board("a", { opens: 0 });
-    const b = board("b");
+    const { network, enter, run, connect } = friends();
+    const a = enter("a", { openAfterMs: 0 });
+    const b = enter("b");
     await Promise.resolve();
-    link("a", "b");
-    expect(sail(3000, a, b).map((n) => n.what)).toEqual(["join"]);
+    connect("a", "b");
+    expect(run(3000, a, b).map((n) => n.what)).toEqual(["join"]);
     expect(a.bars(2)).toBe(3);
-    sea.cut("a", "b", sea.now + 6500);
-    expect(sail(6400, a, b).map((n) => n.what)).toEqual(["lost"]);
+    network.cut("a", "b", network.now + 6500);
+    expect(run(6400, a, b).map((n) => n.what)).toEqual(["lost"]);
     expect(a.bars(2)).toBe(0);
-    expect(sail(1500, a, b).map((n) => n.what)).toEqual(["back"]);
+    expect(run(1500, a, b).map((n) => n.what)).toEqual(["back"]);
     b.close();
-    expect(sail(1500, a).map((n) => n.what)).toEqual(["left"]);
+    expect(run(1500, a).map((n) => n.what)).toEqual(["left"]);
   });
 
   it("長く切れて部屋から外された人が戻ると、互いに相手の入室として知らせ、自分の出入りは知らせない", async () => {
-    const { sea, board, sail, link } = crew();
-    const a = board("a", { opens: 0 });
-    const b = board("b");
+    const { network, enter, run, connect } = friends();
+    const a = enter("a", { openAfterMs: 0 });
+    const b = enter("b");
     await Promise.resolve();
-    link("a", "b");
-    sail(1500, a, b);
-    sea.isolate("b", sea.now + 16000);
-    sail(15900, a, b);
+    connect("a", "b");
+    run(1500, a, b);
+    network.isolate("b", network.now + 16000);
+    run(15900, a, b);
     expect(a.room!.table!.members.map((m) => m.no)).toEqual([1]);
     const news: string[] = [];
-    const until = sea.now + 3000;
-    while (sea.now < until) {
-      sail(1000 / 60, a);
+    const until = network.now + 3000;
+    while (network.now < until) {
+      run(1000 / 60, a);
       news.push(...b.tick().map((n) => `${n.what} ${n.name}`));
     }
     expect(b.room!.no).toBe(3);
@@ -273,118 +273,118 @@ describe("部屋にいる人", () => {
   });
 
   it.each([[0, 1], [10, 2], [35, 4], [90, 4]])("片道 %dms の相手がいると、入力の遅れは %d コマになる", async (delay, frames) => {
-    const { board, sail, link } = crew({ delay });
-    const a = board("a", { opens: 0 });
-    const b = board("b");
+    const { enter, run, connect } = friends({ delay });
+    const a = enter("a", { openAfterMs: 0 });
+    const b = enter("b");
     await Promise.resolve();
-    sail(100, a, b);
-    expect(fairDelay(a.room!)).toBe(0);
-    link("a", "b");
-    sail(3000, a, b);
-    expect(fairDelay(a.room!)).toBe(frames);
+    run(100, a, b);
+    expect(fairInputDelay(a.room!)).toBe(0);
+    connect("a", "b");
+    run(3000, a, b);
+    expect(fairInputDelay(a.room!)).toBe(frames);
   });
 
   it("入力の遅れは、機体の読み込みで固まっていた間ではなく、試合が始まる直前の回線で決まる", async () => {
-    const { sea, board, sail, link } = crew({ delay: 10 });
-    const a = board("a", { opens: 0 });
-    const b = board("b");
+    const { network, enter, run, connect } = friends({ delay: 10 });
+    const a = enter("a", { openAfterMs: 0 });
+    const b = enter("b");
     await Promise.resolve();
-    link("a", "b");
-    sail(3000, a, b);
-    a.wish({ do: "ready", ready: true });
-    b.wish({ do: "ready", ready: true });
-    const line = (sway: number): void => [["a", "b"], ["b", "a"]].forEach(([from, to]) => sea.set(from!, to!, { ...CALM, delay: 10, sway }));
-    line(300);
-    sail(5000, a, b);
-    line(0);
-    expect(fairDelay(a.room!)).toBe(SLOWEST);
-    const voyage = a.board(a.plan!, () => NEUTRAL);
-    for (const p of [a, b]) p.room!.loaded(a.plan!.id);
-    const until = sea.now + 9000;
-    while (sea.now < until && voyage.world.frame < 1) {
-      sail(16, a, b);
-      voyage.step(voyage.due(sea.now + 1e6, 1000 / 60).steps, () => undefined);
+    connect("a", "b");
+    run(3000, a, b);
+    a.request({ do: "ready", ready: true });
+    b.request({ do: "ready", ready: true });
+    const setJitter = (jitter: number): void => [["a", "b"], ["b", "a"]].forEach(([from, to]) => network.setQuality(from!, to!, { ...CALM, delay: 10, jitter }));
+    setJitter(300);
+    run(5000, a, b);
+    setJitter(0);
+    expect(fairInputDelay(a.room!)).toBe(INPUT_DELAY_AT_MOST);
+    const playback = a.enterBout(a.plan!, () => NEUTRAL);
+    for (const p of [a, b]) p.room!.reportLoaded(a.plan!.id);
+    const until = network.now + 9000;
+    while (network.now < until && playback.world.frame < 1) {
+      run(16, a, b);
+      playback.advance(playback.due(network.now + 1e6, 1000 / 60).steps, () => undefined);
     }
-    expect(voyage.bout!.delay).toBe(2);
+    expect(playback.bout!.inputDelay).toBe(2);
   });
 
   it("試合の途中で来た人は、見ると決めたときだけ画面が切り替わる", async () => {
-    const { board, sail, link } = crew();
-    const a = board("a", { opens: 0 });
-    const b = board("b");
+    const { enter, run, connect } = friends();
+    const a = enter("a", { openAfterMs: 0 });
+    const b = enter("b");
     await Promise.resolve();
-    link("a", "b");
-    sail(1500, a, b);
-    a.wish({ do: "ready", ready: true });
-    b.wish({ do: "ready", ready: true });
-    sail(1000, a, b);
-    expect(a.call).toBe(a.plan);
-    expect(b.call?.id).toBe(a.plan!.id);
-    const c = board("c");
+    connect("a", "b");
+    run(1500, a, b);
+    a.request({ do: "ready", ready: true });
+    b.request({ do: "ready", ready: true });
+    run(1000, a, b);
+    expect(a.boutToEnter).toBe(a.plan);
+    expect(b.boutToEnter?.id).toBe(a.plan!.id);
+    const c = enter("c");
     await Promise.resolve();
-    link("c", "a", "b");
-    sail(1500, a, b, c);
+    connect("c", "a", "b");
+    run(1500, a, b, c);
     expect(c.plan?.id).toBe(a.plan!.id);
-    expect(c.call).toBe(null);
-    c.watchBout();
-    expect(c.call?.id).toBe(a.plan!.id);
-    c.board(c.call!, () => NEUTRAL);
-    expect(c.call).toBe(null);
+    expect(c.boutToEnter).toBe(null);
+    c.watchOngoingBout();
+    expect(c.boutToEnter?.id).toBe(a.plan!.id);
+    c.enterBout(c.boutToEnter!, () => NEUTRAL);
+    expect(c.boutToEnter).toBe(null);
   });
 
   it("相手が見つからない、中継へつながらない、直接つながらないを区別する", async () => {
-    const sea = new Sea(3, CALM);
+    const network = new Network(3, CALM);
     const relays = { open: 0, all: 5 };
-    const span = { ...sea.port("a"), relays, sighted: false, unmet: 0, blame: null as "own" | "far" | null, tend: () => undefined };
-    const a = new Party({ code: "ABCDEF", founder: false, opens: Number.POSITIVE_INFINITY, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, shift: async () => false, now: () => sea.now + 1e6, date: () => sea.now, random: () => 0.5, reach: () => Promise.resolve(span) });
+    const line = { ...connection(network, "a"), relays };
+    const a = new Party({ code: "ABCDEF", founder: false, openAfterMs: Number.POSITIVE_INFINITY, name: "a", hands: [{ machine: 0, burst: 0 }], inputDelay: 0, rev: 1, moveToVersion: async () => false, now: () => network.now + 1e6, wallClock: () => network.now, random: () => 0.5, connect: () => Promise.resolve(line) });
     expect(a.stage).toBe("reaching");
     await Promise.resolve();
     expect(a.stage).toBe("seeking");
     expect(a.trouble).toBe(null);
-    sea.sail(7000);
+    network.run(7000);
     expect(a.trouble).toBe("relay");
     relays.open = 3;
     expect(a.trouble).toBe(null);
-    sea.sail(13000);
+    network.run(13000);
     expect(a.trouble).toBe("nobody");
-    span.sighted = true;
-    expect([a.trouble, a.sighted]).toEqual([null, true]);
-    span.unmet = 1;
+    line.foundSomeone = true;
+    expect([a.trouble, a.foundSomeone]).toEqual([null, true]);
+    line.unconnected = 1;
     expect(a.trouble).toBe("direct");
-    span.blame = "far";
+    line.refusingSide = "far";
     expect(a.trouble).toBe("far");
-    span.unmet = 0;
-    a.found();
+    line.unconnected = 0;
+    a.openRoomHere();
     a.tick();
     expect(a.stage).toBe("in");
     expect(a.trouble).toBe(null);
-    span.unmet = 1;
+    line.unconnected = 1;
     expect(a.trouble).toBe("far");
   });
 
   it("バージョンの違う部屋には、部屋のバージョンのページへ移って入る。そのページが無ければ、違うと伝える", async () => {
-    const { board, sail, link } = crew();
-    const asked: number[] = [];
-    let answer: (gone: boolean) => void = () => undefined;
-    const a = board("a", { opens: 0 });
-    const b = board("b", { rev: 2, shift: (rev) => {
-      asked.push(rev);
-      return new Promise((done) => (answer = done));
+    const { enter, run, connect } = friends();
+    const movedTo: number[] = [];
+    let pageIsThere: (yes: boolean) => void = () => undefined;
+    const a = enter("a", { openAfterMs: 0 });
+    const b = enter("b", { rev: 2, moveToVersion: (rev) => {
+      movedTo.push(rev);
+      return new Promise((done) => (pageIsThere = done));
     } });
     await Promise.resolve();
-    link("a", "b");
-    sail(1500, a, b);
-    expect([b.stage, b.trouble, asked]).toEqual(["reaching", null, [1]]);
-    answer(false);
+    connect("a", "b");
+    run(1500, a, b);
+    expect([b.stage, b.trouble, movedTo]).toEqual(["reaching", null, [1]]);
+    pageIsThere(false);
     await Promise.resolve();
     await Promise.resolve();
-    sail(1500, a, b);
-    expect([b.stage, b.trouble, b.bars(1), asked]).toEqual(["refused", null, 0, [1]]);
-    expect(b.state).toContain("refused");
+    run(1500, a, b);
+    expect([b.stage, b.trouble, b.bars(1), movedTo]).toEqual(["refused", null, 0, [1]]);
+    expect(b.displayState).toContain("refused");
   });
 
   it("通信の部品を読み込めないと、部屋に入れないことが分かる", async () => {
-    const a = new Party({ code: "ABCDEF", founder: true, opens: 0, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, shift: async () => false, now: () => 0, date: () => 0, random: () => 0.5, reach: () => Promise.reject(new Error("offline")) });
+    const a = new Party({ code: "ABCDEF", founder: true, openAfterMs: 0, name: "a", hands: [{ machine: 0, burst: 0 }], inputDelay: 0, rev: 1, moveToVersion: async () => false, now: () => 0, wallClock: () => 0, random: () => 0.5, connect: () => Promise.reject(new Error("offline")) });
     await Promise.resolve();
     await Promise.resolve();
     expect(a.stage).toBe("failed");

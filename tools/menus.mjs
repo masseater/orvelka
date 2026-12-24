@@ -1245,7 +1245,7 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
   await t.until(() => window.orvelka.shell.party.stage === "in");
   const crowd = (names) => t.page.evaluate((list) => {
     const { room } = window.orvelka.shell.party;
-    for (const [i, name] of list.entries()) room.greet({ k: "hello", id: `${name}${room.table.turn}`, hops: 0, proto: 1, rev: room.options.rev, name, hands: [{ machine: i, burst: 0 }] });
+    for (const [i, name] of list.entries()) room.admitOrRefuse({ k: "hello", id: `${name}${room.table.revision}`, hops: 0, rev: room.options.rev, name, hands: [{ machine: i, burst: 0 }] });
   }, names);
   await walk("ヘヤ ひとり");
   await crowd(["ガギグゲゴザジズ", "WWWWWWWW", "ヴヴヴヴヴヴヴヴ", "カワセミ", "ツバメ", "モズ", "シジュウカラ"]);

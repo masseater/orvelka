@@ -2,8 +2,8 @@ import { CanvasTarget, type WebGPURenderer } from "three/webgpu";
 import { Cpu } from "../ai/cpu.ts";
 import type { Ear, Sound } from "../audio/sound.ts";
 import type { Bout } from "../net/bout.ts";
-import { AUTO, SEATS, type Timeline } from "../net/timeline.ts";
-import { type Voyage, pace } from "../net/voyage.ts";
+import { type Playback, framesDue } from "../net/playback.ts";
+import { CPU_PLAYS, SEATS, type Timeline } from "../net/timeline.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { type MatchSetup, type World, bySlot, createWorld } from "../sim/state.ts";
 import { hashWorld, stepWorld } from "../sim/world.ts";
@@ -29,7 +29,7 @@ import { packWords, unpackWords } from "./words.ts";
 export type Mode = "battle" | "course" | "training" | "replay" | "bench";
 
 export interface Live {
-  voyage: Voyage;
+  playback: Playback;
   clock: (now: number) => number;
   drawn: () => void;
   state: () => string;
@@ -71,7 +71,7 @@ const CATCH = 4;
 const WARMED = 6;
 const HITCH = 25;
 
-const tape = (t: Timeline, frames: number): number[][] => SEATS.map((n) => Array.from({ length: frames }, (_, f) => t.log[n]!.at(f)));
+const tape = (t: Timeline, frames: number): number[][] => SEATS.map((n) => Array.from({ length: frames }, (_, f) => t.settledWords[n]!.at(f)));
 
 export class Match {
   readonly world: World;
@@ -112,7 +112,7 @@ export class Match {
   steps = 0;
 
   constructor(readonly renderer: WebGPURenderer, readonly cfg: MatchConfig, private devices: Devices, private sound: Sound, private save: SaveData, private fit: Fit, host: HTMLElement) {
-    this.world = cfg.live?.voyage.world ?? createWorld(cfg.setup);
+    this.world = cfg.live?.playback.world ?? createWorld(cfg.setup);
     this.play = cfg.replay ? unpackWords(cfg.replay.words) : this.watched ? [[], [], [], []] : null;
     this.drill = cfg.drill ? new Drill(DRILLS.find((d) => d.id === cfg.drill)!, (a) => this.keyName(0, a)) : null;
     this.drill?.place(this.world);
@@ -260,22 +260,22 @@ export class Match {
   }
 
   private sail(now: number, gap: number): void {
-    const { voyage, clock } = this.cfg.live!;
+    const { playback, clock } = this.cfg.live!;
     const s = this.view.staging;
     const at = clock(now);
-    const phase = voyage.phase(at);
+    const phase = playback.frameAt(at);
     const waits = s.t + 1 - s.span;
-    this.bout = voyage.bout ?? this.bout;
-    if (!voyage.bout || (s.t < 0 && phase < waits)) return this.run(gap, 1, () => {
+    this.bout = playback.bout ?? this.bout;
+    if (!playback.bout || (s.t < 0 && phase < waits)) return this.run(gap, 1, () => {
       this.beats++;
       this.pose();
     });
     this.bank = 0;
-    const { steps, alpha } = phase < 0 ? pace(waits, phase, this.refresh) : voyage.due(at, this.refresh);
+    const { steps, alpha } = phase < 0 ? framesDue(waits, phase, this.refresh) : playback.due(at, this.refresh);
     this.part = alpha;
     if (phase < 0) return this.enter(steps);
     s.close();
-    voyage.step(steps, () => {
+    playback.advance(steps, () => {
       this.beats++;
       this.steps++;
       this.present();
@@ -283,7 +283,7 @@ export class Match {
       s.beat();
     });
     if (!this.world.over) return;
-    const { timeline } = voyage.bout!;
+    const { timeline } = playback.bout!;
     this.recount = new Recount(this.cfg.setup, tape(timeline, timeline.end!.frame));
   }
 
@@ -370,10 +370,10 @@ export class Match {
     const { cfg, world, tracks, marks, turns, late, refresh, devices, bout } = this;
     const { live, levels, drill, course, humans } = cfg;
     if (!humans.length || cfg.mode === "bench") return null;
-    const { replay } = this.ended ?? this.sealed ?? (bout ? this.seal(bout.timeline.settled, tape(bout.timeline, bout.timeline.base)) : this.seal(world, tracks));
+    const { replay } = this.ended ?? this.sealed ?? (bout ? this.seal(bout.timeline.settledWorld, tape(bout.timeline, bout.timeline.settledFrame)) : this.seal(world, tracks));
     return replay.frames ? {
       ...replay, at: this.born, mode: live ? "online" : drill ? "drill" : (cfg.kind ?? cfg.mode), over: world.over > 0, own: humans.map((h) => h.slot), levels, pad: devices.lastKind === "pad", refresh, late, marks, turns, drill, course,
-      online: live && bout ? { people: live.voyage.plan.seats.map((no) => no !== null), delay: bout.delay, auto: bout.tape.map((t) => Array.from({ length: replay.frames }, (_, f) => t.at(f)).filter((k) => k >= AUTO).length) } : null,
+      online: live && bout ? { people: live.playback.plan.seats.map((no) => no !== null), delay: bout.inputDelay, auto: bout.decided.map((t) => Array.from({ length: replay.frames }, (_, f) => t.at(f)).filter((k) => k >= CPU_PLAYS).length) } : null,
     } : null;
   }
 

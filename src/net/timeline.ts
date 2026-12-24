@@ -3,14 +3,14 @@ import { type MatchSetup, type SimEvent, type World, createWorld } from "../sim/
 import { cloneWorld, hashWorld, stepWorld } from "../sim/world.ts";
 import { Track } from "./track.ts";
 
-export const AUTO = 1 << 20;
+export const CPU_PLAYS = 1 << 20;
 export const SEATS = [0, 1, 2, 3] as const;
 
-interface Moment {
+interface Snapshot {
   world: World;
-  minds: (Cpu | null)[];
+  cpus: (Cpu | null)[];
   words: number[];
-  keys: number[];
+  inputs: number[];
 }
 
 export interface End {
@@ -19,153 +19,156 @@ export interface End {
   hash: number;
 }
 
-export interface Pass {
-  redone: number;
+export interface Advance {
+  redoneFrom: number;
   steps: number;
 }
 
-const MARK = 300;
-const CHECK = 60;
-const HEARD = 120;
-const MOST = 600;
+const SNAPSHOT_EVERY_FRAMES = 300;
+const HASH_EVERY_FRAMES = 60;
+const HASHES_KEPT = 20;
+const EVENTS_KEPT_FRAMES = 120;
+const MOST_STEPS_AT_ONCE = 600;
 
 export class Timeline {
-  base = 0;
+  settledFrame = 0;
   end: End | null = null;
-  kept = Number.POSITIVE_INFINITY;
-  private moments: Moment[];
-  private marks = new Map<number, Moment>();
+  shownFrame = Number.POSITIVE_INFINITY;
+  private unsettled: Snapshot[];
+  private snapshots = new Map<number, Snapshot>();
   readonly hashes = new Map<number, number>();
-  readonly log = SEATS.map(() => new Track());
+  readonly settledWords = SEATS.map(() => new Track());
   lastHash: readonly [frame: number, hash: number] = [0, 0];
-  private readonly heard = new Map<number, readonly SimEvent[]>();
-  private redone = 0;
+  private readonly eventsByFrame = new Map<number, readonly SimEvent[]>();
+  private redoneFrom = 0;
   private readonly setup: MatchSetup;
-  private readonly key: (frame: number, slot: number) => number;
+  private readonly inputAt: (frame: number, slot: number) => number;
 
-  constructor(setup: MatchSetup, key: (frame: number, slot: number) => number) {
+  constructor(setup: MatchSetup, inputAt: (frame: number, slot: number) => number) {
     this.setup = setup;
-    this.key = key;
-    this.moments = [{ world: createWorld(setup), minds: [null, null, null, null], words: [], keys: [] }];
-    this.mark(0, this.moments[0]!);
+    this.inputAt = inputAt;
+    this.unsettled = [{ world: createWorld(setup), cpus: [null, null, null, null], words: [], inputs: [] }];
+    this.record(0, this.unsettled[0]!);
   }
 
-  get head(): number {
-    return this.base + this.moments.length - 1;
+  get headFrame(): number {
+    return this.settledFrame + this.unsettled.length - 1;
   }
 
-  get world(): World {
-    return this.moments.at(-1)!.world;
+  get headWorld(): World {
+    return this.unsettled.at(-1)!.world;
   }
 
-  get settled(): World {
-    return this.moments[0]!.world;
+  get settledWorld(): World {
+    return this.unsettled[0]!.world;
   }
 
-  events(frame: number): readonly SimEvent[] {
-    return this.heard.get(frame) ?? [];
+  eventsAt(frame: number): readonly SimEvent[] {
+    return this.eventsByFrame.get(frame) ?? [];
   }
 
-  news(): number {
-    const from = this.redone;
-    this.redone = this.head;
+  takeRedoneFrom(): number {
+    const from = this.redoneFrom;
+    this.redoneFrom = this.headFrame;
     return from;
   }
 
   worldAt(frame: number): World | undefined {
-    return this.moments[frame - this.base]?.world;
+    return this.unsettled[frame - this.settledFrame]?.world;
   }
 
-  private copy(m: Moment): Moment {
-    return { world: cloneWorld(m.world), minds: m.minds.map((c) => c?.clone() ?? null), words: [], keys: [] };
+  private copy(s: Snapshot): Snapshot {
+    return { world: cloneWorld(s.world), cpus: s.cpus.map((c) => c?.clone() ?? null), words: [], inputs: [] };
   }
 
-  private mark(frame: number, m: Moment): void {
-    if (m.world.over === 1) this.end = { frame, winner: m.world.winner, hash: hashWorld(m.world) };
-    if (frame % MARK === 0) this.marks.set(frame, this.copy(m));
-    if (frame % CHECK === 0) {
-      this.lastHash = [frame, hashWorld(m.world)];
+  private record(frame: number, s: Snapshot): void {
+    if (s.world.over === 1) this.end = { frame, winner: s.world.winner, hash: hashWorld(s.world) };
+    if (frame % SNAPSHOT_EVERY_FRAMES === 0) this.snapshots.set(frame, this.copy(s));
+    if (frame % HASH_EVERY_FRAMES === 0) {
+      this.lastHash = [frame, hashWorld(s.world)];
       this.hashes.set(...this.lastHash);
-      this.hashes.delete(frame - CHECK * 20);
+      this.hashes.delete(frame - HASH_EVERY_FRAMES * HASHES_KEPT);
     }
   }
 
-  private run(frame: number, from: Moment, into: Moment): void {
-    const w = into.world;
-    from.keys = SEATS.map((s) => this.key(frame, s));
-    from.words = from.keys.map((k, s) => {
-      if (k < AUTO) {
-        into.minds[s] = null;
-        return k;
+  private simulate(frame: number, from: Snapshot, into: Snapshot): void {
+    const { world, cpus } = into;
+    from.inputs = SEATS.map((slot) => this.inputAt(frame, slot));
+    from.words = from.inputs.map((input, slot) => {
+      if (input < CPU_PLAYS) {
+        cpus[slot] = null;
+        return input;
       }
-      const level = k - AUTO;
-      const mind = into.minds[s]?.level === level ? into.minds[s]! : new Cpu(s, level, this.setup.seed + frame);
-      into.minds[s] = mind;
-      return mind.think(w);
+      const level = input - CPU_PLAYS;
+      if (cpus[slot]?.level !== level) cpus[slot] = new Cpu(slot, level, this.setup.seed + frame);
+      return cpus[slot]!.think(world);
     });
-    stepWorld(w, from.words);
-    this.heard.set(frame, w.events);
-    this.heard.delete(frame - HEARD);
-    this.redone = Math.min(this.redone, frame);
+    stepWorld(world, from.words);
+    this.eventsByFrame.set(frame, world.events);
+    this.eventsByFrame.delete(frame - EVENTS_KEPT_FRAMES);
+    this.redoneFrom = Math.min(this.redoneFrom, frame);
   }
 
-  private settle(from: Moment): void {
-    from.words.forEach((v, s) => this.log[s]!.put(this.base, v));
-    this.base++;
+  private settle(words: readonly number[], next: Snapshot): void {
+    words.forEach((word, slot) => this.settledWords[slot]!.put(this.settledFrame, word));
+    this.settledFrame++;
+    this.record(this.settledFrame, next);
   }
 
-  private changed(): number {
-    for (let i = 0; i < this.moments.length - 1; i++) {
-      const { keys } = this.moments[i]!;
-      for (const s of SEATS) if (keys[s] !== this.key(this.base + i, s)) return this.base + i;
+  private firstChangedInput(): number {
+    for (let i = 0; i < this.unsettled.length - 1; i++) {
+      const { inputs } = this.unsettled[i]!;
+      for (const slot of SEATS) if (inputs[slot] !== this.inputAt(this.settledFrame + i, slot)) return this.settledFrame + i;
     }
     return -1;
   }
 
-  advance(to: number, sure: number, most = MOST): Pass {
+  private replayDecided(until: number, most: number): number {
     let steps = 0;
-    while (this.moments.length === 1 && this.base < Math.min(to, sure) && steps < most) {
-      const m = this.moments[0]!;
-      this.run(this.base, m, m);
-      this.settle(m);
-      this.mark(this.base, m);
-      steps++;
+    for (; this.unsettled.length === 1 && this.settledFrame < until && steps < most; steps++) {
+      const only = this.unsettled[0]!;
+      this.simulate(this.settledFrame, only, only);
+      this.settle(only.words, only);
     }
-    const redone = this.changed();
-    const goal = Math.max(to, this.head);
-    if (redone >= 0) this.moments.length = redone - this.base + 1;
-    while (this.head < goal && steps < most) {
-      const from = this.moments.at(-1)!;
+    return steps;
+  }
+
+  private predict(until: number, most: number): number {
+    let steps = 0;
+    for (; this.headFrame < until && steps < most; steps++) {
+      const from = this.unsettled.at(-1)!;
       const into = this.copy(from);
-      this.run(this.head, from, into);
-      this.moments.push(into);
-      steps++;
+      this.simulate(this.headFrame, from, into);
+      this.unsettled.push(into);
     }
-    while (this.moments.length > 1 && this.base < Math.min(sure, this.kept)) {
-      this.settle(this.moments.shift()!);
-      this.mark(this.base, this.moments[0]!);
-    }
-    return { redone, steps };
+    return steps;
   }
 
-  redo(): void {
-    const { base } = this;
-    this.cut(0);
-    this.advance(base, base, Number.POSITIVE_INFINITY);
+  advance(to: number, decidedUntil: number, most = MOST_STEPS_AT_ONCE): Advance {
+    const replayed = this.replayDecided(Math.min(to, decidedUntil), most);
+    const redoneFrom = this.firstChangedInput();
+    const goal = Math.max(to, this.headFrame);
+    if (redoneFrom >= 0) this.unsettled.length = redoneFrom - this.settledFrame + 1;
+    const predicted = this.predict(goal, most - replayed);
+    while (this.unsettled.length > 1 && this.settledFrame < Math.min(decidedUntil, this.shownFrame)) this.settle(this.unsettled.shift()!.words, this.unsettled[0]!);
+    return { redoneFrom, steps: replayed + predicted };
   }
 
-  cut(frame: number): void {
-    if (frame >= this.base) return;
-    let at = -1;
-    for (const f of this.marks.keys()) {
-      if (f > frame) this.marks.delete(f);
-      else at = Math.max(at, f);
-    }
-    for (const f of this.hashes.keys()) if (f > at) this.hashes.delete(f);
-    for (const t of this.log) t.cut(at);
-    if (this.end && this.end.frame > at) this.end = null;
-    this.moments = [this.copy(this.marks.get(at)!)];
-    this.base = at;
-    this.mark(at, this.moments[0]!);
+  recomputeSettled(): void {
+    const { settledFrame } = this;
+    this.rewindTo(0);
+    this.advance(settledFrame, settledFrame, Number.POSITIVE_INFINITY);
+  }
+
+  rewindTo(frame: number): void {
+    if (frame >= this.settledFrame) return;
+    for (const f of this.snapshots.keys()) if (f > frame) this.snapshots.delete(f);
+    const restart = Math.max(...this.snapshots.keys());
+    for (const f of this.hashes.keys()) if (f > restart) this.hashes.delete(f);
+    for (const words of this.settledWords) words.clearFrom(restart);
+    if (this.end && this.end.frame > restart) this.end = null;
+    this.unsettled = [this.copy(this.snapshots.get(restart)!)];
+    this.settledFrame = restart;
+    this.record(restart, this.unsettled[0]!);
   }
 }

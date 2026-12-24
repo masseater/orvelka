@@ -16,7 +16,7 @@ import type { App, Desk } from "../src/app/screens/app.ts";
 import { measured } from "../src/app/screens/bench.ts";
 import { drilled } from "../src/app/screens/drills.ts";
 import { home, title } from "../src/app/screens/home.ts";
-import { embark, handsOf, matchHands, online, room } from "../src/app/screens/online.ts";
+import { onlineMatch, handsOf, matchHands, online, room } from "../src/app/screens/online.ts";
 import { pause } from "../src/app/screens/pause.ts";
 import { replayId, replays, toReplay } from "../src/app/screens/replays.ts";
 import { type Outcome, result } from "../src/app/screens/result.ts";
@@ -29,8 +29,8 @@ import { hashWorld, stepWorld } from "../src/sim/world.ts";
 import { MACHINES } from "../src/tuning.ts";
 import { armsPanel } from "../src/ui/panels.ts";
 import { spread } from "../src/ui/why.ts";
-import { Sailor } from "./net/sailor.ts";
-import { Sea } from "./net/sea.ts";
+import { Network, connection } from "./net/network.ts";
+import { Player } from "./net/player.ts";
 
 function fight(cfg: MatchConfig, frames = 700): Outcome {
   const w = createWorld({ ...cfg.setup, frames });
@@ -70,7 +70,7 @@ class Stage implements App {
   private bout: MatchConfig | null = null;
   private report: Frame[] | null = null;
   private n = 1;
-  readonly sea = new Sea(5, { delay: 20, sway: 5, loss: 0.02, twice: 0 });
+  readonly network = new Network(5, { delay: 20, jitter: 5, loss: 0.02, duplicated: 0 });
   party: Party | null = null;
   blocked = false;
   silent = false;
@@ -146,7 +146,7 @@ class Stage implements App {
     const k = this.lobby.findIndex((f) => f.page.id === page);
     const frames = k >= 0 ? this.lobby.slice(0, k + 1) : [{ page: home(this), at: page }];
     if (at) frames.at(-1)!.at = at;
-    this.party?.ashore();
+    this.party?.leaveBout();
     this.bout = null;
     this.report = null;
     this.menu.put(frames);
@@ -161,8 +161,7 @@ class Stage implements App {
   }
   enterRoom(code: string, founder: boolean): void {
     const { name, hands, delay } = this.save.online;
-    const span = { ...this.sea.port("me"), relays: { open: 1, all: 5 }, sighted: false, unmet: 0, blame: null, tend: () => undefined };
-    this.party = new Party({ code, founder, opens: founder ? 0 : Infinity, name, delay, rev: 1, hands: handsOf(this, hands), reach: () => Promise.resolve(span), shift: async () => false, now: () => this.sea.now, date: () => this.sea.now, random: () => this.sea.random() });
+    this.party = new Party({ code, founder, openAfterMs: founder ? 0 : Infinity, name, inputDelay: delay, rev: 1, hands: handsOf(this, hands), connect: () => Promise.resolve(connection(this.network, "me")), moveToVersion: async () => false, now: () => this.network.now, wallClock: () => this.network.now, random: () => this.network.random() });
     this.menu.open(room(this));
   }
   leaveRoom(): void {
@@ -172,9 +171,9 @@ class Stage implements App {
     else this.menu.to("online");
   }
   private sail(p: Party): void {
-    this.sea.sail(this.sea.now + 60);
+    this.network.run(this.network.now + 60);
     p.tick();
-    if (p.call) this.play(embark(this, p, p.call, () => 5));
+    if (p.boutToEnter) this.play(onlineMatch(this, p, p.boutToEnter, () => 5));
     else if (p.calledOff) this.leave("room");
     else matchHands(this);
   }
@@ -223,7 +222,7 @@ describe("全ての画面", () => {
     let n = 7;
     const random = (): number => ((n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d) + 0x297a2d39) >>> 0) / 2 ** 32;
     const s = new Stage(shows, random);
-    void new Sailor(s.sea, "sailor", { opens: true, load: 0 });
+    void new Player(s.network, "someone", { opensRoom: true, loadingMs: 0 });
     const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
     const went: Intent[] = ["down", "down", "down", "up", "left", "right", "right", "ok", "ok", "ok", "back", "start", "more"];
     const pages = new Set<string>();
@@ -584,14 +583,14 @@ describe("部屋で待つ時間", () => {
       return [rows.find((r) => r.go)?.label, ...(top!.match(/あと\d+秒/) ?? [])].join(" ");
     };
     expect(await go(20)).toBe("シュツゲキ");
-    const z = new Sailor(s.sea, "z", { ready: false });
-    s.sea.connect("me", "z");
+    const z = new Player(s.network, "z", { getsReady: false });
+    s.network.connect("me", "z");
     expect(await go(30)).toBe("ジュンビ");
-    z.wish({ do: "ready", ready: true });
+    z.request({ do: "ready", ready: true });
     expect(await go(100)).toMatch(/^ジュンビ あと5[45]秒$/);
-    z.wish({ do: "ready", ready: false });
+    z.request({ do: "ready", ready: false });
     await go(5);
-    s.party!.wish({ do: "ready", ready: true });
+    s.party!.request({ do: "ready", ready: true });
     expect(await go(100)).toMatch(/^ジュンビ ヲ ヤメル あと5[45]秒$/);
     expect(s.played).toEqual([]);
     await go(920);
@@ -629,8 +628,8 @@ describe("部屋が見つかるまで", () => {
     };
     expect(await chosen(3)).toEqual(["[やめる]"]);
     expect(await chosen(220)).toEqual(["この番号で部屋を開く", "[やめる]"]);
-    const z = new Sailor(s.sea, "z", { opens: true, ready: false });
-    s.sea.connect("me", z.id);
+    const z = new Player(s.network, "z", { opensRoom: true, getsReady: false });
+    s.network.connect("me", z.id);
     expect(await chosen(30)).toEqual(["[ジュンビ]", "機体"]);
   });
 });
@@ -652,11 +651,11 @@ describe("部屋の席", () => {
     await seen();
     touch("side0", (r) => r.change!(-1));
     expect(await seen()).toEqual(["セキ ニ ツク", "見学"]);
-    s.party!.wish({ do: "rule", rule: { duel: true } });
+    s.party!.request({ do: "rule", rule: { duel: true } });
     const [z] = ["z", "y"].map((id) => {
-      const sailor = new Sailor(s.sea, id, { ready: false });
-      s.sea.connect("me", id);
-      return sailor;
+      const player = new Player(s.network, id, { getsReady: false });
+      s.network.connect("me", id);
+      return player;
     });
     expect(await seen()).toEqual(["セキ ヲ マツ", "見学"]);
     touch("go", (r) => r.act!());
@@ -665,7 +664,7 @@ describe("部屋の席", () => {
     expect(await seen()).toEqual(["セキ ヲ マツ", "見学"]);
     touch("side0", (r) => r.change!(1));
     expect(await seen()).toEqual(["ジュンビ", "席待ち"]);
-    z!.wish({ do: "stand", hand: 0 });
+    z!.request({ do: "watch", hand: 0 });
     expect(await seen()).toEqual(["ジュンビ", "1組"]);
   });
 });
@@ -689,7 +688,7 @@ describe("部屋でのランダム", () => {
     for (let i = 0; i < 12; i++) s.tick([]);
   };
   const end = (s: Stage): void => {
-    s.party!.wish({ do: "drop", bout: s.party!.plan!.id, on: true });
+    s.party!.request({ do: "stop", bout: s.party!.plan!.id, on: true });
     s.tick([]);
   };
 
@@ -704,7 +703,7 @@ describe("部屋でのランダム", () => {
     }
     s.menu.to("room", "settings");
     press(s, "ok");
-    s.party!.wish({ do: "ready", ready: true });
+    s.party!.request({ do: "ready", ready: true });
     wait(s);
     expect(s.played).toEqual(["live"]);
   });
@@ -725,7 +724,7 @@ describe("部屋でのランダム", () => {
     press(s, "ok", "ok");
     s.menu.to("room", "go");
     press(s, "ok");
-    expect(s.party!.ready).toBe(false);
+    expect(s.party!.isReady).toBe(false);
     expect(s.lots.rolling).toBe(false);
     s.tick([]);
     const [drawn] = seated(s);
@@ -744,7 +743,7 @@ describe("部屋でのランダム", () => {
     const crews: string[][] = [];
     for (let i = 0; i < 6; i++) {
       crews.push(seated(s));
-      s.party!.wish({ do: "ready", ready: true });
+      s.party!.request({ do: "ready", ready: true });
       wait(s);
       expect(s.bouts.at(-1)!.setup.slots.slice(0, 2).map((x) => MACHINES[x!.machine]!.kana)).toEqual(crews.at(-1));
       end(s);
@@ -758,14 +757,14 @@ describe("部屋でのランダム", () => {
 
   it("ほかの人の決着を待つあいだは、結果でも部屋でも、次の試合の行を選んだまま、理由を出して待つ", async () => {
     const s = await enter();
-    s.party!.wish({ do: "ready", ready: true });
+    s.party!.request({ do: "ready", ready: true });
     wait(s);
     s.menu.put([result(s, { ...outcomes[0]!, cfg: s.bouts.at(-1)! })]);
     const off = "ほかの人の決着を待っている";
     expect(s.menu.row).toMatchObject({ id: "again", label: "もう一度戦う", off });
     s.menu.put([room(s)]);
     expect(s.menu.row).toMatchObject({ id: "go", label: "シアイ ヘ", off: "用意をしている" });
-    s.party!.room!.loaded(s.party!.plan!.id);
+    s.party!.room!.reportLoaded(s.party!.plan!.id);
     wait(s);
     Object.defineProperty(s.party!.room!.bout, "over", { value: true });
     s.menu.refresh();
@@ -792,14 +791,14 @@ describe("止めない試合", () => {
     const s = new Stage(shows, () => 0.5);
     const did: string[] = [];
     const row = (id: string, more: Partial<Row> = {}) => (): Row => ({ id, label: id, act: () => void did.push(id), ...more });
-    const voyage = null as unknown as Live["voyage"];
-    const cfg: MatchConfig = { ...outcomes[0]!.cfg, live: { voyage, clock: (t) => t, drawn: () => undefined, state: () => "", leave: row("leave", { sure: "途中で出る" }), rows: () => [row("rematch")()], exits: () => [row("drop")()] } };
+    const playback = null as unknown as Live["playback"];
+    const cfg: MatchConfig = { ...outcomes[0]!.cfg, live: { playback, clock: (t) => t, drawn: () => undefined, state: () => "", leave: row("leave", { sure: "途中で出る" }), rows: () => [row("rematch")()], exits: () => [row("stop")()] } };
     return { s, did, cfg };
   };
   it("メニューにやり直しと編成が無く、抜けるには2回押す", () => {
     const { s, did, cfg } = rig();
     s.menu.put([pause(s, { cfg, training: null, speed: 1, resetTraining: () => undefined })]);
-    expect(s.menu.spec!.rows.map((r) => r.id)).toEqual(["resume", "guide", "settings", "drop", "leave"]);
+    expect(s.menu.spec!.rows.map((r) => r.id)).toEqual(["resume", "guide", "settings", "stop", "leave"]);
     press(s, "up", "ok");
     expect(did).toEqual([]);
     press(s, "ok");

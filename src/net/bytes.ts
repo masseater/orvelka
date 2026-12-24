@@ -1,12 +1,12 @@
-const LONGEST = 100000;
-const WIDEST = 1000;
+const LAST_FRAME = 100000;
+const MOST_FRAMES_AT_ONCE = 1000;
 
 export class Writer {
   private bytes = new Uint8Array(512);
   private view = new DataView(this.bytes.buffer);
   at = 0;
 
-  private room(n: number): number {
+  private reserve(n: number): number {
     const at = this.at;
     this.at += n;
     if (this.at > this.bytes.length) {
@@ -19,17 +19,17 @@ export class Writer {
   }
 
   byte(v: number): void {
-    const at = this.room(1);
+    const at = this.reserve(1);
     this.bytes[at] = v;
   }
 
   hash(v: number): void {
-    const at = this.room(4);
+    const at = this.reserve(4);
     this.view.setUint32(at, v);
   }
 
   time(v: number): void {
-    const at = this.room(8);
+    const at = this.reserve(8);
     this.view.setFloat64(at, v);
   }
 
@@ -94,7 +94,7 @@ export class Reader {
   }
 
   runs(from: number, until: number, put: (frame: number, word: number) => void): void {
-    if (until > LONGEST || until - from > WIDEST) throw new RangeError("広すぎる範囲");
+    if (until > LAST_FRAME || until - from > MOST_FRAMES_AT_ONCE) throw new RangeError("広すぎる範囲");
     for (let f = from; f < until;) {
       const w = this.count();
       const end = f + this.count();

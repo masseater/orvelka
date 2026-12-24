@@ -1,137 +1,171 @@
-import { Bout, type BoutPlan, type Court, GRACE } from "./bout.ts";
+import type { Slot } from "../sim/state.ts";
+import { Bout, type BoutPlan, type Jury, LATE_INPUT_LIMIT_FRAMES } from "./bout.ts";
 import { Reader, Writer } from "./bytes.ts";
 import { Link } from "./link.ts";
-import { type Line, extend, found, heaviest, latest, outranks, parting, prolongs, readLine, soundLine, writeLine } from "./reign.ts";
-import type { Slot } from "../sim/state.ts";
-import { CREW, type Member, type Table, type Wish, admit, agree, closeBout, dismiss, grant, hurry, openTable, sound, tardy, whole } from "./table.ts";
-import type { Pass } from "./timeline.ts";
-import type { Probe, Wire } from "./wire.ts";
+import { OwnLine } from "./ownline.ts";
+import { Pulses } from "./pulses.ts";
+import { type Succession, bestSupportSinceSplit, currentReign, firstSuccession, frameOfSplit, isSuccession, onlyRenewsReign, outranks, readSuccession, succeededBy, writeSuccession } from "./succession.ts";
+import { MOST_MEMBERS, type Member, type Request, type Table, admit, applyRequest, closeBout, isCount, isTable, newTable, notReadyYet, readyEveryone, removeMember, sameResult } from "./table.ts";
+import type { Advance } from "./timeline.ts";
+import type { Transport } from "./transport.ts";
 
-const DOUBT = { bout: 200, rest: 2500 };
-const HEARS = { bout: 500, rest: 2500 };
-const FAINT = { bout: 600, rest: 3000 };
-const LOST = { bout: 1200, rest: 6000 };
-const GONE = 8000;
-const TURN = 250;
-const LATE = 3600;
-const RELAY = 300;
-const SWIFT = 600;
-const AGAIN = 1000;
-const HEFT = { player: [16, 256], spectator: [1, 2] } as const;
-const SLACK = 60;
-const PACE = { player: 12, spectator: 50, rest: 200 };
-const LOADING = 20000;
-const CLOSING = 5000;
-const PATIENCE = 60000;
-const AFTER = 2 ** 31 - 1;
+const CHECK_OWN_LINE_AFTER_MS = { bout: 200, lobby: 2500 };
+const HOST_HEARD_WITHIN_MS = { bout: 500, lobby: 2500 };
+const MEMBER_HEARD_WITHIN_MS = { bout: 600, lobby: 3000 };
+const LOST_AFTER_MS = { bout: 1200, lobby: 6000 };
+const GONE_AFTER_MS = 8000;
+const RELAY_PULSES_WITHIN_MS = 2000;
+const BEAT_EVERY_MS = { player: 12, spectator: 50, lobby: 200 };
+const NEXT_IN_LINE_WAITS_MS = 250;
+const RELIABLE_RETRY_AT_MOST_MS = 3000;
+const WAIT_FOR_TABLE_MS = RELIABLE_RETRY_AT_MOST_MS + 600;
+const RESEND_AFTER_MS = 300;
+const ASK_AGAIN_AFTER_MS = 1000;
+const ASK_AGAIN_TO_JOIN_AFTER_MS = 2000;
+const LOADING_AT_MOST_MS = 20000;
+const AGREE_ON_RESULT_WITHIN_MS = 5000;
+const GET_READY_WITHIN_MS = 60000;
+const CHEAP_REWIND_FRAMES = 60;
+const AFTER_LAST_FRAME = 2 ** 31 - 1;
+const MOST_HOPS = 3;
+
+const SPECTATOR_SUPPORT = { unproven: 1, proven: 2 };
+const OUTWEIGHS_WHOLE_ROOM = MOST_MEMBERS * SPECTATOR_SUPPORT.proven;
+const PLAYER_SUPPORT = { unproven: OUTWEIGHS_WHOLE_ROOM, proven: OUTWEIGHS_WHOLE_ROOM ** 2 };
+
+const BEAT_FROM = { newcomer: 0, sameReign: 1, otherReign: 2 };
 
 type Refusal = "full" | { rev: number };
 
-interface Asked {
+interface NumberedRequest {
   n: number;
-  wish: Wish;
+  request: Request;
 }
 
-type Hello = { k: "hello"; id: string; hops: number; rev: number; name: string; hands: readonly Slot[] };
-type Ask = { k: "wish"; id: string; hops: number; asked: Asked[] };
-type Claim = { k: "claim"; id: string; hops: number; line: Line };
-type Note = Hello | Ask | Claim | { k: "no"; id: string; hops: number; why: Refusal } | { k: "table"; rev: number; line: Line; at: number; table: Table } | { k: "bye" };
+type HelloNote = { k: "hello"; id: string; hops: number; rev: number; name: string; hands: readonly Slot[] };
+type RefusalNote = { k: "no"; id: string; hops: number; why: Refusal };
+type RequestNote = { k: "wish"; id: string; hops: number; asked: NumberedRequest[] };
+type ClaimNote = { k: "claim"; id: string; hops: number; claim: Succession };
+type TableNote = { k: "table"; rev: number; succession: Succession; sentAt: number; table: Table };
+type NoteForHost = HelloNote | RequestNote | ClaimNote;
+type Note = NoteForHost | RefusalNote | TableNote | { k: "bye" };
 
-interface Mate {
+interface Peer {
   id: string;
   link: Link;
-  seal: number;
-  turn: number;
-  told: number;
-  sent: number;
-}
-
-interface Sign {
-  pulse: number;
-  at: number;
-  hears: boolean;
-  beat: number;
-}
-
-interface Absence {
-  at: number;
-  serial: number;
-  silent: boolean;
-  proof: boolean | null;
+  reign: number;
+  revision: number;
+  tableSentAt: number;
+  beatSentAt: number;
 }
 
 export interface RoomOptions {
   rev: number;
   name: string;
   hands: readonly Slot[];
-  opens: number;
-  lead: (plan: BoutPlan) => number;
-  delay: (room: Room) => number;
+  openAfterMs: number;
+  leadTime: (plan: BoutPlan) => number;
+  inputDelay: (room: Room) => number;
   now: () => number;
-  date: () => number;
+  wallClock: () => number;
   random: () => number;
 }
 
+function parseNote(text: string): Note | null {
+  try {
+    const note = JSON.parse(text) as Note | null;
+    return typeof note === "object" ? note : null;
+  } catch {
+    return null;
+  }
+}
+
+const isNumberedRequest = (v: NumberedRequest | null): v is NumberedRequest => !!v && isCount(v.n, 2 ** 31) && !!v.request && typeof v.request === "object";
+
 export class Room {
-  readonly wire: Wire;
+  readonly transport: Transport;
   readonly options: RoomOptions;
   table: Table | null = null;
   bout: Bout | null = null;
   refused: Refusal | null = null;
-  private line: Line | null = null;
-  private reigning = false;
-  private stale = false;
-  private beat = 0;
-  private since = 0;
-  private beatAt: number;
-  private wokenAt: number;
-  private lapse: number;
-  private rousedAt = Number.NaN;
-  private toldAt = Number.NEGATIVE_INFINITY;
-  private probe: Probe | null = null;
-  private probedAt = 0;
-  private readonly absent = new Map<number, Absence>();
-  private flock: readonly number[] = [];
-  private vowed = false;
-  private poll = { at: Number.NaN, beat: 0 };
-  private backedAt = 0;
-  private beating = false;
-  private readonly signs = new Map<number, Sign>();
-  private readonly mates = new Map<string, Mate>();
-  private readonly left = new Set<string>();
-  private asked: Asked[] = [];
-  private askedAt = Number.NEGATIVE_INFINITY;
-  private asks = 0;
-  private ready = 0;
-  private settledAt = 0;
-  private called = -1;
-  private calledAt = 0;
-  private overAt = 0;
-  private readonly bornAt: number;
+  isHost = false;
 
-  constructor(wire: Wire, options: RoomOptions) {
-    this.wire = wire;
+  private readonly createdAt: number;
+  private readonly peers = new Map<string, Peer>();
+  private readonly farewells = new Set<string>();
+  private readonly pulses = new Pulses();
+  private readonly ownLine: OwnLine;
+
+  private succession: Succession | null = null;
+  private lacksTable = false;
+  private tableChangedAt = 0;
+  private hostBeat = 0;
+  private hostHeardAt: number;
+  private aboutToTakeOver = false;
+  private claimForwardedAt = Number.NEGATIVE_INFINITY;
+
+  private followers: readonly number[] = [];
+  private followedAt = 0;
+  private keepsBeating = false;
+  private rollCall = { startedAt: Number.NaN, hostBeat: 0 };
+
+  private openRequests: NumberedRequest[] = [];
+  private requestCount = 0;
+  private requestsSentAt = Number.NEGATIVE_INFINITY;
+
+  private calledBout = -1;
+  private boutCalledAt = 0;
+  private loadedBout = 0;
+  private boutOverAt = 0;
+
+  private activeAt: number;
+  private wallClockLead: number;
+  private wokeAt = Number.NaN;
+  private hostBeatsCountFrom = 0;
+
+  constructor(transport: Transport, options: RoomOptions) {
+    this.transport = transport;
     this.options = options;
-    this.beatAt = this.wokenAt = this.bornAt = options.now();
-    this.lapse = options.date() - options.now();
-    if (!options.opens) this.open();
-    wire.listen({
-      join: (id) => this.join(id),
-      leave: (id) => void this.mates.delete(id),
-      fast: (id, bytes) => this.fast(id, bytes),
-      sure: (id, text) => this.sure(id, text),
+    this.ownLine = new OwnLine(transport);
+    this.hostHeardAt = this.activeAt = this.createdAt = options.now();
+    this.wallClockLead = options.wallClock() - options.now();
+    if (!options.openAfterMs) this.openRoom();
+    transport.listen({
+      connected: (id) => this.peerConnected(id),
+      disconnected: (id) => void this.peers.delete(id),
+      receiveLossy: (id, bytes) => this.receiveBeat(id, bytes),
+      receiveReliable: (id, text) => this.receiveNote(id, text),
     });
   }
 
-  private open(): void {
-    this.table = openTable(this.wire.me, this.options.name, this.options.hands);
-    this.line = found(this.no, Math.floor(this.options.now() / 1000) % 2 ** 31, Math.floor(this.options.random() * 2 ** 32));
-    this.reigning = true;
-    this.settle();
+  tick(): void {
+    const now = this.options.now();
+    this.noticeSleep();
+    this.activeAt = now;
+    const foundNoRoom = !this.table && !this.refused && now - this.createdAt > this.options.openAfterMs;
+    if (foundNoRoom) this.openRoom();
+    if (this.me) {
+      this.watchOwnLine(now);
+      this.tellBoutWhoIsHere(now);
+      if (this.isHost) this.hostRoom(now);
+      else this.takeOverWhenHostIsLost(now);
+      this.reportOwnProgress();
+      if (now - this.requestsSentAt > ASK_AGAIN_AFTER_MS) this.sendRequests();
+      this.sendTableWhereItIsMissing(now);
+    } else if (now - this.requestsSentAt > ASK_AGAIN_TO_JOIN_AFTER_MS) {
+      this.requestsSentAt = now;
+      for (const id of this.peers.keys()) this.askToJoin(id);
+    }
+    for (const peer of this.peers.values()) this.sendBeat(peer, now);
+  }
+
+  leave(): void {
+    for (const id of this.peers.keys()) this.send(id, { k: "bye" });
+    this.transport.close();
   }
 
   get me(): Member | undefined {
-    return this.known(this.wire.me);
+    return this.memberWithId(this.transport.me);
   }
 
   get no(): number {
@@ -139,604 +173,597 @@ export class Room {
   }
 
   get host(): number {
-    return this.line ? latest(this.line).host : -1;
+    return this.succession ? currentReign(this.succession).host : -1;
   }
 
-  get hosting(): boolean {
-    return this.reigning;
+  get reignCount(): number {
+    return this.succession ? this.succession.forgotten + this.succession.reigns.length : 0;
   }
 
-  get waiting(): boolean {
-    return this.asked.length > 0;
-  }
-
-  get reigns(): number {
-    return this.line ? this.line.at + this.line.reigns.length : 0;
-  }
-
-  get running(): boolean {
-    return !!this.bout && !this.bout.over && this.bout.plan.id === this.table?.bout?.id;
-  }
-
-  get patience(): number {
-    return this.table && tardy(this.table).length ? Math.max(0, this.settledAt + PATIENCE - this.options.now()) : Number.NaN;
-  }
-
-  private known(id: string): Member | undefined {
-    return this.table?.members.find((m) => m.id === id);
+  get siteReached(): boolean | null {
+    return this.ownLine.siteReached;
   }
 
   member(no: number): Member | undefined {
     return this.table?.members.find((m) => m.no === no);
   }
 
-  link(no: number): Link | undefined {
-    const m = this.member(no);
-    return m && this.mates.get(m.id)?.link;
-  }
-
-  private get pace(): "bout" | "rest" {
-    return this.running && this.bout!.phase(this.options.now()) > 0 ? "bout" : "rest";
+  private memberWithId(id: string): Member | undefined {
+    return this.table?.members.find((m) => m.id === id);
   }
 
   private get others(): Member[] {
-    return this.table!.members.filter((m) => m.id !== this.wire.me);
+    return this.table!.members.filter((m) => m.id !== this.transport.me);
   }
 
-  private get sole(): boolean {
-    const { length } = this.others.filter((m) => !this.gone(m.no));
-    return !length || (length < 2 && !!this.online);
-  }
-
-  get online(): boolean | null {
-    return this.probe?.alive ?? null;
-  }
-
-  private seated(no: number): boolean {
+  private plays(no: number): boolean {
     const { bout, seats } = this.table!;
-    return (bout?.seats ?? seats.map((q) => q.no)).includes(no);
+    return (bout?.seats ?? seats.map((seat) => seat.no)).includes(no);
   }
 
-  private get proof(): boolean | null {
-    const proofs = [...this.absent.values()].map((a) => a.proof);
-    return proofs.includes(false) ? false : proofs.includes(null) || !proofs.length ? null : true;
-  }
-
-  private ponder(now: number): void {
-    const { absent } = this;
-    const { serial, bout } = this.table!;
-    const due = this.others.filter((m) => !this.parted(m.no)).map((m) => m.no);
-    const away = new Map(due.map((no) => [no, this.quiet(no) > DOUBT[this.pace]] as const).filter(([no, silent]) => silent || !this.signs.get(no)!.hears));
-    for (const [no, a] of absent) if (!away.has(no) && (this.member(no) || a.serial !== serial)) absent.delete(no);
-    const fresh = [...away].filter(([no, silent]) => !absent.has(no) || (silent && !absent.get(no)!.silent));
-    for (const [no, silent] of fresh) absent.set(no, { at: now, serial, silent, proof: null });
-    if (!bout || !away.size) this.probe = null;
-    else if (!this.probe || fresh.length) this.inquire(now);
-    for (const a of absent.values()) a.proof ??= this.online ?? (this.probe && now - a.at >= SWIFT ? false : null);
-  }
-
-  private inquire(now: number): void {
-    if (this.online !== null || !this.probe) this.probedAt = now;
-    this.probe = this.wire.probe();
-  }
-
-  private worth(near: readonly number[]): number {
-    const proven = this.proof ?? near.length > 0;
-    const heft = (no: number): number => HEFT[this.seated(no) ? "player" : "spectator"][Number(proven) as 0 | 1];
-    const short = this.closed && !this.bout!.over;
-    return near.reduce((sum, no) => sum + heft(no), short || !Number.isNaN(this.rousedAt) ? 0 : heft(this.no));
-  }
-
-  private get near(): Member[] {
-    return this.others.filter((m) => this.alive(m.no) && !this.parted(m.no));
-  }
-
-  private get adrift(): boolean {
-    return !this.near.length && this.others.some((m) => !this.gone(m.no));
-  }
-
-  private get closed(): boolean {
-    return !!this.bout && this.bout.plan.id !== this.table!.bout?.id;
-  }
-
-  quiet(no: number): number {
-    return no === this.no ? 0 : this.options.now() - (this.signs.get(no)?.at ?? Number.NEGATIVE_INFINITY);
-  }
-
-  alive(no: number): boolean {
-    return this.quiet(no) < LOST[this.pace];
-  }
-
-  parted(no: number): boolean {
+  link(no: number): Link | undefined {
     const m = this.member(no);
-    return !m || this.left.has(m.id);
+    return m && this.peers.get(m.id)?.link;
   }
 
-  gone(no: number): boolean {
+  private get mode(): "bout" | "lobby" {
+    return this.boutIsRunning && this.bout!.frameAt(this.options.now()) > 0 ? "bout" : "lobby";
+  }
+
+  silentFor(no: number): number {
+    return no === this.no ? 0 : this.options.now() - this.pulses.heardAt(no);
+  }
+
+  isHeard(no: number): boolean {
+    return this.silentFor(no) < LOST_AFTER_MS[this.mode];
+  }
+
+  hasLeft(no: number): boolean {
     const m = this.member(no);
-    if (!m || this.parted(no)) return true;
-    const quiet = this.quiet(no);
-    return quiet > GONE || (quiet > LOST[this.pace] && !this.mates.has(m.id));
+    return !m || this.farewells.has(m.id);
+  }
+
+  isGone(no: number): boolean {
+    const m = this.member(no);
+    if (!m || this.hasLeft(no)) return true;
+    const silence = this.silentFor(no);
+    return silence > GONE_AFTER_MS || (silence > LOST_AFTER_MS[this.mode] && !this.peers.has(m.id));
+  }
+
+  private get heardOthers(): Member[] {
+    return this.others.filter((m) => this.isHeard(m.no) && !this.hasLeft(m.no));
+  }
+
+  private get hearsNobody(): boolean {
+    return !this.heardOthers.length && this.others.some((m) => !this.isGone(m.no));
+  }
+
+  private watchOwnLine(now: number): void {
+    const { boutCount, bout } = this.table!;
+    const away = new Map<number, { silent: boolean }>();
+    for (const { no } of this.others) {
+      const silent = this.silentFor(no) > CHECK_OWN_LINE_AFTER_MS[this.mode];
+      if (!this.hasLeft(no) && (silent || !this.pulses.hearsHost(no))) away.set(no, { silent });
+    }
+    this.ownLine.watch(now, { boutCount, boutIsOn: !!bout, away, isMember: (no) => !!this.member(no) });
   }
 
   private send(to: string, note: Note): void {
-    this.wire.sure(to, JSON.stringify(note));
+    this.transport.sendReliable(to, JSON.stringify(note));
   }
 
-  private toHost(note: Hello | Ask | Claim, from = ""): void {
+  private sendTowardHost(note: NoteForHost, receivedFrom = ""): void {
     const host = this.member(this.host);
-    const direct = host && this.mates.get(host.id);
-    if (direct && this.options.now() - direct.link.heard < LOST[this.pace]) return this.send(host.id, note);
-    if (note.hops < 3) for (const id of this.mates.keys()) if (id !== from && id !== note.id) this.send(id, { ...note, hops: note.hops + 1 });
+    const direct = host && this.peers.get(host.id);
+    const reachesHost = direct && this.options.now() - direct.link.heardAt < LOST_AFTER_MS[this.mode];
+    if (reachesHost) return this.send(host.id, note);
+    if (note.hops >= MOST_HOPS) return;
+    for (const id of this.peers.keys()) if (id !== receivedFrom && id !== note.id) this.send(id, { ...note, hops: note.hops + 1 });
   }
 
-  private join(id: string): void {
+  private receiveNote(from: string, text: string): void {
+    this.noticeSleep();
+    const peer = this.peers.get(from);
+    const note = parseNote(text);
+    if (!peer || !note) return;
+    if (note.k === "table") this.takeTable(peer, note);
+    else if (note.k === "bye") this.hearFarewell(from);
+    else if (note.k === "no") this.hearRefusal(note);
+    else if (typeof note.id === "string" && isCount(note.hops, MOST_HOPS + 1)) {
+      if (this.isHost) this.answerAsHost(note);
+      else if (this.me) this.sendTowardHost(note, from);
+    }
+  }
+
+  private answerAsHost(note: NoteForHost): void {
+    if (note.k === "hello") this.admitOrRefuse(note);
+    else if (note.k === "wish") this.grantRequests(note);
+    else if (note.k === "claim" && isSuccession(note.claim)) this.followIfStronger(note.claim);
+  }
+
+  private hearFarewell(from: string): void {
+    this.farewells.add(from);
+    if (this.memberWithId(from)?.no === this.host) this.hostHeardAt = Number.NEGATIVE_INFINITY;
+  }
+
+  private openRoom(): void {
+    const { name, hands, now, random } = this.options;
+    this.table = newTable(this.transport.me, name, hands);
+    this.succession = firstSuccession(this.no, Math.floor(now() / 1000) % 2 ** 31, Math.floor(random() * 2 ** 32));
+    this.isHost = true;
+    this.applyTable();
+  }
+
+  private peerConnected(id: string): void {
     const link = new Link();
-    link.heard = this.options.now();
-    this.left.delete(id);
-    this.mates.set(id, { id, link, seal: 0, turn: 0, told: Number.NEGATIVE_INFINITY, sent: Number.NEGATIVE_INFINITY });
-    if (!this.me) this.greetings(id);
+    link.heardAt = this.options.now();
+    this.farewells.delete(id);
+    this.peers.set(id, { id, link, reign: 0, revision: 0, tableSentAt: Number.NEGATIVE_INFINITY, beatSentAt: Number.NEGATIVE_INFINITY });
+    if (!this.me) this.askToJoin(id);
   }
 
-  private greetings(to: string): void {
+  private askToJoin(to: string): void {
     const { rev, name, hands } = this.options;
-    this.send(to, { k: "hello", id: this.wire.me, hops: 0, rev, name, hands });
+    this.send(to, { k: "hello", id: this.transport.me, hops: 0, rev, name, hands });
   }
 
-  private sure(id: string, text: string): void {
-    this.stir();
-    let note: Note;
-    try {
-      note = JSON.parse(text) as Note;
-    } catch {
+  private admitOrRefuse(note: HelloNote): void {
+    const peer = this.peers.get(note.id);
+    if (note.rev !== this.options.rev) return this.refuse(note.id, { rev: this.options.rev });
+    if (this.memberWithId(note.id)) return peer && this.sendTable(peer);
+    if (this.table!.members.length >= MOST_MEMBERS) return this.refuse(note.id, "full");
+    admit(this.table!, note.id, note.name, note.hands);
+    this.publishTable();
+  }
+
+  private refuse(id: string, why: Refusal): void {
+    const via = this.peers.has(id) ? [id] : [...this.peers.keys()];
+    for (const to of via) this.send(to, { k: "no", id, hops: 0, why });
+  }
+
+  private hearRefusal(note: RefusalNote): void {
+    if (note.id !== this.transport.me) {
+      if (this.peers.has(note.id)) this.send(note.id, note);
       return;
     }
-    const mate = this.mates.get(id);
-    if (!mate || !note || typeof note !== "object") return;
-    if (note.k === "table") this.adopt(mate, note);
-    else if (note.k === "bye") this.farewell(id);
-    else if (note.k === "no") this.turnedAway(note);
-    else if (typeof note.id !== "string" || !whole(note.hops, 4)) return;
-    else if (!this.reigning) {
-      if (this.me) this.toHost(note, id);
-    } else if (note.k === "hello") this.greet(note);
-    else if (note.k === "wish") this.obey(note);
-    else if (note.k === "claim" && soundLine(note.line)) this.weigh(note.line);
+    if (!this.me) this.refused = note.why === "full" ? "full" : { rev: Number(note.why?.rev) };
   }
 
-  private farewell(id: string): void {
-    this.left.add(id);
-    const m = this.known(id);
-    if (m?.no === this.host) this.beatAt = Number.NEGATIVE_INFINITY;
-  }
-
-  private turnedAway(note: Note & { k: "no" }): void {
-    if (note.id !== this.wire.me) {
-      if (this.mates.has(note.id)) this.send(note.id, note);
-      return;
-    }
-    if (this.me) return;
-    this.refused = note.why === "full" ? "full" : { rev: Number(note.why?.rev) };
-  }
-
-  private greet(note: Hello): void {
-    const t = this.table!;
-    const refuse = (why: Refusal): void => {
-      const to = this.mates.has(note.id) ? [note.id] : [...this.mates.keys()];
-      for (const id of to) this.send(id, { k: "no", id: note.id, hops: 0, why });
-    };
-    if (note.rev !== this.options.rev) return refuse({ rev: this.options.rev });
-    const mate = this.mates.get(note.id);
-    if (this.known(note.id)) return mate && this.tell(mate);
-    if (t.members.length >= CREW) return refuse("full");
-    admit(t, note.id, note.name, note.hands);
-    this.publish();
-  }
-
-  private tell(m: Mate): void {
-    const now = this.options.now();
-    const t = this.table!;
-    m.told = now;
-    const start = t.start !== null && this.bout?.plan.id === t.bout?.id ? this.bout!.zero : t.start;
-    this.send(m.id, { k: "table", rev: this.options.rev, line: this.line!, at: now, table: { ...t, start } });
-  }
-
-  private publish(): void {
-    const { bout } = this.table!;
-    if (bout && bout.id !== this.called) {
-      this.called = bout.id;
-      this.calledAt = this.options.now();
-    }
-    this.table!.turn++;
-    for (const m of this.mates.values()) this.tell(m);
-    this.settle();
-  }
-
-  private adopt(mate: Mate, note: Note & { k: "table" }): void {
-    const { rev, line, table, at } = note;
-    if (rev !== this.options.rev || !sound(table) || !soundLine(line) || !Number.isFinite(at)) return;
-    if (!this.weigh(line, mate.id) && (this.reigning || latest(line).seal !== latest(this.line!).seal)) return;
-    if (!this.stale && this.table && table.turn <= this.table.turn) return;
-    if (table.start !== null) table.start -= Number.isNaN(mate.link.skew) ? at - this.options.now() : mate.link.skew;
-    this.table = table;
-    this.stale = false;
-    this.beatAt = this.options.now();
-    const heard = this.me?.heard ?? 0;
-    this.asks = Math.max(this.asks, heard);
-    this.asked = this.asked.filter((a) => a.n > heard);
-    this.settle();
-  }
-
-  private weigh(line: Line, from = ""): boolean {
-    if (this.line && (!outranks(line, this.line) || !this.yields(line, from))) return false;
-    this.heed(line);
-    return true;
-  }
-
-  private clash(rev: number, crew: number): void {
-    const own = this.table?.members.length ?? 0;
-    if (own > 1 || (own && crew < 2 && rev > this.options.rev)) return;
+  private meetOtherVersion(rev: number, theirMembers: number): void {
+    const ownMembers = this.table?.members.length ?? 0;
+    const theyComeToUs = ownMembers > 1 || (ownMembers === 1 && theirMembers < 2 && rev > this.options.rev);
+    if (theyComeToUs) return;
     this.refused = { rev };
-    this.reigning = false;
-    this.table = this.line = this.bout = null;
+    this.isHost = false;
+    this.table = this.succession = this.bout = null;
   }
 
-  private yields(line: Line, from: string): boolean {
-    if (!this.me || !this.member(this.host)) return true;
+  private publishTable(): void {
+    const { bout } = this.table!;
+    if (bout && bout.id !== this.calledBout) {
+      this.calledBout = bout.id;
+      this.boutCalledAt = this.options.now();
+    }
+    this.table!.revision++;
+    for (const peer of this.peers.values()) this.sendTable(peer);
+    this.applyTable();
+  }
+
+  private sendTable(peer: Peer): void {
+    const sentAt = this.options.now();
+    const t = this.table!;
+    peer.tableSentAt = sentAt;
+    const startsAt = t.startsAt !== null && this.bout?.plan.id === t.bout?.id ? this.bout!.startsAt : t.startsAt;
+    this.send(peer.id, { k: "table", rev: this.options.rev, succession: this.succession!, sentAt, table: { ...t, startsAt } });
+  }
+
+  private sendTableWhereItIsMissing(now: number): void {
+    if (this.lacksTable) return;
+    const reign = currentReign(this.succession!).id;
+    for (const peer of this.peers.values()) {
+      const wasJustSent = now - Math.max(peer.tableSentAt, this.tableChangedAt) < RESEND_AFTER_MS;
+      const isBehind = peer.reign === reign && peer.revision < this.table!.revision;
+      const isBackFromReload = peer.reign === 0 && !!this.memberWithId(peer.id);
+      if (!wasJustSent && (isBehind || isBackFromReload)) this.sendTable(peer);
+    }
+  }
+
+  private takeTable(from: Peer, { rev, succession, sentAt, table }: TableNote): void {
+    if (rev !== this.options.rev || !isTable(table) || !isSuccession(succession) || !Number.isFinite(sentAt)) return;
+    this.followIfStronger(succession, from.id);
+    const isMyHostsTable = !this.isHost && currentReign(succession).id === currentReign(this.succession!).id;
+    const isNews = this.lacksTable || !this.table || table.revision > this.table.revision;
+    if (!isMyHostsTable || !isNews) return;
     const now = this.options.now();
-    if (!this.reigning && this.host !== this.no && now - this.beatAt < LOST[this.pace]) {
-      if ([latest(line).host, this.known(from)?.no].includes(this.host)) return true;
-      if (now - this.toldAt > RELAY) {
-        this.toldAt = now;
-        this.toHost({ k: "claim", id: this.wire.me, hops: 0, line });
-      }
+    if (table.startsAt !== null) table.startsAt -= Number.isNaN(from.link.clockOffset) ? sentAt - now : from.link.clockOffset;
+    this.table = table;
+    this.lacksTable = false;
+    this.hostHeardAt = now;
+    const grantedUntil = this.me?.grantedUntil ?? 0;
+    this.requestCount = Math.max(this.requestCount, grantedUntil);
+    this.openRequests = this.openRequests.filter((r) => r.n > grantedUntil);
+    this.applyTable();
+  }
+
+  private applyTable(): void {
+    const { members, bout: plan, startsAt, lastResult } = this.table!;
+    const now = this.options.now();
+    this.tableChangedAt = now;
+    for (const m of members) this.pulses.expect(m.no, now);
+    if (this.bout && ![plan?.id, lastResult?.bout].includes(this.bout.plan.id)) this.bout = null;
+    const isInIt = !!this.bout && this.bout.plan.id === plan?.id && this.bout.me === this.no;
+    if (!plan || startsAt === null || this.no < 0 || isInIt) return;
+    this.bout = new Bout(plan, this.no, this.isHost, startsAt, () => this.options.inputDelay(this));
+    this.boutOverAt = 0;
+  }
+
+  private followIfStronger(claim: Succession, from = ""): void {
+    if (!this.succession || (outranks(claim, this.succession) && this.agreesToFollow(claim, from))) this.follow(claim);
+  }
+
+  private agreesToFollow(claim: Succession, from: string): boolean {
+    const hasNothingToLose = !this.me || !this.member(this.host);
+    if (hasNothingToLose) return true;
+    const now = this.options.now();
+    const rewind = this.undecidedFrom - frameOfSplit(this.succession!, claim, this.table!.boutCount);
+    if (this.isHost) return this.canJoinAtOnce(claim, rewind) || this.isOutnumberedBy(claim, now);
+    const hostIsHeard = this.host !== this.no && now - this.hostHeardAt < LOST_AFTER_MS[this.mode];
+    if (!hostIsHeard) return rewind <= CHEAP_REWIND_FRAMES;
+    const hostMovedItself = [currentReign(claim).host, this.memberWithId(from)?.no].includes(this.host);
+    if (!hostMovedItself) this.letHostDecide(claim, now);
+    return hostMovedItself;
+  }
+
+  private letHostDecide(claim: Succession, now: number): void {
+    if (now - this.claimForwardedAt <= RESEND_AFTER_MS) return;
+    this.claimForwardedAt = now;
+    this.sendTowardHost({ k: "claim", id: this.transport.me, hops: 0, claim });
+  }
+
+  private canJoinAtOnce(claim: Succession, rewind: number): boolean {
+    const theyAreProven = bestSupportSinceSplit(claim, this.succession!) >= PLAYER_SUPPORT.proven;
+    return !!this.table!.bout && rewind <= LATE_INPUT_LIMIT_FRAMES && (!this.ownLine.workedWhileOthersWereAway || theyAreProven);
+  }
+
+  private isOutnumberedBy(claim: Succession, now: number): boolean {
+    const answerWithin = LOST_AFTER_MS[this.mode];
+    const isUnderway = now - this.rollCall.startedAt < answerWithin * 2;
+    if (!isUnderway) this.rollCall = { startedAt: now, hostBeat: this.hostBeat + 1 };
+    const { startedAt, hostBeat } = this.rollCall;
+    const unknownOrMine = [0, ...this.succession!.reigns.map((r) => r.id)];
+    const mayFollowMe = this.others.filter((m) => !this.isGone(m.no) && unknownOrMine.includes(this.peers.get(m.id)?.reign ?? 0)).map((m) => m.no);
+    const answered = mayFollowMe.filter((no) => this.pulses.hasHeardHostBeat(no, hostBeat));
+    const renewed = this.claimWith(answered);
+    if (outranks(renewed, claim)) {
+      this.beginReign(renewed);
       return false;
     }
-    const cost = this.place - parting(this.line!, line, this.table!.serial);
-    if (!this.reigning) return cost <= SLACK;
-    return (!!this.table!.bout && cost <= GRACE && (!this.proof || heaviest(line, this.line!) >= HEFT.player[1])) || this.outvoted(line, now);
+    const cannotWinAnymore = !outranks(this.claimWith(mayFollowMe), claim);
+    return cannotWinAnymore || now - startedAt >= answerWithin;
   }
 
-  private outvoted(line: Line, now: number): boolean {
-    const wait = LOST[this.pace];
-    if (!(now - this.poll.at < wait * 2)) this.poll = { at: now, beat: this.beat + 1 };
-    const own = [0, ...this.line!.reigns.map((r) => r.seal)];
-    const due = this.others.filter((m) => !this.gone(m.no) && own.includes(this.mates.get(m.id)?.seal ?? 0)).map((m) => m.no);
-    const answer = this.claim(due.filter((no) => this.signs.get(no)!.hears && this.signs.get(no)!.beat >= this.poll.beat));
-    if (outranks(answer, line)) {
-      this.reign(answer);
-      return false;
-    }
-    return now - this.poll.at >= wait || !outranks(this.claim(due), line);
+  private follow(succession: Succession): void {
+    if (this.succession) this.bout?.rewindTo(Math.max(0, frameOfSplit(this.succession, succession, this.bout.plan.nthBout)), false);
+    this.lacksTable ||= !this.succession || !onlyRenewsReign(succession, this.succession);
+    this.succession = succession;
+    this.isHost = false;
+    this.hostBeat = this.hostBeatsCountFrom = 0;
+    this.hostHeardAt = this.options.now();
+    this.ownLine.forget();
+    this.rollCall.startedAt = Number.NaN;
+    this.pulses.forgetWhoHearsHost();
   }
 
-  private heed(line: Line): void {
-    if (this.line) this.bout?.part(Math.max(0, parting(this.line, line, this.bout.plan.serial)), false);
-    this.stale ||= !this.line || !prolongs(line, this.line);
-    this.line = line;
-    this.reigning = false;
-    this.beat = this.since = 0;
-    this.beatAt = this.options.now();
-    this.probe = null;
-    this.absent.clear();
-    this.poll.at = Number.NaN;
-    for (const s of this.signs.values()) s.hears = false;
+  private beginReign(succession: Succession): void {
+    this.succession = succession;
+    this.rollCall.startedAt = Number.NaN;
+    this.pulses.forgetWhoHearsHost();
+    this.followers = [];
   }
 
-  private get place(): number {
+  private claimWith(followers: readonly number[]): Succession {
+    return succeededBy(this.succession!, { host: this.no, support: this.supportFrom(followers), nthBout: this.table!.boutCount, fromFrame: this.undecidedFrom });
+  }
+
+  private get undecidedFrom(): number {
+    const { boutCount, bout } = this.table!;
+    if (this.bout?.plan.nthBout === boutCount) return this.bout.decidedUntil;
+    return bout ? 0 : AFTER_LAST_FRAME;
+  }
+
+  private supportFrom(followers: readonly number[]): number {
+    const proof = this.ownLine.workedWhileOthersWereAway ?? followers.length > 0 ? "proven" : "unproven";
+    const supportOf = (no: number): number => (this.plays(no) ? PLAYER_SUPPORT : SPECTATOR_SUPPORT)[proof];
+    const missedTheEnd = !!this.bout && !this.bout.over && this.bout.plan.id !== this.table!.bout?.id;
+    const justWoke = !Number.isNaN(this.wokeAt);
+    return followers.reduce((sum, no) => sum + supportOf(no), missedTheEnd || justWoke ? 0 : supportOf(this.no));
+  }
+
+  private takeOverWhenHostIsLost(now: number): void {
+    const isNext = this.isNextHost(now);
+    if (isNext && !this.aboutToTakeOver) this.ownLine.askAgain(now);
+    this.aboutToTakeOver = isNext;
+    const ownLineIsCut = this.hearsNobody && !this.siteReached;
+    if (isNext && !this.ownLine.awaitsAnswer(now) && !ownLineIsCut) this.becomeHost(now);
+  }
+
+  private isNextHost(now: number): boolean {
+    const { bout, heardOthers } = this;
+    const lostAfter = LOST_AFTER_MS[this.mode];
+    const comesBeforeMe = (m: Member): boolean => m.no !== this.host && (this.plays(m.no) === this.plays(this.no) ? m.no < this.no : this.plays(m.no));
+    const hasMoreDecided = (m: Member): boolean => !!bout && now - (this.link(m.no)?.heardAt ?? Number.NEGATIVE_INFINITY) < lostAfter && bout.decidedUntil < bout.decidedUntilOf(m.no);
+    const waitMs = lostAfter + (this.lacksTable ? WAIT_FOR_TABLE_MS : 0) + heardOthers.filter(comesBeforeMe).length * NEXT_IN_LINE_WAITS_MS;
+    return now - this.hostHeardAt >= waitMs && !heardOthers.some(hasMoreDecided);
+  }
+
+  private becomeHost(now: number): void {
+    this.aboutToTakeOver = false;
+    this.beginReign(this.claimWith([]));
+    this.followedAt = this.heardOthers.length ? now : this.hostHeardAt;
+    this.isHost = true;
+    this.lacksTable = false;
+    this.hostBeat = this.hostBeatsCountFrom = 0;
+    this.boutCalledAt = now;
+    this.bout?.rewindTo(this.bout.decidedUntil, true);
+    this.publishTable();
+    this.sendRequests();
+  }
+
+  private hostRoom(now: number): void {
     const t = this.table!;
-    return this.bout?.plan.serial === t.serial ? this.bout.final : t.bout ? 0 : AFTER;
+    const { random } = this.options;
+    this.hostHeardAt = now;
+    this.beatWhileFollowed(now);
+    this.startBoutWhenLoaded(now);
+    this.closeBoutWhenAgreed(now);
+    if (this.msUntilReady === 0) {
+      readyEveryone(t, random);
+      this.publishTable();
+    }
+    const removed = this.others.filter((m) => this.isGone(m.no) && removeMember(t, m.no, random));
+    if (removed.length) this.publishTable();
   }
 
-  private claim(near: readonly number[]): Line {
-    return extend(this.line!, { host: this.no, weight: this.worth(near), serial: this.table!.serial, from: this.place });
+  private beatWhileFollowed(now: number): void {
+    const near = this.others.filter((m) => this.silentFor(m.no) < MEMBER_HEARD_WITHIN_MS[this.mode]).map((m) => m.no);
+    this.keepsBeating = near.length > 0 || now - this.followedAt < LOST_AFTER_MS[this.mode] || this.nobodyIsLeftToDisagree;
+    if (this.keepsBeating) this.hostBeat++;
+    this.followers = near.filter((no) => this.pulses.hearsHost(no));
+    if (!this.followers.length) return;
+    this.followedAt = Math.max(...this.followers.map((no) => this.pulses.heardAt(no)));
+    this.wokeAt = Number.NaN;
   }
 
-  private reign(line: Line): void {
-    this.line = line;
-    this.poll.at = Number.NaN;
-    for (const s of this.signs.values()) s.hears = false;
-    this.flock = [];
+  private get nobodyIsLeftToDisagree(): boolean {
+    const remaining = this.others.filter((m) => !this.isGone(m.no)).length;
+    return remaining === 0 || (remaining === 1 && !!this.siteReached);
   }
 
-  private settle(): void {
+  get msUntilReady(): number {
+    return this.table && notReadyYet(this.table).length ? Math.max(0, this.tableChangedAt + GET_READY_WITHIN_MS - this.options.now()) : Number.NaN;
+  }
+
+  private startBoutWhenLoaded(now: number): void {
     const t = this.table!;
-    const now = this.options.now();
-    this.settledAt = now;
-    for (const m of t.members) if (!this.signs.has(m.no)) this.signs.set(m.no, { pulse: 0, at: now, hears: false, beat: 0 });
-    const plan = t.bout;
-    if (this.bout && ![plan?.id, t.last?.bout].includes(this.bout.plan.id)) this.bout = null;
-    if (plan && t.start !== null && this.no >= 0 && (this.bout?.plan.id !== plan.id || this.bout.me !== this.no)) {
-      this.bout = new Bout(plan, this.no, this.reigning, t.start, () => this.options.delay(this));
-      this.overAt = 0;
-    }
+    if (!t.bout || t.startsAt !== null || !t.loaded.length) return;
+    if (this.isWaitingForPlayers(t.loaded) && now - this.boutCalledAt < LOADING_AT_MOST_MS) return;
+    t.startsAt = now + this.options.leadTime(t.bout);
+    this.publishTable();
   }
 
-  wish(wish: Wish): void {
-    this.asked.push({ n: ++this.asks, wish });
-    this.ask();
-  }
-
-  loaded(bout: number): void {
-    this.ready = bout;
-    this.report();
-  }
-
-  private ask(): void {
-    if (!this.asked.length || !this.me) return;
-    this.askedAt = this.options.now();
-    const note: Ask = { k: "wish", id: this.wire.me, hops: 0, asked: this.asked };
-    if (!this.reigning) return this.toHost(note);
-    this.asked = [];
-    this.obey(note);
-  }
-
-  private obey(note: Ask): void {
-    const t = this.table!;
-    const m = this.known(note.id);
-    if (!m || !Array.isArray(note.asked)) return;
-    let news = false;
-    for (const a of note.asked) {
-      if (!a || !whole(a.n, 2 ** 31) || a.n <= m.heard || !a.wish || typeof a.wish !== "object") continue;
-      m.heard = a.n;
-      news = true;
-      if (a.wish.do !== "done" || a.wish.seal === latest(this.line!).seal) grant(t, m, a.wish, this.host, this.options.random);
-    }
-    if (news) this.publish();
-  }
-
-  private report(): void {
-    const b = this.table?.bout;
-    const no = this.no;
-    if (!b || no < 0) return;
-    const insist = (wish: Wish): void => {
-      const said = this.asked.find((a) => a.wish.do === wish.do);
-      if (said && JSON.stringify(said.wish) === JSON.stringify(wish)) return;
-      this.asked = this.asked.filter((a) => a !== said);
-      this.wish(wish);
-    };
-    if (this.ready === b.id && !this.table!.loaded.includes(no)) insist({ do: "loaded", bout: b.id });
-    const verdict = this.bout?.over && this.bout.plan.id === b.id ? this.bout.verdict() : null;
-    if (!verdict) this.asked = this.asked.filter((a) => a.wish.do !== "done");
-    else if (!this.table!.done.some((d) => d.no === no && agree(d.verdict, verdict))) insist({ do: "done", verdict, seal: latest(this.line!).seal });
-  }
-
-  private court(now: number): Court | null {
-    if (!this.reigning || this.bout!.plan.serial !== this.table!.serial) return null;
-    const seal = latest(this.line!).seal;
-    const witnesses = new Set([this.no]);
-    let sitting = false;
-    for (const m of this.mates.values()) {
-      const no = this.known(m.id)?.no;
-      const quiet = now - m.link.heard;
-      if (no === undefined || quiet > LOST.bout) continue;
-      witnesses.add(no);
-      sitting ||= quiet < HEARS.bout && m.seal === seal && this.signs.get(no)!.hears;
-    }
-    if (sitting) return { witnesses, alone: false };
-    const alone = this.sole && now - this.backedAt > LOST.bout;
-    return alone ? { witnesses, alone } : null;
-  }
-
-  play(to: number, read: (slot: number) => number): Pass {
-    const now = this.options.now();
-    if (this.reigning && this.online && !this.flock.some((no) => this.seated(no))) this.bout!.vouch(now);
-    return this.bout!.tick(now, to, read, this.court(now));
-  }
-
-  follow(): void {
-    const now = this.options.now();
-    this.bout!.follow(now, this.court(now));
-  }
-
-  private stir(): void {
-    const now = this.options.now();
-    const lapse = this.options.date() - now;
-    const nap = now - this.wokenAt;
-    if (nap > LOST[this.pace]) {
-      this.wokenAt = now;
-      for (const s of this.signs.values()) s.at = Math.min(now, s.at + nap);
-      this.rouse();
-    } else if (lapse - this.lapse > LOST.bout) this.rouse();
-    this.lapse = lapse;
-  }
-
-  private rouse(): void {
-    this.rousedAt = this.options.now();
-    this.since = this.beat + 1;
-    this.flock = [];
-    for (const s of this.signs.values()) s.hears = false;
-    if (!this.reigning) this.beatAt = this.rousedAt;
-  }
-
-  tick(): void {
-    const now = this.options.now();
-    this.stir();
-    this.wokenAt = now;
-    if (!this.table && !this.refused && now - this.bornAt > this.options.opens) this.open();
-    if (!this.me) {
-      if (now - this.askedAt > AGAIN * 2) {
-        this.askedAt = now;
-        for (const id of this.mates.keys()) this.greetings(id);
-      }
-    } else {
-      this.ponder(now);
-      if (this.bout) {
-        const rest = this.bout.plan.seats.filter((n): n is number => n !== null && n !== this.no);
-        this.bout.gone = new Set(rest.filter((n) => this.gone(n)));
-        const cut = !!this.probe && !this.online;
-        this.bout.near = new Set(cut ? [] : rest.filter((n) => this.alive(n)));
-        if (cut && this.adrift) this.bout.deafen(now - Math.min(...this.others.map((m) => this.quiet(m.no))), now);
-      }
-      if (this.reigning) this.keep(now);
-      else this.succeed(now);
-      this.report();
-      if (now - this.askedAt > AGAIN) this.ask();
-      this.pass(now);
-    }
-    for (const m of this.mates.values()) this.beatTo(m, now);
-  }
-
-  private pass(now: number): void {
-    if (this.stale) return;
-    const seal = latest(this.line!).seal;
-    const t = this.table!;
-    for (const m of this.mates.values()) {
-      if (now - Math.max(m.told, this.settledAt) < RELAY) continue;
-      if (m.seal === seal ? m.turn < t.turn : m.seal === 0 && this.known(m.id)) this.tell(m);
-    }
-  }
-
-  private keep(now: number): void {
-    const t = this.table!;
-    this.beatAt = now;
-    const near = this.others.filter((m) => this.quiet(m.no) < FAINT[this.pace]).map((m) => m.no);
-    this.beating = near.length > 0 || now - this.backedAt < LOST[this.pace] || this.sole;
-    if (this.beating) this.beat++;
-    this.flock = near.filter((no) => this.signs.get(no)!.hears);
-    if (this.flock.length) {
-      this.backedAt = Math.max(...this.flock.map((no) => this.signs.get(no)!.at));
-      this.rousedAt = Number.NaN;
-    }
-    this.launch(now);
-    this.conclude(now);
-    if (this.patience === 0) {
-      hurry(t, this.options.random);
-      this.publish();
-    }
-    if (this.others.filter((m) => this.gone(m.no) && dismiss(t, m.no, this.options.random)).length) this.publish();
-  }
-
-  private awaited(answered: readonly number[]): boolean {
-    return this.table!.bout!.seats.some((n) => n !== null && this.alive(n) && !answered.includes(n));
-  }
-
-  private launch(now: number): void {
-    const t = this.table!;
-    if (!t.bout || t.start !== null || !t.loaded.length) return;
-    if (this.awaited(t.loaded) && now - this.calledAt < LOADING) return;
-    t.start = now + this.options.lead(t.bout);
-    this.publish();
-  }
-
-  private conclude(now: number): void {
+  private closeBoutWhenAgreed(now: number): void {
     const t = this.table!;
     if (!t.bout) return;
-    if (t.dropped.length && t.bout.seats.every((n) => n === null || t.dropped.includes(n) || this.gone(n))) {
+    const everyoneWantsToStop = t.wantToStop.length > 0 && t.bout.seats.every((no) => no === null || t.wantToStop.includes(no) || this.isGone(no));
+    if (everyoneWantsToStop) {
       closeBout(t, null, this.options.random);
-      return this.publish();
+      return this.publishTable();
     }
     if (!this.bout?.over || this.bout.plan.id !== t.bout.id) return;
-    this.overAt ||= now;
-    const verdict = this.bout.verdict();
-    if (this.awaited(t.done.filter((d) => agree(d.verdict, verdict)).map((d) => d.no)) && now - this.overAt < CLOSING) return;
-    closeBout(t, verdict, this.options.random);
-    this.publish();
+    this.boutOverAt ||= now;
+    const result = this.bout.result();
+    const agreed = t.results.filter((r) => sameResult(r.result, result)).map((r) => r.no);
+    if (this.isWaitingForPlayers(agreed) && now - this.boutOverAt < AGREE_ON_RESULT_WITHIN_MS) return;
+    closeBout(t, result, this.options.random);
+    this.publishTable();
   }
 
-  private ripe(now: number): boolean {
-    const { near, bout } = this;
-    const lost = LOST[this.pace];
-    const ahead = (m: Member): boolean => !!bout && now - (this.link(m.no)?.heard ?? Number.NEGATIVE_INFINITY) < lost && bout.final < bout.finalOf(m.no);
-    const before = (m: Member): boolean => m.no !== this.host && (this.seated(m.no) === this.seated(this.no) ? m.no < this.no : this.seated(m.no));
-    return now - this.beatAt >= lost + (this.stale ? LATE : 0) + near.filter(before).length * TURN && !near.some(ahead);
+  private isWaitingForPlayers(answered: readonly number[]): boolean {
+    return this.table!.bout!.seats.some((no) => no !== null && this.isHeard(no) && !answered.includes(no));
   }
 
-  private succeed(now: number): void {
-    const ripe = this.ripe(now);
-    if (ripe && !this.vowed && this.probe) this.inquire(now);
-    this.vowed = ripe;
-    if (!ripe || (this.probe?.alive === null && now - this.probedAt < SWIFT) || (this.adrift && !this.online)) return;
-    this.vowed = false;
-    this.reign(this.claim([]));
-    this.backedAt = this.near.length ? now : this.beatAt;
-    this.reigning = true;
-    this.stale = false;
-    this.beat = this.since = 0;
-    this.calledAt = now;
-    this.bout?.part(this.bout.final, true);
-    this.publish();
-    this.ask();
+  get hasOpenRequests(): boolean {
+    return this.openRequests.length > 0;
   }
 
-  private beatTo(m: Mate, now: number): void {
-    const to = this.known(m.id)?.no;
-    const seats = this.bout && this.table?.bout?.id === this.bout.plan.id ? this.bout.plan.seats : null;
-    const pace = !seats ? PACE.rest : seats.includes(this.no) && seats.includes(to!) ? PACE.player : PACE.spectator;
-    if (now - m.sent < pace) return;
-    m.sent = now;
-    const w = new Writer();
-    m.link.write(w, now);
-    if (!this.me) {
-      w.byte(0);
-      return this.wire.fast(m.id, w.done());
+  request(request: Request): void {
+    this.openRequests.push({ n: ++this.requestCount, request });
+    this.sendRequests();
+  }
+
+  private sendRequests(): void {
+    if (!this.openRequests.length || !this.me) return;
+    this.requestsSentAt = this.options.now();
+    const note: RequestNote = { k: "wish", id: this.transport.me, hops: 0, asked: this.openRequests };
+    if (!this.isHost) return this.sendTowardHost(note);
+    this.openRequests = [];
+    this.grantRequests(note);
+  }
+
+  private grantRequests({ id, asked }: RequestNote): void {
+    const m = this.memberWithId(id);
+    if (!m || !Array.isArray(asked)) return;
+    const grantedBefore = m.grantedUntil;
+    for (const { n, request } of asked.filter(isNumberedRequest)) {
+      if (n <= m.grantedUntil) continue;
+      m.grantedUntil = n;
+      const isFromOtherReign = request.do === "finish" && request.reign !== currentReign(this.succession!).id;
+      if (!isFromOtherReign) applyRequest(this.table!, m, request, this.host, this.options.random);
     }
-    const { seal } = latest(this.line!);
-    w.byte(m.seal === seal ? 1 : 2);
-    if (m.seal !== seal) {
+    if (m.grantedUntil > grantedBefore) this.publishTable();
+  }
+
+  reportLoaded(bout: number): void {
+    this.loadedBout = bout;
+    this.reportOwnProgress();
+  }
+
+  private reportOwnProgress(): void {
+    const { no, table } = this;
+    if (!table?.bout || no < 0) return;
+    const { id } = table.bout;
+    if (this.loadedBout === id && !table.loaded.includes(no)) this.insist({ do: "loaded", bout: id });
+    const result = this.bout?.over && this.bout.plan.id === id ? this.bout.result() : null;
+    if (!result) this.openRequests = this.openRequests.filter((r) => r.request.do !== "finish");
+    else if (!this.table!.results.some((r) => r.no === no && sameResult(r.result, result))) this.insist({ do: "finish", result, reign: currentReign(this.succession!).id });
+  }
+
+  private insist(request: Request): void {
+    const asked = this.openRequests.find((r) => r.request.do === request.do);
+    if (asked && JSON.stringify(asked.request) === JSON.stringify(request)) return;
+    this.openRequests = this.openRequests.filter((r) => r !== asked);
+    this.request(request);
+  }
+
+  get boutIsRunning(): boolean {
+    return !!this.bout && !this.bout.over && this.bout.plan.id === this.table?.bout?.id;
+  }
+
+  advanceBout(to: number, read: (slot: number) => number): Advance {
+    const now = this.options.now();
+    const playersFollow = this.followers.some((no) => this.plays(no));
+    if (this.isHost && this.siteReached && !playersFollow) this.bout!.countOwnInputs(now);
+    return this.bout!.advance(now, to, read, this.jury(now));
+  }
+
+  settleBout(): void {
+    const now = this.options.now();
+    this.bout!.settle(now, this.jury(now));
+  }
+
+  private jury(now: number): Jury | null {
+    const judgesThisBout = this.isHost && this.bout!.plan.nthBout === this.table!.boutCount;
+    if (!judgesThisBout) return null;
+    const reign = currentReign(this.succession!).id;
+    const witnesses = new Set([this.no]);
+    let isFollowed = false;
+    for (const peer of this.peers.values()) {
+      const no = this.memberWithId(peer.id)?.no;
+      const silence = now - peer.link.heardAt;
+      if (no === undefined || silence > LOST_AFTER_MS.bout) continue;
+      witnesses.add(no);
+      isFollowed ||= silence < HOST_HEARD_WITHIN_MS.bout && peer.reign === reign && this.pulses.hearsHost(no);
+    }
+    if (isFollowed) return { witnesses, hostIsAlone: false };
+    const hostIsAlone = this.nobodyIsLeftToDisagree && now - this.followedAt > LOST_AFTER_MS.bout;
+    return hostIsAlone ? { witnesses, hostIsAlone } : null;
+  }
+
+  private tellBoutWhoIsHere(now: number): void {
+    if (!this.bout) return;
+    const otherPlayers = this.bout.plan.seats.filter((no): no is number => no !== null && no !== this.no);
+    this.bout.goneMembers = new Set(otherPlayers.filter((no) => this.isGone(no)));
+    this.bout.heardMembers = new Set(this.ownLine.isInDoubt ? [] : otherPlayers.filter((no) => this.isHeard(no)));
+    if (this.ownLine.isInDoubt && this.hearsNobody) this.bout.hearNothingSince(now - Math.min(...this.others.map((m) => this.silentFor(m.no))), now);
+  }
+
+  private noticeSleep(): void {
+    const now = this.options.now();
+    const wallClockLead = this.options.wallClock() - now;
+    const stoodStillFor = now - this.activeAt;
+    const pageWasFrozen = stoodStillFor > LOST_AFTER_MS[this.mode];
+    const clockStoppedInSleep = wallClockLead - this.wallClockLead > LOST_AFTER_MS.bout;
+    this.wallClockLead = wallClockLead;
+    if (pageWasFrozen) {
+      this.activeAt = now;
+      this.pulses.skipTime(stoodStillFor, now);
+    }
+    if (pageWasFrozen || clockStoppedInSleep) this.forgetWhoFollowed(now);
+  }
+
+  private forgetWhoFollowed(now: number): void {
+    this.wokeAt = now;
+    this.hostBeatsCountFrom = this.hostBeat + 1;
+    this.followers = [];
+    this.pulses.forgetWhoHearsHost();
+    if (!this.isHost) this.hostHeardAt = now;
+  }
+
+  private sendBeat(peer: Peer, now: number): void {
+    const to = this.memberWithId(peer.id)?.no;
+    if (now - peer.beatSentAt < this.beatEveryMs(to)) return;
+    peer.beatSentAt = now;
+    const w = new Writer();
+    peer.link.write(w, now);
+    if (!this.me) w.byte(BEAT_FROM.newcomer);
+    else {
+      this.writeReign(w, peer);
+      w.count(this.hostBeat);
+      const iHearHost = this.isHost ? this.keepsBeating : this.host !== this.no && now - this.hostHeardAt < HOST_HEARD_WITHIN_MS[this.mode];
+      this.pulses.write(w, now, this.no, iHearHost, this.others.filter((m) => this.silentFor(m.no) < RELAY_PULSES_WITHIN_MS).map((m) => m.no));
+      if (this.bout && to !== undefined) this.bout.write(w, to);
+    }
+    this.transport.sendLossy(peer.id, w.done());
+  }
+
+  private beatEveryMs(to: number | undefined): number {
+    if (!this.bout || this.table?.bout?.id !== this.bout.plan.id) return BEAT_EVERY_MS.lobby;
+    const { seats } = this.bout.plan;
+    return seats.includes(this.no) && seats.includes(to!) ? BEAT_EVERY_MS.player : BEAT_EVERY_MS.spectator;
+  }
+
+  private writeReign(w: Writer, peer: Peer): void {
+    const { id } = currentReign(this.succession!);
+    if (peer.reign === id) w.byte(BEAT_FROM.sameReign);
+    else {
+      w.byte(BEAT_FROM.otherReign);
       w.hash(this.options.rev);
       w.byte(this.table!.members.length);
-      writeLine(w, this.line!);
+      writeSuccession(w, this.succession!);
     }
-    w.hash(seal);
-    w.count(this.stale ? 0 : this.table!.turn);
-    w.count(this.beat);
-    const signs = this.others.filter((x) => this.quiet(x.no) < 2000).map((x) => ({ no: x.no, ...this.signs.get(x.no)! }));
-    signs.push({ no: this.no, pulse: Math.floor(now / 100) % 2 ** 27, at: now, beat: this.beat, hears: this.reigning ? this.beating : this.host !== this.no && now - this.beatAt < HEARS[this.pace] });
-    w.byte(signs.length);
-    for (const s of signs) {
-      w.count(s.no);
-      w.count(s.pulse * 2 + Number(s.hears));
-    }
-    if (this.bout && to !== undefined) this.bout.write(w, to);
-    this.wire.fast(m.id, w.done());
+    w.hash(id);
+    w.count(this.lacksTable ? 0 : this.table!.revision);
   }
 
-  private fast(id: string, bytes: Uint8Array): void {
-    const m = this.mates.get(id);
-    if (!m) return;
+  private receiveBeat(from: string, bytes: Uint8Array): void {
+    const peer = this.peers.get(from);
+    if (!peer) return;
     try {
-      this.hear(m, new Reader(bytes));
+      this.readBeat(peer, new Reader(bytes));
     } catch (e) {
       if (!(e instanceof RangeError)) throw e;
     }
   }
 
-  private hear(m: Mate, r: Reader): void {
-    this.stir();
+  private readBeat(peer: Peer, r: Reader): void {
+    this.noticeSleep();
     const now = this.options.now();
-    const fresh = m.link.read(r, now);
-    const kind = r.byte();
-    const rev = kind === 2 ? r.hash() : this.options.rev;
-    const crew = kind === 2 ? r.byte() : 0;
-    if (rev !== this.options.rev) return this.clash(rev, crew);
-    const line = kind === 2 ? readLine(r) : null;
-    const seal = kind ? r.hash() : 0;
-    const turn = kind ? r.count() : 0;
-    if (fresh) Object.assign(m, { seal, turn });
-    if (!kind || !this.me) return;
-    if (fresh && line) this.weigh(line, m.id);
-    const agreed = seal === latest(this.line!).seal;
-    const beat = r.count();
-    if (agreed && !this.reigning && beat > this.beat) {
-      this.beat = beat;
-      this.beatAt = now;
-      if (now - this.rousedAt > LOST.bout) this.rousedAt = Number.NaN;
+    const isNewest = peer.link.read(r, now);
+    const beatFrom = r.byte();
+    let claim: Succession | null = null;
+    if (beatFrom === BEAT_FROM.otherReign) {
+      const rev = r.hash();
+      const theirMembers = r.byte();
+      if (rev !== this.options.rev) return this.meetOtherVersion(rev, theirMembers);
+      claim = readSuccession(r);
     }
-    const from = this.known(m.id)?.no;
-    for (let n = r.byte(); n > 0; n--) {
-      const no = r.count();
-      const v = r.count();
-      const pulse = v >>> 1;
-      const old = this.signs.get(no);
-      if (no === this.no || (no === from ? !fresh : old && pulse <= old.pulse)) continue;
-      this.signs.set(no, { pulse, at: now, hears: agreed && beat >= this.since && (v & 1) === 1, beat });
-    }
-    if (from !== undefined && this.bout && r.left && r.hash() === this.bout.plan.id) this.bout.read(r, from, agreed, m.link.skew, now);
+    const isMember = beatFrom !== BEAT_FROM.newcomer;
+    const reign = isMember ? r.hash() : 0;
+    const revision = isMember ? r.count() : 0;
+    if (isNewest) Object.assign(peer, { reign, revision });
+    if (!isMember || !this.me) return;
+    if (isNewest && claim) this.followIfStronger(claim, peer.id);
+    const sameReign = reign === currentReign(this.succession!).id;
+    const hostBeat = r.count();
+    if (sameReign && !this.isHost && hostBeat > this.hostBeat) this.hearHostBeat(hostBeat, now);
+    const sender = this.memberWithId(peer.id)?.no;
+    this.pulses.read(r, now, { me: this.no, sender, isNewest, hostBeat, hostBeatCounts: sameReign && hostBeat >= this.hostBeatsCountFrom });
+    if (sender !== undefined && this.bout && r.left && r.hash() === this.bout.plan.id) this.bout.read(r, sender, sameReign, peer.link.clockOffset, now);
   }
 
-  quit(): void {
-    for (const id of this.mates.keys()) this.send(id, { k: "bye" });
-    this.wire.close();
+  private hearHostBeat(hostBeat: number, now: number): void {
+    this.hostBeat = hostBeat;
+    this.hostHeardAt = now;
+    if (now - this.wokeAt > LOST_AFTER_MS.bout) this.wokeAt = Number.NaN;
   }
 }

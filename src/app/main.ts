@@ -1,14 +1,14 @@
 import { Cpu } from "../ai/cpu.ts";
-import { Pulse } from "../net/pulse.ts";
+import { BackgroundTicker } from "../net/ticker.ts";
 import { SYSTEM } from "../tuning.ts";
 import { fatal } from "../ui/fatal.ts";
 import { loadTypeface } from "../ui/typeface.ts";
 import "../ui/style.css";
 import { createRenderer } from "../view/arena.ts";
-import { settleAddress } from "./edition.ts";
+import { hideVersionInAddress } from "./edition.ts";
 import { Shell } from "./shell.ts";
 
-settleAddress();
+hideVersionInAddress();
 const q = new URLSearchParams(location.search);
 const manual = q.has("manual");
 const filming = q.has("film");
@@ -88,10 +88,10 @@ if (shell && (await opened(shell))) {
     if (failed < GIVE_UP) requestAnimationFrame(loop);
     turn(now);
   };
-  const pulse = new Pulse(() => {
+  const pulse = new BackgroundTicker(() => {
     if (keep()) turn(performance.now(), true);
   });
-  const keep = (): boolean => (pulse.on = document.hidden && shell.party !== null && failed < GIVE_UP);
+  const keep = (): boolean => (pulse.running = document.hidden && shell.party !== null && failed < GIVE_UP);
   document.addEventListener("visibilitychange", keep);
   let fake = 0;
   const drive = (n: number, show = true): void => {

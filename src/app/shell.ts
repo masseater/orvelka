@@ -2,8 +2,8 @@ import type { CanvasTarget, WebGPURenderer } from "three/webgpu";
 import type { Mood } from "../audio/music.ts";
 import { Sound } from "../audio/sound.ts";
 import type { BoutPlan } from "../net/bout.ts";
-import { codeIn, linkTo } from "../net/code.ts";
-import { Mesh, type Ticket, lastTicket, tabTicket, tearTicket } from "../net/mesh.ts";
+import { codeFromHash, inviteLink } from "../net/code.ts";
+import { Mesh, type Ticket, discardTicket, ticketOfLastTab, ticketOfThisTab } from "../net/mesh.ts";
 import { STAGES } from "../sim/stage.ts";
 import { MACHINES } from "../tuning.ts";
 import { Booth, type Lever } from "../ui/booth.ts";
@@ -12,14 +12,14 @@ import type { Icon } from "../ui/icons.ts";
 import { Signals } from "../ui/online.ts";
 import { Sheet } from "../ui/sheet.ts";
 import { quarry } from "../view/quarry.ts";
+import { Autopilot } from "./autopilot.ts";
 import { Bench } from "./bench.ts";
 import { desk } from "./desk.ts";
 import { DEVICE_NAME, Devices } from "./devices.ts";
-import { openEdition, outdated } from "./edition.ts";
+import { isOutdated, openVersion } from "./edition.ts";
 import { Fit } from "./fit.ts";
 import { ANY, type Form, type Kind, formOf, sortie } from "./form.ts";
 import { Foundry, crew } from "./foundry.ts";
-import { Helm } from "./helm.ts";
 import { Logbook } from "./logbook.ts";
 import { Lots } from "./lots.ts";
 import { Match, type MatchConfig, type Mode } from "./match.ts";
@@ -32,13 +32,13 @@ import { keyOf } from "./screens/app.ts";
 import { measured } from "./screens/bench.ts";
 import { drilled } from "./screens/drills.ts";
 import { firstRow, home, title } from "./screens/home.ts";
-import { embark, handsOf, matchHands, online, room } from "./screens/online.ts";
+import { handsOf, matchHands, online, onlineMatch, room } from "./screens/online.ts";
 import { SPEEDS, pause } from "./screens/pause.ts";
 import { result } from "./screens/result.ts";
 import { setup } from "./screens/setup.ts";
 import { Showroom, type Vantage } from "./showroom.ts";
 import { Stopwatch } from "./stopwatch.ts";
-import { Vigil } from "./vigil.ts";
+import { ScreenWakeLock } from "./wakelock.ts";
 
 const POSE: Record<Pose, Vantage> = {
   title: { shift: 0.31, near: 66, rise: 0 }, home: { shift: 0.21, near: 62, rise: 0 }, setup: { shift: 0.04, near: 68, rise: 0.085 }, room: { shift: 0.1, near: 74, rise: 0.085 },
@@ -85,7 +85,7 @@ export class Shell implements App {
   blocked = false;
   silent = false;
   party: Party | null = null;
-  private helm: Helm | null = null;
+  private autopilot: Autopilot | null = null;
   private signals: Signals;
   private readonly booth: Booth;
   private room: Showroom | null = null;
@@ -94,7 +94,7 @@ export class Shell implements App {
   private lobby: Frame[] = [];
   private report: Frame[] | null = null;
   private foundry = new Foundry();
-  private vigil = new Vigil();
+  private wakeLock = new ScreenWakeLock();
   private veil = document.createElement("div");
   private note = document.createElement("p");
   private now = 0;
@@ -123,7 +123,7 @@ export class Shell implements App {
     this.devices = new Devices(this.save.bindings);
     this.devices.touch = () => {
       this.sound.start();
-      this.vigil.touch(this.now);
+      this.wakeLock.touch(this.now);
     };
     this.devices.paste = (text) => this.menu.paste(text);
     this.menu = new Menu((k) => this.blip(k));
@@ -332,8 +332,8 @@ export class Shell implements App {
   }
 
   private rejoin(): boolean {
-    const ticket = tabTicket();
-    if (!ticket || ticket.code !== codeIn(location.hash)) return false;
+    const ticket = ticketOfThisTab();
+    if (!ticket || ticket.code !== codeFromHash(location.hash)) return false;
     this.begun = true;
     if (!history.state) history.pushState(HELD, "");
     this.menu.put([home(this), online(this, ticket.code)]);
@@ -347,15 +347,15 @@ export class Shell implements App {
   }
 
   get lastRoom(): string {
-    return lastTicket()?.code ?? "";
+    return ticketOfLastTab()?.code ?? "";
   }
 
   returnRoom(): void {
-    this.reclaim(lastTicket()!);
+    this.reclaim(ticketOfLastTab()!);
   }
 
   private invited(): void {
-    const code = codeIn(location.hash);
+    const code = codeFromHash(location.hash);
     if (this.party) {
       if (code === this.party.code) return;
       this.mark(this.party.code);
@@ -365,21 +365,21 @@ export class Shell implements App {
 
   private mark(code: string): void {
     const page = location.href.split("#")[0]!;
-    history.replaceState(history.state, "", code ? linkTo(code, page) : page);
+    history.replaceState(history.state, "", code ? inviteLink(code, page) : page);
   }
 
-  enterRoom(code: string, founder: boolean, opens = founder ? 0 : Number.POSITIVE_INFINITY): void {
+  enterRoom(code: string, founder: boolean, openAfterMs = founder ? 0 : Number.POSITIVE_INFINITY): void {
     const { name, hands, delay } = this.save.online;
     this.party?.close();
     const party: Party = new Party({
-      code, founder, opens, name, delay, rev: ROOM_REV, hands: handsOf(this, hands),
-      reach: async (at, first) => {
-        const [span, old] = await Promise.all([Mesh.reach(at, first), opens ? false : outdated()]);
-        if (!old || this.party !== party) return span;
+      code, founder, openAfterMs, name, inputDelay: delay, rev: ROOM_REV, hands: handsOf(this, hands),
+      connect: async (at, first) => {
+        const [connection, old] = await Promise.all([Mesh.enter(at, first), openAfterMs ? false : isOutdated()]);
+        if (!old || this.party !== party) return connection;
         this.desk.reload();
         return new Promise(() => undefined);
       },
-      shift: (rev) => openEdition(rev, code), now: () => performance.now(), date: () => Date.now(), random: Math.random,
+      moveToVersion: (rev) => openVersion(rev, code), now: () => performance.now(), wallClock: () => Date.now(), random: Math.random,
     });
     this.party = party;
     this.mark(code);
@@ -389,7 +389,7 @@ export class Shell implements App {
   leaveRoom(): void {
     this.party?.close();
     this.party = null;
-    tearTicket();
+    discardTicket();
     this.mark("");
     if (this.match) this.leave("online");
     else this.menu.to("online");
@@ -397,25 +397,25 @@ export class Shell implements App {
 
   private board(p: Party, plan: BoutPlan): void {
     const { devices } = this;
-    const helm = new Helm(plan.levels, { now: () => performance.now(), hidden: () => document.hidden, focused: () => document.hasFocus(), busy: () => devices.away });
-    this.helm = helm;
+    const autopilot = new Autopilot(plan.cpuLevels, { now: () => performance.now(), hidden: () => document.hidden, focused: () => document.hasFocus(), inMenu: () => devices.away });
+    this.autopilot = autopilot;
     devices.refuse("cancel");
     this.signals.clear();
     this.blip("ready");
-    this.play(embark(this, p, plan, (slot, own) => helm.read(slot, devices.read(own))));
+    this.play(onlineMatch(this, p, plan, (slot, own) => autopilot.read(slot, devices.read(own))));
   }
 
   private crew(p: Party, now: number): void {
     for (const n of p.tick()) this.hail(n, now);
     if (this.loading) return;
-    if (p.call) {
-      const { strayed } = p;
-      this.board(p, p.call);
-      if (strayed) this.signals.tell("link", "つながり直した", now);
+    if (p.boutToEnter) {
+      const { resultOverturned } = p;
+      this.board(p, p.boutToEnter);
+      if (resultOverturned) this.signals.tell("link", "つながり直した", now);
       return;
     }
     matchHands(this);
-    const hasty = !p.ready && p.grace <= HASTE && p.hands.some((_, hand) => p.seat(hand) >= 0);
+    const hasty = !p.isReady && p.secondsUntilReady <= HASTE && p.hands.some((_, hand) => p.seatOf(hand) >= 0);
     if (hasty && !this.hasty) this.blip("ready");
     this.hasty = hasty;
     const m = this.match;
@@ -423,11 +423,11 @@ export class Shell implements App {
     const { calledOff } = p;
     if (live && calledOff) {
       this.leave("room");
-      return this.menu.say(calledOff === "missed" ? "切れているあいだに、試合が終わった" : "試合を切り上げた", calledOff === "dropped");
+      return this.menu.say(calledOff === "missed" ? "切れているあいだに、試合が終わった" : "試合を切り上げた", calledOff === "stopped");
     }
-    const late = live?.cfg.live!.voyage.bout ? [] : p.late;
-    if (live) for (const h of live.huds) h.names = p.names(live.cfg.live!.voyage.plan, true);
-    if (live && !this.menu.spec) this.signals.render(live.view.staging.hud ? p.lamps() : [], now, late.length ? ["clock", `${late.join("、")} を待っている`] : p.adrift ? ["cut", "回線が切れている。つなぎ直している"] : null);
+    const late = live?.cfg.live!.playback.bout ? [] : p.stillLoading;
+    if (live) for (const h of live.huds) h.names = p.names(live.cfg.live!.playback.plan, true);
+    if (live && !this.menu.spec) this.signals.render(live.view.staging.hud ? p.signals() : [], now, late.length ? ["clock", `${late.join("、")} を待っている`] : p.isCutOff ? ["cut", "回線が切れている。つなぎ直している"] : null);
     else this.signals.clear();
   }
 
@@ -460,7 +460,7 @@ export class Shell implements App {
     this.begun = true;
     if (history.state !== HELD) history.pushState(HELD, "");
     this.sound.blip("go");
-    const code = codeIn(location.hash);
+    const code = codeFromHash(location.hash);
     this.menu.put(code ? [home(this), online(this, code)] : [home(this)]);
     if (!code) this.menu.to("home", firstRow(this));
     this.devices.hush();
@@ -542,7 +542,7 @@ export class Shell implements App {
     const k = this.lobby.findIndex((f) => f.page.id === page);
     const frames: Frame[] = k >= 0 ? this.lobby.slice(0, k + 1) : [{ page: home(this), at: page }];
     if (at) frames.at(-1)!.at = at;
-    this.party?.ashore();
+    this.party?.leaveBout();
     this.report = null;
     this.probe = null;
     this.note.hidden = true;
@@ -598,10 +598,10 @@ export class Shell implements App {
     this.keep();
     this.sound.quiet();
     this.devices.refuse("cancel");
-    if (cfg.kind === "watch" && !this.vigil.deserted(this.now)) this.due = this.now + NEXT;
+    if (cfg.kind === "watch" && !this.wakeLock.nobodyIsThere(this.now)) this.due = this.now + NEXT;
     this.menu.put([page]);
-    if (cfg.live && this.helm?.unmanned) {
-      this.party?.rest();
+    if (cfg.live && this.autopilot?.wasNeverSteered) {
+      this.party?.sitOutAfterBout();
       this.menu.say("操作がなかったので、席を空けた");
     }
     this.menu.mute(this.now + GUARD);
@@ -629,8 +629,8 @@ export class Shell implements App {
     this.pace(now - this.drawn, performance.now() - from, mute);
     this.drawn = now;
     if (this.party) this.crew(this.party, now);
-    this.vigil.keep(!!this.party || this.due > 0 || (!!this.match && !this.menu.spec), now);
-    const title = `${this.party?.heading ?? ""} ORVELKA`.trim();
+    this.wakeLock.hold(!!this.party || this.due > 0 || (!!this.match && !this.menu.spec), now);
+    const title = `${this.party?.tabTitle ?? ""} ORVELKA`.trim();
     if (document.title !== title) document.title = title;
   }
 
@@ -700,7 +700,7 @@ export class Shell implements App {
     const lost = devices.lost.find((id) => m.cfg.humans.some((h) => h.devices.includes(id) && (h.devices.length === 1 || devices.lastKind === "pad")));
     if (lost) return this.halt(`${DEVICE_NAME[lost]}の接続が切れた`);
     if (devices.hit("pause")) return this.halt();
-    for (const h of m.huds) h.hint = m.cfg.live && !m.aside && this.helm?.relieved ? "CPU が操縦している" : "";
+    for (const h of m.huds) h.hint = m.cfg.live && !m.aside && this.autopilot?.isFlying ? "CPU が操縦している" : "";
     if (m.aside) this.attend(m, now);
     else {
       if (m.cfg.mode === "training") this.training(m);

@@ -1,4 +1,4 @@
-import { Harbor } from "./harbor.mjs";
+import { LocalRelays } from "./localrelays.mjs";
 
 export const URL = process.env.URL ?? "http://localhost:5199/";
 
@@ -6,9 +6,9 @@ export const must = (ok, why) => {
   if (!ok) throw new Error(why);
 };
 
-export async function open(browser, { url = URL, query = "?manual&short&seed=11", size = [960, 540], init, route, context = {}, harbor = new Harbor(), cold = false, beside } = {}) {
+export async function open(browser, { url = URL, query = "?manual&short&seed=11", size = [960, 540], init, route, context = {}, relays = new LocalRelays(), cold = false, beside } = {}) {
   const ctx = beside?.ctx ?? (await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...context }));
-  if (!beside) await harbor?.attach(ctx);
+  if (!beside) await relays?.standInForPublicRelays(ctx);
   const page = await ctx.newPage();
   const errors = [];
   const hints = [];
@@ -86,7 +86,7 @@ export async function runAll(scenes, only, width, report) {
       ok = false;
       const at = await Promise.all(opened.map(({ page }) => page.evaluate(() => {
         const { menu, loading, party } = window.orvelka.shell;
-        return `${menu.page ?? "試合"}${loading ? " 読み込み中" : ""} ${party?.state ?? ""}`;
+        return `${menu.page ?? "試合"}${loading ? " 読み込み中" : ""} ${party?.displayState ?? ""}`;
       }).catch((x) => String(x).slice(0, 80))));
       note = [String(e.message ?? e).slice(0, 400), ...at, ...opened.flatMap((t) => t.hints ?? []).slice(-4)].join("\n");
       await opened.at(-1)?.fail?.(name).catch(() => undefined);

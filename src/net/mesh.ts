@@ -1,19 +1,19 @@
-import type { MessageAction, Room as Harbor, UserIdentity } from "@trystero-p2p/nostr";
-import { Beacons } from "./beacons.ts";
+import type { MessageAction, Room as TrysteroRoom, UserIdentity } from "@trystero-p2p/nostr";
+import { Attempts } from "./attempts.ts";
 import { isCode, keysOf } from "./code.ts";
-import type { Side } from "./exits.ts";
-import { Lookout } from "./lookout.ts";
+import type { RefusingSide } from "./nat.ts";
 import { RELAYS } from "./relays.ts";
-import { askShore, shoreTime } from "./shore.ts";
-import type { Ears, Probe, Span } from "./wire.ts";
+import { RelayWatch } from "./relaywatch.ts";
+import { reachSite, siteTime } from "./site.ts";
+import type { Connection, Listener, SiteProbe } from "./transport.ts";
 
 type Trystero = typeof import("@trystero-p2p/nostr");
 
-const APP = "orvelka";
-const SEAT = "orvelka.seat.v1";
-const FAST: RTCDataChannelInit = { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 };
-const FULL = 16384;
-const LETGO = 1500;
+const APP_ID = "orvelka";
+const TICKET_KEY = "orvelka.seat.v1";
+const LOSSY: RTCDataChannelInit = { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 };
+const BACKLOG_LIMIT_BYTES = 16384;
+const OLD_PAGE_LETS_GO_WITHIN_MS = 1500;
 
 export interface Ticket {
   code: string;
@@ -21,13 +21,7 @@ export interface Ticket {
   founder: boolean;
 }
 
-interface Pier {
-  peer: string;
-  line: RTCPeerConnection;
-  fast: RTCDataChannel;
-}
-
-const shelves = (): Storage[] => {
+const storages = (): Storage[] => {
   try {
     return [sessionStorage, localStorage];
   } catch {
@@ -35,148 +29,156 @@ const shelves = (): Storage[] => {
   }
 };
 
-function ticketOn(shelf: Storage | undefined): Ticket | null {
+function ticketIn(storage: Storage | undefined): Ticket | null {
   try {
-    const t = JSON.parse(shelf?.getItem(SEAT) ?? "null") as Ticket | null;
+    const t = JSON.parse(storage?.getItem(TICKET_KEY) ?? "null") as Ticket | null;
     return t && isCode(t.code) && typeof t.key === "string" ? t : null;
   } catch {
     return null;
   }
 }
 
-export const tabTicket = (): Ticket | null => ticketOn(shelves()[0]);
-export const lastTicket = (): Ticket | null => ticketOn(shelves()[1]);
+export const ticketOfThisTab = (): Ticket | null => ticketIn(storages()[0]);
+export const ticketOfLastTab = (): Ticket | null => ticketIn(storages()[1]);
 
-export function tearTicket(): void {
-  for (const s of shelves()) s.removeItem(SEAT);
+export function discardTicket(): void {
+  for (const s of storages()) s.removeItem(TICKET_KEY);
 }
 
-function keep(ticket: Ticket): void {
-  for (const s of shelves()) {
+function saveTicket(ticket: Ticket): void {
+  for (const s of storages()) {
     try {
-      s.setItem(SEAT, JSON.stringify(ticket));
+      s.setItem(TICKET_KEY, JSON.stringify(ticket));
     } catch {
       continue;
     }
   }
 }
 
-const claim = (id: string): Promise<(() => void) | null> => new Promise((done) => {
-  navigator.locks.request(`orvelka.${id}`, { signal: AbortSignal.timeout(LETGO) }, () => new Promise<void>((free) => done(free))).catch(() => done(null));
+type Release = () => void;
+
+const lockIdentity = (userId: string): Promise<Release | null> => new Promise((done) => {
+  navigator.locks.request(`orvelka.${userId}`, { signal: AbortSignal.timeout(OLD_PAGE_LETS_GO_WITHIN_MS) }, () => new Promise<void>((release) => done(release))).catch(() => done(null));
 });
 
-async function identify(t: Trystero, code: string, founder: boolean): Promise<[UserIdentity, () => void]> {
-  const seal = (id: UserIdentity, free: () => void): [UserIdentity, () => void] => {
-    keep({ code, key: t.exportUserIdentity(id), founder });
-    return [id, free];
+async function identityFor(trystero: Trystero, code: string, founder: boolean): Promise<[UserIdentity, Release]> {
+  const keep = (identity: UserIdentity, release: Release): [UserIdentity, Release] => {
+    saveTicket({ code, key: trystero.exportUserIdentity(identity), founder });
+    return [identity, release];
   };
-  for (const s of shelves()) {
-    const kept = ticketOn(s);
-    const id = kept?.code === code && (await t.importUserIdentity(kept.key).catch(() => null));
-    const free = id && (await claim(id.userId));
-    if (free) return seal(id, free);
+  for (const s of storages()) {
+    const ticket = ticketIn(s);
+    const earlier = ticket?.code === code && (await trystero.importUserIdentity(ticket.key).catch(() => null));
+    const release = earlier && (await lockIdentity(earlier.userId));
+    if (release) return keep(earlier, release);
   }
-  const id = await t.createUserIdentity();
-  return seal(id, (await claim(id.userId)) ?? (() => undefined));
+  const fresh = await trystero.createUserIdentity();
+  return keep(fresh, (await lockIdentity(fresh.userId)) ?? (() => undefined));
 }
 
-export class Mesh implements Span {
+interface Peer {
+  peerId: string;
+  connection: RTCPeerConnection;
+  lossy: RTCDataChannel;
+}
+
+export class Mesh implements Connection {
   readonly me: string;
-  private readonly lookout: Lookout;
-  private readonly beacons: Beacons;
-  private readonly harbor: Harbor;
-  private readonly notes: MessageAction<string>;
-  private readonly free: () => void;
-  private readonly piers = new Map<string, Pier>();
-  private ears: Ears | null = null;
+  private readonly attempts: Attempts;
+  private readonly relayWatch: RelayWatch;
+  private readonly room: TrysteroRoom;
+  private readonly reliable: MessageAction<string>;
+  private readonly releaseIdentity: Release;
+  private readonly peers = new Map<string, Peer>();
+  private listener: Listener | null = null;
 
-  private constructor(harbor: Harbor, beacons: Beacons, lookout: Lookout, me: string, free: () => void) {
-    this.harbor = harbor;
-    this.beacons = beacons;
-    this.lookout = lookout;
+  private constructor(room: TrysteroRoom, relayWatch: RelayWatch, attempts: Attempts, me: string, releaseIdentity: Release) {
+    this.room = room;
+    this.relayWatch = relayWatch;
+    this.attempts = attempts;
     this.me = me;
-    this.free = free;
-    this.notes = harbor.makeAction<string>("note");
+    this.releaseIdentity = releaseIdentity;
+    this.reliable = room.makeAction<string>("note");
   }
 
-  static async reach(code: string, founder: boolean): Promise<Mesh> {
-    const [trystero, { room, secret }] = await Promise.all([import("@trystero-p2p/nostr"), keysOf(code), askShore()]);
-    const [identity, free] = await identify(trystero, code, founder);
-    const lookout = new Lookout();
-    const harbor = trystero.joinRoom({ appId: APP, password: secret, identity, rtcPolyfill: lookout.line, trickleIce: false, relayConfig: { urls: RELAYS, clock: shoreTime, warnOnRelayFailure: false } }, room);
-    return new Mesh(harbor, new Beacons(trystero), lookout, identity.userId, free);
+  static async enter(code: string, founder: boolean): Promise<Mesh> {
+    const [trystero, { room: roomId, secret }] = await Promise.all([import("@trystero-p2p/nostr"), keysOf(code), reachSite()]);
+    const [identity, releaseIdentity] = await identityFor(trystero, code, founder);
+    const attempts = new Attempts();
+    const room = trystero.joinRoom({ appId: APP_ID, password: secret, identity, rtcPolyfill: attempts.WatchedConnection, trickleIce: false, relayConfig: { urls: RELAYS, clock: siteTime, warnOnRelayFailure: false } }, roomId);
+    return new Mesh(room, new RelayWatch(trystero), attempts, identity.userId, releaseIdentity);
   }
 
-  get sighted(): boolean {
-    return this.lookout.sighted;
+  get foundSomeone(): boolean {
+    return this.attempts.foundSomeone;
   }
 
-  get unmet(): number {
-    return this.lookout.unmet;
+  get unconnected(): number {
+    return this.attempts.unconnected;
   }
 
-  get blame(): Side | null {
-    return this.lookout.blame;
+  get refusingSide(): RefusingSide | null {
+    return this.attempts.refusingSide;
   }
 
   get relays(): { open: number; all: number } {
-    return this.beacons.lit;
+    return this.relayWatch.connected;
   }
 
-  tend(): void {
-    this.beacons.tend();
+  reopenSilentRelays(): void {
+    this.relayWatch.reopenSilentRelays();
   }
 
-  listen(ears: Ears): void {
-    this.ears = ears;
-    this.harbor.onError((e) => e.code === "peer-connect-failed" && this.lookout.lose(e.peerId));
-    this.notes.onMessage((text, { userId, peerId }) => {
-      if (typeof text === "string" && this.piers.get(userId)?.peer === peerId) ears.sure(userId, text);
+  listen(listener: Listener): void {
+    this.listener = listener;
+    this.room.onError((e) => e.code === "peer-connect-failed" && this.attempts.gaveUpOn(e.peerId));
+    this.reliable.onMessage((text, { userId, peerId }) => {
+      if (typeof text === "string" && this.peers.get(userId)?.peerId === peerId) listener.receiveReliable(userId, text);
     });
-    this.harbor.onPeerJoin(({ peerId, userId }) => this.moor(peerId, userId));
-    this.harbor.onPeerLeave(({ peerId, userId }) => {
-      this.beacons.ask();
-      const pier = this.piers.get(userId);
-      if (pier?.peer !== peerId) return;
-      pier.line.close();
-      this.piers.delete(userId);
-      ears.leave(userId);
+    this.room.onPeerJoin(({ peerId, userId }) => this.addPeer(peerId, userId));
+    this.room.onPeerLeave(({ peerId, userId }) => {
+      this.relayWatch.expectAnswer();
+      const peer = this.peers.get(userId);
+      if (peer?.peerId !== peerId) return;
+      peer.connection.close();
+      this.peers.delete(userId);
+      listener.disconnected(userId);
     });
   }
 
-  private moor(peer: string, id: string): void {
-    const line = this.harbor.getPeers()[peer]?.connection;
-    if (!line || id === this.me) return;
-    const fast = line.createDataChannel("fast", FAST);
-    fast.binaryType = "arraybuffer";
-    fast.onmessage = (e) => {
-      if (e.data instanceof ArrayBuffer && this.piers.get(id)?.fast === fast) this.ears?.fast(id, new Uint8Array(e.data));
+  private addPeer(peerId: string, userId: string): void {
+    const connection = this.room.getPeers()[peerId]?.connection;
+    if (!connection || userId === this.me) return;
+    const lossy = connection.createDataChannel("fast", LOSSY);
+    lossy.binaryType = "arraybuffer";
+    lossy.onmessage = (e) => {
+      if (e.data instanceof ArrayBuffer && this.peers.get(userId)?.lossy === lossy) this.listener?.receiveLossy(userId, new Uint8Array(e.data));
     };
-    this.piers.get(id)?.line.close();
-    this.piers.set(id, { peer, line, fast });
-    this.lookout.meet(peer);
-    this.ears?.join(id);
+    this.peers.get(userId)?.connection.close();
+    this.peers.set(userId, { peerId, connection, lossy });
+    this.attempts.connectedTo(peerId);
+    this.listener?.connected(userId);
   }
 
-  fast(to: string, bytes: Uint8Array<ArrayBuffer>): void {
-    const c = this.piers.get(to)?.fast;
-    if (c?.readyState === "open" && c.bufferedAmount < FULL) c.send(bytes);
+  sendLossy(to: string, bytes: Uint8Array<ArrayBuffer>): void {
+    const channel = this.peers.get(to)?.lossy;
+    if (channel?.readyState === "open" && channel.bufferedAmount < BACKLOG_LIMIT_BYTES) channel.send(bytes);
   }
 
-  sure(to: string, text: string): void {
-    const target = this.piers.get(to)?.peer;
-    if (target) this.notes.send(text, { target }).catch(() => undefined);
+  sendReliable(to: string, text: string): void {
+    const target = this.peers.get(to)?.peerId;
+    if (target) this.reliable.send(text, { target }).catch(() => undefined);
   }
 
-  probe(): Probe {
-    const line: Probe = { alive: null };
-    void askShore().then((alive) => (line.alive = alive));
-    return line;
+  probeSite(): SiteProbe {
+    const probe: SiteProbe = { reached: null };
+    void reachSite().then((reached) => (probe.reached = reached));
+    return probe;
   }
 
   close(): void {
-    this.ears = null;
-    this.piers.clear();
-    void this.harbor.leave().finally(this.free);
+    this.listener = null;
+    this.peers.clear();
+    void this.room.leave().finally(this.releaseIdentity);
   }
 }

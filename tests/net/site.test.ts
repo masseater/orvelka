@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { askShore, shoreTime } from "../../src/net/shore.ts";
+import { reachSite, siteTime } from "../../src/net/site.ts";
 
 const MINUTES = 60000;
 
@@ -13,22 +13,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const answer = (headers: Record<string, string> | null): Promise<boolean> => {
+const askSite = (headers: Record<string, string> | null): Promise<boolean> => {
   vi.stubGlobal("fetch", () => (headers ? Promise.resolve(new Response(null, { headers })) : Promise.reject(new Error("届かない"))));
-  return askShore();
+  return reachSite();
 };
-const behind = (): number => shoreTime() - Date.now();
+const pcIsBehindBy = (): number => siteTime() - Date.now();
 
 describe("PC の時計", () => {
   it.each([["遅れた", 47], ["進んだ", -47]])("%s PC でも、ページの置き場所の時刻で話す", async (_, minutes) => {
-    expect(await answer({ date: new Date(Date.now() + minutes * MINUTES).toUTCString() })).toBe(true);
-    expect(behind()).toBe(minutes * MINUTES);
+    expect(await askSite({ date: new Date(Date.now() + minutes * MINUTES).toUTCString() })).toBe(true);
+    expect(pcIsBehindBy()).toBe(minutes * MINUTES);
   });
 
   it("時刻が返らなければ、前に合わせたままにする", async () => {
-    await answer({ date: new Date(Date.now() + 5 * MINUTES).toUTCString() });
-    expect(await answer({})).toBe(true);
-    expect(await answer(null)).toBe(false);
-    expect(behind()).toBe(5 * MINUTES);
+    await askSite({ date: new Date(Date.now() + 5 * MINUTES).toUTCString() });
+    expect(await askSite({})).toBe(true);
+    expect(await askSite(null)).toBe(false);
+    expect(pcIsBehindBy()).toBe(5 * MINUTES);
   });
 });

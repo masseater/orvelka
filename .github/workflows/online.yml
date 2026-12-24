@@ -32,7 +32,7 @@ jobs:
       fail-fast: false
       matrix:
         pair: [1, 2, 3, 4, 5, 6, 7, 8]
-        ship: [ミナミ, カワセミ]
+        player: [ミナミ, カワセミ]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -53,9 +53,9 @@ jobs:
       - run: node tools/online.mjs meet
         env:
           CHANNEL: chrome
-          CROSSING: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.pair }}
-          SHIP: ${{ matrix.ship }}
-          START: ${{ needs.clock.outputs.start }}
+          MEETING: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.pair }}
+          PLAYER: ${{ matrix.player }}
+          START_AT: ${{ needs.clock.outputs.start }}
           URL: ${{ inputs.url }}
 
   crossing:
@@ -64,15 +64,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { pair: Chrome と Chrome, ship: ミナミ, os: ubuntu-latest, browser: chromium, channel: chrome }
-          - { pair: Chrome と Chrome, ship: カワセミ, os: ubuntu-latest, browser: chromium, channel: chrome }
-          - { pair: Edge と Firefox, ship: ミナミ, os: windows-latest, browser: chromium, channel: msedge }
-          - { pair: Edge と Firefox, ship: カワセミ, os: windows-latest, browser: firefox }
-          - { pair: Firefox と WebKit, ship: ミナミ, os: windows-latest, browser: firefox }
-          - { pair: Firefox と WebKit, ship: カワセミ, os: macos-15-intel, browser: webkit, bare: 1 }
-          - { pair: WebKit と Chrome, ship: ミナミ, os: macos-15-intel, browser: webkit, bare: 1 }
-          - { pair: WebKit と Chrome, ship: カワセミ, os: windows-latest, browser: chromium, channel: chrome }
-    name: crossing ${{ matrix.pair }} ${{ matrix.ship }}
+          - { pair: Chrome と Chrome, player: ミナミ, os: ubuntu-latest, browser: chromium, channel: chrome }
+          - { pair: Chrome と Chrome, player: カワセミ, os: ubuntu-latest, browser: chromium, channel: chrome }
+          - { pair: Edge と Firefox, player: ミナミ, os: windows-latest, browser: chromium, channel: msedge }
+          - { pair: Edge と Firefox, player: カワセミ, os: windows-latest, browser: firefox }
+          - { pair: Firefox と WebKit, player: ミナミ, os: windows-latest, browser: firefox }
+          - { pair: Firefox と WebKit, player: カワセミ, os: macos-15-intel, browser: webkit, without_rendering: 1 }
+          - { pair: WebKit と Chrome, player: ミナミ, os: macos-15-intel, browser: webkit, without_rendering: 1 }
+          - { pair: WebKit と Chrome, player: カワセミ, os: windows-latest, browser: chromium, channel: chrome }
+    name: crossing ${{ matrix.pair }} ${{ matrix.player }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
@@ -86,12 +86,12 @@ jobs:
           BROWSER: ${{ matrix.browser }}
       - run: node tools/online.mjs crossing
         env:
-          BARE: ${{ matrix.bare }}
           BROWSER: ${{ matrix.browser }}
           CHANNEL: ${{ matrix.channel }}
-          CROSSING: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.pair }}
-          SHIP: ${{ matrix.ship }}
-          URL: ${{ !matrix.bare && inputs.url || '' }}
+          MEETING: ${{ github.run_id }}.${{ github.run_attempt }}.${{ matrix.pair }}
+          PLAYER: ${{ matrix.player }}
+          URL: ${{ !matrix.without_rendering && inputs.url || '' }}
+          WITHOUT_RENDERING: ${{ matrix.without_rendering }}
 
   engines:
     if: inputs.check == 'engines'
