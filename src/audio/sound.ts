@@ -1,10 +1,10 @@
 import { shotsOf, weigh } from "../sim/blow.ts";
-import { type Leg, legOf, trace } from "../sim/course.ts";
+import { type Leg, legOf, spinOf, trace } from "../sim/course.ts";
 import { armored } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
 import { DEG } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
-import { type Fighter, type Shot, type SimEvent, UKEMI, type World, aimedAt, bySlot, isReacting, isStray, meleeOf, spec } from "../sim/state.ts";
+import { type Fighter, type Shot, type SimEvent, UKEMI, type World, aimedAt, bySlot, isReacting, isStray, meleeOf, spec, stageOf } from "../sim/state.ts";
 import { type Grip, type Legs, type Look, MACHINES, SYSTEM, type ShotSpec } from "../tuning.ts";
 import { PERIL } from "../ui/ensign.ts";
 import type { Threat } from "../ui/hud.ts";
@@ -84,7 +84,7 @@ const SKIRT = { reach: 15, slack: 1.6, gap: 0.06, least: 0.45, keep: 512 };
 const PARKED: ReadonlySet<string> = new Set(["laser", "mine", "wall", "drone", "fog", "pool"]);
 const BLOW = { accent: 0.6, climb: 0.025, deep: 0.12, body: 0.65, solid: 60, most: 110, plain: 0.6, least: 0.15 };
 const BEAT = { topple: 0.05, sever: 0.04, grasp: 0.05, drag: 0.1, held: 0.5 };
-const GRASP = { lift: "clinch", grab: "clinch", drag: "clinch", swing: "clinch", skewer: "skewer" } as const satisfies Record<Grip["how"], SoundName>;
+const GRASP = { lift: "clinch", grab: "clinch", drag: "clinch", skewer: "skewer" } as const satisfies Record<Exclude<Grip["how"], "swing">, SoundName>;
 const BOUND = { least: 12, full: 44, most: 0.8, gap: 0.15 };
 const CAUGHT = { [UKEMI.spot]: "recover", [UKEMI.leap]: "recover", [UKEMI.slide]: "skid", [UKEMI.kneel]: "kneel" } as const satisfies Record<number, SoundName>;
 const TRIM = 0.94;
@@ -111,6 +111,7 @@ const OMENS = [
 ] as const satisfies { name: SoundName; frames: number; of: (s: ShotSpec) => boolean }[];
 const LANDING: Partial<Record<Look, SoundName>> = { hook: "moor" };
 const BLADE = (SYSTEM.melee.swing.warn - 1) / 60;
+const REEL = { ahead: 4, fast: 0.09, soft: 0.6, slow: 0.82, rise: 0.2, jolt: 0.4 };
 const WHIRL = { least: 12, beats: [0.06, 0.12, 0.18], rate: 0.8, rise: 0.05, gain: 0.8 };
 const HEAVY: ReadonlySet<string> = new Set<Look>(["lob", "claw"]);
 const PLANT: Partial<Record<Look, { rate: number; gain: number }>> = { spear: { rate: 1, gain: 1.3 }, needle: { rate: 1.5, gain: 0.8 } };
@@ -133,6 +134,8 @@ const bulk = (s: ShotSpec | undefined): number => {
   const h = s && HUGE[s.look];
   return h && s.radius >= h.from ? h.rate : 1;
 };
+const reeling = (f: Fighter): boolean => (stageOf(f)?.path?.spin ?? 0) >= 1;
+const here = (f: Fighter): SimEvent => ({ t: "swing", a: f.slot, b: -1, x: f.x, y: f.y, z: f.z, v: 1, s: "" });
 const weight = (f: Fighter | undefined): number => 0.9 + 0.18 * gait(f).light;
 const spotOf = (leg: Leg, at: number): number[] => {
   const [turn, out, up] = trace(leg, at);
@@ -176,6 +179,7 @@ export class Sound {
   private dry = new Set<number>();
   private held = new Map<string, number>();
   private strides = new Map<number, string>();
+  private reels = new Map<number, { turns: number; due: number }>();
   private winding = new Map<string, Voice>();
   private brewing = new Map<number, { voice: Voice; act: string }>();
   private roused = new Set<number>();
@@ -378,7 +382,10 @@ export class Sound {
       if (mine(e.a) && !(e.t === "cancel" && e.v) && (tie === "enter" || tie === "fall") && this.once(`seam${e.a}`, 0.1)) say("chop", e, "own", SEAM[tie]);
     }
     this.seams.tick(w);
-    for (const f of w.fighters) this.stride(f, mine, say);
+    for (const f of w.fighters) {
+      this.stride(f, mine, say);
+      this.reel(w, f, mine, say);
+    }
     this.spill(w);
     for (const h of bodies) this.jet(h, bySlot(w, h.slot)!, place, mine(h.slot), say);
     this.beams(w, place, mine);
@@ -435,6 +442,7 @@ export class Sound {
         const rate = edge ? 1 + BLOW.climb * climb * (1 - mass) - BLOW.deep * mass : 1;
         const firm = actor !== undefined && actor.hp > 0 && !isReacting(actor) && armored(actor);
         const dull = firm ? BRACED.dull : 1;
+        const how = actor?.grip?.how;
         if (firm && this.once(`brace${e.a}`, BRACED.gap)) say("brace", e, blow);
         if (own) {
           this.makeWay(heavy ? 0.3 : light ? 0.62 : 0.45, light ? 0.06 : 0.12);
@@ -448,13 +456,12 @@ export class Sound {
             this.makeWay(heavy ? 0.35 : 0.5, heavy ? 0.12 : 0.07);
             this.music.dip(heavy ? 0.6 : 0.8, 0.1);
           }
-          say(deep ? (kind === "scorch" ? "melt" : "crush") : kind, e, blow, { rate, gain: dull * clamp(0.72 + might / 200, 0.72, 1.15) });
+          say(deep ? (kind === "scorch" ? "melt" : "crush") : kind, e, blow, { rate, gain: dull * (how === "swing" ? REEL.jolt : 1) * clamp(0.72 + might / 200, 0.72, 1.15) });
           if (ours && edge && mass > BLOW.least) say("crush", e, blow, { gain: dull * BLOW.body * mass });
         }
-        const held = actor?.grip;
-        if ((held || clutches(e.s)) && this.once(`grasp${e.a}`, BEAT.held)) {
-          say(held ? GRASP[held.how] : "clinch", e, blow, { at: BEAT.grasp });
-          if (held?.how === "drag") say("skid", e, blow, { rate: weight(bySlot(w, actor!.gripBy)), at: BEAT.drag });
+        if (how !== "swing" && (how || clutches(e.s)) && this.once(`grasp${e.a}`, BEAT.held)) {
+          say(how ? GRASP[how] : "clinch", e, blow, { at: BEAT.grasp });
+          if (how === "drag") say("skid", e, blow, { rate: weight(bySlot(w, actor!.gripBy)), at: BEAT.drag });
         }
         break;
       }
@@ -555,7 +562,7 @@ export class Sound {
       case "swing": {
         const from = e.a < 0 ? "near" : deed;
         const blow = actor?.act?.blow;
-        if (actor && meleeOf(actor)?.stages[actor.mStage]?.reach === 0) break;
+        if (actor && (meleeOf(actor)?.stages[actor.mStage]?.reach === 0 || reeling(actor))) break;
         say(e.v >= 2 ? "heave" : "swing", e, from, { rate: heft, crest: BLADE });
         if (blow && !blow.hits && blow.active >= WHIRL.least && blow.arc >= Math.PI) for (const [k, after] of WHIRL.beats.entries()) say("swing", e, from, { rate: heft * (WHIRL.rate + WHIRL.rise * k), gain: WHIRL.gain, crest: BLADE + after });
         break;
@@ -727,8 +734,20 @@ export class Sound {
     if (!now || now === was) return;
     const far = boundOf(f);
     if (far < BOUND.least || !this.once(`bound${f.slot}`, BOUND.gap)) return;
-    const here: SimEvent = { t: "charge", a: f.slot, b: -1, x: f.x, y: f.y, z: f.z, v: 1, s: "" };
-    say("dash", here, mine(f.slot) ? "own" : mine(aimedAt(f)) ? "near" : "far", { rate: weight(f) * 1.14, gain: Math.min(1, far / BOUND.full) * BOUND.most });
+    say("dash", here(f), mine(f.slot) ? "own" : mine(aimedAt(f)) ? "near" : "far", { rate: weight(f) * 1.14, gain: Math.min(1, far / BOUND.full) * BOUND.most });
+  }
+
+  private reel(w: World, f: Fighter, mine: (s: number) => boolean, say: Say): void {
+    if (f.stop) return;
+    if (!reeling(f)) return void this.reels.delete(f.slot);
+    const pace = Math.abs(spinOf(w, f)) / (2 * Math.PI);
+    const { turns: was = 0, due: before = 0 } = this.reels.get(f.slot) ?? {};
+    const turns = was + pace;
+    const due = turns + pace * REEL.ahead;
+    this.reels.set(f.slot, { turns, due });
+    if (Math.floor(due * 2) === Math.floor(before * 2)) return;
+    const whip = Math.min(1, pace / REEL.fast);
+    say("heave", here(f), mine(f.slot) ? "own" : mine(aimedAt(f)) ? "near" : "far", { rate: weight(f) * (REEL.slow + REEL.rise * whip), gain: REEL.soft + (1 - REEL.soft) * whip, crest: BLADE });
   }
 
   private brew(e: SimEvent, f: Fighter | undefined, own: boolean, aimed: boolean, say: Say): boolean {
