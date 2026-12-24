@@ -28,7 +28,7 @@ export interface Form {
   devB: number;
 }
 
-const FIRST: Form = { me: 0, meBurst: 0, mate: 1, mateBurst: 1, foeA: 1, foeB: 0, stage: 0, level: 2, two: 0, devA: 0, devB: 1 };
+const FIRST: Form = { me: 0, meBurst: 0, mate: 2, mateBurst: 1, foeA: 1, foeB: 6, stage: 0, level: 2, two: 0, devA: 0, devB: 1 };
 
 export function formOf(raw: Readonly<Record<string, unknown>>): Form {
   const f = { ...FIRST };
