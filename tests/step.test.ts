@@ -39,6 +39,30 @@ describe("ステップ", () => {
       after.forEach((v, i) => expect(v / s.speeds[s.frames + i - 1]!, `${i}F`).toBeGreaterThan(1 - T.lose / ride - 0.002));
     }
   });
+  test("動きながら踏むと、どの向きへも直前より速く出る。上限があり、ステップを続けて踏んでも速くならない", () => {
+    const firsts = (m: number, script: string): [was: number, first: number][] => {
+      const { r, me } = field(m);
+      const out: [number, number][] = [];
+      let [was, run] = [0, 0];
+      r.play([script], 0, () => {
+        const v = Math.hypot(me.vx, me.vz);
+        if (me.st === ST.step && (!run || me.stepRun < run)) out.push([was, v]);
+        run = me.st === ST.step ? me.stepRun : 0;
+        was = v;
+      });
+      return out;
+    };
+    MACHINES.forEach(({ name, legs: { snap }, modes }, m) => {
+      const [least, most] = [T.speed, T.most].map((v) => v * snap * modes[0]!.speed) as [number, number];
+      for (const way of ["6 5 6", "8 5 8", "4 5 4"]) {
+        const [[was, first]] = firsts(m, `6C 6 6C 6*20 5 ${way}`) as [[number, number]];
+        expect(was, name).toBeGreaterThan(1);
+        expect(first, `${name} ${way}`).toBeCloseTo(Math.max(least, Math.min(was * T.carry, most)), 9);
+      }
+      const chain = firsts(m, `5*4 ${["6", "8", "4", "2"].map((d) => `${d} 5 ${d} 5*${T.again}`).join(" ")}`);
+      expect(chain.map(([, first]) => first), name).toEqual([least, least, least, least].map((v) => expect.closeTo(v, 9)));
+    });
+  });
   test("途中でレバーを離すか、別の向きへ入れると、長い距離まで行かずに終わる", () => {
     const [short, long] = [run("6 5 6"), run(`6 5 6*${LONG.frames * 2}`)];
     const some = Math.round((SHORT.frames + LONG.frames) / 2);

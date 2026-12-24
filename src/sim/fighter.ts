@@ -199,6 +199,8 @@ function startStep(w: World, f: Fighter): void {
   const rainbow = isMeleeAct(f) || (f.act !== null && burstOf(f)?.shotStep === true);
   const x = f.input.cmdX;
   const y = slant(f, x, f.input.cmdY);
+  const was = len2(f.vx, f.vz) * (f.stepRest > 0 ? 1 : T.carry);
+  const { snap } = legs(f);
   spend(f, B.step);
   const b = basis(w, f);
   const l = Math.max(1, len2(x, y));
@@ -209,6 +211,7 @@ function startStep(w: World, f: Fighter): void {
   f.rainbow = rainbow ? 1 : 0;
   f.stepWay = stepWay(f, x, y);
   f.stepRun = 0;
+  f.stepKick = Math.max(T.speed * snap, Math.min(was, T.most * snap * speedRate(f)) / stride(f));
   f.stepRest = T.end;
   f.cut = T.cut;
   f.vy = 0;
@@ -964,7 +967,7 @@ function updateBody(w: World, f: Fighter): void {
     }
     case ST.step: {
       const left = stepLeft(f);
-      const v = stepSpeed(g, f.stepRun);
+      const v = stepSpeed(g, f.stepRun, f.stepKick);
       if (f.stepRun >= T.reach * g.stride) spend(f, B.cruisePerFrame);
       f.stepRun += v;
       f.vx = f.dirX * v * stride(f);

@@ -71,6 +71,8 @@ export const SYSTEM = {
   },
   step: {
     speed: 118 / 60,
+    carry: 1.25,
+    most: 156 / 60,
     hold: 68 / 60,
     reach: 47,
     far: 51,

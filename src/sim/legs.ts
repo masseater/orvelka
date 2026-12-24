@@ -25,9 +25,10 @@ export function dashSpeed(g: Legs, frame: number): number {
   const k = clamp(1 - frame / g.fade, 0, 1);
   return g.cruise + (g.dash - g.cruise) * k * (2 - k);
 }
-export function stepSpeed(g: Legs, run: number): number {
+export function stepSpeed(g: Legs, run: number, kick: number): number {
   const k = run / (T.reach * g.stride);
-  return (T.hold + (T.speed - T.hold) * Math.max(0, 1 - k * k)) * g.snap;
+  const hold = T.hold * g.snap;
+  return hold + (kick - hold) * Math.max(0, 1 - k * k);
 }
 export const glideSpeed = (g: Legs): number => (g.cruise * I.glide * g.ride) / (g.ride + I.heft);
 export const halting = (g: Legs, frame: number, frames: number): number => (1 - (g.halt * frame) / frames) / (1 - (g.halt * (frame - 1)) / frames);
