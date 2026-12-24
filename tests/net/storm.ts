@@ -2,6 +2,8 @@ import { MACHINES } from "../../src/tuning.ts";
 import { Sailor, plain } from "./sailor.ts";
 import { Sea, type Weather } from "./sea.ts";
 
+const QUICKEST = 1000;
+
 export interface Storm {
   fault: string | null;
   log: string[];
@@ -81,11 +83,12 @@ export function storm(seed: number, { long = false, many = false }: Season = {})
         if (asleep) x.doze(last);
         else x.frozen = sea.now + last;
       } else if (kind === 5 && keeper(x)) {
-        note(`${x.id} が読み直す（${Math.round(last)}ms）`, x);
+        const away = Math.max(QUICKEST, last);
+        note(`${x.id} が読み直す（${Math.round(away)}ms）`, x);
         sea.vanish(x.id);
         reading.add(x);
-        x.frozen = sea.now + last + 1;
-        sea.at(sea.now + last, () => {
+        x.frozen = sea.now + away + 1;
+        sea.at(sea.now + away, () => {
           reading.delete(x);
           x.reload();
           for (const c of crew) if (c !== x && !dead.has(c)) sea.connect(c.id, x.id);
