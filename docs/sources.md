@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 185本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 187本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -85,6 +85,7 @@
 | [Silenced Pistol Layered (Powerful)](https://freesound.org/s/255716/) | Paul368 |
 | [Wine Glass Sustained Note Bb3](https://freesound.org/s/256222/) | spectral9 |
 | [mp40 1 shot.wav](https://freesound.org/s/257875/) | eCo77 |
+| [knife stabs.wav](https://freesound.org/s/259559/) | nicktermer |
 | [Staten Island Ferry Horn (Close).mp3](https://freesound.org/s/261847/) | nathanvladimirovich |
 | [Ice 4  - Slow](https://freesound.org/s/263925/) | JarredGibb |
 | [soda can crushing with hands.wav](https://freesound.org/s/275681/) | kb7clx |
@@ -196,6 +197,7 @@
 | [Steam.wav](https://freesound.org/s/398077/) | SukritSen |
 | [footsteps - gravel 01.wav](https://freesound.org/s/398778/) | Anthousai |
 | [cemeterygate16.aif](https://freesound.org/s/399449/) | celadon_noise |
+| [cemeterygate3.aif](https://freesound.org/s/399453/) | celadon_noise |
 | [Bottle Smash](https://freesound.org/s/401619/) | Roxis_Boy |
 | [Water splash](https://freesound.org/s/404829/) | nilbul |
 | [Konica c35 01a.wav](https://freesound.org/s/404844/) | hmilleo |

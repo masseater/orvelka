@@ -101,6 +101,32 @@ def bash(i, r):
     return layer((slam, -1), (forge, -2), (fold, -11, 4), (low, 3), (ring, -3, 2))
 
 
+JAWS = [-7, -9, -8]
+STAB = [1, 3, 0]
+
+
+@sound(-14, 3, 0.7, glue=2, drive=4)
+def clinch(i, r):
+    deep = JAWS[i]
+    jaw = decay(take("f:386196", 0.5, semi=deep, tail=0.25), 0.4)
+    hiss = decay(eq(take("f:386182", 0.6, at=0.0, semi=deep + 5, tail=0.3), ("hp", 160), ("lp", 8000)), 0.4)
+    low = decay(eq(take(STOMP[i], 0.45, semi=0, tail=0.25), ("lp", 900)), 0.35)
+    lock = decay(take("f:386196", 0.4, hit=1, semi=deep + 1, tail=0.2), 0.3)
+    servo = vol(eq(take(["f:340732", "f:340731", "f:340731"][i], 0.6, at=0.2 + 0.25 * i, semi=1, tail=0.2), ("hp", 200), ("lp", 6000)), [(0, -10), (0.12, 0), (0.6, -28)])
+    pawl = [(decay(eq(take("f:171510", 0.1, at=[4.0, 5.2, 7.0][i], semi=-6 + 0.8 * k, tail=0.05), ("hp", 180), ("lp", 8000)), 0.1), -5 - k, 170 + 56 * k) for k in range(4)]
+    return layer((jaw, 0), (hiss, -5, 20), (low, 0), (lock, -2, 110), (servo, -4, 60), *pawl)
+
+
+@sound(-14, 3, 0.8, glue=2, drive=4)
+def skewer(i, r):
+    stab = decay(take("f:259559", 0.4, hit=STAB[i], semi=-7 + i, tail=0.2), 0.26)
+    edge = decay(eq(take(SLASH[(i * 3 + 1) % len(SLASH)], 0.6, semi=-5 + i, tail=0.3), ("hp", 400)), 0.45)
+    crunch = decay(eq(take("f:177959", 0.6, semi=-3 + i, tail=0.3), ("hp", 300), ("lp", 9000)), 0.42)
+    low = decay(eq(take("f:189778", 0.45, hit=i, semi=-1), ("lp", 700)), 0.32)
+    tear = vol(eq(take(["f:399453", "f:399449", "f:399453"][i], 0.7, at=[0.2, 0.1, 1.5][i], semi=3 + i, tail=0.2), ("hp", 220), ("lp", 7000)), [(0, -10), (0.1, 0), (0.7, -28)])
+    return layer((stab, 0), (edge, -3), (crunch, -5), (low, -1), (tear, -6, 50))
+
+
 @sound(-18, 6, 0.32, drive=3)
 def chip(i, r):
     ping = decay(take(["f:386108", "f:386117", "f:386119", "f:386108", "f:386120", "f:386116"][i], 0.3, semi=-3 + 1.1 * i, tail=0.12), 0.09)

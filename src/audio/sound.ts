@@ -1,5 +1,7 @@
-import { type Fighter, type SimEvent, UKEMI, type World, aimedAt, bySlot, spec } from "../sim/state.ts";
-import { type Look, MACHINES, SYSTEM } from "../tuning.ts";
+import { type Leg, legOf, trace } from "../sim/course.ts";
+import { DEG } from "../sim/math.ts";
+import { type Fighter, type SimEvent, UKEMI, type World, aimedAt, bySlot, meleeOf, spec } from "../sim/state.ts";
+import { type Grip, type Look, MACHINES, SYSTEM } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { BLIPS, type Blip } from "./blips.ts";
@@ -57,7 +59,9 @@ const DRUM = { free: 4 };
 const SKIRT = { reach: 15, slack: 1.6, gap: 0.06, least: 0.45, keep: 512 };
 const PARKED: ReadonlySet<string> = new Set(["laser", "mine", "wall", "drone", "fog", "pool"]);
 const BLOW = { heavy: 90, light: 30, accent: 0.6 };
-const BEAT = { topple: 0.05, sever: 0.04 };
+const BEAT = { topple: 0.05, sever: 0.04, grasp: 0.05, drag: 0.1, held: 0.5 };
+const GRASP = { lift: "clinch", grab: "clinch", drag: "clinch", skewer: "skewer" } as const satisfies Record<Grip["how"], SoundName>;
+const BOUND = { least: 12, full: 44, most: 0.8, gap: 0.15 };
 const CAUGHT = { [UKEMI.spot]: "recover", [UKEMI.leap]: "recover", [UKEMI.slide]: "skid", [UKEMI.kneel]: "kneel" } as const satisfies Record<number, SoundName>;
 const TRIM = 0.94;
 const TOLL = { lull: 0.09, most: 0.34, yield: 0.5, hold: 0.42 };
@@ -74,6 +78,17 @@ const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "pose"] as const;
 const weight = (machine: number): number => 0.9 + 0.18 * (MACHINES[machine]?.lift.light ?? 0.5);
+const spotOf = (leg: Leg, at: number): number[] => {
+  const [turn, out, up] = trace(leg, at);
+  return [Math.sin(turn * DEG) * out, up, Math.cos(turn * DEG) * out];
+};
+const boundOf = (f: Fighter): number => {
+  const d = meleeOf(f)!;
+  const leg = legOf(d, f.mStage);
+  if (!leg) return 0;
+  const from = spotOf(leg, 1 - d.stages[f.mStage]!.start);
+  return Math.hypot(...spotOf(leg, 0).map((v, i) => v - from[i]!));
+};
 
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -102,6 +117,7 @@ export class Sound {
   private skirted = new Set<number>();
   private dry = new Set<number>();
   private held = new Map<string, number>();
+  private strides = new Map<number, string>();
   private winding = new Map<string, Voice>();
   private bell = Infinity;
   private heard = 0;
@@ -285,6 +301,7 @@ export class Sound {
       return this.bank.play(c, name, this.bus(own ? { pan: side, far: 0, vol: 1 } : at, rank === "key" ? this.key : own ? this.own : this.field, wet * (own ? 0.5 : 1)), TUNED.has(name) ? { ...cue, rate: 1, tune, gain } : { ...cue, gain });
     };
     for (const e of w.events) if (!crowded || e.t === "over") this.tell(w, e, mine, say, ears);
+    for (const f of w.fighters) this.stride(f, mine, say);
     for (const h of bodies) this.jet(h, bySlot(w, h.slot)!, place, mine(h.slot), say);
     this.beams(w, place, mine);
     if (!crowded) this.alarms(w, ears, threats);
@@ -328,6 +345,10 @@ export class Sound {
             this.music.dip(deep ? 0.6 : 0.8, 0.1);
           }
           say(deep ? (kind === "scorch" ? "melt" : "crush") : kind, e, blow, { gain: clamp(0.72 + e.v / 200, 0.72, 1.15) });
+        }
+        if (actor?.grip && this.once(`grasp${e.a}`, BEAT.held)) {
+          say(GRASP[actor.grip.how], e, blow, { at: BEAT.grasp });
+          if (actor.grip.how === "drag") say("skid", e, blow, { rate: weight(bySlot(w, actor.gripBy)!.machine), at: BEAT.drag });
         }
         break;
       }
@@ -547,6 +568,17 @@ export class Sound {
     if (h.shove) say("verge", here, rank, { gain: clamp(0.6 + h.shove / 6, 0.6, 1) });
   }
 
+  private stride(f: Fighter, mine: (s: number) => boolean, say: Say): void {
+    const now = f.mPhase === 1 ? `${f.mk}${f.mStage}` : "";
+    const was = this.strides.get(f.slot);
+    this.strides.set(f.slot, now);
+    if (!now || now === was) return;
+    const far = boundOf(f);
+    if (far < BOUND.least || !this.once(`bound${f.slot}`, BOUND.gap)) return;
+    const here: SimEvent = { t: "charge", a: f.slot, b: -1, x: f.x, y: f.y, z: f.z, v: 1, s: "" };
+    say("dash", here, mine(f.slot) ? "own" : mine(aimedAt(f)) ? "near" : "far", { rate: weight(f.machine) * 1.14, gain: Math.min(1, far / BOUND.full) * BOUND.most });
+  }
+
   private beams(w: World, place: (x: number, y: number, z: number) => Place, mine: (s: number) => boolean): void {
     const c = this.ctx!;
     const t = c.currentTime;
@@ -707,6 +739,7 @@ export class Sound {
     this.skirted.clear();
     this.dry.clear();
     this.held.clear();
+    this.strides.clear();
     this.winding.clear();
     this.bell = Infinity;
     this.away = false;
