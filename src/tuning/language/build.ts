@@ -1,7 +1,7 @@
 import { DEG } from "../../sim/math.ts";
 import type { ActionDef, AssistSpec, Branch, MachineSpec, MeleeDef, MeleeStage, MoveKey, Path, Route, ShotSpec, Spawn } from "../moves.ts";
 import { SYSTEM } from "../rules.ts";
-import { BLOW, BULLET, CLOSE, COURSE, LEAP, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
+import { BLOW, BULLET, CLOSE, COURSE, LEAP, LEAPT, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
 type V3 = [number, number, number];
@@ -133,10 +133,12 @@ function swingOf(m: Told, { _tag, stages, ...own }: Bag, name: string): MeleeDef
 const moveOf = (m: Told, o: Bag, name: string, slot: string): ActionDef | MeleeDef => (o["stages"] ? swingOf(m, o, name) : actionOf(m, o, name, slot));
 
 type Row = NonNullable<Rules["routes"]>[number];
-const linked = (own: readonly Row[]): Row[] => {
-  const pairs = (rows: readonly Row[]): Set<string> => new Set(rows.flatMap(([from, , to]) => to.map((k) => `${from} ${k}`))), common = pairs(ROUTES), told = pairs(own);
+const linked = (own: readonly Row[], leaps: boolean): Row[] => {
+  const pairs = (rows: readonly Row[]): Set<string> => new Set(rows.flatMap(([from, , to]) => to.map((k) => `${from} ${k}`)));
+  const entry = leaps && !own.some(([from, when, to, form]) => from === LEAPT[0] && when === LEAPT[1] && to.includes("melee") && form === undefined);
+  const shared: readonly Row[] = entry ? [...ROUTES, LEAPT] : ROUTES, common = pairs(shared), told = pairs(own);
   const less = ([from, when, to, ...form]: Row, but: ReadonlySet<string>): Row => [from, when, to.filter((k) => !but.has(`${from} ${k}`)), ...form];
-  return [...ROUTES.map((r) => less(r, told)), ...own.map((r) => (r[1] === "never" ? less(r, common) : r))].filter(([, , to]) => to.length);
+  return [...shared.map((r) => less(r, told)), ...own.map((r) => (r[1] === "never" ? less(r, common) : r))].filter(([, , to]) => to.length);
 };
 
 export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves: said, modes: called, morph: craft, ...text }: Words): MachineSpec {
@@ -165,7 +167,7 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
   return {
     id, ...rest, ...text, character: { ...text.character, range, style }, dashes: shapes[0]!.dashes, modes: shapes,
     legs: paced(feet), crawler,
-    routes: linked(routes).map(([from, when, to, form]) => [keyOf(from), when, to.map(keyOf), ...(form === undefined ? [] : [formOf(m, form)])] as unknown as Route), branches: Object.entries(forks).flatMap(branch),
+    routes: linked(routes, s.b._tag === "pounce").map(([from, when, to, form]) => [keyOf(from), when, to.map(keyOf), ...(form === undefined ? [] : [formOf(m, form)])] as unknown as Route), branches: Object.entries(forks).flatMap(branch),
     actions: {
       main: formed("main", main), sub: formed("sub", sub), spShot: made(spShot, "spShot"), spMelee: made(spMelee, "spMelee"), chargeShot: made(chargeShot, "chargeShot"),
       ...(chargeMelee ? { chargeMelee: made(chargeMelee, "chargeMelee") } : {}), super: made(last, "super"),

@@ -150,6 +150,7 @@ const meleeKey = (f: Fighter, fromDash: boolean): MeleeKey => {
   if (f.input.cmdY < 0) return "b";
   return fromDash ? "d" : "n";
 };
+const bladeOf = (f: Fighter, fromDash: boolean): MeleeKey | "fly" => (f.st === ST.morph && spec(f).morph?.arms.melee ? "fly" : meleeKey(f, fromDash));
 
 const ARM: Partial<Record<Cmd, Weapon>> = {
   [CMD.main]: "main", [CMD.sub]: "sub", [CMD.spShot]: "spShot", [CMD.spMelee]: "spMelee", [CMD.chargeShot]: "chargeShot", [CMD.chargeMelee]: "chargeMelee",
@@ -337,9 +338,8 @@ export const rebound = (w: World, f: Fighter, a: ActionDef): boolean => startAct
 
 function startMelee(w: World, f: Fighter, link: Link = LINK.none): void {
   const { melee, morph } = spec(f);
-  const fly = f.st === ST.morph ? morph?.arms.melee : undefined;
-  const key = fly ? "fly" : meleeKey(f, f.st === ST.dash || f.st === ST.dashEnd);
-  const d: MeleeDef | ActionDef = fly ?? melee[key as MeleeKey];
+  const key = bladeOf(f, f.st === ST.dash || f.st === ST.dashEnd);
+  const d: MeleeDef | ActionDef = key === "fly" ? morph!.arms.melee! : melee[key];
   if (!isMelee(d)) {
     startAction(w, f, d, link);
     return;
@@ -546,7 +546,7 @@ function command(w: World, f: Fighter): void {
       noCmd(f);
       return;
     }
-    if (busy && !canCancel(f, cmd, "melee")) return;
+    if (busy && !canCancel(f, cmd, `melee.${bladeOf(f, false)}`)) return;
     noCmd(f);
     startMelee(w, f, busy ? LINK.route : LINK.none);
     return;

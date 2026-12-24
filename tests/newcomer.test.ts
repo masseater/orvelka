@@ -33,7 +33,7 @@ vi.mock("../src/tuning/machines/capstan/index.ts", async () => {
       ["main", "fire", ["sub", "spShot", "spMelee", "melee"]], ["main", 20, ["morph"], "b"],
       ["sub", "last", ["main", "spMelee"]], ["sub.side", "never", ["main"]], ["sub.back", "hit", ["melee"]],
       ["spShot", "start", ["step"]], ["spShot", "start", ["main"], "b"], ["spShot", "fire", ["sub", "melee"], "base"],
-      ["spMelee", 6, ["main", "sub", "jump"]], ["chargeShot", "fire", ["sub", "main"]], ["chargeMelee", "last", ["melee"]],
+      ["spMelee", 6, ["main", "sub", "jump"]], ["chargeShot", "fire", ["sub", "main", "b"]], ["chargeMelee", "last", ["melee"]],
       ["melee", "hit", ["spMelee"]], ["b", "fire", ["main", "spMelee"]], ["f", "last", ["sub"]],
     ],
     branches: {

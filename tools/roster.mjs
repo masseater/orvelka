@@ -38,7 +38,8 @@ const next = (i, c) => {
   for (const [from, when, to, mode] of MACHINES[i].routes) {
     if ((from !== c.key && from !== trunk(c.key)) || when === "never" || (mode !== undefined && c.mode >= 0 && c.mode !== mode)) continue;
     const word = `${typeof when === "number" ? `${when}Fから` : WHEN[when]}${mode !== undefined && c.mode < 0 ? `(${MACHINES[i].modes[mode].name})` : ""}`;
-    by.set(word, [...(by.get(word) ?? []), ...to.map((k) => target(i, k))]);
+    const open = to.filter((k) => !c.fly || !k.startsWith("melee."));
+    if (open.length) by.set(word, [...(by.get(word) ?? []), ...open.map((k) => target(i, k))]);
   }
   return [...by].map(([word, to]) => `${word} ${[...new Set(to)].join("、")}`).join("。");
 };

@@ -86,6 +86,7 @@ export const ROUTES = [
   ["spMelee", "fire", ["main", "sub", "spShot"]],
   ["chargeShot", "fire", ["sub", "spMelee"]],
 ] as const;
+export const LEAPT = ["main", "fire", ["b"]] as const;
 
 export const STAGE = {
   chain: {

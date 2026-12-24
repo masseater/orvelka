@@ -25,7 +25,7 @@ const atHand = (f: Fighter): Set<string> => new Set([undefined, ...LEVERS].flatM
 function opened(f: Fighter, card: MoveCard): string[] {
   const blade = !isMelee(card.def) && card.def.weapon === "melee";
   const out = ESCAPES.filter((e) => (card.weapon === "melee" && e === "step" ? false : (blade && e === "step") || routeOpen(f, e))) as string[];
-  for (const k of atHand(f)) if (k.startsWith("melee") ? !f.mk && routeOpen(f, "melee") : routeOpen(f, k as MoveKey)) out.push(k);
+  for (const k of atHand(f)) if (!(k.startsWith("melee") && f.mk) && routeOpen(f, k as MoveKey)) out.push(k);
   return [...fixed(f) ? [] : out, ...forksNow(f).filter((b) => forkOpen(f, b)).map((b) => b.to.id)].sort();
 }
 

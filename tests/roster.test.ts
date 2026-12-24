@@ -127,7 +127,7 @@ describe("キャンセル表のとおりに動く", () => {
   const rows = MACHINES.flatMap((m, i) => m.routes.flatMap(([from, when, to, mode]) => {
     const froms = own(i).filter((c) => (c.key === from || trunk(c.key) === from) && !isMelee(c.def) && (mode === undefined || c.mode < 0 || c.mode === mode));
     const forked = (c: MoveCard, k: string): boolean => forksOf(i, c.key).some((b) => b.press === trunk(k) && (b.lever ?? "") === (k.split(".")[1] ?? "") && (b.when ?? "hit") !== "hit");
-    return froms.flatMap((c) => to.filter((k) => k !== "jump" && !forked(c, k)).map((k) => [c, when, k, mode ?? Math.max(0, c.mode)] as const));
+    return froms.flatMap((c) => to.filter((k) => k !== "jump" && !forked(c, k) && !(c.fly && k.startsWith("melee."))).map((k) => [c, when, k, mode ?? Math.max(0, c.mode)] as const));
   }));
   const target = (m: number, key: MoveKey | "step", mode: number, fly: boolean): MoveCard | undefined => {
     const list = own(m).filter((c) => c.mode < 0 || c.mode === mode);
@@ -157,6 +157,14 @@ describe("キャンセル表のとおりに動く", () => {
   };
   test.each(rows.map(([c, when, k, mode]) => [`${c.id} > ${k}`, c, when, k, mode] as const))("%s", (_, c, when, k, mode) => {
     expect(run(c, k as MoveKey, mode, opensAt(when, c) + 1, when === "hit")).toBe("out");
+  });
+  test("跳び上がって斬る後格闘は、どの機体のどの形態でも、主射を撃ってから続けられる", () => {
+    const leapers = MACHINES.flatMap((m, i) => (isMelee(m.melee.b) || !m.melee.b.dive ? [] : m.modes.map((_, mode) => [i, mode] as const)));
+    expect(new Set(leapers.map(([i]) => i)).size).toBeGreaterThan(3);
+    for (const [i, mode] of leapers) {
+      const c = own(i).find((q) => q.key === "main" && !q.fly && (q.mode < 0 || q.mode === mode)) ?? own(i).find((q) => q.key === "main" && !q.fly)!;
+      expect([c.id, mode, run(c, "melee.b", mode, opensAt("fire", c) + 1, false)]).toEqual([c.id, mode, "out"]);
+    }
   });
   test("表にないつなぎは出ない", () => {
     const r = rig([machineIndex("bollard"), null, 0, null], { dist: 90 });

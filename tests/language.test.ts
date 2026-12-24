@@ -94,6 +94,12 @@ describe("つなぎの書き方", () => {
     expect(common).toContain("main fire sub");
     expect(common).toContain("spMelee fire main");
   });
+  test("跳び上がる後格闘へは、主射から続けられる。never で外れ、格闘の全部へつなげば重ねて書かない", () => {
+    expect(common).toContain("main fire melee.b");
+    expect(linked([["main", "never", ["b"]]])).not.toContain("main fire melee.b");
+    expect(linked([["main", "fire", ["melee"]]])).not.toContain("main fire melee.b");
+    expect(linked([["main", "fire", ["melee"], "sail"]])).toContain("main fire melee.b");
+  });
   test("書いた組だけが替わり、never で外れ、共通にない never はそのまま残る", () => {
     expect(linked([["main", 9, ["sub"]], ["spMelee", "never", ["main"]], ["n", "never", ["spMelee"]]]).sort()).toEqual([...common.filter((k) => k !== "main fire sub" && k !== "spMelee fire main"), "main 9 sub", "melee.n never spMelee"].sort());
   });

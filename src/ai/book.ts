@@ -96,7 +96,7 @@ export const PLAYS: ReadonlyMap<string, Play> = new Map([...CARDS.values()].flat
   const { def } = c;
   if (isMelee(def) || c.weapon === "counter") return [];
   const next = new Set(MACHINES[c.machine]!.routes.filter(([from, when]) => when !== "never" && (from === c.key || from === trunk(c.key))).flatMap(([, , to]) => to as string[]));
-  const links = [...CARDS.values()].filter((q) => q.machine === c.machine && !["melee", "counter", "super", "branch"].includes(q.weapon) && (next.has(q.key) || next.has(q.weapon))).map((q) => q.id);
+  const links = [...CARDS.values()].filter((q) => q.machine === c.machine && !["counter", "super", "branch"].includes(q.weapon) && (next.has(q.key) || (q.weapon !== "melee" && next.has(q.weapon)))).map((q) => q.id);
   if (next.has("melee")) links.push("melee");
   const drops = MACHINES[c.machine]!.modes.flatMap((_, mode) => (c.mode < 0 || c.mode === mode ? fallsOf(c.machine, mode) : [])).filter(([from]) => from.id === c.id).map(([, to]) => to.id);
   return [[c.id, {

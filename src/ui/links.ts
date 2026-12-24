@@ -80,7 +80,8 @@ function linksAt(c: MoveCard, mode: number): Link[] {
     const into = CALM.has(to) ? [] : cardsOf(machine).filter((k) => !derived(k) && holds(k, next) && (k.key === to || trunk(k.key) === to) && !shut.has(k.key) && !shut.has(trunk(k.key)));
     if (CALM.has(to) ? shut.has(to) : !into.length) return [];
     const exit = CALM.has(to) ? "leave" : trunk(to) === "melee" ? "enter" : into.some(falls) ? "fall" : null;
-    return list.map((span) => ({ ...span, to, modes, exit, into, fork: null }));
+    const wide = trunk(to) === to ? [] : spans.get(trunk(to) as MoveKey) ?? [];
+    return list.filter((span) => !wide.some((k) => covers(def, k, span))).map((span) => ({ ...span, to, modes, exit, into, fork: null }));
   });
   const forks = forksOf(machine, c.key).flatMap((fork): Link[] => {
     const into = CARDS.get(fork.to.id)!;
