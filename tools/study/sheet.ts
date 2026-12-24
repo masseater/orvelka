@@ -144,11 +144,17 @@ function wayOf(f: Fighter, now: Way | ""): Way | "" {
   }
 }
 
+interface Start {
+  at: number;
+  world: World | null;
+}
+
 interface Live extends Leg {
   x: number;
   z: number;
   sum: number;
-  world: World | null;
+  start: Start;
+  root: Start;
 }
 
 interface Ask {
@@ -213,7 +219,11 @@ class Eye {
     if (leg && !fresh && (leg.way === way || (RISEN.has(leg.way) && RISEN.has(way)))) leg.way = way as Way;
     else {
       this.settle(way || (isReacting(f) ? "hurt" : NAMES[f.st]!));
-      if (way) this.leg = { way, from: (leg?.way === "let" ? leg.from : leg?.way) ?? "", to: "", at: t, v: was.v, n: 0, far: 0, v15: Number.NaN, v30: Number.NaN, lean: 0, cut: false, tried: [], x: was.x, z: was.z, sum: 0, world: before };
+      if (way) {
+        const start = { at: t, world: before };
+        const [from, root] = !leg ? ["" as const, start] : leg.way === "let" ? [leg.from, leg.root] : [leg.way, leg.start];
+        this.leg = { way, from, to: "", at: t, v: was.v, n: 0, far: 0, v15: Number.NaN, v30: Number.NaN, lean: 0, cut: false, tried: [], x: was.x, z: was.z, sum: 0, start, root };
+      }
       if (way === "dash" || way === "step") this.ops++;
     }
     const now = this.leg;
@@ -246,7 +256,7 @@ class Eye {
     const { leg } = this;
     this.leg = null;
     if (!leg) return;
-    const { x: _x, z: _z, sum, world: _world, ...rest } = leg;
+    const { x: _x, z: _z, sum, start: _start, root: _root, ...rest } = leg;
     this.seat.legs.push({ ...rest, to, lean: sum / leg.n, tried: this.tries?.(leg, this.seat.slot) ?? [] });
   }
 
@@ -436,13 +446,17 @@ export function study(log: Log, trials: readonly (readonly Edit[])[] = []): Shee
   let end: World | undefined;
   let before: World | null = null;
   let t = 0;
-  const tried = ({ world, at, n, x, z }: Live, slot: number): number[] => trials.map((edits) => {
+  const tried = ({ root: { world, at: from }, at, n }: Live, slot: number): number[] => trials.map((edits) => {
     const undo = world && bend(edits);
     if (!undo) return Number.NaN;
     const w = cloneWorld(world);
-    for (let i = at - 1; i < at - 1 + n; i++) stepWorld(w, tracks.map((q) => q[i] ?? NEUTRAL));
-    undo();
     const f = bySlot(w, slot)!;
+    let [x, z] = [f.x, f.z];
+    for (let i = from; i < at + n; i++) {
+      if (i === at) [x, z] = [f.x, f.z];
+      stepWorld(w, tracks.map((q) => q[i - 1] ?? NEUTRAL));
+    }
+    undo();
     return Math.hypot(f.x - x, f.z - z);
   });
   for (const w of rerun(log)) {
