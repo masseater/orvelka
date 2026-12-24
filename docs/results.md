@@ -84,7 +84,7 @@
 
 ## 画像と動画
 
-- 機体の全方向(上)と可動(下)。変形する機体は、間に変形の途中も並べた: [HALYARD](images/halyard.jpg)、[FRESNEL](images/fresnel.jpg)、[FID](images/fid.jpg)、[CUTWATER](images/cutwater.jpg)、[SEXTANT](images/sextant.jpg)、[HARPOON](images/harpoon.jpg)、[SKIPJACK](images/skipjack.jpg)、[BOLLARD](images/bollard.jpg)、[FENDER](images/fender.jpg)、[FOGHORN](images/foghorn.jpg)、[KEDGE](images/kedge.jpg)、[LIMPET](images/limpet.jpg)、[SEMAPHORE](images/semaphore.jpg)、[BALLAST](images/ballast.jpg)
+- 機体の全方向(上)と可動(下)。変形する機体は、間に変形の途中も並べた: [HALYARD](images/halyard.jpg)、[FRESNEL](images/fresnel.jpg)、[FID](images/fid.jpg)、[CUTWATER](images/cutwater.jpg)、[SEXTANT](images/sextant.jpg)、[HARPOON](images/harpoon.jpg)、[SKIPJACK](images/skipjack.jpg)、[BOLLARD](images/bollard.jpg)、[FENDER](images/fender.jpg)、[FOGHORN](images/foghorn.jpg)、[OUTRIGGER](images/outrigger.jpg)、[KEDGE](images/kedge.jpg)、[LIMPET](images/limpet.jpg)、[SEMAPHORE](images/semaphore.jpg)、[BALLAST](images/ballast.jpg)
 - ステージ: [塩の原](images/stage-1-saltpan.jpg)、[船渠](images/stage-2-drydock.jpg)、[鯨の丘](images/stage-3-whalefall.jpg)
 - [戦闘の動画](images/battle.mp4): CPU 同士の試合を、開始から決着まで本番ビルドで1コマずつ描き、ゲームの音を合わせたもの。実機の速さを示すものではない
 
@@ -125,13 +125,13 @@
 
 ## 装甲のめり込み
 
-戦闘中の姿勢を機体ごとに流し、装甲と武器の重なりの深さを距離場で測る。全高の約4%を超える重なりはなく、約2.6%を超えるのは全姿勢の2%まで。足が床に沈まないことも12機で確かめた。設計で差し込んである関節の受けは数えない。
+戦闘中の姿勢を機体ごとに流し、装甲と武器の重なりの深さを距離場で測る。全高の約4%を超える重なりはなく、約2.6%を超えるのは全姿勢の2%まで。足が床に沈まないことも、選べる15機すべてで確かめた。設計で差し込んである関節の受けは数えない。
 
 ## 描画の量
 
 | | 値 |
 | --- | --- |
-| 機体1機の三角形(14機) | 近くで見せるとき 15.2万〜26.7万、戦闘 3.8万〜7.3万、遠いとき 1.4万〜2.3万 |
+| 機体1機の三角形(15機) | 近くで見せるとき 15.2万〜26.7万、戦闘 3.8万〜7.3万、遠いとき 1.4万〜2.6万 |
 | 試合の1コマで描く三角形 | 97万〜124万。最大 180万 |
 | 試合の1コマの描画命令 | 51〜53回 |
 
