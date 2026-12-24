@@ -1,4 +1,4 @@
-name: speed
+name: slow
 
 on:
   push:
@@ -11,16 +11,12 @@ defaults:
     shell: bash
 
 jobs:
-  speed:
-    strategy:
-      fail-fast: false
-      matrix:
-        take: [1, 2]
+  slow:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 80
     steps:
       - run: |
-          for pair in "me $GITHUB_SHA" "was aac76669cc7e2650eab5e2fea777c80da865fccc" "now f5e14c3c7382abce3c7a68c68bc3253f6aed40c3"; do
+          for pair in "me $GITHUB_SHA" "was aac76669cc7e2650eab5e2fea777c80da865fccc" "now 8d1a87a38e62973fe9d6e602e2a21e31ec55b76a"; do
             read -r dir sha <<< "$pair"
             git init -q "$dir"
             git -C "$dir" fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$sha"
@@ -33,8 +29,23 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: |
-          for v in was now was now was now; do
-            echo "■ $v $(node me/speed.mjs $v | grep meanFps | sed 's/.*"meanFps":\([0-9.]*\),"lowFps":\([0-9.]*\).*"CPU","\([0-9.]*\) MS".*/平均 \1 下位1% \2 CPU \3/')"
-          done
+          node me/speed.mjs 今 now
+          node me/speed.mjs 今 now
+          node me/speed.mjs 今 now mute
+          node me/speed.mjs 前 was
+          node me/speed.mjs 今 now
+          node me/speed.mjs 今 now mute
+          node me/speed.mjs 前 was
+        env:
+          CHANNEL: chrome
+      - if: always()
+        run: |
+          node me/parts.mjs 今 now
+          node me/parts.mjs 前 was
+        env:
+          CHANNEL: chrome
+      - if: always()
+        run: |
+          for v in 0 1 0; do echo "■ $(node me/fit.mjs now $v 45 | tr '\n' ' ')"; done
         env:
           CHANNEL: chrome
