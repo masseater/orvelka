@@ -15,7 +15,7 @@ vi.mock("../src/tuning/machines/capstan.ts", async () => {
   const capstan: MachineSpec = {
     ...halyard, id: "newcomer", name: "LONGSHOREMAN", kana: "ロングショアマン", cost: 1500, role: "架空・全部入り",
     character: { ...halyard.character, plan: "定義に書ける条件を全部使って、紹介ページの型を確かめる", strong: ["一つ目の長所", "二つ目の長所"], weak: ["一つ目の短所"] },
-    modes: ["構え", "解き", "鞘"].map((name) => ({ name, speed: 1, dashes: 0 })),
+    modes: [{ name: "構え", speed: 1, dashes: 0 }, { name: "解き", speed: 1.2, dashes: 0, lift: { light: 0.95, float: 0.1 } }, { name: "鞘", speed: 0.9, dashes: 0 }],
     morph: { ...halyard.morph!, name: "荷馬車", speed: 3, burst: 4, turn: 1, climb: 1, dive: 1, cost: 1, drain: 1, slide: 1, arms: { main: act("fly.main", "車輪砲", "free"), sub: act("fly.sub", "積み荷", "free"), melee: blade("fly.melee", "轍", 1) } },
     routes: [
       ["main", "fire", ["sub", "spShot", "spMelee", "melee"]], ["main", 20, ["morph"], 1],

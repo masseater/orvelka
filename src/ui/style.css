@@ -122,12 +122,14 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .panel dd small { display: block; text-wrap: pretty; word-break: auto-phrase; font-size: 0.89em; color: var(--dim); }
 .panel[data-brief] { padding-block: calc(var(--u) * 3) calc(var(--u) * 1.6); }
 .panel[data-brief] dl { row-gap: calc(var(--u) * 0.5); margin-top: calc(var(--u) * 1); line-height: 1.33; }
-.bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 0.8) calc(var(--u) * 2); margin-top: calc(var(--u) * 1.2); }
-.bars div { font-size: max(9.5px, calc(var(--u) * 1.6)); line-height: 1.4; }
+.bars { --bar: calc(var(--u) * 0.7); display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 0.8) calc(var(--u) * 2); margin-top: calc(var(--u) * 1.2); }
+.bars div { position: relative; font-size: max(9.5px, calc(var(--u) * 1.6)); line-height: 1.4; }
 .bars .reach { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; }
-.bars .reach i { font-style: normal; color: color-mix(in srgb, var(--rose) 62%, var(--salt)); }
+.bars .reach i { font-style: normal; }
+.bars .lock, .bars .reach i { color: color-mix(in srgb, var(--rose) 62%, var(--salt)); }
 .bars .reach::after { flex: 0 0 100%; background: linear-gradient(var(--rose) 0 0) var(--lock) 0 / calc(var(--u) * 0.5) 100% no-repeat, linear-gradient(to right, transparent var(--from), var(--gold) 0 var(--to), transparent 0), color-mix(in srgb, var(--salt) 20%, transparent); }
-.bars div::after { content: ""; display: block; height: calc(var(--u) * 0.7); margin-top: calc(var(--u) * 0.3); background: linear-gradient(to right, var(--salt) var(--v), color-mix(in srgb, var(--salt) 20%, transparent) 0); }
+.bars .bar::before { content: ""; position: absolute; left: var(--v); bottom: 0; width: calc(var(--w) - var(--v)); height: var(--bar); background: repeating-linear-gradient(to right, transparent 0 calc(var(--u) * 0.3), var(--salt) 0 calc(var(--u) * 0.8)); }
+.bars div::after { content: ""; display: block; height: var(--bar); margin-top: calc(var(--u) * 0.3); background: linear-gradient(to right, var(--salt) var(--v), color-mix(in srgb, var(--salt) 20%, transparent) 0); }
 .panel table { border-collapse: collapse; width: 100%; margin-top: calc(var(--u) * 1.8); font-size: calc(var(--u) * 1.7); font-variant-numeric: tabular-nums; }
 .panel table th, .panel table td { padding: calc(var(--u) * 0.5) calc(var(--u) * 0.4); text-align: right; border-bottom: 2px solid var(--line); font-weight: 600; color: var(--dim); white-space: nowrap; }
 .panel table th:first-child { text-align: left; padding-left: 0; }

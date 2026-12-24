@@ -100,6 +100,11 @@ export function pageHolds(machine: number): void {
   for (const html of pages) expect(html, m.id).not.toMatch(/undefined|NaN|Infinity|\[object|<text[^>]*><\/text>/);
   const said = [m.name, m.kana, m.role, m.character.plan, ...m.character.strong, ...m.character.weak, ...[...m.character.beats, ...m.character.fears].map((id) => MACHINES[machineIndex(id)]!).flatMap((x) => (x.draft ? [] : [x.kana])), m.actions.super.label, ...m.morph ? [m.morph.name, ...Object.values(m.morph.arms).map((d) => d.label)] : [], ...m.branches.map((b) => b.to.label)];
   for (const text of said) expect(pages[0], `${m.id} ${text}`).toContain(text);
+  const lifts = m.modes.map((q) => q.lift ?? m.lift);
+  for (const [label, key] of [["軽さ", "light"], ["浮き", "float"]] as const) {
+    const [now, best] = [lifts[0]![key], Math.max(...lifts.map((l) => l[key]))].map((v) => Math.round(v * 100));
+    expect(pages[0], `${m.id} ${label}`).toContain(`--v:${now}%;--w:${best}%">${label}<`);
+  }
   const whole = pages.join("");
   for (const c of movesOf(machine)) for (const text of [c.def.label, ...(c.weapon === "melee" ? [] : [(c.def.help ?? "").split("。").findLast(Boolean) ?? ""])]) expect(whole, `${c.id} ${text}`).toContain(text);
 }

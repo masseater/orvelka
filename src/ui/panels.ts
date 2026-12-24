@@ -1,6 +1,6 @@
 import type { Panel } from "../app/menu.ts";
 import { STAGES, type Solid } from "../sim/stage.ts";
-import { type ActionDef, BURSTS, type Button, CARDS, CPU, type Fork, type Lever, MACHINES, type MeleeDef, type MeleeKey, SYSTEM, forksOf, isMelee, variantsOf } from "../tuning.ts";
+import { type ActionDef, BURSTS, type Button, CARDS, CPU, type Fork, type Lever, MACHINES, type MachineSpec, type MeleeDef, type MeleeKey, type Mode, SYSTEM, forksOf, isMelee, variantsOf } from "../tuning.ts";
 import { icon } from "./icons.ts";
 import { signSvg } from "./signs.ts";
 
@@ -15,15 +15,33 @@ export const PUSH: Record<Button, string> = { main: "A", melee: "B", sub: "A+B",
 const BUTTONS: readonly Button[] = ["main", "sub", "spShot", "spMelee", "melee"];
 export const WAY: Record<Lever, string> = { fore: "↑", side: "←→", back: "↓" };
 const FARTHEST = 210;
-const least = Math.min(...MACHINES.map((m) => m.dash)) - 0.4;
-const most = (pick: (m: (typeof MACHINES)[number]) => number): number => Math.max(...MACHINES.map(pick));
 
-export function meters(i: number): string {
+type Gauge = (m: MachineSpec, q: Mode) => number;
+const every = (gauge: Gauge): number[] => MACHINES.flatMap((m) => m.modes.map((q) => gauge(m, q)));
+const among = (gauge: Gauge, room = Infinity): Gauge => {
+  const all = every(gauge);
+  const [low, top] = [Math.max(0, Math.min(...all) - room), Math.max(...all)];
+  return (m, q) => (gauge(m, q) - low) / (top - low);
+};
+const life = among((m) => m.hp);
+const pace = among((m, q) => m.dash * q.speed, 0.4);
+const dashes = among((_, q) => q.dashes);
+const lock: Gauge = (m) => m.lock / FARTHEST;
+const light: Gauge = (m, q) => (q.lift ?? m.lift).light;
+const float: Gauge = (m, q) => (q.lift ?? m.lift).float;
+
+export function meters(i: number, all = false): string {
   const m = MACHINES[i]!;
-  const bar = (label: string, v: number): string => `<div style="--v:${Math.round(v * 100)}%">${label}</div>`;
+  const bar = (label: string, gauge: Gauge, kind = "bar"): string => {
+    const [now, ...rest] = m.modes.map((q) => Math.round(gauge(m, q) * 100)) as [number, ...number[]];
+    return `<div class="${kind}" style="--v:${now}%;--w:${Math.max(now, ...rest)}%">${label}</div>`;
+  };
   const at = (v: number): string => `${((v / FARTHEST) * 100).toFixed(1)}%`;
   const [near, far] = m.character.range;
-  return `<div class="bars">${bar(`耐久 ${m.hp}`, m.hp / most((x) => x.hp))}${bar("速度", (m.dash - least) / (most((x) => x.dash) - least))}${bar(`ダッシュ ${m.dashes}回`, m.dashes / most((x) => x.dashes))}<div class="reach" style="--from:${at(near)};--to:${at(far)};--lock:${at(m.lock)}">得意な距離 ${near}〜${far}<i>赤ロック ${m.lock}</i></div></div>`;
+  const locked = `赤ロック ${m.lock}`;
+  const [hp, speed, turns] = [bar(`耐久 ${m.hp}`, life), bar("速度", pace), bar(`ダッシュ ${m.dashes}回`, dashes)];
+  const bars = all ? [hp, turns, bar(locked, lock, "bar lock"), speed, bar("軽さ", light), bar("浮き", float)] : [hp, speed, turns];
+  return `<div class="bars">${bars.join("")}<div class="reach" style="--from:${at(near)};--to:${at(far)};--lock:${at(m.lock)}">得意な距離 ${near}〜${far}${all ? "" : `<i>${locked}</i>`}</div></div>`;
 }
 
 function plate(i: number): string {

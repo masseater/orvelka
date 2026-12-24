@@ -16,7 +16,11 @@
 .dossier h1 i:hover { opacity: 1; }
 .dossier h1 i::before { content: ""; width: calc(var(--u) * 1.3); height: calc(var(--u) * 1.9); background: currentColor; clip-path: polygon(100% 0, 0 50%, 100% 100%); }
 .dossier h1 i.more::before { clip-path: polygon(0 0, 100% 50%, 0 100%); }
-.dossier .bars { margin-top: calc(var(--u) * 0.7); }
+.dossier .bars { --bar: calc(var(--u) * 0.55); gap: calc(var(--u) * 0.85) calc(var(--u) * 2); margin-top: calc(var(--u) * 0.6); }
+.dossier .bars div { line-height: 1.25; }
+.dossier .bars div::after { margin-top: calc(var(--u) * 0.1); }
+.dossier .bars .reach { flex-wrap: nowrap; align-items: center; gap: calc(var(--u) * 1.2); white-space: nowrap; }
+.dossier .bars .reach::after { flex: 1; margin-top: 0; }
 
 .dossier .part { display: flex; gap: calc(var(--u) * 3); margin-top: calc(var(--u) * 1); }
 .dossier .part section { flex: 1; display: grid; grid-template-columns: calc(var(--u) * 9.8) 1fr; align-items: baseline; align-content: space-between; }
