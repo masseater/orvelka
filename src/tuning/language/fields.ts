@@ -94,4 +94,4 @@ const deed = {
   dive: opt(Schema.Struct({ from: Frame, speed: num, sink: num, bend: opt(num), bounce: opt(num), gap: opt(num) }).annotate({ identifier: "Dive" })),
 };
 export const act = { shoot: { ...deed, ...bullet, ...volley, child: opt(Round), leave: opt(Round) }, deed, leap: { ...more, up: Frame, lift: num, along: num, hold: opt(Frame), speed: num, sink: num, gap: opt(num), bounce: opt(num), toward: opt(Schema.Literal("lever")) } };
-export const swing = { stages: Schema.NonEmptyArray(Stage), stretch: opt(num), speed: opt(num), bend: opt(num), approach: opt(num), hold: opt(num), auto: on, noDash: on, armor: on, without };
+export const swing = { stages: Schema.NonEmptyArray(Stage), stretch: opt(num), track: opt(num), early: opt(num), ramp: opt(Frame), speed: opt(num), bend: opt(num), approach: opt(num), hold: opt(num), auto: on, noDash: on, armor: on, without };

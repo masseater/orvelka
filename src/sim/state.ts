@@ -71,7 +71,12 @@ export interface Fighter {
   next: number;
   mSide: number;
   mTurn: number;
+  mShun: number;
+  mCut: number;
+  mLift: number;
   mAway: number;
+  mRan: number;
+  mPace: number;
   mode: number;
   modeLeft: number;
   fold: number;
@@ -213,7 +218,7 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     slot, team: slot < 2 ? 0 : 1, machine: s.machine, burstType: s.burst, input: createInput(),
     x, y: 0, z, vx: 0, vy: 0, vz: 0, kickX: 0, kickZ: 0, yaw, hp: m.hp, hpMax: m.hp, boost: SYSTEM.boostMax, ex: 0, burstLeft: 0, superUsed: 0,
     st: ST.ground, sf: 0, sd: 0, dirX: 0, dirZ: 1, tapBoost: 0, stepWay: 0, stepRun: 0, stepKick: 0, stepRest: 0, rainbow: 0, airborneOver: 0,
-    act: null, af: 0, actSent: 0, actTrack: 0, mark: -1, red: 0, aimX: 0, aimY: 0, aimZ: 0, actCancelled: 0, actTurned: 0, parting: 0, side: 1, hop: 0, hopAge: 0, mk: "", mStage: 0, mPhase: 0, mHits: 0, next: 0, mSide: 1, mTurn: 0, mAway: 0,
+    act: null, af: 0, actSent: 0, actTrack: 0, mark: -1, red: 0, aimX: 0, aimY: 0, aimZ: 0, actCancelled: 0, actTurned: 0, parting: 0, side: 1, hop: 0, hopAge: 0, mk: "", mStage: 0, mPhase: 0, mHits: 0, next: 0, mSide: 1, mTurn: 0, mShun: 0, mCut: 0, mLift: 0, mAway: 0, mRan: 0, mPace: 0,
     mode: 0, modeLeft: 0, fold: 0, veer: 0, plunge: 0, skips: m.skip?.times ?? 0, slow: 0, rounds: 0, ammo: [], reload: [], loading: 0, target: slot < 2 ? 2 : 0, targetHold: 0, inv: 0, yellow: 0, hard: 0, grip: null, gripBy: -1, rouse: 0, ukemi: 0, downValue: 0, corr: 0, taken: 0,
     comboAge: 0, flinch: 0, guardUsed: 0, guardDrain: 0, guardCool: 0, guardBuff: 0, guardGain: 0, stop: 0, cut: 0,
     lastHitBy: -1, order: 0, dealt: 0, kills: 0, deaths: 0, landHits: 0, grounded: 1, sent: 0, caught: 0, caughtOn: 0,

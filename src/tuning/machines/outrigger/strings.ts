@@ -2,31 +2,31 @@ import { chain, circle, dive, flurry, launch, smash, strings, through, thrust } 
 
 export default strings({
   n: chain({
-    speed: 2.5, approach: 18, hold: 15,
+    stretch: 62, speed: 2.5, approach: 18, hold: 15,
     stages: [
       { way: "stay", start: 15, spot: [0, 15, 0], exit: [0, 20, 0], by: 11, total: 46, far: true, reach: 15, arc: 180, dmg: 86 },
     ],
   }),
   f: thrust({
-    speed: 2.8, approach: 15, hold: 12.5,
+    stretch: 82, speed: 2.8, approach: 15, hold: 12.5,
     stages: [
       { way: "back", start: 14, spot: [0, 9, 0], exit: [0, 24, 3], by: 15, total: 46, dmg: 84, reach: 16.5 },
     ],
   }),
   s: circle({
-    speed: 2.4, approach: 18, hold: 15,
+    stretch: 56, speed: 2.4, approach: 18, hold: 15,
     stages: [
       { way: "around", start: 15, spot: [26, 14, 0], exit: [66, 19, 1], by: 14, total: 46, far: true, reach: 15, arc: 180, dmg: 78 },
     ],
   }),
   b: smash({
-    speed: 2.4, approach: 16, hold: 14,
+    stretch: 50, speed: 2.4, approach: 16, hold: 14,
     stages: [
       { way: "stay", start: 16, spot: [0, 14, 0], exit: [0, 16, 0], by: 8, total: 44, far: true, reach: 15, arc: 180, dmg: 74 },
     ],
   }),
   d: through({
-    speed: 3,
+    stretch: 106, speed: 3,
     stages: [
       { way: "through", start: 17, spot: [0, 9, 0], exit: [0, -26, 2], by: 11, dmg: 76, reach: 17, arc: 110 },
     ],

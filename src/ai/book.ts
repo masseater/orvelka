@@ -1,6 +1,6 @@
 import { firesAt, gives } from "../sim/cancel.ts";
 import { BTN } from "../sim/input.ts";
-import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, stretchOf, swarms, trunk, type ActionDef, type Aim, type Button, type Lever, type MeleeDef, type MeleeKey, type MoveCard, type MoveKey, type ShotSpec, type Weapon } from "../tuning.ts";
+import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, swarms, trunk, type ActionDef, type Aim, type Button, type Lever, type MeleeDef, type MeleeKey, type MoveCard, type MoveKey, type ShotSpec, type Weapon } from "../tuning.ts";
 import { land, prospect, strokeOf } from "./combo.ts";
 
 export interface Travel {
@@ -46,10 +46,7 @@ export interface Chop {
   key: MeleeKey | "fly";
   x: 0 | 1;
   y: -1 | 0 | 1;
-  approach: number;
-  speed: number;
-  reach: number;
-  first: number;
+  to: MeleeDef;
   power: number;
 }
 
@@ -153,7 +150,7 @@ export const CHOPS: readonly (readonly Chop[])[] = MACHINES.map((m, machine) => 
   if (!d || !isMelee(d)) return [];
   const [x, y] = key === "fly" ? LEVER.n : LEVER[key];
   return [{
-    key, x, y, approach: d.approach, speed: d.speed, reach: stretchOf(d), first: d.stages[0]!.start,
+    key, x, y, to: d,
     power: prospect(machine, 0, false, `melee.${key}`, 0, land(strokeOf(d), FRESH, CALM), CALM, SYSTEM.boostMax),
   }];
 }));
