@@ -57,6 +57,11 @@ export class Hud implements Billing {
     this.sights = new Sights(this.b);
   }
 
+  double(): Hud {
+    const { canvas, slot, index, heading, names, squads } = this;
+    return Object.assign(new Hud(canvas, slot, index), { heading, names, squads });
+  }
+
   sit(slot: number): void {
     const { b } = this;
     this.slot = slot;

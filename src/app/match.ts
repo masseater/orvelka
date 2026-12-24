@@ -149,6 +149,7 @@ export class Match {
   }
 
   async rehearse(): Promise<void> {
+    const { view } = this;
     const w = cloneWorld(this.world);
     const minds = w.fighters.map((f) => new Cpu(f.slot, this.cfg.levels[f.slot] ?? 2, this.cfg.setup.seed));
     for (let i = 0; i < DRY; i++) {
@@ -156,7 +157,14 @@ export class Match {
       for (const m of minds) words[m.slot] = m.think(w);
       stepWorld(w, words);
     }
-    await this.view.rehearse();
+    const doubles = this.huds.map((h) => h.double());
+    view.staging.rehearse(() => {
+      for (const h of doubles) {
+        h.tick(w);
+        h.draw(w, view);
+      }
+    });
+    await view.rehearse();
   }
 
   get aside(): boolean {

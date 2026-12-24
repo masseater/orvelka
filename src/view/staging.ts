@@ -220,6 +220,15 @@ export class Staging {
     else this.pose();
   }
 
+  rehearse(look: () => void): void {
+    const { phase, t } = this;
+    const acts = phase === "open" ? this.plan.map(({ from }) => from + SHOWN * 2) : [];
+    for (this.t of acts) look();
+    this.phase = "play";
+    for (let i = 0; i < 2; i++) look();
+    Object.assign(this, { phase, t });
+  }
+
   close(): void {
     if (this.phase !== "open") return;
     this.t = this.span;
