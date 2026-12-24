@@ -1,7 +1,7 @@
 export const RELAYS = [
   "wss://yabu.me",
   "wss://relay.ditto.pub",
-  "wss://bucket.coracle.social",
+  "wss://relay.nostr.com",
   "wss://relay.snort.social",
   "wss://relay.primal.net",
   "wss://relay.mostro.network",
