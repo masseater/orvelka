@@ -28,7 +28,7 @@ export type Plane = readonly [number, number, number, number];
 
 export const empty = (): Mesh => ({ pos: [], idx: [], nor: [], mat: [], ridge: [] });
 
-class Pen {
+export class Pen {
   mesh = empty();
   private spots = new Map<string, number>();
 
@@ -959,6 +959,34 @@ export function stain(m: Mesh, dist: Dist, mat: number, over: boolean, grain: nu
     const ink = dist(...c) < 0.002 && (over || t.mat < 0) ? mat : t.mat;
     pen.face(t.v[0]!.p, t.v[1]!.p, t.v[2]!.p, t.v[0]!.n, t.v[1]!.n, t.v[2]!.n, t.ridge, ink);
   }
+  return pen.mesh;
+}
+
+export function scribe(m: Mesh, planes: readonly Plane[], ink: (was: number) => number): Mesh {
+  const pen = new Pen(), far = (p: V3, [a, b, c, d]: Plane): number => p[0] * a + p[1] * b + p[2] * c - d;
+  const put = (v: readonly Corner[], mat: number, ridge: number): void => v.slice(2).forEach((q, k) => pen.face(v[0]!.p, v[k + 1]!.p, q.p, v[0]!.n, v[k + 1]!.n, q.n, ridge, mat));
+  m.mat.forEach((mat, t) => {
+    let inside: Corner[] = cornersOf(m, t, () => 0);
+    if (planes.some((p) => inside.every((q) => far(q.p, p) > -1e-5))) return put(inside, mat, m.ridge[t]!);
+    for (const p of planes) {
+      const v = inside.map((q) => {
+        const s = far(q.p, p);
+        return { ...q, s: Math.abs(s) < 1e-5 ? 0 : s };
+      });
+      const part = (side: number): Corner[] => v.flatMap((u, k) => {
+        const w = v[(k + 1) % v.length]!, out: Corner[] = u.s * side >= 0 ? [u] : [];
+        if (u.s * w.s < 0) {
+          const [e, f] = u.s < 0 ? [u, w] : [w, u], z = e.s / (e.s - f.s);
+          out.push({ p: mixv(e.p, f.p, z), n: unit3(...mixv(e.n, f.n, z)), s: 0 });
+        }
+        return out;
+      });
+      if (v.some((q) => q.s > 0)) put(part(1), mat, m.ridge[t]!);
+      inside = part(-1);
+      if (inside.length < 3) return;
+    }
+    put(inside, ink(mat), m.ridge[t]!);
+  });
   return pen.mesh;
 }
 

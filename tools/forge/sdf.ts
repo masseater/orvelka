@@ -1,5 +1,5 @@
-import { cross } from "../../src/mech/vec.ts";
-import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, mapLoop, pierced, revolve, rounded, sphere, stain, sweep, thin, twist } from "./mesh.ts";
+import { cross, unit } from "../../src/mech/vec.ts";
+import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, mapLoop, pierced, revolve, rounded, scribe, sphere, stain, sweep, thin, twist } from "./mesh.ts";
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
@@ -1140,33 +1140,24 @@ export function edging(s: Solid, base: Solid, region: Solid, w: number, mat: num
 }
 
 export function label(s: Solid, region: Solid, code: number): Solid {
-  return daub(s, region, (g, k, x, y, z) => {
+  const ink = (m: number): number => (m < 0 ? m : (m & 63) | (code << 6));
+  const written = (k: Solid): Solid => ({ ...leaf(label(leaf(k), region, code)), make: (d) => {
+    const m = k.make!(d);
+    return m && (d.level > 1 ? m : scribe(m, region.planes!, ink));
+  } });
+  const soft = daub(leaf(s), region, (g, k, x, y, z) => {
     g.raw(`if(${reach(region, g, x, y, z) || "0"}<=0.002){`);
     const q = region.e(g, x, y, z)[0];
     g.raw(`if(${q}<0&&${k}>=0)${k}=(${k}&63)|${code << 6};}`);
-  }, (rest) => label(rest, region, code));
+  }, (rest) => rest);
+  return spare(soft, s, (k) => (clear(k, region, 0.01) ? k : region.planes ? written(k) : null), (rest) => label(rest, region, code));
 }
 
 export const rim = (region: Solid, d: number): Solid => solid(region.lo.map((v) => v - Math.max(0, d)) as unknown as V3, region.hi.map((v) => v + Math.max(0, d)) as unknown as V3, (g, x, y, z) => [g.v(`${region.e(g, x, y, z)[0]}-${n(d)}`), "-1"]);
 export const only = (region: Solid, ...limits: Solid[]): Solid => limits.reduce((a, b) => meet(a, b), region);
 export const none = (region: Solid): Solid => solid([-FAR, -FAR, -FAR], [FAR, FAR, FAR], (g, x, y, z) => [g.v(`-${region.e(g, x, y, z)[0]}`), "-1"]);
 
-export function swirl(axis: Axis, count: number, pitch: number, width: number, phase = 0, at: V2 = [0, 0]): Solid {
-  const k = count / (Math.PI * 2);
-  return solid([-FAR, -FAR, -FAR], [FAR, FAR, FAR], (g, x, y, z) => {
-    const [u, v, w] = axis === "y" ? [z, x, y] : axis === "x" ? [y, z, x] : [x, y, z];
-    const p = g.v(`${u}-${n(at[0])}`), q = g.v(`${v}-${n(at[1])}`);
-    const t = g.v(`atan2(${q},${p})*${n(k)}+${w}*${n(1 / pitch)}+${n(phase)}`);
-    const d = g.v(`abs(${t}-round(${t}))-${n(width / 2)}`);
-    return [g.v(`${d}/hypot(${n(k)}/max(hypot(${p},${q}),0.05),${n(1 / pitch)})`), "-1"];
-  });
-}
-
 export function frameOf(n: V3, up?: V3, turnBy = 0): { right: V3; up: V3; n: V3 } {
-  const unit = (v: V3): V3 => {
-    const l = Math.hypot(...v) || 1;
-    return [v[0] / l, v[1] / l, v[2] / l];
-  };
   const w = unit(n);
   const guess: V3 = up ?? (Math.abs(w[1]) > 0.9 ? [0, 0, w[1] > 0 ? -1 : 1] : [0, 1, 0]);
   const u = unit(cross(guess, w)), v = cross(w, u);
@@ -1176,9 +1167,10 @@ export function frameOf(n: V3, up?: V3, turnBy = 0): { right: V3; up: V3; n: V3 
 
 export function within(at: V3, right: V3, up: V3, n: V3, w: number, h: number, d: number): Solid {
   const span = [0, 1, 2].map((k) => Math.abs(right[k]!) * w + Math.abs(up[k]!) * h + Math.abs(n[k]!) * d);
-  return solid(at.map((v, k) => v - span[k]!) as unknown as V3, at.map((v, k) => v + span[k]!) as unknown as V3, (g, x, y, z) => {
+  const planes = ([[right, w], [up, h], [n, d]] as const).flatMap(([v, r]) => [1, -1].map((k): Plane => [v[0] * k, v[1] * k, v[2] * k, (at[0] * v[0] + at[1] * v[1] + at[2] * v[2]) * k + r]));
+  return { ...solid(at.map((v, k) => v - span[k]!) as unknown as V3, at.map((v, k) => v + span[k]!) as unknown as V3, (g, x, y, z) => {
     const on = (v: V3): string => `abs((${x}-${num(at[0])})*${num(v[0])}+(${y}-${num(at[1])})*${num(v[1])}+(${z}-${num(at[2])})*${num(v[2])})`;
     return [g.v(`max(${on(right)}-${num(w)},${on(up)}-${num(h)},${on(n)}-${num(d)})`), "-1"];
-  });
+  }), planes };
 }
 const num = n;

@@ -1,4 +1,4 @@
-import { sub } from "../../src/mech/vec.ts";
+import { sub, unit } from "../../src/mech/vec.ts";
 import { M, aim } from "./kit.ts";
 import { type Shape, type Slice, type Solid, type Stop, type V2, type V3, add, around, box, cyl, extrude, fine, half, lathe, meet, move, paint, poly, turn } from "./sdf.ts";
 
@@ -6,11 +6,7 @@ const { second, steel, trim, dark, rubber } = M;
 
 export type Dot = [number, number, number?, number?];
 export const TAU = Math.PI * 2;
-export { sub };
-export const unit = (v: V3): V3 => {
-  const l = Math.hypot(...v);
-  return [v[0] / l, v[1] / l, v[2] / l];
-};
+export { sub, unit };
 export const step = (p: V3, d: V3, t: number): V3 => [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t];
 export const turned = (points: readonly (Dot | V2)[], mat: number): Solid => paint(lathe(poly(points), "y"), mat);
 export const band = (r: number, y0: number, y1: number, high = 0.05, mat: number = trim): Solid => turned([[r - 0.06, y0], [r + high * 0.4, y0, 0.01], [r + high, y0 + high * 0.6, 0.015], [r + high, y1 - high * 0.6, 0.015], [r + high * 0.4, y1, 0.01], [r - 0.06, y1]], mat);
