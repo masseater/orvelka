@@ -15,7 +15,7 @@ const WAITS: Record<SimEvent["t"], "settled" | "input" | null> = {
   kill: "settled", spawn: "settled", over: "settled",
   jump: "input", land: "input", charge: "input", mode: "input", swing: "input", cancel: "input", wake: "input", empty: "input", call: "input", morph: "input", skip: "input", ukemi: "input", load: "input",
   shoot: null, seek: null, hit: null, guard: null, deflect: null, blast: null, wall: null, step: null, dash: null, clash: null, down: null, forced: null, burst: null, burstEnd: null, search: null,
-  counter: null, tow: null, order: null, cut: null, super: null, fizzle: null, leave: null,
+  counter: null, tow: null, order: null, cut: null, super: null, fizzle: null, leave: null, recall: null,
 };
 
 interface Drift {

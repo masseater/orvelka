@@ -18,7 +18,7 @@ export default rules({
   sub: {
     base: fin({
       start: 12, total: 40, dmg: 48, n: 2, gap: 2, ammo: { max: 2, reload: 360 }, swap: true, from: [6, 15, 1], yaw: -62, use: { for: "poke", at: [30, 152], weight: 12 },
-      side: fin({ start: 10, total: 34, dmg: 64, speed: 2.8, life: 200, from: [-6, 15, 1], yaw: 74, pitch: 12, phases: [{ for: 16, home: 0 }, { for: 34, home: 9, speed: 0.3 }, { home: 5, speed: 7.4, seek: true }], use: { for: "setup", at: [50, 190], weight: 2.4 } }),
+      side: fin({ start: 10, total: 34, dmg: 64, speed: 2.8, life: 200, until: "down", from: [-6, 15, 1], yaw: 74, pitch: 12, phases: [{ for: 16, home: 0 }, { for: 34, home: 9, speed: 0.3 }, { home: 5, speed: 7.4, seek: true }], use: { for: "setup", at: [50, 190], weight: 2.4 } }),
     }),
     sail: fin({ start: 12, total: 38, dmg: 46, n: 5, ammo: { max: 2, reload: 300 }, speed: 5.8, home: 0, radius: 2.4, life: 36, corr: 0.2, down: 1.3, row: 8, from: [0, 11, 6], kind: "shot", nose: 0, use: { for: "poke", at: [24, 174], weight: 3 } }),
   },

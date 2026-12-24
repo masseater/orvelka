@@ -81,6 +81,7 @@ export interface ShotSpec {
   run?: number;
   tall?: number;
   cling?: Cling;
+  until?: "stun" | "down";
   rope?: number;
   wary?: number;
   phases?: readonly Phase[];

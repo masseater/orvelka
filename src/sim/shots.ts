@@ -592,7 +592,7 @@ function struck(w: World, s: Shot, b: Block, at: { x: number; y: number; z: numb
 function stepDrone(w: World, s: Shot): void {
   const o = bySlot(w, s.owner)!;
   const d = s.spec;
-  if (s.age > d.life || (d.around === "owner" && !alive(o))) {
+  if (s.age > d.life) {
     s.dead = 1;
     return;
   }
@@ -726,6 +726,15 @@ function tug(w: World, s: Shot, i: number): void {
   [s.vx, s.vy, s.vz] = [x - s.x, y - s.y, z - s.z];
 }
 
+const FELLED: ReadonlySet<number> = new Set([ST.knock, ST.down, ST.dead]);
+const keeperOf = (w: World, { on, owner, spec: { cling } }: Shot): Fighter => bySlot(w, on >= 0 && cling !== "foe" ? on : owner)!;
+function recalled(w: World, s: Shot): boolean {
+  const { until } = s.spec;
+  if (!until || s.age > (dartOf(s.spec)?.from ?? Infinity)) return false;
+  const { st } = keeperOf(w, s);
+  return FELLED.has(st) || (until === "stun" && st === ST.stun);
+}
+
 export function stepShots(w: World): Hit[] {
   const hits: Hit[] = [];
   const lures = w.shots.filter((s) => s.spec.lure);
@@ -735,6 +744,11 @@ export function stepShots(w: World): Hit[] {
     if (s.dead) continue;
     s.age++;
     const d = s.spec;
+    if (recalled(w, s)) {
+      s.dead = 1;
+      emit(w, "recall", bySlot(w, s.owner)!, d.until === "stun" ? 1 : 0, `${s.source}|${d.look}`, s.id, s);
+      continue;
+    }
     if (d.kind === "laser") {
       stepLaser(w, s, hits, lures);
       continue;
