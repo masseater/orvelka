@@ -35,6 +35,7 @@ import { SPEEDS, pause } from "./screens/pause.ts";
 import { result } from "./screens/result.ts";
 import { setup } from "./screens/setup.ts";
 import { Showroom, type Vantage } from "./showroom.ts";
+import { Stopwatch } from "./stopwatch.ts";
 import { Vigil } from "./vigil.ts";
 
 const POSE: Record<Pose, Vantage> = {
@@ -75,6 +76,7 @@ export class Shell implements App {
   readonly sheet: Sheet;
   private readonly fits = { battle: new Fit(this.save.fits.battle), room: new Fit(this.save.fits.room) };
   private fit: Fit | null = null;
+  private readonly stopwatch: Stopwatch;
   private drawn = 0;
   match: Match | null = null;
   blocked = false;
@@ -109,6 +111,8 @@ export class Shell implements App {
 
   constructor(private renderer: WebGPURenderer, private stage: HTMLElement, ui: HTMLElement, private q: URLSearchParams) {
     this.canvas = renderer.getCanvasTarget();
+    this.stopwatch = new Stopwatch(renderer);
+    for (const f of Object.values(this.fits)) f.blind = !this.stopwatch.able;
     this.form = formOf({ ...this.save.last, ...Object.fromEntries([...q].map(([k, v]) => [k, Number(v)])) });
     this.lots = new Lots(() => this.save.lots, dice(q.get("seed")));
     this.devices = new Devices(this.save.bindings);
@@ -544,7 +548,7 @@ export class Shell implements App {
 
   private async gauge(): Promise<void> {
     await this.launch({ setup: { stage: 0, seed: 7, slots: [{ machine: 0, burst: 0 }, { machine: 1, burst: 1 }, { machine: 2, burst: 1 }, { machine: 3, burst: 2 }] }, humans: [{ slot: 0, devices: [] }], levels: [3, 3, 3, 3], mode: "bench" }, "ケイソク");
-    this.probe = new Bench(this.renderer, this.quick ? 6 : 2400);
+    this.probe = new Bench(this.renderer, this.stopwatch, this.quick ? 6 : 2400);
     this.note.hidden = false;
   }
 
@@ -606,7 +610,9 @@ export class Shell implements App {
 
   tick(now: number, mute = false): void {
     const from = performance.now();
-    this.turn(now, mute);
+    const { fit } = this;
+    if (fit?.timed && !mute) this.stopwatch.time(() => this.turn(now, mute), (ms) => fit.paint(ms));
+    else this.turn(now, mute);
     this.pace(now - this.drawn, performance.now() - from, mute);
     this.drawn = now;
     if (this.party) this.crew(this.party, now);

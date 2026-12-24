@@ -4,30 +4,43 @@ const WINDOW = { ms: 700, frames: 8 };
 const REST = 8;
 const SMOOTH = 1000 / 60;
 const SLOW = 17.3;
-const TWICE = 2;
+const HEAVY = 14;
 const BUSY = 0.8;
-const WORTH = 0.95;
+const WORTH = { paint: 0.35, pace: 0.5 };
 const REACH = 1.5;
 const ROUNDING = 1.01;
 
-interface Trial {
-  most: number;
-  mean: number;
-  back: boolean;
+interface Pace {
+  gap: number;
+  busy: number;
+  paint: number;
 }
+type Course<T> = Generator<undefined, T, Pace>;
 
-const empty = () => ({ frames: 0, gap: 0, work: 0, worst: { gap: 0, work: 0 } });
+const empty = () => ({ frames: 0, gap: 0, work: 0, worst: { gap: 0, work: 0 }, paints: [] as number[] });
+const middle = (list: number[]): number => list.sort((a, b) => a - b)[list.length >> 1] ?? Number.NaN;
+const both = (a: Pace, b: Pace): Pace => ({ gap: (a.gap + b.gap) / 2, busy: (a.busy + b.busy) / 2, paint: Number.isNaN(a.paint) ? b.paint : (a.paint + b.paint) / 2 });
+const slow = ({ gap }: Pace): boolean => gap > SLOW;
+const heavy = (p: Pace): boolean => slow(p) && p.busy < BUSY && !(p.paint <= HEAVY);
+
+function helped(from: Pace, to: Pace, ratio: number): boolean {
+  if (!slow(to)) return true;
+  const share = (was: number, now: number, goal: number): number => (was - now) / (was - goal);
+  const pace = share(from.gap, to.gap, Math.max(SMOOTH, from.gap * ratio));
+  const paint = share(from.paint, to.paint, from.paint * ratio);
+  return pace > WORTH.pace && !(paint <= WORTH.paint);
+}
 
 export class Fit {
   at = 1;
+  blind = true;
+  timed = false;
   private most: number;
   private proven = false;
-  private vain = false;
   private full = 0;
   private wait = REST;
-  private late = 0;
   private sum = empty();
-  private trial: Trial | null = null;
+  private course = this.begin();
 
   constructor(private readonly saved: number) {
     this.most = saved > 0 ? saved * REACH : Infinity;
@@ -45,19 +58,21 @@ export class Fit {
 
   forget(): void {
     this.proven = true;
-    this.vain = false;
-    this.trial = null;
     this.set(Infinity);
+    this.course = this.begin();
   }
 
   rest(): void {
     this.wait = REST;
-    this.late = 0;
     this.sum = empty();
   }
 
+  paint(ms: number): void {
+    if (!this.wait) this.sum.paints.push(ms);
+  }
+
   feed(gap: number, work: number): boolean {
-    if (this.vain || gap <= 0 || this.wait-- > 0) return false;
+    if (gap <= 0 || this.wait-- > 0) return false;
     this.wait = 0;
     const { sum } = this;
     sum.frames++;
@@ -67,34 +82,49 @@ export class Fit {
     const [ms, frames] = [sum.gap - sum.worst.gap, sum.frames - 1];
     if (ms < WINDOW.ms || frames < WINDOW.frames) return false;
     this.sum = empty();
-    return this.judge(ms / frames, (sum.work - sum.worst.work) / ms);
+    const { most } = this;
+    this.course.next({ gap: ms / frames, busy: (sum.work - sum.worst.work) / ms, paint: middle(sum.paints) });
+    return this.most !== most;
   }
 
-  private set(most: number): true {
+  private set(most: number): void {
     this.most = most;
     this.rest();
-    return true;
   }
 
-  private judge(mean: number, busy: number): boolean {
-    const { trial } = this;
-    const slow = mean > SLOW;
-    this.trial = null;
-    if (trial?.back && slow) {
-      if (trial.mean <= mean * WORTH) return this.set(trial.most);
-      this.vain = true;
-      return false;
+  private begin(): Course<void> {
+    const course = this.steer();
+    course.next();
+    return course;
+  }
+
+  private *steer(): Course<void> {
+    for (;;) {
+      const was = yield* this.lag();
+      const { most, at, full } = this;
+      const want = at * Math.sqrt(Number.isNaN(was.paint) ? SMOOTH / was.gap : HEAVY / was.paint);
+      const next = STEPS.find((s) => s < at && s <= want) ?? LEAST;
+      const less = full * next * next;
+      const ratio = (next / at) ** 2;
+      this.set(less);
+      let now = yield;
+      if (!helped(was, now, ratio)) now = both(now, yield);
+      if (helped(was, now, ratio)) continue;
+      this.set(most);
+      if (helped(both(yield, yield), now, ratio)) this.set(less);
+      else return void (this.timed = false);
     }
-    if (trial && slow && mean > trial.mean * WORTH) {
-      this.trial = { most: this.most, mean, back: true };
-      return this.set(trial.most);
+  }
+
+  private *lag(): Course<Pace> {
+    for (;;) {
+      const one = yield;
+      this.proven = true;
+      this.timed = !this.blind && heavy(one) && this.at > LEAST;
+      if (!heavy(one) || this.at === LEAST) continue;
+      const two = yield;
+      if (heavy(two)) return both(one, two);
+      this.timed = false;
     }
-    this.proven = true;
-    this.late = slow && busy < BUSY ? this.late + 1 : 0;
-    if (this.late < TWICE || this.at === LEAST) return false;
-    const want = this.at * Math.sqrt(SMOOTH / mean);
-    const next = STEPS.find((s) => s < this.at && s <= want) ?? LEAST;
-    this.trial = { most: this.most, mean, back: false };
-    return this.set(this.full * next * next);
   }
 }

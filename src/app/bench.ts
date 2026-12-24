@@ -1,12 +1,6 @@
-import * as THREE from "three/webgpu";
 import type { WebGPURenderer } from "three/webgpu";
 import type { Match } from "./match.ts";
-
-interface Timer {
-  begin(): void;
-  end(): Promise<{ delta: number } | null>;
-}
-const GPUTimer = (THREE as unknown as { GPUTimer: new (r: WebGPURenderer) => Timer }).GPUTimer;
+import type { Stopwatch } from "./stopwatch.ts";
 
 export interface BenchReport {
   rows: [string, string][];
@@ -23,17 +17,9 @@ export class Bench {
   private cpu: number[] = [];
   private gpu: number[] = [];
   private last = 0;
-  private timer: Timer | null = null;
-  private busy = false;
   private seen = 0;
 
-  constructor(private renderer: WebGPURenderer, private frames: number) {
-    try {
-      this.timer = new GPUTimer(renderer);
-    } catch {
-      this.timer = null;
-    }
-  }
+  constructor(private renderer: WebGPURenderer, private stopwatch: Stopwatch, private frames: number) {}
 
   get progress(): number {
     return Math.min(1, this.seen / (this.frames + Math.min(120, this.frames)));
@@ -50,19 +36,8 @@ export class Bench {
     this.last = now;
     const t = performance.now();
     m.step(true);
-    const measure = this.timer !== null && !this.busy && this.seen > warm;
-    if (measure) this.timer!.begin();
-    m.draw(1);
-    if (measure) {
-      this.busy = true;
-      void this.timer!.end().then((v) => {
-        if (v && v.delta > 0) this.gpu.push(v.delta);
-        this.busy = false;
-      }).catch(() => {
-        this.busy = false;
-        this.timer = null;
-      });
-    }
+    if (this.seen > warm) this.stopwatch.time(() => m.draw(1), (ms) => this.gpu.push(ms));
+    else m.draw(1);
     this.cpu.push(performance.now() - t);
     return this.seen >= this.frames + warm || m.ended !== null;
   }
