@@ -618,7 +618,7 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
   "fid.drop": { strike: on(BASE.kabuto, { flip: 1, swing: 4, wind: { py: 0.4 }, hit: { py: -4.4, pz: 1.6, ...armL([1.2, 0.8, -0.2]) } }) },
   "davit.spmelee": { strike: on(FIST.shove, { both: wide, hit: { pitch: 0.55, py: -2.6 } }) },
   "davit.spmelee.side": { strike: on(FIST.whirl, { both: wide, turns: 3 }) },
-  "davit.b": { strike: on(FIST.hammer, { leap: true, wind: { ...armL([-2.9, 0.25, -0.7]) }, hit: { ...twist(0, 1.2), py: -4.4, ...armL([-0.9, 0.05, -0.1, -0.2]) } }) },
+  "davit.b": { strike: on(FIST.hammer, { leap: true, flip: 1, rise: { ...twist(0, -0.5), pitch: -0.12, headX: 0.2, ...legs([1.7, 1.95, 0.5, 0.14], [0.5, 1.7, 0.9, 0.16]), ...armR([-2.5, 0.4, -0.6]), ...armL([-2.5, 0.4, -0.6]) }, wind: { ...armL([-2.9, 0.25, -0.7]) }, hit: { ...twist(0, 1.2), py: -4.4, ...armL([-0.9, 0.05, -0.1, -0.2]) } }) },
   "fender.spmelee.fore": { strike: on(FIST.tackle, { both: wide, hit: { pitch: 0.6, py: -2.4 } }) },
   "fender.bound": {
     strike: on(FIST.stomp, {
