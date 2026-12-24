@@ -46,13 +46,13 @@ describe("定義のつじつま", () => {
   test("格闘からの派生は、どの機体でも入力どおりの型。外した機体は理由が書いてある", () => {
     const odd = MACHINES.filter((m) => {
       const list = m.branches.filter((b) => b.from.includes("melee.n"));
-      const top = (d: Branch["to"]): number => (isMelee(d) ? d.stages.reduce((n, s) => n + s.dmg * (s.hits ?? 1), 0) : 0);
+      const heaviestBlow = (d: Branch["to"]): number => (isMelee(d) ? Math.max(...d.stages.map((s) => s.dmg)) : 0);
       const fits = (b: Branch): boolean => {
         const d = b.to;
         if (b.press === "main") return !isMelee(d) && d.move === "stop" && !d.mode && d.spawns!.every((s) => !s.over) && d.spawns!.reduce((n, s) => n + s.shot.down, 1.7) >= 5;
         if (!isMelee(d)) return false;
         const last = d.stages.at(-1)!;
-        if (b.press === "spMelee") return list.every((q) => q === b || top(q.to) < top(d) * 1.1);
+        if (b.press === "spMelee") return list.every((q) => q === b || heaviestBlow(q.to) < heaviestBlow(d));
         if (b.lever === "fore") return d.auto === true && d.stages.reduce((n, s) => n + (s.hits ?? 1), 0) > 3 && last.down >= 5;
         if (b.lever === "back") return d.stages.length === 1 && last.hit === "hard" && last.launch[1] > 1.5;
         return b.lever === "side" && last.path?.way === "through";

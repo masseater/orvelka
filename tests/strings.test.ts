@@ -57,6 +57,12 @@ describe("乱舞の動き", () => {
   it.each(flurries.map((p) => [p.name, p] as const))("%s は、その場に立ったまま斬り続けず、敵のまわりを動く", (_, plan) => {
     expect(perform(plan, SCENES[0]!, false).walked).toBeGreaterThan(80);
   });
+  it.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の乱舞は、N格のどの段から出しても、同じ段から続く技の中で威力がいちばん高い", (_, machine) => {
+    const strings = plansOf(machine).filter((p) => p.root === "n" && p.legs.length <= 1).map((p) => ({ name: p.name, leave: p.legs[0]?.leave, dmg: perform(p, SCENES[0]!, false).dmg }));
+    const flurry = strings.filter((s) => s.name.endsWith(">rush"));
+    expect(flurry.length).toBeGreaterThan(0);
+    expect(flurry.flatMap((r) => strings.filter((s) => s !== r && (s.leave ?? r.leave) === r.leave && s.dmg >= r.dmg).map((s) => `${s.name} ${s.dmg} ≥ ${r.dmg}`))).toEqual([]);
+  });
 });
 
 describe("敵が倒れたあとの連続技", () => {

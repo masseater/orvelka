@@ -45,13 +45,13 @@ export default strings({
     rush: { press: "melee", lever: "fore", to: flurry({
       hold: 11.5,
       stages: [
-        { way: "back", start: 7, spot: [0, 8, 0], leave: 9, exit: [66, 37, 8], by: 9, dmg: 30 },
-        { way: "over", start: 8, spot: [85, 8, 5], via: [[4, 85, -4, 23]], leave: 9, exit: [85, -33, 19], dmg: 30 },
-        { way: "drop", start: 7, spot: [85, -8, 0], leave: 5, exit: [85, -11, 0], dmg: 30, launch: [0, 0] },
-        { way: "rise", start: 8, spot: [85, -7, 2], leave: 8, exit: [85, -9, 27], dmg: 36, corr: 0.05, down: 0.1, launch: [0, 2.6], stop: 6 },
-        { way: "drop", start: 9, spot: [85, -6, 6], via: [[6, 85, -12, -19]], leave: 14, exit: [85, -47, -29], dmg: 40, corr: 0.06, down: 0.2, hit: "bounce", launch: [0.2, -3.6], stop: 7 },
-        { way: "carry", start: 15, spot: [85, -7, 0], via: [[-8, 85, -38, -15]], leave: 9, exit: [85, 34, 0], dmg: 40, corr: 0.05, down: 0.2, hit: "stun", launch: [0, 0], stop: 4, grip: { how: "drag", at: [0, 1, 7] } },
-        { way: "carry", start: 5, spot: [85, 52, 0], exit: [0, -3, 0], by: 12, active: 4, total: 46, dmg: 90, launch: [3.4, 0.8], stop: 11 },
+        { way: "back", start: 7, spot: [0, 8, 0], leave: 9, exit: [66, 37, 8], by: 9, dmg: 32 },
+        { way: "over", start: 8, spot: [85, 8, 5], via: [[4, 85, -4, 23]], leave: 9, exit: [85, -33, 19], dmg: 32 },
+        { way: "drop", start: 7, spot: [85, -8, 0], leave: 5, exit: [85, -11, 0], dmg: 32, launch: [0, 0] },
+        { way: "rise", start: 8, spot: [85, -7, 2], leave: 8, exit: [85, -9, 27], dmg: 38, corr: 0.05, down: 0.1, launch: [0, 2.6], stop: 6 },
+        { way: "drop", start: 9, spot: [85, -6, 6], via: [[6, 85, -12, -19]], leave: 14, exit: [85, -47, -29], dmg: 43, corr: 0.06, down: 0.2, hit: "bounce", launch: [0.2, -3.6], stop: 7 },
+        { way: "carry", start: 15, spot: [85, -7, 0], via: [[-8, 85, -38, -15]], leave: 9, exit: [85, 34, 0], dmg: 43, corr: 0.05, down: 0.2, hit: "stun", launch: [0, 0], stop: 4, grip: { how: "drag", at: [0, 1, 7] } },
+        { way: "carry", start: 5, spot: [85, 52, 0], exit: [0, -3, 0], by: 12, active: 4, total: 46, dmg: 98, launch: [3.4, 0.8], stop: 11 },
       ],
     }) },
     slam: { press: "melee", lever: "back", to: launch({
@@ -65,7 +65,7 @@ export default strings({
       stages: [
         { way: "stay", start: 9, spot: [0, 7, 0], leave: 5, exit: [0, 7, 0], dmg: 20, hit: "stun", launch: [0, 0], stop: 5, grip: { how: "grab", at: [0, 1, 7] } },
         { way: "rise", start: 9, spot: [0, 6, 8], leave: 11, exit: [0, -9, 28], dmg: 30, corr: 0.04, down: 0.05, hit: "stun", launch: [0, 0], stop: 3, grip: { how: "lift", at: [0, 11.5, 1] } },
-        { way: "drop", start: 11, spot: [0, -16, 27], exit: [0, 11, 22], by: 12, total: 62, dmg: 230, hit: "bounce", launch: [1.4, -4.2], stop: 12 },
+        { way: "drop", start: 11, spot: [0, -16, 27], exit: [0, 11, 22], by: 12, total: 62, dmg: 180, hit: "bounce", launch: [1.4, -4.2], stop: 12 },
       ],
     }) },
   },

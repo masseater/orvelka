@@ -35,11 +35,11 @@ export default strings({
     rush: { press: "melee", lever: "fore", to: flurry({
       hold: 15,
       stages: [
-        { way: "through", start: 13, via: [[-6, 44, 33, 19]], spot: [50, 10, 0], leave: 11, exit: [50, -39, 22], dmg: 34, reach: 18, launch: [0, 0.4], stop: 4 },
-        { way: "through", start: 12, via: [[-6, 70, -39, 21]], spot: [78, -10, 0], leave: 11, exit: [78, 39, 22], dmg: 34, reach: 18, launch: [0, 0.4], stop: 4 },
-        { way: "through", start: 12, via: [[-6, 98, 36, 21]], spot: [106, 10, 0], leave: 11, exit: [106, -39, 22], dmg: 34, reach: 18, launch: [0, 0.4], stop: 4 },
-        { way: "through", start: 12, via: [[-6, 126, -39, 21]], spot: [134, -10, 0], leave: 11, exit: [134, 39, 26], dmg: 36, reach: 18, hit: "stun", launch: [0, 0], stop: 5 },
-        { way: "through", start: 19, via: [[-8, 144, 46, 29]], spot: [146, 11, 3], exit: [146, -48, 0], by: 14, total: 56, dmg: 130, reach: 19, launch: [2, 1.2], stop: 12 },
+        { way: "through", start: 13, via: [[-6, 44, 33, 19]], spot: [50, 10, 0], leave: 11, exit: [50, -39, 22], dmg: 36, reach: 18, launch: [0, 0.4], stop: 4 },
+        { way: "through", start: 12, via: [[-6, 70, -39, 21]], spot: [78, -10, 0], leave: 11, exit: [78, 39, 22], dmg: 36, reach: 18, launch: [0, 0.4], stop: 4 },
+        { way: "through", start: 12, via: [[-6, 98, 36, 21]], spot: [106, 10, 0], leave: 11, exit: [106, -39, 22], dmg: 36, reach: 18, launch: [0, 0.4], stop: 4 },
+        { way: "through", start: 12, via: [[-6, 126, -39, 21]], spot: [134, -10, 0], leave: 11, exit: [134, 39, 26], dmg: 38, reach: 18, hit: "stun", launch: [0, 0], stop: 5 },
+        { way: "through", start: 19, via: [[-8, 144, 46, 29]], spot: [146, 11, 3], exit: [146, -48, 0], by: 14, total: 56, dmg: 136, reach: 19, launch: [2, 1.2], stop: 12 },
       ],
     }) },
     lift: { press: "melee", lever: "back", from: ["n"], to: launch({
@@ -52,7 +52,7 @@ export default strings({
       stages: [
         { way: "stay", start: 10, spot: [0, 10, 0], leave: 6, exit: [0, 9, 0], dmg: 40, reach: 18, hit: "stun", launch: [0, 0], stop: 5, grip: { how: "skewer", at: [0, 1, 9] } },
         { way: "rise", start: 9, spot: [0, 8, 9], active: 17, leave: 18, exit: [60, 5, 34], hits: 5, every: 4, dmg: 12, hit: "stun", launch: [0, 0], stop: 2, grip: { how: "lift", at: [0, 10, 6] } },
-        { way: "drop", start: 16, spot: [60, 11, 30], exit: [60, 44, 19], by: 14, total: 62, dmg: 180, reach: 19, hit: "hard", launch: [2.6, -3], stop: 12 },
+        { way: "drop", start: 16, spot: [60, 11, 30], exit: [60, 44, 19], by: 14, total: 62, dmg: 155, reach: 19, hit: "hard", launch: [2.6, -3], stop: 12 },
       ],
     }) },
   },
