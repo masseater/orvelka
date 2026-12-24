@@ -23,7 +23,7 @@ export default rules({
     side: guard({ start: 4, total: 44, cost: 900, use: { for: "flee", at: [30, 400], weight: 1.6 }, slip: 0.93, barrier: { from: 4, to: 34, around: true }, glide: { from: 3, to: 34, speed: 2.6, toward: "lever", lift: 0 } }),
   }),
   chargeShot: drone({ start: 12, total: 36, ammo: { max: 1, reload: 660 }, speed: 0, home: 0, radius: 2.4, life: 420, from: [0, 3, 7], look: "barnacle", every: 62, delay: 40, shots: 6, child: { shot: "shell", dmg: 43 }, use: { for: "setup", at: [30, 235], weight: 4.1 }, slip: 0.95, face: "keep", cuts: { spMelee: "never" } }),
-  super: lob({ start: 18, total: 76, dmg: 50, n: 10, gap: 4, corr: 0.1, hit: "stagger", blast: 9, each: { yaw: [-4, 0, 4, -1, 3, -3, 1] }, last: { yaw: 0, dmg: 120, hit: "hard", blast: 18 }, use: { for: "setup", at: [20, 226], weight: 1 }, armor: { from: 1, to: 60 }, noDash: true, fire: [{ shot: "mine", dmg: 43, n: 6, gap: 3, corr: 0.2, hit: "stagger", at: 20, speed: 1.2, fan: -24, row: 2.4, from: [0, 9, 4], crawl: 0.72, blast: 7, pitch: 14 }] }),
+  super: lob({ start: 15, total: 73, dmg: 50, n: 10, gap: 4, corr: 0.1, hit: "stagger", blast: 9, each: { yaw: [-4, 0, 4, -1, 3, -3, 1] }, last: { yaw: 0, dmg: 120, hit: "hard", blast: 18 }, use: { for: "setup", at: [20, 226], weight: 1 }, armor: { from: 1, to: 60 }, noDash: true, fire: [{ shot: "mine", dmg: 43, n: 6, gap: 3, corr: 0.2, hit: "stagger", at: 17, speed: 1.2, fan: -24, row: 2.4, from: [0, 9, 4], crawl: 0.72, blast: 7, pitch: 14 }] }),
   routes: [
     ["spMelee.side", "start", ["step"]],
     ["sub", "never", ["main"]],

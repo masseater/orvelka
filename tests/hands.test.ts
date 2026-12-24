@@ -3,6 +3,7 @@ import { type ActionDef, MACHINES, meleeBy } from "../src/tuning.ts";
 import { PLAYS, act, armsOf, openings, slackOf, suits, type Tale } from "./hands.ts";
 
 const SIGHT = 16;
+const BEATS = [0, 4, 8, 12, SIGHT];
 const LIMIT = 3.3;
 const CREW = MACHINES.map((m, i) => [m.name, i] as const);
 const CROWN = PLAYS.find((p) => p.name === "覚醒技")!;
@@ -11,18 +12,17 @@ const AIMED: readonly string[] = ["poke", "punish"];
 const told = (t: Tale): string => `${t.parts.length}発、威力${t.dmg}、${t.end}、最後は${t.parts.at(-1) ?? "なし"}`;
 
 describe("人の手で押すつなぎ", () => {
-  it.each(PLAYS.map((p) => [p.name, p] as const))("%s: 当たったのを見てから押しても、どの機体でも続く", (_, p) => {
-    const need = p.within ?? SIGHT;
-    const short = CREW.filter(([, i]) => suits(i, p)).map(([name, i]) => [name, slackOf(i, p), i] as const).filter(([, slack]) => slack < need);
-    expect(short.map(([name, slack, i]) => `${name} は遅れ ${slack}F まで（要る ${need}F）: ${told(act(i, need, p))}`)).toEqual([]);
+  it.each(PLAYS.map((p) => [p.name, p] as const))("%s: 当たると見越して押しても、当たったのを見てから押しても、どの機体でも続く", (_, p) => {
+    const short = CREW.filter(([, i]) => suits(i, p)).map(([name, i]) => [name, slackOf(i, p), i] as const).filter(([, slack]) => slack < SIGHT);
+    expect(short.map(([name, slack, i]) => `${name} は遅れ ${slack + 1}F で切れる: ${told(act(i, slack + 1, p))}`)).toEqual([]);
   });
 });
 
 describe("武装のあとの続き", () => {
-  it.each(CREW)("%s: どの武装も、使う間合いで当たったのを見てから、落ちるまで主射が続く", (_, i) => {
-    const tales = armsOf(i).map((card) => [card, openings(card).map((p) => [p, act(i, SIGHT, p)] as const)] as const);
-    expect(tales.flatMap(([, spots]) => spots.filter(([p, t]) => !p.fine(t)).map(([p, t]) => `${p.name}: ${told(t)}`))).toEqual([]);
-    const idle = tales.filter(([{ def }, spots]) => AIMED.includes((def as ActionDef).use!.for) && spots.every(([, t]) => !t.parts.length));
+  it.each(CREW)("%s: どの武装も、使う間合いで当ててから、すぐ押しても見てから押しても、落ちるまで主射が続く", (_, i) => {
+    const tales = armsOf(i).map((card) => [card, openings(card).map((p) => [p, BEATS.map((late) => [late, act(i, late, p)] as const)] as const)] as const);
+    expect(tales.flatMap(([, spots]) => spots.flatMap(([p, all]) => all.filter(([, t]) => !p.fine(t)).map(([late, t]) => `${p.name}、遅れ ${late}F: ${told(t)}`)))).toEqual([]);
+    const idle = tales.filter(([{ def }, spots]) => AIMED.includes((def as ActionDef).use!.for) && spots.every(([, all]) => all.every(([, t]) => !t.parts.length)));
     expect(idle.map(([card]) => `${card.def.label}(${card.id})は、動かない相手にも当たらない`)).toEqual([]);
   });
 });

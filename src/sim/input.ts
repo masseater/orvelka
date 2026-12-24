@@ -48,26 +48,56 @@ export interface InputState {
   cmdX: number;
   cmdY: number;
   cmdRest: number;
+  pent: number;
+  next: Cmd;
+  nextX: number;
+  nextY: number;
+  nextRest: number;
   rest: number;
   still: number;
   searchHit: number;
   orderHit: number;
   jumpEdge: number;
-  follow: Cmd;
 }
 
 export const createInput = (): InputState => ({
   x: 0, y: 0, btn: 0, prev: 0, prevX: 0, prevY: 0, tapX: 0, tapY: 0, tapAge: 99, downAge: 99, jumpAge: 99, shotAge: 99, meleeAge: 99,
-  shotHold: 0, meleeHold: 0, cmd: CMD.none, cmdAge: 99, cmdX: 0, cmdY: 0, cmdRest: 0, rest: 0, still: 0, searchHit: 0, orderHit: 0, jumpEdge: 0, follow: CMD.none,
+  shotHold: 0, meleeHold: 0, cmd: CMD.none, cmdAge: 99, cmdX: 0, cmdY: 0, cmdRest: 0,
+  pent: 0, next: CMD.none, nextX: 0, nextY: 0, nextRest: 0, rest: 0, still: 0, searchHit: 0, orderHit: 0, jumpEdge: 0,
 });
 
+const BLOWS = [CMD.main, CMD.sub, CMD.melee, CMD.chargeShot, CMD.chargeMelee, CMD.guard] as const;
+const AFTER: Partial<Record<Cmd, ReadonlySet<Cmd>>> = {
+  [CMD.step]: new Set([...BLOWS, CMD.spShot, CMD.spMelee, CMD.jump, CMD.dash]),
+  [CMD.dash]: new Set([...BLOWS, CMD.spShot, CMD.spMelee]),
+  [CMD.jump]: new Set(BLOWS),
+};
+
+function queue(s: InputState, cmd: Cmd): void {
+  s.next = cmd;
+  s.nextX = s.x;
+  s.nextY = s.y;
+  s.nextRest = s.rest;
+}
+
 function put(s: InputState, cmd: Cmd): void {
+  if (s.pent && AFTER[s.cmd]?.has(cmd)) return queue(s, cmd);
   s.cmd = cmd;
   s.cmdAge = 0;
   s.cmdX = s.x;
   s.cmdY = s.y;
   s.cmdRest = s.rest;
-  s.follow = CMD.none;
+  s.next = CMD.none;
+}
+
+export function pass(s: InputState): void {
+  if (s.next === CMD.none) return;
+  s.cmd = s.next;
+  s.cmdAge = 0;
+  s.cmdX = s.nextX;
+  s.cmdY = s.nextY;
+  s.cmdRest = s.nextRest;
+  s.next = CMD.none;
 }
 
 function charge(s: InputState, hold: number, button: number, full: number, cmd: Cmd, frozen: boolean): number {
@@ -83,7 +113,7 @@ function charge(s: InputState, hold: number, button: number, full: number, cmd: 
 const FACE = BTN.shot | BTN.melee | BTN.jump;
 const allWithin = (s: InputState, frames: number): boolean => (s.btn & FACE) === FACE && Math.max(s.shotAge, s.meleeAge, s.jumpAge) <= frames;
 
-export function readInput(s: InputState, word: number, chargeShot: number, chargeMelee: number, frozen = false, morphs = false, stuck = false, burstReady = false): void {
+export function readInput(s: InputState, word: number, chargeShot: number, chargeMelee: number, frozen = false, morphs = false, stuck = false, burstReady = false, stopped = false): void {
   const p = unpackPad(word);
   s.prev = s.btn;
   s.prevX = s.x;
@@ -91,10 +121,14 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   s.x = p.x;
   s.y = p.y;
   s.btn = p.btn;
-  if (!stuck || s.cmdAge > 0) s.cmdAge = Math.min(99, s.cmdAge + 1);
+  s.pent = stuck || stopped ? 2 : Math.max(0, s.pent - 1);
+  if (!stopped && (!stuck || s.cmdAge > 0)) s.cmdAge = Math.min(99, s.cmdAge + 1);
   s.rest = s.x || s.y ? Math.min(99, s.rest + 1) : 0;
   s.still = s.rest ? 0 : Math.min(99, s.still + 1);
-  if (s.cmdAge > SYSTEM.input.buffer) s.cmd = CMD.none;
+  if (s.cmdAge > SYSTEM.input.buffer) {
+    s.cmd = CMD.none;
+    pass(s);
+  }
   s.tapAge = Math.min(99, s.tapAge + 1);
   s.downAge = Math.min(99, s.downAge + 1);
   s.jumpAge = Math.min(99, s.jumpAge + 1);
@@ -137,14 +171,12 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   else if (press & BTN.spShot || (face && a && c)) put(s, CMD.spShot);
   else if (press & BTN.spMelee || (face && b && c)) put(s, CMD.spMelee);
   else if (press & BTN.jump) {
-    const dash = wasJump <= SYSTEM.input.doubleTap;
-    if (stuck && s.cmd === CMD.step) s.follow = dash ? CMD.dash : CMD.jump;
-    else put(s, dash ? CMD.dash : CMD.jump);
+    const dash = wasJump <= SYSTEM.input.doubleTap || (s.pent > 0 && (s.cmd === CMD.dash || s.next === CMD.dash));
     if (dash) s.jumpAge = 50;
-    if (stepped && s.cmd !== CMD.guard) {
+    if (stepped) {
       put(s, CMD.step);
-      s.follow = CMD.jump;
-    }
+      queue(s, CMD.jump);
+    } else put(s, dash ? CMD.dash : CMD.jump);
   }
   else if (press & BTN.melee) put(s, CMD.melee);
   else if (press & BTN.shot) put(s, CMD.main);

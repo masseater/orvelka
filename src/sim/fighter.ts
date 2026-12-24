@@ -3,7 +3,7 @@ import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
 import { beat, burstOpen, cutOpen, emptied, forkFor, forkLive, forkOpen, leanOf, routeOpen } from "./cancel.ts";
-import { BTN, gripped } from "./input.ts";
+import { BTN, gripped, pass } from "./input.ts";
 import { legOf, openSide, spotAt, type Leg } from "./course.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
@@ -509,33 +509,24 @@ function command(w: World, f: Fighter): void {
     return;
   }
   if (cmd === CMD.step) {
-    if (f.boost <= 0) return;
-    if (acting && !isMeleeAct(f) && burstOf(f)?.shotStep !== true && !routeOpen(f, "step")) return;
-    if (fixed(f)) return;
-    const next = i.follow;
+    if (f.boost <= 0 || fixed(f) || (acting && !isMeleeAct(f) && burstOf(f)?.shotStep !== true && !routeOpen(f, "step"))) return pass(i);
     if (stepShut(f, i.cmdX, i.cmdY)) {
-      i.cmd = next;
-      i.follow = CMD.none;
-      return;
+      i.cmd = CMD.none;
+      return pass(i);
     }
     if (f.st === ST.step && f.sf < T.again) return;
     noCmd(f);
     startStep(w, f);
-    if (next !== CMD.none) {
-      i.cmd = next;
-      i.cmdAge = 0;
-      i.follow = CMD.none;
-    }
     return;
   }
   if (cmd === CMD.dash) {
-    if (f.boost <= 0 || fixed(f)) return;
+    if (f.boost <= 0 || fixed(f)) return pass(i);
     noCmd(f);
     startDash(w, f);
     return;
   }
   if (cmd === CMD.jump) {
-    if (f.boost <= 0 || (acting && (fixed(f) || !routeOpen(f, "jump")))) return;
+    if (f.boost <= 0 || (acting && (fixed(f) || !routeOpen(f, "jump")))) return pass(i);
     if (f.st === ST.dash && f.sf < SYSTEM.input.dashHold) return;
     noCmd(f);
     startJump(w, f);
@@ -578,7 +569,7 @@ function command(w: World, f: Fighter): void {
   startAction(w, f, a, busy ? (cut ? LINK.cut : LINK.route) : LINK.none, thin);
 }
 
-function chase(w: World, f: Fighter, speed: number, bend: number): number {
+function chase(w: World, f: Fighter, speed: number, bend: number, hold = 0): number {
   const t = bySlot(w, f.mark);
   let ty = 0;
   let dist = 999;
@@ -594,8 +585,9 @@ function chase(w: World, f: Fighter, speed: number, bend: number): number {
     }
   }
   f.yaw = atan2(f.dirX, f.dirZ);
-  f.vx = f.dirX * speed;
-  f.vz = f.dirZ * speed;
+  const v = Math.min(speed, Math.max(0, dist - hold));
+  f.vx = f.dirX * v;
+  f.vz = f.dirZ * v;
   f.vy = ty;
   if (ty > 0.02) f.grounded = 0;
   return dist;
@@ -659,7 +651,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
     if (f.af === 1) emit(w, "charge", f, 1, d.id);
     const limit = f.actTrack ? Math.round(d.rush * (burstOf(f)?.chase ?? 1)) : RUSH.lost;
     if (f.boost > 0) spend(f, B.meleeRushDrain);
-    const dist = chase(w, f, d.speed * rushRate(f), d.bend);
+    const dist = chase(w, f, d.speed * rushRate(f), d.bend, d.hold * scale);
     if (f.af >= 2 && (dist <= d.approach * scale || f.af >= limit)) {
       if (d.rush && dist > d.approach * scale) f.actTrack = 0;
       enter(w, f, d, 0, d.rush ? d.approach * scale : PATH.near);
@@ -704,8 +696,10 @@ function lunge(w: World, f: Fighter, d: MeleeDef, s: MeleeStage, scale: number, 
   if (t && f.actTrack && alive(t)) {
     const dx = t.x - f.x;
     const dz = t.z - f.z;
+    const gap = len2(dx, dz);
     f.yaw = turnTo(f.yaw, atan2(dx, dz), SWING.turn);
-    const close = clamp((len2(dx, dz) - d.hold * scale) / Math.max(1, at - f.af + 1), -SWING.back, s.lunge * SWING.lunge);
+    const flown = isReacting(t) && gap > 0 ? (t.vx * dx + t.vz * dz) / gap : 0;
+    const close = clamp((gap - d.hold * scale) / Math.max(1, at - f.af + 1) + flown, -SWING.back, s.lunge * SWING.lunge);
     f.vx = sin(f.yaw) * close;
     f.vz = cos(f.yaw) * close;
     f.vy = clamp(t.vy + (t.y - f.y) * SWING.climb, -SWING.climbMax, SWING.climbMax);

@@ -8,6 +8,9 @@ const card = (id: string) => {
   return { c, slot: c.slot, def: c.def as ActionDef };
 };
 
+const deeds = (r: Rig, from: number): string[] =>
+  r.log.slice(from).filter((e) => e.a === 0 && ["step", "dash", "jump", "charge"].includes(e.t)).map((e) => (e.t === "charge" ? e.s : e.t));
+
 describe("弾倉", () => {
   const { slot, def } = card("halyard.main");
   const { max, reload } = def.ammo!;
@@ -165,6 +168,49 @@ describe("着地の硬直の間に押した操作", () => {
   test("ステップに続けて押したジャンプとダッシュは、空中と同じように、ステップの後に続けて出る", () => {
     expect(after(down(), "6 5 6 6*3 6C*3 6")).toEqual([ST.step, ST.rise]);
     expect(after(down(), "6 5 6 6*3 6C 6 6C 6")).toEqual([ST.step, ST.dash]);
+  });
+  test("ダッシュを急いでジャンプを3回以上押しても、ジャンプに変わらない", () => {
+    expect(after(down(), "5C 5*4 5C 5*4 5C 5")).toEqual([ST.dash]);
+    expect(after(down(), "5C 5*3 5C 5*3 5C 5*3 5C 5")).toEqual([ST.dash]);
+  });
+  test("移動に続けて押した攻撃は、移動を消さず、その後に続けて出る", () => {
+    const out = (script: string): string[] => {
+      const r = down();
+      const from = r.log.length;
+      after(r, script);
+      return deeds(r, from);
+    };
+    expect(out("5C 5*4 5C 5*4 5A 5")).toEqual(["dash", "halyard.main"]);
+    expect(out("6 5 6 6 6B 6")).toEqual(["step", "halyard.s"]);
+    expect(out("5C 5*4 5A 5")).toEqual(["jump", "halyard.main"]);
+  });
+  test("着地する前に押して出なかったダッシュは、着地してから押した攻撃を止めない", () => {
+    const r = down("5C 5 5C 5");
+    const from = r.log.length;
+    after(r, "5A 5*12");
+    expect(deeds(r, from)).toEqual(["halyard.main"]);
+  });
+});
+
+describe("斬って止まっている間に押した操作", () => {
+  const then = (lever: string, stage: number, script: string): string[] => {
+    const r = rig([MACHINES.findIndex((m) => m.id === "halyard"), null, 0, null], { dist: 14 });
+    const f = r.w.fighters[0]!;
+    for (let i = 0; i < 200 && !(f.stop && f.mStage === stage); i++) r.play([i < 4 ? `${lever}B` : stage && i % 8 < 4 ? "5B" : "5"]);
+    const from = r.log.length;
+    r.play([script]);
+    expect(f.stop).toBeGreaterThan(0);
+    r.play([], 14);
+    return deeds(r, from);
+  };
+  test("ステップに続けて押した格闘は、次の段にならず、ステップの後に最初から出る", () => {
+    expect(then("6", 0, "6 5 6 6B")).toEqual(["step", "halyard.s"]);
+  });
+  test("ダッシュに続けて押した射撃は、ダッシュの後に出る", () => {
+    expect(then("5", 2, "5C 5 5C 5A 5")).toEqual(["dash", "halyard.main"]);
+  });
+  test("ジャンプと重ねて押す武装は、ジャンプを挟まずに出る", () => {
+    expect(then("5", 2, "5C 5CB 5")).toEqual(then("5", 2, "5 5Z 5"));
   });
 });
 

@@ -177,7 +177,6 @@ export interface Play {
   from: number | "d" | "s";
   prior?: number;
   only?: "b";
-  within?: number;
   spares?: readonly string[];
   go: (h: Hand) => void;
   fine: (t: Tale) => boolean;
@@ -231,9 +230,9 @@ export const PLAYS: readonly Play[] = [
   { name: "ダッシュ格闘が当たったら、落ちるまで主射", from: 90, go: then(lunge, volley), fine: felled("主射") },
   { name: "ダッシュ格闘が当たったら、横を出し切る", from: 90, go: then(lunge, full("s")), fine: settled },
   { name: "覚醒技", from: 60, go: burst, fine: felled("覚醒技") },
-  { name: "横が当たったら、覚醒技", from: 24, within: 12, go: then(hit("s"), burst), fine: felled("覚醒技") },
-  { name: "横を出し切って、覚醒技", from: 24, within: 12, spares: ["limpet", "semaphore", "skipjack"], go: ended("s", burst), fine: felled("覚醒技") },
-  { name: "主射が当たったら、覚醒技", from: 70, within: 12, spares: ["limpet"], go: then(shot, burst), fine: felled("覚醒技") },
+  { name: "横が当たったら、覚醒技", from: 24, go: then(hit("s"), burst), fine: felled("覚醒技") },
+  { name: "横を出し切って、覚醒技", from: 24, spares: ["limpet", "semaphore", "skipjack"], go: ended("s", burst), fine: felled("覚醒技") },
+  { name: "主射が当たったら、覚醒技", from: 70, spares: ["limpet"], go: then(shot, burst), fine: felled("覚醒技") },
   { name: "主射が当たるたびに、主射", from: 120, go: volley, fine: felled("主射") },
   { name: "主射が当たったら、ダッシュ格闘", from: "d", go: then(shot, (h) => { lunge(h); h.sees(); }), fine: ends("単発") },
   { name: "主射が当たったら、横を出し切る", from: "s", go: then(shot, (h) => { h.dash(); h.close("s"); h.finish("s"); }), fine: ends("締め") },
@@ -253,7 +252,7 @@ export function openings(card: MoveCard): Play[] {
 }
 
 const USUAL = 0.8;
-export const LATES = [4, 8, 12, 16, 20, 24, 28, 32] as const;
+const LONGEST = 32;
 export function suits(machine: number, p: Play): boolean {
   const { id, melee } = MACHINES[machine]!;
   return !p.spares?.includes(id) && (!p.only || isMelee(melee[p.only]));
@@ -264,6 +263,6 @@ export function act(machine: number, late: number, p: Play, walks: Way = 0): Tal
   return h.tale();
 }
 export function slackOf(machine: number, p: Play): number {
-  const at = LATES.findIndex((late) => !p.fine(act(machine, late, p)));
-  return at < 0 ? LATES.at(-1)! : at ? LATES[at - 1]! : 0;
+  for (let late = 0; late <= LONGEST; late++) if (!p.fine(act(machine, late, p))) return late - 1;
+  return LONGEST;
 }
