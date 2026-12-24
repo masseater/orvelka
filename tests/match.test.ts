@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { PLAYS } from "../src/ai/book.ts";
 import { Cpu } from "../src/ai/cpu.ts";
-import { look, miss } from "../src/ai/eye.ts";
+import { look, closestPass } from "../src/ai/eye.ts";
 import { playMatch } from "../src/ai/league.ts";
 import { firesAt } from "../src/sim/cancel.ts";
 import { BTN, NEUTRAL } from "../src/sim/input.ts";
@@ -44,8 +44,8 @@ describe("CPU", () => {
       return n;
     };
     CPU.levels.forEach((skill, level) => {
-      if (skill.brink) return;
-      const quick = Math.min(skill.react[0], skill.track);
+      if (skill.dodgesFramesBeforeHit) return;
+      const quick = Math.min(skill.noticesAfter[0], skill.seesFramesAgo);
       for (const seed of [3, 4, 5, 6]) {
         const w = createWorld(setupOf(seed));
         const hand = new Masher(seed * 31 + level);
@@ -154,7 +154,7 @@ describe("CPU", () => {
     expect(duels(top - 1, [30, 40, 50]).hits).toBeGreaterThan(near.hits + 4);
     expect(near.early).toBeGreaterThan(5);
     expect(far.left.length).toBeGreaterThan(8);
-    expect(Math.max(...far.left)).toBeLessThan(CPU.levels[top]!.brink! + 1);
+    expect(Math.max(...far.left)).toBeLessThan(CPU.levels[top]!.dodgesFramesBeforeHit! + 1);
   });
   test("狙っていない敵が横から撃つ弾は、弾の進む線から離れる向きに避ける", { timeout: 60000 }, () => {
     const [shot] = parse("5A");
@@ -166,7 +166,7 @@ describe("CPU", () => {
       Object.assign(bySlot(r.w, 1)!, { x: side * dist, z: me.z, yaw: -side * Math.PI / 2 });
       let stepped = false;
       for (let k = 0; k < at + 60; k++) {
-        const coming = look(r.w, me).threats.some((t) => t.kind === "shot" && miss(t, me).at > 0 && miss(t, me).off < 17);
+        const coming = look(r.w, me).threats.some((t) => t.kind === "shot" && closestPass(t, me).at > 0 && closestPass(t, me).off < 17);
         r.step([NEUTRAL, k === at ? shot! : NEUTRAL, mind.think(r.w), NEUTRAL]);
         stepped ||= coming && me.st === ST.step && me.sf <= 1;
       }

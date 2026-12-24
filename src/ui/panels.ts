@@ -101,12 +101,12 @@ export function burstPanel(at: number): Panel {
 
 export function levelPanel(at: number): Panel {
   const l = CPU.levels;
-  const { name, brink } = l[at]!;
+  const { name, dodgesFramesBeforeHit } = l[at]!;
   return {
     kind: "spec",
-    html: `<header><b>${name}</b><span class="draft">${at + 1} / ${l.length}</span></header>${brink ? `<p class="fact gift">${icon("plus")}当たる${brink}F前に避ける。まだ撃っていない弾も読む</p>` : ""}${matrix(l.map((x) => x.name), [
-      ["反応の遅れ", l.map((x) => `${x.react[1]}F`)], ["読み違い", l.map((x) => pct(x.blur))], ["着地を撃つ", l.map((x) => pct(x.punish))], ["弾を避ける", l.map((x) => pct(x.step))],
-      ["盾で受ける", l.map((x) => pct(x.guard))], ["相方と連携", l.map((x) => pct(x.focus))], ["攻めの多さ", l.map((x) => pct(x.aggression))], ["無駄の無さ", l.map((x) => pct(x.thrift))],
+    html: `<header><b>${name}</b><span class="draft">${at + 1} / ${l.length}</span></header>${dodgesFramesBeforeHit ? `<p class="fact gift">${icon("plus")}当たる${dodgesFramesBeforeHit}F前に避ける。まだ撃っていない弾も読む</p>` : ""}${matrix(l.map((x) => x.name), [
+      ["反応の遅れ", l.map((x) => `${x.noticesAfter[1]}F`)], ["読み違い", l.map((x) => pct(x.misreadsTimingBy))], ["着地を撃つ", l.map((x) => pct(x.punishesOpenings))], ["弾を避ける", l.map((x) => pct(x.dodges))],
+      ["盾で受ける", l.map((x) => pct(x.guards))], ["相方と連携", l.map((x) => pct(x.playsForTeam))], ["攻めの多さ", l.map((x) => pct(x.aggression))], ["無駄の無さ", l.map((x) => pct(x.avoidsWaste))],
     ], at)}`,
   };
 }

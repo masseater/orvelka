@@ -11,7 +11,7 @@ import { load, regain, reloadAll, unloaded } from "./magazine.ts";
 import { flail, helpless, limp, rouseIn } from "./rouse.ts";
 import { bearing, fire, goalOf, lockOn, relay } from "./shots.ts";
 import { groundAt } from "./stage.ts";
-import { ST, UKEMI, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, bySlot, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec, stepLeft } from "./state.ts";
+import { ORDER, ST, UKEMI, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, bySlot, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec, stepLeft } from "./state.ts";
 
 const M = SYSTEM.move;
 const B = SYSTEM.boost;
@@ -1245,7 +1245,7 @@ export function heed(w: World, f: Fighter): void {
     emit(w, "search", f, 0, "", f.target);
   }
   if (i.orderHit) {
-    f.order = i.y > 0 ? 1 : i.y < 0 ? 2 : i.x !== 0 ? 0 : 3;
+    f.order = i.y > 0 ? ORDER.forward : i.y < 0 ? ORDER.back : i.x !== 0 ? ORDER.free : ORDER.focus;
     emit(w, "order", f, f.order);
   }
   if (i.jumpEdge && isReacting(f)) f.rouse = SYSTEM.input.rouse;

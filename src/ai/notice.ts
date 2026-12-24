@@ -2,7 +2,7 @@ import { type CPU, SYSTEM } from "../tuning.ts";
 import { len2, len3 } from "../sim/math.ts";
 import { type Fighter, type World, aimedAt } from "../sim/state.ts";
 import { PLAYS, spreads, widest } from "./book.ts";
-import { type Foe, type Own, type Shape, type Sight, type Threat, type View, look, volley } from "./eye.ts";
+import { type Foe, type Own, type Shape, type Sight, type Threat, type View, look, turretVolley } from "./eye.ts";
 
 export type Skill = (typeof CPU.levels)[number];
 
@@ -10,41 +10,41 @@ interface Pose extends Shape {
   since: number;
 }
 interface Gaze {
-  last: Pose;
-  pose: Pose;
-  coming: readonly (readonly [at: number, pose: Pose])[];
-  tank: number;
+  actual: Pose;
+  noticed: Pose;
+  pending: readonly (readonly [at: number, pose: Pose])[];
+  boostLeft: number;
 }
 
 interface Spotted {
-  at: number;
+  noticedAt: number;
   since: number;
 }
 
-const READY = { least: 2, more: 7 };
-const WAVE = 24;
-const UNSEEN = 2;
-const NEST = 12;
-const CROWD = 99;
-const PLACED: ReadonlySet<string> = new Set(["mine", "drone", "wall", "fog", "pool"]);
+const EXPECTED_SHOT_DELAY = { least: 2, more: 7 };
+const AUTOFIRE_WAVE = 24;
+const OVERLOOKED_SLOWER_BY = 2;
+const SAME_TRAP_WITHIN = 12;
+const FORGETS_BEYOND = 99;
+const PLACED_KINDS: ReadonlySet<string> = new Set(["mine", "drone", "wall", "fog", "pool"]);
 
-export function lapse([fast, usual, slow]: Skill["react"], u: number): number {
+export function framesFromSpan([fast, usual, slow]: Skill["noticesAfter"], u: number): number {
   const v = 2 * u - 1;
   return v < 0 ? usual - (usual - fast) * v * v : usual + (slow - usual) * v * v * v;
 }
 
-export function drift(u: number): number {
+export function misjudgment(u: number): number {
   const v = 2 * u - 1;
   return 2.2 * v * Math.abs(v);
 }
 
-const turned = (a: Shape, b: Shape): boolean => a.st !== b.st || a.doing !== b.doing || a.sf < b.sf;
+const changedPose = (a: Shape, b: Shape): boolean => a.st !== b.st || a.move !== b.move || a.sf < b.sf;
 
 export class Eyes {
   private readonly seed: number;
-  private views: View<Pose>[] = [];
-  private gazes = new Map<number, Gaze>();
-  private due = new Map<number, Spotted>();
+  private recentViews: View<Pose>[] = [];
+  private foesSeen = new Map<number, Gaze>();
+  private shotsSpotted = new Map<number, Spotted>();
 
   constructor(seed: number) {
     this.seed = seed;
@@ -52,9 +52,9 @@ export class Eyes {
 
   clone(): Eyes {
     const e = new Eyes(this.seed);
-    e.views = this.views.slice();
-    e.gazes = new Map(this.gazes);
-    e.due = new Map(this.due);
+    e.recentViews = this.recentViews.slice();
+    e.foesSeen = new Map(this.foesSeen);
+    e.shotsSpotted = new Map(this.shotsSpotted);
     return e;
   }
 
@@ -65,115 +65,115 @@ export class Eyes {
     return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
   }
 
-  private wait(skill: Skill, u: number, pace: number): number {
-    return Math.round(Math.max(skill.react[0], lapse(skill.react, u) * pace));
+  private noticeDelay(skill: Skill, u: number, pace: number): number {
+    return Math.round(Math.max(skill.noticesAfter[0], framesFromSpan(skill.noticesAfter, u) * pace));
   }
 
-  private follow(now: number, f: Shape, skill: Skill, pace: number): Pose {
-    const g = this.gazes.get(f.slot);
-    const fresh = !g || turned(f, g.last);
-    const last = { ...f, since: fresh ? now : g.last.since };
-    if (!g) {
-      this.gazes.set(f.slot, { last, pose: last, coming: [], tank: 1 });
-      return last;
+  private trackPose(now: number, f: Shape, skill: Skill, pace: number): Pose {
+    const gaze = this.foesSeen.get(f.slot);
+    const changed = !gaze || changedPose(f, gaze.actual);
+    const actual = { ...f, since: changed ? now : gaze.actual.since };
+    if (!gaze) {
+      this.foesSeen.set(f.slot, { actual, noticed: actual, pending: [], boostLeft: 1 });
+      return actual;
     }
-    const coming = fresh ? [...g.coming, [now + this.wait(skill, this.dice(now, f.slot), pace), last] as const] : g.coming;
-    const n = coming.findLastIndex(([at]) => at <= now);
-    this.gazes.set(f.slot, { ...g, last, pose: n < 0 ? g.pose : coming[n]![1], coming: n < 0 ? coming : coming.slice(n + 1) });
-    return last;
+    const pending = changed ? [...gaze.pending, [now + this.noticeDelay(skill, this.dice(now, f.slot), pace), actual] as const] : gaze.pending;
+    const due = pending.findLastIndex(([at]) => at <= now);
+    this.foesSeen.set(f.slot, { ...gaze, actual, noticed: due < 0 ? gaze.noticed : pending[due]![1], pending: due < 0 ? pending : pending.slice(due + 1) });
+    return actual;
   }
 
-  private spot(now: number, t: Threat, eyed: number, skill: Skill, strain: number): void {
-    if (this.due.has(t.id)) return;
-    const g = this.gazes.get(t.by)?.last;
-    const pace = t.by === eyed ? strain : strain * skill.aside * (this.dice(t.id, 6) < skill.blank ? UNSEEN : 1);
-    const lair = this.views.at(-2)?.threats.some((o) => o.kind === "lurk" && o.by === t.by && o.source === t.source && this.due.get(o.id)!.at <= now && len2(o.x - t.x, o.z - t.z) < NEST);
-    const ready = lair && this.dice(t.id, 6) >= skill.blank ? Math.round(READY.least + this.dice(t.id, 5) * READY.more) : Infinity;
-    const wave = g?.doing === t.source ? Math.floor(Math.max(0, now - g.since - (PLAYS.get(t.source)?.def.spawns?.[0]?.at ?? 0)) / WAVE) : 0;
-    this.due.set(t.id, { at: now + Math.min(ready, this.wait(skill, this.dice(t.id, 5), pace)), since: g?.doing === t.source ? g.since + wave * WAVE : now });
+  private spotShot(now: number, threat: Threat, aimed: number, skill: Skill, strain: number): void {
+    if (this.shotsSpotted.has(threat.id)) return;
+    const shooter = this.foesSeen.get(threat.by)?.actual;
+    const slower = threat.by === aimed ? strain : strain * skill.othersNoticedSlowerBy * (this.dice(threat.id, 6) < skill.overlooksOthersShots ? OVERLOOKED_SLOWER_BY : 1);
+    const nextToKnownTrap = this.recentViews.at(-2)?.threats.some((o) => o.kind === "trap" && o.by === threat.by && o.source === threat.source && this.shotsSpotted.get(o.id)!.noticedAt <= now && len2(o.x - threat.x, o.z - threat.z) < SAME_TRAP_WITHIN);
+    const expected = nextToKnownTrap && this.dice(threat.id, 6) >= skill.overlooksOthersShots ? Math.round(EXPECTED_SHOT_DELAY.least + this.dice(threat.id, 5) * EXPECTED_SHOT_DELAY.more) : Infinity;
+    const wave = shooter?.move === threat.source ? Math.floor(Math.max(0, now - shooter.since - (PLAYS.get(threat.source)?.def.spawns?.[0]?.at ?? 0)) / AUTOFIRE_WAVE) : 0;
+    this.shotsSpotted.set(threat.id, { noticedAt: now + Math.min(expected, this.noticeDelay(skill, this.dice(threat.id, 5), slower)), since: shooter?.move === threat.source ? shooter.since + wave * AUTOFIRE_WAVE : now });
   }
 
-  private expect(me: Fighter, f: Foe, { brink }: Skill): Threat | undefined {
-    const a = PLAYS.get(f.doing)?.def;
-    const s = a?.spawns?.[0];
-    if (!s) return undefined;
-    const told = { id: -9 - f.slot, by: f.slot, source: f.doing, target: me.slot, hold: 0, lunge: 0 };
-    const guns = s.shot.kind === "drone" && f.target === me.slot ? volley(s.shot, f.sf - s.at) : undefined;
-    if (guns) return { ...told, ...guns, kind: "gun", x: me.x, y: me.y, z: me.z, vx: 0, vy: 0, vz: 0, home: 0, since: f.since };
-    if (PLACED.has(s.shot.kind) && !(s.shot.run && s.shot.dmg)) return undefined;
-    if (spreads(s.shot)) {
-      const past = s.at + s.shot.life - f.sf;
-      return past > 0 ? { ...told, kind: "pulse", x: f.x, y: f.y + s.from[1], z: f.z, vx: 0, vy: 0, vz: 0, r: widest(s.shot), home: 0, due: s.at - f.sf, past, since: f.since } : undefined;
+  private expectShot(me: Fighter, foe: Foe, { dodgesFramesBeforeHit }: Skill): Threat | undefined {
+    const def = PLAYS.get(foe.move)?.def;
+    const spawn = def?.spawns?.[0];
+    if (!spawn) return undefined;
+    const flat = { id: -9 - foe.slot, by: foe.slot, source: foe.move, target: me.slot, lungesIn: 0, lungeSpeed: 0 };
+    const volley = spawn.shot.kind === "drone" && foe.target === me.slot ? turretVolley(spawn.shot, foe.sf - spawn.at) : undefined;
+    if (volley) return { ...flat, ...volley, kind: "turret", x: me.x, y: me.y, z: me.z, vx: 0, vy: 0, vz: 0, homing: 0, since: foe.since };
+    if (PLACED_KINDS.has(spawn.shot.kind) && !(spawn.shot.run && spawn.shot.dmg)) return undefined;
+    if (spreads(spawn.shot)) {
+      const past = spawn.at + spawn.shot.life - foe.sf;
+      return past > 0 ? { ...flat, kind: "pulse", x: foe.x, y: foe.y + spawn.from[1], z: foe.z, vx: 0, vy: 0, vz: 0, radius: widest(spawn.shot), homing: 0, hitsIn: spawn.at - foe.sf, endsIn: past, since: foe.since } : undefined;
     }
-    if (f.target !== me.slot) return undefined;
-    const wave = a.loop ? Math.floor(Math.max(0, f.sf - s.at) / WAVE) : 0;
-    const since = f.since + wave * WAVE;
-    const flown = f.sf - s.at - wave * WAVE;
-    const beam = s.shot.kind === "laser";
-    const [first, last] = brink ? [-brink, -1] : [READY.least + Math.floor(this.dice(since, f.slot + 16) * READY.more), WAVE];
-    if ((!beam && flown < first) || flown > last) return undefined;
-    const [dx, dy, dz] = [me.x - f.x, me.y - f.y, me.z - f.z];
-    const v = (s.shot.run ?? s.shot.speed) / Math.max(1, len3(dx, dy, dz));
-    const out = beam ? 0 : v * flown;
+    if (foe.target !== me.slot) return undefined;
+    const wave = def.loop ? Math.floor(Math.max(0, foe.sf - spawn.at) / AUTOFIRE_WAVE) : 0;
+    const since = foe.since + wave * AUTOFIRE_WAVE;
+    const flown = foe.sf - spawn.at - wave * AUTOFIRE_WAVE;
+    const beam = spawn.shot.kind === "laser";
+    const [earliest, latest] = dodgesFramesBeforeHit ? [-dodgesFramesBeforeHit, -1] : [EXPECTED_SHOT_DELAY.least + Math.floor(this.dice(since, foe.slot + 16) * EXPECTED_SHOT_DELAY.more), AUTOFIRE_WAVE];
+    if ((!beam && flown < earliest) || flown > latest) return undefined;
+    const [dx, dy, dz] = [me.x - foe.x, me.y - foe.y, me.z - foe.z];
+    const rate = (spawn.shot.run ?? spawn.shot.speed) / Math.max(1, len3(dx, dy, dz));
+    const travelled = beam ? 0 : rate * flown;
     return {
-      ...told, kind: beam ? "beam" : "shot", x: f.x + dx * out, y: f.y + SYSTEM.body.center + dy * out, z: f.z + dz * out, vx: dx * v, vy: dy * v, vz: dz * v,
-      r: s.shot.radius, home: s.shot.home, due: beam ? Math.max(0, 1 / v - flown) : 0, past: 0, since,
+      ...flat, kind: beam ? "beam" : "shot", x: foe.x + dx * travelled, y: foe.y + SYSTEM.body.center + dy * travelled, z: foe.z + dz * travelled, vx: dx * rate, vy: dy * rate, vz: dz * rate,
+      radius: spawn.shot.radius, homing: spawn.shot.home, hitsIn: beam ? Math.max(0, 1 / rate - flown) : 0, endsIn: 0, since,
     };
   }
 
-  private known(t: Threat, v: View<Pose>, now: number, ripe: boolean): boolean {
-    if (t.id >= 0) return this.due.get(t.id)!.at <= now;
-    const { pose } = this.gazes.get(t.by)!;
-    return pose.rush > 0 && (ripe || v.foes.some((f) => f.slot === t.by && f.since === pose.since));
+  private hasNoticed(threat: Threat, v: View<Pose>, now: number, ripe: boolean): boolean {
+    if (threat.id >= 0) return this.shotsSpotted.get(threat.id)!.noticedAt <= now;
+    const { noticed } = this.foesSeen.get(threat.by)!;
+    return noticed.swinging > 0 && (ripe || v.foes.some((f) => f.slot === threat.by && f.since === noticed.since));
   }
 
-  private mine(old: Own, now: Own): Own {
-    const { ray } = old;
-    const led = this.views.findLast((v) => v.own.led !== undefined)?.own.led;
-    const turned = this.views.reduce((n, v, i) => n + (i ? (v.own.ray?.turn ?? 0) : 0), 0);
-    return { ...old, yaw: led ? now.yaw : old.yaw, shots: [...old.shots, ...now.shots], relays: [...old.relays, ...now.relays], crew: old.crew || now.crew, ray: ray && { ...ray, yaw: ray.yaw - turned } };
+  private feelOwn(old: Own, now: Own): Own {
+    const { beam } = old;
+    const turnsByLever = this.recentViews.findLast((v) => v.own.turnsByLever !== undefined)?.own.turnsByLever;
+    const turned = this.recentViews.reduce((n, v, i) => n + (i ? (v.own.beam?.turn ?? 0) : 0), 0);
+    return { ...old, yaw: turnsByLever ? now.yaw : old.yaw, shotsOut: [...old.shotsOut, ...now.shotsOut], placedShots: [...old.placedShots, ...now.placedShots], assistOut: old.assistOut || now.assistOut, beam: beam && { ...beam, yaw: beam.yaw - turned } };
   }
 
   watch(w: World, me: Fighter, skill: Skill, strain: number, now: number): Sight {
-    const eyed = aimedAt(me);
+    const aimed = aimedAt(me);
     const view = look(w, me);
-    const { views } = this;
-    views.push({ ...view, foes: view.foes.map((f) => this.follow(now, f, skill, f.slot === eyed ? strain : strain * skill.aside)) });
-    while (views.length > skill.track + 1) views.shift();
-    for (const t of view.threats) if (t.id >= 0) this.spot(now, t, eyed, skill, strain);
-    const old = views[0]!;
-    const lag = views.length - 1;
+    const { recentViews } = this;
+    recentViews.push({ ...view, foes: view.foes.map((f) => this.trackPose(now, f, skill, f.slot === aimed ? strain : strain * skill.othersNoticedSlowerBy)) });
+    while (recentViews.length > skill.seesFramesAgo + 1) recentViews.shift();
+    for (const threat of view.threats) if (threat.id >= 0) this.spotShot(now, threat, aimed, skill, strain);
+    const old = recentViews[0]!;
+    const lag = recentViews.length - 1;
     const foes = old.foes.map((f): Foe => {
-      const g = this.gazes.get(f.slot)!;
-      const { pose } = g;
-      const same = f.since === pose.since;
-      const spent = now - pose.since;
-      const tank = Math.min(1, Math.max(0, g.tank - f.burn));
-      this.gazes.set(f.slot, { ...g, tank });
+      const gaze = this.foesSeen.get(f.slot)!;
+      const { noticed } = gaze;
+      const isNoticedMove = f.since === noticed.since;
+      const elapsed = now - noticed.since;
+      const boostLeft = Math.min(1, Math.max(0, gaze.boostLeft - f.boostUse));
+      this.foesSeen.set(f.slot, { ...gaze, boostLeft });
       return {
-        ...f, x: f.x + f.vx * lag, y: f.y + f.vy * lag, z: f.z + f.vz * lag, st: pose.st, sf: spent, doing: pose.doing, since: pose.since,
-        left: Math.round(pose.left * (1 + skill.blur * strain * drift(this.dice(pose.since, f.slot + 8)))) - spent, rush: pose.rush, hard: pose.hard,
-        wall: same && f.wall, trap: same && f.trap, slip: Math.max(0, pose.slip - spent), tank: 0.5 + (tank - 0.5) * skill.thrift,
+        ...f, x: f.x + f.vx * lag, y: f.y + f.vy * lag, z: f.z + f.vz * lag, st: noticed.st, sf: elapsed, move: noticed.move, since: noticed.since,
+        busyFor: Math.round(noticed.busyFor * (1 + skill.misreadsTimingBy * strain * misjudgment(this.dice(noticed.since, f.slot + 8)))) - elapsed, swinging: noticed.swinging, helpless: noticed.helpless,
+        shielded: isNoticedMove && f.shielded, counters: isNoticedMove && f.counters, evadesFor: Math.max(0, noticed.evadesFor - elapsed), boostLeft: 0.5 + (boostLeft - 0.5) * skill.avoidsWaste,
       };
     });
     const threats: Threat[] = [];
-    const met = new Set<number>();
-    views.forEach((v, i) => {
+    const counted = new Set<number>();
+    recentViews.forEach((v, i) => {
       const gone = lag - i;
-      for (const t of v.threats) {
-        if (met.has(t.id) || !this.known(t, v, now, gone >= skill.react[0])) continue;
-        met.add(t.id);
-        threats.push({ ...t, x: t.x + t.vx * gone, y: t.y + t.vy * gone, z: t.z + t.vz * gone, hold: Math.max(0, t.hold - gone), due: t.due - gone, past: t.past - gone, since: t.id < 0 ? this.gazes.get(t.by)!.pose.since : this.due.get(t.id)!.since });
+      for (const threat of v.threats) {
+        if (counted.has(threat.id) || !this.hasNoticed(threat, v, now, gone >= skill.noticesAfter[0])) continue;
+        counted.add(threat.id);
+        threats.push({ ...threat, x: threat.x + threat.vx * gone, y: threat.y + threat.vy * gone, z: threat.z + threat.vz * gone, lungesIn: Math.max(0, threat.lungesIn - gone), hitsIn: threat.hitsIn - gone, endsIn: threat.endsIn - gone, since: threat.id < 0 ? this.foesSeen.get(threat.by)!.noticed.since : this.shotsSpotted.get(threat.id)!.since });
       }
     });
-    for (const f of foes) {
-      const t = this.expect(me, f, skill);
-      if (t && !threats.some((o) => o.by === t.by && o.source === t.source && o.since === t.since)) threats.push(t);
+    for (const foe of foes) {
+      const threat = this.expectShot(me, foe, skill);
+      if (threat && !threats.some((o) => o.by === threat.by && o.source === threat.source && o.since === threat.since)) threats.push(threat);
     }
-    if (this.due.size > CROWD) {
-      const near = new Set(views.flatMap((v) => v.threats.map((t) => t.id)));
-      this.due = new Map([...this.due].filter(([id]) => near.has(id)));
+    if (this.shotsSpotted.size > FORGETS_BEYOND) {
+      const inView = new Set(recentViews.flatMap((v) => v.threats.map((threat) => threat.id)));
+      this.shotsSpotted = new Map([...this.shotsSpotted].filter(([id]) => inView.has(id)));
     }
-    return { ...old, lag, foes, threats, own: this.mine(old.own, view.own) };
+    return { ...old, framesLate: lag, foes, threats, own: this.feelOwn(old.own, view.own) };
   }
 }

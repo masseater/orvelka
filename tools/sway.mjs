@@ -3,14 +3,14 @@ import { cpus } from "node:os";
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { PLAYS } from "../src/ai/book.ts";
 import { CPU, MACHINES } from "../src/tuning.ts";
-import { witsOf } from "./wits.mjs";
+import { weightsOf } from "./weights.mjs";
 
 const flags = new Map(process.argv.slice(2).map((a) => a.replace(/^--/, "").split("=")));
 const matches = Number(flags.get("matches") ?? 24000);
-const now = witsOf(flags.get("from"));
+const now = weightsOf(flags.get("from"));
 const seed = Number(flags.get("seed") ?? 1);
 const PART = 50;
-const TRAITS = Object.entries(CPU.wits).flatMap(([group, o]) => Object.keys(o).map((key) => ({ id: `${group}.${key}`, group, key, now: now[group][key], factor: 1.35 })));
+const TRAITS = Object.entries(CPU.weights).flatMap(([group, o]) => Object.keys(o).map((key) => ({ id: `${group}.${key}`, group, key, now: now[group][key], factor: 1.35 })));
 const MOVES = MACHINES.map((m) => [...PLAYS.values()].filter((p) => p.id.startsWith(`${m.id}.`) && p.weight > 0).map((p) => ({ id: p.id, now: now.use[p.id] ?? p.weight, first: p.weight, factor: 2.5 })));
 const ALL = [...TRAITS, ...MOVES.flat()];
 
@@ -33,17 +33,17 @@ if (!isMainThread) {
       const pool = MACHINES.map((_, i) => i);
       const crew = [0, 1, 2, 3].map(() => {
         const machine = pool.splice(Math.floor(r() * pool.length), 1)[0];
-        const wits = { ...structuredClone(CPU.wits), use: {} };
+        const weights = { ...structuredClone(CPU.weights), use: {} };
         const signs = [...TRAITS, ...MOVES[machine]].map((q) => {
           const sign = r() < 0.5 ? -1 : 1;
           const value = q.now * q.factor ** sign;
-          if (q.group) wits[q.group][q.key] = value;
-          else wits.use[q.id] = value;
+          if (q.group) weights[q.group][q.key] = value;
+          else weights.use[q.id] = value;
           return [q.id, sign];
         });
-        return { machine, burst: Math.floor(r() * 4), wits, signs };
+        return { machine, burst: Math.floor(r() * 4), weights, signs };
       });
-      const t = playMatch({ stage: k % 3, seed: seed * 1e6 + k * 7919, slots: crew.map(({ machine, burst }) => ({ machine, burst })) }, 4, undefined, crew.map((q) => q.wits));
+      const t = playMatch({ stage: k % 3, seed: seed * 1e6 + k * 7919, slots: crew.map(({ machine, burst }) => ({ machine, burst })) }, 4, undefined, crew.map((q) => q.weights));
       crew.forEach(({ signs }, slot) => {
         const won = t.winner === 2 ? 0 : t.winner === slot >> 1 ? 0.5 : -0.5;
         for (const [id, sign] of signs) {
@@ -81,7 +81,7 @@ if (!isMainThread) {
   if (flags.has("out")) {
     const clip = (v) => Math.max(-1, Math.min(1, v));
     const moved = (q) => (q.group ? q.now * q.factor ** clip(q.sure / 6) : Math.min(q.first * 4, Math.max(q.first / 4, q.now * q.factor ** clip(q.sure / 4))));
-    const next = rows.flatMap((q) => (Math.abs(q.sure) > 2 ? [[q.id, Number(moved(q).toPrecision(3))]] : q.now === (q.first ?? CPU.wits[q.group][q.key]) ? [] : [[q.id, q.now]]));
+    const next = rows.flatMap((q) => (Math.abs(q.sure) > 2 ? [[q.id, Number(moved(q).toPrecision(3))]] : q.now === (q.first ?? CPU.weights[q.group][q.key]) ? [] : [[q.id, q.now]]));
     writeFileSync(flags.get("out"), JSON.stringify(Object.fromEntries(next), null, 1));
   }
 }

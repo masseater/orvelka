@@ -1,4 +1,4 @@
-import type { Wits } from "../tuning.ts";
+import type { Weights } from "../tuning.ts";
 import { Cpu } from "./cpu.ts";
 import { ST, type MatchSetup, type SimEvent, type World, createWorld, isStray } from "../sim/state.ts";
 import { hashWorld, stepWorld } from "../sim/world.ts";
@@ -23,9 +23,9 @@ export interface Tally {
   hash: number;
 }
 
-export function playMatch(setup: MatchSetup, level: number | number[], watch?: (w: World) => void, wits: readonly (Wits | undefined)[] = []): Tally {
+export function playMatch(setup: MatchSetup, level: number | number[], watch?: (w: World) => void, weights: readonly (Weights | undefined)[] = []): Tally {
   const w = createWorld(setup);
-  const minds = w.fighters.map((f) => new Cpu(f.slot, Array.isArray(level) ? level[f.slot]! : level, setup.seed, wits[f.slot]));
+  const minds = w.fighters.map((f) => new Cpu(f.slot, Array.isArray(level) ? level[f.slot]! : level, setup.seed, weights[f.slot]));
   const t: Tally = { winner: 2, frames: 0, gauge: [0, 0], dealt: [0, 0, 0, 0], byAction: {}, deeds: {}, opens: {}, caught: 0, hash: 0 };
   const row = (id: string) => (t.byAction[id] ??= { uses: 0, hits: 0, damage: 0 });
   while (!w.over && w.frame < 60 * 60 * 6) {

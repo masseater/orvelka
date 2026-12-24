@@ -1,70 +1,70 @@
 type Span = readonly [fast: number, usual: number, slow: number];
 
-const wits = {
-  will: { least: 60, more: 130, trade: 1, wait: 0.55, lead: 1.5, push: 0.3, blade: 0.8, burst: 3, back: 0.3, behind: 1, weak: 0.35, crowd: 0.9, help: 3 },
-  trade: { range: 1, poke: 1, blade: 1, open: 1.15, float: 1, sink: 1 },
-  wait: { range: 1.05, poke: 0.15, blade: 0.4, open: 1.2, float: 1.7, sink: 1.1 },
-  push: { range: 0.55, poke: 0.8, blade: 2.2, open: 0.95, float: 0.5, sink: 0.8 },
-  back: { range: 1.45, poke: 0.4, blade: 0.15, open: 0.6, float: 0.8, sink: 1.4 },
-  help: { range: 0.9, poke: 1.5, blade: 1, open: 1, float: 0.6, sink: 0.8 },
-  heat: { hurt: 0.012, cool: 0.0025, blur: 1, slow: 0.25, calm: 0.6 },
-  target: { every: 10, everyMore: 14, reach: 25, out: 6.8, onMe: 0.5, rushing: 0.89, together: 0.55, rescue: 2.2, red: 1.5, clad: 0.8, open: 1.5, toll: 0.005, keep: 1.6, matesPrey: 3 },
-  stand: { least: 0.4, back: 0.6, front: 0.33, pushed: 0.62, held: 1.5, chase: 120 },
-  dodge: { front: 0.6, mine: 17, rushFar: 70, slack: 10, graze: 5, brace: 20, braceMore: 6, block: 16, rush: 0.35, rushMore: 0.5, ward: 0.15, wardMore: 1.6, shield: 1.2, shieldLow: 1.5, fleeRush: 0.5, fleeShot: 0.6, side: 0.7, last: 4, due: 40, dueMore: 60, ray: 8, rayMore: 10, rim: 6, doubt: 40, off: 17, slip: 0.55, stride: 14, wary: 3, girth: 0.75, aim: 10, brisk: 1.2, stomp: 26, habit: 0.5, set: 9, clear: 6, refill: 0.5 },
-  pick: { clearOfMate: 14, mainFirst: 5, greenMain: 0.5, greenReach: 1.7, holdCharge: 20, whileCharged: 0.05, spare: 0.7, bare: 1.6, bareOpen: 0.7, bareFall: 0.35, cover: 5, flee: 2, setup: 1.1, setupDown: 2.5, shell: 1.6, ward: 1.8, wardOpen: 2, punish: 3, open: 1.4, recall: 1.5, veil: 5, pool: 0.35, tow: 2, last: 0.25, wall: 0.1, chip: 0.5, dashing: 0.61, keen: 260, keenMore: 560, primed: 2.4, hoard: 0.3, nose: 0.09, dive: 0.4, power: 2, dry: 0.7 },
-  chop: { open: 4, near: 0.8, seen: 0.15, free: 1, trap: 0.05, refill: 0.5 },
-  tempo: { muse: 4, museMore: 8, eager: 1, plant: 4, launch: 7, trust: 0.7, again: 12, pause: 190, pauseLess: 180, pauseMore: 16, linkOpen: 0.35, linkSeen: 0.08, link: 0.1, cut: 0.4, spray: 26, sprayMore: 46 },
-  combo: { alone: 700, away: 400, aimed: 60, unseen: 150, perMeter: 0.54, whiff: 0.91, loose: 12, jump: 0.45 },
-  walk: { leg: 8, legMore: 17, hop: 4, hopMore: 16, keep: 0.4, keepMore: 1.3, calm: 0.51, on: 1, leap: 5, glide: 0.7, skip: 0.4, hopStep: 0.1, holdStep: 0, rideWholeStep: 0.1, stepFor: 1, stepForMore: 5, hopOutOfStep: 0.8, stepOffLanding: 0.35, bufferLanding: 8, coastBeforeHop: 8, float: 8, floatMore: 22, trips: 1, tripsMore: 4, slack: 0.36, ahead: 10 },
-  way: { side: 0.6, same: 0.45, chance: 0.7, near: 16, far: 24, apart: 40, other: 60, hide: 1.2, sight: 0.7, trap: 2, lurk: 0.8, clear: 4 },
-  wing: { least: 70, far: 1.5, near: 0.9, hot: 0.7, look: 84, bow: 1.1, helm: 0.35, nose: 1.3, leg: 16, legMore: 18, stay: 31, stayMore: 64, rise: 44, riseNear: 18, first: 14, again: 34 },
-  settle: { drop: 0.4, dropMore: 0.7, shot: 2.7, step: 0.7, leap: 1, dive: 10, diveFar: 3, pool: 2.5, rest: 0.6, skim: 100, idle: 14 },
-  hurt: { lie: 40, lieMore: 30, weak: 0.55, breakWeak: 1, break: 0.35, ukemi: 0.35, quick: 0.3, upright: 0.2, crowd: 50 },
-  burst: { low: 0.48, full: 0.006, half: 0.1, dry: 0.5 },
+const weights = {
+  tactic: { lasts: 60, lastsSpread: 130, tradeShots: 1, waitForOpening: 0.55, perBoostLead: 1.5, closeIn: 0.3, closeInWithMeleeStyle: 0.8, closeInDuringBurst: 3, fallBack: 0.3, fallBackPerBoostDeficit: 1, weakBelowHp: 0.35, fallBackWhenDoubleTeamed: 0.9, helpMate: 3 },
+  tradeShots: { distance: 1, shooting: 1, melee: 1, punishing: 1.15, drifting: 1, landingEarly: 1 },
+  waitForOpening: { distance: 1.05, shooting: 0.15, melee: 0.4, punishing: 1.2, drifting: 1.7, landingEarly: 1.1 },
+  closeIn: { distance: 0.55, shooting: 0.8, melee: 2.2, punishing: 0.95, drifting: 0.5, landingEarly: 0.8 },
+  fallBack: { distance: 1.45, shooting: 0.4, melee: 0.15, punishing: 0.6, drifting: 0.8, landingEarly: 1.4 },
+  helpMate: { distance: 0.9, shooting: 1.5, melee: 1, punishing: 1, drifting: 0.6, landingEarly: 0.8 },
+  panic: { risesPerHurtFrame: 0.012, calmsPerFrame: 0.0025, misreadsMore: 1, noticesSlower: 0.25, resistedByTeamPlay: 0.6 },
+  targeting: { looksAroundEvery: 10, looksAroundEverySpread: 14, unitsPerPoint: 25, untouchablePenalty: 6.8, aimsAtMe: 0.5, swinging: 0.89, mateAimsToo: 0.55, attacksMate: 2.2, inRedLock: 1.5, armoredPenalty: 0.8, hasOpening: 1.5, perHpSavedToWin: 0.005, staysOnCurrent: 1.6, beingCutByMatePenalty: 3 },
+  spacing: { leastShareOfHits: 0.4, backsOffWhenSparingHp: 0.6, stepsUpWhenTakingHits: 0.33, orderedForward: 0.62, orderedBack: 1.5, chasedWithin: 120 },
+  dodge: { inFrontCos: 0.6, mineWithin: 17, meleeWithin: 70, meleeReachMargin: 10, guardShotWithin: 5, stepBeforeMelee: 20, stepBeforeMeleeSpread: 6, guardBeforeMelee: 16, dodgesMelee: 0.35, dodgesMeleePerSkill: 0.5, countersMelee: 0.15, countersMeleePerGuard: 1.6, guardsMelee: 1.2, guardsWithoutBoost: 1.5, dashesOutOfMelee: 0.5, dashesOutOfShot: 0.6, sidestepsMelee: 0.7, tooLateWithin: 4, stepBeforeShot: 40, stepBeforeShotSpread: 60, stepBeforeBeam: 8, stepBeforeBeamSpread: 10, beamPassesWithin: 6, misjudgesPassBy: 40, shotPassesWithin: 17, usesEvasiveMove: 0.55, stepLength: 14, mindsBadGround: 3, earlierPerShotRadius: 0.75, stepBeforeTurret: 10, tooFastForTurret: 1.2, counterKickBeyond: 26, sameSideHabit: 0.5, commitsFor: 9, pulseMargin: 6, moreToRefillAmmo: 0.5 },
+  shooting: { clearOfMate: 14, main: 5, mainInGreenLock: 0.5, greenLockReach: 1.7, keepsChargeFor: 20, othersWhileCharged: 0.05, boostToSpare: 0.7, standingStillPenalty: 1.6, standingStillPenaltyAtOpening: 0.7, standingStillPenaltyWhenFallCancels: 0.35, coverMate: 5, escapeMove: 2, placing: 1.1, placingWhileFoeIsDown: 2.5, shieldUnderFire: 1.6, wardOff: 1.8, wardOffAtOpening: 2, punisherAtOpening: 3, anyAtOpening: 1.4, recallPlaced: 1.5, smokescreen: 5, poolBelowBoost: 0.35, decoy: 2, lastRound: 0.25, intoShield: 0.1, mainIntoArmor: 0.5, dashingFoePenalty: 0.61, chargesAgainAfter: 260, chargesAgainAfterSpread: 560, triggersPlaced: 2.4, mainThatEndsMode: 0.3, gunArcMargin: 0.09, diveIn: 0.4, powerUp: 2, refillsBelowAmmo: 0.7 },
+  melee: { atOpening: 4, watchedAtCloseRange: 0.8, watched: 0.15, unwatched: 1, intoCounter: 0.05, moreToRefillAmmo: 0.5 },
+  tempo: { thinksEvery: 4, thinksEverySpread: 8, hesitatesOverWeakChoices: 1, stepBeforeFiring: 4, dashBeforeFiring: 7, doubtsLandingWithBoostLeft: 0.7, nextAttackAfterOpening: 12, nextAttackAfter: 190, nextAttackSoonerByAggression: 180, nextAttackAfterSpread: 16, followsUpAtOpening: 0.35, followsUpWhileWatched: 0.08, followsUp: 0.1, cancelsRecovery: 0.4, autofiresFor: 26, autofiresForSpread: 46 },
+  combo: { timeWhenOtherFoeIsOut: 700, timeWhenOtherFoeIsFar: 400, timeWhenOtherFoeAimsAtMe: 60, timeWhenOtherFoeLooksAway: 150, timePerUnitToOtherFoe: 0.54, dashesOutOfWhiff: 0.91, acceptsDamageBelowBest: 12, hopsAwayAfter: 0.45 },
+  moving: { dashFor: 8, dashForSpread: 17, riseFor: 4, riseForSpread: 16, dashesKeptInReserve: 0.4, dashesKeptPerThrift: 1.3, landsWhenSafeBelowBoost: 0.51, dashAgain: 1, hopOutOfDash: 5, coastOutOfDash: 0.7, stepOutOfDash: 0.4, stepAfterDrift: 0.1, holdStepFor: 0, rideWholeStep: 0.1, cutStepAfter: 1, cutStepAfterSpread: 5, hopOutOfStep: 0.8, stepOffLanding: 0.35, pressBeforeLandingEnds: 8, coastBeforeHop: 8, driftFor: 8, driftForSpread: 22, dashesPerFlight: 1, dashesPerFlightSpread: 4, fallsWithoutLever: 0.36, leadsFoeBy: 10 },
+  heading: { sideways: 0.6, keepsSide: 0.45, randomness: 0.7, unitsPerPointTooNear: 16, unitsPerPointTooFar: 24, keepsFromMate: 40, keepsFromOtherFoe: 60, hidesBehindCover: 1.2, losesSight: 0.7, crossesMineOrBeam: 2, crossesTrap: 0.8, hazardMargin: 4 },
+  flying: { needsBoostForFrames: 70, takesOffWhenFar: 1.5, takesOffWhenNear: 0.9, takesOffUnderFire: 0.7, looksAhead: 84, facesFoe: 1.1, turningPenalty: 0.35, meleeArc: 1.3, keepsHeadingFor: 16, keepsHeadingForSpread: 18, fliesFor: 31, fliesForSpread: 64, climbsWhenFar: 44, climbsWhenNear: 18, firstAttackWithin: 14, nextAttackAfter: 34 },
+  landing: { justFalls: 0.4, justFallsPerWaste: 0.7, shootsThenFalls: 2.7, stepsFirst: 0.7, hopsFirst: 1, divesAtFoe: 10, diveReach: 3, pool: 2.5, diverRestsUntilBoost: 0.6, keepsSkimmingWithin: 100, foeBusyForAtLeast: 14 },
+  downed: { liesFor: 40, liesForSpread: 30, weakBelowHp: 0.55, burstsOutWhenWeak: 1, burstsOut: 0.35, recovers: 0.35, recoversEachFrame: 0.3, recoversInPlace: 0.2, foeWithin: 50 },
+  burst: { lowBelowHp: 0.48, eachFrameWhenFull: 0.006, eachFrameWhenHalf: 0.1, halfOnlyBelowBoost: 0.5 },
 };
 
-type Habits = { readonly [G in keyof typeof wits]?: Partial<(typeof wits)[G]> };
+type Habits = { readonly [G in keyof typeof weights]?: Partial<(typeof weights)[G]> };
 
 interface Level {
   name: string;
-  react: Span;
-  track: number;
-  aside: number;
-  blank: number;
-  blur: number;
-  tap: readonly [least: number, more: number];
-  late: Span;
-  noise: number;
+  noticesAfter: Span;
+  seesFramesAgo: number;
+  othersNoticedSlowerBy: number;
+  overlooksOthersShots: number;
+  misreadsTimingBy: number;
+  holdsButtonFor: readonly [least: number, more: number];
+  pausesAfterFiring: Span;
+  wavers: number;
   aggression: number;
-  step: number;
-  punish: number;
-  guard: number;
-  focus: number;
-  thrift: number;
-  brink?: number;
+  dodges: number;
+  punishesOpenings: number;
+  guards: number;
+  playsForTeam: number;
+  avoidsWaste: number;
+  dodgesFramesBeforeHit?: number;
   habits?: Habits;
 }
 
 const FORESIGHT: Habits = {
-  target: { keep: 0.5 },
-  pick: { mainFirst: 1, greenReach: 0, holdCharge: 130, whileCharged: 1, bare: 0.88, bareOpen: 0.45, keen: 90 },
-  tempo: { launch: 5, pauseLess: 190, linkOpen: 0.7, link: 0.3 },
-  walk: { legMore: 22, hopMore: 8, holdStep: 6, rideWholeStep: 1, stepOffLanding: 0, bufferLanding: 0, coastBeforeHop: 1 },
+  targeting: { staysOnCurrent: 0.5 },
+  shooting: { main: 1, greenLockReach: 0, keepsChargeFor: 130, othersWhileCharged: 1, standingStillPenalty: 0.88, standingStillPenaltyAtOpening: 0.45, chargesAgainAfter: 90 },
+  tempo: { dashBeforeFiring: 5, nextAttackSoonerByAggression: 190, followsUpAtOpening: 0.7, followsUp: 0.3 },
+  moving: { dashForSpread: 22, riseForSpread: 8, holdStepFor: 6, rideWholeStep: 1, stepOffLanding: 0, pressBeforeLandingEnds: 0, coastBeforeHop: 1 },
 };
 
 const levels: readonly Level[] = [
-  { name: "凪", react: [20, 36, 74], track: 24, aside: 2.2, blank: 0.6, blur: 0.4, tap: [5, 3], late: [2, 14, 32], noise: 0.6, aggression: 0.25, step: 0.3, punish: 0.3, guard: 0.05, focus: 0.2, thrift: 0.35 },
-  { name: "微風", react: [18, 30, 62], track: 21, aside: 2, blank: 0.45, blur: 0.32, tap: [4, 3], late: [1, 10, 24], noise: 0.45, aggression: 0.4, step: 0.5, punish: 0.45, guard: 0.12, focus: 0.4, thrift: 0.55 },
-  { name: "強風", react: [16, 25, 52], track: 18, aside: 1.8, blank: 0.32, blur: 0.24, tap: [4, 2], late: [0, 7, 18], noise: 0.3, aggression: 0.55, step: 0.68, punish: 0.62, guard: 0.2, focus: 0.6, thrift: 0.75 },
-  { name: "時化", react: [15, 21, 44], track: 16, aside: 1.6, blank: 0.2, blur: 0.17, tap: [3, 3], late: [0, 4, 13], noise: 0.15, aggression: 0.78, step: 0.82, punish: 0.8, guard: 0.3, focus: 0.8, thrift: 0.9 },
-  { name: "大時化", react: [14, 17, 30], track: 14, aside: 1.3, blank: 0.08, blur: 0.1, tap: [2, 2], late: [0, 1, 6], noise: 0.05, aggression: 1, step: 0.93, punish: 0.95, guard: 0.38, focus: 0.95, thrift: 1 },
-  { name: "海神", react: [0, 0, 0], track: 0, aside: 1, blank: 0, blur: 0, tap: [1, 0], late: [0, 0, 0], noise: 0, aggression: 1, step: 1, punish: 1, guard: 0.38, focus: 1, thrift: 1, brink: 10, habits: FORESIGHT },
+  { name: "凪", noticesAfter: [20, 36, 74], seesFramesAgo: 24, othersNoticedSlowerBy: 2.2, overlooksOthersShots: 0.6, misreadsTimingBy: 0.4, holdsButtonFor: [5, 3], pausesAfterFiring: [2, 14, 32], wavers: 0.6, aggression: 0.25, dodges: 0.3, punishesOpenings: 0.3, guards: 0.05, playsForTeam: 0.2, avoidsWaste: 0.35 },
+  { name: "微風", noticesAfter: [18, 30, 62], seesFramesAgo: 21, othersNoticedSlowerBy: 2, overlooksOthersShots: 0.45, misreadsTimingBy: 0.32, holdsButtonFor: [4, 3], pausesAfterFiring: [1, 10, 24], wavers: 0.45, aggression: 0.4, dodges: 0.5, punishesOpenings: 0.45, guards: 0.12, playsForTeam: 0.4, avoidsWaste: 0.55 },
+  { name: "強風", noticesAfter: [16, 25, 52], seesFramesAgo: 18, othersNoticedSlowerBy: 1.8, overlooksOthersShots: 0.32, misreadsTimingBy: 0.24, holdsButtonFor: [4, 2], pausesAfterFiring: [0, 7, 18], wavers: 0.3, aggression: 0.55, dodges: 0.68, punishesOpenings: 0.62, guards: 0.2, playsForTeam: 0.6, avoidsWaste: 0.75 },
+  { name: "時化", noticesAfter: [15, 21, 44], seesFramesAgo: 16, othersNoticedSlowerBy: 1.6, overlooksOthersShots: 0.2, misreadsTimingBy: 0.17, holdsButtonFor: [3, 3], pausesAfterFiring: [0, 4, 13], wavers: 0.15, aggression: 0.78, dodges: 0.82, punishesOpenings: 0.8, guards: 0.3, playsForTeam: 0.8, avoidsWaste: 0.9 },
+  { name: "大時化", noticesAfter: [14, 17, 30], seesFramesAgo: 14, othersNoticedSlowerBy: 1.3, overlooksOthersShots: 0.08, misreadsTimingBy: 0.1, holdsButtonFor: [2, 2], pausesAfterFiring: [0, 1, 6], wavers: 0.05, aggression: 1, dodges: 0.93, punishesOpenings: 0.95, guards: 0.38, playsForTeam: 0.95, avoidsWaste: 1 },
+  { name: "海神", noticesAfter: [0, 0, 0], seesFramesAgo: 0, othersNoticedSlowerBy: 1, overlooksOthersShots: 0, misreadsTimingBy: 0, holdsButtonFor: [1, 0], pausesAfterFiring: [0, 0, 0], wavers: 0, aggression: 1, dodges: 1, punishesOpenings: 1, guards: 0.38, playsForTeam: 1, avoidsWaste: 1, dodgesFramesBeforeHit: 10, habits: FORESIGHT },
 ];
 
-export const CPU = { levels, wits };
+export const CPU = { levels, weights };
 
-export type Wits = typeof wits & { use?: Readonly<Record<string, number>> };
+export type Weights = typeof weights & { use?: Readonly<Record<string, number>> };
 
-const groups = Object.keys(wits) as (keyof typeof wits)[];
-const WITS: readonly Wits[] = levels.map(({ habits }) => Object.fromEntries(groups.map((g) => [g, { ...wits[g], ...habits?.[g] }])) as typeof wits);
-export const witsAt = (level: number): Wits => WITS[level]!;
+const GROUPS = Object.keys(weights) as (keyof typeof weights)[];
+const WEIGHTS_BY_LEVEL: readonly Weights[] = levels.map(({ habits }) => Object.fromEntries(GROUPS.map((g) => [g, { ...weights[g], ...habits?.[g] }])) as typeof weights);
+export const weightsAt = (level: number): Weights => WEIGHTS_BY_LEVEL[level]!;

@@ -9,6 +9,7 @@ export const ST = {
 } as const;
 export type St = (typeof ST)[keyof typeof ST];
 export const UKEMI = { spot: 0, leap: 1, slide: 2, kneel: 3 } as const;
+export const ORDER = { free: 0, forward: 1, back: 2, focus: 3 } as const;
 
 export interface Slot {
   machine: number;

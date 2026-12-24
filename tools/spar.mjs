@@ -1,7 +1,7 @@
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { cpus } from "node:os";
 import { MACHINES, machineIndex } from "../src/tuning.ts";
-import { witsOf } from "./wits.mjs";
+import { weightsOf } from "./weights.mjs";
 
 const flags = new Map(process.argv.slice(2).filter((a) => a.startsWith("--")).map((a) => a.slice(2).split("=")));
 const tries = process.argv.slice(2).filter((a) => !a.startsWith("--"));
@@ -14,7 +14,7 @@ const listed = ([a, b]) => !among || among.some(([p, q]) => (q === undefined ? a
 if (!isMainThread) {
   const { playMatch } = await import("../src/ai/league.ts");
   parentPort.on("message", ({ text, jobs }) => {
-    const mine = witsOf(text);
+    const mine = weightsOf(text);
     parentPort.postMessage(jobs.map(({ pair, side, setup }) => {
       const t = playMatch(setup, [0, 1, 2, 3].map((s) => (s >> 1 === side ? level : against)), undefined, side ? [undefined, undefined, mine, mine] : [mine, mine]);
       return { pair, won: t.winner === 2 ? 0.5 : t.winner === side ? 1 : 0, frames: t.frames };
@@ -30,7 +30,7 @@ if (!isMainThread) {
   }
   const crew = Array.from({ length: Math.max(1, cpus().length) }, () => new Worker(new URL(import.meta.url), { argv: process.argv.slice(2) }));
   for (const text of tries.length ? tries : [""]) {
-    witsOf(text);
+    weightsOf(text);
     const rows = (await Promise.all(crew.map((w, k) => new Promise((ok, no) => {
       w.removeAllListeners();
       w.once("message", ok);
