@@ -50,7 +50,7 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 
 ## 慣性
 
-跳んだときの速さと飛距離を1F 単位で測った資料は見つからない。言葉で書かれた違いと、減るブーストの割合に合わせた。採用値の距離と角度は、HALYARD が11F ダッシュしてから跳んだときに測り、[docs/feel-diff.md](docs/feel-diff.md) に書き出してある。全機に共通の値は `src/tuning/rules.ts` の `inertia`、機体ごとの倍率は `src/tuning/machines/` の `inertia` で決める。
+跳んだときの速さと飛距離を1F 単位で測った資料は見つからない。言葉で書かれた違いと、減るブーストの割合に合わせた。採用値の距離と角度は、HALYARD が11F ダッシュしてから跳んだときに測り、[docs/feel-diff.md](docs/feel-diff.md) に書き出してある。全機に共通の値は `src/tuning/rules.ts` の `inertia`、機体ごとの倍率は `src/tuning/machines/` の `legs` で決める。
 
 | 項目 | EXVS での動き | 版 | 出典 | 採用 |
 | --- | --- | --- | --- | --- |

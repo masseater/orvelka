@@ -1,5 +1,3 @@
-import { DEG } from "../sim/math.ts";
-
 export const CMD = {
   none: 0, main: 1, sub: 2, spShot: 3, spMelee: 4, melee: 5, chargeShot: 6, chargeMelee: 7, dash: 8, step: 9, jump: 10, guard: 11, burst: 12, morph: 13,
 } as const;
@@ -286,22 +284,7 @@ export interface MachineSpec {
   counterShot?: ActionDef;
 }
 
-export const shot = (o: Partial<ShotSpec> & Pick<ShotSpec, "look" | "dmg">): ShotSpec => ({
-  kind: "shot", corr: 0.3, down: 2, hit: "stagger", speed: 6.2, home: 0.42 * DEG, radius: 0.9, life: 110, ...o,
-});
-
-export const stage = (o: Partial<MeleeStage> & Pick<MeleeStage, "dmg">): MeleeStage => ({
-  start: 9, active: 4, total: 34, reach: 14.5, arc: 70 * DEG, lunge: 1.3, corr: 0.15, down: 0.3, hit: "stagger", launch: [0.5, 0.1], ...o,
-});
-
-export const swing = (id: string, label: string, stages: MeleeStage[], o: Partial<MeleeDef> = {}): MeleeDef => ({
-  id, label, rush: 26, speed: 2.9, bend: 3.2 * DEG, approach: 16, hold: 13.5, stages, ...o,
-});
-
 export const leaveOf = (s: MeleeStage): number => s.leave ?? s.active;
 
 const SWARM: ReadonlySet<Look> = new Set(["missile", "flare", "torpedo"]);
 export const swarms = (s: ShotSpec): boolean => SWARM.has(s.look);
-
-export const spread = <T>(n: number, make: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => make(i));
-export const sides = <T>(make: (side: -1 | 1) => T): [T, T] => [make(-1), make(1)];

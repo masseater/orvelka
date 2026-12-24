@@ -1,0 +1,34 @@
+import { bolt, lance, laser, lob, mine, missile, rules, wall } from "../vocabulary.ts";
+
+export default rules({
+  cost: 2000, hp: 690, lock: 205, gun: [-5, 17, -1], charge: { shot: 110, melee: 110 },
+  legs: { walk: 0.4, dash: 3.2, cruise: 1.92, turn: 4.4, light: 0.34, float: 0.25, ride: 0.65, steer: 0.6, low: 0.7, crawler: true },
+  cpu: { range: [118, 172], melee: 0.1, high: 0.12, hop: 0.2 },
+  modes: { base: { speed: 1, dashes: 6 } },
+  main: {
+    base: bolt({ start: 17, total: 38, dmg: 54, n: 2, gap: 4, ammo: { max: 6, reload: 225 }, speed: 5.5, home: 0.34, life: 110, corr: 0.18, down: 1.1, swap: true, from: [5, 15, 6], use: { for: "poke", at: [24, 205], weight: 8.8 }, arc: 80 }),
+  },
+  sub: {
+    base: missile({ start: 14, total: 50, dmg: 40, n: 6, gap: 3, ammo: { max: 1, reload: 390 }, radius: 1, swap: true, yaw: -18, pitch: 26, from: [5, 17, -1], step: { yaw: -7, pitch: 5 }, use: { for: "poke", at: [60, 205], weight: 6.4 } }),
+  },
+  spShot: lance({
+    start: 20, total: 52, dmg: 68, ammo: { max: 2, reload: 540 }, speed: 11.5, home: 0, radius: 1, life: 50, corr: 0.2, down: 2.5, hit: "knock", twin: true, from: [5, 15, 6], use: { for: "punish", at: [80, 230], weight: 3 }, slip: 0.93,
+    side: lob({ start: 20, total: 56, dmg: 80, n: 3, gap: 5, ammo: { max: 1, reload: 600 }, down: 2, fan: 7, row: 3, from: [0, 18, 0], blast: 12, use: { for: "poke", at: [70, 180], weight: 0.91 }, slip: 0.94 }),
+    back: mine({ start: 11, total: 48, dmg: 64, n: 3, gap: 1, ammo: { max: 1, reload: 480 }, speed: 0, radius: 0, life: 3, look: "lob", blast: 13, each: { from: [[0, 4, 9], [-8, 4, -4], [8, 4, -4]] }, use: { for: "ward", at: [0, 22], weight: 2.6 }, slip: 0.92, face: "snap" }),
+  }),
+  spMelee: wall({
+    start: 16, total: 38, ammo: { max: 1, reload: 900 }, from: [0, 0, 12], use: { for: "ward", at: [50, 170], weight: 0.8 },
+    back: wall({ start: 16, total: 38, from: [0, 0, 12], place: "ally", hp: 200, use: { for: "cover", at: [0, 400], weight: 2 }, face: "keep" }),
+  }),
+  chargeShot: laser({ start: 32, total: 104, dmg: 15, speed: 15, radius: 2.9, life: 54, down: 0.38, from: [0, 15, 9], use: { for: "punish", at: [80, 230], weight: 1.3 }, slip: 0.84, cuts: { melee: "never" } }),
+  super: bolt({ start: 34, total: 130, dmg: 54, n: 10, gap: 4, speed: 6.6, radius: 1.8, life: 110, corr: 0.08, down: 0.6, each: { from: [[-5, 15, 5], [5, 16, 5], [-5, 17, 5], [5, 15, 5], [-5, 16, 5], [5, 17, 5]], yaw: [-6, -3, 0, 3, 6] }, armor: { from: 1, to: 34 }, noDash: true, fire: [{ shot: "missile", dmg: 37, n: 8, gap: 3, at: 40, swap: true, yaw: -14, from: [5, 17, -1], pitch: 34, step: { yaw: -6 } }] }),
+  routes: [
+    ["sub", "never", ["main"]],
+    ["spMelee", "never", ["main"]],
+    ["chargeShot", "never", ["sub", "spMelee"]],
+  ],
+  branches: {
+    brace: { from: ["spMelee"], press: "main", when: "fire", to: bolt({ start: 13, total: 46, dmg: 70, n: 2, gap: 6, speed: 7.4, home: 0.3, radius: 1.5, life: 110, corr: 0.2, down: 1.9, hit: "stagger", swap: true, from: [5, 15, 6], use: { for: "poke", at: [40, 205], weight: 3 }, feed: "main" }) },
+    shot: { press: "main", to: bolt({ start: 12, total: 45, dmg: 58, n: 2, gap: 3, speed: 5.5, corr: 0.1, down: 1, hit: "stagger", swap: true, from: [5, 15, 6], last: { down: 5, hit: "hard" } }) },
+  },
+});

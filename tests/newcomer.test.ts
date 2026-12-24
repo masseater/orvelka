@@ -1,49 +1,61 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ActionDef, MachineSpec } from "../src/tuning/moves.ts";
 import { MACHINES, machineIndex } from "../src/tuning.ts";
 import { armsOf, kinsOf } from "../src/ui/links.ts";
 import { type Chip, planOf } from "../src/ui/plan.ts";
 import { cutsMatch, figureFits, linksMatch, pageHolds } from "./figure.ts";
 
-vi.mock("../src/tuning/machines/capstan.ts", async () => {
-  const { shot, stage, swing } = await import("../src/tuning/moves.ts");
-  const { halyard } = await import("../src/tuning/machines/halyard.ts");
-  const act = (key: string, label: string, move: "free" | "stop", more: Partial<ActionDef> = {}): ActionDef => ({
-    id: `newcomer.${key}`, label, help: `${label}の説明`, weapon: "shot", start: 12, total: 40, move, face: "snap", spawns: [{ at: 12, from: [0, 9, 0], shot: shot({ look: "beam", dmg: 60 }) }], ...more,
-  });
-  const blade = (key: string, label: string, count: number, more: object = {}) => swing(`newcomer.${key}`, label, Array.from({ length: count }, () => stage({ dmg: 50 })), { help: `${label}の説明`, ...more });
-  const capstan: MachineSpec = {
-    ...halyard, id: "newcomer", name: "LONGSHOREMAN", kana: "ロングショアマン", cost: 1500, role: "架空・全部入り",
-    character: { ...halyard.character, plan: "定義に書ける条件を全部使って、紹介ページの型を確かめる", strong: ["一つ目の長所", "二つ目の長所"], weak: ["一つ目の短所"] },
-    modes: [{ name: "構え", speed: 1, dashes: 0 }, { name: "解き", speed: 1.2, dashes: 0, lift: { light: 0.95, float: 0.1 } }, { name: "鞘", speed: 0.9, dashes: 0 }],
-    morph: { ...halyard.morph!, name: "荷馬車", speed: 3, burst: 4, turn: 1, climb: 1, dive: 1, cost: 1, drain: 1, slide: 1, arms: { main: act("fly.main", "車輪砲", "free"), sub: act("fly.sub", "積み荷", "free"), melee: blade("fly.melee", "轍", 1) } },
+vi.mock("../src/tuning/machines/capstan/index.ts", async () => {
+  const { machine } = await import("../src/tuning/language/build.ts");
+  const { beam, bolt, chain, circle, combo, dive, flurry, launch, ram, rules, shift, slide, strings, through, thrust, words } = await import("../src/tuning/machines/vocabulary.ts");
+  const time = { start: 12, total: 40 };
+  const round = { ...time, dmg: 60 };
+  const swung = (times: number) => ({ stages: [{ times, start: 9, dmg: 50 }] as const });
+  const capstan = machine("newcomer", rules({
+    cost: 1500, hp: 690, lock: 172, gun: [0, 9, 0], charge: { shot: 105, melee: 110 },
+    legs: { walk: 0.46, dash: 3.62, cruise: 2, turn: 5, light: 0.62, float: 0.42, ride: 1.6, steer: 1.15, low: 0.65 }, cpu: { range: [40, 90], melee: 0.4, high: 0.2, hop: 0.3 },
+    modes: { base: { speed: 1, dashes: 0 }, b: { speed: 1.2, dashes: 0, legs: { light: 0.95, float: 0.1 } }, c: { speed: 0.9, dashes: 0 } },
+    main: { base: beam({ ...round, ammo: { max: 8, reload: 150 } }), b: beam({ ...round, move: "stop" }) },
+    sub: { base: bolt({ ...time, dmg: 20, n: 3, gap: 8, ammo: { max: 2, reload: 420 }, side: beam({ ...round, feed: "sub" }), back: beam({ ...round, feed: "sub" }) }) },
+    spShot: shift({ start: 9, total: 40, mode: { toggle: true } }),
+    spMelee: slide({ ...time, glide: { from: 1, to: 16, speed: 4, toward: "enemy", lift: 0 } }),
+    chargeShot: beam({ ...round, move: "free", cuts: { spMelee: "never", melee: "never" } }),
+    chargeMelee: ram({ ...time, blow: { dmg: 120 } }),
+    super: beam({ ...round, noDash: true }),
+    morph: { speed: 3, burst: 4, turn: 1, climb: 1, dive: 1, cost: 1, drain: 1, slide: 1, main: beam(round), sub: beam(round) },
     routes: [
-      ["main", "fire", ["sub", "spShot", "spMelee", "melee"]], ["main", 20, ["morph"], 1],
+      ["main", "fire", ["sub", "spShot", "spMelee", "melee"]], ["main", 20, ["morph"], "b"],
       ["sub", "last", ["main", "spMelee"]], ["sub.side", "never", ["main"]], ["sub.back", "hit", ["melee"]],
-      ["spShot", "start", ["step"]], ["spShot", "start", ["main"], 1], ["spShot", "fire", ["sub", "melee"], 0],
+      ["spShot", "start", ["step"]], ["spShot", "start", ["main"], "b"], ["spShot", "fire", ["sub", "melee"], "base"],
       ["spMelee", 6, ["main", "sub", "jump"]], ["chargeShot", "fire", ["sub", "main"]], ["chargeMelee", "last", ["melee"]],
-      ["melee", "hit", ["spMelee"]], ["melee.b", "fire", ["main", "spMelee"]], ["melee.f", "last", ["sub"]],
+      ["melee", "hit", ["spMelee"]], ["b", "fire", ["main", "spMelee"]], ["f", "last", ["sub"]],
     ],
-    branches: [
-      { from: ["main"], press: "main", when: "fire", until: 30, to: act("main.twice", "重ね撃ち", "stop", { feed: "newcomer.main" }) },
-      { from: ["sub"], press: "melee", burst: true, when: "fire", to: act("sub.leap", "飛び込み", "stop", { weapon: "melee", spawns: [], blow: stage({ dmg: 80 }) }) },
-      { from: ["melee.n", "melee.s"], press: "melee", lever: "fore", stages: [2, 3], to: blade("rush", "乱れ荷", 6, { auto: true }) },
-      { from: ["melee.n", "melee.s", "melee.rush"], press: "melee", lever: "back", to: blade("lift", "荷揚げ", 1) },
-      { from: ["melee.lift"], press: "main", stages: [1], when: "hit", to: act("melee.shot", "荷解き", "stop", { spawns: [], blow: stage({ dmg: 80 }) }) },
-      { from: ["melee.s"], press: "main", stages: [2, 3], to: act("melee.hook", "鉤撃ち", "stop", { spawns: [], blow: stage({ dmg: 80 }) }) },
-      { from: ["melee.d"], press: "spMelee", to: blade("throw", "放り投げ", 1, { auto: true, noDash: true }) },
-    ],
-    actions: {
-      main: [act("main", "荷札", "free", { ammo: { max: 8, reload: 150, mode: "each" } }), act("main.b", "重い荷札", "stop", { feed: "newcomer.main" })],
-      sub: [act("sub", "縄", "stop", { ammo: { max: 2, reload: 420, mode: "all" }, spawns: [12, 20, 28].map((at) => ({ at, from: [0, 9, 0], shot: shot({ look: "bolt", dmg: 20 }) })), lever: { side: act("sub.side", "横縄", "stop", { feed: "newcomer.sub" }), back: act("sub.back", "引き縄", "stop", { feed: "newcomer.sub" }) } })],
-      spShot: act("spShot", "持ち替え", "stop", { weapon: "special", spawns: [], start: 9, mode: { toggle: true } }),
-      spMelee: act("spMelee", "踏み込み", "stop", { weapon: "special", spawns: [], glide: { from: 1, to: 16, speed: 4, toward: "enemy", lift: 0 } }),
-      chargeShot: act("chargeShot", "大荷", "free", { cuts: { spMelee: "never", melee: "never" } }),
-      chargeMelee: act("chargeMelee", "総ざらい", "stop", { weapon: "melee", spawns: [], blow: stage({ dmg: 120 }) }),
-      super: act("super", "全荷放出", "stop", { noDash: true }),
+    branches: {
+      twice: { from: ["main"], press: "main", when: "fire", until: 30, to: beam({ ...round, feed: "main" }) },
+      leap: { from: ["sub"], press: "melee", burst: true, when: "fire", to: ram({ ...time, blow: { dmg: 80 } }) },
+      shot: { from: ["lift"], press: "main", stages: [1], when: "hit", to: ram({ ...time, blow: { dmg: 80 } }) },
+      hook: { from: ["s"], press: "main", stages: [2, 3], to: ram({ ...time, blow: { dmg: 80 } }) },
     },
-    melee: { n: blade("n", "棹", 5), f: blade("f", "棹突き", 1), s: blade("s", "棹払い", 3), b: act("b", "飛び降り", "stop", { weapon: "melee", spawns: [], blow: stage({ dmg: 70 }) }), d: blade("d", "駆け抜け", 1) },
-  };
+  }), strings({
+    n: chain(swung(5)), f: thrust(swung(1)), s: circle(swung(3)), b: ram({ ...time, blow: { dmg: 70 } }), d: through(swung(1)), fly: dive(swung(1)),
+    branches: {
+      rush: { press: "melee", lever: "fore", stages: [2, 3], to: flurry(swung(6)) },
+      lift: { from: ["n", "s", "rush"], press: "melee", lever: "back", to: launch(swung(1)) },
+      throw: { from: ["d"], press: "spMelee", to: combo(swung(1)) },
+    },
+  }), words({
+    name: "LONGSHOREMAN", kana: "ロングショアマン", role: "架空・全部入り", creed: "積めるだけ積む",
+    modes: { base: "構え", b: "解き", c: "鞘" }, morph: "荷馬車",
+    character: {
+      plan: "定義に書ける条件を全部使って、紹介ページの型を確かめる", strong: ["一つ目の長所", "二つ目の長所"], weak: ["一つ目の短所"], beats: ["skipjack"], fears: ["kedge"],
+      partner: "荷を受け取ること", unique: "書ける条件が全部入っている", assist: "呼ばない",
+    },
+    moves: {
+      main: ["荷札", "荷札の説明"], "main.b": ["重い荷札", "重い荷札の説明"], sub: ["縄", "縄の説明"], "sub.side": ["横縄", "横縄の説明"], "sub.back": ["引き縄", "引き縄の説明"],
+      spShot: ["持ち替え", "持ち替えの説明"], spMelee: ["踏み込み", "踏み込みの説明"], chargeShot: ["大荷", "大荷の説明"], chargeMelee: ["総ざらい", "総ざらいの説明"], super: ["全荷放出", "全荷放出の説明"],
+      "fly.main": ["車輪砲", "車輪砲の説明"], "fly.sub": ["積み荷", "積み荷の説明"], fly: ["轍"], n: ["棹"], f: ["棹突き"], s: ["棹払い"], b: ["飛び降り"], d: ["駆け抜け"],
+      twice: ["重ね撃ち", "重ね撃ちの説明"], leap: ["飛び込み", "飛び込みの説明"], shot: ["荷解き", "荷解きの説明"], hook: ["鉤撃ち", "鉤撃ちの説明"], rush: ["乱れ荷", "乱れ荷の説明"], lift: ["荷揚げ", "荷揚げの説明"], throw: ["放り投げ", "放り投げの説明"],
+    },
+  }));
   return { capstan };
 });
 

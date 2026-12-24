@@ -1,20 +1,20 @@
 import { type ActionDef, type Branch, type Lever, type MachineSpec, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type Weapon } from "./moves.ts";
-import { ballast } from "./machines/ballast.ts";
-import { bollard } from "./machines/bollard.ts";
-import { capstan } from "./machines/capstan.ts";
-import { cutwater } from "./machines/cutwater.ts";
-import { fender } from "./machines/fender.ts";
-import { fid } from "./machines/fid.ts";
-import { foghorn } from "./machines/foghorn.ts";
-import { fresnel } from "./machines/fresnel.ts";
-import { halyard } from "./machines/halyard.ts";
-import { harpoon } from "./machines/harpoon.ts";
-import { kedge } from "./machines/kedge.ts";
-import { limpet } from "./machines/limpet.ts";
-import { outrigger } from "./machines/outrigger.ts";
-import { semaphore } from "./machines/semaphore.ts";
-import { sextant } from "./machines/sextant.ts";
-import { skipjack } from "./machines/skipjack.ts";
+import { ballast } from "./machines/ballast/index.ts";
+import { bollard } from "./machines/bollard/index.ts";
+import { capstan } from "./machines/capstan/index.ts";
+import { cutwater } from "./machines/cutwater/index.ts";
+import { fender } from "./machines/fender/index.ts";
+import { fid } from "./machines/fid/index.ts";
+import { foghorn } from "./machines/foghorn/index.ts";
+import { fresnel } from "./machines/fresnel/index.ts";
+import { halyard } from "./machines/halyard/index.ts";
+import { harpoon } from "./machines/harpoon/index.ts";
+import { kedge } from "./machines/kedge/index.ts";
+import { limpet } from "./machines/limpet/index.ts";
+import { outrigger } from "./machines/outrigger/index.ts";
+import { semaphore } from "./machines/semaphore/index.ts";
+import { sextant } from "./machines/sextant/index.ts";
+import { skipjack } from "./machines/skipjack/index.ts";
 
 export const MACHINES: readonly MachineSpec[] = [halyard, cutwater, bollard, kedge, fresnel, fid, sextant, harpoon, fender, foghorn, limpet, semaphore, ballast, skipjack, outrigger, capstan];
 

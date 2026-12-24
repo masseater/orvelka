@@ -56,8 +56,8 @@ describe("再生", () => {
     expect(w.winner).toBe(a.end.winner);
   });
   test("試合の計算は、環境で値が変わる関数と時計を使わない", () => {
-    for (const dir of ["src/sim", "src/ai", "src/tuning", "src/tuning/machines"]) {
-      for (const f of readdirSync(dir).filter((n) => n.endsWith(".ts"))) {
+    for (const dir of ["src/sim", "src/ai", "src/tuning"]) {
+      for (const f of readdirSync(dir, { encoding: "utf8", recursive: true }).filter((n) => n.endsWith(".ts"))) {
         expect(readFileSync(`${dir}/${f}`, "utf8"), f).not.toMatch(/Math\.(?!abs|ceil|floor|imul|max|min|round|sqrt|sign|PI)\w+|\*\*|Date\b|performance\b|\.sort\(\)|localeCompare/);
       }
     }

@@ -1,0 +1,40 @@
+import { beam, lamp, pool, rules, skim, slide } from "../vocabulary.ts";
+
+export default rules({
+  cost: 2500, hp: 600, lock: 146, gun: [3, 6, 6], charge: { shot: 85, melee: 100 },
+  legs: { walk: 0.48, dash: 3.5, cruise: 1.98, turn: 5.6, light: 0.76, float: 0.35, ride: 1.4, steer: 1.15, low: 0.7 },
+  cpu: { range: [48, 104], melee: 0.4, high: 0.28, hop: 0.72, fly: 0.67 },
+  modes: { base: { speed: 1, dashes: 7 } },
+  skip: { times: 3, lift: 0.95, keep: 0.93, push: 1.35 },
+  main: {
+    base: beam({ start: 14, total: 31, dmg: 78, ammo: { max: 6, reload: 165 }, from: [-2.6, 11.5, 6.4], use: { for: "poke", at: [16, 146], weight: 7.2 }, arc: 120 }),
+  },
+  sub: {
+    base: skim({ start: 11, total: 38, dmg: 52, n: 3, ammo: { max: 2, reload: 420 }, fan: 13, row: -1.4, from: [1.2, 5.6, 6], use: { for: "punish", at: [26, 140], weight: 2.8 } }),
+  },
+  spShot: pool({ start: 8, total: 26, ammo: { max: 1, reload: 780 }, from: [0, 1, 0], use: { for: "setup", at: [16, 110], weight: 2 }, face: "keep" }),
+  spMelee: slide({ start: 4, total: 24, ammo: { max: 1, reload: 1, mode: "land" }, use: { for: "flee", at: [0, 90], weight: 3 }, slip: 0.98, glide: { from: 2, to: 22, speed: 3.6, toward: "lever", lift: 0.5 }, without: ["cost"] }),
+  chargeShot: lamp({ start: 12, total: 30, dmg: 108, from: [-1.8, 13, 6.4], use: { for: "setup", at: [14, 130], weight: 2 }, without: ["slip"] }),
+  super: skim({ start: 28, total: 112, dmg: 32, n: 8, gap: 6, ways: 3, speed: 5.2, corr: 0.05, down: 0.4, fan: 15, row: -3, from: [0, 6, 6], each: { yaw: [-8, 4, -4, 8, 0] }, slip: 0.88, armor: { from: 1, to: 28 }, noDash: true, fire: [{ shot: "skim", dmg: 128, at: 82, speed: 5.6, radius: 4.4, life: 150, corr: 0.1, down: 5, hit: "hard", from: [0, 7, 8], hops: 7 }] }),
+  morph: {
+    speed: 2.6, burst: 3.9, climb: 0.8, dive: 1.2, cost: 700, drain: 17, slide: 20, turn: 3.2,
+    main: beam({ start: 9, total: 26, dmg: 75, from: [-2.6, 4.7, 2], nose: 45, use: { for: "poke", at: [26, 150], weight: 8.1 }, feed: "main" }),
+    sub: skim({ start: 8, total: 24, dmg: 52, twin: true, from: [1.4, 3, 6], nose: 30, use: { for: "punish", at: [30, 140], weight: 2 }, feed: "sub" }),
+    spShot: pool({ start: 8, total: 22, from: [0, 2, -2], use: { for: "setup", at: [0, 60], weight: 2 }, feed: "spShot" }),
+  },
+  routes: [
+    ["main", "fire", ["melee"]],
+    ["sub", "fire", ["melee"]],
+    ["spShot", "fire", ["main", "morph"]],
+    ["spMelee", "start", ["main", "sub", "melee"]],
+    ["spMelee", 8, ["spShot", "morph"]],
+    ["chargeShot", "fire", ["spShot", "melee"]],
+    ["melee", "hit", ["spMelee"]],
+    ["b", "fire", ["main", "spMelee"]],
+    ["sub", "never", ["spShot"]],
+    ["spShot", "never", ["sub"]],
+  ],
+  branches: {
+    shot: { press: "main", to: beam({ start: 9, total: 42, dmg: 110, from: [-2.6, 11.5, 6.4] }) },
+  },
+});

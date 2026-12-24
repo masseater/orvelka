@@ -1,0 +1,33 @@
+import { call, fog, rules, wave } from "../vocabulary.ts";
+
+export default rules({
+  cost: 2000, hp: 660, lock: 176, gun: [2, 16, 6], charge: { shot: 100, melee: 110 },
+  legs: { walk: 0.42, dash: 3.18, cruise: 1.86, turn: 4.6, light: 0.5, float: 0.5, ride: 0.75, steer: 0.7, low: 0.7 },
+  cpu: { range: [74, 126], melee: 0.35, high: 0.22, hop: 0.3 },
+  modes: { base: { speed: 1, dashes: 6 } },
+  main: {
+    base: wave({ start: 17, total: 38, dmg: 85, ammo: { max: 4, reload: 200 }, speed: 5.2, home: 0.36, radius: 1.2, life: 44, corr: 0.3, down: 1.8, from: [2.6, 12, 7], use: { for: "poke", at: [20, 176], weight: 5 }, without: ["pierce"] }),
+  },
+  sub: {
+    base: fog({
+      start: 12, total: 34, ammo: { max: 1, reload: 960 }, from: [0, 6, 4], use: { for: "setup", at: [50, 200], weight: 0.99 },
+      fore: fog({ start: 15, total: 38, radius: 28, life: 360, from: [0, 6, 90], place: "toward", use: { for: "setup", at: [50, 150], weight: 1.8 }, face: "follow" }),
+      back: fog({ start: 12, total: 34, from: [0, 6, 0], place: "ally", use: { for: "cover", at: [0, 400], weight: 2 } }),
+    }),
+  },
+  spShot: wave({
+    start: 24, total: 60, dmg: 72, ammo: { max: 1, reload: 640 }, speed: 4.6, home: 0.24, radius: 3, life: 30, corr: 0.2, down: 1, hit: "stun", grow: 0.16, slow: 330, use: { for: "poke", at: [20, 120], weight: 4.4 }, slip: 0.92,
+    side: call({ start: 9, total: 36, ammo: { max: 1, reload: 480 }, use: { for: "enter", at: [20, 120], weight: 4.5 }, assist: { unit: "fender", style: "rush", act: "fender.chargeShot", from: [0, 0, 11], hp: 180, stay: 96, speed: 3, approach: 11, shield: true, bend: 1.5, blow: { start: 1, active: 8, total: 30, reach: 13, corr: 0.25, down: 2, hit: "knock", launch: [2.6, 0.7], dmg: 92, arc: 70 } } }),
+  }),
+  spMelee: wave({ start: 12, total: 44, dmg: 66, ammo: { max: 1, reload: 540 }, radius: 4, life: 13, corr: 0.2, down: 2, hit: "knock", from: [0, 9, 0], grow: 1.1, use: { for: "ward", at: [0, 26], weight: 4.9 }, slip: 0.94, face: "keep" }),
+  chargeShot: wave({ start: 15, total: 62, dmg: 50, n: 3, gap: 11, speed: 6.6, home: 0.34, radius: 1.8, life: 42, corr: 0.18, down: 1.7, rehome: true, use: { for: "punish", at: [40, 176], weight: 8 }, without: ["pierce"] }),
+  super: wave({ start: 34, total: 124, dmg: 52, n: 10, gap: 7, speed: 6, home: 0.4, radius: 3.4, life: 46, corr: 0.07, down: 0.55, grow: 0.12, armor: { from: 1, to: 60 }, noDash: true }),
+  routes: [
+    ["spShot.side", "fire", ["main"]],
+    ["chargeShot", "last", ["sub", "spMelee"]],
+    ["spMelee", "never", ["main"]],
+  ],
+  branches: {
+    shot: { press: "main", to: wave({ start: 12, total: 45, dmg: 110, speed: 5.2, life: 8, from: [2.6, 12, 7], grow: 0.3, without: ["pierce"] }) },
+  },
+});
