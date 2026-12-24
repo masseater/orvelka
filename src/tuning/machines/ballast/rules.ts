@@ -29,7 +29,7 @@ export default rules({
   super: lob({ start: 26, total: 92, dmg: 78, n: 4, gap: 9, speed: 5.4, radius: 4, life: 60, corr: 0.12, hit: "stagger", over: 112, kind: "shot", blast: 13, each: { from: [[0, 0, 0], [7, 0, 4], [-7, 0, 4], [0, 0, 0]] }, last: { down: 5, hit: "hard", dmg: 120 }, use: { for: "punish", at: [16, 180], weight: 1.5 }, armor: { from: 1, to: 40 }, noDash: true }),
   morph: {
     speed: 2.14, burst: 3.2, climb: 0.72, dive: 1, cost: 650, drain: 17, slide: 18, turn: 2.4,
-    main: tracer({ start: 6, total: 20, dmg: 11, home: 0.3, twin: true, from: [2.7, 5.6, 5], nose: 26, use: { for: "poke", at: [30, 166], weight: 5 }, loop: { from: 6, to: 11, least: 2 }, feed: "main" }),
+    main: tracer({ start: 6, total: 20, dmg: 11, home: 0.42, twin: true, from: [2.7, 5.6, 5], nose: 45, use: { for: "poke", at: [30, 166], weight: 5 }, loop: { from: 6, to: 11, least: 2 }, feed: "main" }),
   },
   routes: [
     ["sub", "fire", ["morph"]],

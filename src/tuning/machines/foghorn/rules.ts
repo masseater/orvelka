@@ -9,7 +9,7 @@ export default rules({
   cpu: { range: [80, 142], melee: 0.35, high: 0.22, hop: 0.3 },
   modes: { base: { speed: 1, dashes: 6 } },
   main: {
-    base: wave({ start: 17, total: 38, dmg: 85, ammo: { max: 4, reload: 200 }, speed: 5.2, home: 0.36, radius: 1.2, life: 44, corr: 0.3, down: 1.8, from: [2.6, 12, 7], use: { for: "poke", at: [20, 200], weight: 5 }, without: ["pierce"] }),
+    base: wave({ start: 17, total: 38, dmg: 85, ammo: { max: 4, reload: 200 }, speed: 5.8, home: 0.42, radius: 1.2, grow: 0.09, life: 40, corr: 0.3, down: 1.8, from: [2.6, 12, 7], use: { for: "poke", at: [20, 200], weight: 5 }, without: ["pierce"] }),
   },
   sub: {
     base: fog({

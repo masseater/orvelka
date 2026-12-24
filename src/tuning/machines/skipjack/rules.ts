@@ -16,7 +16,7 @@ export default rules({
     base: skim({ start: 11, total: 38, dmg: 52, n: 3, ammo: { max: 2, reload: 420 }, fan: 13, row: -1.4, from: [1.2, 5.6, 6], use: { for: "punish", at: [26, 168], weight: 2.8 } }),
   },
   spShot: skim({
-    start: 20, total: 50, dmg: 96, ammo: { max: 1, reload: 600 }, speed: 4.1, radius: 5.4, corr: 0.35, down: 3, hit: "knock", hops: 6, life: 150, from: [0, 7, 8], use: { for: "punish", at: [26, 176], weight: 2.6 }, slip: 0.94,
+    start: 20, total: 50, dmg: 96, ammo: { max: 1, reload: 600 }, speed: 4.1, radius: 5.4, corr: 0.35, down: 3, hit: "knock", home: 40, hops: 14, hop: 0.36, renew: true, life: 150, from: [0, 7, 8], use: { for: "punish", at: [26, 176], weight: 2.6 }, slip: 0.94,
     back: pool({ start: 8, total: 26, ammo: { max: 1, reload: 840 }, radius: 14, life: 330, cling: "owner", use: { for: "setup", at: [16, 132], weight: 2 }, face: "keep" }),
   }),
   spMelee: slide({ start: 4, total: 24, ammo: { max: 1, reload: 1, mode: "land" }, use: { for: "flee", at: [0, 108], weight: 3 }, slip: 0.98, glide: { from: 2, to: 22, speed: 3.6, toward: "lever", lift: 0.5 }, without: ["cost"] }),

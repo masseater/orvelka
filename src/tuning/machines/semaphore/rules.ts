@@ -1,7 +1,7 @@
 import { beam, bolt, call, drone, ram, rules, shift } from "../vocabulary.ts";
 
 export default rules({
-  cost: 1500, kind: "duelist", hp: 470, lock: 166, gun: [2.4, 19, 2], charge: { shot: 100, melee: 110 },
+  cost: 1500, kind: "duelist", hp: 470, lock: 190, gun: [2.4, 19, 2], charge: { shot: 100, melee: 110 },
   legs: {
     dash: 4.2, cruise: 1.88, fade: 7, veer: 5.6, halt: 0.25, stride: 0.9, snap: 1.35,
     light: 0.76, float: 0.12, ride: 1.2, steer: 2.2, low: 0.6, walk: 0.56, turn: 7.2,
@@ -19,7 +19,7 @@ export default rules({
     }),
   },
   spShot: drone({
-    start: 14, total: 40, n: 3, gap: 4, ammo: { max: 1, reload: 660 }, speed: 4.4, radius: 1.8, life: 480, look: "flare", seek: 22, park: 70, relay: ["sub", "sub.side", "sub.back", "again", "chargeShot"], child: { shot: "flare", dmg: 31 }, use: { for: "setup", at: [40, 200], weight: 2.4 }, slip: 0.96,
+    start: 14, total: 40, n: 3, gap: 4, ammo: { max: 1, reload: 660 }, speed: 2.8, radius: 1.8, life: 480, look: "flare", seek: 40, every: 14, relay: ["sub", "sub.side", "sub.back", "again", "chargeShot"], child: { shot: "flare", dmg: 31, speed: 3.8, home: 1.6 }, use: { for: "setup", at: [40, 220], weight: 2.4 }, slip: 0.96,
     back: shift({ start: 16, total: 40, ammo: { max: 1, reload: 900 }, use: { for: "aid", at: [0, 400], weight: 1 }, slip: 0.96, aid: { boost: 0.4, ammo: 2 } }),
   }),
   spMelee: ram({

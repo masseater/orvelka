@@ -61,7 +61,8 @@ function nudge(w: World, s: Flight, goal: Body, home: Readonly<Record<"x" | "y" 
   const floor = groundAt(w.stage, s.x, s.z, s.y + 1);
   if (s.y > floor) return;
   s.y = floor + 0.2;
-  s.vy = SKIM.hop;
+  s.vy = s.spec.hop ?? SKIM.hop;
+  if (s.spec.renew) s.track = 1;
   if (s.track) homing(s, { x: goal.x, y: s.y, z: goal.z });
 }
 
@@ -122,13 +123,19 @@ export interface Muzzle {
   x: number; y: number; z: number;
   over?: number | undefined;
   apart?: true;
+  lurk?: { near: number; vx: number; vz: number };
 }
 
 const HARMLESS: ReadonlySet<string> = new Set(["drone", "wall", "fog", "pool"]);
 const FUSE = 20;
 
 export function shoots(w: World, m: Muzzle, road: Road): number {
-  const { shot, wait, track, over = 0 } = m;
+  const { shot, wait, track, over = 0, lurk } = m;
+  if (lurk) {
+    const [x, z] = [(n: number): number => m.x + lurk.vx * n, (n: number): number => m.z + lurk.vz * n];
+    const n = road.findIndex((at, k) => k >= wait && len2(at.x - x(k), at.z - z(k)) <= lurk.near);
+    return n < 0 ? Infinity : shoots(w, { shot, wait: n, track, x: x(n), y: m.y, z: z(n) }, road);
+  }
   if (wait < 0 || wait >= AHEAD || (HARMLESS.has(shot.kind) && !shot.dmg)) return Infinity;
   if (shot.kind === "mine") return shot.life < FUSE ? flies(w, { ...m, spec: { ...shot, life: AHEAD }, track: 0, age: 0, vx: 0, vy: 0, vz: 0 }, road, wait + shot.life) : Infinity;
   const at = road[wait]!;
@@ -155,15 +162,17 @@ export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[]
   }
   const cue = a ? firesAt(a) - f.af : -1;
   for (const s of w.shots) {
-    const { kind, child, relay, shots = 1, delay = 0, every = 40 } = s.spec;
+    const { kind, child, relay, wary, shots = 1, delay = 0, every = 40 } = s.spec;
     if (kind !== "drone" || s.owner !== f.slot || s.dead || !child || s.hits >= shots) continue;
     const { x, y, z, source } = s;
     if (relay) {
-      if (a && cue > 0 && relay.includes(a.id)) out.push({ shot: child, wait: cue, track: f.actTrack, x, y, z, source });
+      if (s.fuse) out.push({ shot: child, wait: s.fuse, track: 1, x, y, z, source });
+      else if (a && cue > 0 && relay.includes(a.id)) out.push({ shot: child, wait: cue, track: f.actTrack, x, y, z, source });
       continue;
     }
     const age = s.age - delay;
-    out.push({ shot: child, wait: age < 0 ? -age : every - (age % every), track: 1, x, y, z, source, apart: true });
+    const wait = age < 0 ? -age : wary ? 0 : every - (age % every);
+    out.push({ shot: child, wait, track: 1, x, y, z, source, apart: true, ...(wary && { lurk: { near: wary, vx: s.vx, vz: s.vz } }) });
   }
   for (const q of w.assists) {
     if (q.owner !== f.slot || q.state === "go") continue;

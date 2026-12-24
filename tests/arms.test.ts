@@ -243,7 +243,8 @@ describe("銃の長さ", () => {
     let seen = 0;
     r.play([ready(at(r, 0), c)], 160, (w) => {
       for (const e of w.events) {
-        const from = e.t === "shoot" && e.a === 0 ? spawns.filter((s) => e.s === `${(c.def as ActionDef).id}|${s.shot.look}`).flatMap((s) => [s.from, s.away ?? s.from]) : [];
+        const born = e.t === "shoot" && e.a === 0 ? w.shots.find((s) => s.id === e.b)?.spec : undefined;
+        const from = spawns.filter((s) => s.shot === born).flatMap((s) => [s.from, s.away ?? s.from]);
         if (!from.length) continue;
         const far = Math.hypot(e.x - was.x, e.z - was.z);
         expect(Math.min(...from.map((p) => Math.abs(Math.hypot(p[0], p[2]) - far)))).toBeLessThan(0.05);

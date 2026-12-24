@@ -152,16 +152,24 @@ export function fire(w: World, f: Fighter, sp: Spawn, source: string, rate: numb
   if (sp.shot.kind === "laser") shot.spot = f.act?.spawns?.indexOf(sp) ?? 0;
 }
 
+function release(w: World, f: Fighter, s: Shot, g: Goal): void {
+  const { child, shots = 1, look, life } = s.spec;
+  s.hits++;
+  if (g.live) s.length = bearing(s, g);
+  launch(w, f, child!, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.rate, g);
+  if (s.hits < shots) return;
+  if (child!.look === look) s.dead = 1;
+  else s.age = Math.max(s.age, life - 20);
+}
+
 export function relay(w: World, f: Fighter, source: string, g: Goal): void {
+  let wait = 0;
   for (const s of w.shots) {
-    const { child, shots = 1, look, life } = s.spec;
-    if (s.dead || s.owner !== f.slot || !child || !s.spec.relay?.includes(source) || s.hits >= shots) continue;
-    s.hits++;
-    if (g.live) s.length = bearing(s, g);
-    launch(w, f, child, [s.x, s.y, s.z], s.length, 0, 0, s.source, s.rate, g);
-    if (s.hits < shots) continue;
-    if (child.look === look) s.dead = 1;
-    else s.age = Math.max(s.age, life - 20);
+    const { child, shots = 1, every = 0 } = s.spec;
+    if (s.dead || s.fuse || s.owner !== f.slot || !child || !s.spec.relay?.includes(source) || s.hits >= shots) continue;
+    if (wait) [s.fuse, s.target] = [wait + 1, g.slot];
+    else release(w, f, s, g);
+    wait += every;
   }
 }
 
@@ -598,13 +606,13 @@ function stepDrone(w: World, s: Shot): void {
   }
   const foe = bySlot(w, s.target);
   if (!foe || !alive(foe)) s.target = o.target;
-  if (d.wary) {
-    const v = s.age > (d.delay ?? 0) ? closest(w, s, d.wary) : null;
-    if (!v) return;
-    s.dead = 1;
-    launch(w, o, d.child!, [s.x, s.y, s.z], bearing(s, v), 0, 0, s.source, s.rate, goalAt(v.slot, v, true));
-    return;
+  if (s.fuse && --s.fuse === 0) {
+    const { target, red } = lockOn(w, o, bySlot(w, s.target));
+    return release(w, o, s, goalAt(s.target, target, red));
   }
+  const prey = d.wary && s.age > (d.delay ?? 0) ? closest(w, s, d.wary) : null;
+  if (prey) return release(w, o, s, goalAt(prey.slot, prey, true));
+  if (d.wary && !d.seek) return;
   const own = d.around === "owner";
   const near = d.seek && s.age <= (d.park ?? d.life) ? (own ? o : bySlot(w, s.target)) : undefined;
   if (near && alive(near)) {
@@ -735,6 +743,11 @@ function recalled(w: World, s: Shot): boolean {
   return FELLED.has(st) || (until === "stun" && st === ST.stun);
 }
 
+function retrack(w: World, s: Shot): void {
+  s.track = 1;
+  emit(w, "seek", bySlot(w, s.owner)!, 0, `${s.source}|${s.spec.look}`, s.id, s);
+}
+
 export function stepShots(w: World): Hit[] {
   const hits: Hit[] = [];
   const lures = w.shots.filter((s) => s.spec.lure);
@@ -775,10 +788,7 @@ export function stepShots(w: World): Hit[] {
       continue;
     }
     const t = bySlot(w, s.target);
-    if (stoke(s) && t && alive(t)) {
-      s.track = 1;
-      emit(w, "seek", bySlot(w, s.owner)!, 0, `${s.source}|${d.look}`, s.id, s);
-    }
+    if (stoke(s) && t && alive(t)) retrack(w, s);
     const mark = s.track && t ? markOf(w, lures, s, t) : undefined;
     if (d.kind === "mine") {
       if (d.rope) tug(w, s, i);
@@ -873,9 +883,10 @@ export function stepShots(w: World): Hit[] {
       if (d.kind === "skim" && !stop && s.vy < 0 && s.hits < (d.hops ?? 0) && s.y - groundAt(w.stage, s.x, s.z, s.y + 1) < 0.5) {
         s.hits++;
         s.y += 0.2;
-        s.vy = SKIM.hop;
-        if (mark) {
-          const to = turnTo(atan2(s.vx, s.vz), bearing(s, mark), d.home);
+        s.vy = d.hop ?? SKIM.hop;
+        if (d.renew && !s.track && t && alive(t)) retrack(w, s);
+        if (s.track && t) {
+          const to = turnTo(atan2(s.vx, s.vz), bearing(s, markOf(w, lures, s, t)), d.home);
           s.vx = sin(to) * d.speed;
           s.vz = cos(to) * d.speed;
         }

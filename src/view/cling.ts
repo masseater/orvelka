@@ -91,7 +91,8 @@ export function shroud(kit: Kit, w: World, s: Shot, tow: Vector3): void {
 }
 
 export function eager(w: World, s: Shot): number {
-  const { relay, wary } = s.spec;
+  const { relay, wary, every = 1 } = s.spec;
+  if (s.fuse) return unit(1 - s.fuse / every / 2);
   if (relay) {
     const f = bySlot(w, s.owner);
     return f?.act && relay.includes(f.act.id) && f.af <= f.act.start ? unit(f.af / f.act.start) : 0;

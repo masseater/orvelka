@@ -73,7 +73,7 @@ describe("定義のつじつま", () => {
     const by = (f: (m: (typeof MACHINES)[number]) => number): string[] => [...MACHINES].sort((p, q) => f(q) - f(p)).map((m) => m.id);
     const reach = (m: (typeof MACHINES)[number]): number => Math.max(...Object.values(m.melee).flatMap((d) => (isMelee(d) ? d.stages.map((s) => s.reach) : [])));
     expect(by((m) => m.lock)[0]).toBe("bollard");
-    expect(by((m) => m.lock).at(-1)).toBe("fid");
+    expect(by((m) => m.lock).at(-1)).toBe("cutwater");
     expect(by((m) => m.hp).at(-1)).toBe("semaphore");
     expect(by(reach)[0]).toBe("harpoon");
     expect(MACHINES.filter((m) => m.cost === 2500).sort((p, q) => p.hp - q.hp)[0]!.id).toBe("skipjack");

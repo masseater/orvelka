@@ -120,15 +120,26 @@ describe("号令を待つ信号弾", () => {
   };
   const flares = (r: Rig): number => r.w.shots.filter((s) => s.spec.look === "flare" && s.spec.kind === "drone").length;
   const n = act("semaphore.spshot").spawns!.length;
-  test("号令を出すまで敵のそばに浮かび、どの号令でも一斉に落ちる", () => {
+  test("号令を出すまで敵について回り、どの号令でも間を空けて1発ずつ落ちる", () => {
+    const { every } = act("semaphore.spshot").spawns![0]!.shot;
     for (const id of ["semaphore.sub", "semaphore.sub.side", "semaphore.sub.back", "semaphore.cs"]) {
       const r = hung();
       expect(flares(r), id).toBe(n);
       expect(hurt(r), id).toEqual([]);
-      r.play([`${start(r, id)} 5*40`]);
+      const fell: number[] = [];
+      r.play([`${start(r, id)} 5*60`], 0, (w) => fell.push(...w.events.filter((e) => e.t === "shoot" && e.s === "semaphore.spshot|flare").map(() => w.frame)));
+      expect(fell.map((at) => at - fell[0]!), id).toEqual(Array.from({ length: n }, (_, k) => k * every!));
       expect(flares(r), id).toBe(0);
       expect(hurt(r, 2, "semaphore.spshot").length, id).toBe(n);
     }
+  });
+  test("歩いて離れる敵にも、消えるまで付いて回る", () => {
+    const r = solo("semaphore", 130);
+    r.play([`${start(r, "semaphore.spshot")} 5*300`, undefined, "6*330"]);
+    const foe = r.w.fighters.find((f) => f.slot === 2)!;
+    const hung = r.w.shots.filter((s) => s.spec.look === "flare");
+    expect(hung.length).toBe(n);
+    for (const s of hung) expect(Math.hypot(s.x - foe.x, s.z - foe.z)).toBeLessThan(60);
   });
   test("主射では落ちず、撃ち落とせる", () => {
     const r = hung();

@@ -27,7 +27,7 @@ export default rules({
   super: bolt({ start: 28, total: 124, dmg: 48, n: 7, gap: 9, speed: 6.8, radius: 1.5, corr: 0.05, down: 0.42, twin: true, from: [18, 11, 4], step: { from: [2, 0, 0] }, slip: 0.88, armor: { from: 1, to: 28 }, noDash: true, fire: [{ shot: "lance", dmg: 112, at: 92, from: [0, 11, 3] }] }),
   morph: {
     speed: 2.2, burst: 3.2, climb: 0.7, dive: 0.95, cost: 620, drain: 16, slide: 22, turn: 2.1,
-    main: bolt({ start: 9, total: 26, dmg: 51, home: 0.44, from: [6.4, 3.4, 6.7], nose: 38, use: { for: "poke", at: [30, 212], weight: 5 }, loop: { from: 9, to: 24, swap: true }, feed: "main" }),
+    main: bolt({ start: 9, total: 26, dmg: 51, home: 0.6, from: [6.4, 3.4, 6.7], nose: 60, use: { for: "poke", at: [30, 212], weight: 5 }, loop: { from: 9, to: 24, swap: true }, feed: "main" }),
     sub: torpedo({ start: 10, total: 30, dmg: 31, n: 3, gap: 3, twin: true, yaw: -26, pitch: 12, from: [2.75, 5.6, 4.4], step: { yaw: -10, pitch: 8, from: [0.95, 0, 0] }, use: { for: "poke", at: [40, 212], weight: 3.6 }, feed: "sub" }),
     spShot: mine({ start: 8, total: 34, dmg: 58, n: 3, gap: 9, ammo: { max: 2, reload: 480 }, speed: 1.4, life: 360, down: 1.8, from: [0, 3, -4], look: "mine", pitch: -70, crawl: 1.1, use: { for: "setup", at: [0, 90], weight: 3.3 } }),
   },

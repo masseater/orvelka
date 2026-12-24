@@ -18,8 +18,8 @@ export default rules({
     }),
   },
   spShot: lance({ start: 18, total: 50, dmg: 64, n: 3, ammo: { max: 1, reload: 620 }, speed: 6.8, home: 0.3, corr: 0.25, fan: 9, use: { for: "poke", at: [40, 196], weight: 2.2 }, slip: 0.94 }),
-  spMelee: star({
-    start: 18, total: 46, dmg: 92, ammo: { max: 2, reload: 480, mode: "each" }, from: [0, 20, 4], weapon: "shot", use: { for: "punish", at: [30, 190], weight: 3 }, slip: 0.94,
+  spMelee: drone({
+    start: 18, total: 46, ammo: { max: 2, reload: 480, mode: "each" }, speed: 2.6, radius: 4, hp: 60, life: 300, look: "star", from: [0, 20, 4], seek: 6, delay: 18, wary: 50, child: { shot: "star", dmg: 92, speed: 3.4, home: 1, life: 40 }, weapon: "shot", use: { for: "setup", at: [40, 230], weight: 3 }, slip: 0.94,
     fore: star({ start: 20, total: 46, dmg: 92, over: 118, speed: 4.4, from: [0, 0, 0], weapon: "shot", use: { for: "poke", at: [20, 210], weight: 2 }, slip: 0.94 }),
     back: mine({ start: 12, total: 46, dmg: 78, speed: 0, radius: 0, life: 4, look: "star", blast: 17, from: [0, 7, 9], weapon: "shot", cost: 300, use: { for: "ward", at: [0, 24], weight: 3.2 }, slip: 0.9, glide: { from: 16, to: 34, speed: 2.5, toward: "lever", lift: 2.6 } }),
   }),
