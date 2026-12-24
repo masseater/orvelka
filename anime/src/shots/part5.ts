@@ -95,7 +95,7 @@ export const part5: Reel = (w) => {
         w.room.hand.rotation.z = -Math.floor(t * 1 + 0.2) * 0.1047;
         w.lamp(0, [1.6, 1.9, -1.6], 4.2, 0x9ec6ff, 0.75);
         w.person(w.ina, { at: [0.2, 0.28, 0.62], lean: [-88, 0, 0], head: [2, 26, 0], handL: { at: [0.1, 0.82, 0.16] }, handR: { at: [-0.1, 0.82, 0.16] } }, { eyes: "open", look: [0.5, 0.2] });
-        w.ina.parts.cap!.visible = false;
+        w.ina.hat({ off: true });
         const m = on(t, 0, 3, "lin");
         w.cam(35, [-0.55 + m * 0.18, 1.02, 1.95], [1.75, 0.98, -2.1]);
         w.shade([0.6, 0.6, -0.6], 3.4);
@@ -112,7 +112,7 @@ export const part5: Reel = (w) => {
         w.lamp(0, [0.9, 1.6, -1.5], 3.6, 0x9ec6ff, 0.7);
         const bl = k > 1.35 && k < 1.5;
         w.person(w.ina, { at: [0.2, 0.28, 0.62], lean: [-88, 0, 0], head: [0, 6, 4], handL: { at: [0.1, 0.82, 0.16] }, handR: { at: [-0.1, 0.82, 0.16] } }, { eyes: bl ? "sleep" : "open", look: [0.3, 0.3], mouth: "line", brow: 0.5 });
-        w.ina.parts.cap!.visible = false;
+        w.ina.hat({ off: true });
         w.cam(28, [1.0, 1.72 - 0.12 * on(t, 0, 4, "lin"), 0.55], [0.2, 0.36, -0.52], -8);
         w.shade([0.2, 0.4, -0.3], 2);
         stage.look.near = 2.6;
@@ -177,8 +177,8 @@ export const part5: Reel = (w) => {
         w.act(over(h.pose, { at: [0, 0, 0], yaw: -24 }), "plain", { wipeL: 70 * Math.abs(wave(t, 0.66)), wipeR: 70 * Math.abs(wave(t, 0.66)) });
         w.ride(w.ina, ...asleep(k), 1);
         for (let i = 0; i < 3; i++) fx.ring([0, 0.02, 0.2], 1.0 + i * 0.7 + k * 1.3, 0.35 + 0.65 * ramp(k, i * 0.12, 1.0 + i * 0.12), 0xaab8c8, 3 + i);
-        fx.rainfall(stage.camera.position, t);
         w.cam(36, [-1.7, 0.5, 8.4], [-0.05, 1.95, 0], -2);
+        fx.rainfall(stage.camera.position, t);
         w.shade([0, 2, 0], 6);
       },
     },

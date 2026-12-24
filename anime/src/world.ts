@@ -113,7 +113,6 @@ export class World {
       if (p.group.parent !== stage.cel) stage.cel.add(p.group);
       p.group.visible = false;
       p.group.scale.setScalar(1);
-      if (p.parts.cap) p.parts.cap.visible = true;
     }
     hero.rig.mesh.visible = true;
     hero.offHand(false);

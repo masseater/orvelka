@@ -24,6 +24,7 @@ export interface Build {
   inks: { skin: Ink; coat: Ink; pants: Ink; shoe: Ink; hair: Ink; cap?: Ink; trim: Ink };
   hair: (t: { union: typeof union; egg: typeof egg; capsule: typeof capsule; cutBy: typeof cutBy; halfSpace: typeof halfSpace }) => Sdf;
   cap?: boolean;
+  crown?: Build["hair"];
   coatPaint?: string;
   face: (g: CanvasRenderingContext2D, m: Mien) => void;
   hood?: boolean;
@@ -52,6 +53,7 @@ const BONES: [string, string | null, V3][] = [
   ["legR", "hips", [-0.085, 0.62, 0]],
   ["shinR", "legR", [-0.088, 0.35, 0.01]],
   ["footR", "shinR", [-0.088, 0.08, 0]],
+  ["hat", "head", [0, 1.34, -0.02]],
 ];
 
 const segments = (w: number): [string, Sdf][] => {
@@ -75,6 +77,7 @@ const segments = (w: number): [string, Sdf][] => {
     ["legR", s(at.legR!, at.shinR!, 0.07)],
     ["shinR", s(at.shinR!, at.footR!, 0.055)],
     ["footR", s([-0.088, 0.04, 0], [-0.088, 0.035, 0.1], 0.04)],
+    ["hat", s([0, 1.36, 0], [0, 1.4, 0], 0.13)],
   ];
 };
 
@@ -160,7 +163,9 @@ export class Person {
     this.add("shoeL", both(boot(1), halfSpace(0, -1, 0, 0), 0.008), [0.0, -0.02, -0.1], [0.18, 0.26, 0.2], 0.0075 * k, weigher(segs, ["shinL", "footL"], 0.04), "shoe");
     this.add("shoeR", both(boot(-1), halfSpace(0, -1, 0, 0), 0.008), [-0.18, -0.02, -0.1], [0.0, 0.26, 0.2], 0.0075 * k, weigher(segs, ["shinR", "footR"], 0.04), "shoe");
     const solid = weigher(segs, ["head"], 1);
-    this.add("hair", b.hair({ union, egg, capsule, cutBy, halfSpace }), [-0.25, 1.08, -0.25], [0.25, 1.55, 0.21], 0.0068 * k, solid, "hair");
+    const tools = { union, egg, capsule, cutBy, halfSpace };
+    this.add("hair", b.hair(tools), [-0.25, 1.08, -0.25], [0.25, 1.55, 0.21], 0.0068 * k, solid, "hair");
+    if (b.crown) this.add("crown", b.crown(tools), [-0.25, 1.2, -0.25], [0.25, 1.55, 0.21], 0.0068 * k, solid, "hair");
     if (b.cap) {
       mats.cap = material({ inks: ink(b.inks.cap!), paint: `
         float cy=(vLocal.y-1.335)-(vLocal.z*.16);
@@ -173,7 +178,7 @@ export class Person {
       const tilt = halfSpace(0, -1, 0.16, -1.33);
       const dome = both(union(0.05, egg([0, 1.36, -0.018], [0.17, 0.112, 0.172]), egg([0.02, 1.4, -0.055], [0.142, 0.092, 0.125])), tilt, 0.014);
       const brim = both(both(egg([0, 1.36, 0.12], [0.128, 0.05, 0.108]), halfSpace(0, 1, 0.22, 1.385), 0.006), halfSpace(0, -1, -0.1, -1.355), 0.006);
-      this.add("cap", union(0.008, dome, brim), [-0.2, 1.28, -0.22], [0.2, 1.53, 0.26], 0.0068 * k, solid, "cap");
+      this.add("cap", union(0.008, dome, brim), [-0.2, 1.28, -0.22], [0.2, 1.53, 0.26], 0.0068 * k, weigher(segs, ["hat"], 1), "cap");
     }
     void all;
     this.look({});
@@ -200,7 +205,16 @@ export class Person {
     this.tex.needsUpdate = true;
   }
 
+  hat(o: { off?: boolean; up?: number; pitch?: number } = {}): void {
+    const b = this.doll.bones.hat!, up = o.up ?? 0;
+    b.position.copy(this.doll.rest.hat!).y += up;
+    b.rotation.set(((o.pitch ?? 0) * Math.PI) / 180, 0, 0);
+    if (this.parts.cap) this.parts.cap.visible = !o.off;
+    if (this.parts.crown) this.parts.crown.visible = !!o.off || up > 0.03;
+  }
+
   pose(p: DollPose, m?: Mien): void {
+    this.hat();
     this.doll.pose({ ...p, size: (p.size ?? 1) * this.build.size });
     this.doll.bones.head!.scale.setScalar(this.build.bighead ?? 1.06);
     if (m) this.look(m);
@@ -435,6 +449,18 @@ const perm: Build["hair"] = ({ union: u, egg: e, cutBy: c, halfSpace: h }) => {
   return c(u(0.012, ...list), e([0, 1.255, 0.1], [0.108, 0.108, 0.12]), 0.01);
 };
 
+const curls: Build["hair"] = ({ union: u, egg: e, cutBy: c }) => {
+  const list: Sdf[] = [e([0, 1.325, -0.018], [0.143, 0.139, 0.148])];
+  for (const [row, [lat, n, size]] of ([[4, 1, 0.05], [30, 7, 0.046], [56, 11, 0.045], [80, 14, 0.043]] as [number, number, number][]).entries()) for (let i = 0; i < n; i++) {
+    const a = ((i + (row % 2) * 0.5) / n) * Math.PI * 2, b = (lat * Math.PI) / 180, j = Math.sin(i * 12.9 + row * 5.1);
+    const y = 1.325 + Math.cos(b) * 0.132 + j * 0.007;
+    if (Math.cos(a) > 0.1 && y < 1.375) continue;
+    const R = size * (1 + j * 0.08);
+    list.push(e([Math.sin(b) * Math.sin(a) * 0.139, y, -0.014 + Math.sin(b) * Math.cos(a) * 0.141], [R, R * 0.92, R]));
+  }
+  return c(u(0.01, ...list), e([0, 1.258, 0.105], [0.108, 0.112, 0.12]), 0.01);
+};
+
 export const inagaki = (): Person => new Person({
   size: 1, wide: 1.1, belly: 1.2, skirt: true, cap: true, bighead: 1.13,
   inks: {
@@ -442,6 +468,7 @@ export const inagaki = (): Person => new Person({
     pants: { base: 0x8d97a8, shade: 0x5d6480 }, shoe: { base: 0xf6f5f0, shade: 0xaeb0cc }, hair: { base: 0x5a4038, shade: 0x35252c, hi: 0x93705c, gloss: 0.7 }, cap: { base: 0xfbfbf8, shade: 0xb9bfdc },
   },
   hair: perm,
+  crown: curls,
   coatPaint: `
     float fz=step(0.,vLocal.z);
     float neckd=length(vec2(vLocal.x,(vLocal.y-1.088)*1.6));

@@ -38,7 +38,9 @@ export const part2: Reel = (w) => {
         w.arena.cheer(0.5, t * 1.5);
         const look = on(k, 0.3, 0.7);
         w.act(tremble(over(P.stand!, { yaw: -10, hips: [0, -0.3, 0], chest: [2, 0, 0], head: [2 + 20 * look, 8, 0], L: { a: [2, 0, 16], b: [-20, 0, 0], grip: 0.6 }, R: { a: [2, 0, 16], b: [-20, 0, 0], grip: 0.6 } }), t, 0.55), "bored", { look: [0.1, -0.7 * look], lid: 0.56, wipeL: 3 });
-        w.ride(w.shouter, ...yell(k), 1);
+        const [p, m] = yell(k);
+        w.ride(w.shouter, { ...p, at: [-0.24, -0.19, 0.12], footL: { at: [0.02, 0.48, 0.2] }, footR: { at: [-0.02, 0.48, 0.2] } }, m, 1);
+        hero.glint(0.4);
         const h = hand(t, 0.012, 2);
         w.cam(29, [1.25 + h[0], 2.3 + h[1], 6.4 - t * 0.12], [0.05, 2.72, 0]);
         w.shade([0, 2.4, 0], 4);

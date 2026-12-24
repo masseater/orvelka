@@ -124,8 +124,8 @@ export const part8: Reel = (w) => {
         fans(w, t + 1.3);
         dozing(w, k);
         const h = hand(t, 0.01, 2), m = on(t, 0, 3.4, "lin");
-        w.cam(31, [e.x - 3.15 + 0.35 * m + h[0], e.y + 0.32 + h[1], e.z + 0.5], [e.x, e.y - 0.12, e.z + 0.02]);
-        around(w, e, 7, 2.9);
+        w.cam(31, [e.x - 3.2 + 0.3 * m + h[0], e.y + 0.4 + h[1], e.z + 0.5], [e.x, e.y + 0.03, e.z + 0.02]);
+        around(w, e, 7, 3.5);
         w.shade(e, 2.6);
         w.lamp(0, [e.x - 1.6, e.y + 1.0, e.z + 0.4], 3, 0xffe4d0, 0.4);
         stage.look.near = 3.6;
@@ -205,7 +205,7 @@ export const part8: Reel = (w) => {
         });
         const h = hand(t, 0.01, 6);
         w.cam(31, [e.x - 3.0 + h[0], e.y + 0.4 + h[1], e.z + 0.3], [e.x, e.y + 0.02, e.z]);
-        around(w, e, 7, 3.2);
+        around(w, e, 7, 3.5);
         w.shade(e, 2.6);
         w.lamp(0, [e.x - 1.6, e.y + 1.0, e.z - 0.2], 3, 0xffe2a0, 0.5);
         stage.look.near = 3.6;

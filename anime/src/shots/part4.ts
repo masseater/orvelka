@@ -245,8 +245,7 @@ export const part4: Reel = (w) => {
         const [p, m] = asleep(k);
         const zz = lerp(13, -14, turn);
         w.person(w.ina, { ...p, at: [0.02 * turn, -0.16 + up - b, -0.06], neck: [8, 0, zz * 0.6], head: [12 - up * 60, lerp(9, -12, turn), zz], hipsTurn: [-8, turn * -8, turn * -3], handL: { at: [0.05 + up * 0.5, 0.8 + up * 0.8, 0.23] }, handR: { at: [-0.05 - up * 0.5, 0.8 + up * 0.8, 0.23] } }, { ...m, mouth: talk("I03", t - 0.95) > 0.3 ? "wave" : "sleep", brow: k < 1.4 ? 0.5 : 0 });
-        w.ina.parts.cap!.position.y = Math.sin(Math.PI * ramp(k, 0.06, T + 0.14)) * 0.13;
-        w.later(() => { w.ina.parts.cap!.position.y = 0; });
+        w.ina.hat({ up: Math.sin(Math.PI * ramp(k, 0.06, T + 0.14)) * 0.13, pitch: -9 * Math.sin(Math.PI * ramp(k, 0.06, T + 0.14)) });
         if (k > 0.05 && k < 1.1) w.shout("ぽよん", { x: 0.79, y: 0.27, size: 120, rot: 0.12, k: ease.back(ramp(k, 0.05, 0.2)), font: "Rock", fill: "#fff", alpha: 1 - on(k, 0.9, 1.1) });
       },
     },

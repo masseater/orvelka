@@ -156,7 +156,7 @@ export const part3: Reel = (w) => {
       draw: (_, k) => {
         day();
         const load = on(k, 0.35, 0.75, "out"), bob = k > 0.35 ? jolt(k - 0.35, 1, 5, 3.2) : 0;
-        w.act(over(P.crouch!, { at: HOME, yaw: 30, hips: [0, -3.0 - 0.34 * load - 0.16 * bob, -1.1], hipsTurn: [12, 0, 0] }), "plain");
+        w.act(over(P.crouch!, { at: HOME, yaw: 30, hips: [0, -2.7 - 0.34 * load - 0.16 * bob, -1.1], hipsTurn: [12, 0, 0] }), "plain");
         w.warmth = 1;
         const kn = hero.rig.spot("kneeL", [0.4, 0.2, 1.2]);
         const o = dial(w, Math.max(0, Math.min(100, 58 * load + 9 * bob * load)), "kg");
@@ -177,6 +177,7 @@ export const part3: Reel = (w) => {
         const p = blend(over(P.crouch!, { hips: [0, -3.3, -1.1] }), over(P.stand!, { head: [10, 0, 0] }), up);
         w.act(breathe(over(p, { at: HOME, yaw: 24, head: [lerp(10, 26, peek), 0, 0] }), t), "plain", { look: [0, -0.6 * peek], lid: 0.2, wipeL: 5 });
         w.ride(w.ina, { ...I.sit, head: [-6, 0, 0] }, { eyes: "open", mouth: "smile", look: [0, 0.2] }, 1);
+        hero.glint(0.4);
         const c = porthole(w);
         w.cam(38, [0.4, 1.5, 2.5], [-1.9, lerp(1.75, 2.42, up), -2.2], -3);
         w.shade([-2, 2, -2], 4);

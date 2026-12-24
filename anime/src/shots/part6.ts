@@ -163,6 +163,7 @@ export const part6: Reel = (w) => {
         const m = talk("I08", t - 0.75), e = 0.75 + i8, cap = on(k, e + 0.25, e + 0.6), done = on(k, e + 1.05, e + 1.35), tug = Math.sin(Math.PI * ramp(k, e + 0.6, e + 1.0));
         const up: V3 = [-0.15, 1.345, 0.2], low: V3 = [-0.07, 0.86, 0.24], lift = cap * (1 - done);
         w.person(w.ina, { at: [0.95, 0, 3.3], yaw: 200, head: [-8 + 14 * cap * (1 - 0.5 * done) + 10 * tug, 5, 3], neck: [4 * cap, 0, 0], handL: { at: [0.07, 0.86, 0.24] }, handR: { at: mix3(low, [up[0], up[1] - 0.025 * tug, up[2]], lift), hint: mix3([-0.3, -1, -0.2], [-1, -0.6, 0.4], lift), turn: [0, 0, -66 * lift] } }, { eyes: k > 0.3 && k < 0.42 ? "sleep" : cap > 0.4 && done < 0.5 ? "half" : "open", look: [0, k > 0.35 ? -0.1 : 0.5], mouth: m > 0.45 ? "a" : m > 0.18 ? "o" : k < 0.35 ? "smile" : k > e + 0.1 ? "smile" : "line", brow: 0.5, blush: 0.5 });
+        w.ina.hat({ up: -0.012 * lift * tug, pitch: 9 * lift * tug + 3 * Math.max(lift, done) });
         stick(breadBag(w), w.ina.doll.bones.chest!, [0, -0.32, 0.2], [0.1, 0.4, 0], 0.95);
         const h = hand(t, 0.006, 2);
         w.cam(29, [0.4 + h[0], 1.36 + h[1], 1.35], [0.92, 1.2, 3.25]);

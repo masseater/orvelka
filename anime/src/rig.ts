@@ -170,7 +170,7 @@ export class Rig {
   private aim(a: string, b: string): void {
     const p = this.bones[a], q = this.bones[b];
     if (!p || !q) return;
-    this.mesh.updateMatrixWorld(true);
+    this.root.updateWorldMatrix(true, true);
     const A = new THREE.Vector3().setFromMatrixPosition(p.matrixWorld), B = new THREE.Vector3().setFromMatrixPosition(q.matrixWorld);
     const face = (bone: THREE.Bone, dir: THREE.Vector3): void => {
       const w = new THREE.Quaternion().setFromUnitVectors(Y, dir.clone().normalize());
