@@ -71,21 +71,6 @@ export interface Spawn {
   shot: ShotSpec;
 }
 
-export interface CameraCue {
-  from: number;
-  to: number;
-  ease?: number;
-  back?: number;
-  dolly?: number;
-  orbit?: number;
-  rise?: number;
-  fov?: number;
-  roll?: number;
-  focus?: number;
-  hang?: number;
-  hit?: boolean;
-}
-
 export interface Magazine {
   max: number;
   reload: number;
@@ -116,7 +101,6 @@ export interface MeleeStage {
   every?: number;
   end?: Partial<Pick<MeleeStage, "dmg" | "down" | "hit" | "launch">>;
   pass?: number;
-  camera?: CameraCue[];
 }
 
 export interface AssistSpec {
@@ -173,7 +157,6 @@ export interface ActionDef {
   rehome?: boolean;
   cuts?: Cuts;
   lever?: Partial<Record<Lever, ActionDef>>;
-  camera?: CameraCue[];
 }
 
 export interface MeleeDef {

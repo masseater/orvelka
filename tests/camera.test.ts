@@ -5,6 +5,7 @@ import { stepWorld } from "../src/sim/world.ts";
 import { fixed } from "../src/sim/state.ts";
 import { CARDS, MACHINES, type MoveCard, isMelee } from "../src/tuning.ts";
 import { Follow, cueOf } from "../src/view/camera.ts";
+import { CUED, cuesOf } from "../src/view/cues.ts";
 import { parse, ready, rig } from "./drive.ts";
 
 const MASH = `5*9 ${"5B 5*9 ".repeat(5)}`;
@@ -77,7 +78,10 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
   });
 
   it("前から写すのは、動けない技だけ", () => {
-    const cues = (c: MoveCard) => (isMelee(c.def) ? c.def.stages.flatMap((s) => s.camera ?? []) : (c.def.camera ?? []));
-    expect(cards.filter((c) => !c.def.noDash && cues(c).some((q) => Math.abs(q.orbit ?? 0) > 85)).map((c) => c.id)).toEqual([]);
+    expect(cards.filter((c) => !c.def.noDash && cuesOf(c.def).flat().some((q) => Math.abs(q.orbit ?? 0) > 85)).map((c) => c.id)).toEqual([]);
   });
+});
+
+it("カメラの表に、実在しない技の行がない", () => {
+  expect(CUED.filter((id) => !CARDS.has(id))).toEqual([]);
 });

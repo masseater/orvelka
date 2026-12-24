@@ -3,7 +3,7 @@ import { MAT, type Palette } from "../mech/build.ts";
 import { groundAt, segmentHit, surfaceAt } from "../sim/stage.ts";
 import { ST, type Fighter, type SimEvent, type World, bySlot, spec } from "../sim/state.ts";
 import { cloneWorld } from "../sim/world.ts";
-import type { CameraCue } from "../tuning.ts";
+import type { CameraCue } from "./cues.ts";
 import type { Arena } from "./arena.ts";
 import type { Take } from "./camera.ts";
 import { clamp, ease, mix } from "./keys.ts";

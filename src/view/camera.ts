@@ -2,7 +2,8 @@ import { PerspectiveCamera, Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
 import { groundAt, segmentHit, surfaceAt, type Stage } from "../sim/stage.ts";
 import { ST, type Fighter, meleeOf, stageOf } from "../sim/state.ts";
-import { type CameraCue, SYSTEM } from "../tuning.ts";
+import { SYSTEM } from "../tuning.ts";
+import { type CameraCue, cuesOf } from "./cues.ts";
 import type { Shake } from "./effects.ts";
 import { hullOf } from "./helm.ts";
 import { clamp, ease, mix } from "./keys.ts";
@@ -74,8 +75,8 @@ export function crestOf({ id, solid }: MechModel): number {
 export const deckOf = (model: MechModel): number => (model.craft ? hullOf(model).top + 0.7 : crestOf(model));
 
 export function cueOf(f: Fighter): CameraCue | null {
-  const now = (list?: readonly CameraCue[]): CameraCue | undefined => list?.findLast((c) => f.af >= c.from && f.af < c.to && (!c.hit || f.mHits > 0));
-  return (f.mk ? now(stageOf(f)?.camera) : ((f.mHits > 0 && now(f.act?.blow?.camera)) || now(f.act?.camera))) ?? null;
+  const d = f.mk ? f.mPhase === 1 && meleeOf(f) : f.act;
+  return (d && cuesOf(d)[f.mk ? f.mStage : 0]!.findLast((c) => f.af >= c.from && f.af < c.to && (!c.hit || f.mHits > 0))) || null;
 }
 
 const widening = (f: Fighter): number => {

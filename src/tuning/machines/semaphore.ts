@@ -1,5 +1,4 @@
 import { DEG } from "../../sim/math.ts";
-import * as cam from "../cameras.ts";
 import { FREELY, STRINGS, launcher, pointBlank, through } from "../forms.ts";
 import { type AssistSpec, type MachineSpec, type ShotSpec, type Spawn, shot, spread, stage, swing } from "../moves.ts";
 
@@ -51,7 +50,7 @@ export const semaphore: MachineSpec = {
       to: {
         id: "semaphore.again", label: "挟み撃ちの合図", help: "突撃の合図の途中でもう一度押すと、反対側からもフィッドが斬り込む", weapon: "special", feed: "semaphore.sub", join: true,
         use: { for: "poke", at: [30, 130], weight: 2.9 },
-        start: 7, total: 32, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 26, { dolly: 1.2 }),
+        start: 7, total: 32, move: "stop", slip: 0.97, face: "keep",
         assist: [raider([-9, 1, 4])],
       },
     },
@@ -66,19 +65,19 @@ export const semaphore: MachineSpec = {
     sub: [{
       id: "semaphore.sub", label: "砲撃の合図", help: "相手の真上へ3発落とさせる", weapon: "shot", ammo: { max: 2, reload: 460, mode: "all" },
       use: { for: "poke", at: [20, 166], weight: 1.8 },
-      start: 14, total: 44, move: "stop", slip: 0.96, face: "follow", camera: cam.wide(8, 40, { rise: -5 }),
+      start: 14, total: 44, move: "stop", slip: 0.96, face: "follow",
       spawns: [shell(0, 0, 0, 46), shell(1, 5, 7, 46), shell(2, -5, -7, 46)],
       lever: {
         side: {
           id: "semaphore.sub.side", label: "突撃の合図", help: "フィッドが斬り込み、当てると打ち上げる", weapon: "special",
           use: { for: "poke", at: [30, 130], weight: 3.3 },
-          start: 9, total: 34, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 28),
+          start: 9, total: 34, move: "stop", slip: 0.97, face: "keep",
           assist: [raider([9, 1, 4])],
         },
         back: {
           id: "semaphore.sub.back", label: "盾の合図", help: "リンペットが前に立ち、弾を受け止める", weapon: "special",
           use: { for: "ward", at: [50, 200], weight: 1.6 },
-          start: 8, total: 30, move: "stop", slip: 0.97, face: "keep", camera: cam.wide(2, 26),
+          start: 8, total: 30, move: "stop", slip: 0.97, face: "keep",
           assist: [{ unit: "limpet", style: "guard", act: "limpet.spmelee", from: [0, 0, 11], hp: 190, stay: 200, speed: 2.4, shield: true }],
         },
       },
@@ -86,13 +85,13 @@ export const semaphore: MachineSpec = {
     spShot: {
       id: "semaphore.spshot", label: "信号弾", help: "3発を打ち上げ、敵の頭上に浮かべておく。次に号令を出すと一斉に落ちて追いかける", weapon: "shot", ammo: { max: 1, reload: 660, mode: "all" },
       use: { for: "setup", at: [40, 200], weight: 2.4 },
-      start: 14, total: 40, move: "stop", slip: 0.96, face: "follow", camera: cam.wide(6, 34, { rise: 4 }),
+      start: 14, total: 40, move: "stop", slip: 0.96, face: "follow",
       spawns: spread(3, (i) => ({ at: 14 + i * 4, from: [2.4, 19, 2], shot: flare })),
       lever: {
         back: {
           id: "semaphore.spshot.back", label: "補給の合図", help: "相方のブーストと弾を回復する", weapon: "special", ammo: { max: 1, reload: 900, mode: "all" },
           use: { for: "aid", at: [0, 400], weight: 1 },
-          start: 16, total: 40, move: "stop", slip: 0.96, face: "keep", aid: { boost: 0.4, ammo: 2 }, camera: cam.pose(32, { ease: 12, dolly: 0.82, orbit: 24, rise: -7 }),
+          start: 16, total: 40, move: "stop", slip: 0.96, face: "keep", aid: { boost: 0.4, ammo: 2 },
         },
       },
     },
@@ -105,20 +104,20 @@ export const semaphore: MachineSpec = {
     chargeShot: {
       id: "semaphore.cs", label: "一斉砲撃", help: "相手を中心に5発が横一列に落ちる", weapon: "shot",
       use: { for: "punish", at: [30, 166], weight: 2 },
-      start: 16, total: 48, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(6, 42, { rise: -5 }),
+      start: 16, total: 48, move: "stop", slip: 0.95, face: "follow",
       spawns: [-2, -1, 0, 1, 2].map((i) => ({ at: 16, over: 100 + Math.abs(i) * 5, from: [i * 11, 0, 0], shot: shot({ look: "bolt", dmg: 48, corr: 0.25, down: 2, speed: 4.2, home: 0, radius: 1.6, blast: 7, life: 60, hit: "knock" }) })),
     },
     super: {
       id: "semaphore.super", label: "全艦に告ぐ", help: "覚醒中の一度きり。空から降り注ぐ艦砲射撃", weapon: "shot",
-      start: 26, total: 112, move: "stop", face: "follow", armor: { from: 1, to: 40 }, noDash: true, camera: cam.reveal(20, 104, { dolly: 1.25, rise: -7 }),
+      start: 26, total: 112, move: "stop", face: "follow", armor: { from: 1, to: 40 }, noDash: true,
       spawns: spread(16, (i) => ({ at: 26 + i * 5, over: 100, from: [(((i * 5) % 7) - 3) * 3.4, 0, (((i * 3) % 7) - 3) * 3.4], shot: shot({ look: "bolt", dmg: 52, corr: 0.08, down: 0.7, speed: 5, home: 0, radius: 2, blast: 9, life: 60 }) })),
     },
   },
   melee: {
-    n: swing("semaphore.n", "旗打ち 三段", [stage({ dmg: 50, corr: 0.18, down: 1.7, start: 11, reach: 15.5, camera: cam.cut(44) }), stage({ dmg: 44, corr: 0.13, down: 0.3, start: 8, reach: 15.5, camera: cam.cut(53) }), stage({ dmg: 66, corr: 0.14, down: 1, start: 12, total: 44, hit: "knock", launch: [2, 0.8], reach: 15.5, camera: cam.finish(38) })], { rush: 27, speed: 3.25, approach: 16, hold: 14 }),
-    f: swing("semaphore.f", "竿突き", [stage({ dmg: 66, corr: 0.2, down: 1.8, start: 9, total: 44, hit: "knock", launch: [2.5, 0.4], reach: 17.5, arc: 32 * DEG, lunge: 2.2, camera: cam.finish(38, { orbit: 50, dolly: 0.74, fov: -5 }) })], { rush: 29, speed: 3.35, approach: 16, hold: 14 }),
-    s: swing("semaphore.s", "翻し 二段", [stage({ dmg: 47, corr: 0.18, down: 1.7, start: 11, arc: 115 * DEG, reach: 15.5, camera: cam.cut(46) }), stage({ dmg: 56, corr: 0.17, down: 1, start: 9, total: 42, arc: 115 * DEG, hit: "knock", launch: [1, 1.2], reach: 15.5, camera: cam.finish(36, { orbit: 56, dolly: 0.84, fov: 0 }) })], { rush: 25, speed: 3.2, bend: 5 * DEG, approach: 16, hold: 14 }),
-    b: swing("semaphore.b", "掲揚", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.3, 1.8], reach: 15.5, camera: cam.loft(34) })], { rush: 18, approach: 16, hold: 14 }),
+    n: swing("semaphore.n", "旗打ち 三段", [stage({ dmg: 50, corr: 0.18, down: 1.7, start: 11, reach: 15.5 }), stage({ dmg: 44, corr: 0.13, down: 0.3, start: 8, reach: 15.5 }), stage({ dmg: 66, corr: 0.14, down: 1, start: 12, total: 44, hit: "knock", launch: [2, 0.8], reach: 15.5 })], { rush: 27, speed: 3.25, approach: 16, hold: 14 }),
+    f: swing("semaphore.f", "竿突き", [stage({ dmg: 66, corr: 0.2, down: 1.8, start: 9, total: 44, hit: "knock", launch: [2.5, 0.4], reach: 17.5, arc: 32 * DEG, lunge: 2.2 })], { rush: 29, speed: 3.35, approach: 16, hold: 14 }),
+    s: swing("semaphore.s", "翻し 二段", [stage({ dmg: 47, corr: 0.18, down: 1.7, start: 11, arc: 115 * DEG, reach: 15.5 }), stage({ dmg: 56, corr: 0.17, down: 1, start: 9, total: 42, arc: 115 * DEG, hit: "knock", launch: [1, 1.2], reach: 15.5 })], { rush: 25, speed: 3.2, bend: 5 * DEG, approach: 16, hold: 14 }),
+    b: swing("semaphore.b", "掲揚", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 12, total: 40, hit: "knock", launch: [0.3, 1.8], reach: 15.5 })], { rush: 18, approach: 16, hold: 14 }),
     d: through("semaphore.d", "流し旗", 3.6, { dmg: 60, corr: 0.2, start: 14, reach: 15.5, launch: [0.6, 1.2] }, { rush: 23, speed: 3.4 }),
   },
 };

@@ -1,5 +1,4 @@
 import { DEG } from "../../sim/math.ts";
-import * as cam from "../cameras.ts";
 import { STRINGS, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
 import { type MachineSpec, type ShotSpec, type Spawn, shot, sides, spread, stage, swing } from "../moves.ts";
 
@@ -80,18 +79,18 @@ export const outrigger: MachineSpec = {
     sub: [{
       id: "outrigger.sub", label: "短魚雷", help: "左右から3本ずつ。遅いが、大きく曲がって追い続ける", weapon: "shot", ammo: { max: 2, reload: 400, mode: "each" },
       use: { for: "poke", at: [40, 180], weight: 1.9 },
-      start: 13, total: 40, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(6, 36),
+      start: 13, total: 40, move: "stop", slip: 0.95, face: "follow",
       spawns: salvo([2.2, 11.5, 4.2], 13),
     }],
     spShot: {
       id: "outrigger.spshot", label: "浮き送り", help: "両腕の浮きを左右へ送り出す。もう一度押すと呼び戻す", weapon: "special",
       use: { for: "power", at: [60, 400], weight: 0.67 },
-      start: 8, total: 24, move: "stop", slip: 0.97, face: "keep", mode: { toggle: true }, camera: cam.wide(2, 22, { dolly: 1.2 }),
+      start: 8, total: 24, move: "stop", slip: 0.97, face: "keep", mode: { toggle: true },
       lever: {
         fore: {
           id: "outrigger.spshot.fore", label: "挟み照射", help: "左右の浮きから細い照射を外へ開いて撃ち、相手へ向けて閉じる。横へ逃げる相手を捕まえる。浮きを離していれば、離れた所から挟む", weapon: "shot", ammo: { max: 1, reload: 900, mode: "all" },
           use: { for: "punish", at: [50, 180], weight: 2.4 },
-          start: 22, total: 80, move: "stop", slip: 0.88, face: "follow", camera: cam.beam(22, 66, { orbit: 8, dolly: 1.12 }),
+          start: 22, total: 80, move: "stop", slip: 0.88, face: "follow",
           spawns: sides((s) => ({ at: 22, from: [s * 5.9, 8, 10.6], away: [s * AWAY[0], AWAY[1], AWAY[2]], yaw: -s * 9 * DEG, shot: ray() })),
         },
       },
@@ -99,13 +98,13 @@ export const outrigger: MachineSpec = {
     spMelee: {
       id: "outrigger.spmelee", label: "横揺れ", help: "浮きの重さで、レバーの向きへ体を振る", weapon: "special", ammo: { max: 2, reload: 420, mode: "each" }, cost: 650,
       use: { for: "flee", at: [0, 80], weight: 1 },
-      start: 5, total: 28, move: "stop", slip: 0.97, face: "follow", camera: cam.wide(2, 24, { dolly: 1.1 }),
+      start: 5, total: 28, move: "stop", slip: 0.97, face: "follow",
       glide: { from: 2, to: 22, speed: 3.1, toward: "lever", lift: 0.25 },
       lever: {
         back: {
           id: "outrigger.spmelee.back", label: "腕木払い", help: "腕木を振り回し、まわりの敵を弾き飛ばす", weapon: "special", cost: 700,
           use: { for: "ward", at: [0, 20], weight: 2 },
-          start: 14, total: 46, move: "stop", slip: 0.94, face: "snap", camera: cam.wide(4, 34, { dolly: 1.06 }),
+          start: 14, total: 46, move: "stop", slip: 0.94, face: "snap",
           blow: stage({ dmg: 70, corr: 0.2, down: 2, start: 14, active: 6, total: 46, reach: 19, arc: 180 * DEG, hit: "knock", launch: [2.2, 0.8] }),
         },
       },
@@ -113,21 +112,21 @@ export const outrigger: MachineSpec = {
     chargeShot: {
       id: "outrigger.cs", label: "挟み砲", help: "左右の浮きから撃った2発が、相手のところで交わる", weapon: "shot",
       use: { for: "punish", at: [40, 180], weight: 2.2 },
-      start: 16, total: 48, move: "stop", slip: 0.93, face: "follow", camera: cam.burst(16),
+      start: 16, total: 48, move: "stop", slip: 0.93, face: "follow",
       spawns: sides((s) => ({ at: 16, from: [s * GUN[0], GUN[1], GUN[2]], away: [s * AWAY[0], AWAY[1], AWAY[2]], shot: shot({ look: "shell", dmg: 72, corr: 0.3, down: 2.5, hit: "knock", speed: 7.4, home: 0.3 * DEG, radius: 1.6, blast: 5 }) })),
     },
     super: {
       id: "outrigger.super", label: "両舷斉射", help: "覚醒中の一度きり。左右へ広げた浮きと胴の砲で撃ち込み続ける", weapon: "shot",
-      start: 28, total: 124, move: "stop", slip: 0.88, face: "follow", armor: { from: 1, to: 28 }, noDash: true, camera: cam.reveal(20, 114, { dolly: 1.3 }),
+      start: 28, total: 124, move: "stop", slip: 0.88, face: "follow", armor: { from: 1, to: 28 }, noDash: true,
       spawns: spread(7, (i) => sides((s): Spawn => ({ at: 28 + i * 9, from: [s * (18 + i * 2), 11, 4], shot: round({ dmg: 48, corr: 0.05, down: 0.42, speed: 6.8, home: 0.5 * DEG, radius: 1.5 }) }))).flat()
         .concat([{ at: 92, from: [0, 11, 3], shot: shot({ look: "lance", dmg: 112, corr: 0.1, down: 5, hit: "hard", speed: 8.6, home: 0.3 * DEG, radius: 2.2 }) }]),
     },
   },
   melee: {
-    n: swing("outrigger.n", "浮き打ち 二段", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 14, camera: cam.cut(44) }), stage({ dmg: 78, corr: 0.18, down: 1.3, start: 13, total: 46, hit: "knock", launch: [2.1, 0.7], camera: cam.finish(38) })], { approach: 15, hold: 12.5, rush: 18, speed: 2.5 }),
-    f: swing("outrigger.f", "舷当て", [stage({ dmg: 82, corr: 0.2, down: 1.9, start: 14, total: 46, hit: "knock", launch: [2.8, 0.5], lunge: 2, camera: cam.finish(38, { orbit: 48 }) })], { approach: 15, hold: 12.5, rush: 24, speed: 2.8 }),
-    s: swing("outrigger.s", "腕木回し 二段", [stage({ dmg: 52, corr: 0.2, down: 1.7, start: 14, arc: 130 * DEG, reach: 17, camera: cam.cut(46) }), stage({ dmg: 62, corr: 0.18, down: 1.3, start: 13, total: 46, arc: 130 * DEG, reach: 17, hit: "knock", launch: [1.4, 1], camera: cam.finish(38, { orbit: 54 }) })], { approach: 16, hold: 13, rush: 16, speed: 2.4, bend: 4.4 * DEG }),
-    b: swing("outrigger.b", "浮き伏せ", [stage({ dmg: 72, corr: 0.2, down: 2, start: 16, total: 46, hit: "hard", launch: [0.4, -0.9], camera: cam.finish(38, { orbit: 36, dolly: 0.9, rise: -10 }) })], { approach: 15, hold: 12.5, rush: 14, speed: 2.4 }),
+    n: swing("outrigger.n", "浮き打ち 二段", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 14 }), stage({ dmg: 78, corr: 0.18, down: 1.3, start: 13, total: 46, hit: "knock", launch: [2.1, 0.7] })], { approach: 15, hold: 12.5, rush: 18, speed: 2.5 }),
+    f: swing("outrigger.f", "舷当て", [stage({ dmg: 82, corr: 0.2, down: 1.9, start: 14, total: 46, hit: "knock", launch: [2.8, 0.5], lunge: 2 })], { approach: 15, hold: 12.5, rush: 24, speed: 2.8 }),
+    s: swing("outrigger.s", "腕木回し 二段", [stage({ dmg: 52, corr: 0.2, down: 1.7, start: 14, arc: 130 * DEG, reach: 17 }), stage({ dmg: 62, corr: 0.18, down: 1.3, start: 13, total: 46, arc: 130 * DEG, reach: 17, hit: "knock", launch: [1.4, 1] })], { approach: 16, hold: 13, rush: 16, speed: 2.4, bend: 4.4 * DEG }),
+    b: swing("outrigger.b", "浮き伏せ", [stage({ dmg: 72, corr: 0.2, down: 2, start: 16, total: 46, hit: "hard", launch: [0.4, -0.9] })], { approach: 15, hold: 12.5, rush: 14, speed: 2.4 }),
     d: through("outrigger.d", "流し腕木", 3.1, { dmg: 76, corr: 0.2, start: 17, reach: 17, arc: 110 * DEG, launch: [1, 1] }, { rush: 20, speed: 3 }),
   },
 };

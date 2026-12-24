@@ -1,5 +1,4 @@
 import { DEG } from "../../sim/math.ts";
-import * as cam from "../cameras.ts";
 import { STRINGS, flurry, launcher, muzzleShot, pointBlank, through } from "../forms.ts";
 import { type MachineSpec, shot, spread, stage, swing } from "../moves.ts";
 
@@ -41,7 +40,7 @@ export const fid: MachineSpec = {
       to: {
         id: "fid.drop", label: "落とし解き", help: "跳んだ所から斬り下ろす", weapon: "melee",
         use: { for: "enter", at: [14, 60], weight: 1.6 },
-        start: 18, total: 48, move: "stop", slip: 0.96, face: "snap", ground: true, camera: [cam.charge(2, 18, { orbit: 30, rise: -9 }), ...cam.finish(42)],
+        start: 18, total: 48, move: "stop", slip: 0.96, face: "snap", ground: true,
         glide: { from: 2, to: 21, speed: 3.6, toward: "enemy", lift: 0.5, bend: 3 * DEG },
         blow: stage({ dmg: 82, corr: 0.2, down: 1.8, start: 18, active: 7, hit: "knock", launch: [0.8, 1], reach: 16.5, arc: 85 * DEG }),
       },
@@ -57,25 +56,25 @@ export const fid: MachineSpec = {
     sub: [{
       id: "fid.sub", label: "縫い止め", help: "当たると縫い付けて動きを止める", weapon: "shot", ammo: { max: 1, reload: 400, mode: "all" },
       use: { for: "poke", at: [18, 110], weight: 2.8 },
-      start: 14, total: 40, move: "stop", slip: 0.96, face: "follow", camera: cam.snipe(14, { dolly: 0.88, orbit: 0, fov: -5 }),
+      start: 14, total: 40, move: "stop", slip: 0.96, face: "follow",
       spawns: [{ at: 14, from: [-3, 13, 6], shot: shot({ look: "needle", dmg: 30, corr: 0.15, down: 0.5, hit: "stun", speed: 6.6, home: 0.7 * DEG, radius: 1.3, life: 48 }) }],
     }],
     spShot: {
       id: "fid.spshot", label: "散らし針", help: "5本が開いてから相手へ集まる", weapon: "shot", ammo: { max: 1, reload: 560, mode: "all" },
       use: { for: "poke", at: [24, 120], weight: 8.8 },
-      start: 14, total: 42, move: "stop", slip: 0.96, face: "follow", camera: cam.wide(6, 32),
+      start: 14, total: 42, move: "stop", slip: 0.96, face: "follow",
       spawns: spread(5, (n) => n - 2).map((i) => ({ at: 14, from: [i * 1.4, 15, 2], yaw: i * 26 * DEG, pitch: (26 - Math.abs(i) * 6) * DEG, shot: shot({ look: "needle", kind: "fin", dmg: 33, corr: 0.1, down: 0.8, speed: 4.6, home: 3.2 * DEG, radius: 1.2, life: 80 }) })),
     },
     spMelee: {
       id: "fid.spmelee", label: "抜け綱", help: "レバーの方向へ鋭く滑る。格闘の途中からも出せる", weapon: "special", ammo: { max: 2, reload: 330, mode: "each" }, cost: 760,
       use: { for: "enter", at: [26, 110], weight: 1.6 },
-      start: 4, total: 22, move: "stop", slip: 0.9, face: "follow", camera: [cam.charge(2, 15, { ease: 6, back: 18, dolly: 0.94, rise: -2, fov: 6 })],
+      start: 4, total: 22, move: "stop", slip: 0.9, face: "follow",
       glide: { from: 2, to: 15, speed: 4.1, toward: "lever", lift: 0 },
       lever: {
         back: {
           id: "fid.spmelee.back", label: "解き返り", help: "後ろへ高く跳んで格闘の上を抜ける", weapon: "special", cost: 900,
           use: { for: "flee", at: [0, 34], weight: 2 },
-          start: 5, total: 30, move: "stop", slip: 0.95, face: "follow", camera: cam.wide(2, 22, { dolly: 1.1 }),
+          start: 5, total: 30, move: "stop", slip: 0.95, face: "follow",
           glide: { from: 2, to: 21, speed: 2.8, toward: "lever", lift: 1.5 },
         },
       },
@@ -83,32 +82,32 @@ export const fid: MachineSpec = {
     chargeShot: {
       id: "fid.cs", label: "通し針", help: "壁際まで貫く一本", weapon: "shot",
       use: { for: "punish", at: [40, 125], weight: 3.8 },
-      start: 13, total: 46, move: "stop", slip: 0.94, face: "follow", camera: cam.snipe(13),
+      start: 13, total: 46, move: "stop", slip: 0.94, face: "follow",
       spawns: [{ at: 13, from: [2.6, 13, 9], shot: shot({ look: "spear", dmg: 104, corr: 0.35, down: 3, hit: "knock", speed: 8.4, home: 0.2 * DEG, radius: 1.3, life: 60, pierce: true }) }],
     },
     super: {
       id: "fid.super", label: "総解き", help: "覚醒中の一度きり。すれ違いながら斬り続ける", weapon: "melee",
-      start: 24, total: 106, move: "stop", face: "snap", armor: { from: 1, to: 58 }, noDash: true, camera: [...cam.reveal(14, 46, { orbit: 36, dolly: 1.05 }), { from: 46, to: 96, ease: 20, back: 34, orbit: 70, dolly: 1.05, rise: -4, focus: 0.5, hit: true }],
+      start: 24, total: 106, move: "stop", face: "snap", armor: { from: 1, to: 58 }, noDash: true,
       glide: { from: 6, to: 58, speed: 4.1, toward: "enemy", lift: 0, bend: 4.4 * DEG },
       blow: stage({ dmg: 25, corr: 0.045, down: 0.33, start: 24, active: 60, hits: 12, every: 5, end: { dmg: 76, down: 5, hit: "hard", launch: [2.8, 0.9] }, hit: "stagger", launch: [0.6, 0.15], reach: 17.5, arc: 120 * DEG }),
     },
   },
   melee: {
     n: swing("fid.n", "解き 四段", [
-      stage({ dmg: 68, corr: 0.18, down: 1.7, start: 9, reach: 15.5, camera: cam.cut(44) }),
-      stage({ dmg: 48, corr: 0.12, down: 0.3, start: 7, reach: 15.5, camera: cam.cut(55) }),
-      stage({ dmg: 25, corr: 0.04, down: 0.15, start: 7, hits: 3, every: 4, active: 13, total: 34, reach: 16.5, lunge: 1.6, camera: cam.cut(68, { ease: 14, dolly: 0.84, focus: 0.5 }) }),
-      stage({ dmg: 84, corr: 0.12, down: 1, start: 12, total: 44, hit: "knock", launch: [2.2, 0.8], reach: 16.5, camera: cam.finish(38, { ease: 8, orbit: 44, dolly: 0.98, fov: 6 }) }),
+      stage({ dmg: 68, corr: 0.18, down: 1.7, start: 9, reach: 15.5 }),
+      stage({ dmg: 48, corr: 0.12, down: 0.3, start: 7, reach: 15.5 }),
+      stage({ dmg: 25, corr: 0.04, down: 0.15, start: 7, hits: 3, every: 4, active: 13, total: 34, reach: 16.5, lunge: 1.6 }),
+      stage({ dmg: 84, corr: 0.12, down: 1, start: 12, total: 44, hit: "knock", launch: [2.2, 0.8], reach: 16.5 }),
     ], { rush: 30, speed: 3.4, bend: 4 * DEG }),
     f: swing("fid.f", "貫き", [
-      stage({ dmg: 36, corr: 0.08, down: 1, start: 7, reach: 18, arc: 32 * DEG, lunge: 2.6, camera: cam.cut(48, { dolly: 0.9 }) }),
-      stage({ dmg: 78, corr: 0.16, down: 1.2, start: 8, total: 44, hit: "knock", launch: [2.7, 0.4], reach: 18, lunge: 2, camera: cam.finish(38, { orbit: 56, dolly: 0.74, fov: -6 }) }),
+      stage({ dmg: 36, corr: 0.08, down: 1, start: 7, reach: 18, arc: 32 * DEG, lunge: 2.6 }),
+      stage({ dmg: 78, corr: 0.16, down: 1.2, start: 8, total: 44, hit: "knock", launch: [2.7, 0.4], reach: 18, lunge: 2 }),
     ], { rush: 34, speed: 3.6 }),
     s: swing("fid.s", "巻き込み", [
-      stage({ dmg: 66, corr: 0.18, down: 1.7, start: 9, arc: 105 * DEG, reach: 15.5, camera: cam.cut(50) }),
-      stage({ dmg: 72, corr: 0.16, down: 1, start: 10, total: 42, hit: "knock", launch: [1, 1.2], arc: 105 * DEG, reach: 15.5, camera: cam.finish(36, { orbit: 64 }) }),
+      stage({ dmg: 66, corr: 0.18, down: 1.7, start: 9, arc: 105 * DEG, reach: 15.5 }),
+      stage({ dmg: 72, corr: 0.16, down: 1, start: 10, total: 42, hit: "knock", launch: [1, 1.2], arc: 105 * DEG, reach: 15.5 }),
     ], { rush: 28, speed: 3.3, bend: 6.4 * DEG }),
-    b: swing("fid.b", "すくい上げ", [stage({ dmg: 68, corr: 0.18, down: 1.7, start: 11, total: 38, hit: "knock", launch: [0.3, 1.9], reach: 15.5, camera: cam.loft(32) })], { rush: 20 }),
+    b: swing("fid.b", "すくい上げ", [stage({ dmg: 68, corr: 0.18, down: 1.7, start: 11, total: 38, hit: "knock", launch: [0.3, 1.9], reach: 15.5 })], { rush: 20 }),
     d: through("fid.d", "すれ違い", 4.1, { dmg: 80, start: 13, total: 38, reach: 15.5, launch: [0.6, 1.3] }, { rush: 30, speed: 3.9 }),
   },
 };

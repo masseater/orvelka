@@ -1,5 +1,4 @@
 import { DEG } from "../../sim/math.ts";
-import * as cam from "../cameras.ts";
 import { STRINGS, flurry, launcher, muzzleShot, pointBlank, pounce, through } from "../forms.ts";
 import { type MachineSpec, type ShotSpec, type Spawn, shot, sides, spread, stage, swing } from "../moves.ts";
 
@@ -40,7 +39,7 @@ export const ballast: MachineSpec = {
       melee: {
         id: "ballast.fly.melee", label: "錨落とし", help: "変形中。重りを抱えて真下へ落ち、まわりを弾き飛ばす", weapon: "melee",
         use: { for: "enter", at: [0, 40], weight: 1.4 },
-        start: 8, total: 52, move: "stop", face: "keep", slip: 0.9, camera: cam.wide(1, 40, { dolly: 1.12 }),
+        start: 8, total: 52, move: "stop", face: "keep", slip: 0.9,
         dive: { from: 8, speed: 1.9, sink: 2.7 },
         blow: stage({ dmg: 84, corr: 0.2, down: 2, start: 8, active: 4, total: 40, reach: 16, arc: 180 * DEG, hit: "bounce", launch: [1.2, -1] }),
       },
@@ -79,18 +78,18 @@ export const ballast: MachineSpec = {
     sub: [{
       id: "ballast.sub", label: "閉じ撃ち", help: "足を止め、左右の外側から正面へ弾の壁を閉じていく。横へ逃げる相手を捕まえる", weapon: "shot", ammo: { max: 2, reload: 420, mode: "all" },
       use: { for: "poke", at: [24, 130], weight: 3.8 },
-      start: 12, total: 48, move: "stop", slip: 0.94, face: "follow", camera: cam.wide(6, 40, { dolly: 1.12 }),
+      start: 12, total: 48, move: "stop", slip: 0.94, face: "follow",
       spawns: spread(7, closing).flat(),
     }],
     spShot: {
       id: "ballast.spshot", label: "積み替え", help: "重りを前と後ろで動かす。前は落ちるのが速くなり、後ろは銃が強くなる。空船のあいだは重りを呼び戻す", weapon: "special",
       use: { for: "power", at: [0, 400], weight: 0.34 },
-      start: 7, total: 20, move: "stop", slip: 0.97, face: "keep", mode: { toggle: true }, camera: cam.pose(14, { ease: 6, back: 18, dolly: 0.84, orbit: -18, rise: -5, fov: 0 }),
+      start: 7, total: 20, move: "stop", slip: 0.97, face: "keep", mode: { toggle: true },
       lever: {
         back: {
           id: "ballast.spshot.back", label: "投げ荷", help: "4つの重りをまとめて投げ捨てる。12秒だけ身軽になる。重りは地面に7秒残り、近づいた敵の足元で弾ける", weapon: "shot", ammo: { max: 1, reload: 720, mode: "all" },
           use: { for: "poke", at: [20, 110], weight: 2 },
-          start: 13, total: 40, move: "stop", slip: 0.95, face: "follow", mode: { set: 2, frames: 720 }, camera: cam.burst(13),
+          start: 13, total: 40, move: "stop", slip: 0.95, face: "follow", mode: { set: 2, frames: 720 },
           spawns: [-15, -5, 5, 15].map((a, i) => ({ at: 13 + (i % 2) * 3, from: [-a * 0.14, 9, 3], yaw: a * DEG, shot: weight(52, { kind: "lob", blast: undefined, life: 110, leave: cargo }) })),
         },
       },
@@ -98,14 +97,14 @@ export const ballast: MachineSpec = {
     spMelee: {
       id: "ballast.spmelee", label: "錘引き", help: "重りを放り、引かれる勢いでレバーの向きへ跳ぶ。跳んだ先に敵がいれば、重りごとぶつかる", weapon: "special", ammo: { max: 2, reload: 420, mode: "each" }, cost: 600,
       use: { for: "flee", at: [0, 80], weight: 1.8 },
-      start: 6, total: 32, move: "stop", slip: 0.96, face: "lever", camera: cam.wide(2, 26, { dolly: 1.1 }),
+      start: 6, total: 32, move: "stop", slip: 0.96, face: "lever",
       glide: { from: 2, to: 22, speed: 3.3, toward: "lever", lift: 0.2 },
       blow: stage({ dmg: 72, corr: 0.2, down: 2, start: 6, active: 16, total: 32, hit: "knock", launch: [1.4, 1], reach: 12.5, arc: 80 * DEG }),
       lever: {
         back: {
           id: "ballast.spmelee.back", label: "反動跳び", help: "二丁の反動でレバーの向きへ跳び退きながら撃つ", weapon: "shot", cost: 800,
           use: { for: "flee", at: [0, 70], weight: 5.3 },
-          start: 5, total: 30, move: "stop", slip: 0.97, face: "follow", camera: cam.wide(2, 24, { dolly: 1.1 }),
+          start: 5, total: 30, move: "stop", slip: 0.97, face: "follow",
           glide: { from: 2, to: 20, speed: 2.7, toward: "lever", lift: 1.25 },
           spawns: spread(3, (i) => sides((s): Spawn => ({ at: 5 + i * 4, from: [s * GUN[0], GUN[1], GUN[2]], shot: round(14, { flinch: 0.5 }) }))).flat(),
         },
@@ -114,20 +113,20 @@ export const ballast: MachineSpec = {
     chargeShot: {
       id: "ballast.cs", label: "鉛玉", help: "重りを1つ振りかぶって投げつける。連射で止めた相手へつながる", weapon: "shot",
       use: { for: "punish", at: [14, 140], weight: 3.4 },
-      start: 12, total: 44, move: "stop", slip: 0.93, face: "follow", camera: cam.burst(12),
+      start: 12, total: 44, move: "stop", slip: 0.93, face: "follow",
       spawns: [{ at: 12, from: [3, 14, 6], shot: weight(90, { corr: 0.35, down: 3, speed: 5.8, home: 0.34 * DEG, radius: 2.2, blast: 8 }) }],
     },
     super: {
       id: "ballast.super", label: "総投錨", help: "覚醒中の一度きり。4つの重りが巨大な錘になって頭上から落ちる", weapon: "shot",
       use: { for: "punish", at: [16, 152], weight: 1.5 },
-      start: 26, total: 92, move: "stop", face: "follow", armor: { from: 1, to: 40 }, noDash: true, camera: cam.reveal(20, 84, { dolly: 1.24, rise: -6 }),
+      start: 26, total: 92, move: "stop", face: "follow", armor: { from: 1, to: 40 }, noDash: true,
       spawns: spread(4, (i) => ({ at: 26 + i * 9, over: 112, from: [[0, 7, -7, 0][i]!, 0, [0, 4, 4, 0][i]!], shot: weight(i < 3 ? 78 : 120, { corr: 0.12, down: i < 3 ? 0.9 : 5, hit: i < 3 ? "stagger" : "hard", speed: 5.4, home: 0, radius: 4, blast: 13, life: 60 }) })),
     },
   },
   melee: {
-    n: swing("ballast.n", "鉛拳 二段", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 13, camera: cam.cut(44) }), stage({ dmg: 78, corr: 0.18, down: 1.3, start: 12, total: 45, hit: "knock", launch: [2.1, 0.7], camera: cam.finish(38) })], { approach: 14, hold: 11.5, rush: 22, speed: 2.8 }),
-    f: swing("ballast.f", "錘突き", [stage({ dmg: 81, corr: 0.22, down: 1.9, start: 13, total: 46, hit: "knock", launch: [2.6, 0.4], lunge: 2.2, camera: cam.finish(38, { orbit: 48, dolly: 0.8 }) })], { approach: 14, hold: 11.5, rush: 25, speed: 3 }),
-    s: swing("ballast.s", "振り子 二段", [stage({ dmg: 54, corr: 0.2, down: 1.7, start: 14, arc: 110 * DEG, reach: 15.5, camera: cam.cut(48) }), stage({ dmg: 66, corr: 0.18, down: 1.3, start: 12, total: 45, arc: 110 * DEG, reach: 15.5, hit: "knock", launch: [1.2, 1.1], camera: cam.finish(38, { orbit: 54 }) })], { approach: 14, hold: 11.5, rush: 18, speed: 2.6, bend: 4.4 * DEG }),
+    n: swing("ballast.n", "鉛拳 二段", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 13 }), stage({ dmg: 78, corr: 0.18, down: 1.3, start: 12, total: 45, hit: "knock", launch: [2.1, 0.7] })], { approach: 14, hold: 11.5, rush: 22, speed: 2.8 }),
+    f: swing("ballast.f", "錘突き", [stage({ dmg: 81, corr: 0.22, down: 1.9, start: 13, total: 46, hit: "knock", launch: [2.6, 0.4], lunge: 2.2 })], { approach: 14, hold: 11.5, rush: 25, speed: 3 }),
+    s: swing("ballast.s", "振り子 二段", [stage({ dmg: 54, corr: 0.2, down: 1.7, start: 14, arc: 110 * DEG, reach: 15.5 }), stage({ dmg: 66, corr: 0.18, down: 1.3, start: 12, total: 45, arc: 110 * DEG, reach: 15.5, hit: "knock", launch: [1.2, 1.1] })], { approach: 14, hold: 11.5, rush: 18, speed: 2.6, bend: 4.4 * DEG }),
     b: pounce("ballast.b", "底荷落とし", "跳び上がり、重りを足元へ束ねて相手の上へ落ちる", { lift: 1.4, speed: 2.4, sink: 3.3 }, { dmg: 80, reach: 14.5 }),
     d: through("ballast.d", "流し錘", 3.4, { dmg: 73, corr: 0.2, start: 16, reach: 14.5, launch: [0.9, 1] }, { rush: 20, speed: 3.2, approach: 44 }),
   },
