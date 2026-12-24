@@ -836,7 +836,13 @@ export class Motion {
     this.unship(true);
     const root = b["root"]!;
     if (this.folded < 1) {
-      const away = this.stow > 0.3 ? b["gun"] : this.dock && b["blade"];
+      const gun = b["gun"];
+      const drawn = this.stow > 0.3 && this.p.blade <= 0.5;
+      if (gun && drawn) {
+        gun.position.copy(body.rest["gun"]!);
+        gun.quaternion.identity();
+      }
+      const away = drawn ? undefined : this.stow > 0.3 ? gun : this.dock && b["blade"];
       const size = away?.scale.x ?? 1;
       away?.scale.setScalar(NIL);
       this.floats?.ghost(NIL);

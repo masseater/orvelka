@@ -77,7 +77,7 @@ export const RULES: readonly Rule[] = [
   { move: "bugle", by: "turn", with: ["bugle"], from: ["chest", "head", "pauldronR", "shoulderR", "elbowR"], limit: 0.7 },
   { move: "piper", by: "turn", with: ["piper"], from: ["chest", "head", "pauldronL", "shoulderL", "elbowL", "bugle"], limit: 0.7 },
   { move: "piper", by: "slide", with: ["piper"], from: ["pauldronL", "chest", "head"], limit: 1.4 },
-  { move: "tailA", by: "turn", with: ["tailA", "tailB"], from: ["head", "chest"], limit: 1.1 },
+  { move: "tailA", by: "turn", with: ["tailA", "tailB"], from: ["head", "chest"], limit: 1.35 },
   { move: "tailB", by: "turn", with: ["tailB"], from: ["chest"], limit: 0.9 },
   { move: "tailC", by: "turn", with: ["tailC"], from: ["chest", "pelvis", "hipL", "hipR"], limit: 1 },
   { move: "hoistA", by: "turn", with: ["hoistA", "hoistB", "hoistC"], from: ["chest", "pauldronL", "shoulderL", "elbowL", "skirtSL"], limit: 0.8 },
