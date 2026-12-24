@@ -395,7 +395,7 @@ describe("弾が残す物", () => {
     r.play(["5*30"]);
     const [ally, foe] = [hurt(r, 1, BOAT), hurt(r, 2, BOAT)];
     expect(foe.length).toBeGreaterThan(0);
-    expect(ally[0]).toBe(Math.ceil(foe[0]! * SYSTEM.damage.onAlly));
+    expect(ally[0]).toBe(Math.ceil(fire!.spec.dmg * SYSTEM.damage.onAlly));
     r.play([`5*${fire!.spec.life}`]);
     expect(blazes(r)).toEqual([]);
   });

@@ -172,7 +172,8 @@ export class Cpu {
       m.halted++;
       return packPad(me.input as Pad);
     }
-    const seen = this.eyes.watch(w, me, this.skill, 1 + this.stress * this.wits.heat.slow, w.frame - m.halted);
+    const here: Place = { stage: w.stage, frame: w.frame - m.halted };
+    const seen = this.eyes.watch(w, me, this.skill, 1 + this.stress * this.wits.heat.slow, here.frame);
     if (w.over) return NEUTRAL;
     if (m.wait > 0) m.wait--;
     if (m.muse > 0) m.muse--;
@@ -183,17 +184,17 @@ export class Cpu {
     if (m.keen > 0) m.keen--;
     if (m.till > 0) m.till--;
     m.heat = Math.max(0, m.heat - this.wits.heat.cool);
-    this.feel(w, me, seen);
+    this.feel(w, me, seen, here.frame);
     if (!alive(me)) {
       this.forget();
       m.held = 0;
       m.heat = 0;
       return NEUTRAL;
     }
-    return this.press(me, isReacting(me) ? this.suffer(w, me, seen) : this.fight(w, me, seen));
+    return this.press(me, isReacting(me) ? this.suffer(here, me, seen) : this.fight(here, me, seen));
   }
 
-  private feel(w: World, me: Fighter, seen: Sight): void {
+  private feel(w: World, me: Fighter, seen: Sight, now: number): void {
     const m = this.m;
     const foes = w.fighters.filter((f) => f.team !== me.team);
     const cut = me.mHits > m.hits ? foes.filter((f, i) => f.hp < m.hps[i]!) : [];
@@ -202,8 +203,8 @@ export class Cpu {
     if (v && d) {
       const { blows } = strokeOf(d, me.mStage);
       const rate = downRate(me, isMelee(d) || d.blow !== undefined);
-      const fresh = blows.slice(Math.min(m.hits, blows.length - 1), me.mHits).map((b) => ({ at: w.frame, slot: v.slot, blow: { ...b, at: 0, down: b.down * rate } }));
-      m.struck = [...m.struck, ...fresh].filter((q) => q.at > w.frame - seen.lag);
+      const fresh = blows.slice(Math.min(m.hits, blows.length - 1), me.mHits).map((b) => ({ at: now, slot: v.slot, blow: { ...b, at: 0, down: b.down * rate } }));
+      m.struck = [...m.struck, ...fresh].filter((q) => q.at > now - seen.lag);
       const mine = m.struck.filter((q) => q.slot === v.slot).map((q) => q.blow);
       m.wound = { ...land({ blows: mine, free: 0, bound: true }, seen.foes.find((f) => f.slot === v.slot)!.wound, 1), at: 0, gain: 0 };
     }
