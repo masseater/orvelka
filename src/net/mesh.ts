@@ -84,6 +84,7 @@ interface Peer {
 
 export class Mesh implements Connection {
   readonly me: string;
+  readonly siteTime = siteTime;
   private readonly attempts: Attempts;
   private readonly relayWatch: RelayWatch;
   private readonly room: TrysteroRoom;

@@ -40,7 +40,7 @@ export interface Ending {
 }
 
 const FRAME_MS = 1000 / 60;
-const REOPENS_AFTER_MS = 4000;
+const REOPENS_AFTER_MS = { founder: 4000, guest: 8000 };
 const RESULT_SCREEN_AFTER_FRAMES = 150;
 const WALL_CLOCK_START = 1.8e12;
 
@@ -61,6 +61,7 @@ export class Player {
   overturned = 0;
   reloads = 0;
   private sleptMs = 0;
+  private clockBeforeReload = 0;
   private decidedAtMost = { bout: 0, frames: 0 };
   private endingToCome: Ending | null = null;
   private readonly cpus = new Map<number, Cpu>();
@@ -78,7 +79,7 @@ export class Player {
   }
 
   clock(): number {
-    return this.network.now * (this.traits.clockSpeed ?? 1) + (this.traits.clockOffset ?? 0) + 1e6 - this.sleptMs;
+    return this.network.now * (this.traits.clockSpeed ?? 1) + (this.traits.clockOffset ?? 0) + 1e6 - this.sleptMs - this.clockBeforeReload;
   }
 
   sleep(ms: number): void {
@@ -91,7 +92,7 @@ export class Player {
     const { hands = 1, machine = letter * 5, inputDelay = 2 } = this.traits;
     return new Room(this.transport(), {
       rev: 1, name: this.id, hands: Array.from({ length: hands }, (_, i) => ({ machine: (machine + i * 3) % MACHINES.length, burst: ((letter + i) % 4) as BurstId })), openAfterMs, leadTime: () => 1500, inputDelay: () => inputDelay,
-      now: () => this.clock(), wallClock: () => WALL_CLOCK_START + this.network.now + this.wallClockError, random: () => this.network.random(),
+      now: () => this.clock(), wallClock: () => WALL_CLOCK_START + this.network.now + (this.traits.clockOffset ?? 0) + this.wallClockError, random: () => this.network.random(),
     });
   }
 
@@ -108,7 +109,8 @@ export class Player {
 
   reload(): void {
     this.heldWhileFrozen = [];
-    this.room = this.enterRoom(this.traits.opensRoom ? REOPENS_AFTER_MS : Number.POSITIVE_INFINITY);
+    this.clockBeforeReload += this.clock();
+    this.room = this.enterRoom(REOPENS_AFTER_MS[this.traits.opensRoom ? "founder" : "guest"]);
     this.cpus.clear();
     this.reloads++;
     this.loading.bout = 0;

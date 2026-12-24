@@ -210,9 +210,9 @@ describe("部屋の決まり", () => {
 });
 
 describe("部屋の進行", () => {
-  const lobby = (seed: number): { network: Network; players: Player[] } => {
+  const lobby = (seed: number, ids = ["a", "b", "c", "d"]): { network: Network; players: Player[] } => {
     const network = new Network(seed, wifi);
-    const players = ["a", "b", "c", "d"].map((id, i) => new Player(network, id, { opensRoom: !i, getsReady: false }));
+    const players = ids.map((id, i) => new Player(network, id, { opensRoom: !i, getsReady: false, clockOffset: i * 5000 }));
     for (const [i, p] of players.entries()) for (const other of players.slice(i + 1)) network.at(100 + i * 300, () => network.connect(p.id, other.id));
     network.run(3000);
     return { network, players };
@@ -246,6 +246,23 @@ describe("部屋の進行", () => {
       cutAndReconnectEveryone({ network, players });
       network.run(network.now + 2000);
       expect(players.map((p) => [p.room.host, p.room.table!.members.length]), `${seed}`).toEqual(players.map(() => [players.find((p) => p.room.isHost)!.room.no, 4]));
+    }
+  });
+
+  test("部屋で待つ6人全員の回線が切れ、組ごとにばらばらの時刻につながり直しても、最後の組がつながって3秒で全員が1つの部屋にそろう", () => {
+    for (const seed of [30, 176, 218]) {
+      const { network, players } = lobby(seed, ["a", "b", "c", "d", "e", "f"]);
+      const cutAt = network.now;
+      const everyoneIsBackAt = cutAt + 16500;
+      for (const p of players) network.cutFromSite(p.id, cutAt + 15000);
+      for (const [i, p] of players.entries()) for (const other of players.slice(i + 1)) {
+        const backAt = everyoneIsBackAt - network.random() * 1500;
+        network.cut(p.id, other.id, backAt);
+        network.at(cutAt + 10000, () => network.dropConnection(p.id, other.id));
+        network.at(backAt, () => network.connect(p.id, other.id));
+      }
+      network.run(everyoneIsBackAt + 3000);
+      expect(players.map((p) => [p.room.host, p.room.table!.members.length]), `${seed}`).toEqual(players.map(() => [players.find((p) => p.room.isHost)!.room.no, 6]));
     }
   });
 

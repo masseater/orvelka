@@ -490,6 +490,37 @@ test("部屋を作った人がページをすばやく読み直しても、ほ�
   }
 });
 
+test("部屋を作った人がページを読み直し、つながるまでに1人で部屋を開き直していても、ほかの3人の試合は続き、元の席に戻る", () => {
+  const match = onlineMatch(227, wifi, 4);
+  const [host, ...rest] = match.players;
+  match.afterStart(9000, () => match.network.vanish(host!.id));
+  match.afterStart(10000, () => host!.reload());
+  match.afterStart(16000, () => {
+    expect([host!.room.isHost, host!.room.table!.members.length]).toEqual([true, 1]);
+    for (const p of rest) match.network.connect(p.id, host!.id);
+  });
+  match.runTo(20000);
+  expect(followOneHost(match.players)).toBe(true);
+  expect(slotOf(host!)).toBe(host!.bouts[0]!.ownSlots[0]);
+  expectUnharmed(rest);
+});
+
+test("まとめ役と直接つながらない人がページを読み直しても、席を失わない", () => {
+  const match = onlineMatch(228, wifi, 4);
+  const [host, near, far, reader] = match.players;
+  match.network.cut(host!.id, reader!.id, 1e9);
+  match.afterStart(9000, () => match.network.vanish(reader!.id));
+  match.afterStart(10000, () => {
+    reader!.reload();
+    for (const p of [near, far]) match.network.connect(p!.id, reader!.id);
+  });
+  match.runTo(9000);
+  const { no } = reader!.room;
+  finish(match);
+  expect([reader!.room.no, host!.room.isGone(no)]).toEqual([no, false]);
+  expectSameResult(match.players);
+});
+
 test("まとめ役の回線が1.2秒あまり途切れ、引き継ぎと戻りがすれ違っても、0.5秒で全員が同じ人に従う", () => {
   for (let last = 1190; last <= 1640; last += 30) {
     const match = onlineMatch(225, wifi, 4);
@@ -735,7 +766,7 @@ test("部屋が分かれているあいだに見学者が見た決着が、合�
   expectSameResult(four);
 });
 
-test("名簿から外れた見学者が決着のあとに戻っても、まとめ役を名乗らず、記録の残りを受け取って同じ結果を見る", () => {
+test("名簿から外れた見学者が決着のあとに戻っても、まとめ役を名乗らず、記録の残りを3秒で受け取って同じ結果を見る", () => {
   const match = onlineMatch(98, wifi, 5);
   match.network.run(5000);
   const late = match.players.find((p) => p.room.no === 5)!;
@@ -749,7 +780,7 @@ test("名簿から外れた見学者が決着のあとに戻っても、まと�
   const { reignCount } = four[0]!.room;
   match.network.heal(late.id);
   for (const other of four) match.network.connect(other.id, late.id);
-  match.network.run(match.network.now + 12000);
+  match.network.run(match.network.now + 3000);
   expectSameResult(match.players);
   expect(late.room.reignCount).toBe(reignCount);
 });

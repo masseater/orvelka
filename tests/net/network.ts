@@ -249,6 +249,7 @@ export class Network {
       sendLossy: (to, bytes) => void (isLive() && connectedTo.has(to) && this.sendLossy(me, to, bytes)),
       sendReliable: (to, text) => void (isLive() && connectedTo.has(to) && this.sendReliable(me, to, text)),
       probeSite: () => this.probeSite(me),
+      siteTime: () => this.now,
       close: () => {
         if (!isLive()) return;
         for (const other of connectedTo) this.at(this.now + FAREWELL_TAKES_MS, () => this.disconnect(other, me));

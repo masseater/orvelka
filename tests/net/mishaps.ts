@@ -2,7 +2,7 @@ import { MACHINES } from "../../src/tuning.ts";
 import { Network, type Quality } from "./network.ts";
 import { Player, recomputedHash } from "./player.ts";
 
-const QUICKEST_RELOAD_MS = 1000;
+const PAGE_LOADS_IN_MS = 1000;
 const CONNECTION_DIES_AFTER_MS = 10000;
 
 export interface Mishaps {
@@ -86,14 +86,14 @@ export function randomMishaps(seed: number, { long = false, many = false }: Seas
     else x.frozenUntil = network.now + last;
   };
   const reload = (x: Player, last: number): void => {
-    const takes = Math.max(QUICKEST_RELOAD_MS, last);
-    note(`${x.id} が読み直す（${Math.round(takes)}ms）`, x);
+    const connectsAfter = Math.max(PAGE_LOADS_IN_MS, last);
+    note(`${x.id} が読み直す（つながるまで ${Math.round(connectsAfter)}ms）`, x);
     network.vanish(x.id);
     reloading.add(x);
-    x.frozenUntil = network.now + takes + 1;
-    network.at(network.now + takes, () => {
+    x.frozenUntil = network.now + PAGE_LOADS_IN_MS + 1;
+    network.at(network.now + PAGE_LOADS_IN_MS, () => x.reload());
+    network.at(network.now + connectsAfter, () => {
       reloading.delete(x);
-      x.reload();
       for (const p of players) if (p !== x && !dead.has(p)) network.connect(p.id, x.id);
     });
   };

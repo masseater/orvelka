@@ -1,7 +1,8 @@
 import type { Reader, Writer } from "./bytes.ts";
+import type { Member } from "./table.ts";
 
 const COUNT_EVERY_MS = 100;
-const COUNT_WRAPS_AT = 2 ** 27;
+const COUNT_WRAPS_AT = 2 ** 31;
 
 interface Pulse {
   count: number;
@@ -11,30 +12,35 @@ interface Pulse {
 }
 
 export interface Beat {
-  me: number;
-  sender: number | undefined;
+  sender: string;
   isNewest: boolean;
+  knownByNumber: readonly Member[];
   hostBeat: number;
   hostBeatCounts: boolean;
 }
 
 export class Pulses {
-  private readonly pulses = new Map<number, Pulse>();
+  private pulses = new Map<string, Pulse>();
+  private readonly pageOpenedAt: number;
 
-  expect(no: number, now: number): void {
-    if (!this.pulses.has(no)) this.pulses.set(no, { count: 0, heardAt: now, hearsHost: false, hostBeat: 0 });
+  constructor(pageOpenedAt: number) {
+    this.pageOpenedAt = pageOpenedAt;
   }
 
-  heardAt(no: number): number {
-    return this.pulses.get(no)?.heardAt ?? Number.NEGATIVE_INFINITY;
+  listenTo(others: readonly Member[], now: number): void {
+    this.pulses = new Map(others.map(({ id }) => [id, this.pulses.get(id) ?? { count: 0, heardAt: now, hearsHost: false, hostBeat: 0 }]));
   }
 
-  hearsHost(no: number): boolean {
-    return !!this.pulses.get(no)?.hearsHost;
+  heardAt(id: string): number {
+    return this.pulses.get(id)?.heardAt ?? Number.NEGATIVE_INFINITY;
   }
 
-  hasHeardHostBeat(no: number, beat: number): boolean {
-    return this.hearsHost(no) && this.pulses.get(no)!.hostBeat >= beat;
+  hearsHost(id: string): boolean {
+    return !!this.pulses.get(id)?.hearsHost;
+  }
+
+  hasHeardHostBeat(id: string, beat: number): boolean {
+    return this.hearsHost(id) && this.pulses.get(id)!.hostBeat >= beat;
   }
 
   forgetWhoHearsHost(): void {
@@ -45,24 +51,29 @@ export class Pulses {
     for (const p of this.pulses.values()) p.heardAt = Math.min(now, p.heardAt + ms);
   }
 
-  write(w: Writer, now: number, me: number, iHearHost: boolean, relayed: readonly number[]): void {
-    const write = (no: number, count: number, hearsHost: boolean): void => {
+  write(w: Writer, now: number, iHearHost: boolean, relayed: readonly Member[]): void {
+    const writePulse = (count: number, hearsHost: boolean): void => w.count(count * 2 + Number(hearsHost));
+    writePulse(Math.floor((this.pageOpenedAt + now) / COUNT_EVERY_MS) % COUNT_WRAPS_AT, iHearHost);
+    w.byte(relayed.length);
+    for (const { no, id } of relayed) {
       w.count(no);
-      w.count(count * 2 + Number(hearsHost));
-    };
-    w.byte(relayed.length + 1);
-    for (const no of relayed) write(no, this.pulses.get(no)!.count, this.hearsHost(no));
-    write(me, Math.floor(now / COUNT_EVERY_MS) % COUNT_WRAPS_AT, iHearHost);
+      writePulse(this.pulses.get(id)!.count, this.hearsHost(id));
+    }
   }
 
-  read(r: Reader, now: number, { me, sender, isNewest, hostBeat, hostBeatCounts }: Beat): void {
+  read(r: Reader, now: number, { sender, isNewest, knownByNumber, hostBeat, hostBeatCounts }: Beat): void {
+    const readPulse = (): Pulse => {
+      const packed = r.count();
+      return { count: packed >>> 1, heardAt: now, hearsHost: hostBeatCounts && (packed & 1) === 1, hostBeat };
+    };
+    const own = readPulse();
+    if (isNewest && this.pulses.has(sender)) this.pulses.set(sender, own);
     for (let n = r.byte(); n > 0; n--) {
       const no = r.count();
-      const packed = r.count();
-      const count = packed >>> 1;
-      const saysHearsHost = (packed & 1) === 1;
-      const isNews = no === sender ? isNewest : count > (this.pulses.get(no)?.count ?? -1);
-      if (no !== me && isNews) this.pulses.set(no, { count, heardAt: now, hearsHost: hostBeatCounts && saysHearsHost, hostBeat });
+      const relayed = readPulse();
+      const id = knownByNumber.find((m) => m.no === no)?.id ?? "";
+      const known = this.pulses.get(id);
+      if (known && relayed.count > known.count) this.pulses.set(id, relayed);
     }
   }
 }

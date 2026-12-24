@@ -93,7 +93,7 @@ export class Room {
   private readonly createdAt: number;
   private readonly peers = new Map<string, Peer>();
   private readonly farewells = new Set<string>();
-  private readonly pulses = new Pulses();
+  private readonly pulses: Pulses;
   private readonly ownLine: OwnLine;
 
   private succession: Succession | null = null;
@@ -104,7 +104,7 @@ export class Room {
   private aboutToTakeOver = false;
   private claimForwardedAt = Number.NEGATIVE_INFINITY;
 
-  private followers: readonly number[] = [];
+  private followers: readonly Member[] = [];
   private followedAt = 0;
   private keepsBeating = false;
   private rollCall = { startedAt: Number.NaN, hostBeat: 0 };
@@ -129,6 +129,7 @@ export class Room {
     this.ownLine = new OwnLine(transport);
     this.hostHeardAt = this.activeAt = this.createdAt = options.now();
     this.wallClockLead = options.wallClock() - options.now();
+    this.pulses = new Pulses(this.wallClockLead);
     if (!options.openAfterMs) this.openRoom();
     transport.listen({
       connected: (id) => this.peerConnected(id),
@@ -211,7 +212,7 @@ export class Room {
   }
 
   silentFor(no: number): number {
-    return no === this.no ? 0 : this.options.now() - this.pulses.heardAt(no);
+    return no === this.no ? 0 : this.options.now() - this.pulses.heardAt(this.member(no)?.id ?? "");
   }
 
   isHeard(no: number): boolean {
@@ -241,9 +242,9 @@ export class Room {
   private watchOwnLine(now: number): void {
     const { boutCount, bout } = this.table!;
     const away = new Map<number, { silent: boolean }>();
-    for (const { no } of this.others) {
+    for (const { no, id } of this.others) {
       const silent = this.silentFor(no) > CHECK_OWN_LINE_AFTER_MS[this.mode];
-      if (!this.hasLeft(no) && (silent || !this.pulses.hearsHost(no))) away.set(no, { silent });
+      if (!this.hasLeft(no) && (silent || !this.pulses.hearsHost(id))) away.set(no, { silent });
     }
     this.ownLine.watch(now, { boutCount, boutIsOn: !!bout, away, isMember: (no) => !!this.member(no) });
   }
@@ -287,9 +288,9 @@ export class Room {
   }
 
   private openRoom(): void {
-    const { name, hands, now, random } = this.options;
+    const { name, hands, random } = this.options;
     this.table = newTable(this.transport.me, name, hands);
-    this.succession = firstSuccession(this.no, Math.floor(now() / 1000) % 2 ** 31, Math.floor(random() * 2 ** 32));
+    this.succession = firstSuccession(this.no, Math.floor(this.transport.siteTime() / 1000), Math.floor(random() * 2 ** 32));
     this.isHost = true;
     this.applyTable();
   }
@@ -386,10 +387,10 @@ export class Room {
   }
 
   private applyTable(): void {
-    const { members, bout: plan, startsAt, lastResult } = this.table!;
+    const { bout: plan, startsAt, lastResult } = this.table!;
     const now = this.options.now();
     this.tableChangedAt = now;
-    for (const m of members) this.pulses.expect(m.no, now);
+    this.pulses.listenTo(this.others, now);
     if (this.bout && ![plan?.id, lastResult?.bout].includes(this.bout.plan.id)) this.bout = null;
     const isInIt = !!this.bout && this.bout.plan.id === plan?.id && this.bout.me === this.no;
     if (!plan || startsAt === null || this.no < 0 || isInIt) return;
@@ -431,8 +432,8 @@ export class Room {
     if (!isUnderway) this.rollCall = { startedAt: now, hostBeat: this.hostBeat + 1 };
     const { startedAt, hostBeat } = this.rollCall;
     const unknownOrMine = [0, ...this.succession!.reigns.map((r) => r.id)];
-    const mayFollowMe = this.others.filter((m) => !this.isGone(m.no) && unknownOrMine.includes(this.peers.get(m.id)?.reign ?? 0)).map((m) => m.no);
-    const answered = mayFollowMe.filter((no) => this.pulses.hasHeardHostBeat(no, hostBeat));
+    const mayFollowMe = this.others.filter((m) => !this.isGone(m.no) && unknownOrMine.includes(this.peers.get(m.id)?.reign ?? 0));
+    const answered = mayFollowMe.filter((m) => this.pulses.hasHeardHostBeat(m.id, hostBeat));
     const renewed = this.claimWith(answered);
     if (outranks(renewed, claim)) {
       this.beginReign(renewed);
@@ -461,7 +462,7 @@ export class Room {
     this.followers = [];
   }
 
-  private claimWith(followers: readonly number[]): Succession {
+  private claimWith(followers: readonly Member[]): Succession {
     return succeededBy(this.succession!, { host: this.no, support: this.supportFrom(followers), nthBout: this.table!.boutCount, fromFrame: this.undecidedFrom });
   }
 
@@ -471,12 +472,12 @@ export class Room {
     return bout ? 0 : AFTER_LAST_FRAME;
   }
 
-  private supportFrom(followers: readonly number[]): number {
+  private supportFrom(followers: readonly Member[]): number {
     const proof = this.ownLine.workedWhileOthersWereAway ?? followers.length > 0 ? "proven" : "unproven";
     const supportOf = (no: number): number => (this.plays(no) ? PLAYER_SUPPORT : SPECTATOR_SUPPORT)[proof];
     const missedTheEnd = !!this.bout && !this.bout.over && this.bout.plan.id !== this.table!.bout?.id;
     const justWoke = !Number.isNaN(this.wokeAt);
-    return followers.reduce((sum, no) => sum + supportOf(no), missedTheEnd || justWoke ? 0 : supportOf(this.no));
+    return followers.reduce((sum, { no }) => sum + supportOf(no), missedTheEnd || justWoke ? 0 : supportOf(this.no));
   }
 
   private takeOverWhenHostIsLost(now: number): void {
@@ -525,12 +526,12 @@ export class Room {
   }
 
   private beatWhileFollowed(now: number): void {
-    const near = this.others.filter((m) => this.silentFor(m.no) < MEMBER_HEARD_WITHIN_MS[this.mode]).map((m) => m.no);
+    const near = this.others.filter((m) => this.silentFor(m.no) < MEMBER_HEARD_WITHIN_MS[this.mode]);
     this.keepsBeating = near.length > 0 || now - this.followedAt < LOST_AFTER_MS[this.mode] || this.nobodyIsLeftToDisagree;
     if (this.keepsBeating) this.hostBeat++;
-    this.followers = near.filter((no) => this.pulses.hearsHost(no));
+    this.followers = near.filter((m) => this.pulses.hearsHost(m.id));
     if (!this.followers.length) return;
-    this.followedAt = Math.max(...this.followers.map((no) => this.pulses.heardAt(no)));
+    this.followedAt = Math.max(...this.followers.map((m) => this.pulses.heardAt(m.id)));
     this.wokeAt = Number.NaN;
   }
 
@@ -631,7 +632,7 @@ export class Room {
 
   advanceBout(to: number, read: (slot: number) => number): Advance {
     const now = this.options.now();
-    const playersFollow = this.followers.some((no) => this.plays(no));
+    const playersFollow = this.followers.some((m) => this.plays(m.no));
     if (this.isHost && this.siteReached && !playersFollow) this.bout!.countOwnInputs(now);
     return this.bout!.advance(now, to, read, this.jury(now));
   }
@@ -652,7 +653,7 @@ export class Room {
       const silence = now - peer.link.heardAt;
       if (no === undefined || silence > LOST_AFTER_MS.bout) continue;
       witnesses.add(no);
-      isFollowed ||= silence < HOST_HEARD_WITHIN_MS.bout && peer.reign === reign && this.pulses.hearsHost(no);
+      isFollowed ||= silence < HOST_HEARD_WITHIN_MS.bout && peer.reign === reign && this.pulses.hearsHost(peer.id);
     }
     if (isFollowed) return { witnesses, hostIsAlone: false };
     const hostIsAlone = this.nobodyIsLeftToDisagree && now - this.followedAt > LOST_AFTER_MS.bout;
@@ -700,16 +701,21 @@ export class Room {
       this.writeReign(w, peer);
       w.count(this.hostBeat);
       const iHearHost = this.isHost ? this.keepsBeating : this.host !== this.no && now - this.hostHeardAt < HOST_HEARD_WITHIN_MS[this.mode];
-      this.pulses.write(w, now, this.no, iHearHost, this.others.filter((m) => this.silentFor(m.no) < RELAY_PULSES_WITHIN_MS).map((m) => m.no));
+      this.pulses.write(w, now, iHearHost, this.others.filter((m) => this.silentFor(m.no) < RELAY_PULSES_WITHIN_MS));
       if (this.bout && to !== undefined) this.bout.write(w, to);
     }
     this.transport.sendLossy(peer.id, w.done());
   }
 
   private beatEveryMs(to: number | undefined): number {
-    if (!this.bout || this.table?.bout?.id !== this.bout.plan.id) return BEAT_EVERY_MS.lobby;
-    const { seats } = this.bout.plan;
-    return seats.includes(this.no) && seats.includes(to!) ? BEAT_EVERY_MS.player : BEAT_EVERY_MS.spectator;
+    const { bout } = this;
+    if (!bout) return BEAT_EVERY_MS.lobby;
+    const { id, seats } = bout.plan;
+    const isUnderway = this.table?.bout?.id === id;
+    if (isUnderway) return seats.includes(this.no) && seats.includes(to!) ? BEAT_EVERY_MS.player : BEAT_EVERY_MS.spectator;
+    const theirs = bout.decidedUntilOf(to!);
+    const catchesUp = theirs > 0 && theirs < bout.decidedUntil;
+    return catchesUp ? BEAT_EVERY_MS.spectator : BEAT_EVERY_MS.lobby;
   }
 
   private writeReign(w: Writer, peer: Peer): void {
@@ -756,8 +762,8 @@ export class Room {
     const sameReign = reign === currentReign(this.succession!).id;
     const hostBeat = r.count();
     if (sameReign && !this.isHost && hostBeat > this.hostBeat) this.hearHostBeat(hostBeat, now);
+    this.pulses.read(r, now, { sender: peer.id, isNewest, knownByNumber: sameReign ? this.others : [], hostBeat, hostBeatCounts: sameReign && hostBeat >= this.hostBeatsCountFrom });
     const sender = this.memberWithId(peer.id)?.no;
-    this.pulses.read(r, now, { me: this.no, sender, isNewest, hostBeat, hostBeatCounts: sameReign && hostBeat >= this.hostBeatsCountFrom });
     if (sender !== undefined && this.bout && r.left && r.hash() === this.bout.plan.id) this.bout.read(r, sender, sameReign, peer.link.clockOffset, now);
   }
 

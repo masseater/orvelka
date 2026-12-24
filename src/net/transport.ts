@@ -16,6 +16,7 @@ export interface Transport {
   sendLossy(to: string, bytes: Uint8Array<ArrayBuffer>): void;
   sendReliable(to: string, text: string): void;
   probeSite(): SiteProbe;
+  siteTime(): number;
   listen(listener: Listener): void;
   close(): void;
 }
