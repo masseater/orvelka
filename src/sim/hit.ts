@@ -1,10 +1,12 @@
 import { SYSTEM, type Fells, type Grip, type HitKind, type MeleeStage } from "../tuning.ts";
 import { atan2, clamp, cos, len2, sin, wrap } from "./math.ts";
+import { spinOf } from "./course.ts";
 import { groundAt } from "./stage.ts";
 import { limp } from "./rouse.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, burstOf, bySlot, emit, isReacting, meleeOf, spec } from "./state.ts";
 
 const R = SYSTEM.react;
+const SWEPT = SYSTEM.melee.swept;
 
 export interface Pose {
   x: number;
@@ -279,6 +281,7 @@ export function hurtShot(w: World, q: Shot, dmg: number): void {
 export function swingHit(w: World, o: Pose, by: Fighter, s: MeleeStage, hits: Hit[], heavy: boolean, source: string, scale = 1, remote = false): number {
   let n = 0;
   const reach = s.reach * scale;
+  const whirl = remote ? 0 : spinOf(w, by);
   const inside = (x: number, y: number, z: number, pad: number): number => {
     const d = len2(x - o.x, z - o.z);
     if (d > reach + pad || Math.abs(y - o.y) > SYSTEM.melee.tall) return -1;
@@ -291,9 +294,12 @@ export function swingHit(w: World, o: Pose, by: Fighter, s: MeleeStage, hits: Hi
     const nx = d > 0.1 ? (v.x - o.x) / d : sin(o.yaw);
     const nz = d > 0.1 ? (v.z - o.z) / d : cos(o.yaw);
     n++;
+    const swept = s.grip !== undefined && v.slot !== by.mark;
+    const [ax, az] = whirl && v.gripBy === by.slot ? [sin(o.yaw), cos(o.yaw)] : [nx, nz];
+    const [dirX, dirZ] = whirl > 0 ? [az, -ax] : whirl < 0 ? [-az, ax] : [nx, nz];
     hits.push({
-      victim: v, attacker: by, dmg: s.dmg, corr: s.corr, down: s.down, hit: s.hit, pin: s.pin, stop: s.stop, grip: s.grip, fells: s.fells, flinch: 1, slow: 0, fromX: o.x, fromZ: o.z, above: false, dirX: nx, dirZ: nz,
-      push: s.launch[0], lift: s.launch[1], melee: true, rate: 1, heavy, remote, source, shot: 0, x: o.x + nx * Math.max(3, d - 2), y: o.y + 11, z: o.z + nz * Math.max(3, d - 2),
+      victim: v, attacker: by, dmg: s.dmg, corr: s.corr, down: s.down, hit: swept ? "knock" : s.hit, pin: s.pin, stop: s.stop, grip: swept ? undefined : s.grip, fells: s.fells, flinch: 1, slow: 0, fromX: o.x, fromZ: o.z, above: false, dirX, dirZ,
+      push: swept ? SWEPT.push : s.launch[0], lift: swept ? SWEPT.lift : s.launch[1], melee: true, rate: 1, heavy, remote, source, shot: 0, x: o.x + ax * Math.max(3, d - 2), y: o.y + 11, z: o.z + az * Math.max(3, d - 2),
     });
   }
   for (const q of w.assists) if (q.team !== by.team && q.state === "work" && inside(q.x, q.y, q.z, 0) >= 0) hurtAssist(w, q, s.dmg);

@@ -397,12 +397,6 @@ export class Effects {
     const [dx, dz] = by ? [e.x - by.x, e.z - by.z] : [0, 1];
     const l = Math.hypot(dx, dz) || 1;
     const [nx, nz] = [dx / l, dz / l];
-    if (actor) {
-      const { tow } = actor.motion;
-      at[0] += tow.x;
-      at[1] += tow.y;
-      at[2] += tow.z;
-    }
     const touch = melee ? striker?.touch(at) : null;
     if (e.s === "fresnel.lift") {
       const g = groundAt(stage, e.x, e.z, e.y);

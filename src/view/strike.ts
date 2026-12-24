@@ -237,6 +237,8 @@ const GUARD: Part = { ...armR([-1.2, 0.2, -1.75, 0.3]), ...armL([-1.25, 0.2, -1.
 const FISTS: Heft = { R: "fist", L: "fist" };
 const MAULS: Heft = { R: "maulZ", L: "maulZ" };
 const wide: Part = { Lx: 1.3, Rx: 1.3 };
+const clasp = (up: number): Part => ({ ...wide, ...armR([up, 0.02, -0.12, 0.3]), ...armL([up, 0.02, -0.12, -0.3]), rg: 1.2, lg: 1.2 });
+const HEAVE: Part = { ...clasp(-1), ...twist(0, -0.3), pitch: -0.34, headX: 0.3, py: -1.2, pz: 0, ...legs([1.05, 0.9, 0.2, 0.36], [0.5, 1.0, 0.3, 0.42]) };
 const BACK: Part = armL([0.55, 0.1, -1.95, -0.35]);
 
 const FLAGS_WIND: Part = armL([-0.5, 1.3, -0.2]);
@@ -454,10 +456,13 @@ export const STRIKES: Record<string, readonly Strike[]> = {
   "davit.lift": [on(FIST.upper, { hit: { ...armL([-2.55, 0.1, -0.7]), py: 0.6 } })],
   "davit.drag": [on(FIST.tackle, { both: wide })],
   "davit.slam": [
-    on(FIST.shove, { both: wide }), on(FIST.shove, {
-      both: { ...wide, ...GLOVE, ...twist(0, -0.16), pitch: 0.04, headX: -0.1, pz: -0.4, ...armR([-1.7, 0.06, -0.12]), ...armL([-1.7, 0.06, -0.12]) },
+    on(FIST.shove, { both: wide }),
+    on(FIST.shove, { apart: true, wind: { ...clasp(-1.6), ...twist(0, 0.12), pitch: -0.05, headX: 0, py: -2.6, pz: 0, ...legs([0.8, 1.35, 0.5, 0.32], [0.35, 1.2, 0.6, 0.36]) }, hit: HEAVE }),
+    on(FIST.shove, {
+      apart: true, swing: 1, poise: true, wind: HEAVE,
+      hit: { ...twist(1.2, -0.1), pitch: -0.1, roll: 0.16, headX: -0.1, headY: -0.5, pz: 0, ...legs([0.9, 1.1, 0.3, 0.4], [-0.1, 0.9, 0.7, 0.4]), ...armR([-1.4, 0.05, -0.15, 0.85]), ...armL([-1.25, 1.1, -0.1]) },
+      after: { ...twist(0.7, 0.1), roll: 0.08, headX: -0.2, headY: -0.3, ...feet(1.9, 1.4, 1.9, -1.6, 0.3, 0.4), py: -2.6, ...legs([0.8, 1.2, 0.4, 0.4], [0.1, 1.0, 0.6, 0.42]), ...armR([-0.5, 1.2, -0.3]), ...armL([-0.6, 1.35, -0.25]) },
     }),
-    on(FIST.hammer, { wind: { ...twist(0, -1.0), pitch: -0.2, py: 0.6, ...armR([-2.95, 0.12, -0.6]), ...armL([-2.95, 0.12, -0.6]) }, hit: { ...twist(0, 1.25), pitch: 0.42, py: -4.2, ...armR([-0.75, 0.05, -0.12]), ...armL([-0.75, 0.05, -0.12]) } }),
   ],
   "fender.n": [on(FIST.hook, { swing: 4 }), on(FIST.straight, { swing: 4, both: wide, arc: {} }), on(FIST.upper, {})],
   "fender.f": [on(FIST.shove, { both: wide })],

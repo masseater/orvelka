@@ -1,6 +1,7 @@
 import { MACHINES, SYSTEM, type PathKind } from "../tuning.ts";
 import { clearAssists, dismissAll, stepAssists } from "./assist.ts";
-import { PI, TAU, clamp, cos, len2, len3, sin } from "./math.ts";
+import { PI, TAU, clamp, cos, len2, len3, sin, wrap } from "./math.ts";
+import { spinOf } from "./course.ts";
 import { endAction, gainEx, setState, type Hit } from "./hit.ts";
 import { NEUTRAL, readInput } from "./input.ts";
 import { heed, settle, stepFighter, travel } from "./fighter.ts";
@@ -114,14 +115,21 @@ function haul(w: World, v: Fighter): void {
   }
   const [x, y, z] = muzzle(by, v.grip!.at);
   const [dx, dy, dz] = [x - v.x, y - v.y, z - v.z];
-  const most = SYSTEM.melee.path.tug + len3(by.vx, by.vy, by.vz);
+  const whirl = spinOf(w, by);
+  const most = SYSTEM.melee.path.tug + len3(by.vx, by.vy, by.vz) + Math.abs(whirl) * len2(v.grip!.at[0], v.grip!.at[2]);
   const k = Math.min(1, most / Math.max(0.01, len3(dx, dy, dz)));
   const at = { x: v.x + dx * k, y: v.y + dy * k, z: v.z + dz * k, vx: 0, vy: 0, vz: 0 };
   const [ax, az] = [at.x, at.z];
   pushOut(w.stage, at);
   const back = Math.min(1, most / Math.max(0.01, len2(at.x - ax, at.z - az)));
-  by.x += (at.x - ax) * back;
-  by.z += (at.z - az) * back;
+  const [px, pz] = [(at.x - ax) * back, (at.z - az) * back];
+  by.x += px;
+  by.z += pz;
+  if (whirl) {
+    by.aimX += px;
+    by.aimZ += pz;
+    v.yaw = wrap(v.yaw + whirl);
+  }
   const floor = groundAt(w.stage, at.x, at.z, Math.max(v.y, at.y));
   v.grounded = at.y <= floor ? 1 : 0;
   at.y = Math.max(at.y, floor);

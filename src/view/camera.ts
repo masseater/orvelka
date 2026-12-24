@@ -64,6 +64,9 @@ interface State {
   wx: number;
   wz: number;
   flank: number;
+  ox: number;
+  oy: number;
+  oz: number;
 }
 type Plain = Exclude<keyof State, "yaw">;
 
@@ -106,7 +109,7 @@ function clear(f: Fighter, t: Fighter, yaw: number, far: number): number {
 
 export class Follow {
   readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.6, 5200);
-  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0 };
+  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0, ox: 0, oy: 0, oz: 0 };
   private prev: State = { ...this.cur };
   private dial: Dials = { ...REST };
   private past: Dials = { ...REST };
@@ -118,22 +121,27 @@ export class Follow {
   private span = BACK;
   private room = 0;
   private side = 1;
+  private was: { x: number; y: number; z: number } | null = null;
+  private adrift = 0;
   private trauma = 0;
   private clock = 0;
   private push = new Vector3();
   private ready = false;
   private v = new Vector3();
   private look = new Vector3();
+  private seat = new Vector3();
   shake = 1;
   crest = 19;
   deck = 19;
   lay = 0;
 
-  tick(stage: Stage, f: Fighter, t: Fighter | undefined, shakes: Shake[], forced?: CameraCue | null): void {
+  tick(stage: Stage, f: Fighter, t: Fighter | undefined, shakes: Shake[], forced?: CameraCue | null, holder?: Fighter): void {
     const turn = this.swing(this.cur.near, this.dial) - this.swing(this.prev.near, this.past);
     this.prev = { ...this.cur };
     this.past = { ...this.dial };
     const c = this.cur;
+    this.trail(f, f.grip?.how === "swing" ? holder : undefined);
+    const spinning = f.mPhase === 1 && stageOf(f)?.path?.spin;
     c.sail += (ease(f.fold / SYSTEM.morph.fold) - c.sail) * 0.14;
     c.lay += (clamp(this.lay, 0, 1) - c.lay) * 0.16;
     const least = CAMERA.low - AFLOAT.low * c.sail;
@@ -143,12 +151,11 @@ export class Follow {
     let foe = [Math.sin(c.yaw) * 60, 0, Math.cos(c.yaw) * 60];
     let rise = least;
     if (t) {
-      const dx = t.x - f.x;
-      const dz = t.z - f.z;
-      const d = Math.hypot(dx, dz);
+      const d = Math.hypot(t.x - f.x - c.ox, t.z - f.z - c.oz);
+      const [dx, dz] = spinning ? [Math.sin(c.yaw) * d, Math.cos(c.yaw) * d] : [t.x - f.x - c.ox, t.z - f.z - c.oz];
       if (d > 3) yaw = Math.atan2(dx, dz);
       else yaw = c.yaw;
-      const over = t.y - f.y;
+      const over = t.y - f.y - c.oy;
       near = clamp((46 - d) / 26, 0, 1) * (Math.abs(over) < 30 ? 1 : 0);
       far = clamp((d - 70) / 90, 0, 1);
       foe = [dx, over, dz];
@@ -190,6 +197,16 @@ export class Follow {
     this.rattle(shakes, f, f.slot);
   }
 
+  private trail(f: Fighter, holder: Fighter | undefined): void {
+    const c = this.cur;
+    this.adrift = holder ? 1 : this.adrift < 0.02 ? 0 : this.adrift * 0.88;
+    const to = holder ?? f;
+    const from = this.was ?? f;
+    const [x, y, z] = (["x", "y", "z"] as const).map((k) => mix(to[k], from[k], 0.88 * this.adrift)) as [number, number, number];
+    this.was = { x, y, z };
+    Object.assign(c, { ox: x - f.x, oy: y - f.y, oz: z - f.z });
+  }
+
   rattle(shakes: Shake[], at: { x: number; y: number; z: number }, slot: number): void {
     for (const s of shakes) {
       const d = Math.hypot(s.x - at.x, s.y - at.y, s.z - at.z);
@@ -208,7 +225,8 @@ export class Follow {
     this.trauma = 0;
     this.room = 0;
     this.push.set(0, 0, 0);
-    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0 });
+    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0, ox: 0, oy: 0, oz: 0 });
+    this.was = null;
     this.duet.drop();
     this.cut(null);
   }
@@ -327,6 +345,7 @@ export class Follow {
     const a = this.prev;
     const b = this.cur;
     const m = (k: Plain): number => a[k] + (b[k] - a[k]) * alpha;
+    at = this.seat.set(at.x + m("ox"), at.y + m("oy"), at.z + m("oz"));
     const d = {} as Dials;
     for (const k of DIALS) d[k] = mix(this.past[k], this.dial[k], alpha);
     const near = m("near");

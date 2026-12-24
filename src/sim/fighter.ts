@@ -4,7 +4,7 @@ import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
 import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, leanOf, missed, moveKey, poised, routeLive, routeOpen } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
-import { legOf, openSide, roomAhead, spotAt, steer, strideOf, type Leg, type Spot } from "./course.ts";
+import { holds, legOf, openSide, roomAhead, spilled, spinOf, spotAt, steer, strideOf, type Leg, type Spot } from "./course.ts";
 import { endAction, hoist, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
 import { load, regain, reloadAll, unloaded } from "./magazine.ts";
@@ -726,9 +726,8 @@ const settling = (f: Fighter, way: PathKind): ((k: number) => number) => (f.mSta
 function ride(w: World, f: Fighter, d: MeleeDef, whole: Leg, at: number, past: number): void {
   const s = d.stages[f.mStage]!;
   const t = bySlot(w, f.mark);
-  const holding = w.fighters.some((v) => v.gripBy === f.slot);
-  const spilled = !holding && (f.af > at ? s.grip !== undefined && f.mHits > 0 : whole.freed !== undefined);
-  const freed = f.af > at || spilled ? whole.freed : undefined;
+  const loose = spilled(w, f);
+  const freed = f.af > at || loose ? whole.freed : undefined;
   const leg = freed ?? whole;
   if (freed && f.af === at + 1) {
     if (t) see(f, t);
@@ -738,14 +737,16 @@ function ride(w: World, f: Fighter, d: MeleeDef, whole: Leg, at: number, past: n
     f.mLift = 0;
   }
   const clock = (k: number): number => (k < at ? ((k - at) * s.start) / at : ((k - at) * leaveOf(s)) / (past - at));
-  if ((spilled && f.af > at) || leg.hit + clock(f.af) >= leg.rows.at(-1)![0]) {
+  const whirl = spinOf(w, f);
+  f.yaw = wrap(f.yaw + whirl);
+  if ((loose && f.af > at) || leg.hit + clock(f.af) >= leg.rows.at(-1)![0]) {
     drag(f, SYSTEM.melee.brake);
     const { gravity, sink } = climbOf(spec(f), f.mode);
     f.vy = f.grounded ? 0 : leg.last ? Math.max(-sink, f.vy - gravity) : f.vy * SYSTEM.melee.sink;
     return;
   }
   if (f.af <= at && f.actTrack && t && alive(t) && t.gripBy !== f.slot) see(f, t);
-  if (spilled) f.mTurn = atan2(f.x - f.aimX, f.z - f.aimZ);
+  if (loose) f.mTurn = atan2(f.x - f.aimX, f.z - f.aimZ);
   const now = spotAt(w, f, leg, clock(f.af));
   steer(w, f, leg, clock(f.af + 1));
   const next = spotAt(w, f, leg, clock(f.af + 1));
@@ -759,7 +760,8 @@ function ride(w: World, f: Fighter, d: MeleeDef, whole: Leg, at: number, past: n
   if (v > most) drag(f, most / v);
   for (let i = 0, n = strideOf(w, f); n > most && i < PATH.halve; i++, n = strideOf(w, f)) drag(f, most / n);
   if (f.vy > 0.02) f.grounded = 0;
-  const ahead = holding || (f.af > at && ONWARD.has(s.path!.way));
+  if (whirl) return;
+  const ahead = holds(w, f) || (f.af > at && ONWARD.has(s.path!.way));
   const [dx, dz] = ahead ? [f.vx, f.vz] : [f.aimX - f.x, f.aimZ - f.z];
   if (len2(dx, dz) <= (ahead ? 1 : PATH.blind)) return;
   const to = atan2(dx, dz);

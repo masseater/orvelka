@@ -50,7 +50,6 @@ export interface Ctx {
   phase: number;
   blow: Blow;
   from: Entry;
-  load: number | null;
   bound: number;
   air: number;
   awake: number;

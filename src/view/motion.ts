@@ -16,7 +16,6 @@ import { Flight } from "./flight.ts";
 import { Davits } from "./davits.ts";
 import { Floats } from "./floats.ts";
 import { Feet, type FootMark, type Footing, type Rest } from "./foot.ts";
-import { Tow, hauled } from "./haul.ts";
 import { Helm } from "./helm.ts";
 import { clamp, ease, mix, settle, spring } from "./keys.ts";
 import { Lead, type Reacher } from "./lead.ts";
@@ -167,7 +166,6 @@ export class Motion {
   private readonly left: () => number;
   private readonly feet: Feet;
   readonly flight = new Flight();
-  readonly tow = new Tow();
   private lag = 0;
   private near = 0;
   private readonly span: number;
@@ -237,6 +235,7 @@ export class Motion {
   private level = 0;
   private yaw = 0;
   private yawV = 0;
+  private faced = 0;
   private way = 0;
   private curl = 0;
   private grounded = true;
@@ -337,15 +336,13 @@ export class Motion {
     if (jumped) this.start(f);
     const before = this.yaw;
     this.flight.tick(w, f, jumped, turned(this.rig.model.id, f));
+    if (f.grip?.how === "swing" || (f.mPhase === 1 && stageOf(f)?.path?.spin)) this.yaw += wrap(f.yaw - this.faced);
+    this.faced = f.yaw;
     this.steer(f, still);
-    const load = hauled(w, f);
-    const { tow } = this;
-    if (jumped) tow.drop();
-    tow.tick(load, still);
     this.linger(f, jumped);
     const back = this.lag / Math.max(0.01, Math.hypot(f.vx, f.vz));
     const [ox, oz] = [Math.sin(this.yaw) * this.near - f.vx * back, Math.cos(this.yaw) * this.near - f.vz * back];
-    Object.assign(now, { x: f.x + tow.x + ox, y: f.y + tow.y, z: f.z + tow.z + oz, yaw: this.yaw });
+    Object.assign(now, { x: f.x + ox, y: f.y, z: f.z + oz, yaw: this.yaw });
     if (jumped) Object.assign(was, { x: now.x, y: now.y, z: now.z, yaw: this.yaw });
     const under = groundAt(w.stage, now.x, now.z, f.y + 2) - now.y;
     this.ground = jumped ? under : Math.min(under, this.ground + 2 + Math.abs(f.vy));
@@ -374,7 +371,7 @@ export class Motion {
     const target = w.fighters.find((o) => o.slot === aimedAt(f));
     const ctx: Ctx = {
       f, s, way: this.heading(f, target), legs: legsOf(spec(f), f.mode), climb: climbOf(spec(f), f.mode), size: this.body.scale, bare: this.bare, t: this.dress.t, sf: hurting ? Math.max(f.sf, Math.min(3, this.halted * 0.75)) : f.sf + creep, ahead, side, speed, walk: WALK,
-      veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry, load: load ? tow.tip : null, bound: this.bound, air, awake: this.awake,
+      veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry, bound: this.bound, air, awake: this.awake,
     };
     const sight = this.sight(w, f, target && alive(target) ? target : undefined);
     if (!f.mk || !f.mHits || (this.flight.riding && f.af < (stageOf(f)?.start ?? 0))) this.level = sight.p;
@@ -480,6 +477,7 @@ export class Motion {
   private start(f: Fighter): void {
     this.yaw = f.yaw;
     this.yawV = 0;
+    this.faced = f.yaw;
     this.way = Math.atan2(f.vx, f.vz);
     this.curl = 0;
     this.gap = zero();

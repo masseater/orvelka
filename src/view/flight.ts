@@ -81,7 +81,8 @@ export class Flight {
     const onward = held || (f.af > at && ONWARD.has(s.path.way) && !soon);
     const near = t && alive(t) && f.actTrack ? t : { x: f.aimX, z: f.aimZ };
     const [dx, dz] = onward ? [v.x, v.z] : [near.x - f.x, near.z - f.z];
-    if (Math.hypot(dx, dz) > (onward ? 1 : CLOSE)) this.face = away && !onward ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz);
+    if (s.path.spin) this.face = f.yaw;
+    else if (Math.hypot(dx, dz) > (onward ? 1 : CLOSE)) this.face = away && !onward ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz);
     else this.face ??= f.yaw;
   }
 

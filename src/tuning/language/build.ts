@@ -137,14 +137,14 @@ export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot:
   } as ActionDef;
 }
 
-const pathOf = ({ way, spot = [0, NEAR, 0], leave, exit, by = leave, speed, via = [] }: Bag): Path => {
+const pathOf = ({ way, spot = [0, NEAR, 0], leave, exit, by = leave, speed, via = [], spin }: Bag): Path => {
   const [turn, out, up] = spot;
   const glide = speed === undefined ? [] : [[9, turn, out - 9 * speed, up], [24, turn, out - 14 * speed, up]];
-  return { way, keys: [[0, ...spot], ...glide, ...via, ...(exit ? [[by, ...exit]] : [])].sort((a, b) => a[0] - b[0]) as Path["keys"][number][] };
+  return { way, keys: [[0, ...spot], ...glide, ...via, ...(exit ? [[by, ...exit]] : [])].sort((a, b) => a[0] - b[0]) as Path["keys"][number][], ...(spin ? { spin } : {}) };
 };
-const stageOf = (m: Told, { way, spot, exit, by, speed, via, fire, ...s }: Bag, base: Bag, fells?: Fells): MeleeStage => {
+const stageOf = (m: Told, { way, spot, exit, by, speed, via, spin, fire, ...s }: Bag, base: Bag, fells?: Fells): MeleeStage => {
   const blow = blowOf(s, base, fells);
-  return { ...blow, ...(way ? { path: pathOf({ way, spot, exit, by, speed, via, leave: blow.leave ?? blow.active }) } : {}), ...(fire ? { spawns: roundsOf(m, fire, 0) } : {}) };
+  return { ...blow, ...(way ? { path: pathOf({ way, spot, exit, by, speed, via, spin, leave: blow.leave ?? blow.active }) } : {}), ...(fire ? { spawns: roundsOf(m, fire, 0) } : {}) };
 };
 const per = (total: number, hits = 1): number => Math.ceil((total / hits) * 100 - 1e-6) / 100;
 function stagesOf(m: Told, type: Bag, rows: readonly Bag[], auto: boolean, opener: boolean): MeleeStage[] {

@@ -1,7 +1,8 @@
 import { SYSTEM, charges, leaveOf, windup, type MeleeDef } from "../tuning.ts";
 import { DEG, TAU, clamp, cos, len2, sin, wrap } from "./math.ts";
 import { groundAt, pushOut, segmentHit } from "./stage.ts";
-import type { Fighter, World } from "./state.ts";
+import { type Fighter, type World, meleeOf } from "./state.ts";
+import { beat } from "./cancel.ts";
 
 type Row = readonly [at: number, turn: number, out: number, up: number];
 export interface Leg {
@@ -178,6 +179,24 @@ export function strideOf(w: World, f: Fighter): number {
   const p = { x: f.x + vx, y: f.y + vy, z: f.z + vz, vx, vy, vz };
   pushOut(w.stage, p);
   return len2(p.x - f.x, p.z - f.z);
+}
+
+function spunAt(f: Fighter, frame: number): number {
+  const { stages } = meleeOf(f)!;
+  const spin = stages[f.mStage]!.path?.spin ?? 0;
+  const { at, past } = beat(f);
+  if (!stages[f.mStage - 1]?.path?.spin) return spin * TAU * clamp(frame / past, 0, 1) * clamp(frame / past, 0, 1);
+  const rate = spin / at;
+  const rest = Math.ceil(spin) - spin + 1;
+  const slowing = clamp(((frame - at) * rate) / (2 * rest), 0, 1);
+  return (Math.min(frame, at) * rate + rest * slowing * (2 - slowing)) * TAU;
+}
+export const spinOf = (w: World, f: Fighter): number => (f.mPhase === 1 && meleeOf(f)?.stages[f.mStage]!.path?.spin && !spilled(w, f) ? f.mSide * (spunAt(f, f.af) - spunAt(f, f.af - 1)) : 0);
+
+export const holds = (w: World, f: Fighter): boolean => w.fighters.some((v) => v.gripBy === f.slot);
+export function spilled(w: World, f: Fighter): boolean {
+  const d = meleeOf(f)!;
+  return !holds(w, f) && (f.af > beat(f).at ? d.stages[f.mStage]!.grip !== undefined && f.mHits > 0 : legOf(d, f.mStage)?.freed !== undefined);
 }
 
 export function openSide(w: World, f: Fighter): 1 | -1 {

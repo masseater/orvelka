@@ -29,9 +29,10 @@ export type Key = readonly [at: number, turn: number, out: number, up: number];
 export interface Path {
   way: PathKind;
   keys: readonly Key[];
+  spin?: number;
 }
 export interface Grip {
-  how: "lift" | "skewer" | "drag" | "grab";
+  how: "lift" | "skewer" | "drag" | "grab" | "swing";
   at: readonly [right: number, up: number, front: number];
 }
 export type Look =

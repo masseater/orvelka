@@ -69,6 +69,8 @@ const loft = (o: Tweak = {}): Make => finish({ orbit: 40, dolly: 0.88, rise: -14
 
 const duet = (o: Tweak = {}): Make => () => [{ from: 0, to: 60, hit: true, ease: 22, back: 34, duet: 1, ...o }];
 
+const whip = (o: Tweak = {}): Make => () => [{ from: 0, to: 60, hit: true, ease: 16, back: 34, orbit: 14, dolly: 1.25, rise: 14, fov: 4, ...o }];
+
 const both = (...all: Make[]): Make => (span, i) => all.flatMap((m) => m(span, i));
 
 const HEAVY = { orbit: 40, dolly: 0.8, rise: -13, roll: 4 };
@@ -242,7 +244,7 @@ const BOUTS: Record<string, Bout> = {
   "davit.s": { last: finish({ orbit: 54, dolly: 0.84 }) },
   "davit.b": { last: finish(HEAVY) },
   "davit.d": { last: finish(RAM) },
-  "davit.slam": { each: duet(), last: duet({ to: 57, dolly: 0.92, ease: 9, roll: 3 }) },
+  "davit.slam": { each: whip(), last: whip({ to: 50 }) },
   "fender.n": { each: cut({ dolly: 0.88 }), last: finish({ dolly: 0.74, rise: -9 }) },
   "fender.f": { last: finish({ orbit: 46, dolly: 0.74 }) },
   "fender.s": { last: finish({ orbit: 56, dolly: 0.84, fov: 0 }) },

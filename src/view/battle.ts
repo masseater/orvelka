@@ -8,7 +8,6 @@ import { Follow, crestOf, deckOf } from "./camera.ts";
 import { GUEST, HIDDEN, Marks, type Pen } from "./contour.ts";
 import { Cutin, STUDIO } from "./cutin.ts";
 import { Effects } from "./effects.ts";
-import { haul } from "./haul.ts";
 import { Helpers } from "./helpers.ts";
 import { Insert } from "./insert.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
@@ -165,7 +164,6 @@ export class BattleView {
       a.motion.remote = !this.viewers.some((v) => v.slot === f.slot || isClose(v.follow.camera, a.at));
       a.tick(w, f, other);
     }
-    haul(w, this.actors);
     this.helpers.tick(w, other);
     if (staging.wipe) {
       this.effects.clear();
@@ -185,7 +183,7 @@ export class BattleView {
       if (enters) v.follow.reset();
       const at = staging.focus(i);
       if (at) v.follow.rattle(this.effects.shakes, at, -9);
-      else v.follow.tick(w.stage, f, bySlot(w, f.target), this.effects.shakes, staging.cue);
+      else v.follow.tick(w.stage, f, bySlot(w, f.target), this.effects.shakes, staging.cue, bySlot(w, f.gripBy));
       this.arena.glass.tick(i, v.follow.camera.position, at ? null : this.actors.find((q) => q.slot === v.slot)!.at);
       for (const e of w.events) if (e.t === "hit" && e.a === v.slot) v.hurt = Math.min(1, v.hurt + (isStray(w, e) ? 0.06 : 0.3) + e.v / 220);
       v.hurt *= 0.9;

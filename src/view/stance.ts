@@ -300,11 +300,18 @@ const GRABBED: Part = { pitch: -0.1, waistX: -0.12, chestX: -0.22, headX: -0.4, 
 const LIFTED = 1.35;
 const PINNED = 0.7;
 const DRAGGED = 0.6;
+const FLAT = 1.5;
+const SWUNG: Part = { waistX: -0.12, chestX: -0.24, headX: -0.4, ...armR([-2.75, 0.3, -0.2]), ...armL([-2.55, 0.38, -0.32]), ...legs([0.05, 0.12, 0.5, 0.02], [-0.05, 0.18, 0.6, 0.03]), sail: 0.5, sailUp: 0.4 };
 
 const borne = (p: Pose, c: Ctx, how: Grip["how"]): Plan => {
   const front = c.blow.ahead < 0 ? 1 : -1;
   if (how === "lift") return hang(p, c, LIFTED * front);
   const n = (a: number, b: number): number => Math.sin(c.sf * a + b);
+  if (how === "swing") {
+    put(p, { yaw: 0, pitch: 0, roll: 0, px: 0, py: 0, pz: 0, waistY: 0, waistZ: 0, chestY: 0, chestZ: 0, headY: 0, headZ: 0, ...SWUNG, tumble: FLAT * front });
+    add(p, { rx: 0.1 * n(0.9, 0), lx: 0.12 * n(0.8, 2), rz: 0.08 * n(0.7, 1), lz: 0.08 * n(0.75, 3), Lb: 0.06 * n(0.85, 1), Rb: 0.06 * n(0.75, 2.4), waistZ: 0.05 * n(0.5, 0), headX: 0.06 * n(0.95, 0.6) });
+    return { foot: "free", stiff: 26, arms: 18, pace: 8, slack: 9, look: 0, limp: 1 };
+  }
   const v = Math.hypot(c.ahead, c.side);
   const k = ease((v - 0.4) / 2.2);
   const [x, z] = v > 0.05 ? [c.side / v, c.ahead / v] : [0, -1];
@@ -350,7 +357,6 @@ export function stance(p: Pose, c: Ctx): Plan {
   const { f, s } = c;
   const g = f.grounded === 1;
   ready(p, s);
-  if (c.load !== null) return hang(p, c, c.load);
   if (f.grip) return borne(p, c, f.grip.how);
   switch (f.st) {
     case ST.rise: return push(p, c);

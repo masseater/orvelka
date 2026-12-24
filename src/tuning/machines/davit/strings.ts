@@ -63,9 +63,9 @@ export default strings({
     slam: { press: "spMelee", to: combo({
       hold: 10,
       stages: [
-        { way: "around", start: 10, spot: [0, 9, 0], leave: 6, exit: [20, 10, 0], dmg: 24, launch: [0, 0] },
-        { start: 9, active: 26, dmg: 14, hits: 6, every: 4 },
-        { start: 26, total: 64, dmg: 140 },
+        { way: "stay", start: 10, spot: [0, 9, 0], leave: 6, exit: [0, 9, 1], dmg: 24, hit: "stun", launch: [0, 0], stop: 5, grip: { how: "grab", at: [0, 1, 10] } },
+        { way: "stay", spin: 2, start: 8, spot: [0, 9, 2], active: 36, leave: 36, exit: [0, 9, 7], total: 46, hits: 6, every: 6, dmg: 14, corr: 0.02, down: 0.02, reach: 18, arc: 180, hit: "stun", launch: [0, 0], stop: 0, grip: { how: "swing", at: [0, 2, 15] } },
+        { way: "stay", spin: 0.75, start: 8, spot: [0, 9, 7], exit: [0, 18, -9], by: 22, total: 58, dmg: 140, reach: 19, hit: "hard", launch: [4, 1.3], stop: 12 },
       ],
     }) },
   },

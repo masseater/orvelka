@@ -36,6 +36,7 @@ const SLAM: Swing = [hang([2, 8.6, -2.6], [1, 0.1, -0.4], [-1, 0, 0], 1.3), hang
 const LIFT: Swing = [hang([4.2, -4.2, 1.4], [1, 0.3, -0.5], [-0.4, 0, 1], 0.2), hang([2, 6.4, 5.4], [1, 0.4, -0.2], [-0.4, 0.8, 0.3], 0.5, { foe: 0.4 })];
 const WHEEL: Swing = [hang([7, 2.4, -3.6], OUT, [0, -1, 0], 1), hang([9.4, 1, 1.4], [0.3, 1, 0], [0, 0, 1], 0.7)];
 const GRAB: Swing = [hang([5.4, 2, 3.4], OUT, [-1, 0, 0.3], -0.1), hang([2.1, 0.6, 6.4], [1, 0.7, 0], [-1, 0, 0], 0.95, { foe: 0.9 })];
+const HOLD = hang([1.5, 2.8, 3.9], [0.15, 1, 0], [0, -1, 0], 1.1);
 const STRIKES: Record<string, readonly Swing[]> = {
   n: [CROSS, CLAP, CROSS, LIFT, SLAM],
   f: [CROSS, CROSS, CLAP],
@@ -44,7 +45,7 @@ const STRIKES: Record<string, readonly Swing[]> = {
   rush: [CROSS, CLAP, LIFT, CROSS, CLAP, SLAM, CROSS],
   lift: [LIFT],
   drag: [GRAB],
-  slam: [GRAB, CROSS, SLAM],
+  slam: [GRAB, [GRAB[1], HOLD], [HOLD, hang([7.8, 3.2, 5], OUT, [0, -1, 0], 0.1)]],
 };
 const DEEDS: Record<string, Swing> = {
   "davit.main": [COCKED, CROSS[1], 0],

@@ -17,7 +17,7 @@ const Span = Schema.Struct({ from: Frame, to: Frame }).annotate({ identifier: "S
 const Launch = Schema.Tuple([num, num]).annotate({ identifier: "Launch", description: "当てた相手を押す速さ(m/コマ)。前、上" });
 const Hit = oneOf("stagger", "knock", "hard", "bounce", "stun", "pull").annotate({ identifier: "Hit", description: "当てた相手の状態。stagger はよろけ、knock は吹き飛び、hard は受け身のとれない吹き飛び、bounce は地面で弾む、stun は痺れ、pull は引き寄せ" });
 const Look = oneOf("beam", "bolt", "lance", "shell", "tracer", "missile", "lob", "mine", "hook", "blade", "fin", "wall", "drone", "laser", "lens", "dart", "needle", "spear", "buoy", "wave", "fog", "barnacle", "stone", "flare", "torpedo", "pool", "surf", "lamp", "pulse", "blaze", "boat", "star", "net", "claw").annotate({ identifier: "Look", description: "見た目と音" });
-const Grip = Schema.Struct({ how: oneOf("lift", "skewer", "drag", "grab"), at: V3 }).annotate({ identifier: "Grip", description: "つかんで、次の段まで運ぶ。lift は持ち上げる、skewer は突き刺す、drag は引きずる、grab は手でつかむ。at は自分から見た相手の位置" });
+const Grip = Schema.Struct({ how: oneOf("lift", "skewer", "drag", "grab", "swing"), at: V3 }).annotate({ identifier: "Grip", description: "つかんで、次の段まで運ぶ。lift は持ち上げる、skewer は突き刺す、drag は引きずる、grab は手でつかむ、swing は足をつかんで振り回す。at は自分から見た相手の位置" });
 export const Button = oneOf("main", "sub", "spShot", "spMelee", "melee");
 export const Lever = oneOf("fore", "side", "back");
 export const Key = Schema.String.annotate({ identifier: "Key", description: "技の名前。main、spShot.side、n、rush など。sub や melee と書けば、そのボタンの技すべて" });
@@ -137,6 +137,7 @@ const Stage = Schema.Struct({
   by: opt(Frame, "exit に着くコマ。当たりから数える。省くと leave"),
   leave: opt(Frame, "当たってから、次の段へ移るまでのコマ数。省くと active"),
   speed: opt(num, "当たったあと、離れていく速さ(m/コマ)。exit の代わりに書く"),
+  spin: opt(num, "段のあいだに、その場で回る回数。つかんだ敵も振り回す。回りながら次の段へ続けると、その速さで離すところまで回る"),
   far: flag("刃の当たりを、自分ではなく敵の所から測る。離れて撃つ段に付ける"),
   times: opt(int, "同じ段をくり返す数"),
   fire: list(Salvo, "この段で撃つ弾"),
