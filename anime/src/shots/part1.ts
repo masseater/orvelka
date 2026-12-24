@@ -246,10 +246,10 @@ export const part1: Reel = (w) => {
         const q = (i: number): number => wob(j * 1.7 + i, i) * 2.2;
         const drop = ease.out3(ramp(t, 0.0, 0.16));
         for (const [d, c] of [[13, "#c8281e"], [0, "#1d1a22"]] as [number, string][]) {
-          text(g, "中の人、", "238px Dela", -360 + d + q(1), -262 + d + q(2), { fill: c, sx: 0.98 });
-          text(g, "急募", "560px Dela", -330 + d + q(3), 120 + d + q(4) + (1 - drop) * -40, { fill: c });
+          text(g, "中の人、", "238px Dela", -378 + d + q(1), -262 + d + q(2), { fill: c, sx: 0.98 });
+          text(g, "急募", "560px Dela", -352 + d + q(3), 120 + d + q(4) + (1 - drop) * -40, { fill: c });
         }
-        suitIcon(g, 560 + q(5), 452, 5.9, { line: "#1d1a22", body: "#f0a81a", lit: "#fff6da" });
+        suitIcon(g, 584 + q(5), 452, 5.9, { line: "#1d1a22", body: "#f0a81a", lit: "#fff6da" });
         g.restore();
         stage.look.fade = 0;
       },

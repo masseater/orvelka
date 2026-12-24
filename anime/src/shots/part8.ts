@@ -24,7 +24,7 @@ export function fans(w: World, t: number, o: { clap?: number; gaze?: number } = 
   for (const [i, [p, k]] of ([[w.shouter, 64], [w.student, 65], [w.clerk, 67]] as [typeof w.ina, number][]).entries()) {
     const s = place(w, k), b = Math.abs(Math.sin((claps(t) + i * 0.03) * Math.PI)), side = k < 66 ? 1 : -1;
     const open = 0.05 + 0.17 * b;
-    const pose: Bodies = { ...I.sit, at: s.at, yaw: s.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, spine: [6, 14 * side * g, 0], head: [-4, 46 * side * g, 0], handL: { at: mix3([0.06, 0.79, 0.26], [open, 1.16, 0.33], c), turn: [0, 0, 30 * c] }, handR: { at: mix3([-0.06, 0.79, 0.26], [-open, 1.16, 0.33], c), turn: [0, 0, -30 * c] } };
+    const pose: Bodies = { ...I.sit, at: s.at, yaw: s.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, spine: [6, 14 * side * g, 0], head: [-4, 46 * side * g, 0], handL: { at: mix3([0.06, 0.79, 0.26], [open, 1.03, 0.34], c), turn: [0, 90 * c, 30 * c] }, handR: { at: mix3([-0.06, 0.79, 0.26], [-open, 1.03, 0.34], c), turn: [0, -90 * c, -30 * c] } };
     const look: Looks = c > 0.5 ? { eyes: i === 0 ? "tight" : "open", mouth: b < 0.5 ? "shout" : "a", brow: -0.4 } : { eyes: g > 0.5 ? "wide" : "open", mouth: g > 0.5 ? "o" : "line", brow: 0.4 };
     w.person(p, pose, look);
   }
