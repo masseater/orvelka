@@ -15,9 +15,10 @@ await page.addInitScript(glowing);
 await page.addInitScript(taped, +frames);
 await page.goto(`${base}bout.html`);
 const got = await page.evaluate(async ({ crew, stage, seed, frames, sfx, music, drop }) => {
-  const [{ Sound }, { ST, createWorld, stepTime }, { stepWorld }, { Cpu }, { threatsTo }] = await Promise.all(["audio/sound", "sim/state", "sim/world", "ai/cpu", "ui/threats"].map((k) => import(`/src/${k}.ts`)));
+  const [{ Sound }, { ST, createWorld, stepTime }, { stepWorld }, { Cpu }, { Lookout }] = await Promise.all(["audio/sound", "sim/state", "sim/world", "ai/cpu", "ui/threats"].map((k) => import(`/src/${k}.ts`)));
   const w = createWorld({ stage, seed, slots: crew.map((machine, i) => ({ machine, burst: i % 3 })) });
   const minds = w.fighters.map((f) => new Cpu(f.slot, 4, seed + f.slot));
+  const eye = new Lookout();
   const sound = new Sound();
   sound.volume = { sfx, music };
   sound.start();
@@ -46,7 +47,7 @@ const got = await page.evaluate(async ({ crew, stage, seed, frames, sfx, music, 
     const [me] = w.fighters;
     const foe = w.fighters.find((q) => q.slot === me.target) ?? w.fighters[2];
     if (i % 24 === 0 && me.sf >= 6 && (me.st === ST.dash || me.st === ST.rise)) heard.push([i / 60, "ride", true]);
-    sound.battle(w, [{ slot: 0, heading: Math.atan2(foe.x - me.x, foe.z - me.z), bias: 0 }], [threatsTo(w, me)], w.fighters.map((f) => ({ slot: f.slot, heat: window.heatOf(f, ST, stepTime(f)), plant: false, shove: 0, x: f.x, y: f.y, z: f.z })));
+    sound.battle(w, [{ slot: 0, heading: Math.atan2(foe.x - me.x, foe.z - me.z), bias: 0 }], [eye.list(w, me)], w.fighters.map((f) => ({ slot: f.slot, heat: window.heatOf(f, ST, stepTime(f)), plant: false, shove: 0, x: f.x, y: f.y, z: f.z })));
     return OfflineAudioContext.prototype.resume.call(window.tape);
   });
   const tape = await window.tape.startRendering();

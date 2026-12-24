@@ -31,7 +31,7 @@ const PLAN: readonly Course[] = [
       { stage: 2, foes: [9, 1], level: 2 },
       { stage: 0, foes: [13, 14], level: 2 },
       { stage: 0, foes: [0, 5], level: 3 },
-      { stage: 1, foes: [1, 11], level: 3 },
+      { stage: 1, foes: [16, 12], level: 3 },
     ],
   },
   {
@@ -52,7 +52,7 @@ const PLAN: readonly Course[] = [
       { stage: 0, foes: [15, 3], level: 5 },
       { stage: 1, foes: [4, 8], level: 5 },
       { stage: 2, foes: [12, 6], level: 5 },
-      { stage: 1, foes: [7, 10], level: 5 },
+      { stage: 1, foes: [16, 11], level: 5 },
       { stage: 0, foes: [0, 2], level: 5 },
     ],
   },
