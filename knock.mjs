@@ -70,8 +70,8 @@ for (const to of MOMENTS.split(",").map(Number)) {
     let plots = null;
     const skinned = [];
     scene.traverse((x) => { if (x.isLOD && x.children.length > 10 && !plots) plots = x; if (x.isSkinnedMesh) skinned.push(x); });
-    const { constructor: Mesh, material } = plots.children[0];
-    const groups = new Map(plots.children.map((c) => [c.geometry.index, c]));
+    const { constructor: Mesh, material } = plots?.children[0] ?? {};
+    const groups = new Map((plots?.children ?? []).map((c) => [c.geometry.index, c]));
     const whole = [...groups.values()].filter((_, i) => i !== 1).map((c) => {
       const G = c.geometry.constructor;
       const g = new G().setIndex(c.geometry.index);
@@ -90,7 +90,7 @@ for (const to of MOMENTS.split(",").map(Number)) {
     };
     const set = (mode) => {
       window.mode = mode;
-      plots.visible = mode !== "noplots" && mode !== "oneplot";
+      if (plots) plots.visible = mode !== "noplots" && mode !== "oneplot";
       for (const m of whole) m.visible = mode === "oneplot";
       for (const m of skinned) m.layers.mask = mode === "nomachines" ? 0 : (seen.get(m) ?? (seen.set(m, m.layers.mask), m.layers.mask));
     };

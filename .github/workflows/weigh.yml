@@ -31,6 +31,11 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: |
           read -r size quality scale stage query <<< "${{ matrix.what }}"
-          TRACE=1 node me/knock.mjs "$PWD/me/site" "$size" "$quality" "$scale" "$stage" 14
+          QUERY=$query node me/pair.mjs "$PWD/me/site" was,mid,now,one "$size" "$quality" "$scale" "$stage" 3
+        env:
+          CHANNEL: chrome
+      - run: |
+          read -r size quality scale stage query <<< "${{ matrix.what }}"
+          TRACE=1 MODES=base,onesubmit node me/knock.mjs "$PWD/me/site" "$size" "$quality" "$scale" "$stage" 10
         env:
           CHANNEL: chrome
