@@ -58,7 +58,7 @@ export function pause(app: App, m: Bout, why = ""): Page {
         app.resume();
       } },
       flag("heal", "耐久", "すぐ戻る", "減ったまま"), flag("ex", "覚醒ゲージ", "すぐ溜まる", "ふつう"),
-      flag("stun", "硬直", "出す", "出さない", "表示"), flag("boost", "ブースト残量", "出す", "出さない"),
+      flag("keys", "入力と技", "出す", "出さない", "表示"), flag("stun", "硬直", "出す", "出さない"), flag("boost", "ブースト残量", "出す", "出さない"),
       flag("homing", "誘導", "出す", "出さない"), flag("boxes", "当たり判定", "出す", "出さない"),
     ];
   };

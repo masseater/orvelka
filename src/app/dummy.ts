@@ -6,6 +6,7 @@ export type DummyId = (typeof DUMMY)[number]["id"];
 
 export interface TrainingOptions {
   dummy: DummyId;
+  keys: boolean;
   stun: boolean;
   boost: boolean;
   homing: boolean;
@@ -13,4 +14,4 @@ export interface TrainingOptions {
   heal: boolean;
   ex: boolean;
 }
-export const defaultTraining = (): TrainingOptions => ({ dummy: "stand", stun: true, boost: true, homing: true, boxes: false, heal: true, ex: false });
+export const defaultTraining = (): TrainingOptions => ({ dummy: "stand", keys: true, stun: true, boost: true, homing: true, boxes: false, heal: true, ex: false });

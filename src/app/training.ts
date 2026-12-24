@@ -3,7 +3,9 @@ import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
 import { ST, type Fighter, type World, bySlot, isReacting } from "../sim/state.ts";
 import { SYSTEM } from "../tuning.ts";
 import { type TrainingOptions, defaultTraining } from "./dummy.ts";
+import { Brush } from "../ui/brush.ts";
 import { HULL } from "../ui/hull.ts";
+import { KeyLog } from "../ui/keylog.ts";
 import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
 import { RACK } from "../ui/rack.ts";
 
@@ -32,6 +34,7 @@ export class Training {
   private at = 0;
   private clock = 0;
   private cpu: Cpu;
+  private readonly log = new KeyLog();
   private rows: Phase[][] = [[], []];
   private quiet = 0;
   private lastStun = 0;
@@ -52,6 +55,7 @@ export class Training {
 
   pads(w: World, human: number): [number, number] {
     this.clock++;
+    this.log.feed(human);
     if (this.recording) {
       this.recording.push(human);
       if (this.recording.length > 60 * 20) this.toggleRecord();
@@ -92,11 +96,13 @@ export class Training {
   rewind(): void {
     this.at = 0;
     this.clock = 0;
+    this.log.clear();
   }
 
   after(w: World): void {
     const me = bySlot(w, this.me)!;
     const foe = bySlot(w, this.foe)!;
+    this.log.watch(w, this.recording ? this.foe : this.me);
     if (this.options.heal) for (const f of [me, foe]) if (!isReacting(f) && f.st !== ST.dead) f.hp = f.hpMax;
     if (this.options.ex && me.burstLeft === 0) me.ex = 100;
     w.gauge[0] = SYSTEM.teamGauge;
@@ -128,6 +134,7 @@ export class Training {
     };
     const me = bySlot(w, this.me)!;
     const foe = bySlot(w, this.foe)!;
+    if (o.keys) this.log.draw(new Brush(g));
     if (o.stun) {
       const legend: [Phase, string][] = [["start", "出始め"], ["active", "攻撃"], ["end", "戻り"], ["land", "着地硬直"], ["hurt", "のけぞり"], ["safe", "無敵"], ["move", "移動"]];
       const long = Math.min(PAST, Math.floor((vw - HULL - RACK - 48) / 8));
@@ -150,7 +157,7 @@ export class Training {
       text(`直前の硬直 ${this.stunNow || this.lastStun}F`, x + long * 8 - 168, y + 69, GOLD, 16);
     }
     if (o.boost || o.homing) {
-      const x = 34;
+      const x = vw - 334;
       let y = 200;
       const line = (t: string, c = SALT): void => {
         g.fillStyle = alpha(INK, 0.8);

@@ -201,7 +201,7 @@ const scenes = {
     await t.choose("トレーニング");
     await t.choose("シュツゲキ");
     await t.inMatch("training");
-    for (const l of ["硬直", "ブースト残量", "誘導", "当たり判定"]) {
+    for (const l of ["入力と技", "硬直", "ブースト残量", "誘導", "当たり判定"]) {
       await t.press("Escape");
       await t.expect("トレーニング", "メニュー");
       const on = await t.page.evaluate((x) => window.orvelka.sheet.spec.rows.find((r) => r.label === x).value(), l);
@@ -228,7 +228,7 @@ const scenes = {
     await t.press("KeyT", "Escape");
     await t.choose("やめてメニューへ");
     await t.arrive("メニュー");
-    return `表示4種、記録と再生(直近40Fのうち${word}Fに入力)、位置戻し`;
+    return `表示5種、記録と再生(直近40Fのうち${word}Fに入力)、位置戻し`;
   },
   async options(opened) {
     const t = await boot(opened);

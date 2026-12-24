@@ -35,6 +35,11 @@ function holds({ machine, weapon, mode: own }: MoveCard, mode: number): boolean 
 }
 const strikes = (d: ActionDef | MeleeDef): boolean => isMelee(d) || d.weapon === "melee";
 const moveOf = (d: ActionDef | MeleeDef): ActionDef["move"] | null => (isMelee(d) ? null : d.move);
+export function seam(from: MoveCard, to: MoveCard): Exit | null {
+  if (derived(to)) return strikes(to.def) && !strikes(from.def) ? "enter" : null;
+  if (trunk(to.key) === "melee") return "enter";
+  return from.weapon !== "melee" && moveOf(from.def) === "stop" && moveOf(to.def) === "free" ? "fall" : null;
+}
 
 export function opensAt(def: ActionDef | MeleeDef, when: When): number {
   if (when === "start") return 0;
@@ -76,20 +81,19 @@ function linksAt(c: MoveCard, mode: number): Link[] {
   }
   const next = turned(def, mode);
   const swap = next === mode ? 0 : (def as ActionDef).start;
-  const falls = (k: MoveCard): boolean => c.weapon !== "melee" && moveOf(def) === "stop" && moveOf(k.def) === "free";
   const modes = [mode];
   const routes = [...spans].flatMap(([to, list]): Link[] => {
     const early = list.some((span) => opensAt(def, span.when) < swap);
     const into = CALM.has(to) ? [] : cardsOf(machine).filter((k) => !derived(k) && (holds(k, next) || (early && holds(k, mode))) && (k.key === to || trunk(k.key) === to) && !shut.has(k.key) && !shut.has(trunk(k.key)));
     if (CALM.has(to) ? shut.has(to) : !into.length) return [];
-    const exit = CALM.has(to) ? "leave" : trunk(to) === "melee" ? "enter" : into.some(falls) ? "fall" : null;
+    const exit = CALM.has(to) ? "leave" : into.map((k) => seam(c, k)).find(Boolean) ?? null;
     const wide = trunk(to) === to ? [] : spans.get(trunk(to) as MoveKey) ?? [];
     return list.filter((span) => !wide.some((k) => covers(def, k, span))).map((span) => ({ ...span, to, modes, exit, into, fork: null }));
   });
   const forks = forksOf(machine, c.key).flatMap((fork): Link[] => {
     const into = CARDS.get(fork.to.id)!;
     const span = spanOf(def, fork.when ?? "hit", mode, fork.mode, fork.until);
-    return span ? [{ ...span, to: fork.key, modes, exit: strikes(into.def) && !strikes(def) ? "enter" : null, into: [into], fork }] : [];
+    return span ? [{ ...span, to: fork.key, modes, exit: seam(c, into), into: [into], fork }] : [];
   });
   return [...forks, ...routes];
 }

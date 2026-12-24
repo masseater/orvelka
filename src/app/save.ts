@@ -129,7 +129,7 @@ function trainingOf(raw: unknown): TrainingOptions {
   const d = loose(raw);
   const base = defaultTraining();
   const out = { ...base, dummy: DUMMY.find((x) => x.id === d["dummy"] && x.id !== "play")?.id ?? base.dummy };
-  for (const k of ["stun", "boost", "homing", "boxes", "heal", "ex"] as const) out[k] = flag(d[k], base[k]);
+  for (const k of ["keys", "stun", "boost", "homing", "boxes", "heal", "ex"] as const) out[k] = flag(d[k], base[k]);
   return out;
 }
 
