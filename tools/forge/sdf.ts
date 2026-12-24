@@ -394,23 +394,10 @@ export const turn2 = (s: Shape, a: number): Shape => {
   const all = [s.lo, s.hi, [s.lo[0], s.hi[1]], [s.hi[0], s.lo[1]]].map((p) => [p[0]! * c - p[1]! * k, p[0]! * k + p[1]! * c]);
   return shape([Math.min(...all.map((p) => p[0]!)), Math.min(...all.map((p) => p[1]!))], [Math.max(...all.map((p) => p[0]!)), Math.max(...all.map((p) => p[1]!))], (g, u, v) => s.e(g, g.v(`${u}*${n(c)}+${v}*${n(k)}`), g.v(`${v}*${n(c)}-${u}*${n(k)}`)), recast(s, (l) => mapLoop(l, (p) => [p[0] * c - p[1] * k, p[0] * k + p[1] * c], (q) => [q[0] * c - q[1] * k, q[0] * k + q[1] * c])));
 };
-export const add2 = (...list: Shape[]): Shape => shape([Math.min(...list.map((s) => s.lo[0])), Math.min(...list.map((s) => s.lo[1]))], [Math.max(...list.map((s) => s.hi[0])), Math.max(...list.map((s) => s.hi[1]))], (g, u, v) => g.v(`min(${list.map((s) => s.e(g, u, v)).join()})`));
 export const cut2 = (a: Shape, ...list: Shape[]): Shape => shape(a.lo, a.hi, (g, u, v) => g.v(`max(${a.e(g, u, v)},${list.map((s) => `-${s.e(g, u, v)}`).join()})`), a.loops && list.every((s) => s.loops) ? (tol) => {
   const outer = a.loops!(tol), holes = list.map((s) => s.loops!(tol));
   return outer && holes.every((h) => h) ? pierced(outer, holes.flatMap((h) => h!)) : null;
 } : undefined);
-export const wire2 = (points: readonly V2[], w: number, closed = false): Shape => {
-  const list = closed ? [...points, points[0]!] : points;
-  const data: number[] = [];
-  for (let i = 0; i + 1 < list.length; i++) {
-    const a = list[i]!, b = list[i + 1]!;
-    const ex = b[0] - a[0], ey = b[1] - a[1];
-    data.push(a[0], a[1], 0, ex, ey, 0, 1 / Math.max(1e-18, ex * ex + ey * ey), w, w, 0);
-  }
-  const xs = list.map((p) => p[0]), ys = list.map((p) => p[1]);
-  return shape([Math.min(...xs) - w, Math.min(...ys) - w], [Math.max(...xs) + w, Math.max(...ys) + w], (g, u, v) => g.v(`chain(${g.table(data)},${u},${v},0)`));
-};
-
 const bevel = (g: Gen, a: string, b: string, c: number): string => (c > 0 ? g.v(`max(${a},${b},(${a}+${b}+${n(c)})*${S})`) : c < 0 ? g.v(`min(max(${a},${b}),${n(c)})+sqrt(max(${a}+${n(-c)},0)**2+max(${b}+${n(-c)},0)**2)`) : g.v(`max(${a},${b})`));
 
 const plane = (axis: Axis, x: string, y: string, z: string): [string, string, string] => (axis === "x" ? [z, y, x] : axis === "y" ? [x, z, y] : [x, y, z]);
@@ -880,21 +867,6 @@ export function add(...parts: (Solid | null | undefined | false)[]): Solid {
   return out;
 }
 
-export function weld(k: number, ...list: Solid[]): Solid {
-  const [lo, hi] = box3(list);
-  return solid(lo.map((v) => v - k / 4) as unknown as V3, hi.map((v) => v + k / 4) as unknown as V3, (g, x, y, z) => {
-    const first = list[0]!.e(g, x, y, z);
-    const d = g.l(first[0]), m = g.want ? g.l(first[1]) : "";
-    for (const s of list.slice(1)) {
-      const [a, b] = s.e(g, x, y, z);
-      const h = g.v(`max(${n(k)}-abs(${d}-${a}),0)`);
-      if (g.want) g.raw(`if(${a}<${d})${m}=${b};`);
-      g.raw(`${d}=min(${d},${a})-${h}*${h}*${n(0.25 / k)};`);
-    }
-    return [d, m || "-1"];
-  });
-}
-
 export interface CutOptions {
   c?: number;
   mat?: number;
@@ -1049,17 +1021,6 @@ export function stud(base: Solid, lines: Solid | readonly Solid[], axis: Axis, p
     return p;
   }), base, (k) => ((o.on && clear(k, o.on, 0.01)) || list.every((s) => beside(k, s, r + (o.off ?? 0) + 0.02)) ? k : null), (rest) => stud(rest, lines, axis, pitch, o));
 }
-
-export const link = (a: number, big: number, small: number): Solid =>
-  solid([-a - big - small, -big - small, -small], [a + big + small, big + small, small], (g, x, y, z) => [g.v(`hypot(hypot(max(abs(${x})-${n(a)},0),${y})-${n(big)},${z})-${n(small)}`), "-1"], (o) => {
-    const k = o.level === 0 ? 5 : o.level === 1 ? 3 : 2;
-    const bow = (s: number): V3[] => Array.from({ length: k + 1 }, (_, i): V3 => {
-      const q = (i / k) * Math.PI;
-      return [s * (a + Math.sin(q) * big), s * Math.cos(q) * big, 0];
-    });
-    const path = [...bow(1), ...bow(-1)];
-    return swept([...path, path[0]!], small, { closed: true }, o);
-  });
 
 export const apart = (...list: readonly Solid[]): Solid => {
   const at = (level: number): Solid => list[Math.min(level, list.length - 1)]!;

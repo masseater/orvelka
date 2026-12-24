@@ -1,6 +1,6 @@
 import { unit } from "../../src/mech/vec.ts";
 import { M, aim } from "./kit.ts";
-import { type Slice, type Solid, type Stop, type V2, type V3, add, cyl, fine, half, lathe, meet, move, paint, poly, turn } from "./sdf.ts";
+import { type Solid, type Stop, type V2, type V3, add, cyl, fine, half, lathe, meet, move, paint, poly, turn } from "./sdf.ts";
 
 const { steel } = M;
 
@@ -10,9 +10,6 @@ export { unit };
 export const step = (p: V3, d: V3, t: number): V3 => [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t];
 export const turned = (points: readonly (Dot | V2)[], mat: number): Solid => paint(lathe(poly(points), "y"), mat);
 export const screw = (r: number): Solid => paint(add(lathe(poly([[0, -0.05], [r, -0.05], [r, r * 0.3, 0.012], [r * 0.8, r * 0.55, 0.02], [0, r * 0.6]]), "y")), steel);
-export const oct = (at: number, o: number, i: number, f: number, k: number, c: number, x = 0, z = 0): Slice => ({
-  at, p: [[x + o - c, z + f, 1], [x + o, z + f - c, 1], [x + o, z - k + c, 1], [x + o - c, z - k, 1], [x - i + c, z - k, 1], [x - i, z - k + c, 1], [x - i, z + f - c, 1], [x - i + c, z + f, 1]],
-});
 export const strip = (line: readonly V2[], w: (t: number) => number): V2[] => {
   const n = line.length - 1;
   const side = line.map((_, i): V2 => {
