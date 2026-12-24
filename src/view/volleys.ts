@@ -8,6 +8,7 @@ import { CARDS, type Look, type ShotSpec, isMelee } from "../tuning.ts";
 import type { Actor } from "./actor.ts";
 import { HAZY, type V, lin, pierce } from "./air.ts";
 import { SHAFT } from "./beams.ts";
+import { eager, guard, loose, plates, shroud, strain } from "./cling.ts";
 import { GUEST, Marks, stamped } from "./contour.ts";
 import { ablaze, bonfire, smoke, smoulder } from "./fire.ts";
 import { GLOW } from "./glows.ts";
@@ -42,7 +43,6 @@ const TRACE: Partial<Record<Look, Trace>> = {
 };
 
 const FADING = 9;
-const PLATES = { n: 4, far: 8.6, high: 4.6, size: 0.34, spin: 0.036 };
 const RUSH = { trace: [0.12, 1.15, 1, 0.92] as Trace, keep: 13 };
 
 interface Track {
@@ -69,6 +69,11 @@ interface Track {
   now: Vector3;
   dir: Vector3;
   gear: Gear | null;
+  step: Vector3;
+  jolt: { at: number; k: number };
+  boards: number[];
+  keen: number;
+  on: number;
 }
 
 interface Gear {
@@ -88,6 +93,7 @@ type Aged = Pick<Shot, "spec" | "age">;
 const burning = ({ spec, age }: Aged): number => Math.max(0.01, Math.min(1, age / 10, (spec.life - age) / 26));
 const shone = ({ spec, age }: Aged): number => Math.max(0.05, Math.min(1, 0.3 + age / 9, (spec.life - age) / 8));
 const xyz = (p: { x: number; y: number; z: number }): V => [p.x, p.y, p.z];
+const cladding = ({ spec, on }: Pick<Track, "spec" | "on">): boolean => on >= 0 && spec.kind === "wall";
 const lures = (id: string): boolean => [...CARDS.values()].some(({ id: card, def }) => card.startsWith(`${id}.`) && !isMelee(def) && def.spawns?.some((s) => s.shot.lure));
 
 export class Volleys {
@@ -140,6 +146,10 @@ export class Volleys {
     for (const t of this.tracks.values()) if (t.live && t.body) run(t.now, t.look === "wall" ? 16 : t.look === "drone" ? 9 : 4, t.team);
   }
 
+  clad(slot: number): boolean {
+    return [...this.tracks.values()].some((t) => t.live && t.on === slot && cladding(t));
+  }
+
   launch(s: Shot, off: Vector3): void {
     this.tracks.set(s.id, this.track(s, off));
   }
@@ -151,10 +161,11 @@ export class Volleys {
 
   private track(s: Shot, off = new Vector3()): Track {
     const p = new Vector3(s.x, s.y, s.z);
-    return { id: s.id, look: s.spec.look, body: roundOf(s.source, s.spec.look), spec: s.spec, owner: s.owner, target: s.target, team: s.team, live: true, age: s.age, hp: s.hp, length: s.length, after: s.after, turn: new Vector3(s.px, s.py, s.pz), v: new Vector3(s.vx, s.vy, s.vz), pts: [], off, roll: 0, dying: 0, homing: s.track ? 1 : 0, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize(), gear: gearOf(s.spec, s.age) };
+    return { id: s.id, look: s.spec.look, body: roundOf(s.source, s.spec.look), spec: s.spec, owner: s.owner, target: s.target, team: s.team, live: true, age: s.age, hp: s.hp, length: s.length, after: s.after, turn: new Vector3(s.px, s.py, s.pz), v: new Vector3(s.vx, s.vy, s.vz), pts: [], off, roll: 0, dying: 0, homing: s.track ? 1 : 0, prev: p.clone(), now: p, dir: new Vector3(s.vx, s.vy, s.vz).normalize(), gear: gearOf(s.spec, s.age), step: new Vector3(), jolt: { at: 0, k: 0 }, boards: [], keen: 0, on: s.on };
   }
 
   tick(w: World): void {
+    const { kit } = this;
     this.fresh = true;
     this.pools.tick(w);
     const live = new Set<number>();
@@ -164,9 +175,19 @@ export class Volleys {
       if (!t) {
         this.tracks.set(s.id, (t = this.track(s)));
         if (t.body === "weight" && s.spec.kind === "drone" && s.age < 12) this.thump(w, s);
+        for (const q of this.tracks.values()) if (q.keen > 0 && q.spec.child === s.spec && q.now.distanceTo(t.now) < 12) {
+          loose(kit, w, s);
+          break;
+        }
       }
       t.prev.copy(t.now);
       t.now.set(s.x, s.y, s.z);
+      t.step.subVectors(t.now, t.prev);
+      if (cladding(t)) guard(kit, w, t, s.hp, w.events.find((e) => e.t === "deflect" && e.a === s.on));
+      if (s.spec.relay || s.spec.wary) {
+        t.keen = eager(w, s);
+        if (t.keen > 0) strain(kit, w, s, t.keen);
+      }
       t.v.set(s.vx, s.vy, s.vz);
       Object.assign(t, { spec: s.spec, age: s.age, hp: s.hp, length: s.length, after: s.after, target: s.target, live: true, dying: 0 });
       t.turn.set(s.px, s.py, s.pz);
@@ -183,6 +204,7 @@ export class Volleys {
     }
     for (const [id, t] of this.tracks) {
       if (live.has(id)) continue;
+      if (t.live && cladding(t) && t.age < t.spec.life - 1) guard(kit, w, t, 0, w.events.find((e) => e.t === "deflect" && e.a === t.on));
       t.live = false;
       t.dying++;
       t.pts.shift();
@@ -289,8 +311,11 @@ export class Volleys {
         return;
       }
       case "fog": {
+        if (s.on >= 0) {
+          if (s.age % 2 === 0) shroud(kit, w, s, t.step);
+          return;
+        }
         if (s.age % 3) return;
-        if (s.on >= 0) return this.shroud(w, s);
         const out = Math.min(1, s.age / 30) * Math.min(1, (s.spec.life - s.age) / 60);
         for (let i = 0; i < 3; i++) {
           const a = kit.r(Math.PI);
@@ -320,17 +345,6 @@ export class Volleys {
       return { x, y: Math.max(groundAt(w.stage, x, z, h.y) + 0.4, h.y + (p.y - h.y) * u - Math.sin(u * Math.PI) * sag), z };
     });
     trails.add(line, () => Math.max(0.09, floor * 0.3), sides.tone(t.team, 1.5, 0.3), () => 0.7 * Math.max(0, k));
-  }
-
-  private shroud(w: World, s: Shot): void {
-    const { kit } = this;
-    const v = bySlot(w, s.on)!;
-    const k = Math.min(1, s.age / 14, (s.spec.life - s.age) / 40);
-    for (let i = 0; i < 2; i++) {
-      const [a, d] = [kit.r(Math.PI), kit.r(s.spec.radius * 0.72, s.spec.radius * 0.36)];
-      const [x, z] = [s.x + Math.cos(a) * d, s.z + Math.sin(a) * d];
-      kit.clouds.add({ at: [x, Math.max(groundAt(w.stage, x, z, s.y + 4), s.y - 2) + kit.r(9, 1), z], vel: [v.vx * 0.55 + kit.r(0.05), 0.03, v.vz * 0.55 + kit.r(0.05)], size: kit.r(4.6, 2.8), grow: 0.05, tint: [0.78, 0.83, 0.86], alpha: 0.42 * k, life: 46, drag: 0.95, from: 8, tilt: 3 });
-    }
   }
 
   private scorch(w: World, s: Shot, t: Track): void {
@@ -410,7 +424,7 @@ export class Volleys {
     }
     if (look === "surf") return breaker(this.kit, w.stage, t, p, alpha, eye);
     if (look === "star") return orrery(this.kit, t.team, p, r, shone(t), w.frame + alpha + t.id, eye, this.fresh);
-    if (look === "wall" && spec.cling) return this.plates(w, t, p, alpha, counts);
+    if (cladding(t)) return this.board(w, t, p, alpha, counts);
     if (look === "net") return this.web(t, p, floor, alpha);
     if (look === "fog") this.rim(w, t, floor, 0.3 + 0.7 * Math.min(1, t.age / 30, (spec.life - t.age) / 60), 0.8);
     if (look === "pool") this.rim(w, t, floor, brim(t), 1);
@@ -434,20 +448,15 @@ export class Volleys {
     mesh.setMatrixAt(i, this.m.compose(p, this.q, this.s.setScalar(scale)));
   }
 
-  private plates(w: World, t: Track, p: Vector3, alpha: number, counts: Record<string, number>): void {
+  private board(w: World, t: Track, p: Vector3, alpha: number, counts: Record<string, number>): void {
     const name = `${t.body}${t.team}`;
-    const age = t.age + alpha;
-    const k = Math.min(1, age / 12, Math.max(0.01, (t.spec.life - age) / 14));
-    const left = Math.ceil((t.hp / t.spec.hp!) * PLATES.n);
-    for (let j = 0; j < left; j++) {
+    for (const { at, yaw, lean, size } of plates(t, w.frame, alpha, p)) {
       const i = counts[name] ?? 0;
       if (i >= MOST) return;
       counts[name] = i + 1;
-      const a = (w.frame + alpha) * PLATES.spin + (j / PLATES.n) * Math.PI * 2;
-      const far = PLATES.far * (0.4 + 0.6 * k);
-      this.upright(a);
-      this.m.compose(new Vector3(p.x + Math.sin(a) * far, p.y + PLATES.high + Math.sin(age * 0.05 + j * 1.6) * 0.5, p.z + Math.cos(a) * far), this.q, this.s.setScalar(PLATES.size * k));
-      this.solids[name]!.setMatrixAt(i, this.m);
+      this.upright(yaw);
+      this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), lean));
+      this.solids[name]!.setMatrixAt(i, this.m.compose(at, this.q, this.s.setScalar(size)));
     }
   }
 
@@ -553,8 +562,8 @@ export class Volleys {
       case "barnacle": {
         const fixed = spec.kind === "drone";
         const step = Math.hypot(t.v.x, t.v.z);
-        this.upright(fixed ? t.length : step > 0.05 ? Math.atan2(t.v.x, t.v.z) : t.id);
-        if (fixed) p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4);
+        this.upright(fixed ? t.length + 0.3 * t.keen * Math.sin(now * 0.8) : step > 0.05 ? Math.atan2(t.v.x, t.v.z) : t.id);
+        if (fixed) p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4) + 1.1 * t.keen * Math.abs(Math.sin(now * 0.4 + t.id));
         else if (spec.kind === "mine") p.y += Math.abs(Math.sin(now * 0.4 + t.id)) * step * 0.7 - 1;
         const scale = (fixed ? r * 0.73 : 1.05) * Math.min(1, 0.2 + age / 12, Math.max(0.01, left / 10));
         if ((w.frame + t.id * 7) % (step > 0.3 ? 10 : 40) < 4) blink([p.x, p.y + 2.4 * scale, p.z], 1.3);
@@ -584,16 +593,17 @@ export class Volleys {
         const drop = Math.min(1, age / 7);
         this.upright(t.id * 2.4);
         this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), Math.PI / 2 + 0.24 * Math.cos(t.id * 1.7))).multiply(this.turn.setFromAxisAngle(this.s.set(0, 1, 0), 0.2 * Math.sin(t.id * 2.9)));
-        p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4) + 1.15 + (1 - drop) * 0.8;
+        p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4) + 1.15 + (1 - drop) * 0.8 + t.keen * (2.4 * t.keen + 0.3 * Math.sin(now * 2.1 + t.id));
         if ((w.frame + t.id * 7) % (left < 90 ? 12 : 26) < 5) blink([p.x, p.y + 2.1, p.z], 1.4);
         return 1.8 * Math.min(1, Math.max(0.01, left / 8));
       }
       case "buoy":
         if (spec.kind === "drone") {
           const mark = bySlot(w, t.target);
-          this.upright(mark ? Math.atan2(mark.x - p.x, mark.z - p.z) : t.length);
-          this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), Math.PI / 2 + 0.07 * Math.sin(now * 0.06 + t.id)));
-          p.y += Math.sin(now * 0.05 + t.id) * 0.5;
+          const yaw = mark ? Math.atan2(mark.x - p.x, mark.z - p.z) : t.length;
+          this.upright(yaw);
+          this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), Math.PI / 2 + 0.07 * Math.sin(now * 0.06 + t.id))).multiply(this.turn.setFromAxisAngle(this.s.set(0, 1, 0), t.keen * now * 0.9));
+          p.set(p.x - 2.4 * t.keen * Math.sin(yaw), p.y + Math.sin(now * 0.05 + t.id) * 0.5, p.z - 2.4 * t.keen * Math.cos(yaw));
           return (r / 1.9) * Math.min(1, 0.3 + age / 12, Math.max(0.01, left / 10));
         }
         this.upright(t.roll * 2 + alpha * 0.24 + t.id);

@@ -469,6 +469,13 @@ export class Effects {
         break;
       case "guard":
       case "deflect":
+        if (this.volleys.clad(e.a)) {
+          kit.glows.add(GLOW.star, { at, size: 6, color: [8, 5.6, 2.6], life: 5, hold: 0.5, front: 4 });
+          kit.sparks(at, 14, 1.7, { life: 18, size: 0.13 });
+          kit.lamps.flash(at, [1, 0.72, 0.4], 420, 6);
+          kit.quake(e.x, e.y, e.z, 0.25, e.a);
+          break;
+        }
         kit.glows.add(GLOW.ring, { at, size: 2.4, grow: 1.1, color: gain(SEA, 5), life: 11, spin: 0 });
         kit.glows.add(GLOW.star, { at, size: 5, color: [4, 7, 6], life: 6 });
         kit.sparks(at, 16, 1.9, { color: [3, 7, 5.8], size: 0.13, life: 18 });
