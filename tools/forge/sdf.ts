@@ -1,5 +1,5 @@
 import { cross, unit } from "../../src/mech/vec.ts";
-import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, mapLoop, pierced, revolve, rounded, scribe, sphere, stain, swept, thin, twist } from "./mesh.ts";
+import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, mapLoop, pierced, revolve, rounded, scribe, sphere, stain, swept, thin } from "./mesh.ts";
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
@@ -340,41 +340,6 @@ export function poly(points: readonly Corner[], tol = 0.0025): Shape {
   return outline(p, p.map(() => true), traced(points));
 }
 
-export function mirrored(points: readonly Corner[], tol = 0.0025): Shape {
-  const first = points[0]!, last = points.at(-1)!;
-  const line: Corner[] = [...(Math.abs(first[0]) > 1e-6 ? [[0, first[1]] as Corner] : []), ...points, ...(Math.abs(last[0]) > 1e-6 ? [[0, last[1]] as Corner] : [])];
-  const ring: Corner[] = [...line, [-FAR, last[1]], [-FAR, first[1]]];
-  const p = flatten(ring, tol);
-  const seen = p.map((a, i) => {
-    const b = p[(i + 1) % p.length]!;
-    return a[0] > -FAR / 2 && b[0] > -FAR / 2;
-  });
-  const s = outline(p, seen);
-  const wide = Math.max(...p.filter((q) => q[0] > -FAR / 2).map((q) => q[0]));
-  const free = line.map((q, i): Corner => (i === 0 ? [0, q[1], 0, q[3] ?? 0] : i === line.length - 1 ? [0, q[1], 0, line[i - 1]![3] ?? 0] : q));
-  const back = free.map((q, i): Corner => [-q[0], q[1], q[2] ?? 0, i ? (free[i - 1]![3] ?? 0) : 0]).filter((q) => q[0] < -1e-6).reverse();
-  return shape([-wide, s.lo[1]], [wide, s.hi[1]], (g, u, v) => s.e(g, g.v(`abs(${u})`), v), traced([...free, ...back]));
-}
-
-function catmull<P extends readonly number[]>(points: readonly P[], closed: boolean, steps: number): P[] {
-  const out: P[] = [];
-  const count = points.length;
-  const at = (i: number): P => (closed ? points[(i + count) % count]! : points[Math.max(0, Math.min(count - 1, i))]!);
-  for (let i = 0; i < (closed ? count : count - 1); i++) {
-    const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
-    for (let k = 0; k < steps; k++) {
-      const t = k / steps;
-      out.push(b.map((q, j) => 0.5 * (2 * q + (c[j]! - a[j]!) * t + (2 * a[j]! - 5 * q + 4 * c[j]! - d[j]!) * t * t + (3 * q - a[j]! - 3 * c[j]! + d[j]!) * t * t * t)) as unknown as P);
-    }
-  }
-  if (!closed) out.push(at(count - 1));
-  return out;
-}
-
-export function spline(points: readonly V2[], closed = true, steps = 10): V2[] {
-  return catmull(points, closed, steps);
-}
-
 export const circle = (r: number, x = 0, y = 0): Shape => shape([x - r, y - r], [x + r, y + r], (g, u, v) => g.v(`hypot(${u}-${n(x)},${v}-${n(y)})-${n(r)}`), (tol) => [rounded(r, x, y, tol)]);
 export const rect = (w: number, h: number, r = 0, x = 0, y = 0): Shape =>
   shape([x - w, y - h], [x + w, y + h], (g, u, v) => {
@@ -421,28 +386,6 @@ export function prism(s: Shape, axis: Axis, from = -FAR, to = FAR): Solid {
   return solid(place(axis, s.lo[0], s.lo[1], -FAR), place(axis, s.hi[0], s.hi[1], FAR), (g, x, y, z) => {
     const [u, v] = plane(axis, x, y, z);
     return [s.e(g, u, v), "-1"];
-  });
-}
-
-export function views(v: { front?: Shape; side?: Shape; top?: Shape }, c = 0): Solid {
-  const lo = [-FAR, -FAR, -FAR], hi = [FAR, FAR, FAR];
-  const clip = (i: number, a: number, b: number): void => {
-    lo[i] = Math.max(lo[i]!, a);
-    hi[i] = Math.min(hi[i]!, b);
-  };
-  if (v.front) { clip(0, v.front.lo[0], v.front.hi[0]); clip(1, v.front.lo[1], v.front.hi[1]); }
-  if (v.side) { clip(2, v.side.lo[0], v.side.hi[0]); clip(1, v.side.lo[1], v.side.hi[1]); }
-  if (v.top) { clip(0, v.top.lo[0], v.top.hi[0]); clip(2, v.top.lo[1], v.top.hi[1]); }
-  return solid(lo as unknown as V3, hi as unknown as V3, (g, x, y, z) => {
-    const d: string[] = [];
-    if (v.front) d.push(v.front.e(g, x, y));
-    if (v.side) d.push(v.side.e(g, z, y));
-    if (v.top) d.push(v.top.e(g, x, z));
-    if (d.length === 1) return [d[0]!, "-1"];
-    if (d.length === 2) return [bevel(g, d[0]!, d[1]!, c), "-1"];
-    const [p, q, r] = d as [string, string, string];
-    if (c > 0) return [g.v(`max(${p},${q},${r},(${p}+${q}+${n(c)})*${S},(${p}+${r}+${n(c)})*${S},(${q}+${r}+${n(c)})*${S})`), "-1"];
-    return [bevel(g, bevel(g, p, q, c), r, c), "-1"];
   });
 }
 
@@ -498,10 +441,6 @@ export interface TubeOptions {
   taper?: number;
   pitch?: number;
   amp?: number;
-}
-
-export function curve(points: readonly V3[], steps = 8): V3[] {
-  return points.length < 3 ? points.slice() : catmull(points, false, steps);
 }
 
 export function tube(points: readonly V3[], r: number, o: TubeOptions = {}): Solid {
@@ -917,11 +856,6 @@ export function meet(a: Solid, b: Solid, c = 0, coat?: number): Solid {
   return spare(out, a, (k) => (inside(k) ? k : c ? null : sliced(k, meet(leaf(k), b, 0, coat), planes, coat)), (rest) => meet(rest, b, c, coat));
 }
 
-export const grow = (s: Solid, d: number): Solid => solid(s.lo.map((v) => v - d) as unknown as V3, s.hi.map((v) => v + d) as unknown as V3, (g, x, y, z) => {
-  const [a, m] = s.e(g, x, y, z);
-  return [g.v(`${a}-${n(d)}`), m];
-});
-
 export function plate(base: Solid, region: Solid, high: number, o: { c?: number; mat?: number; inset?: number } = {}): Solid {
   const c = o.c ?? Math.min(0.05, high * 0.6);
   const own = (g: Gen, k: string): string => (k === "-1" ? k : g.v(`${k}<0?-1:${k}&31`));
@@ -1030,15 +964,6 @@ export const apart = (...list: readonly Solid[]): Solid => {
   });
 };
 
-export interface Spot {
-  at: V3;
-  up: V3;
-  side: V3;
-  r: number;
-  a: number;
-}
-export const lobed = (spots: readonly Spot[], as: Solid): Solid => solid(as.lo, as.hi, (g, x, y, z) => as.e(g, x, y, z), () => twist(spots));
-
 export const fine = (s: Solid, upto = 0): Solid => each(solid(s.lo, s.hi, (g, x, y, z) => (g.far > upto ? [String(FAR), "-1"] : s.e(g, x, y, z))), s, (k) => fine(k, upto), (m, d) => (d.level > upto ? empty() : m));
 
 export const paint = (s: Solid, mat: number): Solid => each(solid(s.lo, s.hi, (g, x, y, z) => {
@@ -1106,10 +1031,6 @@ export function label(s: Solid, region: Solid, code: number): Solid {
   }, (rest) => rest);
   return spare(soft, s, (k) => (clear(k, region, 0.01) ? k : region.planes ? written(k) : null), (rest) => label(rest, region, code));
 }
-
-export const rim = (region: Solid, d: number): Solid => solid(region.lo.map((v) => v - Math.max(0, d)) as unknown as V3, region.hi.map((v) => v + Math.max(0, d)) as unknown as V3, (g, x, y, z) => [g.v(`${region.e(g, x, y, z)[0]}-${n(d)}`), "-1"]);
-export const only = (region: Solid, ...limits: Solid[]): Solid => limits.reduce((a, b) => meet(a, b), region);
-export const none = (region: Solid): Solid => solid([-FAR, -FAR, -FAR], [FAR, FAR, FAR], (g, x, y, z) => [g.v(`-${region.e(g, x, y, z)[0]}`), "-1"]);
 
 export function frameOf(n: V3, up?: V3, turnBy = 0): { right: V3; up: V3; n: V3 } {
   const w = unit(n);

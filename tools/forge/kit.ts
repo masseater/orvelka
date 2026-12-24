@@ -1,6 +1,6 @@
 import type { Paint } from "../../src/mech/build.ts";
 import type { Blueprint } from "./blueprint.ts";
-import { type Shape, type Solid, type Spot, type V2, type V3, add, apart, around, ball, box, compile, curve, cut, cyl, extrude, frameOf, gradient, groove, grow, half, lathe, limb, lobed, meet, move, paint, poly, pose, prism, rect, ring, row, scale, sink, spin, tint, tube } from "./sdf.ts";
+import { type Shape, type Solid, type V2, type V3, add, around, ball, box, cut, cyl, extrude, frameOf, groove, half, lathe, limb, meet, move, paint, poly, pose, prism, rect, ring, scale, tint, tube } from "./sdf.ts";
 
 export const M = {
   main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, dark: 9, glass: 10, gun: 11, inner: 12, lamp: 13, extra: 14, more: 15,
@@ -33,14 +33,6 @@ export const HARD: Record<number, Paint> = {
   [M.white]: { color: 0xd6d8da, rough: 0.5, metal: 0 },
   [M.red]: { color: 0xc4281f, rough: 0.45, metal: 0 },
 };
-
-export type Dots = Parameters<typeof poly>[0];
-const drawn = (s: Dots | Shape): Shape => ("e" in s ? s : poly(s));
-export const fromSide = (s: Dots | Shape, a = -20, b = 20, c = 0): Solid => extrude(drawn(s), "x", a, b, c);
-export const fromFront = (s: Dots | Shape, a = -20, b = 20, c = 0): Solid => extrude(drawn(s), "z", a, b, c);
-export const below = (y: number): Solid => half(0, 1, 0, y);
-export const above = (y: number): Solid => half(0, -1, 0, -y);
-export const between = (a: number, b: number): Solid => meet(above(a), below(b));
 
 export const aim = (s: Solid, n: V3, at: V3, up?: V3, turnBy = 0): Solid => {
   const f = frameOf(n, up, turnBy);
@@ -104,14 +96,6 @@ export function hose(points: readonly V3[], r: number, o: { mat?: number; pitch?
   const cuff = (at: V3, to: V3): Solid => aim(cyl(r * 1.32, -0.06, r * 1.7, "y", 0.03), [to[0] - at[0], to[1] - at[1], to[2] - at[2]], at);
   return add(paint(tube(p, r, { pitch: o.pitch ?? r * 0.85, amp: r * 0.12 }), o.mat ?? M.rubber), paint(add(cuff(a, b), cuff(d, c)), o.ends ?? M.steel));
 }
-
-export function louver(base: Solid, region: Solid, slats: Solid, o: { deep?: number; inset?: number; slat?: number; dark?: number } = {}): Solid {
-  const deep = o.deep ?? 0.24;
-  return add(sink(base, region, deep, { mat: o.dark ?? M.dark, c: 0.025 }), paint(meet(meet(grow(base, -(o.inset ?? 0.05)), region), slats), o.slat ?? M.frame));
-}
-
-export const blades = (at: V3, size: V3, pitch: number, n: number, tilt: number, axis: "x" | "y" | "z" = "y"): Solid =>
-  move(row(spin(box(size[0], size[1], size[2], 0.01), tilt), axis, pitch, -(n - 1) / 2 + (n % 2 ? 0 : 0.5), (n - 1) / 2 + (n % 2 ? 0 : 0.5)), ...at);
 
 export interface HandOptions {
   k?: number;
@@ -188,50 +172,3 @@ export function bellows(r: number, a: number, b: number, n: number, o: { squash?
 }
 
 export const squash = (s: Solid, k: number): Solid => (k === 1 ? s : pose(s, [1, 0, 0], [0, 1, 0], [0, 0, k], [0, 0, 0]));
-
-export function cord(points: readonly V3[], r: number, o: { pitch?: number; steps?: number; mat?: number; end?: number; phase?: number; plain?: number } = {}): Solid {
-  const path = curve(points, 10);
-  const lens = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i]![0], p[1] - path[i]![1], p[2] - path[i]![2]));
-  const total = lens.reduce((a, b) => a + b, 0);
-  const pitch = o.pitch ?? r * 7, end = o.end ?? r;
-  const walk = (steps: number): (Spot & { run: number })[] => {
-    const count = Math.max(6, Math.ceil((total / pitch) * steps));
-    const spots: (Spot & { run: number })[] = [];
-    let side: V3 = [1, 0, 0];
-    let i = 0, left = 0;
-    for (let k = 0; k <= count; k++) {
-      const run = (total * k) / count;
-      while (i + 1 < lens.length && run > left + lens[i]!) left += lens[i++]!;
-      const p = path[i]!, q = path[i + 1]!, l = lens[i]! || 1, t = (run - left) / l;
-      const d: V3 = [(q[0] - p[0]) / l, (q[1] - p[1]) / l, (q[2] - p[2]) / l];
-      const dot = side[0] * d[0] + side[1] * d[1] + side[2] * d[2];
-      let s: V3 = [side[0] - d[0] * dot, side[1] - d[1] * dot, side[2] - d[2] * dot];
-      const m = Math.hypot(...s);
-      if (m < 0.05) s = Math.abs(d[1]) < 0.9 ? [d[2], 0, -d[0]] : [0, -d[2], d[1]];
-      const w = Math.hypot(...s);
-      side = [s[0] / w, s[1] / w, s[2] / w];
-      const up: V3 = [d[1] * side[2] - d[2] * side[1], d[2] * side[0] - d[0] * side[2], d[0] * side[1] - d[1] * side[0]];
-      spots.push({ at: [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t], up, side, run, r: r + ((end - r) * run) / total, a: (run / pitch) * Math.PI * 2 + (o.phase ?? 0) });
-    }
-    return spots;
-  };
-  const near = walk(o.steps ?? 7);
-  const strand = (n: number): Solid => tube(near.map(({ at, up, side: s, r: q, a: a0 }): V3 => {
-    const a = a0 + (n * Math.PI * 2) / 3, c = Math.cos(a) * q * 0.5, k = Math.sin(a) * q * 0.5;
-    return [at[0] + s[0] * c + up[0] * k, at[1] + s[1] * c + up[1] * k, at[2] + s[2] * c + up[2] * k];
-  }), r * 0.56, { taper: end * 0.56 });
-  const laid = add(strand(0), strand(1), strand(2)), smooth = tube(path, r * 0.98, { taper: end * 0.98 });
-  return paint(apart(laid, (o.plain ?? 2) > 1 ? lobed(walk(5), laid) : smooth, smooth), o.mat ?? M.rope);
-}
-
-export const probe = (s: Solid): { dist: (x: number, y: number, z: number) => number } => compile(s, 0);
-export function land(dist: (x: number, y: number, z: number) => number, from: V3, dir: V3): [V3, V3] {
-  const p = [...from] as [number, number, number];
-  for (let i = 0; i < 200; i++) {
-    const d = dist(...p);
-    if (d < 1e-3) break;
-    for (let k = 0; k < 3; k++) p[k]! += dir[k]! * Math.max(0.003, d * 0.7);
-  }
-  const g = gradient(dist, p, 0.02), l = Math.hypot(...g) || 1;
-  return [p, [g[0] / l, g[1] / l, g[2] / l]];
-}

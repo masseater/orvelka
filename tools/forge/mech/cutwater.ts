@@ -1,5 +1,5 @@
 import { sub, unit } from "../../../src/mech/vec.ts";
-import { all, burner, core, facing, lit, nuts, opposite, rod, steps, twin, vent } from "../armour.ts";
+import { all, burner, core, facing, flat, lit, nuts, opposite, rod, steps, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, hull, plated, ribbed3, shave, swollen, tag, through, toward } from "../cage.ts";
 import { tracer } from "../joinery.ts";
@@ -50,8 +50,6 @@ export default function cutwater(): Blueprint {
   return b;
 }
 
-type Cut = ReturnType<typeof through>;
-const flat = (y: number, k = 0, x = 0): Cut => through([k, 1, 0], [x, y, 0]);
 const honed = (path: readonly V3[], back: V3, half: V3, ink: number = keen): Solid => add(...path.slice(1).map((q, i) => {
   const p = path[i]!, d = unit(sub(q, p)), on = (o: V3, t: number, k: number, w: number): V3 => [0, 1, 2].map((n) => o[n]! + d[n]! * t + back[n]! * k + half[n]! * w) as unknown as V3;
   const end = (o: V3, t: number, tip: boolean): V3[] => (tip ? [on(o, 0, 0.5, 0), on(o, 0, 1, 0.3), on(o, 0, 1, -0.3)] : [on(o, t, 0, 0), on(o, t, 1, 1), on(o, t, 1, -1)]);

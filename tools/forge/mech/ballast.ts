@@ -1,4 +1,4 @@
-import { all, along, burner, core, facing, lit, nuts, rod, steps, twin, vent } from "../armour.ts";
+import { type Cut, all, along, burner, core, facing, flat, inlay, lit, nuts, rod, steps, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, shave, swollen, tag, through } from "../cage.ts";
 import { HARD, M, hand } from "../kit.ts";
@@ -78,13 +78,8 @@ function craft(b: Blueprint): void {
   });
 }
 
-type Cut = ReturnType<typeof through>;
-const flat = (y: number, k = 0, x = 0): Cut => through([k, 1, 0], [x, y, 0]);
 const deck = (z: number): Cut => [0, 0, 1, z];
-const seam = (c: Cage, [a, k, n, d]: Cut, by = 0.045): Solid => {
-  const l = Math.hypot(a, k, n);
-  return plated(dye(shave(shave(swollen(c, -by), [a / l, k / l, n / l, d / l + 0.07]), [-a / l, -k / l, -n / l, 0.07 - d / l]), all, lime), 0);
-};
+const seam = (c: Cage, cut: Cut, by?: number): Solid => inlay(c, cut, lime, by);
 const chined = (c: Cage, cut: Cut, line = true): [high: Cage, low: Cage, inside: Solid] => {
   const [low, high] = cleave(c, cut, line ? 0.1 : 0.05);
   return [high, dye(low, all, coal), line ? add(seam(c, cut), core(c, 0.1)) : core(c, 0.1)];

@@ -1,8 +1,8 @@
-import { all, burner, core, facing, inset, lit, nuts, steps, twin, vent } from "../armour.ts";
+import { type Cut, all, burner, core, facing, inset, lit, nuts, steps, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, shave, swollen, tag, through, toward } from "../cage.ts";
-import { HARD, M, aim, hand, hub, piston } from "../kit.ts";
 import { hexNut, tracer, wrapped } from "../joinery.ts";
+import { HARD, M, aim, hand, hub, piston } from "../kit.ts";
 import { type Solid, type V2, type V3, add, around, box, cyl, flip, move, paint, sym } from "../sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "../skeleton.ts";
 import { turnZ, turned } from "../turnery.ts";
@@ -17,7 +17,6 @@ export const BOLLARD = {
   [eye]: { color: 0x46dcae, rough: 0.2, metal: 0, glow: 0.6 },
 };
 
-type Cut = ReturnType<typeof through>;
 const slash = (z: number, y = 0): Cut => through([0, -0.5, 0.866], [0, y, z]);
 const flare = (x: number, y = 0, k = 1): Cut => through([0.866, -0.5 * k, 0], [x, y, 0]);
 const riven = (c: Cage, at: Cut, wide: number, dress: (q: Cage, i: number) => Cage, deep = 0.13): Solid => add(...steps(c, wide, at).map((q, i) => plated(dress(q, i), 0.028)), core(c, deep));

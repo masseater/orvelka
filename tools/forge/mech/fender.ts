@@ -1,5 +1,5 @@
 import { dot } from "../../../src/mech/vec.ts";
-import { all, along, burner, core, facing, inset, lit, nuts, rod, steps, tower, twin, vent } from "../armour.ts";
+import { type Cut, all, along, burner, core, facing, flat, inset, lit, nuts, rod, steps, tower, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, shave, swollen, tag, through } from "../cage.ts";
 import { HARD, M, hand } from "../kit.ts";
@@ -55,8 +55,6 @@ export default function fender(): Blueprint {
   return b;
 }
 
-type Cut = ReturnType<typeof through>;
-const flat = (y: number, k = 0, x = 0): Cut => through([k, 1, 0], [x, y, 0]);
 const rows = (...ys: readonly number[]): Cut[] => ys.map((y) => flat(y));
 const pad = (c: Cage, ...cuts: readonly Cut[]): Solid => add(...steps(dye(c, all, tyre), 0.055, ...cuts).map((q) => plated(q, 0.035)), core(c, 0.09, dark));
 const fore = (c: Cage): Cage => ({ p: c.p.map(([x, y, z]): V3 => [-z, y, x]), f: c.f });

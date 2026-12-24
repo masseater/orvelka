@@ -407,29 +407,6 @@ export function swept(points: readonly V3[], r: number, o: SweepOptions, d: Deta
   return pen.mesh;
 }
 
-export function twist(spots: readonly { at: V3; up: V3; side: V3; r: number; a: number }[]): Mesh {
-  const pen = new Pen();
-  const point = (i: number, k: number, r: number): V3 => {
-    const s = spots[i]!, a = s.a + (k * Math.PI) / 3, c = Math.cos(a) * r, z = Math.sin(a) * r;
-    return [s.at[0] + s.side[0] * c + s.up[0] * z, s.at[1] + s.side[1] * c + s.up[1] * z, s.at[2] + s.side[2] * c + s.up[2] * z];
-  };
-  const way = (i: number, k: number, lean: number): V3 => {
-    const s = spots[i]!, a = s.a + (k * Math.PI) / 3 + lean, c = Math.cos(a), z = Math.sin(a);
-    return unit3(s.side[0] * c + s.up[0] * z, s.side[1] * c + s.up[1] * z, s.side[2] * c + s.up[2] * z);
-  };
-  for (let i = 0; i + 1 < spots.length; i++) for (let k = 0; k < 6; k++) {
-    const r = (q: number, z: number): number => spots[q]!.r * (z % 2 ? 0.64 : 1.04);
-    const lean = (z: number): number => (z % 2 ? (z === k ? 0.8 : -0.8) : 0);
-    const h = i + 1, j = k + 1;
-    pen.quad(point(i, k, r(i, k)), point(i, j, r(i, j)), point(h, j, r(h, j)), point(h, k, r(h, k)), way(i, k, lean(k)), way(i, j, lean(j)), way(h, j, lean(j)), way(h, k, lean(k)));
-  }
-  for (const [i, h] of [[0, 1], [spots.length - 1, spots.length - 2]] as const) {
-    const s = spots[i]!, n = unit3(...sub(s.at, spots[h]!.at));
-    for (let k = 0; k < 6; k++) pen.face(point(i, k, s.r * (k % 2 ? 0.64 : 1.04)), point(i, k + 1, s.r * (k % 2 ? 1.04 : 0.64)), [s.at[0] + n[0] * s.r * 0.5, s.at[1] + n[1] * s.r * 0.5, s.at[2] + n[2] * s.r * 0.5], n, n, n);
-  }
-  return pen.mesh;
-}
-
 const placed = (axis: Axis, u: number, v: number, w: number): V3 => (axis === "x" ? [w, v, u] : axis === "y" ? [u, w, v] : [u, v, w]);
 
 function inset(loops: readonly Loop[], t: number): V2[][] | null {

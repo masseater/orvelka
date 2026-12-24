@@ -1,4 +1,4 @@
-import { all, along, burner, core, facing, lit, opposite, nuts, rod, split, steps, twin, vent } from "../armour.ts";
+import { type Cut, all, along, burner, core, facing, lit, nuts, opposite, rod, split, steps, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, shave, swollen, tag, through } from "../cage.ts";
 import { HARD, M, hand, hub, piston } from "../kit.ts";
@@ -58,7 +58,6 @@ export default function harpoon(): Blueprint {
   return b;
 }
 
-type Cut = ReturnType<typeof through>;
 const rise = (x: number, y: number, k = 0.577): Cut => through([-k, 1, 0], [x, y, 0]);
 
 const irons = (l: number, w: number, t = w * 0.34, c = 0.014): Solid => {

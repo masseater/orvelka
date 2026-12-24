@@ -1,5 +1,5 @@
 import type { Blueprint } from "./blueprint.ts";
-import { type Cage, chamfered, cleave, corners, type Dent, dent, dye, hull, paired, plated, ribbed3, seat, swollen, type tag, type through, toward } from "./cage.ts";
+import { type Cage, chamfered, cleave, corners, type Dent, dent, dye, hull, paired, plated, ribbed3, seat, shave, swollen, type tag, through, toward } from "./cage.ts";
 import { hexNut, lie, louvre } from "./joinery.ts";
 import { M, aim, bell } from "./kit.ts";
 import { type Solid, type V2, type V3, add, box, fine, paint, pose } from "./sdf.ts";
@@ -15,7 +15,8 @@ export const inset = (w: number, deep: number, ink?: number): Dent => ({ w, deep
 export const slit = (w: number, l: number, ink: number = eye): Solid => add(paint(box(w + 0.05, 0.05, l + 0.05, 0.02), gun), paint(box(w, 0.07, l, 0.012), ink));
 export const all = (): boolean => true;
 export const facing = (c: Cage, dir: V3, w: number, deep = 0.04, by = 0.8, least = 0.12): Cage => dent(c, toward(dir, by, least), inset(w, deep));
-type Cut = ReturnType<typeof through>;
+export type Cut = ReturnType<typeof through>;
+export const flat = (y: number, k = 0, x = 0): Cut => through([k, 1, 0], [x, y, 0]);
 export const steps = (c: Cage, gap: number, ...cuts: readonly Cut[]): Cage[] => {
   const out: Cage[] = [];
   let rest = c;
@@ -41,6 +42,10 @@ export const jet = (c: Cage, pick: V3, r: number, u = 0, v = 0): Solid => {
   return aim(bell(r, r * 1.3, { petals: 6, hoops: 1 }), [-s.n[0], -s.n[1], -s.n[2]], s.at);
 };
 export const core = (c: Cage, by = 0.09, ink: number = gun): Solid => plated(dye(swollen(c, -by), all, ink), 0);
+export const inlay = (c: Cage, [a, k, n, d]: Cut, ink: number, by = 0.045, w = 0.07): Solid => {
+  const l = Math.hypot(a, k, n);
+  return plated(dye(shave(shave(swollen(c, -by), [a / l, k / l, n / l, d / l + w]), [-a / l, -k / l, -n / l, w - d / l]), all, ink), 0);
+};
 export const along = (s: Solid, dir: V3, face: V3, at: V3): Solid => {
   const up = unit(dir), right = unit(cross(up, face));
   return pose(s, right, up, cross(right, up), at);
