@@ -26,6 +26,7 @@ export const SYSTEM = {
     doubleTap: 13,
     guardWindow: 11,
     chord: 3,
+    burst: 6,
     buffer: 10,
     rouse: 30,
     hopSure: 8,

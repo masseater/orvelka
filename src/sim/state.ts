@@ -236,6 +236,7 @@ export const allyOf = (w: World, f: Fighter): Fighter | undefined => w.fighters.
 export const nextId = (f: Fighter): number => f.slot + 4 * ++f.sent;
 export const serial = (id: number): number => id >> 2;
 export const alive = (f: Fighter): boolean => f.st !== ST.dead && f.st !== ST.enter;
+export const burstReady = (f: Fighter): boolean => (f.burstLeft > 0 ? !f.superUsed : f.ex >= 50);
 export const aimedAt = (f: Fighter): number => (f.mark >= 0 ? f.mark : f.target);
 export function stepLeft(f: Fighter): number {
   const way = f.stepWay - 1;

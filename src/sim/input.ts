@@ -80,7 +80,10 @@ function charge(s: InputState, hold: number, button: number, full: number, cmd: 
   return Math.max(0, hold - SYSTEM.charge.drain);
 }
 
-export function readInput(s: InputState, word: number, chargeShot: number, chargeMelee: number, frozen = false, morphs = false, stuck = false): void {
+const FACE = BTN.shot | BTN.melee | BTN.jump;
+const allWithin = (s: InputState, frames: number): boolean => (s.btn & FACE) === FACE && Math.max(s.shotAge, s.meleeAge, s.jumpAge) <= frames;
+
+export function readInput(s: InputState, word: number, chargeShot: number, chargeMelee: number, frozen = false, morphs = false, stuck = false, burstReady = false): void {
   const p = unpackPad(word);
   s.prev = s.btn;
   s.prevX = s.x;
@@ -127,9 +130,9 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   const a = s.shotAge <= near && (s.btn & BTN.shot) !== 0;
   const b = s.meleeAge <= near && (s.btn & BTN.melee) !== 0;
   const c = s.jumpAge <= near && (s.btn & BTN.jump) !== 0;
-  const face = press & (BTN.shot | BTN.melee | BTN.jump);
+  const face = press & FACE;
 
-  if (press & BTN.burst || (face && a && b && c)) put(s, CMD.burst);
+  if (press & BTN.burst || (face && allWithin(s, burstReady ? SYSTEM.input.burst : near))) put(s, CMD.burst);
   else if (press & BTN.sub || (face && a && b)) put(s, CMD.sub);
   else if (press & BTN.spShot || (face && a && c)) put(s, CMD.spShot);
   else if (press & BTN.spMelee || (face && b && c)) put(s, CMD.spMelee);

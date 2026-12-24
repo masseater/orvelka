@@ -189,7 +189,7 @@ class Eye {
   readonly last = new Map<string, Use>();
   private readonly shadow: InputState = createInput();
   private readonly asked = new Map<string, "done" | "lost" | "empty">();
-  private was: { st: number; what: string; x: number; y: number; z: number; v: number; vx: number; vz: number; dry: boolean; hurt: boolean; hits: number; stage: number };
+  private was: { st: number; what: string; x: number; y: number; z: number; v: number; vx: number; vz: number; dry: boolean; hurt: boolean; hits: number; stage: number; burstReady: boolean };
   private leg: Live | null = null;
   private blow: Use | null = null;
   private fell: Fell | null = null;
@@ -207,7 +207,7 @@ class Eye {
   }
 
   private look(f: Fighter): Eye["was"] {
-    return { st: f.st, what: doing(f), x: f.x, y: f.y, z: f.z, v: pace(f), vx: f.vx, vz: f.vz, dry: f.boost <= 0, hurt: isReacting(f), hits: f.mHits, stage: f.mStage };
+    return { st: f.st, what: doing(f), x: f.x, y: f.y, z: f.z, v: pace(f), vx: f.vx, vz: f.vz, dry: f.boost <= 0, hurt: isReacting(f), hits: f.mHits, stage: f.mStage, burstReady: f.burstLeft > 0 ? !f.superUsed : f.ex >= READY };
   }
 
   placed(f: Fighter, t: number): void {
@@ -299,7 +299,7 @@ class Eye {
     const m = MACHINES[f.machine]!;
     const moved = shadow.x !== i.x || shadow.y !== i.y || shadow.btn !== i.btn;
     if (moved) this.seat.press++;
-    readInput(shadow, packPad({ x: i.x as 0, y: i.y as 0, btn: i.btn }), m.charge.shot, m.charge.melee, was.st === ST.guard || was.st === ST.guardHit, m.morph !== undefined);
+    readInput(shadow, packPad({ x: i.x as 0, y: i.y as 0, btn: i.btn }), m.charge.shot, m.charge.melee, was.st === ST.guard || was.st === ST.guardHit, m.morph !== undefined, false, was.burstReady);
     if (f.st !== was.st || doing(f) !== was.what) this.flush();
     if (shadow.cmdAge === 0 && !was.hurt && was.st !== ST.dead && was.st !== ST.enter) {
       const cmd = ORDERS[shadow.cmd]!;

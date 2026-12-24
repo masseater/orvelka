@@ -7,7 +7,7 @@ import { settle, stepFighter, travel } from "./fighter.ts";
 import { resolveHits } from "./resolve.ts";
 import { muzzle, stepShots } from "./shots.ts";
 import { groundAt, pushOut } from "./stage.ts";
-import { ST, type Fighter, type World, alive, allyOf, bySlot, emit, loadAmmo, spec, stageOf } from "./state.ts";
+import { ST, type Fighter, type World, alive, allyOf, burstReady, bySlot, emit, loadAmmo, spec, stageOf } from "./state.ts";
 
 function kill(w: World, slot: number): void {
   const f = bySlot(w, slot)!;
@@ -127,7 +127,7 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   const hits: Hit[] = [];
   for (const f of w.fighters) {
     const m = MACHINES[f.machine]!;
-    readInput(f.input, inputs[f.slot] ?? NEUTRAL, m.charge.shot, m.charge.melee, f.st === ST.guard || f.st === ST.guardHit, m.morph !== undefined, f.st === ST.land);
+    readInput(f.input, inputs[f.slot] ?? NEUTRAL, m.charge.shot, m.charge.melee, f.st === ST.guard || f.st === ST.guardHit, m.morph !== undefined, f.st === ST.land, burstReady(f));
   }
   const order = w.frame % 2 ? w.fighters : w.fighters.slice().reverse();
   const moving = order.filter((f) => stepFighter(w, f, hits));

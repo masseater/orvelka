@@ -89,3 +89,33 @@ describe("着地の硬直の間に押した操作", () => {
     expect(after(down(), "6 5 6 6*3 6C 6 6C 6")).toEqual([ST.step, ST.dash]);
   });
 });
+
+describe("覚醒の3つ同時押し", () => {
+  const out = (script: string, was: { ex?: number; burstLeft?: number; superUsed?: number } = {}): string[] => {
+    const r = solo("halyard");
+    Object.assign(r.w.fighters[0]!, { ex: 100, ...was });
+    r.play([`${script} 5*4`]);
+    return r.log.filter((e) => e.a === 0 && ["burst", "super", "charge"].includes(e.t)).map((e) => (e.t === "charge" ? e.s : e.t));
+  };
+  const spread = (n: number, order = "CBA"): string => {
+    const [a, b] = [Math.ceil(n / 2), Math.floor(n / 2)];
+    return `5${order[0]}*${a} 5${order.slice(0, 2)}*${b} 5${order}`;
+  };
+  const sub = out("5S", { ex: 0 });
+  test("使えるときは、どの順で押しても、決めた長さのずれまで読む", () => {
+    const { burst, chord } = SYSTEM.input;
+    expect(burst).toBeGreaterThan(chord);
+    for (const order of ["CBA", "ACB", "BAC"]) {
+      expect(out(spread(burst, order)), order).toContain("burst");
+      expect(out(spread(burst + 1, order)), order).not.toContain("burst");
+      expect(out(spread(burst, order), { ex: 0, burstLeft: 600 }), order).toContain("super");
+    }
+  });
+  test("使えないときは、ジャンプのすぐあとの射撃と格闘の同時押しを、サブ射撃として読む", () => {
+    expect(out(spread(5), { ex: 49 })).toContain(sub[0]);
+    expect(out(spread(5), { ex: 0, burstLeft: 600, superUsed: 1 })).toContain(sub[0]);
+  });
+  test("ダッシュのすぐあとの同時押しは、使えるときもサブ射撃になる", () => {
+    expect(out("5C 5 5C*2 5CAB")).toEqual(sub);
+  });
+});

@@ -87,6 +87,7 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | --- | --- | --- | --- | --- |
 | ビームの発生 | 一般は16F | MBON | [BR 系の発生と弾速](https://exvsmbon.fc2.net/blog-entry-4.html) | 16F |
 | 同時押しの受付 | 何も起きない1F を挟む | MBON | [MBON データ保管庫](https://exvsmbon.fc2.net/blog-entry-18.html) | 3F 以内の追加入力で上書き |
+| 覚醒の3つ同時押し | 受け付ける長さは見つからない |  |  | 6F 以内にそろえば出る。覚醒も覚醒技も使えないときは、2つの同時押しとして読む(推定) |
 | ビームの威力、補正、ダウン値 | 75、-30%、2.0。3発で強制ダウン | 2 | [ダメージ計算](https://www.dragonicfighter.net/entry/2018/11/03/230142)、[検証](https://w.atwiki.jp/exvs2/pages/249.html) | 同じ |
 | 赤ロックだけ誘導 | 緑は直進。真上と真下も緑 | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/system-and-controls) | 同じ |
 | 射角の外 | 振り向いて撃ち、足が止まる | MBON | 同上 | 左右100度(推定) |
