@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 184本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 185本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -30,16 +30,17 @@
 
 | 録音 | 作者 |
 | --- | --- |
-| [classic double swwosh .wav](https://freesound.org/s/19312/) | martian |
 | [cardoorclose2-cs.wav](https://freesound.org/s/36834/) | csproductions |
 | [Sword.wav](https://freesound.org/s/37596/) | hello_flowers |
 | [pandora huuto1.wav](https://freesound.org/s/45603/) | jukkis111 |
 | [pandora huuto2.wav](https://freesound.org/s/45604/) | jukkis111 |
 | [pandora huuto3.wav](https://freesound.org/s/45605/) | jukkis111 |
 | [swosh-08.flac - "stick cutting air"](https://freesound.org/s/59995/) | qubodup |
+| [Swoosh 15 Windy](https://freesound.org/s/60002/) | qubodup |
 | [Loud Swosh 16](https://freesound.org/s/60003/) | qubodup |
 | [Fast Sword Swing Sound](https://freesound.org/s/60004/) | qubodup |
 | [Sharp Swosh 18](https://freesound.org/s/60005/) | qubodup |
+| [Clean Whoosh Sound](https://freesound.org/s/60013/) | qubodup |
 | [explosion_7_no_echo.flac](https://freesound.org/s/67465/) | qubodup |
 | [Steam Whistle.mp3](https://freesound.org/s/71778/) | Bidone |
 | [whip01.wav](https://freesound.org/s/72189/) | snowflakes |

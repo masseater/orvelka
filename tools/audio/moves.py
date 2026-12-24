@@ -9,7 +9,7 @@ from hits import GOOD, STOMP, debris, iron
 from stock import SR, reach
 
 FIRE, SPIN, ROAR, HUM = "f:387924", "f:386088", "f:162439", "f:394731"
-WHIP = ["f:60003", "f:60004", "f:60005", "f:19312"]
+WHIP = ["f:60003", "f:60004", "f:60002", "f:60013"]
 FLICK = [("f:427823", 0, 4), ("f:254871", 0, 5), ("f:75540", 0, 5), ("f:254866", 4, 4), ("f:72189", 0, 6)]
 RIM = "f:256222"
 SERVO = ["f:340732", "f:340731", "f:340646", "f:340732"]
@@ -32,11 +32,11 @@ def dash(i, r):
     return layer((pop, 4), (gas, -4, 2), (air, -4, 4), (valve, -9))
 
 
-@sound(-21.5, 4, 0.34, glue=1.8, drive=2)
+@sound(-21.5, 4, 0.56, glue=1.8, drive=2)
 def step(i, r):
     pop = eq(take(PUFF[(i + 1) % 4], 0.2, semi=8 - i), ("hp", 70), ("lp", 2200))
-    gas = vol(eq(take("f:386384", 0.3, semi=3 + r.uniform(-1, 1), tail=0.1), ("hp", 900)), [(0, -4), (0.005, 0), (0.05, -6), (0.22, -36)])
-    slide = vol(eq(take(WHIP[i], 0.24, semi=3), ("hp", 300)), [(0, -4), (0.04, 0), (0.22, -30)])
+    gas = vol(eq(take("f:386384", 0.55, semi=3 + r.uniform(-1, 1), tail=0.1), ("hp", 900)), [(0, -4), (0.005, 0), (0.05, -5), (0.3, -9), (0.52, -36)])
+    slide = vol(eq(take(WHIP[i], 0.52, semi=-1), ("hp", 300)), [(0, -4), (0.05, 0), (0.24, 0), (0.5, -26)])
     tick = eq(take(["f:386203", "f:386204", "f:386206", "f:386207"][i], 0.06, semi=-2, tail=0.03), ("hp", 800))
     return layer((pop, -8), (gas, 0), (slide, -1, 4), (tick, -6))
 
