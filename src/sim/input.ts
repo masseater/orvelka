@@ -80,7 +80,7 @@ function charge(s: InputState, hold: number, button: number, full: number, cmd: 
   return Math.max(0, hold - SYSTEM.charge.drain);
 }
 
-export function readInput(s: InputState, word: number, chargeShot: number, chargeMelee: number, frozen = false, morphs = false): void {
+export function readInput(s: InputState, word: number, chargeShot: number, chargeMelee: number, frozen = false, morphs = false, stuck = false): void {
   const p = unpackPad(word);
   s.prev = s.btn;
   s.prevX = s.x;
@@ -88,7 +88,7 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   s.x = p.x;
   s.y = p.y;
   s.btn = p.btn;
-  s.cmdAge = Math.min(99, s.cmdAge + 1);
+  if (!stuck || s.cmdAge > 0) s.cmdAge = Math.min(99, s.cmdAge + 1);
   s.rest = s.x || s.y ? Math.min(99, s.rest + 1) : 0;
   s.still = s.rest ? 0 : Math.min(99, s.still + 1);
   if (s.cmdAge > SYSTEM.input.buffer) s.cmd = CMD.none;
@@ -135,7 +135,8 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   else if (press & BTN.spMelee || (face && b && c)) put(s, CMD.spMelee);
   else if (press & BTN.jump) {
     const dash = wasJump <= SYSTEM.input.doubleTap;
-    put(s, dash ? CMD.dash : CMD.jump);
+    if (stuck && s.cmd === CMD.step) s.follow = dash ? CMD.dash : CMD.jump;
+    else put(s, dash ? CMD.dash : CMD.jump);
     if (dash) s.jumpAge = 50;
     if (stepped && s.cmd !== CMD.guard) {
       put(s, CMD.step);

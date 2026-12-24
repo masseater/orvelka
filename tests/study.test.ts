@@ -20,7 +20,7 @@ const airborne = (): number => {
   while (r.w.fighters[0]!.st !== ST.land) r.play(["5"], 0, () => n++);
   return n;
 };
-const SCRIPT = parse(`${HOP} 5*${airborne() + 2} 6 5 6 5*90 5A 5*60`);
+const SCRIPT = parse(`${HOP} 5*${airborne() + 2} 6 5 6 5*90 5A 5*4 5A 5*60`);
 const trail: { st: number; x: number; y: number; z: number }[] = [];
 const flight = played(DUEL, SCRIPT.length, (i) => [SCRIPT[i]!, NEUTRAL, NEUTRAL, NEUTRAL], { mode: "solo", own: [0] }, (w) => {
   const { st, x, y, z } = w.fighters[0]!;
@@ -38,17 +38,18 @@ describe("対戦ログの解析", () => {
     expect([from.st, trail[dash.at - 1 + dash.n]!.st]).not.toContain(ST.dash);
     expect(dash.far).toBeCloseTo(Math.hypot(to.x - from.x, to.z - from.z), 9);
   });
-  test("着地の硬直に入れて消えたステップを、出なかった操作に数える", () => {
+  test("撃っている間に押して消えた射撃を、出なかった操作に数える", () => {
     const { asks, lands } = study(flight).seats[0]!;
     expect(lands).toHaveLength(1);
-    expect(asks["land>step"]).toMatchObject({ n: 1, lost: 1 });
+    expect(asks["halyard.main>main"]).toMatchObject({ n: 1, lost: 1 });
+    expect(asks["land>step"]).toMatchObject({ n: 1, lost: 0 });
     expect(asks["rise>dash"]).toMatchObject({ n: 1, lost: 0 });
     expect(asks["ground>main"]).toMatchObject({ n: 1, lost: 0 });
   });
   test("硬直の間に押した着地と、解けてから次の行動までの長さが分かる", () => {
-    const { lands: [land], uses: [shot] } = study(flight).seats[0]!;
-    expect(land).toMatchObject({ held: true, idle: shot!.at - land!.at - land!.lag });
-    expect(shot!.id).toBe("halyard.main");
+    const { lands: [land], legs } = study(flight).seats[0]!;
+    const { at } = legs.find((l) => l.way === "step")!;
+    expect(land).toMatchObject({ held: true, idle: at - land!.at - land!.lag });
   });
   test("ステップは、直前と同じ向きかどうかと、1コマで変わった速さを測る", () => {
     const { legs } = study(played(DUEL, TURNS.length, (i) => [TURNS[i]!, NEUTRAL, NEUTRAL, NEUTRAL], { own: [0] })).seats[0]!;

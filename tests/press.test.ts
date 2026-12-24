@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { CARDS, MACHINES, type ActionDef } from "../src/tuning.ts";
-import { type Rig, ready, rig } from "./drive.ts";
+import { CARDS, MACHINES, SYSTEM, type ActionDef } from "../src/tuning.ts";
+import { type Rig, ST, ready, rig } from "./drive.ts";
 
 const solo = (id: string): Rig => rig([MACHINES.findIndex((m) => m.id === id), null, 0, null], { dist: 120 });
 const card = (id: string) => {
@@ -50,5 +50,42 @@ describe("弾倉", () => {
     expect([f.ammo[at], f.reload[at]]).toEqual([0, 0]);
     r.play([], 20);
     expect(f.reload[at]).toBeGreaterThan(15);
+  });
+});
+
+describe("着地の硬直の間に押した操作", () => {
+  const down = (early = ""): Rig => {
+    const r = solo("halyard");
+    r.play(["5C*9 5*8"]);
+    const f = r.w.fighters[0]!;
+    while (f.st !== ST.land) {
+      if (early && f.y < 6) {
+        f.boost = 0;
+        r.play([early]);
+        early = "";
+      } else r.play(["5"]);
+    }
+    return r;
+  };
+  const after = (r: Rig, script: string): number[] => {
+    const f = r.w.fighters[0]!;
+    r.play([script]);
+    expect(f.st).toBe(ST.land);
+    while (f.st === ST.land) r.play(["5"]);
+    const seen: number[] = [];
+    r.play([], 5, () => f.st !== seen.at(-1) && seen.push(f.st));
+    return seen;
+  };
+  test("どれだけ早く押しても、解けた瞬間に出る", () => {
+    expect(SYSTEM.landing.base).toBeGreaterThan(SYSTEM.input.buffer + 6);
+    const first = (script: string): number => after(down(), script)[0]!;
+    expect(["5", "6 5 6", "5C 5 5C", "5C", "5Z"].map(first)).toEqual([ST.ground, ST.step, ST.dash, ST.rise, ST.act]);
+  });
+  test("着地する前に押して出なかった操作は、解けたあとに出てこない", () => {
+    expect(after(down("5C 5"), "5")).toEqual([ST.ground]);
+  });
+  test("ステップに続けて押したジャンプとダッシュは、空中と同じように、ステップの後に続けて出る", () => {
+    expect(after(down(), "6 5 6 6*3 6C*3 6")).toEqual([ST.step, ST.rise]);
+    expect(after(down(), "6 5 6 6*3 6C 6 6C 6")).toEqual([ST.step, ST.dash]);
   });
 });
