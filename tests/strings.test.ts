@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { moveKey } from "../src/sim/cancel.ts";
 import { legOf, planned } from "../src/sim/course.ts";
 import { courseOf, type Course } from "../src/sim/forecast.ts";
+import { BTN, packPad } from "../src/sim/input.ts";
 import { len2, len3 } from "../src/sim/math.ts";
-import type { Fighter } from "../src/sim/state.ts";
-import { CARDS, MACHINES, SYSTEM, isMelee, leaveOf, machineIndex, meleeBy, stretchOf, type MeleeDef } from "../src/tuning.ts";
-import { rig } from "./drive.ts";
+import { type Fighter, alive, meleeOf } from "../src/sim/state.ts";
+import { CARDS, MACHINES, SYSTEM, isMelee, leaveOf, machineIndex, meleeBy, stretchOf, type MeleeDef, type MoveCard } from "../src/tuning.ts";
+import { enter, parse, rig } from "./drive.ts";
 import { SCENES, faultsOf, perform, plansOf } from "./strings.ts";
 
 const STRINGS = [...CARDS.values()].flatMap(({ def }): MeleeDef[] => (isMelee(def) ? [def] : []));
@@ -54,6 +56,38 @@ describe("乱舞の動き", () => {
   });
   it.each(flurries.map((p) => [p.name, p] as const))("%s は、その場に立ったまま斬り続けず、敵のまわりを動く", (_, plan) => {
     expect(perform(plan, SCENES[0]!, false).walked).toBeGreaterThan(80);
+  });
+});
+
+describe("敵が倒れたあとの連続技", () => {
+  const [NONE, MASH] = [0, BTN.melee].map((btn) => packPad({ x: 0, y: 0, btn })) as [number, number];
+  const midway = [...CARDS.values()].flatMap((c) => (isMelee(c.def) ? c.def.stages.slice(1).map((_, i) => [c.id, i + 1, c] as const) : []));
+  const slay = (c: MoveCard, stage: number, after = ""): { me: Fighter; spot: [number, number]; stages: number[]; next: string[] } => {
+    const r = rig([c.machine, null, 0, 0], { dist: 24 });
+    const [me, foe] = r.w.fighters as [Fighter, Fighter];
+    foe.hp = foe.hpMax = 9999;
+    const words = parse(enter(me, c));
+    for (let i = 0; i < 400 && alive(foe); i++) {
+      if (meleeOf(me) === c.def && me.mStage === stage - 1 && me.mPhase === 1) foe.hp = 1;
+      r.step([words[i] ?? (i % 2 ? MASH : NONE), NONE, NONE, NONE]);
+    }
+    expect(alive(foe)).toBe(false);
+    const spot: [number, number] = [me.x, me.z];
+    const [stages, next] = [new Set<number>(), new Set<string>()];
+    r.play([after], 60, () => {
+      if (me.mark === foe.slot) stages.add(me.mStage + 1);
+      else if (moveKey(me)) next.add(`${moveKey(me)}>${me.mark}`);
+    });
+    return { me, spot, stages: [...stages], next: [...next] };
+  };
+  it.each(midway)("%s の%i段目で倒したら、続きの段を空振りせず、その場で斬り終える", (_, stage, c) => {
+    const { me, spot, stages } = slay(c, stage);
+    expect(stages).toEqual([stage]);
+    expect(len2(me.x - spot[0], me.z - spot[1])).toBeLessThan(60);
+  });
+  it("サーチを替えてから押した格闘と射撃は、斬り終えたあと、次の敵へ出る", () => {
+    const next = (id: string, press: string): string[] => slay(CARDS.get(id)!, 2, `5D 5 ${press}`).next;
+    expect(["fid.rush", "cutwater.n"].flatMap((id) => ["5B", "5S"].map((press) => next(id, press)))).toEqual([["melee.n>3"], ["sub>3"], ["melee.n>3"], ["sub>3"]]);
   });
 });
 

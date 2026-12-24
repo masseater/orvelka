@@ -508,13 +508,13 @@ function insteadOfPlanned(f: Fighter): void {
   f.next = 0;
 }
 
-function afterPlanned(f: Fighter): void {
-  if (!missed(f) && !meleeOf(f)?.auto) keepPress(f);
+function beaten(w: World, f: Fighter): boolean {
+  const foe = bySlot(w, f.mark);
+  return foe !== undefined && floored(foe);
 }
 
-function felled(w: World, f: Fighter): boolean {
-  const foe = bySlot(w, f.mark);
-  return foe !== undefined && f.mark === f.target && floored(foe);
+function afterPlanned(w: World, f: Fighter): void {
+  if (!missed(f) && (!meleeOf(f)?.auto || beaten(w, f))) keepPress(f);
 }
 
 const slipped = (f: Fighter, a: ActionDef): boolean => !f.rounds && (f.mk ? f.sf : f.af) <= SYSTEM.input.chord && joined(f.input, CARDS.get(a.id)!.weapon as Weapon);
@@ -606,9 +606,9 @@ function command(w: World, f: Fighter): void {
   if (cmd === CMD.melee) {
     const key = bladeOf(f, false);
     const to: MoveKey = `melee.${key}`;
-    if (striking(f) && felled(w, f)) return;
+    if (striking(f) && f.mark === f.target && beaten(w, f)) return;
     const still = stays(meleeOf(f), f.mk, f.mStage, key as MeleeKey);
-    if (f.mk && !missed(f) && (still || !routeLive(f, to))) return f.mStage + 1 < meleeOf(f)!.stages.length ? plan(f, CHAIN) : afterPlanned(f);
+    if (f.mk && !missed(f) && (still || !routeLive(f, to))) return f.mStage + 1 < meleeOf(f)!.stages.length && !beaten(w, f) ? plan(f, CHAIN) : afterPlanned(w, f);
     if (busy && (still || !canCancel(f, cmd, to))) return striking(f) && !missed(f) ? insteadOfPlanned(f) : undefined;
     noCmd(f);
     startMelee(w, f, busy ? LINK.route : LINK.none);
@@ -624,7 +624,7 @@ function command(w: World, f: Fighter): void {
   const open = !busy || slip || (cut ? cutOpen(f, a) : canCancel(f, cmd, to));
   if (!open && !(spent && f.act && ammoSlot(f.act) === ammoSlot(a) && emptied(f.act, f.af))) {
     if (cut || fixed(f) || !striking(f)) return;
-    return routeLive(f, to) ? insteadOfPlanned(f) : afterPlanned(f);
+    return routeLive(f, to) ? insteadOfPlanned(f) : afterPlanned(w, f);
   }
   if (spent) {
     noCmd(f);
@@ -758,7 +758,8 @@ function ride(w: World, f: Fighter, d: MeleeDef, whole: Leg, at: number, past: n
   const clock = (k: number): number => (k < at ? ((k - at) * s.start) / at : ((k - at) * leaveOf(s)) / (past - at));
   const whirl = spinOf(w, f);
   f.yaw = wrap(f.yaw + whirl);
-  if ((loose && f.af > at) || leg.hit + clock(f.af) >= leg.rows.at(-1)![0]) {
+  const until = loose ? at : leg.last ? Infinity : past;
+  if (f.af > until || leg.hit + clock(f.af) >= leg.rows.at(-1)![0]) {
     drag(f, SYSTEM.melee.brake);
     const { gravity, sink } = climbOf(spec(f), f.mode);
     f.vy = f.grounded ? 0 : leg.last ? Math.max(-sink, f.vy - gravity) : f.vy * SYSTEM.melee.sink;
@@ -844,7 +845,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
     const from = s.far ? { x: f.aimX, y: f.aimY, z: f.aimZ, yaw: atan2(f.aimX - f.x, f.aimZ - f.z) } : f;
     if (swingHit(w, from, f, tail(f, s, at), hits, hefty(f), d.id, scale, s.far)) f.mHits++;
   }
-  if (f.af >= past && (d.auto || f.next === CHAIN) && f.mHits > 0 && f.mStage + 1 < d.stages.length) {
+  if (f.af >= past && (d.auto || f.next === CHAIN) && f.mHits > 0 && f.mStage + 1 < d.stages.length && !beaten(w, f)) {
     f.actTrack = 1;
     f.next = 0;
     enter(w, f, d, f.mStage + 1, PATH.trackWithin);
