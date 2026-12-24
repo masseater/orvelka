@@ -26,7 +26,7 @@ export function home(app: App): Page {
       const legs = COURSES.reduce((n, c) => n + c.legs.length, 0);
       return {
         title: "メニュー", back: () => app.menu.put([title(app)]), enter: () => app.pose("home"), live: () => `${app.silent}${app.blocked}`,
-        body: `${app.silent ? `<p class="warn">${icon("mute")}クリックで音を出す</p>` : ""}${app.blocked ? `<p class="warn">${icon("warn")}タブを閉じると、設定とリプレイが消える</p>` : ""}`,
+        body: `${app.emulated ? `<p class="warn">${icon("warn")}GPU を使えていない。ブラウザの設定で、アクセラレーションを有効にする</p>` : ""}${app.silent ? `<p class="warn">${icon("mute")}クリックで音を出す</p>` : ""}${app.blocked ? `<p class="warn">${icon("warn")}タブを閉じると、設定とリプレイが消える</p>` : ""}`,
         rows: [
           { id: "tag", label: "2×2 タッグ", sub: "CPU戦", act: () => app.menu.open(setup(app, "tag")) },
           { id: "solo", label: "1×1", sub: "CPU戦", act: () => app.menu.open(setup(app, "solo")) },

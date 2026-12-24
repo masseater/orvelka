@@ -11,6 +11,7 @@ import { fatal } from "../ui/fatal.ts";
 import type { Icon } from "../ui/icons.ts";
 import { Signals } from "../ui/online.ts";
 import { Sheet } from "../ui/sheet.ts";
+import { isEmulated } from "../view/arena.ts";
 import { quarry } from "../view/quarry.ts";
 import { Autopilot } from "./autopilot.ts";
 import { Bench } from "./bench.ts";
@@ -84,6 +85,7 @@ export class Shell implements App {
   match: Match | null = null;
   blocked = false;
   silent = false;
+  readonly emulated: boolean;
   party: Party | null = null;
   private autopilot: Autopilot | null = null;
   private signals: Signals;
@@ -116,6 +118,7 @@ export class Shell implements App {
 
   constructor(private renderer: WebGPURenderer, private stage: HTMLElement, ui: HTMLElement, private q: URLSearchParams) {
     this.canvas = renderer.getCanvasTarget();
+    this.emulated = isEmulated(renderer);
     this.stopwatch = new Stopwatch(renderer);
     for (const f of Object.values(this.fits)) f.blind = !this.stopwatch.able;
     this.form = formOf({ ...this.save.last, ...Object.fromEntries([...q].map(([k, v]) => [k, Number(v)])) });

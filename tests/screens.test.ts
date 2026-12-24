@@ -74,6 +74,7 @@ class Stage implements App {
   party: Party | null = null;
   blocked = false;
   silent = false;
+  emulated = false;
   scale = 1;
   now = 0;
   encore = 0;

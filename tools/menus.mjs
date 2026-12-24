@@ -1151,7 +1151,8 @@ const scenes = {
     return "細かい形が届かなくても出撃でき、起動に要る物が届かなければ読み込み直せる";
   },
 
-  async nogpu() {
+  async nogpu(opened) {
+    const CURE = "アクセラレーションを有効にする";
     const { chromium } = createRequire("/")("playwright");
     const bare = await chromium.launch({ args: ["--disable-gpu", "--disable-3d-apis", "--disable-software-rasterizer"] });
     const page = await bare.newPage();
@@ -1159,8 +1160,14 @@ const scenes = {
     await page.locator(".fatal").waitFor({ timeout: 240000 });
     const text = await page.locator(".fatal").textContent();
     await bare.close();
-    must(text.includes("ハードウェア アクセラレーションを有効にする") && text.includes("読み込み直す"), `対処が「${text.slice(0, 60)}」`);
-    return "描けないブラウザでは直し方と、読み込み直す操作を出す";
+    must(text.includes(CURE) && text.includes("読み込み直す"), `対処が「${text.slice(0, 60)}」`);
+    for (const [name, query] of [["WebGPU", "?manual"], ["WebGL2", "?manual&gl"]]) {
+      const t = await begin(opened, { query });
+      await t.press("KeyZ");
+      const said = await t.page.evaluate(() => document.querySelector(".body .warn")?.textContent ?? "");
+      must(said.includes(CURE), `${name} を CPU が描いているのに、対処が「${said}」`);
+    }
+    return "描けないブラウザと、GPU を使えていないブラウザに、直し方を出す";
   },
 };
 

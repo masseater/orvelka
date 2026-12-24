@@ -25,6 +25,15 @@ export async function createRenderer(antialias = false, forceWebGL = false): Pro
   return r;
 }
 
+const EMULATED = /swiftshader|warp|llvmpipe|softpipe|basic render/i;
+
+export function isEmulated({ backend }: WebGPURenderer): boolean {
+  const { device, gl } = backend as { device?: { adapterInfo?: GPUAdapterInfo }; gl?: WebGL2RenderingContext };
+  if (device) return !!device.adapterInfo?.isFallbackAdapter || EMULATED.test(device.adapterInfo?.architecture ?? "");
+  const names = gl!.getExtension("WEBGL_debug_renderer_info");
+  return EMULATED.test(String(gl!.getParameter(names?.UNMASKED_RENDERER_WEBGL ?? gl!.RENDERER)));
+}
+
 const AMBIENCE = 0.62;
 
 export interface Arena {

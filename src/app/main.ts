@@ -25,7 +25,7 @@ async function boot(): Promise<Shell | null> {
     return new Shell(renderer, document.querySelector<HTMLElement>("#stage")!, document.querySelector<HTMLElement>("#ui")!, q);
   } catch (e) {
     console.warn(e);
-    fatal("エガケナイ", ["新しい Chrome、Edge、Firefox、Safari で開く", "ブラウザの設定で、ハードウェア アクセラレーションを有効にする"], e instanceof Error ? e.message : String(e));
+    fatal("エガケナイ", ["新しい Chrome、Edge、Firefox、Safari で開く", "ブラウザの設定で、アクセラレーションを有効にする"], e instanceof Error ? e.message : String(e));
     return null;
   }
 }
