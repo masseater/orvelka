@@ -150,7 +150,7 @@ export function sticker(rig: Rig, bone: string, at: V3, n: V3, w: number, h: num
   const geo = rig.mesh.geometry, P = geo.getAttribute("position"), I = geo.index!, S = geo.getAttribute("skinIndex");
   const id = rig.head.bones.findIndex((b) => b.name === bone);
   const home = new THREE.Vector3();
-  for (let b = rig.head.bones[id]; b; b = rig.head.bones.find((q) => q.name === b!.parent)) home.add(new THREE.Vector3(...b.at));
+  for (let b: (typeof rig.head.bones)[number] | undefined = rig.head.bones[id]; b; b = rig.head.bones.find((q) => q.name === b!.parent)) home.add(new THREE.Vector3(...b.at));
   const N = new THREE.Vector3(...n).normalize(), up0 = new THREE.Vector3(0, 1, 0);
   const R = new THREE.Vector3().crossVectors(up0, N).normalize(), U = new THREE.Vector3().crossVectors(N, R);
   const tris: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
@@ -196,7 +196,7 @@ export function sticker(rig: Rig, bone: string, at: V3, n: V3, w: number, h: num
 function clear(geo: THREE.BufferGeometry, head: Rig["head"], bone: string, lo: V3, hi: V3): void {
   const P = geo.getAttribute("position"), S = geo.getAttribute("skinIndex"), I = geo.index!;
   const id = head.bones.findIndex((b) => b.name === bone), home: V3 = [0, 0, 0];
-  for (let b = head.bones[id]; b; b = head.bones.find((q) => q.name === b!.parent)) for (let i = 0; i < 3; i++) home[i]! += b.at[i]!;
+  for (let b: (typeof head.bones)[number] | undefined = head.bones[id]; b; b = head.bones.find((q) => q.name === b!.parent)) for (let i = 0; i < 3; i++) home[i]! += b.at[i]!;
   const inside = (v: number): boolean => S.getX(v) === id && [0, 1, 2].every((i) => P.getComponent(v, i) - home[i]! >= lo[i]! && P.getComponent(v, i) - home[i]! <= hi[i]!);
   const keep: number[] = [];
   for (let i = 0; i < I.count; i += 3) {

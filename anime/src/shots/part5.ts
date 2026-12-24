@@ -209,7 +209,7 @@ export const part5: Reel = (w) => {
     },
     {
       id: "S26d", len: BAR * 2, cue: [["pen", 0.0, 0.9], ["pen", 0.5, 0.9], ["pen", 1.0, 0.9], ["page", 1.36, 0.9], ["pen", 1.6, 0.9], ["pen", 2.1, 0.9], ["pen", 2.6, 0.9]],
-      draw: (t, k) => {
+      draw: (_, k) => {
         eve();
         w.garage.chair.visible = w.garage.dates.visible = false;
         const flip = on(k, 1.34, 1.6), late = k >= 1.5, list = late ? [8, 15, 22] : [12, 19, 26], b = late ? k - 1.58 : k;

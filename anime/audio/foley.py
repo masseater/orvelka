@@ -576,33 +576,49 @@ def water(i, **_):
 
 def shouts():
     if "shout" not in STORE:
+        from scipy import signal
+
         got = []
+        band = signal.butter(4, [3500, 11000], "band", fs=SR, output="sos")
         for f in sorted(glob.glob(os.path.join(CRIES, "C01_*.wav"))):
             x = cry(os.path.basename(f)[:-4]).mean(axis=1)
-            w = 480
-            e = 20 * np.log10(np.sqrt((x[: len(x) // w * w].reshape(-1, w) ** 2).mean(axis=1)) + 1e-7)
+            w = 240
+            n = len(x) // w * w
+            e = 20 * np.log10(np.sqrt((x[:n].reshape(-1, w) ** 2).mean(axis=1)) + 1e-7)
+            h = np.sqrt((signal.sosfiltfilt(band, x)[:n].reshape(-1, w) ** 2).mean(axis=1))
             live = np.flatnonzero(e > e.max() - 24)
-            y = x[max(0, live[0] * w - 480) : min(len(x), live[-1] * w + 4800)]
-            got.append((y / np.sqrt((y**2).mean()) * 0.1).astype(np.float32))
+            a, b = max(0, live[0] * w - 480), min(len(x), live[-1] * w + 4800)
+            k = int(np.flatnonzero(h > h.max() * 0.4)[0]) * w - a
+            if not 0.08 * SR < k < 0.42 * SR:
+                continue
+            y = x[a:b]
+            got.append(((y / np.sqrt((y**2).mean()) * 0.1).astype(np.float32), k))
         STORE["shout"] = got
     return STORE["shout"]
 
 
-def shout(k, crowd=84, spread=0.034, f=5200):
+def shout(k, crowd=84, spread=0.026, f=5600):
     rng = seeded("shout", k)
     all = shouts()
     out = np.zeros((int(1.9 * SR), 2), np.float32)
     for n in range(crowd):
-        x = all[int(rng.integers(len(all)))]
+        x, hit = all[int(rng.integers(len(all)))]
         semi = float(rng.normal(0, 1.1))
         x = soxr.resample(x, SR * 2 ** (semi / 12), SR, quality="HQ")
-        a = int((0.12 + float(np.clip(rng.normal(0, spread), -0.1, 0.12))) * SR)
+        a = int((0.32 + float(np.clip(rng.normal(0, spread), -0.07, 0.09))) * SR - hit / 2 ** (semi / 12))
+        x, a = x[max(0, -a) :], max(0, a)
         g, side = 10 ** (float(rng.uniform(-9, 0)) / 20), float(rng.uniform(-1, 1))
         n1 = min(len(x), len(out) - a)
         th = (side + 1) * np.pi / 4
         out[a : a + n1, 0] += x[:n1] * g * np.cos(th)
         out[a : a + n1, 1] += x[:n1] * g * np.sin(th)
-    return low(out / np.sqrt(crowd) * 2.2, f)
+    out = low(out / np.sqrt(crowd) * 2.2, f)
+    if crowd < 24:
+        return out
+    e = np.sqrt(np.convolve((out**2).mean(axis=1), np.hanning(2400) / np.hanning(2400).sum(), "same"))
+    mass = clip("f:214147")[int((1.0 + (k % 5) * 0.9) * SR) :][: len(out)]
+    mass = high(mass / np.sqrt((mass**2).mean()), 260)
+    return out + mass * (e * 0.8)[:, None]
 
 
 def stomps(k, crowd=60):
@@ -620,19 +636,18 @@ def stomps(k, crowd=60):
     return low(out * 0.5, 5000)
 
 
-def chant(times, crowd, gains=None):
-    end = max(times) + 2.2
-    out = np.zeros((int((end + 0.2) * SR), 2), np.float32)
-    for k, t in enumerate(times):
+def chant(beats, crowd, gains=None):
+    o = min(beats) - 0.4
+    out = np.zeros((int((max(beats) - o + 2.4) * SR), 2), np.float32)
+    for k, t in enumerate(beats):
         c = crowd[k] if isinstance(crowd, (list, tuple)) else crowd
         g = 1.0 if gains is None else gains[k]
-        for x, d, h in ((shout(k, c), 0.0, 1.0), (stomps(k, max(3, c * 2 // 3)), 0.5, 0.55)):
-            if c < 12 and d:
-                continue
-            a = int((t + d - 0.12 + 0.12) * SR)
+        parts = [(shout(k, c), t - 0.32, 1.0)] + ([(stomps(k, max(3, c * 2 // 3)), t + 0.5 - 0.12, 0.55)] if c >= 12 else [])
+        for x, a, h in parts:
+            a = int((a - o) * SR)
             x = x[: len(out) - a]
             out[a : a + len(x)] += x * g * h
-    return out
+    return out, o
 
 
 def speaker(x):

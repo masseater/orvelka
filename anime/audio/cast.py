@@ -32,9 +32,15 @@ def kana(t):
     return len(re.sub(r"[^ァ-ヴー]", "", pyopenjtalk.g2p(t, kana=True)))
 
 
-def cost(take, who, heard, taste):
+def pace(path, text):
+    x, sr = sf.read(path, dtype="float32", always_2d=True)
+    d = frames(x.mean(axis=1), sr)
+    return kana(text) / max(0.1, float((d > max(d.max() - 30, -56)).sum()) * 0.01)
+
+
+def cost(take, who, heard, taste, speed=0.0, size=9):
     m, a = heard.get(take), taste.get(take)
-    c = 0.0
+    c = 14 * max(0.0, abs(speed) - 0.16) * min(1.0, size / 9) ** 2
     if m:
         c += (m["cer"] or 0) * 60
         mid, weight = PITCH[who]
@@ -116,8 +122,13 @@ def main():
         takes = sorted({os.path.basename(p)[:-4] for f in ("ore", "rest", "more") for p in glob.glob(os.path.join(TAKES, "out", f, name + "_*.wav")) if re.fullmatch(re.escape(name) + r"(_r\d+)?_\d+", os.path.basename(p)[:-4])})
         if not takes:
             continue
-        take = FORCED.get(name) or min(takes, key=lambda t: cost(t, s["who"], heard, taste))
-        path = next(p for f in ("ore", "rest", "more") for p in glob.glob(os.path.join(TAKES, "out", f, take + ".wav")))
+        where = {t: next(p for f in ("ore", "rest", "more") for p in glob.glob(os.path.join(TAKES, "out", f, t + ".wav"))) for t in takes}
+        words = "".join(s["sub"]).replace("/", "")
+        speed = {t: pace(where[t], words) for t in takes}
+        mid = float(np.median(list(speed.values())))
+        speed = {t: float(np.log2(max(v, 0.1) / mid)) if mid > 0 else 0.0 for t, v in speed.items()}
+        take = FORCED.get(name) or min(takes, key=lambda t: cost(t, s["who"], heard, taste, speed[t], kana(words)))
+        path = where[take]
         x, sr = sf.read(path, dtype="float32", always_2d=True)
         x = trim(x.mean(axis=1), sr)
         x *= 10 ** ((-21 - loud(x, sr)) / 20)
@@ -136,7 +147,7 @@ def main():
             book[id] = dict(len=round(size, 3), at=[0] + [round(max(0.0, g[1] - a - 0.06 - lost), 3) for g in inner], env=[round(float(v), 2) for v in envelope(y, sr, int(np.ceil(size * FPS)))])
             k += n
             at = int((end[1] - 0.05) * sr) if end else len(x)
-        notes[name] = dict(take=take, cost=round(cost(take, s["who"], heard, taste), 2), **{k: v for k, v in (heard.get(take) or {}).items() if k in ("cer", "f0", "hyp")}, **{k: v for k, v in (taste.get(take) or {}).items() if k in ("PQ", "CE")})
+        notes[name] = dict(take=take, cost=round(cost(take, s["who"], heard, taste, speed[take], kana(words)), 2), speed=round(speed[take], 2), **{k: v for k, v in (heard.get(take) or {}).items() if k in ("cer", "f0", "hyp")}, **{k: v for k, v in (taste.get(take) or {}).items() if k in ("PQ", "CE")})
     json.dump(book, open(os.path.join(HERE, "lines.json"), "w"), ensure_ascii=False, separators=(",", ":"))
     json.dump(notes, open(os.path.join(OUT, "notes.json"), "w"), ensure_ascii=False, indent=0)
     for k, v in notes.items():

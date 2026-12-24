@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { I, P, breathe, hop, tremble } from "../acting.ts";
 import * as cards from "../cards.ts";
 import type { Reel } from "../film.ts";
-import { type V3, blend, ease, hand, jolt, keys, lerp, mix3, on, ramp, rnd, wave, wob } from "../kit.ts";
+import { blend, ease, hand, jolt, keys, lerp, mix3, on, ramp, rnd, wave, wob } from "../kit.ts";
 import { dur, line, talk } from "../lines.ts";
 import { boom, jets, stick, trail } from "../props.ts";
 import { over } from "../rig.ts";
@@ -37,7 +37,7 @@ export const part7: Reel = (w) => {
     {
       id: "S32a", len: 0.7 + D("N27") + 0.4, say: [["N27", 0.7]],
       cue: [["snow_crowd", 0, 1], ["needle", 0.5, 0.6], ["cold_wind", 0, 0.8]],
-      draw: (t, k) => {
+      draw: (t) => {
         winter(w, {}, { bgBlur: 7, focus: [1.4, 7, 1], near: 3 });
         crowd(t);
         w.act(tremble(over(P.crouch!, { at: [0, 0, 0], yaw: 30, hips: [0, -2.4, -1.0], hipsTurn: [12, 0, 0] }), t, 0.5), "sharp");
@@ -53,7 +53,7 @@ export const part7: Reel = (w) => {
     {
       id: "S32b", len: 0.35 + slow + 0.55, say: [["N28", 0.35]],
       cue: [["boost", 0, 1.3], ["beam", 0.3, 0.9, 0.5], ["beam", 0.62, 0.9, -0.4], ["beam", 0.95, 0.9, 0.5], ["snow_spray", 0, 1]],
-      draw: (t, k) => {
+      draw: (t) => {
         winter(w);
         crowd(t);
         const X = (u: number): number => 34 - u * 36, x = X(t);

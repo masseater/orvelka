@@ -82,7 +82,7 @@ export class Foe {
     if (k <= 0.01) this.body.uniforms.uBase!.value[13].copy(hex(0x2a2a30));
   }
 
-  pose(p: Pose & { gun?: [number, number, number] }): void {
+  pose(p: Pose): void {
     this.rig.pose(p);
     const g = p.gun ?? [90, 0, 0];
     this.gun.rotation.set((g[0] * Math.PI) / 180, (g[1] * Math.PI) / 180, (g[2] * Math.PI) / 180, "YXZ");

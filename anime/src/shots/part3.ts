@@ -151,7 +151,7 @@ export const part3: Reel = (w) => {
     {
       id: "S12c", len: 1.9,
       cue: [["damper", 0.35, 1], ["servo_small", 1.1, 0.5]],
-      draw: (t, k) => {
+      draw: (_, k) => {
         day();
         const load = on(k, 0.35, 0.75, "out"), bob = k > 0.35 ? jolt(k - 0.35, 1, 5, 3.2) : 0;
         w.act(over(P.crouch!, { at: HOME, yaw: 30, hips: [0, -3.0 - 0.34 * load - 0.16 * bob, -1.1], hipsTurn: [12, 0, 0] }), "plain");

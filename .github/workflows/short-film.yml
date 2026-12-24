@@ -1,0 +1,59 @@
+name: short-film
+
+on:
+  push:
+    branches: [short-film]
+    paths: [anime/render.json]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  list:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
+    steps:
+      - run: |
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - id: plan
+        run: echo "parts=$(jq -c '[range(.parts)]' anime/render.json)" >> "$GITHUB_OUTPUT"
+
+  draw:
+    needs: list
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.list.outputs.parts) }}
+    runs-on: ${{ contains(fromJSON('["2","4","6"]'), github.run_attempt) && 'macos-26' || 'macos-15' }}
+    timeout-minutes: 90
+    steps:
+      - run: |
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+      - run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
+          echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/tools"
+          "$RUNNER_TEMP/tools/bin/pip" install -q imageio-ffmpeg==0.6.0
+          echo "FFMPEG=$("$RUNNER_TEMP/tools/bin/python" -c 'import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())')" >> "$GITHUB_ENV"
+      - run: node anime/tools/render.mjs --plan anime/render.json --part "$PART" --out drawn --ffmpeg "$FFMPEG"
+        env:
+          CHANNEL: chrome
+          PART: ${{ matrix.part }}
+      - run: tar cf "part-$PART.tar" -C drawn .
+        env:
+          PART: ${{ matrix.part }}
+      - { uses: actions/upload-artifact@v7, with: { path: "part-${{ matrix.part }}.tar", archive: false } }

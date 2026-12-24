@@ -232,7 +232,7 @@ export const part8: Reel = (w) => {
         quiet();
         const s0 = 0.8 + i10 + 0.35, m = talk("I10", t - 0.8), op = on(k, s0 - 0.25, s0 + 0.3, "out"), pant = Math.max(0, 1 - k / 1.6);
         w.act(breathe(over(bow, { hatch: -118 * op, head: [20, 14, 0] }), t), "plain", { mouth: talk("S05", t - s0), look: [0.3, -0.7] });
-        guest(k, { yaw: 200, spine: [6 * pant + 3 * pant * Math.sin(k * 11), 0, 0], head: [-18, 4, 0] }, { mouth: m > 0.45 ? "a" : m > 0.15 ? "o" : pant > 0.3 ? "open" : "line" });
+        guest(k, { yaw: 200, spine: [6 * pant + 3 * pant * Math.sin(k * 11), 0, 0], head: [-18, 4, 0] }, { mouth: m > 0.45 ? "a" : m > 0.15 ? "o" : pant > 0.3 ? "o" : "line" });
         const h = hand(t, 0.01, 4);
         w.cam(35, [3.6 + h[0], 1.35 + h[1], 5.2], [0.2, 1.62, 0.8]);
         w.shade([0.2, 1.6, 1], 4);
@@ -293,7 +293,7 @@ export const part8: Reel = (w) => {
     },
     {
       id: "S42a", len: 1.5, cue: [["hatch_close", 0.12, 1.2], ["lamp_on", 0.42, 1]],
-      draw: (t, k) => {
+      draw: (_, k) => {
         quiet();
         const sh = on(k, 0.02, 0.16, "in"), lit = k > 0.45 && !(k > 0.55 && k < 0.63) ? 1 : 0;
         w.act(over(bow, { hatch: -118 * (1 - sh) }), "plain");
@@ -307,7 +307,7 @@ export const part8: Reel = (w) => {
     },
     {
       id: "S42b", len: 0.75 + n35 + 0.55, say: [["N35", 0.75]], cue: [["damper", 0.25, 1.1], ["needle", 0.3, 0.8]],
-      draw: (t, k) => {
+      draw: (_, k) => {
         winter(w, {}, { bgBlur: 7, focus: [1.4, 7, 1], near: 3 });
         w.arena.cheer(0, 0, 1);
         const load = on(k, 0.25, 0.7, "out"), bob = k > 0.25 ? jolt(k - 0.25, 1, 4.4, 3.0) : 0;
@@ -325,7 +325,7 @@ export const part8: Reel = (w) => {
     },
     {
       id: "S42c", len: 1.9, cue: [["eye_on", 0.4, 1], ["servo", 0.8, 0.9]],
-      draw: (t, k) => {
+      draw: (_, k) => {
         quiet();
         const warm = on(k, 0.35, 0.8), up = on(k, 0.75, 1.5);
         w.act(over(blend(bow, over(P.stand!, { yaw: 10, head: [4, 0, 0] }), up), { at: [0, 0, 0] }), k < 0.4 ? "shut" : "plain", { bright: 0.6 + 0.5 * warm });

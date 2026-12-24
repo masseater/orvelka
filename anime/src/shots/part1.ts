@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { P, face, breathe, tremble } from "../acting.ts";
+import { P, breathe } from "../acting.ts";
 import { suitIcon, text } from "../cards.ts";
 import { tallyPoint } from "../cast/hero.ts";
 import type { Reel } from "../film.ts";

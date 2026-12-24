@@ -48,6 +48,7 @@ export interface Pose {
   knees?: number;
   face?: Face;
   hatch?: number;
+  gun?: V3;
 }
 
 export function blend<T>(a: T, b: T, t: number): T {

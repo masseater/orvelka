@@ -10,7 +10,6 @@ import { mesh } from "../geom.ts";
 import { printed } from "../sets/prop.ts";
 import { belly, breadBag, leaves, pile, scatter, v } from "./common.ts";
 
-const HOME: V3 = [-2.2, 0, -2.6];
 
 export const part6: Reel = (w) => {
   const { hero, stage } = w;
@@ -142,7 +141,7 @@ export const part6: Reel = (w) => {
     {
       id: "S30a", len: 1.0 + s4 + 0.7, say: [["S04", 1.0]],
       cue: [["evening", 0, 0.8]],
-      draw: (t, k) => {
+      draw: (t) => {
         eve();
         const m = talk("S04", t - 1.0);
         w.act(breathe(over(P.sit!, { at: [-2.3, 0, -2.3], yaw: 172, chest: [12, 0, 0], head: [16, 0, 0] }), t), "sad", { mouth: m, look: [-0.25, -0.35], bright: 0.8 });

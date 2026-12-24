@@ -346,7 +346,7 @@ export const part4: Reel = (w) => {
     {
       id: "S20b", len: D("N21") + 0.75, say: [["N21", 0.3]],
       cue: [["chalk", 0.35, 0.8], ["land_icon", 0.3 + (line("N21").subs[1]?.at ?? 2) + 0.05, 0.8], ["lock", 0.3 + (line("N21").subs[2]?.at ?? 4), 0.9], ["pop_icon", 0.3 + (line("N21").subs[2]?.at ?? 4) + 0.75, 0.9], ["bowl", 0.3 + (line("N21").subs[3]?.at ?? 5) + 0.1, 0.8]],
-      draw: (t, k) => {
+      draw: (_, k) => {
         w.mood("noon");
         const g = w.over(), s = stage.h / 1080, W = stage.w / s, H = 1080, q = line("N21").subs.map((x) => x.at + 0.3);
         const tt = keys(k, [[0.05, 0.1, "lin"], [q[1]! - 0.02, 1.68, "lin"], [q[1]! + 0.6, 2.45, "lin"], [q[2]!, 2.88, "lin"], [q[2]! + 0.4, 3.3, "lin"], [q[3]!, 4, "lin"]]) as number;

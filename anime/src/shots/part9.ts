@@ -27,15 +27,11 @@ const track = (w: World, which: "fire" | "guard", at: V3, to: THREE.Vector3, up 
   const d = to.clone().sub(v([at[0], at[1] + 2.9, at[2]])), yaw = (Math.atan2(d.x, d.z) * 180) / Math.PI, pitch = (Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180) / Math.PI;
   return w.foe(which, over(over(blend(P.stand!, P.aimR!, up), { at, yaw: yaw + 4, chest: [-pitch * 0.3, -10 * up, 0], head: [-4 - pitch * 0.5, 14 * up, 0], R: { a: [lerp(-14, -84 - pitch * 0.72, up), 4 * up, 6], b: [-4, 0, 0], grip: 1 } }), more));
 };
-const muzzle = (f: Foe): THREE.Vector3 => {
-  f.group.updateMatrixWorld(true);
-  return f.gun.localToWorld(new THREE.Vector3(0, 0.1, f.kind === "fire" ? 5.5 : 6.7));
-};
 
 export const part9: Reel = (w) => {
   const { hero, fx, stage } = w;
   const D = dur;
-  const s7 = D("S07"), i13 = D("I13"), i14 = line("I14"), s8 = D("S08"), i15 = D("I15"), n36 = D("N36"), n37 = D("N37");
+  const s7 = D("S07"), i13 = D("I13"), i14 = line("I14"), s8 = D("S08"), i15 = D("I15"), n37 = D("N37");
   const half = i14.subs[1]?.at ?? i14.len * 0.62;
   const mid: Bodies = { ...I.sit, head: [-6, 0, 0] };
   const rider = (o: Bodies = {}, m: Looks = {}): void => w.ride(w.ina, { ...mid, ...o }, { eyes: "open", mouth: "smile", blush: 0.9, ...m }, 1);
@@ -46,7 +42,7 @@ export const part9: Reel = (w) => {
   };
   const HIGH = 66;
   const drift = (t: number): Pose => ({ hips: [0, 0.1 * Math.sin(t * 1.1), 0], hipsTurn: [6 + 1.5 * Math.sin(t * 0.9), 0, 2 * Math.sin(t * 0.7)], L: { a: [-16 + 3 * Math.sin(t * 0.9), 0, 62], b: [-30, 0, 0], grip: 0.25 }, R: { a: [-16 + 3 * Math.sin(t * 0.9 + 1), 0, 62], b: [-30, 0, 0], grip: 0.25 } });
-  const snowy = (t: number, o: { eyes?: Looks["eyes"]; mouth?: Looks["mouth"]; brow?: number; look?: [number, number]; blush?: number } & { pose?: Bodies } = {}, view: { from?: V3; look?: V3; fov?: number } = {}): void => {
+  const snowy = (t: number, o: { eyes?: NonNullable<Looks>["eyes"]; mouth?: NonNullable<Looks>["mouth"]; brow?: number; look?: [number, number]; blush?: number } & { pose?: Bodies } = {}, view: { from?: V3; look?: V3; fov?: number } = {}): void => {
     inside(w, t, { fov: view.fov ?? 33, from: view.from ?? [0.14, 1.03, 1.72], look: view.look ?? [0.01, 1.0, 0] });
     w.mood("cabin", { sun: [0.1, 0.07, 1], key: 0xfff0e2, amb: 0xd0b4cc, up: 0xb0a0c8, down: 0x94809a });
     w.lamp(0, [0, 1.5, 0.2], 1.7, 0xffb878, 0.3);
@@ -266,7 +262,7 @@ export const part9: Reel = (w) => {
     },
     {
       id: "S46c", len: 2.0, cue: [["beam_near", 0.28, 1.1, 0.5], ["beam_near", 0.42, 1.1, -0.5]],
-      draw: (t, k) => {
+      draw: (t) => {
         winter(w, { sun: [-0.4, 0.75, 0.55] });
         w.arena.cheer(0, 0, 1, new THREE.Vector3(0, 2, 0));
         const y = lerp(2.75, 1.5, ramp(t, 0, 2.0));
