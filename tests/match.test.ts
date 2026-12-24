@@ -33,6 +33,8 @@ describe("CPU", () => {
       for (let k = 0; k < quick + 20 && touched.size < minds.length; k++) {
         for (const { slot } of minds) if (body(a, slot) !== body(b, slot)) touched.add(slot);
         const [p, q] = [step(a, as, words[k] ?? NEUTRAL), step(b, bs, others[k] ?? NEUTRAL)];
+        a.halt = b.halt = Math.max(a.halt, b.halt);
+        while (b.halt > 0) for (const [w, crew] of [[a, as], [b, bs]] as const) step(w, crew, NEUTRAL);
         minds.forEach(({ slot }, i) => {
           if (touched.has(slot) || p[i] === q[i]) return;
           expect(k, `${note} ${slot}`).toBeGreaterThanOrEqual(quick);

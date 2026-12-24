@@ -244,7 +244,7 @@ describe("戦力と覚醒", () => {
     expect(r.w.gauge[0]).toBe(1000);
     expect(r.w.fighters[0]!.hp).toBe(Math.ceil(MACHINES[0]!.hp / 3));
   });
-  test("半覚と全覚の長さは型の表どおり", () => {
+  test("半覚と全覚の長さは型の表どおりで、発動で止まるあいだは減らない", () => {
     const len = (ex: number) => {
       const r = solo(0);
       r.w.fighters[0]!.ex = ex;
@@ -254,8 +254,8 @@ describe("戦力と覚醒", () => {
       });
       return n;
     };
-    expect(Math.abs(len(50) - 420)).toBeLessThanOrEqual(1);
-    expect(Math.abs(len(100) - 1050)).toBeLessThanOrEqual(1);
+    expect(Math.abs(len(50) - SYSTEM.ex.halt - 420)).toBeLessThanOrEqual(1);
+    expect(Math.abs(len(100) - SYSTEM.ex.halt - 1050)).toBeLessThanOrEqual(1);
   });
   test("被弾中の覚醒は全ゲージ、凌だけ半分で抜けられる", () => {
     const escape = (burst: 0 | 3, ex: number) => {
