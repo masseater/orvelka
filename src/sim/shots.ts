@@ -385,7 +385,29 @@ function entry(ax: number, ay: number, az: number, bx: number, by: number, bz: n
 
 const BODY = SYSTEM.body.hurt;
 
-const sealed = ({ spec, age }: Shot): Fells | undefined => (spec.kind === "laser" && spec.fells === "must" && age + (spec.every ?? TICK) <= spec.life ? "never" : spec.fells);
+const FIXED: readonly string[] = ["mine", "fog", "pool"];
+const ticks = ({ spec, age }: Shot): boolean => spec.kind === "laser" && age + (spec.every ?? TICK) <= spec.life;
+
+function coming(s: Shot, v: Fighter): boolean {
+  const { kind, child, shots = 1, life, blast = 0 } = s.spec;
+  if (child) return s.hits < shots;
+  if (kind === "laser") return ticks(s);
+  if (FIXED.includes(kind) || s.hitMask & (1 << v.slot)) return false;
+  const [dx, dz] = [v.x - s.x, v.z - s.z];
+  const wide = reachOf(s) + blast + BODY;
+  const pace = len2(s.vx, s.vz);
+  if (pace < 0.05) return s.vy < 0 && s.y > v.y && len2(dx, dz) <= wide;
+  const along = (dx * s.vx + dz * s.vz) / pace;
+  const turn = s.track ? Math.min(1, (along * homeOf(s)) / (2 * pace)) : 0;
+  return along > 0 && s.age + along / pace <= life && Math.abs(dx * s.vz - dz * s.vx) / pace <= wide + along * turn;
+}
+
+function sealed(w: World, s: Shot, v: Fighter): Fells | undefined {
+  if (s.spec.fells !== "must") return s.spec.fells;
+  const o = bySlot(w, s.owner)!;
+  const queued = o.act?.id === s.source && o.act.spawns?.some((sp) => sp.at > o.af && !FIXED.includes(sp.shot.kind));
+  return queued || ticks(s) || w.shots.some((q) => q !== s && !q.dead && q.owner === s.owner && q.source === s.source && coming(q, v)) ? "never" : "must";
+}
 
 function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, scale = 1): Hit {
   const a = bySlot(w, s.owner)!;
@@ -396,7 +418,7 @@ function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, s
   const dz = plumb ? v.z - from.z : s.vz;
   const l = Math.max(0.001, len2(dx, dz));
   return {
-    victim: v, attacker: a, dmg: s.spec.dmg * scale, corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, pin: s.spec.pin, fells: sealed(s), flinch: s.spec.flinch ?? 1, slow: s.spec.slow ?? 0, unblockable: s.spec.unblockable,
+    victim: v, attacker: a, dmg: s.spec.dmg * scale, corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, pin: s.spec.pin, fells: sealed(w, s, v), flinch: s.spec.flinch ?? 1, slow: s.spec.slow ?? 0, unblockable: s.spec.unblockable,
     fromX: v.x - (dx / l) * 20, fromZ: v.z - (dz / l) * 20, above, dirX: dx / l, dirZ: dz / l, push: 0, lift: 0, held: s.spec.kind === "laser", melee: false, rate: s.rate, heavy: false, remote: false, source: s.source, shot: serial(s.id), x, y, z,
   };
 }

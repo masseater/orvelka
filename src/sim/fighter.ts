@@ -464,6 +464,13 @@ function awe(w: World, f: Fighter): void {
   if (foe && limp(foe) && !helpless(foe)) foe.sd = Math.max(foe.sd, foe.sf + firesAt(f.act!) + R.awe);
 }
 
+function plan(f: Fighter, next: number): void {
+  const { cmdX, cmdY } = f.input;
+  const led = Math.floor(f.next / 9) === Math.floor(next / 9) && f.next % 9 !== 4;
+  if (cmdX || cmdY || !led) f.next = next;
+  noCmd(f);
+}
+
 function wait(f: Fighter): void {
   f.input.cmdAge = 0;
   f.next = 0;
@@ -554,19 +561,13 @@ function command(w: World, f: Fighter): void {
   const busy = f.act !== null || f.mk !== "";
   const press = busy ? PRESS[cmd] : undefined;
   const b = press && forkFor(f, press, i.cmdX, i.cmdY);
-  if (b && forkLive(f, b)) {
-    f.next = cmd * 9 + (i.cmdX + 1) * 3 + i.cmdY + 1;
-    noCmd(f);
-    return;
-  }
+  if (b && forkLive(f, b)) return plan(f, cmd * 9 + (i.cmdX + 1) * 3 + i.cmdY + 1);
   if (cmd === CMD.melee) {
     const key = bladeOf(f, false);
     const to: MoveKey = `melee.${key}`;
     const still = stays(meleeOf(f), f.mk, f.mStage, key as MeleeKey) || moveKey(f) === to;
     if (f.mk && !missed(f) && (still || !routeLive(f, to))) {
-      if (f.mStage + 1 === meleeOf(f)!.stages.length) return;
-      f.next = CHAIN;
-      noCmd(f);
+      if (f.mStage + 1 < meleeOf(f)!.stages.length) plan(f, CHAIN);
       return;
     }
     if (busy && (still || !canCancel(f, cmd, to))) return f.mk && !missed(f) ? wait(f) : undefined;

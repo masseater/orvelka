@@ -97,10 +97,11 @@ const blowOf = (b: Bag, base: Bag, fells: Fells = "always"): MeleeStage => {
   const { arc, ...rest } = over(base, b), many = rest["hits"] > 1 && fells !== "never" && fells !== "late";
   return { ...rest, arc: arc * DEG, ...(many ? { fells: "never", end: { ...rest["end"], fells } } : fells === "always" ? {} : { fells }) } as MeleeStage;
 };
-const closed = (list: readonly Spawn[]): Spawn[] => {
-  const last = list.reduce((best, q, i) => (q.at >= list[best]!.at ? i : best), 0);
-  return list.map((q, i) => (q.shot.kind === "drone" ? q : { ...q, shot: { ...q.shot, fells: i === last ? "must" : "never" } }));
-};
+const FIELD: readonly string[] = ["mine", "fog", "pool"];
+const closed = (list: readonly Spawn[]): Spawn[] => list.map(({ shot, ...q }) => {
+  const fells = FIELD.includes(shot.kind) ? "never" : "must";
+  return { ...q, shot: shot.child ? { ...shot, child: { ...shot.child, fells } } : { ...shot, fells } };
+});
 const assistOf = (m: Told, { fire, shot, blow, with: led, act, draw, twin, from, ...c }: Bag, start: number): AssistSpec[] => {
   const spawns = roundsOf(m, fire ?? [], start), opens = c["style"] === "rush" && fire ? Math.max(...spawns.map((s) => s.at)) + SYSTEM.assist.lower : 0;
   return (twin ? [[-from[0], from[1], from[2]], from] : [from]).map((at) => ({

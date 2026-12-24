@@ -144,6 +144,13 @@ describe("格闘から別の格闘へのつなぎ", () => {
     }
     expect(swing(F, "2B 5*2 5B 5*60").keys).toEqual(["melee.b", "melee.n"]);
   });
+  test("レバーを入れて押したあと、レバーを戻して連打しても、先に押した技へ移る", () => {
+    const mash = "5*4 5B*2 5*4 5B*2 5*4 5B*2 5*40";
+    for (const wait of [2, 8, 14]) {
+      expect(swing(F, `8B 5*${wait} 6B ${mash}`).keys).toEqual(["melee.f", "melee.s"]);
+      expect(swing(F, `5B 5*${wait} 6B ${mash}`).keys.slice(0, 2)).toEqual(["melee.n", "melee.pass"]);
+    }
+  });
   test("空振りからは移らない", () => {
     const miss = swing(F, "8B 5*2 6B 5*90", AFAR);
     expect(miss.keys).toEqual(["melee.f"]);

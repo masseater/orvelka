@@ -79,7 +79,11 @@ const AFTER: Partial<Record<Cmd, ReadonlySet<Cmd>>> = {
   [CMD.jump]: new Set(BLOWS),
 };
 
+const LEANT: ReadonlySet<Cmd> = new Set([CMD.sub, CMD.spShot, CMD.spMelee, CMD.melee]);
+const bare = (s: InputState, cmd: Cmd, was: Cmd, x: number, y: number): boolean => cmd === was && LEANT.has(cmd) && !s.x && !s.y && (x !== 0 || y !== 0);
+
 function queue(s: InputState, cmd: Cmd): void {
+  if (bare(s, cmd, s.next, s.nextX, s.nextY)) return;
   s.next = cmd;
   s.nextX = s.x;
   s.nextY = s.y;
@@ -87,7 +91,7 @@ function queue(s: InputState, cmd: Cmd): void {
 }
 
 function put(s: InputState, cmd: Cmd): void {
-  if (s.pent && AFTER[s.cmd]?.has(cmd)) return queue(s, cmd);
+  if ((s.pent && AFTER[s.cmd]?.has(cmd)) || bare(s, cmd, s.cmd, s.cmdX, s.cmdY)) return queue(s, cmd);
   s.cmd = cmd;
   s.cmdAge = 0;
   s.cmdX = s.x;

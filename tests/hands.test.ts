@@ -13,7 +13,6 @@ const BRISK = 8;
 const LIMIT = 3.3;
 const CREW = MACHINES.map((m, i) => [m.name, i] as const);
 const CROWN = PLAYS.find((p) => p.name === "覚醒技")!;
-const DRONES = ["KEDGE", "SEXTANT"];
 const AIMED: readonly string[] = ["poke", "punish"];
 const told = (t: Tale): string => `${t.parts.length}発、威力${t.dmg}、${t.end}、最後は${t.parts.at(-1) ?? "なし"}`;
 
@@ -97,11 +96,21 @@ describe("体ごとぶつかる技のあとの続き", () => {
 });
 
 describe("覚醒技の決まり方", () => {
-  it.each(CREW)("%s: 先にどれだけ当てていても、歩いている相手でも、最後の一撃まで入って落とす", (name, i) => {
+  it.each(CREW)("%s: 先にどれだけ当てていても、歩いている相手でも、最後の一撃まで入って落とす", (_, i) => {
     const whole = act(i, 0, CROWN);
     const lost = [1.7, 3.4, 4.5].flatMap((prior) => ([0, 1] as const).map((walks) => [prior, walks, act(i, 0, { ...CROWN, prior }, { walks })] as const))
-      .filter(([, walks, t]) => !CROWN.fine(t) || (!walks && !DRONES.includes(name) && t.dmg !== whole.dmg));
+      .filter(([, walks, t]) => !CROWN.fine(t) || (!walks && t.dmg !== whole.dmg));
     expect(lost.map(([prior, walks, t]) => `ダウン値 ${prior}${walks ? "、歩く相手" : ""}: ${told(t)}（先に当てていなければ ${told(whole)}）`)).toEqual([]);
+  });
+  const due = ({ foe, r }: Hand) => r.w.shots.filter((s) => !s.dead && s.owner !== foe.slot && !(s.hitMask & (1 << foe.slot)) && s.spec.kind !== "mine"
+    && (s.spec.child ? s.hits < s.spec.shots! : s.spec.kind !== "laser" && (s.spec.speed && Math.hypot(s.vx, s.vz) < 0.05 ? s.y > foe.y : (foe.x - s.x) * s.vx + (foe.z - s.z) * s.vz > 0)));
+  it.each(CREW)("%s: 近くても離れていても、これから届く弾が残っているうちは落とさない", (_, i) => {
+    const early = [24, 60, 100, 140].flatMap((from) => [0, 1.7, 3.4].map((prior) => {
+      const h = new Hand(i, 0, from, prior);
+      h.crown();
+      return [from, prior, h.foe.yellow ? due(h).length : 0] as const;
+    })).filter(([, , left]) => left);
+    expect(early.map(([from, prior, left]) => `${from}m、ダウン値 ${prior}: 残り${left}発を空振りする`)).toEqual([]);
   });
 });
 

@@ -186,6 +186,16 @@ describe("着地の硬直の間に押した操作", () => {
     expect(out("6 5 6 6 6B 6")).toEqual(["step", "halyard.s"]);
     expect(out("5C 5*4 5A 5")).toEqual(["jump", "halyard.main"]);
   });
+  test("レバーを入れて押した格闘は、続けてレバーなしで押しても変わらない", () => {
+    const out = (script: string): string[] => {
+      const r = down();
+      const from = r.log.length;
+      after(r, script);
+      return deeds(r, from);
+    };
+    expect(out("6B 5*3 5B 5")).toEqual(["halyard.s"]);
+    expect(out("6 5 6 6 6B 5*3 5B 5")).toEqual(["step", "halyard.s"]);
+  });
   test("着地する前に押して出なかったダッシュは、着地してから押した攻撃を止めない", () => {
     const r = down("5C 5 5C 5");
     const from = r.log.length;
