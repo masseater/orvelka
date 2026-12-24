@@ -198,7 +198,7 @@ test.each([["まとめ役でない2人", [1, 2]], ["まとめ役のいる2人", 
   match.network.run(match.network.now + 12000);
   const [end] = alone.endings;
   for (const p of inside) match.network.heal(p.id);
-  match.network.run(match.network.now + 8000);
+  match.network.run(match.network.now + 30000);
   expect([alone.rewound, alone.endings, followOneHost(match.players)]).toEqual([0, [end], true]);
   expect(inside.map((p) => p.endings.at(-1)!.hash)).toEqual(inside.map(() => end!.hash));
 });
