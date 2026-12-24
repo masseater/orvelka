@@ -246,7 +246,7 @@ export class Hero {
     const g = new THREE.CircleGeometry(1.42, 40);
     const gm = material({ inks: { 0: { base: 0xd6ecff, shade: 0xb9d4f2, line: 0 } }, paint: `
       vec2 gp=vLocal.xy/1.42;float st=gp.x*.75+gp.y;
-      float on=step(abs(st-.86),.11)+step(abs(st-.62),.03)+step(abs(st+1.02),.05);
+      float on=step(abs(st-1.03),.085)+step(abs(st-.85),.025)+step(abs(st+1.02),.05);
       on*=step(length(gp),.9);
       if(on<.5)discard;` });
     this.glass = mesh(dress(g, 0), gm, false);

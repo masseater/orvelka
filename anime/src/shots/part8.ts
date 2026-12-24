@@ -67,8 +67,9 @@ export const part8: Reel = (w) => {
   const { hero, fx, stage } = w;
   const D = dur;
   const a4 = line("A04"), i10 = D("I10"), s5 = D("S05"), i11 = D("I11"), s6 = D("S06"), i12 = D("I12"), n35 = D("N35");
-  const wide = (t: number): void => {
-    winter(w);
+  const seats: Parameters<World["mood"]>[1] = { sun: [-0.72, 0.62, 0.3], amb: 0x9aa6ea, fog: [0x3c4a7c, 0.6, 40, 220] };
+  const wide = (t: number, o: Parameters<World["mood"]>[1] = {}): void => {
+    winter(w, o);
     w.arena.cheer(1, claps(t));
     w.versus("解体", "消防", 0.09, 0.72, String(91 - Math.floor(t)));
   };
@@ -88,9 +89,9 @@ export const part8: Reel = (w) => {
     {
       id: "S38a", len: 0.7, say: [["N34", 0.42]], cue: [["snap", 0, 1], ["chant_far", 0, 0.8]],
       draw: (t) => {
-        wide(t);
+        wide(t, seats);
         const e = place(w, 66).eye;
-        w.cam(46, [-6, 6, e.z + 2], [e.x, e.y - 1, e.z]);
+        w.cam(40, [6, 9, e.z + 3], [e.x, e.y - 0.6, e.z]);
         w.shade(e, 14);
         stage.look.near = 40;
         flakes(w);
@@ -99,7 +100,7 @@ export const part8: Reel = (w) => {
     {
       id: "S38b", len: 0.6, cue: [["snap", 0, 1]],
       draw: (t) => {
-        wide(t + 0.7);
+        wide(t + 0.7, seats);
         const e = place(w, 66).eye;
         fans(w, t + 0.7);
         dozing(w, t);
@@ -162,14 +163,15 @@ export const part8: Reel = (w) => {
     {
       id: "S40a", len: 1.9, cue: [["heads_turn", 0.35, 1]],
       draw: (t, k) => {
-        const e = place(w, 66).eye;
-        winter(w);
+        const e = place(w, 66).eye, q = new THREE.Vector3(-26, 11, 70);
+        winter(w, { sun: [0.3, 0.62, -0.72], amb: 0x9aa6ea, fog: [0x3c4a7c, 0.5, 40, 220] });
         advert(w, 1, 9);
-        w.arena.cheer(0, 0, on(k, 0.3, 1.25), e);
-        w.cam(38, [-9 + t * 0.7, 7.5, 34], [2.5, 11.0, 74]);
-        w.shade([0, 9, 66], 18);
-        stage.look.near = 30;
-        flakes(w, { wind: [0.5, -1.4, 0.2] });
+        w.arena.cheer(0, 0, on(k, 0.35, 1.2), e);
+        const m = on(t, 0.2, 1.9);
+        w.cam(17, [q.x + 4 + m * 2.4, q.y + 1.6, q.z - 27], [q.x + m * 2.4, q.y + 0.2, q.z]);
+        w.shade(q, 9);
+        stage.look.near = 26;
+        flakes(w, { wind: [0.5, -1.4, 0.2], size: 0.04 });
       },
     },
     {
@@ -206,18 +208,18 @@ export const part8: Reel = (w) => {
       draw: (t, k) => {
         quiet();
         const low = on(k, 0.7, 1.3);
-        w.foe("fire", over(blend(P.aimR!, P.stand!, low), { at: [-4.6, 0, 8.2], yaw: 160, head: [0, -44 * low, 0] }));
-        w.foe("guard", over(blend(P.aimR!, P.stand!, low), { at: [5.6, 0, 8.6], yaw: 206, head: [0, 30 * low, 0] }));
+        w.foe("fire", over(blend(P.aimR!, P.stand!, low), { at: [-3.5, 0, 6.6], yaw: 160, head: [0, -44 * low, 0] }));
+        w.foe("guard", over(blend(P.aimR!, P.stand!, low), { at: [4.5, 0, 6.8], yaw: 206, head: [0, 30 * low, 0] }));
         w.act(breathe(over(bow, { head: [8, 30, 0] }), t), "wide", { look: [0.6, -0.3] });
         const go = t * 3.1, z = 11.2 - go, x = 2.3 - go * 0.18;
         const r = sprint(k);
         w.person(w.ina, { ...r, at: [x, 0, z], yaw: 188, handR: { at: [-0.06, 1.42, 0.12], hint: [-1, -0.3, 0] }, handL: { at: [0.1, 0.92, 0.26] } }, { eyes: "open", mouth: "o", blush: 1 });
         stick(breadBag(w), w.ina.doll.bones.chest!, [0.05, -0.28, 0.2], [0.1, 0.4, 0], 0.95);
-        for (let i = 0; i < 9; i++) {
-          const a = i * 0.33;
-          if (t > a) fx.puff([2.3 - a * 3.1 * 0.18 + (i % 2 ? 0.1 : -0.1), 0.06, 11.2 - a * 3.1], 0.12 + 0.1 * Math.min(1, (t - a) * 4), i + 4, (t - a) / 0.7);
+        for (let i = 0; i < 15; i++) {
+          const a = i * 0.185, u = t - a;
+          if (u > 0) for (const j of [0, 1, 2]) fx.puff([2.3 - a * 3.1 * 0.18 + (i % 2 ? 0.09 : -0.09) + (j - 1) * 0.07 * (1 + u), 0.03 + 0.16 * u - 0.2 * u * u, 11.1 - a * 3.1 + j * 0.05], 0.03 + 0.05 * Math.min(1, u * 5), i * 3 + j, u / 0.5);
         }
-        w.cam(36, [0.4, 1.15, 14.8], [0.35, 1.95, 0]);
+        w.cam(32, [-0.5, 1.0, 14.6], [0.1, 1.9, 0]);
         w.shade([0, 2, 4], 9);
         stage.look.near = 6;
         flakes(w, { wind: [0.5, -1.2, 0.2] });
@@ -245,8 +247,10 @@ export const part8: Reel = (w) => {
         quiet();
         const m = talk("I11", t - 0.35), tilt = on(k, 0.25, 0.5, "back");
         w.act(over(bow, { hatch: -118 }), "plain");
+        w.foe("fire", breathe(over(P.stand!, { at: [1.0, 0, 11.4], yaw: 186, head: [6, 0, 0] }), t));
+        w.foe("guard", breathe(over(P.stand!, { at: [6.5, 0, 12.0], yaw: 200, head: [6, 0, 0] }), t + 1));
         guest(k, { head: [-14, -4, 13 * tilt], neck: [0, 0, 6 * tilt] }, { mouth: m > 0.45 ? "a" : m > 0.15 ? "i" : "line", brow: 0.5 * tilt });
-        w.cam(27, [0.05, 1.5, 0.42], [spot[0], 1.22, spot[2]]);
+        w.cam(29, [0.1, 1.02, 0.42], [spot[0], 1.22, spot[2]]);
         w.shade([spot[0], 1.1, spot[2]], 2.2);
         w.lamp(0, [0.1, 1.9, 1.1], 2.4, 0xffe0c0, 0.5);
         stage.look.near = 3;
@@ -275,8 +279,10 @@ export const part8: Reel = (w) => {
         quiet();
         const m = talk("I12", t - 0.4), glad = on(k, 0.4 + i12 + 0.05, 0.4 + i12 + 0.35);
         w.act(over(bow, { hatch: -118 }), "plain");
+        w.foe("fire", breathe(over(P.stand!, { at: [1.0, 0, 11.4], yaw: 186, head: [6, 0, 0] }), t));
+        w.foe("guard", breathe(over(P.stand!, { at: [6.5, 0, 12.0], yaw: 200, head: [6, 0, 0] }), t + 1));
         guest(k, { head: [-16 - 4 * glad, -2, 4 * glad] }, { eyes: glad > 0.5 ? "smile" : k > 0.2 ? "wide" : "open", mouth: m > 0.4 ? "a" : m > 0.15 ? "o" : glad > 0.4 ? "grin" : k > 0.2 ? "o" : "line", brow: 0.7 });
-        w.cam(25, [0.05, 1.5, 0.42], [spot[0], 1.24, spot[2]]);
+        w.cam(27, [0.1, 1.04, 0.42], [spot[0], 1.24, spot[2]]);
         w.shade([spot[0], 1.1, spot[2]], 2.2);
         w.lamp(0, [0.1, 1.9, 1.1], 2.4, 0xffe0c0, 0.5);
         stage.look.near = 3;
@@ -292,8 +298,8 @@ export const part8: Reel = (w) => {
         const sh = on(k, 0.02, 0.16, "in"), lit = k > 0.45 && !(k > 0.55 && k < 0.63) ? 1 : 0;
         w.act(over(bow, { hatch: -118 * (1 - sh) }), "plain");
         w.ride(w.ina, { ...I.sit, head: [-6, 0, 0] }, { eyes: "smile", mouth: "smile", blush: 1 }, lit);
-        const c = belly(w), j = k > 0.14 ? jolt(k - 0.14, 0.02, 8, 9) : 0;
-        w.cam(30, [c.x + 0.42, c.y + 0.12 + j, c.z + 2.05], [c.x, c.y + 0.03 + j, c.z]);
+        const c = belly(w), j = k > 0.14 ? jolt(k - 0.14, 0.02, 8, 9) : 0, n = new THREE.Vector3(0.12, 0, 1).transformDirection(hero.rig.bones.chest!.matrixWorld);
+        w.cam(30, [c.x + n.x * 2.1 + 0.2, c.y + n.y * 2.1 + 0.16 + j, c.z + n.z * 2.1], [c.x, c.y + 0.03 + j, c.z]);
         w.shade(c, 1.8);
         stage.look.near = 3;
         flakes(w, { size: 0.03, box: [12, 8, 12], wind: [0.4, -0.9, 0.2] });

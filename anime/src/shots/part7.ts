@@ -195,7 +195,7 @@ export const part7: Reel = (w) => {
       cue: [["rattle_can", 0.1, 1.2], ["cabin_empty", 0, 1]],
       draw: (t, k) => {
         const roll = 7 * wave(t, 0.42) + 2 * wave(t, 1.3);
-        inside(w, t, { mood: "cabinCold", fov: 46, from: [0.25, 1.15, 1.55], look: [0, 0.4, 0.1], roll, warm: 0 });
+        inside(w, t, { mood: "cabinCold", fov: 39, from: [0.16, 1.08, 1.5], look: [0, 0.46, 0.1], roll, warm: 0 });
         w.cabin.lamp.uniforms.uKind!.value[0].y = 0;
         w.lamp(0, [0.3, 1.3, 0.9], 2, 0xa8c0ff, 0.45);
         const tilt = Math.sin((t * 0.42 - 0.12) * 6.283);

@@ -51,6 +51,7 @@ export class World {
   private readonly wakes: (() => void)[] = [];
   private shown = "";
   warmth = 0;
+  padded = true;
 
   constructor(canvas: HTMLCanvasElement, w: number, h: number, ss: number, crowd = 1) {
     this.stage = new Stage(canvas, w, h, ss);
@@ -120,7 +121,7 @@ export class World {
     this.warmth = 0;
     hero.beaconOn(0, t);
     hero.lamps(0.02);
-    hero.cushion.visible = true;
+    hero.cushion.visible = this.cabin.cushion.visible = this.padded;
     hero.fanTurn = t * 9;
     this.fire.eye(1);
     this.guard.eye(1);

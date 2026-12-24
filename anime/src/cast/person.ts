@@ -4,7 +4,7 @@ import { type Sdf, both, capsule, cutBy, egg, halfSpace, net, skinned, union } f
 import { type Ink, material } from "../shade.ts";
 
 export interface Mien {
-  eyes?: "open" | "sleep" | "smile" | "half" | "wide" | "tight" | "dizzy" | "far";
+  eyes?: "open" | "sleep" | "smile" | "half" | "wide" | "tight" | "dizzy" | "far" | "peek";
   look?: [number, number];
   brow?: number;
   lift?: number;
@@ -260,8 +260,8 @@ export function features(o: Features): (g: CanvasRenderingContext2D, m: Mien) =>
     }
     const y = o.y, r = o.r, gx = o.gap;
     const lk = m.look ?? [0, 0];
-    const e = m.eyes ?? "open";
     for (const s of [1, -1]) {
+      const e = m.eyes === "peek" ? (s > 0 ? "half" : "sleep") : m.eyes ?? "open";
       const x = s * gx;
       if (e === "open" || e === "half" || e === "wide" || e === "far") {
         const a = r * (e === "wide" ? 0.8 : 0.78), b = r * (e === "half" ? 0.62 : e === "wide" ? 1.25 : 1.12);

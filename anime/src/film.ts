@@ -18,6 +18,7 @@ export class Film {
   readonly w: World;
   readonly cuts: { cut: Cut; from: number; frames: number }[] = [];
   readonly total: number;
+  private readonly seated: number;
   private readonly subs: { a: number; b: number; text: string }[] = [];
 
   constructor(w: World, reels: Reel[]) {
@@ -29,6 +30,7 @@ export class Film {
       from += frames;
     }
     this.total = from;
+    this.seated = this.cuts.find((c) => c.cut.id === "S12b")!.from;
     for (const c of this.cuts) for (const [id, at] of c.cut.say ?? []) {
       const l = line(id), t0 = c.from / FPS + at;
       l.subs.forEach((s, i) => {
@@ -52,6 +54,7 @@ export class Film {
     const { w } = this;
     const c = this.find(i);
     const t = (i - c.from) / FPS;
+    w.padded = i >= this.seated;
     w.begin(i / FPS, i);
     c.cut.draw(t, w.on2(t), i - c.from);
     const g = i / FPS + 1e-4;

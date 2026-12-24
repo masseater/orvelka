@@ -140,8 +140,8 @@ export const part3: Reel = (w) => {
         w.cabin.front.visible = false;
         w.cabin.cushion.scale.set(1, 1 - 0.16 * bounce, 1);
         w.cabin.lamp.uniforms.uKind!.value[0].y = lit * 1.1;
-        w.mood("cabin", { sun: [0.14 + shut * 0.05, 0.2, 0.97], key: lit ? 0xffe2bc : new THREE.Color(0xe9f0ff).lerp(new THREE.Color(0x4a4670), shut).getHex(), amb: lit ? 0xd8a8a0 : new THREE.Color(0xaeb4dc).lerp(new THREE.Color(0x5c5c98), shut).getHex(), up: lit ? 0xc49c9b : 0x7480b0, down: lit ? 0xa07a84 : 0x505080 });
-        w.lamp(0, [0, 1.5, 0.2], 1.7, 0xffb878, 0.24 * lit);
+        w.mood("cabin", { sun: [0.14 + shut * 0.05, 0.2, 0.97], key: lit ? 0xffe8da : new THREE.Color(0xe9f0ff).lerp(new THREE.Color(0x4a4670), shut).getHex(), amb: lit ? 0xd8a8a0 : new THREE.Color(0xaeb4dc).lerp(new THREE.Color(0x5c5c98), shut).getHex(), up: lit ? 0xc49c9b : 0x7480b0, down: lit ? 0xa07a84 : 0x505080 });
+        w.lamp(0, [0, 1.5, 0.2], 1.7, 0xffc8a0, 0.15 * lit);
         const look = on(k, 1.75, 2.1);
         w.person(w.ina, { ...I.sit, at: [0, -0.16 + 0.15 * (1 - sit) - 0.022 * bounce, -0.06], hips: [0, 0.05, 0], hipsTurn: [-6 + 16 * (1 - sit), 0, 0], spine: [4, 0, 0], head: [lerp(8, -16, look), 0, 0], handL: { at: [lerp(0.2, 0.07, sit), 0.78, lerp(0.1, 0.24, sit)] }, handR: { at: [lerp(-0.2, -0.07, sit), 0.78, lerp(0.1, 0.24, sit)] } }, { eyes: k > 1.62 && k < 1.72 ? "sleep" : "open", look: [0, look * 0.6], mouth: look > 0.5 ? "smile" : "line", blush: 0.6 });
         w.cam(44, [0.1, 1.08, 1.42 - 0.08 * on(t, 0, 2.5)], [0, 0.98, 0]);

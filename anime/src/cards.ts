@@ -246,7 +246,7 @@ export function slip(g: G, x: number, y: number, w: number, rows: Row[], o: { ti
     put(r.a, -w / 2 + 84, "left", r.a);
     put(r.b, w * 0.17, "right", r.b);
     put(r.c, w / 2 - 88, "right", r.c);
-    if (o.strike && o.strike.row === i) {
+    if (o.strike && o.strike.row === i && o.strike.k > 0) {
       const k = Math.min(1, o.strike.k * 2), m = Math.max(0, o.strike.k * 2 - 1);
       g.strokeStyle = "#c8281e";
       g.lineWidth = 7;
@@ -254,7 +254,7 @@ export function slip(g: G, x: number, y: number, w: number, rows: Row[], o: { ti
       g.moveTo(w * 0.17 - o.strike.w - 6, cy + 4);
       g.lineTo(w * 0.17 - o.strike.w - 6 + (o.strike.w + 14) * k, cy - 2);
       g.stroke();
-      if (m > 0) text(g, o.strike.with.slice(0, Math.ceil(m * o.strike.with.length)), "62px Yusei", w * 0.17 - o.strike.w * 0.5, cy - 48, { fill: "#c8281e", rot: -0.05 });
+      if (m > 0) text(g, o.strike.with.slice(0, Math.ceil(m * o.strike.with.length)), "80px Yusei", w * 0.17 - o.strike.w - 84, cy - 4, { fill: "#c8281e", rot: -0.06 });
     }
   });
   g.restore();
