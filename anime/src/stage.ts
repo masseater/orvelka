@@ -256,8 +256,8 @@ void main(){
   float g=texelFetch(uFilm,(ivec2(gl_FragCoord.xy)+ivec2(uFrame))&511,0).r-.5;
   float m=clamp(dot(c,vec3(.299,.587,.114)),0.,1.);
   c+=g*uGrain*(.45+2.2*m*(1.-m));
-  c=mix(c,uFadeColor,uFade);
   if(uOverOn>.5){vec4 o=texture(uOver,vec2(vUv.x,vUv.y));c=c*(1.-o.a)+o.rgb;}
+  c=mix(c,uFadeColor,uFade);
   o0=vec4(c,1.);
 }
 `;
