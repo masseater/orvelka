@@ -3,7 +3,7 @@ import type { Mood } from "../audio/music.ts";
 import { Sound } from "../audio/sound.ts";
 import type { BoutPlan } from "../net/bout.ts";
 import { codeFromHash, inviteLink } from "../net/code.ts";
-import { Mesh, type Ticket, discardTicket, ticketOfLastTab, ticketOfThisTab } from "../net/mesh.ts";
+import { Mesh, type Ticket, discardTicket, rememberBeingAlone, ticketOfLastTab, ticketOfThisTab } from "../net/mesh.ts";
 import { STAGES } from "../sim/stage.ts";
 import { MACHINES } from "../tuning.ts";
 import { Booth, type Lever } from "../ui/booth.ts";
@@ -154,7 +154,10 @@ export class Shell implements App {
       if (this.playing && !this.match?.cfg.live) this.halt();
     });
     addEventListener("blur", () => this.playing && !this.match?.cfg.live && this.halt());
-    addEventListener("pagehide", () => this.flush());
+    addEventListener("pagehide", () => {
+      this.flush();
+      if (this.party?.isAlone) rememberBeingAlone();
+    });
     addEventListener("beforeunload", (e) => {
       const m = this.match;
       if (!this.stay) this.jot();
@@ -342,8 +345,8 @@ export class Shell implements App {
     return true;
   }
 
-  private reclaim({ code, founder }: Ticket): void {
-    this.enterRoom(code, founder, founder ? 4000 : 8000);
+  private reclaim({ code, founder, wasAlone }: Ticket): void {
+    this.enterRoom(code, founder, wasAlone ? 0 : founder ? 4000 : 8000);
   }
 
   get lastRoom(): string {

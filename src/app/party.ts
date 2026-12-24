@@ -167,6 +167,10 @@ export class Party {
     return !!this.connection?.foundSomeone;
   }
 
+  get isAlone(): boolean {
+    return this.room?.table?.members.length === 1;
+  }
+
   openRoomHere(): void {
     if (this.room) this.room.options.openAfterMs = 0;
   }

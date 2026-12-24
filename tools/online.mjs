@@ -738,6 +738,9 @@ const scenes = {
     await withWrongCode.untilWarned("この番号の部屋は開いていない");
     await withWrongCode.choose("この番号で部屋を開く");
     await withWrongCode.untilStage("in");
+    await withWrongCode.reload();
+    await withWrongCode.untilStage("in");
+    must((await withWrongCode.page.evaluate(() => window.orvelka.shell.party.room.options.openAfterMs)) === 0, "1人でいた部屋を開き直すのに、人を探して待つ");
     const closedRelays = new LocalRelays();
     closedRelays.close();
     const withoutRelays = await openPage({ ...room, relays: closedRelays }, "モズ", { hash: "#room=ABCDEF" });

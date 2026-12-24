@@ -19,6 +19,7 @@ export interface Ticket {
   code: string;
   key: string;
   founder: boolean;
+  wasAlone?: boolean;
 }
 
 const storages = (): Storage[] => {
@@ -53,6 +54,11 @@ function saveTicket(ticket: Ticket): void {
       continue;
     }
   }
+}
+
+export function rememberBeingAlone(): void {
+  const ticket = ticketOfThisTab();
+  if (ticket) saveTicket({ ...ticket, wasAlone: true });
 }
 
 type Release = () => void;
