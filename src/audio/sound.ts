@@ -73,7 +73,7 @@ const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.35, laser: 1.35, melee: 1.5
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "pose"] as const;
-const weight = (machine: number): number => 1.07 - ((MACHINES[machine]?.hp ?? 640) - 430) / 420 * 0.15;
+const weight = (machine: number): number => 0.9 + 0.18 * (MACHINES[machine]?.lift.light ?? 0.5);
 
 export class Sound {
   private ctx: AudioContext | null = null;
@@ -526,17 +526,18 @@ export class Sound {
     const p = place(h.x, h.y, h.z);
     const sail = f.fold / SYSTEM.morph.fold;
     const heat = Math.max(clamp(h.heat, 0, 1.25), sail * 0.6);
+    const heft = weight(f.machine);
     if (sail > 0) j.ship ??= this.bank.play(c, "cruise", { head: j.tone, nodes: [] }, { gain: 0, loop: true });
     if (j.ship) {
       j.ship.gain.gain.setTargetAtTime(sail * (own ? SHIP.own : SHIP.other * p.vol), t, 0.05);
-      j.ship.node.playbackRate.setTargetAtTime(clamp(0.8 + Math.hypot(f.vx, f.vz) * 0.1 - f.vy * 0.08, 0.72, 1.4), t, 0.09);
+      j.ship.node.playbackRate.setTargetAtTime(clamp(0.8 + Math.hypot(f.vx, f.vz) * 0.1 - f.vy * 0.08, 0.72, 1.4) * heft, t, 0.09);
       if (!sail) {
         this.bank.end(j.ship, c, 0.06);
         j.ship = null;
       }
     }
     j.voice.gain.gain.setTargetAtTime(heat ** 1.3 * (1 - sail * SHIP.yield) * (own ? JET.own : JET.other * p.vol), t, 0.045);
-    j.voice.node.playbackRate.setTargetAtTime(0.82 + heat * 0.42, t, 0.07);
+    j.voice.node.playbackRate.setTargetAtTime((0.82 + heat * 0.42) * heft, t, 0.07);
     j.tone.frequency.setTargetAtTime((420 + heat * 7600) * (1 - p.far * 0.7), t, 0.05);
     j.pan.pan.setTargetAtTime(own ? 0 : p.pan, t, 0.05);
     if (!h.plant && !h.shove) return;
