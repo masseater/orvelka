@@ -1,0 +1,58 @@
+diff --git a/dist/index.d.mts b/dist/index.d.mts
+index 43c7ed2b571aa12802bef4ad5b428d2b0fe83b61..1a932cc8ebb1efe02ccacbf28dd1db4b77c8089b 100644
+--- a/dist/index.d.mts
++++ b/dist/index.d.mts
+@@ -1,6 +1,6 @@
+ import { JoinRoom, JoinRoomConfig, clearUserIdentity, createUserIdentity, exportUserIdentity, importUserIdentity, roles, scale, setRelayConnectivity } from "@trystero-p2p/core";
+ export type * from "@trystero-p2p/core/types";
+-export type NostrRoomConfig = JoinRoomConfig;
++export type NostrRoomConfig = JoinRoomConfig & { relayConfig?: { clock?: () => number } };
+ export declare const joinRoom: JoinRoom<NostrRoomConfig>;
+ export declare const getRelaySockets: () => Record<string, WebSocket>;
+ export declare const defaultRelayUrls: string[];
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 2511e7d943c1429afc2e20486f3e849fc6fb0c42..c6d48ed4002ea595ed1aa013dd0462ca3083710e 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -1,4 +1,4 @@
+-import { createEvent, createSigner, eventMsgType, subscribeSince, topicToKind } from "./protocol.mjs";
++import { createEvent, createSigner, eventMsgType, keepClockOf, subscribeSince, topicToKind } from "./protocol.mjs";
+ import { clearUserIdentity, createRelayManager, createRelayScopedStore, createTopicStrategy, createUserIdentity, exportUserIdentity, fromJson, genId, getRelays, importUserIdentity, libName, makeSocket, mkErr, roles, scale, setRelayConnectivity, toJson, unrefTimer } from "@trystero-p2p/core";
+ 
+ // src/index.ts
+@@ -241,7 +241,7 @@ const retrySubscription = (client, rateLimited) => {
+ 	unrefTimer(batcher.retryTimer);
+ };
+ const joinRoom = /*@__PURE__*/ createTopicStrategy({
+-	init: (config) => getRelays(config, defaultRelayUrls, defaultRedundancy, true).map((url) => {
++	init: (config) => getRelays(keepClockOf(config), defaultRelayUrls, defaultRedundancy, true).map((url) => {
+ 		const client = relayManager.register(url, () => {
+ 			const created = makeSocket(url, (data) => {
+ 				const parsed = fromJson(data);
+diff --git a/dist/protocol.mjs b/dist/protocol.mjs
+index 0ea41e40a2c85675775248cf2b89ef28b22d2d01..4a8933b881af364147688f3676d84b04b02c5765 100644
+--- a/dist/protocol.mjs
++++ b/dist/protocol.mjs
+@@ -7,7 +7,13 @@ const eventMsgType = "EVENT";
+ const subscribeClockSkewSeconds = 60;
+ const nativeToHex = Uint8Array.prototype.toHex;
+ const toHex = typeof nativeToHex === "function" ? (bytes) => nativeToHex.call(bytes) : (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+-const now = () => Math.floor(Date.now() / 1e3);
++const ownClock = () => Date.now();
++let clock = ownClock;
++const keepClockOf = (config) => {
++	clock = config.relayConfig?.clock ?? ownClock;
++	return config;
++};
++const now = () => Math.floor(clock() / 1e3);
+ const subscribeSince = () => Math.max(0, now() - subscribeClockSkewSeconds);
+ const createSigner = () => {
+ 	const { secretKey, publicKey } = schnorr.keygen();
+@@ -44,4 +50,4 @@ const createEvent = async (topic, content, signer) => {
+ 	}]);
+ };
+ 
+-export { createEvent, createSigner, eventMsgType, subscribeSince, topicToKind };
+\ No newline at end of file
++export { createEvent, createSigner, eventMsgType, keepClockOf, subscribeSince, topicToKind };
+\ No newline at end of file

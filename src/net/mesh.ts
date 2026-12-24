@@ -4,6 +4,7 @@ import { keysOf } from "./code.ts";
 import type { Side } from "./exits.ts";
 import { Lookout } from "./lookout.ts";
 import { RELAYS } from "./relays.ts";
+import { askShore, shoreTime } from "./shore.ts";
 import type { Ears, Probe, Span } from "./wire.ts";
 
 type Trystero = typeof import("@trystero-p2p/nostr");
@@ -13,7 +14,6 @@ const SEAT = "orvelka.seat.v1";
 const FAST: RTCDataChannelInit = { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 };
 const FULL = 16384;
 const LETGO = 1500;
-const ANSWER = 1500;
 
 export interface Ticket {
   code: string;
@@ -102,10 +102,10 @@ export class Mesh implements Span {
   }
 
   static async reach(code: string, founder: boolean): Promise<Mesh> {
-    const [trystero, { room, secret }] = await Promise.all([import("@trystero-p2p/nostr"), keysOf(code)]);
+    const [trystero, { room, secret }] = await Promise.all([import("@trystero-p2p/nostr"), keysOf(code), askShore()]);
     const [identity, free] = await identify(trystero, code, founder);
     const lookout = new Lookout();
-    const harbor = trystero.joinRoom({ appId: APP, password: secret, identity, rtcPolyfill: lookout.line, trickleIce: false, relayConfig: { urls: RELAYS, warnOnRelayFailure: false } }, room);
+    const harbor = trystero.joinRoom({ appId: APP, password: secret, identity, rtcPolyfill: lookout.line, trickleIce: false, relayConfig: { urls: RELAYS, clock: shoreTime, warnOnRelayFailure: false } }, room);
     return new Mesh(harbor, new Beacons(trystero), lookout, identity.userId, free);
   }
 
@@ -172,7 +172,7 @@ export class Mesh implements Span {
 
   probe(): Probe {
     const line: Probe = { alive: null };
-    fetch(location.href, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(ANSWER) }).then(() => (line.alive = true), () => (line.alive = false));
+    void askShore().then((alive) => (line.alive = alive));
     return line;
   }
 

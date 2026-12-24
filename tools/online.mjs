@@ -21,6 +21,7 @@ const LATE = [0, 3, 10, 25];
 const LIMIT = 40000;
 const OPENING = 600;
 const TOUGH = { save: { last: { me: 10 } } };
+const CLOCKS = { ミナミ: -1200000, カワセミ: 1200000 };
 const server = await serve(weather && "0.0.0.0");
 const hulls = new Map();
 const strait = weather && spawn("python3", [`${import.meta.dirname}/strait.py`, "4", ...weather], { stdio: ["pipe", "pipe", "inherit"] });
@@ -60,6 +61,8 @@ const haste = (rush) => `(() => {
   const from = real();
   performance.now = () => from + (real() - from) * ${rush};
 })()`;
+
+const drift = (ms) => `Date.now = ((real) => () => real() + ${ms})(Date.now)`;
 
 const tap = (dry) => {
   const Real = window.RTCPeerConnection;
@@ -235,7 +238,7 @@ async function row(opened, name, crew) {
 async function sail(fleet, name, { hash = "", save = {}, page: more = {} } = {}) {
   const { opened, harbor, route, rush } = fleet;
   fleet.berths = (fleet.berths ?? 0) + 1;
-  const init = [haste(rush), `localStorage.getItem("${SAVE}") ?? localStorage.setItem("${SAVE}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`, `(${tap})(${!CROSSING})`];
+  const init = [haste(rush), drift(CLOCKS[name] ?? 0), `localStorage.getItem("${SAVE}") ?? localStorage.setItem("${SAVE}", ${JSON.stringify(JSON.stringify({ online: { name }, ...save }))})`, `(${tap})(${!CROSSING})`];
   const t = rig(opened, name, await open(await hull(fleet.berths), { url: fleet.url ?? server.url, query: `?manual&short&seed=11${hash}`, init, harbor, route, ...more }));
   if (CROSSING) t.page.on("pageerror", (e) => console.log(name, new Date().toISOString(), String(e)));
   await t.page.evaluate(GOING, rush);

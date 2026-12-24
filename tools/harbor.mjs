@@ -1,5 +1,8 @@
 import { WebSocketServer } from "ws";
 
+const EXPIRED = 60;
+const EARLY = 900;
+
 export class Harbor {
   shut = false;
   #lanes = new Map();
@@ -39,10 +42,13 @@ export class Harbor {
       }
       if (kind !== "EVENT" || this.shut) return;
       const [event] = rest;
-      ws.send(JSON.stringify(["OK", event.id, true, ""]));
+      const age = Date.now() / 1000 - event.created_at;
+      const refused = age > EXPIRED ? "invalid: ephemeral event expired" : age < -EARLY ? "invalid: created_at too late" : "";
+      ws.send(JSON.stringify(["OK", event.id, !refused, refused]));
+      if (refused) return;
       const tags = new Set(event.tags.filter(([k]) => k === "x").map(([, v]) => v));
       for (const { ws: to, asks } of lane) for (const [id, filters] of asks) {
-        if (filters.some((f) => (!f.kinds || f.kinds.includes(event.kind)) && (!f["#x"] || f["#x"].some((x) => tags.has(x))))) to.send(JSON.stringify(["EVENT", id, event]));
+        if (filters.some((f) => (!f.kinds || f.kinds.includes(event.kind)) && (!f["#x"] || f["#x"].some((x) => tags.has(x))) && event.created_at >= (f.since ?? 0))) to.send(JSON.stringify(["EVENT", id, event]));
       }
     });
   }
