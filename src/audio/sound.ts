@@ -89,11 +89,11 @@ const TRIM = 0.94;
 const TOLL = { lull: 0.09, most: 0.34, yield: 0.5, hold: 0.42 };
 const ALARM = {
   shot: { name: "alertShot", gain: 1.1, again: 0.075 },
-  missile: { name: "alertMissile", gain: 1.1, again: 0.19 },
-  laser: { name: "warnLaser", gain: 1.35, again: 0.12 },
+  missile: { name: "alertMissile", gain: 1.5, again: 0.19 },
+  laser: { name: "warnLaser", gain: 1.8, again: 0.12 },
   melee: { name: "warnMelee", gain: 1.5, again: 0 },
 } as const satisfies Record<Attack, { name: SoundName; gain: number; again: number }>;
-const RAISE = { far: 0.7, now: 1.05 };
+const RAISE = { far: 0.8, now: 1.05 };
 const HOME = [0, -3, 2] as const;
 const TUNED: ReadonlySet<SoundName> = new Set<SoundName>(["cancel", "chop", "counter", "sever", "calm", "call", "wave", "lens", "pool", "gauge", "time", "count", "verge"]);
 const FOURTH_DOWN = 0.75;
