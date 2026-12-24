@@ -1,6 +1,6 @@
 import type { Wits } from "../tuning.ts";
 import { Cpu } from "./cpu.ts";
-import { ST, type MatchSetup, type SimEvent, type World, createWorld } from "../sim/state.ts";
+import { ST, type MatchSetup, type SimEvent, type World, createWorld, isStray } from "../sim/state.ts";
 import { hashWorld, stepWorld } from "../sim/world.ts";
 
 const STATE_NAMES: Record<number, string> = Object.fromEntries(Object.entries(ST).map(([k, v]) => [v, k]));
@@ -35,7 +35,7 @@ export function playMatch(setup: MatchSetup, level: number | number[], watch?: (
       const deed = DEEDS[e.t]?.(e.v);
       if (deed) t.deeds[deed] = (t.deeds[deed] ?? 0) + 1;
       if (e.t === "charge" || e.t === "super") row(e.s).uses++;
-      if (e.t !== "hit") continue;
+      if (e.t !== "hit" || isStray(w, e)) continue;
       const prior = before[w.fighters.findIndex((f) => f.slot === e.a)]!;
       if (prior.corr === 0) {
         const k = prior.st === ST.act ? prior.act : STATE_NAMES[prior.st]!;

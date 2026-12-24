@@ -59,6 +59,7 @@ export function resolveHits(w: World, hits: Hit[]): void {
       part(w, h);
       if (braced(v) && spec(v).counterShot) rebound(w, v, spec(v).counterShot!);
     }
+    if (a.team === v.team) continue;
     if (r === "guard" || r === "deflect" || r === "counter") regain(v, "block");
     if (r !== "hit") continue;
     if (h.shot > a.actSent && fired(a) === h.source) a.mHits++;

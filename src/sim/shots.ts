@@ -418,7 +418,7 @@ function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, s
   const dz = plumb ? v.z - from.z : s.vz;
   const l = Math.max(0.001, len2(dx, dz));
   return {
-    victim: v, attacker: a, dmg: s.spec.dmg * scale, corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, pin: s.spec.pin, fells: sealed(w, s, v), flinch: s.spec.flinch ?? 1, slow: s.spec.slow ?? 0, unblockable: s.spec.unblockable,
+    victim: v, attacker: a, dmg: s.spec.dmg * scale * (v.team === s.team ? SYSTEM.damage.onAlly : 1), corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, pin: s.spec.pin, fells: sealed(w, s, v), flinch: s.spec.flinch ?? 1, slow: s.spec.slow ?? 0, unblockable: s.spec.unblockable,
     fromX: v.x - (dx / l) * 20, fromZ: v.z - (dz / l) * 20, above, dirX: dx / l, dirZ: dz / l, push: 0, lift: 0, held: s.spec.kind === "laser", melee: false, rate: s.rate, heavy: false, remote: false, source: s.source, shot: serial(s.id), x, y, z,
   };
 }
@@ -462,7 +462,7 @@ function obstacle(w: World, s: Shot, ax: number, ay: number, az: number, bx: num
   };
   const through = s.spec.pierce === true || s.spec.kind === "laser";
   for (const q of w.shots) {
-    if (q.team === s.team || q.dead) continue;
+    if (q.dead || (q.team === s.team && (q.on < 0 || q.on === s.owner))) continue;
     if (q.on >= 0 && q.spec.kind === "wall") {
       if (!s.spec.unblockable) keep({ t: entry(ax, ay, az, bx, by, bz, q.x, q.y + SYSTEM.body.center, q.z, q.spec.radius + reachOf(s)), wall: q });
     } else if (q.spec.kind === "wall") keep({ t: wallHit(q, ax, ay, az, bx, by, bz), wall: q });
@@ -491,12 +491,12 @@ function blast(w: World, s: Shot, hits: Hit[]): void {
   const r = s.spec.blast ?? 0;
   if (!r) return;
   for (const v of w.fighters) {
-    if (v.team === s.team || s.hitMask & (1 << v.slot)) continue;
+    if (v.slot === s.owner || s.hitMask & (1 << v.slot)) continue;
     const cy = clamp(s.y, v.y + 1, v.y + SYSTEM.body.height);
     if (len3(v.x - s.x, cy - s.y, v.z - s.z) <= r + BODY) {
       s.hitMask |= 1 << v.slot;
       const armour = armourOf(w, v);
-      if (armour) hurtShot(w, armour, s.spec.dmg);
+      if (armour) hurtShot(w, armour, v.team === s.team ? 0 : s.spec.dmg);
       else hits.push(hitOf(w, s, v, s.x, s.y, s.z));
     }
   }
@@ -557,7 +557,7 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
   }
   if (!tick) return;
   for (const v of w.fighters) {
-    if (v.team === s.team) continue;
+    if (v.slot === s.owner) continue;
     const reach = s.spec.radius + BODY;
     if (segToBody(s.x, s.y, s.z, near.x, near.y, near.z, v).d <= reach || (far && segToBody(s.px, s.py, s.pz, far.x, far.y, far.z, v).d <= reach)) hits.push(hitOf(w, s, v, v.x, v.y + SYSTEM.body.center, v.z));
   }
@@ -582,7 +582,7 @@ function ray(w: World, s: Shot, a: { x: number; y: number; z: number }, vy: numb
 
 function struck(w: World, s: Shot, b: Block, at: { x: number; y: number; z: number }): void {
   if (b.wall) {
-    hurtShot(w, b.wall, s.spec.dmg);
+    hurtShot(w, b.wall, b.wall.team === s.team ? 0 : s.spec.dmg);
     if (b.wall.on >= 0) emit(w, "deflect", bySlot(w, b.wall.on)!, 0, "", s.owner, at);
   }
   if (b.unit) hurtAssist(w, b.unit, s.spec.dmg);
@@ -686,7 +686,7 @@ function roll(w: World, s: Shot, hits: Hit[]): void {
   s.y = Math.max(groundAt(w.stage, x, z, s.y + 4), s.y - WALL.fall);
   const [sn, cs] = [sin(s.length), cos(s.length)];
   for (const v of w.fighters) {
-    if (v.team === s.team || s.hitMask & (1 << v.slot) || !alive(v) || v.inv > 0 || v.yellow) continue;
+    if (v.slot === s.owner || s.hitMask & (1 << v.slot) || !alive(v) || v.inv > 0 || v.yellow) continue;
     const [dx, dz] = [v.x - x, v.z - z];
     if (Math.abs(dx * sn + dz * cs) > BODY + run || Math.abs(dx * cs - dz * sn) > radius + BODY || v.y - s.y > tallOf(s.spec) || v.y + SYSTEM.body.height < s.y) continue;
     s.hitMask |= 1 << v.slot;
@@ -841,7 +841,7 @@ export function stepShots(w: World): Hit[] {
     else stop = null;
     let best: { v: Fighter; t: number } | null = null;
     for (const v of w.fighters) {
-      if (v.team === s.team || s.hitMask & (1 << v.slot) || !alive(v) || v.inv > 0 || v.yellow) continue;
+      if (v.slot === s.owner || s.hitMask & (1 << v.slot) || !alive(v) || v.inv > 0 || v.yellow) continue;
       const r = segToBody(s.px, s.py, s.pz, s.x, s.y, s.z, v);
       if (r.d > reachOf(s) + BODY || (stopAt >= 0 && r.t > stopAt)) continue;
       if (d.pierce) {

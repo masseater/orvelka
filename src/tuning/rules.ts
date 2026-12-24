@@ -160,6 +160,7 @@ export const SYSTEM = {
     resetFrames: 120,
     cancelRate: 0.8,
     downedRate: 0.25,
+    onAlly: 0.1,
     bigThreshold: 350,
     bigRate: 0.25,
     guardBuff: 0.1,

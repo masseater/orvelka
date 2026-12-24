@@ -380,7 +380,7 @@ describe("前へ進む大波", () => {
 
 describe("弾が残す物", () => {
   const blazes = (r: Rig): Shot[] => r.w.shots.filter((s) => s.spec.look === "blaze" && !s.dead);
-  test("火船は、当たった所でも止まった所でも地面を燃やし、火は消えるまで踏んだ敵だけを焼く", () => {
+  test("火船は、当たった所でも止まった所でも地面を燃やし、火は消えるまで踏んだ機体を焼く。味方は10分の1だけ減る", () => {
     const BOAT = "halyard.spmelee";
     const near = solo("halyard", 70);
     near.play([`${start(near, BOAT)} 5*60`]);
@@ -393,8 +393,9 @@ describe("弾が残す物", () => {
     put(r, 1, { x: fire!.x, z: fire!.z });
     put(r, 2, { x: fire!.x, z: fire!.z });
     r.play(["5*30"]);
-    expect(hurt(r, 1)).toEqual([]);
-    expect(hurt(r, 2, BOAT).length).toBeGreaterThan(0);
+    const [ally, foe] = [hurt(r, 1, BOAT), hurt(r, 2, BOAT)];
+    expect(foe.length).toBeGreaterThan(0);
+    expect(ally[0]).toBe(Math.ceil(foe[0]! * SYSTEM.damage.onAlly));
     r.play([`5*${fire!.spec.life}`]);
     expect(blazes(r)).toEqual([]);
   });
