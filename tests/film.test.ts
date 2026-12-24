@@ -105,3 +105,34 @@ test("カメラが、機体を隠す物も、画面の隅へ入り込む手前�
   expect(pick(pillar).verdict.hidden).toBeLessThan(0.05);
   for (const solid of [pillar, corner]) expect(pick(solid).verdict.worst).toBeLessThan(0.05);
 });
+
+test("カメラが1コマだけ通り抜ける小さな物も、見落とさない", () => {
+  const s = clips.find((q) => q.kind === "combo")!;
+  const track = follow(s.cut!.bout, s.from, s.frames, [SIZE, SIZE, SIZE]);
+  const { views } = choose(track, places[1]!, STAGES[0]!, bare, SUN, null, 0);
+  for (const { eye } of views) {
+    const pebble: Obstacle = (...at) => Math.hypot(...at.map((v, i) => v - eye[i]!)) < 1;
+    expect(judge(track, views, STAGES[0]!, pebble, SUN).worst).toBe(1);
+  }
+});
+
+test("隠れる長さの合計が同じなら、続けて見えなくなるカメラのほうを避ける", () => {
+  const high = 200;
+  const body = (x: number) => ({ x, y: high, z: 0, yaw: 0, size: SIZE });
+  const track = Array.from({ length: 240 }, (_, t) => [body(t / 4 - 30), body(60)]);
+  const view = { eye: [0, high + 10, 200], look: [0, high + 10, 0], fov: 34 } as const;
+  const behind = (...walls: readonly (readonly [number, number])[]) => judge(track, track.map(() => view), STAGES[0]!, (x, _, z) => Math.abs(z - 100) < 3 && walls.some(([a, b]) => x > a && x < b), SUN);
+  const [once, twice] = [behind([-10, -5]), behind([-10, -7.5], [0, 2.5])];
+  expect(once.hidden).toBeCloseTo(twice.hidden);
+  expect(once.score).toBeLessThan(twice.score - 0.5);
+});
+
+test("機体が画面に残るかは、実際に飛んだ高さで測る", () => {
+  const { cut, from, frames } = clips.filter((q) => q.kind === "super").at(-1)!;
+  const w = cloneWorld(cut!.bout.start);
+  const track = follow(cut!.bout, from, frames, [SIZE, SIZE, SIZE]);
+  for (let t = 0; t < from + frames; t++) {
+    stepWorld(w, cut!.bout.words.map((list) => list[t] ?? list.at(-1)!));
+    if (t >= from) expect(track[t - from]!.slice(0, 2).map((b) => b.y)).toEqual([HERO, FOE].map((slot) => bySlot(w, slot)!.y));
+  }
+});

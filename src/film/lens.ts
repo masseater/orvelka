@@ -61,12 +61,15 @@ export function follow(bout: Bout, from: number, frames: number, [hero, foe, oth
     if (t < from) continue;
     const me = bodyOf(w, HERO, hero)!;
     const guests = w.assists.filter((a) => a.owner === HERO && Math.hypot(a.x - me.x, a.z - me.z) < GUEST).map((a): Body => ({ x: a.x, y: a.y, z: a.z, yaw: a.yaw, size: other }));
-    const all = [me, ...(alone ? [] : [bodyOf(w, FOE, foe), bodyOf(w, MATE, other), ...guests].filter((b) => b !== null))];
-    const floor = Math.min(...all.slice(0, 2).map((b) => b.y));
-    out.push(all.map((b) => ({ ...b, y: floor + loft(b.y - floor) })));
+    out.push([me, ...(alone ? [] : [bodyOf(w, FOE, foe), bodyOf(w, MATE, other), ...guests].filter((b) => b !== null))]);
   }
   return out;
 }
+
+const lowered = (track: Track): Track => track.map((bodies) => {
+  const floor = Math.min(...bodies.slice(0, 2).map((b) => b.y));
+  return bodies.map((b) => ({ ...b, y: floor + loft(b.y - floor) }));
+});
 
 interface Aim {
   yaw: number;
@@ -144,6 +147,7 @@ export interface Verdict {
   tall: number;
   rival: number;
   hidden: number;
+  lost: number;
   clutter: number;
   worst: number;
   buried: number;
@@ -185,7 +189,8 @@ function frameOf(view: View, { x, y, z, size }: Body): Frame {
 
 export function judge(track: Track, views: readonly View[], stage: Stage, solid: Obstacle, sun: readonly [number, number, number]): Verdict {
   const lit = Math.atan2(sun[0], sun[2]);
-  const n = { tall: 0, rival: 0, hidden: 0, clutter: 0, worst: 0, buried: 0, cover: 0, mixed: 0, out: 0, light: 0, front: 0, count: 0 };
+  const n = { tall: 0, rival: 0, hidden: 0, lost: 0, clutter: 0, worst: views.some(({ eye }) => solid(...eye)) ? 1 : 0, buried: 0, cover: 0, mixed: 0, out: 0, light: 0, front: 0, count: 0 };
+  const unseen = [0, 0];
   for (let t = 0; t < track.length; t += EVERY) {
     const view = views[t]!;
     const { eye } = view;
@@ -198,8 +203,10 @@ export function judge(track: Track, views: readonly View[], stage: Stage, solid:
     pair.forEach((b, i) => {
       const f = seen[i]!;
       const hit = segmentHit(stage, eye[0], eye[1], eye[2], b.x, b.y + b.size.tall * 0.55, b.z);
-      const veiled = TIERS.filter((k) => blocked(solid, eye, [b.x - eye[0], b.y + b.size.tall * k - eye[1], b.z - eye[2]], f.far - b.size.wide)).length / TIERS.length;
-      n.hidden += Math.max(veiled, hit >= 0 && hit < 0.97 ? 1 : 0) / pair.length;
+      const veiled = hit >= 0 && hit < 0.97 ? 1 : TIERS.filter((k) => blocked(solid, eye, [b.x - eye[0], b.y + b.size.tall * k - eye[1], b.z - eye[2]], f.far - b.size.wide)).length / TIERS.length;
+      n.hidden += veiled / pair.length;
+      unseen[i] = veiled > 0.5 || Math.abs(f.x) > 1 || Math.abs(f.low + f.high) > 2 ? unseen[i]! + EVERY / 60 : 0;
+      n.lost = Math.max(n.lost, unseen[i]!);
       if (Math.abs(f.x) > 0.97 || f.low < -0.94 || f.high > 0.96 || f.far < 1) n.out += 1 / pair.length;
     });
     if (eye[1] < surfaceAt(stage, eye[0], eye[2]) + CLEAR || Math.max(Math.abs(eye[0]), Math.abs(eye[2])) > stage.half + 60) n.buried++;
@@ -217,8 +224,8 @@ export function judge(track: Track, views: readonly View[], stage: Stage, solid:
   }
   const by = 1 / n.count;
   const aim = track[0]!.length > 1 ? AIM.pair : AIM.solo;
-  const v = { tall: n.tall * by, rival: n.rival * by, hidden: n.hidden * by, clutter: n.clutter * by, worst: n.worst, buried: n.buried * by, cover: n.cover * by, mixed: n.mixed * by, out: n.out * by };
-  return { ...v, score: -Math.abs(Math.log(v.tall / aim)) * 2.4 - v.rival * 5 - v.hidden * 7 - v.clutter * 6 - v.worst * 6 - v.buried * 9 - v.cover * 6 - v.mixed * 3 - v.out * 5 + n.light * by * 0.7 + n.front * by * 0.6 };
+  const v = { tall: n.tall * by, rival: n.rival * by, hidden: n.hidden * by, lost: n.lost, clutter: n.clutter * by, worst: n.worst, buried: n.buried * by, cover: n.cover * by, mixed: n.mixed * by, out: n.out * by };
+  return { ...v, score: -Math.abs(Math.log(v.tall / aim)) * 2.4 - v.rival * 5 - v.hidden * 7 - v.lost * 4 - v.clutter * 6 - v.worst * 6 - v.buried * 9 - v.cover * 6 - v.mixed * 3 - v.out * 5 + n.light * by * 0.7 + n.front * by * 0.6 };
 }
 
 export interface Choice extends Aim {
@@ -227,8 +234,9 @@ export interface Choice extends Aim {
 }
 
 export function choose(track: Track, place: Place, stage: Stage, solid: Obstacle, sun: readonly [number, number, number], past: Choice | null, order: number): Choice {
+  const framed = lowered(track);
   const weigh = (aim: Aim): Choice => {
-    const views = shootAll(track, aim);
+    const views = shootAll(framed, aim);
     const verdict = judge(track, views, stage, solid, sun);
     const same = past ? Math.max(0, 1 - Math.abs(past.yaw - aim.yaw) / (24 * RAD)) * 0.7 + (past.pitch === aim.pitch ? 0.15 : 0) : 0;
     const mirrored = Math.sin(aim.yaw - place.yaw) * place.side < 0;
