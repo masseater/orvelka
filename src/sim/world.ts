@@ -163,12 +163,10 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   }
   if (!w.over) {
     if (!w.setup.training) w.timeLeft--;
-    const a = w.gauge[0] <= 0;
-    const b = w.gauge[1] <= 0;
-    if (a || b || w.timeLeft <= 0) {
+    const [ours, theirs] = w.gauge;
+    if (ours <= 0 || theirs <= 0 || w.timeLeft <= 0) {
       w.over = 1;
-      w.winner = a && b ? 2 : a ? 1 : b ? 0 : w.gauge[0] === w.gauge[1] ? 2 : w.gauge[0] > w.gauge[1] ? 0 : 1;
-      if (!a && !b) w.winner = 2;
+      w.winner = ours === theirs ? 2 : ours > theirs ? 0 : 1;
       emit(w, "over", null, w.winner);
     }
   }

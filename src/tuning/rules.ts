@@ -192,8 +192,8 @@ export const SYSTEM = {
   charge: {
     drain: 3,
     cuts: {
-      shot: "start", special: "start", melee: "start", assist: "start", popUp: "start",
-      super: "never", guard: "never", ukemi: "never", land: "never",
+      shot: "start", special: "start", melee: "start", assist: "start", popUp: "start", land: "start",
+      super: "never", guard: "never", ukemi: "never",
     } as Cuts,
   },
   melee: {
