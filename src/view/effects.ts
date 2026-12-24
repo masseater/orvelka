@@ -4,7 +4,7 @@ import { armored } from "../sim/hit.ts";
 import { helpless } from "../sim/rouse.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Fighter, type SimEvent, UKEMI, type World, actionsOf, aimedAt, alive, bySlot, spec } from "../sim/state.ts";
-import { CARDS, type Look, SYSTEM, bladed } from "../tuning.ts";
+import { CARDS, type Look, SYSTEM, bladed, isMelee } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import type { Actor } from "./actor.ts";
 import { type V, lin } from "./air.ts";
@@ -66,6 +66,8 @@ const PRISM: V = lin(0xffc21e);
 const ARMOUR: V = [1.6, 0.98, 0.2];
 const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torpedo", "boat"]);
 const SPENT = 0.24;
+const SLATE: V = lin(0x33415a);
+const BOULDER = 4;
 const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4, lamp: 1.5, boat: 1.5, star: 1.6 };
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
 const WAKE = 13;
@@ -98,6 +100,10 @@ const flareOf = (f: Fighter): number => {
   if (f.st === ST.dash) return sf < 4 ? 0.6 : sf < 13 ? 2.2 : 1.35;
   if (f.st === ST.morph) return sf < 6 ? 0.6 : sf < 22 ? 2.4 : 1.6;
   return f.st === ST.rise && f.hop > 0 ? (sf < 14 ? 2 : 1.3) : 1;
+};
+const boulder = (id: string): boolean => {
+  const def = CARDS.get(id)?.def;
+  return !!def && !isMelee(def) && !!def.spawns?.some(({ shot }) => shot.look === "stone" && shot.radius > BOULDER);
 };
 const caught = (f: Fighter): boolean => (f.st === ST.ukemi || f.st === ST.land) && f.ukemi >= UKEMI.slide && f.grounded === 1;
 
@@ -405,6 +411,12 @@ export class Effects {
       kit.clouds.add({ at, book: BOOK.blast, size: 3.1 * k, life: 24, to: 56, tint: SOOT, alpha: 0.85, fire: 1.05, vel: [-nx * 0.1, 0.05, -nz * 0.1], tilt: 3, rush: 1.7 });
       kit.puffs(at, 2, { stage, size: 2 * k, speed: 0.16, alpha: 0.5, life: 34, tint: ASH, up: 0.07 });
       kit.debris(at, Math.round(4 * k), 0.7, floor, { ...(paint ? { paint } : {}), size: 0.42, hot: 0.8 });
+      if (boulder(e.s)) {
+        kit.debris(at, 14, 1.25, floor, { paint: SLATE, size: 1.15, way: [-nx * 0.5, 0.8, -nz * 0.5] });
+        kit.puffs(at, 7, { stage, size: 3, speed: 0.75, alpha: 0.6, life: 46, up: 0.1, ring: 2 });
+        if (e.y - floor < 14) kit.skirt([e.x, floor, e.z], 22, { stage, from: 3, tall: 4.4, alpha: 0.75, life: 44 });
+        kit.quake(e.x, e.y, e.z, 1.3);
+      }
     }
     if (f && armored(f)) {
       this.mantles.get(f.slot)?.strike();
@@ -471,7 +483,9 @@ export class Effects {
         break;
       case "wall":
         if (e.v) {
-          this.skim(w, at, 0.8);
+          const heavy = w.shots.some((s) => s.owner === e.b && s.spec.look === "stone" && s.spec.radius > BOULDER);
+          this.skim(w, at, heavy ? 2.3 : 0.8);
+          if (heavy) kit.debris(at, 7, 0.95, groundAt(stage, e.x, e.z, e.y + 2), { paint: gain(kit.dust, 0.75), size: 0.5 });
           break;
         }
         kit.glows.add(GLOW.star, { at, size: 3.4, color: [7, 5, 2.8], life: 4 });

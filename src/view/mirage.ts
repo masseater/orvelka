@@ -67,11 +67,11 @@ export class Mantle {
     m.side = FrontSide;
     m.positionNode = positionLocal.add(normalLocal.mul(COAT));
     const facing = f1(clamp(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))), 0, 1));
-    const rim = power(float(1).sub(facing), 2.4);
+    const rim = power(float(1).sub(facing), 3.4);
     const t = f1(this.clock);
     const plate = f1(smoothstep(0.62, 0.9, ridge(f1(fract(positionWorld.y.mul(0.16).sub(t.mul(0.034)))))));
     const spent = f1(this.sting);
-    const body = f1(clamp(rim.mul(1.15).add(plate.mul(rim.mul(0.5).add(0.16))).add(0.02).add(spent.mul(0.6)), 0, 1).mul(this.show));
+    const body = f1(clamp(rim.mul(1.05).add(plate.mul(rim.mul(0.7).add(0.34))).add(spent.mul(0.6)), 0, 1).mul(this.show));
     const white = f1(clamp(power(rim, 3).mul(0.75).add(spent.mul(0.8)), 0, 0.95));
     m.outputNode = vec4(mix(vec3(...GOLD).mul(1.5), vec3(2.6, 2.3, 1.8), white).mul(body), body.mul(0.86)) as unknown as F4;
     this.mesh = new SkinnedMesh(rig.mesh.geometry, m);

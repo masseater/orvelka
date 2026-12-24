@@ -300,3 +300,23 @@ export function wingSail(b: Blueprint): void {
     fine(alongZ([[0, -1.18], [0.09, -1.18], [0.09, -1.08], [0, -1.08]], eye), 1),
   ), { h: 0.03, name: "wing sail" });
 }
+
+export function fireship(b: Blueprint): void {
+  const hull = chamfered(carve({ side: [[-4, 1.1], [3.9, 1.1], [4.7, 0.8], [2.6, -1], [-3.2, -1], [-4.2, 0.1]], front: twin([[1.5, 1.1], [1.75, 0.5], [1.35, -0.5], [0.5, -1]]), top: twin([[0.14, 4.7], [1.2, 2.9], [1.75, 0.6], [1.75, -2.4], [1.3, -4.2]]) }, main), 0.06);
+  const [keel, strake, wale] = strata(hull, [0, 1, 0], 0.07, [coal, red, main], -0.32, 0.28);
+  const prow = chamfered(carve({ side: [[1.7, 1.16], [4, 1.16], [5.2, 2.5], [4.7, 2.6], [2.1, 1.75]], front: twin([[0.5, 2.6], [1.4, 1.16]]), top: twin([[0.12, 5.2], [1.1, 3.1], [1.45, 1.7]]) }, main), 0.06);
+  const poop = chamfered(carve({ side: [[-4.1, 1.16], [-1.9, 1.16], [-2.2, 2.2], [-4.6, 2.6]], front: twin([[1.1, 2.6], [1.45, 1.16]]) }, coal), 0.06);
+  b.armor("boat", add(plated(keel!, 0.03), plated(strake!, 0.03), plated(facing(wale!, [0, 1, 0], 0.22, 0.08, 0.9, 1), 0.03), plated(prow, 0.03), plated(facing(poop, [0, 0, -1], 0.16, 0.06, 0.7, 0.4), 0.03), core(hull, 0.12)), { mat: main, h: 0.04, name: "fire ship hull" });
+  const keg = (x: number, z: number): Solid => move(add(paint(cyl(0.5, 0, 1.25, "y", 0.08), red), ...[0.24, 0.94].map((y) => paint(cyl(0.54, y, y + 0.12, "y", 0.02), coal))), x, 1.05, z);
+  const spar = (y: number, w: number): Solid => move(paint(cyl(0.13, -w, w, "x", 0.04), coal), 0, y, 0.24);
+  b.frame("boat", add(
+    paint(cyl(0.2, 1, 9.1, "y", 0.05), coal), spar(8.1, 3.3), spar(3.1, 2.7),
+    alongZ([[0, 7.2], [0.1, 6.9], [0.24, 4.9], [0.24, 3.9], [0, 3.9]], steel), keg(0.62, 1.5), keg(-0.62, 1.4), keg(0.05, 0.5), keg(0.6, -1.1),
+  ), { h: 0.04, name: "fire ship rig" });
+  const cloth = Array.from({ length: 5 }, (_, i): Solid => {
+    const edge = (k: number, wide: number): number => ((k / 5) * 2 - 1) * wide, belly = (k: number): number => 0.4 + 1.1 * (1 - ((k / 5) * 2 - 1) ** 2);
+    const [a, c] = [edge(i, 3), edge(i + 1, 3)], [za, zc] = [belly(i), belly(i + 1)];
+    return plated(carve({ front: [[a, 8], [c, 8], [edge(i + 1, 2.5), 3.2], [edge(i, 2.5), 3.2]], top: [[a, za + 0.05], [c, zc + 0.05], [c, zc - 0.05], [a, za - 0.05]] }, i === 2 ? red : main), 0.015);
+  });
+  b.frame("boat", add(...cloth), { h: 0.05, name: "fire ship sail" });
+}

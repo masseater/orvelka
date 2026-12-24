@@ -6,7 +6,7 @@ import { CUTWATER, dragAnchor, ramShot, sword } from "./cutwater.ts";
 import { FENDER, thrown } from "./fender.ts";
 import { FID, stitch } from "./fid.ts";
 import { FRESNEL, relay } from "./fresnel.ts";
-import { HALYARD, wingSail } from "./halyard.ts";
+import { HALYARD, fireship, wingSail } from "./halyard.ts";
 import { HARPOON, dartHead, skyIron } from "./harpoon.ts";
 import { KEDGE, barge, buoyMine, flukeShot } from "./kedge.ts";
 import { LIMPET, limpetRound, urchin, whelk } from "./limpet.ts";
@@ -19,6 +19,7 @@ type Item = readonly [palette: Blueprint["palette"], make: (b: Blueprint) => voi
 
 const ITEMS: Record<string, Item> = {
   fin: [HALYARD, wingSail, 0],
+  boat: [HALYARD, fireship, 1],
   shell: [CUTWATER, ramShot, 1],
   hook: [CUTWATER, dragAnchor, 0],
   blade: [CUTWATER, (b) => sword(b, -5), 0],

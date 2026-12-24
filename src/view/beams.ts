@@ -5,7 +5,7 @@ import { Batch } from "./batch.ts";
 import { grainTexture } from "./grain.ts";
 import { type F4, either, either3, f1, f3, f4, power } from "./node.ts";
 
-export const SHAFT = { bolt: 0, blade: 1, pillar: 2, flame: 3 } as const;
+export const SHAFT = { bolt: 0, blade: 1, pillar: 2, flame: 3, fire: 4 } as const;
 const HALO = 1.7;
 const MARGIN = 2.3;
 
@@ -59,14 +59,15 @@ export class Beams {
     const isBolt = kind.equal(SHAFT.bolt);
     const isBlade = kind.equal(SHAFT.blade);
     const isPillar = kind.equal(SHAFT.pillar);
-    const isFlame = kind.equal(SHAFT.flame);
+    const isFlame = kind.greaterThanEqual(SHAFT.flame);
+    const isFire = kind.equal(SHAFT.fire);
     const round = f1(asin(clamp(across, -0.98, 0.98)));
     const bulk = f1(either(isPillar, smoothstep(2.4, 7, A.w), 0));
     const lick = f4(texture(grainTexture(), vec2(run.div(A.w.mul(mix(float(7), float(5), bulk)).add(bulk.mul(14))).sub(this.clock.mul(mix(float(3.1), float(4.4), bulk))).add(seed.mul(5.7)), mix(across.mul(0.16), round.mul(0.3).add(run.div(A.w.mul(34).add(40))), bulk).add(seed.mul(2.3)))));
     const vein = f1(smoothstep(0.4, 0.74, lick.w).mul(bulk));
     const coil = f1(smoothstep(0.55, 1, sin(run.div(A.w.mul(1.1)).sub(this.clock.mul(40)).add(round.mul(2.2)).add(flow.x.mul(5)))).mul(bulk));
     const beat = f1(sin(run.div(A.w.mul(2.2)).sub(this.clock.mul(64))).mul(0.06).add(1));
-    const flameR = f1(mix(float(0.86), float(1.16), smoothstep(0, 0.16, u)).mul(power(clamp(float(1.02).sub(u), 0, 1), 0.55)).mul(mix(float(0.78), float(1.2), lick.x)));
+    const flameR = f1(mix(float(0.86), float(1.16), smoothstep(0, 0.16, u)).mul(power(clamp(float(1.02).sub(u), 0, 1), 0.55)).mul(mix(either(isFire, 0.35, 0.78), either(isFire, 1.5, 1.2), lick.x)));
     const girth = either(isBolt, mix(float(0.12), float(1), smoothstep(0, 0.8, u)), either(isBlade, mix(float(1), float(0.45), smoothstep(0.75, 1, u)), either(isPillar, beat.mul(mix(float(0.8), float(1.22), flow.x)).mul(mix(float(1), smoothstep(0, 1.5, run.div(A.w)).mul(0.62).add(0.38), bulk)), flameR)));
     const s = f1(raw.div(max(girth, 0.02)));
     const wear = either(isBlade, float(0), either(isPillar, flow.w.sub(0.5).mul(0.5), lick.w.sub(0.5).mul(0.42)));
@@ -80,10 +81,10 @@ export class Beams {
     const tone = f3(varying(sides.read(f3(C.xyz)), "vShaft"));
     const mist = f1(varying(air.fade(at), "vShaftHaze"));
     const cool = f3(mix(tone, vec3(0.9, 0.08, 0.01), either(isFlame, smoothstep(0.25, 0.95, u), 0)));
-    const shock = either(isFlame, sin(run.div(A.w.mul(0.72))).mul(0.5).add(0.5).mul(smoothstep(0.62, 0.05, u)).mul(0.55).add(0.62), 1);
+    const shock = either(isFire, 1, either(isFlame, sin(run.div(A.w.mul(0.72))).mul(0.5).add(0.5).mul(smoothstep(0.62, 0.05, u)).mul(0.55).add(0.62), 1));
     const spark = f1(vein.mul(coil.mul(0.6).add(0.25)).mul(smoothstep(0.9, 0.35, s)).mul(0.5));
     const hot = f1(core.mul(shock).mul(either(isFlame, smoothstep(0.8, 0.05, u), 1)).add(spark));
-    const white = either3(isFlame, vec3(6.2, 4.6, 2.6), vec3(4.6, 4.3, 3.9));
+    const white = either3(isFire, vec3(1.75, 1.25, 0.16), either3(isFlame, vec3(6.2, 4.6, 2.6), vec3(4.6, 4.3, 3.9)));
     const lit = f3(cool.mul(body.mul(either(isFlame, 1.9, shade.mul(1.05))).add(halo.mul(either(isFlame, 0.95, 0.5)))).add(white.mul(hot)));
     const hold = f1(clamp(body.mul(0.96).add(halo.mul(either(isFlame, 1.3, 1.5))), 0, 1).mul(either(isFlame, 0.86, 1)));
     const force = f1(life.mul(B.w).mul(float(1).sub(mist.mul(0.45))));
