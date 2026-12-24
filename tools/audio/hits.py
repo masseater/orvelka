@@ -1,7 +1,8 @@
-from arms import HEAVY, PUFF, WIRE
+from arms import HEAVY, PUFF, WIRE, whoosh
 from bank import pool, sound
 from dsp import eq
-from fx import bend, coil, decay, even, layer, take, unit, vol
+from fx import coil, decay, even, layer, take, unit, vol
+from stock import reach
 
 CLASH = pool("20-sword-sound-effects-attacks-and-clashes/**/sword_clash.*")
 SLASH = pool("20-sword-sound-effects-attacks-and-clashes/**/sword.*")
@@ -187,15 +188,15 @@ def clash(i, r):
 
 @sound(-17, 4, 0.5, glue=1.4, drive=1)
 def swing(i, r):
-    air = bend(take(["f:395336", "f:395342", "f:395352", "f:395353"][i], 0.3, tail=0.1), [(0, 2), (0.12, 0), (0.3, -4)], 0.28)
-    blade = decay(eq(take(["f:37596", "f:395264", "f:37596", "f:395266"][i], 0.4, semi=-2 + i), ("hp", 900)), 0.35)
+    air = whoosh(i, 0.3, 6 + i % 2, [(0, 2), (0.12, 0), (0.3, -4)], 0.28)
+    blade = decay(eq(take("f:37596", 0.4, at=0.03 * i, semi=-4 + 1.5 * i), ("hp", 900)), 0.35)
     jet = vol(eq(take("f:349817", 0.4, at=0.62, semi=2 + i), ("hp", 300)), [(0, -20), (0.09, 0), (0.35, -40)])
     return layer((eq(air, ("hp", 130)), 0), (blade, -10), (jet, -5))
 
 
 @sound(-14.5, 3, 0.8, glue=1.6, drive=2)
 def heave(i, r):
-    air = bend(take(["f:395336", "f:395342", "f:395336"][i], 0.45, semi=-4, tail=0.15), [(0, 3), (0.2, 0), (0.45, -5)], 0.42)
+    air = whoosh(i + 1, 0.45, 1, [(0, 3), (0.2, 0), (0.45, -5)], 0.42)
     jet = vol(eq(take("f:349815", 0.8, at=0.72, semi=-4 + i), ("hp", 120)), [(0, -20), (0.2, 0), (0.7, -40)])
     chain = vol(eq(take("f:386213", 0.5, semi=-2 + i), ("hp", 500)), [(0, -6), (0.5, -30)])
     low = vol(eq(take("f:187708", 0.6, at=5 + i, semi=-4), ("lp", 500)), [(0, -30), (0.2, 0), (0.6, -40)])
@@ -205,7 +206,7 @@ def heave(i, r):
 @sound(-13, 2, 1.7, glue=1.5, drive=1)
 def counter(i, r):
     edge = decay(take(CLASH[(i * 4) % len(CLASH)], 0.8, semi=3, tail=0.4), 0.9)
-    bell = decay(take("f:353233", 1.6, semi=3 + 2 * i, tail=0.9), 1.8)
-    glass = decay(eq(take("f:255659", 1.4, semi=4 + 3 * i, tail=0.8), ("hp", 400)), 1.4)
+    bell = decay(take("f:353233", 1.6, semi=reach("bell", ["C7", "F7"][i]), tail=0.9), 1.8)
+    glass = decay(eq(take("f:255659", 1.4, semi=reach("glass", ["A6", "D7"][i]), tail=0.8), ("hp", 400)), 1.4)
     push = decay(eq(take("f:414848", 0.3, semi=2), ("lp", 2200)), 0.2)
     return layer((edge, -4), (bell, 0), (glass, -2, 4), (push, -4))

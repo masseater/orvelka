@@ -17,7 +17,7 @@ SLOW = ("choir", "strings", "brass", "front")
 EARLY = int(0.012 * SR)
 
 
-def blend(name, only=None):
+def blend(name):
     song = importlib.import_module("songs." + name)
     t = time.time()
     parts = song.stems(studio)

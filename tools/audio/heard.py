@@ -8,7 +8,7 @@ import numpy as np
 
 SR = 48000
 BOUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bout.mjs")
-BOUTS = [("0,1,2,3", 0, 7), ("4,5,6,7", 1, 11), ("8,9,10,11", 2, 13), ("1,6,0,9", 1, 17), ("3,8,5,2", 2, 19), ("10,0,7,4", 0, 23)]
+BOUTS = [("0,1,2,3", 0, 7), ("4,5,6,7", 1, 11), ("8,9,10,11", 2, 13), ("1,6,0,9", 1, 17), ("3,8,5,2", 2, 19), ("10,0,7,4", 0, 23), ("12,13,14,6", 1, 29), ("14,2,13,12", 2, 31)]
 SCENES = [
     {"自分が受けた": ("hurt", "maul"), "自分の射撃が当たった": ("hit", "crush", "scorch", "melt", "chip"), "自分の格闘が当たった": ("cut", "bash")},
     {"撃破した、撃破された": ("kill",)},
@@ -23,9 +23,9 @@ PIECE = int(0.06 * SR)
 def bout(out, crew, stage, seed, drop=""):
     subprocess.run(["node", BOUT, out, crew, str(stage), str(seed)], env=dict(os.environ, DROP=drop), check=True, stdout=subprocess.DEVNULL)
     path = os.path.join(out, "sound.pcm")
-    x = np.fromfile(path, np.int16).reshape(-1, 2).astype(np.float64).mean(axis=1) / 32768
+    x = np.fromfile(path, np.int16).reshape(-1, 2).astype(np.float64) / 32768
     os.remove(path)
-    return x, json.load(open(os.path.join(out, "heard.json")))
+    return x.mean(axis=1), json.load(open(os.path.join(out, "heard.json"))), np.abs(x).max()
 
 
 def bands(x):
@@ -45,12 +45,13 @@ def lift(alone, rest, at, seconds):
 
 
 def main(out):
-    found = collections.defaultdict(list)
+    found, peak = collections.defaultdict(list), 0.0
     for i, (crew, stage, seed) in enumerate(BOUTS):
-        full, heard = bout(f"{out}/{i}", crew, stage, seed)
+        full, heard, top = bout(f"{out}/{i}", crew, stage, seed)
+        peak = max(peak, top)
         for scene in SCENES:
             names = tuple(n for group in scene.values() for n in group)
-            rest, _ = bout(f"{out}/{i}", crew, stage, seed, ",".join(names))
+            rest, _, _ = bout(f"{out}/{i}", crew, stage, seed, ",".join(names))
             alone = full - rest
             taken = {round(at, 3) for at, name, _ in heard if name in ("hurt", "maul")}
             for title, group in scene.items():
@@ -62,6 +63,7 @@ def main(out):
                         found[title].append(v)
     for title, v in found.items():
         print(f"| {title} | {len(v)} | {np.median(v):.1f}dB | {np.percentile(v, 10):.1f}dB |")
+    print(f"最大の振れ {peak:.3f}")
 
 
 if __name__ == "__main__":

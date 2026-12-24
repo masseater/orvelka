@@ -9,7 +9,7 @@ import soxr
 from numba import njit
 from scipy import signal
 
-from dsp import biquad, ceiling, db, eq, peak, seeded, squeeze, stereo, times, warm, wet
+from dsp import biquad, ceiling, db, eq, peak, squeeze, stereo, times, warm, wet
 from stock import SR
 
 BASE = os.environ["ORVELKA_CLIPS"]
@@ -188,18 +188,6 @@ def wide(x, k):
     x = stereo(x)
     m, s = (x[:, 0] + x[:, 1]) / 2, (x[:, 0] - x[:, 1]) / 2 * k
     return np.stack([m + s, m - s], axis=1).astype(np.float32)
-
-
-def scatter(x, ms=9.0, key=0):
-    x = stereo(x)
-    r = seeded("scatter", key)
-    n = int(ms * SR / 1000)
-    kernel = np.zeros((n, 2), np.float32)
-    for c in (0, 1):
-        for _ in range(9):
-            kernel[r.integers(0, n), c] += r.choice([-1, 1]) * r.uniform(0.2, 0.5)
-        kernel[0, c] += 1
-    return np.stack([signal.oaconvolve(x[:, c], kernel[:, c])[: len(x)] for c in (0, 1)], axis=1).astype(np.float32)
 
 
 def coil(x, seconds=0.1, f0=900.0, power=1.2, rising=False):

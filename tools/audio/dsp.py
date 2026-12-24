@@ -136,11 +136,5 @@ def pan(x, p):
     return np.stack([m * np.cos(a), m * np.sin(a)], axis=1).astype(np.float32) * np.float32(np.sqrt(2) * 0.7071)
 
 
-def spread(x, width):
-    x = stereo(x)
-    m, s = (x[:, 0] + x[:, 1]) / 2, (x[:, 0] - x[:, 1]) / 2 * width
-    return np.stack([m + s, m - s], axis=1).astype(np.float32)
-
-
 def rms(x):
     return 20 * np.log10(np.sqrt(np.mean(x**2)) + 1e-9)

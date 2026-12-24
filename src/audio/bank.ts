@@ -11,6 +11,7 @@ interface Sheet {
 export interface Cue {
   gain?: number;
   rate?: number;
+  tune?: number;
   at?: number;
   pick?: number;
   loop?: boolean;
@@ -132,7 +133,7 @@ export class Bank {
     const [at, dur] = rows[k % rows.length]!;
     const node = c.createBufferSource();
     node.buffer = this.tape;
-    const rate = (cue.rate ?? 1) * (cue.loop || cue.pick !== undefined ? 1 : 0.972 + Math.random() * 0.056);
+    const rate = (cue.rate ?? 1) * (cue.tune ?? (cue.loop || cue.pick !== undefined ? 1 : 0.972 + Math.random() * 0.056));
     node.playbackRate.value = rate;
     const gain = c.createGain();
     gain.gain.value = (cue.gain ?? 1) * (cue.loop ? 1 : 0.92 + Math.random() * 0.16);

@@ -1,11 +1,12 @@
 import numpy as np
 
-from arms import HEAVY, PUFF, RIFLE, launch
+from arms import HEAVY, PUFF, RIFLE, launch, whoosh
 from bank import sound
 from dsp import eq
 from fx import bend, decay, layer, loop, swell, take, vol
 from hits import GOOD, STOMP, iron
 from moves import SERVO, blend, drone, settle, steady, thrust
+from stock import reach
 
 CLICK = ["f:386203", "f:386204", "f:386206", "f:386207"]
 SPLASH = ["f:404829", "f:417992", "f:404829", "f:415670"]
@@ -16,7 +17,7 @@ def crust(i, seconds, semi=0.0):
     return eq(x, ("hp", 260), ("lp", 9000))
 
 
-@sound(-14.5, 3, 1.0, glue=1.8, drive=3)
+@sound(-17.5, 3, 1.0, glue=1.8, drive=3)
 def fold(i, r):
     latch = decay(eq(take("f:386182", 0.12, semi=-3 + i), ("hp", 260)), 0.1)
     servo = vol(eq(bend(take(SERVO[i], 0.5, at=0.3, semi=4), [(0, -4), (0.16, 6), (0.3, 7)], 0.3), ("hp", 240), ("lp", 7000)), [(0, -10), (0.05, 0), (0.14, 0), (0.28, -30)])
@@ -26,7 +27,7 @@ def fold(i, r):
     return layer((latch, -5), (servo, -9, 8), *plates, (lock, 5, 132), (kick, -4, 138))
 
 
-@sound(-16.5, 3, 0.8, glue=1.8, drive=2)
+@sound(-19.5, 3, 0.8, glue=1.8, drive=2)
 def unfold(i, r):
     vent = vol(eq(take("f:386371", 0.4, semi=-2 + i, tail=0.15), ("hp", 420)), [(0, 0), (0.05, -3), (0.35, -30)])
     servo = vol(eq(bend(take(SERVO[i], 0.6, at=0.3, semi=6), [(0, 4), (0.24, -6)], 0.34), ("hp", 220), ("lp", 6000)), [(0, -8), (0.04, 0), (0.32, -30)])
@@ -70,7 +71,7 @@ def stone(i, r):
     arm = vol(eq(take(["f:60003", "f:60004", "f:60005"][i], 0.34, semi=-5), ("hp", 160)), [(0, -16), (0.07, 0), (0.3, -30)])
     release = decay(take("f:394180", 0.3, semi=-2 + i, tail=0.15), 0.25)
     pop = eq(launch(0.4, 1 + i, 0.3), ("lp", 3400))
-    spin = vol(eq(bend(take(["f:395336", "f:395342", "f:395352"][i], 0.5, tail=0.2), [(0, 2), (0.45, -4)], 0.45), ("hp", 260)), [(0, -6), (0.05, 0), (0.45, -34)])
+    spin = vol(eq(whoosh(i, 0.5, 4, [(0, 2), (0.45, -4)], 0.45), ("hp", 260)), [(0, -6), (0.05, 0), (0.45, -34)])
     return layer((arm, -3), (release, 0, 20), (pop, -1, 20), (spin, -5, 40))
 
 
@@ -88,7 +89,7 @@ def pool(i, r):
     toss = eq(launch(0.4, -2 + i, 0.3), ("lp", 2600))
     burst = vol(eq(take(["f:417992", "f:415670"][i], 1.3, semi=-5, tail=0.5), ("hp", 110), ("lp", 9000)), [(0, 0), (0.3, -3), (1.25, -30)])
     sheet = vol(eq(take("f:417752", 1.4, at=0.25, semi=-7 + 2 * i, tail=0.5), ("hp", 140), ("lp", 7000)), [(0, -18), (0.25, -2), (0.7, -8), (1.4, -34)])
-    mirror = swell(decay(eq(take("f:255659", 1.3, semi=[-5, -2][i], tail=0.7), ("hp", 240)), 1.4), 0.2, 1.5)
+    mirror = swell(decay(eq(take("f:255659", 1.3, semi=reach("glass", ["A5", "D6"][i]), tail=0.7), ("hp", 240)), 1.4), 0.2, 1.5)
     return layer((toss, -2), (burst, 0, 60), (sheet, -3, 90), (mirror, -9, 110))
 
 

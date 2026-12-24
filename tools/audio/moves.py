@@ -6,7 +6,7 @@ from bank import sound
 from dsp import eq, rms
 from fx import bend, decay, layer, loop, take, unit, vol
 from hits import GOOD, STOMP, debris, iron
-from stock import SR
+from stock import SR, reach
 
 FIRE, SPIN, ROAR, HUM = "f:387924", "f:386088", "f:162439", "f:394731"
 WHIP = ["f:60003", "f:60004", "f:60005", "f:19312"]
@@ -42,7 +42,7 @@ def step(i, r):
 @sound(-18.5, 4, 0.9, glue=1.6, drive=1)
 def cancel(i, r):
     base = step(i, r)
-    ring = decay(eq(take("f:255659", 0.9, semi=[7, 9, 7, 12][i], tail=0.5), ("hp", 900)), 0.9)
+    ring = decay(eq(take("f:255659", 0.9, semi=reach("glass", ["A6", "D7", "A6", "F7"][i]), tail=0.5), ("hp", 900)), 0.9)
     wire = decay(eq(take(WIRE[[1, 0, 3, 2][i]], 0.5, semi=[4, 6, 4, 9][i]), ("hp", 1100)), 0.5)
     return layer((base, -14), (ring, 1, 2), (wire, -12, 4))
 
@@ -59,7 +59,7 @@ def chop(i, r):
     rivet = decay(take(["f:386331", "f:386332", "f:386331", "f:386332"][i], 0.07, at=[0.1, 0.156, 0.17, 0.294][i], semi=-2 + 0.8 * i, tail=0.02), 0.12)
     slug = decay(eq(take(PUFF[i], 0.2, semi=2 - i), ("hp", 60), ("lp", 1500)), 0.16)
     vent = vol(eq(take("f:386371", 0.34, semi=3 + i, tail=0.1), ("hp", 700)), [(0, 0), (0.03, -3), (0.15, -28)])
-    shine = decay(eq(take("f:255659", 0.6, semi=[10, 12, 10, 14][i], tail=0.4), ("hp", 1200)), 0.55)
+    shine = decay(eq(take("f:255659", 0.6, semi=reach("glass", ["D7", "F7", "D7", "F7"][i]), tail=0.4), ("hp", 1200)), 0.55)
     return layer((rivet, 0), (slug, 0), (vent, -5, 8), (shine, -4, 10))
 
 
@@ -88,7 +88,7 @@ def aim(i, r):
     return layer((servo, -3), (latch, 0, 110))
 
 
-@sound(-15, 4, 1.3, glue=2, drive=3)
+@sound(-15.5, 4, 1.3, glue=2, drive=3)
 def stomp(i, r):
     slam = decay(take("f:406197", 1.2, semi=-3 - 0.8 * i, tail=0.6), 1.5)
     foot = decay(take(STOMP[(i + 1) % 4], 0.8, hit=i % 2, semi=-2 - 0.7 * i, tail=0.4), 0.9)
@@ -116,7 +116,7 @@ def walk(i, r):
     return layer((foot, 0), (plate, -6), (knee, -15))
 
 
-@sound(-15, 3, 1.4, glue=2, drive=4)
+@sound(-17, 3, 1.4, glue=2, drive=4)
 def down(i, r):
     slam = decay(take(STOMP[i], 0.9, hit=i % 2, semi=-5 + i, tail=0.4), 1.0)
     second = decay(take("f:386215", 0.9, semi=-8 + i, tail=0.4), 0.8)
@@ -125,11 +125,42 @@ def down(i, r):
     return layer((slam, 0), (second, -4, 90), (low, 1), (drag, -7, 60), (debris(i, r, 1.1), -11, 60))
 
 
-@sound(-21, 2, 0.9, glue=1.4, drive=1)
+@sound(-23, 2, 0.9, glue=1.4, drive=1)
 def wake(i, r):
     servo = vol(eq(take(["f:340646", "f:340732"][i], 0.9, at=0.3, semi=0), ("hp", 140), ("lp", 7000)), [(0, -14), (0.2, 0), (0.8, -30)])
     chain = vol(eq(take("f:386213", 0.6, semi=2 * i), ("hp", 600)), [(0, 0), (0.6, -30)])
     return layer((servo, 0), (chain, 0, 60))
+
+
+@sound(-18.5, 4, 0.8, glue=1.8, drive=3)
+def recover(i, r):
+    pop = eq(take(PUFF[(i + 1) % 4], 0.4, semi=1 - i * 0.5), ("lp", 1500))
+    air = thrust(i, 0.72, [(0, -5), (0.1, 8), (0.3, 5), (0.72, -5)], [(0, -12), (0.03, 0), (0.26, -2), (0.72, -36)], 150, 9000)
+    curl = vol(eq(take(SERVO[i % 4], 0.3, at=0.28, semi=7 + 0.6 * i), ("hp", 300), ("lp", 8000)), [(0, -22), (0.07, 0), (0.16, -5), (0.28, -32)])
+    spring = decay(eq(take(WIRE[i % len(WIRE)], 0.5, semi=-2 + i), ("hp", 500)), 0.32)
+    lock = decay(eq(take(["f:386206", "f:386207", "f:386203", "f:386204"][i], 0.16, semi=-4, tail=0.05), ("hp", 240)), 0.16)
+    rush = vol(eq(take("f:88532", 0.7, at=0.55, semi=5 + i, tail=0.2), ("hp", 320)), [(0, -10), (0.08, 0), (0.24, -4), (0.6, -34)])
+    return layer((pop, -3), (air, 0, 3), (rush, 1, 4), (curl, -6, 6), (spring, -9, 12), (lock, -4, 95))
+
+
+@sound(-17.5, 3, 1.0, glue=2, drive=3)
+def skid(i, r):
+    foot = decay(take(STOMP[(i + 2) % 4], 0.45, hit=i % 2, semi=1 - i, tail=0.2), 0.4)
+    low = decay(eq(take(PUFF[i], 0.3, semi=-5), ("lp", 260)), 0.24)
+    scrape = vol(eq(take(["f:340510", "f:340512", "f:340510"][i], 0.95, at=[0.2, 0.12, 0.17][i], semi=[-4, -5, -8][i]), ("hp", 170), ("lp", 9000)), [(0, -6), (0.03, 0), (0.4, 0), (0.95, -30)])
+    grit = vol(eq(take("f:340522", 0.7, at=[0.5, 1.5, 2.9][i], semi=-7), ("hp", 200), ("lp", 8000)), [(0, -8), (0.04, 0), (0.25, -4), (0.7, -34)])
+    air = thrust(i + 1, 0.6, [(0, 6), (0.12, 3), (0.6, -5)], [(0, -14), (0.03, 0), (0.18, -4), (0.6, -36)], 150, 8000)
+    return layer((foot, -4), (low, -6), (unit(scrape), 0, 14), (unit(grit), -3, 20), (air, -8, 6), (debris(i, r, 0.7), -11, 60))
+
+
+@sound(-18.5, 3, 0.8, glue=2, drive=3)
+def kneel(i, r):
+    foot = decay(take(STOMP[i], 0.5, hit=(i + 1) % 2, semi=-1 - i * 0.6, tail=0.25), 0.5)
+    knee = decay(eq(take(["f:386215", "f:386196", "f:386215"][i], 0.45, semi=-4 + i, tail=0.2), ("hp", 120)), 0.4)
+    low = decay(eq(take(PUFF[i], 0.3, semi=-6), ("lp", 240)), 0.26)
+    fold = vol(eq(take(SERVO[i % 4], 0.45, at=0.3, semi=1), ("hp", 220), ("lp", 6500)), [(0, -24), (0.05, -2), (0.14, 0), (0.44, -32)])
+    air = thrust(i + 2, 0.42, [(0, 5), (0.42, -4)], [(0, -10), (0.02, 0), (0.12, -4), (0.42, -36)], 160, 8000)
+    return layer((foot, 0), (low, -1), (knee, -4, 85), (fold, -12, 20), (air, -6))
 
 
 @sound(-17, 2, 0.9, glue=1.6, drive=2)
@@ -184,7 +215,7 @@ def settle(x, want=-20):
     return (np.tanh(x / 0.7) * 0.7 if peak > 0.7 else x).astype(np.float32)
 
 
-@sound(-17, 5, 0.6, drive=1)
+@sound(-20, 5, 0.6, drive=1)
 def whizz(i, r):
     shape = [(0, -26), (0.05, 0), (0.12, -4), (0.42, -36)]
     arrow = eq(bend(take(WHIP[i % 3], 0.44, semi=3, tail=0.1), [(0, 8), (0.05, 5), (0.1, 0.5 * i), (0.4, -8)], 0.42), ("hp", 220))
@@ -194,7 +225,7 @@ def whizz(i, r):
     return layer((vol(unit(arrow), shape), 0), (vol(unit(cable), shape), -3), (vol(unit(knife), shape), -4), (vol(unit(tear), shape), -13))
 
 
-@sound(-17, 5, 0.75, drive=1)
+@sound(-20, 5, 0.75, drive=1)
 def sear(i, r):
     shape = [(0, -24), (0.06, 0), (0.15, -4), (0.55, -36)]
     drop = [(0, 8), (0.06, 5), (0.13, -1), (0.55, -9)]

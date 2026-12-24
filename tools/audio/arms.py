@@ -2,6 +2,7 @@
 from bank import sound
 from dsp import eq
 from fx import bend, coil, decay, even, layer, sweep, take, unit, vol
+from stock import reach
 
 RIFLE = ["g:Tikka/W_29P.wav", "g:AR-15/D_32P.wav", "g:Mosin Nagant/M_21P.wav", "g:SKS/U_14P.wav", "g:1917/B_24P.wav"]
 HEAVY = ["g:Nova/O_21P.wav", "g:Mossberg/N_30P.wav"]
@@ -18,6 +19,12 @@ def pew(i, r, seconds, f0, power=1.5, semi=0.0):
 def hiss(r, points, seconds, q=5, spec="f:386384"):
     jet = even(take(spec, max(0.3, seconds), semi=r.uniform(-2, 2), tail=0.05), 1, 0.7)
     return unit(sweep(jet, points, q, twice=True))
+
+
+def whoosh(k, seconds, semi, points, span):
+    stick = take(["f:60007", "f:60001", "f:60013", "f:60030"][k % 4], seconds, semi=semi, tail=seconds / 3)
+    cord = eq(take("f:391952", seconds, semi=semi - 10, tail=seconds / 3), ("hp", 600))
+    return bend(layer((stick, 0), (cord, -11)), points, span)
 
 
 def launch(seconds, semi, t60=0.45):
@@ -80,7 +87,7 @@ def lob(i, r):
 
 @sound(-13.5, 2, 1.6, drive=4)
 def wave(i, r):
-    horn = take(["f:420716", "f:261847"][i], 1.4, at=[1.0, 0.9][i], semi=[2, 0][i], tail=0.4)
+    horn = take(["f:420716", "f:261847"][i], 1.4, at=[1.0, 0.9][i], semi=reach(["ship", "buoy"][i], ["D3", "D4"][i]), tail=0.4)
     horn = vol(horn, [(0, -16), (0.05, -1), (0.12, 0), (0.75, -1), (1.05, -12), (1.4, -40)])
     push = decay(eq(take("f:189778", 1.0, hit=i, semi=-5), ("lp", 900)), 0.7)
     gust = vol(hiss(r, [(0, 900), (0.1, 2600), (0.7, 500)], 0.8, 1.2, "f:398077"), [(0, -6), (0.1, 0), (0.7, -40)])
@@ -126,7 +133,7 @@ def buoy(i, r):
 
 @sound(-17.5, 3, 1.4, drive=0, glue=1.4)
 def lens(i, r):
-    ring = decay(eq(take("f:255659", 1.4, semi=[-5, -3, 0][i], tail=0.6), ("hp", 200)), 1.4)
+    ring = decay(eq(take("f:255659", 1.4, semi=reach("glass", ["A5", "C6", "D6"][i]), tail=0.6), ("hp", 200)), 1.4)
     shine = decay(eq(take(WIRE[i], 0.9, semi=4 + i), ("hp", 1500)), 0.7)
     latch = eq(take("f:386182", 0.2, semi=i), ("hp", 500))
     return layer((ring, 0, 24), (shine, -12, 24), (latch, -3))
@@ -179,7 +186,7 @@ def hook(i, r):
 def blade(i, r):
     turns = []
     for k in range(4):
-        air = bend(take(["f:395336", "f:395342", "f:395352"][(i + k) % 3], 0.24, tail=0.08), [(0, 3), (0.1, 0), (0.24, -3)], 0.22)
+        air = whoosh(i + k, 0.24, 7, [(0, 3), (0.1, 0), (0.24, -3)], 0.22)
         turns.append((eq(air, ("hp", 180)), -2.5 * k, 135 * k))
     edge = decay(eq(take("f:37596", 0.7, semi=-6 + i), ("hp", 700)), 0.7)
     push = decay(eq(take("f:386380", 0.3, semi=-9), ("lp", 700)), 0.25)

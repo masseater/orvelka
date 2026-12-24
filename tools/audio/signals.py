@@ -1,9 +1,13 @@
+import numpy as np
+
+import studio
 from arms import PUFF
 from bank import sound
 from dsp import eq
 from fx import bend, carry, decay, layer, take, vol
 from hits import GOOD, blast, debris, iron
 from moves import SERVO, land, thrust
+from stock import SR, hz, number, reach
 
 
 def thrum(note, seconds, k=1, semi=0.0):
@@ -12,20 +16,36 @@ def thrum(note, seconds, k=1, semi=0.0):
 
 WINCH = "o:chain-winch-sounds/x/winch.zip/winch/winch - Marker #{}.wav"
 CLICK = "o:87-clickety-clips/x/Click_Clips.zip/Click_Clips/click{}.wav"
-PING = [f"o:31-pings-and-metal-filing-sounds/x/pings_and_scrapes.7z/pings and scrapes/pings and scrapes - Marker #{n}.wav" for n in (18, 18, 28)]
 
 
 def horn(spec, seconds, at, semi, shape):
     return vol(take(spec, seconds, at=at, semi=semi, tail=seconds * 0.3), shape)
 
 
-@sound(-17, 2, 0.95, glue=1.4, drive=1)
+TOOT = {"low": (4.752, 741.0, 0.13), "high": (4.952, 834.0, 0.18)}
+
+
+def toot(blow, note):
+    at, hertz, span = TOOT[blow]
+    ratio = hz(number(note)) / hertz
+    seconds = span / ratio
+    x = eq(take("f:407394", seconds, at=at, semi=float(12 * np.log2(ratio)), tail=0.012, clean=14), ("hp", 420))
+    return vol(x, [(0, -8), (0.008, 0), (seconds * 0.8, 0), (seconds, -20)])
+
+
+def bugle(notes, seconds, key):
+    x = studio.brass([("tpt", [dict(at=0.05, dur=0.16, note=number(n), mods="!", bend=0) for n in notes], 2, 0.98, 0.1)], 0.8, key)
+    x = x[int(0.035 * SR) :][: int(seconds * SR)] / abs(x).max()
+    return vol(x, [(0, 0), (seconds * 0.7, -1), (seconds, -28)])
+
+
+@sound(-18, 2, 0.95, glue=1.4, drive=1)
 def charge(i, r):
     motor = bend(take("f:364866", 3.4, at=0.2 + 0.4 * i, tail=0.1), [(0, 6), (0.42, 19)], 0.48)
     motor = vol(eq(motor, ("hp", 420), ("lp", 9000)), [(0, -20), (0.4, 0), (0.48, -26)])
     latch = eq(take("f:386196", 0.4, semi=2), ("hp", 200))
-    shine = decay(eq(take("f:255659", 0.6, semi=5, tail=0.4), ("hp", 700)), 0.7)
-    return layer((motor, -1), (latch, 0, 400), (shine, -5, 405))
+    shine = decay(eq(take("f:255659", 0.6, semi=reach("glass", ["A6", "D6"][i]), tail=0.4), ("hp", 700)), 0.7)
+    return layer((motor, -9), (latch, 0, 400), (shine, -5, 405))
 
 
 @sound(-9.5, 2, 3.0, glue=1.6, drive=2)
@@ -42,38 +62,27 @@ def sever(i, r):
     cord = decay(eq(take(["f:394185", "f:394178", "f:394185", "f:394180"][i], 0.4, semi=[1, 2, 3, 4][i], tail=0.2), ("hp", 110)), 0.4)
     gut = decay(thrum("a1", 0.5, 1 + i % 4, 5), 0.32)
     slip = vol(eq(take("f:394181", 0.4, semi=2 - i % 2), ("hp", 900)), [(0, -12), (0.06, 0), (0.3, -28)])
-    chime = decay(eq(take("f:245858", 0.6, semi=-0.69, tail=0.4), ("hp", 700)), 0.5)
+    chime = decay(eq(take("f:245858", 0.6, semi=0.3, tail=0.4), ("hp", 700)), 0.5)
     return layer((cord, 0), (gut, -3), (slip, -5, 15), (chime, -15, 25))
 
 
 @sound(-17, 1, 1.5, glue=1.4, drive=1)
 def calm(i, r):
     steam = vol(eq(take("f:140036", 1.5, at=1.5, tail=0.6), ("hp", 300)), [(0, -6), (0.1, 0), (1.4, -34)])
-    fall = horn("f:261847", 1.2, 1.0, -5, [(0, -20), (0.1, -3), (0.3, -4), (1.1, -40)])
+    fall = horn("f:261847", 1.2, 1.0, reach("buoy", "A3"), [(0, -20), (0.1, -3), (0.3, -4), (1.1, -40)])
     return layer((steam, 0), (bend(fall, [(0, 0), (1.0, -5)], 1.0), -7))
 
 
-@sound(-14, 2, 1.4, glue=1.6, drive=2)
+@sound(-17, 2, 1.4, glue=1.6, drive=2)
 def spawn(i, r):
     fall = thrust(i, 0.8, [(0, 6), (0.5, -2), (0.8, -6)], [(0, -20), (0.3, 0), (0.6, -4), (0.8, -30)], 100, 7000)
     return layer((fall, -6), (land(i, r), 0, 640), (land(i + 1, r), -14, 700))
 
 
-TOOT = [(4.8, 0.115), (5.012, 0.17)]
-
-
-def toot(i, semi):
-    at, seconds = TOOT[i % 2]
-    seconds = seconds / 2 ** (semi / 12)
-    x = eq(take("f:407394", seconds, at=at, semi=semi, tail=0.03, clean=14), ("hp", 420))
-    return vol(x, [(0, -6), (0.012, 0), (seconds, -3)])
-
-
-@sound(-14, 3, 1.3, glue=1.6, drive=2)
+@sound(-15, 3, 1.3, glue=1.6, drive=1)
 def call(i, r):
-    pipe = toot(i + 1, -4 + 2 * i)
     fall = thrust(i, 0.5, [(0, 7), (0.33, 0), (0.5, -4)], [(0, -22), (0.28, 0), (0.5, -28)], 120, 8000)
-    return layer((pipe, -2), (fall, -4, 60), (land(i, r), 0, 330), (land(i + 1, r), -7, 385))
+    return layer((toot("low", "A5"), 0), (toot("high", "D6"), 0, 120), (fall, -11, 60), (land(i, r), -7, 330), (land(i + 1, r), -14, 385))
 
 
 @sound(-18, 3, 0.8, glue=1.5, drive=1)
@@ -104,13 +113,13 @@ def shatter(i, r):
 @sound(-17, 1, 1.5, glue=1.3, drive=1)
 def join(i, r):
     hull = decay(eq(take("f:386196", 0.5, semi=-5), ("hp", 120)), 0.4)
-    bell = decay(eq(take("f:353233", 1.0, semi=7, tail=0.5), ("hp", 300)), 0.9)
-    return layer((carry(layer((toot(0, -5), 0), (toot(1, -5), 1, 235)), -8), 0), (bell, -7, 235), (hull, -4, 560))
+    bell = decay(eq(take("f:353233", 1.0, semi=reach("bell", "F7"), tail=0.5), ("hp", 300)), 0.9)
+    return layer((carry(layer((toot("low", "D5"), 0), (toot("high", "A5"), 1, 235)), -8), 0), (bell, -7, 235), (hull, -4, 560))
 
 
 @sound(-16, 1, 1.8, glue=1.3, drive=1)
 def muster(i, r):
-    bell = decay(eq(take("f:353233", 1.3, semi=2, tail=0.6), ("hp", 200)), 1.6)
+    bell = decay(eq(take("f:353233", 1.3, semi=reach("bell", "C7"), tail=0.6), ("hp", 200)), 1.6)
     links = vol(take(WINCH.format(8), 0.6, at=0.3, semi=1, tail=0.15), [(0, -4), (0.55, -8)])
     lock = decay(take("f:386196", 0.6, semi=-3), 0.5)
     return layer((carry(layer((bell, 0), (bell, 1, 190)), -14), 0), (links, -9, 60), (lock, -2, 640))
@@ -120,7 +129,7 @@ def muster(i, r):
 def adrift(i, r):
     part = decay(take("f:82802", 0.3, semi=-4, floor=-10, tail=0.12), 0.26)
     string = vol(bend(thrum("eb2", 1.4, 1, 0), [(0, 2), (0.2, -5), (0.8, -12)], 0.95), [(0, 0), (0.45, -4), (0.9, -40)])
-    moan = horn("f:261847", 1.3, 1.0, -7, [(0, -24), (0.2, -3), (0.5, -4), (1.3, -40)])
+    moan = horn("f:261847", 1.3, 1.0, reach("buoy", "F3"), [(0, -24), (0.2, -3), (0.5, -4), (1.3, -40)])
     return layer((carry(part, -9), 0), (string, -1, 6), (carry(bend(moan, [(0, 0), (1.2, -4)], 1.2), -10), -4, 180))
 
 
@@ -142,7 +151,7 @@ def tow(i, r):
 @sound(-19, 2, 0.4, glue=0, drive=0)
 def search(i, r):
     tick = eq(take(CLICK.format([75, 63][i]), 0.12, semi=3), ("hp", 400))
-    ping = decay(eq(take("f:383598", 0.35, semi=5 * i - 2, tail=0.2), ("hp", 1200)), 0.25)
+    ping = decay(eq(take("f:383598", 0.35, semi=reach("ping", ["D8", "F8"][i]), tail=0.2), ("hp", 1200)), 0.25)
     return layer((tick, 0), (ping, -8, 6))
 
 
@@ -155,38 +164,35 @@ def order(i, r):
 
 @sound(-19, 1, 0.4, glue=0, drive=0)
 def warnLock(i, r):
-    a = decay(eq(take("f:383598", 0.12, semi=-7, tail=0.06), ("hp", 500)), 0.16)
-    b = decay(eq(take("f:383598", 0.2, semi=-12, tail=0.1), ("hp", 400)), 0.2)
+    a = decay(eq(take("f:383598", 0.12, semi=reach("ping", "G7"), tail=0.06), ("hp", 500)), 0.16)
+    b = decay(eq(take("f:383598", 0.2, semi=reach("ping", "D7"), tail=0.1), ("hp", 400)), 0.2)
     return layer((a, 0), (b, 0, 85))
 
 
-@sound(-14.5, 1, 0.22, glue=1.5, drive=2)
+@sound(-18.5, 1, 0.22, glue=1.5, drive=1)
 def warnShot(i, r):
-    return layer((decay(eq(take("f:353233", 0.22, semi=9, tail=0.06), ("hp", 500), ("bell", 2300, 5, 1)), 0.4), 0), (eq(take(CLICK.format(75), 0.05), ("hp", 1500)), -8))
+    return decay(take("v:Percussion/Glock/glock_medium_C6.wav", 0.22, semi=reach("glock", "D7"), tail=0.06), 0.4)
 
 
-@sound(-16, 1, 0.17, glue=1.5, drive=1)
+@sound(-19.5, 1, 0.17, glue=1.5, drive=1)
 def warnMissile(i, r):
-    toot = bend(take("f:162802", 0.6, at=1.0), [(0, 15), (0.15, 24)], 0.165)
-    return vol(eq(toot, ("hp", 1100)), [(0, -14), (0.012, 0), (0.12, 0), (0.165, -24)])
+    return layer((toot("high", "D7"), 0), (toot("high", "D6"), -6))
 
 
-@sound(-17, 1, 0.16, glue=1.5, drive=2)
+@sound(-15, 1, 0.17, glue=1.5, drive=1)
 def warnLaser(i, r):
-    return vol(eq(take("f:407637", 0.18, at=14.2, semi=-1, tail=0.02), ("hp", 380), ("bell", 2600, 4, 0.7)), [(0, -10), (0.006, 0), (0.11, 0), (0.16, -26)])
+    x = take("v:Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_D3_v3_rr1.wav", 0.17, lead=-0.03, tail=0.02)
+    return vol(x, [(0, -8), (0.01, 0), (0.12, -1), (0.17, -26)])
 
 
-@sound(-14.5, 1, 0.2, glue=1.6, drive=4)
+@sound(-14, 1, 0.22, glue=1.5, drive=1)
 def warnMelee(i, r):
-    body = bend(take("f:371833", 0.4, at=0.18), [(0, -6), (0.03, -2), (0.2, -2)], 0.2)
-    edge = bend(take("f:331540", 0.4, at=11.4), [(0, -8.2), (0.03, -4.2), (0.2, -4.2)], 0.2)
-    honk = layer((eq(body, ("hp", 200)), 0), (eq(edge, ("hp", 1500)), -2))
-    return vol(honk, [(0, -10), (0.008, 0), (0.15, 0), (0.2, -28)])
+    return bugle(["A4", "D5"], 0.22, "melee")
 
 
 @sound(-14.3, 1, 0.2, glue=1.4, drive=1)
 def warnMine(i, r):
-    a = eq(take("f:13985", 0.08, semi=10, tail=0.04), ("hp", 400))
+    a = decay(take("v:Percussion/Xylo/Xylo_Medium_C6_ff_01_far.wav", 0.1, semi=reach("xylo", "D7"), tail=0.04), 0.15)
     return layer((a, 0), (a, 0, 70))
 
 
@@ -198,7 +204,7 @@ def move(i, r):
 @sound(-18, 2, 0.8, glue=1.3, drive=1)
 def ok(i, r):
     latch = decay(take("f:386196", 0.5, semi=-4 + i), 0.4)
-    ring = decay(eq(take("f:353233", 0.8, semi=5, tail=0.4), ("hp", 300)), 0.7)
+    ring = decay(eq(take("f:353233", 0.8, semi=reach("bell", ["C7", "F7"][i]), tail=0.4), ("hp", 300)), 0.7)
     return layer((latch, 0), (ring, -9, 10))
 
 
@@ -217,7 +223,7 @@ def no(i, r):
 @sound(-11, 1, 2.6, glue=1.7, drive=3)
 def depart(i, r):
     gate = decay(take("f:214232", 2.0, hit=1, semi=-5, tail=0.8), 2.2)
-    blow = horn("f:420716", 2.4, 1.0, 0, [(0, -20), (0.08, 0), (1.0, -2), (1.6, -14), (2.3, -40)])
+    blow = horn("f:420716", 2.4, 1.0, reach("ship", "D3"), [(0, -20), (0.08, 0), (1.0, -2), (1.6, -14), (2.3, -40)])
     chain = vol(take(WINCH.format(8), 1.6, at=0.3, semi=-2), [(0, -2), (1.5, -20)])
     low = decay(eq(take("f:189778", 1.4, hit=0, semi=-7), ("lp", 260)), 1.2)
     return layer((gate, 0), (blow, -4, 60), (chain, -9, 100), (low, 0))
@@ -225,21 +231,21 @@ def depart(i, r):
 
 @sound(-13, 2, 1.8, glue=1.3, drive=1)
 def count(i, r):
-    bell = decay(take("f:353233", 1.8, semi=[-5, 0][i], tail=0.9), 1.8)
+    bell = decay(take("f:353233", 1.8, semi=reach("bell", ["F6", "C7"][i]), tail=0.9), 1.8)
     return layer((bell, 0), (decay(take("f:386196", 0.3, semi=-5), 0.3), -7))
 
 
 @sound(-13, 2, 1.9, glue=1.5, drive=2)
 def gauge(i, r):
-    toot = horn("f:71778", 1.0, 1.2, 5, [(0, -20), (0.04, 0), (0.22, -2), (0.4, -14), (0.9, -40)])
-    bell = lambda semi: decay(take("f:353232", 1.7, semi=semi, tail=0.7), 1.6)
+    toot = horn("f:71778", 1.0, 1.2, reach("steam", "A4"), [(0, -20), (0.04, 0), (0.22, -2), (0.4, -14), (0.9, -40)])
+    bell = lambda note: decay(take("f:353232", 1.7, semi=reach("bell", note), tail=0.7), 1.6)
     if not i:
-        return layer((toot, -2), (bell(5), 0))
-    rise = horn("f:71778", 1.3, 1.2, 9, [(0, -20), (0.04, 0), (0.5, -1), (0.8, -14), (1.2, -40)])
-    return layer((toot, -4), (bell(5), -2), (rise, -1, 170), (bell(10), 0, 170), (iron(GOOD[2], 0.9, -5, 0.7), -8, 172))
+        return layer((toot, -2), (bell("C7"), 0))
+    rise = horn("f:71778", 1.3, 1.2, reach("steam", "D5"), [(0, -20), (0.04, 0), (0.5, -1), (0.8, -14), (1.2, -40)])
+    return layer((toot, -4), (bell("C7"), -2), (rise, -1, 170), (bell("F7"), 0, 170), (iron(GOOD[2], 0.9, -5, 0.7), -8, 172))
 
 
 @sound(-14.5, 1, 1.6, glue=1.3, drive=1)
 def time(i, r):
-    a = decay(take("f:353232", 1.6, semi=-2, tail=0.8), 1.6)
+    a = decay(take("f:353232", 1.6, semi=reach("bell", "F6"), tail=0.8), 1.6)
     return layer((a, 0), (iron(GOOD[2], 1.0, -8, 0.6), -9))

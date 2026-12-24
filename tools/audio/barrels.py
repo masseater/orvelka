@@ -2,8 +2,8 @@ from arms import HEAVY, PUFF, RIFLE, WIRE, hiss, launch, pew
 from bank import sound
 from craft import CLICK, SPLASH
 from dsp import eq
-from fx import decay, layer, swell, take, unit, vol
-from hits import GOOD, STOMP, iron
+from fx import decay, layer, swell, take, vol
+from hits import GOOD, iron
 
 GLASS = [("f:255651", -5.1), ("f:255654", -3.05), ("f:255650", -4.11)]
 SHUTTER = [("f:404844", 1.94), ("f:409093", 2.78), ("f:409094", 3.07)]

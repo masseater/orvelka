@@ -26,6 +26,13 @@ def hz(n):
     return 440.0 * 2 ** ((n - 69) / 12)
 
 
+PITCH = {"bell": 1826.0, "glass": 1296.0, "steam": 409.0, "ping": 4645.0, "ship": 132.0, "buoy": 268.0, "glock": 2112.0, "xylo": 2113.0}
+
+
+def reach(voice, note):
+    return float(12 * np.log2(hz(number(note)) / PITCH[voice]))
+
+
 @functools.lru_cache(maxsize=6000)
 def raw(path):
     x, sr = sf.read(path, dtype="float32", always_2d=True)

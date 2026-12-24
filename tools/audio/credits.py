@@ -5,7 +5,7 @@ import sys
 from fx import BASE
 
 PACKS = [
-    ("[VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)", "Sam Gossner ほか", "弦、金管、ハープ、大太鼓、ティンパニ、金床", "CC0"),
+    ("[VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE)", "Sam Gossner ほか", "弦、金管、ハープ、大太鼓、ティンパニ、金床、鉄琴、木琴", "CC0"),
     ("[CrocellKit](https://drumgizmo.org/wiki/doku.php?id=kits:crocellkit)", "Drum samples provided by DrumGizmo.org", "ドラム", "CC BY 4.0"),
     ("[epic-choir](https://github.com/thepok/epic-choir)", "thepok。Choir samples derived from [VocalSet](https://doi.org/10.5281/zenodo.1442513) (Wilkins, Seetharaman, Wahl, Pardo 2018), CC BY 4.0", "合唱", "CC BY 4.0"),
     ("[METAL-GTX、Standard Bass V2](https://unreal-instruments.wixsite.com/unreal-instruments)", "Unreal Instruments", "歪ませたギター、ベース", "作品への利用は自由、音源の再配布は禁止"),

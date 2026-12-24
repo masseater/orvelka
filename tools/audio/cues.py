@@ -1,7 +1,7 @@
 import studio
 from bank import sound
 from dsp import eq
-from stock import SR, number
+from stock import SR, number, reach
 from fx import bend, decay, layer, loop, take, vol, wide
 from hits import GOOD, STOMP, boom, debris, iron, maul
 from moves import FIRE, HUM, ROAR, SERVO, blend, drone, settle, steady
@@ -40,7 +40,7 @@ def pose(i, r):
 
 @sound(-12, 1, 2.4, glue=1.3, drive=1)
 def yoi(i, r):
-    bell = lambda: decay(eq(take("f:353233", 2.2, semi=-8, tail=1.2), ("bell", 260, 4, 1.0)), 2.6)
+    bell = lambda: decay(eq(take("f:353233", 2.2, semi=reach("bell", "C6"), tail=1.2), ("bell", 260, 4, 1.0)), 2.6)
     tie = lambda: decay(take("f:386196", 0.3, semi=-5), 0.3)
     return layer((bell(), 0), (tie(), -8), (bell(), 0, 230), (tie(), -8, 230))
 
@@ -51,7 +51,6 @@ def shout(note, dur, key):
 
 
 HOME = ["D3", "B2", "E3"]
-PIPE = number("C3") + 0.16
 
 
 def stab(i, dur, key):
@@ -94,8 +93,8 @@ def beamLoop(i, r):
 @sound(-9, 3, 2.8, glue=1.7, drive=2)
 def kakare(i, r):
     shape = [(0, -24), (0.08, -2), (0.2, 0), (1.1, -2), (1.7, -14), (2.6, -40)]
-    low = horn("f:420716", 2.6, 1.0, number(HOME[i]) - PIPE, shape)
-    high = horn("f:420716", 2.6, 1.3, number(HOME[i]) - PIPE + 7, shape)
+    low = horn("f:420716", 2.6, 1.0, reach("ship", HOME[i]), shape)
+    high = horn("f:420716", 2.6, 1.3, reach("ship", HOME[i]) + 7, shape)
     drum = decay(eq(take("v:Percussion/BDrumNewhit_v7_rr1_Sum.wav", 2.2, tail=1.2), ("lp", 3000)), 2.0)
     slam = decay(take("f:406197", 1.2, semi=-4, tail=0.6), 1.4)
     crash = decay(take(f"v:Percussion/cymbal-crash1_ff_rr{2 - i % 2}.wav", 2.6, tail=1.4), 2.6)
@@ -109,7 +108,7 @@ def burst(i, r):
     drum = decay(eq(take(f"v:Percussion/BDrumNewhit_v7_rr{1 + i % 2}_Sum.wav", 2.4, tail=1.2), ("lp", 3000)), 2.0)
     bang = decay(eq(take("f:189778", 1.8, hit=i, semi=-5, tail=0.8), ("lp", 2600)), 1.6)
     rise = vol(eq(take("f:88532", 1.5, at=0.1, semi=-2, tail=0.6), ("hp", 200)), [(0, -14), (0.55, 0), (1.4, -30)])
-    whistle = horn("f:420716", 2.4, 1.0, number(HOME[i]) - PIPE, [(0, -26), (0.1, -3), (0.22, 0), (1.2, -4), (1.7, -18), (2.4, -40)])
+    whistle = horn("f:420716", 2.4, 1.0, reach("ship", HOME[i]), [(0, -26), (0.1, -3), (0.22, 0), (1.2, -4), (1.7, -18), (2.4, -40)])
     crew = shout(["D4", "B3", "E4"][i], 0.5, f"burst{i}")
     return layer((stab(i, 1.15, "burst"), 1), (drum, 1), (bang, -1), (crash, -10), (crew, -5), (whistle, -5), (rise, -14))
 
