@@ -104,6 +104,23 @@ describe("押して装填する弾倉", () => {
   });
 });
 
+describe("押しているあいだ撃ち続ける武装", () => {
+  const loops = [...CARDS.values()].flatMap((c) => (isMelee(c.def) || !c.def.loop ? [] : [[c.id, c, c.def.loop] as const]));
+  const volleys = (c: MoveCard, hands: string, frames: number): number => {
+    const r = rig([c.machine, null, 0, null], { dist: 120 });
+    const script = `${ready(r.w.fighters[0]!, c)} ${hands}`;
+    r.play([script], frames);
+    return new Set(r.log.filter((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith(`${c.id}|`)).map((e) => e.f)).size;
+  };
+  test.each(loops)("%s: 連打しているあいだも、押したままと同じように撃ち続ける。1回だけ押せば、決めた数で止まる", (_, c, { from, to, least = 1 }) => {
+    const long = from + (to - from) * 4;
+    const [held, mashed, tapped] = [`A*${long}`, "5*5 A*4 ".repeat(Math.ceil(long / 9)), "5"].map((hands) => volleys(c, hands, 60));
+    expect(held).toBeGreaterThan(least);
+    expect(mashed).toBeGreaterThanOrEqual(held!);
+    expect(tapped).toBe(least);
+  });
+});
+
 describe("技で戻る弾", () => {
   test("積み替えると、銃の弾が全部戻る", () => {
     const { slot, def } = card("ballast.main");

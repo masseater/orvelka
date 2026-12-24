@@ -829,8 +829,9 @@ function lunge(w: World, f: Fighter, d: MeleeDef, s: MeleeStage, scale: number, 
 function again(w: World, f: Fighter, a: ActionDef): boolean {
   const r = a.loop!;
   const c = CARDS.get(a.id)!;
-  const grip = gripped(f.input.btn, c.weapon === "branch" ? c.forks[0]!.press : (c.weapon as Weapon));
-  if ((!grip && f.rounds + 1 >= (r.least ?? 1)) || (r.max !== undefined && f.rounds + 1 >= r.max)) return false;
+  const button = c.weapon === "branch" ? c.forks[0]!.press : (c.weapon as Weapon);
+  const mashed = PRESS[f.input.cmd] === button;
+  if ((!mashed && !gripped(f.input.btn, button) && f.rounds + 1 >= (r.least ?? 1)) || (r.max !== undefined && f.rounds + 1 >= r.max)) return false;
   if (actionsOf(spec(f))[c.slot]?.ammo) {
     if (f.ammo[c.slot]! < 1) return false;
     f.ammo[c.slot]!--;
