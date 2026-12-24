@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "entry": ["*.html", "tools/*.mjs", "tools/*/main.ts"],
+  "includeEntryExports": true,
+  "ignoreExportsUsedInFile": true,
+  "failOnParseError": true,
+  "typeAware": { "enabled": true },
+  "rules": { "private-type-leak": "off" },
+  "duplication": { "threshold": 1 }
+}
