@@ -7,6 +7,8 @@ import type { SavedReplay } from "./save.ts";
 import { Training } from "./training.ts";
 import { unpackWords } from "./words.ts";
 
+export type Log = SavedReplay & Partial<LogEntry>;
+
 export function restart(w: World): void {
   const { fighters, ...fresh } = createWorld(w.setup);
   Object.assign(w, fresh);
@@ -16,7 +18,7 @@ export function restart(w: World): void {
   }
 }
 
-export function* rerun({ setup, words, frames, mode, drill, turns = [] }: SavedReplay & Partial<LogEntry>): Generator<World> {
+export function* rerun({ setup, words, frames, mode, drill, turns = [] }: Log): Generator<World> {
   const w = createWorld(setup);
   const tracks = unpackWords(words, frames);
   const lesson = drill ? new Drill(DRILLS.find((d) => d.id === drill)!, () => "") : null;

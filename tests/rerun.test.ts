@@ -1,20 +1,16 @@
 import { describe, expect, test } from "vitest";
 import { DRILLS, Drill } from "../src/app/drill.ts";
 import type { TrainingOptions } from "../src/app/dummy.ts";
-import type { LogEntry, Turn } from "../src/app/logbook.ts";
-import { rerun, restart } from "../src/app/rerun.ts";
+import type { Turn } from "../src/app/logbook.ts";
+import { type Log, rerun, restart } from "../src/app/rerun.ts";
 import { Training } from "../src/app/training.ts";
-import { packWords } from "../src/app/words.ts";
 import { NEUTRAL } from "../src/sim/input.ts";
-import { type MatchSetup, type World, createWorld } from "../src/sim/state.ts";
+import { type MatchSetup, createWorld } from "../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../src/sim/world.ts";
 import { setupOf } from "./drive.ts";
+import { logOf, played } from "./logs.ts";
 import { Masher } from "./masher.ts";
 
-type Log = Parameters<typeof rerun>[0];
-const logOf = (setup: MatchSetup, tracks: number[][], w: World, more: Partial<LogEntry>): Log => ({
-  name: "", at: 0, setup, words: packWords(tracks), frames: tracks[0]!.length, hash: hashWorld(w), winner: w.winner, seat: 0, rev: 0, kept: false, ...more,
-});
 function ending(log: Log): { hash: number; steps: number } {
   let [hash, steps] = [0, 0];
   for (const w of rerun(log)) {
@@ -52,16 +48,8 @@ function trained(frames: number, resets: readonly number[], changes: Record<numb
 
 describe("対戦ログの再計算", () => {
   test("試合は、記録した入力だけで同じ結果になる", () => {
-    const setup = setupOf(3);
-    const w = createWorld(setup);
     const hands = [1, 2, 3, 4].map((s) => new Masher(s));
-    const tracks: number[][] = [[], [], [], []];
-    for (let i = 0; i < 1500; i++) {
-      const words = hands.map((h) => h.next());
-      words.forEach((v, n) => tracks[n]!.push(v));
-      stepWorld(w, words);
-    }
-    const log = logOf(setup, tracks, w, { mode: "tag" });
+    const log = played(setupOf(3), 1500, () => hands.map((h) => h.next()), { mode: "tag" });
     expect(ending(log)).toEqual({ hash: log.hash, steps: 1500 });
   });
   test("トレーニングは、位置を戻しても、相手と耐久の設定を変えても、同じ結果になる", () => {

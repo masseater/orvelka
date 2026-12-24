@@ -70,6 +70,7 @@ pnpm build
 | 調べること | 手順 |
 | --- | --- |
 | 手触りの差の表 | `node tools/feel.mjs` |
+| 書き出した対戦ログの解析 | `node tools/study/main.ts <ファイル>`(`--cpu=30` で比べる相手に CPU 同士の試合を足す。`--set=inertia.lose.air=0.002` で、同じ操作のまま値を変えたときに進む距離を試算する。ほかに `--machine=halyard`、`--mode=tag,online`、`--since=2026-12-24T18:00+09:00`、`--json=<出力先>`) |
 | CPU 同士の総当たり | `node tools/balance.mjs --write`(結果を [docs/results.md](docs/results.md) に書く) |
 | CPU の判断の重みを変えたときの勝率 | `node tools/spar.mjs "dodge.slip=0.3"`([書き方](docs/definitions.md#cpu-が技を選ぶ手がかり)) |
 | 勝ち負けに効いている CPU の重み | `node tools/sway.mjs`(使い方は同上) |

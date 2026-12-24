@@ -1,0 +1,56 @@
+import { describe, expect, test } from "vitest";
+import { NEUTRAL } from "../src/sim/input.ts";
+import { ST, type MatchSetup } from "../src/sim/state.ts";
+import { SYSTEM } from "../src/tuning.ts";
+import { study } from "../tools/study/sheet.ts";
+import { parse, setupOf } from "./drive.ts";
+import { played } from "./logs.ts";
+import { Masher } from "./masher.ts";
+
+const DUEL: MatchSetup = { stage: 0, seed: 1, slots: [{ machine: 0, burst: 0 }, null, { machine: 2, burst: 0 }, null] };
+const SCRIPT = parse("5*60 8C 8 8C 8*20 5 5C*9 5*40 6 5 6 5*90 5A 5*60");
+const trail: { st: number; x: number; z: number }[] = [];
+const flight = played(DUEL, SCRIPT.length, (i) => [SCRIPT[i]!, NEUTRAL, NEUTRAL, NEUTRAL], { mode: "solo", own: [0] }, (w) => {
+  const { st, x, z } = w.fighters[0]!;
+  trail.push({ st, x, z });
+});
+const seatOf = (edits?: Parameters<typeof study>[1]) => study(flight, edits).seats[0]!;
+
+describe("対戦ログの解析", () => {
+  test("移動の1区間は、その間に実際に続いた長さと、進んだ距離になる", () => {
+    const dash = seatOf().legs.find((l) => l.way === "dash")!;
+    const during = trail.slice(dash.at - 1, dash.at - 1 + dash.n);
+    const [from, to] = [trail[dash.at - 2]!, during.at(-1)!];
+    expect(new Set(during.map((q) => q.st))).toEqual(new Set([ST.dash]));
+    expect([from.st, trail[dash.at - 1 + dash.n]!.st]).not.toContain(ST.dash);
+    expect(dash.far).toBeCloseTo(Math.hypot(to.x - from.x, to.z - from.z), 9);
+  });
+  test("着地の硬直に入れて消えたステップを、出なかった操作に数える", () => {
+    const { asks, lands } = seatOf();
+    expect(lands).toHaveLength(1);
+    expect(asks["land>step"]).toMatchObject({ n: 1, lost: 1 });
+    expect(asks["rise>dash"]).toMatchObject({ n: 1, lost: 0 });
+    expect(asks["ground>main"]).toMatchObject({ n: 1, lost: 0 });
+  });
+  test("値を変えた試算は、同じ操作で進む距離の差になり、元の値は残る", () => {
+    const { air } = SYSTEM.inertia.lose;
+    const hop = (value: number) => seatOf([["inertia.lose.air", value]]).legs.find((l) => l.way === "hop")!;
+    expect(hop(air).tried).toBe(hop(air).far);
+    expect(hop(0).tried).toBeGreaterThan(hop(0).far + 1);
+    expect(hop(air * 4).tried).toBeLessThan(hop(0).far - 1);
+    expect(SYSTEM.inertia.lose.air).toBe(air);
+    expect(() => seatOf([["inertia.none", 1]])).toThrow("inertia.none");
+  });
+  test("与えたダメージは、連続技へは全て、武装へもほぼ全て分かれる", () => {
+    const hands = [1, 2, 3, 4].map((s) => new Masher(s));
+    const log = played(setupOf(3), 3600, () => hands.map((h) => h.next()), { mode: "tag", own: [0] });
+    const sheet = study(log);
+    const total = (list: readonly number[]): number => list.reduce((n, v) => n + v, 0);
+    const dealt = total(sheet.seats.map((s) => s.dealt));
+    expect(sheet.ok).toBe(true);
+    expect(study({ ...log, hash: log.hash + 1 }).ok).toBe(false);
+    expect(dealt).toBeGreaterThan(500);
+    expect(total(sheet.chains.map((c) => c.dmg))).toBeCloseTo(dealt, 6);
+    expect(total(sheet.seats.flatMap((s) => s.uses.map((u) => u.dmg)))).toBeGreaterThan(dealt * 0.95);
+  });
+});
