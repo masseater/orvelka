@@ -1,0 +1,23 @@
+name: probe
+on:
+  push:
+    branches: [claude/ci-gpu]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  font:
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: |
+          for _ in 1 2 3; do timeout 90 sh -c 'sudo apt-get update -qq && apt-get download -qq fonts-ipafont-gothic' && break; done
+          dpkg-deb -x fonts-ipafont-gothic_*.deb "$HOME/.local/share/fonts"
+          fc-list | grep IPAGothic
+        working-directory: ${{ runner.temp }}
+      - run: fc-match "sans-serif:lang=ja"; fc-match IPAGothic; fc-match IPAPGothic; time fc-list | wc -l
