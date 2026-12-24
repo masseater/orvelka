@@ -389,13 +389,9 @@ export function planOf(machine: number): Plan {
     const list = arms.map((a) => trackOf(machine, a, arms, pace, frame));
     return { k, fire: frame.fire, list, high: needOf(list.map(partsOf)) * k, chip: Math.min(1, ...list.flatMap((t) => t.chips.map((c) => c.k))) * k };
   };
-  const settle = (axis: number) => draw(axis, SCALES.find((k) => draw(axis, k).high <= room) ?? SCALES.at(-1)!);
-  let best = settle(AXES[0]!);
-  for (const axis of AXES.slice(1)) {
-    if (best.chip >= LEAST) break;
-    const next = settle(axis);
-    if (next.chip > best.chip) best = next;
-  }
+  const drafts = AXES.map((axis) => draw(axis, SCALES.find((k) => draw(axis, k).high <= room) ?? SCALES.at(-1)!));
+  const clear = drafts.filter((d) => d.chip >= LEAST);
+  const best = clear.find((d) => d.list.every((t) => t.timings.every((q) => q.y > 0))) ?? clear[0] ?? drafts.reduce((p, q) => (q.chip > p.chip ? q : p));
   const { k, fire, list } = best;
   return { k, fire, tracks: rowsOf(list, HEAD / k, room / k), blocks: blocksOf(machine) };
 }
