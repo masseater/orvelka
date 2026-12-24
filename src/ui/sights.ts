@@ -1,4 +1,4 @@
-import { type Fighter, type World, alive, isStray } from "../sim/state.ts";
+import { type Fighter, type World, alive } from "../sim/state.ts";
 import { lockState } from "../sim/shots.ts";
 import { segmentHit } from "../sim/stage.ts";
 import { SYSTEM } from "../tuning.ts";
@@ -10,6 +10,7 @@ import { vigour } from "./hull.ts";
 import { LOCK } from "./marks.ts";
 import { ALERT, BODY, GOLD, INK, NEAR, SALT, alpha } from "./palette.ts";
 import { RELOAD, STATES, type State, badge, trace } from "./signs.ts";
+import { LINGER, Tally } from "./tally.ts";
 import { type Threat, beatOf, hueOf, worst } from "./threats.ts";
 
 interface Spot {
@@ -21,8 +22,6 @@ interface Spot {
 const RIM: readonly (readonly [number, number, number])[] = [[0, 0, -0.35], [45, 0.29, -0.29], [90, 0.43, 0], [120, 0.36, 0.13], [150, 0.262, 0.3], [165, 0.2, 0.415], [180, 0, 0.415]];
 const EAVE = 160;
 const SPLIT = Math.cos(0.4);
-const CHAIN = 110;
-const LINGER = 56;
 const CALLS = { safe: "ムテキ", decoy: "オトリ", hidden: "シャヘイ", mired: "ドンソク" } satisfies Partial<Record<State, string>>;
 
 function around(bearing: number, vw: number, vh: number): [number, number] {
@@ -38,7 +37,7 @@ export class Sights {
   private frames = 0;
   private lockAge = 0;
   private last = -1;
-  private combo = { hits: 0, dmg: 0, age: 999 };
+  private readonly tally = new Tally();
   private ring = { x: 0, y: 0, left: false };
   private readonly notch = new Map<number, [number, number]>();
   private readonly ahead: Ahead;
@@ -53,17 +52,10 @@ export class Sights {
   tick(w: World, me: Fighter): void {
     this.frames++;
     this.lockAge++;
-    this.combo.age++;
+    this.tally.tick(w, me);
     if (me.target !== this.last) {
       this.last = me.target;
       this.lockAge = 0;
-    }
-    for (const e of w.events) {
-      if (e.t !== "hit" || e.b !== me.slot || isStray(w, e)) continue;
-      if (this.combo.age > CHAIN) this.combo = { hits: 0, dmg: 0, age: 0 };
-      this.combo.hits++;
-      this.combo.dmg += e.v;
-      this.combo.age = 0;
     }
   }
 
@@ -281,9 +273,10 @@ export class Sights {
   }
 
   chain(vw: number, vh: number): void {
-    const { b, combo: c } = this;
+    const { b } = this;
     const { g } = b;
-    if (c.age > LINGER || c.hits === 0) return;
+    const c = this.tally.shown(this.last);
+    if (!c) return;
     g.globalAlpha = Math.min(1, (LINGER - c.age) / 12);
     const pop = Math.max(0, 1 - c.age / 7);
     const size = 62 + pop * 12;
