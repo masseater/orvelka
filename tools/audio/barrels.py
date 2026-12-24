@@ -2,8 +2,9 @@ from arms import HEAVY, PUFF, RIFLE, WIRE, hiss, launch, pew
 from bank import sound
 from craft import CLICK, SPLASH
 from dsp import eq
-from fx import decay, layer, swell, take, vol
-from hits import GOOD, iron
+from fx import back, bend, decay, layer, swell, take, vol
+from hits import GOOD, STOMP, iron
+from stock import SR, reach
 
 GLASS = [("f:255651", -5.1), ("f:255654", -3.05), ("f:255650", -4.11)]
 SHUTTER = [("f:404844", 1.94), ("f:409093", 2.78), ("f:409094", 3.07)]
@@ -148,3 +149,26 @@ def surge(i, r):
     spill = vol(eq(take(["f:417992", "f:404829", "f:417992"][i], 1.0, semi=[-3, -2, 1][i], tail=0.4), ("hp", 160), ("lp", 11000)), [(0, -4), (0.06, 0), (0.9, -28)])
     bow = vol(eq(take("f:376799", 1.0, at=[0.8, 12.0, 6.2][i], semi=-2 - i, tail=0.4), ("hp", 90), ("lp", 9000)), [(0, -14), (0.12, 0), (0.4, -7), (1.0, -34)])
     return layer((sweep, -4), (sheet, 0, 20), (spill, -3, 35), (bow, -9, 25))
+
+
+@sound(-16, 2, 0.66, glue=1.6, drive=2)
+def gather(i, r):
+    span = 0.567
+    air = vol(hiss(r, [(0, 380), (0.3, 1200), (span, 3900)], span, 0.8, "f:398077"), [(0, -26), (0.3, -9), (span, 0)])
+    bronze = swell(back(take(["f:375551", "f:375552"][i], 1.2, semi=-5 - i, tail=0.6))[-int(span * SR):], span, 1.6)
+    horn = swell(take(["f:99630", "f:420716"][i], span, at=[1.0, 1.4][i], semi=[-9, reach("ship", "D3") - 3][i], tail=0.004), span, 2.2)
+    draw = vol(eq(take("f:386371", span, semi=-9 - i, tail=0.004)[::-1], ("hp", 260), ("lp", 6000)), [(0, -20), (span, 0)])
+    return layer((air, 0), (draw, -5), (eq(horn, ("lp", 900)), -11), (bronze, -13))
+
+
+@sound(-12, 2, 1.9, glue=2, drive=4)
+def pulse(i, r):
+    crack = eq(take(HEAVY[i], 0.2, semi=-6, tail=0.12), ("hp", 220), ("high", 3500, 3))
+    boom = decay(take("f:187767", 1.6, hit=i, semi=-7, tail=0.8, skip=0.02), 1.5)
+    low = decay(eq(take("f:251759", 1.4, semi=-7 + i), ("lp", 260), ("bell", 46, 5, 1)), 1.2, 0.06)
+    horn = bend(take(["f:99630", "f:420716"][i], 1.6, at=[1.0, 1.4][i], semi=[-6, reach("ship", "D3")][i], tail=0.3), [(0, 1.5), (0.09, 0), (0.7, 0), (1.3, -4)], 1.3)
+    horn = vol(eq(horn, ("lp", 3400)), [(0, -10), (0.03, 0), (0.5, -3), (1.3, -34)])
+    gong = decay(eq(take("f:375557", 1.7, at=0.05, semi=-8 + i, tail=0.8), ("lp", 4200)), 1.7)
+    ring = vol(hiss(r, [(0, 3600), (0.2, 1900), (0.6, 800), (1.1, 300)], 1.1, 1.3, "f:398077"), [(0, -14), (0.03, 0), (0.4, -4), (1.1, -36)])
+    foot = decay(take(STOMP[i], 0.5, hit=i, semi=-6, tail=0.25), 0.5)
+    return layer((crack, -5), (boom, 0), (low, 1), (horn, 0, 8), (gong, -5), (ring, -3, 6), (foot, -4))

@@ -3,9 +3,15 @@ import type { SoundName } from "./names.ts";
 
 interface Sheet {
   mark: number;
-  sounds: Record<SoundName, [number, number][]>;
+  sounds: Partial<Record<SoundName, [number, number][]>>;
   loops: string[];
   halls: [number, number, number][];
+}
+
+interface Reel {
+  tape: AudioBuffer;
+  late: number;
+  sheet: Sheet;
 }
 
 export interface Cue {
@@ -63,37 +69,37 @@ export function slip(tape: AudioBuffer, mark: number): number {
   return at / tape.sampleRate - mark;
 }
 
+async function wind(name: string, priority: RequestPriority): Promise<Reel> {
+  const [sheet, tape] = await Promise.all([
+    grab(fileOf(`audio/${name}.json`), (r) => r.json() as Promise<Sheet>, priority),
+    grab(fileOf(`audio/${name}.mp3`), (r) => r.arrayBuffer().then(decode), priority),
+  ]);
+  return { sheet, tape, late: slip(tape, sheet.mark) };
+}
+
 export class Bank {
   readonly opened: Promise<void>;
-  private sheet: Sheet | null = null;
-  private tape: AudioBuffer | null = null;
-  private late = 0;
+  private reels: Reel[] = [];
   private last = new Map<SoundName, number>();
   private voices: Voice[] = [];
 
-  constructor(name: "cues" | "sfx", turn?: Promise<unknown>) {
-    this.opened = turn ? turn.then(() => this.open(name, "low")) : this.open(name, "high");
+  constructor(names: readonly string[], turn?: Promise<unknown>) {
+    this.opened = turn ? turn.then(() => this.open(names, "low")) : this.open(names, "high");
     this.opened.catch(() => undefined);
   }
 
-  private async open(name: string, priority: RequestPriority): Promise<void> {
-    const [sheet, tape] = await Promise.all([
-      grab(fileOf(`audio/${name}.json`), (r) => r.json() as Promise<Sheet>, priority),
-      grab(fileOf(`audio/${name}.mp3`), (r) => r.arrayBuffer().then(decode), priority),
-    ]);
-    this.sheet = sheet;
-    this.late = slip(tape, sheet.mark);
-    this.tape = tape;
+  private async open(names: readonly string[], priority: RequestPriority): Promise<void> {
+    this.reels = await Promise.all(names.map((n) => wind(n, priority)));
   }
 
   get ready(): boolean {
-    return this.tape !== null;
+    return this.reels.length > 0;
   }
 
   hall(c: BaseAudioContext, k: number): AudioBuffer {
-    const [at, dur, scale] = this.sheet!.halls[k]!;
-    const tape = this.tape!;
-    const from = Math.round((at + this.late) * tape.sampleRate);
+    const { sheet, tape, late } = this.reels.find((r) => r.sheet.halls.length)!;
+    const [at, dur, scale] = sheet.halls[k]!;
+    const from = Math.round((at + late) * tape.sampleRate);
     const n = Math.round(dur * tape.sampleRate);
     const b = c.createBuffer(2, n, tape.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
@@ -108,11 +114,12 @@ export class Bank {
     const to = "head" in lane ? lane.head : lane;
     const after = "head" in lane ? lane.nodes : [];
     const free = (): void => after.forEach((n) => n.disconnect());
-    const rows = this.sheet?.sounds[name];
-    if (!rows || !this.tape) {
+    const reel = this.reels.find((r) => r.sheet.sounds[name]);
+    if (!reel) {
       free();
       return null;
     }
+    const rows = reel.sheet.sounds[name]!;
     const now = c.currentTime;
     const worth = cue.loop ? 9 : cue.gain ?? 1;
     this.voices = this.voices.filter((v) => v.ends > now);
@@ -132,13 +139,13 @@ export class Bank {
     this.last.set(name, k);
     const [at, dur] = rows[k % rows.length]!;
     const node = c.createBufferSource();
-    node.buffer = this.tape;
+    node.buffer = reel.tape;
     const rate = (cue.rate ?? 1) * (cue.tune ?? (cue.loop || cue.pick !== undefined ? 1 : 0.972 + Math.random() * 0.056));
     node.playbackRate.value = rate;
     const gain = c.createGain();
     gain.gain.value = (cue.gain ?? 1) * (cue.loop ? 1 : 0.92 + Math.random() * 0.16);
     node.connect(gain).connect(to);
-    const from = at + this.late;
+    const from = at + reel.late;
     const t = now + (cue.at ?? 0);
     if (cue.loop) {
       node.loop = true;

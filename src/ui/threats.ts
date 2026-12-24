@@ -27,6 +27,7 @@ const BREW = 12;
 const STRAY = 40;
 const NEAR = 160;
 const CREEP = 0.1;
+export const AGAIN = "+";
 const RANK = ["melee", "laser", "missile", "shot", "mine", "lock"];
 
 export const hueOf = (t: Threat): string => (t.wait || t.kind === "lock" ? GOLD : ALERT);
@@ -96,7 +97,7 @@ export function threatsTo(w: World, me: Fighter): Threat[] {
     }
     const mine = s.target === me.slot;
     if (lured && s.track && mine) continue;
-    const key = `s${s.owner}${s.source}`;
+    const key = `s${s.owner}${s.source}${d.phases?.some((p) => p.seek && s.age >= p.from) ? AGAIN : ""}`;
     if (d.kind === "laser") {
       tell("laser", s, (road) => (mine ? sweeps(w, s, road) : road === go ? sweeps(w, s, road, 0.2, wayOf(s.target)) : Infinity), key, s.owner);
       continue;

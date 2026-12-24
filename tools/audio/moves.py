@@ -184,6 +184,38 @@ def spent(i, r):
     return layer((rotor, -7), (latch, 1, 0), (drop, 2, 95), (vent, -5, 102))
 
 
+@sound(-18, 2, 0.75, glue=1.6, drive=2)
+def breech(i, r):
+    lever = decay(eq(take("f:340636", 0.2, at=0.066, semi=-6 - 2 * i, tail=0.08), ("hp", 170), ("lp", 9000)), 0.2)
+    latch = decay(eq(take(["f:386203", "f:386206"][i], 0.12, semi=-2 + i, tail=0.05), ("hp", 420)), 0.1)
+    slide = vol(eq(take("f:340632", 0.24, at=[0.26, 0.72][i], semi=2 + i, tail=0.05), ("hp", 320), ("lp", 7500)), [(0, -16), (0.05, -6), (0.17, 0), (0.24, -10)])
+    vent = vol(eq(take("f:386371", 0.36, semi=-1 + i, tail=0.2), ("hp", 900), ("lp", 10000)), [(0, 0), (0.07, -5), (0.34, -34)])
+    stop = decay(take(STOMP[i], 0.4, hit=i, semi=1 + i, tail=0.2), 0.3)
+    case = [(decay(eq(iron(GOOD[(i + 2 + 3 * k) % len(GOOD)], 0.3, 3 - 2 * k + i, 0.2), ("hp", 420), ("bell", 1050, -4, 1.4)), 0.24), -11 - 4 * k, 330 + 92 * k) for k in range(2)]
+    return layer((lever, 2), (latch, -5, 24), (slide, -7, 70), (stop, 1, 238), (vent, -8, 250), *case)
+
+
+@sound(-15.5, 2, 0.8, glue=1.8, drive=3)
+def ram(i, r):
+    knock = decay(eq(take("f:386196", 0.24, at=0.12, semi=-7 + i, tail=0.1), ("hp", 140)), 0.16)
+    push = vol(eq(take("f:340632", 0.14, at=[0.3, 0.75][i], semi=2 + i, tail=0.04), ("hp", 220), ("lp", 7000)), [(0, -14), (0.08, 0), (0.14, -8)])
+    slam = decay(take("f:48980", 0.8, at=0.035, semi=-2 - i, tail=0.4), 0.7)
+    foot = decay(take(STOMP[i], 0.5, hit=i, semi=-4 - i, tail=0.25), 0.5)
+    low = decay(eq(take("f:189778", 0.5, hit=i, semi=-7), ("lp", 230), ("bell", 62, 4, 1)), 0.34)
+    ring = iron(GOOD[(i * 2 + 1) % len(GOOD)], 0.7, -8 + i, 0.45)
+    lock = decay(eq(take(["f:386206", "f:386203"][i], 0.2, semi=-4, tail=0.08), ("hp", 380)), 0.16)
+    return layer((knock, -4), (push, -8, 24), (slam, 0, 96), (foot, -1, 96), (low, 0, 96), (ring, -7, 98), (lock, -5, 205))
+
+
+@sound(-16, 3, 0.42, glue=1.6, drive=3)
+def rouse(i, r):
+    spark = decay(eq(take(["f:386206", "f:386207", "f:386203"][i], 0.08, semi=6 - i, tail=0.03), ("hp", 1200)), 0.06)
+    lit = vol(eq(take("f:421589", 0.36, at=[6.2, 9.5, 6.2][i], semi=6 - i, tail=0.16), ("hp", 500), ("lp", 9000)), [(0, 0), (0.08, -3), (0.34, -30)])
+    pop = decay(eq(take(PUFF[i % 4], 0.3, semi=5 - i, tail=0.12), ("hp", 90), ("lp", 2600)), 0.2)
+    jet = thrust(i, 0.34, [(0, -2), (0.07, 9), (0.34, 5)], [(0, -26), (0.06, 0), (0.14, -4), (0.34, -34)], 700, 10000)
+    return layer((spark, -3), (pop, -3, 34), (lit, 0, 34), (jet, 0, 40))
+
+
 def bed(x):
     return x / 10 ** (rms(x) / 20)
 

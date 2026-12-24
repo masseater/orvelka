@@ -11,6 +11,7 @@ interface Sheet { sounds: Record<string, [number, number][]>; halls: number[][] 
 const sheet = (name: string): Sheet => JSON.parse(readFileSync(new URL(`../public/audio/${name}.json`, import.meta.url), "utf8")) as Sheet;
 const cues = sheet("cues").sounds;
 const fight = sheet("sfx").sounds;
+const more = sheet("more").sounds;
 const arms = new Set([...CARDS.values()].flatMap(({ id, def }) => [...shotsOf(def), ...("barrier" in def && def.barrier?.split ? [def.barrier.split] : [])].map((s) => armOf(id, s.look))));
 
 describe("音", () => {
@@ -27,8 +28,10 @@ describe("音", () => {
     expect(Object.values(BLIPS).filter((name) => !cues[name])).toEqual([]);
     expect(cues.count!.length).toBeGreaterThan(1);
   });
-  it("名前の表と、2つの束の中身が合っている", () => {
-    expect(new Set([...Object.keys(cues), ...Object.keys(fight)])).toEqual(new Set(SOUNDS));
+  it("名前の表と、3つの束の中身が合っている", () => {
+    expect(new Set([...Object.keys(cues), ...Object.keys(fight), ...Object.keys(more)])).toEqual(new Set(SOUNDS));
+    expect(Object.keys(more).filter((name) => fight[name])).toEqual([]);
+    expect(sheet("sfx").halls.length).toBeGreaterThan(0);
   });
   it("どの武装の弾にも、撃つ音がある(無ければ src/audio/guns.ts の GUNS に近い音の行を足し、音の担当へ伝える)", () => {
     expect([...arms].filter((arm) => !arm.endsWith("|laser") && !GUNS[arm] && !isSound(arm.split("|")[1]!))).toEqual([]);

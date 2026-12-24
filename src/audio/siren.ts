@@ -1,4 +1,4 @@
-import type { Threat } from "../ui/threats.ts";
+import { AGAIN, type Threat } from "../ui/threats.ts";
 
 export interface Shout {
   threat: Threat;
@@ -14,6 +14,7 @@ const SPENT = 8;
 type Attack = keyof typeof DODGE;
 const isAttack = (kind: Threat["kind"]): kind is Attack => kind in DODGE;
 const faint = ({ kind, wait }: Threat): boolean => kind === "lock" || (!!wait && (kind === "shot" || kind === "missile"));
+const returns = (key: string): boolean => key.endsWith(AGAIN);
 const stares = ({ kind, key }: Threat): boolean => kind === "lock" || key.startsWith("b");
 
 export class Siren {
@@ -28,7 +29,7 @@ export class Siren {
     };
     const raise = (threat: Threat, key: string, voice: string, kept: number, stage: number, hush: number): void => {
       this.told.set(key, { stage: Math.max(kept, stage), seen: t });
-      if (stage <= kept || t - (this.rung.get(voice) ?? -SPENT) < hush) return;
+      if (stage <= kept || (stage === 1 && returns(key)) || t - (this.rung.get(voice) ?? -SPENT) < hush) return;
       this.rung.set(voice, t);
       out.push({ threat, now: stage === 2 });
     };
@@ -36,7 +37,7 @@ export class Siren {
       if (faint(threat)) continue;
       const { kind, key, by, due, wait } = threat;
       const kept = heard(key, LAPSE.attack);
-      const stage = !wait && isAttack(kind) && due <= DODGE[kind] + (kept ? 0 : NIGH) ? 2 : 1;
+      const stage = !wait && isAttack(kind) && due <= DODGE[kind] + (kept || returns(key) ? 0 : NIGH) ? 2 : 1;
       raise(threat, key, `${kind}${by}${stage}`, kept, stage, HUSH.attack);
     }
     const eyes = threats.filter(stares);

@@ -176,6 +176,15 @@ def missile(i, r):
     return layer((kick, -1), (motor, -2, 8), (burn, -3, 8))
 
 
+@sound(-15.5, 3, 0.5, glue=1.6, drive=2)
+def seek(i, r):
+    fins = [(decay(eq(take(["f:386206", "f:386207", "f:386203"][(i + k) % 3], 0.12, semi=5 + 2 * k, tail=0.05), ("hp", 900)), 0.08), -3 + k, 44 * k) for k in range(3)]
+    whistle = bend(take(["f:186933", "f:140726", "f:140725"][i], 0.9, at=[0.02, 0.03, 0.1][i], tail=0.1), [(0, -13), (0.12, -8), (0.3, 1), (0.42, 3)], 0.42)
+    whistle = vol(eq(whistle, ("hp", 600)), [(0, -20), (0.06, -6), (0.24, 0), (0.33, -2), (0.42, -34)])
+    turn = vol(eq(bend(take("f:340512", 1.0, at=0.2 + 0.2 * i, tail=0.02), [(0, -4), (0.34, 9), (0.42, 10)], 0.42), ("hp", 420), ("lp", 9000)), [(0, -14), (0.05, -4), (0.28, 0), (0.42, -34)])
+    return layer(*fins, (whistle, -1, 14), (turn, -5, 10))
+
+
 @sound(-15.5, 3, 1.1, drive=2)
 def hook(i, r):
     pop = eq(launch(0.4, 3 + i, 0.3), ("lp", 3600))

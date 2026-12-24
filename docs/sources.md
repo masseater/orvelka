@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 187本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 195本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -35,6 +35,7 @@
 | [pandora huuto1.wav](https://freesound.org/s/45603/) | jukkis111 |
 | [pandora huuto2.wav](https://freesound.org/s/45604/) | jukkis111 |
 | [pandora huuto3.wav](https://freesound.org/s/45605/) | jukkis111 |
+| [Metal Door Slam_SoundSmith.wav](https://freesound.org/s/48980/) | Lunardrive |
 | [swosh-08.flac - "stick cutting air"](https://freesound.org/s/59995/) | qubodup |
 | [Swoosh 15 Windy](https://freesound.org/s/60002/) | qubodup |
 | [Loud Swosh 16](https://freesound.org/s/60003/) | qubodup |
@@ -52,9 +53,12 @@
 | [ball tap catch basketball.wav](https://freesound.org/s/88499/) | shakaharu |
 | [Woosh_northern87](https://freesound.org/s/88532/) | northern87 |
 | [steam_burst.wav](https://freesound.org/s/90143/) | pengo_au |
+| [foghorn.wav](https://freesound.org/s/99630/) | tec studios |
 | [MrM_OldAutoFocus_Nikon2020.wav](https://freesound.org/s/116608/) | mrmccormack |
 | [Canon G9.wav](https://freesound.org/s/124032/) | Sempoo |
 | [Depressurization of the brakes of a train.mp3](https://freesound.org/s/140036/) | Oscar de Ávila |
+| [whistlingrocket_3.wav](https://freesound.org/s/140725/) | j1987 |
+| [tiny_rocket.wav](https://freesound.org/s/140726/) | j1987 |
 | [starting2.wav](https://freesound.org/s/141534/) | escortmarius |
 | [huge_hammer.aif](https://freesound.org/s/146257/) | Ferdinger |
 | [Mk 46 30mm gun - single shot](https://freesound.org/s/162258/) | qubodup |
@@ -67,6 +71,7 @@
 | [CrashingMetalAndGlass.wav](https://freesound.org/s/177959/) | Sclolex |
 | [kitchen window 15 - 3.2.11.wav](https://freesound.org/s/182904/) | toiletrolltube |
 | [living room window 7 - 3.2.11.wav](https://freesound.org/s/182912/) | toiletrolltube |
+| [rocket-whistle.wav](https://freesound.org/s/186933/) | ReadeOnly |
 | [Hovercraft Loop.flac](https://freesound.org/s/187684/) | qubodup |
 | [F-15 Launch.flac](https://freesound.org/s/187708/) | qubodup |
 | [Cannon Shot](https://freesound.org/s/187767/) | qubodup |
@@ -106,6 +111,7 @@
 | [Metallic_Smash.wav](https://freesound.org/s/340566/) | mickyman5000 |
 | [Factory_Crane_Bang.wav](https://freesound.org/s/340632/) | mickyman5000 |
 | [Factory_Crane_Roll_Long.wav](https://freesound.org/s/340633/) | mickyman5000 |
+| [Flail_Mower_Creaky_Handle.wav](https://freesound.org/s/340636/) | mickyman5000 |
 | [Laser_Machine_Move_Away_Fast.wav](https://freesound.org/s/340646/) | mickyman5000 |
 | [JCB_Hydraulic_Power_Steering.wav](https://freesound.org/s/340686/) | mickyman5000 |
 | [JCB_Bucket_Rotating_2.wav](https://freesound.org/s/340731/) | mickyman5000 |
@@ -126,6 +132,8 @@
 | [freno tren.wav](https://freesound.org/s/367438/) | lluiset7 |
 | [VSH-09-fist-thump-metal pipe-med.wav](https://freesound.org/s/369082/) | newagesoup |
 | [VSH-24-knuckle-thump-metal pipe-long.wav](https://freesound.org/s/369094/) | newagesoup |
+| [Gong (gong_scrape_2.wav)](https://freesound.org/s/375551/) | Samulis |
+| [Gong (gong_scrape_3.wav)](https://freesound.org/s/375552/) | Samulis |
 | [Gong (gong_smack_2.wav)](https://freesound.org/s/375554/) | Samulis |
 | [Gong (gong_smack_low_1.wav)](https://freesound.org/s/375557/) | Samulis |
 | [Crashing Waves into Rocks 1](https://freesound.org/s/376799/) | amholma |

@@ -33,6 +33,7 @@ def decode(path):
 
 DESK = ["move", "ok", "leave", "no", "join", "muster", "adrift", "depart"]
 BOTH = ["count", "gauge"]
+MORE = ["breech", "gather", "pulse", "ram", "rouse", "seek"]
 
 
 def bind(source, target, stem, table, halls=()):
@@ -75,22 +76,22 @@ def bind(source, target, stem, table, halls=()):
     err = y[shift : shift + n] - x[:n]
     print(f"{stem} {len(sounds)}種 {len(x) / SR:.1f}秒 {os.path.getsize(path) / 1e6:.2f}MB ずれ{shift}標本 差{20 * np.log10(np.sqrt((err**2).mean()) / np.sqrt((x**2).mean())):.1f}dB")
     json.dump(dict(mark=MARK, sounds=sounds, loops=loops, halls=rooms), open(os.path.join(target, f"{stem}.json"), "w"), separators=(",", ":"))
-    return sounds
 
 
 def main():
     from sfx import SOUNDS
 
-    source, target = sys.argv[1:3]
+    source, target, *only = sys.argv[1:]
     os.makedirs(target, exist_ok=True)
-    cues = bind(source, target, "cues", {n: SOUNDS[n] for n in DESK + BOTH})
-    fight = bind(source, target, "sfx", {n: s for n, s in SOUNDS.items() if n not in DESK}, HALLS)
-    sounds = cues | fight
-    names = "".join(f'  "{n}",\n' for n in sorted(sounds))
+    apart = {*DESK, *MORE}
+    tapes = {"cues": (DESK + BOTH, ()), "sfx": ([n for n in SOUNDS if n not in apart], HALLS), "more": (MORE, ())}
+    for stem in only or tapes:
+        names, halls = tapes[stem]
+        bind(source, target, stem, {n: SOUNDS[n] for n in names}, halls)
+    names = "".join(f'  "{n}",\n' for n in sorted(SOUNDS))
     with open(os.path.join(os.path.dirname(__file__), "../../src/audio/names.ts"), "w") as f:
         f.write(f"export const SOUNDS = [\n{names}] as const;\nexport type SoundName = (typeof SOUNDS)[number];\n")
 
 
 if __name__ == "__main__":
-
     main()
