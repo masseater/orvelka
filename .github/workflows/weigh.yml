@@ -11,31 +11,24 @@ defaults:
     shell: bash
 
 jobs:
-  weigh:
-    runs-on: macos-15
+  windows:
+    runs-on: windows-2025
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        what: ["1920x1080 mid 0.5 1", "1920x1080 mid 1 0", "1920x1080 mid 0.7 1"]
     steps:
       - run: |
           git init -q me
           git -C me fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git -C me checkout -q FETCH_HEAD
-      - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
-      - run: |
-          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
-          echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
+      - run: npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0 webgpu@0.6.2
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: |
-          read -r size quality scale stage query <<< "${{ matrix.what }}"
-          QUERY=$query node me/pair.mjs "$PWD/me/site" was,mid,now,one "$size" "$quality" "$scale" "$stage" 3
-        env:
-          CHANNEL: chrome
-      - run: |
-          read -r size quality scale stage query <<< "${{ matrix.what }}"
-          TRACE=1 MODES=base,onesubmit node me/knock.mjs "$PWD/me/site" "$size" "$quality" "$scale" "$stage" 10
-        env:
-          CHANNEL: chrome
+      - run: node me/dawn.mjs me/book.json
+      - run: node me/dawn.mjs me/book.json "disable-dawn-features=use_dxc"
+        if: always()
+      - run: node me/chrome.mjs "$PWD/me/site" now
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shot
+          path: me/shot.png
