@@ -1087,11 +1087,11 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
   const t = await begin(opened, { size });
   const all = [];
   let count = 0;
-  const look = async (where, fonts = [""]) => {
+  const look = async (where, fonts = [BROAD, ""]) => {
     await t.settle();
     count++;
     for (const font of fonts) {
-      if (fonts.length > 1) await t.page.evaluate((name) => {
+      await t.page.evaluate((name) => {
         document.documentElement.style.setProperty("--body", name);
         dispatchEvent(new Event("resize"));
       }, font);
@@ -1130,7 +1130,7 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
       for (const _ of machines) {
         const { title, rows } = await t.page.evaluate(() => ({ title: window.orvelka.sheet.spec.title, rows: window.orvelka.sheet.spec.rows.length }));
         for (let i = 0; i < rows; i++) {
-          await look(`紹介 ${title} ${(await t.row()).label}`, [BROAD, ""]);
+          await look(`紹介 ${title} ${(await t.row()).label}`);
           await t.press("ArrowDown");
         }
         await t.press("ArrowRight");

@@ -1,5 +1,5 @@
 import type { Prompt } from "../app/devices.ts";
-import { type Hint, type Menu, type Row, type Spec, type Grid, turns } from "../app/menu.ts";
+import { type Hint, type Menu, type Row, type Grid, turns } from "../app/menu.ts";
 import { icon } from "./icons.ts";
 import { esc } from "./panels.ts";
 
@@ -192,8 +192,7 @@ export class Sheet {
       return;
     }
     let grown = put(this.top, s.top ?? `<h1 class="draft">${esc(s.title)}</h1>`);
-    this.el.classList.toggle("told", !!s.lead || s.rows.some((r) => r.lead));
-    grown = put(this.lead, this.note(s)) || grown;
+    grown = put(this.lead, this.note()) || grown;
     grown = put(this.body, s.body ?? "") || grown;
     grown = this.rows(s.rows, fresh, s.start ? p.start : "") || grown;
     this.pen();
@@ -212,10 +211,10 @@ export class Sheet {
     if (table && menu.cell) this.fleet.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
   }
 
-  private note(s: Spec): string {
+  private note(): string {
     const { armed, word, done, row } = this.menu;
     const grave = armed && row?.sure ? row.sure : word || (row?.entry ? "" : (row?.off ?? ""));
-    return grave ? `${icon(!armed && word && done ? "done" : "warn")}<span>${esc(grave)}</span>` : esc(row?.lead || s.lead || "");
+    return grave ? `${icon(!armed && word && done ? "done" : "warn")}<span>${esc(grave)}</span>` : "";
   }
 
   private rows(list: readonly Row[], fresh: boolean, start: string): boolean {

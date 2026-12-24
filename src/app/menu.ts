@@ -41,7 +41,6 @@ export interface Row {
   id: string;
   label: string;
   sub?: string;
-  lead?: string;
   value?: () => string;
   change?: (d: 1 | -1) => void;
   act?: () => void;
@@ -64,7 +63,6 @@ export interface Row {
 export interface Spec {
   title: string;
   rows: Row[];
-  lead?: string;
   top?: string;
   body?: string;
   kind?: "title" | "wide" | "result" | "room";

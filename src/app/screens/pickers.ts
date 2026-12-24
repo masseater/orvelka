@@ -11,7 +11,6 @@ export interface Choice {
   id: string;
   label: string;
   head?: string;
-  lead?: string;
   off?: string;
   at: () => number;
   set: (v: number) => void;
@@ -53,7 +52,7 @@ export function machineRow(app: App, c: Choice, { seat, keys }: { seat?: Seat; k
     },
     value: () => {
       const k = drawn();
-      return k ? `? ${text(app.lots.face(k))}` : c.at() === ANY ? machineName(ANY) : text(c.at());
+      return k ? `?\u2009${text(app.lots.face(k))}` : c.at() === ANY ? machineName(ANY) : text(c.at());
     },
     focus: () => {
       const k = drawn();

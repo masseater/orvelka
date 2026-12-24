@@ -206,7 +206,7 @@ function sound(s: Stage): void {
   if (spec.rows.some((r) => !r.label)) bad("名前の無い行がある");
   if (!menu.hints().some((h) => h.on === "back" || (h.on === "ok" && menu.armed))) bad("戻れない");
   if (menu.hints().length > 3) bad("操作の案内が4つ以上ある");
-  const said = [spec.title, spec.lead, spec.top, spec.body, menu.word, ...spec.rows.flatMap((r) => [r.label, r.sub, r.lead, r.head, r.off, r.value?.()]), (menu.row!.panel ?? spec.panel)?.()?.html];
+  const said = [spec.title, spec.top, spec.body, menu.word, ...spec.rows.flatMap((r) => [r.label, r.sub, r.head, r.off, r.value?.()]), (menu.row!.panel ?? spec.panel)?.()?.html];
   for (const t of said) if (/undefined|NaN|\[object|Infinity/.test(t ?? "")) bad(t!);
 }
 
@@ -415,7 +415,7 @@ describe("ランダムの枠のある編成", () => {
     return s;
   };
   const values = (s: Stage): string[] => s.menu.spec!.rows.filter((r) => SEATS.includes(r.id as Seat)).map((r) => r.value!());
-  const shown = (s: Stage): string[] => values(s).map((v) => /^\? (.+) \d{4}$/.exec(v)?.[1] ?? "");
+  const shown = (s: Stage): string[] => values(s).map((v) => /^\?\u2009(.+) \d{4}$/.exec(v)?.[1] ?? "");
   const wait = (s: Stage): void => {
     for (let i = 0; i < 40; i++) {
       values(s);
