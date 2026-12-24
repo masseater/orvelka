@@ -127,6 +127,11 @@ export class Doll {
     return m;
   }
 
+  held(r: Reach): Reach {
+    const m = this.world(r.on!), dir = (v: V3): V3 => new THREE.Vector3(...v).transformDirection(m).toArray();
+    return { palm: new THREE.Vector3(...r.palm!).applyMatrix4(m).toArray(), face: dir(r.face!), toward: dir(r.toward!), hint: dir(r.hint!) };
+  }
+
   private limb(a: string, b: string, c: string, goal: THREE.Vector3, hint: THREE.Vector3, end: THREE.Quaternion | null): void {
     const P = this.world(this.parent[a]!);
     const pq = new THREE.Quaternion().setFromRotationMatrix(P);

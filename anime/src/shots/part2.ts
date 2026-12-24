@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { I, P, breathe, face, tremble } from "../acting.ts";
+import { I, LAP, P, breathe, face, tremble } from "../acting.ts";
 import { wait } from "../cards.ts";
 import type { Reel } from "../film.ts";
 import { ball, merge, mesh } from "../geom.ts";
@@ -114,7 +114,10 @@ export const part2: Reel = (w) => {
         const a = wave(t, 0.62, 0.1), b = wave(t, 0.45, 0.3), up = on(k, 0.45, 0.72, "out");
         w.cabin.bag.rotation.z = -a * 0.5;
         w.lamp(0, [0, 1.5, 0.2], 1.7, 0xffcc80, 0.3);
-        w.person(w.clerk, { ...I.sit, at: [a * 0.05, -0.24, -0.06], hips: [0, 0.05, 0], hipsTurn: [-4, 0, a * 7], spine: [8 + b * 5, 0, a * 6], neck: [6, 0, a * 7], head: [8 + b * 8 - up * 10, a * 8, a * 12], handL: { at: [0.12, 0.74, 0.26] }, handR: { at: mix3([-0.12, 0.74, 0.26], [-0.035, 1.19, 0.2], up), hint: [-1, -0.4, 0.1] } }, { eyes: up > 0.5 ? "wide" : "dizzy", mouth: up > 0.5 ? "flat" : "wave", pale: 0.4 + 0.6 * on(k, 0, 0.7), sweat: 1, brow: 1 });
+        const body: Parameters<typeof w.person>[1] = { ...I.sit, at: [a * 0.05, -0.24, -0.06], hips: [0, 0.05, 0], hipsTurn: [-4, 0, a * 7], spine: [8 + b * 5, 0, a * 6], neck: [6, 0, a * 7], head: [8 + b * 8 - up * 10, a * 8, a * 12] };
+        const look: Parameters<typeof w.person>[2] = { eyes: up > 0.5 ? "wide" : "dizzy", mouth: up > 0.5 ? "flat" : "wave", pale: 0.4 + 0.6 * on(k, 0, 0.7), sweat: 1, brow: 1 };
+        w.person(w.clerk, body, look);
+        w.person(w.clerk, { ...body, handR: blend(w.clerk.doll.held(LAP.handR), w.clerk.doll.held({ palm: [-0.012, 0.035, 0.196], face: [0.05, 0.05, -1], toward: [0.9, 0.42, -0.12], hint: [-0.8, -0.7, 0.15], on: "head" }), up) }, look);
         w.cam(41, [0.1 + a * 0.03, 1.06, 1.42 - 0.12 * on(t, 0.4, 0.8)], [a * 0.03, 1.03, 0], a * 13);
         w.shade([0, 0.9, 0], 1.4);
       },
