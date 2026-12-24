@@ -504,7 +504,7 @@ export class Shell implements App {
       await room?.close();
       this.clear();
       const made = new Match(this.renderer, cfg, this.devices, this.sound, this.save, this.fits.battle, this.stage);
-      await made.view.rehearse();
+      await made.rehearse();
       return made;
     });
     this.room = null;

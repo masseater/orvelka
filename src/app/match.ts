@@ -6,7 +6,7 @@ import { type Playback, framesDue } from "../net/playback.ts";
 import { CPU_PLAYS, SEATS, type Timeline } from "../net/timeline.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { type MatchSetup, type World, bySlot, createWorld } from "../sim/state.ts";
-import { hashWorld, stepWorld } from "../sim/world.ts";
+import { cloneWorld, hashWorld, stepWorld } from "../sim/world.ts";
 import { Hud } from "../ui/hud.ts";
 import { BattleView } from "../view/battle.ts";
 import { HitBoxes } from "../view/debug.ts";
@@ -70,6 +70,7 @@ const RUSH = 600;
 const CATCH = 4;
 const WARMED = 6;
 const HITCH = 25;
+const DRY = 45;
 
 const tape = (t: Timeline, frames: number): number[][] => SEATS.map((n) => Array.from({ length: frames }, (_, f) => t.settledWords[n]!.at(f)));
 
@@ -145,6 +146,17 @@ export class Match {
     if (this.drill) this.drill.moved = () => this.snap();
     if (this.watched) this.guide();
     this.lay();
+  }
+
+  async rehearse(): Promise<void> {
+    const w = cloneWorld(this.world);
+    const minds = w.fighters.map((f) => new Cpu(f.slot, this.cfg.levels[f.slot] ?? 2, this.cfg.setup.seed));
+    for (let i = 0; i < DRY; i++) {
+      const words = [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL];
+      for (const m of minds) words[m.slot] = m.think(w);
+      stepWorld(w, words);
+    }
+    await this.view.rehearse();
   }
 
   get aside(): boolean {
