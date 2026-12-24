@@ -1,7 +1,7 @@
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { cpus } from "node:os";
 import { readFileSync, writeFileSync } from "node:fs";
-import { BURSTS, CARDS, MACHINES, SYSTEM, derived, machineIndex } from "../src/tuning.ts";
+import { BURSTS, CARDS, CPU, MACHINES, SYSTEM, derived, machineIndex } from "../src/tuning.ts";
 
 const flags = new Map();
 for (let i = 2; i < process.argv.length; i++) {
@@ -199,7 +199,7 @@ if (!isMainThread) {
     const forks = report.actions.filter((a) => derived(CARDS.get(a.id))).reduce((n, a) => n + a.uses, 0);
     const section = `## CPU 同士の総当たり
 
-2対2の組み合わせを、3ステージに散らして${M}試合戦わせた。CPU の強さは最高。${MACHINES.some((m) => m.draft) ? `まだ選べない ${MACHINES.filter((m) => m.draft).map((m) => m.name).join("、")} も含む。` : ""}\`node tools/balance.mjs --write\` がこの節を書き出す。
+2対2の組み合わせを、3ステージに散らして${M}試合戦わせた。CPU の強さは${CPU.levels[level].name}。${MACHINES.some((m) => m.draft) ? `まだ選べない ${MACHINES.filter((m) => m.draft).map((m) => m.name).join("、")} も含む。` : ""}\`node tools/balance.mjs --write\` がこの節を書き出す。
 
 ${table([["機体", "コスト", "勝率", "1試合の与ダメージ"], ["---", "---", "---", "---"], ...byCost])}
 

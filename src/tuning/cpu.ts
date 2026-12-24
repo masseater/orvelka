@@ -16,6 +16,7 @@ interface Level {
   guard: number;
   focus: number;
   thrift: number;
+  brink?: number;
 }
 
 const levels: readonly Level[] = [
@@ -24,6 +25,7 @@ const levels: readonly Level[] = [
   { name: "強風", react: [16, 25, 52], track: 18, aside: 1.8, blank: 0.32, blur: 0.24, tap: [4, 2], late: [0, 7, 18], noise: 0.3, aggression: 0.55, step: 0.68, punish: 0.62, guard: 0.2, focus: 0.6, thrift: 0.75 },
   { name: "時化", react: [15, 21, 44], track: 16, aside: 1.6, blank: 0.2, blur: 0.17, tap: [3, 3], late: [0, 4, 13], noise: 0.15, aggression: 0.78, step: 0.82, punish: 0.8, guard: 0.3, focus: 0.8, thrift: 0.9 },
   { name: "大時化", react: [14, 17, 30], track: 14, aside: 1.3, blank: 0.08, blur: 0.1, tap: [2, 2], late: [0, 1, 6], noise: 0.05, aggression: 1, step: 0.93, punish: 0.95, guard: 0.38, focus: 0.95, thrift: 1 },
+  { name: "海神", react: [0, 0, 0], track: 0, aside: 1, blank: 0, blur: 0, tap: [1, 0], late: [0, 0, 0], noise: 0, aggression: 1, step: 1, punish: 1, guard: 0.38, focus: 1, thrift: 1, brink: 10 },
 ];
 
 export const CPU = {
@@ -38,7 +40,7 @@ export const CPU = {
     heat: { hurt: 0.012, cool: 0.0025, blur: 1, slow: 0.25, calm: 0.6 },
     target: { every: 10, everyMore: 14, reach: 25, out: 6.8, onMe: 0.5, rushing: 0.89, together: 0.55, rescue: 2.2, red: 1.5, open: 1.5, toll: 0.005, keep: 0.5 },
     stand: { least: 0.4, back: 0.6, front: 0.33, pushed: 0.62, held: 1.5 },
-    dodge: { front: 0.6, mine: 17, rushFar: 70, slack: 10, graze: 5, brace: 20, braceMore: 6, block: 16, rush: 0.35, rushMore: 0.5, ward: 0.15, wardMore: 1.6, shield: 1.2, shieldLow: 1.5, fleeRush: 0.5, fleeShot: 0.6, side: 0.7, last: 4, due: 40, dueMore: 60, doubt: 40, off: 17, slip: 0.55, stomp: 26, habit: 0.5, set: 9, clear: 6, refill: 0.5 },
+    dodge: { front: 0.6, mine: 17, rushFar: 70, slack: 10, graze: 5, brace: 20, braceMore: 6, block: 16, rush: 0.35, rushMore: 0.5, ward: 0.15, wardMore: 1.6, shield: 1.2, shieldLow: 1.5, fleeRush: 0.5, fleeShot: 0.6, side: 0.7, last: 4, due: 40, dueMore: 60, doubt: 40, off: 17, slip: 0.55, stride: 14, wary: 3, stomp: 26, habit: 0.5, set: 9, clear: 6, refill: 0.5 },
     pick: { spare: 0.7, bare: 0.88, bareOpen: 0.45, bareFall: 0.35, cover: 5, flee: 2, setup: 1.1, setupDown: 2.5, shell: 1.6, ward: 1.8, wardOpen: 2, punish: 3, open: 1.4, last: 0.25, wall: 0.1, dashing: 0.61, keen: 90, keenMore: 560, primed: 2.4, hoard: 0.3, nose: 0.09, dive: 0.4, power: 2, dry: 0.7 },
     chop: { open: 4, near: 0.8, seen: 0.15, free: 1, trap: 0.05, refill: 0.5 },
     tempo: { muse: 4, museMore: 8, eager: 1, plant: 4, launch: 5, trust: 0.7, again: 12, pause: 190, pauseLess: 190, pauseMore: 16, linkOpen: 0.7, linkSeen: 0.08, link: 0.3, cut: 0.4, spray: 26, sprayMore: 46 },

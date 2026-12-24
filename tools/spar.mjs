@@ -1,12 +1,12 @@
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { cpus } from "node:os";
-import { CPU, MACHINES, machineIndex } from "../src/tuning.ts";
+import { MACHINES, machineIndex } from "../src/tuning.ts";
 import { witsOf } from "./wits.mjs";
 
 const flags = new Map(process.argv.slice(2).filter((a) => a.startsWith("--")).map((a) => a.slice(2).split("=")));
 const tries = process.argv.slice(2).filter((a) => !a.startsWith("--"));
 const reps = Number(flags.get("reps") ?? 8);
-const level = Number(flags.get("level") ?? CPU.levels.length - 1);
+const level = Number(flags.get("level") ?? 4);
 const against = Number(flags.get("against") ?? level);
 const among = flags.get("with")?.split(",").map((team) => team.split("+").map(machineIndex));
 const listed = ([a, b]) => !among || among.some(([p, q]) => (q === undefined ? a === p || b === p : (a === p && b === q) || (a === q && b === p)));

@@ -98,7 +98,7 @@ describe("書き方の説明", () => {
   });
   test("docs/definitions.md の表にある項目は、どれも書ける", () => {
     const { levels, wits } = CPU;
-    const known = new Set([...words, "true", ...Object.keys(levels[0]!), ...Object.values(wits).flatMap((o) => Object.keys(o))]);
+    const known = new Set([...words, "true", ...levels.flatMap((l) => Object.keys(l)), ...Object.values(wits).flatMap((o) => Object.keys(o))]);
     const rows = prose.split("\n\n").filter((b) => b.startsWith("|")).flatMap((b) => {
       const [head, , ...list] = b.trim().split("\n").map((r) => r.split("|").map((c) => c.trim()));
       const at = head!.indexOf("項目");

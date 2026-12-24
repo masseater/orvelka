@@ -43,7 +43,7 @@ if (!isMainThread) {
         });
         return { machine, burst: Math.floor(r() * 4), wits, signs };
       });
-      const t = playMatch({ stage: k % 3, seed: seed * 1e6 + k * 7919, slots: crew.map(({ machine, burst }) => ({ machine, burst })) }, CPU.levels.length - 1, undefined, crew.map((q) => q.wits));
+      const t = playMatch({ stage: k % 3, seed: seed * 1e6 + k * 7919, slots: crew.map(({ machine, burst }) => ({ machine, burst })) }, 4, undefined, crew.map((q) => q.wits));
       crew.forEach(({ signs }, slot) => {
         const won = t.winner === 2 ? 0 : t.winner === slot >> 1 ? 0.5 : -0.5;
         for (const [id, sign] of signs) {

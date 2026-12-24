@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
+import { look, miss } from "../src/ai/eye.ts";
 import { playMatch } from "../src/ai/league.ts";
 import { BTN, NEUTRAL } from "../src/sim/input.ts";
-import { type SimEvent, type World, aimedAt, bySlot, createWorld, isReacting } from "../src/sim/state.ts";
+import { ST, type SimEvent, type World, aimedAt, bySlot, createWorld, isReacting } from "../src/sim/state.ts";
 import { cloneWorld, stepWorld } from "../src/sim/world.ts";
 import { type BurstId, CPU, MACHINES, SYSTEM, machineIndex } from "../src/tuning.ts";
 import { parse, rig, setupOf } from "./drive.ts";
@@ -11,7 +12,7 @@ import { Masher } from "./masher.ts";
 const FACES = BTN.shot | BTN.melee | BTN.jump | BTN.sub | BTN.spShot | BTN.spMelee | BTN.burst;
 
 describe("CPU", () => {
-  test("入力を読まない。押したものが相手の動きに出てから、反応の速さの分だけ遅れて気づく", { timeout: 60000 }, () => {
+  test("海神のほかは、押したものが相手の動きに出てから、反応の速さの分だけ遅れて気づく", { timeout: 60000 }, () => {
     const changed = { press: 0, escape: 0, pile: 0 };
     const body = (w: World, slot: number): string => {
       const { x, y, z, st, sf, boost, hp, mHits, stop } = bySlot(w, slot)!;
@@ -38,6 +39,7 @@ describe("CPU", () => {
       return n;
     };
     CPU.levels.forEach((skill, level) => {
+      if (skill.brink) return;
       const quick = Math.min(skill.react[0], skill.track);
       for (const seed of [3, 4, 5, 6]) {
         const w = createWorld(setupOf(seed));
@@ -115,6 +117,57 @@ describe("CPU", () => {
     expect(quick!.swarm).toBeLessThan(22);
     expect(slow!.swarm).toBeGreaterThan(quick!.swarm + 10);
   });
+  test("海神は、当たる直前まで弾を引き付けて避け、近くで撃つ構えには、弾が出る前に避け始める", { timeout: 60000 }, () => {
+    const [shot] = parse("5A");
+    const duels = (level: number, dists: number[]): { hits: number; early: number; left: number[] } => {
+      const got = { hits: 0, early: 0, left: [] as number[] };
+      for (const dist of dists) for (const machine of MACHINES.keys()) {
+        const r = rig([machineIndex("halyard"), null, machine, null], { dist });
+        const mind = new Cpu(2, level, machine);
+        const me = bySlot(r.w, 2)!;
+        let [calm, out] = [true, false];
+        for (let k = 0; k < 90; k++) {
+          r.step([k === 20 ? shot! : NEUTRAL, NEUTRAL, mind.think(r.w), NEUTRAL]);
+          const s = r.w.shots.find((q) => q.owner === 0);
+          out ||= s !== undefined;
+          if (!calm || k < 20 || me.st !== ST.step || me.sf > 1) continue;
+          if (s) got.left.push(Math.hypot(me.x - s.x, me.z - s.z) / Math.hypot(s.vx, s.vz));
+          else if (!out) got.early++;
+          calm = false;
+        }
+        if (r.log.some((e) => e.t === "hit" && e.a === 2)) got.hits++;
+      }
+      return got;
+    };
+    const top = CPU.levels.length - 1;
+    const [near, far] = [duels(top, [30, 40, 50]), duels(top, [140, 160, 180])];
+    expect(near.hits).toBeLessThan(4);
+    expect(duels(top - 1, [30, 40, 50]).hits).toBeGreaterThan(near.hits + 4);
+    expect(near.early).toBeGreaterThan(5);
+    expect(far.left.length).toBeGreaterThan(8);
+    expect(Math.max(...far.left)).toBeLessThan(CPU.levels[top]!.brink! + 1);
+  });
+  test("狙っていない敵が横から撃つ弾は、弾の進む線から離れる向きに避ける", { timeout: 60000 }, () => {
+    const [shot] = parse("5A");
+    const got = { steps: 0, hits: 0 };
+    for (const level of [4, 5]) for (const dist of [60, 80, 100, 120]) for (const at of [10, 34]) for (const side of [-1, 1]) for (const machine of MACHINES.keys()) {
+      const r = rig([machineIndex("fender"), machineIndex("halyard"), machine, null], { dist: 160 });
+      const mind = new Cpu(2, level, machine);
+      const me = bySlot(r.w, 2)!;
+      Object.assign(bySlot(r.w, 1)!, { x: side * dist, z: me.z, yaw: -side * Math.PI / 2 });
+      let stepped = false;
+      for (let k = 0; k < at + 60; k++) {
+        const coming = look(r.w, me).threats.some((t) => t.kind === "shot" && miss(t, me).at > 0 && miss(t, me).off < 17);
+        r.step([NEUTRAL, k === at ? shot! : NEUTRAL, mind.think(r.w), NEUTRAL]);
+        stepped ||= coming && me.st === ST.step && me.sf <= 1;
+      }
+      if (!stepped) continue;
+      got.steps++;
+      if (r.log.some((e) => e.t === "hit" && e.a === 2)) got.hits++;
+    }
+    expect(got.steps).toBeGreaterThan(60);
+    expect(got.hits / got.steps).toBeLessThan(0.12);
+  });
   test("手で装填する弾倉は、撃ち終わりの硬直から装填を始め、隙を撃つときのほかは途中でやめない", { timeout: 60000 }, () => {
     const crew = ["kedge", "bollard", "kedge", "bollard"];
     const got = { loads: 0, early: 0, dropped: 0 };
@@ -136,12 +189,14 @@ describe("CPU", () => {
     expect(got.dropped / got.loads).toBeLessThan(0.3);
   });
   test("強いほど勝つ", { timeout: 60000 }, () => {
-    let won = 0;
-    for (let s = 0; s < 24; s++) {
-      const side = s % 2;
-      const t = playMatch(setupOf(300 + s), [0, 1, 2, 3].map((i) => (i >> 1 === side ? 4 : 1)));
-      if (t.winner === side) won++;
+    for (const [strong, weak] of [[4, 1], [5, 4]] as const) {
+      let won = 0;
+      for (let s = 0; s < 24; s++) {
+        const side = s % 2;
+        const t = playMatch(setupOf(300 + s), [0, 1, 2, 3].map((i) => (i >> 1 === side ? strong : weak)));
+        if (t.winner === side) won++;
+      }
+      expect(won, CPU.levels[strong]!.name).toBeGreaterThan(17);
     }
-    expect(won).toBeGreaterThan(17);
   });
 });

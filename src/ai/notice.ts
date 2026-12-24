@@ -90,7 +90,7 @@ export class Eyes {
     this.due.set(t.id, { at: now + this.wait(skill, this.dice(t.id, 5), pace), since: g?.doing === t.source ? g.since + wave * WAVE : now });
   }
 
-  private expect(me: Fighter, f: Foe): Threat | undefined {
+  private expect(me: Fighter, f: Foe, { brink }: Skill): Threat | undefined {
     const a = PLAYS.get(f.doing)?.def;
     const s = a?.spawns?.[0];
     if (!s || PLACED.has(s.shot.kind)) return undefined;
@@ -103,7 +103,8 @@ export class Eyes {
     const wave = a.loop ? Math.floor(Math.max(0, f.sf - s.at) / WAVE) : 0;
     const since = f.since + wave * WAVE;
     const flown = f.sf - s.at - wave * WAVE;
-    if (flown > WAVE || flown < READY.least + Math.floor(this.dice(since, f.slot + 16) * READY.more)) return undefined;
+    const [first, last] = brink ? [-brink, -1] : [READY.least + Math.floor(this.dice(since, f.slot + 16) * READY.more), WAVE];
+    if (flown < first || flown > last) return undefined;
     const [dx, dy, dz] = [me.x - f.x, me.y - f.y, me.z - f.z];
     const v = s.shot.speed / Math.max(1, len3(dx, dy, dz));
     return {
@@ -159,7 +160,7 @@ export class Eyes {
       }
     });
     for (const f of foes) {
-      const t = this.expect(me, f);
+      const t = this.expect(me, f, skill);
       if (t && !threats.some((o) => o.by === t.by && o.source === t.source && o.since === t.since)) threats.push(t);
     }
     if (this.due.size > CROWD) {

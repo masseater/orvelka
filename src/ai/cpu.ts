@@ -1,13 +1,13 @@
 import { type ActionDef, BURSTS, CPU, MACHINES, type MoveKey, SYSTEM, type Wits, actionsOf, formAfter, isMelee, trunk, type Fork, type Lever } from "../tuning.ts";
 import { beat, burstOpen, cutOpen, emptied, forksNow, routeOpen } from "../sim/cancel.ts";
-import { dashCost, rushRate, stepShut } from "../sim/fighter.ts";
+import { dashCost, landingFrames, rushRate, stepShut } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
 import { braced, downRate } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
 import { unloaded } from "../sim/magazine.ts";
 import { atan2, cos, len2, len3, sin, wrap } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
-import { segmentHit } from "../sim/stage.ts";
+import { groundAt, segmentHit } from "../sim/stage.ts";
 import { ST, type Fighter, type World, aimedAt, alive, ammoSlot, burstOf, bySlot, fixed, isReacting, meleeOf, spec, stageOf } from "../sim/state.ts";
 import { BOOK, BUTTONS, CHOPS, PLAYS, WINGS, type Chop, type Play } from "./book.ts";
 import { type Blow, type Way, type Wound, land, prospect, strokeOf, waysFrom } from "./combo.ts";
@@ -24,6 +24,7 @@ const LIFT_SHOT = 1 << 21;
 const LIFT_MELEE = 1 << 22;
 const FACES = BTN.shot | BTN.melee | BTN.sub | BTN.spShot | BTN.spMelee | BTN.burst;
 const WAYS: readonly (readonly [X, Y])[] = [[1, 0], [-1, 0], [1, 1], [-1, 1], [0, 1], [1, -1], [-1, -1], [0, -1]];
+const SIDES = WAYS.filter(([x, y]) => !x || !y);
 const to = (x: X, y: Y, btn = 0): number => packPad({ x, y, btn });
 const blocked = (w: Place, me: Fighter, f: Foe): boolean => segmentHit(w.stage, me.x, me.y + 12, me.z, f.x, f.y + SYSTEM.body.center, f.z) >= 0;
 const up = (f: Mate): boolean => f.st !== ST.dead && f.st !== ST.enter;
@@ -167,7 +168,7 @@ export class Cpu {
       const { blows } = strokeOf(d, me.mStage);
       const rate = downRate(me, isMelee(d) || d.blow !== undefined);
       const fresh = blows.slice(Math.min(m.hits, blows.length - 1), me.mHits).map((b) => ({ at: w.frame, slot: v.slot, blow: { ...b, at: 0, down: b.down * rate } }));
-      m.struck = [...m.struck.filter((q) => q.at > w.frame - seen.lag), ...fresh];
+      m.struck = [...m.struck, ...fresh].filter((q) => q.at > w.frame - seen.lag);
       const mine = m.struck.filter((q) => q.slot === v.slot).map((q) => q.blow);
       m.wound = { ...land({ blows: mine, free: 0, bound: true }, seen.foes.find((f) => f.slot === v.slot)!.wound, 1), at: 0, gain: 0 };
     }
@@ -416,14 +417,36 @@ export class Cpu {
     this.m.float = Math.floor((W.float + this.r() * W.floatMore) * this.bent.float);
   }
 
-  private aside(w: Place, me: Fighter, seen: Sight, dx: number, dz: number, key = ""): X {
+  private aside(w: Place, me: Fighter, seen: Sight, dx: number, dz: number): X {
     const m = this.m;
     const b = compass(me, seen.foes.find((f) => f.slot === me.target));
     const off = dx * b.rx + dz * b.rz;
-    const habit = Math.abs(off) <= 2.5 || (key !== "" && this.roll(`h${key}`, this.skill.noise * this.wits.dodge.habit));
-    const x: X = habit ? m.x || (this.r() < 0.5 ? 1 : -1) : off > 0 ? -1 : 1;
+    const x: X = Math.abs(off) <= 2.5 ? m.x || (this.r() < 0.5 ? 1 : -1) : off > 0 ? -1 : 1;
     const e = w.stage.half - 14;
     return Math.abs(me.x + b.rx * x * 38) > e || Math.abs(me.z + b.rz * x * 38) > e ? (-x as X) : x;
+  }
+
+  private across(w: Place, me: Fighter, seen: Sight, t: Threat, key: string, ways: typeof WAYS = SIDES.filter(([x, y]) => !stepShut(me, x, y) && (x !== 0 || y < 0 || me.input.downAge >= SYSTEM.input.guardWindow))): readonly [X, Y] {
+    const m = this.m;
+    const W = this.wits.dodge;
+    const side = m.x || (this.r() < 0.5 ? 1 : -1);
+    if (this.roll(`h${key}`, this.skill.noise * W.habit)) return [side, 0];
+    const b = compass(me, seen.foes.find((f) => f.slot === aimedAt(me)));
+    const wind = 3 * this.skill.tap[0];
+    const [dx, dz] = [t.x - me.x - me.vx * wind, t.z - me.z - me.vz * wind];
+    const [nx, nz] = t.lunge || t.kind === "rush" ? [-dx, -dz] : [t.vx, t.vz];
+    const l = Math.max(0.01, len2(nx, nz));
+    let best = -1e9;
+    let way: readonly [X, Y] = [side, 0];
+    for (const [x, y] of ways) {
+      const q = W.stride / len2(x, y);
+      const [ux, uz] = [(b.fx * y + b.rx * x) * q, (b.fz * y + b.rz * x) * q];
+      const v = Math.min(W.stride, Math.abs((dx - ux) * nz - (dz - uz) * nx) / l) + this.room(w, me, me.x + ux * 2, me.z + uz * 2) * W.wary + (x === side ? 1 : 0) - (y ? 1 : 0);
+      if (v <= best) continue;
+      best = v;
+      way = [x, y];
+    }
+    return way;
   }
 
   private guard(frames: number): number[] {
@@ -438,6 +461,7 @@ export class Cpu {
     const stuck = me.st === ST.act && !me.mk && me.act?.weapon !== "melee" && !(me.burstLeft > 0 && BURSTS[me.burstType]!.shotStep) && !routeOpen(me, "step");
     const free = me.st !== ST.act && !me.act;
     const book = BOOK[me.machine]![me.mode]!;
+    const brink = L.brink && L.brink + (this.sinking(w, me) ? landingFrames(me) : 0);
     const b = compass(me, seen.foes.find((f) => f.slot === aimedAt(me)));
     const faced = (x: number, z: number): boolean => (x - me.x) * b.fx + (z - me.z) * b.fz > len2(x - me.x, z - me.z) * W.front;
     for (const t of seen.threats) {
@@ -471,38 +495,40 @@ export class Cpu {
         }
         if (t.due > W.brace + drift(this.odds(`b${key}`)) * W.braceMore) continue;
         if (free && ahead && t.due <= W.block && me.guardCool === 0 && this.roll(`g${key}`, L.guard * W.shield * (1 + this.dry(me, "block") * W.refill))) return this.guard(t.due + 10);
-        if (stuck) return me.boost > dashCost(me) && this.roll(`f${key}`, L.thrift * W.fleeRush) ? this.escape(w, me, seen, t.x - me.x, t.z - me.z) : null;
-        return this.roll(`a${key}`, W.side) ? this.step(me, this.aside(w, me, seen, t.x - me.x, t.z - me.z, key), 0) : this.step(me, 0, -1);
+        if (stuck) return me.boost > dashCost(me) && this.roll(`f${key}`, L.thrift * W.fleeRush) ? this.escape(w, me, seen, t, key) : null;
+        return t.by !== aimedAt(me) || this.roll(`a${key}`, W.side) ? this.step(me, ...this.across(w, me, seen, t, key)) : this.step(me, 0, -1);
       }
       const key = deed;
       const p = miss(t, me);
       const early = this.odds(`t${key}`);
-      if (p.at < this.latest(t) || p.at > W.due + early * early * W.dueMore || p.off + this.guess(`o${key}`) * W.doubt > W.off || shut(me, seen.own.yaw, t.x, t.z, p.at) || !this.roll(`s${key}`, L.step)) continue;
+      if (p.at < this.latest(t) || p.at > (brink ?? W.due + early * early * W.dueMore) || p.off + this.guess(`o${key}`) * W.doubt > W.off || shut(me, seen.own.yaw, t.x, t.z, p.at) || !this.roll(`s${key}`, L.step)) continue;
       if (this.clear(me) && this.roll(`v${key}`, W.slip)) {
         const q = book.find((v) => (v.def.evade || (v.def.counter && spec(me).counterShot && p.at > v.lead)) && this.stocked(me, v) && me.boost > (v.def.cost ?? 0) * 1.2 && (free || routeOpen(me, v.key)));
         if (q) {
-          m.x = this.aside(w, me, seen, p.dx, p.dz, key);
-          m.y = 0;
+          [m.x, m.y] = this.across(w, me, seen, t, key);
           return [this.perform(me, q), ...m.queue];
         }
       }
-      if (stuck) return me.boost > dashCost(me) && this.roll(`f${key}`, L.thrift * W.fleeShot) ? this.escape(w, me, seen, p.dx, p.dz) : null;
+      if (stuck) return me.boost > dashCost(me) && this.roll(`f${key}`, L.brink ? 1 : L.thrift * W.fleeShot) ? this.escape(w, me, seen, t, key) : null;
       if (me.boost < SYSTEM.boost.step && !me.grounded) {
         if (free && p.at > 0 && p.off < W.graze && faced(t.x, t.z) && me.guardCool === 0 && this.roll(`g${key}`, L.guard * W.shieldLow * (1 + this.dry(me, "block") * W.refill))) return this.guard(14);
         continue;
       }
-      return this.step(me, this.aside(w, me, seen, p.dx, p.dz, key), 0);
+      return this.step(me, ...this.across(w, me, seen, t, key));
     }
     return null;
+  }
+
+  private sinking(w: Place, me: Fighter): boolean {
+    return !me.grounded && me.y + me.vy * (3 * this.skill.tap[0] + 1) <= groundAt(w.stage, me.x, me.z, me.y);
   }
 
   private latest(t: Threat): number {
     return t.kind === "beam" ? 0 : this.wits.dodge.last + 2 * this.skill.tap[0];
   }
 
-  private escape(w: Place, me: Fighter, seen: Sight, dx: number, dz: number): number[] {
-    this.m.x = this.aside(w, me, seen, dx, dz);
-    this.m.y = 0;
+  private escape(w: Place, me: Fighter, seen: Sight, t: Threat, key: string): number[] {
+    [this.m.x, this.m.y] = this.across(w, me, seen, t, key, WAYS);
     const first = this.dash(me);
     return [first, ...this.m.queue];
   }

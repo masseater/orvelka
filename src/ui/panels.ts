@@ -101,11 +101,12 @@ export function burstPanel(at: number): Panel {
 
 export function levelPanel(at: number): Panel {
   const l = CPU.levels;
+  const { name, brink } = l[at]!;
   return {
     kind: "spec",
-    html: `<header><b>${l[at]!.name}</b><span class="draft">${at + 1} / ${l.length}</span></header>${matrix(l.map((x) => x.name), [
-      ["反応の遅れ", l.map((x) => `${x.react[1]}F`)], ["読み違い", l.map((x) => pct(x.blur))], ["着地を撃つ", l.map((x) => pct(x.punish))], ["ステップで避ける", l.map((x) => pct(x.step))],
-      ["盾で受ける", l.map((x) => pct(x.guard))], ["2機で1機を狙う", l.map((x) => pct(x.focus))], ["攻めの多さ", l.map((x) => pct(x.aggression))], ["ブーストの節約", l.map((x) => pct(x.thrift))],
+    html: `<header><b>${name}</b><span class="draft">${at + 1} / ${l.length}</span></header>${brink ? `<p class="fact gift">${icon("plus")}当たる${brink}F前に避ける。まだ撃っていない弾も読む</p>` : ""}${matrix(l.map((x) => x.name), [
+      ["反応の遅れ", l.map((x) => `${x.react[1]}F`)], ["読み違い", l.map((x) => pct(x.blur))], ["着地を撃つ", l.map((x) => pct(x.punish))], ["弾を避ける", l.map((x) => pct(x.step))],
+      ["盾で受ける", l.map((x) => pct(x.guard))], ["相方と連携", l.map((x) => pct(x.focus))], ["攻めの多さ", l.map((x) => pct(x.aggression))], ["無駄の無さ", l.map((x) => pct(x.thrift))],
     ], at)}`,
   };
 }
