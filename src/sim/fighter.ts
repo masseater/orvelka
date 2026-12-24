@@ -513,6 +513,12 @@ function beaten(w: World, f: Fighter): boolean {
   return foe !== undefined && floored(foe);
 }
 
+function aimsAtFallen(w: World, f: Fighter): boolean {
+  if (striking(f)) return f.mark === f.target && beaten(w, f);
+  const foe = bySlot(w, f.target);
+  return foe !== undefined && !alive(foe) && w.fighters.some((o) => o.team !== f.team && alive(o));
+}
+
 function afterPlanned(w: World, f: Fighter): void {
   if (!missed(f) && (!meleeOf(f)?.auto || beaten(w, f))) keepPress(f);
 }
@@ -606,7 +612,7 @@ function command(w: World, f: Fighter): void {
   if (cmd === CMD.melee) {
     const key = bladeOf(f, false);
     const to: MoveKey = `melee.${key}`;
-    if (striking(f) && f.mark === f.target && beaten(w, f)) return;
+    if (aimsAtFallen(w, f)) return;
     const still = stays(meleeOf(f), f.mk, f.mStage, key as MeleeKey);
     if (f.mk && !missed(f) && (still || !routeLive(f, to))) return f.mStage + 1 < meleeOf(f)!.stages.length && !beaten(w, f) ? plan(f, CHAIN) : afterPlanned(w, f);
     if (busy && (still || !canCancel(f, cmd, to))) return striking(f) && !missed(f) ? insteadOfPlanned(f) : undefined;

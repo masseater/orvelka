@@ -85,6 +85,10 @@ describe("敵が倒れたあとの連続技", () => {
     expect(stages).toEqual([stage]);
     expect(len2(me.x - spot[0], me.z - spot[1])).toBeLessThan(60);
   });
+  it.each(midway.filter(([, , c]) => c.key === "melee.n"))("%s の%i段目で倒したあとも連打し続けると、倒れた敵へは出ず、狙いが移ってから次の敵へ出る", (_, stage, c) => {
+    const { stages, next } = slay(c, stage, "5B*4 5*5 ".repeat(7).trim());
+    expect([stages, next]).toEqual([[stage], [`${c.key}>3`]]);
+  });
   it("サーチを替えてから押した格闘と射撃は、斬り終えたあと、次の敵へ出る", () => {
     const next = (id: string, press: string): string[] => slay(CARDS.get(id)!, 2, `5D 5 ${press}`).next;
     expect(["fid.rush", "cutwater.n"].flatMap((id) => ["5B", "5S"].map((press) => next(id, press)))).toEqual([["melee.n>3"], ["sub>3"], ["melee.n>3"], ["sub>3"]]);
