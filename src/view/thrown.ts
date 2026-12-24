@@ -1,13 +1,11 @@
-import { helpless, rouseIn } from "../sim/rouse.ts";
+import { helpless, plunge, rouseIn } from "../sim/rouse.ts";
 import type { Fighter } from "../sim/state.ts";
 import { wrap } from "../sim/math.ts";
-import { SYSTEM } from "../tuning.ts";
 import { ARCH, OPEN, TUCK, WHEEL } from "./downed.ts";
 import { clamp, ease, mix } from "./keys.ts";
 import { type Blow, type Ctx, type Fate, type Plan, add, blend, put } from "./parts.ts";
 import { type Part, type Pose, armL, armR, legs } from "./pose.ts";
 
-const { knockGravity, knockSink } = SYSTEM.react;
 const TAU = Math.PI * 2;
 const LAID = 1.54;
 const PACE = { wheel: 0.25, disc: 0.27, drill: 0.36 } as const;
@@ -24,10 +22,10 @@ export const fateOf = (f: Fighter, blow: Blow): Fate => {
   return Math.abs(blow.across) > 0.75 || f.vy > 2.4 * Math.hypot(f.vx, f.vz) ? "disc" : "wheel";
 };
 
-export function airtime(drop: number, vy: number): number {
-  let [y, v, n] = [drop, vy, 0];
-  for (; n < 240 && (y > 0 || v > 0); n++) {
-    v = Math.max(-knockSink, v - knockGravity);
+export function airtime(f: Fighter, drop: number): number {
+  let [y, v, n] = [drop, f.vy, 0];
+  while (n < 240 && (y > 0 || v > 0)) {
+    v = plunge(f, v, ++n);
     y += v;
   }
   return n;

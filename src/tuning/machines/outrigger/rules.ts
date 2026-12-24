@@ -24,7 +24,7 @@ export default rules({
   }),
   spMelee: slide({
     start: 5, total: 28, ammo: { max: 2, reload: 420, mode: "each" }, cost: 650, use: { for: "flee", at: [0, 80], weight: 1 }, glide: { from: 2, to: 22, speed: 3.1, toward: "lever", lift: 0.25 },
-    back: ram({ start: 14, total: 46, weapon: "special", cost: 700, use: { for: "ward", at: [0, 20], weight: 2 }, slip: 0.94, blow: { active: 6, total: 46, reach: 19, down: 2, hit: "knock", launch: [2.2, 0.8], dmg: 70 } }),
+    back: ram({ start: 14, total: 46, weapon: "special", cost: 700, use: { for: "ward", at: [0, 20], weight: 2 }, slip: 0.94, blow: { active: 6, total: 46, reach: 19, down: 2, hit: "knock", launch: [2.2, 1.1], dmg: 70 } }),
   }),
   chargeShot: shell({ start: 16, total: 48, dmg: 72, speed: 7.4, home: 0.3, radius: 1.6, down: 2.5, twin: true, away: [30, 11, 4], blast: 5, use: { for: "punish", at: [40, 225], weight: 2.2 } }),
   super: bolt({ start: 28, total: 124, dmg: 48, n: 7, gap: 9, speed: 6.8, radius: 1.5, corr: 0.05, down: 0.42, twin: true, from: [18, 11, 4], step: { from: [2, 0, 0] }, slip: 0.88, armor: { from: 1, to: 28 }, noDash: true, fire: [{ shot: "lance", dmg: 112, at: 92, from: [0, 11, 3] }] }),

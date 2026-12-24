@@ -14,8 +14,8 @@ describe("CPU", () => {
   test("入力を読まない。押したものが相手の動きに出てから、反応の速さの分だけ遅れて気づく", { timeout: 60000 }, () => {
     const changed = { press: 0, escape: 0 };
     const body = (w: World, slot: number): string => {
-      const { x, y, z, st, sf, boost, hp, mHits, stop } = bySlot(w, slot)!;
-      return JSON.stringify([x, y, z, st, sf, boost, hp, mHits, stop]);
+      const { x, y, z, yaw, st, sf, boost, hp, mHits, stop } = bySlot(w, slot)!;
+      return JSON.stringify([x, y, z, yaw, st, sf, boost, hp, mHits, stop]);
     };
     const step = (w: World, crew: Cpu[], word: number): number[] => {
       const said = crew.map((m) => m.think(w));
@@ -40,7 +40,7 @@ describe("CPU", () => {
     };
     CPU.levels.forEach((skill, level) => {
       const quick = Math.min(skill.react[0], skill.track);
-      for (const seed of [3, 4, 5]) {
+      for (const seed of [3, 4, 5, 6]) {
         const w = createWorld(setupOf(seed));
         const hand = new Masher(seed * 31 + level);
         const words = Array.from({ length: 1500 }, () => hand.next());

@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { MACHINES, meleeBy } from "../src/tuning.ts";
-import { PLAYS, act, slackOf, suits, type Tale } from "./hands.ts";
+import { type ActionDef, MACHINES, meleeBy } from "../src/tuning.ts";
+import { PLAYS, act, armsOf, openings, slackOf, suits, type Tale } from "./hands.ts";
 
 const SIGHT = 16;
 const LIMIT = 3.3;
 const CREW = MACHINES.map((m, i) => [m.name, i] as const);
 const CROWN = PLAYS.find((p) => p.name === "覚醒技")!;
 const DRONES = ["KEDGE", "SEXTANT"];
+const AIMED: readonly string[] = ["poke", "punish"];
 const told = (t: Tale): string => `${t.parts.length}発、威力${t.dmg}、${t.end}、最後は${t.parts.at(-1) ?? "なし"}`;
 
 describe("人の手で押すつなぎ", () => {
@@ -14,6 +15,15 @@ describe("人の手で押すつなぎ", () => {
     const need = p.within ?? SIGHT;
     const short = CREW.filter(([, i]) => suits(i, p)).map(([name, i]) => [name, slackOf(i, p), i] as const).filter(([, slack]) => slack < need);
     expect(short.map(([name, slack, i]) => `${name} は遅れ ${slack}F まで（要る ${need}F）: ${told(act(i, need, p))}`)).toEqual([]);
+  });
+});
+
+describe("武装のあとの続き", () => {
+  it.each(CREW)("%s: どの武装も、使う間合いで当たったのを見てから、落ちるまで主射が続く", (_, i) => {
+    const tales = armsOf(i).map((card) => [card, openings(card).map((p) => [p, act(i, SIGHT, p)] as const)] as const);
+    expect(tales.flatMap(([, spots]) => spots.filter(([p, t]) => !p.fine(t)).map(([p, t]) => `${p.name}: ${told(t)}`))).toEqual([]);
+    const idle = tales.filter(([{ def }, spots]) => AIMED.includes((def as ActionDef).use!.for) && spots.every(([, t]) => !t.parts.length));
+    expect(idle.map(([card]) => `${card.def.label}(${card.id})は、動かない相手にも当たらない`)).toEqual([]);
   });
 });
 

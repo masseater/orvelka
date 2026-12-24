@@ -1,5 +1,6 @@
 import { SYSTEM, type Fells, type Grip, type HitKind, type MeleeStage } from "../tuning.ts";
 import { atan2, clamp, cos, len2, sin, wrap } from "./math.ts";
+import { groundAt } from "./stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, burstOf, bySlot, emit, isReacting, spec } from "./state.ts";
 
 const R = SYSTEM.react;
@@ -94,6 +95,9 @@ export function pile(down: number, add: number, fells: Fells = "always"): number
   return fells === "never" || (fells === "late" && down < brink) ? Math.max(down, Math.min(sum, brink)) : sum;
 }
 
+const loft = (w: World, v: Fighter, frames: number): number =>
+  Math.sqrt(2 * R.knockGravity * Math.max(0, R.aloft.sink * frames - v.y + groundAt(w.stage, v.x, v.z, v.y))) - R.aloft.sink;
+
 export const stopOf = (h: Hit): number => h.stop ?? (h.heavy ? R.heavyHitstop : R.hitstop);
 
 export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect" | "counter" {
@@ -187,12 +191,15 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   if (knock) {
     const light = h.hit === "stagger" || h.hit === "stun";
     const soft = light && !forced;
+    const far = !forced && !h.held && (!h.melee || h.remote);
     const push = soft ? (h.held ? R.push.beam : R.push.soft) : (!light && h.push) || R.push.knock;
-    setState(v, ST.knock, light ? 0 : h.pin);
+    const lift = soft ? (h.held ? R.push.hover : R.push.softLift) : (!light && h.lift) || R.push.lift;
+    const pin = far ? h.pin ?? R.aloft.pin : 0;
+    setState(v, ST.knock, light ? Math.min(pin, R.aloft.pin) : h.pin ?? pin);
     v.hard = h.hit === "bounce" ? 2 : h.hit === "hard" || forced ? 1 : 0;
     v.vx = h.dirX * push;
     v.vz = h.dirZ * push;
-    v.vy = soft ? (h.held ? R.push.hover : R.push.softLift) : (!light && h.lift) || R.push.lift;
+    v.vy = far ? Math.max(lift, loft(w, v, v.sd + R.aloft.spare)) : lift;
     v.grounded = 0;
   } else if (h.hit === "stun") {
     setState(v, ST.stun, h.pin ?? R.stun);

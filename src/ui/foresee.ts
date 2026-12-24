@@ -3,6 +3,7 @@ import { beat, firesAt } from "../sim/cancel.ts";
 import { rushRate } from "../sim/fighter.ts";
 import { climbOf } from "../sim/legs.ts";
 import { len2, len3 } from "../sim/math.ts";
+import { plunge } from "../sim/rouse.ts";
 import { type Body, type Flight, homing, muzzle, reachOf, segToBody, stoke } from "../sim/shots.ts";
 import { groundAt, segmentHit } from "../sim/stage.ts";
 import { ST, type Assist, type Fighter, type World, meleeOf, spec, stepTime } from "../sim/state.ts";
@@ -25,6 +26,7 @@ export function roadOf(w: World, me: Fighter, halt = false): Road {
   const keep = halt ? 0.86 : (KEEP[me.st] ?? 1);
   const ends = me.st === ST.step ? stepTime(me) : AHEAD;
   const drops = halt || DROPS.has(me.st);
+  const fall = (v: number, n: number): number => (me.st === ST.knock ? plunge(me, v, n) : Math.max(-sink, v - gravity));
   let { x, y, z, vx, vy, vz } = me;
   return Array.from({ length: AHEAD + 1 }, (_, n) => {
     const at = { st: me.st, x, y, z };
@@ -34,7 +36,7 @@ export function roadOf(w: World, me: Fighter, halt = false): Road {
     const k = n > ends ? 0.9 : keep;
     vx *= k;
     vz *= k;
-    vy = drops ? Math.max(-sink, vy - gravity) : vy * 0.94;
+    vy = drops ? fall(vy, n + 1) : vy * 0.94;
     return at;
   });
 }

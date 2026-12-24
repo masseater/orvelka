@@ -19,7 +19,7 @@ export default rules({
   },
   spShot: lance({ start: 18, total: 50, dmg: 64, n: 3, ammo: { max: 1, reload: 620 }, speed: 6.8, home: 0.3, corr: 0.25, fan: 9, use: { for: "poke", at: [40, 196], weight: 2.2 }, slip: 0.94 }),
   spMelee: slide({ start: 6, total: 30, ammo: { max: 2, reload: 420, mode: "each" }, use: { for: "flee", at: [0, 70], weight: 1 }, face: "lever", glide: { from: 2, to: 22, speed: 2.9, toward: "lever", lift: 1.35 } }),
-  chargeShot: laser({ start: 16, total: 60, dmg: 18, home: 0.12, life: 36, from: [2.6, 13, 8], mirror: true, use: { for: "punish", at: [36, 224], weight: 0.55 }, slip: 0.92 }),
+  chargeShot: laser({ start: 16, total: 60, dmg: 18, home: 0.12, from: [2.6, 13, 8], mirror: true, use: { for: "punish", at: [36, 224], weight: 0.55 }, slip: 0.92 }),
   super: drone({ start: 26, total: 62, n: 4, gap: 4, twin: true, from: [4, 17, -2], step: { from: [2, 0, 0] }, each: { delay: [16, 19, 22, 25, 28, 31, 34, 37], life: [160, 163, 166, 169, 172, 175, 178, 181], seek: [30, 36, 42, 30, 36, 42, 30, 36] }, shots: 4, child: { shot: "beam", dmg: 36, down: 0.17 }, use: { for: "setup", at: [30, 210], weight: 2 }, armor: { from: 1, to: 26 }, noDash: true }),
   routes: [
     ["spShot", "fire", ["main"]],

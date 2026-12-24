@@ -1,10 +1,11 @@
-import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
+import { emptied } from "../src/sim/cancel.ts";
+import { BTN, NEUTRAL, packPad, unpackPad } from "../src/sim/input.ts";
 import { ST, type Fighter, isReacting, meleeOf, spec } from "../src/sim/state.ts";
-import { type ActionDef, CARDS, MACHINES, isMelee, meleeBy, stretchOf } from "../src/tuning.ts";
-import { type Rig, rig } from "./drive.ts";
+import { type ActionDef, CARDS, MACHINES, type MoveCard, derived, isMelee, meleeBy, stretchOf } from "../src/tuning.ts";
+import { type Rig, parse, ready, rig } from "./drive.ts";
 
 type Way = -1 | 0 | 1;
-type Part = "初段" | "中段" | "締め" | "単発" | "射撃" | "覚醒技";
+type Part = "初段" | "中段" | "締め" | "単発" | "主射" | "射撃" | "覚醒技";
 type End = "強制ダウン" | "受け身" | "倒れる" | "抜ける" | "当たらない";
 export interface Tale {
   parts: readonly Part[];
@@ -18,6 +19,9 @@ const TAP = 4;
 const BEAT = 9;
 const PATIENCE = 140;
 const SPRAY = 100;
+const FLIGHT = 260;
+const CHASE = 60;
+const ROUNDS = 60;
 const TANK = 5;
 const BLAZE = 1;
 
@@ -34,6 +38,7 @@ export class Hand {
   private way: Way = 1;
   private caught = false;
   private spray = false;
+  private hold: Way = 0;
   private slipped: End | "" = "";
 
   constructor(machine: number, late: number, gap: number, prior: number, walks: Way) {
@@ -51,6 +56,7 @@ export class Hand {
     return main[this.me.mode] ?? main[0]!;
   }
   get light(): boolean { return (this.main.spawns![0]!.shot.flinch ?? 1) < 1; }
+  get busy(): boolean { return this.me.mk !== "" || (this.me.act !== null && !(this.light && this.me.act === this.main)); }
   get over(): boolean { return this.foe.yellow > 0 || this.slipped !== "" || this.at > 900; }
 
   private squirm(): number {
@@ -61,7 +67,7 @@ export class Hand {
   private partOf(id: string): Part {
     const { def, weapon } = CARDS.get(id)!;
     if (weapon === "super") return "覚醒技";
-    if (!isMelee(def)) return def.blow ? "単発" : "射撃";
+    if (!isMelee(def)) return def.blow ? "単発" : weapon === "main" ? "主射" : "射撃";
     const last = def.stages.length - 1;
     if (!last) return "単発";
     const stage = this.me.mk && meleeOf(this.me)!.id === id ? this.me.mStage : 0;
@@ -101,6 +107,19 @@ export class Hand {
     this.tap(BTN.shot);
     for (let i = 0; i < SPRAY && this.spray && !this.caught; i++) this.tick();
   }
+  use(card: MoveCard): void {
+    const script = parse(ready(this.me, card));
+    const beam = (card.def as ActionDef).spawns?.some((s) => s.shot.kind === "laser");
+    this.me.ammo = this.me.ammo.map(() => ROUNDS);
+    for (const { btn, x, y } of script.map(unpackPad)) this.tick(btn, x, y);
+    while (this.me.act && !this.over && (beam || (!this.parts.length && !emptied(this.me.act, this.me.af)))) this.tick();
+    if (!this.parts.length && this.apart > CHASE) this.dash();
+    for (let i = 0; i < FLIGHT && !this.parts.length; i++) {
+      this.hold = this.apart > CHASE ? 1 : 0;
+      this.tick(0, 0, this.hold);
+    }
+    this.seen = 0;
+  }
   strike(key: string): void {
     const [x, y] = LEAN[key]!;
     this.tap(BTN.melee, (x * this.way) as Way, y);
@@ -124,7 +143,8 @@ export class Hand {
   sees(): boolean {
     for (let i = 0; i < PATIENCE && !this.over; i++) {
       if (this.caught && this.parts.length > this.seen) {
-        this.rest(this.late);
+        this.rest(this.late, 0, this.hold);
+        this.hold = 0;
         this.spray = false;
         return !this.over;
       }
@@ -165,6 +185,7 @@ export interface Play {
 const lastOf = (t: Tale): Part | undefined => t.parts.at(-1);
 const settled = (t: Tale): boolean => t.end === "強制ダウン" && lastOf(t) !== "初段" && lastOf(t) !== "中段";
 const ends = (part: Part) => (t: Tale): boolean => lastOf(t) === part;
+const felled = (by: Part) => (t: Tale): boolean => t.end === "強制ダウン" && lastOf(t) === by;
 const loop = (key: string) => (h: Hand): void => {
   h.strike(key);
   while (h.sees()) {
@@ -181,9 +202,10 @@ const full = (key: string) => (h: Hand): void => {
   h.finish(key);
 };
 const volley = (h: Hand): void => {
-  h.dash();
-  h.shoot();
-  h.sees();
+  do {
+    if (h.busy) h.dash();
+    h.shoot();
+  } while (h.sees());
 };
 const lunge = (h: Hand): void => {
   h.dash();
@@ -195,7 +217,6 @@ const ended = (key: string, next: (h: Hand) => void) => (h: Hand): void => {
 };
 const shot = (h: Hand): void => h.shoot();
 const burst = (h: Hand): void => h.crown();
-const crowned = (t: Tale): boolean => t.end === "強制ダウン" && lastOf(t) === "覚醒技";
 const hit = (key: string) => (h: Hand): void => h.strike(key);
 
 export const PLAYS: readonly Play[] = [
@@ -203,20 +224,33 @@ export const PLAYS: readonly Play[] = [
   { name: "横が当たったら、ステップして横を出し切る", from: 24, go: then(hit("s"), full("s")), fine: settled },
   { name: "相方の射撃が当たった敵に、横からステップして横を出し切る", from: 24, prior: 2, go: then(hit("s"), full("s")), fine: settled },
   { name: "Nが当たったら、ステップしてNを出し切る", from: 24, go: then(hit("n"), full("n")), fine: settled },
-  { name: "Nを出し切って、主射", from: 24, go: ended("n", volley), fine: ends("射撃") },
-  { name: "横を出し切って、主射", from: 24, go: ended("s", volley), fine: ends("射撃") },
-  { name: "前格が当たったら、主射", from: 24, go: then(hit("f"), volley), fine: ends("射撃") },
-  { name: "後格が当たったら、主射", from: 24, only: "b", go: then(hit("b"), volley), fine: ends("射撃") },
-  { name: "ダッシュ格闘が当たったら、主射", from: 90, go: then(lunge, volley), fine: ends("射撃") },
+  { name: "Nを出し切って、主射", from: 24, go: ended("n", volley), fine: felled("主射") },
+  { name: "横を出し切って、主射", from: 24, go: ended("s", volley), fine: felled("主射") },
+  { name: "前格が当たったら、落ちるまで主射", from: 24, go: then(hit("f"), volley), fine: felled("主射") },
+  { name: "後格が当たったら、落ちるまで主射", from: 24, only: "b", go: then(hit("b"), volley), fine: felled("主射") },
+  { name: "ダッシュ格闘が当たったら、落ちるまで主射", from: 90, go: then(lunge, volley), fine: felled("主射") },
   { name: "ダッシュ格闘が当たったら、横を出し切る", from: 90, go: then(lunge, full("s")), fine: settled },
-  { name: "覚醒技", from: 60, go: burst, fine: crowned },
-  { name: "横が当たったら、覚醒技", from: 24, within: 12, go: then(hit("s"), burst), fine: crowned },
-  { name: "横を出し切って、覚醒技", from: 24, within: 12, spares: ["limpet", "semaphore", "skipjack"], go: ended("s", burst), fine: crowned },
-  { name: "主射が当たったら、覚醒技", from: 70, within: 12, spares: ["limpet"], go: then(shot, burst), fine: crowned },
-  { name: "主射が当たるたびに、主射", from: 120, go: (h) => { h.shoot(); while (h.sees()) { if (!h.light) h.dash(); h.shoot(); } }, fine: settled },
+  { name: "覚醒技", from: 60, go: burst, fine: felled("覚醒技") },
+  { name: "横が当たったら、覚醒技", from: 24, within: 12, go: then(hit("s"), burst), fine: felled("覚醒技") },
+  { name: "横を出し切って、覚醒技", from: 24, within: 12, spares: ["limpet", "semaphore", "skipjack"], go: ended("s", burst), fine: felled("覚醒技") },
+  { name: "主射が当たったら、覚醒技", from: 70, within: 12, spares: ["limpet"], go: then(shot, burst), fine: felled("覚醒技") },
+  { name: "主射が当たるたびに、主射", from: 120, go: volley, fine: felled("主射") },
   { name: "主射が当たったら、ダッシュ格闘", from: "d", go: then(shot, (h) => { lunge(h); h.sees(); }), fine: ends("単発") },
   { name: "主射が当たったら、横を出し切る", from: "s", go: then(shot, (h) => { h.dash(); h.close("s"); h.finish("s"); }), fine: ends("締め") },
 ];
+
+const FIELD = [16, 170] as const;
+const SPOTS = [0.15, 0.5, 0.85];
+const PLAYED: readonly string[] = ["main", "melee", "counter", "super"];
+export const armsOf = (machine: number): MoveCard[] =>
+  [...CARDS.values()].filter((c) => c.machine === machine && !c.fly && !derived(c) && !isMelee(c.def) && !PLAYED.includes(c.weapon));
+export function openings(card: MoveCard): Play[] {
+  const { at } = (card.def as ActionDef).use!;
+  const [near, far] = [Math.max(FIELD[0], at[0]), Math.min(FIELD[1], at[1])];
+  return SPOTS.map((k) => Math.round(near + (far - near) * k)).map((from) => ({
+    name: `${card.def.label}(${card.id})を${from}mで当てて、落ちるまで主射`, from, go: then((h) => h.use(card), volley), fine: (t) => !t.parts.length || t.end === "強制ダウン",
+  }));
+}
 
 const USUAL = 0.8;
 export const LATES = [4, 8, 12, 16, 20, 24, 28, 32] as const;

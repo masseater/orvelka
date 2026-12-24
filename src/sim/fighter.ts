@@ -8,7 +8,7 @@ import { legOf, openSide, spotAt, type Leg } from "./course.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
 import { load, regain, reloadAll, unloaded } from "./magazine.ts";
-import { helpless, rouseIn } from "./rouse.ts";
+import { helpless, plunge, rouseIn } from "./rouse.ts";
 import { bearing, fire, goalOf, lockOn, relay } from "./shots.ts";
 import { groundAt } from "./stage.ts";
 import { ST, UKEMI, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, bySlot, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec, stepLeft } from "./state.ts";
@@ -1071,7 +1071,7 @@ function updateBody(w: World, f: Fighter): void {
     }
     case ST.knock: {
       drag(f, D.knock);
-      f.vy = Math.max(-R.knockSink, f.vy - R.knockGravity);
+      f.vy = plunge(f);
       if (f.rouse > 0 && rouseIn(f) === 0) recover(w, f);
       break;
     }

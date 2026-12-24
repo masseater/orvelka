@@ -10,13 +10,13 @@ const AROUND: [string, number, number][] = [["8", 0, 1], ["9", 1, 1], ["6", 1, 0
 const HIGH = 20;
 const LOW = { lift: 0.8 };
 
-function thrown(o: Partial<Hit> = {}, y = 0): { r: Rig; me: Fighter; foe: Fighter } {
+function thrown(o: Partial<Hit> = {}, y = 0, st: Fighter["st"] = ST.fall): { r: Rig; me: Fighter; foe: Fighter } {
   const r = rig([0, null, 0, null], { dist: 90 });
   const [me, foe] = r.w.fighters as [Fighter, Fighter];
-  if (y) Object.assign(me, { y, grounded: 0, st: ST.fall });
+  if (y) Object.assign(me, { y, grounded: 0, st });
   applyHit(r.w, {
     victim: me, attacker: foe, dmg: 1, corr: 0, down: 0, hit: "knock", flinch: 1, slow: 0, fromX: foe.x, fromZ: foe.z, above: false, dirX: 0, dirZ: 1, push: 0, lift: 0,
-    melee: false, rate: 1, heavy: false, remote: false, source: "", shot: 0, x: me.x, y: 9, z: me.z, ...o,
+    melee: true, stop: 0, rate: 1, heavy: false, remote: false, source: "", shot: 0, x: me.x, y: 9, z: me.z, ...o,
   });
   return { r, me, foe };
 }
@@ -63,9 +63,22 @@ describe("受け身", () => {
     }
   });
   test("当たった瞬間に止まっているあいだに押しても出る", () => {
-    const { r, me } = thrown({ melee: true });
+    const { r, me } = thrown({ stop: R.hitstop });
     expect(me.stop).toBeGreaterThan(0);
     expect(until(r, me, "C", ST.ukemi)).toBe(R.knockLock + R.hitstop);
+  });
+  test("撃たれて浮いたら1秒は出ない。浮いているところをどの高さで撃たれても同じ。そのあいだはゆっくり落ちて、地面に着かない", () => {
+    for (const [y, hit] of [[0, "knock"], [5, "stagger"], [5, "knock"], [12, "stagger"], [25, "knock"], [50, "stagger"]] as const) {
+      const { r, me } = thrown({ melee: false, hit, lift: 0.4 }, y, ST.knock);
+      let [low, fast] = [Infinity, 0];
+      r.play([`C*${R.aloft.pin - 1}`], 0, () => {
+        low = Math.min(low, me.y);
+        fast = Math.max(fast, -me.vy);
+      });
+      expect([y, hit, me.st, low > 0, fast <= R.aloft.sink]).toEqual([y, hit, ST.knock, true, true]);
+      r.play(["C"]);
+      expect([y, hit, me.st]).toEqual([y, hit, ST.ukemi]);
+    }
   });
   test("射撃と格闘、当たる前から押していたジャンプでは出ない", () => {
     const { r, me } = thrown();

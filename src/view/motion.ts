@@ -321,7 +321,7 @@ export class Motion {
     this.feel(w, f);
     const bounced = f.st === ST.knock && this.st === ST.knock && f.hard < this.hard && f.sf > 1;
     const enters = bounced || f.st !== this.st || (f.sf < this.sf && (f.sf <= 1 || this.sf - f.sf > ROLLBACK));
-    const air = f.st === ST.knock ? airtime(Math.max(0, -floor), f.vy) : 0;
+    const air = f.st === ST.knock ? airtime(f, Math.max(0, -floor)) : 0;
     if (enters) this.enter(f, still, air, bounced);
     else if (this.hitNow) this.entry.fate = fateOf(f, this.blow);
     this.hard = f.hard;
