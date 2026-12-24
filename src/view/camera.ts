@@ -4,6 +4,7 @@ import { groundAt, segmentHit, surfaceAt, type Stage } from "../sim/stage.ts";
 import { ST, type Fighter, meleeOf, stageOf } from "../sim/state.ts";
 import { SYSTEM } from "../tuning.ts";
 import { type CameraCue, cuesOf } from "./cues.ts";
+import { DUET, Duet, backing } from "./duet.ts";
 import type { Shake } from "./effects.ts";
 import { hullOf } from "./helm.ts";
 import { clamp, ease, mix } from "./keys.ts";
@@ -32,10 +33,10 @@ const LAND = 1.5;
 const LONG = 9.5;
 const AFLOAT = { reach: 0.17, low: 0.08, hang: 3.4 };
 
-const DIALS = ["dolly", "orbit", "rise", "fov", "roll", "focus", "hang", "on", "solo"] as const;
+const DIALS = ["dolly", "orbit", "rise", "fov", "roll", "focus", "hang", "on", "solo", "duet"] as const;
 type Dial = (typeof DIALS)[number];
 type Dials = Record<Dial, number>;
-const REST: Dials = { dolly: 1, orbit: 0, rise: 0, fov: 0, roll: 0, focus: 0, hang: 0, on: 0, solo: 0 };
+const REST: Dials = { dolly: 1, orbit: 0, rise: 0, fov: 0, roll: 0, focus: 0, hang: 0, on: 0, solo: 0, duet: 0 };
 
 export interface Take {
   eye: Vector3;
@@ -62,6 +63,7 @@ interface State {
   vz: number;
   wx: number;
   wz: number;
+  flank: number;
 }
 type Plain = Exclude<keyof State, "yaw">;
 
@@ -104,11 +106,14 @@ function clear(f: Fighter, t: Fighter, yaw: number, far: number): number {
 
 export class Follow {
   readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.6, 5200);
-  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 };
+  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0 };
   private prev: State = { ...this.cur };
   private dial: Dials = { ...REST };
   private past: Dials = { ...REST };
-  private rate: Dials = { dolly: 0, orbit: 0, rise: 0, fov: 0, roll: 0, focus: 0, hang: 0, on: 0, solo: 0 };
+  private rate: Dials = { ...REST, dolly: 0 };
+  private readonly duet = new Duet();
+  private off = 0;
+  private view = 0;
   private cue: CameraCue | null = null;
   private span = BACK;
   private room = 0;
@@ -176,6 +181,7 @@ export class Follow {
     c.wx += (f.vx - c.wx) * 0.09;
     c.wz += (f.vz - c.wz) * 0.09;
     this.steer(stage, f, t, forced === undefined ? cueOf(f) : forced);
+    this.pair(stage, f, t);
     const room = this.dial.hang > 0.01 ? clamp(f.y - groundAt(stage, f.x, f.z, f.y), 0, HANG * this.dial.hang) : 0;
     this.room += clamp(room - this.room, -Math.abs(f.vy) - LAND, Math.max(0, f.vy));
     c.hang = AFLOAT.hang * c.sail + this.room;
@@ -202,7 +208,8 @@ export class Follow {
     this.trauma = 0;
     this.room = 0;
     this.push.set(0, 0, 0);
-    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 });
+    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0 });
+    this.duet.drop();
     this.cut(null);
   }
 
@@ -219,7 +226,7 @@ export class Follow {
     const orbit = (cue.orbit ?? 0) * this.side;
     return {
       dolly: cue.dolly ?? 1, orbit, rise: cue.rise ?? 0, fov: cue.fov ?? 0, roll: (cue.roll ?? 0) * this.side, focus: cue.focus ?? 0, hang: cue.hang ?? 0,
-      on: cue.orbit || cue.focus ? 1 : 0, solo: clamp((Math.abs(orbit) - 85) / 25, 0, 1),
+      on: cue.orbit || cue.focus || cue.duet ? 1 : 0, solo: clamp((Math.abs(orbit) - 85) / 25, 0, 1), duet: cue.duet ?? 0,
     };
   }
 
@@ -242,6 +249,29 @@ export class Follow {
       this.dial[k] = to[k] + (x + v) * e;
       this.rate[k] = (this.rate[k] - w * v) * e;
     }
+  }
+
+  private pair(stage: Stage, f: Fighter, t: Fighter | undefined): void {
+    const { duet } = this;
+    const c = this.cur;
+    const plain = c.yaw + this.swing(c.near, this.dial);
+    const k = this.dial.duet;
+    if (!this.cue?.duet && k < 0.002 && Math.abs(c.flank) < 0.002) {
+      duet.drop();
+      c.flank = 0;
+      this.view = plain;
+      return;
+    }
+    if (duet.live) duet.tick(f, t);
+    else if (t) {
+      const at = (s: number): number => Duet.open(stage, f, t, c.yaw + s * DUET.side);
+      duet.start(c.yaw + (at(1) < 0.8 && at(-1) > at(1) + 0.15 ? -1 : 1) * DUET.side, f, t);
+      this.off = wrap(duet.yaw - plain);
+    }
+    const gap = duet.yaw - plain;
+    this.off = k > 0.98 ? wrap(gap) : this.off + wrap(gap - this.off);
+    this.view += clamp(wrap(plain + this.off * k - this.view), -SWEEP, SWEEP);
+    c.flank += wrap(this.view - plain - c.flank);
   }
 
   private free(stage: Stage, f: Fighter, t: Fighter | undefined, cue: CameraCue): number {
@@ -360,10 +390,29 @@ export class Follow {
     if (cam.position.y < lowest) cam.position.y = lowest;
     const foe = pitch(tx, ty + CORE, tz);
     const gaze = mix(clamp(foe - Math.atan(0.2 * half), Math.max(foe - sky, high() - sky, crown() - brim), low() + sole), pitch(at.x, at.y + 10.5, at.z), d.solo);
-    const o = yaw + turn + pan;
+    const k = clamp(d.duet, 0, 1);
+    const o = yaw + turn + pan + m("flank");
     this.heading = o;
-    this.look.set(cam.position.x + Math.sin(o) * 60, cam.position.y + Math.tan(clamp(gaze, -1.35, 1.35)) * 60, cam.position.z + Math.cos(o) * 60);
-    this.settle(alpha, fov, d.roll, aspect);
+    let [tip, lens] = [clamp(gaze, -1.35, 1.35), fov];
+    if (this.duet.live) {
+      lens = mix(fov, DUET.fov + d.fov, k);
+      const wideness = Math.tan((lens * Math.PI) / 360);
+      const shot = this.duet.frame(alpha, wideness, aspect);
+      const r = mix(Math.hypot(cam.position.x - px, cam.position.y - py, cam.position.z - pz), shot.r * d.dolly, k);
+      const e = mix(rise, DUET.rise + d.rise * RAD, k);
+      const flat = r * Math.cos(e);
+      const aim = o - pan;
+      cam.position.set(mix(px, shot.x, k) - Math.sin(aim) * flat, mix(py, shot.y, k) + Math.sin(e) * r, mix(pz, shot.z, k) - Math.cos(aim) * flat);
+      tip = mix(tip, -DUET.rise - d.rise * RAD, k);
+      const t = this.duet.foe(alpha);
+      const back = backing([[at.x, at.y + 1, at.z], [at.x, at.y + HEAD, at.z], [t.x, t.y + 1, t.z], [t.x, t.y + HEAD, t.z]], cam.position, o, tip, wideness, aspect) * clamp(k * 3, 0, 1);
+      cam.position.x -= Math.sin(o) * Math.cos(tip) * back;
+      cam.position.y -= Math.sin(tip) * back;
+      cam.position.z -= Math.cos(o) * Math.cos(tip) * back;
+      cam.position.y = Math.max(cam.position.y, groundAt(stage, cam.position.x, cam.position.z, at.y + 9) + 3);
+    }
+    this.look.set(cam.position.x + Math.sin(o) * 60, cam.position.y + Math.tan(tip) * 60, cam.position.z + Math.cos(o) * 60);
+    this.settle(alpha, lens, d.roll, aspect);
   }
 
   private settle(alpha: number, fov: number, roll: number, aspect: number): void {

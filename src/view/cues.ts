@@ -12,6 +12,7 @@ export interface CameraCue {
   roll?: number;
   focus?: number;
   hang?: number;
+  duet?: number;
   hit?: boolean;
 }
 
@@ -65,6 +66,8 @@ const finish = (o: Tweak = {}): Make => ({ total }) => [{ from: 0, to: total - 7
 const pass = (o: Tweak = {}): Make => ({ total }) => [{ from: 0, to: total - 4, hit: true, ease: 12, back: 30, orbit: 34, dolly: 1.06, rise: -7, fov: 5, focus: 0.3, ...o }];
 
 const loft = (o: Tweak = {}): Make => finish({ orbit: 40, dolly: 0.88, rise: -14, fov: 2, focus: 0.3, ...o });
+
+const duet = (o: Tweak = {}): Make => () => [{ from: 0, to: 60, hit: true, ease: 22, back: 34, duet: 1, ...o }];
 
 const both = (...all: Make[]): Make => (span, i) => all.flatMap((m) => m(span, i));
 
@@ -256,6 +259,7 @@ const BOUTS: Record<string, Bout> = {
 
 const natural = (d: MeleeDef, i: number): Make => {
   const s = d.stages[i]!;
+  if (d.auto && s.path) return i === d.stages.length - 1 ? duet({ to: s.total - 7, dolly: 0.9, fov: -3, ease: 9, roll: 3 }) : duet();
   if (s.path?.way === "through") return pass();
   if (s.launch[1] > 1.5) return loft();
   if (i === d.stages.length - 1) return finish(d.auto ? BLAST : {});

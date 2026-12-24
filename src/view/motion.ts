@@ -3,7 +3,7 @@ import { fold } from "../mech/craft.ts";
 import { wrap } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
 import { groundAt, surfaceAt } from "../sim/stage.ts";
-import { ST, type Fighter, type SimEvent, type World, aimedAt, alive, meleeOf, spec } from "../sim/state.ts";
+import { ST, bySlot, type Fighter, type SimEvent, type World, aimedAt, alive, meleeOf, spec } from "../sim/state.ts";
 import { type ActionDef, SYSTEM } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import { type Base, Body, type Kick } from "./body.ts";
@@ -11,11 +11,12 @@ import { Clearance } from "./clearance.ts";
 import { type Deed, type Grip, type Hands, type Meet, carryHold, perform } from "./deed.ts";
 import { Drape } from "./drape.ts";
 import { Dress } from "./dress.ts";
+import { Flight } from "./flight.ts";
 import { Floats } from "./floats.ts";
 import { Feet, type FootMark, type Footing, type Rest } from "./foot.ts";
 import { Tow, hauled } from "./haul.ts";
 import { Helm } from "./helm.ts";
-import { clamp, ease, mix, settle } from "./keys.ts";
+import { clamp, ease, mix, settle, spring } from "./keys.ts";
 import { Lead, type Reacher } from "./lead.ts";
 import { SIDE, type Side, chain } from "./limb.ts";
 import { CHANNELS, type Channel, type HoldName, type Part, type Pose, type Style, armL, armR, styleOf, zero } from "./pose.ts";
@@ -40,6 +41,8 @@ const SOFT = set("sail", "sailL", "sailUp", "sailBack", "skirt", "heat", "pack")
 const HIPS = set("py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "spin", "screw", "sink");
 const LENGTH = set("py", "pz", "px", "Lx", "Lz", "Rx", "Rz");
 const ROUND = set("tumble", "spin", "screw", "twirl", "cart");
+const PACES = [["flap", 0.42], ["arms", 0.66], ["stiff", 0.84], ["stiff", 0.74]] as const;
+const RULES = CHANNELS.map((c) => ({ c, round: ROUND.has(c), far: LENGTH.has(c) ? 1.4 : ROUND.has(c) ? 2.4 : 0.42, pace: SOFT.has(c) ? 0 : ARMS.has(c) ? 1 : HIPS.has(c) ? 2 : 3 }));
 
 interface Shot extends Base {
   bones: Float32Array;
@@ -137,6 +140,7 @@ export class Motion {
   private readonly drape: Drape;
   private readonly left: () => number;
   private readonly feet: Feet;
+  readonly flight = new Flight();
   readonly tow = new Tow();
   private lag = 0;
   private near = 0;
@@ -196,7 +200,7 @@ export class Motion {
   private entry: Entry = { st: 0, fall: 0, speed: 0, tumble: 0, spin: 0, screw: 0, grounded: true, at: 0, air: 0, fate: "blown", sunk: false };
   private hard = 0;
   awake = 0;
-  blow: Blow = { ahead: -1, across: 0, k: 1 };
+  blow: Blow = { ahead: -1, across: 0, up: 0, k: 1 };
   private level = 0;
   private yaw = 0;
   private yawV = 0;
@@ -256,7 +260,7 @@ export class Motion {
   }
 
   struck(ahead: number, across: number, k: number, melee: boolean): void {
-    this.blow = { ahead, across, k: Math.min(1.4, k * (melee ? 1.25 : 0.9)) };
+    this.blow = { ...this.blow, ahead, across, k: Math.min(1.4, k * (melee ? 1.25 : 0.9)) };
     this.hitNow = true;
   }
 
@@ -294,14 +298,15 @@ export class Motion {
     this.held = still ? this.held + 1 : 0;
     if (jumped) this.start(f);
     const before = this.yaw;
+    this.flight.tick(w, f, jumped);
     this.steer(f, still);
     const load = hauled(w, f);
     const { tow } = this;
     if (jumped) tow.drop();
     tow.tick(load, still);
     this.linger(f, jumped);
-    const off = this.near - this.lag;
-    const [ox, oz] = [Math.sin(f.yaw) * off, Math.cos(f.yaw) * off];
+    const back = this.lag / Math.max(0.01, Math.hypot(f.vx, f.vz));
+    const [ox, oz] = [Math.sin(this.yaw) * this.near - f.vx * back, Math.cos(this.yaw) * this.near - f.vz * back];
     Object.assign(now, { x: f.x + tow.x + ox, y: f.y + tow.y, z: f.z + tow.z + oz, yaw: this.yaw });
     if (jumped) Object.assign(was, { x: now.x, y: now.y, z: now.z, yaw: this.yaw });
     const under = groundAt(w.stage, now.x, now.z, f.y + 2) - now.y;
@@ -309,9 +314,10 @@ export class Motion {
     const floor = f.grounded ? under : this.ground;
     const sn = Math.sin(this.yaw);
     const cs = Math.cos(this.yaw);
-    const ahead = f.vx * sn + f.vz * cs;
-    const side = f.vx * cs - f.vz * sn;
-    const speed = Math.hypot(f.vx, f.vz);
+    const { vx, vz } = (f.grip && bySlot(w, f.gripBy)) || f;
+    const ahead = vx * sn + vz * cs;
+    const side = vx * cs - vz * sn;
+    const speed = Math.hypot(vx, vz);
     if (!still) this.bank(f, speed);
     this.embark(f, wrap(this.yaw - before), speed, still);
     if (spec(f).skip && w.events.some((e) => e.t === "skip" && e.a === f.slot)) this.bound = 0;
@@ -339,7 +345,7 @@ export class Motion {
     const hands: Hands = { R: null, L: null, two: 0, firm: false };
     const { id } = this.rig.model;
     const prey = this.prey(f, target && alive(target) ? target : null, target && other?.(target.slot));
-    const deed = this.show ? present(goal, hands, s, id, this.show) : f.st === ST.morph ? null : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, aimY: sight.y, aimP: f.mk ? this.level : sight.p, jolt: this.jolt, speed, ahead, across: side, swoop: this.dive(f, target && alive(target) ? target : undefined, floor), ...prey });
+    const deed = this.show ? present(goal, hands, s, id, this.show) : f.st === ST.morph ? null : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, aimY: sight.y, aimP: f.mk ? this.level : sight.p, jolt: this.jolt, speed, ahead, across: side, flow: this.flight.riding ? this.flight.seen(this.yaw) : null, swoop: this.dive(f, target && alive(target) ? target : undefined, floor), ...prey });
     this.deed = deed;
     if (jumped) this.lead?.reset();
     this.lead?.tick(f, deed?.heft, still);
@@ -360,7 +366,7 @@ export class Motion {
     if (cut) this.since = (touched && f.st === ST.land) || f.st === ST.step ? 3 : 0;
     else if (!still) this.since++;
     const drive = deed ?? plan;
-    this.join(goal, { cut, jumped, frozen, firm: hands.firm, stiff: drive.stiff * s.heavy, arms: drive.arms * s.heavy, flap: deed?.flap ?? 9 });
+    this.join(goal, { cut, jumped, frozen, firm: hands.firm, whirl: deed?.whirl ?? false, stiff: drive.stiff * s.heavy, arms: drive.arms * s.heavy, flap: deed?.flap ?? 9 });
     this.hitch(hands, deed?.key ?? "", jumped);
     this.firm = hands.firm;
     this.lay = jumped ? +(f.st === ST.down) : clamp(this.lay + (f.st === ST.down && f.sf > 3 ? 0.075 : -0.11), 0, 1);
@@ -450,7 +456,7 @@ export class Motion {
     const [x, z] = thrown || !by ? [f.vx, f.vz] : [f.x - by.x, f.z - by.z];
     const far = Math.hypot(x, z) || 1;
     const [s, c] = [Math.sin(f.yaw) / far, Math.cos(f.yaw) / far];
-    this.blow = { ahead: x * s + z * c, across: x * c - z * s, k: this.blow.k || 1 };
+    this.blow = { ahead: x * s + z * c, across: x * c - z * s, up: clamp(f.vy / 1.6, -1, 1), k: this.blow.k || 1 };
     this.hitNow = true;
   }
 
@@ -463,8 +469,9 @@ export class Motion {
 
   private steer(f: Fighter, still: boolean): void {
     if (still) return;
-    const w0 = f.st === ST.guard || f.st === ST.step ? 38 : f.st === ST.ground || f.st === ST.land ? 22 : 30;
-    const x = wrap(this.yaw - f.yaw);
+    const { face } = this.flight;
+    const w0 = face !== null ? 44 : f.st === ST.guard || f.st === ST.step ? 38 : f.st === ST.ground || f.st === ST.land ? 22 : 30;
+    const x = wrap(this.yaw - (face ?? f.yaw));
     const e = Math.exp(-w0 * DT);
     const k = this.yawV + w0 * x;
     this.yawV = (this.yawV - w0 * k * DT) * e;
@@ -572,11 +579,12 @@ export class Motion {
     p.blade = this.style.swap ? (deed?.armed ? 1 : 0) : thrown || !this.rig.bones["blade"] ? 0 : 1;
   }
 
-  private join(goal: Pose, o: { cut: boolean; jumped: boolean; frozen: boolean; firm: boolean; stiff: number; arms: number; flap: number }): void {
+  private join(goal: Pose, o: { cut: boolean; jumped: boolean; frozen: boolean; firm: boolean; whirl: boolean; stiff: number; arms: number; flap: number }): void {
     const n = this.p;
     const old = { ...n };
     const soft = this.yielding(o.frozen);
-    for (const c of CHANNELS) {
+    const springs = PACES.map(([pace, z]) => spring(o[pace] * soft, z));
+    for (const { c, far, round, pace } of RULES) {
       const instant = c === "gun" || (c === "blade" && !this.style.swap);
       if (instant || o.jumped) {
         this.gap[c] = 0;
@@ -585,16 +593,16 @@ export class Motion {
       } else if (c === "blade") n[c] = clamp(n[c] + (goal[c] > 0.5 ? 0.26 : -0.2), 0, 1);
       else if (c === "heat") n[c] += (goal[c] - n[c]) * (goal[c] > n[c] ? 0.5 : 0.3);
       else {
-        const leap = !o.frozen && !o.firm && Math.abs(goal[c] - this.aimed[c]) > (LENGTH.has(c) ? 1.4 : ROUND.has(c) ? 2.4 : 0.42);
+        const leap = !o.frozen && !o.firm && Math.abs(goal[c] - this.aimed[c]) > far;
         if (o.cut || leap) {
           const x = n[c] - goal[c];
-          this.gap[c] = ROUND.has(c) ? wrap(x) : x;
-          this.rush[c] = o.cut && !(ROUND.has(c) && o.firm) ? clamp((n[c] - this.prior[c]) * 33, -22, 22) : 0;
+          this.gap[c] = round ? wrap(x) : x;
+          this.rush[c] = o.cut && !(round && (o.firm || o.whirl)) ? clamp((n[c] - this.prior[c]) * 33, -22, 22) : 0;
         }
-        this.rush[c] += this.shove[c];
-        const w0 = SOFT.has(c) ? o.flap : ARMS.has(c) ? o.arms : o.stiff;
-        const z = SOFT.has(c) ? 0.42 : ARMS.has(c) ? 0.66 : HIPS.has(c) ? 0.84 : 0.74;
-        [this.gap[c], this.rush[c]] = settle(this.gap[c], this.rush[c], w0 * soft, z);
+        const { xx, xv, vx, vv } = springs[pace]!;
+        const [x, v] = [this.gap[c], this.rush[c] + this.shove[c]];
+        this.gap[c] = x * xx + v * xv;
+        this.rush[c] = x * vx + v * vv;
         n[c] = goal[c] + this.gap[c];
       }
       this.shove[c] = 0;

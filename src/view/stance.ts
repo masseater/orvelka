@@ -2,7 +2,7 @@ import { ST, stepTime } from "../sim/state.ts";
 import { flat, recover, rise, settled } from "./downed.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
 import { type Ctx, type Plan, type Way, add, blend, drift, over, put, skid } from "./parts.ts";
-import { type Channel, type Part, type Pose, type Style, armL, armR, feet, legs } from "./pose.ts";
+import { type Channel, type Part, type Pose, type Style, armL, armR, feet, flipped, legs } from "./pose.ts";
 import { fling } from "./thrown.ts";
 
 const TAU = Math.PI * 2;
@@ -216,6 +216,8 @@ const shield = (p: Pose, c: Ctx): Plan => {
   return { foot: g ? (c.speed > 0.42 ? "ride" : "plant") : "free", stiff: 36, arms: 42, pace: 7, slack: 1.8, look: 1, limp: 0 };
 };
 
+const LOFTED: Part = { pitch: -0.34, waistX: -0.3, chestX: -0.5, headX: -0.8, ...armR([0.45, 0.75, -0.45]), ...armL([0.3, 0.9, -0.55]), ...legs([0.8, 0.55, 0.6, 0.18], [0.15, 0.95, 0.9, 0.22]), sail: 0.5, sailUp: -0.3 };
+
 const hurt = (p: Pose, c: Ctx): Plan => {
   const { sf, blow: z } = c;
   const g = c.f.grounded === 1;
@@ -239,6 +241,7 @@ const hurt = (p: Pose, c: Ctx): Plan => {
   });
   if (g) put(p, { ...feet(1.0 + 0.5 * z.across, 1.5 + 1.2 * z.ahead, 1.0 - 0.5 * z.across, -1.7 + 1.0 * z.ahead, 0.2, 0.4, 0.35), py: Math.min(p.py, -1.5 - 0.9 * back) }, back * 0.9);
   else put(p, legs([0.55 - 0.5 * z.ahead, 0.9, 0.4, 0.3], [0.15 - 0.5 * z.ahead, 1.2, 0.5, 0.34]), back * 0.9);
+  if (!g && z.up > 0.3) put(p, LOFTED, snap * back * ease((z.up - 0.3) / 0.5));
   return { foot: g ? (c.speed > 0.34 ? "ride" : "plant") : "free", stiff: sf < 5 ? 46 : 15, arms: sf < 7 ? 28 : 11, pace: 7, slack: 1.6, look: 1 - back, limp: 0.6 * back };
 };
 
@@ -259,6 +262,23 @@ const numb = (p: Pose, c: Ctx): Plan => {
   add(p, { chestX: -0.12 * jerk, chestZ: 0.12 * (r - l), chestY: 0.14 * (l - r), headX: -0.2 * jerk, headZ: 0.22 * (r - l), rx: -0.3 * r, rz: 0.28 * r, re: -0.45 * r, lx: -0.3 * l, lz: 0.28 * l, le: -0.45 * l, py: 0.35 * jerk });
   add(p, { chestZ: 0.03 * Math.sin(sf * 0.08), headZ: 0.05 * Math.sin(sf * 0.08 - 0.7) }, droop);
   return { foot: g ? (c.speed > 0.34 ? "ride" : "plant") : "free", stiff: 34, arms: 30, pace: 6, slack: 1.6, look: 0, limp: 1 };
+};
+
+const DOUBLED: Part = { pitch: 0.24, waistX: 0.46, chestX: 0.56, headX: 0.42, ...armR([-2.35, 0.4, -0.35]), ...armL([-2.15, 0.46, -0.45]), ...legs([1.45, 0.3, 0.75, 0.12], [1.15, 0.5, 0.85, 0.16]) };
+const BENT: Part = { pitch: -0.2, waistX: -0.4, chestX: -0.55, headX: -0.55, ...armR([0.95, 0.55, -0.35]), ...armL([1.1, 0.5, -0.45]), ...legs([-0.55, 0.85, 0.95, 0.12], [-0.38, 1.1, 0.95, 0.16]) };
+const BUCKLED: Part = { roll: -0.2, waistZ: 0.4, chestZ: 0.6, headZ: 0.45, waistX: 0.14, chestX: 0.2, ...armR([-0.5, 1.5, -0.4]), ...armL([-0.6, 0.15, -0.9]), ...legs([0.4, 0.5, 0.6, -0.2], [0.25, 0.45, 0.7, 0.8]) };
+const LIMP: Part = { waistX: 0.16, chestX: 0.3, headX: 0.6, ...armR([-0.3, 0.16, -0.25]), ...armL([-0.2, 0.2, -0.35]), ...legs([0.35, 0.75, 0.9, 0.06], [0.1, 0.6, 0.95, 0.08]) };
+
+const borne = (p: Pose, c: Ctx): Plan => {
+  const n = (a: number, b: number): number => Math.sin(c.sf * a + b);
+  const v = Math.hypot(c.ahead, c.side);
+  const k = ease((v - 0.4) / 2.2);
+  const [x, z] = v > 0.05 ? [c.side / v, c.ahead / v] : [0, -1];
+  put(p, { yaw: 0, waistY: 0, waistZ: 0, chestY: 0, chestZ: 0, headY: 0, headZ: 0, roll: 0, px: 0, py: 0, pz: 0 });
+  put(p, LIMP);
+  put(p, blend(z < 0 ? DOUBLED : BENT, x > 0 ? BUCKLED : flipped(BUCKLED), x * x), k);
+  add(p, { rx: 0.12 * n(0.9, 0), lx: 0.14 * n(0.8, 2), re: 0.1 * n(1.1, 1), le: 0.1 * n(1, 3), Lb: 0.14 * n(0.85, 1), Rb: 0.14 * n(0.75, 2.4), headX: 0.08 * n(0.95, 0.6), sail: 0.3 }, k);
+  return { foot: "free", stiff: 30, arms: 22, pace: 8, slack: 9, look: 0, limp: 1 };
 };
 
 const hang = (p: Pose, c: Ctx, tip: number): Plan => {
@@ -309,6 +329,7 @@ export function stance(p: Pose, c: Ctx): Plan {
   const g = f.grounded === 1;
   ready(p, s);
   if (c.load !== null) return hang(p, c, c.load);
+  if (f.grip) return borne(p, c);
   switch (f.st) {
     case ST.rise: return push(p, c);
     case ST.fall: return sink(p, c);

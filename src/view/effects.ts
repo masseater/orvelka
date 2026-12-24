@@ -621,6 +621,16 @@ export class Effects {
     if (f.y - g < 14) kit.skirt([f.x + way[0] * 4, g, f.z + way[2] * 4], 12, { stage: w.stage, tall: 2.5, alpha: 0.55, life: 36 });
   }
 
+  private launch(w: World, f: Fighter, kick: Vector3): void {
+    const k = clamp(kick.length() / 4.2, 0.55, 1.15);
+    const echo = this.echoes.get(f.slot);
+    if (echo) {
+      echo.actor.place(w, f, 0);
+      echo.image.cast(this.kit.sides.rgb(f.team));
+    }
+    this.spring(w, f, k, xyz(kick.clone().normalize().negate()));
+  }
+
   private recover(w: World, f: Fighter): void {
     const { kit } = this;
     const heart: V = [f.x, f.y + 8, f.z];
@@ -715,6 +725,7 @@ export class Effects {
     if (f.st === ST.morph) this.wash(w, f, a);
     else if ((f.st === ST.dash && f.sf > 2) || soaring(f) || lunging(f)) this.rush(w, f);
     this.evasion(w, f);
+    if (a.motion.flight.kick.lengthSq()) this.launch(w, f, a.motion.flight.kick);
     if (a.motion.floats) this.part(w, f, a, a.motion.floats);
     if (f.slow > 0) this.mired(w, f, g);
     if (f.st === ST.rise && f.y - g < 14 && w.frame % 3 === 0) {
@@ -741,8 +752,15 @@ export class Effects {
     const { kit } = this;
     const { awake } = a.motion;
     if (helpless(f)) {
+      a.place(w, f, 0);
+      const was = a.point("@chest").clone();
       a.place(w, f, 1);
-      for (const n of ["@head", "@toeR"]) kit.clouds.add({ at: xyz(a.point(n)), size: 1.25, grow: 0.06, tint: SOOT, alpha: 0.42, life: 26, from: 6 });
+      const now = a.point("@chest");
+      const n = f.stop ? 0 : Math.min(4, Math.ceil(now.distanceTo(was) / 1.1));
+      for (let i = 1; i <= n; i++) {
+        const p = was.clone().lerp(now, (i - kit.r(1, 0)) / n);
+        kit.clouds.add({ at: [p.x + kit.r(0.5), p.y + kit.r(0.5), p.z + kit.r(0.5)], size: kit.r(1.9, 1), grow: 0.09, tint: SOOT, alpha: 0.24, life: kit.r(34, 20), from: 5 });
+      }
       if (w.frame % 4 === 0) kit.sparks(xyz(a.point(LIMBS[(w.frame >> 2) % LIMBS.length]!)), 4, 0.6, { life: 16, size: 0.13, floor: g });
       return;
     }

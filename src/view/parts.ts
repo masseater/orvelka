@@ -2,14 +2,15 @@ import type { Fighter } from "../sim/state.ts";
 import type { Footing } from "./foot.ts";
 import { mix } from "./keys.ts";
 import type { Side } from "./limb.ts";
-import { type Channel, type Leg, type Part, type Pose, type Style, armL, armR, feet, legs } from "./pose.ts";
+import { type Channel, type LegKey, type Part, type Pose, type Style, armL, armR, feet, legs } from "./pose.ts";
 
 export interface Blow {
   ahead: number;
   across: number;
+  up: number;
   k: number;
 }
-export type Fate = "blown" | "wheel" | "disc" | "drill";
+export type Fate = "blown" | "wheel" | "disc" | "drill" | "spike";
 export interface Entry {
   st: number;
   fall: number;
@@ -79,7 +80,7 @@ export const blend = (a: Part, b: Part, k: number): Part => {
   return out;
 };
 
-const lateral = (dir: number, lead: Leg, trail: Leg): Part => (dir > 0 ? legs(lead, trail) : legs(trail, lead));
+const lateral = (dir: number, lead: LegKey, trail: LegKey): Part => (dir > 0 ? legs(lead, trail) : legs(trail, lead));
 
 export function drift(p: Pose, across: number, along: number, k: number, ground = false): void {
   const wide = Math.abs(across);

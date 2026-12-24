@@ -18,6 +18,7 @@ const SPLAYED: Part = { waistX: -0.12, chestX: -0.25, headX: -0.45, ...armR([0.7
 
 export const fateOf = (f: Fighter, blow: Blow): Fate => {
   if (!helpless(f)) return "blown";
+  if (f.vy < -1.5 && f.vy < -1.2 * Math.hypot(f.vx, f.vz)) return "spike";
   if (f.yellow > 0) return "drill";
   return Math.abs(blow.across) > 0.75 || f.vy > 2.4 * Math.hypot(f.vx, f.vz) ? "disc" : "wheel";
 };
@@ -60,6 +61,11 @@ function spun(p: Pose, c: Ctx, n: number, near: number): void {
       p.spin = from.spin + (Math.sign(blow.across) || 1) * PACE.disc * n;
       p.cart = 0.12 * Math.sin(n * 0.17) * (1 - near);
       put(p, dir > 0 ? SPLAYED : BRACED);
+      break;
+    case "spike":
+      p.tumble = dir * mix(dir * from.tumble, LAID * 0.92, ease(n / 7));
+      p.spin = from.spin;
+      put(p, dir > 0 ? FOLDED : BOWED);
       break;
     default: {
       const heading = Math.atan2(blow.across, blow.ahead) + (dir > 0 ? Math.PI : 0);

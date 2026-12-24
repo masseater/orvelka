@@ -48,10 +48,22 @@ export function play(p: Pose, keys: readonly Key[], t: number, lead: (c: Channel
 
 const STEP = 1 / 60;
 
-export function settle(x: number, v: number, w: number, z: number): [number, number] {
+export interface Spring {
+  xx: number;
+  xv: number;
+  vx: number;
+  vv: number;
+}
+
+export function spring(w: number, z: number): Spring {
   const wd = w * Math.sqrt(1 - z * z);
   const e = Math.exp(-z * w * STEP);
   const co = Math.cos(wd * STEP) * e;
   const si = (Math.sin(wd * STEP) / wd) * e;
-  return [x * co + (v + z * w * x) * si, v * co - (w * w * x + z * w * v) * si];
+  return { xx: co + z * w * si, xv: si, vx: -w * w * si, vv: co - z * w * si };
+}
+
+export function settle(x: number, v: number, w: number, z: number): [number, number] {
+  const s = spring(w, z);
+  return [x * s.xx + v * s.xv, x * s.vx + v * s.vv];
 }

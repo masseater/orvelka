@@ -1,11 +1,12 @@
 import { Vector3 } from "three/webgpu";
 import { type Fighter, meleeOf } from "../sim/state.ts";
-import { type ActionDef, HEAVY, SYSTEM } from "../tuning.ts";
+import { type ActionDef, HEAVY, type MeleeStage, type Path, SYSTEM, leaveOf } from "../tuning.ts";
 import { type Act, BRACES, actOf } from "./act.ts";
+import { TRICKS, haste, soar, tumble } from "./flight.ts";
 import type { Footing } from "./foot.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
 import type { Heft } from "./lead.ts";
-import { type Channel, type Hold, type HoldName, KEEL, type Part, type Pose, type Style, flipped } from "./pose.ts";
+import { CHANNELS, type Channel, type Hold, type HoldName, KEEL, type Part, type Pose, type Style, flipped } from "./pose.ts";
 import { add, drift, over, put } from "./parts.ts";
 import { type Arc, MIGHT, STRIKES, type Strike, type Tool } from "./strike.ts";
 
@@ -57,6 +58,7 @@ export interface Deed {
   flap?: number;
   fan?: number;
   heft?: Heft;
+  whirl?: boolean;
 }
 export interface Setting {
   f: Fighter;
@@ -70,6 +72,7 @@ export interface Setting {
   speed: number;
   ahead: number;
   across: number;
+  flow: Vector3 | null;
   swoop: number;
   mark: Vector3 | null;
   live: Vector3 | null;
@@ -175,6 +178,37 @@ interface Beat {
   total: number;
   every?: number;
   stay?: number;
+  leave?: number;
+  path?: Path;
+}
+interface Turn {
+  S: Strike;
+  T: MeleeStage;
+}
+
+const UPPER: ReadonlySet<Channel> = new Set<Channel>(["yaw", "waistY", "waistZ", "chestY", "chestZ", "headX", "headY", "headZ", "rx", "ry", "rz", "re", "rt", "rw", "rwy", "lx", "ly", "lz", "le", "lt", "lw", "lwy"]);
+const ROLL = 3.5;
+
+function fly(p: Pose, S: Strike, t: number, T: Beat, o: Setting, s0: number, s1: number): void {
+  const flow = o.flow!;
+  const k = haste(flow);
+  const into = 1 - ease((t - s0) / (T.start - s0));
+  const off = ease((t - s1 - 1) / 3.5);
+  const q: Pose = { ...p };
+  soar(q, flow, o.f.grounded ? o.scale : 0);
+  const [low, up] = [k * Math.max(0.85 * into, off), k * off * (S.after ? 0.25 : 0.8)];
+  for (const c of CHANNELS) p[c] = mix(p[c], q[c], UPPER.has(c) ? up : low);
+  p.heat = Math.max(p.heat, k);
+}
+
+function whirl(p: Pose, t: number, now: Turn, next: Turn | undefined, side: 1 | -1): boolean {
+  const { S, T } = now;
+  const name = S.trick ?? TRICKS[T.path!.way];
+  if (!name || name === "none") return false;
+  const from = T.start + 1;
+  const to = T.start + leaveOf(T) + (next ? next.T.start - ROLL : 8);
+  tumble(p, name, (t - from) / (to - from), side);
+  return t > from && t < to;
 }
 
 function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting, out: Deed, from: Part = {}, gripped = false, chained = false): void {
@@ -195,9 +229,10 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   const hit = stretch(short(S.hit, o.scale, tall), more, g);
   const after = S.after ? stretch(short(S.after, o.scale, g), more, g) : settled(hit);
   const hold = T.stay ?? Math.max(s1 + 3, Math.min(s1 + 11, T.total - 12));
-  const keys: Key[] = [[0, from], ...(S.rise ? [[Math.min(4.5, s0 * 0.4), S.rise] as const, [s0 * 0.62, over(S.rise, 1.04)] as const] : [[tw, wind] as const]), [s0, over(wind, 1.08)], [s1, hit], [s1 + 2.6, over(hit, 1.06)], ...(hold > s1 + 9 ? [[s1 + 7.6, after] as const] : []), [hold, after], [Math.max(hold + 6, T.total - 1), {}]];
+  const keys: Key[] = [[0, o.flow ? wind : from], ...(S.rise ? [[Math.min(4.5, s0 * 0.4), S.rise] as const, [s0 * 0.62, over(S.rise, 1.04)] as const] : [[tw, wind] as const]), [s0, over(wind, 1.08)], [s1, hit], [s1 + 2.6, over(hit, 1.06)], ...(hold > s1 + 9 ? [[s1 + 7.6, after] as const] : []), [hold, after], [Math.max(hold + 6, T.total - 1), {}]];
   const lead = (c: Channel): number => (kick && HEEL[c] !== undefined ? HEEL[c]! : (LEAD[c] ?? 0));
   play(p, keys, t, lead);
+  if (o.flow) fly(p, S, t, T, o, s0, s1);
   const arched = (S.hit.waistX ?? 0) + (S.hit.chestX ?? 0) < 0;
   const aim = clamp(o.aimP, -0.7, 0.7) * ease(t / 6) * (1 - ease((t - s1 - 6) / 10)) * (arched ? 0.35 : 1);
   p.pitch -= aim * 0.3;
@@ -454,7 +489,16 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
       return out;
     }
     const before = f.mStage > 0 ? list[Math.min(f.mStage - 1, list.length - 1)]! : null;
-    strike(p, hands, S, o.t / (f.burstLeft > 0 ? SYSTEM.melee.tempo : 1), T, o, out, before ? short(before.hit, o.scale, f.grounded === 1) : approach(s, S, 1), before ? !!before.two : !!S.two, !!before && !before.leap && !before.flip);
+    const t = o.t / (f.burstLeft > 0 ? SYSTEM.melee.tempo : 1);
+    strike(p, hands, S, t, T, o, out, before ? short(before.hit, o.scale, f.grounded === 1) : approach(s, S, 1), before ? !!before.two : !!S.two, !!before && !before.leap && !before.flip);
+    if (o.flow) {
+      const turn = (i: number): Turn | undefined => (stages[i] ? { S: list[Math.min(i, list.length - 1)]!, T: stages[i] } : undefined);
+      const side = f.mSide < 0 ? -1 : 1;
+      const last = turn(f.mStage - 1);
+      if (last?.T.path) out.whirl = whirl(p, last.T.start + leaveOf(last.T) + t, last, turn(f.mStage), side);
+      out.whirl = whirl(p, t, turn(f.mStage)!, turn(f.mStage + 1), side) || out.whirl === true;
+      if (out.whirl) out.foot = "free";
+    }
     return out;
   }
   const a = f.act;

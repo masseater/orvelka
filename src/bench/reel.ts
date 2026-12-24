@@ -1,18 +1,40 @@
+import { Vector3 } from "three/webgpu";
 import { close, parse, rig } from "../../tests/drive.ts";
 import { crew } from "../app/foundry.ts";
 import { refine } from "../mech/index.ts";
 import { stock } from "../mech/munition.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { STAGES } from "../sim/stage.ts";
+import type { Fighter } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
 import { type BurstId, CARDS, MACHINES, derived } from "../tuning.ts";
 import { Hud } from "../ui/hud.ts";
 import { loadTypeface } from "../ui/typeface.ts";
 import { BattleView } from "../view/battle.ts";
+import type { Follow } from "../view/camera.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { plumes } from "../view/plume.ts";
 import { Album, screen } from "./album.ts";
 import { during, open, strike } from "./pick.ts";
+
+function beside(follow: Follow, [a, b]: readonly [Fighter, Fighter], lift: number, wide: number): () => void {
+  const frame = follow.frame.bind(follow);
+  const fov = 34;
+  let turn = Math.PI / 2;
+  follow.frame = (alpha, at, stage, aspect) => {
+    const far = wide / 2 / Math.tan((fov * Math.PI) / 360) / aspect;
+    const e = (lift * Math.PI) / 180;
+    const look = new Vector3((a.x + b.x) / 2, (a.y + b.y) / 2 + 9, (a.z + b.z) / 2);
+    const eye = new Vector3(Math.sin(turn) * Math.cos(e), Math.sin(e), Math.cos(turn) * Math.cos(e)).multiplyScalar(far).add(look);
+    frame(alpha, at, stage, aspect, { eye, look, fov, roll: 0 });
+  };
+  return () => {
+    const [x, z] = [b.x - a.x, b.z - a.z];
+    if (Math.hypot(x, z) < 6) return;
+    const gap = Math.atan2(x, z) + Math.PI / 2 - turn;
+    turn += (gap - Math.round(gap / Math.PI) * Math.PI) * 0.3;
+  };
+}
 
 export async function reel(q: URLSearchParams): Promise<void> {
   const num = (k: string, v: number): number => Number(q.get(k) ?? v);
@@ -39,6 +61,8 @@ export async function reel(q: URLSearchParams): Promise<void> {
   const over = q.has("bare") ? undefined : () => hud.draw(w, view);
   const warm = num("warm", 14);
   const me = w.fighters[0]!;
+  const side = q.get("side")?.split(",").map(Number);
+  const pace = side && beside(view.viewers[0]!.follow, [me, w.fighters.find((o) => o.slot === 2)!], side[0]!, side[1] ?? 70);
   let words = parse(`5*${warm}`);
   const foe = parse(q.get("foe") ?? "5*1");
   let n = 0;
@@ -54,6 +78,7 @@ export async function reel(q: URLSearchParams): Promise<void> {
       strike(w, w.fighters.find((o) => o.slot === 2)!, q.get("hurt"), 0);
     }
     view.tick();
+    pace?.();
     hud.tick(w);
     if (card && zero === 9999 && during(me, card)) zero = t;
     const at = t - zero - from;

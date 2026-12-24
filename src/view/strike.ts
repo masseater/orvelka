@@ -1,6 +1,7 @@
+import type { Trick } from "./flight.ts";
 import type { Heft } from "./lead.ts";
 import type { Side } from "./limb.ts";
-import { type HoldName, type Leg, type Part, armL, armR, feet, flipped, legs } from "./pose.ts";
+import { type HoldName, type LegKey, type Part, armL, armR, feet, flipped, legs } from "./pose.ts";
 
 export type Tool = "blade" | "pole" | "fistR" | "fistL" | "legR" | "legL" | "head" | "body";
 
@@ -47,6 +48,7 @@ export interface Strike {
   sweep?: boolean;
   heft?: Heft;
   heat?: number;
+  trick?: Trick | "none";
 }
 
 const twist = (y: number, lean = 0, side = 0): Part => ({ yaw: y * 0.42, waistY: y * 0.48, chestY: y * 0.62, waistX: lean * 0.42, chestX: lean * 0.58, chestZ: side, waistZ: side * 0.4 });
@@ -54,7 +56,7 @@ const twist = (y: number, lean = 0, side = 0): Part => ({ yaw: y * 0.42, waistY:
 const lunge = (lead: Side, ahead: number, behind: number, low: number, shift = 0, heel = 1): Part =>
   lead === "L" ? { ...feet(0.75, ahead, 0.85, -behind, 0.05, 0.55, heel), py: -low, pz: shift } : { ...feet(0.85, -behind, 0.75, ahead, 0.55, 0.05, 0, heel), py: -low, pz: shift };
 
-const air = (lead: Side, front: Leg, rear: Leg): Part => (lead === "L" ? legs(front, rear) : legs(rear, front));
+const air = (lead: Side, front: LegKey, rear: LegKey): Part => (lead === "L" ? legs(front, rear) : legs(rear, front));
 
 const COIL = (lead: Side): Part => ({ ...lunge(lead, 1.0, 2.0, 1.7, -0.7, 0.2), ...air(lead, [1.15, 1.6, 0.4, 0.1], [-0.2, 0.75, 0.85, 0.14]) });
 const DRIVE = (lead: Side): Part => ({ ...lunge(lead, 3.4, 3.2, 2.8, 1.0), ...air(lead, [0.86, 0.95, 0.15, 0.12], [-0.52, 0.5, 1.0, 0.16]) });
@@ -199,6 +201,8 @@ const FIST = {
 } satisfies Record<string, Strike>;
 
 const TWO = { two: true } as const;
+const GLOVE: Part = { rg: 1.2, lg: 1.2 };
+const GUARD: Part = { ...armR([-1.2, 0.2, -1.75, 0.3]), ...armL([-1.25, 0.2, -1.7, -0.3]) };
 const FISTS: Heft = { R: "fist", L: "fist" };
 const MAULS: Heft = { R: "maulZ", L: "maulZ" };
 const wide: Part = { Lx: 1.3, Rx: 1.3 };
@@ -357,13 +361,40 @@ export const STRIKES: Record<string, readonly Strike[]> = {
   "fender.b": [on(FIST.stomp, {})],
   "fender.d": [on(FIST.tackle, { both: wide })],
   "fender.rush": [
-    on(FIST.jab, { swing: 4 }),
-    on(FIST.straight, { swing: 4 }),
-    on(FIST.hook, { swing: 4 }),
-    on(FIST.body, { swing: 4 }),
-    on(FIST.hook, { swing: 4, wind: { ...twist(0.9, 0.55, -0.2), py: -3.2 }, hit: { py: -3.4, ...armL([-1.0, 0.12, -0.9, -0.6]) } }),
-    on(FIST.straight, { swing: 4, hit: { py: -2.0, ...armR([-1.85, 0.02, -0.03, -0.3]) } }),
-    on(FIST.straight, { wind: { ...twist(-1.4, -0.1, 0.1), py: -3.4, pz: -1.9, pitch: -0.12, ...armR([1.1, 0.5, -1.7, 0.1]), ...armL([-1.5, 0.1, -0.5, -0.1]) }, hit: { ...twist(1.15, 0.5), pitch: 0.4, ...lunge("R", 4.4, 3.8, 3.4, 2.2) } }),
+    on(FIST.hook, { swing: 4, both: GLOVE, hit: { ...twist(-1.15, 0.24, 0.2), pitch: 0.36, headX: -0.4, ...armL([-1.7, 0.05, -0.75, -0.7]) }, after: { ...GUARD, ...twist(0.2, 0.2) } }),
+    on(FIST.straight, {
+      swing: 4, both: GLOVE,
+      wind: { ...twist(-1.3, 0), pitch: 0.7, headX: -0.6, ...armR([1.15, 0.5, -1.7, 0.1]), ...armL([-2.0, 0.1, -0.5, -0.1]) },
+      hit: { ...twist(1.1, 0.1), pitch: 1.05, headX: -0.85, ...legs([1.25, 1.7, 0.6, 0.12], [-0.4, 0.12, 1.05, 0.12]), ...armR([-2.5, 0.05, -0.05, -0.2]), ...armL([0.9, 0.7, -0.9]) },
+    }),
+    on(FIST.hammer, {
+      swing: 4, both: GLOVE,
+      wind: { ...twist(-0.5, -0.7), pitch: 0.1, headX: -0.1, ...legs([1.3, 1.8, 0.5, 0.16], [-0.3, 1.3, 0.95, 0.16]), ...armR([-2.95, 0.3, -0.75]), ...armL([-1.5, 0.4, -0.5]) },
+      hit: { ...twist(0.55, 1.0), pitch: 0.4, headX: -0.8, py: -4.0, ...armR([-1.2, 0.05, -0.12, 0.15]), ...armL([0.9, 0.8, -0.6]) },
+    }),
+    on(FIST.upper, {
+      swing: 4, both: GLOVE,
+      wind: { ...twist(-0.9, 1.0, 0.15), pitch: 0.24, py: -4.2, ...armR([0.75, 0.3, -1.4]), ...armL([-1.0, 0.3, -1.5]) },
+      hit: { ...twist(0.85, -0.6), pitch: -0.12, headX: 0.1, ...legs([1.5, 1.7, 0.7, 0.1], [-0.35, 0.1, 1.05, 0.08]), ...armR([-2.9, 0.08, -0.25]), ...armL([0.6, 0.5, -1.2]) },
+      after: { ...twist(0.5, -0.3), ...armR([-3.0, 0.08, -0.1]), ...armL([0.5, 0.4, -0.9]), headX: -0.2 },
+    }),
+    on(FIST.hammer, {
+      swing: 4.5, both: GLOVE,
+      wind: { ...twist(0, -1.1), pitch: -0.2, headX: 0.5, ...legs([-0.5, 1.7, 1.0, 0.16], [-0.6, 1.8, 1.0, 0.18]), ...armR([-3.2, 0.14, -0.7]), ...armL([-3.2, 0.14, -0.7]) },
+      hit: { ...twist(0, 1.2), pitch: 0.7, headX: -0.5, ...legs([1.2, 1.2, 0.4, 0.14], [1.0, 1.3, 0.5, 0.16]), ...armR([-0.9, 0.05, -0.06]), ...armL([-0.9, 0.05, -0.06]) },
+    }),
+    on(FIST.tackle, {
+      swing: 4, both: GLOVE,
+      wind: { ...twist(0.5, 0.7), pitch: 0.4, headX: -0.9, py: -4.4, ...armL([-0.6, 0.4, -1.9, -0.2]), ...armR([0.8, 0.6, -1.4]) },
+      hit: { ...twist(-0.85, 0.1), pitch: 1.12, headX: -0.85, headY: 0.5, ...legs([-0.2, 0.3, 1.05, 0.1], [-0.42, 0.12, 1.05, 0.12]), ...armL([-1.35, 0.7, -2.0, 0.3]), ...armR([0.85, 0.7, -0.9]) },
+      after: { ...twist(-0.8, 0.1), headY: 0.5, ...armL([-1.5, 0.75, -1.9, 0.3]), ...armR([1.0, 0.7, -1.1]) },
+    }),
+    on(FIST.straight, {
+      swing: 4, both: GLOVE,
+      wind: { ...twist(-1.4, 0), pitch: 0.8, headX: -0.7, ...legs([1.0, 1.6, 0.5, 0.12], [-0.3, 0.6, 1.0, 0.12]), ...armR([1.3, 0.5, -1.7, 0.1]), ...armL([-2.2, 0.05, -0.1, -0.1]) },
+      hit: { ...twist(1.25, 0.3), pitch: 0.9, headX: -0.8, ...legs([0.9, 1.3, 0.5, 0.12], [-0.5, 0.15, 1.05, 0.12]), ...lunge("R", 4.4, 3.8, 3.4, 2.2), ...armR([-2.4, 0.03, -0.03, -0.2]), ...armL([1.0, 0.6, -1.3]) },
+      after: { ...twist(0.7, -0.3), pitch: 0.12, headX: -0.1, ...legs([1.2, 1.3, 0.3, 0.3], [-0.1, 1.0, 0.8, 0.34]), ...armR([-1.75, 0.08, -0.1, -0.2]), ...armL([0.7, 1.0, -0.8]) },
+    }),
   ],
   "fender.slam": [on(FIST.hammer, { wind: { ...twist(0, -1.0), pitch: -0.2, py: 0.6, ...armR([-2.95, 0.12, -0.6]), ...armL([-2.95, 0.12, -0.6]), rg: 1.2, lg: 1.2 }, hit: { ...twist(0, 1.25), pitch: 0.42, py: -4.2, ...armR([-0.75, 0.05, -0.06]), ...armL([-0.75, 0.05, -0.06]), rg: 1.2, lg: 1.2 } })],
   "fender.throw": [
