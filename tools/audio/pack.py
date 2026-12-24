@@ -33,7 +33,9 @@ def decode(path):
 
 DESK = ["move", "ok", "leave", "no", "join", "muster", "adrift", "depart"]
 BOTH = ["count", "gauge"]
-MORE = ["breech", "gather", "pulse", "ram", "rouse", "seek"]
+MORE = [
+    "anchor", "blaze", "boat", "boulder", "brace", "breech", "brim", "gather", "kindle", "moor", "net", "plunge", "pulse", "ram", "rouse", "seek", "snare", "star", "stick", "torrent", "unleash",
+]
 
 
 def bind(source, target, stem, table, halls=()):

@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BLIPS } from "../src/audio/blips.ts";
-import { GUNS, isSound } from "../src/audio/guns.ts";
+import { GUNS, giant, isSound } from "../src/audio/guns.ts";
 import { armOf, impactOf, shotsOf } from "../src/audio/impact.ts";
 import { SIDES, TUNES } from "../src/audio/music.ts";
 import { SOUNDS } from "../src/audio/names.ts";
 import { CARDS } from "../src/tuning.ts";
+import { massive } from "../src/view/omen.ts";
 
 interface Sheet { sounds: Record<string, [number, number][]>; halls: number[][] }
 const sheet = (name: string): Sheet => JSON.parse(readFileSync(new URL(`../public/audio/${name}.json`, import.meta.url), "utf8")) as Sheet;
@@ -41,6 +42,13 @@ describe("音", () => {
   });
   it("当たった音は、光線、連射、刃、打撃で分かれる", () => {
     const kinds = new Set([...CARDS.keys()].map((id) => impactOf(id, 0)));
-    expect([...kinds].toSorted()).toEqual(["bash", "chip", "cut", "hit", "scorch"]);
+    expect([...kinds].toSorted()).toEqual(["bash", "chip", "cut", "hit", "scorch", "snare"]);
+  });
+  it("太い照射と、機体ほどの岩には、大きさの違いが分かる別の音がある", () => {
+    const big = new Map([...CARDS.values()].flatMap(({ id, def }) => shotsOf(def).flatMap((s) => (giant(s) ? [[`${id}|${s.look}|${s.radius}`, giant(s)] as const] : []))));
+    expect(new Set(big.values())).toEqual(new Set(["unleash", "boulder"]));
+    const beams = [...CARDS.values()].flatMap(({ def }) => shotsOf(def).filter((s) => s.look === "laser"));
+    expect(new Set(beams.map((s) => giant(s) === "unleash"))).toEqual(new Set([true, false]));
+    expect(beams.map((s) => giant(s) === "unleash")).toEqual(beams.map(massive));
   });
 });

@@ -1,7 +1,7 @@
 import { type ActionDef, CARDS, type Look, type MeleeDef, type ShotSpec, isMelee } from "../tuning.ts";
 import { MIGHT, STRIKES } from "../view/strike.ts";
 
-export type Impact = "cut" | "bash" | "scorch" | "chip" | "hit";
+export type Impact = "cut" | "bash" | "scorch" | "chip" | "hit" | "snare";
 
 const HOT: ReadonlySet<Look> = new Set<Look>(["beam", "lance", "flare", "laser"]);
 const LIVE: ReadonlySet<string> = new Set(["kedge|lance", "bollard|lance", "capstan|lance", "outrigger|lance"]);
@@ -20,7 +20,7 @@ const swung = (id: string, stage: number): Impact => {
 };
 
 const chain = (s: ShotSpec | undefined): ShotSpec[] => (s ? [s, ...chain(s.child), ...chain(s.leave)] : []);
-const landed = (id: string, s: ShotSpec): Impact => (burning(id, s.look) ? "scorch" : SMALL.has(s.look) && s.dmg < PINPRICK ? "chip" : "hit");
+const landed = (id: string, s: ShotSpec): Impact => (s.look === "net" ? "snare" : burning(id, s.look) ? "scorch" : SMALL.has(s.look) && s.dmg < PINPRICK ? "chip" : "hit");
 
 export const shotsOf = (def: ActionDef | MeleeDef): ShotSpec[] => {
   if (isMelee(def)) return [];

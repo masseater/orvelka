@@ -1,13 +1,18 @@
-import type { Look } from "../tuning.ts";
+import type { Look, ShotSpec } from "../tuning.ts";
 import { armOf } from "./impact.ts";
 import { SOUNDS, type SoundName } from "./names.ts";
 
 export const GUNS: Record<string, SoundName> = {
   "ballast|tracer": "gun", "outrigger|bolt": "battery", "outrigger|lance": "cannon", "capstan|lance": "cannon", "bollard|lance": "broadside", "kedge|lance": "longgun", "limpet|shell": "tubes",
   "fresnel|beam": "prism", "sextant|beam": "sight", "semaphore|beam": "pennant", "skipjack|beam": "glint", "fresnel|pulse": "halo", "harpoon|wave": "gust", "skipjack|lamp": "lantern", "cutwater|surf": "surge",
-  "halyard|boat": "flare", "halyard|blaze": "flare", "limpet|blaze": "flare", "sextant|star": "lantern", "harpoon|net": "swing",
+  "kedge|hook": "anchor",
 };
-export const LOAD: Record<string, number> = { "capstan.main.one": 0.96, "capstan.main.two": 0.9, "capstan.main.three": 0.84, "capstan.main.reverse": 1.08 };
+const GIANTS: Partial<Record<Look, { from: number; name: SoundName }>> = { laser: { from: 6, name: "unleash" }, stone: { from: 4, name: "boulder" } };
+export const LOAD: Record<string, number> = { "fender.spShot": 0.74, "cutwater.spShot": 0.84, "capstan.main.one": 0.96, "capstan.main.two": 0.9, "capstan.main.three": 0.84, "capstan.main.reverse": 1.08 };
 
 export const isSound = (name: string): name is SoundName => (SOUNDS as readonly string[]).includes(name);
 export const barrel = (source: string, look: Look): SoundName => GUNS[armOf(source, look)] ?? (isSound(look) ? look : "shell");
+export const giant = (s: ShotSpec | undefined): SoundName | null => {
+  const g = s && GIANTS[s.look];
+  return g && s.radius >= g.from ? g.name : null;
+};

@@ -3,6 +3,7 @@ import arms
 import barrels
 import craft
 import cues
+import heavy
 import hits
 import moves
 import signals
