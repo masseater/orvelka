@@ -64,7 +64,7 @@ export const spotOf = (f: (y: number, q: number) => V2, s: number) => (y: number
 export const lie = (s: Solid, p: Spot3): Solid => pose(s, cross(p.n, p.fore), p.n, p.fore, p.at);
 export const louvre = (w: number, l: number, n: number, coat: number = gun): Solid => add(
   paint(extrude(rect(w, l, 0.04), "y", -0.03, 0.022, 0.008), coat), paint(extrude(rect(w * 0.8, l * 0.86, 0.02), "y", 0, 0.026), dark),
-  ...spread(-l * 0.74, l * 0.74, n - 1).map((z) => fine(paint(move(turn(box(w * 0.78, 0.01, l * 0.5 / n, 0.003), 0.6, 0, 0), 0, 0.034, z), steel), 0)),
+  ...spread(-l * 0.74, l * 0.74, n - 1).map((z) => fine(paint(move(turn(box(w * 0.78, 0.01, l * 0.5 / n, 0.003), 0.6, 0, 0), 0, 0.034, z), coat), 0)),
 );
 export const cleat = (l: number, coat: number = brass): Solid => paint(add(
   tube([[0, 0.1, -l], [0, 0.135, -l * 0.4], [0, 0.135, l * 0.4], [0, 0.1, l]], 0.034, { taper: 0.03 }), ...[1, -1].map((s) => move(cyl(0.036, -0.04, 0.12, "y"), 0, 0, s * l * 0.36)), box(0.06, 0.02, l * 0.62, 0.012),

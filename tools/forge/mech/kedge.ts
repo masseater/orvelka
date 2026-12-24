@@ -305,7 +305,7 @@ export function barge(b: Blueprint): void {
   const [bow, middle, stern] = steps(hull, 0.06, through([0, 0.4, 1], [0, 0.1, 1.5]), through([0, -0.4, 1], [0, 0.1, -1.6])), deck = facing(middle!, [0, 1, 0], 0.16, 0.05, 0.8, 1);
   b.armor("drone", add(plated(dye(bow!, all, orange), 0.026), plated(deck, 0.028), plated(dye(stern!, all, coal), 0.026), core(hull, 0.09), sym(vent([0.6, 0.1, 3, frame], middle!, [1, 0.5, 0], 0, 0, -0.03))), { mat: main, h: 0.022, name: "hull" });
   const skid = chamfered(carve({ side: [[1.9, -0.1], [2.2, -0.4], [1.2, -0.86], [-1.7, -0.86], [-2.3, -0.5], [-2, -0.1]], front: [[1.0, -0.1], [1.72, -0.1], [1.78, -0.4], [1.5, -0.86], [1.2, -0.86]] }, coal), 0.05);
-  b.frame("drone", add(sym(add(plated(facing(skid, [1, 0.12, 0], 0.09, 0.05, 0.9, 0.3), 0.022), lit([0.6, 0.045], skid, [1, 0.12, 0], 0, 0, -0.03))), move(paint(add(cyl(0.74, 0.4, 0.5, "y", 0.02), cyl(0.6, 0.4, 0.56, "y", 0.02)), frame), 0, 0, -0.1)), { h: 0.022, name: "skids" });
+  b.frame("drone", add(sym(add(plated(facing(skid, [1, 0.12, 0], 0.09, 0.05, 0.96, 0.6), 0.022), lit([0.6, 0.045], skid, [1, 0.12, 0], 0, 0, -0.03))), move(paint(add(cyl(0.74, 0.4, 0.5, "y", 0.02), cyl(0.6, 0.4, 0.56, "y", 0.02)), frame), 0, 0, -0.1)), { h: 0.022, name: "skids" });
   const house = chamfered(carve({ side: [[-0.94, 0.52], [0.8, 0.52], [1.06, 0.76], [0.4, 1.36], [-0.6, 1.36], [-1.1, 0.94]], front: twin([[0.62, 0.52], [0.74, 0.8], [0.44, 1.36]]) }, main), 0.05);
   const [nose, rear] = cleave(house, through([0, 0.3, -1], [0, 0.9, 0.3]), 0.045);
   b.armor("drone", add(plated(dye(nose, all, coal), 0.022), plated(sided(rear, 0.09), 0.024), core(house, 0.08)), { mat: main, h: 0.02, name: "gunhouse" });

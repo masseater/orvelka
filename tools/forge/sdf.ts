@@ -950,12 +950,6 @@ export const grow = (s: Solid, d: number): Solid => solid(s.lo.map((v) => v - d)
   return [g.v(`${a}-${n(d)}`), m];
 });
 
-export const shell = (s: Solid, t: number, mat?: number): Solid => solid(s.lo, s.hi, (g, x, y, z) => {
-  const [a, m] = s.e(g, x, y, z);
-  const k = g.v(`-${a}-${n(t)}`);
-  return [g.v(`max(${a},${k})`), g.want && mat !== undefined ? g.v(`${k}>${a}?${mat}:${m}`) : m];
-});
-
 export function plate(base: Solid, region: Solid, high: number, o: { c?: number; mat?: number; inset?: number } = {}): Solid {
   const c = o.c ?? Math.min(0.05, high * 0.6);
   const own = (g: Gen, k: string): string => (k === "-1" ? k : g.v(`${k}<0?-1:${k}&31`));

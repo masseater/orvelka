@@ -38,7 +38,6 @@ export type Dots = Parameters<typeof poly>[0];
 const drawn = (s: Dots | Shape): Shape => ("e" in s ? s : poly(s));
 export const fromSide = (s: Dots | Shape, a = -20, b = 20, c = 0): Solid => extrude(drawn(s), "x", a, b, c);
 export const fromFront = (s: Dots | Shape, a = -20, b = 20, c = 0): Solid => extrude(drawn(s), "z", a, b, c);
-export const fromTop = (s: Dots | Shape, a = -20, b = 20, c = 0): Solid => extrude(drawn(s), "y", a, b, c);
 export const below = (y: number): Solid => half(0, 1, 0, y);
 export const above = (y: number): Solid => half(0, -1, 0, -y);
 export const between = (a: number, b: number): Solid => meet(above(a), below(b));
@@ -48,13 +47,7 @@ export const aim = (s: Solid, n: V3, at: V3, up?: V3, turnBy = 0): Solid => {
   return pose(s, f.right, f.n, [-f.up[0], -f.up[1], -f.up[2]], at);
 };
 
-export const many = (make: (at: V3, i: number) => Solid, points: readonly V3[]): Solid => add(...points.map(make));
-
-export const bolt = (r = 0.07, h = 0.05, mat: number = M.steel): Solid =>
-  paint(cut(add(cyl(r * 1.35, -0.06, h * 0.35, "y", 0.012), extrude(hex(r), "y", -0.06, h, 0.014)), cyl(r * 0.42, h * 0.35, 1, "y")), mat);
 const hex = (r: number): Shape => poly([0, 1, 2, 3, 4, 5].map((i) => [Math.cos((i * Math.PI) / 3) * r, Math.sin((i * Math.PI) / 3) * r] as V2));
-
-export const bolts = (n: V3, points: readonly V3[], r = 0.07, h = 0.05, mat: number = M.steel): Solid => many((p) => aim(bolt(r, h, mat), n, p), points);
 
 export interface BellOptions {
   mat?: number;
@@ -269,52 +262,7 @@ export function anchor(l: number, o: { mat?: number; stock?: number; ring?: bool
 
 export const squash = (s: Solid, k: number): Solid => (k === 1 ? s : pose(s, [1, 0, 0], [0, 1, 0], [0, 0, k], [0, 0, 0]));
 
-
-
-export const hawser = (big: number, r: number, turns = 5, phase = 0, trace?: number): Solid => ({
-  lo: [-big - r * 1.05, -r * 1.05, -big - r * 1.05],
-  hi: [big + r * 1.05, r * 1.05, big + r * 1.05],
-  e(g, x, y, z) {
-    const u = g.v(`sqrt(${x}*${x}+${z}*${z})-${big}`);
-    const q = g.v(`sqrt(${u}*${u}+${y}*${y})`);
-    if (g.far > 1) return [g.v(`${q}-${r}`), "-1"];
-    const a = g.v(`atan2(${y},${u})-atan2(${x},${z})*${turns / 3}-${phase}`);
-    const i = g.v(`round(${a}*${3 / (Math.PI * 2)})`);
-    const b = g.v(`${a}-${(Math.PI * 2) / 3}*${i}`);
-    if (g.far === 1) return [g.v(`${q}-${r * 0.98}`), trace === undefined || !g.want ? "-1" : g.v(`((${i}%3)+3)%3===0&&abs(${b})<0.62?${trace}:-1`)];
-    return [g.v(`(hypot(${q}*cos(${b})-${r * 0.48},${q}*sin(${b}))-${r * 0.56})*0.86`), trace === undefined || !g.want ? "-1" : g.v(`((${i}%3)+3)%3===0&&abs(${b})<0.62?${trace}:-1`)];
-  },
-});
-
-export const lay = (big: number, r: number, at: readonly number[], o: { turns?: number; mat?: number; trace?: number; step?: number } = {}): Solid =>
-  paint(add(...at.map((y, i) => move(hawser(big, r, o.turns ?? 5, i * (o.step ?? 1.3), o.trace), 0, y, 0))), o.mat ?? M.rope);
-
-export function archFender(w: number, h: number, o: { high?: number; mat?: number; bolt?: number } = {}): Solid {
-  const high = o.high ?? 0.34;
-  const s = extrude(poly([[-w, -0.1], [w, -0.1], [w, 0.07, 0.02], [w * 0.62, 0.11, 0.05], [w * 0.42, high, 0.06], [-w * 0.42, high, 0.06], [-w * 0.62, 0.11, 0.05], [-w, 0.07, 0.02]]), "y", -h, h, 0.05);
-  const n = Math.max(2, Math.round(h / 0.32));
-  const at = Array.from({ length: n }, (_, i): number => (n === 1 ? 0 : -h + 0.16 + (i * (h - 0.16) * 2) / (n - 1)));
-  return add(paint(s, o.mat ?? M.rubber), fine(add(...at.flatMap((y) => [-1, 1].map((k) => aim(bolt(0.045, 0.035, o.bolt ?? M.steel), [0, 0, 1], [k * w * 0.83, y, 0.07]))))));
-}
-
-export function mooringRing(big: number, r: number, o: { mat?: number; lean?: number } = {}): Solid {
-  return paint(add(
-    move(extrude(poly([[-0.2, -0.2, 0.06], [0.2, -0.2, 0.06], [0.2, 0.2, 0.06], [-0.2, 0.2, 0.06]]), "z", -0.12, 0.05, 0.03), 0, 0, 0),
-    move(ring(0.13, 0.065, "x"), 0, 0, 0.08),
-    move(turn2(ring(big, r, "z"), o.lean ?? 0.12), 0, -big + 0.02, 0.13),
-  ), o.mat ?? M.iron);
-}
-const turn2 = (s: Solid, a: number): Solid => spin(s, (a * 180) / Math.PI);
-
-export function mushroom(r: number, h: number, o: { mat?: number; cap?: number } = {}): Solid {
-  return add(
-    paint(lathe(poly([[0, -0.1], [r * 0.9, -0.1], [r * 0.9, 0.04, 0.02], [r * 0.56, 0.1, 0.03], [r * 0.52, h * 0.7], [0, h * 0.7]]), "y"), o.mat ?? M.second),
-    paint(lathe(poly([[0, h * 0.62], [r * 0.86, h * 0.56, 0.03], [r, h * 0.7, 0.04], [r * 0.72, h * 0.96, 0, 0.03], [0, h * 1.04]]), "y"), o.cap ?? M.main),
-  );
-}
-
 export const eyebolt = (r: number, mat: number = M.steel): Solid => paint(add(cyl(r * 0.9, -0.06, 0.04, "y", 0.012), move(ring(r, r * 0.34, "x"), 0, r * 1.05, 0)), mat);
-
 
 export function cord(points: readonly V3[], r: number, o: { pitch?: number; steps?: number; mat?: number; end?: number; phase?: number; plain?: number } = {}): Solid {
   const path = curve(points, 10);
