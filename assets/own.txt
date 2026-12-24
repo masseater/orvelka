@@ -24,8 +24,8 @@ halyard-CsbQMgP5.bin
 halyard.fine-DhRO7T88.bin
 harpoon-Dl3j3EW6.bin
 harpoon.fine-DRCMdSeM.bin
-index-AjoNOk-L.css
-index-DId9o-YW.js
+index-DgwassKH.css
+index-KZF1dsoa.js
 kedge-2ejpmMIb.bin
 kedge.fine-CGIjEwpe.bin
 limpet-BonhE5zZ.bin
@@ -38,7 +38,7 @@ music-BFW-FPRk.json
 outrigger-DT9Vrn5J.bin
 outrigger.fine-DEisVWNA.bin
 puff-BDj96ccw.webp
-quarry.worker-DKL3DfFU.js
+quarry.worker-CwILR4xC.js
 rivet-DSDl4kch.mp3
 saltpan-CKoDLbuU.mp3
 semaphore-CQhpZ8z4.bin
