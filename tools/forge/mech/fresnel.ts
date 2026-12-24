@@ -4,6 +4,7 @@ import { Blueprint } from "../blueprint.ts";
 import { flanks, hinge, skeleton } from "../skeleton.ts";
 import { HARD, KIND, M, hand, hose } from "../kit.ts";
 import { lie } from "../joinery.ts";
+import { held } from "../turnery.ts";
 import { type Solid, type V3, add, around, box, cyl, fine, lathe, limb, move, paint, poly, scale, spin, sym, tube, turn } from "../sdf.ts";
 
 const { main, second, accent, frame, rubber, eye, trim, glass, gun, extra: warm } = M;
@@ -322,21 +323,21 @@ export function relay(b: Blueprint): void {
 }
 
 function rifle(b: Blueprint): void {
-  const held = (s: Solid): Solid => turn(move(s, 0, 0.46, 0), Math.PI / 2, 0, 0);
+  const grip = (s: Solid): Solid => held(s, 0.46);
   const body0 = chamfered(carve({
     side: [[-1.5, 0.06], [-1.2, 0.4], [1.5, 0.46], [2.3, 0.3], [2.3, -0.24], [1.3, -0.42], [-0.9, -0.36]],
     front: twin([[0.16, 0.46], [0.3, 0.3], [0.3, -0.26], [0.18, -0.42]]),
   }, main), 0.04);
   const [nose, mid0] = cleave(body0, through([0, 0.3, -1], [0, 0, 1.52]), 0.04);
   const [heel, main0] = cleave(mid0, through([0, 0.5, 1], [0, 0, -0.86]), 0.04);
-  b.armor("gun", held(add(plated(dent(nose, [0, 1, 0], inset(0.06, 0.04, gun)), 0.02), plated(dye(heel, () => true, second), 0.02), plated(dent(dent(main0, [1, 0, 0], inset(0.07, 0.035, second)), [-1, 0, 0], inset(0.07, 0.035, second)), 0.025), core(body0, 0.05))), {
+  b.armor("gun", grip(add(plated(dent(nose, [0, 1, 0], inset(0.06, 0.04, gun)), 0.02), plated(dye(heel, () => true, second), 0.02), plated(dent(dent(main0, [1, 0, 0], inset(0.07, 0.035, second)), [-1, 0, 0], inset(0.07, 0.035, second)), 0.025), core(body0, 0.05))), {
     mat: main, h: 0.02, name: "receiver", marks: [1, -1].map((s) => ({ key: "text/b/FRESNEL", at: [0.3 * s, -0.86, 0.46] as V3, n: [s, 0, 0] as V3, w: 0.98, turn: 90 * s })),
   });
   const rail = chamfered(carve({ side: [[-0.5, 0.44], [-0.36, 0.64], [2.6, 0.76], [6.2, 0.76], [6.2, 0.6], [2.5, 0.44]], front: twin([[0.1, 0.76], [0.19, 0.64], [0.19, 0.44]]) }, second), 0.03);
   const [fore, aft] = cleave(rail, through([0, 0.6, -1], [0, 0.6, 2.62]), 0.05);
-  b.armor("gun", held(add(plated(dye(fore, () => true, main), 0.02), plated(dent(aft, [0, 1, 0], inset(0.05, 0.03, gun)), 0.02))), { mat: second, h: 0.02, name: "rail" });
+  b.armor("gun", grip(add(plated(dye(fore, () => true, main), 0.02), plated(dent(aft, [0, 1, 0], inset(0.05, 0.03, gun)), 0.02))), { mat: second, h: 0.02, name: "rail" });
   const low = chamfered(carve({ side: [[1.7, -0.3], [6.2, -0.56], [6.2, -0.74], [2.3, -0.62], [1.7, -0.46]], front: twin([[0.13, -0.3], [0.17, -0.6], [0.09, -0.74]]) }, gun), 0.03);
-  b.frame("gun", held(add(
+  b.frame("gun", grip(add(
     plated(low, 0.02),
     ...[2.36, 3.42, 4.5, 5.6].map((z) => plated(chamfered(carve({ side: [[z, 0.5], [z + 0.2, 0.6], [z + 0.38, -0.5], [z + 0.18, -0.6]], front: twin([[0.05, 0.6], [0.05, -0.6]]) }, frame), 0.02), 0.01)),
     paint(cyl(0.085, 2.2, 6.4, "z"), eye),
@@ -345,20 +346,20 @@ function rifle(b: Blueprint): void {
     paint(lathe(poly([[0.06, -0.03], [r, -0.03], [r, 0.03], [r * 0.72, 0.09], [r * 0.7, 0.04], [r * 0.42, 0.1], [r * 0.4, 0.04], [0.06, 0.09]]), "z"), glass),
     paint(lathe(poly([[r - 0.02, -0.1], [r + 0.07, -0.08, 0.015], [r + 0.07, 0.08, 0.015], [r - 0.02, 0.1]]), "z"), trim),
   ), 0, 0, z);
-  b.frame("gun", held(add(lensAt(3.0, 0.32), lensAt(4.08, 0.36), lensAt(5.16, 0.4))), { h: 0.016, name: "panes" });
+  b.frame("gun", grip(add(lensAt(3.0, 0.32), lensAt(4.08, 0.36), lensAt(5.16, 0.4))), { h: 0.016, name: "panes" });
   const jaw = (s: number): Cage => chamfered(carve({
     side: [[5.7, 0.5 * s], [6.1, 0.44 * s], [7.3, 0.62 * s], [7.5, 0.72 * s], [6.9, 0.98 * s], [6.0, 0.94 * s]],
     front: twin([[0.3, 1.0 * s], [0.62, 0.64 * s], [0.5, 0.4 * s]]),
   }, main), 0.05);
   const side1 = chamfered(carve({ side: [[5.86, 0.42], [6.84, 0.5], [7.0, 0], [6.84, -0.5], [5.86, -0.42]], top: [[0.5, 5.86], [0.6, 6.84], [0.76, 6.9], [0.78, 6.3], [0.66, 5.86]] }, second), 0.04);
   const [lipTop, jawTop] = cleave(jaw(1), through([0, 0.2, -1], [0, 0.7, 7.02]), 0.04), [lipLow, jawLow] = cleave(jaw(-1), through([0, -0.2, -1], [0, -0.7, 7.02]), 0.04);
-  b.armor("gun", held(add(plated(dent(jawTop, [0, 1, -0.2], inset(0.08, 0.04)), 0.025), plated(jawLow, 0.025), plated(dye(lipTop, () => true, accent), 0.02), plated(dye(lipLow, () => true, accent), 0.02), sym(plated(dent(side1, [1, 0, 0], inset(0.07, 0.04, gun)), 0.025)))), { mat: main, h: 0.02, name: "muzzle" });
-  b.frame("gun", held(add(
+  b.armor("gun", grip(add(plated(dent(jawTop, [0, 1, -0.2], inset(0.08, 0.04)), 0.025), plated(jawLow, 0.025), plated(dye(lipTop, () => true, accent), 0.02), plated(dye(lipLow, () => true, accent), 0.02), sym(plated(dent(side1, [1, 0, 0], inset(0.07, 0.04, gun)), 0.025)))), { mat: main, h: 0.02, name: "muzzle" });
+  b.frame("gun", grip(add(
     paint(lathe(poly([[0, 5.8], [0.4, 5.8, 0.03], [0.5, 6.1], [0.5, 7.0, 0.02], [0.44, 7.0], [0.42, 6.5], [0, 6.4]]), "z"), gun),
     move(optic(0.5, { deep: 1.2, ribs: 6 }), 0, 0, 6.72),
   )), { h: 0.016, name: "bullseye" });
   const scope = chamfered(carve({ side: [[-0.3, 0.66], [-0.24, 0.94], [0.6, 1.0], [0.74, 0.7], [0.6, 0.62]], front: [[-0.02, 1.0], [0.2, 0.96], [0.26, 0.8], [0.2, 0.62], [-0.06, 0.62], [-0.1, 0.82]] }, gun), 0.03);
-  b.frame("gun", held(add(
+  b.frame("gun", grip(add(
     plated(scope, 0.02), paint(move(cyl(0.1, 0.62, 0.72, "z", 0.01), 0.08, 0.82, 0), eye),
     plated(chamfered(carve({ side: [[-0.26, -0.3], [0.18, -0.3], [0.06, -0.98], [-0.3, -0.98]], front: twin([[0.13, -0.3], [0.13, -0.98]]) }, rubber), 0.04), 0.02),
     paint(tube([[0, -0.34, 0.5], [0, -0.62, 0.46], [0, -0.66, 0.2], [0, -0.6, 0.06]], 0.035), trim),
@@ -366,8 +367,8 @@ function rifle(b: Blueprint): void {
   )), { h: 0.018, name: "grip and scope" });
   const butt = chamfered(carve({ side: [[-2.9, 0.34], [-1.7, 0.3], [-1.3, 0.1], [-1.34, -0.1], [-2.74, -0.72], [-3.0, -0.62]], front: twin([[0.12, 0.34], [0.2, 0.1], [0.2, -0.5], [0.1, -0.72]]) }, main), 0.04);
   const [pad, stock] = cleave(butt, through([0, 0.16, 1], [0, 0, -2.74]), 0.04);
-  b.armor("gun", held(add(plated(dent(dent(stock, [1, 0, 0], inset(0.08, 0.05, gun)), [-1, 0, 0], inset(0.08, 0.05, gun)), 0.025), plated(dye(pad, () => true, rubber), 0.025))), { mat: main, h: 0.02, name: "stock" });
-  b.frame("gun", held(sym(lie(slit(0.05, 0.3), { at: [0.13, -0.02, -2.1], n: [1, 0, 0], fore: [0, 0, 1], down: [0, -1, 0] }))), { name: "charge" });
+  b.armor("gun", grip(add(plated(dent(dent(stock, [1, 0, 0], inset(0.08, 0.05, gun)), [-1, 0, 0], inset(0.08, 0.05, gun)), 0.025), plated(dye(pad, () => true, rubber), 0.025))), { mat: main, h: 0.02, name: "stock" });
+  b.frame("gun", grip(sym(lie(slit(0.05, 0.3), { at: [0.13, -0.02, -2.1], n: [1, 0, 0], fore: [0, 0, 1], down: [0, -1, 0] }))), { name: "charge" });
   b.muzzles.gun = { bone: "gun", at: [0, -7.24, 0.46] };
   b.muzzles.fore = { bone: "gun", at: [-0.08, -2.16, 0] };
 }

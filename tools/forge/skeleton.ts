@@ -1,6 +1,6 @@
-import { tower, twin, vent } from "./armour.ts";
+import { core, inset, tower, twin, vent } from "./armour.ts";
 import type { Blueprint } from "./blueprint.ts";
-import { carve, chamfered, plated } from "./cage.ts";
+import { type Cage, carve, chamfered, dent, dye, plated, shave } from "./cage.ts";
 import { M, hub, piston } from "./kit.ts";
 import { type Solid, type V3, add, ball, cyl, limb, move, paint, ring, scale, sym } from "./sdf.ts";
 
@@ -42,4 +42,8 @@ export const hinge = (b: Blueprint, bone: string, w: number, z: number, r = 0.11
 export function flanks(b: Blueprint, front: Parameters<typeof carve>[0]["front"], side: Parameters<typeof carve>[0]["side"], slot: Parameters<typeof vent>[0]): void {
   const c = carve({ front: front!, side: side! }, gun);
   b.armor("chest", sym(add(plated(c, 0.03), vent(slot, c, [0.8, -0.5, 0]))), { mat: gun, name: "flank" });
+}
+export function abdomen(b: Blueprint, wrap: Cage, ink: number, lean = 0): void {
+  const middle = shave(shave(wrap, [1, lean, 0, 0.2]), [-1, lean, 0, 0.2]), side = shave(shave(wrap, [-1, -lean, 0, -0.245]), [0, 0, -1, -0.08]);
+  b.armor("waist", add(plated(dye(middle, () => true, ink), 0.02), sym(plated(dent(side, [0.5, 0, 0.8], inset(0.06, 0.03)), 0.022)), core(wrap, 0.07)), { mat: wrap.f[0]!.ink, name: "abdomen" });
 }

@@ -4,7 +4,7 @@ import { type Cage, carve, chamfered, cleave, dent, dye, plated, ribbed3, shave,
 import { hexNut, tracer } from "../joinery.ts";
 import { HARD, M, aim, hand, hose, hub, piston } from "../kit.ts";
 import { type Solid, type V2, type V3, add, around, cyl, fine, move, paint, sym, turn } from "../sdf.ts";
-import { flanks, hinge, skeleton } from "../skeleton.ts";
+import { abdomen, flanks, hinge, skeleton } from "../skeleton.ts";
 import { TAU, alongZ, step, turnZ, turned } from "../turnery.ts";
 import { cross, unit } from "../../../src/mech/vec.ts";
 
@@ -91,9 +91,7 @@ function hips(b: Blueprint): void {
   b.armor("pelvis", add(plated(low, 0.026), plated(dent(dye(top, all, main), toward([0, 0.1, 1], 0.8, 0.06), inset(0.05, 0.03)), 0.026)), { mat: coal, name: "apron" });
   const rump = chamfered(carve({ front: twin([[0.6, 0.4], [0.78, 0.06], [0.6, -0.46], [0.28, -0.65]]), side: [[-0.23, 0.4], [-0.73, 0.36], [-0.94, 0, 0.12], [-0.78, -0.46], [-0.55, -0.65], [-0.23, -0.65]] }, coal), 0.055);
   b.armor("pelvis", plated(dent(rump, toward([0, 0.2, -1], 0.9, 0.12), inset(0.07, 0.04)), 0.026), { mat: coal, name: "rump" });
-  const wrap = chamfered(carve({ front: twin([[0.66, 0.64], [0.7, 0.46], [0.56, 0.04], [0.4, -0.06]]), side: [[-0.2, 0.64], [0.7, 0.64], [0.84, 0.44], [0.66, -0.06], [-0.2, -0.06]] }, coal), 0.045);
-  const middle = shave(shave(wrap, [1, 0, 0, 0.2]), [-1, 0, 0, 0.2]), side = shave(shave(wrap, [-1, 0, 0, -0.245]), [0, 0, -1, -0.08]);
-  b.armor("waist", add(plated(dye(middle, all, main), 0.02), sym(plated(dent(side, [0.5, 0, 0.8], inset(0.06, 0.03)), 0.022)), core(wrap, 0.07)), { mat: coal, name: "abdomen" });
+  abdomen(b, chamfered(carve({ front: twin([[0.66, 0.64], [0.7, 0.46], [0.56, 0.04], [0.4, -0.06]]), side: [[-0.2, 0.64], [0.7, 0.64], [0.84, 0.44], [0.66, -0.06], [-0.2, -0.06]] }, coal), 0.045), main);
 }
 
 function skirts(b: Blueprint): void {
