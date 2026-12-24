@@ -33,7 +33,8 @@ export class Film {
       const l = line(id), t0 = c.from / FPS + at;
       l.subs.forEach((s, i) => {
         const next = l.subs[i + 1];
-        this.subs.push({ a: t0 + s.at, b: next ? t0 + next.at : t0 + l.len + 0.35, text: s.text });
+        const end = (c.from + c.frames) / FPS, stop = next ? t0 + next.at : t0 + l.len + 0.35;
+        this.subs.push({ a: t0 + s.at, b: !next && t0 + l.len <= end && stop > end - 0.05 ? end : stop, text: s.text });
       });
     }
     this.subs.sort((a, b) => a.a - b.a);

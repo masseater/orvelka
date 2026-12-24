@@ -68,7 +68,7 @@ export function box(w: number, h: number, d: number, c = 0): THREE.BufferGeometr
   for (const a of S) for (const b of S) {
     const f = (list: V3[]): void => (a * b > 0 ? quad(list[0]!, list[1]!, list[2]!, list[3]!) : quad(list[3]!, list[2]!, list[1]!, list[0]!));
     f([[a * x, b * (y - c), z - c], [a * x, b * (y - c), -z + c], [a * (x - c), b * y, -z + c], [a * (x - c), b * y, z - c]]);
-    f([[x - c, a * y, b * (z - c)], [-x + c, a * y, b * (z - c)], [-x + c, a * (y - c), b * z], [x - c, a * (y - c), b * z]].reverse() as V3[]);
+    f([[x - c, a * y, b * (z - c)], [-x + c, a * y, b * (z - c)], [-x + c, a * (y - c), b * z], [x - c, a * (y - c), b * z]]);
     f([[a * (x - c), y - c, b * z], [a * x, y - c, b * (z - c)], [a * x, -y + c, b * (z - c)], [a * (x - c), -y + c, b * z]].reverse() as V3[]);
   }
   for (const a of S) for (const b of S) for (const k of S) {

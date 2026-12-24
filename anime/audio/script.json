@@ -41,6 +41,7 @@
 {"ids":["S08"],"who":"ore","out":true,"sub":["……起きてたのか。"],"tag":"low, quiet, stunned","style":"低く、ぼそりと、息をのむように言う。"},
 {"ids":["I01"],"who":"ina","sub":["稲垣です。/……座ってるだけって、書いてあったんですけど。"],"read":"いながきです。……座ってるだけって、書いてあったんですけど。","tag":"soft, polite, hesitant","style":"遠慮がちで、のんびりとした話し方。"},
 {"ids":["I02"],"who":"ina","sub":["寝てても?"],"read":"寝てても？","tag":"soft, hopeful","style":"おっとりと、うかがうように尋ねる。"},
+{"ids":["I00"],"who":"ina","sub":["おじゃまします。"],"tag":"soft, polite, small voice","style":"遠慮がちに、小さく頭を下げながら言う。"},
 {"ids":["I03"],"who":"ina","sub":["んん……"],"read":"んん……","tag":"sleepy, murmuring","style":"眠りながら、寝返りをうつような小さな声。"},
 {"ids":["I04"],"who":"ina","sub":["あら。終わったの。"],"tag":"sleepy, soft","style":"寝起きの、ゆっくりした話し方。"},
 {"ids":["I05"],"who":"ina","sub":["夜勤明けなの、パン工場の。"],"tag":"soft, easygoing","style":"世間話をするような、ゆったりした口調。"},

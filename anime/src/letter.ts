@@ -54,13 +54,14 @@ export function shout(g: G, w: number, h: number, t: string, o: Shout): void {
   g.lineJoin = "round";
   const list = [...t], size = o.size * s, gap = o.gap ?? 0.98, grow = o.grow ?? 0;
   const sizes = list.map((_, i) => size * (1 + grow * i));
-  const total = sizes.reduce((a, b) => a + b * gap, 0);
+  const wide = list.map((c) => ("!?‼".includes(c) ? 0.56 : "っゃゅょぁぃぅぇぉッャュョァィゥェォ".includes(c) ? 0.84 : "…".includes(c) ? 0.9 : 1));
+  const total = sizes.reduce((a, b, i) => a + b * gap * wide[i]!, 0);
   const spots: [string, number, number, number, number][] = [];
   let x = -total / 2;
   list.forEach((c, i) => {
     const z = sizes[i]!, j = o.jit ?? 0.03;
-    spots.push([c, x + (z * gap) / 2 + r(i) * z * j, r(i + 9) * z * j * 1.5 + (i % 2 ? 1 : -1) * z * (o.wob ?? 0.03), z, r(i + 20) * 0.12]);
-    x += z * gap;
+    spots.push([c, x + (z * gap * wide[i]!) / 2 + r(i) * z * j, r(i + 9) * z * j * 1.5 + (i % 2 ? 1 : -1) * z * (o.wob ?? 0.03), z, r(i + 20) * 0.12]);
+    x += z * gap * wide[i]!;
   });
   for (const pass of [0, 1, 2]) for (const [c, px, py, z, a] of spots) {
     g.save();

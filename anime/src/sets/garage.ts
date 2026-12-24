@@ -14,6 +14,7 @@ export class Garage {
   readonly wall: THREE.ShaderMaterial;
   readonly notice = new THREE.Group();
   readonly fanBlade = new THREE.Group();
+  readonly dates: THREE.Mesh;
   readonly chair = new THREE.Group();
 
   constructor(flyer: THREE.Texture) {
@@ -97,7 +98,8 @@ export class Garage {
         c.stroke();
       }
     });
-    g.add(board(0.75, 0.88, printed(cal), [-1.6, 2.6, -6.86]));
+    this.dates = board(0.75, 0.88, printed(cal), [-1.6, 2.6, -6.86]);
+    g.add(this.dates);
     g.add(board(0.6, 0.84, printed(flyer), [3.0, 2.5, -5.98 - 0.88], [0, 0, -0.05]));
 
     const slat = paint({ 0: { base: 0xa9b2ae, shade: 0x5c6680 } }, { dry: true, paint: `float sl=fract(vLocal.y*3.4);float e=smoothstep(.0,.12,sl)*smoothstep(1.,.8,sl);base*=.72+.28*e;shade*=.72+.28*e;` });

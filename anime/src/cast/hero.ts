@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { ball, box, mesh } from "../geom.ts";
+import { ball, box, cyl, merge, mesh } from "../geom.ts";
 import { type Face, type Pose, Rig, type V3, forged } from "../rig.ts";
 import { printed } from "../sets/prop.ts";
 import { type Ink, dress, hex, light, material } from "../shade.ts";
@@ -193,6 +193,19 @@ export function sticker(rig: Rig, bone: string, at: V3, n: V3, w: number, h: num
   return { mesh: m, redraw };
 }
 
+function clear(geo: THREE.BufferGeometry, head: Rig["head"], bone: string, lo: V3, hi: V3): void {
+  const P = geo.getAttribute("position"), S = geo.getAttribute("skinIndex"), I = geo.index!;
+  const id = head.bones.findIndex((b) => b.name === bone), home: V3 = [0, 0, 0];
+  for (let b = head.bones[id]; b; b = head.bones.find((q) => q.name === b!.parent)) for (let i = 0; i < 3; i++) home[i]! += b.at[i]!;
+  const inside = (v: number): boolean => S.getX(v) === id && [0, 1, 2].every((i) => P.getComponent(v, i) - home[i]! >= lo[i]! && P.getComponent(v, i) - home[i]! <= hi[i]!);
+  const keep: number[] = [];
+  for (let i = 0; i < I.count; i += 3) {
+    const t = [I.getX(i), I.getX(i + 1), I.getX(i + 2)];
+    if (!t.every(inside)) keep.push(...t);
+  }
+  geo.setIndex(keep);
+}
+
 export class Hero {
   readonly rig: Rig;
   readonly fist: Rig;
@@ -251,7 +264,7 @@ export class Hero {
     rig.bones.chest!.add(this.seat);
     this.seat.scale.setScalar(4);
     const cu = material({ inks: { 0: { base: 0xe86a6a, shade: 0xa83f5c }, 1: { base: 0xf6e4c8 } } });
-    this.cushion = mesh(box(0.45, 0.085, 0.4, 0.035), cu, true);
+    this.cushion = mesh(merge([{ g: box(0.45, 0.085, 0.4, 0.035), m: 0 }, ...[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([x, z]) => ({ g: cyl(0.045, 0.004, 14), m: 1, at: [x! * 0.12, 0.044, z! * 0.1] as V3 }))]), cu, true);
     this.cushion.position.set(0, 0.1, 0.0);
     this.seat.add(this.cushion);
     this.marks = sticker(rig, "pauldronL", [6.5, 12.25, -0.1], [1, 0, 0], PLATE, PLATE * 0.594, 768, (g, w) => tally(g, w));
@@ -294,6 +307,7 @@ export class Hero {
       return o;
     };
     const f = await forged("suit", inks, { sheet, wear: 0.62 });
+    clear(f.geometry, f.head, "chest", [-1.15, 0.5, -0.86], [1.15, 0.95, 1.2]);
     const arm = new Set(["elbowR", "wristR", "fingersR", "tipsR"]);
     const m = f.make();
     const rig = new Rig(f.head, f.geometry, m, 4);

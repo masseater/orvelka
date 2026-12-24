@@ -50,6 +50,7 @@ export class World {
   crowd: number;
   private readonly wakes: (() => void)[] = [];
   private shown = "";
+  warmth = 0;
 
   constructor(canvas: HTMLCanvasElement, w: number, h: number, ss: number, crowd = 1) {
     this.stage = new Stage(canvas, w, h, ss);
@@ -116,7 +117,7 @@ export class World {
     hero.rig.mesh.visible = true;
     hero.offHand(false);
     hero.mirror(null, 0);
-    hero.tint(0xfffbe8, 0xffd37a);
+    this.warmth = 0;
     hero.beaconOn(0, t);
     hero.lamps(0.02);
     hero.cushion.visible = true;
@@ -147,7 +148,7 @@ export class World {
     this.street.lead.visible = true;
     this.garage.open(0);
     this.garage.lit(0.05, 0.8);
-    this.garage.chair.visible = true;
+    this.garage.chair.visible = this.garage.dates.visible = true;
     this.sky.drift(t * 0.004);
     this.versus("解体", "消防");
     this.fx.clear();
@@ -220,6 +221,7 @@ export class World {
 
   ride(p: Person, pose: DollPose, m: Mien = {}, k = 1): void {
     this.hero.seat.add(p.group);
+    this.warmth = k;
     this.person(p, { footL: { at: [0.02, 0.35, 0.25] }, footR: { at: [-0.02, 0.35, 0.25] }, ...pose, at: [pose.at?.[0] ?? 0, -0.5 + (pose.at?.[1] ?? 0), -0.05 + (pose.at?.[2] ?? 0)] }, m);
     this.hero.cabin(k);
   }
@@ -274,6 +276,8 @@ export class World {
   }
 
   end(): void {
+    const { warmth: k } = this;
+    this.hero.tint(k > 0.5 ? 0xfffbe8 : 0xf6fbff, new THREE.Color(0xa6d2ff).lerp(new THREE.Color(0xffd37a), k).getHex());
     this.fx.flush(this.stage.camera, light.uSun.value);
     this.stage.render();
   }

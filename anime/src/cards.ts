@@ -333,7 +333,7 @@ export function lesson(g: G, w: number, h: number, t: number): void {
     g.lineTo(w * 0.05 + i * w * 0.0198 - 15, G0 + 26);
     g.stroke();
   }
-  const x0 = w * 0.17, x1 = w * 0.56, top = h * 0.51;
+  const x0 = w * 0.17, x1 = w * 0.55, top = h * 0.43;
   const at = (k: number): [number, number] => [x0 + (x1 - x0) * k, G0 - top * 4 * k * (1 - k) * 0.98];
   const j = E(0.2, 1.7);
   g.setLineDash([20, 14]);
@@ -346,28 +346,28 @@ export function lesson(g: G, w: number, h: number, t: number): void {
   if (j > 0.02) for (const k of [0.18, 0.5]) if (j > k) {
     g.globalAlpha = 0.32;
     const [x, y] = at(k);
-    suitIcon(g, x, y, 1.75, { line: "#0e2234" });
+    suitIcon(g, x, y, 2.3, { line: "#0e2234" });
     g.globalAlpha = 1;
   }
   const [hx, hy] = at(j);
   const landed = t > 1.7;
   const sq = landed ? Math.exp(-(t - 1.7) * 1.2) * 0.9 + 0.1 : 0;
-  suitIcon(g, hx, hy, 1.95, { line: "#0e2234", squat: landed ? sq : 0, asleep: true });
-  text(g, "跳ぶ", `${h * 0.048}px ZenK`, x0 - 20, G0 - h * 0.31, { fill: "#cfe6ee" });
+  suitIcon(g, hx, hy, 2.9, { line: "#0e2234", squat: landed ? sq : 0, asleep: true });
+  text(g, "跳ぶ", `${h * 0.062}px ZenK`, x0 - 70, G0 - h * 0.33, { fill: "#cfe6ee" });
   if (landed) {
     const k = E(1.7, 1.95);
-    text(g, "着地", `${h * 0.062}px Dela`, x1, G0 + h * 0.085, { fill: "#ffd24a" });
-    const bx = x1 + w * 0.07, bw = w * 0.27;
+    text(g, "着地", `${h * 0.075}px Dela`, x1, G0 + h * 0.092, { fill: "#ffd24a" });
+    const bx = x1 + w * 0.105, bw = w * 0.27;
     g.globalAlpha = k;
     g.fillStyle = "#c8352a";
     g.beginPath();
-    g.roundRect(bx, G0 - h * 0.135, bw * E(1.75, 2.5), h * 0.075, 8);
+    g.roundRect(bx, G0 - h * 0.15, bw * E(1.75, 2.5), h * 0.095, 10);
     g.fill();
-    text(g, "動けない", `${h * 0.052}px ZenK`, bx + bw / 2, G0 - h * 0.097, { fill: "#fff4e0" });
+    text(g, "動けない", `${h * 0.066}px ZenK`, bx + bw / 2, G0 - h * 0.101, { fill: "#fff4e0" });
     g.globalAlpha = 1;
   }
   if (t > 2.9) {
-    const k = E(2.9, 3.3), r = h * (0.36 - 0.16 * k), cx = x1, cy = G0 - h * 0.12;
+    const k = E(2.9, 3.3), r = h * (0.4 - 0.17 * k), cx = x1, cy = G0 - h * 0.17;
     g.strokeStyle = "#ff5a48";
     g.lineWidth = 8;
     g.globalAlpha = k;

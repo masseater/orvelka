@@ -1,5 +1,9 @@
 import { Film } from "./film.ts";
 import { part1 } from "./shots/part1.ts";
+import { part2 } from "./shots/part2.ts";
+import { part3 } from "./shots/part3.ts";
+import { part4 } from "./shots/part4.ts";
+import { part5 } from "./shots/part5.ts";
 import { World } from "./world.ts";
 
 const q = new URLSearchParams(location.search);
@@ -7,7 +11,7 @@ const w = Number(q.get("w") ?? 1920), h = Number(q.get("h") ?? 1080), ss = Numbe
 const world = new World(document.querySelector("canvas")!, w, h, ss, Number(q.get("crowd") ?? 1));
 let film: Film;
 const ready = world.load().then(() => {
-  film = new Film(world, [part1]);
+  film = new Film(world, [part1, part2, part3, part4, part5]);
   Object.assign(window, { score: film.score() });
 });
 (window as unknown as Record<string, unknown>).film = {

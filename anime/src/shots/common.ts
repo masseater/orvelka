@@ -1,0 +1,214 @@
+import * as THREE from "three";
+import { ball, box, cyl, lathe, merge, mesh, tube, type V3 } from "../geom.ts";
+import { leaf } from "../props.ts";
+import { dress, material } from "../shade.ts";
+import { printed, seeded, sheet } from "../sets/prop.ts";
+import type { World } from "../world.ts";
+
+export const v = (p: V3): THREE.Vector3 => new THREE.Vector3(...p);
+export const porthole = (w: World): THREE.Vector3 => w.hero.rig.spot("hatch", [-1.98, 0, 0.56]);
+export const belly = (w: World): THREE.Vector3 => {
+  const h = w.hero.rig.bones.hatch!;
+  h.parent!.updateWorldMatrix(true, false);
+  return h.position.clone().add(v([-1.98, 0, 0.56])).applyMatrix4(h.parent!.matrixWorld);
+};
+export const into = (p: V3 | THREE.Vector3, at: V3, yaw: number): V3 => {
+  const q = p instanceof THREE.Vector3 ? p : v(p), a = (yaw * Math.PI) / 180, x = q.x - at[0], z = q.z - at[2];
+  return [x * Math.cos(a) - z * Math.sin(a), q.y - at[1], x * Math.sin(a) + z * Math.cos(a)];
+};
+export const eyesOf = (w: World): THREE.Vector3 => w.hero.rig.spot("head", [0, 0.98, 1.45]);
+
+export const pillow = (w: World): THREE.Mesh => w.prop("pillow", "cel", () => mesh(merge([{ g: box(0.4, 0.09, 0.38, 0.04), m: 0 }, ...[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].flatMap(([x, z]) => [1, -1].map((s) => ({ g: cyl(0.045, 0.004, 16), m: 1, at: [x! * 0.11, 0.046 * s, z! * 0.1] as V3 })))]), material({ inks: { 0: { base: 0xe86a6a, shade: 0xa83f5c }, 1: { base: 0xf9ead0, shade: 0xc2a0a6 } } })));
+
+export const paperAd = (w: World): THREE.Mesh => w.prop("ad", "cel", () => leaf(0.27, 0.378, 0.5, w.flyer, 0.6));
+
+export function dial(w: World, value: number, unit: string, foot = ""): THREE.Mesh {
+  const key = "dial";
+  const o = w.prop(key, "cel", () => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 640;
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = 8;
+    const m = mesh(dress(new THREE.CircleGeometry(0.5, 48), 0), printed(t, { cel: true, line: 0.6 }), false);
+    m.add(mesh(new THREE.TorusGeometry(0.505, 0.05, 14, 48), material({ inks: { 0: { base: 0x565a6a, shade: 0x2c2c3c, hi: 0xc8ccd8, gloss: 1 } } }), true));
+    m.userData = { c, t, last: "" };
+    return m;
+  });
+  const { c, t } = o.userData as { c: HTMLCanvasElement; t: THREE.CanvasTexture };
+  const now = `${value.toFixed(1)}${unit}${foot}`;
+  if (o.userData.last !== now) {
+    o.userData.last = now;
+    const g = c.getContext("2d")!, R = 320;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = "#f7efd8";
+    g.fillRect(0, 0, 640, 640);
+    g.translate(R, R);
+    g.fillStyle = "#23222c";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    for (let i = 0; i <= 50; i++) {
+      const a = (-225 + (i / 50) * 270) * (Math.PI / 180), big = i % 10 === 0;
+      g.save();
+      g.rotate(a);
+      g.fillStyle = i >= 40 ? "#c8281e" : "#23222c";
+      g.fillRect(R * (big ? 0.72 : 0.8), big ? -6 : -3, R * (big ? 0.17 : 0.09), big ? 12 : 6);
+      g.restore();
+      if (big) {
+        g.font = "50px ZenK";
+        g.fillStyle = "#23222c";
+        g.fillText(String(i * 2), Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55);
+      }
+    }
+    g.font = "120px Dela";
+    g.fillText(String(Math.round(value)), 0, R * 0.44);
+    g.font = "50px ZenK";
+    g.fillText(unit, 0, R * 0.72);
+    const a = (-225 + (value / 100) * 270) * (Math.PI / 180);
+    g.rotate(a);
+    g.fillStyle = "#c8281e";
+    g.beginPath();
+    g.moveTo(-R * 0.16, -11);
+    g.lineTo(R * 0.76, -3);
+    g.lineTo(R * 0.76, 3);
+    g.lineTo(-R * 0.16, 11);
+    g.fill();
+    g.fillStyle = "#23222c";
+    g.beginPath();
+    g.arc(0, 0, 26, 0, 7);
+    g.fill();
+    t.needsUpdate = true;
+  }
+  return o;
+}
+
+export function leaves(w: World, t: number, c: V3, o: { n?: number; box?: V3; stir?: number; since?: number; lie?: number } = {}): void {
+  const n = 150, box = o.box ?? [15, 7, 11];
+  const inks = [0xd9622b, 0xe9a53a, 0xb4472c];
+  const g = w.prop("leaves", "cel", () => {
+    const all = new THREE.Group();
+    const shape = new THREE.Shape();
+    shape.moveTo(0, -0.13);
+    shape.quadraticCurveTo(0.1, -0.05, 0.075, 0.04);
+    shape.quadraticCurveTo(0.05, 0.1, 0, 0.14);
+    shape.quadraticCurveTo(-0.05, 0.1, -0.075, 0.04);
+    shape.quadraticCurveTo(-0.1, -0.05, 0, -0.13);
+    for (const base of inks) {
+      const m = material({ side: THREE.DoubleSide, inks: { 0: { base, shade: new THREE.Color(base).multiplyScalar(0.62).getHex(), line: 0.4 } } });
+      const im = new THREE.InstancedMesh(dress(new THREE.ShapeGeometry(shape, 3), 0), m, n / 3);
+      im.frustumCulled = false;
+      all.add(im);
+    }
+    return all;
+  });
+  const r = seeded(11), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  for (let i = 0; i < n; i++) {
+    const a = r(), b = r(), d = r(), k = r(), v0 = 0.55 + 0.5 * k, lie = i < n * (o.lie ?? 0.35);
+    const life = ((t * v0) / box[1] + b) % 1;
+    let x = c[0] + (a - 0.5) * box[0] + (lie ? 0 : Math.sin(t * 1.3 + i) * 0.5 - t * 0.5), y = lie ? 0.03 : box[1] * (1 - life), z = c[2] + (d - 0.5) * box[2];
+    let tumble = lie ? 0 : 1;
+    const s = o.since ?? -1, dx = x - c[0], dz = z - c[2], rr = Math.hypot(dx, dz) + 0.01;
+    if (s >= 0 && o.stir) {
+      const push = o.stir * Math.exp(-rr * 0.32) * (1 - Math.exp(-s * 3));
+      x += (dx / rr) * push * 1.6;
+      z += (dz / rr) * push * 1.6;
+      y += push * Math.max(0, Math.sin(Math.min(1, s / 1.3) * Math.PI)) * (0.4 + k);
+      tumble += push;
+    }
+    e.set(-Math.PI / 2 + tumble * Math.sin(t * 2.6 + i * 1.7) * 1.1, i, tumble * Math.cos(t * 2.1 + i) * 1.0);
+    q.setFromEuler(e);
+    M.compose(new THREE.Vector3(x, Math.max(0.03, y), z), q, new THREE.Vector3(1, 1, 1).multiplyScalar(0.8 + 0.7 * k));
+    (g.children[i % 3] as THREE.InstancedMesh).setMatrixAt(Math.floor(i / 3), M);
+  }
+  for (const m of g.children) (m as THREE.InstancedMesh).instanceMatrix.needsUpdate = true;
+}
+
+export const roll = (w: World, name = "roll"): THREE.Mesh => w.prop(name, "cel", () => mesh(merge([{ g: ball(0.062, 20), m: 0, scale: [1, 0.62, 1] }, ...Array.from({ length: 9 }, (_, i) => ({ g: ball(0.005, 6), m: 1, at: [Math.cos(i * 2.4) * 0.007 * i ** 0.8, 0.0375 - i * 0.0009, Math.sin(i * 2.4) * 0.007 * i ** 0.8] as V3 }))]), material({ inks: { 0: { base: 0xd98a3e, shade: 0x9a5030, hi: 0xffdca0, gloss: 0.8 }, 1: { base: 0x3a2a24 } } })));
+
+export const breadBag = (w: World): THREE.Mesh => w.prop("breadbag", "cel", () => {
+  const g = lathe([[0.0, 0.0], [0.085, 0.005], [0.095, 0.1], [0.088, 0.2], [0.1, 0.24], [0.092, 0.235], [0.08, 0.2]], 18);
+  return mesh(merge([{ g, m: 0, scale: [1.15, 1, 0.75] }, { g: ball(0.05, 14), m: 1, at: [0.03, 0.205, 0], scale: [1, 0.7, 1] }, { g: ball(0.048, 14), m: 1, at: [-0.045, 0.2, 0.01], scale: [1, 0.7, 1] }]), material({ side: THREE.DoubleSide, inks: { 0: { base: 0xe2c79a, shade: 0x9c7a68 }, 1: { base: 0xd98a3e, shade: 0x9a5030, hi: 0xffdca0, gloss: 0.8 } } }));
+});
+
+export function cup(w: World, tilt: number, ripple: number, t: number): THREE.Group {
+  const o = w.prop("cup", "cel", () => {
+    const g = new THREE.Group();
+    g.add(mesh(lathe([[0, 0], [0.034, 0], [0.036, 0.006], [0.043, 0.03], [0.045, 0.085], [0.041, 0.085], [0.039, 0.03], [0.0, 0.02]], 32), material({ side: THREE.DoubleSide, inks: { 0: { base: 0x4a86a8, shade: 0x2a4a78, hi: 0xd8f0ff, gloss: 1 } }, paint: "float bd=step(.055,vLocal.y)*step(vLocal.y,.066);base=mix(base,vec3(.94,.95,.96),bd);shade=mix(shade,vec3(.6,.62,.78),bd);" })));
+    const wm = material({ side: THREE.DoubleSide, inks: { 0: { base: 0xbfe6f4, shade: 0x6aa0c8, hi: 0xffffff, gloss: 1, line: 0.7 } }, head: "uniform float uRip,uRipT;", paint: "float rr=length(vLocal.xz)*420.;float wv=sin(rr-uRipT*9.);float rg=smoothstep(.45,.75,wv)*uRip,rd=smoothstep(.45,.75,-wv)*uRip*.7;base=mix(mix(base,vec3(1.),rg),vec3(.36,.62,.82),rd);shade=mix(mix(shade,vec3(.85,.93,1.),rg),vec3(.25,.45,.7),rd);", uniforms: { uRip: { value: 0 }, uRipT: { value: 0 } } });
+    const s = mesh(dress(new THREE.CircleGeometry(0.0415, 32).rotateX(-Math.PI / 2), 0), wm, false);
+    s.position.y = 0.074;
+    g.add(s);
+    g.userData = { s, wm };
+    return g;
+  });
+  const { s, wm } = o.userData as { s: THREE.Mesh; wm: THREE.ShaderMaterial };
+  s.rotation.set(tilt * 0.6, 0, tilt);
+  wm.uniforms.uRip!.value = ripple;
+  wm.uniforms.uRipT!.value = t;
+  return o;
+}
+
+export function penDays(w: World, name: string, month: number, marks: number[], next: number, k: number): THREE.Mesh {
+  const o = w.prop(name, "cel", () => {
+    const c = document.createElement("canvas");
+    c.width = 1024;
+    c.height = 1100;
+    const t = new THREE.CanvasTexture(c);
+    t.anisotropy = 8;
+    t.generateMipmaps = true;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    const flat = new THREE.PlaneGeometry(1.24, 1.332, 1, 12);
+    flat.translate(0, -0.666, 0);
+    const m = mesh(dress(flat, 0), printed(t, { cel: true, line: 0.6 }), true);
+    m.userData = { c, t, key: "" };
+    return m;
+  });
+  const { c, t } = o.userData as { c: HTMLCanvasElement; t: THREE.CanvasTexture };
+  const key = `${month}:${marks.join()}:${next}:${k.toFixed(2)}`;
+  if (o.userData.key !== key) {
+    o.userData.key = key;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#fffdf4";
+    g.fillRect(0, 0, 1024, 1100);
+    g.fillStyle = "#c8321e";
+    g.fillRect(0, 0, 1024, 40);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = "190px Dela";
+    g.fillText(`${month}月`, 250, 170);
+    g.fillStyle = "#23222c";
+    g.font = "76px ZenK";
+    g.fillText("出番表", 780, 180);
+    g.fillRect(50, 292, 924, 6);
+    const first = [0, 2, 5, 0][month - 9] ?? 0, days = [30, 31, 30, 31][month - 9] ?? 30;
+    const spot = (d: number): [number, number] => [115 + ((d - 1 + first) % 7) * 132, 372 + Math.floor((d - 1 + first) / 7) * 132];
+    g.font = "78px ZenB";
+    for (let d = 1; d <= days; d++) {
+      const [x, y] = spot(d);
+      g.fillStyle = (d - 1 + first) % 7 === 0 ? "#c8321e" : "#3a3844";
+      g.fillText(String(d), x, y);
+    }
+    g.strokeStyle = "#e02a1c";
+    g.lineCap = "round";
+    g.lineWidth = 15;
+    for (const d of [...marks, next]) {
+      const q = d === next ? k : 1;
+      if (!d || q <= 0) continue;
+      const [x, y] = spot(d);
+      g.beginPath();
+      for (let i = 0; i <= 40 * q; i++) {
+        const a = -1.9 + (i / 40) * 6.9, r = 58 + 5 * Math.sin(a * 1.7 + d);
+        g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.92);
+      }
+      g.stroke();
+    }
+    t.needsUpdate = true;
+    o.userData.spot = spot;
+  }
+  return o;
+}
+export const dayAt = (o: THREE.Mesh, d: number, a: number): THREE.Vector3 => {
+  const [x, y] = (o.userData.spot as (d: number) => [number, number])(d);
+  o.updateWorldMatrix(true, false);
+  return new THREE.Vector3(((x + Math.cos(a) * 60) / 1024 - 0.5) * 1.24, (-(y + Math.sin(a) * 55) / 1100) * 1.332, 0).applyMatrix4(o.matrixWorld);
+};
+void [tube, sheet];
