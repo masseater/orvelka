@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
 import { lockOn } from "../src/sim/shots.ts";
-import { ST } from "../src/sim/state.ts";
-import { type ActionDef, CARDS, MACHINES, derived, isMelee, meleeBy } from "../src/tuning.ts";
-import { ready, rig, struck } from "./drive.ts";
-import { PLAYS, act, armsOf, either, openings, slackOf, suits, type Play, type Tale } from "./hands.ts";
+import { ST, type Fighter, type World, isReacting } from "../src/sim/state.ts";
+import { type ActionDef, CARDS, MACHINES, type MoveCard, derived, isMelee, machineIndex, meleeBy } from "../src/tuning.ts";
+import { parse, ready, rig, struck } from "./drive.ts";
+import { Hand, PLAYS, act, armsOf, either, openings, slackOf, suits, type Play, type Tale } from "./hands.ts";
 
 const SIGHT = 16;
 const BEATS = [0, 4, 8, 12, SIGHT];
@@ -28,8 +29,12 @@ describe("人の手で押すつなぎ", () => {
   it.each(PLAYS.map((p) => [p.name, p] as const))("%s: 当たると見越して押しても、当たったのを見てから押しても、どの機体でも続く", (_, p) => {
     expect(cuts(p)).toEqual([]);
   });
-  it.each(PLAYS.map((p) => [p.name, p] as const))("%s: 2機とも宙にいても、前か横へのダッシュで続く", (_, p) => {
+  const still = (p: Play): boolean => p.name.endsWith("射撃を連打");
+  it.each(PLAYS.filter((p) => !still(p)).map((p) => [p.name, p] as const))("%s: 2機とも宙にいても、前か横へのダッシュで続く", (_, p) => {
     expect(cuts(p, aloft)).toEqual([]);
+  });
+  it.each(PLAYS.filter(still).map((p) => [p.name, p] as const))("%s: 2機とも宙にいても、自機が着地するまでは続く", (_, p) => {
+    expect(cuts({ ...p, fine: (t) => p.fine(t) || t.landed }, aloft)).toEqual([]);
   });
   it.each(PLAYS.filter((p) => p.name.endsWith("主射")).map((p) => [p.name, p] as const))("%s: 横へダッシュしながらでも続く", (_, p) => {
     expect(cuts(p, (i, late) => act(i, late, p, { aside: true }), BRISK)).toEqual([]);
@@ -47,6 +52,47 @@ describe("武装のあとの続き", () => {
   });
   it.each(CREW)("%s: 2機とも宙にいても、落ちるまで主射が続く", (_, i) => {
     expect(broken(follow(i, aloft))).toEqual([]);
+  });
+});
+
+describe("体ごとぶつかる技のあとの続き", () => {
+  const PRESSES = [["格闘", BTN.melee], ["射撃", BTN.shot]] as const;
+  const TOUCH = 12;
+  const bodies = [...CARDS.values()].filter((c) => !c.fly && !derived(c) && !isMelee(c.def) && c.def.blow && ["sub", "spShot", "spMelee", "melee"].includes(c.weapon));
+  const crash = (c: MoveCard, btn: number, late: number, high: number): Tale | undefined => {
+    const [near, far] = (c.def as ActionDef).use!.at;
+    for (const from of [(near + far) / 2, TOUCH]) {
+      const h = new Hand(c.machine, late, from, 0, { high });
+      h.use(c);
+      if (!h.sees()) continue;
+      h.mash(btn);
+      return h.tale();
+    }
+    return undefined;
+  };
+  it("突進、跳んで斬る技、まわりを払う技がある", () => {
+    expect(bodies.length).toBeGreaterThan(8);
+  });
+  it.each(bodies.flatMap((c) => PRESSES.map(([what, btn]) => [c.id, what, c, btn] as const)))("%s が当たったら、%sの連打だけで、落ちるまで続く", (_, __, c, btn) => {
+    const tales = [0, ALOFT.high].flatMap((high) => BEATS.map((late) => [high, late, crash(c, btn, late, high)] as const));
+    expect(tales.filter(([, , t]) => t?.end !== "強制ダウン").map(([high, late, t]) => `高さ ${high}m、遅れ ${late}F: ${t ? told(t) : "当たらない"}`)).toEqual([]);
+  });
+  it.each(PRESSES)("受け止めて殴り飛ばしたあとも、%sの連打だけで、落ちるまで続く", (_, btn) => {
+    const end = (late: number): string => {
+      const r = rig([machineIndex("fender"), null, machineIndex("fid"), null], { dist: 14 });
+      const foe = r.w.fighters[1]!;
+      const [mine, theirs] = [parse("5*3 5Z*4"), parse("5B*4")];
+      let seen = -1;
+      for (let i = 0; i < 300; i++) {
+        const since = i - seen - late;
+        r.step([seen < 0 ? (mine[i] ?? NEUTRAL) : packPad({ x: 0, y: 0, btn: since >= 0 && since % 9 < 4 ? btn : 0 }), NEUTRAL, theirs[i] ?? NEUTRAL, NEUTRAL]);
+        if (seen < 0 && r.log.some((e) => e.t === "hit" && e.a === foe.slot)) seen = i;
+        if (seen >= 0 && !isReacting(foe)) return foe.yellow ? "強制ダウン" : `${i - seen}F で切れる`;
+        if (foe.yellow) return "強制ダウン";
+      }
+      return "当たらない";
+    };
+    expect(BEATS.map((late) => [late, end(late)])).toEqual(BEATS.map((late) => [late, "強制ダウン"]));
   });
 });
 
@@ -71,15 +117,22 @@ describe("出し切りのダウン値", () => {
 });
 
 describe("動けない敵への狙い", () => {
-  const aimed = [...CARDS.values()].filter((c) => !c.fly && !derived(c) && !isMelee(c.def) && AIMED.includes(c.def.use?.for ?? "") && c.def.spawns?.some(({ shot }) => !shot.leave && shot.kind !== "mine"));
+  const turns = ({ spawns }: ActionDef): boolean => spawns!.some(({ shot }) => shot.phases);
+  const aimed = [...CARDS.values()].filter((c) => !c.fly && !derived(c) && !isMelee(c.def) && c.def.spawns?.some(({ shot }) => !shot.leave && shot.kind !== "mine") && (AIMED.includes(c.def.use?.for ?? "") || turns(c.def)));
   it.each(aimed.map((c) => [c.id, c] as const))("%s: 浮いて流されていく敵に、受け身を取られる前に当たる", (_, c) => {
-    const r = rig([c.machine, null, 0, null], { dist: 60 });
-    const [me, foe] = [r.w.fighters[0]!, r.w.fighters[1]!];
-    struck(r.w, foe, me, "knock", 0.6, -0.8, false, 20);
-    r.play([ready(me, c)], 90);
-    const hit = r.log.find((e) => e.t === "hit" && e.a === foe.slot);
-    const free = r.log.find((e) => e.t === "ukemi" && e.a === foe.slot);
-    expect(hit?.f ?? Infinity).toBeLessThan(free?.f ?? 900);
+    const chase = (dist: number, wait: number, blow: (foe: Fighter, me: Fighter, w: World) => void): boolean => {
+      const r = rig([c.machine, null, 0, null], { dist });
+      const [me, foe] = [r.w.fighters[0]!, r.w.fighters[1]!];
+      blow(foe, me, r.w);
+      r.play([], wait);
+      r.play([ready(me, c)], 90);
+      const hit = r.log.find((e) => e.t === "hit" && e.a === foe.slot);
+      const free = r.log.find((e) => ["ukemi", "down"].includes(e.t) && e.a === foe.slot);
+      return (hit?.f ?? Infinity) < (free?.f ?? 900);
+    };
+    expect(chase(60, 0, (foe, me, w) => struck(w, foe, me, "knock", 0.6, -0.8, false, 20))).toBe(true);
+    const flown = [30, 45].flatMap((dist) => [15, 30].map((y) => [dist, y] as const));
+    expect(flown.filter(([dist, y]) => !chase(dist, 10, (foe, me, w) => struck(w, foe, me, "knock", 0, -1, true, y, { push: 1.6, lift: 0.9, pin: 48 })))).toEqual([]);
   });
   it("真上へ浮いた敵からは照準が外れない。動ける敵なら、真上へ抜けて外せる", () => {
     const r = rig([0, null, 0, null], { dist: 10 });

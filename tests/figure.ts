@@ -26,7 +26,7 @@ const atHand = (f: Fighter): Set<string> => new Set([undefined, ...LEVERS].flatM
 function opened(f: Fighter, card: MoveCard): string[] {
   const blade = !isMelee(card.def) && card.def.weapon === "melee";
   const out = ESCAPES.filter((e) => (card.weapon === "melee" && e === "step" ? false : (blade && e === "step") || routeOpen(f, e))) as string[];
-  for (const k of atHand(f)) if (!(k.startsWith("melee") && f.mk) && routeOpen(f, k as MoveKey)) out.push(k);
+  for (const k of atHand(f)) if (routeOpen(f, k as MoveKey)) out.push(k);
   return [...fixed(f) ? [] : out, ...forksNow(f).filter((b) => forkOpen(f, b)).map((b) => b.to.id)].sort();
 }
 
@@ -46,7 +46,7 @@ function agree(machine: number, { cards, modes, key }: Arm, links: readonly Link
   for (const mode of modes) for (const card of cards.filter((c) => c.mode < 0 || c.mode === mode)) {
     const f = doing(machine, card, mode);
     const { def } = card;
-    for (const stage of isMelee(def) ? def.stages.keys() : [0]) for (const hits of [0, 1]) {
+    for (const stage of isMelee(def) ? def.stages.keys() : [0]) for (const hits of isMelee(def) || def.blow ? [0, 1] : [0]) {
       Object.assign(f, { mStage: stage, mHits: hits });
       const link = isMelee(def) ? beat(f).link : 1;
       const end = isMelee(def) ? beat(f).end : def.total;

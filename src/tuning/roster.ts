@@ -1,4 +1,4 @@
-import { type ActionDef, type Branch, type Lever, type MachineSpec, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, SHAPED, type Weapon } from "./moves.ts";
+import { type ActionDef, type Branch, LEVERS, type Lever, type MachineSpec, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, SHAPED, type Weapon, trunk } from "./moves.ts";
 import { ballast } from "./machines/ballast/index.ts";
 import { bollard } from "./machines/bollard/index.ts";
 import { capstan } from "./machines/capstan/index.ts";
@@ -37,8 +37,6 @@ export interface MoveCard {
   forks: Branch[];
 }
 
-export const LEVERS: readonly Lever[] = ["fore", "side", "back"];
-export const trunk = (key: string): string => key.split(".")[0]!;
 const tip = (id: string): string => id.slice(id.lastIndexOf(".") + 1);
 export const isMelee = (d: ActionDef | MeleeDef): d is MeleeDef => "stages" in d;
 export function formAfter(a: ActionDef, form: number): number {
@@ -130,7 +128,7 @@ export function fallsOf(machine: number, mode = 0): [MoveCard, MoveCard][] {
   return list("stop", mode).flatMap((from) => {
     const next = formAfter(from.def as ActionDef, mode);
     return list("free", next).filter((to) => to.weapon !== "branch" && MACHINES[machine]!.routes.some(([k, when, keys, only]) =>
-      when !== "never" && (k === from.key || k === trunk(from.key)) && keys.includes(to.key as MoveKey) && (only === undefined || only === next))).map((to): [MoveCard, MoveCard] => [from, to]);
+      when !== "never" && when !== "hit" && (k === from.key || k === trunk(from.key)) && keys.includes(to.key as MoveKey) && (only === undefined || only === next))).map((to): [MoveCard, MoveCard] => [from, to]);
   });
 }
 

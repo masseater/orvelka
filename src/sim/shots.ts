@@ -226,8 +226,10 @@ function strike(w: World, f: Fighter, sp: Spawn, source: string, rate: number, g
 }
 
 const curls = (s: ShotSpec): boolean => s.kind === "fin" || swarms(s);
+const dartOf = ({ phases }: ShotSpec): Phase | undefined => (phases?.some((p) => p.seek) ? phases.at(-1) : undefined);
+const eager = ({ kind, delay = 0, life }: ShotSpec): number => (kind === "drone" && delay < life ? Math.max(0, delay - DRONE.eager) : 0);
 
-function reachable(s: ShotSpec, far: number): number {
+function reachable(s: Pick<ShotSpec, "home" | "speed">, far: number): number {
   const q = Math.min(1, (far * s.home) / (2 * s.speed));
   return atan2(q, Math.sqrt(1 - q * q)) * SYSTEM.shot.curl;
 }
@@ -250,7 +252,9 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
   let far = 0;
   const { loft, brisk } = SYSTEM.shot;
   const t = limpOf(w, g);
-  const pace = s.run ?? s.speed;
+  const dart = t && dartOf(s);
+  const { speed } = dart ?? s;
+  const pace = s.run ?? speed;
   const q = t && pace ? due(w, t, { x: at[0], y: at[1], z: at[2] }, pace) : g;
   if (g.live) {
     dx = q.x - at[0];
@@ -261,8 +265,8 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
     dy /= far;
     dz /= far;
   }
-  if (g.live && curls(s) && !s.phases && (yawOff || pitchOff)) {
-    const k = Math.min(1, reachable(s, far) / len2(yawOff, pitchOff));
+  if (g.live && (dart ?? (curls(s) && !s.phases)) && (yawOff || pitchOff)) {
+    const k = Math.min(1, reachable(dart ?? s, far) / len2(yawOff, pitchOff));
     yawOff *= k;
     pitchOff *= k;
   }
@@ -270,12 +274,12 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
     const flat = Math.max(0.0001, len2(dx, dz));
     const a = atan2(dx, dz) + yawOff;
     const rise = atan2(dy, flat);
-    const e = (s.phases ? Math.max(0, rise) : rise) + pitchOff;
+    const e = (s.phases && !dart ? Math.max(0, rise) : rise) + pitchOff;
     dx = sin(a) * cos(e);
     dz = cos(a) * cos(e);
     dy = sin(e);
   }
-  const shot = place(w, f, s, source, rate, { x: at[0], y: at[1], z: at[2] }, { target: g.slot, track: g.track ? 1 : 0, vx: dx * s.speed, vy: dy * s.speed, vz: dz * s.speed });
+  const shot = place(w, f, s, source, rate, { x: at[0], y: at[1], z: at[2] }, { target: g.slot, track: g.track ? 1 : 0, vx: dx * speed, vy: dy * speed, vz: dz * speed, age: dart?.from ?? (t ? eager(s) : 0) });
   if (s.kind === "lob") {
     const T = t ? clamp(len2(g.x - at[0], g.z - at[2]) / s.speed / 2, brisk, loft) : loft;
     const to = g.live ? meet(w, g, T) : { x: at[0] + sin(yaw) * 120, y: 0, z: at[2] + cos(yaw) * 120 };

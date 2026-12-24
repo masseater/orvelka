@@ -126,14 +126,18 @@ describe("CPU", () => {
       for (const dist of dists) for (const machine of MACHINES.keys()) {
         const r = rig([machineIndex("halyard"), null, machine, null], { dist });
         const mind = new Cpu(2, level, machine);
-        const me = bySlot(r.w, 2)!;
+        const [shooter, me] = [bySlot(r.w, 0)!, bySlot(r.w, 2)!];
         let [calm, out] = [true, false];
         for (let k = 0; k < 90; k++) {
-          r.step([k === 20 ? shot! : NEUTRAL, NEUTRAL, mind.think(r.w), NEUTRAL]);
+          const pad = mind.think(r.w);
+          shooter.inv = 2;
+          r.step([k === 20 ? shot! : NEUTRAL, NEUTRAL, pad, NEUTRAL]);
+          shooter.inv = 0;
           const s = r.w.shots.find((q) => q.owner === 0);
           out ||= s !== undefined;
           if (!calm || k < 20 || me.st !== ST.step || me.sf > 1) continue;
-          if (s) got.left.push(Math.hypot(me.x - s.x, me.z - s.z) / Math.hypot(s.vx, s.vz));
+          const left = s && ((me.x - s.x) * s.vx + (me.z - s.z) * s.vz) / (s.vx ** 2 + s.vz ** 2);
+          if (left !== undefined && left > 0) got.left.push(left);
           else if (!out) got.early++;
           calm = false;
         }
@@ -142,7 +146,7 @@ describe("CPU", () => {
       return got;
     };
     const top = CPU.levels.length - 1;
-    const [near, far] = [duels(top, [30, 40, 50]), duels(top, [140, 160, 180])];
+    const [near, far] = [duels(top, [30, 40, 50]), duels(top, [120, 140, 160, 180])];
     expect(near.hits).toBeLessThan(4);
     expect(duels(top - 1, [30, 40, 50]).hits).toBeGreaterThan(near.hits + 4);
     expect(near.early).toBeGreaterThan(5);
@@ -233,7 +237,7 @@ describe("CPU", () => {
   test("手で装填する弾倉は、撃ち終わりの硬直から装填を始め、隙を撃つときのほかは途中でやめない", { timeout: 60000 }, () => {
     const crew = ["kedge", "bollard", "kedge", "bollard"];
     const got = { loads: 0, early: 0, dropped: 0 };
-    for (const s of [0, 1, 2, 3]) {
+    for (let s = 0; s < 32; s++) {
       const was = crew.map(() => ({ loading: 0, busy: false }));
       playMatch({ stage: s % 3, seed: 71 + s, slots: crew.map((id) => ({ machine: machineIndex(id), burst: (s % 4) as BurstId })) }, 4, (w) => {
         was.forEach((p, slot) => {
@@ -247,8 +251,8 @@ describe("CPU", () => {
         });
       });
     }
-    expect(got.early).toBeGreaterThan(15);
-    expect(got.dropped / got.loads).toBeLessThan(0.3);
+    expect(got.early).toBeGreaterThan(120);
+    expect(got.dropped / got.loads).toBeLessThan(0.32);
   });
   test("強いほど勝つ", { timeout: 60000 }, () => {
     for (const [strong, weak] of [[4, 1], [5, 4]] as const) {

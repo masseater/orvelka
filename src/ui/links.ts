@@ -35,6 +35,7 @@ function holds({ machine, weapon, mode: own }: MoveCard, mode: number): boolean 
   return own < 0 || own === (spare ? 0 : mode);
 }
 const strikes = (d: ActionDef | MeleeDef): boolean => isMelee(d) || d.weapon === "melee";
+const lands = (d: ActionDef | MeleeDef): boolean => isMelee(d) || d.blow !== undefined;
 const moveOf = (d: ActionDef | MeleeDef): ActionDef["move"] | null => (isMelee(d) ? null : d.move);
 export const running = (f: Fighter): MoveCard | null => CARDS.get((meleeOf(f) ?? f.act)?.id ?? "") ?? null;
 export function seam(from: MoveCard, to: MoveCard): Exit | null {
@@ -73,7 +74,7 @@ function linksAt(c: MoveCard, mode: number): Link[] {
   const spans = new Map<MoveKey | Escape, Span[]>(slash ? [["step", [{ when: "start", until: Infinity }]]] : []);
   const shut = new Set<string>();
   for (const [from, when, list, only] of def.noDash ? [] : MACHINES[machine]!.routes) {
-    const span = from === c.key || from === trunk(c.key) ? spanOf(def, when, mode, only) : null;
+    const span = (from === c.key || from === trunk(c.key)) && (when !== "hit" || lands(def)) ? spanOf(def, when, mode, only) : null;
     if (!span) continue;
     for (const to of list) {
       const known = spans.get(to) ?? [];

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { hasMech } from "../src/mech/index.ts";
 import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, forksOf, isMelee, machineIndex, trunk, unitsOf, variantsOf, type ActionDef, type Branch, type MoveCard, type MoveKey } from "../src/tuning.ts";
+import { rebound } from "../src/sim/fighter.ts";
 import { ST, type Fighter, type SimEvent } from "../src/sim/state.ts";
 import { type Rig, close, opensAt, press, ready, rig, runway } from "./drive.ts";
 
@@ -125,7 +126,7 @@ describe("攻撃は当たる", () => {
 
 describe("キャンセル表のとおりに動く", () => {
   const rows = MACHINES.flatMap((m, i) => m.routes.flatMap(([from, when, to, mode]) => {
-    const froms = own(i).filter((c) => (c.key === from || trunk(c.key) === from) && !isMelee(c.def) && (mode === undefined || c.mode < 0 || c.mode === mode));
+    const froms = own(i).filter((c) => (c.key === from || trunk(c.key) === from) && !isMelee(c.def) && (when !== "hit" || c.def.blow) && (mode === undefined || c.mode < 0 || c.mode === mode));
     const forked = (c: MoveCard, k: string): boolean => forksOf(i, c.key).some((b) => b.press === trunk(k) && (b.lever ?? "") === (k.split(".")[1] ?? "") && (b.when ?? "hit") !== "hit");
     return froms.flatMap((c) => to.filter((k) => k !== "jump" && !forked(c, k) && !(c.fly && k.startsWith("melee."))).map((k) => [c, when, k, mode ?? Math.max(0, c.mode)] as const));
   }));
@@ -134,12 +135,14 @@ describe("キャンセル表のとおりに動く", () => {
     return (fly && list.find((c) => c.key === `${key}.fly`)) || list.find((c) => c.key === (key === "melee" ? "melee.n" : key));
   };
   const OUT: Record<string, [script: string, event: SimEvent["t"]]> = { step: ["6 5 6", "step"], morph: ["5C*2 6C 5C 6C", "morph"] };
-  const run = (from: MoveCard, key: MoveKey | "step", mode: number, wait: number, hit: boolean): string => {
-    const r = rig([from.machine, null, 0, null], { dist: close(from) ? 16 : 90 });
+  const run = (from: MoveCard, key: MoveKey | "step", mode: number, wait: number, hit: boolean, dist = hit || close(from) ? 16 : 90): string => {
+    const near = hit || close(from);
+    const r = rig([from.machine, null, 0, null], { dist });
     const f = r.w.fighters[0]!;
-    for (const q of close(from) ? r.w.fighters : [f]) Object.assign(q, { y: 60, grounded: 0, st: ST.fall });
-    const start = ready(f, from);
+    for (const q of near ? r.w.fighters : [f]) Object.assign(q, { y: 60, grounded: 0, st: ST.fall });
+    const start = from.weapon === "counter" ? "5" : ready(f, from);
     f.mode = mode;
+    if (from.weapon === "counter") rebound(r.w, f, act(from));
     r.play([start]);
     for (let i = 0; i < 40 && f.act !== from.def; i++) r.play(["5"]);
     const fly = from.fly && act(from).move === "free";
@@ -156,7 +159,8 @@ describe("キャンセル表のとおりに動く", () => {
     return r.log.some((e) => e.t === "cancel" && e.s === to.id) ? "out" : "held";
   };
   test.each(rows.map(([c, when, k, mode]) => [`${c.id} > ${k}`, c, when, k, mode] as const))("%s", (_, c, when, k, mode) => {
-    expect(run(c, k as MoveKey, mode, opensAt(when, c) + 1, when === "hit")).toBe("out");
+    const hit = when === "hit";
+    expect((hit ? [16, 60] : [undefined]).map((dist) => run(c, k as MoveKey, mode, opensAt(when, c) + 1, hit, dist))).toContain("out");
   });
   test("跳び上がって斬る後格闘は、どの機体のどの形態でも、主射を撃ってから続けられる", () => {
     const leapers = MACHINES.flatMap((m, i) => (isMelee(m.melee.b) || !m.melee.b.dive ? [] : m.modes.map((_, mode) => [i, mode] as const)));

@@ -10,6 +10,8 @@ export const leanOf = (x: number, y: number): Lever | undefined => (x !== 0 ? "s
 
 export const firesAt = (a: ActionDef): number => a.spawns?.[0]?.at ?? a.start;
 const lastAt = (a: ActionDef): number => (a.spawns ?? []).reduce((n, s) => Math.max(n, s.at), a.start);
+const gives = (a: ActionDef): boolean => !a.blow && !a.dive && (a.spawns ? a.spawns[0]!.shot.kind !== "laser" : (a.assist ?? a.mode ?? a.aid) !== undefined);
+export const poised = ({ act: a, af, rounds }: Fighter): boolean => a !== null && !rounds && af < firesAt(a) && af >= firesAt(a) - SYSTEM.input.poise && gives(a);
 export const emptied = (a: ActionDef, af: number): boolean => af > Math.max(lastAt(a), a.glide?.to ?? 0, a.blow ? a.blow.start + a.blow.active : 0);
 
 export function beat(f: Fighter): { at: number; link: number; past: number; end: number } {
@@ -35,7 +37,9 @@ function reached(f: Fighter, when: When): boolean {
   return f.af >= (when === "fire" ? firesAt(f.act) : when === "last" ? lastAt(f.act) : when);
 }
 
-export function routeOpen(f: Fighter, to: MoveKey | Escape): boolean {
+export const missed = (f: Fighter): boolean => f.mk !== "" && f.mPhase === 1 && f.mHits === 0 && f.af >= beat(f).past;
+
+export function routeOpen(f: Fighter, to: MoveKey | Escape, opens = reached): boolean {
   const from = moveKey(f);
   let open = false;
   for (const [key, when, list, mode] of spec(f).routes) {
@@ -43,10 +47,11 @@ export function routeOpen(f: Fighter, to: MoveKey | Escape): boolean {
     if (mode !== undefined && mode !== f.mode) continue;
     if (!list.some((k) => k === to || k === trunk(to))) continue;
     if (when === "never") return false;
-    open ||= reached(f, when);
+    open ||= opens(f, when);
   }
   return open;
 }
+export const routeLive = (f: Fighter, to: MoveKey): boolean => !missed(f) && routeOpen(f, to, () => true);
 
 export function burstOpen(f: Fighter, press: string): boolean {
   const b = burstOf(f);
@@ -87,7 +92,7 @@ export function forkFor(f: Fighter, press: Button, x: number, y: number): Fork |
 
 export function forkLive(f: Fighter, b: Fork): boolean {
   if (b.until !== undefined && f.af > b.until) return false;
-  return (b.when ?? "hit") !== "hit" || !f.mk || f.mPhase === 0 || f.mHits > 0 || f.af < beat(f).past;
+  return (b.when ?? "hit") !== "hit" || !missed(f);
 }
 
 export function forkOpen(f: Fighter, b: Fork): boolean {

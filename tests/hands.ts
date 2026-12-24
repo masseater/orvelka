@@ -2,7 +2,7 @@ import { emptied } from "../src/sim/cancel.ts";
 import { setState } from "../src/sim/hit.ts";
 import { BTN, NEUTRAL, packPad, unpackPad } from "../src/sim/input.ts";
 import { ST, type Fighter, isReacting, meleeOf, spec } from "../src/sim/state.ts";
-import { type ActionDef, CARDS, MACHINES, type MoveCard, derived, isMelee, meleeBy, stretchOf } from "../src/tuning.ts";
+import { type ActionDef, CARDS, MACHINES, type MachineSpec, type MeleeKey, type MoveCard, derived, isMelee, meleeBy, stretchOf } from "../src/tuning.ts";
 import { type Rig, parse, ready, rig } from "./drive.ts";
 
 type Way = -1 | 0 | 1;
@@ -13,6 +13,7 @@ export interface Tale {
   end: End;
   dmg: number;
   held: number;
+  landed: boolean;
 }
 
 const LEAN: Record<string, readonly [Way, Way]> = { n: [0, 0], f: [0, 1], s: [1, 0], b: [0, -1], d: [0, 0] };
@@ -21,6 +22,7 @@ const BEAT = 9;
 const PATIENCE = 140;
 const SPRAY = 100;
 const FLIGHT = 260;
+const FRENZY = 240;
 const CHASE = 60;
 const BESIDE = 45;
 const ROUNDS = 60;
@@ -48,6 +50,7 @@ export class Hand {
   private way: Way = 1;
   private caught = false;
   private spray = false;
+  private landed = false;
   private hold: Way = 0;
   private slipped: End | "" = "";
 
@@ -103,6 +106,7 @@ export class Hand {
     const n = r.log.length;
     r.step([packPad({ x, y, btn: btn | this.trigger() }), NEUTRAL, this.squirm(), NEUTRAL]);
     this.at++;
+    this.landed ||= this.parts.length > 0 && r.log.slice(n).some((e) => e.t === "land" && e.a === me.slot);
     for (const e of r.log.slice(n)) if (e.t === "hit" && e.a === foe.slot) {
       if (!this.parts.length) this.from = this.at;
       this.parts.push(this.partOf(e.s.split("|")[0]!));
@@ -175,10 +179,13 @@ export class Hand {
     }
     return false;
   }
+  mash(btn: number): void {
+    for (let i = 0; i < FRENZY && !this.over; i++) this.tick(i % BEAT < TAP ? btn : 0);
+  }
   finish(key: string): boolean {
     this.strike(key);
     for (let i = TAP; i < 400 && !this.over && (this.me.mk || i <= 12); i++) {
-      const d = meleeOf(this.me);
+      const d = this.me.mk === key ? meleeOf(this.me) : null;
       const s = d?.stages[this.me.mStage];
       if (d && s && this.me.mStage === d.stages.length - 1 && this.me.mHits >= (s.hits ?? 1)) {
         this.rest(this.late);
@@ -190,8 +197,8 @@ export class Hand {
   }
   tale(): Tale {
     for (let i = 0; i < 90 && !this.over && this.parts.length; i++) this.tick();
-    const { parts, dmg, foe } = this;
-    return { parts, dmg, end: !parts.length ? "当たらない" : foe.yellow ? "強制ダウン" : this.slipped || "抜ける", held: parts.length ? this.last - this.from : 0 };
+    const { parts, dmg, foe, landed } = this;
+    return { parts, dmg, landed, end: !parts.length ? "当たらない" : foe.yellow ? "強制ダウン" : this.slipped || "抜ける", held: parts.length ? this.last - this.from : 0 };
   }
 }
 
@@ -199,7 +206,7 @@ export interface Play {
   name: string;
   from: number | "d" | "s";
   prior?: number;
-  only?: "b";
+  only?: (m: MachineSpec) => boolean;
   go: (h: Hand) => void;
   fine: (t: Tale) => boolean;
 }
@@ -239,6 +246,13 @@ const ended = (key: string, next: (h: Hand) => void) => (h: Hand): void => {
 const shot = (h: Hand): void => h.shoot();
 const burst = (h: Hand): void => h.crown();
 const hit = (key: string) => (h: Hand): void => h.strike(key);
+const hammer = (key: string) => (h: Hand): void => void h.finish(key);
+const spray = (h: Hand): void => h.mash(BTN.shot);
+const slashes = (key: MeleeKey) => ({ melee }: MachineSpec): boolean => isMelee(melee[key]);
+const single = (key: MeleeKey) => ({ melee }: MachineSpec): boolean => {
+  const d = melee[key];
+  return isMelee(d) && d.stages.length === 1;
+};
 
 export const PLAYS: readonly Play[] = [
   { name: "横が当たるたびに、ステップして横", from: 24, go: loop("s"), fine: (t) => t.end === "強制ダウン" && t.parts.length > 2 },
@@ -248,9 +262,18 @@ export const PLAYS: readonly Play[] = [
   { name: "Nを出し切って、主射", from: 24, go: ended("n", volley), fine: felled("主射") },
   { name: "横を出し切って、主射", from: 24, go: ended("s", volley), fine: felled("主射") },
   { name: "前格が当たったら、落ちるまで主射", from: 24, go: then(hit("f"), volley), fine: felled("主射") },
-  { name: "後格が当たったら、落ちるまで主射", from: 24, only: "b", go: then(hit("b"), volley), fine: felled("主射") },
+  { name: "後格が当たったら、落ちるまで主射", from: 24, only: slashes("b"), go: then(hit("b"), volley), fine: felled("主射") },
   { name: "ダッシュ格闘が当たったら、落ちるまで主射", from: 90, go: then(lunge, volley), fine: felled("主射") },
   { name: "ダッシュ格闘が当たったら、横を出し切る", from: 90, go: then(lunge, full("s")), fine: settled },
+  { name: "ダッシュ格闘が当たったら、そのまま格闘を連打", from: 90, go: then(lunge, hammer("n")), fine: settled },
+  { name: "ダッシュ格闘が当たったら、そのまま横へ格闘を連打", from: 90, go: then(lunge, hammer("s")), fine: settled },
+  { name: "1段の前格が当たったら、そのまま格闘を連打", from: 24, only: single("f"), go: then(hit("f"), hammer("n")), fine: settled },
+  { name: "1段の前格が当たったら、そのまま横へ格闘を連打", from: 24, only: single("f"), go: then(hit("f"), hammer("s")), fine: settled },
+  { name: "1段の後格が当たったら、そのまま格闘を連打", from: 24, only: single("b"), go: then(hit("b"), hammer("n")), fine: settled },
+  { name: "1段の後格が当たったら、そのまま横へ格闘を連打", from: 24, only: single("b"), go: then(hit("b"), hammer("s")), fine: settled },
+  { name: "ダッシュ格闘が当たったら、そのまま射撃を連打", from: 90, go: then(lunge, spray), fine: felled("主射") },
+  { name: "1段の前格が当たったら、そのまま射撃を連打", from: 24, only: single("f"), go: then(hit("f"), spray), fine: felled("主射") },
+  { name: "1段の後格が当たったら、そのまま射撃を連打", from: 24, only: single("b"), go: then(hit("b"), spray), fine: felled("主射") },
   { name: "覚醒技", from: 60, go: burst, fine: felled("覚醒技") },
   { name: "横が当たったら、覚醒技", from: 24, go: then(hit("s"), burst), fine: felled("覚醒技") },
   { name: "横を出し切って、覚醒技", from: 24, go: ended("s", burst), fine: felled("覚醒技") },
@@ -276,8 +299,7 @@ export function openings(card: MoveCard): Play[] {
 const USUAL = 0.8;
 const LONGEST = 32;
 export function suits(machine: number, p: Play): boolean {
-  const { melee } = MACHINES[machine]!;
-  return !p.only || isMelee(melee[p.only]);
+  return !p.only || p.only(MACHINES[machine]!);
 }
 export function act(machine: number, late: number, p: Play, o: Field = {}): Tale {
   const h = new Hand(machine, late, typeof p.from === "number" ? p.from : stretchOf(meleeBy(machine, p.from)) * USUAL, p.prior, o);

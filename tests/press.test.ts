@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { CARDS, MACHINES, SYSTEM, type ActionDef } from "../src/tuning.ts";
+import { firesAt } from "../src/sim/cancel.ts";
+import type { SimEvent } from "../src/sim/state.ts";
+import { CARDS, MACHINES, SYSTEM, type ActionDef, type MoveCard, derived, isMelee } from "../src/tuning.ts";
 import { type Rig, ST, ready, rig } from "./drive.ts";
 
 const solo = (id: string): Rig => rig([MACHINES.findIndex((m) => m.id === id), null, 0, null], { dist: 120 });
@@ -14,13 +16,13 @@ const deeds = (r: Rig, from: number): string[] =>
 describe("弾倉", () => {
   const { slot, def } = card("halyard.main");
   const { max, reload } = def.ammo!;
-  test("弾は撃った瞬間に減る。撃つ前にダッシュで中断すれば減らない", () => {
+  test("弾は撃った瞬間に減る。早いうちにダッシュで中断すれば減らない", () => {
     const left = (after: number): number[] => {
       const r = solo("halyard");
       r.play([`A 5*${after} 8C 8 8C 8*30`]);
       return [r.w.fighters[0]!.ammo[slot]!, r.log.filter((e) => e.t === "shoot").length];
     };
-    expect(left(def.start - 6)).toEqual([max, 0]);
+    expect(left(1)).toEqual([max, 0]);
     expect(left(def.start)).toEqual([max - 1, 1]);
   });
   test("動きで始まる技の弾は、動き出した時に減る", () => {
@@ -192,6 +194,50 @@ describe("着地の硬直の間に押した操作", () => {
   });
 });
 
+describe("撃つ直前に押した移動", () => {
+  const { poise } = SYSTEM.input;
+  const dash = "4C 4 4C*4";
+  const step = "6 5 6*4";
+  const run = (c: MoveCard, left: number, keys: string) => {
+    const r = rig([c.machine, 0, 0, null], { dist: 120 });
+    const f = r.w.fighters[0]!;
+    r.play([ready(f, c)]);
+    const stock = [...f.ammo];
+    for (let i = 0; i < 60 && f.act !== c.def; i++) r.play(["5"]);
+    const due = firesAt(c.def as ActionDef);
+    r.play([`5*${due - f.af - left - 2} ${keys} 5*${due}`]);
+    const at = (...kinds: SimEvent["t"][]): number => r.log.find((e) => e.a === 0 && kinds.includes(e.t))?.f ?? -1;
+    return { out: at("shoot", "call", "mode", "tow"), move: at("dash", "step"), kept: f.ammo.every((n, i) => n >= stock[i]!) };
+  };
+  const cards = [...CARDS.values()].filter((c) => !isMelee(c.def) && !derived(c) && !c.fly && !c.def.noDash && !c.def.blow && !c.def.dive);
+  const lasts = (c: MoveCard): boolean => {
+    const { spawns, assist, mode, aid } = c.def as ActionDef;
+    return spawns ? spawns[0]!.shot.kind === "laser" : !assist && !mode && !aid;
+  };
+  const moves = (c: MoveCard): boolean => (c.def as ActionDef).glide !== undefined || (c.def as ActionDef).evade !== undefined;
+  const room = (c: MoveCard): number => firesAt(c.def as ActionDef) - 4;
+  test.each(cards.filter((c) => !lasts(c)).map((c) => [c.id, c] as const))("%s は、すぐにダッシュへ移りながら、決まったコマに出る", (_, c) => {
+    const { out } = run(c, room(c), "5*3");
+    expect(out).toBeGreaterThan(0);
+    for (const left of [1, 4, poise]) if (left <= room(c)) expect([left, run(c, left, dash)]).toMatchObject([left, { out, move: out - left + 1 }]);
+    if (room(c) > poise) expect(run(c, poise + 1, dash)).toMatchObject({ out: -1, move: out - poise, kept: !moves(c) || expect.any(Boolean) });
+  });
+  test.each(cards.filter(lasts).map((c) => [c.id, c] as const))("動くと続かない %s は、ダッシュで止めれば、弾を使わない", (_, c) => {
+    for (const left of [1, poise]) if (left <= room(c)) expect(run(c, left, dash)).toMatchObject({ out: -1, kept: !moves(c) || expect.any(Boolean) });
+  });
+  test("どの機体の主射も、ステップしながら出て、続けて押した次の主射も出る", () => {
+    for (const c of cards.filter((q) => q.key === "main" && (q.def as ActionDef).move === "free")) {
+      const { out } = run(c, room(c), "5*3");
+      const r = solo(MACHINES[c.machine]!.id);
+      const f = r.w.fighters[0]!;
+      r.play([`${ready(f, c)} 5*${firesAt(c.def as ActionDef) - 7} ${step} 6A*3 5*50`]);
+      const seen = r.log.filter((e) => e.a === 0 && ["charge", "step"].includes(e.t));
+      expect([c.id, seen.map((e) => e.t)]).toEqual([c.id, ["charge", "step", "charge"]]);
+      expect(r.log.find((e) => e.a === 0 && e.t === "shoot")!.f, c.id).toBe(out);
+    }
+  });
+});
+
 describe("斬って止まっている間に押した操作", () => {
   const then = (lever: string, stage: number, script: string): string[] => {
     const r = rig([MACHINES.findIndex((m) => m.id === "halyard"), null, 0, null], { dist: 14 });
@@ -211,6 +257,35 @@ describe("斬って止まっている間に押した操作", () => {
   });
   test("ジャンプと重ねて押す武装は、ジャンプを挟まずに出る", () => {
     expect(then("5", 2, "5C 5CB 5")).toEqual(then("5", 2, "5 5Z 5"));
+  });
+});
+
+describe("1段で終わる格闘に続けて押した格闘", () => {
+  const LUNGE = "8C 8 8C 8*8 8B";
+  const { buffer } = SYSTEM.input;
+  const names = MACHINES.map((m) => [m.name, m.id] as const);
+  const swung = (id: string, dist: number): Rig => {
+    const r = rig([MACHINES.findIndex((m) => m.id === id), null, 0, null], { dist });
+    r.play([LUNGE]);
+    for (let i = 0; i < 60 && r.w.fighters[0]!.mPhase === 0; i++) r.play(["5"]);
+    expect(r.w.fighters[0]!.mk).toBe("d");
+    return r;
+  };
+  test.each(names)("%s: 当たる前に押しても、押したときのレバーのまま、当たったあとに出る", (_, id) => {
+    const r = swung(id, 60);
+    r.play(["6 6B 6 5*40"]);
+    expect(r.w.fighters[0]!.mHits + r.log.filter((e) => e.t === "hit" && e.a === 2).length).toBeGreaterThan(0);
+    expect(deeds(r, 0).slice(-2)).toEqual([`${id}.d`, `${id}.s`]);
+  });
+  test.each(names)("%s: 空振りすれば続かない。終わり際に押した分は、終わった瞬間に最初から出る", (_, id) => {
+    const r = swung(id, 400);
+    const f = r.w.fighters[0]!;
+    const { total } = MACHINES[f.machine]!.melee.d.stages[0]!;
+    const rest = (): number => total - f.af;
+    r.play([`6 6B 6 5*${rest() - buffer - 6}`]);
+    expect(deeds(r, 0).slice(-1)).toEqual([`${id}.d`]);
+    r.play([`6*${rest() - buffer + 2} 6B 6*${buffer + 2}`]);
+    expect(deeds(r, 0).slice(-1)).toEqual([`${id}.s`]);
   });
 });
 

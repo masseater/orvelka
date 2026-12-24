@@ -1,7 +1,7 @@
 import { DEG } from "../../sim/math.ts";
-import { type ActionDef, type AssistSpec, type Branch, type Fells, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, SHAPED, type ShotSpec, type Spawn, shapesOf } from "../moves.ts";
+import { type ActionDef, type AssistSpec, type Branch, type Fells, LEVERS, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, SHAPED, type ShotSpec, type Spawn, shapesOf, trunk } from "../moves.ts";
 import { SYSTEM } from "../rules.ts";
-import { BLOW, BULLET, CLOSE, COURSE, LEAP, LEAPT, LOAD, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
+import { BLOW, BULLET, CLOSE, COURSE, LEAP, LEAPT, LOAD, LONE, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
 import { KIND } from "./kinds.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
@@ -163,6 +163,7 @@ function swingOf(m: Told, { _tag, stages, ...own }: Bag, name: string): MeleeDef
 const moveOf = (m: Told, o: Bag, name: string, slot: string): ActionDef | MeleeDef => (o["stages"] ? swingOf(m, o, name) : actionOf(m, o, name, slot));
 
 type Row = NonNullable<Rules["routes"]>[number];
+const once = (o: Bag = {}): boolean => (o["stages"] ? (o["stages"] as Bag[]).reduce((n, { times = 1 }) => n + times, 0) === 1 : o["_tag"] === "pounce" || o["blow"] !== undefined);
 const linked = (own: readonly Row[], leaps: boolean): Row[] => {
   const pairs = (rows: readonly Row[]): Set<string> => new Set(rows.flatMap(([from, , to]) => to.map((k) => `${from} ${k}`)));
   const entry = leaps && !own.some(([from, when, to, form]) => from === LEAPT[0] && when === LEAPT[1] && to.includes("melee") && form === undefined);
@@ -193,12 +194,23 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
     const arms = Object.fromEntries(Object.entries({ main: a, sub: b, spShot: c, spMelee: d }).filter(([, o]) => o).map(([k, o]) => [k, made(o, `fly.${k}`, "fly")]));
     return { name: craft!, ...own, turn: turn * DEG, arms: { ...arms, ...(s.fly ? { melee: moveOf(m, s.fly, "fly", "fly") } : {}) } } as MachineSpec["morph"];
   };
+  const table = linked(routes, s.b._tag === "pounce").map(([from, when, to, form]) => [keyOf(from), when, to.map(keyOf), ...(form === undefined ? [] : [formOf(m, form)])] as unknown as Route);
+  const blows = [
+    ...Object.entries({ f: s.f, b: s.b, d: s.d, fly: s.fly, counter: counterBack }), ...Object.entries(forks).map(([k, b]) => [k, b["to"]] as const),
+    ...Object.entries(arms).flatMap(([k, told]) => Object.values(shapesOf<Bag>(told)).flatMap((o) => [[k, o] as const, ...LEVERS.map((way) => [`${k}.${way}`, o[way]] as const)])),
+  ].flatMap(([k, o]) => (once(o) ? [k] : []));
+  const lone = [...new Set(blows)].flatMap((k): Route[] => {
+    const key = keyOf(k), known = (to: string): boolean => table.some(([from, , list, form]) => form === undefined && (from === key || from === trunk(key)) && (list as readonly string[]).includes(to)) ||
+      Object.values(forks).some((b) => b["press"] === to && [b, ...(b["also"] ?? [])].some((q: Bag) => q["from"]?.includes(k)));
+    const to = LONE[1].filter((q) => !known(q));
+    return to.length ? [[key, LONE[0], to]] : [];
+  });
   const { range, ...style } = cpu, { crawler = false, ...feet } = legs;
   const shapes = Object.entries(modes).map(([k, { legs: own, ...q }]) => ({ name: called[k]!, ...q, ...(own ? { legs: paced(own) } : {}) }));
   return {
     id, kind, lock, ...rest, ...text, character: { ...text.character, range, style }, dashes: shapes[0]!.dashes, modes: shapes,
     legs: paced(feet), crawler,
-    routes: linked(routes, s.b._tag === "pounce").map(([from, when, to, form]) => [keyOf(from), when, to.map(keyOf), ...(form === undefined ? [] : [formOf(m, form)])] as unknown as Route), branches: Object.entries(forks).flatMap(branch),
+    routes: [...table, ...lone], branches: Object.entries(forks).flatMap(branch),
     actions: {
       ...Object.fromEntries(SHAPED.map((slot) => [slot, formed(slot, arms[slot])])), chargeShot: made(chargeShot, "chargeShot"),
       ...(chargeMelee ? { chargeMelee: made(chargeMelee, "chargeMelee") } : {}), super: made(last, "super"),

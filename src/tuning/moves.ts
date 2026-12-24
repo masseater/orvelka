@@ -7,9 +7,11 @@ export type Cmd = (typeof CMD)[keyof typeof CMD];
 
 export type Weapon = "main" | "sub" | "spShot" | "spMelee" | "chargeShot" | "chargeMelee" | "super";
 export type Lever = "fore" | "side" | "back";
+export const LEVERS: readonly Lever[] = ["fore", "side", "back"];
 export type Button = "main" | "sub" | "spShot" | "spMelee" | "melee";
 export type MeleeKey = "n" | "f" | "s" | "b" | "d";
 export type MoveKey = Weapon | `${Weapon}.${string}` | "melee" | `melee.${string}`;
+export const trunk = (key: string): string => key.split(".")[0]!;
 export type Escape = "step" | "jump" | "morph";
 
 export type When = "start" | "fire" | "last" | "hit" | "never" | number;

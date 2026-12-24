@@ -83,6 +83,7 @@ export function endAction(f: Fighter): void {
   f.mark = -1;
   f.red = 0;
   f.actTurned = 0;
+  f.parting = 0;
   f.rounds = 0;
   f.grip = null;
   f.gripBy = -1;
