@@ -262,8 +262,6 @@ export function anchor(l: number, o: { mat?: number; stock?: number; ring?: bool
 
 export const squash = (s: Solid, k: number): Solid => (k === 1 ? s : pose(s, [1, 0, 0], [0, 1, 0], [0, 0, k], [0, 0, 0]));
 
-export const eyebolt = (r: number, mat: number = M.steel): Solid => paint(add(cyl(r * 0.9, -0.06, 0.04, "y", 0.012), move(ring(r, r * 0.34, "x"), 0, r * 1.05, 0)), mat);
-
 export function cord(points: readonly V3[], r: number, o: { pitch?: number; steps?: number; mat?: number; end?: number; phase?: number; plain?: number } = {}): Solid {
   const path = curve(points, 10);
   const lens = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i]![0], p[1] - path[i]![1], p[2] - path[i]![2]));

@@ -38,6 +38,7 @@ export interface Fold {
   turn?: [number, number, number, number];
   at?: [number, number, number];
   when?: [number, number];
+  settle?: true;
 }
 
 export interface Craft {

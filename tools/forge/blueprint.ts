@@ -147,11 +147,11 @@ export class Blueprint {
     } else this.nozzles.push({ bone, at, dir, r, group, ...more });
   }
 
-  fold(bone: string, turn: V3, at: V3 = [0, 0, 0], when?: [number, number]): void {
+  fold(bone: string, turn: V3, at: V3 = [0, 0, 0], when?: [number, number], settle = false): void {
     const q = new Quaternion().setFromEuler(new Euler(...turn.map((d) => (d * Math.PI) / 180) as [number, number, number]));
     const put = (name: string, s: number): void => {
       if (!this.has(name)) throw new Error(`bone ${name}`);
-      const to: Fold = { turn: [q.x, q.y * s, q.z * s, q.w].map((v) => Math.round(v * 1e6) / 1e6) as [number, number, number, number], at: [at[0] * s, at[1], at[2]], ...(when ? { when } : {}) };
+      const to: Fold = { turn: [q.x, q.y * s, q.z * s, q.w].map((v) => Math.round(v * 1e6) / 1e6) as [number, number, number, number], at: [at[0] * s, at[1], at[2]], ...(when ? { when } : {}), ...(settle ? { settle } : {}) };
       (this.craft ??= { pose: {} }).pose[name] = to;
     };
     if (this.has(bone)) put(bone, 1);

@@ -128,15 +128,4 @@ export const hull = (f: Form, ys: readonly number[], out: Along = 0, n = 16, c =
   }),
 })), { steps: 3, c });
 
-export const trail = (f: Form, points: readonly V2[], out: Along = 0, steps = 6): V3[] => {
-  const t = points.map((_, i) => i), y = glide(t, points.map((p) => p[0])), a = glide(t, points.map((p) => p[1]));
-  return Array.from({ length: (points.length - 1) * steps + 1 }, (_, i) => f.at(y(i / steps), a(i / steps), pick(out, i / steps / (points.length - 1))));
-};
-
 export const pin = (f: Form, s: Solid, y: number, a: number, out = 0): Solid => aim(s, f.n(y, a), f.at(y, a, out), [0, 1, 0]);
-
-export const vane = (f: Form, ys: readonly number[], a: Along, wide: number, inner: Along, outer: Along, c = 0.01): Solid => loft("y", ys.map((y): Slice => {
-  const p = f.flat(y, pick(a, y), pick(inner, y)), q = f.flat(y, pick(a, y), pick(outer, y));
-  const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = ((q[0] - p[0]) / l) * wide, v = ((q[1] - p[1]) / l) * wide;
-  return { at: y, p: [[q[0] - v, q[1] + u, 1], [q[0] + v, q[1] - u, 1], [p[0] + v, p[1] - u, 1], [p[0] - v, p[1] + u, 1]] };
-}), { c });
