@@ -1,6 +1,6 @@
 import { shotsOf } from "../sim/blow.ts";
 import { CARDS, type Look, type ShotSpec, isMelee } from "../tuning.ts";
-import { MIGHT, STRIKES } from "../view/strike.ts";
+import { MIGHT, STRIKES, type Strike } from "../view/strike.ts";
 
 export type Impact = "cut" | "bash" | "scorch" | "chip" | "hit" | "snare";
 
@@ -14,8 +14,12 @@ const EDGED: ReadonlySet<string> = new Set(["halyard", "cutwater", "fid", "sexta
 export const armOf = (source: string, look: Look): string => `${source.split(".")[0]}|${look}`;
 export const burning = (source: string, look: Look): boolean => LIT.has(armOf(source, look)) || (HOT.has(look) && !LIVE.has(armOf(source, look)));
 
+const strikeOf = (id: string, stage: number): Strike | undefined => STRIKES[id]?.[stage] ?? STRIKES[id]?.at(-1) ?? MIGHT[id]?.strike;
+export const whirled = (source: string, stage: number): boolean => !!strikeOf(source, stage)?.lash;
+export const moored = (source: string, stage: number): boolean => !!strikeOf(source, stage)?.moor;
+
 const swung = (id: string, stage: number): Impact => {
-  const strike = STRIKES[id]?.[stage] ?? STRIKES[id]?.at(-1) ?? MIGHT[id]?.strike;
+  const strike = strikeOf(id, stage);
   return (strike ? strike.tool === "blade" || strike.tool === "pole" : EDGED.has(id.split(".")[0]!)) ? "cut" : "bash";
 };
 

@@ -137,6 +137,14 @@ def moor(i, r):
     return layer((forge, 0), (gate, -4), (bell, -3), (slam, 0), (chain, -7, 90), (low, 1), (debris(i, r, 1.2), -13, 60))
 
 
+@sound(-16, 3, 0.95, glue=1.5, drive=2)
+def links(i, r):
+    run = vol(eq(take(SHACKLE, 0.95, at=[6.0, 9.0, 7.15][i], semi=[-4, -4, -6][i], tail=0.4), ("hp", 130), ("lp", 5000)), [(0, -3), (0.04, 0), (0.35, -3), (0.95, -28)])
+    mesh = vol(eq(take(MESH, 0.9, at=[4.0, 3.1, 4.15][i], semi=[-7, -7, -9][i], tail=0.4), ("hp", 120), ("lp", 5000)), [(0, -3), (0.04, 0), (0.3, -4), (0.9, -30)])
+    iron = decay(eq(take(WINCH.format([7, 3, 5][i]), 0.7, at=0.3, semi=-9, tail=0.3), ("hp", 90), ("lp", 1600)), 0.5)
+    return layer((run, 2), (mesh, 1, 10), (iron, -8, 30))
+
+
 @sound(-15, 3, 0.75, glue=1.7, drive=2)
 def stick(i, r):
     thunk = decay(take("f:125531", 0.4, hit=[0, 2, 5][i], semi=-6 - i, tail=0.2), 0.3)

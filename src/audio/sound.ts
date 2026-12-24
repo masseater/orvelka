@@ -5,8 +5,9 @@ import { armored } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
 import { DEG } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
+import { groundAt } from "../sim/stage.ts";
 import { type Fighter, type Shot, type SimEvent, UKEMI, type World, aimedAt, bySlot, isReacting, isStray, meleeOf, spec, stageOf } from "../sim/state.ts";
-import { type Grip, type Legs, type Look, MACHINES, SYSTEM, type ShotSpec } from "../tuning.ts";
+import { type Grip, type Legs, type Look, MACHINES, type MeleeStage, SYSTEM, type ShotSpec } from "../tuning.ts";
 import { PERIL } from "../ui/ensign.ts";
 import type { Threat } from "../ui/hud.ts";
 import { CUT } from "../view/band.ts";
@@ -15,7 +16,7 @@ import { Seams } from "../view/seams.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { BLIPS, type Blip } from "./blips.ts";
 import { LOAD, barrel, giant, sprung } from "./guns.ts";
-import { burning, clutches, impactOf } from "./impact.ts";
+import { burning, clutches, impactOf, moored, whirled } from "./impact.ts";
 import { type Attack, Siren } from "./siren.ts";
 import { Music } from "./music.ts";
 import type { SoundName } from "./names.ts";
@@ -112,6 +113,8 @@ const OMENS = [
 ] as const satisfies { name: SoundName; frames: number; of: (s: ShotSpec) => boolean }[];
 const LANDING: Partial<Record<Look, SoundName>> = { hook: "moor" };
 const REEL = { fast: 0.09, soft: 0.6, slow: 0.82, rise: 0.2, jolt: 0.4 };
+const TETHER = 0.8;
+const SCRAPE = 3;
 const WHIRL = { least: 12, beats: [0.06, 0.12, 0.18], rate: 0.8, rise: 0.05, gain: 0.8 };
 const HEAVY: ReadonlySet<string> = new Set<Look>(["lob", "claw"]);
 const PLANT: Partial<Record<Look, { rate: number; gain: number }>> = { spear: { rate: 1, gain: 1.3 }, needle: { rate: 1.5, gain: 0.8 } };
@@ -136,6 +139,8 @@ const bulk = (s: ShotSpec | undefined): number => {
 };
 const doing = (f: Fighter): string | undefined => (f.act ?? meleeOf(f))?.id;
 const moveOf = (f: Fighter): string => `${doing(f)}|${f.mStage}`;
+const scrapes = (w: World, { x, y, z }: Fighter): boolean => y - groundAt(w.stage, x, z, y) < SCRAPE;
+const laps = ({ hits = 1, every = 0 }: MeleeStage): number[] => Array.from({ length: hits - 1 }, (_, k) => ((k + 1) * every) / 60);
 const reeling = (f: Fighter): boolean => (stageOf(f)?.path?.spin ?? 0) >= 1;
 const here = (f: Fighter): SimEvent => ({ t: "swing", a: f.slot, b: -1, x: f.x, y: f.y, z: f.z, v: 1, s: "" });
 const weight = (f: Fighter | undefined): number => 0.9 + 0.18 * gait(f).light;
@@ -182,6 +187,7 @@ export class Sound {
   private held = new Map<string, number>();
   private strides = new Map<number, string>();
   private reels = new Map<number, number>();
+  private clasps = new Map<number, number>();
   private winding = new Map<string, Voice>();
   private wound: { slot: number; voice: Voice; move: string; until: number }[] = [];
   private roused = new Set<number>();
@@ -387,6 +393,7 @@ export class Sound {
     for (const f of w.fighters) {
       this.stride(f, mine, say);
       this.reel(f, mine, say);
+      this.clasps.set(f.slot, f.gripBy);
     }
     this.spill(w);
     for (const h of bodies) this.jet(h, bySlot(w, h.slot)!, place, mine(h.slot), say);
@@ -461,9 +468,11 @@ export class Sound {
           say(deep ? (kind === "scorch" ? "melt" : "crush") : kind, e, blow, { rate, gain: dull * (how === "swing" ? REEL.jolt : 1) * clamp(0.72 + might / 200, 0.72, 1.15) });
           if (ours && edge && mass > BLOW.least) say("crush", e, blow, { gain: dull * BLOW.body * mass });
         }
-        if (how !== "swing" && (how || clutches(e.s)) && this.once(`grasp${e.a}`, BEAT.held)) {
+        if (!shot && moored(e.s, bySlot(w, e.b)?.mStage ?? 0) && this.once(`links${e.b}`, BEAT.held)) say("links", e, blow, { rate: weight(bySlot(w, e.b)), gain: TETHER });
+        const kept = how && this.clasps.get(e.a) === actor!.gripBy;
+        if (!kept && how !== "swing" && (how || clutches(e.s)) && this.once(`grasp${e.a}`, BEAT.held)) {
           say(how ? GRASP[how] : "clinch", e, blow, { at: BEAT.grasp });
-          if (how === "drag") say("skid", e, blow, { rate: weight(bySlot(w, actor!.gripBy)), at: BEAT.drag });
+          if (how === "drag" && scrapes(w, actor!)) say("skid", e, blow, { rate: weight(bySlot(w, actor!.gripBy)), at: BEAT.drag });
         }
         break;
       }
@@ -568,7 +577,10 @@ export class Sound {
         const lands = Math.max(0, e.v - 1) / 60;
         const swish = (name: SoundName, cue: Cue & { crest: number }): void => this.follow(actor, say(name, e, from, cue), cue.crest);
         swish(actor?.mk && !hefty(actor) ? "swing" : "heave", { rate: heft, crest: lands });
-        if (blow && !blow.hits && blow.active >= WHIRL.least && blow.arc >= Math.PI) for (const [k, after] of WHIRL.beats.entries()) swish("swing", { rate: heft * (WHIRL.rate + WHIRL.rise * k), gain: WHIRL.gain, crest: lands + after });
+        const flail = actor && whirled(e.s, actor.mStage) ? stageOf(actor) : undefined;
+        if (flail) this.follow(actor, say("links", e, from, { rate: heft }));
+        const beats = flail ? laps(flail) : blow && !blow.hits && blow.active >= WHIRL.least && blow.arc >= Math.PI ? WHIRL.beats : [];
+        for (const [k, after] of beats.entries()) swish("swing", { rate: heft * (WHIRL.rate + WHIRL.rise * k), gain: WHIRL.gain, crest: lands + after });
         break;
       }
       case "empty":

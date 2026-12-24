@@ -86,6 +86,7 @@ export const SOUNDS = [
   "laserOn",
   "leave",
   "lens",
+  "links",
   "lob",
   "longgun",
   "maul",
