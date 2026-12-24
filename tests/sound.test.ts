@@ -35,10 +35,10 @@ describe("音", () => {
     expect(Object.keys(more).filter((name) => fight[name])).toEqual([]);
     expect(sheet("sfx").halls.length).toBeGreaterThan(0);
   });
-  it("風切りの音には、刃が当たる瞬間に合わせる山の時刻が入っている", () => {
+  it("風切りの音には、刃が当たる瞬間に合わせる山の時刻が入っていて、山までの立ち上がりが、知らせの出る早さに収まる", () => {
     for (const name of ["swing", "heave"]) for (const [, dur, crest] of fight[name]!) {
-      expect(crest, name).toBeGreaterThanOrEqual(SYSTEM.melee.swing.warn / 60);
-      expect(crest, name).toBeLessThan(dur);
+      expect(crest, name).toBeGreaterThan(0.1);
+      expect(crest, name).toBeLessThan(Math.min(dur, SYSTEM.melee.swing.warn / 60 + 0.02));
     }
   });
   it("どの武装の弾にも、撃つ音がある(無ければ src/audio/guns.ts の GUNS に近い音の行を足し、音の担当へ伝える)", () => {

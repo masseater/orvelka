@@ -24,6 +24,7 @@ export function beat(f: Fighter): { at: number; link: number; past: number; end:
 }
 
 const closing = (f: Fighter): boolean => f.mStage === meleeOf(f)!.stages.length - 1;
+export const hefty = (f: Fighter): boolean => ["hard", "bounce"].includes(stageOf(f)!.hit) || (f.mStage > 0 && closing(f));
 
 function reached(f: Fighter, when: When): boolean {
   if (when === "start") return true;

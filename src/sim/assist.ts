@@ -102,7 +102,7 @@ function rush(w: World, q: Assist, f: Fighter, t: Fighter | undefined, hits: Hit
     q.vy *= SYSTEM.melee.sink;
     q.vz *= SWING.drag;
   }
-  if (q.af === Math.max(1, b.start - SWING.warn)) emit(w, "swing", null, 3, q.source, q.owner, { x: q.x, y: q.y + SYSTEM.body.center, z: q.z });
+  if (q.af === Math.max(1, b.start - SWING.warn)) emit(w, "swing", null, b.start - q.af, q.source, q.owner, { x: q.x, y: q.y + SYSTEM.body.center, z: q.z });
   if (!q.shots && q.af >= b.start && q.af < b.start + b.active && swingHit(w, q, f, b, hits, false, q.source, 1, true)) q.shots = 1;
   if (q.af >= b.total) dismiss(w, q, "done");
 }

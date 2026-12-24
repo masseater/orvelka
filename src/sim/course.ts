@@ -191,6 +191,7 @@ function spunAt(f: Fighter, frame: number): number {
   const slowing = clamp(((frame - at) * rate) / (2 * rest), 0, 1);
   return (Math.min(frame, at) * rate + rest * slowing * (2 - slowing)) * TAU;
 }
+export const turnsAt = (f: Fighter, frame: number): number => spunAt(f, frame) / TAU;
 export const spinOf = (w: World, f: Fighter): number => (f.mPhase === 1 && meleeOf(f)?.stages[f.mStage]!.path?.spin && !spilled(w, f) ? f.mSide * (spunAt(f, f.af) - spunAt(f, f.af - 1)) : 0);
 
 export const holds = (w: World, f: Fighter): boolean => w.fighters.some((v) => v.gripBy === f.slot);

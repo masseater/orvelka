@@ -2,7 +2,7 @@ import { BURSTS, CARDS, CMD, SYSTEM, charges, formAfter, gainOf, isMelee, leapFr
 import { DEG, atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
-import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, leanOf, missed, moveKey, poised, routeLive, routeOpen } from "./cancel.ts";
+import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, hefty, leanOf, missed, moveKey, poised, routeLive, routeOpen } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
 import { holds, legOf, openSide, roomAhead, spilled, spinOf, spotAt, steer, strideOf, type Leg, type Spot } from "./course.ts";
 import { endAction, hoist, setState, swingHit, type Hit } from "./hit.ts";
@@ -798,15 +798,14 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   }
   const s = d.stages[f.mStage]!;
   const { at, past, end } = beat(f);
-  const heavy = s.hit === "hard" || s.hit === "bounce" || (f.mStage > 0 && f.mStage === d.stages.length - 1);
-  if (f.af === Math.max(1, at - SWING.warn)) emit(w, "swing", f, heavy ? 3 : Math.min(f.mStage, 1), d.id);
+  if (s.reach > 0 && f.af === Math.max(1, at - SWING.warn)) emit(w, "swing", f, at - f.af, d.id);
   const leg = legOf(d, f.mStage);
   if (leg) ride(w, f, d, leg, at, past);
   else lunge(w, f, d, s, scale, at, past);
   for (const q of s.spawns ?? []) if (f.af === at + q.at) fire(w, f, q, d.id, 1, goalOf(w, f));
   if (s.reach > 0 && f.af >= at && f.af < at + s.active && (s.hits ? (f.af - at) % (s.every ?? 99) === 0 && f.mHits < s.hits : f.mHits === 0)) {
     const from = s.far ? { x: f.aimX, y: f.aimY, z: f.aimZ, yaw: atan2(f.aimX - f.x, f.aimZ - f.z) } : f;
-    if (swingHit(w, from, f, tail(f, s, at), hits, heavy, d.id, scale, s.far)) f.mHits++;
+    if (swingHit(w, from, f, tail(f, s, at), hits, hefty(f), d.id, scale, s.far)) f.mHits++;
   }
   if (f.af >= past && (d.auto || f.next === CHAIN) && f.mHits > 0 && f.mStage + 1 < d.stages.length) {
     f.actTrack = 1;
@@ -914,16 +913,23 @@ function leap(w: World, f: Fighter, a: ActionDef, was: number): void {
   f.grounded = 0;
 }
 
-function sweeps(blow: MeleeStage, was: number, now: number): boolean {
+const hurried = (f: Fighter, a: ActionDef, was: number): boolean => f.burstLeft > 0 && was < a.start && was > 0 && was % SYSTEM.ex.haste === 0 && !a.noDash;
+
+function sweep(w: World, f: Fighter, a: ActionDef, blow: MeleeStage, was: number): void {
   const from = Math.max(1, blow.start - SWING.warn);
-  const turn = (af: number): number => Math.floor((af - from) / (blow.every ?? Infinity));
-  return now >= from && now < from + blow.active && (was < from || turn(now) > turn(was));
+  const every = blow.every ?? Infinity;
+  const turn = (af: number): number => Math.floor((af - from) / every);
+  if (f.af < from || f.af >= from + blow.active || (was >= from && turn(f.af) === turn(was))) return;
+  const lands = blow.start + (turn(f.af) && turn(f.af) * every);
+  let left = 0;
+  for (let af = f.af; af < lands; left++) af += hurried(f, a, af) ? 2 : 1;
+  emit(w, "swing", f, left, a.id);
 }
 
 function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const a = f.act!;
   const was = f.af;
-  const quick = f.burstLeft > 0 && was < a.start && was > 0 && was % SYSTEM.ex.haste === 0 && !a.noDash;
+  const quick = hurried(f, a, was);
   f.af += quick ? 2 : 1;
   const begins = f.af >= a.start && was < a.start;
   const slot = ammoSlot(a);
@@ -985,7 +991,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const blow = a.blow;
   const most = blow?.hits ?? 1;
   const slam = d !== undefined && f.grounded === 1 && (diving || (was > d.from + 1 && len2(f.vx, f.vz) > DIVE.live));
-  if (blow && f.mHits < most && sweeps(blow, was, f.af)) emit(w, "swing", f, 3, a.id);
+  if (blow && f.mHits < most) sweep(w, f, a, blow, was);
   if (blow && f.mHits < most && (slam || (f.af >= blow.start && f.af < blow.start + blow.active && (!blow.hits || (f.af - blow.start) % (blow.every ?? 99) === 0)))) {
     if (swingHit(w, f, f, tail(f, blow, blow.start), hits, true, a.id)) {
       f.mHits++;

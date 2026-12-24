@@ -149,7 +149,7 @@ export class Bank {
     const gain = c.createGain();
     const loud = (cue.gain ?? 1) * (cue.loop ? 1 : 0.92 + Math.random() * 0.16);
     gain.gain.value = loud;
-    node.connect(gain).connect(to);
+    gain.connect(to);
     const lag = cue.crest === undefined ? 0 : top - cue.crest * rate;
     const skip = Math.max(0, lag);
     const from = at + reel.late + skip;
@@ -160,7 +160,11 @@ export class Bank {
       node.loopEnd = from + dur;
       node.start(t, from + Math.random() * dur);
     } else node.start(t, Math.max(0, from), dur - skip + 0.02);
-    if (skip) gain.gain.setValueAtTime(0, t).linearRampToValueAtTime(loud, t + SOFT);
+    if (skip) {
+      const swell = c.createGain();
+      swell.gain.setValueAtTime(0, t).linearRampToValueAtTime(1, t + Math.max(SOFT, cue.crest!));
+      node.connect(swell).connect(gain);
+    } else node.connect(gain);
     node.onended = () => {
       node.disconnect();
       gain.disconnect();

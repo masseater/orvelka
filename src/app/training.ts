@@ -1,6 +1,7 @@
 import { Cpu } from "../ai/cpu.ts";
+import { beat } from "../sim/cancel.ts";
 import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
-import { ST, type Fighter, type World, bySlot, isReacting } from "../sim/state.ts";
+import { ST, type Fighter, type World, bySlot, isReacting, stageOf } from "../sim/state.ts";
 import { CARDS, SYSTEM } from "../tuning.ts";
 import { type TrainingOptions, defaultTraining } from "./dummy.ts";
 import { Brush } from "../ui/brush.ts";
@@ -13,15 +14,17 @@ const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, b
 
 export type Phase = "free" | "start" | "active" | "end" | "land" | "hurt" | "safe" | "move";
 const PAST = 110;
+const SHOWN = 4;
 const COLOR: Record<Phase, string> = { free: "#5b4a5e", start: GOLD, active: ROSE, end: "#7e9fd0", land: "#e9e2d2", hurt: "#ff7a45", safe: SEA, move: "#8a6f8d" };
 
-export function phaseOf(f: Fighter, w: World): Phase {
+export function phaseOf(f: Fighter): Phase {
   if (f.inv > 0 || f.yellow > 0) return "safe";
   if (f.st === ST.land || f.st === ST.stepEnd || f.st === ST.dashEnd) return "land";
   if (isReacting(f) || f.st === ST.recoil) return "hurt";
   if (f.st === ST.act) {
-    if (f.mk) return f.mPhase === 0 ? "start" : f.mHits > 0 || w.events.some((e) => e.t === "swing" && e.a === f.slot) ? "active" : "end";
-    return f.act && f.af < f.act.start ? "start" : f.act && f.af < f.act.start + 4 ? "active" : "end";
+    const s = f.act?.blow ?? stageOf(f);
+    const from = s ? (f.mk ? beat(f).at : s.start) : f.act?.start ?? Infinity;
+    return f.af < from ? "start" : f.af < from + (s?.active ?? SHOWN) ? "active" : "end";
   }
   if (f.st === ST.dash || f.st === ST.step || f.st === ST.rise || f.st === ST.morph) return "move";
   return "free";
@@ -107,7 +110,7 @@ export class Training {
     if (this.options.ex && me.burstLeft === 0) me.ex = 100;
     w.gauge[0] = SYSTEM.teamGauge;
     w.gauge[1] = SYSTEM.teamGauge;
-    const p = [phaseOf(me, w), phaseOf(foe, w)] as const;
+    const p = [phaseOf(me), phaseOf(foe)] as const;
     if (p[0] === "free" && p[1] === "free") this.quiet++;
     else this.quiet = 0;
     if (this.quiet < 20) this.rows.forEach((r, i) => {
