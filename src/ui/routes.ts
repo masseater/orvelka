@@ -29,7 +29,8 @@ function chipSvg({ link: { exit }, terms, text, x, y, w, k }: Chip, off: boolean
 function dueSvg({ link, x, y, w }: Chip, def: ActionDef): string {
   const at = opensAt(def, link.when);
   if (!at) return "";
-  return note(x + w / 2, link.exit === "leave" ? y + 30 : y - 20, at < Infinity ? `${at}F` : "当てて", ' text-anchor="middle"');
+  const text = at < Infinity ? `${at}F` : "当てて";
+  return note(x + Math.max(0, w - wide(text) * SIZE.note) / 2, link.exit === "leave" ? y + 30 : y - 20, text);
 }
 
 function lineSvg(c: Chip, exit: Exit, bend: number, port: number, off: boolean, k: number): string {
