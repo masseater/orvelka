@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ステップと慣性の調整</title>
+<meta name="claude:search" content="対戦アクションの機体を実際に動かしながら、ステップの出始めの速さ、続けている時の速さ、距離、終わったあとの慣性と、跳んだ後やダッシュを止めた後の慣性を決める調整画面。速さのグラフをつまむか、つまみを動かすと、画面の機体の動きがその場で変わる。決めた値は保存でき、文字でコピーもできる。">
+</head>
+<body>
+<main>
+  <section id="view" tabindex="0" aria-label="機体の動き">
+    <div id="boot">読み込み中 <span id="load">0%</span></div>
+    <div id="meter" aria-live="off"></div>
+    <div id="tags"></div>
+    <div id="deck">
+      <div id="pad">
+        <button data-go="8" aria-label="前へステップ">前</button>
+        <button data-go="4" aria-label="左へステップ">左</button>
+        <button data-go="6" aria-label="右へステップ">右</button>
+        <button data-go="2" aria-label="後ろへステップ">後</button>
+      </div>
+      <div id="scenes" role="group" aria-label="動かし方"></div>
+      <div id="keep">
+        <button data-go="jump">跳ぶ</button>
+        <button data-go="dash">ダッシュ</button>
+      </div>
+    </div>
+  </section>
+  <aside>
+    <header>
+      <h1>ステップと慣性の調整</h1>
+      <div id="tabs" role="tablist"></div>
+    </header>
+    <div id="body">
+      <div id="versus" role="group" aria-label="見比べる"></div>
+      <figure id="chart"><svg id="curve" role="img" aria-label="ステップの速さの移り変わり"></svg><figcaption>縦は速さ（m/秒）、60コマで1秒。細い線は公開中の動き</figcaption></figure>
+      <div id="knobs"></div>
+      <table id="facts"></table>
+      <details id="more"><summary>機体、速さ、画質</summary><div id="options"></div></details>
+    </div>
+    <footer>
+      <p id="said" role="status"></p>
+      <button id="copy">値をコピー</button>
+      <button id="fix">この値に決める</button>
+    </footer>
+  </aside>
+</main>
+<script type="module" src="/tools/tuner/main.ts"></script>
+</body>
+</html>
