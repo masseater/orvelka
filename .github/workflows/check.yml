@@ -52,8 +52,11 @@ jobs:
           node "$RUNNER_TEMP/driver/node_modules/playwright/cli.js" install --only-shell chromium
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
       - if: startsWith(matrix.run, 'menus')
+        working-directory: ${{ runner.temp }}
         run: |
-          for _ in 1 2 3; do sudo timeout 90 sh -c 'apt-get update -qq && apt-get install -qq fonts-ipafont-gothic' && break; done
+          for _ in 1 2 3; do timeout 90 sh -c 'sudo apt-get update -qq && apt-get download -qq fonts-ipafont-gothic' && break; done
+          mkdir -p "$HOME/.local/share/fonts"
+          dpkg-deb -x fonts-ipafont-gothic_*.deb "$HOME/.local/share/fonts"
           fc-list | grep -q IPAGothic
       - run: node_modules/.bin/vite build
       - run: |
