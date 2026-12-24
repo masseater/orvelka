@@ -1,7 +1,7 @@
 import type { Panel } from "../app/menu.ts";
 import { type ActionDef, MACHINES, machineIndex, trunk } from "../tuning.ts";
 import { type Arm, armsOf, kinsOf, opensAt } from "./links.ts";
-import { type KeyOf, type Press, esc, meters } from "./panels.ts";
+import { type KeyOf, type Press, esc, meters, spacing } from "./panels.ts";
 import { GOALS, PRESS, callOf, pressOf, termsOf } from "./plan.ts";
 import { figure, focusOn } from "./routes.ts";
 import "./dossier.css";
@@ -56,6 +56,6 @@ export function dossierPanel(machine: number, at = 0, tap?: KeyOf): Panel {
   const { label, help } = m.actions.super;
   return {
     kind: "dossier",
-    html: `<header><div><h1 class="draft" style="--n:${m.name.length}"><span data-i="0">${m.name}<small>${m.cost}</small></span><i class="less" data-i="${at}"></i><i class="more" data-i="${at}"></i></h1><p>${m.character.plan}</p></div><div><b>${m.kana}　${m.role}</b>${meters(machine, true)}</div><div><b><small>覚醒中 A+B+C</small>${label}</b><p>${brief(help)}</p></div></header>${figure(machine, at)}<div class="part">${partOf(machine, at, tap)}</div>`,
+    html: `<header><div><h1 class="draft" style="--n:${m.name.length}"><span data-i="0">${m.name}<small>${m.cost}</small></span><i class="less" data-i="${at}"></i><i class="more" data-i="${at}"></i></h1><p>${m.character.plan}</p></div><div><b>${m.kana}　${m.role}</b>${meters(machine)}<b class="burst"><small>覚醒中 A+B+C</small>${label}</b><p>${brief(help)}</p></div>${spacing(machine)}</header>${figure(machine, at)}<div class="part">${partOf(machine, at, tap)}</div>`,
   };
 }

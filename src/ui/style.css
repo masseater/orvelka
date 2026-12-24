@@ -120,14 +120,25 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .panel dd small { display: block; text-wrap: pretty; word-break: auto-phrase; font-size: 0.89em; color: var(--dim); }
 .panel[data-brief] { padding-block: calc(var(--u) * 3) calc(var(--u) * 1.6); }
 .panel[data-brief] dl { row-gap: calc(var(--u) * 0.5); margin-top: calc(var(--u) * 1); line-height: 1.33; }
-.bars { --bar: calc(var(--u) * 0.7); display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 0.8) calc(var(--u) * 2); margin-top: calc(var(--u) * 1.2); }
-.bars div { position: relative; font-size: max(9.5px, calc(var(--u) * 1.6)); line-height: 1.4; }
-.bars .reach { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; }
-.bars .reach i { font-style: normal; }
-.bars .lock, .bars .reach i { color: color-mix(in srgb, var(--rose) 62%, var(--salt)); }
-.bars .reach::after { flex: 0 0 100%; background: linear-gradient(var(--rose) 0 0) var(--lock) 0 / calc(var(--u) * 0.5) 100% no-repeat, linear-gradient(to right, transparent var(--from), var(--gold) 0 var(--to), transparent 0), color-mix(in srgb, var(--salt) 20%, transparent); }
+.bars, .spacing { --bar: calc(var(--u) * 0.7); font-size: max(9.5px, calc(var(--u) * 1.6)); line-height: 1.4; }
+.bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 0.8) calc(var(--u) * 2); margin-top: calc(var(--u) * 1.2); }
+.bars div { position: relative; }
 .bars .bar::before { content: ""; position: absolute; left: var(--v); bottom: 0; width: calc(var(--w) - var(--v)); height: var(--bar); background: repeating-linear-gradient(to right, transparent 0 calc(var(--u) * 0.3), var(--salt) 0 calc(var(--u) * 0.8)); }
 .bars div::after { content: ""; display: block; height: var(--bar); margin-top: calc(var(--u) * 0.3); background: linear-gradient(to right, var(--salt) var(--v), color-mix(in srgb, var(--salt) 20%, transparent) 0); }
+.spacing { display: grid; grid-template: "turn range lock" auto "turn leap leap" auto "turn rule rule" auto / minmax(calc(var(--u) * 5.6), calc(var(--u) * 9)) 1fr auto; column-gap: calc(var(--u) * 1.6); margin-top: calc(var(--u) * 0.9); white-space: nowrap; }
+.spacing strong { grid-area: range; font: inherit; }
+.spacing i { grid-area: lock; font-style: normal; color: color-mix(in srgb, var(--rose) 62%, var(--salt)); }
+.spacing small { grid-area: turn; place-self: end; font-size: 1em; line-height: 1; color: var(--dim); }
+.spacing::after { content: ""; grid-area: rule; height: var(--bar); background: linear-gradient(var(--rose) 0 0) var(--lock) 0 / calc(var(--u) * 0.5) 100% no-repeat, linear-gradient(to right, transparent var(--from), var(--gold) 0 var(--to), transparent 0), color-mix(in srgb, var(--salt) 20%, transparent); }
+.spacing svg { display: block; width: 100%; overflow: visible; }
+.spacing .turn { grid-area: turn; align-self: end; }
+.spacing .leap { grid-area: leap; }
+.spacing path { fill: none; stroke: var(--salt); stroke-width: calc(var(--u) * 0.18); stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.spacing .others { opacity: 0.13; }
+.spacing .form { opacity: 0.6; stroke-dasharray: calc(var(--u) * 0.5) calc(var(--u) * 0.4); }
+.spacing .way { opacity: 0.5; }
+.spacing g path { --dot: calc(var(--u) * 0.46); stroke-width: var(--dot); stroke-linecap: round; animation: beat 2.6s calc(0.4s + var(--n) * 0.1s) 3; }
+@keyframes beat { 0%, 24%, 100% { stroke: var(--salt); stroke-width: var(--dot); } 4% { stroke: var(--gold); stroke-width: calc(var(--dot) * 2.2); } }
 .panel table { border-collapse: collapse; width: 100%; margin-top: calc(var(--u) * 1.8); font-size: calc(var(--u) * 1.7); font-variant-numeric: tabular-nums; }
 .panel table th, .panel table td { padding: calc(var(--u) * 0.5) calc(var(--u) * 0.4); text-align: right; border-bottom: 2px solid var(--line); font-weight: 600; color: var(--dim); white-space: nowrap; }
 .panel table th:first-child { text-align: left; padding-left: 0; }
@@ -268,4 +279,4 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .fatal pre { max-width: 100%; max-height: 30vh; overflow: auto; font: 500 max(12px, calc(var(--b) * 1.6)) / 1.5 monospace; color: var(--dim); white-space: pre-wrap; }
 .fatal button { font: 700 calc(var(--b) * 2.2) / 1.4 var(--body); color: var(--ink); background: var(--gold); border: 0; padding: calc(var(--b) * 1) calc(var(--b) * 3); margin-top: calc(var(--b) * 1); cursor: pointer; }
 .fps { position: absolute; right: 8px; bottom: 6px; font: 600 12px/1.4 monospace; background: var(--ink); padding: 2px 6px; pointer-events: none; white-space: pre; }
-@media (prefers-reduced-motion: reduce) { .ink { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ink { transition: none; } .spacing g path { animation: none; } }

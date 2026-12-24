@@ -1,11 +1,11 @@
 import { expect } from "vitest";
 import { armOf } from "../src/sim/arms.ts";
 import { beat, cutOpen, forkOpen, forksNow, routeOpen } from "../src/sim/cancel.ts";
-import { legsOf } from "../src/sim/legs.ts";
 import { type Fighter, bySlot, createWorld, fixed } from "../src/sim/state.ts";
 import { type ActionDef, CARDS, LEVERS, MACHINES, type MeleeDef, type MoveCard, type MoveKey, formAfter, isMelee, machineIndex } from "../src/tuning.ts";
 import { dossierPanel, entriesOf } from "../src/ui/dossier.ts";
 import { type Arm, type Link, armsOf, cutBars, kinsOf, opensAt } from "../src/ui/links.ts";
+import { spacing } from "../src/ui/panels.ts";
 import { type Chip, SIZE, TIP, planOf, termsOf, wide } from "../src/ui/plan.ts";
 
 const ESCAPES = ["step", "jump", "morph"] as const;
@@ -101,11 +101,7 @@ export function pageHolds(machine: number): void {
   for (const html of pages) expect(html, m.id).not.toMatch(/undefined|NaN|Infinity|\[object|<text[^>]*><\/text>/);
   const said = [m.name, m.kana, m.role, m.character.plan, ...m.character.strong, ...m.character.weak, ...[...m.character.beats, ...m.character.fears].map((id) => MACHINES[machineIndex(id)]!).flatMap((x) => (x.draft ? [] : [x.kana])), m.actions.super.label, ...m.morph ? [m.morph.name, ...Object.values(m.morph.arms).map((d) => d.label)] : [], ...m.branches.map((b) => b.to.label)];
   for (const text of said) expect(pages[0], `${m.id} ${text}`).toContain(text);
-  const lifts = m.modes.map((_, k) => legsOf(m, k));
-  for (const [label, key] of [["軽さ", "light"], ["浮き", "float"]] as const) {
-    const [now, best] = [lifts[0]![key], Math.max(...lifts.map((l) => l[key]))].map((v) => Math.round(v * 100));
-    expect(pages[0], `${m.id} ${label}`).toContain(`--v:${now}%;--w:${best}%">${label}<`);
-  }
+  expect(pages[0], m.id).toContain(spacing(machine));
   const whole = pages.join("");
   for (const c of movesOf(machine)) for (const text of [c.def.label, ...(c.weapon === "melee" ? [] : [(c.def.help ?? "").split("。").findLast(Boolean) ?? ""])]) expect(whole, `${c.id} ${text}`).toContain(text);
 }

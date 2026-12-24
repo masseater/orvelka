@@ -1,7 +1,7 @@
 import type { Panel } from "../app/menu.ts";
-import { legsOf } from "../sim/legs.ts";
 import { STAGES, type Solid } from "../sim/stage.ts";
 import { type ActionDef, BURSTS, type Button, CARDS, CPU, type Fork, type Lever, MACHINES, type MachineSpec, type MeleeDef, type MeleeKey, SYSTEM, forksOf, isMelee, variantsOf } from "../tuning.ts";
+import { REACH, aheadOf, footworkSvg } from "./footwork.ts";
 import { icon } from "./icons.ts";
 import { signSvg } from "./signs.ts";
 
@@ -15,7 +15,6 @@ const MELEE: readonly [MeleeKey, string][] = [["f", LEAN.fore], ["s", LEAN.side]
 export const PUSH: Record<Button, string> = { main: "A", melee: "B", sub: "A+B", spShot: "A+C", spMelee: "B+C" };
 const BUTTONS: readonly Button[] = ["main", "sub", "spShot", "spMelee", "melee"];
 export const WAY: Record<Lever, string> = { fore: "↑", side: "←→", back: "↓" };
-const FARTHEST = 210;
 
 type Gauge = (m: MachineSpec, mode: number) => number;
 const every = (gauge: Gauge): number[] => MACHINES.flatMap((m) => m.modes.map((_, k) => gauge(m, k)));
@@ -25,30 +24,29 @@ const among = (gauge: Gauge, room = Infinity): Gauge => {
   return (m, k) => (gauge(m, k) - low) / (top - low);
 };
 const life = among((m) => m.hp);
-const pace = among((m, k) => legsOf(m, k).cruise * m.modes[k]!.speed, 0.4);
+const pace = among((m, k) => aheadOf(MACHINES.indexOf(m), k), 24);
 const dashes = among((m, k) => m.modes[k]!.dashes);
-const lock: Gauge = (m) => m.lock / FARTHEST;
-const light: Gauge = (m, k) => legsOf(m, k).light;
-const float: Gauge = (m, k) => legsOf(m, k).float;
 
-export function meters(i: number, all = false): string {
+export function meters(i: number): string {
   const m = MACHINES[i]!;
-  const bar = (label: string, gauge: Gauge, kind = "bar"): string => {
+  const bar = (label: string, gauge: Gauge): string => {
     const [now, ...rest] = m.modes.map((_, k) => Math.round(gauge(m, k) * 100)) as [number, ...number[]];
-    return `<div class="${kind}" style="--v:${now}%;--w:${Math.max(now, ...rest)}%">${label}</div>`;
+    return `<div class="bar" style="--v:${now}%;--w:${Math.max(now, ...rest)}%">${label}</div>`;
   };
-  const at = (v: number): string => `${((v / FARTHEST) * 100).toFixed(1)}%`;
-  const [near, far] = m.character.range;
-  const locked = `赤ロック ${m.lock}`;
-  const [hp, speed, turns] = [bar(`耐久 ${m.hp}`, life), bar("速度", pace), bar(`ダッシュ ${m.dashes}回`, dashes)];
-  const bars = all ? [hp, turns, bar(locked, lock, "bar lock"), speed, bar("軽さ", light), bar("浮き", float)] : [hp, speed, turns];
-  return `<div class="bars">${bars.join("")}<div class="reach" style="--from:${at(near)};--to:${at(far)};--lock:${at(m.lock)}">得意な距離 ${near}〜${far}${all ? "" : `<i>${locked}</i>`}</div></div>`;
+  return `<div class="bars">${bar(`耐久 ${m.hp}`, life)}${bar("速度", pace)}${bar(`ダッシュ ${m.dashes}回`, dashes)}</div>`;
+}
+
+export function spacing(i: number): string {
+  const { lock, character } = MACHINES[i]!;
+  const [near, far] = character.range;
+  const at = (v: number): string => `${((v / REACH) * 100).toFixed(1)}%`;
+  return `<div class="spacing" style="--from:${at(near)};--to:${at(far)};--lock:${at(lock)}">${footworkSvg(i, "turn")}<small>旋回</small><strong>得意な距離 ${near}〜${far}</strong><i>赤ロック ${lock}</i>${footworkSvg(i, "leap")}</div>`;
 }
 
 function plate(i: number): string {
   const m = MACHINES[i]!;
   return `<header><b class="draft">${m.name}</b><span class="draft">${m.cost}</span><small>${m.kana}<i></i>${m.role}</small></header>
-${meters(i)}`;
+${meters(i)}${spacing(i)}`;
 }
 
 export function armsPanel(i: number, key?: KeyOf): Panel {
