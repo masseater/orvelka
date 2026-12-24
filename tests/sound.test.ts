@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BLIPS } from "../src/audio/blips.ts";
 import { GUNS, giant, isSound, sprung } from "../src/audio/guns.ts";
-import { armOf, impactOf, shotsOf } from "../src/audio/impact.ts";
+import { armOf, impactOf } from "../src/audio/impact.ts";
 import { SIDES, TUNES } from "../src/audio/music.ts";
 import { SOUNDS } from "../src/audio/names.ts";
+import { shotsOf } from "../src/sim/blow.ts";
 import { CARDS } from "../src/tuning.ts";
 import { massive } from "../src/view/omen.ts";
 

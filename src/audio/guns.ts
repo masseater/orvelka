@@ -1,5 +1,6 @@
+import { shotsOf } from "../sim/blow.ts";
 import { CARDS, type Look, type ShotSpec } from "../tuning.ts";
-import { armOf, shotsOf } from "./impact.ts";
+import { armOf } from "./impact.ts";
 import { SOUNDS, type SoundName } from "./names.ts";
 
 export const GUNS: Record<string, SoundName> = {

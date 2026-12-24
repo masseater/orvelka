@@ -1,3 +1,4 @@
+import { shotsOf, weigh } from "../sim/blow.ts";
 import { type Leg, legOf, trace } from "../sim/course.ts";
 import { armored } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
@@ -11,7 +12,7 @@ import { Seams } from "../view/seams.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { BLIPS, type Blip } from "./blips.ts";
 import { LOAD, barrel, giant, sprung } from "./guns.ts";
-import { burning, clutches, impactOf, shotsOf } from "./impact.ts";
+import { burning, clutches, impactOf } from "./impact.ts";
 import { Siren } from "./siren.ts";
 import { Music } from "./music.ts";
 import type { SoundName } from "./names.ts";
@@ -79,7 +80,7 @@ const HUGE: Partial<Record<Look, { from: number; rate: number }>> = { claw: { fr
 const DRUM = { free: 4 };
 const SKIRT = { reach: 15, slack: 1.6, gap: 0.06, least: 0.45, keep: 512 };
 const PARKED: ReadonlySet<string> = new Set(["laser", "mine", "wall", "drone", "fog", "pool"]);
-const BLOW = { heavy: 90, light: 30, accent: 0.6 };
+const BLOW = { accent: 0.6, climb: 0.025, deep: 0.88, body: 0.65 };
 const BEAT = { topple: 0.05, sever: 0.04, grasp: 0.05, drag: 0.1, held: 0.5 };
 const GRASP = { lift: "clinch", grab: "clinch", drag: "clinch", skewer: "skewer" } as const satisfies Record<Grip["how"], SoundName>;
 const BOUND = { least: 12, full: 44, most: 0.8, gap: 0.15 };
@@ -408,8 +409,11 @@ export class Sound {
       case "hit": {
         if (!this.once(`hit${e.a}`, 0.03)) break;
         const kind = impactOf(e.s, bySlot(w, e.b)?.mStage ?? 0);
-        const heavy = e.v >= BLOW.heavy;
-        const light = e.v < BLOW.light;
+        const edge = kind === "cut" || kind === "bash";
+        const { might, climb, heft: size } = weigh(w, e);
+        const heavy = size === "heavy";
+        const light = size === "light";
+        const rate = !edge ? 1 : heavy ? BLOW.deep : 1 + BLOW.climb * climb;
         const firm = actor !== undefined && actor.hp > 0 && !isReacting(actor) && armored(actor);
         const dull = firm ? BRACED.dull : 1;
         if (firm && this.once(`brace${e.a}`, BRACED.gap)) say("brace", e, blow);
@@ -417,15 +421,16 @@ export class Sound {
           this.makeWay(heavy ? 0.3 : light ? 0.62 : 0.45, light ? 0.06 : 0.12);
           if (heavy) this.dip(this.veil.frequency, 900, 0.2, 0.18);
           this.music.dip(heavy ? 0.4 : light ? 0.8 : 0.65, light ? 0.1 : 0.18);
-          say(heavy ? "maul" : "hurt", e, "key", { gain: dull * (light ? 0.55 : clamp(0.7 + e.v / 150, 0.75, 1.15)) });
-          if (kind !== "hit" && kind !== "bash") say(kind, e, "key", { gain: dull * (kind === "snare" ? 1 : light ? 0.8 : BLOW.accent) });
+          say(heavy ? "maul" : "hurt", e, "key", { gain: dull * (light ? 0.55 : clamp(0.7 + might / 150, 0.75, 1.15)) });
+          if (kind !== "hit" && kind !== "bash") say(kind, e, "key", { rate, gain: dull * (kind === "snare" ? 1 : light ? 0.8 : BLOW.accent) });
         } else {
           const deep = heavy && (kind === "hit" || kind === "scorch");
           if (ours) {
-            this.makeWay(deep ? 0.35 : 0.5, deep ? 0.12 : 0.07);
-            this.music.dip(deep ? 0.6 : 0.8, 0.1);
+            this.makeWay(heavy ? 0.35 : 0.5, heavy ? 0.12 : 0.07);
+            this.music.dip(heavy ? 0.6 : 0.8, 0.1);
           }
-          say(deep ? (kind === "scorch" ? "melt" : "crush") : kind, e, blow, { gain: dull * clamp(0.72 + e.v / 200, 0.72, 1.15) });
+          say(deep ? (kind === "scorch" ? "melt" : "crush") : kind, e, blow, { rate, gain: dull * clamp(0.72 + might / 200, 0.72, 1.15) });
+          if (ours && heavy && edge) say("crush", e, blow, { gain: dull * BLOW.body });
         }
         const held = actor?.grip;
         if ((held || clutches(e.s)) && this.once(`grasp${e.a}`, BEAT.held)) {

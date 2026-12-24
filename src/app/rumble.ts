@@ -1,6 +1,6 @@
+import { shotsOf, weigh } from "../sim/blow.ts";
 import { type SimEvent, type World, bySlot, spec } from "../sim/state.ts";
 import { CARDS } from "../tuning.ts";
-import { shotsOf } from "../audio/impact.ts";
 
 export interface Knock {
   strong: number;
@@ -14,6 +14,8 @@ type Felt = Partial<Record<Kind, (v: number) => Knock | null>>;
 const FULL = 130;
 const KICK = 85;
 const TREMBLE = 30;
+const HARD = 110;
+const PASSING = 0.7;
 const knock = (strong: number, weak: number, ms: number): Knock => ({ strong, weak, ms });
 const share = (dmg: number): number => Math.min(1, dmg / FULL);
 
@@ -48,9 +50,15 @@ const HEAVY: ReadonlySet<string> = new Set([...CARDS.values()].filter(({ key, de
 
 export const heft = (k: Knock): number => k.strong + k.weak * 0.5;
 
-export function knockOf(e: SimEvent, slot: number): Knock | null {
+export function knockOf(e: SimEvent, slot: number, v = e.v): Knock | null {
   if (e.t === "shoot") return e.a === slot && !e.v && HEAVY.has(e.s.split("|")[0]!) ? RECOIL : null;
-  return (e.a === slot ? TAKEN[e.t]?.(e.v) : e.b === slot ? DEALT[e.t]?.(e.v) : null) ?? null;
+  return (e.a === slot ? TAKEN[e.t]?.(v) : e.b === slot ? DEALT[e.t]?.(v) : null) ?? null;
+}
+
+export function thump(w: World, e: SimEvent): number {
+  if (e.t !== "hit") return e.v;
+  const { might, heft: size } = weigh(w, e);
+  return size === "heavy" ? Math.max(might, HARD) : size === "light" ? might * PASSING : might;
 }
 
 export class Rumble {
@@ -67,7 +75,7 @@ export class Rumble {
     const f = bySlot(w, this.slot)!;
     const { charge, actions } = spec(f);
     const { shotHold, meleeHold } = f.input;
-    const all = w.events.map((e) => knockOf(e, this.slot)).filter((k) => k !== null);
+    const all = w.events.map((e) => knockOf(e, this.slot, thump(w, e))).filter((k) => k !== null);
     const full = shotHold >= charge.shot || (!!actions.chargeMelee && meleeHold >= charge.melee);
     if (full && !this.full) all.push(READY);
     this.full = full;
