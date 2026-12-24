@@ -5,13 +5,13 @@ import { describe, expect, test } from "vitest";
 import { DEG } from "../src/sim/math.ts";
 import { machine } from "../src/tuning/language/build.ts";
 import { type Sheet, problemsOf } from "../src/tuning/language/check.ts";
-import { COST, HANDS, KIND, type Kind } from "../src/tuning/language/kinds.ts";
+import type { Kind } from "../src/tuning/language/kinds.ts";
 import { nodes } from "../src/tuning/language/schema.ts";
 import halyardRules from "../src/tuning/machines/halyard/rules.ts";
 import halyardStrings from "../src/tuning/machines/halyard/strings.ts";
 import halyardWords from "../src/tuning/machines/halyard/words.ts";
 import * as vocabulary from "../src/tuning/machines/vocabulary.ts";
-import { type ActionDef, CPU, MACHINES, type MeleeDef, type MeleeStage, type Spawn } from "../src/tuning.ts";
+import { type ActionDef, MACHINES, type MeleeDef, type MeleeStage, type Spawn } from "../src/tuning.ts";
 
 const FILES = ["rules", "strings", "words"] as const;
 const HALYARD: Sheet = { rules: halyardRules, strings: halyardStrings, words: halyardWords };
@@ -75,37 +75,6 @@ describe("機体の定義の書き方", () => {
   test("ゲームは、語の定義を型としてだけ読む", () => {
     const list = readdirSync("src", { encoding: "utf8", recursive: true }).filter((n) => n.endsWith(".ts") && readFileSync(`src/${n}`, "utf8").split("\n").some((l) => /^import (?!type).*("effect"|\/schema\.ts"|\/fields\.ts")/.test(l)));
     expect(list.sort()).toEqual(["tuning/language/fields.ts", "tuning/language/schema.ts"]);
-  });
-});
-
-describe("書き方の説明", () => {
-  const prose = readFileSync("docs/definitions.md", "utf8").split("```").filter((_, i) => i % 2 === 0).join("");
-  const named = (text: string): string[] => text.split("`").filter((_, i) => i % 2 === 1).flatMap((s) => s.match(/[A-Za-z]\w*/g) ?? []);
-  const itemsOf = (v: unknown): string[] => (typeof v === "object" && v !== null ? Object.entries(v).flatMap(([k, q]) => [...(k === "properties" ? Object.keys(q as object) : []), ...itemsOf(q)]) : []);
-  const words = [...new Set([...Object.keys(nodes), ...Object.values(nodes).flatMap((n) => itemsOf(Schema.toJsonSchemaDocument(n as Schema.Top)))])].filter((k) => k !== "_tag");
-
-  test("語と項目は、どれも docs/definitions.md に書いてある", () => {
-    const told = new Set(named(prose));
-    expect(words.filter((k) => !told.has(k))).toEqual([]);
-  });
-  test("docs/definitions.md の種別とコストの表は、いまの基準と同じ", () => {
-    const told = (hands: readonly (keyof typeof HANDS)[]): string => hands.map((h) => HANDS[h]).join("、");
-    const rows = [
-      ...Object.entries(KIND).map(([key, { name, lock, stretch: q, hands }]) => `| \`${key}\` | ${name} | ${lock} | ${[q.n, q.f, q.s, q.b, q.d].join(" / ")} | ${told(hands)} |`),
-      ...Object.entries(COST).map(([cost, { dashes, hp, falls, hands }]) => `| ${cost} | ${dashes} | ${hp.join("〜")} | ${falls}つ以上 |${told(hands) && ` ${told(hands)}`} |`),
-    ];
-    expect(rows.filter((r) => !prose.includes(r))).toEqual([]);
-  });
-  test("docs/definitions.md の表にある項目は、どれも書ける", () => {
-    const { levels, wits } = CPU;
-    const known = new Set([...words, "true", ...levels.flatMap((l) => Object.keys(l)), ...Object.values(wits).flatMap((o) => Object.keys(o))]);
-    const rows = prose.split("\n\n").filter((b) => b.startsWith("|")).flatMap((b) => {
-      const [head, , ...list] = b.trim().split("\n").map((r) => r.split("|").map((c) => c.trim()));
-      const at = head!.indexOf("項目");
-      return at < 0 ? [] : list.map((r) => r[at]!);
-    });
-    expect(rows.length).toBeGreaterThan(100);
-    expect(rows.flatMap(named).filter((k) => !known.has(k))).toEqual([]);
   });
 });
 

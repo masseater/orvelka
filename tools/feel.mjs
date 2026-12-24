@@ -1,4 +1,3 @@
-import { writeFileSync } from "node:fs";
 import { ST, rig } from "../tests/drive.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import { climbOf } from "../src/sim/legs.ts";
@@ -213,7 +212,4 @@ const why = {
   "戦力1000で3000が再出撃した耐久": "一致。端数は切り上げ",
   "耐久 3000/2500/2000/1500": "総当たりの勝率で調整",
 };
-const table = rows.map(([k, want, got]) => `| ${k} | ${want} | ${got} | ${same(want, got) ? "一致" : (why[k] ?? "差がある")} |`).join("\n");
-const text = `# 手触りの基準と実装の差\n\n\`node tools/feel.mjs\` が入力記録を流して測り、この表を書き出す。元の値の出典は [FEEL.md](../FEEL.md)。値が1つのものは ${MACHINES[0].name}、3000/2500/2000/1500 と並べたものは ${[0, 1, 2, 3].map((m) => MACHINES[m].name).join("、")} で測った。耐久だけは、そのコストの全機の幅。\n\n| 性質 | EXVS2 の値 | 実装を動かした値 | 差 |\n| --- | --- | --- | --- |\n${table}\n`;
-writeFileSync(new URL("../docs/feel-diff.md", import.meta.url), text);
-console.log(text);
+console.table(rows.map(([trait, want, got]) => ({ 性質: trait, "EXVS2 の値": want, 実装を動かした値: got, 差: same(want, got) ? "一致" : (why[trait] ?? "差がある") })));

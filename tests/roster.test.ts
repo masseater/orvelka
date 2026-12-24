@@ -1,5 +1,3 @@
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { hasMech } from "../src/mech/index.ts";
 import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, finishes, forksOf, isMelee, machineIndex, trunk, unitsOf, variantsOf, type ActionDef, type Branch, type MoveCard, type MoveKey } from "../src/tuning.ts";
@@ -79,10 +77,6 @@ describe("定義のつじつま", () => {
     expect(by(reach)[0]).toBe("harpoon");
     expect(MACHINES.filter((m) => m.cost === 2500).sort((p, q) => p.hp - q.hp)[0]!.id).toBe("skipjack");
     expect(forksOf(machineIndex("cutwater"), "melee.reel").map((b) => b.to.id)).toEqual(forksOf(machineIndex("cutwater"), "melee.n").map((b) => b.to.id));
-  });
-  test("docs/machines.md は、いまの定義から書き出したもの", () => {
-    const at = (p: string): string => new URL(`../${p}`, import.meta.url).pathname;
-    expect(readFileSync(at("docs/machines.md"), "utf8")).toBe(execFileSync("node", [at("tools/roster.mjs"), "--print"], { encoding: "utf8" }));
   });
   test("下書きの印は、モデルのない機体にだけ付く。支援機には使わない", () => {
     expect(MACHINES.filter((m) => m.draft).map((m) => m.id)).toEqual(MACHINES.filter((m) => !hasMech(m.id)).map((m) => m.id));
