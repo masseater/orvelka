@@ -96,10 +96,10 @@ describe("巻き戻し", () => {
     const own = [...CARDS.values()].filter((c) => c.machine === machine && c.weapon !== "counter");
     const wrong: number[] = [];
     let shared = 0;
-    for (let i = 0; i < 90 * 3 * (own.length + 3); i++) {
+    for (let i = 0; i < 90 * 3 * (own.length + 4); i++) {
       if (i % 700 === 0) for (const f of w.fighters) f.ex = 100;
-      if (i % 90 === 0) {
-        const beat = (i / 90) % (own.length + 3);
+      const beat = (i / 90) % (own.length + 4);
+      if (i % 90 === 0 && beat < own.length + 3) {
         w.fighters.filter((f) => f.slot === 0 || alive(f)).forEach((f) => Object.assign(f, { x: spot.x + (f.slot % 2 ? 90 : 0), z: spot.z + (f.team ? -11 : 11), y: 0, st: ST.ground, act: null, mk: "", inv: 0, yellow: 0, stop: 0, hp: f.slot === 3 ? 40 : f.hpMax, grounded: 1 }));
         if (beat < own.length) {
           hands[0]!.put(`5 ${ready(w.fighters[0]!, own[beat]!)} 5*30`);

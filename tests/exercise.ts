@@ -79,7 +79,7 @@ export function exercise(machine: number, look: Look): void {
     enter(`${c.id} struck`, close(c) ? 20 : 60, c);
     run(`${c.id} struck`, [`5*${opensAt("fire", c)}`]);
     struck("stagger", 0.6, 0.8, false);
-    run(`${c.id} struck`, ["5*30"]);
+    run(`${c.id} struck`, [`5*${SYSTEM.react.stagger}`]);
   }
   for (const [from, when, to, mode] of MACHINES[machine]!.routes) {
     for (const c of cards.filter((q) => (q.key === from || trunk(q.key) === from) && (mode === undefined || q.mode < 0 || q.mode === mode))) {

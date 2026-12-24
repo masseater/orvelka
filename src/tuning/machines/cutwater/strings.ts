@@ -4,33 +4,33 @@ export default strings({
   n: chain({
     speed: 3.3, bend: 4,
     stages: [
-      { start: 10, dmg: 68, corr: 0.18, reach: 15.5 },
+      { start: 10, dmg: 68, reach: 15.5 },
       { start: 8, dmg: 50 },
       { start: 9, dmg: 54 },
-      { start: 13, total: 48, dmg: 82, corr: 0.12, hit: "hard", launch: [1.2, -1.2], reach: 16.5 },
+      { start: 13, total: 48, dmg: 82, hit: "bounce", launch: [1.2, -1.2], reach: 16.5 },
     ],
   }),
   f: thrust({
     speed: 3.6, hold: 13.5,
     stages: [
-      { start: 8, dmg: 28, down: 0.9, reach: 17.5, arc: 36, lunge: 2.4 },
+      { start: 8, dmg: 28, reach: 17.5, arc: 36, lunge: 2.4 },
       { start: 6, dmg: 17 },
-      { start: 10, dmg: 75, corr: 0.13, down: 1.2, reach: 17.5, lunge: 1.3 },
+      { start: 10, dmg: 75, reach: 17.5, lunge: 1.3 },
     ],
   }),
   s: circle({
     speed: 3.35, bend: 6, hold: 13.5,
     stages: [
-      { start: 10, dmg: 66, corr: 0.18, reach: 15.5, arc: 115 },
+      { start: 10, dmg: 66, reach: 15.5, arc: 115 },
       { start: 8, dmg: 48 },
-      { start: 11, total: 44, dmg: 70, corr: 0.13, launch: [1, 1.2], reach: 15.5, arc: 115 },
+      { start: 11, total: 44, dmg: 70, reach: 15.5, arc: 115 },
     ],
   }),
   b: pounce({ up: 17, lift: 4.6, along: 2.9, speed: 4, sink: 4.4, gap: 13, blow: { reach: 16.5, dmg: 82, arc: 100 } }),
   d: through({
     speed: 3.9,
     stages: [
-      { way: "through", start: 13, speed: 4, dmg: 74, corr: 0.18, launch: [0.6, 1.25], reach: 15.5 },
+      { way: "through", start: 13, speed: 4, dmg: 74, reach: 15.5 },
     ],
   }),
   branches: {
@@ -53,8 +53,8 @@ export default strings({
     reel: { from: ["sub"], press: "melee", to: chain({
       stretch: 80, speed: 3,
       stages: [
-        { start: 8, dmg: 60, corr: 0.18, reach: 15.5 },
-        { start: 12, dmg: 76, corr: 0.15, launch: [2, 0.8], reach: 16.5 },
+        { start: 8, dmg: 60, reach: 15.5 },
+        { start: 12, dmg: 76, reach: 16.5 },
       ],
     }) },
   },

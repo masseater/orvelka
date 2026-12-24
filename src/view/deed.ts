@@ -187,7 +187,7 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   const tw = Math.max(1, s0 * 0.62);
   const kick = S.tool === "legR" || S.tool === "legL";
   const press = S.press ?? 0;
-  const prey = press ? o.live : o.mark;
+  const prey = press && o.live && o.mark ? o.live.clone().setY(Math.min(o.live.y, o.mark.y)) : o.mark;
   const close = o.mark ? nearness(o.mark, S) : 0;
   const more = close * clamp((o.mark?.z ?? 0) - (S.arc ? 14 : 11.5), -1, 3.6);
   const tall = g || !!S.leap;

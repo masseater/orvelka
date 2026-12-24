@@ -1,7 +1,7 @@
 import { DEG } from "../../sim/math.ts";
-import type { ActionDef, AssistSpec, Branch, MachineSpec, MeleeDef, MeleeStage, MoveKey, Path, Route, ShotSpec, Spawn } from "../moves.ts";
+import type { ActionDef, AssistSpec, Branch, Fells, MachineSpec, MeleeDef, MeleeStage, MoveKey, Path, Route, ShotSpec, Spawn } from "../moves.ts";
 import { SYSTEM } from "../rules.ts";
-import { BLOW, BULLET, CLOSE, COURSE, LEAP, LEAPT, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
+import { BLOW, BULLET, CLOSE, COURSE, LEAP, LEAPT, LOAD, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
 import { KIND } from "./kinds.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
@@ -85,9 +85,13 @@ function volleyOf(m: Told, word: string, o: Bag, start: number, minor = true): S
 }
 const roundsOf = (m: Told, list: readonly Bag[], start: number): Spawn[] => list.flatMap(({ shot, ...o }) => volleyOf(m, shot, o, start));
 
-const blowOf = (b: Bag, base: Bag): MeleeStage => {
-  const { arc, ...rest } = over(base, b);
-  return { ...rest, arc: arc * DEG } as MeleeStage;
+const blowOf = (b: Bag, base: Bag, fells: Fells = "always"): MeleeStage => {
+  const { arc, ...rest } = over(base, b), many = rest["hits"] > 1 && fells !== "never" && fells !== "late";
+  return { ...rest, arc: arc * DEG, ...(many ? { fells: "never", end: { ...rest["end"], fells } } : fells === "always" ? {} : { fells }) } as MeleeStage;
+};
+const closed = (list: readonly Spawn[]): Spawn[] => {
+  const last = list.reduce((best, q, i) => (q.at >= list[best]!.at ? i : best), 0);
+  return list.map((q, i) => (q.shot.kind === "drone" ? q : { ...q, shot: { ...q.shot, fells: i === last ? "must" : "never" } }));
 };
 const assistOf = (m: Told, { fire, shot, blow, with: led, act, twin, from, ...c }: Bag, start: number): AssistSpec[] => (twin ? [[-from[0], from[1], from[2]], from] : [from]).map((at) => ({
   ...turned(c), from: at, act: poseOf(act), ...(led ? { with: led.map((k: string) => idOf(m.id, k)) } : {}),
@@ -106,15 +110,15 @@ export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot:
   const { ammo, glide, dive, arc, blow, assist, fire = [], fore, side, back, barrier, mode, feed: from, ...rest } = over((SLOT as Bag)[group], (WORD as Bag)[_tag], { ...deed, without: own["without"] });
   const spawns = [...(fires ? volleyOf(m, _tag, { ...(group === "fork" ? CLOSE : {}), ...shot, without: own["without"] }, start, false) : []), ...roundsOf(m, fire, start)];
   const lever = Object.fromEntries(Object.entries({ fore, side, back }).filter(([, v]) => v).map(([k, v]) => [k, actionOf(m, v, `${name}.${k}`, `${slot}.${k}`)]));
-  const [label, help = ""] = m.said[name]!;
+  const [label, help = ""] = m.said[name]!, crown = slot === "super";
   return {
     id: idOf(m.id, name), label, help, ...rest, start, total,
     ...(ammo ? { ammo: { mode: slot === "main" ? "each" : "all", ...ammo, ...(ammo.regain ? { regain: Object.fromEntries(Object.entries(ammo.regain).map(([k, n]) => [m.keyOf(k), n])) } : {}) } } : {}), ...(from ? { feed: idOf(m.id, from) } : !ammo && feed ? { feed } : {}),
     ...(glide ? { glide: turned(glide) } : {}), ...(dive ? { dive: turned(dive) } : {}), ...(arc === undefined ? {} : { arc: arc * DEG }),
     ...(mode ? { mode: swapped(mode, ["set", "wind", "release"], (v) => formOf(m, v)) } : {}),
     ...(barrier ? { barrier: { ...barrier, ...(barrier.split ? { split: roundOf(m, barrier.split) } : {}) } } : {}),
-    ...(blow ? { blow: blowOf(blow, { ...BLOW, start }) } : {}), ...(assist ? { assist: assistOf(m, assist, start) } : {}),
-    ...(spawns.length ? { spawns } : {}), ...(Object.keys(lever).length ? { lever } : {}),
+    ...(blow ? { blow: blowOf(blow, { ...BLOW, start }, crown ? "must" : undefined) } : {}), ...(assist ? { assist: assistOf(m, assist, start) } : {}),
+    ...(spawns.length ? { spawns: crown ? closed(spawns) : spawns } : {}), ...(Object.keys(lever).length ? { lever } : {}),
   } as ActionDef;
 }
 
@@ -123,15 +127,27 @@ const pathOf = ({ way, spot = [0, NEAR, 0], leave, exit, by = leave, speed, via 
   const glide = speed === undefined ? [] : [[9, turn, out - 9 * speed, up], [24, turn, out - 14 * speed, up]];
   return { way, keys: [[0, ...spot], ...glide, ...via, ...(exit ? [[by, ...exit]] : [])].sort((a, b) => a[0] - b[0]) as Path["keys"][number][] };
 };
-const stageOf = (m: Told, { way, spot, exit, by, speed, via, fire, ...s }: Bag, base: Bag): MeleeStage => {
-  const blow = blowOf(s, base);
+const stageOf = (m: Told, { way, spot, exit, by, speed, via, fire, ...s }: Bag, base: Bag, fells?: Fells): MeleeStage => {
+  const blow = blowOf(s, base, fells);
   return { ...blow, ...(way ? { path: pathOf({ way, spot, exit, by, speed, via, leave: blow.leave ?? blow.active }) } : {}), ...(fire ? { spawns: roundsOf(m, fire, 0) } : {}) };
 };
+const per = (total: number, hits = 1): number => Math.ceil((total / hits) * 100 - 1e-6) / 100;
+function stagesOf(m: Told, type: Bag, rows: readonly Bag[], auto: boolean, opener: boolean): MeleeStage[] {
+  const end = rows.length - 1, mids = Math.max(1, end - 1);
+  let left: number = LOAD.whole;
+  return rows.map((s, i) => {
+    const last = i === end, mid = i > 0 && !last, part = (last ? undefined : mid ? type["mid"] : type["first"]) ?? type["last"], base = over(STEP, s["way"] && !last ? COURSE : part);
+    const down = mid ? Math.min(part.down, LOAD.mids.down / mids) : last && i ? Math.max(LOAD.least, left) : part.down, corr = mid ? Math.min(part.corr, LOAD.mids.corr / mids) : part.corr;
+    const hits = s["hits"] ?? base["hits"], made = stageOf(m, s, auto ? base : { ...base, down: per(down, hits), corr: per(corr, hits) }, last ? undefined : opener && !i ? "late" : "never");
+    left -= made.down * ((made.hits ?? 1) - 1) + (made.end?.down ?? made.down);
+    return made;
+  });
+}
 function swingOf(m: Told, { _tag, stages, ...own }: Bag, name: string): MeleeDef {
   const type = (STAGE as Bag)[_tag], [label, help] = m.said[name]!;
-  const rows = (stages as Bag[]).flatMap(({ times = 1, ...s }) => Array.from({ length: times }, () => s)), end = rows.length - 1;
-  const { bend, stretch = m.stretch[name] ?? 0, ...o } = over(SWING, type.swing, own), rush = Math.max(0, Math.ceil((stretch - o["approach"]) / o["speed"])), part = (s: Bag, i: number): Bag => (i === end ? type.last : s["way"] ? COURSE : (i ? type.mid : type.first) ?? type.last);
-  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, rush, bend: bend * DEG, stages: rows.map((s, i) => stageOf(m, s, over(STEP, part(s, i)))) } as unknown as MeleeDef;
+  const rows = (stages as Bag[]).flatMap(({ times = 1, ...s }) => Array.from({ length: times }, () => s));
+  const { bend, stretch = m.stretch[name] ?? 0, ...o } = over(SWING, type.swing, own), rush = Math.max(0, Math.ceil((stretch - o["approach"]) / o["speed"]));
+  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, rush, bend: bend * DEG, stages: stagesOf(m, type, rows, o["auto"] === true, STRINGS.has(name)) } as unknown as MeleeDef;
 }
 const moveOf = (m: Told, o: Bag, name: string, slot: string): ActionDef | MeleeDef => (o["stages"] ? swingOf(m, o, name) : actionOf(m, o, name, slot));
 

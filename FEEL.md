@@ -90,7 +90,7 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 同時押しの受付 | 何も起きない1F を挟む | MBON | [MBON データ保管庫](https://exvsmbon.fc2.net/blog-entry-18.html) | 3F 以内の追加入力で上書き |
 | 覚醒の3つ同時押し | 受け付ける長さは見つからない |  |  | 6F 以内にそろえば出る。覚醒も覚醒技も使えないときは、2つの同時押しとして読む(推定) |
 | ビームの威力、補正、ダウン値 | 75、-30%、2.0。3発で強制ダウン | 2 | [ダメージ計算](https://www.dragonicfighter.net/entry/2018/11/03/230142)、[検証](https://w.atwiki.jp/exvs2/pages/249.html) | 同じ |
-| 赤ロックだけ誘導 | 緑は直進。真上と真下も緑 | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/system-and-controls) | 同じ |
+| 赤ロックだけ誘導 | 緑は直進。真上と真下も緑 | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/system-and-controls) | 同じ。40m より近い敵は、真上と真下でも赤。打ち上げた敵へ続けて撃てる(推定) |
 | 射角の外 | 振り向いて撃ち、足が止まる | MBON | 同上 | 左右100度(推定) |
 | 赤ロックの長さ | 機体ごとに決まり、長い順に S、A、B、C、D。万能機は B、格闘を狙う機体は C が多く、後ろから撃つ機体は A | IB | [赤ロック距離](https://w.atwiki.jp/exvs2infiniteboost/pages/592.html)、[Ex-S](https://w.atwiki.jp/exvs2infiniteboost/pages/157.html)、[アヴァランチエクシア](https://w.atwiki.jp/exvs2infiniteboost/pages/400.html) | [種別ごとに5段階](docs/definitions.md#種別ごとの基準)。メートルの値は推定 |
 | 弾速、誘導の強さ | メートルの値は見つからない |  |  | 推定 |
@@ -152,15 +152,16 @@ SKIPJACK は、ブーストを使わずに跳ねる特殊格闘と、レバー�
 | 横格闘が当たるまで | 11F〜21F | MBON | [横格の発生](https://exvsmbon.fc2.net/blog-entry-16.html) | 格闘機11F〜14F、万能13F、射撃機と支援機14F〜17F |
 | 正面からの出し合い | 発生の早い格闘が勝つ。同時なら相打ちになり、当てた効果の重い側が有利 | 2 | [フリーダム](https://w.atwiki.jp/exvs2/pages/26.html)、[アヴァランチエクシア](https://w.atwiki.jp/exvs2/pages/167.html)、[百式](https://w.atwiki.jp/exvs2/pages/79.html) | 先に刃が出た方だけが当たる。同じフレームなら両方に当たる |
 | 格闘初段 | 補正-20%(格闘機-18%)、ダウン値1.7 | 2 | [ダメージ計算](https://www.dragonicfighter.net/entry/2018/11/03/230142)、[覚醒](https://www.dragonicfighter.net/entry/2019/09/30/082740) | 同じ |
-| 格闘を出し切ったダウン値 | 一般は3.0 | 2 | [覚醒](https://www.dragonicfighter.net/entry/2019/09/30/082740) | 3.0 |
-| 強制ダウン | ダウン値5 | 2 | [検証](https://w.atwiki.jp/exvs2/pages/249.html) | 5 |
+| 格闘を出し切ったダウン値 | 一般は3.0 | 2 | [覚醒](https://www.dragonicfighter.net/entry/2019/09/30/082740) | 3.3。初段を当て直してから出し切ると、ちょうど締めで5になる |
+| 強制ダウン | ダウン値5 | 2 | [検証](https://w.atwiki.jp/exvs2/pages/249.html) | 5。初段と途中の段では4.9で止まり、締め、単発、射撃で落ちる |
+| 覚醒技のダウン値 | 数値は見つからない |  |  | 先にどれだけ当てていても、最後の一撃まで入り、その一撃で必ず落ちる(推定) |
 | 補正の下限 | 残り10%。端数は切り上げ | 2 | [ダメージ計算](https://www.dragonicfighter.net/entry/2018/11/03/230142) | 同じ |
 | 補正のリセット | 動けるようになって2秒、または起き上がり | 2 | 同上 | 120F |
 | キャンセル補正 | 一律-30% / -20%。通常射撃、溜め射撃、呼び出し、浮遊兵装、格闘は対象外 | 2 / IB | 同上、[IB のシステム](https://w.atwiki.jp/exvs2infiniteboost/pages/500.html) | -20%。[覚醒中はなし](https://w.atwiki.jp/exvs2infiniteboost/pages/34.html) |
 | 350を超えた分 | -75% | 2 | [ダメージ計算](https://www.dragonicfighter.net/entry/2018/11/03/230142) | 同じ |
 | 倒れた相手への追撃 | -75% | 2 | 同上 | 同じ |
 | 根性補正 | 高コストの防御は最大-10%。ほかは画像だけ | 2 | 同上 | 高コストは同じ、ほかは推定 |
-| 受け身の入力 | 吹き飛んでから一定の時間のあとに、ジャンプ。多くの格闘の締めで取れ、縦に回る飛び方では遅れて取れる | XB / IB | [XB の用語集](https://w.atwiki.jp/exvs2xb/pages/694.html)、[IB の用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html)、[電撃オンライン](https://dengekionline.com/articles/75837/) | 昇りきって落ち始めた瞬間から、ジャンプ。低く飛ばされたときも40F より早くは出ない。押してから45F のあいだと、押し続けているあいだは、出せるようになった瞬間に出る(時間は推定) |
+| 受け身の入力 | 吹き飛んでから一定の時間のあとに、ジャンプ。多くの格闘の締めで取れ、縦に回る飛び方では遅れて取れる | XB / IB | [XB の用語集](https://w.atwiki.jp/exvs2xb/pages/694.html)、[IB の用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html)、[電撃オンライン](https://dengekionline.com/articles/75837/) | 昇りきって落ち始めた瞬間から、ジャンプ。低く飛ばされたときも40F より早くは出ない。連続技の締めは52F、ダッシュ格闘は48F まで出ない。押してから45F のあいだと、押し続けているあいだは、出せるようになった瞬間に出る(時間は推定) |
 | 受け身の効果 | 誘導を切り、ブーストを半分まで戻す | XB | 同上 | 同じ。無敵はなく、着地の隙で終わる |
 | 受け身の動き | 上へ一度跳ねる | 2 | [移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | レバーの方向へ約45m 跳ぶ。地面まで6m 未満なら約27m 滑る。レバーを入れなければその場(距離は推定) |
 | 受け身を取れない間 | 縦や横の回転、跳ね返り、強制ダウン | OB | [OB の用語集](https://w.atwiki.jp/exvs2ob/pages/82.html)、[OB のシステム](https://w.atwiki.jp/exvs2ob/pages/593.html) | 叩きつけ、跳ね返り、強制ダウン |
@@ -173,7 +174,7 @@ SKIPJACK は、ブーストを使わずに跳ねる特殊格闘と、レバー�
 | 盾の成立後 | 1秒は次の盾が出ない。2秒間は被ダメージ-10% | EX / 2 | 同上 | 同じ |
 | 盾で格闘を受けた | 攻撃側が13F 有利 | MBON | [MBON データ保管庫](https://exvsmbon.fc2.net/blog-entry-18.html) | 13F |
 | スタンの長さ | 90F | 2 | [鈍足武装の検証](https://www.dragonicfighter.net/entry/2020/01/26/220618) | 90F |
-| よろけの長さ | 見つからない |  |  | 46F(推定) |
+| よろけの長さ | 見つからない |  |  | 60F。連射でためたよろけは46F(推定)。当たったのを見て0.3秒遅れて次を押しても、100m 先へ届く長さ |
 
 ## 格闘の入力ごとの役割
 

@@ -1,10 +1,11 @@
-import { SYSTEM, swarms, type ShotSpec, type Spawn } from "../tuning.ts";
+import { SYSTEM, swarms, type Fells, type ShotSpec, type Spawn } from "../tuning.ts";
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { hurtAssist, hurtShot, type Hit, type Pose } from "./hit.ts";
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, nextId, serial, spec } from "./state.ts";
 
 const { drone: DRONE, mine: MINE, boomerang: BOOMERANG, skim: SKIM, pool: POOL } = SYSTEM.shot;
+const TICK = 3;
 
 export type Flight = Pick<Shot, "spec" | "track" | "age" | "x" | "y" | "z" | "vx" | "vy" | "vz">;
 export const reachOf = (s: Pick<Shot, "spec" | "age">): number => s.spec.radius + (s.spec.grow ?? 0) * s.age;
@@ -316,6 +317,8 @@ function entry(ax: number, ay: number, az: number, bx: number, by: number, bz: n
 
 const BODY = SYSTEM.body.hurt;
 
+const sealed = ({ spec, age }: Shot): Fells | undefined => (spec.kind === "laser" && spec.fells === "must" && age + (spec.every ?? TICK) <= spec.life ? "never" : spec.fells);
+
 function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, scale = 1): Hit {
   const a = bySlot(w, s.owner)!;
   const plumb = len2(s.vx, s.vz) < 0.05;
@@ -325,8 +328,8 @@ function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, s
   const dz = plumb ? v.z - from.z : s.vz;
   const l = Math.max(0.001, len2(dx, dz));
   return {
-    victim: v, attacker: a, dmg: s.spec.dmg * scale, corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, pin: s.spec.pin, flinch: s.spec.flinch ?? 1, slow: s.spec.slow ?? 0,
-    fromX: v.x - (dx / l) * 20, fromZ: v.z - (dz / l) * 20, above, dirX: dx / l, dirZ: dz / l, push: 0, lift: 0, melee: false, rate: s.rate, heavy: false, remote: false, source: s.source, shot: serial(s.id), x, y, z,
+    victim: v, attacker: a, dmg: s.spec.dmg * scale, corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, pin: s.spec.pin, fells: sealed(s), flinch: s.spec.flinch ?? 1, slow: s.spec.slow ?? 0,
+    fromX: v.x - (dx / l) * 20, fromZ: v.z - (dz / l) * 20, above, dirX: dx / l, dirZ: dz / l, push: 0, lift: 0, held: s.spec.kind === "laser", melee: false, rate: s.rate, heavy: false, remote: false, source: s.source, shot: serial(s.id), x, y, z,
   };
 }
 
@@ -438,7 +441,7 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
   }
   if (turns(o, sp)) o.yaw = atan2(s.vx, s.vz);
   const long = Math.min(SYSTEM.shot.laser, s.length + s.after + s.spec.speed);
-  const tick = s.age % (s.spec.every ?? 3) === 0;
+  const tick = s.age % (s.spec.every ?? TICK) === 0;
   const near = ray(w, s, { x: s.x, y: s.y, z: s.z }, s.vy, long, tick);
   s.length = near.long;
   s.after = 0;

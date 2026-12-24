@@ -1,39 +1,39 @@
-import { chain, circle, flurry, launch, pass, smash, strings, through, thrust } from "../vocabulary.ts";
+import { chain, circle, flurry, launch, pass, strings, through, thrust } from "../vocabulary.ts";
 
 export default strings({
   n: chain({
     speed: 3.4, bend: 4,
     stages: [
-      { start: 9, dmg: 68, corr: 0.18, reach: 15.5 },
+      { start: 9, dmg: 68, reach: 15.5 },
       { start: 7, dmg: 48 },
-      { start: 7, active: 13, dmg: 25, corr: 0.04, down: 0.15, reach: 16.5, lunge: 1.6, hits: 3, every: 4 },
-      { start: 12, total: 44, dmg: 84, corr: 0.12, launch: [2.2, 0.8], reach: 16.5 },
+      { start: 7, active: 13, dmg: 25, reach: 16.5, lunge: 1.6, hits: 3, every: 4 },
+      { start: 12, total: 44, dmg: 84, reach: 16.5 },
     ],
   }),
   f: thrust({
     speed: 3.6, hold: 13.5,
     stages: [
-      { start: 7, dmg: 36, down: 1, reach: 18, arc: 32, lunge: 2.6 },
-      { start: 8, total: 44, dmg: 78, corr: 0.16, down: 1.2, launch: [2.7, 0.4], reach: 18 },
+      { start: 7, dmg: 36, reach: 18, arc: 32, lunge: 2.6 },
+      { start: 8, total: 44, dmg: 78, reach: 18 },
     ],
   }),
   s: circle({
     speed: 3.3, bend: 6.4, hold: 13.5,
     stages: [
-      { start: 9, dmg: 66, corr: 0.18, reach: 15.5, arc: 105 },
-      { start: 10, total: 42, dmg: 72, corr: 0.16, launch: [1, 1.2], reach: 15.5, arc: 105 },
+      { start: 9, dmg: 66, reach: 15.5, arc: 105 },
+      { start: 10, total: 42, dmg: 72, reach: 15.5, arc: 105 },
     ],
   }),
-  b: smash({
+  b: launch({
     approach: 16, hold: 13.5,
     stages: [
-      { start: 11, total: 38, dmg: 68, corr: 0.18, down: 1.7, launch: [0.3, 1.9], reach: 15.5 },
+      { start: 11, total: 38, dmg: 68, corr: 0.2, down: 1.7, reach: 15.5 },
     ],
   }),
   d: through({
     speed: 3.9,
     stages: [
-      { way: "through", start: 13, speed: 4.1, total: 38, dmg: 80, corr: 0.18, launch: [0.6, 1.3], reach: 15.5 },
+      { way: "through", start: 13, speed: 4.1, total: 38, dmg: 80, reach: 15.5 },
     ],
   }),
   branches: {

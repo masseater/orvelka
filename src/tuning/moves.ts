@@ -19,6 +19,7 @@ export type Cuts = Partial<Record<CutKey, When>>;
 
 export type Facing = "snap" | "follow" | "keep" | "lever" | "arc";
 
+export type Fells = "always" | "late" | "never" | "must";
 export type HitKind = "stagger" | "knock" | "hard" | "bounce" | "stun" | "pull";
 export type PathKind = "stay" | "through" | "around" | "over" | "rise" | "drop" | "carry" | "back" | "cling";
 export type Key = readonly [at: number, turn: number, out: number, up: number];
@@ -42,6 +43,7 @@ export interface ShotSpec {
   down: number;
   hit: HitKind;
   pin?: number;
+  fells?: Fells;
   speed: number;
   home: number;
   radius: number;
@@ -113,7 +115,8 @@ export interface MeleeStage {
   grip?: Grip;
   hits?: number;
   every?: number;
-  end?: Partial<Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "pin" | "stop" | "grip">>;
+  fells?: Fells;
+  end?: Partial<Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "pin" | "stop" | "grip" | "fells">>;
   leave?: number;
   path?: Path;
   far?: true;

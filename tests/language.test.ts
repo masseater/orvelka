@@ -35,7 +35,7 @@ describe("機体の定義の書き方", () => {
     ["知らない項目", "rules", "speed: ", "spede: "],
     ["知らない語", "rules", "beam({", "baem({"],
     ["負のコマ", "rules", "start: ", "start: -"],
-    ["1を超える補正", "strings", "corr: 0.", "corr: 1."],
+    ["1を超える補正", "rules", "corr: 0.", "corr: 1."],
     ["計算した値", "rules", "hp: ", "hp: 1 + ", 4],
     ["名前だけの技", "words", "main: ", "mein: "],
   ])("%sは、行と桁と一緒に見つかる", async (_, k, from, to, at = 0) => {

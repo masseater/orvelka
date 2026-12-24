@@ -110,13 +110,13 @@ export const SYSTEM = {
     ally: { stop: 16 },
   },
   react: {
-    stagger: 46,
+    stagger: 60,
     stun: 90,
     hardStagger: 60,
     knockLock: 40,
     knockGravity: 0.048,
     knockSink: 1.72,
-    push: { stagger: 0.55, knock: 1.1, lift: 1.3, soft: 0.35, softLift: 0.72 },
+    push: { stagger: 0.55, knock: 1.1, lift: 1.3, soft: 0.35, softLift: 0.72, beam: 0.12, hover: 0.07 },
     pull: { frames: 54, stop: 13, speed: 0.061, lift: 0.05, liftMax: 1 },
     slow: 0.68,
     flinchFrames: 60,
@@ -151,6 +151,7 @@ export const SYSTEM = {
   },
   damage: {
     downLimit: 5,
+    brink: 4.9,
     floor: 0.1,
     resetFrames: 120,
     cancelRate: 0.8,
@@ -223,7 +224,7 @@ export const SYSTEM = {
     blast: 2,
     turn: 0.2,
   },
-  lock: { steep: 1.6, near: 14, sideArc: 100 * DEG },
+  lock: { steep: 1.6, near: 40, sideArc: 100 * DEG },
   respawn: { ways: 16, apart: 120, alone: 240, safe: 260, center: 0.08, edge: 50, roof: 30, height: 95, fall: 1.4 },
   body: { radius: 3.6, hurt: 2.7, height: 17.5, center: 9.5, stepUp: 2.6, vault: 14, vaultRise: 1.9 },
 };

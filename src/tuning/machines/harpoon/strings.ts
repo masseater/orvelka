@@ -4,9 +4,9 @@ export default strings({
   n: chain({
     stretch: 76, speed: 3.1, approach: 17, hold: 15,
     stages: [
-      { start: 12, dmg: 58, corr: 0.18, reach: 17, arc: 40, lunge: 1.8 },
-      { start: 9, dmg: 48, corr: 0.13, reach: 17, arc: 95 },
-      { start: 13, total: 48, dmg: 74, corr: 0.13, launch: [2.3, 0.7], reach: 17.5 },
+      { start: 12, dmg: 58, reach: 17, arc: 40, lunge: 1.8 },
+      { start: 9, dmg: 48, reach: 17, arc: 95 },
+      { start: 13, total: 48, dmg: 74, reach: 17.5 },
     ],
   }),
   f: thrust({
@@ -18,15 +18,15 @@ export default strings({
   s: circle({
     stretch: 64, bend: 4, approach: 17, hold: 15,
     stages: [
-      { start: 12, dmg: 62, corr: 0.18, reach: 18, arc: 130 },
-      { start: 12, dmg: 66, corr: 0.16, reach: 18, arc: 130 },
+      { start: 12, dmg: 62, reach: 18, arc: 130 },
+      { start: 12, dmg: 66, reach: 18, arc: 130 },
     ],
   }),
   b: pounce({ up: 15, lift: 5.6, along: -1.3, hold: 1, speed: 6.4, sink: 4.4, gap: 14, blow: { reach: 17.5, dmg: 78, arc: 60 } }),
   d: through({
     speed: 3.5,
     stages: [
-      { way: "through", start: 15, speed: 3.7, total: 42, dmg: 74, corr: 0.18, down: 1.8, launch: [1, 1], reach: 18, arc: 60 },
+      { way: "through", start: 15, speed: 3.7, total: 42, dmg: 74, reach: 18, arc: 60 },
     ],
   }),
   branches: {

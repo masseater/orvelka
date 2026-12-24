@@ -5,8 +5,8 @@ export const BULLET = {
   bolt: { kind: "shot", look: "bolt", corr: 0.24, down: 1.35, hit: "stagger", speed: 6, radius: 1.1, life: 100, home: 0.5 },
   lance: { kind: "shot", look: "lance", corr: 0.3, down: 2, hit: "stagger", speed: 9, radius: 1.3, life: 110, home: 0.4 },
   shell: { kind: "shot", look: "shell", corr: 0.3, down: 0.95, hit: "knock", speed: 5.6, radius: 1, life: 110, home: 0.45 },
-  tracer: { kind: "shot", look: "tracer", corr: 0.045, down: 0.4, hit: "stagger", speed: 6.4, radius: 0.8, life: 28, flinch: 0.34, home: 0.42 },
-  needle: { kind: "shot", look: "needle", corr: 0.25, down: 1.6, hit: "stagger", speed: 6.6, radius: 0.8, life: 70, home: 0.4 },
+  tracer: { kind: "shot", look: "tracer", corr: 0.045, down: 0.4, hit: "stagger", speed: 6.4, radius: 0.8, life: 28, flinch: 0.34, pin: 46, home: 0.42 },
+  needle: { kind: "shot", look: "needle", corr: 0.25, down: 1.7, hit: "stagger", speed: 6.6, radius: 0.8, life: 70, home: 0.4 },
   spear: { kind: "shot", look: "spear", corr: 0.3, down: 1.8, hit: "stagger", speed: 8.4, radius: 1.1, life: 60, home: 0.44 },
   missile: { kind: "shot", look: "missile", corr: 0.12, down: 0.9, hit: "stagger", speed: 2.7, radius: 1.1, life: 150, blast: 3, home: 1.55 },
   torpedo: { kind: "shot", look: "torpedo", corr: 0.13, down: 0.8, hit: "stagger", speed: 3.2, radius: 1, life: 150, blast: 4, home: 1.5 },
@@ -79,6 +79,8 @@ export const COURSE = { start: 7, corr: 0.04, down: 0.05, launch: [0.3, 0], stop
 export const SWING = { speed: 2.9, bend: 3.2, approach: 16, hold: 13.5 } as const;
 export const STEP = { active: 4, total: 34, reach: 14.5, arc: 70, lunge: 1.3, hit: "stagger", launch: [0.5, 0.1] } as const;
 
+export const LOAD = { whole: 3.3, least: 1, mids: { down: 0.6, corr: 0.2 } } as const;
+
 export const ROUTES = [
   ["main", "fire", ["sub", "spShot", "spMelee"]],
   ["sub", "fire", ["main", "spShot", "spMelee"]],
@@ -93,27 +95,27 @@ export const STAGE = {
     swing: {},
     first: { start: 11, corr: 0.2, down: 1.7 },
     mid: { start: 9, reach: 15.5, corr: 0.12, down: 0.3 },
-    last: { start: 12, total: 46, corr: 0.18, down: 1, hit: "knock", launch: [2.1, 0.7] },
+    last: { start: 12, total: 46, corr: 0.18, down: 2, hit: "knock", launch: [2, 1.4], pin: 52 },
   },
   thrust: {
     swing: { hold: 11.5 },
     first: { start: 9, reach: 16.5, arc: 34, lunge: 2.2, corr: 0.08, down: 1.2 },
-    mid: { start: 6, active: 18, total: 38, reach: 17.5, lunge: 1.8, corr: 0.03, down: 0.2, hits: 4, every: 4 },
-    last: { start: 13, total: 46, lunge: 2, corr: 0.2, down: 2, hit: "knock", launch: [2.8, 0.5] },
+    mid: { start: 6, active: 18, total: 38, reach: 17.5, lunge: 1.8, corr: 0.12, down: 0.3, hits: 4, every: 4 },
+    last: { start: 13, total: 46, lunge: 2, corr: 0.2, down: 2, hit: "hard", launch: [2.4, 1.2] },
   },
   circle: {
     swing: { bend: 4.4, hold: 11.5 },
     first: { start: 14, arc: 120, corr: 0.2, down: 1.7 },
     mid: { start: 8, reach: 15.5, arc: 115, corr: 0.12, down: 0.3 },
-    last: { start: 11, total: 46, arc: 120, corr: 0.18, down: 1, hit: "knock", launch: [1.2, 1.1] },
+    last: { start: 11, total: 46, arc: 120, corr: 0.18, down: 2, hit: "knock", launch: [1.2, 1.4], pin: 52 },
   },
   smash: {
     swing: { approach: 14, hold: 11.5 },
-    last: { start: 15, total: 46, corr: 0.2, down: 2, hit: "knock", launch: [0.4, -1] },
+    last: { start: 15, total: 46, corr: 0.2, down: 2, hit: "bounce", launch: [0.4, -1] },
   },
   through: {
     swing: { speed: 3.2, approach: 46 },
-    last: { start: 15, active: 5, total: 40, arc: 85, corr: 0.2, down: 1.7, hit: "knock", launch: [1, 1.1] },
+    last: { start: 15, active: 5, total: 40, arc: 85, corr: 0.2, down: 1.7, hit: "knock", launch: [1, 1.25], pin: 48 },
   },
   flurry: {
     swing: { auto: true },
@@ -127,7 +129,7 @@ export const STAGE = {
   },
   pass: {
     swing: { approach: 46 },
-    last: { start: 12, active: 5, total: 40, reach: 15.5, arc: 85, corr: 0.15, down: 0.8, hit: "knock", launch: [0.6, 1.25] },
+    last: { start: 12, active: 5, total: 40, reach: 15.5, arc: 85, corr: 0.15, down: 0.8, hit: "knock", launch: [0.6, 1.25], pin: 48 },
   },
   combo: {
     swing: { hold: 15, auto: true, noDash: true },
@@ -137,6 +139,6 @@ export const STAGE = {
   },
   dive: {
     swing: { speed: 3.9, approach: 46 },
-    last: { start: 11, active: 5, total: 40, reach: 15, arc: 85, corr: 0.2, down: 1.7, hit: "knock", launch: [0.9, 1.1] },
+    last: { start: 11, active: 5, total: 40, reach: 15, arc: 85, corr: 0.2, down: 1.7, hit: "knock", launch: [0.9, 1.25], pin: 48 },
   },
 } as const;

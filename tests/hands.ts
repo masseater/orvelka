@@ -1,0 +1,235 @@
+import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
+import { ST, type Fighter, isReacting, meleeOf, spec } from "../src/sim/state.ts";
+import { type ActionDef, CARDS, MACHINES, isMelee, meleeBy, stretchOf } from "../src/tuning.ts";
+import { type Rig, rig } from "./drive.ts";
+
+type Way = -1 | 0 | 1;
+type Part = "初段" | "中段" | "締め" | "単発" | "射撃" | "覚醒技";
+type End = "強制ダウン" | "受け身" | "倒れる" | "抜ける" | "当たらない";
+export interface Tale {
+  parts: readonly Part[];
+  end: End;
+  dmg: number;
+  held: number;
+}
+
+const LEAN: Record<string, readonly [Way, Way]> = { n: [0, 0], f: [0, 1], s: [1, 0], b: [0, -1], d: [0, 0] };
+const TAP = 4;
+const BEAT = 9;
+const PATIENCE = 140;
+const SPRAY = 100;
+const TANK = 5;
+const BLAZE = 1;
+
+export class Hand {
+  readonly r: Rig;
+  readonly late: number;
+  private readonly walks: Way;
+  readonly parts: Part[] = [];
+  dmg = 0;
+  private at = 0;
+  private from = 0;
+  private last = 0;
+  private seen = 0;
+  private way: Way = 1;
+  private caught = false;
+  private spray = false;
+  private slipped: End | "" = "";
+
+  constructor(machine: number, late: number, gap: number, prior: number, walks: Way) {
+    this.late = late;
+    this.walks = walks;
+    this.r = rig([machine, null, TANK, null], { dist: gap });
+    Object.assign(this.me, { x: 0, target: 2, superUsed: 1 });
+    Object.assign(this.foe, { x: 0, target: 0, hp: 9999, hpMax: 9999, downValue: prior });
+  }
+  get me(): Fighter { return this.r.w.fighters[0]!; }
+  get foe(): Fighter { return this.r.w.fighters[1]!; }
+  get apart(): number { return Math.hypot(this.me.x - this.foe.x, this.me.z - this.foe.z); }
+  private get main(): ActionDef {
+    const { main } = spec(this.me).actions;
+    return main[this.me.mode] ?? main[0]!;
+  }
+  get light(): boolean { return (this.main.spawns![0]!.shot.flinch ?? 1) < 1; }
+  get over(): boolean { return this.foe.yellow > 0 || this.slipped !== "" || this.at > 900; }
+
+  private squirm(): number {
+    if (!this.caught) return packPad({ x: this.walks, y: 0, btn: 0 });
+    if (this.foe.yellow) return NEUTRAL;
+    return packPad({ x: this.at % 4 < 2 ? -1 : 1, y: 0, btn: this.at % 4 < 2 ? BTN.jump : 0 });
+  }
+  private partOf(id: string): Part {
+    const { def, weapon } = CARDS.get(id)!;
+    if (weapon === "super") return "覚醒技";
+    if (!isMelee(def)) return def.blow ? "単発" : "射撃";
+    const last = def.stages.length - 1;
+    if (!last) return "単発";
+    const stage = this.me.mk && meleeOf(this.me)!.id === id ? this.me.mStage : 0;
+    return stage === 0 ? "初段" : stage === last ? "締め" : "中段";
+  }
+  private trigger(): number {
+    if (!this.spray) return 0;
+    return this.main.loop || this.at % BEAT < TAP ? BTN.shot : 0;
+  }
+  tick(btn = 0, x: Way = 0, y: Way = 0): void {
+    const { r, me, foe } = this;
+    const n = r.log.length;
+    r.step([packPad({ x, y, btn: btn | this.trigger() }), NEUTRAL, this.squirm(), NEUTRAL]);
+    this.at++;
+    for (const e of r.log.slice(n)) if (e.t === "hit" && e.a === foe.slot) {
+      if (!this.parts.length) this.from = this.at;
+      this.parts.push(this.partOf(e.s.split("|")[0]!));
+      this.dmg += e.v;
+      this.last = this.at;
+    }
+    this.caught ||= this.parts.length > 0 && isReacting(foe);
+    if (!this.caught || this.over || me.hp <= 0) return;
+    this.last = this.at;
+    if (foe.st === ST.ukemi) this.slipped = "受け身";
+    else if (foe.st === ST.down) this.slipped = "倒れる";
+    else if (!isReacting(foe)) this.slipped = "抜ける";
+  }
+  rest(frames: number, x: Way = 0, y: Way = 0): void {
+    for (let i = 0; i < frames; i++) this.tick(0, x, y);
+  }
+  tap(btn: number, x: Way = 0, y: Way = 0): void {
+    this.seen = this.parts.length;
+    for (let i = 0; i < TAP; i++) this.tick(btn, x, y);
+  }
+  shoot(): void {
+    this.spray = this.light;
+    this.tap(BTN.shot);
+    for (let i = 0; i < SPRAY && this.spray && !this.caught; i++) this.tick();
+  }
+  strike(key: string): void {
+    const [x, y] = LEAN[key]!;
+    this.tap(BTN.melee, (x * this.way) as Way, y);
+  }
+  crown(): void {
+    Object.assign(this.me, { burst: BLAZE, burstLeft: 900, superUsed: 0 });
+    this.tap(BTN.burst);
+    for (let i = 0; i < 300 && !this.over && (this.me.act || this.r.w.shots.some((s) => s.owner === this.me.slot)); i++) this.tick();
+  }
+  hop(): void {
+    this.way = -this.way as Way;
+    for (const x of [this.way, 0, this.way] as const) this.rest(3, x);
+  }
+  dash(): void {
+    for (const btn of [BTN.jump, 0, BTN.jump]) for (let i = 0; i < 3; i++) this.tick(btn, 0, 1);
+  }
+  close(key: string): void {
+    const d = meleeBy(this.me.machine, key);
+    for (let i = 0; i < 90 && !this.over && this.apart > stretchOf(d) * 0.8; i++) this.tick(0, 0, 1);
+  }
+  sees(): boolean {
+    for (let i = 0; i < PATIENCE && !this.over; i++) {
+      if (this.caught && this.parts.length > this.seen) {
+        this.rest(this.late);
+        this.spray = false;
+        return !this.over;
+      }
+      this.tick();
+    }
+    return false;
+  }
+  finish(key: string): boolean {
+    this.strike(key);
+    for (let i = TAP; i < 400 && !this.over && (this.me.mk || i <= 12); i++) {
+      const d = meleeOf(this.me);
+      const s = d?.stages[this.me.mStage];
+      if (d && s && this.me.mStage === d.stages.length - 1 && this.me.mHits >= (s.hits ?? 1)) {
+        this.rest(this.late);
+        return !this.over;
+      }
+      this.tick(i % BEAT < TAP ? BTN.melee : 0);
+    }
+    return false;
+  }
+  tale(): Tale {
+    for (let i = 0; i < 90 && !this.over && this.parts.length; i++) this.tick();
+    const { parts, dmg, foe } = this;
+    return { parts, dmg, end: !parts.length ? "当たらない" : foe.yellow ? "強制ダウン" : this.slipped || "抜ける", held: parts.length ? this.last - this.from : 0 };
+  }
+}
+
+export interface Play {
+  name: string;
+  from: number | "d" | "s";
+  prior?: number;
+  only?: "b";
+  within?: number;
+  spares?: readonly string[];
+  go: (h: Hand) => void;
+  fine: (t: Tale) => boolean;
+}
+const lastOf = (t: Tale): Part | undefined => t.parts.at(-1);
+const settled = (t: Tale): boolean => t.end === "強制ダウン" && lastOf(t) !== "初段" && lastOf(t) !== "中段";
+const ends = (part: Part) => (t: Tale): boolean => lastOf(t) === part;
+const loop = (key: string) => (h: Hand): void => {
+  h.strike(key);
+  while (h.sees()) {
+    h.hop();
+    h.strike(key);
+  }
+};
+const then = (open: (h: Hand) => void, next: (h: Hand) => void) => (h: Hand): void => {
+  open(h);
+  if (h.sees()) next(h);
+};
+const full = (key: string) => (h: Hand): void => {
+  h.hop();
+  h.finish(key);
+};
+const volley = (h: Hand): void => {
+  h.dash();
+  h.shoot();
+  h.sees();
+};
+const lunge = (h: Hand): void => {
+  h.dash();
+  h.close("d");
+  h.strike("d");
+};
+const ended = (key: string, next: (h: Hand) => void) => (h: Hand): void => {
+  if (h.finish(key)) next(h);
+};
+const shot = (h: Hand): void => h.shoot();
+const burst = (h: Hand): void => h.crown();
+const crowned = (t: Tale): boolean => t.end === "強制ダウン" && lastOf(t) === "覚醒技";
+const hit = (key: string) => (h: Hand): void => h.strike(key);
+
+export const PLAYS: readonly Play[] = [
+  { name: "横が当たるたびに、ステップして横", from: 24, go: loop("s"), fine: (t) => t.end === "強制ダウン" && t.parts.length > 2 },
+  { name: "横が当たったら、ステップして横を出し切る", from: 24, go: then(hit("s"), full("s")), fine: settled },
+  { name: "相方の射撃が当たった敵に、横からステップして横を出し切る", from: 24, prior: 2, go: then(hit("s"), full("s")), fine: settled },
+  { name: "Nが当たったら、ステップしてNを出し切る", from: 24, go: then(hit("n"), full("n")), fine: settled },
+  { name: "Nを出し切って、主射", from: 24, go: ended("n", volley), fine: ends("射撃") },
+  { name: "横を出し切って、主射", from: 24, go: ended("s", volley), fine: ends("射撃") },
+  { name: "前格が当たったら、主射", from: 24, go: then(hit("f"), volley), fine: ends("射撃") },
+  { name: "後格が当たったら、主射", from: 24, only: "b", go: then(hit("b"), volley), fine: ends("射撃") },
+  { name: "ダッシュ格闘が当たったら、主射", from: 90, go: then(lunge, volley), fine: ends("射撃") },
+  { name: "ダッシュ格闘が当たったら、横を出し切る", from: 90, go: then(lunge, full("s")), fine: settled },
+  { name: "覚醒技", from: 60, go: burst, fine: crowned },
+  { name: "横が当たったら、覚醒技", from: 24, within: 12, go: then(hit("s"), burst), fine: crowned },
+  { name: "横を出し切って、覚醒技", from: 24, within: 12, spares: ["limpet", "semaphore", "skipjack"], go: ended("s", burst), fine: crowned },
+  { name: "主射が当たったら、覚醒技", from: 70, within: 12, spares: ["limpet"], go: then(shot, burst), fine: crowned },
+  { name: "主射が当たるたびに、主射", from: 120, go: (h) => { h.shoot(); while (h.sees()) { if (!h.light) h.dash(); h.shoot(); } }, fine: settled },
+  { name: "主射が当たったら、ダッシュ格闘", from: "d", go: then(shot, (h) => { lunge(h); h.sees(); }), fine: ends("単発") },
+  { name: "主射が当たったら、横を出し切る", from: "s", go: then(shot, (h) => { h.dash(); h.close("s"); h.finish("s"); }), fine: ends("締め") },
+];
+
+const USUAL = 0.8;
+export const LATES = [4, 8, 12, 16, 20, 24, 28, 32] as const;
+export function suits(machine: number, p: Play): boolean {
+  const { id, melee } = MACHINES[machine]!;
+  return !p.spares?.includes(id) && (!p.only || isMelee(melee[p.only]));
+}
+export function act(machine: number, late: number, p: Play, walks: Way = 0): Tale {
+  const h = new Hand(machine, late, typeof p.from === "number" ? p.from : stretchOf(meleeBy(machine, p.from)) * USUAL, p.prior ?? 0, walks);
+  p.go(h);
+  return h.tale();
+}
+export function slackOf(machine: number, p: Play): number {
+  const at = LATES.findIndex((late) => !p.fine(act(machine, late, p)));
+  return at < 0 ? LATES.at(-1)! : at ? LATES[at - 1]! : 0;
+}

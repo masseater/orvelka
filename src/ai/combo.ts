@@ -1,10 +1,12 @@
-import { SYSTEM, forksOf, isMelee, leaveOf, meleeBy, type ActionDef, type Fork, type MeleeDef, type MeleeStage } from "../tuning.ts";
+import { pile } from "../sim/hit.ts";
+import { SYSTEM, forksOf, isMelee, leaveOf, meleeBy, type ActionDef, type Fells, type Fork, type MeleeDef, type MeleeStage } from "../tuning.ts";
 
 interface Blow {
   at: number;
   dmg: number;
   corr: number;
   down: number;
+  fells?: Fells | undefined;
 }
 export interface Stroke {
   blows: readonly Blow[];
@@ -41,9 +43,9 @@ function blowsOf(s: MeleeStage, from: number): Blow[] {
   const n = s.reach > 0 ? (s.hits ?? 1) : 0;
   const cuts = Array.from({ length: n }, (_, i) => {
     const q = i === n - 1 ? { ...s, ...s.end } : s;
-    return { at: from + s.start + i * ((s.every ?? 0) + holdOf(s)), dmg: q.dmg, corr: q.corr, down: q.down };
+    return { at: from + s.start + i * ((s.every ?? 0) + holdOf(s)), dmg: q.dmg, corr: q.corr, down: q.down, fells: q.fells };
   });
-  return [...cuts, ...(s.spawns ?? []).filter((q) => q.shot.dmg > 0).map((q) => ({ at: from + s.start + q.at + 2, dmg: q.shot.dmg, corr: q.shot.corr, down: q.shot.down }))].toSorted((a, b) => a.at - b.at);
+  return [...cuts, ...(s.spawns ?? []).filter((q) => q.shot.dmg > 0).map((q) => ({ at: from + s.start + q.at + 2, dmg: q.shot.dmg, corr: q.shot.corr, down: q.shot.down, fells: q.shot.fells }))].toSorted((a, b) => a.at - b.at);
 }
 
 function melee(d: MeleeDef, from: number, count: number): Stroke {
@@ -59,7 +61,7 @@ function melee(d: MeleeDef, from: number, count: number): Stroke {
 }
 
 function action(a: ActionDef): Stroke {
-  const blows = a.blow ? blowsOf(a.blow, 0) : (a.spawns ?? []).filter((s) => s.shot.dmg > 0).map((s) => ({ at: s.at + 2, dmg: s.shot.dmg, corr: s.shot.corr, down: s.shot.down }));
+  const blows = a.blow ? blowsOf(a.blow, 0) : (a.spawns ?? []).filter((s) => s.shot.dmg > 0).map((s) => ({ at: s.at + 2, dmg: s.shot.dmg, corr: s.shot.corr, down: s.shot.down, fells: s.shot.fells }));
   return { blows, free: a.noDash ? a.total : blows.reduce((n, b) => Math.max(n, b.at), a.start) + 2, bound: a.noDash === true };
 }
 
@@ -88,7 +90,7 @@ export function land(s: Stroke, v: Wound, calm: number): Wound {
     hp -= dmg;
     taken += dmg;
     corr = Math.min(1 - D.floor, corr + b.corr);
-    down += b.down;
+    down = pile(down, b.down, b.fells);
     if (hp > 0 && down < D.downLimit) continue;
     gain += (hp > 0 ? FELL : FINISH) * safe;
     at = v.at + (s.bound ? s.free : b.at + 2);

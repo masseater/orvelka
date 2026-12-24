@@ -192,6 +192,7 @@ export class Motion {
   private hitNow = false;
   private entry: Entry = { st: 0, fall: 0, speed: 0, tumble: 0, spin: 0, grounded: true };
   private blow: Blow = { ahead: -1, across: 0, k: 1 };
+  private level = 0;
   private yaw = 0;
   private yawV = 0;
   private way = 0;
@@ -321,12 +322,13 @@ export class Motion {
       veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry, load: load ? tow.tip : null, bound: this.bound,
     };
     const sight = this.sight(w, f, target && alive(target) ? target : undefined);
+    if (!f.mk || !f.mHits) this.level = sight.p;
     const goal = zero();
     const plan = stance(goal, ctx);
     const hands: Hands = { R: null, L: null, two: 0, firm: false };
     const { id } = this.rig.model;
     const prey = this.prey(f, target && alive(target) ? target : null, target && other?.(target.slot));
-    const deed = this.show ? present(goal, hands, s, id, this.show) : f.st === ST.morph ? null : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, aimY: sight.y, aimP: sight.p, jolt: this.jolt, speed, ahead, across: side, swoop: this.dive(f, target && alive(target) ? target : undefined, floor), ...prey });
+    const deed = this.show ? present(goal, hands, s, id, this.show) : f.st === ST.morph ? null : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, aimY: sight.y, aimP: f.mk ? this.level : sight.p, jolt: this.jolt, speed, ahead, across: side, swoop: this.dive(f, target && alive(target) ? target : undefined, floor), ...prey });
     this.deed = deed;
     if (jumped) this.lead?.reset();
     this.lead?.tick(f, deed?.heft, still);

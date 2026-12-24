@@ -601,7 +601,7 @@ function chase(w: World, f: Fighter, speed: number, bend: number): number {
   return dist;
 }
 
-const tail = (f: Fighter, s: MeleeStage): MeleeStage => (s.hits && f.mHits === s.hits - 1 ? { ...s, ...s.end } : s);
+const tail = (f: Fighter, s: MeleeStage, at: number): MeleeStage => (s.hits && (f.mHits === s.hits - 1 || f.af + s.every! >= at + s.active) ? { ...s, ...s.end } : s);
 
 function enter(w: World, f: Fighter, d: MeleeDef, stage: number, near: number): void {
   f.mPhase = 1;
@@ -669,7 +669,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   }
   const s = d.stages[f.mStage]!;
   const { at, past, end } = beat(f);
-  const heavy = s.hit === "hard" || (f.mStage > 0 && f.mStage === d.stages.length - 1);
+  const heavy = s.hit === "hard" || s.hit === "bounce" || (f.mStage > 0 && f.mStage === d.stages.length - 1);
   if (f.af === Math.max(1, at - SWING.warn)) emit(w, "swing", f, heavy ? 3 : Math.min(f.mStage, 1), d.id);
   const leg = legOf(d, f.mStage);
   if (leg) ride(w, f, s, leg, at, past);
@@ -677,7 +677,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   for (const q of s.spawns ?? []) if (f.af === at + q.at) fire(w, f, q, d.id, 1, goalOf(w, f));
   if (s.reach > 0 && f.af >= at && f.af < at + s.active && (s.hits ? (f.af - at) % (s.every ?? 99) === 0 && f.mHits < s.hits : f.mHits === 0)) {
     const from = s.far ? { x: f.aimX, y: f.aimY, z: f.aimZ, yaw: atan2(f.aimX - f.x, f.aimZ - f.z) } : f;
-    if (swingHit(w, from, f, tail(f, s), hits, heavy, d.id, scale, s.far)) f.mHits++;
+    if (swingHit(w, from, f, tail(f, s, at), hits, heavy, d.id, scale, s.far)) f.mHits++;
   }
   if (f.af >= past && (d.auto || f.next === CHAIN) && f.mHits > 0 && f.mStage + 1 < d.stages.length) {
     f.actTrack = 1;
@@ -814,7 +814,10 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const slam = d !== undefined && f.grounded === 1 && (diving || (was > d.from + 1 && len2(f.vx, f.vz) > DIVE.live));
   if (blow && f.mHits < most && (slam || (f.af >= blow.start && f.af < blow.start + blow.active && (!blow.hits || (f.af - blow.start) % (blow.every ?? 99) === 0)))) {
     if (f.af === blow.start || blow.hits) emit(w, "swing", f, 3, a.id);
-    if (swingHit(w, f, f, tail(f, blow), hits, true, a.id)) f.mHits++;
+    if (swingHit(w, f, f, tail(f, blow, blow.start), hits, true, a.id)) {
+      f.mHits++;
+      if (blow.hits) f.actTrack = 1;
+    }
   }
   const stopped = a.move === "stop" || f.actTurned === 1;
   if (stopped && f.st === ST.act) {
@@ -869,8 +872,10 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
           f.dirZ = b.fz;
         }
         const rise = f.vy;
-        const dist = chase(w, f, g.speed * speedRate(f), g.bend ?? G.bend);
-        if (dist < (d?.gap ?? G.foe.stop)) drag(f, G.foe.brake);
+        const v = g.speed * speedRate(f);
+        const dist = chase(w, f, v, blow?.hits && f.mHits > 0 ? SWING.turn : g.bend ?? G.bend);
+        const ahead = f.actTrack ? (mark.x - f.x) * f.dirX + (mark.z - f.z) * f.dirZ : dist;
+        drag(f, clamp((ahead - (d?.gap ?? G.foe.stop)) / v, G.foe.brake, 1));
         if (g.lift) {
           const k = (f.af - g.from) / (g.to - g.from);
           f.vy = g.lift * (1 - k * (d ? 1 : G.leap));

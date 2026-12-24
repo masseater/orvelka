@@ -25,7 +25,7 @@ export default rules({
     side: slide({ start: 8, total: 26, use: { for: "flee", at: [0, 400], weight: 0.7 }, slip: 0.95, mode: { toggle: true }, glide: { from: 2, to: 18, speed: 3, toward: "lever", lift: 0.1 } }),
   }),
   chargeShot: call({ start: 8, total: 30, ammo: { max: 1, reload: 480 }, use: { for: "setup", at: [60, 300], weight: 1.9 }, slip: 0.97, assist: { unit: "barge", style: "follow", act: "kedge.chargeShot", from: [11, 15, -2], hp: 1, stay: 480, shots: 4, speed: 3.4, with: ["main.a", "main.b"], shot: { shot: "beam", dmg: 43, speed: 6, home: 0.42, corr: 0.2, down: 1.2 }, twin: true } }),
-  super: drone({ start: 26, total: 60, n: 6, speed: 0, home: 0, radius: 2.4, look: "drone", shots: 7, child: { shot: "beam", dmg: 33, home: 0.5 }, each: { from: [[-27, 14, -3], [-18, 16, -3], [-9, 18, -3], [9, 18, -3], [18, 16, -3], [27, 14, -3]], delay: [14, 19, 24, 34, 39, 44] }, use: { for: "setup", at: [40, 300], weight: 1 }, armor: { from: 1, to: 26 }, noDash: true }),
+  super: drone({ start: 24, total: 58, n: 6, speed: 0, home: 0, radius: 2.4, look: "drone", shots: 7, child: { shot: "beam", dmg: 33, down: 0.13, home: 0.5 }, each: { from: [[-27, 14, -3], [-18, 16, -3], [-9, 18, -3], [9, 18, -3], [18, 16, -3], [27, 14, -3]], delay: [10, 15, 20, 30, 35, 40] }, use: { for: "setup", at: [40, 300], weight: 1 }, armor: { from: 1, to: 26 }, noDash: true }),
   routes: [
     ["sub", "fire", ["main"], "a"],
     ["spShot", "fire", ["main"], "a"],
