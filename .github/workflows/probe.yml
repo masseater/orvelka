@@ -17,6 +17,7 @@ jobs:
     steps:
       - run: |
           for _ in 1 2 3; do timeout 90 sh -c 'sudo apt-get update -qq && apt-get download -qq fonts-ipafont-gothic' && break; done
+          mkdir -p "$HOME/.local/share/fonts"
           dpkg-deb -x fonts-ipafont-gothic_*.deb "$HOME/.local/share/fonts"
           fc-list | grep IPAGothic
         working-directory: ${{ runner.temp }}
