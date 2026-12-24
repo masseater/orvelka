@@ -29,9 +29,10 @@ jobs:
     needs: list
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         part: ${{ fromJSON(needs.list.outputs.parts) }}
-    runs-on: ${{ matrix.part < 5 && 'macos-26' || 'macos-15' }}
+    runs-on: ${{ contains(fromJSON('[0,2,4,6,8,10,12]'), matrix.part) && 'macos-26' || 'macos-15' }}
     timeout-minutes: 90
     steps:
       - run: |
@@ -56,4 +57,4 @@ jobs:
       - run: tar cf "part-$PART.tar" -C drawn .
         env:
           PART: ${{ matrix.part }}
-      - { uses: actions/upload-artifact@v7, with: { path: "part-${{ matrix.part }}.tar", archive: false } }
+      - { uses: actions/upload-artifact@v7, with: { path: "part-${{ matrix.part }}.tar", archive: false, retention-days: 5 } }

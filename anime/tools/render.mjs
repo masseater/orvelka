@@ -35,7 +35,7 @@ console.log(`part ${o.part}: ${mine.length} cuts, ${mine.reduce((n, c) => n + c.
 const book = [];
 for (const c of mine) {
   const list = Array.from({ length: c.frames }, (_, i) => i).filter((i) => i % (plan.step ?? 1) === 0);
-  const ff = spawn(o.ffmpeg, ["-y", "-v", "error", "-f", "image2pipe", "-c:v", "png", "-r", String(24 / (plan.step ?? 1)), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", String(plan.crf ?? 8), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", `${o.out}/${c.id}.mkv`], { stdio: ["pipe", "inherit", "inherit"] });
+  const ff = spawn(o.ffmpeg, ["-y", "-v", "error", "-f", "image2pipe", "-c:v", "png", "-r", String(24 / (plan.step ?? 1)), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", String(plan.crf ?? 12), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", `${o.out}/${c.id}.mkv`], { stdio: ["pipe", "inherit", "inherit"] });
   const done = new Promise((ok, no) => ff.on("close", (code) => (code ? no(new Error(`ffmpeg ${code}`)) : ok())));
   const t = Date.now();
   for (const i of list) {
