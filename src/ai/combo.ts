@@ -1,5 +1,6 @@
 import { pile } from "../sim/hit.ts";
-import { CARDS, MACHINES, SYSTEM, finishes, forkAt, forksOf, isMelee, leaveOf, meleeBy, trunk, turnsOf, type ActionDef, type Fells, type Fork, type MeleeDef, type MeleeKey, type MeleeStage } from "../tuning.ts";
+import { LASER_TICK } from "../sim/shots.ts";
+import { CARDS, MACHINES, SYSTEM, finishes, forkAt, forksOf, isMelee, leaveOf, meleeBy, trunk, turnsOf, type ActionDef, type Fells, type Fork, type MeleeDef, type MeleeKey, type MeleeStage, type Spawn } from "../tuning.ts";
 
 export interface Blow {
   at: number;
@@ -69,9 +70,20 @@ function meleeStroke(d: MeleeDef, from: number, count: number): Stroke {
   return { blows, doneAt: t + rest, cannotCancel: d.noDash === true };
 }
 
+function shotHits({ at, shot }: Spawn): Blow[] {
+  const { kind, life, child, shots = 1, delay = 0, every = LASER_TICK } = shot;
+  const { dmg, corr, down, fells } = child ?? shot;
+  const n = kind === "laser" ? Math.floor(life / every) : child ? shots : 1;
+  return dmg > 0 ? Array.from({ length: n }, (_, i) => ({ at: at + 2 + (child ? delay : 0) + i * every, dmg, corr, down, fells })) : [];
+}
+
+const felledByLast = (blows: readonly Blow[]): Blow[] => blows.map((b, i) => (b.fells === "must" && i < blows.length - 1 ? { ...b, fells: "never" } : b));
+
 function actionStroke(a: ActionDef): Stroke {
-  const blows = a.blow ? swingAndShotHits(a.blow, 0) : (a.spawns ?? []).filter((s) => s.shot.dmg > 0).map((s) => ({ at: s.at + 2, dmg: s.shot.dmg, corr: s.shot.corr, down: s.shot.down, fells: s.shot.fells }));
-  return { blows, doneAt: a.noDash ? a.total : blows.reduce((n, b) => Math.max(n, b.at), a.start) + 2, cannotCancel: a.noDash === true };
+  const spawns = a.spawns ?? [];
+  const blows = a.blow ? swingAndShotHits(a.blow, 0) : felledByLast(spawns.flatMap(shotHits).toSorted((p, q) => p.at - q.at));
+  const lastShotAt = spawns.reduce((n, { at, shot }) => Math.max(n, shot.dmg > 0 ? at + 2 + (shot.kind === "laser" ? shot.life : 0) : 0), a.start);
+  return { blows, doneAt: a.noDash ? a.total : (a.blow ? blows.reduce((n, b) => Math.max(n, b.at), a.start) : lastShotAt) + 2, cannotCancel: a.noDash === true };
 }
 
 const STROKES = new Map<string, Stroke>();

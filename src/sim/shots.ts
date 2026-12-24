@@ -6,7 +6,7 @@ import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, heartOf, nextId, serial, spec } from "./state.ts";
 
 const { drone: DRONE, mine: MINE, boomerang: BOOMERANG, skim: SKIM, pool: POOL, roll: WALL } = SYSTEM.shot;
-const TICK = 3;
+export const LASER_TICK = 3;
 
 export type Flight = Pick<Shot, "spec" | "track" | "age" | "x" | "y" | "z" | "vx" | "vy" | "vz">;
 export const reachOf = (s: Pick<Shot, "spec" | "age">): number => s.spec.radius + (s.spec.grow ?? 0) * s.age;
@@ -425,7 +425,7 @@ function entry(ax: number, ay: number, az: number, bx: number, by: number, bz: n
 const BODY = SYSTEM.body.hurt;
 
 const FIXED: readonly string[] = ["mine", "fog", "pool"];
-const ticks = ({ spec, age }: Shot): boolean => spec.kind === "laser" && age + (spec.every ?? TICK) <= spec.life;
+const ticks = ({ spec, age }: Shot): boolean => spec.kind === "laser" && age + (spec.every ?? LASER_TICK) <= spec.life;
 
 function coming(s: Shot, v: Fighter): boolean {
   const { kind, child, shots = 1, life, blast = 0 } = s.spec;
@@ -582,7 +582,7 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
   }
   if (turns(o, sp)) o.yaw = atan2(s.vx, s.vz);
   const long = Math.min(SYSTEM.shot.laserLength, s.length + s.after + s.spec.speed);
-  const tick = s.age % (s.spec.every ?? TICK) === 0;
+  const tick = s.age % (s.spec.every ?? LASER_TICK) === 0;
   const near = ray(w, s, { x: s.x, y: s.y, z: s.z }, s.vy, long, tick);
   s.length = near.long;
   s.after = 0;

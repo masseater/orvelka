@@ -152,7 +152,8 @@ function threatOfShot(s: Shot): Threat {
     : { ...flat, kind: k === "mine" || (k === "shot" && !s.spec.speed) ? "mine" : k === "laser" ? "beam" : "shot", radius: reachOf(s), homing: s.track ? homeOf(s) : 0, ...lungeOf(s), endsIn: 0 };
 }
 
-const foeBeingCutBy = (f: Fighter): number => (f.mHits + f.mStage > 0 && (f.mk !== "" || f.act?.weapon === "melee") ? f.mark : -1);
+const usesSuper = (f: Fighter): boolean => (f.act ?? meleeOf(f)) === spec(f).actions.super;
+const foeBeingCutBy = (f: Fighter): number => (usesSuper(f) || (f.mHits + f.mStage > 0 && (f.mk !== "" || f.act?.weapon === "melee")) ? f.mark : -1);
 const mateOf = (f: Fighter): Mate => ({ slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, st: f.st, grounded: f.grounded, yellow: f.yellow, boost: f.boost, hp: f.hp, target: f.target, order: f.order, cutting: foeBeingCutBy(f) });
 
 function turnsByLever({ st, act, input }: Fighter): boolean | undefined {

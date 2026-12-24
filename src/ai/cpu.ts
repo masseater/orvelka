@@ -396,7 +396,7 @@ export class Cpu {
     if (foe.untouchable || foe.st === ST.down || !scene.redLock) mind.autofireLeft = 0;
     if (me.mk) return this.swing(w, me, scene, seen);
     if (me.st === ST.act && me.act) return this.endAction(w, me, scene, seen);
-    return this.reloadMain(w, me) ?? this.attack(w, me, scene) ?? (flying ? this.fly(w, me, scene, seen) : this.move(w, me, scene, seen));
+    return this.reloadMain(w, me) ?? this.attack(w, me, scene, seen) ?? (flying ? this.fly(w, me, scene, seen) : this.move(w, me, scene, seen));
   }
 
   private reloadMain(w: Place, me: Fighter): number | undefined {
@@ -901,12 +901,12 @@ export class Cpu {
     return this.decides(`notice opening ${foe.slot}.${foe.since}`, this.skill.punishesOpenings * this.tacticWeights.punishing * (opening.isLanding ? 1 - foe.boostLeft * this.weights.tempo.doubtsLandingWithBoostLeft : 1)) ? opening : null;
   }
 
-  private attack(w: Place, me: Fighter, scene: Scene): number | undefined {
+  private attack(w: Place, me: Fighter, scene: Scene, seen: Sight): number | undefined {
     const skill = this.skill;
     const W = this.weights.tempo;
     const mind = this.mind;
     if (!this.chordIsSettled(me) || me.st === ST.burst) return undefined;
-    const burst = this.burstOrSuper(me, scene);
+    const burst = this.burstOrSuper(me, scene, seen);
     if (burst !== undefined) return burst;
     if (me.st === ST.land) return this.cutsLandingShort(w, me, scene) ? this.fireCharge(me) : undefined;
     if (me.st === ST.step && me.sf < W.stepBeforeFiring) return undefined;
@@ -977,13 +977,13 @@ export class Cpu {
     return this.perform(me, chargeShotOf(me));
   }
 
-  private burstOrSuper(me: Fighter, scene: Scene): number | undefined {
+  private burstOrSuper(me: Fighter, scene: Scene, seen: Sight): number | undefined {
     const skill = this.skill;
     const mind = this.mind;
     if (me.st === ST.act || me.st === ST.land || me.st === ST.morph || !scene.redLock || scene.foe.untouchable) return undefined;
     if (me.burstLeft > 0) {
       if (me.superUsed) return undefined;
-      return this.superLands(me, scene) && this.decides(`super ${me.burstLeft >> 6}`, 0.5 * skill.punishesOpenings) ? padOf(0, 0, BTN.burst) : undefined;
+      return this.superPaysOff(me, scene, seen) && this.decides(`super ${me.burstLeft >> 6}`, skill.punishesOpenings) ? padOf(0, 0, BTN.burst) : undefined;
     }
     if (scene.own.burstGauge < 50 || mind.burstRetryIn > 0) return undefined;
     const W = this.weights.burst;
@@ -996,14 +996,23 @@ export class Cpu {
     return padOf(0, 0, BTN.burst);
   }
 
-  private superLands(me: Fighter, scene: Scene): boolean {
+  private superStroke(me: Fighter, scene: Scene): Stroke {
+    const last = spec(me).actions.super;
+    const stroke = strokeOf(last);
+    return delayed(stroke, (isMelee(last) ? arrival(last, scene.distance, rushRate(me)) : framesToHit(PLAYS.get(last.id)!, scene)) - stroke.blows[0]!.at);
+  }
+
+  private superPaysOff(me: Fighter, scene: Scene, seen: Sight): boolean {
     const { distance, foe, opening } = scene;
     const last = spec(me).actions.super;
     const play = PLAYS.get(last.id);
-    if (play?.aim === "setup") return !scene.underFire && distance >= play.near && distance <= play.far;
-    if (!opening) return false;
-    if (!isMelee(last)) return framesToHit(play!, scene) <= Math.max(limp(foe) ? firesAt(last) + SYSTEM.react.superHold : 0, opening.to + 6);
-    return distance < last.track && (limp(foe) || arrival(last, distance, rushRate(me)) <= opening.to + 6);
+    if (this.leavesToMate(scene) || distance < (play?.near ?? 0) || distance > (isMelee(last) ? last.track : play!.far)) return false;
+    const stroke = this.superStroke(me, scene);
+    const due = stroke.blows[0]!.at;
+    const isCaught = limp(foe) ? isMelee(last) || due <= firesAt(last) + SYSTEM.react.superHold : opening !== null && due <= opening.to + 6;
+    if (!isCaught && (play?.aim !== "setup" || scene.underFire)) return false;
+    const odds = opening?.isLanding ? 1 - foe.boostLeft * this.weights.tempo.doubtsLandingWithBoostLeft : 1;
+    return afterHits(stroke, foe.wound, this.comboTime(me, seen)).gain * odds >= this.weights.burst.superWorth;
   }
 
   private endAction(w: Place, me: Fighter, scene: Scene, seen: Sight): number {
@@ -1130,6 +1139,7 @@ export class Cpu {
       const open = play.charged || routeOpen(me, play.key);
       bag.push([() => (open ? this.perform(me, play) : NEUTRAL), valueAfter(play.key, 0, open ? strokeOf(play.def) : delayed(strokeOf(play.def), untilFinish), me.boost)]);
     }
+    if (me.burstLeft > 0 && !me.superUsed) bag.push([() => padOf(0, 0, BTN.burst), valueAfter("super", 0, this.superStroke(me, scene), me.boost)]);
     const best = bag.reduce((n, [, v]) => Math.max(n, v), 0);
     const tolerance = this.weights.combo.acceptsDamageBelowBest + 80 * (1 - skill.avoidsWaste);
     const pick = this.pickWeighted(bag.map(([go, v]): [() => number, number] => [go, Math.max(0, v - best + tolerance)]), untilFinish ? this.rollOf(`combo ${me.mStage}.${me.mk}.${foeWound.taken}`) : undefined);

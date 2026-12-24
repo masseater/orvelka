@@ -20,7 +20,7 @@ const weights = {
   flying: { needsBoostForFrames: 70, takesOffWhenFar: 1.5, takesOffWhenNear: 0.9, takesOffUnderFire: 0.7, looksAhead: 84, facesFoe: 1.1, turningPenalty: 0.35, meleeArc: 1.3, keepsHeadingFor: 16, keepsHeadingForSpread: 18, fliesFor: 31, fliesForSpread: 64, climbsWhenFar: 44, climbsWhenNear: 18, firstAttackWithin: 14, nextAttackAfter: 34 },
   landing: { justFalls: 0.4, justFallsPerWaste: 0.7, shootsThenFalls: 2.7, stepsFirst: 0.7, hopsFirst: 1, leapsFirst: 3, stepsOffLeap: 0.8, pool: 2.5, diverRestsUntilBoost: 0.6, keepsSkimmingWithin: 100, foeBusyForAtLeast: 14 },
   downed: { liesFor: 40, liesForSpread: 30, weakBelowHp: 0.55, burstsOutWhenWeak: 1, burstsOut: 0.35, recovers: 0.35, recoversEachFrame: 0.3, recoversInPlace: 0.2, foeWithin: 50 },
-  burst: { lowBelowHp: 0.48, eachFrameWhenFull: 0.006, eachFrameWhenHalf: 0.1, halfOnlyBelowBoost: 0.5 },
+  burst: { superWorth: 120, lowBelowHp: 0.48, eachFrameWhenFull: 0.006, eachFrameWhenHalf: 0.1, halfOnlyBelowBoost: 0.5 },
 };
 
 type Habits = { readonly [G in keyof typeof weights]?: Partial<(typeof weights)[G]> };
