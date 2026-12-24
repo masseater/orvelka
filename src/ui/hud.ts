@@ -3,9 +3,10 @@ import type { BattleView } from "../view/battle.ts";
 import { CAMERA } from "../view/camera.ts";
 import { Brush } from "./brush.ts";
 import { Chart, ROUND } from "./chart.ts";
+import { CHORD, Ensign } from "./ensign.ts";
 import { Forces } from "./forces.ts";
 import { CREST, Hull } from "./hull.ts";
-import { ALERT, BODY, GOLD, INK, SALT, SEA, SIDE, alpha } from "./palette.ts";
+import { ALERT, BODY, BURST, GOLD, INK, SALT, SEA, SIDE, alpha } from "./palette.ts";
 import { proclaim } from "./proclaim.ts";
 import { Rack } from "./rack.ts";
 import { Sights } from "./sights.ts";
@@ -26,6 +27,7 @@ export class Hud implements Billing {
   private readonly b: Brush;
   private rack: Rack;
   private hull: Hull;
+  private ensign: Ensign;
   private readonly forces: Forces;
   private readonly chart: Chart;
   private sights: Sights;
@@ -42,6 +44,7 @@ export class Hud implements Billing {
     this.b = new Brush(canvas.getContext("2d")!);
     this.rack = new Rack(this.b);
     this.hull = new Hull(this.b);
+    this.ensign = new Ensign(this.b);
     this.forces = new Forces(this.b);
     this.chart = new Chart(this.b);
     this.sights = new Sights(this.b);
@@ -50,7 +53,7 @@ export class Hud implements Billing {
   sit(slot: number): void {
     const { b } = this;
     this.slot = slot;
-    [this.rack, this.hull, this.sights, this.lookout] = [new Rack(b), new Hull(b), new Sights(b), new Lookout()];
+    [this.rack, this.hull, this.ensign, this.sights, this.lookout] = [new Rack(b), new Hull(b), new Ensign(b), new Sights(b), new Lookout()];
     this.notices = [];
   }
 
@@ -88,6 +91,7 @@ export class Hud implements Billing {
       }
       if (e.t === "deflect" && e.a === this.slot) this.notice("ハジイタ", "", SEA, 40);
     }
+    if (this.ensign.tick(me)) this.notice(me.ex >= 100 ? "ゼンカクセイ" : "ハンカクセイ", CHORD, BURST[me.burstType]!, 100);
     for (const n of this.notices) n.age++;
     this.notices = this.notices.filter((n) => n.age < n.life);
   }
@@ -124,7 +128,7 @@ export class Hud implements Billing {
         this.chart.draw(w, me, this.paint, view.viewers[this.index]!.follow.heading, Math.atan(Math.tan((CAMERA.fov * Math.PI) / 360) * (vw / vh)), 40 + ROUND, y);
       });
       part(460, 0, () => rack.draw(vw, vh, sights.covered));
-      if (alive(me)) part(-60, 360, () => hull.boost(me, vw, vh, sights.crossed, vh - rack.height - 34, vw - 400));
+      if (alive(me)) part(-60, 360, () => this.ensign.draw(me, hull.boost(me, vw, vh, sights.crossed, vh - rack.height - 34, vw - 400), vw, sights.crossed));
     }
     if (show >= 1) {
       sights.chain(vw, vh);

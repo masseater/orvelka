@@ -77,7 +77,7 @@ export class Sights {
     const foes = w.fighters.filter((f) => f.team !== me.team && alive(f)).map((f) => spot(f, 9)).filter((p) => p.front);
     const bar = vw / 2 - Math.min(316, vw * 0.24) - 14;
     this.covered = foes.some((p) => p.x > vw - 420 && p.x < vw + 40 && p.y > vh - rack - 60);
-    this.crossed = foes.some((p) => Math.abs(p.x - bar) < 80 && p.y > vh * 0.5 && p.y < vh * 0.94);
+    this.crossed = foes.some((p) => p.x > bar - 200 && p.x < bar + 80 && p.y > vh * 0.5 && p.y < vh * 0.94);
     this.notch.clear();
     const bearing = (o: { x: number; z: number }): number => Math.atan2(o.x - me.x, o.z - me.z) - heading;
     const hot = threats.filter((t) => t.kind !== "lock").map(bearing);

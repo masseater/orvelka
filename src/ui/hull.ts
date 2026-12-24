@@ -2,6 +2,7 @@ import { dashCost } from "../sim/fighter.ts";
 import { ST, type Fighter, spec } from "../sim/state.ts";
 import { BURSTS, SYSTEM } from "../tuning.ts";
 import type { Brush } from "./brush.ts";
+import type { Mast } from "./ensign.ts";
 import { ALERT, BODY, BURST, GOLD, INK, SALT, SEA, alpha } from "./palette.ts";
 import { LABEL } from "./rack.ts";
 import { STATES, type State, trace } from "./signs.ts";
@@ -46,11 +47,9 @@ export function plimsoll(b: Brush, x: number, y: number, r: number, level: numbe
 
 interface Tag {
   text: string;
-  sign?: State;
-  key?: string;
+  sign: State;
   color: string;
   fill: number;
-  blink?: boolean;
   room?: number;
 }
 
@@ -88,10 +87,6 @@ export class Hull {
   private tags(me: Fighter): Tag[] {
     const { damage, react } = SYSTEM;
     const list: Tag[] = [];
-    const burst = BURST[me.burstType]!;
-    if (me.burstLeft > 0) {
-      if (!me.superUsed) list.push({ text: "覚醒技", key: "A+B+C", color: burst, fill: 1, blink: true });
-    } else if (me.ex >= 50) list.push({ text: me.ex >= 100 ? "全覚醒" : "半覚醒", key: "A+B+C", color: burst, fill: 1, blink: true });
     if (me.yellow > 0 || me.inv > 0) list.push({ text: "無敵", sign: "safe", color: GOLD, fill: 1 });
     if (me.slow > 0) list.push({ text: "鈍足", sign: "mired", color: ALERT, fill: me.slow / this.mire });
     if (me.guardBuff > 0) list.push({ text: `+${Math.round(damage.guardBuff * 100)}%`, sign: "might", color: GOLD, fill: me.guardBuff / damage.guardBuffFrames });
@@ -166,35 +161,31 @@ export class Hull {
   }
 
   private long(t: Tag): number {
-    return Math.max(t.room ?? 0, this.b.wide(t.text, 20, BODY, 800) + 34 + (t.sign ? 28 : 0) + (t.key ? this.b.wide(t.key, 20) + 22 : 0));
+    return Math.max(t.room ?? 0, this.b.wide(t.text, 20, BODY, 800) + 62);
   }
 
   private tag(t: Tag, x: number, y: number, w: number): void {
     const { b } = this;
     const { g } = b;
-    const word = b.wide(t.text, 20, BODY, 800);
-    const key = t.key ? b.wide(t.key, 20) + 22 : 0;
     const h = 34;
-    const lit = !t.blink || this.frames % 50 < 36;
+    const cut = w * Math.max(0, Math.min(1, t.fill));
     b.shape([[x, y], [x + w, y], [x + w - 10, y + h / 2], [x + w, y + h], [x, y + h]]);
     g.fillStyle = alpha(INK, 0.86);
     g.fill();
     g.save();
     g.clip();
-    g.fillStyle = lit ? t.color : SALT;
-    g.fillRect(x, y, (w - key) * Math.max(0, Math.min(1, t.fill)), h);
+    g.fillStyle = t.color;
+    g.fillRect(x, y, cut, h);
     g.restore();
-    const cut = x + (w - key) * t.fill;
     const words = (color: string): void => {
-      if (t.sign) trace(g, STATES[t.sign], x + 22, y + h / 2, 0.68, color);
-      b.text(t.text, x + (t.sign ? 40 : 12), y + 24, 20, color, "left", 800, BODY);
+      trace(g, STATES[t.sign], x + 22, y + h / 2, 0.68, color);
+      b.text(t.text, x + 40, y + 24, 20, color, "left", 800, BODY);
     };
-    b.part(x, y, cut - x, h, () => words(INK));
-    b.part(cut, y, w, h, () => words(SALT));
-    if (t.key) b.text(t.key, x + word + 30, y + 25, 20, lit ? t.color : SALT);
+    b.part(x, y, cut, h, () => words(INK));
+    b.part(x + cut, y, w, h, () => words(SALT));
   }
 
-  boost(me: Fighter, vw: number, vh: number, crossed: boolean, floor: number, wall: number): void {
+  boost(me: Fighter, vw: number, vh: number, crossed: boolean, floor: number, wall: number): Mast {
     const { b } = this;
     const { g } = b;
     this.dim += ((crossed ? 0.4 : 1) - this.dim) * 0.2;
@@ -213,7 +204,7 @@ export class Hull {
     for (let i = 1; i * cost < 0.995; i++) arc(i * cost - 0.0045, i * cost + 0.0045, 0, 20, i * cost <= k ? INK : alpha(SALT, 0.5));
     const left = Math.floor(k / cost + 0.02);
     const [tx, ty] = arc.at(Math.max(0.03, k));
-    if (!empty) b.rim(String(left), tx - 12, ty + 15, 46, color, "right", 8);
+    if (!empty) b.rim(String(left), tx + 34, ty + 15, 46, color, "left", 8);
     g.globalAlpha = 1;
     if (empty) {
       const [bx, by] = arc.at(1);
@@ -230,6 +221,7 @@ export class Hull {
       this.charge(x, low - vh * 0.22, vh * 0.22, q, this.full[i]!, i ? "chargeMelee" : "chargeShot", this.loaded[i]!);
       n++;
     });
+    return { top: arc.at(1), foot: arc.at(0) };
   }
 
   private charge(x: number, y0: number, h: number, k: number, full: number, key: "chargeShot" | "chargeMelee", loaded: boolean): void {
