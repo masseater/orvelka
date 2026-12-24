@@ -36,67 +36,62 @@ const open = async (query) => {
   return page;
 };
 const still = await open("?manual&auto=tag&seed=7&cpu=1");
+console.log("■ 種類", await still.evaluate(() => {
+  const { backend } = window.orvelka.shell.renderer;
+  return `${backend.device ? "WebGPU" : "WebGL"} 時間の計測${backend.hasTimestamp ? "できる" : "できない"} ${[...(backend.device?.features ?? [])].slice(0, 40).join(" ")}`;
+}));
 await still.evaluate(() => {
   const { shell } = window.orvelka;
-  const { renderer } = shell;
-  const { device, gl } = renderer.backend;
+  const { device, gl } = shell.renderer.backend;
   const px = new Uint8Array(4);
   const done = async () => {
     if (device) await device.queue.onSubmittedWorkDone();
     else gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
   };
-  const round = (a) => a.map((v) => +v.toFixed(1)).join(" ");
-  window.gauge = async (scales, times, each) => {
-    const single = {};
-    const bulk = {};
-    const js = {};
+  const frame = () => new Promise((r) => requestAnimationFrame(r));
+  window.gauge = async (scales, times) => {
+    const got = {};
     const { match } = window.orvelka;
     for (let k = 0; k < times; k++) for (const s of scales) {
       shell.save.settings.scale = s;
-      match.draw(1);
-      await done();
-      let t = performance.now();
-      match.draw(1);
-      const sent = performance.now();
-      await done();
-      (single[s] ??= []).push(performance.now() - sent);
-      (js[s] ??= []).push(sent - t);
-      t = performance.now();
-      for (let i = 0; i < each; i++) match.draw(1);
-      await done();
-      (bulk[s] ??= []).push((performance.now() - t) / each);
+      for (let i = 0; i < 4; i++) {
+        await frame();
+        await frame();
+        match.draw(1);
+        const sent = performance.now();
+        await done();
+        if (i) (got[s] ??= []).push(performance.now() - sent);
+      }
     }
-    return scales.map((s) => `${s * 100}%: 1コマ [${round(single[s])}] JS [${round(js[s])}] ${each}コマまとめて [${round(bulk[s])}]`);
+    return scales.map((s) => `${s * 100}%: ${got[s].map((v) => v.toFixed(0)).join(" ")}`);
   };
 });
-console.log("■ 種類", await still.evaluate(() => (window.orvelka.shell.renderer.backend.device ? "WebGPU" : "WebGL")));
 for (const at of [0, 240, 900]) {
   await still.evaluate((n) => window.orvelka.drive(n, false), at);
-  for (const line of await still.evaluate(() => window.gauge([1, 0.5], 6, 3))) console.log(`■ ${at}コマ進めて ${line}`);
+  for (const line of await still.evaluate(() => window.gauge([1, 0.5], 5))) console.log(`■ ${at}コマ進めて 描き終わるまで ${line}`);
 }
 await still.close();
 const live = await open("?auto=tag&seed=7&cpu=1");
 await live.evaluate(() => {
-  window.gaps = [];
-  let last = performance.now();
-  const look = (now) => {
-    window.gaps.push(now - last);
-    last = now;
-    requestAnimationFrame(look);
+  window.log = [];
+  const { shell } = window.orvelka;
+  const { pace } = shell;
+  shell.pace = function (gap, work, mute) {
+    window.log.push([gap, work]);
+    return pace.call(this, gap, work, mute);
   };
-  requestAnimationFrame(look);
 });
-await live.waitForTimeout(6000);
-const seen = { 1: [], 0.5: [] };
-for (let k = 0; k < 5; k++) for (const s of [1, 0.5]) {
+await live.waitForTimeout(3000);
+for (let k = 0; k < 3; k++) for (const s of [1, 0.5]) {
   await live.evaluate((v) => (window.orvelka.shell.save.settings.scale = v), s);
-  await live.waitForTimeout(600);
-  await live.evaluate(() => (window.gaps.length = 0));
+  await live.waitForTimeout(500);
+  await live.evaluate(() => (window.log.length = 0));
   await live.waitForTimeout(+secs * 1000);
-  const g = await live.evaluate(() => window.gaps.slice());
-  seen[s].push((g.length * 1000 / g.reduce((a, b) => a + b, 0)).toFixed(1));
+  const log = await live.evaluate(() => window.log.slice());
+  const sum = log.reduce((n, [g]) => n + g, 0);
+  console.log(`■ ${s * 100}% ${((log.length * 1000) / sum).toFixed(1)}fps JS ${(log.reduce((n, [, w]) => n + w, 0) / log.length).toFixed(1)}ms`);
+  console.log(`■ 列 ${s * 100} ${log.map(([g, w]) => `${g.toFixed(0)}/${w.toFixed(0)}`).join(",")}`);
 }
-for (const s of [1, 0.5]) console.log(`■ 交互に${secs}秒ずつ ${s * 100}%: ${seen[s].join(" ")} fps`);
 await browser.close();
 server.close();
 process.exit(0);
