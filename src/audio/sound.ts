@@ -6,6 +6,8 @@ import { rouseIn } from "../sim/rouse.ts";
 import { type Fighter, type Shot, type SimEvent, UKEMI, type World, aimedAt, bySlot, isReacting, meleeOf, spec } from "../sim/state.ts";
 import { type Grip, type Legs, type Look, MACHINES, SYSTEM, type ShotSpec } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
+import { eager, whole } from "../view/cling.ts";
+import { Seams } from "../view/seams.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { BLIPS, type Blip } from "./blips.ts";
 import { LOAD, barrel, giant, sprung } from "./guns.ts";
@@ -55,7 +57,8 @@ const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(
 const PRESENCE = { near: 0.86, far: 0.48 } as const;
 const AIMED = { least: 0.8, far: 0.12, reach: 70 };
 const AFAR = { least: 0.55, from: 20 };
-const PLATE = { rate: 1.32, gain: 0.72 };
+const PLATE = { rate: 1.32, gain: 0.72, burst: { rate: 1.5, gain: 0.8 } };
+const LURK = { slow: 0.42, quick: 0.1, rate: 1.1, rise: 0.4, gain: 0.45, swell: 0.55 };
 const REAR = 0.7;
 const SELF = 0.85;
 const FRONT = 1.2;
@@ -85,6 +88,7 @@ const HOME = [0, -3, 2] as const;
 const TUNED: ReadonlySet<SoundName> = new Set<SoundName>(["cancel", "chop", "counter", "sever", "calm", "call", "wave", "lens", "pool", "gauge", "time", "count", "verge"]);
 const FOURTH_DOWN = 0.75;
 const THIRD_UP = 1.2;
+const SEAM = { enter: { tune: THIRD_UP, gain: 0.7 }, fall: { tune: FOURTH_DOWN, gain: 0.85 } } as const;
 const AGAIN = { lock: 0, shot: 0.07, missile: 0.11, laser: 0.12, melee: 0, mine: 0 } as const;
 const APART = 0.22;
 const AIM = 16;
@@ -108,6 +112,8 @@ const looms = (w: World, by: Fighter) => ({ slot }: Ear): boolean => {
   return f.team !== by.team && Math.hypot(f.x - by.x, f.y - by.y, f.z - by.z) < AIMED.reach;
 };
 const thrown = (w: World, e: SimEvent) => w.shots.filter((s) => s.owner === e.b && s.spec.look === e.s).toSorted((a, b) => Math.hypot(a.x - e.x, a.z - e.z) - Math.hypot(b.x - e.x, b.z - e.z))[0];
+const prey = (w: World, s: Shot): Fighter | undefined => w.fighters.filter((f) => f.team !== s.team && f.hp > 0).toSorted((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
+const spotted = (s: Shot): SimEvent => ({ t: "blast", a: s.owner, b: -1, x: s.x, y: s.y, z: s.z, v: 0, s: "" });
 const gait = (f: Fighter | undefined): Legs => legsOf(MACHINES[f?.machine ?? 0]!, f?.mode ?? 0);
 const weight = (f: Fighter | undefined): number => 0.9 + 0.18 * gait(f).light;
 const spotOf = (leg: Leg, at: number): number[] => {
@@ -154,6 +160,8 @@ export class Sound {
   private winding = new Map<string, Voice>();
   private brewing = new Map<number, { voice: Voice; act: string }>();
   private roused = new Set<number>();
+  private boards = new Map<number, number>();
+  private readonly seams = new Seams();
   private bell = Infinity;
   private heard = 0;
   private run = 0;
@@ -336,14 +344,22 @@ export class Sound {
       const gain = (cue.gain ?? 1) * (own ? 1 : least ? Math.max(least, at.vol) : at.vol * PRESENCE[rank as "near" | "far"]);
       if (gain < 0.035) return null;
       if (rank === "key") this.struck = c.currentTime;
-      return this.bank.play(c, name, this.bus(own ? { pan: side, far: 0, vol: 1 } : at, rank === "key" || aimed ? this.key : own ? this.own : this.field, wet * (own || aimed ? 0.5 : 1)), TUNED.has(name) ? { ...cue, rate: 1, tune, gain } : { ...cue, gain });
+      return this.bank.play(c, name, this.bus(own ? { pan: side, far: 0, vol: 1 } : at, rank === "key" || aimed ? this.key : own ? this.own : this.field, wet * (own || aimed ? 0.5 : 1)), TUNED.has(name) ? { ...cue, rate: 1, tune: tune * (cue.tune ?? 1), gain } : { ...cue, gain });
     };
-    for (const e of w.events) if (!crowded || e.t === "over") this.tell(w, e, mine, say, ears);
+    for (const e of w.events) {
+      const tie = this.seams.hear(w, e);
+      if (crowded && e.t !== "over") continue;
+      this.tell(w, e, mine, say, ears);
+      if (mine(e.a) && !(e.t === "cancel" && e.v) && (tie === "enter" || tie === "fall") && this.once(`seam${e.a}`, 0.1)) say("chop", e, "own", SEAM[tie]);
+    }
+    this.seams.tick(w);
     for (const f of w.fighters) this.stride(f, mine, say);
     this.spill(w);
     for (const h of bodies) this.jet(h, bySlot(w, h.slot)!, place, mine(h.slot), say);
     this.beams(w, place, mine);
     this.embers(w, place, mine, say);
+    this.lurk(w, mine, say);
+    this.clad(w, mine, say);
     if (!crowded) this.alarms(w, ears, threats);
     if (!crowded) this.skirt(w, ears);
     this.clock(w, ears, crowded);
@@ -708,9 +724,8 @@ export class Sound {
   private embers(w: World, place: (x: number, y: number, z: number) => Place, mine: (s: number) => boolean, say: Say): void {
     const c = this.ctx!;
     const t = c.currentTime;
-    const from = (s: Shot): SimEvent => ({ t: "blast", a: s.owner, b: -1, x: s.x, y: s.y, z: s.z, v: 0, s: "" });
     const caught = w.shots.find((s) => s.spec.cling === "foe" && s.on >= 0 && s.age < EMBER.fresh);
-    if (caught && this.once(`cling${caught.on}`, 1)) say(barrel(caught.source, caught.spec.look), from(caught), mine(caught.on) ? "aimed" : "near");
+    if (caught && this.once(`cling${caught.on}`, 1)) say(barrel(caught.source, caught.spec.look), spotted(caught), mine(caught.on) ? "aimed" : "near");
     const lit = w.shots.flatMap((s) => {
       const gain = s.dead ? undefined : EMBER.gain[s.spec.look];
       return gain === undefined ? [] : [{ s, gain, p: place(s.x, s.y, s.z) }];
@@ -722,7 +737,7 @@ export class Sound {
         if (!stream) continue;
         v = { ...stream, seen: t };
         this.fires.set(s.id, v);
-        if (s.spec.look === "blaze" && s.age < EMBER.fresh && this.once("kindle", EMBER.gap)) say("kindle", from(s), "near");
+        if (s.spec.look === "blaze" && s.age < EMBER.fresh && this.once("kindle", EMBER.gap)) say("kindle", spotted(s), "near");
       }
       v.seen = t;
       v.voice.gain.gain.setTargetAtTime(gain * p.vol * Math.min(1, (s.spec.life - s.age) / EMBER.fade), t, 0.08);
@@ -733,6 +748,22 @@ export class Sound {
       this.bank.end(v.voice, c, LINGER);
       this.fires.delete(id);
     }
+  }
+
+  private lurk(w: World, mine: (s: number) => boolean, say: Say): void {
+    const [keen] = w.shots.flatMap((s) => {
+      const k = s.spec.wary && !s.dead && mine(prey(w, s)?.slot ?? -1) ? eager(w, s) : 0;
+      return k > 0 ? [{ s, k }] : [];
+    }).toSorted((a, b) => b.k - a.k);
+    if (!keen || !this.once("lurk", LURK.slow + (LURK.quick - LURK.slow) * keen.k)) return;
+    const { s, k } = keen;
+    say(barrel(s.source, s.spec.look), spotted(s), "aimed", { rate: LURK.rate + LURK.rise * k, gain: LURK.gain + LURK.swell * k });
+  }
+
+  private clad(w: World, mine: (s: number) => boolean, say: Say): void {
+    const worn = w.shots.filter((s) => s.on >= 0 && s.spec.kind === "wall" && !s.dead);
+    for (const s of worn) if (whole(s, s.hp) < (this.boards.get(s.id) ?? 0) && this.once(`board${s.id}${whole(s, s.hp)}`, 1)) say("wreck", spotted(s), mine(s.on) ? "own" : "near", PLATE.burst);
+    this.boards = new Map(worn.map((s) => [s.id, whole(s, s.hp)]));
   }
 
   private skirt(w: World, ears: Ear[]): void {
@@ -877,6 +908,8 @@ export class Sound {
     this.skirted.clear();
     this.dry.clear();
     this.roused.clear();
+    this.boards.clear();
+    this.seams.clear();
     this.brewing.clear();
     this.held.clear();
     this.strides.clear();

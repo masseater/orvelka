@@ -34,7 +34,7 @@ interface Plate {
 
 const RING = Math.PI * 2;
 
-const whole = ({ spec }: Worn, hp: number): number => Math.max(0, Math.ceil((hp / spec.hp!) * PLATES.n));
+export const whole = ({ spec }: Pick<Worn, "spec">, hp: number): number => Math.max(0, Math.ceil((hp / spec.hp!) * PLATES.n));
 
 function plate(t: Worn, clock: number, age: number, p: Vector3, turn: number): Plate {
   const k = Math.min(1, age / 12, Math.max(0.01, (t.spec.life - age) / 14));
