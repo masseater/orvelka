@@ -32,7 +32,7 @@ export function home(app: App): Page {
           { id: "solo", label: "1×1", sub: "CPU戦", act: () => app.menu.open(setup(app, "solo")) },
           { id: "courses", label: "コース", sub: `${won} / ${legs}`, act: open(courses) },
           { id: "pair", label: "フタリ", sub: "画面分割", apart: true, act: () => app.menu.open(setup(app, "pair")) },
-          { id: "online", label: "ツウシンタイセン", sub: "4人まで", act: () => app.menu.open(online(app, codeIn(app.desk.page.split("#")[1] ?? "") ?? "")) },
+          { id: "online", label: "ツウシンタイセン", sub: "8人まで", act: () => app.menu.open(online(app, codeIn(app.desk.page.split("#")[1] ?? "") ?? "")) },
           { id: "drills", label: "ケイコ", sub: `${learned} / ${DRILLS.length}`, apart: true, act: () => app.menu.open(drills(app), nextDrill(app)) },
           { id: "training", label: "トレーニング", act: () => app.menu.open(setup(app, "training")) },
           { id: "replays", label: "リプレイ", sub: `${save.replays.length}件`, act: () => app.menu.open(replays(app), newest(app)) },

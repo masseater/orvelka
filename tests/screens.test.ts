@@ -623,6 +623,22 @@ describe("部屋でのランダム", () => {
     s.tick([]);
   };
 
+  it("部屋にいたまま遊び方と設定を開けて、開いているあいだに準備がそろえば試合が始まる", async () => {
+    const s = await enter();
+    for (const id of ["guide", "settings"]) {
+      s.menu.to("room", id);
+      press(s, "ok");
+      expect(s.menu.page).toBe(id);
+      press(s, "back");
+      expect([s.menu.page, s.party!.stage]).toEqual(["room", "in"]);
+    }
+    s.menu.to("room", "settings");
+    press(s, "ok");
+    s.party!.wish({ do: "ready", ready: true });
+    wait(s);
+    expect(s.played).toEqual(["live"]);
+  });
+
   it("どの行にいても、START で準備ができる", async () => {
     const s = await enter();
     s.menu.to("room", "rules");

@@ -14,7 +14,9 @@ import type { Page, Panel, Row, Spec } from "../menu.ts";
 import { type Party, type Trouble, brief, fairDelay, nameOf } from "../party.ts";
 import { DELAYS } from "../save.ts";
 import { type App, keyOf } from "./app.ts";
+import { guide } from "./guide.ts";
 import { type Choice, beside, burstRow, deviceRow, drawnPanel, faceOf, levelRow, machineName, machineRow, stageName, stageRow } from "./pickers.ts";
+import { settings } from "./settings.ts";
 
 const NAME = 8;
 const KANA = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポァィゥェォッャュョヴー";
@@ -223,7 +225,8 @@ export function room(app: App): Page {
         panel: ties.length ? () => tiesPanel(ties, `${delay || fairDelay(r)}コマ`, !delay) : groundOf(party, t.rule.stage),
         rows: [
           go, ...handRows(app, party, t, me), { ...invite(app, party), head: "部屋" },
-          { id: "rules", label: "試合の決まり", value: () => `${t.rule.duel ? "1対1" : "2対2"}　${stageName(t.rule.stage)}`, act: () => app.menu.open(rules(app)) }, quit(app, party),
+          { id: "rules", label: "試合の決まり", value: () => `${t.rule.duel ? "1対1" : "2対2"}　${stageName(t.rule.stage)}`, act: () => app.menu.open(rules(app)) },
+          { id: "guide", label: "アソビカタ", act: () => app.menu.open(guide(app)) }, { id: "settings", label: "セッテイ", act: () => app.menu.open(settings(app)) }, quit(app, party),
         ].map((row) => ({ focus: beside(app, "me"), ...row })),
       };
     },
