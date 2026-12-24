@@ -3,6 +3,7 @@ import { Reader, Writer } from "../../src/net/bytes.ts";
 import { type Beat, Pulses } from "../../src/net/pulses.ts";
 import type { Member } from "../../src/net/table.ts";
 
+const REIGN = 9;
 const HOST_BEAT = 5;
 
 const member = (id: string, no: number): Member => ({ id, no, name: id, hands: [], wins: 0, losses: 0, grantedUntil: 0 });
@@ -13,10 +14,10 @@ const listeningTo = (others: readonly Member[], now: number, pageOpenedAt = 0): 
 };
 const beatOf = (pulses: Pulses, now: number, relayed: readonly Member[] = []): Reader => {
   const w = new Writer();
-  pulses.write(w, now, true, relayed);
+  pulses.write(w, now, true, relayed, (id) => pulses.hasHeardHost(id, REIGN, HOST_BEAT));
   return new Reader(w.done());
 };
-const from = (sender: string, knownByNumber: readonly Member[] = []): Beat => ({ sender, isNewest: true, knownByNumber, hostBeat: HOST_BEAT, hostBeatCounts: true });
+const from = (sender: string, knownByNumber: readonly Member[] = []): Beat => ({ sender, isNewest: true, knownByNumber, reign: REIGN, hostBeat: HOST_BEAT });
 
 const far = member("far", 7);
 const between = member("between", 2);
@@ -25,7 +26,7 @@ test("直接の声が届かない人の脈は、同じ部屋の人を通して�
   const [ours, theirs] = [listeningTo([between, far], 0), listeningTo([far], 0)];
   theirs.read(beatOf(new Pulses(0), 20000), 1000, from("far"));
   ours.read(beatOf(theirs, 50000, [far]), 1100, from("between", [between, far]));
-  expect([ours.heardAt("far"), ours.hasHeardHostBeat("far", HOST_BEAT)]).toEqual([1100, true]);
+  expect([ours.heardAt("far"), ours.hasHeardHost("far", REIGN, HOST_BEAT)]).toEqual([1100, true]);
   ours.read(beatOf(theirs, 50200, [far]), 1300, from("between", [between, far]));
   ours.read(beatOf(new Pulses(0), 19900), 1400, { ...from("far"), isNewest: false });
   expect(ours.heardAt("far")).toBe(1100);

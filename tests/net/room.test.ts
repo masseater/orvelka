@@ -3,7 +3,7 @@ import { Room } from "../../src/net/room.ts";
 import { ANY, type Request, type Table, admit, applyRequest, callBoutWhenReady, closeBout, isTable, newTable, notReadyYet, readyEveryone, removeMember } from "../../src/net/table.ts";
 import type { Slot } from "../../src/sim/state.ts";
 import { type BurstId, MACHINES } from "../../src/tuning.ts";
-import { expectSameResult, fibre, finish, onlineMatch, slotOf, wifi } from "./match.ts";
+import { expectSameResult, fibre, finish, followOneHost, onlineMatch, slotOf, wifi } from "./match.ts";
 import { Network } from "./network.ts";
 import { Player } from "./player.ts";
 
@@ -342,6 +342,28 @@ describe("部屋の進行", () => {
     }
   });
 
+  test("部屋を出た人の身元で、複製したタブがすぐ入り直しても、席に着く", () => {
+    const { network, players } = lobby(137, ["a", "b", "c"]);
+    const [a, b, c] = players;
+    c!.room.leave();
+    network.run(network.now + 500);
+    c!.reload();
+    for (const p of [a!, b!]) network.connect(p.id, c!.id);
+    network.run(network.now + 3000);
+    expect(players.map(({ room }) => room.table!.members.map((m) => m.id))).toEqual(players.map(() => ["a", "b", "c"]));
+    expect(players.map(({ room }) => room.table!.seats.some((seat) => seat.no === c!.room.no))).toEqual([true, true, true]);
+  });
+
+  test("1人がページを閉じたあとで、部屋を作った人の回線が切れて戻っても、閉じた人の返事を待たずに、2秒で残りの全員が1つの部屋にそろう", () => {
+    const { network, players } = lobby(136);
+    const [a, b, c, closed] = players;
+    closed!.dead = true;
+    network.vanish(closed!.id);
+    network.isolate("a", network.now + 12000);
+    network.run(network.now + 14000);
+    expect(followOneHost([a!, b!, c!])).toBe(true);
+  });
+
   test("戻って相手の部屋へ移ろうとした時に、その相手が消えても、10秒で自分の部屋を開き直す", () => {
     const { network, players } = lobby(130);
     const [a, b, ...rest] = players;
@@ -414,14 +436,14 @@ describe("部屋の進行", () => {
     } };
   };
 
-  test("バージョンの違う相手と、9人目は断り、理由が伝わる", () => {
+  test("バージョンの違う相手と、9人目は断り、理由が伝わる。まとめ役と直接つながらない人にも伝わる", () => {
     const { network, enter } = bareRooms();
-    const rooms = ["h", "old", "b", "c", "d", "e", "f", "g", "i", "j"].map((id) => enter(id, id === "old" ? 1 : 2, id === "h" ? 0 : undefined));
-    for (const [i, room] of rooms.entries()) if (i) network.at(i * 300, () => network.connect("h", room.transport.me));
+    const rooms = ["h", "old", "b", "c", "d", "e", "f", "g", "i", "j", "far"].map((id) => enter(id, id === "old" ? 1 : 2, id === "h" ? 0 : undefined));
+    for (const [i, room] of rooms.entries()) if (i) network.at(i * 300, () => network.connect(room.transport.me === "far" ? "b" : "h", room.transport.me));
     network.at(rooms.length * 300 - 298, () => rooms[0]!.request({ do: "ready", ready: true }));
     network.run(8000);
     expect(rooms[1]!.refused).toEqual({ rev: 2 });
-    expect(rooms[9]!.refused).toBe("full");
+    expect([rooms[9]!.refused, rooms[10]!.refused]).toEqual(["full", "full"]);
     expect(rooms[0]!.table!.members.length).toBe(8);
     expect(rooms[8]!.no).toBeGreaterThan(0);
   });

@@ -94,6 +94,16 @@ test.each(sides)("1対1で%s の回線が何度か途切れても、1.2秒まで
   expect(lostInputs(other)).toBe(0);
 });
 
+test("1対1で、まとめ役でない人の回線が1.4秒切れて戻っても、切れた人の画面の試合は巻き戻らない", () => {
+  for (const seed of [701, 704, 705]) {
+    const match = onlineMatch(seed, phone, 2);
+    const cut = match.players[1]!;
+    match.afterStart(3000, () => match.network.isolate(cut.id, match.network.now + 1400));
+    match.runTo(3000 + 1400 + 1500);
+    expect(cut.rewound, `${seed}`).toBe(0);
+  }
+});
+
 test("4人の途中で、まとめ役の人にだけ何も届かなくなっても、ほかの3人は3秒以内に引き継ぎ、試合は巻き戻らず、入力も消えない", () => {
   for (const siteStaysReachable of [false, true]) {
     const match = onlineMatch(221, wifi, 4);
