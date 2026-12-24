@@ -1,7 +1,7 @@
 import { type BoutPlan, STEP } from "../net/bout.ts";
 import type { Side } from "../net/exits.ts";
 import { Room } from "../net/room.ts";
-import { type Member, type Wish, seatOf } from "../net/table.ts";
+import { type Member, type Wish, seatIn } from "../net/table.ts";
 import { SEATS } from "../net/timeline.ts";
 import { Voyage } from "../net/voyage.ts";
 import type { Span } from "../net/wire.ts";
@@ -262,7 +262,7 @@ export class Party {
 
   seat(hand: number): number {
     const { room } = this;
-    return room?.table ? seatOf(room.table, room.no, hand) : -1;
+    return room?.table ? seatIn(room.table, room.no, hand) : -1;
   }
 
   close(): void {

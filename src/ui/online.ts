@@ -13,7 +13,7 @@ export interface Berth {
   kind: "me" | "man" | "cpu";
 }
 
-export interface Side {
+export interface Camp {
   name: string;
   tone: "own" | "foe";
   berths: readonly Berth[];
@@ -26,7 +26,7 @@ export const antenna = (bars: number): string => `<svg class="antenna b${bars}" 
 
 const berth = (b: Berth): string => `<tr class="${b.kind}"><td>${b.machine && `<b class="draft">${esc(b.machine)}</b>`}<small>${esc(b.burst)}</small></td><td>${esc(b.who)}</td><td>${esc(b.record)}</td><td>${b.bars === null ? "" : antenna(b.bars)}</td><td>${esc(b.ready)}</td></tr>`;
 
-export function crewHtml(sides: readonly Side[], aside: readonly (readonly [string, readonly string[]])[], warn = ""): string {
+export function crewHtml(sides: readonly Camp[], aside: readonly (readonly [string, readonly string[]])[], warn = ""): string {
   const list = aside.filter(([, names]) => names.length).map(([what, names]) => `<p class="aside"><b>${what}</b>${names.map(esc).join("、")}</p>`).join("");
   return `${warn && `<p class="warn">${esc(warn)}</p>`}<table class="crew">${sides.map((s) => `<tbody class="${s.tone}"><tr><th colspan="5">${s.name}</th></tr>${s.berths.map(berth).join("")}</tbody>`).join("")}</table>${list}`;
 }

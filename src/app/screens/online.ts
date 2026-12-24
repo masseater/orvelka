@@ -4,7 +4,7 @@ import type { Room } from "../../net/room.ts";
 import { type Member, type Rule, type Table, ANY } from "../../net/table.ts";
 import type { Slot } from "../../sim/state.ts";
 import { type BurstId, BURSTS, CPU, MACHINES } from "../../tuning.ts";
-import { type Berth, type Side, TOLD, crewHtml, rulePanel, tiesPanel, toldPanel } from "../../ui/online.ts";
+import { type Berth, type Camp, TOLD, crewHtml, rulePanel, tiesPanel, toldPanel } from "../../ui/online.ts";
 import { armsPanel, esc } from "../../ui/panels.ts";
 import { type Action, DEVICES, type DeviceId } from "../devices.ts";
 import { EVERY, type Form } from "../form.ts";
@@ -115,7 +115,7 @@ function seeking(app: App, party: Party): Spec {
 
 const titleOf = (machine: number): string => (machine === ANY ? machineName(ANY) : MACHINES[machine]!.name);
 
-function berths(app: App, party: Party, room: Room, t: Table): Side[] {
+function berths(app: App, party: Party, room: Room, t: Table): Camp[] {
   const own = sideOf(party);
   const plan = t.bout;
   return SIDES.map((name, side) => ({

@@ -1,7 +1,6 @@
 import { createRequire } from "node:module";
 import { launch } from "./browser.mjs";
 import { URL, open, runAll } from "./driver.mjs";
-import { Harbor } from "./harbor.mjs";
 
 const only = process.argv[2]?.split(",");
 const SIZES = (process.argv[3] ?? "1280x595,1280x720,1024x768,1920x950,820x1100").split(",").map((s) => s.split("x").map(Number));
@@ -928,7 +927,7 @@ const scenes = {
 };
 
 for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => {
-  const t = await begin(opened, { size, harbor: new Harbor() });
+  const t = await begin(opened, { size });
   const all = [];
   let count = 0;
   const look = async (where) => {

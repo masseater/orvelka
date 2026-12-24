@@ -1,6 +1,8 @@
+import { Harbor } from "./harbor.mjs";
+
 export const URL = process.env.URL ?? "http://localhost:5199/";
 
-export async function open(browser, { url = URL, query = "?manual&short&seed=11", size = [960, 540], init, route, context = {}, harbor, cold = false } = {}) {
+export async function open(browser, { url = URL, query = "?manual&short&seed=11", size = [960, 540], init, route, context = {}, harbor = new Harbor(), cold = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...context });
   await harbor?.attach(ctx);
   const page = await ctx.newPage();
