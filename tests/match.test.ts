@@ -5,7 +5,7 @@ import { look, closestPass } from "../src/ai/eye.ts";
 import { playMatch } from "../src/ai/league.ts";
 import { firesAt } from "../src/sim/cancel.ts";
 import { BTN, NEUTRAL } from "../src/sim/input.ts";
-import { launch } from "../src/sim/shots.ts";
+import { goalAt, launch } from "../src/sim/shots.ts";
 import { ST, type SimEvent, type World, aimedAt, bySlot, createWorld, isReacting } from "../src/sim/state.ts";
 import { cloneWorld, stepWorld } from "../src/sim/world.ts";
 import { type ActionDef, type BurstId, CPU, MACHINES, SYSTEM, machineIndex } from "../src/tuning.ts";
@@ -182,7 +182,7 @@ describe("CPU", () => {
     const runs = [4, 5].flatMap((level) => [...MACHINES.keys()].flatMap((machine) => [1, 2, 3].map((seed) => {
       const r = rig([machineIndex("halyard"), null, machine, null], { dist: 300 });
       const z = bySlot(r.w, 2)!.z + 45;
-      for (const x of [-33, -22, -11, 0, 11, 22, 33]) launch(r.w, bySlot(r.w, 0)!, { ...blaze, life: 900 }, [x, 1, z], 0, 0, 0, "halyard.spmelee", 1, { slot: 2, live: false, track: false, x, y: 0, z, vx: 0, vz: 0 });
+      for (const x of [-33, -22, -11, 0, 11, 22, 33]) launch(r.w, bySlot(r.w, 0)!, { ...blaze, life: 900 }, [x, 1, z], 0, 0, 0, "halyard.spmelee", 1, { ...goalAt(2, undefined, false), x, z });
       const mind = new Cpu(2, level, machine * 5 + seed);
       for (let k = 0; k < 240; k++) {
         const word = mind.think(r.w);

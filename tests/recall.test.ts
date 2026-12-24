@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { setState } from "../src/sim/hit.ts";
-import { launch } from "../src/sim/shots.ts";
+import { goalAt, launch } from "../src/sim/shots.ts";
 import { ST } from "../src/sim/state.ts";
 import { CARDS, MACHINES, isMelee, type MoveCard, type ShotSpec } from "../src/tuning.ts";
 import { rig } from "./drive.ts";
@@ -13,7 +13,7 @@ const stays = ({ kind, speed, run }: ShotSpec): boolean => (PLACED.has(kind) || 
 
 function kept(c: MoveCard, s: ShotSpec, slot: number, st: number, after = 3): { left: number; recalls: number } {
   const r = rig([c.machine, 0, 0, null], { dist: 500 });
-  const { id } = launch(r.w, r.w.fighters[0]!, s, [40, 30, 0], 0, 0, 0, c.id, 1, { slot: 2, live: false, track: true, x: 0, y: 0, z: 0, vx: 0, vz: 0 });
+  const { id } = launch(r.w, r.w.fighters[0]!, s, [40, 30, 0], 0, 0, 0, c.id, 1, { ...goalAt(2, undefined, false), track: true });
   r.play([undefined], after);
   expect(r.w.shots.some((q) => q.id === id)).toBe(true);
   setState(r.w.fighters[slot]!, st as never, 90);

@@ -274,6 +274,8 @@ export const isStray = (w: World, e: SimEvent): boolean => e.t === "hit" && bySl
 export const isReacting = (f: Fighter): boolean =>
   f.st === ST.stagger || f.st === ST.stun || f.st === ST.knock || f.st === ST.down || f.st === ST.getUp || f.st === ST.guardHit;
 
+export const heartOf = (f: Pick<Fighter, "st"> | undefined): number => (f?.st === ST.down ? SYSTEM.body.lying : SYSTEM.body.center);
+
 export const isFree = (f: Fighter): boolean =>
   f.st <= ST.stepEnd || f.st === ST.slide || f.st === ST.ukemi || f.st === ST.morph;
 

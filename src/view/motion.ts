@@ -4,7 +4,7 @@ import { climbOf, legsOf } from "../sim/legs.ts";
 import { wrap } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
 import { groundAt, surfaceAt } from "../sim/stage.ts";
-import { ST, bySlot, type Fighter, type SimEvent, type World, aimedAt, alive, meleeOf, spec } from "../sim/state.ts";
+import { ST, bySlot, type Fighter, type SimEvent, type World, aimedAt, alive, heartOf, meleeOf, spec } from "../sim/state.ts";
 import { type ActionDef, SYSTEM, leapStep } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import { type Base, Body, type Kick } from "./body.ts";
@@ -531,7 +531,8 @@ export class Motion {
     const dx = t.x - f.x;
     const dz = t.z - f.z;
     const eye = this.body.rest["pelvis"]!.y + 3.6;
-    const high = f.act?.spawns?.[0]?.shot.mirror ? 2 * surfaceAt(w.stage, t.x, t.z) - t.y - 9.5 : t.y + 9.5;
+    const heart = t.y + heartOf(t);
+    const high = f.act?.spawns?.[0]?.shot.mirror ? 2 * surfaceAt(w.stage, t.x, t.z) - heart : heart;
     return { y: clamp(wrap(Math.atan2(dx, dz) - this.yaw), -2.1, 2.1), p: Math.atan2(high - f.y - eye, Math.max(5, Math.hypot(dx, dz))), on: 1 };
   }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { setState } from "../src/sim/hit.ts";
 import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
 import { lockOn } from "../src/sim/shots.ts";
 import { ST, type Fighter, type World, isReacting, meleeOf } from "../src/sim/state.ts";
@@ -252,6 +253,17 @@ describe("動けない敵への狙い", () => {
     expect(chase(60, 0, (foe, me, w) => struck(w, foe, me, "knock", 0.6, -0.8, false, 20))).toBe(true);
     const flown = [30, 45].flatMap((dist) => [15, 30].map((y) => [dist, y] as const));
     expect(flown.filter(([dist, y]) => !chase(dist, 10, (foe, me, w) => struck(w, foe, me, "knock", 0, -1, true, y, { push: 1.6, lift: 0.9, pin: 48 })))).toEqual([]);
+  });
+  it.each(CREW)("%s: 地面に倒れている敵にも、届く前に落ちて倒れる敵にも、主射が当たる", (_, i) => {
+    const falls = [0, 5, 14].flatMap((y) => [40, 110].map((dist) => [y, dist] as const));
+    expect(falls.filter(([y, dist]) => {
+      const r = rig([i, null, 0, null], { dist });
+      const foe = r.w.fighters[1]!;
+      Object.assign(foe, { y, vx: y ? 1.2 : 0, grounded: y ? 0 : 1 });
+      setState(foe, y ? ST.knock : ST.down);
+      r.play(["5A"], 50);
+      return !r.log.some((e) => e.t === "hit" && e.a === foe.slot);
+    })).toEqual([]);
   });
   it("真上へ浮いた敵からは照準が外れない。動ける敵なら、真上へ抜けて外せる", () => {
     const r = rig([0, null, 0, null], { dist: 10 });
