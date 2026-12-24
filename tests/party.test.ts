@@ -200,8 +200,8 @@ describe("部屋にいる人", () => {
     expect([b.strayed, b.call]).toEqual([false, null]);
   });
 
-  it("名前のない人は番号で、2人で遊ぶ PC は手ごとに呼び分ける", async () => {
-    const { board, sail, link } = crew();
+  it("名前のない人は番号で、2人で遊ぶ PC は手ごとに呼び分ける。試合中は、切れている人の機体を CPU と呼ぶ", async () => {
+    const { sea, board, sail, link } = crew();
     const a = board("a", { name: "", opens: 0 });
     const b = board("b", { name: "カワセミ", hands: 2 });
     await Promise.resolve();
@@ -210,7 +210,14 @@ describe("部屋にいる人", () => {
     a.wish({ do: "ready", ready: true });
     b.wish({ do: "ready", ready: true });
     sail(1500, a, b);
-    expect(Object.values(a.names(a.plan!)).sort()).toEqual(["CPU", "カワセミ 1P", "カワセミ 2P", "ゲスト1"].sort());
+    const called = (here?: boolean): string[] => Object.values(a.names(a.plan!, here)).sort();
+    const all = ["CPU", "カワセミ 1P", "カワセミ 2P", "ゲスト1"].sort();
+    expect([called(), called(true)]).toEqual([all, all]);
+    sea.cut("a", "b", sea.now + 6500);
+    sail(6400, a, b);
+    expect([called(), called(true)]).toEqual([all, ["CPU", "CPU", "CPU", "ゲスト1"]]);
+    sail(1500, a, b);
+    expect(called(true)).toEqual(all);
   });
 
   it("入室、切断、復帰、退室を、それぞれ1度だけ知らせる", async () => {

@@ -25,6 +25,7 @@ export const desk: Desk = {
     return location.href;
   },
   gesture: () => navigator.userActivation?.isActive ?? true,
+  reload: () => location.reload(),
   fullscreen(on) {
     if (on) void enter().catch(() => undefined);
     else {

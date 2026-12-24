@@ -82,7 +82,7 @@ class Stage implements App {
     this.devices = new Devices(this.save.bindings, { listen: (t, f) => (this.hear[t] = f), pads: () => this.pads });
     let full = false;
     this.desk = {
-      get full() { return full; }, canFull: true, gesture: () => this.random() < 0.8, fullscreen: (on) => { full = on; }, download: () => undefined, page: "https://example.test/orvelka/", pickFile: (done) => done(this.picked), copy: () => Promise.resolve(true),
+      get full() { return full; }, canFull: true, gesture: () => this.random() < 0.8, fullscreen: (on) => { full = on; }, download: () => undefined, page: "https://example.test/orvelka/", pickFile: (done) => done(this.picked), copy: () => Promise.resolve(true), reload: () => undefined,
     };
     this.menu.put([title(this)]);
   }
@@ -505,7 +505,7 @@ describe("ランダムの枠のある編成", () => {
 });
 
 describe("部屋で待つ時間", () => {
-  it("準備をしない人がいると、残りの秒を両方に出し、0になるとそのまま始まる", async () => {
+  it("ひとりなら出撃と出し、準備をしない人がいると残りの秒を両方に出し、0になるとそのまま始まる", async () => {
     const s = new Stage(shows, () => 0.9);
     s.menu.put([home(s)]);
     s.enterRoom("ABCDEF", true);
@@ -514,22 +514,58 @@ describe("部屋で待つ時間", () => {
         await Promise.resolve();
         s.tick([]);
       }
-      return s.menu.spec!.rows.find((r) => r.go)?.lead ?? "";
+      const { rows, top } = s.menu.spec!;
+      return [rows.find((r) => r.go)?.label, ...(top!.match(/あと\d+秒/) ?? [])].join(" ");
     };
-    expect(await go(20)).toBe("席に着いた人がほかにいないので、CPU と始まる");
+    expect(await go(20)).toBe("シュツゲキ");
     const z = new Sailor(s.sea, "z", { ready: false });
     s.sea.connect("me", "z");
-    expect(await go(30)).toBe("席に着いた全員の準備がそろうと始まる");
+    expect(await go(30)).toBe("ジュンビ");
     z.wish({ do: "ready", ready: true });
-    expect(await go(100)).toMatch(/^ほかの人は準備ができている。あと5[45]秒で、いまの機体のまま始まる$/);
+    expect(await go(100)).toMatch(/^ジュンビ あと5[45]秒$/);
     z.wish({ do: "ready", ready: false });
     await go(5);
     s.party!.wish({ do: "ready", ready: true });
-    expect(await go(100)).toMatch(/^z の準備を待っている。あと5[45]秒で、そのまま始まる$/);
+    expect(await go(100)).toMatch(/^ジュンビ ヲ ヤメル あと5[45]秒$/);
     expect(s.played).toEqual([]);
     await go(920);
     expect(s.played).toEqual(["live"]);
     expect(s.bouts[0]!.setup.slots.length).toBe(4);
+  });
+});
+
+describe("部屋の席", () => {
+  it("見学から戻るときは、空席があれば座り、なければ空くのを待つ", async () => {
+    const s = new Stage(shows, () => 0.9);
+    s.menu.put([home(s)]);
+    s.enterRoom("ABCDEF", true);
+    const seen = async (): Promise<string[]> => {
+      for (let i = 0; i < 25; i++) {
+        await Promise.resolve();
+        s.tick([]);
+      }
+      const { rows } = s.menu.spec!;
+      return [rows.find((r) => r.go)!.label, rows.find((r) => r.id === "side0")!.value!()];
+    };
+    const touch = (id: string, how: (r: Row) => void): void => how(s.menu.spec!.rows.find((r) => r.id === id)!);
+    await seen();
+    touch("side0", (r) => r.change!(-1));
+    expect(await seen()).toEqual(["セキ ニ ツク", "見学"]);
+    s.party!.wish({ do: "rule", rule: { duel: true } });
+    const [z] = ["z", "y"].map((id) => {
+      const sailor = new Sailor(s.sea, id, { ready: false });
+      s.sea.connect("me", id);
+      return sailor;
+    });
+    expect(await seen()).toEqual(["セキ ヲ マツ", "見学"]);
+    touch("go", (r) => r.act!());
+    expect(await seen()).toEqual(["ジュンビ", "席待ち"]);
+    touch("side0", (r) => r.change!(1));
+    expect(await seen()).toEqual(["セキ ヲ マツ", "見学"]);
+    touch("side0", (r) => r.change!(1));
+    expect(await seen()).toEqual(["ジュンビ", "席待ち"]);
+    z!.wish({ do: "stand", hand: 0 });
+    expect(await seen()).toEqual(["ジュンビ", "1組"]);
   });
 });
 

@@ -1,6 +1,6 @@
 .room { --w: calc(var(--b) * 84); }
 .room .sheet h1 span { color: var(--gold); margin-left: 0.4em; letter-spacing: 0.06em; }
-.room .lead { min-height: 1.6em; }
+.room .sheet h1 .icon { margin-right: 0.35em; }
 
 .antenna { width: 1.25em; height: 1em; vertical-align: -0.08em; overflow: visible; }
 .antenna path { fill: color-mix(in srgb, currentColor 28%, transparent); }
@@ -25,9 +25,16 @@
 .aside { margin-top: calc(var(--u) * 1); font-size: calc(var(--u) * 1.8); }
 .aside b { color: var(--dim); font-weight: 600; margin-right: 1em; }
 
-.told dl, .rule dl { row-gap: calc(var(--u) * 1.6); }
-.rule dt:not(.on), .rule dt:not(.on) + dd { color: var(--dim); }
-:is(.page-home, .room) .lead + .body .warn { margin-top: calc(var(--u) * 0.8); }
+.veiled { display: flex; align-items: center; height: calc(var(--u) * 3); font-size: calc(var(--u) * 2.5); color: var(--dim); }
+.warn:has(ul) { display: block; }
+.warn p, .warn li, .seek { display: flex; align-items: center; gap: 0.6em; }
+.warn ul { list-style: none; padding: 0; display: grid; grid-template-columns: auto 1fr; gap: calc(var(--u) * 0.2) calc(var(--u) * 3); margin-top: calc(var(--u) * 0.6); }
+.body .warn { margin-top: calc(var(--u) * 0.8); text-wrap: balance; }
+.seek { margin-block: calc(var(--u) * 0.8) calc(var(--u) * 1.6); font-size: calc(var(--u) * 2.4); }
+.seek path { animation: seek 1.5s steps(1) infinite; }
+.seek path:nth-child(2) { animation-delay: 0.3s; }
+.seek path:nth-child(3) { animation-delay: 0.6s; }
+@keyframes seek { 0%, 60% { fill: var(--sea); } 80%, 100% { fill: color-mix(in srgb, currentColor 28%, transparent); } }
 .ties table th:first-child { color: var(--salt); }
 
 .signals { position: fixed; --s: min(100vh / 1080, 100vw / 1380); right: calc(var(--s) * 34); top: calc(var(--s) * 212); display: flex; flex-direction: column; align-items: flex-end; gap: calc(var(--s) * 6); font: 700 calc(var(--s) * 16) / 1.5 var(--body); pointer-events: none; }
@@ -36,5 +43,5 @@
 .signals li { border-right: calc(var(--s) * 4) solid var(--foe); }
 .signals li.own { border-color: var(--own); }
 .signals .antenna { margin-left: 0.5em; }
-.signals p { padding-block: calc(var(--s) * 4); }
+.signals p { display: flex; align-items: center; gap: 0.6em; padding-block: calc(var(--s) * 4); }
 .signals .wait { position: fixed; left: 50%; bottom: calc(var(--s) * 64); transform: translateX(-50%); padding: calc(var(--s) * 8) calc(var(--s) * 26); font-size: calc(var(--s) * 20); }

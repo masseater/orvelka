@@ -6,6 +6,7 @@ import { codeIn, linkTo } from "../net/code.ts";
 import { Mesh, tearTicket, ticketFor } from "../net/mesh.ts";
 import { STAGES } from "../sim/stage.ts";
 import { fatal } from "../ui/fatal.ts";
+import type { Icon } from "../ui/icons.ts";
 import { Signals } from "../ui/online.ts";
 import { Sheet } from "../ui/sheet.ts";
 import { quarry } from "../view/quarry.ts";
@@ -37,7 +38,7 @@ const POSE: Record<Pose, Vantage> = {
   title: { shift: 0.31, near: 66, rise: 0 }, home: { shift: 0.21, near: 62, rise: 0 }, setup: { shift: 0.04, near: 68, rise: 0.085 }, room: { shift: 0.1, near: 74, rise: 0.085 },
   dossier: { shift: 0.21, near: 62, rise: 0, far: 88 },
 };
-const SAID: Record<News["what"], string> = { join: "が部屋に入った", back: "が戻った", lost: "の接続が切れた", left: "が部屋を出た" };
+const SAID: Record<News["what"], readonly [Icon, string]> = { join: ["invite", "が部屋に入った"], back: ["link", "が戻った"], lost: ["cut", "の接続が切れた"], left: ["exit", "が部屋を出た"] };
 const REST = 400;
 const SETTLE = 220;
 const LATE = 300;
@@ -327,7 +328,7 @@ export class Shell implements App {
     if (this.party) {
       if (code === this.party.code) return;
       this.mark(this.party.code);
-      this.menu.say("いまの部屋を出てから、招待リンクを開く");
+      this.menu.say("いまの部屋を出ると、招待された部屋に入れる");
     } else if (code && this.begun && !this.match && !this.loading && !this.probe) this.menu.put([home(this), online(this, code)]);
   }
 
@@ -367,36 +368,35 @@ export class Shell implements App {
   }
 
   private crew(p: Party, now: number): void {
-    for (const n of p.tick()) this.hail(p, n, now);
+    for (const n of p.tick()) this.hail(n, now);
     if (this.loading) return;
     if (p.call) {
       const { strayed } = p;
       this.board(p, p.call);
-      if (strayed) this.signals.tell("つながり直した。ほかの人の画面で進んだ試合に合わせる", now);
+      if (strayed) this.signals.tell("link", "つながり直した", now);
       return;
     }
     matchHands(this);
     const hasty = !p.ready && p.grace <= HASTE && p.hands.some((_, hand) => p.seat(hand) >= 0);
-    if (hasty && !this.hasty) {
-      this.blip("ready");
-      this.menu.say("まもなく、いまの機体のまま始まる");
-    }
+    if (hasty && !this.hasty) this.blip("ready");
     this.hasty = hasty;
     const m = this.match;
     const live = m?.cfg.live && !m.ended ? m : null;
     const { calledOff } = p;
     if (live && calledOff) {
       this.leave("room");
-      return this.menu.say(calledOff === "missed" ? "回線が切れているあいだに、試合は終わっていた" : "全員が選んだので、試合を切り上げた");
+      return this.menu.say(calledOff === "missed" ? "切れているあいだに、試合が終わった" : "試合を切り上げた", calledOff === "dropped");
     }
     const late = live?.cfg.live!.voyage.bout ? [] : p.late;
-    if (live && !this.menu.spec) this.signals.render(live.view.staging.hud ? p.lamps() : [], now, late.length ? `${late.join("、")} の用意を待っている` : p.adrift ? "自分の回線が切れている。つながると、ほかの人が続けている試合へ戻る" : "");
+    if (live) for (const h of live.huds) h.names = p.names(live.cfg.live!.voyage.plan, true);
+    if (live && !this.menu.spec) this.signals.render(live.view.staging.hud ? p.lamps() : [], now, late.length ? ["clock", `${late.join("、")} を待っている`] : p.adrift ? ["cut", "回線が切れている。つなぎ直している"] : null);
     else this.signals.clear();
   }
 
-  private hail(p: Party, { what, no, name }: News, now: number): void {
+  private hail({ what, name }: News, now: number): void {
+    const [sign, text] = SAID[what];
     this.blip(what === "join" || what === "back" ? "join" : "lost");
-    this.signals.tell(`${name} ${SAID[what]}${what !== "join" && what !== "back" && p.plan?.seats.includes(no) ? "。CPU が代わる" : ""}`, now);
+    this.signals.tell(sign, `${name} ${text}`, now);
   }
 
   private clear(): void {
@@ -560,7 +560,7 @@ export class Shell implements App {
     this.menu.put([page]);
     if (cfg.live && this.helm?.unmanned) {
       this.party?.rest();
-      this.menu.say("一度も操作しなかったので、見学に回る。部屋の「組」で席に戻れる");
+      this.menu.say("操作がなかったので、席を空けた");
     }
     this.menu.mute(this.now + GUARD);
     this.devices.hush();
@@ -668,7 +668,7 @@ export class Shell implements App {
     const { devices } = this;
     const own = m.cfg.humans.length > 0;
     if (!own) for (const { go, again } of devices.cues) if (!again && (go === "left" || go === "right")) m.look(go === "right" ? 1 : -1);
-    const hint = own ? (!this.helm?.relieved ? "" : this.menu.spec ? "メニューを閉じるまで CPU が動かす" : "CPU が動かしている。どれか押すと戻る") : `見学   ${devices.prompt().side} 視点   ${keyOf(this)("pause")} メニュー`;
+    const hint = own ? (this.helm?.relieved ? "CPU が操縦している" : "") : `見学   ${devices.prompt().side} 視点   ${keyOf(this)("pause")} メニュー`;
     for (const h of m.huds) h.hint = hint;
   }
 

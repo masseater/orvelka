@@ -91,7 +91,7 @@ const tap = (dry) => {
 const BLIND = async ([code, name, founder, crew]) => {
   const [{ Mesh }, { Party }, { ROOM_REV }, { Cpu }] = await Promise.all(["net/mesh", "app/party", "app/rev", "ai/cpu"].map((m) => import(`/src/${m}.ts`)));
   const now = () => performance.now();
-  const party = new Party({ code, founder, name, opens: founder ? 0 : Number.POSITIVE_INFINITY, delay: 0, rev: ROOM_REV, hands: [{ machine: 2, burst: 0 }], reach: Mesh.reach, now, random: Math.random });
+  const party = new Party({ code, founder, name, opens: founder ? 0 : Number.POSITIVE_INFINITY, delay: 0, rev: ROOM_REV, hands: [{ machine: 2, burst: 0 }], reach: Mesh.reach, now, date: Date.now, random: Math.random });
   const o = { shell: { party }, match: null, sheet: null };
   window.orvelka = o;
   window.told = [];
@@ -131,9 +131,9 @@ const GOING = (rush) => {
   const { signals } = o.shell;
   const tell = signals.tell.bind(signals);
   window.told = [];
-  signals.tell = (text, now) => {
+  signals.tell = (sign, text, now) => {
     window.told.push(text);
-    tell(text, now);
+    tell(sign, text, now);
   };
   window.start = () => (window.going = setInterval(() => o.drive(1, false), 1000 / 60 / rush));
   window.stop = () => clearInterval(window.going);
@@ -152,7 +152,7 @@ function rig(opened, name, t) {
     const b = room?.bout;
     const { table: t } = room ?? {};
     return {
-      fatal: document.querySelector(".fatal")?.innerText, page: shell.menu?.page, stage: shell.party?.stage, trouble: shell.party?.trouble, relays: span?.relays, unmet: span?.unmet, rows: shell.menu?.spec?.rows.map((r) => `${r.id}|${r.label}|${r.value?.() ?? ""}|${r.off ?? ""}`), crew: document.querySelector(".crew")?.innerText.replace(/\s+/g, " "), lead: document.querySelector(".lead")?.textContent, warn: document.querySelector(".warn")?.textContent, note: document.querySelector(".signals")?.innerText.replace(/\s+/g, " "), told: window.told,
+      fatal: document.querySelector(".fatal")?.innerText, page: shell.menu?.page, stage: shell.party?.stage, trouble: shell.party?.trouble, relays: span?.relays, unmet: span?.unmet, rows: shell.menu?.spec?.rows.map((r) => `${r.id}|${r.label}|${r.value?.() ?? ""}|${r.off ?? ""}`), crew: document.querySelector(".crew")?.innerText.replace(/\s+/g, " "), veiled: document.querySelectorAll(".crew .veiled").length, lead: document.querySelector(".lead")?.textContent, warn: document.querySelector(".warn")?.textContent, note: document.querySelector(".signals")?.innerText.replace(/\s+/g, " "), told: window.told,
       match: m && { frame: m.world.frame, over: m.world.over, hint: m.huds?.[0].hint, ended: m.ended && { winner: m.ended.winner, hash: m.ended.hash, frames: m.ended.frames } }, bout: b && { id: b.plan.id, me: b.me, phase: Math.round(b.phase(performance.now())), final: b.final, head: b.timeline.head, delay: b.delay },
       table: t && { no: room.no, host: room.host, hosting: room.hosting, reigns: room.reigns, turn: t.turn, bout: t.bout?.id, start: t.start !== null, last: t.last?.bout, done: t.done.length, aboard: voyage?.plan.id, members: t.members.map((x) => `${x.no}${x.name} ${room.link(x.no) ? "直" : ""}${room.alive(x.no) ? "" : "切"}`) },
     };
@@ -309,7 +309,7 @@ const calm = (t, duel = false) => t.wish({ do: "rule", rule: { duel, level: 0 } 
 
 const rejoined = (t, name) => t.until((n) => {
   const times = (what) => window.told.filter((x) => x === `${n} ${what}`).length;
-  return times("の接続が切れた。CPU が代わる") === times("が戻った");
+  return times("の接続が切れた") === times("が戻った");
 }, name);
 
 async function sortie(ships) {
@@ -368,7 +368,7 @@ const scenes = {
     }
     await b.pick("機体");
     await b.press("ArrowRight");
-    must((await a.see()).crew.includes("始まるまで見えない"), "相手の機体が見える");
+    must((await a.see()).veiled === 1, "相手の機体が見える");
     await b.choose("試合の決まり");
     must((await b.row()).off.includes("ミナミ"), "決まりを誰でも変えられる");
     await b.press("Escape");
@@ -388,7 +388,7 @@ const scenes = {
     await b.press("Escape");
     await b.choose("部屋を出る");
     await b.at("online");
-    await a.hears("カワセミ が部屋を出た。CPU が代わる");
+    await a.hears("カワセミ が部屋を出た");
     const alone = await same([a]);
     for (const t of [a, b]) {
       const logs = await t.page.evaluate(() => window.orvelka.shell.logbook.pages());
@@ -402,11 +402,11 @@ const scenes = {
     await b.hide();
     await a.drive(GUARD);
     await a.choose("ジュンビ");
-    await a.until(() => document.querySelector(".lead").textContent.includes("カワセミ の準備を待っている。あと"));
+    await a.until(() => document.querySelector(".sheet h1").textContent.includes("あと"));
     await a.fighting();
     await a.bot();
     const end = await same([a, b]);
-    await b.until(() => document.querySelector(".lead").textContent.includes("見学に回る"));
+    await b.until(() => document.querySelector(".lead").textContent.includes("席を空けた"));
     await a.until(() => window.orvelka.shell.party.room.table.seats.filter((q) => q.no !== null).length === 1);
     const from = Date.now();
     await sortie([a]);
@@ -419,11 +419,11 @@ const scenes = {
     for (const t of [a, b, c]) await t.bot("dodge");
     await a.frame(300);
     await b.stop();
-    await a.hears("カワセミ の接続が切れた。CPU が代わる");
+    await a.hears("カワセミ の接続が切れた");
     await b.start();
     await a.hears("カワセミ が戻った");
     await c.reload();
-    await a.hears("ツバメ の接続が切れた。CPU が代わる");
+    await a.hears("ツバメ の接続が切れた");
     await c.fighting();
     await c.bot("dodge");
     await a.hears("ツバメ が戻った");
@@ -438,7 +438,7 @@ const scenes = {
     await a.frame(900);
     await a.ctx.close();
     opened.splice(opened.indexOf(a), 1);
-    for (const t of [b, c]) await t.hears("ミナミ の接続が切れた。CPU が代わる");
+    for (const t of [b, c]) await t.hears("ミナミ の接続が切れた");
     const first = await same([b, c]);
     const d = await join(fleet, "モズ", a.hash);
     for (const t of [b, c]) await crewed(t, 3);
@@ -547,7 +547,7 @@ const scenes = {
       const from = await c.page.evaluate(() => window.told.length);
       cut(n, seconds);
       const stayed = [a, b, c].filter((t) => t.name !== name);
-      await stayed[0].hears(`${name} の接続が切れた。CPU が代わる`);
+      await stayed[0].hears(`${name} の接続が切れた`);
       await stayed[0].hears(`${name} が戻った`);
       await a.page.waitForTimeout(2000);
       const returned = await Promise.all(stayed.map((t) => t.page.evaluate(() => window.returned)));
@@ -572,7 +572,7 @@ const scenes = {
       cut(2, seconds);
       if (plan.endsWith("t")) sunder(2);
       const until = Date.now() + seconds * 1000;
-      await a.hears("カワセミ の接続が切れた。CPU が代わる", k + 1);
+      await a.hears("カワセミ の接続が切れた", k + 1);
       await a.until((n) => window.told.filter((x) => ["カワセミ が戻った", "カワセミ が部屋に入った"].includes(x)).length > n, k + 1);
       const over = (await a.see()).match.over > 0;
       back.push(`${plan} ${((Date.now() - until) / 1000).toFixed(1)}${over ? "（相手の試合は終わっていた）" : ""}`);
@@ -593,7 +593,7 @@ const scenes = {
     await b.press("Enter");
     await b.at("online");
     await b.press("Enter");
-    for (const t of [a, b]) await t.until(() => window.orvelka.shell.party.trouble === "own" && document.querySelector(".warn").textContent.includes("3人目が部屋に入る"));
+    for (const t of [a, b]) await t.until(() => window.orvelka.shell.party.trouble === "own" && document.querySelector(".warn").textContent.includes("3人目を招く"));
     const c = await join(fleet, "ツバメ", a.hash);
     await b.stage("in");
     for (const t of [a, b, c]) await crewed(t, 3);
@@ -696,12 +696,12 @@ const scenes = {
     await b.at("online");
     await b.press("Enter");
     await b.stage("refused");
-    await b.until(() => document.querySelector(".lead").textContent.includes("バージョンが違う"));
+    await b.until(() => document.querySelector(".warn")?.textContent.includes("ゲームの版が、部屋の人と違う"));
     const lost = await sail({ ...fleet, harbor: new Harbor() }, "ツバメ", { hash: "#room=ABCDEF" });
     await lost.press("Enter");
     await lost.at("online");
     await lost.press("Enter");
-    await lost.until(() => document.querySelector(".warn")?.textContent.includes("部屋がまだ見つからない"));
+    await lost.until(() => document.querySelector(".warn")?.textContent.includes("この番号の部屋は開いていない"));
     await lost.choose("この番号で部屋を開く");
     await lost.stage("in");
     const shut = new Harbor();

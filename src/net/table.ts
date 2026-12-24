@@ -192,7 +192,13 @@ function obey(t: Table, m: Member, wish: Wish, host: number): boolean {
   }
   if (wish.do !== "sit" || !whole(wish.seat, 4) || !open(t, wish.seat) || wish.seat === at) return false;
   const to = t.seats[wish.seat]!;
-  if (to.ready || (to.no !== null && at < 0)) return false;
+  if (at < 0 && to.no !== null) {
+    if (!hand.rests) return false;
+    hand.rests = false;
+    arrange(t);
+    return true;
+  }
+  if (to.ready) return false;
   if (at >= 0) Object.assign(t.seats[at]!, to);
   Object.assign(to, { no: m.no, hand: wish.hand });
   hand.rests = false;

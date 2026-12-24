@@ -126,7 +126,21 @@ describe("部屋の決まり", () => {
     dismiss(t, 2, even);
     expect(seats(t)).toEqual([1, 6, null, 4]);
     expect(ask(t, 5, { do: "sit", hand: 0, seat: 2 })).toBe(true);
+  });
+
+  test("見学から戻る人は、選んだ席が埋まっていればほかの空席に座り、どこも埋まっていれば空くのを待つ", () => {
+    const t = fill(1, 1, 1, 1, 1);
+    ask(t, 3, { do: "stand", hand: 0 });
+    expect(seats(t)).toEqual([1, 5, 2, 4]);
+    expect(ask(t, 3, { do: "sit", hand: 0, seat: 0 })).toBe(true);
     expect(ask(t, 3, { do: "sit", hand: 0, seat: 0 })).toBe(false);
+    expect(seats(t)).toEqual([1, 5, 2, 4]);
+    dismiss(t, 2, even);
+    expect(seats(t)).toEqual([1, 5, 3, 4]);
+    dismiss(t, 4, even);
+    ask(t, 5, { do: "stand", hand: 0 });
+    expect(ask(t, 5, { do: "sit", hand: 0, seat: 2 })).toBe(true);
+    expect(seats(t)).toEqual([1, 5, 3, null]);
   });
 
   test("1対1では席は2つだけになり、2対2へ戻すと元の人数が座る", () => {

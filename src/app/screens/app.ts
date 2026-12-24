@@ -15,6 +15,7 @@ export interface Desk {
   pickFile(done: (text: string) => void): void;
   copy(text: string): Promise<boolean>;
   gesture(): boolean;
+  reload(): void;
   readonly page: string;
 }
 

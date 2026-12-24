@@ -33,7 +33,6 @@ export type Stage = "reaching" | "failed" | "seeking" | "refused" | "in";
 export type Trouble = "relay" | "direct" | "nobody" | Side;
 export interface News {
   what: "join" | "back" | "lost" | "left";
-  no: number;
   name: string;
 }
 
@@ -71,7 +70,7 @@ export class Party {
   private resting = false;
   private missed: number | null | undefined = undefined;
   strayed = false;
-  private readonly met = new Map<string, { no: number; name: string; at: Whereabouts }>();
+  private readonly met = new Map<string, { name: string; at: Whereabouts }>();
 
   constructor(crossing: Crossing) {
     this.crossing = crossing;
@@ -152,11 +151,11 @@ export class Party {
     });
   }
 
-  names(plan: BoutPlan): Record<number, string> {
+  names(plan: BoutPlan, here = false): Record<number, string> {
     return Object.fromEntries(SEATS.flatMap((n) => {
       if (!plan.setup.slots[n]) return [];
       const m = plan.seats[n] === null ? undefined : this.room!.member(plan.seats[n]!);
-      return [[n, m ? nameOf(m, plan.hands[n]) : "CPU"]];
+      return [[n, m && (!here || this.bars(m.no)) ? nameOf(m, plan.hands[n]) : "CPU"]];
     }));
   }
 
@@ -185,13 +184,13 @@ export class Party {
       const heard = was === "lost" ? room.quiet(m.no) < BACK : room.alive(m.no);
       const at = room.parted(m.no) ? "left" : heard ? "here" : "lost";
       const name = nameOf(m);
-      if (was !== at && !first) news.push({ what: at === "here" ? (was === "lost" ? "back" : "join") : at, no: m.no, name });
-      this.met.set(m.id, { no: m.no, name, at });
+      if (was !== at && !first) news.push({ what: at === "here" ? (was === "lost" ? "back" : "join") : at, name });
+      this.met.set(m.id, { name, at });
     }
-    for (const [id, { no, name, at }] of this.met) {
+    for (const [id, { name, at }] of this.met) {
       if (members.some((m) => m.id === id)) continue;
       this.met.delete(id);
-      if (at === "here") news.push({ what: "left", no, name });
+      if (at === "here") news.push({ what: "left", name });
     }
     return news;
   }
