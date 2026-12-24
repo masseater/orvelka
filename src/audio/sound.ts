@@ -1,13 +1,14 @@
 import { type Leg, legOf, trace } from "../sim/course.ts";
 import { legsOf } from "../sim/legs.ts";
 import { DEG } from "../sim/math.ts";
-import { type Fighter, type SimEvent, UKEMI, type World, aimedAt, bySlot, meleeOf, spec } from "../sim/state.ts";
+import { type Fighter, type SimEvent, UKEMI, type World, aimedAt, bySlot, isReacting, meleeOf, spec } from "../sim/state.ts";
 import { type Grip, type Legs, type Look, MACHINES, SYSTEM } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { BLIPS, type Blip } from "./blips.ts";
 import { LOAD, barrel } from "./guns.ts";
 import { burning, impactOf } from "./impact.ts";
+import { Siren } from "./siren.ts";
 import { Music } from "./music.ts";
 import type { SoundName } from "./names.ts";
 
@@ -73,10 +74,11 @@ const HOME = [0, -3, 2] as const;
 const TUNED: ReadonlySet<SoundName> = new Set<SoundName>(["cancel", "chop", "counter", "sever", "calm", "call", "wave", "lens", "pool", "gauge", "time", "count", "verge"]);
 const FOURTH_DOWN = 0.75;
 const THIRD_UP = 1.2;
-const CLOSE = 0.5;
+const AGAIN = { lock: 0, shot: 0.07, missile: 0.11, laser: 0.12, melee: 0, mine: 0 } as const;
+const APART = 0.22;
 const AIM = 16;
 const LEAP = 1;
-const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.35, laser: 1.35, melee: 1.5, mine: 1.2 } as const;
+const URGENCY = { lock: 1.2, shot: 1.15, missile: 1.35, laser: 1.35, melee: 1.5, mine: 1.2 } as const;
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "pose"] as const;
@@ -113,7 +115,7 @@ export class Sound {
   private jets = new Map<number, { voice: Voice; ship: Voice | null; tone: BiquadFilterNode; pan: StereoPannerNode }>();
   private lasers = new Map<number, { voice: Voice; born: number; seen: number }>();
   private air: Voice | null = null;
-  private alarmAt = new Map<string, number>();
+  private readonly sirens: Siren[] = [];
   private recent = new Map<string, number>();
   private rung = new Map<number, number>();
   private toll = new Map<number, { full: boolean; since: number }>();
@@ -648,24 +650,23 @@ export class Sound {
   private alarms(w: World, ears: Ear[], threats: Threat[][]): void {
     const c = this.ctx!;
     const tune = this.tune(w);
-    threats.forEach((list, i) => {
+    for (const [i, list] of threats.entries()) {
       const ear = ears[i]!;
       const me = bySlot(w, ear.slot)!;
-      const seen = new Set<string>();
-      for (const t of list) {
-        const key = `${i}${t.kind}${t.kind === "lock" ? t.key : ""}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const bearing = Math.atan2(t.x - me.x, t.z - me.z) - ear.heading;
+      const siren = (this.sirens[i] ??= new Siren());
+      for (const { threat, now } of siren.watch(isReacting(me) ? [] : list, c.currentTime)) {
+        const { kind, x, z } = threat;
+        const bearing = Math.atan2(x - me.x, z - me.z) - ear.heading;
         const behind = Math.cos(bearing) < -0.2;
-        const gap = t.kind === "lock" ? 1.7 : t.kind === "melee" ? 0.21 : t.kind === "laser" ? 0.19 : 0.31 - t.near * 0.19;
-        if (c.currentTime - (this.alarmAt.get(key) ?? -9) < gap) continue;
-        this.alarmAt.set(key, c.currentTime);
-        if (t.kind === "melee" || t.kind === "laser") this.music.dip(0.88, 0.12);
-        const p = { pan: ears.length > 1 ? ear.bias : -Math.sin(bearing) * 0.9, far: behind ? 0.3 : 0, vol: 1 };
-        this.bank.play(c, ALARM[t.kind], this.bus(p, this.ui, 0), { tune, gain: URGENCY[t.kind] * (t.kind === "lock" ? 1 : 0.7 + t.near * 0.35), rate: (behind ? FOURTH_DOWN : 1) * ((t.kind === "shot" || t.kind === "missile") && t.near > CLOSE ? THIRD_UP : 1) });
+        const at = { pan: ears.length > 1 ? ear.bias : -Math.sin(bearing) * 0.9, far: behind ? 0.3 : 0, vol: 1 };
+        const cue = { tune, gain: URGENCY[kind] * (now ? 1.05 : 0.8), rate: (behind ? FOURTH_DOWN : 1) * (now ? THIRD_UP : 1) };
+        this.bank.play(c, ALARM[kind], this.bus(at, this.ui, 0), cue);
+        if (!now) continue;
+        this.music.dip(0.8, 0.2);
+        const lone = this.once("again", APART);
+        if (lone && AGAIN[kind]) this.bank.play(c, ALARM[kind], this.bus(at, this.ui, 0), { ...cue, at: AGAIN[kind] });
       }
-    });
+    }
   }
 
   private wind(f: Fighter, bias: number, tune: number): void {

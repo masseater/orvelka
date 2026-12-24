@@ -1,6 +1,7 @@
 const DRAWN = {
   warn: '<path d="M12 3.4L22 20.6H2Z" /><path d="M12 9.6V14.6M12 16.4V18.4" />',
   done: '<path d="M3.5 12.5L9.5 18.5L20.5 5.5" />',
+  loud: '<path class="solid" d="M2.5 9H7L13 4V20L7 15H2.5Z" /><path d="M16.4 8.6Q18.8 12 16.4 15.4M19.4 5.6Q23.6 12 19.4 18.4" />',
   mute: '<path class="solid" d="M2.5 9H7L13 4V20L7 15H2.5Z" /><path d="M16 9L22 15M22 9L16 15" />',
   pad: '<path d="M6.5 6.5H17.5L21.5 18H17.5L15 14.5H9L6.5 18H2.5Z" /><path d="M9 8.4V12.4M7 10.4H11M15.4 10.4H17" />',
   eye: '<path d="M1.8 12Q12 1.6 22.2 12Q12 22.4 1.8 12Z" /><circle class="solid" cx="12" cy="12" r="3.2" />',
