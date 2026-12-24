@@ -1,5 +1,6 @@
-import { BufferGeometry, type Material, Mesh, Sphere, Vector3, type Vector4 } from "three/webgpu";
+import { BufferGeometry, Line3, type Material, Vector3, type Vector4 } from "three/webgpu";
 import { type Solid, type Stage, segmentHit } from "../sim/stage.ts";
+import { type Patch, Quilt, patchOf } from "./quilt.ts";
 
 export interface Span {
   host: number;
@@ -11,9 +12,9 @@ export interface Span {
 
 type Body = Extract<Solid, { y1: number }> | Extract<Solid, { t: "ramp" }>;
 
-interface Host {
-  mesh: Mesh;
-  span: Span;
+interface Host extends Patch {
+  host: number;
+  away: number;
   bodies: { solid: Body; alone: Stage }[];
 }
 
@@ -26,9 +27,11 @@ const CLEAR = 1 / 8;
 const RETURN = 1 / 18;
 const LINGER = 14;
 const SHELL = 2;
-const NEAR = 20;
 const SHOULDER = 3.5;
-const SPOTS = [[0, 3], [0, 9], [0, 16], [-SHOULDER, 9], [SHOULDER, 9]] as const;
+export const HEART = 9;
+export const PARTING = { lens: 0.5, spread: 8, soft: 1.7, close: 18 };
+const CONE = (PARTING.lens + PARTING.spread) * PARTING.soft;
+const SPOTS = [[0, 3], [0, HEART], [0, 16], [-SHOULDER, HEART], [SHOULDER, HEART]] as const;
 const SWELL = 1.2;
 const VAST = /^(quay|ship)/;
 
@@ -52,18 +55,12 @@ export function spanOf(g: BufferGeometry, host: number, start: number, count: nu
   return { host, start, count, at: v.copy(lo).add(hi).multiplyScalar(0.5).toArray(), r: lo.distanceTo(hi) / 2 };
 }
 
-const cuts = new WeakMap<readonly Span[], BufferGeometry[]>();
-
-export function sharesOf(shape: BufferGeometry, spans: readonly Span[]): BufferGeometry[] {
-  const found = cuts.get(spans) ?? spans.map(({ start, count, at, r }) => {
-    const g = new BufferGeometry().setIndex(shape.getIndex());
-    for (const [name, a] of Object.entries(shape.attributes)) g.setAttribute(name, a);
-    g.setDrawRange(start, count);
-    g.boundingSphere = new Sphere(new Vector3(...at), r);
-    return g;
-  });
-  cuts.set(spans, found);
-  return found;
+export function share(shape: BufferGeometry, start: number, count: number): BufferGeometry {
+  const g = new BufferGeometry().setIndex(shape.getIndex());
+  for (const [name, a] of Object.entries(shape.attributes)) g.setAttribute(name, a);
+  g.setDrawRange(start, count);
+  g.boundingSphere = shape.boundingSphere;
+  return g;
 }
 
 const within = (s: Body, p: Vector3): boolean => {
@@ -77,28 +74,28 @@ const within = (s: Body, p: Vector3): boolean => {
 };
 
 export class Glass {
-  readonly meshes: Mesh[];
+  readonly mesh: Quilt;
   private readonly hosts: Host[];
+  private readonly shown: Host[] = [];
   private readonly sights: Sight[] = [];
   private readonly side = new Vector3();
   private readonly p = new Vector3();
+  private readonly line = new Line3();
 
   constructor(stage: Stage, shape: BufferGeometry, spans: readonly Span[], material: Material, private readonly state: Vector4[]) {
     const owner = hostsOf(stage);
-    const panes = sharesOf(shape, spans);
-    this.hosts = spans.map((span, k) => {
-      const mesh = new Mesh(panes[k], material);
-      mesh.receiveShadow = true;
-      mesh.visible = false;
+    this.hosts = spans.map((span) => {
       const bodies = stage.solids.flatMap((s, i) => {
         if (owner[i] !== span.host || s.t === "hill") return [];
         const solid = s.t === "cyl" ? { ...s, r: s.r * SWELL } : s;
         return [{ solid: s, alone: { ...stage, solids: [solid] } }];
       });
       state[span.host]!.set(0, bodies.some((b) => VAST.test(b.solid.tag)) ? 1 : 0, 0, 0);
-      return { mesh, span, bodies };
+      return { ...patchOf(span), host: span.host, away: 0, bodies };
     });
-    this.meshes = this.hosts.map((h) => h.mesh);
+    this.mesh = new Quilt(shape, material, spans.length, () => this.shown);
+    this.mesh.renderOrder = -1;
+    this.mesh.visible = false;
   }
 
   private hides(h: Host, eye: Vector3, at: Vector3): boolean {
@@ -119,7 +116,7 @@ export class Glass {
     this.side.set(eye.z - at.z, 0, at.x - eye.x).normalize();
     const reach = eye.distanceTo(at);
     this.hosts.forEach((h, k) => {
-      const far = this.p.set(...h.span.at).distanceTo(eye) > h.span.r + reach + SHELL;
+      const far = h.ball.center.distanceTo(eye) > h.ball.radius + reach + SHELL;
       if (!far && this.hides(h, eye, at)) s.hold[k] = LINGER;
       else if (s.hold[k]) s.hold[k]!--;
       s.fade[k] = Math.min(1, Math.max(0, s.fade[k]! + (s.hold[k] ? CLEAR : -RETURN)));
@@ -127,14 +124,19 @@ export class Glass {
   }
 
   show(i: number, eye: Vector3, at: Vector3 | null): void {
+    const { shown, line, p } = this;
     const s = this.sights[i];
-    const reach = at ? eye.distanceTo(at) : 0;
+    shown.length = 0;
+    if (at) line.set(eye, line.end.copy(at).setY(at.y + HEART));
     this.hosts.forEach((h, k) => {
       const fade = (at && s?.fade[k]) || 0;
-      this.state[h.span.host]!.x = fade * fade * (3 - 2 * fade);
-      const d = this.p.set(...h.span.at).distanceTo(eye);
-      h.mesh.visible = !!at && (fade > 0 || d < h.span.r + Math.max(NEAR, reach));
-      h.mesh.renderOrder = -d;
+      this.state[h.host]!.x = fade * fade * (3 - 2 * fade);
+      if (!at) return;
+      const { center, radius } = h.ball;
+      h.away = center.distanceTo(eye);
+      if (fade > 0 || h.away < radius + PARTING.close || line.closestPointToPoint(center, true, p).distanceTo(center) < radius + CONE) shown.push(h);
     });
+    shown.sort((a, b) => b.away - a.away);
+    this.mesh.visible = shown.length > 0;
   }
 }

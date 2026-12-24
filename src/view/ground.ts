@@ -1,10 +1,11 @@
 import { type Node, NodeMaterial, type Texture, Vector3, Vector4 } from "three/webgpu";
 import {
-  abs, attribute, bool, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, float, floor, fract, fwidth, int, length, max, mix, normalize, normalWorldGeometry, positionWorld, screenCoordinate, sin, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3,
+  abs, attribute, bool, cameraPosition, cameraViewMatrix, clamp, dFdx, dFdy, dot, float, floor, fract, fwidth, int, length, max, mix, normalize, normalWorldGeometry, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, uniform, uniformArray, varying, vec2, vec3,
 } from "three/tsl";
 import type { V } from "./air.ts";
 import { silent } from "./batch.ts";
 import type { Daylight } from "./daylight.ts";
+import { PARTING } from "./glass.ts";
 import { grainTexture } from "./grain.ts";
 import { type Soil, TILE, joints } from "./loam.ts";
 import { type F1, type F2, type F3, type F4, either, f1, f2, f3, f4 } from "./node.ts";
@@ -43,10 +44,10 @@ function clearance(p: F3, hosts: Vector4[]): { focus: { value: Vector3 }; melt: 
   const ray = f3(to.div(span));
   const along = f1(dot(rel, ray));
   const off = f1(length(rel.sub(ray.mul(along))));
-  const wide = f1(clamp(along.div(span), 0, 1).mul(8).add(0.5));
+  const wide = f1(clamp(along.div(span), 0, 1).mul(PARTING.spread).add(PARTING.lens));
   const above = smoothstep(focus.y.sub(9.5), focus.y.sub(7.5), p.y);
-  const cone = smoothstep(wide.mul(1.7), wide, off).mul(smoothstep(span.sub(3), span.sub(8), along)).mul(above);
-  const close = smoothstep(18, 10, length(rel));
+  const cone = smoothstep(wide.mul(PARTING.soft), wide, off).mul(smoothstep(span.sub(3), span.sub(8), along)).mul(above);
+  const close = smoothstep(PARTING.close, 10, length(rel));
   const hole = smoothstep(34, 20, off).mul(smoothstep(span.add(8), span.sub(2), along)).mul(above);
   const whole = state.x.mul(mix(float(1), hole, state.y));
   return { focus: focus as unknown as { value: Vector3 }, melt: melt as unknown as { value: number }, owned: f1(varying(host)), gone: f1(max(whole, max(cone, close)).mul(melt)) };
@@ -69,8 +70,14 @@ export function propMaterial(dust: V, shade: V, day: Daylight, owners = 0): Prop
   return { solid, glass, focus, melt, hosts };
 }
 
+class Sewn extends NodeMaterial {
+  override setupPosition(): Node {
+    return positionLocal;
+  }
+}
+
 function propSurface(dust: V, shade: V, day: Daylight): NodeMaterial {
-  const m = new NodeMaterial();
+  const m = new Sewn();
   const base = attribute("aColor", "vec3") as unknown as F3;
   const surf = attribute("aSurf", "vec4") as unknown as F4;
   const wear = attribute("aWear", "vec2") as unknown as F2;

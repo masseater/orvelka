@@ -20,7 +20,7 @@ export function obstaclesOf(stage: Stage, shape: BufferGeometry): Obstacle {
     const k = order!.getX(i);
     return [at.getX(k), at.getY(k), at.getZ(k)];
   };
-  for (let i = 0; i < (order?.count ?? 0); i += 3) {
+  for (let i = 0; i < Math.min(order?.count ?? 0, shape.drawRange.count); i += 3) {
     const [a, b, c] = [corner(i), corner(i + 1), corner(i + 2)];
     const [u, v] = [b, c].map((q) => [q[0] - a[0], q[1] - a[1], q[2] - a[2]] as const) as [readonly [number, number, number], readonly [number, number, number]];
     const parts = Math.max(1, Math.ceil(Math.max(Math.hypot(...u), Math.hypot(...v), Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2])) / CELL));

@@ -3,7 +3,7 @@ import { STAGES } from "../src/sim/stage.ts";
 import { buffers, cut, pack, unpack } from "../src/view/slabs.ts";
 import { buildGround } from "../src/view/stagebuild.ts";
 
-const PARTS = ["near", "low", "far", "ground"] as const;
+const PARTS = ["shape", "ground"] as const;
 
 test("別の処理から受け取ったステージの形は、その場で組んだものと同じ", () => {
   const rock = cut(STAGES[2]!);

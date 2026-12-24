@@ -70,9 +70,9 @@ describe("自機の前の物を、薄いガラスのように透かす", () => {
     const { glass, state } = open(saltpan);
     const eye = new Vector3(-190, 14, 0);
     run(glass, 10, eye, new Vector3(-140, 0, 0));
-    expect(glass.meshes.some((m) => m.visible)).toBe(true);
+    expect(glass.mesh.visible).toBe(true);
     run(glass, 1, eye, null);
     expect(state.every((s) => s.x === 0)).toBe(true);
-    expect(glass.meshes.some((m) => m.visible)).toBe(false);
+    expect(glass.mesh.visible).toBe(false);
   });
 });

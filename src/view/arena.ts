@@ -2,16 +2,17 @@ import { type BufferGeometry, NeutralToneMapping, Mesh, PCFShadowMap, Scene, typ
 import { type Stage } from "../sim/stage.ts";
 import { Air } from "./air.ts";
 import { Daylight } from "./daylight.ts";
-import { Glass } from "./glass.ts";
+import { Glass, HEART } from "./glass.ts";
 import { propMaterial, soilMaterial } from "./ground.ts";
 import { Lamps } from "./lamps.ts";
 import { loam } from "./loam.ts";
 import { environment, fill, skyDome } from "./sky.ts";
-import { Plots, lean } from "./plots.ts";
+import { lean, nearby } from "./plots.ts";
+import { Quilt } from "./quilt.ts";
 import { release } from "./release.ts";
 import { rockOf } from "./quarry.ts";
 import { LOOKS, linear } from "./stagebuild.ts";
-import { MOVES, Sun } from "./sun.ts";
+import { MOVES, STANDS, Sun } from "./sun.ts";
 
 export async function createRenderer(antialias = false, forceWebGL = false): Promise<WebGPURenderer> {
   const r = new WebGPURenderer({ antialias, forceWebGL, powerPreference: "high-performance" });
@@ -51,14 +52,18 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   const { shade } = look;
   const day = new Daylight(look.sky, env.texture, AMBIENCE, sun, lamps.flashes, shade);
   const { solid, glass: pane, focus, melt, hosts } = propMaterial(linear(look.dust), shade, day, stage.solids.length);
-  const props = new Plots(rock, solid);
-  const glass = new Glass(stage, rock.near, rock.hosts, pane, hosts);
+  const props = new Quilt(rock.shape, solid, rock.plots.near.length + rock.plots.far.length, nearby(rock.plots));
+  const cast = new Mesh(rock.near, solid);
+  cast.castShadow = true;
+  cast.layers.set(STANDS);
+  const glass = new Glass(stage, rock.shape, rock.hosts, pane, hosts);
   const { soil } = look;
   const paint = { ...soil, low: linear(soil.low), high: linear(soil.high), patch: linear(soil.patch), pool: linear(soil.pool) };
   const ground = new Mesh(rock.ground, soilMaterial(loam(renderer, soil.kind), paint, day));
   ground.receiveShadow = true;
-  scene.add(props, ground, ...glass.meshes);
-  const kept = new Set<BufferGeometry>([...props.shapes, rock.ground, ...glass.meshes.map((m) => m.geometry)]);
+  ground.renderOrder = 0.5;
+  scene.add(props, cast, glass.mesh, ground);
+  const kept = new Set([rock.shape, rock.near, rock.ground]);
   scene.add(...sun.parts, ...lamps.flashes, fill(look.sky));
   return {
     scene,
@@ -72,7 +77,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     },
     glass,
     focus(i, eye, at) {
-      if (at) focus.value.set(at.x, at.y + 9, at.z);
+      if (at) focus.value.set(at.x, at.y + HEART, at.z);
       melt.value = at ? 1 : 0;
       glass.show(i, eye, at);
     },

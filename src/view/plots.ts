@@ -1,7 +1,7 @@
-import { BufferAttribute, BufferGeometry, type Camera, LOD, type Material, Mesh, Vector3 } from "three/webgpu";
-import { type Span, sharesOf, spanOf } from "./glass.ts";
+import { BufferAttribute, BufferGeometry, type Camera, type TypedArray, Vector3 } from "three/webgpu";
+import { type Span, spanOf } from "./glass.ts";
 import { density } from "./density.ts";
-import { STANDS } from "./sun.ts";
+import { type Patch, patchOf } from "./quilt.ts";
 
 const SIDE = 5;
 const TURNS = 5;
@@ -12,11 +12,10 @@ const ROD = { wide: 1.5, long: 6, finer: 4 };
 const WELD = 1000;
 const APART = 2 ** 20;
 
-interface Lots {
-  near: BufferGeometry;
-  low: BufferGeometry;
-  far: BufferGeometry;
-  plots: { near: Span[]; low: Span[]; far: Span[] };
+export interface Lots {
+  near: Span[];
+  low: Span[];
+  far: Span[];
 }
 
 export function divide(g: BufferGeometry, hosts: readonly Span[], half: number): { hosts: Span[]; plots: Span[] } {
@@ -172,36 +171,38 @@ export function lean(g: BufferGeometry): BufferGeometry {
   return g;
 }
 
-export class Plots extends LOD {
-  readonly shapes: BufferGeometry[];
-  private readonly lots: { near: Mesh; low: Mesh; at: Vector3; r: number }[];
+export function join(parts: readonly BufferGeometry[]): { shape: BufferGeometry; starts: number[] } {
+  const lined = <T extends TypedArray>(arrays: readonly T[]): T => {
+    const out = new (arrays[0]!.constructor as new (n: number) => T)(arrays.reduce((n, a) => n + a.length, 0));
+    arrays.reduce((at, a) => (out.set(a, at), at + a.length), 0);
+    return out;
+  };
+  const shape = new BufferGeometry();
+  for (const [name, { itemSize, normalized }] of Object.entries(parts[0]!.attributes)) shape.setAttribute(name, new BufferAttribute(lined(parts.map((g) => g.getAttribute(name).array as TypedArray)), itemSize, normalized));
+  const starts: number[] = [];
+  let [at, first] = [0, 0];
+  const index = lined(parts.map((g) => {
+    const from = first;
+    starts.push(at);
+    at += g.index!.count;
+    first += g.getAttribute("position").count;
+    return (g.index!.array as Uint32Array).map((v) => v + from);
+  }));
+  return { shape: shape.setIndex(new BufferAttribute(index, 1)), starts };
+}
 
-  constructor(rock: Lots, material: Material) {
-    super();
-    const { plots } = rock;
-    const [near, low, far] = (["near", "low", "far"] as const).map((k) => sharesOf(rock[k], plots[k])) as [BufferGeometry[], BufferGeometry[], BufferGeometry[]];
-    this.shapes = [...near, ...low, ...far];
-    const stand = (g: BufferGeometry): Mesh => {
-      const m = new Mesh(g, material);
-      m.castShadow = m.receiveShadow = true;
-      m.layers.enable(STANDS);
-      this.add(m);
-      return m;
-    };
-    this.lots = plots.near.map((p, i) => ({ near: stand(near[i]!), low: stand(low[i]!), at: new Vector3(...p.at), r: p.r }));
-    for (const g of far) this.add(new Mesh(g, material));
-    this.lots.forEach(({ low: m }) => (m.visible = false));
-  }
-
-  override update(camera: Camera): void {
+export function nearby({ near, low, far }: Lots): (camera: Camera) => readonly Patch[] {
+  const lots = [...near.map((p, i) => ({ fine: patchOf(p), rough: patchOf(low[i]!) as Patch | null })), ...far.map((p) => ({ fine: patchOf(p), rough: null }))].map((l) => ({ ...l, away: 0, worn: false }));
+  const out: Patch[] = [];
+  return (camera) => {
     const e = camera.matrixWorld.elements;
     const enough = density(camera) * GRAIN.low;
-    for (const { near, low, at, r } of this.lots) {
-      const away = Math.hypot(at.x - e[12]!, at.y - e[13]!, at.z - e[14]!) - r / 2;
-      low.visible = away > enough * (low.visible ? CLOSER : 1);
-      near.visible = !low.visible;
+    for (const lot of lots) {
+      const { center: c, radius } = lot.fine.ball;
+      lot.away = Math.hypot(c.x - e[12]!, c.y - e[13]!, c.z - e[14]!) - radius / 2;
+      lot.worn = lot.away > enough * (lot.worn ? CLOSER : 1);
     }
-  }
-
-  override updateMatrixWorld(): void {}
+    lots.sort((a, b) => a.away - b.away).forEach((l, i) => (out[i] = (l.worn && l.rough) || l.fine));
+    return out;
+  };
 }
