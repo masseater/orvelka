@@ -9,7 +9,7 @@ import { segmentHit } from "../sim/stage.ts";
 import { ST, type Fighter, type World, aimedAt, alive, burstOf, bySlot, fixed, isReacting, meleeOf, spec, stageOf } from "../sim/state.ts";
 import { BOOK, BUTTONS, CHOPS, PLAYS, WINGS, type Chop, type Play } from "./book.ts";
 import { type Way, land, prospect, strokeOf, waysFrom } from "./combo.ts";
-import { type Foe, type Gap, type Life, type Mate, type Sight, gapOf, miss, pressed, stamina, toll, watched } from "./eye.ts";
+import { type Foe, type Gap, type Life, type Mate, type Sight, type Threat, gapOf, miss, pressed, stamina, toll, watched } from "./eye.ts";
 import { Eyes, type Skill, drift, lapse } from "./notice.ts";
 
 type X = Pad["x"];
@@ -432,7 +432,7 @@ export class Cpu {
       const key = `${t.by}.${t.source}.${t.since}`;
       const p = miss(t, me);
       const early = this.odds(`t${key}`);
-      if (p.at < (t.kind === "beam" ? 0 : W.last) || p.at > W.due + early * early * W.dueMore || p.off + this.guess(`o${key}`) * W.doubt > W.off || shut(me, t.x, t.z, p.at) || !this.roll(`s${key}`, L.step)) continue;
+      if (p.at < this.latest(t) || p.at > W.due + early * early * W.dueMore || p.off + this.guess(`o${key}`) * W.doubt > W.off || shut(me, t.x, t.z, p.at) || !this.roll(`s${key}`, L.step)) continue;
       if (this.clear(me) && this.roll(`v${key}`, W.slip)) {
         const q = book.find((v) => (v.def.evade || (v.def.counter && spec(me).counterShot && p.at > v.lead)) && this.stocked(me, v) && me.boost > (v.def.cost ?? 0) * 1.2 && (free || routeOpen(me, v.key)));
         if (q) {
@@ -449,6 +449,10 @@ export class Cpu {
       return this.step(me, this.aside(w, me, seen, p.dx, p.dz, key), 0);
     }
     return null;
+  }
+
+  private latest(t: Threat): number {
+    return t.kind === "beam" ? 0 : this.wits.dodge.last + 2 * this.skill.tap[0];
   }
 
   private escape(w: World, me: Fighter, seen: Sight, dx: number, dz: number): number[] {
@@ -1002,7 +1006,7 @@ export class Cpu {
     const due = seen.threats.find((t) => {
       if (t.target !== me.slot || t.kind === "mine" || t.kind === "rush") return false;
       const p = miss(t, me);
-      return p.at >= (t.kind === "beam" ? 0 : dodge.last) && p.at < dodge.due && p.off < dodge.off && this.roll(`s${t.by}.${t.source}.${t.since}`, L.step);
+      return p.at >= this.latest(t) && p.at < dodge.due && p.off < dodge.off && this.roll(`s${t.by}.${t.source}.${t.since}`, L.step);
     });
     if (due && m.leg > 0) {
       m.x = m.x || this.aside(w, me, seen, due.x - me.x, due.z - me.z);
