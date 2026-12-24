@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ST, bySlot } from "../src/sim/state.ts";
-import { type ActionDef, CARDS, MACHINES, type MoveCard, actionsOf, isMelee, variantsOf } from "../src/tuning.ts";
+import { type ActionDef, CARDS, MACHINES, type MoveCard, SHAPED, actionsOf, isMelee, variantsOf } from "../src/tuning.ts";
 import { type Item, formsOf, linesOf, stockOf } from "../src/ui/stock.ts";
 import { close, ready, rig } from "./drive.ts";
 
@@ -22,7 +22,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
     const lines = linesOf(machine, mode, fly);
     const a = m.actions;
     const wing = fly ? m.morph!.arms : {};
-    const now = [wing.main ?? a.main[mode] ?? a.main[0], wing.sub ?? a.sub[mode] ?? a.sub[0], wing.spShot ?? a.spShot, wing.spMelee ?? a.spMelee, a.chargeShot, a.chargeMelee].filter((q): q is ActionDef => q !== undefined);
+    const now = [...SHAPED.map((k) => wing[k] ?? a[k][mode] ?? a[k][0]), a.chargeShot, a.chargeMelee].filter((q): q is ActionDef => q !== undefined);
     expect(lines.map((l) => l.act.id)).toEqual(now.map((q) => q.id));
     const kept = actionsOf(m).flatMap((q, i) => (q?.ammo ? [i] : []));
     expect(sorted(lines.flatMap((l) => [l.slot, ...l.tabs.map((t) => t.slot)]).filter((i) => i >= 0))).toEqual(sorted(kept));
@@ -49,7 +49,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
       const c = CARDS.get(l.act.id)!;
       const script = ready(f, c);
       f.ammo = actionsOf(m).map((q) => q?.ammo?.max ?? 0);
-      r.play([script], 40);
+      r.play([script], l.act.start + 20);
       const now = stockOf(r.w, f).find((q) => q.line.key === l.key)!;
       expect(now.load!.count, l.act.id).toBeLessThan(l.act.ammo!.max);
       expect(now.load!.part, l.act.id).toBeLessThan(1);

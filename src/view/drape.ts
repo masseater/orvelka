@@ -16,7 +16,7 @@ const FLAPS: readonly (readonly [name: string, limit: number, carry?: readonly s
   ["tailA", 1.6], ["tailB", 1.6], ["tailC", 1.6],
   ["hoistA", 2.2], ["hoistB", 2.2], ["hoistC", 2.2],
   ["crestA", 0.6], ["crestB", 0.6], ["crestC", 0.6], ["crestD", 0.6],
-  ["bugle", 1.0], ["piper", 0.9],
+  ["bugle", 1.0], ["piper", 0.65],
 ];
 
 interface Cloth {

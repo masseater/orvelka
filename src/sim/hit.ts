@@ -1,7 +1,7 @@
 import { SYSTEM, type Fells, type Grip, type HitKind, type MeleeStage } from "../tuning.ts";
 import { atan2, clamp, cos, len2, sin, wrap } from "./math.ts";
 import { groundAt } from "./stage.ts";
-import { ST, type Assist, type Fighter, type Shot, type World, alive, burstOf, bySlot, emit, isReacting, spec } from "./state.ts";
+import { ST, type Assist, type Fighter, type Shot, type World, alive, burstOf, bySlot, emit, isReacting, meleeOf, spec } from "./state.ts";
 
 const R = SYSTEM.react;
 
@@ -58,6 +58,13 @@ const during = (f: Fighter, span: { from: number; to: number } | undefined): boo
 export const shielded = (f: Fighter, angle: number): boolean => f.st === ST.guard && f.sf < f.sd - R.guardEnd && angle <= R.guardArc;
 export const walled = (f: Fighter, angle: number): boolean => during(f, f.act?.barrier) && (f.act!.barrier!.around === true || angle < R.barrierArc);
 export const braced = (f: Fighter): boolean => during(f, f.act?.counter);
+
+export function armored(f: Fighter): boolean {
+  const d = meleeOf(f);
+  if (!d) return during(f, f.act?.armor);
+  const [first] = d.stages;
+  return d.armor === true && f.mStage === 0 && (f.mPhase === 0 || f.af < first!.start + first!.active);
+}
 
 export function gainEx(f: Fighter, amount: number): void {
   if (f.burstLeft > 0) return;
@@ -168,9 +175,8 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   if (h.melee) {
     v.stop = stopOf(h);
   }
-  const armored = v.act?.armor && v.af >= v.act.armor.from && v.af <= v.act.armor.to;
   if (v.hp <= 0) return "hit";
-  if (armored && !forced) return "hit";
+  if (!forced && armored(v)) return "hit";
   if (forced) {
     v.yellow = 1;
     emit(w, "forced", v, 0, "", h.attacker.slot);

@@ -69,7 +69,7 @@ export function armsPanel(i: number, key?: KeyOf): Panel {
   const skip = m.skip ? row("着地", null, `<span>跳ね返り</span><em class="draft">${m.skip.times}</em>`) : "";
   return {
     kind: "spec",
-    html: `${plate(i)}<dl class="arms">${forms("A", "shot", a.main)}${row("B", "melee", what(m.melee.n))}<dt></dt><dd class="kinds">${melee}</dd>${leap ? under(WAY.back, what(leap)) : ""}<dt class="by">当てて</dt><dd class="kinds">${chain}</dd>${forms("A+B", "sub", a.sub)}${move("A+C", "spShot", a.spShot)}${move("B+C", "spMelee", a.spMelee)}${move("溜A", null, a.chargeShot)}${move("溜B", null, a.chargeMelee)}${move("覚醒中", "burst", a.super)}${flight}${skip}</dl>`,
+    html: `${plate(i)}<dl class="arms">${forms("A", "shot", a.main)}${row("B", "melee", what(m.melee.n))}<dt></dt><dd class="kinds">${melee}</dd>${leap ? under(WAY.back, what(leap)) : ""}<dt class="by">当てて</dt><dd class="kinds">${chain}</dd>${forms("A+B", "sub", a.sub)}${forms("A+C", "spShot", a.spShot)}${forms("B+C", "spMelee", a.spMelee)}${move("溜A", null, a.chargeShot)}${move("溜B", null, a.chargeMelee)}${move("覚醒中", "burst", a.super)}${flight}${skip}</dl>`,
   };
 }
 

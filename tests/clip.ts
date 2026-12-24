@@ -202,6 +202,7 @@ function drill(machine: number): { clips: Clip[]; shake: number } {
   }
   exercise(machine, (w, f, beat, n) => {
     actor.tick(w, f);
+    if (n < 0) return;
     needle.take(w, f, beat, n);
     if (n % EVERY || f.st === ST.dead || (f.fold > 0 && f.fold < SYSTEM.morph.fold)) return;
     poses++;

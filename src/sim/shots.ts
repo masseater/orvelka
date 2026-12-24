@@ -4,7 +4,7 @@ import { hurtAssist, hurtShot, type Hit, type Pose } from "./hit.ts";
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, nextId, serial, spec } from "./state.ts";
 
-const { drone: DRONE, mine: MINE, boomerang: BOOMERANG, skim: SKIM, pool: POOL } = SYSTEM.shot;
+const { drone: DRONE, mine: MINE, boomerang: BOOMERANG, skim: SKIM, pool: POOL, roll: WALL } = SYSTEM.shot;
 const TICK = 3;
 
 export type Flight = Pick<Shot, "spec" | "track" | "age" | "x" | "y" | "z" | "vx" | "vy" | "vz">;
@@ -223,7 +223,8 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
   if (yawOff || pitchOff) {
     const flat = Math.max(0.0001, len2(dx, dz));
     const a = atan2(dx, dz) + yawOff;
-    const e = atan2(dy, flat) + pitchOff;
+    const rise = atan2(dy, flat);
+    const e = (s.phases ? Math.max(0, rise) : rise) + pitchOff;
     dx = sin(a) * cos(e);
     dz = cos(a) * cos(e);
     dy = sin(e);
@@ -241,9 +242,10 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
     const floor = groundAt(w.stage, gx, gz, 60);
     shot.vy = (floor - at[1]) / T + 0.5 * SYSTEM.shot.gravity * T;
   } else if (s.kind === "drone" || s.kind === "wall" || s.kind === "fog" || s.kind === "pool") {
-    shot.vx = 0; shot.vy = 0; shot.vz = 0;
+    const flat = (s.run ?? 0) / Math.max(0.0001, len2(dx, dz));
+    shot.vx = dx * flat; shot.vy = 0; shot.vz = dz * flat;
     if (s.kind === "wall" || s.kind === "pool") shot.y = groundAt(w.stage, at[0], at[2], at[1] + 4);
-    shot.length = yaw;
+    shot.length = s.kind === "wall" && s.run ? atan2(dx, dz) : yaw;
   } else if (s.kind === "laser") {
     shot.vx = dx; shot.vy = dy; shot.vz = dz;
   } else if (s.kind === "skim") {
@@ -281,7 +283,7 @@ function steer(s: Flight, tx: number, ty: number, tz: number, rate: number): num
   return cx * (dx / d) + cy * (dy / d) + cz * (dz / d);
 }
 
-export const homing = (s: Flight, at: Mark, rate = s.spec.kind === "fin" ? arcRate(s, at.x, at.y, at.z) : homeOf(s)): number => steer(s, at.x, at.y, at.z, rate);
+export const homing = (s: Flight, at: Mark, rate = s.spec.kind === "fin" && !s.spec.phases ? arcRate(s, at.x, at.y, at.z) : homeOf(s)): number => steer(s, at.x, at.y, at.z, rate);
 
 function segToPole(ax: number, ay: number, az: number, bx: number, by: number, bz: number, x: number, z: number, low: number, top: number): { d: number; t: number } {
   const ux = bx - ax;
@@ -346,6 +348,8 @@ function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, s
   };
 }
 
+export const tallOf = (s: ShotSpec): number => s.tall ?? SYSTEM.shot.wall;
+
 function wallHit(o: Shot, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
   const sn = sin(o.length);
   const cs = cos(o.length);
@@ -357,7 +361,7 @@ function wallHit(o: Shot, ax: number, ay: number, az: number, bx: number, by: nu
   const z = az + (bz - az) * t - o.z;
   const side = x * cs - z * sn;
   const y = ay + (by - ay) * t - o.y;
-  return Math.abs(side) <= o.spec.radius && y >= -1 && y <= SYSTEM.shot.wall ? t : -1;
+  return Math.abs(side) <= o.spec.radius && y >= -1 && y <= tallOf(o.spec) ? t : -1;
 }
 
 interface Block {
@@ -520,10 +524,13 @@ function stepDrone(w: World, s: Shot): void {
     s.vy += ((gy / far) * v + o.vy * k - s.vy) * DRONE.grip;
     s.vz += ((gz / far) * v + o.vz * k - s.vz) * DRONE.grip;
     if (!own) s.length = atan2(near.x - s.x, near.z - s.z);
-  } else {
+  } else if (!d.run) {
     s.vx *= DRONE.drag;
     s.vy *= DRONE.drag;
     s.vz *= DRONE.drag;
+  } else if (segmentHit(w.stage, s.x, s.y, s.z, s.x + s.vx, s.y, s.z + s.vz) >= 0) {
+    s.vx = 0;
+    s.vz = 0;
   }
   s.x += s.vx;
   s.y += s.vy;
@@ -565,6 +572,33 @@ function wet(w: World, s: Shot): void {
   }
 }
 
+function roll(w: World, s: Shot, hits: Hit[]): void {
+  const { radius, run = 0 } = s.spec;
+  const [x, z] = [s.x + s.vx, s.z + s.vz];
+  if (s.age > s.spec.life || (run && segmentHit(w.stage, s.x, s.y + WALL.eye, s.z, x, s.y + WALL.eye, z) >= 0)) {
+    s.dead = 1;
+    emit(w, "fizzle", null, 0, "wall", s.owner, s);
+    return;
+  }
+  if (!run) return;
+  s.x = x;
+  s.z = z;
+  s.y = Math.max(groundAt(w.stage, x, z, s.y + 4), s.y - WALL.fall);
+  const [sn, cs] = [sin(s.length), cos(s.length)];
+  for (const v of w.fighters) {
+    if (v.team === s.team || s.hitMask & (1 << v.slot) || !alive(v) || v.inv > 0 || v.yellow) continue;
+    const [dx, dz] = [v.x - x, v.z - z];
+    if (Math.abs(dx * sn + dz * cs) > BODY + run || Math.abs(dx * cs - dz * sn) > radius + BODY || v.y - s.y > tallOf(s.spec) || v.y + SYSTEM.body.height < s.y) continue;
+    s.hitMask |= 1 << v.slot;
+    hits.push(hitOf(w, s, v, v.x, v.y + SYSTEM.body.center, v.z));
+  }
+}
+
+function remain(w: World, s: Shot): void {
+  const { leave } = s.spec;
+  if (leave) place(w, bySlot(w, s.owner)!, leave, s.source, s.rate, { x: s.x, y: groundAt(w.stage, s.x, s.z, s.y) + MINE.rest, z: s.z }, { target: s.target, length: atan2(s.vx, s.vz) });
+}
+
 export function stepShots(w: World): Hit[] {
   const hits: Hit[] = [];
   const lures = w.shots.filter((s) => s.spec.lure);
@@ -588,15 +622,13 @@ export function stepShots(w: World): Hit[] {
       continue;
     }
     if (d.kind === "wall") {
-      if (s.age > d.life) {
-        s.dead = 1;
-        emit(w, "fizzle", null, 0, "wall", s.owner, s);
-      }
+      roll(w, s, hits);
       continue;
     }
     if (s.age > d.life) {
       s.dead = 1;
       if (d.kind === "mine") blast(w, s, hits);
+      remain(w, s);
       continue;
     }
     const t = bySlot(w, s.target);
@@ -675,6 +707,7 @@ export function stepShots(w: World): Hit[] {
       s.hitMask |= 1 << best.v.slot;
       hits.push(hitOf(w, s, best.v, s.x, s.y, s.z));
       if (d.blast) blast(w, s, hits);
+      remain(w, s);
       continue;
     }
     if (stopAt >= 0) {
@@ -698,7 +731,7 @@ export function stepShots(w: World): Hit[] {
       }
       s.dead = 1;
       if (stop) struck(w, s, stop, s);
-      else if (d.leave) place(w, bySlot(w, s.owner)!, d.leave, s.source, s.rate, { x: s.x, y: groundAt(w.stage, s.x, s.z, s.y) + MINE.rest, z: s.z }, { target: s.target });
+      remain(w, s);
       if (stop?.dome) continue;
       if (d.blast) blast(w, s, hits);
       else emit(w, "wall", null, 0, d.look, s.owner, s);

@@ -128,9 +128,9 @@ describe("アシスト", () => {
     f.ammo[c.slot] = 1;
     r.play([press("spShot.side")]);
     const seen: number[] = [];
-    r.play([], 90, (w) => seen.push(w.assists.length ? f.reload[c.slot]! : -1));
+    r.play([], (c.def as ActionDef).assist![0]!.stay + 60, (w) => { if (w.assists.length) seen.push(f.reload[c.slot]!); });
+    expect(seen.length).toBeGreaterThan(60);
     expect(Math.max(...seen)).toBe(0);
-    r.play([], 30);
     expect(f.reload[c.slot]).toBeGreaterThan(0);
   });
   test("撃つ支援機は1発で壊れ、撃つのをやめる", () => {
@@ -170,8 +170,9 @@ describe("アシスト", () => {
     const r = rig([S, null, 0, null], { dist: 90 });
     r.play([ready(at(r, 0), card("semaphore.sub.side"))], 120);
     const hit = hurt(r, 2, "semaphore.sub.side");
-    expect(hit.map((e) => e.b)).toEqual([0]);
-    expect(at(r, 0).dealt).toBe(hit[0]!.v);
+    expect(hit.length).toBeGreaterThan(1);
+    expect(hit.every((e) => e.b === 0)).toBe(true);
+    expect(at(r, 0).dealt).toBe(hit.reduce((sum, e) => sum + e.v, 0));
   });
 });
 
@@ -332,7 +333,7 @@ describe("相方を助ける技", () => {
       return Math.hypot(at(r, 1).x - at(r, 0).x, at(r, 1).z - at(r, 0).z);
     };
     expect(go("5")).toBeGreaterThan(55);
-    expect(go(press("spShot"))).toBeLessThan(35);
+    expect(go(press("spShot.back"))).toBeLessThan(35);
   });
   test("補給は、相方のブーストと弾を戻す", () => {
     const r = rig([id("semaphore"), id("halyard"), 0, null], { dist: 150 });
@@ -359,8 +360,8 @@ describe("突っ込む技", () => {
   });
   test("防舷突進は、撃たれても止まらない", () => {
     const r = rig([id("fender"), null, id("halyard"), null], { dist: 100 });
-    r.play([ready(at(r, 0), card("fender.cs")), undefined, "5A"], 60);
+    r.play([ready(at(r, 0), card("fender.spmelee.fore")), undefined, "5A"], 60);
     expect(hurt(r, 0).length).toBe(1);
-    expect(hurt(r, 2, "fender.cs").length).toBe(1);
+    expect(hurt(r, 2, "fender.spmelee.fore").length).toBe(1);
   });
 });

@@ -270,7 +270,7 @@ export function tremors(machine: number, focus?: Pick<Tremor, "beat" | "bone">):
   const needle = new Seismograph(MACHINES[machine]!.id, actor, true, focus);
   exercise(machine, (w, f, beat, n) => {
     actor.tick(w, f);
-    needle.take(w, f, beat, n);
+    if (n >= 0) needle.take(w, f, beat, n);
   });
   return needle.read();
 }

@@ -80,7 +80,7 @@ describe("押して装填する弾倉", () => {
   test("ほかの武装を出すと止まり、押し直すと続きから進む", () => {
     const r = dry();
     const f = r.w.fighters[0]!;
-    r.play(["5A 5*20 5X 5*90"]);
+    r.play(["5A 5*20 5S 5*90"]);
     const half = f.reload[slot]!;
     expect(f.ammo[slot]).toBe(0);
     expect(half).toBeGreaterThan(15);
@@ -211,6 +211,22 @@ describe("斬って止まっている間に押した操作", () => {
   });
   test("ジャンプと重ねて押す武装は、ジャンプを挟まずに出る", () => {
     expect(then("5", 2, "5C 5CB 5")).toEqual(then("5", 2, "5 5Z 5"));
+  });
+});
+
+describe("2つの同時押し", () => {
+  const out = (id: string, script: string): string => {
+    const r = solo(id);
+    const f = r.w.fighters[0]!;
+    r.play([script]);
+    return f.act?.id ?? f.mk;
+  };
+  test.each([["5A", "5AB", "sub"], ["5B", "5AB", "sub"], ["5A", "5AC", "spshot"], ["5C", "5AC", "spshot"], ["5B", "5BC", "spmelee"], ["5C", "5BC", "spmelee"]])("%s が3コマ早くても、%s は %s になる", (one, two, key) => {
+    for (const late of [1, 2, 3]) expect(out("halyard", `${one}*${late} ${two}*3`)).toBe(`halyard.${key}`);
+  });
+  test("それより遅れた2つ目は、先に出た動作を消さない", () => {
+    expect(out("halyard", "5A*4 5AB*3")).toBe("halyard.main");
+    expect(out("halyard", "5B*4 5AB*3")).toBe("n");
   });
 });
 

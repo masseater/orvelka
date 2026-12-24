@@ -1,5 +1,5 @@
 import { DEG } from "../../sim/math.ts";
-import type { ActionDef, AssistSpec, Branch, Fells, MachineSpec, MeleeDef, MeleeStage, MoveKey, Path, Phase, Route, ShotSpec, Spawn } from "../moves.ts";
+import { type ActionDef, type AssistSpec, type Branch, type Fells, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, SHAPED, type ShotSpec, type Spawn, shapesOf } from "../moves.ts";
 import { SYSTEM } from "../rules.ts";
 import { BLOW, BULLET, CLOSE, COURSE, LEAP, LEAPT, LOAD, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
 import { KIND } from "./kinds.ts";
@@ -40,7 +40,7 @@ const paced = (legs: Bag): Bag => swapped(legs, ["veer", "turn"], (v: number) =>
 
 const AIM = ["at", "from", "away", "yaw", "pitch", "nose", "over", "place"] as const;
 const VOLLEY = ["n", "gap", "ways", "fan", "row", "twin", "swap", "step", "each", "last"] as const;
-const BULLETS = ["look", "kind", "dmg", "corr", "down", "hit", "pin", "speed", "home", "radius", "life", "blast", "flinch", "every", "pierce", "delay", "shots", "hp", "relay", "seek", "around", "park", "crawl", "grow", "bend", "mirror", "hops", "slow", "lure", "unblockable", "phases"] as const;
+const BULLETS = ["look", "kind", "dmg", "corr", "down", "hit", "pin", "speed", "home", "radius", "life", "blast", "flinch", "every", "pierce", "delay", "shots", "hp", "relay", "seek", "around", "park", "crawl", "grow", "bend", "mirror", "hops", "slow", "lure", "unblockable", "run", "tall", "phases"] as const;
 export type AimKey = (typeof AIM)[number];
 export type VolleyKey = (typeof VOLLEY)[number];
 export type BulletKey = (typeof BULLETS)[number];
@@ -101,10 +101,13 @@ const closed = (list: readonly Spawn[]): Spawn[] => {
   const last = list.reduce((best, q, i) => (q.at >= list[best]!.at ? i : best), 0);
   return list.map((q, i) => (q.shot.kind === "drone" ? q : { ...q, shot: { ...q.shot, fells: i === last ? "must" : "never" } }));
 };
-const assistOf = (m: Told, { fire, shot, blow, with: led, act, twin, from, ...c }: Bag, start: number): AssistSpec[] => (twin ? [[-from[0], from[1], from[2]], from] : [from]).map((at) => ({
-  ...turned(c), from: at, act: poseOf(act), ...(led ? { with: led.map((k: string) => idOf(m.id, k)) } : {}),
-  ...(fire ? { spawns: roundsOf(m, fire, start) } : {}), ...(shot ? { shot: roundOf(m, shot) } : {}), ...(blow ? { blow: blowOf(blow, BLOW) } : {}),
-}) as AssistSpec);
+const assistOf = (m: Told, { fire, shot, blow, with: led, act, draw, twin, from, ...c }: Bag, start: number): AssistSpec[] => {
+  const spawns = roundsOf(m, fire ?? [], start), opens = c["style"] === "rush" && fire ? Math.max(...spawns.map((s) => s.at)) + SYSTEM.assist.lower : 0;
+  return (twin ? [[-from[0], from[1], from[2]], from] : [from]).map((at) => ({
+    ...turned(c), from: at, act: poseOf(act), ...(draw ? { draw: poseOf(draw) } : {}), ...(opens ? { opens } : {}), ...(led ? { with: led.map((k: string) => idOf(m.id, k)) } : {}),
+    ...(fire ? { spawns } : {}), ...(shot ? { shot: roundOf(m, shot) } : {}), ...(blow ? { blow: blowOf(blow, BLOW) } : {}),
+  }) as AssistSpec);
+};
 const leapOf = ({ up, lift, along, hold = 0, toward = "enemy", speed, sink, gap, bounce, blow, ...o }: Bag): Bag => {
   const start = up + hold + 1;
   return {
@@ -170,8 +173,9 @@ const linked = (own: readonly Row[], leaps: boolean): Row[] => {
 
 export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves: said, modes: called, morph: craft, ...text }: Words): MachineSpec {
   const { _tag: _r, kind, lock = KIND[kind].lock, gun, legs, cpu, modes, main, sub, spShot, spMelee, chargeShot, chargeMelee, super: last, counterBack, counterShot, morph, routes = [], branches, ...rest } = rules;
-  const formed = (slot: "main" | "sub", list: Bag): ActionDef[] => {
-    const names = Object.keys(list).map((form) => (form === "base" ? slot : `${slot}.${form}`));
+  const arms = { main, sub, spShot, spMelee };
+  const formed = (slot: string, told: Bag): ActionDef[] => {
+    const list = shapesOf<Bag>(told), names = Object.keys(list).map((form) => (form === "base" ? slot : `${slot}.${form}`));
     return Object.values(list).map((o, i) => actionOf(m, o, names[i]!, slot, i ? idOf(id, names[0]!) : undefined));
   };
   const forks: Readonly<Record<string, Bag>> = { ...s.branches, ...branches };
@@ -196,7 +200,7 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
     legs: paced(feet), crawler,
     routes: linked(routes, s.b._tag === "pounce").map(([from, when, to, form]) => [keyOf(from), when, to.map(keyOf), ...(form === undefined ? [] : [formOf(m, form)])] as unknown as Route), branches: Object.entries(forks).flatMap(branch),
     actions: {
-      main: formed("main", main), sub: formed("sub", sub), spShot: made(spShot, "spShot"), spMelee: made(spMelee, "spMelee"), chargeShot: made(chargeShot, "chargeShot"),
+      ...Object.fromEntries(SHAPED.map((slot) => [slot, formed(slot, arms[slot])])), chargeShot: made(chargeShot, "chargeShot"),
       ...(chargeMelee ? { chargeMelee: made(chargeMelee, "chargeMelee") } : {}), super: made(last, "super"),
     },
     melee: { n: swingOf(m, s.n, "n"), f: swingOf(m, s.f, "f"), s: swingOf(m, s.s, "s"), b: moveOf(m, s.b, "b", "b"), d: swingOf(m, s.d, "d") },

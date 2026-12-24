@@ -10,6 +10,7 @@ export function armOf(f: Fighter, by: Trigger, lean?: Lever): ActionDef | MeleeD
   const own = f.st === ST.morph ? morph?.arms[by as keyof NonNullable<typeof morph>["arms"]] : undefined;
   if (own) return own;
   if (by === "melee") return melee[lean ? SWING[lean] : "n"];
-  const q = by === "main" ? (a.main[f.mode] ?? a.main[0]) : by === "sub" ? (a.sub[f.mode] ?? a.sub[0]) : a[by];
+  const arm: ActionDef | readonly ActionDef[] | undefined = a[by];
+  const q = arm && "length" in arm ? (arm[f.mode] ?? arm[0]) : arm;
   return (lean && q?.lever?.[lean]) || q;
 }

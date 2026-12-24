@@ -6,6 +6,7 @@ import { close, opensAt, press, ready, rig, struck as strike } from "./drive.ts"
 export type Look = (w: World, f: Fighter, beat: string, n: number) => void;
 
 const AROUND = ["8", "9", "6", "3", "2", "1", "4", "7"];
+const FELLED = new Set<number>([ST.knock, ST.down, ST.getUp, ST.ukemi]);
 const BLOWS: readonly HitKind[] = ["stagger", "stun", "knock", "hard", "bounce", "pull"];
 
 function settle(f: Fighter, z: number, yaw: number): void {
@@ -31,6 +32,7 @@ export function exercise(machine: number, look: Look): void {
   };
   const run = (name: string, scripts: (string | undefined)[], rest = 0): void => r.play(scripts, rest, (w) => look(w, me, name, n++));
   const beat = (name: string, dist: number, script: string | (() => string), rest = 24, reply?: string): void => {
+    for (let i = 0; i < 240 && FELLED.has(me.st); i++) r.play(["5"], 0, (w) => look(w, me, drill, -1));
     n = 0;
     drill = name;
     r.w.shots = [];

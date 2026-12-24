@@ -55,7 +55,7 @@ export interface Stop {
 }
 export function stopOf(r: number): Stop {
   const { sub, spShot, main } = bodyOf(r).actions;
-  const all: [string, ActionDef | undefined][] = [["S", sub[0]], ["X", spShot], ["A", main[0]]];
+  const all: [string, ActionDef | undefined][] = [["S", sub[0]], ["X", spShot[0]], ["A", main[0]]];
   const [key, a] = all.find(([, q]) => q?.move === "stop" && !q.glide)!;
   return { key, slip: a!.slip ?? move.stopSlip };
 }

@@ -498,6 +498,14 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
       arc: { tilt: 1.5, reach: 5.9, hand: [-1.9, 0.9], edge: [-2.3, 1.2] },
     }),
   },
+  "cutwater.spshot": {
+    strike: on(BASE.age, {
+      ...TWO, both: wide,
+      wind: { ...twist(-0.1, 1.25), py: -4.6, pz: -0.6, pitch: 0.3 },
+      hit: { ...twist(0.1, -0.85), py: -0.8, pz: 1.8, pitch: -0.1 },
+      arc: { tilt: 1.15, reach: 6 },
+    }),
+  },
   "cutwater.cm": { strike: on(BASE.kabuto, { ...TWO, both: wide, wind: { ...twist(-0.9, -0.5), pitch: 0.24 }, hit: { py: -4.8, pz: 1.9, ...twist(0.3, 1.3) }, arc: { tilt: 1.2, hand: [-2.1, 1.0], edge: [-2.8, 1.5], reach: 6 } }) },
   "cutwater.super": {
     flurry: [on(BASE.kesa, { ...TWO, both: wide, arc: { tilt: 0.8, reach: 5.7 } }), on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.25, reach: 5.7 } }), on(BASE.dou, { ...TWO, both: wide, turns: 1, arc: { reach: 5.8 } }), on(BASE.kaeshi, { ...TWO, both: wide, arc: { reach: 5.7 } }), on(BASE.kesa, { ...TWO, both: wide, arc: { tilt: 1.2, reach: 5.7 } }), on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.05, reach: 5.7 }, turns: -1 })],
@@ -522,7 +530,7 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
   "harpoon.super": { strike: on(BASE.kabuto, { ...TWO, both: wide, wind: { ...twist(-0.3, -1.0), ...legs([1.1, 1.7, 0.5], [0.6, 1.8, 0.8]) }, hit: { py: -4.6, pz: 1.4 }, arc: { ...CHOP, edge: [-2.0, 0.4] } }) },
   "harpoon.sub.a": { strike: on(BASE.dou, { ...TWO, both: wide, turns: 1, arc: { tilt: 0.12, ...STAFF }, hit: { py: -3.6 } }) },
   "fid.drop": { strike: on(BASE.kabuto, { flip: 1, swing: 4, wind: { py: 0.4 }, hit: { py: -4.4, pz: 1.6, ...armL([1.2, 0.8, -0.2]) } }) },
-  "fender.cs": { strike: on(FIST.tackle, { both: wide, hit: { pitch: 0.6, py: -2.4 } }) },
+  "fender.spmelee.fore": { strike: on(FIST.tackle, { both: wide, hit: { pitch: 0.6, py: -2.4 } }) },
   "fender.bound": {
     strike: on(FIST.stomp, {
       flip: 1,
@@ -540,7 +548,7 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
       after: { ...twist(0.3, 0.45), pitch: -0.42, headX: 0.05, py: -0.4, ...legs([1.35, 1.6, 0.3, 0.16], [0.85, 1.75, 0.5, 0.2]), ...feet(0.9, 1.6, 0.9, -1.2), ...armL([0.2, 1.1, -0.4]), sail: 1.2, sailUp: 0.8 },
     }),
   },
-  "outrigger.spmelee.back": { strike: on(FIST.whirl, { heft: BEAMS, both: { ...wide, ...RIGID }, wind: { py: -3.4 }, hit: { py: -1.6, ...armR([-0.2, 1.45, -0.05]), ...armL([-0.2, 1.45, -0.05]) } }) },
+  "outrigger.spmelee": { strike: on(FIST.whirl, { heft: BEAMS, both: { ...wide, ...RIGID }, wind: { py: -3.4 }, hit: { py: -1.6, ...armR([-0.2, 1.45, -0.05]), ...armL([-0.2, 1.45, -0.05]) } }) },
   "ballast.b": { strike: { ...DROP, rise: { ...twist(0, -0.35), pitch: -0.1, headX: 0.2, ...legs([1.0, 1.4, 0.4, 0.22], [0.45, 1.3, 0.7, 0.22]), ...armR([-2.5, 0.55, -0.45]), ...armL([-2.5, 0.55, -0.45]) } } },
   "ballast.fly.melee": { strike: DROP },
 };

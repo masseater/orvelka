@@ -422,7 +422,7 @@ export class Body {
     if (elbow.lengthSq() > 1e-4) turn.premultiply(new Quaternion().setFromUnitVectors(elbow.normalize(), out && out.lengthSq() > 0.1 ? out.normalize() : elbowOf(way, SIDE[side])));
   }
 
-  sprawl(floor: number, k: number, armed: Record<Side, boolean>): void {
+  sprawl(floor: number, k: number, armed: Record<Side, boolean>, thick = 0): void {
     const root = this.rig.bones["root"]!;
     const up = Y.clone().applyQuaternion(root.quaternion.clone().invert());
     const inv = turnOf(this.rig.bones["chest"]!).invert();
@@ -432,8 +432,8 @@ export class Body {
       const upper = arm.length();
       const lower = this.rig.bones[`wrist${m}`]!.position.length();
       const tall = from.dot(up) + root.position.y - floor;
-      const dip = clamp((REST.elbow - tall) / upper, -0.94, 0.5);
-      const fall = clamp((REST.hand - tall - upper * dip) / lower, -0.94, 0.94);
+      const dip = clamp((REST.elbow + thick - tall) / upper, -0.94, 0.5);
+      const fall = clamp((REST.hand + thick - tall - upper * dip) / lower, -0.94, 0.94);
       const way = arm.addScaledVector(up, -arm.dot(up));
       if (way.lengthSq() < 0.3) way.set(SIDE[m], 0, 0);
       way.normalize();

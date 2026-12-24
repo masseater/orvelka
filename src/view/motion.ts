@@ -102,6 +102,7 @@ const SLUNG = new Quaternion().setFromAxisAngle(UP, -Math.PI / 2).multiply(new Q
 const NIL = 0.0001;
 const RAM = [1.75, 0.45] as const;
 const PINCH = 2.2;
+const KEEL = 2;
 const EMPTY: Part = { ...armR([-0.24, 0.26, 0.5]), ...armL([-0.24, 0.26, 0.5]), rg: -0.9, lg: -0.9 };
 const DETOUR: Record<Side, Vector3> = { R: new Vector3(-0.6, 0.35, 0.7), L: new Vector3(0.6, 0.35, 0.7) };
 
@@ -756,7 +757,7 @@ export class Motion {
       else if (this.grown?.head(o)) this.strikeWith(o, goal.clone().add(new Vector3(SIDE[o] * 1.6, 0, 0)), k);
     }
     for (const m of BOTH) body.level(m, aim[m], aim.y + wrap((this.jab.yaw[m] ?? aim.y) - aim.y) * this.jab.k + SIDE[m] * aim.fan, aim.p + this.knock[m] * (this.style.twin ? 0.4 : 0.6));
-    if (this.lay && !(this.style.dome && p.tumble > 0)) body.sprawl(floor, ease(this.lay), { R: !!b["blade"] && (!this.style.swap || p.blade > 0.5), L: !!b["pole"] });
+    if (this.lay && !(this.style.dome && p.tumble > 0)) body.sprawl(floor, ease(this.lay), { R: !!b["blade"] && (!this.style.swap || p.blade > 0.5), L: !!b["pole"] }, this.floats ? KEEL : 0);
     for (const m of BOTH) this.plant(m, floor);
     dress.wear(p, f, jolt, aim);
     this.lead?.guns(this.knock);

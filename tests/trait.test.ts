@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { ST, type Fighter, bySlot } from "../src/sim/state.ts";
-import { CARDS, SYSTEM, isMelee, machineIndex, type ActionDef } from "../src/tuning.ts";
+import { ST, type Fighter, type Shot, bySlot } from "../src/sim/state.ts";
+import { CARDS, MACHINES, SYSTEM, isMelee, machineIndex, type ActionDef } from "../src/tuning.ts";
 import { type Rig, press, ready, rig } from "./drive.ts";
 
 const at = (r: Rig, slot = 0): Fighter => bySlot(r.w, slot)!;
@@ -12,16 +12,17 @@ const put = (r: Rig, slot: number, o: Partial<Fighter>): void => void Object.ass
 const start = (r: Rig, id: string, slot = 0): string => ready(at(r, slot), CARDS.get(id)!);
 
 describe("狙いを外す技", () => {
-  test.each(["halyard", "semaphore"])("%s の特格は、出だしで飛んでくる弾の誘導を切る", (id) => {
-    const r = solo("halyard", 150, id);
-    r.play(["A 5*70", undefined, `5*24 ${press("spMelee.side")}`]);
+  const evading = [...CARDS.values()].filter((c) => !isMelee(c.def) && c.def.evade);
+  test.each(evading.map((c) => [c.id, c] as const))("%s は、出だしで飛んでくる弾の誘導を切る", (_, c) => {
+    const r = solo("halyard", 150, MACHINES[c.machine]!.id);
+    r.play(["A 5*70", undefined, `5*24 ${ready(at(r, 2), c).replace("5", "6")}`]);
     expect(count(r, "cut", 2)).toBe(1);
     expect(hurt(r)).toEqual([]);
   });
   test("誘導を切るのは出だしだけ。流れ終えるころに撃たれた弾は追いかけてくる", () => {
-    const { evade, total } = act("halyard.spmelee");
+    const { evade, total } = act("halyard.spmelee.sail");
     const r = solo("halyard", 150);
-    r.play([`5*${evade!.to + 2} A 5*${total}`, undefined, press("spMelee.side")]);
+    r.play([`5*${evade!.to + 2} A 5*${total}`, undefined, start(r, "halyard.spmelee.sail", 2).replace("5", "6")]);
     expect(count(r, "cut", 2)).toBe(0);
     expect(r.w.shots.find((s) => s.owner === 0)?.track).toBe(1);
   });
@@ -207,6 +208,167 @@ describe("盾では防げないプレッシャー", () => {
   });
   test("広がりきる前に走って離れれば、届かない", () => {
     expect(hurt(near(26, "2C 2 2C 2*70"))).toEqual([]);
+  });
+});
+
+describe("撃ってから突っ込む支援機", () => {
+  const CALL = "halyard.spshot.side";
+  const { spawns, blow, opens } = act(CALL).assist![0]!;
+  const call = (foe: string): Rig => {
+    const r = solo("halyard", 110);
+    r.play([`${start(r, CALL)} 5*150`, undefined, foe]);
+    return r;
+  };
+  test("弾を撃ち終えてから走り、最後に殴って浮かせる", () => {
+    const r = call("5");
+    const hits = r.log.filter((e) => e.t === "hit" && e.a === 2);
+    expect(hits.length).toBe(spawns!.length + 1);
+    expect(hits.at(-1)!.v).toBeGreaterThan(spawns![0]!.shot.dmg * 2);
+    expect(at(r, 2).st === ST.knock || at(r, 2).st === ST.down).toBe(true);
+    const swing = r.log.findLast((e) => e.t === "hit" && e.a === 2)!.f;
+    expect(swing).toBeGreaterThan(r.log.findLast((e) => e.t === "shoot" && e.s.startsWith(CALL))!.f + blow!.start);
+  });
+  test("撃っているあいだに壊せば、突進は来ない", () => {
+    const r = solo("halyard", 110);
+    r.play([`${start(r, CALL)} 5*150`, undefined, `5*${act(CALL).start} A`], 0, (w) => {
+      const [helper] = w.assists;
+      if (helper?.state === "work" && helper.af < opens!) Object.assign(helper, { x: 0, z: 0 });
+    });
+    expect(r.log.some((e) => e.t === "leave" && e.v === 1)).toBe(true);
+    expect(hurt(r).every((v) => v <= spawns![0]!.shot.dmg)).toBe(true);
+  });
+});
+
+describe("前へ進む大波", () => {
+  const WAVE = "cutwater.spshot";
+  const { radius, run, tall } = act(WAVE).spawns![0]!.shot;
+  const wave = (foe: string, dist = 90): Rig => {
+    const r = solo("cutwater", dist);
+    r.play([`${start(r, WAVE)} 5*90`, undefined, foe]);
+    return r;
+  };
+  test("地面の相手を1度だけさらい、横へ外れた相手と跳び越えた相手には当たらない", () => {
+    expect(hurt(wave("5"), 2, WAVE).length).toBe(1);
+    const off = rig([machineIndex("cutwater"), null, 0, 0], { dist: 90 });
+    put(off, 3, { x: radius + SYSTEM.body.hurt + 3, z: at(off, 2).z });
+    off.play([`${start(off, WAVE)} 5*90`]);
+    expect(hurt(off, 3)).toEqual([]);
+    const over = solo("cutwater", 90);
+    over.play([`${start(over, WAVE)} 5*90`], 0, () => put(over, 2, { y: tall! + 1, vy: 0, grounded: 0, st: ST.fall }));
+    expect(hurt(over)).toEqual([]);
+  });
+  test("自分に向かって来る弾を止め、耐えきれなくなると崩れる", () => {
+    const r = wave("5*18 A");
+    expect(hurt(r, 0)).toEqual([]);
+    const thin = solo("cutwater", 90);
+    thin.play([start(thin, WAVE)], act(WAVE).start + 2);
+    const w = thin.w.shots.find((s) => s.spec.kind === "wall")!;
+    w.hp = 1;
+    thin.play([undefined, undefined, "A"], 30);
+    expect(w.dead).toBe(1);
+    expect(hurt(thin)).toEqual([]);
+  });
+  test("建物にぶつかると止まる", () => {
+    const r = solo("cutwater", 160);
+    r.w.stage = { ...r.w.stage, solids: [{ t: "box", tag: "block", x: 0, z: 0, hx: 40, hz: 6, y0: 0, y1: 60, yaw: 0 }] };
+    let reach = Infinity;
+    r.play([`${start(r, WAVE)} 5*90`], 0, (w) => { for (const s of w.shots) if (s.spec.run) reach = Math.min(reach, s.z); });
+    expect(reach).toBeGreaterThan(0);
+    expect(reach).toBeLessThan(6 + run! * 4);
+    expect(hurt(r)).toEqual([]);
+  });
+});
+
+describe("弾が残す物", () => {
+  const blazes = (r: Rig): Shot[] => r.w.shots.filter((s) => s.spec.look === "blaze" && !s.dead);
+  test("火船は、当たった所でも止まった所でも地面を燃やし、火は消えるまで踏んだ敵だけを焼く", () => {
+    const BOAT = "halyard.spmelee";
+    const near = solo("halyard", 70);
+    near.play([`${start(near, BOAT)} 5*60`]);
+    expect(hurt(near, 2, BOAT).length).toBeGreaterThan(1);
+    const r = rig([machineIndex("halyard"), 0, 0, null], { dist: 330 });
+    put(r, 2, { x: 200 });
+    r.play([start(r, BOAT)], act(BOAT).start + act(BOAT).spawns![0]!.shot.life + 6);
+    const [fire] = blazes(r);
+    expect(fire!.y).toBeLessThan(SYSTEM.body.center);
+    put(r, 1, { x: fire!.x, z: fire!.z });
+    put(r, 2, { x: fire!.x, z: fire!.z });
+    r.play(["5*30"]);
+    expect(hurt(r, 1)).toEqual([]);
+    expect(hurt(r, 2, BOAT).length).toBeGreaterThan(0);
+    r.play([`5*${fire!.spec.life}`]);
+    expect(blazes(r)).toEqual([]);
+  });
+  test("刺さった銛は、手繰ると敵へ飛び戻る。撃ち落とされると残らない", () => {
+    const throwing = (): Rig => {
+      const r = solo("harpoon", 120);
+      r.play([`${start(r, "harpoon.spshot")} 5*80`, undefined, "5*18 6C 6 6C*30 5*30"]);
+      return r;
+    };
+    const stuck = (r: Rig): Shot | undefined => r.w.shots.find((s) => s.spec.kind === "drone" && s.spec.look === "spear");
+    const r = throwing();
+    expect(hurt(r)).toEqual([]);
+    expect(stuck(r)!.spec.speed).toBe(0);
+    r.play([`${start(r, "harpoon.spmelee.b")} 5*60`]);
+    expect(stuck(r)).toBeUndefined();
+    expect(hurt(r, 2, "harpoon.spshot").length).toBe(1);
+    const shot = throwing();
+    const { spawns } = act("harpoon.spshot");
+    shot.play([undefined, undefined, "A"], 40, () => {
+      const rod = stuck(shot);
+      if (rod) Object.assign(rod, { x: (at(shot).x + at(shot, 2).x) / 2, y: SYSTEM.body.center, z: (at(shot).z + at(shot, 2).z) / 2 });
+    });
+    expect(stuck(shot)?.hp ?? 0).toBeLessThan(spawns![0]!.shot.leave!.hp!);
+  });
+});
+
+describe("広がって足を絡める網", () => {
+  test("体の脇を抜ける相手も捕まえ、解けたあともしばらく足が鈍い", () => {
+    const NET = "harpoon.spmelee.a";
+    const { shot } = act(NET).spawns![0]!;
+    const r = solo("harpoon", 60);
+    r.play([`${start(r, NET)} 5*30`]);
+    expect(at(r, 2).st).toBe(ST.stun);
+    r.play([`5*${SYSTEM.react.stun + 10}`]);
+    expect(at(r, 2).st).toBe(ST.ground);
+    expect(at(r, 2).slow).toBeGreaterThan(shot.slow! / 4);
+  });
+});
+
+describe("怯まずに進む突進", () => {
+  const ARMED = [...CARDS.values()].filter((c) => !isMelee(c.def) && c.def.armor && c.def.blow && c.weapon === "spMelee");
+  test.each(ARMED.map((c) => [c.id, c] as const))("%s は、撃たれて傷つきながらも当てる", (_, c) => {
+    const def = c.def as ActionDef;
+    const r = rig([c.machine, null, 0, null], { dist: Math.min(60, def.blow!.reach + (def.glide ? 40 : 0)) });
+    const wait = 10;
+    r.play([`5*${wait} ${ready(at(r), c)}`, undefined, "A"], def.total);
+    const taken = r.log.filter((e) => e.t === "hit" && e.a === 0);
+    expect(taken.length).toBeGreaterThan(0);
+    expect(taken[0]!.f).toBeLessThanOrEqual(wait + def.armor!.to + 1);
+    expect(hurt(r, 2, c.id).length).toBeGreaterThan(0);
+  });
+  test("1発で倒す弾には止められる", () => {
+    const c = CARDS.get("semaphore.spmelee")!;
+    const r = solo("semaphore", 100);
+    const cs = CARDS.get("halyard.cs")!;
+    r.play([`5*4 ${ready(at(r), c)}`, undefined, ready(at(r, 2), cs)], 60);
+    expect(count(r, "forced")).toBe(1);
+    expect(hurt(r, 2, c.id)).toEqual([]);
+  });
+});
+
+describe("極太の照射", () => {
+  test.each(["bollard.spshot", "fresnel.spshot"])("%s は、筋の脇に立つ相手も巻き込み、撃ち始めてから外へ走れば抜けられる", (id) => {
+    const { start: opens, spawns } = act(id);
+    const { radius } = spawns![0]!.shot;
+    const side = radius + SYSTEM.body.hurt - 1;
+    const r = rig([machineIndex(id.split(".")[0]!), null, 0, 0], { dist: 160 });
+    put(r, 3, { x: side, z: at(r, 2).z });
+    r.play([start(r, id)], opens + 50);
+    expect(hurt(r, 3, id).length).toBeGreaterThan(4);
+    const quick = solo(id.split(".")[0]!, 160);
+    quick.play([`${start(quick, id)} 5*120`, undefined, `5*${opens - 8} 6C 6 6C*70`]);
+    expect(hurt(quick).length).toBeLessThan(4);
   });
 });
 

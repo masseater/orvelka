@@ -24,10 +24,7 @@ export default rules({
     start: 7, total: 20, use: { for: "power", at: [0, 400], weight: 0.34 }, mode: { toggle: true },
     back: lob({ start: 13, total: 40, dmg: 52, n: 4, ammo: { max: 1, reload: 720 }, speed: 4.8, home: 0.4, radius: 2, life: 110, down: 1.8, fan: 10, row: -1.4, from: [0, 9, 3], leave: { shot: "mine", dmg: 58, speed: 0, radius: 8, life: 420, down: 2, look: "lob" }, each: { at: [13, 16] }, use: { for: "poke", at: [20, 110], weight: 2 }, slip: 0.95, mode: { set: "light", frames: 720 } }),
   }),
-  spMelee: ram({
-    start: 6, total: 32, ammo: { max: 2, reload: 420, mode: "each" }, weapon: "special", cost: 600, use: { for: "flee", at: [0, 80], weight: 1.8 }, slip: 0.96, face: "lever", glide: { from: 2, to: 22, speed: 3.3, toward: "lever", lift: 0.2 }, blow: { active: 16, total: 32, reach: 12.5, down: 2, hit: "knock", launch: [1.4, 1], dmg: 72, arc: 80 },
-    back: tracer({ start: 5, total: 30, dmg: 14, n: 3, gap: 4, twin: true, flinch: 0.5, weapon: "shot", cost: 800, use: { for: "flee", at: [0, 70], weight: 5.3 }, glide: { from: 2, to: 20, speed: 2.7, toward: "lever", lift: 1.25 } }),
-  }),
+  spMelee: ram({ start: 20, total: 60, ammo: { max: 1, reload: 420 }, weapon: "special", cost: 600, use: { for: "enter", at: [20, 110], weight: 2.4 }, slip: 0.94, armor: { from: 3, to: 48 }, glide: { from: 14, to: 48, speed: 3.2, toward: "enemy", lift: 0, bend: 2 }, blow: { active: 28, reach: 13.5, corr: 0.3, down: 3, hit: "knock", launch: [2.2, 1], dmg: 92, arc: 70 } }),
   chargeShot: lob({ start: 12, total: 44, dmg: 90, speed: 5.8, home: 0.34, radius: 2.2, life: 44, corr: 0.35, down: 3, from: [3, 14, 6], kind: "shot", blast: 8, use: { for: "punish", at: [14, 166], weight: 3.4 } }),
   super: lob({ start: 26, total: 92, dmg: 78, n: 4, gap: 9, speed: 5.4, radius: 4, life: 60, corr: 0.12, hit: "stagger", over: 112, kind: "shot", blast: 13, each: { from: [[0, 0, 0], [7, 0, 4], [-7, 0, 4], [0, 0, 0]] }, last: { down: 5, hit: "hard", dmg: 120 }, use: { for: "punish", at: [16, 180], weight: 1.5 }, armor: { from: 1, to: 40 }, noDash: true }),
   morph: {

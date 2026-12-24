@@ -1,3 +1,4 @@
+import { SHAPED, shapesOf } from "../moves.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
 export interface Sheet {
@@ -20,8 +21,7 @@ interface Found {
 }
 
 const LEVERS = ["fore", "side", "back"];
-const ALONE = ["spShot", "spMelee", "chargeShot", "chargeMelee", "super", "counterBack", "counterShot"];
-const FLOWN = ["main", "sub", "spShot", "spMelee"];
+const ALONE = ["chargeShot", "chargeMelee", "super", "counterBack", "counterShot"];
 const STRINGS = ["n", "f", "s", "b", "d", "fly"];
 
 const forksOf = ({ rules, strings }: Sheet): [Found["file"], string, Bag][] =>
@@ -33,9 +33,9 @@ function movesOf(sheet: Sheet): Found[] {
     out.push({ name, file, path, word });
     for (const l of LEVERS) see(`${name}.${l}`, file, [...path, l], word[l]);
   };
-  for (const slot of ["main", "sub"]) for (const form of Object.keys(r[slot])) see(form === "base" ? slot : `${slot}.${form}`, "rules", [slot, form], r[slot][form]);
+  for (const slot of SHAPED) for (const [form, word] of Object.entries(shapesOf<Bag>(r[slot]))) see(form === "base" ? slot : `${slot}.${form}`, "rules", word === r[slot] ? [slot] : [slot, form], word);
   for (const k of ALONE) see(k, "rules", [k], r[k]);
-  for (const k of FLOWN) see(`fly.${k}`, "rules", ["morph", k], r["morph"]?.[k]);
+  for (const k of SHAPED) see(`fly.${k}`, "rules", ["morph", k], r["morph"]?.[k]);
   for (const k of STRINGS) see(k, "strings", [k], s[k]);
   for (const [file, name, b] of forksOf(sheet)) see(name, file, ["branches", name, "to"], b["to"]);
   return out;
@@ -72,7 +72,7 @@ function forms(s: Sheet): Problem[] {
   const all = Object.keys(s.rules.modes), said = s.words.modes;
   const lost = (file: keyof Sheet, path: Path, k: string): Problem[] => (all.includes(k) ? [] : [bad(file, path, `${k} という形態はない`)]);
   return [
-    ...(["main", "sub"] as const).flatMap((slot) => Object.keys(s.rules[slot]).flatMap((k, i) => (k === all[i] ? [] : [bad("rules", [slot, k], `形態の並び（${all.join("、")}）の先頭から順に書く`)]))),
+    ...SHAPED.flatMap((slot) => ("_tag" in s.rules[slot] ? [] : Object.keys(s.rules[slot])).flatMap((k, i) => (k === all[i] ? [] : [bad("rules", [slot, k], `形態の並び（${all.join("、")}）の先頭から順に書く`)]))),
     ...(s.rules.routes ?? []).flatMap(([, , , k], i) => (k === undefined ? [] : lost("rules", ["routes", i, 3], k))),
     ...everywhere(s).flatMap(([file, k, v, path]) => (k !== "mode" || path.includes("ammo") ? [] : typeof v === "string" ? lost(file, path, v) : ["set", "wind", "release"].flatMap((q) => (v[q] === undefined ? [] : lost(file, [...path, q], v[q]))))),
     ...all.filter((k) => !said[k]).map((k) => bad("words", ["modes"], `${k} の名前がない`)), ...Object.keys(said).flatMap((k) => lost("words", ["modes", k], k)),
@@ -106,6 +106,7 @@ function uses(s: Sheet): Problem[] {
 }
 const ONLY: Readonly<Record<string, readonly string[]>> = {
   hops: ["skim"], grow: ["wave", "pulse"], unblockable: ["wave", "pulse"], mirror: ["laser"], bend: ["laser"], crawl: ["mine"], every: ["laser", "drone"], hp: ["drone", "wall"],
+  run: ["drone", "wall"], tall: ["wall"],
   relay: ["drone"], delay: ["drone"], shots: ["drone"], seek: ["drone"], around: ["drone"], park: ["drone"], lure: ["drone"],
   phases: ["beam", "bolt", "lance", "shell", "tracer", "needle", "spear", "missile", "torpedo", "flare", "hook", "fin", "surf", "buoy", "lamp"],
 };

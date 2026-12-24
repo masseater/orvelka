@@ -1,4 +1,4 @@
-import { type ActionDef, type Branch, type Lever, type MachineSpec, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type Weapon } from "./moves.ts";
+import { type ActionDef, type Branch, type Lever, type MachineSpec, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, SHAPED, type Weapon } from "./moves.ts";
 import { ballast } from "./machines/ballast/index.ts";
 import { bollard } from "./machines/bollard/index.ts";
 import { capstan } from "./machines/capstan/index.ts";
@@ -51,12 +51,12 @@ export const variantsOf = (a: ActionDef | undefined): [Lever, ActionDef][] => LE
 
 const FIXED = (m: MachineSpec): (ActionDef | undefined)[] => {
   const a = m.actions;
-  return [a.main[0], a.main[1], a.sub[0], a.sub[1], a.spShot, a.spMelee, a.chargeShot, a.chargeMelee];
+  return [a.main[0], a.main[1], a.sub[0], a.sub[1], a.spShot[0], a.spMelee[0], a.chargeShot, a.chargeMelee];
 };
 const LISTS = new Map(MACHINES.map((m) => {
   const base = FIXED(m);
   const acts = (list: readonly (ActionDef | MeleeDef)[]): ActionDef[] => list.filter((d): d is ActionDef => !isMelee(d));
-  const rest = acts([...m.actions.main.slice(2), ...m.actions.sub.slice(2), ...Object.values(m.morph?.arms ?? {}), ...Object.values(m.melee)]);
+  const rest = acts([...m.actions.main.slice(2), ...m.actions.sub.slice(2), ...m.actions.spShot.slice(1), ...m.actions.spMelee.slice(1), ...Object.values(m.morph?.arms ?? {}), ...Object.values(m.melee)]);
   const more = [...[...base, ...rest].flatMap((a) => variantsOf(a).map(([, v]) => v)), ...rest, ...acts(m.branches.map((b) => b.to))].filter((a) => a.ammo);
   return [m.id, [...base, ...new Set(more)]];
 }));
@@ -74,10 +74,7 @@ export const CARDS: ReadonlyMap<string, MoveCard> = new Map(MACHINES.flatMap((m,
     for (const [k, v] of variantsOf(a)) out.push({ id: v.id, base: a.id, machine, weapon, key: `${weapon}.${k}`, lever: k, mode, fly: false, slot: v.ammo || v.feed ? slotOf(v) : slot, def: v, forks: [] });
   };
   const a = m.actions;
-  a.main.forEach((q, i) => put("main", q, a.main.length > 1 ? i : -1));
-  a.sub.forEach((q, i) => put("sub", q, a.sub.length > 1 ? i : -1));
-  put("spShot", a.spShot);
-  put("spMelee", a.spMelee);
+  for (const k of SHAPED) a[k].forEach((q, i) => put(k, q, a[k].length > 1 ? i : -1));
   put("chargeShot", a.chargeShot);
   put("chargeMelee", a.chargeMelee);
   put("super", a.super);

@@ -1,5 +1,5 @@
 import { firesAt } from "../sim/cancel.ts";
-import { type ActionDef, type Branch, CARDS, type CutKey, type Cuts, type Escape, type Fork, MACHINES, type MeleeDef, type MoveCard, type MoveKey, SYSTEM, type When, derived, forksOf, formAfter, isMelee, trunk } from "../tuning.ts";
+import { type ActionDef, type Branch, CARDS, type CutKey, type Cuts, type Escape, type Fork, MACHINES, type MeleeDef, type MoveCard, type MoveKey, SHAPED, SYSTEM, type When, derived, forksOf, formAfter, isMelee, trunk } from "../tuning.ts";
 
 export type Exit = "leave" | "enter" | "fall";
 
@@ -29,7 +29,8 @@ const CALM: ReadonlySet<string> = new Set(["step", "jump", "morph"]);
 
 const cardsOf = (machine: number): MoveCard[] => [...CARDS.values()].filter((c) => c.machine === machine && !c.fly && c.weapon !== "counter");
 function holds({ machine, weapon, mode: own }: MoveCard, mode: number): boolean {
-  const spare = (weapon === "main" || weapon === "sub") && !MACHINES[machine]!.actions[weapon][mode];
+  const button = SHAPED.find((k) => k === weapon);
+  const spare = button !== undefined && !MACHINES[machine]!.actions[button][mode];
   return own < 0 || own === (spare ? 0 : mode);
 }
 const strikes = (d: ActionDef | MeleeDef): boolean => isMelee(d) || d.weapon === "melee";

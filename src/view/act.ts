@@ -88,8 +88,11 @@ export const ACTS: Record<string, Act> = {
     ready: { ...lean(-0.2, 0.35), headX: -0.1, ...arms([0.25, 0.35, -0.7], [-2.85, 0.25, -0.2]), lg: -0.2, sail: 0.6, sailUp: 0.5 },
     fire: { ...lean(0.2, -0.45), ...arms([0.35, 0.4, -0.7], [-1.55, 0.1, -0.04]), lg: 0.4, sail: 0.3, sailUp: 0.1 }, legs: "stand", late: 6,
   },
-  "halyard.spmelee": { ready: { ...lean(0.1), headX: -0.15, ...arms([0.6, 0.3, -2.05, 0.2], [-0.55, 0.95, -1.0]), sail: 0.75, sailUp: 0.25, sailBack: 0.55, sailL: 0.55 }, legs: "charge", slip: 1.35, hand: true },
-  "halyard.spmelee.back": { ready: { ...lean(0.1), headX: -0.1, ...arms([-0.35, 0.85, -0.7], [-0.75, 1.0, -0.35]), sail: 1.3, sailUp: 0.55, sailBack: -0.45 }, legs: "leap", slip: 1.15 },
+  "halyard.spmelee": {
+    ready: { ...lean(0.55, -0.75), headX: -0.2, headY: 0.3, py: -3.2, ...arms([0.55, 0.55, -0.9], [0.35, 0.3, -0.5]), lg: 0.6, sail: 0.35, sailUp: -0.2, sailBack: 0.5 },
+    fire: { ...lean(0.5, 0.75), pitch: 0.18, headX: -0.55, headY: -0.3, py: -2.9, ...arms([0.75, 0.7, -0.6], [-1.15, 0.1, -0.06]), lg: -0.35, sail: 1.15, sailUp: 0.55, sailBack: -0.3 }, legs: "kneel",
+  },
+  "halyard.spmelee.sail": { ready: { ...lean(0.1), headX: -0.15, ...arms([0.6, 0.3, -2.05, 0.2], [-0.55, 0.95, -1.0]), sail: 0.75, sailUp: 0.25, sailBack: 0.55, sailL: 0.55 }, legs: "charge", slip: 1.35, hand: true },
   "halyard.cs": { ready: { ...SUPPORT, sail: 0.35 }, aim: "R", two: true, kick: 2.4, legs: "brace" },
   "halyard.cm": {
     ready: { ...lean(0.75), headX: 0.2, ...arms([-0.75, 0.05, -1.95, 0.35], [-0.75, 0.05, -1.95, -0.35]), sail: -0.1, sailBack: 0.7 },
@@ -103,7 +106,7 @@ export const ACTS: Record<string, Act> = {
     ready: { ...lean(-0.2, 0.75), ...armL([-1.5, 0.35, -1.7, 0.3]), rx: 0.45, rz: 0.45, re: -0.8 },
     fire: { ...lean(0.4, -0.7), pitch: 0.16, ...armL([-1.6, 0.05, -0.05, -0.2]), rx: 0.7, rz: 0.5, re: -0.6 }, legs: "brace",
   },
-  "cutwater.spshot": {
+  "cutwater.spshot.back": {
     ready: { ...lean(-0.2, -1.5), pitch: -0.05, ...arms([-1.35, 0.35, -0.95, -1.35, 0.9, -1.5], [-1.2, 0.25, -0.5, -0.1]) },
     fire: { ...lean(0.65, 1.5), pitch: 0.2, ...arms([-1.45, 0.05, -0.05, 0.75, 0.2, -1.5], [0.9, 0.7, -0.5]), rg: -0.1 }, legs: "charge", loose: true,
   },
@@ -120,7 +123,7 @@ export const ACTS: Record<string, Act> = {
     ready: { ...lean(-0.35, 0.6), ...arms([0.5, 0.7, -1.0], [-1.45, 0.9, -0.5]), pack: 1 },
     fire: { ...lean(0.2, -0.3), ...arms([-0.2, 0.8, -0.7], [0.4, 0.8, -0.7]), pack: 1 }, kick: 1.2, legs: "wide",
   },
-  "bollard.spshot": { ready: { ...lean(0.3), headX: -0.1, ...arms([-0.6, 0.42, -0.85], [-0.6, 0.42, -0.85]) }, aim: "body", kick: 3, legs: "brace", shake: 0.6 },
+  "bollard.spshot": { ready: { ...lean(0.34), headX: -0.12, ...arms([-0.95, 0.2, -1.15], [-0.95, 0.2, -1.15]), pack: 1 }, aim: "body", kick: 0.8, legs: "kneel", shake: 1.8 },
   "bollard.spshot.side": MORTAR,
   "bollard.spshot.back": MORTAR,
   "bollard.brace": { ready: { ...lean(0.4), headX: -0.15, ...arms([-0.6, 0.5, -0.9], [-0.6, 0.5, -0.9]) }, aim: "body", kick: 2.2, legs: "kneel" },
@@ -132,7 +135,7 @@ export const ACTS: Record<string, Act> = {
     ready: { ...lean(0.75), headX: -0.45, ...arms([-0.45, 0.45, -0.35], [-0.45, 0.45, -0.35]), rg: -0.1, lg: -0.1, py: -0.9 },
     fire: { ...lean(-0.3), headX: -0.1, ...arms([-2.45, 0.45, -0.25], [-2.45, 0.45, -0.25]), rg: -0.1, lg: -0.1, py: 0.6 }, legs: "wide",
   },
-  "bollard.cs": { ready: { ...lean(0.15), ...arms([-0.7, 0.5, -0.9], [-0.7, 0.5, -0.9]) }, aim: "body", kick: 0.8, legs: "kneel", shake: 1.4 },
+  "bollard.cs": { ready: { ...lean(0.3), headX: -0.1, ...arms([-0.6, 0.42, -0.85], [-0.6, 0.42, -0.85]) }, aim: "body", kick: 3, legs: "brace", shake: 0.6 },
   "bollard.super": { ready: { ...lean(0.1), ...arms([-0.3, 0.95, -0.7], [-0.3, 0.95, -0.7]), pack: 1 }, aim: "body", kick: 0.9, legs: "kneel", shake: 0.6 },
 
   "kedge.main.a": { ready: { ...FREE }, aim: "R", lead: 0.1, kick: 0.45, legs: "none" },
@@ -146,11 +149,14 @@ export const ACTS: Record<string, Act> = {
   },
   "kedge.sub.b": { ready: { ...lean(0.2), ...SUPPORT }, aim: "R", two: true, kick: 2.8, legs: "brace" },
   "kedge.spshot": {
+    ready: { ...lean(-0.3), headX: 0.1, py: -1.2, ...arms([-1.4, 0.08, -0.12], [-1.4, 0.08, -0.12]), rg: 1.1, lg: 1.1 },
+    fire: { ...lean(-0.5), headX: -0.35, py: 0.4, ...arms([-2.75, 0.35, -0.08], [-2.75, 0.35, -0.08]), rg: -0.2, lg: -0.2 }, legs: "wide", whirl: [1, 3, 23],
+  },
+  "kedge.spshot.back": {
     ready: { ...lean(0.1, 0.7), ...arms([0.2, 0.35, -1.0], [0.35, 0.45, -1.6, 0.2]) },
     fire: { ...lean(0.2, -0.45), ...arms([0.45, 0.4, -0.9], [-1.65, 0.08, -0.04]) }, legs: "charge",
   },
   "kedge.spmelee": { ready: { ...lean(0.35), headX: 0.25, ...arms([-0.75, 0.05, -1.75, 0.3], [-0.85, 0.02, -1.65, -0.35]), pack: 1 }, legs: "stand" },
-  "kedge.spmelee.side": { ready: { ...lean(0.35), headX: 0.2, ...arms([-0.75, 0.02, -1.8, 0.3], [-0.85, 0, -1.75, -0.35]), pack: 0.6 }, legs: "leap", slip: 0.35, roll: 1 },
   "kedge.cs": { ready: { ...lean(0.15), ...armL([-0.6, 0.2, -1.7]), rx: 0.2 }, fire: { ...lean(-0.3, 0.15), headX: -0.2, ...armL([-2.75, 0.3, -0.12]), lg: 1.2, rx: 0.35 }, legs: "stand" },
   "kedge.super": { ready: { ...lean(0.55), headX: 0.2, ...arms([-0.6, 0.1, -1.7], [-0.6, 0.1, -1.7]) }, fire: { ...lean(-0.5), headX: -0.3, ...arms([-0.2, 1.05, -0.3], [-2.75, 0.4, -0.08]), lg: 1.2 }, legs: "brace" },
 
@@ -166,14 +172,13 @@ export const ACTS: Record<string, Act> = {
   },
   "fresnel.spshot": { ready: { ...SUPPORT, ...lean(-0.05) }, aim: "R", two: true, kick: 0.5, legs: "kneel", shake: 1.1 },
   "fresnel.spmelee": {
-    ready: { ...lean(0.65), headX: 0.1, ...arms([0.3, 0.3, -1.3], [-0.65, 0.05, -2.0, -0.2]) },
-    fire: { ...lean(-0.45), ...arms([0.55, 0.8, -0.6], [-1.6, 0.06, -0.04]), lg: -0.4 }, legs: "brace",
+    ready: { ...lean(0.7, 0.35), headX: 0.2, py: -2.6, ...arms([-0.45, 0.02, -1.7, 0.35], [-0.8, -0.02, -2.1, -0.4]) },
+    fire: { ...lean(-0.4, -0.1), headX: -0.35, py: -0.6, ...arms([0.45, 1.15, -0.25], [-2.95, 0.12, -0.05]), lg: -0.4 }, legs: "wide",
   },
-  "fresnel.spmelee.back": {
-    ready: { ...lean(0.45), headX: -0.1, ...arms([0.3, 0.45, -1.1], [-0.7, 0.05, -1.95, -0.2]) },
-    fire: { ...lean(0.05, -0.35), headX: -0.1, ...arms([0.45, 0.95, -0.4], [-1.5, 0.12, -0.05]), lg: -0.4 }, legs: "leap", slip: 0.9,
+  "fresnel.spmelee.side": {
+    ready: { ...lean(0.1, 0.55), headX: -0.1, ...arms([0.35, 0.4, -0.95], [-0.7, -0.1, -1.95, -0.3]) },
+    fire: { ...lean(-0.08, -0.6), headX: -0.1, ...arms([0.5, 0.75, -0.6], [-0.75, 1.4, -0.06]), lg: -0.35 }, legs: "stand", hand: true,
   },
-  "fresnel.spmelee.side": { ready: { ...lean(-0.1, 0.35), headX: -0.1, ...arms([0.45, 0.85, -0.5], [-2.75, 0.35, -0.12]), lg: 1 }, legs: "charge", slip: 1 },
   "fresnel.cs": { ready: { ...SUPPORT }, aim: "R", two: true, kick: 2.3, legs: "brace" },
   "fresnel.super": { ready: { ...SUPPORT, ...lean(0.1) }, aim: "R", two: true, kick: 0.6, legs: "kneel", shake: 1.7 },
 
@@ -190,7 +195,14 @@ export const ACTS: Record<string, Act> = {
   "sextant.sub": { ready: { ...lean(0.1, 0.3), ...armL([-1.2, 0.35, -1.7, -0.2]), pack: 0.5 }, fire: { ...lean(-0.25, -0.1), ...armL([-2.75, 0.3, -0.08]), pack: 1 }, legs: "none" },
   "sextant.sub.back": { ready: { ...lean(-0.15, 0.15), ...armL([-2.6, 0.4, -0.35]), pack: 1 }, fire: { ...lean(0.12, -0.1), headX: -0.05, ...armL([-0.95, 0, -1.85, -0.25]), pack: 0.55 }, legs: "none" },
   "sextant.spshot": { ready: { ...SUPPORT }, aim: "R", two: true, kick: 1.8, legs: "brace" },
-  "sextant.spmelee": { ready: { ...lean(-0.25), ...arms([0.55, 0.8, -0.5], [0.6, 0.95, -0.35]), pack: 0.9 }, legs: "leap" },
+  "sextant.spmelee": {
+    ready: { ...lean(-0.35, -0.25), headX: -0.3, ...arms([0.45, 0.65, -0.7], [-2.95, 0.2, -0.15]), lg: -0.2, pack: 1 },
+    fire: { ...lean(0.45, 0.35), headX: -0.2, ...arms([0.6, 0.75, -0.6], [-1.05, 0.12, -0.06]), lg: 0.6, pack: 0.6 }, legs: "stand",
+  },
+  "sextant.spmelee.back": {
+    ready: { ...lean(0.3, 0.4), headX: 0.1, ...arms([0.35, 0.5, -0.9], [-0.95, 0, -1.95, -0.25]), pack: 0.5 },
+    fire: { ...lean(-0.45, -0.2), headX: -0.4, ...arms([0.5, 0.9, -0.45], [-3.0, 0.08, -0.04]), lg: -0.35, pack: 1.2 }, legs: "stand",
+  },
   "sextant.cs": { ready: { ...SUPPORT, ...lean(0.1) }, aim: "R", two: true, kick: 0.5, legs: "kneel", shake: 1.1 },
   "sextant.super": { ready: { ...lean(0.5), headX: 0.2, ...arms([-0.6, 0.05, -1.9, 0.3], [-0.6, 0.05, -1.9, -0.3]) }, fire: { ...lean(-0.5), headX: -0.2, ...arms([-1.9, 1.0, -0.12], [-1.9, 1.0, -0.12]), pack: 1.3 }, legs: "stand" },
 
@@ -212,7 +224,11 @@ export const ACTS: Record<string, Act> = {
     ready: { ...lean(-0.8, -1.1), pitch: -0.22, headX: -0.1, ...arms([-2.2, 0.4, -1.75, 0.3, 0.3], [-2.2, 0.1, -0.1]) },
     fire: { ...lean(0.35, 1.1), pitch: 0.08, headX: -0.6, ...arms([-2.35, 0.1, -0.06, 0.25], [0.75, 0.75, -0.5]), rg: -0.1 }, legs: "brace", loose: true,
   },
-  "harpoon.spmelee": { ready: { ...lean(-0.2, 0.2), ...arms([-1.35, 0.1, -0.35], [-1.5, 0.1, -0.15]), rg: 1.2, lg: 1.2 }, fire: { ...lean(-0.45, -0.4), pitch: -0.14, ...arms([0.5, 0.3, -1.6], [0.3, 0.45, -1.7]), rg: 1.2, lg: 1.2 }, legs: "charge", loose: true, slip: 0.8 },
+  "harpoon.spmelee.a": {
+    ready: { ...lean(0.1, 1.05), headX: -0.1, ...arms([0.65, 0.6, -0.8], [-0.75, -0.25, -1.75, 0.2]), lg: 1 },
+    fire: { ...lean(0.3, -0.8), pitch: 0.1, headX: -0.35, ...arms([0.45, 0.85, -0.6], [-1.4, 0.75, -0.06]), lg: -0.35 }, legs: "charge",
+  },
+  "harpoon.spmelee.b": { ready: { ...lean(-0.2, 0.2), ...arms([-1.35, 0.1, -0.35], [-1.5, 0.1, -0.15]), rg: 1.2, lg: 1.2 }, fire: { ...lean(-0.45, -0.4), pitch: -0.14, ...arms([0.5, 0.3, -1.6], [0.3, 0.45, -1.7]), rg: 1.2, lg: 1.2 }, legs: "charge", loose: true },
   "harpoon.cs": { ready: { ...lean(0.75), headX: -0.55, ...arms([0.4, 0.45, -0.95], [0.4, 0.5, -0.95]) }, kick: 1.1, legs: "kneel", shake: 0.9 },
 
   "fender.main": { ready: { rx: -0.4, rz: 0.45, re: -1.4 }, aim: "L", lead: -0.5, kick: 1.7, legs: "none" },
@@ -226,6 +242,10 @@ export const ACTS: Record<string, Act> = {
   },
   "fender.spmelee": { ready: { ...lean(0.42), headX: -0.3, ...arms([-1.25, 0.12, -1.65, 0.35], [-1.25, 0.12, -1.65, -0.35]), rg: 1.2, lg: 1.2 }, legs: "wide" },
   "fender.spmelee.back": { ready: { ...lean(0.2), headX: -0.45, ...arms([-1.4, 0.6, -0.95, 0.35], [-1.4, 0.6, -0.95, -0.35]), rg: -0.1, lg: -0.1 }, legs: "charge", slip: 0.9 },
+  "fender.cs": {
+    ready: { ...lean(-0.45), headX: 0.05, py: 0.4, ...arms([-2.7, 0.5, -0.55], [-2.7, 0.5, -0.55]), rg: 1.1, lg: 1.1 },
+    fire: { ...lean(0.9), pitch: 0.1, headX: -0.6, py: -3.4, ...arms([-1.05, 0.75, -0.12], [-1.05, 0.75, -0.12]), rg: 1.1, lg: 1.1 }, legs: "wide",
+  },
   "fender.super": { ready: { ...lean(0.2) }, aim: "both", kick: 0.8, legs: "wide" },
 
   "foghorn.main": { ready: { ...armL([0.1, 0.5, -1.2]) }, aim: "R", lead: -0.1, kick: 1.5, legs: "none" },
@@ -260,7 +280,6 @@ export const ACTS: Record<string, Act> = {
   },
   "limpet.spshot": { ready: { ...lean(1.15), headX: -0.8, ...arms([-1.05, 0.65, -0.1], [-1.05, 0.65, -0.1]), pack: 0.6 }, kick: 2.4, legs: "wide" },
   "limpet.spmelee": { ready: { ...lean(0.8), headX: 0, py: -2.2, ...arms([-0.3, 0.14, -1.6], [-0.3, 0.14, -1.6]), pack: 0.9 }, legs: "wide" },
-  "limpet.spmelee.side": { ready: { ...lean(0.8), headX: 0, py: -2.2, ...arms([-0.3, 0.14, -1.6], [-0.3, 0.14, -1.6]), pack: 0.95 }, legs: "wide", slip: 0.6, spin: 1 },
   "limpet.mouth": { ready: { ...lean(0.8), headX: 0, py: -2.2, ...arms([-0.3, 0.14, -1.6], [-0.3, 0.14, -1.6]), pack: 0.9 }, kick: 1.8, legs: "wide" },
   "limpet.cs": { ready: { ...lean(-0.2), ...arms([-1.9, 0.3, -1.3], [-1.9, 0.3, -1.3]) }, fire: { ...lean(0.95), headX: -0.3, ...arms([-0.85, 0.2, -0.1], [-0.85, 0.2, -0.1]) }, legs: "kneel" },
   "limpet.super": { ready: { ...lean(0.8), headX: -0.6, ...arms([0.35, 1.05, -0.4], [0.35, 1.05, -0.4]), pack: 0.7 }, kick: 1, legs: "wide" },
@@ -294,7 +313,10 @@ export const ACTS: Record<string, Act> = {
     ready: { ...lean(-0.2), headX: -0.2, ...arms([-2.8, 0.5, -0.05, 0, 1.45], [-2.8, 0.5, -0.05, 0, 1.45]) },
     fire: { ...lean(-0.1), ...arms([0, 1.5, -0.04, 0, 1.45], [-2.85, 0.35, -0.05, 0, 1.45]) }, legs: "stand", loose: true,
   },
-  "semaphore.spmelee": { ready: { ...lean(0.2), pitch: 0.42, headX: -0.4, ...arms([-0.35, 1.35, -0.08, 0, 1.3], [-0.35, 1.35, -0.08, 0, 1.3]) }, legs: "charge", loose: true, spin: 2 },
+  "semaphore.spmelee": {
+    ready: { ...lean(-0.3, -0.5), headX: -0.2, ...arms([-2.9, 0.25, -0.06, 0, 1.45], [0.5, 1.0, -0.1, 0, 1.4]) },
+    fire: { ...lean(0.35, 0.35), pitch: 0.55, headX: -0.75, ...arms([-1.75, 0.04, -0.04, 0, 1.35], [0.95, 0.75, -0.06, 0, 1.35]) }, legs: "charge", loose: true, slip: 1, late: -6,
+  },
   "semaphore.cs": {
     ready: { ...lean(-0.4), headX: -0.2, ...arms([-2.9, 0.3, -0.05, 0, 1.45], [-2.9, 0.3, -0.05, 0, 1.45]) },
     fire: { ...lean(0.45), ...arms([-1.25, 0.75, -0.04, 0, 1.3], [-1.25, 0.75, -0.04, 0, 1.3]) }, legs: "brace", loose: true,
@@ -318,8 +340,10 @@ export const ACTS: Record<string, Act> = {
     ready: { ...lean(0.12, -0.55), headX: 0, ...arms([-0.25, 1.35, -0.3], [-0.25, 1.35, -0.3]) },
     fire: { ...lean(0.34, 0.3), headX: -0.3, ...arms([-1.25, 0.75, -0.3], [-1.25, 0.75, -0.3]) }, legs: "wide", whirl: [1, 1, 14],
   },
-  "ballast.spmelee": { ready: { ...lean(0.08), pitch: 0.72, headX: -0.7, ...arms([-2.36, 0.08, -0.08], [-2.36, 0.08, -0.08]), rg: 1.1, lg: 1.1 }, legs: "charge", slip: 0.7, heft: { R: "fist", L: "fist" } },
-  "ballast.spmelee.back": { ready: { ...lean(-0.12), headX: 0 }, aim: "both", bend: 0.34, kick: 1.7, legs: "leap", slip: 0.8 },
+  "ballast.spmelee": {
+    ready: { ...lean(-0.3), pitch: -0.1, headX: -0.05, ...arms([0.75, 0.3, -1.35], [0.75, 0.3, -1.35]), rg: 1.1, lg: 1.1 },
+    fire: { ...lean(0.08), pitch: 0.72, headX: -0.7, ...arms([-2.36, 0.08, -0.08], [-2.36, 0.08, -0.08]), rg: 1.1, lg: 1.1 }, legs: "charge", slip: 0.7, late: -5, heft: { R: "fist", L: "fist" },
+  },
   "ballast.cs": {
     ready: { ...lean(-0.4, -0.6), headX: 0.15, ...arms([-2.75, 0.35, -1.15], [-1.3, 0.2, -0.35]) },
     fire: { ...lean(0.6, 0.5), pitch: 0.16, headX: -0.4, ...arms([-1.0, 0.02, -0.12], [0.5, 0.7, -0.8]) }, legs: "brace", heft: { R: "plug" },
@@ -337,7 +361,6 @@ export const ACTS: Record<string, Act> = {
     fire: { ...lean(-0.2), headX: -0.1, ...arms([-0.45, 1.35, -0.12], [-0.45, 1.35, -0.12]), rg: -0.3, lg: -0.3 }, legs: "wide",
   },
   "outrigger.spshot.fore": { ready: { ...lean(0.16), headX: -0.12 }, aim: "both", bend: 0.85, fan: [0.157, 22, 45], kick: 0.6, legs: "wide", shake: 0.7 },
-  "outrigger.spmelee": { ready: { ...lean(0.1), headX: -0.1, ...arms([-0.35, 0.85, -0.95], [-0.35, 0.85, -0.95]) }, legs: "wide", slip: 0.55 },
   "outrigger.cs": {
     ready: { ...lean(0.02), headX: 0 }, fire: { ...lean(-0.1), headX: -0.05, pz: -0.5 }, aim: "both", bend: 0.75, kick: 2.6, legs: "brace",
   },
@@ -358,6 +381,10 @@ export const ACTS: Record<string, Act> = {
     fire: { ...lean(0.52, 1.05, 0.2), pitch: 0.24, headX: -0.42, ...arms([-1.05, 0.42, -0.08, 0.42], [0.75, 0.9, -0.5]), rg: -0.3, sail: 0.4, sailUp: 0.1 }, legs: "charge",
   },
   "skipjack.spshot": {
+    ready: { ...lean(0.25, -1.25, 0.2), headX: -0.15, headY: 0.4, py: -2.7, ...arms([0.95, 0.95, -0.25], [-1.2, 0.55, -0.5]), rg: 0.9, sail: 0.8, sailUp: 0.4 },
+    fire: { ...lean(0.6, 1.3, 0.1), pitch: 0.24, headX: -0.5, headY: -0.45, py: -2.9, ...arms([-1.2, 0.18, -0.06, 0.3], [0.9, 0.95, -0.4]), rg: -0.3, sail: 1.1, sailUp: 0.2 }, legs: "charge", whirl: [1, 2, 18],
+  },
+  "skipjack.spshot.back": {
     ready: { ...lean(-0.22), headX: 0, ...arms([-1.35, 0.75, -1.0], [-1.35, 0.75, -1.0]), rg: -0.1, lg: 0.2, py: 0.3, sail: 1.15, sailUp: 0.8 },
     fire: { ...lean(0.62), pitch: 0.1, headX: -0.4, ...arms([-0.2, 0.75, -0.12], [-0.2, 0.75, -0.12]), rg: -0.3, lg: 0, py: -2.6, sail: 0.25, sailUp: -0.1 }, legs: "wide",
   },

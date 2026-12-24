@@ -33,7 +33,7 @@ export interface Grip {
 }
 export type Look =
   | "beam" | "bolt" | "lance" | "shell" | "tracer" | "missile" | "lob" | "mine" | "hook" | "blade" | "fin" | "wall" | "drone" | "laser"
-  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool" | "surf" | "lamp" | "pulse";
+  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool" | "surf" | "lamp" | "pulse" | "blaze" | "boat" | "star" | "net";
 
 export interface Phase {
   from: number;
@@ -75,6 +75,8 @@ export interface ShotSpec {
   slow?: number;
   lure?: true;
   unblockable?: true;
+  run?: number;
+  tall?: number;
   phases?: readonly Phase[];
   leave?: ShotSpec;
 }
@@ -136,6 +138,8 @@ export interface AssistSpec {
   unit: string;
   style: "shoot" | "rush" | "guard" | "follow";
   act: string;
+  draw?: string;
+  opens?: number;
   from: [number, number, number];
   hp: number;
   stay: number;
@@ -200,6 +204,7 @@ export interface MeleeDef {
   stages: MeleeStage[];
   auto?: boolean;
   noDash?: boolean;
+  armor?: true;
 }
 
 export interface Branch {
@@ -274,6 +279,9 @@ export interface Character {
   style: { melee: number; high: number; hop: number; fly?: number };
 }
 
+export const SHAPED = ["main", "sub", "spShot", "spMelee"] as const;
+type Shaped = (typeof SHAPED)[number];
+export const shapesOf = <T extends object>(told: T | Readonly<Record<string, T>>): Readonly<Record<string, T>> => ("_tag" in told ? { base: told as T } : (told as Readonly<Record<string, T>>));
 export interface MachineSpec {
   id: string;
   draft?: true;
@@ -295,7 +303,7 @@ export interface MachineSpec {
   charge: { shot: number; melee: number };
   routes: readonly Route[];
   branches: readonly Branch[];
-  actions: { main: ActionDef[]; sub: ActionDef[]; spShot: ActionDef; spMelee: ActionDef; chargeShot: ActionDef; chargeMelee?: ActionDef; super: ActionDef };
+  actions: Record<Shaped, ActionDef[]> & { chargeShot: ActionDef; chargeMelee?: ActionDef; super: ActionDef };
   melee: Record<Exclude<MeleeKey, "b">, MeleeDef> & { b: MeleeDef | ActionDef };
   counterBack?: ActionDef;
   counterShot?: ActionDef;

@@ -12,6 +12,7 @@ nameMoves(Schema.Union(Object.values(moves)).annotate({ expected: "技の語（b
 const Swing = Schema.Union(Object.values(swings)).annotate({ identifier: "Swing", expected: "格闘の語（chain、flurry など）" });
 
 const byMode = Schema.Record(Schema.String, Move).annotate({ description: "形態ごとの技。基本の形態は base" });
+const shaped = Schema.Union([Move, byMode]);
 const branches = Schema.Record(Schema.String, Schema.Struct({
   from: opt(Schema.Array(Key).annotate({ description: "省くと N 格と横格" })), press: Button, lever: opt(Lever), when: opt(When), until: opt(Frame), stages: opt(Schema.Array(Schema.Int)), mode: opt(Form), burst: on, to: Move,
   also: opt(Schema.Array(Schema.Struct({ from: Schema.Array(Key), stages: opt(Schema.Array(Schema.Int)), when: opt(When) })).annotate({ description: "同じボタンで同じ技が出る、ほかの元の技" })),
@@ -23,7 +24,7 @@ const Rules = Schema.TaggedStruct("rules", {
   modes: Schema.Record(Schema.String, Schema.Struct({ speed: num, dashes: Schema.Int, reach: opt(num), legs: opt(Legs.mapFields(Struct.map(opt)).annotate({ description: "この形態のあいだだけ変わる足" })) })),
   cpu: Schema.Struct({ range: Schema.Tuple([num, num]), melee: num, high: num, hop: num, fly: opt(num) }).annotate({ identifier: "Cpu", description: "CPU が取る間合い(m)と、格闘、高度、跳ねる移動、変形の好み" }),
   skip: opt(Schema.Struct({ times: Schema.Int, lift: num, keep: num, push: num })),
-  main: byMode, sub: byMode, spShot: Move, spMelee: Move, chargeShot: Move, chargeMelee: opt(Move), super: Move, counterBack: opt(Move), counterShot: opt(Move),
+  main: byMode, sub: byMode, spShot: shaped, spMelee: shaped, chargeShot: Move, chargeMelee: opt(Move), super: Move, counterBack: opt(Move), counterShot: opt(Move),
   morph: opt(Schema.Struct({ speed: num, burst: num, turn: num, climb: num, dive: num, cost: num, drain: num, slide: num, main: opt(Move), sub: opt(Move), spShot: opt(Move), spMelee: opt(Move) })),
   routes: opt(Schema.Array(Schema.Tuple([Key, When, Schema.Array(Key), opt(Form)])).annotate({ description: "共通のつなぎと違うところ。元の技、時機、次の技、形態" })),
   branches: opt(branches),

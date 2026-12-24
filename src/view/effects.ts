@@ -31,9 +31,9 @@ export const BURST_TINT: readonly V[] = [lin(0xff5a26), lin(0x5fd0a8), lin(0xffb
 const MUZZLES: Record<string, string[]> = {
   "halyard.main": ["gun"], "halyard.main.sail": ["gun"], "halyard.spshot": ["gun"], "halyard.cs": ["gun"], "halyard.super": ["gun"],
   "cutwater.main": ["palm"], "cutwater.sub": ["palm"], "cutwater.cs": ["palm", "palmR"],
-  "bollard.main": ["cannonL", "cannonR"], "bollard.super": ["cannonL", "cannonR"], "bollard.cs": ["cannonL"], "bollard.sub": ["podL", "podR"], "bollard.spshot": ["cannonL", "cannonR"], "bollard.spshot.side": ["mortar"], "bollard.spshot.back": ["mortar"], "bollard.brace": ["cannonL", "cannonR"],
+  "bollard.main": ["cannonL", "cannonR"], "bollard.super": ["cannonL", "cannonR"], "bollard.cs": ["cannonL", "cannonR"], "bollard.sub": ["podL", "podR"], "bollard.spshot": ["cannonL", "cannonR"], "bollard.spshot.side": ["mortar"], "bollard.spshot.back": ["mortar"], "bollard.brace": ["cannonL", "cannonR"],
   "kedge.main.a": ["gun"], "kedge.main.b": ["gunLong"], "kedge.sub.b": ["gunLong"], "kedge.sub.a": ["packL", "packR"],
-  "fresnel.main": ["gun"], "fresnel.spshot": ["gun"], "fresnel.cs": ["gun"], "fresnel.super": ["lens"], "fresnel.spmelee": ["palm"],
+  "fresnel.main": ["gun"], "fresnel.spshot": ["gun"], "fresnel.cs": ["gun"], "fresnel.super": ["lens"],
   "fid.main": ["palm"], "fid.sub": ["palm"], "fid.spshot": ["packL", "packR"], "fid.cs": ["blade"],
   "sextant.main": ["gun"], "sextant.spshot": ["gun"], "sextant.cs": ["gun"], "sextant.sub": ["packL", "packR"], "sextant.super": ["packL", "packR"],
   "harpoon.main.a": ["palm"], "harpoon.main.b": ["hand"], "harpoon.spshot": ["blade"], "harpoon.cs": ["lance1", "lance2", "lance3", "lance4", "lance5"],
@@ -41,7 +41,7 @@ const MUZZLES: Record<string, string[]> = {
   "foghorn.main": ["gun"], "foghorn.spshot": ["bugle"], "foghorn.cs": ["bugle"], "foghorn.super": ["bugle"],
   "limpet.main": ["gunR", "gunL"], "limpet.mouth": ["mouth"], "limpet.spshot": ["top"], "limpet.sub": ["packL", "packR"],
   "semaphore.main": ["gun"], "semaphore.spshot": ["palm"],
-  "ballast.main": ["gunR", "gunL"], "ballast.sub": ["gunR", "gunL"], "ballast.spmelee.back": ["gunR", "gunL"], "ballast.fly.main": ["gunR", "gunL"],
+  "ballast.main": ["gunR", "gunL"], "ballast.sub": ["gunR", "gunL"], "ballast.fly.main": ["gunR", "gunL"],
   "skipjack.main": ["lamp"], "skipjack.cs": ["lamp"], "skipjack.fly.main": ["lamp"],
   "outrigger.main": ["gunR", "gunL"], "outrigger.sub": ["tubeR", "tubeL"], "outrigger.spshot.fore": ["gunR", "gunL"], "outrigger.cs": ["gunR", "gunL"], "outrigger.super": ["gunR", "gunL", "chest"], "outrigger.fly.main": ["gunR", "gunL"], "outrigger.fly.sub": ["tubeR", "tubeL"],
   "capstan.main": ["gun"], "capstan.cs": ["gun"], "capstan.super": ["gun"], "capstan.fly.main": ["gun"],
@@ -50,14 +50,14 @@ const muzzlesOf = (source: string): readonly string[] | undefined => {
   for (let id = source; id.includes("."); id = id.slice(0, id.lastIndexOf("."))) if (MUZZLES[id]) return MUZZLES[id];
   return MUZZLES[CARDS.get(source)?.base ?? ""];
 };
-const QUIET = new Set<Look>(["drone", "wall", "mine", "lens", "dart", "fog", "barnacle", "pool"]);
+const QUIET = new Set<Look>(["drone", "wall", "mine", "lens", "dart", "fog", "barnacle", "pool", "net"]);
 const FOAM: V = [1.9, 1.95, 1.9];
 const STEAM: V = [0.95, 0.92, 0.88];
 const MIRE: V = lin(0xf2a900);
 const SLIP: V = lin(0x18b39a);
 const PRISM: V = lin(0xffc21e);
-const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torpedo"]);
-const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4, lamp: 1.5 };
+const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torpedo", "boat"]);
+const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4, lamp: 1.5, boat: 1.5, star: 1.6 };
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
 const WAKE = 13;
 const ASTRAY = 9;

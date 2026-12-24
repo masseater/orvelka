@@ -3,7 +3,7 @@ import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
 import { beat, burstOpen, cutOpen, emptied, forkFor, forkLive, forkOpen, leanOf, routeOpen } from "./cancel.ts";
-import { BTN, gripped, pass } from "./input.ts";
+import { BTN, gripped, joined, pass } from "./input.ts";
 import { legOf, openSide, spotAt, type Leg } from "./course.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
@@ -452,6 +452,8 @@ function runNext(w: World, f: Fighter): void {
   fork(w, f, b, x, y);
 }
 
+const slipped = (f: Fighter, a: ActionDef): boolean => !f.rounds && (f.mk ? f.sf : f.af) <= SYSTEM.input.chord && joined(f.input, CARDS.get(a.id)!.weapon as Weapon);
+
 function command(w: World, f: Fighter): void {
   const i = f.input;
   const cmd = i.cmd;
@@ -557,16 +559,18 @@ function command(w: World, f: Fighter): void {
     return;
   }
   const spent = unloaded(f, a);
-  const open = !busy || (cut ? cutOpen(f, a) : canCancel(f, cmd, CARDS.get(a.id)!.key as MoveKey));
+  const slip = busy && !cut && slipped(f, a);
+  const open = !busy || slip || (cut ? cutOpen(f, a) : canCancel(f, cmd, CARDS.get(a.id)!.key as MoveKey));
   if (!open && !(spent && f.act && ammoSlot(f.act) === ammoSlot(a) && emptied(f.act, f.af))) return;
   if (spent) {
     noCmd(f);
     refill(w, f, a);
     return;
   }
-  const thin = busy && !cut && cmd !== CMD.main && a.weapon === "shot" && f.burstLeft === 0 && !a.spawns?.every((s) => s.shot.kind === "drone");
+  if (slip) f.boost = Math.min(SYSTEM.boostMax, f.boost + (f.act?.cost ?? 0));
+  const thin = busy && !slip && !cut && cmd !== CMD.main && a.weapon === "shot" && f.burstLeft === 0 && !a.spawns?.every((s) => s.shot.kind === "drone");
   noCmd(f);
-  startAction(w, f, a, busy ? (cut ? LINK.cut : LINK.route) : LINK.none, thin);
+  startAction(w, f, a, busy && !slip ? (cut ? LINK.cut : LINK.route) : LINK.none, thin);
 }
 
 function chase(w: World, f: Fighter, speed: number, bend: number, hold = 0): number {
@@ -767,9 +771,9 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
       if (a.kick && s.at !== a.spawns![a.spawns!.indexOf(s) - 1]?.at) recoil(f, a.kick, s.nose === undefined && g.slot >= 0 ? bearing(f, g) : f.yaw);
     }
   }
-  if (a.assist && begins) {
+  if (begins && (a.assist || !a.spawns?.length)) {
     const g = goalOf(w, f);
-    callAssists(w, f, a.id, a.assist, g, a.join);
+    if (a.assist) callAssists(w, f, a.id, a.assist, g, a.join);
     relay(w, f, a.id, g);
   }
   if (begins) regain(f, CARDS.get(a.id)!.key as MoveKey);

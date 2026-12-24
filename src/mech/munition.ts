@@ -6,7 +6,7 @@ import { scatter } from "./pack.ts";
 type Rounds = Partial<Record<Look, string>>;
 
 const COMMON: Rounds = {
-  shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone", lens: "lens", dart: "dart", needle: "needle", spear: "spear", buoy: "buoy", barnacle: "barnacle", stone: "stone", flare: "flare", torpedo: "torpedo", lamp: "lamp",
+  shell: "shell", bolt: "bolt", missile: "missile", lob: "lob", mine: "mine", hook: "hook", blade: "blade", fin: "fin", wall: "wall", drone: "drone", lens: "lens", dart: "dart", needle: "needle", spear: "spear", buoy: "buoy", barnacle: "barnacle", stone: "stone", flare: "flare", torpedo: "torpedo", lamp: "lamp", boat: "drone",
 };
 const OWN: Record<string, Rounds> = {
   kedge: { shell: "fluke" },

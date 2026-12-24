@@ -1,4 +1,4 @@
-import { bolt, laser, mine, ram, rules, shell, shift, slide, torpedo } from "../vocabulary.ts";
+import { bolt, laser, mine, ram, rules, shell, shift, torpedo } from "../vocabulary.ts";
 
 export default rules({
   cost: 2000, kind: "gunner", hp: 690, gun: [4.6, 8.9, 9.8], charge: { shot: 100, melee: 110 },
@@ -16,16 +16,13 @@ export default rules({
     away: bolt({ start: 13, total: 32, dmg: 51, away: [30, 11, 4], use: { for: "poke", at: [20, 225], weight: 5 }, loop: { from: 13, to: 29, swap: true }, arc: 120 }),
   },
   sub: {
-    base: torpedo({ start: 13, total: 40, dmg: 31, n: 3, gap: 3, ammo: { max: 2, reload: 400, mode: "each" }, twin: true, yaw: -26, pitch: 12, from: [1.25, 11.5, 4.2], step: { yaw: -10, pitch: 8, from: [0.95, 0, 0] }, use: { for: "poke", at: [40, 225], weight: 1.9 }, slip: 0.95 }),
+    base: torpedo({ start: 13, total: 40, dmg: 31, n: 3, gap: 3, ammo: { max: 2, reload: 400, mode: "each" }, life: 200, phases: [{ for: 26 }, { for: 20, home: 20, speed: 0.7, seek: true }, { home: 1.4, speed: 5.2 }], twin: true, yaw: -26, pitch: 12, from: [1.25, 11.5, 4.2], step: { yaw: -10, pitch: 8, from: [0.95, 0, 0] }, use: { for: "poke", at: [40, 225], weight: 1.9 }, slip: 0.95 }),
   },
   spShot: shift({
     start: 8, total: 24, use: { for: "power", at: [60, 400], weight: 0.67 }, mode: { toggle: true },
     fore: laser({ start: 22, total: 80, dmg: 16, ammo: { max: 1, reload: 900 }, home: 0.42, life: 42, corr: 0.045, down: 0.3, twin: true, from: [5.9, 8, 10.6], away: [30, 11, 4], yaw: -9, use: { for: "punish", at: [50, 225], weight: 2.4 }, slip: 0.88 }),
   }),
-  spMelee: slide({
-    start: 5, total: 28, ammo: { max: 2, reload: 420, mode: "each" }, cost: 650, use: { for: "flee", at: [0, 80], weight: 1 }, glide: { from: 2, to: 22, speed: 3.1, toward: "lever", lift: 0.25 },
-    back: ram({ start: 14, total: 46, weapon: "special", cost: 700, use: { for: "ward", at: [0, 20], weight: 2 }, slip: 0.94, blow: { active: 6, total: 46, reach: 19, down: 2, hit: "knock", launch: [2.2, 1.1], dmg: 70 } }),
-  }),
+  spMelee: ram({ start: 14, total: 46, ammo: { max: 1, reload: 300 }, weapon: "special", cost: 500, use: { for: "ward", at: [0, 20], weight: 3 }, slip: 0.94, armor: { from: 1, to: 20 }, blow: { active: 6, total: 46, reach: 20, down: 2, hit: "knock", launch: [2.2, 1.1], dmg: 74 } }),
   chargeShot: shell({ start: 16, total: 48, dmg: 72, speed: 7.4, home: 0.3, radius: 1.6, down: 2.5, twin: true, away: [30, 11, 4], blast: 5, use: { for: "punish", at: [40, 225], weight: 2.2 } }),
   super: bolt({ start: 28, total: 124, dmg: 48, n: 7, gap: 9, speed: 6.8, radius: 1.5, corr: 0.05, down: 0.42, twin: true, from: [18, 11, 4], step: { from: [2, 0, 0] }, slip: 0.88, armor: { from: 1, to: 28 }, noDash: true, fire: [{ shot: "lance", dmg: 112, at: 92, from: [0, 11, 3] }] }),
   morph: {

@@ -12,7 +12,7 @@ const Span = Schema.Struct({ from: Frame, to: Frame }).annotate({ identifier: "S
 const Launch = Schema.Tuple([num, num]).annotate({ identifier: "Launch", description: "押す速さ。前、上" });
 const oneOf = <const L extends readonly string[]>(...names: L): Schema.Literals<L> => Schema.Literals(names).annotate({ expected: `${names.join("、")} のどれか` });
 const Hit = oneOf("stagger", "knock", "hard", "bounce", "stun", "pull").annotate({ identifier: "Hit" });
-const Look = oneOf("beam", "bolt", "lance", "shell", "tracer", "missile", "lob", "mine", "hook", "blade", "fin", "wall", "drone", "laser", "lens", "dart", "needle", "spear", "buoy", "wave", "fog", "barnacle", "stone", "flare", "torpedo", "pool", "surf", "lamp", "pulse").annotate({ identifier: "Look" });
+const Look = oneOf("beam", "bolt", "lance", "shell", "tracer", "missile", "lob", "mine", "hook", "blade", "fin", "wall", "drone", "laser", "lens", "dart", "needle", "spear", "buoy", "wave", "fog", "barnacle", "stone", "flare", "torpedo", "pool", "surf", "lamp", "pulse", "blaze", "boat", "star", "net").annotate({ identifier: "Look" });
 const Grip = Schema.Struct({ how: oneOf("lift", "skewer", "drag", "grab"), at: V3 }).annotate({ identifier: "Grip", description: "つかんで運ぶ。at は自分から見た相手の位置" });
 export const Button = oneOf("main", "sub", "spShot", "spMelee", "melee");
 export const Lever = oneOf("fore", "side", "back");
@@ -22,13 +22,13 @@ export const When = Schema.Union([Schema.Literals(["start", "fire", "last", "hit
 const without = opt(Schema.Array(Schema.String).annotate({ description: "外す既定の名前" }));
 const list = <S extends Schema.Top>(s: S): Schema.optionalKey<Schema.$Array<S>> => opt(Schema.Array(s));
 
-export const BULLETS = ["beam", "bolt", "lance", "shell", "tracer", "needle", "spear", "missile", "torpedo", "flare", "lob", "mine", "hook", "boomerang", "fin", "wall", "laser", "wave", "pulse", "surf", "buoy", "lamp", "skim", "pool", "fog", "drone", "barnacle"] as const;
+export const BULLETS = ["beam", "bolt", "lance", "shell", "tracer", "needle", "spear", "missile", "torpedo", "flare", "lob", "mine", "hook", "boomerang", "fin", "wall", "laser", "wave", "pulse", "surf", "buoy", "lamp", "skim", "pool", "fog", "drone", "barnacle", "blaze", "boat", "star", "net"] as const;
 
 const bullet = {
   look: opt(Look), kind: opt(oneOf("shot", "laser", "mine", "wall", "drone", "boomerang", "lob", "fin", "fog", "skim", "pool")),
   dmg: opt(num), corr: opt(Rate), down: opt(num), hit: opt(Hit), pin: opt(Frame), speed: opt(num), home: opt(num), radius: opt(num), life: opt(Frame),
   blast: opt(num), flinch: opt(num), every: opt(Frame), pierce: on, delay: opt(Frame), shots: opt(Schema.Int), hp: opt(num),
-  relay: list(Key), seek: opt(num), around: opt(oneOf("target", "owner")), park: opt(num), crawl: opt(num), grow: opt(num), bend: opt(num), mirror: on, hops: opt(Schema.Int), slow: opt(num), lure: on, unblockable: on,
+  relay: list(Key), seek: opt(num), around: opt(oneOf("target", "owner")), park: opt(num), crawl: opt(num), grow: opt(num), bend: opt(num), mirror: on, hops: opt(Schema.Int), slow: opt(num), lure: on, unblockable: on, run: opt(num), tall: opt(num),
   phases: list(Schema.Struct({ for: opt(Frame), home: opt(num), speed: opt(num), seek: on }).annotate({ identifier: "Phase", description: "飛び方の段。for はその段のコマ数、seek はその段の始まりに狙い直す" })),
 } satisfies Record<BulletKey, Schema.Top>;
 const aim = { at: opt(Frame), from: opt(V3), away: opt(V3), yaw: opt(num), pitch: opt(num), nose: opt(num), over: opt(num), place: opt(oneOf("ally", "toward")) } satisfies Record<AimKey, Schema.Top>;
@@ -61,7 +61,7 @@ const Stage = Schema.Struct({
 }).annotate({ identifier: "Stage" });
 
 const Assist = Schema.Struct({
-  unit: Schema.String, style: oneOf("shoot", "rush", "guard", "follow"), act: Schema.String, from: V3, hp: num, stay: Frame, with: list(Key), shots: opt(Schema.Int), speed: opt(num), bend: opt(num), approach: opt(num), shield: on, twin: on,
+  unit: Schema.String, style: oneOf("shoot", "rush", "guard", "follow"), act: Schema.String, draw: opt(Schema.String), from: V3, hp: num, stay: Frame, with: list(Key), shots: opt(Schema.Int), speed: opt(num), bend: opt(num), approach: opt(num), shield: on, twin: on,
   fire: list(Round), shot: opt(Round), blow: opt(Blow),
 }).annotate({ identifier: "Assist", description: "呼び出す支援機。twin で左右に1機ずつ" });
 
@@ -92,4 +92,4 @@ const deed = {
   dive: opt(Schema.Struct({ from: Frame, speed: num, sink: num, bend: opt(num), bounce: opt(num), gap: opt(num) }).annotate({ identifier: "Dive" })),
 };
 export const act = { shoot: { ...deed, ...bullet, ...volley, child: opt(Round), leave: opt(Round) }, deed, leap: { ...more, up: Frame, lift: num, along: num, hold: opt(Frame), speed: num, sink: num, gap: opt(num), bounce: opt(num), toward: opt(Schema.Literal("lever")) } };
-export const swing = { stages: Schema.NonEmptyArray(Stage), stretch: opt(num), speed: opt(num), bend: opt(num), approach: opt(num), hold: opt(num), auto: on, noDash: on, without };
+export const swing = { stages: Schema.NonEmptyArray(Stage), stretch: opt(num), speed: opt(num), bend: opt(num), approach: opt(num), hold: opt(num), auto: on, noDash: on, armor: on, without };

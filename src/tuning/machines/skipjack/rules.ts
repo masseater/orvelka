@@ -15,7 +15,10 @@ export default rules({
   sub: {
     base: skim({ start: 11, total: 38, dmg: 52, n: 3, ammo: { max: 2, reload: 420 }, fan: 13, row: -1.4, from: [1.2, 5.6, 6], use: { for: "punish", at: [26, 168], weight: 2.8 } }),
   },
-  spShot: pool({ start: 8, total: 26, ammo: { max: 1, reload: 780 }, from: [0, 1, 0], use: { for: "setup", at: [16, 132], weight: 2 }, face: "keep" }),
+  spShot: skim({
+    start: 20, total: 50, dmg: 96, ammo: { max: 1, reload: 600 }, speed: 4.1, radius: 5.4, corr: 0.35, down: 3, hit: "knock", hops: 6, life: 150, from: [0, 7, 8], use: { for: "punish", at: [26, 176], weight: 2.6 }, slip: 0.94,
+    back: pool({ start: 8, total: 26, ammo: { max: 1, reload: 780 }, from: [0, 1, 0], use: { for: "setup", at: [16, 132], weight: 2 }, face: "keep" }),
+  }),
   spMelee: slide({ start: 4, total: 24, ammo: { max: 1, reload: 1, mode: "land" }, use: { for: "flee", at: [0, 108], weight: 3 }, slip: 0.98, glide: { from: 2, to: 22, speed: 3.6, toward: "lever", lift: 0.5 }, without: ["cost"] }),
   chargeShot: lamp({ start: 12, total: 30, dmg: 108, from: [-1.8, 13, 6.4], use: { for: "setup", at: [14, 156], weight: 2 }, without: ["slip"] }),
   super: skim({ start: 28, total: 112, dmg: 32, n: 8, gap: 6, ways: 3, speed: 5.2, corr: 0.05, down: 0.4, fan: 15, row: -3, from: [0, 6, 6], each: { yaw: [-6, 0, 6, -3, 3] }, slip: 0.88, armor: { from: 1, to: 28 }, noDash: true, fire: [{ shot: "skim", dmg: 128, at: 82, speed: 5.6, radius: 4.4, life: 150, corr: 0.1, down: 5, hit: "hard", from: [0, 7, 8], hops: 7 }] }),
@@ -23,7 +26,7 @@ export default rules({
     speed: 2.6, burst: 3.9, climb: 0.8, dive: 1.2, cost: 700, drain: 17, slide: 20, turn: 3.2,
     main: beam({ start: 9, total: 26, dmg: 75, from: [-2.6, 4.7, 2], nose: 45, use: { for: "poke", at: [26, 180], weight: 8.1 }, feed: "main" }),
     sub: skim({ start: 8, total: 24, dmg: 52, twin: true, from: [1.4, 3, 6], nose: 30, use: { for: "punish", at: [30, 168], weight: 2 }, feed: "sub" }),
-    spShot: pool({ start: 8, total: 22, from: [0, 2, -2], use: { for: "setup", at: [0, 60], weight: 2 }, feed: "spShot" }),
+    spShot: pool({ start: 8, total: 22, from: [0, 2, -2], use: { for: "setup", at: [0, 60], weight: 2 }, feed: "spShot.back" }),
   },
   routes: [
     ["main", "fire", ["melee"]],

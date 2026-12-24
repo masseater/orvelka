@@ -12,7 +12,7 @@ export default rules({
     base: needle({ start: 13, total: 32, dmg: 64, ammo: { max: 5, reload: 160, regain: { melee: 1 } }, speed: 7, use: { for: "poke", at: [16, 125], weight: 3.6 }, arc: 125 }),
   },
   sub: {
-    base: needle({ start: 14, total: 40, dmg: 30, ammo: { max: 1, reload: 400 }, home: 0.7, radius: 1.3, life: 48, corr: 0.15, down: 0.5, hit: "stun", use: { for: "poke", at: [18, 110], weight: 2.8 } }),
+    base: needle({ start: 14, total: 40, dmg: 30, ammo: { max: 1, reload: 400 }, home: 0.7, radius: 1.3, life: 48, corr: 0.15, down: 0.5, hit: "stun", use: { for: "poke", at: [18, 110], weight: 1.4 } }),
   },
   spShot: fin({ start: 14, total: 42, dmg: 33, n: 5, ammo: { max: 1, reload: 560 }, speed: 4.6, home: 3.2, radius: 1.2, life: 80, corr: 0.1, down: 0.8, fan: 26, row: 1.4, from: [0, 15, 2], look: "needle", each: { pitch: [14, 20, 26, 20, 14] }, use: { for: "poke", at: [24, 120], weight: 8.8 }, slip: 0.96 }),
   spMelee: slide({

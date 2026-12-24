@@ -163,7 +163,7 @@ describe("建物の上で足場がなくなったら", () => {
     }
   });
   test("着地の硬直と、撃ち終わった技の途中でも、宙に止まらず落ちる。撃つ前の技は止まったまま撃つ", () => {
-    const shot = MACHINES[0]!.actions.spShot;
+    const shot = MACHINES[0]!.actions.spShot[0]!;
     for (const [st, o, falls] of [[ST.land, { sd: 40 }, true], [ST.act, { act: shot, af: shot.total - 4 }, true], [ST.act, { act: shot, af: 1 }, false]] as [number, Partial<Fighter>, boolean][]) {
       const { r, me } = roof();
       Object.assign(me, { st, sf: 1, ...o, x: 40 });

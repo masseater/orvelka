@@ -1,4 +1,4 @@
-import { lob, missile, ram, rules, slide, spear, wave } from "../vocabulary.ts";
+import { lob, missile, net, ram, rules, shift, slide, spear, wave } from "../vocabulary.ts";
 
 export default rules({
   cost: 2500, kind: "allround", hp: 710, lock: 186, gun: [-3, 13, 6], charge: { shot: 85, melee: 105 },
@@ -20,11 +20,14 @@ export default rules({
     b: slide({ start: 6, total: 34, ammo: { max: 1, reload: 300 }, weapon: "special", cost: 700, use: { for: "enter", at: [24, 154], weight: 3.4 }, face: "snap", glide: { from: 3, to: 27, speed: 4.2, toward: "enemy", lift: 0, bend: 3 }, without: ["slip"] }),
   },
   spShot: spear({
-    start: 18, total: 46, dmg: 126, ammo: { max: 1, reload: 480 }, speed: 7.4, home: 0.4, radius: 2, down: 2.5, hit: "stun", from: [3, 14, 6], pierce: true, use: { for: "punish", at: [40, 158], weight: 2.6 }, slip: 0.95, mode: { set: "b", frames: 540 },
-    back: lob({ start: 18, total: 46, dmg: 92, radius: 2, corr: 0.3, down: 2.5, from: [3, 15, 4], look: "spear", blast: 11, use: { for: "poke", at: [70, 200], weight: 0.3 }, slip: 0.95, mode: { set: "b", frames: 540 } }),
+    start: 18, total: 46, dmg: 126, ammo: { max: 1, reload: 480 }, speed: 7.4, home: 0.4, radius: 2, down: 2.5, hit: "stun", from: [3, 14, 6], pierce: true, leave: { shot: "drone", look: "spear", radius: 2.4, hp: 70, life: 540, speed: 0, home: 0, relay: ["spMelee.b"], child: { shot: "spear", dmg: 64, home: 0.6, down: 1.4, corr: 0.2 } }, use: { for: "punish", at: [40, 158], weight: 2.6 }, slip: 0.95, mode: { set: "b", frames: 540 },
+    back: lob({ start: 18, total: 46, dmg: 92, radius: 2, corr: 0.3, down: 2.5, from: [3, 15, 4], look: "spear", blast: 11, leave: { shot: "drone", look: "spear", radius: 2.4, hp: 70, life: 540, speed: 0, home: 0, relay: ["spMelee.b"], child: { shot: "spear", dmg: 64, home: 0.6, down: 1.4, corr: 0.2 } }, use: { for: "poke", at: [70, 200], weight: 1.4 }, slip: 0.95, mode: { set: "b", frames: 540 } }),
   }),
-  spMelee: slide({ start: 8, total: 26, ammo: { max: 2, reload: 420, mode: "each" }, cost: 700, use: { for: "flee", at: [0, 164], weight: 1.2 }, slip: 0.92, mode: { set: "a" }, glide: { from: 2, to: 16, speed: 3.5, toward: "lever", lift: 0 } }),
-  chargeShot: missile({ start: 14, total: 52, dmg: 37, n: 5, gap: 4, speed: 3.7, home: 1.8, life: 130, pitch: 62, from: [0.6, 14.4, -1], step: { pitch: -4, from: [0, -0.2, -0.85] }, each: { yaw: [10, -18, 26, -34, 42] }, use: { for: "poke", at: [44, 200], weight: 8.8 } }),
+  spMelee: {
+    a: net({ start: 15, total: 44, dmg: 34, ammo: { max: 1, reload: 480 }, from: [0, 12, 7], slow: 240, use: { for: "poke", at: [16, 110], weight: 3 }, slip: 0.95 }),
+    b: shift({ start: 9, total: 26, ammo: { max: 1, reload: 180 }, use: { for: "setup", at: [0, 186], weight: 2.4 }, mode: { set: "a" } }),
+  },
+  chargeShot: missile({ start: 14, total: 52, dmg: 37, n: 5, gap: 4, speed: 3.7, home: 1.8, life: 190, phases: [{ for: 36 }, { for: 20, home: 20, speed: 0.6, seek: true }, { home: 1.4, speed: 5.8 }], pitch: 62, from: [0.6, 14.4, -1], step: { pitch: -4, from: [0, -0.2, -0.85] }, each: { yaw: [10, -18, 26, -34, 42] }, use: { for: "poke", at: [44, 200], weight: 8.8 } }),
   super: ram({ start: 44, total: 92, slip: 0.97, armor: { from: 1, to: 50 }, noDash: true, ground: true, mode: { set: "a" }, glide: { from: 4, to: 46, speed: 3.4, toward: "enemy", lift: 1.5, bend: 4 }, blow: { active: 8, reach: 20, corr: 0.5, down: 5, hit: "hard", launch: [1.4, -1], dmg: 235 } }),
   routes: [
     ["main", "fire", ["melee"]],
@@ -32,7 +35,6 @@ export default rules({
     ["sub", "start", ["melee", "step"], "b"],
     ["sub", "fire", ["main"], "b"],
     ["spShot", "fire", ["main"]],
-    ["spMelee", "start", ["melee", "step"]],
     ["chargeShot", "fire", ["melee"]],
     ["chargeShot", "last", ["main"]],
     ["sub", "never", ["spShot"]],

@@ -55,9 +55,9 @@ function flight(a: ActionDef): { lead: number; pace: number } {
   const q = a.assist?.[0];
   if (q) {
     const lead = a.start + SYSTEM.assist.come;
-    if (q.blow) return { lead: lead + q.blow.start, pace: q.speed! };
     const first = q.spawns?.[0];
-    return first ? { lead: lead + first.at, pace: first.shot.speed } : { lead, pace: INSTANT };
+    if (first) return { lead: lead + first.at, pace: first.shot.speed };
+    return q.blow ? { lead: lead + q.blow.start, pace: q.speed! } : { lead, pace: INSTANT };
   }
   if (a.dive) {
     const { lift, to } = a.glide ?? HOVER;

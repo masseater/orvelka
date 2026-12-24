@@ -1,3 +1,4 @@
+import { DUTY } from "../sim/assist.ts";
 import { ST, type Fighter, type World, actionsOf, spec } from "../sim/state.ts";
 import { type ActionDef, CARDS, type Lever, MACHINES, type MachineSpec, isMelee, variantsOf } from "../tuning.ts";
 
@@ -106,7 +107,7 @@ function outside(w: World, f: Fighter, kin: ReadonlySet<string>): Span | null {
   const spans: [number, number][] = [];
   for (const q of w.assists) {
     if (q.owner !== f.slot || q.state === "go" || !kin.has(q.source)) continue;
-    const spent = q.state === "come" ? 0 : WIDE_STYLES.has(q.spec.style) ? q.sf : q.phase ? q.spec.stay : q.af;
+    const spent = q.state === "come" ? 0 : WIDE_STYLES.has(q.spec.style) ? q.sf : q.phase === DUTY.blow ? q.spec.stay : q.phase === DUTY.open ? 0 : q.af;
     spans.push([Math.max(0, q.spec.stay - spent), q.spec.stay]);
   }
   if (!spans.length) for (const s of w.shots) if (s.owner === f.slot && !s.dead && s.spec.life >= STAYS && PLACED.has(s.spec.kind) && kin.has(s.source)) spans.push([Math.max(0, s.spec.life - s.age), s.spec.life]);

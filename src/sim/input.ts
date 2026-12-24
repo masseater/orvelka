@@ -60,6 +60,12 @@ export interface InputState {
   jumpEdge: number;
 }
 
+export function joined(s: InputState, by: Weapon): boolean {
+  const [, chord] = GRIP[by];
+  const late = Math.max(chord & BTN.shot ? s.shotAge : 0, chord & BTN.melee ? s.meleeAge : 0, chord & BTN.jump ? s.jumpAge : 0);
+  return chord !== 0 && late <= SYSTEM.input.chord;
+}
+
 export const createInput = (): InputState => ({
   x: 0, y: 0, btn: 0, prev: 0, prevX: 0, prevY: 0, tapX: 0, tapY: 0, tapAge: 99, downAge: 99, jumpAge: 99, shotAge: 99, meleeAge: 99,
   shotHold: 0, meleeHold: 0, cmd: CMD.none, cmdAge: 99, cmdX: 0, cmdY: 0, cmdRest: 0,

@@ -5,7 +5,7 @@ import { rouseIn } from "../sim/rouse.ts";
 import { lockState } from "../sim/shots.ts";
 import { ST, type Fighter, type World, aimedAt, alive, bySlot, fixed, isReacting } from "../sim/state.ts";
 import { SYSTEM, swarms } from "../tuning.ts";
-import { AHEAD, type Road, cuts, flies, muzzlesOf, rams, roadOf, shoots, sweeps } from "./foresee.ts";
+import { AHEAD, type Road, cuts, flies, muzzlesOf, rams, roadOf, rolls, shoots, sweeps } from "./foresee.ts";
 import type { Mark } from "./marks.ts";
 import { ALERT, GOLD } from "./palette.ts";
 
@@ -90,9 +90,13 @@ export function threatsTo(w: World, me: Fighter): Threat[] {
   const lured = w.shots.some((s) => s.spec.lure && s.owner === me.slot && !s.dead);
   for (const s of w.shots) {
     const d = s.spec;
-    if (s.team === me.team || s.dead || d.kind === "wall" || d.kind === "fog" || d.kind === "pool" || d.kind === "drone") continue;
+    if (s.team === me.team || s.dead || (d.kind === "wall" && !d.dmg) || d.kind === "fog" || d.kind === "pool" || d.kind === "drone") continue;
     if (d.kind === "mine") {
       if (len3(s.x - me.x, s.y - me.y, s.z - me.z) < STRAY) tell("mine", s, (road) => (road === go ? flies(w, s, road, Math.max(0, SYSTEM.shot.mine.arm - s.age), 0.3) : Infinity), `m${s.id}`, -1);
+      continue;
+    }
+    if (d.kind === "wall") {
+      tell("shot", s, (road) => rolls(s, road), `s${s.owner}${s.source}`, s.owner);
       continue;
     }
     const mine = s.target === me.slot;

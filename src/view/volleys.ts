@@ -1,7 +1,7 @@
 import { type Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { uniform } from "three/tsl";
 import { ROUNDS, munition, roundOf } from "../mech/munition.ts";
-import { reachOf } from "../sim/shots.ts";
+import { reachOf, tallOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
 import { type Shot, type World, bySlot } from "../sim/state.ts";
 import { CARDS, type Look, type ShotSpec, isMelee } from "../tuning.ts";
@@ -27,7 +27,9 @@ const ASHEN: V = [0.12, 0.1, 0.09];
 
 const MOST = 96;
 const ROLL = 17;
+const STILL = 0.05;
 const SPAN = 6.6;
+const spanOf = (s: ShotSpec): number => (s.kind === "wall" ? s.radius : SPAN);
 const KEEP: Partial<Record<Look, number>> = { missile: 26, flare: 30, torpedo: 26, lob: 20, tracer: 6, lance: 14, lamp: 34 };
 const LONG: Partial<Record<Look, number>> = { beam: 24, lance: 44, tracer: 12, shell: 13, bolt: 20, needle: 10, spear: 16 };
 
@@ -144,7 +146,7 @@ export class Volleys {
       t.turn.set(s.px, s.py, s.pz);
       if (t.off.lengthSq() > 0) t.off.multiplyScalar(s.spec.kind === "laser" ? 1 : 0.8);
       if (t.v.lengthSq() > 0) t.dir.copy(t.v).normalize();
-      t.roll += t.look === "blade" ? 0.52 : t.look === "lob" ? 0.16 : t.look === "buoy" ? 0.12 : t.look === "stone" ? 0.42 : 0.03;
+      t.roll += t.look === "blade" ? 0.52 : s.spec.kind === "lob" ? 0.16 : t.look === "buoy" ? 0.12 : t.look === "stone" ? 0.42 : 0.03;
       t.homing += ((s.track ? 1 : 0) - t.homing) * 0.3;
       t.pts.push({ x: s.x + t.off.x, y: s.y + t.off.y, z: s.z + t.off.z });
       if (t.pts.length > (KEEP[t.look] ?? 11)) t.pts.shift();
@@ -196,10 +198,26 @@ export class Volleys {
         const g = groundAt(w.stage, s.x, s.z, s.y);
         const [ox, oz] = [t.dir.z, -t.dir.x];
         const side = s.age % 2 ? 1 : -1;
-        const out = kit.r(1) * SPAN * 0.8;
+        const out = kit.r(1) * spanOf(s.spec) * 0.8;
         const crest: V = [s.x + t.dir.x * 2 + ox * out, s.y + 0.5 - Math.abs(out) * 0.5, s.z + t.dir.z * 2 + oz * out];
         kit.spume(crest, 1, { stage: w.stage, way: [t.dir.x * 0.6 + ox * side * 0.5, 0.3, t.dir.z * 0.6 + oz * side * 0.5], speed: 0.9, size: 2.1 });
         if (s.y - g < 15 && s.age % 2 === 0) kit.puffs([s.x - t.dir.x * 6, g, s.z - t.dir.z * 6], 3, { stage: w.stage, size: 1.5, speed: 0.5, alpha: 0.5, life: 30, up: 0.05, ring: 2.4 });
+        return;
+      }
+      case "blaze":
+        this.burn(w, s, s.spec.radius * 0.8, Math.min(1, s.age / 8, (s.spec.life - s.age) / 30));
+        return;
+      case "boat":
+        this.burn(w, s, 1.6, 1);
+        if (s.age % 2 === 0) kit.puffs([s.x - t.dir.x * 5, groundAt(w.stage, s.x, s.z, s.y), s.z - t.dir.z * 5], 2, { stage: w.stage, size: 1.4, speed: 0.4, alpha: 0.4, life: 26, up: 0.03, ring: 1.4 });
+        return;
+      case "star": {
+        const { radius: r, life } = s.spec;
+        const k = Math.min(1, s.age / 10, (life - s.age) / 8 + 0.1) * (1 + 0.08 * Math.sin(s.age * 0.6));
+        glows.add(GLOW.orb, { at, size: r * 2.6 * k, color: sides.tone(s.team, 3.2, 0.5), life: 3, alpha: 0.95, hold: 0.8 });
+        glows.add(GLOW.star, { at, size: r * 3.6 * k, color: sides.tone(s.team, 4.4, 0.75), life: 2, hold: 0.7, spin: 0.05 });
+        kit.lamps.flash(at, sides.rgb(s.team), 420 * k, 2);
+        if (s.age % 2 === 0) kit.sparks([s.x - t.dir.x * r * 0.6 + kit.r(r * 0.6), s.y + kit.r(r * 0.6), s.z - t.dir.z * r * 0.6 + kit.r(r * 0.6)], 2, 0.25, { life: 44, size: 0.16, color: sides.tone(s.team, 4, 0.5), fall: 0.006 });
         return;
       }
       case "lamp": {
@@ -251,6 +269,19 @@ export class Volleys {
     }
   }
 
+  private burn(w: World, s: Shot, wide: number, k: number): void {
+    const { kit } = this;
+    if (k <= 0) return;
+    const spot = (): V => {
+      const [a, d] = [kit.r(Math.PI), wide * Math.sqrt(kit.r(1, 0))];
+      const [x, z] = [s.x + Math.cos(a) * d, s.z + Math.sin(a) * d];
+      return [x, wide > 3 ? groundAt(w.stage, x, z, s.y + 4) + 0.8 : s.y + 2.2, z];
+    };
+    for (let i = 0; i < (wide > 3 ? 3 : 1); i++) kit.clouds.add({ at: spot(), book: BOOK.blast, size: kit.r(2.6, 1.7) * (0.5 + 0.5 * k), grow: 0.02, life: 26, tint: ASHEN, alpha: 0.85 * k, fire: 1.3, vel: [kit.r(0.05), kit.r(0.3, 0.16), kit.r(0.05)], rush: 1.4, tilt: 3 });
+    if (s.age % 3 === 0) kit.sparks(spot(), 1, 0.5, { life: 30, size: 0.12, color: [7, 3.2, 0.9] });
+    kit.lamps.flash([s.x, s.y + 4, s.z], [1, 0.52, 0.2], 620 * k, 2);
+  }
+
   private scorch(w: World, s: Shot, t: Track): void {
     const { kit } = this;
     const r = s.spec.radius;
@@ -295,8 +326,9 @@ export class Volleys {
     const floor = p.distanceTo(eye) * 0.0052;
     const r = spec.radius;
     const fade = t.live ? 1 : Math.max(0, 1 - t.dying / 7);
+    const speed = t.v.length();
     const trace = TRACE[look];
-    if (trace && t.pts.length > 1) {
+    if (trace && t.pts.length > 1 && speed > STILL) {
       const pts = t.live ? [...t.pts.slice(0, -1), p] : t.pts;
       const wide = Math.max(trace[1], floor * trace[2]);
       const side = sides.rgb(t.team);
@@ -304,7 +336,6 @@ export class Volleys {
       trails.add(pts, (k) => trace[0] + k * wide, tail, (k) => k * trace[3] * fade);
     }
     if (!t.live) return;
-    const speed = t.v.length();
     const long = Math.min(LONG[look] ?? 0, t.age * speed);
     const tail: V = [p.x - dir.x * long, p.y - dir.y * long, p.z - dir.z * long];
     if (look === "beam" || look === "lance" || look === "tracer") {
@@ -321,8 +352,10 @@ export class Volleys {
       return;
     }
     if (look === "surf") return this.surf(w, t, p, alpha);
+    if (look === "net") return this.web(t, p, floor, alpha);
     if (look === "fog") this.rim(w, t, floor, 0.3 + 0.7 * Math.min(1, t.age / 30, (spec.life - t.age) / 60), 0.8);
     if (look === "pool") this.rim(w, t, floor, brim(t), 1);
+    if (look === "blaze") this.rim(w, t, floor, Math.min(1, 0.4 + t.age / 10, (spec.life - t.age) / 20), 1);
     const mirage = spec.lure && this.mirages.get(t.owner);
     if (mirage) return this.stand(mirage, t, p, alpha, w.frame);
     if (!t.body) return;
@@ -331,7 +364,7 @@ export class Volleys {
     const i = counts[name] ?? 0;
     if (i >= MOST) return;
     counts[name] = i + 1;
-    if (LONG[look]) {
+    if (LONG[look] && speed > STILL) {
       const wide = look === "spear" ? Math.max(0.55, floor * 0.75) : look === "needle" ? Math.max(0.38, floor * 0.75) : Math.max(look === "bolt" ? 0.68 : 0.46, floor * 0.8);
       beams.put(tail, xyz(p), wide, sides.tone(t.team, 1.1), SHAFT.bolt, 1, t.id * 0.137);
     }
@@ -362,23 +395,52 @@ export class Volleys {
     const grown = Math.min(1, 0.35 + age / 8);
     const g = groundAt(w.stage, p.x, p.z, p.y);
     const lift = Math.max(0, p.y - g - 13);
-    const tall = (p.y + 1.4 - g - lift) * grown * left ** 0.4;
+    const span = spanOf(spec);
+    const bow = (q: number): number => q * q * 5 * (span / SPAN);
+    const tall = (spec.kind === "wall" ? tallOf(spec) : p.y + 1.4 - g - lift) * grown * left ** 0.4;
     const spot = (across: number, ahead: number, y: number): V => [p.x + fx * ahead + fz * across * grown, y, p.z + fz * ahead - fx * across * grown];
     const rows = Array.from({ length: ROLL }, (_, i) => {
       const q = (i / (ROLL - 1)) * 2 - 1;
-      const [x, , z] = spot(q * SPAN, -q * q * 5, 0);
+      const [x, , z] = spot(q * span, -bow(q), 0);
       return { q, low: groundAt(w.stage, x, z, p.y) + lift, h: tall * (1 - q * q) ** 0.5 * (1 + 0.07 * Math.sin(i * 0.9 + age * 0.7 + id)) };
     });
     arcs.sheet(ROLL, 8, (i, v) => {
       const { q, low, h } = rows[i]!;
       const u = 1 - v;
       const [a, b, c, d] = [u * u * u, 3 * u * u * v, 3 * u * v * v, v * v * v];
-      return spot(q * SPAN, h * (a * -0.7 + b * -0.24 + c * -0.18 + d * 0.5) - q * q * 5, low + h * (b * 0.14 + c * 1.44 + d * 0.84));
+      return spot(q * span, h * (a * -0.7 + b * -0.24 + c * -0.18 + d * 0.5) - bow(q), low + h * (b * 0.14 + c * 1.44 + d * 0.84));
     }, sides.tone(t.team, 1.1), ARC.surf, (id * 0.31) % 7, () => left);
     const foam = (list: V[], wide: number, k: (u: number) => number): void => trails.add(list.map(([x, y, z]) => ({ x, y, z })), () => wide, [1.55, 1.52, 1.45], (u) => k(u) * left);
-    foam(rows.map(({ q, low, h }) => spot(q * SPAN, h * 0.16 - q * q * 5, low + 0.6)), 0.85, (u) => Math.sin(u * Math.PI) ** 0.5 * 0.8);
+    foam(rows.map(({ q, low, h }) => spot(q * span, h * 0.16 - bow(q), low + 0.6)), 0.85, (u) => Math.sin(u * Math.PI) ** 0.5 * 0.8);
     if (lift > 0) return;
-    for (const s of [-1, 1]) foam(t.pts.map((q) => [q.x + fz * s * SPAN * 0.72, groundAt(w.stage, q.x, q.z, q.y) + 0.4, q.z - fx * s * SPAN * 0.72]), 1.5, (u) => u * u * 0.34);
+    for (const s of [-1, 1]) foam(t.pts.map((q) => [q.x + fz * s * span * 0.72, groundAt(w.stage, q.x, q.z, q.y) + 0.4, q.z - fx * s * span * 0.72]), 1.5, (u) => u * u * 0.34);
+  }
+
+  private web(t: Track, p: Vector3, floor: number, alpha: number): void {
+    const { trails, sides } = this.kit;
+    const { dir, spec, id } = t;
+    const age = t.age + alpha;
+    const wide = spec.radius * Math.min(1, 0.22 + age / 9);
+    const [side, turn] = [new Vector3(dir.z, 0, -dir.x).normalize(), age * 0.045 + id];
+    const up = new Vector3().crossVectors(dir, side);
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const knot = (u: number, v: number): { x: number; y: number; z: number } => {
+      const [a, b] = [u * Math.sqrt(1 - (v * v) / 2) * wide, v * Math.sqrt(1 - (u * u) / 2) * wide];
+      const ahead = ((a * a + b * b) / (wide * wide) - 0.55) * 1.9 + 0.35 * Math.sin(age * 0.5 + u * 3 + v * 2);
+      const q = p.clone().addScaledVector(side, a * c - b * s).addScaledVector(up, a * s + b * c).addScaledVector(dir, ahead);
+      return { x: q.x, y: q.y, z: q.z };
+    };
+    const rope = (list: { x: number; y: number; z: number }[], thick: number): void => trails.add(list, () => Math.max(thick, floor * thick * 1.7), sides.tone(t.team, 1.1), () => 0.95);
+    const steps = Array.from({ length: 9 }, (_, i) => i / 4 - 1);
+    for (const q of [-0.6, -0.2, 0.2, 0.6]) {
+      rope(steps.map((u) => knot(u, q)), 0.24);
+      rope(steps.map((v) => knot(q, v)), 0.24);
+    }
+    rope(Array.from({ length: 33 }, (_, i) => {
+      const a = (i / 16) * Math.PI;
+      const q = p.clone().addScaledVector(side, Math.cos(a) * wide).addScaledVector(up, Math.sin(a) * wide).addScaledVector(dir, 0.9);
+      return { x: q.x, y: q.y, z: q.z };
+    }), 0.46);
   }
 
   private rim(w: World, t: Track, floor: number, k: number, alpha: number): void {
@@ -460,6 +522,13 @@ export class Volleys {
         return 1.8 * Math.min(1, Math.max(0.01, left / 8));
       }
       case "buoy":
+        if (spec.kind === "mine") {
+          const size = (r / 1.9) * Math.min(1, 0.3 + age / 12, Math.max(0.01, left / 10));
+          this.upright(now * 0.018 + t.id * 1.3);
+          this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), Math.PI / 2 + 0.07 * Math.sin(now * 0.06 + t.id)));
+          p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4) + size * 2.3 + Math.sin(now * 0.05 + t.id) * 0.3;
+          return size;
+        }
         this.upright(t.roll * 2 + alpha * 0.24 + t.id);
         this.q.premultiply(this.turn.setFromAxisAngle(this.s.set(dir.z, 0, -dir.x).normalize(), 0.22));
         return Math.max(r / 1.9, floor);
@@ -474,6 +543,20 @@ export class Volleys {
         }
         return Math.max((r / 1.6) * k * 1.1, floor);
       }
+      case "spear": {
+        if (spec.kind !== "drone") break;
+        const size = 0.62 + r * 0.24;
+        const shiver = 0.16 * Math.max(0, 1 - age / 26) * Math.sin(age * 1.9);
+        this.q.setFromUnitVectors(this.z, this.s.set(Math.sin(t.length) * 0.5 + shiver, -1, Math.cos(t.length) * 0.5).normalize());
+        p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4) + size * 3.4;
+        if ((w.frame + t.id * 7) % (left < 90 ? 14 : 34) < 5) blink([p.x - Math.sin(t.length) * size * 2.2, p.y + size * 4.4, p.z - Math.cos(t.length) * size * 2.2], 1.6);
+        return size * Math.min(1, Math.max(0.01, left / 10));
+      }
+      case "boat":
+        this.upright(Math.atan2(dir.x, dir.z));
+        p.y += Math.sin(now * 0.11 + t.id) * 0.5 - 1.5;
+        this.q.premultiply(this.turn.setFromAxisAngle(this.s.set(dir.x, 0, dir.z).normalize(), 0.09 * Math.sin(now * 0.07 + t.id)));
+        return Math.max((r / 2.4) * Math.min(1, 0.3 + age / 12), floor);
       case "stone":
         this.upright(t.roll + alpha * 0.42);
         this.q.premultiply(this.turn.setFromAxisAngle(this.s.set(dir.z, 0, -dir.x).normalize(), -0.2));
@@ -485,8 +568,13 @@ export class Volleys {
       this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), t.roll + alpha * 0.52)).premultiply(this.turn.setFromAxisAngle(dir, 1.35));
       return 1;
     }
-    this.q.multiply(this.turn.setFromAxisAngle(look === "lob" ? this.s.set(1, 0, 0) : this.z, t.roll));
+    this.q.multiply(this.turn.setFromAxisAngle(spec.kind === "lob" ? this.s.set(1, 0, 0) : this.z, t.roll));
     if (look === "missile" || look === "fin" || look === "torpedo") beams.jet(p.clone().addScaledVector(dir, -1.8), dir.clone().negate(), 0.34, 3.6, JET, t.id);
+    if (look === "hook" && spec.kind === "lob") {
+      trails.add(t.pts.slice(-9), (u) => 0.3 + 0.5 * u, [0.1, 0.07, 0.09], (u) => u);
+      trails.add(t.pts.slice(-9), (u) => (Math.floor(u * 16) % 2 ? 0.62 : 0.3), [1.1, 0.95, 0.7], (u) => u);
+      return 1.6 * (r / 2.6);
+    }
     if (look === "hook") {
       const o = actors.find((a) => a.slot === t.owner);
       if (o?.rig.model.muzzles["palm"]) {

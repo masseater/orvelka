@@ -1,4 +1,4 @@
-import { beam, call, fin, lance, laser, rules, shift, slide } from "../vocabulary.ts";
+import { beam, boat, call, fin, lance, laser, rules, shift, slide } from "../vocabulary.ts";
 
 export default rules({
   cost: 3000, kind: "allround", hp: 690, gun: [2.6, 13, 8], charge: { shot: 105, melee: 110 },
@@ -17,27 +17,26 @@ export default rules({
   },
   sub: {
     base: fin({
-      start: 12, total: 40, dmg: 48, n: 2, gap: 2, ammo: { max: 2, reload: 390 }, swap: true, from: [6, 15, 1], yaw: -62, use: { for: "poke", at: [30, 152], weight: 12 },
-      side: fin({ start: 10, total: 36, dmg: 48, from: [-6, 15, 1], yaw: 62, use: { for: "ward", at: [20, 128], weight: 1.4 }, slip: 0.97, glide: { from: 2, to: 18, speed: 2.8, toward: "lever", lift: 0.2 } }),
+      start: 12, total: 40, dmg: 48, n: 2, gap: 2, ammo: { max: 2, reload: 360 }, swap: true, from: [6, 15, 1], yaw: -62, use: { for: "poke", at: [30, 152], weight: 12 },
+      side: fin({ start: 10, total: 34, dmg: 64, speed: 2.8, life: 200, from: [-6, 15, 1], yaw: 74, pitch: 12, phases: [{ for: 16, home: 0 }, { for: 34, home: 9, speed: 0.3 }, { home: 5, speed: 7.4, seek: true }], use: { for: "setup", at: [50, 190], weight: 2.4 } }),
     }),
     sail: fin({ start: 12, total: 38, dmg: 46, n: 5, ammo: { max: 2, reload: 300 }, speed: 5.8, home: 0, radius: 2.4, life: 36, corr: 0.2, down: 1.3, row: 8, from: [0, 11, 6], kind: "shot", nose: 0, use: { for: "poke", at: [24, 174], weight: 3 } }),
   },
   spShot: laser({
-    start: 26, total: 84, dmg: 21, ammo: { max: 1, reload: 960 }, home: 0.06, radius: 1.7, from: [2.6, 13, 9], use: { for: "punish", at: [60, 220], weight: 4.3 },
-    side: call({ start: 8, total: 32, ammo: { max: 2, reload: 520 }, use: { for: "poke", at: [30, 174], weight: 3.4 }, assist: { unit: "kedge", style: "shoot", act: "kedge.main.a", from: [10, 2, 4], hp: 1, stay: 46, fire: [{ shot: "tracer", dmg: 17, n: 6, gap: 5, at: 10, from: [2.4, 11, 6] }] } }),
+    start: 26, total: 84, dmg: 21, ammo: { max: 1, reload: 960 }, home: 0.06, radius: 1.7, from: [2.6, 13, 9], use: { for: "punish", at: [60, 220], weight: 2.2 },
+    side: call({ start: 8, total: 32, ammo: { max: 2, reload: 520 }, use: { for: "poke", at: [30, 150], weight: 3.4 }, assist: { unit: "kedge", style: "rush", draw: "kedge.main.a", act: "kedge.f", from: [10, 0, 4], hp: 60, stay: 110, speed: 4, approach: 15, bend: 2.4, fire: [{ shot: "tracer", dmg: 14, n: 5, gap: 4, at: 10, from: [2.4, 11, 6] }], blow: { start: 9, active: 5, total: 40, reach: 18, down: 2, hit: "knock", launch: [1.4, 1], dmg: 62, arc: 40 } } }),
   }),
-  spMelee: slide({
-    start: 5, total: 30, cost: 1300, use: { for: "ward", at: [20, 232], weight: 1.4 }, slip: 0.95, evade: { from: 1, to: 9 }, glide: { from: 2, to: 18, speed: 3.9, toward: "lever", lift: 0.15 },
-    back: slide({ start: 6, total: 32, cost: 1000, use: { for: "flee", at: [0, 60], weight: 1.4 }, glide: { from: 2, to: 22, speed: 3, toward: "lever", lift: 1.1 } }),
-  }),
+  spMelee: {
+    base: boat({ start: 22, total: 50, dmg: 84, ammo: { max: 1, reload: 660 }, from: [0, 4, 9], leave: { shot: "blaze", dmg: 22 }, weapon: "shot", use: { for: "poke", at: [40, 170], weight: 2.6 }, slip: 0.94 }),
+    sail: slide({ start: 4, total: 27, cost: 900, use: { for: "enter", at: [20, 200], weight: 2.4 }, slip: 0.95, evade: { from: 1, to: 9 }, glide: { from: 2, to: 18, speed: 4.2, toward: "lever", lift: 0.15 } }),
+  },
   chargeShot: lance({ start: 14, total: 52, dmg: 95, speed: 8.6, home: 0.2, radius: 1.5, corr: 0.4, down: 5, hit: "hard", from: [2.6, 13, 10], use: { for: "punish", at: [70, 200], weight: 1.2 } }),
-  chargeMelee: shift({ start: 14, total: 26, ammo: { max: 1, reload: 1500, start: 0 }, use: { for: "power", at: [60, 400], weight: 1.6 }, mode: { set: "sail", frames: 600 } }),
-  super: laser({ start: 38, total: 120, dmg: 29, speed: 20, radius: 4.2, life: 58, corr: 0.04, down: 0.3, from: [0, 14, 9], slip: 0.85, armor: { from: 1, to: 38 }, noDash: true }),
+  chargeMelee: shift({ start: 14, total: 26, ammo: { max: 1, reload: 1320, start: 0 }, use: { for: "power", at: [60, 400], weight: 1.6 }, mode: { set: "sail", frames: 600 } }),
+  super: laser({ start: 38, total: 120, dmg: 29, speed: 20, radius: 8, life: 58, corr: 0.04, down: 0.3, from: [0, 14, 9], slip: 0.85, armor: { from: 1, to: 38 }, noDash: true }),
   routes: [
     ["main", "fire", ["melee"], "sail"],
     ["spShot.side", "fire", ["main", "spMelee"]],
-    ["spMelee", "start", ["step"]],
-    ["spMelee", "start", ["melee"], "sail"],
+    ["spMelee", "start", ["step", "melee"], "sail"],
     ["chargeMelee", "fire", ["main", "sub"]],
     ["melee", "hit", ["spMelee"], "sail"],
     ["b", "hit", ["main"]],

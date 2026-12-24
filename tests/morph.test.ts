@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ST, type Fighter, bySlot } from "../src/sim/state.ts";
 import { CARDS, MACHINES, SYSTEM, machineIndex, type ActionDef } from "../src/tuning.ts";
-import { type Rig, SOAR, ready, rig } from "./drive.ts";
+import { type Rig, SOAR, press, ready, rig } from "./drive.ts";
 
 const DEG = Math.PI / 180;
 const V = SYSTEM.morph;
@@ -319,7 +319,7 @@ describe("着地せずに跳ねる", () => {
   });
   test("潮だまりの上では、回数も速さも関係なく跳ね続けられる", () => {
     const r = solo("skipjack", 1600);
-    r.play(["5X 5*30"]);
+    r.play([`${press("spShot.back")} 5*30`]);
     const pool = r.w.shots.find((s) => s.spec.kind === "pool")!;
     expect(pool.y).toBe(0);
     const f = at(r);
@@ -394,19 +394,18 @@ describe("重り、写し灯、足を鈍らせるもの", () => {
     r.play(["5*40"]);
     expect(r.log.some((e) => e.t === "hit" && e.a === 2 && e.s === "ballast.spshot.back")).toBe(true);
   });
-  test("写し灯を残すと、狙ってきた弾は像へ曲がり、像が消えるとまた本人へ飛ぶ", () => {
-    const shoot = (aside: string): Rig => {
-      const r = solo("halyard", 110, "fresnel");
-      r.play(["A 5*70", undefined, `5*18 ${ready(at(r, 2), CARDS.get(aside)!)}`]);
-      return r;
-    };
-    const r = shoot("fresnel.spmelee.side");
+  test("写し灯を走らせると、狙ってきた弾は像を追い、像が消えるとまた本人へ飛ぶ", () => {
+    const c = CARDS.get("fresnel.spmelee.side")!;
+    const r = solo("halyard", 110, "fresnel");
+    r.play([undefined, undefined, ready(at(r, 2), c)], (c.def as ActionDef).start);
     const image = r.w.shots.find((s) => s.spec.lure)!;
-    expect(Math.abs(image.x - at(r, 2).x)).toBeGreaterThan(20);
-    expect(hurt(r)).toEqual([]);
-    expect(image.hp).toBeLessThan(image.spec.hp!);
+    const from = image.x;
     r.play(["A 5*60"]);
     expect(hurt(r)).toEqual([]);
+    expect(Math.abs(image.x - from)).toBeCloseTo(image.spec.run! * 61, 0);
+    Object.assign(image, { x: 0, z: 0 });
+    r.play(["A 5*40"], 0, () => { image.x = 0; });
+    expect(image.hp).toBeLessThan(image.spec.hp!);
     r.play([`5*${image.spec.life} A 5*60`]);
     expect(r.w.shots.includes(image)).toBe(false);
     expect(hurt(r).length).toBe(1);
@@ -461,7 +460,7 @@ describe("地面で跳ね返る光と石", () => {
   test("潮だまりに入った敵は足が鈍り、出れば戻る。味方は鈍らない", () => {
     const r = rig([machineIndex("skipjack"), 0, 0, null], { dist: 40 });
     const [mate, foe] = [at(r, 1), at(r, 2)];
-    r.play(["5X 5*20"]);
+    r.play([`${press("spShot.back")} 5*20`]);
     const pool = r.w.shots.find((s) => s.spec.kind === "pool")!;
     Object.assign(foe, { x: pool.x + 4, z: pool.z });
     Object.assign(mate, { x: pool.x - 4, z: pool.z });

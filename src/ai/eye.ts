@@ -1,4 +1,5 @@
 import { SYSTEM, leaveOf } from "../tuning.ts";
+import { DUTY } from "../sim/assist.ts";
 import { dashCost } from "../sim/fighter.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
 import { type Climb, climbOf } from "../sim/legs.ts";
@@ -118,7 +119,7 @@ function bladeOf(w: World, f: Fighter): Blade {
 function hornOf(w: World, q: Assist): Blade {
   const t = bySlot(w, q.target);
   const b = q.spec.blow!;
-  const due = q.phase === 0 ? (t ? closing(t, q, q.spec.approach!, q.spec.speed!) : q.spec.stay) + b.start : b.start - q.af;
+  const due = q.phase === DUTY.blow ? b.start - q.af : (t ? closing(t, q, q.spec.approach!, q.spec.speed!) : q.spec.stay) + b.start + (q.phase === DUTY.open ? q.spec.opens! - q.af : 0);
   return { due, past: due + b.active, r: b.reach };
 }
 
@@ -175,7 +176,7 @@ export function look(w: World, me: Fighter): View {
   }
   for (const s of w.shots) {
     const k = s.spec.kind;
-    if (s.team === me.team || k === "drone" || k === "wall" || k === "fog" || k === "pool") continue;
+    if (s.team === me.team || k === "drone" || (k === "wall" && !s.spec.dmg) || k === "fog" || k === "pool") continue;
     threats.push(shotOf(s));
   }
   for (const q of w.assists) {

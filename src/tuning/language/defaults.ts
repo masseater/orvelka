@@ -28,6 +28,10 @@ export const BULLET = {
   fog: { kind: "fog", look: "fog", dmg: 0, corr: 0, down: 0, hit: "stagger", speed: 0, radius: 30, life: 480, home: 0 },
   drone: { kind: "drone", look: "dart", dmg: 0, corr: 0.3, down: 2, hit: "stagger", speed: 3.4, radius: 1.6, life: 260, every: 30, hp: 1, home: 1 / DEG },
   barnacle: { kind: "shot", look: "barnacle", corr: 0.3, down: 5, hit: "hard", speed: 4.6, radius: 2.2, life: 9, blast: 9, home: 0 },
+  blaze: { kind: "shot", look: "blaze", corr: 0.15, down: 1, hit: "stagger", speed: 0, radius: 8, life: 180, pierce: true, home: 0 },
+  boat: { kind: "shot", look: "boat", corr: 0.3, down: 2.5, hit: "knock", speed: 2, radius: 3.4, life: 200, blast: 12, home: 1 },
+  net: { kind: "shot", look: "net", corr: 0.1, down: 0.5, hit: "stun", speed: 3.6, radius: 5.5, life: 40, home: 0.5 },
+  star: { kind: "shot", look: "star", corr: 0.3, down: 2.5, hit: "knock", speed: 2.6, radius: 4, life: 170, blast: 10, home: 0.8 },
 } as const;
 
 export const MINOR = {

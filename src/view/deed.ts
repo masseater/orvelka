@@ -459,7 +459,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
   }
   const a = f.act;
   if (!a) return null;
-  const might = MIGHT[a.id] ?? MIGHT[a.id.slice(0, a.id.lastIndexOf("."))];
+  const might = MIGHT[a.id];
   const heavy = HEAVY[a.id];
   out.key = a.id;
   if (might && (might.strike || heavy)) {

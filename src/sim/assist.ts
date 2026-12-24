@@ -8,6 +8,8 @@ import { type Assist, type Fighter, type World, alive, bySlot, emit, nextId } fr
 const R = SYSTEM.assist;
 const { rush: RUSH, swing: SWING } = SYSTEM.melee;
 
+export const DUTY = { run: 0, blow: 1, open: 2 } as const;
+
 export function dismissAll(w: World, slot: number, gone: "done" | "lost"): void {
   for (const q of w.assists) if (q.owner === slot) dismiss(w, q, gone);
 }
@@ -23,7 +25,7 @@ export function callAssists(w: World, f: Fighter, source: string, list: readonly
   for (const s of list) {
     const at = seat(f, s, f.side, g.slot < 0 ? undefined : g);
     const q: Assist = {
-      id: nextId(f), spec: s, source, owner: f.slot, team: f.team, machine: machineIndex(s.unit), side: f.side, act: s.style === "rush" ? s.act : "", af: 0, phase: 0,
+      id: nextId(f), spec: s, source, owner: f.slot, team: f.team, machine: machineIndex(s.unit), side: f.side, act: s.style === "rush" ? (s.draw ?? s.act) : "", af: 0, phase: s.opens ? DUTY.open : DUTY.run,
       target: g.slot, track: g.track ? 1 : 0, x: at.x, y: at.y, z: at.z, vx: 0, vy: 0, vz: 0, yaw: at.yaw, hp: s.hp, state: "come", sf: 0, gone: "", shots: 0,
     };
     w.assists.push(q);
@@ -53,26 +55,38 @@ function drift(q: Assist, x: number, y: number, z: number, speed: number, base: 
   q.vz += (base.vz + (dz / d) * v - q.vz) * R.grip;
 }
 
-function shoot(w: World, q: Assist, f: Fighter, t: Fighter | undefined): void {
+function volley(w: World, q: Assist, f: Fighter, t: Fighter | undefined): void {
   if (t && alive(t)) q.yaw = turnTo(q.yaw, bearing(q, t), R.turn);
-  q.act = q.spec.act;
   q.af++;
   for (const s of q.spec.spawns!) if (q.af === s.at) fire(w, f, s, q.source, 1, goalAt(q.target, t, q.track === 1), q);
+}
+
+function shoot(w: World, q: Assist, f: Fighter, t: Fighter | undefined): void {
+  q.act = q.spec.act;
+  volley(w, q, f, t);
   if (q.af >= q.spec.stay) dismiss(w, q, "done");
 }
 
 function rush(w: World, q: Assist, f: Fighter, t: Fighter | undefined, hits: Hit[]): void {
   const s = q.spec;
   const b = s.blow!;
+  if (q.phase === DUTY.open) {
+    volley(w, q, f, t);
+    if (q.af < s.opens!) return;
+    q.phase = DUTY.run;
+    q.act = s.act;
+    q.af = 0;
+    return;
+  }
   q.af++;
-  if (q.phase === 0) {
+  if (q.phase === DUTY.run) {
     const live = t !== undefined && alive(t);
     if (live && q.track) q.yaw = turnTo(q.yaw, bearing(q, t), s.bend!);
     q.vx = sin(q.yaw) * s.speed!;
     q.vz = cos(q.yaw) * s.speed!;
     q.vy = live && q.track ? clamp((t.y - q.y) * RUSH.climb, -s.speed! * RUSH.climbMax, s.speed! * RUSH.climbMax) : 0;
     if (q.af >= s.stay || (live && len2(t.x - q.x, t.z - q.z) <= s.approach!)) {
-      q.phase = 1;
+      q.phase = DUTY.blow;
       q.af = 0;
     }
     return;

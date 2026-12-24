@@ -1,10 +1,11 @@
 import { SYSTEM, leaveOf, type ShotSpec } from "../tuning.ts";
+import { DUTY } from "../sim/assist.ts";
 import { beat, firesAt } from "../sim/cancel.ts";
 import { rushRate } from "../sim/fighter.ts";
 import { climbOf } from "../sim/legs.ts";
-import { len2, len3 } from "../sim/math.ts";
+import { atan2, cos, len2, len3, sin } from "../sim/math.ts";
 import { plunge } from "../sim/rouse.ts";
-import { type Body, type Flight, homing, muzzle, reachOf, segToBody, stoke } from "../sim/shots.ts";
+import { type Body, type Flight, homing, muzzle, reachOf, segToBody, stoke, tallOf } from "../sim/shots.ts";
 import { groundAt, segmentHit } from "../sim/stage.ts";
 import { ST, type Assist, type Fighter, type World, meleeOf, spec, stepTime } from "../sim/state.ts";
 
@@ -52,7 +53,7 @@ function nudge(w: World, s: Flight, goal: Body, home: Readonly<Record<"x" | "y" 
   else if (kind === "boomerang" && s.age >= BOOMERANG.turn) {
     if (s.age === BOOMERANG.turn) [s.vx, s.vy, s.vz] = [-s.vx, -s.vy, -s.vz];
     homing(s, home, BOOMERANG.steer);
-  } else if (s.track) homing(s, { x: goal.x, y: goal.y + HEART, z: goal.z });
+  } else if (s.track && kind !== "mine") homing(s, { x: goal.x, y: goal.y + HEART, z: goal.z });
   s.x += s.vx;
   s.y += s.vy;
   s.z += s.vz;
@@ -101,6 +102,19 @@ export function sweeps(w: World, shot: Flight & { length: number }, road: Road, 
   return Infinity;
 }
 
+export function rolls(s: Flight & { length: number }, road: Road): number {
+  const { life, radius, run = 0 } = s.spec;
+  const [sn, cs] = [sin(s.length), cos(s.length)];
+  for (let n = 1; n < road.length && s.age + n <= life; n++) {
+    const at = road[n]!;
+    const [dx, dz] = [at.x - s.x - s.vx * n, at.z - s.z - s.vz * n];
+    const ahead = dx * sn + dz * cs;
+    if (ahead < -BODY - run) return Infinity;
+    if (ahead <= BODY + run && Math.abs(dx * cs - dz * sn) <= radius + BODY && at.y - s.y <= tallOf(s.spec)) return n;
+  }
+  return Infinity;
+}
+
 export interface Muzzle {
   shot: ShotSpec;
   wait: number;
@@ -114,12 +128,16 @@ const FUSE = 20;
 
 export function shoots(w: World, m: Muzzle, road: Road): number {
   const { shot, wait, track, over = 0 } = m;
-  if (wait < 0 || wait >= AHEAD || HARMLESS.has(shot.kind)) return Infinity;
+  if (wait < 0 || wait >= AHEAD || (HARMLESS.has(shot.kind) && !shot.dmg)) return Infinity;
   if (shot.kind === "mine") return shot.life < FUSE ? flies(w, { ...m, spec: { ...shot, life: AHEAD }, track: 0, age: 0, vx: 0, vy: 0, vz: 0 }, road, wait + shot.life) : Infinity;
   const at = road[wait]!;
   const from = over ? { x: at.x, y: at.y + over, z: at.z } : m;
   const [dx, dy, dz] = [at.x - from.x, at.y + HEART - from.y, at.z - from.z];
   const far = Math.max(0.01, len3(dx, dy, dz));
+  if (shot.kind === "wall") {
+    const k = shot.run! / Math.max(0.01, len2(dx, dz));
+    return wait + rolls({ ...from, spec: shot, y: from.y - HEART, length: atan2(dx, dz), track: 0, age: 0, vx: dx * k, vy: 0, vz: dz * k }, road.slice(wait));
+  }
   const plain = shot.kind === "lob" || shot.kind === "skim";
   const v = (shot.kind === "lob" ? far / SHOT.loft : shot.speed) / far;
   return flies(w, { ...from, spec: plain ? { ...shot, kind: "shot" } : shot, track, age: 0, vx: dx * v, vy: dy * v, vz: dz * v }, road, wait);
@@ -150,7 +168,7 @@ export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[]
     if (q.owner !== f.slot || q.state === "go") continue;
     const { x, z, source, track } = q;
     const y = q.y + HEART;
-    if (q.spec.style === "shoot") {
+    if (q.spec.style === "shoot" || q.phase === DUTY.open) {
       const age = q.state === "come" ? q.sf - SYSTEM.assist.come : q.af;
       const shot = q.spec.spawns!.find((s) => s.at > age);
       if (shot) out.push({ shot: shot.shot, wait: shot.at - age, track, x, y, z, source });
@@ -208,7 +226,7 @@ export function cuts(f: Fighter, road: Road): number {
 
 export function rams(q: Assist, road: Road): number {
   const b = q.spec.blow!;
-  if (q.phase) return q.af > b.start + b.active ? Infinity : Math.max(0, b.start - q.af);
-  const wait = q.state === "come" ? SYSTEM.assist.come - q.sf : 0;
+  if (q.phase === DUTY.blow) return q.af > b.start + b.active ? Infinity : Math.max(0, b.start - q.af);
+  const wait = Math.min(AHEAD, (q.state === "come" ? SYSTEM.assist.come - q.sf : 0) + (q.phase === DUTY.open ? q.spec.opens! - q.af : 0));
   return runs(q, road.slice(wait), q.spec.speed!, q.spec.approach! + 2, AHEAD - wait, q.track > 0) + b.start + wait;
 }
