@@ -27,12 +27,21 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 着地硬直、使い切り | 40F / 41F / 42F | XB / MBON / 2 | 同上 | 41F |
 | 覚醒中の着地 | 17F〜35F | MBON | [MBON データ保管庫](https://exvsmbon.fc2.net/blog-entry-18.html) | 17F〜35F |
 | 使い切って飛び続けた罰 | 25秒で操作不能 | 2 | [移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 25秒 |
-| ステップの消費 | ダッシュより重い | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/movement) | 満タンの10.7%(推定) |
-| 誘導切りの長さ | 出始めの一瞬だけ | 2 | [移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 5F(推定) |
-| 地上ステップ | 浮かず、終わると全回復。使い切ると浮いて着地する | 2 | 同上 | 同じ |
 | ダッシュ初速、巡航速度 | 機体の順位表だけ | MBON | [機動力](https://exvsmbon.fc2.net/blog-entry-1.html) | 3.6 / 2.0 m/F(推定) |
 
 2 の着地の26F は120fps で撮った動画からの推定で、XB の19F〜22F と食い違う。XB の計測者は硬直は前作から変わっていないと書いている。1F 単位で測っている MBON の値に寄せた。
+
+## ステップ
+
+| 項目 | 元の動き | 版 | 出典 | 採用 |
+| --- | --- | --- | --- | --- |
+| 機体の向き | 変わらない。向いたまま、入れた方向へ滑る | 2 / IB | [EXVS2 のシステム](https://w.atwiki.jp/exvs2/pages/12.html)、[IB のシステム](https://w.atwiki.jp/exvs2infiniteboost/pages/500.html) | 同じ。相手の方へ向き直るのは、攻撃を出したとき |
+| 距離 | 数値は見つからない |  |  | レバーを離すと約22m で止まる(推定) |
+| レバーを入れたまま | そのまま続く | XB / 2 | [XB の用語集](https://w.atwiki.jp/exvs2xb/pages/694.html)、[移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 約34m まで続く(推定)。延びた分もブーストを使う |
+| 誘導切り | 出始めの一瞬だけ。続けているあいだに撃たれた弾は曲がってくる | 2 | [移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 出始めの5F(推定) |
+| 同じ方向へ続けて出す | 終わりの硬直が解けるまで出ない。別の方向へは、途中からでも出る | MBON | [MBON のシステム](https://w.atwiki.jp/gundamexvsmbon/pages/248.html) | 同じ。硬直は14F(推定)。ダッシュ、ジャンプ、攻撃を挟めば、解ける前でも出る |
+| 消費 | ダッシュより重い | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/movement) | 満タンの10.7%(推定) |
+| 地上で踏む | 浮かず、終わると全回復。使い切ると浮いて着地する | 2 | [移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 同じ |
 
 ## 慣性
 

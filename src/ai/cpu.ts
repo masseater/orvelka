@@ -1,6 +1,6 @@
 import { type ActionDef, BURSTS, CPU, MACHINES, SYSTEM, type Wits, actionsOf, formAfter, isMelee, type Fork, type Lever } from "../tuning.ts";
 import { beat, burstOpen, cutOpen, forksNow, routeOpen } from "../sim/cancel.ts";
-import { basis, dashCost, rushRate } from "../sim/fighter.ts";
+import { basis, dashCost, rushRate, stepShut } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
 import { braced, facingError } from "../sim/hit.ts";
 import { atan2, len2, len3, wrap } from "../sim/math.ts";
@@ -269,7 +269,8 @@ export class Cpu {
     };
   }
 
-  private step(me: Fighter, x: X, y: Y): number[] {
+  private step(me: Fighter, side: X, back: Y): number[] {
+    const [x, y]: [X, Y] = stepShut(me, side, back) ? [side ? (-side as X) : this.m.x || 1, 0] : [side, back];
     const p = to(x, y) | STEP;
     const same = me.input.x === x && me.input.y === y;
     return [...(same ? [NEUTRAL] : []), p, NEUTRAL, ...many(6, p)];

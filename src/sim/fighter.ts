@@ -185,10 +185,19 @@ function startDash(w: World, f: Fighter): void {
   emit(w, "dash", f);
 }
 
+const stride = (f: Fighter): number => M.stepSpeed * (f.rainbow ? M.rainbowRate : 1) * speedRate(f);
+const slant = (f: Fighter, x: number, y: number): number => (x !== 0 && y !== 0 && burstOf(f)?.key !== "E" ? 0 : y);
+const stepWay = (f: Fighter, x: number, y: number): number => (x + 1) * 3 + slant(f, x, y) + 2;
+export const stepShut = (f: Fighter, x: number, y: number): boolean => f.stepRest > 0 && f.stepWay === stepWay(f, x, y);
+const pressing = (f: Fighter): boolean => {
+  const way = f.stepWay - 1;
+  return f.input.x * (Math.floor(way / 3) - 1) + f.input.y * ((way % 3) - 1) > 0;
+};
+
 function startStep(w: World, f: Fighter): void {
   const rainbow = isMeleeAct(f) || (f.act !== null && burstOf(f)?.shotStep === true);
   const x = f.input.cmdX;
-  const y = f.input.cmdX !== 0 && f.input.cmdY !== 0 && burstOf(f)?.key !== "E" ? 0 : f.input.cmdY;
+  const y = slant(f, x, f.input.cmdY);
   spend(f, B.step);
   const b = basis(w, f);
   const l = Math.max(1, len2(x, y));
@@ -197,7 +206,8 @@ function startStep(w: World, f: Fighter): void {
   f.dirX = (b.fx * y + b.rx * x) / l;
   f.dirZ = (b.fz * y + b.rz * x) / l;
   f.rainbow = rainbow ? 1 : 0;
-  f.yaw = atan2(b.fx, b.fz);
+  f.stepWay = stepWay(f, x, y);
+  f.stepRest = M.stepRest;
   f.cut = M.stepCut;
   f.vy = 0;
   cutHoming(w, f);
@@ -224,6 +234,11 @@ function startJump(w: World, f: Fighter): void {
   const i = f.input;
   f.tapBoost = f.boost;
   if (f.st === ST.act) endAction(f);
+  if (f.stepRest > 0) {
+    const v = Math.max((stride(f) * M.stepLeap * f.stepRest) / M.stepRest, len2(f.vx, f.vz));
+    f.vx = f.dirX * v;
+    f.vz = f.dirZ * v;
+  }
   f.hop = len2(f.vx, f.vz) < spec(f).walk * M.hopFrom ? HOP.none : skids(f) && i.cmdRest > SYSTEM.input.hopRest ? HOP.low : HOP.high;
   if (f.hop) f.hopAge = 0;
   else emit(w, "jump", f);
@@ -488,8 +503,13 @@ function command(w: World, f: Fighter): void {
     if (f.boost <= 0) return;
     if (acting && !isMeleeAct(f) && burstOf(f)?.shotStep !== true && !routeOpen(f, "step")) return;
     if (fixed(f)) return;
-    if (f.st === ST.step && f.sf < M.stepRechain) return;
     const next = i.follow;
+    if (stepShut(f, i.cmdX, i.cmdY)) {
+      i.cmd = next;
+      i.follow = CMD.none;
+      return;
+    }
+    if (f.st === ST.step && f.sf < M.stepRechain) return;
     noCmd(f);
     startStep(w, f);
     if (next !== CMD.none) {
@@ -899,10 +919,12 @@ function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.step: {
-      const k = f.sf / M.stepFrames;
-      const v = M.stepSpeed * (f.rainbow ? M.rainbowRate : 1) * rate * (1 - k * k * M.stepFade);
-      const b = basis(w, f);
-      f.yaw = atan2(b.fx, b.fz);
+      if (f.sf >= M.stepMore.from && f.sd < M.stepFrames + M.stepMore.frames && f.boost > 0 && pressing(f)) {
+        f.sd++;
+        spend(f, B.cruisePerFrame);
+      }
+      const k = 1 - (f.sd - f.sf) / M.stepFrames;
+      const v = stride(f) * (1 - k * k * M.stepFade);
       f.vx = f.dirX * v;
       f.vz = f.dirZ * v;
       f.vy = 0;
@@ -1018,6 +1040,7 @@ function updateBody(w: World, f: Fighter): void {
         f.vz = f.dirZ * q.speed;
         f.vy = q.lift;
         f.grounded = 0;
+        emit(w, "jump", f, 3);
       } else if (f.grounded) {
         f.vx = 0;
         f.vz = 0;
@@ -1118,6 +1141,7 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
   if (f.airborneOver < M.overheatPenalty) command(w, f);
   runNext(w, f);
   updateBody(w, f);
+  if (f.stepRest > 0 && f.st !== ST.step) f.stepRest = !f.mk && !f.act && (f.st === ST.stepEnd || f.st === ST.ground || f.st === ST.fall) ? f.stepRest - 1 : 0;
   if (f.hop && ++f.hopAge === SYSTEM.input.hopSure) emit(w, "jump", f, f.hop === HOP.low ? 2 : 1);
   if (f.mk) updateMelee(w, f, hits);
   else if (f.act) updateAction(w, f, hits);
