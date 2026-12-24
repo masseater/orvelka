@@ -181,6 +181,15 @@ def beam_near(i, **_):
     return layer((game("lance", i), 0), (game("whizz", i), -6, 20)), MARK
 
 
+def beam_slow(i, **_):
+    x = low(game("lance", i, -20), 1700)
+    n = int(0.12 * SR)
+    power = np.convolve((x**2).mean(1), np.ones(n) / n, "same")
+    x = x / np.sqrt(np.maximum(1e-5, power[:, None]))
+    x = vol(x / float(np.abs(x).max()), [(0, -30), (0.5, -14), (1.35, -1), (2.0, 0), (2.7, -9), (len(x) / SR, -44)])
+    return x.astype(np.float32), 0.0
+
+
 def boost(i, seconds=2.0, **_):
     n = int((seconds + 0.5) * SR)
     x = game("boost")[:n]

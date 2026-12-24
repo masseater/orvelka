@@ -39,7 +39,8 @@ export const part3: Reel = (w) => {
       draw: (t, k) => {
         day();
         w.mood("garageDay", { sun: [0.3, 0.42, 0.86] });
-        const go = ramp(k, 0.5, 2.6), z = lerp(8.6, 4.7, go);
+        w.garage.open(0.02 + 0.36 * ease.io(ramp(k, 0.12, 1.15)));
+        const go = ramp(k, 0.75, 2.6), z = lerp(8.3, 4.5, go);
         const w0 = walk(k, { hz: 1.25, stride: 0.13, lift: 0.05 });
         const stop = on(k, 2.45, 2.75);
         const duck = Math.sin(Math.PI * ramp(k, 0.9, 1.7));
@@ -48,7 +49,8 @@ export const part3: Reel = (w) => {
         const see = on(k, 2.85, 3.5);
         w.act(breathe(over(sitting, { yaw: -26, head: [16 - 12 * see, -8 + 30 * see, 0] }), t), "bored");
         const h = hand(t, 0.014, 4);
-        w.cam(44, [1.75 + h[0], 1.62 + h[1], -6.3], [-0.55, 1.62, 4]);
+        const near = on(k, 0.2, 4.2);
+        w.cam(42, [lerp(2.55, 2.3, near) + h[0], lerp(1.38, 1.34, near) + h[1], lerp(-6.55, -6.1, near)], [-1.2, 1.8, 2.1]);
         w.shade([-0.4, 1.5, 1.5], 8);
         fx.shaft([1.2, 3.0, 9.5], [-0.4, 0, 1.4], 2.6, 3.4, 0xffe9c0, 0.28);
         stage.look.near = 6;

@@ -33,7 +33,7 @@ ROOM = dict(
     flat=("parlor", -14, 0.8, 0.004, 180, 7000), stand=("far", -15, 3.0, 0.04, 180, 5000), sky=("far", -25, 1.8, 0.02, 200, 5000), past=("hall", -12, 2.6, 0.02, 200, 5000),
 )
 LEVEL = dict(
-    slam=-10, explode=-10.5, hit_wall=-11, hit_ground=-13, hit_metal=-12, fist_fire=-12.5, beam_near=-12.5, jump=-14, jump_foe=-14, jump_soft=-19, boost=-14.5, collapse=-13, rubble=-15, gong=-13, beam=-15.5, crowd_up=-15, stamp=-15,
+    slam=-10, explode=-10.5, hit_wall=-11, hit_ground=-13, hit_metal=-12, fist_fire=-12.5, beam_near=-12.5, jump=-14, jump_foe=-14, jump_soft=-19, boost=-14.5, collapse=-13, rubble=-15, gong=-13, beam=-15.5, beam_slow=-20, crowd_up=-15, stamp=-15,
     swing=-14, hatch_close=-16, hatch_open=-20, paper_slap=-17, paper_rub=-28, paper=-28, page=-27, paper_fall=-26, slap_big=-15, brush=-27, finger_tap=-22, servo=-23, small=-26.5, servo_soft=-23, servo_strain=-20, servo_low=-19,
     foe_servo=-24, foe_step=-15, foe_aim=-19, gun_down=-20, explode_far=-18, yell=-16, yell_far=-20, gulp=-17, rattle=-15, sway=-20, button=-16, fist_away=-18, fist_dock=-19, shutter=-18, cloth=-31, cushion=-22, lamp_on=-23, lamp_off=-21,
     damper=-20, damper_slow=-20, eye_on=-23, hop_toy=-18, toy_fall=-14, squeak_hammer=-19, squeak_step=-20, snore=-20.5, snort=-19, wiper=-23, whoosh=-20, cabin_thud=-14, touch_soft=-20, touch_wet=-20, chalk=-24, pen=-25, land_icon=-19, lock=-18,
@@ -331,7 +331,7 @@ def short(x):
 CLEAR = dict(N=9.5, S=10.0, R=10.0, I=10.5, A=9.0, D=10.0)
 BASE = dict(effects=1.5, airs=2.0, tunes=5.0)
 MOST = dict(effects=14.0, airs=8.0, tunes=13.0)
-CLEARER = dict(N08=(13.0, 24.0), N18=(12.0, 16.0), N37=(13.0, 16.0))
+CLEARER = dict(N08=(13.0, 24.0), N18=(14.0, 20.0), N37=(13.0, 16.0), I10=(14.0, 17.0))
 
 
 def deepest(id, k):

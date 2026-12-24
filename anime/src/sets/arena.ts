@@ -10,7 +10,7 @@ const ADS: [string, string, string, string][] = [
 ];
 
 const FIGURE = /* glsl */ `
-uniform float uCheer,uTurn,uBeat;uniform vec3 uTurnAt;
+uniform float uCheer,uTurn,uBeat,uClear;uniform vec3 uTurnAt;
 float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 `;
 const FIGURE_BODY = /* glsl */ `
@@ -34,6 +34,7 @@ const FIGURE_BODY = /* glsl */ `
     objectNormal.xz=mat2(c1,-s1,s1,c1)*objectNormal.xz;
   }
   transformed.y+=uCheer*abs(sin((uBeat+id*.16)*3.14159))*.12*step(.35,id2);
+  if(distance(cameraPosition,instanceMatrix[3].xyz+vec3(0.,.4,0.))<uClear)transformed=vec3(0.);
 `;
 
 export function crowdMaterial(): THREE.ShaderMaterial {
@@ -47,7 +48,7 @@ export function crowdMaterial(): THREE.ShaderMaterial {
           if(length(fc*vec2(1.,.72))<.017){base=vec3(.13,.09,.12);shade=base;}
           vec2 mc=vec2(vLocal.x,vLocal.y-.605);if(length(mc*vec2(.7,1.))<.016){base=vec3(.5,.18,.2);shade=base*.7;}}}
       if(vMat>1.5&&vMat<2.5){float r=hash1(vTint.xy*9.1);vec3 hc=r<.6?vec3(.16,.14,.18):r<.8?vec3(.36,.24,.19):r<.92?vec3(.72,.72,.76):vec3(.75,.28,.24);base=hc;shade=hc*.6;}`,
-    uniforms: { uCheer: { value: 0 }, uTurn: { value: 0 }, uBeat: { value: 0 }, uTurnAt: { value: new THREE.Vector3() } },
+    uniforms: { uCheer: { value: 0 }, uTurn: { value: 0 }, uBeat: { value: 0 }, uClear: { value: 0 }, uTurnAt: { value: new THREE.Vector3() } },
   });
 }
 
@@ -232,11 +233,12 @@ export class Arena {
     this.lampMat.uniforms.uBase!.value[0].copy(hex(0x9aa0b4)).lerp(hex(0xfffaf0), Math.min(1, k));
   }
 
-  cheer(k: number, beat: number, turn = 0, at?: THREE.Vector3): void {
+  cheer(k: number, beat: number, turn = 0, at?: THREE.Vector3, clear = 0): void {
     const u = this.crowdMat.uniforms;
     u.uCheer!.value = k;
     u.uBeat!.value = beat;
     u.uTurn!.value = turn;
+    u.uClear!.value = clear;
     if (at) u.uTurnAt!.value.copy(at);
   }
 

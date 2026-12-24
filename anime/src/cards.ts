@@ -333,7 +333,7 @@ export function lesson(g: G, w: number, h: number, t: number): void {
     g.lineTo(w * 0.05 + i * w * 0.0198 - 15, G0 + 26);
     g.stroke();
   }
-  const x0 = w * 0.17, x1 = w * 0.55, top = h * 0.43;
+  const x0 = w * 0.17, x1 = w * 0.55, top = h * 0.375;
   const at = (k: number): [number, number] => [x0 + (x1 - x0) * k, G0 - top * 4 * k * (1 - k) * 0.98];
   const j = E(0.2, 1.7);
   g.setLineDash([20, 14]);
@@ -353,18 +353,20 @@ export function lesson(g: G, w: number, h: number, t: number): void {
   const landed = t > 1.7;
   const sq = landed ? Math.exp(-(t - 1.7) * 1.2) * 0.9 + 0.1 : 0;
   suitIcon(g, hx, hy, 2.9, { line: "#0e2234", squat: landed ? sq : 0, asleep: true });
-  text(g, "跳ぶ", `${h * 0.062}px ZenK`, x0 - 70, G0 - h * 0.33, { fill: "#cfe6ee" });
+  text(g, "跳ぶ", `${h * 0.075}px Dela`, x0, G0 + h * 0.092, { fill: "#cfe6ee" });
   if (landed) {
     const k = E(1.7, 1.95);
     text(g, "着地", `${h * 0.075}px Dela`, x1, G0 + h * 0.092, { fill: "#ffd24a" });
     const bx = x1 + w * 0.105, bw = w * 0.27;
+    g.save();
     g.globalAlpha = k;
     g.fillStyle = "#c8352a";
     g.beginPath();
-    g.roundRect(bx, G0 - h * 0.15, bw * E(1.75, 2.5), h * 0.095, 10);
+    g.roundRect(bx, G0 - h * 0.15, bw * E(1.7, 2.2), h * 0.095, 10);
     g.fill();
+    g.clip();
     text(g, "動けない", `${h * 0.066}px ZenK`, bx + bw / 2, G0 - h * 0.101, { fill: "#fff4e0" });
-    g.globalAlpha = 1;
+    g.restore();
   }
   if (t > 2.9) {
     const k = E(2.9, 3.3), r = h * (0.4 - 0.17 * k), cx = x1, cy = G0 - h * 0.17;

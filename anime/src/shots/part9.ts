@@ -180,6 +180,7 @@ export const part9: Reel = (w) => {
       id: "S44d", len: 0.4 + half + 0.05, say: [["I14", 0.4]],
       draw: (t, k) => {
         aloft({ bgBlur: 3, focus: [8, 70, 0.7] });
+        w.arena.towers.visible = false;
         const n = on(k, 0.9, 1.4);
         w.act(over(over(P.hang!, drift(k + 5)), { at: [0, HIGH, 0], yaw: 14, head: [22 - 4 * n, 6, 5 * n] }), "plain", { look: [0, -0.7] });
         rider({ head: [-20, 0, 0] }, { look: [0, 0.6], mouth: talk("I14", t - 0.4) > 0.35 ? "a" : "smile" });

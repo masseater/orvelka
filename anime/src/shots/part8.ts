@@ -16,8 +16,8 @@ type Bodies = Parameters<World["person"]>[1];
 type Looks = Parameters<World["person"]>[2];
 
 export const place = (w: World, k: number): { at: V3; yaw: number; eye: THREE.Vector3 } => {
-  const s = w.arena.seatAt(1, 13, k);
-  return { at: [s.at[0], s.at[1] - 0.55, s.at[2]], yaw: (s.yaw * 180) / Math.PI, eye: new THREE.Vector3(s.at[0], s.at[1] + 0.38, s.at[2]) };
+  const s = w.arena.seatAt(1, 13, k), x = s.at[0] + Math.sin(s.yaw) * 0.24, z = s.at[2] + Math.cos(s.yaw) * 0.24;
+  return { at: [x, s.at[1] - 0.55, z], yaw: (s.yaw * 180) / Math.PI, eye: new THREE.Vector3(x, s.at[1] + 0.38, z) };
 };
 export function fans(w: World, t: number, o: { clap?: number; gaze?: number } = {}): void {
   const c = o.clap ?? 1, g = o.gaze ?? 0;
@@ -115,6 +115,7 @@ export const part8: Reel = (w) => {
       id: "S38c", len: Math.max(2.9, 0.42 + D("N34") - 1.3 + 1.6), cue: [["snap", 0, 1], ["snore", 0.55, 1], ["snore", 2.4, 1]],
       draw: (t, k) => {
         wide(t + 1.3);
+        w.arena.cheer(1, claps(t + 1.3), 0, undefined, 2.9);
         const e = place(w, 66).eye;
         fans(w, t + 1.3);
         dozing(w, k);

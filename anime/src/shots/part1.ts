@@ -216,8 +216,8 @@ export const part1: Reel = (w) => {
         const p = blend(over(crouched, { head: [10, 0, 0], R: { a: [-70, 0, 10], b: [-20, 0, 0], grip: 0.05 } }), over(P.stand!, { hips: [0, -0.7, -0.2], chest: [10, 0, 0], head: [16, -34, 0], hipsTurn: [6, 0, 0], L: { a: [-6, 0, 12], b: [-16, 0, 0], grip: 0.3 }, R: { a: [-10, 0, 12], b: [-20, 0, 0], grip: 0.3 } }), up);
         w.act(over(p, { at: [-9.2, 0, 1.75], yaw: 172 }), "bored");
         if (up < 0.5) reach(hero.rig, "R", v([-8.9, 1.15 + 0.2 * on(k, 0.4, 1.2), -0.62 + 1.2 * on(k, 1.2, 1.6)]), { tip: [0.4, -1.55, 0], bone: "tipsR" });
-        const m = on(t, 0, n6 + 1.5, "io");
-        w.cam(41, [lerp(2.6, -2.2, m), 1.35, 7.4], [lerp(-1.6, -5.6, m), 1.95, -0.6]);
+        const m = on(t, 0, 3.7, "io");
+        w.cam(41, [lerp(3.4, -4.6, m), 1.35, 7.4], [lerp(0.2, -7.4, m), 1.95, -0.6]);
         w.shade([-6, 2, 1], 11);
         stage.look.near = 8;
       },
