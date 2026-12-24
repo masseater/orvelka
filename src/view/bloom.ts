@@ -1,0 +1,99 @@
+import { type ComputeNode, HalfFloatType, Node, type NodeFrame, NodeUpdateType, StorageTexture, type TextureNode, Vector2 } from "three/webgpu";
+import { Fn, globalId, luminance, smoothstep, storageTexture, texture, textureSize, textureStore, vec2, vec4 } from "three/tsl";
+import { type F2, type F3, type F4, f2, f3 } from "./node.ts";
+
+const REACH = [6, 10, 14, 18, 22] as const;
+const SHARE = [1, 0.8, 0.6, 0.4, 0.2] as const;
+const MIRROR = 1.2;
+const EASE = 0.01;
+const TILE = 8;
+
+interface Step {
+  to: StorageTexture;
+  half: number;
+  run: ComputeNode;
+}
+
+const read = (from: TextureNode, at: F2): F3 => f3((from.sample(at) as unknown as { level(n: number): F4 }).level(0).xyz);
+
+function smear(from: TextureNode, at: F2, along: F2, reach: number): F3 {
+  const sigma = reach / 3;
+  const heft = (i: number): number => (i < reach ? (0.39894 * Math.exp((-0.5 * i * i) / (sigma * sigma))) / sigma : 0);
+  let sum = read(from, at).mul(heft(0));
+  for (let i = 1; i < reach; i += 2) {
+    const both = heft(i) + heft(i + 1);
+    const off = along.mul(i + heft(i + 1) / both);
+    sum = sum.add(read(from, f2(at.add(off))).add(read(from, f2(at.sub(off)))).mul(both));
+  }
+  return f3(sum);
+}
+
+export class Bloom extends Node<"vec4"> {
+  private readonly steps: Step[] = [];
+  private readonly runs: ComputeNode[];
+  private readonly seen: TextureNode;
+  private readonly size = new Vector2();
+  private readonly now = new Vector2();
+
+  constructor(source: (at: F2) => F3, strength: number, radius: number, floor: number) {
+    super("vec4");
+    this.updateBeforeType = NodeUpdateType.FRAME;
+    let last = this.lay(1, (at) => {
+      const c = f3(source(at).toVar());
+      return f3(c.mul(smoothstep(floor, floor + EASE, luminance(c))));
+    });
+    const levels = REACH.map((reach, i) => {
+      const from = last;
+      const flat = this.lay(i + 1, (at, px) => smear(from, at, f2(vec2(px.x, 0)), reach));
+      return (last = this.lay(i + 1, (at, px) => smear(flat, at, f2(vec2(0, px.y)), reach)));
+    });
+    this.seen = this.lay(1, (at) => levels.map((from, i) => {
+      const share = SHARE[i]!;
+      return f3(read(from, at).mul((share + (MIRROR - share * 2) * radius) * strength));
+    }).reduce((a, b) => f3(a.add(b))));
+    this.runs = this.steps.map((s) => s.run);
+  }
+
+  private lay(half: number, paint: (at: F2, px: F2) => F3): TextureNode {
+    const to = new StorageTexture(1, 1);
+    to.type = HalfFloatType;
+    to.generateMipmaps = false;
+    const run = Fn(() => {
+      const sheet = storageTexture(to);
+      const px = f2(vec2(1).div(vec2(textureSize(sheet))).toVar());
+      const at = f2(vec2(globalId.xy).add(0.5).mul(px).toVar());
+      textureStore(sheet, globalId.xy, vec4(paint(at, px), 1));
+    })().compute([1, 1, 1], [TILE, TILE, 1]);
+    this.steps.push({ to, half, run });
+    return texture(to) as unknown as TextureNode;
+  }
+
+  private fit(): void {
+    for (const { to, half, run } of this.steps) {
+      const [w, h] = [Math.max(1, this.size.x >> half), Math.max(1, this.size.y >> half)];
+      to.setSize(w, h, 1);
+      run.dispatchSize = [Math.ceil(w / TILE), Math.ceil(h / TILE), 1];
+    }
+  }
+
+  override updateBefore(frame: NodeFrame): undefined {
+    const renderer = frame.renderer!;
+    if (!renderer.getDrawingBufferSize(this.now).equals(this.size)) {
+      this.size.copy(this.now);
+      this.fit();
+    }
+    renderer.compute(this.runs);
+  }
+
+  override setup(): TextureNode {
+    return this.seen;
+  }
+
+  override dispose(): void {
+    super.dispose();
+    for (const { to, run } of this.steps) {
+      to.dispose();
+      run.dispose();
+    }
+  }
+}
