@@ -19,6 +19,7 @@ import { brew, foretell, massive, omenOf } from "./omen.ts";
 import { BOOK } from "./plume.ts";
 import { pound } from "./pulse.ts";
 import { type Keel, Sand } from "./sand.ts";
+import { HUES, Seams, mark } from "./seams.ts";
 import { CASE } from "./shards.ts";
 import type { StageLook } from "./stagebuild.ts";
 import { ARC, type Edge } from "./trails.ts";
@@ -62,7 +63,6 @@ const FOAM: V = [1.9, 1.95, 1.9];
 const STEAM: V = [0.95, 0.92, 0.88];
 const MIRE: V = lin(0xf2a900);
 const SLIP: V = lin(0x18b39a);
-const PRISM: V = lin(0xffc21e);
 const ARMOUR: V = [1.6, 0.98, 0.2];
 const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torpedo", "boat"]);
 const SPENT = 0.24;
@@ -119,6 +119,7 @@ export class Effects {
   private pillars: { at: V; tall: number; team: number; t: number }[] = [];
   private readonly echoes: Map<number, { actor: Actor; image: Afterimage }>;
   private readonly mantles: Map<number, Mantle>;
+  private readonly seams = new Seams();
 
   constructor(scene: Scene, look: StageLook, actors: readonly Actor[] = []) {
     this.kit = new Kit(this.group, look);
@@ -156,6 +157,7 @@ export class Effects {
     this.pillars.length = 0;
     for (const { image } of this.echoes.values()) image.clear();
     for (const m of this.mantles.values()) m.clear();
+    this.seams.clear();
   }
 
   thud(w: World, { x, y, z }: { x: number; y: number; z: number }): void {
@@ -759,7 +761,7 @@ export class Effects {
     const echo = this.echoes.get(f.slot);
     if (echo) {
       echo.actor.place(w, f, 0);
-      echo.image.cast(rainbow ? PRISM : SLIP);
+      echo.image.cast(rainbow ? null : SLIP);
     }
     kit.marks.add(GLOW.disc, { at: [f.x, Math.max(g + 0.3, f.y + 0.4), f.z], size: 3, grow: 0.8, color: c, alpha: 0.7, life: 11, spin: 0 });
     if (rainbow) kit.marks.add(GLOW.disc, { at: [f.x, f.y + 1, f.z], size: 4, grow: 0.7, color: [4, 3.4, 2.2], alpha: 0.9, life: 14, spin: 0 });
@@ -767,9 +769,27 @@ export class Effects {
     if (f.y - g < 3) kit.skirt([f.x, g, f.z], 9.5, { stage, tall: 2, alpha: 0.55, life: 30 });
   }
 
+  private join(w: World, e: SimEvent): void {
+    const tie = this.seams.hear(w, e);
+    const f = tie && bySlot(w, e.a);
+    if (!f) return;
+    this.mantles.get(f.slot)?.flare(HUES[tie], tie === "on" ? 0.7 : 1);
+    if (tie === "on" || e.t === "step") return;
+    if (tie !== "fall") {
+      const echo = this.echoes.get(f.slot)!;
+      echo.actor.place(w, f, 0);
+      echo.image.cast(HUES[tie]);
+    }
+    mark(this.kit, w, f, tie);
+  }
+
   tick(w: World, actors: readonly Actor[]): void {
     this.kit.tick();
-    for (const e of w.events) this.onEvent(w, e, actors);
+    for (const e of w.events) {
+      this.onEvent(w, e, actors);
+      this.join(w, e);
+    }
+    this.seams.tick(w);
     this.volleys.tick(w);
     for (const { image } of this.echoes.values()) image.tick();
     this.pillars = this.pillars.filter((c) => ++c.t < SHINE);

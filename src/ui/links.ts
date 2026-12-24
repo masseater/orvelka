@@ -1,4 +1,5 @@
 import { firesAt } from "../sim/cancel.ts";
+import { type Fighter, meleeOf } from "../sim/state.ts";
 import { type ActionDef, type Branch, CARDS, type CutKey, type Cuts, type Escape, type Fork, MACHINES, type MeleeDef, type MoveCard, type MoveKey, SHAPED, SYSTEM, type When, derived, forksOf, formAfter, isMelee, trunk } from "../tuning.ts";
 
 export type Exit = "leave" | "enter" | "fall";
@@ -35,6 +36,7 @@ function holds({ machine, weapon, mode: own }: MoveCard, mode: number): boolean 
 }
 const strikes = (d: ActionDef | MeleeDef): boolean => isMelee(d) || d.weapon === "melee";
 const moveOf = (d: ActionDef | MeleeDef): ActionDef["move"] | null => (isMelee(d) ? null : d.move);
+export const running = (f: Fighter): MoveCard | null => CARDS.get((meleeOf(f) ?? f.act)?.id ?? "") ?? null;
 export function seam(from: MoveCard, to: MoveCard): Exit | null {
   if (derived(to)) return strikes(to.def) && !strikes(from.def) ? "enter" : null;
   if (trunk(to.key) === "melee") return "enter";

@@ -1,6 +1,6 @@
 import { Bone, FrontSide, Matrix4, Skeleton, SkinnedMesh, Vector3 } from "three/webgpu";
 import { cameraPosition, clamp, dot, float, fract, mix, normalLocal, normalWorld, normalize, positionLocal, positionWorld, sin, smoothstep, uniform, varying, vec3, vec4 } from "three/tsl";
-import type { Sides, V } from "./air.ts";
+import { type Sides, type V, lin } from "./air.ts";
 import { shining } from "./batch.ts";
 import { type F1, type F3, type F4, f1, f3, power } from "./node.ts";
 import type { MechRig } from "./rig.ts";
@@ -61,6 +61,8 @@ export class Mantle {
   private readonly show = uniform(0);
   private readonly sting = uniform(0);
   private readonly clock = uniform(0);
+  private readonly spark = uniform(0);
+  private readonly hue = uniform(new Vector3());
 
   constructor(private readonly rig: MechRig) {
     const m = shining();
@@ -73,7 +75,11 @@ export class Mantle {
     const spent = f1(this.sting);
     const body = f1(clamp(rim.mul(1.05).add(plate.mul(rim.mul(0.7).add(0.34))).add(spent.mul(0.6)), 0, 1).mul(this.show));
     const white = f1(clamp(power(rim, 3).mul(0.75).add(spent.mul(0.8)), 0, 0.95));
-    m.outputNode = vec4(mix(vec3(...GOLD).mul(1.5), vec3(2.6, 2.3, 1.8), white).mul(body), body.mul(0.86)) as unknown as F4;
+    const spark = f1(this.spark);
+    const lit = f1(clamp(power(float(1).sub(facing), 2.2).mul(1.7).mul(spark).add(power(spark, 4).mul(0.8)), 0, 1));
+    const coat = f3(mix(vec3(...GOLD).mul(1.5), vec3(2.6, 2.3, 1.8), white).mul(body));
+    const blaze = f3(mix(this.hue as unknown as F3, vec3(2.4, 2.3, 2.1), power(rim, 2).mul(0.6)).mul(lit));
+    m.outputNode = vec4(coat.mul(float(1).sub(lit)).add(blaze), body.mul(0.86).mul(float(1).sub(lit)).add(lit)) as unknown as F4;
     this.mesh = new SkinnedMesh(rig.mesh.geometry, m);
     this.mesh.bind(rig.mesh.skeleton, new Matrix4());
     this.mesh.frustumCulled = false;
@@ -86,16 +92,22 @@ export class Mantle {
     this.sting.value = 1;
   }
 
+  flare(hue: V, k: number): void {
+    this.hue.value.set(...hue);
+    this.spark.value = k;
+  }
+
   tick(on: boolean): void {
     this.clock.value++;
     this.sting.value *= 0.84;
     this.show.value = Math.max(0, Math.min(1, this.show.value + (on ? 0.34 : -0.17)));
-    this.mesh.visible = this.show.value > 0;
+    this.spark.value = this.spark.value > 0.06 ? this.spark.value * 0.78 : 0;
+    this.mesh.visible = this.show.value > 0 || this.spark.value > 0;
     this.mesh.geometry = this.rig.mesh.geometry;
   }
 
   clear(): void {
-    this.show.value = 0;
+    this.show.value = this.spark.value = 0;
     this.mesh.visible = false;
   }
 }
@@ -146,19 +158,28 @@ export class Mirage extends Figure {
   }
 }
 
+const BANDS: readonly V[] = [lin(0xf0365c), lin(0xf6a800), lin(0x35c08e), lin(0x2a8fe0)];
+
 export class Afterimage extends Figure {
   private age = FADE;
+  private readonly prism: ReturnType<typeof uniform<"float", number>>;
 
   constructor(rig: MechRig, sides: Sides) {
+    const prism = uniform(0);
     super(rig, sides, (edge, tone, show) => {
       const k = f1(edge.mul(0.75).add(0.3).mul(show));
-      return vec4(mix(tone, vec3(1, 1, 0.94), edge.mul(0.55)).mul(k).mul(1.1), k.mul(0.9)) as unknown as F4;
+      const h = f1(fract(positionWorld.y.mul(0.075)).mul(4));
+      const stripe = BANDS.reduce<F3>((c, b, i) => f3(mix(c, vec3(...b), smoothstep(i - 0.18, i + 0.18, h))), f3(vec3(...BANDS[3]!)));
+      const hue = f3(mix(tone, stripe, prism));
+      return vec4(mix(hue, vec3(1, 1, 0.94), edge.mul(0.55)).mul(k).mul(1.1), k.mul(0.9)) as unknown as F4;
     });
+    this.prism = prism;
   }
 
-  cast(color: V): void {
+  cast(color: V | null): void {
     this.age = 0;
-    this.tint.value.set(...color);
+    this.prism.value = color ? 0 : 1;
+    if (color) this.tint.value.set(...color);
     this.copy();
     this.stand(this.root.x, this.root.y, this.root.z);
   }

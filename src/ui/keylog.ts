@@ -1,8 +1,8 @@
 import { BTN, unpackPad } from "../sim/input.ts";
-import { ST, type Fighter, type SimEvent, type World, bySlot, meleeOf } from "../sim/state.ts";
+import { ST, type SimEvent, type World, bySlot, meleeOf } from "../sim/state.ts";
 import { CARDS, type MoveCard, SYSTEM, derived } from "../tuning.ts";
 import type { Brush } from "./brush.ts";
-import { type Exit, seam } from "./links.ts";
+import { type Exit, running, seam } from "./links.ts";
 import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "./palette.ts";
 import { strokesFor, trace } from "./signs.ts";
 
@@ -28,11 +28,6 @@ interface Rung {
   pressed: boolean;
   feats: Feat[];
 }
-
-const running = (f: Fighter): MoveCard | null => {
-  const def = meleeOf(f) ?? f.act;
-  return (def && CARDS.get(def.id)) ?? null;
-};
 
 export class KeyLog {
   readonly rungs: Rung[] = [];
