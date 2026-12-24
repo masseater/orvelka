@@ -39,8 +39,8 @@ export interface Clip {
 
 const EVERY = 7;
 const CALM: Record<string, number> = {
-  halyard: 450, cutwater: 600, bollard: 200, kedge: 920, fresnel: 360, fid: 1290, sextant: 390, harpoon: 750,
-  fender: 760, foghorn: 300, limpet: 340, semaphore: 975, ballast: 650, skipjack: 920, outrigger: 390, capstan: 390, davit: 1740,
+  halyard: 490, cutwater: 560, bollard: 220, kedge: 880, fresnel: 380, fid: 1260, sextant: 420, harpoon: 750,
+  fender: 780, foghorn: 300, limpet: 380, semaphore: 1050, ballast: 680, skipjack: 1030, outrigger: 380, capstan: 400, davit: 1690,
 };
 const RAYS = [new Vector3(0.0137, 0.9998, 0.0091), new Vector3(0.9997, 0.0113, 0.0171), new Vector3(0.0157, 0.0121, 0.9997)];
 
@@ -155,10 +155,10 @@ function depthIn(p: Vector3, s: Shell): number {
 
 function drill(machine: number): { clips: Clip[]; shake: number } {
   const actor = new Actor(0, createFighter(0, { machine, burst: 0 }, STAGES[0]!));
-  const needle = new Seismograph(MACHINES[machine]!.id, actor);
+  const needle = new Seismograph(MACHINES[machine]!.id);
   const parts = shells(actor);
   const names = actor.rig.model.bones.map((b) => b.name);
-  const bones = names.map((n) => actor.rig.bones[n]!);
+  let bones = names.map((n) => actor.rig.bones[n]!);
   const found = new Map<string, Clip & { base: number; n: number }>();
   const nest = new Map<string, number>();
   let poses = 0;
@@ -200,13 +200,14 @@ function drill(machine: number): { clips: Clip[]; shake: number } {
     actor.rig.mesh.updateMatrixWorld(true);
     scan("", "nest");
   }
-  exercise(machine, actor, (w, f, beat, n) => {
+  exercise(machine, (w, f, beat, n, live) => {
     if (n < 0) return;
-    needle.take(w, f, beat, n);
-    const { slung } = actor.motion;
+    needle.take(w, f, beat, n, live);
+    const { slung } = live.motion;
     const swapping = slung > 0 && slung < 1;
     if (!n || (n % EVERY && !swapping) || f.st === ST.dead || (f.fold > 0 && f.fold < SYSTEM.morph.foldFrames)) return;
     poses++;
+    bones = names.map((b) => live.rig.bones[b]!);
     scan(`${beat} ${f.mk ? `${f.mk}${f.mStage}@` : ""}${f.act || f.mk ? f.af : f.sf}`, f.fold ? "craft" : "human");
   });
   const list = [...found.values()].map((e) => ({ pair: e.pair, parts: `${e.parts} rest=${e.base.toFixed(2)}`, depth: +e.depth.toFixed(2), often: +(e.n / poses).toFixed(2), state: e.state }));

@@ -1,36 +1,32 @@
 import { CARDS, MACHINES, SYSTEM, type ActionDef, type HitKind, type MoveCard, derived, isMelee, trunk } from "../src/tuning.ts";
-import { type Hit, endAction, setState } from "../src/sim/hit.ts";
+import { crashes, routeOpen } from "../src/sim/cancel.ts";
+import { type Hit, setState } from "../src/sim/hit.ts";
 import { ST, type Fighter, type World, meleeOf } from "../src/sim/state.ts";
-import type { Actor } from "../src/view/actor.ts";
-import { close, enter as reach, opensAt, press, ready, rig, struck as strike } from "./drive.ts";
+import { Actor } from "../src/view/actor.ts";
+import { type Rig, close, enter as reach, opensAt, press, ready, rig, runway, struck as strike } from "./drive.ts";
 
-export type Look = (w: World, f: Fighter, beat: string, n: number) => void;
+export type Look = (w: World, f: Fighter, beat: string, n: number, actor: Actor) => void;
 
 const AROUND = ["8", "9", "6", "3", "2", "1", "4", "7"];
-const FELLED = new Set<number>([ST.knock, ST.down, ST.getUp, ST.ukemi]);
 const BLOWS: readonly HitKind[] = ["stagger", "stun", "knock", "hard", "bounce", "pull"];
 const BRACE = 4;
 
-function settle(f: Fighter, z: number, yaw: number): void {
-  endAction(f);
-  setState(f, ST.ground);
-  Object.assign(f, {
-    x: 0, y: 0, z, vx: 0, vy: 0, vz: 0, yaw, hp: f.hpMax, boost: SYSTEM.boostMax, ex: 0, burstLeft: 0, superUsed: 0, grounded: 1, mode: 0, modeLeft: 0, inv: 0, yellow: 0, hard: 0,
-    corr: 0, taken: 0, downValue: 0, stop: 0, guardCool: 0, airborneOver: 0,
-  });
-  f.input.shotHold = 0;
-  f.input.meleeHold = 0;
-}
+const frameByFrame = (script: string): string[] => script.split(" ").flatMap((token) => {
+  const [keys, times] = token.split("*") as [string, string?];
+  return Array<string>(Number(times ?? 1)).fill(keys);
+});
 
-export function exercise(machine: number, actor: Actor, look: Look): void {
-  const r = rig([machine, null, machine === 1 ? 0 : 1, null], { dist: 70 });
-  const [me, foe] = r.w.fighters as [Fighter, Fighter];
+export function exercise(machine: number, look: Look): void {
+  let r: Rig;
+  let me: Fighter;
+  let foe: Fighter;
+  let actor: Actor;
   let n = 0;
   let drill = "";
   let unseen = false;
   const show = (name: string, at: number): void => {
     actor.tick(r.w, me);
-    look(r.w, me, name, at);
+    look(r.w, me, name, at, actor);
   };
   const struck = (hit: HitKind, dx: number, dz: number, melee: boolean, y = 0, more?: Partial<Hit>): void => {
     if (!n) run(drill, [`5*${BRACE}`]);
@@ -39,23 +35,30 @@ export function exercise(machine: number, actor: Actor, look: Look): void {
   };
   const run = (name: string, scripts: (string | undefined)[], rest = 0): void => r.play(scripts, rest, () => show(name, unseen ? -1 : n++));
   const beat = (name: string, dist: number, script: string | (() => string), rest = 24, reply?: string): void => {
-    for (let i = 0; i < 240 && FELLED.has(me.st); i++) r.play(["5"], 0, () => show(drill, -1));
     n = 0;
     drill = name;
-    r.w.shots = [];
-    r.w.assists = [];
-    settle(me, dist / 2, Math.PI);
-    settle(foe, -dist / 2, 0);
-    actor.snap(me);
+    r = rig([machine, null, machine === 1 ? 0 : 1, null], { dist });
+    [me, foe] = r.w.fighters as [Fighter, Fighter];
+    actor = new Actor(me.slot, me);
     foe.hp = 9999;
     run(name, [typeof script === "string" ? script : script(), undefined, reply], rest);
   };
-  const enter = (name: string, dist: number, c: MoveCard, upTo: number, mode?: number): void => {
+  const until = (name: string, met: (n: number) => boolean, script: (n: number) => string): void => {
+    for (let i = 0; !met(i); i++) {
+      if (i > 240) throw new Error(`${name} にならない`);
+      run(name, [script(i)]);
+    }
+  };
+  const enter = (name: string, dist: number, c: MoveCard, mode: number | undefined, met: (n: number) => boolean, script: () => string = () => "5"): void => {
+    let words: string[] = [];
     unseen = true;
-    beat(name, dist, () => ready(me, c), 0);
-    for (let i = 0; i < 60 && me.act !== c.def && meleeOf(me) !== c.def; i++) run(name, ["5"]);
+    beat(name, dist, () => {
+      words = frameByFrame(reach(me, c));
+      return words.shift()!;
+    }, 0);
+    until(name, () => me.act === c.def || meleeOf(me) === c.def, () => words.shift() ?? "5");
     me.mode = mode ?? me.mode;
-    run(name, [`5*${upTo}`]);
+    until(name, met, script);
     unseen = false;
   };
 
@@ -96,7 +99,7 @@ export function exercise(machine: number, actor: Actor, look: Look): void {
     }
   }
   for (const c of cards.filter((q) => (q.def as ActionDef).move === "stop" && q.weapon !== "super")) {
-    enter(`${c.id} struck`, close(c) ? 20 : 60, c, opensAt("fire", c) - BRACE);
+    enter(`${c.id} struck`, close(c) ? 20 : 60, c, undefined, (i) => i >= opensAt("fire", c) - BRACE);
     struck("stagger", 0.6, 0.8, false);
     run(`${c.id} struck`, [`5*${SYSTEM.react.stagger}`]);
   }
@@ -104,7 +107,7 @@ export function exercise(machine: number, actor: Actor, look: Look): void {
     for (const c of cards.filter((q) => (q.key === from || trunk(q.key) === from) && (mode === undefined || q.mode < 0 || q.mode === mode))) {
       for (const key of to.filter((k) => k !== "jump")) {
         const name = `${c.id} > ${key}`;
-        enter(name, close(c) ? 20 : 40, c, opensAt(when, c) + 1, mode);
+        enter(name, close(c) ? 20 : 40, c, mode, (i) => i > opensAt(when, c));
         run(name, [key === "step" ? "6 5 6*12" : press(key)], 24);
       }
     }
@@ -146,8 +149,16 @@ export function exercise(machine: number, actor: Actor, look: Look): void {
     me.ex = 100;
     return "E 5*30 6*20";
   }, 20);
-  for (const [from, , to] of MACHINES[machine]!.routes.filter((r) => r[0].startsWith("melee") && r[1] === "hit")) {
-    for (const key of to) beat(`${from} > ${key}`, 20, `${from === "melee" ? "5B" : press(from)} 5*16 ${key === "jump" ? "C*4" : press(key)}`, 40);
+  for (const [from, when, to, mode] of MACHINES[machine]!.routes.filter((q) => q[0].startsWith("melee") && (q[1] === "hit" || q[1] === "last"))) {
+    const c = all.find((q) => q.key === (from === "melee" ? "melee.n" : from))!;
+    if (!isMelee(c.def) && !crashes(c.def)) continue;
+    const last = when === "last" && isMelee(c.def) ? c.def.stages.length - 1 : 0;
+    const near = isMelee(c.def) || c.def.dive ? 20 : 12;
+    for (const key of to) {
+      const name = `${from} ${when} > ${key}`;
+      let blows = 0;
+      enter(name, from === "melee.d" ? 60 : near + runway(c), c, mode, () => me.mStage >= last && routeOpen(me, key), () => (me.mStage < last && ++blows % 8 === 0 ? "5B" : "5"));
+      run(name, [key === "jump" ? "C*4" : press(key)], 40);
+    }
   }
 }
-

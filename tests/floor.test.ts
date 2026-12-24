@@ -1,16 +1,14 @@
 import { expect, test } from "vitest";
 import { Vector3 } from "three/webgpu";
-import { STAGES } from "../src/sim/stage.ts";
-import { ST, createFighter } from "../src/sim/state.ts";
+import { mechOf } from "../src/mech/index.ts";
+import { ST } from "../src/sim/state.ts";
 import { MACHINES } from "../src/tuning.ts";
-import { Actor } from "../src/view/actor.ts";
 import { exercise } from "./exercise.ts";
 
 const LYING = [ST.dead, ST.down, ST.getUp, ST.knock, ST.ukemi] as number[];
 
-test.each(MACHINES.flatMap((m, i) => (m.draft ? [] : [[m.id, i] as const])))("%s の装甲と武器は、立っているあいだ床に0.7より深く沈まない", (_, machine) => {
-  const actor = new Actor(0, createFighter(0, { machine, burst: 0 }, STAGES[0]!));
-  const { model, bones } = actor.rig;
+test.each(MACHINES.flatMap((m, i) => (m.draft ? [] : [[m.id, i] as const])))("%s の装甲と武器は、立っているあいだ床に0.7より深く沈まない", (id, machine) => {
+  const model = mechOf(id);
   const pos = model.solid.getAttribute("position");
   const rest = new Map(model.bones.map((b) => {
     const at = new Vector3();
@@ -21,9 +19,10 @@ test.each(MACHINES.flatMap((m, i) => (m.draft ? [] : [[m.id, i] as const])))("%s
   const v = new Vector3();
   let poses = 0;
   const sunk = new Map<string, number>();
-  exercise(machine, actor, (w, f, beat, n) => {
+  exercise(machine, (w, f, beat, n, actor) => {
     if (n % 5 || !f.grounded || LYING.includes(f.st)) return;
     actor.place(w, f, 1);
+    const { bones } = actor.rig;
     poses++;
     const floor = actor.rig.mesh.position.y;
     const deep = new Map<string, number>();

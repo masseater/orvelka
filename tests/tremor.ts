@@ -1,8 +1,8 @@
 import { Matrix4, Quaternion, Vector3 } from "three/webgpu";
-import { STAGES } from "../src/sim/stage.ts";
-import { type Fighter, type World, createFighter } from "../src/sim/state.ts";
+import { mechOf } from "../src/mech/index.ts";
+import type { Fighter, World } from "../src/sim/state.ts";
 import { MACHINES } from "../src/tuning.ts";
-import { Actor } from "../src/view/actor.ts";
+import type { Actor } from "../src/view/actor.ts";
 import { exercise } from "./exercise.ts";
 import { sceneOf } from "./flow.ts";
 
@@ -123,9 +123,10 @@ export class Seismograph {
   private scenes: string[] = [];
   private beat = "";
   private len = 0;
+  private actor!: Actor;
 
-  constructor(private readonly machine: string, private readonly actor: Actor, deep = false, private readonly focus?: Pick<Tremor, "beat" | "bone">) {
-    const { model } = actor.rig;
+  constructor(private readonly machine: string, private readonly deep = false, private readonly focus?: Pick<Tremor, "beat" | "bone">) {
+    const model = mechOf(machine);
     const pos = model.solid.getAttribute("position");
     const home: Record<string, Vector3> = {};
     for (const b of model.bones) home[b.name] = new Vector3(...b.at).add(home[b.parent ?? ""] ?? new Vector3());
@@ -142,7 +143,6 @@ export class Seismograph {
       return tip;
     });
     this.hub = home["pelvis"]!.y;
-    if (deep) this.listen();
   }
 
   private listen(): void {
@@ -199,11 +199,13 @@ export class Seismograph {
     });
   }
 
-  take(w: World, f: Fighter, beat: string, n: number): void {
+  take(w: World, f: Fighter, beat: string, n: number, actor: Actor): void {
     if (n === 0) {
       this.flush();
       this.beat = beat;
       this.turned.fill(0);
+      this.actor = actor;
+      if (this.deep) this.listen();
     }
     this.actor.place(w, f, 1);
     if (this.len >= LONG) return;
@@ -269,10 +271,9 @@ export class Seismograph {
 }
 
 export function tremors(machine: number, focus?: Pick<Tremor, "beat" | "bone">): ReturnType<Seismograph["read"]> {
-  const actor = new Actor(0, createFighter(0, { machine, burst: 0 }, STAGES[0]!));
-  const needle = new Seismograph(MACHINES[machine]!.id, actor, true, focus);
-  exercise(machine, actor, (w, f, beat, n) => {
-    if (n >= 0) needle.take(w, f, beat, n);
+  const needle = new Seismograph(MACHINES[machine]!.id, true, focus);
+  exercise(machine, (w, f, beat, n, actor) => {
+    if (n >= 0) needle.take(w, f, beat, n, actor);
   });
   return needle.read();
 }
