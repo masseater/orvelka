@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { parseSync } from "vite";
 import { describe, expect, test } from "vitest";
 import { NEUTRAL } from "../src/sim/input.ts";
 import { ST, type MatchSetup } from "../src/sim/state.ts";
@@ -25,6 +27,8 @@ const flight = played(DUEL, SCRIPT.length, (i) => [SCRIPT[i]!, NEUTRAL, NEUTRAL,
   trail.push({ st, x, y, z });
 });
 
+const TURNS = parse("5*60 8C 8 8C 8*20 5 8 5 8*3 5*40 8C 8 8C 8*20 5 6 5 6*3 5*60");
+
 describe("対戦ログの解析", () => {
   test("移動の1区間は、その間に実際に続いた長さと、進んだ距離になる", () => {
     const dash = study(flight).seats[0]!.legs.find((l) => l.way === "dash")!;
@@ -40,6 +44,30 @@ describe("対戦ログの解析", () => {
     expect(asks["land>step"]).toMatchObject({ n: 1, lost: 1 });
     expect(asks["rise>dash"]).toMatchObject({ n: 1, lost: 0 });
     expect(asks["ground>main"]).toMatchObject({ n: 1, lost: 0 });
+  });
+  test("硬直の間に押した着地と、解けてから次の行動までの長さが分かる", () => {
+    const { lands: [land], uses: [shot] } = study(flight).seats[0]!;
+    expect(land).toMatchObject({ held: true, idle: shot!.at - land!.at - land!.lag });
+    expect(shot!.id).toBe("halyard.main");
+  });
+  test("ステップは、直前と同じ向きかどうかと、1コマで変わった速さを測る", () => {
+    const { legs } = study(played(DUEL, TURNS.length, (i) => [TURNS[i]!, NEUTRAL, NEUTRAL, NEUTRAL], { own: [0] })).seats[0]!;
+    const steps = legs.filter((l) => l.way === "step");
+    expect(steps.map((l) => l.same)).toEqual([true, false]);
+    for (const { kick, v } of steps) expect(v + kick).toBeGreaterThan(SYSTEM.step.hold * 0.9);
+  });
+  test("過去の版の計算の上でも動くよう、最初の記録の版からある部品だけを読む", () => {
+    const code = readFileSync(new URL("../tools/study/sheet.ts", import.meta.url), "utf8");
+    const parts = parseSync("sheet.ts", code).module.staticImports.flatMap(({ moduleRequest, entries }) => {
+      const names = entries.filter((e) => !e.isType).map((e) => e.importName.name);
+      const from = moduleRequest.value.replace("../../src/", "");
+      return /^(sim|tuning)/.test(from) ? names.map((name) => `${from} ${name}`) : [];
+    });
+    expect(parts.sort()).toEqual([
+      "sim/fighter.ts lever", "sim/input.ts BTN", "sim/input.ts NEUTRAL", "sim/input.ts createInput", "sim/input.ts packPad", "sim/input.ts readInput",
+      "sim/shots.ts lockOn", "sim/shots.ts lockState", "sim/state.ts ST", "sim/state.ts actionsOf", "sim/state.ts alive", "sim/state.ts bySlot", "sim/state.ts isReacting", "sim/state.ts meleeOf", "sim/state.ts spec",
+      "sim/world.ts cloneWorld", "sim/world.ts hashWorld", "sim/world.ts stepWorld", "tuning.ts CMD", "tuning.ts MACHINES", "tuning.ts SYSTEM",
+    ]);
   });
   test("値を変えた試算は、同じ操作で進む距離の差になり、元の値は残る", () => {
     const { glide } = SYSTEM.inertia;
@@ -82,7 +110,12 @@ describe("対戦ログの解析", () => {
     expect(total(sheet.chains.map((c) => c.dmg))).toBeCloseTo(dealt, 6);
     expect(total(sheet.seats.flatMap((s) => s.uses.map((u) => u.dmg)))).toBeGreaterThan(dealt * 0.95);
     const text = report([sheet, study(flight)], [], new Map([[0, "この版"]]));
-    for (const name of ["慣性で進む区間", "着地", "射撃と特殊(自分)", "被弾(自分)"]) expect(text).toContain(`## ${name}\n`);
+    for (const { frames, full, bare, clicks, asks, ex } of sheet.seats) {
+      for (const id of new Set([...Object.keys(full), ...Object.keys(bare)])) expect((full[id] ?? 0) + (bare[id] ?? 0)).toBeLessThanOrEqual(frames);
+      expect(clicks).toBeGreaterThanOrEqual(total(Object.values(asks).map((a) => Math.min(1, a.empty))));
+      expect(ex.missed).toBeLessThanOrEqual(ex.tried);
+    }
+    for (const name of ["慣性で進む区間", "着地", "射撃と特殊(自分)", "覚醒", "被弾(自分)"]) expect(text).toContain(`## ${name}\n`);
     expect(text).not.toMatch(/NaN|undefined|Infinity/);
   });
 });

@@ -2,12 +2,11 @@ import { Ledger, type Cause, type Wound } from "../../src/app/ledger.ts";
 import { type Log, rerun } from "../../src/app/rerun.ts";
 import { unpackWords } from "../../src/app/words.ts";
 import { lever } from "../../src/sim/fighter.ts";
-import { type InputState, NEUTRAL, createInput, packPad, readInput } from "../../src/sim/input.ts";
-import { legsOf } from "../../src/sim/legs.ts";
+import { BTN, type InputState, NEUTRAL, createInput, packPad, readInput } from "../../src/sim/input.ts";
 import { lockOn, lockState } from "../../src/sim/shots.ts";
 import { ST, type Fighter, type SimEvent, type World, actionsOf, alive, bySlot, isReacting, meleeOf, spec } from "../../src/sim/state.ts";
 import { cloneWorld, hashWorld, stepWorld } from "../../src/sim/world.ts";
-import { CMD, MACHINES, SYSTEM } from "../../src/tuning.ts";
+import { CMD, MACHINES, SYSTEM, type MachineSpec } from "../../src/tuning.ts";
 import { type Edit, bend } from "./bend.ts";
 
 type Who = "me" | "man" | "cpu";
@@ -21,6 +20,8 @@ export interface Leg {
   to: string;
   at: number;
   v: number;
+  kick: number;
+  same: boolean;
   n: number;
   far: number;
   rise: number;
@@ -40,6 +41,8 @@ interface Land {
   air: number;
   ops: number;
   eyes: number;
+  held: boolean;
+  idle: number;
 }
 
 interface Fell {
@@ -95,6 +98,9 @@ export interface Seat {
   uses: Use[];
   asks: Record<string, { n: number; lost: number; empty: number; wait: number }>;
   full: Record<string, number>;
+  bare: Record<string, number>;
+  clicks: number;
+  ex: { ready: number; used: number; tried: number; missed: number };
   dealt: number;
   kills: number;
   deaths: number;
@@ -128,11 +134,19 @@ const NAMES = Object.fromEntries(Object.entries(ST).map(([k, v]) => [v, k])) as 
 const ORDERS = Object.fromEntries(Object.entries(CMD).map(([k, v]) => [v, k])) as Record<number, string>;
 const RISEN: ReadonlySet<string> = new Set<Way>(["hop", "low", "jump"]);
 const FAST = 0.8;
+const READY = 50;
+const TOGETHER = 8;
+const FACE = BTN.shot | BTN.melee | BTN.jump;
+const ONWARD = Math.cos(Math.PI / 6);
 const BIN = 25;
 const BEFORE = 180;
 const AFTER = 60;
 
 const pace = (f: Fighter): number => Math.hypot(f.vx, f.vz);
+const cruiseOf = (f: Fighter): number => {
+  const m: Pick<MachineSpec, "modes"> & { legs?: { cruise: number }; cruise?: number } = spec(f);
+  return m.modes[f.mode]!.legs?.cruise ?? m.legs?.cruise ?? m.cruise!;
+};
 const sourceOf = (e: SimEvent): string => e.s.split("|")[0]!;
 const doing = (f: Fighter): string => meleeOf(f)?.id ?? f.act?.id ?? "";
 const apart = (a: Fighter, b: Fighter | undefined): number => (b ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : Number.NaN);
@@ -175,24 +189,25 @@ class Eye {
   readonly last = new Map<string, Use>();
   private readonly shadow: InputState = createInput();
   private readonly asked = new Map<string, "done" | "lost" | "empty">();
-  private was: { st: number; what: string; x: number; y: number; z: number; v: number; dry: boolean; hurt: boolean; hits: number; stage: number };
+  private was: { st: number; what: string; x: number; y: number; z: number; v: number; vx: number; vz: number; dry: boolean; hurt: boolean; hits: number; stage: number };
   private leg: Live | null = null;
   private blow: Use | null = null;
   private fell: Fell | null = null;
   private ask: Ask | null = null;
   private left = 0;
   private ops = 0;
+  private woke = 0;
 
   constructor(f: Fighter, who: Who, level: number, private readonly tries: ((leg: Live, seat: Seat) => Trip[]) | null) {
     this.seat = {
       slot: f.slot, machine: MACHINES[f.machine]!.id, who, level, frames: 0, time: {}, air: { n: 0, fast: 0, sum: 0 }, range: [], red: 0, turns: 0, press: 0,
-      legs: [], lands: [], fells: [], uses: [], asks: {}, full: {}, dealt: 0, kills: 0, deaths: 0,
+      legs: [], lands: [], fells: [], uses: [], asks: {}, full: {}, bare: {}, clicks: 0, ex: { ready: 0, used: 0, tried: 0, missed: 0 }, dealt: 0, kills: 0, deaths: 0,
     };
     this.was = this.look(f);
   }
 
   private look(f: Fighter): Eye["was"] {
-    return { st: f.st, what: doing(f), x: f.x, y: f.y, z: f.z, v: pace(f), dry: f.boost <= 0, hurt: isReacting(f), hits: f.mHits, stage: f.mStage };
+    return { st: f.st, what: doing(f), x: f.x, y: f.y, z: f.z, v: pace(f), vx: f.vx, vz: f.vz, dry: f.boost <= 0, hurt: isReacting(f), hits: f.mHits, stage: f.mStage };
   }
 
   placed(f: Fighter, t: number): void {
@@ -201,6 +216,7 @@ class Eye {
     this.blow = this.fell = this.ask = null;
     this.left = t;
     this.ops = 0;
+    this.woke = 0;
   }
 
   see(w: World, f: Fighter, t: number, before: World | null): void {
@@ -211,10 +227,13 @@ class Eye {
     for (const e of w.events) if (e.t === "hit" && (e.a === f.slot || e.b === f.slot)) this.beats.push({ at: t, kind: e.a === f.slot ? "hurt" : "hit", id: sourceOf(e), v: e.v });
     this.travel(w, f, t, own, before);
     this.command(f, t, own);
+    this.rouse(f, t);
+    this.rally(f, own);
     this.strike(w, f, t, own);
     this.tumble(f, t);
     if (alive(f)) this.gaze(w, f);
     seat.turns += own.filter((e) => e.t === "search").length;
+    seat.clicks += own.filter((e) => e.t === "empty").length;
     this.was = this.look(f);
   }
 
@@ -229,7 +248,7 @@ class Eye {
       if (way) {
         const start = { at: t, world: before };
         const [from, root] = !leg ? ["" as const, start] : leg.way === "let" ? [leg.from, leg.root] : [leg.way, leg.start];
-        this.leg = { way, from, to: "", at: t, v: was.v, n: 0, far: 0, rise: 0, up: 0, down: 0, v15: Number.NaN, v30: Number.NaN, lean: 0, cut: false, tried: [], x: was.x, y: was.y, z: was.z, sum: 0, start, root };
+        this.leg = { way, from, to: "", at: t, v: was.v, kick: 0, same: false, n: 0, far: 0, rise: 0, up: 0, down: 0, v15: Number.NaN, v30: Number.NaN, lean: 0, cut: false, tried: [], x: was.x, y: was.y, z: was.z, sum: 0, start, root };
       }
       if (way === "dash" || way === "step") this.ops++;
     }
@@ -238,6 +257,10 @@ class Eye {
       const v = pace(f);
       const [lx, lz] = lever(w, f);
       now.n++;
+      if (now.n === 1) {
+        now.kick = v - was.v;
+        now.same = f.vx * was.vx + f.vz * was.vz > v * was.v * ONWARD;
+      }
       now.far = Math.hypot(f.x - now.x, f.z - now.z);
       if (f.st === ST.rise) now.rise++;
       now.up = Math.max(now.up, f.y - now.y);
@@ -247,7 +270,7 @@ class Eye {
       if (now.n === 30) now.v30 = v;
       now.cut ||= own.some((e) => e.t === "cut");
       if (!f.grounded) {
-        const share = v / legsOf(spec(f), f.mode).cruise;
+        const share = v / cruiseOf(f);
         seat.air.sum += share;
         seat.air.n++;
         if (share >= FAST) seat.air.fast++;
@@ -257,7 +280,7 @@ class Eye {
     for (const e of own) {
       if (e.t !== "land") continue;
       const eyes = w.fighters.filter((o) => o.team !== f.team && alive(o) && o.target === f.slot && lockOn(w, o, f).red).length;
-      seat.lands.push({ at: t, lag: f.sd, left: f.boost / SYSTEM.boostMax, air: t - this.left, ops: this.ops, eyes });
+      seat.lands.push({ at: t, lag: f.sd, left: f.boost / SYSTEM.boostMax, air: t - this.left, ops: this.ops, eyes, held: false, idle: Number.NaN });
       this.ops = 0;
     }
   }
@@ -294,6 +317,30 @@ class Eye {
       const row = this.row(ask.key);
       row.wait += t - ask.at;
     } else this.beats.push({ at: t, kind: out, id: ask.key, v: 0 });
+  }
+
+  private rouse(f: Fighter, t: number): void {
+    const { was, shadow } = this;
+    const land = this.seat.lands.at(-1);
+    if (f.st === ST.land && land) {
+      land.held ||= shadow.cmdAge === 0;
+      return;
+    }
+    if (was.st === ST.land) this.woke = t;
+    if (!this.woke || !land) return;
+    const up = f.st !== ST.ground || doing(f) !== "";
+    if (up && !isReacting(f) && f.st !== ST.dead) land.idle = t - this.woke;
+    if (up) this.woke = 0;
+  }
+
+  private rally(f: Fighter, own: readonly SimEvent[]): void {
+    const { shadow, seat: { ex } } = this;
+    if (own.some((e) => e.t === "burst")) ex.used++;
+    if (f.ex < READY || f.burstLeft > 0) return;
+    ex.ready++;
+    if ((shadow.btn & FACE) !== FACE || (shadow.prev & FACE) === FACE || Math.max(shadow.shotAge, shadow.meleeAge, shadow.jumpAge) > TOGETHER) return;
+    ex.tried++;
+    if (shadow.cmd !== CMD.burst) ex.missed++;
   }
 
   private row(key: string): Seat["asks"][string] {
@@ -353,7 +400,9 @@ class Eye {
       if (red) seat.red++;
     }
     actionsOf(spec(f)).forEach((a, k) => {
-      if (a?.ammo && f.ammo[k]! >= a.ammo.max) seat.full[a.id] = (seat.full[a.id] ?? 0) + 1;
+      if (!a?.ammo) return;
+      const tally = f.ammo[k]! >= a.ammo.max ? seat.full : f.ammo[k]! < 1 ? seat.bare : null;
+      if (tally) tally[a.id] = (tally[a.id] ?? 0) + 1;
     });
   }
 }

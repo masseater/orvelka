@@ -75,7 +75,12 @@ function matches(sheets: readonly Sheet[]): string {
 type Trials = readonly (readonly Edit[])[];
 const COASTING: ReadonlySet<Way> = new Set<Way>(["hop", "low", "let"]);
 const STEEP = 2;
-const trip = ({ way, from }: Leg): string => (COASTING.has(way) ? `${WAY[from as Way] ?? "その場"}→${WAY[way]}` : WAY[way]);
+const TAP = 15;
+const trip = ({ way, from, to, n, same }: Leg): string => {
+  if (way === "low" && to === "dash" && n <= TAP) return "ダッシュを続ける2回押しの1回目";
+  if (way === "step") return `${WAY[way]}(${same ? "進んでいる向き" : "ほかの向き"})`;
+  return COASTING.has(way) ? `${WAY[from as Way] ?? "その場"}→${WAY[way]}` : WAY[way];
+};
 const legsOf = (g: Group, coasting: boolean): [string, Leg[]][] => {
   const all = by(g.seats.flatMap(([, q]) => q.legs.filter((l) => COASTING.has(l.way) === coasting && l.to !== "end" && (l.way !== "aim" || l.v > 0.5))), trip);
   return [...all].filter(([, list]) => list.length >= LEAST).sort((a, b) => b[1].length - a[1].length);
@@ -85,6 +90,10 @@ const change = (list: readonly Leg[], k: number, of: keyof Trip): number => {
   return sum(run, (l) => l.tried[k]![of]) / sum(run, (l) => l[of]);
 };
 const span = (list: readonly number[]): string => `${num(mid(list))} (${num(cut(list, 0.25))}〜${num(cut(list, 0.75))})`;
+const kicked = (list: readonly Leg[]): string => {
+  const run = list.filter((l) => l.v > 0.5);
+  return run.length >= LEAST ? `${num(mid(run.map((l) => l.kick)), 2)} (${pct(run.filter((l) => l.kick < -0.02).length, run.length)})` : "—";
+};
 const steep = (list: readonly Leg[], of: "up" | "down"): Leg[] => list.filter((l) => l[of] >= STEEP);
 const height = (list: readonly Leg[], of: "up" | "down"): string => {
   const run = steep(list, of);
@@ -97,11 +106,11 @@ const kept = (list: readonly Leg[], at: "v15" | "v30"): string => {
 
 function moves(groups: readonly Group[], trials: Trials, coasting: boolean): string {
   const rows = groups.flatMap((g) => legsOf(g, coasting).map(([name, list]) => [
-    name, g.name, `${list.length}`, num(mid(list.map((l) => l.v)), 2), span(list.map((l) => l.far)), num(mid(list.map((l) => l.n))),
+    name, g.name, `${list.length}`, num(mid(list.map((l) => l.v)), 2), kicked(list), span(list.map((l) => l.far)), num(mid(list.map((l) => l.n))),
     kept(list, "v15"), kept(list, "v30"), height(list, "up"), height(list, "down"), num(mid(list.map((l) => l.lean)), 1), top(list, (l) => next(l.to)),
     ...(trials.length === 1 ? [`×${num(change(list, 0, "far"), 2)}`, `×${num(change(steep(list, "up"), 0, "up"), 2)}`] : []),
   ]));
-  return table(["移動", "だれ", "回数", "入ったときの速さ", "進んだ距離 m (半分が入る幅)", "続いたF", "15F後に残る速さ", "30F後", `${STEEP}m以上の上昇 (回数、上昇F、高さ m)`, `${STEEP}m以上の落下 (回数、高さ m)`, "レバー(進む向き1、逆-1)", "次の動き", ...(trials.length === 1 ? ["値を変えたときの距離の合計", "上昇の合計"] : [])], rows);
+  return table(["移動", "だれ", "回数", "入ったときの速さ", "1コマ後の速さの変化 (遅くなる割合)", "進んだ距離 m (半分が入る幅)", "続いたF", "15F後に残る速さ", "30F後", `${STEEP}m以上の上昇 (回数、上昇F、高さ m)`, `${STEEP}m以上の落下 (回数、高さ m)`, "レバー(進む向き1、逆-1)", "次の動き", ...(trials.length === 1 ? ["値を変えたときの距離の合計", "上昇の合計"] : [])], rows);
 }
 
 function airs(groups: readonly Group[]): string {
@@ -126,13 +135,14 @@ function levers(g: Group, trials: Trials, of: keyof Trip): string {
 function landings(groups: readonly Group[]): string {
   const rows = groups.map((g) => {
     const lands = g.seats.flatMap(([, q]) => q.lands);
+    const held = lands.filter((l) => l.held);
     const caught = g.seats.flatMap(([s, q]) => s.chains.filter((c) => c.on === q.slot && c.cause === "land"));
     return [
       g.name, num(lands.length / g.minutes, 1), num(sum(lands, (l) => l.lag) / lands.length, 1), pct(lands.filter((l) => l.left <= 0).length, lands.length), num(100 * mid(lands.map((l) => l.left))) + "%", num(mid(lands.map((l) => l.air))), num(sum(lands, (l) => l.ops) / lands.length, 1),
-      pct(lands.filter((l) => l.eyes > 0).length, lands.length), pct(caught.length, lands.length), num(sum(caught, (c) => c.dmg) / caught.length),
+      pct(held.length, lands.length), num(mid(held.map((l) => l.idle))), num(cut(held.map((l) => l.idle), 0.9)), pct(lands.filter((l) => l.eyes > 0).length, lands.length), pct(caught.length, lands.length), num(sum(caught, (c) => c.dmg) / caught.length),
     ];
   });
-  return table(["だれ", "1分の回数", "硬直F", "使い切り", "残りブースト", "空中F", "1回の空中でのダッシュとステップ", "赤ロックで見られていた", "取られた", "取られたときのダメージ"], rows);
+  return table(["だれ", "1分の回数", "硬直F", "使い切り", "残りブースト", "空中F", "1回の空中でのダッシュとステップ", "硬直の間に押した", "押したとき、解けてから動くまでF", "その遅い1割F", "赤ロックで見られていた", "取られた", "取られたときのダメージ"], rows);
 }
 
 function tumbles(groups: readonly Group[]): string {
@@ -171,15 +181,23 @@ function arms(g: Group, cpu: Group): string {
     const mine = g.seats.flatMap(([, q]) => (CARDS.get(id) && MACHINES[CARDS.get(id)!.machine]!.id !== q.machine ? [] : [q]));
     const missed = list.filter((u) => !u.hits);
     const share = (end: Use["end"]): string => pct(missed.filter((u) => u.end === end).length, missed.length);
-    const full = mine.filter((q) => id in q.full);
+    const full = mine.filter((q) => id in q.full || id in q.bare);
     const harm = strikes(id);
     return [
       arm(id), `${list.length}`, num(list.length / (sum(mine, (q) => q.frames) / 3600), 1), num(mid(list.map((u) => u.far))), pct(list.filter((u) => u.red).length, list.length),
       ...(harm ? [rate(list), ...(versus ? [rate(theirs.get(id) ?? [])] : []), num(sum(list, (u) => u.dmg) / list.length), (["off", "green", "cut", "dodge", "guard"] as const).map(share).join(" / "), num(mid(missed.filter((u) => u.end === "dodge").map((u) => u.near)), 1)] : Array<string>(versus ? 5 : 4).fill("—")),
-      pct(sum(full, (q) => q.full[id]!), sum(full, (q) => q.frames)),
+      pct(sum(full, (q) => q.full[id] ?? 0), sum(full, (q) => q.frames)), pct(sum(full, (q) => q.bare[id] ?? 0), sum(full, (q) => q.frames)),
     ];
   });
-  return listed(["武装", "回数", "1分の回数", "撃った距離 m", "赤ロック", "命中", ...(versus ? ["CPU の命中"] : []), "1回のダメージ", "外れた理由(撃つ前に中断 / 緑 / 誘導切り / 避け / 盾)", "避けられた弾の近さ m", "弾が満タンだった時間"], rows, uses.size);
+  return listed(["武装", "回数", "1分の回数", "撃った距離 m", "赤ロック", "命中", ...(versus ? ["CPU の命中"] : []), "1回のダメージ", "外れた理由(撃つ前に中断 / 緑 / 誘導切り / 避け / 盾)", "避けられた弾の近さ m", "弾が満タンだった時間", "0発だった時間"], rows, uses.size);
+}
+
+function bursts(groups: readonly Group[]): string {
+  const rows = groups.map((g) => {
+    const all = (of: keyof Seat["ex"]): number => sum(g.seats, ([, q]) => q.ex[of]);
+    return [g.name, pct(all("ready"), sum(g.seats, ([, q]) => q.frames)), num(all("used") / g.seats.length, 2), `${all("tried")}`, `${all("missed")}`];
+  });
+  return table(["だれ", "使えた時間", "1試合に使った回数", "使えるときに3つ同時に押した", "そのうち覚醒と読まれなかった"], rows);
 }
 
 function blades(g: Group, cpu: Group): string {
@@ -231,9 +249,9 @@ function ages(sheets: readonly Sheet[], commits: ReadonlyMap<number, string>): s
     const legs = (way: Way): number => mid(g.seats.flatMap(([, q]) => q.legs.filter((l) => l.way === way).map((l) => l.far)));
     const air = g.seats.map(([, q]) => q.air);
     const taken = sum(g.seats, ([s, q]) => sum(s.chains.filter((c) => c.on === q.slot), (c) => c.dmg));
-    return [commits.get(Number(rev)) ?? rev, DAY.format(Math.min(...list.map((s) => s.at))), `${list.length}`, pct(list.filter((s) => s.won).length, list.filter((s) => s.won !== null).length), num(legs("hop")), num(legs("let")), num(legs("step")), pct(sum(air, (a) => a.fast), sum(air, (a) => a.n)), num(sum(g.seats, ([, q]) => q.dealt) / g.minutes), num(taken / g.minutes)];
+    return [commits.get(Number(rev)) ?? rev, DAY.format(Math.min(...list.map((s) => s.at))), `${list.length}`, pct(list.filter((s) => s.won).length, list.filter((s) => s.won !== null).length), num(legs("hop")), num(legs("let")), num(legs("step")), pct(sum(air, (a) => a.fast), sum(air, (a) => a.n)), num(sum(g.seats, ([, q]) => q.dealt) / g.minutes), num(taken / g.minutes), num(sum(g.seats, ([, q]) => q.clicks) / g.minutes, 1), num(mid(g.seats.flatMap(([, q]) => q.lands.filter((l) => l.held).map((l) => l.idle)))), kicked(g.seats.flatMap(([, q]) => q.legs.filter((l) => l.way === "step")))];
   });
-  return table(["版", "最初の試合", "試合", "勝率", "慣性ジャンプ m", "離して流れる m", "ステップ m", "速い時間", "1分に与えた", "1分に受けた"], rows);
+  return table(["版", "最初の試合", "試合", "勝率", "慣性ジャンプ m", "離して流れる m", "ステップ m", "速い時間", "1分に与えた", "1分に受けた", "1分の弾切れの空押し", "着地の硬直中に押して、解けてから動くまでF", "ステップの1コマ後の速さの変化 (遅くなる割合)"], rows);
 }
 
 function scenes(sheets: readonly Sheet[]): string {
@@ -266,6 +284,7 @@ export function report(sheets: readonly Sheet[], trials: Trials, commits: Readon
     [`押したのに出なかった操作(${self.name})`, refusals(self)],
     [`射撃と特殊(${self.name})`, arms(self, cpu)],
     [`格闘(${self.name})`, blades(self, cpu)],
+    ["覚醒", bursts(seen(me, man, cpu))],
     [`被弾(${self.name})`, wounds(self)],
     ["当てたつなぎ", chains(seen(me, man, cpu))],
     ["時間の使い方", hours(seen(me, man, cpu))],

@@ -43,13 +43,15 @@ function unfold(commit: string): string {
   return root;
 }
 
+const dated = async (commit: string): Promise<number> => revOf(unfold(commit));
+
 async function commitsOf(wanted: ReadonlySet<number>): Promise<Map<number, string>> {
   const known = new Map<string, number>(existsSync(REVS) ? (JSON.parse(readFileSync(REVS, "utf8")) as [string, number][]) : []);
   const found = new Map<number, string>();
   const published = lines("log", "--format=%b", "origin/gh-pages").filter((l) => l.startsWith(PUBLISHED)).map((l) => l.slice(PUBLISHED.length).split(" ")[0]!);
   for (const commit of [...published, ...lines("log", "--format=%h", "origin/main", "--", ...RULES)]) {
     if (found.size === wanted.size) break;
-    if (!known.has(commit)) known.set(commit, await revOf(unfold(commit)).catch(() => Number.NaN));
+    if (!known.has(commit)) known.set(commit, await dated(commit).catch(() => Number.NaN));
     const rev = known.get(commit)!;
     if (wanted.has(rev) && !found.has(rev)) found.set(rev, commit);
   }
