@@ -1,8 +1,29 @@
+export const HANDS = {
+  fall: "撃ちながら落ちる",
+  fell: "1発で倒す",
+  press: "敵を動かす",
+  enter: "踏み込む",
+  brave: "撃たれても進む",
+  catch: "捕まえる",
+  stop: "近づく敵を止める",
+  reach: "赤ロックの端まで届く大技",
+  flow: "撃ち続けられる主射",
+  aid: "見られていなくても効く",
+} as const;
+export type Hand = keyof typeof HANDS;
+
 export const KIND = {
-  melee: { name: "格闘機", lock: 130, stretch: { n: 82, f: 95, s: 76, b: 60, d: 110, fly: 130 } },
-  duelist: { name: "格闘寄り万能機", lock: 150, stretch: { n: 70, f: 80, s: 64, b: 52, d: 94, fly: 120 } },
-  allround: { name: "万能機", lock: 200, stretch: { n: 60, f: 70, s: 56, b: 46, d: 80, fly: 110 } },
-  gunner: { name: "射撃寄り万能機", lock: 225, stretch: { n: 52, f: 58, s: 50, b: 42, d: 68, fly: 90 } },
-  artillery: { name: "射撃機", lock: 235, stretch: { n: 48, f: 54, s: 46, b: 38, d: 62, fly: 80 } },
+  melee: { name: "格闘機", lock: 130, stretch: { n: 82, f: 95, s: 76, b: 60, d: 110, fly: 130 }, extra: 0, hands: ["enter", "catch", "fell", "fall"] },
+  duelist: { name: "格闘寄り万能機", lock: 150, stretch: { n: 70, f: 80, s: 64, b: 52, d: 94, fly: 120 }, extra: 1, hands: ["brave", "press", "fell", "fall"] },
+  allround: { name: "万能機", lock: 200, stretch: { n: 60, f: 70, s: 56, b: 46, d: 80, fly: 110 }, extra: 0, hands: ["press", "fell", "fall"] },
+  gunner: { name: "射撃寄り万能機", lock: 225, stretch: { n: 52, f: 58, s: 50, b: 42, d: 68, fly: 90 }, extra: 0, hands: ["reach", "press", "stop", "fell", "fall"] },
+  artillery: { name: "射撃機", lock: 235, stretch: { n: 48, f: 54, s: 46, b: 38, d: 62, fly: 80 }, extra: 0, hands: ["flow", "reach", "press", "stop", "fell"] },
 } as const;
 export type Kind = keyof typeof KIND;
+
+export const COST = {
+  3000: { dashes: 8, hp: [690, 790], falls: 2, hands: [] },
+  2500: { dashes: 7, hp: [600, 710], falls: 2, hands: [] },
+  2000: { dashes: 6, hp: [630, 720], falls: 1, hands: ["stop"] },
+  1500: { dashes: 6, hp: [470, 570], falls: 1, hands: ["aid"] },
+} as const;

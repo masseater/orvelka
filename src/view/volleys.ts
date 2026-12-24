@@ -269,6 +269,20 @@ export class Volleys {
     }
   }
 
+  private thread(w: World, actors: readonly Actor[], t: Track, p: Vector3, floor: number, k: number): void {
+    const o = actors.find((a) => a.slot === t.owner);
+    if (!o?.rig.model.muzzles["palm"]) return;
+    const { sides, trails } = this.kit;
+    const h = o.point("palm");
+    const sag = Math.min(7, h.distanceTo(p) * 0.07);
+    const line = Array.from({ length: 15 }, (_, i) => {
+      const u = i / 14;
+      const [x, z] = [h.x + (p.x - h.x) * u, h.z + (p.z - h.z) * u];
+      return { x, y: Math.max(groundAt(w.stage, x, z, h.y) + 0.4, h.y + (p.y - h.y) * u - Math.sin(u * Math.PI) * sag), z };
+    });
+    trails.add(line, () => Math.max(0.09, floor * 0.3), sides.tone(t.team, 1.5, 0.3), () => 0.7 * Math.max(0, k));
+  }
+
   private burn(w: World, s: Shot, wide: number, k: number): void {
     const { kit } = this;
     if (k <= 0) return;
@@ -543,13 +557,15 @@ export class Volleys {
         }
         return Math.max((r / 1.6) * k * 1.1, floor);
       }
+      case "needle":
       case "spear": {
         if (spec.kind !== "drone") break;
-        const size = 0.62 + r * 0.24;
+        const size = look === "needle" ? 1.5 : 0.62 + r * 0.24;
         const shiver = 0.16 * Math.max(0, 1 - age / 26) * Math.sin(age * 1.9);
         this.q.setFromUnitVectors(this.z, this.s.set(Math.sin(t.length) * 0.5 + shiver, -1, Math.cos(t.length) * 0.5).normalize());
         p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4) + size * 3.4;
         if ((w.frame + t.id * 7) % (left < 90 ? 14 : 34) < 5) blink([p.x - Math.sin(t.length) * size * 2.2, p.y + size * 4.4, p.z - Math.cos(t.length) * size * 2.2], 1.6);
+        if (look === "needle") this.thread(w, actors, t, p, floor, Math.min(1, age / 10, left / 20));
         return size * Math.min(1, Math.max(0.01, left / 10));
       }
       case "boat":

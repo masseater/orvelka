@@ -186,6 +186,7 @@ export const ACTS: Record<string, Act> = {
   "fid.shot": jab("palm", "L", { kick: 1.6, pump: 1.15, ready: { ...lean(0.4), rx: 0.65, rz: 0.5, re: -0.8 }, fire: { ...lean(-0.1, 0.8), rx: 0.6, rz: 0.8, re: -0.5 } }),
   "fid.sub": { ready: { ...lean(0.2, 1.1), ...armL([-1.7, 0.4, -1.8, 0.3]) }, fire: { ...lean(0.45, -0.9), pitch: 0.15, ...armL([-1.3, 0.15, -0.05, -0.15]) }, legs: "charge" },
   "fid.spshot": { ready: { ...lean(0.5, 0.9), headX: -0.2, ...armL([-0.5, -0.05, -1.95, -0.6]) }, fire: { ...lean(-0.15, -0.9), ...armL([-1.35, 1.2, -0.04, 0.3]), lg: -0.2 }, legs: "charge" },
+  "fid.spshot.back": { ready: { ...lean(0.25, -0.7), pitch: 0.08, ...armL([-1.5, 0.55, -0.1, 0.35]), lg: 1.2 }, fire: { ...lean(-0.3, 1.05), pitch: -0.1, ...armL([0.85, 0.75, -1.15]), lg: 1.2 }, legs: "charge", whirl: [1, 2, 20] },
   "fid.spmelee": { ready: { ...lean(0.34), pitch: 0.92, headX: -1, ...feet(0.7, 3.5, 0.8, -5, 0.05, 0.2, 0.92), py: -4.5, ...armL([1.05, 0.45, -0.2]) }, legs: "charge", slip: 0.4 },
   "fid.spmelee.back": { ready: { ...lean(0.5), headX: 0.1, ...armL([-0.6, 0.35, -1.6]) }, legs: "leap", slip: 0.3, flip: -1 },
   "fid.cs": { ready: { ...lean(0.05, -0.8), ...armL([-1.3, 0.3, -0.4]) }, aim: "R", lead: -0.5, kick: 1.8, legs: "brace", point: true },
@@ -199,9 +200,13 @@ export const ACTS: Record<string, Act> = {
     ready: { ...lean(-0.35, -0.25), headX: -0.3, ...arms([0.45, 0.65, -0.7], [-2.95, 0.2, -0.15]), lg: -0.2, pack: 1 },
     fire: { ...lean(0.45, 0.35), headX: -0.2, ...arms([0.6, 0.75, -0.6], [-1.05, 0.12, -0.06]), lg: 0.6, pack: 0.6 }, legs: "stand",
   },
-  "sextant.spmelee.back": {
+  "sextant.spmelee.fore": {
     ready: { ...lean(0.3, 0.4), headX: 0.1, ...arms([0.35, 0.5, -0.9], [-0.95, 0, -1.95, -0.25]), pack: 0.5 },
     fire: { ...lean(-0.45, -0.2), headX: -0.4, ...arms([0.5, 0.9, -0.45], [-3.0, 0.08, -0.04]), lg: -0.35, pack: 1.2 }, legs: "stand",
+  },
+  "sextant.spmelee.back": {
+    ready: { ...lean(0.35, -0.3), headX: 0.25, ...arms([0.5, 0.7, -0.6], [-2.2, 0.35, -0.5]), lg: 0.4, pack: 0.6 },
+    fire: { ...lean(-0.4, 0.2), headX: 0.45, ...arms([0.7, 1.05, -0.4], [-0.55, 0.3, -0.05]), lg: 0.8, pack: 1.3 }, legs: "leap", slip: 0.4,
   },
   "sextant.cs": { ready: { ...SUPPORT, ...lean(0.1) }, aim: "R", two: true, kick: 0.5, legs: "kneel", shake: 1.1 },
   "sextant.super": { ready: { ...lean(0.5), headX: 0.2, ...arms([-0.6, 0.05, -1.9, 0.3], [-0.6, 0.05, -1.9, -0.3]) }, fire: { ...lean(-0.5), headX: -0.2, ...arms([-1.9, 1.0, -0.12], [-1.9, 1.0, -0.12]), pack: 1.3 }, legs: "stand" },

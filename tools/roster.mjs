@@ -1,7 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { close, ready, rig, runway } from "../tests/drive.ts";
 import { meleeOf } from "../src/sim/state.ts";
-import { KIND } from "../src/tuning/language/kinds.ts";
+import { COST, HANDS, KIND } from "../src/tuning/language/kinds.ts";
+import { holdersOf } from "./line.ts";
 import { gaitOf } from "./tuner/gait.ts";
 import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, isMelee, machineIndex, stretchOf, trunk } from "../src/tuning.ts";
 
@@ -66,6 +67,12 @@ const helpers = (i) => [...new Set(own(i).flatMap((c) => c.def.assist?.map((s) =
 
 const table = (head, rows) => [`| ${head.join(" | ")} |`, `|${" --- |".repeat(head.length)}`, ...rows.map((r) => `| ${r.join(" | ")} |`)].join("\n");
 
+const held = (i, hand) => [...new Set(holdersOf(i, hand).map((c) => c.def.label))].join("、") || "―";
+const bases = [
+  ...Object.entries(KIND).map(([kind, { name: title, hands }]) => [title, hands, (m) => m.kind === kind]),
+  ...Object.entries(COST).filter(([, { hands }]) => hands.length).map(([cost, { hands }]) => [`コスト${cost}`, hands, (m) => m.cost === Number(cost)]),
+].map(([title, hands, fits]) => `### ${title}\n\n${table(["機体", ...hands.map((h) => HANDS[h])], MACHINES.flatMap((m, i) => (fits(m) ? [[m.name, ...hands.map((h) => held(i, h))]] : [])))}`).join("\n\n");
+
 const page = `# 機体の特性
 
 機体ごとの狙いと、それを支える数値の比較。\`node tools/roster.mjs\` が \`src/tuning/machines/\` から書き出すので、直すのは定義のほう。
@@ -79,6 +86,12 @@ ${table(["機体", "コスト", "種別", "役割", "得意な距離(m)", "耐�
     [m.name, m.cost, KIND[m.kind].name, m.role, m.character.range.join("〜"), m.hp, m.dashes, m.lock, ["n", "f", "s"].map((k) => Math.round(stretchOf(m.melee[k]))).join(" / "), falls(i), helpers(i)]))}
 
 着地をごまかせる技は、足の止まらない射撃へつないで、撃ちながら落ちられるもの。
+
+## 基準の手
+
+[種別](definitions.md#種別ごとの基準)と[コスト](definitions.md#コストごとの基準)が決める「必ず持つ手」を、どの技が受け持つか。
+
+${bases}
 
 ## 動きの比較
 

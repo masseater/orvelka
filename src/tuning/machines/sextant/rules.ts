@@ -1,4 +1,4 @@
-import { beam, drone, lance, laser, rules, star } from "../vocabulary.ts";
+import { beam, drone, lance, laser, mine, rules, star } from "../vocabulary.ts";
 
 export default rules({
   cost: 2500, kind: "gunner", hp: 610, lock: 210, gun: [2.6, 13, 7], charge: { shot: 95, melee: 110 },
@@ -20,7 +20,8 @@ export default rules({
   spShot: lance({ start: 18, total: 50, dmg: 64, n: 3, ammo: { max: 1, reload: 620 }, speed: 6.8, home: 0.3, corr: 0.25, fan: 9, use: { for: "poke", at: [40, 196], weight: 2.2 }, slip: 0.94 }),
   spMelee: star({
     start: 18, total: 46, dmg: 92, ammo: { max: 2, reload: 480, mode: "each" }, from: [0, 20, 4], weapon: "shot", use: { for: "punish", at: [30, 190], weight: 3 }, slip: 0.94,
-    back: star({ start: 20, total: 46, dmg: 92, over: 118, speed: 4.4, from: [0, 0, 0], weapon: "shot", use: { for: "poke", at: [20, 210], weight: 2 }, slip: 0.94 }),
+    fore: star({ start: 20, total: 46, dmg: 92, over: 118, speed: 4.4, from: [0, 0, 0], weapon: "shot", use: { for: "poke", at: [20, 210], weight: 2 }, slip: 0.94 }),
+    back: mine({ start: 12, total: 46, dmg: 78, speed: 0, radius: 0, life: 4, look: "star", blast: 17, from: [0, 7, 9], weapon: "shot", cost: 300, use: { for: "ward", at: [0, 24], weight: 3.2 }, slip: 0.9, glide: { from: 16, to: 34, speed: 2.5, toward: "lever", lift: 2.6 } }),
   }),
   chargeShot: laser({ start: 16, total: 68, dmg: 18, home: 0.12, from: [2.6, 13, 8], mirror: true, use: { for: "punish", at: [36, 224], weight: 0.55 }, slip: 0.92 }),
   super: drone({ start: 23, total: 59, n: 4, gap: 4, twin: true, from: [4, 17, -2], step: { from: [2, 0, 0] }, each: { delay: [14, 17, 20, 23, 26, 29, 32, 35], life: [158, 161, 164, 167, 170, 173, 176, 179], seek: [30, 36, 42, 30, 36, 42, 30, 36] }, shots: 4, child: { shot: "beam", dmg: 36, down: 0.17 }, use: { for: "setup", at: [30, 210], weight: 2 }, armor: { from: 1, to: 23 }, noDash: true }),
