@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
+import { skip } from "../src/sim/shots.ts";
 import { ST, type Fighter, bySlot } from "../src/sim/state.ts";
-import { CARDS, MACHINES, SYSTEM, machineIndex, type ActionDef } from "../src/tuning.ts";
+import { CARDS, MACHINES, SYSTEM, machineIndex, type ActionDef, type ShotSpec } from "../src/tuning.ts";
 import { type Rig, SOAR, press, ready, rig } from "./drive.ts";
 
 const DEG = Math.PI / 180;
@@ -467,6 +468,46 @@ describe("地面で跳ね返る光と石", () => {
       for (const low of [7.5, 11]) expect(over(id, low, me), `${id} ${low}m ${me}`).toBe(true);
       expect(over(id, 40, me), `${id} ${me}`).toBe(false);
     }
+  });
+  test("高い所から投げた石は、頭の上を越えずに、下にいる敵へ当たる", () => {
+    const strikes = (id: string, height: number, dist: number): boolean => {
+      const r = solo("skipjack", dist);
+      lift(at(r), height);
+      r.play([ready(at(r), CARDS.get(id)!)], 120);
+      return r.log.some((e) => e.t === "hit" && e.s === id);
+    };
+    for (const id of ["skipjack.sub", "skipjack.spshot", "skipjack.super"]) for (const height of [15, 30, 60]) for (const dist of [30, 50, 80, 110]) expect(strikes(id, height, dist), `${id} 高さ${height}m 距離${dist}m`).toBe(true);
+  });
+  test("浮いて動ける敵には、いつもの石は届かず、覚醒技の石は高さを合わせて当たる", () => {
+    const strikes = (id: string, dist: number): boolean => {
+      const r = solo("skipjack", dist);
+      const foe = at(r, 2);
+      lift(foe, 34);
+      r.play([ready(at(r), CARDS.get(id)!)], 100, () => { [foe.y, foe.vy] = [34, 0]; });
+      return r.log.some((e) => e.t === "hit" && e.s === id);
+    };
+    for (const dist of [40, 70, 100, 130]) {
+      for (const id of ["skipjack.sub", "skipjack.spshot"]) expect(strikes(id, dist), `${id} ${dist}m`).toBe(false);
+      expect(strikes("skipjack.super", dist), `${dist}m`).toBe(true);
+    }
+  });
+  test("覚醒技の石は、浮いた敵へ届く最後の跳ね返りで、その高さまで跳ね上がる", () => {
+    const { gravity, hop } = SYSTEM.shot.skim;
+    const stone = (id: string): ShotSpec => (CARDS.get(id)!.def as ActionDef).spawns![0]!.shot;
+    const leap = (id: string, far: number, up: number): number => {
+      const spec = stone(id);
+      const s = { spec, track: 1, age: 0, x: 0, y: 0, z: 0, vx: 0, vy: -1, vz: spec.speed };
+      skip(s, { x: 0, y: up, z: far });
+      return s.vy;
+    };
+    const { speed } = stone("skipjack.super");
+    for (const [far, up] of [[60, 20], [90, 30], [110, 40]] as const) {
+      const frames = far / speed;
+      expect(leap("skipjack.super", far, up) * frames - (gravity * frames * (frames + 1)) / 2, `${far}m ${up}m`).toBeCloseTo(up);
+    }
+    expect(leap("skipjack.super", 260, 30)).toBe(hop);
+    expect(leap("skipjack.super", 90, SYSTEM.body.center)).toBe(hop);
+    expect(leap("skipjack.sub", 90, 30)).toBe(hop);
   });
   test("潮だまりに近づかれた敵は足が鈍り、離れれば戻る。味方は鈍らない", () => {
     const r = rig([machineIndex("skipjack"), 0, 0, null], { dist: 90 });

@@ -6,7 +6,7 @@ import { glideOf, leapPace, runOf, rushRate } from "../sim/fighter.ts";
 import { climbOf } from "../sim/legs.ts";
 import { atan2, cos, len2, len3, sin } from "../sim/math.ts";
 import { plunge } from "../sim/rouse.ts";
-import { type Body, type Flight, homing, muzzle, reachOf, segToBody, stoke, tallOf } from "../sim/shots.ts";
+import { type Body, type Flight, homing, muzzle, reachOf, segToBody, skip, stoke, tallOf } from "../sim/shots.ts";
 import { groundAt, segmentHit } from "../sim/stage.ts";
 import { ST, type Assist, type Fighter, type World, meleeOf, spec, stepTime } from "../sim/state.ts";
 
@@ -62,9 +62,8 @@ function nudge(w: World, s: Flight, goal: Body, home: Readonly<Record<"x" | "y" 
   const floor = groundAt(w.stage, s.x, s.z, s.y + 1);
   if (s.y > floor) return;
   s.y = floor + 0.2;
-  s.vy = s.spec.hop ?? SKIM.hop;
   if (s.spec.renew) s.track = 1;
-  if (s.track) homing(s, { x: goal.x, y: s.y, z: goal.z });
+  skip(s, s.track ? { x: goal.x, y: goal.y + HEART, z: goal.z } : undefined);
 }
 
 export function flies(w: World, shot: Flight, road: Road, wait = 0, spare = 1, goal = road): number {

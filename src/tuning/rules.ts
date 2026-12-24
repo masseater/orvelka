@@ -214,7 +214,7 @@ export const SYSTEM = {
     boomerang: { turn: 34, steer: 0.2, catch: 7 },
     mine: { arm: 24, drag: 0.93, sink: 0.9, wake: 30, sight: 78, rest: 1.2 },
     drone: { limpDelay: 14, rate: 0.12, grip: 0.16, drag: 0.86, spin: 0.008, height: 14, layer: 2.6 },
-    skim: { gravity: 0.09, hop: 0.85, leap: { sight: 40, early: 8, height: 12, spare: 1.5, most: 2.2 } },
+    skim: { gravity: 0.09, hop: 0.85, reach: 12, leap: { sight: 40, early: 8, height: 12, spare: 1.5, most: 2.2 } },
     pool: { tall: 6 },
     rope: { gravity: 0.03, keep: 0.9, floor: 2.5 },
     roll: { eye: 6, fall: 1.5 },

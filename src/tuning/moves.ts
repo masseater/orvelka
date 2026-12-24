@@ -78,6 +78,7 @@ export interface ShotSpec {
   mirror?: boolean;
   hops?: number;
   hop?: number;
+  soar?: number;
   renew?: true;
   slow?: number;
   lure?: true;

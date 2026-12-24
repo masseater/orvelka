@@ -260,11 +260,27 @@ function arcRate(s: Flight, x: number, y: number, z: number): number {
   return Math.min(homeOf(s), (2 * v * Math.sqrt(Math.max(0, 1 - along * along)) * SYSTEM.shot.tighten) / far);
 }
 
-function leapOf(w: World, s: Shot, hop: number): number {
+const framesTo = (s: Flight, to: Mark): number => ((to.x - s.x) * s.vx + (to.z - s.z) * s.vz) / (s.vx * s.vx + s.vz * s.vz);
+const riseTo = (up: number, frames: number): number => up / frames + (SKIM.gravity * (frames + 1)) / 2;
+
+export function skip(s: Flight, to?: Mark): void {
+  const { speed, home, hop = SKIM.hop, soar = 0 } = s.spec;
+  const way = atan2(s.vx, s.vz);
+  const a = to ? turnTo(way, bearing(s, to), home) : way;
+  [s.vx, s.vy, s.vz] = [sin(a) * speed, hop, cos(a) * speed];
+  if (!to || to.y - s.y <= SKIM.reach) return;
+  const frames = framesTo(s, to);
+  const reaches = (n: number): boolean => n > 0 && riseTo(to.y - s.y, n) <= soar;
+  if (reaches(frames) && !reaches(frames - (2 * hop) / SKIM.gravity)) s.vy = Math.max(hop, riseTo(to.y - s.y, frames));
+}
+
+function leapOf(w: World, s: Shot, to?: Mark): number {
   const { gravity, leap } = SKIM;
+  const hop = s.vy;
+  const frames = to ? framesTo(s, to) : 0;
   let { x, y, z } = s;
   let v = hop;
-  for (let n = 1, end = leap.sight; n <= end; n++) {
+  for (let n = 1, end = frames > 0 ? Math.min(leap.sight, frames) : leap.sight; n <= end; n++) {
     v -= gravity;
     const t = segmentHit(w.stage, x, y, z, x + s.vx, y + v, z + s.vz);
     const k = t < 0 ? 1 : t;
@@ -338,11 +354,16 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
   } else if (s.kind === "laser") {
     shot.vx = dx; shot.vy = dy; shot.vz = dz;
   } else if (s.kind === "skim") {
-    const T = t && (!t.grounded || at[1] > q.y + SYSTEM.body.height) ? Math.max(1, len2(q.x - at[0], q.z - at[2]) / s.speed) : 0;
-    const a = atan2(dx, dz);
-    shot.vx = sin(a) * s.speed;
-    shot.vz = cos(a) * s.speed;
-    shot.vy = T ? (q.y + q.heart - at[1]) / T + 0.5 * SKIM.gravity * T : leapOf(w, shot, 0);
+    const to = { x: q.x, y: q.y + q.heart, z: q.z };
+    const n = len2(q.x - at[0], q.z - at[2]) / speed;
+    const passesOver = at[1] - to.y - (SKIM.gravity * n * (n + 1)) / 2 > 2 * BODY;
+    const floats = t ? !t.grounded : s.soar !== undefined && to.y - groundAt(w.stage, q.x, q.z, q.y) > SKIM.reach;
+    if (g.live && (passesOver || floats)) shot.vy += (SKIM.gravity * (far / speed + 1)) / 2;
+    else {
+      const flat = speed / Math.max(0.0001, len2(dx, dz));
+      [shot.vx, shot.vy, shot.vz] = [dx * flat, 0, dz * flat];
+      shot.vy = leapOf(w, shot, g.live ? to : undefined);
+    }
   }
   emit(w, "shoot", f, 0, `${source}|${s.look}`, shot.id, shot.on < 0 ? { x: at[0], y: at[1], z: at[2] } : shot);
   return shot;
@@ -915,12 +936,9 @@ export function stepShots(w: World): Hit[] {
         s.hits++;
         s.y += 0.2;
         if (d.renew && !s.track && t && alive(t)) retrack(w, s);
-        if (s.track && t) {
-          const to = turnTo(atan2(s.vx, s.vz), bearing(s, markOf(w, lures, s, t)), d.home);
-          s.vx = sin(to) * d.speed;
-          s.vz = cos(to) * d.speed;
-        }
-        s.vy = leapOf(w, s, d.hop ?? SKIM.hop);
+        const to = s.track && t ? markOf(w, lures, s, t) : undefined;
+        skip(s, to);
+        s.vy = leapOf(w, s, to);
         emit(w, "wall", null, 1, d.look, s.owner, s);
         continue;
       }
