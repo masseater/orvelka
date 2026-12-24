@@ -3,7 +3,7 @@ import { clearAssists, dismissAll, stepAssists } from "./assist.ts";
 import { PI, TAU, clamp, cos, len2, len3, sin } from "./math.ts";
 import { endAction, gainEx, setState, type Hit } from "./hit.ts";
 import { NEUTRAL, readInput } from "./input.ts";
-import { settle, stepFighter, travel } from "./fighter.ts";
+import { heed, settle, stepFighter, travel } from "./fighter.ts";
 import { resolveHits } from "./resolve.ts";
 import { muzzle, stepShots } from "./shots.ts";
 import { groundAt, pushOut } from "./stage.ts";
@@ -133,11 +133,17 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
     inputs = [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL];
   }
   w.frame++;
-  const hits: Hit[] = [];
+  const halted = w.halt > 0;
   for (const f of w.fighters) {
     const m = MACHINES[f.machine]!;
-    readInput(f.input, inputs[f.slot] ?? NEUTRAL, m.charge.shot, m.charge.melee, f.st === ST.guard || f.st === ST.guardHit, m.morph !== undefined, f.st === ST.land, burstReady(f), f.stop > 0);
+    readInput(f.input, inputs[f.slot] ?? NEUTRAL, m.charge.shot, m.charge.melee, f.st === ST.guard || f.st === ST.guardHit, m.morph !== undefined, f.st === ST.land, burstReady(f), halted || f.stop > 0, halted);
   }
+  if (halted) {
+    for (const f of w.fighters) heed(w, f);
+    if (!--w.halt) w.haltBy = -1;
+    return;
+  }
+  const hits: Hit[] = [];
   const order = w.frame % 2 ? w.fighters : w.fighters.slice().reverse();
   const moving = order.filter((f) => stepFighter(w, f, hits));
   for (const f of moving) travel(f);
@@ -165,7 +171,7 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
     if (!w.setup.training) w.timeLeft--;
     const [ours, theirs] = w.gauge;
     if (ours <= 0 || theirs <= 0 || w.timeLeft <= 0) {
-      w.over = 1;
+      [w.over, w.halt, w.haltBy] = [1, 0, -1];
       w.winner = ours === theirs ? 2 : ours > theirs ? 0 : 1;
       emit(w, "over", null, w.winner);
     }
@@ -205,6 +211,8 @@ export function hashWorld(w: World): number {
   h = mix(h, w.timeLeft);
   h = mix(h, w.over);
   h = mix(h, w.winner);
+  h = mix(h, w.halt);
+  h = mix(h, w.haltBy);
   h = mixAny(h, w.fighters);
   h = mixAny(h, w.shots);
   h = mixAny(h, w.assists);

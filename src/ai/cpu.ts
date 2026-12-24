@@ -77,6 +77,7 @@ interface Mind {
   hps: readonly number[];
   struck: readonly { at: number; slot: number; blow: Blow }[];
   wound: Wound | null;
+  halted: number;
 }
 
 interface Scene {
@@ -152,7 +153,7 @@ export class Cpu {
     this.eyes = new Eyes(own);
     this.m = {
       seed: own, queue: [], odds: new Map(), held: 0, spray: 0, brim: 0, wait: 0, muse: 0, set: 0, glance: 60, share: 0.5, rest: 0, nap: 0, spark: 0, keen: 60, x: slot % 2 ? -1 : 1, y: 0, leg: 0, float: 0, trips: 0,
-      stay: 0, high: 0, skips: 0, sink: false, trick: "", next: "", late: 0, will: "trade", till: 0, heat: 0, hits: 0, hps: [], struck: [], wound: null,
+      stay: 0, high: 0, skips: 0, sink: false, trick: "", next: "", late: 0, will: "trade", till: 0, heat: 0, hits: 0, hps: [], struck: [], wound: null, halted: 0,
     };
   }
 
@@ -167,7 +168,11 @@ export class Cpu {
     const me = bySlot(w, this.slot);
     if (!me) return NEUTRAL;
     const m = this.m;
-    const seen = this.eyes.watch(w, me, this.skill, 1 + this.stress * this.wits.heat.slow);
+    if (w.halt > 0) {
+      m.halted++;
+      return packPad(me.input as Pad);
+    }
+    const seen = this.eyes.watch(w, me, this.skill, 1 + this.stress * this.wits.heat.slow, w.frame - m.halted);
     if (w.over) return NEUTRAL;
     if (m.wait > 0) m.wait--;
     if (m.muse > 0) m.muse--;
