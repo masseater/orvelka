@@ -19,6 +19,7 @@ export const Lever = oneOf("fore", "side", "back");
 export const Key = Schema.String.annotate({ identifier: "Key", description: "技の名前。main、spShot.side、n、rush など。sub や melee と書けば、そのボタンの技すべて" });
 export const Form = Schema.String.annotate({ identifier: "Form", description: "形態の名前。modes に書いたもの" });
 export const When = Schema.Union([Schema.Literals(["start", "fire", "last", "hit", "never"]), Frame]).annotate({ expected: "start、fire、last、hit、never のどれかか、コマ数" });
+const Green = oneOf("turn", "keep").annotate({ identifier: "Green", description: "緑ロックで出したときの向き。turn は相手のいた所へ向き直る。keep は機体が向いている方へ、そのまま出る。省くと、格闘と、相手へ突っ込む技は keep。撃つ技、その場で払う技、覚醒技は turn" });
 const without = opt(Schema.Array(Schema.String).annotate({ description: "外す既定の名前" }));
 const list = <S extends Schema.Top>(s: S): Schema.optionalKey<Schema.$Array<S>> => opt(Schema.Array(s));
 
@@ -79,7 +80,7 @@ export const Move: Schema.Codec<Word> = Schema.suspend(() => table.move!).annota
 const more = {
   ammo: opt(Schema.Struct({ max: Schema.Int, reload: Frame, mode: opt(oneOf("each", "all", "land", "hand")), start: opt(Schema.Int), regain: opt(Schema.Record(Schema.String, Schema.Int).annotate({ description: "出すと弾が戻る技と、戻る数。melee は格闘を当てたとき、block は攻撃を防いだとき" })) }).annotate({ identifier: "Ammo" })),
   use: opt(Schema.Struct({ for: oneOf("poke", "punish", "ward", "enter", "setup", "flee", "cover", "aid", "power"), at: Schema.Tuple([num, num]), weight: num }).annotate({ identifier: "Use", description: "CPU の使いどころ" })),
-  weapon: opt(oneOf("shot", "special", "melee")), feed: opt(Key), cost: opt(num), slip: opt(Rate), face: opt(oneOf("snap", "follow", "keep", "lever", "arc")), move: opt(oneOf("free", "stop")), arc: opt(num),
+  weapon: opt(oneOf("shot", "special", "melee")), feed: opt(Key), cost: opt(num), slip: opt(Rate), face: opt(oneOf("snap", "follow", "keep", "lever", "arc")), green: opt(Green), move: opt(oneOf("free", "stop")), arc: opt(num),
   evade: opt(Span), armor: opt(Span), counter: opt(Span),
   barrier: opt(Schema.Struct({ from: Frame, to: Frame, around: on, dome: opt(num), split: opt(Round) }).annotate({ identifier: "Barrier" })),
   mode: opt(Schema.Struct({ set: opt(Form), toggle: on, wind: opt(Form), release: opt(Form), frames: opt(Frame) }).annotate({ identifier: "Mode", description: "形態を変える。set はその形態にする、toggle は切り替える、wind はその形態まで1段ずつ上げる、release は放つ間だけその形態になる" })),
@@ -94,4 +95,4 @@ const deed = {
   dive: opt(Schema.Struct({ from: Frame, speed: num, sink: num, bend: opt(num), bounce: opt(num), gap: opt(num) }).annotate({ identifier: "Dive" })),
 };
 export const act = { shoot: { ...deed, ...bullet, ...volley, child: opt(Round), leave: opt(Round) }, deed, leap: { ...more, up: Frame, lift: num, along: num, hold: opt(Frame), speed: num, sink: num, gap: opt(num), bounce: opt(num), toward: opt(Schema.Literal("lever")) } };
-export const swing = { stages: Schema.NonEmptyArray(Stage), stretch: opt(num), track: opt(num), early: opt(num), ramp: opt(Frame), speed: opt(num), bend: opt(num), approach: opt(num), hold: opt(num), auto: on, noDash: on, armor: on, without };
+export const swing = { stages: Schema.NonEmptyArray(Stage), stretch: opt(num), track: opt(num), early: opt(num), ramp: opt(Frame), speed: opt(num), bend: opt(num), approach: opt(num), hold: opt(num), green: opt(Green), auto: on, noDash: on, armor: on, without };

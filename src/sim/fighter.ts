@@ -1,4 +1,4 @@
-import { BURSTS, CARDS, CMD, SYSTEM, charges, formAfter, gainOf, isMelee, leaveOf, stays, type ActionDef, type Button, type Cmd, type Fork, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
+import { BURSTS, CARDS, CMD, SYSTEM, charges, formAfter, gainOf, isMelee, leaveOf, stays, type ActionDef, type Button, type Cmd, type Fork, type Green, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
 import { DEG, atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
@@ -41,20 +41,28 @@ function spend(f: Fighter, amount: number): void {
   f.boost = Math.max(0, f.boost - amount * (burstOf(f)?.boostCost ?? 1));
 }
 
-export function basis(w: World, f: Fighter, slot = f.target): { fx: number; fz: number; rx: number; rz: number } {
-  const t = bySlot(w, slot);
-  let fx = sin(f.yaw);
-  let fz = cos(f.yaw);
-  if (t) {
-    const dx = t.x - f.x;
-    const dz = t.z - f.z;
-    const d = len2(dx, dz);
-    if (d > 0.5) {
-      fx = dx / d;
-      fz = dz / d;
-    }
-  }
+interface Basis {
+  fx: number;
+  fz: number;
+  rx: number;
+  rz: number;
+}
+
+function facing(f: Fighter, x: number, z: number): Basis {
+  const [dx, dz] = [x - f.x, z - f.z];
+  const d = len2(dx, dz);
+  const [fx, fz] = d > 0.5 ? [dx / d, dz / d] : [sin(f.yaw), cos(f.yaw)];
   return { fx, fz, rx: -fz, rz: fx };
+}
+
+function basis(w: World, f: Fighter): Basis {
+  const { x, z } = bySlot(w, f.target) ?? f;
+  return facing(f, x, z);
+}
+
+function toGoal(w: World, f: Fighter): Basis {
+  const { x, z } = goalOf(w, f);
+  return facing(f, x, z);
 }
 
 export function lever(w: World, f: Fighter, x = f.input.x, y = f.input.y): [number, number] {
@@ -100,6 +108,12 @@ function see(f: Fighter, t: Fighter): void {
   f.aimX = t.x;
   f.aimY = t.y;
   f.aimZ = t.z;
+}
+
+function lookAhead(f: Fighter, far: number): void {
+  f.aimX = f.x + sin(f.yaw) * far;
+  f.aimY = f.y;
+  f.aimZ = f.z + cos(f.yaw) * far;
 }
 
 function cutHoming(w: World, f: Fighter): void {
@@ -286,15 +300,15 @@ type Held = Pick<Fighter, "mark" | "red" | "actTrack">;
 
 const held = (f: Fighter): Held => ({ mark: f.mark, red: f.red, actTrack: f.actTrack });
 
-function lockIn(w: World, f: Fighter, link: Link, was: Held): Fighter | undefined {
+function lockIn(w: World, f: Fighter, link: Link, was: Held, green: Green): void {
   const old = link === LINK.route || link === LINK.fork ? bySlot(w, was.mark) : undefined;
   const kept = old !== undefined && alive(old);
   const { target, red } = lockOn(w, f, kept ? old : bySlot(w, f.target));
   f.mark = target ? target.slot : -1;
   f.red = kept ? was.red : red ? 1 : 0;
   f.actTrack = kept && link === LINK.fork ? was.actTrack : f.red;
-  if (target) see(f, target);
-  return target;
+  if (target && (f.red || green === "turn")) see(f, target);
+  else lookAhead(f, spec(f).lock);
 }
 
 function loosen(f: Fighter): void {
@@ -318,15 +332,15 @@ function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LINK.none,
   f.actSent = f.sent;
   if (link !== LINK.fork) f.side = lean === "side" && x < 0 ? -1 : 1;
   f.actCancelled = penal ? 1 : 0;
-  const target = lockIn(w, f, link, was);
-  const aim = target ? bearing(f, target) : f.yaw;
+  lockIn(w, f, link, was, a.green);
+  const aim = bearing(f, goalOf(w, f));
   const turned = a.move === "free" && a.face === "arc" && Math.abs(wrap(aim - f.yaw)) > (a.arc ?? SYSTEM.lock.sideArc);
   f.actTurned = turned ? 1 : 0;
   if (a.cost) spend(f, a.cost);
   if (f.inv > 0 && f.st !== ST.enter) f.inv = Math.min(f.inv, R.wakeInvincibleAttack);
   if (a.move === "stop" || turned) {
     if (a.glide?.toward === "lever") {
-      const b = basis(w, f, f.mark);
+      const b = toGoal(w, f);
       f.dirX = lx || lz ? lx : b.fx;
       f.dirZ = lx || lz ? lz : b.fz;
     }
@@ -376,11 +390,11 @@ function startMelee(w: World, f: Fighter, link: Link = LINK.none): void {
   f.mk = key;
   f.mSide = side;
   f.mPhase = 0;
-  lockIn(w, f, link, was);
+  lockIn(w, f, link, was, d.green);
   if (link === LINK.route && caught) f.actTrack = 1;
   if (f.inv > 0) f.inv = Math.min(f.inv, R.wakeInvincibleAttack);
   setState(f, ST.act);
-  const b = basis(w, f, f.mark);
+  const b = toGoal(w, f);
   f.yaw = atan2(b.fx, b.fz);
   f.vy = 0;
   if (link) emit(w, "cancel", f, 0, d.id);
@@ -408,10 +422,10 @@ function fork(w: World, f: Fighter, b: Fork, x: number, y: number): void {
   endAction(f);
   f.mk = b.key.slice(b.key.indexOf(".") + 1);
   f.mSide = side;
-  lockIn(w, f, LINK.fork, was);
+  lockIn(w, f, LINK.fork, was, to.green);
   if (caught) f.actTrack = 1;
   if (f.st !== ST.act) setState(f, ST.act);
-  const base = basis(w, f, f.mark);
+  const base = toGoal(w, f);
   f.dirX = base.fx;
   f.dirZ = base.fz;
   setOff(w, f, to);
@@ -614,6 +628,13 @@ function command(w: World, f: Fighter): void {
   startAction(w, f, a, busy && !slip ? (cut ? LINK.cut : LINK.route) : LINK.none, thin);
 }
 
+function roomBefore(f: Fighter, t: Fighter | undefined, x: number, z: number, wide: number): number {
+  if (!t || !alive(t)) return Infinity;
+  const [dx, dz] = [t.x - f.x, t.z - f.z];
+  const along = dx * x + dz * z;
+  return along > 0 && Math.abs(dx * z - dz * x) < wide ? along : Infinity;
+}
+
 function chase(w: World, f: Fighter, speed: number, bend: number, hold = 0, led = true): number {
   const t = bySlot(w, f.mark);
   let ty = led || !f.actTrack ? 0 : f.vy;
@@ -630,7 +651,7 @@ function chase(w: World, f: Fighter, speed: number, bend: number, hold = 0, led 
     }
   }
   f.yaw = atan2(f.dirX, f.dirZ);
-  const v = Math.min(speed, Math.max(0, dist - hold));
+  const v = Math.min(speed, Math.max(0, (f.actTrack && led ? dist : roomBefore(f, t, f.dirX, f.dirZ, hold)) - hold));
   f.vx = f.dirX * v;
   f.vz = f.dirZ * v;
   f.vy = ty;
@@ -653,10 +674,7 @@ function fleeing(w: World, f: Fighter): number {
 function short(w: World, f: Fighter): number {
   const t = bySlot(w, f.mark);
   const v = len2(f.vx, f.vz);
-  if (!t || !limp(t) || v < 0.1) return 1;
-  const [dx, dz] = [t.x - f.x, t.z - f.z];
-  const ahead = (dx * f.vx + dz * f.vz) / v;
-  return ahead > 0 && Math.abs(dx * f.vz - dz * f.vx) / v < G.foe.stop ? clamp((ahead - G.foe.stop) / v, 0, 1) : 1;
+  return t && limp(t) && v >= 0.1 ? clamp((roomBefore(f, t, f.vx / v, f.vz / v, G.foe.stop) - G.foe.stop) / v, 0, 1) : 1;
 }
 
 const tail = (f: Fighter, s: MeleeStage, at: number): MeleeStage => (s.hits && (f.mHits === s.hits - 1 || f.af + s.every! >= at + s.active) ? { ...s, ...s.end } : s);
@@ -677,9 +695,7 @@ function enter(w: World, f: Fighter, d: MeleeDef, stage: number, near: number): 
     if (t && f.actTrack && alive(t) && len2(t.x - f.x, t.z - f.z) <= near && Math.abs(t.y - f.y) < PATH.high) see(f, t);
     else {
       f.actTrack = 0;
-      f.aimX = f.x + sin(f.yaw) * d.hold;
-      f.aimY = f.y;
-      f.aimZ = f.z + cos(f.yaw) * d.hold;
+      lookAhead(f, d.hold);
     }
   }
   if (!d.stages[stage - 1]?.path) f.mTurn = atan2(f.x - f.aimX, f.z - f.aimZ);
@@ -918,7 +934,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     if (d && !f.grounded && (f.af === d.from || f.af === d.from + 1)) {
       const free = g?.toward === "lever";
       if (was < d.from && !free) {
-        const b = basis(w, f, f.mark);
+        const b = toGoal(w, f);
         f.dirX = b.fx;
         f.dirZ = b.fz;
       }
@@ -958,15 +974,15 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         if (away || a.face === "follow") f.yaw = turnTo(f.yaw, aim, G.turn);
       } else {
         if (f.af === g.from) {
-          const b = basis(w, f, f.mark);
+          const b = toGoal(w, f);
           f.dirX = b.fx;
           f.dirZ = b.fz;
         }
         const rise = f.vy;
         const v = g.speed * speedRate(f);
         const upon = f.actTrack === 1 && len2(mark.x - f.x, mark.z - f.z) <= G.foe.stop;
-        const dist = chase(w, f, v, upon ? G.turn : blow?.hits && f.mHits > 0 ? SWING.turn : g.bend ?? G.bend);
-        const ahead = f.actTrack ? (mark.x - f.x) * f.dirX + (mark.z - f.z) * f.dirZ : dist;
+        chase(w, f, v, upon ? G.turn : blow?.hits && f.mHits > 0 ? SWING.turn : g.bend ?? G.bend);
+        const ahead = f.actTrack ? (mark.x - f.x) * f.dirX + (mark.z - f.z) * f.dirZ : roomBefore(f, bySlot(w, f.mark), f.dirX, f.dirZ, G.foe.stop);
         drag(f, clamp((ahead - (d?.gap ?? G.foe.stop)) / v, upon && blow && f.af < blow.start ? 0 : G.foe.brake, 1));
         if (g.lift) {
           const k = (f.af - g.from) / (g.to - g.from);

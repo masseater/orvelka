@@ -17,7 +17,7 @@ export default rules({
   },
   sub: {
     a: wave({ start: 14, total: 42, dmg: 67, ammo: { max: 1, reload: 330 }, speed: 4.4, home: 0.2, radius: 2.2, life: 24, corr: 0.25, down: 2, hit: "knock", from: [0, 12, 6], grow: 0.1, use: { for: "ward", at: [14, 80], weight: 1.2 }, slip: 0.95, face: "snap" }),
-    b: slide({ start: 6, total: 34, ammo: { max: 1, reload: 300 }, weapon: "special", cost: 700, use: { for: "enter", at: [24, 154], weight: 3.4 }, face: "snap", glide: { from: 3, to: 27, speed: 4.2, toward: "enemy", lift: 0, bend: 3 }, without: ["slip"] }),
+    b: slide({ start: 6, total: 34, ammo: { max: 1, reload: 300 }, weapon: "special", cost: 700, use: { for: "enter", at: [24, 154], weight: 3.4 }, face: "snap", green: "turn", glide: { from: 3, to: 27, speed: 4.2, toward: "enemy", lift: 0, bend: 3 }, without: ["slip"] }),
   },
   spShot: spear({
     start: 18, total: 46, dmg: 126, ammo: { max: 1, reload: 480 }, speed: 7.4, home: 0.4, radius: 2, down: 2.5, hit: "stun", from: [3, 14, 6], pierce: true, leave: { shot: "drone", look: "spear", radius: 2.4, hp: 70, life: 540, speed: 0, home: 0, relay: ["spMelee.b"], child: { shot: "spear", dmg: 64, home: 0.6, down: 1.4, corr: 0.2 } }, use: { for: "punish", at: [40, 158], weight: 2.6 }, slip: 0.95, mode: { set: "b", frames: 540 },

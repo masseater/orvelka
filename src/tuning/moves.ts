@@ -20,6 +20,7 @@ export type CutKey = MoveKey | "shot" | "special" | "assist" | "popUp" | "guard"
 export type Cuts = Partial<Record<CutKey, When>>;
 
 export type Facing = "snap" | "follow" | "keep" | "lever" | "arc";
+export type Green = "turn" | "keep";
 
 export type Fells = "always" | "late" | "never" | "must";
 export type HitKind = "stagger" | "knock" | "hard" | "bounce" | "stun" | "pull";
@@ -174,6 +175,7 @@ export interface ActionDef {
   total: number;
   move: "free" | "stop";
   face: Facing;
+  green: Green;
   arc?: number;
   slip?: number;
   glide?: { from: number; to: number; speed: number; toward: "enemy" | "lever" | "ally" | "away"; lift: number; bend?: number };
@@ -211,6 +213,7 @@ export interface MeleeDef {
   bend: number;
   approach: number;
   hold: number;
+  green: Green;
   stages: MeleeStage[];
   auto?: boolean;
   noDash?: boolean;
