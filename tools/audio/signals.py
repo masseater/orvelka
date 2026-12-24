@@ -16,6 +16,7 @@ def thrum(note, seconds, k=1, semi=0.0):
 
 WINCH = "o:chain-winch-sounds/x/winch.zip/winch/winch - Marker #{}.wav"
 TRUMPET = "v:Brass/Trumpet/{0}/Sum_SHTrumpet_{0}_{1}_rr1.wav"
+CLARINET = "v:Woodwinds/Clarinet/stac/DCClar_stac_D5_v3_rr1_sum.wav"
 CLICK = "o:87-clickety-clips/x/Click_Clips.zip/Click_Clips/click{}.wav"
 
 
@@ -164,18 +165,13 @@ def order(i, r):
 
 
 def pip(note, seconds):
-    parts = [
-        take(TRUMPET.format("stac", "C5_v3"), seconds, semi=reach("cornet", note), tail=0.01),
-        take(TRUMPET.format("harmonM-sus", "A4_v1"), seconds, at=0.35, semi=reach("mute", note), tail=0.01),
-        take("f:128910", seconds, at=0.1, semi=reach("clock", note) + 12, tail=0.01),
-    ]
-    shape = [(0, -9), (0.004, 0), (seconds - 0.014, -1), (seconds, -26)]
-    return layer(*[(vol(eq(x, ("hp", 350)), shape), gain) for x, gain in zip(parts, (0, -2, -6))])
+    x = take(CLARINET, seconds, semi=reach("reed", note), tail=0.01)
+    return vol(eq(x, ("hp", 350)), [(0, -9), (0.004, 0), (seconds - 0.014, -1), (seconds, -26)])
 
 
 @sound(-14, 1, 0.07, glue=1.5, drive=1)
 def alertShot(i, r):
-    return pip("D5", 0.06)
+    return pip("D6", 0.06)
 
 
 @sound(-14, 1, 0.17, glue=1.5, drive=1)
