@@ -76,11 +76,11 @@ const SPURT = { slow: 2, span: 2.4 };
 const SHIP = { own: 0.29, other: 0.24, yield: 0.5 };
 const HOLD: Partial<Record<Look, number>> = { tracer: 0.028, missile: 0.07, fin: 0.05, claw: 0.1 };
 const DOCK = { gap: 0.12, watched: 1.3, arm: { rate: 1, gain: 1 }, barrel: { rate: 1.25, gain: 0.7 } } as const;
-const HUGE: Partial<Record<Look, { from: number; rate: number }>> = { claw: { from: 4, rate: 0.76 } };
+const HUGE: Partial<Record<Look, { from: number; rate: number }>> = { claw: { from: 4, rate: 0.76 }, beam: { from: 2, rate: 0.84 }, bolt: { from: 2, rate: 0.84 } };
 const DRUM = { free: 4 };
 const SKIRT = { reach: 15, slack: 1.6, gap: 0.06, least: 0.45, keep: 512 };
 const PARKED: ReadonlySet<string> = new Set(["laser", "mine", "wall", "drone", "fog", "pool"]);
-const BLOW = { accent: 0.6, climb: 0.025, deep: 0.88, body: 0.65 };
+const BLOW = { accent: 0.6, climb: 0.025, deep: 0.12, body: 0.65, solid: 60, most: 110, plain: 0.6, least: 0.15 };
 const BEAT = { topple: 0.05, sever: 0.04, grasp: 0.05, drag: 0.1, held: 0.5 };
 const GRASP = { lift: "clinch", grab: "clinch", drag: "clinch", skewer: "skewer" } as const satisfies Record<Grip["how"], SoundName>;
 const BOUND = { least: 12, full: 44, most: 0.8, gap: 0.15 };
@@ -393,9 +393,10 @@ export class Sound {
         const vast = giant(shot?.spec);
         const loose = shot && shot.on < 0 && actor && Math.hypot(e.x - actor.x, e.z - actor.z) > AFAR.from;
         const rank = !loose ? deed : own ? "afar" : sprung(shot.spec) && mine(shot.target) ? "aimed" : deed;
+        const size = bulk(shot?.spec);
         if (vast) say(vast, e, own ? "own" : "near");
         else if (look === "laser") say("laserOn", e, rank);
-        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look, shot?.spec), e, rank, { rate: heft * (LOAD[source] ?? 1) * bulk(shot?.spec) });
+        else if (this.once(`sh${look}${size}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look, shot?.spec), e, rank, { rate: heft * (LOAD[source] ?? 1) * size });
         break;
       }
       case "seek": {
@@ -408,13 +409,15 @@ export class Sound {
         break;
       }
       case "hit": {
-        if (!this.once(`hit${e.a}`, 0.03)) break;
         const { might, climb, heft: size, shot } = weigh(w, e);
-        const kind = impactOf(e.s, bySlot(w, e.b)?.mStage ?? 0, shot);
-        const edge = !shot && (kind === "cut" || kind === "bash");
         const heavy = size === "heavy";
         const light = size === "light";
-        const rate = !edge ? 1 : heavy ? BLOW.deep : 1 + BLOW.climb * climb;
+        const [fresh, louder] = [this.once(`hit${e.a}`, 0.03), heavy && this.once(`deep${e.a}`, 0.03)];
+        if (!fresh && !louder) break;
+        const kind = impactOf(e.s, bySlot(w, e.b)?.mStage ?? 0, shot);
+        const edge = !shot && (kind === "cut" || kind === "bash");
+        const mass = heavy ? 1 : clamp((might - BLOW.solid) / (BLOW.most - BLOW.solid), 0, BLOW.plain);
+        const rate = edge ? 1 + BLOW.climb * climb * (1 - mass) - BLOW.deep * mass : 1;
         const firm = actor !== undefined && actor.hp > 0 && !isReacting(actor) && armored(actor);
         const dull = firm ? BRACED.dull : 1;
         if (firm && this.once(`brace${e.a}`, BRACED.gap)) say("brace", e, blow);
@@ -431,7 +434,7 @@ export class Sound {
             this.music.dip(heavy ? 0.6 : 0.8, 0.1);
           }
           say(deep ? (kind === "scorch" ? "melt" : "crush") : kind, e, blow, { rate, gain: dull * clamp(0.72 + might / 200, 0.72, 1.15) });
-          if (ours && heavy && edge) say("crush", e, blow, { gain: dull * BLOW.body });
+          if (ours && edge && mass > BLOW.least) say("crush", e, blow, { gain: dull * BLOW.body * mass });
         }
         const held = actor?.grip;
         if ((held || clutches(e.s)) && this.once(`grasp${e.a}`, BEAT.held)) {
@@ -534,6 +537,7 @@ export class Sound {
       case "swing": {
         const from = e.a < 0 ? "near" : deed;
         const blow = actor?.act?.blow;
+        if (actor && meleeOf(actor)?.stages[actor.mStage]?.reach === 0) break;
         say(e.v >= 2 ? "heave" : "swing", e, from, { rate: heft });
         if (blow && !blow.hits && blow.active >= WHIRL.least && blow.arc >= Math.PI) for (const [k, at] of WHIRL.beats.entries()) say("swing", e, from, { rate: heft * (WHIRL.rate + WHIRL.rise * k), gain: WHIRL.gain, at });
         break;

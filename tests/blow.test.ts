@@ -13,6 +13,16 @@ const strung = (machine: number, first: string): Blow[] => {
   const felt = mashed(machine, first);
   return felt.slice(0, felt.findIndex((b) => b.heft === "heavy") + 1);
 };
+const flurried = (machine: number, source: string): Blow[] => {
+  const r = rig([machine, null, 0, null], { dist: 24 });
+  const felt: Blow[] = [];
+  let fallen = false;
+  r.play([`5B*2 5*4 ${"8B*2 8*4 ".repeat(50)}`], 0, (w) => {
+    if (!fallen) felt.push(...w.events.filter((e) => e.t === "hit" && e.b === 0 && e.s === source).map((e) => weigh(w, e)));
+    fallen ||= w.events.some((e) => e.t === "forced");
+  });
+  return felt;
+};
 const [LONG, SHORT] = [(n: number): boolean => n > 1, (n: number): boolean => n === 1].map((fits) =>
   MACHINES.flatMap(({ id, melee: { n } }, i) => (isMelee(n) && fits(n.stages.length) ? [[id, i] as const] : [])));
 const landed = (source: string, v: number, corr: number): Blow => {
@@ -36,6 +46,11 @@ describe("当たりの重さ", () => {
     expect(felt.length).toBeGreaterThan(1);
     expect(new Set(felt.map((b) => `${b.heft} ${b.might}`)).size).toBe(1);
     expect(felt.map((b) => b.heft)).not.toContain("heavy");
+  });
+  it.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の乱舞は、斬っても撃っても、締めの一撃をいちばん重く数える", (id, machine) => {
+    const felt = flurried(machine, `${id}.rush`);
+    expect(felt.length).toBeGreaterThan(3);
+    expect(felt.at(-1)).toMatchObject({ heft: "heavy", might: Math.max(...felt.map((b) => b.might)) });
   });
   it("何度も当たる段は、最後に当たった分だけを重く数える", () => {
     const felt = mashed(machineIndex("kedge"), "6B").slice(0, 3);

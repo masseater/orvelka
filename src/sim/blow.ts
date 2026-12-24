@@ -10,6 +10,7 @@ export interface Blow {
 }
 
 const MIGHTY = 90;
+const FIRM = 60;
 const SLIGHT = 30;
 
 const chain = (s: ShotSpec | undefined): ShotSpec[] => (s ? [s, ...chain(s.child), ...chain(s.leave)] : []);
@@ -40,7 +41,7 @@ function landed(w: World, e: SimEvent, def: ActionDef | MeleeDef | undefined): B
   const from = shot ?? (def && !isMelee(def) ? def.assist?.find((h) => h.blow)?.blow : undefined);
   const before = Math.max(0, (bySlot(w, e.a)?.corr ?? 0) - (from?.corr ?? 0));
   const might = Math.max(e.v, Math.min(from?.dmg ?? 0, e.v / Math.max(SYSTEM.damage.floor, 1 - before)));
-  return { might, climb: 0, heft: might >= MIGHTY ? "heavy" : might < SLIGHT ? "light" : "plain", ...(shot ? { shot } : {}) };
+  return { might, climb: 0, heft: might >= (from?.hit === "hard" ? FIRM : MIGHTY) ? "heavy" : might < SLIGHT ? "light" : "plain", ...(shot ? { shot } : {}) };
 }
 
 export function weigh(w: World, e: SimEvent): Blow {
