@@ -414,10 +414,7 @@ export class Effects {
         break;
       case "skip":
         if (f && !spec(f).skip) this.crash(w, [f.x, f.y, f.z], 0.72, e.a);
-        else if (f) {
-          this.skim(w, [f.x, f.y, f.z], 2.1);
-          kit.quake(f.x, f.y, f.z, 0.45, e.a);
-        }
+        else if (f) this.skim(w, [f.x, f.y, f.z], 2.1);
         break;
       case "morph":
         if (f) this.refit(w, f, e.v > 0);
@@ -429,7 +426,6 @@ export class Effects {
           kit.skirt([f.x, f.y, f.z], 14 * hard, { stage, from: 3, tall: 3.2 * hard, alpha: 0.78, life: 40 * hard });
           kit.debris([f.x, f.y + 0.4, f.z], Math.round(5 * hard), 0.55, f.y, { paint: gain(kit.dust, 0.75), size: 0.34 });
           kit.marks.add(GLOW.disc, { at: [f.x, f.y + 0.3, f.z], size: 3, grow: 1.1 * hard, color: [1.5, 1.35, 1.1], alpha: 0.42, life: 14, spin: 0 });
-          kit.quake(f.x, f.y, f.z, 0.62 * hard, e.a);
         }
         break;
       case "down":
