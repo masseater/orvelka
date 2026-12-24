@@ -1,5 +1,5 @@
 import { BlendMode, type Camera, MaterialBlending, NearestFilter, NoColorSpace, type Node, RenderPipeline, RenderTarget, type Scene, type TextureNode, UnsignedByteType, Vector2, type WebGPURenderer } from "three/webgpu";
-import { clamp, convertToTexture, dot, float, luminance, max, min, mix, mrt, output, pass, sample, screenUV, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4 } from "three/tsl";
+import { clamp, dot, float, luminance, max, min, mix, mrt, output, pass, sample, screenUV, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4 } from "three/tsl";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
@@ -17,7 +17,13 @@ const RESTORE = 5 / 3;
 
 export type Quality = "low" | "mid" | "high";
 
-interface Ends {
+interface Sheet {
+  seen: TextureNode;
+  draw(): void;
+}
+interface Show {
+  rough: Sheet;
+  even: Sheet;
   near: RenderPipeline;
   far: RenderPipeline;
 }
@@ -81,44 +87,62 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
   const framed = (f: F3): F3 => f3(mix(f.mul(float(1).sub(v.mul(0.2))), vec3(0.62, 0.1, 0.16), edge.mul(0.6)));
   const gathers = (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true;
   const lost = uniform(0);
-  const drawn = (of: F3): TextureNode => {
-    const shut = f3(clamp(of, 0, 1).toVar());
-    const t = convertToTexture(vec4(shut, luma(shut)), null, null, { type: UnsignedByteType }) as unknown as TextureNode & (typeof held)[number];
+  const size = new Vector2();
+  const paint = (of: Node<"vec4">): RenderPipeline => {
+    const p = new RenderPipeline(renderer, of);
+    p.outputColorTransform = false;
+    held.push(p);
+    return p;
+  };
+  const blank = (): RenderTarget => {
+    const t = new RenderTarget(1, 1, { depthBuffer: false, colorSpace: NoColorSpace });
     held.push(t);
     return t;
   };
-  const shown = (rough: TextureNode, finish: (f: F3) => F3): Ends => {
-    const even = (): F3 => (gathers ? smooth(rough) : f3((fxaa(rough) as unknown as Node<"vec4">).rgb));
-    const [near, far] = [even(), crisp(drawn(even()), f1(lost))].map((f) => {
-      const p = new RenderPipeline(renderer, vec4(finish(f), 1));
-      p.outputColorTransform = false;
-      held.push(p);
-      return p;
-    });
-    return { near: near!, far: far! };
+  const onto = (target: RenderTarget, p: RenderPipeline): void => {
+    const to = renderer.getRenderTarget();
+    target.setSize(size.x, size.y);
+    renderer.setRenderTarget(target);
+    p.render();
+    renderer.setRenderTarget(to);
   };
-  const main = shown(drawn(f3(c)), framed);
-  const still = new RenderTarget(1, 1, { depthBuffer: false, colorSpace: NoColorSpace });
-  const size = new Vector2();
-  held.push(glow, still);
-  let within: Ends | null = null;
+  const sheet = (of: F3): Sheet => {
+    const shut = f3(clamp(of, 0, 1).toVar());
+    const [target, p] = [blank(), paint(vec4(shut, luma(shut)))];
+    return { seen: texture(target.texture) as unknown as TextureNode, draw: () => onto(target, p) };
+  };
+  const show = (of: F3, finish: (f: F3) => F3): Show => {
+    const rough = sheet(of);
+    const calm = (): F3 => (gathers ? smooth(rough.seen) : f3((fxaa(rough.seen) as unknown as Node<"vec4">).rgb));
+    const even = sheet(calm());
+    return { rough, even, near: paint(vec4(finish(calm()), 1)), far: paint(vec4(finish(crisp(even.seen, f1(lost))), 1)) };
+  };
+  const main = show(f3(c), framed);
+  const still = blank();
+  held.push(glow);
+  let within: Show | null = null;
   if (cut) {
     const seen = texture(still.texture) as unknown as TextureNode;
-    const joined = drawn(f3(cut.compose(figure, scenePass.getTextureNode("normal") as unknown as TextureNode, seen).rgb));
-    within = shown(joined, (f) => f3(mix((seen.sample(screenUV) as unknown as Node<"vec4">).rgb, f, clamp((cut.mute as unknown as F1).mul(20), 0, 1))));
+    const joined = f3(cut.compose(figure, scenePass.getTextureNode("normal") as unknown as TextureNode, seen).rgb);
+    within = show(joined, (f) => f3(mix((seen.sample(screenUV) as unknown as Node<"vec4">).rgb, f, clamp((cut.mute as unknown as F1).mul(20), 0, 1))));
   }
-  const draw = (e: Ends): void => {
+  const lay = ({ rough, even, near, far }: Show): RenderPipeline => {
     fit(camera, renderer.getDrawingBufferSize(size).y);
-    (lost.value ? e.far : e.near).render();
+    rough.draw();
+    if (!lost.value) return near;
+    even.draw();
+    return far;
   };
   const hold = (): void => {
-    renderer.getDrawingBufferSize(size);
-    still.setSize(size.x, size.y);
-    const to = renderer.getRenderTarget();
-    renderer.setRenderTarget(still);
-    draw(main);
-    renderer.setRenderTarget(to);
-    draw(main);
+    const end = lay(main);
+    onto(still, end);
+    end.render();
+  };
+  const ready = (s: Show): void => {
+    lay(s);
+    s.even.draw();
+    s.far.render();
+    s.near.render();
   };
   return {
     get scale() {
@@ -127,19 +151,17 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
     set scale(to: number) {
       lost.value = (1 - to) * RESTORE;
     },
-    render: () => draw(main),
+    render: () => lay(main).render(),
     warm() {
       if (within) {
         hold();
-        within.far.render();
-        within.near.render();
+        ready(within);
         (renderer as WebGPURenderer & { updateFrame(): void }).updateFrame();
       }
-      main.far.render();
-      main.near.render();
+      ready(main);
     },
     hold,
-    insert: () => within && draw(within),
+    insert: () => within && lay(within).render(),
     prepare: () => scenePass.compileAsync(renderer), hurt: hurt as unknown as { value: number }, dispose: () => held.forEach((h) => h.dispose()),
   };
 }

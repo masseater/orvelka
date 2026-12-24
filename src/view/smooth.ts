@@ -51,7 +51,7 @@ export function smooth(rough: TextureNode): F3 {
             done.assign(abs(off).greaterThanEqual(enough));
           });
         }
-        If(done.not(), () => far.addAssign(BEYOND));
+        If(done.not(), () => void far.addAssign(BEYOND));
         return { far, off };
       };
       const [p, q] = [walk(1), walk(-1)];
