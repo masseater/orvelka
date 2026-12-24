@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { ST, type SimEvent, createWorld } from "../../src/sim/state.ts";
+import { ST, type SimEvent, type World, createWorld } from "../../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../../src/sim/world.ts";
 import { Bout, type BoutPlan, STEP } from "../../src/net/bout.ts";
 import type { Room } from "../../src/net/room.ts";
-import { AUTO, SEATS } from "../../src/net/timeline.ts";
+import { AUTO, SEATS, type Timeline } from "../../src/net/timeline.ts";
+import { Show } from "../../src/net/show.ts";
 import { Voyage, pace } from "../../src/net/voyage.ts";
 import { type Glimpse, Sailor } from "./sailor.ts";
 import { abroad, fibre, finish, phone, voyage, wifi } from "./voyage.ts";
@@ -54,12 +55,12 @@ function leaps(seen: Glimpse[]): number[] {
 }
 
 describe("画面へ渡す試合", () => {
-  test.each([["光回線", fibre, 2], ["スマホ回線", phone, 3], ["海外", abroad, 4]] as const)("%s で、撃墜と決着はちょうど1回ずつ伝わり、ほかの出来事も二重に出ない", (_, weather, delay) => {
+  test.each([["光回線", fibre, 2], ["スマホ回線", phone, 3], ["海外", abroad, 4]] as const)("%s で、撃墜と再出撃と決着はちょうど1回ずつ伝わり、ほかの出来事も二重に出ない", (_, weather, delay) => {
     const v = voyage(201, weather, 4, { sight: true, delay });
     finish(v);
     for (const c of v.crew) {
       expect(truth(c).hash).toBe(c.endings[0]!.hash);
-      expect(compare(c, ["kill", "over"])).toEqual({ all: truth(c).list.filter((h) => /^(kill|over) /.test(h.key)).length, missed: 0, extra: 0 });
+      expect(compare(c, ["kill", "spawn", "over"])).toEqual({ all: truth(c).list.filter((h) => /^(kill|spawn|over) /.test(h.key)).length, missed: 0, extra: 0 });
       const rest = compare(c, ["shoot", "hit", "burst", "land", "dash", "step"]);
       expect(rest.all).toBeGreaterThan(400);
       expect(rest.missed / rest.all).toBeLessThan(0.01);
@@ -89,6 +90,23 @@ describe("画面へ渡す試合", () => {
         expect(g.gauge[0]! <= was.gauge[0]! && g.gauge[1]! <= was.gauge[1]!).toBe(true);
       }
     }
+  });
+
+  test("再出撃は、場所が決まってから見せる", () => {
+    const setup = { stage: 0, seed: 5, slots: [{ machine: 0, burst: 0 as const }, null, null, null] };
+    const show = new Show(setup);
+    const at = (frame: number, st: World["fighters"][number]["st"], x: number): World => {
+      const w = createWorld(setup);
+      w.frame = frame;
+      Object.assign(w.fighters[0]!, { st, x, deaths: 1 });
+      return w;
+    };
+    const turn = (now: World, settled: World): void => show.turn({ worldAt: (f: number) => (f === now.frame ? now : undefined), settled, base: settled.frame, news: () => Number.POSITIVE_INFINITY, events: () => [] } as unknown as Timeline, now.frame, () => 0);
+    turn(at(1, ST.dead, 0), at(1, ST.dead, 0));
+    turn(at(2, ST.enter, 100), at(1, ST.dead, 0));
+    expect(show.world.fighters[0]).toMatchObject({ st: ST.dead, x: 0 });
+    turn(at(3, ST.enter, -90), at(2, ST.enter, -90));
+    expect(show.world.fighters[0]).toMatchObject({ st: ST.enter, x: -90 });
   });
 
   test("観戦では、確定したコマだけが1コマずつ流れる", () => {

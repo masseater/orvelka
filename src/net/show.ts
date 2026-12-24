@@ -12,10 +12,10 @@ const EASE = 0.18;
 const MOST = 2;
 const PATIENT = 12;
 const WAITS: Record<SimEvent["t"], "settled" | "input" | null> = {
-  kill: "settled", over: "settled",
+  kill: "settled", spawn: "settled", over: "settled",
   jump: "input", land: "input", charge: "input", mode: "input", swing: "input", cancel: "input", wake: "input", empty: "input", call: "input", morph: "input", skip: "input", ukemi: "input",
   shoot: null, hit: null, guard: null, deflect: null, blast: null, wall: null, step: null, dash: null, clash: null, down: null, forced: null, burst: null, burstEnd: null, search: null,
-  counter: null, tow: null, spawn: null, order: null, cut: null, super: null, fizzle: null, leave: null,
+  counter: null, tow: null, order: null, cut: null, super: null, fizzle: null, leave: null,
 };
 
 interface Drift {
@@ -52,10 +52,12 @@ export class Show {
     let open = false;
     next.fighters = next.fighters.map((f) => {
       const was = bySlot(this.world, f.slot)!;
-      if (f.st === ST.dead && was.st !== ST.dead && !leapt && bySlot(settled, f.slot)!.deaths < f.deaths) {
+      const sure = bySlot(settled, f.slot)!;
+      if (f.st === ST.dead && was.st !== ST.dead && !leapt && sure.deaths < f.deaths) {
         open = true;
         return { ...was, hp: 0 };
       }
+      if (f.st !== ST.dead && was.st === ST.dead && !leapt && sure.st === ST.dead) return { ...was };
       this.steer(next, f, was, before && bySlot(before, f.slot), leapt);
       return f;
     });
