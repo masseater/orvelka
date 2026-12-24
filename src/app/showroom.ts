@@ -47,6 +47,12 @@ interface Want {
   machine: number | null;
 }
 
+export interface Vantage {
+  shift: number;
+  rise: number;
+  near: number;
+}
+
 const FADE = 130;
 const rest = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -65,9 +71,7 @@ export class Showroom {
   private last = 0;
   private turn = 0.5;
   private key = "";
-  shift = 0.21;
-  rise = 0;
-  near = 62;
+  vantage: Vantage = { shift: 0.21, rise: 0, near: 62 };
   edge = 0;
 
   constructor(private renderer: WebGPURenderer, private save: SaveData, stage: number, private host: HTMLElement) {
@@ -220,8 +224,8 @@ export class Showroom {
     this.host.classList.remove("dim");
   }
 
-  private framing(w: number, h: number): { shift: number; rise: number; near: number } {
-    if (!this.edge) return this;
+  private framing(w: number, h: number): Vantage {
+    if (!this.edge) return this.vantage;
     const room = (w - this.edge) / h;
     return room < SLIM ? { shift: 0.1, rise: 0, near: 62 } : { shift: this.edge / w / 2, rise: -0.05, near: Math.min(130, Math.max(62, 46 / room)) };
   }

@@ -4,7 +4,7 @@ import { ACTIONS, DEVICES, defaultBindings } from "../src/app/devices.ts";
 import { ANY, type Form, ROSTER, formOf, hand, sortie } from "../src/app/form.ts";
 import { type Cast, Lots } from "../src/app/lots.ts";
 import { REV } from "../src/app/rev.ts";
-import { KEPT, RECENT, type SaveData, type SavedReplay, type Shelf, SCALES, load, packWords, parse, replayOf, store, trim, unpackWords, wipe } from "../src/app/save.ts";
+import { KEPT, RECENT, type SaveData, type SavedReplay, type Shelf, SCALES, load, packWords, saveOf, replayOf, store, trim, unpackWords, wipe } from "../src/app/save.ts";
 
 const KEY = "orvelka.save.v1";
 class Drawer implements Shelf {
@@ -46,8 +46,8 @@ describe("壊れたセーブ", () => {
   });
 
   it("文字化け、空、別の形でも始められる", () => {
-    for (const raw of ["", "{", "null", "[]", "3", '"x"', '{"settings":[],"bindings":null,"replays":{}}']) expect(from(raw), raw).toEqual(parse(null));
-    expect(load(null)).toEqual(parse(null));
+    for (const raw of ["", "{", "null", "[]", "3", '"x"', '{"settings":[],"bindings":null,"replays":{}}']) expect(from(raw), raw).toEqual(saveOf(null));
+    expect(load(null)).toEqual(saveOf(null));
   });
 
   it("でたらめに壊した2000通りを読んでも落ちず、もう一度読んでも同じ値になる", () => {
@@ -60,10 +60,10 @@ describe("壊れたセーブ", () => {
       if (typeof v === "object" && v) return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, spoil(x)]));
       return v;
     };
-    const base = { ...parse(null), course: { shoal: 2 }, lessons: { dash: 1 }, last: { ...formOf({}) }, replays: [replay(), replay({ kept: false })] };
+    const base = { ...saveOf(null), course: { shoal: 2 }, lessons: { dash: 1 }, last: { ...formOf({}) }, replays: [replay(), replay({ kept: false })] };
     for (let i = 0; i < 2000; i++) {
-      const d = parse(spoil(base));
-      expect(parse(JSON.parse(JSON.stringify(d)))).toEqual(d);
+      const d = saveOf(spoil(base));
+      expect(saveOf(JSON.parse(JSON.stringify(d)))).toEqual(d);
       expect(SCALES).toContain(d.settings.scale);
       for (const id of DEVICES) {
         const used = ACTIONS.map((a) => d.bindings[id][a]).filter(Boolean);
@@ -95,7 +95,7 @@ describe("キーの配置の引き継ぎ", () => {
 
 describe("書き込み", () => {
   it("入りきらないときは、残すと決めていないリプレイの古い方から減らす", () => {
-    const d = parse(null);
+    const d = saveOf(null);
     d.replays = [replay({ at: 4, kept: false }), replay({ at: 3 }), replay({ at: 2, kept: false }), replay({ at: 1 })];
     const full = JSON.stringify(d).length;
     expect(store(d, new Drawer(full))).toBe("kept");
@@ -104,7 +104,7 @@ describe("書き込み", () => {
   });
 
   it("保存できない環境では、手元のリプレイを減らさない", () => {
-    const d = parse(null);
+    const d = saveOf(null);
     d.replays = [replay()];
     expect(store(d, new Drawer(0))).toBe("blocked");
     expect(store(d, null)).toBe("blocked");
@@ -113,7 +113,7 @@ describe("書き込み", () => {
 
   it("全て消しても、同じ場所にある別のアプリの保存は残る", () => {
     const shelf = new Drawer();
-    store(parse(null), shelf);
+    store(saveOf(null), shelf);
     wipe(shelf);
     expect([...shelf.box.keys()]).toEqual(["other.app"]);
   });

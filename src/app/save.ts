@@ -164,7 +164,7 @@ export function trim(list: readonly SavedReplay[]): SavedReplay[] {
   return list.filter((r) => (r.kept ? kept++ < KEPT : recent++ < RECENT));
 }
 
-export function parse(raw: unknown): SaveData {
+export function saveOf(raw: unknown): SaveData {
   const d = loose(raw);
   const last = loose(d["last"]);
   return {
@@ -190,9 +190,9 @@ const local = (): Shelf | null => {
 
 export function load(shelf: Shelf | null = local()): SaveData {
   try {
-    return parse(JSON.parse(shelf?.getItem(KEY) ?? "null"));
+    return saveOf(JSON.parse(shelf?.getItem(KEY) ?? "null"));
   } catch {
-    return parse(null);
+    return saveOf(null);
   }
 }
 

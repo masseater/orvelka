@@ -10,7 +10,7 @@ import type { Live, MatchConfig } from "../src/app/match.ts";
 import { type Frame, Menu, type Row } from "../src/app/menu.ts";
 import { Party } from "../src/app/party.ts";
 import { REV } from "../src/app/rev.ts";
-import { type SaveData, type SavedReplay, packWords, parse, trim } from "../src/app/save.ts";
+import { type SaveData, type SavedReplay, packWords, saveOf, trim } from "../src/app/save.ts";
 import type { App, Desk } from "../src/app/screens/app.ts";
 import { measured } from "../src/app/screens/bench.ts";
 import { drilled } from "../src/app/screens/drills.ts";
@@ -51,7 +51,7 @@ function fight(cfg: MatchConfig, frames = 700): Outcome {
 const PAD: PadLike = { id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)", index: 0, connected: true, mapping: "standard", axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
 
 class Stage implements App {
-  readonly save: SaveData = parse(null);
+  readonly save: SaveData = saveOf(null);
   readonly form: Form = formOf({});
   readonly lots: Lots;
   readonly menu = new Menu(() => undefined);
@@ -248,7 +248,7 @@ describe("全ての画面", () => {
       if (menu.row) rows.add(`${menu.page}/${menu.row.id}`);
       if (i % 50) continue;
       expect(formOf({ ...s.form })).toEqual(s.form);
-      expect(parse(JSON.parse(JSON.stringify(s.save)))).toEqual(JSON.parse(JSON.stringify(s.save)));
+      expect(saveOf(JSON.parse(JSON.stringify(s.save)))).toEqual(JSON.parse(JSON.stringify(s.save)));
     }
     expect([...pages].sort()).toEqual(["bench", "binds", "courses", "drilled", "drills", "guide", "home", "online", "pause", "replay", "replays", "result", "room", "rules", "settings", "setup", "title"]);
     expect(new Set(s.played)).toEqual(new Set([...s.played, "tag", "solo", "pair", "training", "replay", "clip", "live"]));

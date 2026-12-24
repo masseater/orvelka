@@ -141,7 +141,7 @@ export function keysPanel(name: string, note: string, keys: readonly (readonly [
   return { kind: "spec", html: `<header><b>${esc(name)}</b></header><p>${esc(note)}</p><dl class="keys">${keys.map(([a, k]) => `<dt>${a}</dt><dd><kbd>${esc(k)}</kbd></dd>`).join("")}</dl>` };
 }
 
-export interface Seat {
+export interface Chair {
   who: string;
   machine: string;
   cost: number | null;
@@ -149,7 +149,7 @@ export interface Seat {
   mind: string;
 }
 
-export function lineupPanel(own: readonly Seat[], foes: readonly Seat[], place: string): Panel {
-  const side = (name: string, kind: string, list: readonly Seat[]): string => `<section class="${kind}"><h2>${name}</h2>${list.map((s) => `<div><b>${esc(s.machine)}</b><span class="draft">${s.cost ?? "?"}</span><small>${esc([s.who, s.mind, s.burst].filter(Boolean).join("  "))}</small></div>`).join("")}</section>`;
+export function lineupPanel(own: readonly Chair[], foes: readonly Chair[], place: string): Panel {
+  const side = (name: string, kind: string, list: readonly Chair[]): string => `<section class="${kind}"><h2>${name}</h2>${list.map((s) => `<div><b>${esc(s.machine)}</b><span class="draft">${s.cost ?? "?"}</span><small>${esc([s.who, s.mind, s.burst].filter(Boolean).join("  "))}</small></div>`).join("")}</section>`;
   return { kind: "spec lineup", html: `${side("自軍", "own", own)}${side("敵軍", "foe", foes)}<p>${place}</p>` };
 }
