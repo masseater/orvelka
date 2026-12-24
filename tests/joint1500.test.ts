@@ -1,3 +1,3 @@
-import { overlaps } from "./clip.ts";
+import { drills } from "./clip.ts";
 
-overlaps(1500);
+drills(1500);

@@ -61,7 +61,7 @@ export class Watch {
   }
 }
 
-const label = (f: { st: number; mk: string; mStage: number; mPhase: number; af: number; sf: number; act: { id: string } | null; grounded: number }): string =>
+export const sceneOf = (f: { st: number; mk: string; mStage: number; mPhase: number; af: number; sf: number; act: { id: string } | null; grounded: number }): string =>
   `${NAME[f.st]}${f.grounded ? "" : "^"}${f.mk ? `:${f.mk}${f.mStage}.${f.mPhase}@${f.af}` : f.act ? `:${f.act.id}@${f.af}` : `@${f.sf}`}`;
 
 export function scripted(machine: number, script: string, o: { dist?: number; extra?: number; foe?: string; rival?: number } = {}): Watch {
@@ -75,7 +75,7 @@ export function scripted(machine: number, script: string, o: { dist?: number; ex
     stepWorld(w, [words[i] ?? NEUTRAL, NEUTRAL, other[i] ?? NEUTRAL, NEUTRAL]);
     actor.tick(w, f);
     actor.place(w, f, 1);
-    watch.take(label(f), f.stop > 0);
+    watch.take(sceneOf(f), f.stop > 0);
   }
   return watch;
 }

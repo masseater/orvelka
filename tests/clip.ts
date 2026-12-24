@@ -1,5 +1,5 @@
 import { writeFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { beforeAll, describe, expect, test } from "vitest";
 import { Matrix4, Triangle, Vector3 } from "three/webgpu";
 import { fold } from "../src/mech/craft.ts";
 import { ST, createFighter } from "../src/sim/state.ts";
@@ -7,6 +7,7 @@ import { STAGES } from "../src/sim/stage.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import { Actor } from "../src/view/actor.ts";
 import { exercise } from "./exercise.ts";
+import { Seismograph, tremors } from "./tremor.ts";
 
 interface Shell {
   bone: number;
@@ -36,6 +37,11 @@ export interface Clip {
   state: string;
 }
 
+const EVERY = 7;
+const CALM: Record<string, number> = {
+  halyard: 410, cutwater: 580, bollard: 210, kedge: 680, fresnel: 470, fid: 450, sextant: 240, harpoon: 990,
+  fender: 320, foghorn: 280, limpet: 300, semaphore: 680, ballast: 540, skipjack: 710, outrigger: 230,
+};
 const RAYS = [new Vector3(0.0137, 0.9998, 0.0091), new Vector3(0.9997, 0.0113, 0.0171), new Vector3(0.0157, 0.0121, 0.9997)];
 
 function gridOf(tri: Float32Array, d: Vector3): Grid {
@@ -147,8 +153,9 @@ function depthIn(p: Vector3, s: Shell): number {
   return near;
 }
 
-export function clips(machine: number, every = 7): Clip[] {
+function drill(machine: number): { clips: Clip[]; shake: number } {
   const actor = new Actor(0, createFighter(0, { machine, burst: 0 }, STAGES[0]!));
+  const needle = new Seismograph(MACHINES[machine]!.id, actor);
   const parts = shells(actor);
   const names = actor.rig.model.bones.map((b) => b.name);
   const bones = names.map((n) => actor.rig.bones[n]!);
@@ -195,20 +202,30 @@ export function clips(machine: number, every = 7): Clip[] {
   }
   exercise(machine, (w, f, beat, n) => {
     actor.tick(w, f);
-    if (n % every || f.st === ST.dead || (f.fold > 0 && f.fold < SYSTEM.morph.fold)) return;
-    actor.place(w, f, 1);
+    needle.take(w, f, beat, n);
+    if (n % EVERY || f.st === ST.dead || (f.fold > 0 && f.fold < SYSTEM.morph.fold)) return;
     poses++;
     scan(`${beat} ${f.mk ? `${f.mk}${f.mStage}@` : ""}${f.act || f.mk ? f.af : f.sf}`, f.fold ? "craft" : "human");
   });
-  return [...found.values()].map((e) => ({ pair: e.pair, parts: `${e.parts} rest=${e.base.toFixed(2)}`, depth: +e.depth.toFixed(2), often: +(e.n / poses).toFixed(2), state: e.state })).sort((p, q) => q.depth * q.often - p.depth * p.often);
+  const list = [...found.values()].map((e) => ({ pair: e.pair, parts: `${e.parts} rest=${e.base.toFixed(2)}`, depth: +e.depth.toFixed(2), often: +(e.n / poses).toFixed(2), state: e.state }));
+  return { clips: list.sort((p, q) => q.depth * q.often - p.depth * p.often), shake: needle.read().shake };
 }
 
-export const overlaps = (cost: number): void => {
+export const drills = (cost: number): void => {
   const list = MACHINES.flatMap((m, i) => (m.cost === cost && !m.draft ? [[m.name, m.id, i] as const] : []));
-  test.each(list)("%s の装甲と武器は、演習のどの姿勢でも0.7(全高の約4%)より深くめり込まず、0.45を超えるのは全姿勢の2%まで", (_, id, i) => {
-    const all = clips(i);
-    if (process.env.CLIP) writeFileSync(`${process.env.CLIP}/${id}.json`, JSON.stringify(all.filter((c) => c.depth > 0.3), null, 1));
-    const over = all.filter((c) => c.depth > 0.7 || (c.depth > 0.45 && c.often > 0.02));
-    expect(over.map((c) => `${c.pair} ${c.depth} ${c.often} ${c.state}`)).toEqual([]);
-  }, 120000);
+  describe.each(list)("%s の演習", (_, id, i) => {
+    let seen: ReturnType<typeof drill>;
+    beforeAll(() => {
+      seen = drill(i);
+    }, 120000);
+    test("装甲と武器は、どの姿勢でも0.7(全高の約4%)より深くめり込まず、0.45を超えるのは全姿勢の2%まで", () => {
+      if (process.env.CLIP) writeFileSync(`${process.env.CLIP}/${id}.json`, JSON.stringify(seen.clips.filter((c) => c.depth > 0.3), null, 1));
+      const over = seen.clips.filter((c) => c.depth > 0.7 || (c.depth > 0.45 && c.often > 0.02));
+      expect(over.map((c) => `${c.pair} ${c.depth} ${c.often} ${c.state}`)).toEqual([]);
+    });
+    test("どの部位も、細かく震えない", () => {
+      const over = seen.shake > CALM[id]! ? [`${seen.shake.toFixed(0)} > ${CALM[id]}`, ...tremors(i).rows.slice(0, 12).map((r) => `${r.bone} ${r.size.toFixed(2)} ${r.layer} ${r.beat} ${r.from}-${r.to}`)] : [];
+      expect(over).toEqual([]);
+    }, 120000);
+  });
 };
