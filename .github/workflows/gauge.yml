@@ -1,4 +1,4 @@
-name: speed
+name: gauge
 
 on:
   push:
@@ -11,16 +11,12 @@ defaults:
     shell: bash
 
 jobs:
-  speed:
-    strategy:
-      fail-fast: false
-      matrix:
-        take: [1, 2]
+  gauge:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - run: |
-          for pair in "me $GITHUB_SHA" "was aac76669cc7e2650eab5e2fea777c80da865fccc" "now 1fa670f0e6f88f20b5e9ffb0c4685d0edc62b0a0"; do
+          for pair in "me $GITHUB_SHA" "site 5d996900b9d10dc743eacb56e747fca0da6635be"; do
             read -r dir sha <<< "$pair"
             git init -q "$dir"
             git -C "$dir" fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$sha"
@@ -32,9 +28,6 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: |
-          for v in was now was now was now; do
-            echo "■ $v $(node me/speed.mjs $v | grep meanFps | sed 's/.*"meanFps":\([0-9.]*\),"lowFps":\([0-9.]*\).*"CPU","\([0-9.]*\) MS".*/平均 \1 下位1% \2 CPU \3/')"
-          done
+      - run: node me/gauge.mjs site
         env:
           CHANNEL: chrome
