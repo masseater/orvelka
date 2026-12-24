@@ -7,6 +7,7 @@ import { CREW, type Member, type Table, type Wish, admit, agree, closeBout, dism
 import type { Pass } from "./timeline.ts";
 import type { Probe, Wire } from "./wire.ts";
 
+const DOUBT = { bout: 200, rest: 2500 };
 const HEARS = { bout: 500, rest: 2500 };
 const FAINT = { bout: 600, rest: 3000 };
 const LOST = { bout: 1200, rest: 6000 };
@@ -14,7 +15,6 @@ const GONE = 8000;
 const TURN = 250;
 const RELAY = 300;
 const SWIFT = 600;
-const DOUBT = 10000;
 const AGAIN = 1000;
 const HEFT = { player: [16, 256], spectator: [1, 2] } as const;
 const SLACK = 60;
@@ -52,6 +52,13 @@ interface Sign {
   beat: number;
 }
 
+interface Absence {
+  at: number;
+  serial: number;
+  silent: boolean;
+  proof: boolean | null;
+}
+
 export interface RoomOptions {
   rev: number;
   name: string;
@@ -82,8 +89,7 @@ export class Room {
   private toldAt = Number.NEGATIVE_INFINITY;
   private probe: Probe | null = null;
   private probedAt = 0;
-  private missed: readonly number[] = [];
-  private doubtAt = Number.NEGATIVE_INFINITY;
+  private readonly absent = new Map<number, Absence>();
   private flock: readonly number[] = [];
   private vowed = false;
   private poll = { at: Number.NaN, beat: 0 };
@@ -190,24 +196,22 @@ export class Room {
     return (bout?.seats ?? seats.map((q) => q.no)).includes(no);
   }
 
-  private get absent(): number[] {
-    const due = this.table!.bout ? this.others.filter((m) => !this.parted(m.no)).map((m) => m.no) : [];
-    if (this.reigning) return due.filter((no) => !this.flock.includes(no));
-    const lost = due.filter((no) => this.quiet(no) > HEARS[this.pace]);
-    return due.length && !lost.includes(this.host) && this.options.now() - this.beatAt > HEARS[this.pace] ? [...lost, this.host] : lost;
+  private get proof(): boolean | null {
+    const proofs = [...this.absent.values()].map((a) => a.proof);
+    return proofs.includes(false) ? false : proofs.includes(null) || !proofs.length ? null : true;
   }
 
   private ponder(now: number): void {
     const { absent } = this;
-    if (!absent.length) this.probe = null;
-    else if (!this.probe || absent.some((no) => !this.missed.includes(no))) this.inquire(now);
-    this.missed = absent;
-    if (this.probe && !this.probe.alive && now - this.probedAt >= SWIFT) this.doubtAt = now;
-  }
-
-  private absolve(): void {
-    this.probe = null;
-    this.doubtAt = Number.NEGATIVE_INFINITY;
+    const { serial, bout } = this.table!;
+    const due = this.others.filter((m) => !this.parted(m.no)).map((m) => m.no);
+    const away = new Map(due.map((no) => [no, this.quiet(no) > DOUBT[this.pace]] as const).filter(([no, silent]) => silent || !this.signs.get(no)!.hears));
+    for (const [no, a] of absent) if (!away.has(no) && (this.member(no) || a.serial !== serial)) absent.delete(no);
+    const fresh = [...away].filter(([no, silent]) => !absent.has(no) || (silent && !absent.get(no)!.silent));
+    for (const [no, silent] of fresh) absent.set(no, { at: now, serial, silent, proof: null });
+    if (!bout || !away.size) this.probe = null;
+    else if (!this.probe || fresh.length) this.inquire(now);
+    for (const a of absent.values()) a.proof ??= this.online ?? (this.probe && now - a.at >= SWIFT ? false : null);
   }
 
   private inquire(now: number): void {
@@ -216,7 +220,7 @@ export class Room {
   }
 
   private worth(near: readonly number[]): number {
-    const proven = (this.online ?? near.length > 0) && this.options.now() - this.doubtAt > DOUBT;
+    const proven = this.proof ?? near.length > 0;
     const heft = (no: number): number => HEFT[this.seated(no) ? "player" : "spectator"][Number(proven) as 0 | 1];
     const short = this.closed && !this.bout!.over;
     return near.reduce((sum, no) => sum + heft(no), short || !Number.isNaN(this.rousedAt) ? 0 : heft(this.no));
@@ -389,7 +393,7 @@ export class Room {
     const cost = this.place - parting(this.line!, line, this.table!.serial);
     if (!this.me) return true;
     if (!this.reigning) return cost <= SLACK;
-    return (!!this.table!.bout && cost <= GRACE) || this.outvoted(line, now);
+    return (!!this.table!.bout && cost <= GRACE && !this.proof) || this.outvoted(line, now);
   }
 
   private outvoted(line: Line, now: number): boolean {
@@ -412,7 +416,8 @@ export class Room {
     this.stale = true;
     this.beat = this.since = 0;
     this.beatAt = this.options.now();
-    this.absolve();
+    this.probe = null;
+    this.absent.clear();
     this.poll.at = Number.NaN;
     for (const s of this.signs.values()) s.hears = false;
   }
@@ -716,7 +721,6 @@ export class Room {
     const beat = r.count();
     if (agreed && !this.reigning && beat > this.beat) {
       this.beat = beat;
-      if (now - this.beatAt > HEARS[this.pace]) this.absolve();
       this.beatAt = now;
       if (now - this.rousedAt > LOST.bout) this.rousedAt = Number.NaN;
     }

@@ -180,13 +180,89 @@ test.each([3, 4])("%i人の途中で、同じ家にいるまとめ役ともう1�
   }
 });
 
-test.each([3, 4])("%i人の途中で、同じ家にいるまとめ役ともう1人が、1秒前後だけ外と切れても、戻って0.3秒で全員が同じ人に従い、続けていた人の操作は15コマまでしか消えない", (n) => {
-  for (const last of [900, 1100, 1300]) {
+test.each([3, 4])("%i人の途中で、同じ家にいるまとめ役ともう1人が、1秒前後だけ外と切れても、戻って0.3秒で全員が同じ人に従い、続けていた人の操作は消えない", (n) => {
+  for (const last of [700, 900, 1100, 1300]) {
     const v = voyage(251, wifi, n);
     v.underway(9000, () => house(v, v.crew.slice(0, 2), last));
     v.underway(9000 + last + 300, () => expect(united(v.crew), `${last}`).toBe(true));
     v.sea.sail(6000 + 9000 + last + 5000);
-    for (const c of v.crew.slice(2)) expect(dropped(c, seatOf(c)), `${last}`).toBeLessThanOrEqual(15);
+    for (const c of v.crew.slice(2)) expect(dropped(c, seatOf(c)), `${last}`).toBe(0);
+  }
+});
+
+test.each([1500, 2100, 6700, 12000])("3人の途中で、同じ家にいる2人が、互いにはつながったまま外とだけ%iミリ秒切れても、1人で続けたまとめ役の試合は巻き戻らず、入力も消えない", (last) => {
+  for (const seed of [251, 252]) {
+    const v = voyage(seed, wifi, 3);
+    const [host, ...pair] = v.crew;
+    v.underway(9000, () => house(v, pair, last));
+    v.sea.sail(6000 + 9000 + last + 5000);
+    expect([host!.fell, dropped(host!, seatOf(host!)), united(v.crew)], `${seed}`).toEqual([0, 0, true]);
+  }
+});
+
+test.each([["まとめ役でない2人", [1, 2]], ["まとめ役のいる2人", [0, 1]]] as const)("同じ家にいる%sの回線が、どちらの側も決着したあとで戻っても、1人で続けた人の結果は変わらない", (_, pair) => {
+  const v = voyage(255, wifi, 3, { sight: true });
+  const inside = pair.map((i) => v.crew[i]!);
+  const alone = v.crew.find((c) => !inside.includes(c))!;
+  v.underway(9000, () => house(v, inside, 1e9));
+  expect(v.sea.sail(200000, () => v.crew.every((c) => c.endings.length))).toBe(true);
+  v.sea.sail(v.sea.now + 12000);
+  const [end] = alone.endings;
+  for (const c of inside) v.sea.heal(c.id);
+  v.sea.sail(v.sea.now + 8000);
+  expect([alone.fell, alone.endings, united(v.crew)]).toEqual([0, [end], true]);
+  expect(inside.map((c) => c.endings.at(-1)!.hash)).toEqual(inside.map(() => end!.hash));
+});
+
+test.each([["まとめ役でない2人", [1, 2]], ["まとめ役のいる2人", [0, 1]]] as const)("同じ家にいる%sが、回線の切れたまま決着して次の試合を始め、その途中で戻っても、始めた試合は巻き戻らない", (_, pair) => {
+  const v = voyage(255, wifi, 3);
+  const inside = pair.map((i) => v.crew[i]!);
+  v.underway(9000, () => house(v, inside, 1e9));
+  expect(v.sea.sail(200000, () => v.crew.every((c) => c.endings.length && !c.room.table!.bout))).toBe(true);
+  v.sea.sail(v.sea.now + 9000);
+  for (const c of inside) c.wish({ do: "ready", ready: true });
+  expect(v.sea.sail(v.sea.now + 20000, () => inside.every((c) => c.room.running && c.room.bout!.final > 600))).toBe(true);
+  const next = inside[0]!.room.table!.bout!.id;
+  for (const c of inside) {
+    c.fell = 0;
+    v.sea.heal(c.id);
+  }
+  v.sea.sail(v.sea.now + 6000);
+  expect(inside.map((c) => c.fell)).toEqual([0, 0]);
+  expect(v.crew.map((c) => c.room.table!.bout?.id)).toEqual([next, next, next]);
+  expect(united(v.crew)).toBe(true);
+});
+
+test("3人の途中で、切れていた人が戻ってまとめ役が記録をまとめ直した直後に、その2人の家の回線が切れても、1人で続けた人の試合は巻き戻らない", () => {
+  for (const seed of [257, 258]) for (const gap of [20, 30, 40]) {
+    const v = voyage(seed, wifi, 3);
+    const [host, late, alone] = v.crew;
+    for (const o of [host!, alone!]) {
+      v.sea.set(o.id, late!.id, { delay: 150 });
+      v.sea.set(late!.id, o.id, { delay: 150 });
+    }
+    v.underway(9000, () => v.sea.isolate(late!.id, v.sea.now + 2200));
+    expect(v.sea.sail(20000, () => host!.room.reigns > 1)).toBe(true);
+    v.sea.sail(v.sea.now + gap);
+    alone!.fell = 0;
+    house(v, [host!, late!], 12000);
+    v.sea.sail(v.sea.now + 12000 + 5000);
+    expect([alone!.fell, dropped(alone!, seatOf(alone!)), united(v.crew)], `${seed} ${gap}`).toEqual([0, 0, true]);
+  }
+});
+
+test("回線の切れた人が、消えたまとめ役に代わった人の部屋へ戻ったあとで、今度はその代わった人の回線が切れても、残った1人の試合は巻き戻らない", () => {
+  for (const seed of [261, 262]) {
+    const v = voyage(seed, wifi, 3);
+    const [host, heir, back] = v.crew;
+    v.underway(9000, () => v.sea.isolate(back!.id, v.sea.now + 3000));
+    v.underway(10000, () => falls(v, host!));
+    v.underway(14000, () => {
+      back!.fell = 0;
+      v.sea.isolate(heir!.id, v.sea.now + 12000);
+    });
+    v.sea.sail(6000 + 14000 + 12000 + 5000);
+    expect([back!.fell, united([heir!, back!])], `${seed}`).toEqual([0, true]);
   }
 });
 
