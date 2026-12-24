@@ -250,7 +250,7 @@ const land = (p: Pose, c: Ctx): Plan => {
   const deep: Part = { ...low, py: (low.py ?? -2) * mix(0.75, 1.12, hard), chestX: (low.chestX ?? 0) + 0.14 * hard, waistX: (low.waistX ?? 0) + 0.08 * hard };
   const hold = sd * (long ? 0.66 : 0.46);
   const touch: Part = { ...low, py: -0.7, chestX: 0.06, waistX: 0.04, pitch: 0, headX: -0.1 };
-  play(p, [[0, touch], [long ? 5.5 : 4.2, deep], [long ? 11 : 8.5, over(low, 0.93, s.stand)], [hold, low], [sd, s.stand]], sf, (n) => (n === "chestX" || n === "headX" ? -1.2 : n[0] === "r" || n[0] === "l" ? -2.2 : 0));
+  play(p, [[0, touch], [long ? 4.8 : 3.9, deep], [long ? 11 : 8.5, over(low, 0.93, s.stand)], [hold, low], [sd, s.stand]], sf, (n) => (n === "chestX" || n === "headX" ? -1.2 : n[0] === "r" || n[0] === "l" ? -2.2 : 0));
   if (long) add(p, { chestX: 0.05 * Math.sin(sf * 0.32), headX: 0.06 * Math.sin(sf * 0.32 + 0.4) }, 1 - ease((sf - hold) / 8));
   const flap = 1 - ease((sf - 2) / 6);
   add(p, { sail: 0.55, sailUp: 0.85 }, flap);

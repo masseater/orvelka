@@ -315,14 +315,18 @@ export class Motion {
     this.floats?.tick(w, f, deed?.heft, { ahead, heat: this.p.heat }, still, jumped);
     for (const n of this.floats?.docked ?? []) this.kick(n === "R" ? "rz" : "lz", -7);
     for (const n of this.floats?.left ?? []) this.kick(n === "R" ? "rz" : "lz", 9);
-    if (f.grounded && !this.grounded && !jumped) this.lead?.thud(this.dress.fall);
+    const touched = f.grounded === 1 && !this.grounded && !jumped;
+    if (touched) {
+      this.lead?.thud(this.dress.fall);
+      if (f.st === ST.land) this.kick("py", -45 * this.dress.fall);
+    }
     this.near = jumped ? 0 : this.near + (this.orbit(deed) - this.near) * 0.5;
     this.extras(w, f, goal, deed, plan);
     const key = `${f.st}|${deed?.key ?? ""}`;
     const cut = key !== this.key || enters || this.hitNow;
     Object.assign(this, { hitNow: false, key, st: f.st, sf: f.sf });
     const frozen = still && !hurting;
-    if (cut) this.since = 0;
+    if (cut) this.since = touched && f.st === ST.land ? 3 : 0;
     else if (!still) this.since++;
     const drive = deed ?? plan;
     this.join(goal, { cut, jumped, frozen, firm: hands.firm, stiff: drive.stiff * s.heavy, arms: drive.arms * s.heavy, flap: deed?.flap ?? 9 });
@@ -517,6 +521,7 @@ export class Motion {
         this.rush[c] = 0;
         n[c] = goal[c];
       } else if (c === "blade") n[c] = clamp(n[c] + (goal[c] > 0.5 ? 0.26 : -0.2), 0, 1);
+      else if (c === "heat") n[c] += (goal[c] - n[c]) * (goal[c] > n[c] ? 0.5 : 0.3);
       else {
         const leap = !o.frozen && !o.firm && Math.abs(goal[c] - this.aimed[c]) > (LENGTH.has(c) ? 1.4 : ROUND.has(c) ? 2.4 : 0.42);
         if (o.cut || leap) {

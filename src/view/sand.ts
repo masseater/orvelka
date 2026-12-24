@@ -1,5 +1,4 @@
 import { type Stage, groundAt } from "../sim/stage.ts";
-import type { V } from "./air.ts";
 import { clamp } from "./keys.ts";
 import type { Kit } from "./kit.ts";
 import { ARC } from "./trails.ts";
@@ -49,7 +48,6 @@ export class Sand {
     if (!rows || rows.length < 3) return;
     const { air, arcs, dust } = this.kit;
     const [sx, sy, sz] = air.dir;
-    const [sun, sky, under] = [air.light.value, air.sky.value, air.bounce.value];
     ([1, -1] as const).forEach((s, i) => {
       if (!rows.some((r) => r.deep[i]! > 0.04)) return;
       const shape = rows.map((r) => {
@@ -76,8 +74,7 @@ export class Sand {
         const long = Math.hypot(across, up) || 1;
         const [ox, oz] = arm(row);
         const face = (-up * (ox * sx + oz * sz) + across * sy) / long;
-        const k = rows[row]!.lit * (0.34 + 0.66 * clamp(0.5 + 0.62 * face, 0, 1));
-        return [dust[0] * (sun.x * k + sky.x * 0.8 + under.x * 0.3), dust[1] * (sun.y * k + sky.y * 0.8 + under.y * 0.3), dust[2] * (sun.z * k + sky.z * 0.8 + under.z * 0.3)] as V;
+        return air.paint(dust, rows[row]!.lit, face);
       }, ARC.sand, (slot * 0.37 + i * 0.53) % 7, (_, row) => clamp(shape[row]!.deep * 2.4, 0, 1) * clamp(row / FADE, 0, 1) * clamp((rows.length - 1 - row) / 2, 0, 1), { run: (row) => rows[row]!.run, worn: (row) => 1 - shape[row]!.t });
     });
   }

@@ -9,6 +9,7 @@ import { Peek } from "./peek.ts";
 import { BOOK, plumes } from "./plume.ts";
 import { Shards } from "./shards.ts";
 import type { StageLook } from "./stagebuild.ts";
+import { Surge } from "./surge.ts";
 import { Arcs, Trails } from "./trails.ts";
 
 export const RUST: V = lin(0x7a3b22);
@@ -46,6 +47,7 @@ export class Kit {
   readonly trails: Trails;
   readonly arcs: Arcs;
   readonly shards = new Shards();
+  readonly surge = new Surge();
   readonly lamps: Lamps;
   readonly dust: V;
   shakes: Shake[] = [];
@@ -92,6 +94,7 @@ export class Kit {
     this.glows.tick();
     this.marks.tick();
     this.lamps.tick();
+    this.surge.tick();
     this.shards.tick((at, k, hot) => {
       this.clouds.add({ at, size: 0.7 + 0.5 * k, grow: 0.07, life: 30, tint: SOOT, alpha: 0.62 * k, from: 6, lift: 0.004 });
       if (hot > 0.3) this.glows.add(GLOW.orb, { at, size: 0.9 * hot, color: EMBER, life: 5, alpha: 0.7 });
@@ -103,6 +106,7 @@ export class Kit {
     this.beams.begin((this.beat + alpha) / 60);
     this.trails.begin();
     this.arcs.begin();
+    this.surge.draw(this.arcs, this.air, alpha);
   }
 
   close(): void {
@@ -125,6 +129,7 @@ export class Kit {
     this.glows.clear();
     this.marks.clear();
     this.shards.clear();
+    this.surge.clear();
     this.lamps.clear();
   }
 
@@ -179,25 +184,9 @@ export class Kit {
     }
   }
 
-  skirt([x, y, z]: V, R: number, o: { stage: Stage; from?: number; tall?: number; alpha?: number; life?: number; tint?: V; n?: number; drag?: number }): void {
-    const { from = R * 0.24, tall = R * 0.2 + 0.6, life = 30 + R * 1.2, drag = 0.88 } = o;
-    const n = o.n ?? Math.max(8, Math.min(13, Math.round(R * 0.9)));
-    const lit = this.lit(o.stage, x, y, z);
-    const tint = o.tint ?? this.dust;
-    const span = (R * Math.PI * 2.5) / n;
-    const v = (R - from) * (1 - drag) / drag;
-    const turn = this.r(Math.PI);
-    for (let i = 0; i < n; i++) {
-      const a = turn + ((i + this.r(0.3)) / n) * Math.PI * 2;
-      const k = this.r(1.14, 0.86);
-      const w = this.r(1.06, 0.94);
-      const size = tall * this.r(1.2, 0.82);
-      const own = life * this.r(1.15, 0.85);
-      this.clouds.add({
-        at: [x + Math.sin(a) * from, y, z + Math.cos(a) * from], vel: [Math.sin(a) * v * k, 0, Math.cos(a) * v * k], book: BOOK.skirt, size: size * 0.42, grow: (size * 1.16) / own, life: own, wide: span / size,
-        tint: [tint[0] * w, tint[1] * w, tint[2] * w], alpha: o.alpha ?? 0.7, drag, lit, rush: 1.9, tilt: 0, spin: 0, from: this.r(5, 0),
-      });
-    }
+  skirt([x, y, z]: V, R: number, o: { stage: Stage; from?: number; tall?: number; alpha?: number; life?: number; tint?: V; drag?: number }): void {
+    const { from = R * 0.24, tall = R * 0.2 + 0.6, life = 30 + R * 1.2, drag = 0.88, alpha = 0.7, tint = this.dust } = o;
+    this.surge.add([x, y, z], R, { stage: o.stage, from, tall, life, drag, alpha, tint, lit: this.lit(o.stage, x, y, z) }, () => this.r(1, 0));
   }
 
   spume(at: V, n: number, o: { stage: Stage; way: V; speed: number; size?: number; spread?: number; life?: number }): void {

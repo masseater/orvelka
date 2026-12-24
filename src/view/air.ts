@@ -1,6 +1,7 @@
 import { Color, type Node, type NodeBuilder, type NodeMaterial, Vector3 } from "three/webgpu";
 import { cameraPosition, dot, exp, float, min, mix, output, positionWorld, smoothstep, uniform, vec3, vec4 } from "three/tsl";
 import { type F1, type F3, type F4, either3, f1, f3 } from "./node.ts";
+import { clamp } from "./keys.ts";
 import type { SkyLook } from "./sky.ts";
 
 export type V = [number, number, number];
@@ -39,6 +40,12 @@ export class Air {
   fade(at: F3): F1 {
     const d = f1(cameraPosition.distance(at)).mul(this.thick);
     return f1(min(float(1).sub(exp(d.mul(d).negate())), DEEPEST));
+  }
+
+  paint(c: V, lit: number, face: number): V {
+    const [sun, sky, under] = [this.light.value, this.sky.value, this.bounce.value];
+    const k = lit * (0.34 + 0.66 * clamp(0.5 + 0.62 * face, 0, 1));
+    return [c[0] * (sun.x * k + sky.x * 0.8 + under.x * 0.3), c[1] * (sun.y * k + sky.y * 0.8 + under.y * 0.3), c[2] * (sun.z * k + sky.z * 0.8 + under.z * 0.3)];
   }
 
   fog(): Node<"vec4"> {

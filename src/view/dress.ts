@@ -43,6 +43,7 @@ export class Dress {
   private pull = { x: 0, y: 0, z: 0 };
   private thudV = 0;
   private horn = 0;
+  private climb = 0;
   private reel = 0;
   private readonly lines: Line[] = [];
   private readonly flags: Partial<Record<Side, Flag>> = {};
@@ -87,6 +88,7 @@ export class Dress {
       this.sway[k] = clamp(this.sway[k] + this.pull[k] * DT, -0.5, 0.5);
     }
     [this.thud, this.thudV] = settle(this.thud, this.thudV, 27 * heavy, 0.42);
+    this.climb += (clamp((vy - 0.2) * 2.5, 0, 1) - this.climb) * 0.2;
     this.t += DT;
   }
 
@@ -157,8 +159,7 @@ export class Dress {
       for (const m of BOTH) body.set(`motor${m}`, -1.02 * lift - tip * lift + sz * 0.3, 0, -SIDE[m] * clamp(p.sail * 0.75 + p.sailUp * 0.5, 0, 1.3) * 0.8 * lift, "ZYX");
     }
     if (bones["boomL"]) {
-      const thrust = f.vy > 0.4 ? 1.02 : 0.14;
-      const drop = mix(f.vy < -0.4 ? 0.36 : SHAFT, thrust, ease(p.heat * 1.3));
+      const drop = mix(mix(SHAFT, 0.36, clamp((-f.vy - 0.2) * 2.5, 0, 1)), mix(0.14, 1.02, this.climb), ease(p.heat * 1.3));
       const tail = clamp(SHAFT - tilt - drop, -0.42, 0.7) + sz * 0.3 - sy * 0.12;
       const lift = clamp(p.sailUp * 0.5 - sy * 0.5 + 0.03 * Math.sin(t * 1.4), -0.35, 0.6);
       const sweep = clamp(p.sailBack * 0.5 + sz * 0.34 - p.sail * 0.3, -0.5, 0.75);
