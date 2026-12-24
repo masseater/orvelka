@@ -9,7 +9,7 @@ export interface Dent {
   ink?: number;
   wall?: number;
   slope?: number;
-  then?: Dent;
+  next?: Dent;
 }
 export interface Facet {
   loop: readonly number[];
@@ -263,7 +263,7 @@ function sunken(c: Cage, tol: number): Cage {
     }
     const lip = distinct(rim), top = lip.map((i) => p[i]!), low = lay((d.slope ? inward(top, n, top.map(() => d.slope!)) : top).map((q) => plus(q, n, -d.deep)));
     lip.forEach((a, i) => f.push({ loop: distinct([a, lip[(i + 1) % lip.length]!, low[(i + 1) % lip.length]!, low[i]!]), ink: d.wall ?? ink }));
-    work.push({ loop: distinct(low), ink, ...(d.then ? { dent: d.then } : {}) });
+    work.push({ loop: distinct(low), ink, ...(d.next ? { dent: d.next } : {}) });
   }
   return { p, f };
 }
@@ -342,7 +342,7 @@ const pockets = (c: Cage): Pocket[] => c.f.flatMap((f) => {
     });
     out.push({ up: Math.sign(d.deep), planes: d.deep > 0 ? [...wall, [-n[0], -n[1], -n[2], d.deep - high]] : [...wall, [n[0], n[1], n[2], high - d.deep], [-n[0], -n[1], -n[2], 0.05 - high]] });
     loop = (d.slope ? inward(at, n, at.map(() => d!.slope!)) : at).map((q) => plus(q, n, -d!.deep));
-    d = d.then;
+    d = d.next;
   }
   return out;
 });

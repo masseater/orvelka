@@ -1,11 +1,11 @@
-import { along, burner, core, inset, lit, nuts, twin, vent } from "../armour.ts";
+import { along, burner, carried, core, inset, lit, nuts, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, seat, shave, tag, through, toward } from "../cage.ts";
 import { lie } from "../joinery.ts";
 import { HARD, M, aim, hand, hose, hub, piston } from "../kit.ts";
 import { type Solid, type V3, add, cyl, move, paint, sym, tube, turn } from "../sdf.ts";
 import { flanks, hinge, skeleton } from "../skeleton.ts";
-import { cross, unit } from "../../../src/mech/vec.ts";
+import { unit } from "../../../src/mech/vec.ts";
 
 const { main, second: coal, accent: signal, frame, steel, rubber, eye, trim, gun, lamp } = M;
 
@@ -20,10 +20,6 @@ export const FOGHORN = {
 
 const OUT = unit([-0.14, 0.31, 0.94]), FAN = unit([0.26, 0.16, 0.95]);
 const level = (s: Solid, to: V3, at: V3): Solid => along(s, [0, to[2], -to[1]], to, at);
-const levelled = (m: ReturnType<typeof tag>, to: V3, at: V3): ReturnType<typeof tag> & { up: V3 } => {
-  const up = unit([0, to[2], -to[1]]), right = cross(up, to), swing = (v: V3): V3 => [right[0] * v[0] + up[0] * v[1] + to[0] * v[2], right[1] * v[0] + up[1] * v[1] + to[1] * v[2], right[2] * v[0] + up[2] * v[1] + to[2] * v[2]], p = swing(m.at);
-  return { ...m, at: [p[0] + at[0], p[1] + at[1], p[2] + at[2]], n: swing(m.n), up };
-};
 const all = (): boolean => true;
 const slats = (n: number, h: number, step: number, z0: number, z1: number, ink: number): Solid => add(...Array.from({ length: n }, (_, i) => move(plated(carve({ front: [[-0.04, -h], [0.04, -h], [0.04, h], [-0.04, h]], side: [[z0, -h], [z0, h], [z1, h * 0.9], [z1, -h * 0.9]] }, ink), 0.012), (i - (n - 1) / 2) * step, 0, 0)));
 
@@ -188,7 +184,7 @@ function cannon(b: Blueprint): void {
   b.armor("bugle", put(add(
     plated(dent(sided(body, 0.1, 0.05), [0, 1, 0], inset(0.09, 0.04)), 0.035), plated(dent(sided(dye(rear, all, coal), 0.1, 0.09, gun), [0, 0, -1], { w: 0.1, deep: 0.16, ink: gun }), 0.03), plated(sided(nose, 0.09, 0.045), 0.03), core(breech, 0.11),
     ...[1, -1].flatMap((s) => [vent([0.24, 0.26, 4, frame], rear, [s, 0, 0], 0, 0, -0.09), nuts(body, [s, 0, 0], 0.2, 0.055)]),
-  )), { mat: main, h: 0.022, name: "breech", marks: [1, -1].map((s) => levelled(tag(body, [s, 0, 0], "num/w/10", 0.72, 0, 0), OUT, [0, 0.74, 0])) });
+  )), { mat: main, h: 0.022, name: "breech", marks: [1, -1].map((s) => carried(tag(body, [s, 0, 0], "num/w/10", 0.72, 0, 0), [0, OUT[2], -OUT[1]], OUT, [0, 0.74, 0])) });
   const rail = (k: number, ink: number): Solid => {
     const c = chamfered(carve({ side: [[0.8, 0.46 * k], [0.8, 0.94 * k], [3.3, 0.82 * k], [3.3, 0.42 * k]], front: twin([[0.34, 0.95 * k], [0.62, 0.7 * k], [0.62, 0.42 * k]]) }, ink), 0.05);
     return plated(dent(c, [0, k, 0], inset(0.1, 0.05, gun)), 0.025);

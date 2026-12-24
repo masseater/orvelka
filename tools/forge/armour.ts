@@ -1,5 +1,5 @@
 import type { Blueprint } from "./blueprint.ts";
-import { type Cage, chamfered, corners, type Dent, dye, hull, paired, plated, ribbed3, seat, swollen } from "./cage.ts";
+import { type Cage, chamfered, corners, type Dent, dye, hull, paired, plated, ribbed3, seat, swollen, type tag } from "./cage.ts";
 import { hexNut, lie, louvre } from "./joinery.ts";
 import { M, aim, bell } from "./kit.ts";
 import { type Solid, type V2, type V3, add, box, fine, paint, pose } from "./sdf.ts";
@@ -27,6 +27,10 @@ export const core = (c: Cage, by = 0.09, ink: number = gun): Solid => plated(dye
 export const along = (s: Solid, dir: V3, face: V3, at: V3): Solid => {
   const up = unit(dir), right = unit(cross(up, face));
   return pose(s, right, up, cross(right, up), at);
+};
+export const carried = (m: ReturnType<typeof tag>, dir: V3, face: V3, at: V3, way = 1): ReturnType<typeof tag> & { up: V3 } => {
+  const up = unit(dir), right = cross(up, face), swing = (v: V3): V3 => [right[0] * v[0] + up[0] * v[1] + face[0] * v[2], right[1] * v[0] + up[1] * v[1] + face[1] * v[2], right[2] * v[0] + up[2] * v[1] + face[2] * v[2]], p = swing(m.at);
+  return { ...m, at: [p[0] + at[0], p[1] + at[1], p[2] + at[2]], n: swing(m.n), up: [up[0] * way, up[1] * way, up[2] * way] };
 };
 export function burner(b: Blueprint, bone: string, at: V3, dir: V3, r: number, group: Parameters<Blueprint["nozzle"]>[4], lip?: number): void {
   const d = unit(dir), l = r * 1.4;
