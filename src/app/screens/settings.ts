@@ -60,7 +60,7 @@ export const settings = (app: App): Page => ({
           act: () => app.menu.open(binds(app, d)),
         })),
         level("rumble", "パッドの振動", "当てたとき、受けたときなどに震える。0% で止まる", app.devices.shakes ? {} : { off: "このブラウザでは、パッドを震わせられない" }),
-        { id: "wipe", label: "保存した内容を全て消す", head: "保存", sure: "設定、コースの進み、リプレイを全て消す。元に戻せない", lead: "設定、コースの進み、リプレイが消える", act: () => app.wipe() },
+        { id: "wipe", label: "保存した内容を全て消す", head: "保存", sure: "設定、コースの進み、リプレイ、対戦ログを全て消す。元に戻せない", lead: "設定、コースの進み、リプレイ、対戦ログが消える", act: () => app.wipe() },
       ],
     };
   },

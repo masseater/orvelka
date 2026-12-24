@@ -4,7 +4,8 @@ import { ACTIONS, DEVICES, defaultBindings } from "../src/app/devices.ts";
 import { ANY, type Form, ROSTER, formOf, hand, sortie } from "../src/app/form.ts";
 import { type Cast, Lots } from "../src/app/lots.ts";
 import { REV } from "../src/app/rev.ts";
-import { KEPT, RECENT, type SaveData, type SavedReplay, type Shelf, SCALES, load, packWords, saveOf, replayOf, store, trim, unpackWords, wipe } from "../src/app/save.ts";
+import { KEPT, RECENT, type SaveData, type SavedReplay, type Shelf, SCALES, load, replayOf, saveOf, store, trim, wipe } from "../src/app/save.ts";
+import { packWords, unpackWords } from "../src/app/words.ts";
 
 const KEY = "orvelka.save.v1";
 class Drawer implements Shelf {

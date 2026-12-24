@@ -9,6 +9,7 @@ import type { Past } from "./lots.ts";
 import { type TrainingOptions, DUMMY, defaultTraining } from "./dummy.ts";
 import { REV } from "./rev.ts";
 import { clean } from "../net/table.ts";
+import { LONGEST, unpackWords } from "./words.ts";
 
 export const QUALITIES: readonly Quality[] = ["low", "mid", "high"];
 export const SCALES: readonly number[] = [0.5, 0.7, 0.85, 1];
@@ -63,7 +64,6 @@ export interface Shelf {
 }
 
 const KEY = "orvelka.save.v1";
-const LONGEST = 60 * 60 * 10;
 export const RECENT = 10;
 export const KEPT = 50;
 export const DELAYS = 6;
@@ -229,54 +229,3 @@ export function watch(d: SaveData, changed: () => void): void {
 }
 
 export const playable = (r: SavedReplay): boolean => r.rev === REV;
-
-export function packWords(tracks: readonly (readonly number[])[]): string {
-  const bytes: number[] = [];
-  const n = (v: number): void => {
-    while (v > 127) {
-      bytes.push((v & 127) | 128);
-      v >>>= 7;
-    }
-    bytes.push(v);
-  };
-  for (const t of tracks) {
-    const runs: number[] = [];
-    for (let i = 0; i < t.length;) {
-      let j = i;
-      while (j < t.length && t[j] === t[i]) j++;
-      runs.push(j - i, t[i]!);
-      i = j;
-    }
-    n(runs.length);
-    for (const v of runs) n(v);
-  }
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s);
-}
-
-export function unpackWords(s: string): number[][] {
-  const raw = atob(s);
-  let at = 0;
-  const n = (): number => {
-    let v = 0;
-    for (let k = 0; k < 35; k += 7) {
-      if (at >= raw.length) break;
-      const b = raw.charCodeAt(at++);
-      v |= (b & 127) << k;
-      if (b < 128) return v;
-    }
-    throw new Error("入力の記録が途中で切れている");
-  };
-  return [0, 1, 2, 3].map(() => {
-    const out: number[] = [];
-    const len = n();
-    for (let i = 0; i < len; i += 2) {
-      const c = n();
-      const v = n();
-      if (c < 0 || out.length + c > LONGEST) throw new Error("入力の記録が長すぎる");
-      for (let k = 0; k < c; k++) out.push(v);
-    }
-    return out;
-  });
-}

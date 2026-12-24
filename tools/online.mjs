@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { launch } from "./browser.mjs";
 import { open, runAll } from "./driver.mjs";
 import { Harbor } from "./harbor.mjs";
+import { differs } from "./rerun.mjs";
 import { serve } from "./serve.mjs";
 
 const only = process.argv[2]?.split(",");
@@ -392,7 +393,13 @@ const scenes = {
     await b.choose("部屋を出る");
     await b.at("online");
     await a.hears("カワセミ が部屋を出た。CPU が代わる");
-    return `${first} / ひとりで ${await same([a])}`;
+    const alone = await same([a]);
+    for (const t of [a, b]) {
+      const logs = await t.page.evaluate(() => window.orvelka.shell.logbook.pages());
+      must(logs.length === 3 && logs.every((e) => e.mode === "online" && e.own.length === 1), `対戦ログが足りない ${JSON.stringify(logs.map((e) => ({ ...e, words: "" })))}`);
+      must(!logs.some(differs), `対戦ログを再計算すると違う結果になる ${logs.map(differs)}`);
+    }
+    return `${first} / ひとりで ${alone} / 切り上げ、完走、途中退室の対戦ログを再計算して一致`;
   },
   async idle(opened) {
     const { ships: [a, b] } = await gather(opened, ["カワセミ"]);

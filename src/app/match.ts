@@ -1,7 +1,8 @@
 import { CanvasTarget, type WebGPURenderer } from "three/webgpu";
 import { Cpu } from "../ai/cpu.ts";
 import type { Ear, Sound } from "../audio/sound.ts";
-import { SEATS } from "../net/timeline.ts";
+import type { Bout } from "../net/bout.ts";
+import { AUTO, SEATS, type Timeline } from "../net/timeline.ts";
 import { type Voyage, pace } from "../net/voyage.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { type MatchSetup, type World, bySlot, createWorld } from "../sim/state.ts";
@@ -13,12 +14,15 @@ import type { Action, DeviceId, Devices } from "./devices.ts";
 import { DRILLS, Drill } from "./drill.ts";
 import type { Kind } from "./form.ts";
 import { Ledger } from "./ledger.ts";
+import type { LogEntry, Turn } from "./logbook.ts";
 import type { Row } from "./menu.ts";
 import { Recount } from "./recount.ts";
+import { restart } from "./rerun.ts";
 import { REV } from "./rev.ts";
 import { Rumble } from "./rumble.ts";
-import { type SaveData, type SavedReplay, packWords, unpackWords } from "./save.ts";
+import type { SaveData, SavedReplay } from "./save.ts";
 import { Training } from "./training.ts";
+import { packWords, unpackWords } from "./words.ts";
 
 export type Mode = "battle" | "course" | "training" | "replay" | "bench";
 
@@ -63,6 +67,9 @@ const RECOUNT = 60;
 const RUSH = 600;
 const CATCH = 4;
 const WARMED = 6;
+const HITCH = 25;
+
+const tape = (t: Timeline, frames: number): number[][] => SEATS.map((n) => Array.from({ length: frames }, (_, f) => t.log[n]!.at(f)));
 
 export class Match {
   readonly world: World;
@@ -73,7 +80,13 @@ export class Match {
   readonly drill: Drill | null;
   private rumbles: Rumble[];
   private minds: Cpu[];
+  private readonly born = Date.now();
   private tracks: number[][] = [[], [], [], []];
+  private marks: number[] = [];
+  private turns: Turn[] = [];
+  private told: string | undefined;
+  private late = 0;
+  private bout: Bout | null = null;
   private play: number[][] | null;
   private boxes: HitBoxes;
   private last = 0;
@@ -227,6 +240,7 @@ export class Match {
     const at = clock(now);
     const phase = voyage.phase(at);
     const waits = s.t + 1 - s.span;
+    this.bout = voyage.bout ?? this.bout;
     if (!voyage.bout || (s.t < 0 && phase < waits)) return this.run(gap, 1, () => {
       this.beats++;
       this.pose();
@@ -244,8 +258,8 @@ export class Match {
       s.beat();
     });
     if (!this.world.over) return;
-    const { end, log } = voyage.bout!.timeline;
-    this.recount = new Recount(this.cfg.setup, SEATS.map((n) => Array.from({ length: end!.frame }, (_, f) => log[n]!.at(f))));
+    const { timeline } = voyage.bout!;
+    this.recount = new Recount(this.cfg.setup, tape(timeline, timeline.end!.frame));
   }
 
   private enter(steps: number): void {
@@ -262,6 +276,8 @@ export class Match {
   private advance(show: boolean): void {
     const { world, view } = this;
     const words = this.words();
+    const told = JSON.stringify(this.training?.options);
+    if (told !== this.told) this.note({ options: JSON.parse((this.told = told)!) });
     if (!world.over) words.forEach((v, i) => this.tracks[i]!.push(v));
     this.ledger.before(world);
     this.drill?.before(world);
@@ -309,10 +325,29 @@ export class Match {
     return {
       winner: w.winner, frames: w.frame, hash,
       replay: this.cfg.replay ?? {
-        name: `${this.cfg.live ? "通信 " : ""}${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(words), frames: w.frame, hash, winner: w.winner, seat: this.cfg.humans[0]?.slot ?? w.fighters[0]!.slot, rev: REV, kept: false,
+        name: `${this.cfg.live ? "通信 " : ""}${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(words), frames: words[0]!.length, hash, winner: w.winner, seat: this.cfg.humans[0]?.slot ?? w.fighters[0]!.slot, rev: REV, kept: false,
       },
       fighters: w.fighters.map((f) => ({ slot: f.slot, machine: f.machine, dealt: f.dealt, kills: f.kills, deaths: f.deaths, team: f.team })),
     };
+  }
+
+  private note(turn: Omit<Turn, "at">): void {
+    this.turns.push({ at: this.tracks[0]!.length, ...turn });
+  }
+
+  mark(): void {
+    this.marks.push(this.cfg.live ? this.world.frame : this.tracks[0]!.length);
+  }
+
+  get entry(): LogEntry | null {
+    const { cfg, world, tracks, marks, turns, late, refresh, devices, bout } = this;
+    const { live, levels, drill, course, humans } = cfg;
+    if (!humans.length || cfg.mode === "bench") return null;
+    const { replay } = this.ended ?? this.sealed ?? (bout ? this.seal(bout.timeline.settled, tape(bout.timeline, bout.timeline.base)) : this.seal(world, tracks));
+    return replay.frames ? {
+      ...replay, at: this.born, mode: live ? "online" : drill ? "drill" : (cfg.kind ?? cfg.mode), over: world.over > 0, own: humans.map((h) => h.slot), levels, pad: devices.lastKind === "pad", refresh, late, marks, turns, drill, course,
+      online: live && bout ? { people: live.voyage.plan.seats.map((no) => no !== null), delay: bout.delay, auto: bout.tape.map((t) => Array.from({ length: replay.frames }, (_, f) => t.at(f)).filter((k) => k >= AUTO).length) } : null,
+    } : null;
   }
 
   private finish(): void {
@@ -323,6 +358,7 @@ export class Match {
   private lap(now: number): number {
     const gap = this.last ? now - this.last : STEP;
     this.last = now;
+    if (gap > HITCH) this.late++;
     if (gap < 60) {
       this.gaps.push(gap);
       if (this.gaps.length > 50) this.gaps.shift();
@@ -395,13 +431,8 @@ export class Match {
   }
 
   resetTraining(): void {
-    const w = createWorld(this.cfg.setup);
-    const into = this.world as unknown as Record<string, unknown>;
-    for (const [k, v] of Object.entries(w)) if (k !== "stage" && k !== "fighters") into[k] = v;
-    for (const f of w.fighters) {
-      const now = bySlot(this.world, f.slot)!;
-      Object.assign(now, f, { input: now.input });
-    }
+    restart(this.world);
+    this.note({ reset: true });
     this.training?.rewind();
     if (this.drill) this.drill.place(this.world);
     else this.snap();

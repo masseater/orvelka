@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
-import { packWords, unpackWords } from "../src/app/save.ts";
+import { packWords, unpackWords } from "../src/app/words.ts";
 import { ST, type MatchSetup, type SimEvent, type World, alive, createWorld, meleeOf } from "../src/sim/state.ts";
 import { type Stage, groundAt } from "../src/sim/stage.ts";
 import { cloneWorld, hashWorld, stepWorld } from "../src/sim/world.ts";

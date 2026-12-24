@@ -6,7 +6,7 @@ import { courses } from "./courses.ts";
 import { drills, nextDrill } from "./drills.ts";
 import { guide } from "./guide.ts";
 import { online } from "./online.ts";
-import { replays } from "./replays.ts";
+import { newest, replays } from "./replays.ts";
 import { settings } from "./settings.ts";
 import { setup } from "./setup.ts";
 
@@ -31,7 +31,7 @@ export function home(app: App): Page {
           { id: "online", label: "ツウシンタイセン", sub: "離れた人と遊ぶ", lead: "部屋をつくって、招待リンクを送る。4人まで戦い、足りない席は CPU が埋める", act: () => app.menu.open(online(app, codeIn(app.desk.page.split("#")[1] ?? "") ?? "")) },
           { id: "drills", label: "ケイコ", sub: `${learned} / ${DRILLS.length}`, lead: learned ? "条件を満たすまで、動きを1つずつ試す" : "はじめてならここから。条件を満たすまで、動きを1つずつ試す", act: () => app.menu.open(drills(app), nextDrill(app)) },
           { id: "training", label: "トレーニング", sub: "硬直と誘導を見る", lead: "相手の行動を記録して、何度でも再生できる", act: () => app.menu.open(setup(app, "training")) },
-          { id: "replays", label: "リプレイ", sub: `${save.replays.length}件`, lead: "直近の試合と、残した試合を見直す", act: open(replays) },
+          { id: "replays", label: "リプレイ", sub: `${save.replays.length}件`, lead: "直近の試合と、残した試合を見直す。対戦ログもここから書き出す", act: () => app.menu.open(replays(app), newest(app)) },
           { id: "guide", label: "アソビカタ", sub: "操作と規則", lead: "ボタンの割り当て、覚醒、アシスト、警告の見方", act: open(guide) },
           { id: "settings", label: "セッテイ", sub: "画質、音、配置", lead: "変えたらその場で効く", act: open(settings) },
           { id: "bench", label: "ケイソク", sub: "1440p の速さを測る", lead: "約40秒。終わると平均と下位1%が出る", act: () => app.measure() },

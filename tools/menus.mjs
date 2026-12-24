@@ -1,6 +1,8 @@
 import { createRequire } from "node:module";
+import { packWords } from "../src/app/words.ts";
 import { launch } from "./browser.mjs";
 import { URL, open, runAll } from "./driver.mjs";
+import { differs } from "./rerun.mjs";
 
 const only = process.argv[2]?.split(",");
 const SIZES = (process.argv[3] ?? "1280x595,1280x720,1024x768,1920x950,820x1100").split(",").map((s) => s.split("x").map(Number));
@@ -9,6 +11,12 @@ const MECH = /\.bin$/;
 const browser = await launch();
 const must = (ok, why) => {
   if (!ok) throw new Error(why);
+};
+const textOf = async (page, act) => {
+  const [file] = await Promise.all([page.waitForEvent("download"), act()]);
+  const chunks = [];
+  for await (const c of await file.createReadStream()) chunks.push(c);
+  return Buffer.concat(chunks).toString();
 };
 
 const PADS = `(() => {
@@ -355,10 +363,7 @@ const scenes = {
     await t.arrive("メニュー");
     await t.choose("リプレイ");
     await t.press("Enter");
-    const [saved] = await Promise.all([page.waitForEvent("download"), t.choose("ファイルに書き出す")]);
-    const chunks = [];
-    for await (const c of await saved.createReadStream()) chunks.push(c);
-    const text = Buffer.concat(chunks).toString();
+    const text = await textOf(page, () => t.choose("ファイルに書き出す"));
     const replay = JSON.parse(text);
     await t.choose("消す");
     await t.drive(2);
@@ -393,6 +398,80 @@ const scenes = {
     await t.choose("リプレイの一覧へ");
     await t.arrive("リプレイ");
     return `書き出し(${(text.length / 1024).toFixed(1)}KB)、消す、違うファイル5通り、前のバージョン、二重、再生を止めてコマ送り、押し続けて連続`;
+  },
+
+  async log(opened) {
+    const past = { name: "前の版", at: 7, setup: { stage: 0, seed: 1, slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null] }, words: packWords([[5, 21], [5, 5], [5, 5], [5, 5]]), frames: 2, hash: 1, winner: 0, seat: 0, rev: 1, kept: true };
+    const t = await begin(opened, { init: [PADS, `localStorage.getItem("${KEY}") ?? localStorage.setItem("${KEY}", '${JSON.stringify({ replays: [past] })}')`] });
+    const hands = async (n, ...keys) => {
+      for (const k of keys) await t.page.keyboard.down(k);
+      await t.drive(n);
+      for (const k of keys) await t.page.keyboard.up(k);
+      await t.drive(2);
+    };
+    const quit = async () => {
+      await t.press("Escape");
+      await t.choose("やめて");
+      await t.arrive("メニュー");
+    };
+    await t.press("KeyZ");
+    await t.until(() => window.orvelka.shell.logbook.count === 1);
+    await t.choose("1×1");
+    await t.choose("シュツゲキ");
+    await t.inMatch("battle");
+    await hands(90, "KeyD", "Space");
+    await t.press("KeyM");
+    must(await t.page.evaluate(() => window.orvelka.match.huds[0].hint.includes("印")), "印を付けたことが見えない");
+    await t.drive(60);
+    must(await t.page.evaluate(() => !window.orvelka.match.huds[0].hint), "印の知らせが消えない");
+    await t.page.evaluate(() => window.padOn(0));
+    await t.tap(0, 11);
+    await hands(60, "KeyJ");
+    await quit();
+    await t.choose("トレーニング");
+    await t.choose("シュツゲキ");
+    await t.inMatch("training");
+    await hands(70, "KeyW", "KeyJ");
+    await t.press("KeyT");
+    await hands(40, "KeyA");
+    await t.press("Escape");
+    await t.pick("相手の行動");
+    await t.press("ArrowRight", "ArrowRight", "Escape");
+    await hands(200, "KeyK");
+    await quit();
+    await t.until(() => window.orvelka.shell.logbook.count === 3);
+    await t.choose("1×1");
+    await t.choose("シュツゲキ");
+    await t.inMatch("battle");
+    await hands(700, "KeyA");
+    const frame = await t.page.evaluate(() => window.orvelka.match.world.frame);
+    t.page.on("dialog", (d) => d.accept());
+    await Promise.all([t.page.waitForEvent("close"), t.page.close({ runBeforeUnload: true })]);
+    const next = await begin(opened, { beside: t });
+    await next.press("KeyZ");
+    await next.choose("リプレイ");
+    await next.until(() => window.orvelka.shell.logbook.count === 4);
+    await next.drive(2);
+    const text = await textOf(next.page, () => next.choose("対戦ログを書き出す"));
+    const [old, given, training, solo, ...more] = JSON.parse(text);
+    must(!more.length && old.name === past.name && given.mode === "solo" && training.mode === "training" && solo.mode === "solo", `中身が違う ${text.slice(0, 300)}`);
+    must(given.marks.length === 2 && !given.over && given.own.join() === "0", `途中でやめた試合の記録が違う ${JSON.stringify({ ...given, words: "" })}`);
+    must(training.turns.map((n) => Object.keys(n).at(-1)).join() === "options,reset,options", `トレーニングの記録が違う ${JSON.stringify(training.turns)}`);
+    must(solo.frames === frame, `タブを閉じた試合が ${frame}コマのうち ${solo.frames}コマしか残っていない`);
+    for (const e of [given, training, solo]) must(!differs(e), `${e.mode} を再計算すると違う結果になる`);
+    const shut = await begin(opened, { init: `IDBFactory.prototype.open = () => { throw new DOMException("no", "InvalidStateError"); }` });
+    await shut.press("KeyZ");
+    await shut.choose("1×1");
+    await shut.choose("シュツゲキ");
+    await shut.inMatch("battle");
+    await shut.drive(700);
+    await shut.press("Escape");
+    await shut.choose("やめて");
+    await shut.arrive("メニュー");
+    await shut.choose("リプレイ");
+    await shut.pick("対戦ログを書き出す");
+    must((await shut.row()).off.includes("記録できない"), "記録できないことが分からない");
+    return `前の版のリプレイ、途中でやめた試合と印2つ、位置を戻して設定を変えたトレーニング、${frame}コマでタブを閉じた試合を書き出し(${(text.length / 1024).toFixed(1)}KB)、同じ結果に再計算。記録できないブラウザでも遊べる`;
   },
 
   async interrupt(opened) {

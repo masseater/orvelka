@@ -1,5 +1,6 @@
 import type { Action, Devices } from "../devices.ts";
 import type { Form } from "../form.ts";
+import type { Logbook } from "../logbook.ts";
 import type { Lots } from "../lots.ts";
 import type { MatchConfig } from "../match.ts";
 import type { Menu, Tone } from "../menu.ts";
@@ -21,6 +22,7 @@ export type Pose = "title" | "home" | "setup" | "room";
 
 export interface App {
   readonly save: SaveData;
+  readonly logbook: Pick<Logbook, "count" | "blocked" | "pages">;
   readonly form: Form;
   readonly lots: Lots;
   readonly devices: Devices;

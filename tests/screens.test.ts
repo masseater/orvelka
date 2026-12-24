@@ -10,7 +10,8 @@ import type { Live, MatchConfig } from "../src/app/match.ts";
 import { type Frame, Menu, type Row } from "../src/app/menu.ts";
 import { Party } from "../src/app/party.ts";
 import { REV } from "../src/app/rev.ts";
-import { type SaveData, type SavedReplay, packWords, saveOf, trim } from "../src/app/save.ts";
+import { type SaveData, type SavedReplay, saveOf, trim } from "../src/app/save.ts";
+import { packWords } from "../src/app/words.ts";
 import type { App, Desk } from "../src/app/screens/app.ts";
 import { measured } from "../src/app/screens/bench.ts";
 import { drilled } from "../src/app/screens/drills.ts";
@@ -52,6 +53,7 @@ const PAD: PadLike = { id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 0
 
 class Stage implements App {
   readonly save: SaveData = saveOf(null);
+  readonly logbook = { count: 2, blocked: false, pages: () => Promise.resolve([...this.save.replays]) };
   readonly form: Form = formOf({});
   readonly lots: Lots;
   readonly menu = new Menu(() => undefined);

@@ -1,7 +1,7 @@
 import { STAGES } from "../../sim/stage.ts";
 import { BURSTS, MACHINES } from "../../tuning.ts";
 import { type Chair, lineupPanel } from "../../ui/panels.ts";
-import type { Page, Panel } from "../menu.ts";
+import type { Page, Panel, Row } from "../menu.ts";
 import { KEPT, type SavedReplay, playable, replayOf, trim } from "../save.ts";
 import { type App, minutes } from "./app.ts";
 
@@ -11,6 +11,13 @@ const side = (r: SavedReplay): number => r.seat >> 1;
 const word = (r: SavedReplay): string => (r.winner === 2 ? "引き分け" : r.winner === side(r) ? "勝ち" : "負け");
 const leader = (r: SavedReplay): number => r.setup.slots[r.seat]!.machine;
 const OLD = "前のバージョンの試合なので再生できない";
+const SAVED = "ダウンロードのフォルダに書き出した";
+const LOGGED = [
+  ["残るもの", "全ての試合の操作", "CPU 戦、通信対戦、トレーニング、ケイコ。途中でやめた回も入る"],
+  ["印", "試合中に M か、パッドの R3", "動きが変だと思った瞬間に押しておくと、あとで見つけられる"],
+  ["置き場所", "このブラウザの中だけ", "書き出すまで外へは出ない。通信相手の名前は入らない"],
+];
+const fileName = (at: number, kind = ""): string => `orvelka-${kind}${new Date(at).toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-")}.json`;
 
 function sheet(r: SavedReplay): Panel {
   const team = (n: number): Chair[] => r.setup.slots.slice(n * 2, n * 2 + 2).flatMap((s) => (s ? [{ who: "", machine: MACHINES[s.machine]!.kana, cost: MACHINES[s.machine]!.cost, burst: BURSTS[s.burst]!.name, mind: "" }] : []));
@@ -31,6 +38,18 @@ export function retain(app: App, r: SavedReplay): string {
   app.keep();
   return "";
 }
+
+export const newest = ({ save }: App): string => (save.replays[0] ? replayId(save.replays[0]) : "file");
+
+const log = ({ logbook, desk, menu }: App): Row => ({
+  id: "log", label: "対戦ログを書き出す", value: () => `${logbook.count}件`, lead: "溜まった記録を、1つのファイルにまとめる",
+  panel: () => ({ kind: "spec told", html: `<header><b>対戦ログ</b></header><dl>${LOGGED.map(([name, text, more]) => `<dt>${name}</dt><dd>${text}<small>${more}</small></dd>`).join("")}</dl>` }),
+  ...(logbook.count ? {} : { off: logbook.blocked ? "このブラウザでは試合を記録できない" : "まだ記録が無い。試合をすると溜まる" }),
+  act: () => void logbook.pages().then((list) => {
+    desk.download(fileName(Date.now(), "log-"), JSON.stringify(list));
+    menu.say(SAVED);
+  }, () => menu.say("記録を読み出せなかった。ページを読み直してから、もう一度押す")),
+});
 
 export const replays = (app: App): Page => ({
   id: "replays", make: () => {
@@ -58,10 +77,11 @@ export const replays = (app: App): Page => ({
       menu.say(same ? "同じ試合がもうあった" : "読み込んだ");
     };
     return {
-      title: "リプレイ", fine: true, enter: () => app.pose(save.replays.length ? "setup" : "home"),
+      title: "リプレイ", fine: true, enter: () => app.pose(save.replays.length ? "setup" : "home"), live: () => `${app.logbook.count}`,
       rows: [
-        ...save.replays.map((r) => ({
-          id: replayId(r), label: `${r.kept ? "◆ " : ""}${word(r)}　${MACHINES[leader(r)]!.kana}`, value: () => (playable(r) ? when(r) : "前のバージョン"), lead: `${r.name}　${minutes(r.frames)}`,
+        log(app),
+        ...save.replays.map((r, i) => ({
+          id: replayId(r), ...(i ? {} : { head: "試合" }), label: `${r.kept ? "◆ " : ""}${word(r)}　${MACHINES[leader(r)]!.kana}`, value: () => (playable(r) ? when(r) : "前のバージョン"), lead: `${r.name}　${minutes(r.frames)}`,
           panel: () => sheet(r), act: () => menu.open(replay(app, replayId(r))), focus: () => {
             app.show(leader(r));
             app.stand(r.setup.stage);
@@ -94,8 +114,8 @@ function replay(app: App, id: string): Page {
             app.keep();
           } },
           { id: "write", label: "ファイルに書き出す", lead: "別の PC やブラウザで読める", act: () => {
-            desk.download(`orvelka-${new Date(r.at).toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-")}.json`, JSON.stringify({ ...r, kept: true }));
-            menu.say("ダウンロードのフォルダに書き出した");
+            desk.download(fileName(r.at), JSON.stringify({ ...r, kept: true }));
+            menu.say(SAVED);
           } },
           { id: "drop", label: "消す", sure: "このリプレイを消す。元に戻せない", act: () => {
             const at = save.replays.indexOf(r);

@@ -415,6 +415,10 @@ export class Devices {
     return this.edges.has(code) && !this.bound(code);
   }
 
+  get marked(): boolean {
+    return this.tapped("KeyM") || [...this.pads.keys()].some((i) => this.edges.has(`${i}/b11`) && !Object.values(this.bindings[this.seats[1] === i ? "pad1" : "pad0"]).includes("b11"));
+  }
+
   private on(id: DeviceId, a: Action, shadow: ReadonlySet<string> | null): boolean {
     const code = this.bindings[id][a];
     if (!isPad(id)) return code !== "" && !this.muted.has(code) && !shadow?.has(code) && (this.keys.has(code) || this.fresh.has(code));

@@ -15,6 +15,7 @@ import { DEVICE_NAME, Devices } from "./devices.ts";
 import { ANY, type Form, type Kind, formOf, sortie } from "./form.ts";
 import { Foundry, crew } from "./foundry.ts";
 import { Helm } from "./helm.ts";
+import { Logbook } from "./logbook.ts";
 import { Lots } from "./lots.ts";
 import { Match, type MatchConfig, type Mode } from "./match.ts";
 import { type Frame, Menu, type Page, type Tone } from "./menu.ts";
@@ -43,6 +44,8 @@ const GUARD = 600;
 const BASE = "base";
 const HELD = "held";
 const HASTE = 10;
+const JOT = 10000;
+const SHOWN = 900;
 
 function dice(seed: string | null): () => number {
   if (seed === null) return Math.random;
@@ -57,6 +60,7 @@ function dice(seed: string | null): () => number {
 
 export class Shell implements App {
   readonly save: SaveData = load();
+  readonly logbook = new Logbook(this.save.replays);
   readonly form: Form;
   readonly lots: Lots;
   readonly devices: Devices;
@@ -81,6 +85,8 @@ export class Shell implements App {
   private now = 0;
   private dirty = 0;
   private hush = 0;
+  private jotted = 0;
+  private marked = 0;
   private stay = false;
   private hasty = false;
   private begun = false;
@@ -122,12 +128,14 @@ export class Shell implements App {
       if (!document.hidden) return;
       this.probe?.skip();
       this.flush();
+      this.jot();
       if (this.playing && !this.match?.cfg.live) this.halt();
     });
     addEventListener("blur", () => this.playing && !this.match?.cfg.live && this.halt("別の窓に移ったので止めた"));
     addEventListener("pagehide", () => this.flush());
     addEventListener("beforeunload", (e) => {
       const m = this.match;
+      if (!this.stay) this.jot();
       if (!m || m.ended || (m.cfg.mode !== "battle" && m.cfg.mode !== "course") || this.stay) return;
       if (m.cfg.live && !m.cfg.humans.length) return;
       e.preventDefault();
@@ -208,7 +216,14 @@ export class Shell implements App {
   wipe(): void {
     this.stay = true;
     wipe();
-    location.reload();
+    void this.logbook.burn().finally(() => location.reload());
+  }
+
+  private jot(last = false): void {
+    const { match } = this;
+    this.jotted = this.now;
+    const entry = match && (last || !match.ended) ? match.entry : null;
+    if (entry) void this.logbook.write(entry);
   }
 
   seed(): number {
@@ -391,6 +406,7 @@ export class Shell implements App {
 
   private enter(): Showroom {
     const { match } = this;
+    this.jot();
     if (match) this.scene = match.cfg.setup.stage;
     this.match = null;
     this.clear();
@@ -439,6 +455,7 @@ export class Shell implements App {
 
   private async launch(cfg: MatchConfig, label: string): Promise<Match> {
     const { room, match } = this;
+    this.jot();
     const next = await this.forge(crew(cfg.setup.slots.flatMap((s) => (s ? [s.machine] : []))), label, cfg.setup.stage, true, async () => {
       await room?.close();
       this.clear();
@@ -526,6 +543,7 @@ export class Shell implements App {
   private finish(m: Match): void {
     const { cfg } = m;
     const r = m.ended!;
+    this.jot(true);
     if (cfg.clip) return this.recall();
     let page: Page;
     if (cfg.drill) {
@@ -615,13 +633,25 @@ export class Shell implements App {
     const lost = devices.lost.find((id) => m.cfg.humans.some((h) => h.devices.includes(id) && (h.devices.length === 1 || devices.lastKind === "pad")));
     if (lost) return this.halt(`${DEVICE_NAME[lost]}の接続が切れた${m.cfg.live ? "" : "ので止めた"}`);
     if (devices.hit("pause")) return this.halt();
+    for (const h of m.huds) h.hint = "";
     if (m.cfg.mode === "replay") this.watching(m);
     else if (m.cfg.mode === "training") this.training(m);
     else if (m.cfg.live) this.sailing(m);
+    if (m.cfg.humans.length) this.marking(m, now);
+    if (now - this.jotted > JOT) this.jot();
     const warp = m.cfg.live ? 0 : Number(this.q.get("warp") ?? 0);
     for (let i = 0; i < warp && !m.ended; i++) m.step(false);
     m.frame(now, mute);
     if (m.ended) this.finish(m);
+  }
+
+  private marking(m: Match, now: number): void {
+    if (this.devices.marked) {
+      m.mark();
+      this.sound.blip("count");
+      this.marked = now + SHOWN;
+    }
+    if (now < this.marked) for (const h of m.huds) h.hint = "印を付けた";
   }
 
   private training(m: Match): void {

@@ -2,9 +2,9 @@ import { Harbor } from "./harbor.mjs";
 
 export const URL = process.env.URL ?? "http://localhost:5199/";
 
-export async function open(browser, { url = URL, query = "?manual&short&seed=11", size = [960, 540], init, route, context = {}, harbor = new Harbor(), cold = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...context });
-  await harbor?.attach(ctx);
+export async function open(browser, { url = URL, query = "?manual&short&seed=11", size = [960, 540], init, route, context = {}, harbor = new Harbor(), cold = false, beside } = {}) {
+  const ctx = beside?.ctx ?? (await browser.newContext({ viewport: { width: size[0], height: size[1] }, ...context }));
+  if (!beside) await harbor?.attach(ctx);
   const page = await ctx.newPage();
   const errors = [];
   page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 300)));
