@@ -15,7 +15,7 @@ export default rules({
     base: hook({ start: 13, total: 46, dmg: 29, ammo: { max: 1, reload: 260 }, life: 22, corr: 0.1, hit: "pull", weapon: "special", use: { for: "poke", at: [20, 80], weight: 4.4 } }),
   },
   spShot: wall({
-    start: 18, total: 46, dmg: 76, ammo: { max: 1, reload: 600 }, look: "surf", radius: 13, tall: 15, run: 2.6, life: 78, hp: 170, corr: 0.3, down: 2, hit: "knock", from: [0, 0, 8], use: { for: "enter", at: [20, 150], weight: 2.6 },
+    start: 18, total: 46, dmg: 76, ammo: { max: 1, reload: 600 }, look: "surf", radius: 13, tall: 15, run: 2.6, life: 78, without: ["until"], hp: 170, corr: 0.3, down: 2, hit: "knock", from: [0, 0, 8], use: { for: "enter", at: [20, 150], weight: 2.6 },
     side: call({ start: 8, total: 34, ammo: { max: 1, reload: 440 }, use: { for: "enter", at: [30, 130], weight: 2.6 }, assist: { unit: "harpoon", style: "rush", draw: "harpoon.main.a", act: "harpoon.f", from: [9, 0, 6], hp: 70, stay: 110, speed: 4, approach: 17, bend: 2.4, fire: [{ shot: "spear", dmg: 32, n: 2, gap: 9, at: 12, corr: 0.12, down: 0.8, from: [-3, 13, 6] }], blow: { start: 9, active: 5, total: 40, reach: 20, down: 1.7, hit: "stun", launch: [0.5, 0.1], dmg: 54, arc: 34 } } }),
     back: boomerang({ start: 17, total: 48, dmg: 54, ammo: { max: 1, reload: 540 }, from: [3, 13, 5], use: { for: "poke", at: [40, 130], weight: 1.1 } }),
   }),

@@ -488,6 +488,9 @@ export class Sound {
         if (e.v === 1) say("wreck", e, "near", { gain: 1.1 });
         else say("gone", e, act, { gain: 0.8 });
         break;
+      case "recall":
+        if (this.once(`recall${e.a}`, 0.1)) say("gone", e, act, { gain: 0.6 });
+        break;
       case "cancel":
         if (!e.v) break;
         if (own) this.makeWay(0.6, 0.08);

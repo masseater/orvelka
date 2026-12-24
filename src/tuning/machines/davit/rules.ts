@@ -12,10 +12,10 @@ export default rules({
     base: shell({ start: 13, total: 34, dmg: 70, ammo: { max: 3, reload: 130, regain: { melee: 1 } }, look: "claw", speed: 5.6, home: 0.6, radius: 1.9, life: 40, down: 1.75, hit: "stagger", swap: true, use: { for: "poke", at: [16, 156], weight: 5 } }),
   },
   sub: {
-    base: missile({ start: 15, total: 42, dmg: 46, ammo: { max: 1, reload: 380 }, look: "claw", speed: 3.6, home: 0.4, radius: 2.4, life: 120, corr: 0.12, down: 0.9, hit: "stun", twin: true, yaw: -46, blast: 0, phases: [{ for: 16 }, { for: 14, home: 20, speed: 0.4, seek: true }, { home: 6, speed: 6.2 }], use: { for: "poke", at: [24, 150], weight: 6 }, slip: 0.95 }),
+    base: missile({ start: 15, total: 42, dmg: 46, ammo: { max: 1, reload: 380 }, look: "claw", speed: 3.6, home: 0.4, radius: 2.4, life: 120, until: "down", corr: 0.12, down: 0.9, hit: "stun", twin: true, yaw: -46, blast: 0, phases: [{ for: 16 }, { for: 14, home: 20, speed: 0.4, seek: true }, { home: 6, speed: 6.2 }], use: { for: "poke", at: [24, 150], weight: 6 }, slip: 0.95 }),
   },
   spShot: drone({
-    start: 14, total: 38, ammo: { max: 1, reload: 560 }, look: "claw", twin: true, speed: 4.2, seek: 26, delay: 30, shots: 3, every: 26, life: 150, radius: 1.9, child: { shot: "beam", dmg: 38, down: 0.7, corr: 0.14 }, use: { for: "poke", at: [30, 156], weight: 7 }, slip: 0.95,
+    start: 14, total: 38, ammo: { max: 1, reload: 560 }, look: "claw", twin: true, speed: 4.2, seek: 26, delay: 30, shots: 3, every: 26, life: 150, until: "stun", radius: 1.9, child: { shot: "beam", dmg: 38, down: 0.7, corr: 0.14 }, use: { for: "poke", at: [30, 156], weight: 7 }, slip: 0.95,
     back: hook({ start: 16, total: 50, dmg: 40, look: "claw", speed: 5.4, home: 0.7, radius: 2.8, life: 30, hit: "pull", from: [0, 16, 6], use: { for: "enter", at: [30, 130], weight: 3 }, slip: 0.95 }),
   }),
   spMelee: ram({

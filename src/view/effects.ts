@@ -79,6 +79,7 @@ const ASTRAY = 9;
 const COIL = { from: 2.9, gap: 1.9, wide: 1 } as const;
 const RIBBON = 26;
 const SHINE = 20;
+const HOMEWARD = 14;
 
 type Point = { x: number; y: number; z: number };
 interface Wake {
@@ -514,6 +515,13 @@ export class Effects {
         const g = groundAt(stage, e.x, e.z, e.y + 2);
         kit.debris(at, 18, 0.9, g, { size: 0.7 });
         kit.puffs(at, 9, { stage, size: 3.6, speed: 0.5, alpha: 0.65, life: 40 });
+        break;
+      }
+      case "recall": {
+        const team = f?.team ?? 0;
+        kit.glows.add(GLOW.star, { at, size: 3, color: kit.sides.tone(team, 3, 0.4), life: 5, hold: 0.5 });
+        if (e.v && f) kit.glows.add(GLOW.streak, { at, vel: [(f.x - e.x) / HOMEWARD, (f.y + SYSTEM.body.center - e.y) / HOMEWARD, (f.z - e.z) / HOMEWARD], size: 0.5, color: kit.sides.tone(team, 2.6, 0.3), life: HOMEWARD, stretch: 4, hold: 0.95 });
+        else kit.puffs(at, 6, { stage, size: 2.6, speed: 0.34, alpha: 0.55, life: 30, up: 0.06 });
         break;
       }
       case "dash":
