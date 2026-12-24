@@ -186,9 +186,10 @@ const FIST = {
     hit: { yaw: 1.15, waistY: -0.45, chestY: -0.5, waistX: 0.1, chestX: 0.12, chestZ: 0.25, pitch: -0.2, roll: 0.62, py: -0.5, pz: 0.6, headX: 0.1, ...legs([-0.1, 0.3, 0.7, 0.05], [1.35, 0.08, 0.85, 0.75]), Lx: 0.3, Lz: 0, ...armR([0.9, 0.9, -0.5]), ...armL([-0.3, 1.0, -0.7]) },
   },
   high: {
-    tool: "legR", lead: "L", flip: -1,
+    tool: "legR", lead: "L", flip: -1, at: [0, 1.6],
     wind: { ...twist(-0.2, 0.65), pitch: 0.2, py: -3.2, ...legs([0.9, 1.7, 0.3, 0.1], [0.3, 1.5, 0.8, 0.12]), Lx: 0.5, Lz: 0.6, ...armR([0.8, 0.5, -0.5]), ...armL([0.8, 0.5, -0.5]) },
-    hit: { ...twist(0.1, -0.55), pitch: -0.55, headX: 0.2, py: 0.2, pz: 0.6, ...legs([-0.3, 0.35, 0.9, 0.1], [2.25, 0.1, 0.9, 0.06]), Lx: 0.4, Lz: -0.6, ...armR([0.6, 1.0, -0.5]), ...armL([0.6, 1.0, -0.5]) },
+    hit: { ...twist(0.1, -0.3), pitch: -0.32, headX: -0.1, py: 0.6, pz: 0.6, ...legs([-0.3, 0.3, 0.9, 0.1], [1.4, 0.1, 0.5, 0.06]), Lx: 0.4, Lz: -0.6, ...armR([0.6, 1.0, -0.5]), ...armL([0.6, 1.0, -0.5]) },
+    after: { ...twist(0, -0.2), pitch: -0.2, headX: -0.1, py: 0.2, ...legs([0.7, 1.5, 0.8, 0.12], [1.1, 0.5, 0.9, 0.08]), Lx: 0.4, Lz: -0.4, ...armR([0.3, 1.1, -0.7]), ...armL([0.3, 1.1, -0.7]) },
   },
   flying: {
     tool: "legR", lead: "R",
@@ -318,7 +319,7 @@ export const STRIKES: Record<string, readonly Strike[]> = {
     needle("L", 0.2, [-0.06, 0, 1], { ...lunge("L", 4.2, 4.0, 3.6, 1.6), pitch: 0.42 }, armL([1.25, 0.6, -0.1])),
     on(BASE.tsuki, { turns: 1, lead: "R", hit: { ...lunge("R", 5.0, 4.4, 4.4, 2.0), ...twist(0.85, 0.35), pitch: 0.42, ...armL([1.3, 0.45, -0.08]) }, lance: { wind: [-3.9, 0.4, -3.0], hit: [-1.1, 1.3, 6.8] } }),
   ],
-  "fid.lift": [on(FIST.high, { lead: "L", wind: { py: -4.0, ...twist(-0.35, 0.9) }, hit: { py: 1.2, pz: 2.6, ...legs([-0.2, 0.9, 0.9, 0.1], [2.5, 0.05, 1.0, 0.05]) } })],
+  "fid.lift": [on(FIST.high, { lead: "L", wind: { py: -4.0, ...twist(-0.35, 0.9) }, hit: { py: 1.2, pz: 2.6, ...legs([-0.2, 0.9, 0.9, 0.1], [1.6, 0.05, 0.7, 0.05]) } })],
   "fid.pass": [on(BASE.nuki, { swing: 4, arc: { tilt: 0.12, cross: 0.3 }, wind: { pitch: 0.7, py: -3.6 }, hit: { pitch: 0.6, py: -4.0 }, after: { ...twist(1.2, 0.35), pitch: 0.2, headY: -0.55, ...lunge("R", 4.4, 4.2, 4.6, 0.4), ...armL([1.1, 0.9, -0.2]) } })],
   "sextant.n": [on(BASE.kesa, { both: BACK, arc: { tilt: 0.7 } }), on(BASE.gyaku, { both: BACK, arc: { tilt: -0.15 } }), on(BASE.kabuto, { both: BACK, lead: "R", wind: { ...COIL("R"), py: 0 }, hit: { ...DRIVE("R"), py: -3.2 } })],
   "sextant.f": [on(BASE.tsuki, { hit: { ...lunge("R", 4.8, 4.2, 3.9, 1.8), ...armL([1.15, 0.35, -0.1]) } })],

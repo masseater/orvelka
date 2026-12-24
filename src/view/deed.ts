@@ -177,7 +177,7 @@ interface Beat {
   stay?: number;
 }
 
-function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting, out: Deed, from: Part = {}, gripped = false): void {
+function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting, out: Deed, from: Part = {}, gripped = false, chained = false): void {
   const g = o.f.grounded === 1;
   const long = T.active > 8;
   const pierce = !S.arc && !S.arcL && !S.sweep;
@@ -216,7 +216,7 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   if (S.about) p.spin += Math.PI * (ease((t - 1) / 12) + ease((t - s1 - 9) / Math.max(6, T.total - s1 - 11)));
   if (S.twirl) p.twirl += TAU * S.twirl * ease((t - 1) / Math.max(1, s0 - 1.5));
   if (S.flip && !T.stay) {
-    const [a, b] = S.flip > 0 ? [0.5, T.start] : [s0 + 1, Math.min(T.total - 6, s1 + 17)];
+    const [a, b] = S.flip > 0 ? [0.5, T.start] : [kick ? T.start - 2 : s0 + 1, Math.min(T.total - 6, s1 + 17)];
     const u = clamp((t - a) / (b - a), 0, 1);
     p.tumble -= TAU * S.flip * ease(u);
     if (g) p.py += 3.2 * Math.sin(u * Math.PI);
@@ -292,8 +292,8 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   out.arms = t < s0 ? 25 : 32;
   out.look = 1;
   const flips = !!S.flip && Math.abs(p.tumble) > 0.05;
-  const stand: Footing = o.speed > 0.55 || whirl ? "ride" : "plant";
-  out.foot = g && !flips && (t > s0 + 1 || t > T.start - 4) && !(kick && t < s1 + 4) ? stand : "free";
+  const stand: Footing = t < s1 + 7 || o.speed > 0.55 || whirl ? "ride" : "plant";
+  out.foot = g && !flips && (chained || t > s0 + 1 || t > T.start - 4) && !(kick && t < s1 + 4) ? stand : "free";
   if (g && kick && S.tool === "legR" && !flips && !S.leap && t > 3) out.foot = stand;
   out.step = kick && t < s1 + 6 ? (S.tool === "legR" ? 2 : 1) : 0;
   out.trail = t >= (long ? T.start - 3 : s0) && t <= s1 + 1.5 ? S.tool : null;
@@ -331,6 +331,8 @@ function travel(p: Pose, A: Act, t: number, { from, to }: NonNullable<ActionDef[
   if (A.flip || A.roll) p.py += 1.6 * Math.sin(u * Math.PI);
 }
 
+const paced = (every: number): number => clamp((every - 3) / 9, 0.12, 1);
+
 function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting, out: Deed): void {
   const { f, s } = o;
   const g = f.grounded === 1;
@@ -367,7 +369,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   if (A.pump && !A.jab && shots.length > 1 && t > start && t < last + 1) {
     const n = shots.findLast((x) => x.at <= t)!;
     const next = shots.find((x) => x.at > t)?.at ?? n.at + 4;
-    put(p, over(ready, 0.6), A.pump * 0.55 * Math.sin(clamp((t - n.at) / (next - n.at), 0, 1) * Math.PI));
+    put(p, over(ready, 0.6), A.pump * paced(next - n.at) * 0.55 * Math.sin(clamp((t - n.at) / (next - n.at), 0, 1) * Math.PI));
   }
   if (a.glide && !free) travel(p, A, t, a.glide, o, g);
   if (A.aim) {
@@ -383,7 +385,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
     let bend = A.jab ? DRAWN * load + SPENT * spent : (A.bend ?? 0);
     if (A.jab && A.pump && shots.length > 1 && t >= start && t < last) {
       const every = (last - start) / (shots.length - 1);
-      bend += A.pump * Math.sin((((t - start) % every) / every) * Math.PI);
+      bend += A.pump * paced(every) * Math.sin((((t - start) % every) / every) * Math.PI);
     }
     const cock = A.jab ? 0.16 * load : 0;
     if (aim === "R" || aim === "both") put(p, { rx: -1.54 + lift + bend, ry: rest, rz: 0.02 + cock, re: -0.05 - bend, rw: aim === "both" ? 0 : s.aimWrist, rwy: 0 }, on);
@@ -452,7 +454,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
       return out;
     }
     const before = f.mStage > 0 ? list[Math.min(f.mStage - 1, list.length - 1)]! : null;
-    strike(p, hands, S, o.t / (f.burstLeft > 0 ? SYSTEM.melee.tempo : 1), T, o, out, before ? short(before.hit, o.scale, f.grounded === 1) : approach(s, S, 1), before ? !!before.two : !!S.two);
+    strike(p, hands, S, o.t / (f.burstLeft > 0 ? SYSTEM.melee.tempo : 1), T, o, out, before ? short(before.hit, o.scale, f.grounded === 1) : approach(s, S, 1), before ? !!before.two : !!S.two, !!before && !before.leap && !before.flip);
     return out;
   }
   const a = f.act;

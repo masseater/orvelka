@@ -241,17 +241,23 @@ const hurt = (p: Pose, c: Ctx): Plan => {
   return { foot: g ? (c.speed > 0.34 ? "ride" : "plant") : "free", stiff: sf < 5 ? 46 : 15, arms: sf < 7 ? 28 : 11, pace: 7, slack: 1.6, look: 1 - back, limp: 0.6 * back };
 };
 
+const STUN = { first: 26, every: 22, fade: 0.78 } as const;
+
 const numb = (p: Pose, c: Ctx): Plan => {
   const { sf } = c;
   const g = c.f.grounded === 1;
-  const beat = sf % 23;
-  const jolt = ease(beat / 3.5) * Math.exp(-Math.max(0, beat - 3.5) / 5);
-  const n = (a: number, b: number): number => (Math.sin(sf * a + b) * 0.65 + Math.sin(sf * a * 1.61 + b * 2.1) * 0.35) * (0.3 + 0.7 * jolt);
-  const droop = ease(sf / 14);
+  const shock = ease(sf / 3.5) * (1 - ease((sf - 6) / 12));
+  const droop = ease((sf - 4) / 16);
+  const turn = Math.floor((sf - STUN.first) / STUN.every);
+  const beat = sf - STUN.first - turn * STUN.every;
+  const jerk = turn < 0 ? 0 : ease(beat / 3.5) * (1 - ease((beat - 4) / 13)) * STUN.fade ** turn;
+  const [r, l] = turn % 2 ? [jerk, 0] : [0, jerk];
   put(p, { ...legs([0.5, 0.95, 0.35, 0.02, -0.1], [0.05, 0.85, 0.5, 0.04, -0.1]), ...feet(0.35, 0.9, 0.4, -1.1, -0.1, 0.1, 0.4) });
   put(p, { py: g ? -2.2 : 0, waistX: 0.2, chestX: 0.42, headX: 0.5, ...armR([-0.12, 0.42, -0.7]), ...armL([-0.05, 0.4, -0.8]) }, droop);
-  add(p, { chestX: 0.05 * n(0.92, 0) - 0.06 * jolt, chestY: 0.07 * n(0.71, 1), chestZ: 0.06 * n(0.83, 2), waistZ: 0.03 * n(0.63, 4), headX: 0.09 * n(1.02, 3) - 0.1 * jolt, headZ: 0.1 * n(0.88, 5), headY: 0.1 * n(0.66, 0.4), rx: 0.1 * n(1.05, 1.1), rz: 0.12 * n(0.94, 2.4) + 0.12 * jolt, re: -0.24 * jolt, lx: 0.1 * n(0.98, 3.3), lz: 0.12 * n(0.9, 0.7) + 0.12 * jolt, le: -0.24 * jolt, py: 0.32 * jolt, Lh: 0.06 * n(0.8, 2), Rh: 0.06 * n(0.74, 5) });
-  return { foot: g ? (c.speed > 0.34 ? "ride" : "plant") : "free", stiff: 34, arms: 34, pace: 6, slack: 1.6, look: 0, limp: 1 };
+  add(p, { waistX: -0.16, chestX: -0.4, headX: -0.55, rz: 0.7, lz: 0.75, rx: 0.3, lx: 0.3, re: -0.5, le: -0.5, py: 0.5, sail: 0.5, sailUp: 0.3 }, shock);
+  add(p, { chestX: -0.12 * jerk, chestZ: 0.12 * (r - l), chestY: 0.14 * (l - r), headX: -0.2 * jerk, headZ: 0.22 * (r - l), rx: -0.3 * r, rz: 0.28 * r, re: -0.45 * r, lx: -0.3 * l, lz: 0.28 * l, le: -0.45 * l, py: 0.35 * jerk });
+  add(p, { chestZ: 0.03 * Math.sin(sf * 0.08), headZ: 0.05 * Math.sin(sf * 0.08 - 0.7) }, droop);
+  return { foot: g ? (c.speed > 0.34 ? "ride" : "plant") : "free", stiff: 34, arms: 30, pace: 6, slack: 1.6, look: 0, limp: 1 };
 };
 
 const hang = (p: Pose, c: Ctx, tip: number): Plan => {

@@ -31,6 +31,8 @@ interface Flag {
   a: number;
   v: number;
   tip: Vector3 | null;
+  wind: Vector3;
+  way: Vector3;
 }
 
 const turnOf = (body: Body, name: string): Quaternion => body.rig.bones["root"]!.quaternion.clone().multiply(new Quaternion().setFromRotationMatrix(chain(body.rig.bones[name]!, new Matrix4())));
@@ -58,7 +60,7 @@ export class Dress {
       });
       if (tails.length) this.lines.push({ root: body.rig.bones[names[0]!]!.parent!.name, tails });
     }
-    for (const m of BOTH) if (r[`flag${m}`]) this.flags[m] = { a: 0, v: 0, tip: null };
+    for (const m of BOTH) if (r[`flag${m}`]) this.flags[m] = { a: 0, v: 0, tip: null, wind: new Vector3(), way: new Vector3() };
   }
 
   reset(): void {
@@ -194,17 +196,20 @@ export class Dress {
         const upturned = clamp(rest.y + 0.1, 0, 1);
         const want = rest.clone().multiplyScalar(0.5 - 0.42 * upturned).add(new Vector3(-v.x * 0.55 + wave * Math.cos(at.yaw), -0.62 - v.y * 0.55, -v.z * 0.55 - wave * Math.sin(at.yaw))).normalize();
         const w = 13 - i * 2;
-        s.v.addScaledVector(want.sub(s.dir), w * w * DT).multiplyScalar(Math.exp(-w * DT)).clampLength(0, 13);
-        s.dir.addScaledVector(s.v, DT).normalize();
-        const wide = rest.angleTo(s.dir);
+        s.v.addScaledVector(want.sub(s.dir), w * w * DT).multiplyScalar(Math.exp(-1.6 * w * DT)).clampLength(0, 13);
+        const dir = s.dir.clone().addScaledVector(s.v, DT).normalize();
+        const wide = rest.angleTo(dir);
         const most = (i ? 0.95 : 0.75) + 0.8 * upturned;
-        if (wide > most) s.dir.copy(rest).lerp(s.dir, most / wide).normalize();
-        const q = new Quaternion().setFromUnitVectors(s.rest, s.dir.clone().applyQuaternion(parent.clone().invert()));
+        if (wide > most) dir.lerp(rest, 1 - most / wide).normalize();
+        const q = new Quaternion().setFromUnitVectors(s.rest, dir.clone().applyQuaternion(parent.clone().invert()));
         const turned = s.q.angleTo(q);
         if (turned > SNAP) q.copy(s.q.clone().slerp(q, SNAP / turned));
         s.q.copy(q);
         this.body.rig.bones[s.bone]!.quaternion.copy(q);
         parent.multiply(q);
+        dir.copy(s.rest).applyQuaternion(parent);
+        s.v.copy(dir).sub(s.dir).divideScalar(DT);
+        s.dir.copy(dir);
       });
     }
     for (const m of BOTH) {
@@ -213,12 +218,17 @@ export class Dress {
       const pole = this.body.rig.bones[m === "R" ? "blade" : "pole"]!;
       const world = turn.clone().multiply(turnOf(this.body, pole.name));
       const tip = new Vector3(0, 0, 6).applyMatrix4(chain(pole, new Matrix4())).applyQuaternion(this.body.rig.bones["root"]!.quaternion).applyQuaternion(turn).add(new Vector3(at.x, at.y, at.z));
-      const wind = tip.clone().sub(flag.tip ?? tip).multiplyScalar(-1.2).add(new Vector3(0.05, -0.5, 0.03)).applyQuaternion(world.invert());
+      flag.wind.lerp(tip.clone().sub(flag.tip ?? tip).multiplyScalar(-1.2).add(new Vector3(0.05, -0.5, 0.03)), 0.4);
       flag.tip = tip;
-      const want = Math.atan2(wind.y, wind.x) - (m === "R" ? Math.PI / 2 : -Math.PI / 2);
+      const inv = world.clone().invert();
+      const wind = flag.wind.clone().applyQuaternion(inv);
+      const way = flag.way.applyQuaternion(inv);
+      const off = m === "R" ? Math.PI / 2 : -Math.PI / 2;
+      const now = Math.hypot(way.x, way.y) > 0.2 ? Math.atan2(way.y, way.x) - off : flag.a;
       const k = clamp(Math.hypot(wind.x, wind.y) / 0.5, 0.1, 2.4);
-      flag.v += (-wrap(flag.a - want) * 60 * k - flag.v * 8) * DT;
-      flag.a = wrap(flag.a + clamp(flag.v * DT, -0.3, 0.3));
+      flag.v += (-wrap(now - Math.atan2(wind.y, wind.x) + off) * 60 * k - flag.v * 10 * Math.sqrt(k)) * DT;
+      flag.a = wrap(now + clamp(flag.v * DT, -0.3, 0.3));
+      flag.way.set(Math.cos(flag.a + off), Math.sin(flag.a + off), 0).applyQuaternion(world);
       this.body.set(`flag${m}`, 0, 0, flag.a + 0.1 * Math.sin(this.t * 7 + SIDE[m]) + 0.05 * Math.sin(this.t * 13.1));
     }
   }

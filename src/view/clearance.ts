@@ -237,7 +237,7 @@ interface Fix {
   rest: Quaternion;
   place: Vector3;
   chase: number;
-  keep: number;
+  tasks: Task[];
 }
 interface Held {
   bone: Bone;
@@ -250,10 +250,11 @@ interface Task {
   pairs: Pair[];
 }
 
-const EASE = 0.07;
-const QUIT = 0.4;
+const RELAX = [0.4, 0.15] as const;
+const FREE = 0.02;
 const CHASE = 0.62;
-const LOOSE = /^(pauldron|skirt|gaiter|jib|pack|toe|bob)/;
+const SNUG = /^(pack|sail|lens|fan|rack|shell|bugle|piper|tail|hoist|skirtB|boom|float)/;
+const LOOSE = /^(pauldron|skirt|gaiter|jib|pack|toe|bob|tail)/;
 const BEND = 0.4;
 const SHIFT = 0.45;
 const LAG = 0.08;
@@ -286,7 +287,7 @@ export class Clearance {
     const fixOf = (bone: Bone): Fix => {
       let fix = this.fixes.find((x) => x.bone === bone);
       if (!fix) {
-        fix = { bone, turn: new Quaternion(), move: new Vector3(), shown: new Quaternion(), slid: new Vector3(), rest: new Quaternion(), place: new Vector3(), chase: LOOSE.test(bone.name) ? 0.85 : CHASE, keep: 0 };
+        fix = { bone, turn: new Quaternion(), move: new Vector3(), shown: new Quaternion(), slid: new Vector3(), rest: new Quaternion(), place: new Vector3(), chase: LOOSE.test(bone.name) ? 0.85 : CHASE, tasks: [] };
         this.fixes.push(fix);
       }
       return fix;
@@ -300,10 +301,14 @@ export class Clearance {
         const b = shells.get(o);
         if (!a || !b) continue;
         const pair = { mover: bones[m]!, wall: bones[o]!, a, b, slack: 0 };
-        pair.slack = o === "pelvis" || /^(pack|sail|lens|fan|rack|shell|bugle|piper|tail|hoist|skirtB|boom|float)/.test(m) ? this.probe(pair) * 0.85 : 0;
+        if (o === "pelvis" || SNUG.test(m)) pair.slack = this.probe(pair) * 0.85;
+        else if (m.startsWith("gun") && o.startsWith("elbow")) pair.slack = this.probe(pair) + 0.02;
         pairs.push(pair);
       }
-      if (pairs.length) this.tasks.push({ fix: fixOf(bone), by: r.by, limit: r.limit, pairs });
+      if (!pairs.length) continue;
+      const task: Task = { fix: fixOf(bone), by: r.by, limit: r.limit, pairs };
+      task.fix.tasks.push(task);
+      this.tasks.push(task);
     }
     for (const [wrist, names] of Object.entries(HELD)) {
       const held = names.flatMap((n) => (bones[n] && shells.has(n) ? [{ bone: bones[n]!, shell: shells.get(n)! }] : []));
@@ -406,24 +411,55 @@ export class Clearance {
     } else if (move.length() > t.limit) move.setLength(t.limit);
   }
 
-  private recall(root: Bone, quit: number): void {
-    let any = false;
+  private recall(root: Bone, floor: number, firm: boolean): void {
     for (const x of this.fixes) {
       x.rest.copy(x.bone.quaternion);
       x.place.copy(x.bone.position);
-      x.keep = x.turn.angleTo(NONE) + x.move.length() > 0.02 ? quit : EASE;
-      any ||= x.keep > EASE;
     }
     root.updateMatrixWorld(true);
     for (const { fix, level } of this.hands) fix.bone.getWorldQuaternion(level);
-    if (any) for (const t of this.tasks) if (t.fix.keep > EASE && t.pairs.some((x) => this.probe(x) - Math.max(0, x.slack) > 0.03)) t.fix.keep = EASE;
     for (const x of this.fixes) {
-      x.turn.slerp(NONE, x.keep);
-      x.move.multiplyScalar(1 - x.keep);
-      x.bone.quaternion.premultiply(x.turn);
-      x.bone.position.add(x.move);
+      const big = x.turn.angleTo(NONE) + x.move.length() > FREE;
+      if (!big) {
+        x.turn.identity();
+        x.move.set(0, 0, 0);
+        continue;
+      }
+      if (firm && this.clear(x, floor)) {
+        x.turn.identity();
+        x.move.set(0, 0, 0);
+      }
+      this.pose(x);
     }
     root.updateMatrixWorld(true);
+  }
+
+  private pose(x: Fix): void {
+    x.bone.quaternion.copy(x.rest).premultiply(x.turn);
+    x.bone.position.copy(x.place).add(x.move);
+    x.bone.updateMatrixWorld(true);
+  }
+
+  private clear(x: Fix, floor: number): boolean {
+    const hand = this.hands.find((h) => h.fix === x);
+    if (hand?.held.some((o) => this.low(o, floor) > FREE)) return false;
+    return x.tasks.every((t) => t.pairs.every((o) => this.probe(o) - Math.max(0, o.slack) < 0.03));
+  }
+
+  private relax(x: Fix, floor: number): void {
+    if (x.turn.angleTo(NONE) + x.move.length() <= FREE) return;
+    const turn = x.turn.clone();
+    const move = x.move.clone();
+    for (const k of RELAX) {
+      x.turn.copy(turn).slerp(NONE, k);
+      x.move.copy(move).multiplyScalar(1 - k);
+      this.keepLevel(x);
+      this.pose(x);
+      if (this.clear(x, floor)) return;
+    }
+    x.turn.copy(turn);
+    x.move.copy(move);
+    this.pose(x);
   }
 
   private keepLevel(fix: Fix): void {
@@ -435,7 +471,8 @@ export class Clearance {
 
   solve(root: Bone, floor: number, firm = false): void {
     root.parent?.updateWorldMatrix(true, false);
-    this.recall(root, firm ? 1 : QUIT);
+    this.recall(root, floor, firm);
+    for (const x of this.fixes) this.relax(x, floor);
     for (let round = 0; round < 2; round++) {
       let moved = false;
       if (round === 0) this.lift(floor);

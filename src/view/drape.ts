@@ -4,6 +4,9 @@ import type { MechModel } from "../mech/build.ts";
 const UP = new Vector3(0, 1, 0);
 const AIR = 0.12;
 const BIAS = 0.5;
+const PUSH = 0.6;
+const EASE = 0.22;
+const NONE = new Quaternion();
 const VIEWS = 48;
 
 const FLAPS: readonly (readonly [name: string, limit: number, carry?: readonly string[]])[] = [
@@ -13,6 +16,7 @@ const FLAPS: readonly (readonly [name: string, limit: number, carry?: readonly s
   ["tailA", 1.6], ["tailB", 1.6], ["tailC", 1.6],
   ["hoistA", 2.2], ["hoistB", 2.2], ["hoistC", 2.2],
   ["crestA", 0.6], ["crestB", 0.6], ["crestC", 0.6], ["crestD", 0.6],
+  ["bugle", 1.0], ["piper", 0.9],
 ];
 
 interface Cloth {
@@ -22,6 +26,8 @@ interface Cloth {
 interface Flap extends Cloth {
   limit: number;
   carry: Cloth[];
+  turn: Quaternion;
+  shown: Quaternion;
 }
 
 export function huskOf(model: MechModel, name: string): Vector3[] {
@@ -53,11 +59,12 @@ export class Drape {
   private readonly pivot = new Vector3();
   private readonly axis = new Vector3();
   private readonly q = new Quaternion();
-  private readonly turn = new Quaternion();
+  private readonly world = new Quaternion();
+  private readonly rest = new Quaternion();
 
   constructor(model: MechModel, bones: Record<string, Bone>) {
     const cloth = (name: string): Cloth[] => (bones[name] ? [{ bone: bones[name], husk: huskOf(model, name) }] : []).filter((c) => c.husk.length);
-    for (const [name, limit, carry = []] of FLAPS) for (const own of cloth(name)) this.flaps.push({ ...own, limit, carry: carry.flatMap(cloth) });
+    for (const [name, limit, carry = []] of FLAPS) for (const own of cloth(name)) this.flaps.push({ ...own, limit, carry: carry.flatMap(cloth), turn: new Quaternion(), shown: new Quaternion() });
   }
 
   private lowest(x: Cloth, deep: number, floor: number): number {
@@ -71,31 +78,45 @@ export class Drape {
     return deep;
   }
 
-  lay(floor: number, along: Vector3): void {
+  private push(x: Flap, floor: number, along: Vector3): void {
+    let spent = 0;
+    for (let n = 0; n < 4 && spent < x.limit; n++) {
+      let deep = this.lowest(x, 0.02, floor);
+      for (const c of x.carry) deep = this.lowest(c, deep, floor);
+      if (deep <= 0.02) return;
+      this.pivot.setFromMatrixPosition(x.bone.matrixWorld);
+      const arm = this.low.sub(this.pivot);
+      const long = arm.length();
+      if (long < 0.4) return;
+      const from = Math.asin(Math.max(-1, Math.min(1, arm.y / long)));
+      const to = Math.asin(Math.max(-1, Math.min(1, (arm.y + deep) / long)));
+      const step = Math.min(to - from, x.limit - spent);
+      if (step < 0.002) return;
+      const flat = Math.hypot(arm.x, arm.z);
+      if (flat < BIAS) arm.addScaledVector(along, BIAS - flat);
+      this.axis.crossVectors(arm, UP).normalize();
+      this.q.setFromAxisAngle(this.axis, step);
+      x.bone.parent!.getWorldQuaternion(this.world);
+      const local = this.q.multiply(this.world).premultiply(this.world.invert());
+      x.turn.premultiply(local);
+      x.bone.quaternion.premultiply(local);
+      x.bone.updateMatrixWorld(true);
+      spent += step;
+    }
+  }
+
+  lay(floor: number, along: Vector3, lying: boolean): void {
     for (const x of this.flaps) {
-      let spent = 0;
-      for (let n = 0; n < 4 && spent < x.limit; n++) {
-        let deep = this.lowest(x, 0.02, floor);
-        for (const c of x.carry) deep = this.lowest(c, deep, floor);
-        if (deep <= 0.02) break;
-        this.pivot.setFromMatrixPosition(x.bone.matrixWorld);
-        const arm = this.low.sub(this.pivot);
-        const long = arm.length();
-        if (long < 0.4) break;
-        const from = Math.asin(Math.max(-1, Math.min(1, arm.y / long)));
-        const to = Math.asin(Math.max(-1, Math.min(1, (arm.y + deep) / long)));
-        const step = Math.min(to - from, x.limit - spent);
-        if (step < 0.002) break;
-        const flat = Math.hypot(arm.x, arm.z);
-        if (flat < BIAS) arm.addScaledVector(along, BIAS - flat);
-        this.axis.crossVectors(arm, UP).normalize();
-        this.q.setFromAxisAngle(this.axis, step);
-        x.bone.parent!.getWorldQuaternion(this.turn);
-        const local = this.q.multiply(this.turn).premultiply(this.turn.invert());
-        x.bone.quaternion.premultiply(local);
-        x.bone.updateMatrixWorld(true);
-        spent += step;
+      if (!lying && x.shown.angleTo(NONE) < 0.004) {
+        x.shown.identity();
+        continue;
       }
+      this.rest.copy(x.bone.quaternion);
+      x.turn.identity();
+      if (lying) this.push(x, floor, along);
+      x.shown.slerp(x.turn, x.turn.angleTo(NONE) > x.shown.angleTo(NONE) ? PUSH : EASE);
+      x.bone.quaternion.copy(this.rest).premultiply(x.shown);
+      x.bone.updateMatrixWorld(true);
     }
   }
 }

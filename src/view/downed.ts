@@ -81,6 +81,7 @@ export const flat = (p: Pose, c: Ctx): Plan => {
   p.tumble = face * (1.54 - 0.12 * hop);
   p.spin = c.from.spin;
   p.sink = 1 - 0.13 * hop;
+  if (face > 0) p.yaw = c.s.cant ?? 0;
   if (c.s.dome && face > 0) {
     const calm = 0.35 + 0.65 * Math.exp(-sf / 50);
     const row = Math.sin(sf * 0.19) * calm;

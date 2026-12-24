@@ -8,7 +8,7 @@ import type { MechRig } from "./rig.ts";
 const BOTH = ["L", "R"] as const;
 const FOLD = 2.3;
 const KNEE = 1.98;
-const WRIST = 1.32;
+const WRIST = 1.5;
 const TWITCH = 0.95;
 const SNAP = 1.9;
 const HEEL = 1.15;
@@ -38,7 +38,6 @@ export interface Base {
   yaw: number;
 }
 export interface Kick {
-  side: Side;
   goal: Vector3;
   k: number;
 }
@@ -49,6 +48,7 @@ interface Stand {
   out: number;
   pitch: number;
   lift: number;
+  loose: number;
 }
 
 export class Body {
@@ -63,6 +63,7 @@ export class Body {
   readonly hub: number;
   readonly scale: number;
   readonly butt: number;
+  readonly span: Record<Side, readonly [butt: number, tip: number]>;
   readonly flex: Record<Side, number> = { L: 0, R: 0 };
   readonly wrist: Record<Side, Quaternion> = { L: new Quaternion(), R: new Quaternion() };
   private readonly slack: number;
@@ -86,7 +87,12 @@ export class Body {
     this.scale = (this.legOf.L.thigh + this.legOf.L.shin) / 7.75;
     this.slack = style.gunBody ? 0.3 : r["skirtFL"]!.z * 0.75;
     this.lie = this.thick();
-    this.butt = this.along("blade")[0];
+    const ends = (bone: string): [number, number] => {
+      const [low, high] = this.along(bone);
+      return [low, Math.max(1, high)];
+    };
+    this.span = { R: ends("blade"), L: ends("pole") };
+    this.butt = this.span.R[0];
   }
 
   private along(bone: string): [number, number] {
@@ -154,7 +160,7 @@ export class Body {
     this.set("chest", this.style.gunBody ? clamp(p.waistX + p.chestX, -0.5, 0.36) - p.waistX : p.chestX, p.chestY, p.chestZ);
   }
 
-  legs(p: Pose, at: Base, floor: number, soles: Record<Side, Sole>, free: Record<Side, number>, kick: Kick | null = null): void {
+  legs(p: Pose, at: Base, floor: number, soles: Record<Side, Sole>, free: Record<Side, number>, kicks: Partial<Record<Side, Kick>> = {}): void {
     const b = this.rig.bones;
     const root = b["root"]!;
     const inv = root.quaternion.clone().invert();
@@ -167,14 +173,14 @@ export class Body {
       this.unfold(stands, inv);
     }
     const set = { L: stands.L.pitch, R: stands.R.pitch };
-    let low = this.tread(p, stands, inv, floor, kick);
+    let low = this.tread(p, stands, inv, floor, kicks);
     if (Math.abs(p.tumble) < 0.3 && Math.abs(p.cart) < 0.3 && BOTH.some((m) => stands[m].k > 0.02 && stands[m].pitch > set[m] + 0.02)) {
       this.fit(stands);
-      low = this.tread(p, stands, inv, floor, kick);
+      low = this.tread(p, stands, inv, floor, kicks);
     }
     if (low > 0.02 && p.sink < 0.3) {
       root.position.y += Math.min(2.4, low);
-      this.tread(p, stands, inv, floor, kick);
+      this.tread(p, stands, inv, floor, kicks);
     }
     const supine = ease((p.tumble - 0.7) / 0.7);
     for (const m of BOTH) {
@@ -193,7 +199,7 @@ export class Body {
     this.set("skirtB", clamp(Math.max(-this.flex.L, -this.flex.R) * 0.8, 0, 0.9) + p.skirt * 0.4, 0, 0);
   }
 
-  private tread(p: Pose, stands: Record<Side, Stand>, inv: Quaternion, floor: number, kick: Kick | null): number {
+  private tread(p: Pose, stands: Record<Side, Stand>, inv: Quaternion, floor: number, kicks: Partial<Record<Side, Kick>>): number {
     const b = this.rig.bones;
     const root = b["root"]!;
     const pelvis = b["pelvis"]!;
@@ -223,7 +229,8 @@ export class Body {
         fk.hip.slerp(ik.hip, s.k);
         fk.knee = mix(fk.knee, ik.knee, s.k);
         fk.foot.slerp(ik.foot, s.k);
-        if (kick?.side === m) this.swing(leg, hip, fk, kick);
+        const kick = kicks[m];
+        if (kick) this.swing(leg, hip, fk, kick);
         toe = -0.1 - 0.12 * Math.max(0, p[`${m}a`]);
         if (floor > -9) {
           const fall = this.above(leg, hip, fk, mix(floor, s.ankle.y - this.sole - s.lift, s.k));
@@ -247,9 +254,12 @@ export class Body {
     const shin = thigh.clone().multiply(new Quaternion().setFromAxisAngle(X, o.knee));
     const ankle = leg.kneeAt.clone().applyQuaternion(thigh).add(leg.ankleAt.clone().applyQuaternion(shin)).add(hip);
     const foot = shin.clone().multiply(o.foot);
-    const way = kick.goal.clone().sub(ankle).multiplyScalar(kick.k);
-    const lean = new Quaternion().setFromUnitVectors(ankle.clone().sub(hip).normalize(), ankle.clone().add(way).sub(hip).normalize());
-    leg.shift(hip, turn, ankle.add(way), foot.premultiply(lean), o);
+    const lean = new Quaternion().setFromUnitVectors(ankle.sub(hip).normalize(), kick.goal.clone().sub(hip).normalize());
+    const to = { hip: o.hip.clone(), knee: o.knee, foot: o.foot.clone() };
+    leg.shift(hip, turn, kick.goal, foot.premultiply(lean), to);
+    o.hip.slerp(to.hip, kick.k);
+    o.knee = mix(o.knee, to.knee, kick.k);
+    o.foot.slerp(to.foot, kick.k);
   }
 
   private stand(p: Pose, at: Base, sn: number, cs: number, s: Sole, free: number): Stand {
@@ -260,7 +270,7 @@ export class Body {
     return {
       ankle: new Vector3(dx * cs - dz * sn, s.y - at.y + s.lift + this.sole, dx * sn + dz * cs),
       foot: new Quaternion().setFromEuler(new Euler(-s.rise, yaw, -s.bank, "YXZ")),
-      k: 1 - ease(free), out: clamp(Math.atan2(Math.sin(out), Math.cos(out)) * 0.72, -0.9, 0.9), pitch: s.pitch, lift: s.lift,
+      k: 1 - ease(free), out: clamp(Math.atan2(Math.sin(out), Math.cos(out)) * 0.72, -0.9, 0.9), pitch: s.pitch, lift: s.lift, loose: Math.min(1, free * 5),
     };
   }
 
@@ -295,7 +305,11 @@ export class Body {
         s.pitch += clamp(Math.asin(clamp(gap / (this.ball * 1.15), 0, 1)), 0, Math.max(0, 0.8 - s.pitch));
         gap = need(s.pitch, far);
       }
-      down = Math.max(down, Math.min(3.2, gap) * s.k);
+      const rise = Math.max(0, gap) * s.loose;
+      const sag = Math.min(s.lift, Math.max(0, -need(s.pitch, near)));
+      s.ankle.y += rise - sag;
+      s.lift += rise - sag;
+      down = Math.max(down, Math.min(3.2, gap - rise) * s.k);
       up = Math.max(up, -need(s.pitch, near) * s.k);
     }
     this.rig.bones["pelvis"]!.position.y += up - down;
@@ -473,10 +487,8 @@ export class Body {
     return off.applyMatrix4(chain(this.rig.bones[bone]!, new Matrix4()));
   }
 
-  private grip(side: Side, d: Vector3, edge: Vector3): void {
-    const b = this.rig.bones;
-    const arm = turnOf(b[`elbow${side}`]!);
-    const back = new Vector3(0, 1, 0).applyQuaternion(arm);
+  private grip(side: Side, d: Vector3, edge: Vector3): Quaternion {
+    const back = new Vector3(0, 1, 0).applyQuaternion(turnOf(this.rig.bones[`elbow${side}`]!));
     back.addScaledVector(d, -back.dot(d));
     const y = edge.clone().addScaledVector(d, -edge.dot(d));
     if (y.lengthSq() > 1e-4) y.normalize();
@@ -492,7 +504,12 @@ export class Body {
       const k = Math.min(1, need / lean);
       y.copy(back).multiplyScalar(k).addScaledVector(across.normalize(), Math.sqrt(1 - k * k));
     }
-    const hand = arm.invert().multiply(new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(y.clone().cross(d), y, d)));
+    return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(y.clone().cross(d), y, d));
+  }
+
+  private clench(side: Side, palm: Quaternion): void {
+    const b = this.rig.bones;
+    const hand = turnOf(b[`elbow${side}`]!).invert().multiply(palm);
     const down = new Vector3(0, -1, 0).applyQuaternion(hand);
     const fold = Math.acos(clamp(-down.y, -1, 1));
     if (fold > WRIST) hand.premultiply(new Quaternion().setFromAxisAngle(down.cross(new Vector3(0, -1, 0)).normalize(), fold - WRIST));
@@ -567,14 +584,11 @@ export class Body {
   }
 
   wield(side: Side, tool: Vector3, at: Vector3, d: Vector3, edge: Vector3, k: number): void {
-    const wr = this.rig.bones[`wrist${side}`]!;
     this.blendArm(side, k, () => {
       this.bend(side, at);
-      this.grip(side, d, edge);
-      for (let n = 0; n < 2; n++) {
-        this.bend(side, at.clone().sub(tool.clone().applyQuaternion(turnOf(wr))));
-        this.grip(side, d, edge);
-      }
+      const palm = this.grip(side, d, edge);
+      this.bend(side, at.clone().sub(tool.clone().applyQuaternion(palm)));
+      this.clench(side, palm);
     });
   }
 

@@ -63,6 +63,8 @@ interface Touch {
   tool: Tool;
   goal: Vector3;
   k: number;
+  at: Vector3;
+  plan: Partial<Record<Side, Grip | undefined>>;
 }
 interface Barrel {
   side: Side | null;
@@ -82,6 +84,7 @@ const SKEW = 0.3;
 const SABRE = 11;
 const CATCH = 7;
 const STRIDE = 4.2;
+const STEP = { out: 1.3, back: 0.35 } as const;
 const MUZZLE = 0.35;
 const TUCKED = -0.72;
 const STRETCHED = 0.92;
@@ -89,7 +92,9 @@ const SWOOP = 6;
 const UP = new Vector3(0, 1, 0);
 const FLAT = new Vector3(1, 0, 1);
 const FALLEN = 0.5;
-const NUDGE = 0.2;
+const PRESS = 0.32;
+const REGRIP = 14;
+const SCRAPE = 0.1;
 const TURRET = 0.36;
 const SLUNG = new Quaternion().setFromAxisAngle(UP, -Math.PI / 2).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2));
 const NIL = 0.0001;
@@ -141,12 +146,19 @@ export class Motion {
   private prior = zero();
   private readonly holds: Record<Side, Hold>;
   private two = 0;
+  private both = 0;
+  private gripped = true;
+  private miss = 0;
+  private wait = 0;
   private easy = 1;
   private firm = false;
   private lay = 0;
   private limp = 0;
   private readonly mark = { at: new Vector3(), k: 0 };
-  private readonly meet: Meet = { tool: "blade", at: new Vector3(), k: 0 };
+  private meet: Meet = { tool: "blade", at: new Vector3(), k: 0 };
+  private past: Meet = { tool: "blade", at: new Vector3(), k: 0 };
+  private bout = "";
+  private readonly step = new Vector3();
   private readonly jab = { muzzle: "", k: 0, yaw: { R: null, L: null } as Record<Side, number | null> };
   private readonly barrels: Record<string, Barrel> = {};
   private swoop = 0;
@@ -173,6 +185,7 @@ export class Motion {
   private st = -1;
   private sf = 0;
   private halted = 0;
+  private held = 0;
   private since = 9;
   private caught = { af: -1, key: "", by: 0 };
   private ground = 0;
@@ -272,6 +285,7 @@ export class Motion {
     if (beyond > 3) this.feet.s.fresh = true;
     const still = f.stop > 0;
     this.halted = still ? this.halted + 1 : f.sf > 8 ? 0 : this.halted;
+    this.held = still ? this.held + 1 : 0;
     if (jumped) this.start(f);
     const before = this.yaw;
     this.steer(f, still);
@@ -334,7 +348,7 @@ export class Motion {
     else if (!still) this.since++;
     const drive = deed ?? plan;
     this.join(goal, { cut, jumped, frozen, firm: hands.firm, stiff: drive.stiff * s.heavy, arms: drive.arms * s.heavy, flap: deed?.flap ?? 9 });
-    this.hitch(hands, jumped);
+    this.hitch(hands, deed?.key ?? "", jumped);
     this.firm = hands.firm;
     this.lay = jumped ? +(f.st === ST.down) : clamp(this.lay + (f.st === ST.down && f.sf > 3 ? 0.075 : -0.11), 0, 1);
     this.limp = plan.limp;
@@ -345,7 +359,7 @@ export class Motion {
     this.grasp(f, hands, deed, { cut, jumped, frozen, limp: plan.limp });
     if (!still) this.dress.drag(f.vy, ahead, side);
     this.recoil(w, f, deed, sight, still);
-    this.stand(w, f, goal, deed?.foot ?? plan.foot, plan, deed, jumped, still, floor);
+    this.stand(w, f, goal, deed?.foot ?? plan.foot, plan, deed, jumped, floor);
     this.build(f, floor, sight, this.show ? 0 : deed ? Math.max(plan.look, 0.9) : plan.look, deed?.sunk ?? 0, still, jumped);
     this.grounded = f.grounded === 1;
     this.born = true;
@@ -574,7 +588,14 @@ export class Motion {
     const bare = kit.always && f.mode === 1 && !f.mk && !hands.R;
     const resting = kit.always && !bare && !deed?.loose && o.limp < 0.75 && f.st !== ST.down;
     const both = hands.two > 0 ? hands.two : resting && !deed && this.rig.model.id === "harpoon" && (f.st === ST.guard || f.st === ST.guardHit || f.st === ST.land) ? 1 : 0;
-    this.two += (both * this.easy - this.two) * 0.3;
+    this.both = both;
+    this.wait = Math.max(0, this.wait - 1);
+    if (!both) [this.gripped, this.miss] = [true, 0];
+    else if (this.gripped && this.miss > 3) {
+      this.gripped = false;
+      this.wait = REGRIP;
+    } else if (!this.wait && this.miss < -7) this.gripped = true;
+    this.two += ((this.gripped ? both : 0) - this.two) * 0.3;
     if (hands.mark) this.mark.at.copy(hands.mark.at);
     this.mark.k += ((hands.mark?.k ?? 0) - this.mark.k) * (hands.mark ? 0.7 : 0.3);
     const goals: Record<Side, Grip | null> = { R: hands.R ?? (resting ? this.carry(f) : null), L: hands.L };
@@ -608,12 +629,20 @@ export class Motion {
     }
   }
 
-  private hitch(hands: Hands, jumped: boolean): void {
-    const { meet, jab } = this;
+  private hitch(hands: Hands, bout: string, jumped: boolean): void {
+    const { jab } = this;
     if (hands.jab) jab.muzzle = hands.jab.muzzle;
     jab.k = jumped ? 0 : jab.k + clamp((hands.jab?.k ?? 0) - jab.k, -0.4, 0.5);
+    if (bout !== this.bout && this.meet.k > this.past.k) {
+      [this.meet, this.past] = [this.past, this.meet];
+      this.meet.k = 0;
+    }
+    this.bout = bout;
+    const { meet, past } = this;
     if (hands.meet) Object.assign(meet, { R: undefined, L: undefined }, hands.meet, { k: meet.k });
     meet.k = jumped ? 0 : meet.k + clamp((hands.meet?.k ?? 0) - meet.k, -0.3, 0.7);
+    past.k = jumped ? 0 : Math.max(0, past.k - 0.3);
+    if (jumped) this.step.set(0, 0, 0);
   }
 
   private carry(f: Fighter): Grip {
@@ -655,13 +684,15 @@ export class Motion {
     }
   }
 
-  private stand(w: World, f: Fighter, goal: Pose, mode: Footing, plan: Plan, deed: Deed | null, jumped: boolean, still: boolean, floor: number): void {
+  private stand(w: World, f: Fighter, goal: Pose, mode: Footing, plan: Plan, deed: Deed | null, jumped: boolean, floor: number): void {
     this.foot = mode;
     const { rest } = this.body;
     const put = (s: Side): Rest => ({ x: Math.abs(rest[`hip${s}`]!.x) + goal[`${s}x`], z: goal[`${s}z`], out: goal[`${s}k`], pitch: goal[`${s}p`] });
-    if (!still || this.feet.s.fresh) {
-      const off = this.near - this.lag;
-      const ground = { x: f.x + Math.sin(f.yaw) * off, y: f.y + Math.max(floor, -3), z: f.z + Math.cos(f.yaw) * off, yaw: this.yaw + this.p.spin, vx: f.vx, vz: f.vz, at: (x: number, z: number) => groundAt(w.stage, x, z, f.y + 2) };
+    const off = this.near - this.lag;
+    const ground = { x: f.x + Math.sin(f.yaw) * off, y: f.y + Math.max(floor, -3), z: f.z + Math.cos(f.yaw) * off, yaw: this.yaw + this.p.spin, vx: f.vx, vz: f.vz, at: (x: number, z: number) => groundAt(w.stage, x, z, f.y + 2) };
+    const frozen = this.held > 1;
+    if (frozen && !this.feet.s.fresh) this.feet.hold(ground);
+    else {
       this.feet.step(mode, ground, { L: put("L"), R: put("R") }, WALK, plan.pace, plan.slack);
       this.marks = this.feet.marks;
       this.scrape = this.feet.s.scrape;
@@ -670,7 +701,7 @@ export class Motion {
     for (const s of BOTH) {
       const loose = mode === "free" || deed?.step === (s === "L" ? 1 : 2);
       const before = this.free[s];
-      if (!still) this.free[s] = clamp(before + (loose ? 0.19 : mode === "ride" ? -0.22 : -0.4), 0, 1);
+      if (!frozen) this.free[s] = clamp(before + (loose ? 0.19 : mode === "ride" ? -0.22 : -0.4), 0, 1);
       if (jumped) this.free[s] = loose ? 1 : 0;
       const { x, y, z } = this.feet.s.sole[s];
       if (deed && !jumped && !loose && before > 0.6 && this.free[s] <= 0.6) this.marks.push({ side: s, hard: 0.8, x, y, z });
@@ -686,17 +717,19 @@ export class Motion {
     add(p, dress.ride(jolt, aim, this.knock));
     body.settle();
     body.torso(p, dress.thud);
-    const touch = this.close(p);
+    const touches = this.close(p);
     this.poke(p);
-    const kick: Kick | null = touch && (touch.tool === "legR" || touch.tool === "legL") ? { side: touch.tool === "legR" ? "R" : "L", goal: touch.goal, k: touch.k } : null;
+    const kicks: Partial<Record<Side, Kick>> = {};
+    for (const { tool, goal, k } of touches) if (tool === "legR" || tool === "legL") kicks[tool === "legR" ? "R" : "L"] = { goal, k };
     this.gaze(p, sight, look);
-    body.legs(p, this.now, floor, this.feet.s.sole, this.free, kick);
+    body.legs(p, this.now, floor, this.feet.s.sole, this.free, kicks);
     body.arms(p);
-    if (touch && (touch.tool === "fistR" || touch.tool === "fistL")) {
-      const s: Side = touch.tool === "fistR" ? "R" : "L";
+    for (const { tool, goal, k } of touches) {
+      if (tool !== "fistR" && tool !== "fistL") continue;
+      const s: Side = tool === "fistR" ? "R" : "L";
       const o: Side = s === "R" ? "L" : "R";
-      if (!this.strikeWith(s, touch.goal, touch.k)) body.meet(s, touch.goal, touch.k);
-      else if (this.grown?.head(o)) this.strikeWith(o, touch.goal.clone().add(new Vector3(SIDE[o] * 1.6, 0, 0)), touch.k);
+      if (!this.strikeWith(s, goal, k)) body.meet(s, goal, k);
+      else if (this.grown?.head(o)) this.strikeWith(o, goal.clone().add(new Vector3(SIDE[o] * 1.6, 0, 0)), k);
     }
     for (const m of BOTH) body.level(m, aim[m], aim.y + wrap((this.jab.yaw[m] ?? aim.y) - aim.y) * this.jab.k + SIDE[m] * aim.fan, aim.p + this.knock[m] * (this.style.twin ? 0.4 : 0.6));
     if (this.lay && !(this.style.dome && p.tumble > 0)) body.sprawl(floor, ease(this.lay), { R: !!b["blade"] && (!this.style.swap || p.blade > 0.5), L: !!b["pole"] });
@@ -711,8 +744,8 @@ export class Motion {
       const tool = r[s === "R" ? "blade" : "pole"];
       if (on <= 0.02 || !tool) continue;
       const at = now.h.clone().add(chest);
-      const plan = touch ? this.meet[s] : undefined;
-      if (plan) at.addScaledVector(this.hilt(plan, s).sub(plan.h).sub(chest), touch!.k);
+      const plans = touches.flatMap(({ plan, at: mark, k }) => (plan[s] ? [{ plan: plan[s], mark, k }] : []));
+      for (const { plan, mark, k } of plans) at.addScaledVector(this.hilt(plan, s, mark).sub(plan.h).sub(chest), k);
       let way = now.d;
       if (s === "R") {
         const { grasp } = this.style;
@@ -720,12 +753,13 @@ export class Motion {
         if (grasp !== undefined) this.easy = body.comfort(body.leash(at, way, grasp, 1).addScaledVector(way, grasp));
         const free = at.clone();
         at.copy(body.leash(at, way, grasp ?? 0, grasp === undefined ? 0 : ease(this.two)));
-        way = plan ? this.across(plan, free.sub(at), now.d, touch!.k) : this.toward(at, now.d);
+        const off = free.sub(at);
+        way = plans.length ? plans.reduce((d, { plan, k }) => this.across(plan, off.clone(), d, k), now.d) : this.toward(at, now.d);
       }
       const [co, si] = s === "R" ? [Math.cos(p.twirl), Math.sin(p.twirl)] : [1, 0];
       const d = way.clone().multiplyScalar(co).addScaledVector(now.e, si);
       const e = now.e.clone().multiplyScalar(-co).addScaledVector(way, si);
-      body.wield(s, tool, at, d.normalize(), e, ease(on));
+      body.wield(s, tool, at, this.skim(at, d.normalize(), s, floor), e, ease(on));
     }
     this.clasp();
     const fore = this.rig.model.muzzles["fore"];
@@ -745,7 +779,7 @@ export class Motion {
       this.floats?.ghost(NIL);
       const ground = root.parent!.getWorldPosition(new Vector3()).y + Math.max(-40, floor);
       this.clear.solve(root, ground - sunk, this.firm);
-      if (Math.abs(p.tumble) > FALLEN) this.drape.lay(ground, new Vector3(0, -1, 0).transformDirection(root.matrixWorld).multiply(FLAT).normalize());
+      this.drape.lay(ground, new Vector3(0, -1, 0).transformDirection(root.matrixWorld).multiply(FLAT).normalize(), Math.abs(p.tumble) > FALLEN);
       away?.scale.setScalar(size);
       this.floats?.ghost(1);
       this.clasp(true);
@@ -781,8 +815,8 @@ export class Motion {
     return v.clone().sub(root.position).applyQuaternion(root.quaternion.clone().invert());
   }
 
-  private hilt(plan: Grip, side: Side): Vector3 {
-    return this.local(this.meet.at).addScaledVector(this.bearing(plan), -this.edge[side]);
+  private hilt(plan: Grip, side: Side, at: Vector3): Vector3 {
+    return this.local(at).addScaledVector(this.bearing(plan), -this.edge[side]);
   }
 
   private bearing(plan: Grip): Vector3 {
@@ -794,16 +828,34 @@ export class Motion {
     return d.clone().applyQuaternion(new Quaternion().slerp(fix, k)).normalize();
   }
 
-  private close(p: Pose): Touch | null {
-    const { body, meet: { tool, k } } = this;
-    if (k < 0.01) return null;
+  private close(p: Pose): Touch[] {
+    const { step } = this;
+    const want = new Vector3();
+    const touches = [this.past, this.meet].flatMap((m) => {
+      if (m.k < 0.01) return [];
+      const { goal, lack } = this.reach(m);
+      if (m === this.meet) want.set(lack.x, clamp(lack.y, -1.4, 1.4), lack.z);
+      return [{ tool: m.tool, goal, k: m.k, plan: { R: m.R, L: m.L }, at: m.at }];
+    });
+    const rate = want.length() > step.length() ? STEP.out : STEP.back;
+    step.add(want.sub(step).clampLength(0, rate));
+    if (step.lengthSq() < 1e-6) return touches;
+    p.px += step.x;
+    p.py += step.y;
+    p.pz += step.z;
+    this.body.torso(p, this.dress.thud);
+    return touches;
+  }
+
+  private reach({ tool, k, at, ...plans }: Meet): { goal: Vector3; lack: Vector3 } {
+    const { body } = this;
     const from = body.spot(JOINT[tool]);
     const side: Side = tool === "pole" || tool === "fistL" || tool === "legL" || tool === "body" ? "L" : "R";
     const head = tool === "fistR" || tool === "fistL" ? this.grown?.head(side) : null;
     const { upper, fore } = this.arm(side, head);
     const bent = (a: number): number => Math.sqrt(upper * upper + fore * fore + 2 * upper * fore * Math.cos(a));
-    const plan = this.meet[side];
-    const goal = plan ? this.hilt(plan, side) : this.local(this.meet.at);
+    const plan = plans[side];
+    const goal = plan ? this.hilt(plan, side, at) : this.local(at);
     if (!plan) goal.addScaledVector(goal.clone().sub(from).multiply(FLAT).normalize(), -this.stop(tool) - this.deep);
     const reach = tool === "head" || tool === "body" ? 0 : tool === "legR" || tool === "legL" ? body.legOf[side].far * 0.985 : head?.bend ? bent(RAM[1]) : (upper + fore) * 0.98;
     const lack = goal.clone().sub(from);
@@ -811,11 +863,7 @@ export class Motion {
     const slack = head?.bend ? clamp(far, bent(RAM[0]), reach) : reach;
     const by = (reach ? Math.max(head ? -4 : 0, far - slack) : far * Math.sign(lack.z)) * k;
     lack.multiplyScalar(clamp(by, head ? -4 : -1, STRIDE) / Math.max(0.01, far) * (reach ? 1 : Math.sign(lack.z)));
-    p.px += lack.x;
-    p.py += clamp(lack.y, -1.4, 1.4);
-    p.pz += lack.z;
-    body.torso(p, this.dress.thud);
-    return { tool, goal, k };
+    return { goal, lack };
   }
 
   private poke(p: Pose): void {
@@ -856,6 +904,19 @@ export class Motion {
     }
   }
 
+  private skim(at: Vector3, d: Vector3, side: Side, floor: number): Vector3 {
+    const { quaternion, position } = this.rig.bones["root"]!;
+    const up = UP.clone().applyQuaternion(quaternion.clone().invert());
+    const high = at.dot(up) + position.y - floor - SCRAPE;
+    const [butt, tip] = this.body.span[side];
+    const slope = d.dot(up);
+    const want = clamp(Math.max(-high / tip, butt < -1 ? Math.min(slope, high / -butt) : slope), -0.96, 0.96);
+    if (Math.abs(want - slope) < 1e-4) return d;
+    const flat = d.clone().addScaledVector(up, -slope);
+    if (flat.lengthSq() < 1e-4) return d;
+    return flat.setLength(Math.sqrt(1 - want * want)).addScaledVector(up, want);
+  }
+
   private toward(at: Vector3, d: Vector3): Vector3 {
     const { k } = this.mark;
     if (k < 0.01) return d;
@@ -867,7 +928,7 @@ export class Motion {
   }
 
   private clasp(checked = false): void {
-    if (this.two <= 0.02 || this.style.grasp === undefined || this.holds.R.on <= 0.5 || this.holds.L.on >= 0.1) return;
+    if ((!this.both && this.two <= 0.02) || this.style.grasp === undefined || this.holds.R.on <= 0.5 || this.holds.L.on >= 0.1) return;
     const real = chain(this.rig.bones["blade"]!, new Matrix4());
     const d = new Vector3(0, 0, 1).transformDirection(real);
     const edge = new Vector3(0, 1, 0).transformDirection(real);
@@ -883,15 +944,16 @@ export class Motion {
       root.updateMatrixWorld(true);
       return this.left();
     };
-    if (deep(most) < NUDGE) return;
+    const full = deep(1);
+    this.miss = full > PRESS || this.easy < (this.gripped ? 0.3 : 0.6) ? Math.max(1, this.miss + 1) : Math.min(-1, this.miss - 1);
+    if (most > 0.98 ? full < PRESS : deep(most) < PRESS) return;
     let [lo, hi] = [0, most];
     for (let n = 0; n < 4; n++) {
       const k = (lo + hi) / 2;
-      if (deep(k) < NUDGE) lo = k;
+      if (deep(k) < PRESS) lo = k;
       else hi = k;
     }
     go(lo);
-    this.two = Math.min(this.two, lo + 0.06);
   }
 
   private gaze(p: Pose, sight: { y: number; p: number; on: number }, look: number): void {

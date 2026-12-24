@@ -75,6 +75,7 @@ export interface Style {
   dome?: boolean;
   prop?: number;
   bounce?: number;
+  cant?: number;
   grasp?: number;
   wield?: Wield;
   carry: Part;
@@ -301,7 +302,7 @@ const STYLES: Record<string, Style> = {
     }),
   },
   foghorn: {
-    leg: 5.68, arm: 5.23, stride: 11.5, gait: { bob: 1.1, sway: 2.2, twist: 0.7, arms: 0.8, high: 0.85 }, heavy: 0.76, hover: false, gunBody: false, aimWrist: 0,
+    leg: 5.68, arm: 5.23, stride: 11.5, gait: { bob: 1.1, sway: 2.2, twist: 0.7, arms: 0.8, high: 0.85 }, heavy: 0.76, hover: false, gunBody: false, aimWrist: 0, cant: 0.32,
     carry: { ...armR([-0.05, 0.36, -0.95, 0, 0.1]), ...armL([0.05, 0.4, -0.8]), gun: 1, rg: 1, lg: 0.6 },
     poses: scenes(SKI, {
       stand: { yaw: 0.12, chestX: 0.04, waistX: 0.06, chestZ: -0.05, py: -0.75, ...feet(1.0, 0.9, 1.0, -0.7, 0.3, 0.3), ...armR([0.1, 0.42, -0.8]), ...armL([-0.35, 0.5, -1.5]) },

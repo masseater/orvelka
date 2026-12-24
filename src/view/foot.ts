@@ -180,6 +180,21 @@ export class Feet {
     }
   }
 
+  private follow(g: Ground, n: Side): void {
+    const o = this.s.sole[n];
+    const l = this.s.glide[n];
+    o.x = g.x + Math.cos(g.yaw) * l.x + Math.sin(g.yaw) * l.z;
+    o.z = g.z - Math.sin(g.yaw) * l.x + Math.cos(g.yaw) * l.z;
+    o.yaw = g.yaw + l.yaw;
+    this.lie(g, o);
+  }
+
+  hold(g: Ground): void {
+    if (this.s.mode === "gait" || this.s.mode === "plant") return;
+    for (const n of BOTH) this.follow(g, n);
+    this.s.yaw = g.yaw;
+  }
+
   step(mode: Footing, g: Ground, rest: Record<Side, Rest>, walk: number, pace: number, slack: number): void {
     const s = this.s;
     this.marks = [];
@@ -215,12 +230,9 @@ export class Feet {
         l.x += (SIDE[n] * rest[n].x - l.x) * k;
         l.z += (rest[n].z - l.z) * k;
         l.yaw += (SIDE[n] * rest[n].out - l.yaw) * k;
-        o.x = g.x + Math.cos(g.yaw) * l.x + Math.sin(g.yaw) * l.z;
-        o.z = g.z - Math.sin(g.yaw) * l.x + Math.cos(g.yaw) * l.z;
-        o.yaw = g.yaw + l.yaw;
         o.lift *= 0.6;
         o.pitch += (rest[n].pitch - o.pitch) * 0.4;
-        this.lie(g, o);
+        this.follow(g, n);
       }
       s.scrape = mode === "ride" ? speed : 0;
       s.mode = mode;
@@ -230,7 +242,8 @@ export class Feet {
       const pace = Math.max(speed, walk * 0.55);
       if (s.mode !== "gait") {
         const lag = (n: Side): number => (s.sole[n].x - g.x) * g.vx + (s.sole[n].z - g.z) * g.vz;
-        s.phase = s.trip.L.on ? 0.1 : s.trip.R.on ? 0.6 : lag("L") < lag("R") ? 0 : 0.5;
+        s.phase = s.trip.L.on ? 0 : s.trip.R.on || lag("L") >= lag("R") ? 0.5 : 0;
+        for (const n of BOTH) s.trip[n].on = false;
       }
       const beat = pace / this.stride;
       s.phase = (s.phase + beat) % 1;
@@ -253,6 +266,7 @@ export class Feet {
           if (t.on) this.arrive(n);
           const off = 0.4 * full * ease(((u - SWING) / (1 - SWING) - 0.62) / 0.38);
           s.sole[n].pitch += (rest[n].pitch + off - s.sole[n].pitch) * 0.34;
+          s.sole[n].lift *= 0.6;
         }
       }
       this.part(g, rest);
@@ -264,8 +278,11 @@ export class Feet {
     let need = 1;
     for (const n of BOTH) {
       const o = s.sole[n];
+      if (s.mode === "gait" && s.trip[n].on) {
+        const left = 1 - clamp((s.phase + (n === "L" ? 0 : 0.5)) % 1, 0, SWING) / SWING;
+        this.depart(n, pace * left, 1.7 * left, 0.3);
+      }
       const t = s.trip[n];
-      if (s.mode === "gait" && t.on) Object.assign(t, { t: Math.round(clamp((s.phase + (n === "L" ? 0 : 0.5)) % 1, 0, SWING) / SWING * pace), span: pace, hard: 0.3 });
       const far = Math.hypot(o.x - g.x, o.z - g.z) > this.reach;
       if (t.on) {
         t.t++;
@@ -277,6 +294,7 @@ export class Feet {
       }
       const p = this.place(g, rest[n], n);
       o.pitch += (rest[n].pitch - o.pitch) * 0.2;
+      o.lift *= 0.6;
       const gap = Math.hypot(o.x - p.x, o.z - p.z) / slack + Math.abs(wrap(o.yaw - p.yaw)) / 0.5 + (far ? 9 : 0);
       if (gap > need) {
         need = gap;
