@@ -395,7 +395,7 @@ export class Sound {
         const rank = !loose ? deed : own ? "afar" : sprung(shot.spec) && mine(shot.target) ? "aimed" : deed;
         if (vast) say(vast, e, own ? "own" : "near");
         else if (look === "laser") say("laserOn", e, rank);
-        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look), e, rank, { rate: heft * (LOAD[source] ?? 1) * bulk(shot?.spec) });
+        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look, shot?.spec), e, rank, { rate: heft * (LOAD[source] ?? 1) * bulk(shot?.spec) });
         break;
       }
       case "seek": {
