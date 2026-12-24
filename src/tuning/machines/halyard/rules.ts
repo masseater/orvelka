@@ -23,7 +23,7 @@ export default rules({
     sail: fin({ start: 12, total: 38, dmg: 46, n: 5, ammo: { max: 2, reload: 300 }, speed: 5.8, home: 0, radius: 2.4, life: 36, corr: 0.2, down: 1.3, row: 8, from: [0, 11, 6], kind: "shot", nose: 0, use: { for: "poke", at: [24, 174], weight: 3 } }),
   },
   spShot: laser({
-    start: 26, total: 84, dmg: 21, ammo: { max: 1, reload: 960 }, home: 0.06, radius: 1.7, from: [2.6, 13, 9], use: { for: "punish", at: [60, 220], weight: 2.2 },
+    start: 26, total: 84, dmg: 24, ammo: { max: 1, reload: 960 }, home: 0.06, radius: 1.7, from: [2.6, 13, 9], use: { for: "punish", at: [60, 220], weight: 2.2 },
     side: call({ start: 8, total: 32, ammo: { max: 2, reload: 520 }, use: { for: "poke", at: [30, 150], weight: 3.4 }, assist: { unit: "kedge", style: "rush", draw: "kedge.main.a", act: "kedge.f", from: [10, 0, 4], hp: 60, stay: 110, speed: 4, approach: 15, bend: 2.4, fire: [{ shot: "tracer", dmg: 14, n: 5, gap: 4, at: 10, from: [2.4, 11, 6] }], blow: { start: 9, active: 5, total: 40, reach: 18, down: 2, hit: "knock", launch: [1.4, 1], dmg: 62, arc: 40 } } }),
   }),
   spMelee: {

@@ -20,7 +20,7 @@ export default rules({
   },
   spShot: shift({
     start: 8, total: 24, use: { for: "power", at: [60, 400], weight: 0.67 }, mode: { toggle: true },
-    fore: laser({ start: 22, total: 80, dmg: 16, ammo: { max: 1, reload: 900 }, home: 0.42, life: 42, corr: 0.045, down: 0.3, twin: true, from: [5.9, 8, 10.6], away: [30, 11, 4], yaw: -9, use: { for: "punish", at: [50, 225], weight: 2.4 }, slip: 0.88 }),
+    fore: laser({ start: 22, total: 80, dmg: 17, ammo: { max: 1, reload: 900 }, home: 0.42, life: 42, corr: 0.045, down: 0.35, twin: true, from: [5.9, 8, 10.6], away: [30, 11, 4], yaw: -9, use: { for: "punish", at: [50, 225], weight: 2.4 }, slip: 0.88 }),
   }),
   spMelee: ram({ start: 14, total: 46, ammo: { max: 1, reload: 300 }, weapon: "special", cost: 500, use: { for: "ward", at: [0, 20], weight: 3 }, slip: 0.94, armor: { from: 1, to: 20 }, blow: { active: 6, total: 46, reach: 20, down: 2, hit: "knock", launch: [2.2, 1.1], dmg: 74 } }),
   chargeShot: shell({ start: 16, total: 48, dmg: 72, speed: 7.4, home: 0.3, radius: 1.6, down: 2.5, twin: true, away: [30, 11, 4], blast: 5, use: { for: "punish", at: [40, 225], weight: 2.2 } }),

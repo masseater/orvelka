@@ -9,7 +9,7 @@ export default rules({
   cpu: { range: [44, 98], melee: 0.62, high: 0.24, hop: 0.36 },
   modes: { base: { speed: 1, dashes: 8 } },
   main: {
-    base: shell({ start: 13, total: 34, dmg: 70, ammo: { max: 3, reload: 130, regain: { melee: 1 } }, look: "claw", speed: 5.6, home: 0.6, radius: 1.9, life: 40, down: 1.75, hit: "stagger", swap: true, use: { for: "poke", at: [16, 156], weight: 5 } }),
+    base: shell({ start: 13, total: 34, dmg: 70, ammo: { max: 3, reload: 130, regain: { melee: 1 } }, look: "claw", speed: 5.6, home: 0.6, radius: 1.9, life: 40, down: 1.86, hit: "stagger", swap: true, use: { for: "poke", at: [16, 156], weight: 5 } }),
   },
   sub: {
     base: missile({ start: 15, total: 42, dmg: 46, ammo: { max: 1, reload: 380 }, look: "claw", speed: 3.6, home: 0.4, radius: 2.4, life: 120, until: "down", corr: 0.12, down: 0.9, hit: "stun", twin: true, yaw: -46, blast: 0, phases: [{ for: 16 }, { for: 14, home: 20, speed: 0.4, seek: true }, { home: 6, speed: 6.2 }], use: { for: "poke", at: [24, 150], weight: 6 }, slip: 0.95 }),
