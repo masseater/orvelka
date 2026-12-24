@@ -597,7 +597,7 @@ function command(w: World, f: Fighter): void {
   if (cmd === CMD.melee) {
     const key = bladeOf(f, false);
     const to: MoveKey = `melee.${key}`;
-    const still = stays(meleeOf(f), f.mk, f.mStage, key as MeleeKey) || moveKey(f) === to;
+    const still = f.mk ? stays(meleeOf(f), f.mk, f.mStage, key as MeleeKey) : moveKey(f) === to;
     if (f.mk && !missed(f) && (still || !routeLive(f, to))) {
       if (f.mStage + 1 < meleeOf(f)!.stages.length) plan(f, CHAIN);
       return;
@@ -811,7 +811,7 @@ function lunge(w: World, f: Fighter, d: MeleeDef, s: MeleeStage, scale: number, 
     const gap = len2(dx, dz);
     f.yaw = turnTo(f.yaw, atan2(dx, dz), SWING.turn);
     const flown = gap > 0 ? (t.vx * dx + t.vz * dz) / gap : 0;
-    const close = clamp((gap - d.hold * scale) / Math.max(1, due - f.af + 1) + flown, -SWING.back, Math.max(s.lunge * SWING.lunge, limp(t) ? flown : 0));
+    const close = clamp((gap - d.hold * scale) / Math.max(1, due - f.af + 1) + flown, -SWING.back, s.lunge * SWING.lunge + (limp(t) ? Math.max(0, flown) : 0));
     f.vx = sin(f.yaw) * close;
     f.vz = cos(f.yaw) * close;
     f.vy = clamp(t.vy + (t.y - f.y) * SWING.climb, -SWING.climbMax, SWING.climbMax);

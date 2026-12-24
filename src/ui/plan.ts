@@ -115,7 +115,7 @@ export function termsOf(machine: number, a: Arm, link: Link): string {
   ].filter(Boolean).join(" ");
 }
 
-const callsOf = (a: Arm, link: Link): string => (!link.fork && link.to === "melee" && a.cards[0]!.weapon === "melee" ? "別の格闘" : pressOf(link));
+const callsOf = (a: Arm, link: Link): string => (!link.fork && link.to === "melee" && link.when !== "last" && a.cards[0]!.weapon === "melee" ? "別の格闘" : pressOf(link));
 function chipOf(machine: number, a: Arm, link: Link, text = callsOf(a, link)): Chip {
   const terms = termsOf(machine, a, link);
   return { link, terms, text, x: 0, y: 0, w: (wide(terms) + (terms ? 0.4 : 0) + wide(text)) * SIZE.code + 14, k: 1 };

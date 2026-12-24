@@ -53,7 +53,7 @@ describe("技の途中のボタンで出る派生", () => {
     expect(miss.keys).toEqual(["melee.n"]);
     expect(miss.hits).toEqual([]);
   });
-  test("最後の段からは出ない", () => {
+  test("最後の段からは出ず、ふつうの格闘が出る", () => {
     const from = (stage: number): string => {
       const r = rig([H, null, id("fid"), null], { dist: NEAR });
       const f = at(r, 0);
@@ -64,7 +64,7 @@ describe("技の途中のボタンで出る派生", () => {
       return moveKey(f);
     };
     expect((card("halyard.n").def as MeleeDef).stages.length).toBe(3);
-    expect([0, 1, 2].map(from)).toEqual(["melee.rush", "melee.rush", "melee.n"]);
+    expect([0, 1, 2].map(from)).toEqual(["melee.rush", "melee.rush", "melee.f"]);
   });
   test("自動でつながる派生は、押し足さなくても最後の段まで出る", () => {
     for (const [i, m] of MACHINES.entries()) {
@@ -178,14 +178,19 @@ describe("格闘から別の格闘へのつなぎ", () => {
       expect(hits.length).toBe(1);
     }
   });
-  test("最後の段からは移らず、終わってから新しく出る", () => {
-    const r = rig([F, null, F, null], { dist: NEAR });
-    const f = at(r, 0);
-    r.play(["8B"]);
-    while (f.mStage < 2) r.play([f.mHits ? "5B 5" : "5"]);
-    until(r, () => f.mHits > 0);
-    r.play(["6B 5*8"]);
-    expect([moveKey(f), f.mStage]).toEqual(["melee.f", 2]);
+  test("締めが当たって斬り終えたら、同じ格闘も別の格闘も、隙を待たずに出る", () => {
+    const next = (press: string): [string, boolean] => {
+      const r = rig([F, null, F, null], { dist: NEAR });
+      const f = at(r, 0);
+      r.play(["8B"]);
+      while (f.mStage < 2) r.play([f.mHits ? "5B 5" : "5"]);
+      until(r, () => f.mHits > 0);
+      const { past } = beat(f);
+      let left = 0;
+      r.play([`${press} 5*20`], 0, () => { if (f.mStage === 2) left = f.af; });
+      return [moveKey(f), left === past];
+    };
+    expect(["8B", "6B", "5B", "2B"].map(next)).toEqual([["melee.f", true], ["melee.s", true], ["melee.n", true], ["melee.b", true]]);
   });
   test("派生と同じ入力なら、派生が出る", () => {
     expect(swing(F, "5B 5*2 6B 5*60").keys).toEqual(["melee.n", "melee.pass"]);

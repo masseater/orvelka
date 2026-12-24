@@ -126,13 +126,17 @@ const midway = (d: MeleeDef, stage: number): boolean => d.stages.length === 1 ||
 export const forkAt = (d: MeleeDef, { stages }: Branch, stage: number): boolean => stages?.includes(stage + 1) ?? midway(d, stage);
 
 const TURNS: Partial<Record<MeleeKey, Lever>> = { f: "fore", s: "side", b: "back" };
-export const stays = (d: MeleeDef | undefined, from: string, stage: number, to: MeleeKey): boolean =>
-  to === from || (d !== undefined && (d.auto === true || d.noDash === true || !midway(d, stage) || (d.stages.length > 1 && (to === "n" || (from === "d" && to === "f")))));
+export const stays = (d: MeleeDef | undefined, from: string, stage: number, to: MeleeKey): boolean => {
+  if (d === undefined) return to === from;
+  if (d.auto || d.noDash) return true;
+  if (!midway(d, stage)) return false;
+  return to === from || (d.stages.length > 1 && (to === "n" || (from === "d" && to === "f")));
+};
 export function turnsOf(machine: number, mode: number, key: string, stage: number): MeleeKey[] {
   const d = MELEES[machine]!.get(tip(key));
   const own = <T extends { mode?: number }>({ mode: only }: T): boolean => only === undefined || only === mode;
   const taken = forksOf(machine, key).filter((b) => b.press === "melee" && own(b) && (!d || forkAt(d, b, stage)));
-  const rows = MACHINES[machine]!.routes.filter(([from, , , only]) => (from === key || from === "melee") && own({ mode: only }));
+  const rows = MACHINES[machine]!.routes.filter(([from, when, , only]) => (from === key || from === "melee") && own({ mode: only }) && (when !== "last" || !d || stage + 1 === d.stages.length));
   return (["n", "f", "s", "b"] as const).filter((k) => {
     const list = rows.filter(([, , to]) => to.includes("melee") || to.includes(`melee.${k}`));
     return list.length > 0 && list.every(([, when]) => when !== "never") && !stays(d, tip(key), stage, k) && !taken.some((b) => !b.lever || b.lever === TURNS[k]);

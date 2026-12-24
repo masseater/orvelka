@@ -7,6 +7,7 @@ import { type Rig, SOAR, parse, rig } from "./drive.ts";
 
 interface Leg {
   leave: number;
+  lean: number;
   word: number;
   key: string;
   to: ActionDef | MeleeDef;
@@ -45,6 +46,7 @@ const RUN = 27;
 const gapOf = (d: MeleeDef, root: string): number => (root === "d" ? RUN + d.track * 0.8 : root === "fly" ? 110 : 20);
 const LIMIT = 520;
 const SLACK = 1;
+const SIGHT = 16;
 const MISS = "当たらない";
 
 const word = (lever: string | undefined, btn: number): number => {
@@ -52,10 +54,11 @@ const word = (lever: string | undefined, btn: number): number => {
   return packPad({ x, y, btn });
 };
 const tip = (id: string): string => id.split(".").slice(1).join(".");
-const forked = (fork: Fork, leave: number): Leg => ({ leave, word: word(fork.lever, PRESS[fork.press]!), key: isMelee(fork.to) ? tip(fork.to.id) : "", to: fork.to });
+const pressed = (lever: string | undefined, btn: number): Pick<Leg, "lean" | "word"> => ({ lean: word(lever, 0), word: word(lever, btn) });
+const forked = (fork: Fork, leave: number): Leg => ({ leave, ...pressed(fork.lever, PRESS[fork.press]!), key: isMelee(fork.to) ? tip(fork.to.id) : "", to: fork.to });
 const turned = (machine: number, k: MeleeKey, leave: number): Leg => {
   const to = MACHINES[machine]!.melee[k];
-  return { leave, word: word(k, BTN.melee), key: isMelee(to) ? k : "", to };
+  return { leave, ...pressed(k, BTN.melee), key: isMelee(to) ? k : "", to };
 };
 
 export function plansOf(machine: number): Plan[] {
@@ -134,17 +137,22 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
   const end = isMelee(target) ? target.stages.length - 1 : 0;
   const need = isMelee(target) ? (target.stages[end]!.hits ?? 1) : 1;
   let first = 0;
+  let last = 0;
   let still = 0;
   let part = 0;
+  let strung = false;
   for (let i = 0; i < LIMIT; i++) {
     let mine = i < head.length ? head[i]! : NONE;
     const { key, to: now } = parts[part]!;
     const leg = p.legs[part];
     if (i === 0 && !FROM[p.root]) mine = word(p.root, BTN.melee);
-    else if (isMelee(now) && me.mk === key && me.mPhase === 1 && !me.next && i % 2) {
-      const ripe = !late || (me.mHits >= (now.stages[me.mStage]!.hits ?? 1) && me.af >= beat(me).end - 6);
-      if (me.mStage < (leg?.leave ?? now.stages.length - 1) && ripe && !now.auto) mine = word(undefined, BTN.melee);
-      else if (leg && me.mStage === leg.leave && ripe) mine = leg.word;
+    else if (isMelee(now) && me.mk === key && me.mPhase === 1 && !me.next) {
+      const closed = me.mStage > 0 && me.mStage === now.stages.length - 1;
+      const whole = me.mHits >= (now.stages[me.mStage]!.hits ?? 1);
+      const ripe = !late || (whole && (closed ? i - last >= SIGHT : me.af >= beat(me).end - 6));
+      strung ||= closed && whole;
+      if (me.mStage < (leg?.leave ?? now.stages.length - 1) && ripe && !now.auto) mine = i % 2 ? word(undefined, BTN.melee) : NONE;
+      else if (leg && me.mStage === leg.leave && ripe) mine = i % 2 ? leg.word : closed ? leg.lean : NONE;
     }
     const [x, z] = [me.x, me.z];
     const [was, stage] = [moveKey(me), me.mStage];
@@ -154,6 +162,7 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
     const blows = r.log.slice(seen).filter((e) => e.t === "hit" && e.a === foe.slot);
     run.dmg += blows.reduce((n, e) => n + e.v, 0);
     run.hits += blows.length;
+    if (blows.length) last = i;
     if (blows.length && !first) first = r.w.frame;
     if (!first) {
       if (i > 60 + head.length && !me.mk && !me.act) break;
@@ -169,7 +178,7 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
     const where = `${was}#${stage + 1}`;
     if (foe.yellow) return { ...run, fault: `${where} 締める前に強制ダウン` };
     if (!isReacting(foe)) return { ...run, fault: `${where} 抜けられた` };
-    if (foe.st === ST.down) return { ...run, fault: `${where} 倒れた` };
+    if (foe.st === ST.down) return { ...run, fault: strung ? "" : `${where} 倒れた` };
     if (!me.mk && !me.act && ++still > 40) return { ...run, fault: `${where} つながらない` };
   }
   return { ...run, fault: first ? "終わらない" : MISS };

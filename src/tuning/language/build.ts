@@ -168,9 +168,10 @@ const once = (o: Bag = {}): boolean => (o["stages"] ? (o["stages"] as Bag[]).red
 const linked = (own: readonly Row[], kind: Kind): Row[] => {
   const pairs = (rows: readonly Row[]): Set<string> => new Set(rows.flatMap(([from, , to]) => to.map((k) => `${from} ${k}`)));
   const whole = (from: string, when: unknown): boolean => own.some(([f, w, to, form]) => f === from && w === when && form === undefined && to.includes("melee"));
-  const shared = [...ROUTES, ...LINKS[kind]].map(([from, when, to]): Row => [from, when, to.filter((k) => k !== "b" || !whole(from, when))]), common = pairs(shared), told = pairs(own);
+  const shared = [...ROUTES, ...LINKS[kind]].map(([from, when, to]): Row => [from, when, to.filter((k) => k !== "b" || !whole(from, when))]), common = pairs(shared), told = pairs(own), always = pairs(own.filter(([, , , form]) => form === undefined));
   const less = ([from, when, to, ...form]: Row, but: ReadonlySet<string>): Row => [from, when, to.filter((k) => !but.has(`${from} ${k}`)), ...form];
-  return [...shared.map((r) => less(r, told)), ...own.map((r) => (r[1] === "never" ? less(r, common) : r))].filter(([, , to]) => to.length);
+  const shut = ([from, when, to, ...form]: Row): Row => [from, when, to.filter((k) => !common.has(`${from} ${k}`) || (SWINGS.includes(k) && common.has(`${from} melee`))), ...form];
+  return [...shared.map((r) => less(r, r[1] === "last" ? always : told)), ...own.map((r) => (r[1] === "never" ? shut(r) : r))].filter(([, , to]) => to.length);
 };
 
 export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves: said, modes: called, morph: craft, ...text }: Words): MachineSpec {

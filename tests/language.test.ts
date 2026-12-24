@@ -94,12 +94,14 @@ describe("つなぎの書き方", () => {
     expect(blades("gunner")).toEqual(["main fire melee.b"]);
     expect(blades("artillery")).toEqual(["melee hit main", "melee hit sub", "melee hit spShot", "melee hit spMelee"]);
   });
-  test("どの種別も、格闘の締めが当たれば、どの武装へも続く。never で外れる", () => {
+  test("どの種別も、格闘の締めが当たれば、どの武装へも格闘へも続く。never で外れ、形態を決めた行では外れない", () => {
     const ends = (kind: Kind, routes: Parameters<typeof linked>[0] = []): string[] => linked(routes, kind).filter((k) => k.startsWith("melee last"));
-    const all = ["main", "sub", "spShot", "spMelee"].map((k) => `melee last ${k}`);
+    const all = ["main", "sub", "spShot", "spMelee", "melee"].map((k) => `melee last ${k}`);
     const kinds = Object.keys(KIND) as Kind[];
     expect(kinds.map((kind) => ends(kind))).toEqual(kinds.map(() => all));
     expect(ends("melee", [["melee", "never", ["sub"]]])).toEqual(all.filter((k) => !k.endsWith("sub")));
+    expect(ends("allround", [["melee", "hit", ["melee"], "sail"]])).toEqual(all);
+    expect(linked([["melee", "never", ["b"]]], "allround")).toContain("melee never melee.b");
   });
   test("後格闘へのつなぎは、never で外れ、格闘の全部へつなげば重ねて書かない", () => {
     expect(linked([["main", "never", ["b"]]])).not.toContain("main fire melee.b");

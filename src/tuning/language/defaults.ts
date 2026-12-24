@@ -92,7 +92,7 @@ export const ROUTES = [
   ["spShot", "fire", ["sub", "spMelee"]],
   ["spMelee", "fire", ["main", "sub", "spShot"]],
   ["chargeShot", "fire", ["sub", "spMelee"]],
-  ["melee", "last", ["main", "sub", "spShot", "spMelee"]],
+  ["melee", "last", ["main", "sub", "spShot", "spMelee", "melee"]],
 ] as const;
 export const LONE = ["hit", ["main", "melee"]] as const;
 export const LINKS = {
