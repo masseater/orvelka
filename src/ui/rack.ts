@@ -14,6 +14,7 @@ const TAG = 60;
 const NOTCH = 12;
 const EDGE = 40;
 const FULL = 0.999;
+const CHIP = 34;
 export const RACK = EDGE + WIDE + 74;
 
 export const LABEL: Record<Key, string> = { main: "A", sub: "A+B", spShot: "A+C", spMelee: "B+C", chargeShot: "溜A", chargeMelee: "溜B" };
@@ -183,9 +184,11 @@ export class Rack {
       g.fillStyle = fill[1];
       g.fillRect(body, y, wide * fill[0], TALL);
     }
+    const many = out && out.n > 1 ? out.n : 0;
+    const tail = load ? (load.max > 9 ? 60 : 38) : 12;
     const paint = (color: string, dim: string): void => {
       trace(g, load?.hand ? RELOAD : SIGNS[signOf(line.act)], body + 24, y + TALL / 2 - 1, 0.86, asks ? GOLD : dim, load?.hand === "fills" ? load.part * Math.PI * 4 : 0);
-      const room = wide - 47 - (load ? (load.max > 9 ? 60 : 38) : 12) - line.levers.length * 17;
+      const room = wide - 47 - tail - (many ? CHIP + 4 : 0) - line.levers.length * 17;
       const long = b.fit(load?.hand ? "装填" : line.act.label, body + 45, y + 29, 19, room, asks ? GOLD : dim);
       line.levers.forEach((lever, i) => pointer(b, lever, body + 45 + long + 14 + i * 17, y + 22, 7, dim));
       if (load) {
@@ -201,7 +204,12 @@ export class Rack {
       b.part(cut, y - 8, x + WIDE - cut, TALL + 16, () => paint(ready ? SALT : ALERT, plain));
     } else paint(ready ? SALT : ALERT, plain);
     if (load && load.max > 1) this.pips(load, body + 46, y + TALL - 8, wide - 46 - 62, fill && fill[2] === INK ? INK : SALT);
-    if (out && out.n > 1) b.rim(`×${out.n}`, at - 6, y + 32, 24, SALT, "right");
+    if (many) {
+      const edge = x + WIDE - tail - CHIP;
+      g.fillStyle = SIDE[0];
+      g.fillRect(edge, y + 10, CHIP, 23);
+      b.text(`×${many}`, edge + CHIP / 2, y + 28, 20, INK, "center");
+    }
   }
 
   private pips(load: Load, x: number, y: number, w: number, color: string): void {
