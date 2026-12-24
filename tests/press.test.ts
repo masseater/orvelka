@@ -301,8 +301,9 @@ describe("1段で終わる格闘に続けて押した格闘", () => {
   const LUNGE = "8C 8 8C 8*8 8B";
   const { buffer } = SYSTEM.input;
   const names = MACHINES.map((m) => [m.name, m.id] as const);
-  const swung = (id: string, dist: number): Rig => {
+  const swung = (id: string, dist: number, y = 0): Rig => {
     const r = rig([MACHINES.findIndex((m) => m.id === id), null, 0, null], { dist });
+    if (y) Object.assign(r.w.fighters[0]!, { y, grounded: 0 });
     r.play([LUNGE]);
     for (let i = 0; i < 60 && r.w.fighters[0]!.mPhase === 0; i++) r.play(["5"]);
     expect(r.w.fighters[0]!.mk).toBe("d");
@@ -314,8 +315,8 @@ describe("1段で終わる格闘に続けて押した格闘", () => {
     expect(r.w.fighters[0]!.mHits + r.log.filter((e) => e.t === "hit" && e.a === 2).length).toBeGreaterThan(0);
     expect(deeds(r, 0).slice(-2)).toEqual([`${id}.d`, `${id}.s`]);
   });
-  test.each(names)("%s: 空振りすれば続かない。終わり際に押した分は、終わった瞬間に最初から出る", (_, id) => {
-    const r = swung(id, 400);
+  test.each(names)("%s: 宙で空振りすれば続かない。終わり際に押した分は、終わった瞬間に最初から出る", (_, id) => {
+    const r = swung(id, 400, 80);
     const f = r.w.fighters[0]!;
     const { total } = MACHINES[f.machine]!.melee.d.stages[0]!;
     const rest = (): number => total - f.af;

@@ -107,4 +107,4 @@ const leap = {
   bounce: opt(num.annotate({ description: "地面で弾んで、もう一度跳ね上がる速さ" })),
 };
 export const act = { shoot: { ...deed, ...bullet, ...volley, child: opt(Round), leave: opt(Round) }, deed, leap };
-export const swing = { stages: Schema.NonEmptyArray(Stage), stretch: opt(num), track: opt(num), early: opt(num), ramp: opt(Frame), speed: opt(num), bend: opt(num), approach: opt(num), hold: opt(num), green: opt(Green), auto: on, noDash: on, armor: on, without };
+export const swing = { stages: Schema.NonEmptyArray(Stage), stretch: opt(num), track: opt(num), early: opt(num), ramp: opt(Frame), speed: opt(num), bend: opt(num), hold: opt(num), green: opt(Green), auto: on, noDash: on, armor: on, without };

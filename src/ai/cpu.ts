@@ -839,9 +839,9 @@ export class Cpu {
       if (flying !== (start.key === "fly")) continue;
       if (dashing ? start.key === "n" || start.key === "f" : start.key === "d") continue;
       const rate = rushRate(me);
-      const { track, approach, early, speed, stages } = start.def;
+      const { track, early, speed, stages } = start.def;
       if (scene.distance > track * rate * (burstOf(me)?.chase ?? 1) * 0.92) continue;
-      const arrival = (runFor(start.def, scene.distance - approach, rate, clamp(len2(me.vx, me.vz), early, speed)) + stages[0]!.start) * scene.misreading;
+      const arrival = (runFor(start.def, scene.distance, rate, clamp(len2(me.vx, me.vz), early, speed)) + stages[0]!.start) * scene.misreading;
       const fitsOpening = open !== null && arrival <= open.to - 1 && arrival >= open.from;
       if (open && !fitsOpening) continue;
       bag.push([start, boldness * (fitsOpening ? W.atOpening : scene.watched ? (scene.distance < 42 ? W.watchedAtCloseRange : W.watched) : W.unwatched) * (scene.foe.counters ? W.intoCounter : 1) * (start.power / 200)]);

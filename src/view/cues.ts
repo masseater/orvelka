@@ -228,8 +228,8 @@ const BOUTS: Record<string, Bout> = {
   "kedge.b": { last: loft() },
   "fresnel.f": { last: finish({ orbit: 50, dolly: 0.84 }) },
   "fresnel.b": { last: loft() },
-  "fid.n": { each: cut({ dolly: 0.92 }), last: finish({ ease: 8, orbit: 44, dolly: 0.98, fov: 6 }) },
-  "fid.f": { each: cut({ orbit: 48, dolly: 0.9 }), last: finish({ dolly: 0.74, fov: -6 }) },
+  "fid.n": { each: cut({ dolly: 1 }), last: finish({ ease: 8, orbit: 44, dolly: 0.98, fov: 6 }) },
+  "fid.f": { each: cut({ orbit: 48, dolly: 0.9 }), last: pass({ orbit: 48, dolly: 0.96, fov: 2 }) },
   "fid.b": { last: loft() },
   "sextant.f": { last: finish({ orbit: 48, dolly: 0.8, fov: -6 }) },
   "sextant.b": { last: loft() },
@@ -263,6 +263,7 @@ const BOUTS: Record<string, Bout> = {
   "semaphore.f": { last: finish({ orbit: 50, dolly: 0.74, fov: -5 }) },
   "semaphore.s": { last: finish({ dolly: 0.84, fov: 0 }) },
   "semaphore.b": { last: loft() },
+  "ballast.n": { last: finish({ dolly: 0.84 }) },
   "ballast.f": { last: finish({ orbit: 48, dolly: 0.8 }) },
   "skipjack.f": { last: finish({ orbit: 50, dolly: 0.8 }) },
   "outrigger.f": { last: finish({ orbit: 48 }) },
@@ -274,14 +275,20 @@ const BOUTS: Record<string, Bout> = {
 const natural = (d: MeleeDef, i: number): Make => {
   const s = d.stages[i]!;
   if (d.auto && s.path) return i === d.stages.length - 1 ? duet({ to: s.total - 7, dolly: 0.9, fov: -3, ease: 9, roll: 3 }) : duet();
+  if (s.path?.way === "over") return duet({ hit: false, ease: 12, back: 30 });
   if (s.path?.way === "through") return pass();
   if (s.launch[1] > 1.5) return loft();
   if (i === d.stages.length - 1) return finish(d.auto ? BLAST : {});
   return d.auto ? rally() : cut();
 };
 
+const chosen = (d: MeleeDef, i: number): Make | undefined => {
+  if (i === d.stages.length - 1) return BOUTS[d.id]?.last;
+  return d.stages[i]!.path?.way === "over" ? undefined : BOUTS[d.id]?.each;
+};
+
 function made(d: ActionDef | MeleeDef): (readonly CameraCue[])[] {
-  if (isMelee(d)) return d.stages.map((s, i) => ((i === d.stages.length - 1 ? BOUTS[d.id]?.last : BOUTS[d.id]?.each) ?? natural(d, i))(s, i));
+  if (isMelee(d)) return d.stages.map((s, i) => (chosen(d, i) ?? natural(d, i))(s, i));
   const card = CARDS.get(d.id);
   const own = SHOTS[d.id] ?? (d.dive ? both(leap(), CHOP) : card && derived(card) && d.weapon === "shot" ? press() : undefined);
   return [own?.(d, 0) ?? []];

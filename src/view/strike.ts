@@ -474,7 +474,7 @@ export const STRIKES: Record<string, readonly Strike[]> = {
     on(FIST.hammer, {
       swing: 4, both: GLOVE,
       wind: { ...twist(-0.5, -0.7), pitch: 0.1, headX: -0.1, ...legs([1.3, 1.8, 0.5, 0.16], [-0.3, 1.3, 0.95, 0.16]), ...armR([-2.95, 0.3, -0.75]), ...armL([-1.5, 0.4, -0.5]) },
-      hit: { ...twist(0.55, 0.85), pitch: 0.46, headX: -0.75, py: -4.0, ...armR([-1.2, 0.05, -0.12, 0.15]), ...armL([0.9, 0.8, -0.6]) },
+      hit: { ...twist(0.55, 0.85), pitch: 0.46, headX: -0.75, py: -3, ...armR([-1.2, 0.05, -0.12, 0.15]), ...armL([0.9, 0.8, -0.6]) },
     }),
     on(FIST.upper, {
       swing: 4, both: GLOVE,

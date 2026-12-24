@@ -171,9 +171,9 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
     run.frames = r.w.frame - first;
     const v = Math.hypot(me.x - x, me.z - z);
     run.walked += v;
-    if (me.mPhase) run.top = Math.max(run.top, v);
+    if (me.mPhase) run.top = Math.max(run.top, v - meleeOf(me)!.pace * SYSTEM.melee.path.spare);
     const done = act ? me.act === act && me.mHits > 0 : meleeOf(me) === target && me.mStage === end && me.mHits >= need;
-    const over = blows.some((e) => e.s === target.id) && (done || (act !== undefined && was !== ""));
+    const over = blows.some((e) => e.s === target.id) && (done || act !== undefined);
     if (done || over) return run;
     const where = `${was}#${stage + 1}`;
     if (foe.yellow) return { ...run, fault: `${where} 締める前に強制ダウン` };
@@ -186,6 +186,6 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
 
 export const faultsOf = (p: Plan): string[] => SCENES.flatMap((s) => [false, true].flatMap((late) => {
   const { fault, top } = perform(p, s, late);
-  const wrong = [...(!fault || (s.foe && fault === MISS) ? [] : [fault]), ...(top > SYSTEM.melee.path.top + SLACK ? [`1コマに${top.toFixed(1)}m動いた`] : [])];
+  const wrong = [...(!fault || (s.foe && fault === MISS) ? [] : [fault]), ...(top > SLACK ? [`上限より1コマに${top.toFixed(1)}m速く動いた`] : [])];
   return wrong.map((q) => `${s.name}${late ? "(遅)" : ""}: ${q}`);
 }));

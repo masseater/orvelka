@@ -203,8 +203,8 @@ export const SYSTEM = {
   melee: {
     tall: 12, link: 4, tempo: 0.9, brake: 0.84, sink: 0.7, raise: 0.5,
     rush: { climb: 0.14, climbMax: 0.75, tall: 20, front: 50, lost: 6, burst: 0.6, halt: 0.3, side: [0.8, 0.6] },
-    swing: { turn: 0.16, climb: 0.2, climbMax: 2.6, back: 0.9, lunge: 1.6, miss: 0.9, drag: 0.86, sink: 0.6, warn: 5 },
-    path: { near: 44, high: 36, top: 7.5, climb: 6, keep: 0.75, turn: 0.42, blind: 2, beside: 5, width: 14, eye: 8, clear: 4.2, berth: 9, sectors: 20, halve: 5, sway: 0.35, loath: 0.5, pull: 2, hop: 2.5, drop: 1.5, room: 26, tug: 2.4 },
+    swing: { turn: 0.16, climb: 0.2, climbMax: 2.6, back: 0.9, lunge: 1.6, gain: 0.4, miss: 0.9, drag: 0.86, sink: 0.6, warn: 5 },
+    path: { near: 72, high: 52, spare: 1.25, climb: 8, keep: 0.75, turn: 0.42, blind: 2, beside: 5, width: 14, eye: 8, clear: 4.2, berth: 9, sectors: 20, halve: 5, sway: 0.35, loath: 0.5, pull: 2, hop: 2.5, drop: 1.5, room: 26, tug: 2.4 },
   },
   tow: { reach: 70, stop: 14, speed: 0.075, lift: 0.5 },
   shot: {

@@ -1,7 +1,8 @@
-import { SYSTEM, charges, gainOf, leapStep, leaveOf, type ActionDef, type MeleeDef, type ShotSpec } from "../tuning.ts";
+import { SYSTEM, gainOf, leapStep, leaveOf, windup, type ActionDef, type MeleeDef, type MeleeStage, type ShotSpec } from "../tuning.ts";
 import { DUTY } from "../sim/assist.ts";
 import { beat, firesAt } from "../sim/cancel.ts";
-import { leapPace, runOf, rushRate } from "../sim/fighter.ts";
+import { legOf, spotAt, trace } from "../sim/course.ts";
+import { glideOf, leapPace, runOf, rushRate } from "../sim/fighter.ts";
 import { climbOf } from "../sim/legs.ts";
 import { atan2, cos, len2, len3, sin } from "../sim/math.ts";
 import { plunge } from "../sim/rouse.ts";
@@ -211,21 +212,50 @@ function lunge(f: Fighter, d: MeleeDef): Stride[] {
   return out;
 }
 
-function runs(f: Runner, road: Road, strides: readonly Stride[], near: number, last = near): number {
+interface Run {
+  met: number;
+  x: number; z: number;
+  way: readonly [number, number];
+}
+
+function run(f: Runner, road: Road, strides: readonly Stride[], near: number): Run {
   let { x, z } = f;
   const v = len2(f.vx, f.vz);
-  let way = v < 0.1 ? null : [f.vx / v, f.vz / v];
+  let way = v < 0.1 ? undefined : ([f.vx / v, f.vz / v] as const);
   for (const [i, { go, led }] of strides.entries()) {
-    const n = i + 1;
-    const at = road[n]!;
+    const at = road[i + 1]!;
     const [dx, dz] = [at.x - x, at.z - z];
     const d = len2(dx, dz);
-    if (d <= (n === strides.length ? last : near)) return n;
+    if (d <= near) return { met: i + 1, x, z, way: way ?? [0, 0] };
     if (led || !way) way = [dx / d, dz / d];
-    x += way[0]! * go;
-    z += way[1]! * go;
+    x += way[0] * go;
+    z += way[1] * go;
   }
-  return Infinity;
+  return { met: Infinity, x, z, way: way ?? [0, 0] };
+}
+
+const runs = (f: Runner, road: Road, strides: readonly Stride[], near: number): number => run(f, road, strides, near).met;
+
+const during = ({ active }: MeleeStage): number[] => [0, active / 2, active - 1];
+
+function rushes(f: Fighter, road: Road, d: MeleeDef, scale: number, blade: number): number {
+  const [strides, leg, first] = [lunge(f, d), legOf(d, 0), d.stages[0]!];
+  const { met, x, z, way } = run(f, road, strides, windup(d, f.mPace) * scale + 2);
+  const due = Math.min(met, strides.length) + first.start;
+  if (met < Infinity && f.actTrack) return due;
+  const here = road[Math.min(AHEAD, due)]!;
+  const [dx, dz] = [here.x - x, here.z - z];
+  const [on, off] = [dx * way[0] + dz * way[1], dx * way[1] - dz * way[0]];
+  const far = glideOf(d, strides.at(-1)!.go, on);
+  const outs = first.far ? [0] : leg ? during(first).map((k) => trace(leg, k)[1]) : [d.hold];
+  return outs.some((out) => len2(on - far + out, off) <= blade) ? due : Infinity;
+}
+
+function astray(w: World, f: Fighter, d: MeleeDef): Pick<Body, "x" | "z">[] {
+  const [leg, s] = [legOf(d, f.mStage), d.stages[f.mStage]!];
+  if (leg && !s.far) return during(s).map((k) => spotAt(w, f, leg, k));
+  const out = s.far ? 0 : d.hold;
+  return [{ x: f.aimX - sin(f.yaw) * out, z: f.aimZ - cos(f.yaw) * out }];
 }
 
 function falls(w: World, f: Fighter, a: ActionDef, road: Road): number {
@@ -251,15 +281,15 @@ export function cuts(w: World, f: Fighter, road: Road): number {
   if (d) {
     const scale = spec(f).modes[f.mode]!.reach ?? 1;
     const s = d.stages[f.mStage]!;
-    const { lunge: step, miss } = SYSTEM.melee.swing;
-    const near = d.approach * scale + 2;
-    if (f.mPhase === 0) return runs(f, road, lunge(f, d), near, Math.max(near, s.reach * scale + (charges(d) ? miss : s.lunge * step) * s.start)) + s.start;
+    const blade = s.reach * scale + 3;
+    if (f.mPhase === 0) return rushes(f, road, d, scale, blade);
     const { at } = beat(f);
     const due = at - f.af;
     if (due < -(s.spawns ? leaveOf(s) : s.active)) return Infinity;
     const here = road[Math.max(0, Math.min(AHEAD, due))]!;
-    const reach = (sure && s.path ? SYSTEM.melee.path.near : s.reach * scale + (sure ? s.lunge * step : miss) * Math.max(0, due)) + 3;
-    return len2(here.x - f.x, here.z - f.z) <= reach && Math.abs(here.y - f.y) < SYSTEM.melee.path.high ? Math.max(0, due) : Infinity;
+    const reach = !sure ? blade : s.path ? SYSTEM.melee.path.near + 3 : blade + s.lunge * SYSTEM.melee.swing.lunge * Math.max(0, due);
+    const spots = sure || due <= 0 ? [f] : astray(w, f, d);
+    return spots.some((q) => len2(here.x - q.x, here.z - q.z) <= reach) && Math.abs(here.y - f.y) < SYSTEM.melee.path.high ? Math.max(0, due) : Infinity;
   }
   const a = f.act;
   const b = a?.blow;

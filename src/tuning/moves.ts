@@ -212,8 +212,10 @@ export interface MeleeDef {
   early: number;
   ramp: number;
   speed: number;
+  pace: number;
   bend: number;
-  approach: number;
+  strike: number;
+  coast: number;
   hold: number;
   green: Green;
   stages: MeleeStage[];
@@ -325,12 +327,13 @@ export interface MachineSpec {
 }
 
 export const leaveOf = (s: MeleeStage): number => s.leave ?? s.active;
-export const stretchOf = (d: MeleeDef): number => Math.max(d.approach, d.stretch);
-export const charges = (d: MeleeDef): boolean => d.stretch > d.approach;
+export const windup = (d: MeleeDef, speed = d.speed): number => d.strike + speed * d.coast;
+export const stretchOf = (d: MeleeDef): number => Math.max(windup(d), d.stretch);
+export const charges = (d: MeleeDef): boolean => d.stretch > windup(d);
 export const gainOf = (d: MeleeDef): number => (d.speed - d.early) / d.ramp;
 export function runFor(d: MeleeDef, far: number, rate = 1, from = d.early): number {
   let n = 0;
-  for (let left = far, v = from; left > 0; n++) {
+  for (let left = far, v = from; left > windup(d, v); n++) {
     left -= v * rate;
     v = Math.min(d.speed, v + gainOf(d));
   }

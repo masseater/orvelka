@@ -1,7 +1,7 @@
 import { DEG } from "../../sim/math.ts";
 import { type ActionDef, type AssistSpec, type Branch, type Fells, LEVERS, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, SHAPED, type ShotSpec, type Spawn, shapesOf, trunk } from "../moves.ts";
 import { SYSTEM } from "../rules.ts";
-import { BLOW, BULLET, CLOSE, COURSE, LEAP, LINKS, LOAD, LONE, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
+import { BLOW, BULLET, CLOSE, COURSE, LEAP, LINKS, LOAD, LONE, MINOR, PACE, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
 import { KIND, type Kind } from "./kinds.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
@@ -14,6 +14,7 @@ interface Told {
   said: Readonly<Record<string, Said>>;
   forms: readonly string[];
   kind: Record<"stretch" | "track", Readonly<Record<string, number>>>;
+  dash: (name: string) => number;
   keyOf: (name: string) => MoveKey;
 }
 
@@ -161,7 +162,10 @@ function swingOf(m: Told, { _tag, stages, ...own }: Bag, name: string): MeleeDef
   const type = (STAGE as Bag)[_tag], [label, help] = m.said[name]!;
   const rows = (stages as Bag[]).flatMap(({ times = 1, ...s }) => Array.from({ length: times }, () => s));
   const { bend, stretch = m.kind.stretch[name] ?? 0, track = Math.min(stretch, m.kind.track[name] ?? stretch), ...o } = over(SWING, type.swing, own);
-  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, stretch, track, bend: bend * DEG, stages: stagesOf(m, type, rows, o["auto"] === true, STRINGS.has(name)) } as unknown as MeleeDef;
+  const made = stagesOf(m, type, rows, o["auto"] === true, STRINGS.has(name));
+  const { start, path } = made[0]!, [at, , far] = path?.keys[0] ?? [];
+  const [strike, coast] = path?.way === "through" && at === 0 ? [far, start + 0.5] : [o["hold"], start / 2 + 1];
+  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, stretch, track, strike, coast, pace: Math.max(PACE.least, PACE.dash * m.dash(name)), bend: bend * DEG, stages: made } as unknown as MeleeDef;
 }
 const moveOf = (m: Told, o: Bag, name: string, slot: string): ActionDef | MeleeDef => (o["stages"] ? swingOf(m, o, name) : actionOf(m, o, name, slot));
 
@@ -189,7 +193,7 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
     if (b) return `${b["to"].stages ? "melee" : keyOf(b["from"]?.[0] ?? FROM[0]).split(".")[0]}.${name}` as MoveKey;
     return (STRINGS.has(name) ? `melee.${name}` : name) as MoveKey;
   };
-  const m: Told = { id, gun: [...gun], said, forms: Object.keys(modes), kind: KIND[kind], keyOf }, made = (o: Bag, name: string, slot = name): ActionDef => actionOf(m, o, name, slot);
+  const m: Told = { id, gun: [...gun], said, forms: Object.keys(modes), kind: KIND[kind], keyOf, dash: (name) => (name === "fly" ? morph!.burst : legs.dash) }, made = (o: Bag, name: string, slot = name): ActionDef => actionOf(m, o, name, slot);
   const branch = ([name, { to, also = [], ...row }]: [string, Bag]): Branch[] => {
     const move = moveOf(m, to, name, "fork");
     return [row, ...also.map((q: Bag) => ({ ...row, ...q }))].map(({ from = FROM, ...q }) => ({ from: from.map(keyOf), ...swapped(q, ["mode"], (v) => formOf(m, v)), to: move }) as unknown as Branch);

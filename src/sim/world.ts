@@ -77,22 +77,24 @@ function presses(f: Fighter, v: Fighter): boolean {
   return way !== undefined && !CROSSING.has(way) && f.mark === v.slot && alive(v) && v.grip === null;
 }
 
-function separate(w: World): void {
+function separate(w: World, shoving: boolean): void {
   const r = SYSTEM.body.radius * 1.75;
   for (let a = 0; a < w.fighters.length; a++) {
     for (let b = a + 1; b < w.fighters.length; b++) {
       const p = w.fighters[a]!;
       const q = w.fighters[b]!;
       const shared = !ghost(p) && !ghost(q);
-      const [mine, theirs] = shared ? [0.5, 0.5] : [presses(p, q) ? 1 : 0, presses(q, p) ? 1 : 0];
+      const [one, other] = shoving ? [q, p] : [p, q];
+      const [mine, theirs] = shared ? (shoving ? [0.5, 0.5] : [0, 0]) : [presses(one, other) ? 1 : 0, presses(other, one) ? 1 : 0];
       if (mine + theirs === 0 || Math.abs(p.y - q.y) > SYSTEM.body.height - 2) continue;
       const dx = q.x - p.x;
       const dz = q.z - p.z;
       const d = len2(dx, dz);
       if (d >= r) continue;
-      const nx = d > 0.01 ? dx / d : 1;
-      const nz = d > 0.01 ? dz / d : 0;
-      const deep = r - d;
+      const crossed = dx * (dx - q.vx + p.vx) + dz * (dz - q.vz + p.vz) < 0;
+      const [side, deep] = crossed ? [-1, r + d] : [1, r - d];
+      const nx = d > 0.01 ? (side * dx) / d : 1;
+      const nz = d > 0.01 ? (side * dz) / d : 0;
       p.x -= nx * deep * mine;
       p.z -= nz * deep * mine;
       q.x += nx * deep * theirs;
@@ -147,12 +149,13 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   const order = w.frame % 2 ? w.fighters : w.fighters.slice().reverse();
   const moving = order.filter((f) => stepFighter(w, f, hits));
   for (const f of moving) travel(f);
-  separate(w);
+  separate(w, true);
   for (const f of w.fighters) {
     if (f.st === ST.dead) continue;
     pushOut(w.stage, f, f.st === ST.dash || f.st === ST.step || f.st === ST.morph || (f.st === ST.act && (f.mk !== "" || !!f.act?.glide)));
     settle(w, f);
   }
+  separate(w, false);
   for (const f of w.fighters) if (f.grip) haul(w, f);
   stepAssists(w, hits);
   hits.push(...stepShots(w));

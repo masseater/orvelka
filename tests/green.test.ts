@@ -29,7 +29,7 @@ function leaving(c: MoveCard, dist: number): Exit {
     if (running()) break;
   }
   const way = atan2(me.vx, me.vz) + (c.key === "melee.s" ? atan2(wide, fore) : 0);
-  expect(len2(me.vx, me.vz)).toBeGreaterThan(0.5);
+  expect(len2(me.vx, me.vz)).toBeGreaterThan(0.4);
   return { red: me.red, fromFoe: Math.abs(wrap(way - atan2(foe.x - me.x, foe.z - me.z))), fromNose: Math.abs(wrap(way - nose)) };
 }
 

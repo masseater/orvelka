@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { atan2, len2 } from "../src/sim/math.ts";
 import { type Fighter, meleeOf } from "../src/sim/state.ts";
-import { MACHINES, machineIndex, type MeleeDef } from "../src/tuning.ts";
-import { type Rig, rig, struck } from "./drive.ts";
+import { CARDS, MACHINES, isMelee, machineIndex, windup, type MeleeDef } from "../src/tuning.ts";
+import { type Rig, ready, rig, struck } from "./drive.ts";
 
 const F = machineIndex("fid");
 const { n, d } = MACHINES[F]!.melee as Record<"n" | "d", MeleeDef>;
@@ -51,10 +51,22 @@ describe("格闘の踏み込み", () => {
     let ran = 0;
     const turning = ways.slice(1).filter((way, i) => {
       ran += speeds[i]!;
-      return ran < n.track - n.approach === (way === ways[i]);
+      return ran < n.track - windup(n) === (way === ways[i]);
     });
     expect(turning).toEqual([]);
     expect(ran).toBeGreaterThan(n.track);
+  });
+  test.each([...CARDS.values()].filter((c) => isMelee(c.def) && /\.[nfsd]$/.test(c.id)).map((c) => [c.id, c] as const))("%s は、届く所に相手がいなくても、走った勢いのまま斬りへ入る", (_, c) => {
+    const r = rig([c.machine, null, F, null], { dist: 400 });
+    const me = r.w.fighters[0]!;
+    let [ran, least] = [0, Infinity];
+    r.play([ready(me, c)], 60, () => {
+      if (!meleeOf(me)) return;
+      const v = len2(me.vx, me.vz);
+      if (!me.mPhase) ran = v;
+      else if (me.mStage === 0 && me.af <= 5) least = Math.min(least, v);
+    });
+    expect(least).toBeGreaterThan(ran * 0.45);
   });
   test("寄りきった相手が跳んで離れても、最初の一太刀は届く", () => {
     for (const away of ["2C*140", "6C*140"]) {

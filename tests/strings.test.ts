@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { legOf, planned } from "../src/sim/course.ts";
 import { courseOf, type Course } from "../src/sim/forecast.ts";
-import { len3 } from "../src/sim/math.ts";
+import { len2, len3 } from "../src/sim/math.ts";
 import type { Fighter } from "../src/sim/state.ts";
 import { CARDS, MACHINES, SYSTEM, isMelee, leaveOf, machineIndex, meleeBy, stretchOf, type MeleeDef } from "../src/tuning.ts";
 import { rig } from "./drive.ts";
@@ -16,6 +17,19 @@ describe("格闘の段の定義", () => {
 
   it("次の段へは、当たりの判定が終わってから移る", () => {
     expect(STRINGS.flatMap((d) => d.stages.filter((s) => leaveOf(s) < s.active || s.start + leaveOf(s) > s.total).map((s) => `${d.id}#${d.stages.indexOf(s) + 1}`))).toEqual([]);
+  });
+
+  it("段の動きは、その機体のダッシュの速さから決まる上限より速くならない", () => {
+    const top = (d: MeleeDef, stage: number): number => {
+      const [leg, s] = [legOf(d, stage), d.stages[stage]!];
+      if (!leg) return 0;
+      return Math.max(...Array.from({ length: s.start + leaveOf(s) - 1 }, (_, i) => {
+        const t = i + 1 - s.start;
+        const [[x, z], [nx, nz]] = [t, t + 1].map((k) => planned({ mTurn: 0, mSide: 1 }, (t >= 0 && leg.freed) || leg, k)) as [[number, number, number], [number, number, number]];
+        return len2(nx - x, nz - z);
+      }));
+    };
+    expect(STRINGS.flatMap((d) => d.stages.map((_, i) => [`${d.id}#${i + 1}`, top(d, i), d.pace] as const)).filter(([, v, pace]) => v > pace)).toEqual([]);
   });
 
   it("つかむ段は、相手をスタンさせる", () => {

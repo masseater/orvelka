@@ -99,7 +99,8 @@ function barrel(w: World, f: Fighter, o: Pose, from: Point): Point {
   const root = muzzle(o, [from[0], up, 0]);
   const tip = muzzle(o, [from[0], up, from[2]]);
   const wide = Math.abs(from[0]);
-  const wing = wide > SYSTEM.body.radius ? segmentHit(w.stage, ...core, ...root) : -1;
+  const clear = wide + SYSTEM.shot.shy;
+  const wing = clear > SYSTEM.body.radius ? segmentHit(w.stage, ...core, ...along(core, root, clear / wide)) : -1;
   let t = segmentHit(w.stage, ...root, ...tip);
   for (const v of w.fighters) {
     if (v.team === f.team || !alive(v)) continue;
@@ -107,7 +108,7 @@ function barrel(w: World, f: Fighter, o: Pose, from: Point): Point {
     const touch = Math.max(0, near.t - BODY / Math.max(0.001, Math.abs(from[2])));
     if (near.d <= BODY + wide && (t < 0 || touch < t)) t = touch;
   }
-  const at = wing >= 0 ? along(core, root, Math.max(0, wing - SYSTEM.shot.shy / wide)) : t < 0 ? tip : along(root, tip, t);
+  const at = wing >= 0 ? along(core, root, Math.max(0, wing * clear - SYSTEM.shot.shy) / wide) : t < 0 ? tip : along(root, tip, t);
   return [at[0], o.y + from[1], at[2]];
 }
 
@@ -337,7 +338,7 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
   } else if (s.kind === "laser") {
     shot.vx = dx; shot.vy = dy; shot.vz = dz;
   } else if (s.kind === "skim") {
-    const T = t && !t.grounded ? Math.max(1, len2(q.x - at[0], q.z - at[2]) / s.speed) : 0;
+    const T = t && (!t.grounded || at[1] > q.y + SYSTEM.body.height) ? Math.max(1, len2(q.x - at[0], q.z - at[2]) / s.speed) : 0;
     const a = atan2(dx, dz);
     shot.vx = sin(a) * s.speed;
     shot.vz = cos(a) * s.speed;

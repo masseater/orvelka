@@ -1,4 +1,4 @@
-import { SYSTEM, leaveOf, type MeleeDef } from "../tuning.ts";
+import { SYSTEM, charges, leaveOf, windup, type MeleeDef } from "../tuning.ts";
 import { DEG, TAU, clamp, cos, len2, sin, wrap } from "./math.ts";
 import { groundAt, pushOut, segmentHit } from "./stage.ts";
 import type { Fighter, World } from "./state.ts";
@@ -53,7 +53,8 @@ function plot(d: MeleeDef): (Leg | undefined)[] {
       rows = [];
       return undefined;
     }
-    const [, turn, out, up] = rows.at(-1) ?? [0, 0, d.hold, 0];
+    const straight = s.path.way === "through" && s.path.keys[0]![0] >= 0 && charges(d);
+    const [, turn, out, up] = rows.at(-1) ?? [0, 0, straight ? windup(d) : d.hold, 0];
     if (d.auto && rows.length) hit += leaveOf(d.stages[i - 1]!) + s.start;
     else {
       rows = [[1 - s.start, turn, out, up]];
@@ -88,17 +89,19 @@ export function trace({ rows, bends, hit }: Leg, at: number): [turn: number, out
   return CHANNELS.map((k) => v * v * (1 + 2 * u) * a[k] + u * u * (1 + 2 * v) * b[k] + u * v * h * (v * bends[i - 1]![k] - u * bends[i]![k])) as [number, number, number];
 }
 
-function room(w: World, f: Fighter, x: number, z: number): number {
+function room(w: World, from: Spot, x: number, z: number): number {
   const r = len2(x, z);
-  const y = f.aimY + P.eye;
+  const y = from.y + P.eye;
   const past = 1 + P.clear / r;
-  const k = segmentHit(w.stage, f.aimX, y, f.aimZ, f.aimX + x * past, y, f.aimZ + z * past, true);
+  const k = segmentHit(w.stage, from.x, y, from.z, from.x + x * past, y, from.z + z * past, true);
   const far = w.stage.half - SYSTEM.body.radius;
-  const edge = Math.min(...[[f.aimX, x], [f.aimZ, z]].map(([from, go]) => (Math.abs(from! + go!) > far ? clamp(((go! < 0 ? -far : far) - from!) / go!, 0, 1) : 1)));
+  const edge = Math.min(...[[from.x, x], [from.z, z]].map(([at, go]) => (Math.abs(at! + go!) > far ? clamp(((go! < 0 ? -far : far) - at!) / go!, 0, 1) : 1)));
   return Math.min(edge * r, k < 0 ? r : clamp(k * past * r - P.clear, 0, r));
 }
+const aimOf = ({ aimX: x, aimY: y, aimZ: z }: Fighter): Spot => ({ x, y, z });
+export const roomAhead = (w: World, f: Fighter, far: number): number => room(w, f, sin(f.yaw) * far, cos(f.yaw) * far);
 
-function planned(f: Fighter, leg: Leg, at: number): [x: number, z: number, up: number] {
+export function planned(f: Pick<Fighter, "mTurn" | "mSide">, leg: Leg, at: number): [x: number, z: number, up: number] {
   const [turn, out, up] = trace(leg, at);
   const a = f.mTurn + f.mSide * turn * DEG;
   const near = leg.beside && Math.abs(out) < P.width ? 1 - (out * out) / (P.width * P.width) : 0;
@@ -127,7 +130,7 @@ function heave(w: World, f: Fighter, leg: Leg, at: number): number {
     return Math.max(0, groundAt(w.stage, f.aimX + dx, f.aimZ + dz, f.aimY + P.eye) - f.aimY - Math.max(up, now));
   };
   const [, , now] = planned(f, leg, at);
-  const soon = Math.max(...AHEAD.map((k) => rise(at + k, now)));
+  const soon = Math.max(...AHEAD.map((k) => rise(at < 0 ? Math.min(at + k, 0) : at + k, now)));
   const drop = at < 0 ? Math.max(P.drop, (f.mLift - rise(0, -Infinity)) / -at) : P.drop;
   return Math.max(rise(at, now), f.mLift + clamp(soon - f.mLift, -drop, P.hop));
 }
@@ -137,7 +140,8 @@ export function steer(w: World, f: Fighter, leg: Leg, at: number): void {
   const [x, z] = planned(f, leg, at);
   const r = len2(x, z);
   if (r <= P.clear) return;
-  const look = (turn: number): number => room(w, f, ...swerved(x, z, turn));
+  const aim = aimOf(f);
+  const look = (turn: number): number => room(w, aim, ...swerved(x, z, turn));
   const ahead = look(0);
   if (ahead >= r && !f.mShun && !f.mCut) return;
   const berth = Math.min(r, P.berth);
@@ -177,7 +181,7 @@ export function strideOf(w: World, f: Fighter): number {
 }
 
 export function openSide(w: World, f: Fighter): 1 | -1 {
-  const a = f.mTurn;
-  const free = (side: 1 | -1): number => room(w, f, cos(a) * side * P.room, -sin(a) * side * P.room);
+  const [a, aim] = [f.mTurn, aimOf(f)];
+  const free = (side: 1 | -1): number => room(w, aim, cos(a) * side * P.room, -sin(a) * side * P.room);
   return free(-1) > free(1) ? -1 : 1;
 }
