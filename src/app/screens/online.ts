@@ -103,7 +103,7 @@ function seeking(app: App, party: Party): Spec {
         app.leaveRoom();
         app.enterRoom(code, false);
       }), cancel] }
-      : { title: "ヘヤ", body: banner("warn", "ゲームの版が、部屋の人と違う", [["swap", "両方のページを読み直す"]]), rows: [reload, cancel] };
+      : { title: "ヘヤ", body: banner("warn", "ゲームのバージョンが、部屋の人と違う", [["swap", "両方のページを読み直す"]]), rows: [reload, cancel] };
   }
   const way: Row[] = !trouble || trouble === "relay" ? [] : trouble === "nobody" ? [cure("この番号で部屋を開く", () => party.found())] : [invite(app, party)];
   return { title: "ヘヤ", body: `${seekHtml(stage === "reaching" || sighted ? "つないでいる" : trouble === "nobody" ? "開くのを待っている" : "部屋を探している")}${trouble ? cutHtml(trouble, "部屋の人") : ""}`, rows: [...way, cancel] };

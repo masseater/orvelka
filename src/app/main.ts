@@ -5,8 +5,10 @@ import { fatal } from "../ui/fatal.ts";
 import { loadTypeface } from "../ui/typeface.ts";
 import "../ui/style.css";
 import { createRenderer } from "../view/arena.ts";
+import { settleAddress } from "./edition.ts";
 import { Shell } from "./shell.ts";
 
+settleAddress();
 const q = new URLSearchParams(location.search);
 const manual = q.has("manual");
 const GIVE_UP = 40;

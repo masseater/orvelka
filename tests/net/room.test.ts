@@ -274,21 +274,56 @@ describe("部屋の進行", () => {
     expect(v.crew.map(seatOf)).toEqual([0, 2]);
   });
 
-  test("版の違う相手と、9人目は断り、理由が伝わる", () => {
+  const quay = (): { sea: Sea; board: (id: string, rev: number, opens?: number) => Room } => {
     const sea = new Sea(5, fibre);
-    const board = (id: string, rev: number): Room => new Room(sea.port(id), { rev, name: id, hands: [slot(0)], opens: id === "h" ? 0 : Number.POSITIVE_INFINITY, lead: () => 1000, delay: () => 2, now: () => sea.now + 1e6, date: () => sea.now, random: () => sea.random() });
-    const rooms = ["h", "old", "b", "c", "d", "e", "f", "g", "i", "j"].map((id) => board(id, id === "old" ? 1 : 2));
+    const rooms: Room[] = [];
     const step = (): void => {
       for (const r of rooms) r.tick();
       sea.at(sea.now + 50, step);
     };
     step();
+    return { sea, board: (id, rev, opens = Number.POSITIVE_INFINITY) => {
+      const r = new Room(sea.port(id), { rev, name: id, hands: [slot(0)], opens, lead: () => 1000, delay: () => 2, now: () => sea.now + 1e6, date: () => sea.now, random: () => sea.random() });
+      rooms.push(r);
+      return r;
+    } };
+  };
+
+  test("バージョンの違う相手と、9人目は断り、理由が伝わる", () => {
+    const { sea, board } = quay();
+    const rooms = ["h", "old", "b", "c", "d", "e", "f", "g", "i", "j"].map((id) => board(id, id === "old" ? 1 : 2, id === "h" ? 0 : undefined));
     for (const [i, r] of rooms.entries()) if (i) sea.at(i * 300, () => sea.connect("h", r.wire.me));
+    sea.at(rooms.length * 300 - 298, () => rooms[0]!.wish({ do: "ready", ready: true }));
     sea.sail(8000);
-    expect(rooms[1]!.refused).toBe("rev");
+    expect(rooms[1]!.refused).toEqual({ rev: 2 });
     expect(rooms[9]!.refused).toBe("full");
     expect(rooms[0]!.table!.members.length).toBe(8);
     expect(rooms[8]!.no).toBeGreaterThan(0);
+  });
+
+  test("バージョンの違う部屋どうしは混ざらず、1人だけの部屋のほうが、相手に合わせる", () => {
+    const { sea, board } = quay();
+    const [h, b] = [board("h", 2, 0), board("b", 2)];
+    sea.connect("h", "b");
+    sea.sail(1000);
+    const { host, reigns } = h;
+    const [alone, late] = [board("alone", 1, 0), board("late", 1, 1500)];
+    sea.connect("h", "alone");
+    sea.connect("b", "late");
+    h.wish({ do: "ready", ready: true });
+    sea.sail(6000);
+    b.wish({ do: "ready", ready: true });
+    sea.sail(9000);
+    for (const r of [alone, late]) expect([r.refused, r.table, r.me]).toEqual([{ rev: 2 }, null, undefined]);
+    for (const r of [h, b]) expect([r.refused, r.table!.members.map((m) => m.name), r.host, r.reigns]).toEqual([null, ["h", "b"], host, reigns]);
+  });
+
+  test("バージョンの違う部屋に1人ずつ居るときは、片方だけが合わせる", () => {
+    const { sea, board } = quay();
+    const [x, y] = [board("x", 1, 0), board("y", 2, 0)];
+    sea.connect("x", "y");
+    sea.sail(3000);
+    expect([x.refused, x.me?.name, y.refused, y.table]).toEqual([null, "x", { rev: 1 }, null]);
   });
 
   test("意味をなさない通信が混ざっても、試合は壊れない", () => {

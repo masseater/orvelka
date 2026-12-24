@@ -24,7 +24,7 @@ const CLOSING = 5000;
 const PATIENCE = 60000;
 const AFTER = 2 ** 31 - 1;
 
-type Refusal = "rev" | "full";
+type Refusal = "full" | { rev: number };
 
 interface Asked {
   n: number;
@@ -34,7 +34,7 @@ interface Asked {
 type Hello = { k: "hello"; id: string; hops: number; rev: number; name: string; hands: readonly Slot[] };
 type Ask = { k: "wish"; id: string; hops: number; asked: Asked[] };
 type Claim = { k: "claim"; id: string; hops: number; line: Line };
-type Note = Hello | Ask | Claim | { k: "no"; id: string; hops: number; why: Refusal } | { k: "table"; line: Line; at: number; table: Table } | { k: "bye" };
+type Note = Hello | Ask | Claim | { k: "no"; id: string; hops: number; why: Refusal } | { k: "table"; rev: number; line: Line; at: number; table: Table } | { k: "bye" };
 
 interface Mate {
   id: string;
@@ -70,7 +70,6 @@ export class Room {
   table: Table | null = null;
   bout: Bout | null = null;
   refused: Refusal | null = null;
-  changed: () => void = () => {};
   private line: Line | null = null;
   private reigning = false;
   private stale = false;
@@ -111,7 +110,7 @@ export class Room {
     if (!options.opens) this.open();
     wire.listen({
       join: (id) => this.join(id),
-      leave: (id) => this.mates.delete(id) && this.changed(),
+      leave: (id) => void this.mates.delete(id),
       fast: (id, bytes) => this.fast(id, bytes),
       sure: (id, text) => this.sure(id, text),
     });
@@ -299,7 +298,6 @@ export class Room {
     this.left.add(id);
     const m = this.known(id);
     if (m?.no === this.host) this.beatAt = Number.NEGATIVE_INFINITY;
-    this.changed();
   }
 
   private turnedAway(note: Note & { k: "no" }): void {
@@ -307,9 +305,8 @@ export class Room {
       if (this.mates.has(note.id)) this.send(note.id, note);
       return;
     }
-    if (this.table) return;
-    this.refused = note.why === "full" ? "full" : "rev";
-    this.changed();
+    if (this.me) return;
+    this.refused = note.why === "full" ? "full" : { rev: Number(note.why?.rev) };
   }
 
   private greet(note: Hello): void {
@@ -318,7 +315,7 @@ export class Room {
       const to = this.mates.has(note.id) ? [note.id] : [...this.mates.keys()];
       for (const id of to) this.send(id, { k: "no", id: note.id, hops: 0, why });
     };
-    if (note.rev !== this.options.rev) return refuse("rev");
+    if (note.rev !== this.options.rev) return refuse({ rev: this.options.rev });
     const mate = this.mates.get(note.id);
     if (this.known(note.id)) return mate && this.tell(mate);
     if (t.members.length >= CREW) return refuse("full");
@@ -331,7 +328,7 @@ export class Room {
     const t = this.table!;
     m.told = now;
     const start = t.start !== null && this.bout?.plan.id === t.bout?.id ? this.bout!.zero : t.start;
-    this.send(m.id, { k: "table", line: this.line!, at: now, table: { ...t, start } });
+    this.send(m.id, { k: "table", rev: this.options.rev, line: this.line!, at: now, table: { ...t, start } });
   }
 
   private publish(): void {
@@ -346,8 +343,8 @@ export class Room {
   }
 
   private adopt(mate: Mate, note: Note & { k: "table" }): void {
-    const { line, table, at } = note;
-    if (!sound(table) || !soundLine(line) || !Number.isFinite(at)) return;
+    const { rev, line, table, at } = note;
+    if (rev !== this.options.rev || !sound(table) || !soundLine(line) || !Number.isFinite(at)) return;
     if (!this.weigh(line, mate.id) && (this.reigning || latest(line).seal !== latest(this.line!).seal)) return;
     if (!this.stale && this.table && table.turn <= this.table.turn) return;
     if (table.start !== null) table.start -= Number.isNaN(mate.link.skew) ? at - this.options.now() : mate.link.skew;
@@ -364,6 +361,14 @@ export class Room {
     if (this.line && (!outranks(line, this.line) || !this.yields(line, from))) return false;
     this.heed(line);
     return true;
+  }
+
+  private clash(rev: number, crew: number): void {
+    const own = this.table?.members.length ?? 0;
+    if (own > 1 || (own && crew < 2 && rev > this.options.rev)) return;
+    this.refused = { rev };
+    this.reigning = false;
+    this.table = this.line = this.bout = null;
   }
 
   private yields(line: Line, from: string): boolean {
@@ -435,7 +440,6 @@ export class Room {
       this.bout = new Bout(plan, this.no, this.reigning, t.start, () => this.options.delay(this));
       this.overAt = 0;
     }
-    this.changed();
   }
 
   wish(wish: Wish): void {
@@ -539,7 +543,7 @@ export class Room {
     const now = this.options.now();
     this.stir();
     this.wokenAt = now;
-    if (!this.table && now - this.bornAt > this.options.opens) this.open();
+    if (!this.table && !this.refused && now - this.bornAt > this.options.opens) this.open();
     if (!this.me) {
       if (now - this.askedAt > AGAIN * 2) {
         this.askedAt = now;
@@ -661,8 +665,12 @@ export class Room {
     }
     const { seal } = latest(this.line!);
     w.byte(m.seal === seal ? 1 : 2);
+    if (m.seal !== seal) {
+      w.hash(this.options.rev);
+      w.byte(this.table!.members.length);
+      writeLine(w, this.line!);
+    }
     w.hash(seal);
-    if (m.seal !== seal) writeLine(w, this.line!);
     w.count(this.stale ? 0 : this.table!.turn);
     w.count(this.beat);
     const signs = this.others.filter((x) => this.quiet(x.no) < 2000).map((x) => ({ no: x.no, ...this.signs.get(x.no)! }));
@@ -691,8 +699,11 @@ export class Room {
     const now = this.options.now();
     const fresh = m.link.read(r, now);
     const kind = r.byte();
-    const seal = kind ? r.hash() : 0;
+    const rev = kind === 2 ? r.hash() : this.options.rev;
+    const crew = kind === 2 ? r.byte() : 0;
+    if (rev !== this.options.rev) return this.clash(rev, crew);
     const line = kind === 2 ? readLine(r) : null;
+    const seal = kind ? r.hash() : 0;
     const turn = kind ? r.count() : 0;
     if (fresh) Object.assign(m, { seal, turn });
     if (!kind || !this.me) return;

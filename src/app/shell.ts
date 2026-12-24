@@ -13,6 +13,7 @@ import { quarry } from "../view/quarry.ts";
 import { Bench } from "./bench.ts";
 import { desk } from "./desk.ts";
 import { DEVICE_NAME, Devices } from "./devices.ts";
+import { openEdition, outdated } from "./edition.ts";
 import { ANY, type Form, type Kind, formOf, sortie } from "./form.ts";
 import { Foundry, crew } from "./foundry.ts";
 import { Helm } from "./helm.ts";
@@ -340,10 +341,17 @@ export class Shell implements App {
   enterRoom(code: string, founder: boolean, opens = founder ? 0 : Number.POSITIVE_INFINITY): void {
     const { name, hands, delay } = this.save.online;
     this.party?.close();
-    this.party = new Party({
+    const party: Party = new Party({
       code, founder, opens, name, delay, rev: ROOM_REV, hands: handsOf(this, hands),
-      reach: (at, first) => Mesh.reach(at, first), now: () => performance.now(), date: () => Date.now(), random: Math.random,
+      reach: async (at, first) => {
+        const [span, old] = await Promise.all([Mesh.reach(at, first), opens ? false : outdated()]);
+        if (!old || this.party !== party) return span;
+        this.desk.reload();
+        return new Promise(() => undefined);
+      },
+      shift: (rev) => openEdition(rev, code), now: () => performance.now(), date: () => Date.now(), random: Math.random,
     });
+    this.party = party;
     this.mark(code);
     this.menu.open(room(this));
   }

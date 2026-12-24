@@ -154,7 +154,7 @@ class Stage implements App {
   enterRoom(code: string, founder: boolean): void {
     const { name, hands, delay } = this.save.online;
     const span = { ...this.sea.port("me"), relays: { open: 1, all: 5 }, sighted: false, unmet: 0, blame: null, tend: () => undefined };
-    this.party = new Party({ code, founder, opens: founder ? 0 : Infinity, name, delay, rev: 1, hands: handsOf(this, hands), reach: () => Promise.resolve(span), now: () => this.sea.now, date: () => this.sea.now, random: () => this.sea.random() });
+    this.party = new Party({ code, founder, opens: founder ? 0 : Infinity, name, delay, rev: 1, hands: handsOf(this, hands), reach: () => Promise.resolve(span), shift: async () => false, now: () => this.sea.now, date: () => this.sea.now, random: () => this.sea.random() });
     this.menu.open(room(this));
   }
   leaveRoom(): void {

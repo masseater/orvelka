@@ -12,6 +12,7 @@ function markOf(...dirs: string[]): number {
 }
 const FIGHT = ["ai", "sim", "tuning"];
 const CARD = "card.jpg";
+const ROOM = "__ROOM_REV__";
 
 export default defineConfig({
   base: "./",
@@ -23,8 +24,15 @@ export default defineConfig({
     generateBundle() {
       this.emitFile({ type: "asset", fileName: CARD, source: readFileSync(`${import.meta.dirname}/public/${CARD}`) });
     },
+  }, {
+    name: "edition",
+    enforce: "post",
+    generateBundle(_, bundle) {
+      const page = bundle["index.html"];
+      if (page?.type === "asset") this.emitFile({ type: "asset", fileName: `assets/${this.environment.config.define![ROOM]}.html`, source: String(page.source).replaceAll('"./assets/', '"./') });
+    },
   }],
   optimizeDeps: { include: ["@trystero-p2p/nostr"] },
-  define: { __REV__: markOf(...FIGHT), __ROOM_REV__: markOf(...FIGHT, "net") },
+  define: { __REV__: markOf(...FIGHT), [ROOM]: markOf(...FIGHT, "net") },
   test: { include: ["tests/**/*.test.ts"], testTimeout: 60000 },
 });

@@ -24,6 +24,7 @@ export interface Crossing {
   delay: number;
   rev: number;
   reach: (code: string, founder: boolean) => Promise<Span>;
+  shift: (rev: number) => Promise<boolean>;
   now: () => number;
   date: () => number;
   random: () => number;
@@ -65,6 +66,7 @@ export class Party {
   private span: Span | null = null;
   private failed = false;
   private closed = false;
+  private shifting: boolean | null = null;
   private since = 0;
   private aboard = -1;
   private resting = false;
@@ -93,7 +95,7 @@ export class Party {
   get stage(): Stage {
     const { room } = this;
     if (!room) return this.failed ? "failed" : "reaching";
-    return room.me ? "in" : room.refused ? "refused" : "seeking";
+    return room.me ? "in" : !room.refused ? "seeking" : this.shifting ? "reaching" : "refused";
   }
 
   get trouble(): Trouble | null {
@@ -164,6 +166,10 @@ export class Party {
     if (!room || !span) return [];
     span.tend();
     room.tick();
+    if (room.refused && room.refused !== "full" && this.shifting === null) {
+      this.shifting = true;
+      void this.crossing.shift(room.refused.rev).then((gone) => (this.shifting = gone));
+    }
     this.strayed = !!this.voyage?.revised(this.crossing.now());
     const { me, table } = room;
     if (!me || !table) return [];

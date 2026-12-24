@@ -75,7 +75,7 @@ it("決着のあとに入力の記録から数え直すと、同じ結末と同�
 
 interface Crew {
   sea: Sea;
-  board: (id: string, more?: { name?: string; hands?: number; opens?: number; rev?: number }) => Party;
+  board: (id: string, more?: { name?: string; hands?: number; opens?: number; rev?: number; shift?: (rev: number) => Promise<boolean> }) => Party;
   sail: (ms: number, ...ships: Party[]) => News[];
   link: (...ids: string[]) => void;
 }
@@ -85,8 +85,8 @@ function crew(weather: Partial<Weather> = {}): Crew {
   const slot = (machine: number): Slot => ({ machine, burst: 0 });
   return {
     sea,
-    board: (id, { name = id, hands = 1, opens = Number.POSITIVE_INFINITY, rev = 1 } = {}) => new Party({
-      code: "ABCDEF", founder: !opens, opens, name, hands: [slot(0), slot(1)].slice(0, hands), delay: 0, rev, now: () => sea.now + 1e6, date: () => sea.now, random: () => sea.random(),
+    board: (id, { name = id, hands = 1, opens = Number.POSITIVE_INFINITY, rev = 1, shift = async () => false } = {}) => new Party({
+      code: "ABCDEF", founder: !opens, opens, name, hands: [slot(0), slot(1)].slice(0, hands), delay: 0, rev, shift, now: () => sea.now + 1e6, date: () => sea.now, random: () => sea.random(),
       reach: () => Promise.resolve({ ...sea.port(id), relays: { open: 3, all: 5 }, sighted: false, unmet: 0, blame: null, tend: () => undefined }),
     }),
     sail: (ms, ...ships) => {
@@ -320,7 +320,7 @@ describe("部屋にいる人", () => {
     const sea = new Sea(3, CALM);
     const relays = { open: 0, all: 5 };
     const span = { ...sea.port("a"), relays, sighted: false, unmet: 0, blame: null as "own" | "far" | null, tend: () => undefined };
-    const a = new Party({ code: "ABCDEF", founder: false, opens: Number.POSITIVE_INFINITY, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, now: () => sea.now + 1e6, date: () => sea.now, random: () => 0.5, reach: () => Promise.resolve(span) });
+    const a = new Party({ code: "ABCDEF", founder: false, opens: Number.POSITIVE_INFINITY, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, shift: async () => false, now: () => sea.now + 1e6, date: () => sea.now, random: () => 0.5, reach: () => Promise.resolve(span) });
     expect(a.stage).toBe("reaching");
     await Promise.resolve();
     expect(a.stage).toBe("seeking");
@@ -346,19 +346,29 @@ describe("部屋にいる人", () => {
     expect(a.trouble).toBe("far");
   });
 
-  it("バージョンが違って断られたことを、つながらないことと区別する", async () => {
+  it("バージョンの違う部屋には、部屋のバージョンのページへ移って入る。そのページが無ければ、違うと伝える", async () => {
     const { board, sail, link } = crew();
+    const asked: number[] = [];
+    let answer: (gone: boolean) => void = () => undefined;
     const a = board("a", { opens: 0 });
-    const b = board("b", { rev: 2 });
+    const b = board("b", { rev: 2, shift: (rev) => {
+      asked.push(rev);
+      return new Promise((done) => (answer = done));
+    } });
     await Promise.resolve();
     link("a", "b");
     sail(1500, a, b);
-    expect([b.stage, b.trouble, b.bars(1)]).toEqual(["refused", null, 0]);
+    expect([b.stage, b.trouble, asked]).toEqual(["reaching", null, [1]]);
+    answer(false);
+    await Promise.resolve();
+    await Promise.resolve();
+    sail(1500, a, b);
+    expect([b.stage, b.trouble, b.bars(1), asked]).toEqual(["refused", null, 0, [1]]);
     expect(b.state).toContain("refused");
   });
 
   it("通信の部品を読み込めないと、部屋に入れないことが分かる", async () => {
-    const a = new Party({ code: "ABCDEF", founder: true, opens: 0, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, now: () => 0, date: () => 0, random: () => 0.5, reach: () => Promise.reject(new Error("offline")) });
+    const a = new Party({ code: "ABCDEF", founder: true, opens: 0, name: "a", hands: [{ machine: 0, burst: 0 }], delay: 0, rev: 1, shift: async () => false, now: () => 0, date: () => 0, random: () => 0.5, reach: () => Promise.reject(new Error("offline")) });
     await Promise.resolve();
     await Promise.resolve();
     expect(a.stage).toBe("failed");
