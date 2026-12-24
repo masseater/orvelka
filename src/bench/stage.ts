@@ -4,17 +4,16 @@ import { load, mechOf } from "../mech/index.ts";
 import { STAGES, groundAt } from "../sim/stage.ts";
 import { stepWorld } from "../sim/world.ts";
 import { MACHINES } from "../tuning.ts";
-import { createArena, createRenderer } from "../view/arena.ts";
+import { createArena } from "../view/arena.ts";
 import { Motion } from "../view/motion.ts";
 import { createPipeline, type Quality } from "../view/pipeline.ts";
 import { createRig } from "../view/rig.ts";
 import { type Mount, sign } from "../view/letters.ts";
 import { LOOKS } from "../view/stagebuild.ts";
+import { screen } from "./album.ts";
 
 export async function stage(q: URLSearchParams): Promise<void> {
-  const renderer = await createRenderer(false, q.has("gl"));
-  renderer.setPixelRatio(devicePixelRatio);
-  renderer.setSize(innerWidth, innerHeight);
+  const renderer = await screen(q);
   document.body.append(renderer.domElement);
   const s = STAGES[Number(q.get("s") ?? 0)]!;
   const t0 = performance.now();

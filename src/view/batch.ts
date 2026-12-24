@@ -1,6 +1,6 @@
 import { AddEquation, BufferAttribute, CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, MeshBasicNodeMaterial, OneFactor, OneMinusSrcAlphaFactor } from "three/webgpu";
-import { attribute, mrt, vec4 } from "three/tsl";
-import { type F4, f4 } from "./node.ts";
+import { attribute, cameraWorldMatrix, cos, mrt, positionGeometry, sin, vec4 } from "three/tsl";
+import { type F3, type F4, f3, f4 } from "./node.ts";
 
 export const silent = () => mrt({ normal: vec4(0, 0, 0, 0) });
 
@@ -73,4 +73,29 @@ export class Batch {
   }
 }
 
-export const QUAD = { position: [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], index: [0, 1, 2, 0, 2, 3] } as const;
+const QUAD = { position: [-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], index: [0, 1, 2, 0, 2, 3] } as const;
+
+export function billboard(limit: number, order: number) {
+  const batch = new Batch(limit, 4, QUAD.position, QUAD.index, order);
+  const rows = [batch.row(0), batch.row(1), batch.row(2), batch.row(3)] as const;
+  const world = cameraWorldMatrix as unknown as { element(i: number): F4 };
+  const axes: [F3, F3, F3] = [f3(world.element(0).xyz), f3(world.element(1).xyz), f3(world.element(2).xyz)];
+  return { batch, rows, axes, corner: positionGeometry.xy, spin: [cos(rows[2].y), sin(rows[2].y)] as const };
+}
+
+export interface Fleeting {
+  age: number;
+  life: number;
+  delay: number;
+}
+
+export function elapse<T extends Fleeting>(list: T[], step: (s: T) => void): void {
+  let n = 0;
+  for (const s of list) {
+    if (s.delay > 0) s.delay--;
+    else if (++s.age < s.life) step(s);
+    else continue;
+    list[n++] = s;
+  }
+  list.length = n;
+}

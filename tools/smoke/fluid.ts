@@ -15,6 +15,16 @@ export interface Tuning {
 
 type Trio = [Field, Field, Field];
 
+function blend(f: Field, o: number, n: number, a: number, b: number, c: number): number {
+  const nn = n * n;
+  const p0 = f[o]! + a * (f[o + 1]! - f[o]!);
+  const p1 = f[o + n]! + a * (f[o + n + 1]! - f[o + n]!);
+  const q0 = f[o + nn]! + a * (f[o + nn + 1]! - f[o + nn]!);
+  const q1 = f[o + nn + n]! + a * (f[o + nn + n + 1]! - f[o + nn + n]!);
+  const p = p0 + b * (p1 - p0);
+  return p + c * (q0 + b * (q1 - q0) - p);
+}
+
 export class Fluid {
   readonly n: number;
   readonly size: number;
@@ -76,14 +86,7 @@ export class Fluid {
       const k = z | 0;
       const a = x - i;
       const b = y - j;
-      const c = z - k;
-      const o = i + n * j + nn * k;
-      const p0 = f[o]! + a * (f[o + 1]! - f[o]!);
-      const p1 = f[o + n]! + a * (f[o + n + 1]! - f[o + n]!);
-      const q0 = f[o + nn]! + a * (f[o + nn + 1]! - f[o + nn]!);
-      const q1 = f[o + nn + n]! + a * (f[o + nn + n + 1]! - f[o + nn + n]!);
-      const p = p0 + b * (p1 - p0);
-      return p + c * (q0 + b * (q1 - q0) - p);
+      return blend(f, i + n * j + nn * k, n, a, b, z - k);
     };
     let o = 0;
     for (let k = 0; k < n; k++) for (let j = 0; j < n; j++) for (let i = 0; i < n; i++, o++) {
@@ -116,13 +119,7 @@ export class Fluid {
       const k = z | 0;
       const a = x - i;
       const b = y - j;
-      const o = i + n * j + nn * k;
-      const p0 = f[o]! + a * (f[o + 1]! - f[o]!);
-      const p1 = f[o + n]! + a * (f[o + n + 1]! - f[o + n]!);
-      const q0 = f[o + nn]! + a * (f[o + nn + 1]! - f[o + nn]!);
-      const q1 = f[o + nn + n]! + a * (f[o + nn + n + 1]! - f[o + nn + n]!);
-      const p = p0 + b * (p1 - p0);
-      out[s] = p + (z - k) * (q0 + b * (q1 - q0) - p);
+      out[s] = blend(f, i + n * j + nn * k, n, a, b, z - k);
     }
   }
 

@@ -2,16 +2,12 @@ import { MAT } from "../mech/build.ts";
 import { grille, merge, rod } from "../mech/kit.ts";
 import { type Poly, type V2, type V3, hull, lathe, loft, slab, tube } from "../mech/poly.ts";
 import { type Stage, surfaceAt } from "../sim/stage.ts";
+import { dice } from "./dice.ts";
 import type { StageBuilder } from "./stagebuild.ts";
 
 const { main, second, accent, frame, steel, rubber, trim, mark, deep, eye } = MAT;
 
-let salt = 11;
-const rnd = (): number => {
-  salt = (Math.imul(salt, 1664525) + 1013904223) | 0;
-  return (salt >>> 0) / 4294967296;
-};
-const span = (a: number, b: number): number => a + (b - a) * rnd();
+const { rnd, span, reseed } = dice(11);
 const block = (x: number, y: number, z: number, w: number, h: number, d: number, mat: number, c = 0.06): Poly => hull([{ y, w, d, x, z, c }, { y: y + h, w, d, x, z, c }], mat);
 
 function truck(): Poly[] {
@@ -135,7 +131,7 @@ function vent(): Poly[] {
 }
 
 export function dress(b: StageBuilder, stage: Stage): void {
-  salt = 401 + stage.id.length * 77;
+  reseed(401 + stage.id.length * 77);
   const k = stage.half / 230;
   const wide = (pts: V2[]): V2[] => pts.map(([x, z]) => [x * k, z * k]);
   const free = (x: number, z: number, r: number): boolean => stage.solids.every((s) => (s.t === "hill" ? true : Math.hypot(x - s.x, z - s.z) > r + ("r" in s ? s.r : Math.hypot(s.hx, s.hz)))) && stage.spawns.every((q) => Math.hypot(x - q[0], z - q[1]) > r + 7);

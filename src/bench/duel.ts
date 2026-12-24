@@ -6,16 +6,14 @@ import { STAGES } from "../sim/stage.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { stepWorld } from "../sim/world.ts";
 import { type BurstId, MACHINES } from "../tuning.ts";
-import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
 import { Hud } from "../ui/hud.ts";
 import { loadTypeface } from "../ui/typeface.ts";
 import type { Quality } from "../view/pipeline.ts";
+import { screen } from "./album.ts";
 
 export async function duel(q: URLSearchParams): Promise<void> {
-  const renderer = await createRenderer(false, q.has("gl"));
-  renderer.setPixelRatio(devicePixelRatio);
-  renderer.setSize(innerWidth, innerHeight);
+  const renderer = await screen(q);
   document.body.append(renderer.domElement);
   const pick = (q.get("p") ?? "0,-,1,-").split(",").map((v) => (v === "-" ? null : Number(v)));
   const { w } = rig(pick, { dist: Number(q.get("dist") ?? 90), stage: Number(q.get("s") ?? 0), burst: Number(q.get("burst") ?? 0) as BurstId });

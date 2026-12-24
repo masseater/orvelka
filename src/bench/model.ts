@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, Color, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGPURenderer } from "three/webgpu";
+import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, Vector3 } from "three/webgpu";
 import { fold } from "../mech/craft.ts";
 import { load, mechOf, refine } from "../mech/index.ts";
 import { munition, stock } from "../mech/munition.ts";
@@ -7,24 +7,13 @@ import { createWorld } from "../sim/state.ts";
 import { mechMaterial } from "../view/material.ts";
 import { Motion } from "../view/motion.ts";
 import { createRig } from "../view/rig.ts";
-import { STUDIO, environment, sunLight } from "../view/sky.ts";
+import { STUDIO, sunLight } from "../view/sky.ts";
+import { studio } from "./album.ts";
 
 export async function model(q: URLSearchParams): Promise<void> {
   const W = innerWidth;
   const H = innerHeight;
-  const renderer = new WebGPURenderer({ antialias: true });
-  renderer.setPixelRatio(devicePixelRatio);
-  renderer.setSize(W, H);
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = Number(q.get("exp") ?? 0.8);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
-  document.body.append(renderer.domElement);
-  await renderer.init();
-  const scene = new Scene();
-  scene.background = new Color(0xbfb59c);
-  scene.environment = environment(renderer, STUDIO).texture;
-  scene.environmentIntensity = 0.75;
+  const { renderer, scene } = await studio(W, H, 0xbfb59c, { exposure: Number(q.get("exp") ?? 0.8) });
   const sun = sunLight(STUDIO, 34, 2048);
   sun.position.set(...STUDIO.sunDir).multiplyScalar(80);
   sun.position.y += 8;

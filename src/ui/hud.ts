@@ -12,7 +12,7 @@ import { Sights } from "./sights.ts";
 import { type Threat, threatsTo } from "./threats.ts";
 import { type Billing, type Heading, titles } from "./titles.ts";
 
-export { type Threat, threatsTo } from "./threats.ts";
+export { type Threat } from "./threats.ts";
 
 interface Notice {
   text: string;
