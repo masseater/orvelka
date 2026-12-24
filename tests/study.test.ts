@@ -6,7 +6,8 @@ import { ST, type MatchSetup } from "../src/sim/state.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import type { Edit } from "../tools/study/bend.ts";
 import { report } from "../tools/study/report.ts";
-import { study } from "../tools/study/sheet.ts";
+import { type Seat, study } from "../tools/study/sheet.ts";
+import { dated } from "../tools/study/shelf.ts";
 import { parse, rig, setupOf } from "./drive.ts";
 import { played } from "./logs.ts";
 import { Masher } from "./masher.ts";
@@ -46,6 +47,17 @@ describe("対戦ログの解析", () => {
     expect(asks["rise>dash"]).toMatchObject({ n: 1, lost: 0 });
     expect(asks["ground>main"]).toMatchObject({ n: 1, lost: 0 });
   });
+  test("硬直の間に続けて押した操作は、それぞれが出たものとして数え、ステップと一緒に出るジャンプは別に数えない", () => {
+    const asked = (presses: string): Seat["asks"] => {
+      const script = parse(`${HOP} 5*${airborne() + 1} ${presses} 5*80`);
+      return study(played(DUEL, script.length, (i) => [script[i]!, NEUTRAL, NEUTRAL, NEUTRAL], { own: [0] })).seats[0]!.asks;
+    };
+    const before = asked("5");
+    const outs = (presses: string) => Object.entries(asked(presses)).filter(([key]) => !before[key]).map(([key, { n, lost }]) => [key, n, lost]);
+    expect(outs("6 5 6 5A")).toEqual([["land>step", 1, 0], ["land>main", 1, 0]]);
+    expect(outs("6 5 6 5A 5*2 5A")).toEqual([["land>step", 1, 0], ["land>main", 1, 0]]);
+    expect(outs("6 5 6C")).toEqual([["land>step", 1, 0]]);
+  });
   test("硬直の間に押した着地と、解けてから次の行動までの長さが分かる", () => {
     const { lands: [land], legs } = study(flight).seats[0]!;
     const { at } = legs.find((l) => l.way === "step")!;
@@ -69,6 +81,9 @@ describe("対戦ログの解析", () => {
       "sim/shots.ts lockOn", "sim/shots.ts lockState", "sim/state.ts ST", "sim/state.ts actionsOf", "sim/state.ts alive", "sim/state.ts bySlot", "sim/state.ts isReacting", "sim/state.ts meleeOf", "sim/state.ts spec",
       "sim/world.ts cloneWorld", "sim/world.ts hashWorld", "sim/world.ts stepWorld", "tuning.ts CMD", "tuning.ts MACHINES", "tuning.ts SYSTEM",
     ]);
+  });
+  test("過去の版を取り出して、記録に付いている版の番号と照らし合わせられる", async () => {
+    expect(await dated("HEAD")).toBeGreaterThan(0);
   });
   test("値を変えた試算は、同じ操作で進む距離の差になり、元の値は残る", () => {
     const { glide } = SYSTEM.inertia;

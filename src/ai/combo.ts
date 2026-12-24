@@ -1,7 +1,7 @@
 import { pile } from "../sim/hit.ts";
 import { SYSTEM, forksOf, isMelee, leaveOf, meleeBy, type ActionDef, type Fells, type Fork, type MeleeDef, type MeleeStage } from "../tuning.ts";
 
-interface Blow {
+export interface Blow {
   at: number;
   dmg: number;
   corr: number;

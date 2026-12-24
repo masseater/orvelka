@@ -8,6 +8,7 @@ import { homeOf, lockState, reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, aimedAt, allyOf, bySlot, meleeOf, spec } from "../sim/state.ts";
 import { PLAYS, spreads, widest } from "./book.ts";
+import type { Wound } from "./combo.ts";
 
 export interface Shape {
   slot: number;
@@ -23,6 +24,7 @@ export interface Shape {
   wall: boolean;
   trap: boolean;
   hp: number;
+  wound: Wound;
   target: number;
   lock: number;
   climb: Climb;
@@ -69,7 +71,9 @@ export interface View<F extends Shape = Shape> {
   gauge: number;
   own: Own;
 }
-export type Sight = View<Foe>;
+export interface Sight extends View<Foe> {
+  lag: number;
+}
 export type Place = Pick<World, "frame" | "stage">;
 
 export interface Gap {
@@ -168,7 +172,7 @@ export function look(w: World, me: Fighter): View {
     const shield = shielded(f, angle);
     foes.push({
       slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, sf: f.sf, doing, left: busyFor(f), rush: swinging ? 1 : 0,
-      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, target: aimedAt(f), lock: spec(f).lock, climb: climbOf(spec(f), f.mode),
+      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, wound: { corr: f.corr, down: f.downValue, taken: f.taken, hp: f.yellow ? 0 : f.hp, at: 0, gain: 0 }, target: aimedAt(f), lock: spec(f).lock, climb: climbOf(spec(f), f.mode),
       wall: shield || walled(f, angle), trap: shield || braced(f), slip: f.act?.evade?.to ?? 0,
       skims: f.skips > 0, burn: burnOf(f) / SYSTEM.boostMax,
     });

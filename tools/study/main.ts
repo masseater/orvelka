@@ -1,22 +1,14 @@
-import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { loadConfigFromFile } from "vite";
 import type { Log } from "../../src/app/rerun.ts";
 import { MACHINES } from "../../src/tuning.ts";
 import { Pool } from "../forge/pool.ts";
 import { type Edit, KNOBS, bend } from "./bend.ts";
 import { report } from "./report.ts";
 import type { Sheet } from "./sheet.ts";
+import { ROOT, commitsOf, furnish, revOf } from "./shelf.ts";
 import type { Job } from "./worker.ts";
 
-const ROOT = new URL("../..", import.meta.url).pathname;
-const SHELF = `${ROOT}/.cache/study`;
-const REVS = `${SHELF}/revs.json`;
-const PUBLISHED = "元のコミット: ";
-const RULES = ["src/ai", "src/sim", "src/tuning"];
-const TOOLS = ["bend", "sheet"].map((f) => `tools/study/${f}.ts`);
-const LENT = ["words", "rerun", "ledger"].map((f) => `src/app/${f}.ts`);
 const BATCH = 6;
 
 const args = process.argv.slice(2);
@@ -28,43 +20,6 @@ const trials: Edit[][] = args.includes("--sweep") ? KNOBS.map((path) => [{ path,
 const bouts = Number(flags("cpu")[0] ?? 0);
 const only = { mode: flags("mode")[0]?.split(","), machine: flags("machine")[0]?.split(","), since: Date.parse(flags("since")[0] ?? "1970-01-01") };
 if (!files.length && !bouts) throw new Error("node tools/study/main.ts <書き出した対戦ログ> [--set=inertia.lose.air=0.002 | --sweep] [--mode=tag,online] [--machine=halyard] [--since=2026-12-24T18:00+09:00] [--cpu=<足す CPU 同士の試合の数>] [--json=<出力先>]");
-
-mkdirSync(SHELF, { recursive: true });
-const git = (...list: string[]): Buffer => execFileSync("git", ["-C", ROOT, ...list], { maxBuffer: 1 << 28 });
-const lines = (...list: string[]): string[] => git(...list).toString().split("\n").filter(Boolean);
-const revOf = async (root: string): Promise<number> => Number((await loadConfigFromFile({ command: "build", mode: "production" }, `${root}/vite.config.ts`, root))!.config.define!.__REV__);
-
-function unfold(commit: string): string {
-  const root = `${SHELF}/${commit}`;
-  if (existsSync(root)) return root;
-  const tape = git("archive", commit, "src", "vite.config.ts");
-  mkdirSync(root);
-  execFileSync("tar", ["-x", "-C", root], { input: tape });
-  return root;
-}
-
-const dated = async (commit: string): Promise<number> => revOf(unfold(commit));
-
-async function commitsOf(wanted: ReadonlySet<number>): Promise<Map<number, string>> {
-  const known = new Map<string, number>(existsSync(REVS) ? (JSON.parse(readFileSync(REVS, "utf8")) as [string, number][]) : []);
-  const found = new Map<number, string>();
-  const published = lines("log", "--format=%b", "origin/gh-pages").filter((l) => l.startsWith(PUBLISHED)).map((l) => l.slice(PUBLISHED.length).split(" ")[0]!);
-  for (const commit of [...published, ...lines("log", "--format=%h", "origin/main", "--", ...RULES)]) {
-    if (found.size === wanted.size) break;
-    if (!known.has(commit)) known.set(commit, await dated(commit).catch(() => Number.NaN));
-    const rev = known.get(commit)!;
-    if (wanted.has(rev) && !found.has(rev)) found.set(rev, commit);
-  }
-  writeFileSync(REVS, JSON.stringify([...known]));
-  return found;
-}
-
-function furnish(commit: string): string {
-  const root = unfold(commit);
-  for (const f of TOOLS) cpSync(`${ROOT}/${f}`, `${root}/${f}`);
-  for (const f of LENT) if (!existsSync(`${root}/${f}`)) cpSync(`${ROOT}/${f}`, `${root}/${f}`);
-  return root;
-}
 
 const here = await revOf(ROOT);
 const pool = new Pool(new URL("./worker.ts", import.meta.url), availableParallelism());

@@ -107,6 +107,11 @@ const loft = (w: World, v: Fighter, frames: number): number =>
 
 export const stopOf = (h: Hit): number => h.stop ?? (h.heavy ? R.heavyHitstop : R.hitstop);
 
+export function downRate(by: Fighter, melee: boolean): number {
+  const b = burstOf(by);
+  return b ? (melee ? b.meleeDown : SYSTEM.ex.downRate) : 1;
+}
+
 export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect" | "counter" {
   const v = h.victim;
   if (v.inv > 0 || v.yellow || v.st === ST.dead || v.st === ST.enter) return "miss";
@@ -151,8 +156,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   dmg = Math.min(v.hp, Math.ceil(dmg - 1e-6));
 
   v.corr = Math.min(1 - SYSTEM.damage.floor, v.corr + h.corr);
-  const downRate = ab ? (h.melee ? ab.meleeDown : SYSTEM.ex.downRate) : 1;
-  v.downValue = pile(v.downValue, h.down * downRate, h.fells);
+  v.downValue = pile(v.downValue, h.down * downRate(h.attacker, h.melee), h.fells);
   v.comboAge = 0;
   v.taken += dmg;
   if (w.setup.training) v.hp = Math.max(1, v.hp - dmg);

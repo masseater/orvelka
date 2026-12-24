@@ -193,7 +193,7 @@ class Eye {
   private leg: Live | null = null;
   private blow: Use | null = null;
   private fell: Fell | null = null;
-  private ask: Ask | null = null;
+  private asks: Ask[] = [];
   private left = 0;
   private ops = 0;
   private woke = 0;
@@ -213,7 +213,8 @@ class Eye {
   placed(f: Fighter, t: number): void {
     this.settle("end");
     this.was = this.look(f);
-    this.blow = this.fell = this.ask = null;
+    this.blow = this.fell = null;
+    this.asks = [];
     this.left = t;
     this.ops = 0;
     this.woke = 0;
@@ -294,29 +295,33 @@ class Eye {
   }
 
   private command(f: Fighter, t: number, own: readonly SimEvent[]): void {
-    const { shadow, was, asked } = this;
+    const { shadow, was } = this;
     const i = f.input;
     const m = MACHINES[f.machine]!;
     const moved = shadow.x !== i.x || shadow.y !== i.y || shadow.btn !== i.btn;
     if (moved) this.seat.press++;
     readInput(shadow, packPad({ x: i.x as 0, y: i.y as 0, btn: i.btn }), m.charge.shot, m.charge.melee, was.st === ST.guard || was.st === ST.guardHit, m.morph !== undefined, false, was.burstReady);
+    const paired = shadow.next;
+    shadow.next = CMD.none;
     if (f.st !== was.st || doing(f) !== was.what) this.flush();
     if (shadow.cmdAge === 0 && !was.hurt && was.st !== ST.dead && was.st !== ST.enter) {
-      const cmd = ORDERS[shadow.cmd]!;
+      const queued = !paired && i.next ? i.next : CMD.none;
+      const cmd = ORDERS[queued || shadow.cmd]!;
       const dry = was.dry && (cmd === "dash" || cmd === "step" || cmd === "jump");
-      this.ask = { key: `${dry ? "dry" : was.what || NAMES[was.st]!}>${cmd}`, at: t };
+      const ask = { key: `${dry ? "dry" : was.what || NAMES[was.st]!}>${cmd}`, at: t };
+      this.asks = queued ? [...this.asks.slice(0, 1), ask] : [ask];
     }
-    const { ask } = this;
+    if (this.asks.length > 1 && !i.next) this.close("lost", t);
+    if (i.cmd !== CMD.none) return;
+    this.close(own.some((e) => e.t === "empty") ? "empty" : i.cmdAge === 99 ? "done" : "lost", t);
+  }
+
+  private close(out: "done" | "lost" | "empty", t: number): void {
+    const ask = this.asks.shift();
     if (!ask) return;
-    const taken = i.cmd === CMD.none && i.cmdAge === 99;
-    if (!taken && i.cmd !== CMD.none) return;
-    this.ask = null;
-    const out = own.some((e) => e.t === "empty") ? "empty" : taken ? "done" : "lost";
-    if (asked.get(ask.key) !== "done") asked.set(ask.key, out);
-    if (out === "done") {
-      const row = this.row(ask.key);
-      row.wait += t - ask.at;
-    } else this.beats.push({ at: t, kind: out, id: ask.key, v: 0 });
+    if (this.asked.get(ask.key) !== "done") this.asked.set(ask.key, out);
+    if (out === "done") this.row(ask.key).wait += t - ask.at;
+    else this.beats.push({ at: t, kind: out, id: ask.key, v: 0 });
   }
 
   private rouse(f: Fighter, t: number): void {

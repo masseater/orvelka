@@ -166,6 +166,6 @@ export class Eyes {
       const near = new Set(views.flatMap((v) => v.threats.map((t) => t.id)));
       this.due = new Map([...this.due].filter(([id]) => near.has(id)));
     }
-    return { ...old, foes, threats, own: this.mine(old.own, view.own) };
+    return { ...old, lag, foes, threats, own: this.mine(old.own, view.own) };
   }
 }

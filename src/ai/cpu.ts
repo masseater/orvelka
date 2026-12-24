@@ -2,7 +2,7 @@ import { type ActionDef, BURSTS, CPU, MACHINES, type MoveKey, SYSTEM, type Wits,
 import { beat, burstOpen, cutOpen, emptied, forksNow, routeOpen } from "../sim/cancel.ts";
 import { dashCost, rushRate, stepShut } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
-import { braced } from "../sim/hit.ts";
+import { braced, downRate } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
 import { unloaded } from "../sim/magazine.ts";
 import { atan2, cos, len2, len3, sin, wrap } from "../sim/math.ts";
@@ -10,7 +10,7 @@ import { rouseIn } from "../sim/rouse.ts";
 import { segmentHit } from "../sim/stage.ts";
 import { ST, type Fighter, type World, aimedAt, alive, ammoSlot, burstOf, bySlot, fixed, isReacting, meleeOf, spec, stageOf } from "../sim/state.ts";
 import { BOOK, BUTTONS, CHOPS, PLAYS, WINGS, type Chop, type Play } from "./book.ts";
-import { type Way, type Wound, land, prospect, strokeOf, waysFrom } from "./combo.ts";
+import { type Blow, type Way, type Wound, land, prospect, strokeOf, waysFrom } from "./combo.ts";
 import { type Foe, type Gap, type Life, type Mate, type Own, type Place, type Sight, type Threat, gapOf, miss, pressed, stamina, toll, watched } from "./eye.ts";
 import { Eyes, type Skill, drift, lapse } from "./notice.ts";
 
@@ -67,6 +67,7 @@ interface Mind {
   heat: number;
   hits: number;
   hps: readonly number[];
+  struck: readonly { at: number; slot: number; blow: Blow }[];
   wound: Wound | null;
 }
 
@@ -120,7 +121,7 @@ export class Cpu {
     this.eyes = new Eyes(own);
     this.m = {
       seed: own, queue: [], odds: new Map(), held: 0, spray: 0, brim: 0, wait: 0, muse: 0, set: 0, glance: 60, share: 0.5, rest: 0, nap: 0, spark: 0, keen: 60, x: slot % 2 ? -1 : 1, y: 0, leg: 0, float: 0, trips: 0,
-      stay: 0, high: 0, skips: 0, sink: false, trick: "", next: "", late: 0, will: "trade", till: 0, heat: 0, hits: 0, hps: [], wound: null,
+      stay: 0, high: 0, skips: 0, sink: false, trick: "", next: "", late: 0, will: "trade", till: 0, heat: 0, hits: 0, hps: [], struck: [], wound: null,
     };
   }
 
@@ -146,7 +147,7 @@ export class Cpu {
     if (m.keen > 0) m.keen--;
     if (m.till > 0) m.till--;
     m.heat = Math.max(0, m.heat - this.wits.heat.cool);
-    this.feel(w, me);
+    this.feel(w, me, seen);
     if (!alive(me)) {
       this.forget();
       m.held = 0;
@@ -156,12 +157,20 @@ export class Cpu {
     return this.press(me, isReacting(me) ? this.suffer(w, me, seen) : this.fight(w, me, seen));
   }
 
-  private feel(w: World, me: Fighter): void {
+  private feel(w: World, me: Fighter, seen: Sight): void {
     const m = this.m;
     const foes = w.fighters.filter((f) => f.team !== me.team);
     const cut = me.mHits > m.hits ? foes.filter((f, i) => f.hp < m.hps[i]!) : [];
     const v = cut.find((f) => f.slot === aimedAt(me)) ?? cut[0];
-    if (v) m.wound = { corr: v.corr, down: v.downValue, taken: v.taken, hp: v.yellow ? 0 : v.hp, at: 0, gain: 0 };
+    const d = meleeOf(me) ?? me.act;
+    if (v && d) {
+      const { blows } = strokeOf(d, me.mStage);
+      const rate = downRate(me, isMelee(d) || d.blow !== undefined);
+      const fresh = blows.slice(Math.min(m.hits, blows.length - 1), me.mHits).map((b) => ({ at: w.frame, slot: v.slot, blow: { ...b, at: 0, down: b.down * rate } }));
+      m.struck = [...m.struck.filter((q) => q.at > w.frame - seen.lag), ...fresh];
+      const mine = m.struck.filter((q) => q.slot === v.slot).map((q) => q.blow);
+      m.wound = { ...land({ blows: mine, free: 0, bound: true }, seen.foes.find((f) => f.slot === v.slot)!.wound, 1), at: 0, gain: 0 };
+    }
     m.hits = me.mHits;
     m.hps = foes.map((f) => f.hp);
   }
