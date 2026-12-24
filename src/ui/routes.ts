@@ -1,6 +1,6 @@
 import { type ActionDef, MACHINES } from "../tuning.ts";
 import { type Arm, type Exit, type Link, opensAt } from "./links.ts";
-import { type Block, type Chip, GOALS, SIZE, TIP, type Track, button, hand, planOf, wide } from "./plan.ts";
+import { type Block, type Chip, GOALS, SIZE, TIP, type Track, callOf, planOf, wide } from "./plan.ts";
 import { signPaths } from "./signs.ts";
 
 const TITLE = 44;
@@ -52,7 +52,7 @@ function trackSvg({ arm, y, from, to, chips, marks, only, notes, name }: Track, 
   const off = !own && !chips.some(lit) && !!(focus.arm ?? focus.exit);
   const top = y + 7 - notes.length * 12;
   const box = SIZE.label + 22 + Math.max(108, name, ...notes.map((t) => wide(t) * SIZE.note));
-  const press = arm.fork ? `<path class="stem" d="M9 ${y - pitch + 16}V${y}H20"/><text class="press" x="28" y="${y + 7}">${hand(arm.fork)}</text>` : `<text class="press" x="0" y="${y + 7}">${button(arm.key)}</text>`;
+  const press = `${arm.fork ? `<path class="stem" d="M9 ${y - pitch + 16}V${y}H20"/>` : ""}<text class="press" x="${arm.fork ? 28 : 0}" y="${y + 7}">${callOf(arm)}</text>`;
   return `<g${cls("arm", own && "on", off && "off")} data-i="${i + 1}"><rect class="hit" x="-10" y="${y - pitch / 2}" width="${SIZE.edge + 10}" height="${pitch}"/>${own ? `<rect class="pick" x="-10" y="${y - 28}" width="${box}" height="56"/>` : ""}
 ${press}<g class="sign" transform="translate(${SIZE.sign + 15} ${y})">${signPaths(def)}</g><text class="name" x="${SIZE.label}" y="${top}">${def.label}</text>${only ? tagSvg(SIZE.label + wide(def.label) * SIZE.name + 12, top - 7, only) : ""}${notes.map((t, k) => note(SIZE.label, top + 22 + k * 20, t)).join("")}
 <rect class="wind" x="${from}" y="${y - 5}" width="${SIZE.fire - from}" height="10"/><rect${cls("rest", chips.some((c) => c.link.when !== "start") && "cut")} x="${SIZE.fire}" y="${y - 5}" width="${to - SIZE.fire}" height="10"/>${focus.exit ? chips.filter(lit).map((c) => dueSvg(c, def)).join("") : marks.map((k) => `<text class="note over" x="${k.x}" y="${k.y}">${k.text}</text>`).join("")}${chips.map((c) => chipSvg(c, !lit(c) && !off)).join("")}</g>`;

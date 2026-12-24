@@ -21,6 +21,8 @@
 .dossier .part { display: flex; gap: calc(var(--u) * 3); margin-top: calc(var(--u) * 1); }
 .dossier .part section { flex: 1; display: grid; grid-template-columns: calc(var(--u) * 9.8) 1fr; align-items: baseline; align-content: space-between; }
 .dossier .part section + section { grid-template-columns: calc(var(--u) * 6.6) 1fr; }
+.dossier .part section:has(+ .pace) { grid-template-columns: minmax(calc(var(--u) * 9.8), max-content) 1fr; }
+.dossier .part :has(+ .pace) h2 { padding-right: calc(var(--u) * 1.2); white-space: nowrap; }
 .dossier .part h2 { font-size: calc(var(--u) * 2.4); }
 .dossier .part h2 kbd { margin-left: 0.5em; font-size: calc(var(--u) * 1.7); vertical-align: middle; }
 .dossier .part h3 { margin-top: calc(var(--u) * 0.4); font-size: 1em; font-weight: 700; color: var(--dim); }

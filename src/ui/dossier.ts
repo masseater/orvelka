@@ -2,7 +2,7 @@ import type { Panel } from "../app/menu.ts";
 import { type ActionDef, MACHINES, machineIndex, trunk } from "../tuning.ts";
 import { type Arm, armsOf, kinsOf, opensAt } from "./links.ts";
 import { type KeyOf, type Press, esc, meters } from "./panels.ts";
-import { GOALS, PRESS, pressOf, termsOf } from "./plan.ts";
+import { GOALS, PRESS, callOf, pressOf, termsOf } from "./plan.ts";
 import { figure, focusOn } from "./routes.ts";
 import "./dossier.css";
 
@@ -17,16 +17,16 @@ function rivals(head: string, ids: readonly string[]): string {
   return known.length ? `<h3>${head}</h3><p>${known.map((m) => m.kana).join("、")}</p>` : "";
 }
 
-function movePart(machine: number, { cards, key, fork }: Arm, tap?: KeyOf): string {
+function movePart(machine: number, arm: Arm, tap?: KeyOf): string {
+  const { cards, key, fork } = arm;
   const { modes } = MACHINES[machine]!;
   const def = cards[0]!.def as ActionDef;
-  const base = fork?.press ?? trunk(key);
   const form = (mode: number, label: string): string => {
     const { name } = modes[Math.max(0, mode)]!;
     return (mode > 0 || (mode === 0 && cards.length === 1)) && !label.startsWith(name) ? `${name} ` : "";
   };
   const helps = cards.map((c) => say(`${form(c.mode, c.def.label)}${c.def.label}`, brief(c.def.help)));
-  return `${section(`${PRESS[base]}${tap ? `<kbd>${esc(tap(KEYS[base]!))}</kbd>` : ""}`, helps)}<dl class="pace"><dt>発生</dt><dd>${opensAt(def, "fire")}F</dd><dt>全体</dt><dd>${def.total}F</dd></dl>`;
+  return `${section(`${callOf(arm)}${tap ? `<kbd>${esc(tap(KEYS[fork?.press ?? trunk(key)]!))}</kbd>` : ""}`, helps)}<dl class="pace"><dt>発生</dt><dd>${opensAt(def, "fire")}F</dd><dt>全体</dt><dd>${def.total}F</dd></dl>`;
 }
 
 function forksPart(machine: number, arms: readonly Arm[]): string {

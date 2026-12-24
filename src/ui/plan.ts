@@ -76,13 +76,14 @@ export const wide = (s: string): number => [...s.replace(/<[^>]+>/g, "")].reduce
 export const strong = (text: string): string => `<tspan class="how">${text}</tspan>`;
 const seconds = (frames: number): string => String(Math.round(frames / 6) / 10);
 const forms = (m: MachineSpec, list: readonly number[]): string => list.map((i) => m.modes[i]!.name).join("・");
-export const hand = (b: Branch): string => `${b.lever ? WAY[b.lever] : ""}${PUSH[b.press]}`;
+const hand = (b: Branch): string => `${b.lever ? WAY[b.lever] : ""}${PUSH[b.press]}`;
 export const pressOf = (l: Link): string => (l.fork ? `${hand(l.fork)} ${l.fork.to.label}` : button(l.to));
 
-export function button(key: string): string {
+function button(key: string): string {
   const [base, lever] = key.split(".") as [string, string?];
   return `${lever ? (LEAN[lever] ?? "") : ""}${PRESS[base]}`;
 }
+export const callOf = ({ fork, key }: Arm): string => (fork ? hand(fork) : button(key));
 
 function formsIn(m: MachineSpec, a: Arm, { modes, until }: Link): string {
   if (modes.length === a.modes.length) return "";
