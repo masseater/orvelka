@@ -462,7 +462,7 @@ export class Body {
   }
 
   pull(side: Side, turns: readonly Quaternion[], k: number): void {
-    for (const [i, n] of LIMB.entries()) this.rig.bones[`${n}${side}`]!.quaternion.premultiply(new Quaternion().slerp(turns[i]!, k));
+    for (const [i, turn] of turns.entries()) this.rig.bones[`${LIMB[i]!}${side}`]!.quaternion.premultiply(new Quaternion().slerp(turn, k));
   }
 
   meet(side: Side, goal: Vector3, k: number): void {

@@ -107,6 +107,7 @@ const SWOOP = 6;
 const ALIGHT = 0.14;
 const BLINK = 2;
 const LOOSEN = 24;
+const FELT = 0.01;
 const UP = new Vector3(0, 1, 0);
 const FLAT = new Vector3(1, 0, 1);
 const FALLEN = 0.5;
@@ -714,7 +715,7 @@ export class Motion {
     const { jab } = this;
     if (hands.jab) jab.muzzle = hands.jab.muzzle;
     jab.k = jumped ? 0 : jab.k + clamp((hands.jab?.k ?? 0) - jab.k, -0.4, 0.5);
-    if (bout !== this.bout && this.meet.k > this.past.k) {
+    if (bout !== this.bout && this.meet.k > Math.max(FELT, this.past.k)) {
       [this.meet, this.past] = [this.past, this.meet];
       this.meet.k = 0;
       const fist = FIST[this.past.tool];
@@ -816,7 +817,7 @@ export class Motion {
     this.gaze(p, sight, look);
     body.legs(p, this.now, floor, this.feet.s.sole, this.free, kicks);
     body.arms(p);
-    for (const m of BOTH) if (this.slack[m].k > 0.01) body.pull(m, this.slack[m].turns, this.slack[m].k);
+    for (const m of BOTH) if (this.slack[m].k > FELT) body.pull(m, this.slack[m].turns, this.slack[m].k);
     for (const { tool, goal, k } of touches) {
       const s = FIST[tool];
       if (!s) continue;
@@ -941,7 +942,7 @@ export class Motion {
     const { step } = this;
     const want = new Vector3();
     const touches = [this.past, this.meet].flatMap((m) => {
-      if (m.k < 0.01) return [];
+      if (m.k < FELT) return [];
       const { goal, lack } = this.reach(m);
       if (m === this.meet) want.set(lack.x, clamp(lack.y, -1.4, 1.4), lack.z);
       return [{ tool: m.tool, goal, k: m.k, plan: { R: m.R, L: m.L }, at: m.at }];
