@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { applyHit, type Hit } from "../src/sim/hit.ts";
+import { rouseIn } from "../src/sim/rouse.ts";
 import { ST, UKEMI, type Fighter } from "../src/sim/state.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import { type Rig, rig } from "./drive.ts";
@@ -7,6 +8,7 @@ import { type Rig, rig } from "./drive.ts";
 const R = SYSTEM.react;
 const AROUND: [string, number, number][] = [["8", 0, 1], ["9", 1, 1], ["6", 1, 0], ["3", 1, -1], ["2", 0, -1], ["1", -1, -1], ["4", -1, 0], ["7", -1, 1]];
 const HIGH = 20;
+const LOW = { lift: 0.8 };
 
 function thrown(o: Partial<Hit> = {}, y = 0): { r: Rig; me: Fighter; foe: Fighter } {
   const r = rig([0, null, 0, null], { dist: 90 });
@@ -32,9 +34,32 @@ const upTo = (r: Rig, me: Fighter, script: string, done: () => boolean): void =>
 
 describe("受け身", () => {
   test("ジャンプで、立て直せる最初の瞬間に出る。早めの一押しでも、押し続けてもよい", () => {
-    for (const script of ["C", "C*90", "5*8 C", "5*23 C"]) {
+    for (const script of ["C", "C*90", "5*8 C", "5*39 C"]) {
       const { r, me } = thrown();
       expect([script, until(r, me, script, ST.ukemi)]).toEqual([script, R.knockLock]);
+    }
+  });
+  test("高く打ち上げられたら、昇っているあいだは出ない。落ち始めた瞬間に出る", () => {
+    for (const lift of [2.2, 3.4]) {
+      const { r, me } = thrown({ lift });
+      let top = 0;
+      r.play(["C*160"], 0, () => { if (me.st === ST.knock) top = me.y; });
+      const again = thrown({ lift });
+      expect([lift, until(again.r, again.me, "C*160", ST.ukemi)]).toEqual([lift, Math.ceil(lift / R.knockGravity)]);
+      expect(top).toBeGreaterThan((lift * lift) / (2 * R.knockGravity) - lift - 1);
+    }
+  });
+  test("あと何コマで出せるかを返す。0 になった瞬間に出る。叩きつけと強制ダウンは、ずっと出せない", () => {
+    for (const lift of [0, 3.4]) {
+      const { r, me } = thrown({ lift });
+      const left: number[] = [];
+      r.play(["C*90"], 0, () => { if (me.st === ST.knock) left.push(rouseIn(me)); });
+      expect(left.at(-1)).toBe(1);
+      expect(left.every((n, i) => !i || n === left[i - 1]! - 1)).toBe(true);
+    }
+    for (const o of [{ hit: "hard" }, { hit: "bounce" }, { down: 9 }] as Partial<Hit>[]) {
+      const { me } = thrown(o);
+      expect([o, rouseIn(me)]).toEqual([o, Infinity]);
     }
   });
   test("当たった瞬間に止まっているあいだに押しても出る", () => {
@@ -52,10 +77,10 @@ describe("受け身", () => {
     f.sf = 0;
     expect(until(held, f, "C*80", ST.ukemi)).toBe(-1);
   });
-  test("レバーを入れていると、その方向へ跳ぶか、地面の近くでは滑る。入れなければその場", () => {
+  test("レバーを入れていると、その方向へ跳ぶか、低く飛ばされて地面に着いた瞬間に滑る。入れなければその場", () => {
     for (const y of [0, HIGH]) {
       for (const [d, x, z] of AROUND) {
-        const { r, me } = thrown({}, y);
+        const { r, me } = thrown(LOW, y);
         upTo(r, me, `${d}C`, () => me.st === ST.ukemi);
         const [kind, from] = [me.ukemi, [me.x, me.z] as const];
         upTo(r, me, d, () => me.st !== ST.ukemi);
@@ -65,7 +90,7 @@ describe("受け身", () => {
         expect((dx * x + dz * z) / l).toBeGreaterThan(24);
         expect(Math.abs(dx * z - dz * x) / l).toBeLessThan(2);
       }
-      const { r, me } = thrown({}, y);
+      const { r, me } = thrown(LOW, y);
       upTo(r, me, "C", () => me.st === ST.ukemi);
       const from = [me.x, me.z] as const;
       expect(me.ukemi).toBe(y ? UKEMI.spot : UKEMI.kneel);
@@ -88,7 +113,7 @@ describe("受け身", () => {
       expect(me.boost).toBe(then);
     }
     const { r, me } = thrown({}, HIGH);
-    r.play(["C", undefined, "A"], 16);
+    r.play(["5*34 C", undefined, "5*16 A"]);
     const shot = r.w.shots.find((s) => s.target === me.slot)!;
     expect(shot.track).toBe(1);
     upTo(r, me, "5", () => me.st === ST.ukemi);
@@ -96,7 +121,7 @@ describe("受け身", () => {
   });
   test("無敵は無い。滑っても跳んでも、着地の隙で終わる", () => {
     for (const y of [0, HIGH]) {
-      const { r, me } = thrown({}, y);
+      const { r, me } = thrown(LOW, y);
       let safe = 0;
       let idle = 0;
       r.play(["6C 6*30"], 120, () => {

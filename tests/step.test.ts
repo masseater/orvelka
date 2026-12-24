@@ -135,3 +135,40 @@ describe("ステップ", () => {
     }
   });
 });
+
+describe("建物の上で足場がなくなったら", () => {
+  const TOP = 24;
+  const roof = (): { r: Rig; me: Fighter } => {
+    const r = rig([0, null, 0, null], { dist: 60 });
+    r.w.stage = { ...r.w.stage, solids: [{ t: "box", tag: "hull", x: 0, z: 0, hx: 30, hz: 60, yaw: 0, y0: 0, y1: TOP }] };
+    const [me, foe] = r.w.fighters as [Fighter, Fighter];
+    Object.assign(me, { x: 26, y: TOP });
+    Object.assign(foe, { y: TOP });
+    return { r, me };
+  };
+  test("ステップのあいだは高さを保ち、終わってから落ちる。途中で高さが飛ばない", () => {
+    for (const script of ["6 5 6", "6 5 6*30", "2B 5*60 6 5 6 5*2"]) {
+      const { r, me } = roof();
+      const seen: [number, number, number][] = [];
+      r.play([script], 90, () => seen.push([me.st, me.y, me.x]));
+      const step = seen.filter(([st]) => st === ST.step);
+      expect(step.length).toBeGreaterThan(10);
+      expect(new Set(step.map(([, y]) => y))).toEqual(new Set([TOP]));
+      expect(step.at(-1)![2]).toBeGreaterThan(34);
+      expect(seen.at(-1)![1]).toBe(0);
+      const from = seen.findLastIndex(([, y]) => y === TOP);
+      const drops = seen.slice(from + 1).map(([, y], i) => seen[from + i]![1] - y);
+      expect(Math.max(...drops.slice(0, 6))).toBeLessThan(1);
+      expect(drops.every((d) => d >= 0)).toBe(true);
+    }
+  });
+  test("着地の硬直と、撃ち終わった技の途中でも、宙に止まらず落ちる。撃つ前の技は止まったまま撃つ", () => {
+    const shot = MACHINES[0]!.actions.spShot;
+    for (const [st, o, falls] of [[ST.land, { sd: 40 }, true], [ST.act, { act: shot, af: shot.total - 4 }, true], [ST.act, { act: shot, af: 1 }, false]] as [number, Partial<Fighter>, boolean][]) {
+      const { r, me } = roof();
+      Object.assign(me, { st, sf: 1, ...o, x: 40 });
+      r.play(["5*2"]);
+      expect([st, me.grounded, me.y < TOP]).toEqual([st, 0, falls]);
+    }
+  });
+});

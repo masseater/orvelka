@@ -2,11 +2,12 @@ import { BURSTS, CARDS, CMD, SYSTEM, formAfter, isMelee, leaveOf, type ActionDef
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
-import { beat, burstOpen, cutOpen, forkFor, forkLive, forkOpen, leanOf, routeOpen } from "./cancel.ts";
+import { beat, burstOpen, cutOpen, emptied, forkFor, forkLive, forkOpen, leanOf, routeOpen } from "./cancel.ts";
 import { BTN, gripped } from "./input.ts";
 import { legOf, openSide, spotAt, type Leg } from "./course.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
+import { helpless, rouseIn } from "./rouse.ts";
 import { bearing, fire, goalOf, lockOn, relay } from "./shots.ts";
 import { groundAt } from "./stage.ts";
 import { ST, UKEMI, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, bySlot, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec, stepLeft } from "./state.ts";
@@ -117,7 +118,6 @@ function cutHoming(w: World, f: Fighter): void {
   if (cut) emit(w, "cut", f);
 }
 
-const willing = (f: Fighter): boolean => f.rouse > 0 && !f.hard && f.hp > 0;
 
 function recover(w: World, f: Fighter): void {
   const q = R.ukemi;
@@ -1049,7 +1049,7 @@ function updateBody(w: World, f: Fighter): void {
     case ST.knock: {
       drag(f, D.knock);
       f.vy = Math.max(-R.knockSink, f.vy - R.knockGravity);
-      if (f.sf >= Math.max(R.knockLock, f.sd) && willing(f)) recover(w, f);
+      if (f.rouse > 0 && rouseIn(f) === 0) recover(w, f);
       break;
     }
     case ST.ukemi: {
@@ -1231,8 +1231,12 @@ export function settle(w: World, f: Fighter): void {
   if (f.grounded) {
     if (f.y - floor > SYSTEM.body.stepUp) {
       f.grounded = 0;
-      if (f.st === ST.ground) setState(f, ST.fall);
       if (f.st === ST.slide) setState(f, ST.dashEnd, M.dashEnd);
+      else if (f.st === ST.ground || f.st === ST.land) setState(f, ST.fall);
+      else if (f.st === ST.act && f.act && emptied(f.act, f.af)) {
+        endAction(f);
+        setState(f, ST.fall);
+      }
     } else f.y = floor;
     return;
   }
@@ -1290,7 +1294,7 @@ export function settle(w: World, f: Fighter): void {
       }
       f.vy = 0;
       f.grounded = 1;
-      if (f.sf >= f.sd && willing(f)) {
+      if (f.rouse > 0 && f.sf >= f.sd && !helpless(f)) {
         recover(w, f);
         emit(w, "land", f, 0);
         return;

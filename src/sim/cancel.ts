@@ -10,6 +10,7 @@ export const leanOf = (x: number, y: number): Lever | undefined => (x !== 0 ? "s
 
 export const firesAt = (a: ActionDef): number => a.spawns?.[0]?.at ?? a.start;
 const lastAt = (a: ActionDef): number => (a.spawns ?? []).reduce((n, s) => Math.max(n, s.at), a.start);
+export const emptied = (a: ActionDef, af: number): boolean => af > Math.max(lastAt(a), a.glide?.to ?? 0, a.blow ? a.blow.start + a.blow.active : 0);
 
 export function beat(f: Fighter): { at: number; link: number; past: number; end: number } {
   const s = stageOf(f)!;

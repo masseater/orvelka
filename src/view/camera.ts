@@ -28,6 +28,7 @@ const EASE = 10;
 const BACK = 24;
 const SWEEP = 8.5 * RAD;
 const HANG = 14;
+const LAND = 1.5;
 const AFLOAT = { reach: 0.17, low: 0.08, hang: 3.4 };
 
 const DIALS = ["dolly", "orbit", "rise", "fov", "roll", "focus", "hang", "on", "solo"] as const;
@@ -108,6 +109,7 @@ export class Follow {
   private rate: Dials = { dolly: 0, orbit: 0, rise: 0, fov: 0, roll: 0, focus: 0, hang: 0, on: 0, solo: 0 };
   private cue: CameraCue | null = null;
   private span = BACK;
+  private room = 0;
   private side = 1;
   private trauma = 0;
   private clock = 0;
@@ -170,7 +172,9 @@ export class Follow {
     c.wx += (f.vx - c.wx) * 0.09;
     c.wz += (f.vz - c.wz) * 0.09;
     this.steer(stage, f, t, forced === undefined ? cueOf(f) : forced);
-    c.hang = AFLOAT.hang * c.sail + (this.dial.hang > 0.01 ? clamp(f.y - groundAt(stage, f.x, f.z, f.y), 0, HANG * this.dial.hang) : 0);
+    const room = this.dial.hang > 0.01 ? clamp(f.y - groundAt(stage, f.x, f.z, f.y), 0, HANG * this.dial.hang) : 0;
+    this.room += clamp(room - this.room, -Math.abs(f.vy) - LAND, Math.max(0, f.vy));
+    c.hang = AFLOAT.hang * c.sail + this.room;
     const reach = CAMERA.distance * (1 + AFLOAT.reach * c.sail) * clamp(this.open(stage, f, c.yaw + this.swing(c.near, this.dial), c.rise + this.dial.rise * RAD), 0.7, 1);
     c.reach += (reach - c.reach) * (reach < c.reach ? 0.45 : 0.06);
     this.rattle(shakes, f, f.slot);
@@ -192,6 +196,7 @@ export class Follow {
   reset(): void {
     this.ready = false;
     this.trauma = 0;
+    this.room = 0;
     this.push.set(0, 0, 0);
     Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 });
     this.cut(null);
