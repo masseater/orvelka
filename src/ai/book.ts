@@ -25,6 +25,11 @@ export interface Play {
   stays: boolean;
   nose: number;
   relayed: boolean;
+  recall: boolean;
+  hollow: boolean;
+  worn: ShotSpec["kind"] | undefined;
+  towed: boolean;
+  toss: number;
   round: boolean;
   tough: boolean;
   escort: number;
@@ -86,7 +91,14 @@ function powerOf(a: ActionDef): number {
   return Math.max(a.blow?.dmg ?? 0, a.assist?.[0]?.blow?.dmg ?? 0, s.reduce((n, q) => n + q.shot.dmg, 0) * (s.length > 2 ? 0.6 : 1));
 }
 
-const RELAYS = new Set([...CARDS.values()].flatMap((c) => (isMelee(c.def) ? [] : (c.def.spawns ?? []).flatMap((s) => s.shot.relay ?? []))));
+const relaysOf = (s: ShotSpec): readonly string[] => [...(s.relay ?? []), ...(s.leave ? relaysOf(s.leave) : [])];
+const RELAYS = new Set([...CARDS.values()].flatMap((c) => (isMelee(c.def) ? [] : (c.def.spawns ?? []).flatMap((s) => relaysOf(s.shot)))));
+
+const empty = (a: ActionDef): boolean => !(a.spawns ?? a.blow ?? a.glide ?? a.dive ?? a.assist ?? a.mode ?? a.barrier);
+
+const wornOf = ({ spawns }: ActionDef): ShotSpec["kind"] | undefined => spawns?.find((s) => s.shot.cling === "owner")?.shot.kind;
+
+const tossOf = ({ spawns }: ActionDef): number => (spawns?.[0]?.shot.kind === "lob" ? spawns[0].shot.speed * 2 : 0);
 
 const over = (a: ActionDef): boolean => a.spawns?.some((s) => s.over !== undefined || s.shot.kind === "lob" || swarms(s.shot) || s.shot.kind === "drone") ?? false;
 
@@ -109,7 +121,7 @@ export const PLAYS: ReadonlyMap<string, Play> = new Map([...CARDS.values()].flat
     id: c.id, key: c.key as MoveKey, weapon: c.weapon, def, aim: def.use?.for ?? "punish", near: def.use?.at[0] ?? 0, far: def.use?.at[1] ?? 999, weight: def.use?.weight ?? 0,
     btn: BUTTONS[c.weapon === "branch" ? c.forks[0]!.press : c.weapon], lean: c.lever ?? c.forks[0]?.lever ?? (c.weapon === "melee" && !c.fly ? "back" : undefined), slot: c.slot, charged: c.weapon === "chargeShot" || c.weapon === "chargeMelee",
     ...flight(def), spent: spentAt(def), power: powerOf(def), drops: [...new Set(drops)], links, over: over(def), stays: stays(def),
-    nose: def.spawns?.[0]?.nose ?? Math.PI, relayed: RELAYS.has(c.id), round: round(def), tough: tough(def), escort: escort(def),
+    nose: def.spawns?.[0]?.nose ?? Math.PI, relayed: RELAYS.has(c.id), recall: RELAYS.has(c.id) && (def.use?.for === "setup" || def.use?.for === "power") && !powerOf(def), worn: wornOf(def), towed: def.spawns?.some((s) => s.shot.rope) === true, hollow: RELAYS.has(c.id) && empty(def), toss: tossOf(def), round: round(def), tough: tough(def), escort: escort(def),
   }]];
 }));
 

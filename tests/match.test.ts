@@ -1,12 +1,14 @@
 import { describe, expect, test } from "vitest";
+import { PLAYS } from "../src/ai/book.ts";
 import { Cpu } from "../src/ai/cpu.ts";
 import { look, miss } from "../src/ai/eye.ts";
 import { playMatch } from "../src/ai/league.ts";
 import { BTN, NEUTRAL } from "../src/sim/input.ts";
+import { launch } from "../src/sim/shots.ts";
 import { ST, type SimEvent, type World, aimedAt, bySlot, createWorld, isReacting } from "../src/sim/state.ts";
 import { cloneWorld, stepWorld } from "../src/sim/world.ts";
 import { type BurstId, CPU, MACHINES, SYSTEM, machineIndex } from "../src/tuning.ts";
-import { parse, rig, setupOf } from "./drive.ts";
+import { type Rig, parse, rig, setupOf } from "./drive.ts";
 import { Masher } from "./masher.ts";
 
 const FACES = BTN.shot | BTN.melee | BTN.jump | BTN.sub | BTN.spShot | BTN.spMelee | BTN.burst;
@@ -167,6 +169,66 @@ describe("CPU", () => {
     }
     expect(got.steps).toBeGreaterThan(60);
     expect(got.hits / got.steps).toBeLessThan(0.12);
+  });
+  test("燃え残る炎は回り込んで避け、構えの長い照射は、放たれる前に線から外れる", { timeout: 60000 }, () => {
+    const blaze = PLAYS.get("halyard.spmelee")!.def.spawns![0]!.shot.leave!;
+    const runs = [4, 5].flatMap((level) => [...MACHINES.keys()].flatMap((machine) => [1, 2, 3].map((seed) => {
+      const r = rig([machineIndex("halyard"), null, machine, null], { dist: 300 });
+      const z = bySlot(r.w, 2)!.z + 45;
+      for (const x of [-33, -22, -11, 0, 11, 22, 33]) launch(r.w, bySlot(r.w, 0)!, { ...blaze, life: 900 }, [x, 1, z], 0, 0, 0, "halyard.spmelee", 1, { slot: 2, live: false, track: false, x, y: 0, z, vx: 0, vz: 0 });
+      const mind = new Cpu(2, level, machine * 5 + seed);
+      for (let k = 0; k < 240; k++) {
+        const word = mind.think(r.w);
+        r.step([NEUTRAL, NEUTRAL, k < 40 ? NEUTRAL : word, NEUTRAL]);
+      }
+      return { burnt: r.log.some((e) => e.t === "hit" && e.a === 2), past: bySlot(r.w, 2)!.z > z };
+    })));
+    expect(runs.filter((q) => q.past).length / runs.length).toBeGreaterThan(0.8);
+    expect(runs.filter((q) => q.burnt).length / runs.length).toBeLessThan(0.25);
+    const [wide] = parse("5X");
+    const caught = (level: number): number => {
+      const hits = [90, 130, 170].flatMap((dist) => [...MACHINES.keys()].flatMap((machine) => [0, 25, 50].map((lead) => {
+        const r = rig([machineIndex("bollard"), null, machine, null], { dist });
+        const mind = new Cpu(2, level, machine + lead);
+        for (let k = 0; k < lead + 130; k++) r.step([k >= lead && k < lead + 3 ? wide! : NEUTRAL, NEUTRAL, mind.think(r.w), NEUTRAL]);
+        return r.log.some((e) => e.t === "hit" && e.a === 2);
+      })));
+      return hits.filter(Boolean).length / hits.length;
+    };
+    const [weak, strong, top] = [0, 4, 5].map(caught);
+    expect(strong).toBeLessThan(weak! - 0.1);
+    expect(top).toBeLessThan(strong! - 0.1);
+  });
+  test("霧は遠くから狙われた時に、綱の機雷は追われたらすぐに出し、針は残っている時だけ引き戻す", { timeout: 60000 }, () => {
+    const uses = (id: string, dist: number, each: (r: Rig) => void, when: (r: Rig) => boolean = () => true): { at: number; since: number }[] => Array.from({ length: 16 }, (_, seed) => {
+      const r = rig([machineIndex("halyard"), null, machineIndex(id.split(".")[0]!), machineIndex("kedge")], { dist });
+      const mind = new Cpu(2, 4, seed + 1);
+      const list = [];
+      let last = -Infinity;
+      for (let k = 0; k < 300; k++) {
+        each(r);
+        if (when(r)) last = k;
+        r.step([NEUTRAL, NEUTRAL, mind.think(r.w), NEUTRAL]);
+        if (r.w.events.some((e) => e.t === "charge" && e.a === 2 && e.s === id)) list.push({ at: k, since: k - last });
+      }
+      return list;
+    }).flat();
+    const eye = (slot: number) => (r: Rig): void => {
+      bySlot(r.w, 0)!.target = slot;
+    };
+    const chase = (speed: number) => (r: Rig): void => {
+      const [f, me] = [bySlot(r.w, 0)!, bySlot(r.w, 2)!];
+      const [dx, dz] = [me.x - f.x, me.z - f.z];
+      const v = Math.hypot(dx, dz) > 50 ? speed / Math.hypot(dx, dz) : 0;
+      Object.assign(f, { target: 2, vx: dx * v, vz: dz * v, x: f.x + dx * v, z: f.z + dz * v });
+    };
+    const mean = (list: { at: number }[]): number => list.reduce((n, q) => n + q.at, 0) / list.length;
+    expect(uses("foghorn.sub", 130, eye(2)).length).toBeGreaterThan(5);
+    expect(uses("foghorn.sub", 130, eye(3)).length).toBeLessThan(3);
+    expect(mean(uses("kedge.sub.a", 130, chase(3)))).toBeLessThan(mean(uses("kedge.sub.a", 130, chase(0))) - 50);
+    const pulls = uses("fid.spshot.back", 80, eye(2), (r) => r.w.shots.some((s) => s.spec.relay?.includes("fid.spshot.back")));
+    expect(pulls.length).toBeGreaterThan(3);
+    expect(Math.max(...pulls.map((q) => q.since))).toBeLessThan(20);
   });
   test("手で装填する弾倉は、撃ち終わりの硬直から装填を始め、隙を撃つときのほかは途中でやめない", { timeout: 60000 }, () => {
     const crew = ["kedge", "bollard", "kedge", "bollard"];

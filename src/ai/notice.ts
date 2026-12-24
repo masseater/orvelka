@@ -1,5 +1,5 @@
 import { type CPU, SYSTEM } from "../tuning.ts";
-import { len3 } from "../sim/math.ts";
+import { len2, len3 } from "../sim/math.ts";
 import { type Fighter, type World, aimedAt } from "../sim/state.ts";
 import { PLAYS, spreads, widest } from "./book.ts";
 import { type Foe, type Own, type Shape, type Sight, type Threat, type View, look } from "./eye.ts";
@@ -24,6 +24,7 @@ interface Spotted {
 const READY = { least: 2, more: 7 };
 const WAVE = 24;
 const UNSEEN = 2;
+const NEST = 12;
 const CROWD = 99;
 const PLACED: ReadonlySet<string> = new Set(["mine", "drone", "wall", "fog", "pool"]);
 
@@ -86,14 +87,16 @@ export class Eyes {
     if (this.due.has(t.id)) return;
     const g = this.gazes.get(t.by)?.last;
     const pace = t.by === eyed ? strain : strain * skill.aside * (this.dice(t.id, 6) < skill.blank ? UNSEEN : 1);
+    const lair = this.views.at(-2)?.threats.some((o) => o.kind === "lurk" && o.by === t.by && o.source === t.source && this.due.get(o.id)!.at <= now && len2(o.x - t.x, o.z - t.z) < NEST);
+    const ready = lair && this.dice(t.id, 6) >= skill.blank ? Math.round(READY.least + this.dice(t.id, 5) * READY.more) : Infinity;
     const wave = g?.doing === t.source ? Math.floor(Math.max(0, now - g.since - (PLAYS.get(t.source)?.def.spawns?.[0]?.at ?? 0)) / WAVE) : 0;
-    this.due.set(t.id, { at: now + this.wait(skill, this.dice(t.id, 5), pace), since: g?.doing === t.source ? g.since + wave * WAVE : now });
+    this.due.set(t.id, { at: now + Math.min(ready, this.wait(skill, this.dice(t.id, 5), pace)), since: g?.doing === t.source ? g.since + wave * WAVE : now });
   }
 
   private expect(me: Fighter, f: Foe, { brink }: Skill): Threat | undefined {
     const a = PLAYS.get(f.doing)?.def;
     const s = a?.spawns?.[0];
-    if (!s || PLACED.has(s.shot.kind)) return undefined;
+    if (!s || (PLACED.has(s.shot.kind) && !(s.shot.run && s.shot.dmg))) return undefined;
     const told = { id: -9 - f.slot, by: f.slot, source: f.doing, target: me.slot, hold: 0, lunge: 0 };
     if (spreads(s.shot)) {
       const past = s.at + s.shot.life - f.sf;
@@ -103,13 +106,15 @@ export class Eyes {
     const wave = a.loop ? Math.floor(Math.max(0, f.sf - s.at) / WAVE) : 0;
     const since = f.since + wave * WAVE;
     const flown = f.sf - s.at - wave * WAVE;
+    const beam = s.shot.kind === "laser";
     const [first, last] = brink ? [-brink, -1] : [READY.least + Math.floor(this.dice(since, f.slot + 16) * READY.more), WAVE];
-    if (flown < first || flown > last) return undefined;
+    if ((!beam && flown < first) || flown > last) return undefined;
     const [dx, dy, dz] = [me.x - f.x, me.y - f.y, me.z - f.z];
-    const v = s.shot.speed / Math.max(1, len3(dx, dy, dz));
+    const v = (s.shot.run ?? s.shot.speed) / Math.max(1, len3(dx, dy, dz));
+    const out = beam ? 0 : v * flown;
     return {
-      ...told, kind: s.shot.kind === "laser" ? "beam" : "shot",
-      x: f.x + dx * v * flown, y: f.y + SYSTEM.body.center + dy * v * flown, z: f.z + dz * v * flown, vx: dx * v, vy: dy * v, vz: dz * v, r: s.shot.radius, home: s.shot.home, due: 0, past: 0, since,
+      ...told, kind: beam ? "beam" : "shot", x: f.x + dx * out, y: f.y + SYSTEM.body.center + dy * out, z: f.z + dz * out, vx: dx * v, vy: dy * v, vz: dz * v,
+      r: s.shot.radius, home: s.shot.home, due: beam ? Math.max(0, 1 / v - flown) : 0, past: 0, since,
     };
   }
 
@@ -145,7 +150,7 @@ export class Eyes {
       this.gazes.set(f.slot, { ...g, tank });
       return {
         ...f, x: f.x + f.vx * lag, y: f.y + f.vy * lag, z: f.z + f.vz * lag, st: pose.st, sf: spent, doing: pose.doing, since: pose.since,
-        left: Math.round(pose.left * (1 + skill.blur * strain * drift(this.dice(pose.since, f.slot + 8)))) - spent, rush: pose.rush,
+        left: Math.round(pose.left * (1 + skill.blur * strain * drift(this.dice(pose.since, f.slot + 8)))) - spent, rush: pose.rush, hard: pose.hard,
         wall: same && f.wall, trap: same && f.trap, slip: Math.max(0, pose.slip - spent), tank: 0.5 + (tank - 0.5) * skill.thrift,
       };
     });

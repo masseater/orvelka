@@ -22,7 +22,7 @@ export function flail(f: Fighter, v: Speed = f, ahead = 0): void {
   else v.vy = f.st === ST.stun ? v.vy * S.stun.keep - S.stun.gravity : Math.max(S.stagger.terminal, v.vy * S.stagger.keep - S.stagger.gravity);
 }
 
-export const limp = (f: Fighter): boolean => f.st === ST.knock || f.st === ST.stagger || f.st === ST.stun;
+export const limp = (f: Pick<Fighter, "st">): boolean => f.st === ST.knock || f.st === ST.stagger || f.st === ST.stun;
 
 export function flung(f: Fighter, frames: number): { x: number; y: number; z: number } {
   const v = { vx: f.vx, vy: f.vy, vz: f.vz };

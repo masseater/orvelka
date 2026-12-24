@@ -1,17 +1,17 @@
 import { type ActionDef, BURSTS, CPU, MACHINES, type MoveKey, SYSTEM, type Wits, actionsOf, formAfter, isMelee, trunk, type Fork, type Lever } from "../tuning.ts";
-import { beat, burstOpen, cutOpen, emptied, forksNow, routeOpen } from "../sim/cancel.ts";
+import { beat, burstOpen, cutOpen, emptied, firesAt, forksNow, routeOpen } from "../sim/cancel.ts";
 import { dashCost, landingFrames, rushRate, stepShut } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
 import { braced, downRate } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
 import { unloaded } from "../sim/magazine.ts";
 import { atan2, cos, len2, len3, sin, wrap } from "../sim/math.ts";
-import { rouseIn } from "../sim/rouse.ts";
+import { limp, rouseIn } from "../sim/rouse.ts";
 import { groundAt, segmentHit } from "../sim/stage.ts";
 import { ST, type Fighter, type World, aimedAt, alive, ammoSlot, burstOf, bySlot, fixed, isReacting, meleeOf, spec, stageOf } from "../sim/state.ts";
 import { BOOK, BUTTONS, CHOPS, PLAYS, WINGS, type Chop, type Play } from "./book.ts";
 import { type Blow, type Way, type Wound, land, prospect, strokeOf, waysFrom } from "./combo.ts";
-import { type Foe, type Gap, type Life, type Mate, type Own, type Place, type Sight, type Threat, gapOf, miss, pressed, stamina, toll, watched } from "./eye.ts";
+import { type Foe, type Gap, type Life, type Mate, type Own, type Place, type Sight, type Threat, gapOf, miss, nears, pressed, stamina, toll, watched } from "./eye.ts";
 import { Eyes, type Skill, drift, lapse } from "./notice.ts";
 
 type X = Pad["x"];
@@ -28,6 +28,12 @@ const SIDES = WAYS.filter(([x, y]) => !x || !y);
 const to = (x: X, y: Y, btn = 0): number => packPad({ x, y, btn });
 const blocked = (w: Place, me: Fighter, f: Foe): boolean => segmentHit(w.stage, me.x, me.y + 12, me.z, f.x, f.y + SYSTEM.body.center, f.z) >= 0;
 const up = (f: Mate): boolean => f.st !== ST.dead && f.st !== ST.enter;
+const arrival = ({ lead, pace, toss }: Play, { foe, d }: Scene): number => {
+  const { brisk, loft } = SYSTEM.shot;
+  return toss && limp(foe) ? lead - loft + Math.min(loft, Math.max(brisk, d / toss)) : lead + Math.max(0, d - 4) / pace;
+};
+const brawn = (dmg: number): number => Math.min(1.8, Math.max(0.6, dmg / 75));
+const waiting = (q: Play, { own }: Scene): number => (q.relayed ? own.relays.reduce((n, r) => (r.id === q.id ? n + r.dmg : n), 0) : 0);
 const lifeOf = (machine: number, hp: number): Life => ({ cost: MACHINES[machine]!.cost, full: MACHINES[machine]!.hp, hp });
 const many = (n: number, word: number): number[] => Array.from({ length: n }, () => word);
 const shut = (f: Fighter, yaw: number, x: number, z: number, at: number): boolean => {
@@ -86,6 +92,8 @@ interface Scene {
   bow: number;
   surge: boolean;
   closing: boolean;
+  chased: boolean;
+  afar: boolean;
   near: number;
   far: number;
   mate: Mate | undefined;
@@ -105,6 +113,27 @@ function compass(me: Fighter, f: Foe | undefined): Compass {
   const d = len2(dx, dz);
   const [fx, fz] = d > 0.5 ? [dx / d, dz / d] : [sin(me.yaw), cos(me.yaw)];
   return { fx, fz, rx: -fz, rz: fx };
+}
+
+function strays(a: { x: number; z: number }, x: number, z: number, p: { x: number; z: number }): number {
+  const [ux, uz] = [x - a.x, z - a.z];
+  const k = Math.min(1, ((p.x - a.x) * ux + (p.z - a.z) * uz) / Math.max(1, ux * ux + uz * uz));
+  return k > 0 ? len2(a.x + ux * k - p.x, a.z + uz * k - p.z) : Infinity;
+}
+
+function risk(t: Threat, a: Fighter, x: number, z: number, W: Wits["way"]): number {
+  if (t.kind === "beam") return enters(t, a, x, z, t.r + W.clear) ? W.trap : 0;
+  if (t.kind === "lurk") return len2(t.x - a.x, t.z - a.z) >= t.r && strays(a, x, z, t) < t.r ? W.lurk : 0;
+  return t.kind === "mine" && a.y - t.y < t.r + W.clear && strays(a, x, z, t) < t.r + W.clear ? W.trap : 0;
+}
+
+function enters(t: Threat, a: { x: number; z: number }, x: number, z: number, near: number): boolean {
+  const l = Math.max(0.01, len2(t.vx, t.vz));
+  const [ux, uz] = [t.vx / l, t.vz / l];
+  if ((x - t.x) * ux + (z - t.z) * uz < 0) return false;
+  const was = (a.x - t.x) * uz - (a.z - t.z) * ux;
+  const now = (x - t.x) * uz - (z - t.z) * ux;
+  return Math.abs(now) < near || was * now < 0;
 }
 
 export class Cpu {
@@ -370,11 +399,10 @@ export class Cpu {
     const scale = (order === 1 ? W.pushed : order === 2 ? W.held : 1) * (mate === undefined || !up(mate) || me.burstLeft > 0 || share === 0.5 ? 1 : share < 0.5 ? 1 + W.back * this.skill.focus : 1 - W.front * this.skill.focus) * this.bent.range;
     const dx = foe.x - me.x;
     const dz = foe.z - me.z;
-    const flat = Math.max(1, len2(dx, dz));
     return {
       foe, d: len3(dx, foe.y - me.y, dz), gap: gapOf(w, foe, me.slot), read: 1 + this.guess(`q${foe.slot}.${foe.since}`), red: seen.own.red, own: seen.own, near: near * scale, far: far * scale, mate, mateHot,
-      hot: pressed(seen, me.slot, me.x, me.z), shelled: pressed(seen, me.slot, me.x, me.z, false), closing: (foe.vx * dx + foe.vz * dz) / flat < -0.7,
-      seen: watched(seen, me), blind: false,
+      hot: pressed(seen, me.slot, me.x, me.z), shelled: pressed(seen, me.slot, me.x, me.z, false), closing: nears(foe, me),
+      chased: seen.foes.some((f) => f.target === me.slot && !f.out && len2(f.x - me.x, f.z - me.z) < W.chase && nears(f, me)), afar: watched(seen, me, SYSTEM.fog.clear), seen: watched(seen, me), blind: false,
       bow: Math.abs(wrap(atan2(dx, dz) - seen.own.yaw)), surge: seen.threats.some((t) => t.kind === "pulse" && t.by === foe.slot && t.past > 0),
     };
   }
@@ -441,7 +469,7 @@ export class Cpu {
     for (const [x, y] of ways) {
       const q = W.stride / len2(x, y);
       const [ux, uz] = [(b.fx * y + b.rx * x) * q, (b.fz * y + b.rz * x) * q];
-      const v = Math.min(W.stride, Math.abs((dx - ux) * nz - (dz - uz) * nx) / l) + this.room(w, me, me.x + ux * 2, me.z + uz * 2) * W.wary + (x === side ? 1 : 0) - (y ? 1 : 0);
+      const v = Math.min(W.stride, Math.abs((dx - ux) * nz - (dz - uz) * nx) / l) + this.room(w, me, seen, me.x + ux * 2, me.z + uz * 2) * W.wary + (x === side ? 1 : 0) - (y ? 1 : 0);
       if (v <= best) continue;
       best = v;
       way = [x, y];
@@ -465,6 +493,7 @@ export class Cpu {
     const b = compass(me, seen.foes.find((f) => f.slot === aimedAt(me)));
     const faced = (x: number, z: number): boolean => (x - me.x) * b.fx + (z - me.z) * b.fz > len2(x - me.x, z - me.z) * W.front;
     for (const t of seen.threats) {
+      if (t.kind === "lurk") continue;
       if (t.kind === "mine") {
         if (len2(t.x - me.x, t.z - me.z) < W.mine && this.roll(`m${t.id}`, L.step)) {
           m.x = this.aside(w, me, seen, t.x - me.x, t.z - me.z);
@@ -477,7 +506,7 @@ export class Cpu {
         const [dx, dz] = [me.x - t.x, me.z - t.z];
         const inside = t.r + W.clear - len3(dx, me.y + SYSTEM.body.center - t.y, dz);
         const leaving = me.st === ST.dash && dx * me.vx + dz * me.vz > 0.7 * len2(dx, dz) * len2(me.vx, me.vz);
-        if (inside > 0 && t.past > 0 && !leaving && me.boost > dashCost(me) && this.roll(`s${deed}`, L.step)) return this.flee(w, me, b, t, inside);
+        if (inside > 0 && t.past > 0 && !leaving && me.boost > dashCost(me) && this.roll(`s${deed}`, L.step)) return this.flee(w, me, seen, b, t, inside);
         continue;
       }
       if (t.target !== me.slot) continue;
@@ -501,7 +530,9 @@ export class Cpu {
       const key = deed;
       const p = miss(t, me);
       const early = this.odds(`t${key}`);
-      if (p.at < this.latest(t) || p.at > (brink ?? W.due + early * early * W.dueMore) || p.off + this.guess(`o${key}`) * W.doubt > W.off || shut(me, seen.own.yaw, t.x, t.z, p.at) || !this.roll(`s${key}`, L.step)) continue;
+      const beam = t.kind === "beam";
+      const wait = brink === undefined ? (beam ? W.ray + early * W.rayMore : W.due + early * early * W.dueMore) : brink + t.r * W.girth;
+      if (p.at < this.latest(t) || p.at > wait || p.off + this.guess(`o${key}`) * W.doubt > (beam ? W.rim : W.off) || shut(me, seen.own.yaw, t.x, t.z, p.at) || !this.roll(`s${key}`, L.step)) continue;
       if (this.clear(me) && this.roll(`v${key}`, W.slip)) {
         const q = book.find((v) => (v.def.evade || (v.def.counter && spec(me).counterShot && p.at > v.lead)) && this.stocked(me, v) && me.boost > (v.def.cost ?? 0) * 1.2 && (free || routeOpen(me, v.key)));
         if (q) {
@@ -533,7 +564,7 @@ export class Cpu {
     return [first, ...this.m.queue];
   }
 
-  private flee(w: Place, me: Fighter, b: Compass, t: Threat, inside: number): number[] {
+  private flee(w: Place, me: Fighter, seen: Sight, b: Compass, t: Threat, inside: number): number[] {
     const m = this.m;
     const far = 46;
     let best = -1e9;
@@ -541,7 +572,7 @@ export class Cpu {
       const l = len2(x, y);
       const nx = me.x + ((b.fx * y + b.rx * x) / l) * far;
       const nz = me.z + ((b.fz * y + b.rz * x) / l) * far;
-      const v = len2(nx - t.x, nz - t.z) / this.wits.way.near + this.room(w, me, nx, nz);
+      const v = len2(nx - t.x, nz - t.z) / this.wits.way.near + this.room(w, me, seen, nx, nz);
       if (v <= best) continue;
       best = v;
       [m.x, m.y] = [x, y];
@@ -551,10 +582,11 @@ export class Cpu {
     return [first, ...m.queue];
   }
 
-  private room(w: Place, me: Fighter, x: number, z: number): number {
+  private room(w: Place, me: Fighter, seen: Sight, x: number, z: number): number {
+    const W = this.wits.way;
     const edge = Math.max(Math.abs(x), Math.abs(z)) - (w.stage.half - 26);
     const wall = segmentHit(w.stage, me.x, me.y + 8, me.z, x, me.y + 8, z);
-    return (edge > 0 ? -2 - edge / 8 : 0) - (wall >= 0 ? 2.4 * (1 - wall) : 0);
+    return (edge > 0 ? -2 - edge / 8 : 0) - (wall >= 0 ? 2.4 * (1 - wall) : 0) - seen.threats.reduce((n, t) => Math.max(n, risk(t, me, x, z, W)), 0);
   }
 
   private charge(me: Fighter, d: number): void {
@@ -600,8 +632,9 @@ export class Cpu {
       let k = -d / W.reach;
       if (f.out || f.st === ST.down) k -= W.out;
       else if (d < spec(me).lock) {
-        k += W.red;
+        if (!f.veiled) k += W.red;
         if (gapOf(w, f, me.slot)) k += W.open * L.punish;
+        if (f.clad) k -= W.clad * (1 - spec(me).character.style.melee);
       }
       if (f.target === me.slot) k += W.onMe;
       if (f.rush && d < 90) k += W.rushing;
@@ -621,8 +654,7 @@ export class Cpu {
     const v = this.value(w, me, q, s, open, linked);
     if (v <= 0) return 0;
     const W = this.wits.pick;
-    const primed = q.relayed && s.own.relays.includes(q.id);
-    return v * (primed ? W.primed : 1) * (!open && q.weapon === "main" && q.def.mode?.set === 0 ? W.hoard : 1);
+    return v * (waiting(q, s) ? W.primed : 1) * (!open && q.weapon === "main" && q.def.mode?.set === 0 ? W.hoard : 1);
   }
 
   private value(w: Place, me: Fighter, q: Play, s: Scene, open: Gap | null, linked: boolean): number {
@@ -638,7 +670,8 @@ export class Cpu {
     const inside = s.d >= q.near && s.d <= q.far;
     const down = s.foe.out === 1 || s.foe.st === ST.down;
     const stop = a.move === "stop";
-    if (q.stays && s.own.shots.includes(q.id)) return 0;
+    const load = waiting(q, s);
+    if ((q.stays && s.own.shots.includes(q.id)) || (q.hollow && !load)) return 0;
     if (a.assist && !a.join && s.own.crew) return 0;
     if (stop && !q.drops.length && !me.grounded && me.boost < this.reserve(me) * W.spare && this.roll(`e${w.frame >> 5}`, L.thrift)) return 0;
     if (q.aim === "cover" || q.aim === "aid") {
@@ -651,6 +684,7 @@ export class Cpu {
     const shield = a.barrier !== undefined || q.stays || (linked && !me.mk);
     const falling = q.drops.length > 0 && !me.grounded;
     const bare = stop && s.seen && !shield ? Math.max(0.05, 1 - (open ? W.bareOpen : falling ? W.bareFall : W.bare) * L.thrift * Math.max(0.6, q.spent / 30)) : 1;
+    if (q.recall && load) return s.hot || down || !s.red ? 0 : W.recall * brawn(load) * (open ? W.open : 1);
     if (q.aim === "power") {
       const dry = this.dry(me, q.key) > W.dry;
       if (s.hot || s.d < 40 || (s.seen && !dry && this.roll(`e${w.frame >> 5}`, L.thrift))) return 0;
@@ -663,14 +697,19 @@ export class Cpu {
       if (a.mode?.toggle && this.suits(me, s.d) !== me.mode) return weight * 4;
       return inside && (s.closing || s.hot) && s.d < Math.max(30, s.near) && !a.mode?.toggle ? weight * W.flee : 0;
     }
+    if (q.worn === "fog") return s.afar && !s.hot ? weight * W.veil : 0;
+    if (q.worn === "pool") return me.st === ST.morph && me.boost < SYSTEM.boostMax * W.pool ? weight : 0;
+    if (q.towed) return s.chased && !s.hot ? weight * W.tow : 0;
     if (q.aim === "setup") return !s.hot && (inside || q.stays) && (down || !open) && (s.red || q.stays) ? weight * (down ? W.setupDown : W.setup) * (s.seen ? 1 - 0.6 * L.thrift : 1) : 0;
     if (down || !inside || !s.red || (s.blind && !q.over)) return 0;
     if (stop && s.hot && !shield && !q.tough && this.roll(`d${w.frame >> 5}`, L.thrift)) return 0;
-    const wall = (a.blow || a.assist?.[0]?.blow ? s.foe.trap : s.foe.wall && !q.over) ? W.wall : 1;
+    const blunt = a.blow !== undefined || a.assist?.[0]?.blow !== undefined;
+    const clad = s.foe.clad && !blunt && !a.spawns?.[0]?.shot.unblockable;
+    const wall = (blunt ? s.foe.trap : s.foe.wall && !q.over) ? W.wall : clad ? (q.weapon === "main" ? W.chip : W.wall) : 1;
     const turn = s.bow > SYSTEM.lock.sideArc && a.face === "arc" ? (open ? 0.4 : 0.3 * (1 - L.thrift)) : 1;
-    const t = (q.lead + Math.max(0, s.d - 4) / q.pace + 1) * s.read;
+    const t = (arrival(q, s) + 1) * s.read;
     const fits = open !== null && t >= open.from && t <= open.to - 2;
-    const force = Math.min(1.8, Math.max(0.6, q.power / 75));
+    const force = brawn(q.power);
     if (q.aim === "ward") {
       if (shield) return s.shelled ? weight * W.shell : 0;
       return wall * (fits ? weight * W.wardOpen * force : s.closing || s.foe.rush || s.d < s.near * 0.8 ? weight * W.ward : 0);
@@ -818,7 +857,7 @@ export class Cpu {
     const q = PLAYS.get(m.next)!;
     if (me.act && !routeOpen(me, q.key)) return undefined;
     m.next = "";
-    if (!this.stocked(me, q) || !s.red || s.foe.out || s.foe.st === ST.down || (s.foe.st === ST.knock && q.lead + s.d / q.pace > s.gap!.to) || s.d > q.far * 1.1 || (q.weapon === "main" && this.full(me, BTN.shot))) return undefined;
+    if (!this.stocked(me, q) || !s.red || s.foe.out || s.foe.st === ST.down || (s.foe.st === ST.knock && arrival(q, s) > s.gap!.to) || s.d > q.far * 1.1 || (q.weapon === "main" && this.full(me, BTN.shot))) return undefined;
     return this.perform(me, q);
   }
 
@@ -837,7 +876,8 @@ export class Cpu {
     if (me.burstLeft > 0) {
       if (me.superUsed) return undefined;
       const q = PLAYS.get(spec(me).actions.super.id)!;
-      const ripe = q.aim === "setup" ? !s.hot && s.d >= q.near && s.d <= q.far : s.gap !== null && q.lead + s.d / q.pace <= s.gap.to + 6;
+      const held = limp(s.foe) && !s.foe.hard ? firesAt(q.def) + SYSTEM.react.awe : 0;
+      const ripe = q.aim === "setup" ? !s.hot && s.d >= q.near && s.d <= q.far : s.gap !== null && arrival(q, s) <= Math.max(held, s.gap.to + 6);
       return ripe && this.roll(`x${me.burstLeft >> 6}`, 0.5 * L.punish) ? to(0, 0, BTN.burst) : undefined;
     }
     if (s.own.ex < 50 || m.spark > 0) return undefined;
@@ -1011,7 +1051,7 @@ export class Cpu {
         v -= Math.abs(wrap(yaw - seen.own.yaw)) * this.wits.wing.helm;
       }
       v -= Math.max(0, s.near - d) / W.near + Math.max(0, d - s.far) / W.far;
-      v += this.room(w, me, nx, nz);
+      v += this.room(w, me, seen, nx, nz);
       for (const t of seen.threats) if (t.kind === "pulse" && t.past > 0) v -= Math.max(0, t.r - len2(nx - t.x, nz - t.z)) / W.near;
       if (s.mate && up(s.mate)) {
         const q = len2(s.mate.x - nx, s.mate.z - nz);
@@ -1129,6 +1169,8 @@ export class Cpu {
     const m = this.m;
     const { skip, crawler, character } = spec(me);
     const crawling = crawler && me.grounded === 1;
+    const tide = skip && BOOK[me.machine]![me.mode]!.find((p) => p.worn === "pool");
+    const afloat = s.own.shots.some((id) => PLAYS.get(id)?.worn === "pool");
     if (skip && me.skips !== m.skips) {
       m.skips = me.skips;
       m.trick = "";
@@ -1149,6 +1191,7 @@ export class Cpu {
         const leap = BOOK[me.machine]![me.mode]!.find((q) => q.def.dive && !s.surge && s.d < q.far * W.diveFar && me.boost > (q.def.cost ?? 0) * 1.1);
         if (leap) bag.push([leap.id, W.dive * character.style.melee * L.thrift]);
       }
+      if (tide && !afloat && !me.grounded && s.seen && this.stocked(me, tide)) bag.push([tide.id, W.pool * L.thrift]);
       if (me.boost > SYSTEM.boost.step * 1.2) bag.push(["step", W.step * L.thrift]);
       if (me.st === ST.dash && me.boost > 900) bag.push(["leap", character.style.hop * W.leap * L.thrift]);
       m.trick = this.draw(bag) ?? "drop";
@@ -1169,7 +1212,7 @@ export class Cpu {
       m.next = q.drops.find((id) => this.stocked(me, PLAYS.get(id)!)) ?? "";
       return this.perform(me, q);
     }
-    if (skip) return s.hot || (s.seen && (me.boost <= 0 || s.d < W.skim)) ? this.pad() : NEUTRAL;
+    if (skip) return (afloat ? this.safe(seen, me) : s.hot || (s.seen && (me.boost <= 0 || s.d < W.skim))) ? this.pad() : NEUTRAL;
     return me.st === ST.dash ? NEUTRAL : this.drop(w, me);
   }
 

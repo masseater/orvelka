@@ -458,7 +458,7 @@ function obstacle(w: World, s: Shot, ax: number, ay: number, az: number, bx: num
   return best;
 }
 
-const armourOf = (w: World, v: Fighter): Shot | undefined => w.shots.find((q) => q.on === v.slot && q.spec.kind === "wall" && q.team === v.team && !q.dead);
+export const armourOf = (w: World, v: Fighter): Shot | undefined => w.shots.find((q) => q.on === v.slot && q.spec.kind === "wall" && q.team === v.team && !q.dead);
 
 function blast(w: World, s: Shot, hits: Hit[]): void {
   emit(w, "blast", null, s.spec.blast ?? 0, s.spec.look, s.owner, s);
