@@ -42,7 +42,7 @@
 .routes { display: block; width: calc(var(--u) * 127); margin: calc(var(--u) * 0.4) 0 0 calc(var(--u) * -1); }
 .routes text { font: 600 16px var(--body); fill: var(--salt); }
 .routes .note { fill: var(--dim); }
-.routes .over { paint-order: stroke; stroke: var(--ink); stroke-width: 6px; stroke-linejoin: round; }
+.routes .timing rect { fill: var(--ink); }
 .routes .how { fill: var(--salt); font-weight: 700; }
 .routes .press, .routes .name { font-size: 20px; font-weight: 700; }
 .routes .hit { fill: transparent; }
@@ -55,6 +55,8 @@
 .routes .pick { fill: var(--gold); }
 .routes .arm, .routes .goal { cursor: pointer; }
 .routes .off { opacity: 0.26; }
+.routes .timing.off { opacity: 1; }
+.routes .timing.off .note { fill: color-mix(in srgb, var(--dim) 34%, var(--ink)); }
 .routes .arm.on > .sign { color: var(--ink); }
 .routes .on > .press, .routes .arm.on > .name, .routes .arm.on > .note, .routes .arm.on > .note .how, .routes .on > .tag .note { fill: var(--ink); }
 .routes .on > .tag path, .routes .on > .stem { stroke: var(--ink); }

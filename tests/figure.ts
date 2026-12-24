@@ -5,9 +5,9 @@ import { type Fighter, bySlot, createWorld, fixed } from "../src/sim/state.ts";
 import { type ActionDef, CARDS, LEVERS, MACHINES, type MeleeDef, type MoveCard, type MoveKey, formAfter, isMelee, machineIndex, trunk, turnsOf } from "../src/tuning.ts";
 import { KIND } from "../src/tuning/language/kinds.ts";
 import { dossierPanel, entriesOf } from "../src/ui/dossier.ts";
-import { type Arm, type Link, armsOf, cutBars, kinsOf, opensAt } from "../src/ui/links.ts";
+import { type Arm, type Exit, type Link, armsOf, cutBars, kinsOf, opensAt } from "../src/ui/links.ts";
 import { spacing } from "../src/ui/panels.ts";
-import { type Chip, SIZE, TIP, planOf, termsOf, wide } from "../src/ui/plan.ts";
+import { type Chip, GOALS, SIZE, TIP, planOf, termsOf, timingsOn, wide } from "../src/ui/plan.ts";
 
 const ESCAPES = ["step", "jump", "morph"] as const;
 const ARMS = ["main", "sub", "spShot", "spMelee"] as const;
@@ -118,27 +118,32 @@ interface Box {
   low: number;
 }
 
-const clashes = (list: readonly Box[]): string[] => list.flatMap((p, k) => list.slice(k + 1).filter((q) => p.r > q.x && q.r > p.x && p.low > q.top && q.low > p.top).map((q) => `${p.what} と ${q.what}`));
+const across = (list: readonly Box[], others: readonly Box[]): string[] => list.flatMap((p) => others.filter((q) => p.r > q.x && q.r > p.x && p.low > q.top && q.low > p.top).map((q) => `${p.what} と ${q.what}`));
+const clashes = (list: readonly Box[]): string[] => list.flatMap((p, k) => across([p], list.slice(k + 1)));
 
+const CLEAR = 4;
 const chipBox = (id: string, { x, y, w, k, terms, text, link }: Chip): Box => ({ what: `${id} ${terms} ${text}`, x, r: x + w, top: y - (SIZE.chip / 2 + (link.exit === "leave" ? TIP : 0)) * k, low: y + (SIZE.chip / 2) * k });
-const textBox = (id: string, { x, y, text }: { x: number; y: number; text: string }, w = wide(text) * SIZE.note): Box => ({ what: `${id} ${text}`, x, r: x + w, top: y - 12, low: y + 2 });
+const textBox = (id: string, { x, y, text }: { x: number; y: number; text: string }, w = wide(text) * SIZE.note): Box => ({ what: `${id} ${text}`, x, r: x + w, top: y - 12, low: y + (/[^\dF]/.test(text) ? 2 : 0) });
 
 export function figureFits(machine: number): void {
   const { id } = MACHINES[machine]!;
   const { k, tracks, blocks } = planOf(machine);
-  const rows = tracks.flatMap(({ arm, y, notes, name, chips, marks }) => {
+  const said = (exit: Exit | null): Box[] => tracks.flatMap((t) => timingsOn(t, exit, SIZE.edge / k).map((q) => textBox(`${id} ${t.arm.key}`, q)));
+  const rows = tracks.flatMap(({ arm, y, notes, name, chips }) => {
     const what = `${id} ${arm.key}`;
     const top = y - 10 - notes.length * 12;
-    return [...chips.map((c) => chipBox(what, c)), ...marks.map((q) => textBox(what, q)), { what: `${what} の名前`, x: SIZE.label, r: SIZE.label + Math.max(name, ...notes.map((n) => wide(n) * SIZE.note)), top, low: top + 20 + notes.length * 21 }];
+    return [...chips.map((c) => chipBox(what, c)), { what: `${what} の名前`, x: SIZE.label, r: SIZE.label + Math.max(name, ...notes.map((n) => wide(n) * SIZE.note)), top, low: top + 20 + notes.length * 21 }];
   });
-  const lines = tracks.flatMap(({ arm, y, bend, chips }) => chips.flatMap(({ x, w, link: { exit } }) => {
+  const lines = (pad: number): Box[] => tracks.flatMap(({ arm, y, bend, chips }) => chips.flatMap(({ x, w, link: { exit } }) => {
     const level = y + (exit === "leave" ? -bend : bend);
-    return exit === "leave" || exit === "fall" ? [{ what: `${id} ${arm.key} の線`, x: x + w / 2 + 12, r: SIZE.edge / k, top: level, low: level }] : [];
+    return exit === "leave" || exit === "fall" ? [{ what: `${id} ${arm.key} の線`, x: x + w / 2 + 12, r: SIZE.edge / k, top: level - pad, low: level + pad }] : [];
   }));
-  expect(clashes([...rows, ...lines])).toEqual([]);
+  expect(clashes([...rows, ...said(null), ...lines(0)])).toEqual([]);
+  expect(across(said(null), lines(CLEAR))).toEqual([]);
+  for (const { exit, name } of GOALS) expect(clashes([...rows, ...said(exit)]), `${name}を選んだとき`).toEqual([]);
   for (const { arm, from, name } of tracks) expect(from, `${id} ${arm.key} の帯`).toBeGreaterThan(SIZE.label + name);
-  expect(Math.max(...tracks.map((t) => t.to), ...rows.map((b) => b.r)) * k, id).toBeLessThanOrEqual(SIZE.edge + 0.01);
-  expect(Math.max(...rows.map((b) => b.low)) * k, id).toBeLessThanOrEqual(SIZE.tall);
+  expect(Math.max(...tracks.map((t) => t.to), ...[...rows, ...said(null)].map((b) => b.r)) * k, id).toBeLessThanOrEqual(SIZE.edge + 0.01);
+  expect(Math.max(...[...rows, ...[null, ...GOALS.map((g) => g.exit)].flatMap(said)].map((b) => b.low)) * k, id).toBeLessThanOrEqual(SIZE.tall);
   blocks.forEach((b, i) => {
     const next = blocks[i + 1];
     const what = `${id} ${b.name}`;

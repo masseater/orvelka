@@ -1,6 +1,6 @@
 import { type ActionDef, MACHINES } from "../tuning.ts";
-import { type Arm, type Exit, type Link, opensAt } from "./links.ts";
-import { type Block, type Chip, GOALS, SIZE, TIP, type Track, callOf, planOf, wide } from "./plan.ts";
+import type { Arm, Exit, Link } from "./links.ts";
+import { type Block, type Chip, GOALS, SIZE, TIP, type Track, callOf, planOf, timingsOn, wide } from "./plan.ts";
 import { signPaths } from "./signs.ts";
 
 const TITLE = 44;
@@ -26,13 +26,6 @@ function chipSvg({ link: { exit }, terms, text, x, y, w, k }: Chip, off: boolean
   return `<g${cls("chip", exit, terms && "if", off && "off")} transform="translate(${x.toFixed(1)} ${y.toFixed(1)})${k < 1 ? ` scale(${k})` : ""}"><path d="${shape(w / k, loose ? null : exit)}"/><text x="${(w / k / 2).toFixed(1)}" y="${SIZE.code * 0.36}">${terms ? `<tspan class="terms">${terms}</tspan> ` : ""}${text}</text></g>`;
 }
 
-function dueSvg({ link, x, y, w }: Chip, def: ActionDef): string {
-  const at = opensAt(def, link.when);
-  if (!at) return "";
-  const text = at < Infinity ? `${at}F` : "当てて";
-  return note(x + Math.max(0, w - wide(text) * SIZE.note) / 2, link.exit === "leave" ? y + 30 : y - 20, text);
-}
-
 function lineSvg(c: Chip, exit: Exit, bend: number, port: number, off: boolean, k: number): string {
   const mid = (c.x + c.w / 2) * k;
   const y = c.y * k;
@@ -47,7 +40,10 @@ export function tagSvg(x: number, y: number, text: string): string {
   return `<g class="tag"><path d="M${x} ${y - 11}h${w}v22h${-w}Z"/>${note(x + 6, y + 6, text)}</g>`;
 }
 
-function trackSvg({ arm, top: ceiling, y, tall, from, to, chips, marks, only, notes, name }: Track, i: number, above: number, fire: number, edge: number, focus: Focus): string {
+const timingSvg = (x: number, y: number, text: string, off: boolean): string => `<g${cls("timing", off && "off")}><rect x="${(x - 3).toFixed(1)}" y="${(y - 12).toFixed(1)}" width="${(wide(text) * SIZE.note + 6).toFixed(1)}" height="12"/>${note(Math.round(x), y, text)}</g>`;
+
+function trackSvg(track: Track, i: number, above: number, fire: number, edge: number, focus: Focus): string {
+  const { arm, top: ceiling, y, tall, from, to, chips, only, notes, name } = track;
   const def = arm.cards[0]!.def as ActionDef;
   const own = focus.arm === arm;
   const lit = (c: Chip): boolean => own || (focus.arm ? leads(c.link, focus.arm) : focus.exit ? c.link.exit === focus.exit : true);
@@ -58,7 +54,7 @@ function trackSvg({ arm, top: ceiling, y, tall, from, to, chips, marks, only, no
   const press = `${arm.fork ? `<path class="stem" d="M9 ${above + 16}V${y}H20"/>` : ""}<text class="press" x="${arm.fork ? 28 : 0}" y="${y + 7}">${callOf(arm)}</text>`;
   return `<g${cls("arm", own && "on", off && "off")} data-i="${i + 1}"><rect class="hit" x="-10" y="${ceiling}" width="${edge + 10}" height="${tall}"/>${own ? `<rect class="pick" x="-10" y="${y - high / 2}" width="${box}" height="${high}"/>` : ""}
 ${press}<g class="sign" transform="translate(${SIZE.sign + 15} ${y})">${signPaths(def)}</g><text class="name" x="${SIZE.label}" y="${top}">${def.label}</text>${only ? tagSvg(SIZE.label + wide(def.label) * SIZE.name + 12, top - 7, only) : ""}${notes.map((t, k) => note(SIZE.label, top + 22 + k * 20, t)).join("")}
-<rect class="wind" x="${from}" y="${y - 5}" width="${fire - from}" height="10"/><rect${cls("rest", chips.some((c) => c.link.when !== "start") && "cut")} x="${fire}" y="${y - 5}" width="${to - fire}" height="10"/>${focus.exit ? chips.filter(lit).map((c) => dueSvg(c, def)).join("") : marks.map((k) => `<text class="note over" x="${k.x}" y="${k.y}">${k.text}</text>`).join("")}${chips.map((c) => chipSvg(c, !lit(c) && !off)).join("")}</g>`;
+<rect class="wind" x="${from}" y="${y - 5}" width="${fire - from}" height="10"/><rect${cls("rest", chips.some((c) => c.link.when !== "start") && "cut")} x="${fire}" y="${y - 5}" width="${to - fire}" height="10"/>${timingsOn(track, focus.exit, edge).map((q) => timingSvg(q.x, q.y, q.text, !off && !q.of.some(lit))).join("")}${chips.map((c) => chipSvg(c, !lit(c) && !off)).join("")}</g>`;
 }
 
 function blockSvg({ exit, name, y, k, tall, words, chips }: Block, i: number, arms: readonly Arm[], focus: Focus): string {
