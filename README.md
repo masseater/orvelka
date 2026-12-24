@@ -82,6 +82,7 @@ pnpm build
 | 手触りの差の表 | `node tools/feel.mjs` |
 | 機体の動きの調整画面 | `pnpm dev` で開き、`/tuner.html` を見る。`node tools/tuner.mjs <書き出し先>` で、1つのフォルダにまとめて書き出す。`VITE_MARKS="重い,軽い,浮く"` で、上昇の地図に置く3つの目印の名前を変える |
 | 機体の動きの震え | `node tools/tremor.mjs`(機体の ID を並べると、その機体だけ)。機体ごとの量と、どの処理から震え始めるかを出す。`node tools/tremor.mjs foghorn "--beat=melee s6" --bone=gun` は、その部位の位置を処理ごと、コマごとに並べる |
+| 攻撃の知らせが避けられる早さで出るか | `node tools/alert.mjs`(CPU 同士の60試合と、全武装を止まっている相手へ撃つ演習で測る。遅れた技の ID が出る) |
 | 書き出した対戦ログの解析 | `node tools/study/main.ts <ファイル>`(`--cpu=30` で比べる相手に CPU 同士の試合を足す。`--set=inertia.glide=0.6` で、同じ操作のまま値を変えたときに進む距離と上がる高さを試算し、`--sweep` で移動の値を1つずつ半分にして、効く順に並べる。乗っている機体の値は `--set=own.lift.light=0.7` のように `own` で書く。ほかに `--machine=halyard`、`--mode=tag,online`、`--since=2026-12-24T18:00+09:00`、`--json=<出力先>`) |
 | CPU 同士の総当たり | `node tools/balance.mjs --write`(結果を [docs/results.md](docs/results.md) に書く) |
 | CPU の判断の重みを変えたときの勝率 | `node tools/spar.mjs "dodge.slip=0.3"`([書き方](docs/definitions.md#cpu-が技を選ぶ手がかり)) |

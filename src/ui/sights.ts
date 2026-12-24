@@ -10,7 +10,7 @@ import { vigour } from "./hull.ts";
 import { LOCK } from "./marks.ts";
 import { ALERT, BODY, GOLD, INK, NEAR, SALT, alpha } from "./palette.ts";
 import { badge } from "./signs.ts";
-import { type Threat, hueOf, worst } from "./threats.ts";
+import { type Threat, beatOf, hueOf, worst } from "./threats.ts";
 
 interface Spot {
   x: number;
@@ -249,8 +249,7 @@ export class Sights {
       g.restore();
       return;
     }
-    const pulse = 0.5 + 0.5 * Math.sin(this.frames * (0.25 + t.near * 0.6));
-    const k = 1.05 + t.near * 0.4 + pulse * 0.1;
+    const k = (t.wait ? 0.8 : 1.05) + t.near * 0.4 + beatOf(t) * 0.1;
     const color = hueOf(t);
     g.scale(k, k);
     b.shape([[74, 0], [24, -50], [38, 0], [24, 50]]);

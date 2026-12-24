@@ -2,15 +2,16 @@ import type { Brush } from "./brush.ts";
 import type { Mark } from "./marks.ts";
 import { GOLD, INK, SALT, alpha } from "./palette.ts";
 import { badge } from "./signs.ts";
-import { type Threat, hueOf, worst } from "./threats.ts";
+import { type Threat, beatOf, hueOf, worst } from "./threats.ts";
 
-const HOLD = 9;
+const HOLD = 5;
 const POP = 6;
 const FADE = 5;
 
 export class Ahead {
   private marks: Mark[] = [];
   private near = 0;
+  private beat = 0;
   private hue = "";
   private age = 0;
   private left = 0;
@@ -33,9 +34,10 @@ export class Ahead {
       this.hue = hue;
       this.left = HOLD;
       this.near = Math.max(...hits.map((t) => t.near));
+      this.beat = Math.max(...hits.map(beatOf));
       this.marks = [...new Set(hits.filter((t) => hueOf(t) === hue).map((t) => t.kind as Mark))].slice(0, 2);
     }
-    if (this.left) this.strike(mid, room, now);
+    if (this.left) this.strike(mid, room);
     else if (this.aimed) this.watch(mid);
   }
 
@@ -57,11 +59,10 @@ export class Ahead {
     g.restore();
   }
 
-  private strike(mid: number, room: number, now: number): void {
-    const { b, near } = this;
+  private strike(mid: number, room: number): void {
+    const { b, beat, near } = this;
     const { g } = b;
     const pop = Math.max(0, 1 - this.age / POP);
-    const beat = 0.5 + 0.5 * Math.sin(now * (0.25 + near * 0.6));
     const far = Math.min(room, 212 + near * 48 + beat * 10 + pop * 26);
     const sink = 128 + near * 14 + pop * 4;
     const tint = pop > 0.4 ? SALT : this.hue;

@@ -6,7 +6,8 @@ import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, bu
 
 const { drone: DRONE, mine: MINE, boomerang: BOOMERANG, skim: SKIM, pool: POOL } = SYSTEM.shot;
 
-export const reachOf = (s: Shot): number => s.spec.radius + (s.spec.grow ?? 0) * s.age;
+export type Flight = Pick<Shot, "spec" | "track" | "age" | "x" | "y" | "z" | "vx" | "vy" | "vz">;
+export const reachOf = (s: Pick<Shot, "spec" | "age">): number => s.spec.radius + (s.spec.grow ?? 0) * s.age;
 
 const inFog = (s: Shot, x: number, y: number, z: number): boolean => len2(x - s.x, z - s.z) < s.spec.radius && Math.abs(y - s.y) < SYSTEM.fog.tall;
 
@@ -175,7 +176,7 @@ function reachable(s: ShotSpec, far: number): number {
   return atan2(q, Math.sqrt(1 - q * q)) * SYSTEM.shot.curl;
 }
 
-function arcRate(s: Shot, x: number, y: number, z: number): number {
+function arcRate(s: Flight, x: number, y: number, z: number): number {
   const v = len3(s.vx, s.vy, s.vz);
   const dx = x - s.x;
   const dy = y - s.y;
@@ -239,7 +240,7 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
   return shot;
 }
 
-function steer(s: Shot, tx: number, ty: number, tz: number, rate: number): number {
+function steer(s: Flight, tx: number, ty: number, tz: number, rate: number): number {
   const v = len3(s.vx, s.vy, s.vz);
   const dx = tx - s.x;
   const dy = ty - s.y;
@@ -266,6 +267,8 @@ function steer(s: Shot, tx: number, ty: number, tz: number, rate: number): numbe
   return cx * (dx / d) + cy * (dy / d) + cz * (dz / d);
 }
 
+export const homing = (s: Flight, at: Mark, rate = s.spec.kind === "fin" ? arcRate(s, at.x, at.y, at.z) : s.spec.home): number => steer(s, at.x, at.y, at.z, rate);
+
 function segToPole(ax: number, ay: number, az: number, bx: number, by: number, bz: number, x: number, z: number, low: number, top: number): { d: number; t: number } {
   const ux = bx - ax;
   const uy = by - ay;
@@ -290,7 +293,8 @@ function segToPole(ax: number, ay: number, az: number, bx: number, by: number, b
   return { d: len3(px, py, pz), t: s };
 }
 
-export const segToBody = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, f: Fighter): { d: number; t: number } =>
+export type Body = Pick<Fighter, "st" | "x" | "y" | "z">;
+export const segToBody = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, f: Body): { d: number; t: number } =>
   f.st === ST.down ? segToPole(ax, ay, az, bx, by, bz, f.x, f.z, f.y + 1, f.y + 2) : segToPole(ax, ay, az, bx, by, bz, f.x, f.z, f.y + 2.4, f.y + SYSTEM.body.height - 2.2);
 
 function entry(ax: number, ay: number, az: number, bx: number, by: number, bz: number, x: number, y: number, z: number, r: number): number {
@@ -617,7 +621,7 @@ export function stepShots(w: World): Hit[] {
       } else if (mark) steer(s, mark.x, mark.y, mark.z, d.home);
     } else if (mark && veiled(w, t!, s.x, s.y, s.z)) s.track = 0;
     else if (mark) {
-      const facing = steer(s, mark.x, mark.y, mark.z, d.kind === "fin" ? arcRate(s, mark.x, mark.y, mark.z) : d.home);
+      const facing = homing(s, mark);
       const lose = swarms(d) ? SYSTEM.shot.missile : SYSTEM.shot.lose;
       if (facing < lose.facing && s.age > lose.after) s.track = 0;
     }

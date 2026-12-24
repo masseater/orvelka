@@ -9,7 +9,7 @@ import { CREST, Hull } from "./hull.ts";
 import { ALERT, BODY, BURST, GOLD, INK, SALT, SEA, SIDE, alpha } from "./palette.ts";
 import { Rack } from "./rack.ts";
 import { Sights } from "./sights.ts";
-import { type Threat, threatsTo } from "./threats.ts";
+import { Lookout, type Threat } from "./threats.ts";
 import { type Billing, type Heading, titles } from "./titles.ts";
 
 export { type Threat } from "./threats.ts";
@@ -29,6 +29,7 @@ export class Hud implements Billing {
   private readonly forces: Forces;
   private readonly chart: Chart;
   private readonly sights: Sights;
+  private readonly lookout = new Lookout();
   private notices: Notice[] = [];
   private home: number | null = null;
   threats: Threat[] = [];
@@ -64,7 +65,7 @@ export class Hud implements Billing {
   tick(w: World): void {
     const me = bySlot(w, this.slot)!;
     this.home ??= me.team;
-    this.threats = threatsTo(w, me);
+    this.threats = this.lookout.list(w, me);
     this.rack.tick(w, me);
     this.hull.tick(me, w.events.some((e) => e.t === "hit" && e.a === this.slot), [this.rack.ready("chargeShot"), this.rack.ready("chargeMelee")]);
     this.forces.tick(w, me);
