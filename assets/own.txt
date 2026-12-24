@@ -24,8 +24,8 @@ halyard-CwkasxZ8.bin
 halyard.fine-DTxXQ6e2.bin
 harpoon-CGuJFe2X.bin
 harpoon.fine-DQ25RGqg.bin
-index-Bk3HN8v9.js
-index-Wnqd4w6Q.css
+index-C8ZPDlKo.js
+index-DTC0d7UQ.css
 kedge-D-IwF7mB.bin
 kedge.fine-CUlF3EL4.bin
 limpet-BFFMtceX.bin
