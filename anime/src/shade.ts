@@ -286,7 +286,7 @@ void main(){
   vec3 nv=normalize((viewMatrix*vec4(N,0.)).xyz);
   oColor=vec4(c,mix(1.,dropped,kind.w));
   #ifdef CRISP
-    oGeo=vec4(octa(nv),vDepth,uObj*64.+.99);
+    oGeo=vec4(octa(nv),vDepth,uObj*64.+CRISP);
   #else
     oGeo=vec4(octa(nv),vDepth,uObj*64.+(vMat+.5)/64.);
   #endif
@@ -347,7 +347,7 @@ export interface MatOptions {
   wear?: number;
   dry?: boolean;
   tinted?: boolean;
-  crisp?: boolean;
+  crisp?: "sharp" | "fine";
 }
 
 export function material(o: MatOptions): THREE.ShaderMaterial {
@@ -358,7 +358,7 @@ export function material(o: MatOptions): THREE.ShaderMaterial {
     glslVersion: THREE.GLSL3,
     vertexShader: VERT.replace("VERTEX_HEAD", o.vhead ?? "").replace("VERTEX_BODY", o.vbody ?? ""),
     fragmentShader: HEAD + body,
-    defines: { ...(o.dressed === false ? {} : { DRESSED: 1 }), ...(o.tinted ? { TINTED: 1 } : {}), ...(o.crisp ? { CRISP: 1 } : {}) },
+    defines: { ...(o.dressed === false ? {} : { DRESSED: 1 }), ...(o.tinted ? { TINTED: 1 } : {}), ...(o.crisp ? { CRISP: o.crisp === "sharp" ? "0.99" : "0.95" } : {}) },
     side: o.side ?? THREE.FrontSide,
     depthWrite: o.depthWrite ?? true,
     uniforms: {

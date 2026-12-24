@@ -11,13 +11,13 @@ const ADS: [string, string, string, string][] = [
 ];
 
 const FIGURE = /* glsl */ `
-uniform float uCheer,uTurn,uBeat,uClear,uReach;uniform vec3 uTurnAt;
+uniform float uCheer,uTurn,uBeat,uClear,uReach;uniform vec3 uTurnAt,uClearAt;
 float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 `;
 const FIGURE_BODY = /* glsl */ `
   float id=hs(instanceMatrix[3].xz*1.37);
   float id2=hs(instanceMatrix[3].zx*2.11+3.);
-  if(aMat>2.5){
+  if(aMat>2.5&&aMat<4.5){
     float up=uCheer*smoothstep(.15,.5,id2)*(1.9+.35*sin(uBeat*6.2831853+id*.9))*uReach;
     float c0=cos(-up),s0=sin(-up);
     vec3 q=transformed-vec3(0.,.44,0.);
@@ -35,9 +35,31 @@ const FIGURE_BODY = /* glsl */ `
     objectNormal.xz=mat2(c1,-s1,s1,c1)*objectNormal.xz;
   }
   transformed.y+=uCheer*abs(sin((uBeat+id*.16)*3.14159))*.12*step(.35,id2);
-  if(distance(cameraPosition,instanceMatrix[3].xyz+vec3(0.,.4,0.))<uClear)transformed=vec3(0.);
+  if(distance(uClearAt,instanceMatrix[3].xyz+vec3(0.,.4,0.))<uClear)transformed=vec3(0.);
 `;
 
+const FACE = `
+      if(vMat>4.5){float pr=hash1(vTint.yz*5.3);
+        if(vMat<5.5)base=pr<.35?vec3(.20,.23,.36):pr<.6?vec3(.29,.27,.30):pr<.8?vec3(.46,.39,.31):vec3(.13,.13,.17);
+        else base=pr<.4?vec3(.82,.82,.84):pr<.75?vec3(.20,.17,.18):vec3(.45,.24,.18);
+        shade=base*vec3(.60,.56,.72);}
+      if(vMat>.5&&vMat<1.5||vMat>3.5&&vMat<4.5){base=uBase[1];shade=uShade[1];
+        if(vLocalN.z>.1&&vMat<1.5){
+          vec2 f=vec2(abs(vLocal.x),vLocal.y);
+          float who=hash1(vTint.zx*7.7);
+          float ck=smoothstep(.030,.012,length((f-vec2(.070,.628))*vec2(1.,1.35)));
+          base=mix(base,vec3(.96,.52,.44),ck*.55);shade=mix(shade,vec3(.72,.30,.36),ck*.5);
+          float ey=length((f-vec2(.044,.668))*vec2(1.,.62));
+          if(ey<.0135){base=vec3(.13,.09,.12);shade=base;}
+          if(length(vec2(vLocal.x,vLocal.y)-vec2(sign(vLocal.x)*.044+.004,.673))<.0042){base=vec3(1.);shade=vec3(.9);}
+          float bw=abs(f.y-(.700+.004*who-.25*(f.x-.044)*(f.x-.044)*40.));
+          if(f.x>.026&&f.x<.064&&bw<.0032){base=vec3(.24,.15,.16);shade=base;}
+          float op=uCheer*(.35+.65*abs(sin((uBeat+who*.2)*3.14159)));
+          vec2 mc=vec2(vLocal.x,vLocal.y-.604);
+          vec2 mr=vec2(.017+.010*op,.0045+.021*op);
+          float md=length(mc/mr);
+          if(md<1.&&(op<.1||mc.y<mr.y*.55)){base=mc.y<-mr.y*.25?vec3(.92,.42,.42):vec3(.45,.10,.14);shade=base*.72;}
+        }}`;
 const LOCKS = `
       if(vMat>1.5&&vMat<2.5){
         float an=atan(vLocal.x,-vLocal.z-.02),wv=sin(an*17.)*.5+sin(an*41.+2.)*.3;
@@ -48,17 +70,17 @@ const LOCKS = `
 
 export function crowdMaterial(kind: "paint" | "cel" = "paint"): THREE.ShaderMaterial {
   return material({
-    kind, tinted: true,
+    kind, tinted: true, crisp: "fine",
     inks: { 0: { base: 0xffffff, shade: 0x9a92b4, extra: [0.5, 0, 1, 0.1] }, 1: { base: 0xf0c49c, shade: 0xb07a70, extra: [0.5, 0, 1, 0.05] }, 2: { base: 0x2c2630, shade: 0x1a1622, extra: [0.5, 0, 1, 0.1] }, 3: { base: 0xffffff, shade: 0x9a92b4, extra: [0.5, 0, 1, 0.1] }, 4: { base: 0xf0c49c, shade: 0xb07a70 } },
-    vhead: FIGURE, vbody: FIGURE_BODY, head: "uniform vec4 uTone;",
-    paint: `
+    vhead: FIGURE, vbody: FIGURE_BODY, head: "uniform vec4 uTone;uniform float uCheer,uBeat;",
+    paint: `${kind === "cel" ? FACE : `
       if(vMat>.5&&vMat<1.5||vMat>3.5){base=uBase[1];shade=uShade[1];
         if(vLocalN.z>.1&&vMat<1.5){vec2 fc=vec2(abs(vLocal.x)-.045,vLocal.y-.665);
           if(length(fc*vec2(1.,.72))<.017){base=vec3(.13,.09,.12);shade=base;}
-          vec2 mc=vec2(vLocal.x,vLocal.y-.605);if(length(mc*vec2(.7,1.))<.016){base=vec3(.5,.18,.2);shade=base*.7;}}}
+          vec2 mc=vec2(vLocal.x,vLocal.y-.605);if(length(mc*vec2(.7,1.))<.016){base=vec3(.5,.18,.2);shade=base*.7;}}}`}
       if(vMat>1.5&&vMat<2.5){float r=hash1(vTint.xy*9.1);vec3 hc=r<.6?vec3(.16,.14,.18):r<.8?vec3(.36,.24,.19):r<.92?vec3(.72,.72,.76):vec3(.75,.28,.24);base=hc;shade=hc*.6;}${kind === "cel" ? LOCKS : ""}
       base=mix(base,uTone.rgb,uTone.a);shade=mix(shade,uTone.rgb*.55,uTone.a);`,
-    uniforms: { uCheer: { value: 0 }, uTurn: { value: 0 }, uBeat: { value: 0 }, uClear: { value: 0 }, uReach: { value: 1 }, uTone: { value: new THREE.Vector4(0, 0, 0, 0) }, uTurnAt: { value: new THREE.Vector3() } },
+    uniforms: { uCheer: { value: 0 }, uTurn: { value: 0 }, uBeat: { value: 0 }, uClear: { value: 0 }, uReach: { value: 1 }, uTone: { value: new THREE.Vector4(0, 0, 0, 0) }, uTurnAt: { value: new THREE.Vector3() }, uClearAt: { value: new THREE.Vector3() } },
   });
 }
 
@@ -89,9 +111,14 @@ export function spectator(kind: number): THREE.BufferGeometry {
   const brim = both(both(egg([0, 0.712, 0.14], [0.105, 0.05, 0.11]), halfSpace(0, 1, 0.12, 0.742), 0.006), halfSpace(0, -1, -0.12, -0.742 + 0.016), 0.006);
   const arm = (s: number): Sdf => union(0.03, capsule([s * 0.19, 0.44, 0.0], [s * 0.232, 0.27, 0.018], 0.056, 0.047), capsule([s * 0.232, 0.27, 0.018], [s * 0.222, 0.115, 0.036], 0.047, 0.04));
   const fist = (s: number): Sdf => union(0.012, egg([s * 0.222, 0.062, 0.042], [0.036, 0.046, 0.046]), ...[-0.024, -0.008, 0.008, 0.024].map((z): Sdf => egg([s * 0.204, 0.036, 0.044 + z], [0.026, 0.02, 0.0095])), capsule([s * 0.2, 0.075, 0.08], [s * 0.19, 0.045, 0.062], 0.012, 0.01));
+  const leg = (s: number): Sdf => union(0.03, capsule([s * 0.08, 0.1, -0.01], [s * 0.098, 0.105, 0.47], 0.086, 0.068), capsule([s * 0.098, 0.1, 0.495], [s * 0.1, -0.3, 0.52], 0.064, 0.054));
+  const shoe = (s: number): Sdf => union(0.03, capsule([s * 0.1, -0.31, 0.52], [s * 0.1, -0.4, 0.525], 0.05, 0.048), egg([s * 0.102, -0.42, 0.57], [0.052, 0.046, 0.1]));
   return merge([
     { g: solid(torso, [-0.24, 0.02, -0.16], [0.24, 0.62, 0.16], 0.016), m: 0 },
-    { g: box(0.36, 0.16, 0.46, 0.05), m: 0, at: [0, 0.08, 0.16] },
+    ...[1, -1].flatMap((s) => {
+      const lo = s > 0 ? -0.02 : -0.2, hi = lo + 0.22;
+      return [{ g: solid(leg(s), [lo, -0.37, -0.12], [hi, 0.22, 0.6], 0.018), m: 5 }, { g: solid(shoe(s), [lo, -0.49, 0.44], [hi, -0.24, 0.7], 0.014), m: 6 }];
+    }),
     { g: solid(head, [-0.15, 0.48, -0.15], [0.15, 0.82, 0.15], 0.011), m: 1 },
     ...(kind === 2 ? [{ g: solid(nape, [-0.15, 0.52, -0.16], [0.15, 0.82, 0.14], 0.012), m: 2 }, { g: solid(union(0.006, dome, brim), [-0.17, 0.64, -0.17], [0.17, 0.85, 0.28], 0.011), m: 0 }] : [{ g: solid(kind ? bob : crop, [-0.2, 0.46, -0.2], [0.2, 0.86, 0.17], 0.0105), m: 2 }]),
     ...[1, -1].flatMap((s) => {
@@ -277,20 +304,20 @@ export class Arena {
     this.lampMat.uniforms.uBase!.value[0].copy(hex(0x9aa0b4)).lerp(hex(0xfffaf0), Math.min(1, k));
   }
 
-  cheer(k: number, beat: number, turn = 0, at?: THREE.Vector3, clear = 0): void {
+  cheer(k: number, beat: number, turn = 0, at?: THREE.Vector3): void {
     const u = this.crowdMat.uniforms;
     u.uCheer!.value = k;
     u.uBeat!.value = beat;
     u.uTurn!.value = turn;
-    u.uClear!.value = clear;
+    u.uClear!.value = 0;
     if (at) u.uTurnAt!.value.copy(at);
   }
 
   neighbours(): THREE.Group {
     const g = new THREE.Group();
     this.close = [0, 1, 2].map((kind) => {
-      const f = spectator(kind), m = new THREE.InstancedMesh(f, this.closeMat, 64);
-      f.setAttribute("aTint", new THREE.InstancedBufferAttribute(new Float32Array(64 * 3), 3));
+      const f = spectator(kind), m = new THREE.InstancedMesh(f, this.closeMat, 220);
+      f.setAttribute("aTint", new THREE.InstancedBufferAttribute(new Float32Array(220 * 3), 3));
       m.frustumCulled = false;
       g.add(m);
       return m;
@@ -299,20 +326,20 @@ export class Arena {
     return g;
   }
 
-  seat(eye: THREE.Vector3, r: number, skip = 0, tone = 0x2a1726, k = 0): void {
+  seat(center: THREE.Vector3, r: number, o: { eye?: THREE.Vector3; gap?: number; tone?: number; k?: number } = {}): void {
     const from = this.crowdMat.uniforms, to = this.closeMat.uniforms;
     for (const key of ["uCheer", "uBeat", "uTurn"]) to[key]!.value = from[key]!.value;
     to.uTurnAt!.value.copy(from.uTurnAt!.value);
     to.uReach!.value = 1.32;
-    const c = hex(tone);
-    to.uTone!.value.set(c.x, c.y, c.z, k);
+    const c = hex(o.tone ?? 0x3a1a34);
+    to.uTone!.value.set(c.x, c.y, c.z, o.k ?? 0);
     from.uClear!.value = r;
+    from.uClearAt!.value.copy(center);
     const n = [0, 0, 0], p = new THREE.Vector3();
     this.spots.forEach((s, i) => {
       p.setFromMatrixPosition(s.m).y += 0.4;
       const kind = (i * 7) % 5 < 2 ? 0 : (i * 7) % 5 < 4 ? 1 : 2, m = this.close[kind]!;
-      const d = p.distanceTo(eye);
-      if (d >= r || d < skip || n[kind]! >= 64) return;
+      if (p.distanceTo(center) >= r || (o.eye && p.distanceTo(o.eye) < (o.gap ?? 1.25)) || n[kind]! >= 220) return;
       m.setMatrixAt(n[kind]!, s.m);
       (m.geometry.getAttribute("aTint") as THREE.InstancedBufferAttribute).setXYZ(n[kind]!, s.c.x, s.c.y, s.c.z);
       n[kind]!++;

@@ -18,7 +18,7 @@ export function sheet(w: number, h: number, draw: Draw): THREE.CanvasTexture {
 export const paint = (inks: Record<number, Ink>, o: Partial<MatOptions> = {}): THREE.ShaderMaterial => material({ kind: "paint", inks, ...o });
 
 export const printed = (t: THREE.Texture, o: { glow?: number; dim?: number; cel?: boolean; line?: number; dry?: boolean; blank?: boolean } = {}): THREE.ShaderMaterial => material({
-  kind: o.cel ? "cel" : "paint", dry: o.dry ?? true, crisp: true,
+  kind: o.cel ? "cel" : "paint", dry: o.dry ?? true, crisp: "sharp",
   inks: { 0: { base: 0xffffff, glow: o.glow ?? 0, line: o.line ?? 1, extra: [0.5, 0, 1, 0.06] } },
   head: "uniform sampler2D uSheet;uniform float uDim;",
   paint: `vec4 sg=texture(uSheet,vUv2);if(sg.a<.5)discard;${o.blank ? "if(!gl_FrontFacing)sg.rgb=vec3(.95,.90,.78);" : ""}base=sg.rgb*uDim;shade=sg.rgb*vec3(.60,.56,.72)*uDim;`,

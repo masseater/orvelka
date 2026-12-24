@@ -29,6 +29,10 @@ export function fans(w: World, t: number, o: { clap?: number; gaze?: number } = 
     w.person(p, pose, look);
   }
 }
+export function around(w: World, e: THREE.Vector3, r: number, gap = 0): void {
+  w.prop("neighbours", "cel", () => w.arena.neighbours());
+  w.arena.seat(e, r, { eye: w.stage.camera.position, gap });
+}
 export function dozing(w: World, k: number, o: Bodies = {}, m: Looks = {}): void {
   const s = place(w, 66), [p, q] = asleep(k, 1);
   w.person(w.ina, { ...p, at: s.at, yaw: s.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, ...o }, { ...q, ...m });
@@ -105,6 +109,7 @@ export const part8: Reel = (w) => {
         fans(w, t + 0.7);
         dozing(w, t);
         w.cam(15, [e.x - 34, e.y + 2, e.z + 1], [e.x, e.y - 0.4, e.z]);
+        around(w, e, 13);
         w.shade(e, 5);
         stage.look.near = 34;
         stage.look.kuwa = 2;
@@ -115,12 +120,12 @@ export const part8: Reel = (w) => {
       id: "S38c", len: Math.max(2.9, 0.42 + D("N34") - 1.3 + 1.6), cue: [["snap", 0, 1], ["snore", 0.55, 1], ["snore", 2.4, 1]],
       draw: (t, k) => {
         wide(t + 1.3);
-        w.arena.cheer(1, claps(t + 1.3), 0, undefined, 2.9);
         const e = place(w, 66).eye;
         fans(w, t + 1.3);
         dozing(w, k);
         const h = hand(t, 0.01, 2), m = on(t, 0, 3.4, "lin");
         w.cam(31, [e.x - 3.15 + 0.35 * m + h[0], e.y + 0.32 + h[1], e.z + 0.5], [e.x, e.y - 0.12, e.z + 0.02]);
+        around(w, e, 7, 2.9);
         w.shade(e, 2.6);
         w.lamp(0, [e.x - 1.6, e.y + 1.0, e.z + 0.4], 3, 0xffe4d0, 0.4);
         stage.look.near = 3.6;
@@ -170,6 +175,7 @@ export const part8: Reel = (w) => {
         w.arena.cheer(0, 0, on(k, 0.35, 1.2), e);
         const m = on(t, 0.2, 1.9);
         w.cam(17, [q.x + 4 + m * 2.4, q.y + 1.6, q.z - 27], [q.x + m * 2.4, q.y + 0.2, q.z]);
+        around(w, q, 13);
         w.shade(q, 9);
         stage.look.near = 26;
         flakes(w, { wind: [0.5, -1.4, 0.2], size: 0.04 });
@@ -197,6 +203,7 @@ export const part8: Reel = (w) => {
         });
         const h = hand(t, 0.01, 6);
         w.cam(31, [e.x - 3.0 + h[0], e.y + 0.4 + h[1], e.z + 0.3], [e.x, e.y + 0.02, e.z]);
+        around(w, e, 7, 2.75);
         w.shade(e, 2.6);
         w.lamp(0, [e.x - 1.6, e.y + 1.0, e.z - 0.2], 3, 0xffe2a0, 0.5);
         stage.look.near = 3.6;

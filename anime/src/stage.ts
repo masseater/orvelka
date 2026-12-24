@@ -103,7 +103,7 @@ void main(){
   if(uRadius<.5||crisp(vec2(0.))&&crisp(vec2(2.,0.))&&crisp(vec2(-2.,0.))&&crisp(vec2(0.,2.))&&crisp(vec2(0.,-2.))){o0=me;return;}
   vec4 m[8];vec3 s[8];
   for(int k=0;k<8;k++){m[k]=vec4(0.);s[k]=vec3(0.);}
-  float r=uRadius;int R=int(ceil(r));
+  float r=fract(textureLod(uGeo,vUv,0.).w)>.92?max(1.5,uRadius*.45):uRadius;int R=int(ceil(r));
   float zeta=2./r;float zc=.58;float sz=sin(zc);float eta=(zeta+cos(zc))/(sz*sz);
   for(int y=-R;y<=R;y++)for(int x=-R;x<=R;x++){
     vec2 v=vec2(x,y)/r;
