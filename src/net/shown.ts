@@ -2,6 +2,7 @@ import { wrap } from "../sim/math.ts";
 import { groundAt } from "../sim/stage.ts";
 import { type Fighter, type MatchSetup, ST, type SimEvent, type World, bySlot, createWorld } from "../sim/state.ts";
 import { cloneWorld } from "../sim/world.ts";
+import { SYSTEM } from "../tuning.ts";
 import type { Timeline } from "./timeline.ts";
 
 const JUMPED_FRAMES = 8;
@@ -53,6 +54,7 @@ export class ShownWorld {
   private readonly offsets = new Map<number, Offset>();
   private shownEvents: ShownEvent[] = [];
   private heldBackFrom = Number.POSITIVE_INFINITY;
+  private stoppedFrom = Number.NEGATIVE_INFINITY;
 
   constructor(setup: MatchSetup) {
     this.world = createWorld(setup);
@@ -64,23 +66,26 @@ export class ShownWorld {
     const { settledWorld } = timeline;
     const next = cloneWorld(timeline.worldAt(to) ?? settledWorld);
     const truth = jumped ? undefined : timeline.worldAt(at);
-    let deathIsUnsettled = false;
+    const staysStopped = this.world.halt > 0 && (next.halt === 0 || next.haltBy === this.world.haltBy);
+    if (next.halt > 0) this.stoppedFrom = next.frame + next.halt - SYSTEM.ex.halt;
+    const revealed = staysStopped ? this.world : settledWorld;
+    let hidesDeath = false;
     next.fighters = next.fighters.map((f) => {
       const shown = bySlot(this.world, f.slot)!;
-      const settled = bySlot(settledWorld, f.slot)!;
-      const diesUnsettled = f.st === ST.dead && shown.st !== ST.dead && settled.deaths < f.deaths;
-      const returnsUnsettled = f.st !== ST.dead && shown.st === ST.dead && settled.st === ST.dead;
-      if (diesUnsettled && !jumped) {
-        deathIsUnsettled = true;
+      const { deaths, st } = bySlot(revealed, f.slot)!;
+      const diesUnrevealed = f.st === ST.dead && shown.st !== ST.dead && deaths < f.deaths;
+      const returnsUnrevealed = f.st !== ST.dead && shown.st === ST.dead && st === ST.dead;
+      if (diesUnrevealed && !jumped) {
+        hidesDeath = true;
         return { ...shown, hp: 0 };
       }
-      if (returnsUnsettled && !jumped) return { ...shown };
+      if (returnsUnrevealed && !jumped) return { ...shown };
       this.glide(next, f, shown, truth && bySlot(truth, f.slot), jumped);
       return f;
     });
-    if (deathIsUnsettled) next.gauge = [settledWorld.gauge[0], settledWorld.gauge[1]];
+    if (hidesDeath) next.gauge = [revealed.gauge[0], revealed.gauge[1]];
     if (!settledWorld.over) Object.assign(next, { over: 0, winner: -1 });
-    next.events = this.eventsToShow(timeline, next.frame, pressedUntil, jumped);
+    next.events = this.eventsToShow(timeline, next.frame, pressedUntil, jumped, staysStopped);
     Object.assign(this.world, next);
   }
 
@@ -103,7 +108,12 @@ export class ShownWorld {
     f.y = isOnFoot && Math.abs(rest.y) < STEP_HEIGHT ? ground : Math.max(ground, f.y);
   }
 
-  private eventsToShow(timeline: Timeline, to: number, pressedUntil: PressedUntil, jumped: boolean): SimEvent[] {
+  private framesMovedBetween(from: number, to: number): number {
+    const stopped = Math.min(to, this.stoppedFrom + SYSTEM.ex.halt) - Math.max(from, this.stoppedFrom);
+    return to - from - Math.max(0, stopped);
+  }
+
+  private eventsToShow(timeline: Timeline, to: number, pressedUntil: PressedUntil, jumped: boolean, staysStopped: boolean): SimEvent[] {
     const redoneFrom = timeline.takeRedoneFrom();
     const from = jumped ? to - 1 : Math.min(redoneFrom, this.heldBackFrom);
     if (jumped) this.shownEvents = [];
@@ -128,12 +138,13 @@ export class ShownWorld {
       const waitsFor = WAITS_FOR[e.t];
       const isUnsettled = waitsFor === "settled" && frame >= timeline.settledFrame;
       const mayBeTakenBack = waitsFor === "input" && to - frame < WAIT_FOR_INPUT_AT_MOST_FRAMES && pressedUntil(e.a) <= frame;
-      if (isUnsettled || mayBeTakenBack) {
+      const isFromBeforeTheStop = staysStopped && frame < this.stoppedFrom;
+      if (isUnsettled || mayBeTakenBack || isFromBeforeTheStop) {
         this.heldBackFrom = Math.min(this.heldBackFrom, frame);
         continue;
       }
       this.shownEvents.push({ key, frame, withdrawn: false });
-      if (waitsFor === "settled" || to - frame <= TOO_LATE_TO_SHOW_FRAMES) out.push(e);
+      if (waitsFor === "settled" || this.framesMovedBetween(frame, to) <= TOO_LATE_TO_SHOW_FRAMES) out.push(e);
     }
     this.shownEvents = this.shownEvents.filter((s) => s.frame > to - SHOWN_EVENTS_KEPT_FRAMES);
     return out;

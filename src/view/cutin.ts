@@ -117,7 +117,9 @@ export class Cutin {
   }
 
   tick(w: World): boolean {
-    this.on = this.left > 0 && w.halt < this.left;
+    const isTakenOver = this.left > 0 && w.halt > 0 && w.haltBy !== this.by;
+    if (isTakenOver) this.kept = [];
+    this.on = this.left > 0 && w.halt < this.left && !isTakenOver;
     this.left = w.halt;
     if (this.on) this.studio.tick(LONG - w.halt);
     else if (w.halt > 0) this.begin(w);

@@ -6,6 +6,7 @@ import { ShownWorld } from "../../src/net/shown.ts";
 import { CPU_PLAYS, SEATS, type Timeline } from "../../src/net/timeline.ts";
 import { ST, type SimEvent, type World, createWorld } from "../../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../../src/sim/world.ts";
+import { SYSTEM } from "../../src/tuning.ts";
 import { abroad, fibre, finish, onlineMatch, phone, wifi } from "./match.ts";
 import { Player, type ShownFrame } from "./player.ts";
 
@@ -54,6 +55,11 @@ function movesBeyondSpeed(shown: ShownFrame[]): number[] {
   return beyond;
 }
 
+const duel = { stage: 0, seed: 5, slots: [{ machine: 0, burst: 0 as const }, { machine: 1, burst: 0 as const }, null, null] };
+const worldAt = (frame: number): World => Object.assign(createWorld(duel), { frame });
+const timelineOf = ({ now, settledWorld, eventsAt = () => [], redoneFrom = now.frame - 1 }: { now: World; settledWorld: World; eventsAt?: (frame: number) => SimEvent[]; redoneFrom?: number }): Timeline =>
+  ({ worldAt: (frame: number) => (frame === now.frame ? now : undefined), settledWorld, settledFrame: settledWorld.frame, takeRedoneFrom: () => redoneFrom, eventsAt }) as unknown as Timeline;
+
 describe("画面へ渡す試合", () => {
   test.each([["光回線", fibre, 2], ["スマホ回線", phone, 3], ["海外", abroad, 4]] as const)("%s で、撃墜と再出撃と決着はちょうど1回ずつ伝わり、ほかの出来事も二重に出ない", (_, quality, inputDelay) => {
     const match = onlineMatch(201, quality, 4, { playsBack: true, inputDelay });
@@ -93,15 +99,13 @@ describe("画面へ渡す試合", () => {
   });
 
   test("再出撃は、場所が決まってから見せる", () => {
-    const setup = { stage: 0, seed: 5, slots: [{ machine: 0, burst: 0 as const }, null, null, null] };
-    const shown = new ShownWorld(setup);
+    const shown = new ShownWorld(duel);
     const at = (frame: number, st: World["fighters"][number]["st"], x: number): World => {
-      const w = createWorld(setup);
-      w.frame = frame;
+      const w = worldAt(frame);
       Object.assign(w.fighters[0]!, { st, x, deaths: 1 });
       return w;
     };
-    const advance = (now: World, settledWorld: World): void => shown.advanceTo({ worldAt: (frame: number) => (frame === now.frame ? now : undefined), settledWorld, settledFrame: settledWorld.frame, takeRedoneFrom: () => Number.POSITIVE_INFINITY, eventsAt: () => [] } as unknown as Timeline, now.frame, () => 0);
+    const advance = (now: World, settledWorld: World): void => shown.advanceTo(timelineOf({ now, settledWorld }), now.frame, () => 0);
     advance(at(1, ST.dead, 0), at(1, ST.dead, 0));
     advance(at(2, ST.enter, 100), at(1, ST.dead, 0));
     expect(shown.world.fighters[0]).toMatchObject({ st: ST.dead, x: 0 });
@@ -139,6 +143,67 @@ test("見学していた人は、1人で決着より先まで進めたあとで�
   bout.decidedUntil = host.decidedUntil;
   for (let i = 0; i < 30; i++, now += FRAME_MS) spectator.advance(spectator.due(now, FRAME_MS).steps, () => undefined);
   expect([spectator.over, bout.timeline.end?.hash]).toEqual([true, hash]);
+});
+
+describe("覚醒の発動で止まる試合", () => {
+  interface Fact {
+    event: Pick<SimEvent, "t" | "a">;
+    happensAt: number;
+    arrivesAt: number;
+  }
+  interface Shown {
+    frame: number;
+    events: SimEvent["t"][];
+    isDead: boolean;
+    gauge: number;
+  }
+  const { halt } = SYSTEM.ex;
+  const LAST_FRAME = 90;
+
+  function show(...facts: Fact[]): Shown[] {
+    const shown = new ShownWorld(duel);
+    const full = shown.world.gauge[1];
+    return Array.from({ length: LAST_FRAME }, (_, i) => {
+      const frame = i + 1;
+      const known = facts.filter((f) => f.arrivesAt <= frame);
+      const [first] = known.filter((f) => f.event.t === "burst").sort((a, b) => a.happensAt - b.happensAt);
+      const left = first ? first.happensAt + 1 + halt - frame : 0;
+      const now = worldAt(frame);
+      if (left > 0 && left <= halt) Object.assign(now, { halt: left, haltBy: first!.event.a });
+      if (known.some((f) => f.event.t === "kill")) {
+        Object.assign(now.fighters[1]!, { st: ST.dead, hp: 0, deaths: 1 });
+        now.gauge[1] = full - 1000;
+      }
+      const eventsAt = (at: number): SimEvent[] => known.filter((f) => f.happensAt === at).map((f) => ({ b: -1, x: 0, y: 0, z: 0, v: 0, s: "", ...f.event }));
+      const redoneFrom = Math.min(frame - 1, ...known.filter((f) => f.arrivesAt === frame).map((f) => f.happensAt));
+      shown.advanceTo(timelineOf({ now, settledWorld: now, eventsAt, redoneFrom }), frame, () => Number.POSITIVE_INFINITY);
+      const { world } = shown;
+      return { frame, events: world.events.map((e) => e.t), isDead: world.fighters[1]!.st === ST.dead, gauge: world.gauge[1] };
+    });
+  }
+  const framesOf = (shown: Shown[], t: SimEvent["t"]): number[] => shown.filter((s) => s.events.includes(t)).map((s) => s.frame);
+
+  const burst: Fact = { event: { t: "burst", a: 0 }, happensAt: 20, arrivesAt: 21 };
+  const movesAgainAt = burst.happensAt + halt + 2;
+
+  test("止まる前の撃墜が止まっているあいだに決まったら、機体も戦力ゲージも爆発も、動き出したコマで変わる", () => {
+    const shown = show(burst, { event: { t: "kill", a: 1 }, happensAt: 17, arrivesAt: 26 });
+    expect(framesOf(shown, "kill")).toEqual([movesAgainAt]);
+    expect(shown.find((s) => s.isDead)!.frame).toBe(movesAgainAt);
+    expect(shown.find((s) => s.gauge < shown[0]!.gauge)!.frame).toBe(movesAgainAt);
+  });
+
+  test("止まる前の命中が止まっているあいだに届いたら、動き出したコマで見せる", () => {
+    expect(framesOf(show(burst, { event: { t: "hit", a: 1 }, happensAt: 19, arrivesAt: 60 }), "hit")).toEqual([movesAgainAt]);
+  });
+
+  test("止まっているあいだのロックの切り替えは、その場で伝わる", () => {
+    expect(framesOf(show(burst, { event: { t: "search", a: 0 }, happensAt: 30, arrivesAt: 31 }), "search")).toEqual([31]);
+  });
+
+  test("ほかの人の覚醒が先だったと後から分かったら、その合図を届いたコマで見せる", () => {
+    expect(framesOf(show({ ...burst, happensAt: 23, arrivesAt: 24 }, { ...burst, event: { t: "burst", a: 1 }, arrivesAt: 27 }), "burst")).toEqual([24, 27]);
+  });
 });
 
 describe("画面の更新と試合の時計", () => {
