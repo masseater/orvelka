@@ -9,13 +9,19 @@ export interface Blow {
   across: number;
   k: number;
 }
+export type Fate = "blown" | "wheel" | "disc" | "drill";
 export interface Entry {
   st: number;
   fall: number;
   speed: number;
   tumble: number;
   spin: number;
+  screw: number;
   grounded: boolean;
+  at: number;
+  air: number;
+  fate: Fate;
+  sunk: boolean;
 }
 export interface Way {
   x: number;
@@ -41,6 +47,8 @@ export interface Ctx {
   from: Entry;
   load: number | null;
   bound: number;
+  air: number;
+  awake: number;
 }
 export interface Palm {
   k: number;

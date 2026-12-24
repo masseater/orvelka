@@ -1,6 +1,7 @@
 import { type Bone, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { fold } from "../mech/craft.ts";
 import { wrap } from "../sim/math.ts";
+import { rouseIn } from "../sim/rouse.ts";
 import { groundAt, surfaceAt } from "../sim/stage.ts";
 import { ST, type Fighter, type SimEvent, type World, aimedAt, alive, meleeOf, spec } from "../sim/state.ts";
 import { type ActionDef, SYSTEM } from "../tuning.ts";
@@ -22,6 +23,7 @@ import type { MechRig } from "./rig.ts";
 import { type Playing, present } from "./shows.ts";
 import { type Blow, type Ctx, type Entry, type Palm, type Plan, type Way, add } from "./parts.ts";
 import { stance } from "./stance.ts";
+import { airtime, fateOf } from "./thrown.ts";
 import { MIGHT, type Tool } from "./strike.ts";
 
 const BOTH = ["L", "R"] as const;
@@ -35,9 +37,9 @@ const REACH = 16;
 const set = (...list: Channel[]): ReadonlySet<Channel> => new Set(list);
 const ARMS = set("rx", "ry", "rz", "re", "rt", "rw", "rwy", "rg", "rf", "lx", "ly", "lz", "le", "lt", "lw", "lwy", "lg", "lf", "hold", "grip");
 const SOFT = set("sail", "sailL", "sailUp", "sailBack", "skirt", "heat", "pack");
-const HIPS = set("py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "spin", "sink");
+const HIPS = set("py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "spin", "screw", "sink");
 const LENGTH = set("py", "pz", "px", "Lx", "Lz", "Rx", "Rz");
-const ROUND = set("tumble", "spin", "twirl", "cart");
+const ROUND = set("tumble", "spin", "screw", "twirl", "cart");
 
 interface Shot extends Base {
   bones: Float32Array;
@@ -190,8 +192,10 @@ export class Motion {
   private caught = { af: -1, key: "", by: 0 };
   private ground = 0;
   private hitNow = false;
-  private entry: Entry = { st: 0, fall: 0, speed: 0, tumble: 0, spin: 0, grounded: true };
-  private blow: Blow = { ahead: -1, across: 0, k: 1 };
+  private entry: Entry = { st: 0, fall: 0, speed: 0, tumble: 0, spin: 0, screw: 0, grounded: true, at: 0, air: 0, fate: "blown", sunk: false };
+  private hard = 0;
+  awake = 0;
+  blow: Blow = { ahead: -1, across: 0, k: 1 };
   private level = 0;
   private yaw = 0;
   private yawV = 0;
@@ -314,12 +318,18 @@ export class Motion {
     const hurting = f.st === ST.stagger || f.st === ST.stun || f.st === ST.knock || f.st === ST.recoil || f.st === ST.guardHit;
     if (still) this.caught = { af: f.af, key: `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}`, by: Math.min(0.55, this.halted * 0.09) };
     const creep = this.caught.af === f.af && this.caught.key === `${f.st}${f.mk}${f.mStage}${f.act?.id ?? ""}` ? this.caught.by : 0;
-    const enters = f.st !== this.st || (f.sf < this.sf && (f.sf <= 1 || this.sf - f.sf > ROLLBACK));
-    if (enters) this.enter(f, still);
+    this.feel(w, f);
+    const bounced = f.st === ST.knock && this.st === ST.knock && f.hard < this.hard && f.sf > 1;
+    const enters = bounced || f.st !== this.st || (f.sf < this.sf && (f.sf <= 1 || this.sf - f.sf > ROLLBACK));
+    const air = f.st === ST.knock ? airtime(Math.max(0, -floor), f.vy) : 0;
+    if (enters) this.enter(f, still, air, bounced);
+    else if (this.hitNow) this.entry.fate = fateOf(f, this.blow);
+    this.hard = f.hard;
+    this.awake = rouseIn(f) > 0 ? 0 : this.awake + (still ? 0 : 1);
     const target = w.fighters.find((o) => o.slot === aimedAt(f));
     const ctx: Ctx = {
       f, s, way: this.heading(f, target), size: this.body.scale, bare: this.bare, t: this.dress.t, sf: hurting ? Math.max(f.sf, Math.min(3, this.halted * 0.75)) : f.sf + creep, ahead, side, speed, walk: WALK,
-      veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry, load: load ? tow.tip : null, bound: this.bound,
+      veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry, load: load ? tow.tip : null, bound: this.bound, air, awake: this.awake,
     };
     const sight = this.sight(w, f, target && alive(target) ? target : undefined);
     if (!f.mk || !f.mHits) this.level = sight.p;
@@ -431,9 +441,21 @@ export class Motion {
     this.dress.reset();
   }
 
-  private enter(f: Fighter, still: boolean): void {
+  private feel(w: World, f: Fighter): void {
+    const e = w.events.findLast((x) => x.t === "hit" && x.a === f.slot);
+    if (!e) return;
+    const by = w.fighters.find((o) => o.slot === e.b);
+    const thrown = (f.st === ST.knock || f.st === ST.stagger) && Math.hypot(f.vx, f.vz) > 0.2;
+    const [x, z] = thrown || !by ? [f.vx, f.vz] : [f.x - by.x, f.z - by.z];
+    const far = Math.hypot(x, z) || 1;
+    const [s, c] = [Math.sin(f.yaw) / far, Math.cos(f.yaw) / far];
+    this.blow = { ahead: x * s + z * c, across: x * c - z * s, k: this.blow.k || 1 };
+    this.hitNow = true;
+  }
+
+  private enter(f: Fighter, still: boolean, air: number, bounced: boolean): void {
     const { p } = this;
-    this.entry = { st: this.st, fall: Math.max(0, this.dress.fall), speed: this.dress.speed, tumble: wrap(p.tumble), spin: wrap(p.spin), grounded: this.grounded };
+    this.entry = { st: this.st, fall: Math.max(0, this.dress.fall), speed: this.dress.speed, tumble: wrap(p.tumble), spin: wrap(p.spin), screw: wrap(p.screw), grounded: this.grounded, at: bounced ? f.sf : 0, air, fate: fateOf(f, this.blow), sunk: bounced ? this.entry.sunk : f.vy < -0.4 };
     if (f.st === ST.down && Math.abs(this.entry.tumble) < 0.3) this.entry.tumble = 1;
     if (f.st !== ST.down && f.st !== ST.getUp) this.halted = still ? 1 : 0;
   }

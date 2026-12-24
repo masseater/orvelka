@@ -268,8 +268,8 @@ export const RULES: readonly Rule[] = [
   { move: "wristL", by: "turn", with: ["gunL"], from: ["elbowL"], limit: 1.5 },
   ...both((n) => [
     { move: `pauldron${n}`, by: "turn", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: ["head", "chest", "shell", `shoulder${n}`, `elbow${n}`, ...(n === "R" ? ["blade", "gun"] : ["hipL", "kneeL", "skirtSL"])], limit: 0.5 },
-    { move: `pauldron${n}`, by: "slide", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: [`shoulder${n}`, `elbow${n}`, "head", "chest", "shell", `pack${n}`, ...(n === "R" ? ["blade", "gun"] : ["hipL", "kneeL", "skirtSL"])], limit: 2 },
-    { move: `sail${n}`, by: "turn", with: [`sail${n}`, `jib${n}`, `motor${n}`], from: ["head", "chest", `pauldron${n}`, `shoulder${n}`, `elbow${n}`, `hip${n}`, `knee${n}`], limit: 0.6 },
+    { move: `pauldron${n}`, by: "slide", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: [`shoulder${n}`, `elbow${n}`, "head", "chest", "shell", `pack${n}`, ...(n === "R" ? ["blade", "gun", "bugle"] : ["hipL", "kneeL", "skirtSL", "piper"])], limit: 2 },
+    { move: `sail${n}`, by: "turn", with: [`sail${n}`, `jib${n}`, `motor${n}`], from: ["head", "chest", `pauldron${n}`, `shoulder${n}`, `elbow${n}`, `hip${n}`, `knee${n}`], limit: 0.85 },
     { move: `gaiter${n}`, by: "lift", with: [`gaiter${n}`], from: [`ankle${n}`, `toe${n}`], limit: 0.9 },
     { move: `toe${n}`, by: "turn", with: [`toe${n}`], from: [`knee${n}`, `gaiter${n}`], limit: 0.7 },
     { move: `jib${n}`, by: "turn", with: [`jib${n}`], from: [`sail${n}`], limit: 0.3 },
@@ -288,10 +288,10 @@ export const RULES: readonly Rule[] = [
   { move: "fan", by: "turn", with: ["fan", "index"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 0.4 },
   { move: "rack", by: "turn", with: ["rack"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "hipL", "hipR"], limit: 0.6 },
   { move: "shell", by: "turn", with: ["shell"], from: ["chest", "head", "pauldronL", "pauldronR", "shoulderL", "shoulderR"], limit: 0.5 },
-  { move: "bugle", by: "turn", with: ["bugle"], from: ["chest", "head", "pauldronR", "shoulderR", "elbowR"], limit: 0.4 },
-  { move: "piper", by: "turn", with: ["piper"], from: ["chest", "head", "pauldronL", "shoulderL", "elbowL", "bugle"], limit: 0.4 },
-  { move: "piper", by: "slide", with: ["piper"], from: ["pauldronL", "chest"], limit: 0.8 },
-  { move: "tailA", by: "turn", with: ["tailA", "tailB"], from: ["head", "chest"], limit: 0.5 },
+  { move: "bugle", by: "turn", with: ["bugle"], from: ["chest", "head", "pauldronR", "shoulderR", "elbowR"], limit: 0.7 },
+  { move: "piper", by: "turn", with: ["piper"], from: ["chest", "head", "pauldronL", "shoulderL", "elbowL", "bugle"], limit: 0.7 },
+  { move: "piper", by: "slide", with: ["piper"], from: ["pauldronL", "chest", "head"], limit: 1.4 },
+  { move: "tailA", by: "turn", with: ["tailA", "tailB"], from: ["head", "chest"], limit: 0.85 },
   { move: "tailB", by: "turn", with: ["tailB"], from: ["chest"], limit: 0.9 },
   { move: "hoistA", by: "turn", with: ["hoistA", "hoistB", "hoistC"], from: ["chest", "pauldronL", "shoulderL", "elbowL", "skirtSL"], limit: 0.8 },
   { move: "hoistB", by: "turn", with: ["hoistB", "hoistC"], from: ["elbowL", "skirtSL", "hipL", "kneeL"], limit: 0.9 },
@@ -321,6 +321,8 @@ interface Fix {
   rest: Quaternion;
   place: Vector3;
   chase: number;
+  jam: number;
+  calm: number;
   tasks: Task[];
 }
 interface Held {
@@ -335,14 +337,20 @@ interface Task {
 }
 
 const RELAX = [0.4, 0.15] as const;
+const AFRESH = [[1, 0.7], [0.3, 0.95]] as const;
+const CALM = 10;
 const FREE = 0.02;
+const JAM = 8;
+const SLIP = 0.16;
 const CHASE = 0.62;
 const SNUG = /^(pack|sail|lens|fan|rack|shell|bugle|piper|tail|hoist|skirtB|boom|float)/;
-const LOOSE = /^(pauldron|skirt|gaiter|jib|pack|toe|bob|tail)/;
+const LOOSE = /^(pauldron|skirt|gaiter|jib|pack|toe|bob|tail|piper)/;
+const ARM = /^(shoulder|elbow)/;
 const BEND = 0.4;
 const SHIFT = 0.45;
 const LAG = 0.08;
 const NONE = new Quaternion();
+const sizeOf = (x: Fix): number => x.turn.angleTo(NONE) + x.move.length();
 const HELD: Record<string, readonly string[]> = { wristR: ["blade", "gun", "long", "short", "flagR"], wristL: ["pole", "flagL", "gunL"], floatR: ["floatR"], floatL: ["floatL"] };
 
 export class Clearance {
@@ -371,7 +379,7 @@ export class Clearance {
     const fixOf = (bone: Bone): Fix => {
       let fix = this.fixes.find((x) => x.bone === bone);
       if (!fix) {
-        fix = { bone, turn: new Quaternion(), move: new Vector3(), shown: new Quaternion(), slid: new Vector3(), rest: new Quaternion(), place: new Vector3(), chase: LOOSE.test(bone.name) ? 0.85 : CHASE, tasks: [] };
+        fix = { bone, turn: new Quaternion(), move: new Vector3(), shown: new Quaternion(), slid: new Vector3(), rest: new Quaternion(), place: new Vector3(), chase: LOOSE.test(bone.name) ? 0.85 : CHASE, jam: 0, calm: 0, tasks: [] };
         this.fixes.push(fix);
       }
       return fix;
@@ -546,7 +554,7 @@ export class Clearance {
     root.updateMatrixWorld(true);
     for (const { fix, level } of this.hands) fix.bone.getWorldQuaternion(level);
     for (const x of this.fixes) {
-      const big = x.turn.angleTo(NONE) + x.move.length() > FREE;
+      const big = sizeOf(x) > FREE;
       if (!big) {
         x.turn.identity();
         x.move.set(0, 0, 0);
@@ -574,19 +582,89 @@ export class Clearance {
   }
 
   private relax(x: Fix, floor: number): void {
-    if (x.turn.angleTo(NONE) + x.move.length() <= FREE) return;
+    const size = sizeOf(x);
+    if (size <= FREE) {
+      x.jam = 0;
+      return;
+    }
     const turn = x.turn.clone();
     const move = x.move.clone();
-    for (const k of RELAX) {
+    const ease = (k: number): void => {
       x.turn.copy(turn).slerp(NONE, k);
       x.move.copy(move).multiplyScalar(1 - k);
       this.keepLevel(x);
       this.pose(x);
-      if (this.clear(x, floor)) return;
+    };
+    if (x.jam < 0) return ease(Math.min(1, Math.min(SLIP, 0.04 * -x.jam--) / size));
+    for (const k of RELAX) {
+      ease(k);
+      if (!this.clear(x, floor)) continue;
+      x.jam = 0;
+      return;
     }
-    x.turn.copy(turn);
-    x.move.copy(move);
-    this.pose(x);
+    if (!ARM.test(x.bone.name) && ++x.jam % JAM === 0) {
+      ease(1);
+      if (this.clear(x, floor)) x.jam = -1;
+      else if (x.chase > CHASE) {
+        ease(0);
+        const deep = Math.max(0.03, this.worst(x, floor));
+        for (const [k, less] of AFRESH) {
+          if (k === 1 && !x.bone.name.startsWith("pauldron")) continue;
+          ease(k);
+          for (let n = 0; n < 2; n++) for (const t of x.tasks) this.shove(t);
+          if (sizeOf(x) > size * less || this.worst(x, floor) > deep) continue;
+          if (k < 1) x.jam--;
+          else x.calm = CALM;
+          return;
+        }
+      }
+    }
+    ease(0);
+  }
+
+  private worst(x: Fix, floor: number): number {
+    const hand = this.hands.find((h) => h.fix === x);
+    let deep = hand ? Math.max(...hand.held.map((o) => this.low(o, floor))) : 0;
+    for (const t of x.tasks) for (const o of t.pairs) deep = Math.max(deep, this.probe(o) - Math.max(0, o.slack));
+    return deep;
+  }
+
+  private shove(t: Task): boolean {
+    const loose = t.fix.chase > CHASE;
+    const most = t.by === "turn" ? BEND : loose ? SHIFT * 2 : SHIFT;
+    let spent = 0;
+    let moved = false;
+    for (let n = 0; n < (loose ? 5 : 3) && spent < most; n++) {
+      let worst = 0;
+      for (const x of t.pairs) {
+        const d = this.probe(x) - Math.max(0, x.slack);
+        if (d <= worst) continue;
+        worst = d;
+        this.pivot.copy(this.hitP);
+        this.axis.copy(this.hitN);
+      }
+      if (worst < 0.03) break;
+      const b = t.fix.bone;
+      if (t.by === "turn") {
+        const step = this.swivel(t.fix, this.pivot, this.axis, worst, most - spent);
+        if (!step) break;
+        spent += step;
+      } else {
+        const step = Math.min(worst, most - spent);
+        spent += step;
+        if (t.by === "lift") this.c.set(0, step, 0);
+        else {
+          b.parent!.getWorldQuaternion(this.q2);
+          this.c.copy(this.axis).applyQuaternion(this.q2.invert()).multiplyScalar(step);
+        }
+        t.fix.move.add(this.c);
+        b.position.add(this.c);
+        b.updateMatrixWorld(true);
+      }
+      moved = true;
+    }
+    this.bound(t);
+    return moved;
   }
 
   private keepLevel(fix: Fix): void {
@@ -604,52 +682,22 @@ export class Clearance {
       let moved = false;
       if (round === 0) this.lift(floor);
       for (const t of this.tasks) {
-        let spent = 0;
-        const loose = t.fix.chase > CHASE;
+        if (t.fix.jam < 0) continue;
         this.keepLevel(t.fix);
         if (this.hands.some((x) => x.fix === t.fix)) {
           t.fix.bone.quaternion.copy(t.fix.rest).premultiply(t.fix.turn);
           t.fix.bone.updateMatrixWorld(true);
         }
-        const most = t.by === "turn" ? BEND : loose ? SHIFT * 2 : SHIFT;
-        for (let n = 0; n < (loose ? 5 : 3) && spent < most; n++) {
-          let worst = 0;
-          for (const x of t.pairs) {
-            const d = this.probe(x) - Math.max(0, x.slack);
-            if (d <= worst) continue;
-            worst = d;
-            this.pivot.copy(this.hitP);
-            this.axis.copy(this.hitN);
-          }
-          if (worst < 0.03) break;
-          const b = t.fix.bone;
-          if (t.by === "turn") {
-            const step = this.swivel(t.fix, this.pivot, this.axis, worst, most - spent);
-            if (!step) break;
-            spent += step;
-          } else {
-            const step = Math.min(worst, most - spent);
-            spent += step;
-            if (t.by === "lift") this.c.set(0, step, 0);
-            else {
-              b.parent!.getWorldQuaternion(this.q2);
-              this.c.copy(this.axis).applyQuaternion(this.q2.invert()).multiplyScalar(step);
-            }
-            t.fix.move.add(this.c);
-            b.position.add(this.c);
-            b.updateMatrixWorld(true);
-          }
-          moved = true;
-        }
-        this.bound(t);
+        if (this.shove(t)) moved = true;
       }
       if (!moved) break;
     }
     this.lift(floor);
     for (const x of this.fixes) {
       const gap = x.shown.angleTo(x.turn);
-      x.shown.slerp(x.turn, Math.max(x.chase, 1 - LAG / Math.max(LAG, gap)));
-      x.slid.lerp(x.move, x.chase);
+      const slow = x.calm > 0 && x.calm-- > 0;
+      x.shown.slerp(x.turn, slow ? 0.25 : Math.max(x.chase, 1 - LAG / Math.max(LAG, gap)));
+      x.slid.lerp(x.move, slow ? 0.25 : x.chase);
       this.keepLevel(x);
       x.bone.quaternion.copy(x.rest).premultiply(x.shown);
       x.bone.position.copy(x.place).add(x.slid);

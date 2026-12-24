@@ -1,4 +1,4 @@
-import { applyHit, setState } from "../src/sim/hit.ts";
+import { type Hit, applyHit, setState } from "../src/sim/hit.ts";
 import { BTN, packPad } from "../src/sim/input.ts";
 import { ST, type Fighter, type MatchSetup, type SimEvent, type World, createWorld } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
@@ -69,14 +69,14 @@ export const setupOf = (seed: number): MatchSetup => ({
   stage: seed % 3, seed, slots: [0, 1, 2, 3].map((i) => ({ machine: (seed * 7 + i * 3 + (seed >> i)) % MACHINES.length, burst: ((seed + i) % 4) as BurstId })),
 });
 
-export function struck(w: World, me: Fighter, foe: Fighter, hit: HitKind, dx: number, dz: number, melee: boolean, y = 0): void {
+export function struck(w: World, me: Fighter, foe: Fighter, hit: HitKind, dx: number, dz: number, melee: boolean, y = 0, more: Partial<Hit> = {}): void {
   if (y) {
     Object.assign(me, { y, grounded: 0 });
     setState(me, ST.fall);
   }
   applyHit(w, {
     victim: me, attacker: foe, dmg: 1, corr: 0, down: 0, hit, flinch: 1, slow: 0, fromX: me.x - dx * 20, fromZ: me.z - dz * 20, above: false, dirX: dx, dirZ: dz, push: 1.2, lift: hit === "hard" ? -0.6 : 0.8,
-    melee, rate: 1, heavy: false, remote: false, source: "", shot: 0, x: me.x, y: 9, z: me.z,
+    melee, rate: 1, heavy: false, remote: false, source: "", shot: 0, x: me.x, y: 9, z: me.z, ...more,
   });
 }
 

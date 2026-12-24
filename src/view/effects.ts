@@ -1,5 +1,6 @@
 import { Group, type Scene, Vector3 } from "three/webgpu";
 import { share } from "../mech/craft.ts";
+import { helpless } from "../sim/rouse.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Fighter, type SimEvent, UKEMI, type World, aimedAt, alive, bySlot, spec } from "../sim/state.ts";
 import { CARDS, type Look, SYSTEM, bladed } from "../tuning.ts";
@@ -51,6 +52,7 @@ const muzzlesOf = (source: string): readonly string[] | undefined => {
 };
 const QUIET = new Set<Look>(["drone", "wall", "mine", "lens", "dart", "fog", "barnacle", "pool"]);
 const FOAM: V = [1.9, 1.95, 1.9];
+const STEAM: V = [0.95, 0.92, 0.88];
 const MIRE: V = lin(0xf2a900);
 const SLIP: V = lin(0x18b39a);
 const PRISM: V = lin(0xffc21e);
@@ -358,10 +360,10 @@ export class Effects {
       const [tx, tz] = [f.x - by.x, f.z - by.z];
       const far = Math.hypot(tx, tz) || 1;
       actor.hit(tx / far, tz / far, 0.7 * k, at);
-      const [s, c] = [Math.sin(f.yaw), Math.cos(f.yaw)];
-      const ahead = (tx / far) * s + (tz / far) * c;
-      let lean = (tx / far) * c - (tz / far) * s;
+      const { ahead, across } = actor.motion.blow;
+      let lean = across;
       if (melee) {
+        const [s, c] = [Math.sin(f.yaw), Math.cos(f.yaw)];
         const cut = this.cutOf(striker, tx / far, tz / far);
         lean = Math.max(-1, Math.min(1, (cut[0] * c - cut[2] * s) * 1.5));
         striker?.motion.kick("chestY", -5 * lean);
@@ -719,7 +721,7 @@ export class Effects {
       const k = 1 - (f.y - g) / 14;
       kit.puffs([f.x + kit.r(1.4), g, f.z + kit.r(1.4)], 3, { stage, size: 2.4 * k + 0.5, speed: 0.7, alpha: 0.5 * k, life: 32, ring: 1.6 });
     }
-    if (f.st === ST.knock && w.frame % 3 === 0) kit.clouds.add({ at: [f.x, f.y + 8, f.z], size: 2.1, grow: 0.08, tint: ASH, alpha: 0.5, life: 32 });
+    if (f.st === ST.knock) this.thrown(w, f, a, g);
     if (alive(f) && f.hp / f.hpMax < 0.3) {
       if (w.frame % 5 === 0) kit.clouds.add({ at: [f.x + kit.r(1.4), f.y + kit.r(13, 8), f.z + kit.r(1.4)], vel: [0, 0.14, 0], size: 1.1, grow: 0.06, tint: SOOT, alpha: 0.6, life: 44, lift: 0.002, from: 6 });
       if (w.frame % 23 === 0) kit.sparks([f.x + kit.r(1.4), f.y + kit.r(13, 6), f.z + kit.r(1.4)], 5, 0.9, { life: 16, size: 0.1, floor: g });
@@ -733,6 +735,27 @@ export class Effects {
     }
     this.sand.tick(stage, a.slot, this.keel(f, a, g));
     this.wake(w, f, a);
+  }
+
+  private thrown(w: World, f: Fighter, a: Actor, g: number): void {
+    const { kit } = this;
+    const { awake } = a.motion;
+    if (helpless(f)) {
+      a.place(w, f, 1);
+      for (const n of ["@head", "@toeR"]) kit.clouds.add({ at: xyz(a.point(n)), size: 1.25, grow: 0.06, tint: SOOT, alpha: 0.42, life: 26, from: 6 });
+      if (w.frame % 4 === 0) kit.sparks(xyz(a.point(LIMBS[(w.frame >> 2) % LIMBS.length]!)), 4, 0.6, { life: 16, size: 0.13, floor: g });
+      return;
+    }
+    if (!awake && w.frame % 3 === 0) kit.clouds.add({ at: [f.x, f.y + 8, f.z], size: 1.9, grow: 0.08, tint: ASH, alpha: 0.45, life: 32 });
+    if (!awake || awake > 12 || f.stop) return;
+    a.place(w, f, 1);
+    for (const { at, dir, bone } of a.rig.model.nozzles.filter((z) => z.group === "back" && !z.craft)) {
+      const b = a.rig.bones[bone]!;
+      const p = xyz(b.localToWorld(new Vector3(...at)));
+      const way = new Vector3(...dir).normalize().transformDirection(b.matrixWorld);
+      if (awake === 1) kit.glows.add(GLOW.star, { at: p, vel: [f.vx, f.vy, f.vz], size: 4.2, color: [7, 5.2, 3], life: 6, hold: 0.5, front: 2 });
+      if (awake % 2) kit.clouds.add({ at: p, vel: [way.x * 1.5 + f.vx, way.y * 1.5 + f.vy, way.z * 1.5 + f.vz], size: 0.9, grow: 0.2, tint: STEAM, alpha: 0.5 - awake * 0.03, life: 18, drag: 0.86 });
+    }
   }
 
   private part(w: World, f: Fighter, a: Actor, { left, docked, away }: Floats): void {
@@ -847,7 +870,7 @@ export class Effects {
     const { beams, trails, arcs, sides } = this.kit;
     const heat = Math.max(0, a.motion.cur.heat);
     const boat = a.rig.model.craft ? f.fold / SYSTEM.morph.fold : 0;
-    const flare = flareOf(f);
+    const flare = f.st === ST.knock ? mix(2.3, 1, clamp((a.motion.awake - 3) / 9, 0, 1)) : flareOf(f);
     const tint = f.burstLeft > 0 ? BURST_TINT[f.burstType]! : JET;
     const n = new Vector3();
     a.rig.model.nozzles.forEach((z, i) => {

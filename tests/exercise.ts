@@ -1,5 +1,5 @@
 import { CARDS, MACHINES, SYSTEM, type ActionDef, type HitKind, type MoveCard, derived, isMelee, trunk } from "../src/tuning.ts";
-import { endAction, setState } from "../src/sim/hit.ts";
+import { type Hit, endAction, setState } from "../src/sim/hit.ts";
 import { ST, type Fighter, type World, meleeOf } from "../src/sim/state.ts";
 import { close, opensAt, press, ready, rig, struck as strike } from "./drive.ts";
 
@@ -22,11 +22,17 @@ function settle(f: Fighter, z: number, yaw: number): void {
 export function exercise(machine: number, look: Look): void {
   const r = rig([machine, null, machine === 1 ? 0 : 1, null], { dist: 70 });
   const [me, foe] = r.w.fighters as [Fighter, Fighter];
-  const struck = (hit: HitKind, dx: number, dz: number, melee: boolean, y = 0): void => strike(r.w, me, foe, hit, dx, dz, melee, y);
   let n = 0;
+  let drill = "";
+  const struck = (hit: HitKind, dx: number, dz: number, melee: boolean, y = 0, more?: Partial<Hit>): void => {
+    if (!n) run(drill, ["5*4"]);
+    strike(r.w, me, foe, hit, dx, dz, melee, y, more);
+    look(r.w, me, drill, n++);
+  };
   const run = (name: string, scripts: (string | undefined)[], rest = 0): void => r.play(scripts, rest, (w) => look(w, me, name, n++));
   const beat = (name: string, dist: number, script: string | (() => string), rest = 24, reply?: string): void => {
     n = 0;
+    drill = name;
     r.w.shots = [];
     r.w.assists = [];
     settle(me, dist / 2, Math.PI);
@@ -109,6 +115,12 @@ export function exercise(machine: number, look: Look): void {
       struck(hit, dx, dz, hit !== "pull");
       return side === "left" ? "5*100 C*3" : side === "front" ? "5*30 6C*4" : side === "back" ? "5*100 6*3" : "5";
     }, hit === "stagger" ? 50 : hit === "stun" || hit === "pull" ? 95 : side === "right" ? 90 : 50);
+  }
+  for (const [name, push, lift, down] of [["forced", 2.8, 0.7, 5], ["launched", 0.3, 1.9, 0], ["hurled", 2.2, 1.2, 0]] as const) for (const dz of [1, -1]) {
+    beat(`${name} ${dz > 0 ? "front" : "back"}`, 60, () => {
+      struck("hard", 0, dz, true, 0, { push, lift, down });
+      return "5";
+    }, 110);
   }
   for (const [name, y] of [["low", 0], ["high", 20]] as const) for (const d of ["5", "8", "6"]) {
     beat(`recover ${name} ${d}`, 60, "5*8", 0);

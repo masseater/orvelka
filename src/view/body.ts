@@ -151,7 +151,7 @@ export class Body {
     const root = b["root"]!;
     const prop = (this.style.prop ?? 0) * ease((p.tumble - 1.1) / 0.4) * clamp(p.sink, 0, 1);
     const q = root.quaternion.setFromAxisAngle(Y, p.spin);
-    q.multiply(new Quaternion().setFromAxisAngle(X, prop - p.tumble)).multiply(new Quaternion().setFromAxisAngle(Z, p.cart));
+    q.multiply(new Quaternion().setFromAxisAngle(X, prop - p.tumble)).multiply(new Quaternion().setFromAxisAngle(Z, p.cart)).multiply(new Quaternion().setFromAxisAngle(Y, p.screw));
     root.position.set(0, this.hub, 0).sub(new Vector3(0, this.hub, 0).applyQuaternion(q));
     root.position.y -= (this.hub - lie - 0.2) * clamp(p.sink, 0, 1.05);
     b["pelvis"]!.position.copy(this.rest["pelvis"]!).add(new Vector3(p.px, p.py + thud * 0.35, p.pz));

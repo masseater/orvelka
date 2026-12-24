@@ -10,10 +10,10 @@ const { popUp } = SYSTEM.react;
 
 const LYING: Part = { pitch: 0, roll: 0, yaw: 0, py: 0, waistX: 0.02, chestX: 0.06, headX: -0.12, headY: 0.35, headZ: 0.1, ...armR([-0.25, 0.95, -0.45]), ...armL([-0.15, 1.15, -0.35]), ...legs([0.35, 0.55, 0.45, 0.24, 0.2], [0.06, 0.16, 0.5, 0.2, 0.25]), sail: 0.9, sailUp: 0.2 };
 const FACE: Part = { pitch: 0, roll: 0, yaw: 0, py: 0, waistX: -0.04, chestX: -0.06, headX: -0.4, headY: 0.7, ...armR([-1.7, 1.0, -0.7]), ...armL([-0.4, 0.9, -0.5]), ...legs([-0.02, 0.1, 1.1, 0.18, 0.2], [0.25, 0.6, 1.0, 0.26, 0.25]), sail: 0.35, sailBack: 0.2 };
-const TUCK: Part = { waistX: 0.5, chestX: 0.55, headX: 0.3, ...legs([1.7, 2.0, 0.6, 0.14], [1.45, 1.95, 0.6, 0.16]), ...armR([-0.5, 0.25, -1.7]), ...armL([-0.5, 0.25, -1.7]), sail: 0.1, sailBack: 0.4 };
-const OPEN: Part = { pitch: -0.04, waistX: -0.14, chestX: -0.3, headX: 0.26, ...legs([0.66, 1.0, 0.7, 0.36, 0.3], [-0.14, 0.75, 0.85, 0.38, 0.2]), ...armR([0.35, 1.2, -0.55]), ...armL([0.35, 1.25, -0.5]), sail: 1.1, sailUp: 0.9, sailBack: -0.2 };
-const WHEEL: Part = { pitch: 0, waistX: 0.02, chestX: -0.06, headX: 0.1, ...legs([0.16, 0.3, 0.95, 0.56, 0.1], [-0.06, 0.45, 0.95, 0.52, 0.1]), ...armR([-0.1, 1.75, -0.3]), ...armL([-0.1, 1.8, -0.25]), sail: 0.5, sailBack: 0.3 };
-const ARCH: Part = { pitch: 0, waistX: -0.2, chestX: -0.36, headX: -0.3, ...legs([-0.1, 0.4, 1.0, 0.08], [0.08, 0.6, 1.0, 0.1]), ...armR([-2.3, 0.55, -0.45]), ...armL([-2.5, 0.55, -0.35]), sail: 0.6, sailBack: 0.2 };
+export const TUCK: Part = { waistX: 0.5, chestX: 0.55, headX: 0.3, ...legs([1.7, 2.0, 0.6, 0.14], [1.45, 1.95, 0.6, 0.16]), ...armR([-0.5, 0.25, -1.7]), ...armL([-0.5, 0.25, -1.7]), sail: 0.1, sailBack: 0.4 };
+export const OPEN: Part = { pitch: -0.04, waistX: -0.14, chestX: -0.3, headX: 0.26, ...legs([0.66, 1.0, 0.7, 0.36, 0.3], [-0.14, 0.75, 0.85, 0.38, 0.2]), ...armR([0.35, 1.2, -0.55]), ...armL([0.35, 1.25, -0.5]), sail: 1.1, sailUp: 0.9, sailBack: -0.2 };
+export const WHEEL: Part = { pitch: 0, waistX: 0.02, chestX: -0.06, headX: 0.1, ...legs([0.16, 0.3, 0.95, 0.56, 0.1], [-0.06, 0.45, 0.95, 0.52, 0.1]), ...armR([-0.1, 1.75, -0.3]), ...armL([-0.1, 1.8, -0.25]), sail: 0.95, sailUp: 0.35, sailBack: 0.3 };
+export const ARCH: Part = { pitch: 0, waistX: -0.2, chestX: -0.36, headX: -0.3, ...legs([-0.1, 0.4, 1.0, 0.08], [0.08, 0.6, 1.0, 0.1]), ...armR([-2.3, 0.55, -0.45]), ...armL([-2.5, 0.55, -0.35]), sail: 1.0, sailUp: 0.4, sailBack: 0.3 };
 const DIVE: Part = { pitch: 0.72, waistX: 0.05, chestX: -0.14, headX: -0.5, ...legs([-0.36, 0.3, 1.0, 0.12], [0.6, 1.5, 0.6, 0.12]), ...armR([0.45, 0.6, -0.7]), ...armL([-1.0, 0.5, -0.5]), sail: 0.5, sailBack: 0.5 };
 
 const still = (w: Way): boolean => w.x === 0 && w.z === 0;

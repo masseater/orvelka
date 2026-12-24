@@ -1,8 +1,8 @@
-import { parse, ready, rig } from "../../tests/drive.ts";
+import { parse, ready, rig, struck } from "../../tests/drive.ts";
 import { NEUTRAL } from "../sim/input.ts";
-import { type Fighter, spec, stageOf } from "../sim/state.ts";
+import { type Fighter, type World, spec, stageOf } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
-import { CARDS, type MoveCard, derived, isMelee } from "../tuning.ts";
+import { CARDS, type HitKind, type MoveCard, derived, isMelee } from "../tuning.ts";
 
 export const MASH = Array.from({ length: 9 }, () => "5B 5*9").join(" ");
 
@@ -59,4 +59,10 @@ export function pick(machine: number, script: (f: Fighter) => string, o: { dist:
     stepWorld(w, [words[t]!, NEUTRAL, NEUTRAL, NEUTRAL]);
   }
   return [...new Set(out)];
+}
+
+export function strike(w: World, me: Fighter, how: string | null, by = 2): void {
+  if (!how) return;
+  const [hit, y = 0, dx = 0, dz = 1, push = 1.2, lift = hit === "hard" ? -0.6 : 0.8, down = 0] = how.split(",").map((v, i) => (i ? Number(v) : v)) as [HitKind, ...number[]];
+  struck(w, me, w.fighters.find((o) => o.slot === by)!, hit, dx, dz, false, y, { push, lift, down });
 }

@@ -1,5 +1,5 @@
 export const CHANNELS = [
-  "py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "spin", "sink",
+  "py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "spin", "screw", "sink",
   "waistX", "waistY", "waistZ", "chestX", "chestY", "chestZ", "headX", "headY", "headZ",
   "rx", "ry", "rz", "re", "rt", "rw", "rwy", "rg", "rf",
   "lx", "ly", "lz", "le", "lt", "lw", "lwy", "lg", "lf",

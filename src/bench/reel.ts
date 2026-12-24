@@ -1,18 +1,18 @@
-import { close, parse, rig, struck } from "../../tests/drive.ts";
+import { close, parse, rig } from "../../tests/drive.ts";
 import { crew } from "../app/foundry.ts";
 import { refine } from "../mech/index.ts";
 import { stock } from "../mech/munition.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { STAGES } from "../sim/stage.ts";
 import { stepWorld } from "../sim/world.ts";
-import { type BurstId, CARDS, type HitKind, MACHINES, derived } from "../tuning.ts";
+import { type BurstId, CARDS, MACHINES, derived } from "../tuning.ts";
 import { Hud } from "../ui/hud.ts";
 import { loadTypeface } from "../ui/typeface.ts";
 import { BattleView } from "../view/battle.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { plumes } from "../view/plume.ts";
 import { Album, screen } from "./album.ts";
-import { during, open } from "./pick.ts";
+import { during, open, strike } from "./pick.ts";
 
 export async function reel(q: URLSearchParams): Promise<void> {
   const num = (k: string, v: number): number => Number(q.get(k) ?? v);
@@ -41,7 +41,6 @@ export async function reel(q: URLSearchParams): Promise<void> {
   const me = w.fighters[0]!;
   let words = parse(`5*${warm}`);
   const foe = parse(q.get("foe") ?? "5*1");
-  const [hit, high, dx, dz] = (q.get("struck") ?? "").split(",");
   let n = 0;
   const air = num("air", 0);
   if (air) words = parse(`5C*${air} 5*${Math.max(2, warm - air)}`);
@@ -49,8 +48,11 @@ export async function reel(q: URLSearchParams): Promise<void> {
   for (let t = 0; n < count && t < 1200; t++) {
     if (t === words.length && !q.has("in")) words = words.concat(parse(card ? `${open(me, card)} 5*300` : "5*300"));
     else if (t === warm && q.has("in")) words = words.slice(0, warm).concat(parse(q.get("in")!));
-    if (t === warm && hit) struck(w, me, w.fighters.find((o) => o.slot === 2)!, hit as HitKind, Number(dx ?? 0), Number(dz ?? 1), false, Number(high ?? 0));
     stepWorld(w, [words[t] ?? NEUTRAL, NEUTRAL, foe[t] ?? NEUTRAL, NEUTRAL]);
+    if (t === warm) {
+      strike(w, me, q.get("struck"));
+      strike(w, w.fighters.find((o) => o.slot === 2)!, q.get("hurt"), 0);
+    }
     view.tick();
     hud.tick(w);
     if (card && zero === 9999 && during(me, card)) zero = t;

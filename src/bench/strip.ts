@@ -1,13 +1,13 @@
 import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry } from "three/webgpu";
-import { parse, rig, struck } from "../../tests/drive.ts";
+import { parse, rig } from "../../tests/drive.ts";
 import { mechOf, refine } from "../mech/index.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { type Fighter, ST } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
-import { type HitKind, MACHINES } from "../tuning.ts";
+import { MACHINES } from "../tuning.ts";
 import { Motion } from "../view/motion.ts";
 import type { ShowName } from "../view/shows.ts";
-import { pick, scriptOf } from "./pick.ts";
+import { pick, scriptOf, strike } from "./pick.ts";
 import { createRig } from "../view/rig.ts";
 import { STUDIO, sunLight } from "../view/sky.ts";
 import { studio } from "./album.ts";
@@ -46,8 +46,6 @@ export async function strip(q: URLSearchParams): Promise<void> {
     Object.assign(f, { target: -1, st: down ? ST.land : ST.ground, sf: down ? t : t - kneel, sd: down ? 38 : 0, vy: down && !t ? -1.6 : 0 });
     motion.show = down ? null : { name: show!, t: show === "enter" ? t - kneel : t };
   };
-  const [hit, y, dx, dz] = (q.get("struck") ?? "").split(",");
-  if (hit) struck(w, f, prey, hit as HitKind, Number(dx ?? 0), Number(dz ?? 1), false, Number(y ?? 0));
   let n = 0;
   const last = Math.max(...times);
   for (let t = 0; t <= last; t++) {
@@ -98,6 +96,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
     }
     if (show) act(t);
     else stepWorld(w, [inputs[t] ?? NEUTRAL, NEUTRAL, foe[t] ?? NEUTRAL, NEUTRAL]);
+    if (!t) strike(w, f, q.get("struck"));
     const other = pal ? (slot: number): Motion | undefined => (slot === prey.slot ? pal : slot === f.slot ? motion : undefined) : undefined;
     motion.tick(w, f, other);
     pal?.tick(w, prey, other);

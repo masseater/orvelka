@@ -3,6 +3,7 @@ import { flat, recover, rise, settled } from "./downed.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
 import { type Ctx, type Plan, type Way, add, blend, drift, over, put, skid } from "./parts.ts";
 import { type Channel, type Part, type Pose, type Style, armL, armR, feet, legs } from "./pose.ts";
+import { fling } from "./thrown.ts";
 
 const TAU = Math.PI * 2;
 const FEET: readonly Channel[] = ["Lx", "Lz", "Lp", "Lk", "Rx", "Rz", "Rp", "Rk"];
@@ -271,28 +272,6 @@ const hang = (p: Pose, c: Ctx, tip: number): Plan => {
     ...legs([clamp(-tip, -0.3, 1.5) + 0.3 + 0.1 * n(6, 1), 0.8, 0.8, 0.16, 0.1], [clamp(-tip, -0.3, 1.5) + 0.1 + 0.1 * n(5.3, 2), 0.95, 0.9, 0.2, 0.1]), sail: 0.5, sailUp: 0.3,
   });
   return { foot: "free", stiff: 20, arms: 12, pace: 8, slack: 9, look: 0, limp: 1 };
-};
-
-const fling = (p: Pose, c: Ctx): Plan => {
-  const { sf, blow: z } = c;
-  const face = z.ahead > 0.25 ? -1 : 1;
-  const roll = ease(sf / 24);
-  const late = ease((sf - 3) / 9);
-  const long = clamp((sf - 26) / 60, 0, 1);
-  const flail = Math.sin(sf * 0.21) * late;
-  const flail2 = Math.sin(sf * 0.17 + 1.3) * late;
-  const over = Math.abs(c.from.tumble) > 1.7 && c.from.st === ST.stun;
-  p.tumble = over ? mix(c.from.tumble, Math.sign(c.from.tumble) * 4.71, ease(sf / 22)) : face * (0.32 + 1.18 * roll + long * 0.35);
-  p.spin = -(z.across || 0.35) * (0.9 * ease(sf / 34) + long * 0.8);
-  p.cart = -z.across * 0.5 * Math.sin(Math.min(1, sf / 30) * Math.PI) + 0.12 * Math.sin(sf * 0.08);
-  p.sink = ease(sf / 18);
-  put(p, {
-    pitch: 0, roll: 0, yaw: 0, py: 0,
-    waistX: face * mix(-0.3, 0.16, late), chestX: face * mix(-0.45, 0.3, late) + 0.08 * flail, chestY: 0.22 * flail2, headX: face * mix(0.7, -0.4, late) + 0.16 * flail, headZ: 0.2 * flail2,
-    ...armR([face * mix(0.5, -1.1, late) + 0.35 * flail, 0.95 + 0.25 * flail2, -0.55 - 0.3 * flail, 0.2 * flail2]), ...armL([face * mix(0.4, -0.85, late) - 0.35 * flail2, 1.05 - 0.25 * flail, -0.6 + 0.3 * flail2, -0.2 * flail]),
-    ...legs([0.75 + 0.3 * flail, 0.95 - 0.35 * flail, 0.45, 0.28], [0.3 - 0.3 * flail2, 1.15 + 0.35 * flail2, 0.55, 0.32]), sail: 0.7, sailUp: 0.55,
-  });
-  return { foot: "free", stiff: sf < 6 ? 34 : 14, arms: sf < 6 ? 22 : 10, pace: 8, slack: 9, look: 0, limp: 1 };
 };
 
 const blast = (p: Pose, c: Ctx): Plan => {

@@ -159,9 +159,10 @@ export class BattleView {
     const enters = staging.enters;
     this.viewers.forEach((v, i) => {
       const f = bySlot(w, v.slot)!;
-      const { model } = this.actors.find((q) => q.slot === v.slot)!.rig;
+      const { rig: { model }, motion } = this.actors.find((q) => q.slot === v.slot)!;
       v.follow.crest = crestOf(model);
       v.follow.deck = deckOf(model);
+      v.follow.lay = motion.p.sink;
       if (enters) v.follow.reset();
       const at = staging.focus(i);
       if (at) v.follow.rattle(this.effects.shakes, at, -9);

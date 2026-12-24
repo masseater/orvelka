@@ -29,6 +29,7 @@ const BACK = 24;
 const SWEEP = 8.5 * RAD;
 const HANG = 14;
 const LAND = 1.5;
+const LONG = 9.5;
 const AFLOAT = { reach: 0.17, low: 0.08, hang: 3.4 };
 
 const DIALS = ["dolly", "orbit", "rise", "fov", "roll", "focus", "hang", "on", "solo"] as const;
@@ -51,6 +52,7 @@ interface State {
   lift: number;
   hang: number;
   sail: number;
+  lay: number;
   near: number;
   tx: number;
   ty: number;
@@ -102,7 +104,7 @@ function clear(f: Fighter, t: Fighter, yaw: number, far: number): number {
 
 export class Follow {
   readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.6, 5200);
-  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 };
+  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 };
   private prev: State = { ...this.cur };
   private dial: Dials = { ...REST };
   private past: Dials = { ...REST };
@@ -120,6 +122,7 @@ export class Follow {
   shake = 1;
   crest = 19;
   deck = 19;
+  lay = 0;
 
   tick(stage: Stage, f: Fighter, t: Fighter | undefined, shakes: Shake[], forced?: CameraCue | null): void {
     const turn = this.swing(this.cur.near, this.dial) - this.swing(this.prev.near, this.past);
@@ -127,6 +130,7 @@ export class Follow {
     this.past = { ...this.dial };
     const c = this.cur;
     c.sail += (ease(f.fold / SYSTEM.morph.fold) - c.sail) * 0.14;
+    c.lay += (clamp(this.lay, 0, 1) - c.lay) * 0.16;
     const least = CAMERA.low - AFLOAT.low * c.sail;
     let yaw = f.yaw;
     let near = 0;
@@ -198,7 +202,7 @@ export class Follow {
     this.trauma = 0;
     this.room = 0;
     this.push.set(0, 0, 0);
-    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 });
+    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0 });
     this.cut(null);
   }
 
@@ -312,23 +316,24 @@ export class Follow {
     const pitch = (x: number, y: number, z: number): number => Math.atan2(y - cam.position.y, Math.hypot(x - cam.position.x, z - cam.position.z));
     const high = (): number => mix(pitch(tx, ty + HEAD, tz), pitch(at.x, at.y + HEAD, at.z), d.solo);
     const crown = (): number => pitch(at.x, at.y + HEAD, at.z);
-    const low = (): number => Math.min(pitch(at.x, at.y + 1.2 + 2 * d.on, at.z), mix(pitch(tx, ty + 1, tz), 9, d.solo));
+    const base = (): number => Math.atan2(at.y + 1.2 + 2 * d.on - cam.position.y, Math.max(6, Math.hypot(at.x - cam.position.x, at.z - cam.position.z) - LONG * m("lay")));
+    const low = (): number => Math.min(base(), mix(pitch(tx, ty + 1, tz), 9, d.solo));
     const [sky, brim, sole] = [SKY, CROWN, FEET].map((k) => Math.atan(k * half)) as [number, number, number];
     const wide = clamp(1.5 / aspect, 0.92, 1.35);
-    const base = m("reach") * wide * (1 + near * 0.12) * d.dolly;
+    const plain = m("reach") * wide * (1 + near * 0.12) * d.dolly;
     const reach = (o: number): number => {
       const need = (r: number): number => {
         place(o, r);
         return Math.max(high() - sky, crown() - brim) - low() - sole;
       };
-      if (need(base) <= 0) return base;
+      if (need(plain) <= 0) return plain;
       let [lo, hi] = [1, 2.2 / Math.min(1, d.dolly)];
       for (let i = 0; i < 8; i++) {
         const mid = (lo + hi) / 2;
-        if (need(base * mid) > 0) lo = mid;
+        if (need(plain * mid) > 0) lo = mid;
         else hi = mid;
       }
-      return base * lo;
+      return plain * lo;
     };
     const across = half * aspect;
     const rim = mix(Math.atan(WIDE * across), Math.PI, d.solo);
