@@ -999,8 +999,8 @@ const scenes = {
     await page.locator(".fatal").waitFor({ timeout: 240000 });
     const text = await page.locator(".fatal").textContent();
     await bare.close();
-    must(text.includes("WebGPU か WebGL 2") && text.includes("読み込み直す"), `説明が「${text.slice(0, 60)}」`);
-    return "描けないブラウザでは理由と対処を出す";
+    must(text.includes("ハードウェア アクセラレーションを有効にする") && text.includes("読み込み直す"), `対処が「${text.slice(0, 60)}」`);
+    return "描けないブラウザでは直し方と、読み込み直す操作を出す";
   },
 };
 
