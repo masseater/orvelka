@@ -21,7 +21,7 @@ export default strings({
     stages: [
       { start: 12, dmg: 60, reach: 18, arc: 130 },
       { way: "around", start: 14, via: [[-7, 62, 18, 1]], spot: [112, 11, 0], leave: 8, exit: [160, 18, 2], dmg: 52, reach: 18, arc: 130, launch: [0.4, 0.6], stop: 5 },
-      { way: "around", start: 14, via: [[-7, 222, 18, 5]], spot: [272, 11, 1], exit: [318, 18, 3], by: 9, total: 48, dmg: 76, reach: 18, arc: 130, launch: [1.1, 1.4] },
+      { way: "around", start: 14, via: [[-7, 222, 18, 5]], spot: [272, 11, 1], exit: [318, 18, 3], by: 9, total: 48, dmg: 76, reach: 18, arc: 130, launch: [1.2, 1.4] },
     ],
   }),
   b: pounce({ up: 20, lift: 2.8, along: -0.8, hold: 2, speed: 3.6, sink: 2.6, gap: 14, blow: { reach: 17.5, dmg: 78, arc: 60 } }),
