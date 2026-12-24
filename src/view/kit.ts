@@ -189,6 +189,24 @@ export class Kit {
     this.surge.add([x, y, z], R, { stage: o.stage, from, tall, life, drag, alpha, tint, lit: this.lit(o.stage, x, y, z) }, () => this.r(1, 0));
   }
 
+  hoop(stage: Stage, [x, y, z]: V, r: number, wide: number, color: V, alpha: number): void {
+    const n = Math.round(Math.min(72, 30 + r * 0.9));
+    const pts = Array.from({ length: n + 1 }, (_, i) => {
+      const a = (i / n) * Math.PI * 2;
+      const [px, pz] = [x + Math.cos(a) * r, z + Math.sin(a) * r];
+      return { x: px, y: groundAt(stage, px, pz, y + 8) + 0.5, z: pz };
+    });
+    this.trails.add(pts, () => wide, color, () => alpha);
+  }
+
+  loop([x, y, z]: V, side: V, up: V, r: number, wide: number, color: V, alpha: number): void {
+    const pts = Array.from({ length: 33 }, (_, i) => {
+      const [c, s] = [Math.cos((i / 32) * Math.PI * 2) * r, Math.sin((i / 32) * Math.PI * 2) * r];
+      return { x: x + side[0] * c + up[0] * s, y: y + side[1] * c + up[1] * s, z: z + side[2] * c + up[2] * s };
+    });
+    this.trails.add(pts, () => wide, color, () => alpha);
+  }
+
   spume(at: V, n: number, o: { stage: Stage; way: V; speed: number; size?: number; spread?: number; life?: number }): void {
     const { way, speed, size = 1.2, spread = 0.5, life = 24 } = o;
     const lit = this.lit(o.stage, at[0], at[1], at[2]);

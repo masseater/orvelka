@@ -1,5 +1,5 @@
 import { Bone, FrontSide, Matrix4, Skeleton, SkinnedMesh, Vector3 } from "three/webgpu";
-import { cameraPosition, clamp, dot, float, fract, mix, normalWorld, normalize, positionWorld, sin, smoothstep, uniform, varying, vec3, vec4 } from "three/tsl";
+import { cameraPosition, clamp, dot, float, fract, mix, normalLocal, normalWorld, normalize, positionLocal, positionWorld, sin, smoothstep, uniform, varying, vec3, vec4 } from "three/tsl";
 import type { Sides, V } from "./air.ts";
 import { shining } from "./batch.ts";
 import { type F1, type F3, type F4, f1, f3, power } from "./node.ts";
@@ -49,6 +49,53 @@ class Figure {
   }
 
   snuff(): void {
+    this.mesh.visible = false;
+  }
+}
+
+const COAT = 0.09;
+const GOLD = [1, 0.6, 0.1] as const;
+
+export class Mantle {
+  readonly mesh: SkinnedMesh;
+  private readonly show = uniform(0);
+  private readonly sting = uniform(0);
+  private readonly clock = uniform(0);
+
+  constructor(private readonly rig: MechRig) {
+    const m = shining();
+    m.side = FrontSide;
+    m.positionNode = positionLocal.add(normalLocal.mul(COAT));
+    const facing = f1(clamp(dot(normalize(normalWorld), normalize(cameraPosition.sub(positionWorld))), 0, 1));
+    const rim = power(float(1).sub(facing), 2.4);
+    const t = f1(this.clock);
+    const plate = f1(smoothstep(0.62, 0.9, ridge(f1(fract(positionWorld.y.mul(0.16).sub(t.mul(0.034)))))));
+    const spent = f1(this.sting);
+    const body = f1(clamp(rim.mul(1.15).add(plate.mul(rim.mul(0.5).add(0.16))).add(0.02).add(spent.mul(0.6)), 0, 1).mul(this.show));
+    const white = f1(clamp(power(rim, 3).mul(0.75).add(spent.mul(0.8)), 0, 0.95));
+    m.outputNode = vec4(mix(vec3(...GOLD).mul(1.5), vec3(2.6, 2.3, 1.8), white).mul(body), body.mul(0.86)) as unknown as F4;
+    this.mesh = new SkinnedMesh(rig.mesh.geometry, m);
+    this.mesh.bind(rig.mesh.skeleton, new Matrix4());
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 4;
+    this.mesh.visible = false;
+    rig.mesh.add(this.mesh);
+  }
+
+  strike(): void {
+    this.sting.value = 1;
+  }
+
+  tick(on: boolean): void {
+    this.clock.value++;
+    this.sting.value *= 0.84;
+    this.show.value = Math.max(0, Math.min(1, this.show.value + (on ? 0.34 : -0.17)));
+    this.mesh.visible = this.show.value > 0;
+    this.mesh.geometry = this.rig.mesh.geometry;
+  }
+
+  clear(): void {
+    this.show.value = 0;
     this.mesh.visible = false;
   }
 }

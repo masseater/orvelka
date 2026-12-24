@@ -1,5 +1,6 @@
 import { Group, type Scene, Vector3 } from "three/webgpu";
 import { share } from "../mech/craft.ts";
+import { armored } from "../sim/hit.ts";
 import { helpless } from "../sim/rouse.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Fighter, type SimEvent, UKEMI, type World, actionsOf, aimedAt, alive, bySlot, spec } from "../sim/state.ts";
@@ -12,9 +13,11 @@ import type { Floats } from "./floats.ts";
 import { GLOW } from "./glows.ts";
 import { clamp, mix } from "./keys.ts";
 import { ASH, Kit, SOOT, SPARK, type Shake } from "./kit.ts";
-import { Afterimage } from "./mirage.ts";
+import { Afterimage, Mantle } from "./mirage.ts";
 import { fired } from "./motion.ts";
+import { brew, foretell, massive, omenOf } from "./omen.ts";
 import { BOOK } from "./plume.ts";
+import { pound } from "./pulse.ts";
 import { type Keel, Sand } from "./sand.ts";
 import { CASE } from "./shards.ts";
 import type { StageLook } from "./stagebuild.ts";
@@ -46,6 +49,10 @@ const MUZZLES: Record<string, string[]> = {
   "outrigger.main": ["gunR", "gunL"], "outrigger.sub": ["tubeR", "tubeL"], "outrigger.spshot.fore": ["gunR", "gunL"], "outrigger.cs": ["gunR", "gunL"], "outrigger.super": ["gunR", "gunL", "chest"], "outrigger.fly.main": ["gunR", "gunL"], "outrigger.fly.sub": ["tubeR", "tubeL"],
   "capstan.main": ["gun"], "capstan.cs": ["gun"], "capstan.super": ["gun"], "capstan.fly.main": ["gun"],
 };
+const center = (list: readonly V[]): V => {
+  const sum = list.reduce<V>((q, p) => [q[0] + p[0], q[1] + p[1], q[2] + p[2]], [0, 0, 0]);
+  return gain(sum, 1 / list.length);
+};
 const muzzlesOf = (source: string): readonly string[] | undefined => {
   for (let id = source; id.includes("."); id = id.slice(0, id.lastIndexOf("."))) if (MUZZLES[id]) return MUZZLES[id];
   return MUZZLES[CARDS.get(source)?.base ?? ""];
@@ -56,6 +63,7 @@ const STEAM: V = [0.95, 0.92, 0.88];
 const MIRE: V = lin(0xf2a900);
 const SLIP: V = lin(0x18b39a);
 const PRISM: V = lin(0xffc21e);
+const ARMOUR: V = [1.6, 0.98, 0.2];
 const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torpedo", "boat"]);
 const SPENT = 0.24;
 const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4, lamp: 1.5, boat: 1.5, star: 1.6 };
@@ -104,6 +112,7 @@ export class Effects {
   private readonly dodges = new Set<number>();
   private pillars: { at: V; tall: number; team: number; t: number }[] = [];
   private readonly echoes: Map<number, { actor: Actor; image: Afterimage }>;
+  private readonly mantles: Map<number, Mantle>;
 
   constructor(scene: Scene, look: StageLook, actors: readonly Actor[] = []) {
     this.kit = new Kit(this.group, look);
@@ -111,6 +120,7 @@ export class Effects {
     this.volleys = new Volleys(this.group, this.kit, actors);
     this.echoes = new Map(actors.map((actor) => [actor.slot, { actor, image: new Afterimage(actor.rig, this.kit.sides) }]));
     for (const { image } of this.echoes.values()) this.group.add(image.mesh);
+    this.mantles = new Map(actors.map((a) => [a.slot, new Mantle(a.rig)]));
     scene.add(this.group);
   }
 
@@ -139,6 +149,7 @@ export class Effects {
     this.dodges.clear();
     this.pillars.length = 0;
     for (const { image } of this.echoes.values()) image.clear();
+    for (const m of this.mantles.values()) m.clear();
   }
 
   thud(w: World, { x, y, z }: { x: number; y: number; z: number }): void {
@@ -225,7 +236,8 @@ export class Effects {
       const gaps = spots.map((q) => q.distanceTo(at));
       const near = Math.min(...gaps);
       const even = gaps.every((g) => g < near + 1.5);
-      if (own || near < ASTRAY) pos = spots[even ? n % spots.length : gaps.indexOf(near)]!;
+      if (shot && massive(shot.spec)) pos.set(...center(spots.map(xyz)));
+      else if (own || near < ASTRAY) pos = spots[even ? n % spots.length : gaps.indexOf(near)]!;
     }
     if (shot) this.volleys.launch(shot, pos.clone().sub(at));
     if (e.v && f && actor) {
@@ -234,6 +246,7 @@ export class Effects {
       for (let i = 0; i < 2; i++) kit.marks.add(GLOW.disc, { at: [e.x, g + 0.5, e.z], size: 9 - i * 4, grow: -0.12, color: kit.sides.tone(team, 1.2), alpha: 0.95, life: 26, spin: 0.02, hold: 0.95 });
       return;
     }
+    if (look === "pulse" && shot) return pound(kit, w.stage, shot);
     if (look === "pool" && shot) this.splash(w, shot.x, shot.z, shot.y, shot.spec.radius / 16, team);
     if (QUIET.has(look)) return;
     const volley = w.events.filter((q) => q.t === "shoot" && q.a === e.a && q.v === 0);
@@ -277,6 +290,11 @@ export class Effects {
     const at: V = [p[0] - way[0] * 4 + ox * side * 0.7, p[1] - way[1] * 4 + 0.4, p[2] - way[2] * 4 + oz * side * 0.7];
     const out = kit.r(0.5, 0.26) * side;
     kit.shards.add({ at, vel: [f.vx * 0.7 + ox * out - way[0] * 0.12, f.vy * 0.7 + kit.r(0.66, 0.42), f.vz * 0.7 + oz * out - way[2] * 0.12], size: 0.34, color: [0.95, 0.6, 0.2], life: kit.r(80, 56), floor: groundAt(w.stage, at[0], at[2], f.y + 3), kind: CASE });
+  }
+
+  private holes(a: Actor, id: string): V[] {
+    const names = (muzzlesOf(id) ?? []).filter((q) => a.rig.model.muzzles[q]);
+    return names.length ? names.map((q) => xyz(a.point(q))) : [xyz(a.point("@chest"))];
   }
 
   private breeches(w: World, f: Fighter, a: Actor, id: string): { at: V; way: V }[] {
@@ -387,6 +405,11 @@ export class Effects {
       kit.clouds.add({ at, book: BOOK.blast, size: 3.1 * k, life: 24, to: 56, tint: SOOT, alpha: 0.85, fire: 1.05, vel: [-nx * 0.1, 0.05, -nz * 0.1], tilt: 3, rush: 1.7 });
       kit.puffs(at, 2, { stage, size: 2 * k, speed: 0.16, alpha: 0.5, life: 34, tint: ASH, up: 0.07 });
       kit.debris(at, Math.round(4 * k), 0.7, floor, { ...(paint ? { paint } : {}), size: 0.42, hot: 0.8 });
+    }
+    if (f && armored(f)) {
+      this.mantles.get(f.slot)?.strike();
+      kit.glows.add(GLOW.ring, { at, size: 2.6, grow: 1.3, color: ARMOUR, life: 12, spin: 0, hold: 0.95, front: 6 });
+      kit.sparks(at, 14, 2.6, { color: gain(ARMOUR, 4), way: [-nx, 0.4, -nz], spread: 0.9, life: 20, size: 0.2, stretch: 3, floor });
     }
     if (actor && by && f) {
       const [tx, tz] = [f.x - by.x, f.z - by.z];
@@ -744,6 +767,7 @@ export class Effects {
     const { kit } = this;
     const { stage } = w;
     const show = a.motion.show;
+    this.mantles.get(a.slot)?.tick(alive(f) && armored(f));
     if (a.wreck.on) this.wreckage(w, a);
     else if (show?.name === "fall" && f.st === ST.dead) this.crumble(w, a, show.t);
     if (f.st === ST.dead) {
@@ -761,6 +785,12 @@ export class Effects {
     else if ((f.st === ST.dash && f.sf > 2) || soaring(f) || lunging(f)) this.rush(w, f);
     this.evasion(w, f);
     this.refill(w, f, a);
+    const omen = omenOf(f);
+    if (omen) {
+      const foe = bySlot(w, aimedAt(f));
+      a.place(w, f, 1);
+      brew(kit, stage, f, omen, center(this.holes(a, omen.id)), foe && alive(foe) ? [foe.x, foe.y, foe.z] : null);
+    }
     if (a.motion.flight.kick.lengthSq()) this.launch(w, f, a.motion.flight.kick);
     if (a.motion.floats) this.part(w, f, a, a.motion.floats);
     if (f.slow > 0) this.mired(w, f, g);
@@ -903,7 +933,14 @@ export class Effects {
     kit.open(alpha);
     this.volleys.frame(w, actors, alpha, eye);
     for (const a of actors) {
-      this.dress(w, bySlot(w, a.slot)!, a);
+      const f = bySlot(w, a.slot)!;
+      const omen = omenOf(f);
+      if (omen) {
+        const foe = actors.find((q) => q.slot === aimedAt(f));
+        const holes = this.holes(a, omen.id);
+        foretell(kit, w.stage, f, omen, holes, center(holes), xyz(a.at), a.yaw, foe && alive(bySlot(w, foe.slot)!) ? xyz(foe.at) : null, eye);
+      }
+      this.dress(w, f, a);
       this.sand.draw(a.slot, alpha);
     }
     for (const c of this.pillars) {
