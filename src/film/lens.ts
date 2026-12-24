@@ -209,7 +209,7 @@ export function judge(track: Track, views: readonly View[], stage: Stage, solid:
     if (foe) {
       n.rival += Math.max(0, (foe.high - foe.low) / (hero.high - hero.low) - LESSER);
       if (foe.far < hero.far) n.cover += overlap(hero, foe);
-      else n.mixed += overlap(foe, hero);
+      else n.mixed += overlap(foe, hero) ** 2;
     }
     const back = Math.atan2(eye[0] - me.x, eye[2] - me.z);
     n.light += Math.cos(back - lit);
@@ -218,7 +218,7 @@ export function judge(track: Track, views: readonly View[], stage: Stage, solid:
   const by = 1 / n.count;
   const aim = track[0]!.length > 1 ? AIM.pair : AIM.solo;
   const v = { tall: n.tall * by, rival: n.rival * by, hidden: n.hidden * by, clutter: n.clutter * by, worst: n.worst, buried: n.buried * by, cover: n.cover * by, mixed: n.mixed * by, out: n.out * by };
-  return { ...v, score: -Math.abs(Math.log(v.tall / aim)) * 2.4 - v.rival * 3 - v.hidden * 7 - v.clutter * 6 - v.worst * 2 - v.buried * 9 - v.cover * 6 - v.mixed * 1.5 - v.out * 5 + n.light * by * 0.7 + n.front * by * 0.6 };
+  return { ...v, score: -Math.abs(Math.log(v.tall / aim)) * 2.4 - v.rival * 5 - v.hidden * 7 - v.clutter * 6 - v.worst * 2 - v.buried * 9 - v.cover * 6 - v.mixed * 3 - v.out * 5 + n.light * by * 0.7 + n.front * by * 0.6 };
 }
 
 export interface Choice extends Aim {

@@ -23,10 +23,10 @@ jobs:
     runs-on: ubuntu-slim
     timeout-minutes: 5
     outputs:
-      machines: ${{ steps.split.outputs.machines }}
+      groups: ${{ steps.split.outputs.groups }}
     steps:
       - id: split
-        run: echo "machines=$(jq -cn '$ARGS.positional' --args $MACHINES)" >> "$GITHUB_OUTPUT"
+        run: echo "groups=$(jq -cn '[$ARGS.positional | _nwise(3)]' --args $MACHINES)" >> "$GITHUB_OUTPUT"
         env:
           MACHINES: ${{ inputs.machines }}
 
@@ -35,8 +35,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: ${{ fromJSON(needs.list.outputs.machines) }}
-    name: ${{ matrix.machine }}
+        group: ${{ fromJSON(needs.list.outputs.groups) }}
+    name: ${{ join(matrix.group, ' ') }}
     runs-on: macos-26
     timeout-minutes: 20
     steps:
@@ -53,16 +53,14 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: node tools/film.mjs "$MACHINE" $OPTIONS --out film
+      - run: node tools/film.mjs $MACHINES $OPTIONS --out film
         env:
           CHANNEL: chrome
-          MACHINE: ${{ matrix.machine }}
+          MACHINES: ${{ join(matrix.group, ' ') }}
           OPTIONS: ${{ inputs.options }}
-      - uses: actions/upload-artifact@v7
-        with:
-          path: film/${{ matrix.machine }}.mp4
-          archive: false
-      - uses: actions/upload-artifact@v7
-        with:
-          path: film/${{ matrix.machine }}.jpg
-          archive: false
+      - { if: "!cancelled() && matrix.group[0]", uses: actions/upload-artifact@v7, with: { path: "film/${{ matrix.group[0] }}.mp4", archive: false } }
+      - { if: "!cancelled() && matrix.group[0]", uses: actions/upload-artifact@v7, with: { path: "film/${{ matrix.group[0] }}.jpg", archive: false } }
+      - { if: "!cancelled() && matrix.group[1]", uses: actions/upload-artifact@v7, with: { path: "film/${{ matrix.group[1] }}.mp4", archive: false } }
+      - { if: "!cancelled() && matrix.group[1]", uses: actions/upload-artifact@v7, with: { path: "film/${{ matrix.group[1] }}.jpg", archive: false } }
+      - { if: "!cancelled() && matrix.group[2]", uses: actions/upload-artifact@v7, with: { path: "film/${{ matrix.group[2] }}.mp4", archive: false } }
+      - { if: "!cancelled() && matrix.group[2]", uses: actions/upload-artifact@v7, with: { path: "film/${{ matrix.group[2] }}.jpg", archive: false } }

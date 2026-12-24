@@ -47,22 +47,35 @@ async function far() {
   if (run.conclusion !== "success") throw new Error(`${html_url} ${run.conclusion}`);
 }
 
-async function near() {
-  const [browser, server] = await Promise.all([launch([], process.platform === "darwin" ? { args: NATIVE } : {}), serve()]);
+async function shoot(browser, url, machine) {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   page.setDefaultTimeout(0);
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && console.error(m.text().slice(0, 400)));
   const failed = new Promise((_, fail) => page.on("pageerror", fail));
+  const saved = Promise.all(Array.from({ length: asked.sheet ? 1 : 2 }, (_, i) => page.waitForEvent("download", () => i-- === 0).then((d) => d.saveAs(`${out}/${d.suggestedFilename()}`))));
+  try {
+    await page.goto(`${url}film.html?${new URLSearchParams({ machine, ...asked })}`);
+    await Promise.race([failed, saved]);
+  } finally {
+    await page.close();
+  }
+}
+
+async function near() {
+  const [browser, server] = await Promise.all([launch([], process.platform === "darwin" ? { args: NATIVE } : {}), serve()]);
   for (const machine of machines) {
     const from = Date.now();
-    const saved = Promise.all(Array.from({ length: asked.sheet ? 1 : 2 }, (_, i) => page.waitForEvent("download", () => i-- === 0).then((d) => d.saveAs(`${out}/${d.suggestedFilename()}`))));
-    await page.goto(`${server.url}film.html?${new URLSearchParams({ machine, ...asked })}`);
-    await Promise.race([failed, saved]);
-    console.log(`${machine} ${Math.round((Date.now() - from) / 1000)}秒`);
+    try {
+      await shoot(browser, server.url, machine);
+      console.log(`${machine} ${Math.round((Date.now() - from) / 1000)}秒`);
+    } catch (e) {
+      console.error(`${machine} ${e.message}`);
+      process.exitCode = 1;
+    }
   }
   await browser.close();
   await server.close();
 }
 
 await (cloud ? far() : near());
-process.exit(0);
+process.exit();
