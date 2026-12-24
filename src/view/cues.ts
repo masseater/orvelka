@@ -54,7 +54,7 @@ const press = (o: Tweak = {}): Make => ({ start }) => [
   { from: start, to: start + 18, ease: 4, back: 30, orbit: 38, dolly: 1.04, rise: -5, fov: 6, focus: 0.3 },
 ];
 
-const leap = (o: Tweak = {}): Make => () => [{ from: 1, to: 40, ease: 9, back: 26, orbit: 15, dolly: 0.94, rise: -9, fov: 4, hang: 1, ...o }];
+const leap = (o: Tweak = {}): Make => ({ start }) => [{ from: 1, to: start + 24, ease: 8, back: 26, orbit: 18, dolly: 1, rise: -5, fov: 8, hang: 1.8, ...o }];
 
 const cut = (o: Tweak = {}): Make => (_, i) => [{ from: 0, to: 60, hit: true, ease: 12, back: 26, orbit: 44 + Math.min(i, 2) * 8, ...o }];
 

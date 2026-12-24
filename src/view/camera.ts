@@ -20,6 +20,7 @@ const STEEP = 1.05;
 const TURN = 0.7;
 const SKY = 0.6;
 const FEET = 0.8;
+const CROWN = 0.72;
 const WIDE = 0.62;
 const SELF = 0.56;
 const BESIDE = 0.06;
@@ -143,7 +144,7 @@ export class Follow {
       rise = this.over(d, over + c.hang, c.reach, least, STEEP + (CAMERA.clash - STEEP) * near);
       const o = Math.abs(this.swing(c.near, this.dial));
       const beside = Math.atan2(d * Math.sin(o), c.reach + d * Math.cos(o));
-      rise = mix(rise, Math.min(rise, least), clamp(beside / BESIDE - 1, 0, 1));
+      rise = mix(rise, Math.min(rise, least), Math.max(clamp(beside / BESIDE - 1, 0, 1), clamp(this.dial.hang, 0, 1)));
     }
     if (!this.ready) {
       c.yaw = yaw;
@@ -159,7 +160,8 @@ export class Follow {
     c.fov += (fov - c.fov) * (fov > c.fov ? 0.2 : 0.07);
     c.lift += (clamp(-f.vy * 0.5, -0.9, 0.9) - c.lift) * (f.grounded ? 0.1 : 0.3);
     const brawl = near * (f.mk !== "" || (t && t.mk) ? 1 : 0);
-    for (const [k, v, rate] of [["tx", foe[0]!, 0.2], ["ty", foe[1]!, mix(0.2, 0.42, near)], ["tz", foe[2]!, 0.2]] as const) c[k] += (v - c[k]) * rate;
+    const swift = clamp(this.dial.hang, 0, 1);
+    for (const [k, v, rate] of [["tx", foe[0]!, 0.2], ["ty", foe[1]!, mix(0.2, 0.42, near)], ["tz", foe[2]!, 0.2]] as const) c[k] += (v - c[k]) * mix(rate, 1, swift);
     c.near += (brawl - c.near) * (brawl > c.near ? 0.15 : 0.045);
     c.far += (far - c.far) * 0.05;
     const ebb = Math.hypot(f.vx, f.vz) < Math.hypot(c.vx, c.vz) ? 0.2 : 1;
@@ -168,7 +170,7 @@ export class Follow {
     c.wx += (f.vx - c.wx) * 0.09;
     c.wz += (f.vz - c.wz) * 0.09;
     this.steer(stage, f, t, forced === undefined ? cueOf(f) : forced);
-    c.hang = AFLOAT.hang * c.sail + (this.dial.hang > 0.01 ? this.dial.hang * clamp(f.y - groundAt(stage, f.x, f.z, f.y), 0, HANG) : 0);
+    c.hang = AFLOAT.hang * c.sail + (this.dial.hang > 0.01 ? clamp(f.y - groundAt(stage, f.x, f.z, f.y), 0, HANG * this.dial.hang) : 0);
     const reach = CAMERA.distance * (1 + AFLOAT.reach * c.sail) * clamp(this.open(stage, f, c.yaw + this.swing(c.near, this.dial), c.rise + this.dial.rise * RAD), 0.7, 1);
     c.reach += (reach - c.reach) * (reach < c.reach ? 0.45 : 0.06);
     this.rattle(shakes, f, f.slot);
@@ -304,20 +306,21 @@ export class Follow {
     const place = (o: number, r: number): Vector3 => cam.position.set(px - Math.sin(o) * Math.cos(rise) * r, py + Math.sin(rise) * r, pz - Math.cos(o) * Math.cos(rise) * r);
     const pitch = (x: number, y: number, z: number): number => Math.atan2(y - cam.position.y, Math.hypot(x - cam.position.x, z - cam.position.z));
     const high = (): number => mix(pitch(tx, ty + HEAD, tz), pitch(at.x, at.y + HEAD, at.z), d.solo);
-    const low = (): number => pitch(at.x, at.y + 1.2 + 2 * d.on, at.z);
-    const span = Math.atan(SKY * half) + Math.atan(FEET * half);
+    const crown = (): number => pitch(at.x, at.y + HEAD, at.z);
+    const low = (): number => Math.min(pitch(at.x, at.y + 1.2 + 2 * d.on, at.z), mix(pitch(tx, ty + 1, tz), 9, d.solo));
+    const [sky, brim, sole] = [SKY, CROWN, FEET].map((k) => Math.atan(k * half)) as [number, number, number];
     const wide = clamp(1.5 / aspect, 0.92, 1.35);
     const base = m("reach") * wide * (1 + near * 0.12) * d.dolly;
     const reach = (o: number): number => {
       const need = (r: number): number => {
         place(o, r);
-        return Math.abs(high() - low());
+        return Math.max(high() - sky, crown() - brim) - low() - sole;
       };
-      if (need(base) <= span) return base;
+      if (need(base) <= 0) return base;
       let [lo, hi] = [1, 2.2 / Math.min(1, d.dolly)];
       for (let i = 0; i < 8; i++) {
         const mid = (lo + hi) / 2;
-        if (need(base * mid) > span) lo = mid;
+        if (need(base * mid) > 0) lo = mid;
         else hi = mid;
       }
       return base * lo;
@@ -346,7 +349,7 @@ export class Follow {
     const lowest = floor > at.y + 9 ? -999 : floor + 3;
     if (cam.position.y < lowest) cam.position.y = lowest;
     const foe = pitch(tx, ty + CORE, tz);
-    const gaze = mix(clamp(foe - Math.atan(0.2 * half), Math.max(foe, high()) - Math.atan(SKY * half), low() + Math.atan(FEET * half)), pitch(at.x, at.y + 10.5, at.z), d.solo);
+    const gaze = mix(clamp(foe - Math.atan(0.2 * half), Math.max(foe - sky, high() - sky, crown() - brim), low() + sole), pitch(at.x, at.y + 10.5, at.z), d.solo);
     const o = yaw + turn + pan;
     this.heading = o;
     this.look.set(cam.position.x + Math.sin(o) * 60, cam.position.y + Math.tan(clamp(gaze, -1.35, 1.35)) * 60, cam.position.z + Math.cos(o) * 60);

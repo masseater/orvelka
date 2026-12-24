@@ -232,6 +232,11 @@ export const nextId = (f: Fighter): number => f.slot + 4 * ++f.sent;
 export const serial = (id: number): number => id >> 2;
 export const alive = (f: Fighter): boolean => f.st !== ST.dead && f.st !== ST.enter;
 export const aimedAt = (f: Fighter): number => (f.mark >= 0 ? f.mark : f.target);
+export function stepLeft(f: Fighter): number {
+  const way = f.stepWay - 1;
+  const held = f.input.x * (Math.floor(way / 3) - 1) + f.input.y * ((way % 3) - 1) > 0;
+  return (f.boost > 0 && held ? SYSTEM.step.far : SYSTEM.step.reach) - f.stepRun;
+}
 
 export function pickTarget(w: World, f: Fighter, not: number): number {
   const foes = w.fighters.filter((o) => o.team !== f.team);

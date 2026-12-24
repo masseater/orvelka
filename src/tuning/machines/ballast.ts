@@ -127,7 +127,7 @@ export const ballast: MachineSpec = {
     n: swing("ballast.n", "鉛拳 二段", [stage({ dmg: 62, corr: 0.2, down: 1.7, start: 13 }), stage({ dmg: 78, corr: 0.18, down: 1.3, start: 12, total: 45, hit: "knock", launch: [2.1, 0.7] })], { approach: 14, hold: 11.5, rush: 22, speed: 2.8 }),
     f: swing("ballast.f", "錘突き", [stage({ dmg: 81, corr: 0.22, down: 1.9, start: 13, total: 46, hit: "knock", launch: [2.6, 0.4], lunge: 2.2 })], { approach: 14, hold: 11.5, rush: 25, speed: 3 }),
     s: swing("ballast.s", "振り子 二段", [stage({ dmg: 54, corr: 0.2, down: 1.7, start: 14, arc: 110 * DEG, reach: 15.5 }), stage({ dmg: 66, corr: 0.18, down: 1.3, start: 12, total: 45, arc: 110 * DEG, reach: 15.5, hit: "knock", launch: [1.2, 1.1] })], { approach: 14, hold: 11.5, rush: 18, speed: 2.6, bend: 4.4 * DEG }),
-    b: pounce("ballast.b", "底荷落とし", "跳び上がり、重りを足元へ束ねて相手の上へ落ちる", { lift: 1.4, speed: 2.4, sink: 3.3 }, { dmg: 80, reach: 14.5 }),
+    b: pounce("ballast.b", "底荷落とし", "低く跳び、重りを足元へ束ねて相手の上へ一気に落ちる", { up: 11, lift: 4.4, along: 2.2, hold: 5, speed: 1.6, sink: 7 }, { dmg: 80, reach: 14.5 }),
     d: through("ballast.d", "流し錘", 3.4, { dmg: 73, corr: 0.2, start: 16, reach: 14.5, launch: [0.9, 1] }, { rush: 20, speed: 3.2, approach: 44 }),
   },
 };

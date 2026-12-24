@@ -1,6 +1,6 @@
 import type { Heft } from "./lead.ts";
 import type { Side } from "./limb.ts";
-import { type Leg, type Part, armL, armR, feet, flipped, legs } from "./pose.ts";
+import { type HoldName, type Leg, type Part, armL, armR, feet, flipped, legs } from "./pose.ts";
 
 export type Tool = "blade" | "pole" | "fistR" | "fistL" | "legR" | "legL" | "head" | "body";
 
@@ -41,6 +41,9 @@ export interface Strike {
   press?: number;
   leap?: boolean;
   over?: number;
+  rise?: Part;
+  trail?: HoldName;
+  dart?: boolean;
   sweep?: boolean;
   heft?: Heft;
   heat?: number;
@@ -476,8 +479,9 @@ const DROP: Strike = on(FIST.stomp, {
 export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]; every?: number; last?: Strike }> = {
   "halyard.b": {
     strike: on(BASE.kabuto, {
-      ...TWO,
-      wind: { ...twist(-0.6, -0.75), pitch: 0.2, headX: 0.15, ...legs([1.35, 1.9, 0.5, 0.12], [0.35, 1.7, 0.85, 0.14]), sail: 1.05, sailUp: 0.9, sailBack: 0.15 },
+      ...TWO, trail: "hang",
+      rise: { ...twist(-0.12, -0.3), pitch: -0.1, headX: 0.1, ...legs([1.8, 1.95, 0.6, 0.1], [-0.32, 0.1, 1.05, 0.06]), ...armL([-2.75, 0.18, -0.3]), sail: -0.1, sailUp: -0.45, sailBack: 0.95 },
+      wind: { ...twist(-0.4, -0.95), pitch: 0.12, headX: 0.3, ...legs([0.4, 1.95, 1.0, 0.18], [-0.2, 1.8, 1.0, 0.2]), sail: 1.35, sailUp: 2, sailBack: -0.2 },
       hit: { ...twist(0.5, 1.0), pitch: 0.42, headX: -0.75, ...legs([0.75, 0.6, -0.1, 0.14], [-0.3, 0.75, 0.9, 0.14]), py: -4.4, pz: 1.6, sail: 0.12, sailUp: -0.35, sailBack: 0.7 },
       after: { ...lunge("L", 3.2, 2.8, 4.6, 1.2), ...twist(0.4, 0.9), pitch: 0.26, headX: -0.8, sail: 0.25, sailUp: -0.4, sailBack: 0.45, ...armL([0.4, 0.6, -0.8]) },
       arc: { tilt: 0.74, hand: [-2.0, 1.05], edge: [-2.55, 1.6] },
@@ -485,7 +489,8 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
   },
   "cutwater.b": {
     strike: on(BASE.kabuto, {
-      ...TWO, both: wide, over: 2.5,
+      ...TWO, both: wide, over: 2.5, trail: "trail",
+      rise: { ...twist(-0.5, 0.2), pitch: 0.5, headX: -0.6, ...legs([1.6, 1.75, 0.5, 0.16], [-0.45, 0.2, 1.05, 0.12]), ...armL([-0.6, 0.6, -1.0]) },
       wind: { ...twist(-0.1, -0.35), pitch: 0.1, headX: -0.45, ...legs([0.55, 0.95, 0.9, 0.14], [0.1, 1.35, 0.95, 0.16]) },
       hit: { ...twist(0.08, 0.98), pitch: 0.46, headX: -0.75, ...legs([1.0, 1.3, 0.2, 0.22], [0.2, 1.2, 0.7, 0.18]), py: -4.8, pz: 1.8 },
       after: { ...lunge("L", 3.0, 3.0, 4.6, 1.4), ...twist(0.05, 0.84), pitch: 0.34, headX: -0.8, Lx: 1.7, Rx: 1.5 },
@@ -505,11 +510,12 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
   },
   "harpoon.b": {
     strike: on(BASE.tsuki, {
-      ...TWO,
-      wind: { ...twist(-0.25, -0.35), pitch: 0.12, headX: 0.2, ...legs([1.45, 1.95, 0.5, 0.2], [1.0, 2.0, 0.8, 0.22]) },
-      hit: { ...twist(-0.1, 0.85), pitch: 0.38, headX: -0.5, ...legs([1.0, 1.75, 0.6, 0.2], [0.5, 1.8, 0.9, 0.22]), py: -4.2, pz: 0.8 },
+      ...TWO, flip: -1, dart: true, trail: "lift",
+      rise: { ...twist(0, -0.2), pitch: -0.3, headX: -0.2, ...legs([1.65, 2.0, 0.5, 0.16], [1.45, 2.0, 0.6, 0.18]), ...armL([-0.8, 0.5, -1.2]) },
+      wind: { ...twist(-0.75, 0.05), pitch: 0.35, headX: -0.3, ...legs([1.3, 1.9, 0.6, 0.16], [0.2, 1.7, 0.95, 0.18]) },
+      hit: { ...twist(-0.35, 0.2), pitch: 0.95, headX: -0.8, ...legs([-0.1, 0.25, 1.05, 0.08], [-0.25, 0.6, 1.05, 0.1]), py: 0, pz: 0.8 },
       after: { ...feet(1.5, 1.2, 1.5, -2.2, 0.3, 0.45, 0.6), ...twist(-0.1, 0.8), py: -5.0, pz: 0.6, pitch: 0.24, headX: -0.7 },
-      lance: { wind: [-1.7, 3.9, 1.6], hit: [-1.4, -0.4, 3.4], dir: [0.02, -1, 0.42], from: [0.02, -0.9, 0.3] },
+      lance: { wind: [-3.6, 1.4, -1.6], hit: [-1.9, 0.3, 4.4], dir: [0.03, -0.12, 1] },
     }),
   },
   "harpoon.super": { strike: on(BASE.kabuto, { ...TWO, both: wide, wind: { ...twist(-0.3, -1.0), ...legs([1.1, 1.7, 0.5], [0.6, 1.8, 0.8]) }, hit: { py: -4.6, pz: 1.4 }, arc: { ...CHOP, edge: [-2.0, 0.4] } }) },
@@ -534,6 +540,6 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
     }),
   },
   "outrigger.spmelee.back": { strike: on(FIST.whirl, { heft: BEAMS, both: { ...wide, ...RIGID }, wind: { py: -3.4 }, hit: { py: -1.6, ...armR([-0.2, 1.45, -0.05]), ...armL([-0.2, 1.45, -0.05]) } }) },
-  "ballast.b": { strike: DROP },
+  "ballast.b": { strike: { ...DROP, rise: { ...twist(0, -0.35), pitch: -0.1, headX: 0.2, ...legs([1.0, 1.4, 0.4, 0.22], [0.45, 1.3, 0.7, 0.22]), ...armR([-2.5, 0.55, -0.45]), ...armL([-2.5, 0.55, -0.45]) } } },
   "ballast.fly.melee": { strike: DROP },
 };

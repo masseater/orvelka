@@ -42,7 +42,7 @@ export interface Chop {
 
 export const BUTTONS: Record<Weapon | Button, number> = { main: BTN.shot, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, chargeShot: BTN.shot, chargeMelee: BTN.melee, super: BTN.burst, melee: BTN.melee };
 const INSTANT = 1e6;
-const LANDS = 3;
+const HOVER = { lift: 5, to: 8 };
 const VOLLEY = 6;
 const ROUND = 3;
 const CREEP = 0.1;
@@ -55,7 +55,10 @@ function flight(a: ActionDef): { lead: number; pace: number } {
     const first = q.spawns?.[0];
     return first ? { lead: lead + first.at, pace: first.shot.speed } : { lead, pace: INSTANT };
   }
-  if (a.dive) return { lead: a.dive.from + LANDS, pace: INSTANT };
+  if (a.dive) {
+    const { lift, to } = a.glide ?? HOVER;
+    return { lead: a.dive.from + Math.max(1, Math.round((lift * to / 2 - SYSTEM.melee.tall) / a.dive.sink)), pace: INSTANT };
+  }
   if (a.blow) return { lead: a.blow.start, pace: INSTANT };
   const s = a.spawns?.[0];
   if (!s) return { lead: a.start, pace: INSTANT };

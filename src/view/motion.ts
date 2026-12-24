@@ -468,6 +468,7 @@ export class Motion {
     if (!d || f.af < d.from - SWOOP - 1 || f.af > d.from + 1) return (this.swoop = 0);
     if (f.stop > 0) return this.swoop;
     if (f.grounded && f.af >= d.from) return (this.swoop = Math.max(1.2, this.swoop));
+    if (MIGHT[a.id]?.strike?.dart) return (this.swoop = f.af < d.from ? 0 : Math.min(1, this.swoop + 0.3));
     const goal = f.mHits > 0 ? 1.8 : 1 - clamp((this.soon(f, t, a, d, floor) - 1) / SWOOP, 0, 1);
     return (this.swoop = clamp(goal, this.swoop, this.swoop + 0.28));
   }

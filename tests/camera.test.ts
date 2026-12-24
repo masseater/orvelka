@@ -17,6 +17,7 @@ interface Seen {
   foe: [number, number];
   crown: number;
   feet: number;
+  head: number;
   turn: number;
 }
 
@@ -44,7 +45,7 @@ function watch(c: MoveCard, dist: number, aspect: number): Seen[] {
     last = cam.heading;
     if (t < HOLD) continue;
     seen.push({
-      cue: cueOf(me!), busy: fixed(me!), foe: spot(foe!.x, foe!.y + 9.5, foe!.z), crown: spot(foe!.x, foe!.y + 17, foe!.z)[1], feet: spot(me!.x, me!.y + 2, me!.z)[1],
+      cue: cueOf(me!), busy: fixed(me!), foe: spot(foe!.x, foe!.y + 9.5, foe!.z), crown: spot(foe!.x, foe!.y + 17, foe!.z)[1], feet: spot(me!.x, me!.y + 2, me!.z)[1], head: spot(me!.x, me!.y + 17, me!.z)[1],
       turn: (Math.abs(gap - Math.round(gap / (Math.PI * 2)) * Math.PI * 2) * 180) / Math.PI,
     });
   }
@@ -57,7 +58,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
   it.each([[16 / 9], [8 / 9]])("操作できるあいだ、敵と自機を画面から外さない（縦横比 %f）", (aspect) => {
     const lost = cards.flatMap((c) => [28, 110].flatMap((dist) => watch(c, dist, aspect).flatMap((s, i) => {
       if (s.busy && Math.abs(s.cue?.orbit ?? 0) > 85) return [];
-      return Math.abs(s.foe[0]) > 0.86 || s.crown > 0.94 || s.foe[1] < -0.86 || s.feet < -1.02 ? [`${c.id} ${dist} ${i}F ${s.foe.map((v) => v.toFixed(2)).join(",")} ${s.feet.toFixed(2)}`] : [];
+      return Math.abs(s.foe[0]) > 0.86 || s.crown > 0.94 || s.foe[1] < -0.86 || s.feet < -1.02 || s.head > 1 ? [`${c.id} ${dist} ${i}F ${s.foe.map((v) => v.toFixed(2)).join(",")} ${s.feet.toFixed(2)} ${s.head.toFixed(2)}`] : [];
     })));
     expect(lost).toEqual([]);
   });

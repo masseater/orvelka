@@ -24,14 +24,25 @@ export const launcher = (id: string, label: string, help: string, blow: Blow, o:
 export const through = (id: string, label: string, speed: number, blow: Blow, o: Partial<MeleeDef> = {}): MeleeDef =>
   swing(id, label, [stage({ start: 14, active: 5, total: 40, arc: 85 * DEG, corr: 0.18, down: 1.7, hit: "knock", launch: [0.6, 1.25], pass: speed, ...blow })], { approach: 46, ...o });
 
-const LEAP = 13;
-export const pounce = (id: string, label: string, help: string, leap: { lift: number; speed: number; sink: number; bend?: number; bounce?: number }, blow: Blow, o: Partial<ActionDef> = {}): ActionDef => {
-  const { lift, ...dive } = leap;
+interface Leap {
+  up: number;
+  lift: number;
+  along: number;
+  hold: number;
+  speed: number;
+  sink: number;
+  bounce?: number;
+  gap?: number;
+  toward?: "enemy" | "lever";
+}
+
+export const pounce = (id: string, label: string, help: string, { up, lift, along, hold, toward = "enemy", ...dive }: Leap, blow: Blow, o: Partial<ActionDef> = {}): ActionDef => {
+  const start = up + hold + 1;
   return {
-    id, label, help, weapon: "melee", cost: 900, start: LEAP, total: LEAP + 2 + SYSTEM.landing.overheat, move: "stop", face: "follow", slip: 0.62,
-    use: { for: "enter", at: [0, 40], weight: 1 },
-    glide: { from: 1, to: LEAP * 2, speed: 1.5, toward: "enemy", lift }, dive: { from: LEAP, ...dive },
-    blow: stage({ start: LEAP, active: 4, total: 40, reach: 15.5, arc: 85 * DEG, corr: 0.2, down: 1.7, hit: "bounce", launch: [0.9, -1.2], ...blow }),
+    id, label, help, weapon: "melee", cost: 900, start, total: start + 2 + SYSTEM.landing.overheat, move: "stop", face: "follow", slip: 0.62,
+    use: { for: "enter", at: [0, Math.round(along * up + (dive.speed * lift * up) / 2 / dive.sink + 10)], weight: 1 },
+    glide: { from: 1, to: up, speed: along, toward, lift }, dive: { from: start, ...dive },
+    blow: stage({ start, active: 4, total: 40, reach: 15.5, arc: 85 * DEG, corr: 0.2, down: 1.7, hit: "bounce", launch: [0.9, -1.2], ...blow }),
     ...o,
   };
 };

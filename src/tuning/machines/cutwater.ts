@@ -128,7 +128,7 @@ export const cutwater: MachineSpec = {
       stage({ dmg: 48, corr: 0.12, down: 0.3, start: 8, arc: 115 * DEG, reach: 15.5 }),
       stage({ dmg: 70, corr: 0.13, down: 1, start: 11, total: 44, hit: "knock", launch: [1, 1.2], arc: 115 * DEG, reach: 15.5 }),
     ], { rush: 30, speed: 3.35, bend: 6 * DEG }),
-    b: pounce("cutwater.b", "波落とし", "跳び上がり、大剣の重さで真っ逆さまに落ちる", { lift: 1.6, speed: 3.2, sink: 2.8 }, { dmg: 82, reach: 16.5, arc: 100 * DEG }),
+    b: pounce("cutwater.b", "波落とし", "前へ跳び、大剣ごと一回転して斬り落とす", { up: 17, lift: 4.6, along: 2.9, hold: 0, speed: 4, sink: 4.4, gap: 13 }, { dmg: 82, reach: 16.5, arc: 100 * DEG }),
     d: through("cutwater.d", "通り波", 4, { dmg: 74, start: 13, reach: 15.5 }, { rush: 32, speed: 3.9 }),
   },
 };

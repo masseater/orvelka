@@ -105,7 +105,7 @@ export const harpoon: MachineSpec = {
     n: swing("harpoon.n", "槍 三段", [stage({ dmg: 58, corr: 0.18, down: 1.7, start: 12, reach: 17, arc: 40 * DEG, lunge: 1.8 }), stage({ dmg: 48, corr: 0.13, down: 0.3, start: 9, reach: 17, arc: 95 * DEG }), stage({ dmg: 74, corr: 0.13, down: 1, start: 13, total: 48, hit: "knock", launch: [2.3, 0.7], reach: 17.5 })], { rush: 26, speed: 3.1, approach: 17, hold: 15 }),
     f: swing("harpoon.f", "長突き", [stage({ dmg: 80, corr: 0.2, down: 2, start: 11, total: 46, hit: "knock", launch: [2.8, 0.5], reach: 20, arc: 28 * DEG, lunge: 2.6 })], { rush: 34, speed: 3.4, approach: 18, hold: 15 }),
     s: swing("harpoon.s", "大払い", [stage({ dmg: 62, corr: 0.18, down: 1.7, start: 12, arc: 130 * DEG, reach: 18 }), stage({ dmg: 66, corr: 0.16, down: 1, start: 12, total: 46, hit: "knock", launch: [1.2, 1.1], arc: 130 * DEG, reach: 18 })], { rush: 22, bend: 4 * DEG, approach: 17, hold: 15 }),
-    b: pounce("harpoon.b", "銛落とし", "跳び上がり、槍を真下へ向けて落ちる", { lift: 1.5, speed: 2.9, sink: 2.7 }, { dmg: 78, reach: 17.5, arc: 60 * DEG }),
+    b: pounce("harpoon.b", "銛落とし", "後ろへ宙返りして跳び上がり、槍ごと斜めに突っ込む", { up: 15, lift: 5.6, along: -1.3, hold: 1, speed: 6.4, sink: 4.4, gap: 14 }, { dmg: 78, reach: 17.5, arc: 60 * DEG }),
     d: through("harpoon.d", "突き抜け", 3.7, { dmg: 74, down: 1.8, start: 15, total: 42, arc: 60 * DEG, launch: [1, 1], reach: 18 }, { rush: 26, speed: 3.5 }),
   },
 };

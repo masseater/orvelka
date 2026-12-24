@@ -40,7 +40,7 @@ export interface Hold {
   d: readonly [number, number, number];
   e: readonly [number, number, number];
 }
-export type HoldName = "rest" | "trail" | "lift" | "side" | "guard" | "plant";
+export type HoldName = "rest" | "trail" | "lift" | "side" | "guard" | "plant" | "hang";
 export interface Wield {
   reach: number;
   always: boolean;
@@ -427,6 +427,7 @@ export const KEEL: Record<HoldName, Hold> = {
   lift: { h: [-5.4, -0.6, -0.2], d: [-0.66, 0.3, -0.69], e: [-0.4, -0.9, 0] },
   side: { h: [-5.1, -1.6, 0.6], d: [-0.86, -0.2, -0.46], e: [-0.2, -0.94, 0.2] },
   plant: { h: [-3.6, -1.4, 4.4], d: [-0.2, -0.62, 0.76], e: [0, -0.78, -0.62] },
+  hang: { h: [-4.8, -2.6, -1.4], d: [-0.3, -0.84, -0.45], e: [-0.5, 0.5, -0.7] },
 };
 
 const DEPTH: ReadonlySet<string> = new Set(["py", "Lz", "Rz"]);

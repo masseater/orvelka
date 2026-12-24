@@ -195,7 +195,7 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   const hit = stretch(short(S.hit, o.scale, tall), more, g);
   const after = S.after ? stretch(short(S.after, o.scale, g), more, g) : settled(hit);
   const hold = T.stay ?? Math.max(s1 + 3, Math.min(s1 + 11, T.total - 12));
-  const keys: Key[] = [[0, from], [tw, wind], [s0, over(wind, 1.08)], [s1, hit], [s1 + 2.6, over(hit, 1.06)], ...(hold > s1 + 9 ? [[s1 + 7.6, after] as const] : []), [hold, after], [Math.max(hold + 6, T.total - 1), {}]];
+  const keys: Key[] = [[0, from], ...(S.rise ? [[Math.min(4.5, s0 * 0.4), S.rise] as const, [s0 * 0.62, over(S.rise, 1.04)] as const] : [[tw, wind] as const]), [s0, over(wind, 1.08)], [s1, hit], [s1 + 2.6, over(hit, 1.06)], ...(hold > s1 + 9 ? [[s1 + 7.6, after] as const] : []), [hold, after], [Math.max(hold + 6, T.total - 1), {}]];
   const lead = (c: Channel): number => (kick && HEEL[c] !== undefined ? HEEL[c]! : (LEAD[c] ?? 0));
   play(p, keys, t, lead);
   const arched = (S.hit.waistX ?? 0) + (S.hit.chestX ?? 0) < 0;
@@ -246,7 +246,9 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   };
   const home = held({ ...KEEL.guard, ...o.s.wield?.keel?.guard });
   const calm = ease((t - s1 - 6) / Math.max(6, T.total - s1 - 8));
-  if (S.arc) hands.R = mixGrip(swingAt(S.arc, t), home, calm);
+  const low = S.trail && t < s0 ? carryHold(o.s, S.trail) : null;
+  const raised = (now: Grip): Grip => (low ? mixGrip(low, now, ease((t - s0 * 0.48) / (s0 * 0.44))) : now);
+  if (S.arc) hands.R = mixGrip(raised(swingAt(S.arc, t)), home, calm);
   if (S.arcL) hands.L = mirror(mixGrip(swingAt(S.arcL, t), home, calm));
   if (S.lance) {
     const u = ease((t - s0) / ((S.slow ? s1 : T.start + 0.8) - s0));
@@ -267,7 +269,7 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
       p.chestY -= 0.2 * pull;
     }
     if (!S.slow) for (const v of [now.h, now.d, now.e]) turnX(v, o.aimP * 0.8 * ease(t / 6));
-    hands.R = mixGrip(now, home, back);
+    hands.R = mixGrip(raised(now), home, back);
     if (o.mark) {
       const far = Math.max(8, o.mark.z);
       const flat = x.d.z > 0.9;
@@ -281,7 +283,7 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
       ...(S.arc ? { R: swingAt(S.arc, T.start) } : {}), ...(S.arcL ? { L: mirror(swingAt(S.arcL, T.start)) } : {}),
     };
   }
-  hands.two = S.two ? (gripped ? 1 : ease(t / 5)) * (1 - ease((t - s1 - 8) / 8)) : 0;
+  hands.two = S.two ? (gripped ? 1 : low ? ease((t - s0 * 0.55) / (s0 * 0.34)) : ease(t / 5)) * (1 - ease((t - s1 - 8) / 8)) : 0;
   hands.firm = t > s0 - 1 && t < s1 + 7;
   p.rg = p.rg || 1;
   if (S.two) p.lg = 1.1;
@@ -490,7 +492,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
       for (const c of ["sail", "sailUp", "sailBack"] as const) p[c] = mix(p[c], S.hit[c] ?? p[c], furl);
     }
     if (dive && S.flip) p.tumble -= TAU * S.flip * ease((o.t - 1) / (dive.from - 1));
-    if (S.over) p.tumble -= mix(S.over * ease((o.t - 3) / (ready - 1)), TAU, ease(swoop));
+    if (S.over) p.tumble -= mix(S.over * ease((o.t - 3) / (ready - 1)) + 0.07 * clamp(o.t - ready, 0, 9), TAU, ease(swoop));
     if (a.glide && (dive ? !f.grounded : a.glide.from > start ? o.t > a.glide.from && o.t < a.glide.to + 2 : o.t < start - 5)) {
       out.foot = "free";
       p.heat = o.t < 9 ? 1 : (S.heat ?? 1);

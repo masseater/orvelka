@@ -148,7 +148,7 @@ export interface ActionDef {
   mode?: { set?: number; toggle?: boolean; wind?: number; release?: number; frames?: number };
   aid?: { boost: number; ammo: number };
   loop?: { from: number; to: number; least?: number; max?: number; swap?: boolean };
-  dive?: { from: number; speed: number; sink: number; bend?: number; bounce?: number };
+  dive?: { from: number; speed: number; sink: number; bend?: number; bounce?: number; gap?: number };
   evade?: { from: number; to: number };
   kick?: number;
   pace?: number;

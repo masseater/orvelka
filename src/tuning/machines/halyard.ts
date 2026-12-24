@@ -139,7 +139,7 @@ export const halyard: MachineSpec = {
       stage({ dmg: 69, corr: 0.18, down: 1.7, start: 11, arc: 95 * DEG }),
       stage({ dmg: 75, corr: 0.17, down: 1, start: 10, total: 44, hit: "knock", launch: [1.1, 1.15] }),
     ], { bend: 5 * DEG, rush: 26 }),
-    b: pounce("halyard.b", "帆降ろし", "跳び上がり、帆を畳んで頭上から斬り下ろす。当てれば主射につながる", { lift: 1.5, speed: 3, sink: 2.6 }, { dmg: 84 }),
+    b: pounce("halyard.b", "帆降ろし", "一気に高く跳び上がり、帆を畳んで頭上から斬り下ろす。当てれば主射につながる", { up: 16, lift: 6.4, along: 1.3, hold: 2, speed: 3.3, sink: 5.2, gap: 12.5 }, { dmg: 84 }),
     d: through("halyard.d", "抜き胴", 3.7, { dmg: 85, corr: 0.2, start: 15 }, { rush: 25, speed: 3.5 }),
   },
 };
