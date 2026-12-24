@@ -2,8 +2,8 @@ import { climbOf } from "../../src/sim/lift.ts";
 import { ST } from "../../src/sim/state.ts";
 import { MACHINES, SYSTEM } from "../../src/tuning.ts";
 import type { Grip, Plot } from "./curve.ts";
-import { MARKS, type Values, shown } from "./knobs.ts";
-import { type Still, film, slip } from "./measure.ts";
+import { MARKS, type Values, shown, stopOf } from "./knobs.ts";
+import { HIGH, type Still, WALL, film, gap, slip } from "./measure.ts";
 
 export type Row = readonly [name: string, value: number, unit: string, digits?: number];
 export interface Study {
@@ -27,7 +27,7 @@ const gone = (f: readonly Still[]): number => {
 const landing = (f: readonly Still[]): number => f.filter((q) => q.st === ST.land).length;
 
 function step(m: number, now: Values): Study {
-  const [tap, hold, up] = [slip(m, false), slip(m, true), slip(m, false, true)];
+  const [tap, hold, up, cut] = [slip(m, false), slip(m, true), slip(m, false, HIGH), slip(m, false, "5B 5*9")];
   const n = tap.frames;
   const far = hold.frames;
   const rest = Math.min(tap.speeds.length - 1, n + 13);
@@ -45,7 +45,9 @@ function step(m: number, now: Values): Study {
     lines,
     rows: [
       ["離した時の距離", tap.step, "m"], ["入れっぱなしの距離", hold.step, "m"], ["離して止まるまで（地上）", tap.total, "m"], ["離して落ちきるまで（空中）", up.total, "m"],
-      ["ステップの時間", n, "コマ"], ["ステップから跳んで着地まで", hopped(m), "m"],
+      ["ステップの時間", n, "コマ"], ["ステップから跳んで着地まで", hopped(m), "m"], ["格闘から出した時の距離", cut.step, "m"],
+      ["同じ向きへまた出るまで", gap(m, "6 5 ".repeat(48)), "コマ"], ["別の向きへ出るまで", gap(m, `6 5 6 ${"4 5 ".repeat(30)}`), "コマ"], ["誘導が切れている長さ", v("cut"), "コマ"],
+      ["満タンから続けて出せる回数", Math.floor(100 / v("stepCost")), "回"],
     ],
     plot: (was) => ({
       span: 46, top: 230, xs: [0, 10, 20, 30, 40].map((f) => [f, `${f}コマ`]), ys: [60, 120, 180], note: "縦は速さ（m/秒）、横は時間。60コマで1秒",
@@ -64,11 +66,19 @@ function hopped(m: number): number {
   return f.at(-1)!.x - (f[up - 1]?.x ?? 0);
 }
 
+function bumped(m: number): number {
+  const f = cut(film(m, `${DASH} 5C*46`, "5", "", WALL), ST.rise);
+  const hit = f.findIndex((q, i) => i > 1 && q.y > 1 && q.x - f[i - 1]!.x < (f[i - 1]!.x - f[i - 2]!.x) * 0.5);
+  return hit < 0 ? Infinity : f[Math.min(f.length - 1, hit + 12)]!.v * 60;
+}
+
 function inertia(m: number, now: Values): Study {
   const free = cut(film(m, `${DASH} 5C*20`, "5"), ST.dash);
   const on = cut(film(m, `${DASH} 5C*4 6C*16`, "6"), ST.dash);
   const back = cut(film(m, `${DASH} 5C*4 4C*16`, "4"), ST.dash);
-  const off = film(m, DASH, "5", true);
+  const off = film(m, DASH, "5", HIGH);
+  const shot = film(m, `${DASH} 5${stopOf(m).key} 5*30`, "5", HIGH);
+  const over = cut(film(m, `${DASH} 5C*4 8C*16 8*40`, "8"), ST.rise);
   const low = film(m, DASH, "5");
   const up = until(free, ST.rise);
   const late = Math.min(free.length - 1, up + 52);
@@ -85,7 +95,8 @@ function inertia(m: number, now: Values): Study {
     rows: [
       ["ダッシュから跳ぶ（離す）", gone(free), "m"], ["跳んで、進む向きへ入れる", gone(on), "m"], ["跳んで、逆へ入れる", gone(back), "m"],
       ["着地する時の速さ", ((free.findLast((q) => q.st === ST.fall) ?? free.at(-1)!).v) * 60, "m/秒"],
-      ["空中でダッシュを離す", gone(off), "m"], ["地面の近くで離す", gone(low), "m"],
+      ["空中でダッシュを離す", gone(off), "m"], ["地面の近くで離す", gone(low), "m"], ["足を止めて撃って0.5秒で滑る", shot[43]!.x - shot[13]!.x, "m"],
+      ["跳んで、横へ入れて1秒で曲がる", Math.abs(over[60]!.way - over[0]!.way) * (180 / Math.PI), "度"], ["ぶつかって0.2秒後の速さ", bumped(m), "m/秒"],
     ],
     plot: (was) => ({
       span: 100, top: 260, xs: seconds(100, 30), ys: [60, 120, 180, 240], note: "縦は速さ（m/秒）。12コマのダッシュから跳ぶ",
@@ -119,7 +130,8 @@ function dash(m: number, now: Values): Study {
     lines,
     rows: [
       ["0.5秒で進む", at(30), "m"], ["1秒で進む", at(60), "m"], ["使い切るまでに進む", at(on.length), "m"], ["使い切るまで", on.length / 60, "秒", 1],
-      ["すぐ離して止まるまで", quick.at(-1)!.x - quick[0]!.x, "m"], ["直角に曲がるまで", bent < 0 ? Infinity : (bent - 10) / 60, "秒", 1], ["ダッシュ1回の消費", 100 / v("dashes"), "%"],
+      ["すぐ離して止まるまで", quick.at(-1)!.x - quick[0]!.x, "m"], ["後ろへ0.5秒で進む", film(m, "2C 2 2C 2*27", "5")[29]!.x, "m"], ["歩いて1秒で進む", film(m, "6*60", "5")[59]!.x, "m"],
+      ["出した時に浮く高さ", Math.max(...quick.slice(0, off).map((q) => q.y)), "m", 1], ["直角に曲がるまで", bent < 0 ? Infinity : (bent - 10) / 60, "秒", 1], ["ダッシュ1回の消費", 100 / v("dashes"), "%"],
     ],
     plot: (was) => ({
       span: 120, top: Math.max(260, v("dash") + 20), xs: seconds(120, 30), ys: [60, 120, 180, 240], note: "縦は速さ（m/秒）。青は、出してすぐ離した時",
@@ -144,6 +156,8 @@ function climbing(m: number): [number, number][][] {
 function jump(m: number, now: Values): Study {
   const long = cut(film(m, "5C*400", "5"), ST.rise);
   const short = cut(film(m, `5C*${TAP}`, "5"), ST.rise);
+  const [touch, dropped] = [film(m, "5C", "5"), film(m, DASH, "5", "5C*110 5*2")];
+  const loose = until(dropped, ST.dashEnd);
   const [far, flat] = [cut(film(m, `${DASH} 5C*20`, "5"), ST.rise), cut(film(m, `${DASH} 6C*20`, "6"), ST.rise)];
   const peak = (f: readonly Still[]): number => Math.max(...f.map((q) => q.y));
   const apex = until(long, ST.fall);
@@ -163,6 +177,7 @@ function jump(m: number, now: Values): Study {
     rows: [
       ["上がる速さ", rise * 60, "m/秒"], ["その9割に届くまで", long.findIndex((q, i) => i > 0 && q.y - long[i - 1]!.y >= rise * 0.9), "コマ"], ["落ちる速さ", sink * 60, "m/秒"],
       ["押し続けた時の高さ", tall, "m"], ["押し続けて着地するまで", down / 60, "秒", 1], [`${TAP}コマ押した時の高さ`, peak(short), "m"], [`${TAP}コマ押して着地するまで`, until(short, ST.land) / 60, "秒", 1],
+      ["ちょんと押した時の高さ", peak(touch), "m", 1], ["ダッシュを離して0.5秒で落ちる", loose < 0 ? Infinity : dropped[loose]!.y - (dropped[loose + 30]?.y ?? 0), "m", 1],
       ["ダッシュから跳んだ高さ（離す）", peak(far), "m"], ["ダッシュから跳んだ高さ（入れたまま）", peak(flat), "m"],
     ],
     plot: (was) => ({
@@ -194,6 +209,7 @@ function land(m: number, now: Values): Study {
     rows: [
       ["残り8割で着地", spent(Math.round(climb * 0.2)), "コマ"], ["残り3割で着地", spent(Math.round(climb * 0.7)), "コマ"], ["使い切って着地", spent(climb + 20), "コマ"],
       ["足を止めて撃てる回数の目安", 100 / Math.max(0.1, v("shoot") * 0.6), "回"], ["格闘を振れる回数の目安", 100 / Math.max(0.1, v("swing")), "回"],
+      ["格闘で1秒踏み込んだ時の消費", v("chase"), "%", 1], ["盾を構え続けられる時間", 100 / Math.max(0.1, v("guard")), "秒", 1], ["使い切ってよろけたあとのブースト", v("grace"), "%"],
     ],
     plot: (was) => ({
       span: 106, top: Math.max(60, out + 12), xs: [[0, "満タン"], [50, "半分"], [96, "空"]], ys: [15, 30, 45], note: "縦は着地の硬直（コマ）、横は残っているブースト",

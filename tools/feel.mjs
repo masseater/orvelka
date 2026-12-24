@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 import { ST, rig } from "../tests/drive.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import { climbOf } from "../src/sim/lift.ts";
-import { slip } from "./tuner/measure.ts";
+import { HIGH, slip } from "./tuner/measure.ts";
 
 const COSTS = [3000, 2500, 2000, 1500];
 const durability = (cost) => {
@@ -169,7 +169,7 @@ const rows = [
   ["主射3発で強制ダウン", "する", c.forced ? "する" : "しない"],
   ["ステップの速さ 出始め / 入れたまま(m/F)", "数値の出典なし", [SYSTEM.step.speed, SYSTEM.step.hold].map((v) => v.toFixed(2)).join(" / ")],
   ["ステップの距離 レバーを離す / 入れたまま(m)", "数値の出典なし", [false, true].map((held) => Math.round(slip(0, held).step)).join(" / ")],
-  ["ステップの距離に、止まるまで流れる分を足す 地上 / 空中(m)", "数値の出典なし", [false, true].map((high) => Math.round(slip(0, false, high).total)).join(" / ")],
+  ["ステップの距離に、止まるまで流れる分を足す 地上 / 空中(m)", "数値の出典なし", ["", HIGH].map((before) => Math.round(slip(0, false, before).total)).join(" / ")],
   ["同じ方向のステップをもう一度出せるまで(F)", "数値の出典なし", String(repeat())],
   ["ステップで誘導が切れる", "切れる", cut() ? "切れない" : "切れる"],
   ["歩く相手への命中 赤ロック / 緑ロック", "当たる / 当たらない", [130, 260].map((d) => (lockRange(d) ? "当たる" : "当たらない")).join(" / ")],

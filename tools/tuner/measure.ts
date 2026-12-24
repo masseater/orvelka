@@ -1,4 +1,5 @@
-import { ST, type Fighter } from "../../src/sim/state.ts";
+import { STAGES, groundAt } from "../../src/sim/stage.ts";
+import { ST, type Fighter, bySlot } from "../../src/sim/state.ts";
 import { SYSTEM } from "../../src/tuning.ts";
 import { rig } from "../../tests/drive.ts";
 
@@ -17,17 +18,34 @@ export interface Still {
   boost: number;
 }
 
-const HIGH = "5C*40 5*3";
+export type Site = readonly [x: number, z: number, tx: number, tz: number];
+
+export const HIGH = "5C*40 5*3";
+export const WALL: Site = [120, -60, 120, -400];
 const speed = (f: Fighter): number => Math.hypot(f.vx, f.vz);
 
-function alone(machine: number, before: string): { me: Fighter; play: (s: string, watch?: () => void) => void } {
+function alone(machine: number, before: string, site?: Site): { me: Fighter; play: (s: string, watch?: () => void) => void } {
   const r = rig([machine, null, 0, null], { dist: 900 });
+  const [me, foe] = [bySlot(r.w, 0)!, bySlot(r.w, 2)!];
+  if (site) {
+    const [x, z, tx, tz] = site;
+    r.w.stage = STAGES[0]!;
+    Object.assign(me, { x, z, y: groundAt(r.w.stage, x, z, 0), yaw: Math.atan2(tx - x, tz - z) });
+    Object.assign(foe, { x: tx, z: tz, y: groundAt(r.w.stage, tx, tz, 0) });
+  }
   if (before) r.play([before]);
-  return { me: r.w.fighters[0]!, play: (s, watch) => r.play([s], 0, watch) };
+  return { me, play: (s, watch) => r.play([s], 0, watch) };
 }
 
-export function slip(machine: number, held: boolean, high = false): Slip {
-  const { me, play } = alone(machine, high ? HIGH : "");
+export function gap(machine: number, script: string): number {
+  const r = rig([machine, null, 0, null], { dist: 900 });
+  r.play([script]);
+  const [first, second] = r.log.filter((e) => e.t === "step" && e.a === 0).map((e) => e.f);
+  return (second ?? Infinity) - first!;
+}
+
+export function slip(machine: number, held: boolean, before = ""): Slip {
+  const { me, play } = alone(machine, before);
   const [x, z] = [me.x, me.z];
   const far = (): number => Math.hypot(me.x - x, me.z - z);
   const out: Slip = { speeds: [], frames: 0, step: 0, total: 0 };
@@ -55,8 +73,8 @@ export function slip(machine: number, held: boolean, high = false): Slip {
   return out;
 }
 
-export function film(machine: number, script: string, hold: string, high = false): Still[] {
-  const { me, play } = alone(machine, high ? HIGH : "");
+export function film(machine: number, script: string, hold: string, before = "", site?: Site): Still[] {
+  const { me, play } = alone(machine, before, site);
   const [x, z] = [me.x, me.z];
   const out: Still[] = [];
   let air = false;

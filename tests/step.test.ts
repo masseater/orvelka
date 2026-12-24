@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { wrap } from "../src/sim/math.ts";
 import { ST, type Fighter } from "../src/sim/state.ts";
 import { CARDS, MACHINES, SYSTEM } from "../src/tuning.ts";
-import { slip } from "../tools/tuner/measure.ts";
+import { HIGH, slip } from "../tools/tuner/measure.ts";
 import { ready, type Rig, rig } from "./drive.ts";
 
 const T = SYSTEM.step;
@@ -28,7 +28,7 @@ const PAUSE = SHORT.frames + T.end;
 describe("ステップ", () => {
   test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s は、離すと定義の短い距離、入れたままだと長い距離まで進み、勢いを残して流れる", (_, m) => {
     for (const high of [false, true]) for (const held of [false, true]) {
-      const s = slip(m, held, high);
+      const s = slip(m, held, high ? HIGH : "");
       const want = held ? T.far : T.reach;
       expect(Math.abs(s.step - want), `${s.step}`).toBeLessThan(T.speed / 2 + want * 0.05);
       expect(s.speeds[0]!).toBeGreaterThan(T.speed * 0.95);

@@ -12,6 +12,7 @@ export interface Knob {
   step: number;
   fine?: true;
   own?: true;
+  idle?: (machine: number) => boolean;
   to: (raw: number, machine: number) => number;
   from: (shown: number, machine: number) => number;
   get: (machine: number) => number;
@@ -65,6 +66,9 @@ const at = (rule: object, key: string | number): Spot => ({ get: () => (rule as 
 const knob = (id: string, name: string, unit: string, [min, max, by]: Span, spot: Spot, way: Way, help: string): Knob => ({ id, name, unit, help, min, max, step: by, ...spot, ...way });
 const fine = (k: Knob): Knob => ({ ...k, fine: true });
 const own = (k: Knob): Knob => ({ ...k, own: true });
+const idle = (when: (m: number) => boolean, k: Knob): Knob => ({ ...k, idle: when });
+const crawls = (m: number): boolean => MACHINES[m]!.crawler;
+const poised = (key: keyof Lift, end: number) => (m: number): boolean => MACHINES[m]!.lift[key] === end;
 const poise = (key: keyof Lift): Spot => ({ get: (m) => MACHINES[m]!.lift[key], set: (v, m) => void (MACHINES[m]!.lift[key] = v) });
 
 type Trait = "dash" | "cruise" | "walk";
@@ -134,7 +138,7 @@ export const GROUPS: readonly Group[] = [
       fine(knob("push", "入れた向きへ増える速さ", "m/秒", [0, 200, 2], at(inertia, "push"), { to: (v, m) => v * steer(m) * 3600, from: (v, m) => v / (steer(m) * 3600) }, "空中で1秒入れた時")),
       fine(knob("bend", "空中の曲がりやすさ", "度/秒", [0, 160, 2], at(inertia, "bend"), { to: (v, m) => (v * steer(m) * 60) / DEG, from: (v, m) => (v * DEG) / (steer(m) * 60) }, "進む向きが変わる早さ")),
       fine(knob("over", "慣性の速さを超えた分", "%", [0, 98, 1], at(inertia.lose, "over"), kept(15), "15コマ後に残る割合")),
-      fine(knob("slide", "地上でダッシュを離した時", "%", [0, 100, 1], at(inertia.lose, "slide"), kept(20), "20コマ後に残る勢い")),
+      fine(idle((m) => !crawls(m), knob("slide", "地上でダッシュを離した時", "%", [0, 100, 1], at(inertia.lose, "slide"), kept(20), "20コマ後に残る勢い"))),
       fine(knob("land", "着地した時", "%", [0, 98, 1], at(inertia.lose, "land"), kept(10), "10コマ後に残る勢い")),
     ],
     presets: [
@@ -152,7 +156,7 @@ export const GROUPS: readonly Group[] = [
       knob("dashes", "出せる回数", "回", [2, 14, 1], dashes, { to: (v, m) => Math.max(1, count(m) + v), from: (v, m) => v - count(m) }, "ほかの機体も同じ数だけ増減する"),
       knob("last", "出し続けられる時間", "秒", [1, 10, 0.1], at(boost, "cruisePerFrame"), { to: (v, m) => boost.cruiseStart / 60 + cruising(m) / (v * 60), from: (v, m) => cruising(m) / (Math.max(0.1, v - boost.cruiseStart / 60) * 60) }, "満タンから1回で"),
       fine(knob("least", "最短の長さ", "コマ", [2, 30, 1], at(move, "dashMin"), same, "すぐ離しても、ここまでは進む")),
-      fine(knob("lift", "出した時の浮き上がり", "m", [0, 12, 0.1], at(move, "dashLift"), times(move.dashLiftFrames), "空中では高さが少し戻る")),
+      fine(idle(crawls, knob("lift", "出した時の浮き上がり", "m", [0, 12, 0.1], at(move, "dashLift"), times(move.dashLiftFrames), "空中では高さが少し戻る"))),
       fine(knob("backward", "後ろへ出した時の速さ", "%", [40, 120, 1], at(boost.backDash, "speed"), times(100), "前や横に対する割合")),
       fine(knob("walk", "歩く速さ", "m/秒", [10, 90, 0.5], trait("walk"), speed("walk"), "ほかの機体も同じ割合で変わる")),
     ],
@@ -169,14 +173,14 @@ export const GROUPS: readonly Group[] = [
       knob("climb", "上がり続けられる時間", "秒", [0.6, 6, 0.1], at(boost, "riseFrames"), times(1 / 60), "全機同じ。高さは170m まで"),
       knob("coast", "押すのをやめた後の伸び", "m", [0.5, 40, 0.5], at(lift, "coast"), coasting, "勢いでまだ上がる高さ"),
       knob("low", "低く跳ぶ時の速さ", "%", [20, 100, 1], low, { to: (v, m) => 100 * v * BASE[m]!.low, from: (v, m) => v / (100 * BASE[m]!.low) }, "ダッシュからレバーを入れて跳ぶ時"),
-      fine(knob("riseLight", "軽さ100の上がる速さ", "m/秒", [40, 200, 1], at(lift.rise, 1), times(60), "全機がこの間に並ぶ")),
-      fine(knob("riseHeavy", "軽さ0の上がる速さ", "m/秒", [6, 100, 1], at(lift.rise, 0), times(60), "全機がこの間に並ぶ")),
-      fine(knob("kickLight", "軽さ100の上がり始め", "コマ", [1, 40, 1], at(lift.kick, 1), near90, "上がる速さの9割に届くまで")),
-      fine(knob("kickHeavy", "軽さ0の上がり始め", "コマ", [1, 60, 1], at(lift.kick, 0), near90, "上がる速さの9割に届くまで")),
-      fine(knob("sinkFloat", "浮き100の落ちる速さ", "m/秒", [15, 200, 1], at(lift.sink, 1), times(60), "落ち続けるとここまで速くなる")),
-      fine(knob("sinkDrop", "浮き0の落ちる速さ", "m/秒", [30, 260, 1], at(lift.sink, 0), times(60), "落ち続けるとここまで速くなる")),
-      fine(knob("fallFloat", "浮き100の落ち始め", "m", [2, 60, 0.5], at(lift.gravity, 1), fallen, "0.5秒で落ちる高さ")),
-      fine(knob("fallDrop", "浮き0の落ち始め", "m", [4, 100, 0.5], at(lift.gravity, 0), fallen, "0.5秒で落ちる高さ")),
+      fine(idle(poised("light", 0), knob("riseLight", "軽さ100の上がる速さ", "m/秒", [40, 200, 1], at(lift.rise, 1), times(60), "全機がこの間に並ぶ"))),
+      fine(idle(poised("light", 1), knob("riseHeavy", "軽さ0の上がる速さ", "m/秒", [6, 100, 1], at(lift.rise, 0), times(60), "全機がこの間に並ぶ"))),
+      fine(idle(poised("light", 0), knob("kickLight", "軽さ100の上がり始め", "コマ", [1, 40, 1], at(lift.kick, 1), near90, "上がる速さの9割に届くまで"))),
+      fine(idle(poised("light", 1), knob("kickHeavy", "軽さ0の上がり始め", "コマ", [1, 60, 1], at(lift.kick, 0), near90, "上がる速さの9割に届くまで"))),
+      fine(idle(poised("float", 0), knob("sinkFloat", "浮き100の落ちる速さ", "m/秒", [15, 200, 1], at(lift.sink, 1), times(60), "落ち続けるとここまで速くなる"))),
+      fine(idle(poised("float", 1), knob("sinkDrop", "浮き0の落ちる速さ", "m/秒", [30, 260, 1], at(lift.sink, 0), times(60), "落ち続けるとここまで速くなる"))),
+      fine(idle(poised("float", 0), knob("fallFloat", "浮き100の落ち始め", "m", [2, 60, 0.5], at(lift.gravity, 1), fallen, "0.5秒で落ちる高さ"))),
+      fine(idle(poised("float", 1), knob("fallDrop", "浮き0の落ち始め", "m", [4, 100, 0.5], at(lift.gravity, 0), fallen, "0.5秒で落ちる高さ"))),
       fine(knob("tap", "短く押した時の上昇", "コマ", [1, 24, 1], at(move, "riseMin"), same, "すぐ離しても、ここまでは上がる")),
       fine(knob("droop", "ダッシュを離した直後の落ち方", "%", [0, 400, 5], at(move, "dashEndSink"), times(100 / move.dashEndSink), "既定を100とした割合")),
     ],

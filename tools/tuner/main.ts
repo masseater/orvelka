@@ -14,6 +14,7 @@ import { parse } from "../../tests/drive.ts";
 import { Curve } from "./curve.ts";
 import { Field } from "./field.ts";
 import { GROUPS, KNOBS, type Knob, LIVE, MARKS, type Values, keyOf, knobOf, raw, shown, stopOf, write } from "./knobs.ts";
+import { WALL, type Site } from "./measure.ts";
 import { type Study, studyOf } from "./plots.ts";
 import "./style.css";
 
@@ -22,7 +23,7 @@ interface Scene {
   name: string;
   group?: string;
   script?: string;
-  at?: [number, number, number, number];
+  at?: Site;
 }
 
 interface Store {
@@ -55,9 +56,8 @@ const FORM = 2;
 const $ = <T extends Element = HTMLElement>(q: string): T => document.querySelector<T>(q)!;
 const host = (window as unknown as { claude?: Host }).claude;
 const FRAME = 1000 / 60;
-const HERE: [number, number, number, number] = [120, 205, 120, 120];
-const LONG: [number, number, number, number] = [-236, 205, -236, 120];
-const WALL: [number, number, number, number] = [120, 40, 120, -50];
+const HERE: Site = [120, 205, 120, 120];
+const LONG: Site = [-236, 205, -236, 120];
 const SCENES: readonly Scene[] = [
   { id: "hand", name: "自分で動かす" },
   { id: "tap", name: "離す", group: "step", script: "5*14 6 5 6 5*74 4 5 4 5*60" },
@@ -377,8 +377,10 @@ function paint(): void {
     row.style.setProperty("--at", along(v));
     row.style.setProperty("--was", along(was));
     row.classList.toggle("moved", Math.abs(v - was) > k.step / 2);
+    row.hidden = Boolean(k.idle?.(state.machine));
   }
   $("#knobs").querySelectorAll<HTMLElement>("section").forEach((s) => (s.hidden = s.dataset["id"] !== g.id));
+  $("#knobs section:not([hidden]) summary").textContent = `細かい値（${g.knobs.filter((k) => k.fine && !k.idle?.(state.machine)).length}）`;
   $("#map").hidden = g.id !== "jump";
   $<HTMLSelectElement>("#machine").value = String(state.machine);
   $("#tags").innerHTML = state.scene === "hand" ? "<b>W A S D</b>レバー（2回押すとステップ）<b>Space</b>跳ぶ（2回押すとダッシュ）<b>J U</b>撃つ<b>K</b>斬る" : "";
@@ -459,8 +461,7 @@ function build(): void {
     const s = document.createElement("section");
     s.dataset["id"] = g.id;
     const rows = (list: readonly Knob[]): string => list.map((k) => `<div class="knob" id="k-${k.id}"><label for="r-${k.id}">${k.name}</label><span class="num"><input type="number" id="n-${k.id}" aria-label="${k.name}" min="${k.min}" max="${k.max}" step="${k.step}" inputmode="decimal"><i>${k.unit}</i></span><input type="range" id="r-${k.id}" min="${k.min}" max="${k.max}" step="${k.step}"><p>${k.help}</p></div>`).join("");
-    const small = g.knobs.filter((k) => k.fine);
-    s.innerHTML = `${rows(g.knobs.filter((k) => !k.fine))}<details><summary>細かい値（${small.length}）</summary><div>${rows(small)}</div></details>`;
+    s.innerHTML = `${rows(g.knobs.filter((k) => !k.fine))}<details><summary></summary><div>${rows(g.knobs.filter((k) => k.fine))}</div></details>`;
     for (const k of g.knobs) {
       const at = (q: string): HTMLInputElement => s.querySelector<HTMLInputElement>(q)!;
       at(`#r-${k.id}`).oninput = (e) => change({ [k.id]: Number((e.target as HTMLInputElement).value) });
