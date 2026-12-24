@@ -4,7 +4,7 @@ import { armored } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
 import { DEG } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
-import { type Fighter, type Shot, type SimEvent, UKEMI, type World, aimedAt, bySlot, isReacting, meleeOf, spec } from "../sim/state.ts";
+import { type Fighter, type Shot, type SimEvent, UKEMI, type World, aimedAt, bySlot, isReacting, isStray, meleeOf, spec } from "../sim/state.ts";
 import { type Grip, type Legs, type Look, MACHINES, SYSTEM, type ShotSpec } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { eager, whole } from "../view/cling.ts";
@@ -382,7 +382,7 @@ export class Sound {
 
   private tell(w: World, e: SimEvent, mine: (s: number) => boolean, say: Say, ears: Ear[]): void {
     const own = mine(e.a);
-    const ours = own || mine(e.b);
+    const ours = own || (mine(e.b) && !isStray(w, e));
     const actor = bySlot(w, e.a);
     const toMe = actor !== undefined && mine(aimedAt(actor));
     const act: Rank = own ? "own" : "far";
