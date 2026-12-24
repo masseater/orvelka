@@ -188,7 +188,9 @@ export const SYSTEM = {
     escapeLock: 28,
     escapeLift: 0.3,
     startLock: 14,
+    foeHeld: 60,
     halt: 48,
+    mash: 24,
     haste: 7,
   },
   charge: {

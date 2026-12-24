@@ -5,7 +5,7 @@ import { callAssists, echo } from "./assist.ts";
 import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, leanOf, missed, moveKey, poised, routeLive, routeOpen } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
 import { legOf, openSide, spotAt, steer, strideOf, type Leg, type Spot } from "./course.ts";
-import { endAction, setState, swingHit, type Hit } from "./hit.ts";
+import { endAction, hoist, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
 import { load, regain, reloadAll, unloaded } from "./magazine.ts";
 import { flail, helpless, limp, rouseIn } from "./rouse.ts";
@@ -465,6 +465,7 @@ export function tryBurst(w: World, f: Fighter): boolean {
     f.inv = Math.max(f.inv, b.startLock);
     setState(f, ST.burst, b.startLock);
     f.vy = 0;
+    for (const v of w.fighters) if (v.team !== f.team && v.lastHitBy === f.slot) hoist(w, f, v, b.startLock + b.foeHeld);
   }
   cutHoming(w, f);
   emit(w, "burst", f, full ? 1 : 0, type.key);
@@ -488,7 +489,7 @@ function runNext(w: World, f: Fighter): void {
 
 function awe(w: World, f: Fighter): void {
   const foe = bySlot(w, f.mark);
-  if (foe && limp(foe) && !helpless(foe)) foe.sd = Math.max(foe.sd, foe.sf + firesAt(f.act!) + R.awe);
+  if (foe) hoist(w, f, foe, firesAt(f.act!) + R.awe);
 }
 
 function plan(f: Fighter, next: number): void {
@@ -1259,6 +1260,8 @@ function updateBody(w: World, f: Fighter): void {
   }
 }
 
+const mashesBurst = (w: World, f: Fighter): boolean => f.input.cmd === CMD.burst && w.haltBy === f.slot && w.halt > SYSTEM.ex.halt - SYSTEM.ex.mash;
+
 export function heed(w: World, f: Fighter): void {
   const i = f.input;
   if (f.st === ST.dead) return;
@@ -1271,6 +1274,7 @@ export function heed(w: World, f: Fighter): void {
     emit(w, "order", f, f.order);
   }
   if (i.jumpEdge && isReacting(f)) f.rouse = SYSTEM.input.rouse;
+  if (mashesBurst(w, f)) noCmd(f);
 }
 
 export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {

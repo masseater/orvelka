@@ -136,7 +136,7 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   const halted = w.halt > 0;
   for (const f of w.fighters) {
     const m = MACHINES[f.machine]!;
-    readInput(f.input, inputs[f.slot] ?? NEUTRAL, m.charge.shot, m.charge.melee, f.st === ST.guard || f.st === ST.guardHit, m.morph !== undefined, f.st === ST.land, burstReady(f), halted || f.stop > 0, halted);
+    readInput(f.input, inputs[f.slot] ?? NEUTRAL, m.charge.shot, m.charge.melee, f.st === ST.guard || f.st === ST.guardHit, m.morph !== undefined, f.st === ST.land || f.st === ST.burst, burstReady(f), halted || f.stop > 0, halted);
   }
   if (halted) {
     for (const f of w.fighters) heed(w, f);

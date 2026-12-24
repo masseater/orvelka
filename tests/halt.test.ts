@@ -40,6 +40,22 @@ describe("覚醒の発動で止まる時間", () => {
     r.play(["5"]);
     expect(r.all[0].st).toBe(ST.step);
   });
+  const { startLock, mash } = SYSTEM.ex;
+  const pressed = (key: string, wait: number): Fighter => {
+    const r = filled({ dist: 40 });
+    r.play([`5E 5*${wait} ${key}`]);
+    while (r.w.halt) r.step([]);
+    r.play([], startLock + 4);
+    return r.all[0];
+  };
+  const doing = (f: Fighter): string => `${f.st} ${f.mk || f.act?.id}`;
+  test.each([["格闘", "5B"], ["射撃", "5A"], ["特殊射撃", "5X"], ["ジャンプ", "5C"], ["ステップ", "6 5 6"]])("発動した本人が止まっている間に1回だけ押した%sも、動けるようになると出る", (_, key) => {
+    const idle = doing(pressed("5", 1));
+    expect([1, halt >> 1, halt - 4].filter((wait) => doing(pressed(key, wait)) === idle)).toEqual([]);
+  });
+  test("カットインを見てから押した覚醒は、覚醒技になる。発動のときに続けて押した分は数えない", () => {
+    expect([4, mash - 2, mash + 1, halt - 4].map((wait) => pressed("5E", wait).superUsed)).toEqual([0, 0, 1, 1]);
+  });
   test("溜めは増えも減りもしない。満ちた溜めを離すと、動き出してから撃つ", () => {
     const need = MACHINES[HALYARD]!.charge.shot;
     const [holding, letting, firing] = [0, 0, 0].map(() => filled());

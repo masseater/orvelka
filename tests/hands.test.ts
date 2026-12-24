@@ -25,6 +25,22 @@ function cuts(p: Play, tell: Teller = act, sight = SIGHT): string[] {
   return short.map(([name, slack, i]) => `${name} は遅れ ${slack + 1}F で切れる: ${told(tell(i, slack + 1, p))}`);
 }
 
+type Cut = readonly [key: "n" | "s" | "f" | "b" | "d", stage: number];
+const strings = (i: number): Cut[] => (["n", "s", "f", "b", "d"] as const).filter((key) => isMelee(MACHINES[i]!.melee[key])).flatMap((key) => meleeBy(i, key).stages.map((_, stage) => [key, stage] as const));
+function slashed(i: number, [key, stage]: Cut, late: number, high = 0): Hand | null {
+  const h = new Hand(i, late, key === "d" ? 90 : 24, 0, { high });
+  if (key === "d") {
+    h.dash();
+    h.close(key);
+  }
+  return h.finish(key, stage) ? h : null;
+}
+function grazed(i: number, late: number, high: number): Hand | null {
+  const h = new Hand(i, late, 60, 0, { high });
+  h.shoot();
+  return h.sees() ? h : null;
+}
+
 describe("人の手で押すつなぎ", () => {
   it.each(PLAYS.map((p) => [p.name, p] as const))("%s: 当たると見越して押しても、当たったのを見てから押しても、どの機体でも続く", (_, p) => {
     expect(cuts(p)).toEqual([]);
@@ -65,6 +81,20 @@ describe("覚醒や換装をしているあいだのつなぎ", () => {
   });
 });
 
+describe("当てた敵がよろけているうちに発動した覚醒", () => {
+  const NEXT = [["覚醒技", (h) => h.crown()], ["格闘の連打", (h) => h.mash(BTN.melee)], ["射撃の連打", (h) => h.mash(BTN.shot)]] as const satisfies readonly (readonly [string, (h: Hand) => void])[];
+  it.each(CREW.flatMap(([name, i]) => BURSTS.map((b) => [name, b.name, i, b.id] as const)))("%s、%s: 主射か格闘のどの段を当ててからでも、カットインのあとの攻撃が、敵の倒れる前に届く", (_, __, i, burst) => {
+    const opened = (late: number, high: number) => [["主射", grazed(i, late, high)] as const, ...strings(i).map((cut) => [`${cut[0]} の${cut[1] + 1}段目`, slashed(i, cut, late, high)] as const)];
+    const short = NEXT.flatMap(([next, go]) => [0, ALOFT.high].flatMap((high) => [0, SIGHT].flatMap((late) => opened(late, high).map(([open, h]) => {
+      h?.ignite(burst);
+      const lit = (h?.me.burstLeft ?? 0) > 0;
+      if (h) go(h);
+      return [`高さ ${high}m、${open}、遅れ ${late}F、${next}`, lit, h?.tale()] as const;
+    })))).filter(([, lit, t]) => !lit || (t?.end !== "強制ダウン" && !t?.landed));
+    expect(short.map(([how, lit, t]) => `${how}: ${lit && t ? told(t) : "発動しない"}`)).toEqual([]);
+  });
+});
+
 describe("武装のあとの続き", () => {
   const follow = (i: number, tell: Teller) => armsOf(i).map((card) => [card, openings(card).map((p) => [p, BEATS.map((late) => [late, tell(i, late, p)] as const)] as const)] as const);
   const broken = (tales: ReturnType<typeof follow>): string[] => tales.flatMap(([, spots]) => spots.flatMap(([p, all]) => all.filter(([, t]) => !p.fine(t)).map(([late, t]) => `${p.name}、遅れ ${late}F: ${told(t)}`)));
@@ -82,15 +112,6 @@ describe("武装のあとの続き", () => {
 describe("格闘のあとの武装", () => {
   const GUNS = [["射撃", BTN.shot, "main"], ["サブ射撃", BTN.sub, "sub"], ["特殊射撃", BTN.spShot, "spShot"], ["特殊格闘", BTN.spMelee, "spMelee"]] as const;
   const WAIT = 90;
-  const strings = (i: number) => (["n", "s", "f", "b", "d"] as const).filter((key) => isMelee(MACHINES[i]!.melee[key])).flatMap((key) => meleeBy(i, key).stages.map((_, stage) => [key, stage] as const));
-  const slashed = (i: number, [key, stage]: ReturnType<typeof strings>[number], late: number, high = 0): Hand | null => {
-    const h = new Hand(i, late, key === "d" ? 90 : 24, 0, { high });
-    if (key === "d") {
-      h.dash();
-      h.close(key);
-    }
-    return h.finish(key, stage) ? h : null;
-  };
   const lates = [0, BRISK, SIGHT];
   it.each(CREW)("%s: どの格闘のどの段が当たっても、そのまま射撃を連打すれば、落ちるまで続く", (_, i) => {
     const short = [0, ALOFT.high].flatMap((high) => strings(i).flatMap((from) => lates.map((late) => {
@@ -190,6 +211,16 @@ describe("相方と同じ敵を攻めるとき", () => {
     const fell = r.log.findIndex((e) => e.t === "forced" && e.a === foe.slot);
     const cut = r.log.slice(0, fell).filter((e) => e.t === "hit" && e.a === foe.slot && e.b === me.slot);
     expect([r.log[fell]?.b, cut.length > 0]).toEqual([MATE, true]);
+  });
+  it("相方が掴んでいる敵は、自分が覚醒技を出しても、相方の手から離れない", () => {
+    const r = rig([machineIndex("halyard"), machineIndex("harpoon"), machineIndex("ballast"), null], { dist: 24 });
+    const [me, mate, foe] = r.w.fighters as [Fighter, Fighter, Fighter];
+    Object.assign(me, { target: foe.slot, burstLeft: 900, superUsed: 0 });
+    Object.assign(mate, { x: foe.x, target: foe.slot });
+    r.play([undefined, "8B*4"]);
+    for (let i = 0; i < 40 && foe.gripBy !== MATE; i++) r.play(["5"]);
+    r.play(["5E"]);
+    expect([me.superUsed, foe.gripBy]).toEqual([1, MATE]);
   });
 });
 
