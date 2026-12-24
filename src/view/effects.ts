@@ -1073,7 +1073,7 @@ export class Effects {
       const b = a.rig.bones[z.bone]!;
       n.set(...z.dir).normalize().transformDirection(b.matrixWorld);
       const bore = Math.min(z.r, 0.3 + z.r * 0.4);
-      beams.jet(b.localToWorld(new Vector3(...z.at)), n, bore * (0.95 + 0.3 * k) * (0.8 + 0.2 * flare) * wide, Math.min(bore, 0.5) * (5 + 17 * k) * flare, tint, i + a.slot * 7);
+      beams.jet(new Vector3(...z.at).applyMatrix4(b.matrixWorld), n, bore * (0.95 + 0.3 * k) * (0.8 + 0.2 * flare) * wide, Math.min(bore, 0.5) * (5 + 17 * k) * flare, tint, i + a.slot * 7);
     });
     const { sides: jets, tips, glow } = this.wakes.get(a.slot) ?? { sides: [], tips: [], glow: 0 };
     if (glow > 0.05) for (const pts of jets) if (pts.length > 2) trails.add(pts, (t) => 0.08 + t * 0.5, gain(tint, 2.1), (t) => t ** 1.6 * 0.62 * glow);

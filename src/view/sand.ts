@@ -1,11 +1,11 @@
 import { type Stage, groundAt } from "../sim/stage.ts";
+import { type Curl, billow } from "./billow.ts";
 import { clamp } from "./keys.ts";
 import type { Kit } from "./kit.ts";
-import { ARC } from "./trails.ts";
 
 const LIFE = 30;
-const LANES = 7;
 const FADE = 4;
+const CURL: Curl = { ahead: [0.06, 0.42, 0.7], up: [0.6, 1.16, 1.12], sink: 0.4 };
 
 export interface Keel {
   x: number; y: number; z: number;
@@ -47,35 +47,20 @@ export class Sand {
     const rows = this.beds.get(slot);
     if (!rows || rows.length < 3) return;
     const { air, arcs, dust } = this.kit;
-    const [sx, sy, sz] = air.dir;
     ([1, -1] as const).forEach((s, i) => {
       if (!rows.some((r) => r.deep[i]! > 0.04)) return;
-      const shape = rows.map((r) => {
+      const crests = rows.map((r, n) => {
         const age = r.age + alpha;
         const deep = r.deep[i]!;
         const t = clamp(age / LIFE, 0, 1);
-        const h = r.tall * deep * (1 - Math.exp(-age / (1.4 + r.tall * 0.4))) * (1 - 0.62 * t * t);
-        return { h, out: r.wide + r.tall * 1.7 * deep * (1 - Math.exp(-age / 12)), flop: 0.4 + 0.9 * t, t, deep };
+        return {
+          x: r.x, z: r.z, way: [r.dz * s, -r.dx * s] as const, low: r.low[i]! - 0.3, lit: r.lit, run: r.run, worn: 1 - t, flop: 0.4 + 0.9 * t,
+          tall: r.tall * deep * (1 - Math.exp(-age / (1.4 + r.tall * 0.4))) * (1 - 0.62 * t * t),
+          out: r.wide + r.tall * 1.7 * deep * (1 - Math.exp(-age / 12)),
+          alpha: clamp(deep * 2.4, 0, 1) * clamp(n / FADE, 0, 1) * clamp((rows.length - 1 - n) / 2, 0, 1),
+        };
       });
-      const arm = (row: number): readonly [number, number] => [rows[row]!.dz * s, -rows[row]!.dx * s];
-      arcs.sheet(rows.length, LANES, (row, v) => {
-        const { h, out, flop } = shape[row]!;
-        const u = 1 - v;
-        const [b, c, d] = [3 * u * u * v, 3 * u * v * v, v * v * v];
-        const o = out + h * (b * 0.06 + c * 0.42 + d * (0.7 + flop));
-        const [ox, oz] = arm(row);
-        return [rows[row]!.x + ox * o, rows[row]!.low[i]! - 0.3 + h * (b * 0.6 + c * 1.16 + d * (1.12 - 0.4 * flop)), rows[row]!.z + oz * o];
-      }, (row, v) => {
-        const { flop } = shape[row]!;
-        const u = 1 - v;
-        const [p, q, r] = [3 * u * u, 6 * u * v, 3 * v * v];
-        const across = p * 0.06 + q * 0.36 + r * (0.28 + flop);
-        const up = p * 0.6 + q * 0.56 + r * (-0.04 - 0.4 * flop);
-        const long = Math.hypot(across, up) || 1;
-        const [ox, oz] = arm(row);
-        const face = (-up * (ox * sx + oz * sz) + across * sy) / long;
-        return air.paint(dust, rows[row]!.lit, face);
-      }, ARC.sand, (slot * 0.37 + i * 0.53) % 7, (_, row) => clamp(shape[row]!.deep * 2.4, 0, 1) * clamp(row / FADE, 0, 1) * clamp((rows.length - 1 - row) / 2, 0, 1), { run: (row) => rows[row]!.run, worn: (row) => 1 - shape[row]!.t });
+      billow(arcs, air, crests, CURL, dust, (slot * 0.37 + i * 0.53) % 7);
     });
   }
 

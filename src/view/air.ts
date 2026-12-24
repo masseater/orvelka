@@ -42,10 +42,13 @@ export class Air {
     return f1(min(float(1).sub(exp(d.mul(d).negate())), DEEPEST));
   }
 
-  paint(c: V, lit: number, face: number): V {
+  tones(c: V): { dim: V; sun: V } {
     const [sun, sky, under] = [this.light.value, this.sky.value, this.bounce.value];
-    const k = lit * (0.34 + 0.66 * clamp(0.5 + 0.62 * face, 0, 1));
-    return [c[0] * (sun.x * k + sky.x * 0.8 + under.x * 0.3), c[1] * (sun.y * k + sky.y * 0.8 + under.y * 0.3), c[2] * (sun.z * k + sky.z * 0.8 + under.z * 0.3)];
+    return { dim: [c[0] * (sky.x * 0.8 + under.x * 0.3), c[1] * (sky.y * 0.8 + under.y * 0.3), c[2] * (sky.z * 0.8 + under.z * 0.3)], sun: [c[0] * sun.x, c[1] * sun.y, c[2] * sun.z] };
+  }
+
+  facing(face: number, lit: number): number {
+    return lit * (0.34 + 0.66 * clamp(0.5 + 0.62 * face, 0, 1));
   }
 
   fog(): Node<"vec4"> {

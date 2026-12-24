@@ -69,6 +69,7 @@ export interface MechModel {
   craft?: Craft;
   shut?: Shut;
   shells?: Shells;
+  reach?: readonly number[];
 }
 
 export interface AddOptions {

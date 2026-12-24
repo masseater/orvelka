@@ -8,4 +8,5 @@ export const NEAR = "#8be35a";
 export const SIDE = ["#35d3e6", "#ff4a66"] as const;
 export const BURST = ["#ff6a3a", "#62cfa8", "#ffb52a", "#e9dcff"] as const;
 export const BODY = `"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic UI","Noto Sans JP","IPAPGothic",sans-serif`;
-export const alpha = (hex: string, a: number): string => `${hex}${Math.round(a * 255).toString(16).padStart(2, "0")}`;
+const FADES = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
+export const alpha = (hex: string, a: number): string => hex + FADES[Math.round(a * 255)];

@@ -1,4 +1,4 @@
-import { type Bone, type BufferGeometry, DataTexture, FloatType, type Material, Matrix4, Mesh, type Node, type NodeMaterial, RGBAFormat } from "three/webgpu";
+import { type Bone, type BufferGeometry, DataTexture, FloatType, type Material, Matrix4, Mesh, type Node, type NodeMaterial, RGBAFormat, Sphere, Vector3 } from "three/webgpu";
 import { Fn, OnObjectUpdate, attribute, cameraViewMatrix, dot, int, ivec2, normalLocal, positionLocal, positionWorld, texture, vec3, vec4 } from "three/tsl";
 import { type F1, type F3, type F4, f3, f4 } from "./node.ts";
 
@@ -6,13 +6,26 @@ const ROWS = 3;
 const BLANK = new DataTexture(new Float32Array(ROWS * 4), ROWS, 1, RGBAFormat, FloatType);
 const into = new Matrix4();
 const m = new Matrix4();
+const v = new Vector3();
+const BELLY = 9;
+const SPARE = 1.1;
+
+export function reachOf(shape: BufferGeometry, rest: readonly Matrix4[]): number[] {
+  const [at, bone] = [shape.getAttribute("position"), shape.getAttribute("skinIndex")];
+  const reach = rest.map(() => 0);
+  for (let i = 0; i < at.count; i++) {
+    const b = bone.getX(i);
+    reach[b] = Math.max(reach[b]!, v.fromBufferAttribute(at, i).applyMatrix4(rest[b]!).length() * SPARE);
+  }
+  return reach;
+}
 
 export class Joints {
   readonly sheet: DataTexture;
   private readonly rows: Float32Array;
   private frame = -1;
 
-  constructor(readonly bones: readonly Bone[], readonly rest: readonly Matrix4[] = bones.map((b) => b.matrixWorld.clone().invert())) {
+  constructor(readonly bones: readonly Bone[], readonly rest: readonly Matrix4[], private readonly reach: readonly number[] = []) {
     this.rows = new Float32Array(bones.length * ROWS * 4);
     this.sheet = new DataTexture(this.rows, bones.length * ROWS, 1, RGBAFormat, FloatType);
   }
@@ -28,15 +41,38 @@ export class Joints {
     this.sheet.needsUpdate = true;
   }
 
+  span(from: Vector3): number {
+    let far = 0;
+    this.bones.forEach((b, i) => {
+      const reach = this.reach[i]!;
+      const e = b.matrixWorld.elements;
+      if (reach) far = Math.max(far, Math.hypot(e[12]! - from.x, e[13]! - from.y, e[14]! - from.z) + reach * Math.hypot(e[0]!, e[1]!, e[2]!));
+    });
+    return far;
+  }
+
   dispose(): void {
     this.sheet.dispose();
   }
 }
 
 export class Jointed extends Mesh {
+  boundingSphere = new Sphere(new Vector3(0, BELLY, 0), Infinity);
+  private frozen = false;
+
   constructor(shape: BufferGeometry, material: Material, readonly joints: Joints) {
     super(shape, material);
-    this.frustumCulled = false;
+  }
+
+  freeze(): void {
+    this.frozen = false;
+    this.updateMatrixWorld(true);
+    this.frozen = true;
+    this.boundingSphere.radius = this.joints.span(v.copy(this.boundingSphere.center).applyMatrix4(this.matrixWorld));
+  }
+
+  override updateMatrixWorld(force?: boolean): void {
+    if (!this.frozen) super.updateMatrixWorld(force);
   }
 
   dispose(): void {

@@ -2,6 +2,7 @@ import type { Scene } from "three/webgpu";
 import { CARDS, MACHINES, SYSTEM, isMelee, unitsOf } from "../tuning.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, createFighter } from "../sim/state.ts";
 import { Actor } from "./actor.ts";
+import type { Heed } from "./motion.ts";
 
 const R = SYSTEM.assist;
 
@@ -37,6 +38,7 @@ export class Helpers {
         body.st = ST.dead;
         const actor = new Actor(-1, body);
         actor.rig.mesh.visible = false;
+        actor.rig.mesh.freeze();
         scene.add(actor.rig.mesh);
         this.list.push({ owner: f.slot, team: f.team, body, actor, lift: 0 });
       }
@@ -51,7 +53,7 @@ export class Helpers {
     for (const h of this.list) if (h.body.st !== ST.dead) run(h.actor, h.team);
   }
 
-  tick(w: World, other: (slot: number) => Actor["motion"] | undefined): void {
+  tick(w: World, other: (slot: number) => Actor["motion"] | undefined, heed: (a: Actor) => Heed): void {
     for (const h of this.list) {
       const q = w.assists.find((a) => a.owner === h.owner && a.machine === h.body.machine);
       const fresh = h.body.st === ST.dead;
@@ -63,6 +65,7 @@ export class Helpers {
       h.lift = q.state === "come" ? (1 - q.sf / R.come) ** 2 * 40 : q.state === "go" ? (q.sf / R.go) ** 2 * 60 : 0;
       h.body.y += h.lift;
       if (fresh) h.actor.snap(h.body);
+      h.actor.motion.heed = heed(h.actor);
       h.actor.tick(w, h.body, other);
     }
   }

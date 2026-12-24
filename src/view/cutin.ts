@@ -88,7 +88,7 @@ class Studio {
     uniforms.flash.value = 0;
     uniforms.burst.value = 1;
     uniforms.tint.value.setRGB(...BURST_TINT[this.f.burstType]!);
-    mesh.updateMatrixWorld(true);
+    mesh.freeze();
   }
 
   gaze(to: Vector3): Vector3 {

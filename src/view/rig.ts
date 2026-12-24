@@ -1,11 +1,11 @@
-import { Bone, type BufferGeometry, type Camera, LOD, type Vector3 } from "three/webgpu";
+import { Bone, type BufferGeometry, type Camera, Frustum, LOD, Matrix4, Sphere, Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
 import { refine } from "../mech/index.ts";
 import { uniform } from "three/tsl";
 import { HAZY, pierce } from "./air.ts";
 import { ghostMaterial, stamped } from "./contour.ts";
 import { density } from "./density.ts";
-import { Jointed, Joints, joint } from "./joint.ts";
+import { Jointed, Joints, joint, reachOf } from "./joint.ts";
 import { type MechUniforms, mechMaterial, prismatic } from "./material.ts";
 import type { F1 } from "./node.ts";
 
@@ -29,6 +29,13 @@ const FAR = 9;
 const SLACK = 1.12;
 
 export const isClose = (camera: Camera, at: Vector3): boolean => density(camera) > NEAR * camera.position.distanceTo(at);
+
+const [onto, cone, bulk] = [new Matrix4(), new Frustum(), new Sphere(new Vector3(), 24)];
+export function isSeen(camera: Camera, at: Vector3): boolean {
+  cone.setFromProjectionMatrix(onto.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+  bulk.center.copy(at).y += 9;
+  return cone.intersectsSphere(bulk);
+}
 
 class Sight extends LOD {
   private rank = 2;
@@ -79,15 +86,17 @@ export function createRig(model: MechModel): MechRig {
   });
   const roots = list.filter((b) => !b.parent);
   for (const b of roots) b.updateMatrixWorld(true);
-  const joints = new Joints(list);
+  const far = model.levels.at(-1)!;
+  const rest = list.map((b) => b.matrixWorld.clone().invert());
+  const joints = new Joints(list, rest, (model.reach ??= reachOf(far, rest)));
   const mesh = new Jointed(model.levels[0]!, joint(material), joints);
   mesh.add(...roots);
   mesh.receiveShadow = true;
-  const far = model.levels.at(-1)!;
   const caster = new Jointed(far, material, joints);
   caster.castShadow = true;
   caster.layers.set(CAST);
   const ghost = new Jointed(far, joint(ghostMaterial()), joints);
+  caster.boundingSphere = ghost.boundingSphere = mesh.boundingSphere;
   mesh.add(caster, ghost);
   ghost.visible = false;
   mesh.renderOrder = 2;

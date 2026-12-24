@@ -2,14 +2,15 @@ import { ST, type Fighter, type World, alive, bySlot, spec } from "../sim/state.
 import type { BattleView } from "../view/battle.ts";
 import { CAMERA } from "../view/camera.ts";
 import { Brush } from "./brush.ts";
-import { Chart, ROUND } from "./chart.ts";
+import { Chart, RIM, ROUND } from "./chart.ts";
 import { CHORD, Ensign } from "./ensign.ts";
 import { Forces } from "./forces.ts";
-import { CREST, Hull } from "./hull.ts";
+import { CREST, HULL, Hull } from "./hull.ts";
 import { ALERT, BODY, BURST, GOLD, INK, SALT, SEA, SIDE, alpha } from "./palette.ts";
 import { proclaim } from "./proclaim.ts";
 import { Rack } from "./rack.ts";
 import { Sights } from "./sights.ts";
+import { type Box, Slate } from "./slate.ts";
 import { Lookout, type Threat } from "./threats.ts";
 import { type Billing, type Heading, titles } from "./titles.ts";
 
@@ -36,6 +37,10 @@ export class Hud implements Billing {
   private lookout = new Lookout();
   private notices: Notice[] = [];
   private home: number | null = null;
+  private readonly slates = [new Slate(), new Slate(), new Slate()] as const;
+  private beats = 0;
+  private drawn = 0;
+  private turn = 0;
   threats: Threat[] = [];
   hint = "";
   heading: Heading | null = null;
@@ -57,6 +62,7 @@ export class Hud implements Billing {
     this.slot = slot;
     [this.rack, this.hull, this.ensign, this.sights, this.lookout] = [new Rack(b), new Hull(b), new Ensign(b), new Sights(b), new Lookout()];
     this.notices = [];
+    for (const s of this.slates) s.wipe();
   }
 
   side(team: number): 0 | 1 {
@@ -77,6 +83,7 @@ export class Hud implements Billing {
 
   tick(w: World): void {
     const me = bySlot(w, this.slot)!;
+    this.beats++;
     this.home ??= me.team;
     this.threats = this.lookout.list(w, me);
     this.rack.tick(w, me);
@@ -114,7 +121,10 @@ export class Hud implements Billing {
     g.lineJoin = "miter";
     const { hud } = view.staging;
     const show = hud * (1 - (view.cutin.now?.open ?? 0));
-    const { rack, hull, sights } = this;
+    const { rack, hull, sights, slates: [top, port, starboard] } = this;
+    const moved = this.beats !== this.drawn;
+    this.drawn = this.beats;
+    if (moved) this.turn = 1 - this.turn;
     if (show >= 1) sights.draw(w, view, this.index, me, this.paint, this.names, this.forces.said, this.threats, vw, vh, rack.height);
     const part = (x: number, y: number, run: () => void, k = show): void => {
       g.save();
@@ -122,14 +132,20 @@ export class Hud implements Billing {
       run();
       g.restore();
     };
-    if (hud > 0) part(0, -240, () => this.forces.draw(w, me, home, this.paint, this.names, vw), hud);
+    const panel = (slate: Slate, on: number, boxes: readonly Box[], x: number, y: number, run: () => void, k = show): void => {
+      if (k >= 1) return slate.draw(b, s, boxes, moved && on === this.turn, run);
+      slate.wipe();
+      part(x, y, run, k);
+    };
+    if (hud > 0) panel(top, 0, this.forces.boxes(vw), 0, -240, () => this.forces.draw(w, me, home, this.paint, this.names, vw), hud);
     if (show > 0) {
-      part(-460, 0, () => {
-        const y = vh - CREST - 100 - ROUND;
+      const y = vh - CREST - 100 - ROUND;
+      panel(port, 0, [[0, y - RIM, 40 + ROUND + RIM, y + ROUND], [0, y + ROUND, HULL + 20, vh]], -460, 0, () => {
         hull.draw(me, this.paint(me.team), vh, y);
         this.chart.draw(w, me, this.paint, view.viewers[this.index]!.follow.heading, Math.atan(Math.tan((CAMERA.fov * Math.PI) / 360) * (vw / vh)), 40 + ROUND, y);
       });
-      part(460, 0, () => rack.draw(vw, vh, sights.covered));
+      rack.covered = sights.covered;
+      panel(starboard, 1, rack.boxes(vw, vh), 460, 0, () => rack.draw(vw, vh));
       if (alive(me)) part(-60, 360, () => this.ensign.draw(me, hull.boost(me, vw, vh, sights.crossed, vh - rack.height - 34, vw - 400), vw, sights.crossed));
     }
     if (show >= 1) {

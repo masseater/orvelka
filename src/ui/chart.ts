@@ -3,6 +3,7 @@ import type { Brush } from "./brush.ts";
 import { ALERT, INK, SALT, alpha } from "./palette.ts";
 
 export const ROUND = 88;
+export const RIM = ROUND + 20;
 const FAR = 420;
 
 export class Chart {

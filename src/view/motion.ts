@@ -142,6 +142,8 @@ function dockOf(bones: Record<string, Bone>): Dock | null {
   return { bone: bones["barFR"], at: way.clone().multiplyScalar(PEG.at), way: new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(face, way.clone().cross(face), way)), size: PEG.size };
 }
 
+export type Heed = "whole" | "half" | "none";
+
 export class Motion {
   readonly style: Style;
   readonly body: Body;
@@ -152,7 +154,7 @@ export class Motion {
   scrape = 0;
   deed: Deed | null = null;
   show: Playing | null = null;
-  remote = false;
+  heed: Heed = "whole";
   foot: Footing = "plant";
   folded = 0;
   readonly helm: Helm | null;
@@ -884,7 +886,7 @@ export class Motion {
       const lying = Math.abs(p.tumble) > FALLEN;
       if (lying) root.updateWorldMatrix(true, true);
       this.drape.lay(ground, new Vector3(0, -1, 0).transformDirection(root.matrixWorld).multiply(FLAT).normalize(), lying);
-      this.idle = this.remote && !jumped && !this.idle;
+      this.idle = !jumped && (this.heed === "none" || (this.heed === "half" && !this.idle));
       if (this.idle) this.clear.coast();
       else this.clear.solve(root, ground - sunk, this.firm);
       away?.scale.setScalar(size);
@@ -1167,7 +1169,6 @@ export class Motion {
       b.scale.setScalar(mix(a[i + 7]!, c[i + 7]!, alpha));
     });
     this.rig.uniforms.heat.value = mix(this.was.heat, this.now.heat, alpha);
-    this.rig.bones["root"]!.updateMatrixWorld(true);
   }
 }
 

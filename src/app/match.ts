@@ -248,7 +248,7 @@ export class Match {
     this.advance(false);
   }
 
-  private beat(): void {
+  private beat(last = true): void {
     const s = this.view.staging;
     this.beats++;
     s.beat(this.struck);
@@ -256,7 +256,7 @@ export class Match {
     if (s.holds) this.pose();
     else if ((this.flow += s.pace) > 0.999) {
       this.flow = Math.max(0, this.flow - 1);
-      this.advance(true);
+      this.advance(true, last || s.pace < 1);
     }
     this.sound.stage(s.cues, s.world, this.ears());
     this.recount?.run(s.done ? RUSH : RECOUNT);
@@ -288,10 +288,11 @@ export class Match {
     this.part = alpha;
     if (phase < 0) return this.enter(steps);
     s.close();
+    const until = this.world.frame + steps;
     playback.advance(steps, () => {
       this.beats++;
       this.steps++;
-      this.present();
+      this.present(this.world.frame === until);
       this.sound.stage(s.cues, s.world, this.ears());
       s.beat();
     });
@@ -311,7 +312,7 @@ export class Match {
     }
   }
 
-  private advance(show: boolean): void {
+  private advance(show: boolean, last = true): void {
     const { world, view } = this;
     const words = this.words();
     const told = JSON.stringify(this.training?.options);
@@ -327,14 +328,14 @@ export class Match {
     this.training?.after(world);
     if (world.over === 1) this.sealed = this.seal(world, this.tracks);
     if (!this.ended && (this.cfg.clip ? world.over === AFTER || world.frame >= this.cfg.clip.until : world.over >= AFTER && !(show && view.staging.ends))) this.finish();
-    if (show) this.present();
+    if (show) this.present(last);
   }
 
-  private present(): void {
+  private present(last: boolean): void {
     const { world, view } = this;
     if (this.director && (this.auto || (this.watched && world.over))) this.sit(this.director.follow(world));
     view.staging.watch(world);
-    view.tick();
+    view.tick(last);
     for (const h of this.huds) h.tick(world);
     this.hear(view.staging.world);
   }
@@ -407,17 +408,17 @@ export class Match {
     return gap;
   }
 
-  private run(gap: number, speed: number, beat: () => void): void {
+  private run(gap: number, speed: number, beat: (last: boolean) => void): void {
     if (Math.abs(this.refresh - STEP) < 0.9 && gap < STEP * 1.5 && speed === 1) {
-      beat();
+      beat(true);
       this.bank = 0;
       this.part = 1;
       return;
     }
     this.bank = Math.min(this.bank + gap * speed, STEP * 5);
     while (this.bank >= STEP) {
-      beat();
       this.bank -= STEP;
+      beat(this.bank < STEP);
     }
     this.part = speed >= 1 && this.refresh > STEP + 0.9 ? 1 : this.bank / STEP;
   }
@@ -430,7 +431,7 @@ export class Match {
     else {
       this.struck = this.devices.struck && !this.devices.away;
       const drag = !this.view.staging.ends && over > 0 && over < 40 && winner !== 2;
-      this.run(this.lap(now), this.speed * (drag ? 0.3 : 1), () => this.beat());
+      this.run(this.lap(now), this.speed * (drag ? 0.3 : 1), (last) => this.beat(last));
     }
     if (this.beats !== before) this.devices.settle();
     if (!mute) this.draw(this.part);

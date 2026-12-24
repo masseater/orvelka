@@ -144,7 +144,7 @@ export class Actor {
       this.wreck.place(alpha);
       this.rig.uniforms.damage.value = 1;
       this.rig.uniforms.flash.value = 0;
-      this.rig.mesh.updateMatrixWorld(true);
+      this.rig.mesh.freeze();
       return;
     }
     const b = this.motion.base(alpha);
@@ -157,7 +157,7 @@ export class Actor {
     m.visible = f.st !== ST.dead;
     this.motion.apply(alpha);
     this.rig.uniforms.flash.value = this.flash;
-    m.updateMatrixWorld(true);
+    m.freeze();
   }
 
   point(name: string, off: [number, number, number] = [0, 0, 0]): Vector3 {

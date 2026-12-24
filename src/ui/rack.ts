@@ -3,6 +3,7 @@ import type { Lever } from "../tuning.ts";
 import type { Brush } from "./brush.ts";
 import { ALERT, BODY, GOLD, INK, SALT, SEA, SIDE, alpha } from "./palette.ts";
 import { RELOAD, SIGNS, signOf, trace } from "./signs.ts";
+import type { Box } from "./slate.ts";
 import { type Form, type Item, type Key, type Load, type Tab, formsOf, stockOf } from "./stock.ts";
 
 type Area = readonly (readonly [number, number])[];
@@ -13,9 +14,12 @@ const GAP = 5;
 const TAG = 60;
 const NOTCH = 12;
 const EDGE = 40;
+const KICK = 14;
+const TABS = 74;
+const LOW = 34;
 const FULL = 0.999;
 const CHIP = 34;
-export const RACK = EDGE + WIDE + 74;
+export const RACK = EDGE + WIDE + TABS;
 
 export const LABEL: Record<Key, string> = { main: "A", sub: "A+B", spShot: "A+C", spMelee: "B+C", chargeShot: "溜A", chargeMelee: "溜B" };
 const FLAG: Record<Key, readonly Area[]> = {
@@ -50,11 +54,22 @@ export class Rack {
   private frames = 0;
   private veil = 0;
   private lift = 0;
+  covered = false;
 
   constructor(private readonly b: Brush) {}
 
   get height(): number {
     return this.items.length * (TALL + GAP) + (this.forms.length ? 40 : 0);
+  }
+
+  boxes(vw: number, vh: number): Box[] {
+    const [left, top] = [vw - EDGE - WIDE, this.top(vh) - (this.forms.length ? 52 : 18)];
+    const tabs = Math.max(0, ...this.items.map((q) => q.tabs.length));
+    return [[left - KICK - 2, top, vw, vh], ...(tabs ? [[left - tabs * TABS - 2, top, left - KICK - 2, vh - LOW] as const] : [])];
+  }
+
+  private top(vh: number): number {
+    return vh - LOW - this.items.length * (TALL + GAP) + GAP;
   }
 
   ready(key: Key): boolean {
@@ -67,6 +82,7 @@ export class Rack {
 
   tick(w: World, me: Fighter): void {
     this.frames++;
+    this.veil += ((this.covered ? 1 : 0) - this.veil) * 0.2;
     this.items = stockOf(w, me);
     const forms = formsOf(me);
     if (forms.some((f, i) => f.on !== (this.forms[i] ?? f).on)) this.lift = 1;
@@ -91,17 +107,16 @@ export class Rack {
     had.count = load.count;
   }
 
-  draw(vw: number, vh: number, covered: boolean): void {
-    this.veil += ((covered ? 1 : 0) - this.veil) * 0.2;
+  draw(vw: number, vh: number): void {
     const { b, items } = this;
     const right = vw - EDGE;
     const x = right - WIDE;
-    let y = vh - 34 - items.length * (TALL + GAP) + GAP;
+    let y = this.top(vh);
     this.mast(vw - EDGE + 7, y - (this.forms.length ? 48 : 14), vh);
     if (this.forms.length) this.mode(x, y - 40, right);
     for (const item of [...items].reverse()) {
       this.row(item, x, y);
-      item.tabs.forEach(({ tab, load }, i) => this.tab(tab, load, x - (i + 1) * 74, y));
+      item.tabs.forEach(({ tab, load }, i) => this.tab(tab, load, x - (i + 1) * TABS, y));
       b.g.fillStyle = SALT;
       b.g.fillRect(right, y + 8, 6, 5);
       b.g.fillRect(right, y + TALL - 13, 6, 5);
@@ -161,7 +176,7 @@ export class Rack {
     const beat = load ? this.beats.get(line.act.id) : undefined;
     const full = hold >= FULL;
     const blink = this.frames % 12 < 6;
-    const shift = full ? -14 : 0;
+    const shift = full ? -KICK : 0;
     const at = x + shift;
     const fresh = beat && beat.back > 0 && Math.floor(beat.back * 6) % 2 === 1;
     const body = at + TAG + 3;

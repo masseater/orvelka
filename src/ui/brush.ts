@@ -2,7 +2,14 @@ import { BODY, INK, SALT, alpha } from "./palette.ts";
 import type { Pen } from "./titles.ts";
 
 export class Brush implements Pen {
-  constructor(readonly g: CanvasRenderingContext2D) {}
+  constructor(public g: CanvasRenderingContext2D) {}
+
+  onto(g: CanvasRenderingContext2D, run: () => void): void {
+    const kept = this.g;
+    this.g = g;
+    run();
+    this.g = kept;
+  }
 
   text(s: string, x: number, y: number, size: number, color: string, align: CanvasTextAlign = "left", weight = 700, family = "Orvelka"): void {
     const { g } = this;

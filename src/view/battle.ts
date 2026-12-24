@@ -10,9 +10,10 @@ import { Cutin, STUDIO } from "./cutin.ts";
 import { Effects } from "./effects.ts";
 import { Helpers } from "./helpers.ts";
 import { Insert } from "./insert.ts";
+import type { Heed } from "./motion.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
 import { prepare, rehearse } from "./rehearse.ts";
-import { isClose } from "./rig.ts";
+import { isClose, isSeen } from "./rig.ts";
 import { LOOKS } from "./stagebuild.ts";
 import { Staging } from "./staging.ts";
 import { Verge } from "./verge.ts";
@@ -153,18 +154,26 @@ export class BattleView {
     return this.actors.map(({ slot, motion, to }) => ({ slot, heat: motion.cur.heat, plant: motion.marks.some((m) => m.hard <= 0.35), shove: this.verge.grazes.find((g) => g.slot === slot)?.speed ?? 0, dock: motion.davits?.docked.length ? "arm" as const : motion.floats?.docked.length ? "barrel" as const : null, x: to.x, y: to.y, z: to.z }));
   }
 
-  tick(): void {
+  private heed({ slot, at }: Actor): Heed {
+    if (this.viewers.some((v) => v.slot === slot)) return "whole";
+    const seen = this.viewers.filter((v) => isSeen(v.follow.camera, at));
+    if (!seen.length) return this.staging.phase === "play" ? "none" : "half";
+    return seen.some((v) => isClose(v.follow.camera, at)) ? "whole" : "half";
+  }
+
+  tick(last = true): void {
     const { staging, cutin } = this;
     const w = staging.world;
     if (cutin.tick(w)) return;
+    const heed = (a: Actor): Heed => (last ? this.heed(a) : "none");
     const other = (slot: number): Actor["motion"] | undefined => this.actors.find((q) => q.slot === slot)?.motion;
     for (const f of w.fighters) {
       const a = this.actors.find((q) => q.slot === f.slot)!;
       a.motion.show = staging.show(f.slot);
-      a.motion.remote = !this.viewers.some((v) => v.slot === f.slot || isClose(v.follow.camera, a.at));
+      a.motion.heed = heed(a);
       a.tick(w, f, other);
     }
-    this.helpers.tick(w, other);
+    this.helpers.tick(w, other, heed);
     if (staging.wipe) {
       this.effects.clear();
       this.verge.clear();

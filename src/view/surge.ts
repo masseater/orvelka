@@ -1,11 +1,16 @@
 import { type Stage, groundAt } from "../sim/stage.ts";
 import type { Air, V } from "./air.ts";
 import { clamp } from "./keys.ts";
-import { ARC, type Arcs } from "./trails.ts";
+import { type Curl, billow } from "./billow.ts";
+import type { Arcs } from "./trails.ts";
 
 const TURN = 30;
-const LANES = 7;
 const STEP = 3.2;
+const CURL: Curl = { ahead: [0.3, 0.8, 1.15], up: [0.62, 1.2, 1.1], sink: 0.5, shade: (v) => 0.46 + 0.92 * Math.min(1, v * 1.4) };
+const WAY = Array.from({ length: TURN + 1 }, (_, i) => {
+  const u = ((i % TURN) / TURN) * Math.PI * 2;
+  return { i: i % TURN, way: [Math.sin(u), Math.cos(u)] as const, run: Math.abs((2 * i) / TURN - 1) * Math.PI };
+});
 
 export interface SurgeOptions {
   stage: Stage;
@@ -48,36 +53,18 @@ export class Surge {
     this.waves = this.waves.filter((w) => w.age < w.life);
   }
 
-  draw(arcs: Arcs, air: Air, alpha: number): void {
-    const [sx, sy, sz] = air.dir;
-    for (const w of this.waves) {
-      const age = w.age + alpha;
-      const t = clamp(age / w.life, 0, 1);
-      const out = w.from + (w.far - w.from) * (1 - w.drag ** age);
+  draw(arcs: Arcs, air: Air, part: number): void {
+    for (const { at, age: ticks, life, from, far, drag, tall: most, low, lump, lit, tint, seed, alpha } of this.waves) {
+      const age = ticks + part;
+      const t = clamp(age / life, 0, 1);
+      const out = from + (far - from) * (1 - drag ** age);
       const flop = 0.35 + 0.9 * t;
-      const tall = w.tall * (1 - Math.exp(-age / 1.7)) * (1 - 0.72 * t * t);
-      const way = (row: number): readonly [number, number] => {
-        const u = ((row % TURN) / TURN) * Math.PI * 2;
-        return [Math.sin(u), Math.cos(u)];
-      };
-      arcs.sheet(TURN + 1, LANES, (row, v) => {
-        const [i, u] = [row % TURN, 1 - v];
-        const [x, z] = way(row);
-        const h = tall * w.lump[i]!;
-        const [b, c, d] = [3 * u * u * v, 3 * u * v * v, v * v * v];
-        const o = out * (0.94 + 0.06 * w.lump[i]!) - h * 0.7 + h * (b * 0.3 + c * 0.8 + d * (1.15 + flop));
-        return [w.at[0] + x * o, w.low[i]! - 0.25 + h * (b * 0.62 + c * 1.2 + d * (1.1 - 0.5 * flop)), w.at[2] + z * o];
-      }, (row, v) => {
-        const u = 1 - v;
-        const [x, z] = way(row);
-        const [p, q, r] = [3 * u * u, 6 * u * v, 3 * v * v];
-        const across = p * 0.3 + q * 0.5 + r * (0.35 + flop);
-        const up = p * 0.62 + q * 0.58 + r * (-0.1 - 0.5 * flop);
-        const long = Math.hypot(across, up) || 1;
-        const [r0, g0, b0] = air.paint(w.tint, w.lit, (-up * (x * sx + z * sz) + across * sy) / long);
-        const k = 0.46 + 0.92 * Math.min(1, v * 1.4);
-        return [r0 * k, g0 * k, b0 * k];
-      }, ARC.sand, w.seed, () => w.alpha * clamp((1 - t) * 2.4, 0, 1), { run: (row) => Math.abs((2 * row) / TURN - 1) * Math.PI * w.far, worn: () => 1 - t });
+      const high = most * (1 - Math.exp(-age / 1.7)) * (1 - 0.72 * t * t);
+      const crests = WAY.map(({ i, way, run }) => {
+        const tall = high * lump[i]!;
+        return { x: at[0], z: at[2], way, out: out * (0.94 + 0.06 * lump[i]!) - tall * 0.7, low: low[i]! - 0.25, tall, flop, lit, run: run * far, worn: 1 - t, alpha: alpha * clamp((1 - t) * 2.4, 0, 1) };
+      });
+      billow(arcs, air, crests, CURL, tint, seed);
     }
   }
 

@@ -3,6 +3,7 @@ import { BURSTS, SYSTEM } from "../tuning.ts";
 import type { Brush } from "./brush.ts";
 import { plimsoll, vigour } from "./hull.ts";
 import { ALERT, BODY, BURST, INK, SALT, SEA, alpha } from "./palette.ts";
+import type { Box } from "./slate.ts";
 
 const ORDER = ["ジユウ", "マエへ", "サガレ", "ネライ"];
 const TOP = 20;
@@ -17,6 +18,9 @@ const edgeOf = (vw: number): number => CORE + longOf(vw) + 106;
 const PITCH = HIGH + 8;
 const DECK = TOP + BAR + 26;
 const AHEAD = 156;
+const SEAM = DECK - 5;
+const FOOT = DECK + HIGH + 160;
+const MARK = 24;
 export const lane = (vw: number): number => (edgeOf(vw) - CARD - 36) * 2;
 
 export function eaves(x: number, half: number, vw: number, foes: number): number {
@@ -69,6 +73,11 @@ export class Forces {
         }
       }
     }
+  }
+
+  boxes(vw: number): Box[] {
+    const [mid, out, inner] = [vw / 2, edgeOf(vw) + MARK, edgeOf(vw) - CARD - MARK];
+    return [[mid - out, 0, mid + out, SEAM], [mid - CORE - 5, SEAM, mid + CORE + 5, DECK], [mid - out, SEAM, mid - inner, FOOT], [mid + inner, SEAM, mid + out, FOOT]];
   }
 
   draw(w: World, me: Fighter, home: number, side: (team: number) => string, names: Record<number, string>, vw: number): void {
