@@ -44,7 +44,7 @@ export async function rehearse(renderer: WebGPURenderer, scene: Object3D, angles
   await prepare(scene, angles.map((a) => a.pipe));
   bare(scene, () => angles.forEach(({ target, pipe }) => {
     if (target) renderer.setCanvasTarget(target);
-    pipe.render();
+    pipe.warm();
   }));
   const { device, gl } = renderer.backend as { device?: GPUDevice; gl?: WebGL2RenderingContext };
   gl?.finish();

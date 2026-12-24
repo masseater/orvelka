@@ -58,7 +58,7 @@ const DEEDS: Record<string, Swing> = {
   "davit.super": [REST.high, REST.high],
   "davit.b": SLAM,
 };
-const SHOWS: Record<ShowName, Hang> = { enter: REST.idle, win: REST.high, lose: REST.limp, fall: REST.limp };
+const SHOWS: Record<ShowName, Hang> = { enter: REST.idle, win: REST.high, lose: REST.limp, fall: REST.limp, burst: REST.high };
 const BOTH = ["L", "R"] as const;
 const AXES = ["x", "y", "z"] as const;
 const NIL = 0.0001;

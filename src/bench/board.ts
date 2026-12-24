@@ -44,6 +44,7 @@ function viewOf(k: Kept): BattleView {
   return {
     actors: k.at.map(([slot, x, y, z]) => ({ slot, at: new Vector3(x, y, z) })),
     viewers: [{ follow: { heading: k.heading } }],
+    cutin: { now: null },
     staging: { hud: 1, phase: "play", span: 0, since: 999, skippable: false, whole: false, scene: { cast: "front", u: 0, down: [0, 0] } },
     project: (_: number, x: number, y: number, z: number) => {
       const front = p.set(x, y, z).applyMatrix4(inv).z < -0.5;

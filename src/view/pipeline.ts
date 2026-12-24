@@ -1,10 +1,11 @@
-import { BlendMode, type Camera, MaterialBlending, NearestFilter, type Node, RenderPipeline, type Scene, type TextureNode, UnsignedByteType, type WebGPURenderer } from "three/webgpu";
-import { clamp, convertToTexture, dot, float, luminance, max, min, mix, mrt, output, pass, sample, screenUV, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4 } from "three/tsl";
+import { BlendMode, type Camera, MaterialBlending, NearestFilter, NoColorSpace, type Node, RenderPipeline, RenderTarget, type Scene, type TextureNode, UnsignedByteType, Vector2, type WebGPURenderer } from "three/webgpu";
+import { clamp, convertToTexture, dot, float, luminance, max, min, mix, mrt, output, pass, sample, screenUV, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4 } from "three/tsl";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
 import { fxaa } from "three/examples/jsm/tsl/display/FXAANode.js";
 import { renderOutput } from "three/tsl";
 import { type Marks, isMachine, plainNormal } from "./contour.ts";
+import type { Insert } from "./insert.ts";
 import type { F1, F3 } from "./node.ts";
 
 const GLARE = 6;
@@ -15,13 +16,16 @@ export type Quality = "low" | "mid" | "high";
 
 export interface ViewPipeline {
   render(): void;
+  warm(): void;
+  hold(): void;
+  insert(): void;
   prepare(): Promise<void>;
   resize(): void;
   hurt: { value: number };
   dispose(): void;
 }
 
-export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: Camera, quality: Quality, marks: Marks | null = null): ViewPipeline {
+export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: Camera, quality: Quality, marks: Marks | null = null, cut: Insert | null = null): ViewPipeline {
   const hurt = uniform(0);
   const scenePass = pass(scene, camera, { samples: 0 });
   const held: { dispose(): void }[] = [scenePass];
@@ -61,6 +65,7 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
   c = mix(vec3(l), c, float(1.2)) as unknown as Node<"vec3">;
   c = mix(c, c.mul(c).mul(vec3(3).sub(c.mul(2))), 0.42) as unknown as Node<"vec3">;
   c = c.mul(mix(vec3(0.97, 0.94, 1.04), vec3(1.01, 1.0, 0.985), smoothstep(0.08, 0.7, l))) as unknown as Node<"vec3">;
+  const figure = c as unknown as F3;
   if (marks) c = marks.draw(c as unknown as F3, scenePass.getTextureNode("normal") as unknown as TextureNode, scenePass.getViewZNode().negate() as unknown as F1);
   const flat = convertToTexture(vec4(clamp(c, 0, 1), 1));
   held.push(glow, flat as unknown as { dispose(): void });
@@ -72,5 +77,39 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
   const pipe = new RenderPipeline(renderer, vec4(out, 1));
   pipe.outputColorTransform = false;
   held.push(pipe);
-  return { render: () => pipe.render(), prepare: () => scenePass.compileAsync(renderer), resize: () => {}, hurt: hurt as unknown as { value: number }, dispose: () => held.forEach((h) => h.dispose()) };
+  const still = new RenderTarget(1, 1, { depthBuffer: false, colorSpace: NoColorSpace });
+  const size = new Vector2();
+  let within: RenderPipeline | null = null;
+  if (cut) {
+    const seen = texture(still.texture) as unknown as TextureNode;
+    const joined = convertToTexture(cut.compose(figure, scenePass.getTextureNode("normal") as unknown as TextureNode, seen));
+    const smooth = fxaa(joined) as unknown as Node<"vec4">;
+    within = new RenderPipeline(renderer, vec4(mix((seen.sample(screenUV) as unknown as Node<"vec4">).rgb, smooth.rgb, clamp((cut.mute as unknown as F1).mul(20), 0, 1)), 1));
+    within.outputColorTransform = false;
+    held.push(joined as unknown as { dispose(): void }, within);
+  }
+  held.push(still);
+  const hold = (): void => {
+    renderer.getDrawingBufferSize(size);
+    still.setSize(size.x, size.y);
+    const to = renderer.getRenderTarget();
+    renderer.setRenderTarget(still);
+    pipe.render();
+    renderer.setRenderTarget(to);
+    pipe.render();
+  };
+  return {
+    render: () => pipe.render(),
+    warm() {
+      if (within) {
+        hold();
+        within.render();
+        (renderer as WebGPURenderer & { updateFrame(): void }).updateFrame();
+      }
+      pipe.render();
+    },
+    hold,
+    insert: () => within?.render(),
+    prepare: () => scenePass.compileAsync(renderer), resize: () => {}, hurt: hurt as unknown as { value: number }, dispose: () => held.forEach((h) => h.dispose()),
+  };
 }

@@ -1,12 +1,12 @@
 import { ST, type Fighter, type World, alive, bySlot, spec } from "../sim/state.ts";
-import { BURSTS } from "../tuning.ts";
 import type { BattleView } from "../view/battle.ts";
 import { CAMERA } from "../view/camera.ts";
 import { Brush } from "./brush.ts";
 import { Chart, ROUND } from "./chart.ts";
 import { Forces } from "./forces.ts";
 import { CREST, Hull } from "./hull.ts";
-import { ALERT, BODY, BURST, GOLD, INK, SALT, SEA, SIDE, alpha } from "./palette.ts";
+import { ALERT, BODY, GOLD, INK, SALT, SEA, SIDE, alpha } from "./palette.ts";
+import { proclaim } from "./proclaim.ts";
 import { Rack } from "./rack.ts";
 import { Sights } from "./sights.ts";
 import { Lookout, type Threat } from "./threats.ts";
@@ -87,7 +87,6 @@ export class Hud implements Billing {
         else if (v !== me) this.notice("アイカタ ダウン", `-${e.v}`, ALERT, 100);
       }
       if (e.t === "deflect" && e.a === this.slot) this.notice("ハジイタ", "", SEA, 40);
-      if (e.t === "burst" && e.a === this.slot) this.notice(BURSTS[me.burstType]!.reading, "", BURST[me.burstType]!, 70);
     }
     for (const n of this.notices) n.age++;
     this.notices = this.notices.filter((n) => n.age < n.life);
@@ -104,20 +103,21 @@ export class Hud implements Billing {
     const vw = width / s;
     const vh = height / s;
     const me = bySlot(w, this.slot)!;
-    this.home ??= me.team;
+    const home = (this.home ??= me.team);
     g.textBaseline = "alphabetic";
     g.lineJoin = "miter";
-    const show = view.staging.hud;
+    const { hud } = view.staging;
+    const show = hud * (1 - (view.cutin.now?.open ?? 0));
     const { rack, hull, sights } = this;
     if (show >= 1) sights.draw(w, view, this.index, me, this.paint, this.names, this.forces.said, this.threats, vw, vh, rack.height);
-    const part = (x: number, y: number, run: () => void): void => {
+    const part = (x: number, y: number, run: () => void, k = show): void => {
       g.save();
-      g.translate(x * (1 - show), y * (1 - show));
+      g.translate(x * (1 - k), y * (1 - k));
       run();
       g.restore();
     };
+    if (hud > 0) part(0, -240, () => this.forces.draw(w, me, home, this.paint, this.names, vw), hud);
     if (show > 0) {
-      part(0, -240, () => this.forces.draw(w, me, this.home ?? me.team, this.paint, this.names, vw));
       part(-460, 0, () => {
         const y = vh - CREST - 100 - ROUND;
         hull.draw(me, this.paint(me.team), vh, y);
@@ -131,6 +131,7 @@ export class Hud implements Billing {
       this.messages(vw, vh);
       if (me.st === ST.dead && !w.over) this.redeploy(me, vw, vh);
     }
+    proclaim(b, w, view, home, this.names, vw, vh);
     titles(b, w, view, this, vw, vh);
   }
 

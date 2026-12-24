@@ -332,7 +332,7 @@ export class Match {
   }
 
   private hear(w: World): void {
-    this.sound.battle(w, this.ears(), this.huds.map((h) => (this.save.settings.alerts && !this.watched && !this.view.staging.holds ? h.threats : [])), this.view.bodies());
+    this.sound.battle(w, this.ears(), this.huds.map((h) => (this.save.settings.alerts && !this.watched && !this.view.staging.holds && !this.view.cutin.on ? h.threats : [])), this.view.bodies());
     this.rumbles.forEach((r, i) => {
       const k = r.feel(w, performance.now());
       if (k) this.devices.shake(this.cfg.humans[i]!.devices, k);

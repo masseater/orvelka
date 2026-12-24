@@ -1,4 +1,5 @@
 import { Vector3 } from "three/webgpu";
+import { CUT } from "./band.ts";
 import type { Deed, Grip, Hands } from "./deed.ts";
 import { type Key, ease, play } from "./keys.ts";
 import { type Channel, type Hold, type Part, type Pose, type Scene, type Style, armL, armR, feet, legs } from "./pose.ts";
@@ -6,7 +7,7 @@ import { put } from "./parts.ts";
 import { breathe, ready } from "./stance.ts";
 import { type Reeling, reelAt } from "./winch.ts";
 
-export type ShowName = "enter" | "win" | "lose" | "fall";
+export type ShowName = "enter" | "win" | "lose" | "fall" | "burst";
 export interface Playing {
   name: ShowName;
   t: number;
@@ -24,6 +25,7 @@ interface Show {
   armed?: readonly [from: number, to: number];
   firm?: readonly [from: number, to: number];
   sunk?: number;
+  brisk?: number;
   live?: (p: Pose, t: number) => void;
   reel?: Reeling;
 }
@@ -42,7 +44,7 @@ const LAG: Partial<Record<Channel, number>> = {
   rx: -0.6, ry: -0.6, rz: -0.6, re: -2, rw: -3, lx: -1, ly: -1, lz: -1, le: -2.6, lw: -3.4, sail: -3, sailUp: -4, sailBack: -3, pack: 0, twirl: 0, aimP: -2,
 };
 
-type Set = (p: Poses) => Record<Exclude<ShowName, "fall">, Show>;
+type Set = (p: Poses) => Record<Exclude<ShowName, "fall" | "burst">, Show>;
 
 export const CLICK: Record<string, number> = { halyard: 38, cutwater: 36, bollard: 32, kedge: 38, fresnel: 32, fid: 41, sextant: 28, harpoon: 40, fender: 38, foghorn: 48, limpet: 32, semaphore: 42, ballast: 36, skipjack: 40, outrigger: 34, capstan: 40, davit: 38 };
 
@@ -58,6 +60,37 @@ const topple = (p: Poses): Show => {
       at(66, p.kneel, { py: low * 1.3, pitch: 0.86, chestX: 0.66, headX: 0.5, chestZ: 0.16, ...both(-0.5, 0.5, -0.3) }),
     ],
     sunk: 4,
+  };
+};
+
+const ROUSED = CUT.click;
+interface Rousing {
+  curl?: Part;
+  fling?: Part;
+  R?: readonly [curl: Hold, fling: Hold];
+  L?: readonly [curl: Hold, fling: Hold];
+}
+const flag = hold([-4.2, 1.6, 1.4], [-0.2, 0.97, 0.1], [-0.97, -0.2, 0]);
+const furled = hold([-1.7, -2, 4.2], [0.7, -0.62, 0.36], [0, -0.5, -0.86]);
+const ROUSE: Record<string, Rousing> = {
+  cutwater: { fling: { waistX: 0, chestX: -0.12, headX: 0, ...armL([-0.3, 1.0, -0.7, 0.2]) }, R: [hold([-1.6, -0.6, 4.6], [0.5, -0.8, 0.3], [0, -0.3, -0.9]), hold([-4.3, 0.2, 2.6], [-0.06, 0.98, 0.2], [0, -0.2, 0.98])] },
+  harpoon: { fling: { waistX: -0.06, chestX: -0.16, headX: 0.08, ...armL([0.3, 1.0, -1.1, 0.2]) }, R: [hold([-1.8, -1, 4.6], [0.5, -0.8, 0.3], [0, -0.3, -0.9]), hold([-3.9, 1.6, 2.4], [0.1, 0.99, 0.1], [0, 0.1, -0.99])] },
+  semaphore: { R: [furled, flag], L: [mirror(furled), mirror(flag)] },
+  ballast: { fling: { waistX: 0.04, chestX: -0.04, headX: 0.06, ...both(-1.4, 1.4, -1.6) } },
+  outrigger: { fling: { waistX: 0, chestX: -0.04, headX: 0.12, ...both(-0.5, 0.9, -1.5) } },
+  fender: { curl: { ...both(-1.2, 0.05, -1.75, 0.6) }, fling: { waistX: 0, chestX: -0.04, headX: 0, ...both(-0.9, 0.85, -1.85) } },
+};
+const rouse = (p: Poses, { curl = {}, fling = {}, R, L }: Rousing = {}): Show => {
+  const curled: Part = { py: -1.1, pitch: 0.06, waistX: 0.2, chestX: 0.42, headX: 0.42, ...both(-1.05, -0.1, -2.1, 0.45), ...FISTS, sail: 0.06, sailUp: -0.4, sailBack: -0.9, ...curl };
+  const flung: Part = { py: -0.5, pitch: -0.02, waistX: -0.08, chestX: -0.24, headX: 0.26, ...both(0.42, 0.95, -0.75, -0.2), ...FISTS, sail: 1.15, sailUp: 0.7, sailBack: 0, ...fling };
+  const bent = (part: Part, k: number): Part => ({ ...part, py: part.py! - 0.4 * k, chestX: part.chestX! + 0.12 * k, headX: part.headX! + 0.1 * k });
+  const drawn = ([a, b]: readonly [Hold, Hold]): Grasp => [[0, a], [ROUSED - 3, a], [ROUSED + 2, b]];
+  return {
+    brisk: 58,
+    firm: [ROUSED - 4, ROUSED + 6],
+    keys: [at(0, p.stand, curled), at(ROUSED - 3, p.stand, bent(curled, 1)), at(ROUSED, p.stand, bent(flung, -1), { sail: 1.3 }), at(ROUSED + 8, p.stand, flung), at(ROUSED + 40, p.stand, bent(flung, 0.6), { py: flung.py! + 0.2 })],
+    ...(R && { armed: [0, FOREVER], R: drawn(R) }),
+    ...(L && { L: drawn(L) }),
   };
 };
 
@@ -508,7 +541,7 @@ const SHOWS: Record<string, Set> = {
 const made = new Map<string, Record<ShowName, Show>>();
 const showOf = (id: string, s: Style, name: ShowName): Show => {
   let set = made.get(id);
-  if (!set) made.set(id, (set = { ...SHOWS[id]!(s.poses), fall: topple(s.poses) }));
+  if (!set) made.set(id, (set = { ...SHOWS[id]!(s.poses), fall: topple(s.poses), burst: rouse(s.poses, ROUSE[id]) }));
   return set[name];
 };
 
@@ -539,7 +572,7 @@ export function present(p: Pose, hands: Hands, s: Style, id: string, { name, t }
   hands.firm = within(show.firm, t);
   const reel = show.reel && reelAt(show.reel, t);
   return {
-    key: `show.${name}`, foot: "plant", stiff: 24, arms: 24, aim: undefined, aimK: 0, point: false, loose: false, trail: null,
+    key: `show.${name}`, foot: "plant", stiff: show.brisk ?? 24, arms: show.brisk ?? 24, aim: undefined, aimK: 0, point: false, loose: false, trail: null,
     armed: within(show.armed, t), step: show.step?.find(([, a, b]) => t >= a && t < b)?.[0] ?? 0, look: 0, sunk: show.sunk ?? 0, ...(reel ? { reel } : {}),
   };
 }

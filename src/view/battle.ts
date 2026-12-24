@@ -1,4 +1,4 @@
-import { CircleGeometry, type CanvasTarget, Mesh, MeshBasicNodeMaterial, Vector3, type WebGPURenderer } from "three/webgpu";
+import { CircleGeometry, type CanvasTarget, type Light, Matrix4, Mesh, MeshBasicNodeMaterial, Vector3, type WebGPURenderer } from "three/webgpu";
 import { float, length, smoothstep, uniform, uv } from "three/tsl";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type World, bySlot } from "../sim/state.ts";
@@ -6,9 +6,11 @@ import { Actor } from "./actor.ts";
 import { type Arena, createArena } from "./arena.ts";
 import { Follow, crestOf, deckOf } from "./camera.ts";
 import { GUEST, HIDDEN, Marks, type Pen } from "./contour.ts";
+import { Cutin, STUDIO } from "./cutin.ts";
 import { Effects } from "./effects.ts";
 import { haul } from "./haul.ts";
 import { Helpers } from "./helpers.ts";
+import { Insert } from "./insert.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
 import { prepare, rehearse } from "./rehearse.ts";
 import { LOOKS } from "./stagebuild.ts";
@@ -22,6 +24,10 @@ export interface Viewer {
   marks: Marks;
   pipe: ViewPipeline;
   hurt: number;
+  insert: Insert;
+  held: number;
+  into: Matrix4;
+  onto: Matrix4;
 }
 
 const RIVAL: Record<string, { keep: number; wash: [number, number, number]; alt: [number, number, number] }> = {
@@ -57,6 +63,7 @@ const SHADOW: Record<Quality, number> = { low: 2048, mid: 4096, high: 4096 };
 
 const CLOSE = 130;
 const NEAR = 160;
+const PORTRAIT = 26;
 
 export interface Stagecraft {
   opening: "full" | "brief" | null;
@@ -70,6 +77,7 @@ export class BattleView {
   readonly actors: Actor[];
   readonly effects: Effects;
   readonly helpers: Helpers;
+  readonly cutin: Cutin;
   private readonly verge: Verge;
   readonly viewers: Viewer[];
   private p = new Vector3();
@@ -102,7 +110,12 @@ export class BattleView {
     this.viewers = slots.map(({ slot, target }) => {
       const follow = new Follow();
       const marks = new Marks();
-      return { slot, target, follow, marks, pipe: createPipeline(renderer, this.arena.scene, follow.camera, quality, marks), hurt: 0 };
+      const insert = new Insert();
+      return { slot, target, follow, marks, insert, pipe: createPipeline(renderer, this.arena.scene, follow.camera, quality, marks, insert), hurt: 0, held: 0, into: new Matrix4(), onto: new Matrix4() };
+    });
+    this.cutin = new Cutin(this.actors, world, LOOKS[world.stage.id]!.sky.sunDir);
+    this.arena.scene.traverse((o) => {
+      if ((o as Light).isLight) o.layers.enable(STUDIO);
     });
   }
 
@@ -141,8 +154,9 @@ export class BattleView {
   }
 
   tick(): void {
-    const { staging } = this;
+    const { staging, cutin } = this;
     const w = staging.world;
+    if (cutin.tick(w)) return;
     const other = (slot: number): Actor["motion"] | undefined => this.actors.find((q) => q.slot === slot)?.motion;
     for (const f of w.fighters) {
       const a = this.actors.find((q) => q.slot === f.slot)!;
@@ -155,7 +169,7 @@ export class BattleView {
       this.effects.clear();
       this.verge.clear();
     }
-    this.effects.tick(w, this.actors);
+    this.effects.tick(cutin.told(w), this.actors);
     this.verge.tick(w, new Set(this.viewers.map((v) => v.slot)));
     for (const g of this.verge.grazes) this.effects.graze(g.at, g.way, g.speed);
     for (const t of staging.thuds) this.effects.thud(w, t);
@@ -178,8 +192,13 @@ export class BattleView {
   }
 
   frame(alpha: number, aspect: (i: number) => number, real = alpha, open: (i: number) => boolean = () => true): void {
-    const { staging } = this;
+    const { staging, cutin } = this;
     const w = staging.world;
+    cutin.at(alpha);
+    if (cutin.on) {
+      if (this.viewers.every((v, i) => !open(i) || v.held === cutin.round)) return this.insert(w, alpha, aspect, open);
+      alpha = 1;
+    }
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
     this.helpers.frame(w, alpha);
     this.verge.frame(alpha);
@@ -210,6 +229,9 @@ export class BattleView {
       const mark = bySlot(w, bySlot(w, v.slot)!.target);
       const seen = mark && mark.st !== ST.dead ? this.actors.find((q) => q.slot === mark.slot)!.at : null;
       const { camera } = v.follow;
+      camera.layers.set(0);
+      v.into.copy(camera.matrixWorldInverse);
+      v.onto.copy(camera.projectionMatrix);
       v.marks.begin(v.slot);
       for (const q of this.actors) {
         const f = bySlot(w, q.slot)!;
@@ -242,27 +264,45 @@ export class BattleView {
       }
       v.pipe.hurt.value = staged ? 0 : v.hurt;
       if (v.target) this.renderer.setCanvasTarget(v.target);
-      v.pipe.render();
+      if (!cutin.on) return v.pipe.render();
+      v.pipe.hold();
+      v.held = cutin.round;
+    });
+  }
+
+  private insert(w: World, alpha: number, aspect: (i: number) => number, open: (i: number) => boolean): void {
+    const by = bySlot(w, this.cutin.now!.slot)!;
+    this.viewers.forEach((v, i) => {
+      if (!open(i)) return;
+      const own = this.home ?? bySlot(w, v.slot)!.team;
+      this.face(own);
+      const { camera } = v.follow;
+      camera.layers.set(STUDIO);
+      const { x, y, z } = this.cutin.shoot(camera, v.insert, by.burstType, by.team === own, aspect(i), alpha);
+      this.arena.aim(x, y, z, PORTRAIT);
+      if (v.target) this.renderer.setCanvasTarget(v.target);
+      v.pipe.insert();
     });
   }
 
   async grade(quality: Quality): Promise<void> {
     const turn = ++this.graded;
-    const fresh = this.viewers.map((v) => createPipeline(this.renderer, this.arena.scene, v.follow.camera, quality, v.marks));
+    const fresh = this.viewers.map((v) => createPipeline(this.renderer, this.arena.scene, v.follow.camera, quality, v.marks, v.insert));
     await prepare(this.arena.scene, fresh);
     if (turn !== this.graded) return fresh.forEach((p) => p.dispose());
     this.arena.shade(SHADOW[quality]);
     this.viewers.forEach((v, i) => {
       v.pipe.dispose();
       v.pipe = fresh[i]!;
+      v.held = 0;
     });
   }
 
   project(i: number, x: number, y: number, z: number): { x: number; y: number; front: boolean } {
-    const cam = this.viewers[i]!.follow.camera;
-    this.p.set(x, y, z).applyMatrix4(cam.matrixWorldInverse);
+    const { into, onto } = this.viewers[i]!;
+    this.p.set(x, y, z).applyMatrix4(into);
     const front = this.p.z < -0.5;
-    this.p.applyMatrix4(cam.projectionMatrix);
+    this.p.applyMatrix4(onto);
     return { x: this.p.x, y: this.p.y, front };
   }
 
