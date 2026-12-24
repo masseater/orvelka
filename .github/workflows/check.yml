@@ -25,7 +25,7 @@ jobs:
           git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git checkout -q FETCH_HEAD
       - &node
-        run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+        run: for d in "$RUNNER_TOOL_CACHE"/node/26.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
       - &install
         run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
       - run: node --run check

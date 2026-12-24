@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
-import { Schema } from "effect";
+import { checkDraft, defineLanguage, formatDiagnostic } from "@r_masseater/quorvane";
+import { Effect, Option, Schema } from "effect";
 import { describe, expect, test } from "vitest";
 import { DEG } from "../src/sim/math.ts";
 import { machine } from "../src/tuning/language/build.ts";
@@ -14,15 +15,33 @@ import { type ActionDef, MACHINES, type MeleeDef, type MeleeStage, type Spawn } 
 
 const FILES = ["rules", "strings", "words"] as const;
 const HALYARD: Sheet = { rules: halyardRules, strings: halyardStrings, words: halyardWords };
-const strict = { onExcessProperty: "error", errors: "all" } as const;
-const read = (s: Sheet): void => FILES.forEach((k) => Schema.decodeUnknownSync(nodes[k] as Schema.Codec<unknown>, strict)(s[k]));
+const LANGUAGE = defineLanguage({ name: "machine", from: "../vocabulary.ts", nodes, roots: FILES, schema: Schema.Union(FILES.map((k) => nodes[k])), rules: [], outputs: {} });
+const fileOf = (id: string, k: keyof Sheet): string => `src/tuning/machines/${id}/${k}.ts`;
+
+async function problemsIn(id: string, edited: Partial<Record<keyof Sheet, string>> = {}): Promise<string[]> {
+  const read = async (k: keyof Sheet) => ({ file: fileOf(id, k), ...(await Effect.runPromise(checkDraft(LANGUAGE, edited[k] ?? readFileSync(fileOf(id, k), "utf8"), fileOf(id, k)))) });
+  const drafts = { rules: await read("rules"), strings: await read("strings"), words: await read("words") };
+  const wrong = Object.values(drafts).flatMap((d) => d.diagnostics.map((q) => formatDiagnostic(d.file, q)));
+  if (wrong.length) return wrong;
+  const sheet = Object.fromEntries(FILES.map((k) => [k, Option.getOrThrow(drafts[k].value)])) as unknown as Sheet;
+  return problemsOf(sheet).map(({ rule, file, path, message }) => formatDiagnostic(drafts[file].file, { ...drafts[file].positionOf(path), code: `machine/${rule}`, message }));
+}
 
 describe("機体の定義の書き方", () => {
   test.each(MACHINES.map((m) => m.id))("%s は、決めた語と項目だけで書いてあり、決まりを守っている", async (id) => {
-    const [rules, strings, words] = await Promise.all(FILES.map(async (k) => ((await import(`../src/tuning/machines/${id}/${k}.ts`)) as { default: unknown }).default));
-    const sheet = { rules, strings, words } as Sheet;
-    read(sheet);
-    expect(problemsOf(sheet)).toEqual([]);
+    expect(await problemsIn(id)).toEqual([]);
+  });
+  test.each<[string, keyof Sheet, string, string, number?]>([
+    ["知らない項目", "rules", "speed: ", "spede: "],
+    ["知らない語", "rules", "beam({", "baem({"],
+    ["負のコマ", "rules", "start: ", "start: -"],
+    ["1を超える補正", "strings", "corr: 0.", "corr: 1."],
+    ["計算した値", "rules", "hp: ", "hp: 1 + ", 4],
+    ["名前だけの技", "words", "main: ", "mein: "],
+  ])("%sは、行と桁と一緒に見つかる", async (_, k, from, to, at = 0) => {
+    const text = readFileSync(fileOf("halyard", k), "utf8").replace(from, to);
+    const above = text.slice(0, text.indexOf(to) + at).split("\n");
+    expect((await problemsIn("halyard", { [k]: text })).join("\n")).toContain(`${fileOf("halyard", k)}:${above.length}:${above.at(-1)!.length + 1} `);
   });
 
   const broken = (edit: (s: any) => void): Sheet => {
@@ -46,14 +65,6 @@ describe("機体の定義の書き方", () => {
     ["効かない弾に書いた項目", (s) => (s.rules.main.base.hops = 3), "rules main.base.hops"],
   ])("%sは、場所と一緒に見つかる", (_, edit, at) => {
     expect(problemsOf(broken(edit)).map((p) => `${p.file} ${p.path.join(".")}`)).toContain(at);
-  });
-  test.each<[string, (s: any) => void]>([
-    ["知らない項目", (s) => (s.rules.main.base.spede = 7)],
-    ["知らない語", (s) => (s.rules.main.base.look = "baem")],
-    ["負のコマ", (s) => (s.rules.main.base.start = -4)],
-    ["1を超える補正", (s) => (s.strings.n.stages[0].corr = 1.8)],
-  ])("%sは読めない", (_, edit) => {
-    expect(() => read(broken(edit))).toThrow();
   });
 
   test("機体のファイルは、決めた語をどれでも使える", () => {

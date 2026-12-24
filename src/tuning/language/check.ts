@@ -5,15 +5,10 @@ export interface Sheet {
   readonly strings: Strings;
   readonly words: Words;
 }
-export interface Problem {
+interface Problem {
   readonly file: keyof Sheet;
   readonly path: readonly (string | number)[];
   readonly message: string;
-}
-interface Rule {
-  readonly name: string;
-  readonly describe: string;
-  readonly check: (s: Sheet) => Problem[];
 }
 type Path = Problem["path"];
 type Bag = Readonly<Record<string, any>>;
@@ -117,13 +112,5 @@ const fits = (s: Sheet): Problem[] => everywhere(s).flatMap(([file, , v, path]) 
   return typeof word === "string" && !v.stages ? Object.keys(ONLY).filter((q) => v[q] !== undefined && !ONLY[q]!.includes(word)).map((q) => bad(file, [...path, q], `${q} が効くのは ${ONLY[q]!.join("、")} だけ`)) : [];
 });
 
-const RULES: readonly Rule[] = [
-  { name: "names", describe: "どの技にも名前があり、名前だけの技はない", check: names },
-  { name: "links", describe: "routes、from、feed、relay、with は、この機体にある技だけを指す", check: links },
-  { name: "forms", describe: "形態は modes に書いた名前だけで指し、main と sub は形態と同じ順に並べる", check: forms },
-  { name: "depth", describe: "派生の stages は、元の格闘の段数を超えない", check: depth },
-  { name: "order", describe: "始まりは終わりより前、近い側は遠い側より前", check: order },
-  { name: "uses", describe: "格闘、覚醒技、反撃、当ててから出る派生のほかは、CPU の使いどころを書く", check: uses },
-  { name: "fits", describe: "hops は skim、crawl は mine など、効く弾にだけ書く", check: fits },
-];
-export const problemsOf = (s: Sheet): Problem[] => RULES.flatMap((q) => q.check(s));
+const RULES = { names, links, forms, depth, order, uses, fits };
+export const problemsOf = (s: Sheet): (Problem & { readonly rule: string })[] => Object.entries(RULES).flatMap(([rule, check]) => check(s).map((p) => ({ rule, ...p })));
