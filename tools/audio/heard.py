@@ -14,8 +14,10 @@ SCENES = [
     {"撃破した、撃破された": ("kill",)},
     {"自分の着地": ("land", "stomp")},
     {"覚醒ゲージが溜まった": ("gauge",)},
+    {"自分のダッシュと上昇の噴射": ("ride",)},
     {"狙われた合図": ("warnLock",), "撃たれた警告": ("warnShot",), "ミサイルの警告": ("warnMissile",), "照射の警告": ("warnLaser",), "格闘が来る警告": ("warnMelee",), "機雷の警告": ("warnMine",)},
 ]
+LOOPS = {"ride": "boost"}
 BANDS = 63 * 2 ** (np.arange(25) / 3)
 PIECE = int(0.06 * SR)
 
@@ -51,7 +53,7 @@ def main(out):
         peak = max(peak, top)
         for scene in SCENES:
             names = tuple(n for group in scene.values() for n in group)
-            rest, _, _ = bout(f"{out}/{i}", crew, stage, seed, ",".join(names))
+            rest, _, _ = bout(f"{out}/{i}", crew, stage, seed, ",".join(LOOPS.get(n, n) for n in names))
             alone = full - rest
             taken = {round(at, 3) for at, name, _ in heard if name in ("hurt", "maul")}
             for title, group in scene.items():

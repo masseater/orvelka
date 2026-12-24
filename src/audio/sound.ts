@@ -1,7 +1,8 @@
 import { type Leg, legOf, trace } from "../sim/course.ts";
+import { legsOf } from "../sim/legs.ts";
 import { DEG } from "../sim/math.ts";
 import { type Fighter, type SimEvent, UKEMI, type World, aimedAt, bySlot, meleeOf, spec } from "../sim/state.ts";
-import { type Grip, type Look, MACHINES, SYSTEM } from "../tuning.ts";
+import { type Grip, type Legs, type Look, MACHINES, SYSTEM } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { BLIPS, type Blip } from "./blips.ts";
@@ -52,7 +53,9 @@ const LINGER = 0.05;
 const RUSH = { gap: 6, most: 8 };
 const RUNGS = [100, 50] as const;
 const REFUEL = 600;
-const JET = { own: 0.24, other: 0.21 };
+const JET = { own: { gain: 0.32, ease: 0.9, haste: 0.8 }, other: { gain: 0.21, ease: 1.3, haste: 0 } };
+const HASTE = { rest: 1.9, span: 2.1, least: -0.2, pitch: 0.24, tone: 3400 };
+const SPURT = { slow: 2, span: 2.4 };
 const SHIP = { own: 0.29, other: 0.24, yield: 0.5 };
 const HOLD: Partial<Record<Look, number>> = { tracer: 0.028, missile: 0.07, fin: 0.05 };
 const DRUM = { free: 4 };
@@ -77,7 +80,8 @@ const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.35, laser: 1.35, melee: 1.5
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "pose"] as const;
-const weight = (machine: number): number => 0.9 + 0.18 * (MACHINES[machine]?.legs.light ?? 0.5);
+const gait = (f: Fighter | undefined): Legs => legsOf(MACHINES[f?.machine ?? 0]!, f?.mode ?? 0);
+const weight = (f: Fighter | undefined): number => 0.9 + 0.18 * gait(f).light;
 const spotOf = (leg: Leg, at: number): number[] => {
   const [turn, out, up] = trace(leg, at);
   return [Math.sin(turn * DEG) * out, up, Math.cos(turn * DEG) * out];
@@ -319,7 +323,7 @@ export class Sound {
     const deed: Rank = own ? "own" : toMe ? "near" : "far";
     const blow: Rank = ours ? "key" : "far";
     const news: Rank = ours ? "key" : "near";
-    const heft = weight(actor?.machine ?? 0);
+    const heft = weight(actor);
     switch (e.t) {
       case "shoot": {
         const [source, look] = e.s.split("|") as [string, Look];
@@ -348,7 +352,7 @@ export class Sound {
         }
         if (actor?.grip && this.once(`grasp${e.a}`, BEAT.held)) {
           say(GRASP[actor.grip.how], e, blow, { at: BEAT.grasp });
-          if (actor.grip.how === "drag") say("skid", e, blow, { rate: weight(bySlot(w, actor.gripBy)!.machine), at: BEAT.drag });
+          if (actor.grip.how === "drag") say("skid", e, blow, { rate: weight(bySlot(w, actor.gripBy)), at: BEAT.drag });
         }
         break;
       }
@@ -395,11 +399,14 @@ export class Sound {
         this.music.dip(0.3, 0.7);
         if (own) this.dip(this.veil.frequency, 700, 0.5, 0.4);
         break;
-      case "dash":
-        say("dash", e, act, { rate: heft, gain: 0.8 });
+      case "dash": {
+        const spurt = clamp((gait(actor).dash - SPURT.slow) / SPURT.span, 0, 1);
+        say("dash", e, act, { rate: heft * (0.92 + spurt * 0.14), gain: 0.62 + spurt * 0.34 });
         break;
+      }
       case "step":
-        say(e.v ? "cancel" : "step", e, act);
+        if (e.v) say("cancel", e, act);
+        else say("step", e, act, { rate: heft * (0.86 + gait(actor).snap * 0.14) });
         break;
       case "jump":
         if (e.v) say("vault", e, act, e.v === 2 ? { rate: heft * 1.2, gain: 0.8 } : { rate: heft, gain: 0.95 });
@@ -505,7 +512,7 @@ export class Sound {
       const p = own ? { pan: 0, far: 0, vol: 1 } : place(f.x, f.y, f.z);
       const near = own ? 1 : Math.max(0.45, p.vol);
       const say = (name: SoundName, gain: number, rate = 1, wet = 1): Voice | null => this.bank.play(c, name, this.bus({ ...p, far: p.far * 0.5 }, this.key, wet), { gain: gain * near, rate });
-      const heft = f ? weight(f.machine) : 1;
+      const heft = f ? weight(f) : 1;
       const opening = OPENING.find((n) => n === q.name);
       if (opening) {
         if (opening === "sweep") this.music.rewind();
@@ -547,7 +554,9 @@ export class Sound {
     const p = place(h.x, h.y, h.z);
     const sail = f.fold / SYSTEM.morph.fold;
     const heat = Math.max(clamp(h.heat, 0, 1.25), sail * 0.6);
-    const heft = weight(f.machine);
+    const heft = weight(f);
+    const jet = own ? JET.own : JET.other;
+    const haste = clamp((Math.hypot(f.vx, Math.max(0, f.vy), f.vz) - HASTE.rest) / HASTE.span, HASTE.least, 1);
     if (sail > 0) j.ship ??= this.bank.play(c, "cruise", { head: j.tone, nodes: [] }, { gain: 0, loop: true });
     if (j.ship) {
       j.ship.gain.gain.setTargetAtTime(sail * (own ? SHIP.own : SHIP.other * p.vol), t, 0.05);
@@ -557,14 +566,14 @@ export class Sound {
         j.ship = null;
       }
     }
-    j.voice.gain.gain.setTargetAtTime(heat ** 1.3 * (1 - sail * SHIP.yield) * (own ? JET.own : JET.other * p.vol), t, 0.045);
-    j.voice.node.playbackRate.setTargetAtTime((0.82 + heat * 0.42) * heft, t, 0.07);
-    j.tone.frequency.setTargetAtTime((420 + heat * 7600) * (1 - p.far * 0.7), t, 0.05);
+    j.voice.gain.gain.setTargetAtTime(heat ** jet.ease * jet.gain * (1 + haste * jet.haste) * (1 - sail * SHIP.yield) * (own ? 1 : p.vol), t, 0.045);
+    j.voice.node.playbackRate.setTargetAtTime((0.82 + heat * (0.42 + haste * HASTE.pitch)) * heft, t, 0.07);
+    j.tone.frequency.setTargetAtTime((420 + heat * (7600 + haste * HASTE.tone)) * (1 - p.far * 0.7), t, 0.05);
     j.pan.pan.setTargetAtTime(own ? 0 : p.pan, t, 0.05);
     if (!h.plant && !h.shove) return;
     const here: SimEvent = { t: "land", a: h.slot, b: -1, x: h.x, y: h.y, z: h.z, v: 0, s: "" };
     const rank: Rank = own ? "own" : "far";
-    if (h.plant) say("walk", here, rank);
+    if (h.plant) say("walk", here, rank, { rate: heft });
     if (h.shove) say("verge", here, rank, { gain: clamp(0.6 + h.shove / 6, 0.6, 1) });
   }
 
@@ -576,7 +585,7 @@ export class Sound {
     const far = boundOf(f);
     if (far < BOUND.least || !this.once(`bound${f.slot}`, BOUND.gap)) return;
     const here: SimEvent = { t: "charge", a: f.slot, b: -1, x: f.x, y: f.y, z: f.z, v: 1, s: "" };
-    say("dash", here, mine(f.slot) ? "own" : mine(aimedAt(f)) ? "near" : "far", { rate: weight(f.machine) * 1.14, gain: Math.min(1, far / BOUND.full) * BOUND.most });
+    say("dash", here, mine(f.slot) ? "own" : mine(aimedAt(f)) ? "near" : "far", { rate: weight(f) * 1.14, gain: Math.min(1, far / BOUND.full) * BOUND.most });
   }
 
   private beams(w: World, place: (x: number, y: number, z: number) => Place, mine: (s: number) => boolean): void {

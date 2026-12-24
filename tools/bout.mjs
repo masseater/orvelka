@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { launch } from "./browser.mjs";
-import { steady, taped } from "./tape.mjs";
+import { glowing, steady, taped } from "./tape.mjs";
 
 const [out, machines, stage = "0", seed = "7", frames = "5400"] = process.argv.slice(2);
 const { URL: base = "http://localhost:5199/", DROP = "", MIX = "0.8,0.55" } = process.env;
@@ -11,10 +11,11 @@ const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 page.on("pageerror", (e) => console.log(e.stack ?? String(e)));
 await page.route("**/bout.html", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>bout</title>" }));
 await page.addInitScript(steady);
+await page.addInitScript(glowing);
 await page.addInitScript(taped, +frames);
 await page.goto(`${base}bout.html`);
 const got = await page.evaluate(async ({ crew, stage, seed, frames, sfx, music, drop }) => {
-  const [{ Sound }, { ST, createWorld }, { stepWorld }, { Cpu }, { threatsTo }] = await Promise.all(["audio/sound", "sim/state", "sim/world", "ai/cpu", "ui/threats"].map((k) => import(`/src/${k}.ts`)));
+  const [{ Sound }, { ST, createWorld, stepTime }, { stepWorld }, { Cpu }, { threatsTo }] = await Promise.all(["audio/sound", "sim/state", "sim/world", "ai/cpu", "ui/threats"].map((k) => import(`/src/${k}.ts`)));
   const w = createWorld({ stage, seed, slots: crew.map((machine, i) => ({ machine, burst: i % 3 })) });
   const minds = w.fighters.map((f) => new Cpu(f.slot, 4, seed + f.slot));
   const sound = new Sound();
@@ -35,7 +36,6 @@ const got = await page.evaluate(async ({ crew, stage, seed, frames, sfx, music, 
     if (v && mute) v.gain.gain.setTargetAtTime = () => v.gain.gain;
     return v;
   };
-  const heat = (f) => f.st === ST.dash || f.st === ST.morph || f.act?.glide ? 1 : f.st === ST.jump ? 0.9 : f.st === ST.step ? 0.7 : f.st === ST.ground && Math.hypot(f.vx, f.vz) > 0.3 ? 0.25 : 0;
   await new Promise((r) => setTimeout(r, 200));
   window.rolling = true;
   let now = 0;
@@ -45,7 +45,8 @@ const got = await page.evaluate(async ({ crew, stage, seed, frames, sfx, music, 
     stepWorld(w, minds.map((m) => m.think(w)));
     const [me] = w.fighters;
     const foe = w.fighters.find((q) => q.slot === me.target) ?? w.fighters[2];
-    sound.battle(w, [{ slot: 0, heading: Math.atan2(foe.x - me.x, foe.z - me.z), bias: 0 }], [threatsTo(w, me)], w.fighters.map((f) => ({ slot: f.slot, heat: heat(f), plant: false, shove: 0, x: f.x, y: f.y, z: f.z })));
+    if (i % 24 === 0 && me.sf >= 6 && (me.st === ST.dash || me.st === ST.rise)) heard.push([i / 60, "ride", true]);
+    sound.battle(w, [{ slot: 0, heading: Math.atan2(foe.x - me.x, foe.z - me.z), bias: 0 }], [threatsTo(w, me)], w.fighters.map((f) => ({ slot: f.slot, heat: window.heatOf(f, ST, stepTime(f)), plant: false, shove: 0, x: f.x, y: f.y, z: f.z })));
     return OfflineAudioContext.prototype.resume.call(window.tape);
   });
   const tape = await window.tape.startRendering();
