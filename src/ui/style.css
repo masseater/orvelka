@@ -205,7 +205,7 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .verdict.lose { color: var(--rose); }
 .sheet table { border-collapse: collapse; margin-top: calc(var(--u) * 1); width: 100%; font-size: calc(var(--u) * 1.9); }
 .sheet td, .sheet th { text-align: right; padding: calc(var(--u) * 0.5) calc(var(--u) * 1); border-bottom: 2px solid var(--line); white-space: nowrap; }
-.sheet th { color: var(--dim); font-weight: 600; font-size: 0.85em; }
+.sheet th { color: var(--dim); font-weight: 600; font-size: max(9.5px, 0.85em); }
 .sheet td:first-child, .sheet th:first-child { text-align: left; }
 .sheet td .draft { font-size: 1.3em; }
 .sheet tr.me td { color: var(--own); }
