@@ -55,7 +55,7 @@ describe("CPU", () => {
           const note = `${skill.name} ${seed} ${i}`;
           if (words[i]! & ~words[Math.max(0, i - 1)]! & (FACES << 4)) changed.press += differ(cloneWorld(w), cloneWorld(w), minds, words.slice(i), [], quick, note);
           const v = bySlot(w, 0)!;
-          if (i % 4 === 0 && isReacting(v) && w.fighters.some((f) => f.mHits > 0 && aimedAt(f) === 0)) {
+          if (i % 4 === 0 && isReacting(v) && !v.yellow) {
             const caught = cloneWorld(w);
             bySlot(caught, 0)!.ex = 100;
             changed.escape += differ(cloneWorld(caught), caught, minds, [BTN.burst << 4], [], quick, `${note} 覚醒抜け`);

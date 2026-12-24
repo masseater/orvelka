@@ -56,7 +56,7 @@ export interface Threat {
   past: number;
   since: number;
 }
-export type Mate = Pick<Fighter, "slot" | "machine" | "x" | "y" | "z" | "st" | "grounded" | "yellow" | "boost" | "hp" | "target" | "order">;
+export type Mate = Pick<Fighter, "slot" | "machine" | "x" | "y" | "z" | "st" | "grounded" | "yellow" | "boost" | "hp" | "target" | "order"> & { cutting: number };
 export interface Own {
   purse: number;
   ex: number;
@@ -154,7 +154,8 @@ function shotOf(s: Shot): Threat {
     : { ...flat, kind: k === "mine" || (k === "shot" && !s.spec.speed) ? "mine" : k === "laser" ? "beam" : "shot", r: reachOf(s), home: s.track ? homeOf(s) : 0, ...lungeOf(s), past: 0 };
 }
 
-const mateOf = ({ slot, machine, x, y, z, st, grounded, yellow, boost, hp, target, order }: Fighter): Mate => ({ slot, machine, x, y, z, st, grounded, yellow, boost, hp, target, order });
+const cutting = (f: Fighter): number => (f.mHits + f.mStage > 0 && (f.mk !== "" || f.act?.weapon === "melee") ? f.mark : -1);
+const mateOf = (f: Fighter): Mate => ({ slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, st: f.st, grounded: f.grounded, yellow: f.yellow, boost: f.boost, hp: f.hp, target: f.target, order: f.order, cutting: cutting(f) });
 
 function ledBy({ st, act, input }: Fighter): boolean | undefined {
   if (st === ST.morph) return true;

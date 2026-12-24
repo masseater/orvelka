@@ -40,13 +40,21 @@ const LOOK = 3;
 
 const holdOf = (s: MeleeStage): number => s.stop ?? SYSTEM.react.hitstop;
 
-function blowsOf(s: MeleeStage, from: number): Blow[] {
+function cutsOf(s: MeleeStage, from = 0): Blow[] {
   const n = s.reach > 0 ? (s.hits ?? 1) : 0;
-  const cuts = Array.from({ length: n }, (_, i) => {
+  return Array.from({ length: n }, (_, i) => {
     const q = i === n - 1 ? { ...s, ...s.end } : s;
     return { at: from + s.start + i * ((s.every ?? 0) + holdOf(s)), dmg: q.dmg, corr: q.corr, down: q.down, fells: q.fells };
   });
-  return [...cuts, ...(s.spawns ?? []).filter((q) => q.shot.dmg > 0).map((q) => ({ at: from + s.start + q.at + 2, dmg: q.shot.dmg, corr: q.shot.corr, down: q.shot.down, fells: q.shot.fells }))].toSorted((a, b) => a.at - b.at);
+}
+
+export function countedHits(d: ActionDef | MeleeDef, stage: number): readonly Blow[] {
+  const s = isMelee(d) ? d.stages[stage]! : d.blow;
+  return s?.reach ? cutsOf(s) : strokeOf(d, stage).blows;
+}
+
+function blowsOf(s: MeleeStage, from: number): Blow[] {
+  return [...cutsOf(s, from), ...(s.spawns ?? []).filter((q) => q.shot.dmg > 0).map((q) => ({ at: from + s.start + q.at + 2, dmg: q.shot.dmg, corr: q.shot.corr, down: q.shot.down, fells: q.shot.fells }))].toSorted((a, b) => a.at - b.at);
 }
 
 function melee(d: MeleeDef, from: number, count: number): Stroke {
@@ -103,7 +111,7 @@ export const settled = (v: Wound, calm: number, boost: number): number => v.gain
 
 const STEP = SYSTEM.boost.step + SYSTEM.boost.meleeSwing;
 const LAG = { step: SYSTEM.input.chord + 10, turn: 2 };
-const later = (s: Stroke, by: number): Stroke => ({ ...s, blows: s.blows.map((b) => ({ ...b, at: b.at + by })), free: s.free + by });
+export const later = (s: Stroke, by: number): Stroke => ({ ...s, blows: s.blows.map((b) => ({ ...b, at: b.at + by })), free: s.free + by });
 const LAST = new Set([...CARDS.values()].filter(finishes).map((c) => `${c.machine}|${c.key}`));
 
 export function turnsFrom(machine: number, mode: number, key: string, stage: number): readonly MeleeKey[] {
