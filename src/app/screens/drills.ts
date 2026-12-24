@@ -1,5 +1,6 @@
 import type { BurstId } from "../../tuning.ts";
 import { MACHINES } from "../../tuning.ts";
+import { icon } from "../../ui/icons.ts";
 import { DRILLS, type DrillSpec } from "../drill.ts";
 import { EVERY } from "../form.ts";
 import type { MatchConfig } from "../match.ts";
@@ -12,14 +13,14 @@ export const practice = (id: string): MatchConfig => {
 };
 
 function goal(app: App, d: DrillSpec): Panel {
-  return { kind: "spec goal", html: `<header><b>${d.name}</b></header><p>${d.why}</p><dl><dt>すること</dt><dd>${d.goal((a) => `<kbd>${keyOf(app)(a)}</kbd>`)}</dd><dt>回数</dt><dd>${d.need}回</dd><dt>自分の機体</dt><dd>${MACHINES[d.slots[0]!]!.kana}</dd></dl>` };
+  return { kind: "spec goal", html: `<header><b>${d.name}</b><small>${MACHINES[d.slots[0]!]!.kana}<i></i>${d.need}回</small></header><p>${d.goal((a) => `<kbd>${keyOf(app)(a)}</kbd>`)}</p><p class="gain">${d.why}</p>` };
 }
 
 export const nextDrill = (app: App): string => (DRILLS.find((d) => !app.save.lessons[d.id]) ?? DRILLS[0]!).id;
 
 export const drills = (app: App): Page => ({
   id: "drills", make: () => ({
-    title: "ケイコ", fine: true, lead: `${DRILLS.filter((d) => app.save.lessons[d.id]).length} / ${DRILLS.length} できた`, enter: () => {
+    title: "ケイコ", top: `<h1 class="draft">ケイコ<small>${DRILLS.filter((d) => app.save.lessons[d.id]).length} / ${DRILLS.length}</small></h1>`, fine: true, enter: () => {
       app.pose("setup");
       app.stand(practice(DRILLS[0]!.id).setup.stage);
     }, live: () => app.devices.last() ?? "",
@@ -34,10 +35,10 @@ export function drilled(app: App, id: string): Page {
   const to = DRILLS.find((d, i) => i > at && !app.save.lessons[d.id]) ?? DRILLS.find((d) => !app.save.lessons[d.id]);
   return {
     id: "drilled", make: () => ({
-      title: "デキタ", top: `<h1 class="draft verdict win">デキタ</h1>`, kind: "result", fine: true, lead: to ? "" : "全てのケイコを終えた", back: () => app.leave("drills", id), backLabel: "一覧へ",
+      title: "デキタ", top: `<h1 class="draft verdict win">デキタ</h1>`, kind: "result", fine: true, ...(to ? {} : { body: `<p class="fact">${icon("done")}${DRILLS.length} / ${DRILLS.length}</p>` }), back: () => app.leave("drills", id), backLabel: "一覧へ",
       rows: [
-        ...(to ? [{ id: "next", label: `次へ: ${to.name}`, lead: to.why, act: () => app.play(practice(to.id)) }] : []),
-        { id: "again", label: "もう一度", lead: DRILLS[at]!.why, act: () => app.play(practice(id)) }, { id: "list", label: "一覧へ", act: () => app.leave("drills", id) },
+        ...(to ? [{ id: "next", label: `次へ　${to.name}`, act: () => app.play(practice(to.id)) }] : []),
+        { id: "again", label: "もう一度", act: () => app.play(practice(id)) }, { id: "list", label: "一覧へ", act: () => app.leave("drills", id) },
       ],
     }),
   };

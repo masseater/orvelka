@@ -131,7 +131,7 @@ export class Shell implements App {
       this.jot();
       if (this.playing && !this.match?.cfg.live) this.halt();
     });
-    addEventListener("blur", () => this.playing && !this.match?.cfg.live && this.halt("別の窓に移ったので止めた"));
+    addEventListener("blur", () => this.playing && !this.match?.cfg.live && this.halt());
     addEventListener("pagehide", () => this.flush());
     addEventListener("beforeunload", (e) => {
       const m = this.match;
@@ -143,7 +143,7 @@ export class Shell implements App {
     });
     addEventListener("hashchange", () => this.invited());
     document.addEventListener("fullscreenchange", () => {
-      if (!this.desk.full && this.playing && !this.match?.cfg.live) this.halt("全画面を抜けたので止めた");
+      if (!this.desk.full && this.playing && !this.match?.cfg.live) this.halt();
     });
     let spent = false;
     addEventListener("pointerdown", () => {
@@ -252,7 +252,7 @@ export class Shell implements App {
       const late = setTimeout(show(null), LATE);
       void this.foundry.make(machine).then(show(machine), (e: unknown) => {
         console.warn(e);
-        this.menu.say("機体の形が届かない。もう一度選ぶと読み直す");
+        this.menu.say("機体を読み込めなかった");
       }).finally(() => clearTimeout(late));
     }, SETTLE);
   }
@@ -438,7 +438,7 @@ export class Shell implements App {
   private watchOver(work: Promise<void>): void {
     work.catch((e: unknown) => {
       console.error(e);
-      fatal("トマッタ", ["試合の用意に失敗した。設定とリプレイは残っている。"], e instanceof Error ? (e.stack ?? e.message) : String(e));
+      fatal("トマッタ", ["試合を用意できなかった"], e instanceof Error ? (e.stack ?? e.message) : String(e));
     });
   }
 
@@ -480,7 +480,7 @@ export class Shell implements App {
     this.sound.music.play(mood);
     this.sound.blip("go");
     if (cfg.clip) m.speed = 0.5;
-    if (this.playing && !cfg.live && !document.hasFocus()) this.halt("別の窓に移ったので止めた");
+    if (this.playing && !cfg.live && !document.hasFocus()) this.halt();
   }
 
   again(): void {
@@ -618,7 +618,7 @@ export class Shell implements App {
   private measuring(b: Bench, now: number): void {
     if (this.devices.cues.some((c) => c.go === "back")) return this.abandon();
     const done = b.tick(this.match!, now);
-    const text = `1440p で測っている ${Math.floor(b.progress * 100)}%　${this.devices.prompt().back} でやめる`;
+    const text = `1440p　${Math.floor(b.progress * 100)}%　${this.devices.prompt().back} やめる`;
     if (this.note.textContent !== text) this.note.innerHTML = `<span>${text}</span>`;
     if (!done) return;
     const r = b.report();
@@ -631,7 +631,7 @@ export class Shell implements App {
   private fight(m: Match, now: number, mute: boolean): void {
     const { devices } = this;
     const lost = devices.lost.find((id) => m.cfg.humans.some((h) => h.devices.includes(id) && (h.devices.length === 1 || devices.lastKind === "pad")));
-    if (lost) return this.halt(`${DEVICE_NAME[lost]}の接続が切れた${m.cfg.live ? "" : "ので止めた"}`);
+    if (lost) return this.halt(`${DEVICE_NAME[lost]}の接続が切れた`);
     if (devices.hit("pause")) return this.halt();
     for (const h of m.huds) h.hint = "";
     if (m.cfg.mode === "replay") this.watching(m);
@@ -660,7 +660,7 @@ export class Shell implements App {
     if (devices.hit("order") || devices.tapped("KeyT")) m.resetTraining();
     if (m.training && devices.tapped("KeyR")) m.training.toggleRecord();
     const keys = devices.lastKind === "keys";
-    m.huds[0]!.hint = m.drill ? `${key("order")} 位置を戻す   ${key("pause")} メニュー` : m.training?.recording ? `${keys ? "R" : key("pause")} 記録を終える` : `${key("pause")} 相手の行動と表示を選ぶ   ${key("order")} 位置を戻す${keys ? "   R 相手の行動を記録する" : ""}`;
+    m.huds[0]!.hint = m.drill ? `${key("order")} 位置を戻す   ${key("pause")} メニュー` : m.training?.recording ? `${keys ? "R" : key("pause")} 記録を終える` : `${key("pause")} メニュー   ${key("order")} 位置を戻す${keys ? "   R 記録する" : ""}`;
   }
 
   private sailing(m: Match): void {
@@ -684,6 +684,6 @@ export class Shell implements App {
       if (go === "up" || go === "down") m.look(go === "down" ? 1 : -1);
     }
     if (devices.hit("search")) m.look(1);
-    m.huds[0]!.hint = `${m.paused ? `止めている   → 1コマ進める   ${p.ok} 再開` : `速さ ×${m.speed}   ${p.side} 速さ   ${p.ok} 止める`}   ${p.move} 視点   ${key("pause")} ${m.cfg.clip ? "結果へ戻る" : "メニュー"}`;
+    m.huds[0]!.hint = `${m.paused ? `→ 1コマ進める   ${p.ok} 再開` : `×${m.speed}   ${p.side} 速さ   ${p.ok} 止める`}   ${p.move} 視点   ${key("pause")} ${m.cfg.clip ? "結果へ戻る" : "メニュー"}`;
   }
 }

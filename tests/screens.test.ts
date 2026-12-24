@@ -4,7 +4,7 @@ import { COURSES } from "../src/app/course.ts";
 import { type Cue, Devices, type Intent, type KeyPress, type PadLike } from "../src/app/devices.ts";
 import { ANY, type Form, type Kind, type Seat, formOf } from "../src/app/form.ts";
 import { guidePages } from "../src/app/guide.ts";
-import { Ledger } from "../src/app/ledger.ts";
+import { Ledger, lessonOf } from "../src/app/ledger.ts";
 import { Lots } from "../src/app/lots.ts";
 import type { Live, MatchConfig } from "../src/app/match.ts";
 import { type Frame, Menu, type Row } from "../src/app/menu.ts";
@@ -22,7 +22,7 @@ import { type Outcome, result } from "../src/app/screens/result.ts";
 import { setup } from "../src/app/screens/setup.ts";
 import { Training } from "../src/app/training.ts";
 import { STAGES } from "../src/sim/stage.ts";
-import { ST, createWorld } from "../src/sim/state.ts";
+import { ST, type Slot, createWorld } from "../src/sim/state.ts";
 import { hashWorld, stepWorld } from "../src/sim/world.ts";
 import { MACHINES } from "../src/tuning.ts";
 import { armsPanel } from "../src/ui/panels.ts";
@@ -149,7 +149,7 @@ class Stage implements App {
   }
   measure(): void {
     this.lobby = this.menu.take();
-    this.menu.put([measured(this, { rows: [["平均", "60.0 FPS"]], verdict: "60fps を保てている", meanFps: 60, lowFps: 58, gpuMs: 3, frames: 10, adapter: "x" })]);
+    this.menu.put([measured(this, { rows: [["平均", "60.0 FPS"]], steady: true, meanFps: 60, lowFps: 58, gpuMs: 3, frames: 10, adapter: "x" })]);
   }
   enterRoom(code: string, founder: boolean): void {
     const { name, hands, delay } = this.save.online;
@@ -285,29 +285,24 @@ describe("変形と形態の案内", () => {
         expect(html, `${m.name} ${d.label}`).toContain(d.label);
       }
       expect(html.includes("<kbd>jump</kbd>"), m.name).toBe(!!m.morph);
-      expect(html.includes("着地せずに"), m.name).toBe(!!m.skip);
-      expect(html, m.name).not.toMatch(/undefined|変形中。|<small><\/small>/);
+      expect(html.includes("跳ね返り"), m.name).toBe(!!m.skip);
+      expect(html, m.name).not.toMatch(/undefined|<span><\/span>/);
     }
   });
 
   it("操作説明の変形のページは、変形する機体が選べるときだけ出る", () => {
-    const fliers = MACHINES.filter((m) => m.morph && !m.draft);
-    const page = guidePages((a) => a, "keys").find((p) => p.name === "変形");
-    expect(!!page).toBe(fliers.length > 0);
-    for (const m of fliers) for (const d of [m.kana, m.morph!.name, ...Object.values(m.morph!.arms).map((x) => x.label)]) expect(page!.html).toContain(d);
+    expect(guidePages((a) => a, "keys").some((p) => p.name === "変形")).toBe(MACHINES.some((m) => m.morph && !m.draft));
   });
 });
 
 describe("派生技の案内", () => {
-  it("全機の派生技が、武装の表と操作説明のどちらにも載る", () => {
-    const pages = new Map(guidePages((a) => a, "keys").map((p) => [p.name, p.html]));
+  it("全機の派生技が武装の表に、格闘からの派生の入力が操作説明に載る", () => {
+    const page = guidePages((a) => a, "keys").find((p) => p.name === "技")!.html;
     const lean = { fore: "前＋", side: "横＋", back: "後ろ＋" };
     const push = { main: "shot", melee: "melee", sub: "sub", spShot: "spShot", spMelee: "spMelee" };
     for (const [i, m] of MACHINES.entries()) if (!m.draft) for (const b of m.branches) {
       expect(armsPanel(i).html, `${m.name} ${b.to.label}`).toContain(b.to.label);
-      const how = `${b.lever ? lean[b.lever] : ""}<kbd>${push[b.press]}</kbd></td>`;
-      const [name, want] = b.from.includes("melee.n") ? ["格闘からの派生", `<td>${how}`] : ["ほかの技からの派生", `<td>${b.to.label}<small>`];
-      expect(pages.get(name), `${m.name} ${b.to.label}`).toContain(want);
+      if (b.from.includes("melee.n")) expect(page, `${m.name} ${b.to.label}`).toContain(`<td>${b.lever ? lean[b.lever] : ""}<kbd>${push[b.press]}</kbd></td>`);
     }
   });
 });
@@ -321,6 +316,19 @@ describe("どこで撃たれたか", () => {
     w.events.push({ t: "hit", a: 0, b: 2, x: 0, y: 0, z: 0, v: 50, s: "cutwater.main" });
     ledger.after(w);
     expect(ledger.wounds.map((o) => [o.cause, o.damage])).toEqual([[cause, 50]]);
+  });
+});
+
+describe("次に直すこと", () => {
+  it("落ちる順の助言は、相方がいるときだけ出る", () => {
+    const seat: Slot = { machine: 0, burst: 0 };
+    const told = (slots: (Slot | null)[]): boolean => {
+      const w = createWorld({ stage: 0, seed: 1, slots });
+      w.fighters[0]!.deaths = 2;
+      w.gauge[0] = 0;
+      return lessonOf(new Ledger(), w, 0).advice.some((s) => s.includes("相方"));
+    };
+    expect([told([seat, seat, seat, seat]), told([seat, null, seat, null])]).toEqual([true, false]);
   });
 });
 
@@ -395,7 +403,7 @@ describe("ランダムの枠のある編成", () => {
     expect(s.shown).toBe(ANY);
     const panel = s.menu.row!.panel!()!.html;
     expect(panel).not.toContain("gone");
-    expect([s.menu.row!.value!(), s.menu.row!.lead]).toEqual(["ランダム", "試合が終わるたびに引き直す"]);
+    expect(s.menu.row!.value!()).toBe("ランダム");
     press(s, "ok");
     wait(s);
     expect(MACHINES[s.shown]!.kana).toBe(shown(s)[0]);

@@ -257,7 +257,7 @@ const scenes = {
     await t.choose("射撃 A");
     must((await t.row()).value.startsWith("押す"), "待っている表示が出ない");
     await t.press("Escape");
-    must((await bound("keysA", "shot")) === "KeyJ" && (await t.said()).includes("やめた"), "Esc でやめられない");
+    must((await bound("keysA", "shot")) === "KeyJ" && !(await page.evaluate(() => window.orvelka.shell.devices.waiting)), "Esc でやめられない");
     await t.expect("キーボード", "Esc で画面まで戻った");
     await t.press("Enter");
     await t.press("KeyK");
@@ -279,7 +279,7 @@ const scenes = {
       await t.drive(2);
       await t.expect("キーボード", `${how}で画面ごと戻った`);
       const now = await page.evaluate(() => ({ asking: !!window.orvelka.shell.devices.waiting, row: window.orvelka.sheet.row.id }));
-      must((await t.said()).includes("やめた") && !now.asking && now.row === "shot", `${how}でやめるだけにならない ${JSON.stringify(now)}`);
+      must(!(await t.said()) && !now.asking && now.row === "shot", `${how}でやめるだけにならない ${JSON.stringify(now)}`);
       await page.mouse.move(5, 5);
     }
     await t.choose("ポーズ");
@@ -289,7 +289,7 @@ const scenes = {
     await t.expect("セッテイ", "ポーズのキーを変えたあとの Esc");
     await t.choose("パッド 1");
     await t.press("Enter");
-    must((await t.said()).includes("つながっていない"), "つながっていないパッドの理由が出ない");
+    must((await t.said()).includes("つないで"), "つながっていないパッドの理由が出ない");
     await page.evaluate(() => window.padOn(0));
     await t.tap(0, 3);
     await t.choose("射撃 A");
@@ -478,10 +478,11 @@ const scenes = {
     await t.choose("2×2 タッグ");
     await t.choose("シュツゲキ");
     await t.inMatch("battle");
-    const paused = async (what, word) => {
+    const why = () => page.evaluate(() => document.querySelector(".body .warn")?.textContent ?? "");
+    const paused = async (what, word = "") => {
       await t.drive(2);
       await t.expect("ポーズ", what);
-      must((await t.said()).includes(word), `${what}: 理由が「${await t.said()}」`);
+      must((await why()) === word, `${what}: 理由が「${await why()}」`);
       const at = await page.evaluate(() => window.orvelka.match.world.frame);
       await t.drive(20);
       must((await page.evaluate(() => window.orvelka.match.world.frame)) === at, `${what}: 止まっていない`);
@@ -490,21 +491,21 @@ const scenes = {
       await t.drive(4);
     };
     await page.evaluate(() => dispatchEvent(new Event("blur")));
-    await paused("別の窓へ移る", "別の窓");
+    await paused("別の窓へ移る");
     await page.evaluate(() => {
       Object.defineProperty(document, "hidden", { value: true, configurable: true });
       document.dispatchEvent(new Event("visibilitychange"));
       delete document.hidden;
     });
-    await paused("タブを隠す", "");
+    await paused("タブを隠す");
     await page.evaluate(() => document.dispatchEvent(new Event("fullscreenchange")));
-    await paused("全画面を抜ける", "全画面");
+    await paused("全画面を抜ける");
     await page.goBack().catch(() => undefined);
-    await paused("ブラウザの戻る", "");
+    await paused("ブラウザの戻る");
     await page.evaluate(() => window.padOn(0));
     await t.tap(0, 2);
     await page.evaluate(() => window.padOff(0));
-    await paused("パッドが抜ける", "切れた");
+    await paused("パッドが抜ける", "パッド 1の接続が切れた");
     await t.press("Escape");
     await page.setViewportSize({ width: 900, height: 700 });
     await page.evaluate(() => window.orvelka.drive(1));
@@ -544,11 +545,11 @@ const scenes = {
     await t.press("ArrowLeft");
     must((await hands()) === "キーボード 右、キーボード 左", `同じものを選んでも入れ替わらず ${await hands()}`);
     await t.press("ArrowLeft");
-    must((await hands()) === "キーボード 右、パッド 2(未接続)", `一周せず ${await hands()}`);
-    must((await go()).off.includes("パッド 2がつながっていない"), "つながっていないパッドで始められる");
+    must((await hands()) === "キーボード 右、パッド 2　未接続", `一周せず ${await hands()}`);
+    must((await go()).off.includes("パッド 2 をつないで"), "つながっていないパッドで始められる");
     await t.press("Enter");
     await t.expect("フタリ", "つながっていないのに始まった");
-    must((await t.said()).includes("つながっていない"), "始められない理由が出ない");
+    must((await t.said()).includes("つないで"), "始められない理由が出ない");
     await page.evaluate(() => (window.padOn(0), window.padOn(1)));
     await t.tap(0, 5);
     await t.tap(1, 5);
@@ -584,7 +585,8 @@ const scenes = {
     await page.evaluate(() => window.padOff(1));
     await t.drive(2);
     await t.expect("ポーズ", "片方のパッドが抜けても止まらない");
-    must((await t.said()).includes("パッド 2の接続が切れた"), `理由が「${await t.said()}」`);
+    const why = await page.evaluate(() => document.querySelector(".body .warn")?.textContent);
+    must(why === "パッド 2の接続が切れた", `理由が「${why}」`);
     return "操作の入れ替え、つながっていないパッド、抜き差し、二人の入力と振動が混ざらない";
   },
 

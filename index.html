@@ -28,7 +28,7 @@ body { background: #2b1a2e; color: #f1e9da; }
   const stuck = () => {
     const at = document.querySelector("#boot");
     if (!at) return;
-    at.textContent = "読み込めなかった。通信を確かめてから、もう一度読み込む。";
+    at.textContent = "読み込めなかった";
     const again = document.createElement("button");
     again.textContent = "読み込み直す";
     again.onclick = () => location.reload();

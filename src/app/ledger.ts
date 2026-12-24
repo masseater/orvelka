@@ -26,13 +26,13 @@ interface Before {
 }
 
 export const CAUSE: Record<Cause, { name: string; advice: string }> = {
-  land: { name: "着地の硬直", advice: "ブーストを残して早めに降りるか、陰に降りる。残せないときは、相手がこちらを見ていない間に降りる" },
-  dry: { name: "ブースト切れの落下", advice: "使い切る前に降り始める。落ちている間は避ける手が何も残らない" },
-  act: { name: "足を止めて撃つ間", advice: "足の止まる武装は、相手の着地の直後か、相手が別の方を見ているときに使う" },
-  melee: { name: "格闘の途中", advice: "踏み込む前に、もう1機の敵がこちらを見ていないかを確かめる。当てた後はステップで離れる" },
-  fly: { name: "変形中", advice: "飛んでいる間は、ステップも盾も出ない。狙われたら早めに解いて、ステップで避ける" },
-  move: { name: "動いている間", advice: "同じ向きに動き続けると当たる。ダッシュの終わりにステップを挟むと誘導が切れる" },
-  still: { name: "立ち止まり、歩き", advice: "赤い照準の距離では歩かない。小さく跳ぶだけでも射線がずれる" },
+  land: { name: "着地の硬直", advice: "ブーストを残して早めに降りる" },
+  dry: { name: "ブースト切れの落下", advice: "使い切る前に降り始める" },
+  act: { name: "足を止めて撃つ間", advice: "足の止まる武装は、相手の着地の直後に撃つ" },
+  melee: { name: "格闘の途中", advice: "当てたあとは、ステップで離れる" },
+  fly: { name: "変形中", advice: "狙われたら変形を解いて、ステップで避ける" },
+  move: { name: "動いている間", advice: "ダッシュの終わりにステップを挟む" },
+  still: { name: "立ち止まり、歩き", advice: "照準が赤い距離では歩かない" },
 };
 
 const causeOf = (b: Before): Cause => {
@@ -102,8 +102,8 @@ export function lessonOf(l: Ledger, w: World, slot: number, shown = 3): Lesson {
   const f = bySlot(w, slot) as Fighter;
   const advice: string[] = [];
   if (rows[0]) advice.push(CAUSE[rows[0].cause].advice);
-  if (blind > 0.45 && w.fighters.length > 2) advice.push("見ていない敵からの被弾が半分に近い。サーチで2機を交互に見て、離れた敵の位置を覚える");
-  if (f.deaths && MACHINES[f.machine]!.cost === 3000 && w.gauge[f.team] <= 0 && f.deaths > 1) advice.push("コスト3000が2回落ちると、それだけで戦力が尽きる。1回目は先に、2回目は相方の後に落ちる");
+  if (blind > 0.45 && w.fighters.length > 2) advice.push("サーチで2機を交互に見る");
+  if (f.deaths > 1 && MACHINES[f.machine]!.cost === 3000 && w.gauge[f.team] <= 0 && w.fighters.some((q) => q.team === f.team && q !== f)) advice.push("1回目は相方より先に、2回目は後に落ちる");
   const scenes = [...mine].sort((a, b) => b.damage + (b.dead ? 60 : 0) - a.damage - (a.dead ? 60 : 0)).slice(0, shown).sort((a, b) => a.frame - b.frame);
   return { rows, total, blind, advice, scenes };
 }

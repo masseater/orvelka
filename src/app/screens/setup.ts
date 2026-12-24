@@ -2,11 +2,11 @@ import { STAGES } from "../../sim/stage.ts";
 import { BURSTS, CPU, MACHINES } from "../../tuning.ts";
 import { type Chair, type KeyOf, armsPanel, lineupPanel } from "../../ui/panels.ts";
 import { COURSES } from "../course.ts";
-import { DEVICES, DEVICE_NAME } from "../devices.ts";
+import { DEVICES } from "../devices.ts";
 import { ANY, type Kind, type Seat, sortie } from "../form.ts";
 import type { Page, Row } from "../menu.ts";
 import { type App, keyOf } from "./app.ts";
-import { type Choice, beside, burstRow, deviceRow, drawnPanel, faceOf, levelRow, line, machineRow, stageName, stageRow, upTo } from "./pickers.ts";
+import { type Choice, beside, burstRow, deviceRow, drawnPanel, faceOf, levelRow, line, machineRow, stageName, stageRow, unplugged, upTo } from "./pickers.ts";
 
 export const KIND_NAME: Record<Kind, string> = { tag: "2×2 タッグ", solo: "1×1", pair: "フタリ", training: "トレーニング", course: "コース" };
 
@@ -45,7 +45,7 @@ export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id, from = -1
       const chair = (m: number, b: number | null, who: string, mind: string): Chair => ({ who, machine: MACHINES[m]!.kana, cost: MACHINES[m]!.cost, burst: b === null ? "" : BURSTS[b]!.name, mind });
       const mind = CPU.levels[kind === "course" ? to.level : f.level]!.name;
       const lineup = (): ReturnType<typeof lineupPanel> => {
-        const place = kind === "course" ? `${STAGES[to.stage]!.kana}。${to.note}` : f.stage === ANY ? `ステージは${stageName(ANY)}` : stageName(f.stage);
+        const place = kind === "course" ? STAGES[to.stage]!.kana : f.stage === ANY ? `ステージ ${stageName(ANY)}` : stageName(f.stage);
         if (versus) return lineupPanel([chair(face("me"), f.meBurst, "1P", ""), chair(face("foeA"), null, "CPU", mind)], [chair(face("mate"), f.mateBurst, "2P", ""), chair(face("foeB"), null, "CPU", mind)], place);
         const own = [chair(face("me"), f.meBurst, kind === "pair" ? "1P" : "自分", "")];
         if (kind === "solo" || kind === "training") return lineupPanel(own, [chair(face("foeA"), null, kind === "solo" ? "CPU" : "練習の相手", kind === "solo" ? mind : "")], place);
@@ -55,7 +55,7 @@ export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id, from = -1
       };
       const missing = kind === "pair" ? (["devA", "devB"] as const).map((k) => DEVICES[f[k]]!).find((id) => !app.devices.ready(id)) : undefined;
       const surprise = kind !== "pair" && f.me === ANY;
-      const go: Row = { id: "go", label: "シュツゲキ", go: true, act: launch, ...(lots.rolling ? { tone: "ok" as const } : {}), panel: surprise ? () => drawnPanel(app, "me", (i) => armsPanel(i, keys("me"))) : lineup, lead: kind === "course" ? to.note : "この組み合わせで始める", ...(missing ? { off: `${DEVICE_NAME[missing]}がつながっていない。つないで一度ボタンを押す` } : {}) };
+      const go: Row = { id: "go", label: "シュツゲキ", go: true, act: launch, ...(lots.rolling ? { tone: "ok" as const } : {}), panel: surprise ? () => drawnPanel(app, "me", (i) => armsPanel(i, keys("me"))) : lineup, ...(missing ? { off: unplugged(missing) } : {}) };
       const both = [machine("me", "自分の機体", "自軍"), burst("meBurst", "自分の覚醒"), machine("mate", "相方の機体"), burst("mateBurst", "相方の覚醒")];
       const place = { ...of("stage", "ステージ", { head: "試合" }), set: (v: number): void => {
         f.stage = v;
@@ -63,12 +63,12 @@ export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id, from = -1
         app.keep();
       } };
       const stage = stageRow(place, MACHINES[cast.me]!.lock);
-      const level = levelRow(of("level", "CPU の強さ", kind === "tag" ? { lead: "相方の CPU は、弱くても強風で戦う" } : {}));
+      const level = levelRow(of("level", "CPU の強さ"));
       const rows: Row[] = {
         tag: () => [...both, machine("foeA", "敵 1", "敵軍"), machine("foeB", "敵 2"), stage, level, go],
         course: () => [
           ...(progress > 0 ? [{
-            id: "leg", label: "始める戦い", head: course.name === "" ? "" : "コース", value: () => `第${leg.at + 1}戦`, lead: to.note,
+            id: "leg", label: "始める戦い", value: () => `第${leg.at + 1}戦`,
             table: { columns: line(upTo(Math.min(course.legs.length, progress + 1))), name: (v: number) => `第${v + 1}戦`, at: () => leg.at, pick: (v: number) => {
               leg.at = v;
               app.stand(course.legs[v]!.stage);
@@ -78,7 +78,7 @@ export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id, from = -1
         solo: () => [machine("me", "自分の機体", "自軍"), burst("meBurst", "自分の覚醒"), machine("foeA", "相手の機体", "敵軍"), stage, level, go],
         training: () => [machine("me", "自分の機体", "自軍"), burst("meBurst", "自分の覚醒"), machine("foeA", "相手の機体", "敵軍"), stage, go],
         pair: () => [
-          { id: "two", label: "遊び方", value: () => (versus ? "対戦" : "協力"), change: () => { f.two = 1 - f.two; app.keep(); }, lead: "協力は二人で CPU と、対戦は敵味方に分かれて戦う", panel: lineup },
+          { id: "two", label: "遊び方", value: () => (versus ? "対戦" : "協力"), change: () => { f.two = 1 - f.two; app.keep(); }, panel: lineup },
           device("devA", "1P の操作", "1P"), machine("me", "1P の機体"), burst("meBurst", "1P の覚醒"), device("devB", "2P の操作", "2P"), machine("mate", "2P の機体"), burst("mateBurst", "2P の覚醒"),
           machine("foeA", versus ? "1P の相方" : "敵 1", "CPU"), machine("foeB", versus ? "2P の相方" : "敵 2"), stage, level, go,
         ],

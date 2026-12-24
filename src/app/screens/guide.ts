@@ -1,4 +1,3 @@
-import { DEVICE_NAME } from "../devices.ts";
 import { guidePages } from "../guide.ts";
 import type { Page } from "../menu.ts";
 import type { App } from "./app.ts";
@@ -9,7 +8,7 @@ export const guide = (app: App): Page => ({
     const id = devices.last() ?? "keysA";
     const pages = guidePages((a) => devices.label(id, a), devices.lastKind);
     return {
-      title: "アソビカタ", kind: "wide", fine: true, lead: `ボタンの表記は、今使っている${DEVICE_NAME[id]}のもの`, enter: () => app.pose("home"), live: () => `${devices.last()}${ids(app)}`,
+      title: "アソビカタ", kind: "wide", fine: true, enter: () => app.pose("home"), live: () => `${devices.last()}${ids(app)}`,
       rows: pages.map((p, i) => ({ id: String(i), label: p.name, panel: () => ({ kind: "page", html: `<h2>${p.name}</h2>${p.html}` }) })),
     };
   },

@@ -1,6 +1,7 @@
 import { CAUSE, type Ledger, type Lesson, clock } from "../app/ledger.ts";
 import { type World, bySlot } from "../sim/state.ts";
 import { SYSTEM } from "../tuning.ts";
+import { icon } from "./icons.ts";
 import { SIDE } from "./palette.ts";
 
 const W = 420;
@@ -46,6 +47,6 @@ export function whyHtml(l: Ledger, w: World, slot: number, lesson: Lesson, sides
   const causes = lesson.rows.map((r) => `<li style="--v:${Math.max(2, (r.damage / top) * 100).toFixed(0)}%"><b>${CAUSE[r.cause].name}</b><span>${r.count}回</span><em class="draft">${r.damage}</em></li>`).join("");
   const landings = `<dl><div><dt>敵の着地を取った</dt><dd class="draft">${f.caughtOn}</dd></div><div><dt>着地を取られた</dt><dd class="draft">${f.caught}</dd></div></dl>`;
   return `<aside class="why"><h2>戦力の移り変わり</h2>${tide(l, f.team, lesson, sides)}
-<h2>${who}どこで撃たれたか <span class="draft">${lesson.total}</span></h2>${causes ? `<ul>${causes}</ul>` : "<p>一度も被弾していない</p>"}
-${lesson.advice.slice(0, 2).map((t) => `<p>${t}</p>`).join("")}${landings}</aside>`;
+<h2>${who}どこで撃たれたか <span class="draft">${lesson.total}</span></h2>${causes && `<ul>${causes}</ul>`}
+${lesson.advice.slice(0, 2).map((t) => `<p class="fact">${icon("aim")}${t}</p>`).join("")}${landings}</aside>`;
 }

@@ -17,19 +17,19 @@ async function boot(): Promise<Shell | null> {
     const renderer = await createRenderer(false, q.has("gl"));
     renderer.domElement.className = "world";
     renderer.onDeviceLost = (info) => {
-      if (info.reason !== "destroyed") fatal("ビョウガ テイシ", ["GPU との接続が切れて、描画が止まった。設定とリプレイは残っている。"], String(info.message ?? ""));
+      if (info.reason !== "destroyed") fatal("ビョウガ テイシ", ["GPU との接続が切れた"], String(info.message ?? ""));
     };
     return new Shell(renderer, document.querySelector<HTMLElement>("#stage")!, document.querySelector<HTMLElement>("#ui")!, q);
   } catch (e) {
     console.warn(e);
-    fatal("エガケナイ", ["このブラウザか PC では、3D の描画(WebGPU か WebGL 2)を始められない。", "Chrome、Edge、Firefox、Safari の新しいバージョンで開くか、ブラウザの設定でハードウェア アクセラレーションを有効にする。"], e instanceof Error ? e.message : String(e));
+    fatal("エガケナイ", ["新しい Chrome、Edge、Firefox、Safari で開く", "ブラウザの設定で、ハードウェア アクセラレーションを有効にする"], e instanceof Error ? e.message : String(e));
     return null;
   }
 }
 
 const opened = (shell: Shell): Promise<boolean> => shell.open().then(() => true, (e: unknown) => {
   console.warn(e);
-  fatal("トドカナイ", ["機体の形を読み込めなかった。通信を確かめてから、もう一度読み込む。設定とリプレイは残っている。"], e instanceof Error ? e.message : String(e));
+  fatal("トドカナイ", ["機体を読み込めなかった"], e instanceof Error ? e.message : String(e));
   return false;
 });
 
@@ -76,7 +76,7 @@ if (shell && (await opened(shell))) {
     } catch (e) {
       failed++;
       if (failed <= 3) console.error(e);
-      if (failed === GIVE_UP) fatal("トマッタ", ["同じ誤りが続いたので止めた。設定とリプレイは残っている。"], e instanceof Error ? (e.stack ?? e.message) : String(e));
+      if (failed === GIVE_UP) fatal("トマッタ", ["エラーが続いた"], e instanceof Error ? (e.stack ?? e.message) : String(e));
     }
     speedometer(now);
   };

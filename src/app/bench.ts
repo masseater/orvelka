@@ -10,7 +10,7 @@ const GPUTimer = (THREE as unknown as { GPUTimer: new (r: WebGPURenderer) => Tim
 
 export interface BenchReport {
   rows: [string, string][];
-  verdict: string;
+  steady: boolean;
   meanFps: number;
   lowFps: number;
   gpuMs: number | null;
@@ -77,7 +77,7 @@ export class Bench {
     const adapter = info ? [info.vendor, info.architecture, info.description].filter(Boolean).join(" ") : "不明";
     return {
       meanFps, lowFps, gpuMs, frames: this.gaps.length, adapter,
-      verdict: meanFps >= 58 && lowFps >= 50 ? "60fps を保てている" : "60fps に届いていない。設定で画質か細かさを下げる",
+      steady: meanFps >= 58 && lowFps >= 50,
       rows: [["平均", `${meanFps.toFixed(1)} FPS`], ["下位1%", `${lowFps.toFixed(1)} FPS`], ["GPU", gpuMs === null ? "測れない" : `${gpuMs.toFixed(1)} MS`], ["CPU", `${mean(this.cpu).toFixed(1)} MS`], ["コマ数", String(this.gaps.length)]],
     };
   }

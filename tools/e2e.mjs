@@ -84,13 +84,13 @@ const scenes = {
     await t.choose("見る");
     await t.inMatch("replay");
     await t.fight(false);
-    const lead = await t.page.evaluate(() => window.orvelka.sheet.spec.rows[0].lead);
-    if (!lead.includes("一致した")) throw new Error(lead);
+    const odd = await t.page.evaluate(() => document.querySelector(".body .warn")?.textContent);
+    if (odd) throw new Error(odd);
     await t.choose("リプレイの一覧へ");
     await t.expect("リプレイ", "一覧へ戻る");
     const kept = await t.page.evaluate(() => window.orvelka.save.replays.map((r) => r.kept).join());
     if (kept !== "false,true") throw new Error(`残した試合の印が ${kept}`);
-    return `動かして${v}(${a.frames}F)、放置で${w}(${b.frames}F)、再戦、${lead}`;
+    return `動かして${v}(${a.frames}F)、放置で${w}(${b.frames}F)、再戦、リプレイが同じ結果になる`;
   },
   async tag(opened) {
     const t = await boot(opened);
@@ -201,11 +201,11 @@ const scenes = {
     await t.choose("トレーニング");
     await t.choose("シュツゲキ");
     await t.inMatch("training");
-    for (const l of ["硬直の表示", "ブースト残量の表示", "誘導の表示", "当たり判定の表示"]) {
+    for (const l of ["硬直", "ブースト残量", "誘導", "当たり判定"]) {
       await t.press("Escape");
       await t.expect("トレーニング", "メニュー");
       const on = await t.page.evaluate((x) => window.orvelka.sheet.spec.rows.find((r) => r.label === x).value(), l);
-      if (on !== "表示する") {
+      if (on !== "出す") {
         await t.pick(l);
         await t.press("ArrowRight");
       }

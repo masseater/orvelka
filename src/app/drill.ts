@@ -33,8 +33,8 @@ const landed = (w: World, by = 0) => w.events.find((e) => e.t === "hit" && e.b =
 const blade = (w: World): string => /^halyard\.([a-z]+)$/.exec(landed(w)?.s.split("|")[0] ?? "")?.[1] ?? "";
 const stray = (w: World, me: Fighter): Verdict => {
   const by = blade(w);
-  if (by === "f" || by === "b" || by === "d") return bad("この格闘からは変わらない。最初はレバーを入れずに押す");
-  return (by === "n" || by === "s") && me.mStage === meleeBy(0, by).stages.length - 1 ? bad("最後の段まで出した。その前に押す") : null;
+  if (by === "f" || by === "b" || by === "d") return bad("最初はレバーを入れずに押す");
+  return (by === "n" || by === "s") && me.mStage === meleeBy(0, by).stages.length - 1 ? bad("最後の段より前に押す") : null;
 };
 
 const idle: Hand = () => NEUTRAL;
@@ -62,7 +62,7 @@ const ahead = (far: number, side = 0): [number, number] => [HERE[0] + side, HERE
 const FAR = ahead(84);
 
 export const flight = (machine: number): DrillSpec => ({
-  id: "morph", reseat: true, name: "変形して撃つ", why: "撃ちながら長く飛べる。飛んでいるあいだはステップも盾も出ないので、狙われたら解く", need: 3, slots: [machine, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+  id: "morph", reseat: true, name: "変形して撃つ", why: "撃ちながら長く飛べる", need: 3, slots: [machine, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
   goal: (k) => `${k("jump")} を押したまま、レバーを同じ向きへ2回で変形し、飛びながら ${k("shot")} を当てる`,
   judge: (d, w, me) => {
     if (mine(w, "morph")?.v === 1) d.memo.fly = 1;
@@ -71,43 +71,43 @@ export const flight = (machine: number): DrillSpec => ({
     const hit = CARDS.get(landed(w)?.s.split("|")[0] ?? "")?.fly;
     if (!hit && w.frame - d.memo.on! < 50) return null;
     d.memo.fly = 0;
-    return hit ? good("命中") : bad("当てる前に解けた。レバーを前へ2回で、敵の方へ向き直る");
+    return hit ? good("命中") : bad("当てる前に解けた。前へ2回で敵に向き直る");
   },
 });
 
 export const DRILLS: readonly DrillSpec[] = [
   {
-    id: "dash", name: "ブーストダッシュ", why: "ほとんどの行動は、ダッシュで中断できる", need: 4, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+    id: "dash", name: "ブーストダッシュ", why: "ほとんどの行動を中断できる", need: 4, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
     goal: (k) => `レバーを入れたまま ${k("jump")} を2回`,
     judge: (_d, w) => (mine(w, "dash") ? good() : null),
   },
   {
-    id: "land", name: "早めに降りる", why: "着地の硬直は、使ったブーストの量で20Fから41Fまで伸びる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+    id: "land", name: "早めに降りる", why: "ブーストを使うほど、着地の硬直が伸びる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
     goal: () => "跳ぶかダッシュした後、ブーストを半分以上残して着地",
     judge: (d, _w, me) => {
       if (me.st !== ST.land || d.was.st === ST.land) return null;
       const left = d.was.boost / SYSTEM.boostMax;
       if (d.was.st === ST.ground || left > 0.97) return null;
-      return left >= 0.5 ? good(`硬直 ${me.sd}F`) : bad(`硬直 ${me.sd}F。残りは${Math.round(left * 100)}%だった`);
+      return left >= 0.5 ? good(`硬直 ${me.sd}F`) : bad(`硬直 ${me.sd}F　残り ${Math.round(left * 100)}%`);
     },
   },
   {
-    id: "glide", name: "慣性ジャンプ", why: "ダッシュの勢いのまま遠くへ跳ぶ。跳んだ後は、入れた向きへ曲がる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+    id: "glide", name: "慣性ジャンプ", why: "ダッシュの勢いのまま遠くへ跳ぶ", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
     goal: (k) => `ダッシュ中にレバーを離して ${k("jump")} を長めに押し、${HOP}m より遠くへ降りる`,
     judge: (d, w, me, k) => {
       const hop = mine(w, "jump");
       if (me.st === ST.rise && d.was.st !== ST.rise) Object.assign(d.memo, { x: me.x, z: me.z, up: 0 });
       if (hop) d.memo.up = hop.v === 1 ? 1 : 0;
-      if (hop?.v === 2) return bad("低くなった。レバーを離してから跳ぶ");
+      if (hop?.v === 2) return bad("レバーを離してから跳ぶ");
       if (!d.memo.up || me.st === ST.rise || me.st === ST.fall) return null;
       d.memo.up = 0;
       const far = Math.round(Math.sqrt((me.x - d.memo.x!) ** 2 + (me.z - d.memo.z!) ** 2));
-      if (far > HOP) return good(`${far}m 進んだ`);
-      return me.st === ST.land || me.st === ST.ground ? bad(`${far}m で止まった。${k("jump")} を長めに押し、逆へは入れない`) : null;
+      if (far > HOP) return good(`${far}m`);
+      return me.st === ST.land || me.st === ST.ground ? bad(`${far}m　${k("jump")} を長めに押し、逆へは入れない`) : null;
     },
   },
   {
-    id: "punish", name: "着地を取る", why: "先に着地した側が撃たれる。この読み合いが試合の中心", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, hop, null],
+    id: "punish", name: "着地を取る", why: "先に着地した側が撃たれる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, hop, null],
     goal: (k) => `相手が着地して動けない間に ${k("shot")} を当てる`,
     judge: (d, w, me) => {
       const foe = bySlot(w, 2)!;
@@ -120,78 +120,78 @@ export const DRILLS: readonly DrillSpec[] = [
       if (landed(w) && d.fresh(2)) {
         delete d.memo.shot;
         const late = w.frame - (d.memo.down ?? -999);
-        return bad(d.was.foe === ST.ground && late < 60 ? `${late}F遅い。足がつく前に撃ち始める` : d.was.foe === ST.ground ? "立っている相手に当てても、次が続かない。跳ぶのを待つ" : "早い。降り始めてから撃つ");
+        return bad(d.was.foe === ST.ground && late < 60 ? `${late}F 遅い` : d.was.foe === ST.ground ? "跳ぶのを待つ" : "早い。降り始めてから撃つ");
       }
       if (d.memo.shot === undefined || w.frame - d.memo.shot < 46) return null;
       delete d.memo.shot;
-      return bad("外れた。動いている間は曲がりきらない。降り始めてから撃つ");
+      return bad("外れた。降り始めてから撃つ");
     },
   },
   {
-    id: "step", name: "ステップで誘導を切る", why: "ステップを踏んだ瞬間、向かってくる弾は曲がらなくなる", need: 3, slots: [0, null, 2, null], at: [HERE, null, FAR, null], hands: [null, null, shoot(110), null],
+    id: "step", name: "ステップで誘導を切る", why: "踏んだ瞬間、向かってくる弾が曲がらなくなる", need: 3, slots: [0, null, 2, null], at: [HERE, null, FAR, null], hands: [null, null, shoot(110), null],
     goal: () => "撃たれたら、レバーを同じ方向へ2回",
     judge: (d, w, me) => {
       const on = w.shots.filter((s) => s.target === 0 && s.track > 0).length;
       const was = d.memo.on ?? 0;
       d.memo.on = on;
       if (me.st === ST.step && me.sf <= 3 && was > on) return good("誘導が切れた");
-      return mine(w, "hit") ? bad("当たった。弾が届く前に踏む") : null;
+      return mine(w, "hit") ? bad("弾が届く前に踏む") : null;
     },
   },
   {
-    id: "guard", name: "盾で受ける", why: "正面を守り、ブーストが少し戻る。逃げ場のない着地でも間に合うことがある", need: 3, slots: [0, null, 2, null], at: [HERE, null, FAR, null], hands: [null, null, shoot(130), null],
+    id: "guard", name: "盾で受ける", why: "正面を守り、ブーストが少し戻る", need: 3, slots: [0, null, 2, null], at: [HERE, null, FAR, null], hands: [null, null, shoot(130), null],
     goal: () => "弾が届く前に、レバーを下、上と入れて押さえる",
-    judge: (_d, w) => (mine(w, "guard") ? good() : mine(w, "hit") ? bad("当たった。早めに構える") : null),
+    judge: (_d, w) => (mine(w, "guard") ? good() : mine(w, "hit") ? bad("早めに構える") : null),
   },
   {
-    id: "triple", reseat: true, name: "射撃、ダッシュ、射撃", why: "3発でダウンを奪う。1発目が当たれば、残りも間に合う", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(70), null], hands: [null, null, idle, null],
+    id: "triple", reseat: true, name: "射撃、ダッシュ、射撃", why: "3発でダウンを奪う", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(70), null], hands: [null, null, idle, null],
     goal: (k) => `${k("shot")}、${k("jump")} を2回、${k("shot")}、${k("jump")} を2回、${k("shot")} を途切れさせずに当てる`,
     judge: (d, w, me) => {
       const foe = bySlot(w, 2)!;
       if (landed(w)) d.memo.hits = (d.memo.hits ?? 0) + 1;
       if (foe.taken === 0 && !landed(w)) d.memo.hits = 0;
       if (landed(w) && d.memo.hits === 3 && (foe.st === ST.knock || foe.yellow)) return good("ダウン");
-      return me.boost <= 0 && d.was.boost > 0 ? bad("ブーストが尽きた。最初のダッシュを短くする") : null;
+      return me.boost <= 0 && d.was.boost > 0 ? bad("ブースト切れ。最初のダッシュを短くする") : null;
     },
   },
   {
-    id: "drop", name: "落ちながら撃つ", why: "足の止まる武装を主射でつなぐと、撃ちながら自由落下する。着地をずらせる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+    id: "drop", name: "落ちながら撃つ", why: "着地をずらす", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
     goal: (k) => `空中で ${k("sub")}、すぐに ${k("shot")}`,
     judge: (d, w, me) => {
       if (w.events.some((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith("halyard.sub"))) d.memo.sub = w.frame;
       const main = w.events.some((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith("halyard.main"));
-      return main && w.frame - (d.memo.sub ?? -99) < 30 ? (me.grounded ? bad("地面では落ちない。跳んでから撃つ") : good("落下")) : null;
+      return main && w.frame - (d.memo.sub ?? -99) < 30 ? (me.grounded ? bad("跳んでから撃つ") : good("落下")) : null;
     },
   },
   {
-    id: "call", name: "支援機を呼んで落ちる", why: "呼び出しでも足は止まる。主射でつなぐと、支援機に撃たせながら自分は落ちられる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+    id: "call", name: "支援機を呼んで落ちる", why: "支援機に撃たせながら、自分は落ちる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
     goal: (k) => `空中でレバーを横に入れて ${k("spShot")}、すぐに ${k("shot")}`,
     judge: (d, w, me) => {
       if (mine(w, "call")) d.memo.call = w.frame;
       const main = w.events.some((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith("halyard.main"));
-      return main && w.frame - (d.memo.call ?? -99) < 34 ? (me.grounded ? bad("地面では落ちない。跳んでから呼ぶ") : good("落下")) : null;
+      return main && w.frame - (d.memo.call ?? -99) < 34 ? (me.grounded ? bad("跳んでから呼ぶ") : good("落下")) : null;
     },
   },
   {
-    id: "charge", name: "溜め撃ちで隙を消す", why: "チャージショットは、射撃と格闘の戻りを打ち切って出る。外した後の隙を埋められる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
+    id: "charge", name: "溜め撃ちで隙を消す", why: "外した後の隙を埋める", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
     goal: (k) => `${k("shot")} を押し続けて溜め、${k("sub")} が出たらすぐ ${k("shot")} を離す`,
     judge: (_d, w) => {
       const out = w.events.find((e) => e.t === "charge" && e.a === 0 && e.s === "halyard.cs");
-      return !out ? null : w.events.some((e) => e.t === "cancel" && e.a === 0 && e.v === 1) ? good("打ち切った") : bad("何も打ち切っていない。技を出した直後に離す");
+      return !out ? null : w.events.some((e) => e.t === "cancel" && e.a === 0 && e.v === 1) ? good("打ち切った") : bad("技を出した直後に離す");
     },
   },
   {
-    id: "muzzle", reseat: true, name: "格闘を射撃で終える", why: "当てた格闘は、途中で射撃を押すと、すぐ終わる強制ダウンに変わる。もう一人の敵に撃たれる前に離れられる", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
+    id: "muzzle", reseat: true, name: "格闘を射撃で終える", why: "もう一人の敵に撃たれる前に離れる", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
     goal: (k) => `${k("melee")} が当たったら、すぐ ${k("shot")}`,
     judge: (_d, w, me) => (blade(w) === "shot" ? good("強制ダウン") : stray(w, me)),
   },
   {
-    id: "rush", reseat: true, name: "乱舞へつなぐ", why: "当てた格闘は、途中でレバーの前と格闘を押すと、威力の高い乱舞に変わる。終わるまで動けない", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
+    id: "rush", reseat: true, name: "乱舞へつなぐ", why: "威力は高いが、終わるまで動けない", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
     goal: (k) => `${k("melee")} が当たったら、レバーを前に入れて ${k("melee")}`,
     judge: (_d, w, me) => (blade(w) === "rush" ? (bySlot(w, 2)!.yellow ? good(`${bySlot(w, 2)!.taken} ダメージ`) : null) : stray(w, me)),
   },
   {
-    id: "rainbow", reseat: true, name: "格闘をステップでつなぐ", why: "当てた後の戻りを消し、別の格闘か射撃へつなげる", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
+    id: "rainbow", reseat: true, name: "格闘をステップでつなぐ", why: "当てた後の戻りを消す", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
     goal: (k) => `${k("melee")} が当たったら、レバーを同じ方向へ2回、もう一度 ${k("melee")}`,
     judge: (d, w, me) => {
       const hit = w.events.some((e) => e.t === "hit" && e.b === 0 && /\.[nfsbd]$/.test(e.s.split("|")[0]!));
@@ -205,13 +205,13 @@ export const DRILLS: readonly DrillSpec[] = [
     },
   },
   {
-    id: "burst", name: "覚醒", why: "ブーストと弾が戻り、攻めにも逃げにも使える。もう一度で一度きりの大技", need: 1, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null], ex: true,
+    id: "burst", name: "覚醒", why: "ブーストと弾が戻る", need: 1, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null], ex: true,
     goal: (k) => `${k("shot")}＋${k("melee")}＋${k("jump")} を同時に押し、覚醒中にもう一度`,
     judge: (_d, w) => (mine(w, "super") ? good("大技") : null),
   },
   ...MACHINES.flatMap((m, i) => (m.morph && !m.draft ? [flight(i)] : [])).slice(0, 1),
   {
-    id: "spar", name: "仕上げ", why: "弱い敵2機と、相方つきの実戦。ここまでの動きを混ぜる", need: 3, slots: [0, 1, 2, 3], at: [HERE, ahead(0, 34), FAR, ahead(84, 34)], hands: [null, cpu(3), cpu(1), cpu(1)],
+    id: "spar", name: "仕上げ", why: "相方と組んで、敵2機と戦う", need: 3, slots: [0, 1, 2, 3], at: [HERE, ahead(0, 34), FAR, ahead(84, 34)], hands: [null, cpu(3), cpu(1), cpu(1)],
     goal: () => "敵の着地を取る",
     judge: (d, _w, me) => (me.caughtOn > d.memo.caught! ? good("着地に命中") : null),
   },
