@@ -1,4 +1,4 @@
-import { hook, lance, ram, rules, shift } from "../vocabulary.ts";
+import { hook, lance, lob, ram, rules, shift } from "../vocabulary.ts";
 
 export default rules({
   draft: true,
@@ -23,9 +23,14 @@ export default rules({
     reverse: lance({ start: 12, total: 29, dmg: 90, speed: 8.8, home: 0.46, use: { for: "poke", at: [24, 225], weight: 2.9 }, arc: 110 }),
   },
   sub: {
-    base: ram({ start: 15, total: 36, weapon: "special", cost: 600, mode: { wind: "three" }, use: { for: "power", at: [44, 400], weight: 1.4 }, slip: 0.95, face: "keep", blow: { start: 8, active: 8, total: 36, reach: 16, down: 2, hit: "knock", launch: [2, 0.8], dmg: 66 } }),
+    base: ram({ start: 15, total: 36, weapon: "special", cost: 600, mode: { wind: "three" }, use: { for: "power", at: [44, 400], weight: 1.4 }, slip: 0.95, face: "keep", blow: { start: 8, active: 8, total: 36, reach: 16, down: 2, hit: "knock", launch: [2, 0.8], dmg: 66 },
+      back: ram({ start: 10, total: 44, weapon: "special", cost: 500, use: { for: "ward", at: [0, 21], weight: 3 }, slip: 0.94, face: "follow", barrier: { from: 2, to: 24, around: true }, blow: { active: 14, total: 44, reach: 19, down: 2, hit: "hard", launch: [1.4, 1.5], dmg: 72 } }),
+    }),
   },
-  spShot: hook({ start: 13, total: 40, dmg: 48, ammo: { max: 1, reload: 480 }, speed: 6, home: 0.9, radius: 1.4, down: 0.8, from: [-3, 12, 5], slow: 300, use: { for: "poke", at: [20, 170], weight: 3.9 } }),
+  spShot: hook({
+    start: 13, total: 40, dmg: 48, ammo: { max: 1, reload: 480 }, speed: 6, home: 0.9, radius: 1.4, down: 0.8, from: [-3, 12, 5], slow: 300, use: { for: "poke", at: [20, 170], weight: 3.9 },
+    side: lob({ start: 14, total: 40, dmg: 44, ammo: { max: 2, reload: 540, mode: "each" }, speed: 4.8, home: 0.3, radius: 2.2, life: 110, corr: 0.15, down: 1, hit: "stagger", blast: 8, from: [-3, 13, 5], leave: { shot: "drone", look: "hook", radius: 2.4, hp: 70, life: 900, speed: 0, home: 0, relay: ["sub", "sub.back", "fly.sub"], child: { shot: "hook", dmg: 60, speed: 6.4, home: 1.5, radius: 1.8, life: 70, corr: 0.2, down: 1.2, hit: "pull" } }, use: { for: "setup", at: [30, 230], weight: 2.4 }, slip: 0.95 }),
+  }),
   spMelee: shift({ start: 7, total: 22, cost: 500, mode: { release: "reverse", frames: 210 }, use: { for: "power", at: [0, 206], weight: 2 } }),
   chargeShot: lance({ start: 16, total: 54, dmg: 122, speed: 10.4, home: 0.16, radius: 1.4, corr: 0.35, down: 3, hit: "knock", pierce: true, use: { for: "punish", at: [50, 242], weight: 9.6 } }),
   super: lance({ start: 30, total: 132, dmg: 70, n: 8, gap: 9, home: 0.5, corr: 0.08, down: 0.6, last: { corr: 0.1, down: 5, hit: "hard", speed: 9.4, radius: 2.2, dmg: 140, home: 0.4 }, slip: 0.88, armor: { from: 1, to: 30 }, noDash: true }),
