@@ -1,7 +1,7 @@
 import { DEG } from "../../sim/math.ts";
 import { type ActionDef, type AssistSpec, type Branch, type Fells, LEVERS, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, SHAPED, type ShotSpec, type Spawn, shapesOf, trunk } from "../moves.ts";
 import { SYSTEM } from "../rules.ts";
-import { BLOW, BULLET, CLOSE, COURSE, LEAP, LINKS, LOAD, LONE, MINOR, PACE, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
+import { BLOW, BULLET, EXTRA_BULLET, FORK_BULLET, LEAP_BLOW, MOVING_STAGE, ROUTES_BY_KIND, ROUTES_FOR_ALL, ROUTE_AFTER_ONE_HIT, RUN_IN, SLOT, STAGES_OF, STAGE_SPEED, STANDING_STAGE, STRING_TOTAL, WORD } from "./defaults.ts";
 import { KIND, type Kind } from "./kinds.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
@@ -59,7 +59,7 @@ const phased = (list: readonly Bag[], home: number, speed: number): Phase[] => {
   });
 };
 function bulletOf(m: Told, word: string, o: Bag, minor: boolean): ShotSpec {
-  const [f] = pick(over((BULLET as Bag)[word], minor ? (MINOR as Bag)[word] : undefined, o["relay"] ? MUTE : undefined, o), SHOT);
+  const [f] = pick(over((BULLET as Bag)[word], minor ? (EXTRA_BULLET as Bag)[word] : undefined, o["relay"] ? MUTE : undefined, o), SHOT);
   const { home, speed, child, leave, relay, phases } = f;
   return {
     ...turned(f), home: home * DEG,
@@ -116,14 +116,14 @@ const leapOf = ({ rise, up, hold = 0, fall, gather = fall, along: [off, top, dow
   return {
     start, total: start + 2 + SYSTEM.landing.overheat, ...over({ use: { for: "enter", at: [0, Math.round(far + (gap ?? SYSTEM.dive.gap))], weight: 1 } }, o), without: o["without"],
     glide: { from: 1, to: up, speed: off, toward, lift: (2 * high) / up },
-    dive: { from: start, over: top, speed: down, sink: high / (fall - (gather - 1) / 2), gather, ...(gap === undefined ? {} : { gap }), ...(bounce === undefined ? {} : { bounce }) }, blow: { ...LEAP, ...blow },
+    dive: { from: start, over: top, speed: down, sink: high / (fall - (gather - 1) / 2), gather, ...(gap === undefined ? {} : { gap }), ...(bounce === undefined ? {} : { bounce }) }, blow: { ...LEAP_BLOW, ...blow },
   };
 };
 export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot: string, feed?: string): ActionDef {
   const own = _tag === "pounce" ? leapOf(written) : written, group = slot.split(".")[0]!, fires = _tag in BULLET;
   const [shot, { start, total, ...deed }] = pick(own, fires ? FIRED : new Set());
   const { ammo, glide, dive, arc, blow, assist, fire = [], fore, side, back, barrier, mode, feed: from, ...rest } = over((SLOT as Bag)[group], (WORD as Bag)[_tag], { ...deed, without: own["without"] });
-  const spawns = [...(fires ? volleyOf(m, _tag, { ...(group === "fork" ? CLOSE : {}), ...shot, without: own["without"] }, start, false) : []), ...roundsOf(m, fire, start)];
+  const spawns = [...(fires ? volleyOf(m, _tag, { ...(group === "fork" ? FORK_BULLET : {}), ...shot, without: own["without"] }, start, false) : []), ...roundsOf(m, fire, start)];
   const lever = Object.fromEntries(Object.entries({ fore, side, back }).filter(([, v]) => v).map(([k, v]) => [k, actionOf(m, v, `${name}.${k}`, `${slot}.${k}`)]));
   const [label, help = ""] = m.said[name]!, crown = slot === "super", charging = dive || glide?.toward === "enemy";
   return {
@@ -149,23 +149,23 @@ const stageOf = (m: Told, { way, spot, exit, by, speed, via, fire, ...s }: Bag, 
 const per = (total: number, hits = 1): number => Math.ceil((total / hits) * 100 - 1e-6) / 100;
 function stagesOf(m: Told, type: Bag, rows: readonly Bag[], auto: boolean, opener: boolean): MeleeStage[] {
   const end = rows.length - 1, mids = Math.max(1, end - 1), close = end ? type["last"] : over(type["last"], type["only"]);
-  let left: number = LOAD.whole;
+  let left: number = STRING_TOTAL.down;
   return rows.map((s, i) => {
-    const last = i === end, mid = i > 0 && !last, part = (last ? undefined : mid ? type["mid"] : type["first"]) ?? close, base = over(STEP, s["way"] && !last ? COURSE : part);
-    const down = mid ? Math.min(part.down, LOAD.mids.down / mids) : last && i ? Math.max(LOAD.least, left) : part.down, corr = mid ? Math.min(part.corr, LOAD.mids.corr / mids) : part.corr;
+    const last = i === end, mid = i > 0 && !last, part = (last ? undefined : mid ? type["mid"] : type["first"]) ?? close, base = over(STANDING_STAGE, s["way"] && !last ? MOVING_STAGE : part);
+    const down = mid ? Math.min(part.down, STRING_TOTAL.middle.down / mids) : last && i ? Math.max(STRING_TOTAL.lastDownAtLeast, left) : part.down, corr = mid ? Math.min(part.corr, STRING_TOTAL.middle.corr / mids) : part.corr;
     const hits = s["hits"] ?? base["hits"], made = stageOf(m, s, auto ? base : { ...base, down: per(down, hits), corr: per(corr, hits) }, last ? undefined : opener && !i ? "late" : "never");
     left -= made.down * ((made.hits ?? 1) - 1) + (made.end?.down ?? made.down);
     return made;
   });
 }
 function swingOf(m: Told, { _tag, stages, ...own }: Bag, name: string): MeleeDef {
-  const type = (STAGE as Bag)[_tag], [label, help] = m.said[name]!;
+  const type = (STAGES_OF as Bag)[_tag], [label, help] = m.said[name]!;
   const rows = (stages as Bag[]).flatMap(({ times = 1, ...s }) => Array.from({ length: times }, () => s));
-  const { bend, stretch = m.kind.stretch[name] ?? 0, track = Math.min(stretch, m.kind.track[name] ?? stretch), ...o } = over(SWING, type.swing, own);
+  const { bend, stretch = m.kind.stretch[name] ?? 0, track = Math.min(stretch, m.kind.track[name] ?? stretch), ...o } = over(RUN_IN, type.swing, own);
   const made = stagesOf(m, type, rows, o["auto"] === true, STRINGS.has(name));
   const { start, path } = made[0]!, [at, , far] = path?.keys[0] ?? [];
   const [strike, coast] = path?.way === "through" && at === 0 ? [far, start + 0.5] : [o["hold"], start / 2 + 1];
-  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, stretch, track, strike, coast, pace: Math.max(PACE.least, PACE.dash * m.dash(name)), bend: bend * DEG, stages: made } as unknown as MeleeDef;
+  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, stretch, track, strike, coast, pace: Math.max(STAGE_SPEED.atLeast, STAGE_SPEED.timesDash * m.dash(name)), bend: bend * DEG, stages: made } as unknown as MeleeDef;
 }
 const moveOf = (m: Told, o: Bag, name: string, slot: string): ActionDef | MeleeDef => (o["stages"] ? swingOf(m, o, name) : actionOf(m, o, name, slot));
 
@@ -174,7 +174,7 @@ const once = (o: Bag = {}): boolean => (o["stages"] ? (o["stages"] as Bag[]).red
 const linked = (own: readonly Row[], kind: Kind): Row[] => {
   const pairs = (rows: readonly Row[]): Set<string> => new Set(rows.flatMap(([from, , to]) => to.map((k) => `${from} ${k}`)));
   const whole = (from: string, when: unknown): boolean => own.some(([f, w, to, form]) => f === from && w === when && form === undefined && to.includes("melee"));
-  const shared = [...ROUTES, ...LINKS[kind]].map(([from, when, to]): Row => [from, when, to.filter((k) => k !== "b" || !whole(from, when))]), common = pairs(shared), told = pairs(own), always = pairs(own.filter(([, , , form]) => form === undefined));
+  const shared = [...ROUTES_FOR_ALL, ...ROUTES_BY_KIND[kind]].map(([from, when, to]): Row => [from, when, to.filter((k) => k !== "b" || !whole(from, when))]), common = pairs(shared), told = pairs(own), always = pairs(own.filter(([, , , form]) => form === undefined));
   const less = ([from, when, to, ...form]: Row, but: ReadonlySet<string>): Row => [from, when, to.filter((k) => !but.has(`${from} ${k}`)), ...form];
   const shut = ([from, when, to, ...form]: Row): Row => [from, when, to.filter((k) => !common.has(`${from} ${k}`) || (SWINGS.includes(k) && common.has(`${from} melee`))), ...form];
   return [...shared.map((r) => less(r, r[1] === "last" ? always : told)), ...own.map((r) => (r[1] === "never" ? shut(r) : r))].filter(([, , to]) => to.length);
@@ -211,8 +211,8 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
     const key = keyOf(k), known = (to: string): boolean => table.some(([from, when, list, form]) => form === undefined && when !== "last" && (from === key || from === trunk(key)) && (list as readonly string[]).includes(to)) ||
       Object.values(forks).some((b) => b["press"] === to && [b, ...(b["also"] ?? [])].some((q: Bag) => q["from"]?.includes(k)));
     const barred = routes.flatMap(([from, when, to]) => (when === "never" && [k, trunk(key)].includes(from) ? to.map(keyOf) : [])), open = SWINGS.map(keyOf).filter((q) => !barred.includes(q));
-    const to = LONE[1].filter((q) => !known(q)).flatMap((q) => (q === "melee" && open.length < SWINGS.length ? open : [q]));
-    return to.length ? [[key, LONE[0], to]] : [];
+    const to = ROUTE_AFTER_ONE_HIT[1].filter((q) => !known(q)).flatMap((q) => (q === "melee" && open.length < SWINGS.length ? open : [q]));
+    return to.length ? [[key, ROUTE_AFTER_ONE_HIT[0], to]] : [];
   });
   const { range, ...style } = cpu, { crawler = false, ...feet } = legs;
   const shapes = Object.entries(modes).map(([k, { legs: own, ...q }]) => ({ name: called[k]!, ...q, ...(own ? { legs: paced(own) } : {}) }));

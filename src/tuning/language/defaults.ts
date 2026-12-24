@@ -34,7 +34,7 @@ export const BULLET = {
   star: { kind: "shot", look: "star", corr: 0.3, down: 2.5, hit: "knock", speed: 2.6, radius: 4, life: 170, blast: 10, home: 0.8 },
 } as const;
 
-export const MINOR = {
+export const EXTRA_BULLET = {
   tracer: { corr: 0.07, speed: 6.2, life: 64, home: 0.5 },
   missile: { corr: 0.06, down: 0.5, speed: 3, radius: 1.2, home: 1.7 },
   beam: { corr: 0.12, down: 0.9, speed: 6.4, radius: 0.9, home: 0.26 },
@@ -43,7 +43,7 @@ export const MINOR = {
   lance: { corr: 0.1, down: 5, hit: "hard", speed: 8.6, radius: 2.2, home: 0.3 },
 } as const;
 
-export const CLOSE = { corr: 0.3, down: 5, hit: "hard", home: 0, radius: 2.2, life: 16 } as const;
+export const FORK_BULLET = { corr: 0.3, down: 5, hit: "hard", home: 0, radius: 2.2, life: 16 } as const;
 
 export const SLOT = {
   main: { weapon: "shot", move: "free", face: "arc" },
@@ -79,15 +79,15 @@ export const WORD = {
 } as const;
 
 export const BLOW = { active: 4, total: 34, reach: 17.5, arc: 180, lunge: 1.3, corr: 0.2, down: 1.7, hit: "bounce", launch: [0.9, -1.2] } as const;
-export const LEAP = { total: 40, reach: 15.5, arc: 85 } as const;
-export const COURSE = { start: 7, corr: 0.04, down: 0.05, launch: [0.3, 0], stop: 3 } as const;
-export const SWING = { early: 0.5, ramp: 22, speed: 2.9, bend: 3.2, hold: 13.5, green: "keep" } as const;
-export const PACE = { dash: 1.9, least: 5 } as const;
-export const STEP = { active: 4, total: 34, reach: 14.5, arc: 70, lunge: 1.3, hit: "stagger", launch: [0.5, 0.1] } as const;
+export const LEAP_BLOW = { total: 40, reach: 15.5, arc: 85 } as const;
+export const MOVING_STAGE = { start: 7, corr: 0.04, down: 0.05, launch: [0.3, 0], stop: 3 } as const;
+export const RUN_IN = { early: 0.5, ramp: 22, speed: 2.9, bend: 3.2, hold: 13.5, green: "keep" } as const;
+export const STAGE_SPEED = { timesDash: 1.9, atLeast: 5 } as const;
+export const STANDING_STAGE = { active: 4, total: 34, reach: 14.5, arc: 70, lunge: 1.3, hit: "stagger", launch: [0.5, 0.1] } as const;
 
-export const LOAD = { whole: 3.3, least: 1, mids: { down: 0.6, corr: 0.2 } } as const;
+export const STRING_TOTAL = { down: 3.3, lastDownAtLeast: 1, middle: { down: 0.6, corr: 0.2 } } as const;
 
-export const ROUTES = [
+export const ROUTES_FOR_ALL = [
   ["main", "fire", ["sub", "spShot", "spMelee"]],
   ["sub", "fire", ["main", "spShot", "spMelee"]],
   ["spShot", "fire", ["sub", "spMelee"]],
@@ -95,8 +95,8 @@ export const ROUTES = [
   ["chargeShot", "fire", ["sub", "spMelee"]],
   ["melee", "last", ["main", "sub", "spShot", "spMelee", "melee"]],
 ] as const;
-export const LONE = ["hit", ["main", "melee"]] as const;
-export const LINKS = {
+export const ROUTE_AFTER_ONE_HIT = ["hit", ["main", "melee"]] as const;
+export const ROUTES_BY_KIND = {
   melee: [
     ["main", "fire", ["melee"]],
     ["sub", "fire", ["melee"]],
@@ -121,7 +121,7 @@ export const LINKS = {
   ],
 } as const;
 
-export const STAGE = {
+export const STAGES_OF = {
   chain: {
     swing: {},
     first: { start: 11, corr: 0.2, down: 1.7 },

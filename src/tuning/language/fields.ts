@@ -1,40 +1,97 @@
 import { Schema } from "effect";
 import type { AimKey, BulletKey, VolleyKey } from "./build.ts";
 
-export const opt = Schema.optionalKey;
+export const says = <S extends Schema.Top>(s: S, description: string): S["Rebuild"] => s.annotate({ description });
+export const opt = <S extends Schema.Top>(s: S, description?: string): Schema.optionalKey<S["Rebuild"]> => Schema.optionalKey(s.annotate(description === undefined ? {} : { description }));
+export const flag = (description: string): Schema.optionalKey<Schema.Literal<true>> => opt(Schema.Literal(true), description);
+const list = <S extends Schema.Top>(s: S, description?: string): Schema.optionalKey<Schema.$Array<S>> => opt(Schema.Array(s), description);
+const oneOf = <const L extends readonly string[]>(...names: L): Schema.Literals<L> => Schema.Literals(names).annotate({ expected: `${names.join("、")} のどれか` });
+
 export const num = Schema.Finite;
-export const on = opt(Schema.Literal(true));
+export const int = Schema.Int;
 export const Frame = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 9999 })).annotate({ identifier: "Frame", description: "コマ数（60分の1秒）" });
 export const Rate = num.check(Schema.isBetween({ minimum: 0, maximum: 1 })).annotate({ identifier: "Rate", description: "0から1" });
 export const V3 = Schema.Tuple([num, num, num]).annotate({ identifier: "V3", description: "右、上、前(m)" });
-const Spot = Schema.Tuple([num, num, num]).annotate({ identifier: "Spot", description: "角度、敵からの距離(m)、敵の足元からの高さ(m)" });
+const Spot = Schema.Tuple([num, num, num]).annotate({ identifier: "Spot", description: "角度(度)、敵からの距離(m)、敵の足元からの高さ(m)。角度は、格闘を出したときに自分がいた側が0で、増えると右へ回る。距離の負は、敵の向こう側" });
 const Span = Schema.Struct({ from: Frame, to: Frame }).annotate({ identifier: "Span", description: "始まりと終わりのコマ" });
-const Launch = Schema.Tuple([num, num]).annotate({ identifier: "Launch", description: "押す速さ。前、上" });
-const oneOf = <const L extends readonly string[]>(...names: L): Schema.Literals<L> => Schema.Literals(names).annotate({ expected: `${names.join("、")} のどれか` });
-const Hit = oneOf("stagger", "knock", "hard", "bounce", "stun", "pull").annotate({ identifier: "Hit" });
-const Look = oneOf("beam", "bolt", "lance", "shell", "tracer", "missile", "lob", "mine", "hook", "blade", "fin", "wall", "drone", "laser", "lens", "dart", "needle", "spear", "buoy", "wave", "fog", "barnacle", "stone", "flare", "torpedo", "pool", "surf", "lamp", "pulse", "blaze", "boat", "star", "net", "claw").annotate({ identifier: "Look" });
-const Grip = Schema.Struct({ how: oneOf("lift", "skewer", "drag", "grab"), at: V3 }).annotate({ identifier: "Grip", description: "つかんで運ぶ。at は自分から見た相手の位置" });
+const Launch = Schema.Tuple([num, num]).annotate({ identifier: "Launch", description: "当てた相手を押す速さ(m/コマ)。前、上" });
+const Hit = oneOf("stagger", "knock", "hard", "bounce", "stun", "pull").annotate({ identifier: "Hit", description: "当てた相手の状態。stagger はよろけ、knock は吹き飛び、hard は受け身のとれない吹き飛び、bounce は地面で弾む、stun は痺れ、pull は引き寄せ" });
+const Look = oneOf("beam", "bolt", "lance", "shell", "tracer", "missile", "lob", "mine", "hook", "blade", "fin", "wall", "drone", "laser", "lens", "dart", "needle", "spear", "buoy", "wave", "fog", "barnacle", "stone", "flare", "torpedo", "pool", "surf", "lamp", "pulse", "blaze", "boat", "star", "net", "claw").annotate({ identifier: "Look", description: "見た目と音" });
+const Grip = Schema.Struct({ how: oneOf("lift", "skewer", "drag", "grab"), at: V3 }).annotate({ identifier: "Grip", description: "つかんで、次の段まで運ぶ。lift は持ち上げる、skewer は突き刺す、drag は引きずる、grab は手でつかむ。at は自分から見た相手の位置" });
 export const Button = oneOf("main", "sub", "spShot", "spMelee", "melee");
 export const Lever = oneOf("fore", "side", "back");
 export const Key = Schema.String.annotate({ identifier: "Key", description: "技の名前。main、spShot.side、n、rush など。sub や melee と書けば、そのボタンの技すべて" });
 export const Form = Schema.String.annotate({ identifier: "Form", description: "形態の名前。modes に書いたもの" });
-export const When = Schema.Union([Schema.Literals(["start", "fire", "last", "hit", "never"]), Frame]).annotate({ expected: "start、fire、last、hit、never のどれかか、コマ数" });
+export const When = Schema.Union([Schema.Literals(["start", "fire", "last", "hit", "never"]), Frame]).annotate({ expected: "start、fire、last、hit、never のどれかか、コマ数", description: "消せるようになる時機。start は出した瞬間、fire は撃つか斬ったあと、last は最後の1発か1段のあと、hit は当てたとき、never は消せない" });
 const Green = oneOf("turn", "keep").annotate({ identifier: "Green", description: "緑ロックで出したときの向き。turn は相手のいた所へ向き直る。keep は機体が向いている方へ、そのまま出る。省くと、格闘と、相手へ突っ込む技は keep。撃つ技、その場で払う技、覚醒技は turn" });
-const without = opt(Schema.Array(Schema.String).annotate({ description: "外す既定の名前" }));
-const list = <S extends Schema.Top>(s: S): Schema.optionalKey<Schema.$Array<S>> => opt(Schema.Array(s));
+const without = opt(Schema.Array(Schema.String), "外す既定の名前");
+
+const wound = {
+  dmg: opt(num, "威力"),
+  corr: opt(Rate, "当てた相手が、次から受ける威力がこの割合だけ減る"),
+  down: opt(num, "ダウン値。5たまると強制ダウン"),
+  hit: opt(Hit),
+  pin: opt(Frame, "当てた状態が続き、受け身をとれないコマ数"),
+};
 
 export const BULLETS = ["beam", "bolt", "lance", "shell", "tracer", "needle", "spear", "missile", "torpedo", "flare", "lob", "mine", "hook", "boomerang", "fin", "wall", "laser", "wave", "pulse", "surf", "buoy", "lamp", "skim", "pool", "fog", "drone", "barnacle", "blaze", "boat", "star", "net"] as const;
 
 const bullet = {
-  look: opt(Look), kind: opt(oneOf("shot", "laser", "mine", "wall", "drone", "boomerang", "lob", "fin", "fog", "skim", "pool")),
-  dmg: opt(num), corr: opt(Rate), down: opt(num), hit: opt(Hit), pin: opt(Frame), speed: opt(num), home: opt(num), radius: opt(num), life: opt(Frame),
-  blast: opt(num), flinch: opt(num), every: opt(Frame), pierce: on, delay: opt(Frame), shots: opt(Schema.Int), hp: opt(num),
-  relay: list(Key), seek: opt(num), around: opt(oneOf("target", "owner")), park: opt(num), crawl: opt(num), grow: opt(num), bend: opt(num), mirror: on, hops: opt(Schema.Int), hop: opt(num), renew: on, slow: opt(num), lure: on, unblockable: on, run: opt(num), tall: opt(num), cling: opt(oneOf("owner", "ally", "foe")), until: opt(oneOf("stun", "down").annotate({ description: "持ち主か、着けている機体がこの状態になると消える。stun は痺れとダウン、down はダウンだけ。どちらも撃破を含む。飛び出したあとの弾には効かない" })), rope: opt(num), wary: opt(num),
-  phases: list(Schema.Struct({ for: opt(Frame), home: opt(num), speed: opt(num), seek: on }).annotate({ identifier: "Phase", description: "飛び方の段。for はその段のコマ数、seek はその段の始まりに狙い直す" })),
+  ...wound,
+  look: opt(Look),
+  kind: opt(oneOf("shot", "laser", "mine", "wall", "drone", "boomerang", "lob", "fin", "fog", "skim", "pool"), "飛び方。shot は飛んでいく弾、laser は撃つ間つながる光線、mine は近づいた敵に爆発する、wall は弾を止める、drone は浮いて子の弾を撃つ、boomerang は行って戻る、lob は山なり、fin は曲がって寄る、fog は中と向こうの敵を赤ロックできなくする、skim は地面で跳ねる、pool は踏んだ敵を遅くし、味方を跳ねさせる"),
+  speed: opt(num, "飛ぶ速さ(m/コマ)"),
+  home: opt(num, "敵へ曲がる角度(度/コマ)"),
+  radius: opt(num, "当たりの半径(m)"),
+  life: opt(Frame, "消えるまでのコマ数"),
+  blast: opt(num, "爆風の半径(m)"),
+  flinch: opt(num, "1発でよろけへ近づく割合。0.34なら3発でよろける"),
+  pierce: flag("当たっても消えずに進む"),
+  unblockable: flag("盾と、正面だけのバリアを抜く"),
+  grow: opt(num, "半径の広がる速さ(m/コマ)"),
+  slow: opt(num, "触れた敵が遅くなるコマ数"),
+  every: opt(Frame, "laser が当たる間隔、drone が子の弾を撃つ間隔(コマ)"),
+  bend: opt(num, "撃つ間に、レバーで光線を曲げられる角度(度/コマ)"),
+  mirror: flag("光線が地面で跳ね返る"),
+  hops: opt(int, "地面で跳ねる回数"),
+  hop: opt(num, "地面から跳ね上がる速さ(m/コマ)"),
+  renew: flag("跳ねるたびに敵を狙い直す"),
+  crawl: opt(num, "機雷が敵へ這い寄る速さ(m/コマ)"),
+  rope: opt(num, "綱の長さ(m)。1つ前の機雷か、自分に引かれて動く"),
+  hp: opt(num, "撃たれて壊れるまでの耐久"),
+  run: opt(num, "wall か drone が、出たあとに進む速さ(m/コマ)。進む壁は、触れた敵に当たる"),
+  tall: opt(num, "壁の高さ(m)"),
+  cling: opt(oneOf("owner", "ally", "foe"), "くっついて動く相手。owner は自分、ally は相方、foe は当てた敵"),
+  delay: opt(Frame, "drone が撃ち始めるまでのコマ数"),
+  shots: opt(int, "drone が子の弾を撃つ回数"),
+  relay: list(Key, "ここに書いた技を撃つと、drone もいっしょに子の弾を撃つ"),
+  wary: opt(num, "敵がこの距離(m)に入ると、drone が子の弾を撃つ"),
+  seek: opt(num, "drone が中心から離れて回る距離(m)"),
+  around: opt(oneOf("target", "owner"), "drone が回る中心。target は敵、owner は自分。省くと敵"),
+  park: opt(num, "drone が動くのをやめて、その場に留まり始めるコマ"),
+  lure: flag("敵の誘導弾を引き寄せる"),
+  until: opt(oneOf("stun", "down"), "持ち主か、着けている機体がこの状態になると消える。stun は痺れとダウン、down はダウンだけ。どちらも撃破を含む。飛び出したあとの弾には効かない"),
+  phases: list(Schema.Struct({ for: opt(Frame), home: opt(num), speed: opt(num), seek: flag("この段の始まりに狙い直す") }).annotate({ identifier: "Phase", description: "飛び方の段。for はその段のコマ数" })),
 } satisfies Record<BulletKey, Schema.Top>;
-const aim = { at: opt(Frame), from: opt(V3), away: opt(V3), yaw: opt(num), pitch: opt(num), nose: opt(num), over: opt(num), place: opt(oneOf("ally", "toward")) } satisfies Record<AimKey, Schema.Top>;
+const aim = {
+  at: opt(Frame, "撃つコマ。省くと start"),
+  from: opt(V3, "砲口。省くと機体の gun。over のときは、敵の位置からのずれ"),
+  away: opt(V3, "腕が離れている形態での砲口"),
+  yaw: opt(num, "横へ外す角度(度)。正は左。左右を入れ替えると逆になる"),
+  pitch: opt(num, "上へ外す角度(度)"),
+  nose: opt(num, "砲が機首から振れる限り(度)"),
+  over: opt(num, "敵の真上、この高さ(m)から落とす"),
+  place: opt(oneOf("ally", "toward"), "撃ち出す所。ally は相方の所、toward は敵の方へ、from の前の長さだけ進んだ所"),
+} satisfies Record<AimKey, Schema.Top>;
 const volley = {
-  ...aim, n: opt(Schema.Int), gap: opt(Frame), ways: opt(Schema.Int), fan: opt(num), row: opt(num), twin: on, swap: on,
+  ...aim,
+  n: opt(int, "撃つ回数"),
+  gap: opt(Frame, "撃つ間隔(コマ)。省くと同時"),
+  ways: opt(int, "1回に扇に開いて撃つ本数"),
+  fan: opt(num, "扇の1本ごとの角度(度)"),
+  row: opt(num, "横に並べる間隔(m)"),
+  twin: flag("左右から同時に撃つ"),
+  swap: flag("左、右と交互に撃つ"),
   step: opt(Schema.Struct({ from: opt(V3), yaw: opt(num), pitch: opt(num), over: opt(num), delay: opt(num), life: opt(num), seek: opt(num), dmg: opt(num) }).annotate({ identifier: "Step", description: "1発ごとに足す値" })),
   each: opt(Schema.Struct({ at: list(Frame), from: list(V3), yaw: list(num), pitch: list(num), over: list(num), delay: list(Frame), life: list(Frame), seek: list(num), dmg: list(num), down: list(num), hit: list(Hit) }).annotate({ identifier: "Each", description: "1発ずつ違う値を、撃つ順に並べる。足りなければ頭から繰り返す。左右の入れ替えはしない" })),
   last: opt(Schema.Struct({ ...bullet, ...aim }).annotate({ identifier: "Last", description: "最後の1発だけ違う値" })),
@@ -45,28 +102,66 @@ export interface Round extends Flat {
   readonly child?: Round;
   readonly leave?: Round;
 }
-const round = { ...flat, child: opt(Schema.suspend((): Schema.Codec<Round> => Round)), leave: opt(Schema.suspend((): Schema.Codec<Round> => Round)) };
-const Round: Schema.Codec<Round> = Schema.Struct(round).annotate({ identifier: "Round" });
-const Salvo = Schema.Struct({ ...round, at: opt(Schema.Int) }).annotate({ identifier: "Salvo", description: "段で撃つ弾。at は当たりから数えたコマで、負は当たる前" });
+const Round: Schema.Codec<Round> = Schema.suspend((): Schema.Codec<Round> => Whole);
+const born = {
+  child: opt(Round, "drone が撃つ子の弾。look が drone と同じなら、最後の1発は drone 自身が飛んでいく"),
+  leave: opt(Round, "当たった所か、消えた所に残す物"),
+};
+const round = { ...flat, ...born };
+const Whole: Schema.Codec<Round> = Schema.Struct(round).annotate({ identifier: "Round" });
+const Salvo = Schema.Struct({ ...round, at: opt(int) }).annotate({ identifier: "Salvo", description: "段で撃つ弾。at は当たりから数えたコマで、負は当たる前" });
 
-const Way = oneOf("stay", "through", "around", "over", "rise", "drop", "carry", "back", "cling").annotate({ identifier: "Way", description: "動きの種類。書くと、spot から exit へ動く" });
+const Way = oneOf("stay", "through", "around", "over", "rise", "drop", "carry", "back", "cling").annotate({ identifier: "Way", description: "動き方。書いた段は、spot で斬って exit へ動く。stay はその場、through は斬り抜ける、around は横へ回り込む、over は頭上を越える、rise は下から上へ、drop は上から下へ、carry は押し運ぶ、back は跳び下がる、cling は張り付く。姿勢とカメラもこれで選ぶ" });
 const blow = {
-  start: opt(Frame), active: opt(Frame), total: opt(Frame), reach: opt(num), arc: opt(num), lunge: opt(num),
-  dmg: opt(num), corr: opt(Rate), down: opt(num), hit: opt(Hit), launch: opt(Launch), pin: opt(Frame), stop: opt(Frame), grip: opt(Grip), hits: opt(Schema.Int), every: opt(Frame),
+  start: opt(Frame, "当たりが始まるコマ"),
+  active: opt(Frame, "当たりが続くコマ数"),
+  total: opt(Frame, "動作が終わるコマ"),
+  reach: opt(num, "刃が届く長さ(m)。0 なら刃はない"),
+  arc: opt(num, "正面から左右へ、何度まで当たるか"),
+  lunge: opt(num, "斬りながら踏み込む速さ(m/コマ)"),
+  ...wound,
+  launch: opt(Launch),
+  stop: opt(Frame, "当たった瞬間に、両者が止まるコマ数"),
+  grip: opt(Grip),
+  hits: opt(int, "当たる回数"),
+  every: opt(Frame, "2回目からの当たりの間隔(コマ)"),
   end: opt(Schema.Struct({ dmg: opt(num), down: opt(num), hit: opt(Hit), launch: opt(Launch), pin: opt(Frame), stop: opt(Frame), grip: opt(Grip) }).annotate({ identifier: "End", description: "最後の1回だけ違う値" })),
   without,
 };
 const Blow = Schema.Struct(blow).annotate({ identifier: "Blow" });
 const Stage = Schema.Struct({
-  way: opt(Way), spot: opt(Spot), leave: opt(Frame), exit: opt(Spot), by: opt(Frame), speed: opt(num), far: on,
-  via: opt(Schema.Array(Schema.Tuple([Schema.Int, num, num, num])).annotate({ description: "途中の点。当たりから数えたコマ、角度、距離、高さ" })),
-  times: opt(Schema.Int), fire: list(Salvo), ...blow,
+  way: opt(Way),
+  spot: opt(Spot, "当たる瞬間に自分がいる所。書き方は Spot"),
+  via: opt(Schema.Array(Schema.Tuple([int, num, num, num])), "途中の点。当たりから数えたコマ(負は当たる前)、続けて Spot の3つ"),
+  exit: opt(Spot, "当たったあとに着く所。書き方は Spot"),
+  by: opt(Frame, "exit に着くコマ。当たりから数える。省くと leave"),
+  leave: opt(Frame, "当たってから、次の段へ移るまでのコマ数。省くと active"),
+  speed: opt(num, "当たったあと、離れていく速さ(m/コマ)。exit の代わりに書く"),
+  far: flag("刃の当たりを、自分ではなく敵の所から測る。離れて撃つ段に付ける"),
+  times: opt(int, "同じ段をくり返す数"),
+  fire: list(Salvo, "この段で撃つ弾"),
+  ...blow,
 }).annotate({ identifier: "Stage" });
 
 const Assist = Schema.Struct({
-  unit: Schema.String, style: oneOf("shoot", "rush", "guard", "follow"), act: Schema.String, draw: opt(Schema.String), from: V3, hp: num, stay: Frame, with: list(Key), shots: opt(Schema.Int), speed: opt(num), bend: opt(num), approach: opt(num), shield: on, twin: on,
-  fire: list(Round), shot: opt(Round), blow: opt(Blow),
-}).annotate({ identifier: "Assist", description: "呼び出す支援機。twin で左右に1機ずつ" });
+  unit: says(Schema.String, "呼ぶ機体の id"),
+  style: says(oneOf("shoot", "rush", "guard", "follow"), "shoot は撃つ。rush は走って斬り、fire があれば先に撃つ。guard は盾になる。follow は付いてくる"),
+  act: says(Schema.String, "攻撃するときの姿勢。機体の id と技の名前"),
+  draw: opt(Schema.String, "攻撃するまでの姿勢。機体の id と技の名前"),
+  from: says(V3, "現れる位置。自分から見て、右、上、前(m)"),
+  twin: flag("左右に1機ずつ呼ぶ"),
+  hp: says(num, "撃たれて消えるまでの耐久"),
+  stay: says(Frame, "居るコマ数"),
+  speed: opt(num, "走る速さ(m/コマ)"),
+  bend: opt(num, "走りながら曲がる角度(度/コマ)"),
+  approach: opt(num, "敵がこの距離(m)に入ると斬る"),
+  shield: flag("盾を構える。受け止める幅が広がり、貫く弾も止める"),
+  fire: list(Round, "現れてから撃つ弾"),
+  with: list(Key, "ここに書いた技を撃つと、支援機もいっしょに shot を撃つ"),
+  shots: opt(int, "いっしょに撃つ回数"),
+  shot: opt(Round, "いっしょに撃つ弾"),
+  blow: opt(Blow, "斬り"),
+}).annotate({ identifier: "Assist", description: "呼び出す支援機" });
 
 export interface Word {
   readonly _tag: string;
@@ -77,34 +172,120 @@ export const nameMoves = (move: Schema.Codec<Word>): void => {
 };
 export const Move: Schema.Codec<Word> = Schema.suspend(() => table.move!).annotate({ identifier: "Move" });
 
+const Ammo = Schema.Struct({
+  max: says(int, "弾数"),
+  reload: says(Frame, "戻るまでのコマ数"),
+  mode: opt(oneOf("each", "all", "land", "hand"), "戻り方。each は1発ずつ、all は撃ち切ってから全部、land は着地すると全部、hand は撃ち切ってから押すと込め始めて全部"),
+  start: opt(int, "出撃したときの弾数。省くと max"),
+  regain: opt(Schema.Record(Schema.String, int), "出すと弾が戻る技と、戻る数。melee は格闘を当てたとき、block は攻撃を防いだとき"),
+}).annotate({ identifier: "Ammo" });
+const Barrier = Schema.Struct({
+  from: Frame,
+  to: Frame,
+  around: flag("全周を守る。省くと正面だけ"),
+  dome: opt(num, "この半径(m)の中へ来た射撃を、すべて弾く。相方も守れる"),
+  split: opt(Round, "弾くたびに、左右へ撃ち返す弾"),
+}).annotate({ identifier: "Barrier", description: "from から to のコマに射撃を弾く" });
+const Mode = Schema.Struct({
+  set: opt(Form, "この形態にする"),
+  toggle: flag("形態を切り替える"),
+  wind: opt(Form, "この形態まで、1段ずつ上げる"),
+  release: opt(Form, "撃つ間だけ、この形態になる"),
+  frames: opt(Frame, "続くコマ数。省くと、次に変えるまで"),
+}).annotate({ identifier: "Mode", description: "形態を変える" });
+const Loop = Schema.Struct({
+  from: Frame,
+  to: Frame,
+  least: opt(int, "少なくともくり返す回数"),
+  max: opt(int, "押し続けてくり返せる回数"),
+  swap: flag("くり返すたびに左右を入れ替える"),
+}).annotate({ identifier: "Loop", description: "ボタンを押している間、from から to のコマをくり返す" });
+const Use = Schema.Struct({
+  for: says(oneOf("poke", "punish", "ward", "enter", "setup", "flee", "cover", "aid", "power"), "poke は牽制、punish は隙に当てる、ward は近づく敵を止める、enter は踏み込む、setup は置いておく、flee は離れる、cover は相方をかばう、aid は相方を助ける、power は強化"),
+  at: says(Schema.Tuple([num, num]), "使う距離の範囲(m)"),
+  weight: says(num, "選びやすさ"),
+}).annotate({ identifier: "Use", description: "CPU の使いどころ" });
 const more = {
-  ammo: opt(Schema.Struct({ max: Schema.Int, reload: Frame, mode: opt(oneOf("each", "all", "land", "hand")), start: opt(Schema.Int), regain: opt(Schema.Record(Schema.String, Schema.Int).annotate({ description: "出すと弾が戻る技と、戻る数。melee は格闘を当てたとき、block は攻撃を防いだとき" })) }).annotate({ identifier: "Ammo" })),
-  use: opt(Schema.Struct({ for: oneOf("poke", "punish", "ward", "enter", "setup", "flee", "cover", "aid", "power"), at: Schema.Tuple([num, num]), weight: num }).annotate({ identifier: "Use", description: "CPU の使いどころ" })),
-  weapon: opt(oneOf("shot", "special", "melee")), feed: opt(Key), cost: opt(num), slip: opt(Rate), face: opt(oneOf("snap", "follow", "keep", "lever", "arc")), green: opt(Green), move: opt(oneOf("free", "stop")), arc: opt(num),
-  evade: opt(Span), armor: opt(Span), counter: opt(Span),
-  barrier: opt(Schema.Struct({ from: Frame, to: Frame, around: on, dome: opt(num), split: opt(Round) }).annotate({ identifier: "Barrier" })),
-  mode: opt(Schema.Struct({ set: opt(Form), toggle: on, wind: opt(Form), release: opt(Form), frames: opt(Frame) }).annotate({ identifier: "Mode", description: "形態を変える。set はその形態にする、toggle は切り替える、wind はその形態まで1段ずつ上げる、release は放つ間だけその形態になる" })),
-  aid: opt(Schema.Struct({ boost: num, ammo: num }).annotate({ identifier: "Aid" })), loop: opt(Schema.Struct({ from: Frame, to: Frame, least: opt(Schema.Int), max: opt(Schema.Int), swap: on }).annotate({ identifier: "Loop" })),
-  kick: opt(num), pace: opt(num), ground: on, tow: on, noDash: on, rehome: on, join: on,
-  cuts: opt(Schema.Record(Schema.String, When)), blow: opt(Blow), assist: opt(Assist), fire: list(Round), without,
+  ammo: opt(Ammo),
+  feed: opt(Key, "この技と弾を分け合う"),
+  cost: opt(num, "使うブースト。満タンは8400"),
+  weapon: opt(oneOf("shot", "special", "melee"), "種類。shot は撃つ技、special は動く技や呼ぶ技、melee は斬る技"),
+  move: opt(oneOf("free", "stop"), "free は動きながら出す。stop は足を止めて出す"),
+  slip: opt(Rate, "足を止めたとき、1コマごとに残る勢いの割合"),
+  face: opt(oneOf("snap", "follow", "keep", "lever", "arc"), "向き。snap は出した瞬間に敵へ向く。follow は撃つまで敵を向き続ける。keep は変えない。lever はレバーの方を向く。arc は動きながら撃ち、敵が arc の角度より外なら、止まって振り向いて撃つ"),
+  arc: opt(num, "振り向かずに撃てる角度。正面から左右へ何度まで"),
+  green: opt(Green),
+  rehome: flag("撃つたびに敵を狙い直す"),
+  evade: opt(Span, "敵の誘導を切るコマ"),
+  armor: opt(Span, "撃たれても斬られてもよろけないコマ"),
+  counter: opt(Span, "格闘を受けると返し技を出すコマ"),
+  barrier: opt(Barrier),
+  kick: opt(num, "撃つたびに後ろへ押される速さ(m/コマ)"),
+  pace: opt(num, "変形中に出したとき、飛ぶ速さに掛ける倍率"),
+  ground: flag("空中で出すと、地面へ降りる"),
+  loop: opt(Loop),
+  mode: opt(Mode),
+  aid: opt(Schema.Struct({ boost: says(num, "相方のブーストが戻る割合"), ammo: says(num, "相方の主射が戻る数") }).annotate({ identifier: "Aid", description: "相方を助ける" })),
+  tow: flag("よろけている相方を、自分の所へ引き寄せる"),
+  fire: list(Round, "撃つ弾"),
+  blow: opt(Blow, "斬り"),
+  assist: opt(Assist),
+  join: flag("いる支援機を帰さずに、もう1機呼ぶ"),
+  cuts: opt(Schema.Record(Schema.String, When), "このチャージで消せる動作と、消せるようになる時機"),
+  noDash: flag("終わるまで、ほかの動作で消せない"),
+  use: opt(Use),
+  without,
 };
-const time = { start: Frame, total: Frame };
 const deed = {
-  ...time, ...more, fore: opt(Move), side: opt(Move), back: opt(Move),
-  glide: opt(Schema.Struct({ from: Frame, to: Frame, speed: num, toward: oneOf("enemy", "lever", "ally", "away"), lift: num, bend: opt(num) }).annotate({ identifier: "Glide" })),
-  dive: opt(Schema.Struct({ from: Frame, over: opt(num), speed: num, sink: num, gather: opt(Frame), bounce: opt(num), gap: opt(num) }).annotate({ identifier: "Dive", description: "空から落ちて斬る。from のコマに相手のいた所へ、sink の速さで落ちる。gather はその速さに届くまでのコマ数" })),
+  start: says(Frame, "撃つか、斬り始めるコマ"),
+  total: says(Frame, "動作が終わるコマ"),
+  ...more,
+  fore: opt(Move, "レバーを前に入れて押した技"),
+  side: opt(Move, "レバーを横に入れて押した技"),
+  back: opt(Move, "レバーを後ろに入れて押した技"),
+  glide: opt(Schema.Struct({
+    from: Frame,
+    to: Frame,
+    speed: says(num, "進む速さ(m/コマ)"),
+    toward: says(oneOf("enemy", "lever", "ally", "away"), "進む先。敵、レバーの方向、相方、敵の反対"),
+    lift: says(num, "上へ進む速さ(m/コマ)"),
+    bend: opt(num, "進みながら曲がる角度(度/コマ)"),
+  }).annotate({ identifier: "Glide", description: "from から to のコマに、滑るように動く" })),
+  dive: opt(Schema.Struct({
+    from: says(Frame, "落ち始めるコマ"),
+    over: opt(num, "落ち始めに前へ進む速さ(m/コマ)。省くと speed"),
+    speed: says(num, "落ちきるときに前へ進む速さ(m/コマ)"),
+    sink: says(num, "落ちる速さ(m/コマ)"),
+    gather: opt(Frame, "いちばん速く落ちるまでのコマ数"),
+    gap: opt(num, "相手のどれだけ手前に降りるか(m)"),
+    bounce: opt(num, "地面で弾んで、もう一度跳ね上がる速さ(m/コマ)"),
+  }).annotate({ identifier: "Dive", description: "空から、相手のいた所へ落ちて斬る" })),
 };
 const leap = {
   ...more,
-  rise: num.annotate({ description: "跳び上がる高さ。自分の背の何倍か" }),
-  up: Frame.annotate({ description: "跳んでから頂点までのコマ数" }),
-  hold: opt(Frame.annotate({ description: "頂点に留まるコマ数" })),
-  fall: Frame.annotate({ description: "頂点から、跳んだ高さへ戻るまでのコマ数" }),
-  gather: opt(Frame.annotate({ description: "落ち始めてから、いちばん速くなるまでのコマ数。省くと fall と同じで、地面まで速くなり続ける" })),
-  along: Schema.Tuple([num, num, num]).annotate({ description: "前へ進む速さ(m/コマ)。跳んだとき、頂点、落ちきったとき。負は後ろ。相手が近ければ、そこへ降りるように縮む" }),
-  toward: opt(Schema.Literal("lever").annotate({ description: "レバーの方向へ跳ぶ。省くと、跳んだ瞬間に相手のいた所へ跳ぶ。跳んだあとは追わない。追うのは、のけぞっている相手だけ" })),
-  gap: opt(num.annotate({ description: "相手のどれだけ手前に降りるか(m)" })),
-  bounce: opt(num.annotate({ description: "地面で弾んで、もう一度跳ね上がる速さ" })),
+  rise: says(num, "跳び上がる高さ。自分の背の何倍か"),
+  up: says(Frame, "跳んでから頂点までのコマ数"),
+  hold: opt(Frame, "頂点に留まるコマ数"),
+  fall: says(Frame, "頂点から、跳んだ高さへ戻るまでのコマ数"),
+  gather: opt(Frame, "落ち始めてから、いちばん速くなるまでのコマ数。省くと fall と同じで、地面まで速くなり続ける"),
+  along: says(Schema.Tuple([num, num, num]), "前へ進む速さ(m/コマ)。跳んだとき、頂点、落ちきったとき。負は後ろ。相手が近ければ、そこへ降りるように縮む"),
+  toward: opt(Schema.Literal("lever"), "レバーの方向へ跳ぶ。省くと、跳んだ瞬間に相手のいた所へ跳ぶ。跳んだあとは追わない。追うのは、のけぞっている相手だけ"),
+  gap: opt(num, "相手のどれだけ手前に降りるか(m)"),
+  bounce: opt(num, "地面で弾んで、もう一度跳ね上がる速さ(m/コマ)"),
 };
-export const act = { shoot: { ...deed, ...bullet, ...volley, child: opt(Round), leave: opt(Round) }, deed, leap };
-export const swing = { stages: Schema.NonEmptyArray(Stage), stretch: opt(num), track: opt(num), early: opt(num), ramp: opt(Frame), speed: opt(num), bend: opt(num), hold: opt(num), green: opt(Green), auto: on, noDash: on, armor: on, without };
+export const act = { shoot: { ...deed, ...bullet, ...volley, ...born }, deed, leap };
+export const swing = {
+  stages: Schema.NonEmptyArray(Stage),
+  stretch: opt(num, "届く長さ(m)。省くと種別の値"),
+  track: opt(num, "敵を追い続ける距離(m)。その先はまっすぐ進む。省くと種別の値"),
+  early: opt(num, "駆け寄りの、出始めの速さ(m/コマ)"),
+  ramp: opt(Frame, "いちばん速くなるまでのコマ数"),
+  speed: opt(num, "駆け寄る速さ(m/コマ)"),
+  bend: opt(num, "駆け寄りながら曲がる角度(度/コマ)"),
+  hold: opt(num, "1段目を斬る間合い(m)"),
+  green: opt(Green),
+  auto: flag("1回押せば、最後の段まで出る"),
+  noDash: flag("終わるまで、ほかの動作で消せない"),
+  armor: flag("1段目が当たり終わるまで、撃たれてもよろけない"),
+  without,
+};
