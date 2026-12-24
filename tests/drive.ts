@@ -109,6 +109,7 @@ export function rig(machines: (number | null)[], o: { stage?: number; dist?: num
   }
   const log: Rig["log"] = [];
   const step = (words: readonly number[]): void => {
+    if (w.over) throw new Error("試合が終わったあとも動かし続けている");
     stepWorld(w, words);
     for (const e of w.events) log.push({ ...e, f: w.frame });
   };
