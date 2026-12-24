@@ -283,7 +283,7 @@ export const ACTS: Record<string, Act> = {
     ready: { ...lean(-0.55), headX: 0.2, ...arms([-2.75, 0.4, -0.7], [-2.75, 0.4, -0.7]) },
     fire: { ...lean(0.7), pitch: 0.12, headX: -0.4, ...arms([-1.25, 0.25, -0.08], [-1.25, 0.25, -0.08]) }, legs: "brace",
   },
-  "fender.spmelee": { ready: { ...lean(0.42), headX: -0.3, ...arms([-1.25, 0.12, -1.65, 0.35], [-1.25, 0.12, -1.65, -0.35]), rg: 1.2, lg: 1.2 }, legs: "wide" },
+  "fender.spmelee": { ready: { ...lean(0.42), headX: -0.3, ...arms([-1.25, 0.3, -1.5, 1.05], [-1.25, 0.3, -1.5, -1.05]), rg: 1.2, lg: 1.2 }, legs: "wide" },
   "fender.spmelee.back": { ready: { ...lean(0.2), headX: -0.45, ...arms([-1.4, 0.6, -0.95, 0.35], [-1.4, 0.6, -0.95, -0.35]), rg: -0.1, lg: -0.1 }, legs: "charge", slip: 0.9 },
   "fender.cs": {
     ready: { ...lean(-0.45), headX: 0.05, py: 0.4, ...arms([-2.7, 0.5, -0.55], [-2.7, 0.5, -0.55]), rg: 1.1, lg: 1.1 },
