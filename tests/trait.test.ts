@@ -252,6 +252,19 @@ describe("置いたあと、どこに居ても働く武装", () => {
     far.play(["5*60"]);
     expect(hurt(far, 2, "limpet.sub.back").length).toBeGreaterThan(0);
   });
+  test("沈み星は敵のほうへ漂い、決めた距離まで寄ったときに1発だけ沈む", () => {
+    const { wary } = act("sextant.spmelee").spawns![0]!.shot;
+    for (const dist of [60, 130, 190]) {
+      const r = solo("sextant", dist);
+      const foe = at(r, 2);
+      const sank: number[] = [];
+      r.play([`${start(r, "sextant.spmelee")} 5*200`], 0, (w) => {
+        for (const e of w.events) if (e.t === "shoot" && w.shots.find((s) => s.id === e.b)!.spec.kind === "shot") sank.push(Math.hypot(e.x - foe.x, e.z - foe.z));
+      });
+      expect([sank.length, hurt(r, 2, "sextant.spmelee").length], `${dist}m`).toEqual([1, 1]);
+      expect(sank[0], `${dist}m`).toBeLessThan(wary!);
+    }
+  });
   test("浮標機雷は綱で引かれてついてきて、追ってきた敵を痺れさせる", () => {
     const r = solo("kedge", 60);
     r.play([`${press("sub")} 5*30 2C 2 2C*50`]);

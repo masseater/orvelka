@@ -447,6 +447,27 @@ describe("地面で跳ね返る光と石", () => {
     };
     expect(Array.from({ length: 24 }, (_, k) => 20 + k * 4).some(land)).toBe(true);
   });
+  test("大石は、横へステップされても、次に跳ねたところから狙い直して当たる", () => {
+    const r = solo("skipjack", 130);
+    r.play([`5*4 ${ready(at(r), CARDS.get("skipjack.spshot")!)}`, undefined, "5*34 6 5 6*3"], 160);
+    expect(r.log.some((e) => e.t === "cut" && e.a === 2)).toBe(true);
+    expect(r.log.some((e) => e.t === "seek" && e.s === "skipjack.spshot|stone")).toBe(true);
+    expect(r.log.filter((e) => e.t === "hit" && e.s === "skipjack.spshot").length).toBe(1);
+  });
+  test("転がる石は低い段差を跳び越えて向こうの敵に当たり、高い壁では止まる", () => {
+    const over = (id: string, height: number, me: number): boolean => {
+      const r = solo("skipjack", 130);
+      r.w.stage = { ...r.w.stage, solids: [{ t: "box", tag: "block", x: 0, z: 0, hx: 200, hz: 5, y0: 0, y1: height, yaw: 0 }] };
+      at(r).z = me;
+      at(r, 2).z = -60;
+      r.play([ready(at(r), CARDS.get(id)!)], 160);
+      return r.log.some((e) => e.t === "hit" && e.s === id);
+    };
+    for (const id of ["skipjack.spshot", "skipjack.sub"]) for (const me of [35, 50, 65, 80, 95, 110]) {
+      for (const low of [7.5, 11]) expect(over(id, low, me), `${id} ${low}m ${me}`).toBe(true);
+      expect(over(id, 40, me), `${id} ${me}`).toBe(false);
+    }
+  });
   test("潮だまりに近づかれた敵は足が鈍り、離れれば戻る。味方は鈍らない", () => {
     const r = rig([machineIndex("skipjack"), 0, 0, null], { dist: 90 });
     const [me, mate, foe] = [at(r), at(r, 1), at(r, 2)];

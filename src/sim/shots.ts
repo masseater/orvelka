@@ -253,6 +253,30 @@ function arcRate(s: Flight, x: number, y: number, z: number): number {
   return Math.min(homeOf(s), (2 * v * Math.sqrt(Math.max(0, 1 - along * along)) * SYSTEM.shot.tighten) / far);
 }
 
+function leapOf(w: World, s: Shot, hop: number): number {
+  const { gravity, leap } = SKIM;
+  let { x, y, z } = s;
+  let v = hop;
+  for (let n = 1, end = leap.sight; n <= end; n++) {
+    v -= gravity;
+    const t = segmentHit(w.stage, x, y, z, x + s.vx, y + v, z + s.vz);
+    const k = t < 0 ? 1 : t;
+    x += s.vx * k;
+    y += v * k;
+    z += s.vz * k;
+    if (t < 0) continue;
+    if (v >= 0 || y - groundAt(w.stage, x, z, y + 1) >= 0.5) {
+      const top = groundAt(w.stage, x + s.vx * 0.2, z + s.vz * 0.2, s.y + leap.height);
+      const wait = n - 1 + k;
+      return top > y ? clamp((top + leap.spare - s.y) / Math.max(1, wait) + (gravity * (wait + 1)) / 2, hop, leap.most) : hop;
+    }
+    end = Math.min(end, n + leap.early);
+    y += 0.2;
+    v = s.spec.hop ?? SKIM.hop;
+  }
+  return hop;
+}
+
 export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, yaw: number, yawOff: number, pitchOff: number, source: string, rate: number, g: Goal): Shot {
   let dx = sin(yaw);
   let dy = 0;
@@ -310,8 +334,8 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
     const T = t && !t.grounded ? Math.max(1, len2(q.x - at[0], q.z - at[2]) / s.speed) : 0;
     const a = atan2(dx, dz);
     shot.vx = sin(a) * s.speed;
-    shot.vy = T ? (q.y + SYSTEM.body.center - at[1]) / T + 0.5 * SKIM.gravity * T : 0;
     shot.vz = cos(a) * s.speed;
+    shot.vy = T ? (q.y + SYSTEM.body.center - at[1]) / T + 0.5 * SKIM.gravity * T : leapOf(w, shot, 0);
   }
   emit(w, "shoot", f, 0, `${source}|${s.look}`, shot.id, shot.on < 0 ? { x: at[0], y: at[1], z: at[2] } : shot);
   return shot;
@@ -639,7 +663,7 @@ function stepDrone(w: World, s: Shot): void {
   s.y += s.vy;
   s.z += s.vz;
   const at = s.age - (d.delay ?? 0);
-  if (at >= 0 && at % (d.every ?? 40) === 0 && s.hits < (d.shots ?? 1) && d.child) {
+  if (!d.wary && at >= 0 && at % (d.every ?? 40) === 0 && s.hits < (d.shots ?? 1) && d.child) {
     s.hits++;
     const lock = lockOn(w, o, bySlot(w, s.target));
     if (lock.target && alive(lock.target)) {
@@ -883,13 +907,13 @@ export function stepShots(w: World): Hit[] {
       if (d.kind === "skim" && !stop && s.vy < 0 && s.hits < (d.hops ?? 0) && s.y - groundAt(w.stage, s.x, s.z, s.y + 1) < 0.5) {
         s.hits++;
         s.y += 0.2;
-        s.vy = d.hop ?? SKIM.hop;
         if (d.renew && !s.track && t && alive(t)) retrack(w, s);
         if (s.track && t) {
           const to = turnTo(atan2(s.vx, s.vz), bearing(s, markOf(w, lures, s, t)), d.home);
           s.vx = sin(to) * d.speed;
           s.vz = cos(to) * d.speed;
         }
+        s.vy = leapOf(w, s, d.hop ?? SKIM.hop);
         emit(w, "wall", null, 1, d.look, s.owner, s);
         continue;
       }
