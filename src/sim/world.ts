@@ -116,7 +116,7 @@ function haul(w: World, v: Fighter): void {
   const [x, y, z] = muzzle(by, v.grip!.at);
   const [dx, dy, dz] = [x - v.x, y - v.y, z - v.z];
   const whirl = spinOf(w, by);
-  const most = SYSTEM.melee.path.tug + len3(by.vx, by.vy, by.vz) + Math.abs(whirl) * len2(v.grip!.at[0], v.grip!.at[2]);
+  const most = SYSTEM.melee.path.tugMax + len3(by.vx, by.vy, by.vz) + Math.abs(whirl) * len2(v.grip!.at[0], v.grip!.at[2]);
   const k = Math.min(1, most / Math.max(0.01, len3(dx, dy, dz)));
   const at = { x: v.x + dx * k, y: v.y + dy * k, z: v.z + dz * k, vx: 0, vy: 0, vz: 0 };
   const [ax, az] = [at.x, at.z];

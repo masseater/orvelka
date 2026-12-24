@@ -527,7 +527,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
       return out;
     }
     const before = f.mStage > 0 ? strokeOf(f.mStage - 1) : null;
-    const t = o.t / (f.burstLeft > 0 ? SYSTEM.melee.tempo : 1);
+    const t = o.t / (f.burstLeft > 0 ? SYSTEM.melee.burstTempo : 1);
     strike(p, hands, S, t, T, o, out, before ? short(before.hit, o.scale, o.sole) : entry(linked ? f.sf - f.af : 8), before ? !!before.two : !!S.two, !!before && !before.leap && !before.flip);
     if (t > T.start - 1) out.swung = S;
     if (o.flow) {

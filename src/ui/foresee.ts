@@ -94,7 +94,7 @@ export function sweeps(w: World, shot: Flight & { length: number }, road: Road, 
     s.age++;
     const { x, y, z } = goal[n]!;
     if (s.track) homing(s, { x, y: y + HEART, z });
-    const long = Math.min(SHOT.laser, shot.length + d.speed * n);
+    const long = Math.min(SHOT.laserLength, shot.length + d.speed * n);
     const at = road[n]!;
     const near = segToBody(s.x, s.y, s.z, s.x + s.vx * long, s.y + s.vy * long, s.z + s.vz * long, at);
     if (near.d > d.radius + BODY + slack(n) * spare) continue;
@@ -148,7 +148,7 @@ export function shoots(w: World, m: Muzzle, road: Road): number {
     return wait + rolls({ ...from, spec: shot, y: from.y - HEART, length: atan2(dx, dz), track: 0, age: 0, vx: dx * k, vy: 0, vz: dz * k }, road.slice(wait));
   }
   const plain = shot.kind === "lob" || shot.kind === "skim";
-  const v = (shot.kind === "lob" ? far / SHOT.loft : shot.speed) / far;
+  const v = (shot.kind === "lob" ? far / SHOT.lobFrames : shot.speed) / far;
   return flies(w, { ...from, spec: plain ? { ...shot, kind: "shot" } : shot, track, age: 0, vx: dx * v, vy: dy * v, vz: dz * v }, road, wait);
 }
 
@@ -206,7 +206,7 @@ function lunge(f: Fighter, d: MeleeDef): Stride[] {
   const out = evenly(0, false, Math.max(0, brace - f.af));
   let [ran, pace] = [f.mRan, f.mPace];
   for (let spare = 2; spare > 0 && out.length < AHEAD; ran += pace, pace = Math.min(d.speed, pace + gainOf(d))) {
-    if (track ? ran >= far : f.af + out.length - brace >= SYSTEM.melee.rush.lost) spare--;
+    if (track ? ran >= far : f.af + out.length - brace >= SYSTEM.melee.rush.noTargetFrames) spare--;
     out.push({ go: pace * rate, led: track && ran < led });
   }
   return out;
@@ -269,7 +269,7 @@ function falls(w: World, f: Fighter, a: ActionDef, road: Road): number {
     x += f.dirX * go;
     y = Math.max(floor, y + q.vy);
     z += f.dirZ * go;
-    if (q.at >= start && len2(at.x - x, at.z - z) <= reach + 3 && Math.abs(at.y - y) <= SYSTEM.melee.tall) return i + 1;
+    if (q.at >= start && len2(at.x - x, at.z - z) <= reach + 3 && Math.abs(at.y - y) <= SYSTEM.melee.bladeTall) return i + 1;
     if (q.at >= start && y === floor) return Infinity;
   }
   return Infinity;
@@ -287,9 +287,9 @@ export function cuts(w: World, f: Fighter, road: Road): number {
     const due = at - f.af;
     if (due < -(s.spawns ? leaveOf(s) : s.active)) return Infinity;
     const here = road[Math.max(0, Math.min(AHEAD, due))]!;
-    const reach = !sure ? blade : s.path ? SYSTEM.melee.path.near + 3 : blade + s.lunge * SYSTEM.melee.swing.lunge * Math.max(0, due);
+    const reach = !sure ? blade : s.path ? SYSTEM.melee.path.trackWithin + 3 : blade + s.lunge * SYSTEM.melee.swing.lunge * Math.max(0, due);
     const spots = sure || due <= 0 ? [f] : astray(w, f, d);
-    return spots.some((q) => len2(here.x - q.x, here.z - q.z) <= reach) && Math.abs(here.y - f.y) < SYSTEM.melee.path.high ? Math.max(0, due) : Infinity;
+    return spots.some((q) => len2(here.x - q.x, here.z - q.z) <= reach) && Math.abs(here.y - f.y) < SYSTEM.melee.path.trackHeight ? Math.max(0, due) : Infinity;
   }
   const a = f.act;
   const b = a?.blow;

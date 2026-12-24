@@ -989,7 +989,7 @@ export class Effects {
     const v = Math.hypot(f.vx, f.vz);
     const at = { x: f.x, y: f.y, z: f.z };
     if (f.st === ST.morph) {
-      const k = clamp(1 - (f.y - g) / 15, 0, 1) ** 0.8 * share(f.fold / SYSTEM.morph.fold, [0.4, 1]);
+      const k = clamp(1 - (f.y - g) / 15, 0, 1) ** 0.8 * share(f.fold / SYSTEM.morph.foldFrames, [0.4, 1]);
       const { helm } = a.motion;
       const lean = clamp(helm?.lean ?? 0, -1, 1);
       return { ...at, dx: Math.sin(f.yaw), dz: Math.cos(f.yaw), wide: (helm?.hull.wide ?? 4) * 0.42, tall: 5, lead: 0, deep: [k * (1 + 0.7 * Math.max(0, -lean)), k * (1 + 0.7 * Math.max(0, lean))] };
@@ -1057,7 +1057,7 @@ export class Effects {
     if (f.st === ST.dead) return;
     const { beams, trails, arcs, sides } = this.kit;
     const heat = Math.max(0, a.motion.cur.heat);
-    const boat = a.rig.model.craft ? f.fold / SYSTEM.morph.fold : 0;
+    const boat = a.rig.model.craft ? f.fold / SYSTEM.morph.foldFrames : 0;
     const flare = f.st === ST.knock ? mix(2.3, 1, clamp((a.motion.awake - 3) / 9, 0, 1)) : flareOf(f);
     const tint = f.burstLeft > 0 ? BURST_TINT[f.burstType]! : JET;
     const wide = brawn(f);

@@ -261,7 +261,7 @@ describe("CPU", () => {
         const at = p.act?.spawns ? firesAt(p.act) : -1;
         if (p.af < at && f.act === p.act && f.af >= at) got.shots++;
         if (f.parting && !p.parting) got.early++;
-        if (p.act && p.af < at - SYSTEM.input.poise && f.act !== p.act && f.st === ST.dash) got.lost++;
+        if (p.act && p.af < at - SYSTEM.input.firesAnywayWithin && f.act !== p.act && f.st === ST.dash) got.lost++;
         Object.assign(p, { act: f.act, af: f.af, parting: f.parting });
       }));
     }

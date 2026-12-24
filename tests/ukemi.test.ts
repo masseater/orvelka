@@ -71,11 +71,11 @@ describe("受け身", () => {
     for (const [y, hit] of [[0, "knock"], [5, "stagger"], [5, "knock"], [12, "stagger"], [25, "knock"], [50, "stagger"]] as const) {
       const { r, me } = thrown({ melee: false, hit, lift: 0.4 }, y, ST.knock);
       let [low, fast] = [Infinity, 0];
-      r.play([`C*${R.aloft.pin - 1}`], 0, () => {
+      r.play([`C*${R.launched.pin - 1}`], 0, () => {
         low = Math.min(low, me.y);
         fast = Math.max(fast, -me.vy);
       });
-      expect([y, hit, me.st, low > 0, fast <= R.aloft.sink]).toEqual([y, hit, ST.knock, true, true]);
+      expect([y, hit, me.st, low > 0, fast <= R.launched.sink]).toEqual([y, hit, ST.knock, true, true]);
       r.play(["C"]);
       expect([y, hit, me.st]).toEqual([y, hit, ST.ukemi]);
     }

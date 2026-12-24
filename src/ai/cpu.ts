@@ -29,10 +29,10 @@ const padOf = (x: X, y: Y, btn = 0): number => packPad({ x, y, btn });
 const isBehindCover = (w: Place, me: Fighter, foe: Foe): boolean => segmentHit(w.stage, me.x, me.y + 12, me.z, foe.x, foe.y + SYSTEM.body.center, foe.z) >= 0;
 const isInPlay = (f: Mate): boolean => f.st !== ST.dead && f.st !== ST.enter;
 const framesToHit = (play: Play, { foe, distance, above }: Scene): number => {
-  const { brisk, loft } = SYSTEM.shot;
-  if (play.def.dive) return leapFrames(play.def, SYSTEM.melee.tall, above);
+  const { lobFrames, lobFramesMin } = SYSTEM.shot;
+  if (play.def.dive) return leapFrames(play.def, SYSTEM.melee.bladeTall, above);
   const { framesToFire, speed, startsAhead } = limp(foe) ? play.atHelplessFoe : play;
-  return play.lobSpeed && limp(foe) ? framesToFire - loft + Math.min(loft, Math.max(brisk, distance / play.lobSpeed)) : framesToFire + Math.max(0, distance - startsAhead) / speed;
+  return play.lobSpeed && limp(foe) ? framesToFire - lobFrames + Math.min(lobFrames, Math.max(lobFramesMin, distance / play.lobSpeed)) : framesToFire + Math.max(0, distance - startsAhead) / speed;
 };
 const powerRate = (dmg: number): number => Math.min(1.8, Math.max(0.6, dmg / 75));
 const placedDamage = (play: Play, { own }: Scene): number => (play.triggersPlaced ? own.placedShots.reduce((n, r) => (r.id === play.id ? n + r.dmg : n), 0) : 0);
@@ -1002,7 +1002,7 @@ export class Cpu {
     const play = PLAYS.get(last.id);
     if (play?.aim === "setup") return !scene.underFire && distance >= play.near && distance <= play.far;
     if (!opening) return false;
-    if (!isMelee(last)) return framesToHit(play!, scene) <= Math.max(limp(foe) ? firesAt(last) + SYSTEM.react.awe : 0, opening.to + 6);
+    if (!isMelee(last)) return framesToHit(play!, scene) <= Math.max(limp(foe) ? firesAt(last) + SYSTEM.react.superHold : 0, opening.to + 6);
     return distance < last.track && (limp(foe) || arrival(last, distance, rushRate(me)) <= opening.to + 6);
   }
 
@@ -1302,8 +1302,8 @@ export class Cpu {
       this.chooseDirection(w, me, scene, seen);
       mind.headingLeft = W.keepsHeadingFor + Math.floor(this.random() * W.keepsHeadingForSpread);
     }
-    if (me.sf > SYSTEM.morph.least && (me.boost < this.boostReserve(me) || (mind.flightLeft <= 0 && !incoming))) {
-      mind.plannedPads = repeat(SYSTEM.morph.still, NEUTRAL);
+    if (me.sf > SYSTEM.morph.minFrames && (me.boost < this.boostReserve(me) || (mind.flightLeft <= 0 && !incoming))) {
+      mind.plannedPads = repeat(SYSTEM.morph.exitRest, NEUTRAL);
       return NEUTRAL;
     }
     return this.leverPad(me.y < mind.flightHeight ? BTN.jump : 0);

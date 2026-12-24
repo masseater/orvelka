@@ -95,7 +95,7 @@ describe("変形", () => {
     const r = solo("ballast", 900);
     const folds: number[] = [];
     r.play([`${SOAR} 8*10 5*40`], 0, () => folds.push(at(r).fold));
-    expect(Math.max(...folds)).toBe(V.fold);
+    expect(Math.max(...folds)).toBe(V.foldFrames);
     expect(at(r).fold).toBe(0);
     expect(folds.every((v, i) => i === 0 || Math.abs(v - folds[i - 1]!) <= 1)).toBe(true);
     expect(r.log.filter((e) => e.t === "morph").map((e) => e.v)).toEqual([1, 0]);

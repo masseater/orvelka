@@ -40,7 +40,7 @@ describe("覚醒の発動で止まる時間", () => {
     r.play(["5"]);
     expect(r.all[0].st).toBe(ST.step);
   });
-  const { startLock, mash } = SYSTEM.ex;
+  const { startLock, superMash: mash } = SYSTEM.ex;
   const pressed = (key: string, wait: number): Fighter => {
     const r = filled({ dist: 40 });
     r.play([`5E 5*${wait} ${key}`]);

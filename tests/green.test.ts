@@ -5,7 +5,7 @@ import { CARDS, MACHINES, SYSTEM, derived, isMelee, machineIndex, type MoveCard 
 import { parse, ready, rig } from "./drive.ts";
 
 const ASIDE = 100 * DEG;
-const [fore, wide] = SYSTEM.melee.rush.side as [number, number];
+const [fore, wide] = SYSTEM.melee.rush.sideways as [number, number];
 const [still] = parse("5") as [number];
 
 const lunging = ({ def }: MoveCard): boolean => isMelee(def) || def.dive !== undefined || def.glide?.toward === "enemy";

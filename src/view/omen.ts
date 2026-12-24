@@ -97,9 +97,9 @@ function aimOf({ sp }: Omen, [x, y, z]: V, yaw: number, side: number, goal: V | 
 
 function rails(kit: Kit, stage: Stage, from: V, way: V, { sp, k }: Omen, team: number, eye: Vector3): void {
   const r = sp.shot.radius;
-  const tip = add(from, way, SYSTEM.shot.laser);
+  const tip = add(from, way, SYSTEM.shot.laserLength);
   const hit = segmentHit(stage, ...from, ...tip);
-  const long = SYSTEM.shot.laser * (hit < 0 ? 1 : hit);
+  const long = SYSTEM.shot.laserLength * (hit < 0 ? 1 : hit);
   const on = clamp(k * 4, 0, 1);
   const [side, up] = frameOf(way);
   const gone = (p: V): number => Math.hypot(eye.x - p[0], eye.y - p[1], eye.z - p[2]);

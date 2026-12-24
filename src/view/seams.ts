@@ -22,7 +22,7 @@ export class Seams {
       const to = CARDS.get(s);
       return to && to !== last.card && derived(to) && seam(last.card, to) === "enter" ? "enter" : null;
     }
-    return (t === "step" && ago <= 1) || (t === "morph" && v && ago <= 1) || (t === "jump" && (v === 1 || v === 2) && ago <= SYSTEM.input.hopSure + 2) ? "leave" : null;
+    return (t === "step" && ago <= 1) || (t === "morph" && v && ago <= 1) || (t === "jump" && (v === 1 || v === 2) && ago <= SYSTEM.input.hopSettled + 2) ? "leave" : null;
   }
 
   tick(w: World): void {

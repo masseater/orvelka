@@ -431,7 +431,7 @@ export class Motion {
 
   private embark(f: Fighter, turn: number, speed: number, still: boolean): void {
     const { helm } = this;
-    const k = helm ? f.fold / SYSTEM.morph.fold : 0;
+    const k = helm ? f.fold / SYSTEM.morph.foldFrames : 0;
     if (helm && !still) {
       if (!this.folded) helm.reset();
       if (k === 1 && this.folded < 1) helm.lock();
@@ -578,7 +578,7 @@ export class Motion {
     const closing = run(f.vx, f.vz);
     const q = { at: f.af, vy: f.vy };
     for (let k = 1; k <= SWOOP + 1; k++) {
-      if (f.af + k >= start && far <= reach && Math.abs(over) <= SYSTEM.melee.tall) return k;
+      if (f.af + k >= start && far <= reach && Math.abs(over) <= SYSTEM.melee.bladeTall) return k;
       leapStep(a, q);
       far = Math.max(4, far - closing);
       over += q.vy;

@@ -69,16 +69,16 @@ function travelOf(a: ActionDef, limp = false): Travel {
     if (first) return { framesToFire: lead + first.at, speed: first.shot.speed, startsAhead: skip };
     return q.blow ? { framesToFire: lead + q.blow.start, speed: q.speed!, startsAhead: skip } : { framesToFire: lead, speed: INSTANT, startsAhead: skip };
   }
-  if (a.dive) return { framesToFire: leapFrames(a, SYSTEM.melee.tall, a.glide ? 0 : HOVER_HEIGHT), speed: INSTANT, startsAhead: skip };
+  if (a.dive) return { framesToFire: leapFrames(a, SYSTEM.melee.bladeTall, a.glide ? 0 : HOVER_HEIGHT), speed: INSTANT, startsAhead: skip };
   if (a.blow) return limp && a.glide?.toward === "enemy" ? { framesToFire: a.blow.start, speed: a.glide.speed, startsAhead: a.blow.reach + a.glide.speed * (a.blow.start - a.glide.from) } : { framesToFire: a.blow.start, speed: INSTANT, startsAhead: skip };
   const s = a.spawns?.[0];
   if (!s) return { framesToFire: a.start, speed: INSTANT, startsAhead: skip };
   if (s.over) return { framesToFire: s.at + (s.over - SYSTEM.body.center) / s.shot.speed, speed: INSTANT, startsAhead: skip };
   const { kind, phases, child, relay, seek = 0, delay = 0, speed, grow } = s.shot;
-  if (kind === "lob") return { framesToFire: s.at + SYSTEM.shot.loft, speed: INSTANT, startsAhead: skip };
+  if (kind === "lob") return { framesToFire: s.at + SYSTEM.shot.lobFrames, speed: INSTANT, startsAhead: skip };
   if (phases?.some((p) => p.seek)) return { framesToFire: s.at + (limp ? 0 : phases.at(-1)!.from), speed: phases.at(-1)!.speed, startsAhead: skip };
   if (kind === "drone" && child?.dmg && !relay) {
-    const due = limp ? Math.min(delay, SYSTEM.shot.drone.eager) : delay;
+    const due = limp ? Math.min(delay, SYSTEM.shot.drone.limpDelay) : delay;
     return { framesToFire: s.at + due + seek / child.speed, speed: child.speed, startsAhead: seek + speed * due };
   }
   return { framesToFire: s.at, speed: Math.max(STILL_BELOW_SPEED, spreads(s.shot) ? grow! : speed), startsAhead: skip };
@@ -114,7 +114,7 @@ const staysOut = (a: ActionDef): boolean => a.spawns?.some((s) => ["drone", "fog
 
 const escortRangeOf = ({ glide: g }: ActionDef): number => (g?.toward === "ally" ? (g.to - g.from) * g.speed : INSTANT);
 
-const cancelsEarlyBy = (a: ActionDef): number => (!a.loop && gives(a) && doneAtOf(a) === firesAt(a) + 1 ? SYSTEM.input.poise : 0);
+const cancelsEarlyBy = (a: ActionDef): number => (!a.loop && gives(a) && doneAtOf(a) === firesAt(a) + 1 ? SYSTEM.input.firesAnywayWithin : 0);
 
 const hitsAllAround = (a: ActionDef): boolean => a.counter !== undefined || a.barrier?.around === true || (a.blow?.arc ?? 0) >= ALL_AROUND_ARC || a.spawns?.some((s) => s.shot.speed < STILL_BELOW_SPEED) === true;
 

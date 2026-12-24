@@ -172,7 +172,7 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
     run.frames = r.w.frame - first;
     const v = Math.hypot(me.x - x, me.z - z);
     run.walked += v;
-    if (me.mPhase) run.top = Math.max(run.top, v - meleeOf(me)!.pace * SYSTEM.melee.path.spare);
+    if (me.mPhase) run.top = Math.max(run.top, v - meleeOf(me)!.pace * SYSTEM.melee.path.overspeed);
     const done = act ? me.act === act && me.mHits > 0 : meleeOf(me) === target && me.mStage === end && me.mHits >= need;
     const over = blows.some((e) => e.s === target.id) && (done || act !== undefined);
     if (done || over) return run;

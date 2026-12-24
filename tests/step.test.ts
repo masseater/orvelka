@@ -31,12 +31,12 @@ describe("ステップ", () => {
     const rate = MACHINES[m]!.modes[0]!.speed;
     for (const high of [false, true]) for (const held of [false, true]) {
       const s = slip(m, held, { before: high ? HIGH : "" });
-      const want = (held ? T.far : T.reach) * stride * rate;
-      expect(Math.abs(s.step - want), `${s.step}`).toBeLessThan((T.speed * snap) / 2 + want * 0.05);
-      expect(s.speeds[0]!).toBeGreaterThan(T.speed * snap * rate * 0.95);
+      const want = (held ? T.heldDistance : T.distance) * stride * rate;
+      expect(Math.abs(s.step - want), `${s.step}`).toBeLessThan((T.kick * snap) / 2 + want * 0.05);
+      expect(s.speeds[0]!).toBeGreaterThan(T.kick * snap * rate * 0.95);
       expect(s.total).toBeGreaterThan(s.step);
       const after = s.speeds.slice(s.frames, s.frames + (high ? 99 : T.end - 1));
-      after.forEach((v, i) => expect(v / s.speeds[s.frames + i - 1]!, `${i}F`).toBeGreaterThan(1 - T.lose / ride - 0.002));
+      after.forEach((v, i) => expect(v / s.speeds[s.frames + i - 1]!, `${i}F`).toBeGreaterThan(1 - T.endLoss / ride - 0.002));
     }
   });
   test("動きながら踏むと、どの向きへも直前より速く出る。上限があり、ステップを続けて踏んでも速くならない", () => {
@@ -53,13 +53,13 @@ describe("ステップ", () => {
       return out;
     };
     MACHINES.forEach(({ name, legs: { snap }, modes }, m) => {
-      const [least, most] = [T.speed, T.most].map((v) => v * snap * modes[0]!.speed) as [number, number];
+      const [least, most] = [T.kick, T.kickMax].map((v) => v * snap * modes[0]!.speed) as [number, number];
       for (const way of ["6 5 6", "8 5 8", "4 5 4"]) {
         const [[was, first]] = firsts(m, `6C 6 6C 6*20 5 ${way}`) as [[number, number]];
         expect(was, name).toBeGreaterThan(1);
-        expect(first, `${name} ${way}`).toBeCloseTo(Math.max(least, Math.min(was * T.carry, most)), 9);
+        expect(first, `${name} ${way}`).toBeCloseTo(Math.max(least, Math.min(was * T.carryOver, most)), 9);
       }
-      const chain = firsts(m, `5*4 ${["6", "8", "4", "2"].map((d) => `${d} 5 ${d} 5*${T.again}`).join(" ")}`);
+      const chain = firsts(m, `5*4 ${["6", "8", "4", "2"].map((d) => `${d} 5 ${d} 5*${T.repeatAfter}`).join(" ")}`);
       expect(chain.map(([, first]) => first), name).toEqual([least, least, least, least].map((v) => expect.closeTo(v, 9)));
     });
   });
@@ -94,7 +94,7 @@ describe("ステップ", () => {
     expect(steps(`6 5 ${again}`).length).toBe(1);
     const [first, second] = steps(`6 5 ${"6 5 ".repeat(PAUSE)}`);
     expect(second! - first!).toBeGreaterThanOrEqual(PAUSE);
-    for (const way of ["4 5 4", "8 5 8", "2 5 2"]) expect([way, steps(`6 5 6*2 5*${T.again} ${way} 5*${T.again} 6 5 6 5*4`).length]).toEqual([way, 3]);
+    for (const way of ["4 5 4", "8 5 8", "2 5 2"]) expect([way, steps(`6 5 6*2 5*${T.repeatAfter} ${way} 5*${T.repeatAfter} 6 5 6 5*4`).length]).toEqual([way, 3]);
     for (const between of ["5C 5 5C 5*8", "5C*3 5*2", "5A 5*3", "5B 5*12"]) expect([between, steps(`6 5 6*2 5*${SHORT.frames} ${between} 6 5 6 5*4`, 30).length]).toEqual([between, 2]);
   });
   test("出なかったステップは、あとから出てこない。同時に押したジャンプは出る", () => {
@@ -114,8 +114,8 @@ describe("ステップ", () => {
     };
     for (const wait of [2, 8, SHORT.frames - 4]) {
       const [before, after] = leap(wait);
-      expect(before).toBeGreaterThan(T.hold * 0.9);
-      expect(Math.abs(after / before - T.leap), `${wait}F`).toBeLessThan(0.06);
+      expect(before).toBeGreaterThan(T.holdSpeed * 0.9);
+      expect(Math.abs(after / before - T.jumpKeep), `${wait}F`).toBeLessThan(0.06);
     }
     expect(leap(PAUSE + 60)[1]).toBeLessThan(0.1);
   });

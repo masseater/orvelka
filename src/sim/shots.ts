@@ -17,7 +17,7 @@ export const homeOf = (s: Pick<Shot, "spec" | "age">): number => phaseOf(s)?.hom
 export function stoke(s: Flight): boolean {
   const p = phaseOf(s);
   if (!p) return false;
-  const k = 1 + (p.speed / len3(s.vx, s.vy, s.vz) - 1) * SYSTEM.shot.surge;
+  const k = 1 + (p.speed / len3(s.vx, s.vy, s.vz) - 1) * SYSTEM.shot.phaseSurge;
   s.vx *= k;
   s.vy *= k;
   s.vz *= k;
@@ -99,7 +99,7 @@ function barrel(w: World, f: Fighter, o: Pose, from: Point): Point {
   const root = muzzle(o, [from[0], up, 0]);
   const tip = muzzle(o, [from[0], up, from[2]]);
   const wide = Math.abs(from[0]);
-  const clear = wide + SYSTEM.shot.shy;
+  const clear = wide + SYSTEM.shot.wingGap;
   const wing = clear > SYSTEM.body.radius ? segmentHit(w.stage, ...core, ...along(core, root, clear / wide)) : -1;
   let t = segmentHit(w.stage, ...root, ...tip);
   for (const v of w.fighters) {
@@ -108,7 +108,7 @@ function barrel(w: World, f: Fighter, o: Pose, from: Point): Point {
     const touch = Math.max(0, near.t - BODY / Math.max(0.001, Math.abs(from[2])));
     if (near.d <= BODY + wide && (t < 0 || touch < t)) t = touch;
   }
-  const at = wing >= 0 ? along(core, root, Math.max(0, wing * clear - SYSTEM.shot.shy) / wide) : t < 0 ? tip : along(root, tip, t);
+  const at = wing >= 0 ? along(core, root, Math.max(0, wing * clear - SYSTEM.shot.wingGap) / wide) : t < 0 ? tip : along(root, tip, t);
   return [at[0], o.y + from[1], at[2]];
 }
 
@@ -219,14 +219,14 @@ export function drop(w: World, t: Fighter, frames: number): Prey {
 
 function due(w: World, t: Fighter, from: Mark, pace: number): Prey {
   let at = preyOf(t);
-  for (let i = 0; i < 3; i++) at = drop(w, t, Math.min(SYSTEM.shot.loft, Math.round(len3(at.x - from.x, at.y + at.heart - from.y, at.z - from.z) / pace)));
+  for (let i = 0; i < 3; i++) at = drop(w, t, Math.min(SYSTEM.shot.lobFrames, Math.round(len3(at.x - from.x, at.y + at.heart - from.y, at.z - from.z) / pace)));
   return at;
 }
 
 function meet(w: World, g: Goal, frames: number): Prey {
   const t = limpOf(w, g);
   if (t) return drop(w, t, frames);
-  const lead = g.track ? frames * SYSTEM.shot.guess : 0;
+  const lead = g.track ? frames * SYSTEM.shot.leadShare : 0;
   return { x: g.x + g.vx * lead, y: g.y, z: g.z + g.vz * lead, heart: g.heart };
 }
 
@@ -242,11 +242,11 @@ function strike(w: World, f: Fighter, sp: Spawn, source: string, rate: number, g
 
 const curls = (s: ShotSpec): boolean => s.kind === "fin" || swarms(s);
 const dartOf = ({ phases }: ShotSpec): Phase | undefined => (phases?.some((p) => p.seek) ? phases.at(-1) : undefined);
-const eager = ({ kind, delay = 0, life }: ShotSpec): number => (kind === "drone" && delay < life ? Math.max(0, delay - DRONE.eager) : 0);
+const eager = ({ kind, delay = 0, life }: ShotSpec): number => (kind === "drone" && delay < life ? Math.max(0, delay - DRONE.limpDelay) : 0);
 
 function reachable(s: Pick<ShotSpec, "home" | "speed">, far: number): number {
   const q = Math.min(1, (far * s.home) / (2 * s.speed));
-  return atan2(q, Math.sqrt(1 - q * q)) * SYSTEM.shot.curl;
+  return atan2(q, Math.sqrt(1 - q * q)) * SYSTEM.shot.curlShare;
 }
 
 function arcRate(s: Flight, x: number, y: number, z: number): number {
@@ -289,7 +289,7 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
   let dy = 0;
   let dz = cos(yaw);
   let far = 0;
-  const { loft, brisk } = SYSTEM.shot;
+  const { lobFrames, lobFramesMin } = SYSTEM.shot;
   const t = limpOf(w, g);
   const dart = t && dartOf(s);
   const { speed } = dart ?? s;
@@ -320,7 +320,7 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
   }
   const shot = place(w, f, s, source, rate, { x: at[0], y: at[1], z: at[2] }, { target: g.slot, track: g.track ? 1 : 0, vx: dx * speed, vy: dy * speed, vz: dz * speed, age: dart?.from ?? (t ? eager(s) : 0) });
   if (s.kind === "lob") {
-    const T = t ? clamp(len2(g.x - at[0], g.z - at[2]) / s.speed / 2, brisk, loft) : loft;
+    const T = t ? clamp(len2(g.x - at[0], g.z - at[2]) / s.speed / 2, lobFramesMin, lobFrames) : lobFrames;
     const to = g.live ? meet(w, g, T) : { x: at[0] + sin(yaw) * 120, y: 0, z: at[2] + cos(yaw) * 120, heart: g.heart };
     const a = atan2(to.x - at[0], to.z - at[2]) + yawOff;
     const d = len2(to.x - at[0], to.z - at[2]);
@@ -462,7 +462,7 @@ function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, s
   };
 }
 
-export const tallOf = (s: ShotSpec): number => s.tall ?? SYSTEM.shot.wall;
+export const tallOf = (s: ShotSpec): number => s.tall ?? SYSTEM.shot.wallTall;
 
 function wallHit(o: Shot, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
   const sn = sin(o.length);
@@ -581,7 +581,7 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
     s.vz = cos(a) * flat;
   }
   if (turns(o, sp)) o.yaw = atan2(s.vx, s.vz);
-  const long = Math.min(SYSTEM.shot.laser, s.length + s.after + s.spec.speed);
+  const long = Math.min(SYSTEM.shot.laserLength, s.length + s.after + s.spec.speed);
   const tick = s.age % (s.spec.every ?? TICK) === 0;
   const near = ray(w, s, { x: s.x, y: s.y, z: s.z }, s.vy, long, tick);
   s.length = near.long;

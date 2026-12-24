@@ -93,7 +93,7 @@ function rush(w: World, q: Assist, f: Fighter, t: Fighter | undefined, hits: Hit
   }
   if (q.af < b.start && t && alive(t) && q.track) {
     q.yaw = turnTo(q.yaw, bearing(q, t), SWING.turn);
-    const close = clamp((len2(t.x - q.x, t.z - q.z) - s.approach! * R.near) / (b.start - q.af + 1), -SWING.back, b.lunge * SWING.lunge);
+    const close = clamp((len2(t.x - q.x, t.z - q.z) - s.approach! * R.near) / (b.start - q.af + 1), -SWING.backSpeed, b.lunge * SWING.lunge);
     q.vx = sin(q.yaw) * close;
     q.vz = cos(q.yaw) * close;
     q.vy = clamp((t.y - q.y) * SWING.climb, -SWING.climbMax, SWING.climbMax);

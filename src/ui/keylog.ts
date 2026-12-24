@@ -82,7 +82,7 @@ export class KeyLog {
       const from = joint?.to === s && this.clock - joint.at <= 1 ? joint.from : derived(card) || t === "super" ? this.since(1) : null;
       this.raise(card.def.label, card, from && (seam(from, card) ?? "on"), card.weapon === "chargeShot" || card.weapon === "chargeMelee" || card.weapon === "counter");
     } else if (t === "jump") {
-      const from = this.since(v === 1 || v === 2 ? SYSTEM.input.hopSure + 1 : 0);
+      const from = this.since(v === 1 || v === 2 ? SYSTEM.input.hopSettled + 1 : 0);
       if (v || from) this.raise(JUMP[v]!, null, from && "leave");
     } else if (COMMAND[t] && !(t === "morph" && !v) && !(t === "load" && v)) this.raise(COMMAND[t], null, this.since(0) && (t === "burst" || t === "load" ? "on" : "leave"), t === "step");
   }

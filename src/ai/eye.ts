@@ -118,7 +118,7 @@ function swingTimingOf(w: World, f: Fighter): SwingTiming {
   if (d) {
     const s = d.stages[f.mStage]!;
     const due = f.mPhase === 0 ? arrival(d, t ? len2(t.x - f.x, t.z - f.z) : d.stretch, 1, f.mPace) - Math.min(f.af, d.brace ?? 0) : s.start - f.af;
-    return { hitsIn: due, endsIn: due + (s.spawns ? leaveOf(s) : s.active), radius: s.path && f.mPhase ? SYSTEM.melee.path.near : s.reach };
+    return { hitsIn: due, endsIn: due + (s.spawns ? leaveOf(s) : s.active), radius: s.path && f.mPhase ? SYSTEM.melee.path.trackWithin : s.reach };
   }
   const b = f.act?.blow;
   return b ? { hitsIn: b.start - f.af, endsIn: b.start + b.active - f.af, radius: b.reach } : { hitsIn: 0, endsIn: f.act!.total - f.af, radius: 0 };

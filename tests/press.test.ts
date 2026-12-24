@@ -232,7 +232,7 @@ describe("着地の硬直の間に押した操作", () => {
 });
 
 describe("撃つ直前に押した移動", () => {
-  const { poise } = SYSTEM.input;
+  const { firesAnywayWithin: within } = SYSTEM.input;
   const dash = "4C 4 4C*4";
   const step = "6 5 6*4";
   const run = (c: MoveCard, left: number, keys: string) => {
@@ -256,11 +256,11 @@ describe("撃つ直前に押した移動", () => {
   test.each(cards.filter((c) => !lasts(c)).map((c) => [c.id, c] as const))("%s は、すぐにダッシュへ移りながら、決まったコマに出る", (_, c) => {
     const { out } = run(c, room(c), "5*3");
     expect(out).toBeGreaterThan(0);
-    for (const left of [1, 4, poise]) if (left <= room(c)) expect([left, run(c, left, dash)]).toMatchObject([left, { out, move: out - left + 1 }]);
-    if (room(c) > poise) expect(run(c, poise + 1, dash)).toMatchObject({ out: -1, move: out - poise, kept: !moves(c) || expect.any(Boolean) });
+    for (const left of [1, 4, within]) if (left <= room(c)) expect([left, run(c, left, dash)]).toMatchObject([left, { out, move: out - left + 1 }]);
+    if (room(c) > within) expect(run(c, within + 1, dash)).toMatchObject({ out: -1, move: out - within, kept: !moves(c) || expect.any(Boolean) });
   });
   test.each(cards.filter(lasts).map((c) => [c.id, c] as const))("動くと続かない %s は、ダッシュで止めれば、弾を使わない", (_, c) => {
-    for (const left of [1, poise]) if (left <= room(c)) expect(run(c, left, dash)).toMatchObject({ out: -1, kept: !moves(c) || expect.any(Boolean) });
+    for (const left of [1, within]) if (left <= room(c)) expect(run(c, left, dash)).toMatchObject({ out: -1, kept: !moves(c) || expect.any(Boolean) });
   });
   test("どの機体の主射も、ステップしながら出て、続けて押した次の主射も出る", () => {
     for (const c of cards.filter((q) => q.key === "main" && (q.def as ActionDef).move === "free")) {

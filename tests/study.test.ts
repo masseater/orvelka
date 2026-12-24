@@ -67,7 +67,7 @@ describe("対戦ログの解析", () => {
     const { legs } = study(played(DUEL, TURNS.length, (i) => [TURNS[i]!, NEUTRAL, NEUTRAL, NEUTRAL], { own: [0] })).seats[0]!;
     const steps = legs.filter((l) => l.way === "step");
     expect(steps.map((l) => l.same)).toEqual([true, false]);
-    for (const { kick, v } of steps) expect(v + kick).toBeGreaterThan(SYSTEM.step.hold * 0.9);
+    for (const { kick, v } of steps) expect(v + kick).toBeGreaterThan(SYSTEM.step.holdSpeed * 0.9);
   });
   test("過去の版の計算の上でも動くよう、最初の記録の版からある部品だけを読む", () => {
     const code = readFileSync(new URL("../tools/study/sheet.ts", import.meta.url), "utf8");

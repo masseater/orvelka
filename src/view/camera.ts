@@ -144,7 +144,7 @@ export class Follow {
     const c = this.cur;
     this.trail(f, f.grip?.how === "swing" ? holder : undefined);
     const spinning = f.mPhase === 1 && stageOf(f)?.path?.spin;
-    c.sail += (ease(f.fold / SYSTEM.morph.fold) - c.sail) * 0.14;
+    c.sail += (ease(f.fold / SYSTEM.morph.foldFrames) - c.sail) * 0.14;
     c.lay += (clamp(this.lay, 0, 1) - c.lay) * 0.16;
     const least = CAMERA.low - AFLOAT.low * c.sail;
     let yaw = f.yaw;

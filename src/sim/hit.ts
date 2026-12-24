@@ -107,7 +107,7 @@ export function pile(down: number, add: number, fells: Fells = "always"): number
 }
 
 const loft = (w: World, v: Fighter, frames: number): number =>
-  Math.sqrt(2 * R.knockGravity * Math.max(0, R.aloft.sink * frames - v.y + groundAt(w.stage, v.x, v.z, v.y))) - R.aloft.sink;
+  Math.sqrt(2 * R.knockGravity * Math.max(0, R.launched.sink * frames - v.y + groundAt(w.stage, v.x, v.z, v.y))) - R.launched.sink;
 
 export function hoist(w: World, by: Fighter, v: Fighter, frames: number): void {
   if (!limp(v) || v.yellow || v.hp <= 0) return;
@@ -222,12 +222,12 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     const far = !forced && !h.held && (!h.melee || h.remote);
     const push = soft ? (h.held ? R.push.beam : R.push.soft) : (!light && h.push) || R.push.knock;
     const lift = soft ? (h.held ? R.push.hover : R.push.softLift) : (!light && h.lift) || R.push.lift;
-    const pin = far ? h.pin ?? R.aloft.pin : 0;
-    setState(v, ST.knock, light ? Math.min(pin, R.aloft.pin) : h.pin ?? pin);
+    const pin = far ? h.pin ?? R.launched.pin : 0;
+    setState(v, ST.knock, light ? Math.min(pin, R.launched.pin) : h.pin ?? pin);
     v.hard = h.hit === "bounce" ? 2 : h.hit === "hard" || forced ? 1 : 0;
     v.vx = h.dirX * push;
     v.vz = h.dirZ * push;
-    v.vy = far ? Math.max(lift, loft(w, v, v.sd + R.aloft.spare)) : lift;
+    v.vy = far ? Math.max(lift, loft(w, v, v.sd + R.launched.spare)) : lift;
     v.grounded = 0;
   } else if (h.hit === "stun") {
     setState(v, ST.stun, h.pin ?? R.stun);
@@ -251,7 +251,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     const push = h.melee ? h.push : h.held ? R.push.beam : R.push.stagger;
     v.vx = h.dirX * push;
     v.vz = h.dirZ * push;
-    if (h.melee && h.lift >= SYSTEM.melee.raise) v.grounded = 0;
+    if (h.melee && h.lift >= SYSTEM.melee.liftsFrom) v.grounded = 0;
     v.vy = h.melee && !v.grounded ? h.lift : 0;
   }
   return "hit";
@@ -285,7 +285,7 @@ export function swingHit(w: World, o: Pose, by: Fighter, s: MeleeStage, hits: Hi
   const whirl = remote ? 0 : spinOf(w, by);
   const inside = (x: number, y: number, z: number, pad: number): number => {
     const d = len2(x - o.x, z - o.z);
-    if (d > reach + pad || Math.abs(y - o.y) > SYSTEM.melee.tall) return -1;
+    if (d > reach + pad || Math.abs(y - o.y) > SYSTEM.melee.bladeTall) return -1;
     return d > 4 && Math.abs(wrap(atan2(x - o.x, z - o.z) - o.yaw)) > s.arc ? -1 : d;
   };
   for (const v of w.fighters) {

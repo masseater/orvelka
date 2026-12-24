@@ -702,7 +702,7 @@ export class Sound {
       this.jets.set(h.slot, j);
     }
     const p = place(h.x, h.y, h.z);
-    const sail = f.fold / SYSTEM.morph.fold;
+    const sail = f.fold / SYSTEM.morph.foldFrames;
     const heat = Math.max(clamp(h.heat, 0, 1.25), sail * 0.6);
     const heft = weight(f);
     const jet = own ? JET.own : JET.other;
