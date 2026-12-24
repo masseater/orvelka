@@ -188,6 +188,7 @@ export const SYSTEM = {
     escapeLock: 28,
     escapeLift: 0.3,
     startLock: 14,
+    halt: 48,
     haste: 7,
   },
   charge: {

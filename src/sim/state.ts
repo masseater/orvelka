@@ -192,6 +192,8 @@ export interface World {
   timeLeft: number;
   over: number;
   winner: number;
+  halt: number;
+  haltBy: number;
   events: SimEvent[];
 }
 
@@ -236,7 +238,7 @@ export function createWorld(setup: MatchSetup): World {
   });
   const w: World = {
     frame: 0, seed: setup.seed | 0, stage, setup, fighters, shots: [], assists: [], gauge: [SYSTEM.teamGauge, SYSTEM.teamGauge],
-    timeLeft: setup.frames ?? SYSTEM.matchFrames, over: 0, winner: -1, events: [],
+    timeLeft: setup.frames ?? SYSTEM.matchFrames, over: 0, winner: -1, halt: 0, haltBy: -1, events: [],
   };
   for (const f of fighters) f.target = pickTarget(w, f, -1);
   return w;

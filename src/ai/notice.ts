@@ -134,8 +134,7 @@ export class Eyes {
     return { ...old, yaw: led ? now.yaw : old.yaw, shots: [...old.shots, ...now.shots], relays: [...old.relays, ...now.relays], crew: old.crew || now.crew, ray: ray && { ...ray, yaw: ray.yaw - turned } };
   }
 
-  watch(w: World, me: Fighter, skill: Skill, strain: number): Sight {
-    const now = w.frame;
+  watch(w: World, me: Fighter, skill: Skill, strain: number, now: number): Sight {
     const eyed = aimedAt(me);
     const view = look(w, me);
     const { views } = this;

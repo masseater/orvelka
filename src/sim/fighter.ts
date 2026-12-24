@@ -438,7 +438,7 @@ const NO_REFILL: ReadonlySet<string> = new Set(["spMelee", "chargeMelee"]);
 
 export function tryBurst(w: World, f: Fighter): boolean {
   const b = SYSTEM.ex;
-  if (f.burstLeft > 0 || f.st === ST.dead || f.st === ST.enter) return false;
+  if (w.halt > 0 || f.burstLeft > 0 || f.st === ST.dead || f.st === ST.enter) return false;
   const type = burstTypeOf(f);
   const escaping = isReacting(f);
   if (f.ex < 50 || (escaping && f.ex < type.escapeAt) || f.hp <= 0) return false;
@@ -468,6 +468,7 @@ export function tryBurst(w: World, f: Fighter): boolean {
   }
   cutHoming(w, f);
   emit(w, "burst", f, full ? 1 : 0, type.key);
+  if (!w.over) [w.halt, w.haltBy] = [b.halt, f.slot];
   return true;
 }
 const burstTypeOf = (f: Fighter) => BURSTS[f.burstType]!;
@@ -1235,9 +1236,9 @@ function updateBody(w: World, f: Fighter): void {
   }
 }
 
-export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
+export function heed(w: World, f: Fighter): void {
   const i = f.input;
-  if (f.st === ST.dead) return false;
+  if (f.st === ST.dead) return;
   if (i.searchHit) {
     f.target = pickTarget(w, f, f.target);
     emit(w, "search", f, 0, "", f.target);
@@ -1246,6 +1247,13 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
     f.order = i.y > 0 ? 1 : i.y < 0 ? 2 : i.x !== 0 ? 0 : 3;
     emit(w, "order", f, f.order);
   }
+  if (i.jumpEdge && isReacting(f)) f.rouse = SYSTEM.input.rouse;
+}
+
+export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
+  const i = f.input;
+  if (f.st === ST.dead) return false;
+  heed(w, f);
   const t = w.fighters.find((o) => o.slot === f.target);
   if (t && !alive(t)) {
     f.targetHold++;
@@ -1284,7 +1292,6 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
     if (f.comboAge > R.flinchFrames) f.flinch = 0;
   }
   if (!isReacting(f)) f.rouse = 0;
-  else if (i.jumpEdge) f.rouse = SYSTEM.input.rouse;
   else if (f.rouse > 0 && !(i.btn & BTN.jump)) f.rouse--;
   if (f.stop > 0) {
     f.stop--;
