@@ -4,7 +4,7 @@ import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
 import { lockOn } from "../src/sim/shots.ts";
 import { ST, type Fighter, type World, isReacting, meleeOf } from "../src/sim/state.ts";
 import { type ActionDef, BURSTS, CARDS, MACHINES, type MoveCard, derived, isMelee, machineIndex, meleeBy } from "../src/tuning.ts";
-import { parse, ready, rig, struck } from "./drive.ts";
+import { enter, parse, ready, rig, struck } from "./drive.ts";
 import { type Field, Hand, PLAYS, act, armsOf, either, openings, slackOf, suits, type Play, type Tale } from "./hands.ts";
 
 const SIGHT = 16;
@@ -219,6 +219,22 @@ describe("相方と同じ敵を攻めるとき", () => {
     const fell = r.log.findIndex((e) => e.t === "forced" && e.a === foe.slot);
     const cut = r.log.slice(0, fell).filter((e) => e.t === "hit" && e.a === foe.slot && e.b === me.slot);
     expect([r.log[fell]?.b, cut.length > 0]).toEqual([MATE, true]);
+  });
+  const carries = [...CARDS.values()].filter(({ machine, def }) => !MACHINES[machine]!.draft && isMelee(def) && def.stages.some((s) => s.grip));
+  it.each(carries.map((c) => [c.id, c] as const))("%s: 掴んだ敵が、相方の弾を受けて手からこぼれても、連打を続ければ落ちるまで続く", (_, c) => {
+    const felled = (after: number): boolean => {
+      const r = rig([c.machine, 0, 5, null], { dist: 24 });
+      const [me, mate, foe] = r.w.fighters as [Fighter, Fighter, Fighter];
+      const keys = parse(enter(me, c));
+      const mash = parse("5B*4 5*5");
+      let held = 0;
+      for (let t = 0; t < 420 && !foe.yellow && (held < after || isReacting(foe)); t++) {
+        r.step([keys[t] ?? mash[t % mash.length]!, NEUTRAL, NEUTRAL, NEUTRAL]);
+        if (foe.gripBy === me.slot && ++held === after) struck(r.w, foe, mate, "stagger", 1, 0, false, 0, { down: 1.7 });
+      }
+      return foe.yellow > 0;
+    };
+    expect([1, 6, 12, 18, 26].filter((after) => !felled(after)).map((after) => `掴んでから ${after}F`)).toEqual([]);
   });
   it("相方が掴んでいる敵は、自分が覚醒技を出しても、相方の手から離れない", () => {
     const r = rig([machineIndex("halyard"), machineIndex("harpoon"), machineIndex("ballast"), null], { dist: 24 });

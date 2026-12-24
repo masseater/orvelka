@@ -725,9 +725,11 @@ const settling = (f: Fighter, way: PathKind): ((k: number) => number) => (f.mSta
 
 function ride(w: World, f: Fighter, d: MeleeDef, whole: Leg, at: number, past: number): void {
   const s = d.stages[f.mStage]!;
-  const freed = f.af > at ? whole.freed : undefined;
-  const leg = freed ?? whole;
   const t = bySlot(w, f.mark);
+  const holding = w.fighters.some((v) => v.gripBy === f.slot);
+  const spilled = !holding && (f.af > at ? s.grip !== undefined && f.mHits > 0 : whole.freed !== undefined);
+  const freed = f.af > at || spilled ? whole.freed : undefined;
+  const leg = freed ?? whole;
   if (freed && f.af === at + 1) {
     if (t) see(f, t);
     f.mTurn = atan2(f.x - f.aimX, f.z - f.aimZ);
@@ -736,13 +738,14 @@ function ride(w: World, f: Fighter, d: MeleeDef, whole: Leg, at: number, past: n
     f.mLift = 0;
   }
   const clock = (k: number): number => (k < at ? ((k - at) * s.start) / at : ((k - at) * leaveOf(s)) / (past - at));
-  if (leg.hit + clock(f.af) >= leg.rows.at(-1)![0]) {
+  if ((spilled && f.af > at) || leg.hit + clock(f.af) >= leg.rows.at(-1)![0]) {
     drag(f, SYSTEM.melee.brake);
     const { gravity, sink } = climbOf(spec(f), f.mode);
     f.vy = f.grounded ? 0 : leg.last ? Math.max(-sink, f.vy - gravity) : f.vy * SYSTEM.melee.sink;
     return;
   }
   if (f.af <= at && f.actTrack && t && alive(t) && t.gripBy !== f.slot) see(f, t);
+  if (spilled) f.mTurn = atan2(f.x - f.aimX, f.z - f.aimZ);
   const now = spotAt(w, f, leg, clock(f.af));
   steer(w, f, leg, clock(f.af + 1));
   const next = spotAt(w, f, leg, clock(f.af + 1));
@@ -756,7 +759,7 @@ function ride(w: World, f: Fighter, d: MeleeDef, whole: Leg, at: number, past: n
   if (v > most) drag(f, most / v);
   for (let i = 0, n = strideOf(w, f); n > most && i < PATH.halve; i++, n = strideOf(w, f)) drag(f, most / n);
   if (f.vy > 0.02) f.grounded = 0;
-  const ahead = t?.gripBy === f.slot || (f.af > at && ONWARD.has(s.path!.way));
+  const ahead = holding || (f.af > at && ONWARD.has(s.path!.way));
   const [dx, dz] = ahead ? [f.vx, f.vz] : [f.aimX - f.x, f.aimZ - f.z];
   if (len2(dx, dz) <= (ahead ? 1 : PATH.blind)) return;
   const to = atan2(dx, dz);
