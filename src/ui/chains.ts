@@ -136,7 +136,7 @@ function laneSvg(lane: Lane, i: number, at: number, score: Score): string {
   const { card, press, form, top, tall, lines } = lane;
   const own = at === i + 1;
   const y = top + tall / 2;
-  return `<g${cls("arm", own && "on", at > 0 && !own && "off")} data-i="${i + 1}"><rect class="hit" x="-10" y="${top.toFixed(1)}" width="${SIZE.wide + 10}" height="${tall.toFixed(1)}"/>${own ? `<path class="pick" d="${box(-10, y - 24, score.x - 2, 48)}"/>` : ""}
+  return `<g${cls("arm", own && "on", at > 0 && !own && "off")} data-i="${i + 1}"><rect class="hit" x="-10" y="${top.toFixed(1)}" width="${SIZE.wide + 10}" height="${tall.toFixed(1)}"/>${own ? `<path class="pick" d="${box(-10, y - 24, score.x + 8, 48)}"/>` : ""}
 <text class="press" x="0" y="${(y + 7).toFixed(1)}">${press}</text><g class="sign" transform="translate(${SIZE.sign + 15} ${y.toFixed(1)})">${signPaths(card.def)}</g><text class="name" x="${SIZE.label}" y="${(y + 7).toFixed(1)}">${card.def.label}</text>${form ? tagSvg(SIZE.label + wide(card.def.label) * SIZE.name + 12, y, form) : ""}
 ${lines.map((l) => lineSvg(l, score)).join("")}</g>`;
 }

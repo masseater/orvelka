@@ -125,6 +125,7 @@ const audit = () => {
     for (const [p, a] of all) if (a.left < edge.left - 1 || a.right > edge.right + 1 || a.top < edge.top - 1 || a.bottom > edge.bottom + 1) bad.push(`図の外 ${p}`);
     if (box(panel.querySelector("header")).bottom > edge.top + 1 || edge.bottom > box(panel.querySelector(".part")).top + 1) bad.push("図が上下の説明に重なる");
     for (const e of panel.querySelectorAll(".part li, .part h3 + p, .pace")) if (text(e).bottom > box(root.querySelector(".help")).top + 1) bad.push(`下の案内に当たる ${name(e)}`);
+    for (const e of panel.querySelectorAll("header p")) if (text(e).bottom > edge.top + 1 || [...panel.querySelectorAll(".spacing > *")].some((q) => hit(text(e), box(q)))) bad.push(`上の説明が図に当たる ${name(e)}`);
     if (text(panel.querySelector("h1 span")).right > box(panel.querySelector("h1 .less")).left) bad.push(`名前が矢印に当たる ${name(panel.querySelector("h1"))}`);
   }
   const parts = [...sheet.children].filter((e) => seen(e) && e.textContent.trim());
