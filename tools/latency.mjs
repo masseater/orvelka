@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { launch } from "./browser.mjs";
+import { URL } from "./driver.mjs";
 const out = process.argv[2];
-const URL = process.env.URL ?? "http://localhost:5199/";
 const CASES = [["歩く", ["KeyD"]], ["ジャンプ", ["Space"]], ["射撃", ["KeyJ"]], ["格闘", ["KeyK"]], ["狙う敵の変更", ["KeyL"]], ["サブ射撃", ["KeyU"]]];
 const browser = await launch(["--force-color-profile=srgb"]);
 const shots = async (keys) => {

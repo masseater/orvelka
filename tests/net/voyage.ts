@@ -43,19 +43,16 @@ export function alike(crew: Sailor[], mends = false): void {
   for (const c of crew) expect({ turn: c.room.table!.turn, host: c.room.host, members: c.room.table!.members }).toEqual({ turn: crew[0]!.room.table!.turn, host: crew[0]!.room.host, members: crew[0]!.room.table!.members });
 }
 
-export const autos = (c: Sailor, slot: number): number => {
+const tally = (c: Sailor, slot: number, counts: (said: number, run: number) => boolean): number => {
   const b = c.bouts.at(-1)!;
   let n = 0;
-  for (let f = 0; f < b.final; f++) if (b.tape[slot]!.at(f) >= AUTO) n++;
+  for (let f = 0; f < b.final; f++) if (counts(b.said[slot]!.at(f), b.tape[slot]!.at(f))) n++;
   return n;
 };
 
-export const dropped = (c: Sailor, slot: number): number => {
-  const b = c.bouts.at(-1)!;
-  let n = 0;
-  for (let f = 0; f < b.final; f++) if (b.said[slot]!.at(f) >= 0 && b.said[slot]!.at(f) !== b.tape[slot]!.at(f)) n++;
-  return n;
-};
+export const autos = (c: Sailor, slot: number): number => tally(c, slot, (_, run) => run >= AUTO);
+
+export const dropped = (c: Sailor, slot: number): number => tally(c, slot, (said, run) => said >= 0 && said !== run);
 
 export const united = (crew: Sailor[]): boolean => {
   const [host, ...rest] = crew.filter((c) => c.room.hosting);

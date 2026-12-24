@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { packWords } from "../src/app/words.ts";
 import { launch } from "./browser.mjs";
-import { URL, open, runAll } from "./driver.mjs";
+import { URL, must, open, runAll } from "./driver.mjs";
 import { differs } from "./rerun.mjs";
 
 const only = process.argv[2]?.split(",");
@@ -9,9 +9,6 @@ const SIZES = (process.argv[3] ?? "1280x595,1280x720,1024x768,1920x950,820x1100"
 const KEY = "orvelka.save.v1";
 const MECH = /\.bin$/;
 const browser = await launch();
-const must = (ok, why) => {
-  if (!ok) throw new Error(why);
-};
 const textOf = async (page, act) => {
   const [file] = await Promise.all([page.waitForEvent("download"), act()]);
   const chunks = [];

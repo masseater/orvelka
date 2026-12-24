@@ -1,6 +1,6 @@
 import { launch } from "./browser.mjs";
+import { URL } from "./driver.mjs";
 
-const URL = process.env.URL ?? "http://localhost:5199/";
 const [secs = "90", query = "auto=tag&seed=7&cpu=1"] = process.argv.slice(2);
 const LIMIT = { capacity: 0.5, drift: 0.12, quiet: 0.02, rest: 0.1, nodes: 400 };
 const browser = await launch(["--autoplay-policy=no-user-gesture-required"]);

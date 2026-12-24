@@ -1,4 +1,5 @@
 import type { Ears, Probe, Wire } from "../../src/net/wire.ts";
+import { nextRandom } from "../../src/sim/math.ts";
 
 export interface Weather {
   delay: number;
@@ -24,7 +25,7 @@ const RETRY = { first: 400, most: 3000 };
 export class Sea {
   now = 0;
   private n = 0;
-  private seed: number;
+  private readonly dice: { seed: number };
   private letters: Letter[] = [];
   private readonly ports = new Map<string, { ears: Ears; mates: Set<string>; life: number }>();
   private readonly weather = new Map<string, Weather>();
@@ -39,16 +40,12 @@ export class Sea {
   readonly base: Weather;
 
   constructor(seed: number, base: Weather) {
-    this.seed = seed >>> 0 || 1;
+    this.dice = { seed: seed || 1 };
     this.base = base;
   }
 
   random(): number {
-    this.seed = (this.seed + 0x6d2b79f5) >>> 0;
-    let t = this.seed;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return nextRandom(this.dice);
   }
 
   at(time: number, run: () => void): void {

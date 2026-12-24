@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { launch } from "./browser.mjs";
-import { open, runAll } from "./driver.mjs";
+import { must, open, runAll } from "./driver.mjs";
 import { Harbor } from "./harbor.mjs";
 import { differs } from "./rerun.mjs";
 import { serve } from "./serve.mjs";
@@ -54,10 +54,6 @@ async function fleetOf(opened) {
   const { urls } = await harbor.moor(8);
   return { opened, harbor, rush: 1, route: ["**/src/net/relays.ts*", (r) => r.fulfill({ contentType: "text/javascript", body: `export const RELAYS = ${JSON.stringify(urls)};` })] };
 }
-
-const must = (ok, why) => {
-  if (!ok) throw new Error(why);
-};
 
 const haste = (rush) => `(() => {
   const real = performance.now.bind(performance);
