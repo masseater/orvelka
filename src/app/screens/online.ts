@@ -20,6 +20,7 @@ const NAME = 8;
 const KANA = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポァィゥェォッャュョヴー";
 const SPELL = `${KANA}ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789`;
 const SIDES = ["1組", "2組"];
+const CLOSING = "ほかの人の決着を待っている";
 
 const CUT: Record<Exclude<Trouble, "relay" | "nobody">, (who: string) => string> = { own: (who) => `この PC の回線が、${who}との通信を通さない`, far: (who) => `${who}の回線が、通信を通さない`, direct: (who) => `${who}とつながらない` };
 const SWAP: readonly [Icon, string] = ["swap", "別の回線に替える"];
@@ -92,19 +93,19 @@ const topOf = (name: string, party: Party, code = ""): string => `<h1 class="dra
 
 function seeking(app: App, party: Party): Spec {
   const { stage, trouble, room, code, sighted } = party;
-  const go = (label: string, act: () => void): Row => ({ id: "go", label, act });
-  const cancel: Row = { id: "cancel", label: "やめる", act: () => app.leaveRoom() };
-  const reload = go("ページを読み直す", () => app.desk.reload());
+  const cure = (label: string, act: () => void): Row => ({ id: "cure", label, act });
+  const cancel: Row = { id: "go", label: "やめる", act: () => app.leaveRoom() };
+  const reload = cure("ページを読み直す", () => app.desk.reload());
   if (stage === "failed") return { title: "ヘヤ", body: banner("cut", "通信の部品を読み込めない"), rows: [reload, cancel] };
   if (stage === "refused") {
     return room!.refused === "full"
-      ? { title: "ヘヤ", body: banner("warn", "部屋が満員"), rows: [go("もう一度入る", () => {
+      ? { title: "ヘヤ", body: banner("warn", "部屋が満員"), rows: [cure("もう一度入る", () => {
         app.leaveRoom();
         app.enterRoom(code, false);
       }), cancel] }
       : { title: "ヘヤ", body: banner("warn", "ゲームの版が、部屋の人と違う", [["swap", "両方のページを読み直す"]]), rows: [reload, cancel] };
   }
-  const way: Row[] = !trouble || trouble === "relay" ? [] : trouble === "nobody" ? [go("この番号で部屋を開く", () => party.found())] : [invite(app, party)];
+  const way: Row[] = !trouble || trouble === "relay" ? [] : trouble === "nobody" ? [cure("この番号で部屋を開く", () => party.found())] : [invite(app, party)];
   return { title: "ヘヤ", body: `${seekHtml(stage === "reaching" || sighted ? "つないでいる" : trouble === "nobody" ? "開くのを待っている" : "部屋を探している")}${trouble ? cutHtml(trouble, "部屋の人") : ""}`, rows: [...way, cancel] };
 }
 
@@ -163,7 +164,7 @@ function sitDown(party: Party, t: Table): void {
 function readyRow(app: App, party: Party, room: Room, t: Table): Row {
   const { lots } = app;
   const go = { id: "go", go: true, ...(app.form.me === ANY && party.hands.length === 1 ? { panel: () => drawnPanel(app, "me", (i) => armsPanel(i, keyOf(app))) } : {}) } as const;
-  if (t.bout) return party.playing ? { ...go, label: "シアイ ヘ", off: "用意をしている" } : { ...go, label: "シアイ ヲ ミル", act: () => party.watchBout() };
+  if (t.bout) return !party.playing ? { ...go, label: "シアイ ヲ ミル", act: () => party.watchBout() } : room.bout?.over ? { ...go, label: "ジュンビ", off: CLOSING } : { ...go, label: "シアイ ヘ", off: "用意をしている" };
   if (sideOf(party) < 0) {
     if (room.me!.hands.some((h) => !h.rests)) return { ...go, label: "ジュンビ", off: "席が空くのを待っている" };
     return { ...go, label: vacant(t).length ? "セキ ニ ツク" : "セキ ヲ マツ", act: () => sitDown(party, t) };
@@ -274,7 +275,8 @@ function rows(app: App, party: Party): Row[] {
   const t = r?.table;
   const back: Row = { id: "room", label: "部屋へ戻る", act: () => app.leave("room") };
   const side = sideOf(party);
-  if (!r?.me || !t || t.bout || side < 0) return [back];
+  if (!r?.me || !t || side < 0) return [back];
+  if (t.bout) return [{ id: "again", label: "もう一度戦う", off: CLOSING }, back];
   const said = (...text: string[]): string => [...text, soon(party)].filter(Boolean).join("　");
   if (party.ready) {
     const late = [...new Set(t.seats.flatMap((q) => (q.no !== null && !q.ready ? [q.no] : [])))];

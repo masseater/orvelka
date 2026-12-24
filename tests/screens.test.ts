@@ -534,6 +534,26 @@ describe("部屋で待つ時間", () => {
   });
 });
 
+describe("部屋が見つかるまで", () => {
+  it("開くのを待っていた人が部屋に入ると、準備の行を選んでいる", async () => {
+    const s = new Stage(shows, () => 0.9);
+    s.menu.put([home(s)]);
+    s.enterRoom("ABCDEF", false);
+    const chosen = async (n: number): Promise<string[]> => {
+      for (let i = 0; i < n; i++) {
+        await Promise.resolve();
+        s.tick([]);
+      }
+      return s.menu.spec!.rows.map((r) => (r === s.menu.row ? `[${r.label}]` : r.label)).slice(0, 2);
+    };
+    expect(await chosen(3)).toEqual(["[やめる]"]);
+    expect(await chosen(220)).toEqual(["この番号で部屋を開く", "[やめる]"]);
+    const z = new Sailor(s.sea, "z", { opens: true, ready: false });
+    s.sea.connect("me", z.id);
+    expect(await chosen(30)).toEqual(["[ジュンビ]", "機体"]);
+  });
+});
+
 describe("部屋の席", () => {
   it("見学から戻るときは、空席があれば座り、なければ空くのを待つ", async () => {
     const s = new Stage(shows, () => 0.9);
@@ -637,6 +657,22 @@ describe("部屋でのランダム", () => {
     for (const [me, mate] of crews) expect(me).not.toBe(mate);
     s.menu.put([result(s, { ...outcomes[0]!, cfg: s.bouts.at(-1)! })]);
     expect(row(s, "again").value!()).toBe(["次は1組", ...seated(s)].join("　"));
+  });
+
+  it("ほかの人の決着を待つあいだは、結果でも部屋でも、次の試合の行を選んだまま、理由を出して待つ", async () => {
+    const s = await enter();
+    s.party!.wish({ do: "ready", ready: true });
+    wait(s);
+    s.menu.put([result(s, { ...outcomes[0]!, cfg: s.bouts.at(-1)! })]);
+    const off = "ほかの人の決着を待っている";
+    expect(s.menu.row).toMatchObject({ id: "again", label: "もう一度戦う", off });
+    s.menu.put([room(s)]);
+    expect(s.menu.row).toMatchObject({ id: "go", label: "シアイ ヘ", off: "用意をしている" });
+    s.party!.room!.loaded(s.party!.plan!.id);
+    wait(s);
+    Object.defineProperty(s.party!.room!.bout, "over", { value: true });
+    s.menu.refresh();
+    expect(s.menu.row).toMatchObject({ id: "go", label: "ジュンビ", off });
   });
 
   it("一覧を開いて見比べているあいだは、部屋の人の画面の機体を替えない", async () => {
