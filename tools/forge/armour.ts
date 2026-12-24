@@ -31,6 +31,9 @@ type Edge = [number, number, number?];
 export const twin = (list: readonly (readonly [number, number, number?])[]): Edge[] => [...list.map((q): Edge => [q[0], q[1], q[2] ?? 0]), ...list.map((q, i): Edge => [-q[0], q[1], list[i - 1]?.[2] ?? 0]).reverse()];
 export const plates = (c: number, ...list: readonly Cage[]): Solid => add(...list.map((q) => plated(q, c)));
 export const nuts = (c: Cage, pick: V3, w: number, r = 0.045): Solid => fine(paint(add(...corners(c, pick, w).map((q) => lie(hexNut(r), q))), steel), 0);
+export const split = (c: Cage, x: number, gap = 0.05): Cage[] => cleave(c, [1, 0, 0, x], gap);
+export const rod = (list: readonly (readonly [y: number, r: number])[], ink: number, n = 8): Cage => ribbed3(list.map(([at, r]) => ({ at, p: Array.from({ length: n }, (_, i): V2 => [Math.sin(((i + 0.5) * 2 * Math.PI) / n) * r, Math.cos(((i + 0.5) * 2 * Math.PI) / n) * r]) })), "y", ink);
+export const opposite = <T extends ReturnType<typeof tag>>(m: T): T => ({ ...m, at: [-m.at[0], m.at[1], m.at[2]], n: [-m.n[0], m.n[1], m.n[2]] });
 export const lit = (slot: Parameters<typeof slit>, ...spot: Parameters<typeof seat>): Solid => lie(slit(...slot), seat(...spot));
 export const vent = (slot: Parameters<typeof louvre>, ...spot: Parameters<typeof seat>): Solid => lie(louvre(...slot), seat(...spot));
 export const jet = (c: Cage, pick: V3, r: number, u = 0, v = 0): Solid => {

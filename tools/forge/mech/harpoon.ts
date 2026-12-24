@@ -1,10 +1,10 @@
-import { all, along, burner, core, facing, lit, nuts, steps, twin, vent } from "../armour.ts";
+import { all, along, burner, core, facing, lit, opposite, nuts, rod, split, steps, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
-import { type Cage, carve, chamfered, cleave, dent, dye, plated, ribbed3, shave, swollen, tag, through } from "../cage.ts";
+import { type Cage, carve, chamfered, cleave, dent, dye, plated, shave, swollen, tag, through } from "../cage.ts";
 import { HARD, M, hand, hub, piston } from "../kit.ts";
-import { type Solid, type V2, type V3, add, box, cyl, fine, move, paint, sym, turn } from "../sdf.ts";
+import { type Solid, type V3, add, box, cyl, fine, move, paint, sym, turn } from "../sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "../skeleton.ts";
-import { TAU, turnZ, turned } from "../turnery.ts";
+import { turnZ, turned } from "../turnery.ts";
 
 const { main, second: bone, accent: coal, frame, rubber, eye, heat, trim, gun } = M;
 
@@ -60,7 +60,6 @@ export default function harpoon(): Blueprint {
 
 type Cut = ReturnType<typeof through>;
 const rise = (x: number, y: number, k = 0.577): Cut => through([-k, 1, 0], [x, y, 0]);
-const split = (c: Cage, x: number, gap = 0.05): Cage[] => cleave(c, through([1, 0, 0], [x, 0, 0]), gap);
 
 const irons = (l: number, w: number, t = w * 0.34, c = 0.014): Solid => {
   const leaf = chamfered(carve({
@@ -73,7 +72,6 @@ const irons = (l: number, w: number, t = w * 0.34, c = 0.014): Solid => {
   }, main), c);
   return add(sym(add(plated(leaf, c * 0.6), plated(barb, c * 0.6))), move(paint(box(0.05, l * 0.36, t * 0.5, 0.01), eye), 0, l * 0.36, 0));
 };
-const rod = (list: readonly (readonly [y: number, r: number])[], ink: number, n = 8): Cage => ribbed3(list.map(([at, r]) => ({ at, p: Array.from({ length: n }, (_, i): V2 => [Math.sin(((i + 0.5) * TAU) / n) * r, Math.cos(((i + 0.5) * TAU) / n) * r]) })), "y", ink);
 
 function hips(b: Blueprint): void {
   abdomen(b, chamfered(carve({ front: twin([[0.7, 0.82], [0.78, 0.58], [0.6, 0.06], [0.42, -0.06]]), side: [[-0.2, 0.82], [0.64, 0.82], [0.84, 0.56, 0.3], [0.68, -0.06], [-0.2, -0.06]] }, coal), 0.045), main);
@@ -125,13 +123,12 @@ function chest(b: Blueprint): void {
   flanks(b, [[0.5, 0.3], [0.9, 0.3], [1.7, 1.2], [1.76, 1.7], [0.5, 1.7]], [[0.44, 0.3], [0.6, 1.7], [-0.7, 1.7], [-0.5, 0.3]], [0.26, 0.32, 5]);
 }
 
-const mirrored = (m: ReturnType<typeof tag>): ReturnType<typeof tag> => ({ ...m, at: [-m.at[0], m.at[1], m.at[2]], n: [-m.n[0], m.n[1], m.n[2]] });
 function back(b: Blueprint): void {
   const trunk = chamfered(carve({ front: twin([[0.7, 2.7], [1.5, 2.3], [1.5, 1.2], [0.6, 0.1]]), side: [[-0.4, 2.7], [-1.1, 2.7], [-1.5, 2], [-1.42, 0.8], [-0.96, 0.1], [-0.4, 0.1]] }, coal), 0.06);
   b.armor("chest", plated(trunk, 0.03), { mat: coal, name: "trunk" });
   const spine = chamfered(carve({ front: [[0.04, 2.3], [0.9, 3.0], [1.14, 2.84], [0.98, 1.7], [0.24, -0.5], [0.04, -0.5]], side: [[-1.2, 3], [-1.44, 3], [-1.9, 2, 0.1], [-1.86, 1], [-1.4, -0.5], [-1.2, -0.5]] }, main), 0.05);
   const [upper, lower] = steps(spine, 0.05, rise(0.04, 0.72));
-  b.armor("chest", sym(add(plated(facing(upper!, [0.1, 0.1, -1], 0.11, 0.045), 0.028), plated(dye(lower!, all, bone), 0.024), core(spine, 0.08))), { mat: main, name: "spine", marks: [mirrored(tag(upper!, [0.1, 0.1, -1], "num/w/08", 0.56))] });
+  b.armor("chest", sym(add(plated(facing(upper!, [0.1, 0.1, -1], 0.11, 0.045), 0.028), plated(dye(lower!, all, bone), 0.024), core(spine, 0.08))), { mat: main, name: "spine", marks: [opposite(tag(upper!, [0.1, 0.1, -1], "num/w/08", 0.56))] });
   const pod = chamfered(carve({ front: [[0.52, 1], [1.4, 1.2], [1.72, 0.6], [1.52, -0.2], [0.52, -0.2]], side: [[-0.9, 1.2], [-1.4, 1.2], [-2.4, 0.36], [-2.5, -0.02], [-1.2, -0.5]] }, coal), 0.055);
   b.armor("chest", sym(add(plated(facing(pod, [0, 0.7, -0.7], 0.1, 0.05, 0.8, 0.2), 0.028), vent([0.24, 0.24, 4, frame], pod, [0, 0.7, -0.7], 0, 0, -0.05))), { mat: coal, name: "pods" });
   for (const k of [1, -1]) burner(b, "chest", [1.0 * k, -0.6, -2.3], [0, -0.878, -0.479], 0.43, "back");

@@ -1,5 +1,5 @@
 import { aim } from "./kit.ts";
-import { type Knot, type Slice, type Solid, type V2, type V3, apart, fine, loft, strand, tube } from "./sdf.ts";
+import { type Knot, type Slice, type Solid, type V2, type V3, loft, strand } from "./sdf.ts";
 
 export interface Girth {
   y: number;
@@ -121,40 +121,6 @@ export const plank = (f: Form, o: Plank): Solid => loft("y", o.y.map((y): Slice 
   return { at: y, p: [...row(q), ...row(q - (o.t ?? 0.1)).reverse()] };
 }), { steps: 3, c: o.c ?? 0.02 });
 
-export interface Cover {
-  y: readonly number[];
-  from: Along;
-  to: Along;
-  out?: Along;
-  t?: number;
-  n?: number;
-  c?: number;
-  show?: "out" | "in";
-}
-
-export const skin = (f: Form, o: Cover): Solid => {
-  const n = o.n ?? 8, t = o.t ?? 0.12;
-  return loft("y", o.y.map((y): Slice => {
-    const a = pick(o.from, y), b = pick(o.to, y), q = pick(o.out, y);
-    const row = (d: number): [number, number, number][] => Array.from({ length: n + 1 }, (_, i) => {
-      const [u, v] = f.flat(y, a + ((b - a) * i) / n, d);
-      return [u, v, i === 0 || i === n ? 1 : 0];
-    });
-    return { at: y, p: [...row(q), ...row(q - t).reverse()] };
-  }), { steps: 3, c: o.show ? 0 : (o.c ?? 0.02), ...(o.show ? { veil: Array.from({ length: n * 2 + 2 }, (_, i) => (o.show === "out" ? i >= n : i <= n || i === n * 2 + 1)) } : {}) });
-};
-
-export const hem = (f: Form, o: Cover, r = 0.05, dense = 3): Solid => {
-  const t = o.t ?? 0.12, n = (o.n ?? 8) * 2, lo = o.y[0]!, hi = o.y.at(-1)!;
-  const rows = o.y.slice(1).flatMap((y, i) => Array.from({ length: dense }, (_, k) => o.y[i]! + ((y - o.y[i]!) * k) / dense)).concat(hi);
-  const at = (y: number, s: number): V3 => {
-    const a = pick(o.from, y), b = pick(o.to, y), [u, v] = f.flat(y, a + (b - a) * s, pick(o.out, y) - Math.min(t / 2, r * 0.7));
-    return [u, y, v];
-  };
-  const run = Array.from({ length: n + 1 }, (_, i) => i / n);
-  return tube([...run.map((s) => at(lo, s)), ...rows.slice(1).map((y) => at(y, 1)), ...run.slice(0, -1).reverse().map((s) => at(hi, s)), ...rows.slice(0, -1).reverse().map((y) => at(y, 0))], r);
-};
-
 export const hull = (f: Form, ys: readonly number[], out: Along = 0, n = 16, c = 0.03): Solid => loft("y", ys.map((y): Slice => ({
   at: y, p: Array.from({ length: n }, (_, i): [number, number, number] => {
     const [u, v] = f.flat(y, (i / n) * Math.PI * 2 - (i * 2 > n ? Math.PI * 2 : 0), pick(out, y));
@@ -174,80 +140,3 @@ export const vane = (f: Form, ys: readonly number[], a: Along, wide: number, inn
   const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = ((q[0] - p[0]) / l) * wide, v = ((q[1] - p[1]) / l) * wide;
   return { at: y, p: [[q[0] - v, q[1] + u, 1], [q[0] + v, q[1] - u, 1], [p[0] + v, p[1] - u, 1], [p[0] - v, p[1] + u, 1]] };
 }), { c });
-
-export interface Cushion {
-  y: readonly [number, number];
-  from: Along;
-  to: Along;
-  high?: number;
-  out?: Along;
-  corner?: number;
-  sharp?: number;
-  pucker?: number;
-  pitch?: number;
-}
-
-export interface Pad {
-  body: Solid;
-  at(u: number, v: number, lift?: number): V3;
-  wrap(u: readonly [number, number], v: readonly [number, number], lift?: number, t?: number): Solid;
-  seam(r?: number): Solid;
-}
-
-export function cushion(f: Form, o: Cushion): Pad {
-  const [lo, hi] = o.y, l = (hi - lo) / 2, mid = (hi + lo) / 2, high = o.high ?? 0.3, sharp = o.sharp ?? 4, r = Math.min(o.corner ?? 0.2, l), pitch = o.pitch ?? 0.2;
-  const swell = (s: number): number => Math.sqrt(Math.max(0, 1 - Math.abs(s) ** sharp));
-  const half = (y: number): number => (pick(o.to, y) - pick(o.from, y)) / 2, core = (y: number): number => (pick(o.to, y) + pick(o.from, y)) / 2;
-  const reach = (y: number): number => {
-    const a = f.flat(y, core(y) - half(y) / 2), b = f.flat(y, core(y)), c = f.flat(y, core(y) + half(y) / 2);
-    return Math.hypot(b[0] - a[0], b[1] - a[1]) + Math.hypot(c[0] - b[0], c[1] - b[1]);
-  };
-  const wide = (v: number, y: number): number => {
-    const d = Math.abs(v) * l - (l - r);
-    return d <= 0 ? 1 : Math.max(0.12, 1 - (r - Math.sqrt(Math.max(0, r * r - d * d))) / reach(y));
-  };
-  const edge = (s: number): number => {
-    const t = Math.min(1, Math.max(0, (Math.abs(s) - 0.35) / 0.5));
-    return t * t * (3 - 2 * t) * swell(s) ** 0.6;
-  };
-  const place = (u: number, v: number, lift: number, amp: number): V2 => {
-    const y = mid + v * l, w = half(y) * wide(v, y);
-    const fold = amp ? amp * (Math.cos((u * reach(y) * Math.PI * 2) / pitch) * edge(v) + Math.cos((v * l * Math.PI * 2) / pitch) * edge(u)) : 0;
-    return f.flat(y, core(y) + w * u, pick(o.out, y) + high * swell(u) * swell(v) + fold + lift);
-  };
-  const run = (n: number): number[] => Array.from({ length: n + 1 }, (_, i) => {
-    const s = (i / n) * 2 - 1;
-    return i === 0 || i === n ? s : s * 0.5 + 0.5 * Math.sin((s * Math.PI) / 2);
-  });
-  const sheet = (us: readonly number[], vs: readonly number[], lift: number, t: number, amp: number): Solid => {
-    const back = us.filter((_, i) => i % 3 === 0 || i === us.length - 1).reverse();
-    return loft("y", vs.map((v): Slice => ({
-      at: mid + v * l,
-      p: [...us.map((u, i): [number, number, number] => [...place(u, v, lift, amp), i === 0 || i === us.length - 1 ? 1 : 0]), ...back.map((u, i): [number, number, number] => [...inner(u, v, lift, t, amp), i === 0 || i === back.length - 1 ? 1 : 0])],
-    })), { steps: 1, c: 0 });
-  };
-  const inner = (u: number, v: number, lift: number, t: number, amp: number): V2 => {
-    if (t > 0) return place(u, v, lift - t, amp);
-    const y = mid + v * l;
-    return f.flat(y, core(y) + half(y) * wide(v, y) * u, pick(o.out, y) - 0.07);
-  };
-  const across = reach(mid), amp = o.pucker ?? 0;
-  const cells = (len: number, k: number, least: number): number => Math.max(least, Math.ceil((len / pitch) * k));
-  const near = amp ? sheet(run(cells(across * 2, 5, 12)), run(cells(l * 2, 5, 10)), 0, 0, amp) : sheet(run(12), run(10), 0, 0, 0);
-  const at = (u: number, v: number, lift = 0): V3 => {
-    const [x, z] = place(u, v, lift, 0);
-    return [x, mid + v * l, z];
-  };
-  return {
-    body: apart(near, sheet(run(8), run(7), 0, 0, 0), sheet(run(4), run(4), 0, 0, 0)),
-    at,
-    wrap: ([u0, u1], [v0, v1], lift = 0.012, t = 0.05) => {
-      const make = (n: number, m: number): Solid => sheet(Array.from({ length: n + 1 }, (_, i) => u0 + ((u1 - u0) * i) / n), Array.from({ length: m + 1 }, (_, i) => v0 + ((v1 - v0) * i) / m), lift + amp * 0.8, t + amp, 0);
-      return apart(make(18, 5), make(12, 3), make(6, 1));
-    },
-    seam: (q = 0.035) => {
-      const n = 14, m = 10, us = run(n), vs = run(m);
-      return fine(tube([...us.map((u) => at(u, -1)), ...vs.slice(1).map((v) => at(1, v)), ...us.slice(0, -1).reverse().map((u) => at(u, 1)), ...vs.slice(0, -1).reverse().map((v) => at(-1, v))], q), 1);
-    },
-  };
-}

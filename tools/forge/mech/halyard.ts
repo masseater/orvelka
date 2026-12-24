@@ -1,4 +1,4 @@
-import { all, along, burner, carried, core, facing, inset, lit, nuts, steps, strata, twin, vent } from "../armour.ts";
+import { all, along, burner, carried, core, facing, inset, lit, opposite, nuts, steps, strata, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, ribbed3, shave, swollen, tag, through, toward } from "../cage.ts";
 import { HARD, M, hand, hose, hub, piston } from "../kit.ts";
@@ -152,7 +152,6 @@ const board = (outline: readonly (readonly [number, number])[], ink: number, z =
   const y = outline.map((q) => q[1]), top = Math.max(...y), low = Math.min(...y);
   return chamfered(carve({ front: outline, side: [[z - t, top], [z + t, top], [z + t, low], [z - t, low]] }, ink), 0.04);
 };
-const mirrored = (m: ReturnType<typeof carried>): ReturnType<typeof carried> => ({ ...m, at: [-m.at[0], m.at[1], m.at[2]], n: [-m.n[0], m.n[1], m.n[2]] });
 function mainsail(b: Blueprint): void {
   const kite = board([[0.12, 0.3], [2, 2.7], [4.1, -4.2], [3.1, -7.6], [0.36, -2.3]], main);
   const both = (c: Cage, w: number): Cage => dent(dent(c, [0, 0, -1], inset(w, 0.045)), [0, 0, 1], inset(w, 0.045));
@@ -161,7 +160,7 @@ function mainsail(b: Blueprint): void {
   b.armor("sail", rigged(add(plated(head!, 0.028), plated(band!, 0.028), plated(foot!, 0.028), nuts(head!, [0, 0, -1], 0.26, 0.045), ...[head!, band!, foot!].map((c) => core(c, 0.05)))), { mat: main, h: 0.022, name: "panels" });
   const no = carried(tag(belly!, [0, 0, -1], "num/k/01", 1.05, -0.24, -0.06), [0, 1, 0], ABEAM, ROOT), sign = carried(tag(belly!, [0, 0, -1], "anchor/k", 1.05, -0.24, -0.06), [0, 1, 0], ABEAM, ROOT);
   b.armor("sailL", rigged(add(plated(belly!, 0.028), core(belly!, 0.05))), { mat: main, h: 0.022, name: "belly", marks: [no] });
-  b.armor("sailR", flip(rigged(add(plated(belly!, 0.028), core(belly!, 0.05)))), { mat: main, h: 0.022, name: "belly", marks: [mirrored(sign)] });
+  b.armor("sailR", flip(rigged(add(plated(belly!, 0.028), core(belly!, 0.05)))), { mat: main, h: 0.022, name: "belly", marks: [opposite(sign)] });
   const yard = chamfered(carve({ front: [[-0.41, -0.05], [2.17, 3.02], [2.29, 2.93], [-0.09, -0.3]], side: [[-0.26, -0.3], [0.24, -0.3], [0.1, 3.02], [-0.1, 3.02]] }, coal), 0.035);
   const mast = chamfered(carve({ front: [[-0.26, 0.4], [0.1, 0.4], [0.38, -2.4], [0.3, -3.3], [0.16, -3.3], [-0.04, -2.2]], side: [[-0.24, 0.4], [0.22, 0.4], [0.16, -3.3], [-0.12, -3.3], [-0.24, -2]] }, coal), 0.035);
   const batten = (s: number, l: number, from = -0.1): Solid => plated(chamfered(carve({ front: [[from, s + 0.55 * from - 0.1], [from, s + 0.55 * from + 0.09], [l, s + 0.55 * l + 0.05], [l + 0.1, s + 0.55 * l + 0.02], [l * 0.6, s + 0.33 * l - 0.1]], side: [[-0.2, 9], [0.17, 9], [0.17, -9], [-0.2, -9]] }, coal), 0.02), 0.012);
