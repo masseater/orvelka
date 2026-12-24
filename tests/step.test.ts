@@ -2,50 +2,45 @@ import { describe, expect, test } from "vitest";
 import { wrap } from "../src/sim/math.ts";
 import { ST, type Fighter } from "../src/sim/state.ts";
 import { CARDS, MACHINES, SYSTEM } from "../src/tuning.ts";
+import { slip } from "../tools/tuner/measure.ts";
 import { ready, type Rig, rig } from "./drive.ts";
 
-const M = SYSTEM.move;
-const HIGH = "5C*40 5*3";
+const T = SYSTEM.step;
 const field = (machine = 0, dist = 900): { r: Rig; me: Fighter } => {
   const r = rig([machine, null, 0, null], { dist });
   return { r, me: r.w.fighters[0]! };
 };
-const slip = (machine: number, script: string, before = ""): { far: number; boost: number; stepped: number } => {
-  const { r, me } = field(machine);
-  if (before) r.play([before]);
-  const [x, z, boost] = [me.x, me.z, me.boost];
-  let low = boost;
-  let stepped = 0;
-  r.play([`${script} 5*100`], 0, () => {
-    low = Math.min(low, me.boost);
-    if (me.st === ST.step) stepped++;
-  });
-  return { far: Math.hypot(me.x - x, me.z - z), boost: boost - low, stepped };
+const run = (script: string): number => {
+  const { r, me } = field();
+  const x = me.x;
+  let far = 0;
+  r.play([`${script} 5*40`], 0, () => { if (me.st === ST.step) far = me.x - x; });
+  return far;
 };
 const steps = (script: string, dist = 100): number[] => {
   const { r } = field(0, dist);
   r.play([script]);
   return r.log.filter((e) => e.t === "step" && e.a === 0).map((e) => e.f);
 };
+const SHORT = slip(0, false);
 
 describe("ステップ", () => {
-  test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s は、レバーを離すと約22m で止まり、入れたままだと少しだけ長く続く", (_, m) => {
-    for (const before of ["", HIGH]) {
-      const [short, long] = [slip(m, "6 5 6", before), slip(m, `6 5 6*${M.stepFrames + M.stepMore.frames}`, before)];
-      expect(short.far).toBeGreaterThan(20);
-      expect(short.far).toBeLessThan(before ? 33 : 24);
-      expect(long.far - short.far).toBeGreaterThan(8);
-      expect(long.far - short.far).toBeLessThan(15);
-      expect(long.stepped - short.stepped).toBe(M.stepMore.frames);
-      expect(long.boost).toBeGreaterThan(short.boost);
+  test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s は、離すと定義の短い距離、入れたままだと長い距離まで進み、勢いを残して流れる", (_, m) => {
+    for (const high of [false, true]) for (const held of [false, true]) {
+      const s = slip(m, held, high);
+      const want = held ? T.far : T.reach;
+      expect(Math.abs(s.step - want), `${s.step}`).toBeLessThan(T.speed / 2 + want * 0.05);
+      expect(s.speeds[0]!).toBeGreaterThan(T.speed * 0.95);
+      expect(s.total).toBeGreaterThan(s.step);
+      const after = s.speeds.slice(s.frames, s.frames + (high ? 99 : T.end - 1));
+      after.forEach((v, i) => expect(v / s.speeds[s.frames + i - 1]!, `${i}F`).toBeGreaterThan(1 - T.lose / MACHINES[m]!.inertia.ride - 0.002));
     }
   });
-  test("途中でレバーを離すか、別の向きへ入れると、そこから短く止まる", () => {
-    const [short, long] = [slip(0, "6 5 6").far, slip(0, "6 5 6*30 5").far];
-    for (const script of ["6 5 6*10", "6 5 6*10 8*4"]) {
-      const { far } = slip(0, script);
-      expect(far).toBeGreaterThan(short);
-      expect(far).toBeLessThan(long);
+  test("途中でレバーを離すか、別の向きへ入れると、長い距離まで行かずに終わる", () => {
+    const [short, long] = [run("6 5 6"), run("6 5 6*60")];
+    for (const script of ["6 5 6*11", "6 5 6*11 8*4"]) {
+      expect(run(script)).toBeGreaterThan(short);
+      expect(run(script)).toBeLessThan(long);
     }
   });
   test("延びているあいだに飛んでくる弾の誘導は切れない", () => {
@@ -53,7 +48,7 @@ describe("ステップ", () => {
     const cuts: number[] = [];
     r.play([`6 5 6*30`], 0, () => { if (me.st === ST.step && me.cut > 0) cuts.push(me.sf); });
     expect(cuts.length).toBeGreaterThan(0);
-    expect(Math.max(...cuts)).toBeLessThan(M.stepMore.from);
+    expect(Math.max(...cuts)).toBeLessThan(SHORT.frames);
   });
   test("機体の向きは変わらない。相手の方へ向き直るのは、攻撃を出したとき", () => {
     for (const [before, d] of [["6C 6 6C 6*12 5*2", "4"], ["2C 2 2C 2*12 5*2", "6"], ["4*20 5*2", "8"]] as const) {
@@ -61,7 +56,7 @@ describe("ステップ", () => {
       r.play([before]);
       const kept: number[] = [];
       r.play([`${d} 5 ${d}*20 5*10`], 0, () => { if (me.st === ST.step || me.st === ST.stepEnd) kept.push(me.yaw); });
-      expect(kept.length).toBeGreaterThan(M.stepFrames);
+      expect(kept.length).toBeGreaterThan(SHORT.frames);
       expect(new Set(kept).size).toBe(1);
       expect(Math.abs(wrap(kept[0]! - Math.PI))).toBeGreaterThan(before.startsWith("4*") ? 0.5 : 1);
     }
@@ -70,12 +65,12 @@ describe("ステップ", () => {
     const again = `${"6 5 ".repeat(8)}5`;
     expect(steps(`6 5 ${again}`).length).toBe(1);
     const [first, second] = steps(`6 5 ${"6 5 ".repeat(30)}`);
-    expect(second! - first!).toBeGreaterThanOrEqual(M.stepFrames + M.stepRest);
+    expect(second! - first!).toBeGreaterThanOrEqual(SHORT.frames + T.end);
     for (const way of ["4 5 4", "8 5 8", "2 5 2"]) expect([way, steps(`6 5 6*2 5*8 ${way} 5*8 6 5 6 5*4`).length]).toEqual([way, 3]);
     for (const between of ["5C 5 5C 5*8", "5C*3 5*2", "5A 5*3", "5B 5*12"]) expect([between, steps(`6 5 6*2 5*9 ${between} 6 5 6 5*4`, 30).length]).toEqual([between, 2]);
   });
   test("出なかったステップは、あとから出てこない。同時に押したジャンプは出る", () => {
-    expect(steps(`6 5 6*2 5*${M.stepFrames + M.stepRest - 8} 6 5 6 5*40`).length).toBe(1);
+    expect(steps(`6 5 6*2 5*${SHORT.frames + T.end - 8} 6 5 6 5*40`).length).toBe(1);
     const { r, me } = field(0, 100);
     r.play(["6 5 6*2 5*12 6 5 6C*4"]);
     expect(me.st).toBe(ST.rise);
@@ -88,8 +83,9 @@ describe("ステップ", () => {
       r.play(["C*6"], 0, () => { if (me.st === ST.rise && !v) v = Math.hypot(me.vx, me.vz); });
       return v;
     };
-    for (const wait of [2, 6, 10]) expect(leap(wait)).toBeGreaterThan(M.stepSpeed * 0.75);
-    expect(leap(40)).toBeLessThan(0.1);
+    for (const wait of [2, 6]) expect(leap(wait)).toBeGreaterThan(T.speed * T.leap * 0.98);
+    expect(leap(12)).toBeLessThan(leap(6));
+    expect(leap(60)).toBeLessThan(0.1);
   });
   test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の主射と前格闘を、当たる直前のステップで避けられる", (_, m) => {
     for (const key of ["main", "melee.f"]) {

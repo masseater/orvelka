@@ -56,7 +56,7 @@ export function folded(text: string, wide: (t: string) => number, room: number):
 const F = 60;
 const QUICK = 45;
 const LYING = 20;
-const HOP = 150;
+const HOP = 130;
 const HERE: [number, number] = [50, 150];
 const ahead = (far: number, side = 0): [number, number] => [HERE[0] + side, HERE[1] + far];
 const FAR = ahead(84);

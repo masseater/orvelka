@@ -8,7 +8,7 @@ export interface Edit {
 
 type Tree = Record<string, unknown>;
 const RULES = SYSTEM as Tree;
-const MOVING = ["inertia", "move"];
+const MOVING = ["inertia", "step", "move"];
 
 function leaves(at: Tree, path: string): string[] {
   return Object.entries(at).flatMap(([k, v]) => (typeof v === "number" ? [`${path}.${k}`] : typeof v === "object" && v !== null ? leaves(v as Tree, `${path}.${k}`) : []));

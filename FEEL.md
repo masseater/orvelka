@@ -33,11 +33,14 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 
 ## ステップ
 
+速さと距離の採用値は [docs/feel-diff.md](docs/feel-diff.md) にある。全機に共通で、`src/tuning/rules.ts` の `step` で決める。
+
 | 項目 | 元の動き | 版 | 出典 | 採用 |
 | --- | --- | --- | --- | --- |
 | 機体の向き | 変わらない。向いたまま、入れた方向へ滑る | 2 / IB | [EXVS2 のシステム](https://w.atwiki.jp/exvs2/pages/12.html)、[IB のシステム](https://w.atwiki.jp/exvs2infiniteboost/pages/500.html) | 同じ。相手の方へ向き直るのは、攻撃を出したとき |
-| 距離 | 数値は見つからない |  |  | レバーを離すと約22m で止まる(推定) |
-| レバーを入れたまま | そのまま続く | XB / 2 | [XB の用語集](https://w.atwiki.jp/exvs2xb/pages/694.html)、[移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 約34m まで続く(推定)。延びた分もブーストを使う |
+| 速さと距離 | 数値は見つからない |  |  | 出始めがいちばん速く、続けている間は一定の速さ(推定) |
+| 終わったあとの勢い | 見つからない |  |  | すぐには止まらず、終わりの硬直の間は少しずつ遅くなる。空中では着地まで流れる(推定) |
+| レバーを入れたまま | そのまま続く | XB / 2 | [XB の用語集](https://w.atwiki.jp/exvs2xb/pages/694.html)、[移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 長い距離まで続く(推定)。延びた分もブーストを使う |
 | 誘導切り | 出始めの一瞬だけ。続けているあいだに撃たれた弾は曲がってくる | 2 | [移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 出始めの5F(推定) |
 | 同じ方向へ続けて出す | 終わりの硬直が解けるまで出ない。別の方向へは、途中からでも出る | MBON | [MBON のシステム](https://w.atwiki.jp/gundamexvsmbon/pages/248.html) | 同じ。硬直は14F(推定)。ダッシュ、ジャンプ、攻撃を挟めば、解ける前でも出る |
 | 消費 | ダッシュより重い | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/movement) | 満タンの10.7%(推定) |
@@ -45,18 +48,19 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 
 ## 慣性
 
-跳んだときの速さと飛距離を1F 単位で測った資料は見つからない。言葉で書かれた違いと、減るブーストの割合に合わせた。採用値の距離と角度は、HALYARD が11F ダッシュしてから跳び、ジャンプを20F 押した時のおよその値で、測った値は [docs/feel-diff.md](docs/feel-diff.md) にある。全機に共通の値は `src/tuning/rules.ts` の `inertia`、機体ごとの倍率は `src/tuning/machines/` の `inertia` で決める。
+跳んだときの速さと飛距離を1F 単位で測った資料は見つからない。言葉で書かれた違いと、減るブーストの割合に合わせた。採用値の距離と角度は、HALYARD が11F ダッシュしてから跳んだときに測り、[docs/feel-diff.md](docs/feel-diff.md) に書き出してある。全機に共通の値は `src/tuning/rules.ts` の `inertia`、機体ごとの倍率は `src/tuning/machines/` の `inertia` で決める。
 
 | 項目 | EXVS での動き | 版 | 出典 | 採用 |
 | --- | --- | --- | --- | --- |
 | 引き継ぐ勢い | 直前の動作の勢いを持ったまま跳ぶ。ダッシュに限らない | 2 | [検証ブログ 移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 跳ぶ瞬間に速度を落とさない。ステップ、格闘の踏み込み、落下からも同じ |
-| レバーを離して跳ぶ | 勢いのまま高く遠くへ跳ぶ | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/movement) | 約200m 進み、高さ30m。1秒後にも速さが9割近く残る |
-| レバーを入れたまま跳ぶ | 低く小さくなる | MBON | 同上 | 高さ18m。押した後4F までに離せば、高く跳ぶほうになる |
-| 跳んだ後に進む向きへ入れる | さらに加速して伸びる | MBON / EX / FB | 同上、[初代の解説](https://ameblo.jp/gameotasite/entry-11095643162.html)、[FB のテクニック](https://w.atwiki.jp/arcgundamexvsfuvo/pages/194.html) | 約225m |
-| 跳んだ後に横へ入れる | 機体が向きを変え、弧を描く | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/movement) | 着地までに約70度曲がる |
-| 跳んだ後に逆へ入れる | 見つからない |  |  | 約50m で止まる(推定) |
-| ダッシュを離す | 見つからない |  |  | 勢いのまま流れる。地面の近くで約55m、空中で約140m(推定) |
-| 足の止まる射撃 | 足は止まるが、慣性が乗って滑る。滑る量は武装で違う | 2 | [IB の用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html) | 空中ダッシュから出すと約155m 滑る。技の `slip` で変える |
+| レバーを離して跳ぶ | 勢いのまま高く遠くへ跳ぶ | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/movement) | 同じ。1秒後にも速さの6割以上が残る |
+| レバーを入れたまま跳ぶ | 低く小さくなる | MBON | 同上 | 同じ。押した後4F までに離せば、高く跳ぶほうになる |
+| 跳んだ後に進む向きへ入れる | さらに加速して伸びる | MBON / EX / FB | 同上、[初代の解説](https://ameblo.jp/gameotasite/entry-11095643162.html)、[FB のテクニック](https://w.atwiki.jp/arcgundamexvsfuvo/pages/194.html) | 同じ |
+| 跳んだ後に横へ入れる | 機体が向きを変え、弧を描く | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/movement) | 同じ |
+| 跳んだ後に逆へ入れる | 見つからない |  |  | 離したときの半分以下で止まる(推定) |
+| ダッシュを離す | 見つからない |  |  | すぐには止まらず、勢いのまま流れる(推定) |
+| 壁に当たる | 見つからない |  |  | 壁に沿う勢いは残り、壁へ向かう勢いも少しの間残る。押し続けたまま縁を越えれば、その先へ進む(推定) |
+| 足の止まる射撃 | 足は止まるが、慣性が乗って滑る。滑る量は武装で違う | 2 | [IB の用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html) | 同じ。技の `slip` で変える |
 | 勢いの続き方 | 機体によって大きく違う | XB | [XB のテクニック](https://w.atwiki.jp/exvs2xb/pages/555.html) | 機体の `ride` で変える |
 | 減るブースト | 1回で約30%。2回で約半分 | MBON / 2 | [MBON の立ち回り](https://note.com/yzqhad/n/n4d1bcd8f2ab4)、[EXVS2 の初心者講座](https://exes-mume.hatenablog.com/) | 22%。1500 は26% |
 | 機体の差 | ダッシュの速さと勢いの乗り方は、別々に調整される | 2 | [2019/04/25 の修正の検証](https://www.dragonicfighter.net/entry/2019/05/09/082002) | 最も遠い FID が、最も短い BALLAST の約1.6倍 |

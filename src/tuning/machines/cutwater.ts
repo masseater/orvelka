@@ -100,7 +100,7 @@ export const cutwater: MachineSpec = {
     chargeMelee: {
       id: "cutwater.cm", label: "大断ち", help: "攻撃を受けても止まらない重い一撃", weapon: "melee",
       use: { for: "punish", at: [20, 62], weight: 0.94 },
-      start: 30, total: 66, move: "stop", slip: 0.8, face: "snap", armor: { from: 2, to: 34 },
+      start: 30, total: 66, move: "stop", slip: 0.9, face: "snap", armor: { from: 2, to: 34 },
       glide: { from: 8, to: 32, speed: 2.7, toward: "enemy", lift: 0, bend: 2 * DEG },
       blow: stage({ dmg: 145, corr: 0.4, down: 5, start: 30, active: 6, hit: "hard", launch: [2.6, 0.7], reach: 17.5, arc: 95 * DEG }),
     },

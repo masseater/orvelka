@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { ST, rig } from "../tests/drive.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
+import { slip } from "./tuner/measure.ts";
 
 const COSTS = [3000, 2500, 2000, 1500];
 const durability = (cost) => {
@@ -127,13 +128,6 @@ const drift = (before, act) => {
   return { far: Math.round(far), half: kept[29], full: kept[59] };
 };
 const DASH = "6C 6 6C 6*10";
-const sidestep = (script) => {
-  const r = solo(0, 0, 900);
-  const f = r.w.fighters[0];
-  const x = f.x;
-  r.play([script]);
-  return Math.round(f.x - x);
-};
 const repeat = () => {
   const r = solo(0, 0, 900);
   r.play(["6 5 ".repeat(40)]);
@@ -159,7 +153,9 @@ const rows = [
   ["主射の発生(F)", "16", String(c.start)],
   ["主射3発の威力", "75、53、30", c.hits.join("、")],
   ["主射3発で強制ダウン", "する", c.forced ? "する" : "しない"],
-  ["ステップの距離 レバーを離す / 入れたまま(m)", "数値の出典なし", ["6 5 6 5*60", `6 5 6*${SYSTEM.move.stepFrames + SYSTEM.move.stepMore.frames} 5*60`].map(sidestep).join(" / ")],
+  ["ステップの速さ 出始め / 入れたまま(m/F)", "数値の出典なし", [SYSTEM.step.speed, SYSTEM.step.hold].join(" / ")],
+  ["ステップの距離 レバーを離す / 入れたまま(m)", "数値の出典なし", [false, true].map((held) => Math.round(slip(0, held).step)).join(" / ")],
+  ["ステップの距離に、止まるまで流れる分を足す 地上 / 空中(m)", "数値の出典なし", [false, true].map((high) => Math.round(slip(0, false, high).total)).join(" / ")],
   ["同じ方向のステップをもう一度出せるまで(F)", "数値の出典なし", String(repeat())],
   ["ステップで誘導が切れる", "切れる", cut() ? "切れない" : "切れる"],
   ["歩く相手への命中 赤ロック / 緑ロック", "当たる / 当たらない", [130, 260].map((d) => (lockRange(d) ? "当たる" : "当たらない")).join(" / ")],
@@ -188,7 +184,9 @@ const why = {
   "慣性ジャンプが横で曲がる角度(度)": "推定。弧を描く",
   "主射3発の威力": "減り方は同じ。もとの威力は総当たりの勝率で調整",
   "横格闘の発生(F) 3000/2500/2000/1500": "近距離で当たるまでを測ったので、踏み込みを含む",
-  "ステップの距離 レバーを離す / 入れたまま(m)": "推定。止まりきるまで",
+  "ステップの速さ 出始め / 入れたまま(m/F)": "推定。ダッシュより遅く、出始めがいちばん速い",
+  "ステップの距離 レバーを離す / 入れたまま(m)": "推定。ステップが終わるまで",
+  "ステップの距離に、止まるまで流れる分を足す 地上 / 空中(m)": "推定。離したとき。空中は着地するまで",
   "同じ方向のステップをもう一度出せるまで(F)": "推定。レバーを同じ方向へ入れ直し続けたとき",
   "よろけ(F)": "推定",
   "吹き飛んでから受け身が出せるまで(F)": "推定。早めの一押しも、この瞬間に出る",

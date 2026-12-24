@@ -141,18 +141,18 @@ export function pushOut(stage: Stage, p: { x: number; y: number; z: number; vx: 
     }
     const vn = p.vx * nx + p.vz * nz;
     if (vn < 0) {
-      p.vx -= vn * nx;
-      p.vz -= vn * nz;
+      p.vx -= vn * nx * SYSTEM.inertia.lose.wall;
+      p.vz -= vn * nz * SYSTEM.inertia.lose.wall;
     }
   }
   const lim = stage.half - r;
   if (Math.abs(p.x) > lim) {
     p.x = clamp(p.x, -lim, lim);
-    p.vx = 0;
+    p.vx *= 1 - SYSTEM.inertia.lose.wall;
   }
   if (Math.abs(p.z) > lim) {
     p.z = clamp(p.z, -lim, lim);
-    p.vz = 0;
+    p.vz *= 1 - SYSTEM.inertia.lose.wall;
   }
 }
 

@@ -13,6 +13,7 @@ const M = SYSTEM.move;
 const B = SYSTEM.boost;
 const D = SYSTEM.drag;
 const I = SYSTEM.inertia;
+const T = SYSTEM.step;
 const G = SYSTEM.glide;
 const S = SYSTEM.sink;
 const R = SYSTEM.react;
@@ -185,7 +186,8 @@ function startDash(w: World, f: Fighter): void {
   emit(w, "dash", f);
 }
 
-const stride = (f: Fighter): number => M.stepSpeed * (f.rainbow ? M.rainbowRate : 1) * speedRate(f);
+const stride = (f: Fighter): number => (f.rainbow ? T.rainbow : 1) * speedRate(f);
+const pace = (run: number): number => T.hold + (T.speed - T.hold) * Math.max(0, 1 - (run / T.reach) * (run / T.reach));
 const slant = (f: Fighter, x: number, y: number): number => (x !== 0 && y !== 0 && burstOf(f)?.key !== "E" ? 0 : y);
 const stepWay = (f: Fighter, x: number, y: number): number => (x + 1) * 3 + slant(f, x, y) + 2;
 export const stepShut = (f: Fighter, x: number, y: number): boolean => f.stepRest > 0 && f.stepWay === stepWay(f, x, y);
@@ -202,13 +204,14 @@ function startStep(w: World, f: Fighter): void {
   const b = basis(w, f);
   const l = Math.max(1, len2(x, y));
   endAction(f);
-  setState(f, ST.step, M.stepFrames);
+  setState(f, ST.step);
   f.dirX = (b.fx * y + b.rx * x) / l;
   f.dirZ = (b.fz * y + b.rz * x) / l;
   f.rainbow = rainbow ? 1 : 0;
   f.stepWay = stepWay(f, x, y);
-  f.stepRest = M.stepRest;
-  f.cut = M.stepCut;
+  f.stepRun = 0;
+  f.stepRest = T.end;
+  f.cut = T.cut;
   f.vy = 0;
   cutHoming(w, f);
   emit(w, "step", f, rainbow ? 1 : 0);
@@ -235,7 +238,7 @@ function startJump(w: World, f: Fighter): void {
   f.tapBoost = f.boost;
   if (f.st === ST.act) endAction(f);
   if (f.stepRest > 0) {
-    const v = Math.max((stride(f) * M.stepLeap * f.stepRest) / M.stepRest, len2(f.vx, f.vz));
+    const v = Math.max((stride(f) * T.speed * T.leap * f.stepRest) / T.end, len2(f.vx, f.vz));
     f.vx = f.dirX * v;
     f.vz = f.dirZ * v;
   }
@@ -248,7 +251,7 @@ function startJump(w: World, f: Fighter): void {
 
 const coast = (f: Fighter, lose: number): void => drag(f, 1 - lose / spec(f).inertia.ride);
 
-function soar(f: Fighter, lx: number, lz: number, rate: number, { push, more }: { push: number; more: number }): void {
+function soar(f: Fighter, lx: number, lz: number, rate: number): void {
   const m = spec(f);
   const { ride, steer } = m.inertia;
   const steered = lx !== 0 || lz !== 0;
@@ -261,13 +264,9 @@ function soar(f: Fighter, lx: number, lz: number, rate: number, { push, more }: 
       f.vx = sin(to) * v;
       f.vz = cos(to) * v;
     }
-    const lose = (I.lose.air / ride) * (along > 0 ? 1 - (1 - I.lose.along) * along : 1) + (along < 0 ? -along * I.lose.against : 0);
-    drag(f, (v > top ? 1 - (I.lose.over * (v - top)) / v : 1) * (1 - lose));
+    drag(f, (v > top ? 1 - (I.lose.over * (v - top)) / v : 1) * (1 - I.lose.air / ride + Math.min(0, along) * I.lose.against));
   }
-  if (!steered) return;
-  const ahead = f.vx * lx + f.vz * lz;
-  const drift = m.cruise * rate * I.drift;
-  const gain = (ahead < drift ? Math.min(push * steer, drift - ahead) : ahead < top ? Math.min(more * steer, top - ahead) : 0) * rate;
+  const gain = clamp(top - f.vx * lx - f.vz * lz, 0, I.push * steer * rate);
   f.vx += lx * gain;
   f.vz += lz * gain;
 }
@@ -509,7 +508,7 @@ function command(w: World, f: Fighter): void {
       i.follow = CMD.none;
       return;
     }
-    if (f.st === ST.step && f.sf < M.stepRechain) return;
+    if (f.st === ST.step && f.sf < T.again) return;
     noCmd(f);
     startStep(w, f);
     if (next !== CMD.none) {
@@ -627,7 +626,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
       f.vy = clamp((t.y - f.y) * SWING.climb, -SWING.climbMax, SWING.climbMax);
       if (f.vy > 0.02) f.grounded = 0;
     } else {
-      const v = s.pass ?? Math.max(s.lunge * SWING.miss, len2(f.vx, f.vz) * (1 - I.lose.miss));
+      const v = s.pass ?? s.lunge * SWING.miss;
       f.vx = sin(f.yaw) * v;
       f.vz = cos(f.yaw) * v;
       f.vy = 0;
@@ -642,7 +641,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
     f.vy *= SWING.sink;
   } else {
     if (s.pass && f.af < past + SYSTEM.melee.carry) sweep(f, s.pass);
-    else drag(f, f.mHits ? SYSTEM.melee.brake : 1 - I.lose.miss);
+    else drag(f, SYSTEM.melee.brake);
     f.vy *= SYSTEM.melee.sink;
     if ((d.auto || f.next === CHAIN) && f.mHits > 0 && f.mStage + 1 < d.stages.length) {
       f.mStage++;
@@ -818,7 +817,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         } else if (!f.actTrack) f.vy = rise * G.float;
       }
     } else {
-      drag(f, struck ? SYSTEM.melee.brake : 1 - (1 - (a.slip ?? M.stopSlip)) * (a.dive ? 1 : I.lose.act));
+      drag(f, struck ? SYSTEM.melee.brake : (a.slip ?? M.stopSlip));
       if (a.ground && f.af > a.start - M.plunge.ahead && !f.grounded) f.vy = Math.max(M.terminal * M.plunge.terminal, f.vy - M.gravity * M.plunge.gravity);
       else f.vy *= M.stopSink;
       if ((a.face === "follow" || f.actTurned) && f.af <= a.start) f.yaw = turnTo(f.yaw, aim, M.stopTurn);
@@ -845,15 +844,16 @@ function updateBody(w: World, f: Fighter): void {
       f.boost = SYSTEM.boostMax;
       f.skips = m.skip?.times ?? 0;
       const v = m.walk * rate;
-      f.vx += (lx * v - f.vx) * M.walkGrip;
-      f.vz += (lz * v - f.vz) * M.walkGrip;
+      const grip = f.stepRest > 0 && !steered ? T.lose / m.inertia.ride : M.walkGrip;
+      f.vx += (lx * v - f.vx) * grip;
+      f.vz += (lz * v - f.vz) * grip;
       if (steered) f.yaw = turnTo(f.yaw, atan2(lx, lz), m.turn * M.walkTurn);
       break;
     }
     case ST.rise: {
       if (f.hop === HOP.low && f.sf <= SYSTEM.input.hopFix && !steered) f.hop = HOP.high;
       f.vy += (m.rise * rate * (f.hop === HOP.low ? m.inertia.low : 1) - f.vy) * M.riseAccel;
-      soar(f, lx, lz, rate, I.rise);
+      soar(f, lx, lz, rate);
       if (steered) f.yaw = turnTo(f.yaw, atan2(lx, lz), m.turn);
       spend(f, SYSTEM.boostMax / B.riseFrames);
       if ((!holdJump && f.sf > M.riseMin) || f.boost <= 0) setState(f, ST.fall);
@@ -862,7 +862,7 @@ function updateBody(w: World, f: Fighter): void {
     case ST.fall: {
       const sink = m.modes[f.mode]!.sink ?? 1;
       f.vy = Math.max(M.terminal * sink, f.vy - M.gravity * sink);
-      soar(f, lx, lz, rate, I.fall);
+      soar(f, lx, lz, rate);
       break;
     }
     case ST.dash: {
@@ -919,32 +919,30 @@ function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.step: {
-      if (f.sf >= M.stepMore.from && f.sd < M.stepFrames + M.stepMore.frames && f.boost > 0 && pressing(f)) {
-        f.sd++;
-        spend(f, B.cruisePerFrame);
-      }
-      const k = 1 - (f.sd - f.sf) / M.stepFrames;
-      const v = stride(f) * (1 - k * k * M.stepFade);
-      f.vx = f.dirX * v;
-      f.vz = f.dirZ * v;
+      const more = f.boost > 0 && pressing(f);
+      const v = pace(f.stepRun);
+      if (f.stepRun >= T.reach) spend(f, B.cruisePerFrame);
+      f.stepRun += v;
+      f.vx = f.dirX * v * stride(f);
+      f.vz = f.dirZ * v * stride(f);
       f.vy = 0;
       if (f.cut > 0) {
         f.cut--;
         cutHoming(w, f);
       }
-      if (f.sf >= f.sd) {
+      if (f.stepRun + v / 2 >= (more ? T.far : T.reach)) {
         if (f.grounded && f.boost > 0) toFree(f);
         else if (f.grounded) {
-          f.vy = M.stepSpent;
+          f.vy = T.spent;
           f.grounded = 0;
           setState(f, ST.fall);
-        } else setState(f, ST.stepEnd, M.stepEnd);
+        } else setState(f, ST.stepEnd, T.end);
       }
       break;
     }
     case ST.stepEnd: {
-      coast(f, I.lose.stepEnd);
-      f.vy = -M.stepEndSink * f.sf;
+      coast(f, T.lose);
+      f.vy = -T.sink * f.sf;
       if (f.sf >= f.sd) setState(f, ST.fall);
       break;
     }
