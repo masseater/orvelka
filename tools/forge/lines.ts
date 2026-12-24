@@ -100,20 +100,6 @@ export const cap = (l: Lines, side: Side, coat: number, o: { t?: number; over?: 
   return moulding(brink(l, side, o.from, o.to), [[over, -deep], [over, high * 0.5], [over - 0.02, high], [-t - over + 0.02, high], [-t - over, high * 0.5], [-t - over, -deep]], run(0, 1, o.n ?? 24).map((q) => q[0]), coat);
 };
 
-export const leaf = (l: Lines, a: V2, c: V2, w: number, h: number, coat: number, o: { bow?: number; out?: number; blunt?: number; n?: number; peak?: number } = {}): Solid => {
-  const bow = o.bow ?? 0, d: V2 = [c[0] - a[0], c[1] - a[1]], blunt = o.blunt ?? 0.5, peak = o.peak ?? 0.45, n = o.n ?? 9;
-  const t = onto(l, (s) => {
-    const k = Math.min(1, Math.max(0, s)), b = bow * Math.sin(Math.PI * k);
-    return [a[0] + d[0] * s - d[1] * b, a[1] + d[1] * s + d[0] * b];
-  }, o.out ?? 0);
-  const wide = (s: number): number => (s < peak ? blunt + (1 - blunt) * Math.sin((s / peak) * Math.PI / 2) : Math.cos(((s - peak) / (1 - peak)) * Math.PI / 2) ** 0.75);
-  const sec: V2[] = [[-w, bed(h)], [w, bed(h)], [w * 0.96, h * 0.34], [0, h], [-w * 0.96, h * 0.34]], k = sec.length, m = t(0.5), hand = dot(cross(m.x, m.y), less(t(0.51).at, t(0.49).at));
-  return patch((u, v) => {
-    const s = Math.min(1, Math.max(0, v)), q = Math.max(0.02, wide(s)), i0 = (((u * k) % k) + k) % k, i = Math.floor(i0), p = sec[i]!, r = sec[(i + 1) % k]!, f = t(s);
-    return beside(f.at, f.x, mix(p[0], r[0], i0 - i) * q, f.y, mix(p[1], r[1], i0 - i) * (0.35 + 0.65 * q));
-  }, { u: Array.from({ length: k + 1 }, (_, i): Stop => [i / k, 3]), v: run(0, 1, n), ring: true, flip: hand < 0, ink: () => coat });
-};
-
 const GLYPH: Record<string, readonly (readonly V2[])[]> = {
   H: [[[0, 0], [0, 1]], [[0.62, 0], [0.62, 1]], [[0, 0.5], [0.62, 0.5]]],
   A: [[[0, 0], [0.36, 1], [0.72, 0]], [[0.13, 0.33], [0.59, 0.33]]],
