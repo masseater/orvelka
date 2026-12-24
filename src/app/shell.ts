@@ -577,6 +577,8 @@ export class Shell implements App {
   tick(now: number, mute = false): void {
     this.turn(now, mute);
     if (this.party) this.crew(this.party, now);
+    const title = `${this.party?.heading ?? ""} ORVELKA`.trim();
+    if (document.title !== title) document.title = title;
   }
 
   private turn(now: number, mute: boolean): void {

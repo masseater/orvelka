@@ -88,8 +88,7 @@ const sideOf = (party: Party): number => {
 };
 
 const alone = (room: Room, t: Table): boolean => t.seats.every((q) => q.no === null || q.no === room.no);
-const soon = ({ grace }: Party): string => (grace >= 0 ? `あと${grace}秒` : "");
-const topOf = (name: string, party: Party, code = ""): string => `<h1 class="draft">${name}${code && `<span>${esc(code)}</span>`}${soon(party) && `<small>${icon("clock")}${soon(party)}</small>`}</h1>`;
+const topOf = (name: string, party: Party, code = ""): string => `<h1 class="draft">${name}${code && `<span>${esc(code)}</span>`}${party.soon && `<small>${icon("clock")}${party.soon}</small>`}</h1>`;
 
 function seeking(app: App, party: Party): Spec {
   const { stage, trouble, room, code, sighted } = party;
@@ -277,7 +276,7 @@ function rows(app: App, party: Party): Row[] {
   const side = sideOf(party);
   if (!r?.me || !t || side < 0) return [back];
   if (t.bout) return [{ id: "again", label: "もう一度戦う", off: CLOSING }, back];
-  const said = (...text: string[]): string => [...text, soon(party)].filter(Boolean).join("　");
+  const said = (...text: string[]): string => [...text, party.soon].filter(Boolean).join("　");
   if (party.ready) {
     const late = [...new Set(t.seats.flatMap((q) => (q.no !== null && !q.ready ? [q.no] : [])))];
     return [{ id: "again", label: "準備をやめる", value: () => said(late.length === 1 ? `${nameOf(r.member(late[0]!)!)} を待っている` : late.length ? `${late.length}人を待っている` : ""), act: () => party.wish({ do: "ready", ready: false }) }, back];

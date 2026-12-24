@@ -220,6 +220,22 @@ describe("部屋にいる人", () => {
     expect(called(true)).toEqual(all);
   });
 
+  it("別の画面を見ていても、タブの名前で、部屋の人数と、自分の準備を待つ残り時間が分かる", async () => {
+    const { board, sail, link } = crew();
+    const a = board("a", { opens: 0 });
+    const b = board("b");
+    expect(a.heading).toBe("");
+    await Promise.resolve();
+    sail(100, a);
+    expect(a.heading).toBe("1人");
+    link("a", "b");
+    sail(1500, a, b);
+    expect([a.heading, b.heading]).toEqual(["2人", "2人"]);
+    b.wish({ do: "ready", ready: true });
+    sail(1000, a, b);
+    expect([a.heading, b.heading]).toEqual(["あと60秒", "2人"]);
+  });
+
   it("入室、切断、復帰、退室を、それぞれ1度だけ知らせる", async () => {
     const { sea, board, sail, link } = crew();
     const a = board("a", { opens: 0 });

@@ -121,6 +121,15 @@ export class Party {
     return Math.ceil((this.room?.patience ?? Number.NaN) / 1000);
   }
 
+  get soon(): string {
+    return this.grace >= 0 ? `あと${this.grace}秒` : "";
+  }
+
+  get heading(): string {
+    if (this.stage !== "in") return "";
+    return (!this.ready && this.soon) || `${this.room!.table!.members.length}人`;
+  }
+
   found(): void {
     if (this.room) this.room.options.opens = 0;
   }

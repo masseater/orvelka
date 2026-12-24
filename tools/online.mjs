@@ -382,6 +382,7 @@ const scenes = {
       must(crew.includes("ミナミ") && crew.includes("カワセミ"), `名前が無い ${crew}`);
       const wires = await t.page.evaluate(() => window.wires);
       must(wires.every((w) => w.in.length), `相手の経路が届いていない ${JSON.stringify(wires)}`);
+      must(await t.page.title() === "2人 ORVELKA", `タブの名前が違う ${await t.page.title()}`);
     }
     await b.pick("機体");
     await b.press("ArrowRight");
