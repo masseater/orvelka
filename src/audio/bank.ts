@@ -1,9 +1,11 @@
 import { fileOf } from "../files.ts";
 import type { SoundName } from "./names.ts";
 
+type Take = [from: number, dur: number, crest?: number];
+
 interface Sheet {
   mark: number;
-  sounds: Partial<Record<SoundName, [number, number][]>>;
+  sounds: Partial<Record<SoundName, Take[]>>;
   loops: string[];
   halls: [number, number, number][];
 }
@@ -19,6 +21,7 @@ export interface Cue {
   rate?: number;
   tune?: number;
   at?: number;
+  crest?: number;
   pick?: number;
   loop?: boolean;
 }
@@ -36,6 +39,7 @@ export interface Voice {
 }
 
 const HEAD = 0.2;
+const SOFT = 0.01;
 const MOST = 44;
 const TRIES = 8;
 export const RATE = 48000;
@@ -137,28 +141,32 @@ export class Bank {
     let k = cue.pick ?? Math.floor(Math.random() * rows.length);
     if (cue.pick === undefined && rows.length > 1 && k === before) k = (k + 1) % rows.length;
     this.last.set(name, k);
-    const [at, dur] = rows[k % rows.length]!;
+    const [at, dur, top = 0] = rows[k % rows.length]!;
     const node = c.createBufferSource();
     node.buffer = reel.tape;
     const rate = (cue.rate ?? 1) * (cue.tune ?? (cue.loop || cue.pick !== undefined ? 1 : 0.972 + Math.random() * 0.056));
     node.playbackRate.value = rate;
     const gain = c.createGain();
-    gain.gain.value = (cue.gain ?? 1) * (cue.loop ? 1 : 0.92 + Math.random() * 0.16);
+    const loud = (cue.gain ?? 1) * (cue.loop ? 1 : 0.92 + Math.random() * 0.16);
+    gain.gain.value = loud;
     node.connect(gain).connect(to);
-    const from = at + reel.late;
-    const t = now + (cue.at ?? 0);
+    const lag = cue.crest === undefined ? 0 : top - cue.crest * rate;
+    const skip = Math.max(0, lag);
+    const from = at + reel.late + skip;
+    const t = now + (cue.at ?? 0) + Math.max(0, -lag) / rate;
     if (cue.loop) {
       node.loop = true;
       node.loopStart = from;
       node.loopEnd = from + dur;
       node.start(t, from + Math.random() * dur);
-    } else node.start(t, Math.max(0, from), dur + 0.02);
+    } else node.start(t, Math.max(0, from), dur - skip + 0.02);
+    if (skip) gain.gain.setValueAtTime(0, t).linearRampToValueAtTime(loud, t + SOFT);
     node.onended = () => {
       node.disconnect();
       gain.disconnect();
       free();
     };
-    const voice: Voice = { node, gain, worth, ends: cue.loop ? Infinity : t + dur / rate };
+    const voice: Voice = { node, gain, worth, ends: cue.loop ? Infinity : t + (dur - skip) / rate };
     this.voices.push(voice);
     return voice;
   }

@@ -914,6 +914,12 @@ function leap(w: World, f: Fighter, a: ActionDef, was: number): void {
   f.grounded = 0;
 }
 
+function sweeps(blow: MeleeStage, was: number, now: number): boolean {
+  const from = Math.max(1, blow.start - SWING.warn);
+  const turn = (af: number): number => Math.floor((af - from) / (blow.every ?? Infinity));
+  return now >= from && now < from + blow.active && (was < from || turn(now) > turn(was));
+}
+
 function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const a = f.act!;
   const was = f.af;
@@ -979,8 +985,8 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const blow = a.blow;
   const most = blow?.hits ?? 1;
   const slam = d !== undefined && f.grounded === 1 && (diving || (was > d.from + 1 && len2(f.vx, f.vz) > DIVE.live));
+  if (blow && f.mHits < most && sweeps(blow, was, f.af)) emit(w, "swing", f, 3, a.id);
   if (blow && f.mHits < most && (slam || (f.af >= blow.start && f.af < blow.start + blow.active && (!blow.hits || (f.af - blow.start) % (blow.every ?? 99) === 0)))) {
-    if (f.af === blow.start || blow.hits) emit(w, "swing", f, 3, a.id);
     if (swingHit(w, f, f, tail(f, blow, blow.start), hits, true, a.id)) {
       f.mHits++;
       if (blow.hits) f.actTrack = 1;

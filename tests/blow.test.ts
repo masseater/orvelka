@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type Blow, weigh } from "../src/sim/blow.ts";
-import { MACHINES, isMelee, machineIndex } from "../src/tuning.ts";
-import { rig } from "./drive.ts";
+import { type ActionDef, CARDS, MACHINES, SYSTEM, derived, isMelee, machineIndex } from "../src/tuning.ts";
+import { enter, rig } from "./drive.ts";
 
 const mashed = (machine: number, first: string): Blow[] => {
   const r = rig([machine, null, 0, null], { dist: 24 });
@@ -51,6 +51,14 @@ describe("当たりの重さ", () => {
     const felt = flurried(machine, `${id}.rush`);
     expect(felt.length).toBeGreaterThan(3);
     expect(felt.at(-1)).toMatchObject({ heft: "heavy", might: Math.max(...felt.map((b) => b.might)) });
+  });
+  it.each([...CARDS.values()].filter((c) => !derived(c) && c.weapon !== "counter" && !isMelee(c.def) && c.def.blow).map((c) => [c.id, c] as const))("%s は、当たり始める少し前に風切りを鳴らす", (id, c) => {
+    const { start, hits = 1, every = 0 } = (c.def as ActionDef).blow!;
+    const r = rig([c.machine, null, 0, null], { dist: 300 });
+    const f = r.w.fighters[0]!;
+    const heard: number[] = [];
+    r.play([enter(f, c)], 200, (w) => heard.push(...w.events.flatMap((e) => (e.t === "swing" && e.s === id ? [f.af] : []))));
+    expect(heard).toEqual(Array.from({ length: hits }, (_, k) => start - SYSTEM.melee.swing.warn + k * every));
   });
   it("何度も当たる段は、最後に当たった分だけを重く数える", () => {
     const felt = mashed(machineIndex("kedge"), "6B").slice(0, 3);

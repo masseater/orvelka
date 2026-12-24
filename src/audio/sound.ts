@@ -110,6 +110,7 @@ const OMENS = [
   { name: "brim", frames: 42, of: (s) => giant(s) === "unleash" },
 ] as const satisfies { name: SoundName; frames: number; of: (s: ShotSpec) => boolean }[];
 const LANDING: Partial<Record<Look, SoundName>> = { hook: "moor" };
+const BLADE = (SYSTEM.melee.swing.warn - 1) / 60;
 const WHIRL = { least: 12, beats: [0.06, 0.12, 0.18], rate: 0.8, rise: 0.05, gain: 0.8 };
 const HEAVY: ReadonlySet<string> = new Set<Look>(["lob", "claw"]);
 const PLANT: Partial<Record<Look, { rate: number; gain: number }>> = { spear: { rate: 1, gain: 1.3 }, needle: { rate: 1.5, gain: 0.8 } };
@@ -555,8 +556,8 @@ export class Sound {
         const from = e.a < 0 ? "near" : deed;
         const blow = actor?.act?.blow;
         if (actor && meleeOf(actor)?.stages[actor.mStage]?.reach === 0) break;
-        say(e.v >= 2 ? "heave" : "swing", e, from, { rate: heft });
-        if (blow && !blow.hits && blow.active >= WHIRL.least && blow.arc >= Math.PI) for (const [k, at] of WHIRL.beats.entries()) say("swing", e, from, { rate: heft * (WHIRL.rate + WHIRL.rise * k), gain: WHIRL.gain, at });
+        say(e.v >= 2 ? "heave" : "swing", e, from, { rate: heft, crest: BLADE });
+        if (blow && !blow.hits && blow.active >= WHIRL.least && blow.arc >= Math.PI) for (const [k, after] of WHIRL.beats.entries()) say("swing", e, from, { rate: heft * (WHIRL.rate + WHIRL.rise * k), gain: WHIRL.gain, crest: BLADE + after });
         break;
       }
       case "empty":

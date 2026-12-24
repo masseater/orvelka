@@ -39,6 +39,14 @@ MORE = [
 ]
 
 
+WHOOSH = ["swing", "heave"]
+
+
+def crest(x):
+    loud = np.convolve((x**2).sum(axis=1), np.ones(int(0.01 * SR)), "same")
+    return int(np.argmax(loud)) / SR
+
+
 def bind(source, target, stem, table, halls=()):
     parts, sounds, at = [], {}, 0
 
@@ -62,7 +70,7 @@ def bind(source, target, stem, table, halls=()):
                 start = put(np.vstack([x[-n:], x, x[:n]])) + LAP
             else:
                 start = put(x)
-            rows.append([round(start, 5), round(len(x) / SR, 5)])
+            rows.append([round(t, 5) for t in (start, len(x) / SR, *([crest(x)] if name in WHOOSH else []))])
         sounds[name] = rows
     loops = [n for n, s in table.items() if s["loop"]]
     rooms = []

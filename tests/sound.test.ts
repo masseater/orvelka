@@ -6,10 +6,10 @@ import { armOf, impactOf } from "../src/audio/impact.ts";
 import { SIDES, TUNES } from "../src/audio/music.ts";
 import { SOUNDS } from "../src/audio/names.ts";
 import { shotsOf, worstOf } from "../src/sim/blow.ts";
-import { CARDS } from "../src/tuning.ts";
+import { CARDS, SYSTEM } from "../src/tuning.ts";
 import { massive } from "../src/view/omen.ts";
 
-interface Sheet { sounds: Record<string, [number, number][]>; halls: number[][] }
+interface Sheet { sounds: Record<string, [number, number, number?][]>; halls: number[][] }
 const sheet = (name: string): Sheet => JSON.parse(readFileSync(new URL(`../public/audio/${name}.json`, import.meta.url), "utf8")) as Sheet;
 const cues = sheet("cues").sounds;
 const fight = sheet("sfx").sounds;
@@ -34,6 +34,12 @@ describe("音", () => {
     expect(new Set([...Object.keys(cues), ...Object.keys(fight), ...Object.keys(more)])).toEqual(new Set(SOUNDS));
     expect(Object.keys(more).filter((name) => fight[name])).toEqual([]);
     expect(sheet("sfx").halls.length).toBeGreaterThan(0);
+  });
+  it("風切りの音には、刃が当たる瞬間に合わせる山の時刻が入っている", () => {
+    for (const name of ["swing", "heave"]) for (const [, dur, crest] of fight[name]!) {
+      expect(crest, name).toBeGreaterThanOrEqual(SYSTEM.melee.swing.warn / 60);
+      expect(crest, name).toBeLessThan(dur);
+    }
   });
   it("どの武装の弾にも、撃つ音がある(無ければ src/audio/guns.ts の GUNS に近い音の行を足し、音の担当へ伝える)", () => {
     expect([...arms].filter((arm) => !arm.endsWith("|laser") && !GUNS[arm] && !isSound(arm.split("|")[1]!))).toEqual([]);
