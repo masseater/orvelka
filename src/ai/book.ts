@@ -1,5 +1,5 @@
 import { BTN } from "../sim/input.ts";
-import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, stretchOf, swarms, trunk, type ActionDef, type Aim, type Button, type Lever, type MeleeDef, type MeleeKey, type MoveCard, type MoveKey, type Weapon } from "../tuning.ts";
+import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, stretchOf, swarms, trunk, type ActionDef, type Aim, type Button, type Lever, type MeleeDef, type MeleeKey, type MoveCard, type MoveKey, type ShotSpec, type Weapon } from "../tuning.ts";
 import { land, prospect, strokeOf } from "./combo.ts";
 
 export interface Play {
@@ -26,6 +26,7 @@ export interface Play {
   nose: number;
   relayed: boolean;
   round: boolean;
+  tough: boolean;
   escort: number;
 }
 
@@ -47,6 +48,9 @@ const VOLLEY = 6;
 const ROUND = 3;
 const CREEP = 0.1;
 
+export const spreads = (s: ShotSpec): boolean => s.speed < CREEP && s.grow !== undefined;
+export const widest = (s: ShotSpec): number => s.radius + (s.grow ?? 0) * s.life;
+
 function flight(a: ActionDef): { lead: number; pace: number } {
   const q = a.assist?.[0];
   if (q) {
@@ -64,7 +68,7 @@ function flight(a: ActionDef): { lead: number; pace: number } {
   if (!s) return { lead: a.start, pace: INSTANT };
   if (s.over) return { lead: s.at + (s.over - SYSTEM.body.center) / s.shot.speed, pace: INSTANT };
   if (s.shot.kind === "lob") return { lead: s.at + SYSTEM.shot.loft, pace: INSTANT };
-  return { lead: s.at, pace: Math.max(0.1, s.shot.speed) };
+  return { lead: s.at, pace: Math.max(CREEP, spreads(s.shot) ? s.shot.grow! : s.shot.speed) };
 }
 
 function spentAt(a: ActionDef): number {
@@ -92,6 +96,8 @@ const escort = ({ glide: g }: ActionDef): number => (g?.toward === "ally" ? (g.t
 
 const round = (a: ActionDef): boolean => a.counter !== undefined || a.barrier?.around === true || (a.blow?.arc ?? 0) >= ROUND || a.spawns?.some((s) => s.shot.speed < CREEP) === true;
 
+const tough = (a: ActionDef): boolean => a.armor !== undefined && a.armor.to >= flight(a).lead;
+
 export const PLAYS: ReadonlyMap<string, Play> = new Map([...CARDS.values()].flatMap((c): [string, Play][] => {
   const { def } = c;
   if (isMelee(def) || c.weapon === "counter") return [];
@@ -103,7 +109,7 @@ export const PLAYS: ReadonlyMap<string, Play> = new Map([...CARDS.values()].flat
     id: c.id, key: c.key as MoveKey, weapon: c.weapon, def, aim: def.use?.for ?? "punish", near: def.use?.at[0] ?? 0, far: def.use?.at[1] ?? 999, weight: def.use?.weight ?? 0,
     btn: BUTTONS[c.weapon === "branch" ? c.forks[0]!.press : c.weapon], lean: c.lever ?? c.forks[0]?.lever ?? (c.weapon === "melee" && !c.fly ? "back" : undefined), slot: c.slot, charged: c.weapon === "chargeShot" || c.weapon === "chargeMelee",
     ...flight(def), spent: spentAt(def), power: powerOf(def), drops: [...new Set(drops)], links, over: over(def), stays: stays(def),
-    nose: def.spawns?.[0]?.nose ?? Math.PI, relayed: RELAYS.has(c.id), round: round(def), escort: escort(def),
+    nose: def.spawns?.[0]?.nose ?? Math.PI, relayed: RELAYS.has(c.id), round: round(def), tough: tough(def), escort: escort(def),
   }]];
 }));
 

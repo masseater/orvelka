@@ -1,8 +1,8 @@
 import { type CPU, SYSTEM } from "../tuning.ts";
 import { len3 } from "../sim/math.ts";
 import { type Fighter, type World, aimedAt } from "../sim/state.ts";
-import { PLAYS } from "./book.ts";
-import { type Foe, type Shape, type Sight, type Threat, type View, look } from "./eye.ts";
+import { PLAYS, spreads, widest } from "./book.ts";
+import { type Foe, type Own, type Shape, type Sight, type Threat, type View, look } from "./eye.ts";
 
 export type Skill = (typeof CPU.levels)[number];
 
@@ -93,7 +93,13 @@ export class Eyes {
   private expect(me: Fighter, f: Foe): Threat | undefined {
     const a = PLAYS.get(f.doing)?.def;
     const s = a?.spawns?.[0];
-    if (!s || f.target !== me.slot || PLACED.has(s.shot.kind)) return undefined;
+    if (!s || PLACED.has(s.shot.kind)) return undefined;
+    const told = { id: -9 - f.slot, by: f.slot, source: f.doing, target: me.slot, hold: 0, lunge: 0 };
+    if (spreads(s.shot)) {
+      const past = s.at + s.shot.life - f.sf;
+      return past > 0 ? { ...told, kind: "pulse", x: f.x, y: f.y + s.from[1], z: f.z, vx: 0, vy: 0, vz: 0, r: widest(s.shot), home: 0, due: s.at - f.sf, past, since: f.since } : undefined;
+    }
+    if (f.target !== me.slot) return undefined;
     const wave = a.loop ? Math.floor(Math.max(0, f.sf - s.at) / WAVE) : 0;
     const since = f.since + wave * WAVE;
     const flown = f.sf - s.at - wave * WAVE;
@@ -101,13 +107,22 @@ export class Eyes {
     const [dx, dy, dz] = [me.x - f.x, me.y - f.y, me.z - f.z];
     const v = s.shot.speed / Math.max(1, len3(dx, dy, dz));
     return {
-      id: -9 - f.slot, by: f.slot, source: f.doing, kind: s.shot.kind === "laser" ? "beam" : "shot", target: me.slot,
+      ...told, kind: s.shot.kind === "laser" ? "beam" : "shot",
       x: f.x + dx * v * flown, y: f.y + SYSTEM.body.center + dy * v * flown, z: f.z + dz * v * flown, vx: dx * v, vy: dy * v, vz: dz * v, r: s.shot.radius, home: s.shot.home, due: 0, past: 0, since,
     };
   }
 
-  private known(t: Threat, now: number): boolean {
-    return t.id < 0 ? this.gazes.get(t.by)!.pose.rush > 0 : this.due.get(t.id)!.at <= now;
+  private known(t: Threat, v: View<Pose>, now: number, ripe: boolean): boolean {
+    if (t.id >= 0) return this.due.get(t.id)!.at <= now;
+    const { pose } = this.gazes.get(t.by)!;
+    return pose.rush > 0 && (ripe || v.foes.some((f) => f.slot === t.by && f.since === pose.since));
+  }
+
+  private mine(old: Own, now: Own): Own {
+    const { ray } = old;
+    const led = this.views.findLast((v) => v.own.led !== undefined)?.own.led;
+    const turned = this.views.reduce((n, v, i) => n + (i ? (v.own.ray?.turn ?? 0) : 0), 0);
+    return { ...old, yaw: led ? now.yaw : old.yaw, shots: [...old.shots, ...now.shots], relays: [...old.relays, ...now.relays], crew: old.crew || now.crew, ray: ray && { ...ray, yaw: ray.yaw - turned } };
   }
 
   watch(w: World, me: Fighter, skill: Skill, strain: number): Sight {
@@ -138,9 +153,9 @@ export class Eyes {
     views.forEach((v, i) => {
       const gone = lag - i;
       for (const t of v.threats) {
-        if (met.has(t.id) || !this.known(t, now)) continue;
+        if (met.has(t.id) || !this.known(t, v, now, gone >= skill.react[0])) continue;
         met.add(t.id);
-        threats.push({ ...t, x: t.x + t.vx * gone, y: t.y + t.vy * gone, z: t.z + t.vz * gone, due: t.due - gone, past: t.past - gone, since: t.id < 0 ? this.gazes.get(t.by)!.pose.since : this.due.get(t.id)!.since });
+        threats.push({ ...t, x: t.x + t.vx * gone, y: t.y + t.vy * gone, z: t.z + t.vz * gone, hold: Math.max(0, t.hold - gone), due: t.due - gone, past: t.past - gone, since: t.id < 0 ? this.gazes.get(t.by)!.pose.since : this.due.get(t.id)!.since });
       }
     });
     for (const f of foes) {
@@ -151,6 +166,6 @@ export class Eyes {
       const near = new Set(views.flatMap((v) => v.threats.map((t) => t.id)));
       this.due = new Map([...this.due].filter(([id]) => near.has(id)));
     }
-    return { ...old, foes, threats };
+    return { ...old, foes, threats, own: this.mine(old.own, view.own) };
   }
 }

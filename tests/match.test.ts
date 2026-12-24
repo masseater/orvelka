@@ -4,8 +4,8 @@ import { playMatch } from "../src/ai/league.ts";
 import { BTN, NEUTRAL } from "../src/sim/input.ts";
 import { type SimEvent, type World, aimedAt, bySlot, createWorld, isReacting } from "../src/sim/state.ts";
 import { cloneWorld, stepWorld } from "../src/sim/world.ts";
-import { type BurstId, CPU, machineIndex } from "../src/tuning.ts";
-import { setupOf } from "./drive.ts";
+import { type BurstId, CPU, MACHINES, machineIndex } from "../src/tuning.ts";
+import { parse, rig, setupOf } from "./drive.ts";
 import { Masher } from "./masher.ts";
 
 const FACES = BTN.shot | BTN.melee | BTN.jump | BTN.sub | BTN.spShot | BTN.spMelee | BTN.burst;
@@ -14,8 +14,8 @@ describe("CPU", () => {
   test("入力を読まない。押したものが相手の動きに出てから、反応の速さの分だけ遅れて気づく", { timeout: 60000 }, () => {
     const changed = { press: 0, escape: 0 };
     const body = (w: World, slot: number): string => {
-      const { x, y, z, yaw, st, sf, boost, hp, mHits, stop } = bySlot(w, slot)!;
-      return JSON.stringify([x, y, z, yaw, st, sf, boost, hp, mHits, stop]);
+      const { x, y, z, st, sf, boost, hp, mHits, stop } = bySlot(w, slot)!;
+      return JSON.stringify([x, y, z, st, sf, boost, hp, mHits, stop]);
     };
     const step = (w: World, crew: Cpu[], word: number): number[] => {
       const said = crew.map((m) => m.think(w));
@@ -91,6 +91,41 @@ describe("CPU", () => {
     }
     crew.forEach((id, slot) => expect(used[slot], id).toBeGreaterThan(0));
     expect(away).toBeGreaterThan(2);
+  });
+  test("盾で防げないプレッシャーは溜めを見て範囲の外へ離れ、狙い直すミサイルは突っ込む前に踏む。弱いほど遅れる", { timeout: 60000 }, () => {
+    const caught = (level: number, id: string, dist: number, script: string, frames: number): number => MACHINES.filter((_, machine) => {
+      const r = rig([machineIndex(id.split(".")[0]!), null, machine, null], { dist });
+      const mind = new Cpu(2, level, machine);
+      const words = parse(script);
+      for (let k = 0; k < frames; k++) r.step([words[k] ?? NEUTRAL, NEUTRAL, mind.think(r.w), NEUTRAL]);
+      return r.log.some((e) => e.t === "hit" && e.a === 2 && e.s === id);
+    }).length;
+    const total = (level: number, id: string, dists: number[], script: string, frames: number): number => dists.reduce((n, d) => n + caught(level, id, d, script, frames), 0);
+    const [slow, quick] = [0, CPU.levels.length - 1].map((level) => ({ pulse: total(level, "foghorn.spmelee", [24, 30, 36, 44], "5Z*3", 60), swarm: total(level, "bollard.sub", [120, 160, 200], "5S*3", 170) }));
+    expect(quick!.pulse).toBeLessThan(10);
+    expect(slow!.pulse).toBeGreaterThan(quick!.pulse + 12);
+    expect(quick!.swarm).toBeLessThan(22);
+    expect(slow!.swarm).toBeGreaterThan(quick!.swarm + 10);
+  });
+  test("手で装填する弾倉は、撃ち終わりの硬直から装填を始め、隙を撃つときのほかは途中でやめない", { timeout: 60000 }, () => {
+    const crew = ["kedge", "bollard", "kedge", "bollard"];
+    const got = { loads: 0, early: 0, dropped: 0 };
+    for (const s of [0, 1, 2, 3]) {
+      const was = crew.map(() => ({ loading: 0, busy: false }));
+      playMatch({ stage: s % 3, seed: 71 + s, slots: crew.map((id) => ({ machine: machineIndex(id), burst: (s % 4) as BurstId })) }, 4, (w) => {
+        was.forEach((p, slot) => {
+          const f = bySlot(w, slot)!;
+          if (f.loading && !p.loading) {
+            got.loads++;
+            if (p.busy) got.early++;
+          }
+          if (!f.loading && p.loading && f.ammo[p.loading - 1] === 0) got.dropped++;
+          Object.assign(p, { loading: f.loading, busy: f.act !== null });
+        });
+      });
+    }
+    expect(got.early).toBeGreaterThan(15);
+    expect(got.dropped / got.loads).toBeLessThan(0.3);
   });
   test("強いほど勝つ", { timeout: 60000 }, () => {
     let won = 0;

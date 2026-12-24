@@ -2,11 +2,11 @@ import { SYSTEM, leaveOf } from "../tuning.ts";
 import { dashCost } from "../sim/fighter.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
 import { type Climb, climbOf } from "../sim/legs.ts";
-import { len2, len3 } from "../sim/math.ts";
+import { atan2, len2, len3 } from "../sim/math.ts";
 import { homeOf, lockState, reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Assist, type Fighter, type World, aimedAt, allyOf, bySlot, meleeOf, spec } from "../sim/state.ts";
-import { PLAYS } from "./book.ts";
+import { ST, type Assist, type Fighter, type Shot, type World, aimedAt, allyOf, bySlot, meleeOf, spec } from "../sim/state.ts";
+import { PLAYS, spreads, widest } from "./book.ts";
 
 export interface Shape {
   slot: number;
@@ -37,25 +37,39 @@ export interface Threat {
   id: number;
   by: number;
   source: string;
-  kind: "shot" | "beam" | "mine" | "rush";
+  kind: "shot" | "beam" | "mine" | "rush" | "pulse";
   target: number;
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
   r: number;
   home: number;
+  hold: number;
+  lunge: number;
   due: number;
   past: number;
   since: number;
 }
 export type Mate = Pick<Fighter, "slot" | "machine" | "x" | "y" | "z" | "st" | "grounded" | "yellow" | "boost" | "hp" | "target" | "order">;
+export interface Own {
+  purse: number;
+  ex: number;
+  red: boolean;
+  yaw: number;
+  led: boolean | undefined;
+  shots: readonly string[];
+  relays: readonly string[];
+  crew: boolean;
+  ray: { x: number; z: number; yaw: number; turn: number } | undefined;
+}
 export interface View<F extends Shape = Shape> {
   foes: F[];
   threats: Threat[];
   mate: Mate | undefined;
   gauge: number;
-  red: boolean;
+  own: Own;
 }
 export type Sight = View<Foe>;
+export type Place = Pick<World, "frame" | "stage">;
 
 export interface Gap {
   from: number;
@@ -108,7 +122,38 @@ function hornOf(w: World, q: Assist): Blade {
   return { due, past: due + b.active, r: b.reach };
 }
 
+function lungeOf({ spec: { phases }, age, track, vx, vy, vz }: Shot): Pick<Threat, "hold" | "lunge"> {
+  const v = len3(vx, vy, vz);
+  const next = phases?.find((p) => p.from > age && p.speed > v * 2) ?? phases?.findLast((p) => p.from <= age && p.speed > v * 1.1);
+  return track && next ? { hold: Math.max(0, next.from - age), lunge: next.speed } : { hold: 0, lunge: 0 };
+}
+
+function shotOf(s: Shot): Threat {
+  const k = s.spec.kind;
+  const flat = { id: s.id, by: s.owner, source: s.source, target: s.target, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, due: 0, since: 0 };
+  return spreads(s.spec)
+    ? { ...flat, kind: "pulse", r: widest(s.spec), home: 0, hold: 0, lunge: 0, past: s.spec.life - s.age }
+    : { ...flat, kind: k === "mine" ? "mine" : k === "laser" ? "beam" : "shot", r: reachOf(s), home: s.track ? homeOf(s) : 0, ...lungeOf(s), past: 0 };
+}
+
 const mateOf = ({ slot, machine, x, y, z, st, grounded, yellow, boost, hp, target, order }: Fighter): Mate => ({ slot, machine, x, y, z, st, grounded, yellow, boost, hp, target, order });
+
+function ledBy({ st, act, input }: Fighter): boolean | undefined {
+  if (st === ST.morph) return true;
+  if (act) return false;
+  if (st === ST.dash || ((st === ST.ground || st === ST.rise) && (input.x !== 0 || input.y !== 0))) return true;
+  return st <= ST.land || st === ST.slide ? undefined : false;
+}
+
+function ownOf(w: World, me: Fighter): Own {
+  const shots = w.shots.filter((s) => s.owner === me.slot && !s.dead);
+  const beam = shots.find((s) => s.spec.bend);
+  return {
+    purse: w.gauge[me.team as 0 | 1], ex: me.ex, red: me.mark >= 0 ? me.red === 1 : lockState(w, me).red, yaw: me.yaw, led: ledBy(me),
+    shots: shots.map((s) => s.source), relays: shots.flatMap((s) => (s.hits < (s.spec.shots ?? 1) ? (s.spec.relay ?? []) : [])), crew: w.assists.some((q) => q.owner === me.slot && q.state !== "go"),
+    ray: beam && { x: beam.x - me.x, z: beam.z - me.z, yaw: atan2(beam.vx, beam.vz), turn: me.input.x * beam.spec.bend! },
+  };
+}
 
 export function look(w: World, me: Fighter): View {
   const foes: Shape[] = [];
@@ -126,17 +171,17 @@ export function look(w: World, me: Fighter): View {
       wall: shield || walled(f, angle), trap: shield || braced(f), slip: f.act?.evade?.to ?? 0,
       skims: f.skips > 0, burn: burnOf(f) / SYSTEM.boostMax,
     });
-    if (swinging) threats.push({ id: -1 - f.slot, by: f.slot, source: doing, kind: "rush", target: aimedAt(f), x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, home: 0, since: 0, ...bladeOf(w, f) });
+    if (swinging) threats.push({ id: -1 - f.slot, by: f.slot, source: doing, kind: "rush", target: aimedAt(f), x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, home: 0, hold: 0, lunge: 0, since: 0, ...bladeOf(w, f) });
   }
   for (const s of w.shots) {
     const k = s.spec.kind;
     if (s.team === me.team || k === "drone" || k === "wall" || k === "fog" || k === "pool") continue;
-    threats.push({ id: s.id, by: s.owner, source: s.source, kind: k === "mine" ? "mine" : k === "laser" ? "beam" : "shot", target: s.target, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, r: reachOf(s), home: s.track ? homeOf(s) : 0, due: 0, past: 0, since: 0 });
+    threats.push(shotOf(s));
   }
   for (const q of w.assists) {
-    if (q.team !== me.team && q.spec.style === "rush" && q.state === "work") threats.push({ id: q.id, by: q.owner, source: q.source, kind: "rush", target: q.target, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, home: 0, since: 0, ...hornOf(w, q) });
+    if (q.team !== me.team && q.spec.style === "rush" && q.state === "work") threats.push({ id: q.id, by: q.owner, source: q.source, kind: "rush", target: q.target, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, home: 0, hold: 0, lunge: 0, since: 0, ...hornOf(w, q) });
   }
-  return { foes, threats, mate: mate && mateOf(mate), gauge: w.gauge[(1 - me.team) as 0 | 1], red: lockState(w, me).red };
+  return { foes, threats, mate: mate && mateOf(mate), gauge: w.gauge[(1 - me.team) as 0 | 1], own: ownOf(w, me) };
 }
 
 export interface Life {
@@ -170,7 +215,7 @@ export function stamina(gauge: number, a: Life, b: Life, shares: readonly number
   return best;
 }
 
-export function landsIn(w: World, f: Foe): number {
+export function landsIn(w: Place, f: Foe): number {
   let y = f.y - groundAt(w.stage, f.x, f.z, f.y);
   let v = Math.min(0, f.vy);
   let n = f.st === ST.dashEnd || f.st === ST.stepEnd || f.st === ST.ukemi ? Math.max(0, f.left) : 0;
@@ -182,14 +227,14 @@ export function landsIn(w: World, f: Foe): number {
   return n;
 }
 
-export function gapOf(w: World, f: Foe, me: number): Gap | null {
+export function gapOf(w: Place, f: Foe, me: number): Gap | null {
   if (f.out) return null;
   if (HELPLESS.has(f.st)) return f.left > 1 ? { from: 0, to: f.left, soft: false } : null;
   if (f.st === ST.act) {
     if (f.rush && f.target !== me) return { from: 0, to: Math.max(26, f.left), soft: false };
     return f.left > 6 ? { from: f.slip, to: f.left, soft: false } : null;
   }
-  if (f.st === ST.knock) return { from: 0, to: 18, soft: false };
+  if (f.st === ST.knock) return { from: 0, to: Math.max(18, f.left), soft: false };
   if (f.st !== ST.fall && f.st !== ST.dashEnd && f.st !== ST.stepEnd && f.st !== ST.ukemi) return null;
   if (f.st !== ST.ukemi && (f.vy > 0.1 || f.skims)) return null;
   const at = landsIn(w, f);
@@ -206,6 +251,7 @@ export function miss(t: Threat, me: Fighter): { at: number; off: number; dx: num
     const dz = t.z + (t.vz / l) * along - me.z;
     return { at: along > 0 ? 0 : -99, off: len3(dx, dy, dz) - t.r, dx, dz };
   }
+  if (t.lunge) return { at: t.hold + len3(me.x - t.x, cy - t.y, me.z - t.z) / t.lunge, off: -t.r, dx: 0, dz: 0 };
   const v2 = t.vx * t.vx + t.vy * t.vy + t.vz * t.vz || 1;
   const at = ((me.x - t.x) * t.vx + (cy - t.y) * t.vy + (me.z - t.z) * t.vz) / v2;
   const dx = t.x + t.vx * at - me.x - me.vx * at;
@@ -217,6 +263,7 @@ export function miss(t: Threat, me: Fighter): { at: number; off: number; dx: num
 
 export function pressed(sight: Sight, slot: number, x: number, z: number, rush = true): boolean {
   return sight.threats.some((t) => {
+    if (t.kind === "pulse") return t.past > 0 && len2(x - t.x, z - t.z) < t.r;
     if (t.target !== slot || t.kind === "mine" || (t.kind === "rush" && !rush)) return false;
     const dx = x - t.x;
     const dz = z - t.z;
