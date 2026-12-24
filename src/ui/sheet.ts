@@ -201,8 +201,8 @@ export class Sheet {
     const relisted = put(this.fleet, table ? tableHtml(table) : "");
     this.fleet.style.setProperty("--n", String(table?.columns.length ?? 1));
     this.panel.className = `panel ${panel?.kind ?? ""}`;
-    const more = panel ? menu.more?.text : "";
-    const peek = more ? `<span class="peek" data-on="more"><kbd>${esc(p.more)}</kbd>${esc(more)}</span>` : "";
+    const more = panel ? menu.more : null;
+    const peek = more?.text ? `<span class="peek" data-on="more">${more.now ? `<b>${esc(more.now)}</b>` : ""}<kbd>${esc(p.more)}</kbd>${esc(more.text)}</span>` : "";
     if (put(this.panel, `${panel?.html ?? ""}${peek}`) || relisted || fresh) fitPanel(this.panel, this.fleet);
     if (grown || fresh) fit(this.el, this.list, 0.8);
     if (fresh) this.span();

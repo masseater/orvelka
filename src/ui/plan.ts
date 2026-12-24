@@ -2,7 +2,7 @@ import { type ActionDef, type Branch, CARDS, MACHINES, type MachineSpec, type Me
 import { type Arm, type Exit, type Link, armsOf, cutBars, kinsOf, opensAt } from "./links.ts";
 import { PUSH, WAY } from "./panels.ts";
 
-export const PRESS: Record<string, string> = { ...PUSH, chargeShot: "溜A", chargeMelee: "溜B", step: "ステップ", jump: "ジャンプ", morph: "変形" };
+export const PRESS: Record<string, string> = { ...PUSH, chargeShot: "溜A", chargeMelee: "溜B", step: "ステップ", jump: "ジャンプ", morph: "変形", super: "A+B+C" };
 const LEAN: Record<string, string> = { ...WAY, f: WAY.fore, s: WAY.side, b: WAY.back, d: "ダッシュ" };
 const COUNT = "一二三四五六七八九十";
 

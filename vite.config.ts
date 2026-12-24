@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { defineConfig } from "vitest/config";
+import { bakeFollows } from "./tools/bake.ts";
 
 function markOf(...dirs: string[]): number {
   const code = createHash("sha256");
@@ -13,6 +14,7 @@ function markOf(...dirs: string[]): number {
 const FIGHT = ["ai", "sim", "tuning"];
 const CARD = "card.jpg";
 const ROOM = "__ROOM_REV__";
+const FOLLOWS = "/src/ui/follows.ts";
 
 export default defineConfig({
   base: "./",
@@ -20,6 +22,13 @@ export default defineConfig({
   build: { target: "esnext", chunkSizeWarningLimit: 3000, assetsInlineLimit: 0 },
   worker: { format: "es" },
   plugins: [{
+    name: "follows",
+    apply: (_, { command, mode }) => command === "build" || mode === "test",
+    configureVitest: ({ defineCacheKeyGenerator }) => defineCacheKeyGenerator(({ id }) => (id.endsWith(FOLLOWS) ? false : null)),
+    async load(id) {
+      return id.endsWith(FOLLOWS) ? `const all = ${await bakeFollows()};\nexport const followsOf = (machine) => all[machine];` : null;
+    },
+  }, {
     name: "card",
     generateBundle() {
       this.emitFile({ type: "asset", fileName: CARD, source: readFileSync(`${import.meta.dirname}/public/${CARD}`) });

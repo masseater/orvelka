@@ -33,6 +33,7 @@ export interface Entry {
 }
 
 export interface More {
+  now?: string;
   text: string;
   act: () => void;
 }
@@ -205,9 +206,10 @@ export class Menu {
     this.lane = this.row?.col ?? this.lane;
   }
 
-  refresh(): void {
+  refresh(at?: string): void {
     const f = this.stack.at(-1);
     if (!f) return;
+    f.at = at ?? f.at;
     this.spec = f.page.make();
     const i = this.spec.rows.findIndex((r) => r.id === f.at);
     this.at = i >= 0 ? i : Math.max(0, Math.min(this.at, this.spec.rows.length - 1));

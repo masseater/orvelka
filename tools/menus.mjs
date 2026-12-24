@@ -211,6 +211,7 @@ const scenes = {
     const me = () => page.evaluate(() => window.orvelka.shell.form.me);
     const listed = () => page.evaluate(() => window.orvelka.sheet.cell !== null);
     const on = () => page.evaluate(() => window.orvelka.shell.menu.page === "dossier" && document.querySelector(".dossier h1 span").firstChild.data);
+    const combo = () => page.evaluate(() => document.querySelectorAll(".dossier.combo .chains .score").length > 0);
     const click = async (place) => {
       await t.settle();
       const { x, y, width, height } = await place.boundingBox();
@@ -228,7 +229,12 @@ const scenes = {
     must(first, "一覧の途中で L を押しても、紹介が開かない");
     await t.press("ArrowRight");
     must((await on()) && (await on()) !== first && (await me()) === was, "左右で、見る機体だけを変えられない");
+    const second = await on();
     await t.press("KeyL");
+    must((await combo()) && (await on()) === second, "もう一度 L を押しても、コンボの図に替わらない");
+    await t.press("KeyL");
+    must(!(await combo()) && (await on()) === second, "L で、キャンセルの図に戻らない");
+    await t.press("Escape");
     must((await listed()) && (await me()) === was, "閉じると、開いていた一覧へ戻らない");
     await t.press("KeyL", "ArrowRight", "Enter");
     must(!(await listed()) && (await me()) !== was && (await t.row()).id === "me", "決めた機体に替わらない");
@@ -242,10 +248,16 @@ const scenes = {
     await click(page.locator(".routes .goal .exit").nth(1));
     const exit = await lit();
     must(arm[0] === 1 && exit[0] === 1 && arm[1] !== exit[1] && (await on()), `技と出口を押して選べない ${arm} ${exit}`);
+    await click(page.locator(".peek"));
+    await click(page.locator(".chains .arm .score").nth(2));
+    const chain = await lit();
+    must((await combo()) && chain[0] === 1 && Number(chain[1]) > 0, `コンボを押して選べない ${chain}`);
     await page.evaluate(() => window.padOn(0));
     await t.tap(0, 15);
     await t.tap(0, 3);
-    must(!(await on()) && (await page.locator(".peek kbd").innerText()) === "Y", "パッドの上のボタンで閉じない");
+    must(!(await combo()) && (await page.locator(".peek kbd").innerText()) === "Y", "パッドの上のボタンで、図が替わらない");
+    await t.tap(0, 1);
+    must(!(await on()), "パッドで閉じない");
     await t.choose("シュツゲキ");
     await t.inMatch("battle");
     await t.press("Escape", "KeyL");
@@ -258,7 +270,7 @@ const scenes = {
     must(seen.size === crew && seen.has(await on()) && !(await page.locator(".help").innerText()).includes("決める"), `ポーズから、試合に出ている${crew}機を一回りできない ${[...seen]}`);
     await t.press("Escape");
     await t.expect("ポーズ", "紹介を閉じる");
-    return "一覧の途中、決める、マウス、パッド、ポーズから開き、元の場所へ戻る";
+    return "一覧の途中、決める、マウス、パッド、ポーズから開き、2つの図を切り替え、元の場所へ戻る";
   },
 
   async saves(opened) {
@@ -1127,13 +1139,16 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
         await t.press("ArrowRight");
       }
       await t.press("ArrowRight", "KeyL");
-      for (const _ of machines) {
-        const { title, rows } = await t.page.evaluate(() => ({ title: window.orvelka.sheet.spec.title, rows: window.orvelka.sheet.spec.rows.length }));
-        for (let i = 0; i < rows; i++) {
-          await look(`紹介 ${title} ${(await t.row()).label}`);
-          await t.press("ArrowDown");
+      for (const view of ["キャンセル", "コンボ"]) {
+        for (const _ of machines) {
+          const { title, rows } = await t.page.evaluate(() => ({ title: window.orvelka.sheet.spec.title, rows: window.orvelka.sheet.spec.rows.length }));
+          for (let i = 0; i < rows; i++) {
+            await look(`${view} ${title} ${(await t.row()).label}`);
+            await t.press("ArrowDown");
+          }
+          await t.press("ArrowRight");
         }
-        await t.press("ArrowRight");
+        await t.press("KeyL");
       }
       await t.press("Escape");
       for (const i of machines) {

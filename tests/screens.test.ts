@@ -400,8 +400,19 @@ describe("機体の紹介", () => {
     });
     expect([seen, s.menu.spec!.title]).toEqual([crew, crew[0]]);
     expect(s.menu.hints().map((h) => h.on)).toEqual(["all", "back"]);
-    press(s, "more");
+    press(s, "back");
     expect(s.menu.page).toBe("pause");
+  });
+
+  it("もう一度押すと図が替わり、機体を送っても替えた図のまま。もう一度押すと元の図に戻る", () => {
+    const s = rig();
+    const view = (): string[] => [s.menu.more!.now!, s.menu.row!.panel!()!.kind!];
+    press(s, "more");
+    expect(view()).toEqual(["キャンセル", "dossier cancel"]);
+    press(s, "more", "right");
+    expect([s.menu.page, ...view()]).toEqual(["dossier", "コンボ", "dossier combo"]);
+    press(s, "more");
+    expect(view()).toEqual(["キャンセル", "dossier cancel"]);
   });
 });
 

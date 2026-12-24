@@ -12,8 +12,8 @@ interface Focus {
 export const focusOn = (arms: readonly Arm[], at: number): Focus => ({ arm: arms[at - 1] ?? null, exit: GOALS[at - 1 - arms.length]?.exit ?? null });
 const leads = (l: Link, a: Arm): boolean => l.into.some((c) => c.key === a.key);
 
-const cls = (...names: (string | false | null)[]): string => ` class="${names.filter(Boolean).join(" ")}"`;
-const note = (x: number, y: number, text: string, more = ""): string => `<text class="note" x="${x}" y="${y}"${more}>${text}</text>`;
+export const cls = (...names: (string | false | null)[]): string => ` class="${names.filter(Boolean).join(" ")}"`;
+export const note = (x: number, y: number, text: string, more = ""): string => `<text class="note" x="${x}" y="${y}"${more}>${text}</text>`;
 
 function shape(w: number, exit: Exit | null): string {
   const [half, mid] = [SIZE.chip / 2, w / 2];
@@ -40,7 +40,7 @@ function lineSvg(c: Chip, exit: Exit, pitch: number, port: number, off: boolean)
   return `<path${cls(exit, c.terms && "if", off && "off")} d="${start}H${SIZE.edge}C${SIZE.edge + 40} ${level} ${SIZE.port - 44} ${port} ${SIZE.port - 10} ${port}"/>`;
 }
 
-function tagSvg(x: number, y: number, text: string): string {
+export function tagSvg(x: number, y: number, text: string): string {
   const w = wide(text) * SIZE.note + 12;
   return `<g class="tag"><path d="M${x} ${y - 11}h${w}v22h${-w}Z"/>${note(x + 6, y + 6, text)}</g>`;
 }

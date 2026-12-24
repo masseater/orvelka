@@ -82,3 +82,25 @@
 .routes .fall .exit, .routes .fall .tip { fill: var(--gold); }
 .routes .shut .exit { opacity: 0.45; }
 .routes .goal.on .exit { fill: var(--ink); opacity: 1; }
+
+.chains .tick { stroke: color-mix(in srgb, var(--salt) 14%, transparent); stroke-width: 2; }
+.chains .beat { --c: color-mix(in srgb, var(--salt) 26%, var(--ink)); }
+.chains .beat.slash { --c: var(--rose); }
+.chains .beat.burst { --c: var(--salt); }
+.chains .beat path { fill: var(--c); }
+.chains .beat .leap { fill: var(--sea); }
+.chains .beat text { font-size: 17px; font-weight: 700; }
+.chains .beat.burst text { fill: var(--ink); }
+.chains .score { font: 700 27px "Orvelka", var(--body); paint-order: stroke; stroke: var(--ink); stroke-width: 6px; stroke-linejoin: round; }
+.chains .beat .cuts { fill: var(--ink); }
+.dossier .part .chain { grid-template: auto 1fr / calc(var(--u) * 9.8) 1fr; align-content: start; }
+.dossier .chain h2 { font-size: calc(var(--u) * 4.4); line-height: 1; }
+.panel.dossier .chain p { grid-row: 2; }
+.dossier .chain ol { grid-area: 1 / 2 / span 2 / 3; display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--n), auto); grid-auto-columns: max-content; row-gap: calc(var(--u) * 0.3); justify-content: start; margin: 0 0 0 calc(var(--u) * -4); padding: 0; list-style: none; }
+.dossier .chain li { grid-column: span 3; display: grid; grid-template-columns: subgrid; align-items: baseline; }
+.dossier .chain li span { padding: 0 calc(var(--u) * 1.6) 0 calc(var(--u) * 4); color: var(--dim); }
+.dossier .chain li em { padding-left: calc(var(--u) * 1.4); font: 700 calc(var(--u) * 2.2) / 1.1 "Orvelka", var(--body); text-align: right; }
+.dossier .peek { inset: calc(var(--u) * 18.2) auto auto calc(var(--b) * 1); display: flex; align-items: center; gap: calc(var(--u) * 1); font: 700 calc(var(--u) * 2.4) / 1 "Orvelka", var(--body); }
+.dossier .peek b { color: var(--salt); }
+.dossier .peek kbd { margin: 0; font-size: calc(var(--u) * 1.6); }
+.dossier.combo .peek { flex-direction: row-reverse; }

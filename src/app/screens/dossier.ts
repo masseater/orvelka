@@ -1,7 +1,7 @@
 import { MACHINES } from "../../tuning.ts";
-import { dossierPanel, entriesOf } from "../../ui/dossier.ts";
+import { type View, dossierPanel, entriesOf, twinOf } from "../../ui/dossier.ts";
 import type { KeyOf } from "../../ui/panels.ts";
-import type { Page, Row } from "../menu.ts";
+import type { More, Page, Row } from "../menu.ts";
 import type { App } from "./app.ts";
 
 interface Tour {
@@ -11,13 +11,23 @@ interface Tour {
   pick?: (machine: number) => void;
 }
 
+const NAMES: Record<View, string> = { cancel: "キャンセル", combo: "コンボ" };
+
 export function dossier(app: App, { list, at, keys, pick }: Tour): Page {
   let shown = at;
+  let view: View = "cancel";
+  const flip = (): More => {
+    const next = view === "cancel" ? "combo" : "cancel";
+    return { now: NAMES[view], text: NAMES[next], act: () => {
+      view = next;
+      app.menu.refresh(twinOf(shown, app.menu.row!.id, next));
+    } };
+  };
   return {
     id: "dossier", make: () => ({
-      title: MACHINES[shown]!.name, kind: "wide", all: "技と機体", more: () => ({ text: "", act: () => app.menu.pop() }), enter: () => app.pose("dossier"),
-      rows: entriesOf(shown).map(({ id, label }, i): Row => ({
-        id, label, panel: () => dossierPanel(shown, i, keys), focus: () => app.show(shown),
+      title: MACHINES[shown]!.name, kind: "wide", all: "技と機体", more: flip, enter: () => app.pose("dossier"),
+      rows: entriesOf(shown, view).map(({ id, label }, i): Row => ({
+        id, label, panel: () => dossierPanel(shown, i, keys, view), focus: () => app.show(shown),
         change: (d) => {
           shown = list[(list.indexOf(shown) + d + list.length) % list.length]!;
         },

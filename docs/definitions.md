@@ -266,6 +266,9 @@ node tools/strings.mjs fender
 - `routes` と `branches` を読むのは [links.ts](../src/ui/links.ts) だけ。つなぎの書き方を増やしたら、ここを直す
 - 並べ方は [plan.ts](../src/ui/plan.ts) が決める。技が増えて入りきらなければ、字と間を縮める
 - 図にあるつなぎと、試合で出せるつなぎが食い違えば、[dossier.test.ts](../tests/dossier.test.ts) が止める
+- コンボは [combos.ts](../src/ui/combos.ts) が、当たった技ごとに次の入力を順に試し、相手を倒しきったものから2本選ぶ。1本は敵の相方に邪魔される前に終わるもの、もう1本はそれより威力が15%以上大きいもの。間合い3通りと、入力が0.1秒遅れたときの、どれでもつながるものに限る
+- コンボの計算は、`src/sim`、`src/tuning`、`src/film` を変えたあとの最初のビルドかテストで行い（10秒ほど）、結果を `node_modules/.cache/orvelka` に残す
+- コンボの図の札の通りに押しても、書いてある威力で倒せなければ、[combo.test.ts](../tests/combo.test.ts) が止める。札が帯に入りきらなければ、[chains.ts](../src/ui/chains.ts) が字と時間の幅を縮める
 - `character` の `strong` と `weak` は、1つ28字までなら折り返さない
 - 性能の目盛りは最初の形態の値で、ほかの形態で上がる分を点線で伸ばす。「速度」は、ダッシュを始めてから1秒で進む距離
 - 曲がり方と跳び方の図は、[footwork.ts](../src/ui/footwork.ts) が戦闘の計算を実際に動かして描く。`legs` を直せば図も変わる。点は0.1秒ごと、点線は動きの違うほかの形態、薄い線はほかの機体。下の帯は、同じ縮尺の `character.range` と赤ロック

@@ -1,10 +1,13 @@
 import type { Panel } from "../app/menu.ts";
 import { type ActionDef, MACHINES, machineIndex, trunk } from "../tuning.ts";
 import { type Arm, armsOf, kinsOf, opensAt } from "./links.ts";
+import { chainPart, chainsFigure, startsOf } from "./chains.ts";
 import { type KeyOf, type Press, esc, meters, spacing } from "./panels.ts";
 import { GOALS, PRESS, callOf, pressOf, termsOf } from "./plan.ts";
 import { figure, focusOn } from "./routes.ts";
 import "./dossier.css";
+
+export type View = "cancel" | "combo";
 
 const KEYS: Record<string, Press> = { main: "shot", melee: "melee", sub: "sub", spShot: "spShot", spMelee: "spMelee", chargeShot: "shot", chargeMelee: "melee" };
 
@@ -47,15 +50,23 @@ function partOf(machine: number, at: number, tap?: KeyOf): string {
   return section("ツヨミ", strong, rivals("有利", beats)) + section("ヨワミ", weak, rivals("不利", fears));
 }
 
-export function entriesOf(machine: number): { id: string; label: string }[] {
-  return [{ id: "self", label: MACHINES[machine]!.kana }, ...armsOf(machine).map((a) => ({ id: a.key, label: a.cards[0]!.def.label })), ...GOALS.map((g) => ({ id: g.exit, label: g.name }))];
+export function entriesOf(machine: number, view: View = "cancel"): { id: string; label: string }[] {
+  const arms = view === "combo" ? startsOf(machine) : [...armsOf(machine).map((a) => ({ id: a.key, label: a.cards[0]!.def.label })), ...GOALS.map((g) => ({ id: g.exit, label: g.name }))];
+  return [{ id: "self", label: MACHINES[machine]!.kana }, ...arms];
 }
 
-export function dossierPanel(machine: number, at = 0, tap?: KeyOf): Panel {
+const SLASH = /^(melee|burst|enter)/;
+export function twinOf(machine: number, id: string, view: View): string {
+  const [key] = id.split("@");
+  const ids = entriesOf(machine, view).map((e) => e.id);
+  return ids.find((x) => x.split("@")[0] === key) ?? (SLASH.test(id) ? ids.find((x) => SLASH.test(x)) : undefined) ?? "self";
+}
+
+export function dossierPanel(machine: number, at = 0, tap?: KeyOf, view: View = "cancel"): Panel {
   const m = MACHINES[machine]!;
   const { label, help } = m.actions.super;
   return {
-    kind: "dossier",
-    html: `<header><div><h1 class="draft" style="--n:${m.name.length}"><span data-i="0">${m.name}<small>${m.cost}</small></span><i class="less" data-i="${at}"></i><i class="more" data-i="${at}"></i></h1><p>${m.character.plan}</p></div><div><b>${m.kana}　${m.role}</b>${meters(machine)}<b class="burst"><small>覚醒中 A+B+C</small>${label}</b><p>${brief(help)}</p></div>${spacing(machine)}</header>${figure(machine, at)}<div class="part">${partOf(machine, at, tap)}</div>`,
+    kind: `dossier ${view}`,
+    html: `<header><div><h1 class="draft" style="--n:${m.name.length}"><span data-i="0">${m.name}<small>${m.cost}</small></span><i class="less" data-i="${at}"></i><i class="more" data-i="${at}"></i></h1><p>${m.character.plan}</p></div><div><b>${m.kana}　${m.role}</b>${meters(machine)}<b class="burst"><small>覚醒中 A+B+C</small>${label}</b><p>${brief(help)}</p></div>${spacing(machine)}</header>${view === "combo" ? chainsFigure(machine, at) : figure(machine, at)}<div class="part">${at && view === "combo" ? chainPart(machine, at) : partOf(machine, at, tap)}</div>`,
   };
 }

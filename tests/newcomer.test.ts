@@ -3,6 +3,13 @@ import { MACHINES, machineIndex } from "../src/tuning.ts";
 import { armsOf, kinsOf } from "../src/ui/links.ts";
 import { type Chip, planOf } from "../src/ui/plan.ts";
 import { cutsMatch, figureFits, linksMatch, pageHolds } from "./figure.ts";
+import { chainsFit, chainsHold, flipKeeps, playsAsWritten } from "./score.ts";
+
+vi.mock("../src/ui/follows.ts", async () => {
+  const { searchFollows } = await import("../src/ui/combos.ts");
+  const list = searchFollows(machineIndex("newcomer"));
+  return { followsOf: () => list };
+});
 
 vi.mock("../src/tuning/machines/capstan/index.ts", async () => {
   const { machine } = await import("../src/tuning/language/build.ts");
@@ -70,6 +77,13 @@ describe("新しい機体", () => {
     cutsMatch(i);
     pageHolds(i);
     figureFits(i);
+  });
+
+  it("コンボも、定義から探し出したものが載り、札の通りに押すと書いてある威力になる", () => {
+    chainsHold(i);
+    chainsFit(i);
+    flipKeeps(i);
+    playsAsWritten(i);
   });
 
   it("形態、覚醒、段、時間で限られる技は、その条件を札に書く", () => {
