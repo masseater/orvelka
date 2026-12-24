@@ -29,7 +29,7 @@ export default strings({
       { way: "around", start: 14, via: [[-7, 330, 20, 4]], spot: [375, 8, 0], exit: [410, 10, 0], by: 8, total: 46, dmg: 88, reach: 15.5, arc: 115 },
     ],
   }),
-  b: pounce({ up: 17, lift: 4.6, along: 2.9, speed: 4, sink: 4.4, gap: 13, blow: { reach: 16.5, dmg: 82, arc: 100 } }),
+  b: pounce({ up: 22, lift: 2.5, along: 1.9, speed: 2.8, sink: 3.1, gap: 13, blow: { reach: 16.5, dmg: 82, arc: 100 } }),
   d: through({
     speed: 3.9,
     stages: [

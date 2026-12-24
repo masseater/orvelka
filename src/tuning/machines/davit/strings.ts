@@ -29,7 +29,7 @@ export default strings({
       { way: "carry", start: 14, spot: [-30, 9, 0], dmg: 80, launch: [2.6, 1.2], stop: 9 },
     ],
   }),
-  b: pounce({ up: 15, lift: 4.6, along: 2.6, speed: 3.8, sink: 5, blow: { reach: 17.5, dmg: 88, arc: 120 } }),
+  b: pounce({ up: 20, lift: 2.8, along: 1.8, speed: 2.7, sink: 3.3, blow: { reach: 17.5, dmg: 88, arc: 120 } }),
   d: through({
     speed: 3.5,
     stages: [

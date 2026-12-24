@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { glideSpeed } from "../src/sim/legs.ts";
+import { glideSpeed, legsOf } from "../src/sim/legs.ts";
 import { ST, bySlot } from "../src/sim/state.ts";
 import { lockState } from "../src/sim/shots.ts";
 import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, machineIndex, trunk, type ActionDef, type MoveCard } from "../src/tuning.ts";
@@ -357,6 +357,18 @@ describe("突っ込む技", () => {
     r.play([ready(at(r, 0), c)], 130, () => { past ||= at(r, 0).z < at(r, 2).z; });
     expect(hurt(r, 2, c.id).length).toBeGreaterThan(0);
     expect(past).toBe(false);
+  });
+  test("跳び上がって斬る技は、いちばん速いダッシュより速く跳ばず、体の1倍から2倍の高さまで上がる", () => {
+    const most = Math.max(...MACHINES.flatMap((m) => m.modes.map((_, mode) => legsOf(m, mode).dash)));
+    for (const { id, def } of CARDS.values()) {
+      const { dive, glide } = def as ActionDef;
+      if (!dive || !glide?.lift) continue;
+      expect(Math.hypot(glide.speed, glide.lift), id).toBeLessThanOrEqual(most);
+      expect(Math.hypot(dive.speed, dive.sink), id).toBeLessThanOrEqual(most);
+      const tall = (glide.lift * glide.to) / 2 / SYSTEM.body.height;
+      expect(tall, id).toBeGreaterThan(1);
+      expect(tall, id).toBeLessThanOrEqual(2);
+    }
   });
   test("防舷突進は、撃たれても止まらない", () => {
     const r = rig([id("fender"), null, id("halyard"), null], { dist: 100 });

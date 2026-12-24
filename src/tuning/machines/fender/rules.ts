@@ -23,7 +23,7 @@ export default rules({
   chargeShot: drone({ start: 15, total: 42, n: 3, look: "buoy", speed: 0, home: 0, radius: 3, life: 480, row: 16, place: "toward", from: [0, 9, 34], relay: ["main"], child: { shot: "buoy", dmg: 58, speed: 4.8, home: 1.3, corr: 0.14 }, use: { for: "setup", at: [20, 150], weight: 2.4 } }),
   super: buoy({ start: 30, total: 104, dmg: 48, n: 12, gap: 5, home: 2.2, radius: 2.8, down: 0.6, swap: true, from: [4, 11, 4], each: { yaw: [-10, 6, 3, -6, 0, 10, -3] }, armor: { from: 1, to: 60 }, noDash: true }),
   counterBack: ram({ start: 14, total: 44, slip: 0.9, armor: { from: 0, to: 20 }, glide: { from: 2, to: 14, speed: 1.6, toward: "enemy", lift: 0, bend: 12 }, blow: { active: 6, reach: 18, corr: 0.3, down: 3, hit: "hard", launch: [2.6, 1.3], dmg: 120, arc: 90 } }),
-  counterShot: pounce({ up: 14, lift: 4.8, along: 3, speed: 3.6, sink: 5, bounce: 1.9, toward: "lever", barrier: { from: 0, to: 12, around: true }, blow: { reach: 18, down: 1.8, dmg: 84, arc: 180 }, without: ["cost", "use"] }),
+  counterShot: pounce({ up: 18, lift: 3, along: 2.1, speed: 2.6, sink: 3.6, bounce: 1.5, toward: "lever", barrier: { from: 0, to: 12, around: true }, blow: { reach: 18, down: 1.8, dmg: 84, arc: 180 }, without: ["cost", "use"] }),
   routes: [
     ["spShot", "fire", ["main"]],
     ["spMelee", "start", ["step"]],

@@ -518,7 +518,7 @@ describe("跳び上がって斬り下ろす格闘を持つ機体", () => {
     expect(r.log.some((e) => e.t === "down" && e.a === 2)).toBe(true);
     const high = solo(id, 400);
     put(high, 0, { y: 70, grounded: 0, st: ST.fall });
-    high.play(["2B 5*45"]);
+    high.play(["2B 5*70"]);
     expect(at(high).grounded).toBe(1);
   });
 });
