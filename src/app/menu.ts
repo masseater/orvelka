@@ -49,6 +49,7 @@ export interface Row {
   sure?: string;
   col?: number;
   head?: string;
+  apart?: boolean;
   panel?: () => Panel | null;
   focus?: () => void;
   hud?: boolean;
@@ -115,6 +116,7 @@ export class Menu {
   typing: { caret: number; was: string } | null = null;
   armed = false;
   word = "";
+  done = false;
   version = 0;
 
   constructor(private blip: (k: Tone) => void) {}
@@ -207,8 +209,9 @@ export class Menu {
     this.version++;
   }
 
-  say(text: string): void {
+  say(text: string, done = false): void {
     this.word = text;
+    this.done = done;
     this.version++;
   }
 

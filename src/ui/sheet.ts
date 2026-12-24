@@ -1,5 +1,6 @@
 import type { Prompt } from "../app/devices.ts";
-import { type Hint, type Menu, type Row, type Grid, turns } from "../app/menu.ts";
+import { type Hint, type Menu, type Row, type Spec, type Grid, turns } from "../app/menu.ts";
+import { icon } from "./icons.ts";
 import { esc } from "./panels.ts";
 
 const written = new WeakMap<Element, string>();
@@ -181,13 +182,14 @@ export class Sheet {
     }
     if (s.kind === "title") {
       this.edge = 0;
-      put(this.top, `<h1 class="draft">${s.title}</h1><p>何かキーかボタンを押す</p><small>遊ぶには、キーボードかパッドが要る</small>`);
+      put(this.top, `<h1 class="draft">${s.title}</h1><p>何かキーかボタンを押す</p><small>${icon("pad")}キーボードかパッドが要る</small>`);
       for (const e of [this.lead, this.body, this.list, this.help, this.panel, this.fleet]) put(e, "");
       this.items = [];
       return;
     }
     let grown = put(this.top, s.top ?? `<h1 class="draft">${esc(s.title)}</h1>`);
-    grown = put(this.lead, esc((menu.armed && menu.row?.sure) || menu.word || (!menu.row?.entry && menu.row?.off) || menu.row?.lead || s.lead || "")) || grown;
+    this.el.classList.toggle("told", !!s.lead || s.rows.some((r) => r.lead));
+    grown = put(this.lead, this.note(s)) || grown;
     grown = put(this.body, s.body ?? "") || grown;
     grown = this.rows(s.rows, fresh, s.start ? p.start : "") || grown;
     this.pen();
@@ -202,6 +204,12 @@ export class Sheet {
     this.items.forEach((li, i) => li.setAttribute("aria-selected", String(i === menu.at)));
     this.reveal();
     if (table && menu.cell) this.fleet.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }
+
+  private note(s: Spec): string {
+    const { armed, word, done, row } = this.menu;
+    const grave = armed && row?.sure ? row.sure : word || (row?.entry ? "" : (row?.off ?? ""));
+    return grave ? `${icon(!armed && word && done ? "done" : "warn")}<span>${esc(grave)}</span>` : esc(row?.lead || s.lead || "");
   }
 
   private rows(list: readonly Row[], fresh: boolean, start: string): boolean {
@@ -229,9 +237,10 @@ export class Sheet {
     }
     list.forEach((r, i) => {
       const li = this.items[i]!;
-      li.className = `${r.go ? "go" : ""}${r.sure && this.menu.armed && i === this.menu.at ? " sure" : ""}`;
+      const armed = !!r.sure && this.menu.armed && i === this.menu.at;
+      li.className = [r.go && "go", r.apart && "apart", armed && "sure"].filter(Boolean).join(" ");
       li.toggleAttribute("aria-disabled", !!r.off && !r.entry);
-      const label = r.sure && this.menu.armed && i === this.menu.at ? `<b>もう一度押すと実行する</b><small>${esc(r.label)}</small>` : `<b>${esc(r.label)}</b>${valueHtml(r, i === this.menu.at && this.menu.typing ? this.menu.typing.caret : -1, start)}`;
+      const label = armed ? `<b>${esc(r.label)}</b><small>もう一度押す</small>` : `<b>${esc(r.label)}</b>${valueHtml(r, i === this.menu.at && this.menu.typing ? this.menu.typing.caret : -1, start)}`;
       put(li, label);
     });
     return grown;

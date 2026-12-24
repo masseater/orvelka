@@ -1,0 +1,16 @@
+const DRAWN = {
+  warn: '<path d="M12 3.4L22 20.6H2Z" /><path d="M12 9.6V14.6M12 16.4V18.4" />',
+  done: '<path d="M3.5 12.5L9.5 18.5L20.5 5.5" />',
+  mute: '<path class="solid" d="M2.5 9H7L13 4V20L7 15H2.5Z" /><path d="M16 9L22 15M22 9L16 15" />',
+  pad: '<path d="M6.5 6.5H17.5L21.5 18H17.5L15 14.5H9L6.5 18H2.5Z" /><path d="M9 8.4V12.4M7 10.4H11M15.4 10.4H17" />',
+  eye: '<path d="M1.8 12Q12 1.6 22.2 12Q12 22.4 1.8 12Z" /><circle class="solid" cx="12" cy="12" r="3.2" />',
+  clock: '<circle cx="12" cy="12" r="9.2" /><path d="M12 6.4V12.4L16 15" />',
+  cut: '<path d="M2.4 9.4Q12 0.8 21.6 9.4M6.4 13.8Q12 8.8 17.6 13.8" /><path d="M4 21L20 3" /><path class="solid" d="M10.2 17.4H13.8V21H10.2Z" />',
+  invite: '<circle cx="9.4" cy="7.4" r="4" /><path d="M2 20.6Q2 14.4 9.4 14.4Q12.4 14.4 14.2 15.4M18.4 13.4V21.4M14.4 17.4H22.4" />',
+  shield: '<path d="M12 2.8L20.4 6V12Q20.4 18.4 12 21.6Q3.6 18.4 3.6 12V6Z" />',
+  swap: '<path d="M2.6 8.2H18.6M21.4 16H5.4" /><path class="solid" d="M16.4 3.4L22.4 8.2L16.4 13ZM7.6 11.2L1.6 16L7.6 20.8Z" />',
+} as const;
+
+export type Icon = keyof typeof DRAWN;
+
+export const icon = (name: Icon): string => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${DRAWN[name]}</svg>`;
