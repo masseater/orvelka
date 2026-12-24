@@ -10,8 +10,12 @@ export class Vigil {
     this.touchedAt = now;
   }
 
+  deserted(now: number): boolean {
+    return now - this.touchedAt > DESERTED;
+  }
+
   keep(due: boolean, now: number): void {
-    if (!due || now - this.touchedAt > DESERTED) {
+    if (!due || this.deserted(now)) {
       void this.lock?.release();
       this.lock = null;
     } else if (this.lock?.released !== false && now - this.askedAt > AGAIN) {

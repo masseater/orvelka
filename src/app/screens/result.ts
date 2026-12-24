@@ -2,15 +2,17 @@ import type { World } from "../../sim/state.ts";
 import { MACHINES } from "../../tuning.ts";
 import { icon } from "../../ui/icons.ts";
 import { esc } from "../../ui/panels.ts";
-import { whyHtml } from "../../ui/why.ts";
+import { fallsHtml, whyHtml } from "../../ui/why.ts";
 import { COURSES } from "../course.ts";
-import { sortie } from "../form.ts";
+import { SQUADS, sortie } from "../form.ts";
 import { CAUSE, type Ledger, type Wound, clock, lessonOf } from "../ledger.ts";
 import type { MatchConfig, Result } from "../match.ts";
 import type { Page, Panel, Row } from "../menu.ts";
 import { type App, minutes } from "./app.ts";
 import { retain } from "./replays.ts";
-import { setup } from "./setup.ts";
+import { launch, setup } from "./setup.ts";
+
+const LAST = 3;
 
 export interface Outcome {
   cfg: MatchConfig;
@@ -26,13 +28,13 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
   const watching = cfg.mode === "replay";
   const versus = seats.length > 1 && team(seats[1]!) !== mine;
   const won = r.winner === mine;
-  const aside = !!cfg.live && !cfg.humans.length;
+  const aside = !cfg.humans.length && !watching;
   const word = r.winner === 2 ? "ヒキワケ" : aside ? `${r.winner + 1}クミ ノ カチ` : versus ? (won ? "1P ノ カチ" : "2P ノ カチ") : won ? "カチ" : "マケ";
   const tone = r.winner === 2 ? "" : aside || versus || won ? "win" : "lose";
   const names = cfg.names ?? cfg.replay?.names;
-  const who = (s: number): string => (names?.[s] && (aside || watching || !seats.includes(s)) ? esc(names[s]) : seats.includes(s) && !watching ? (seats.length > 1 ? `${seats.indexOf(s) + 1}P` : "自分") : versus ? `${team(s) === mine ? 1 : 2}P の相方` : team(s) === mine ? (watching && s === seats[0] ? "自分" : "相方") : "敵");
+  const who = (s: number): string => (names?.[s] && (aside || watching || !seats.includes(s)) ? esc(names[s]) : aside ? SQUADS[team(s) as 0 | 1] : seats.includes(s) && !watching ? (seats.length > 1 ? `${seats.indexOf(s) + 1}P` : "自分") : versus ? `${team(s) === mine ? 1 : 2}P の相方` : team(s) === mine ? (watching && s === seats[0] ? "自分" : "相方") : "敵");
   const strayed = watching && r.hash !== cfg.replay!.hash ? `<p class="warn">${icon("warn")}記録した試合と違う結果になった</p>` : "";
-  const body = `${strayed}<table><tr><th colspan="2">${world.stage.kana}　${minutes(r.frames)}</th><th>与えたダメージ</th><th>撃墜</th><th>被撃墜</th></tr>${r.fighters.map((f) => `<tr class="${seats.includes(f.slot) ? "me" : ""}"><td><span class="draft">${MACHINES[f.machine]!.name}</span></td><td>${who(f.slot)}</td><td><span class="draft">${f.dealt}</span></td><td><span class="draft">${f.kills}</span></td><td><span class="draft">${f.deaths}</span></td></tr>`).join("")}</table>`;
+  const body = `${strayed}<table><tr><th colspan="2">${world.stage.kana}　${minutes(r.frames)}</th><th>与えたダメージ</th><th>撃墜</th><th>被撃墜</th></tr>${r.fighters.map((f) => `<tr class="${seats.includes(f.slot) && !aside ? "me" : ""}"><td><span class="draft">${MACHINES[f.machine]!.name}</span></td><td>${who(f.slot)}</td><td><span class="draft">${f.dealt}</span></td><td><span class="draft">${f.kills}</span></td><td><span class="draft">${f.deaths}</span></td></tr>`).join("")}</table>`;
   const many = seats.length > 1;
   const views = seats.map((slot, k) => {
     const lesson = lessonOf(ledger, world, slot, many ? 2 : 3);
@@ -41,11 +43,13 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
   });
   type View = (typeof views)[number];
   const why = (v: View) => (): Panel => ({ kind: "why", html: v.html });
+  const clip = (o: Wound, slot: number) => (): void => app.play({ setup: r.replay.setup, humans: [], levels: [], mode: "replay", replay: r.replay, clip: { from: Math.max(1, o.frame - 170), until: Math.min(r.frames + 140, o.last + 70), slot } });
   const scene = (v: View) => (o: Wound, i: number): Row => ({
-    id: `scene${v.slot}.${i}`, label: `${v.name}${clock(o.frame)} の被弾を見る`, panel: why(v), value: () => `${CAUSE[o.cause].name} ${o.damage}`,
-    act: () => app.play({ setup: r.replay.setup, humans: [], levels: [], mode: "replay", replay: r.replay, clip: { from: Math.max(1, o.frame - 170), until: Math.min(r.frames + 140, o.last + 70), slot: v.slot } }),
+    id: `scene${v.slot}.${i}`, label: `${v.name}${clock(o.frame)} の被弾を見る`, panel: why(v), value: () => `${CAUSE[o.cause].name} ${o.damage}`, act: clip(o, v.slot),
   });
-  const scenes = views.flatMap((v) => v.lesson.scenes.map(scene(v)));
+  const falls = ledger.wounds.filter((o) => o.dead);
+  const fall = (o: Wound, i: number): Row => ({ id: `fall${i}`, label: `${clock(o.last)} の撃墜を見る`, value: () => MACHINES[r.fighters.find((f) => f.slot === o.slot)!.machine]!.kana, act: clip(o, o.by) });
+  const scenes = aside ? falls.slice(-LAST).map(fall) : views.flatMap((v) => v.lesson.scenes.map(scene(v)));
   const saved: Row = { id: "keep", label: "リプレイを残す", value: () => (r.replay.kept ? "残した" : ""), act: () => {
     const full = retain(app, r.replay);
     app.menu.refresh();
@@ -61,6 +65,7 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
     app.keep();
   }
   const rows = (): Row[] => {
+    if (cfg.kind === "watch") return [{ id: "next", label: "次の試合を見る", value: () => (app.encore ? `あと${app.encore}秒` : ""), act: () => launch(app, "watch", {}, !cfg.lots) }, refit, ...scenes, saved, home];
     if (cfg.live) return [...cfg.live.rows(), ...scenes, saved, cfg.live.leave()];
     if (course) {
       const leg = cfg.course!.leg;
@@ -82,8 +87,8 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
   };
   return {
     id: "result", make: () => ({
-      title: word, kind: "result", fine: true, top: `<h1 class="draft verdict ${tone}">${word}</h1>`, body, rows: rows(), panel: why(views[0]!),
-      ...(cfg.live ? { back: () => app.leave("room"), backLabel: "部屋へ", live: cfg.live.state } : { back: () => app.leave(watching ? "replays" : "setup"), backLabel: watching ? "一覧へ" : "編成へ" }),
+      title: word, kind: "result", fine: true, top: `<h1 class="draft verdict ${tone}" style="--n:${word.length}">${word}</h1>`, body, rows: rows(), panel: aside ? () => ({ kind: "why", html: fallsHtml(ledger, world, falls, SQUADS) }) : why(views[0]!),
+      ...(cfg.live ? { back: () => app.leave("room"), backLabel: "部屋へ", live: cfg.live.state } : { live: () => `${app.encore}`, back: () => app.leave(watching ? "replays" : "setup"), backLabel: watching ? "一覧へ" : "編成へ" }),
     }),
   };
 }

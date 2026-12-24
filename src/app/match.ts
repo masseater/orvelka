@@ -11,9 +11,10 @@ import { Hud } from "../ui/hud.ts";
 import { BattleView } from "../view/battle.ts";
 import { HitBoxes } from "../view/debug.ts";
 import type { Action, DeviceId, Devices } from "./devices.ts";
+import { Director } from "./director.ts";
 import { DRILLS, Drill } from "./drill.ts";
 import type { Fit } from "./fit.ts";
-import type { Kind } from "./form.ts";
+import { type Kind, SQUADS } from "./form.ts";
 import { Ledger } from "./ledger.ts";
 import type { LogEntry, Turn } from "./logbook.ts";
 import type { Row } from "./menu.ts";
@@ -79,6 +80,8 @@ export class Match {
   readonly training: Training | null;
   readonly ledger = new Ledger();
   readonly drill: Drill | null;
+  private director: Director | null = null;
+  auto = false;
   private rumbles: Rumble[];
   private minds: Cpu[];
   private readonly born = Date.now();
@@ -110,7 +113,7 @@ export class Match {
 
   constructor(readonly renderer: WebGPURenderer, readonly cfg: MatchConfig, private devices: Devices, private sound: Sound, private save: SaveData, private fit: Fit, host: HTMLElement) {
     this.world = cfg.live?.voyage.world ?? createWorld(cfg.setup);
-    this.play = cfg.replay ? unpackWords(cfg.replay.words) : null;
+    this.play = cfg.replay ? unpackWords(cfg.replay.words) : this.watched ? [[], [], [], []] : null;
     this.drill = cfg.drill ? new Drill(DRILLS.find((d) => d.id === cfg.drill)!, (a) => this.keyName(0, a)) : null;
     this.drill?.place(this.world);
     if (cfg.clip && this.play) while (this.world.frame < cfg.clip.from) stepWorld(this.world, this.words());
@@ -134,11 +137,31 @@ export class Match {
     });
     const names = cfg.names ?? cfg.replay?.names ?? (views.length > 1 ? Object.fromEntries(views.map((slot, i) => [slot, `${i + 1}P`])) : null);
     if (names) for (const h of this.huds) h.names = names;
+    if (cfg.kind === "watch") for (const h of this.huds) h.squads = SQUADS;
     if (cfg.title) for (const h of this.huds) h.heading = { mark: `ダイ${(cfg.course?.leg ?? 0) + 1}セン`, title: cfg.title };
     for (const v of this.view.viewers) v.follow.shake = save.settings.shake;
+    if (this.aside) this.view.home = bySlot(this.world, views[0]!)!.team;
     this.boxes = new HitBoxes(this.view.arena.scene);
     if (this.drill) this.drill.moved = () => this.snap();
+    if (this.watched) this.guide();
     this.lay();
+  }
+
+  get aside(): boolean {
+    return !this.cfg.humans.length;
+  }
+
+  private get watched(): boolean {
+    return this.cfg.kind === "watch";
+  }
+
+  private guide(): void {
+    const play = this.play!;
+    this.auto = true;
+    this.director ??= new Director(this.huds[0]!.slot, this.world, (w) => {
+      if (this.watched) play.forEach((t, i) => t.push(this.minds.find((m) => m.slot === i)?.think(w) ?? NEUTRAL));
+      return play.map((t) => t[w.frame] ?? NEUTRAL);
+    });
   }
 
   private get solo(): number {
@@ -284,6 +307,7 @@ export class Match {
     this.ledger.before(world);
     this.drill?.before(world);
     stepWorld(world, words);
+    this.director?.scout(world);
     this.ledger.after(world);
     if (this.drill) this.practice(this.drill);
     this.steps++;
@@ -295,6 +319,7 @@ export class Match {
 
   private present(): void {
     const { world, view } = this;
+    if (this.director && (this.auto || (this.watched && world.over))) this.sit(this.director.follow(world));
     view.staging.watch(world);
     view.tick();
     for (const h of this.huds) h.tick(world);
@@ -307,7 +332,7 @@ export class Match {
   }
 
   private hear(w: World): void {
-    this.sound.battle(w, this.ears(), this.huds.map((h) => (this.save.settings.alerts && !this.view.staging.holds ? h.threats : [])), this.view.bodies());
+    this.sound.battle(w, this.ears(), this.huds.map((h) => (this.save.settings.alerts && !this.watched && !this.view.staging.holds ? h.threats : [])), this.view.bodies());
     this.rumbles.forEach((r, i) => {
       const k = r.feel(w, performance.now());
       if (k) this.devices.shake(this.cfg.humans[i]!.devices, k);
@@ -327,7 +352,7 @@ export class Match {
     return {
       winner: w.winner, frames: w.frame, hash,
       replay: this.cfg.replay ?? {
-        name: `${this.cfg.live ? "通信 " : ""}${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(words), frames: words[0]!.length, hash, winner: w.winner, seat: this.cfg.humans[0]?.slot ?? w.fighters[0]!.slot, rev: REV, kept: false, ...(this.cfg.names ? { names: this.cfg.names } : {}),
+        name: `${this.cfg.live ? "通信 " : ""}${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(words), frames: words[0]!.length, hash, winner: w.winner, seat: this.cfg.humans[0]?.slot ?? (w.fighters.find((f) => f.team === w.winner) ?? w.fighters[0]!).slot, rev: REV, kept: false, ...(this.cfg.names ? { names: this.cfg.names } : {}),
       },
       fighters: w.fighters.map((f) => ({ slot: f.slot, machine: f.machine, dealt: f.dealt, kills: f.kills, deaths: f.deaths, team: f.team })),
     };
@@ -424,12 +449,25 @@ export class Match {
   }
 
   look(d: 1 | -1): void {
-    const s = this.world.fighters;
-    const h = this.huds[0]!;
-    const i = s.findIndex((f) => f.slot === h.slot);
-    h.slot = s[(i + d + s.length) % s.length]!.slot;
-    this.view.viewers[0]!.slot = h.slot;
-    this.view.staging.sit(0, h.slot);
+    const slots = this.world.fighters.map((f) => f.slot);
+    const views = this.play ? [null, ...slots] : slots;
+    const to = views.at((views.indexOf(this.auto ? null : this.huds[0]!.slot) + d) % views.length);
+    this.auto = false;
+    if (typeof to === "number") this.sit(to);
+    else this.guide();
+  }
+
+  private sit(slot: number): void {
+    const [h, v] = [this.huds[0]!, this.view.viewers[0]!];
+    if (h.slot === slot) return;
+    const f = bySlot(this.world, slot)!;
+    this.director?.sit(slot);
+    h.sit(slot);
+    v.slot = slot;
+    v.hurt = 0;
+    v.follow.reset();
+    v.follow.tick(this.world.stage, f, bySlot(this.world, f.target), []);
+    this.view.staging.sit(0, slot);
   }
 
   resetTraining(): void {

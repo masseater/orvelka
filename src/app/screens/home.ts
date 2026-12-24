@@ -36,6 +36,7 @@ export function home(app: App): Page {
           { id: "drills", label: "ケイコ", sub: `${learned} / ${DRILLS.length}`, apart: true, act: () => app.menu.open(drills(app), nextDrill(app)) },
           { id: "training", label: "トレーニング", act: () => app.menu.open(setup(app, "training")) },
           { id: "replays", label: "リプレイ", sub: `${save.replays.length}件`, act: () => app.menu.open(replays(app), newest(app)) },
+          { id: "watch", label: "カンセン", sub: "CPU同士", act: () => app.menu.open(setup(app, "watch"), "go") },
           { id: "guide", label: "アソビカタ", apart: true, act: open(guide) },
           { id: "settings", label: "セッテイ", act: open(settings) },
           { id: "bench", label: "ケイソク", sub: "1440p　約40秒", act: () => app.measure() },

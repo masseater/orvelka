@@ -3,25 +3,28 @@ import { BURSTS, CPU, MACHINES } from "../../tuning.ts";
 import { type Chair, type KeyOf, armsPanel, lineupPanel } from "../../ui/panels.ts";
 import { COURSES } from "../course.ts";
 import { DEVICES } from "../devices.ts";
-import { ANY, type Kind, type Seat, sortie } from "../form.ts";
+import { ANY, type Kind, type Order, SQUADS, type Seat, sortie } from "../form.ts";
 import type { Page, Row } from "../menu.ts";
 import { type App, keyOf } from "./app.ts";
 import { type Choice, beside, burstRow, deviceRow, drawnPanel, faceOf, levelRow, line, machineRow, stageName, stageRow, unplugged, upTo } from "./pickers.ts";
 
-export const KIND_NAME: Record<Kind, string> = { tag: "2×2 タッグ", solo: "1×1", pair: "フタリ", training: "トレーニング", course: "コース" };
+export const KIND_NAME: Record<Kind, string> = { tag: "2×2 タッグ", solo: "1×1", pair: "フタリ", training: "トレーニング", course: "コース", watch: "カンセン" };
+
+export function launch(app: App, kind: Kind, more: Partial<Order> = {}, brief = false): void {
+  const cast = app.lots.cast(kind, app.form);
+  app.lots.spend();
+  app.keep();
+  app.play({ ...sortie(kind, cast, { seed: app.seed(), ...more }), ...(brief ? { brief } : {}) });
+}
 
 export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id, from = -1): Page {
   const f = app.form;
   const course = COURSES.find((c) => c.id === courseId)!;
   const { lots } = app;
+  const lead = kind === "watch" ? "oneA" : "me";
+  const site = kind === "watch" ? "site" : "stage";
   const leg = { at: from, done: from < 0 ? -1 : (app.save.course[courseId] ?? 0) };
-  const launch = (): void => {
-    if (lots.rolling) return lots.land();
-    const cast = lots.cast(kind, f);
-    lots.spend();
-    app.keep();
-    app.play(sortie(kind, cast, { seed: app.seed(), ...(kind === "course" ? { course: { id: courseId, leg: leg.at } } : {}) }));
-  };
+  const depart = (): void => (lots.rolling ? lots.land() : launch(app, kind, kind === "course" ? { course: { id: courseId, leg: leg.at } } : {}));
   const of = (k: keyof typeof f, label: string, more: Partial<Choice> = {}): Choice => ({ id: k, label, ...more, at: () => f[k], set: (v) => {
     f[k] = v;
     app.keep();
@@ -45,7 +48,11 @@ export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id, from = -1
       const chair = (m: number, b: number | null, who: string, mind: string): Chair => ({ who, machine: MACHINES[m]!.kana, cost: MACHINES[m]!.cost, burst: b === null ? "" : BURSTS[b]!.name, mind });
       const mind = CPU.levels[kind === "course" ? to.level : f.level]!.name;
       const lineup = (): ReturnType<typeof lineupPanel> => {
-        const place = kind === "course" ? STAGES[to.stage]!.kana : f.stage === ANY ? `ステージ ${stageName(ANY)}` : stageName(f.stage);
+        const place = kind === "course" ? STAGES[to.stage]!.kana : f[site] === ANY ? `ステージ ${stageName(ANY)}` : stageName(f[site]);
+        if (kind === "watch") {
+          const crew = (seats: readonly Seat[], level: number): Chair[] => seats.map((k) => chair(face(k), null, "CPU", CPU.levels[level]!.name));
+          return lineupPanel(crew(["oneA", "oneB"], f.mindA), crew(["twoA", "twoB"], f.mindB), place, SQUADS);
+        }
         if (versus) return lineupPanel([chair(face("me"), f.meBurst, "1P", ""), chair(face("foeA"), null, "CPU", mind)], [chair(face("mate"), f.mateBurst, "2P", ""), chair(face("foeB"), null, "CPU", mind)], place);
         const own = [chair(face("me"), f.meBurst, kind === "pair" ? "1P" : "自分", "")];
         if (kind === "solo" || kind === "training") return lineupPanel(own, [chair(face("foeA"), null, kind === "solo" ? "CPU" : "練習の相手", kind === "solo" ? mind : "")], place);
@@ -54,15 +61,15 @@ export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id, from = -1
         return lineupPanel(own, foes.map((m) => chair(m, null, "CPU", mind)), place);
       };
       const missing = kind === "pair" ? (["devA", "devB"] as const).map((k) => DEVICES[f[k]]!).find((id) => !app.devices.ready(id)) : undefined;
-      const surprise = kind !== "pair" && f.me === ANY;
-      const go: Row = { id: "go", label: "シュツゲキ", go: true, act: launch, ...(lots.rolling ? { tone: "ok" as const } : {}), panel: surprise ? () => drawnPanel(app, "me", (i) => armsPanel(i, keys("me"))) : lineup, ...(missing ? { off: unplugged(missing) } : {}) };
+      const surprise = kind !== "pair" && kind !== "watch" && f.me === ANY;
+      const go: Row = { id: "go", label: kind === "watch" ? "ミル" : "シュツゲキ", go: true, act: depart, ...(lots.rolling ? { tone: "ok" as const } : {}), panel: surprise ? () => drawnPanel(app, "me", (i) => armsPanel(i, keys("me"))) : lineup, ...(missing ? { off: unplugged(missing) } : {}) };
       const both = [machine("me", "自分の機体", "自軍"), burst("meBurst", "自分の覚醒"), machine("mate", "相方の機体"), burst("mateBurst", "相方の覚醒")];
-      const place = { ...of("stage", "ステージ", { head: "試合" }), set: (v: number): void => {
-        f.stage = v;
+      const place = { ...of(site, "ステージ", { head: "試合" }), set: (v: number): void => {
+        f[site] = v;
         app.stand(v);
         app.keep();
       } };
-      const stage = stageRow(place, MACHINES[cast.me]!.lock);
+      const stage = stageRow(place, kind === "watch" ? undefined : MACHINES[cast.me]!.lock);
       const level = levelRow(of("level", "CPU の強さ"));
       const rows: Row[] = {
         tag: () => [...both, machine("foeA", "敵 1", "敵軍"), machine("foeB", "敵 2"), stage, level, go],
@@ -82,12 +89,16 @@ export function setup(app: App, kind: Kind, courseId = COURSES[0]!.id, from = -1
           device("devA", "1P の操作", "1P"), machine("me", "1P の機体"), burst("meBurst", "1P の覚醒"), device("devB", "2P の操作", "2P"), machine("mate", "2P の機体"), burst("mateBurst", "2P の覚醒"),
           machine("foeA", versus ? "1P の相方" : "敵 1", "CPU"), machine("foeB", versus ? "2P の相方" : "敵 2"), stage, level, go,
         ],
+        watch: () => [
+          machine("oneA", "機体 1", SQUADS[0]), machine("oneB", "機体 2"), levelRow(of("mindA", "CPU の強さ")),
+          machine("twoA", "機体 1", SQUADS[1]), machine("twoB", "機体 2"), levelRow(of("mindB", "CPU の強さ")), stage, go,
+        ],
       }[kind]();
       return {
-        title: kind === "course" ? course.name : KIND_NAME[kind], rows: rows.map((r) => ({ focus: beside(app, "me"), ...r })), fine: true, enter: () => {
+        title: kind === "course" ? course.name : KIND_NAME[kind], rows: rows.map((r) => ({ focus: beside(app, lead), ...r })), fine: true, enter: () => {
           app.pose("setup");
-          app.stand(kind === "course" ? to.stage : f.stage);
-        }, start: go.off ? undefined : launch,
+          app.stand(kind === "course" ? to.stage : f[site]);
+        }, start: go.off ? undefined : depart,
         live: () => `${lots.beat}${kind === "pair" ? DEVICES.map((d) => app.devices.padName(d)).join() : ""}`,
       };
     },

@@ -491,8 +491,8 @@ const scenes = {
     await c.pick("シアイ ヲ ミル");
     await c.press("Enter");
     await c.fighting();
-    await c.until(() => window.orvelka.match.huds[0].hint.startsWith("見学"));
     await c.press("ArrowRight");
+    await c.until(() => document.querySelector(".booth.open")?.textContent.includes("視点"));
     await c.press("Escape");
     await c.choose("部屋へ戻る");
     await c.at("room");

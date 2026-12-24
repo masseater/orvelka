@@ -24,18 +24,19 @@ interface Notice {
 
 export class Hud implements Billing {
   private readonly b: Brush;
-  private readonly rack: Rack;
-  private readonly hull: Hull;
+  private rack: Rack;
+  private hull: Hull;
   private readonly forces: Forces;
   private readonly chart: Chart;
-  private readonly sights: Sights;
-  private readonly lookout = new Lookout();
+  private sights: Sights;
+  private lookout = new Lookout();
   private notices: Notice[] = [];
   private home: number | null = null;
   threats: Threat[] = [];
   hint = "";
   heading: Heading | null = null;
   names: Record<number, string> = {};
+  squads: readonly string[] | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement, public slot: number, readonly index: number) {
     this.b = new Brush(canvas.getContext("2d")!);
@@ -44,6 +45,13 @@ export class Hud implements Billing {
     this.forces = new Forces(this.b);
     this.chart = new Chart(this.b);
     this.sights = new Sights(this.b);
+  }
+
+  sit(slot: number): void {
+    const { b } = this;
+    this.slot = slot;
+    [this.rack, this.hull, this.sights, this.lookout] = [new Rack(b), new Hull(b), new Sights(b), new Lookout()];
+    this.notices = [];
   }
 
   side(team: number): 0 | 1 {
@@ -109,7 +117,7 @@ export class Hud implements Billing {
       g.restore();
     };
     if (show > 0) {
-      part(0, -240, () => this.forces.draw(w, me, this.paint, this.names, vw));
+      part(0, -240, () => this.forces.draw(w, me, this.home ?? me.team, this.paint, this.names, vw));
       part(-460, 0, () => {
         const y = vh - CREST - 100 - ROUND;
         hull.draw(me, this.paint(me.team), vh, y);

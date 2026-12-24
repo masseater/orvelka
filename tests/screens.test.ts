@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
 import { COURSES } from "../src/app/course.ts";
 import { type Cue, Devices, type Intent, type KeyPress, type PadLike } from "../src/app/devices.ts";
-import { ANY, type Form, type Kind, type Seat, formOf } from "../src/app/form.ts";
+import { ANY, type Form, type Kind, PLAYERS, WATCHED, formOf } from "../src/app/form.ts";
 import { guidePages } from "../src/app/guide.ts";
 import { Ledger, lessonOf } from "../src/app/ledger.ts";
 import { Lots } from "../src/app/lots.ts";
@@ -76,6 +76,7 @@ class Stage implements App {
   silent = false;
   scale = 1;
   now = 0;
+  encore = 0;
   picked = "";
   stood = NaN;
   shown = NaN;
@@ -260,7 +261,7 @@ describe("全ての画面", () => {
       expect(saveOf(JSON.parse(JSON.stringify(s.save)))).toEqual(JSON.parse(JSON.stringify(s.save)));
     }
     expect([...pages].sort()).toEqual(["bench", "binds", "courses", "dossier", "drilled", "drills", "guide", "home", "online", "pause", "replay", "replays", "result", "room", "rules", "settings", "setup", "title"]);
-    expect(new Set(s.played)).toEqual(new Set([...s.played, "tag", "solo", "pair", "training", "replay", "clip", "live"]));
+    expect(new Set(s.played)).toEqual(new Set([...s.played, "tag", "solo", "pair", "training", "watch", "replay", "clip", "live"]));
     expect(s.visited.has("wipe")).toBe(true);
     expect(rows.size).toBeGreaterThan(120);
   }, 60000);
@@ -440,7 +441,7 @@ describe("機体の紹介", () => {
 });
 
 describe("ランダムの枠のある編成", () => {
-  const SEATS = ["me", "mate", "foeA", "foeB"] as const;
+  const SEATS: readonly string[] = [...PLAYERS, ...WATCHED];
   const rig = (kind: Kind, form: Partial<Form> = {}): Stage => {
     const s = new Stage(shows, () => 0.5);
     Object.assign(s.form, { me: ANY, mate: ANY, foeA: ANY, foeB: ANY }, form);
@@ -448,7 +449,7 @@ describe("ランダムの枠のある編成", () => {
     s.menu.open(setup(s, kind));
     return s;
   };
-  const values = (s: Stage): string[] => s.menu.spec!.rows.filter((r) => SEATS.includes(r.id as Seat)).map((r) => r.value!());
+  const values = (s: Stage): string[] => s.menu.spec!.rows.filter((r) => SEATS.includes(r.id)).map((r) => r.value!());
   const shown = (s: Stage): string[] => values(s).map((v) => /^\?\u2009(.+) \d{4}$/.exec(v)?.[1] ?? "");
   const wait = (s: Stage): void => {
     for (let i = 0; i < 40; i++) {
@@ -535,6 +536,37 @@ describe("ランダムの枠のある編成", () => {
     const [me, mate, foeA, foeB] = shown(s);
     press(s, "start");
     expect(crew(s.bouts[0]!)).toEqual([me, foeA, mate, foeB]);
+  });
+
+  it("カンセンは CPU だけで戦い、次の試合は、ランダムなら4機とも替えて機体の紹介から、決めた機体なら短く始める", () => {
+    const s = rig("watch", { mindA: 5, mindB: 1 });
+    wait(s);
+    const first = shown(s);
+    press(s, "start");
+    expect(s.bouts[0]).toMatchObject({ kind: "watch", mode: "battle", humans: [], levels: [5, 5, 1, 1] });
+    expect(crew(s.bouts[0]!)).toEqual(first);
+    expect(s.menu.row!.id).toBe("next");
+    press(s, "ok");
+    expect(anew(first, crew(s.bouts[1]!))).toBe(true);
+    expect(s.bouts[1]!.brief).toBeUndefined();
+    s.leave("setup");
+    Object.assign(s.form, { oneA: 0, oneB: 1, twoA: 2, twoB: 3 });
+    press(s, "start", "ok");
+    expect(s.bouts.slice(2).map((b) => [crew(b).join(), b.brief])).toEqual([undefined, true].map((b) => [[0, 1, 2, 3].map((m) => MACHINES[m]!.kana).join(), b]));
+    expect(s.bouts[3]!.setup.seed).not.toBe(s.bouts[2]!.setup.seed);
+  });
+
+  it("カンセンの結果とポーズに、自分や敵が出てこない。やめるときに確かめない", () => {
+    const s = rig("watch");
+    press(s, "start", "start");
+    const { spec } = s.menu;
+    expect(spec!.top).toMatch(/[12]クミ ノ カチ|ヒキワケ/);
+    const said = `${spec!.body}${spec!.panel!()!.html}`;
+    expect(said).toContain("1組");
+    expect(said).not.toMatch(/自分|相方|自軍|敵/);
+    const rows = pause(s, { cfg: s.bouts[0]!, training: null, speed: 1, resetTraining: () => undefined }).make().rows;
+    expect(rows.map((r) => r.id)).toEqual(["resume", "speed", "guide", "settings", "again", "setup", "quit"]);
+    expect(rows.some((r) => r.sure)).toBe(false);
   });
 });
 

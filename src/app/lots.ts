@@ -1,4 +1,4 @@
-import { ANY, type Form, type Kind, ROSTER, type Seat } from "./form.ts";
+import { ANY, type Form, type Kind, PLAYERS, ROSTER, type Seat, WATCHED } from "./form.ts";
 
 export interface Past {
   own: number[];
@@ -14,7 +14,7 @@ interface Draw {
   from: number | null;
 }
 
-const PLAYING: Record<Kind, readonly Seat[]> = { tag: ["me", "mate", "foeA", "foeB"], pair: ["me", "mate", "foeA", "foeB"], solo: ["me", "foeA"], training: ["me", "foeA"], course: ["me", "mate"] };
+const PLAYING: Record<Kind, readonly Seat[]> = { tag: PLAYERS, pair: PLAYERS, solo: ["me", "foeA"], training: ["me", "foeA"], course: ["me", "mate"], watch: WATCHED };
 const KEEP: Record<keyof Past, number> = { own: 3, rest: 5 };
 const HOPS: readonly number[] = [50, 100, 155, 215, 285, 365, 460, 575];
 const STAGGER = 130;

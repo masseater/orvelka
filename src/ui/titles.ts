@@ -19,6 +19,7 @@ export interface Billing {
   index: number;
   heading: Heading | null;
   names: Record<number, string>;
+  squads: readonly string[] | null;
   side(team: number): 0 | 1;
 }
 
@@ -83,7 +84,7 @@ function names(pen: Pen, w: World, view: BattleView, who: Billing, vw: number, v
     const a = view.actors.find((q) => q.slot === f.slot)!.at;
     const p = view.project(who.index, a.x, a.y, a.z);
     const kana = spec(f).kana;
-    const tag = who.names[f.slot] || (cast === "own" ? (f.slot === who.slot ? "自機" : "相方") : "");
+    const tag = who.names[f.slot] || who.squads?.[f.team] || (cast === "own" ? (f.slot === who.slot ? "自機" : "相方") : "");
     return { f, tag, x: (p.x * 0.5 + 0.5) * vw, w: Math.max(290, wide(pen, kana, 50) + 78), from: (f.slot === s.lead(f.team) ? down[0] : down[1]) + 12 };
   }).sort((a, b) => a.x - b.x);
   const [a, b] = cards;

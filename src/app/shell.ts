@@ -5,6 +5,8 @@ import type { BoutPlan } from "../net/bout.ts";
 import { codeIn, linkTo } from "../net/code.ts";
 import { Mesh, type Ticket, lastTicket, tabTicket, tearTicket } from "../net/mesh.ts";
 import { STAGES } from "../sim/stage.ts";
+import { MACHINES } from "../tuning.ts";
+import { Booth, type Lever } from "../ui/booth.ts";
 import { fatal } from "../ui/fatal.ts";
 import type { Icon } from "../ui/icons.ts";
 import { Signals } from "../ui/online.ts";
@@ -52,6 +54,7 @@ const HELD = "held";
 const HASTE = 10;
 const JOT = 10000;
 const SHOWN = 900;
+const NEXT = 12000;
 
 function dice(seed: string | null): () => number {
   if (seed === null) return Math.random;
@@ -84,6 +87,7 @@ export class Shell implements App {
   party: Party | null = null;
   private helm: Helm | null = null;
   private signals: Signals;
+  private readonly booth: Booth;
   private room: Showroom | null = null;
   private probe: Bench | null = null;
   private loading = false;
@@ -98,6 +102,7 @@ export class Shell implements App {
   private hush = 0;
   private jotted = 0;
   private marked = 0;
+  private due = 0;
   private stay = false;
   private hasty = false;
   private begun = false;
@@ -130,6 +135,7 @@ export class Shell implements App {
     this.sheet = new Sheet(page, this.menu, () => this.devices.prompt());
     ui.after(this.veil);
     this.signals = new Signals(ui);
+    this.booth = new Booth(ui);
     this.veil.remove();
     this.note.hidden = true;
     this.quick = q.has("short");
@@ -152,8 +158,7 @@ export class Shell implements App {
     addEventListener("beforeunload", (e) => {
       const m = this.match;
       if (!this.stay) this.jot();
-      if (!m || m.ended || (m.cfg.mode !== "battle" && m.cfg.mode !== "course") || this.stay) return;
-      if (m.cfg.live && !m.cfg.humans.length) return;
+      if (!m || m.ended || m.aside || (m.cfg.mode !== "battle" && m.cfg.mode !== "course") || this.stay) return;
       e.preventDefault();
       if (m.cfg.live) e.stopImmediatePropagation();
     });
@@ -190,7 +195,7 @@ export class Shell implements App {
   }
 
   private get playing(): boolean {
-    return !!this.match && !this.menu.spec && !this.probe && this.match.cfg.humans.length > 0;
+    return !!this.match && !this.menu.spec && !this.probe && !this.match.aside;
   }
 
   get mode(): Mode | "menu" {
@@ -218,6 +223,10 @@ export class Shell implements App {
     for (const fit of Object.values(this.fits)) fit.forget();
     this.room?.grade();
     void this.match?.view.grade(this.save.settings.quality);
+  }
+
+  get encore(): number {
+    return this.due ? Math.max(1, Math.ceil((this.due - this.now) / 1000)) : 0;
   }
 
   keep(): void {
@@ -474,6 +483,8 @@ export class Shell implements App {
 
   play(cfg: MatchConfig): void {
     if (this.loading) return;
+    if (!this.due || this.now < this.due) this.booth.wake();
+    this.due = 0;
     const frames = this.menu.take();
     if (cfg.clip) this.report ??= frames;
     else {
@@ -527,6 +538,7 @@ export class Shell implements App {
 
   leave(page: string, at = ""): void {
     if (this.loading) return;
+    this.due = 0;
     const k = this.lobby.findIndex((f) => f.page.id === page);
     const frames: Frame[] = k >= 0 ? this.lobby.slice(0, k + 1) : [{ page: home(this), at: page }];
     if (at) frames.at(-1)!.at = at;
@@ -580,12 +592,13 @@ export class Shell implements App {
       this.save.lessons[cfg.drill] = 1;
       page = drilled(this, cfg.drill);
     } else {
-      if ((cfg.mode === "battle" || cfg.mode === "course") && (!cfg.live || cfg.humans.length)) this.save.replays = trim([r.replay, ...this.save.replays]);
+      if (!m.aside) this.save.replays = trim([r.replay, ...this.save.replays]);
       page = result(this, { cfg, ended: r, seats: m.huds.map((h) => h.slot), ...m.account });
     }
     this.keep();
     this.sound.quiet();
     this.devices.refuse("cancel");
+    if (cfg.kind === "watch" && !this.vigil.deserted(this.now)) this.due = this.now + NEXT;
     this.menu.put([page]);
     if (cfg.live && this.helm?.unmanned) {
       this.party?.rest();
@@ -616,7 +629,7 @@ export class Shell implements App {
     this.pace(now - this.drawn, performance.now() - from, mute);
     this.drawn = now;
     if (this.party) this.crew(this.party, now);
-    this.vigil.keep(!!this.party || (!!this.match && !this.menu.spec), now);
+    this.vigil.keep(!!this.party || this.due > 0 || (!!this.match && !this.menu.spec), now);
     const title = `${this.party?.heading ?? ""} ORVELKA`.trim();
     if (document.title !== title) document.title = title;
   }
@@ -635,7 +648,8 @@ export class Shell implements App {
     else if (menu.spec) this.browse(now, mute);
     else if (this.match) this.fight(this.match, now, mute);
     const m = this.match;
-    document.documentElement.classList.toggle("playing", !menu.spec && !!m);
+    if (!m?.aside || menu.spec || this.loading) this.booth.close();
+    document.documentElement.classList.toggle("playing", !menu.spec && !!m && !this.booth.open);
     this.stage.classList.toggle("bare", !!menu.spec && !!m && !(m.cfg.live && !m.ended) && !menu.row?.hud);
     devices.writing = !!menu.typing && !!menu.row?.entry?.free;
     devices.sink = menu.typing && !devices.writing ? (letter) => menu.type(letter) : null;
@@ -644,6 +658,8 @@ export class Shell implements App {
 
   private browse(now: number, mute: boolean): void {
     const { devices, menu } = this;
+    if (this.due && (devices.cues.length || devices.struck || menu.at)) this.due = 0;
+    else if (this.due && now >= this.due) return menu.row!.act!();
     const beat = this.lots.tick(now);
     if (beat) this.blip(beat === "land" ? "ok" : "move");
     if (menu.page !== "title") menu.feed(devices.cues, now);
@@ -684,11 +700,12 @@ export class Shell implements App {
     const lost = devices.lost.find((id) => m.cfg.humans.some((h) => h.devices.includes(id) && (h.devices.length === 1 || devices.lastKind === "pad")));
     if (lost) return this.halt(`${DEVICE_NAME[lost]}の接続が切れた`);
     if (devices.hit("pause")) return this.halt();
-    for (const h of m.huds) h.hint = "";
-    if (m.cfg.mode === "replay") this.watching(m);
-    else if (m.cfg.mode === "training") this.training(m);
-    else if (m.cfg.live) this.sailing(m);
-    if (m.cfg.humans.length) this.marking(m, now);
+    for (const h of m.huds) h.hint = m.cfg.live && !m.aside && this.helm?.relieved ? "CPU が操縦している" : "";
+    if (m.aside) this.attend(m, now);
+    else {
+      if (m.cfg.mode === "training") this.training(m);
+      this.marking(m, now);
+    }
     if (now - this.jotted > JOT) this.jot();
     const warp = m.cfg.live ? 0 : Number(this.q.get("warp") ?? 0);
     for (let i = 0; i < warp && !m.ended; i++) m.step(false);
@@ -714,27 +731,29 @@ export class Shell implements App {
     m.huds[0]!.hint = m.drill ? `${key("order")} 位置を戻す   ${key("pause")} メニュー` : m.training?.recording ? `${keys ? "R" : key("pause")} 記録を終える` : `${key("pause")} メニュー   ${key("order")} 位置を戻す${keys ? "   R 記録する" : ""}`;
   }
 
-  private sailing(m: Match): void {
+  private attend(m: Match, now: number): void {
     const { devices } = this;
-    const own = m.cfg.humans.length > 0;
-    if (!own) for (const { go, again } of devices.cues) if (!again && (go === "left" || go === "right")) m.look(go === "right" ? 1 : -1);
-    const hint = own ? (this.helm?.relieved ? "CPU が操縦している" : "") : `見学   ${devices.prompt().side} 視点   ${keyOf(this)("pause")} メニュー`;
-    for (const h of m.huds) h.hint = hint;
-  }
-
-  private watching(m: Match): void {
-    const { devices } = this;
-    const key = keyOf(this);
+    const { live, clip } = m.cfg;
     const p = devices.prompt();
+    const hold = (): void => void (m.paused = !m.paused);
+    const pace = (d: 1 | -1, round = false): void => {
+      const n = SPEEDS.length;
+      const to = SPEEDS.indexOf(m.speed) + d;
+      m.speed = SPEEDS[round ? (to + n) % n : Math.max(0, Math.min(n - 1, to))]!;
+    };
     for (const { go, again } of devices.cues) {
-      const d = go === "right" ? 1 : go === "left" ? -1 : 0;
-      if (m.paused && d > 0) m.step(true);
-      if (again) continue;
-      if (d && !m.paused) m.speed = SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(m.speed) + d))]!;
-      if (go === "ok") m.paused = !m.paused;
-      if (go === "up" || go === "down") m.look(go === "down" ? 1 : -1);
+      const d = go === "right" || go === "down" ? 1 : -1;
+      const across = go === "left" || go === "right";
+      if (across && m.paused && d > 0) m.step(true);
+      else if (again) continue;
+      else if (go === "up" || go === "down" || (live && across)) m.look(d);
+      else if (across && !m.paused) pace(d);
+      else if (go === "ok" && !live) hold();
     }
     if (devices.hit("search")) m.look(1);
-    m.huds[0]!.hint = `${m.paused ? `→ 1コマ進める   ${p.ok} 再開` : `×${m.speed}   ${p.side} 速さ   ${p.ok} 止める`}   ${p.move} 視点   ${key("pause")} ${m.cfg.clip ? "結果へ戻る" : "メニュー"}`;
+    const view: Lever = { id: "view", key: p.move, text: "視点", value: m.auto ? "おまかせ" : MACHINES[m.world.fighters.find((f) => f.slot === m.huds[0]!.slot)!.machine]!.kana, act: () => m.look(1) };
+    const menu: Lever = { id: "menu", key: keyOf(this)("pause"), text: clip ? "結果へ戻る" : "メニュー", act: () => this.halt() };
+    const tempo: Lever = m.paused ? { id: "step", key: "→", text: "1コマ進める", act: () => m.step(true) } : { id: "speed", key: p.side, text: "速さ", value: `×${m.speed}`, act: () => pace(1, true) };
+    this.booth.show(live ? [view, menu] : [view, tempo, { id: "hold", key: p.ok, text: m.paused ? "再開" : "止める", act: hold }, menu], now, devices.cues.length > 0 || devices.struck || m.paused);
   }
 }

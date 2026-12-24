@@ -489,6 +489,74 @@ const scenes = {
     return `書き出し(${(text.length / 1024).toFixed(1)}KB)、消す、違うファイル5通り、前のバージョン、二重、再生を止めてコマ送り、押し続けて連続`;
   },
 
+  async watch(opened) {
+    const t = await begin(opened, { size: [844, 390], context: { hasTouch: true } });
+    const { page } = t;
+    const tap = async (label) => {
+      await page.touchscreen.tap(422, 150);
+      await t.drive(2);
+      await page.evaluate(() => { for (const a of document.getAnimations()) a.finish(); });
+      const [x, y] = await page.evaluate((l) => {
+        const { left, top, width, height } = [...document.querySelectorAll(".booth.open span")].find((e) => e.textContent.includes(l)).getBoundingClientRect();
+        return [left + width / 2, top + height / 2];
+      }, label);
+      await page.touchscreen.tap(x, y);
+      await t.drive(2);
+    };
+    const seen = () => page.evaluate(() => {
+      const { auto, speed, paused, huds: [h], view, world, cfg } = window.orvelka.match;
+      return { auto, speed, paused, slot: h.slot, same: view.viewers[0].slot === h.slot, frame: world.frame, crew: cfg.setup.slots.map((s) => s.machine).join() };
+    });
+    await t.press("KeyZ");
+    await t.choose("カンセン");
+    await t.choose("ミル");
+    if ((await t.title()) === "カンセン") await t.press("Enter");
+    await t.inMatch("battle");
+    must((await page.evaluate(() => window.orvelka.match.cfg.humans.length)) === 0, "人が乗っている");
+    const views = [];
+    for (let k = 0; k < 5; k++) {
+      await tap("視点");
+      const { auto, slot, same } = await seen();
+      must(same, "画面の表示とカメラが別の機体を見ている");
+      views.push(auto ? "おまかせ" : slot);
+    }
+    must(views.join() === "0,1,2,3,おまかせ", `視点が ${views} と替わる`);
+    await tap("速さ");
+    must((await seen()).speed === 2, "速くならない");
+    await tap("止める");
+    const { frame } = await seen();
+    await t.drive(20);
+    must((await seen()).paused && (await seen()).frame === frame, "止まらない");
+    await tap("1コマ進める");
+    must((await seen()).frame === frame + 1, "1コマ進まない");
+    await tap("再開");
+    await t.drive(300);
+    must(await page.evaluate(() => !document.querySelector(".booth.open") && document.documentElement.classList.contains("playing")), "操作の帯が消えない");
+    await tap("メニュー");
+    await t.expect("ポーズ", "帯のメニュー");
+    await t.press("Escape");
+    const over = async () => {
+      for (let k = 0; k < 60 && !(await t.title()); k++) await t.drive(600);
+      must(/[12]クミ ノ カチ|ヒキワケ/.test(await t.title()), "どちらが勝ったか出ない");
+      return (await t.row()).value;
+    };
+    must(/^あと\d+秒$/.test(await over()), "次の試合までの秒が出ない");
+    const { crew } = await seen();
+    await t.drive(740);
+    await t.inMatch("battle");
+    const next = await seen();
+    must(next.crew !== crew && next.auto, `次の試合が ${next.crew}、前の試合が ${crew}`);
+    await over();
+    await t.press("ArrowDown", "ArrowUp");
+    must((await t.row()).value === "", "操作しても秒が進む");
+    await t.drive(900);
+    must(/クミ|ヒキワケ/.test(await t.title()), "選んでいる間に次の試合が始まった");
+    await t.choose("メニューへ");
+    await t.arrive("メニュー");
+    must((await page.evaluate(() => window.orvelka.save.replays.length)) === 0, "見ただけの試合がリプレイに残る");
+    return `視点 ${views}、速さ、停止、コマ送り、メニューをタップで。${crew} の次に ${next.crew}`;
+  },
+
   async log(opened) {
     const past = { name: "前の版", at: 7, setup: { stage: 0, seed: 1, slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null] }, words: packWords([[5, 21], [5, 5], [5, 5], [5, 5]]), frames: 2, hash: 1, winner: 0, seat: 0, rev: 1, kept: true };
     const t = await begin(opened, { init: [PADS, `localStorage.getItem("${KEY}") ?? localStorage.setItem("${KEY}", '${JSON.stringify({ replays: [past] })}')`] });
@@ -1120,7 +1188,7 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
   };
   await t.press("KeyZ");
   await walk("メニュー");
-  for (const name of ["2×2 タッグ", "フタリ", "コース", "ツウシンタイセン", "ケイコ", "リプレイ", "アソビカタ", "セッテイ"]) {
+  for (const name of ["2×2 タッグ", "フタリ", "コース", "ツウシンタイセン", "ケイコ", "リプレイ", "カンセン", "アソビカタ", "セッテイ"]) {
     await t.choose(name);
     await walk(name);
     if (name === "2×2 タッグ") {

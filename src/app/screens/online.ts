@@ -8,7 +8,7 @@ import { type Icon, icon } from "../../ui/icons.ts";
 import { type Berth, type Camp, banner, crewHtml, seekHtml, tiesPanel } from "../../ui/online.ts";
 import { armsPanel, esc } from "../../ui/panels.ts";
 import { type Action, DEVICES, type DeviceId } from "../devices.ts";
-import { EVERY, type Form } from "../form.ts";
+import { EVERY, type Form, SQUADS } from "../form.ts";
 import type { MatchConfig } from "../match.ts";
 import type { Page, Panel, Row, Spec } from "../menu.ts";
 import { type Party, type Trouble, brief, fairDelay, nameOf } from "../party.ts";
@@ -21,7 +21,6 @@ import { settings } from "./settings.ts";
 const NAME = 8;
 const KANA = "アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンガギグゲゴザジズゼゾダヂヅデドバビブベボパピプペポァィゥェォッャュョヴー";
 const SPELL = `${KANA}ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789`;
-const SIDES = ["1組", "2組"];
 const CLOSING = "ほかの人の決着を待っている";
 
 const CUT: Record<Exclude<Trouble, "relay" | "nobody">, (who: string) => string> = { own: (who) => `この PC の回線が、${who}との通信を通さない`, far: (who) => `${who}の回線が、通信を通さない`, direct: (who) => `${who}とつながらない` };
@@ -116,7 +115,7 @@ const titleOf = (machine: number): string => (machine === ANY ? machineName(ANY)
 function berths(app: App, party: Party, room: Room, t: Table): Camp[] {
   const own = sideOf(party);
   const plan = t.bout;
-  return SIDES.map((name, side) => ({
+  return SQUADS.map((name, side) => ({
     name, tone: side === Math.max(0, own) ? "own" : "foe",
     berths: [side * 2, side * 2 + 1].flatMap((n): Berth[] => {
       if (t.rule.duel && n % 2) return [];
@@ -148,7 +147,7 @@ function seatRow(party: Party, t: Table, me: Member, hand: number, off: Partial<
   };
   const sit = (seat: number): Wish => ({ do: "sit", hand, seat });
   const places: [string, Wish | null][] = [
-    ...SIDES.flatMap((name, side): [string, Wish | null][] => (side === at >> 1 ? [[name, null]] : fit(side) < 0 ? [] : [[name, sit(fit(side))]])),
+    ...SQUADS.flatMap((name, side): [string, Wish | null][] => (side === at >> 1 ? [[name, null]] : fit(side) < 0 ? [] : [[name, sit(fit(side))]])),
     ...(at >= 0 || vacant(t).length ? [] : [["席待ち", rests ? sit(0) : null] as [string, Wish | null]]),
     ["見学", at < 0 && rests ? null : { do: "stand", hand }],
   ];
@@ -257,7 +256,7 @@ function rules(app: App): Page {
             app.stand(v);
           }), lockOf(party)),
           levelRow(pick("level", "強さ", level, (v) => set({ level: v }), { head: "CPU" })),
-          ...empty.map((n) => machineRow(app, pick(`crew${n}`, `${SIDES[n >> 1]}の機体`, crew[n]!, (v) => set({ crew: crew.map((c, i) => (i === n ? v : c)) })))),
+          ...empty.map((n) => machineRow(app, pick(`crew${n}`, `${SQUADS[n >> 1]}の機体`, crew[n]!, (v) => set({ crew: crew.map((c, i) => (i === n ? v : c)) })))),
         ],
       };
     },
@@ -286,7 +285,7 @@ function rows(app: App, party: Party): Row[] {
     return [{ id: "again", label: "準備をやめる", value: () => said(late.length === 1 ? `${nameOf(r.member(late[0]!)!)} を待っている` : late.length ? `${late.length}人を待っている` : ""), act: () => party.wish({ do: "ready", ready: false }) }, back];
   }
   const drawn = HANDS.flatMap((k, i) => (hands[i] && app.form[k] === ANY ? [machineName(hands[i].machine)] : []));
-  return [{ id: "again", label: "もう一度戦う", value: () => said(`次は${SIDES[side]}`, ...drawn), act: () => party.wish({ do: "ready", ready: true }) }, back];
+  return [{ id: "again", label: "もう一度戦う", value: () => said(`次は${SQUADS[side]}`, ...drawn), act: () => party.wish({ do: "ready", ready: true }) }, back];
 }
 
 export function embark(app: App, party: Party, plan: BoutPlan, read: (slot: number, own: readonly DeviceId[]) => number): MatchConfig {

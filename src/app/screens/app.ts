@@ -33,6 +33,7 @@ export interface App {
   readonly silent: boolean;
   readonly scale: number;
   readonly party: Party | null;
+  readonly encore: number;
   blip(tone: Tone): void;
   volume(): void;
   sample(): void;

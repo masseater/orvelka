@@ -45,10 +45,11 @@ const RIVAL: Record<string, { keep: number; wash: [number, number, number]; alt:
 };
 
 const TRIM = { own: 0x8f8f80, foe: 0x7c2c42 };
-const MATE: Pen = { color: 0x23c4ea, width: 1.3, alpha: 0.85, dark: 0 };
-const FOE: Pen = { color: 0xff2f52, width: 1.4, alpha: 0.9, dark: 0.25 };
-const MARK: Pen = { color: 0xff2f52, width: 2, alpha: 1, dark: 0.5 };
-const VEIL: Pen = { color: 0xff6a92, width: 1.1, alpha: 0.75, dark: 0 };
+const [BLUE, RED] = [0x23c4ea, 0xff2f52];
+const PENS: readonly [Record<"near" | "mark" | "veil", Pen>, Record<"near" | "mark" | "veil", Pen>] = [
+  { near: { color: BLUE, width: 1.3, alpha: 0.85, dark: 0 }, mark: { color: BLUE, width: 2, alpha: 1, dark: 0.5 }, veil: { color: 0x7fdcf2, width: 1.1, alpha: 0.75, dark: 0 } },
+  { near: { color: RED, width: 1.4, alpha: 0.9, dark: 0.25 }, mark: { color: RED, width: 2, alpha: 1, dark: 0.5 }, veil: { color: 0xff6a92, width: 1.1, alpha: 0.75, dark: 0 } },
+];
 const BULK = 15;
 const CLINCH = 46;
 
@@ -73,6 +74,7 @@ export class BattleView {
   readonly viewers: Viewer[];
   private p = new Vector3();
   private facing = -1;
+  home: number | null = null;
   private graded = 0;
   private spots: { mesh: Mesh; k: { value: number } }[];
 
@@ -200,14 +202,14 @@ export class BattleView {
       const a = this.actors.find((q) => q.slot === v.slot)!;
       const take = staging.take(i, real, aspect(i));
       v.follow.frame(real, a.at, w.stage, aspect(i), take);
-      this.face(bySlot(w, v.slot)!.team);
+      const own = this.home ?? bySlot(w, v.slot)!.team;
+      this.face(own);
       if (i === first) this.effects.frame(w, this.actors, alpha, v.follow.camera.position);
       else this.effects.eye(alpha, v.follow.camera.position);
       const staged = !!take || staging.holds;
       const mark = bySlot(w, bySlot(w, v.slot)!.target);
       const seen = mark && mark.st !== ST.dead ? this.actors.find((q) => q.slot === mark.slot)!.at : null;
       const { camera } = v.follow;
-      const own = bySlot(w, v.slot)!.team;
       v.marks.begin(v.slot);
       for (const q of this.actors) {
         const f = bySlot(w, q.slot)!;
@@ -218,11 +220,12 @@ export class BattleView {
         if (staged || q === a || f.st === ST.dead) continue;
         this.p.copy(q.at);
         this.p.y += 9;
-        v.marks.put(q.slot + 1, f.team === own ? MATE : target ? MARK : FOE, this.p, BULK, camera);
-        if (target) v.marks.put(HIDDEN, VEIL, this.p, BULK, camera);
+        const pen = PENS[f.team === own ? 0 : 1];
+        v.marks.put(q.slot + 1, target ? pen.mark : pen.near, this.p, BULK, camera);
+        if (target) v.marks.put(HIDDEN, pen.veil, this.p, BULK, camera);
       }
       this.effects.peek(staged ? null : seen);
-      const guest = (at: Vector3, r: number, side: number): void => v.marks.put(GUEST + 1 + (side === own ? 0 : 1), side === own ? MATE : FOE, at, r, camera);
+      const guest = (at: Vector3, r: number, side: number): void => v.marks.put(GUEST + 1 + (side === own ? 0 : 1), PENS[side === own ? 0 : 1].near, at, r, camera);
       if (!staged) {
         this.helpers.present((q, side) => {
           this.p.copy(q.at);

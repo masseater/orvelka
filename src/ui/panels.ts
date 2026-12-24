@@ -166,7 +166,7 @@ export interface Chair {
   mind: string;
 }
 
-export function lineupPanel(own: readonly Chair[], foes: readonly Chair[], place: string): Panel {
+export function lineupPanel(own: readonly Chair[], foes: readonly Chair[], place: string, [ours, theirs]: readonly [string, string] = ["自軍", "敵軍"]): Panel {
   const side = (name: string, kind: string, list: readonly Chair[]): string => `<section class="${kind}"><h2>${name}</h2>${list.map((s) => `<div><b>${esc(s.machine)}</b><span class="draft">${s.cost ?? "?"}</span><small>${esc([s.who, s.mind, s.burst].filter(Boolean).join("  "))}</small></div>`).join("")}</section>`;
-  return { kind: "spec lineup", html: `${side("自軍", "own", own)}${side("敵軍", "foe", foes)}<p>${place}</p>` };
+  return { kind: "spec lineup", html: `${side(ours, "own", own)}${side(theirs, "foe", foes)}<p>${place}</p>` };
 }

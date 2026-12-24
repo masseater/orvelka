@@ -71,13 +71,12 @@ export class Forces {
     }
   }
 
-  draw(w: World, me: Fighter, side: (team: number) => string, names: Record<number, string>, vw: number): void {
+  draw(w: World, me: Fighter, home: number, side: (team: number) => string, names: Record<number, string>, vw: number): void {
     const long = longOf(vw);
-    const mine = me.team as 0 | 1;
     const mark = w.fighters.find((f) => f.slot === me.target);
-    ([mine, (1 - mine) as 0 | 1] as const).forEach((t, i) => {
+    ([home, 1 - home] as (0 | 1)[]).forEach((t, i) => {
       const dir = i ? 1 : -1;
-      const next = i ? (mark?.team === t && alive(mark) ? mark : w.fighters.filter((f) => f.team === t && alive(f)).sort((a, z) => spec(z).cost - spec(a).cost)[0]) : me;
+      const next = t !== me.team ? (mark?.team === t && alive(mark) ? mark : w.fighters.filter((f) => f.team === t && alive(f)).sort((a, z) => spec(z).cost - spec(a).cost)[0]) : me;
       this.wing(w.gauge[t], this.ghost[t], next && alive(next) ? spec(next).cost : 0, side(t), vw / 2, long, dir);
       w.fighters.filter((f) => f.team === t && f !== me).forEach((f, n) => {
         const edge = vw / 2 + dir * edgeOf(vw);
