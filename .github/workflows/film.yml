@@ -1,4 +1,5 @@
 name: film
+run-name: film ${{ inputs.machines }}
 
 on:
   push:
@@ -7,9 +8,11 @@ on:
     inputs:
       machines:
         description: 機体の ID を空白で区切る
-        default: fid
+        required: true
       options:
-        description: tools/film.mjs に渡す引数（--fps 30、--only combo など）
+        description: tools/film.mjs に渡す指定（--only combo、--game、--fps 30 など）
+      commit:
+        description: 撮る版のコミット。空なら選んだブランチの最新
 
 permissions: {}
 
@@ -18,29 +21,50 @@ defaults:
     shell: bash
 
 jobs:
-  film:
-    strategy:
-      matrix:
-        os: [macos-26, macos-15]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+  list:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      machines: ${{ steps.split.outputs.machines }}
     steps:
-      - run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" .
-      - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+      - id: split
+        run: echo "machines=$(jq -cn '$ARGS.positional' --args $MACHINES)" >> "$GITHUB_OUTPUT"
+        env:
+          MACHINES: ${{ inputs.machines || 'halyard cutwater bollard kedge fresnel fid sextant harpoon fender foghorn limpet semaphore ballast skipjack outrigger capstan' }}
+
+  film:
+    needs: list
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(needs.list.outputs.machines) }}
+    name: ${{ matrix.machine }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
       - run: |
-          npm install --ignore-scripts --prefix "$RUNNER_TEMP/pnpm" "$(node -p 'require("./package.json").packageManager')"
-          node "$RUNNER_TEMP/pnpm/node_modules/pnpm/bin/pnpm.mjs" install --frozen-lockfile
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "${COMMIT:-$GITHUB_SHA}"
+          git checkout -q FETCH_HEAD
+        env:
+          COMMIT: ${{ inputs.commit }}
+      - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+      - run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
       - run: |
           npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: node tools/film.mjs ${MACHINES:-halyard} $OPTIONS --out film
+      - run: node tools/film.mjs "$MACHINE" $OPTIONS --out film
         env:
           CHANNEL: chrome
-          MACHINES: ${{ inputs.machines }}
+          MACHINE: ${{ matrix.machine }}
           OPTIONS: ${{ inputs.options }}
       - uses: actions/upload-artifact@v7
         with:
-          name: film-${{ matrix.os }}
-          path: film
+          path: film/${{ matrix.machine }}.mp4
+          archive: false
+      - uses: actions/upload-artifact@v7
+        with:
+          path: film/${{ matrix.machine }}.jpg
+          archive: false

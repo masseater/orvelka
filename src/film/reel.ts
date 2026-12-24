@@ -16,7 +16,7 @@ import { BattleView } from "../view/battle.ts";
 import { type Take, crestOf } from "../view/camera.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { plumes } from "../view/plume.ts";
-import { quarry } from "../view/quarry.ts";
+import { quarry, rockOf } from "../view/quarry.ts";
 import type { Playing } from "../view/shows.ts";
 import { LOOKS } from "../view/stagebuild.ts";
 import { type Casting, FOE, HERO, MATE, type Spot, setting } from "./bout.ts";
@@ -42,6 +42,7 @@ export interface Order {
 const BROAD = 8;
 const WIPE = 34;
 const ALONE = 0.42;
+const MIDST = 36;
 const GONE = 1e9;
 const COOL = 60;
 
@@ -75,7 +76,7 @@ export class Reel {
     renderer.setPixelRatio(1);
     renderer.setSize(WIDE * size, TALL * size, false);
     const { sunDir } = LOOKS[STAGES[stage]!.id]!.sky;
-    const [here, there] = placesOf(STAGES[stage]!, sunDir, 2);
+    const [here, there] = placesOf(STAGES[stage]!, rockOf(STAGES[stage]!).near, sunDir, 2);
     const reel = new Reel(order, cast, setting(cast, here!, 60), renderer.domElement, (w) => new BattleView(renderer, w, [{ slot: HERO, target: null }], quality), [here!, there ?? here!], sunDir);
     await reel.view.rehearse();
     return reel;
@@ -92,8 +93,9 @@ export class Reel {
     this.shots = edit(screenplay(cast, places), score, only);
     this.length = this.shots.at(-1)!.at + this.shots.at(-1)!.frames;
     const lit = Math.atan2(sun[0], sun[2]);
-    this.side = this.places[0].side;
-    this.stand = { x: places[0].x, z: places[0].z, yaw: lit - this.side * ALONE };
+    const { x, z, yaw, side } = places[0];
+    this.side = side;
+    this.stand = { x: x + Math.sin(yaw) * MIDST, z: z + Math.cos(yaw) * MIDST, yaw: lit - side * ALONE };
     const sizes = [HERO, FOE, MATE].map((slot) => this.sizeOf(slot)) as [Size, Size, Size];
     let past: Choice | null = null;
     this.poses = this.shots.map(({ cut, from, frames, alone }, i) => {
