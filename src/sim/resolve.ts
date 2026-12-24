@@ -1,10 +1,10 @@
-import { SYSTEM, type ActionDef, type HitKind, type MoveKey } from "../tuning.ts";
+import { SYSTEM, type ActionDef, type MoveKey } from "../tuning.ts";
 import { rebound } from "./fighter.ts";
-import { applyHit, bladed, braced, endAction, setState, stopOf, type Hit } from "./hit.ts";
-import { missed, moveKey } from "./cancel.ts";
+import { applyHit, braced, endAction, setState, stopOf, type Hit } from "./hit.ts";
+import { moveKey } from "./cancel.ts";
 import { regain } from "./magazine.ts";
-import { bearing, goalAt, launch, looming } from "./shots.ts";
-import { ST, type Fighter, type World, alive, emit, isReacting, meleeOf, spec, stageOf } from "./state.ts";
+import { bearing, goalAt, launch } from "./shots.ts";
+import { ST, type Fighter, type World, emit, meleeOf, spec, stageOf } from "./state.ts";
 
 const R = SYSTEM.react;
 const SPLIT = SYSTEM.shot.split;
@@ -48,32 +48,10 @@ function fired(a: Fighter): string | undefined {
   return s?.spawns && !s.reach ? meleeOf(a)!.id : undefined;
 }
 
-const SHOVES: ReadonlySet<HitKind> = new Set(["knock", "hard", "bounce", "pull"]);
-
-function carving(f: Fighter, v: Fighter): boolean {
-  const s = stageOf(f);
-  return s !== undefined && f.mark === v.slot && !missed(f) && f.mStage + f.mHits > 0 && (f.mStage + 1 < meleeOf(f)!.stages.length || f.mHits < (s.hits ?? 1));
-}
-
-function crowning(w: World, f: Fighter, v: Fighter): boolean {
-  const { id, blow } = spec(f).actions.super;
-  return (blow && f.act?.id === id && f.mark === v.slot && f.mHits < (blow.hits ?? 1) && f.af < blow.start + blow.active) || looming(w, f, v, id);
-}
-
-const claims = (f: Fighter, v: Fighter): boolean => v.claim === f.slot && v.claimLeft > 0 && alive(f) && !isReacting(f);
-
-function shared(w: World, h: Hit): boolean {
-  const { victim: v, attacker: a } = h;
-  const peak = h.source === spec(a).actions.super.id;
-  const thrown = !peak && !bladed(h);
-  return w.fighters.some((f) => f.team === a.team && (((f !== a || !peak) && crowning(w, f, v)) || (thrown && (carving(f, v) || (f !== a && claims(f, v))))));
-}
-
 export function resolveHits(w: World, hits: Hit[]): void {
   const blows: Hit[] = [];
   for (const h of hits) {
     const { victim: v, attacker: a } = h;
-    if (shared(w, h)) Object.assign(h, { fells: "never", hit: SHOVES.has(h.hit) ? "stagger" : h.hit, push: 0, lift: 0 });
     const r = applyHit(w, h);
     if (r === "guard" && h.melee && !h.remote) rebuff(h);
     if (r === "counter" && spec(v).counterBack) strikeBack(v, a, spec(v).counterBack!);

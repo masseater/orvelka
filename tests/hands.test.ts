@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
-import { resolveHits } from "../src/sim/resolve.ts";
 import { lockOn } from "../src/sim/shots.ts";
 import { ST, type Fighter, type World, isReacting, meleeOf } from "../src/sim/state.ts";
-import { type ActionDef, CARDS, MACHINES, type MoveCard, SYSTEM, derived, isMelee, machineIndex, meleeBy } from "../src/tuning.ts";
-import { blowOn, parse, ready, rig, struck } from "./drive.ts";
-import { type Aid, Hand, PLAYS, act, armsOf, either, openings, slackOf, suits, type Play, type Tale } from "./hands.ts";
+import { type ActionDef, CARDS, MACHINES, type MoveCard, derived, isMelee, machineIndex, meleeBy } from "../src/tuning.ts";
+import { parse, ready, rig, struck } from "./drive.ts";
+import { Hand, PLAYS, act, armsOf, either, openings, slackOf, suits, type Play, type Tale } from "./hands.ts";
 
 const SIGHT = 16;
 const BEATS = [0, 4, 8, 12, SIGHT];
@@ -156,58 +155,17 @@ describe("覚醒技の決まり方", () => {
 });
 
 describe("相方と同じ敵を攻めるとき", () => {
-  const during = (...whens: number[]): Aid[] => (["stagger", "knock"] as const).flatMap((hit) => whens.map((when) => ({ hit, when })));
-  const said = ({ hit, when, blade }: Aid): string => `${when}F後に${hit === "knock" ? "吹き飛ばす" : "よろけさせる"}${blade ? "格闘" : "弾"}`;
-  const JOINT = ["横が当たるたびに、ステップして横", "横が当たったら、ステップして横を出し切る", "Nが当たったら、ステップしてNを出し切る", "横を出し切って、主射", "ダッシュ格闘が当たったら、横を出し切る"];
-  it.each(PLAYS.filter((p) => JOINT.includes(p.name)).map((p) => [p.name, p] as const))("%s: 途中のどこで相方の弾が当たっても、落とすのは自分", (_, p) => {
-    const mine = (t: Tale): boolean => p.fine(t) || (t.end === "強制ダウン" && ["締め", "単発"].includes(t.parts.at(-1)!));
-    const spans = (i: number): number[] => [2, 10, 18, 26, 34, 42, 50].filter((when) => meleeBy(i, "s").stages.length > 1 || when < SYSTEM.react.claim);
-    const taken = CREW.filter(([, i]) => suits(i, p)).flatMap(([name, i]) => during(...spans(i)).map((aid) => [name, aid, act(i, BRISK, p, { aid })] as const));
-    expect(taken.filter(([, , t]) => !mine(t)).map(([name, aid, t]) => `${name}、${said(aid)}: ${told(t)}`)).toEqual([]);
-  });
-  it.each(CREW)("%s: 格闘を出し切る途中のどこで相方の弾が当たっても、掴んだ敵を離さず、締めまで入る", (_, i) => {
-    const strings = ["n", "s", "f", "b"].filter((key) => isMelee(MACHINES[i]!.melee[key as "n"])).map((key) => [key, meleeBy(i, key).stages.reduce((all, s) => all + (s.hits ?? 1), 0)] as const);
-    const short = strings.flatMap(([key, whole]) => during(2, 8, 14, 20, 26, 32, 38, 44, 50).map((aid) => {
-      const h = new Hand(i, 0, 24, 0, { aid });
-      h.finish(key);
-      return [key, whole, aid, h.tale()] as const;
-    })).filter(([, whole, , t]) => t.parts.length < whole);
-    expect(short.map(([key, whole, aid, t]) => `${key}、${said(aid)}: ${whole}回のうち${told(t)}`)).toEqual([]);
-  });
-  it.each(CREW)("%s: 覚醒技の途中のどこで相方の弾や格闘が当たっても、残りの弾まで入って、自分の最後の1発で落とす", (_, i) => {
-    const spent = { ...CROWN, prior: 3.4 };
-    const whole = act(i, 0, spent).parts.length;
-    const aids = during(2, 10, 20, 40).flatMap((aid) => [aid, { ...aid, blade: true }]);
-    const lost = aids.map((aid) => [aid, act(i, 0, spent, { aid })] as const).filter(([, t]) => !CROWN.fine(t) || t.parts.length < whole * 0.8);
-    expect(lost.map(([aid, t]) => `${said(aid)}: ${whole}発のうち${told(t)}`)).toEqual([]);
-  });
-
-  const trio = (mine: string) => {
-    const r = rig([machineIndex(mine), 0, machineIndex("fid"), machineIndex("fid")], { dist: 60 });
-    const [me, mate, foe, other] = r.w.fighters as [Fighter, Fighter, Fighter, Fighter];
+  const MATE = 1;
+  it.each([["斬っている", "fid", "5B", 10], ["覚醒技を当てている", "bollard", "E", 40]])("味方が%s途中の敵も、相方の弾でふつうに落ちる", (_, mine, key, wait) => {
+    const r = rig([machineIndex(mine), machineIndex("halyard"), machineIndex("ballast"), null], { dist: 24 });
+    const [me, mate, foe] = r.w.fighters as [Fighter, Fighter, Fighter];
     Object.assign(me, { target: foe.slot, burst: 1, burstLeft: 900, superUsed: 0 });
-    return { r, me, mate, foe, other };
-  };
-  const full = { down: SYSTEM.damage.downLimit };
-  it("覚醒技が狙っていない敵は、相方の弾で落ちて飛ぶ", () => {
-    const { r, me, mate, foe, other } = trio("bollard");
-    r.play(["E"], 4);
-    expect([me.act?.id, me.mark]).toEqual(["bollard.super", foe.slot]);
-    resolveHits(r.w, [foe, other].map((v) => blowOn(v, mate, "knock", 1, 0, false, full)));
-    expect([foe, other].map((v) => [v.st, v.yellow])).toEqual([[ST.stagger, 0], [ST.knock, 1]]);
-  });
-  it("斬った味方の次を待つのは、その味方が動ける間だけ。格闘なら、相方もすぐ落とせる", () => {
-    const after = (wait: number, melee: boolean, shaken = false): number => {
-      const { r, me, mate, foe } = trio("fid");
-      resolveHits(r.w, [blowOn(foe, me, "stagger", 0, -1, true, { pin: 90 })]);
-      r.play([], wait);
-      if (shaken) struck(r.w, me, foe, "stagger", 0, 1, false);
-      resolveHits(r.w, [blowOn(foe, mate, "stagger", 1, 0, melee, full)]);
-      return foe.yellow;
-    };
-    const { claim, hitstop } = SYSTEM.react;
-    expect([after(1, false), after(claim + hitstop - 2, false), after(claim + hitstop + 2, false)]).toEqual([0, 0, 1]);
-    expect([after(1, true), after(1, false, true)]).toEqual([1, 1]);
+    Object.assign(mate, { target: foe.slot });
+    Object.assign(foe, { hp: 9999, hpMax: 9999, downValue: LIMIT });
+    r.play([key, `5*${wait} A 5*90`]);
+    const fell = r.log.findIndex((e) => e.t === "forced" && e.a === foe.slot);
+    const cut = r.log.slice(0, fell).filter((e) => e.t === "hit" && e.a === foe.slot && e.b === me.slot);
+    expect([r.log[fell]?.b, cut.length > 0]).toEqual([MATE, true]);
   });
 });
 

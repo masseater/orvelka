@@ -151,6 +151,13 @@ describe("格闘から別の格闘へのつなぎ", () => {
       expect(swing(F, `5B 5*${wait} 6B ${mash}`).keys.slice(0, 2)).toEqual(["melee.n", "melee.pass"]);
     }
   });
+  test("レバーを入れて押した技は、人の連打の2回目までは消えず、3回目からは後の操作が勝つ", () => {
+    const mashed = (first: string, gap: number, times: number): string[] => swing(F, `${first} 5*2 6B ${`5*${gap - 1} 5B `.repeat(times)} 5*80`, 90).keys;
+    for (const gap of [9, 10, 11]) {
+      expect([mashed("8B", gap, 2), mashed("8B", gap, 3)]).toEqual([["melee.f", "melee.s"], ["melee.f"]]);
+      expect([mashed("5B", gap, 2), mashed("5B", gap, 3)]).toEqual([["melee.n", "melee.pass"], ["melee.n"]]);
+    }
+  });
   test("空振りからは移らない", () => {
     const miss = swing(F, "8B 5*2 6B 5*90", AFAR);
     expect(miss.keys).toEqual(["melee.f"]);

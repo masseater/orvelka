@@ -465,8 +465,8 @@ function awe(w: World, f: Fighter): void {
 }
 
 function plan(f: Fighter, next: number): void {
-  const { cmdX, cmdY } = f.input;
-  const led = Math.floor(f.next / 9) === Math.floor(next / 9) && f.next % 9 !== 4;
+  const { cmdX, cmdY, leanAge } = f.input;
+  const led = Math.floor(f.next / 9) === Math.floor(next / 9) && f.next % 9 !== 4 && leanAge <= SYSTEM.input.leanBuffer;
   if (cmdX || cmdY || !led) f.next = next;
   noCmd(f);
 }
@@ -1240,7 +1240,6 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
     if (i.cmd === CMD.burst) command(w, f);
     return false;
   }
-  if (f.claimLeft > 0) f.claimLeft--;
   if (f.boost <= 0 && !f.grounded && isFree(f)) f.airborneOver++;
   if (f.airborneOver < M.overheatPenalty) command(w, f);
   runNext(w, f);

@@ -196,6 +196,16 @@ describe("着地の硬直の間に押した操作", () => {
     expect(out("6B 5*3 5B 5")).toEqual(["halyard.s"]);
     expect(out("6 5 6 6 6B 5*3 5B 5")).toEqual(["step", "halyard.s"]);
   });
+  test("レバーを戻して押し直すのが遅ければ、押し直したほうが出る", () => {
+    const { leanBuffer } = SYSTEM.input;
+    const last = (gap: number): string => {
+      const r = down("5");
+      const from = r.log.length;
+      after(r, `6B 5*${gap - 1} 5B 5`);
+      return deeds(r, from).at(-1)!;
+    };
+    expect([last(leanBuffer), last(leanBuffer + 1)]).toEqual(["halyard.s", "halyard.n"]);
+  });
   test("着地する前に押して出なかったダッシュは、着地してから押した攻撃を止めない", () => {
     const r = down("5C 5 5C 5");
     const from = r.log.length;

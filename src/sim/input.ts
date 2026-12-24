@@ -53,6 +53,7 @@ export interface InputState {
   nextX: number;
   nextY: number;
   nextRest: number;
+  leanAge: number;
   rest: number;
   still: number;
   searchHit: number;
@@ -69,7 +70,7 @@ export function joined(s: InputState, by: Weapon): boolean {
 export const createInput = (): InputState => ({
   x: 0, y: 0, btn: 0, prev: 0, prevX: 0, prevY: 0, tapX: 0, tapY: 0, tapAge: 99, downAge: 99, jumpAge: 99, shotAge: 99, meleeAge: 99,
   shotHold: 0, meleeHold: 0, cmd: CMD.none, cmdAge: 99, cmdX: 0, cmdY: 0, cmdRest: 0,
-  pent: 0, next: CMD.none, nextX: 0, nextY: 0, nextRest: 0, rest: 0, still: 0, searchHit: 0, orderHit: 0, jumpEdge: 0,
+  pent: 0, next: CMD.none, nextX: 0, nextY: 0, nextRest: 0, leanAge: 99, rest: 0, still: 0, searchHit: 0, orderHit: 0, jumpEdge: 0,
 });
 
 const BLOWS = [CMD.main, CMD.sub, CMD.melee, CMD.chargeShot, CMD.chargeMelee, CMD.guard] as const;
@@ -80,10 +81,16 @@ const AFTER: Partial<Record<Cmd, ReadonlySet<Cmd>>> = {
 };
 
 const LEANT: ReadonlySet<Cmd> = new Set([CMD.sub, CMD.spShot, CMD.spMelee, CMD.melee]);
-const bare = (s: InputState, cmd: Cmd, was: Cmd, x: number, y: number): boolean => cmd === was && LEANT.has(cmd) && !s.x && !s.y && (x !== 0 || y !== 0);
+const leans = (x: number, y: number): boolean => x !== 0 || y !== 0;
+const mashes = (s: InputState, cmd: Cmd, was: Cmd, x: number, y: number): boolean => cmd === was && LEANT.has(cmd) && leans(x, y) && !leans(s.x, s.y) && s.leanAge <= SYSTEM.input.leanBuffer;
+
+function stamp(s: InputState, cmd: Cmd): void {
+  if (LEANT.has(cmd) && leans(s.x, s.y)) s.leanAge = 0;
+}
 
 function queue(s: InputState, cmd: Cmd): void {
-  if (bare(s, cmd, s.next, s.nextX, s.nextY)) return;
+  if (mashes(s, cmd, s.next, s.nextX, s.nextY)) return;
+  stamp(s, cmd);
   s.next = cmd;
   s.nextX = s.x;
   s.nextY = s.y;
@@ -91,7 +98,8 @@ function queue(s: InputState, cmd: Cmd): void {
 }
 
 function put(s: InputState, cmd: Cmd): void {
-  if ((s.pent && AFTER[s.cmd]?.has(cmd)) || bare(s, cmd, s.cmd, s.cmdX, s.cmdY)) return queue(s, cmd);
+  if ((s.pent && AFTER[s.cmd]?.has(cmd)) || mashes(s, cmd, s.cmd, s.cmdX, s.cmdY)) return queue(s, cmd);
+  stamp(s, cmd);
   s.cmd = cmd;
   s.cmdAge = 0;
   s.cmdX = s.x;
@@ -144,6 +152,7 @@ export function readInput(s: InputState, word: number, chargeShot: number, charg
   s.jumpAge = Math.min(99, s.jumpAge + 1);
   s.shotAge = Math.min(99, s.shotAge + 1);
   s.meleeAge = Math.min(99, s.meleeAge + 1);
+  s.leanAge = Math.min(99, s.leanAge + 1);
   const press = s.btn & ~s.prev;
   s.searchHit = press & BTN.search ? 1 : 0;
   s.orderHit = press & BTN.order ? 1 : 0;
