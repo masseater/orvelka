@@ -13,18 +13,18 @@ export default rules({
   },
   sub: {
     base: drone({
-      start: 8, total: 26, ammo: { max: 2, reload: 440 }, life: 128, until: "stun", twin: true, from: [4, 18, -2], seek: 34, delay: 44, shots: 2, child: { shot: "beam", dmg: 28 }, use: { for: "poke", at: [30, 224], weight: 14 }, move: "free", face: "keep", without: ["slip"],
+      start: 8, total: 26, ammo: { max: 2, reload: 440 }, life: 128, until: "stun", twin: true, from: [4, 18, -2], seek: 34, delay: 44, shots: 2, child: { shot: "beam", dmg: 26 }, use: { for: "poke", at: [30, 224], weight: 14 }, move: "free", face: "keep", without: ["slip"],
       back: drone({ start: 8, total: 24, speed: 4.6, life: 720, until: "stun", twin: true, from: [6, 18, 0], seek: 10, around: "owner", shots: 3, relay: ["main"], child: { shot: "beam", dmg: 30, speed: 6.8, home: 0.4, down: 0.8 }, use: { for: "setup", at: [60, 300], weight: 1.8 }, move: "free", face: "keep", without: ["slip"] }),
     }),
   },
   spShot: lance({ start: 18, total: 50, dmg: 64, n: 3, ammo: { max: 1, reload: 620 }, speed: 6.8, home: 0.3, corr: 0.25, fan: 9, use: { for: "poke", at: [40, 196], weight: 2.2 }, slip: 0.94 }),
   spMelee: drone({
-    start: 18, total: 46, ammo: { max: 2, reload: 480, mode: "each" }, speed: 2.6, radius: 4, hp: 60, life: 300, look: "star", from: [0, 20, 4], seek: 6, delay: 18, wary: 50, child: { shot: "star", dmg: 92, speed: 3.4, home: 1, life: 40 }, weapon: "shot", use: { for: "setup", at: [40, 230], weight: 3 }, slip: 0.94,
+    start: 18, total: 46, ammo: { max: 2, reload: 480, mode: "each" }, speed: 2.6, radius: 4, hp: 60, life: 300, look: "star", from: [0, 20, 4], seek: 6, delay: 18, wary: 50, child: { shot: "star", dmg: 80, speed: 3.4, home: 1, life: 40 }, weapon: "shot", use: { for: "setup", at: [40, 230], weight: 3 }, slip: 0.94,
     fore: star({ start: 20, total: 46, dmg: 92, over: 118, speed: 4.4, from: [0, 0, 0], weapon: "shot", use: { for: "poke", at: [20, 210], weight: 2 }, slip: 0.94 }),
     back: mine({ start: 12, total: 46, dmg: 78, speed: 0, radius: 0, life: 4, look: "star", blast: 17, from: [0, 7, 9], weapon: "shot", cost: 300, use: { for: "ward", at: [0, 24], weight: 3.2 }, slip: 0.9, glide: { from: 16, to: 34, speed: 2.5, toward: "lever", lift: 2.6 } }),
   }),
   chargeShot: laser({ start: 16, total: 68, dmg: 21, home: 0.12, from: [2.6, 13, 8], mirror: true, use: { for: "punish", at: [36, 224], weight: 0.55 }, slip: 0.92 }),
-  super: drone({ start: 23, total: 59, n: 4, gap: 4, until: "stun", twin: true, from: [4, 17, -2], step: { from: [2, 0, 0] }, each: { delay: [14, 17, 20, 23, 26, 29, 32, 35], life: [158, 161, 164, 167, 170, 173, 176, 179], seek: [30, 36, 42, 30, 36, 42, 30, 36] }, shots: 4, child: { shot: "beam", dmg: 36 }, use: { for: "setup", at: [30, 210], weight: 2 }, armor: { from: 1, to: 23 }, noDash: true }),
+  super: drone({ start: 23, total: 59, n: 4, gap: 4, until: "stun", twin: true, from: [4, 17, -2], step: { from: [2, 0, 0] }, each: { delay: [14, 17, 20, 23, 26, 29, 32, 35], life: [158, 161, 164, 167, 170, 173, 176, 179], seek: [30, 36, 42, 30, 36, 42, 30, 36] }, shots: 4, child: { shot: "beam", dmg: 33 }, use: { for: "setup", at: [30, 210], weight: 2 }, armor: { from: 1, to: 23 }, noDash: true }),
   routes: [
     ["spShot", "fire", ["main"]],
   ],

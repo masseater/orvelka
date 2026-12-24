@@ -1,7 +1,7 @@
 import { beam, boat, call, fin, lance, laser, rules, shift, slide } from "../vocabulary.ts";
 
 export default rules({
-  cost: 3000, kind: "allround", hp: 690, gun: [2.6, 13, 8], charge: { shot: 105, melee: 110 },
+  cost: 3000, kind: "allround", hp: 720, gun: [2.6, 13, 8], charge: { shot: 105, melee: 110 },
   legs: {
     dash: 3.62, cruise: 2, fade: 15, veer: 2.6, halt: 0.09, stride: 1, snap: 1,
     light: 0.62, float: 0.42, ride: 1.6, steer: 1.15, low: 0.65, walk: 0.46, turn: 5,
@@ -12,7 +12,7 @@ export default rules({
     sail: { speed: 1.1, dashes: 9, legs: { cruise: 2.15 } },
   },
   main: {
-    base: beam({ start: 16, total: 34, dmg: 69, ammo: { max: 7, reload: 155 }, speed: 7.2, home: 0.56, radius: 1.2, use: { for: "poke", at: [24, 200], weight: 5 } }),
+    base: beam({ start: 16, total: 34, dmg: 72, ammo: { max: 7, reload: 155 }, speed: 7.2, home: 0.56, radius: 1.2, use: { for: "poke", at: [24, 200], weight: 5 } }),
     sail: beam({ start: 13, total: 30, dmg: 76, speed: 8.4, home: 0.6, radius: 1.6, use: { for: "poke", at: [20, 200], weight: 5 } }),
   },
   sub: {
@@ -31,7 +31,7 @@ export default rules({
     sail: slide({ start: 4, total: 27, cost: 900, use: { for: "enter", at: [20, 200], weight: 2.4 }, slip: 0.95, evade: { from: 1, to: 9 }, glide: { from: 2, to: 18, speed: 4.2, toward: "lever", lift: 0.15 } }),
   },
   chargeShot: lance({ start: 14, total: 52, dmg: 95, speed: 8.6, home: 0.2, radius: 1.5, corr: 0.4, down: 5, hit: "hard", from: [2.6, 13, 10], use: { for: "punish", at: [70, 200], weight: 1.2 } }),
-  chargeMelee: shift({ start: 14, total: 26, ammo: { max: 1, reload: 1320, start: 0 }, use: { for: "power", at: [60, 400], weight: 1.6 }, mode: { set: "sail", frames: 600 } }),
+  chargeMelee: shift({ start: 14, total: 26, ammo: { max: 1, reload: 1140, start: 0 }, use: { for: "power", at: [60, 400], weight: 1.6 }, mode: { set: "sail", frames: 600 } }),
   super: laser({ start: 38, total: 120, dmg: 29, speed: 20, radius: 8, life: 58, corr: 0.04, from: [0, 14, 9], slip: 0.85, armor: { from: 1, to: 38 }, noDash: true }),
   routes: [
     ["main", "fire", ["melee"], "sail"],

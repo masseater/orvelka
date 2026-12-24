@@ -1,7 +1,7 @@
 import { lob, ram, rules, shift, tracer } from "../vocabulary.ts";
 
 export default rules({
-  cost: 1500, kind: "allround", hp: 540, lock: 180, gun: [2.6, 11, 9.6], charge: { shot: 110, melee: 110 },
+  cost: 1500, kind: "allround", hp: 560, lock: 180, gun: [2.6, 11, 9.6], charge: { shot: 110, melee: 110 },
   legs: {
     dash: 2.1, cruise: 1.96, fade: 22, veer: 1.2, halt: 0.03, stride: 0.72, snap: 0.85,
     light: 0.08, float: 0, ride: 0.8, steer: 0.5, low: 0.7, walk: 0.4, turn: 3.6,
@@ -13,12 +13,12 @@ export default rules({
     light: { speed: 1.13, dashes: 8, legs: { dash: 3.7, cruise: 1.95, fade: 8, veer: 4.2, halt: 0, stride: 1.02, snap: 1.2, light: 0.95, float: 0.62, ride: 0.7, steer: 1.9, turn: 6.6 } },
   },
   main: {
-    base: tracer({ start: 9, total: 27, dmg: 14, ammo: { max: 60, reload: 330, mode: "all", regain: { spShot: 60 } }, use: { for: "poke", at: [16, 178], weight: 5 }, loop: { from: 9, to: 14, least: 3, swap: true }, arc: 115 }),
+    base: tracer({ start: 9, total: 27, dmg: 15, ammo: { max: 60, reload: 330, mode: "all", regain: { spShot: 60 } }, use: { for: "poke", at: [16, 178], weight: 5 }, loop: { from: 9, to: 14, least: 3, swap: true }, arc: 115 }),
     aft: tracer({ start: 9, total: 26, dmg: 14, speed: 6.8, home: 0.55, life: 34, use: { for: "poke", at: [16, 208], weight: 5 }, loop: { from: 9, to: 13, least: 3, swap: true }, arc: 100 }),
     light: tracer({ start: 8, total: 24, dmg: 11, life: 24, down: 0.34, flinch: 0.25, use: { for: "poke", at: [16, 154], weight: 3.5 }, face: "keep", kick: 0.07, loop: { from: 8, to: 12, least: 3, swap: true } }),
   },
   sub: {
-    base: tracer({ start: 12, total: 48, dmg: 16, n: 7, gap: 3, ammo: { max: 2, reload: 360 }, home: 0.3, life: 26, corr: 0.06, down: 0.5, twin: true, yaw: -30, flinch: 0.5, step: { yaw: 5 }, use: { for: "poke", at: [24, 154], weight: 3.8 }, slip: 0.94 }),
+    base: tracer({ start: 12, total: 48, dmg: 17, n: 7, gap: 3, ammo: { max: 2, reload: 360 }, home: 0.3, life: 26, corr: 0.06, down: 0.5, twin: true, yaw: -30, flinch: 0.5, step: { yaw: 5 }, use: { for: "poke", at: [24, 154], weight: 3.8 }, slip: 0.94 }),
   },
   spShot: shift({
     start: 7, total: 20, use: { for: "power", at: [0, 400], weight: 0.34 }, mode: { toggle: true },

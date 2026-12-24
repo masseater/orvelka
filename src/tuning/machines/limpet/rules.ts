@@ -9,7 +9,7 @@ export default rules({
   cpu: { range: [108, 178], melee: 0.12, high: 0.1, hop: 0.2 },
   modes: { base: { speed: 1, dashes: 6 } },
   main: {
-    base: shell({ start: 14, total: 34, dmg: 36, n: 2, gap: 4, ammo: { max: 8, reload: 120 }, speed: 5.7, home: 0.42, radius: 1.1, life: 84, corr: 0.16, hit: "stagger", swap: true, from: [3.4, 8, 5], use: { for: "poke", at: [20, 235], weight: 3 } }),
+    base: shell({ start: 14, total: 34, dmg: 38, n: 2, gap: 4, ammo: { max: 8, reload: 120 }, speed: 5.7, home: 0.42, radius: 1.1, life: 84, corr: 0.16, hit: "stagger", swap: true, from: [3.4, 8, 5], use: { for: "poke", at: [20, 235], weight: 3 } }),
   },
   sub: {
     base: mine({

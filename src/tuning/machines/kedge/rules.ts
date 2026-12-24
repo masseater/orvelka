@@ -1,7 +1,7 @@
 import { call, drone, lance, lob, mine, rules, shell, shift, tracer } from "../vocabulary.ts";
 
 export default rules({
-  cost: 1500, kind: "artillery", hp: 520, gun: [0, 11, 6], charge: { shot: 100, melee: 110 },
+  cost: 1500, kind: "artillery", hp: 570, gun: [0, 11, 6], charge: { shot: 100, melee: 110 },
   legs: {
     dash: 3.6, cruise: 1.75, fade: 8, veer: 3.6, halt: 0.95, stride: 0.75, snap: 1.15,
     light: 0.34, float: 0.05, ride: 0.7, steer: 1.2, low: 0.65, walk: 0.52, turn: 5.6,
@@ -12,8 +12,8 @@ export default rules({
     b: { speed: 0.92, dashes: 6, legs: { dash: 3, cruise: 1.8, veer: 1.6, halt: 1, stride: 0.6, snap: 0.95, turn: 3.2 } },
   },
   main: {
-    a: tracer({ start: 10, total: 26, dmg: 18, n: 4, gap: 4, ammo: { max: 50, reload: 330, mode: "all" }, speed: 6, home: 0.5, life: 60, corr: 0.06, from: [2.4, 11, 6], use: { for: "poke", at: [24, 235], weight: 5 }, arc: 115 }),
-    b: lance({ start: 18, total: 44, dmg: 76, ammo: { max: 5, reload: 54, mode: "hand" }, speed: 10.5, home: 0.16, radius: 0.9, life: 60, corr: 0.35, down: 2.5, hit: "knock", from: [2.4, 11, 10], use: { for: "poke", at: [60, 294], weight: 5 }, move: "stop", slip: 0.92, face: "follow" }),
+    a: tracer({ start: 10, total: 26, dmg: 19, n: 4, gap: 4, ammo: { max: 50, reload: 330, mode: "all" }, speed: 6, home: 0.5, life: 60, corr: 0.06, from: [2.4, 11, 6], use: { for: "poke", at: [24, 235], weight: 5 }, arc: 115 }),
+    b: lance({ start: 18, total: 44, dmg: 80, ammo: { max: 5, reload: 54, mode: "hand" }, speed: 10.5, home: 0.22, radius: 1, life: 60, corr: 0.35, down: 2.5, hit: "knock", from: [2.4, 11, 10], use: { for: "poke", at: [60, 294], weight: 5 }, move: "stop", slip: 0.92, face: "follow" }),
   },
   sub: {
     a: mine({ start: 10, total: 30, dmg: 60, n: 3, gap: 4, ammo: { max: 1, reload: 600 }, speed: 0, radius: 7, life: 540, corr: 0.2, down: 1, hit: "stun", from: [0, 11, -4], look: "mine", blast: 8, rope: 13, use: { for: "setup", at: [20, 176], weight: 2 }, slip: 0.97, face: "keep" }),
@@ -36,6 +36,6 @@ export default rules({
   branches: {
     volley: { press: "main", mode: "a", to: tracer({ start: 8, total: 56, dmg: 17, n: 8, gap: 3, speed: 6, corr: 0.03, down: 0.05, hit: "stagger", from: [2.4, 11, 6], last: { down: 5, hit: "hard" }, without: ["flinch"] }) },
     slug: { press: "main", mode: "b", to: lance({ start: 11, total: 44, dmg: 118, speed: 10.5, life: 6, from: [2.4, 11, 8] }) },
-    second: { from: ["main"], press: "main", mode: "b", when: "fire", to: lance({ start: 13, total: 42, dmg: 76, speed: 10.5, home: 0.16, radius: 0.9, life: 60, corr: 0.35, down: 2.5, hit: "knock", from: [2.4, 11, 10], use: { for: "poke", at: [60, 294], weight: 4 }, slip: 0.92, feed: "main.b" }) },
+    second: { from: ["main"], press: "main", mode: "b", when: "fire", to: lance({ start: 13, total: 42, dmg: 80, speed: 10.5, home: 0.22, radius: 1, life: 60, corr: 0.35, down: 2.5, hit: "knock", from: [2.4, 11, 10], use: { for: "poke", at: [60, 294], weight: 4 }, slip: 0.92, feed: "main.b" }) },
   },
 });

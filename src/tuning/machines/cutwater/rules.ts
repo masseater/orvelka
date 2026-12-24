@@ -1,7 +1,7 @@
 import { boomerang, call, flurry, guard, hook, ram, rules, shell, wall } from "../vocabulary.ts";
 
 export default rules({
-  cost: 2500, kind: "melee", hp: 650, lock: 134, gun: [-3, 12, 6], charge: { shot: 80, melee: 100 },
+  cost: 2500, kind: "melee", hp: 680, lock: 134, gun: [-3, 12, 6], charge: { shot: 80, melee: 100 },
   legs: {
     dash: 4.5, cruise: 2, fade: 21, veer: 1.4, halt: 0.03, stride: 0.8, snap: 1.25,
     light: 0.5, float: 0.15, ride: 1.5, steer: 0.6, low: 0.6, walk: 0.46, turn: 4.6,
@@ -9,7 +9,7 @@ export default rules({
   cpu: { range: [34, 72], melee: 0.95, high: 0.2, hop: 0.55 },
   modes: { base: { speed: 1, dashes: 7 } },
   main: {
-    base: shell({ start: 15, total: 34, dmg: 68, ammo: { max: 5, reload: 170, regain: { block: 1 } }, radius: 1.3, life: 70, down: 1.7, hit: "stagger", use: { for: "poke", at: [18, 130], weight: 4 } }),
+    base: shell({ start: 15, total: 34, dmg: 72, ammo: { max: 5, reload: 150, regain: { block: 1 } }, radius: 1.3, life: 70, down: 1.7, hit: "stagger", use: { for: "poke", at: [18, 130], weight: 4 } }),
   },
   sub: {
     base: hook({ start: 13, total: 46, dmg: 29, ammo: { max: 1, reload: 260 }, life: 22, corr: 0.1, hit: "pull", weapon: "special", use: { for: "poke", at: [20, 80], weight: 4.4 } }),

@@ -9,7 +9,7 @@ export default rules({
   cpu: { range: [90, 148], melee: 0.34, high: 0.36, hop: 0.55 },
   modes: { base: { speed: 1, dashes: 7 } },
   main: {
-    base: beam({ start: 15, total: 34, dmg: 56, ammo: { max: 6, reload: 170 }, speed: 6.8, down: 1.8, from: [2.4, 12, 10], use: { for: "poke", at: [24, 166], weight: 7.3 }, arc: 115 }),
+    base: beam({ start: 15, total: 34, dmg: 54, ammo: { max: 6, reload: 170 }, speed: 6.8, down: 1.8, from: [2.4, 12, 10], use: { for: "poke", at: [24, 166], weight: 7.3 }, arc: 115 }),
   },
   sub: {
     base: bolt({
@@ -19,7 +19,7 @@ export default rules({
     }),
   },
   spShot: drone({
-    start: 14, total: 40, n: 3, gap: 4, ammo: { max: 1, reload: 660 }, speed: 2.8, radius: 1.8, life: 480, look: "flare", seek: 40, every: 14, relay: ["sub", "sub.side", "sub.back", "again", "chargeShot"], child: { shot: "flare", dmg: 31, speed: 3.8, home: 1.6 }, use: { for: "setup", at: [40, 220], weight: 2.4 }, slip: 0.96,
+    start: 14, total: 40, n: 3, gap: 4, ammo: { max: 1, reload: 660 }, speed: 2.8, radius: 1.8, life: 480, look: "flare", seek: 40, every: 14, relay: ["sub", "sub.side", "sub.back", "again", "chargeShot"], child: { shot: "flare", dmg: 28, speed: 3.8, home: 1.6 }, use: { for: "setup", at: [40, 220], weight: 2.4 }, slip: 0.96,
     back: shift({ start: 16, total: 40, ammo: { max: 1, reload: 900 }, use: { for: "aid", at: [0, 400], weight: 1 }, slip: 0.96, aid: { boost: 0.4, ammo: 2 } }),
   }),
   spMelee: ram({
