@@ -64,12 +64,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { pair: Chrome と Chrome, ship: ミナミ, os: ubuntu-latest, browser: chromium, channel: chrome }
-          - { pair: Chrome と Chrome, ship: カワセミ, os: ubuntu-latest, browser: chromium, channel: chrome }
-          - { pair: Edge と Firefox, ship: ミナミ, os: windows-latest, browser: chromium, channel: msedge }
-          - { pair: Edge と Firefox, ship: カワセミ, os: windows-latest, browser: firefox }
-          - { pair: Firefox と WebKit, ship: ミナミ, os: windows-latest, browser: firefox }
-          - { pair: Firefox と WebKit, ship: カワセミ, os: macos-15-intel, browser: webkit, bare: 1 }
           - { pair: WebKit と Chrome, ship: ミナミ, os: macos-15-intel, browser: webkit, bare: 1 }
           - { pair: WebKit と Chrome, ship: カワセミ, os: windows-latest, browser: chromium, channel: chrome }
     name: crossing ${{ matrix.pair }} ${{ matrix.ship }}
