@@ -3,6 +3,7 @@ import { NEUTRAL } from "../src/sim/input.ts";
 import { ST, type MatchSetup } from "../src/sim/state.ts";
 import { SYSTEM } from "../src/tuning.ts";
 import type { Edit } from "../tools/study/bend.ts";
+import { report } from "../tools/study/report.ts";
 import { study } from "../tools/study/sheet.ts";
 import { parse, setupOf } from "./drive.ts";
 import { played } from "./logs.ts";
@@ -58,5 +59,8 @@ describe("対戦ログの解析", () => {
     expect(dealt).toBeGreaterThan(500);
     expect(total(sheet.chains.map((c) => c.dmg))).toBeCloseTo(dealt, 6);
     expect(total(sheet.seats.flatMap((s) => s.uses.map((u) => u.dmg)))).toBeGreaterThan(dealt * 0.95);
+    const text = report([sheet, study(flight)], [], new Map([[0, "この版"]]));
+    for (const name of ["慣性で進む区間", "着地", "射撃と特殊(自分)", "被弾(自分)"]) expect(text).toContain(`## ${name}\n`);
+    expect(text).not.toMatch(/NaN|undefined|Infinity/);
   });
 });

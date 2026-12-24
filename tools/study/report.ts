@@ -201,10 +201,10 @@ function chains(groups: readonly Group[]): string {
 }
 
 function hours(groups: readonly Group[]): string {
-  const keys = Object.keys(STATE).filter((k) => groups.some((g) => g.seats.some(([, q]) => q.time[k])));
+  const keys = [...new Set(groups.flatMap((g) => g.seats.flatMap(([, q]) => Object.keys(q.time))))];
   const total = (g: Group, k: string): number => sum(g.seats, ([, q]) => q.time[k] ?? 0);
   const live = (g: Group): number => sum(keys, (k) => total(g, k));
-  const rows = keys.map((k) => [STATE[k]!, ...groups.map((g) => pct(total(g, k), live(g)))]);
+  const rows = keys.map((k) => ({ k, share: groups.map((g) => total(g, k) / live(g)) })).filter((r) => r.share.some((v) => v >= 0.005)).sort((a, b) => b.share[0]! - a.share[0]!).map(({ k, share }) => [STATE[k] ?? k, ...share.map((v) => pct(v, 1))]);
   const range = groups.map((g) => {
     const bins = g.seats.reduce<number[]>((o, [, q]) => q.range.map((n, i) => n + (o[i] ?? 0)).concat(o.slice(q.range.length)), []);
     const n = sum(bins, (v) => v);
