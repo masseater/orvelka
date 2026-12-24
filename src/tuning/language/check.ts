@@ -108,7 +108,10 @@ function uses(s: Sheet): Problem[] {
   const told = ({ name, word }: Found): boolean => word["use"] || word["stages"] || word["_tag"] === "pounce" || STRINGS.includes(name) || landed.has(name) || ["super", "counterBack", "counterShot"].includes(name);
   return movesOf(s).filter((m) => !told(m)).map(({ file, path }) => bad(file, path, "CPU の使いどころ（use）がない"));
 }
-const ONLY: Readonly<Record<string, readonly string[]>> = { hops: ["skim"], grow: ["wave"], mirror: ["laser"], crawl: ["mine"], relay: ["drone"], around: ["drone"], park: ["drone"], lure: ["drone"], every: ["drone", "laser"] };
+const ONLY: Readonly<Record<string, readonly string[]>> = {
+  hops: ["skim"], grow: ["wave"], mirror: ["laser"], bend: ["laser"], crawl: ["mine"], every: ["laser", "drone"], hp: ["drone", "wall"],
+  relay: ["drone"], delay: ["drone"], shots: ["drone"], seek: ["drone"], around: ["drone"], park: ["drone"], lure: ["drone"],
+};
 const fits = (s: Sheet): Problem[] => everywhere(s).flatMap(([file, , v, path]) => {
   const word: unknown = v?._tag ?? v?.shot;
   return typeof word === "string" && !v.stages ? Object.keys(ONLY).filter((q) => v[q] !== undefined && !ONLY[q]!.includes(word)).map((q) => bad(file, [...path, q], `${q} が効くのは ${ONLY[q]!.join("、")} だけ`)) : [];
@@ -121,6 +124,6 @@ const RULES: readonly Rule[] = [
   { name: "depth", describe: "派生の stages は、元の格闘の段数を超えない", check: depth },
   { name: "order", describe: "始まりは終わりより前、近い側は遠い側より前", check: order },
   { name: "uses", describe: "格闘、覚醒技、反撃、当ててから出る派生のほかは、CPU の使いどころを書く", check: uses },
-  { name: "fits", describe: "hops は skim、grow は wave など、効く弾にだけ書く", check: fits },
+  { name: "fits", describe: "hops は skim、crawl は mine など、効く弾にだけ書く", check: fits },
 ];
 export const problemsOf = (s: Sheet): Problem[] => RULES.flatMap((q) => q.check(s));

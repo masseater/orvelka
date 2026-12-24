@@ -27,7 +27,7 @@ export const BULLETS = ["beam", "bolt", "lance", "shell", "tracer", "needle", "s
 const bullet = {
   look: opt(Look), kind: opt(oneOf("shot", "laser", "mine", "wall", "drone", "boomerang", "lob", "fin", "fog", "skim", "pool")),
   dmg: opt(num), corr: opt(Rate), down: opt(num), hit: opt(Hit), pin: opt(Frame), speed: opt(num), home: opt(num), radius: opt(num), life: opt(Frame),
-  blast: opt(num), flinch: opt(num), every: opt(Frame), hits: opt(Schema.Int), pierce: on, delay: opt(Frame), shots: opt(Schema.Int), hp: opt(num),
+  blast: opt(num), flinch: opt(num), every: opt(Frame), pierce: on, delay: opt(Frame), shots: opt(Schema.Int), hp: opt(num),
   relay: list(Key), seek: opt(num), around: opt(oneOf("target", "owner")), park: opt(num), crawl: opt(num), grow: opt(num), bend: opt(num), mirror: on, hops: opt(Schema.Int), slow: opt(num), lure: on,
 } satisfies Record<BulletKey, Schema.Top>;
 const aim = { at: opt(Frame), from: opt(V3), away: opt(V3), yaw: opt(num), pitch: opt(num), nose: opt(num), over: opt(num), place: opt(oneOf("ally", "toward")) } satisfies Record<AimKey, Schema.Top>;

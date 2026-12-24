@@ -64,6 +64,28 @@ describe("機体の定義の書き方", () => {
   });
 });
 
+describe("書き方の説明", () => {
+  const prose = readFileSync("docs/definitions.md", "utf8").split("```").filter((_, i) => i % 2 === 0).join("");
+  const named = (text: string): string[] => text.split("`").filter((_, i) => i % 2 === 1).flatMap((s) => s.match(/[A-Za-z]\w*/g) ?? []);
+  const itemsOf = (v: unknown): string[] => (typeof v === "object" && v !== null ? Object.entries(v).flatMap(([k, q]) => [...(k === "properties" ? Object.keys(q as object) : []), ...itemsOf(q)]) : []);
+  const words = [...new Set([...Object.keys(nodes), ...Object.values(nodes).flatMap((n) => itemsOf(Schema.toJsonSchemaDocument(n as Schema.Top)))])].filter((k) => k !== "_tag");
+
+  test("語と項目は、どれも docs/definitions.md に書いてある", () => {
+    const told = new Set(named(prose));
+    expect(words.filter((k) => !told.has(k))).toEqual([]);
+  });
+  test("docs/definitions.md の表にある項目は、どれも書ける", () => {
+    const known = new Set([...words, "true"]);
+    const rows = prose.split("\n\n").filter((b) => b.startsWith("|")).flatMap((b) => {
+      const [head, , ...list] = b.trim().split("\n").map((r) => r.split("|").map((c) => c.trim()));
+      const at = head!.indexOf("項目");
+      return at < 0 ? [] : list.map((r) => r[at]!);
+    });
+    expect(rows.length).toBeGreaterThan(100);
+    expect(rows.flatMap(named).filter((k) => !known.has(k))).toEqual([]);
+  });
+});
+
 describe("つなぎの書き方", () => {
   const linked = (routes: Sheet["rules"]["routes"]): string[] => machine("halyard", { ...halyardRules, routes }, halyardStrings, halyardWords).routes.flatMap(([from, when, to]) => to.map((k) => `${from} ${when} ${k}`));
   const common = linked([]);

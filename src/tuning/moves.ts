@@ -47,7 +47,6 @@ export interface ShotSpec {
   blast?: number;
   flinch?: number;
   every?: number;
-  hits?: number;
   pierce?: boolean;
   delay?: number;
   child?: ShotSpec;
