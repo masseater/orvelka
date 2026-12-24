@@ -6,7 +6,9 @@ import { DEG } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
 import { type Fighter, type Shot, type SimEvent, UKEMI, type World, aimedAt, bySlot, isReacting, isStray, meleeOf, spec } from "../sim/state.ts";
 import { type Grip, type Legs, type Look, MACHINES, SYSTEM, type ShotSpec } from "../tuning.ts";
+import { PERIL } from "../ui/ensign.ts";
 import type { Threat } from "../ui/hud.ts";
+import { CUT } from "../view/band.ts";
 import { eager, whole } from "../view/cling.ts";
 import { Seams } from "../view/seams.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
@@ -86,7 +88,8 @@ const GRASP = { lift: "clinch", grab: "clinch", drag: "clinch", skewer: "skewer"
 const BOUND = { least: 12, full: 44, most: 0.8, gap: 0.15 };
 const CAUGHT = { [UKEMI.spot]: "recover", [UKEMI.leap]: "recover", [UKEMI.slide]: "skid", [UKEMI.kneel]: "kneel" } as const satisfies Record<number, SoundName>;
 const TRIM = 0.94;
-const TOLL = { lull: 0.09, most: 0.34, yield: 0.5, hold: 0.42 };
+const TOLL = { lull: 0.09, most: 0.34, yield: 0.5, hold: 0.42, twice: 0.24 };
+const HUSH = { rest: 0.1, muffle: 500, back: 0.05 };
 const ALARM = {
   shot: { name: "alertShot", gain: 1.1, again: 0.075 },
   missile: { name: "alertMissile", gain: 1.5, again: 0.19 },
@@ -165,7 +168,8 @@ export class Sound {
   private readonly sirens: Siren[] = [];
   private recent = new Map<string, number>();
   private rung = new Map<number, number>();
-  private toll = new Map<number, { full: boolean; since: number }>();
+  private toll = new Map<number, { full: boolean; twice: boolean; since: number }>();
+  private imperiled = new Set<number>();
   private struck = -9;
   private skirted = new Set<number>();
   private dry = new Set<number>();
@@ -321,6 +325,12 @@ export class Sound {
     this.dip(this.field.gain, depth, hold, 0.12);
     this.dip(this.hum.gain, depth, hold, 0.16);
     this.dip(this.own.gain, Math.sqrt(depth), hold, 0.1);
+  }
+
+  private hush(seconds: number): void {
+    for (const { gain } of [this.field, this.hum, this.own]) this.dip(gain, HUSH.rest, seconds, HUSH.back);
+    this.dip(this.veil.frequency, HUSH.muffle, seconds, HUSH.back);
+    this.music.dip(HUSH.rest * 3, seconds);
   }
 
   private locate(w: World, ears: Ear[]): (x: number, y: number, z: number) => Place {
@@ -562,11 +572,20 @@ export class Sound {
         else if (e.v) say("dash", e, "own", { rate: heft * 1.14, gain: 0.6 });
         else if ((actor?.act?.start ?? 0) >= AIM) say("aim", e, "own", { gain: 0.8 });
         break;
-      case "burst":
+      case "burst": {
+        const held = w.halt / 60;
+        if (held) {
+          this.hush(held);
+          say("hoist", e, "key");
+          say("burst", e, "key", { gain: own ? 1 : 0.85, pick: this.tonic(w), at: CUT.click / 60 }, 1.4);
+          say("erupt", e, own ? "key" : "aimed", { at: held });
+          break;
+        }
         if (own) this.makeWay(0.45, 0.5);
         say("burst", e, own ? "key" : "near", { gain: own ? 1 : 1.5, pick: this.tonic(w) }, 1.4);
         this.music.dip(0.45, 1.1);
         break;
+      }
       case "super":
         this.brew(e, actor, own, toMe, say);
         say("finisher", e, own ? "key" : "near", { gain: own ? 1 : 1.3 }, 1.4);
@@ -879,14 +898,17 @@ export class Sound {
       this.wind(f, pan, tune);
       const at = RUNGS.find((k) => f.ex >= k) ?? 0;
       const rung = this.rung.get(e.slot) ?? at;
-      if (at > rung && !f.burstLeft) this.toll.set(e.slot, { full: at === 100, since: c.currentTime });
+      const twice = at > 0 && !f.burstLeft && f.hp > 0 && f.hp <= f.hpMax * PERIL;
+      if ((at > rung && !f.burstLeft) || (twice && !this.imperiled.has(e.slot))) this.toll.set(e.slot, { full: at === 100, twice, since: c.currentTime });
       this.rung.set(e.slot, at > rung || f.ex < rung - 4 ? at : rung);
+      if (twice) this.imperiled.add(e.slot);
+      else this.imperiled.delete(e.slot);
       const due = this.toll.get(e.slot);
       if (due && (f.burstLeft || f.hp <= 0)) this.toll.delete(e.slot);
       else if (due && (c.currentTime - this.struck > TOLL.lull || c.currentTime - due.since > TOLL.most)) {
         this.toll.delete(e.slot);
         if (!silent) this.makeWay(TOLL.yield, TOLL.hold);
-        ring("gauge", this.ui, { pick: due.full ? 1 : 0, gain: due.full ? 1.1 : 0.95 });
+        for (const at of due.twice ? [0, TOLL.twice] : [0]) ring("gauge", this.ui, { pick: due.full ? 1 : 0, gain: due.full ? 1.1 : 0.95, at });
       }
       if (f.boost > REFUEL || f.hp <= 0) this.dry.delete(e.slot);
       else if (f.boost <= 0 && !this.dry.has(e.slot)) {
@@ -911,7 +933,7 @@ export class Sound {
     const me = bySlot(w, ears[0]!.slot)!;
     if (w.over) return 0;
     const poor = Math.min(...w.gauge) < 2500 ? 0.5 : 0;
-    const hurt = me.hp / me.hpMax < 0.35 ? 0.25 : 0;
+    const hurt = me.hp < me.hpMax * PERIL ? 0.25 : 0;
     const lit = w.fighters.some((f) => f.burstLeft > 0) ? 0.6 : 0;
     const late = w.timeLeft < 60 * 45 ? 0.35 : 0;
     return Math.min(1, poor + hurt + lit + late);
@@ -939,6 +961,7 @@ export class Sound {
     for (const v of this.winding.values()) if (v.ends > c.currentTime) this.bank.end(v, c, 0.03);
     this.rung.clear();
     this.toll.clear();
+    this.imperiled.clear();
     this.skirted.clear();
     this.dry.clear();
     this.roused.clear();

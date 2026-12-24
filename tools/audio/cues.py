@@ -2,7 +2,7 @@ import studio
 from bank import sound
 from dsp import eq
 from stock import SR, number, reach
-from fx import bend, decay, layer, loop, take, vol, wide
+from fx import back, bend, decay, layer, loop, take, vol, wide
 from hits import GOOD, STOMP, boom, debris, iron, maul
 from moves import FIRE, HUM, ROAR, SERVO, blend, drone, settle, steady
 from signals import horn
@@ -111,6 +111,25 @@ def burst(i, r):
     whistle = horn("f:420716", 2.4, 1.0, reach("ship", HOME[i]), [(0, -26), (0.1, -3), (0.22, 0), (1.2, -4), (1.7, -18), (2.4, -40)])
     crew = shout(["D4", "B3", "E4"][i], 0.5, f"burst{i}")
     return layer((stab(i, 1.15, "burst"), 1), (drum, 1), (bang, -1), (crash, -10), (crew, -5), (whistle, -5), (rise, -14))
+
+
+@sound(-12.5, 2, 0.5, glue=1.6, drive=2)
+def hoist(i, r):
+    drum = decay(eq(take(f"v:Percussion/BDrumNewhit_v7_rr{2 - i % 2}_Sum.wav", 0.5, semi=3 - i, tail=0.3), ("lp", 1600)), 0.4)
+    whip = eq(take("f:254871", 0.3, semi=-3 + 2 * i, tail=0.1), ("hp", 200))
+    snap = decay(eq(take("f:389170", 0.35, semi=-2 + 2 * i, tail=0.2), ("hp", 120)), 0.4)
+    climb = back(decay(take(f"v:Percussion/cymbal-crash1_ff_rr{2 - i % 2}.wav", 0.2, semi=2, tail=0.03), 0.16))
+    return layer((drum, 0), (whip, -4), (snap, -2, 20), (climb, 3))
+
+
+@sound(-11.5, 2, 1.9, glue=1.8, drive=3)
+def erupt(i, r):
+    bang = decay(take("f:251759", 1.3, semi=-5 + i, tail=0.7), 1.2)
+    low = decay(eq(take("f:187767", 1.4, hit=i % 2, semi=-8, tail=0.7), ("lp", 900)), 1.3)
+    fire = vol(eq(take("f:244926", 1.1, semi=-5 + i, tail=0.5), ("hp", 110)), [(0, 0), (0.3, -4), (1.1, -32)])
+    gust = vol(eq(take("f:60002", 1.2, semi=-6 + i, tail=0.6), ("hp", 90)), [(0, -6), (0.12, 0), (1.2, -30)])
+    flag = vol(eq(take("f:280205", 1.5, semi=-3 + i, tail=0.7), ("hp", 140)), [(0, -10), (0.2, 0), (1.5, -28)])
+    return layer((bang, 0), (low, -1), (fire, -4, 10), (wide(gust, 1.4), -5, 20), (flag, -7, 80))
 
 
 @sound(-8, 2, 5.5, glue=1.8, drive=3)

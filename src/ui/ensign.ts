@@ -4,7 +4,7 @@ import type { Brush } from "./brush.ts";
 import { emblem } from "./emblem.ts";
 import { BODY, BURST, INK, SALT, alpha } from "./palette.ts";
 
-export type Spot = readonly [x: number, y: number];
+type Spot = readonly [x: number, y: number];
 export interface Mast {
   top: Spot;
   foot: Spot;
@@ -16,7 +16,7 @@ const TALL = 98;
 const NOTCH = 24;
 const HOIST = 9;
 const SETTLE = 16;
-const PERIL = 0.35;
+export const PERIL = 0.35;
 const HEM = [0, 0.2, 0.4, 0.6, 0.8, 1];
 
 const out = (x: number): number => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
