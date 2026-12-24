@@ -402,11 +402,15 @@ function coming(s: Shot, v: Fighter): boolean {
   return along > 0 && s.age + along / pace <= life && Math.abs(dx * s.vz - dz * s.vx) / pace <= wide + along * turn;
 }
 
+const brewing = (o: Fighter, source: string): boolean => o.act?.id === source && o.act.spawns?.some((sp) => sp.at > o.af && !FIXED.includes(sp.shot.kind)) === true;
+
+export function looming(w: World, o: Fighter, v: Fighter, source: string): boolean {
+  return (o.mark === v.slot && brewing(o, source)) || w.shots.some((q) => !q.dead && q.owner === o.slot && q.source === source && q.target === v.slot && coming(q, v));
+}
+
 function sealed(w: World, s: Shot, v: Fighter): Fells | undefined {
   if (s.spec.fells !== "must") return s.spec.fells;
-  const o = bySlot(w, s.owner)!;
-  const queued = o.act?.id === s.source && o.act.spawns?.some((sp) => sp.at > o.af && !FIXED.includes(sp.shot.kind));
-  return queued || ticks(s) || w.shots.some((q) => q !== s && !q.dead && q.owner === s.owner && q.source === s.source && coming(q, v)) ? "never" : "must";
+  return ticks(s) || brewing(bySlot(w, s.owner)!, s.source) || w.shots.some((q) => q !== s && !q.dead && q.owner === s.owner && q.source === s.source && coming(q, v)) ? "never" : "must";
 }
 
 function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, scale = 1): Hit {

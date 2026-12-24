@@ -42,7 +42,7 @@ function play({ follow, card, press }: Lane, { spans }: Line, apart: number): Bo
   const b = faceOff({ machine: card.machine, mode: Math.max(0, card.mode), held: heldOf(card), burst: follow.burst }, apart);
   const kept = !isMelee(card.def) && card.def.loop ? readOf(press).press : undefined;
   const hold = (): Press | undefined => (isReacting(b.foe) ? undefined : kept);
-  const hits = spans.flatMap((s) => s.beat.hits);
+  const hits = [...new Set(spans.flatMap((s) => s.beat.hits))].sort((p, q) => p - q);
   perform(b, readOf(press));
   for (const s of spans.slice(1)) {
     const said = readOf(s.text);

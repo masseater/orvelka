@@ -141,6 +141,7 @@ export const SYSTEM = {
     respawnFrames: 150,
     hitstop: 5,
     heavyHitstop: 9,
+    claim: 45,
     guardLock: 26,
     guardBreak: 60,
     guardPush: 0.6,

@@ -1228,6 +1228,7 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
     if (i.cmd === CMD.burst) command(w, f);
     return false;
   }
+  if (f.claimLeft > 0) f.claimLeft--;
   if (f.boost <= 0 && !f.grounded && isFree(f)) f.airborneOver++;
   if (f.airborneOver < M.overheatPenalty) command(w, f);
   runNext(w, f);

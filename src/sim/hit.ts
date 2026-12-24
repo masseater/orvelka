@@ -106,6 +106,7 @@ export function pile(down: number, add: number, fells: Fells = "always"): number
 const loft = (w: World, v: Fighter, frames: number): number =>
   Math.sqrt(2 * R.knockGravity * Math.max(0, R.aloft.sink * frames - v.y + groundAt(w.stage, v.x, v.z, v.y))) - R.aloft.sink;
 
+export const bladed = (h: Hit): boolean => (h.melee && !h.remote) || h.source === meleeOf(h.attacker)?.id;
 export const stopOf = (h: Hit): number => h.stop ?? (h.heavy ? R.heavyHitstop : R.hitstop);
 
 export function downRate(by: Fighter, melee: boolean): number {
@@ -177,8 +178,10 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
 
   const forced = v.downValue >= SYSTEM.damage.downLimit - 1e-9;
   emit(w, "hit", v, dmg, h.source, h.attacker.slot, h);
-  if (h.melee) {
-    v.stop = stopOf(h);
+  if (h.melee) v.stop = stopOf(h);
+  if (bladed(h)) {
+    v.claim = h.attacker.slot;
+    v.claimLeft = R.claim;
   }
   if (v.hp <= 0) return "hit";
   if (!forced && armored(v)) return "hit";
@@ -190,6 +193,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     if (forced) v.sf = 0;
     return "hit";
   }
+  if (!forced && v.grip && (h.attacker.slot !== v.gripBy || !h.melee || h.remote)) return "hit";
   if (!forced && h.flinch < 1) {
     v.flinch += h.flinch;
     if (v.flinch < 1 - 1e-9 && !isReacting(v)) return "hit";

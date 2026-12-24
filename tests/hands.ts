@@ -1,13 +1,14 @@
 import { emptied } from "../src/sim/cancel.ts";
 import { setState } from "../src/sim/hit.ts";
 import { BTN, NEUTRAL, packPad, unpackPad } from "../src/sim/input.ts";
+import { resolveHits } from "../src/sim/resolve.ts";
 import { ST, type Fighter, isReacting, meleeOf, spec } from "../src/sim/state.ts";
-import { type ActionDef, CARDS, MACHINES, type MachineSpec, type MeleeKey, type MoveCard, derived, isMelee, meleeBy, stretchOf } from "../src/tuning.ts";
-import { type Rig, parse, ready, rig } from "./drive.ts";
+import { type ActionDef, CARDS, type HitKind, MACHINES, type MachineSpec, type MeleeKey, type MoveCard, derived, isMelee, meleeBy, stretchOf } from "../src/tuning.ts";
+import { type Rig, blowOn, parse, ready, rig } from "./drive.ts";
 
 type Way = -1 | 0 | 1;
 type Part = "初段" | "中段" | "締め" | "単発" | "主射" | "射撃" | "覚醒技";
-type End = "強制ダウン" | "受け身" | "倒れる" | "抜ける" | "当たらない";
+type End = "強制ダウン" | "受け身" | "倒れる" | "抜ける" | "当たらない" | "相方が落とす";
 export interface Tale {
   parts: readonly Part[];
   end: End;
@@ -28,11 +29,21 @@ const BESIDE = 45;
 const ROUNDS = 60;
 const TANK = 5;
 const BLAZE = 1;
+const MATE = 0;
+const HEFT = 2;
+const HURL = { push: 2.8, lift: 1.1 };
+const FLAT = { push: 0, lift: 0 };
 
+export interface Aid {
+  hit: HitKind;
+  when: number;
+  blade?: boolean;
+}
 interface Field {
   walks?: Way;
   high?: number;
   aside?: boolean;
+  aid?: Aid;
 }
 
 export class Hand {
@@ -41,6 +52,7 @@ export class Hand {
   private readonly walks: Way;
   private readonly high: number;
   private readonly aside: boolean;
+  private readonly aid: Aid | undefined;
   readonly parts: Part[] = [];
   dmg = 0;
   private at = 0;
@@ -54,12 +66,13 @@ export class Hand {
   private hold: Way = 0;
   private slipped: End | "" = "";
 
-  constructor(machine: number, late: number, gap: number, prior = 0, { walks = 0, high = 0, aside = false }: Field = {}) {
+  constructor(machine: number, late: number, gap: number, prior = 0, { walks = 0, high = 0, aside = false, aid }: Field = {}) {
     this.late = late;
     this.walks = walks;
     this.high = high;
     this.aside = aside;
-    this.r = rig([machine, null, TANK, null], { dist: gap });
+    this.aid = aid;
+    this.r = rig([machine, aid ? MATE : null, TANK, null], { dist: gap });
     Object.assign(this.me, { x: 0, target: 2, superUsed: 1 });
     Object.assign(this.foe, { x: 0, target: 0, hp: 9999, hpMax: 9999, downValue: prior });
     if (!high) return;
@@ -69,7 +82,7 @@ export class Hand {
     setState(this.foe, ST.fall);
   }
   get me(): Fighter { return this.r.w.fighters[0]!; }
-  get foe(): Fighter { return this.r.w.fighters[1]!; }
+  get foe(): Fighter { return this.r.w.fighters.at(-1)!; }
   get apart(): number { return Math.hypot(this.me.x - this.foe.x, this.me.z - this.foe.z); }
   private get main(): ActionDef {
     const { main } = spec(this.me).actions;
@@ -100,6 +113,11 @@ export class Hand {
     if (!this.spray) return 0;
     return this.main.loop || this.at % BEAT < TAP ? BTN.shot : 0;
   }
+  private help({ hit, blade = false }: Aid): void {
+    const { r, foe } = this;
+    resolveHits(r.w, [blowOn(foe, r.w.fighters[1]!, hit, 1, 0, blade, { down: HEFT, ...(blade ? HURL : FLAT) })]);
+    if (foe.yellow) this.slipped = "相方が落とす";
+  }
   tick(btn = 0, x: Way = 0, y: Way = 0): void {
     const { r, me, foe } = this;
     if (this.high && !this.parts.length) this.float(foe);
@@ -113,6 +131,7 @@ export class Hand {
       this.dmg += e.v;
       this.last = this.at;
     }
+    if (this.aid && this.parts.length && this.at === this.from + this.aid.when && !this.over) this.help(this.aid);
     this.caught ||= this.parts.length > 0 && isReacting(foe);
     if (!this.caught || this.over || me.hp <= 0) return;
     this.last = this.at;
@@ -202,7 +221,7 @@ export class Hand {
   tale(): Tale {
     for (let i = 0; i < 90 && !this.over && this.parts.length; i++) this.tick();
     const { parts, dmg, foe, landed } = this;
-    return { parts, dmg, landed, end: !parts.length ? "当たらない" : foe.yellow ? "強制ダウン" : this.slipped || "抜ける", held: parts.length ? this.last - this.from : 0 };
+    return { parts, dmg, landed, end: !parts.length ? "当たらない" : this.slipped || (foe.yellow ? "強制ダウン" : "抜ける"), held: parts.length ? this.last - this.from : 0 };
   }
 }
 
