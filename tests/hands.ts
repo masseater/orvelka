@@ -2,7 +2,7 @@ import { emptied } from "../src/sim/cancel.ts";
 import { setState } from "../src/sim/hit.ts";
 import { BTN, NEUTRAL, packPad, unpackPad } from "../src/sim/input.ts";
 import { ST, type Fighter, isReacting, meleeOf, spec } from "../src/sim/state.ts";
-import { type ActionDef, type BurstId, CARDS, MACHINES, type MachineSpec, type MeleeKey, type MoveCard, derived, isMelee, meleeBy } from "../src/tuning.ts";
+import { type ActionDef, type BurstId, CARDS, MACHINES, type MachineSpec, type MeleeKey, type MoveCard, SYSTEM, derived, isMelee, meleeBy } from "../src/tuning.ts";
 import { type Rig, parse, ready, rig } from "./drive.ts";
 
 type Way = -1 | 0 | 1;
@@ -31,9 +31,10 @@ const BLAZE = 900;
 
 export interface Field {
   walks?: Way;
-  high?: number;
+  high?: number | readonly [me: number, foe: number];
   aside?: boolean;
   mode?: number;
+  boost?: number;
   burst?: BurstId;
 }
 
@@ -41,8 +42,9 @@ export class Hand {
   readonly r: Rig;
   readonly late: number;
   private readonly walks: Way;
-  private readonly high: number;
+  private readonly high: readonly [me: number, foe: number];
   private readonly aside: boolean;
+  private readonly boost: number;
   readonly parts: Part[] = [];
   dmg = 0;
   private at = 0;
@@ -56,20 +58,17 @@ export class Hand {
   private hold: Way = 0;
   private slipped: End | "" = "";
 
-  constructor(machine: number, late: number, gap: number, prior = 0, { walks = 0, high = 0, aside = false, mode = 0, burst }: Field = {}) {
+  constructor(machine: number, late: number, gap: number, prior = 0, { walks = 0, high = 0, aside = false, mode = 0, boost = 1, burst }: Field = {}) {
     this.late = late;
     this.walks = walks;
-    this.high = high;
+    this.high = typeof high === "number" ? [high, high] : high;
     this.aside = aside;
+    this.boost = SYSTEM.boostMax * boost;
     this.r = rig([machine, null, TANK, null], { dist: gap });
     Object.assign(this.me, { x: 0, target: 2, superUsed: 1, mode });
     if (burst !== undefined) Object.assign(this.me, { burstType: burst, burstLeft: BLAZE });
     Object.assign(this.foe, { x: 0, target: 0, hp: 9999, hpMax: 9999, downValue: prior });
-    if (!high) return;
-    this.float(this.me);
-    this.float(this.foe);
-    setState(this.me, ST.fall);
-    setState(this.foe, ST.fall);
+    for (const f of [this.me, this.foe]) if (this.float(f)) setState(f, ST.fall);
   }
   get me(): Fighter { return this.r.w.fighters[0]!; }
   get foe(): Fighter { return this.r.w.fighters[1]!; }
@@ -82,8 +81,10 @@ export class Hand {
   get busy(): boolean { return this.me.mk !== "" || (this.me.act !== null && !(this.light && this.me.act === this.main)); }
   get over(): boolean { return this.foe.yellow > 0 || this.slipped !== "" || this.at > 900; }
 
-  private float(f: Fighter): void {
-    Object.assign(f, { y: this.high, vy: 0, grounded: 0 });
+  private float(f: Fighter): boolean {
+    const y = this.high[f === this.me ? 0 : 1];
+    if (y) Object.assign(f, { y, vy: 0, grounded: 0 });
+    return y > 0;
   }
   private squirm(): number {
     if (!this.caught) return packPad({ x: this.walks, y: 0, btn: 0 });
@@ -105,13 +106,16 @@ export class Hand {
   }
   tick(btn = 0, x: Way = 0, y: Way = 0): void {
     const { r, me, foe } = this;
-    if (this.high && !this.parts.length) this.float(foe);
+    if (!this.parts.length) this.float(foe);
     const n = r.log.length;
     r.step([packPad({ x, y, btn: btn | this.trigger() }), NEUTRAL, this.squirm(), NEUTRAL]);
     this.at++;
     this.landed ||= this.parts.length > 0 && r.log.slice(n).some((e) => e.t === "land" && e.a === me.slot);
     for (const e of r.log.slice(n)) if (e.t === "hit" && e.a === foe.slot) {
-      if (!this.parts.length) this.from = this.at;
+      if (!this.parts.length) {
+        this.from = this.at;
+        me.boost = Math.min(me.boost, this.boost);
+      }
       this.parts.push(this.partOf(e.s.split("|")[0]!));
       this.dmg += e.v;
       this.last = this.at;
@@ -336,7 +340,7 @@ export function either(machine: number, late: number, p: Play, o: Field): Tale {
   const t = act(machine, late, p, o);
   return p.fine(t) ? t : act(machine, late, p, { ...o, aside: true });
 }
-export function slackOf(machine: number, p: Play, tell = (late: number): Tale => act(machine, late, p)): number {
-  for (let late = 0; late <= LONGEST; late++) if (!p.fine(tell(late))) return late - 1;
-  return LONGEST;
+export function slackOf(machine: number, p: Play, tell = (late: number): Tale => act(machine, late, p), enough = LONGEST): number {
+  for (let late = 0; late <= enough; late++) if (!p.fine(tell(late))) return late - 1;
+  return enough;
 }

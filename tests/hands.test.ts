@@ -22,7 +22,7 @@ type Teller = (machine: number, late: number, p: Play) => Tale;
 const aloft: Teller = (i, late, p) => either(i, late, p, ALOFT);
 
 function cuts(p: Play, tell: Teller = act, sight = SIGHT): string[] {
-  const short = CREW.filter(([, i]) => suits(i, p)).map(([name, i]) => [name, slackOf(i, p, (late) => tell(i, late, p)), i] as const).filter(([, slack]) => slack < sight);
+  const short = CREW.filter(([, i]) => suits(i, p)).map(([name, i]) => [name, slackOf(i, p, (late) => tell(i, late, p), sight), i] as const).filter(([, slack]) => slack < sight);
   return short.map(([name, slack, i]) => `${name} は遅れ ${slack + 1}F で切れる: ${told(tell(i, slack + 1, p))}`);
 }
 
@@ -55,6 +55,13 @@ describe("人の手で押すつなぎ", () => {
   });
   it.each(PLAYS.filter((p) => p.name.endsWith("主射")).map((p) => [p.name, p] as const))("%s: 横へダッシュしながらでも続く", (_, p) => {
     expect(cuts(p, (i, late) => act(i, late, p, { aside: true }), BRISK)).toEqual([]);
+  });
+  const chained = PLAYS.filter((p) => p !== CROWN);
+  it.each(chained.flatMap((p) => ([["敵", [0, 20]], ["自分", [20, 0]]] as const).map(([who, high]) => [p.name, who, p, high] as const)))("%s: %sだけ20m上にいても続く", (_, _who, p, high) => {
+    expect(cuts(p, (i, late) => either(i, late, p, { high }), BRISK)).toEqual([]);
+  });
+  it.each(chained.map((p) => [p.name, p] as const))("%s: 当てたときのブーストが半分でも、自機が着地するまでは続く", (_, p) => {
+    expect(cuts({ ...p, fine: (t) => p.fine(t) || t.landed }, (i, late) => act(i, late, p, { boost: 0.5 }), BRISK)).toEqual([]);
   });
 });
 
