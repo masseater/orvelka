@@ -42,3 +42,4 @@ jobs:
       - run: node probe/returning.mjs 4 "$RUNNER_TEMP/site-old" "$RUNNER_TEMP/site-new"
         env:
           CHANNEL: chrome
+          ARGS: --enable-unsafe-webgpu,--ignore-gpu-blocklist,--autoplay-policy=no-user-gesture-required,--disable-features=WebRtcHideLocalIpsWithMdns
