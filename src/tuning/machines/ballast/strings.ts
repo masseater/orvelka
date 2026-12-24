@@ -23,7 +23,7 @@ export default strings({
       { way: "drop", start: 17, via: [[-9, 222, 16, 29]], spot: [252, 8, 4], exit: [262, 10, -6.5], by: 8, total: 46, dmg: 70, reach: 15.5, hit: "bounce", launch: [0.6, -1.6], stop: 10 },
     ],
   }),
-  b: pounce({ rise: 2, up: 14, hold: 5, fall: 9, along: [2.8, 1.3, 1.3], gap: 10, blow: { reach: 14.5, dmg: 80 } }),
+  b: pounce({ rise: 2.8, up: 14, hold: 2, fall: 9, along: [0.6, 2.4, 2.4], gap: 10, blow: { reach: 14.5, dmg: 80 } }),
   d: through({
     stretch: 108,
     stages: [
