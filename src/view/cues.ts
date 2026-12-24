@@ -272,10 +272,13 @@ const BOUTS: Record<string, Bout> = {
   "capstan.b": { last: finish({ orbit: 40, dolly: 0.86, rise: -12 }) },
 };
 
+const doublesBack = (d: MeleeDef, i: number): boolean => d.stages[i]!.path?.way === "through" && d.stages[i + 1]?.path?.way === "through";
+const crosses = (d: MeleeDef, i: number): boolean => d.stages[i]!.path?.way === "over" || doublesBack(d, i);
+
 const natural = (d: MeleeDef, i: number): Make => {
   const s = d.stages[i]!;
   if (d.auto && s.path) return i === d.stages.length - 1 ? duet({ to: s.total - 7, dolly: 0.9, fov: -3, ease: 9, roll: 3 }) : duet();
-  if (s.path?.way === "over") return duet({ hit: false, ease: 12, back: 30 });
+  if (crosses(d, i)) return duet({ hit: false, ease: 12, back: 30 });
   if (s.path?.way === "through") return pass();
   if (s.launch[1] > 1.5) return loft();
   if (i === d.stages.length - 1) return finish(d.auto ? BLAST : {});
@@ -284,7 +287,7 @@ const natural = (d: MeleeDef, i: number): Make => {
 
 const chosen = (d: MeleeDef, i: number): Make | undefined => {
   if (i === d.stages.length - 1) return BOUTS[d.id]?.last;
-  return d.stages[i]!.path?.way === "over" ? undefined : BOUTS[d.id]?.each;
+  return crosses(d, i) ? undefined : BOUTS[d.id]?.each;
 };
 
 const LONGEST_RUN = 200;

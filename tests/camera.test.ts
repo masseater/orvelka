@@ -8,7 +8,7 @@ import { Follow, cueOf } from "../src/view/camera.ts";
 import { CUED, cuesOf } from "../src/view/cues.ts";
 import { enter, parse, rig } from "./drive.ts";
 
-const MASH = `5*9 ${"5B 5*9 ".repeat(5)}`;
+const MASH = `5*9 ${"5B 5*9 ".repeat(12)}`;
 const HOLD = 20;
 
 const AWAY = 18;
@@ -17,6 +17,7 @@ type Change = "狙う敵を替える" | "敵を倒す";
 interface Seen {
   cue: ReturnType<typeof cueOf>;
   busy: boolean;
+  acting: boolean;
   foe: [number, number];
   crown: number;
   own: [number, number];
@@ -57,7 +58,7 @@ function watch(c: MoveCard, dist: number, aspect: number, change?: Change): Seen
     eye.copy(cam.camera.position);
     if (t < HOLD) continue;
     seen.push({
-      cue: cueOf(me!), busy: fixed(me!), foe: spot(foe!.x, foe!.y + 9.5, foe!.z), crown: spot(foe!.x, foe!.y + 17, foe!.z)[1], own: spot(me!.x, me!.y + 9.5, me!.z), feet: spot(me!.x, me!.y + 2, me!.z)[1], head: spot(me!.x, me!.y + 17, me!.z)[1],
+      cue: cueOf(me!), busy: fixed(me!), acting: me!.mk !== "" || me!.act !== null, foe: spot(foe!.x, foe!.y + 9.5, foe!.z), crown: spot(foe!.x, foe!.y + 17, foe!.z)[1], own: spot(me!.x, me!.y + 9.5, me!.z), feet: spot(me!.x, me!.y + 2, me!.z)[1], head: spot(me!.x, me!.y + 17, me!.z)[1],
       turn: (Math.abs(gap - Math.round(gap / (Math.PI * 2)) * Math.PI * 2) * 180) / Math.PI, moved,
     });
   }
@@ -83,7 +84,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
         const hop = s.busy && seen.slice(Math.max(0, i - 1), i + 1).some((q) => q.cue?.ease === 0);
         if (!hop && s.turn > 9.5) bad.push(`${c.id} ${i}F ${s.turn.toFixed(1)}`);
       });
-      const end = seen.findLastIndex((s) => s.cue);
+      const end = seen.findLastIndex((s) => s.cue || s.acting);
       const rest = seen.slice(end + 70);
       if (end >= 0 && rest.length && Math.abs(rest[0]!.foe[0]) > 0.07) bad.push(`${c.id} 戻らない ${rest[0]!.foe[0].toFixed(2)}`);
     }
