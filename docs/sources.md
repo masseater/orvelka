@@ -6,7 +6,7 @@
 
 | 素材 | 作者 | 使った所 | 条件 |
 | --- | --- | --- | --- |
-| [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Sam Gossner ほか | 弦、金管、ハープ、大太鼓、ティンパニ、金床 | CC0 |
+| [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | Sam Gossner ほか | 弦、金管、ハープ、大太鼓、ティンパニ、金床、鉄琴、木琴 | CC0 |
 | [CrocellKit](https://drumgizmo.org/wiki/doku.php?id=kits:crocellkit) | Drum samples provided by DrumGizmo.org | ドラム | CC BY 4.0 |
 | [epic-choir](https://github.com/thepok/epic-choir) | thepok。Choir samples derived from [VocalSet](https://doi.org/10.5281/zenodo.1442513) (Wilkins, Seetharaman, Wahl, Pardo 2018), CC BY 4.0 | 合唱 | CC BY 4.0 |
 | [METAL-GTX、Standard Bass V2](https://unreal-instruments.wixsite.com/unreal-instruments) | Unreal Instruments | 歪ませたギター、ベース | 作品への利用は自由、音源の再配布は禁止 |
@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 186本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 183本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -30,7 +30,6 @@
 
 | 録音 | 作者 |
 | --- | --- |
-| [33.wav](https://freesound.org/s/13985/) | adcbicycle |
 | [classic double swwosh .wav](https://freesound.org/s/19312/) | martian |
 | [cardoorclose2-cs.wav](https://freesound.org/s/36834/) | csproductions |
 | [Sword.wav](https://freesound.org/s/37596/) | hello_flowers |
@@ -43,7 +42,10 @@
 | [Sharp Swosh 18](https://freesound.org/s/60005/) | qubodup |
 | [explosion_7_no_echo.flac](https://freesound.org/s/67465/) | qubodup |
 | [Steam Whistle.mp3](https://freesound.org/s/71778/) | Bidone |
+| [whip01.wav](https://freesound.org/s/72189/) | snowflakes |
 | [Ship groans in harbour.wav](https://freesound.org/s/73257/) | jakobhandersen |
+| [swish Bamboo pole w insect net 08.wav](https://freesound.org/s/75540/) | ra_gun |
+| [swish Bamboo pole w insect net 12.wav](https://freesound.org/s/75544/) | ra_gun |
 | [snapping ruler vibration.aif](https://freesound.org/s/82801/) | payattention |
 | [stick snap.wav](https://freesound.org/s/82802/) | payattention |
 | [ball tap catch basketball.wav](https://freesound.org/s/88499/) | shakaharu |
@@ -57,7 +59,6 @@
 | [Mk 46 30mm gun - single shot](https://freesound.org/s/162258/) | qubodup |
 | [Launching/Shooting Propelled Grenade](https://freesound.org/s/162361/) | qubodup |
 | [F-35B Jet Vertical Landing.flac](https://freesound.org/s/162439/) | qubodup |
-| [Toy Train Whistle2.aif](https://freesound.org/s/162802/) | timgormly |
 | [Birds_flapping 3.wav](https://freesound.org/s/164475/) | Adam_N |
 | [Rollercoaster ratchet.wav](https://freesound.org/s/171510/) | esperar |
 | [car door close.wav](https://freesound.org/s/173009/) | ninebilly |
@@ -74,6 +75,8 @@
 | [Large Rocket Engine](https://freesound.org/s/237974/) | Zovex |
 | [Glass ding.wav](https://freesound.org/s/245858/) | blukotek |
 | [BOOMING PUNCHY EXPLOSION - close, big SCHOEPS MK41.wav](https://freesound.org/s/251759/) | misosound |
+| [swish twig.wav](https://freesound.org/s/254866/) | blukotek |
+| [swish whip.wav](https://freesound.org/s/254871/) | blukotek |
 | [Wine Glass Hit G#5](https://freesound.org/s/255650/) | spectral9 |
 | [Wine Glass Hit A5](https://freesound.org/s/255651/) | spectral9 |
 | [Wine Glass Hit C6](https://freesound.org/s/255654/) | spectral9 |
@@ -90,12 +93,12 @@
 | [Breaking glass](https://freesound.org/s/321139/) | jsbarrett |
 | [Creak 3.wav](https://freesound.org/s/323558/) | jameswrowles |
 | [Bird Flap B 05.wav](https://freesound.org/s/330967/) | Adam_N |
-| [2000 Nissan Maxima Car Horn.wav](https://freesound.org/s/331540/) | jmpeeples |
 | [Intense Sizzling 2](https://freesound.org/s/334674/) | Yoyodaman234 |
 | [bullet shells - linearly 01.wav](https://freesound.org/s/337235/) | Anthousai |
 | [Metallic_Barrel_Hits_Various.wav](https://freesound.org/s/340496/) | mickyman5000 |
 | [Steel_Disk_Scraping_Concrete_Fast_2.wav](https://freesound.org/s/340510/) | mickyman5000 |
 | [Steel_Disk_Scraping_Concrete_Fast_1.wav](https://freesound.org/s/340512/) | mickyman5000 |
+| [Metallic_Scraping_Broad_Strokes.wav](https://freesound.org/s/340522/) | mickyman5000 |
 | [Metallic_Barrel_Hits_Various_2.wav](https://freesound.org/s/340533/) | mickyman5000 |
 | [Metallic_Smash.wav](https://freesound.org/s/340566/) | mickyman5000 |
 | [Factory_Crane_Bang.wav](https://freesound.org/s/340632/) | mickyman5000 |
@@ -110,15 +113,16 @@
 | [BottleRocket07-Misfire.wav](https://freesound.org/s/349790/) | kingsrow |
 | [Fireworks03.wav](https://freesound.org/s/349815/) | kingsrow |
 | [Fireworks01.wav](https://freesound.org/s/349817/) | kingsrow |
+| [Woosh (stick swung in the air)](https://freesound.org/s/352719/) | Dalesome |
 | [Ship Bell Two Chimes](https://freesound.org/s/353232/) | Sojan |
 | [Ship Bell Single Ring](https://freesound.org/s/353233/) | Sojan |
 | [Large Fan Running](https://freesound.org/s/361212/) | josepharaoh99 |
 | [160928_0049 wind.wav](https://freesound.org/s/361414/) | toiletrolltube |
 | [Japan_Tokyo_Train_Departing_Engine.wav](https://freesound.org/s/364866/) | RutgerMuller |
+| [swing.mp3](https://freesound.org/s/367182/) | orangesheepdog |
 | [freno tren.wav](https://freesound.org/s/367438/) | lluiset7 |
 | [VSH-09-fist-thump-metal pipe-med.wav](https://freesound.org/s/369082/) | newagesoup |
 | [VSH-24-knuckle-thump-metal pipe-long.wav](https://freesound.org/s/369094/) | newagesoup |
-| [J1_Car_Horn.mp3](https://freesound.org/s/371833/) | Iamgiorgio |
 | [Gong (gong_smack_2.wav)](https://freesound.org/s/375554/) | Samulis |
 | [Gong (gong_smack_low_1.wav)](https://freesound.org/s/375557/) | Samulis |
 | [Crashing Waves into Rocks 1](https://freesound.org/s/376799/) | amholma |
@@ -177,22 +181,14 @@
 | [bmb0.wav](https://freesound.org/s/388553/) | suzenako |
 | [caja3.wav](https://freesound.org/s/388556/) | suzenako |
 | [Train Air Brake 02.wav](https://freesound.org/s/388565/) | totalcult |
-| [Small Knife Whoosh.wav](https://freesound.org/s/389690/) | meggiepie |
+| [Swing Woosh](https://freesound.org/s/389590/) | josepharaoh99 |
 | [Tiny Hammer on Stone.wav](https://freesound.org/s/389692/) | meggiepie |
 | [Shattering Glass.wav](https://freesound.org/s/389804/) | krnash |
-| [Tearing Cotton Cloth.wav](https://freesound.org/s/389805/) | krnash |
-| [swing](https://freesound.org/s/391952/) | ssierra1202 |
 | [Longbow Release 1.wav](https://freesound.org/s/394178/) | saturdaysoundguy |
 | [Arrow Loose and Flyby](https://freesound.org/s/394180/) | saturdaysoundguy |
 | [ARCHERY flyby 2.wav](https://freesound.org/s/394181/) | saturdaysoundguy |
 | [Arrow  Loose.wav](https://freesound.org/s/394185/) | saturdaysoundguy |
 | [Humming Electric Sound.mp3](https://freesound.org/s/394731/) | jasonlee3071 |
-| [Sword Movement Single 3](https://freesound.org/s/395264/) | deleted_user_6479820 |
-| [Sword Movement Single 1](https://freesound.org/s/395266/) | deleted_user_6479820 |
-| [Woosh 10](https://freesound.org/s/395336/) | ihitokage |
-| [Woosh 7](https://freesound.org/s/395342/) | ihitokage |
-| [Woosh 8](https://freesound.org/s/395352/) | ihitokage |
-| [Woosh 9](https://freesound.org/s/395353/) | ihitokage |
 | [Ventilation shut down.wav](https://freesound.org/s/395881/) | jokallset |
 | [Welding_Electric Sparks.wav](https://freesound.org/s/396240/) | weaveofkev |
 | [Steam.wav](https://freesound.org/s/398077/) | SukritSen |
@@ -204,7 +200,6 @@
 | [sizzle4-water-into-hot-pan.wav](https://freesound.org/s/405753/) | davidh4976 |
 | [door metal big heavy close kinda slam thud echo offmic.wav](https://freesound.org/s/406197/) | kyles |
 | [Steam Whistle.wav](https://freesound.org/s/407394/) | mike_stranks |
-| [Vintage Doorbell Buzz](https://freesound.org/s/407637/) | jph298 |
 | [Werra.wav](https://freesound.org/s/409093/) | hmilleo |
 | [Olympus Trip 35.wav](https://freesound.org/s/409094/) | hmilleo |
 | [Thunder big](https://freesound.org/s/414050/) | s-light |
@@ -213,6 +208,8 @@
 | [Water splash, emptying a bucket 6](https://freesound.org/s/417752/) | wormer2 |
 | [Water splash, emptying a bucket 8](https://freesound.org/s/417992/) | wormer2 |
 | [ship horn very close](https://freesound.org/s/420716/) | tierrafilm@gmail.com |
+| [Metal pipe Swing-1.wav](https://freesound.org/s/421094/) | Deathscyp |
 | [Stovetop fire.wav](https://freesound.org/s/421589/) | Suburbanwizard |
 | [Sound of the sea](https://freesound.org/s/424870/) | joanaseabra |
+| [Whoosh #1](https://freesound.org/s/427823/) | Kinoton |
 | [Cork pop.wav](https://freesound.org/s/434143/) | mfearnley |

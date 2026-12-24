@@ -67,6 +67,7 @@ const FOURTH_DOWN = 0.75;
 const THIRD_UP = 1.2;
 const CLOSE = 0.5;
 const AIM = 16;
+const LEAP = 1;
 const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.35, laser: 1.35, melee: 1.5, mine: 1.2 } as const;
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
@@ -415,8 +416,9 @@ export class Sound {
         if (own) say("empty", e, "own", {}, 0);
         break;
       case "charge":
-        if (!own) break;
-        if (e.v) say("dash", e, "own", { rate: heft * 1.14, gain: 0.6 });
+        if (!e.v && (actor?.act?.glide?.lift ?? 0) >= LEAP) say("vault", e, act, { rate: heft, gain: 0.95 });
+        else if (!own) break;
+        else if (e.v) say("dash", e, "own", { rate: heft * 1.14, gain: 0.6 });
         else if ((actor?.act?.start ?? 0) >= AIM) say("aim", e, "own", { gain: 0.8 });
         break;
       case "burst":

@@ -8,6 +8,8 @@ RIFLE = ["g:Tikka/W_29P.wav", "g:AR-15/D_32P.wav", "g:Mosin Nagant/M_21P.wav", "
 HEAVY = ["g:Nova/O_21P.wav", "g:Mossberg/N_30P.wav"]
 WIRE = ["f:386102", "f:386105", "f:386103", "f:386100", "f:386106"]
 PUFF = ["f:386163", "f:386162", "f:386164", "f:386165"]
+AIR = [("f:72189", 0), ("f:75544", 0), ("f:254871", 0), ("f:75540", 0), ("f:254866", 4)]
+ROD = ["f:352719", "f:421094", "f:367182", "f:389590"]
 
 
 def pew(i, r, seconds, f0, power=1.5, semi=0.0):
@@ -21,10 +23,11 @@ def hiss(r, points, seconds, q=5, spec="f:386384"):
     return unit(sweep(jet, points, q, twice=True))
 
 
-def whoosh(k, seconds, semi, points, span):
-    stick = take(["f:60007", "f:60001", "f:60013", "f:60030"][k % 4], seconds, semi=semi, tail=seconds / 3)
-    cord = eq(take("f:391952", seconds, semi=semi - 10, tail=seconds / 3), ("hp", 600))
-    return bend(layer((stick, 0), (cord, -11)), points, span)
+def whoosh(k, seconds, semi):
+    spec, hit = AIR[k % len(AIR)]
+    air = take(spec, seconds, hit=hit, semi=semi, tail=seconds / 3, lead=seconds / 6)
+    body = take(ROD[k % len(ROD)], seconds, semi=semi - 2, tail=seconds / 3, lead=seconds / 5)
+    return layer((eq(air, ("hp", 150)), 0), (eq(body, ("hp", 55)), -3))
 
 
 def launch(seconds, semi, t60=0.45):
@@ -184,13 +187,10 @@ def hook(i, r):
 
 @sound(-16, 3, 0.9, drive=2, glue=1.4)
 def blade(i, r):
-    turns = []
-    for k in range(4):
-        air = whoosh(i + k, 0.24, 7, [(0, 3), (0.1, 0), (0.24, -3)], 0.22)
-        turns.append((eq(air, ("hp", 180)), -2.5 * k, 135 * k))
-    edge = decay(eq(take("f:37596", 0.7, semi=-6 + i), ("hp", 700)), 0.7)
+    turns = [(whoosh(i, 0.26, 2 - 0.5 * k), -2.5 * k, 135 * k) for k in range(4)]
+    edge = decay(eq(take("f:37596", 0.7, semi=-6 + i), ("hp", 1100)), 0.7)
     push = decay(eq(take("f:386380", 0.3, semi=-9), ("lp", 700)), 0.25)
-    return layer(*turns, (edge, -8), (push, -5))
+    return layer(*turns, (edge, -13, 30), (push, -9))
 
 
 @sound(-17.5, 4, 0.75, drive=1)

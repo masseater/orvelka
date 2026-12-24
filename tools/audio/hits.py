@@ -188,19 +188,15 @@ def clash(i, r):
 
 @sound(-17, 4, 0.5, glue=1.4, drive=1)
 def swing(i, r):
-    air = whoosh(i, 0.3, 6 + i % 2, [(0, 2), (0.12, 0), (0.3, -4)], 0.28)
-    blade = decay(eq(take("f:37596", 0.4, at=0.03 * i, semi=-4 + 1.5 * i), ("hp", 900)), 0.35)
-    jet = vol(eq(take("f:349817", 0.4, at=0.62, semi=2 + i), ("hp", 300)), [(0, -20), (0.09, 0), (0.35, -40)])
-    return layer((eq(air, ("hp", 130)), 0), (blade, -10), (jet, -5))
+    jet = vol(eq(take("f:349817", 0.4, at=0.62, semi=-1 + i), ("hp", 300)), [(0, -20), (0.09, 0), (0.35, -40)])
+    return layer((whoosh([0, 2, 4, 3][i], 0.42, -3), 0), (jet, -9))
 
 
 @sound(-14.5, 3, 0.8, glue=1.6, drive=2)
 def heave(i, r):
-    air = whoosh(i + 1, 0.45, 1, [(0, 3), (0.2, 0), (0.45, -5)], 0.42)
     jet = vol(eq(take("f:349815", 0.8, at=0.72, semi=-4 + i), ("hp", 120)), [(0, -20), (0.2, 0), (0.7, -40)])
-    chain = vol(eq(take("f:386213", 0.5, semi=-2 + i), ("hp", 500)), [(0, -6), (0.5, -30)])
     low = vol(eq(take("f:187708", 0.6, at=5 + i, semi=-4), ("lp", 500)), [(0, -30), (0.2, 0), (0.6, -40)])
-    return layer((air, 0), (jet, -1), (chain, -13), (low, -2))
+    return layer((whoosh(i, 0.7, -8), 0), (jet, -9), (low, -8))
 
 
 @sound(-13, 2, 1.7, glue=1.5, drive=1)

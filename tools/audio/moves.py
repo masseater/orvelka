@@ -10,6 +10,7 @@ from stock import SR, reach
 
 FIRE, SPIN, ROAR, HUM = "f:387924", "f:386088", "f:162439", "f:394731"
 WHIP = ["f:60003", "f:60004", "f:60005", "f:19312"]
+FLICK = [("f:427823", 0, 4), ("f:254871", 0, 5), ("f:75540", 0, 5), ("f:254866", 4, 4), ("f:72189", 0, 6)]
 SERVO = ["f:340732", "f:340731", "f:340646", "f:340732"]
 
 
@@ -215,14 +216,15 @@ def settle(x, want=-20):
     return (np.tanh(x / 0.7) * 0.7 if peak > 0.7 else x).astype(np.float32)
 
 
+def flick(i, more=0):
+    spec, hit, semi = FLICK[i % 5]
+    return unit(bend(take(spec, 0.36, hit=hit, semi=semi + more, tail=0.12, lead=0.07), [(0, 5), (0.06, 3), (0.12, -2), (0.36, -7)], 0.36))
+
+
 @sound(-20, 5, 0.6, drive=1)
 def whizz(i, r):
-    shape = [(0, -26), (0.05, 0), (0.12, -4), (0.42, -36)]
-    arrow = eq(bend(take(WHIP[i % 3], 0.44, semi=3, tail=0.1), [(0, 8), (0.05, 5), (0.1, 0.5 * i), (0.4, -8)], 0.42), ("hp", 220))
-    cable = eq(bend(take("f:391952", 0.38, semi=0.6 * i - 2, tail=0.1), [(0, 7), (0.05, 4), (0.1, -1), (0.4, -8)], 0.4), ("hp", 500))
-    knife = eq(bend(take("f:389690", 0.9, at=0.46, semi=0.6 * i - 4, tail=0.1), [(0, 7), (0.05, 4), (0.1, -1), (0.4, -7)], 0.42), ("hp", 1200))
-    tear = eq(take("f:389805", 0.3, hit=i % 3, semi=0.6 * i + 1, tail=0.1), ("hp", 1400))
-    return layer((vol(unit(arrow), shape), 0), (vol(unit(cable), shape), -3), (vol(unit(knife), shape), -4), (vol(unit(tear), shape), -13))
+    shape = [(0, -14), (0.05, -2), (0.075, 0), (0.13, -4), (0.4, -36)]
+    return layer((vol(eq(flick(i), ("hp", 300)), shape), 0), (vol(eq(flick(i + 2, 3), ("hp", 700)), shape), -5, 25))
 
 
 @sound(-20, 5, 0.75, drive=1)

@@ -68,11 +68,10 @@ def hop(i, r):
 
 @sound(-15, 3, 0.8, glue=1.6, drive=2)
 def stone(i, r):
-    arm = vol(eq(take(["f:60003", "f:60004", "f:60005"][i], 0.34, semi=-5), ("hp", 160)), [(0, -16), (0.07, 0), (0.3, -30)])
-    release = decay(take("f:394180", 0.3, semi=-2 + i, tail=0.15), 0.25)
-    pop = eq(launch(0.4, 1 + i, 0.3), ("lp", 3400))
-    spin = vol(eq(whoosh(i, 0.5, 4, [(0, 2), (0.45, -4)], 0.45), ("hp", 260)), [(0, -6), (0.05, 0), (0.45, -34)])
-    return layer((arm, -3), (release, 0, 20), (pop, -1, 20), (spin, -5, 40))
+    sling = eq(take("f:394180", 0.3, semi=-2 + i, tail=0.15), ("hp", 1200))
+    pop = eq(launch(0.4, 1 + i, 0.3), ("lp", 1200))
+    spin = [(whoosh(i, 0.26, 3 - k), -5 - 3 * k, 120 + 105 * k) for k in range(3)]
+    return layer((whoosh(i, 0.4, -1), 0), (decay(sling, 0.2), -8, 60), (pop, -8, 60), *spin)
 
 
 @sound(-16, 3, 1.1, glue=1.6, drive=2)
