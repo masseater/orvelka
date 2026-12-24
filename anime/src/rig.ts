@@ -88,6 +88,7 @@ export class Rig {
   readonly mat: THREE.ShaderMaterial;
   readonly size: number;
   readonly head: Head;
+  private readonly soles: Record<string, THREE.Vector3[]> = {};
 
   constructor(head: Head, geometry: THREE.BufferGeometry, mat: THREE.ShaderMaterial, height: number, only?: ReadonlySet<string>, without?: ReadonlySet<string>) {
     this.head = head;
@@ -120,6 +121,31 @@ export class Rig {
     this.mesh.layers.enable(1);
     this.mesh.scale.setScalar(this.size);
     this.root.add(this.mesh);
+    for (const n of ["ankleL", "toeL", "ankleR", "toeR"]) if (this.bones[n]) this.soles[n] = this.underside(n);
+  }
+
+  private underside(name: string): THREE.Vector3[] {
+    const k = this.head.bones.findIndex((b) => b.name === name), M = this.mesh.skeleton.boneInverses[k]!;
+    const S = this.mesh.geometry.getAttribute("skinIndex"), A = this.mesh.geometry.getAttribute("position");
+    const all: THREE.Vector3[] = [], out = new Set<THREE.Vector3>();
+    for (let i = 0; i < A.count; i++) if (S.getX(i) === k) all.push(new THREE.Vector3().fromBufferAttribute(A, i).applyMatrix4(M));
+    if (!all.length) return [];
+    for (let a = 0; a < 8; a++) for (const tilt of [0, 0.15, 0.4, 1]) {
+      const d = new THREE.Vector3(Math.cos((a * Math.PI) / 4) * tilt, -1, Math.sin((a * Math.PI) / 4) * tilt);
+      out.add(all.reduce((p, q) => (d.dot(q) > d.dot(p) ? q : p)));
+    }
+    return [...out];
+  }
+
+  private stand(goal: THREE.Vector3, foot: THREE.Quaternion, toe: number, side: "L" | "R"): void {
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.root.quaternion.clone().invert());
+    if (up.y < 0.94) return;
+    const bend = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), toe), ball = this.rest[`toe${side}`];
+    const heel = (this.soles[`ankle${side}`] ?? []).map((p) => p.clone());
+    const tip = ball ? (this.soles[`toe${side}`] ?? []).map((p) => p.clone().applyQuaternion(bend).add(ball)) : [];
+    const low = Math.min(...[...heel, ...tip].map((p) => up.dot(p.applyQuaternion(foot))));
+    const lack = 0.08 - (this.root.position.y / this.size + up.dot(goal) + low);
+    if (Number.isFinite(low) && lack > 0) goal.addScaledVector(up, lack);
   }
 
   spot(name: string, at: V3 = [0, 0, 0]): THREE.Vector3 {
@@ -144,6 +170,7 @@ export class Rig {
     const goal = new THREE.Vector3(home.x + at[0], home.y + at[1], home.z + at[2]);
     const yaw = ((f.yaw ?? 0) * D);
     const foot = new THREE.Quaternion().setFromEuler(new THREE.Euler((f.pitch ?? 0) * D, yaw, (f.roll ?? 0) * D, "YXZ"));
+    this.stand(goal, foot, (f.toe ?? 0) * D, side);
     const P = new THREE.Matrix4().compose(pel.position, pel.quaternion, new THREE.Vector3(1, 1, 1));
     const H = rest[`hip${side}`]!.clone().applyMatrix4(P);
     const kv = rest[`knee${side}`]!, av = rest[`ankle${side}`]!;

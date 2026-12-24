@@ -107,7 +107,7 @@ export const part6: Reel = (w) => {
         w.cam(lerp(33, 29, push), [-0.22 + j + 0.1 * push, 1.72 - 0.05 * push, 1.34], [0.0, 1.62 + j, 0.1]);
         w.shade([0, 1.6, 0.2], 1.6);
         stage.look.near = 2.2;
-        if (d >= 0 && d < 0.75) w.shout("ばしん", { x: 0.76, y: 0.34, size: 165, rot: -0.12, k: ease.back(ramp(d, 0, 0.12)), font: "Rock", fill: "#1d1a22", grow: 0.1 });
+        if (d >= 0 && d < 0.75) w.shout("ばしん", { x: 0.76, y: 0.34, size: 165, rot: -0.12, k: ease.back(ramp(d, 0, 0.12)), font: "Rock", fill: "#fff6e0", grow: 0.1 });
       },
     },
     {
