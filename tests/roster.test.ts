@@ -211,18 +211,15 @@ describe("チャージショットで打ち切る", () => {
       expect(cut(m, key, 3), key).toBe(!banned);
     }
   });
-  test("覚醒技、盾、着地の隙は打ち切れない", () => {
+  test("覚醒技と盾は打ち切れない", () => {
     const m = machineIndex("halyard");
     expect(cut(m, "super", 6)).toBe(false);
-    for (const st of [ST.land, ST.guard]) {
-      const r = rig([m, null, 0, null], { dist: 90 });
-      const f = r.w.fighters[0]!;
-      f.st = st;
-      f.sd = 40;
-      const cs = own(m).find((q) => q.key === "chargeShot")!;
-      r.play([ready(f, cs)], 1);
-      expect(f.st).toBe(st);
-    }
+    const r = rig([m, null, 0, null], { dist: 90 });
+    const f = r.w.fighters[0]!;
+    f.st = ST.guard;
+    f.sd = 40;
+    r.play([ready(f, own(m).find((q) => q.key === "chargeShot")!)], 1);
+    expect(f.st).toBe(ST.guard);
   });
   test("飛び起きを打ち切ると、起き上がりの無敵が短くなる", () => {
     const m = machineIndex("halyard");

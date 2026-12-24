@@ -15,12 +15,12 @@ const arena = { stand: () => new Mesh() } as unknown as Arena;
 const IDLE = [NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL];
 const world = (stage: number, slots: (number | null)[] = [0, 1, 2, 3]): World => createWorld({ stage, seed: 3, slots: slots.map((machine) => (machine === null ? null : { machine, burst: 0 })) });
 
-function finish(w: World, how: "melee" | "time"): void {
+function finish(w: World, how: "melee" | "time" | "even"): void {
   const [me, , foe] = w.fighters;
   Object.assign(foe!, { x: 130, z: 180, hp: 1, target: 0 });
   Object.assign(me!, { x: 130, z: 220, yaw: Math.PI, target: 2 });
-  w.gauge[1] = spec(foe!).cost;
-  if (how === "time") {
+  w.gauge[1] = how === "even" ? w.gauge[0] : spec(foe!).cost;
+  if (how !== "melee") {
     foe!.hp = 500;
     w.timeLeft = 40;
   }
@@ -92,7 +92,7 @@ describe("試合の開始の演出", () => {
 });
 
 describe("決着の演出", () => {
-  it.each([["melee", "win"], ["time", "draw"]] as const)("%s の決着は決まった長さで終わる", (how, word) => {
+  it.each([["melee", "win"], ["time", "win"], ["even", "draw"]] as const)("%s の決着は決まった長さで終わる", (how, word) => {
     const w = world(0);
     const s = new Staging(arena, w, [0], { opening: null, ends: true });
     finish(w, how);
