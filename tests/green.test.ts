@@ -1,0 +1,56 @@
+import { describe, expect, test } from "vitest";
+import { DEG, atan2, len2, wrap } from "../src/sim/math.ts";
+import { type Fighter, meleeOf } from "../src/sim/state.ts";
+import { CARDS, MACHINES, SYSTEM, derived, isMelee, machineIndex, type MoveCard } from "../src/tuning.ts";
+import { parse, ready, rig } from "./drive.ts";
+
+const ASIDE = 100 * DEG;
+const [fore, wide] = SYSTEM.melee.rush.side as [number, number];
+const [still] = parse("5") as [number];
+
+const lunging = ({ def }: MoveCard): boolean => isMelee(def) || def.dive !== undefined || def.glide?.toward === "enemy";
+const lunges = [...CARDS.values()].filter((c) => !derived(c) && lunging(c) && !c.key.startsWith("counter"));
+
+interface Exit {
+  red: number;
+  fromFoe: number;
+  fromNose: number;
+}
+
+function leaving(c: MoveCard, dist: number): Exit {
+  const r = rig([c.machine, null, 0, null], { dist });
+  const [me, foe] = r.w.fighters as [Fighter, Fighter];
+  const { def } = c;
+  const running = (): boolean => (isMelee(def) ? meleeOf(me) === def : me.act === def && me.af > (def.dive?.from ?? def.glide!.from));
+  const nose = Math.PI - ASIDE;
+  for (const word of [...parse(ready(me, c)), ...parse("5*60")]) {
+    if (!meleeOf(me) && !me.act) me.yaw = nose;
+    r.step([word, still, still, still]);
+    if (running()) break;
+  }
+  const way = atan2(me.vx, me.vz) + (c.key === "melee.s" ? atan2(wide, fore) : 0);
+  expect(len2(me.vx, me.vz)).toBeGreaterThan(0.5);
+  return { red: me.red, fromFoe: Math.abs(wrap(way - atan2(foe.x - me.x, foe.z - me.z))), fromNose: Math.abs(wrap(way - nose)) };
+}
+
+describe("緑ロックで出した格闘の向き", () => {
+  test.each(lunges.map((c) => [c.id, c] as const))("%s は、赤ロックなら相手へ、緑ロックなら定義で決めた方へ出る", (_, c) => {
+    const { lock } = MACHINES[c.machine]!;
+    const red = leaving(c, lock * 0.6);
+    expect(red.red).toBe(1);
+    expect(red.fromFoe).toBeLessThan(0.3);
+    const green = leaving(c, lock + 60);
+    expect(green.red).toBe(0);
+    expect(c.def.green === "keep" ? green.fromNose : green.fromFoe).toBeLessThan(0.05);
+  });
+  test("相手が頭の上にいて緑ロックのときも、立ち止まらずに向いている方へ出る", () => {
+    const r = rig([machineIndex("fid"), null, 0, null], { dist: 16 });
+    const [me, foe] = r.w.fighters as [Fighter, Fighter];
+    Object.assign(foe, { y: 90, grounded: 0 });
+    me.yaw = 0;
+    const from = me.z;
+    r.play(["5B 5*5"]);
+    expect([me.red, me.x]).toEqual([0, expect.closeTo(0, 5)]);
+    expect(me.z - from).toBeGreaterThan(MACHINES[me.machine]!.melee.n.early * 5);
+  });
+});

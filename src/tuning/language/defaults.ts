@@ -52,8 +52,8 @@ export const SLOT = {
   spMelee: { weapon: "special", move: "stop", slip: 0.97, face: "follow" },
   chargeShot: { weapon: "shot", move: "stop", slip: 0.93, face: "follow" },
   chargeMelee: { weapon: "special", move: "stop", slip: 0.95, face: "keep" },
-  super: { weapon: "shot", move: "stop", face: "follow" },
-  b: { weapon: "melee", move: "stop", face: "follow", slip: 0.62 },
+  super: { weapon: "shot", move: "stop", face: "follow", green: "turn" },
+  b: { weapon: "melee", move: "stop", face: "follow", green: "keep", slip: 0.62 },
   fork: { weapon: "shot", move: "stop", slip: 0.9, face: "follow" },
   counter: { weapon: "melee", move: "stop", slip: 0.62, face: "lever" },
   fly: { weapon: "shot", move: "free", face: "keep" },
@@ -81,7 +81,7 @@ export const WORD = {
 export const BLOW = { active: 4, total: 34, reach: 17.5, arc: 180, lunge: 1.3, corr: 0.2, down: 1.7, hit: "bounce", launch: [0.9, -1.2] } as const;
 export const LEAP = { total: 40, reach: 15.5, arc: 85 } as const;
 export const COURSE = { start: 7, corr: 0.04, down: 0.05, launch: [0.3, 0], stop: 3 } as const;
-export const SWING = { early: 1.1, ramp: 14, speed: 2.9, bend: 3.2, approach: 16, hold: 13.5 } as const;
+export const SWING = { early: 1.1, ramp: 14, speed: 2.9, bend: 3.2, approach: 16, hold: 13.5, green: "keep" } as const;
 export const STEP = { active: 4, total: 34, reach: 14.5, arc: 70, lunge: 1.3, hit: "stagger", launch: [0.5, 0.1] } as const;
 
 export const LOAD = { whole: 3.3, least: 1, mids: { down: 0.6, corr: 0.2 } } as const;

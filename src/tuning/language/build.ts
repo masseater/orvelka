@@ -122,9 +122,9 @@ export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot:
   const { ammo, glide, dive, arc, blow, assist, fire = [], fore, side, back, barrier, mode, feed: from, ...rest } = over((SLOT as Bag)[group], (WORD as Bag)[_tag], { ...deed, without: own["without"] });
   const spawns = [...(fires ? volleyOf(m, _tag, { ...(group === "fork" ? CLOSE : {}), ...shot, without: own["without"] }, start, false) : []), ...roundsOf(m, fire, start)];
   const lever = Object.fromEntries(Object.entries({ fore, side, back }).filter(([, v]) => v).map(([k, v]) => [k, actionOf(m, v, `${name}.${k}`, `${slot}.${k}`)]));
-  const [label, help = ""] = m.said[name]!, crown = slot === "super";
+  const [label, help = ""] = m.said[name]!, crown = slot === "super", charging = dive || glide?.toward === "enemy";
   return {
-    id: idOf(m.id, name), label, help, ...rest, start, total,
+    id: idOf(m.id, name), label, help, green: charging ? "keep" : "turn", ...rest, start, total,
     ...(ammo ? { ammo: { mode: slot === "main" ? "each" : "all", ...ammo, ...(ammo.regain ? { regain: Object.fromEntries(Object.entries(ammo.regain).map(([k, n]) => [m.keyOf(k), n])) } : {}) } } : {}), ...(from ? { feed: idOf(m.id, from) } : !ammo && feed ? { feed } : {}),
     ...(glide ? { glide: turned(glide) } : {}), ...(dive ? { dive: turned(dive) } : {}), ...(arc === undefined ? {} : { arc: arc * DEG }),
     ...(mode ? { mode: swapped(mode, ["set", "wind", "release"], (v) => formOf(m, v)) } : {}),
