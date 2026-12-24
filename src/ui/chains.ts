@@ -18,7 +18,7 @@ const RATE = 8;
 const SCORE = 72;
 const PAD = 7;
 const SNUG = 0.85;
-const TIGHT = 0.7;
+const TIGHT = 0.8;
 const REACH = 62;
 const SHRINK = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7];
 
