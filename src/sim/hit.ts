@@ -25,6 +25,7 @@ export interface Hit {
   held?: boolean;
   flinch: number;
   slow: number;
+  unblockable?: true | undefined;
   fromX: number;
   fromZ: number;
   above: boolean;
@@ -99,7 +100,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const v = h.victim;
   if (v.inv > 0 || v.yellow || v.st === ST.dead || v.st === ST.enter) return "miss";
   const angle = h.above ? Math.PI : facingError(v, h.fromX, h.fromZ);
-  if (shielded(v, angle)) {
+  if (!h.unblockable && shielded(v, angle)) {
     const strong = h.melee && !h.remote && burstOf(h.attacker)?.key === "F";
     setState(v, ST.guardHit, strong ? R.guardBreak : R.guardLock);
     v.yaw = atan2(h.fromX - v.x, h.fromZ - v.z);
@@ -116,7 +117,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     emit(w, "guard", v, strong ? 1 : 0, "", h.attacker.slot, h);
     return "guard";
   }
-  if (!h.melee && walled(v, angle)) {
+  if (!h.melee && walled(v, angle) && (!h.unblockable || v.act!.barrier!.around)) {
     emit(w, "deflect", v, 0, "", h.attacker.slot, h);
     return "deflect";
   }

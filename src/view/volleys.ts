@@ -215,7 +215,8 @@ export class Volleys {
       case "mine":
         if (s.age > 24 && s.age % 40 === 0) glows.add(GLOW.ring, { at, size: 2, grow: 0.42, color: sides.tone(s.team, 1.05), alpha: 0.9, life: 22, spin: 0, hold: 0.95 });
         return;
-      case "wave": {
+      case "wave":
+      case "pulse": {
         const r = reachOf(s);
         const still = s.spec.speed < 0.1;
         const n: V = still ? [0, 1, 0] : xyz(t.dir);

@@ -26,6 +26,7 @@ const DODGE = 3;
 const BREW = 12;
 const STRAY = 40;
 const NEAR = 160;
+const CREEP = 0.1;
 const RANK = ["melee", "laser", "missile", "shot", "mine", "lock"];
 
 export const hueOf = (t: Threat): string => (t.wait || t.kind === "lock" ? GOLD : ALERT);
@@ -108,9 +109,11 @@ export function threatsTo(w: World, me: Fighter): Threat[] {
     if (q.team !== me.team && q.target === me.slot && q.state !== "go" && q.spec.style === "rush") tell("melee", q, (road) => rams(q, road), `a${q.id}`, q.owner);
   }
   for (const f of w.fighters) {
-    if (f.team === me.team || !alive(f) || aimedAt(f) !== me.slot) continue;
+    if (f.team === me.team || !alive(f)) continue;
+    const aimed = aimedAt(f) === me.slot;
+    for (const m of muzzlesOf(w, f)) if (aimed || m.shot.grow && m.shot.speed < CREEP) tell(m.shot.kind === "laser" ? "laser" : swarms(m.shot) ? "missile" : "shot", m, (road) => shoots(w, m, road), `s${f.slot}${m.source}`, f.slot, m.wait);
+    if (!aimed) continue;
     if (f.mk || f.act) tell("melee", f, (road) => cuts(f, road), `b${f.slot}`, f.slot);
-    for (const m of muzzlesOf(w, f)) tell(m.shot.kind === "laser" ? "laser" : swarms(m.shot) ? "missile" : "shot", m, (road) => shoots(w, m, road), `s${f.slot}${m.source}`, f.slot, m.wait);
     if (lockState(w, f).red && !out.has(`b${f.slot}`)) out.set(`k${f.slot}`, { kind: "lock", x: f.x, y: f.y, z: f.z, due: Infinity, near: 0, key: `k${f.slot}`, by: f.slot });
   }
   return [...out.values()];

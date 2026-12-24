@@ -176,6 +176,40 @@ describe("足を鈍らせる音", () => {
   });
 });
 
+describe("盾では防げないプレッシャー", () => {
+  const RING = "foghorn.spmelee";
+  const { armor, spawns } = act(RING);
+  const fires = spawns![0]!.at;
+  const near = (dist: number, foe: string, id = "halyard"): Rig => {
+    const r = solo("foghorn", dist, id);
+    r.play([`${press("spMelee")} 5*90`, undefined, foe]);
+    return r;
+  };
+
+  test("盾を構えていても、まわりの敵が2機とも痺れる", () => {
+    const r = rig([machineIndex("foghorn"), null, 0, 0], { dist: 26 });
+    put(r, 3, { x: at(r).x, z: at(r).z - 24 });
+    r.play([`5*12 ${press("spMelee")} 5*${fires + 12}`, undefined, "2 8*100", "5"]);
+    expect(count(r, "guard", 2)).toBe(0);
+    expect([2, 3].map((slot) => hurt(r, slot, RING).length)).toEqual([1, 1]);
+    expect([2, 3].map((slot) => at(r, slot).st)).toEqual([ST.stun, ST.stun]);
+  });
+  test("体を包む殻だけは、プレッシャーを止める", () => {
+    const r = near(26, `5*${fires - 12} ${press("spMelee")} 5*60`, "limpet");
+    expect(count(r, "deflect", 2)).toBe(1);
+    expect(hurt(r)).toEqual([]);
+  });
+  test("溜めているあいだに撃たれても、怯まずに出し切る", () => {
+    const r = near(30, "A 5*90");
+    const [shot] = r.log.filter((e) => e.t === "hit" && e.a === 0);
+    expect(shot!.f).toBeLessThan(armor!.to);
+    expect(hurt(r, 2, RING).length).toBe(1);
+  });
+  test("広がりきる前に走って離れれば、届かない", () => {
+    expect(hurt(near(26, "2C 2 2C 2*70"))).toEqual([]);
+  });
+});
+
 describe("頭上から追う弾", () => {
   test("打ち上げ銛は、相手より高く昇ってから順に当たる", () => {
     const r = solo("harpoon", 130);

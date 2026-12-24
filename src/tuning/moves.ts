@@ -33,7 +33,7 @@ export interface Grip {
 }
 export type Look =
   | "beam" | "bolt" | "lance" | "shell" | "tracer" | "missile" | "lob" | "mine" | "hook" | "blade" | "fin" | "wall" | "drone" | "laser"
-  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool" | "surf" | "lamp";
+  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool" | "surf" | "lamp" | "pulse";
 
 export interface Phase {
   from: number;
@@ -74,6 +74,7 @@ export interface ShotSpec {
   hops?: number;
   slow?: number;
   lure?: true;
+  unblockable?: true;
   phases?: readonly Phase[];
   leave?: ShotSpec;
 }

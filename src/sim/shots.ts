@@ -341,7 +341,7 @@ function hitOf(w: World, s: Shot, v: Fighter, x: number, y: number, z: number, s
   const dz = plumb ? v.z - from.z : s.vz;
   const l = Math.max(0.001, len2(dx, dz));
   return {
-    victim: v, attacker: a, dmg: s.spec.dmg * scale, corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, pin: s.spec.pin, fells: sealed(s), flinch: s.spec.flinch ?? 1, slow: s.spec.slow ?? 0,
+    victim: v, attacker: a, dmg: s.spec.dmg * scale, corr: s.spec.corr, down: s.spec.down, hit: s.spec.hit, pin: s.spec.pin, fells: sealed(s), flinch: s.spec.flinch ?? 1, slow: s.spec.slow ?? 0, unblockable: s.spec.unblockable,
     fromX: v.x - (dx / l) * 20, fromZ: v.z - (dz / l) * 20, above, dirX: dx / l, dirZ: dz / l, push: 0, lift: 0, held: s.spec.kind === "laser", melee: false, rate: s.rate, heavy: false, remote: false, source: s.source, shot: serial(s.id), x, y, z,
   };
 }
@@ -386,7 +386,7 @@ function obstacle(w: World, s: Shot, ax: number, ay: number, az: number, bx: num
     if (q.team === s.team || q.dead) continue;
     if (q.spec.kind === "wall") keep({ t: wallHit(q, ax, ay, az, bx, by, bz), wall: q });
     else if (q.spec.kind === "drone" && q.hp > 0) {
-      const t = entry(ax, ay, az, bx, by, bz, q.x, q.y, q.z, q.spec.radius + s.spec.radius);
+      const t = entry(ax, ay, az, bx, by, bz, q.x, q.y, q.z, q.spec.radius + reachOf(s));
       if (t < 0) continue;
       if (!through) keep({ t, wall: q });
       else if (graze && !touched(q.id)) hurtShot(w, q, s.spec.dmg);

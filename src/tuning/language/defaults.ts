@@ -19,6 +19,7 @@ export const BULLET = {
   wall: { kind: "wall", look: "wall", dmg: 0, corr: 0, down: 0, hit: "stagger", speed: 0, radius: 9, life: 420, hp: 260, home: 0 },
   laser: { kind: "laser", look: "laser", corr: 0.05, down: 0.42, hit: "stagger", speed: 17, radius: 1.5, life: 44, every: 3, pierce: true, home: 0.1 },
   wave: { kind: "shot", look: "wave", corr: 0.15, down: 0.6, hit: "stagger", speed: 0.02, radius: 2.4, life: 17, grow: 0.05, pierce: true, home: 0 },
+  pulse: { kind: "shot", look: "pulse", corr: 0.3, down: 2, hit: "stun", speed: 0.02, radius: 4, life: 14, grow: 2.9, pierce: true, unblockable: true, home: 0 },
   surf: { kind: "shot", look: "surf", corr: 0.15, down: 1, hit: "stagger", speed: 5, radius: 2.4, life: 26, pierce: true, home: 0 },
   buoy: { kind: "shot", look: "buoy", corr: 0.08, down: 1.8, hit: "stagger", speed: 4.4, radius: 2.6, life: 120, home: 0.8 },
   lamp: { kind: "shot", look: "lamp", corr: 0.3, down: 2, hit: "stagger", speed: 3.1, radius: 2.4, life: 150, home: 1 },

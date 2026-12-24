@@ -456,6 +456,7 @@ CPU は1コマごとに、見る（[notice.ts](../src/ai/notice.ts)）、決め�
 | `missile`、`torpedo`、`flare` | 大きく曲がり、敵の横を過ぎても追う。爆風が付く |
 | `fin` | 横へ開いて撃つと、弧を描いて敵へ回り込む |
 | `wave`、`surf` | 相手を貫く波。`wave` は `speed` を書かなければ、その場で広がる |
+| `pulse` | 体を中心に、一気に広がる衝撃。盾でも正面の壁でも止められず、広がりきる前に離れるしかない |
 | `hook` | 鎖の付いた鉤。`hit: "pull"` で敵を引き寄せる |
 | `barnacle` | 近くだけに届き、当たると爆発する |
 | `boomerang` | 行って戻る。行きと帰りの両方で当たる |
@@ -491,7 +492,8 @@ CPU は1コマごとに、見る（[notice.ts](../src/ai/notice.ts)）、決め�
 
 | 項目 | 弾 | 意味 |
 | --- | --- | --- |
-| `grow` | `wave` | 1F ごとに半径が広がる長さ(m) |
+| `grow` | `wave`、`pulse` | 1F ごとに半径が広がる長さ(m) |
+| `unblockable` | `wave`、`pulse` | 盾、正面の `barrier`、`counter` を素通りする。全方向の `barrier` には止められる |
 | `every` | `laser`、`drone` | 当たる間隔と、`child` を撃つ間隔のコマ数 |
 | `bend` | `laser` | レバーで1F に曲げられる角度 |
 | `crawl` | `mine` | 近くの敵へ這い寄る速さ(m/F) |

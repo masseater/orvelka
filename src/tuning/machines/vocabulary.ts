@@ -23,6 +23,7 @@ export const fin = word("fin");
 export const wall = word("wall");
 export const laser = word("laser");
 export const wave = word("wave");
+export const pulse = word("pulse");
 export const surf = word("surf");
 export const buoy = word("buoy");
 export const lamp = word("lamp");
