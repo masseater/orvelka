@@ -2,7 +2,10 @@ import { beam, bolt, call, drone, rules, shift, slide } from "../vocabulary.ts";
 
 export default rules({
   cost: 1500, hp: 470, lock: 166, gun: [2.4, 19, 2], charge: { shot: 100, melee: 110 },
-  legs: { walk: 0.5, dash: 3.36, cruise: 1.92, turn: 5.8, light: 0.74, float: 0.15, ride: 1.5, steer: 1.4, low: 0.65 },
+  legs: {
+    dash: 4.2, cruise: 1.88, fade: 7, veer: 5.6, halt: 0.25, stride: 0.9, snap: 1.35,
+    light: 0.76, float: 0.12, ride: 1.2, steer: 2.2, low: 0.6, walk: 0.56, turn: 7.2,
+  },
   cpu: { range: [90, 148], melee: 0.34, high: 0.36, hop: 0.55 },
   modes: { base: { speed: 1, dashes: 7 } },
   main: {

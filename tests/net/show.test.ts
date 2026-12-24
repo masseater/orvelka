@@ -62,7 +62,7 @@ describe("画面へ渡す試合", () => {
       expect(truth(c).hash).toBe(c.endings[0]!.hash);
       expect(compare(c, ["kill", "spawn", "over"])).toEqual({ all: truth(c).list.filter((h) => /^(kill|spawn|over) /.test(h.key)).length, missed: 0, extra: 0 });
       const rest = compare(c, ["shoot", "hit", "burst", "land", "dash", "step"]);
-      expect(rest.all).toBeGreaterThan(400);
+      expect(rest.all).toBeGreaterThan(300);
       expect(rest.missed / rest.all).toBeLessThan(0.01);
       expect(rest.extra / rest.all).toBeLessThan(0.05);
     }

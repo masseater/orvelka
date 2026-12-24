@@ -1,7 +1,7 @@
 import { SYSTEM, leaveOf } from "../tuning.ts";
 import { len2, len3 } from "../sim/math.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
-import { type Climb, climbOf } from "../sim/lift.ts";
+import { type Climb, climbOf } from "../sim/legs.ts";
 import { reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Assist, type Fighter, type World, aimedAt, bySlot, meleeOf, spec } from "../sim/state.ts";

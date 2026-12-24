@@ -2,12 +2,15 @@ import { lob, ram, rules, shift, tracer } from "../vocabulary.ts";
 
 export default rules({
   cost: 1500, hp: 510, lock: 152, gun: [2.6, 11, 9.6], charge: { shot: 110, melee: 110 },
-  legs: { walk: 0.45, dash: 3.14, cruise: 1.88, turn: 5.2, light: 0.08, float: 0, ride: 0.9, steer: 1, low: 0.66 },
+  legs: {
+    dash: 2.1, cruise: 1.96, fade: 22, veer: 1.2, halt: 0.03, stride: 0.72, snap: 0.85,
+    light: 0.08, float: 0, ride: 0.8, steer: 0.5, low: 0.7, walk: 0.4, turn: 3.6,
+  },
   cpu: { range: [62, 122], melee: 0.26, high: 0.24, hop: 0.4, fly: 0.3 },
   modes: {
     base: { speed: 0.97, dashes: 6 },
-    aft: { speed: 0.99, dashes: 6, legs: { light: 0.2, float: 0.5 } },
-    light: { speed: 1.13, dashes: 8, legs: { light: 0.8, float: 0.6 } },
+    aft: { speed: 0.99, dashes: 6, legs: { dash: 3, cruise: 1.9, fade: 15, veer: 2.4, halt: 0.25, stride: 1, snap: 0.9, light: 0.22, float: 0.6, ride: 0.9, steer: 1, turn: 4.4 } },
+    light: { speed: 1.13, dashes: 8, legs: { dash: 3.7, cruise: 1.95, fade: 8, veer: 4.2, halt: 0, stride: 1.02, snap: 1.2, light: 0.95, float: 0.62, ride: 0.7, steer: 1.9, turn: 6.6 } },
   },
   main: {
     base: tracer({ start: 9, total: 27, dmg: 14, ammo: { max: 60, reload: 330, mode: "all" }, use: { for: "poke", at: [16, 150], weight: 5 }, loop: { from: 9, to: 14, least: 3, swap: true }, arc: 115 }),

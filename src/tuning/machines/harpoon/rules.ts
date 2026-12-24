@@ -2,11 +2,14 @@ import { lob, missile, ram, rules, slide, spear, wave } from "../vocabulary.ts";
 
 export default rules({
   cost: 2500, hp: 710, lock: 158, gun: [-3, 13, 6], charge: { shot: 85, melee: 105 },
-  legs: { walk: 0.47, dash: 3.5, cruise: 1.93, turn: 5.2, light: 0.48, float: 0.3, ride: 1.3, steer: 1, low: 0.65 },
+  legs: {
+    dash: 3.6, cruise: 1.85, fade: 18, veer: 1.5, halt: 0.1, stride: 0.85, snap: 1.1,
+    light: 0.44, float: 0.2, ride: 1, steer: 0.7, low: 0.65, walk: 0.44, turn: 4.4,
+  },
   cpu: { range: [70, 120], melee: 0.4, high: 0.26, hop: 0.5 },
   modes: {
     a: { speed: 1, dashes: 7 },
-    b: { speed: 1.05, dashes: 8, reach: 0.78 },
+    b: { speed: 1.05, dashes: 8, reach: 0.78, legs: { dash: 4, fade: 9, veer: 2.6, halt: 0.04, stride: 1.15, snap: 1, light: 0.72, float: 0.75, ride: 2.4, steer: 2, turn: 6 } },
   },
   main: {
     a: spear({ start: 15, total: 34, dmg: 76, ammo: { max: 5, reload: 175 }, speed: 6, life: 80, use: { for: "poke", at: [20, 158], weight: 4.4 } }),

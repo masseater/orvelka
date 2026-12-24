@@ -1,8 +1,11 @@
 import { boomerang, call, guard, hook, ram, rules, shell } from "../vocabulary.ts";
 
 export default rules({
-  cost: 2500, hp: 690, lock: 134, gun: [-3, 12, 6], charge: { shot: 80, melee: 100 },
-  legs: { walk: 0.48, dash: 3.58, cruise: 1.95, turn: 5.4, light: 0.7, float: 0.4, ride: 1.6, steer: 1.15, low: 0.65 },
+  cost: 2500, hp: 650, lock: 134, gun: [-3, 12, 6], charge: { shot: 80, melee: 100 },
+  legs: {
+    dash: 4.5, cruise: 2, fade: 21, veer: 1.4, halt: 0.03, stride: 0.8, snap: 1.25,
+    light: 0.5, float: 0.15, ride: 1.5, steer: 0.6, low: 0.6, walk: 0.46, turn: 4.6,
+  },
   cpu: { range: [34, 72], melee: 0.95, high: 0.2, hop: 0.55 },
   modes: { base: { speed: 1, dashes: 7 } },
   main: {

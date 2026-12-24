@@ -1,5 +1,5 @@
-import { Schema } from "effect";
-import { BULLETS, Button, Form, Frame, Key, Lever, Move, V3, When, act, nameMoves, num, on, opt, swing } from "./fields.ts";
+import { Schema, Struct } from "effect";
+import { BULLETS, Button, Form, Frame, Key, Lever, Move, Rate, V3, When, act, nameMoves, num, on, opt, swing } from "./fields.ts";
 
 const DEEDS = ["call", "slide", "shift", "guard", "ram", "plunge"] as const;
 const SWINGS = ["chain", "thrust", "circle", "smash", "through", "flurry", "launch", "pass", "combo", "dive"] as const;
@@ -15,11 +15,11 @@ const branches = Schema.Record(Schema.String, Schema.Struct({
   from: opt(Schema.Array(Key).annotate({ description: "省くと N 格と横格" })), press: Button, lever: opt(Lever), when: opt(When), until: opt(Frame), stages: opt(Schema.Array(Schema.Int)), mode: opt(Form), burst: on, to: Move,
   also: opt(Schema.Array(Schema.Struct({ from: Schema.Array(Key), stages: opt(Schema.Array(Schema.Int)), when: opt(When) })).annotate({ description: "同じボタンで同じ技が出る、ほかの元の技" })),
 }).annotate({ identifier: "Branch" }));
-const legs = Schema.Struct({ walk: num, dash: num, cruise: num, turn: num, light: num, float: num, ride: num, steer: num, low: num, crawler: on }).annotate({ identifier: "Legs" });
+const Legs = Schema.Struct({ dash: num, cruise: num, fade: Frame, veer: num, halt: Rate, stride: num, snap: num, light: Rate, float: Rate, ride: num, steer: num, low: num, walk: num, turn: num });
 
 const Rules = Schema.TaggedStruct("rules", {
-  draft: on, cost: Schema.Literals([3000, 2500, 2000, 1500]), hp: num, lock: num, gun: V3, charge: Schema.Struct({ shot: Frame, melee: Frame }), legs,
-  modes: Schema.Record(Schema.String, Schema.Struct({ speed: num, dashes: Schema.Int, reach: opt(num), legs: opt(Schema.Struct({ light: num, float: num }).annotate({ description: "この形態のあいだだけ変わる足" })) })),
+  draft: on, cost: Schema.Literals([3000, 2500, 2000, 1500]), hp: num, lock: num, gun: V3, charge: Schema.Struct({ shot: Frame, melee: Frame }), legs: Schema.Struct({ ...Legs.fields, crawler: on }).annotate({ identifier: "Legs" }),
+  modes: Schema.Record(Schema.String, Schema.Struct({ speed: num, dashes: Schema.Int, reach: opt(num), legs: opt(Legs.mapFields(Struct.map(opt)).annotate({ description: "この形態のあいだだけ変わる足" })) })),
   cpu: Schema.Struct({ range: Schema.Tuple([num, num]), melee: num, high: num, hop: num, fly: opt(num) }).annotate({ identifier: "Cpu", description: "CPU が取る間合い(m)と、格闘、高度、跳ねる移動、変形の好み" }),
   skip: opt(Schema.Struct({ times: Schema.Int, lift: num, keep: num, push: num })),
   main: byMode, sub: byMode, spShot: Move, spMelee: Move, chargeShot: Move, chargeMelee: opt(Move), super: Move, counterBack: opt(Move), counterShot: opt(Move),
@@ -33,7 +33,7 @@ const lines = Schema.Array(text);
 const Words = Schema.TaggedStruct("words", {
   name: text, kana: text, role: text, creed: text, modes: Schema.Record(Schema.String, text), morph: opt(text),
   character: Schema.Struct({
-    plan: text, strong: lines, weak: lines, beats: lines, fears: lines, partner: text, unique: text, assist: text, exception: opt(text),
+    plan: text, gait: text.annotate({ description: "動きの性格を1文で" }), strong: lines, weak: lines, beats: lines, fears: lines, partner: text, unique: text, assist: text, exception: opt(text),
   }),
   moves: Schema.Record(Schema.String, Schema.Tuple([text, opt(text)])),
 });

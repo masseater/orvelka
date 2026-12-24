@@ -57,8 +57,8 @@ describe("対戦ログの解析", () => {
     expect(SYSTEM.inertia.glide).toBe(glide);
   });
   test("上がった高さと上昇の長さを区間ごとに測り、乗っている機体の値だけを変えて試せる", () => {
-    const { id, lift: { light } } = MACHINES[0]!;
-    const slow = (whose: string): Edit[] => [{ path: `${whose}.lift.light`, times: 0.5 }];
+    const { id, legs: { light } } = MACHINES[0]!;
+    const slow = (whose: string): Edit[] => [{ path: `${whose}.legs.light`, times: 0.5 }];
     const { at, n, rise, up, down, far, tried } = study(flight, [slow("own"), slow(id), slow(MACHINES[2]!.id)]).seats[0]!.legs.find((l) => l.way === "hop")!;
     const during = trail.slice(at - 1, at - 1 + n);
     const from = trail[at - 2]!.y;
@@ -68,7 +68,7 @@ describe("対戦ログの解析", () => {
     expect(tried[0]!.up).toBeLessThan(up - 1);
     expect(tried[1]).toEqual(tried[0]);
     expect(tried[2]).toEqual({ far, up });
-    expect(MACHINES[0]!.lift.light).toBe(light);
+    expect(MACHINES[0]!.legs.light).toBe(light);
   });
   test("与えたダメージは、連続技へは全て、武装へもほぼ全て分かれる", () => {
     const hands = [1, 2, 3, 4].map((s) => new Masher(s));

@@ -2,7 +2,10 @@ import { boomerang, buoy, fin, guard, pounce, ram, rules } from "../vocabulary.t
 
 export default rules({
   cost: 2000, hp: 630, lock: 136, gun: [-4, 11, 4], charge: { shot: 90, melee: 100 },
-  legs: { walk: 0.47, dash: 3.5, cruise: 1.95, turn: 5.4, light: 0.78, float: 0.4, ride: 0.9, steer: 0.85, low: 0.68 },
+  legs: {
+    dash: 4.1, cruise: 1.9, fade: 9, veer: 3.2, halt: 0.15, stride: 0.78, snap: 1.4,
+    light: 0.96, float: 0.35, ride: 1.2, steer: 1, low: 0.85, walk: 0.48, turn: 6,
+  },
   cpu: { range: [40, 86], melee: 0.72, high: 0.18, hop: 0.35 },
   modes: { base: { speed: 1, dashes: 7 } },
   main: {

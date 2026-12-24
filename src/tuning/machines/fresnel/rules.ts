@@ -2,7 +2,10 @@ import { beam, drone, lance, laser, rules, wave } from "../vocabulary.ts";
 
 export default rules({
   cost: 3000, hp: 740, lock: 190, gun: [0, 13, 5], charge: { shot: 95, melee: 110 },
-  legs: { walk: 0.45, dash: 3.52, cruise: 1.96, turn: 4.8, light: 0.6, float: 0.5, ride: 1.1, steer: 0.85, low: 0.65 },
+  legs: {
+    dash: 3.1, cruise: 2.25, fade: 26, veer: 4.4, halt: 0.04, stride: 1.15, snap: 0.95,
+    light: 0.58, float: 0.55, ride: 1, steer: 1.7, low: 0.65, walk: 0.44, turn: 5.4,
+  },
   cpu: { range: [104, 160], melee: 0.14, high: 0.34, hop: 0.45 },
   modes: { base: { speed: 1, dashes: 8 } },
   main: {

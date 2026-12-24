@@ -12,7 +12,7 @@ vi.mock("../src/tuning/machines/capstan/index.ts", async () => {
   const swung = (times: number) => ({ stages: [{ times, start: 9, dmg: 50 }] as const });
   const capstan = machine("newcomer", rules({
     cost: 1500, hp: 690, lock: 172, gun: [0, 9, 0], charge: { shot: 105, melee: 110 },
-    legs: { walk: 0.46, dash: 3.62, cruise: 2, turn: 5, light: 0.62, float: 0.42, ride: 1.6, steer: 1.15, low: 0.65 }, cpu: { range: [40, 90], melee: 0.4, high: 0.2, hop: 0.3 },
+    legs: { dash: 3.62, cruise: 2, fade: 15, veer: 2.6, halt: 0.1, stride: 1, snap: 1, light: 0.62, float: 0.42, ride: 1.6, steer: 1.15, low: 0.65, walk: 0.46, turn: 5 }, cpu: { range: [40, 90], melee: 0.4, high: 0.2, hop: 0.3 },
     modes: { base: { speed: 1, dashes: 0 }, b: { speed: 1.2, dashes: 0, legs: { light: 0.95, float: 0.1 } }, c: { speed: 0.9, dashes: 0 } },
     main: { base: beam({ ...round, ammo: { max: 8, reload: 150 } }), b: beam({ ...round, move: "stop" }) },
     sub: { base: bolt({ ...time, dmg: 20, n: 3, gap: 8, ammo: { max: 2, reload: 420 }, side: beam({ ...round, feed: "sub" }), back: beam({ ...round, feed: "sub" }) }) },
@@ -46,7 +46,7 @@ vi.mock("../src/tuning/machines/capstan/index.ts", async () => {
     name: "LONGSHOREMAN", kana: "ロングショアマン", role: "架空・全部入り", creed: "積めるだけ積む",
     modes: { base: "構え", b: "解き", c: "鞘" }, morph: "荷馬車",
     character: {
-      plan: "定義に書ける条件を全部使って、紹介ページの型を確かめる", strong: ["一つ目の長所", "二つ目の長所"], weak: ["一つ目の短所"], beats: ["skipjack"], fears: ["kedge"],
+      plan: "定義に書ける条件を全部使って、紹介ページの型を確かめる", gait: "重い荷を積んだまま、まっすぐ走る", strong: ["一つ目の長所", "二つ目の長所"], weak: ["一つ目の短所"], beats: ["skipjack"], fears: ["kedge"],
       partner: "荷を受け取ること", unique: "書ける条件が全部入っている", assist: "呼ばない",
     },
     moves: {

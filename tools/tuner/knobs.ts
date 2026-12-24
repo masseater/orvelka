@@ -1,6 +1,7 @@
-import { climbOf } from "../../src/sim/lift.ts";
 import { DEG } from "../../src/sim/math.ts";
-import { type ActionDef, type Lift, MACHINES, SYSTEM } from "../../src/tuning.ts";
+import { type ActionDef, type Legs, SYSTEM } from "../../src/tuning.ts";
+import type { Spread } from "./field.ts";
+import { RIDERS, bodyOf, legs, rate, riderOf } from "./riders.ts";
 
 export interface Knob {
   id: string;
@@ -12,15 +13,16 @@ export interface Knob {
   step: number;
   fine?: true;
   own?: true;
-  idle?: (machine: number) => boolean;
-  to: (raw: number, machine: number) => number;
-  from: (shown: number, machine: number) => number;
-  get: (machine: number) => number;
-  set: (raw: number, machine: number) => void;
+  idle?: (rider: number) => boolean;
+  to: (raw: number, rider: number) => number;
+  from: (shown: number, rider: number) => number;
+  get: (rider: number) => number | undefined;
+  set: (raw: number | undefined, rider: number) => void;
 }
 export interface Group {
   id: string;
   name: string;
+  map?: { x: string; y: string; ends: Spread["ends"]; crowd?: number };
   knobs: Knob[];
   presets: { name: string; at: Record<string, number> }[];
 }
@@ -35,79 +37,105 @@ type Span = [min: number, max: number, by: number];
 
 const same: Way = { to: (v) => v, from: (v) => v };
 const times = (k: number): Way => ({ to: (v) => v * k, from: (v) => v / k });
+const speed: Way = { to: (v, r) => v * 60 * rate(r), from: (v, r) => v / (60 * rate(r)) };
 const left = (v: number, frames: number): number => (Math.max(v, 1e-6) / 100) ** (1 / frames);
-const ride = (m: number): number => MACHINES[m]!.inertia.ride;
-const steer = (m: number): number => MACHINES[m]!.inertia.steer;
-const kept = (frames: number, by: (m: number) => number = () => 1): Way => ({
-  to: (v, m) => 100 * (1 - v / by(m)) ** frames, from: (v, m) => (1 - left(v, frames)) * by(m),
+const ride = (r: number): number => legs(r).ride;
+const steer = (r: number): number => legs(r).steer;
+const kept = (frames: number, by: (r: number) => number = () => 1): Way => ({
+  to: (v, r) => 100 * (1 - v / by(r)) ** frames, from: (v, r) => (1 - left(v, frames)) * by(r),
 });
-const swift = (m: number): number => (MACHINES[m]!.dash * 60 * ride(m)) / (ride(m) + inertia.heft);
 const near90: Way = { to: (v) => Math.log(0.1) / Math.log(1 - v), from: (v) => 1 - 0.1 ** (1 / v) };
 const fallen: Way = times((30 * 31) / 2);
-const coasting: Way = {
-  to: (v, m) => climbOf(MACHINES[m]!, 0).rise ** 2 / (2 * v), from: (v, m) => climbOf(MACHINES[m]!, 0).rise ** 2 / (2 * v),
-};
+const coasting: Way = { to: (v, r) => climbing(r) ** 2 / (2 * v), from: (v, r) => climbing(r) ** 2 / (2 * v) };
+const climbing = (r: number): number => (lift.rise[0]! + (lift.rise[1]! - lift.rise[0]!) * legs(r).light) * rate(r);
 
 export interface Stop {
   key: string;
   slip: number;
 }
-export function stopOf(m: number): Stop {
-  const { sub, spShot, main } = MACHINES[m]!.actions;
+export function stopOf(r: number): Stop {
+  const { sub, spShot, main } = bodyOf(r).actions;
   const all: [string, ActionDef | undefined][] = [["S", sub[0]], ["X", spShot], ["A", main[0]]];
   const [key, a] = all.find(([, q]) => q?.move === "stop" && !q.glide)!;
   return { key, slip: a!.slip ?? move.stopSlip };
 }
 const skid: Way = {
-  to: (v, m) => 100 * Math.max(0, 1 - (1 - stopOf(m).slip) * v) ** 30, from: (v, m) => (1 - left(v, 30)) / (1 - stopOf(m).slip),
+  to: (v, r) => 100 * Math.max(0, 1 - (1 - stopOf(r).slip) * v) ** 30, from: (v, r) => (1 - left(v, 30)) / (1 - stopOf(r).slip),
 };
 
-const at = (rule: object, key: string | number): Spot => ({ get: () => (rule as Rule)[key]!, set: (v) => void ((rule as Rule)[key] = v) });
-const knob = (id: string, name: string, unit: string, [min, max, by]: Span, spot: Spot, way: Way, help: string): Knob => ({ id, name, unit, help, min, max, step: by, ...spot, ...way });
-const fine = (k: Knob): Knob => ({ ...k, fine: true });
-const own = (k: Knob): Knob => ({ ...k, own: true });
-const idle = (when: (m: number) => boolean, k: Knob): Knob => ({ ...k, idle: when });
-const crawls = (m: number): boolean => MACHINES[m]!.crawler;
-const poised = (key: keyof Lift, end: number) => (m: number): boolean => MACHINES[m]!.lift[key] === end;
-const poise = (key: keyof Lift): Spot => ({ get: (m) => MACHINES[m]!.lift[key], set: (v, m) => void (MACHINES[m]!.lift[key] = v) });
-
-type Trait = "dash" | "cruise" | "walk";
-const BASE = MACHINES.map((m) => ({ dash: m.dash, cruise: m.cruise, walk: m.walk, low: m.inertia.low, dashes: m.modes.map((q) => q.dashes) }));
-const rates: Record<Trait | "low" | "dashes", number> = { dash: 1, cruise: 1, walk: 1, low: 1, dashes: 0 };
-const trait = (key: Trait): Spot => ({
-  get: () => rates[key],
-  set: (v) => {
-    rates[key] = v;
-    MACHINES.forEach((m, i) => (m[key] = BASE[i]![key] * v));
+const at = (rule: object, key: string | number): Spot => ({ get: () => (rule as Rule)[key]!, set: (v) => void ((rule as Rule)[key] = v!) });
+const leg = (key: keyof Legs): Spot => ({
+  get: (r) => (RIDERS[r]!.mode ? formOf(r)[key] : legs(r)[key]),
+  set: (v, r) => {
+    if (v === undefined) delete formOf(r)[key];
+    else (RIDERS[r]!.mode ? formOf(r) : bodyOf(r).legs)[key] = v;
   },
 });
-const speed = (key: Trait): Way => ({ to: (v, m) => v * BASE[m]![key] * 60, from: (v, m) => v / (BASE[m]![key] * 60) });
-const low: Spot = {
-  get: () => rates.low,
-  set: (v) => {
-    rates.low = v;
-    MACHINES.forEach((m, i) => (m.inertia.low = BASE[i]!.low * v));
-  },
-};
+const formOf = (r: number): Partial<Legs> => bodyOf(r).modes[RIDERS[r]!.mode]!.legs!;
+const knob = (id: string, name: string, unit: string, [min, max, by]: Span, spot: Spot, way: Way, help: string): Knob => ({ id, name, unit, help, min, max, step: by, ...spot, ...way });
+const own = (key: keyof Legs, name: string, unit: string, span: Span, way: Way, help: string): Knob => ({ ...knob(key, name, unit, span, leg(key), way, help), own: true });
+const fine = (k: Knob): Knob => ({ ...k, fine: true });
+const idle = (when: (r: number) => boolean, k: Knob): Knob => ({ ...k, idle: when });
+const crawls = (r: number): boolean => bodyOf(r).crawler;
+const poised = (key: "light" | "float", end: number) => (r: number): boolean => legs(r)[key] === end;
+
 const dashes: Spot = {
-  get: () => rates.dashes,
-  set: (v) => {
-    rates.dashes = v;
-    MACHINES.forEach((m, i) => m.modes.forEach((q, n) => (q.dashes = Math.max(1, BASE[i]!.dashes[n]! + v))));
+  get: (r) => bodyOf(r).modes[RIDERS[r]!.mode]!.dashes,
+  set: (v, r) => {
+    const m = bodyOf(r);
+    const { mode } = RIDERS[r]!;
+    if (!mode) m.dashes = v!;
+    m.modes.forEach((q, k) => k === mode || (!mode && k && !q.legs) ? (q.dashes = v!) : 0);
   },
 };
-const count = (m: number): number => BASE[m]!.dashes[0]!;
-const cruising = (m: number): number => FULL * (1 - 1 / Math.max(1, count(m) + rates.dashes));
+const cruising = (r: number): number => FULL * (1 - 1 / Math.max(1, dashes.get(r)!));
 const share: Way = times(100 / FULL);
 const drain: Way = times((100 * 60) / FULL);
+const riding: Way = { to: (v) => (100 * v) / (v + inertia.heft), from: (v) => (inertia.heft * v) / (100 - v) };
 
 const NAMES = String(import.meta.env?.["VITE_MARKS"] ?? "重い,軽い,軽くて浮く").split(",");
-export const MARKS: readonly (Lift & { name: string })[] = [{ light: 0, float: 0.2 }, { light: 0.95, float: 0.45 }, { light: 0.85, float: 1 }].map((q, i) => ({ ...q, name: NAMES[i]! }));
+export const MARKS: readonly (Pick<Legs, "light" | "float"> & { name: string })[] = [{ light: 0, float: 0.2 }, { light: 0.95, float: 0.45 }, { light: 0.85, float: 1 }].map((q, i) => ({ ...q, name: NAMES[i]! }));
 
 export const GROUPS: readonly Group[] = [
   {
-    id: "step", name: "ステップ",
+    id: "dash", name: "ダッシュ",
+    map: { x: "dash", y: "cruise", ends: ["出足が静か", "出足が強い", "続けると遅い", "続けると速い"] },
     knobs: [
+      own("dash", "出始めの速さ", "m/秒", [100, 290, 1], speed, "ダッシュを出した瞬間"),
+      own("cruise", "続けている時の速さ", "m/秒", [75, 175, 1], speed, "変わりきったあと"),
+      own("fade", "変わりきるまで", "コマ", [2, 60, 1], same, "出始めから、続けている時まで"),
+      { ...knob("dashes", "出せる回数", "回", [2, 14, 1], dashes, same, "満タンから続けて"), own: true },
+      knob("last", "出し続けられる時間", "秒", [1, 10, 0.1], at(boost, "cruisePerFrame"), { to: (v, r) => boost.cruiseStart / 60 + cruising(r) / (v * 60), from: (v, r) => cruising(r) / (Math.max(0.1, v - boost.cruiseStart / 60) * 60) }, "満タンから1回で"),
+      fine(knob("least", "最短の長さ", "コマ", [2, 30, 1], at(move, "dashMin"), same, "すぐ離しても、ここまでは進む")),
+      fine(idle(crawls, knob("lift", "出した時の浮き上がり", "m", [0, 12, 0.1], at(move, "dashLift"), times(move.dashLiftFrames), "空中では高さが少し戻る"))),
+      fine(knob("backward", "後ろへ出した時の速さ", "%", [40, 120, 1], at(boost.backDash, "speed"), times(100), "前や横に対する割合")),
+    ],
+    presets: [
+      { name: "一気に出る", at: { dash: 250, cruise: 115, fade: 10 } },
+      { name: "だんだん速く", at: { dash: 130, cruise: 160, fade: 36 } },
+    ],
+  },
+  {
+    id: "turn", name: "取り回し",
+    map: { x: "veer", y: "halt", ends: ["大回り", "小回り", "離すと止まる", "離すと滑る"], crowd: 3 },
+    knobs: [
+      own("veer", "曲がりやすさ", "度/秒", [30, 372, 6], times(60 / DEG), "ダッシュを続けながら"),
+      own("halt", "離した時の勢い", "%", [0, 100, 1], { to: (v) => 100 * (1 - v), from: (v) => 1 - v / 100 }, "0.2秒後に残る分"),
+      own("turn", "向き直る早さ", "度/秒", [60, 600, 6], times(60 / DEG), "歩く時と、昇る時"),
+      own("walk", "歩く速さ", "m/秒", [10, 60, 0.5], speed, "地上でレバーを入れた時"),
+    ],
+    presets: [
+      { name: "小回り", at: { veer: 336, halt: 75 } },
+      { name: "止まる", at: { veer: 216, halt: 5 } },
+      { name: "大回り", at: { veer: 78, halt: 98 } },
+    ],
+  },
+  {
+    id: "step", name: "ステップ",
+    map: { x: "snap", y: "stride", ends: ["ゆっくり", "鋭い", "短い", "長い"] },
+    knobs: [
+      own("stride", "この機体の距離", "%", [40, 160, 1], times(100), "全機の距離に掛ける"),
+      own("snap", "この機体の速さ", "%", [50, 160, 1], times(100), "距離は変わらない"),
       knob("speed", "出始めの速さ", "m/秒", [60, 300, 2], at(step, "speed"), times(60), "続けている時の速さまで落ちていく"),
       knob("hold", "続けている時の速さ", "m/秒", [10, 240, 2], at(step, "hold"), times(60), "入れっぱなしの間の速さ"),
       knob("reach", "離した時の距離", "m", [6, 60, 1], at(step, "reach"), same, "あとの慣性は含まない"),
@@ -121,58 +149,41 @@ export const GROUPS: readonly Group[] = [
       fine(knob("stepCost", "1回で減るブースト", "%", [0, 40, 0.5], at(boost, "step"), share, "満タンに対する割合")),
     ],
     presets: [
-      { name: "鋭く短い", at: { speed: 208, hold: 120, reach: 18, far: 30, rest: 40, leap: 80 } },
-      { name: "長く流れる", at: { speed: 150, hold: 120, reach: 22, far: 44, rest: 82, leap: 100 } },
+      { name: "鋭く短い", at: { stride: 75, snap: 140 } },
+      { name: "長く流れる", at: { stride: 130, snap: 80 } },
     ],
   },
   {
     id: "inertia", name: "慣性",
+    map: { x: "ride", y: "steer", ends: ["勢いが乗らない", "勢いが乗る", "空中で曲がらない", "空中で曲がる"] },
     knobs: [
-      knob("glide", "慣性の速さ", "m/秒", [40, 240, 1], at(inertia, "glide"), { to: (v, m) => v * swift(m), from: (v, m) => v / swift(m) }, "レバーを離していれば、着地まで落ちない"),
+      own("ride", "勢いの乗り", "%", [50, 96, 1], riding, "跳んだ時に保つ速さ"),
+      own("steer", "空中のレバーの効き", "%", [30, 260, 5], times(100), "曲がる早さと、増える速さ"),
+      knob("glide", "慣性の速さ", "%", [40, 200, 1], at(inertia, "glide"), times(100), "続けている時のダッシュに対する割合。レバーを離していれば、着地まで落ちない"),
       knob("drive", "進む向きへの伸び", "%", [0, 80, 1], at(inertia, "drive"), times(100), "レバーを入れた時、慣性の速さに足す分"),
       knob("side", "横へ入れた1秒後", "%", [5, 100, 1], at(inertia.lose, "side"), kept(60, ride), "残る勢い"),
       knob("against", "逆へ入れた0.5秒後", "%", [0, 100, 1], at(inertia.lose, "against"), kept(30), "残る勢い"),
-      knob("stop", "ダッシュを離した直後", "%", [5, 100, 1], at(inertia.lose, "dashEnd"), kept(12, ride), "0.2秒後に残る勢い"),
       knob("wall", "ぶつかった時", "%", [0, 90, 1], at(inertia.lose, "wall"), kept(12), "当たって0.2秒後に残る勢い"),
       knob("grip", "足を止めて撃つ時", "%", [0, 98, 1], at(move, "grip"), skid, "撃って0.5秒後に残る勢い。ほかの技も同じ割合で滑る"),
-      fine(knob("push", "入れた向きへ増える速さ", "m/秒", [0, 200, 2], at(inertia, "push"), { to: (v, m) => v * steer(m) * 3600, from: (v, m) => v / (steer(m) * 3600) }, "空中で1秒入れた時")),
-      fine(knob("bend", "空中の曲がりやすさ", "度/秒", [0, 160, 2], at(inertia, "bend"), { to: (v, m) => (v * steer(m) * 60) / DEG, from: (v, m) => (v * DEG) / (steer(m) * 60) }, "進む向きが変わる早さ")),
+      fine(knob("push", "入れた向きへ増える速さ", "m/秒", [0, 200, 2], at(inertia, "push"), { to: (v, r) => v * steer(r) * 3600, from: (v, r) => v / (steer(r) * 3600) }, "空中で1秒入れた時")),
+      fine(knob("bend", "空中の曲がりやすさ", "度/秒", [0, 160, 2], at(inertia, "bend"), { to: (v, r) => (v * steer(r) * 60) / DEG, from: (v, r) => (v * DEG) / (steer(r) * 60) }, "進む向きが変わる早さ")),
       fine(knob("over", "慣性の速さを超えた分", "%", [0, 98, 1], at(inertia.lose, "over"), kept(15), "15コマ後に残る割合")),
-      fine(idle((m) => !crawls(m), knob("slide", "地上でダッシュを離した時", "%", [0, 100, 1], at(inertia.lose, "slide"), kept(20), "20コマ後に残る勢い"))),
       fine(knob("land", "着地した時", "%", [0, 98, 1], at(inertia.lose, "land"), kept(10), "10コマ後に残る勢い")),
     ],
     presets: [
-      { name: "弱め", at: { glide: 90, drive: 10, side: 50, against: 30, stop: 80, wall: 0, grip: 20 } },
-      { name: "強め", at: { glide: 165, drive: 20, side: 80, against: 48, stop: 96, wall: 40, grip: 55 } },
-    ],
-  },
-  {
-    id: "dash", name: "ダッシュ",
-    knobs: [
-      knob("dash", "出始めの速さ", "m/秒", [120, 400, 1], trait("dash"), speed("dash"), "ほかの機体も同じ割合で変わる"),
-      knob("cruise", "続けている時の速さ", "m/秒", [40, 300, 1], trait("cruise"), speed("cruise"), "ほかの機体も同じ割合で変わる"),
-      knob("fade", "出始めの勢いが続く長さ", "コマ", [2, 60, 1], at(move, "dashBurst"), same, "続けている時の速さに落ちるまで"),
-      knob("veer", "曲がりやすさ", "度/秒", [0, 480, 6], at(move, "dashTurn"), times(60 / DEG), "続けながら向きを変える早さ"),
-      knob("dashes", "出せる回数", "回", [2, 14, 1], dashes, { to: (v, m) => Math.max(1, count(m) + v), from: (v, m) => v - count(m) }, "ほかの機体も同じ数だけ増減する"),
-      knob("last", "出し続けられる時間", "秒", [1, 10, 0.1], at(boost, "cruisePerFrame"), { to: (v, m) => boost.cruiseStart / 60 + cruising(m) / (v * 60), from: (v, m) => cruising(m) / (Math.max(0.1, v - boost.cruiseStart / 60) * 60) }, "満タンから1回で"),
-      fine(knob("least", "最短の長さ", "コマ", [2, 30, 1], at(move, "dashMin"), same, "すぐ離しても、ここまでは進む")),
-      fine(idle(crawls, knob("lift", "出した時の浮き上がり", "m", [0, 12, 0.1], at(move, "dashLift"), times(move.dashLiftFrames), "空中では高さが少し戻る"))),
-      fine(knob("backward", "後ろへ出した時の速さ", "%", [40, 120, 1], at(boost.backDash, "speed"), times(100), "前や横に対する割合")),
-      fine(knob("walk", "歩く速さ", "m/秒", [10, 90, 0.5], trait("walk"), speed("walk"), "ほかの機体も同じ割合で変わる")),
-    ],
-    presets: [
-      { name: "速く短い", at: { dash: 270, cruise: 130, fade: 12, veer: 156, dashes: 8, last: 3.6 } },
-      { name: "なめらか", at: { dash: 210, cruise: 138, fade: 26, veer: 240, dashes: 8, last: 4.6 } },
+      { name: "乗らない", at: { ride: 56, steer: 50 } },
+      { name: "どこまでも", at: { ride: 95, steer: 190 } },
     ],
   },
   {
     id: "jump", name: "上昇",
+    map: { x: "light", y: "float", ends: ["重い（ゆっくり上がる）", "軽い（速く上がる）", "すぐ落ちる", "浮く（ゆっくり落ちる）"] },
     knobs: [
-      own(knob("light", "軽さ", "", [0, 100, 1], poise("light"), times(100), "上がる速さと上がり始め")),
-      own(knob("float", "浮き", "", [0, 100, 1], poise("float"), times(100), "落ちるのが遅いほど大きい")),
+      own("light", "軽さ", "", [0, 100, 1], times(100), "上がる速さと上がり始め"),
+      own("float", "浮き", "", [0, 100, 1], times(100), "落ちるのが遅いほど大きい"),
+      own("low", "低く跳ぶ時の速さ", "%", [20, 100, 1], times(100), "ダッシュからレバーを入れて跳ぶ時"),
       knob("climb", "上がり続けられる時間", "秒", [0.6, 6, 0.1], at(boost, "riseFrames"), times(1 / 60), "全機同じ。高さは170m まで"),
       knob("coast", "押すのをやめた後の伸び", "m", [0.5, 40, 0.5], at(lift, "coast"), coasting, "勢いでまだ上がる高さ"),
-      knob("low", "低く跳ぶ時の速さ", "%", [20, 100, 1], low, { to: (v, m) => 100 * v * BASE[m]!.low, from: (v, m) => v / (100 * BASE[m]!.low) }, "ダッシュからレバーを入れて跳ぶ時"),
       fine(idle(poised("light", 0), knob("riseLight", "軽さ100の上がる速さ", "m/秒", [40, 200, 1], at(lift.rise, 1), times(60), "全機がこの間に並ぶ"))),
       fine(idle(poised("light", 1), knob("riseHeavy", "軽さ0の上がる速さ", "m/秒", [6, 100, 1], at(lift.rise, 0), times(60), "全機がこの間に並ぶ"))),
       fine(idle(poised("light", 0), knob("kickLight", "軽さ100の上がり始め", "コマ", [1, 40, 1], at(lift.kick, 1), near90, "上がる速さの9割に届くまで"))),
@@ -208,15 +219,19 @@ export const GROUPS: readonly Group[] = [
 
 export const KNOBS: readonly Knob[] = GROUPS.flatMap((g) => g.knobs);
 const BY_ID = new Map(KNOBS.map((k) => [k.id, k]));
-export const knobOf = (id: string): Knob => BY_ID.get(id)!;
-export const keyOf = (id: string, machine: number): string => (knobOf(id).own ? `${id}@${MACHINES[machine]!.id}` : id);
-const ALL = MACHINES.map((_, i) => i);
+const ALL = RIDERS.map((_, r) => r);
 const spots = (k: Knob): number[] => (k.own ? ALL : [0]);
-export const read = (): Values => Object.fromEntries(KNOBS.flatMap((k) => spots(k).map((m) => [keyOf(k.id, m), k.get(m)])));
+export const knobOf = (id: string): Knob => BY_ID.get(id)!;
+export const keyOf = (id: string, rider: number): string => (knobOf(id).own ? `${id}@${RIDERS[rider]!.id}` : id);
+export const read = (): Values => Object.fromEntries(KNOBS.flatMap((k) => spots(k).flatMap((r) => {
+  const v = k.get(r);
+  return v === undefined ? [] : [[keyOf(k.id, r), v]];
+})));
 export function write(v: Values): void {
-  for (const k of KNOBS) for (const m of spots(k)) if (Number.isFinite(v[keyOf(k.id, m)])) k.set(v[keyOf(k.id, m)]!, m);
+  for (const k of KNOBS) for (const r of spots(k)) k.set(v[keyOf(k.id, r)], r);
 }
 export const LIVE: Values = read();
-export const shown = (id: string, v: Values, machine: number): number => knobOf(id).to(v[keyOf(id, machine)]!, machine);
+export const rawOf = (id: string, v: Values, rider: number): number => v[keyOf(id, rider)] ?? v[keyOf(id, riderOf(RIDERS[rider]!.machine))]!;
+export const shown = (id: string, v: Values, rider: number): number => knobOf(id).to(rawOf(id, v, rider), rider);
 const plain = (o: object): object => JSON.parse(JSON.stringify(o)) as object;
-export const raw = (): object => plain({ step, inertia, move, boost, landing, lift, rates, lifts: Object.fromEntries(MACHINES.map((m) => [m.id, m.lift])) });
+export const raw = (): object => plain({ step, inertia, move, boost, landing, lift, legs: Object.fromEntries(RIDERS.map((q, r) => [q.id, q.mode ? formOf(r) : legs(r)])) });

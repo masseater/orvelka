@@ -1,5 +1,6 @@
 import { BURSTS, CARDS, CMD, MACHINES, SYSTEM, actionsOf, meleeBy, type ActionDef, type AssistSpec, type BurstId, type Grip, type MachineSpec, type MeleeDef, type MeleeStage, type ShotSpec } from "../tuning.ts";
 import { createInput, type InputState } from "./input.ts";
+import { legsOf } from "./legs.ts";
 import { STAGES, type Stage, groundAt } from "./stage.ts";
 
 export const ST = {
@@ -238,8 +239,9 @@ export const aimedAt = (f: Fighter): number => (f.mark >= 0 ? f.mark : f.target)
 export function stepLeft(f: Fighter): number {
   const way = f.stepWay - 1;
   const held = f.input.x * (Math.floor(way / 3) - 1) + f.input.y * ((way % 3) - 1) > 0;
-  return (f.boost > 0 && held ? SYSTEM.step.far : SYSTEM.step.reach) - f.stepRun;
+  return (f.boost > 0 && held ? SYSTEM.step.far : SYSTEM.step.reach) * legsOf(spec(f), f.mode).stride - f.stepRun;
 }
+export const stepTime = (f: Fighter): number => Math.max(0, stepLeft(f)) / (SYSTEM.step.hold * legsOf(spec(f), f.mode).snap);
 
 export function pickTarget(w: World, f: Fighter, not: number): number {
   const foes = w.fighters.filter((o) => o.team !== f.team);

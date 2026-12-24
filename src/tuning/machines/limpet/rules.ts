@@ -1,8 +1,11 @@
 import { barnacle, drone, guard, lob, mine, rules, shell } from "../vocabulary.ts";
 
 export default rules({
-  cost: 1500, hp: 540, lock: 156, gun: [0, 15, -4], charge: { shot: 105, melee: 110 },
-  legs: { walk: 0.42, dash: 3.06, cruise: 1.82, turn: 4.8, light: 0.04, float: 0.2, ride: 0.65, steer: 0.6, low: 0.7, crawler: true },
+  cost: 1500, hp: 570, lock: 156, gun: [0, 15, -4], charge: { shot: 105, melee: 110 },
+  legs: {
+    dash: 3, cruise: 1.6, fade: 6, veer: 2.2, halt: 0.95, stride: 0.6, snap: 0.9,
+    light: 0.04, float: 0.1, ride: 0.5, steer: 0.4, low: 0.8, walk: 0.34, turn: 4, crawler: true,
+  },
   cpu: { range: [92, 146], melee: 0.12, high: 0.1, hop: 0.2 },
   modes: { base: { speed: 1, dashes: 6 } },
   main: {

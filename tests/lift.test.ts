@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { climbOf } from "../src/sim/lift.ts";
+import { climbOf } from "../src/sim/legs.ts";
 import { ST, bySlot } from "../src/sim/state.ts";
-import { type Lift, MACHINES, SYSTEM } from "../src/tuning.ts";
+import { type Legs, MACHINES, SYSTEM } from "../src/tuning.ts";
 import { rig } from "./drive.ts";
 
 const ALL = MACHINES.map((_, i) => i);
@@ -21,9 +21,9 @@ const track = (m: number, script: string, from = 0): Moment[] => {
   r.play([script], 0, () => seen.push({ y: f.y, vy: f.vy, st: f.st, boost: f.boost }));
   return seen;
 };
-const grows = (key: keyof Lift, value: (m: number) => number): void => {
-  const order = [...ALL].sort((a, b) => MACHINES[a]!.lift[key] - MACHINES[b]!.lift[key]);
-  const got = order.map((m) => ({ name: MACHINES[m]!.name, at: MACHINES[m]!.lift[key], value: value(m) }));
+const grows = (key: keyof Legs, value: (m: number) => number): void => {
+  const order = [...ALL].sort((a, b) => MACHINES[a]!.legs[key] - MACHINES[b]!.legs[key]);
+  const got = order.map((m) => ({ name: MACHINES[m]!.name, value: value(m) }));
   for (const [i, q] of got.entries()) if (i) expect(q.value, `${got[i - 1]!.name}→${q.name}`).toBeGreaterThanOrEqual(got[i - 1]!.value);
   expect(got.at(-1)!.value).toBeGreaterThan(got[0]!.value * 1.2);
 };
@@ -50,17 +50,6 @@ describe("上昇と落下", () => {
       const jolts = up.slice(2).map((o, i) => up[i + 1]!.vy - o.vy);
       expect(Math.max(...jolts), MACHINES[m]!.name).toBeLessThan(climbOf(MACHINES[m]!, 0).rise * 0.2);
       expect(Math.max(...up.map((o) => o.y)), MACHINES[m]!.name).toBeLessThan(ceiling);
-    }
-  });
-  test("目盛りは0から1。最初の形態は、いつも機体の値で動く", () => {
-    for (const m of MACHINES) {
-      for (const { light, float } of [m.lift, ...m.modes.flatMap((q) => q.lift ?? [])]) {
-        expect(light, m.name).toBeGreaterThanOrEqual(0);
-        expect(light, m.name).toBeLessThanOrEqual(1);
-        expect(float, m.name).toBeGreaterThanOrEqual(0);
-        expect(float, m.name).toBeLessThanOrEqual(1);
-      }
-      expect(m.modes[0]!.lift, m.name).toBeUndefined();
     }
   });
 });

@@ -2,7 +2,10 @@ import { beam, lamp, pool, rules, skim, slide } from "../vocabulary.ts";
 
 export default rules({
   cost: 2500, hp: 600, lock: 146, gun: [3, 6, 6], charge: { shot: 85, melee: 100 },
-  legs: { walk: 0.48, dash: 3.5, cruise: 1.98, turn: 5.6, light: 0.76, float: 0.35, ride: 1.4, steer: 1.15, low: 0.7 },
+  legs: {
+    dash: 4, cruise: 1.5, fade: 46, veer: 2.4, halt: 0, stride: 0.92, snap: 1.1,
+    light: 0.78, float: 0.34, ride: 3.4, steer: 1.2, low: 0.4, walk: 0.48, turn: 5.6,
+  },
   cpu: { range: [48, 104], melee: 0.4, high: 0.28, hop: 0.72, fly: 0.67 },
   modes: { base: { speed: 1, dashes: 7 } },
   skip: { times: 3, lift: 0.95, keep: 0.93, push: 1.35 },

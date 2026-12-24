@@ -1,6 +1,7 @@
 import { expect } from "vitest";
 import { armOf } from "../src/sim/arms.ts";
 import { beat, cutOpen, forkOpen, forksNow, routeOpen } from "../src/sim/cancel.ts";
+import { legsOf } from "../src/sim/legs.ts";
 import { type Fighter, bySlot, createWorld, fixed } from "../src/sim/state.ts";
 import { type ActionDef, CARDS, LEVERS, MACHINES, type MeleeDef, type MoveCard, type MoveKey, formAfter, isMelee, machineIndex } from "../src/tuning.ts";
 import { dossierPanel, entriesOf } from "../src/ui/dossier.ts";
@@ -100,7 +101,7 @@ export function pageHolds(machine: number): void {
   for (const html of pages) expect(html, m.id).not.toMatch(/undefined|NaN|Infinity|\[object|<text[^>]*><\/text>/);
   const said = [m.name, m.kana, m.role, m.character.plan, ...m.character.strong, ...m.character.weak, ...[...m.character.beats, ...m.character.fears].map((id) => MACHINES[machineIndex(id)]!).flatMap((x) => (x.draft ? [] : [x.kana])), m.actions.super.label, ...m.morph ? [m.morph.name, ...Object.values(m.morph.arms).map((d) => d.label)] : [], ...m.branches.map((b) => b.to.label)];
   for (const text of said) expect(pages[0], `${m.id} ${text}`).toContain(text);
-  const lifts = m.modes.map((q) => q.lift ?? m.lift);
+  const lifts = m.modes.map((_, k) => legsOf(m, k));
   for (const [label, key] of [["軽さ", "light"], ["浮き", "float"]] as const) {
     const [now, best] = [lifts[0]![key], Math.max(...lifts.map((l) => l[key]))].map((v) => Math.round(v * 100));
     expect(pages[0], `${m.id} ${label}`).toContain(`--v:${now}%;--w:${best}%">${label}<`);

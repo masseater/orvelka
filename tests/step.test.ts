@@ -27,14 +27,16 @@ const PAUSE = SHORT.frames + T.end;
 
 describe("ステップ", () => {
   test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s は、離すと定義の短い距離、入れたままだと長い距離まで進み、勢いを残して流れる", (_, m) => {
+    const { stride, snap, ride } = MACHINES[m]!.legs;
+    const rate = MACHINES[m]!.modes[0]!.speed;
     for (const high of [false, true]) for (const held of [false, true]) {
-      const s = slip(m, held, high ? HIGH : "");
-      const want = held ? T.far : T.reach;
-      expect(Math.abs(s.step - want), `${s.step}`).toBeLessThan(T.speed / 2 + want * 0.05);
-      expect(s.speeds[0]!).toBeGreaterThan(T.speed * 0.95);
+      const s = slip(m, held, { before: high ? HIGH : "" });
+      const want = (held ? T.far : T.reach) * stride * rate;
+      expect(Math.abs(s.step - want), `${s.step}`).toBeLessThan((T.speed * snap) / 2 + want * 0.05);
+      expect(s.speeds[0]!).toBeGreaterThan(T.speed * snap * rate * 0.95);
       expect(s.total).toBeGreaterThan(s.step);
       const after = s.speeds.slice(s.frames, s.frames + (high ? 99 : T.end - 1));
-      after.forEach((v, i) => expect(v / s.speeds[s.frames + i - 1]!, `${i}F`).toBeGreaterThan(1 - T.lose / MACHINES[m]!.inertia.ride - 0.002));
+      after.forEach((v, i) => expect(v / s.speeds[s.frames + i - 1]!, `${i}F`).toBeGreaterThan(1 - T.lose / ride - 0.002));
     }
   });
   test("途中でレバーを離すか、別の向きへ入れると、長い距離まで行かずに終わる", () => {

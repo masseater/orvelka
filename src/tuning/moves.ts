@@ -200,15 +200,21 @@ export interface Branch {
   to: ActionDef | MeleeDef;
 }
 
-export interface Inertia {
+export interface Legs {
+  dash: number;
+  cruise: number;
+  fade: number;
+  veer: number;
+  halt: number;
+  stride: number;
+  snap: number;
+  light: number;
+  float: number;
   ride: number;
   steer: number;
   low: number;
-}
-
-export interface Lift {
-  light: number;
-  float: number;
+  walk: number;
+  turn: number;
 }
 
 export interface Mode {
@@ -216,7 +222,7 @@ export interface Mode {
   speed: number;
   dashes: number;
   reach?: number;
-  lift?: Lift;
+  legs?: Partial<Legs>;
 }
 
 export interface Morph {
@@ -241,6 +247,7 @@ export interface Skip {
 
 export interface Character {
   plan: string;
+  gait: string;
   strong: string[];
   weak: string[];
   range: [number, number];
@@ -265,13 +272,8 @@ export interface MachineSpec {
   hp: number;
   dashes: number;
   lock: number;
-  walk: number;
-  lift: Lift;
-  dash: number;
-  cruise: number;
-  turn: number;
-  inertia: Inertia;
   crawler: boolean;
+  legs: Legs;
   morph?: Morph;
   skip?: Skip;
   modes: Mode[];

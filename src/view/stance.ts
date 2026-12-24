@@ -1,5 +1,4 @@
-import { ST, stepLeft } from "../sim/state.ts";
-import { SYSTEM } from "../tuning.ts";
+import { ST, stepTime } from "../sim/state.ts";
 import { flat, recover, rise, settled } from "./downed.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
 import { type Ctx, type Plan, type Way, add, blend, drift, over, put, skid } from "./parts.ts";
@@ -157,7 +156,7 @@ const brake = (p: Pose, c: Ctx): Plan => {
 
 const sidestep = (p: Pose, c: Ctx): Plan => {
   const { sf, way } = c;
-  const left = Math.max(0, stepLeft(c.f)) / SYSTEM.step.hold;
+  const left = stepTime(c.f);
   const k = ease((sf + 0.7) / 2.7) * mix(0.55, 1, ease(left / 5));
   put(p, c.s.poses.float);
   put(p, CROUCH, 0.8 * (1 - ease(sf / 2)));

@@ -1,8 +1,8 @@
 import { writeFileSync } from "node:fs";
 import { ST, rig } from "../tests/drive.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
-import { climbOf } from "../src/sim/lift.ts";
-import { HIGH, slip } from "./tuner/measure.ts";
+import { climbOf } from "../src/sim/legs.ts";
+import { DASH, HIGH, slip } from "./tuner/measure.ts";
 
 const COSTS = [3000, 2500, 2000, 1500];
 const durability = (cost) => {
@@ -128,7 +128,6 @@ const drift = (before, act) => {
   });
   return { far: Math.round(far), half: kept[29], full: kept[59] };
 };
-const DASH = "6C 6 6C 6*10";
 const repeat = () => {
   const r = solo(0, 0, 900);
   r.play(["6 5 ".repeat(40)]);
@@ -169,7 +168,7 @@ const rows = [
   ["主射3発で強制ダウン", "する", c.forced ? "する" : "しない"],
   ["ステップの速さ 出始め / 入れたまま(m/F)", "数値の出典なし", [SYSTEM.step.speed, SYSTEM.step.hold].map((v) => v.toFixed(2)).join(" / ")],
   ["ステップの距離 レバーを離す / 入れたまま(m)", "数値の出典なし", [false, true].map((held) => Math.round(slip(0, held).step)).join(" / ")],
-  ["ステップの距離に、止まるまで流れる分を足す 地上 / 空中(m)", "数値の出典なし", ["", HIGH].map((before) => Math.round(slip(0, false, before).total)).join(" / ")],
+  ["ステップの距離に、止まるまで流れる分を足す 地上 / 空中(m)", "数値の出典なし", ["", HIGH].map((before) => Math.round(slip(0, false, { before }).total)).join(" / ")],
   ["同じ方向のステップをもう一度出せるまで(F)", "数値の出典なし", String(repeat())],
   ["ステップで誘導が切れる", "切れる", cut() ? "切れない" : "切れる"],
   ["歩く相手への命中 赤ロック / 緑ロック", "当たる / 当たらない", [130, 260].map((d) => (lockRange(d) ? "当たる" : "当たらない")).join(" / ")],
@@ -215,6 +214,6 @@ const why = {
   "耐久 3000/2500/2000/1500": "総当たりの勝率で調整",
 };
 const table = rows.map(([k, want, got]) => `| ${k} | ${want} | ${got} | ${same(want, got) ? "一致" : (why[k] ?? "差がある")} |`).join("\n");
-const text = `# 手触りの基準と実装の差\n\n\`node tools/feel.mjs\` が入力記録を流して測り、この表を書き出す。元の値の出典は [FEEL.md](../FEEL.md)。3000/2500/2000/1500 と並べた値は ${[0, 1, 2, 3].map((m) => MACHINES[m].name).join("、")} で測った。耐久だけは、そのコストの全機の幅。\n\n| 性質 | EXVS2 の値 | 実装を動かした値 | 差 |\n| --- | --- | --- | --- |\n${table}\n`;
+const text = `# 手触りの基準と実装の差\n\n\`node tools/feel.mjs\` が入力記録を流して測り、この表を書き出す。元の値の出典は [FEEL.md](../FEEL.md)。値が1つのものは ${MACHINES[0].name}、3000/2500/2000/1500 と並べたものは ${[0, 1, 2, 3].map((m) => MACHINES[m].name).join("、")} で測った。耐久だけは、そのコストの全機の幅。\n\n| 性質 | EXVS2 の値 | 実装を動かした値 | 差 |\n| --- | --- | --- | --- |\n${table}\n`;
 writeFileSync(new URL("../docs/feel-diff.md", import.meta.url), text);
 console.log(text);

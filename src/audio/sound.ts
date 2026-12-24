@@ -77,7 +77,7 @@ const URGENCY = { lock: 0.95, shot: 1.15, missile: 1.35, laser: 1.35, melee: 1.5
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "pose"] as const;
-const weight = (machine: number): number => 0.9 + 0.18 * (MACHINES[machine]?.lift.light ?? 0.5);
+const weight = (machine: number): number => 0.9 + 0.18 * (MACHINES[machine]?.legs.light ?? 0.5);
 const spotOf = (leg: Leg, at: number): number[] => {
   const [turn, out, up] = trace(leg, at);
   return [Math.sin(turn * DEG) * out, up, Math.cos(turn * DEG) * out];

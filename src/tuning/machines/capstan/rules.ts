@@ -2,15 +2,18 @@ import { hook, lance, ram, rules, shift, slide } from "../vocabulary.ts";
 
 export default rules({
   draft: true,
-  cost: 3000, hp: 750, lock: 186, gun: [3.6, 12, 12], charge: { shot: 105, melee: 110 },
-  legs: { walk: 0.45, dash: 3.5, cruise: 1.95, turn: 4.6, light: 0.38, float: 0.3, ride: 1.1, steer: 0.85, low: 0.65 },
+  cost: 3000, hp: 790, lock: 186, gun: [3.6, 12, 12], charge: { shot: 105, melee: 110 },
+  legs: {
+    dash: 2.2, cruise: 2.7, fade: 36, veer: 1.2, halt: 0.02, stride: 1, snap: 0.9,
+    light: 0.38, float: 0.3, ride: 0.8, steer: 0.5, low: 0.65, walk: 0.42, turn: 3.4,
+  },
   cpu: { range: [92, 156], melee: 0.2, high: 0.32, hop: 0.46, fly: 0.58 },
   modes: {
     base: { speed: 0.98, dashes: 8 },
     one: { speed: 0.98, dashes: 8 },
     two: { speed: 0.98, dashes: 8 },
     three: { speed: 0.98, dashes: 8 },
-    reverse: { speed: 1.1, dashes: 9 },
+    reverse: { speed: 1.1, dashes: 9, legs: { dash: 3.4, cruise: 2.45, fade: 20, veer: 1.7, turn: 4.6 } },
   },
   main: {
     base: lance({ start: 15, total: 38, dmg: 90, ammo: { max: 4, reload: 270 }, speed: 8.4, use: { for: "poke", at: [24, 186], weight: 2.4 }, kick: 0.12, arc: 85 }),

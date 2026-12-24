@@ -22,20 +22,32 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 後ろへのダッシュ | 3000 と2500 は1回減、速度は約1割減 | 2 | 同上 | 同じ |
 | ダッシュの最長 | 約4.3秒、全機共通 | 2 | 同上 | 259F(4.3秒) |
 | 上昇の最長 | 約2.5秒、全機共通 | 2 | 同上 | 150F |
-| 上昇の速さ | 機体でまったく違う。使える時間は同じなので、届く高さが変わる | 2 | 同上 | 1F ごとに0.4〜1.6m。機体の `lift` で決める(推定) |
+| 上昇の速さ | 機体でまったく違う。使える時間は同じなので、届く高さが変わる | 2 | 同上 | 1F ごとに0.4〜1.6m。機体の `light` で決める(推定) |
 | 上昇と落下の性格 | 上昇と落下の、それぞれの初速と速さ。4つを機体ごとに比べている | MBON | [上昇速度](https://w.atwiki.jp/gundamexvsmbon/pages/400.html)、[落下速度](https://w.atwiki.jp/gundamexvsmbon/pages/398.html) | 上昇の2つを「軽さ」、落下の2つを「浮き」にまとめる |
 | 着地硬直、残り半分以上 | 19F / 20F / 26F | XB / MBON / 2 | [XB の計測](https://twilog.togetter.com/exvsdb/month-2103)、[MBON データ保管庫](https://exvsmbon.fc2.net/blog-entry-18.html)、[移動系の引用動画](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 20F |
 | 着地硬直、残りわずか | 30F / 28F | XB / 2 | 同上 | 30F(残量に応じて20Fから伸びる) |
 | 着地硬直、使い切り | 40F / 41F / 42F | XB / MBON / 2 | 同上 | 41F |
 | 覚醒中の着地 | 17F〜35F | MBON | [MBON データ保管庫](https://exvsmbon.fc2.net/blog-entry-18.html) | 17F〜35F |
 | 使い切って飛び続けた罰 | 25秒で操作不能 | 2 | [移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 25秒 |
-| ダッシュ初速、巡航速度 | 機体の順位表だけ | MBON | [機動力](https://exvsmbon.fc2.net/blog-entry-1.html) | 3.6 / 2.0 m/F(推定) |
+| ダッシュ初速、巡航速度 | 機体の順位表だけ | MBON | [機動力](https://exvsmbon.fc2.net/blog-entry-1.html) | 2.1〜4.5 / 1.5〜2.7 m/F。機体ごとに決める(推定) |
 
 2 の着地の26F は120fps で撮った動画からの推定で、XB の19F〜22F と食い違う。XB の計測者は硬直は前作から変わっていないと書いている。1F 単位で測っている MBON の値に寄せた。
 
+## 機体ごとの動きの差
+
+機体の動きは1つの「速さ」ではなく、別々に上下する性質の組で決まる。そのため、出足は速いのに続かない機体や、出足は鈍いのに走り続けると速い機体ができる。採用値は [docs/machines.md](docs/machines.md) の「動きの比較」にある。
+
+| 項目 | 元の値 | 版 | 出典 | 採用値 |
+| --- | --- | --- | --- | --- |
+| 別々に比べている性質 | 上昇の長さと速さ、ダッシュの長さ、初速、続けた速さ、旋回、落下の初速と速さ | MBON | [データ保管庫](https://exvsmbon.fc2.net/blog-entry-1.html) | 長さは全機共通。ほかは機体ごとに別の値を持つ |
+| 同じ距離をダッシュだけで進む時間 | 3.0〜4.1秒 | 2 | [機動力一覧](https://w.atwiki.jp/exvs2/pages/380.html) | 300m を1.8〜3.1秒 |
+| 同上 | 2.4〜3.2秒 | MBON | [ダッシュの速さ](https://w.atwiki.jp/gundamexvsmbon/pages/392.html) | 同上 |
+| ダッシュ中に曲がる大きさ | 機体の順位表だけ | MBON | [データ保管庫](https://exvsmbon.fc2.net/blog-entry-1.html) | 半径19〜120m(推定) |
+| ステップの距離と速さ | 数値は見つからない |  |  | 26〜61m を16〜46F(推定) |
+
 ## ステップ
 
-速さと距離の採用値は [docs/feel-diff.md](docs/feel-diff.md) にある。全機に共通で、`src/tuning/rules.ts` の `step` で決める。
+速さと距離の採用値は [docs/feel-diff.md](docs/feel-diff.md) にある。全機の基準は `src/tuning/rules.ts` の `step`、機体ごとの差は `legs` の `stride` と `snap` で決める。
 
 | 項目 | 元の動き | 版 | 出典 | 採用 |
 | --- | --- | --- | --- | --- |
@@ -65,7 +77,7 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 足の止まる射撃 | 足は止まるが、慣性が乗って滑る。滑る量は武装で違う | 2 | [IB の用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html) | 同じ。技の `slip` で変える |
 | 勢いの続き方 | 機体によって大きく違う | XB | [XB のテクニック](https://w.atwiki.jp/exvs2xb/pages/555.html) | 機体の `ride` で変える |
 | 減るブースト | 1回で約30%。2回で約半分 | MBON / 2 | [MBON の立ち回り](https://note.com/yzqhad/n/n4d1bcd8f2ab4)、[EXVS2 の初心者講座](https://exes-mume.hatenablog.com/) | 22%。1500 は26% |
-| 機体の差 | ダッシュの速さと勢いの乗り方は、別々に調整される | 2 | [2019/04/25 の修正の検証](https://www.dragonicfighter.net/entry/2019/05/09/082002) | 最も遠い FID が、最も短い BALLAST の約1.6倍 |
+| 機体の差 | ダッシュの速さと勢いの乗り方は、別々に調整される | 2 | [2019/04/25 の修正の検証](https://www.dragonicfighter.net/entry/2019/05/09/082002) | 最も遠い FID が、最も短い LIMPET の約3.7倍 |
 
 ## 射撃と誘導
 

@@ -1,12 +1,15 @@
 import { bolt, laser, mine, ram, rules, shell, shift, slide, torpedo } from "../vocabulary.ts";
 
 export default rules({
-  cost: 2000, hp: 640, lock: 180, gun: [4.6, 8.9, 9.8], charge: { shot: 100, melee: 110 },
-  legs: { walk: 0.42, dash: 3.1, cruise: 1.86, turn: 4.4, light: 0.42, float: 0.65, ride: 0.9, steer: 0.85, low: 0.66 },
+  cost: 2000, hp: 690, lock: 180, gun: [4.6, 8.9, 9.8], charge: { shot: 100, melee: 110 },
+  legs: {
+    dash: 2.9, cruise: 1.82, fade: 13, veer: 1.7, halt: 0.35, stride: 0.95, snap: 0.75,
+    light: 0.4, float: 0.8, ride: 0.8, steer: 0.7, low: 0.66, walk: 0.4, turn: 3.8,
+  },
   cpu: { range: [84, 148], melee: 0.12, high: 0.3, hop: 0.36, fly: 0.74 },
   modes: {
     base: { speed: 1, dashes: 6 },
-    away: { speed: 0.95, dashes: 6 },
+    away: { speed: 0.95, dashes: 6, legs: { veer: 1, halt: 0.7, stride: 0.85, turn: 3 } },
   },
   main: {
     base: bolt({ start: 13, total: 32, dmg: 56, ammo: { max: 12, reload: 72 }, home: 0.44, use: { for: "poke", at: [20, 180], weight: 5 }, loop: { from: 13, to: 29, swap: true }, arc: 80 }),

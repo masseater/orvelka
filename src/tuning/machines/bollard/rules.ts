@@ -1,8 +1,11 @@
 import { bolt, lance, laser, lob, mine, missile, rules, wall } from "../vocabulary.ts";
 
 export default rules({
-  cost: 2000, hp: 690, lock: 205, gun: [-5, 17, -1], charge: { shot: 110, melee: 110 },
-  legs: { walk: 0.4, dash: 3.2, cruise: 1.92, turn: 4.4, light: 0.34, float: 0.25, ride: 0.65, steer: 0.6, low: 0.7, crawler: true },
+  cost: 2000, hp: 720, lock: 205, gun: [-5, 17, -1], charge: { shot: 110, melee: 110 },
+  legs: {
+    dash: 2.6, cruise: 2.05, fade: 28, veer: 1.6, halt: 0, stride: 0.85, snap: 0.85,
+    light: 0.3, float: 0.3, ride: 0.5, steer: 0.5, low: 0.7, walk: 0.36, turn: 3.4, crawler: true,
+  },
   cpu: { range: [118, 172], melee: 0.1, high: 0.12, hop: 0.2 },
   modes: { base: { speed: 1, dashes: 6 } },
   main: {

@@ -2,11 +2,14 @@ import { beam, call, fin, lance, laser, rules, shift, slide } from "../vocabular
 
 export default rules({
   cost: 3000, hp: 690, lock: 172, gun: [2.6, 13, 8], charge: { shot: 105, melee: 110 },
-  legs: { walk: 0.46, dash: 3.62, cruise: 2, turn: 5, light: 0.62, float: 0.42, ride: 1.6, steer: 1.15, low: 0.65 },
+  legs: {
+    dash: 3.62, cruise: 2, fade: 15, veer: 2.6, halt: 0.09, stride: 1, snap: 1,
+    light: 0.62, float: 0.42, ride: 1.6, steer: 1.15, low: 0.65, walk: 0.46, turn: 5,
+  },
   cpu: { range: [78, 128], melee: 0.32, high: 0.3, hop: 0.5 },
   modes: {
     base: { speed: 1, dashes: 8 },
-    sail: { speed: 1.1, dashes: 9 },
+    sail: { speed: 1.1, dashes: 9, legs: { cruise: 2.15 } },
   },
   main: {
     base: beam({ start: 16, total: 34, dmg: 69, ammo: { max: 7, reload: 155 }, speed: 7.2, home: 0.56, radius: 1.2, use: { for: "poke", at: [24, 172], weight: 5 } }),

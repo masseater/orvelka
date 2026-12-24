@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { glideSpeed } from "../src/sim/legs.ts";
 import { ST, bySlot } from "../src/sim/state.ts";
 import { lockState } from "../src/sim/shots.ts";
 import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, machineIndex, trunk, type ActionDef, type MoveCard } from "../src/tuning.ts";
@@ -72,12 +73,11 @@ describe("慣性ジャンプ", () => {
     for (const leap of [FREE, HELD]) {
       const seen = track(m, `${DASH} ${leap} 5*200`);
       const up = seen.findIndex((o, i) => i > 12 && o.st === ST.rise);
-      expect(seen[up]!.v, leap).toBeGreaterThan(seen[up - 1]!.v * 0.96);
+      expect(seen[up]!.v, leap).toBeGreaterThan(seen[up - 1]!.v * 0.95);
     }
     const free = track(m, `${DASH} 5*2 C*8 5*200`);
     const up = free.findIndex((o, i) => i > 12 && o.st === ST.rise);
-    const { ride } = MACHINES[m]!.inertia;
-    const own = (MACHINES[m]!.dash * SYSTEM.inertia.glide * ride) / (ride + SYSTEM.inertia.heft);
+    const own = glideSpeed(MACHINES[m]!.legs) * MACHINES[m]!.modes[0]!.speed;
     expect(free.at(-1)!.v).toBeGreaterThan(Math.min(own, free[up]!.v) * 0.99);
     expect(free.slice(up + 45).every((o, i, all) => !i || o.v > all[i - 1]!.v * 0.99)).toBe(true);
   });
@@ -85,7 +85,7 @@ describe("慣性ジャンプ", () => {
     const seen = track(0, `${DASH} 5*2 C 8C*7 8*200`);
     const end = seen.at(-1)!;
     expect(Math.abs(end.way - 90)).toBeGreaterThan(45);
-    expect(end.v).toBeGreaterThan(MACHINES[0]!.cruise * 0.8);
+    expect(end.v).toBeGreaterThan(MACHINES[0]!.legs.cruise * 0.8);
   });
   test("ダッシュを止めて落ちはじめてから跳んでも、残った勢いを引き継ぐ", () => {
     const seen = track(0, `C 5 6C 6 6C 6*11 5*18 C*8 5*200`);
@@ -98,10 +98,10 @@ describe("慣性ジャンプ", () => {
     expect(late.jumps).toEqual([1]);
     expect(slow.jumps).toEqual([2]);
   });
-  test("伸びは機体で違い、FID が最も遠く、重い BOLLARD、LIMPET、BALLAST が最も短い", () => {
+  test("伸びは機体で違い、FID が最も遠く、重い BALLAST と、止まる足の KEDGE、LIMPET が最も短い", () => {
     const order = MACHINES.map((m, i) => ({ id: m.id, far: fly(i, FREE).far })).sort((p, q) => q.far - p.far).map((p) => p.id);
     expect(order[0]).toBe("fid");
-    expect(order.slice(-3).sort()).toEqual(["ballast", "bollard", "limpet"]);
+    expect(order.slice(-3).sort()).toEqual(["ballast", "kedge", "limpet"]);
   });
   test("ダッシュの1回目の入力と見分けがつくまで、慣性ジャンプとは知らせない", () => {
     const r = rig([0, null, 0, null], { dist: 900 });

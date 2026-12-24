@@ -2,7 +2,10 @@ import { call, fog, rules, wave } from "../vocabulary.ts";
 
 export default rules({
   cost: 2000, hp: 660, lock: 176, gun: [2, 16, 6], charge: { shot: 100, melee: 110 },
-  legs: { walk: 0.42, dash: 3.18, cruise: 1.86, turn: 4.6, light: 0.5, float: 0.5, ride: 0.75, steer: 0.7, low: 0.7 },
+  legs: {
+    dash: 2.15, cruise: 1.86, fade: 30, veer: 1.4, halt: 0, stride: 1.3, snap: 0.8,
+    light: 0.5, float: 0.45, ride: 1, steer: 0.5, low: 0.75, walk: 0.38, turn: 3.6,
+  },
   cpu: { range: [74, 126], melee: 0.35, high: 0.22, hop: 0.3 },
   modes: { base: { speed: 1, dashes: 6 } },
   main: {

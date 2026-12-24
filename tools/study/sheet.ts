@@ -3,6 +3,7 @@ import { type Log, rerun } from "../../src/app/rerun.ts";
 import { unpackWords } from "../../src/app/words.ts";
 import { lever } from "../../src/sim/fighter.ts";
 import { type InputState, NEUTRAL, createInput, packPad, readInput } from "../../src/sim/input.ts";
+import { legsOf } from "../../src/sim/legs.ts";
 import { lockOn, lockState } from "../../src/sim/shots.ts";
 import { ST, type Fighter, type SimEvent, type World, actionsOf, alive, bySlot, isReacting, meleeOf, spec } from "../../src/sim/state.ts";
 import { cloneWorld, hashWorld, stepWorld } from "../../src/sim/world.ts";
@@ -246,7 +247,7 @@ class Eye {
       if (now.n === 30) now.v30 = v;
       now.cut ||= own.some((e) => e.t === "cut");
       if (!f.grounded) {
-        const share = v / MACHINES[f.machine]!.cruise;
+        const share = v / legsOf(spec(f), f.mode).cruise;
         seat.air.sum += share;
         seat.air.n++;
         if (share >= FAST) seat.air.fast++;

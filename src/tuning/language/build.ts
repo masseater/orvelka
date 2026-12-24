@@ -30,8 +30,10 @@ const over = (...list: (Bag | undefined)[]): Record<string, any> => {
   return out;
 };
 const pick = (o: Bag, keys: ReadonlySet<string>): [Bag, Bag] => [Object.fromEntries(Object.entries(o).filter(([k]) => keys.has(k))), Object.fromEntries(Object.entries(o).filter(([k]) => !keys.has(k)))];
-const swapped = (o: Bag, keys: readonly string[], make: (v: string) => unknown): Bag => ({ ...o, ...Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, make(o[k])])) });
+const swapped = (o: Bag, keys: readonly string[], make: (v: any) => unknown): Bag => ({ ...o, ...Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, make(o[k])])) });
 const turned = <T extends { bend?: number }>(o: T | undefined): T | undefined => (o?.bend === undefined ? o : { ...o, bend: o.bend * DEG });
+
+const paced = (legs: Bag): Bag => swapped(legs, ["veer", "turn"], (v: number) => v * DEG);
 
 const AIM = ["at", "from", "away", "yaw", "pitch", "nose", "over", "place"] as const;
 const VOLLEY = ["n", "gap", "ways", "fan", "row", "twin", "swap", "step", "each", "last"] as const;
@@ -158,11 +160,11 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
     const arms = Object.fromEntries(Object.entries({ main: a, sub: b, spShot: c, spMelee: d }).filter(([, o]) => o).map(([k, o]) => [k, made(o, `fly.${k}`, "fly")]));
     return { name: craft!, ...own, turn: turn * DEG, arms: { ...arms, ...(s.fly ? { melee: moveOf(m, s.fly, "fly", "fly") } : {}) } } as MachineSpec["morph"];
   };
-  const { range, ...style } = cpu, { crawler = false, turn, light, float, ride, steer, low, ...feet } = legs;
-  const shapes = Object.entries(modes).map(([k, { legs: own, ...q }]) => ({ name: called[k]!, ...q, ...(own ? { lift: own } : {}) }));
+  const { range, ...style } = cpu, { crawler = false, ...feet } = legs;
+  const shapes = Object.entries(modes).map(([k, { legs: own, ...q }]) => ({ name: called[k]!, ...q, ...(own ? { legs: paced(own) } : {}) }));
   return {
     id, ...rest, ...text, character: { ...text.character, range, style }, dashes: shapes[0]!.dashes, modes: shapes,
-    ...feet, turn: turn * DEG, lift: { light, float }, inertia: { ride, steer, low }, crawler,
+    legs: paced(feet), crawler,
     routes: linked(routes).map(([from, when, to, form]) => [keyOf(from), when, to.map(keyOf), ...(form === undefined ? [] : [formOf(m, form)])] as unknown as Route), branches: Object.entries(forks).flatMap(branch),
     actions: {
       main: formed("main", main), sub: formed("sub", sub), spShot: made(spShot, "spShot"), spMelee: made(spMelee, "spMelee"), chargeShot: made(chargeShot, "chargeShot"),

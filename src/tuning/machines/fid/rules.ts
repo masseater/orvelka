@@ -1,8 +1,11 @@
 import { fin, needle, ram, rules, slide, spear } from "../vocabulary.ts";
 
 export default rules({
-  cost: 3000, hp: 780, lock: 128, gun: [-3, 13, 6], charge: { shot: 85, melee: 100 },
-  legs: { walk: 0.5, dash: 3.68, cruise: 2.02, turn: 5.8, light: 0.82, float: 0.2, ride: 2.6, steer: 1.7, low: 0.6 },
+  cost: 3000, hp: 750, lock: 128, gun: [-3, 13, 6], charge: { shot: 85, melee: 100 },
+  legs: {
+    dash: 4.3, cruise: 2.2, fade: 12, veer: 3, halt: 0, stride: 1.3, snap: 1.3,
+    light: 0.84, float: 0.12, ride: 8, steer: 1.9, low: 0.5, walk: 0.52, turn: 6.4,
+  },
   cpu: { range: [30, 66], melee: 0.95, high: 0.24, hop: 0.7 },
   modes: { base: { speed: 1, dashes: 8 } },
   main: {

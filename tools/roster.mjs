@@ -1,7 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { close, ready, rig, runway } from "../tests/drive.ts";
-import { climbOf } from "../src/sim/lift.ts";
 import { meleeOf } from "../src/sim/state.ts";
+import { gaitOf } from "./tuner/gait.ts";
 import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, isMelee, machineIndex, trunk } from "../src/tuning.ts";
 
 const KEY = { main: "A", melee: "B", sub: "A+B", spShot: "A+C", spMelee: "B+C", chargeShot: "A長押し", chargeMelee: "B長押し", super: "覚醒中にA+B+C" };
@@ -53,19 +53,11 @@ const flight = (m) => {
   const q = m.morph;
   return `- 変形: ジャンプを押したまま、同じ向きへ2回入れると${q.name}になる。${Math.round((SYSTEM.boostMax - q.cost) / q.drain / 6) / 10}秒飛べる。レバーを戻すと解ける\n`;
 };
-const travel = (m) => {
-  const r = rig([m, null, 0, null], { dist: 900 });
-  const f = r.w.fighters[0];
-  let end = 0;
-  r.play(["6C 6 6C 6*11 5*2 C 6C*7 6*200"], 120, () => {
-    if (!end && r.log.some((e) => (e.t === "land" || e.t === "skip") && e.a === 0)) end = f.x;
-  });
-  return Math.round(end);
-};
-const speeds = (m) => {
-  const { rise, sink } = climbOf(m, 0);
-  return `${Math.round(rise * 60)} / ${Math.round(sink * 60)}`;
-};
+const strides = MACHINES.flatMap((m, i) => m.modes.flatMap((q, k) => {
+  if (k && !q.legs) return [];
+  const g = gaitOf(i, k);
+  return [[k ? `${m.name}(${q.name})` : m.name, Math.round(g.start), g.pace.toFixed(1), Math.round(g.round), Math.round(g.stop), `${Math.round(g.step)} / ${g.span}`, Math.round(g.climb), Math.round(g.fall), Math.round(g.leap), Math.round(g.bend)]];
+}));
 const falls = (i) => [...new Set(MACHINES[i].modes.flatMap((_, k) => fallsOf(i, k).map(([from]) => from.def.label)))].join("、") || "なし";
 const helpers = (i) => [...new Set(own(i).flatMap((c) => c.def.assist?.map((s) => (s.unit === "barge" ? "艀" : name(s.unit))) ?? []))].join("、") || "なし";
 
@@ -80,10 +72,18 @@ const page = `# 機体の特性
 
 ## ${MACHINES.length}機の比較
 
-${table(["機体", "コスト", "役割", "得意な距離(m)", "耐久", "ダッシュ", "上昇 / 落下(m/秒)", "赤ロック(m)", "慣性ジャンプ(m)", "着地をごまかせる技", "呼ぶ支援機"], MACHINES.map((m, i) =>
-    [m.name, m.cost, m.role, m.character.range.join("〜"), m.hp, m.dashes, speeds(m), m.lock, travel(i), falls(i), helpers(i)]))}
+${table(["機体", "コスト", "役割", "得意な距離(m)", "耐久", "ダッシュ", "赤ロック(m)", "着地をごまかせる技", "呼ぶ支援機"], MACHINES.map((m, i) =>
+    [m.name, m.cost, m.role, m.character.range.join("〜"), m.hp, m.dashes, m.lock, falls(i), helpers(i)]))}
 
 着地をごまかせる技は、足の止まらない射撃へつないで、撃ちながら落ちられるもの。
+
+## 動きの比較
+
+${table(["機体", "0.2秒で進む(m)", "300m を走る(秒)", "曲がる半径(m)", "離してから止まるまで(m)", "ステップ(m / F)", "1秒で上がる(m)", "1秒で落ちる(m)", "慣性ジャンプ(m)", "空中で1秒に曲がる(度)"], strides)}
+
+- どの2機を比べても、このうち4つ以上が15%を超えて違う。\`tests/gait.test.ts\` が確かめる
+- 上がり続けられる時間、ダッシュを続けられる時間、着地の硬直は全機同じ
+- 形態の行は、足の値が変わる形態だけ
 
 ## 表の読み方
 
@@ -99,6 +99,7 @@ ${MACHINES.map((m, i) => `## ${m.name}
 
 ${m.character.plan}。
 
+- 動き: ${m.character.gait}
 - 強み: ${m.character.strong.join("。")}
 - 弱み: ${m.character.weak.join("。")}
 - ほかにない仕組み: ${m.character.unique}

@@ -2,11 +2,14 @@ import { call, drone, lance, mine, rules, shell, shift, slide, tracer } from "..
 
 export default rules({
   cost: 1500, hp: 520, lock: 160, gun: [0, 11, 6], charge: { shot: 100, melee: 110 },
-  legs: { walk: 0.47, dash: 3.12, cruise: 1.84, turn: 5.6, light: 0.28, float: 0.2, ride: 1, steer: 1.15, low: 0.65 },
+  legs: {
+    dash: 3.6, cruise: 1.75, fade: 8, veer: 3.6, halt: 0.95, stride: 0.75, snap: 1.15,
+    light: 0.34, float: 0.05, ride: 0.7, steer: 1.2, low: 0.65, walk: 0.52, turn: 5.6,
+  },
   cpu: { range: [92, 148], melee: 0.16, high: 0.3, hop: 0.4 },
   modes: {
     a: { speed: 1.03, dashes: 6 },
-    b: { speed: 0.92, dashes: 6 },
+    b: { speed: 0.92, dashes: 6, legs: { dash: 3, cruise: 1.8, veer: 1.6, halt: 1, stride: 0.6, snap: 0.95, turn: 3.2 } },
   },
   main: {
     a: tracer({ start: 10, total: 26, dmg: 18, n: 4, gap: 4, ammo: { max: 50, reload: 330, mode: "all" }, speed: 6, home: 0.5, life: 60, corr: 0.06, from: [2.4, 11, 6], use: { for: "poke", at: [24, 160], weight: 5 }, arc: 115 }),

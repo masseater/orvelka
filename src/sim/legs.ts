@@ -1,0 +1,33 @@
+import { type Legs, type MachineSpec, SYSTEM } from "../tuning.ts";
+import { clamp } from "./math.ts";
+
+const L = SYSTEM.lift;
+const T = SYSTEM.step;
+const I = SYSTEM.inertia;
+
+export interface Climb {
+  rise: number;
+  kick: number;
+  gravity: number;
+  sink: number;
+}
+
+export function legsOf(m: MachineSpec, mode: number): Legs {
+  const own = m.modes[mode]!.legs;
+  return own ? { ...m.legs, ...own } : m.legs;
+}
+export function climbOf(m: MachineSpec, mode: number): Climb {
+  const { light, float } = legsOf(m, mode);
+  const at = (ends: readonly [number, number], k: number): number => ends[0] + (ends[1] - ends[0]) * k;
+  return { rise: at(L.rise, light), kick: at(L.kick, light), gravity: at(L.gravity, float), sink: at(L.sink, float) };
+}
+export function dashSpeed(g: Legs, frame: number): number {
+  const k = clamp(1 - frame / g.fade, 0, 1);
+  return g.cruise + (g.dash - g.cruise) * k * (2 - k);
+}
+export function stepSpeed(g: Legs, run: number): number {
+  const k = run / (T.reach * g.stride);
+  return (T.hold + (T.speed - T.hold) * Math.max(0, 1 - k * k)) * g.snap;
+}
+export const glideSpeed = (g: Legs): number => (g.cruise * I.glide * g.ride) / (g.ride + I.heft);
+export const halting = (g: Legs, frame: number, frames: number): number => (1 - (g.halt * frame) / frames) / (1 - (g.halt * (frame - 1)) / frames);

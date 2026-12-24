@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>機体の動きの調整</title>
-<meta name="claude:search" content="対戦アクションの機体を実際に動かしながら、上昇と落下、慣性、ステップ、ダッシュ、着地の硬直とブーストの減り方を決める調整画面。上昇は、重い機体から軽い機体、すぐ落ちる機体から浮く機体までを並べた地図の上で、機体ごとに決める。グラフをつまむか、つまみを動かすと、画面の機体の動きがその場で変わる。決めた値は保存でき、文字でコピーもできる。">
+<meta name="claude:search" content="対戦アクションの機体を実際に動かしながら、機体ごと、形態ごとの動きを決める調整画面。ダッシュの出足と伸び、曲がりやすさと止まりやすさ、ステップの長さと速さ、慣性、上昇と落下、着地の硬直を、全機を並べた地図とグラフで比べながら変えられる。グラフをつまむか、つまみを動かすと、画面の機体の動きがその場で変わる。決めた値は保存でき、文字でコピーもできる。">
 </head>
 <body>
 <main>
@@ -34,7 +34,7 @@
     </header>
     <div id="body">
       <div id="versus" role="group" aria-label="見比べる"></div>
-      <figure id="map"><svg id="field" role="img" aria-label="機体ごとの上がる速さと、落ちる速さ"></svg></figure>
+      <figure id="map"><svg id="field" role="img" aria-label="機体ごとの値を並べた地図"></svg></figure>
       <figure id="chart"><svg id="curve" role="img" aria-label="動きのグラフ"></svg><figcaption id="note"></figcaption></figure>
       <div id="knobs"></div>
       <table id="facts"></table>

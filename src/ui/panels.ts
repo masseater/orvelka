@@ -1,6 +1,7 @@
 import type { Panel } from "../app/menu.ts";
+import { legsOf } from "../sim/legs.ts";
 import { STAGES, type Solid } from "../sim/stage.ts";
-import { type ActionDef, BURSTS, type Button, CARDS, CPU, type Fork, type Lever, MACHINES, type MachineSpec, type MeleeDef, type MeleeKey, type Mode, SYSTEM, forksOf, isMelee, variantsOf } from "../tuning.ts";
+import { type ActionDef, BURSTS, type Button, CARDS, CPU, type Fork, type Lever, MACHINES, type MachineSpec, type MeleeDef, type MeleeKey, SYSTEM, forksOf, isMelee, variantsOf } from "../tuning.ts";
 import { icon } from "./icons.ts";
 import { signSvg } from "./signs.ts";
 
@@ -16,24 +17,24 @@ const BUTTONS: readonly Button[] = ["main", "sub", "spShot", "spMelee", "melee"]
 export const WAY: Record<Lever, string> = { fore: "↑", side: "←→", back: "↓" };
 const FARTHEST = 210;
 
-type Gauge = (m: MachineSpec, q: Mode) => number;
-const every = (gauge: Gauge): number[] => MACHINES.flatMap((m) => m.modes.map((q) => gauge(m, q)));
+type Gauge = (m: MachineSpec, mode: number) => number;
+const every = (gauge: Gauge): number[] => MACHINES.flatMap((m) => m.modes.map((_, k) => gauge(m, k)));
 const among = (gauge: Gauge, room = Infinity): Gauge => {
   const all = every(gauge);
   const [low, top] = [Math.max(0, Math.min(...all) - room), Math.max(...all)];
-  return (m, q) => (gauge(m, q) - low) / (top - low);
+  return (m, k) => (gauge(m, k) - low) / (top - low);
 };
 const life = among((m) => m.hp);
-const pace = among((m, q) => m.dash * q.speed, 0.4);
-const dashes = among((_, q) => q.dashes);
+const pace = among((m, k) => legsOf(m, k).cruise * m.modes[k]!.speed, 0.4);
+const dashes = among((m, k) => m.modes[k]!.dashes);
 const lock: Gauge = (m) => m.lock / FARTHEST;
-const light: Gauge = (m, q) => (q.lift ?? m.lift).light;
-const float: Gauge = (m, q) => (q.lift ?? m.lift).float;
+const light: Gauge = (m, k) => legsOf(m, k).light;
+const float: Gauge = (m, k) => legsOf(m, k).float;
 
 export function meters(i: number, all = false): string {
   const m = MACHINES[i]!;
   const bar = (label: string, gauge: Gauge, kind = "bar"): string => {
-    const [now, ...rest] = m.modes.map((q) => Math.round(gauge(m, q) * 100)) as [number, ...number[]];
+    const [now, ...rest] = m.modes.map((_, k) => Math.round(gauge(m, k) * 100)) as [number, ...number[]];
     return `<div class="${kind}" style="--v:${now}%;--w:${Math.max(now, ...rest)}%">${label}</div>`;
   };
   const at = (v: number): string => `${((v / FARTHEST) * 100).toFixed(1)}%`;
