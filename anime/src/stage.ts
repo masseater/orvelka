@@ -96,10 +96,11 @@ void main(){
 `;
 
 const KUWA = /* glsl */ `
-uniform sampler2D uA;uniform vec2 uTexel;uniform float uRadius,uSharp;
+uniform sampler2D uA,uGeo;uniform vec2 uTexel;uniform float uRadius,uSharp;
+bool crisp(vec2 o){return fract(textureLod(uGeo,clamp(vUv+o*uTexel,uTexel,1.-uTexel),0.).w)>.98;}
 void main(){
   vec4 me=texture(uA,vUv);
-  if(uRadius<.5){o0=me;return;}
+  if(uRadius<.5||crisp(vec2(0.))&&crisp(vec2(2.,0.))&&crisp(vec2(-2.,0.))&&crisp(vec2(0.,2.))&&crisp(vec2(0.,-2.))){o0=me;return;}
   vec4 m[8];vec3 s[8];
   for(int k=0;k<8;k++){m[k]=vec4(0.);s[k]=vec3(0.);}
   float r=uRadius;int R=int(ceil(r));
@@ -215,13 +216,13 @@ void main(){
 `;
 
 const FINAL = /* glsl */ `
-uniform sampler2D uA,uBloom,uSoft,uOver;
-uniform float uBloomK,uDiff,uSat,uGamma,uVig,uGrain,uSeed,uImpact,uFade,uOverOn,uAspect,uCa,uContrast;
+uniform sampler2D uA,uBloom,uSoft,uOver,uFilm;
+uniform float uBloomK,uDiff,uSat,uGamma,uVig,uGrain,uImpact,uFade,uOverOn,uAspect,uCa,uContrast;
+uniform vec2 uFrame;
 uniform vec3 uGain,uLift,uFadeColor,uImpactA,uImpactB;
 uniform vec4 uPara1,uPara2;
 uniform vec4 uParaDir;
 uniform vec2 uShift;uniform float uZoom,uRoll;
-float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 vec3 scr(vec3 a,vec3 b){return 1.-(1.-min(a,1.))*(1.-min(b,1.));}
 void main(){
   vec2 p=vUv-.5;
@@ -252,8 +253,9 @@ void main(){
   c=mix(c,c*c*(3.-2.*c),uContrast);
   float v=dot(q*vec2(1.05,1.),q*vec2(1.05,1.));
   c*=1.-uVig*smoothstep(.12,.52,v);
-  float g=h21(gl_FragCoord.xy+uSeed*17.13)+h21(gl_FragCoord.yx*1.37+uSeed*5.7)-1.;
-  c+=g*uGrain*(1.-.5*l);
+  float g=texelFetch(uFilm,(ivec2(gl_FragCoord.xy)+ivec2(uFrame))&511,0).r-.5;
+  float m=clamp(dot(c,vec3(.299,.587,.114)),0.,1.);
+  c+=g*uGrain*(.45+2.2*m*(1.-m));
   c=mix(c,uFadeColor,uFade);
   if(uOverOn>.5){vec4 o=texture(uOver,vec2(vUv.x,vUv.y));c=c*(1.-o.a)+o.rgb;}
   o0=vec4(c,1.);
@@ -302,7 +304,7 @@ export interface Look {
 }
 
 export const LOOK: Look = {
-  bloom: 0.55, diff: 0.28, sat: 1.06, gamma: 1, contrast: 0.12, vig: 0.32, grain: 0.022, gain: 0xffffff, lift: 0x000000,
+  bloom: 0.55, diff: 0.28, sat: 1.06, gamma: 1, contrast: 0.12, vig: 0.32, grain: 0.04, gain: 0xffffff, lift: 0x000000,
   para1: [0xffd9a0, 0.0], para2: [0x8090c0, 0.0], paraDir: [0.6, 0.8, -0.1, -0.1],
   cast: 0x6f6a92, castOn: 1, ink: 0x1c1424, inkMix: 0.55, wide: 3.1, thin: 1.7, near: 9, boil: 0.55, kuwa: 4, bgLine: 0.0,
   bgBlur: 0, focus: [0, 0.01, 1], celBlur: 0, streak: [0, 0], radial: [0.5, 0.5, 0], impact: 0, impactA: 0xffffff, impactB: 0x000000,
@@ -318,6 +320,29 @@ const rt = (w: number, h: number, o: { count?: number; types?: THREE.TextureData
     x.minFilter = f;
     x.magFilter = f;
   });
+  return t;
+};
+
+const filmGrain = (n = 512): THREE.DataTexture => {
+  let a = 90210;
+  const next = (): number => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const raw = Float32Array.from({ length: n * n }, () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next()));
+  const at = (x: number, y: number): number => raw[((y + n) % n) * n + ((x + n) % n)]!;
+  const out = new Uint8Array(n * n);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const near = at(x - 1, y) + at(x + 1, y) + at(x, y - 1) + at(x, y + 1);
+      const far = at(x - 1, y - 1) + at(x + 1, y - 1) + at(x - 1, y + 1) + at(x + 1, y + 1);
+      out[y * n + x] = Math.max(0, Math.min(255, Math.round(127.5 + 32 * ((at(x, y) + near * 0.45 + far * 0.2) / Math.sqrt(1 + 4 * 0.45 ** 2 + 4 * 0.2 ** 2)))));
+    }
+  const t = new THREE.DataTexture(out, n, n, THREE.RedFormat, THREE.UnsignedByteType);
+  t.colorSpace = THREE.NoColorSpace;
+  t.needsUpdate = true;
   return t;
 };
 
@@ -396,7 +421,7 @@ export class Stage {
     const p = this.p;
     p.ink = pass(INK, { uColor: v(t.cel.textures[0]), uGeo: v(t.cel.textures[1]), uGlow: v(t.cel.textures[2]), uBgGeo: v(t.bg.textures[1]), uSize: v(new THREE.Vector2(W, Q)), uPx: v(Q / 1080), uNear: v(9), uWide: v(3), uThin: v(1.6), uBoil: v(0.5), uSeed: v(0), uInk: v(hex(0x1a1420)), uInkMix: v(0.5), uSun2: v(new THREE.Vector2()) }, 2);
     p.resolve = pass(RESOLVE, { uA: v(t.ink.textures[0]), uB: v(t.ink.textures[1]), uTexel: v(new THREE.Vector2(1 / W, 1 / Q)), uSs: v(ss) }, 2);
-    p.kuwa = pass(KUWA, { uA: v(t.bg.textures[0]), uTexel: v(new THREE.Vector2(1 / w, 1 / h)), uRadius: v(4), uSharp: v(1) });
+    p.kuwa = pass(KUWA, { uA: v(t.bg.textures[0]), uGeo: v(t.bg.textures[1]), uTexel: v(new THREE.Vector2(1 / w, 1 / h)), uRadius: v(4), uSharp: v(1) });
     p.streak = pass(STREAK, { uA: v(t.paint.texture), uDir: v(new THREE.Vector2()), uRadial: v(new THREE.Vector3(0.5, 0.5, 0)), uSeed: v(0) });
     p.blur = pass(BLUR, { uA: v(null), uStep: v(new THREE.Vector2()), uSigma: v(3) });
     p.comp = pass(COMP, { uBg: v(null), uBgSoft: v(t.softA.texture), uBgGeo: v(t.bg.textures[1]), uBgGlow: v(t.bg.textures[2]), uCel: v(t.cel1.textures[0]), uCelB: v(t.cel1.textures[1]), uCelSoft: v(t.celSoft.texture), uFx: v(t.fx.texture), uCast: v(hex(0x707090)), uCastOn: v(1), uFocus: v(new THREE.Vector3()), uCelBlur: v(0), uTexel: v(new THREE.Vector2(1 / w, 1 / h)), uBgLine: v(0), uInk: v(hex(0x1a1420)) }, 2);
@@ -404,7 +429,7 @@ export class Stage {
     p.up = pass(UP, { uA: v(null), uB: v(null), uTexel: v(new THREE.Vector2()), uK: v(1) });
     p.copy = pass(COPY, { uA: v(null) });
     p.final = pass(FINAL, {
-      uA: v(t.comp.textures[0]), uBloom: v(this.chain[0]!.texture), uSoft: v(this.soft[2]!.texture), uOver: v(this.over), uBloomK: v(0.5), uDiff: v(0.2), uSat: v(1), uGamma: v(1), uContrast: v(0), uVig: v(0.2), uGrain: v(0.02), uSeed: v(0), uImpact: v(0), uImpactA: v(hex(0xffffff)), uImpactB: v(hex(0)), uFade: v(0), uFadeColor: v(hex(0)), uOverOn: v(0), uAspect: v(w / h), uCa: v(0), uGain: v(hex(0xffffff)), uLift: v(hex(0)), uPara1: v(new THREE.Vector4()), uPara2: v(new THREE.Vector4()), uParaDir: v(new THREE.Vector4()), uShift: v(new THREE.Vector2()), uZoom: v(1), uRoll: v(0),
+      uA: v(t.comp.textures[0]), uBloom: v(this.chain[0]!.texture), uSoft: v(this.soft[2]!.texture), uOver: v(this.over), uFilm: v(filmGrain()), uFrame: v(new THREE.Vector2()), uBloomK: v(0.5), uDiff: v(0.2), uSat: v(1), uGamma: v(1), uContrast: v(0), uVig: v(0.2), uGrain: v(0.02), uImpact: v(0), uImpactA: v(hex(0xffffff)), uImpactB: v(hex(0)), uFade: v(0), uFadeColor: v(hex(0)), uOverOn: v(0), uAspect: v(w / h), uCa: v(0), uGain: v(hex(0xffffff)), uLift: v(hex(0)), uPara1: v(new THREE.Vector4()), uPara2: v(new THREE.Vector4()), uParaDir: v(new THREE.Vector4()), uShift: v(new THREE.Vector2()), uZoom: v(1), uRoll: v(0),
     });
     this.depth = new THREE.ShaderMaterial({
       vertexShader: `#include <common>\n#include <skinning_pars_vertex>\nvarying float vZ;void main(){vec3 transformed=position;vec3 objectNormal=normal;\n#include <skinbase_vertex>\n#include <skinning_vertex>\nmat4 world=modelMatrix;\n#ifdef USE_INSTANCING\nworld=modelMatrix*instanceMatrix;\n#endif\ngl_Position=projectionMatrix*viewMatrix*world*vec4(transformed,1.);vZ=gl_Position.z/gl_Position.w*.5+.5;}`,
@@ -540,7 +565,7 @@ export class Stage {
     f.uContrast!.value = k.contrast;
     f.uVig!.value = k.vig;
     f.uGrain!.value = k.grain;
-    f.uSeed!.value = (seed % 240) + 1;
+    f.uFrame!.value.set((seed * 193) % 512, (seed * 331) % 512);
     f.uImpact!.value = k.impact;
     v3(f.uImpactA!, k.impactA);
     v3(f.uImpactB!, k.impactB);

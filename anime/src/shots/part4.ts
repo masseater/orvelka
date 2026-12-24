@@ -98,8 +98,14 @@ export const part4: Reel = (w) => {
         first(0);
         w.arena.cheer(1, t * 1.9);
         const m = on(t, 0, 3.4);
-        w.cam(50, [8 - m * 3, 16.9 + m * 0.4, 80.6], [2, 5.5 + m * 3.5, 0]);
-        w.shade([4, 12, 72], 16);
+        w.cam(50, [8 - m * 3, 16.75 + m * 0.1, 80.6], [2, 5.5 + m * 2.2, 0]);
+        w.prop("neighbours", "cel", () => w.arena.neighbours());
+        w.arena.seat(stage.camera.position, 7, 1.25, 0x3a1a34, 0.25);
+        w.act(calm(over(P.stand!, { at: [1.6, 0, 26], yaw: 180 }), t), "sharp");
+        bunny(w, [-2.4, 0, 26.6], 180, t, { run: 0 });
+        w.foe("fire", breathe(over(P.stand!, { at: [-2.6, 0, -18], yaw: 4 }), t));
+        w.foe("guard", breathe(over(P.stand!, { at: [2.4, 0, -18.4], yaw: -4 }), t + 0.7));
+        w.shade([4, 6, 54], 40);
         stage.look.near = 26;
         stage.look.bgBlur = 0;
       },

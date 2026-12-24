@@ -74,7 +74,7 @@ attribute vec3 aDecal;
 #endif
 #ifdef TINTED
 attribute vec3 aTint;
-varying vec3 vTint;
+flat varying vec3 vTint;
 #endif
 varying vec3 vWorld;
 varying vec3 vNorm;
@@ -142,7 +142,7 @@ varying float vDepth;
 flat varying float vMat;
 flat varying float vBone;
 #ifdef TINTED
-varying vec3 vTint;
+flat varying vec3 vTint;
 #endif
 uniform vec3 uSun,uKey,uAmb,uRimDir,uSky,uGround;
 uniform vec4 uRim,uBounce,uFog;
@@ -285,7 +285,11 @@ void main(){
   c=mix(c,uFlashColor,uFlash);
   vec3 nv=normalize((viewMatrix*vec4(N,0.)).xyz);
   oColor=vec4(c,mix(1.,dropped,kind.w));
-  oGeo=vec4(octa(nv),vDepth,uObj*64.+(vMat+.5)/64.);
+  #ifdef CRISP
+    oGeo=vec4(octa(nv),vDepth,uObj*64.+.99);
+  #else
+    oGeo=vec4(octa(nv),vDepth,uObj*64.+(vMat+.5)/64.);
+  #endif
   oGlow=vec4(base*glow,uLineW);
 }
 `;
@@ -343,6 +347,7 @@ export interface MatOptions {
   wear?: number;
   dry?: boolean;
   tinted?: boolean;
+  crisp?: boolean;
 }
 
 export function material(o: MatOptions): THREE.ShaderMaterial {
@@ -353,7 +358,7 @@ export function material(o: MatOptions): THREE.ShaderMaterial {
     glslVersion: THREE.GLSL3,
     vertexShader: VERT.replace("VERTEX_HEAD", o.vhead ?? "").replace("VERTEX_BODY", o.vbody ?? ""),
     fragmentShader: HEAD + body,
-    defines: { ...(o.dressed === false ? {} : { DRESSED: 1 }), ...(o.tinted ? { TINTED: 1 } : {}) },
+    defines: { ...(o.dressed === false ? {} : { DRESSED: 1 }), ...(o.tinted ? { TINTED: 1 } : {}), ...(o.crisp ? { CRISP: 1 } : {}) },
     side: o.side ?? THREE.FrontSide,
     depthWrite: o.depthWrite ?? true,
     uniforms: {

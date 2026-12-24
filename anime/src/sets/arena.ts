@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { ball, box, cyl, merge, mesh, type V3 } from "../geom.ts";
 import { type Ink, dress, hex, light, material } from "../shade.ts";
+import { type P3, type Sdf, both, capsule, cutBy, egg, halfSpace, net, skinned, union } from "../soft.ts";
 import { board, paint, printed, seeded, sheet } from "./prop.ts";
 
 const ADS: [string, string, string, string][] = [
@@ -10,14 +11,14 @@ const ADS: [string, string, string, string][] = [
 ];
 
 const FIGURE = /* glsl */ `
-uniform float uCheer,uTurn,uBeat,uClear;uniform vec3 uTurnAt;
+uniform float uCheer,uTurn,uBeat,uClear,uReach;uniform vec3 uTurnAt;
 float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 `;
 const FIGURE_BODY = /* glsl */ `
   float id=hs(instanceMatrix[3].xz*1.37);
   float id2=hs(instanceMatrix[3].zx*2.11+3.);
   if(aMat>2.5){
-    float up=uCheer*smoothstep(.15,.5,id2)*(1.9+.35*sin(uBeat*6.2831853+id*.9));
+    float up=uCheer*smoothstep(.15,.5,id2)*(1.9+.35*sin(uBeat*6.2831853+id*.9))*uReach;
     float c0=cos(-up),s0=sin(-up);
     vec3 q=transformed-vec3(0.,.44,0.);
     q.yz=mat2(c0,s0,-s0,c0)*q.yz;
@@ -37,18 +38,27 @@ const FIGURE_BODY = /* glsl */ `
   if(distance(cameraPosition,instanceMatrix[3].xyz+vec3(0.,.4,0.))<uClear)transformed=vec3(0.);
 `;
 
-export function crowdMaterial(): THREE.ShaderMaterial {
+const LOCKS = `
+      if(vMat>1.5&&vMat<2.5){
+        float an=atan(vLocal.x,-vLocal.z-.02),wv=sin(an*17.)*.5+sin(an*41.+2.)*.3;
+        float strand=step(.47,abs(fract(an*4.6+.25*sin(vLocal.y*30.))-.5))*step(vLocal.y,.735+.012*wv);
+        float ring=step(abs(vLocal.y-.752-.004*wv),.007+.006*sin(an*17.+1.)*sin(an*5.));
+        base=mix(base,base*2.1+.07,ring);base=mix(base,shade*.8,strand);shade=mix(shade,shade*.6,strand);
+      }`;
+
+export function crowdMaterial(kind: "paint" | "cel" = "paint"): THREE.ShaderMaterial {
   return material({
-    kind: "paint", tinted: true,
+    kind, tinted: true,
     inks: { 0: { base: 0xffffff, shade: 0x9a92b4, extra: [0.5, 0, 1, 0.1] }, 1: { base: 0xf0c49c, shade: 0xb07a70, extra: [0.5, 0, 1, 0.05] }, 2: { base: 0x2c2630, shade: 0x1a1622, extra: [0.5, 0, 1, 0.1] }, 3: { base: 0xffffff, shade: 0x9a92b4, extra: [0.5, 0, 1, 0.1] }, 4: { base: 0xf0c49c, shade: 0xb07a70 } },
-    vhead: FIGURE, vbody: FIGURE_BODY,
+    vhead: FIGURE, vbody: FIGURE_BODY, head: "uniform vec4 uTone;",
     paint: `
       if(vMat>.5&&vMat<1.5||vMat>3.5){base=uBase[1];shade=uShade[1];
         if(vLocalN.z>.1&&vMat<1.5){vec2 fc=vec2(abs(vLocal.x)-.045,vLocal.y-.665);
           if(length(fc*vec2(1.,.72))<.017){base=vec3(.13,.09,.12);shade=base;}
           vec2 mc=vec2(vLocal.x,vLocal.y-.605);if(length(mc*vec2(.7,1.))<.016){base=vec3(.5,.18,.2);shade=base*.7;}}}
-      if(vMat>1.5&&vMat<2.5){float r=hash1(vTint.xy*9.1);vec3 hc=r<.6?vec3(.16,.14,.18):r<.8?vec3(.36,.24,.19):r<.92?vec3(.72,.72,.76):vec3(.75,.28,.24);base=hc;shade=hc*.6;}`,
-    uniforms: { uCheer: { value: 0 }, uTurn: { value: 0 }, uBeat: { value: 0 }, uClear: { value: 0 }, uTurnAt: { value: new THREE.Vector3() } },
+      if(vMat>1.5&&vMat<2.5){float r=hash1(vTint.xy*9.1);vec3 hc=r<.6?vec3(.16,.14,.18):r<.8?vec3(.36,.24,.19):r<.92?vec3(.72,.72,.76):vec3(.75,.28,.24);base=hc;shade=hc*.6;}${kind === "cel" ? LOCKS : ""}
+      base=mix(base,uTone.rgb,uTone.a);shade=mix(shade,uTone.rgb*.55,uTone.a);`,
+    uniforms: { uCheer: { value: 0 }, uTurn: { value: 0 }, uBeat: { value: 0 }, uClear: { value: 0 }, uReach: { value: 1 }, uTone: { value: new THREE.Vector4(0, 0, 0, 0) }, uTurnAt: { value: new THREE.Vector3() } },
   });
 }
 
@@ -62,12 +72,45 @@ export function figure(): THREE.BufferGeometry {
   ]);
 }
 
+export function spectator(kind: number): THREE.BufferGeometry {
+  const solid = (f: Sdf, lo: P3, hi: P3, h: number): THREE.BufferGeometry => skinned(net(f, lo, hi, h), 0, () => [[0, 1]]);
+  const skull = egg([0, 0.665, 0.008], [0.118, 0.132, 0.122]);
+  const torso = union(0.09, egg([0, 0.455, -0.005], [0.2, 0.075, 0.1]), egg([0, 0.3, 0], [0.175, 0.24, 0.125]), egg([0, 0.545, -0.012], [0.07, 0.035, 0.066]));
+  const head = union(0.012, skull, capsule([0, 0.5, -0.01], [0, 0.6, -0.006], 0.052, 0.048), egg([0.118, 0.65, 0], [0.016, 0.032, 0.024]), egg([-0.118, 0.65, 0], [0.016, 0.032, 0.024]));
+  const shell = egg([0, 0.69, -0.012], [0.136, 0.134, 0.142]);
+  const tufts = Array.from({ length: 11 }, (_, i): Sdf => {
+    const a = i * 2.4, r = 0.03 + 0.012 * (i % 3), y = 0.79 - 0.012 * i;
+    return capsule([Math.sin(a) * 0.05, y - 0.02, Math.cos(a) * 0.05 - 0.02], [Math.sin(a + 0.35) * 0.142, y - 0.085 + 0.02 * (i % 2), Math.cos(a + 0.35) * 0.142 - 0.02], r, 0.007);
+  });
+  const crop = both(union(0.03, shell, ...tufts), halfSpace(0, -1, 0.62, -0.648), 0.012);
+  const bob = cutBy(union(0.05, egg([0, 0.695, -0.016], [0.142, 0.138, 0.148]), egg([0, 0.59, -0.045], [0.14, 0.1, 0.1])), egg([0, 0.62, 0.13], [0.096, 0.11, 0.09]), 0.02);
+  const nape = both(egg([0, 0.675, -0.012], [0.128, 0.128, 0.134]), halfSpace(0, -1, 0.62, -0.638), 0.01);
+  const dome = both(egg([0, 0.705, -0.006], [0.142, 0.128, 0.148]), halfSpace(0, -1, 0.1, -0.7), 0.01);
+  const brim = both(both(egg([0, 0.712, 0.14], [0.105, 0.05, 0.11]), halfSpace(0, 1, 0.12, 0.742), 0.006), halfSpace(0, -1, -0.12, -0.742 + 0.016), 0.006);
+  const arm = (s: number): Sdf => union(0.03, capsule([s * 0.19, 0.44, 0.0], [s * 0.232, 0.27, 0.018], 0.056, 0.047), capsule([s * 0.232, 0.27, 0.018], [s * 0.222, 0.115, 0.036], 0.047, 0.04));
+  const fist = (s: number): Sdf => union(0.012, egg([s * 0.222, 0.062, 0.042], [0.036, 0.046, 0.046]), ...[-0.024, -0.008, 0.008, 0.024].map((z): Sdf => egg([s * 0.204, 0.036, 0.044 + z], [0.026, 0.02, 0.0095])), capsule([s * 0.2, 0.075, 0.08], [s * 0.19, 0.045, 0.062], 0.012, 0.01));
+  return merge([
+    { g: solid(torso, [-0.24, 0.02, -0.16], [0.24, 0.62, 0.16], 0.016), m: 0 },
+    { g: box(0.36, 0.16, 0.46, 0.05), m: 0, at: [0, 0.08, 0.16] },
+    { g: solid(head, [-0.15, 0.48, -0.15], [0.15, 0.82, 0.15], 0.011), m: 1 },
+    ...(kind === 2 ? [{ g: solid(nape, [-0.15, 0.52, -0.16], [0.15, 0.82, 0.14], 0.012), m: 2 }, { g: solid(union(0.006, dome, brim), [-0.17, 0.64, -0.17], [0.17, 0.85, 0.28], 0.011), m: 0 }] : [{ g: solid(kind ? bob : crop, [-0.2, 0.46, -0.2], [0.2, 0.86, 0.17], 0.0105), m: 2 }]),
+    ...[1, -1].flatMap((s) => {
+      const side = (a: number, b: number): [number, number] => (s > 0 ? [a, b] : [-b, -a]);
+      const [x0, x1] = side(0.11, 0.31), [h0, h1] = side(0.16, 0.28);
+      return [{ g: solid(arm(s), [x0, 0.05, -0.08], [x1, 0.52, 0.1], 0.013), m: 3 }, { g: solid(fist(s), [h0, -0.01, -0.02], [h1, 0.13, 0.11], 0.0075), m: 4 }];
+    }),
+  ]);
+}
+
 const WEAR = [0x3c4a6a, 0x6a3b44, 0x3f5b4c, 0xd8d2c4, 0x2a2a34, 0x8a6a4a, 0x9a3f3a, 0x55607a, 0xb8925a, 0x474055, 0xe0b04a, 0x6f8aa8, 0x7a7f86];
 
 export class Arena {
   readonly group = new THREE.Group();
   readonly crowdMat = crowdMaterial();
   readonly crowd: THREE.InstancedMesh;
+  private readonly closeMat = crowdMaterial("cel");
+  private close: THREE.InstancedMesh[] = [];
+  private spots: { m: THREE.Matrix4; c: THREE.Vector3 }[] = [];
   readonly screen: THREE.CanvasTexture;
   readonly screenCanvas: HTMLCanvasElement;
   readonly screenMat: THREE.ShaderMaterial;
@@ -171,6 +214,7 @@ export class Arena {
       const m = new THREE.Matrix4().compose(new THREE.Vector3(s.at[0], s.at[1], s.at[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, s.yaw + (v - 0.5) * 0.5, 0)), new THREE.Vector3(1, 1, 1).multiplyScalar(0.98 + t * 0.2));
       spots.push({ m, c: hex(WEAR[Math.floor(q * WEAR.length)]!).multiplyScalar(0.85 + t * 0.3) });
     }
+    this.spots = spots;
     const fg = figure();
     const tint = new Float32Array(spots.length * 3);
     this.crowd = new THREE.InstancedMesh(fg, this.crowdMat, spots.length);
@@ -205,7 +249,7 @@ export class Arena {
     this.screenCanvas.height = 800;
     this.screen = new THREE.CanvasTexture(this.screenCanvas);
     this.screen.anisotropy = 8;
-    this.screen.minFilter = THREE.LinearFilter;
+    this.screen.minFilter = THREE.LinearMipmapLinearFilter;
     this.screenMat = printed(this.screen, { glow: 0.55 });
     const sc = new THREE.Group();
     sc.add(mesh(merge([{ g: box(38, 20, 2.4, 0.4), m: 1 }, { g: box(1.6, 16, 1.6), m: 1, at: [-13, -16, 0] }, { g: box(1.6, 16, 1.6), m: 1, at: [13, -16, 0] }, { g: box(40, 1.2, 3), m: 3, at: [0, 10.4, 0] }]), cm, false));
@@ -240,6 +284,44 @@ export class Arena {
     u.uTurn!.value = turn;
     u.uClear!.value = clear;
     if (at) u.uTurnAt!.value.copy(at);
+  }
+
+  neighbours(): THREE.Group {
+    const g = new THREE.Group();
+    this.close = [0, 1, 2].map((kind) => {
+      const f = spectator(kind), m = new THREE.InstancedMesh(f, this.closeMat, 64);
+      f.setAttribute("aTint", new THREE.InstancedBufferAttribute(new Float32Array(64 * 3), 3));
+      m.frustumCulled = false;
+      g.add(m);
+      return m;
+    });
+    this.closeMat.uniforms.uPartLines!.value = 0;
+    return g;
+  }
+
+  seat(eye: THREE.Vector3, r: number, skip = 0, tone = 0x2a1726, k = 0): void {
+    const from = this.crowdMat.uniforms, to = this.closeMat.uniforms;
+    for (const key of ["uCheer", "uBeat", "uTurn"]) to[key]!.value = from[key]!.value;
+    to.uTurnAt!.value.copy(from.uTurnAt!.value);
+    to.uReach!.value = 1.32;
+    const c = hex(tone);
+    to.uTone!.value.set(c.x, c.y, c.z, k);
+    from.uClear!.value = r;
+    const n = [0, 0, 0], p = new THREE.Vector3();
+    this.spots.forEach((s, i) => {
+      p.setFromMatrixPosition(s.m).y += 0.4;
+      const kind = (i * 7) % 5 < 2 ? 0 : (i * 7) % 5 < 4 ? 1 : 2, m = this.close[kind]!;
+      const d = p.distanceTo(eye);
+      if (d >= r || d < skip || n[kind]! >= 64) return;
+      m.setMatrixAt(n[kind]!, s.m);
+      (m.geometry.getAttribute("aTint") as THREE.InstancedBufferAttribute).setXYZ(n[kind]!, s.c.x, s.c.y, s.c.z);
+      n[kind]!++;
+    });
+    this.close.forEach((m, i) => {
+      m.count = n[i]!;
+      m.instanceMatrix.needsUpdate = true;
+      m.geometry.getAttribute("aTint")!.needsUpdate = true;
+    });
   }
 
   show(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): void {
