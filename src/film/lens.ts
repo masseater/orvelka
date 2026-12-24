@@ -7,13 +7,12 @@ import type { Place } from "./place.ts";
 const RAD = Math.PI / 180;
 const ASPECT = 16 / 9;
 const SAFE = { left: -0.88, right: 0.88, low: -0.6, high: 0.66 } as const;
-const HOLD = 16;
+const HOLD = 11;
 const EVERY = 5;
 const ANGLES = [38, 52, 66, 80, 94, 108, 122, 138] as const;
 const PITCHES = [2, 8, 18, 32] as const;
 const FOVS = [34, 46] as const;
 const CLEAR = 2.6;
-const NEAREST = 0.6;
 const GUEST = 70;
 
 export type Vec = readonly [number, number, number];
@@ -189,5 +188,3 @@ export function choose(track: Track, place: Place, stage: Stage, sun: readonly [
   }
   return top!;
 }
-
-export { NEAREST };

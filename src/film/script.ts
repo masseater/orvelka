@@ -22,8 +22,8 @@ const cuts = (m: Move): boolean => strikes(cardOf(m.id));
 const swings = (c: MoveCard): boolean => trunk(c.key) === "melee";
 const cardsOf = (machine: number): MoveCard[] => [...CARDS.values()].filter((c) => c.machine === machine);
 
-function root(cast: Casting, spot: Spot, apart: number, tune: (w: World) => void = () => {}, whole = false): Bout {
-  const w = setting(cast, spot, apart, whole);
+function root(cast: Casting, spot: Spot, apart: number, tune: (w: World) => void = () => {}): Bout {
+  const w = setting(cast, spot, apart);
   tune(w);
   const b = new Bout(w, squirm);
   b.wait(LEAD);
@@ -90,7 +90,7 @@ function combos(cast: Casting, spot: Spot, shown: Set<string>): Cut[] {
   const near = REACH.map((d) => root(cast, spot, d));
   add(best(near, { shown, used, first: cuts, need: (b) => b.moves.some((m) => m.by === "step"), long: 190 }));
   if (cardsOf(cast.machines[HERO]).some((c) => c.weapon === "chargeShot")) {
-    const held = REACH.map((d) => root(cast, spot, d, (w) => { primed(w, "shot"); }, true));
+    const held = REACH.map((d) => root({ ...cast, whole: true }, spot, d, (w) => { primed(w, "shot"); }));
     add(best(held, { shown, used, first: cuts, need: (b) => b.moves.some((m) => m.by === "cut"), long: 190 }), true);
   }
   return out;
@@ -144,11 +144,11 @@ function finale(cast: Casting, spot: Spot, shown: Set<string>): Cut[] {
   return b ? [cutOf("super", b, shown)] : [];
 }
 
-export function castOf(hero: number, foe: number, stage: number): Casting {
+export function castOf(hero: number, foe: number, stage: number, whole = false): Casting {
   const mate = [0, 1, 2].find((m) => m !== hero && m !== foe)!;
   const own = cardsOf(hero);
   const burst: BurstId = own.filter(strikes).length > own.length / 2 ? 0 : 1;
-  return { stage, machines: [hero, mate, foe, mate], burst };
+  return { stage, machines: [hero, mate, foe, mate], burst, whole };
 }
 
 export function screenplay(cast: Casting, [here, there]: readonly [Spot, Spot]): Cut[] {

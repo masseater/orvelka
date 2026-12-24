@@ -62,6 +62,7 @@ export interface Casting {
   stage: number;
   machines: readonly [number, number, number, number];
   burst: BurstId;
+  whole: boolean;
 }
 
 export function stand(w: World, slot: number, { x, z, yaw }: Spot): Fighter {
@@ -69,7 +70,8 @@ export function stand(w: World, slot: number, { x, z, yaw }: Spot): Fighter {
 }
 
 const BESIDE = [[MATE, -34, -52], [3, 150, 60]] as const;
-export function setting({ stage, machines, burst }: Casting, spot: Spot, apart: number, whole = false): World {
+
+export function setting({ stage, machines, burst, whole }: Casting, spot: Spot, apart: number): World {
   const w = createWorld({ stage, seed: 5, training: true, slots: machines.map((machine) => ({ machine, burst })) });
   const [s, k] = [Math.sin(spot.yaw), Math.cos(spot.yaw)];
   for (const [slot, ahead, aside] of BESIDE) {

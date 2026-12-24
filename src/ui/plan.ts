@@ -83,7 +83,7 @@ function button(key: string): string {
   const [base, lever] = key.split(".") as [string, string?];
   return `${lever ? (LEAN[lever] ?? "") : ""}${PRESS[base]}`;
 }
-export const callOf = ({ fork, key }: Arm): string => (fork ? hand(fork) : button(key));
+export const callOf = ({ fork, key }: Pick<Arm, "fork" | "key">): string => (fork ? hand(fork) : button(key));
 
 function formsIn(m: MachineSpec, a: Arm, { modes, until }: Link): string {
   if (modes.length === a.modes.length) return "";

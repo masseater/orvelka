@@ -34,16 +34,17 @@ function measure(cut: Cut, beat: number): { beats: number; from: number } {
 
 export const beatOf = ({ bar }: Score): number => (bar / 4) * FPS;
 
-export function edit(cuts: readonly Cut[], score: Score): Shot[] {
+export function edit(cuts: readonly Cut[], score: Score, only: readonly string[] = []): Shot[] {
   const beat = beatOf(score);
-  const list: Omit<Shot, "at" | "frames">[] = [
+  const whole: Omit<Shot, "at" | "frames">[] = [
     { kind: "enter", cut: null, beats: ENTER.beats, from: 0 },
     ...FACES.map((beats, i) => ({ kind: "face" as const, cut: null, beats, from: Math.round((ENTER.beats + i * beats) * beat) })),
     ...cuts.map((cut) => ({ kind: cut.kind, cut, ...measure(cut, beat) })),
     { kind: "win", cut: null, beats: WIN, from: 0 },
   ];
-  const turn = list.findIndex((s) => s.kind === "combo");
-  if (turn > 0 && list.slice(0, turn).reduce((n, s) => n + s.beats, 0) % 4) list[turn - 1]!.beats += 2;
+  const turn = whole.findIndex((s) => s.kind === "combo");
+  if (turn > 0 && whole.slice(0, turn).reduce((n, s) => n + s.beats, 0) % 4) whole[turn - 1]!.beats += 2;
+  const list = only.length ? whole.filter((s) => only.some((q) => q === s.kind || s.cut?.heads.includes(q))) : whole;
   let sum = 0;
   return list.map((s) => {
     const at = Math.round(sum * beat);

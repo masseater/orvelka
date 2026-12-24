@@ -5,7 +5,8 @@ import { load, refine } from "../mech/index.ts";
 import { stock } from "../mech/munition.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { STAGES } from "../sim/stage.ts";
-import { type World, bySlot } from "../sim/state.ts";
+import { setState } from "../sim/hit.ts";
+import { ST, type World, bySlot } from "../sim/state.ts";
 import { cloneWorld, stepWorld } from "../sim/world.ts";
 import { MACHINES } from "../tuning.ts";
 import { Hud } from "../ui/hud.ts";
@@ -18,7 +19,7 @@ import { plumes } from "../view/plume.ts";
 import { quarry } from "../view/quarry.ts";
 import type { Playing } from "../view/shows.ts";
 import { LOOKS } from "../view/stagebuild.ts";
-import { FOE, HERO, MATE, type Spot, setting } from "./bout.ts";
+import { type Casting, FOE, HERO, MATE, type Spot, setting } from "./bout.ts";
 import { ENTER, type Score, type Shot, beatOf, edit } from "./edit.ts";
 import { type Choice, type Pose, type Size, choose, follow } from "./lens.ts";
 import { type Place, placesOf } from "./place.ts";
@@ -34,11 +35,13 @@ export interface Order {
   quality: Quality;
   gl: boolean;
   game: boolean;
+  only: readonly string[];
 }
 
 const BROAD = 8;
 const WIPE = 34;
 const ALONE = 0.42;
+const GONE = 1e9;
 
 const canvas = (): HTMLCanvasElement => Object.assign(document.createElement("canvas"), { width: WIDE, height: TALL });
 const takeOf = ({ eye, look, fov }: Pose): Take => ({ eye: new Vector3(...eye), look: new Vector3(...look), fov, roll: 0 });
@@ -61,8 +64,8 @@ export class Reel {
   private now = -1;
 
   static async open(order: Order): Promise<Reel> {
-    const { hero, foe, stage, quality, gl } = order;
-    const cast = castOf(hero, foe, stage);
+    const { hero, foe, stage, quality, gl, game } = order;
+    const cast = castOf(hero, foe, stage, game);
     const list = crew(cast.machines);
     await Promise.all([loadTypeface(), loadFaces(hero), stock(), plumes(), quarry(STAGES[stage]!), ...list.map((i) => load(MACHINES[i]!.id))]);
     await Promise.all(list.map((i) => refine(MACHINES[i]!.id)));
@@ -71,20 +74,20 @@ export class Reel {
     renderer.setSize(WIDE, TALL, false);
     const { sunDir } = LOOKS[STAGES[stage]!.id]!.sky;
     const [here, there] = placesOf(STAGES[stage]!, sunDir, 2);
-    const reel = new Reel(order, setting(cast, here!, 60), renderer.domElement, (w) => new BattleView(renderer, w, [{ slot: HERO, target: null }], quality), [here!, there ?? here!], sunDir);
+    const reel = new Reel(order, cast, setting(cast, here!, 60), renderer.domElement, (w) => new BattleView(renderer, w, [{ slot: HERO, target: null }], quality), [here!, there ?? here!], sunDir);
     await reel.view.rehearse();
     return reel;
   }
 
   readonly view: BattleView;
 
-  private constructor(private readonly order: Order, readonly world: World, private readonly screen: HTMLCanvasElement, show: (w: World) => BattleView, private readonly places: readonly [Place, Place], sun: readonly [number, number, number]) {
-    const { hero, foe, stage, score } = order;
+  private constructor(order: Order, private readonly cast: Casting, readonly world: World, private readonly screen: HTMLCanvasElement, show: (w: World) => BattleView, private readonly places: readonly [Place, Place], sun: readonly [number, number, number]) {
+    const { hero, score, only } = order;
     this.beat = beatOf(score);
     this.view = show(world);
     this.hud = new Hud(this.glass, HERO, 0);
     this.plates = new Plates(this.pen, MACHINES[hero]!);
-    this.shots = edit(screenplay(castOf(hero, foe, stage), places), score);
+    this.shots = edit(screenplay(cast, places), score, only);
     this.length = this.shots.at(-1)!.at + this.shots.at(-1)!.frames;
     const lit = Math.atan2(sun[0], sun[2]);
     this.side = this.places[0].side;
@@ -120,9 +123,9 @@ export class Reel {
     const { cut, from, kind } = shot;
     sound?.quiet();
     this.now = n;
-    if (kind === "face") return;
-    const start = cut ? cut.bout.start : setting(castOf(this.order.hero, this.order.foe, this.order.stage), this.stand, 60);
-    if (!cut) for (const f of start.fighters) if (f.slot !== HERO) Object.assign(f, { st: bySlot(start, MATE)!.st, sd: bySlot(start, MATE)!.sd });
+    if (kind === "face" && n > 0) return;
+    const start = cut ? cut.bout.start : setting({ ...this.cast, whole: false }, this.stand, 60);
+    if (!cut) setState(bySlot(start, FOE)!, ST.dead, GONE);
     Object.assign(world, cloneWorld(start));
     this.words = cut?.bout.words ?? [];
     this.play = null;

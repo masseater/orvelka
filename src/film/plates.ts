@@ -2,7 +2,7 @@ import { type ActionDef, CARDS, MACHINES, type MachineSpec, type MoveCard, deriv
 import { Brush } from "../ui/brush.ts";
 import type { Stroke } from "../ui/marks.ts";
 import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
-import { button, hand } from "../ui/plan.ts";
+import { callOf } from "../ui/plan.ts";
 import { SIGNS, signOf, trace } from "../ui/signs.ts";
 import type { Move } from "./bout.ts";
 import type { Shot } from "./edit.ts";
@@ -28,11 +28,7 @@ interface Chip {
   mark: readonly Stroke[];
 }
 
-const pressOf = (c: MoveCard): string => {
-  if (c.weapon === "super") return "A+B+C";
-  if (derived(c)) return hand(c.forks[0]!);
-  return button(c.key === "melee.d" ? "melee" : c.key);
-};
+const pressOf = (c: MoveCard): string => (c.weapon === "super" ? "A+B+C" : callOf({ fork: derived(c) ? c.forks[0]! : null, key: c.key === "melee.d" ? "melee" : c.key }));
 
 export function chipsOf({ bout, press }: Cut): Chip[] {
   const out: (Chip & { id: string })[] = [];
