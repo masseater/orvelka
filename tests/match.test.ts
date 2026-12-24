@@ -90,11 +90,12 @@ describe("CPU", () => {
     expect(count("skip", 1)).toBeGreaterThan(2);
     expect(count("charge", 3, "capstan.main.three")).toBeGreaterThan(2);
   });
-  test("ブーストが減ると、離れていても、ぴょん格で早く地面へ降りる", { timeout: 60000 }, () => {
+  test("ブーストが減ると、離れていても、ぴょん格で跳んで降り、当たらなければ着地の隙を横ステップで抜ける", { timeout: 60000 }, () => {
     const crew = ["halyard", "cutwater", "harpoon", "ballast"];
     const used = [0, 0, 0, 0];
-    let away = 0;
+    let [away, missed, stepped] = [0, 0, 0];
     for (const s of [0, 1, 2, 3, 4, 5]) {
+      const landed = [false, false, false, false];
       playMatch({ stage: s % 3, seed: 61 + s, slots: crew.map((id) => ({ machine: machineIndex(id), burst: (s % 4) as BurstId })) }, 4, (w) => {
         for (const e of w.events) {
           if (e.t !== "charge" || e.s !== `${crew[e.a]}.b`) continue;
@@ -102,10 +103,19 @@ describe("CPU", () => {
           const [f, t] = [bySlot(w, e.a)!, bySlot(w, aimedAt(bySlot(w, e.a)!))!];
           if (Math.hypot(f.x - t.x, f.z - t.z) > 60) away++;
         }
+        for (const f of w.fighters) {
+          const lies = f.act?.id === `${crew[f.slot]}.b` && f.grounded === 1 && f.mHits === 0;
+          if (landed[f.slot] && !lies && f.mHits === 0) {
+            missed++;
+            if (f.st === ST.step) stepped++;
+          }
+          landed[f.slot] = lies;
+        }
       });
     }
     crew.forEach((id, slot) => expect(used[slot], id).toBeGreaterThan(0));
     expect(away).toBeGreaterThan(2);
+    expect(stepped / missed).toBeGreaterThan(0.35);
   });
   test("盾で防げないプレッシャーは溜めを見て範囲の外へ離れ、狙い直すミサイルは突っ込む前に踏む。弱いほど遅れる", { timeout: 60000 }, () => {
     const caught = (level: number, id: string, dist: number, script: string, frames: number): number => MACHINES.filter((_, machine) => {

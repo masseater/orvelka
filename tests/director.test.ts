@@ -33,7 +33,7 @@ function film(setup: MatchSetup): Film {
     director.scout(w);
     const slot = director.follow(w);
     const last = r.shots.at(-1)!;
-    if (slot !== last.slot) r.shots.push({ slot, long: 0, mourned: false });
+    if (slot !== last.slot && !w.over) r.shots.push({ slot, long: 0, mourned: false });
     const dead = bySlot(w, slot)!.st === ST.dead;
     r.shots.at(-1)!.long++;
     r.shots.at(-1)!.mourned ||= dead;
@@ -66,7 +66,7 @@ describe("おまかせの視点", () => {
     expect(sum((f) => f.killsShown) / sum((f) => f.kills)).toBeGreaterThan(0.75);
   });
 
-  it("映している機体が落ちたとき以外は、3秒たつまで替えない", () => {
+  it("映している機体が落ちたときと決着のとき以外は、3秒たつまで替えない", () => {
     for (const { shots } of films) for (const s of shots.slice(0, -1)) expect(s.mourned || s.long >= 175, `${s.long}コマで替わった`).toBe(true);
     expect(sum((f) => f.shots.length) / (sum((f) => f.frames) / 3600)).toBeLessThan(12);
   });

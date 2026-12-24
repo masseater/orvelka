@@ -1,4 +1,4 @@
-import { type ActionDef, BURSTS, CMD, CPU, MACHINES, type MoveKey, SYSTEM, type Weights, actionsOf, formAfter, isMelee, runFor, trunk, weightsAt, type Fork, type Lever } from "../tuning.ts";
+import { type ActionDef, BURSTS, CMD, CPU, MACHINES, type MoveKey, SYSTEM, type Weights, actionsOf, formAfter, isMelee, leapFrames, runFor, trunk, weightsAt, type Fork, type Lever } from "../tuning.ts";
 import { beat, burstOpen, cutOpen, emptied, firesAt, forksNow, moveKey, routeLive, routeOpen } from "../sim/cancel.ts";
 import { dashCost, landingFrames, rushRate, stepShut } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
@@ -28,8 +28,9 @@ const STRAIGHT_DIRECTIONS = DIRECTIONS.filter(([x, y]) => !x || !y);
 const padOf = (x: X, y: Y, btn = 0): number => packPad({ x, y, btn });
 const isBehindCover = (w: Place, me: Fighter, foe: Foe): boolean => segmentHit(w.stage, me.x, me.y + 12, me.z, foe.x, foe.y + SYSTEM.body.center, foe.z) >= 0;
 const isInPlay = (f: Mate): boolean => f.st !== ST.dead && f.st !== ST.enter;
-const framesToHit = (play: Play, { foe, distance }: Scene): number => {
+const framesToHit = (play: Play, { foe, distance, above }: Scene): number => {
   const { brisk, loft } = SYSTEM.shot;
+  if (play.def.dive) return leapFrames(play.def, SYSTEM.melee.tall, above);
   const { framesToFire, speed, startsAhead } = limp(foe) ? play.atHelplessFoe : play;
   return play.lobSpeed && limp(foe) ? framesToFire - loft + Math.min(loft, Math.max(brisk, distance / play.lobSpeed)) : framesToFire + Math.max(0, distance - startsAhead) / speed;
 };
@@ -39,11 +40,20 @@ const lifeOf = (machine: number, hp: number): Life => ({ cost: MACHINES[machine]
 const shoots = ({ def }: Play): boolean => (def.spawns?.[0]?.shot.dmg ?? 0) > 0;
 const chargeShotOf = (me: Fighter): Play => PLAYS.get(spec(me).actions.chargeShot.id)!;
 const awaitsPress = ({ next, input }: Fighter): boolean => next !== 0 || (input.cmd !== CMD.none && input.cmdAge <= SYSTEM.input.buffer);
-const knockSpeedOf = (me: Fighter): number => {
-  const blow = stageOf(me) ?? me.act?.blow;
-  return blow?.hit === "knock" ? (blow.launch?.[0] ?? SYSTEM.react.push.knock) : 0;
+const leapLandsOn = (play: Play, me: Fighter, scene: Scene): boolean => {
+  const { foe, opening } = scene;
+  const { dive, blow } = play.def;
+  const arrival = framesToHit(play, scene) * scene.misreading;
+  if (opening ? arrival > opening.to : foe.st === ST.land) return false;
+  if (limp(foe)) return true;
+  const movesFor = opening?.isLanding ? Math.min(opening.from, arrival) : arrival;
+  const [dx, dz] = [foe.x - me.x, foe.z - me.z];
+  const l = Math.max(0.01, len2(dx, dz));
+  const ahead = (dive!.gap ?? SYSTEM.dive.gap) + ((foe.vx * dx + foe.vz * dz) / l) * movesFor;
+  const aside = (Math.abs(foe.vx * dz - foe.vz * dx) / l) * movesFor;
+  return len2(ahead, aside) <= blow!.reach && atan2(aside, ahead) <= blow!.arc;
 };
-const catchesUp = ({ dive, glide }: ActionDef, knockSpeed: number): boolean => dive === undefined || Math.max(dive.speed, glide?.speed ?? 0) >= knockSpeed;
+const hasMissed = ({ act, mHits, af, grounded }: Fighter): boolean => act?.blow !== undefined && mHits === 0 && (act.dive ? grounded === 1 && af > act.dive.from + 1 : af >= act.blow.start + act.blow.active);
 const repeat = (n: number, word: number): number[] => Array.from({ length: n }, () => word);
 const isStoppedByBarrier = (f: Fighter, yaw: number, x: number, z: number, at: number): boolean => {
   const b = f.act?.barrier;
@@ -92,6 +102,7 @@ interface Mind {
 interface Scene {
   foe: Foe;
   distance: number;
+  above: number;
   opening: Opening | null;
   misreading: number;
   redLock: boolean;
@@ -431,7 +442,7 @@ export class Cpu {
     const dx = foe.x - me.x;
     const dz = foe.z - me.z;
     return {
-      foe, distance: len3(dx, foe.y - me.y, dz), opening: openingOf(w, foe, me.slot), misreading: 1 + this.misreads(`timing ${foe.slot}.${foe.since}`), redLock: seen.own.redLock, own: seen.own, preferredNear: near * scale, preferredFar: far * scale, mate, mateInTrouble,
+      foe, distance: len3(dx, foe.y - me.y, dz), above: me.y - foe.y, opening: openingOf(w, foe, me.slot), misreading: 1 + this.misreads(`timing ${foe.slot}.${foe.since}`), redLock: seen.own.redLock, own: seen.own, preferredNear: near * scale, preferredFar: far * scale, mate, mateInTrouble,
       mateInWay: mate !== undefined && isInPlay(mate) && distanceFromPath(me, foe.x, foe.z, mate) < this.weights.shooting.clearOfMate && this.decides(`mate in way ${w.frame >> 5}`, this.skill.playsForTeam),
       underFire: isUnderFire(seen, me.slot, me.x, me.z), underGunfire: isUnderFire(seen, me.slot, me.x, me.z, false), foeIsClosing: isClosingIn(foe, me),
       chased: seen.foes.some((f) => f.target === me.slot && !f.untouchable && len2(f.x - me.x, f.z - me.z) < W.chasedWithin && isClosingIn(f, me)), watchedFromAfar: isWatched(seen, me, SYSTEM.fog.clear), watched: isWatched(seen, me), foeBehindCover: false,
@@ -587,6 +598,8 @@ export class Cpu {
     if (distance - speed * Math.max(0, melee.hitsIn) > melee.radius + W.meleeReachMargin) return undefined;
     const inFront = isInFront(me, axes, melee, W.inFrontCos);
     if (free) {
+      const leap = BOOK[me.machine]![me.mode]!.find(({ def }) => def.dive && me.boost > (def.cost ?? 0) * 1.1);
+      if (leap && melee.by === aimedAt(me) && melee.hitsIn >= W.leapsNoLaterThan && this.chordIsSettled(me) && this.decides(`leap over ${key}`, W.leapsOverMelee * skill.avoidsWaste)) return [this.perform(me, leap), ...this.mind.plannedPads];
       const beatsIt = ({ def, aim, near, far, armoredUntilHit, framesToFire }: Play): boolean => (def.counter ? melee.hitsIn <= def.counter.to - 10 : aim === "ward" && near < 20 && (armoredUntilHit || melee.hitsIn >= framesToFire) && distance - speed * framesToFire <= far * 0.8);
       const counter = BOOK[me.machine]![me.mode]!.find((play) => !play.charged && !play.def.evade && (inFront || play.hitsAllAround) && this.hasAmmo(me, play) && beatsIt(play));
       if (counter && this.decides(`counter ${key}`, W.countersMelee + skill.guards * W.countersMeleePerGuard)) return [this.perform(me, counter), ...this.mind.plannedPads];
@@ -785,6 +798,7 @@ export class Cpu {
     const greenShot = !scene.redLock && play.weapon === "main" && scene.distance >= play.near && scene.distance <= play.far * W.greenLockReach;
     if (foeIsDown || (!greenShot && (!inRange || !scene.redLock)) || (scene.foeBehindCover && !play.passesOverWalls) || this.leavesToMate(scene)) return 0;
     if (standsStill && scene.underFire && !staysProtected && !play.armoredUntilHit && this.decides(`stay mobile ${w.frame >> 5}`, skill.avoidsWaste)) return 0;
+    if (def.dive && !leapLandsOn(play, me, scene) && this.decides(`leap at mark ${w.frame >> 5}`, skill.avoidsWaste)) return 0;
     const isMeleeHit = def.blow !== undefined || def.assist?.[0]?.blow !== undefined;
     const armorHolds = scene.foe.armored && !isMeleeHit && !def.spawns?.[0]?.shot.unblockable;
     const whenStopped = (isMeleeHit ? scene.foe.counters : scene.foe.shielded && !play.passesOverWalls) ? W.intoShield : armorHolds ? (play.weapon === "main" ? W.mainIntoArmor : W.intoShield) : 1;
@@ -1003,7 +1017,14 @@ export class Cpu {
     }
     const fork = this.forkFromAction(w, me, scene, seen);
     if (fork !== undefined) return fork;
+    if (mind.followUp && hasMissed(me)) mind.followUp = "";
     if (mind.followUp) return this.doFollowUp(me, scene) ?? wait;
+    if (def.dive && me.af <= def.dive.from + 1) return wait;
+    if (def.dive && me.grounded && me.boost > SYSTEM.boost.step && !scene.opening && this.decides(`step off leap ${w.frame - me.af}`, this.weights.landing.stepsOffLeap)) {
+      mind.isLanding = true;
+      mind.landingTrick = "fall";
+      return this.stepAside(me);
+    }
     const open = scene.opening && !scene.opening.isLanding ? scene.opening : null;
     const chainsShots = burstOpen(me, "main");
     const chainsMelee = burstOpen(me, "melee");
@@ -1096,10 +1117,9 @@ export class Cpu {
     const forkButtons = forksNow(me).map((fork) => BUTTONS[fork.press]);
     for (const next of nextMovesFrom(me.machine, me.mode, me.burstLeft > 0, moveKey(me), me.mStage, me.boost)) if (!shotReleasesCharge || next.fork?.press !== "main") bag.push([() => this.takeNextMove(me, next), valueAfter(next.key, next.stage, next.stroke, next.boost)]);
     const meleeTurns = meleeTurnsFrom(me.machine, me.mode, moveKey(me), me.mStage);
-    const knockSpeed = knockSpeedOf(me);
     for (const play of BOOK[me.machine]![me.mode]!) {
       if (!play.charged && (forkButtons.includes(play.btn) || (shotReleasesCharge && play.btn === BTN.shot))) continue;
-      if (play.power <= 0 || play.aim === "setup" || !catchesUp(play.def, knockSpeed) || !this.hasAmmo(me, play) || scene.distance < play.near * 0.5 || (play.key === "melee.b" && !meleeTurns.includes("b")) || (play.charged ? play.btn !== BTN.shot || !this.isCharged(me, play.btn) || !this.chargeShotCuts(me) : !routeOpen(me, play.key) && (!untilFinish || !routeLive(me, play.key)))) continue;
+      if (play.power <= 0 || play.aim === "setup" || !this.hasAmmo(me, play) || scene.distance < play.near * 0.5 || (play.key === "melee.b" && !meleeTurns.includes("b")) || (play.charged ? play.btn !== BTN.shot || !this.isCharged(me, play.btn) || !this.chargeShotCuts(me) : !routeOpen(me, play.key) && (!untilFinish || !routeLive(me, play.key)))) continue;
       const open = play.charged || routeOpen(me, play.key);
       bag.push([() => (open ? this.perform(me, play) : NEUTRAL), valueAfter(play.key, 0, open ? strokeOf(play.def) : delayed(strokeOf(play.def), untilFinish), me.boost)]);
     }
@@ -1184,7 +1204,7 @@ export class Cpu {
     if (me.st === ST.ground || (me.st === ST.land && me.sd - me.sf <= W.pressBeforeLandingEnds)) return this.leaveGround(w, me, scene, seen);
     if (me.st === ST.step && me.sf >= mind.cutStepAt && this.chordIsSettled(me) && me.boost > 0) {
       const landing = mind.isLanding || me.boost < this.boostReserve(me);
-      return landing || this.random() < W.hopOutOfStep ? this.hopOutOfStep(me, landing) : this.dash(me);
+      if (!landing || !me.grounded) return landing || this.random() < W.hopOutOfStep ? this.hopOutOfStep(me, landing) : this.dash(me);
     }
     if (![ST.dash, ST.rise, ST.fall, ST.dashEnd, ST.stepEnd, ST.slide].some((st) => st === me.st)) return this.leverPad();
     if (!mind.isLanding) {
@@ -1335,9 +1355,9 @@ export class Cpu {
     const bag: Weighted<string> = [["fall", W.justFalls + W.justFallsPerWaste * (1 - avoidsWaste)]];
     if (!crawling && !scene.foe.untouchable && scene.redLock) {
       if (!this.isCharged(me, BTN.shot)) for (const play of book) if (this.shootsWhileFalling(me, play, scene)) bag.push([play.id, W.shootsThenFalls * avoidsWaste]);
-      const dive = book.find((play) => play.def.dive && !scene.foeIsPulsing && scene.distance < play.far * W.diveReach && me.boost > (play.def.cost ?? 0) * 1.1);
-      if (dive) bag.push([dive.id, W.divesAtFoe * character.style.melee * avoidsWaste]);
     }
+    const leap = book.find(({ def, framesToFire }) => def.dive && me.boost > (def.cost ?? 0) + framesToFire * SYSTEM.boost.stopActionDrain + SYSTEM.boost.step);
+    if (leap && !crawling && !scene.foeIsPulsing && scene.redLock) bag.push([leap.id, W.leapsFirst * avoidsWaste]);
     const pool = skip && book.find((play) => play.wornAs === "pool");
     if (pool && !ownPoolIsOut(scene) && !me.grounded && scene.watched && this.hasAmmo(me, pool)) bag.push([pool.id, W.pool * avoidsWaste]);
     if (me.boost > SYSTEM.boost.step * 1.2) bag.push(["step", W.stepsFirst * avoidsWaste]);
