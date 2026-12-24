@@ -11,6 +11,8 @@ const PACE = 8;
 const VENTS = 5;
 const SWEPT = 240;
 const COOL = 14;
+const RINGS = 4;
+const CREST: V = [3.6, 3.2, 2.6];
 
 const along = (a: V, d: V, k: number): V => [a[0] + d[0] * k, a[1] + d[1] * k, a[2] + d[2] * k];
 type Beam = Pick<Shot, "spec" | "team" | "age" | "length">;
@@ -45,6 +47,18 @@ export function pour(kit: Kit, stage: Stage, s: Beam, from: V, dir: V): void {
     if (i === 0) kit.debris([x, g + 0.5, z], 1, 1, g, { paint: kit.dust, size: 0.5, way: [side[0] * edge, 0.8, side[2] * edge] });
   }
   if (s.spec.life - age < COOL && age % 2) for (const k of [-1, 1]) kit.clouds.add({ at: from, vel: [side[0] * k * kit.r(0.5, 0.2), kit.r(0.5, 0.25), side[2] * k * kit.r(0.5, 0.2)], size: kit.r(2, 1.2), grow: 0.09, life: kit.r(58, 40), tint: [0.8, 0.77, 0.72], alpha: 0.6, drag: 0.93, from: 4, lift: 0.003 });
+}
+
+export function peal(kit: Kit, { team, age }: Pick<Beam, "team" | "age">, p: V, dir: V, r: number, power: number, floor: number): void {
+  if (power <= 0) return;
+  const [side, up] = frameOf(dir);
+  const gap = 1.5 + r * 0.4;
+  for (let i = Math.min(RINGS, 1 + age) - 1; i >= 0; i--) {
+    const wide = Math.max(0.34 + r * 0.05, floor * 0.9) * (1 - 0.14 * i);
+    const at = along(p, dir, -i * gap);
+    kit.loop(at, side, up, r * (1.1 - 0.17 * i), wide, kit.sides.tone(team, 1.25, 0.08), power * (1 - 0.16 * i));
+    if (i % 2 === 0) kit.loop(at, side, up, r * (1.1 - 0.17 * i), wide * 0.36, CREST, power * (0.95 - 0.2 * i));
+  }
 }
 
 export function loops(kit: Kit, s: Beam, from: V, dir: V, alpha: number, eye: { x: number; y: number; z: number }): void {

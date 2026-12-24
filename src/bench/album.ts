@@ -55,14 +55,15 @@ export class Album {
     this.pen = board.getContext("2d")!;
   }
 
-  async shoot(col: number, row: number, frame: () => void, note: string, { over, px = 13, at = [6, 14] }: { over?: (() => void) | undefined; px?: number; at?: readonly [number, number] } = {}): Promise<void> {
+  async shoot(col: number, row: number, frame: () => void, note: string, { over, corner, px = 13, at = [6, 14] }: { over?: (() => void) | undefined; corner?: (() => readonly [number, number]) | undefined; px?: number; at?: readonly [number, number] } = {}): Promise<void> {
     for (let k = this.warm ? 1 : 0; k < 2; k++) {
       await new Promise(requestAnimationFrame);
       frame();
     }
     this.warm = true;
     const { pen, w, h } = this, [x, y] = [col * w, row * h];
-    pen.drawImage(this.renderer.domElement, x, y, w, h);
+    if (corner) pen.drawImage(this.renderer.domElement, ...corner(), w, h, x, y, w, h);
+    else pen.drawImage(this.renderer.domElement, x, y, w, h);
     if (over) {
       over();
       pen.drawImage(this.layer, x, y);

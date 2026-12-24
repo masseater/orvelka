@@ -12,6 +12,7 @@ interface Burst {
 }
 
 const COUNT = 3;
+const APART = 14;
 export const REACH = 130;
 
 export class Flash extends PointLight {
@@ -72,7 +73,11 @@ export class Lamps {
 
   write(alpha: number): void {
     const force = (b: Burst): number => b.power * Math.max(0, 1 - (b.age - 1 + alpha) / b.life) ** 1.7;
-    const best = this.list.map((b) => ({ b, k: force(b) })).sort((a, b) => b.k - a.k);
+    const best: { b: Burst; k: number }[] = [];
+    for (const o of this.list.map((b) => ({ b, k: force(b) })).sort((a, b) => b.k - a.k)) {
+      if (best.length === COUNT) break;
+      if (best.every(({ b }) => Math.hypot(b.at[0] - o.b.at[0], b.at[1] - o.b.at[1], b.at[2] - o.b.at[2]) > APART)) best.push(o);
+    }
     this.flashes.forEach((f, i) => {
       const { b, k } = best[i] ?? {};
       f.shine(k ?? 0, b?.color, b?.at);

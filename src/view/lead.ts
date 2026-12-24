@@ -1,11 +1,15 @@
 import { type Bone, Matrix4, Quaternion, Vector3 } from "three/webgpu";
-import type { Fighter } from "../sim/state.ts";
+import { type Fighter, stageOf } from "../sim/state.ts";
 import type { Base, Body } from "./body.ts";
 import { clamp, ease, mix, settle } from "./keys.ts";
 import { type Side, chain } from "./limb.ts";
 
 export type Grasp = "fist" | "plug" | "maulX" | "maulZ" | "bow" | "beam" | "wall";
 export type Heft = Partial<Record<Side, Grasp>>;
+export interface Slung {
+  heft?: Heft | undefined;
+  sling?: readonly Side[] | undefined;
+}
 export interface Rim {
   bone: string;
   root: [number, number, number];
@@ -18,7 +22,7 @@ export interface Reacher {
   jut(side: Side): number;
   edge(side: Side): Rim | null;
 }
-type Spot = "belt" | "gone" | "sole" | "sky" | "R" | "L";
+type Spot = "belt" | "gone" | "sole" | "sky" | "foe" | "R" | "L";
 
 interface Place {
   at: Vector3;
@@ -39,6 +43,9 @@ interface Block {
   rate: number;
   from: Place;
   now: Place;
+  out: Vector3;
+  back: Vector3;
+  flown: boolean;
 }
 interface Limb {
   a: Vector3;
@@ -59,7 +66,10 @@ const DOWN = new Vector3(0, -1, 0);
 const X = new Vector3(1, 0, 0);
 const Z = new Vector3(0, 0, 1);
 const MOUTH = new Vector3(0, -5.25, 0.98);
-const RATE: Record<Spot, number> = { belt: 0.1, gone: 1, sole: 0.13, sky: 0.075, R: 0.14, L: 0.14 };
+const RATE: Record<Spot, number> = { belt: 0.1, gone: 1, sole: 0.13, sky: 0.075, foe: 1 / 6, R: 0.14, L: 0.14 };
+const AHEAD = new Vector3(0, 9, 15);
+const SHORT = 2.4;
+const BOW = 0.34;
 
 const place = (): Place => ({ at: new Vector3(), q: new Quaternion(), size: 1 });
 const copy = (a: Place, b: Place): void => {
@@ -84,6 +94,8 @@ export class Lead implements Reacher {
   private readonly hook: Vector3;
   private readonly held: Partial<Record<Side, number>> = {};
   private heft: Heft = {};
+  private sling: readonly Side[] = [];
+  private mark = AHEAD;
   private turn = 0;
   private turnV = 0;
   private goal = 0;
@@ -94,7 +106,7 @@ export class Lead implements Reacher {
     this.hook = body.rest["bobA"]!.clone();
     this.blocks = NAMES.map((n) => ({
       ring: bones[`weight${n}`]!, bob: bones[`bob${n}`]!, hook: new Vector3(), rush: new Vector3(), push: new Vector3(), way: DOWN.clone(), v: new Vector3(), local: DOWN.clone(),
-      spot: "belt", k: 1, rate: 1, from: place(), now: place(),
+      spot: "belt", k: 1, rate: 1, from: place(), now: place(), out: new Vector3(), back: new Vector3(), flown: false,
     }));
   }
 
@@ -127,12 +139,26 @@ export class Lead implements Reacher {
   edge(side: Side): Rim | null {
     const g = this.heft[side];
     if (!g || this.held[side] === undefined) return null;
+    if (g === "fist" && this.flying(this.blocks[this.held[side]]!)) return { bone: `@bob${NAMES[this.held[side]]!}`, root: [0, -2.3, -0.9], tip: [0, -0.1, 0.9] };
     if (g === "fist") return { bone: `@wrist${side}`, root: [0, -2.1, -1], tip: [0, -2.1, 1.15] };
     const gun = side === "R" ? "@gun" : "@gunL";
     return { bone: gun, root: [0, -3.2, 0.98], tip: [0, -5.8, 0.98] };
   }
 
-  tick(f: Fighter, heft: Heft | undefined, still: boolean): void {
+  get tethers(): readonly { side: Side; bob: string }[] {
+    return BOTH.flatMap((side) => {
+      const n = this.held[side];
+      return n !== undefined && this.flying(this.blocks[n]!) ? [{ side, bob: `@bob${NAMES[n]!}` }] : [];
+    });
+  }
+
+  private flying(o: Block): boolean {
+    return o.spot === "foe" || (o.flown && o.k < 1);
+  }
+
+  tick(f: Fighter, { heft, sling = [] }: Slung, mark: Vector3 | null, still: boolean): void {
+    this.sling = sling;
+    this.mark = mark ?? AHEAD;
     const parity = this.bear(f);
     if ((((this.goal % 2) + 2) % 2) !== parity) this.goal += this.goal + 1 - this.turn <= this.turn - this.goal + 1.001 ? 1 : -1;
     if (!this.born) Object.assign(this, { turn: parity, turnV: 0, goal: parity });
@@ -170,6 +196,8 @@ export class Lead implements Reacher {
   private plan(f: Fighter): Spot[] {
     const a = f.act;
     const home: Spot = f.mode === 2 ? "gone" : "belt";
+    const T = f.mPhase === 1 ? stageOf(f) : undefined;
+    if (T?.spawns) return NAMES.map(() => (f.af >= T.start + T.spawns![0]!.at && f.af < T.start + 9 ? "gone" : home));
     if (a?.id === "ballast.spshot.back") return NAMES.map((_, i) => (f.af >= a.start + ((3 - i) % 2) * 3 ? "gone" : "belt"));
     if (a?.dive) return NAMES.map(() => (f.af >= 2 && f.af < a.total - 14 ? "sole" : home));
     if (a?.id === "ballast.super") return NAMES.map((_, i) => (f.af < a.start - 7 + i * 1.6 ? "belt" : f.af < a.total - 18 ? "sky" : home));
@@ -178,7 +206,7 @@ export class Lead implements Reacher {
       const g = this.heft[s];
       const n = this.held[s];
       if (!g || n === undefined || (g === "fist" && f.mode === 2)) continue;
-      out[n] = g === "plug" && a && f.af >= a.start ? "gone" : s;
+      out[n] = g === "plug" && a && f.af >= a.start ? "gone" : this.sling.includes(s) ? "foe" : s;
     }
     return out;
   }
@@ -187,6 +215,8 @@ export class Lead implements Reacher {
     if (!this.born) Object.assign(o, { spot: to, k: 1 });
     if (o.spot === to) return;
     copy(o.from, o.now);
+    o.flown = o.spot === "foe";
+    o.back.copy(o.out);
     o.k = 0;
     o.rate = RATE[to];
     if (o.spot === "gone" || (o.spot === "sky" && o.now.size < 0.5)) {
@@ -318,16 +348,32 @@ export class Lead implements Reacher {
       belt.at.copy(this.hook).applyMatrix4(ring);
       belt.q.copy(turnOf(ring)).multiply(o.bob.quaternion);
       if (o.spot === "belt" && o.k >= 1) return copy(o.now, belt);
-      const to = o.spot === "belt" ? belt : o.spot === "gone" ? { ...belt, size: 0 } : o.spot === "sole" ? this.sole(i, root.matrix, floor) : o.spot === "sky" ? this.sky(o) : this.hand(o.spot);
+      const to = o.spot === "belt" ? belt : o.spot === "gone" ? { ...belt, size: 0 } : o.spot === "sole" ? this.sole(i, root.matrix, floor) : o.spot === "sky" ? this.sky(o) : o.spot === "foe" ? this.foe(o, root.matrix) : this.hand(o.spot);
       const u = o.spot === "sky" ? 1 : ease(o.k);
       const { at, q } = o.now;
-      at.copy(o.spot === "sky" ? to.at : around(o.from.at, to.at, u));
+      at.copy(o.spot === "sky" ? to.at : this.flying(o) ? this.fling(o, to.at, u, root.matrix) : around(o.from.at, to.at, u));
       q.copy(o.from.q).slerp(to.q, u);
       o.now.size = o.from.size < 0.5 ? to.size * ease(o.k * 3) : o.spot === "gone" ? 0 : to.size;
       const pose = new Matrix4().compose(at, q, new Vector3(1, 1, 1)).premultiply(ring.invert());
       pose.decompose(o.bob.position, o.bob.quaternion, new Vector3());
       o.bob.scale.setScalar(Math.max(0.0001, o.now.size));
     });
+  }
+
+  private foe(o: Block, root: Matrix4): Place {
+    const to = place();
+    to.at.copy(this.mark).addScaledVector(this.mark.clone().setY(0).normalize(), -SHORT).applyMatrix4(root.clone().invert());
+    to.q.copy(o.from.q).multiply(new Quaternion().setFromAxisAngle(X, 3 * o.k));
+    return to;
+  }
+
+  private fling(o: Block, to: Vector3, u: number, root: Matrix4): Vector3 {
+    const home = o.spot !== "foe";
+    const from = home ? o.back : o.from.at.clone().applyMatrix4(root);
+    const end = to.clone().applyMatrix4(root);
+    const near = this.sling.length > 1 && o.now.at.x < 0 ? -1 : 1;
+    o.out.lerpVectors(from, end, u).addScaledVector(X, (home ? -1 : near) * BOW * from.distanceTo(end) * Math.sin(u * Math.PI));
+    return o.out.clone().applyMatrix4(root.clone().invert());
   }
 
   private hand(s: Side): Place {

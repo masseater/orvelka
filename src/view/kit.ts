@@ -19,6 +19,9 @@ export const ASH: V = [0.3, 0.27, 0.25];
 export const EMBER: V = [7.5, 2.9, 0.62];
 export const SPUME: V = [0.9, 0.93, 0.94];
 export const SPARK: V = [8, 5.4, 2.4];
+export const BEHIND = 7;
+const CROWD = 16;
+const SPACED = 12;
 
 export interface Boom {
   stage: Stage;
@@ -51,6 +54,7 @@ export class Kit {
   readonly dust: V;
   shakes: Shake[] = [];
   private queue: { wait: number; run: () => void }[] = [];
+  private blasts: { at: V; age: number }[] = [];
   private seed = 7;
   private beat = 0;
 
@@ -85,6 +89,7 @@ export class Kit {
 
   tick(): void {
     this.beat++;
+    this.blasts = this.blasts.filter((b) => ++b.age < SPACED);
     this.shakes.length = 0;
     const due = this.queue.filter((q) => --q.wait <= 0);
     this.queue = this.queue.filter((q) => q.wait > 0);
@@ -123,6 +128,7 @@ export class Kit {
 
   clear(): void {
     this.queue = [];
+    this.blasts = [];
     this.clouds.clear();
     this.glows.clear();
     this.marks.clear();
@@ -224,9 +230,13 @@ export class Kit {
     const low = y - floor < R + 2.5;
     const lit = this.lit(o.stage, x, y, z);
     const soot = o.soot ?? 0.92;
-    this.lamps.flash([x, y + R * 0.7, z], [1, 0.6, 0.3], 10 * R * R * (o.force ?? 1), 13 + R);
-    this.glows.add(GLOW.star, { at, size: 1.9 * R, grow: 0.12 * R, color: [9, 7, 4.4], life: 5, hold: 0.7 });
-    this.glows.add(GLOW.orb, { at, size: 2.7 * R, color: [2.7, 1.1, 0.3], alpha: 0.75, life: 9, hold: 0.2 });
+    const over = Math.max(BEHIND, R * 0.9);
+    this.lamps.flash([x, y + over, z], [1, 0.6, 0.3], Math.min(10 * R * R, 7 * over * over) * (o.force ?? 1), 13 + R);
+    const front = -Math.max(BEHIND, R * 0.7);
+    const share = 1 / (1 + this.blasts.filter((b) => Math.hypot(b.at[0] - x, b.at[1] - y, b.at[2] - z) < CROWD).length);
+    this.blasts.push({ at, age: 0 });
+    this.glows.add(GLOW.star, { at, size: 2.1 * R, grow: 0.12 * R, color: [5, 3.8, 2.3], alpha: share, life: 4, hold: 0.7, front });
+    this.glows.add(GLOW.orb, { at, size: 2.9 * R, color: [1.5, 0.62, 0.16], alpha: 0.8 * share, life: 9, hold: 0.45, front });
     this.glows.add(GLOW.ring, { at, size: 0.9 * R, grow: 0.36 * R, color: [1.7, 1.25, 0.8], alpha: 0.42, life: 8, spin: 0, hold: 0.1 });
     const life = (28 + 2.7 * R) * long;
     this.clouds.add({ at, book: BOOK.blast, size: 1.28 * R, grow: 0.012 * R, life, tint: SOOT, alpha: soot, fire: 1.05, vel: [0, 0.03 * k, 0], lift: 0.0012, rush: 1.75, lit, spin: 0.004, tilt: 3 });

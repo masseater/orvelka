@@ -6,7 +6,7 @@ import { surfaceAt } from "../sim/stage.ts";
 import { type Fighter, ST, type World, aimedAt, alive } from "../sim/state.ts";
 import type { Base, Body } from "./body.ts";
 import { clamp, ease, mix, settle } from "./keys.ts";
-import type { Heft, Reacher, Rim } from "./lead.ts";
+import type { Heft, Reacher, Rim, Slung } from "./lead.ts";
 import { SIDE, type Side, chain } from "./limb.ts";
 import type { Pose } from "./pose.ts";
 import { MIGHT } from "./strike.ts";
@@ -32,6 +32,8 @@ interface Wing {
   shaft: Vector3;
   held: Quaternion;
   hull: Quaternion;
+  slung: boolean;
+  aside: number;
 }
 
 const BOTH = ["L", "R"] as const;
@@ -45,11 +47,16 @@ const OUTWARD = 0.34;
 const STATION = { wide: 30, high: 11, fore: 4 };
 const OUT = 1 / 14;
 const HOME = 1 / 12;
+const SLUNG = { out: 1 / 6, home: 1 / 8, short: 2.4, pinch: 1.35 };
 const NEAR = 9;
 const SLIDE = 1.5;
 const THROW = 4;
 const HULL = 3.5;
 
+const struck = (f: Fighter, foe: Fighter, aside: number): Vector3 => {
+  const at = new Vector3(foe.x, foe.y + 9, foe.z);
+  return at.addScaledVector(new Vector3(f.x, f.y + 10, f.z).sub(at).normalize().applyAxisAngle(UP, aside), SLUNG.short);
+};
 const turnOf = (m: Matrix4): Quaternion => new Quaternion().setFromRotationMatrix(m);
 
 function hulled(model: MechModel, name: string): Quaternion {
@@ -81,7 +88,7 @@ export class Floats implements Reacher {
     const { bones, model } = body.rig;
     this.list = BOTH.map((side) => ({
       side, bone: bones[`float${side}`]!, arm: bones[`elbow${side}`]!, screw: bones[`screw${side}`], pivot: body.rest[`float${side}`]!.clone(), mouth: new Vector3(...model.muzzles[`gun${side}`]!.at),
-      tilt: 0, rock: 0, rockV: 0, kick: 0, kickV: 0, k: 0, goal: new Vector3(), off: new Vector3(), v: new Vector3(), look: new Quaternion(), bank: 0, shaft: (body.rest[`screw${side}`] ?? UP).clone().normalize(), held: new Quaternion(), hull: hulled(model, `float${side}`),
+      tilt: 0, rock: 0, rockV: 0, kick: 0, kickV: 0, k: 0, goal: new Vector3(), off: new Vector3(), v: new Vector3(), look: new Quaternion(), bank: 0, shaft: (body.rest[`screw${side}`] ?? UP).clone().normalize(), held: new Quaternion(), slung: false, aside: 0, hull: hulled(model, `float${side}`),
     }));
   }
 
@@ -132,7 +139,7 @@ export class Floats implements Reacher {
     return f.af < a.start ? 18 : 18 + 2 * clamp((f.af - a.start) / 9, 0, 6);
   }
 
-  tick(w: World, f: Fighter, heft: Heft | undefined, { ahead, heat }: { ahead: number; heat: number }, still: boolean, jumped: boolean): void {
+  tick(w: World, f: Fighter, { heft, sling = [] }: Slung, { ahead, heat }: { ahead: number; heat: number }, still: boolean, jumped: boolean): void {
     this.heft = heft ?? {};
     this.docked = [];
     this.left = [];
@@ -146,18 +153,21 @@ export class Floats implements Reacher {
     this.pace = { ahead, vy: f.vy };
     for (const x of this.list) {
       const lag = x.side === "L" ? 0.88 : 1.12;
-      if (jumped) Object.assign(x, { rock: 0, rockV: 0, kick: 0, kickV: 0, k: +sent });
-      this.station(w, f, x, firing, still, jumped);
+      const out = sling.includes(x.side);
+      if (jumped) Object.assign(x, { rock: 0, rockV: 0, kick: 0, kickV: 0, k: +sent, slung: false });
+      if (out) Object.assign(x, { slung: true, aside: sling.length > 1 ? -SIDE[x.side] * SLUNG.pinch : 0 });
+      this.station(w, f, x, firing || x.slung, still, jumped);
       if (still) continue;
       x.rockV += clamp(da, -2.4, 2.4) * 0.85 * lag - clamp(dy, -2.4, 2.4) * 0.7 * lag;
       [x.rock, x.rockV] = settle(x.rock, x.rockV, 6.4 * lag, 0.24);
       x.rock = clamp(x.rock, -0.5, 0.5);
       [x.kick, x.kickV] = settle(x.kick, x.kickV, 15, 0.6);
       const was = x.k;
-      x.k = clamp(x.k + (sent ? OUT : -HOME), 0, 1);
+      x.k = clamp(x.k + (out ? SLUNG.out : sent ? OUT : x.slung ? -SLUNG.home : -HOME), 0, 1);
       if (!was && x.k > 0) this.left.push(x.side);
       if (was > 0 && !x.k) {
         this.docked.push(x.side);
+        x.slung = false;
         x.rockV -= 2.4;
         x.kickV += 9;
       }
@@ -187,7 +197,7 @@ export class Floats implements Reacher {
     const foe = w.fighters.find((o) => o.slot === aimedAt(f) && alive(o));
     const yaw = foe ? Math.atan2(foe.x - f.x, foe.z - f.z) : f.yaw;
     const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-    const mouth = new Vector3(...floatAt(w, f, [-SIDE[x.side] * this.wide, STATION.high, STATION.fore], { live: !!foe, x: foe?.x ?? 0, z: foe?.z ?? 0 }));
+    const mouth = x.slung && foe ? struck(f, foe, x.aside) : new Vector3(...floatAt(w, f, [-SIDE[x.side] * this.wide, STATION.high, STATION.fore], { live: !!foe, x: foe?.x ?? 0, z: foe?.z ?? 0 }));
     if (!firing) mouth.y = Math.max(mouth.y + 0.5 * Math.sin(this.t * 1.9 + SIDE[x.side]), surfaceAt(w.stage, mouth.x, mouth.z) + 4);
     const way = foe ? new Vector3(foe.x, foe.y + 9.5, foe.z).sub(mouth).normalize() : new Vector3(s, 0, c);
     const beam = w.shots.find((q) => !q.dead && q.owner === f.slot && q.spec.kind === "laser" && Math.hypot(q.x - mouth.x, q.z - mouth.z) < NEAR);

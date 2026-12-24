@@ -8,6 +8,7 @@ import { CARDS, type Look, type ShotSpec, isMelee } from "../tuning.ts";
 import type { Actor } from "./actor.ts";
 import { HAZY, type V, lin, pierce } from "./air.ts";
 import { SHAFT } from "./beams.ts";
+import { chain, slack } from "./chains.ts";
 import { eager, guard, loose, plates, shroud, strain } from "./cling.ts";
 import { GUEST, Marks, stamped } from "./contour.ts";
 import { ablaze, bonfire, smoke, smoulder } from "./fire.ts";
@@ -23,7 +24,7 @@ import { BOOK } from "./plume.ts";
 import { Shells } from "./pulse.ts";
 import { Pools, brim } from "./pools.ts";
 import { MOVES } from "./sun.ts";
-import { loops, pour } from "./torrent.ts";
+import { loops, peal, pour } from "./torrent.ts";
 import { breaker, spray } from "./wave.ts";
 
 export const JET: V = [1.0, 0.24, 0.02];
@@ -103,7 +104,8 @@ export class Volleys {
   private readonly pools: Pools;
   private readonly shells: Shells;
   private readonly mirages = new Map<number, Mirage>();
-  private fresh = false;
+  fresh = false;
+  private readonly props: { name: string; at: Vector3; q: Quaternion; size: number }[] = [];
   private readonly m = new Matrix4();
   private readonly q = new Quaternion();
   private readonly turn = new Quaternion();
@@ -385,6 +387,8 @@ export class Volleys {
     this.pools.frame(w.frame + alpha);
     this.shells.begin();
     for (const t of this.tracks.values()) this.draw(w, actors, t, alpha, eye, counts);
+    for (const { name, at, q, size } of this.props) this.put(counts, name, at, q, size);
+    this.props.length = 0;
     this.shells.end();
     this.fresh = false;
     for (const m of this.mirages.values()) if (!this.tracks.get(m.id)?.live) m.snuff();
@@ -412,6 +416,7 @@ export class Volleys {
       trails.add(pts, (k) => trace[0] + k * wide, tail, (k) => k * trace[3] * fade);
     }
     if (look === "pulse") return this.swell(w, t, floor, alpha);
+    if (look === "wave") return peal(this.kit, t, xyz(p), xyz(dir), reachOf({ spec, age: t.age + alpha }), fade * Math.min(1, (spec.life - t.age) / 10), floor);
     if (!t.live) return;
     const long = Math.min(LONG[look] ?? 0, t.age * speed);
     const tail: V = [p.x - dir.x * long, p.y - dir.y * long, p.z - dir.z * long];
@@ -442,28 +447,30 @@ export class Volleys {
     const mirage = spec.lure && this.mirages.get(t.owner);
     if (mirage) return this.stand(mirage, t, p, alpha, w.frame);
     if (!t.body) return;
-    const name = `${t.body}${t.team}`;
-    const mesh = this.solids[name]!;
-    const i = counts[name] ?? 0;
-    if (i >= MOST) return;
-    counts[name] = i + 1;
     if (LONG[look] && speed > STILL) {
       const wide = look === "spear" ? Math.max(0.55, floor * 0.75) : look === "needle" ? Math.max(0.38, floor * 0.75) : Math.max(look === "bolt" ? 0.68 : 0.46, floor * 0.8);
       beams.put(tail, xyz(p), wide, sides.tone(t.team, 1.1), SHAFT.bolt, 1, t.id * 0.137);
     }
     const scale = this.pose(w, actors, t, alpha, p, floor, r);
-    mesh.setMatrixAt(i, this.m.compose(p, this.q, this.s.setScalar(scale)));
+    this.put(counts, `${t.body}${t.team}`, p, this.q, scale);
+  }
+
+  prop(name: string, team: number, at: Vector3, q: Quaternion, size: number): void {
+    this.props.push({ name: `${name}${team}`, at, q, size });
+  }
+
+  private put(counts: Record<string, number>, name: string, at: Vector3, q: Quaternion, size: number): void {
+    const i = counts[name] ?? 0;
+    if (i >= MOST) return;
+    counts[name] = i + 1;
+    this.solids[name]!.setMatrixAt(i, this.m.compose(at, q, this.s.setScalar(size)));
   }
 
   private board(w: World, t: Track, p: Vector3, alpha: number, counts: Record<string, number>): void {
-    const name = `${t.body}${t.team}`;
     for (const { at, yaw, lean, size } of plates(t, w.frame, alpha, p)) {
-      const i = counts[name] ?? 0;
-      if (i >= MOST) return;
-      counts[name] = i + 1;
       this.upright(yaw);
       this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), lean));
-      this.solids[name]!.setMatrixAt(i, this.m.compose(at, this.q, this.s.setScalar(size)));
+      this.put(counts, `${t.body}${t.team}`, at, this.q, size);
     }
   }
 
@@ -680,10 +687,7 @@ export class Volleys {
     if (look === "hook") {
       const o = actors.find((a) => a.slot === t.owner);
       if (o) {
-        const h = o.point(o.rig.model.muzzles["palm"] ? "palm" : "@grapple");
-        const chain = Array.from({ length: 15 }, (_, k) => ({ x: h.x + (p.x - h.x) * (k / 14), y: h.y + (p.y - h.y) * (k / 14) - Math.sin((k / 14) * Math.PI) * 0.8 + (k % 2) * 0.18, z: h.z + (p.z - h.z) * (k / 14) }));
-        trails.add(chain, () => 0.62, [0.1, 0.07, 0.09], () => 1);
-        trails.add(chain, (u) => (Math.floor(u * 28) % 2 ? 0.42 : 0.2), [1.1, 0.95, 0.7], () => 1);
+        chain(this.kit, slack(o.point(o.rig.model.muzzles["palm"] ? "palm" : "@grapple"), p));
       }
       return 1.6;
     }

@@ -425,8 +425,9 @@ export class Body {
     const turn = sh.quaternion.setFromUnitVectors(w.clone().applyQuaternion(fold).add(e).normalize(), way);
     const elbow = e.clone().applyQuaternion(turn);
     elbow.addScaledVector(way, -elbow.dot(way));
-    const out = pole?.addScaledVector(way, -pole.dot(way));
-    if (elbow.lengthSq() > 1e-4) turn.premultiply(new Quaternion().setFromUnitVectors(elbow.normalize(), out && out.lengthSq() > 0.1 ? out.normalize() : elbowOf(way, SIDE[side])));
+    const out = pole ? pole.addScaledVector(way, -pole.dot(way)) : new Vector3();
+    out.addScaledVector(elbowOf(way, SIDE[side]), 0.5 * (1 - ease(out.length() / 0.8)));
+    if (elbow.lengthSq() > 1e-4) turn.premultiply(new Quaternion().setFromUnitVectors(elbow.normalize(), out.normalize()));
   }
 
   sprawl(floor: number, k: number, armed: Record<Side, boolean>, thick = 0): void {
@@ -540,12 +541,41 @@ export class Body {
   }
 
   moved(side: Side, solve: () => void): (k: number) => void {
-    const b = this.rig.bones;
-    const list = [b[`shoulder${side}`]!, b[`elbow${side}`]!, b[`wrist${side}`]!];
-    const from = list.map((o) => o.quaternion.clone());
+    const list = LIMB.map((n) => this.rig.bones[`${n}${side}`]!) as [Bone, Bone, Bone];
+    const [shoulder, elbow, wrist] = list;
+    const fore = (): Quaternion => shoulder.quaternion.clone().multiply(elbow.quaternion);
+    const held = (): { turns: Quaternion[]; crook: Vector3; hand: Vector3; palm: Quaternion } => {
+      const crook = elbow.position.clone().applyQuaternion(shoulder.quaternion);
+      return { turns: list.map((o) => o.quaternion.clone()), crook, hand: wrist.position.clone().applyQuaternion(fore()).add(crook), palm: fore().multiply(wrist.quaternion) };
+    };
+    const from = held();
     solve();
-    const to = list.map((o) => o.quaternion.clone());
-    return (k) => list.forEach((o, i) => o.quaternion.copy(from[i]!).slerp(to[i]!, k));
+    const to = held();
+    return (k) => {
+      list.forEach((o, i) => o.quaternion.copy(from.turns[i]!).slerp(to.turns[i]!, k));
+      if (k <= 0 || k >= 1) return;
+      this.stretch(side, from.hand.clone().lerp(to.hand, k), from.crook.clone().lerp(to.crook, k));
+      wrist.quaternion.copy(fore().invert().multiply(from.palm.clone().slerp(to.palm, k)));
+    };
+  }
+
+  private stretch(side: Side, hand: Vector3, crook: Vector3): void {
+    const shoulder = this.rig.bones[`shoulder${side}`]!;
+    const elbow = this.rig.bones[`elbow${side}`]!;
+    const upper = elbow.position.clone();
+    const lower = this.rig.bones[`wrist${side}`]!.position.clone().applyQuaternion(elbow.quaternion);
+    const [A, B, d] = [upper.length(), lower.length(), hand.length()];
+    const hinge = new Vector3().crossVectors(upper, lower);
+    if (hinge.lengthSq() < 1e-6) hinge.copy(X).negate();
+    const fold = Math.min(this.style.fold ?? FOLD, Math.acos(clamp((d * d - A * A - B * B) / (2 * A * B), -1, 1)));
+    const more = new Quaternion().setFromAxisAngle(hinge.normalize(), fold - upper.angleTo(lower));
+    elbow.quaternion.premultiply(more);
+    const way = hand.normalize();
+    shoulder.quaternion.premultiply(new Quaternion().setFromUnitVectors(lower.applyQuaternion(more).add(upper).applyQuaternion(shoulder.quaternion).normalize(), way));
+    upper.applyQuaternion(shoulder.quaternion).addScaledVector(way, -upper.dot(way));
+    crook.addScaledVector(way, -crook.dot(way));
+    const swing = Math.atan2(way.dot(hinge.crossVectors(upper, crook)), upper.dot(crook));
+    shoulder.quaternion.premultiply(more.setFromAxisAngle(way, swing * ease(Math.min(upper.length(), crook.length()) / 0.5)));
   }
 
   around(g: Vector3, side: 1 | -1, pad: number, fore = 0.9): Vector3 {

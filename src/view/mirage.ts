@@ -172,8 +172,8 @@ export class Afterimage extends Figure {
     this.prism = prism;
   }
 
-  cast(color: V | null): void {
-    this.age = 0;
+  cast(color: V | null, force = 1): void {
+    this.age = Math.round(FADE * (1 - force));
     this.prism.value = color ? 0 : 1;
     if (color) this.tint.value.set(...color);
     this.copy();

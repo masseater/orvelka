@@ -125,6 +125,14 @@ export class Trails {
   }
 }
 
+const gap = (p: V, q: V): number => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]);
+
+export const spaced = (pts: readonly V[], step: number): V[] => {
+  const out: V[] = [];
+  for (const p of pts) if (!out.length || gap(out.at(-1)!, p) > step) out.push(p);
+  return out;
+};
+
 const soften = (list: readonly V[], passes: number): V[] => {
   let now = [...list];
   for (let n = 0; n < passes; n++) {
@@ -178,7 +186,7 @@ export class Arcs {
     const mist = f1(varying(air.fade(f3(A.xyz)), "vArcHaze"));
     const sweep = f1(texture(grainTexture(), vec2(u.mul(0.16).add(seed), v.mul(0.62).add(seed.mul(3.3)))).x);
     const fine = f1(texture(grainTexture(), vec2(u.mul(0.09).add(seed.mul(1.7)), v.mul(2.3).add(seed.mul(5.1)))).x);
-    const fade = f1(power(u, 1.7));
+    const fade = f1(power(u, 1.2));
     const body = f1(smoothstep(0.08, 0.95, v).mul(smoothstep(0.32, 0.66, sweep.mul(0.6).add(fine.mul(0.4)).add(v.mul(0.24)).add(u.mul(0.16)).sub(0.2))));
     const lip = f1(smoothstep(0.86, 0.975, v).mul(smoothstep(1.0, 0.982, v)));
     const slashC = f3(tone.xyz.mul(body.mul(1.5)).add(vec3(5.2, 4.4, 3.3).mul(lip)).mul(fade));
@@ -218,24 +226,27 @@ export class Arcs {
 
   add(coarse: readonly Edge[], color: V, kind: number, seed: number, alpha: (t: number) => number, fine = 1): void {
     const rows = fine > 1 ? eased(coarse, fine) : coarse;
+    const run = [0];
+    for (let i = 1; i < rows.length; i++) run.push(run[i - 1]! + gap(rows[i - 1]!.b, rows[i]!.b));
+    const whole = run.at(-1)! || 1;
     this.sheet(rows.length, 5, (i, v) => {
       const { a, b } = rows[i]!;
       return [a[0] + (b[0] - a[0]) * v, a[1] + (b[1] - a[1]) * v, a[2] + (b[2] - a[2]) * v];
-    }, color, kind, seed, alpha);
+    }, color, kind, seed, alpha, (i) => run[i]! / whole);
   }
 
-  sheet(rows: number, lanes: number, at: (row: number, v: number) => V, [r, g, b]: V, kind: number, seed: number, alpha: (t: number) => number): void {
+  sheet(rows: number, lanes: number, at: (row: number, v: number) => V, [r, g, b]: V, kind: number, seed: number, alpha: (t: number) => number, worn = (row: number): number => row / (rows - 1)): void {
     let j = this.weave.strip(rows, lanes);
     if (j < 0) return;
     const [place, by, hue] = this.weave.rows;
     for (let i = 0; i < rows; i++) {
-      const t = i / (rows - 1);
-      const k = alpha(t);
+      const u = worn(i);
+      const k = alpha(i / (rows - 1));
       for (let n = 0; n < lanes; n++, j += 4) {
         const v = n / (lanes - 1);
         const p = at(i, v);
         place[j] = p[0]; place[j + 1] = p[1]; place[j + 2] = p[2]; place[j + 3] = 0;
-        by[j] = t; by[j + 1] = v; by[j + 2] = seed; by[j + 3] = kind;
+        by[j] = u; by[j + 1] = v; by[j + 2] = seed; by[j + 3] = kind;
         hue[j] = r; hue[j + 1] = g; hue[j + 2] = b; hue[j + 3] = k;
       }
     }

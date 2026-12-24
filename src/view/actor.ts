@@ -3,7 +3,7 @@ import { mechOf } from "../mech/index.ts";
 import { ST, type Fighter, type World, spec } from "../sim/state.ts";
 import { Motion } from "./motion.ts";
 import { type MechRig, createRig } from "./rig.ts";
-import type { Tool } from "./strike.ts";
+import type { Barrel, Tool } from "./strike.ts";
 import { Wreck } from "./wreck.ts";
 
 export interface BladeRow {
@@ -15,11 +15,13 @@ export interface BladeRow {
   stroke: number;
 }
 
-const LIMB: Record<Exclude<Tool, "blade" | "pole" | "barL" | "barR">, string> = { fistR: "@wristR", fistL: "@wristL", legR: "@toeR", legL: "@toeL", head: "@head", body: "@elbowL" };
+const LIMB: Record<Exclude<Tool, Barrel | "blade" | "pole" | "barL" | "barR">, string> = { fistR: "@wristR", fistL: "@wristL", legR: "@toeR", legL: "@toeL", head: "@head", body: "@elbowL" };
 const GIRTH: Record<keyof typeof LIMB, number> = { fistR: 1.7, fistL: 1.7, legR: 2, legL: 2, head: 2.4, body: 3 };
 const ROWS = 6;
-const GLEAM = 7;
+const GLEAM = 9;
 const KINK = 1.3;
+const BEAM = 11;
+const HILT: Partial<Record<string, number>> = { harpoon: -2.6 };
 
 export class Actor {
   readonly motion: Motion;
@@ -130,9 +132,11 @@ export class Actor {
     const m = this.rig.model.muzzles;
     if (tool === "pole" && m["gunL"]) return [this.point("gunL", [0, 0, -5]), this.point("gunL")];
     if (tool === "blade" && m["blade"]) {
-      const long = this.rig.model.id === "halyard" ? 11 : 0;
-      return [m["bladeRoot"] ? this.point("bladeRoot", [0, 0, 4]) : this.point("blade", [0, 0, 4.4]), this.point("blade", [0, 0, long])];
+      const { id } = this.rig.model;
+      if (id === "halyard") return [this.point("blade", [0, 0, 4.4]), this.point("blade", [0, 0, BEAM])];
+      return [m["bladeRoot"] ? this.point("bladeRoot", [0, 0, HILT[id] ?? 4]) : this.point("blade", [0, 0, -5]), this.point("blade")];
     }
+    if (tool === "cannonL" || tool === "cannonR") return [this.point(tool, [0, 0, -4.6]), this.point(tool)];
     const rim = tool === "fistR" || tool === "fistL" ? this.motion.grown?.edge(tool === "fistR" ? "R" : "L") : tool === "barL" || tool === "barR" ? this.motion.winch?.edge(tool === "barL" ? "barFL" : "barBR") : null;
     if (rim) return [this.point(rim.bone, rim.root), this.point(rim.bone, rim.tip)];
     const limb = (tool in LIMB ? tool : "fistR") as keyof typeof LIMB;

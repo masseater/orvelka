@@ -43,7 +43,7 @@ export default strings({
         { way: "rise", start: 11, via: [[-5, -30, 16, 1]], spot: [-34, 8, 2], leave: 8, exit: [-34, 13, 8.5], dmg: 30, launch: [0, 2.1], stop: 5 },
         { way: "rise", start: 11, via: [[-5, 34, 16, 1]], spot: [38, 8, 2], leave: 8, exit: [38, 13, 8.5], dmg: 30, launch: [0, 2.3], stop: 5 },
         { way: "rise", start: 12, via: [[-5, -36, 16, 1]], spot: [-42, 8, 2], leave: 10, exit: [-10, 19, -23], dmg: 34, launch: [0, 2.7], stop: 7 },
-        { way: "stay", start: 22, spot: [0, 14, -22], exit: [0, 20, -26], by: 14, total: 56, reach: 0, far: true, dmg: 0, hit: "hard", launch: [0.4, 2.6], stop: 12, fire: [{ shot: "wave", at: -5, dmg: 118, speed: 5.4, home: 0, radius: 6, life: 12, corr: 0.1, down: 5, hit: "hard", from: [0, 14, 5], grow: 0.4, over: 57 }] },
+        { way: "stay", start: 22, spot: [0, 14, -22], exit: [0, 20, -26], by: 14, total: 56, reach: 0, far: true, dmg: 0, hit: "hard", launch: [0.4, 2.6], stop: 12, fire: [{ shot: "wave", at: -1, dmg: 118, speed: 5.4, home: 0, radius: 6, life: 12, corr: 0.1, down: 5, hit: "hard", from: [0, 14, 5], grow: 0.4 }] },
       ],
     }) },
   },

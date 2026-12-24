@@ -6,9 +6,10 @@ import { TRICKS, haste, soar, tumble } from "./flight.ts";
 import type { Footing } from "./foot.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
 import type { Heft } from "./lead.ts";
+import type { Side } from "./limb.ts";
 import { CHANNELS, type Channel, type Hold, type HoldName, KEEL, type Part, type Pose, type Style, flipped } from "./pose.ts";
 import { add, blend, drift, over, put } from "./parts.ts";
-import { type Arc, MIGHT, STRIKES, type Strike, type Tool, sided } from "./strike.ts";
+import { type Arc, MIGHT, OTHER, STRIKES, type Strike, type Tool, sided } from "./strike.ts";
 import { type Reel, reelAt } from "./winch.ts";
 
 export interface Grip {
@@ -40,6 +41,15 @@ export interface Hands {
   meet?: Meet;
   jab?: Jab;
 }
+export interface Lash {
+  turn: number;
+  far: number;
+  way: 1 | -1;
+}
+export interface Moor {
+  sides: readonly Side[];
+  k: number;
+}
 export interface Deed {
   key: string;
   foot: Footing | null;
@@ -63,6 +73,11 @@ export interface Deed {
   reel?: Reel;
   swung?: Strike;
   wake?: number;
+  kick?: number;
+  sling?: readonly Side[];
+  lash?: Lash;
+  moor?: Moor;
+  thrust?: boolean;
 }
 export interface Setting {
   f: Fighter;
@@ -93,7 +108,7 @@ const LEAD: Partial<Record<Channel, number>> = {
 };
 const HEEL: Partial<Record<Channel, number>> = { Rh: 0.6, Rb: -0.6, Lh: 0.6, Lb: -0.6 };
 const FEET: readonly Channel[] = ["Lx", "Lz", "Rx", "Rz"];
-const TOUCH: Record<Tool, readonly [number, number]> = { blade: [0, 0.5], pole: [0, 0], fistR: [-0.4, -0.6], fistL: [0.4, -0.6], legR: [0, 0], legL: [0, 0], head: [0, 0], body: [0, -0.5], barL: [0, -1.4], barR: [0, -1.4] };
+const TOUCH: Record<Tool, readonly [number, number]> = { blade: [0, 0.5], pole: [0, 0], fistR: [-0.4, -0.6], fistL: [0.4, -0.6], legR: [0, 0], legL: [0, 0], head: [0, 0], body: [0, -0.5], barL: [0, -1.4], barR: [0, -1.4], cannonL: [0, 3], cannonR: [0, 3] };
 
 const short = (o: Part, k: number, sole: number): Part => {
   const out: Part = { ...o };
@@ -185,9 +200,11 @@ interface Beat {
   active: number;
   total: number;
   every?: number;
+  hits?: number;
   stay?: number;
   leave?: number;
   path?: Path;
+  grip?: MeleeStage["grip"];
 }
 interface Turn {
   S: Strike;
@@ -197,19 +214,29 @@ interface Turn {
 const UPPER: ReadonlySet<Channel> = new Set<Channel>(["yaw", "waistY", "waistZ", "chestY", "chestZ", "headX", "headY", "headZ", "rx", "ry", "rz", "re", "rt", "rw", "rwy", "lx", "ly", "lz", "le", "lt", "lw", "lwy"]);
 const KEEP: Record<PathKind, number> = { through: 0.74, carry: 0.74, over: 0.6, around: 0.56, rise: 0.5, drop: 0.4, cling: 0.4, back: 0.3, stay: 0 };
 const POISED = 0.16;
+const SPRUNG = 1.5;
+const FLUNG = 6;
+const PAIR = ["L", "R"] as const;
+const WHIRLED = 10;
+const JABBED = 4;
 const ROLL = 3.5;
 
-function fly(p: Pose, S: Strike, t: number, T: Beat, o: Setting, s0: number, s1: number): void {
+function fly(p: Pose, o: Setting, low: number, up: number): void {
   const flow = o.flow!;
   const k = haste(flow);
-  const into = 1 - ease((t - s0) / (T.start - s0));
-  const off = kicks(S) ? 0 : ease((t - s1 - 1) / 3.5);
-  const rest = S.poise ? POISED : 1;
   const q: Pose = { ...p };
   soar(q, flow, o.sole, o.scale, o.s);
-  const [low, up] = [k * Math.max(0.85 * into, off * rest, (T.path ? KEEP[T.path.way] : 0) * mix(rest, 1, 1 - off)), k * off * (S.after ? 0.25 : 0.8)];
-  for (const c of CHANNELS) p[c] = mix(p[c], q[c], UPPER.has(c) ? up : low);
+  for (const c of CHANNELS) p[c] = mix(p[c], q[c], k * (UPPER.has(c) ? up : low));
   p.heat = Math.max(p.heat, k);
+}
+
+const reared = ({ wind }: Strike): number => clamp((-(wind.waistX ?? 0) - (wind.chestX ?? 0) - 0.3) / 0.4, 0, 1);
+
+function borne(S: Strike, t: number, T: Beat, s0: number, s1: number): readonly [low: number, up: number] {
+  const into = 1 - mix(ease((t - s0) / (T.start - s0)), ease((t - s0 * 0.3) / (s0 * 0.5)), reared(S));
+  const off = kicks(S) ? 0 : ease((t - s1 - 1) / 3.5);
+  const rest = S.poise ? POISED : 1;
+  return [Math.max(0.85 * into, off * rest, (T.path ? KEEP[T.path.way] : 0) * mix(rest, 1, 1 - off)), off * (S.after ? 0.25 : 0.8)];
 }
 
 function whirl(p: Pose, t: number, now: Turn, next: Turn | undefined, side: 1 | -1): boolean {
@@ -222,13 +249,42 @@ function whirl(p: Pose, t: number, now: Turn, next: Turn | undefined, side: 1 | 
   return t > from && t < to;
 }
 
+const parted = (T: Beat): number => Math.max(T.leave ?? T.active, (T.path?.keys.at(-1)?.[0] ?? 0) - 1);
+
+interface Bout {
+  S: Strike;
+  T: Beat;
+  t: number;
+  before: Strike | null;
+}
+
+function bout(S: Strike, T: MeleeStage, t: number, before: Strike | null): Bout {
+  const { next } = S;
+  const { every = 0 } = T;
+  if (!next) return { S, T, t, before };
+  const turn = T.start + every / 2;
+  if (t < turn) return { S, T: { ...T, active: JABBED }, t, before };
+  return { S: next, T: { ...T, start: every / 2, active: JABBED, total: T.total - turn, leave: leaveOf(T) - every }, t: t - turn, before: S };
+}
+
+function lash(p: Pose, t: number, T: Beat, way: 1 | -1): Lash {
+  const every = T.every ?? 6;
+  const turn = (t - T.start) / every;
+  const far = ease((t - T.start + WHIRLED) / (WHIRLED - 1)) * (1 - ease((t - T.start - every * ((T.hits ?? 1) - 1) - 1) / 9));
+  const [s, c] = [Math.sin(TAU * turn), Math.cos(TAU * turn)];
+  add(p, { px: 0.5 * s * way, waistZ: -0.1 * s * way, chestZ: -0.14 * s * way, chestX: -0.14 * c, ...(way > 0 ? { rx: 0.24 * c, rz: 0.24 * s } : { lx: 0.24 * c, lz: 0.24 * s }) }, far);
+  return { turn, far, way };
+}
+
 function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting, out: Deed, from: Part = {}, gripped = false, chained = false): void {
   const g = o.f.grounded === 1;
   const long = T.active > 8;
   const pierce = !S.arc && !S.arcL && !S.sweep;
-  const round = !!S.turns && (long || (S.tool === "fistR" && T.start >= 9));
+  const round = !!S.turns && !S.sling && (long || (S.tool === "fistR" && T.start >= 9));
   const s0 = Math.max(1.6, T.start - (S.swing ?? (pierce ? 6 : 5)));
-  const s1 = S.slow ? T.start + T.active * 0.9 : long && !S.drill ? T.start + T.active : T.start + (pierce ? 1.2 : 4.4);
+  const every = T.every ?? 4;
+  const strides = S.drill === "stride" ? (T.hits ?? 1) : 1;
+  const s1 = S.slow ? T.start + T.active * 0.9 : long && !S.drill ? T.start + T.active : T.start + every * (strides - 1) + (pierce ? 1.2 : 4.4);
   const tw = Math.max(1, s0 * 0.62);
   const kick = kicks(S);
   const press = S.press ?? 0;
@@ -238,18 +294,21 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   const { sole } = o;
   const tall = S.leap ? 1 : sole;
   const wind = stretch(short(S.wind, o.scale, tall), more * 0.4, sole);
-  const hit = stretch(short(S.hit, o.scale, tall), more, sole);
+  const full = stretch(short(S.hit, o.scale, tall), more, sole);
+  const steps = Array.from({ length: strides }, (_, i) => (i % 2 ? flipped(full) : full));
+  const hit = steps.at(-1)!;
   const after = S.after ? stretch(short(S.after, o.scale, sole), more, sole) : settled(hit);
-  const hold = T.stay ?? Math.max(s1 + 3, Math.min(s1 + (S.poise ? 24 : 11), T.total - 12));
-  const keys: Key[] = [[0, o.flow ? wind : from], ...(S.rise ? [[Math.min(4.5, s0 * 0.4), S.rise] as const, [s0 * 0.62, over(S.rise, 1.04)] as const] : [[tw, wind] as const]), [s0, over(wind, 1.08)], [s1, hit], [s1 + 2.6, over(hit, 1.06)], ...(hold > s1 + 9 ? [[s1 + 7.6, after] as const] : []), [hold, after], [Math.max(hold + 6, T.total - 1), {}]];
+  const kept = T.grip ? T.start + (T.leave ?? 0) : 0;
+  const hold = T.stay ?? Math.max(s1 + 3, kept, Math.min(s1 + (S.poise ? 24 : 11), T.total - 12));
+  const keys: Key[] = [[0, o.flow ? (S.rise ?? wind) : from], ...(S.rise ? [[Math.min(4.5, s0 * 0.4), S.rise] as const, [s0 * 0.62, over(S.rise, 1.04)] as const] : [[tw, wind] as const]), [s0, over(wind, 1.08)], ...steps.slice(0, -1).flatMap((o, i): Key[] => [[T.start + every * i + 1.2, o], [T.start + every * (i + 0.6), { ...o, py: (o.py ?? 0) + SPRUNG }]]), [s1, hit], [s1 + 2.6, over(hit, 1.06)], ...(hold > s1 + 9 ? [[s1 + 7.6, after] as const] : []), [hold, after], [Math.max(hold + 6, T.total - 1), {}]];
   const lead = (c: Channel): number => (kick && HEEL[c] !== undefined ? HEEL[c]! : (LEAD[c] ?? 0));
   play(p, keys, t, lead);
-  if (o.flow) fly(p, S, t, T, o, s0, s1);
+  if (o.flow) fly(p, o, ...borne(S, t, T, s0, s1));
   const arched = (S.hit.waistX ?? 0) + (S.hit.chestX ?? 0) < 0;
   const aim = clamp(o.aimP, -0.7, 0.7) * ease(t / 6) * (1 - ease((t - s1 - 6) / 10)) * (arched ? 0.35 : 1);
   p.pitch -= aim * 0.3;
   p.chestX -= aim * 0.18;
-  if (kick) p.Rh += aim * 0.6;
+  if (kick) p[S.tool === "legL" ? "Lh" : "Rh"] += aim * 0.6;
 
   let whirl = false;
   if (S.turns && (long || T.start >= 9)) {
@@ -269,9 +328,12 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
     if (g) p.py += 3.2 * Math.sin(u * Math.PI);
   }
   if (S.drill === "bore" && t > T.start - 1 && t < T.start + T.active + 1) {
-    const every = T.every ?? 4;
     const beat = ((t - T.start) % every) / every;
-    p.pz += 0.9 * Math.exp(-beat * 3.4) - 0.2;
+    const thrust = 0.9 * Math.exp(-beat * 3.4) - 0.2;
+    const [, rise, ahead] = S.lance?.dir ?? [0, 0, 1];
+    const n = Math.hypot(rise, ahead);
+    p.pz += (thrust * ahead) / n;
+    p.py += (thrust * Math.max(0, rise)) / n;
     if (!S.slow) {
       p.chestX += 0.05 * Math.sin(t * 2.6);
       p.roll += 0.03 * Math.sin(t * 3.1);
@@ -293,20 +355,21 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   };
   const home = held({ ...KEEL.guard, ...o.s.wield?.keel?.guard });
   const rest = S.poise ? 16 : 6;
-  const calm = ease((t - s1 - rest) / Math.max(6, T.total - s1 - rest - 2));
+  const calm = ease((t - Math.max(s1 + rest, kept)) / Math.max(6, T.total - s1 - rest - 2));
   const low = S.trail && t < s0 ? carryHold(o.s, S.trail) : null;
   const raised = (now: Grip): Grip => (low ? mixGrip(low, now, ease((t - s0 * 0.48) / (s0 * 0.44))) : now);
   if (S.arc) hands.R = mixGrip(raised(swingAt(S.arc, t)), home, calm);
   if (S.arcL) hands.L = mirror(mixGrip(swingAt(S.arcL, t), home, calm));
   if (S.lance) {
+    out.thrust = t >= T.start - 0.6 && t < s1 + 1;
     const u = ease((t - s0) / ((S.slow ? s1 : T.start + 0.8) - s0));
-    const back = ease((t - Math.max(T.start + T.active + 2, s1 + 3)) / 9);
+    const back = ease((t - Math.max(T.start + T.active + 2, s1 + (S.poise ? 16 : 3), kept)) / 9);
     const dir = S.lance.dir ?? [0.05, 0, 1];
     const from = S.lance.from ?? [dir[0] + 0.1, dir[1], dir[2]];
     const w: Grip = { h: new Vector3(...S.lance.wind), d: new Vector3(...from).normalize(), e: new Vector3(0, -1, 0) };
     const x: Grip = { h: new Vector3(...S.lance.hit), d: new Vector3(...dir).normalize(), e: new Vector3(0, -1, 0) };
     const now = mixGrip(w, x, u);
-    if (S.drill === "bore" && !S.slow && t > T.start) now.h.z += 0.5 * Math.sin(t * 2.2);
+    if (S.drill === "bore" && !S.slow && t > T.start) now.h.addScaledVector(now.d, 0.5 * Math.sin(t * 2.2));
     if (S.drill === "stab" && t > T.start && t < T.start + T.active + 1) {
       const every = T.every ?? 3;
       const n = (t - T.start) / every;
@@ -344,15 +407,18 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   out.foot = g && !flips && (chained || t > s0 + 1 || t > T.start - 4) && !(kick && t < s1 + 4) ? stand : "free";
   if (g && kick && S.tool === "legR" && !flips && !S.leap && t > 3) out.foot = stand;
   out.step = kick && t < s1 + 6 ? (S.tool === "legR" ? 2 : 1) : 0;
-  out.trail = (t >= (long ? T.start - 3 : s0) && t <= s1 + 1.5) || (S.reap && t > 2 && t < s0 * SPUN) ? S.tool : null;
+  const holds = T.grip && !S.arc && !S.lance;
+  out.trail = !holds && !S.lash && ((t >= (long ? T.start - 3 : s0) && t <= s1 + 1.5) || (S.reap && t > 2 && t < s0 * SPUN)) ? S.tool : null;
   if (S.wake) out.wake = S.wake;
   if (S.arc && S.arcL) out.pair = S.tool === "blade" ? "pole" : "blade";
   else if (S.heft?.L && S.heft.L !== "fist" && S.heft.R) out.pair = "fistL";
-  else if (S.tool === "barL" || S.tool === "barR") out.pair = S.tool === "barL" ? "barR" : "barL";
+  else if (/^(bar|cannon)/.test(S.tool)) out.pair = OTHER[S.tool];
   const reel = S.reel && reelAt(S.reel, t);
   if (reel) out.reel = reel;
   out.armed = S.tool === "blade" || S.tool === "pole";
   if (S.heft) out.heft = S.heft;
+  if (S.sling && t > T.start - FLUNG && t < T.start + 1.5) out.sling = S.sling === "both" ? PAIR : [S.tool === "fistL" ? "L" : "R"];
+  if (S.lash) out.lash = lash(p, t, T, S.tool === "fistR" ? 1 : -1);
   p.sailBack += 0.35;
   p.sailUp += 0.15;
   p.sail = 0.35 + 0.5 * p.sail;
@@ -368,7 +434,9 @@ const approach = (s: Style, S: Strike, k: number, pace: number): Part => {
 const THROUGH = 7;
 const SPUN = 0.88;
 
-const muzzleTime = (a: ActionDef): number => (a.spawns ?? []).reduce((m, s) => Math.max(m, s.at), a.start);
+type Shooting = Pick<ActionDef, "start" | "total" | "move" | "spawns" | "glide" | "barrier" | "blow"> & { drawn?: boolean };
+
+const muzzleTime = (a: Shooting): number => (a.spawns ?? []).reduce((m, s) => Math.max(m, s.at), a.start);
 
 
 const DRAWN = 1.7;
@@ -388,7 +456,7 @@ function travel(p: Pose, A: Act, t: number, { from, to }: NonNullable<ActionDef[
 
 const paced = (every: number): number => clamp((every - 3) / 9, 0.12, 1);
 
-function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting, out: Deed): void {
+function arm(p: Pose, hands: Hands, A: Act, t: number, a: Shooting, o: Setting, out: Deed): void {
   const { f, s } = o;
   const g = f.grounded === 1;
   const start = Math.max(3, a.start);
@@ -399,7 +467,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   const end = Math.max(start + 4, a.total - 1);
   const release = clamp(tail, start + 5, Math.max(start + 5.5, end - 9));
   const free = a.move === "free" && !f.actTurned;
-  const on = ease(t / (start * 0.75)) * (1 - ease((t - release) / (end - release)));
+  const on = (a.drawn ? 1 : ease(t / (start * 0.75))) * (1 - ease((t - release) / (end - release)));
   const brace = BRACES[free ? "none" : A.legs === "none" ? "stand" : A.legs];
   const load = A.jab ? 1 - ease((t - start * 0.42) / (start * 0.44)) : 0;
   const spent = A.jab ? ease((t - last - 1.5) / 5) : 0;
@@ -473,11 +541,22 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
     if (t > release) hands.R = null;
   }
   out.loose = !!A.loose;
+  if (A.kick) out.kick = A.kick;
   if (A.heft && t < release) out.heft = A.heft;
   const reel = A.reel && reelAt(A.reel, t);
   if (reel) out.reel = reel;
   const { blow } = a;
   if (A.trail && blow && t >= blow.start - 3 && t < blow.start + blow.active + 3) [out.trail, out.pair] = A.trail;
+}
+
+const ADRIFT = 0.6;
+
+function enact(p: Pose, hands: Hands, S: Strike, A: Act, t: number, T: MeleeStage, o: Setting, out: Deed, before: Strike | null): void {
+  const spawns = (T.spawns ?? []).map((q) => ({ ...q, at: T.start + q.at }));
+  const [first, last] = [spawns[0]?.at ?? T.start, spawns.at(-1)?.at ?? T.start];
+  if (before) put(p, short(before.hit, o.scale, o.sole), 1 - ease(t / 6));
+  arm(p, hands, { ...A, settle: A.settle ?? T.start + leaveOf(T) - last }, t, { start: first, total: T.total, move: "stop", spawns, drawn: !!before?.act }, o, out);
+  if (o.flow) fly(p, o, Math.max(ADRIFT, T.path ? KEEP[T.path.way] : 0) * (S.poise ? POISED : 1), 0);
 }
 
 function strikesOf(id: string, key: string, stages: number): readonly Strike[] {
@@ -528,7 +607,13 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     }
     const before = f.mStage > 0 ? strokeOf(f.mStage - 1) : null;
     const t = o.t / (f.burstLeft > 0 ? SYSTEM.melee.burstTempo : 1);
-    strike(p, hands, S, t, T, o, out, before ? short(before.hit, o.scale, o.sole) : entry(linked ? f.sf - f.af : 8), before ? !!before.two : !!S.two, !!before && !before.leap && !before.flip);
+    if (S.act) enact(p, hands, S, S.act, t, T, o, out, before);
+    else {
+      const b = bout(S, T, t, before);
+      if (b.S !== S) out.key += "+";
+      strike(p, hands, b.S, b.t, b.T, o, out, b.before ? short(b.before.hit, o.scale, o.sole) : entry(linked ? f.sf - f.af : 8), b.before ? !!b.before.two : !!S.two, !!b.before && !b.before.leap && !b.before.flip);
+    }
+    if (S.moor && (before?.moor || t > T.start)) out.moor = { sides: S.moor, k: 1 - ease((t - T.start - parted(T)) / 7) };
     if (t > T.start - 1) out.swung = S;
     if (o.flow) {
       const turn = (i: number): Turn | undefined => (stages[i] ? { S: strokeOf(i), T: stages[i] } : undefined);

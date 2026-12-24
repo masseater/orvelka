@@ -1,21 +1,24 @@
-import { Group, Vector3 } from "three/webgpu";
+import { Group, Quaternion, Vector3 } from "three/webgpu";
 import { share } from "../mech/craft.ts";
 import { weigh } from "../sim/blow.ts";
 import { armored } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
 import { helpless, limp } from "../sim/rouse.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type SimEvent, UKEMI, type World, actionsOf, aimedAt, alive, bySlot, isStray, spec, stageOf } from "../sim/state.ts";
+import { ST, type Fighter, type SimEvent, UKEMI, type World, actionsOf, aimedAt, alive, bySlot, heartOf, isStray, spec, stageOf } from "../sim/state.ts";
 import { CARDS, type Look, SYSTEM, bladed, isMelee } from "../tuning.ts";
 import { actOf } from "./act.ts";
-import type { Actor } from "./actor.ts";
+import type { Actor, BladeRow } from "./actor.ts";
 import { type V, lin } from "./air.ts";
 import type { Arena } from "./arena.ts";
 import { SHAFT } from "./beams.ts";
+import { bite } from "./bite.ts";
+import { chain, slack, whip } from "./chains.ts";
+import { Clams } from "./clams.ts";
 import type { Floats } from "./floats.ts";
 import { GLOW } from "./glows.ts";
 import { clamp, mix } from "./keys.ts";
-import { ASH, Kit, SOOT, SPARK, type Shake } from "./kit.ts";
+import { ASH, BEHIND, Kit, SOOT, SPARK, type Shake } from "./kit.ts";
 import { Afterimage, Mantle } from "./mirage.ts";
 import { fired } from "./motion.ts";
 import { brew, foretell, massive, omenOf } from "./omen.ts";
@@ -25,7 +28,7 @@ import { type Keel, Sand } from "./sand.ts";
 import { HUES, Seams, mark } from "./seams.ts";
 import { CASE } from "./shards.ts";
 import type { StageLook } from "./stagebuild.ts";
-import { ARC, type Edge } from "./trails.ts";
+import { ARC, type Edge, spaced } from "./trails.ts";
 import { JET, Volleys } from "./volleys.ts";
 import { REVERSE } from "./winch.ts";
 import { FUSE } from "./wreck.ts";
@@ -39,19 +42,19 @@ export const BURST_TINT: readonly V[] = [lin(0xff5a26), lin(0x5fd0a8), lin(0xffb
 const MUZZLES: Record<string, string[]> = {
   "halyard.main": ["gun"], "halyard.main.sail": ["gun"], "halyard.spshot": ["gun"], "halyard.cs": ["gun"], "halyard.super": ["gun"],
   "cutwater.main": ["palm"], "cutwater.sub": ["palm"], "cutwater.cs": ["palm", "palmR"],
-  "bollard.main": ["cannonL", "cannonR"], "bollard.super": ["cannonL", "cannonR"], "bollard.cs": ["cannonL", "cannonR"], "bollard.sub": ["podL", "podR"], "bollard.spshot": ["cannonL", "cannonR"], "bollard.spshot.side": ["mortar"], "bollard.spshot.back": ["mortar"], "bollard.brace": ["cannonL", "cannonR"],
+  "bollard.main": ["cannonL", "cannonR"], "bollard.super": ["cannonL", "cannonR"], "bollard.cs": ["cannonL", "cannonR"], "bollard.sub": ["podL", "podR"], "bollard.spshot": ["cannonL", "cannonR"], "bollard.spshot.side": ["mortar"], "bollard.spshot.back": ["mortar"], "bollard.brace": ["cannonL", "cannonR"], "bollard.rush": ["cannonL", "cannonR", "podL", "podR"],
   "kedge.main.a": ["gun"], "kedge.main.b": ["gunLong"], "kedge.sub.b": ["gunLong"], "kedge.sub.a": ["packL", "packR"],
-  "fresnel.main": ["gun"], "fresnel.spshot": ["gun"], "fresnel.cs": ["gun"], "fresnel.super": ["lens"],
+  "fresnel.main": ["gun"], "fresnel.spshot": ["gun"], "fresnel.cs": ["gun"], "fresnel.super": ["lens"], "fresnel.rush": ["gun"],
   "fid.main": ["palm"], "fid.sub": ["palm"], "fid.spshot": ["packL", "packR"], "fid.cs": ["blade"],
   "sextant.main": ["gun"], "sextant.spshot": ["gun"], "sextant.cs": ["gun"], "sextant.sub": ["packL", "packR"], "sextant.super": ["packL", "packR"],
   "harpoon.main.a": ["palm"], "harpoon.main.b": ["hand"], "harpoon.spshot": ["blade"], "harpoon.cs": ["lance1", "lance2", "lance3", "lance4", "lance5"],
   "fender.main": ["palm"], "fender.super": ["palm", "fistR"], "fender.sub": ["palm", "fistR"],
-  "foghorn.main": ["gun"], "foghorn.spshot": ["bugle"], "foghorn.cs": ["bugle"], "foghorn.super": ["bugle"],
+  "foghorn.main": ["gun"], "foghorn.spshot": ["bugle"], "foghorn.cs": ["bugle"], "foghorn.super": ["bugle"], "foghorn.rush": ["bugle"],
   "limpet.main": ["gunR", "gunL"], "limpet.mouth": ["mouth"], "limpet.spshot": ["top"], "limpet.sub": ["packL", "packR"],
   "semaphore.main": ["gun"], "semaphore.spshot": ["palm"],
   "ballast.main": ["gunR", "gunL"], "ballast.sub": ["gunR", "gunL"], "ballast.fly.main": ["gunR", "gunL"],
   "skipjack.main": ["lamp"], "skipjack.cs": ["lamp"], "skipjack.fly.main": ["lamp"],
-  "outrigger.main": ["gunR", "gunL"], "outrigger.sub": ["tubeR", "tubeL"], "outrigger.spshot.fore": ["gunR", "gunL"], "outrigger.cs": ["gunR", "gunL"], "outrigger.super": ["gunR", "gunL", "chest"], "outrigger.fly.main": ["gunR", "gunL"], "outrigger.fly.sub": ["tubeR", "tubeL"],
+  "outrigger.main": ["gunR", "gunL"], "outrigger.sub": ["tubeR", "tubeL"], "outrigger.spshot.fore": ["gunR", "gunL"], "outrigger.cs": ["gunR", "gunL"], "outrigger.super": ["gunR", "gunL", "chest"], "outrigger.fly.main": ["gunR", "gunL"], "outrigger.fly.sub": ["tubeR", "tubeL"], "outrigger.rush": ["gunR", "gunL", "chest"],
   "davit.main": ["clawR", "clawL"], "davit.sub": ["clawR", "clawL"], "davit.spshot": ["clawR", "clawL"], "davit.spshot.back": ["clawR"], "davit.cs": ["clawL", "clawR", "palmL", "palmR"], "davit.shot": ["clawR", "clawL"],
   "capstan.main": ["gun"], "capstan.cs": ["gun"], "capstan.super": ["gun"], "capstan.fly.main": ["gun"], "capstan.spshot": ["@grapple"],
 };
@@ -86,6 +89,8 @@ const SHINE = 20;
 const HOMEWARD = 14;
 const GLANCE = 0.35;
 const HEAVE = 1.7;
+const AFTERGLOW = 0.5;
+const SKIN = 3.4;
 
 type Point = { x: number; y: number; z: number };
 interface Wake {
@@ -121,6 +126,11 @@ const boulder = (id: string): boolean => {
   const def = CARDS.get(id)?.def;
   return !!def && !isMelee(def) && !!def.spawns?.some(({ shot }) => shot.look === "stone" && shot.radius > BOULDER);
 };
+const skin = (f: Fighter, [x, y, z]: V): V => {
+  const k = Math.min(1, SKIN / Math.max(0.01, Math.hypot(x - f.x, z - f.z)));
+  const heart = f.y + heartOf(f);
+  return [f.x + (x - f.x) * k, clamp(y, heart - SKIN, heart + SKIN), f.z + (z - f.z) * k];
+};
 const caught = (f: Fighter): boolean => (f.st === ST.ukemi || f.st === ST.land) && f.ukemi >= UKEMI.slide && f.grounded === 1;
 
 export class Effects {
@@ -128,6 +138,7 @@ export class Effects {
   readonly kit: Kit;
   private readonly volleys: Volleys;
   private readonly wakes = new Map<number, Wake>();
+  private readonly thrusts = new Set<number>();
   private readonly sand: Sand;
   private readonly counter = new Map<number, number>();
   private readonly filled = new Map<number, number>();
@@ -136,10 +147,12 @@ export class Effects {
   private readonly echoes: Map<number, { actor: Actor; image: Afterimage }>;
   private readonly mantles: Map<number, Mantle>;
   private readonly seams = new Seams();
+  private readonly clams: Clams;
 
   constructor({ scene, lamps }: Pick<Arena, "scene" | "lamps">, look: StageLook, actors: readonly Actor[] = []) {
     this.kit = new Kit(this.group, look, lamps);
     this.sand = new Sand(this.kit);
+    this.clams = new Clams(this.kit);
     this.volleys = new Volleys(this.group, this.kit, actors);
     this.echoes = new Map(actors.map((actor) => [actor.slot, { actor, image: new Afterimage(actor.rig, this.kit.sides) }]));
     for (const { image } of this.echoes.values()) this.group.add(image.mesh);
@@ -168,12 +181,14 @@ export class Effects {
     this.kit.clear();
     this.volleys.clear();
     this.wakes.clear();
+    this.thrusts.clear();
     this.sand.clear();
     this.dodges.clear();
     this.pillars.length = 0;
     for (const { image } of this.echoes.values()) image.clear();
     for (const m of this.mantles.values()) m.clear();
     this.seams.clear();
+    this.clams.clear();
   }
 
   thud(w: World, { x, y, z }: { x: number; y: number; z: number }): void {
@@ -259,9 +274,9 @@ export class Effects {
       const spots = holes.map((q) => actor.point(q).clone());
       const gaps = spots.map((q) => q.distanceTo(at));
       const near = Math.min(...gaps);
-      const even = gaps.every((g) => g < near + 1.5);
+      const close = spots.filter((_, i) => gaps[i]! < near + 1.5);
       if (shot && massive(shot.spec)) pos.set(...center(spots.map(xyz)));
-      else if (own || near < ASTRAY) pos = spots[even ? n % spots.length : gaps.indexOf(near)]!;
+      else if (own || near < ASTRAY) pos = close[n % close.length]!;
     }
     if (shot) this.volleys.launch(shot, pos.clone().sub(at));
     if (e.v && f && actor) {
@@ -387,8 +402,8 @@ export class Effects {
     const { stage } = w;
     const by = bySlot(w, e.b);
     const striker = actors.find((q) => q.slot === e.b);
-    const melee = bladed(e.s);
-    const { might, heft } = weigh(w, e);
+    const { might, heft, shot } = weigh(w, e);
+    const melee = bladed(e.s) && !shot;
     const heavy = heft === "heavy";
     const k = isStray(w, e) ? GLANCE : clamp(might / 75, 0.5, 1.5);
     const at: [number, number, number] = [e.x, e.y, e.z];
@@ -407,25 +422,23 @@ export class Effects {
     else if (melee && by) {
       at[0] -= nx * 2.4;
       at[2] -= nz * 2.4;
-    }
-    kit.lamps.flash([at[0] - nx * 5, at[1] + 3, at[2] - nz * 5], [1, 0.72, 0.42], (melee ? 300 : 250) * Math.min(1, k) ** 0.6, 5);
-    kit.glows.add(GLOW.star, { at, size: (melee ? 8.6 : 6.5) * Math.min(1, k) ** 0.7, color: [9, 7.4, 4.6], life: 4, hold: melee ? 0.3 : 0.7, front: melee ? 16 : 7 });
-    kit.glows.add(GLOW.orb, { at, size: (melee ? 4.4 : 4.6) * Math.min(1, k) ** 0.8, color: [3, 0.95, 0.18], alpha: melee ? 0.6 : 0.75, life: melee ? 5 : 8, hold: melee ? 0.2 : 0.45, front: 5 });
+    } else if (f) at.splice(0, 3, ...skin(f, at));
+    kit.lamps.flash([at[0] - nx * 5, at[1] + 3, at[2] - nz * 5], [1, 0.72, 0.42], (melee ? 240 : 200) * Math.min(1, k) ** 0.6, 5);
+    kit.glows.add(GLOW.star, { at, size: (melee ? 7.4 : 5.4) * Math.min(1, k) ** 0.7, color: [7, 5.7, 3.6], life: 3, hold: melee ? 0.3 : 0.7, front: melee ? 16 : 7 });
     kit.sparks(at, Math.round((melee ? 16 : 12) * k), melee ? 2.2 : 1.6, { life: 22, size: 0.15, floor });
     if (heavy) this.clinch(at, k, floor);
     if (melee && by) {
       const cut = this.cutOf(striker, nx, nz);
       const [cx, cy, cz] = cut;
       const n = Math.hypot(cx, cy, cz) || 1;
+      kit.glows.add(GLOW.orb, { at, size: 8 * Math.min(1, k) ** 0.8, color: [1.6, 0.55, 0.11], alpha: 0.75, life: 5, hold: 0.45, front: -BEHIND });
       kit.glows.add(GLOW.streak, { at: [at[0] + (cx / n) * 9 * k, at[1] + (cy / n) * 9 * k, at[2] + (cz / n) * 9 * k], vel: [(cx / n) * 0.9 * k, (cy / n) * 0.9 * k, (cz / n) * 0.9 * k], size: 0.75 * k, color: [9, 8, 6], life: 7, drag: 0.8, stretch: 11 });
       kit.sparks(at, Math.round(18 * k), 2.9, { way: [cx / n, cy / n + 0.12, cz / n], spread: 0.36, size: 0.2, life: 24, stretch: 3.4, floor });
       kit.debris(at, k > 0.9 ? 6 : 4, 0.85, floor, { ...(paint ? { paint } : {}), size: 0.55, hot: 1, way: [(cx / n) * 0.9, 0.8, (cz / n) * 0.9], smoky: k > 1 ? 1 : 0 });
       kit.puffs(at, 2, { stage, size: 2.2 * k, speed: 0.2, alpha: 0.45, life: 26, tint: ASH, up: 0.06 });
       if (f && k > 0.95 && f.y - floor < 9) kit.skirt([f.x, floor, f.z], 14 * k, { stage, tall: 2.7 * k, alpha: 0.6, life: 34 });
     } else {
-      kit.clouds.add({ at, book: BOOK.blast, size: 3.1 * k, life: 24, to: 56, tint: SOOT, alpha: 0.85, fire: 1.05, vel: [-nx * 0.1, 0.05, -nz * 0.1], tilt: 3, rush: 1.7 });
-      kit.puffs(at, 2, { stage, size: 2 * k, speed: 0.16, alpha: 0.5, life: 34, tint: ASH, up: 0.07 });
-      kit.debris(at, Math.round(4 * k), 0.7, floor, { ...(paint ? { paint } : {}), size: 0.42, hot: 0.8 });
+      bite(kit, shot?.look ?? "beam", { stage, at, way: [nx, 0, nz], k, floor, team: by?.team ?? 0, paint });
       if (boulder(e.s)) {
         kit.debris(at, 14, 1.25, floor, { paint: SLATE, size: 1.15, way: [-nx * 0.5, 0.8, -nz * 0.5] });
         kit.puffs(at, 7, { stage, size: 3, speed: 0.75, alpha: 0.6, life: 46, up: 0.1, ring: 2 });
@@ -466,7 +479,7 @@ export class Effects {
   private clinch(at: V, k: number, floor: number): void {
     const { kit } = this;
     kit.glows.add(GLOW.ring, { at, size: 3 * k, grow: 2.3 * k, color: [5, 3.4, 1.6], life: 8, alpha: 0.75, spin: 0, hold: 0.6, front: 6 });
-    kit.glows.add(GLOW.star, { at, size: 9.5 * k ** 0.5, color: [6, 5, 3.2], life: 4, hold: 0.3, front: 16 });
+    kit.glows.add(GLOW.star, { at, size: 15 * k ** 0.5, color: [3.6, 2.9, 1.8], life: 6, hold: 0.5, front: -BEHIND });
     kit.sparks(at, Math.round(26 * k), 3.6, { life: 30, size: 0.21, stretch: 3, floor });
   }
 
@@ -755,12 +768,21 @@ export class Effects {
     if (f.y - g < 14) kit.skirt([f.x + way[0] * 4, g, f.z + way[2] * 4], 12, { stage: w.stage, tall: 2.5, alpha: 0.55, life: 36 });
   }
 
+  private thrust(team: number, { a, b }: BladeRow): void {
+    const { kit } = this;
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1;
+    const way: V = [(b[0] - a[0]) / long, (b[1] - a[1]) / long, (b[2] - a[2]) / long];
+    const spot = (k: number): V => [b[0] + way[0] * k, b[1] + way[1] * k, b[2] + way[2] * k];
+    kit.glows.add(GLOW.streak, { at: spot(10), vel: gain(way, 0.4), size: 0.95, color: kit.sides.tone(team, 3, 0.65), life: 9, drag: 0.92, stretch: 30, hold: 0.7 });
+    for (const n of [0, 1]) kit.glows.add(GLOW.ring, { at: spot(1 + n * 6), normal: way, vel: gain(way, 0.5), size: 2.4 - n * 0.9, grow: 0.66 - n * 0.2, color: kit.sides.tone(team, 1.7, 0.25), life: 10, delay: n * 2, spin: 0, hold: 0.95 });
+  }
+
   private launch(w: World, f: Fighter, kick: Vector3): void {
     const k = clamp(kick.length() / 4.2, 0.55, 1.15);
     const echo = this.echoes.get(f.slot);
     if (echo) {
       echo.actor.place(w, f, 0);
-      echo.image.cast(this.kit.sides.rgb(f.team));
+      echo.image.cast(this.kit.sides.rgb(f.team), AFTERGLOW);
     }
     this.spring(w, f, k, xyz(kick.clone().normalize().negate()));
   }
@@ -844,6 +866,7 @@ export class Effects {
       this.join(w, e);
     }
     this.seams.tick(w);
+    this.clams.tick(w, actors);
     this.volleys.tick(w);
     for (const { image } of this.echoes.values()) image.tick();
     this.pillars = this.pillars.filter((c) => ++c.t < SHINE);
@@ -880,6 +903,12 @@ export class Effects {
     else if ((f.st === ST.dash && f.sf > 2) || soaring(f) || plunging(f) || lunging(f)) this.rush(w, f);
     this.evasion(w, f);
     this.refill(w, f, a);
+    const row = a.blade.at(-1);
+    if (!a.motion.deed?.thrust) this.thrusts.delete(a.slot);
+    else if (row && !this.thrusts.has(a.slot)) {
+      this.thrusts.add(a.slot);
+      this.thrust(f.team, row);
+    }
     const omen = omenOf(f);
     if (omen) {
       const foe = bySlot(w, aimedAt(f));
@@ -1028,6 +1057,8 @@ export class Effects {
   frame(w: World, actors: readonly Actor[], alpha: number, eye: Vector3): void {
     const { kit } = this;
     kit.open(alpha);
+    for (const a of actors) this.moor(bySlot(w, a.slot)!, a, actors, alpha);
+    this.clams.draw(w, actors, this.volleys.prop.bind(this.volleys), this.volleys.fresh);
     this.volleys.frame(w, actors, alpha, eye);
     for (const a of actors) {
       const f = bySlot(w, a.slot)!;
@@ -1051,6 +1082,26 @@ export class Effects {
 
   eye(alpha: number, eye: Vector3): void {
     this.kit.eye(alpha, eye);
+  }
+
+  private moor(f: Fighter, a: Actor, actors: readonly Actor[], alpha: number): void {
+    const { kit, volleys } = this;
+    const { deed, before, lead } = a.motion;
+    for (const { side, bob } of lead?.tethers ?? []) chain(kit, slack(a.point(`@wrist${side}`), a.point(bob), 0.3));
+    if (!deed?.lash && !deed?.moor) return;
+    const foe = actors.find((o) => o.slot === aimedAt(f))?.point("@chest") ?? a.point("@chest", [0, 0, 14]);
+    const anchor = (at: Vector3, way: Vector3): void => volleys.prop("hook", f.team, at, new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), way), 1.6);
+    if (deed.lash) {
+      const [was, now] = [before?.lash ?? deed.lash, deed.lash];
+      const { at, way } = whip(kit, f.team, a.point(now.way > 0 ? "@wristR" : "@wristL", [0, -1.6, 0]), foe, { turn: mix(was.turn, now.turn, alpha), far: mix(was.far, now.far, alpha), way: now.way });
+      anchor(at, way);
+    }
+    if (deed.moor && deed.moor.k > 0.02 && f.mHits > 0) for (const side of deed.moor.sides) {
+      const hand = a.point(`@wrist${side}`, [0, -1.6, 0]);
+      const at = hand.clone().lerp(foe, deed.moor.k);
+      chain(kit, slack(hand, at, 0.4));
+      anchor(at, foe.clone().sub(hand).normalize());
+    }
   }
 
   private dress(w: World, f: Fighter, a: Actor): void {
@@ -1093,6 +1144,7 @@ export class Effects {
       const root = 0.04;
       const edge = rows.map((r): Edge => ({ a: [r.a[0] + (r.b[0] - r.a[0]) * root, r.a[1] + (r.b[1] - r.a[1]) * root, r.a[2] + (r.b[2] - r.a[2]) * root], b: r.b }));
       arcs.add(edge, sides.tone(f.team, 1.7, 0.22), ARC.slash, a.slot * 0.31 + n * 0.17, () => thick * fade, 5);
+      trails.add(spaced(rows.map((r) => r.b), 0.6).map(([x, y, z]) => ({ x, y, z })), (t) => 0.08 + 0.4 * t, sides.tone(f.team, 1.9, 0.5), (t) => t ** 1.3 * thick * fade);
     }
     const guard = f.act?.barrier;
     if (guard && f.af >= guard.from && f.af <= guard.to) this.ward(w, f, a, !!guard.around);
