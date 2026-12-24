@@ -1,4 +1,4 @@
-name: slow
+name: pair
 
 on:
   push:
@@ -11,12 +11,12 @@ defaults:
     shell: bash
 
 jobs:
-  slow:
+  pair:
     runs-on: macos-15
     timeout-minutes: 80
     steps:
       - run: |
-          for pair in "me $GITHUB_SHA" "was aac76669cc7e2650eab5e2fea777c80da865fccc" "now 8d1a87a38e62973fe9d6e602e2a21e31ec55b76a"; do
+          for pair in "me $GITHUB_SHA" "was aac76669cc7e2650eab5e2fea777c80da865fccc" "now 85a7eb6339879fd9d42f1b1e38be090d938db34e"; do
             read -r dir sha <<< "$pair"
             git init -q "$dir"
             git -C "$dir" fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$sha"
@@ -29,23 +29,17 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: |
-          node me/speed.mjs 今 now
-          node me/speed.mjs 今 now
-          node me/speed.mjs 今 now mute
-          node me/speed.mjs 前 was
-          node me/speed.mjs 今 now
-          node me/speed.mjs 今 now mute
-          node me/speed.mjs 前 was
+          for v in "前 was" "今 now" "今 now" "前 was" "前 was" "今 now" "今 now" "前 was"; do
+            read -r name dir <<< "$v"
+            node me/speed.mjs "$name" "$dir" || true
+          done
         env:
           CHANNEL: chrome
       - if: always()
         run: |
-          node me/parts.mjs 今 now
-          node me/parts.mjs 前 was
-        env:
-          CHANNEL: chrome
-      - if: always()
-        run: |
-          for v in 0 1 0; do echo "■ $(node me/fit.mjs now $v 45 | tr '\n' ' ')"; done
+          for v in "前 was" "今 now" "今 now" "前 was"; do
+            read -r name dir <<< "$v"
+            node me/parts.mjs "$name" "$dir" 2560x1440 600 40 || true
+          done
         env:
           CHANNEL: chrome

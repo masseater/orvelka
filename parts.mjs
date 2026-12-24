@@ -83,12 +83,6 @@ const rows = await page.evaluate(async ([at, turns]) => {
   out.push([`影なし(${lights.length})`, ...(await time())]);
   for (const l of lights) l.castShadow = true;
   out.push(["全部", ...(await time())]);
-  for (const x of [...scene.children]) {
-    if (!x.visible || x.isLight || x.isCamera) continue;
-    x.visible = false;
-    out.push([`− ${about(x)}`, ...(await time())]);
-    x.visible = true;
-  }
   out.push(["全部", ...(await time())]);
   const all = scene.children.filter((x) => x.visible && !x.isLight && !x.isCamera);
   for (const x of all) x.visible = false;
