@@ -1,5 +1,5 @@
 import { aim } from "./kit.ts";
-import { type Knot, type Slice, type Solid, type V2, type V3, add, apart, fine, loft, paint, strand, tube } from "./sdf.ts";
+import { type Knot, type Slice, type Solid, type V2, type V3, apart, fine, loft, strand, tube } from "./sdf.ts";
 
 export interface Girth {
   y: number;
@@ -154,8 +154,6 @@ export const hem = (f: Form, o: Cover, r = 0.05, dense = 3): Solid => {
   const run = Array.from({ length: n + 1 }, (_, i) => i / n);
   return tube([...run.map((s) => at(lo, s)), ...rows.slice(1).map((y) => at(y, 1)), ...run.slice(0, -1).reverse().map((s) => at(hi, s)), ...rows.slice(0, -1).reverse().map((y) => at(y, 0))], r);
 };
-
-export const lined = (f: Form, o: Cover, mat: number, edge: number, r = 0.05, far = true): Solid => add(paint(skin(f, o), mat), far ? paint(hem(f, o, r), edge) : fine(paint(hem(f, o, r), edge), 1));
 
 export const hull = (f: Form, ys: readonly number[], out: Along = 0, n = 16, c = 0.03): Solid => loft("y", ys.map((y): Slice => ({
   at: y, p: Array.from({ length: n }, (_, i): [number, number, number] => {
