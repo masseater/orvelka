@@ -1,0 +1,30 @@
+import { tower, twin } from "./armour.ts";
+import { carve, chamfered, plated } from "./cage.ts";
+import { M, hub, piston } from "./kit.ts";
+import { type Solid, type V3, add, ball, cyl, limb, move, paint, ring, scale, sym } from "./sdf.ts";
+
+const { frame, gun, trim } = M;
+const shaft = (k: number, y0: number, y1: number, r: number, x = 0): Solid => paint(limb([{ y: y0, w: r * 0.87 * k, f: r * k, b: -r * k, c: 0.09 * k, x }, { y: y1, w: r * k, f: r * 1.1 * k, b: -r * 1.1 * k, c: 0.1 * k }]), frame);
+
+export const pelvisFrame = (k: number, [x, y]: V3): Solid => add(
+  scale(plated(tower(frame, [[-0.78, 0.46, 0.5, 0.46, 0.16], [-0.2, 0.7, 0.6, 0.58, 0.2], [0.35, 0.64, 0.54, 0.54, 0.2], [0.72, 0.46, 0.42, 0.42, 0.15]]), 0.03), k),
+  paint(move(cyl(0.3 * k, -x - 0.42 * k, x + 0.42 * k, "x", 0.03), 0, y, 0), gun), sym(move(hub(0.52 * k, 0.34 * k, { mat: frame, cap: trim, n: 8 }), x - 0.22 * k, y, 0)),
+);
+export const spineFrame = (k: number, rise: number): Solid => add(
+  ...[0.08, 0.46, 0.84].map((y, i) => move(scale(plated(tower(i % 2 ? gun : frame, [[-0.16, 0.5, 0.42, 0.42, 0.16], [0, 0.62, 0.52, 0.52, 0.18], [0.16, 0.54, 0.46, 0.46, 0.16]]), 0.02), k), 0, y * rise, 0)),
+  sym(piston([0.56 * k, -0.05, -0.36 * k], [0.66 * k, rise * 1.06, -0.46 * k], 0.09 * k)),
+);
+export const chestFrame = (k: number, [x, y, z]: V3): Solid => add(
+  scale(plated(tower(frame, [[-0.02, 0.5, 0.46, 0.5, 0.16], [0.6, 0.9, 0.7, 0.8, 0.24], [1.5, 1.24, 0.6, 0.95, 0.26], [2.5, 1.06, 0.5, 0.86, 0.26]]), 0.03), k),
+  paint(move(cyl(0.5 * k, 0.29 * k - x, x - 0.29 * k, "x", 0.04), 0, y, z), gun),
+  sym(add(...[0.79, 0.65, 0.51].map((d) => paint(move(ring(0.46 * k, 0.05 * k, "x"), x - d * k, y, z), frame)))),
+);
+export const neckFrame = (k: number): Solid => scale(add(...[0, 1, 2].map((i) => plated(tower(i % 2 ? gun : frame, [[-0.34 + i * 0.26, 0.42, 0.42, 0.42, 0.16], [-0.12 + i * 0.26, 0.48, 0.48, 0.48, 0.18]]), 0.02))), k);
+export const upperArmFrame = (k: number, [x, y]: V3): Solid => add(paint(ball(0.44 * k), frame), shaft(k, y + 0.07, -0.2, 0.27, x));
+export const foreArmFrame = (k: number, [, y]: V3): Solid => add(hub(0.38 * k, 0.82 * k, { mat: frame, cap: trim, n: 6 }), shaft(k, y + 0.07, 0, 0.26));
+export const thighFrame = (k: number, [x, y]: V3): Solid => add(paint(ball(0.46 * k), frame), shaft(k, y + 0.12, -0.2, 0.34, x), sym(piston([0.3 * k, y * 0.62, -0.36 * k], [0.28 * k, y * 0.93, -0.3 * k], 0.08 * k)));
+export const shinFrame = (k: number, [x, y]: V3): Solid => add(hub(0.48 * k, 1.06 * k, { mat: frame, cap: trim, n: 8 }), shaft(k, y + 0.08, 0.1, 0.3, x));
+export const footFrame = (k: number): Solid => add(
+  hub(0.36 * k, 0.96 * k, { mat: frame, cap: trim, n: 6 }), shaft(k, -0.6 * k, 0.24 * k, 0.32),
+  scale(plated(chamfered(carve({ front: twin([[0.36, -0.3], [0.44, -0.86]]), side: [[-0.7, -0.4], [0.9, -0.3], [1.1, -0.86], [-0.9, -0.86]] }, gun), 0.05), 0.02), k),
+);

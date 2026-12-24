@@ -310,7 +310,7 @@ function straighten(path: readonly V3[], tol: number): number[] {
   return [...keep].sort((a, b) => a - b);
 }
 
-export function sweep(points: readonly V3[], r: number, o: SweepOptions, d: Detail): Mesh {
+export function swept(points: readonly V3[], r: number, o: SweepOptions, d: Detail): Mesh {
   const pen = new Pen();
   let path = points.filter((p, i) => !i || Math.hypot(...sub(p, points[i - 1]!)) > 1e-6);
   if (path.length < 2) return pen.mesh;

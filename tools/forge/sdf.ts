@@ -1,5 +1,5 @@
 import { cross, unit } from "../../src/mech/vec.ts";
-import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, mapLoop, pierced, revolve, rounded, scribe, sphere, stain, sweep, thin, twist } from "./mesh.ts";
+import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, mapLoop, pierced, revolve, rounded, scribe, sphere, stain, swept, thin, twist } from "./mesh.ts";
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
@@ -537,7 +537,7 @@ export function tube(points: readonly V3[], r: number, o: TubeOptions = {}): Sol
     const d = g.v(`chain(${g.table(data)},${x},${y},${z})`);
     if (!o.pitch) return [d, "-1"];
     return [g.v(`${d}+${n(o.amp ?? 0.03)}*cos(along*${n((Math.PI * 2) / o.pitch)})`), "-1"];
-  }, (q) => sweep(points, r, { end, ...(o.pitch ? { pitch: o.pitch, amp: o.amp ?? 0.03 } : {}) }, q));
+  }, (q) => swept(points, r, { end, ...(o.pitch ? { pitch: o.pitch, amp: o.amp ?? 0.03 } : {}) }, q));
 }
 
 export interface Ring {
@@ -1065,7 +1065,7 @@ export const link = (a: number, big: number, small: number): Solid =>
       return [s * (a + Math.sin(q) * big), s * Math.cos(q) * big, 0];
     });
     const path = [...bow(1), ...bow(-1)];
-    return sweep([...path, path[0]!], small, { closed: true }, o);
+    return swept([...path, path[0]!], small, { closed: true }, o);
   });
 
 export const apart = (...list: readonly Solid[]): Solid => {

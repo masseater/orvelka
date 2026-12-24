@@ -20,9 +20,10 @@ export interface Cage {
   p: readonly V3[];
   f: readonly Facet[];
 }
-type Pick = V3 | ((n: V3, at: V3) => boolean);
+type Pick = V3 | ((n: V3, at: V3, size: number) => boolean);
 
 const EPS = 1e-6;
+export const toward = (want: V3, by = 0.86, least = 0.06): Pick => (n, _, size) => dot(n, unit(want)) > by && size > least;
 const plus = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const mean = (list: readonly V3[]): V3 => list.reduce<V3>((a, p) => plus(a, p, 1 / list.length), [0, 0, 0]);
 const newell = (loop: readonly V3[]): V3 => unit(loop.reduce<V3>((a, p, i) => plus(a, cross(p, loop[(i + 1) % loop.length]!)), [0, 0, 0]));
@@ -73,7 +74,7 @@ export const planesOf = (c: Cage): Plane[] => c.f.map((f): Plane => {
   return [n[0], n[1], n[2], Math.max(...at.map((q) => dot(n, q)))];
 });
 
-export function pare(c: Cage, [a, b, k, d]: Plane, ink?: number): Cage {
+export function shave(c: Cage, [a, b, k, d]: Plane, ink?: number): Cage {
   const n = unit([a, b, k]), r = d / Math.hypot(a, b, k), far = c.p.map((q) => dot(n, q) - r);
   if (far.every((v) => v <= EPS)) return c;
   const p = [...c.p], made = new Map<string, number>(), on = new Set<number>(), f: Facet[] = [];
@@ -130,25 +131,28 @@ export function carve(views: { front?: readonly Edge[]; side?: readonly Edge[]; 
     });
   }
   const box = hull([0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]]), ink);
-  return cuts.reduce((c, q) => pare(c, q, ink), box);
+  return cuts.reduce((c, q) => shave(c, q, ink), box);
 }
 
 export const cleave = (c: Cage, [a, b, k, d]: Plane, gap: number, ink?: number): [Cage, Cage] => {
   const l = Math.hypot(a, b, k);
-  return [pare(c, [a / l, b / l, k / l, d / l - gap / 2], ink), pare(c, [-a / l, -b / l, -k / l, -d / l - gap / 2], ink)];
+  return [shave(c, [a / l, b / l, k / l, d / l - gap / 2], ink), shave(c, [-a / l, -b / l, -k / l, -d / l - gap / 2], ink)];
 };
 
 export const swollen = (c: Cage, by: number): Cage => {
   const lo = [0, 1, 2].map((k) => Math.min(...c.p.map((q) => q[k]!)) - by - 1), hi = [0, 1, 2].map((k) => Math.max(...c.p.map((q) => q[k]!)) + by + 1);
   const box = hull([0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [i & 1 ? hi[0]! : lo[0]!, i & 2 ? hi[1]! : lo[1]!, i & 4 ? hi[2]! : lo[2]!]));
-  return planesOf(c).reduce((out, [x, y, z, d], i) => pare(out, [x, y, z, d + by], c.f[i]!.ink), box);
+  return planesOf(c).reduce((out, [x, y, z, d], i) => shave(out, [x, y, z, d + by], c.f[i]!.ink), box);
 };
 
 const chosen = (c: Cage, pick: Pick): number[] => {
-  const all = c.f.map((f) => ({ n: newell(spots(c, f)), at: mean(spots(c, f)) }));
-  if (typeof pick === "function") return all.flatMap((q, i) => (pick(q.n, q.at) ? [i] : []));
-  const want = unit(pick);
-  return [all.reduce((best, q, i) => (dot(q.n, want) > dot(all[best]!.n, want) ? i : best), 0)];
+  const all = c.f.map((f) => {
+    const p = spots(c, f), n = newell(p);
+    return { n, at: mean(p), size: p.reduce((a, q, i) => a + dot(cross(sub(q, p[0]!), sub(p[(i + 1) % p.length]!, p[0]!)), n) / 2, 0) };
+  });
+  if (typeof pick === "function") return all.flatMap((q, i) => (pick(q.n, q.at, q.size) ? [i] : []));
+  const want = unit(pick), near = all.map((q, i) => ({ i, size: q.size, by: dot(q.n, want) })), wide = Math.max(...near.map((q) => (q.by > 0.7 ? q.size : 0)));
+  return [near.reduce((best, q) => (q.size >= wide * 0.34 && q.by > best.by ? q : best), { i: 0, size: 0, by: -2 }).i];
 };
 
 export const chamfered = (c: Cage, w: number, pick: (n: V3, at: V3) => boolean = () => true): Cage => {
@@ -161,7 +165,7 @@ export const chamfered = (c: Cage, w: number, pick: (n: V3, at: V3) => boolean =
     if (bend > 0.93 || !pick(n, at)) return;
     cuts.push([[n[0], n[1], n[2], dot(n, at) - w * Math.sqrt((1 - bend) / 2)], f.n[1] > g.n[1] ? f.ink : g.ink]);
   }));
-  return cuts.reduce((q, [p, ink]) => pare(q, p, ink), c);
+  return cuts.reduce((q, [p, ink]) => shave(q, p, ink), c);
 };
 
 export const seat = (c: Cage, pick: V3, u = 0, v = 0, out = 0): { at: V3; n: V3; fore: V3; down: V3 } => {
@@ -219,6 +223,10 @@ const shrunk = (loop: readonly V3[], n: V3, by: number): V3[] | null => {
   return area > 2e-3 && at.every((p) => loop.every((a, i) => dot(cross(n, unit(sub(loop[(i + 1) % loop.length]!, a))), sub(p, a)) > by * 0.6 || Math.hypot(...sub(loop[(i + 1) % loop.length]!, a)) < 1e-5)) ? at : null;
 };
 const distinct = (list: readonly number[]): number[] => list.filter((v, i) => v !== list[(i + 1) % list.length]);
+const welded = ({ p, f }: Cage): Cage => {
+  const to = p.map((v) => p.findIndex((q) => Math.hypot(...sub(q, v)) < 2e-3));
+  return { p, f: f.map((q) => ({ ...q, loop: distinct(q.loop.map((i) => to[i]!)) })).filter((q) => new Set(q.loop).size > 2) };
+};
 
 function sunken(c: Cage, tol: number): Cage {
   const p = [...c.p], f: Facet[] = [];
@@ -268,7 +276,7 @@ function lid(pen: Pen, loop: readonly V3[], n: V3, ink: number): void {
 }
 
 export function bevelled(source: Cage, c: number, d: Detail): Mesh {
-  const pen = new Pen(), cage = sunken(source, d.level ? d.tol : 0), w0 = c * 0.6 < d.tol && d.level ? 0 : c;
+  const pen = new Pen(), cage = sunken(welded(source), d.level ? d.tol : 0), w0 = c * 0.6 < d.tol && d.level ? 0 : c;
   const face = cage.f.map((f) => {
     const at = spots(cage, f);
     return { ...f, at, n: newell(at) };
@@ -323,7 +331,7 @@ const pockets = (c: Cage): Pocket[] => c.f.flatMap((f) => {
     if (d.w > 0) {
       const slim = shrunk(loop, n, d.w);
       if (!slim) {
-        console.warn(`  dent: no room for ${d.w}`);
+        console.warn(`  dent: no room for ${d.w} at ${mean(loop).map((v) => v.toFixed(2)).join()}`);
         break;
       }
       loop = slim;
@@ -342,7 +350,7 @@ const pockets = (c: Cage): Pocket[] => c.f.flatMap((f) => {
 const num = (v: number): string => (v < 0 ? `(${v.toFixed(6)})` : v.toFixed(6));
 
 export function plated(c: Cage, bevel = 0.04): Solid {
-  const planes = planesOf(c), holes = pockets(c), high = Math.max(0, ...c.f.map((f) => -(f.dent?.deep ?? 0)));
+  const planes = planesOf(c), holes = pockets(welded(c)), high = Math.max(0, ...c.f.map((f) => -(f.dent?.deep ?? 0)));
   const box = (pick: (...v: number[]) => number, by: number): V3 => [0, 1, 2].map((k) => pick(...c.p.map((q) => q[k]!)) + by) as unknown as V3;
   return {
     lo: box(Math.min, -high), hi: box(Math.max, high), planes,
