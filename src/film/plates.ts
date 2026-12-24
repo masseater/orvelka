@@ -76,7 +76,7 @@ export class Plates {
       else {
         if (title) this.title(title, LEFT, 62, 1, t);
         this.row(cut, now);
-        this.score(cut, now, RIGHT, 62);
+        this.score(cut, now);
       }
     }
     g.restore();
@@ -180,10 +180,9 @@ export class Plates {
       b.text(c.press, x + side / 2 + 3, y + 28, 27, INK, "center", 900, FACE);
       b.text(c.name, x + side + 16, y + 27, 24, SALT, "left", 800, FACE);
     });
-    this.score(cut, now, RIGHT, 540);
   }
 
-  private score({ bout, press }: Cut, now: number, right: number, y: number): void {
+  private score({ bout, press }: Cut, now: number): void {
     const { b, g } = this;
     const hits = bout.blows.filter((q) => q.at <= now && q.at >= press);
     const last = hits.at(-1);
@@ -194,16 +193,16 @@ export class Plates {
     const [dw, cw] = [b.wide(sum, 118), b.wide(count, 62)];
     const side = Math.max(cw + 8 + b.wide("HIT", 26, FACE, 900), b.wide("ダメージ", 30, FACE, 900));
     const w = side + dw + 104;
-    this.plate(right - w - 24, y, w, 150, SOLID);
-    b.text("ダメージ", right - w + 22, y + 48, 30, SALT, "left", 900, FACE);
-    b.text(count, right - w + 10, y + 124, 62, GOLD);
-    b.text("HIT", right - w + 18 + cw, y + 124, 26, SALT, "left", 900, FACE);
+    this.plate(RIGHT - w - 24, 62, w, 150, SOLID);
+    b.text("ダメージ", RIGHT - w + 22, 110, 30, SALT, "left", 900, FACE);
+    b.text(count, RIGHT - w + 10, 186, 62, GOLD);
+    b.text("HIT", RIGHT - w + 18 + cw, 186, 26, SALT, "left", 900, FACE);
     g.save();
-    g.translate(right - 40, y + 122);
+    g.translate(RIGHT - 40, 184);
     g.scale(swell, swell);
     b.text(sum, 0, 0, 118, SALT, "right");
     g.restore();
-    if (bout.forced >= 0 && bout.forced <= now) this.line("強制ダウン", right - 256, y + 158, 34, 56, 22, INK, GOLD, out((now - bout.forced - 5) / 9));
+    if (bout.forced >= 0 && bout.forced <= now) this.line("強制ダウン", RIGHT - 256, 220, 34, 56, 22, INK, GOLD, out((now - bout.forced - 5) / 9));
   }
 
   wipe(p: number): void {

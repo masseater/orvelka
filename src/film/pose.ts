@@ -78,7 +78,7 @@ export function watchFace(w: World, spot: Spot, t: number, long: number, nth: nu
     const [x, y, z] = head;
     return { eye: [x + Math.sin(yaw) * far, y + mix(-1.2, 0.6, k), z + Math.cos(yaw) * far], look: [x, y - 0.4, z], fov: 34 };
   }
-  return round(spot, floor, spot.yaw - side * mix(0.62, 0.42, k), tall * 1.15, tall * 0.34, tall * mix(0.32, 0.74, k), 36);
+  return round(spot, floor, spot.yaw - side * mix(0.62, 0.42, k), tall * 1.15, tall * 0.34, tall * mix(0.4, 0.82, out(t / long)), 36);
 }
 
 export function watchLast(w: World, spot: Spot, t: number, long: number, side: number, { tall }: Size): Pose {

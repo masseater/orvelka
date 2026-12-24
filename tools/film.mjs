@@ -14,13 +14,12 @@ const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 page.setDefaultTimeout(0);
 page.on("console", (m) => ["error", "warning"].includes(m.type()) && console.error(m.text().slice(0, 400)));
 const failed = new Promise((_, fail) => page.on("pageerror", fail));
-const saves = [];
-page.on("download", (d) => saves.push(d.saveAs(`${out}/${d.suggestedFilename()}`)));
+const files = asked.sheet ? 1 : 2;
 for (const machine of positionals) {
   const from = Date.now();
+  const saved = Promise.all(Array.from({ length: files }, (_, i) => page.waitForEvent("download", () => i-- === 0).then((d) => d.saveAs(`${out}/${d.suggestedFilename()}`))));
   await page.goto(`${server.url}film.html?${new URLSearchParams({ machine, ...asked })}`);
-  await Promise.race([failed, page.waitForFunction(() => document.title === "done")]);
-  await Promise.all(saves.splice(0));
+  await Promise.race([failed, saved]);
   console.log(`${machine} ${Math.round((Date.now() - from) / 1000)}秒`);
 }
 await browser.close();

@@ -13,12 +13,14 @@ export interface Shot {
   frames: number;
   from: number;
   beats: number;
+  alone: boolean;
 }
 
 export const FPS = 60;
 export const ENTER = { beats: 8, land: 2, click: 5 } as const;
 const FACES = [2, 2] as const;
 const WIN = 8;
+const FLARE = 2;
 const PRE = 12;
 const REST: Record<Kind, number> = { arm: 20, craft: 30, branch: 28, combo: 34, super: 40 };
 const LEAST: Record<Kind, number> = { arm: 4, craft: 6, branch: 4, combo: 6, super: 8 };
@@ -34,14 +36,18 @@ function measure(cut: Cut, beat: number): { beats: number; from: number } {
 
 export const beatOf = ({ bar }: Score): number => (bar / 4) * FPS;
 
+type Plot = Omit<Shot, "at" | "frames">;
+
+const still = (kind: "enter" | "face" | "win", beats: number, from: number): Plot => ({ kind, cut: null, beats, from, alone: true });
+function shotsOf(cut: Cut, beat: number): Plot[] {
+  const { beats, from } = measure(cut, beat);
+  const whole = { kind: cut.kind, cut, beats, from, alone: false };
+  return cut.kind === "super" ? [{ ...whole, beats: FLARE, alone: true }, { ...whole, beats: beats - FLARE, from: from + Math.round(FLARE * beat) }] : [whole];
+}
+
 export function edit(cuts: readonly Cut[], score: Score, only: readonly string[] = []): Shot[] {
   const beat = beatOf(score);
-  const whole: Omit<Shot, "at" | "frames">[] = [
-    { kind: "enter", cut: null, beats: ENTER.beats, from: 0 },
-    ...FACES.map((beats, i) => ({ kind: "face" as const, cut: null, beats, from: Math.round((ENTER.beats + i * beats) * beat) })),
-    ...cuts.map((cut) => ({ kind: cut.kind, cut, ...measure(cut, beat) })),
-    { kind: "win", cut: null, beats: WIN, from: 0 },
-  ];
+  const whole = [still("enter", ENTER.beats, 0), ...FACES.map((beats, i) => still("face", beats, Math.round((ENTER.beats + i * beats) * beat))), ...cuts.flatMap((cut) => shotsOf(cut, beat)), still("win", WIN, 0)];
   const turn = whole.findIndex((s) => s.kind === "combo");
   if (turn > 0 && whole.slice(0, turn).reduce((n, s) => n + s.beats, 0) % 4) whole[turn - 1]!.beats += 2;
   const list = only.length ? whole.filter((s) => only.some((q) => q === s.kind || s.cut?.heads.includes(q))) : whole;

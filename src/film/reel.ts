@@ -43,6 +43,7 @@ const BROAD = 8;
 const WIPE = 34;
 const ALONE = 0.42;
 const GONE = 1e9;
+const COOL = 60;
 
 const canvas = (): HTMLCanvasElement => Object.assign(document.createElement("canvas"), { width: WIDE, height: TALL });
 const takeOf = ({ eye, look, fov }: Pose): Take => ({ eye: new Vector3(...eye), look: new Vector3(...look), fov, roll: 0 });
@@ -95,9 +96,9 @@ export class Reel {
     this.stand = { x: places[0].x, z: places[0].z, yaw: lit - this.side * ALONE };
     const sizes = [HERO, FOE, MATE].map((slot) => this.sizeOf(slot)) as [Size, Size, Size];
     let past: Choice | null = null;
-    this.poses = this.shots.map(({ cut, from, frames }, i) => {
+    this.poses = this.shots.map(({ cut, from, frames, alone }, i) => {
       if (!cut || cut.live || order.game) return null;
-      past = choose(follow(cut.bout, from, frames, sizes), this.placeOf(this.shots[i]!), world.stage, sun, past, i);
+      past = choose(follow(cut.bout, from, frames, sizes, alone), this.placeOf(this.shots[i]!), world.stage, sun, past, i);
       return past.poses;
     });
     const { staging } = this.view;
@@ -122,9 +123,9 @@ export class Reel {
     const { view, world } = this;
     const shot = this.shots[n]!;
     const { cut, from, kind } = shot;
-    sound?.quiet();
     this.now = n;
-    if (kind === "face" && n > 0) return;
+    if (n > 0 && (kind === "face" || (cut && this.shots[n - 1]!.cut === cut))) return;
+    sound?.quiet();
     const start = cut ? cut.bout.start : setting({ ...this.cast, whole: false }, this.stand, 60);
     if (!cut) setState(bySlot(start, FOE)!, ST.dead, GONE);
     Object.assign(world, cloneWorld(start));
@@ -135,7 +136,7 @@ export class Reel {
     for (const a of view.actors) a.snap(bySlot(world, a.slot)!);
     view.viewers[0]!.follow.reset();
     if (cut) for (let t = 0; t < from; t++) this.step(t, null, false);
-    else if (kind === "win") this.pose(0, null);
+    else for (let t = 0; t < COOL; t++) this.pose(0, null);
   }
 
   private step(t: number, sound: Sound | null, heard = true): void {
@@ -183,8 +184,8 @@ export class Reel {
 
   draw(i: number): void {
     const { view, world, pen, hud, glass, plates } = this;
-    const n = this.shotAt(i);
-    const shot = this.shots[n]!;
+    const now = this.shots[this.shotAt(i)]!;
+    const shot = this.shots.find((s) => s.cut && s.cut === now.cut) ?? now;
     const t = i - shot.at;
     view.frame(1, () => WIDE / TALL);
     pen.drawImage(this.screen, 0, 0, WIDE, TALL);
