@@ -321,7 +321,7 @@ export const part4: Reel = (w) => {
           const e = eyesOf(w);
           fx.beam([x - 6.4, e.y - 0.62, z], [x, e.y - 0.62, z], 0.34, 0xff4a5e, u * 0.3);
           w.lamp(0, [Math.max(-4, Math.min(4, x - 1.6)), e.y - 0.5, z - 0.3], 4.2, 0xff5a64, 1.1 * ramp(x, -5, -2) * (1 - ramp(x, 7, 9.5)));
-          fx.dust([0, 0, 0], 0.32 + u * 0.05, { n: 18, r: 0.55, speed: 6, rise: 0.6, dur: 1.5, seed: 4 });
+          fx.dust([0, 0, 0], 0.3 + u * 0.05, { n: 12, r: 0.24, speed: 5, rise: 0.25, dur: 1.5, seed: 4 });
           w.cam(30, [0.9 - u * 0.09, e.y - 0.25, 9.6 - u * 0.12], [0.1, e.y - 0.5, 0], 1.5);
           w.shade([0, 2, 0], 5);
           stage.look.near = 5;

@@ -16,13 +16,21 @@ export interface Mien {
   tear?: number;
 }
 
+interface Tools {
+  union: typeof union;
+  egg: typeof egg;
+  capsule: typeof capsule;
+  cutBy: typeof cutBy;
+  halfSpace: typeof halfSpace;
+}
 export interface Build {
   size: number;
   wide: number;
   belly: number;
   skirt: boolean;
   inks: { skin: Ink; coat: Ink; pants: Ink; shoe: Ink; hair: Ink; cap?: Ink; trim: Ink };
-  hair: (t: { union: typeof union; egg: typeof egg; capsule: typeof capsule; cutBy: typeof cutBy; halfSpace: typeof halfSpace }) => Sdf;
+  hair: (t: Tools) => Sdf;
+  hairPaint?: string;
   cap?: boolean;
   crown?: Build["hair"];
   coatPaint?: string;
@@ -128,7 +136,7 @@ export class Person {
     mats.coat = material({ inks: { 0: b.inks.coat, 1: b.inks.trim }, paint: b.coatPaint ?? "" });
     mats.pants = material({ inks: ink(b.inks.pants) });
     mats.shoe = material({ inks: ink(b.inks.shoe) });
-    mats.hair = material({ inks: ink(b.inks.hair) });
+    mats.hair = material({ inks: ink(b.inks.hair), paint: b.hairPaint ?? "" });
     for (const m of Object.values(mats)) m.uniforms.uPartLines!.value = 0;
 
     const skull = union(0.05, egg([0, 1.315, -0.005], [0.128, 0.135, 0.135]), egg([0, 1.245, 0.035], [0.118, 0.095, 0.105]), egg([0.052, 1.222, 0.062], [0.058, 0.052, 0.055]), egg([-0.052, 1.222, 0.062], [0.058, 0.052, 0.055]), egg([0, 1.178, 0.06], [0.05, 0.035, 0.045]));
@@ -164,7 +172,7 @@ export class Person {
     this.add("shoeR", both(boot(-1), halfSpace(0, -1, 0, 0), 0.008), [-0.18, -0.02, -0.1], [0.0, 0.26, 0.2], 0.0075 * k, weigher(segs, ["shinR", "footR"], 0.04), "shoe");
     const solid = weigher(segs, ["head"], 1);
     const tools = { union, egg, capsule, cutBy, halfSpace };
-    this.add("hair", b.hair(tools), [-0.25, 1.08, -0.25], [0.25, 1.55, 0.21], 0.0068 * k, solid, "hair");
+    this.add("hair", b.hair(tools), [-0.25, 1.08, -0.25], [0.25, b.cap ? 1.55 : 1.62, 0.21], b.cap ? 0.0068 * k : 0.0062, solid, "hair");
     if (b.crown) this.add("crown", b.crown(tools), [-0.25, 1.2, -0.25], [0.25, 1.55, 0.21], 0.0068 * k, solid, "hair");
     if (b.cap) {
       mats.cap = material({ inks: ink(b.inks.cap!), paint: `
@@ -483,17 +491,42 @@ export const inagaki = (): Person => new Person({
   face: features({ gap: 0.05, y: 1.283, r: 0.0118, brow: "#6b4a40", browW: 0.0052, aged: true, lash: false }),
 });
 
+const scalp = ({ union: u, egg: e, cutBy: c, halfSpace: h }: Tools, ...top: Sdf[]): Sdf => {
+  const cap = u(0.03, e([0, 1.336, -0.012], [0.1405, 0.126, 0.147]), e([0, 1.27, -0.045], [0.1325, 0.098, 0.1]));
+  const face = u(0.02, e([0, 1.243, 0.108], [0.114, 0.104, 0.122]), ...[1, -1].map((s) => e([s * 0.142, 1.246, 0.006], [0.036, 0.05, 0.034])));
+  return c(c(u(0.02, cap, ...top), face, 0.006), h(0, 1, -0.3, 1.2), 0.008);
+};
+const locks = ({ capsule: k }: Tools, r1: number, r2: number, ...list: readonly [V3, V3][]): Sdf[] => list.map(([a, b]) => k(a, b, r1, r2));
+const ring = (y: number, k: number): string => `
+    float ha=atan(vLocal.x,vLocal.z+.02);
+    float zig=abs(fract(ha*2.9+.2)-.5)*2.,zag=abs(fract(ha*7.1)-.5)*2.;
+    float hr=abs(vLocal.y-(${y.toFixed(3)}+zig*.016-zag*.007));
+    base=mix(base,hi,step(hr,.0075+.003*zag)*step(.22,fract(ha*.9+.35))*${k.toFixed(2)});`;
+
 export const shouter = (): Person => new Person({
   size: 1.12, wide: 1.12, belly: 0.5, skirt: false, fine: 1.25,
-  inks: { skin: { base: 0xefb98a, shade: 0xc07d5c }, coat: { base: 0x5f8f5a, shade: 0x365a4e }, trim: { base: 0xf0e6c8 }, pants: { base: 0x4a5064 }, shoe: { base: 0x5a3a2c }, hair: { base: 0x2b2530, shade: 0x17141f, gloss: 0.6 } },
-  hair: ({ union: u, egg: e, cutBy: c, capsule: k }) => c(u(0.02, e([0, 1.345, -0.015], [0.138, 0.112, 0.142]), k([0, 1.44, 0.07], [0, 1.47, -0.05], 0.05, 0.045), k([0.06, 1.41, 0.09], [0.075, 1.47, 0.02], 0.03, 0.03), k([-0.06, 1.41, 0.09], [-0.075, 1.47, 0.02], 0.03, 0.03)), e([0, 1.262, 0.1], [0.113, 0.1, 0.12]), 0.008),
+  inks: { skin: { base: 0xefb98a, shade: 0xc07d5c }, coat: { base: 0x5f8f5a, shade: 0x365a4e }, trim: { base: 0xf0e6c8 }, pants: { base: 0x4a5064 }, shoe: { base: 0x5a3a2c }, hair: { base: 0x2f2936, shade: 0x19161f, hi: 0x6f6684 } },
+  hair: (t) => t.union(0.008,
+    scalp(t, t.cutBy(t.egg([0, 1.392, -0.006], [0.143, 0.12, 0.146]), t.halfSpace(0, -1, 0, -1.462), 0.02)),
+    ...locks(t, 0.021, 0.006, ...([-0.088, -0.054, -0.018, 0.02, 0.056, 0.09] as const).map((x, i): [V3, V3] => [[x * 0.92, 1.388, 0.128 - x * x * 5], [x + 0.006, 1.336 - 0.008 * (i % 2), 0.134 - x * x * 5.4]])),
+    ...locks(t, 0.019, 0.009, ...[1, -1].map((q): [V3, V3] => [[q * 0.127, 1.33, 0.034], [q * 0.126, 1.246, 0.04]])),
+  ),
+  hairPaint: ring(1.42, 0.55),
   face: features({ gap: 0.052, y: 1.285, r: 0.0125, brow: "#2b2530", browW: 0.012, stubble: true }),
 });
 
 export const clerk = (): Person => new Person({
   size: 1.12, wide: 0.92, belly: 0.4, skirt: false, fine: 1.25,
-  inks: { skin: { base: 0xf6d3b0, shade: 0xd09c86 }, coat: { base: 0x4d5a78, shade: 0x2c3352 }, trim: { base: 0xf5f3ee }, pants: { base: 0x3c465e }, shoe: { base: 0x2a2630 }, hair: { base: 0x2a2632, shade: 0x161422, gloss: 1 } },
-  hair: ({ union: u, egg: e, cutBy: c, capsule: k }) => c(u(0.015, e([0, 1.335, -0.012], [0.137, 0.122, 0.142]), k([-0.06, 1.405, 0.105], [0.07, 1.415, 0.1], 0.032, 0.036), k([0.08, 1.4, 0.09], [0.118, 1.34, 0.05], 0.03, 0.022)), e([0.01, 1.258, 0.1], [0.115, 0.105, 0.12]), 0.006),
+  inks: { skin: { base: 0xf6d3b0, shade: 0xd09c86 }, coat: { base: 0x4d5a78, shade: 0x2c3352 }, trim: { base: 0xf5f3ee }, pants: { base: 0x3c465e }, shoe: { base: 0x2a2630 }, hair: { base: 0x2c2a3a, shade: 0x171524, hi: 0x707494 } },
+  hair: (t) => t.union(0.006,
+    t.cutBy(scalp(t, t.egg([-0.03, 1.4, 0.02], [0.116, 0.062, 0.112])), t.egg([0.004, 1.322, 0.132], [0.096, 0.082, 0.082]), 0.008),
+    t.egg([0.09, 1.374, 0.0], [0.049, 0.06, 0.092]),
+    ...locks(t, 0.03, 0.011, [[0.03, 1.43, 0.07], [-0.088, 1.39, 0.108]], [[0.0, 1.43, 0.06], [-0.118, 1.352, 0.074]]),
+    ...locks(t, 0.013, 0.004, [[0.012, 1.42, 0.098], [-0.026, 1.352, 0.143]], [[-0.03, 1.41, 0.102], [-0.068, 1.356, 0.134]]),
+    ...locks(t, 0.022, 0.009, [[0.078, 1.41, 0.07], [0.12, 1.342, 0.052]]),
+    ...locks(t, 0.018, 0.008, ...[1, -1].map((q): [V3, V3] => [[q * 0.127, 1.335, 0.034], [q * 0.1265, 1.262, 0.036]])),
+  ),
+  hairPaint: ring(1.418, 0.5),
   coatPaint: `
     float fz=step(0.,vLocal.z);
     float vy=(1.08-vLocal.y);
@@ -508,14 +541,18 @@ export const clerk = (): Person => new Person({
 
 export const student = (): Person => new Person({
   size: 1.13, wide: 0.94, belly: 0.3, skirt: false, hood: true, fine: 1.25,
-  inks: { skin: { base: 0xf3c69c, shade: 0xcb8a6c }, coat: { base: 0xe26a4a, shade: 0x9c3650 }, trim: { base: 0xffffff }, pants: { base: 0x3e4c74 }, shoe: { base: 0xf0f0f0 }, hair: { base: 0xe9c46a, shade: 0xb07a3c, hi: 0xfff1b0, gloss: 0.8 } },
-  hair: ({ union: u, egg: e, cutBy: c, capsule: k }) => {
-    const spikes = Array.from({ length: 11 }, (_, i) => {
-      const a = (i / 11) * Math.PI * 2;
-      return k([Math.sin(a) * 0.09, 1.39, Math.cos(a) * 0.09 - 0.01], [Math.sin(a) * 0.165, 1.435 + 0.03 * Math.sin(i * 5), Math.cos(a) * 0.155 - 0.01], 0.045, 0.012);
-    });
-    return c(u(0.02, e([0, 1.35, -0.012], [0.142, 0.118, 0.146]), k([-0.02, 1.47, 0.0], [0.02, 1.53, 0.03], 0.05, 0.014), ...spikes), e([0, 1.25, 0.1], [0.112, 0.098, 0.12]), 0.006);
-  },
+  inks: { skin: { base: 0xf3c69c, shade: 0xcb8a6c }, coat: { base: 0xe26a4a, shade: 0x9c3650 }, trim: { base: 0xffffff }, pants: { base: 0x3e4c74 }, shoe: { base: 0xf0f0f0 }, hair: { base: 0xf4d070, shade: 0xd59a58, hi: 0xfff4c4 } },
+  hair: (t) => t.union(0.012,
+    scalp(t, ...locks(t, 0.054, 0.009,
+      [[0, 1.4, 0.05], [0.082, 1.508, 0.112]], [[0.064, 1.39, 0.03], [0.176, 1.452, 0.066]], [[-0.064, 1.4, 0.035], [-0.03, 1.548, 0.064]],
+      [[0.01, 1.41, -0.03], [0.1, 1.532, -0.03]], [[0.084, 1.35, -0.03], [0.196, 1.372, -0.05]], [[-0.085, 1.38, -0.025], [-0.12, 1.51, -0.012]],
+      [[0.02, 1.38, -0.085], [0.094, 1.47, -0.158]], [[-0.06, 1.38, -0.08], [-0.058, 1.512, -0.13]], [[0.065, 1.32, -0.085], [0.142, 1.33, -0.17]],
+      [[-0.05, 1.32, -0.095], [-0.062, 1.38, -0.2]], [[0.01, 1.275, -0.09], [0.034, 1.268, -0.192]], [[-0.09, 1.335, -0.03], [-0.186, 1.402, -0.05]],
+    )),
+    ...locks(t, 0.032, 0.007, [[0.055, 1.24, -0.095], [0.08, 1.178, -0.135]], [[-0.05, 1.24, -0.095], [-0.072, 1.172, -0.133]], [[0, 1.235, -0.105], [0.004, 1.162, -0.146]]),
+    ...locks(t, 0.03, 0.007, [[-0.068, 1.4, 0.078], [-0.108, 1.318, 0.1]], [[-0.03, 1.41, 0.098], [-0.056, 1.326, 0.136]], [[0.012, 1.412, 0.102], [0.01, 1.318, 0.144]], [[0.052, 1.405, 0.092], [0.072, 1.326, 0.128]], [[0.086, 1.39, 0.066], [0.12, 1.31, 0.082]]),
+  ),
+  hairPaint: ring(1.375, 0.7),
   coatPaint: `
     float fz=step(0.,vLocal.z);
     float str=(step(abs(abs(vLocal.x)-.028),.004)*step(.95,vLocal.y)*step(vLocal.y,1.04)+step(abs(vLocal.y-.72),.0017)*step(abs(vLocal.x),.1))*fz;
