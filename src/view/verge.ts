@@ -30,6 +30,7 @@ interface Ring {
 }
 
 export interface Graze {
+  slot: number;
   at: V;
   way: V;
   speed: number;
@@ -183,7 +184,7 @@ export class Verge {
         const at: V = [nx ? nx * half : f.x, f.y + HEART, nz ? nz * half : f.z];
         if (held === 0) {
           this.strike(at, Math.min(1, 0.45 + into / 4));
-          this.grazes.push({ at, way: [-nx, 0, -nz], speed: into });
+          this.grazes.push({ slot: f.slot, at, way: [-nx, 0, -nz], speed: into });
         } else if (w.frame % BEAT === 0) this.strike(at, 0.4);
         this.lean.set(key, BEAT);
       });

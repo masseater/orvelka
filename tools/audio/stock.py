@@ -26,7 +26,7 @@ def hz(n):
     return 440.0 * 2 ** ((n - 69) / 12)
 
 
-PITCH = {"bell": 1826.0, "glass": 1296.0, "steam": 409.0, "ping": 4645.0, "ship": 132.0, "buoy": 268.0, "glock": 2112.0, "xylo": 2113.0}
+PITCH = {"bell": 1826.0, "glass": 1296.0, "steam": 409.0, "ping": 4645.0, "ship": 132.0, "buoy": 268.0, "glock": 2112.0, "xylo": 2113.0, "rub": 234.2}
 
 
 def reach(voice, note):

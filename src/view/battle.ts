@@ -133,6 +133,10 @@ export class BattleView {
     this.effects.face(team);
   }
 
+  shove(slot: number): number {
+    return this.verge.grazes.find((g) => g.slot === slot)?.speed ?? 0;
+  }
+
   tick(): void {
     const { staging } = this;
     const w = staging.world;

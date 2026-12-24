@@ -45,7 +45,7 @@ const got = await page.evaluate(async ({ crew, stage, seed, frames, sfx, music, 
     stepWorld(w, minds.map((m) => m.think(w)));
     const [me] = w.fighters;
     const foe = w.fighters.find((q) => q.slot === me.target) ?? w.fighters[2];
-    sound.battle(w, [{ slot: 0, heading: Math.atan2(foe.x - me.x, foe.z - me.z), bias: 0 }], [threatsTo(w, me)], w.fighters.map((f) => ({ slot: f.slot, heat: heat(f), plant: false, x: f.x, y: f.y, z: f.z })));
+    sound.battle(w, [{ slot: 0, heading: Math.atan2(foe.x - me.x, foe.z - me.z), bias: 0 }], [threatsTo(w, me)], w.fighters.map((f) => ({ slot: f.slot, heat: heat(f), plant: false, shove: 0, x: f.x, y: f.y, z: f.z })));
     return OfflineAudioContext.prototype.resume.call(window.tape);
   });
   const tape = await window.tape.startRendering();

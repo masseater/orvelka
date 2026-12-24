@@ -117,6 +117,7 @@ export const SOUNDS = [
   "unfold",
   "unwind",
   "vault",
+  "verge",
   "wake",
   "walk",
   "wall",

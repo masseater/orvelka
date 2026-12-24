@@ -18,6 +18,7 @@ export interface Body {
   slot: number;
   heat: number;
   plant: boolean;
+  shove: number;
   x: number;
   y: number;
   z: number;
@@ -62,7 +63,7 @@ const TRIM = 0.94;
 const TOLL = { lull: 0.09, most: 0.34, yield: 0.5, hold: 0.42 };
 const ALARM = { lock: "warnLock", shot: "warnShot", missile: "warnMissile", laser: "warnLaser", melee: "warnMelee", mine: "warnMine" } as const;
 const HOME = [0, -3, 2] as const;
-const TUNED: ReadonlySet<SoundName> = new Set<SoundName>(["cancel", "chop", "counter", "sever", "calm", "call", "wave", "lens", "pool", "gauge", "time", "count"]);
+const TUNED: ReadonlySet<SoundName> = new Set<SoundName>(["cancel", "chop", "counter", "sever", "calm", "call", "wave", "lens", "pool", "gauge", "time", "count", "verge"]);
 const FOURTH_DOWN = 0.75;
 const THIRD_UP = 1.2;
 const CLOSE = 0.5;
@@ -538,7 +539,11 @@ export class Sound {
     j.voice.node.playbackRate.setTargetAtTime(0.82 + heat * 0.42, t, 0.07);
     j.tone.frequency.setTargetAtTime((420 + heat * 7600) * (1 - p.far * 0.7), t, 0.05);
     j.pan.pan.setTargetAtTime(own ? 0 : p.pan, t, 0.05);
-    if (h.plant) say("walk", { t: "land", a: h.slot, b: -1, x: h.x, y: h.y, z: h.z, v: 0, s: "" }, own ? "own" : "far");
+    if (!h.plant && !h.shove) return;
+    const here: SimEvent = { t: "land", a: h.slot, b: -1, x: h.x, y: h.y, z: h.z, v: 0, s: "" };
+    const rank: Rank = own ? "own" : "far";
+    if (h.plant) say("walk", here, rank);
+    if (h.shove) say("verge", here, rank, { gain: clamp(0.6 + h.shove / 6, 0.6, 1) });
   }
 
   private beams(w: World, place: (x: number, y: number, z: number) => Place, mine: (s: number) => boolean): void {

@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 183本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 184本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -82,6 +82,7 @@
 | [Wine Glass Hit C6](https://freesound.org/s/255654/) | spectral9 |
 | [Wine Glass Hit Bb4](https://freesound.org/s/255659/) | spectral9 |
 | [Silenced Pistol Layered (Powerful)](https://freesound.org/s/255716/) | Paul368 |
+| [Wine Glass Sustained Note Bb3](https://freesound.org/s/256222/) | spectral9 |
 | [mp40 1 shot.wav](https://freesound.org/s/257875/) | eCo77 |
 | [Staten Island Ferry Horn (Close).mp3](https://freesound.org/s/261847/) | nathanvladimirovich |
 | [Ice 4  - Slow](https://freesound.org/s/263925/) | JarredGibb |

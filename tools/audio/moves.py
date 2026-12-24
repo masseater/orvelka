@@ -11,6 +11,7 @@ from stock import SR, reach
 FIRE, SPIN, ROAR, HUM = "f:387924", "f:386088", "f:162439", "f:394731"
 WHIP = ["f:60003", "f:60004", "f:60005", "f:19312"]
 FLICK = [("f:427823", 0, 4), ("f:254871", 0, 5), ("f:75540", 0, 5), ("f:254866", 4, 4), ("f:72189", 0, 6)]
+RIM = "f:256222"
 SERVO = ["f:340732", "f:340731", "f:340646", "f:340732"]
 
 
@@ -214,6 +215,17 @@ def settle(x, want=-20):
     x = x * 10 ** ((want - rms(x)) / 20)
     peak = float(np.abs(x).max())
     return (np.tanh(x / 0.7) * 0.7 if peak > 0.7 else x).astype(np.float32)
+
+
+@sound(-20, 3, 1.1, glue=1.6, drive=1)
+def verge(i, r):
+    span = 1.2
+    fall = [(0, 5), (0.06, 1), (0.2, 0), (span, -1)]
+    fade = [(0, -20), (0.02, 0), (0.12, -3), (0.5, -14), (span, -44)]
+    chord = [(vol(bend(take(RIM, span, at=4 * i + 4 + 1.1 * k, semi=reach("rub", note), tail=0.5, lead=0.01), fall, span), fade), -3 * k, 6 * k) for k, note in enumerate(["D4", "A4", "D5"])]
+    arc = vol(eq(take("f:396240", 0.9, at=1.62 + 1.1 * i, semi=-5), ("hp", 900)), [(0, -6), (0.04, 0), (0.3, -8), (0.9, -40)])
+    drum = decay(eq(take("v:Percussion/BDrumNewhit_v7_rr1_Sum.wav", 0.9, semi=3, tail=0.5), ("lp", 500)), 0.4)
+    return layer(*chord, (arc, -6), (drum, -4))
 
 
 def flick(i, more=0):
