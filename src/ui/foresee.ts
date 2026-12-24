@@ -3,7 +3,7 @@ import { beat, firesAt } from "../sim/cancel.ts";
 import { rushRate } from "../sim/fighter.ts";
 import { climbOf } from "../sim/legs.ts";
 import { len2, len3 } from "../sim/math.ts";
-import { type Body, type Flight, homing, muzzle, reachOf, segToBody } from "../sim/shots.ts";
+import { type Body, type Flight, homing, muzzle, reachOf, segToBody, stoke } from "../sim/shots.ts";
 import { groundAt, segmentHit } from "../sim/stage.ts";
 import { ST, type Assist, type Fighter, type World, meleeOf, spec, stepTime } from "../sim/state.ts";
 
@@ -44,6 +44,7 @@ const { skim: SKIM, boomerang: BOOMERANG } = SHOT;
 
 function nudge(w: World, s: Flight, goal: Body, home: Readonly<Record<"x" | "y" | "z", number>>): void {
   const { kind } = s.spec;
+  if (stoke(s)) s.track = 1;
   if (kind === "lob") s.vy -= SHOT.gravity;
   else if (kind === "skim") s.vy -= SKIM.gravity;
   else if (kind === "boomerang" && s.age >= BOOMERANG.turn) {

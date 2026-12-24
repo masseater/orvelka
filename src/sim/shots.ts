@@ -1,4 +1,4 @@
-import { SYSTEM, swarms, type Fells, type ShotSpec, type Spawn } from "../tuning.ts";
+import { SYSTEM, swarms, type Fells, type Phase, type ShotSpec, type Spawn } from "../tuning.ts";
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { hurtAssist, hurtShot, type Hit, type Pose } from "./hit.ts";
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
@@ -9,6 +9,19 @@ const TICK = 3;
 
 export type Flight = Pick<Shot, "spec" | "track" | "age" | "x" | "y" | "z" | "vx" | "vy" | "vz">;
 export const reachOf = (s: Pick<Shot, "spec" | "age">): number => s.spec.radius + (s.spec.grow ?? 0) * s.age;
+
+const phaseOf = (s: Pick<Shot, "spec" | "age">): Phase | undefined => s.spec.phases?.findLast((p) => s.age >= p.from);
+export const homeOf = (s: Pick<Shot, "spec" | "age">): number => phaseOf(s)?.home ?? s.spec.home;
+
+export function stoke(s: Flight): boolean {
+  const p = phaseOf(s);
+  if (!p) return false;
+  const k = 1 + (p.speed / len3(s.vx, s.vy, s.vz) - 1) * SYSTEM.shot.surge;
+  s.vx *= k;
+  s.vy *= k;
+  s.vz *= k;
+  return p.seek === true && s.age === p.from;
+}
 
 const inFog = (s: Shot, x: number, y: number, z: number): boolean => len2(x - s.x, z - s.z) < s.spec.radius && Math.abs(y - s.y) < SYSTEM.fog.tall;
 
@@ -184,8 +197,8 @@ function arcRate(s: Flight, x: number, y: number, z: number): number {
   const dz = z - s.z;
   const far = Math.max(0.001, len3(dx, dy, dz));
   const along = (dx * s.vx + dy * s.vy + dz * s.vz) / (far * v);
-  if (along <= 0) return s.spec.home;
-  return Math.min(s.spec.home, (2 * v * Math.sqrt(Math.max(0, 1 - along * along)) * SYSTEM.shot.tighten) / far);
+  if (along <= 0) return homeOf(s);
+  return Math.min(homeOf(s), (2 * v * Math.sqrt(Math.max(0, 1 - along * along)) * SYSTEM.shot.tighten) / far);
 }
 
 export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, yaw: number, yawOff: number, pitchOff: number, source: string, rate: number, g: Goal): Shot {
@@ -202,7 +215,7 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
     dy /= far;
     dz /= far;
   }
-  if (g.live && curls(s) && (yawOff || pitchOff)) {
+  if (g.live && curls(s) && !s.phases && (yawOff || pitchOff)) {
     const k = Math.min(1, reachable(s, far) / len2(yawOff, pitchOff));
     yawOff *= k;
     pitchOff *= k;
@@ -268,7 +281,7 @@ function steer(s: Flight, tx: number, ty: number, tz: number, rate: number): num
   return cx * (dx / d) + cy * (dy / d) + cz * (dz / d);
 }
 
-export const homing = (s: Flight, at: Mark, rate = s.spec.kind === "fin" ? arcRate(s, at.x, at.y, at.z) : s.spec.home): number => steer(s, at.x, at.y, at.z, rate);
+export const homing = (s: Flight, at: Mark, rate = s.spec.kind === "fin" ? arcRate(s, at.x, at.y, at.z) : homeOf(s)): number => steer(s, at.x, at.y, at.z, rate);
 
 function segToPole(ax: number, ay: number, az: number, bx: number, by: number, bz: number, x: number, z: number, low: number, top: number): { d: number; t: number } {
   const ux = bx - ax;
@@ -587,6 +600,10 @@ export function stepShots(w: World): Hit[] {
       continue;
     }
     const t = bySlot(w, s.target);
+    if (stoke(s) && t && alive(t)) {
+      s.track = 1;
+      emit(w, "seek", bySlot(w, s.owner)!, 0, `${s.source}|${d.look}`, s.id, s);
+    }
     const mark = s.track && t ? markOf(lures, s, t) : undefined;
     if (d.kind === "mine") {
       s.vx *= MINE.drag; s.vy *= MINE.sink; s.vz *= MINE.drag;
@@ -626,7 +643,7 @@ export function stepShots(w: World): Hit[] {
     else if (mark) {
       const facing = homing(s, mark);
       const lose = swarms(d) ? SYSTEM.shot.missile : SYSTEM.shot.lose;
-      if (facing < lose.facing && s.age > lose.after) s.track = 0;
+      if (facing < lose.facing && s.age - (phaseOf(s)?.from ?? 0) > lose.after) s.track = 0;
     }
     s.px = s.x; s.py = s.y; s.pz = s.z;
     s.x += s.vx; s.y += s.vy; s.z += s.vz;

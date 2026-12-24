@@ -331,6 +331,11 @@ export class Sound {
         else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look), e, deed, { rate: heft * (LOAD[source] ?? 1) });
         break;
       }
+      case "seek": {
+        const [source, look] = e.s.split("|") as [string, Look];
+        if (this.once(`seek${e.a}`, 0.06)) say(barrel(source, look), e, deed, { rate: heft * 1.3, gain: 0.8 });
+        break;
+      }
       case "hit": {
         if (!this.once(`hit${e.a}`, 0.03)) break;
         const kind = impactOf(e.s, bySlot(w, e.b)?.mStage ?? 0);

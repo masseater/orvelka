@@ -188,6 +188,31 @@ describe("頭上から追う弾", () => {
   });
 });
 
+describe("飛び方の段が変わる弾", () => {
+  const SUB = "bollard.sub";
+  const { phases } = act(SUB).spawns![0]!.shot;
+  const again = phases!.find((p) => p.seek)!.from;
+  const swum = (foe: string): Rig => {
+    const r = solo("bollard", 150);
+    r.play([`${start(r, SUB)} 5*360`, undefined, foe]);
+    return r;
+  };
+  const step = (f: number): string => `5*${f} 6 5 6 5`;
+
+  test("ステップでかわされても、止まって狙い直し、足を止めた相手へ当たる", () => {
+    const r = swum(step(50));
+    expect(count(r, "cut", 2)).toBe(1);
+    expect(count(r, "seek")).toBe(6);
+    const [first] = r.log.filter((e) => e.t === "hit");
+    expect(first!.f).toBeGreaterThan(r.log.find((e) => e.t === "seek")!.f);
+    expect(r.log.some((e) => e.t === "forced" && e.a === 2)).toBe(true);
+  });
+  test("狙い直したあとにもう一度ステップを踏み、走り続ければ当たらない", () => {
+    const last = act(SUB).spawns!.at(-1)!.at + again;
+    expect(hurt(swum(`5*50 6 5 6 5*${last - 50} 6 5 6 6C 6 6C 6*200`))).toEqual([]);
+  });
+});
+
 describe("跳び上がって斬り下ろす格闘を持つ機体", () => {
   test.each(["halyard", "cutwater", "harpoon", "ballast"])("%s は、当てた相手を弾ませ、宙にいても地面へ戻れる", (id) => {
     const def = CARDS.get(`${id}.b`)!.def;

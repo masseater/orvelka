@@ -388,6 +388,10 @@ export class Effects {
       case "shoot":
         this.fire(w, e, f, actor);
         break;
+      case "seek":
+        kit.glows.add(GLOW.star, { at, size: 6, color: kit.sides.tone(f?.team ?? 0, 5, 0.45), life: 7, hold: 0.4 });
+        kit.sparks(at, 6, 1.2, { size: 0.12, life: 14, color: kit.sides.tone(f?.team ?? 0, 5, 0.5) });
+        break;
       case "hit":
         this.hurt(w, e, actors, f, actor);
         break;

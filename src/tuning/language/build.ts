@@ -1,5 +1,5 @@
 import { DEG } from "../../sim/math.ts";
-import type { ActionDef, AssistSpec, Branch, Fells, MachineSpec, MeleeDef, MeleeStage, MoveKey, Path, Route, ShotSpec, Spawn } from "../moves.ts";
+import type { ActionDef, AssistSpec, Branch, Fells, MachineSpec, MeleeDef, MeleeStage, MoveKey, Path, Phase, Route, ShotSpec, Spawn } from "../moves.ts";
 import { SYSTEM } from "../rules.ts";
 import { BLOW, BULLET, CLOSE, COURSE, LEAP, LEAPT, LOAD, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
 import { KIND } from "./kinds.ts";
@@ -40,7 +40,7 @@ const paced = (legs: Bag): Bag => swapped(legs, ["veer", "turn"], (v: number) =>
 
 const AIM = ["at", "from", "away", "yaw", "pitch", "nose", "over", "place"] as const;
 const VOLLEY = ["n", "gap", "ways", "fan", "row", "twin", "swap", "step", "each", "last"] as const;
-const BULLETS = ["look", "kind", "dmg", "corr", "down", "hit", "pin", "speed", "home", "radius", "life", "blast", "flinch", "every", "pierce", "delay", "shots", "hp", "relay", "seek", "around", "park", "crawl", "grow", "bend", "mirror", "hops", "slow", "lure"] as const;
+const BULLETS = ["look", "kind", "dmg", "corr", "down", "hit", "pin", "speed", "home", "radius", "life", "blast", "flinch", "every", "pierce", "delay", "shots", "hp", "relay", "seek", "around", "park", "crawl", "grow", "bend", "mirror", "hops", "slow", "lure", "phases"] as const;
 export type AimKey = (typeof AIM)[number];
 export type VolleyKey = (typeof VOLLEY)[number];
 export type BulletKey = (typeof BULLETS)[number];
@@ -49,12 +49,20 @@ const FIRED: ReadonlySet<string> = new Set([...AIM, ...VOLLEY, ...SHOT]);
 const MUTE = { without: ["every"], delay: 9999 };
 
 const roundOf = (m: Told, { shot, ...o }: Bag): ShotSpec => bulletOf(m, shot, o, true);
+const phased = (list: readonly Bag[], home: number, speed: number): Phase[] => {
+  let from = 1;
+  return list.map((p) => {
+    const at = from;
+    from += p["for"] ?? 0;
+    return { from: at, home: (p["home"] ?? home) * DEG, speed: p["speed"] ?? speed, ...(p["seek"] ? { seek: true } : {}) };
+  });
+};
 function bulletOf(m: Told, word: string, o: Bag, minor: boolean): ShotSpec {
   const [f] = pick(over((BULLET as Bag)[word], minor ? (MINOR as Bag)[word] : undefined, o["relay"] ? MUTE : undefined, o), SHOT);
-  const { home, child, leave, relay } = f;
+  const { home, speed, child, leave, relay, phases } = f;
   return {
     ...turned(f), home: home * DEG,
-    ...(relay ? { relay: relay.map((k: string) => idOf(m.id, k)) } : {}), ...(child ? { child: roundOf(m, child) } : {}), ...(leave ? { leave: roundOf(m, leave) } : {}),
+    ...(relay ? { relay: relay.map((k: string) => idOf(m.id, k)) } : {}), ...(child ? { child: roundOf(m, child) } : {}), ...(leave ? { leave: roundOf(m, leave) } : {}), ...(phases ? { phases: phased(phases, home, speed) } : {}),
   } as ShotSpec;
 }
 function volleyOf(m: Told, word: string, o: Bag, start: number, minor = true): Spawn[] {

@@ -91,6 +91,7 @@ function order(s: Sheet): Problem[] {
     const late = (p: string, q: string): Problem[] => (typeof v[p] === "number" && typeof v[q] === "number" && v[p] > v[q] ? [bad(file, [...path, p], `${p} の${v[p]}が ${q} の${v[q]}より後`)] : []);
     return [
       ...late("start", "total"), ...late("from", "to"), ...late("least", "max"),
+      ...(k === "phases" ? (v as Bag[]).flatMap((p, i) => (i < v.length - 1 === (p["for"] !== undefined) ? [] : [bad(file, [...path, i, "for"], i < v.length - 1 ? "続く段があるので、何コマ続くかを for に書く" : "最後の段は消えるまで続くので、for は書かない")])) : []),
       ...(k === "use" && v.at[0] > v.at[1] ? [bad(file, [...path, "at"], "近い側の距離が、遠い側より大きい")] : []),
       ...(path.at(-2) === "stages" && v.total !== undefined && v.start + (v.active ?? 0) > v.total ? [bad(file, [...path, "total"], `当たり終わる前に${v.total}コマで終わる`)] : []),
       ...(path.at(-2) === "stages" && !v.way ? ["spot", "via", "exit", "by", "speed"].filter((q) => v[q] !== undefined).map((q) => bad(file, [...path, q], `${q} は way のある段だけに書く`)) : []),
@@ -106,6 +107,7 @@ function uses(s: Sheet): Problem[] {
 const ONLY: Readonly<Record<string, readonly string[]>> = {
   hops: ["skim"], grow: ["wave"], mirror: ["laser"], bend: ["laser"], crawl: ["mine"], every: ["laser", "drone"], hp: ["drone", "wall"],
   relay: ["drone"], delay: ["drone"], shots: ["drone"], seek: ["drone"], around: ["drone"], park: ["drone"], lure: ["drone"],
+  phases: ["beam", "bolt", "lance", "shell", "tracer", "needle", "spear", "missile", "torpedo", "flare", "hook", "fin", "surf", "buoy", "lamp"],
 };
 const fits = (s: Sheet): Problem[] => everywhere(s).flatMap(([file, , v, path]) => {
   const word: unknown = v?._tag ?? v?.shot;

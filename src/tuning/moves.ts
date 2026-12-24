@@ -35,6 +35,13 @@ export type Look =
   | "beam" | "bolt" | "lance" | "shell" | "tracer" | "missile" | "lob" | "mine" | "hook" | "blade" | "fin" | "wall" | "drone" | "laser"
   | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool" | "surf" | "lamp";
 
+export interface Phase {
+  from: number;
+  home: number;
+  speed: number;
+  seek?: true;
+}
+
 export interface ShotSpec {
   look: Look;
   kind: "shot" | "laser" | "mine" | "wall" | "drone" | "boomerang" | "lob" | "fin" | "fog" | "skim" | "pool";
@@ -67,6 +74,7 @@ export interface ShotSpec {
   hops?: number;
   slow?: number;
   lure?: true;
+  phases?: readonly Phase[];
   leave?: ShotSpec;
 }
 

@@ -12,7 +12,7 @@ export default rules({
     base: bolt({ start: 17, total: 38, dmg: 48, n: 2, gap: 4, ammo: { max: 8, reload: 48, mode: "hand" }, speed: 5.5, home: 0.34, life: 110, corr: 0.18, down: 1.1, swap: true, from: [5, 15, 6], use: { for: "poke", at: [24, 255], weight: 8.8 }, arc: 80 }),
   },
   sub: {
-    base: missile({ start: 14, total: 50, dmg: 40, n: 6, gap: 3, ammo: { max: 1, reload: 390 }, radius: 1, swap: true, yaw: -18, pitch: 26, from: [5, 17, -1], step: { yaw: -7, pitch: 5 }, use: { for: "poke", at: [60, 255], weight: 6.4 } }),
+    base: missile({ start: 14, total: 50, dmg: 40, n: 6, gap: 3, ammo: { max: 1, reload: 390 }, radius: 1, life: 200, phases: [{ for: 54 }, { for: 22, home: 9, speed: 0.7, seek: true }, { home: 1.1, speed: 5.5 }], swap: true, yaw: -18, pitch: 26, from: [5, 17, -1], step: { yaw: -7, pitch: 5 }, use: { for: "poke", at: [60, 255], weight: 6.4 } }),
   },
   spShot: lance({
     start: 20, total: 52, dmg: 68, ammo: { max: 2, reload: 540 }, speed: 11.5, home: 0, radius: 1, life: 50, corr: 0.2, down: 2.5, hit: "knock", twin: true, from: [5, 15, 6], use: { for: "punish", at: [80, 286], weight: 3 }, slip: 0.93,

@@ -64,6 +64,7 @@ describe("機体の定義の書き方", () => {
     ["動きの種類がない道", (s) => (s.strings.n.stages[0].exit = [0, 20, 0]), "strings n.stages.0.exit"],
     ["使いどころのない技", (s) => delete s.rules.spMelee.back.use, "rules spMelee.back"],
     ["効かない弾に書いた項目", (s) => (s.rules.main.base.hops = 3), "rules main.base.hops"],
+    ["長さを書いていない飛び方の段", (s) => (s.rules.main.base.phases = [{ home: 0 }, { home: 2 }]), "rules main.base.phases.0.for"],
   ])("%sは、場所と一緒に見つかる", (_, edit, at) => {
     expect(problemsOf(broken(edit)).map((p) => `${p.file} ${p.path.join(".")}`)).toContain(at);
   });

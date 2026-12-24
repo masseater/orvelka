@@ -3,7 +3,7 @@ import { dashCost } from "../sim/fighter.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
 import { type Climb, climbOf } from "../sim/legs.ts";
 import { len2, len3 } from "../sim/math.ts";
-import { lockState, reachOf } from "../sim/shots.ts";
+import { homeOf, lockState, reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Assist, type Fighter, type World, aimedAt, allyOf, bySlot, meleeOf, spec } from "../sim/state.ts";
 import { PLAYS } from "./book.ts";
@@ -131,7 +131,7 @@ export function look(w: World, me: Fighter): View {
   for (const s of w.shots) {
     const k = s.spec.kind;
     if (s.team === me.team || k === "drone" || k === "wall" || k === "fog" || k === "pool") continue;
-    threats.push({ id: s.id, by: s.owner, source: s.source, kind: k === "mine" ? "mine" : k === "laser" ? "beam" : "shot", target: s.target, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, r: reachOf(s), home: s.track ? s.spec.home : 0, due: 0, past: 0, since: 0 });
+    threats.push({ id: s.id, by: s.owner, source: s.source, kind: k === "mine" ? "mine" : k === "laser" ? "beam" : "shot", target: s.target, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, r: reachOf(s), home: s.track ? homeOf(s) : 0, due: 0, past: 0, since: 0 });
   }
   for (const q of w.assists) {
     if (q.team !== me.team && q.spec.style === "rush" && q.state === "work") threats.push({ id: q.id, by: q.owner, source: q.source, kind: "rush", target: q.target, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, home: 0, since: 0, ...hornOf(w, q) });

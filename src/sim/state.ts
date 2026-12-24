@@ -163,7 +163,7 @@ export type SimEvent = {
   t:
     | "shoot" | "hit" | "guard" | "deflect" | "blast" | "wall" | "step" | "dash" | "jump" | "land" | "swing" | "clash" | "down" | "forced"
     | "kill" | "burst" | "burstEnd" | "search" | "empty" | "counter" | "tow" | "mode" | "wake" | "spawn" | "order" | "charge" | "over" | "cut" | "super" | "fizzle" | "cancel" | "call" | "leave"
-    | "morph" | "skip" | "ukemi" | "load";
+    | "morph" | "skip" | "ukemi" | "load" | "seek";
   a: number;
   b: number;
   x: number; y: number; z: number;

@@ -200,7 +200,7 @@ export const SYSTEM = {
   },
   tow: { reach: 70, stop: 14, speed: 0.075, lift: 0.5 },
   shot: {
-    curl: 0.85, tighten: 1.15, loft: 60, gravity: 0.09, guess: 0.45, laser: 430, wall: 21,
+    curl: 0.85, tighten: 1.15, loft: 60, gravity: 0.09, guess: 0.45, laser: 430, wall: 21, surge: 0.15,
     lose: { after: 30, facing: 0.12 },
     missile: { after: 45, facing: -0.35 },
     boomerang: { turn: 34, steer: 0.2, catch: 7 },
