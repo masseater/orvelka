@@ -1,7 +1,7 @@
 import { lob, ram, rules, shift, tracer } from "../vocabulary.ts";
 
 export default rules({
-  cost: 1500, kind: "allround", hp: 510, lock: 180, gun: [2.6, 11, 9.6], charge: { shot: 110, melee: 110 },
+  cost: 1500, kind: "allround", hp: 540, lock: 180, gun: [2.6, 11, 9.6], charge: { shot: 110, melee: 110 },
   legs: {
     dash: 2.1, cruise: 1.96, fade: 22, veer: 1.2, halt: 0.03, stride: 0.72, snap: 0.85,
     light: 0.08, float: 0, ride: 0.8, steer: 0.5, low: 0.7, walk: 0.4, turn: 3.6,
@@ -18,11 +18,11 @@ export default rules({
     light: tracer({ start: 8, total: 24, dmg: 11, life: 24, down: 0.34, flinch: 0.25, use: { for: "poke", at: [16, 154], weight: 3.5 }, face: "keep", kick: 0.07, loop: { from: 8, to: 12, least: 3, swap: true } }),
   },
   sub: {
-    base: tracer({ start: 12, total: 48, dmg: 16, n: 7, gap: 3, ammo: { max: 2, reload: 420 }, home: 0.3, life: 26, corr: 0.06, down: 0.5, twin: true, yaw: -30, flinch: 0.5, step: { yaw: 5 }, use: { for: "poke", at: [24, 154], weight: 3.8 }, slip: 0.94 }),
+    base: tracer({ start: 12, total: 48, dmg: 16, n: 7, gap: 3, ammo: { max: 2, reload: 360 }, home: 0.3, life: 26, corr: 0.06, down: 0.5, twin: true, yaw: -30, flinch: 0.5, step: { yaw: 5 }, use: { for: "poke", at: [24, 154], weight: 3.8 }, slip: 0.94 }),
   },
   spShot: shift({
     start: 7, total: 20, use: { for: "power", at: [0, 400], weight: 0.34 }, mode: { toggle: true },
-    back: lob({ start: 13, total: 40, dmg: 52, n: 4, ammo: { max: 1, reload: 720 }, speed: 4.8, home: 0.4, radius: 2, life: 110, down: 1.8, fan: 10, row: -1.4, from: [0, 9, 3], leave: { shot: "mine", dmg: 58, speed: 0, radius: 8, life: 420, down: 2, look: "lob" }, each: { at: [13, 16] }, use: { for: "poke", at: [20, 110], weight: 2 }, slip: 0.95, mode: { set: "light", frames: 720 } }),
+    back: lob({ start: 13, total: 40, dmg: 40, n: 4, ammo: { max: 1, reload: 720 }, speed: 4.8, home: 0.4, radius: 2, life: 110, down: 1.1, hit: "stagger", blast: 8, fan: 7, row: -1.4, from: [0, 9, 3], leave: { shot: "drone", look: "lob", radius: 2.4, hp: 60, life: 720, speed: 0, home: 0, relay: ["spShot", "spMelee"], child: { shot: "lob", kind: "shot", dmg: 48, speed: 5.2, home: 1.1, radius: 2.2, life: 100, corr: 0.12, down: 1.4 } }, each: { at: [13, 16] }, use: { for: "poke", at: [20, 110], weight: 2 }, slip: 0.95, mode: { set: "light", frames: 720 } }),
   }),
   spMelee: ram({ start: 20, total: 60, ammo: { max: 1, reload: 420 }, weapon: "special", cost: 600, use: { for: "enter", at: [20, 110], weight: 2.4 }, slip: 0.94, armor: { from: 3, to: 48 }, glide: { from: 14, to: 48, speed: 3.2, toward: "enemy", lift: 0, bend: 2 }, blow: { active: 28, reach: 13.5, corr: 0.3, down: 3, hit: "knock", launch: [2.2, 1], dmg: 92, arc: 70 } }),
   chargeShot: lob({ start: 12, total: 44, dmg: 90, speed: 5.8, home: 0.34, radius: 2.2, life: 44, corr: 0.35, down: 3, from: [3, 14, 6], kind: "shot", blast: 8, use: { for: "punish", at: [14, 166], weight: 3.4 } }),

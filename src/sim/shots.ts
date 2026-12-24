@@ -1,4 +1,4 @@
-import { SYSTEM, swarms, type Fells, type Phase, type ShotSpec, type Spawn } from "../tuning.ts";
+import { type Cling, type Fells, type Phase, SYSTEM, type ShotSpec, type Spawn, swarms } from "../tuning.ts";
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { hurtAssist, hurtShot, type Hit, type Pose } from "./hit.ts";
 import { flung, limp } from "./rouse.ts";
@@ -169,10 +169,27 @@ function place(w: World, f: Fighter, s: ShotSpec, source: string, rate: number, 
   const { x, y, z } = at;
   const shot: Shot = {
     id: nextId(f), spec: s, owner: f.slot, team: f.team, target: -1, track: 0, x, y, z, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0,
-    age: 0, dead: 0, hitMask: 0, hits: 0, hp: s.hp ?? 0, rate, length: 0, source, spot: 0, after: 0, fuse: 0, ...o,
+    age: 0, dead: 0, hitMask: 0, hits: 0, hp: s.hp ?? 0, rate, length: 0, source, spot: 0, after: 0, fuse: 0, on: -1, ...o,
   };
   w.shots.push(shot);
   return shot;
+}
+
+function follow(w: World, s: Shot): void {
+  const v = bySlot(w, s.on);
+  if (!v || !alive(v)) {
+    s.dead = 1;
+    return;
+  }
+  s.x = v.x;
+  s.y = s.spec.kind === "pool" ? groundAt(w.stage, v.x, v.z, v.y + 4) : v.y;
+  s.z = v.z;
+}
+
+function bearerOf(w: World, f: Fighter, cling: Cling | undefined): number {
+  if (!cling || cling === "foe") return -1;
+  const m = cling === "ally" ? allyOf(w, f) : undefined;
+  return m && alive(m) ? m.slot : f.slot;
 }
 
 const limpOf = (w: World, g: Goal): Fighter | undefined => {
@@ -273,6 +290,8 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
     shot.vx = dx * flat; shot.vy = 0; shot.vz = dz * flat;
     if (s.kind === "wall" || s.kind === "pool") shot.y = groundAt(w.stage, at[0], at[2], at[1] + 4);
     shot.length = s.kind === "wall" && s.run ? atan2(dx, dz) : yaw;
+    shot.on = bearerOf(w, f, s.cling);
+    if (shot.on >= 0) follow(w, shot);
   } else if (s.kind === "laser") {
     shot.vx = dx; shot.vy = dy; shot.vz = dz;
   } else if (s.kind === "skim") {
@@ -282,7 +301,7 @@ export function launch(w: World, f: Fighter, s: ShotSpec, at: Readonly<Point>, y
     shot.vy = T ? (q.y + SYSTEM.body.center - at[1]) / T + 0.5 * SKIM.gravity * T : 0;
     shot.vz = cos(a) * s.speed;
   }
-  emit(w, "shoot", f, 0, `${source}|${s.look}`, shot.id, { x: at[0], y: at[1], z: at[2] });
+  emit(w, "shoot", f, 0, `${source}|${s.look}`, shot.id, shot.on < 0 ? { x: at[0], y: at[1], z: at[2] } : shot);
   return shot;
 }
 
@@ -418,7 +437,9 @@ function obstacle(w: World, s: Shot, ax: number, ay: number, az: number, bx: num
   const through = s.spec.pierce === true || s.spec.kind === "laser";
   for (const q of w.shots) {
     if (q.team === s.team || q.dead) continue;
-    if (q.spec.kind === "wall") keep({ t: wallHit(q, ax, ay, az, bx, by, bz), wall: q });
+    if (q.on >= 0 && q.spec.kind === "wall") {
+      if (!s.spec.unblockable) keep({ t: entry(ax, ay, az, bx, by, bz, q.x, q.y + SYSTEM.body.center, q.z, q.spec.radius + reachOf(s)), wall: q });
+    } else if (q.spec.kind === "wall") keep({ t: wallHit(q, ax, ay, az, bx, by, bz), wall: q });
     else if (q.spec.kind === "drone" && q.hp > 0) {
       const t = entry(ax, ay, az, bx, by, bz, q.x, q.y, q.z, q.spec.radius + reachOf(s));
       if (t < 0) continue;
@@ -437,6 +458,8 @@ function obstacle(w: World, s: Shot, ax: number, ay: number, az: number, bx: num
   return best;
 }
 
+const armourOf = (w: World, v: Fighter): Shot | undefined => w.shots.find((q) => q.on === v.slot && q.spec.kind === "wall" && q.team === v.team && !q.dead);
+
 function blast(w: World, s: Shot, hits: Hit[]): void {
   emit(w, "blast", null, s.spec.blast ?? 0, s.spec.look, s.owner, s);
   const r = s.spec.blast ?? 0;
@@ -446,7 +469,9 @@ function blast(w: World, s: Shot, hits: Hit[]): void {
     const cy = clamp(s.y, v.y + 1, v.y + SYSTEM.body.height);
     if (len3(v.x - s.x, cy - s.y, v.z - s.z) <= r + BODY) {
       s.hitMask |= 1 << v.slot;
-      hits.push(hitOf(w, s, v, s.x, s.y, s.z));
+      const armour = armourOf(w, v);
+      if (armour) hurtShot(w, armour, s.spec.dmg);
+      else hits.push(hitOf(w, s, v, s.x, s.y, s.z));
     }
   }
   for (const q of w.assists) {
@@ -530,7 +555,10 @@ function ray(w: World, s: Shot, a: { x: number; y: number; z: number }, vy: numb
 }
 
 function struck(w: World, s: Shot, b: Block, at: { x: number; y: number; z: number }): void {
-  if (b.wall) hurtShot(w, b.wall, s.spec.dmg);
+  if (b.wall) {
+    hurtShot(w, b.wall, s.spec.dmg);
+    if (b.wall.on >= 0) emit(w, "deflect", bySlot(w, b.wall.on)!, 0, "", s.owner, at);
+  }
   if (b.unit) hurtAssist(w, b.unit, s.spec.dmg);
   if (b.dome) emit(w, "deflect", b.dome, 0, "", s.owner, at);
 }
@@ -544,6 +572,13 @@ function stepDrone(w: World, s: Shot): void {
   }
   const foe = bySlot(w, s.target);
   if (!foe || !alive(foe)) s.target = o.target;
+  if (d.wary) {
+    const v = s.age > (d.delay ?? 0) ? closest(w, s, d.wary) : null;
+    if (!v) return;
+    s.dead = 1;
+    launch(w, o, d.child!, [s.x, s.y, s.z], bearing(s, v), 0, 0, s.source, s.rate, goalAt(v.slot, v, true));
+    return;
+  }
   const own = d.around === "owner";
   const near = d.seek && s.age <= (d.park ?? d.life) ? (own ? o : bySlot(w, s.target)) : undefined;
   if (near && alive(near)) {
@@ -580,9 +615,9 @@ function stepDrone(w: World, s: Shot): void {
   }
 }
 
-function crawl(w: World, s: Shot, speed: number): void {
+function closest(w: World, s: Shot, sight: number): Fighter | null {
   let best: Fighter | null = null;
-  let far = MINE.sight;
+  let far = sight;
   for (const v of w.fighters) {
     if (v.team === s.team || !alive(v)) continue;
     const d = len2(v.x - s.x, v.z - s.z);
@@ -591,10 +626,15 @@ function crawl(w: World, s: Shot, speed: number): void {
       best = v;
     }
   }
+  return best;
+}
+
+function crawl(w: World, s: Shot, speed: number): void {
+  const best = closest(w, s, MINE.sight);
   const floor = groundAt(w.stage, s.x, s.z, s.y + 3) + MINE.rest;
   s.vy = clamp(floor - s.y, -0.7, 0.7);
   if (!best) return;
-  const k = speed / Math.max(1, far);
+  const k = speed / Math.max(1, len2(best.x - s.x, best.z - s.z));
   s.vx += ((best.x - s.x) * k - s.vx) * 0.2;
   s.vz += ((best.z - s.z) * k - s.vz) * 0.2;
 }
@@ -628,9 +668,36 @@ function roll(w: World, s: Shot, hits: Hit[]): void {
   }
 }
 
-function remain(w: World, s: Shot): void {
+function remain(w: World, s: Shot, caught?: Fighter): void {
   const { leave } = s.spec;
-  if (leave) place(w, bySlot(w, s.owner)!, leave, s.source, s.rate, { x: s.x, y: groundAt(w.stage, s.x, s.z, s.y) + MINE.rest, z: s.z }, { target: s.target, length: atan2(s.vx, s.vz) });
+  if (!leave) return;
+  const left = place(w, bySlot(w, s.owner)!, leave, s.source, s.rate, { x: s.x, y: groundAt(w.stage, s.x, s.z, s.y) + MINE.rest, z: s.z }, { target: s.target, length: atan2(s.vx, s.vz) });
+  if (leave.cling === "foe" && caught) left.on = caught.slot;
+}
+
+function burst(w: World, s: Shot, hits: Hit[], struck?: Fighter): void {
+  const n = hits.length;
+  if (s.spec.blast) blast(w, s, hits);
+  remain(w, s, struck ?? hits[n]?.victim);
+}
+
+function tug(w: World, s: Shot, i: number): void {
+  const { gravity, keep, floor } = SYSTEM.shot.rope;
+  const o = bySlot(w, s.owner)!;
+  let lead = { x: o.x, y: o.y + SYSTEM.body.center, z: o.z };
+  for (let k = i - 1; k >= 0; k--) {
+    const q = w.shots[k]!;
+    if (q.dead || q.owner !== s.owner || q.source !== s.source || !q.spec.rope) continue;
+    lead = q;
+    break;
+  }
+  const rope = s.spec.rope!;
+  let [x, y, z] = [s.x + s.vx * keep, s.y + s.vy * keep - gravity, s.z + s.vz * keep];
+  const far = len3(x - lead.x, y - lead.y, z - lead.z);
+  const k = Math.min(1, rope / Math.max(0.001, far));
+  [x, y, z] = [lead.x + (x - lead.x) * k, lead.y + (y - lead.y) * k, lead.z + (z - lead.z) * k];
+  y = Math.max(y, groundAt(w.stage, x, z, y + 3) + floor);
+  [s.vx, s.vy, s.vz] = [x - s.x, y - s.y, z - s.z];
 }
 
 export function stepShots(w: World): Hit[] {
@@ -652,11 +719,13 @@ export function stepShots(w: World): Hit[] {
     }
     if (d.kind === "fog" || d.kind === "pool") {
       if (s.age > d.life) s.dead = 1;
-      else if (d.kind === "pool") wet(w, s);
+      else if (s.on >= 0) follow(w, s);
+      if (!s.dead && d.kind === "pool") wet(w, s);
       continue;
     }
     if (d.kind === "wall") {
-      roll(w, s, hits);
+      if (s.on >= 0) follow(w, s);
+      if (!s.dead) roll(w, s, hits);
       continue;
     }
     if (s.age > d.life) {
@@ -672,7 +741,12 @@ export function stepShots(w: World): Hit[] {
     }
     const mark = s.track && t ? markOf(w, lures, s, t) : undefined;
     if (d.kind === "mine") {
-      s.vx *= MINE.drag; s.vy *= MINE.sink; s.vz *= MINE.drag;
+      if (d.rope) tug(w, s, i);
+      else {
+        s.vx *= MINE.drag;
+        s.vy *= MINE.sink;
+        s.vz *= MINE.drag;
+      }
       if (d.crawl && s.age > MINE.wake) crawl(w, s, d.crawl);
       if (s.age > MINE.arm) {
         for (const v of w.fighters) {
@@ -713,6 +787,7 @@ export function stepShots(w: World): Hit[] {
     }
     s.px = s.x; s.py = s.y; s.pz = s.z;
     s.x += s.vx; s.y += s.vy; s.z += s.vz;
+    if (d.rope) continue;
     let stopAt = segmentHit(w.stage, s.px, s.py, s.pz, s.x, s.y, s.z);
     if (d.kind === "mine") {
       if (stopAt >= 0) {
@@ -740,14 +815,12 @@ export function stepShots(w: World): Hit[] {
       s.dead = 1;
       s.hitMask |= 1 << best.v.slot;
       hits.push(hitOf(w, s, best.v, s.x, s.y, s.z));
-      if (d.blast) blast(w, s, hits);
-      remain(w, s);
+      burst(w, s, hits, best.v);
       continue;
     }
     if (s.fuse && s.age >= s.fuse) {
       s.dead = 1;
-      blast(w, s, hits);
-      remain(w, s);
+      burst(w, s, hits);
       continue;
     }
     if (stopAt >= 0) {
@@ -771,10 +844,12 @@ export function stepShots(w: World): Hit[] {
       }
       s.dead = 1;
       if (stop) struck(w, s, stop, s);
-      remain(w, s);
-      if (stop?.dome) continue;
-      if (d.blast) blast(w, s, hits);
-      else emit(w, "wall", null, 0, d.look, s.owner, s);
+      if (stop?.dome || (stop?.wall?.on ?? -1) >= 0) {
+        remain(w, s);
+        continue;
+      }
+      if (!d.blast) emit(w, "wall", null, 0, d.look, s.owner, s);
+      burst(w, s, hits);
     }
   }
   return hits;

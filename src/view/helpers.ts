@@ -78,5 +78,5 @@ export class Helpers {
 export const barges = (w: World): Shot[] =>
   w.assists.filter((q) => q.machine < 0).map((q) => ({
     id: q.id, spec: { ...q.spec.shot!, look: "drone", kind: "drone", radius: 2.4, life: 1000 }, owner: q.owner, team: q.team, target: q.target, track: 0, x: q.x, y: q.y, z: q.z, px: q.x, py: q.y, pz: q.z,
-    vx: q.vx, vy: q.vy, vz: q.vz, age: q.state === "come" ? q.sf : q.state === "go" ? 992 + (q.sf / R.go) * 8 : 100, dead: 0, hitMask: 0, hits: 0, hp: q.hp, rate: 1, length: q.yaw, source: q.source, spot: 0, after: 0, fuse: 0,
+    vx: q.vx, vy: q.vy, vz: q.vz, age: q.state === "come" ? q.sf : q.state === "go" ? 992 + (q.sf / R.go) * 8 : 100, dead: 0, hitMask: 0, hits: 0, hp: q.hp, rate: 1, length: q.yaw, source: q.source, spot: 0, after: 0, fuse: 0, on: -1,
   }));

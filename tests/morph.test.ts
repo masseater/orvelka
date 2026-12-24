@@ -317,17 +317,17 @@ describe("着地せずに跳ねる", () => {
     expect(at(r).ammo[slot]).toBe(1);
     expect(at(r).skips).toBe(times);
   });
-  test("潮だまりの上では、回数も速さも関係なく跳ね続けられる", () => {
+  test("潮だまりを張ると、どこまで走っても、回数も速さも関係なく跳ね続けられる", () => {
     const r = solo("skipjack", 1600);
     r.play([`${press("spShot.back")} 5*30`]);
     const pool = r.w.shots.find((s) => s.spec.kind === "pool")!;
-    expect(pool.y).toBe(0);
-    const f = at(r);
+    const [f, from] = [at(r), pool.z];
     lift(f, 20);
     f.skips = 0;
-    r.play(["6*6 4*12 6*12 4*12 6*12 4*12 6*12 4*12 6*12"]);
-    expect(Math.hypot(f.x - pool.x, f.z - pool.z)).toBeLessThan(pool.spec.radius);
-    expect(count(r, "skip")).toBeGreaterThan(2);
+    r.play(["8*240"]);
+    expect(pool.y).toBe(0);
+    expect(Math.abs(f.z - from)).toBeGreaterThan(pool.spec.radius * 3);
+    expect(count(r, "skip")).toBeGreaterThan(4);
     expect(count(r, "land")).toBe(0);
   });
 });
@@ -383,16 +383,6 @@ describe("重り、写し灯、足を鈍らせるもの", () => {
       return n;
     };
     expect(fall(0)).toBeLessThan(fall(1) * 0.85);
-  });
-  test("投げ捨てた重りは地面に残り、近づいた敵の足元で弾ける", () => {
-    const r = solo("ballast", 120);
-    r.play([`${ready(at(r), CARDS.get("ballast.spshot.back")!)} 5*110`, undefined, "6C 6 6C*60 6*30"]);
-    const left = r.w.shots.filter((s) => s.spec.kind === "mine" && s.source === "ballast.spshot.back");
-    expect(left.length).toBe(4);
-    expect(left.every((s) => Math.abs(s.y - SYSTEM.shot.mine.rest) < 0.01)).toBe(true);
-    Object.assign(at(r, 2), { x: left[0]!.x, z: left[0]!.z, y: 0, grounded: 1, st: ST.ground });
-    r.play(["5*40"]);
-    expect(r.log.some((e) => e.t === "hit" && e.a === 2 && e.s === "ballast.spshot.back")).toBe(true);
   });
   test("写し灯を走らせると、狙ってきた弾は像を追い、像が消えるとまた本人へ飛ぶ", () => {
     const c = CARDS.get("fresnel.spmelee.side")!;
@@ -457,13 +447,13 @@ describe("地面で跳ね返る光と石", () => {
     };
     expect(Array.from({ length: 24 }, (_, k) => 20 + k * 4).some(land)).toBe(true);
   });
-  test("潮だまりに入った敵は足が鈍り、出れば戻る。味方は鈍らない", () => {
-    const r = rig([machineIndex("skipjack"), 0, 0, null], { dist: 40 });
-    const [mate, foe] = [at(r, 1), at(r, 2)];
+  test("潮だまりに近づかれた敵は足が鈍り、離れれば戻る。味方は鈍らない", () => {
+    const r = rig([machineIndex("skipjack"), 0, 0, null], { dist: 90 });
+    const [me, mate, foe] = [at(r), at(r, 1), at(r, 2)];
     r.play([`${press("spShot.back")} 5*20`]);
     const pool = r.w.shots.find((s) => s.spec.kind === "pool")!;
-    Object.assign(foe, { x: pool.x + 4, z: pool.z });
-    Object.assign(mate, { x: pool.x - 4, z: pool.z });
+    Object.assign(me, { x: foe.x - 8, z: foe.z });
+    Object.assign(mate, { x: foe.x - 12, z: foe.z });
     r.play(["5*4"]);
     expect(foe.slow).toBe(pool.spec.slow!);
     expect(mate.slow).toBe(0);

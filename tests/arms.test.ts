@@ -234,7 +234,7 @@ describe("受け止める技", () => {
 
 describe("銃の長さ", () => {
   const LINE = ["shot", "laser", "fin", "lob", "skim", "boomerang"];
-  const direct = (kinds: readonly string[]) => [...CARDS.values()].filter((c) => !c.fly && !close(c) && (c.def as ActionDef).spawns?.some((s) => !s.over && !s.place && kinds.includes(s.shot.kind))).map((c) => [`${MACHINES[c.machine]!.name} ${(c.def as ActionDef).label}`, c] as const);
+  const direct = (kinds: readonly string[]) => [...CARDS.values()].filter((c) => !c.fly && !close(c) && (c.def as ActionDef).spawns?.some((s) => !s.over && !s.place && !s.shot.cling && kinds.includes(s.shot.kind))).map((c) => [`${MACHINES[c.machine]!.name} ${(c.def as ActionDef).label}`, c] as const);
   const touching = 2 * SYSTEM.body.radius + 0.05;
   test.each(direct([...LINE, "mine", "wall", "drone", "pool", "fog"]))("邪魔のない所では、%s は決めた銃口から出る", (_, c) => {
     const r = rig([c.machine, null, 0, null], { dist: 200 });

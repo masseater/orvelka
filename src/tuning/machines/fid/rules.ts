@@ -23,7 +23,7 @@ export default rules({
     start: 4, total: 22, ammo: { max: 2, reload: 330, mode: "each" }, cost: 760, use: { for: "enter", at: [26, 110], weight: 1.6 }, slip: 0.9, glide: { from: 2, to: 15, speed: 4.1, toward: "lever", lift: 0 },
     back: slide({ start: 5, total: 30, use: { for: "flee", at: [0, 34], weight: 2 }, slip: 0.95, glide: { from: 2, to: 21, speed: 2.8, toward: "lever", lift: 1.5 } }),
   }),
-  chargeShot: spear({ start: 13, total: 46, dmg: 104, home: 0.2, radius: 1.3, corr: 0.35, down: 3, hit: "knock", from: [2.6, 13, 9], pierce: true, use: { for: "punish", at: [40, 125], weight: 3.8 }, slip: 0.94 }),
+  chargeShot: spear({ start: 13, total: 46, dmg: 72, home: 0.2, radius: 1.3, corr: 0.25, down: 1.6, hit: "stun", from: [2.6, 13, 9], pierce: true, use: { for: "punish", at: [40, 125], weight: 3.8 }, slip: 0.94 }),
   super: ram({ start: 24, total: 106, armor: { from: 1, to: 58 }, noDash: true, glide: { from: 6, to: 58, speed: 4.1, toward: "enemy", lift: 0, bend: 4.4 }, blow: { active: 60, corr: 0.045, down: 0.33, hit: "stagger", launch: [0.6, 0.15], dmg: 25, hits: 12, every: 5, end: { dmg: 76, down: 5, hit: "hard", launch: [2.8, 0.9] }, arc: 120 } }),
   routes: [
     ["main", "fire", ["melee"]],

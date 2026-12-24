@@ -40,7 +40,7 @@ const paced = (legs: Bag): Bag => swapped(legs, ["veer", "turn"], (v: number) =>
 
 const AIM = ["at", "from", "away", "yaw", "pitch", "nose", "over", "place"] as const;
 const VOLLEY = ["n", "gap", "ways", "fan", "row", "twin", "swap", "step", "each", "last"] as const;
-const BULLETS = ["look", "kind", "dmg", "corr", "down", "hit", "pin", "speed", "home", "radius", "life", "blast", "flinch", "every", "pierce", "delay", "shots", "hp", "relay", "seek", "around", "park", "crawl", "grow", "bend", "mirror", "hops", "slow", "lure", "unblockable", "run", "tall", "phases"] as const;
+const BULLETS = ["look", "kind", "dmg", "corr", "down", "hit", "pin", "speed", "home", "radius", "life", "blast", "flinch", "every", "pierce", "delay", "shots", "hp", "relay", "seek", "around", "park", "crawl", "grow", "bend", "mirror", "hops", "slow", "lure", "unblockable", "run", "tall", "cling", "rope", "wary", "phases"] as const;
 export type AimKey = (typeof AIM)[number];
 export type VolleyKey = (typeof VOLLEY)[number];
 export type BulletKey = (typeof BULLETS)[number];

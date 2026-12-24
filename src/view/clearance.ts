@@ -65,7 +65,7 @@ export const RULES: readonly Rule[] = [
     { move: `skirtS${n}`, by: "slide", with: [`skirtS${n}`], from: [`hip${n}`, `knee${n}`, "chest"], limit: 0.9 },
   ]),
   ...both((n) => [
-    { move: `float${n}`, by: "turn", with: [`float${n}`], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "ankleL", "ankleR", "skirtFL", "skirtFR", `shoulder${n}`, `pauldron${n}`, ...(n === "L" ? ["floatR"] : [])], limit: 0.8 },
+    { move: `float${n}`, by: "turn", with: [`float${n}`], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "ankleL", "ankleR", "skirtFL", "skirtFR", `shoulder${n}`, `pauldron${n}`, ...(n === "L" ? ["floatR"] : [])], limit: 1 },
     { move: `float${n}`, by: "slide", with: [`float${n}`], from: [`shoulder${n}`, `pauldron${n}`, `elbow${n}`], limit: 0.5 },
     { move: `boom${n}`, by: "turn", with: [`boom${n}`], from: ["head", "chest", `pauldron${n}`, `shoulder${n}`, `elbow${n}`, `float${n}`], limit: 0.8 },
     { move: `tail${n}`, by: "turn", with: [`tail${n}`, `screw${n}`], from: ["chest", "pelvis", `hip${n}`, `knee${n}`, `ankle${n}`, `elbow${n}`, `float${n}`, "skirtB"], limit: 0.8 },

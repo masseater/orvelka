@@ -113,7 +113,11 @@ export class Pools {
       this.span.needsUpdate = true;
     });
     for (const s of live) {
-      if (this.slots.includes(s.id)) continue;
+      const held = this.slots.indexOf(s.id);
+      if (held >= 0) {
+        if (s.on >= 0) this.pour(held, s, w);
+        continue;
+      }
       const slot = this.slots.indexOf(null);
       if (slot < 0) break;
       this.slots[slot] = s.id;

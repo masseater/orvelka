@@ -42,6 +42,7 @@ export interface Phase {
   seek?: true;
 }
 
+export type Cling = "owner" | "ally" | "foe";
 export interface ShotSpec {
   look: Look;
   kind: "shot" | "laser" | "mine" | "wall" | "drone" | "boomerang" | "lob" | "fin" | "fog" | "skim" | "pool";
@@ -77,6 +78,9 @@ export interface ShotSpec {
   unblockable?: true;
   run?: number;
   tall?: number;
+  cling?: Cling;
+  rope?: number;
+  wary?: number;
   phases?: readonly Phase[];
   leave?: ShotSpec;
 }

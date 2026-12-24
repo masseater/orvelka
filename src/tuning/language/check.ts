@@ -106,7 +106,7 @@ function uses(s: Sheet): Problem[] {
 }
 const ONLY: Readonly<Record<string, readonly string[]>> = {
   hops: ["skim"], grow: ["wave", "pulse"], unblockable: ["wave", "pulse"], mirror: ["laser"], bend: ["laser"], crawl: ["mine"], every: ["laser", "drone"], hp: ["drone", "wall"],
-  run: ["drone", "wall"], tall: ["wall"],
+  run: ["drone", "wall"], tall: ["wall"], cling: ["wall", "fog", "pool"], rope: ["mine"], wary: ["drone"],
   relay: ["drone"], delay: ["drone"], shots: ["drone"], seek: ["drone"], around: ["drone"], park: ["drone"], lure: ["drone"],
   phases: ["beam", "bolt", "lance", "shell", "tracer", "needle", "spear", "missile", "torpedo", "flare", "hook", "fin", "surf", "buoy", "lamp"],
 };

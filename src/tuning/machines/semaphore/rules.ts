@@ -26,7 +26,7 @@ export default rules({
     start: 18, total: 62, ammo: { max: 1, reload: 540 }, weapon: "special", cost: 700, use: { for: "enter", at: [24, 130], weight: 2.4 }, slip: 0.94, armor: { from: 4, to: 48 }, glide: { from: 12, to: 48, speed: 3.4, toward: "enemy", lift: 0, bend: 2.6 }, blow: { active: 30, reach: 14, corr: 0.25, down: 2, hit: "knock", launch: [1.6, 1.1], dmg: 76, arc: 60 },
     fire: [{ shot: "mine", dmg: 28, n: 5, gap: 7, at: 12, look: "lob", hit: "stagger", corr: 0.1, down: 0.5, place: "toward", from: [0, 2, 28], speed: 0, radius: 0, life: 3, blast: 9 }],
   }),
-  chargeShot: bolt({ start: 16, total: 48, dmg: 48, n: 5, speed: 4.2, home: 0, radius: 1.6, life: 60, corr: 0.25, down: 2, hit: "knock", row: 11, from: [0, 0, 0], blast: 7, each: { over: [110, 105, 100, 105, 110] }, use: { for: "punish", at: [30, 166], weight: 2 }, slip: 0.95 }),
+  chargeShot: bolt({ start: 16, total: 48, dmg: 42, n: 5, speed: 4.2, home: 0, radius: 1.6, life: 60, corr: 0.2, down: 1.3, hit: "stagger", row: 11, from: [0, 0, 0], blast: 7, each: { over: [110, 105, 100, 105, 110] }, use: { for: "punish", at: [30, 166], weight: 2 }, slip: 0.95 }),
   super: bolt({ start: 22, total: 108, dmg: 52, n: 16, gap: 5, speed: 5, home: 0, radius: 2, life: 60, corr: 0.08, down: 0.7, over: 100, blast: 9, each: { from: [[0, 0, 0], [6.8, 0, 3.4], [-3.4, 0, 6.8], [0, 0, 0], [-10.2, 0, -10.2], [10.2, 0, 6.8], [3.4, 0, -6.8]] }, last: { from: [0, 0, 0] }, armor: { from: 1, to: 40 }, noDash: true }),
   routes: [
     ["spShot", "fire", ["main"]],

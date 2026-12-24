@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { lockState } from "../src/sim/shots.ts";
 import { ST, type Fighter, type Shot, bySlot } from "../src/sim/state.ts";
 import { CARDS, MACHINES, SYSTEM, isMelee, machineIndex, type ActionDef } from "../src/tuning.ts";
 import { type Rig, press, ready, rig } from "./drive.ts";
@@ -163,6 +164,104 @@ describe("守りながら撃つ", () => {
     expect(hurt(r, 2, "bollard.brace").length).toBe(2);
     expect(hurt(r, 0)).toEqual([]);
     expect(r.w.shots.find((s) => s.spec.kind === "wall")!.hp).toBeLessThan(act("bollard.spmelee").spawns![0]!.shot.hp!);
+  });
+});
+
+describe("置いたあと、どこに居ても働く武装", () => {
+  const cards = (kinds: readonly string[]) => [...CARDS.values()].filter((c) => !isMelee(c.def) && c.def.spawns?.some((s) => kinds.includes(s.shot.kind) && !s.shot.dmg));
+  test("身を守る物は、置いた所ではなく、自分か相方について動く", () => {
+    const worn = cards(["wall", "fog", "pool"]);
+    expect(worn.length).toBeGreaterThan(5);
+    for (const c of worn) {
+      const r = rig([c.machine, 0, 0, 0], { dist: 340 });
+      r.play([`${ready(at(r), c)} 5*30 6C 6 6C*40 6*10`, "4C 4 4C*70"]);
+      const [s] = r.w.shots.filter((q) => q.source === c.id);
+      const bearer = at(r, s!.spec.cling === "ally" ? 1 : 0);
+      expect([c.id, s!.on, Math.hypot(s!.x - bearer.x, s!.z - bearer.z) < 5]).toEqual([c.id, bearer.slot, true]);
+    }
+  });
+  test("防材は、どの向きから撃たれても、受けきる量まで射撃を止める。格闘は止めない", () => {
+    const { hp } = act("bollard.spmelee").spawns![0]!.shot;
+    const shield = (x: number, z: number): Rig => {
+      const r = solo("bollard", 130);
+      r.play([`${press("spMelee")} 5*30`]);
+      Object.assign(at(r, 2), { x: at(r).x + x, z: at(r).z + z });
+      return r;
+    };
+    for (const [x, z] of [[0, 90], [90, 0], [-90, 0], [0, -90]] as const) {
+      const r = shield(x, z);
+      r.play([undefined, undefined, "A 5*50"]);
+      expect(hurt(r, 0)).toEqual([]);
+      expect(r.w.shots.find((s) => s.on === 0)!.hp).toBe(hp! - act("halyard.main").spawns![0]!.shot.dmg);
+    }
+    const broken = shield(0, 90);
+    broken.play([undefined, undefined, "A 5*50 A 5*50 A 5*50 A 5*50"]);
+    expect(count(broken, "deflect")).toBeGreaterThan(1);
+    expect(hurt(broken, 0).length).toBeGreaterThan(0);
+    const near = shield(0, 14);
+    near.play([undefined, undefined, "B 5*40"]);
+    expect(hurt(near, 0).length).toBeGreaterThan(0);
+  });
+  test("投げ霧が当たった敵は、どこへ逃げても遠くを赤ロックできない。外れた霧は、その場に残る", () => {
+    const throws = (dodge: string): Rig => {
+      const r = solo("foghorn", 130);
+      r.play([`${press("sub.fore")} 5*90`, undefined, dodge]);
+      return r;
+    };
+    const hit = throws("5");
+    expect(hurt(hit, 2, "foghorn.sub.fore").length).toBe(1);
+    hit.play([undefined, undefined, "5*30 6C 6 6C*60"]);
+    expect(lockState(hit.w, at(hit, 2)).red).toBe(false);
+    hit.play(["5"], 200);
+    expect(lockState(hit.w, at(hit, 2)).red).toBe(true);
+    const miss = throws("6C 6 6C*88");
+    const [fog] = miss.w.shots.filter((s) => s.spec.kind === "fog");
+    expect([hurt(miss).length, fog!.on]).toEqual([0, -1]);
+    expect(lockState(miss.w, at(miss, 2)).red).toBe(true);
+  });
+  test("浮輪の柵は浮かんだまま待ち、主射を撃つと3つとも敵へ飛ぶ", () => {
+    const r = solo("fender", 120);
+    r.play([`${start(r, "fender.cs")} 5*120`]);
+    expect([r.w.shots.filter((s) => s.source === "fender.cs").length, hurt(r).length]).toEqual([3, 0]);
+    r.play(["A 5*70"]);
+    expect(hurt(r, 2, "fender.cs").length).toBeGreaterThan(1);
+    expect(r.w.shots.filter((s) => s.source === "fender.cs").length).toBe(0);
+  });
+  test("待ち貝は敵のそばへ落ち、近くに居る敵へ跳びつく。離れた敵には、近づくまで跳ばない", () => {
+    const go = (dodge: string): Rig => {
+      const r = solo("limpet", 130);
+      r.play([`${press("sub.back")} 5*200`, undefined, dodge]);
+      return r;
+    };
+    expect(hurt(go("5"), 2, "limpet.sub.back")).toContain(act("limpet.sub.back").spawns![0]!.shot.leave!.child!.dmg);
+    const far = go("5*20 6C 6 6C*70");
+    const [shell] = far.w.shots.filter((s) => s.source === "limpet.sub.back");
+    expect([hurt(far).length, shell!.spec.kind]).toEqual([0, "drone"]);
+    Object.assign(at(far, 2), { x: shell!.x + shell!.spec.wary! - 6, z: shell!.z });
+    far.play(["5*60"]);
+    expect(hurt(far, 2, "limpet.sub.back").length).toBeGreaterThan(0);
+  });
+  test("浮標機雷は綱で引かれてついてきて、追ってきた敵を痺れさせる", () => {
+    const r = solo("kedge", 60);
+    r.play([`${press("sub")} 5*30 2C 2 2C*50`]);
+    const towed = r.w.shots.filter((s) => s.source === "kedge.sub.a");
+    const { rope } = towed[0]!.spec;
+    const chain = [{ x: at(r).x, y: at(r).y + SYSTEM.body.center, z: at(r).z }, ...towed];
+    expect(towed.length).toBe(3);
+    for (let i = 1; i < chain.length; i++) expect(Math.hypot(chain[i]!.x - chain[i - 1]!.x, chain[i]!.y - chain[i - 1]!.y, chain[i]!.z - chain[i - 1]!.z)).toBeLessThan(rope! + 4);
+    Object.assign(at(r, 2), { x: towed[2]!.x, y: 0, z: towed[2]!.z });
+    r.play(["5*4"]);
+    expect(at(r, 2).st).toBe(ST.stun);
+  });
+  test("投げ捨てた重りは、呼び戻すか錘引きを出すと、離れた所からでも敵へ飛ぶ", () => {
+    for (const call of ["spShot", "spMelee"]) {
+      const r = solo("ballast", 150);
+      r.play([`${press("spShot.back")} 5*110`, undefined, "6C 6 6C*60 6*30"]);
+      expect(r.w.shots.filter((s) => s.spec.kind === "drone").length).toBe(4);
+      const before = hurt(r).length;
+      r.play([`4C 4 4C*50 5*30 ${press(call)} 5*80`]);
+      expect(hurt(r, 2, "ballast.spshot.back").length).toBeGreaterThan(before);
+    }
   });
 });
 

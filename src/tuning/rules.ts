@@ -210,6 +210,7 @@ export const SYSTEM = {
     drone: { rate: 0.12, grip: 0.16, drag: 0.86, spin: 0.008, height: 14, layer: 2.6 },
     skim: { gravity: 0.09, hop: 0.85 },
     pool: { tall: 6 },
+    rope: { gravity: 0.03, keep: 0.9, floor: 2.5 },
     roll: { eye: 6, fall: 1.5 },
     split: { most: 3, yaw: 40 * DEG },
   },

@@ -42,6 +42,7 @@ const TRACE: Partial<Record<Look, Trace>> = {
 };
 
 const FADING = 9;
+const PLATES = { n: 4, far: 8.6, high: 4.6, size: 0.34, spin: 0.036 };
 const RUSH = { trace: [0.12, 1.15, 1, 0.92] as Trace, keep: 13 };
 
 interface Track {
@@ -162,7 +163,7 @@ export class Volleys {
       let t = this.tracks.get(s.id);
       if (!t) {
         this.tracks.set(s.id, (t = this.track(s)));
-        if (t.body === "weight" && s.spec.kind === "mine" && s.age < 12) this.thump(w, s);
+        if (t.body === "weight" && s.spec.kind === "drone" && s.age < 12) this.thump(w, s);
       }
       t.prev.copy(t.now);
       t.now.set(s.x, s.y, s.z);
@@ -265,8 +266,11 @@ export class Volleys {
         return;
       }
       case "lob":
-        if (s.spec.kind !== "mine" || s.spec.life < 60 || s.age % 40 !== 24) return;
+        if (s.spec.kind !== "drone" || s.age % 40 !== 24) return;
         glows.add(GLOW.disc, { at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2) + 0.4, s.z], size: 3, grow: 0.34, color: sides.tone(s.team, 1.1), alpha: 0.9, life: 26, spin: 0, hold: 0.95 });
+        return;
+      case "barnacle":
+        if (s.spec.wary && s.age % 48 === 0) glows.add(GLOW.disc, { at: [s.x, groundAt(w.stage, s.x, s.z, s.y + 2) + 0.4, s.z], size: 3, grow: 0.6, color: sides.tone(s.team, 1.1), alpha: 0.9, life: 30, spin: 0, hold: 0.95 });
         return;
       case "mine":
         if (s.age > 24 && s.age % 40 === 0) glows.add(GLOW.ring, { at, size: 2, grow: 0.42, color: sides.tone(s.team, 1.05), alpha: 0.9, life: 22, spin: 0, hold: 0.95 });
@@ -286,6 +290,7 @@ export class Volleys {
       }
       case "fog": {
         if (s.age % 3) return;
+        if (s.on >= 0) return this.shroud(w, s);
         const out = Math.min(1, s.age / 30) * Math.min(1, (s.spec.life - s.age) / 60);
         for (let i = 0; i < 3; i++) {
           const a = kit.r(Math.PI);
@@ -315,6 +320,17 @@ export class Volleys {
       return { x, y: Math.max(groundAt(w.stage, x, z, h.y) + 0.4, h.y + (p.y - h.y) * u - Math.sin(u * Math.PI) * sag), z };
     });
     trails.add(line, () => Math.max(0.09, floor * 0.3), sides.tone(t.team, 1.5, 0.3), () => 0.7 * Math.max(0, k));
+  }
+
+  private shroud(w: World, s: Shot): void {
+    const { kit } = this;
+    const v = bySlot(w, s.on)!;
+    const k = Math.min(1, s.age / 14, (s.spec.life - s.age) / 40);
+    for (let i = 0; i < 2; i++) {
+      const [a, d] = [kit.r(Math.PI), kit.r(s.spec.radius * 0.72, s.spec.radius * 0.36)];
+      const [x, z] = [s.x + Math.cos(a) * d, s.z + Math.sin(a) * d];
+      kit.clouds.add({ at: [x, Math.max(groundAt(w.stage, x, z, s.y + 4), s.y - 2) + kit.r(9, 1), z], vel: [v.vx * 0.55 + kit.r(0.05), 0.03, v.vz * 0.55 + kit.r(0.05)], size: kit.r(4.6, 2.8), grow: 0.05, tint: [0.78, 0.83, 0.86], alpha: 0.42 * k, life: 46, drag: 0.95, from: 8, tilt: 3 });
+    }
   }
 
   private scorch(w: World, s: Shot, t: Track): void {
@@ -394,6 +410,7 @@ export class Volleys {
     }
     if (look === "surf") return breaker(this.kit, w.stage, t, p, alpha, eye);
     if (look === "star") return orrery(this.kit, t.team, p, r, shone(t), w.frame + alpha + t.id, eye, this.fresh);
+    if (look === "wall" && spec.cling) return this.plates(w, t, p, alpha, counts);
     if (look === "net") return this.web(t, p, floor, alpha);
     if (look === "fog") this.rim(w, t, floor, 0.3 + 0.7 * Math.min(1, t.age / 30, (spec.life - t.age) / 60), 0.8);
     if (look === "pool") this.rim(w, t, floor, brim(t), 1);
@@ -415,6 +432,29 @@ export class Volleys {
     }
     const scale = this.pose(w, actors, t, alpha, p, floor, r);
     mesh.setMatrixAt(i, this.m.compose(p, this.q, this.s.setScalar(scale)));
+  }
+
+  private plates(w: World, t: Track, p: Vector3, alpha: number, counts: Record<string, number>): void {
+    const name = `${t.body}${t.team}`;
+    const age = t.age + alpha;
+    const k = Math.min(1, age / 12, Math.max(0.01, (t.spec.life - age) / 14));
+    const left = Math.ceil((t.hp / t.spec.hp!) * PLATES.n);
+    for (let j = 0; j < left; j++) {
+      const i = counts[name] ?? 0;
+      if (i >= MOST) return;
+      counts[name] = i + 1;
+      const a = (w.frame + alpha) * PLATES.spin + (j / PLATES.n) * Math.PI * 2;
+      const far = PLATES.far * (0.4 + 0.6 * k);
+      this.upright(a);
+      this.m.compose(new Vector3(p.x + Math.sin(a) * far, p.y + PLATES.high + Math.sin(age * 0.05 + j * 1.6) * 0.5, p.z + Math.cos(a) * far), this.q, this.s.setScalar(PLATES.size * k));
+      this.solids[name]!.setMatrixAt(i, this.m);
+    }
+  }
+
+  private lead(t: Track, actors: readonly Actor[], alpha: number): Vector3 | undefined {
+    let best: Track | undefined;
+    for (const q of this.tracks.values()) if (q.live && q.spec.rope && q.owner === t.owner && q.id < t.id && (!best || q.id > best.id)) best = q;
+    return best ? new Vector3().lerpVectors(best.prev, best.now, alpha) : actors.find((a) => a.slot === t.owner)?.point("@pelvis");
   }
 
   private stand(m: Mirage, t: Track, p: Vector3, alpha: number, frame: number): void {
@@ -515,8 +555,8 @@ export class Volleys {
         const step = Math.hypot(t.v.x, t.v.z);
         this.upright(fixed ? t.length : step > 0.05 ? Math.atan2(t.v.x, t.v.z) : t.id);
         if (fixed) p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4);
-        else p.y += Math.abs(Math.sin(now * 0.4 + t.id)) * step * 0.7 - 1;
-        const scale = (fixed ? 1.75 : 1.05) * Math.min(1, 0.2 + age / 12, Math.max(0.01, left / 10));
+        else if (spec.kind === "mine") p.y += Math.abs(Math.sin(now * 0.4 + t.id)) * step * 0.7 - 1;
+        const scale = (fixed ? r * 0.73 : 1.05) * Math.min(1, 0.2 + age / 12, Math.max(0.01, left / 10));
         if ((w.frame + t.id * 7) % (step > 0.3 ? 10 : 40) < 4) blink([p.x, p.y + 2.4 * scale, p.z], 1.3);
         return scale;
       }
@@ -529,12 +569,14 @@ export class Volleys {
       case "mine": {
         this.upright(now * 0.012 + t.id);
         p.y += Math.sin(now * 0.05 + t.id) * 0.35;
+        const from = spec.rope && this.lead(t, actors, alpha);
+        if (from) trails.add(Array.from({ length: 9 }, (_, i) => ({ x: from.x + (p.x - from.x) * (i / 8), y: from.y + (p.y - from.y) * (i / 8) - Math.sin((i / 8) * Math.PI) * 0.9, z: from.z + (p.z - from.z) * (i / 8) })), () => Math.max(0.24, floor * 0.7), sides.tone(t.team, 1.1), () => 0.9);
         if ((w.frame + t.id * 7) % (age > 24 ? 18 : 60) < 5) blink([p.x, p.y + 2.7, p.z], 1.5);
         return Math.min(1, 0.3 + age / 14);
       }
       case "lob": {
         if (t.body !== "weight") break;
-        if (spec.kind !== "mine") {
+        if (spec.kind !== "drone") {
           this.q.setFromUnitVectors(this.z, dir);
           if (r < 3.5) this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), t.roll * 1.7 + alpha * 0.27));
           return Math.max(r < 3.5 ? Math.min(3.6, Math.max(1.4, r * 0.9)) : r * 1.35, floor * 1.6);
@@ -547,13 +589,12 @@ export class Volleys {
         return 1.8 * Math.min(1, Math.max(0.01, left / 8));
       }
       case "buoy":
-        if (spec.kind === "mine") {
-          const size = (r / 1.9) * Math.min(1, 0.3 + age / 12, Math.max(0.01, left / 10));
+        if (spec.kind === "drone") {
           const mark = bySlot(w, t.target);
           this.upright(mark ? Math.atan2(mark.x - p.x, mark.z - p.z) : t.length);
           this.q.multiply(this.turn.setFromAxisAngle(this.s.set(1, 0, 0), Math.PI / 2 + 0.07 * Math.sin(now * 0.06 + t.id)));
-          p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4) + size * 2.3 + Math.sin(now * 0.05 + t.id) * 0.3;
-          return size;
+          p.y += Math.sin(now * 0.05 + t.id) * 0.5;
+          return (r / 1.9) * Math.min(1, 0.3 + age / 12, Math.max(0.01, left / 10));
         }
         this.upright(t.roll * 2 + alpha * 0.24 + t.id);
         this.q.premultiply(this.turn.setFromAxisAngle(this.s.set(dir.z, 0, -dir.x).normalize(), 0.22));

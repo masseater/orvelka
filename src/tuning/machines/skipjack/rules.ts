@@ -17,7 +17,7 @@ export default rules({
   },
   spShot: skim({
     start: 20, total: 50, dmg: 96, ammo: { max: 1, reload: 600 }, speed: 4.1, radius: 5.4, corr: 0.35, down: 3, hit: "knock", hops: 6, life: 150, from: [0, 7, 8], use: { for: "punish", at: [26, 176], weight: 2.6 }, slip: 0.94,
-    back: pool({ start: 8, total: 26, ammo: { max: 1, reload: 780 }, from: [0, 1, 0], use: { for: "setup", at: [16, 132], weight: 2 }, face: "keep" }),
+    back: pool({ start: 8, total: 26, ammo: { max: 1, reload: 840 }, radius: 14, life: 330, cling: "owner", use: { for: "setup", at: [16, 132], weight: 2 }, face: "keep" }),
   }),
   spMelee: slide({ start: 4, total: 24, ammo: { max: 1, reload: 1, mode: "land" }, use: { for: "flee", at: [0, 108], weight: 3 }, slip: 0.98, glide: { from: 2, to: 22, speed: 3.6, toward: "lever", lift: 0.5 }, without: ["cost"] }),
   chargeShot: lamp({ start: 12, total: 30, dmg: 108, from: [-1.8, 13, 6.4], use: { for: "setup", at: [14, 156], weight: 2 }, without: ["slip"] }),
@@ -26,7 +26,7 @@ export default rules({
     speed: 2.6, burst: 3.9, climb: 0.8, dive: 1.2, cost: 700, drain: 17, slide: 20, turn: 3.2,
     main: beam({ start: 9, total: 26, dmg: 75, from: [-2.6, 4.7, 2], nose: 45, use: { for: "poke", at: [26, 180], weight: 8.1 }, feed: "main" }),
     sub: skim({ start: 8, total: 24, dmg: 52, twin: true, from: [1.4, 3, 6], nose: 30, use: { for: "punish", at: [30, 168], weight: 2 }, feed: "sub" }),
-    spShot: pool({ start: 8, total: 22, from: [0, 2, -2], use: { for: "setup", at: [0, 60], weight: 2 }, feed: "spShot.back" }),
+    spShot: pool({ start: 8, total: 22, radius: 14, life: 330, cling: "owner", use: { for: "setup", at: [0, 60], weight: 2 }, feed: "spShot.back" }),
   },
   routes: [
     ["main", "fire", ["melee"]],
