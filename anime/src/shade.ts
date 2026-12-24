@@ -180,7 +180,7 @@ void main(){
   if(uDecalOn>.5&&vDecal.z>.5){
     vec4 d=texture(uDecals,vDecal.xy);
     if(vDecal.x<0.||vDecal.x>1.||vDecal.y<0.||vDecal.y>1.)d.a=0.;
-    base=mix(base,d.rgb,d.a);shade=mix(shade,d.rgb*vec3(.62,.56,.68),d.a);
+    base=mix(base,d.rgb,d.a);shade=mix(shade,d.rgb*vec3(.62,.56,.68),d.a);hi=mix(hi,d.rgb,d.a*.92);
   }
   if(uWear>0.&&m<3||uWear>0.&&m==14){
     float n1=fbm(vLocal*1.7),n2=vnoise(vLocal*7.);

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { I, P, breathe, hop, tremble } from "../acting.ts";
+import { I, LAP, P, both, breathe, hop, tremble } from "../acting.ts";
 import { lesson, slip, suitIcon, text } from "../cards.ts";
 import type { Reel } from "../film.ts";
 import { type V3, blend, clamp, ease, hand, jolt, keys, lerp, mix3, on, ramp, rnd, wave, wob } from "../kit.ts";
@@ -23,10 +23,11 @@ export function bunny(w: World, at: V3, yaw: number, t: number, o: { run?: numbe
   });
 }
 
+const FLUNG = both({ palm: [0.13, 0.2, 0.2], face: [0, -1, -0.5], toward: [-0.35, 0.35, 0.6], hint: [1, -0.3, -0.5], on: "hips" });
 export const asleep = (t: number, sway = 1): [Parameters<World["person"]>[1], Parameters<World["person"]>[2]] => {
   const b = Math.sin(t * 1.9);
   return [
-    { ...I.sit, hips: [0, 0.05, 0], hipsTurn: [-8, 0, sway * 1.5 * Math.sin(t * 0.8)], spine: [6 + b * 1.2, 0, 2], chest: [2 + b * 1.4, 0, 0], neck: [8, 0, 8], head: [12 + b * 1.6, 9, 13 + sway * 2.2 * Math.sin(t * 0.8 + 0.6)], handL: { at: [0.05, 0.8 + b * 0.004, 0.23] }, handR: { at: [-0.05, 0.8 + b * 0.004, 0.23] } },
+    { ...I.sit, hips: [0, 0.05, 0], hipsTurn: [-8, 0, sway * 1.5 * Math.sin(t * 0.8)], spine: [6 + b * 1.2, 0, 2], chest: [2 + b * 1.4, 0, 0], neck: [8, 0, 8], head: [12 + b * 1.6, 9, 13 + sway * 2.2 * Math.sin(t * 0.8 + 0.6)] },
     { eyes: "sleep", mouth: "sleep", blush: 0.6 },
   ];
 };
@@ -244,7 +245,7 @@ export const part4: Reel = (w) => {
         const turn = on(k, 0.9, 1.6);
         const [p, m] = asleep(k);
         const zz = lerp(13, -14, turn);
-        w.person(w.ina, { ...p, at: [0.02 * turn, -0.16 + up - b, -0.06], neck: [8, 0, zz * 0.6], head: [12 - up * 60, lerp(9, -12, turn), zz], hipsTurn: [-8, turn * -8, turn * -3], handL: { at: [0.05 + up * 0.5, 0.8 + up * 0.8, 0.23] }, handR: { at: [-0.05 - up * 0.5, 0.8 + up * 0.8, 0.23] } }, { ...m, mouth: talk("I03", t - 0.95) > 0.3 ? "wave" : "sleep", brow: k < 1.4 ? 0.5 : 0 });
+        w.person(w.ina, { ...p, at: [0.02 * turn, -0.16 + up - b, -0.06], neck: [8, 0, zz * 0.6], head: [12 - up * 60, lerp(9, -12, turn), zz], hipsTurn: [-8, turn * -8, turn * -3], ...blend(LAP, FLUNG, up / 0.17) }, { ...m, mouth: talk("I03", t - 0.95) > 0.3 ? "wave" : "sleep", brow: k < 1.4 ? 0.5 : 0 });
         w.ina.hat({ up: Math.sin(Math.PI * ramp(k, 0.06, T + 0.14)) * 0.13, pitch: -9 * Math.sin(Math.PI * ramp(k, 0.06, T + 0.14)) });
         if (k > 0.05 && k < 1.1) w.shout("ぽよん", { x: 0.79, y: 0.27, size: 120, rot: 0.12, k: ease.back(ramp(k, 0.05, 0.2)), font: "Rock", fill: "#fff", alpha: 1 - on(k, 0.9, 1.1) });
       },

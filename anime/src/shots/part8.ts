@@ -1,13 +1,13 @@
 import * as THREE from "three";
-import { I, P, breathe, run as sprint, tremble } from "../acting.ts";
+import { I, LAP, P, both, breathe, run as sprint, tremble } from "../acting.ts";
 import * as cards from "../cards.ts";
 import type { Reel } from "../film.ts";
-import { type V3, blend, ease, hand, jolt, keys, lerp, mix3, on, ramp, wave, wob } from "../kit.ts";
+import { type V3, blend, ease, hand, jolt, keys, lerp, on, ramp, wave, wob } from "../kit.ts";
 import { dur, line, talk } from "../lines.ts";
 import { stick } from "../props.ts";
 import { over } from "../rig.ts";
 import type { World } from "../world.ts";
-import { belly, breadBag, dial, eyesOf, upright, v } from "./common.ts";
+import { bagged, belly, dial, eyesOf, hold, upright, v } from "./common.ts";
 import { asleep } from "./part4.ts";
 import { beams, flakes, winter } from "./part7.ts";
 
@@ -24,7 +24,7 @@ export function fans(w: World, t: number, o: { clap?: number; gaze?: number } = 
   for (const [i, [p, k]] of ([[w.shouter, 64], [w.student, 65], [w.clerk, 67]] as [typeof w.ina, number][]).entries()) {
     const s = place(w, k), b = Math.abs(Math.sin((claps(t) + i * 0.03) * Math.PI)), side = k < 66 ? -1 : 1;
     const open = 0.05 + 0.17 * b;
-    const pose: Bodies = { ...I.sit, at: s.at, yaw: s.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, spine: [6, 14 * side * g, 0], head: [-4, 46 * side * g, 0], handL: { at: mix3([0.06, 0.79, 0.26], [open, 1.03, 0.34], c), turn: [0, 90 * c, 30 * c] }, handR: { at: mix3([-0.06, 0.79, 0.26], [-open, 1.03, 0.34], c), turn: [0, -90 * c, -30 * c] } };
+    const pose: Bodies = { ...I.sit, at: s.at, yaw: s.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, spine: [6, 14 * side * g, 0], head: [-4, 46 * side * g, 0], ...blend(LAP, both({ palm: [open * 0.8, 0.38, 0.3], face: [-1, 0, 0], toward: [-0.12, 0.85, 0.5], hint: [1, -0.6, -0.2], on: "hips" }), c) };
     const look: Looks = c > 0.5 ? { eyes: i === 0 ? "tight" : "open", mouth: b < 0.5 ? "shout" : "a", brow: -0.4 } : { eyes: g > 0.5 ? "wide" : "open", mouth: g > 0.5 ? "o" : "line", brow: 0.4 };
     w.person(p, pose, look);
   }
@@ -35,8 +35,8 @@ export function around(w: World, e: THREE.Vector3, r: number, gap = 0): void {
 }
 export function dozing(w: World, k: number, o: Bodies = {}, m: Looks = {}): void {
   const s = place(w, 66), [p, q] = asleep(k, 1);
-  w.person(w.ina, { ...p, at: s.at, yaw: s.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, ...o }, { ...q, ...m });
-  stick(breadBag(w), w.ina.doll.bones.hips!, [0, 0.03, 0.24], [0.12, 0.4, 0]);
+  w.person(w.ina, { ...p, at: s.at, yaw: s.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, ...hold("hips"), ...o }, { ...q, ...m });
+  bagged(w, "hips");
 }
 export function advert(w: World, k: number, t: number): void {
   const n = Math.floor(t * 12), step = Math.min(4, Math.floor(k * 5)), key = step >= 4 ? "ad4" : `ad${step}-${n}`;
@@ -84,8 +84,8 @@ export const part8: Reel = (w) => {
   const spot: V3 = [0.62, 0, 2.05];
   const guest = (k: number, o: Bodies = {}, m: Looks = {}): void => {
     const b = Math.sin(k * 5.2) * Math.exp(-k * 0.12);
-    w.person(w.ina, { at: spot, yaw: 196, chest: [b * 1.6, 0, 0], head: [-16, 0, 0], handL: { at: [0.07, 0.86, 0.24] }, handR: { at: [-0.07, 0.86, 0.24] }, ...o }, { eyes: "open", look: [0, 0.6], blush: 1, mouth: "line", ...m });
-    stick(breadBag(w), w.ina.doll.bones.chest!, [0, -0.32, 0.2], [0.1, 0.4, 0], 0.95);
+    w.person(w.ina, { at: spot, yaw: 196, chest: [b * 1.6, 0, 0], head: [-16, 0, 0], ...hold(), ...o }, { eyes: "open", look: [0, 0.6], blush: 1, mouth: "line", ...m });
+    bagged(w);
   };
   const bow = over(P.kneel!, { at: [0, 0, 0], yaw: 10, chest: [14, 0, 0], head: [16, 8, 0] });
   return [
@@ -191,12 +191,12 @@ export const part8: Reel = (w) => {
         fans(w, t, { clap: 0, gaze: 1 });
         const st = place(w, 65), poke = Math.max(Math.sin(Math.PI * ramp(k, 0.6, 0.9)), Math.sin(Math.PI * ramp(k, 0.95, 1.25)));
         const out = on(k, 0.34, 0.56) * (1 - on(k, 1.42, 1.7));
-        const still: Bodies = { ...I.sit, at: st.at, yaw: st.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, spine: [6, -14, 0], head: [-4, -46, 0], handL: { at: [0.06, 0.79, 0.26] }, handR: { at: [-0.06, 0.79, 0.26] } };
-        w.person(w.student, blend(still, { ...still, spine: [8, -14, 18], head: [-2, -42, -10], handR: { at: [-0.68 - 0.09 * poke, 0.98, 0.18], turn: [0, 0, -40] } }, out), { eyes: "wide", mouth: "o", brow: 0.4 });
+        const still: Bodies = { ...I.sit, at: st.at, yaw: st.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, spine: [6, -14, 0], head: [-4, -46, 0] };
+        w.person(w.student, blend(still, { ...still, spine: [8, -14, 18], head: [-2, -42, -10], handR: { palm: [-0.62 - 0.09 * poke, 0.34, 0.2], face: [0, -1, -0.2], toward: [-1, 0.02, 0.05], hint: [-0.3, -1, -0.2], on: "hips" } }, out), { eyes: "wide", mouth: "o", brow: 0.4 });
         const wake = on(k, 1.25, 1.6), see = on(k, 1.75, 2.1), arm = on(k, 2.7, 3.0, "back"), m = talk("I09", t - 3.0);
         const j = 0.03 * poke;
         const [p] = asleep(k, 1);
-        dozing(w, k, blend(p, { ...I.sit, head: [lerp(6, -16, see), lerp(0, -34, see), 0], neck: [0, 0, 0], spine: [2, 0, 0], handL: { at: [0.06, 0.8, 0.24] }, handR: { at: mix3([-0.06, 0.8, 0.24], [-0.22, 1.62, 0.06], arm), hint: [-1, 0.1, -0.3], turn: [-10 * arm, 0, 0] } }, wake), { eyes: k < 1.35 ? "sleep" : k < 1.8 ? "half" : k > 1.98 && k < 2.1 ? "sleep" : "open", look: [-0.45 * see, 0.5 * see], mouth: k < 1.35 ? "sleep" : m > 0.45 ? "a" : m > 0.15 ? "i" : "line", brow: 0.5 * wake, blush: 0.6 });
+        dozing(w, k, blend({ ...p, ...hold("hips") }, { ...I.sit, head: [lerp(6, -16, see), lerp(0, -34, see), 0], neck: [0, 0, 0], spine: [2, 0, 0], ...hold("hips"), handR: blend(hold("hips").handR, { palm: [-0.22, 1.05, 0.1], face: [0.1, 0, 1], toward: [0.05, 1, 0], hint: [-1, 0.1, -0.3], on: "hips" }, arm) }, wake), { eyes: k < 1.35 ? "sleep" : k < 1.8 ? "half" : k > 1.98 && k < 2.1 ? "sleep" : "open", look: [-0.45 * see, 0.5 * see], mouth: k < 1.35 ? "sleep" : m > 0.45 ? "a" : m > 0.15 ? "i" : "line", brow: 0.5 * wake, blush: 0.6 });
         const s = place(w, 66);
         w.ina.group.position.x += j;
         w.later(() => {
@@ -222,8 +222,8 @@ export const part8: Reel = (w) => {
         w.act(breathe(over(bow, { head: [8, 30, 0] }), t), "wide", { look: [0.6, -0.3] });
         const go = t * 3.1, z = 11.2 - go, x = 2.3 - go * 0.18;
         const r = sprint(k);
-        w.person(w.ina, { ...r, at: [x, 0, z], yaw: 188, handR: { at: [-0.06, 1.42, 0.12], hint: [-1, -0.3, 0] }, handL: { at: [0.1, 0.92, 0.26] } }, { eyes: "open", mouth: "o", blush: 1 });
-        stick(breadBag(w), w.ina.doll.bones.chest!, [0.05, -0.28, 0.2], [0.1, 0.4, 0], 0.95);
+        w.person(w.ina, { ...r, at: [x, 0, z], yaw: 188, ...hold(), handR: { palm: [-0.158, 0.235, 0.03], face: [1, -0.15, -0.1], toward: [0.1, 1, 0.25], hint: [-1, -0.3, 0.2], on: "head" } }, { eyes: "open", mouth: "o", blush: 1 });
+        bagged(w);
         for (let i = 0; i < 15; i++) {
           const a = i * 0.185, u = t - a;
           if (u > 0) for (const j of [0, 1, 2]) fx.puff([2.3 - a * 3.1 * 0.18 + (i % 2 ? 0.09 : -0.09) + (j - 1) * 0.07 * (1 + u), 0.03 + 0.16 * u - 0.2 * u * u, 11.1 - a * 3.1 + j * 0.05], 0.03 + 0.05 * Math.min(1, u * 5), i * 3 + j, u / 0.5);
@@ -338,7 +338,8 @@ export const part8: Reel = (w) => {
       draw: (_, k) => {
         quiet();
         const warm = on(k, 0.35, 0.8), up = on(k, 0.75, 1.5);
-        w.act(over(blend(bow, over(P.stand!, { yaw: 10, head: [4, 0, 0] }), up), { at: [0, 0, 0] }), k < 0.4 ? "shut" : "plain", { bright: 0.6 + 0.5 * warm });
+        const low = over(bow, { hips: [0, -3.2, -1.0], hipsTurn: [16, 0, 0], chest: [10, 0, 0], knees: 34, footL: { at: [1.6, 0, 2.0], yaw: 26 } });
+        w.act(over(blend(low, over(P.stand!, { yaw: 10, head: [4, 0, 0] }), up), { at: [0, 0, 0] }), k < 0.4 ? "shut" : "plain", { bright: 0.6 + 0.5 * warm });
         w.ride(w.ina, { ...I.sit, head: [-4, 0, 0] }, { eyes: "open", mouth: "smile", blush: 1 }, 1);
         w.warmth = warm;
         const e = eyesOf(w);

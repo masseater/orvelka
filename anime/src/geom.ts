@@ -95,3 +95,28 @@ export const mesh = (g: THREE.BufferGeometry, m: THREE.Material, shadow = true):
   o.frustumCulled = false;
   return o;
 };
+
+export function pillow(a: number, b: number, up: number, down: number): THREE.BufferGeometry {
+  const n = 26, pos: number[] = [], idx: number[] = [], rim: THREE.Vector3[] = [];
+  const at = (u: number, v: number): [number, number] => [a * u * (1 - 0.07 * (1 - v * v)), b * v * (1 - 0.07 * (1 - u * u))];
+  for (const s of [1, -1]) {
+    const o = pos.length / 3;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+      const u = Math.sin(((i / n) * 2 - 1) * (Math.PI / 2)), v = Math.sin(((j / n) * 2 - 1) * (Math.PI / 2)), [x, z] = at(u, v);
+      pos.push(x, (s > 0 ? up : -down) * Math.max(0, (1 - u ** 4) * (1 - v ** 4)) ** 0.36, z);
+      if (i < n && j < n) {
+        const k = o + i * (n + 1) + j, q = [k, k + 1, k + n + 1, k + 1, k + n + 2, k + n + 1];
+        idx.push(...(s > 0 ? q : q.reverse()));
+      }
+    }
+  }
+  for (const [i, j, k, l] of [[-1, -1, 1, 0], [1, -1, 0, 1], [1, 1, -1, 0], [-1, 1, 0, -1]] as const) for (let q = 0; q < 14; q++) {
+    const [x, z] = at(i + (k * q) / 7, j + (l * q) / 7);
+    rim.push(new THREE.Vector3(x, 0, z));
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return merge([{ g, m: 0 }, { g: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rim, true), 112, 0.0062, 8, true), m: 2 }]);
+}

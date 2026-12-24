@@ -1,9 +1,12 @@
 import * as THREE from "three";
 import { ball, box, cyl, lathe, merge, mesh, tube, type V3 } from "../geom.ts";
-import { material } from "../shade.ts";
+import { dress, material } from "../shade.ts";
+import { cushion } from "../props.ts";
+import { plump } from "../soft.ts";
 import { board, paint, printed, sheet } from "./prop.ts";
 
 const X = Math.PI / 2;
+export const KNOB: V3 = [0.53, 0.93, 0.32];
 
 export class Cabin {
   readonly group = new THREE.Group();
@@ -11,13 +14,14 @@ export class Cabin {
   readonly front = new THREE.Group();
   readonly cushion = new THREE.Group();
   readonly button: THREE.ShaderMaterial;
+  readonly knob: THREE.Mesh;
   readonly lamp: THREE.ShaderMaterial;
   readonly bag = new THREE.Group();
   readonly wall: THREE.ShaderMaterial;
 
   constructor() {
     const inks = {
-      0: { base: 0xe9ae3a, shade: 0x8e5a34 }, 1: { base: 0x50525f, shade: 0x2c2b3b }, 2: { base: 0x9a5f42, shade: 0x553049 }, 3: { base: 0xc7402f, shade: 0x74233c }, 4: { base: 0xb7bac4, shade: 0x66677f }, 5: { base: 0x26252f, shade: 0x15141d }, 6: { base: 0xe9e2cf, shade: 0x988da2 }, 7: { base: 0x5e8f7a, shade: 0x355060 }, 8: { base: 0xe06a62, shade: 0x93374f }, 9: { base: 0xf6e4c8, shade: 0xa98f98 },
+      0: { base: 0xe9ae3a, shade: 0x8e5a34 }, 1: { base: 0x50525f, shade: 0x2c2b3b }, 2: { base: 0x9a5f42, shade: 0x553049 }, 3: { base: 0xc7402f, shade: 0x74233c }, 4: { base: 0xb7bac4, shade: 0x66677f }, 5: { base: 0x26252f, shade: 0x15141d }, 6: { base: 0xe9e2cf, shade: 0x988da2 }, 7: { base: 0x5e8f7a, shade: 0x355060 },
     };
     this.wall = paint(inks, {
       dry: true, brush: 3.2,
@@ -32,11 +36,11 @@ export class Cabin {
       { g: box(0.08, 1.7, 1.5), m: 0, at: [0.74, 0.95, 0.05], rot: [0, -0.12, 0] },
       { g: box(1.8, 0.08, 1.6), m: 1, at: [0, 1.62, 0] },
       { g: box(1.8, 0.08, 1.6), m: 1, at: [0, 0.06, 0] },
-      { g: box(0.62, 0.86, 0.13, 0.05), m: 2, at: [0, 0.98, -0.34], rot: [-0.12, 0, 0] },
-      { g: box(0.36, 0.24, 0.11, 0.045), m: 2, at: [0, 1.46, -0.41], rot: [-0.12, 0, 0] },
-      { g: box(0.7, 0.16, 0.62, 0.05), m: 2, at: [0, 0.4, -0.02] },
+      { g: plump(0.62, 0.86, 0.13, 0.055, 0.018), m: 2, at: [0, 0.98, -0.34], rot: [-0.12, 0, 0] },
+      { g: plump(0.36, 0.24, 0.11, 0.05, 0.012), m: 2, at: [0, 1.46, -0.41], rot: [-0.12, 0, 0] },
+      { g: plump(0.7, 0.16, 0.62, 0.06), m: 2, at: [0, 0.4, -0.02] },
       { g: box(0.72, 0.3, 0.6), m: 1, at: [0, 0.2, -0.04] },
-      { g: box(0.1, 0.1, 0.5, 0.03), m: 5, at: [-0.42, 0.68, 0.0] }, { g: box(0.1, 0.1, 0.5, 0.03), m: 5, at: [0.42, 0.68, 0.0] },
+      ...[-0.42, 0.42].map((x) => ({ g: plump(0.105, 0.1, 0.5, 0.045), m: 5, at: [x, 0.68, 0] as V3 })),
       { g: tube([[-0.17, 1.3, -0.3], [-0.16, 1.02, -0.22], [-0.2, 0.62, -0.1]], 0.02), m: 3 }, { g: tube([[0.17, 1.3, -0.3], [0.2, 1.0, -0.22], [0.26, 0.62, -0.12]], 0.02), m: 3 },
       { g: tube([[-0.62, 0.2, -0.45], [-0.62, 1.5, -0.45], [-0.3, 1.56, -0.45], [0.55, 1.56, -0.45]], 0.028), m: 3 },
       { g: tube([[-0.54, 0.2, -0.47], [-0.54, 1.42, -0.47], [0.62, 1.42, -0.47], [0.62, 0.2, -0.47]], 0.022), m: 4 },
@@ -53,9 +57,12 @@ export class Cabin {
     l.position.set(0, 1.56, 0.12);
     this.room.add(l);
     this.button = material({ kind: "cel", inks: { 0: { base: 0xe3362c, shade: 0x96203a, hi: 0xffb0a0, gloss: 1 }, 1: { base: 0xf0c22e, shade: 0xa4702c } }, paint: "" });
-    const bt = mesh(merge([{ g: box(0.02, 0.17, 0.17, 0.006), m: 1 }, { g: cyl(0.058, 0.05, 24, 0.052), m: 0, at: [-0.025, 0, 0], rot: [0, 0, X] }]), this.button);
-    bt.position.set(0.53, 0.93, 0.32);
-    this.room.add(bt);
+    const base = mesh(dress(box(0.02, 0.17, 0.17, 0.006), 1), this.button);
+    this.knob = mesh(merge([{ g: cyl(0.058, 0.05, 24, 0.052), m: 0, at: [-0.025, 0, 0], rot: [0, 0, X] }]), this.button);
+    for (const b of [base, this.knob]) {
+      b.position.set(...KNOB);
+      this.room.add(b);
+    }
     const label = sheet(512, 200, (c, W, H) => {
       c.fillStyle = "#fff8e6";
       c.fillRect(0, 0, W, H);
@@ -69,10 +76,12 @@ export class Cabin {
       c.fillText("さわるな", W / 2, H * 0.54);
     });
     this.room.add(board(0.26, 0.1, printed(label, { cel: true, line: 0.4 }), [0.525, 1.07, 0.33], [0, -X, 0.03]));
-    this.cushion.add(mesh(merge([{ g: box(0.44, 0.085, 0.4, 0.035), m: 8 }, ...[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([x, z]) => ({ g: cyl(0.05, 0.004, 14), m: 9, at: [x! * 0.12, 0.044, z! * 0.1] as V3 }))]), w));
+    const pad = cushion();
+    pad.position.y = -0.0065;
+    this.cushion.add(pad);
     this.cushion.position.set(0, 0.52, 0.02);
     this.room.add(this.cushion);
-    this.bag.add(mesh(merge([{ g: lathe([[0.0, -0.16], [0.075, -0.15], [0.085, -0.02], [0.05, 0.05], [0.02, 0.08], [0.045, 0.12]], 14), m: 6 }]), w));
+    this.bag.add(mesh(merge([{ g: lathe(new THREE.SplineCurve([[0, -0.165], [0.05, -0.16], [0.081, -0.125], [0.087, -0.055], [0.077, 0.005], [0.048, 0.05], [0.023, 0.077], [0.025, 0.092], [0.046, 0.124]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(40).map((q) => [q.x, q.y]), 30), m: 6 }]), w));
     this.bag.position.set(-0.42, 1.3, 0.3);
     this.room.add(this.bag);
     this.group.add(this.room);

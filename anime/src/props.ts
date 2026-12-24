@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { V3 } from "./kit.ts";
-import { dress } from "./shade.ts";
-import { mesh } from "./geom.ts";
+import { dress, material } from "./shade.ts";
+import { mesh, pillow } from "./geom.ts";
 import { printed } from "./sets/prop.ts";
 import type { World } from "./world.ts";
 
@@ -91,3 +91,8 @@ export function boom(w: World, at: V3, t: number, o: { size?: number; seed?: num
     fx.puff(p, s * (0.7 + 1.1 * h(4)) * (0.35 + 0.95 * k), i + sd * 11, t / (1.5 + 1.2 * h(5)), o.dark && h(6) < 0.7 ? 2 : h(6) > 0.6 ? 1 : 0);
   }
 }
+
+export const cushion = (): THREE.Mesh => mesh(pillow(0.23, 0.205, 0.056, 0.036), material({
+  inks: { 0: { base: 0xe86a6a, shade: 0xa83f5c }, 1: { base: 0xf6e4c8, shade: 0xb08c98 }, 2: { base: 0xc9474f, shade: 0x86304c } },
+  paint: "if(vMat<.5&&vLocalN.y>.1){float dq=min(length(vLocal.xz),length(abs(vLocal.xz)-vec2(.122,.104)));float dk=1.-smoothstep(.0445,.0445+fwidth(dq)*1.4,dq);base=mix(base,uBase[1],dk);shade=mix(shade,uShade[1],dk);}",
+}));

@@ -1,20 +1,23 @@
 import * as THREE from "three";
-import { I, P, breathe, tremble, walk } from "../acting.ts";
+import { APART, I, LAP, P, breathe, tremble, walk } from "../acting.ts";
 import type { Reel } from "../film.ts";
 import { type V3, blend, ease, hand, jolt, keys, lerp, mix3, on, ramp, wave } from "../kit.ts";
 import { dur, talk } from "../lines.ts";
 import { stick } from "../props.ts";
+import type { Reach } from "../doll.ts";
 import { over } from "../rig.ts";
 import type { World } from "../world.ts";
-import { dial, eyesOf, paperAd, pillow, porthole, upright, v } from "./common.ts";
+import { dial, eyesOf, pad, paperAd, porthole, upright, v } from "./common.ts";
 
 const HOME: V3 = [-2.2, 0, -2.6];
 const sitting = over(P.sit!, { at: HOME, yaw: 20 });
 
 export function carry(w: World): void {
-  stick(pillow(w), w.ina.doll.bones.chest!, [0.12, -0.2, 0.2], [Math.PI / 2 - 0.12, 0.34, 0.12], 0.92);
+  stick(pad(w), w.ina.doll.bones.chest!, [0.092, -0.118, 0.172], [1.678, 0.303, -0.558], 0.82);
 }
-export const hug = { handL: { at: [0.06, 0.79, 0.29] as V3, hint: [1, -0.4, 0.1] as V3, turn: [-70, 0, -60] as V3 } };
+export const hug: { handL: Reach } = { handL: { at: [0.282, -0.111, 0.108], hint: [1, -0.2, 0.17], turn: [-42.9, -111.2, -47.2], on: "chest" } };
+const DOWN: Reach = { at: [-0.25, -0.3, 0.09], hint: [-1, -0.2, -0.7], turn: [0, 50, 0], on: "chest" }, READ: Reach = { at: [-0.166, -0.047, 0.081], hint: [-1, -1.233, -0.489], turn: [-0.9, 135.7, 25.8], on: "chest" };
+const raise = (k: number, low = DOWN, high = READ): Reach => ({ at: mix3(low.at!, high.at!, k), hint: mix3(low.hint!, high.hint!, k), turn: mix3(low.turn!, high.turn!, k), on: "chest" });
 
 export const part3: Reel = (w) => {
   const { hero, fx, stage } = w;
@@ -27,9 +30,9 @@ export const part3: Reel = (w) => {
     w.garage.chair.visible = false;
   };
   const reader = (t: number, o: Parameters<typeof w.person>[1] = {}, m: Parameters<typeof w.person>[2] = {}): void => {
-    w.person(w.ina, { at: [0.2, 0, 2.2], yaw: 206, ...hug, handR: { at: [-0.12, 0.93, 0.27], hint: [-1, -0.6, 0], turn: [-30, 0, 0] }, ...o }, m);
+    w.person(w.ina, { at: [0.2, 0, 2.2], yaw: 206, ...hug, handR: READ, ...o }, m);
     carry(w);
-    stick(paperAd(w), w.ina.doll.bones.handR!, [0.09, -0.02, 0.075], [-0.75, 0.15, 0.05]);
+    stick(paperAd(w), w.ina.doll.bones.handR!, [-0.096, -0.273, 0.06], [0.22, 0.82, 2.585]);
     void t;
   };
   return [
@@ -64,7 +67,7 @@ export const part3: Reel = (w) => {
         const bow = Math.sin(Math.PI * ramp(k, 0.25, 1.05)), read = on(k, 1.35, 1.8);
         const m = talk("I01", t - 0.5);
         w.act(breathe(over(sitting, { head: [22, 8, 0] }), t), "bored");
-        reader(t, { hipsTurn: [bow * 14, 0, 0], spine: [bow * 10, 0, 0], head: [lerp(-20, 14, read) + bow * 8, -4, 0], handR: { at: mix3([-0.2, 0.68, 0.16], [-0.1, 0.97, 0.27], read), hint: [-1, -0.6, 0], turn: [-30, 0, 0] } }, { eyes: "open", look: [0, read > 0.5 ? -0.5 : 0.7], mouth: m > 0.55 ? "a" : m > 0.22 ? "o" : "line", brow: 0.35 });
+        reader(t, { hipsTurn: [bow * 14, 0, 0], spine: [bow * 10, 0, 0], head: [lerp(-20, 14, read) + bow * 8, -4, 0], handR: raise(read) }, { eyes: "open", look: [0, read > 0.5 ? -0.5 : 0.7], mouth: m > 0.55 ? "a" : m > 0.22 ? "o" : "line", brow: 0.35 });
         const h = hand(t, 0.01, 6);
         w.cam(30, [-1.05 + h[0], 3.75 + h[1], -5.2], [-0.05, 0.98, 2.1], -2);
         w.shade([-0.6, 1.4, 0], 6.5);
@@ -91,7 +94,7 @@ export const part3: Reel = (w) => {
       draw: (t, k) => {
         day();
         const m = talk("I02", t - 0.7), tilt = on(k, 0.55, 0.95, "back");
-        reader(t, { head: [-10, -6 + 4 * tilt, -4 + 19 * tilt], neck: [0, 0, 7 * tilt], handR: { at: [-0.1, 0.9, 0.25], hint: [-1, -0.6, 0], turn: [-30, 0, 0] } }, { eyes: k > 0.28 && k < 0.4 ? "sleep" : "open", look: [0.05, 0.6], mouth: m > 0.5 ? "a" : m > 0.2 ? "o" : tilt > 0.5 ? "smile" : "line", brow: 0.5 * tilt, blush: 0.6 });
+        reader(t, { head: [-10, -6 + 4 * tilt, -4 + 19 * tilt], neck: [0, 0, 7 * tilt], handR: raise(0.8) }, { eyes: k > 0.28 && k < 0.4 ? "sleep" : "open", look: [0.05, 0.6], mouth: m > 0.5 ? "a" : m > 0.2 ? "o" : tilt > 0.5 ? "smile" : "line", brow: 0.5 * tilt, blush: 0.6 });
         const h = hand(t, 0.006, 9);
         w.cam(27, [-0.62 + h[0], 1.62 + h[1], 0.62], [0.2, 1.2, 2.18]);
         w.shade([0.2, 1, 2.2], 2.2);
@@ -145,7 +148,7 @@ export const part3: Reel = (w) => {
         w.mood("cabin", { sun: [0.14 + shut * 0.05, 0.2, 0.97], key: lit ? 0xffe8da : new THREE.Color(0xe9f0ff).lerp(new THREE.Color(0x4a4670), shut).getHex(), amb: lit ? 0xd8a8a0 : new THREE.Color(0xaeb4dc).lerp(new THREE.Color(0x5c5c98), shut).getHex(), up: lit ? 0xc49c9b : 0x7480b0, down: lit ? 0xa07a84 : 0x505080 });
         w.lamp(0, [0, 1.5, 0.2], 1.7, 0xffc8a0, 0.15 * lit);
         const look = on(k, 1.75, 2.1);
-        w.person(w.ina, { ...I.sit, at: [0, -0.16 + 0.15 * (1 - sit) - 0.022 * bounce, -0.06], hips: [0, 0.05, 0], hipsTurn: [-6 + 16 * (1 - sit), 0, 0], spine: [4, 0, 0], head: [lerp(8, -16, look), 0, 0], handL: { at: [lerp(0.2, 0.07, sit), 0.78, lerp(0.1, 0.24, sit)] }, handR: { at: [lerp(-0.2, -0.07, sit), 0.78, lerp(0.1, 0.24, sit)] } }, { eyes: k > 1.62 && k < 1.72 ? "sleep" : "open", look: [0, look * 0.6], mouth: look > 0.5 ? "smile" : "line", blush: 0.6 });
+        w.person(w.ina, { ...I.sit, at: [0, -0.16 + 0.15 * (1 - sit) - 0.022 * bounce, -0.06], hips: [0, 0.05, 0], hipsTurn: [-6 + 16 * (1 - sit), 0, 0], spine: [4, 0, 0], head: [lerp(8, -16, look), 0, 0], ...blend(APART, LAP, sit) }, { eyes: k > 1.62 && k < 1.72 ? "sleep" : "open", look: [0, look * 0.6], mouth: look > 0.5 ? "smile" : "line", blush: 0.6 });
         w.cam(44, [0.1, 1.08, 1.42 - 0.08 * on(t, 0, 2.5)], [0, 0.98, 0]);
         w.shade([0, 0.9, 0], 1.4);
       },

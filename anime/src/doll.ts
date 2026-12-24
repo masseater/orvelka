@@ -7,6 +7,10 @@ export interface Reach {
   at?: V3;
   hint?: V3;
   turn?: V3;
+  palm?: V3;
+  face?: V3;
+  toward?: V3;
+  on?: string;
   a?: V3;
   b?: V3;
 }
@@ -43,6 +47,14 @@ const frame = (dir: THREE.Vector3, hint: THREE.Vector3): THREE.Quaternion => {
   return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
 };
 
+const basis = (f: THREE.Vector3, p: THREE.Vector3): THREE.Matrix4 => new THREE.Matrix4().makeBasis(f, p, new THREE.Vector3().crossVectors(f, p));
+export function grasp(side: number, touch: THREE.Vector3, face: THREE.Vector3, fingers: THREE.Vector3): { wrist: THREE.Vector3; turn: THREE.Quaternion } {
+  const f = fingers.clone().normalize(), p = face.clone().addScaledVector(f, -face.dot(f)).normalize();
+  const rest = basis(new THREE.Vector3(side * 0.24, -0.97, 0).normalize(), new THREE.Vector3(side * -0.97, -0.24, 0).normalize()).transpose();
+  const turn = new THREE.Quaternion().setFromRotationMatrix(basis(f, p).multiply(rest));
+  return { turn, wrist: touch.clone().addScaledVector(p, -0.021).sub(new THREE.Vector3(side * 0.035, -0.058, 0.008).applyQuaternion(turn)) };
+}
+
 export class Doll {
   readonly root = new THREE.Group();
   readonly bones: Record<string, THREE.Bone> = {};
@@ -75,11 +87,20 @@ export class Doll {
     this.skeleton = new THREE.Skeleton(list);
   }
 
-  skin(g: THREE.BufferGeometry, m: THREE.Material): THREE.SkinnedMesh {
+  private lifted(lift: number): THREE.Skeleton {
+    return new THREE.Skeleton(this.skeleton.bones, this.names.map((n) => {
+      const home = new THREE.Matrix4().makeTranslation(this.spot0[n]!), s = /^(?:arm|fore|hand)([LR])$/.exec(n)?.[1];
+      if (!s) return home.invert();
+      const j = this.spot0[`arm${s}`]!;
+      return new THREE.Matrix4().makeTranslation(j).multiply(new THREE.Matrix4().makeRotationZ(s === "L" ? lift : -lift)).multiply(new THREE.Matrix4().makeTranslation(j.clone().negate())).multiply(home).invert();
+    }));
+  }
+
+  skin(g: THREE.BufferGeometry, m: THREE.Material, lift = 0): THREE.SkinnedMesh {
     const o = new THREE.SkinnedMesh(g, m);
     this.root.add(o);
     this.root.updateMatrixWorld(true);
-    o.bind(this.skeleton, new THREE.Matrix4());
+    o.bind(lift ? this.lifted(lift) : this.skeleton, new THREE.Matrix4());
     o.frustumCulled = false;
     o.layers.enable(1);
     return o;
@@ -131,9 +152,15 @@ export class Doll {
 
   private arm(s: "L" | "R", r: Reach | undefined): void {
     const k = s === "L" ? 1 : -1;
-    if (r?.at) {
-      const hint = new THREE.Vector3(...(r.hint ?? [k * 0.7, -0.5, -0.5]));
-      this.limb(`arm${s}`, `fore${s}`, `hand${s}`, new THREE.Vector3(...r.at), hint, null);
+    if (r?.at || r?.palm) {
+      const hint = new THREE.Vector3(...(r.hint ?? [k * 0.7, -0.5, -0.5])), on = r.on ? this.world(r.on) : new THREE.Matrix4();
+      hint.transformDirection(on);
+      if (r.palm) {
+        const g = grasp(k, new THREE.Vector3(...r.palm).applyMatrix4(on), new THREE.Vector3(...r.face!).transformDirection(on), new THREE.Vector3(...r.toward!).transformDirection(on));
+        this.limb(`arm${s}`, `fore${s}`, `hand${s}`, g.wrist, hint, g.turn);
+        return;
+      }
+      this.limb(`arm${s}`, `fore${s}`, `hand${s}`, new THREE.Vector3(...r.at!).applyMatrix4(on), hint, null);
       this.turn(`hand${s}`, r.turn);
       return;
     }

@@ -1,5 +1,5 @@
 import { EYES } from "./cast/hero.ts";
-import type { DollPose } from "./doll.ts";
+import type { DollPose, Reach, V3 } from "./doll.ts";
 import { clamp, ease, lerp, ramp, wob } from "./kit.ts";
 import { type Face, type Pose, blend, over } from "./rig.ts";
 
@@ -74,10 +74,17 @@ export function hop(t: number, o: Hop): { y: number; pose: Pose; air: boolean; s
 
 export const tremble = (p: Pose, t: number, k: number): Pose => ({ ...p, hips: [(p.hips?.[0] ?? 0) + wob(t * 24, 1) * 0.07 * k, (p.hips?.[1] ?? 0) + wob(t * 26, 2) * 0.08 * k, p.hips?.[2] ?? 0] });
 
+const mirror = (r: Reach): Reach => {
+  const m = (v?: V3): V3 | undefined => v && [-v[0], v[1], v[2]];
+  return { ...r, palm: m(r.palm), face: m(r.face), toward: m(r.toward), hint: m(r.hint) };
+};
+export const both = (l: Reach, r = l): { handL: Reach; handR: Reach } => ({ handL: l, handR: mirror(r) });
+const FOLD: Reach = { palm: [0.014, 0.052, 0.205], face: [0, -1, -0.75], toward: [-1, -0.1, 0.22], hint: [1, -0.3, -0.5], on: "hips" };
+export const LAP = both(FOLD, { ...FOLD, palm: [0.012, 0.088, 0.228] });
+export const APART = both({ palm: [0.17, 0.05, 0.12], face: [0, -1, -0.1], toward: [-0.3, -0.2, 1], hint: [1, -0.1, -0.6], on: "hips" });
 export const I: Record<string, DollPose> = {
   stand: { handL: { at: [0.11, 0.66, 0.13] }, handR: { at: [-0.11, 0.66, 0.13] } },
-  sit: { hips: [0, 0.0, 0], hipsTurn: [-6, 0, 0], spine: [5, 0, 0], footL: { at: [0.02, 0.28, 0.36] }, footR: { at: [-0.02, 0.28, 0.36] }, handL: { at: [0.055, 0.79, 0.24] }, handR: { at: [-0.055, 0.79, 0.24] } },
-  doze: { hips: [0, 0.0, 0], hipsTurn: [-10, 0, 0], spine: [10, 0, 3], chest: [6, 0, 2], neck: [10, 0, 8], head: [12, 8, 12], footL: { at: [0.02, 0.28, 0.36] }, footR: { at: [-0.02, 0.28, 0.36] }, handL: { at: [0.055, 0.77, 0.24] }, handR: { at: [-0.055, 0.77, 0.24] } },
+  sit: { hips: [0, 0.0, 0], hipsTurn: [-6, 0, 0], spine: [5, 0, 0], footL: { at: [0.02, 0.28, 0.36] }, footR: { at: [-0.02, 0.28, 0.36] }, ...LAP },
 };
 
 export function walk(t: number, o: { hz?: number; stride?: number; lift?: number; bob?: number } = {}): DollPose {

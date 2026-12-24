@@ -7,7 +7,9 @@ import { type V3, blend, ease, hand, jolt, keys, lerp, mix3, on, ramp, wave, wob
 import { dur, talk } from "../lines.ts";
 import { fistGo, stick, trail } from "../props.ts";
 import { over } from "../rig.ts";
-import { material } from "../shade.ts";
+import { KNOB } from "../sets/cabin.ts";
+import { dress, material } from "../shade.ts";
+import { type Sdf, both, capsule, egg, halfSpace, net, union } from "../soft.ts";
 import type { World } from "../world.ts";
 import { porthole } from "./common.ts";
 
@@ -16,6 +18,42 @@ const thumb = (w: World): THREE.Mesh => w.prop("thumb", "cel", () => {
   const m = mesh(merge([{ g: ball(0.05, 16), m: 0, scale: [0.72, 0.86, 0.95] }, { g: new THREE.CapsuleGeometry(0.0145, 0.05, 4, 12), m: 0, at: [0, 0.058, -0.012], rot: [-0.16, 0, 0] }, ...[0, 1, 2, 3].map((i) => ({ g: new THREE.CapsuleGeometry(0.0125, 0.028, 4, 10), m: 0, at: [0.002, 0.024 - i * 0.021, 0.042] as V3, rot: [0, 0, Math.PI / 2] as V3 }))]), material({ inks: { 0: { base: 0xf3c69c, shade: 0xcb8a6c } } }));
   (m.material as THREE.ShaderMaterial).uniforms.uPartLines!.value = 0;
   return m;
+});
+
+const frame = (d: V3): [THREE.Vector3, THREE.Vector3, THREE.Vector3] => {
+  const x = v(d).normalize(), z = x.clone().cross(new THREE.Vector3(0, 1, 0)).normalize();
+  return [x, z.clone().cross(x), z];
+};
+const pointer = (w: World): THREE.Group => w.prop("pointer", "cel", () => {
+  const tip = -0.152, at = (x: number, y: number, z: number): V3 => [x + tip, y, z];
+  const rod = (r: number[], ...p: V3[]): Sdf => union(0.004, ...p.slice(1).map((q, i) => capsule(p[i]!, q, r[i]!, r[i + 1]!)));
+  const curl = (z: number, x: number, r: number): Sdf => rod([r, r, r * 0.95, r * 0.88], at(0.07 + x, 0.006, z), at(0.104 + x, -0.003, z), at(0.101 + x, -0.031, z), at(0.076 + x, -0.036, z));
+  const hand = union(0.003,
+    union(0.014, egg(at(0.04, -0.002, -0.001), [0.052, 0.028, 0.041]), capsule(at(-0.06, 0, 0), at(0.012, 0, 0), 0.025, 0.028), rod([0.0142, 0.0132, 0.0112], at(0.066, 0.008, 0.026), at(0.11, 0.014, 0.027), at(0.14, 0.004, 0.026))),
+    curl(0.0075, 0, 0.0132), curl(-0.0115, -0.004, 0.0128), curl(-0.029, -0.013, 0.0114),
+    rod([0.0165, 0.0142, 0.0118], at(0.016, -0.006, 0.03), at(0.052, -0.013, 0.045), at(0.088, -0.02, 0.037)),
+  );
+  const sleeve = union(0.02, capsule(at(-0.62, 0, 0), at(-0.1, 0, 0), 0.07, 0.05), egg(at(-0.098, -0.004, 0), [0.03, 0.055, 0.054]), egg(at(-0.17, 0.002, 0), [0.04, 0.059, 0.057]), egg(at(-0.29, -0.004, 0), [0.05, 0.067, 0.064]));
+  const cuff = both(both(capsule(at(-0.1, 0, 0), at(0.01, 0, 0), 0.042, 0.037), halfSpace(1, 0, 0, tip - 0.016), 0.006), halfSpace(-1, 0, 0, 0.095 - tip), 0.004);
+  const skin = material({ inks: { 0: { base: 0xf3c69c, shade: 0xcb8a6c } }, paint: `
+    vec2 fn=vec2((vLocal.x+.0165)/.0092,(vLocal.z-.0262)/.0078);vec2 tn=vec2((vLocal.x+.0665)/.0095,(vLocal.y+.0135)/.0072);
+    float nl0=vLocalN.y>.25&&vLocal.x>-.03?length(fn):9.;float nl1=vLocalN.z>.35&&vLocal.z>.036&&vLocal.x>-.08?length(tn):9.;float nq=min(nl0,nl1);
+    base=mix(base,vec3(1.,.90,.80),step(nq,.86));base=mix(base,shade,step(.86,nq)*step(nq,1.));` });
+  const coat = { inks: { 0: { base: 0xe26a4a, shade: 0x9c3650 } } };
+  const o = new THREE.Group();
+  for (const [f, lo, hi, h, m] of [
+    [hand, at(-0.07, -0.056, -0.05), at(0.158, 0.04, 0.066), 0.0022, skin],
+    [sleeve, at(-0.64, -0.08, -0.08), at(-0.03, 0.08, 0.08), 0.006, material(coat)],
+    [cuff, at(-0.1, -0.05, -0.05), at(-0.01, 0.05, 0.05), 0.0032, material({ ...coat, paint: "float rk=step(.33,abs(fract(atan(vLocal.y,vLocal.z)*4.6)-.5));base=mix(base,shade,rk*.55);shade*=1.-rk*.18;" })],
+  ] as [Sdf, V3, V3, number, THREE.ShaderMaterial][]) {
+    const n = net(f, lo, hi, h), g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(n.pos, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(n.nor, 3));
+    g.setIndex(new THREE.BufferAttribute(n.idx, 1));
+    m.uniforms.uPartLines!.value = 0;
+    o.add(mesh(dress(g, 0, 0.66), m));
+  }
+  return o;
 });
 
 export const part2: Reel = (w) => {
@@ -114,8 +152,13 @@ export const part2: Reel = (w) => {
         w.cabin.front.visible = false;
         w.lamp(0, [0, 1.5, 0.2], 1.7, 0xffcc80, 0.32);
         const hit = 0.15 + n10 - 0.12;
-        const near = keys(k, [[0.2, 0.2], [0.9, 0.09, "io"], [1.3, 0.12, "io"], [1.8, 0.05, "io"], [hit - 0.16, 0.07, "io"], [hit, -0.02, "in"], [hit + 0.4, -0.018]]) as number;
-        w.person(w.student, { ...I.sit, at: [-0.1, -0.25, -0.02], hips: [0, 0.05, 0], hipsTurn: [2, 16, -5], spine: [6, 8, -5], head: [4, 34, -8], handL: { at: [0.485 - near, 1.196, 0.315], hint: [0.2, -1, -0.2], turn: [0, 0, 84] } }, { eyes: "open", mouth: "grin", look: [0.9, -0.3] });
+        const near = keys(k, [[0.1, 0.34], [0.75, 0.1, "out3"], [1.25, 0.15, "io"], [1.75, 0.035, "io"], [2.2, 0.075, "io"], [hit - 0.45, 0.045, "io"], [hit - 0.14, 0.095, "io"], [hit, -0.02, "in"], [hit + 0.4, -0.016]]) as number;
+        const itch = near > 0.005 ? 0.004 : 0, away: V3 = [0.853, -0.3, 0.428], [bx, by, bz] = KNOB;
+        const p = pointer(w);
+        p.position.set(bx - 0.05 - away[0] * near, by + 0.004 - away[1] * near + itch * wave(k, 2.6), bz - away[2] * near + itch * wave(k, 1.7));
+        p.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(...frame(away))).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.12, 0, 0.03 * wave(k, 2.6) * (near > 0.005 ? 1 : 0))));
+        w.cabin.knob.position.x = bx + Math.max(0, -near);
+        w.later(() => { w.cabin.knob.position.x = bx; });
         const j = k >= hit ? jolt(t - hit, 0.01, 9, 12) : 0;
         w.cam(25, [-0.06, 1.18 + j, 1.02 - 0.12 * on(t, 0, hit)], [0.5, 0.985, 0.32], 4);
         w.shade([0.4, 0.95, 0.3], 0.7);

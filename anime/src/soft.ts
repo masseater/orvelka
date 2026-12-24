@@ -136,3 +136,17 @@ export function skinned(n: Net, mat: number, weigh: (x: number, y: number, z: nu
   g.setIndex(new THREE.BufferAttribute(n.idx, 1));
   return g;
 }
+
+export function plump(w: number, h: number, d: number, r: number, swell = 0): THREE.BufferGeometry {
+  const f: Sdf = (x, y, z) => {
+    const a = w / 2, b = h / 2, c = d / 2, u = 1 - Math.min(1, (x / a) ** 2), v = 1 - Math.min(1, (y / b) ** 2), t = 1 - Math.min(1, (z / c) ** 2);
+    const qx = Math.abs(x) - a + r - swell * v * t, qy = Math.abs(y) - b + r - swell * u * t, qz = Math.abs(z) - c + r - swell * u * v;
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r;
+  };
+  const e = swell + 0.01, n = net(f, [-w / 2 - e, -h / 2 - e, -d / 2 - e], [w / 2 + e, h / 2 + e, d / 2 + e], Math.max(0.006, Math.max(w, h, d) / 70));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(n.pos, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(n.nor, 3));
+  g.setIndex(new THREE.BufferAttribute(n.idx, 1));
+  return g;
+}

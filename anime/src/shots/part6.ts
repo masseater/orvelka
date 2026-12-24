@@ -1,14 +1,15 @@
 import * as THREE from "three";
 import { I, P, breathe, walk } from "../acting.ts";
+import type { Reach } from "../doll.ts";
 import type { Reel } from "../film.ts";
-import { type V3, blend, ease, hand, jolt, lerp, mix3, on, ramp } from "../kit.ts";
+import { blend, ease, hand, jolt, lerp, mix3, on, ramp } from "../kit.ts";
 import { dur, talk } from "../lines.ts";
 import { leaf, stick } from "../props.ts";
 import { over, reach } from "../rig.ts";
 import { dress } from "../shade.ts";
 import { mesh } from "../geom.ts";
 import { printed } from "../sets/prop.ts";
-import { belly, breadBag, leaves, pile, scatter, v } from "./common.ts";
+import { bagged, belly, hold, leaves, pile, scatter, v } from "./common.ts";
 
 
 export const part6: Reel = (w) => {
@@ -78,7 +79,7 @@ export const part6: Reel = (w) => {
     w.garage.lit(0.06, 0.75);
     w.garage.chair.visible = false;
   };
-  const wrap = (): THREE.Mesh => w.prop("notice", "cel", () => mesh(dress(new THREE.CylinderGeometry(0.224, 0.224, 0.6, 24, 1, true, -1.02, 2.04), 0), printed(w.notice, { cel: true, line: 0.7 }), true));
+  const wrap = (): THREE.Mesh => w.prop("notice", "cel", () => mesh(dress(new THREE.CylinderGeometry(0.224, 0.224, 0.6, 24, 1, true, -1.02, 2.04), 0, 0.6), printed(w.notice, { cel: true, line: 0.7 }), true));
   const old = (): void => {
     w.show("street");
     w.mood("autumn", { fog: [0xc9c6cc, 0.6, 12, 80] }, { bgBlur: 6, focus: [5, 26, 0.8] });
@@ -145,8 +146,8 @@ export const part6: Reel = (w) => {
         eve();
         const m = talk("S04", t - 1.0);
         w.act(breathe(over(P.sit!, { at: [-2.3, 0, -2.3], yaw: 172, chest: [12, 0, 0], head: [16, 0, 0] }), t), "sad", { mouth: m, look: [-0.25, -0.35], bright: 0.8 });
-        w.person(w.ina, { at: [0.95, 0, 3.3], yaw: 200, head: [-10, 6, 0], handL: { at: [0.07, 0.86, 0.24] }, handR: { at: [-0.07, 0.86, 0.24] } }, { eyes: "open", look: [0, 0.4], mouth: "smile", blush: 0.5 });
-        stick(breadBag(w), w.ina.doll.bones.chest!, [0, -0.32, 0.2], [0.1, 0.4, 0], 0.95);
+        w.person(w.ina, { at: [0.95, 0, 3.3], yaw: 200, head: [-10, 6, 0], ...hold() }, { eyes: "open", look: [0, 0.4], mouth: "smile", blush: 0.5 });
+        bagged(w);
         const h = hand(t, 0.008, 1);
         w.cam(39, [-0.55 + h[0], 1.75 + h[1], -7.0 + 0.55], [-1.38, 1.72, 0], 0);
         w.shade([-1, 1.5, 0], 6.5);
@@ -161,10 +162,10 @@ export const part6: Reel = (w) => {
       draw: (t, k) => {
         eve();
         const m = talk("I08", t - 0.75), e = 0.75 + i8, cap = on(k, e + 0.25, e + 0.6), done = on(k, e + 1.05, e + 1.35), tug = Math.sin(Math.PI * ramp(k, e + 0.6, e + 1.0));
-        const up: V3 = [-0.15, 1.345, 0.2], low: V3 = [-0.07, 0.86, 0.24], lift = cap * (1 - done);
-        w.person(w.ina, { at: [0.95, 0, 3.3], yaw: 200, head: [-8 + 14 * cap * (1 - 0.5 * done) + 10 * tug, 5, 3], neck: [4 * cap, 0, 0], handL: { at: [0.07, 0.86, 0.24] }, handR: { at: mix3(low, [up[0], up[1] - 0.025 * tug, up[2]], lift), hint: mix3([-0.3, -1, -0.2], [-1, -0.6, 0.4], lift), turn: [0, 0, -66 * lift] } }, { eyes: k > 0.3 && k < 0.42 ? "sleep" : cap > 0.4 && done < 0.5 ? "half" : "open", look: [0, k > 0.35 ? -0.1 : 0.5], mouth: m > 0.45 ? "a" : m > 0.18 ? "o" : k < 0.35 ? "smile" : k > e + 0.1 ? "smile" : "line", brow: 0.5, blush: 0.5 });
+        const lift = cap * (1 - done), brim: Reach = { palm: [-0.08, 0.41 - 0.022 * tug, 0.215], face: [0.1, -1, -0.45], toward: [1, 0.1, 0.35], hint: [-1, -0.6, 0.4], on: "chest" };
+        w.person(w.ina, { at: [0.95, 0, 3.3], yaw: 200, head: [-8 + 14 * cap * (1 - 0.5 * done) + 10 * tug, 5, 3], neck: [4 * cap, 0, 0], ...hold(), handR: blend(hold().handR, brim, lift) }, { eyes: k > 0.3 && k < 0.42 ? "sleep" : cap > 0.4 && done < 0.5 ? "half" : "open", look: [0, k > 0.35 ? -0.1 : 0.5], mouth: m > 0.45 ? "a" : m > 0.18 ? "o" : k < 0.35 ? "smile" : k > e + 0.1 ? "smile" : "line", brow: 0.5, blush: 0.5 });
         w.ina.hat({ up: -0.012 * lift * tug, pitch: 9 * lift * tug + 3 * Math.max(lift, done) });
-        stick(breadBag(w), w.ina.doll.bones.chest!, [0, -0.32, 0.2], [0.1, 0.4, 0], 0.95);
+        bagged(w);
         const h = hand(t, 0.006, 2);
         w.cam(29, [0.4 + h[0], 1.36 + h[1], 1.35], [0.92, 1.2, 3.25]);
         w.shade([0.95, 1.1, 3.3], 2.2);

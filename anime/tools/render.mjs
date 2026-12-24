@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
 import { createServer } from "vite";
@@ -30,12 +30,12 @@ for (const c of [...want].sort((a, b) => b.frames - a.frames)) {
   bin.n += c.frames;
   bin.cuts.push(c);
 }
-const mine = bins[Number(o.part)].cuts.sort((a, b) => a.from - b.from);
+const mine = bins[Number(o.part)].cuts.filter((c) => !existsSync(`${o.out}/${c.id}.mkv`)).sort((a, b) => a.from - b.from);
 console.log(`part ${o.part}: ${mine.length} cuts, ${mine.reduce((n, c) => n + c.frames, 0)} frames`);
 const book = [];
 for (const c of mine) {
   const list = Array.from({ length: c.frames }, (_, i) => i).filter((i) => i % (plan.step ?? 1) === 0);
-  const ff = spawn(o.ffmpeg, ["-y", "-v", "error", "-f", "image2pipe", "-c:v", "png", "-r", String(24 / (plan.step ?? 1)), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", String(plan.crf ?? 12), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", `${o.out}/${c.id}.mkv`], { stdio: ["pipe", "inherit", "inherit"] });
+  const ff = spawn(o.ffmpeg, ["-y", "-v", "error", "-f", "image2pipe", "-c:v", "png", "-r", String(24 / (plan.step ?? 1)), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int,format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", String(plan.crf ?? 12), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv", `${o.out}/.${c.id}.mkv`], { stdio: ["pipe", "inherit", "inherit"] });
   const done = new Promise((ok, no) => ff.on("close", (code) => (code ? no(new Error(`ffmpeg ${code}`)) : ok())));
   const t = Date.now();
   for (const i of list) {
@@ -45,6 +45,7 @@ for (const c of mine) {
   }
   ff.stdin.end();
   await done;
+  renameSync(`${o.out}/.${c.id}.mkv`, `${o.out}/${c.id}.mkv`);
   book.push({ id: c.id, from: c.from, frames: c.frames });
   console.log(c.id, list.length, "frames", Math.round((Date.now() - t) / list.length), "ms each");
 }

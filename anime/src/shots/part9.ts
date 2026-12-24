@@ -6,12 +6,12 @@ import type { Reel } from "../film.ts";
 import { type V3, blend, ease, hand, jolt, keys, lerp, mix3, on, ramp, wave, wob } from "../kit.ts";
 import { dur, line, talk } from "../lines.ts";
 import { ball, mesh } from "../geom.ts";
-import { jets, stick, trail } from "../props.ts";
+import { jets, trail } from "../props.ts";
 import { type Pose, over, reach } from "../rig.ts";
 import { printed, sheet } from "../sets/prop.ts";
 import { dress, material } from "../shade.ts";
 import type { World } from "../world.ts";
-import { belly, breadBag, eyesOf, upright, v } from "./common.ts";
+import { bagged, belly, eyesOf, hold, snowed, upright, v } from "./common.ts";
 import { BAR, asleep, inside } from "./part4.ts";
 import { beams, flakes, winter as night } from "./part7.ts";
 import { advert } from "./part8.ts";
@@ -173,7 +173,7 @@ export const part9: Reel = (w) => {
       id: "S44c", len: 0.55 + i13 + 0.6, say: [["I13", 0.55]],
       draw: (t, k) => {
         const m = talk("I13", t - 0.55), up = on(k, 0.2, 0.5);
-        snowy(t, { look: [-0.5 + 0.5 * up, lerp(0.1, 0.7, up)], mouth: m > 0.45 ? "a" : m > 0.15 ? "i" : "smile", eyes: k > 0.3 && k < 0.42 ? "sleep" : "open", pose: { head: [-6 - 10 * up, -14 + 10 * up, 0], handL: { at: [0.06, 0.8, 0.25] }, handR: { at: [-0.06, 0.8, 0.25] } } });
+        snowy(t, { look: [-0.5 + 0.5 * up, lerp(0.1, 0.7, up)], mouth: m > 0.45 ? "a" : m > 0.15 ? "i" : "smile", eyes: k > 0.3 && k < 0.42 ? "sleep" : "open", pose: { head: [-6 - 10 * up, -14 + 10 * up, 0] } });
       },
     },
     {
@@ -328,8 +328,10 @@ export const part9: Reel = (w) => {
       id: "S48a", len: 10.4, cue: [["snow_street", 0, 1], ["paper_slap", 0.72, 0.9], ["paper_rub", 1.1, 0.7], ["servo", 2.6, 0.5]],
       draw: (t, k) => {
         w.show("street");
-        w.mood("street", { sky: "dawn", snow: 0.8, snowCel: 0.5, key: 0xfff0dc, amb: 0xb4bcec, up: 0xb8c8f0, down: 0xb0b0cc, fog: [0xe8ecf6, 0.6, 14, 90] }, { bgBlur: 6, focus: [5, 26, 0.8] });
+        w.mood("street", { sky: "dawn", snow: 0.95, key: 0xfff0dc, amb: 0xb4bcec, up: 0xb8c8f0, down: 0xb0b0cc, fog: [0xe8ecf6, 0.6, 14, 90] }, { bgBlur: 6, focus: [5, 26, 0.8] });
         w.street.flyers.visible = false;
+        w.street.drifts.visible = true;
+        w.later(() => { w.street.drifts.visible = false; });
         const press = on(k, 0.3, 0.72, "out3"), rub = on(k, 1.05, 2.0), off = on(k, 2.3, 3.3);
         let tip = mix3([1.1, 2.1, 1.2], [-0.08, 1.5, 0.25], press);
         tip = mix3(tip, [0.17, 1.53, 0.23], rub);
@@ -338,6 +340,7 @@ export const part9: Reel = (w) => {
         const see = on(k, 5.6, 6.2);
         w.act(breathe(over(crouched, { at: [2.3, 0, 1.2], yaw: -38, head: [10, lerp(36, 6, see), 0] }), k), "plain", { look: [lerp(-0.4, 0.4, see), -0.35], lid: k > 4.2 && k < 4.32 ? 0.95 : 0.16 });
         reach(hero.rig, "R", v(tip), { tip: [0.4, -1.55, 0], bone: "tipsR" });
+        snowed(w);
         const strip = w.prop("strip", "cel", () => mesh(dress(new THREE.CylinderGeometry(0.2135, 0.2135, 0.135, 24, 1, true, -1.2, 2.4), 0), printed(sheet(1200, 330, (g, W, H) => {
           g.fillStyle = "#fffdf4";
           g.fillRect(0, 0, W, H);
@@ -350,8 +353,8 @@ export const part9: Reel = (w) => {
         const set = press > 0.97;
         strip.position.set(set ? 0 : tip[0] + 0.1, set ? 1.5 : tip[1] + 0.02, set ? 0 : tip[2] - 0.26);
         strip.rotation.set(0, set ? 0 : 0.3 * (1 - press), 0.11);
-        w.person(w.ina, { ...I.stand, at: [0.78, 0, 1.75], yaw: lerp(-150, -120, on(k, 3.8, 4.4)), head: [-8 - 6 * see, 14 * see, 4], chest: [1.2 * Math.sin(k * 1.4), 0, 0], handL: { at: [0.1, 0.84, 0.24] }, handR: { at: [-0.1, 0.84, 0.24] } }, { eyes: "open", mouth: "smile", blush: 1 });
-        stick(breadBag(w), w.ina.doll.bones.chest!, [0, -0.32, 0.2], [0.1, 0.4, 0], 0.95);
+        w.person(w.ina, { ...I.stand, at: [0.78, 0, 1.75], yaw: lerp(-150, -120, on(k, 3.8, 4.4)), head: [-8 - 6 * see, 14 * see, 4], chest: [1.2 * Math.sin(k * 1.4), 0, 0], ...hold() }, { eyes: "open", mouth: "smile", blush: 1 });
+        bagged(w);
         const m = on(t, 2.4, 5.2, "io5");
         const c = mix3([-0.22, 1.66, 1.34], [-2.6, 1.5, 7.6], m), l = mix3([0, 1.58, 0.1], [0.55, 1.75, 0.2], m);
         w.cam(lerp(33, 37, m), c, l);

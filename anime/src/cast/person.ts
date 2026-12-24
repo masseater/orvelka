@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { Doll, type DollPose, type V3 } from "../doll.ts";
 import { type Sdf, both, capsule, cutBy, egg, halfSpace, net, skinned, union } from "../soft.ts";
+import { ramp } from "../kit.ts";
 import { type Ink, material } from "../shade.ts";
 
 export interface Mien {
@@ -89,12 +90,21 @@ const segments = (w: number): [string, Sdf][] => {
   ];
 };
 
-const weigher = (list: [string, Sdf][], allow: string[], blend: number) => {
+const LIFT = 0.52, ARM: readonly [number, number] = [0.145, 1.02];
+const unlift = (s: number, f: Sdf): Sdf => {
+  const c = Math.cos(LIFT), n = Math.sin(LIFT);
+  return (x, y, z) => {
+    const u = s * x - ARM[0], v = y - ARM[1];
+    return f(s * (ARM[0] + u * c + v * n), ARM[1] - u * n + v * c, z);
+  };
+};
+
+const weigher = (list: [string, Sdf][], allow: string[], blend: number | ((y: number) => number)) => {
   const use = list.map(([n, f], i) => [i, f, n] as const).filter(([, , n]) => allow.includes(n));
   return (x: number, y: number, z: number): [number, number][] => {
     const d = use.map(([, f]) => f(x, y, z));
-    const m = Math.min(...d);
-    return use.map(([i], k) => [i, Math.max(0, 1 - (d[k]! - m) / blend) ** 2] as [number, number]).filter((q) => q[1] > 0);
+    const m = Math.min(...d), wide = typeof blend === "number" ? blend : blend(y);
+    return use.map(([i], k) => [i, Math.max(0, 1 - (d[k]! - m) / wide) ** 2] as [number, number]).filter((q) => q[1] > 0);
   };
 };
 
@@ -163,8 +173,9 @@ export class Person {
     );
     const collar = egg([0, 1.088, -0.004], [0.075, 0.03, 0.07]);
     const hoody = b.hood ? union(0.03, egg([0, 1.085, -0.075], [0.12, 0.075, 0.075]), egg([0, 1.075, 0.02], [0.095, 0.04, 0.08])) : collar;
-    const coat = both(union(0.035, trunk, both(sleeve(1), cuff(1), 0.006), both(sleeve(-1), cuff(-1), 0.006), hoody), halfSpace(0, -1, 0, -hem), 0.012);
-    this.add("coat", coat, [-0.46, hem - 0.03, -0.24], [0.46, 1.17, 0.26], 0.0092 * k, weigher(segs, upper, 0.075), "coat");
+    const coat = both(union(0.035, trunk, ...[1, -1].map((s) => unlift(s, both(sleeve(s), cuff(s), 0.006))), hoody), halfSpace(0, -1, 0, -hem), 0.012);
+    const reach = segs.map(([n, f]): [string, Sdf] => [n, /^(arm|fore)/.test(n) ? unlift(n.endsWith("L") ? 1 : -1, f) : f]);
+    this.add("coat", coat, [-0.6, hem - 0.03, -0.24], [0.6, 1.17, 0.26], 0.0092 * k, weigher(reach, upper, (y) => 0.075 + 0.045 * ramp(y, 0.72, 0.86) * (1 - ramp(y, 1.03, 1.07))), "coat", LIFT);
     const leg = (s: number): Sdf => union(0.02, capsule([s * 0.082, 0.66, 0], [s * 0.088, 0.35, 0.008], 0.082 * w, 0.064), capsule([s * 0.088, 0.35, 0.008], [s * 0.088, 0.15, 0.0], 0.064, 0.056));
     this.add("pants", union(0.02, leg(1), leg(-1), egg([0, 0.68, 0], [0.155 * w, 0.09, 0.11 * w])), [-0.24, 0.08, -0.2], [0.24, 0.8, 0.2], 0.0095 * k, weigher(segs, ["hips", "legL", "shinL", "legR", "shinR"], 0.06), "pants");
     const boot = (s: number): Sdf => both(union(0.03, capsule([s * 0.088, 0.225, 0], [s * 0.088, 0.075, 0.0], 0.069, 0.057), egg([s * 0.09, 0.042, 0.052], [0.056, 0.05, 0.112])), halfSpace(0, 1, 0, 0.235), 0.01);
@@ -192,8 +203,8 @@ export class Person {
     this.look({});
   }
 
-  private add(name: string, f: Sdf, lo: V3, hi: V3, h: number, w: (x: number, y: number, z: number) => [number, number][], mat: string): void {
-    const m = this.doll.skin(skinned(net(f, lo, hi, h), 0, w), this.mats[mat]!);
+  private add(name: string, f: Sdf, lo: V3, hi: V3, h: number, w: (x: number, y: number, z: number) => [number, number][], mat: string, lift = 0): void {
+    const m = this.doll.skin(skinned(net(f, lo, hi, h), 0, w), this.mats[mat]!, lift);
     this.parts[name] = m;
   }
 
@@ -483,7 +494,8 @@ export const inagaki = (): Person => new Person({
     float seam=step(abs(vLocal.x-.006),.0017)*fz*step(vLocal.y,1.05);
     float pk=0.;vec2 pq=abs(vec2(abs(vLocal.x)-.088,vLocal.y-.655))-vec2(.046,.05);float pd=max(pq.x,pq.y);pk=step(abs(pd),.0016)*fz;
     float bt=0.;for(int i=0;i<5;i++){bt=max(bt,step(length(vec2(vLocal.x-.02,vLocal.y-(1.0-float(i)*.098))),.0075)*fz);}
-    float cu=step(.0,dot(vec2(abs(vLocal.x)-.352,-(vLocal.y-.71)),vec2(.52,.85)))*step(.25,abs(vLocal.x));
+    vec2 aq=vec2(abs(vLocal.x)-${ARM[0]},vLocal.y-${ARM[1]});aq=vec2(${ARM[0]},${ARM[1]})+vec2(dot(aq,vec2(${Math.cos(LIFT).toFixed(5)},${Math.sin(LIFT).toFixed(5)})),dot(aq,vec2(${(-Math.sin(LIFT)).toFixed(5)},${Math.cos(LIFT).toFixed(5)})));
+    float cu=step(.0,dot(vec2(aq.x-.352,-(aq.y-.71)),vec2(.52,.85)))*step(.25,aq.x);
     float col=step(1.066,vLocal.y)*step(abs(vLocal.x),.09);
     base=mix(base,uBase[1],max(cu,col));shade=mix(shade,uShade[1],max(cu,col));
     base=mix(base,shade*.8,max(seam,pk));shade=mix(shade,shade*.75,max(seam,pk));

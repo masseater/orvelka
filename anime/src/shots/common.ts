@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { ball, box, cyl, lathe, merge, mesh, tube, type V3 } from "../geom.ts";
-import { leaf } from "../props.ts";
+import { ball, box, lathe, merge, mesh, tube, type V3 } from "../geom.ts";
+import { both } from "../acting.ts";
+import { cushion, leaf, stick } from "../props.ts";
 import { dress, material } from "../shade.ts";
 import { printed, seeded, sheet } from "../sets/prop.ts";
 import type { World } from "../world.ts";
@@ -18,7 +19,7 @@ export const into = (p: V3 | THREE.Vector3, at: V3, yaw: number): V3 => {
 };
 export const eyesOf = (w: World): THREE.Vector3 => w.hero.rig.spot("head", [0, 0.98, 1.45]);
 
-export const pillow = (w: World): THREE.Mesh => w.prop("pillow", "cel", () => mesh(merge([{ g: box(0.4, 0.09, 0.38, 0.04), m: 0 }, ...[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].flatMap(([x, z]) => [1, -1].map((s) => ({ g: cyl(0.045, 0.004, 16), m: 1, at: [x! * 0.11, 0.046 * s, z! * 0.1] as V3 })))]), material({ inks: { 0: { base: 0xe86a6a, shade: 0xa83f5c }, 1: { base: 0xf9ead0, shade: 0xc2a0a6 } } })));
+export const pad = (w: World): THREE.Mesh => w.prop("pad", "cel", cushion);
 
 export const paperAd = (w: World): THREE.Mesh => w.prop("ad", "cel", () => leaf(0.27, 0.378, 0.5, w.flyer, 0.6));
 
@@ -124,10 +125,41 @@ export function leaves(w: World, t: number, c: V3, o: { n?: number; box?: V3; st
 
 export const roll = (w: World, name = "roll"): THREE.Mesh => w.prop(name, "cel", () => mesh(merge([{ g: ball(0.062, 20), m: 0, scale: [1, 0.62, 1] }, ...Array.from({ length: 9 }, (_, i) => ({ g: ball(0.005, 6), m: 1, at: [Math.cos(i * 2.4) * 0.007 * i ** 0.8, 0.0375 - i * 0.0009, Math.sin(i * 2.4) * 0.007 * i ** 0.8] as V3 }))]), material({ inks: { 0: { base: 0xd98a3e, shade: 0x9a5030, hi: 0xffdca0, gloss: 0.8 }, 1: { base: 0x3a2a24 } } })));
 
+function paperBag(): THREE.BufferGeometry {
+  const A = 0.1, B = 0.064, H = 0.236, nu = 144, nv = 16, pos: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= nv; j++) for (let i = 0; i < nu; i++) {
+    const v = j / nv, a = (i / nu) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = (Math.abs(c) ** 7 + Math.abs(s) ** 7) ** (-1 / 7);
+    const tooth = v === 1 ? Math.abs((((i / nu) * 48) % 1) - 0.5) * 0.013 : 0, flare = 1 + 0.07 * v * v + 0.012 * Math.sin(v * 9 + a * 3) * v;
+    const tuck = 0.016 * v * Math.exp(-((s / 0.45) ** 2)) * Math.sign(c), crease = 0.0035 * Math.sin(v * 17 + c * 5) * Math.sin(a * 2) * v;
+    pos.push(A * r * c * flare - tuck, H * v - tooth + 0.004 * Math.sin(a * 2 + 0.7) * v, B * r * s * flare + crease);
+    if (j < nv) {
+      const p = j * nu + i, q = j * nu + ((i + 1) % nu);
+      idx.push(p, p + nu, q, q, p + nu, q + nu);
+    }
+  }
+  const o = pos.length / 3;
+  pos.push(0, 0, 0);
+  for (let i = 0; i < nu; i++) idx.push(o, i, (i + 1) % nu);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
 export const breadBag = (w: World): THREE.Mesh => w.prop("breadbag", "cel", () => {
-  const g = lathe([[0.0, 0.0], [0.085, 0.005], [0.095, 0.1], [0.088, 0.2], [0.1, 0.24], [0.092, 0.235], [0.08, 0.2]], 18);
-  return mesh(merge([{ g, m: 0, scale: [1.15, 1, 0.75] }, { g: ball(0.05, 14), m: 1, at: [0.03, 0.205, 0], scale: [1, 0.7, 1] }, { g: ball(0.048, 14), m: 1, at: [-0.045, 0.2, 0.01], scale: [1, 0.7, 1] }]), material({ side: THREE.DoubleSide, inks: { 0: { base: 0xe2c79a, shade: 0x9c7a68 }, 1: { base: 0xd98a3e, shade: 0x9a5030, hi: 0xffdca0, gloss: 0.8 } } }));
+  const bun = (x: number, y: number, z: number, r: number): Parameters<typeof merge>[0][number] => ({ g: ball(r, 20), m: 1, at: [x, y, z], scale: [1, 0.78, 1] });
+  return mesh(merge([{ g: paperBag(), m: 0 }, bun(0.047, 0.212, 0.006, 0.041), bun(-0.043, 0.206, -0.008, 0.044), bun(0.002, 0.222, -0.014, 0.036)]), material({
+    side: THREE.DoubleSide,
+    inks: { 0: { base: 0xe0c08c, shade: 0x977260 }, 1: { base: 0xd98a3e, shade: 0x9a5030, hi: 0xffdca0, gloss: 0.8 }, 2: { base: 0xa8402c, shade: 0x6c2a3c } },
+    paint: `if(vMat<.5&&vLocal.z>.03){vec2 q=vLocal.xy-vec2(0.,.112);float e=fwidth(q.x)*1.2,d=length(q),k=smoothstep(.0022+e,.0022,abs(d-.0345));
+      vec2 l=q-vec2(0.,-.006);float loaf=max(length(l*vec2(1.,1.55))-.0235,-(l.y+.006)),cut=abs(abs(l.x*.9-l.y*.55)-.0075)-.0013;k=max(k,smoothstep(e,0.,max(loaf,-cut)));base=mix(base,uBase[2],k);shade=mix(shade,uShade[2],k);}`,
+  }));
 });
+
+type Carry = "chest" | "hips";
+const BAG: Record<Carry, V3> = { chest: [0, -0.25, 0.2], hips: [0, 0.045, 0.2] };
+export const hold = (on: Carry = "chest"): ReturnType<typeof both> => both({ palm: [0.104, BAG[on][1] + 0.1, BAG[on][2] - 0.015], face: [-1, 0, -0.1], toward: [-0.15, -0.12, 1], hint: [1, -0.5, -0.5], on });
+export const bagged = (w: World, on: Carry = "chest"): void => stick(breadBag(w), w.ina.doll.bones[on]!, BAG[on], [0.05, 0, 0]);
 
 export function cup(w: World, tilt: number, ripple: number, t: number): THREE.Group {
   const o = w.prop("cup", "cel", () => {
@@ -253,4 +285,29 @@ export function scatter(w: World, t: number, from: V3, wind: V3, n = 30, over = 
 export function upright(o: THREE.Object3D): void {
   const n = new THREE.Vector3(0, 0, 1).applyQuaternion(o.quaternion), x = new THREE.Vector3(0, 1, 0).cross(n).normalize(), y = n.clone().cross(x);
   o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, n));
+}
+
+const mound = (a: number, b: number, h: number, sag: number, seed: number): THREE.BufferGeometry => {
+  const R = 8, S = 36, pos: number[] = [], idx: number[] = [];
+  for (let i = 0; i <= R; i++) for (let j = 0; j < S; j++) {
+    const u = i / R, q = (j / S) * Math.PI * 2, c = Math.cos(q), s = Math.sin(q);
+    const rim = (Math.abs(c / a) ** 3.4 + Math.abs(s / b) ** 3.4) ** (-1 / 3.4) * (0.93 + 0.05 * Math.sin(q * 3 + seed) + 0.03 * Math.sin(q * 7 + seed * 3));
+    pos.push(c * rim * u, h * (1 - u ** 3.4) * (1 + 0.08 * Math.sin(q * 2 + seed) * u) - sag * u * u - (i === R ? 0.08 : 0), s * rim * u);
+    if (i < R) {
+      const k = i * S + j, n = i * S + ((j + 1) % S);
+      idx.push(k, n, k + S, n, n + S, k + S);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+};
+
+export function snowed(w: World): void {
+  const { bones, size } = w.hero.rig;
+  ([["head", [0.1, 2.14, 0.05], 1.95, 1.8, 0.46, 0, 0.6], ["pauldronL", [1.12, 1.44, 0], 1.2, 1.5, 0.4, 0.42, 2.2], ["pauldronR", [-1.12, 1.44, 0], 1.2, 1.5, 0.4, 0.42, 4.1]] as [string, V3, number, number, number, number, number][]).forEach(([bone, at, a, b, h, sag, seed], i) => {
+    stick(w.prop(`mound${i}`, "cel", () => mesh(mound(a, b, h, sag, seed), material({ inks: { 0: { base: 0xf4f7ff, shade: 0x95a6de, line: 0.8 } } }))), bones[bone]!, at, [0, 0, 0], size);
+  });
 }

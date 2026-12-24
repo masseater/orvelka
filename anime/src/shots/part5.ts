@@ -1,13 +1,14 @@
 import * as THREE from "three";
-import { I, P, breathe, hop } from "../acting.ts";
+import { I, P, both, breathe, hop } from "../acting.ts";
+import type { Reach } from "../doll.ts";
 import type { Reel } from "../film.ts";
 import { type V3, blend, ease, hand, keys, lerp, mix3, on, ramp, wave } from "../kit.ts";
 import { dur, line, talk } from "../lines.ts";
-import { fistTo, jets, stick } from "../props.ts";
+import { fistTo, jets } from "../props.ts";
 import { over, reach } from "../rig.ts";
 import { box, cyl, merge, mesh } from "../geom.ts";
 import { material } from "../shade.ts";
-import { belly, breadBag, cup, dayAt, into, leaves, penDays, roll, v } from "./common.ts";
+import { bagged, belly, cup, dayAt, hold, into, leaves, penDays, roll, v } from "./common.ts";
 import { BAR, asleep, bunny, inside } from "./part4.ts";
 
 const HOME: V3 = [-2.2, 0, -2.6];
@@ -24,6 +25,7 @@ export const part5: Reel = (w) => {
     w.garage.chair.position.set(0.35, 0, 0.15);
     w.garage.chair.rotation.y = -0.55;
   };
+  const REST = { ...both({ palm: [0.02, -0.13, 0.16], face: [0, 0, -1], toward: [-1, 0.2, 0], hint: [1, -0.4, 0.2], on: "chest" }, { palm: [0.0, -0.112, 0.194], face: [0, 0, -1], toward: [-1, 0.12, -0.3], hint: [1, -0.4, 0.2], on: "chest" }) };
   const night = (): void => {
     w.show("garage");
     w.mood("garageNight");
@@ -34,7 +36,7 @@ export const part5: Reel = (w) => {
   };
   const seated = over(P.sit!, { at: HOME, yaw: 26, head: [18, 26, 0] });
   const chat = (k: number, o: Parameters<typeof w.person>[1] = {}, m: Parameters<typeof w.person>[2] = {}): void => {
-    w.person(w.ina, { at: [0.35, -0.22, 0.15], yaw: -32, hips: [0, -0.02, 0], hipsTurn: [-4, 0, 0], spine: [5, 0, 0], footL: { at: [0.02, 0.22, 0.34] }, footR: { at: [-0.02, 0.22, 0.34] }, handL: { at: [0.1, 0.8, 0.22] }, handR: { at: [-0.1, 0.8, 0.22] }, ...o }, m);
+    w.person(w.ina, { at: [0.35, -0.22, 0.15], yaw: -32, hips: [0, -0.02, 0], hipsTurn: [-4, 0, 0], spine: [5, 0, 0], footL: { at: [0.02, 0.22, 0.34] }, footR: { at: [-0.02, 0.22, 0.34] }, ...hold("hips"), ...o }, m);
     void k;
   };
   const damp = (k: number): ReturnType<typeof hop> => hop(k, { up: -2, down: 0, high: 1, soft: 1 });
@@ -48,7 +50,7 @@ export const part5: Reel = (w) => {
         const op = on(k, 0.1, 0.65, "out"), wake = on(k, 0.75, 1.1);
         w.act(breathe(over(P.sit!, { at: HOME, yaw: 26, head: [28, 0, 0], hatch: -118 * op, L: { a: [10, 0, 34], b: [-30, 0, 0] } }), t), "plain", { look: [0, -0.7], lid: 0.2 });
         const m = talk("I04", t - 1.25), [p, q] = asleep(k, 0);
-        w.ride(w.ina, blend(p, { ...I.sit, hips: [0, 0.05, 0], head: [-12, 0, 2], handR: { at: [-0.05, 0.79, 0.24] }, handL: { at: [0.075, 1.17, 0.18], hint: [1, -0.6, 0] } }, wake), { ...q, eyes: wake < 0.5 ? "sleep" : k < 1.9 ? "half" : "open", mouth: m > 0.4 ? "a" : m > 0.15 ? "o" : "line", look: [0, 0.6] }, 1);
+        w.ride(w.ina, blend(p, { ...I.sit, hips: [0, 0.05, 0], head: [-12, 0, 2], handL: { palm: [0.062, 0.462, 0.168], face: [-0.35, 0.1, -1], toward: [-0.4, 1, 0.08], hint: [1, -0.6, 0], on: "hips" } }, wake), { ...q, eyes: wake < 0.5 ? "sleep" : k < 1.9 ? "half" : "open", mouth: m > 0.4 ? "a" : m > 0.15 ? "o" : "line", look: [0, 0.6] }, 1);
         const c = belly(w), h = hand(t, 0.008, 1);
         w.cam(33, [c.x + 0.28 + h[0], c.y - 0.14 + h[1], c.z + 1.75], [c.x - 0.06, c.y + 0.06, c.z - 0.2], 1.5);
         w.lamp(1, [c.x - 0.5, c.y + 0.8, c.z + 1.0], 1.8, 0xffc890, 0.4);
@@ -67,18 +69,16 @@ export const part5: Reel = (w) => {
         reach(hero.rig, "L", palm, { tip: [0, -0.5, 0], bone: "fingersL" });
         const f = hero.rig.spot("fingersL", [0, 0.1, 0]);
         const m = talk("I05", t - 0.5);
-        const give3 = into([f.x, f.y + 0.24, f.z], [0.35, -0.22, 0.15], -32);
-        const at = mix3([-0.1, 0.97, 0.24], give3, give);
-        chat(k, { handL: { at: [0.1, 0.9, 0.2] }, handR: { at: mix3(at, [-0.1, 0.84, 0.23], back), hint: [-1, -0.5, 0] }, head: [-12, -8, -4], spine: [5 + 10 * give * (1 - back), 0, 4 * give * (1 - back)] }, { eyes: "open", look: [-0.3, 0.5], mouth: m > 0.45 ? "a" : m > 0.18 ? "o" : "smile", blush: 0.6 });
-        const bag = breadBag(w);
-        stick(bag, w.ina.doll.bones.hips!, [0.03, 0.03, 0.24], [0.1, 0.5, 0]);
+        const set = into([f.x, f.y + 0.13, f.z], [0.35, -0.22, 0.15], -32), c = mix3([-0.02, 1.03, 0.27], [set[0], set[1] + 0.06 * Math.sin(Math.PI * give), set[2]], give);
+        const held: Reach = { palm: [c[0] - 0.055, c[1], c[2]], face: [1, 0, 0], toward: [0.15, -0.1, 1], hint: [-1, -0.5, 0] };
+        const home: Reach = { palm: [-0.104, 0.7975, 0.1744], face: [1, 0, -0.1], toward: [0.15, -0.12, 1], hint: [-1, -0.5, -0.5] };
+        chat(k, { handR: blend(held, home, back), head: [-12, -8, -4], spine: [5 + 10 * give * (1 - back), 0, 4 * give * (1 - back)] }, { eyes: "open", look: [-0.3, 0.5], mouth: m > 0.45 ? "a" : m > 0.18 ? "o" : "smile", blush: 0.6 });
+        bagged(w, "hips");
         const r = roll(w);
-        if (back <= 0.02) stick(r, w.ina.doll.bones.handR!, [0.0, -0.1, 0.055], [0, 0, 0]);
-        else {
-          r.position.set(f.x, f.y + 0.13, f.z);
-          r.rotation.set(0, 0, 0);
-          r.scale.setScalar(1);
-        }
+        if (back <= 0.02) w.ina.doll.root.localToWorld(r.position.set(...c));
+        else r.position.set(f.x, f.y + 0.13, f.z);
+        r.rotation.set(0, 0, 0);
+        r.scale.setScalar(1);
         const h = hand(t, 0.01, 2);
         w.cam(36, [2.75 + h[0], 1.6 + h[1], 3.7], [-0.72, 1.42, -0.5]);
         w.shade([-1, 1.4, -1], 5);
@@ -94,7 +94,7 @@ export const part5: Reel = (w) => {
         w.mood("room");
         w.room.hand.rotation.z = -Math.floor(t * 1 + 0.2) * 0.1047;
         w.lamp(0, [1.6, 1.9, -1.6], 4.2, 0x9ec6ff, 0.75);
-        w.person(w.ina, { at: [0.2, 0.28, 0.62], lean: [-88, 0, 0], head: [2, 26, 0], handL: { at: [0.1, 0.82, 0.16] }, handR: { at: [-0.1, 0.82, 0.16] } }, { eyes: "open", look: [0.5, 0.2] });
+        w.person(w.ina, { at: [0.2, 0.28, 0.62], lean: [-88, 0, 0], head: [2, 26, 0], ...REST }, { eyes: "open", look: [0.5, 0.2] });
         w.ina.hat({ off: true });
         const m = on(t, 0, 3, "lin");
         w.cam(35, [-0.55 + m * 0.18, 1.02, 1.95], [1.75, 0.98, -2.1]);
@@ -111,7 +111,7 @@ export const part5: Reel = (w) => {
         w.room.hand.rotation.z = -Math.floor(t + 3.2) * 0.1047;
         w.lamp(0, [0.9, 1.6, -1.5], 3.6, 0x9ec6ff, 0.7);
         const bl = k > 1.35 && k < 1.5;
-        w.person(w.ina, { at: [0.2, 0.28, 0.62], lean: [-88, 0, 0], head: [0, 6, 4], handL: { at: [0.1, 0.82, 0.16] }, handR: { at: [-0.1, 0.82, 0.16] } }, { eyes: bl ? "sleep" : "open", look: [0.3, 0.3], mouth: "line", brow: 0.5 });
+        w.person(w.ina, { at: [0.2, 0.28, 0.62], lean: [-88, 0, 0], head: [0, 6, 4], ...REST }, { eyes: bl ? "sleep" : "open", look: [0.3, 0.3], mouth: "line", brow: 0.5 });
         w.ina.hat({ off: true });
         w.cam(28, [1.0, 1.72 - 0.12 * on(t, 0, 4, "lin"), 0.55], [0.2, 0.36, -0.52], -8);
         w.shade([0.2, 0.4, -0.3], 2);
@@ -132,8 +132,8 @@ export const part5: Reel = (w) => {
         const D0 = v([Math.sin(a), 0, Math.cos(a)]), R0 = v([-Math.cos(a), 0, Math.sin(a)]);
         const q = c.clone().addScaledVector(D0, 0.42).addScaledVector(R0, 0.66);
         const at: V3 = [q.x, 0, q.z], yaw = 26 + 90 + 14;
-        const touch = c.clone().addScaledVector(R0, 0.24).addScaledVector(D0, 0.1 + 0.07 * (1 - pat));
-        w.person(w.ina, { at, yaw, head: [-14, -26, 4], spine: [4, 0, 0], handR: { at: [-0.14, 0.7, 0.12] }, handL: { at: into(touch, at, yaw), hint: [1, -0.6, 0], turn: [-64, 0, 0] } }, { eyes: k > two ? "smile" : "open", look: [-0.1, 0.5], mouth: m > 0.45 ? "a" : m > 0.18 ? "o" : "smile", blush: 0.8 });
+        const touch = c.clone().addScaledVector(R0, 0.24).addScaledVector(D0, 0.05 + 0.07 * (1 - pat)), o = into(touch, at, yaw), q0 = into(touch.clone().sub(D0), at, yaw);
+        w.person(w.ina, { at, yaw, head: [-14, -26, 4], spine: [4, 0, 0], handR: { at: [-0.14, 0.7, 0.12] }, handL: { palm: o, face: [q0[0] - o[0], 0, q0[2] - o[2]], toward: [0.1, 1, 0.1], hint: [1, -0.6, 0] } }, { eyes: k > two ? "smile" : "open", look: [-0.1, 0.5], mouth: m > 0.45 ? "a" : m > 0.18 ? "o" : "smile", blush: 0.8 });
         const h = hand(t, 0.008, 3), e = c.clone().addScaledVector(D0, 3.3).addScaledVector(R0, 0.15);
         w.cam(38, [e.x + h[0], 1.45 + h[1], e.z], [c.x + R0.x * 0.16, 1.72, c.z + R0.z * 0.16]);
         w.shade([-1.4, 1.4, -1.6], 3.4);

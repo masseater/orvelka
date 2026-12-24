@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { ball, box, cyl, lathe, merge, mesh, tube, type V3 } from "../geom.ts";
+import { ball, box, cyl, lathe, merge, mesh, pillow, tube, type V3 } from "../geom.ts";
 import { dress, material } from "../shade.ts";
+import { plump } from "../soft.ts";
 import { board, paint, printed, seeded, sheet } from "./prop.ts";
 
 type Bit = Parameters<typeof merge>[0][number];
@@ -12,9 +13,25 @@ export class Street {
   readonly lead: THREE.Mesh;
   readonly leadMat: THREE.ShaderMaterial;
   readonly windows: THREE.ShaderMaterial;
+  readonly drifts: THREE.Mesh;
   constructor(flyer: THREE.Texture) {
     const g = this.group;
-    const road = paint({ 0: { base: 0x8b8a90, shade: 0x565270, extra: [0.5, 0, 1, 0.25] } }, { dry: true, brush: 0.5, paint: `vec2 gp=vWorld.xz;float w=step(abs(gp.y-1.15),.08);base=mix(base,vec3(.95),w*.8*smoothstep(.3,.45,fbm2(gp*2.)));float sw=step(gp.y,.95);base=mix(base,vec3(.74,.71,.68),sw);vec2 tl=abs(fract(gp*vec2(1.6,1.6))-.5);base*=1.-sw*.2*step(.46,max(tl.x,tl.y));` });
+    const road = paint({ 0: { base: 0x8b8a90, shade: 0x565270, extra: [0.5, 0, 1, 0.25] } }, { dry: true, brush: 0.5, paint: `vec2 gp=vWorld.xz;float w=step(abs(gp.y-1.15),.08);base=mix(base,vec3(.95),w*.8*smoothstep(.3,.45,fbm2(gp*2.)));float sw=step(gp.y,.95);base=mix(base,vec3(.74,.71,.68),sw);vec2 tl=abs(fract(gp*vec2(1.6,1.6))-.5);base*=1.-sw*.2*step(.46,max(tl.x,tl.y));
+      if(uSnow>0.){
+        float sn=1.,dent=0.;
+        for(int i=0;i<2;i++){
+          float big=float(i);vec2 from=mix(vec2(6.4,5.4),vec2(9.2,4.9),big),to=mix(vec2(.86,1.95),vec2(3.3,2.35),big),dir=normalize(to-from);
+          float along=dot(gp-from,dir),step1=mix(.44,1.9,big),n=floor(along/step1),side=(mod(n,2.)*2.-1.)*mix(.085,.62,big);
+          vec2 q=vec2(along-(n+.5)*step1,dot(gp-from,vec2(-dir.y,dir.x))-side);
+          vec2 r=mix(vec2(.14,.062),vec2(.66,.40),big);q/=r;q.y*=1.+.25*q.x;
+          float in1=step(0.,along)*step(along,length(to-from));
+          dent=max(dent,smoothstep(1.06,.94,pow(pow(abs(q.x),3.)+pow(abs(q.y),3.),.333))*in1);
+        }
+        float thin=smoothstep(.60,.72,fbm(vec3(gp*.55,3.)))*step(1.15,gp.y);
+        sn-=thin*.55;
+        vec3 white=mix(vec3(.93,.95,1.),vec3(.62,.69,.90),dent),cool=mix(vec3(.50,.57,.80),vec3(.38,.44,.70),dent);
+        base=mix(base,white,sn);shade=mix(shade,cool,sn);
+      }` });
     g.add(mesh(dress(new THREE.PlaneGeometry(200, 200).rotateX(-X), 0), road, false));
     this.windows = paint({
       0: { base: 0xbdb8b0, shade: 0x6f6886 }, 1: { base: 0x8f8a86, shade: 0x55506c }, 2: { base: 0x4a4a56, shade: 0x2a293a }, 3: { base: 0xd9cdb8, shade: 0x83738c }, 4: { base: 0xa9604a, shade: 0x5e3350 }, 5: { base: 0x54728c, shade: 0x323f66 }, 6: { base: 0x8fb0c4, shade: 0x566a90, glow: 0 }, 7: { base: 0x6f8f5c, shade: 0x3c5452 }, 8: { base: 0xc6a77a, shade: 0x745a6c },
@@ -40,6 +57,25 @@ export class Street {
     for (let i = 0; i < 9; i++) list.push({ g: ball(0.9 + rnd() * 0.6, 12), m: 7, at: [-36 + i * 8.7 + rnd() * 3, 2.1 + rnd() * 0.4, -2.0], scale: [1.4, 0.8, 0.8] });
     for (const x of [-26, 26, 52, -52]) list.push({ g: cyl(0.2, 11, 12, 0.15), m: 1, at: [x, 5.5, 0] }, { g: box(2.6, 0.12, 0.12), m: 2, at: [x, 9.6, 0] });
     g.add(mesh(merge(list), this.windows));
+    const drift = (at: V3, wide: number, high: number, from: number, to: number, seed: number): THREE.BufferGeometry => {
+      const n = Math.round((to - from) / 0.09), m = 10, pos: number[] = [], idx: number[] = [];
+      for (let i = 0; i <= n; i++) {
+        const x = from + ((to - from) * i) / n, k = 0.72 + 0.2 * Math.sin(x * 2.3 + seed) + 0.13 * Math.sin(x * 5.9 + seed * 2.7) + 0.06 * Math.sin(x * 13.1 + seed);
+        for (let j = 0; j <= m; j++) {
+          const a = Math.PI * (j / m);
+          pos.push(x, at[1] + Math.sin(a) ** 0.75 * high * k, at[2] + Math.cos(a) * wide * (0.9 + 0.12 * Math.sin(x * 3.7 + seed + j)));
+          if (i < n && j < m) idx.push(i * (m + 1) + j, (i + 1) * (m + 1) + j, i * (m + 1) + j + 1, (i + 1) * (m + 1) + j, (i + 1) * (m + 1) + j + 1, i * (m + 1) + j + 1);
+        }
+      }
+      const o = new THREE.BufferGeometry();
+      o.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+      o.setIndex(idx);
+      o.computeVertexNormals();
+      return o;
+    };
+    this.drifts = mesh(merge([{ g: drift([0, 1.855, -1], 0.17, 0.13, -14, 14, 0.4), m: 0 }, { g: drift([0, -0.02, -0.9], 0.26, 0.2, -14, 14, 2.1), m: 0 }, { g: ball(0.42, 20), m: 0, at: [0.03, -0.02, 0.03], scale: [1.05, 0.3, 0.95] }]), paint({ 0: { base: 0xeef2ff, shade: 0x8092cc } }, { dry: true, brush: 1.2 }));
+    this.drifts.visible = false;
+    g.add(this.drifts);
     const wrap = new THREE.CylinderGeometry(0.2085, 0.2085, 0.56, 20, 1, true, -0.98, 1.96);
     this.leadMat = printed(flyer, { cel: true, line: 0.6 });
     this.lead = mesh(dress(wrap, 0), this.leadMat, false);
@@ -122,7 +158,7 @@ export class Room {
       ...[-1.2, 1.35].map((x) => ({ g: box(0.13, 3, 0.16), m: 2, at: [x, 1.5, -2.54] as V3 })),
       { g: box(1.9, 1.5, 0.06), m: 9, at: [2.45, 0.95, -2.52] }, { g: box(0.05, 1.5, 0.1), m: 2, at: [2.4, 0.95, -2.49] },
       { g: box(1.2, 0.66, 0.55), m: 2, at: [-2.6, 0.33, -2.15] }, { g: box(1.22, 0.05, 0.6), m: 2, at: [-2.6, 0.68, -2.15] }, { g: box(0.42, 0.34, 0.32, 0.03), m: 6, at: [-2.75, 0.87, -2.15] }, { g: box(0.2, 0.26, 0.03), m: 3, at: [-2.2, 0.83, -2.2], rot: [-0.2, 0.2, 0] }, { g: box(0.15, 0.2, 0.034), m: 4, at: [-2.2, 0.835, -2.195], rot: [-0.2, 0.2, 0] },
-      { g: box(1.05, 0.12, 2.0, 0.05), m: 3, at: [0.2, 0.07, 0.1], rot: [0, 0.0, 0] }, { g: box(0.5, 0.12, 0.32, 0.05), m: 9, at: [0.2, 0.19, -0.72] },
+      { g: plump(1.05, 0.13, 2.0, 0.06, 0.012), m: 3, at: [0.2, 0.07, 0.1] }, { g: pillow(0.27, 0.17, 0.075, 0.055), m: 9, at: [0.2, 0.19, -0.72] },
       { g: cyl(0.42, 0.04, 28), m: 2, at: [-1.7, 0.3, 0.6] }, { g: cyl(0.04, 0.28, 10), m: 2, at: [-1.95, 0.14, 0.6] }, { g: cyl(0.04, 0.28, 10), m: 2, at: [-1.45, 0.14, 0.6] }, { g: cyl(0.045, 0.09, 14), m: 8, at: [-1.62, 0.365, 0.68] },
       { g: cyl(0.2, 0.05, 28), m: 3, at: [0.35, 2.42, -2.52], rot: [X, 0, 0] }, { g: new THREE.TorusGeometry(0.205, 0.022, 8, 32), m: 2, at: [0.35, 2.42, -2.5] },
       ...Array.from({ length: 12 }, (_, i) => ({ g: box(0.012, i % 3 ? 0.02 : 0.04, 0.01), m: 6, at: [0.35 + Math.sin((i / 12) * 6.283) * 0.165, 2.42 + Math.cos((i / 12) * 6.283) * 0.165, -2.49] as V3, rot: [0, 0, (-i / 12) * 6.283] as V3 })),

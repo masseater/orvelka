@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { ball, box, cyl, merge, mesh } from "../geom.ts";
+import { ball, box, mesh } from "../geom.ts";
+import { cushion } from "../props.ts";
 import { type Face, type Pose, Rig, type V3, forged } from "../rig.ts";
 import { printed } from "../sets/prop.ts";
 import { type Ink, dress, hex, light, material } from "../shade.ts";
@@ -215,6 +216,7 @@ export class Hero {
   private readonly body: THREE.ShaderMaterial;
   private readonly beacon: THREE.ShaderMaterial;
   private readonly glass: THREE.ShaderMaterial;
+  private readonly lining: THREE.ShaderMaterial;
   readonly beam: THREE.Mesh;
   readonly seat = new THREE.Group();
   readonly cushion: THREE.Mesh;
@@ -252,6 +254,14 @@ export class Hero {
     const pane = mesh(dress(g, 0), this.glass, false);
     pane.position.set(-1.98, 0, 0.56);
     rig.bones.hatch!.add(pane);
+    this.lining = material({ inks: { 0: { base: 0x1b1b24, shade: 0x121119, line: 0.7 } } });
+    this.lining.uniforms.uPartLines!.value = 0;
+    for (const s of [1, -1]) {
+      const wall = new THREE.CircleGeometry(1.1, 40);
+      wall.rotateY((-s * Math.PI) / 2);
+      wall.translate(s * 2.26, 3.7, -0.1);
+      rig.bones.chest!.add(mesh(dress(wall, 0), this.lining, false));
+    }
     this.beacon = material({ inks: { 0: { base: 0xff8a1e, shade: 0xc4520e, hi: 0xffd9a0, gloss: 1, line: 0.8 } } });
     const bc = mesh(new THREE.CapsuleGeometry(0.4, 0.42, 4, 18), this.beacon, false);
     bc.position.set(0, 0.44, 0);
@@ -263,9 +273,8 @@ export class Hero {
     this.beam.visible = false;
     rig.bones.chest!.add(this.seat);
     this.seat.scale.setScalar(4);
-    const cu = material({ inks: { 0: { base: 0xe86a6a, shade: 0xa83f5c }, 1: { base: 0xf6e4c8 } } });
-    this.cushion = mesh(merge([{ g: box(0.45, 0.085, 0.4, 0.035), m: 0 }, ...[[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]].map(([x, z]) => ({ g: cyl(0.045, 0.004, 14), m: 1, at: [x! * 0.12, 0.044, z! * 0.1] as V3 }))]), cu, true);
-    this.cushion.position.set(0, 0.1, 0.0);
+    this.cushion = cushion();
+    this.cushion.position.set(0, 0.0935, 0);
     this.seat.add(this.cushion);
     this.marks = sticker(rig, "pauldronL", [6.5, 12.25, -0.1], [1, 0, 0], PLATE, PLATE * 0.594, 768, (g, w) => tally(g, w));
     const word = (t: string, font: string, k: number, sx = 1) => (g: CanvasRenderingContext2D, w: number, h: number): void => {
@@ -358,10 +367,11 @@ export class Hero {
   }
 
   cabin(k: number): void {
-    const b = this.body.uniforms;
-    b.uBase!.value[12].copy(hex(0x1b1b24)).lerp(hex(0xf0a850), k);
-    b.uShade!.value[12].copy(hex(0x121119)).lerp(hex(0xc87434), k);
-    b.uKind!.value[12].y = k * 0.38;
+    for (const [u, i] of [[this.body.uniforms, 12], [this.lining.uniforms, 0]] as const) {
+      u.uBase!.value[i].copy(hex(0x1b1b24)).lerp(hex(0xf0a850), k);
+      u.uShade!.value[i].copy(hex(0x121119)).lerp(hex(0xc87434), k);
+      u.uKind!.value[i].y = k * 0.38;
+    }
     const at = this.rig.spot("chest", [0, 3.6, 1.3]);
     light.uLamps.value[5]!.set(at.x, at.y, at.z, k > 0 ? 1.15 : 0);
     light.uLampColors.value[5]!.set(1, 0.72, 0.38, k * 0.75);
