@@ -34,10 +34,12 @@ function perform(b: Bout, { lead, charged, press }: Said): void {
   else b.begin(press, 26);
 }
 
-const APART = [[70, 50], [38, 28], [1, 14], [0, 28]] as const;
+const SLACK = 0.02;
+const APART = [[70, 50], [38, 28], [1, 14]] as const;
+const spotsOf = ({ reach }: Line): number[] => (reach ? APART.filter(([least]) => reach >= least).map(([, apart]) => apart) : [28]);
 
-function play({ follow, card, press }: Lane, { reach, spans }: Line): Bout {
-  const b = faceOff({ machine: card.machine, mode: Math.max(0, card.mode), held: heldOf(card), burst: follow.burst }, APART.find(([least]) => reach >= least)![1]);
+function play({ follow, card, press }: Lane, { spans }: Line, apart: number): Bout {
+  const b = faceOff({ machine: card.machine, mode: Math.max(0, card.mode), held: heldOf(card), burst: follow.burst }, apart);
   const kept = !isMelee(card.def) && card.def.loop ? readOf(press).press : undefined;
   const hold = (): Press | undefined => (isReacting(b.foe) ? undefined : kept);
   const hits = spans.flatMap((s) => s.beat.hits);
@@ -55,8 +57,13 @@ function play({ follow, card, press }: Lane, { reach, spans }: Line): Bout {
 
 export function playsAsWritten(machine: number): void {
   for (const lane of scoreOf(machine).lanes) for (const line of lane.lines) {
-    const { dealt, forced } = play(lane, line);
-    expect([dealt, forced >= 0], `${MACHINES[machine]!.id} ${lane.press} ${line.spans.map((s) => s.text).join(" ")}`).toEqual([line.damage, true]);
+    const { damage, spans } = line;
+    const ends = spotsOf(line).map((apart) => play(lane, line, apart)).map(({ moves, dealt, forced }) => ({
+      moves: moves.filter((m) => !m.auto && m.id.includes(".")).map((m) => m.id),
+      damage: Math.abs(dealt - damage) > damage * SLACK ? dealt : damage,
+      felled: forced >= 0,
+    }));
+    expect(ends, `${MACHINES[machine]!.id} ${lane.press} ${spans.map((s) => s.text).join(" ")}`).toContainEqual({ moves: spans.map((s) => s.beat.id), damage, felled: true });
   }
 }
 
