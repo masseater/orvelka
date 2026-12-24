@@ -545,7 +545,6 @@ export const part4: Reel = (w) => {
       draw: (t, k) => {
         dusk(w, { sun: [-0.6, 0.42, 0.62] });
         w.arena.cheer(1, t * 2.2);
-        w.versus("解体", "消防", 1, 0, "88");
         const T = 0.5, d = k - T;
         w.act(calm(over(P.stand!, { at: [0, 0, 0], yaw: 14, hips: [0, -0.3 - (d > 0 ? jolt(d, 0.5, 6, 3) : 0), 0], R: { a: [-62 + 30 * on(k, 0.7, 1.2), 0, 12], b: [-24, 0, 0], grip: 0.9 }, head: [2 + 22 * on(k, 1.0, 1.4), -6, 0] }), t), "plain", { look: [0, -0.6 * on(k, 1.0, 1.4)], lid: 0.2 });
         w.ride(w.ina, ...asleep(k), 1);

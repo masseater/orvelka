@@ -9,6 +9,7 @@ import { fonts } from "./fonts.ts";
 import { Fx } from "./fx.ts";
 import { type V3, clamp } from "./kit.ts";
 import { type Shout, shout } from "./letter.ts";
+import type { Score } from "./match.ts";
 import { MOODS, type Mood, setMood } from "./moods.ts";
 import type { Pose } from "./rig.ts";
 import { hex, light } from "./shade.ts";
@@ -102,7 +103,7 @@ export class World {
     return o;
   }
 
-  begin(t: number, frame: number): void {
+  begin(t: number, frame: number, score: Score): void {
     this.t = t;
     this.frame = frame;
     const { hero, stage } = this;
@@ -151,7 +152,7 @@ export class World {
     this.garage.lit(0.05, 0.8);
     this.garage.chair.visible = this.garage.dates.visible = true;
     this.sky.drift(t * 0.004);
-    this.versus("解体", "消防");
+    this.versus("解体", "消防", score);
     this.fx.clear();
     stage.look = { ...LOOK };
     stage.seed = Math.floor(frame / 2);
@@ -233,7 +234,7 @@ export class World {
     this.arena.show(draw);
   }
 
-  versus(a: string, b: string, ours = 1, theirs = 1, clock = "180"): void {
+  versus(a: string, b: string, { ours, theirs, clock }: Score): void {
     this.board(`vs${a}${b}${ours.toFixed(2)}${theirs.toFixed(2)}${clock}`, (g, w, h) => {
       g.fillStyle = "#111a33";
       g.fillRect(0, 0, w, h);

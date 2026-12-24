@@ -75,7 +75,6 @@ export const part8: Reel = (w) => {
   const wide = (t: number, o: Parameters<World["mood"]>[1] = {}): void => {
     winter(w, o);
     w.arena.cheer(1, claps(t));
-    w.versus("解体", "消防", 0.09, 0.72, String(91 - Math.floor(t)));
   };
   const quiet = (turn = 1, at: THREE.Vector3 = new THREE.Vector3(0, 2, 0)): void => {
     winter(w);

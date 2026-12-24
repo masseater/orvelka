@@ -31,7 +31,6 @@ export const part7: Reel = (w) => {
   const claps = (t: number): number => t * 1.5;
   const crowd = (t: number, k = 1): void => {
     w.arena.cheer(k, claps(t));
-    w.versus("解体", "消防", 0.34, 0.8, String(96 - Math.floor(t)));
   };
   return [
     {

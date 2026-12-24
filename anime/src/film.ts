@@ -1,5 +1,6 @@
 import { caption } from "./letter.ts";
 import { line } from "./lines.ts";
+import { Match } from "./match.ts";
 import { hex } from "./shade.ts";
 import type { World } from "./world.ts";
 
@@ -19,6 +20,7 @@ export class Film {
   readonly cuts: { cut: Cut; from: number; frames: number }[] = [];
   readonly total: number;
   private readonly seated: number;
+  private readonly match: Match;
   private readonly subs: { a: number; b: number; text: string }[] = [];
 
   constructor(w: World, reels: Reel[]) {
@@ -31,6 +33,7 @@ export class Film {
     }
     this.total = from;
     this.seated = this.cuts.find((c) => c.cut.id === "S12b")!.from;
+    this.match = new Match(this.cuts, FPS);
     for (const c of this.cuts) for (const [id, at] of c.cut.say ?? []) {
       const l = line(id), t0 = c.from / FPS + at;
       l.subs.forEach((s, i) => {
@@ -55,7 +58,7 @@ export class Film {
     const c = this.find(i);
     const t = (i - c.from) / FPS;
     w.padded = i >= this.seated;
-    w.begin(i / FPS, i);
+    w.begin(i / FPS, i, this.match.score(i / FPS));
     c.cut.draw(t, w.on2(t), i - c.from);
     const g = i / FPS + 1e-4;
     const s = this.subs.find((q) => g >= q.a && g < q.b);
