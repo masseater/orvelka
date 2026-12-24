@@ -1,4 +1,4 @@
-import { CARDS, SYSTEM, finishes, forkAt, forksOf, trunk, type ActionDef, type Button, type CutKey, type Cuts, type Escape, type Fork, type Lever, type MoveKey, type When } from "../tuning.ts";
+import { CARDS, SYSTEM, finishes, forkAt, forksOf, trunk, type ActionDef, type Button, type CutKey, type Cuts, type Escape, type Fork, type Lever, type MeleeStage, type MoveKey, type When } from "../tuning.ts";
 import { ST, type Fighter, burstOf, fixed, meleeOf, spec, stageOf } from "./state.ts";
 
 export function moveKey(f: Fighter): string {
@@ -15,10 +15,13 @@ export const gives = (a: ActionDef): boolean => !a.blow && !a.dive && (a.spawns 
 export const poised = ({ act: a, af, rounds }: Fighter): boolean => a !== null && !rounds && af < firesAt(a) && af >= firesAt(a) - SYSTEM.input.firesAnywayWithin && gives(a);
 export const emptied = (a: ActionDef, af: number): boolean => af > Math.max(lastAt(a), a.glide?.to ?? 0, a.blow ? a.blow.start + a.blow.active : 0);
 
+const tempoOf = (f: Fighter): number => (f.burstLeft > 0 ? SYSTEM.melee.burstTempo : 1);
+export const strikesIn = (f: Fighter, s: MeleeStage): number => Math.round(s.start * tempoOf(f));
+
 export function beat(f: Fighter): { at: number; link: number; past: number; end: number } {
   const s = stageOf(f)!;
-  const tempo = f.burstLeft > 0 ? SYSTEM.melee.burstTempo : 1;
-  const at = Math.round(s.start * tempo);
+  const tempo = tempoOf(f);
+  const at = strikesIn(f, s);
   const past = at + (s.leave === undefined ? s.active : Math.round(s.leave * tempo));
   return { at, link: closing(f) ? past : Math.min(past, at + Math.min(s.active, SYSTEM.melee.linkAfter)), past, end: Math.round(s.total * tempo) };
 }

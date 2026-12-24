@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { atan2, len2 } from "../src/sim/math.ts";
-import { type Fighter, meleeOf } from "../src/sim/state.ts";
-import { CARDS, MACHINES, SYSTEM, isMelee, machineIndex, windup, type MeleeDef } from "../src/tuning.ts";
+import { ST, type Fighter, meleeOf } from "../src/sim/state.ts";
+import { CARDS, MACHINES, SYSTEM, derived, isMelee, machineIndex, windup, type MeleeDef } from "../src/tuning.ts";
 import { type Rig, ready, rig, struck } from "./drive.ts";
 
 const F = machineIndex("fid");
@@ -68,6 +68,17 @@ describe("格闘の踏み込み", () => {
       });
       expect(lost).toBeLessThan(SYSTEM.melee.rush.brake + 0.01);
     }
+  });
+  test.each([...CARDS.values()].filter((c) => isMelee(c.def) && !c.fly && !derived(c)).map((c) => [c.id, c] as const))("%s は、よろけた敵が60m上にいても下にいても、高さを合わせてから斬る", (_, c) => {
+    const missed = [25, 60].flatMap((dist) => [-60, 60].filter((above) => {
+      const r = rig([c.machine, null, F, null], { dist: Math.min(dist, (c.def as MeleeDef).track * 0.9) });
+      const [me, foe] = r.w.fighters as [Fighter, Fighter];
+      Object.assign(me, { y: Math.max(0, -above), grounded: above < 0 ? 0 : 1, st: above < 0 ? ST.fall : ST.ground });
+      struck(r.w, foe, me, "stagger", 0, -1, false, Math.max(4, above));
+      r.play([ready(me, c)], 70);
+      return !r.log.some((e) => e.t === "hit" && e.a === foe.slot);
+    }).map((above) => `${dist}m先の${above}m`));
+    expect(missed).toEqual([]);
   });
   test("寄りきった相手が跳んで離れても、最初の一太刀は届く", () => {
     for (const away of ["2C*140", "6C*140"]) {

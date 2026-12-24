@@ -2,7 +2,7 @@ import { BURSTS, CARDS, CMD, SYSTEM, arrival, charges, formAfter, gainOf, isMele
 import { DEG, atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
-import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, hefty, leanOf, missed, moveKey, poised, routeLive, routeOpen } from "./cancel.ts";
+import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, hefty, leanOf, missed, moveKey, poised, routeLive, routeOpen, strikesIn } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
 import { holds, legOf, openSide, roomAhead, spilled, spinOf, spotAt, steer, strideOf, type Leg, type Spot } from "./course.ts";
 import { endAction, hoist, setState, swingHit, type Hit } from "./hit.ts";
@@ -679,9 +679,11 @@ function chase(w: World, f: Fighter, speed: number, bend: number, hold = 0, led 
   return dist;
 }
 
-function gapAfter(w: World, f: Fighter): number {
+const climbsBy = (f: Fighter, s: MeleeStage): number => (s.path ? PATH.trackHeight : SYSTEM.melee.bladeTall + SWING.climbMax * (strikesIn(f, s) - 1));
+
+function inReach(w: World, f: Fighter, d: MeleeDef, scale: number): boolean {
   const t = bySlot(w, f.mark);
-  return t && alive(t) ? Math.max(len2(t.x - f.x - f.vx, t.z - f.z - f.vz), Math.abs(t.y - f.y) - RUSH.sameLevel) : Infinity;
+  return t !== undefined && alive(t) && Math.abs(t.y - f.y) < climbsBy(f, d.stages[0]!) && len2(t.x - f.x - f.vx, t.z - f.z - f.vz) <= windup(d, f.mPace) * scale;
 }
 
 function fleeing(w: World, f: Fighter): number {
@@ -818,7 +820,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
     if (t) slowly(f, was, t.x - f.x, t.z - f.z, G.foe.stop);
     f.mRan += f.mPace;
     f.mPace = Math.min(d.speed, f.mPace + gainOf(d));
-    const met = gapAfter(w, f) <= windup(d, f.mPace) * scale && (led || ahead(w, f));
+    const met = inReach(w, f, d, scale) && (led || ahead(w, f));
     if (f.af >= 2 && (met || (f.actTrack ? f.mRan >= runOf(f, d, d.stretch) : f.af - waits >= RUSH.noTargetFrames))) {
       if (charges(d) && !met) f.actTrack = 0;
       enter(w, f, d, 0, charges(d) ? Infinity : PATH.trackWithin);
