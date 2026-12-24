@@ -1,7 +1,7 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Form, form, glide, hull, pin, skin } from "../form.ts";
 import { spun, tracer } from "../joinery.ts";
-import { HARD, KIND, M, aim, hand } from "../kit.ts";
+import { HARD, M, aim, hand } from "../kit.ts";
 import { type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, curve, cut2, cyl, circle, extrude, fine, lathe, limb, move, paint, patch, poly, pose, rect, ring, sym, tube, turn } from "../sdf.ts";
 import { type Dot, TAU, cylm, run, screw, step, turnX, turnZ, turned, unit } from "../turnery.ts";
 
@@ -9,29 +9,23 @@ const { main, second: bone, accent: coral, frame, steel, rubber, eye, heat, trim
 
 export const LIMPET = {
   ...HARD,
-  [main]: { color: 0x5d6331, rough: 0.58, metal: 0.05 },
-  [bone]: { color: 0xdcd2b6, rough: 0.62, metal: 0, kind: KIND.shell },
-  [coral]: { color: 0xe0708c, rough: 0.4, metal: 0 },
-  [frame]: { color: 0x33332e, rough: 0.5, metal: 0.55 },
-  [steel]: { color: 0xa09c90, rough: 0.32, metal: 0.92 },
-  [rubber]: { color: 0x1c1d1a, rough: 0.88, metal: 0 },
+  [main]: { color: 0x50582f, rough: 0.46, metal: 0.05 },
+  [bone]: { color: 0x767c52, rough: 0.5, metal: 0 },
+  [coral]: { color: 0xe8557f, rough: 0.36, metal: 0 },
   [eye]: { color: 0xe8456f, rough: 0.18, metal: 0, glow: 1 },
-  [khaki]: { color: 0x84854c, rough: 0.6, metal: 0.05 },
-  [dark]: { color: 0x11120e, rough: 0.8, metal: 0.2 },
-  [gun]: { color: 0x43443c, rough: 0.4, metal: 0.65 },
-  [pearl]: { color: 0xd3c8c6, rough: 0.24, metal: 0, kind: KIND.nacre },
-  [brass]: { color: 0xb9924c, rough: 0.28, metal: 0.98 },
-  [moss]: { color: 0x383b20, rough: 0.6, metal: 0.05 },
-  [scar]: { color: 0xb296a4, rough: 0.3, metal: 0, kind: KIND.nacre },
-  [iron]: { color: 0x4b4d42, rough: 0.62, metal: 0.4, kind: KIND.cast },
-  [white]: { color: 0xf3ead8, rough: 0.5, metal: 0 },
-  [glass]: { color: 0x10130f, rough: 0.12, metal: 0 },
+  [khaki]: { color: 0x656a40, rough: 0.5, metal: 0.05 },
+  [pearl]: { color: 0x2a2d34, rough: 0.4, metal: 0.2 },
+  [brass]: { color: 0x4b4e56, rough: 0.35, metal: 0.9 },
+  [moss]: { color: 0x33362a, rough: 0.55, metal: 0.05 },
+  [scar]: { color: 0x33362a, rough: 0.5, metal: 0.1 },
+  [white]: { color: 0xd9d8c8, rough: 0.5, metal: 0 },
 };
 
 const HINGE: V3 = [0.98, 0.5, 0.4], NECK: V3 = [0.32, 2.42, 0.42];
 export default function limpet(): Blueprint {
   const b = new Blueprint("limpet", 14.4, LIMPET);
   b.ease = [1.5, 1.4];
+  b.stance = { head: { size: 0.7 }, stalk: { size: 0.7 }, scope: { size: 0.7 }, hip: { grow: 1.47 }, knee: { grow: 1.16 } };
   b.joint("pelvis", "root", [0, 5.75, 0]);
   b.joint("waist", "pelvis", [0, 0.6, 0]);
   b.joint("chest", "waist", [0, 0.75, 0]);

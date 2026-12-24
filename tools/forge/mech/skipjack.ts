@@ -8,23 +8,17 @@ const { main: shell, second: stripe, accent: lemon, frame, steel, rubber, eye, h
 
 export const SKIPJACK = {
   ...HARD,
-  [shell]: { color: 0xdfe4e4, rough: 0.42, metal: 0.12 },
+  [shell]: { color: 0xdfe4e4, rough: 0.34, metal: 0.12 },
   [belly]: { color: 0xd3dce2, rough: 0.32, metal: 0.45, kind: KIND.scaly },
-  [stripe]: { color: 0x28304f, rough: 0.38, metal: 0.2, kind: KIND.scaly },
-  [lemon]: { color: 0xf2dc2c, rough: 0.42, metal: 0 },
-  [frame]: { color: 0x2b2f3a, rough: 0.5, metal: 0.55 },
-  [steel]: { color: 0xb0b6bd, rough: 0.3, metal: 0.92 },
-  [rubber]: { color: 0x1c1e26, rough: 0.86, metal: 0 },
+  [stripe]: { color: 0x28304f, rough: 0.36, metal: 0.2, kind: KIND.scaly },
+  [lemon]: { color: 0xf2dc2c, rough: 0.36, metal: 0 },
   [eye]: { color: 0xf8f07a, rough: 0.15, metal: 0, glow: 1 },
-  [vein]: { color: 0xf3f0e6, rough: 0.4, metal: 0 },
-  [dark]: { color: 0x10121a, rough: 0.8, metal: 0.2 },
-  [gun]: { color: 0x474d5b, rough: 0.4, metal: 0.65 },
-  [inner]: { color: 0x59647a, rough: 0.6, metal: 0.2 },
+  [vein]: { color: 0xdfe4e4, rough: 0.4, metal: 0 },
   [light]: { color: 0xfbf3a0, rough: 0.12, metal: 0, glow: 1, kind: KIND.prism },
-  [rock]: { color: 0x343b49, rough: 0.36, metal: 0, kind: KIND.pebble },
-  [slate]: { color: 0x68758a, rough: 0.4, metal: 0, kind: KIND.pebble },
-  [navy]: { color: 0x2d385a, rough: 0.44, metal: 0.1 },
-  [sail]: { color: 0xf2dc2c, rough: 0.7, metal: 0, kind: KIND.cloth },
+  [rock]: { color: 0x343b49, rough: 0.4, metal: 0.2 },
+  [slate]: { color: 0x4a5468, rough: 0.4, metal: 0.2 },
+  [navy]: { color: 0x28304f, rough: 0.4, metal: 0.1 },
+  [sail]: { color: 0xf2dc2c, rough: 0.6, metal: 0 },
 };
 
 const rad = (d: number): number => (d * Math.PI) / 180;
@@ -35,6 +29,7 @@ const LOW = 4.65, TUCK = 2.3, STERN = 2.2, BLADE = 8.25;
 export default function skipjack(): Blueprint {
   const b = new Blueprint("skipjack", 17.5, SKIPJACK);
   b.ease = [1.3, 1.7];
+  b.stance = { hip: { grow: 1.23 }, knee: { grow: 1.22 } };
   b.joint("pelvis", "root", [0, 9.35, 0]);
   b.joint("waist", "pelvis", [0, 0.9, 0]);
   b.joint("chest", "waist", [0, 1.1, 0]);

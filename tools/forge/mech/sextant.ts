@@ -3,30 +3,27 @@ import { HARD, KIND, M, above, aim, below, between, fromFront, fromSide, hand, l
 import { type Shape, type Slice, type Solid, type V2, type V3, add, around, ball, box, circle, cut, cut2, cyl, extrude, fine, flip, groove, half, lathe, limb, loft, meet, move, only, paint, plate, poly, rect, ring, sink, spline, sym, tube, turn } from "../sdf.ts";
 import { type Dot, alongZ, band, bowl, cylm, drum, held, knurl, oct, onArc, rays, screw, screw2, sector, step, strip, sub, TAU, turned, turnX, turnZ, unit } from "../turnery.ts";
 
-const { main, second, accent, frame, steel, rubber, eye, trim, dark, gun: ebony, glass, extra: silver, more: azure, port: marine, star: moss, lamp: sand } = M;
+const { main, second, accent, frame, steel, eye, trim, dark, gun: ebony, glass, extra: silver, more: azure, port: marine, star: moss, lamp: sand } = M;
 
 export const SEXTANT = {
   ...HARD,
-  [main]: { color: 0x7d4123, rough: 0.28, metal: 0, kind: KIND.wood },
-  [second]: { color: 0xe7dcc3, rough: 0.4, metal: 0 },
-  [accent]: { color: 0x1f6f9e, rough: 0.24, metal: 0 },
-  [frame]: { color: 0x3a322d, rough: 0.45, metal: 0.6 },
-  [steel]: { color: 0xb9b4aa, rough: 0.22, metal: 1 },
-  [rubber]: { color: 0x211c1a, rough: 0.8, metal: 0 },
+  [main]: { color: 0xe4e2dc, rough: 0.3, metal: 0 },
+  [second]: { color: 0x33363c, rough: 0.4, metal: 0.2 },
+  [accent]: { color: 0x2f7fb5, rough: 0.24, metal: 0 },
   [eye]: { color: 0x1d9fd0, rough: 0.2, metal: 0, glow: 1 },
-  [trim]: { color: 0xcf9f50, rough: 0.24, metal: 1 },
-  [dark]: { color: 0x1c1613, rough: 0.6, metal: 0 },
-  [ebony]: { color: 0x2b211c, rough: 0.3, metal: 0, kind: KIND.wood },
+  [trim]: { color: 0xc9973f, rough: 0.26, metal: 1 },
+  [ebony]: { color: 0x2c2f35, rough: 0.36, metal: 0.3 },
   [glass]: { color: 0x0e1518, rough: 0.08, metal: 0 },
   [silver]: { color: 0xdfe6ea, rough: 0.08, metal: 1 },
   [azure]: { color: 0x3a8fb4, rough: 0.12, metal: 0, kind: KIND.prism },
-  [marine]: { color: 0x1c4c86, rough: 0.12, metal: 0, kind: KIND.prism },
-  [moss]: { color: 0x2f8274, rough: 0.12, metal: 0, kind: KIND.prism },
-  [sand]: { color: 0xd5802a, rough: 0.75, metal: 0 },
+  [marine]: { color: 0x3a8fb4, rough: 0.12, metal: 0, kind: KIND.prism },
+  [moss]: { color: 0x3a8fb4, rough: 0.12, metal: 0, kind: KIND.prism },
+  [sand]: { color: 0x33363c, rough: 0.6, metal: 0 },
 };
 
 export default function sextant(): Blueprint {
   const b = new Blueprint("sextant", 20.4, SEXTANT);
+  b.stance = { head: { size: 0.92 }, hip: { grow: 1.32 }, knee: { grow: 1.19 } };
   b.joint("pelvis", "root", [0, 10.197, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 1.05, 0]);

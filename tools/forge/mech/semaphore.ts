@@ -1,7 +1,7 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Form, form, glide, horn, hull, pin, round, skin, trail } from "../form.ts";
 import { tracer, wrapped } from "../joinery.ts";
-import { HARD, KIND, M, aim, hand } from "../kit.ts";
+import { HARD, M, aim, hand } from "../kit.ts";
 import { type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, curve, cut2, cyl, extrude, fine, flip, lathe, limb, move, paint, patch, poly, rect, ring, sym, tube, turn } from "../sdf.ts";
 import { type Dot, TAU, alongZ, cylm, join, mix, nut, run, step, turnX, turnZ, turned, unit } from "../turnery.ts";
 
@@ -9,33 +9,25 @@ const { main, second: blue, accent: scarlet, frame, steel, rubber, eye, heat, tr
 
 export const SEMAPHORE = {
   ...HARD,
-  [main]: { color: 0xeae3d3, rough: 0.46, metal: 0 },
-  [blue]: { color: 0x264a96, rough: 0.42, metal: 0.05 },
-  [scarlet]: { color: 0xca2b30, rough: 0.4, metal: 0 },
-  [frame]: { color: 0x2f3340, rough: 0.5, metal: 0.55 },
-  [steel]: { color: 0xa6a9b0, rough: 0.3, metal: 0.92 },
-  [rubber]: { color: 0x1d1f27, rough: 0.88, metal: 0 },
+  [main]: { color: 0xe6e7e8, rough: 0.32, metal: 0 },
+  [blue]: { color: 0x24407f, rough: 0.34, metal: 0.05 },
+  [scarlet]: { color: 0xc4281f, rough: 0.34, metal: 0 },
   [eye]: { color: 0x9fe9ff, rough: 0.15, metal: 0, glow: 1 },
-  [brass]: { color: 0xc4953f, rough: 0.26, metal: 0.98 },
-  [dark]: { color: 0x10131c, rough: 0.8, metal: 0.2 },
-  [gun]: { color: 0x3f4454, rough: 0.4, metal: 0.65 },
-  [leather]: { color: 0x54382a, rough: 0.6, metal: 0, kind: KIND.leather },
-  [lamp]: { color: 0xfff1cf, rough: 0.2, metal: 0, glow: 1 },
-  [yellow]: { color: 0xeead1c, rough: 0.42, metal: 0 },
-  [navy]: { color: 0x1a2446, rough: 0.5, metal: 0.05 },
-  [canvas]: { color: 0xe4dac2, rough: 0.86, metal: 0, kind: KIND.cloth },
-  [rope]: { color: 0xe0d6bd, rough: 0.92, metal: 0 },
+  [yellow]: { color: 0x24407f, rough: 0.36, metal: 0 },
+  [navy]: { color: 0x1c2130, rough: 0.45, metal: 0.1 },
+  [canvas]: { color: 0xe6e7e8, rough: 0.6, metal: 0 },
   [beacon]: { color: 0xff3a24, rough: 0.2, metal: 0, glow: 1 },
-  [buntR]: { color: 0xc92a31, rough: 0.8, metal: 0, kind: KIND.cloth },
-  [buntY]: { color: 0xefae1a, rough: 0.8, metal: 0, kind: KIND.cloth },
-  [buntB]: { color: 0x234690, rough: 0.8, metal: 0, kind: KIND.cloth },
-  [buntW]: { color: 0xeee6d4, rough: 0.8, metal: 0, kind: KIND.cloth },
+  [buntR]: { color: 0xc4281f, rough: 0.6, metal: 0 },
+  [buntY]: { color: 0xf0b21c, rough: 0.6, metal: 0 },
+  [buntB]: { color: 0x24407f, rough: 0.6, metal: 0 },
+  [buntW]: { color: 0xe6e7e8, rough: 0.6, metal: 0 },
 };
 
 const HOIST: V3 = [2.42, 2.26, -1.62], LINK = 1.56;
 export default function semaphore(): Blueprint {
   const b = new Blueprint("semaphore", 17, SEMAPHORE);
   b.ease = [1.3, 1.7];
+  b.stance = { head: { size: 0.65 }, tailA: { size: 0.65 }, tailB: { size: 0.65 }, hip: { grow: 1.22 }, knee: { grow: 1.05 } };
   b.joint("pelvis", "root", [0, 8.55, 0]);
   b.joint("waist", "pelvis", [0, 0.7, 0]);
   b.joint("chest", "waist", [0, 0.9, 0]);

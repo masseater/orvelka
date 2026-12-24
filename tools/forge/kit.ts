@@ -9,27 +9,29 @@ export const M = {
 
 export const KIND = { deck: 1, cloth: 2, cast: 3, wood: 4, sheath: 5, concrete: 6, stone: 7, works: 8, prism: 9, leather: 10, anod: 11, bone: 12, tyre: 13, quilt: 14, tape: 15, shell: 16, nacre: 17, pebble: 18, scaly: 19, cane: 20, wicker: 21, urushi: 22, nashiji: 23 } as const;
 
+const COAL: Paint = { color: 0x24262b, rough: 0.55, metal: 0.1 };
+const IRON: Paint = { color: 0x4b4e56, rough: 0.35, metal: 0.9 };
 export const HARD: Record<number, Paint> = {
-  [M.frame]: { color: 0x4b4e55, rough: 0.5, metal: 0.35 },
-  [M.steel]: { color: 0x9a9b9b, rough: 0.3, metal: 1 },
-  [M.rubber]: { color: 0x232326, rough: 0.8, metal: 0 },
+  [M.frame]: { color: 0x30333a, rough: 0.5, metal: 0.5 },
+  [M.steel]: { color: 0x9c9fa4, rough: 0.3, metal: 1 },
+  [M.rubber]: { color: 0x1a1b1f, rough: 0.8, metal: 0 },
   [M.heat]: { color: 0x2a2320, rough: 0.6, metal: 0.4, glow: 2 },
-  [M.trim]: { color: 0xb58a45, rough: 0.3, metal: 1 },
-  [M.dark]: { color: 0x25262b, rough: 0.6, metal: 0 },
+  [M.trim]: IRON,
+  [M.dark]: { color: 0x131418, rough: 0.7, metal: 0.1 },
   [M.glass]: { color: 0x12161a, rough: 0.12, metal: 0 },
-  [M.gun]: { color: 0x50525a, rough: 0.4, metal: 0.5 },
-  [M.inner]: { color: 0x4a4a4e, rough: 0.7, metal: 0.2 },
+  [M.gun]: { color: 0x383b43, rough: 0.4, metal: 0.6 },
+  [M.inner]: COAL,
   [M.lamp]: { color: 0xfff1cf, rough: 0.2, metal: 0, glow: 1 },
-  [M.deck]: { color: 0xa8713f, rough: 0.62, metal: 0, kind: KIND.deck },
-  [M.wood]: { color: 0x96602f, rough: 0.4, metal: 0, kind: KIND.wood },
-  [M.cloth]: { color: 0xe2dccd, rough: 0.86, metal: 0, kind: KIND.cloth },
-  [M.rope]: { color: 0xc9b184, rough: 0.92, metal: 0 },
-  [M.iron]: { color: 0x3d3f43, rough: 0.72, metal: 0.45, kind: KIND.cast },
-  [M.copper]: { color: 0xb5663f, rough: 0.34, metal: 1 },
+  [M.deck]: COAL,
+  [M.wood]: COAL,
+  [M.cloth]: { color: 0x2a2d34, rough: 0.7, metal: 0 },
+  [M.rope]: { color: 0x2b2d33, rough: 0.8, metal: 0 },
+  [M.iron]: { color: 0x474a52, rough: 0.5, metal: 0.4 },
+  [M.copper]: IRON,
   [M.port]: { color: 0xff3a24, rough: 0.2, metal: 0, glow: 1 },
   [M.star]: { color: 0x2fe08a, rough: 0.2, metal: 0, glow: 1 },
-  [M.white]: { color: 0xe8e2d4, rough: 0.5, metal: 0 },
-  [M.red]: { color: 0xb8301f, rough: 0.45, metal: 0 },
+  [M.white]: { color: 0xd6d8da, rough: 0.5, metal: 0 },
+  [M.red]: { color: 0xc4281f, rough: 0.45, metal: 0 },
 };
 
 export type Dots = Parameters<typeof poly>[0];

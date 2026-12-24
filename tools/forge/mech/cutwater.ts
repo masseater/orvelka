@@ -8,20 +8,18 @@ const { main, second, accent, frame, steel, rubber, eye, trim, dark, glass, iron
 
 export const CUTWATER = {
   ...HARD,
-  [main]: { color: 0x5d2b4d, rough: 0.36, metal: 0 },
-  [second]: { color: 0x3d363b, rough: 0.52, metal: 0.1 },
-  [accent]: { color: 0xe6d6b0, rough: 0.46, metal: 0 },
-  [frame]: { color: 0x4a4346, rough: 0.5, metal: 0.4 },
+  [main]: { color: 0x5a1f3e, rough: 0.32, metal: 0 },
+  [second]: { color: 0x2b2a31, rough: 0.45, metal: 0.2 },
+  [accent]: { color: 0xd9d4cc, rough: 0.42, metal: 0 },
   [eye]: { color: 0xff7a30, rough: 0.2, metal: 0, glow: 1 },
-  [extra]: { color: 0xc48d3c, rough: 0.5, metal: 0 },
-  [more]: { color: 0xa67c3e, rough: 0.44, metal: 1, kind: KIND.cast },
-  [copper]: { color: 0xd8956f, rough: 0.36, metal: 0.94, kind: KIND.sheath },
-  [steel]: { color: 0xb6b9bb, rough: 0.32, metal: 1 },
-  [rope]: { color: 0x54402d, rough: 0.9, metal: 0 },
+  [extra]: { color: 0x4b4e56, rough: 0.35, metal: 0.9 },
+  [more]: { color: 0x4b4e56, rough: 0.4, metal: 0.9 },
+  [copper]: { color: 0xc0714a, rough: 0.36, metal: 0.94, kind: KIND.sheath },
 };
 
 export default function cutwater(): Blueprint {
   const b = new Blueprint("cutwater", 16.4, CUTWATER);
+  b.stance = { hip: { grow: 1.53 }, knee: { grow: 1.29 } };
   b.joint("pelvis", "root", [0, 9, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 1, 0.05]);

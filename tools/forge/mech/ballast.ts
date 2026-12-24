@@ -1,6 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Form, type Rib, type Ribbed, pin, plank, ribbed, trail, vane } from "../form.ts";
-import { HARD, KIND, M, aim, chain, eyebolt, hand } from "../kit.ts";
+import { HARD, M, aim, chain, eyebolt, hand } from "../kit.ts";
 import { type Knot, type Slice, type Solid, type V2, type V3, add, apart, around, ball, box, cut2, cyl, extrude, fine, flip, half, lathe, loft, meet, move, paint, poly, rect, ring, scale, sym, tint, tube, turn } from "../sdf.ts";
 import { type Dot, TAU, cylm, mix, nut, oct, pare, screw, step, turnX, turned, unit } from "../turnery.ts";
 
@@ -10,22 +10,14 @@ const { main: pink, second: salt, accent: lime, frame, steel, rubber, eye, heat,
 
 export const BALLAST = {
   ...HARD,
-  [pink]: { color: 0xad7690, rough: 0.54, metal: 0 },
-  [salt]: { color: 0xebe4d9, rough: 0.5, metal: 0 },
-  [lime]: { color: 0xd0c62c, rough: 0.44, metal: 0 },
-  [frame]: { color: 0x37333e, rough: 0.5, metal: 0.55 },
-  [steel]: { color: 0xa3a5ab, rough: 0.32, metal: 0.92 },
-  [rubber]: { color: 0x1f1d24, rough: 0.88, metal: 0 },
+  [pink]: { color: 0x6f5a88, rough: 0.4, metal: 0 },
+  [salt]: { color: 0xc9c6d2, rough: 0.42, metal: 0 },
+  [lime]: { color: 0xd0dc2c, rough: 0.38, metal: 0 },
   [eye]: { color: 0xe2f55a, rough: 0.15, metal: 0, glow: 1 },
-  [brass]: { color: 0xbd984e, rough: 0.28, metal: 0.98 },
-  [dark]: { color: 0x151219, rough: 0.8, metal: 0.2 },
-  [gun]: { color: 0x4a4753, rough: 0.4, metal: 0.65 },
-  [inner]: { color: 0x74505f, rough: 0.66, metal: 0.05 },
-  [lead]: { color: 0x7b858d, rough: 0.56, metal: 0.45, kind: KIND.cast },
-  [bottom]: { color: 0x46304a, rough: 0.6, metal: 0 },
-  [cover]: { color: 0x5b4f61, rough: 0.84, metal: 0 },
-  [iron]: { color: 0x3d3743, rough: 0.68, metal: 0.42, kind: KIND.cast },
-  [zinc]: { color: 0xb9bcc0, rough: 0.6, metal: 0.7, kind: KIND.cast },
+  [lead]: { color: 0x4a4753, rough: 0.5, metal: 0.45 },
+  [bottom]: { color: 0x2e2838, rough: 0.5, metal: 0.1 },
+  [cover]: { color: 0x2e2838, rough: 0.6, metal: 0 },
+  [zinc]: { color: 0x6c6a78, rough: 0.45, metal: 0.7 },
 };
 
 const HIP: V3 = [1.32, -0.4, 0], KNEE: V3 = [0, -3.45, -0.1], ANKLE: V3 = [0, -3.6, 0.1], TOE: V3 = [0, -0.7, 1.05];
@@ -49,6 +41,7 @@ const mid2 = (a: V2, c: V2, t: number): V2 => [mix(a[0], c[0], t), mix(a[1], c[1
 export default function ballast(): Blueprint {
   const b = new Blueprint("ballast", 17.5, BALLAST);
   b.ease = [1.75, 1.9];
+  b.stance = { head: { size: 0.71 }, scope: { size: 0.71 }, hip: { grow: 1.3 }, knee: { grow: 1.14 } };
   b.joint("pelvis", "root", [0, 8.7, 0]);
   b.joint("waist", "pelvis", [0, 0.85, 0]);
   b.joint("chest", "waist", [0, 0.95, 0]);

@@ -8,27 +8,20 @@ const { main, second: bone, accent: baleen, frame, steel, rubber, eye, heat, tri
 
 export const HARPOON = {
   ...HARD,
-  [main]: { color: 0x741524, rough: 0.3, metal: 0 },
-  [bone]: { color: 0xe6dcc3, rough: 0.5, metal: 0, kind: KIND.bone },
-  [baleen]: { color: 0x33291f, rough: 0.34, metal: 0, kind: KIND.anod },
-  [frame]: { color: 0x34343a, rough: 0.5, metal: 0.5 },
-  [steel]: { color: 0xb0aca4, rough: 0.26, metal: 1 },
-  [rubber]: { color: 0x1f1b1a, rough: 0.85, metal: 0 },
+  [main]: { color: 0x7d1626, rough: 0.28, metal: 0 },
+  [bone]: { color: 0xd9d6cf, rough: 0.42, metal: 0 },
+  [baleen]: { color: 0x26282d, rough: 0.34, metal: 0.2 },
   [eye]: { color: 0x8fc23a, rough: 0.2, metal: 0, glow: 1 },
-  [brass]: { color: 0xc09549, rough: 0.28, metal: 1 },
-  [dark]: { color: 0x161211, rough: 0.7, metal: 0 },
-  [gun]: { color: 0x2d3036, rough: 0.34, metal: 0.8 },
-  [iron]: { color: 0x3b3d42, rough: 0.66, metal: 0.5, kind: KIND.cast },
-  [oak]: { color: 0x8f7753, rough: 0.6, metal: 0, kind: KIND.wood },
+  [oak]: { color: 0x383b43, rough: 0.4, metal: 0.5 },
   [oil]: { color: 0xdc8a1c, rough: 0.1, metal: 0, kind: KIND.prism },
-  [tar]: { color: 0x3a2a20, rough: 0.8, metal: 0 },
-  [hair]: { color: 0x94744a, rough: 0.8, metal: 0 },
-  [bark]: { color: 0x6b4a30, rough: 0.72, metal: 0, kind: KIND.leather },
+  [tar]: { color: 0x26282d, rough: 0.6, metal: 0.1 },
+  [hair]: { color: 0x2a2d34, rough: 0.6, metal: 0 },
 };
 
 export default function harpoon(): Blueprint {
   const b = new Blueprint("harpoon", 17.4, HARPOON);
   b.ease = [1.3, 1.7];
+  b.stance = { head: { size: 0.78 }, hip: { grow: 1.26 }, knee: { grow: 1.19 } };
   b.joint("pelvis", "root", [0, 8.992, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 1, 0]);

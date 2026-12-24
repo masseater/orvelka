@@ -8,28 +8,22 @@ const { main, second: white, accent: tyre, frame, steel, rubber, eye, heat, trim
 
 export const FENDER = {
   ...HARD,
-  [main]: { color: 0xdb4f17, rough: 0.56, metal: 0, kind: KIND.quilt },
-  [white]: { color: 0xe9e4d8, rough: 0.34, metal: 0 },
-  [tyre]: { color: 0x1e1e20, rough: 0.84, metal: 0, kind: KIND.tyre },
-  [frame]: { color: 0x3b3e44, rough: 0.5, metal: 0.45 },
-  [steel]: { color: 0xb9bbbc, rough: 0.24, metal: 1 },
-  [rubber]: { color: 0x202124, rough: 0.82, metal: 0 },
+  [main]: { color: 0xdc5417, rough: 0.4, metal: 0 },
+  [white]: { color: 0x33363c, rough: 0.4, metal: 0.2 },
+  [tyre]: { color: 0x1e1f23, rough: 0.84, metal: 0, kind: KIND.tyre },
   [eye]: { color: 0x3fc9ba, rough: 0.2, metal: 0, glow: 1 },
-  [tape]: { color: 0xc3c8ce, rough: 0.38, metal: 0.2, kind: KIND.tape },
-  [dark]: { color: 0x16171a, rough: 0.7, metal: 0 },
-  [gun]: { color: 0x373a40, rough: 0.38, metal: 0.7 },
-  [iron]: { color: 0x7b8086, rough: 0.5, metal: 0.8, kind: KIND.cast },
-  [gel]: { color: 0xdc4d14, rough: 0.26, metal: 0 },
-  [lining]: { color: 0x25272d, rough: 0.82, metal: 0, kind: KIND.cloth },
-  [slate]: { color: 0x393d46, rough: 0.62, metal: 0, kind: KIND.quilt },
-  [web]: { color: 0x2c2e34, rough: 0.76, metal: 0, kind: KIND.cloth },
-  [ash]: { color: 0xa9753c, rough: 0.4, metal: 0, kind: KIND.wood },
-  [rope]: { color: 0xd9d1be, rough: 0.9, metal: 0 },
+  [tape]: { color: 0x9aa0a6, rough: 0.4, metal: 0.3 },
+  [gel]: { color: 0xdc5417, rough: 0.26, metal: 0 },
+  [lining]: { color: 0x26282d, rough: 0.7, metal: 0 },
+  [slate]: { color: 0x2a2d34, rough: 0.6, metal: 0.1 },
+  [web]: { color: 0x26282d, rough: 0.7, metal: 0 },
+  [ash]: { color: 0x383b43, rough: 0.4, metal: 0.5 },
 };
 
 export default function fender(): Blueprint {
   const b = new Blueprint("fender", 15.4, FENDER);
   b.ease = [1.3, 1.7];
+  b.stance = { head: { size: 0.81 }, hip: { grow: 1.44 }, knee: { grow: 1.18 } };
   b.joint("pelvis", "root", [0, 7.15, 0]);
   b.joint("waist", "pelvis", [0, 0.7, 0]);
   b.joint("chest", "waist", [0, 0.85, 0]);

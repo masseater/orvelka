@@ -9,27 +9,16 @@ const { main: lacquer, second: scarlet, accent: marigold, frame, steel, rubber, 
 
 export const CAPSTAN = {
   ...HARD,
-  [lacquer]: { color: 0x3a1a44, rough: 0.3, metal: 0, kind: KIND.urushi },
-  [scarlet]: { color: 0xb2243f, rough: 0.34, metal: 0, kind: KIND.urushi },
-  [marigold]: { color: 0xf2a413, rough: 0.34, metal: 0 },
-  [frame]: { color: 0x2f2a35, rough: 0.5, metal: 0.55 },
-  [steel]: { color: 0xa3a4aa, rough: 0.3, metal: 0.92 },
-  [rubber]: { color: 0x1c181f, rough: 0.88, metal: 0 },
-  [brass]: { color: 0xcfa04a, rough: 0.26, metal: 0.98 },
-  [dark]: { color: 0x120d15, rough: 0.8, metal: 0.2 },
-  [gun]: { color: 0x4b4653, rough: 0.4, metal: 0.65 },
-  [inner]: { color: 0x6a1f33, rough: 0.6, metal: 0.1 },
+  [lacquer]: { color: 0x2a1838, rough: 0.26, metal: 0, kind: KIND.urushi },
+  [scarlet]: { color: 0xa81f38, rough: 0.3, metal: 0, kind: KIND.urushi },
+  [marigold]: { color: 0xf2a413, rough: 0.32, metal: 0 },
   [glass]: { color: 0x170d14, rough: 0.14, metal: 0 },
   [amber]: { color: 0xff9417, rough: 0.3, metal: 0, glow: 0.6 },
-  [gold]: { color: 0xe2b659, rough: 0.34, metal: 0.95 },
-  [nashiji]: { color: 0x3a1a44, rough: 0.3, metal: 0, kind: KIND.nashiji },
-  [oak]: { color: 0xa87a48, rough: 0.6, metal: 0, kind: KIND.wood },
-  [cloth]: { color: 0x2a1430, rough: 0.86, metal: 0, kind: KIND.cloth },
-  [cord]: { color: 0xdcc695, rough: 0.92, metal: 0 },
-  [iron]: { color: 0x3a363e, rough: 0.7, metal: 0.5, kind: KIND.cast },
+  [gold]: { color: 0xd6a648, rough: 0.34, metal: 0.95 },
+  [nashiji]: { color: 0x2a1838, rough: 0.3, metal: 0, kind: KIND.nashiji },
   [coal]: { color: 0x7d1d12, rough: 0.6, metal: 0, glow: 0.16 },
   [ember]: { color: 0xc8501c, rough: 0.6, metal: 0, glow: 0.4 },
-  [chalk]: { color: 0xf1eadb, rough: 0.6, metal: 0 },
+  [chalk]: { color: 0xe6e2da, rough: 0.5, metal: 0 },
 };
 
 const HIP: V3 = [1.4, -0.35, 0], KNEE: V3 = [0, -3.5, -0.05], ANKLE: V3 = [0, -3.75, 0.05], TOE: V3 = [0, -0.75, 1.1];
@@ -40,6 +29,7 @@ const FLOOR = 6.95;
 export default function capstan(): Blueprint {
   const b = new Blueprint("capstan", 17.5, CAPSTAN);
   b.ease = [1.35, 1.8];
+  b.stance = { head: { size: 0.79 }, hip: { grow: 1.46 }, knee: { grow: 1.29 } };
   b.joint("pelvis", "root", [0, 8.9, 0]);
   b.joint("waist", "pelvis", [0, 0.75, 0]);
   b.joint("barrel", "waist", [0, 0, 0]);

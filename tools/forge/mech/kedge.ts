@@ -2,7 +2,7 @@ import { Blueprint } from "../blueprint.ts";
 import { glide } from "../form.ts";
 import { both, laid, lie, hexNut, rail3, spread } from "../joinery.ts";
 import { type Lines, bead, brushed, cap, inscribe, lines, moulding, onto, surface } from "../lines.ts";
-import { HARD, KIND, M, above, aim, bellows, below, between, bolt, cord, fromFront, fromSide, hand, hatch, hose, hub, kort, lamp, land, lay, piston, probe, squash, stout, wing } from "../kit.ts";
+import { HARD, M, above, aim, bellows, below, between, bolt, cord, fromFront, fromSide, hand, hatch, hose, hub, kort, lamp, land, lay, piston, probe, squash, stout, wing } from "../kit.ts";
 import { type Shape, type Slice, type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, circle, curve, cut, cut2, cyl, extrude, fine, flip, groove, grow, half, lathe, limb, link, loft, meet, mirrored, move, only, paint, plate, poly, prism, rect, ring, sink, spin, spline, stud, sym, sym2, tint, tube, turn, turn2, views, weld, wire2 } from "../sdf.ts";
 import { type Dot, TAU, mix, oct, pare, run, strip, turnX, turnZ, turned } from "../turnery.ts";
 
@@ -10,21 +10,16 @@ const { main, second, accent, frame, steel, rubber, eye, trim, dark, glass, gun,
 
 export const KEDGE = {
   ...HARD,
-  [main]: { color: 0x2a625d, rough: 0.4, metal: 0, kind: KIND.works },
-  [second]: { color: 0xc9ba92, rough: 0.5, metal: 0 },
-  [accent]: { color: 0xc94d2a, rough: 0.42, metal: 0 },
-  [frame]: { color: 0x45433f, rough: 0.5, metal: 0.4 },
-  [steel]: { color: 0x9b9a94, rough: 0.34, metal: 1 },
-  [rubber]: { color: 0x201e1e, rough: 0.82, metal: 0 },
+  [main]: { color: 0x24524c, rough: 0.36, metal: 0 },
+  [second]: { color: 0x3a4144, rough: 0.45, metal: 0.15 },
+  [accent]: { color: 0xd8582a, rough: 0.38, metal: 0 },
   [eye]: { color: 0x74e6bd, rough: 0.2, metal: 0, glow: 0.5 },
-  [trim]: { color: 0xa67d3c, rough: 0.34, metal: 1 },
-  [lead]: { color: 0x565c62, rough: 0.62, metal: 0.35, kind: KIND.cast },
-  [hide]: { color: 0x4b3023, rough: 0.76, metal: 0 },
-  [cloth]: { color: 0xa78e60, rough: 0.9, metal: 0, kind: KIND.cloth },
-  [rope]: { color: 0xd8caa2, rough: 0.92, metal: 0 },
-  [gun]: { color: 0x474b4e, rough: 0.4, metal: 0.6 },
+  [lead]: { color: 0x383b43, rough: 0.5, metal: 0.5 },
+  [hide]: { color: 0x24262b, rough: 0.6, metal: 0.1 },
+  [cloth]: { color: 0x3a4144, rough: 0.7, metal: 0 },
   [glow]: { color: 0xffdc98, rough: 0.2, metal: 0, glow: 0.3 },
   [amber]: { color: 0xffa528, rough: 0.2, metal: 0, glow: 1 },
+  [M.white]: { color: 0xc8cdce, rough: 0.5, metal: 0 },
 };
 
 const DRUM: V3 = [0, 1.55, -2.75];
@@ -122,6 +117,7 @@ const worn = (l: Lines, cols: number, rows: number): Solid => {
 export default function kedge(): Blueprint {
   const b = new Blueprint("kedge", 17.6, KEDGE);
   b.ease = [1.3, 1.7];
+  b.stance = { head: { size: 0.69 }, hip: { grow: 1.26 }, knee: { grow: 1.17 }, waist: { grow: 1.35 } };
   b.joint("pelvis", "root", [0, 8.7, 0]);
   b.joint("waist", "pelvis", [0, 0.75, 0]);
   b.joint("chest", "waist", [0, 0.95, 0]);

@@ -9,6 +9,7 @@ import type { Skin } from "./finish.ts";
 import type { Lit, RefineOptions } from "./occlude.ts";
 import { type Bulk, Packer } from "./pack.ts";
 import { Pool } from "./pool.ts";
+import { stand } from "./stance.ts";
 import type { V3 } from "./sdf.ts";
 import type { Carved } from "./worker.ts";
 
@@ -75,7 +76,8 @@ async function forge(id: string): Promise<void> {
   const t0 = performance.now();
   const b = ((await import(`./mech/${id}.ts`)) as { default: () => Blueprint }).default();
   const coarse = b.loose ? Math.max(1.6, asked) : asked;
-  const carved = await Promise.all(b.parts.map((_, part) => pool.run<Carved>({ kind: "carve", mech: id, part, errors: ERRORS.map((e, k) => (k ? e : e * coarse ** 2)), coarse })));
+  const raw = await Promise.all(b.parts.map((_, part) => pool.run<Carved>({ kind: "carve", mech: id, part, errors: ERRORS.map((e, k) => (k ? e : e * coarse ** 2)), coarse })));
+  const carved = Object.keys(b.stance).length ? stand(b, raw) : raw;
   const t1 = performance.now();
   const prisms = (bone: string, lit?: boolean): number[] => Object.entries(b.loose?.[bone]?.palette ?? b.palette).filter(([, v]) => v.kind === KIND.prism && (lit === undefined || lit === !!v.glow)).map(([k]) => Number(k));
   const pieces: Piece[] = b.parts.flatMap((spec, part) => [{ spec, part, bone: spec.bone, mirror: false }, ...(spec.twin ? [{ spec, part, bone: spec.twin, mirror: true }] : [])]);

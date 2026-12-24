@@ -6,24 +6,18 @@ const { main, second, accent, frame, steel, rubber, eye, heat, trim, dark, glass
 
 export const FRESNEL = {
   ...HARD,
-  [main]: { color: 0x1c2d56, rough: 0.28, metal: 0 },
-  [second]: { color: 0xcfc8b9, rough: 0.66, metal: 0, kind: KIND.stone },
-  [accent]: { color: 0xd97f1f, rough: 0.38, metal: 0 },
-  [frame]: { color: 0x2d3038, rough: 0.5, metal: 0.45 },
-  [steel]: { color: 0xb9bcbd, rough: 0.2, metal: 1 },
-  [rubber]: { color: 0x1e1f23, rough: 0.82, metal: 0 },
+  [main]: { color: 0x1c2f63, rough: 0.28, metal: 0 },
+  [second]: { color: 0xc9ced4, rough: 0.4, metal: 0 },
+  [accent]: { color: 0xe8821e, rough: 0.36, metal: 0 },
   [eye]: { color: 0xffd98a, rough: 0.1, metal: 0, glow: 1, kind: KIND.prism },
-  [trim]: { color: 0xba9150, rough: 0.24, metal: 1 },
   [glass]: { color: 0xa4e2d3, rough: 0.05, metal: 1, kind: KIND.prism },
   [warm]: { color: 0xffcb7c, rough: 0.06, metal: 1, glow: 0.6, kind: KIND.prism },
-  [chalk]: { color: 0xe2dccd, rough: 0.42, metal: 0 },
-  [gun]: { color: 0x3b424e, rough: 0.38, metal: 0.65 },
-  [copper]: { color: 0xb06a42, rough: 0.28, metal: 1 },
-  [inner]: { color: 0x2b5952, rough: 0.55, metal: 0 },
+  [chalk]: { color: 0xc9ced4, rough: 0.4, metal: 0 },
 };
 
 export default function fresnel(): Blueprint {
   const b = new Blueprint("fresnel", 20.4, FRESNEL);
+  b.stance = { head: { size: 0.87 }, hip: { grow: 1.43 }, knee: { grow: 1.32 } };
   b.joint("pelvis", "root", [0, 10, 0]);
   b.joint("waist", "pelvis", [0, 0.9, 0]);
   b.joint("chest", "waist", [0, 1.25, 0]);

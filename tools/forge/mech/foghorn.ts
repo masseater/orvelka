@@ -1,6 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
 import { bloom, form, glide, hem, horn, hull, lined, pin, round, skin, trail, vane } from "../form.ts";
-import { HARD, KIND, M, aim, hand } from "../kit.ts";
+import { HARD, M, aim, hand } from "../kit.ts";
 import { type Solid, type V2, type V3, add, apart, around, ball, box, curve, cut2, cyl, extrude, fine, flip, half, lathe, limb, meet, move, paint, poly, rect, ring, sym, tube, turn } from "../sdf.ts";
 import { type Dot, TAU, cylm, gaiter, held, screw, step, turnX, turnZ, turned, unit } from "../turnery.ts";
 
@@ -8,29 +8,22 @@ const { main, second: navy, accent: signal, frame, steel, rubber, eye, heat, tri
 
 export const FOGHORN = {
   ...HARD,
-  [main]: { color: 0x8d989e, rough: 0.42, metal: 0.05 },
-  [navy]: { color: 0x29343b, rough: 0.52, metal: 0.05 },
-  [signal]: { color: 0xe6b31c, rough: 0.36, metal: 0 },
-  [frame]: { color: 0x34363a, rough: 0.5, metal: 0.55 },
-  [steel]: { color: 0xa4a7a8, rough: 0.3, metal: 0.92 },
-  [rubber]: { color: 0x1c1d20, rough: 0.88, metal: 0 },
+  [main]: { color: 0x8a9499, rough: 0.36, metal: 0.1 },
+  [navy]: { color: 0x262d33, rough: 0.45, metal: 0.15 },
+  [signal]: { color: 0xe0a51a, rough: 0.34, metal: 0 },
   [eye]: { color: 0xc4681c, rough: 0.2, metal: 0, glow: 1 },
-  [trim]: { color: 0x5b666c, rough: 0.5, metal: 0.25 },
-  [dark]: { color: 0x121416, rough: 0.8, metal: 0.2 },
-  [gun]: { color: 0x41454a, rough: 0.4, metal: 0.65 },
-  [brass]: { color: 0xc58f3e, rough: 0.24, metal: 0.98 },
-  [oilskin]: { color: 0xe3a915, rough: 0.24, metal: 0 },
-  [iron]: { color: 0x59636a, rough: 0.6, metal: 0.4, kind: KIND.cast },
-  [copper]: { color: 0xb0683f, rough: 0.32, metal: 1 },
-  [wood]: { color: 0xa2763f, rough: 0.4, metal: 0, kind: KIND.wood },
-  [white]: { color: 0xf0ece0, rough: 0.5, metal: 0 },
-  [red]: { color: 0x98211c, rough: 0.3, metal: 0 },
+  [trim]: { color: 0x4b545a, rough: 0.45, metal: 0.3 },
+  [brass]: { color: 0x4b4e56, rough: 0.35, metal: 0.9 },
+  [oilskin]: { color: 0x8a9499, rough: 0.3, metal: 0.1 },
+  [white]: { color: 0xc8cdce, rough: 0.5, metal: 0 },
+  [red]: { color: 0x262d33, rough: 0.4, metal: 0.15 },
   [lamp]: { color: 0xffd890, rough: 0.2, metal: 0, glow: 1 },
 };
 
 export default function foghorn(): Blueprint {
   const b = new Blueprint("foghorn", 17.6, FOGHORN);
   b.ease = [1.3, 1.7];
+  b.stance = { head: { size: 0.71 }, hip: { grow: 1.52 }, knee: { grow: 1.24 } };
   b.joint("pelvis", "root", [0, 7.27, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 0.95, 0]);

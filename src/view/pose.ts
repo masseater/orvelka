@@ -58,6 +58,8 @@ export interface Gait {
 }
 
 export interface Style {
+  leg: number;
+  arm: number;
   stride: number;
   heavy: number;
   hover: boolean;
@@ -143,9 +145,9 @@ const SKI: Scenes = {
 
 const scenes = (base: Scenes, own: Partial<Scenes>): Scenes => Object.fromEntries(Object.entries(base).map(([k, v]) => [k, { ...v, ...own[k as Scene] }])) as Scenes;
 
-export const STYLES: Record<string, Style> = {
+const STYLES: Record<string, Style> = {
   halyard: {
-    stride: 13, gait: { bob: 1, sway: 1, twist: 1, arms: 1, high: 1 }, heavy: 1, hover: false, gunBody: false, aimWrist: 0, swap: true, wield: { reach: 6.1, always: false },
+    leg: 7.7, arm: 5.25, stride: 13, gait: { bob: 1, sway: 1, twist: 1, arms: 1, high: 1 }, heavy: 1, hover: false, gunBody: false, aimWrist: 0, swap: true, wield: { reach: 6.1, always: false },
     carry: { ...armR([-0.1, 0.24, -1.25, 0, 0.1]), ...armL([0.12, 0.24, -0.55]), gun: 1, rg: 1, lg: 0.35 },
     poses: scenes(KNIGHT, {
       stand: { sail: 0.12, sailL: 0.42, sailUp: 0.12 },
@@ -163,7 +165,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   cutwater: {
-    stride: 13, gait: { bob: 1.2, sway: 1.5, twist: 1.35, arms: 0.8, high: 1 }, heavy: 0.92, hover: false, gunBody: false, aimWrist: -1.35, grasp: -1.5,
+    leg: 7.21, arm: 5.05, stride: 13, gait: { bob: 1.2, sway: 1.5, twist: 1.35, arms: 0.8, high: 1 }, heavy: 0.92, hover: false, gunBody: false, aimWrist: -1.35, grasp: -1.5,
     wield: { reach: 6.6, always: true },
     carry: { ...armR([0.24, 0.42, -0.66, 0, -0.62, -3]), ...armL([-0.12, 0.42, -0.95]), blade: 1, rg: 1, lg: 0.6 },
     poses: scenes(KNIGHT, {
@@ -182,7 +184,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   bollard: {
-    stride: 11, gait: { bob: 1, sway: 1, twist: 0, arms: 0, high: 1 }, heavy: 0.72, hover: true, gunBody: true, aimWrist: 0, knee: 1.7,
+    leg: 5.41, arm: 4.96, stride: 11, gait: { bob: 1, sway: 1, twist: 0, arms: 0, high: 1 }, heavy: 0.72, hover: true, gunBody: true, aimWrist: 0, knee: 1.7,
     carry: { ...armR([-0.2, 0.42, -0.75]), ...armL([-0.2, 0.42, -0.75]), gun: 1, blade: 1, rg: 0.8, lg: 0.8 },
     poses: scenes(SKI, {
       stand: { ...armR([0.12, 0.55, -0.95]), ...armL([0.12, 0.55, -0.95]), aimP: 0.12 },
@@ -191,7 +193,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   kedge: {
-    stride: 11, gait: { bob: 0.9, sway: 0.7, twist: 0.7, arms: 0.4, high: 0.9 }, heavy: 1.12, hover: false, gunBody: false, aimWrist: 0,
+    leg: 7.2, arm: 4.75, stride: 11, gait: { bob: 0.9, sway: 0.7, twist: 0.7, arms: 0.4, high: 0.9 }, heavy: 1.12, hover: false, gunBody: false, aimWrist: 0,
     carry: { ...armR([-0.42, 0.2, -1.15, 0, 0.2]), ...armL([0.05, 0.3, -0.75]), gun: 1, rg: 1, lg: 0.5 },
     poses: scenes(DART, {
       stand: { yaw: 0.3, waistX: 0.16, chestX: 0.26, waistY: -0.08, chestY: -0.16, py: -1.1, ...feet(0.85, -0.9, 0.7, 1.0, 0.5, 0.1), ...armR([-0.42, 0.12, -1.05, 0, 0.35]), hold: 1 },
@@ -207,7 +209,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   fresnel: {
-    stride: 13.6, gait: { bob: 0.6, sway: 0.7, twist: 0.8, arms: 0.8, high: 0.85 }, heavy: 0.94, hover: false, gunBody: false, aimWrist: 0,
+    leg: 8.4, arm: 5.65, stride: 13.6, gait: { bob: 0.6, sway: 0.7, twist: 0.8, arms: 0.8, high: 0.85 }, heavy: 0.94, hover: false, gunBody: false, aimWrist: 0,
     carry: { ...armR([-0.05, 0.26, -1.2, 0, 0.1]), ...armL([0.1, 0.26, -0.6]), gun: 1, rg: 1, lg: 0.4 },
     poses: scenes(SAIL, {
       stand: { ...armR([-0.3, 0.22, -1.5]), ...armL([0.2, 0.32, -0.3]) },
@@ -221,7 +223,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   fid: {
-    stride: 13.5, gait: { bob: 0.5, sway: 0.5, twist: 1.2, arms: 0.7, high: 0.9 }, heavy: 1.1, hover: false, gunBody: false, aimWrist: -1.35, grasp: -1.6,
+    leg: 8.55, arm: 5.65, stride: 13.5, gait: { bob: 0.5, sway: 0.5, twist: 1.2, arms: 0.7, high: 0.9 }, heavy: 1.1, hover: false, gunBody: false, aimWrist: -1.35, grasp: -1.6,
     wield: {
       reach: 6.1, always: true,
       keel: {
@@ -247,7 +249,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   sextant: {
-    stride: 13, gait: { bob: 0.7, sway: 0.8, twist: 0.9, arms: 0.6, high: 0.9 }, heavy: 1, hover: false, gunBody: false, aimWrist: 0, swap: true, wield: { reach: 6.1, always: false },
+    leg: 8.65, arm: 5.55, stride: 13, gait: { bob: 0.7, sway: 0.8, twist: 0.9, arms: 0.6, high: 0.9 }, heavy: 1, hover: false, gunBody: false, aimWrist: 0, swap: true, wield: { reach: 6.1, always: false },
     carry: { ...armR([-0.1, 0.24, -1.2, 0, 0.1]), ...armL([0.1, 0.24, -0.6]), gun: 1, rg: 1, lg: 0.35 },
     poses: scenes(SAIL, {
       stand: { yaw: 0.36, waistY: -0.08, chestY: -0.16, chestX: -0.05, headX: 0.05, py: -0.6, ...feet(0.7, -1.2, 0.8, 1.5, 0.7, 0.05), ...armL([-0.55, 0.1, -1.85, -0.3]) },
@@ -263,7 +265,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   harpoon: {
-    stride: 13, gait: { bob: 1.2, sway: 1.3, twist: 1.2, arms: 1.1, high: 1.1 }, heavy: 0.94, hover: false, gunBody: false, aimWrist: -1.35, grasp: 3.4,
+    leg: 7.4, arm: 5.42, stride: 13, gait: { bob: 1.2, sway: 1.3, twist: 1.2, arms: 1.1, high: 1.1 }, heavy: 0.94, hover: false, gunBody: false, aimWrist: -1.35, grasp: 3.4,
     wield: {
       reach: 5.6, always: true,
       keel: {
@@ -288,7 +290,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   fender: {
-    stride: 11, gait: { bob: 1.6, sway: 1.2, twist: 0.9, arms: 0.5, high: 1.1 }, heavy: 0.84, hover: false, gunBody: false, aimWrist: 0, fold: 1.9, bounce: 1,
+    leg: 5.66, arm: 4.8, stride: 11, gait: { bob: 1.6, sway: 1.2, twist: 0.9, arms: 0.5, high: 1.1 }, heavy: 0.84, hover: false, gunBody: false, aimWrist: 0, fold: 1.9, bounce: 1,
     carry: { ...armR([-0.5, 0.4, -1.3]), ...armL([-0.6, 0.4, -1.25]), gun: 1, rg: 1.1, lg: 1.1 },
     poses: scenes(BALL, {
       stand: { ...armR([-0.5, 0.42, -1.3]), ...armL([-0.75, 0.42, -1.25]) },
@@ -299,7 +301,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   foghorn: {
-    stride: 11.5, gait: { bob: 1.1, sway: 2.2, twist: 0.7, arms: 0.8, high: 0.85 }, heavy: 0.76, hover: false, gunBody: false, aimWrist: 0,
+    leg: 5.68, arm: 5.23, stride: 11.5, gait: { bob: 1.1, sway: 2.2, twist: 0.7, arms: 0.8, high: 0.85 }, heavy: 0.76, hover: false, gunBody: false, aimWrist: 0,
     carry: { ...armR([-0.05, 0.36, -0.95, 0, 0.1]), ...armL([0.05, 0.4, -0.8]), gun: 1, rg: 1, lg: 0.6 },
     poses: scenes(SKI, {
       stand: { yaw: 0.12, chestX: 0.04, waistX: 0.06, chestZ: -0.05, py: -0.75, ...feet(1.0, 0.9, 1.0, -0.7, 0.3, 0.3), ...armR([0.1, 0.42, -0.8]), ...armL([-0.35, 0.5, -1.5]) },
@@ -312,7 +314,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   limpet: {
-    stride: 9, gait: { bob: 1, sway: 1, twist: 0, arms: 0, high: 0.7 }, heavy: 0.86, hover: true, gunBody: false, aimWrist: 0, dome: true,
+    leg: 4.54, arm: 3.95, stride: 9, gait: { bob: 1, sway: 1, twist: 0, arms: 0, high: 0.7 }, heavy: 0.86, hover: true, gunBody: false, aimWrist: 0, dome: true,
     carry: { ...armR([-0.3, 0.34, -0.8]), ...armL([-0.3, 0.34, -0.8]), gun: 1, rg: 0.8, lg: 0.8 },
     poses: scenes(BALL, {
       stand: { yaw: 0, chestX: 0.2, waistX: 0.16, headX: -0.3, py: -1.0, ...feet(0.9, 0.6, 0.9, -0.5, 0.45, 0.45), ...armR([-0.45, 0.4, -0.85]), ...armL([-0.45, 0.4, -0.85]) },
@@ -325,7 +327,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   semaphore: {
-    stride: 12, gait: { bob: 0.9, sway: 0.3, twist: 0.6, arms: 1.7, high: 1.5 }, heavy: 1.12, hover: false, gunBody: false, aimWrist: -1.35,
+    leg: 7.1, arm: 4.75, stride: 12, gait: { bob: 0.9, sway: 0.3, twist: 0.6, arms: 1.7, high: 1.5 }, heavy: 1.12, hover: false, gunBody: false, aimWrist: -1.35,
     wield: {
       reach: 6.1, always: true,
       keel: {
@@ -351,7 +353,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   ballast: {
-    stride: 11, gait: { bob: 1.3, sway: 1.5, twist: 0.6, arms: 0.2, high: 0.95 }, heavy: 0.86, hover: false, gunBody: false, aimWrist: 0, twin: true, curl: 0.2, heel: 0.35,
+    leg: 7.05, arm: 4.9, stride: 11, gait: { bob: 1.3, sway: 1.5, twist: 0.6, arms: 0.2, high: 0.95 }, heavy: 0.86, hover: false, gunBody: false, aimWrist: 0, twin: true, curl: 0.2, heel: 0.35,
     carry: { ...armR([-0.46, 0.36, -1.06]), ...armL([-0.46, 0.36, -1.06]), gun: 1, rg: 1, lg: 1 },
     poses: scenes(SKI, {
       stand: { yaw: 0.16, waistX: 0.14, chestX: 0.18, headX: -0.26, py: -1.0, ...feet(1.25, 1.3, 1.2, -1.2, 0.2, 0.5), ...armR([-0.5, 0.36, -1.02]), ...armL([-0.62, 0.34, -0.94]) },
@@ -368,7 +370,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   skipjack: {
-    stride: 13.4, gait: { bob: 1.4, sway: 0.4, twist: 1.1, arms: 0.9, high: 1.3 }, heavy: 1.16, hover: false, gunBody: false, aimWrist: 0, swap: true, bounce: 0.8, prop: 0.3, wield: { reach: 6, always: false },
+    leg: 8, arm: 4.8, stride: 13.4, gait: { bob: 1.4, sway: 0.4, twist: 1.1, arms: 0.9, high: 1.3 }, heavy: 1.16, hover: false, gunBody: false, aimWrist: 0, swap: true, bounce: 0.8, prop: 0.3, wield: { reach: 6, always: false },
     carry: { ...armR([0.18, 0.3, -0.75]), ...armL([-0.4, 0.26, -1.05]), gun: 1, rg: 0.7, lg: 0.8 },
     poses: scenes(DART, {
       stand: { yaw: 0.42, waistX: 0.14, chestX: 0.2, chestY: -0.2, waistY: -0.08, headX: -0.3, py: -1.35, ...feet(0.8, -1.5, 0.75, 1.9, 0.75, 0.05, 0, 0.35), ...armR([0.3, 0.42, -0.95]), ...armL([-0.6, 0.22, -0.92]), sail: 0.06 },
@@ -386,7 +388,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   outrigger: {
-    stride: 11.6, gait: { bob: 1, sway: 2, twist: 0.5, arms: 0.3, high: 0.85 }, heavy: 0.76, hover: false, gunBody: false, aimWrist: 0, twin: true,
+    leg: 7.25, arm: 5, stride: 11.6, gait: { bob: 1, sway: 2, twist: 0.5, arms: 0.3, high: 0.85 }, heavy: 0.76, hover: false, gunBody: false, aimWrist: 0, twin: true,
     carry: { ...armR([-0.34, 0.5, -1.16]), ...armL([-0.34, 0.5, -1.16]), gun: 1, rg: 0.9, lg: 0.9 },
     poses: scenes(SKI, {
       stand: { yaw: -0.1, chestX: 0.04, waistX: 0.08, headX: -0.1, py: -0.9, ...feet(1.3, 0.9, 1.3, -0.8, 0.28, 0.36), ...armR([-0.3, 0.52, -1.16]), ...armL([-0.36, 0.52, -1.12]) },
@@ -402,7 +404,7 @@ export const STYLES: Record<string, Style> = {
     }),
   },
   capstan: {
-    stride: 12.6, gait: { bob: 0.9, sway: 1.1, twist: 0.5, arms: 0.45, high: 0.9 }, heavy: 0.88, hover: false, gunBody: false, aimWrist: 0,
+    leg: 7.25, arm: 5.05, stride: 12.6, gait: { bob: 0.9, sway: 1.1, twist: 0.5, arms: 0.45, high: 0.9 }, heavy: 0.88, hover: false, gunBody: false, aimWrist: 0,
     carry: { ...armR([-0.16, 0.32, -1.3, 0, 0.06]), ...armL([-0.3, 0.42, -1.3]), gun: 1, rg: 1.1, lg: 0.9 },
     poses: scenes(KNIGHT, {
       stand: { yaw: 0.34, waistY: -0.08, chestY: -0.16, waistX: 0.04, chestX: 0.04, headX: -0.08, py: -0.85, ...feet(1.0, -1.2, 1.05, 1.6, 0.6, 0.1), ...armR([-0.2, 0.3, -1.22, 0, 0.1]), ...armL([-0.55, 0.5, -1.35]) },
@@ -425,4 +427,21 @@ export const KEEL: Record<HoldName, Hold> = {
   lift: { h: [-5.4, -0.6, -0.2], d: [-0.66, 0.3, -0.69], e: [-0.4, -0.9, 0] },
   side: { h: [-5.1, -1.6, 0.6], d: [-0.86, -0.2, -0.46], e: [-0.2, -0.94, 0.2] },
   plant: { h: [-3.6, -1.4, 4.4], d: [-0.2, -0.62, 0.76], e: [0, -0.78, -0.62] },
+};
+
+const DEPTH: ReadonlySet<string> = new Set(["py", "Lz", "Rz"]);
+const longer = (o: Part, k: number): Part => Object.fromEntries(Object.entries(o).map(([c, v]) => [c, DEPTH.has(c) ? v * k : v]));
+
+export const styleOf = (id: string, bones: readonly { readonly name: string; readonly at: Hold["h"] }[]): Style => {
+  const s = STYLES[id]!;
+  const sum = (...names: string[]): number => bones.reduce((far, b) => (names.includes(b.name) ? far + Math.hypot(...b.at) : far), 0);
+  const [tall, long] = [sum("kneeL", "ankleL") / s.leg, sum("elbowL", "wristL") / s.arm];
+  const near = ([x, y, z]: Hold["h"]): Hold["h"] => [x * long, y * long, z * long];
+  const keel = Object.fromEntries(Object.entries(s.wield?.keel ?? {}).map(([k, o]) => [k, { ...o, h: near(o.h) }]));
+  return {
+    ...s, stride: s.stride * tall,
+    poses: Object.fromEntries(Object.entries(s.poses).map(([k, o]) => [k, longer(o, tall)])) as Scenes,
+    ...(s.grasp === undefined ? {} : { grasp: s.grasp * long }),
+    ...(s.wield ? { wield: { ...s.wield, reach: s.wield.reach * long, keel } } : {}),
+  };
 };

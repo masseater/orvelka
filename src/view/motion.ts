@@ -17,7 +17,7 @@ import { Helm } from "./helm.ts";
 import { clamp, ease, mix, settle } from "./keys.ts";
 import { Lead, type Reacher } from "./lead.ts";
 import { SIDE, type Side, chain } from "./limb.ts";
-import { CHANNELS, type Channel, type HoldName, type Part, type Pose, STYLES, type Style, armL, armR, zero } from "./pose.ts";
+import { CHANNELS, type Channel, type HoldName, type Part, type Pose, type Style, armL, armR, styleOf, zero } from "./pose.ts";
 import type { MechRig } from "./rig.ts";
 import { type Playing, present } from "./shows.ts";
 import { type Blow, type Ctx, type Entry, type Palm, type Plan, type Way, add } from "./parts.ts";
@@ -187,7 +187,7 @@ export class Motion {
   private born = false;
 
   constructor(readonly rig: MechRig, seed = 0) {
-    this.style = STYLES[rig.model.id]!;
+    this.style = styleOf(rig.model.id, rig.model.bones);
     this.body = new Body(rig, this.style);
     this.helm = rig.model.craft ? new Helm(rig.model, this.style.heavy) : null;
     this.lead = rig.bones["weightA"] ? new Lead(this.body) : null;

@@ -1,7 +1,7 @@
 import { Blueprint } from "../blueprint.ts";
 import { glide, pin, ribbed } from "../form.ts";
 import { bellowsOf, both, cleat, lie, louvre, octa, rail3, spread, whip } from "../joinery.ts";
-import { HARD, KIND, M, aim, hand } from "../kit.ts";
+import { HARD, M, aim, hand } from "../kit.ts";
 import { type Lines, bead, brushed, cap, inscribe, leaf, lines, moulding, surface } from "../lines.ts";
 import { type Knot, type Slice, type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, cyl, extrude, fine, flip, half, loft, meet, move, paint, patch, poly, rect, ring, tube, turn } from "../sdf.ts";
 import { type Dot, TAU, alongZ, cylm, held, mix, nut, run, step, sub, turnX, turnZ, turned, unit } from "../turnery.ts";
@@ -10,25 +10,18 @@ const white = main, navy = second, red = accent, gold = trim, teak = deck, mahog
 
 export const HALYARD = {
   ...HARD,
-  [white]: { color: 0xece5d6, rough: 0.3, metal: 0 },
-  [navy]: { color: 0x22304a, rough: 0.34, metal: 0 },
-  [red]: { color: 0xc4341d, rough: 0.36, metal: 0 },
-  [frame]: { color: 0x3b3e46, rough: 0.5, metal: 0.45 },
-  [gold]: { color: 0xd8a94a, rough: 0.28, metal: 1 },
-  [bronze]: { color: 0x9c6b3a, rough: 0.36, metal: 1 },
-  [dark]: { color: 0x15181f, rough: 0.7, metal: 0.1 },
-  [inner]: { color: 0x4c231a, rough: 0.6, metal: 0 },
+  [white]: { color: 0xe6e7e8, rough: 0.3, metal: 0 },
+  [navy]: { color: 0x2a2d34, rough: 0.36, metal: 0.2 },
+  [red]: { color: 0xc4281f, rough: 0.32, metal: 0 },
   [glass]: { color: 0x14202a, rough: 0.1, metal: 0 },
   [amber]: { color: 0xff9a2e, rough: 0.3, metal: 0, glow: 0.6 },
-  [spruce]: { color: 0xd39a4e, rough: 0.34, metal: 0, kind: KIND.wood },
-  [mahogany]: { color: 0x87391b, rough: 0.2, metal: 0, kind: KIND.wood },
-  [canvas]: { color: 0xeee4cf, rough: 0.86, metal: 0, kind: KIND.cloth },
-  [redcloth]: { color: 0xc13a24, rough: 0.86, metal: 0, kind: KIND.cloth },
-  [cord]: { color: 0xd9c391, rough: 0.92, metal: 0 },
-  [lead]: { color: 0x6a6e76, rough: 0.6, metal: 0.4, kind: KIND.cast },
+  [spruce]: { color: 0x383b43, rough: 0.34, metal: 0.6 },
+  [mahogany]: { color: 0x2a2d34, rough: 0.3, metal: 0.2 },
+  [canvas]: { color: 0xe6e7e8, rough: 0.6, metal: 0 },
+  [redcloth]: { color: 0xc4281f, rough: 0.6, metal: 0 },
   [eye]: { color: 0xffb84a, rough: 0.2, metal: 0, glow: 1 },
-  [M.white]: { color: 0xddcfb2, rough: 0.86, metal: 0, kind: KIND.cloth },
-  [M.red]: { color: 0xa52e1c, rough: 0.86, metal: 0, kind: KIND.cloth },
+  [M.white]: { color: 0xd6d8da, rough: 0.6, metal: 0 },
+  [M.red]: { color: 0xc4281f, rough: 0.6, metal: 0 },
 };
 
 const plug = (l: Lines, ys: readonly number[], us: readonly number[], inset = 0.05): Solid => loft("y", ys.map((y): Slice => {
@@ -182,24 +175,13 @@ function head(b: Blueprint): void {
     ...[0, 1, 2].flatMap((i) => [0, 1].map((j) => lie(paint(box(0.022, 0.014, 0.062, 0.006), dark), BEVOR.spot(0.2 + i * 0.13, 0.36 + j * 0.2, 0.002)))),
     ...[0.12, 0.3, 0.48, 0.66, 0.84].map((u) => lie(nut(0.026), SKULL.spot(u, 0.9, 0.002))),
   )), { mat: gold, h: 0.016, name: "pivots" });
-  masthead(b);
+  plume(b);
 }
 
-function masthead(b: Blueprint): void {
-  const foot: V3 = [0, 1.62, -0.28], top: V3 = [0, 3.36, -0.86], way = unit(sub(top, foot)), l = Math.hypot(...sub(top, foot));
-  const up = (t: number): V3 => step(foot, way, t * l), yard = up(0.52), arm = 1.05;
-  b.frame("head", add(
-    aim(add(turned([[0, -0.1], [0.095, -0.1], [0.085, l * 0.5], [0.05, l], [0, l]], spruce), turned([[0, -0.1], [0.17, -0.1, 0.02], [0.17, 0.05, 0.02], [0.12, 0.12, 0.02], [0, 0.12]], gold), turned([[0, l - 0.02], [0.09, l - 0.02, 0.015], [0.09, l + 0.05, 0.015], [0.04, l + 0.08], [0.1, l + 0.17, 0, 0.02], [0, l + 0.26]], gold), move(whip(0.082, 0.16, 3, cord), 0, l * 0.3, 0), turned([[0.05, l * 0.52 - 0.08], [0.115, l * 0.52 - 0.08, 0.015], [0.115, l * 0.52 + 0.08, 0.015], [0.05, l * 0.52 + 0.08]], gold)), way, foot),
-    ...[1, -1].map((s) => add(
-      paint(tube([yard, [s * arm, yard[1] + 0.1, yard[2] - 0.12]], 0.062, { taper: 0.036 }), spruce), aim(turned([[0, -0.07], [0.058, -0.07, 0.01], [0.058, 0.05, 0.015], [0, 0.07]], gold), unit([s, 0.08, -0.1]), [s * arm, yard[1] + 0.1, yard[2] - 0.12]),
-      fine(paint(add(tube([[s * (arm - 0.05), yard[1] + 0.1, yard[2] - 0.11], step(foot, way, l * 0.95)], 0.016), tube([[s * (arm - 0.05), yard[1] + 0.1, yard[2] - 0.11], [s * 0.84, 0.6, -0.2]], 0.016)), cord), 1),
-    )),
-  ), { mat: spruce, h: 0.02, name: "mast" });
-  const hoist = [up(0.94), up(0.6)] as const;
-  b.frame("head", patch((u, v) => {
-    const k = Math.max(0, u), p: V3 = [mix(hoist[0][0], hoist[1][0], v), mix(hoist[0][1], hoist[1][1], v), mix(hoist[0][2], hoist[1][2], v)], tail = k > 0.62 ? (k - 0.62) / 0.38 : 0, w = (v - 0.5) * (1 + 0.55 * tail);
-    return [p[0] + 0.17 * Math.sin(k * 7.2) * Math.min(1, k * 2.2) + (v - 0.5) * 0.12 * k, mix(p[1], (hoist[0][1] + hoist[1][1]) / 2 + w * 0.5 * (1 - 0.25 * k), Math.min(1, k * 3)) - 0.62 * k * k + 0.08 * Math.sin(k * 6), p[2] - 2.3 * k * (1 - 0.16 * k) + (tail ? 0.34 * tail * (1 - Math.min(1, Math.abs(v - 0.5) * 2)) * 2 : 0)];
-  }, { u: run(0, 1, 22), v: [[0], [0.18, 1], [0.38, 1], [0.5], [0.62, 1], [0.82, 1], [1]], t: 0.05, twin: true, lip: 0, ink: (_, v) => (v > 0.38 && v < 0.62 ? canvas : redcloth) }), { mat: redcloth, h: 0.02, name: "pennant" });
+function plume(b: Blueprint): void {
+  const blade: Dot[] = [[0.34, 1.6, 0.05], [0.1, 1.86, 0.12], [-0.7, 2.34, 0.2], [-2.05, 2.78], [-1.5, 2.12, 0.2], [-1.12, 1.36, 0.15], [-0.86, 0.86, 0.05], [-0.5, 1.2]];
+  b.armor("head", paint(extrude(poly(blade), "x", -0.055, 0.055, 0.03), red), { mat: red, h: 0.02, name: "plume" });
+  b.frame("head", paint(extrude(poly([[0.36, 1.52, 0.05], [0.12, 1.74, 0.08], [-0.6, 2.06, 0.1], [-1.2, 2.26], [-0.96, 1.6, 0.1], [-0.8, 0.9, 0.05], [-0.5, 1.2]]), "x", -0.1, 0.1, 0.03), gold), { mat: gold, h: 0.02, name: "plume socket" });
 }
 
 const flipZ = (s: Solid): Solid => turn(flip(s), 0, Math.PI, 0);
@@ -211,9 +193,8 @@ const STERN = lines([
   [[2.0, 1.1, 1.06], [2.03, 0.78, 1.06], [2.02, 0.48, 0.86], [1.98, 0.12, 0.44]],
   [[2.42, 1.36, 0.72], [2.48, 1.14, 0.68], [2.47, 0.94, 0.48], [2.4, 0.72, 0.06]],
 ], { su: [0, 0.2, 0.4, 0.6, 0.81, 1], flip: true });
-const lantern = (lens: number): Solid => add(
-  turned([[0, -0.12], [0.1, -0.12], [0.07, 0.04, 0.02], [0.19, 0.1, 0.02], [0.22, 0.16, 0.012], [0, 0.16]], gold), turned([[0, 0.14], [0.15, 0.14], [0.19, 0.52], [0, 0.52]], lens), fine(around(paint(tube([[0, 0.14, 0.165], [0, 0.52, 0.205]], 0.022), gold), "y", 6), 1),
-  turned([[0, 0.5], [0.25, 0.5, 0.012], [0.25, 0.555, 0.012], [0.14, 0.68, 0.03], [0.065, 0.73], [0.095, 0.79, 0.03], [0.05, 0.86, 0.02], [0, 0.87]], gold),
+const beacon = (lens: number): Solid => add(
+  paint(box(0.1, 0.09, 0.34, 0.05), gold), move(paint(box(0.05, 0.05, 0.27, 0.03), lens), 0.075, 0.02, 0),
 );
 function shoulder(b: Blueprint): void {
   const us = run(0, 1, 18), pair = (s: Solid): Solid => add(s, flipZ(s));
@@ -232,7 +213,7 @@ function shoulder(b: Blueprint): void {
   };
   b.frame("pauldron", patch(deck, { u: run(0, 1, 12), v: [[0], [0.09, 1], [0.3], [0.5], [0.7], [0.91, 1], [1]], flip: true, ink: (_, w) => (w < 0.09 || w > 0.91 ? mahogany : teak) }), { mat: teak, name: "shoulder deck" });
   b.frame("pauldron", pair(cap(STERN, "top", mahogany, { t: 0.1, over: 0.055, high: 0.07, deep: 0.02 })), { mat: mahogany, h: 0.02, name: "shoulder rail" });
-  for (const [bone, lens, k] of [["pauldronL", port, 1], ["pauldronR", star, -1]] as const) b.frame(bone, move(lantern(lens), k * 2.36, 1.36, 0), { mat: gold, h: 0.018, name: "stern lantern" });
+  for (const [bone, lens, k] of [["pauldronL", port, 1], ["pauldronR", star, -1]] as const) b.frame(bone, move(k > 0 ? beacon(lens) : flip(beacon(lens)), k * 2.5, 1.12, 0), { mat: gold, h: 0.018, name: "side light" });
 }
 
 const DEG = Math.PI / 180;
@@ -343,12 +324,12 @@ function skirts(b: Blueprint): void {
 function transom(b: Blueprint): void {
   const W = [0.84, 1.1, 1.14, 0.92, 0.42], Y = [0.42, 0.0, -0.5, -1.05, -1.62], Z = [-0.22, -0.4, -0.54, -0.62, -0.62];
   const board = lines([1, 0.5, 0, -0.5, -1].map((k) => Y.map((y, j): V3 => [W[j]! * k, y - 0.1 * (1 - k * k) * (j < 2 ? -1 : 0.4), Z[j]! - 0.14 * (1 - k * k)])), { flip: true });
-  b.armor("skirtB", board.skin({ u: run(0, 1, 14), v: down([0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1], []), t: 0.14, ink: () => mahogany, back: dark, edge: gold, lip: 0.01 }), { mat: mahogany, name: "transom" });
+  b.armor("skirtB", board.skin({ u: run(0, 1, 14), v: down([0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1], []), t: 0.14, ink: () => white, back: dark, edge: gold, lip: 0.01 }), { mat: white, name: "transom" });
   const inside = board.part((u, v) => [mix(0.075, 0.925, u), mix(0.075, 0.9, v), 0.0]);
   b.frame("skirtB", add(
-    ...(["top", "foot", "fore", "aft"] as const).flatMap((s) => [cap(board, s, white, { t: 0.14, over: 0.05, high: 0.08, deep: 0.05, n: 18 }), cap(inside, s, gold, { t: -0.05, over: 0.055, high: 0.02, deep: 0.02, n: 18 })]),
-    inscribe(board, "HALYARD", { u: 0.5, v: 0.31, h: 0.27, w: 0.028, high: 0.035, gap: 0.24, lean: (x) => 0.05 * x * x }, gold),
-    inscribe(board, "ORVELKA", { u: 0.5, v: 0.52, h: 0.15, w: 0.016, high: 0.028, gap: 0.42, lean: (x) => 0.05 * x * x }, gold), ...[0.27, 0.73].map((u) => leaf(board, [u - 0.05, 0.4], [u + 0.05, 0.4], 0.03, 0.03, gold, { n: 6 })),
+    ...(["top", "foot", "fore", "aft"] as const).flatMap((s) => [cap(board, s, gold, { t: 0.14, over: 0.05, high: 0.08, deep: 0.05, n: 18 }), cap(inside, s, gold, { t: -0.05, over: 0.055, high: 0.02, deep: 0.02, n: 18 })]),
+    inscribe(board, "HALYARD", { u: 0.5, v: 0.31, h: 0.27, w: 0.028, high: 0.035, gap: 0.24, lean: (x) => 0.05 * x * x }, navy),
+    inscribe(board, "ORVELKA", { u: 0.5, v: 0.52, h: 0.15, w: 0.016, high: 0.028, gap: 0.42, lean: (x) => 0.05 * x * x }, red), ...[0.27, 0.73].map((u) => leaf(board, [u - 0.05, 0.4], [u + 0.05, 0.4], 0.03, 0.03, gold, { n: 6 })),
   ), { mat: gold, h: 0.018, name: "transom mouldings" });
   const blade: Dot[] = [[-0.66, -1.36], [-0.86, -1.3, 0.05], [-1.16, -1.86, 0.15], [-1.24, -2.42, 0.12], [-1.06, -2.8, 0.08], [-0.74, -2.72, 0.05], [-0.62, -2.0]];
   b.armor("skirtB", meet(paint(extrude(poly(blade), "x", -0.07, 0.07, 0.02), white), half(0, -1, 0, 2.2)), { mat: white, h: 0.02, name: "rudder" });
@@ -471,7 +452,7 @@ const COUNTER = lines(wrap([
 ], HEEL_A.map((a) => -a), 0, 0.0, 1), {});
 function foot(b: Blueprint): void {
   const cover = (l: Lines, us: Stop[], line: number): Solid => both(l.skin({ u: us, v: down([0, 0.2, 0.4, 0.6, 0.8, 1], [line]), t: 0.08, ink: (_, v) => (v > line ? red : white), back: dark, edge: gold, lip: 0.01 }));
-  b.armor("ankle", add(both(lapped(VAMP, 3, () => white, { u: run(0, 1, 6), lift: 0.05, low: 0.0 })), cover(COUNTER, run(0, 1, 12), 0.72)), { mat: white, name: "sabaton" });
+  b.armor("ankle", add(both(lapped(VAMP, 2, () => white, { u: run(0, 1, 6), lift: 0.05, low: 0.0 })), cover(COUNTER, run(0, 1, 12), 0.72)), { mat: white, name: "sabaton" });
   const sole = (pts: Dot[], y0: number, y1: number, mat: number): Solid => paint(extrude(poly(pts), "y", y0, y1, 0.02), mat);
   const ring1 = (k: number): Dot[] => [[0.56 + k, 1.02], [0.6 + k, 0.3, 0.2], [0.6 + k, -0.5, 0.3], [0.4 + k, -1.02 - k, 0.25], [-0.4 - k, -1.02 - k, 0.25], [-0.6 - k, -0.5, 0.3], [-0.6 - k, 0.3, 0.2], [-0.56 - k, 1.02]];
   b.armor("ankle", add(sole(ring1(0.03), -1.2, -1.06, red), sole(ring1(-0.03), -1.34, -1.2, rubber), paint(move(box(0.4, 0.34, 0.6, 0.06), 0, -0.78, 0.1), dark)), { mat: red, name: "sole" });
@@ -485,7 +466,7 @@ function foot(b: Blueprint): void {
   const crest = run(0, 1, 10).map(([u]) => BEAK.at(u, 0));
   b.frame("toe", add(
     paint(extrude(poly([...crest.map((p): Dot => [p[2] + 0.01, p[1] + 0.055]), [1.6, -0.12, 0.03], [1.52, -0.36, 0.03], [1.4, -0.36], ...crest.slice().reverse().map((p): Dot => [p[2] - 0.03, p[1] - 0.05])]), "x", -0.05, 0.05, 0.015), gold),
-    both(add(bead(BEAK, (s) => [mix(0.02, 0.97, s), 0.76], 0.028, 0.03, gold, { n: 12 }), ...[0.3, 0.62].map((u) => bead(BEAK, (s) => [u, mix(0.0, 0.74, s)], 0.022, 0.03, gold, { n: 8 })), ...[0.16, 0.46].flatMap((u) => [0.2, 0.52].map((v) => lie(nut(0.026), BEAK.spot(u, v)))))),
+    both(add(bead(BEAK, (s) => [mix(0.02, 0.97, s), 0.76], 0.028, 0.03, gold, { n: 12 }), ...[0.16, 0.46].flatMap((u) => [0.2, 0.52].map((v) => lie(nut(0.026), BEAK.spot(u, v)))))),
   ), { mat: gold, h: 0.018, name: "toe trim" });
 }
 
@@ -739,6 +720,7 @@ export function wingSail(b: Blueprint): void {
 export default function halyard(): Blueprint {
   const b = new Blueprint("halyard", 18.6, HALYARD);
   b.ease = [1.3, 1.7];
+  b.stance = { head: { size: 0.82 }, hip: { grow: 1.44, keep: 0.9 }, knee: { grow: 1.31, keep: 0.9 } };
   b.joint("pelvis", "root", [0, 9.4, 0]);
   b.joint("waist", "pelvis", [0, 0.9, 0]);
   b.joint("chest", "waist", [0, 1.1, 0]);

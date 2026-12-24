@@ -1,29 +1,25 @@
 import { Blueprint } from "../blueprint.ts";
-import { HARD, KIND, M, above, aim, archFender, bell, bellows, below, between, blades, bolt, bolts, chain, cord, eyebolt, fromFront, fromSide, fromTop, hand, hose, hub, lay, louver, mooringRing, mushroom, piston } from "../kit.ts";
+import { HARD, M, above, aim, archFender, bell, bellows, below, between, blades, bolt, bolts, chain, cord, eyebolt, fromFront, fromSide, fromTop, hand, hose, hub, lay, louver, mooringRing, mushroom, piston } from "../kit.ts";
 import { hexNut, tracer, wrapped } from "../joinery.ts";
 import { type Knot, type Slice, type Solid, type V2, type V3, add, around, ball, box, circle, cut, cut2, cyl, deg, extrude, groove, grow, half, lathe, limb, loft, meet, mirrored, move, none, only, paint, plate, poly, prism, rect, ring, shell, sink, spin, sym, tint, tube, turn, views, weld } from "../sdf.ts";
 import { turnZ, turned } from "../turnery.ts";
 
-const { main, second, accent, frame, steel, rubber, eye, heat, trim, dark, glass, iron, gun, red, rope, lamp: glow } = M;
+const { main, second, accent, frame, steel, rubber, eye, heat, trim, dark, glass, iron, gun, red, lamp: glow } = M;
 
 export const BOLLARD = {
   ...HARD,
-  [main]: { color: 0xc98a1f, rough: 0.44, metal: 0, kind: KIND.works },
-  [second]: { color: 0xaaa395, rough: 0.92, metal: 0, kind: KIND.concrete },
-  [accent]: { color: 0xe6e0d0, rough: 0.6, metal: 0 },
-  [frame]: { color: 0x43423f, rough: 0.5, metal: 0.4 },
-  [steel]: { color: 0x9c9a94, rough: 0.36, metal: 1 },
-  [trim]: { color: 0x83878a, rough: 0.52, metal: 0.85, kind: KIND.cast },
-  [iron]: { color: 0x242527, rough: 0.56, metal: 0.4, kind: KIND.cast },
-  [gun]: { color: 0x4b4f52, rough: 0.4, metal: 0.6 },
-  [rubber]: { color: 0x1f1e1d, rough: 0.86, metal: 0 },
-  [rope]: { color: 0xb99a63, rough: 0.95, metal: 0 },
+  [main]: { color: 0xd3921a, rough: 0.38, metal: 0 },
+  [second]: { color: 0x3c4046, rough: 0.5, metal: 0.15 },
+  [accent]: { color: 0xd8d8d4, rough: 0.5, metal: 0 },
+  [trim]: { color: 0x6a6d72, rough: 0.45, metal: 0.85 },
+  [iron]: { color: 0x242527, rough: 0.5, metal: 0.4 },
   [eye]: { color: 0x46dcae, rough: 0.2, metal: 0, glow: 1 },
-  [red]: { color: 0xa52c2a, rough: 0.5, metal: 0 },
+  [red]: { color: 0xd3921a, rough: 0.5, metal: 0 },
 };
 
 export default function bollard(): Blueprint {
   const b = new Blueprint("bollard", 16.2, BOLLARD);
+  b.stance = { head: { size: 0.69 }, hip: { grow: 1.42 }, knee: { grow: 1.32 }, gaiter: { like: "knee" } };
   b.joint("pelvis", "root", [0, 7.3, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 0.9, 0]);
@@ -490,7 +486,7 @@ function shin(b: Blueprint): void {
     ...[-0.44, 0.44].map((x) => piston([x, -0.4, -0.98], [x, -1.9, -0.94], 0.17)),
   ), { name: "bone" });
   const cone = aim(lathe(poly([[0, -0.1], [0.92, -0.1, 0.05], [0.92, 0.16, 0.05], [0.62, 1.12, -0.07], [0, 1.12]]), "y"), [0, 0.14, 1], [0.02, -0.04, 0.82]);
-  let k: Solid = weld(0.2, cone, views({ front: mirrored([[0, -1.0], [0.6, -1.0, 0.1], [0.84, -0.4, 0.2], [0.84, 0.3, 0.2], [0.56, 0.72, 0.12], [0, 0.72]]), side: poly([[0.72, -1.0], [1.12, -0.96, 0.1], [1.26, -0.3, 0.2], [1.2, 0.4, 0.2], [0.98, 0.72, 0.1], [0.72, 0.7]]) }, 0.06));
+  let k: Solid = weld(0.2, cone, views({ front: mirrored([[0, -0.86], [0.56, -0.86, 0.1], [0.84, -0.4, 0.2], [0.84, 0.3, 0.2], [0.56, 0.72, 0.12], [0, 0.72]]), side: poly([[0.72, -0.86], [1.1, -0.84, 0.1], [1.26, -0.3, 0.2], [1.2, 0.4, 0.2], [0.98, 0.72, 0.1], [0.72, 0.7]]) }, 0.06));
   k = tint(k, half(0, -0.14, -1, -1.62), trim);
   b.armor("knee", k, { mat: second, name: "kneecap" });
   b.frame("knee", aim(add(paint(cyl(0.34, -0.1, 0.05, "y", 0.02), trim), paint(cut(cyl(0.2, 0, 0.1, "y", 0.02), cyl(0.1, 0.02, 1)), iron)), [0, 0.14, 1], [0.02, 0.115, 1.93]), { h: 0.018, name: "knee pin" });
@@ -507,13 +503,13 @@ function shin(b: Blueprint): void {
 function quay(b: Blueprint): void {
   const x = 0.12, w = 1.46;
   let s: Solid = views({
-    front: poly([[x - w * 0.95, -2.46, -0.08], [x + w, -2.46, -0.08], [x + w * 0.96, -1.3], [x + w * 0.82, -0.9, -0.12], [x - w * 0.78, -0.9, -0.12], [x - w * 0.92, -1.3]]),
-    side: poly([[-1.96, -2.46, -0.08], [0.72, -2.46], [1.64, -2.12, -0.06], [1.58, -1.3], [1.36, -0.9, -0.12], [-1.5, -0.9, -0.12], [-1.86, -1.3]]),
+    front: poly([[x - w * 0.95, -2.28, -0.08], [x + w, -2.28, -0.08], [x + w * 0.96, -1.3], [x + w * 0.82, -0.9, -0.12], [x - w * 0.78, -0.9, -0.12], [x - w * 0.92, -1.3]]),
+    side: poly([[-1.96, -2.28, -0.08], [0.72, -2.28], [1.64, -1.96, -0.06], [1.6, -1.46], [0.84, -0.96, -0.14], [-1.5, -0.9, -0.12], [-1.86, -1.3]]),
     top: poly([[x - w * 0.62, 1.66], [x + w * 0.66, 1.66], [x + w, 1.14], [x + w, -1.44], [x + w * 0.66, -1.96], [x - w * 0.62, -1.96], [x - w * 0.95, -1.5], [x - w * 0.95, 1.18]]),
   }, 0.1);
-  s = plate(s, between(-1.34, -1.04), 0.1, { c: 0.05, mat: second });
-  s = tint(s, between(-1.29, -1.1), accent);
-  s = plate(s, fromSide([[-9, -2.26], [0.66, -2.26], [1.6, -1.93], [9, -1.93], [9, -9], [-9, -9]]), 0.07, { c: 0.035, mat: trim });
+  s = plate(s, fromSide([[-9, -1.34], [0.7, -1.34], [1.7, -1.72], [1.7, -1.42], [0.7, -1.04], [-9, -1.04]]), 0.1, { c: 0.05, mat: second });
+  s = tint(s, fromSide([[-9, -1.29], [0.7, -1.29], [1.7, -1.67], [1.7, -1.48], [0.7, -1.1], [-9, -1.1]]), accent);
+  s = plate(s, fromSide([[-9, -2.1], [0.66, -2.1], [1.6, -1.78], [9, -1.78], [9, -9], [-9, -9]]), 0.07, { c: 0.035, mat: trim });
   const slit = (h: number): Solid => prism(rect(0.1, h, 0.06, 0, -1.46 - h), "x", -9, 9);
   const along = (axis: "x" | "z", u: number, h = 0.34): Solid => (axis === "x" ? move(slit(h), 0, 0, u) : move(facing(slit(h), 90), u, 0, 0));
   const flanks = only(add(...[-1.24, -0.88, -0.52, -0.16, 0.2, 0.56, 0.92].map((u) => along("x", u))), add(half(1, 0, 0, x - 1.08), half(-1, 0, 0, -x - 1.08)));

@@ -9,29 +9,18 @@ const { main: teal, second: salt, accent: coral, frame, steel, rubber, heat, tri
 
 export const OUTRIGGER = {
   ...HARD,
-  [teal]: { color: 0x22a89c, rough: 0.44, metal: 0 },
-  [salt]: { color: 0xf0e8d6, rough: 0.5, metal: 0 },
-  [coral]: { color: 0xef5a40, rough: 0.46, metal: 0 },
-  [frame]: { color: 0x2d3438, rough: 0.5, metal: 0.55 },
-  [steel]: { color: 0xa6abad, rough: 0.3, metal: 0.92 },
-  [rubber]: { color: 0x1b1f22, rough: 0.88, metal: 0 },
-  [brass]: { color: 0xc39a48, rough: 0.28, metal: 0.98 },
-  [dark]: { color: 0x101619, rough: 0.8, metal: 0.2 },
-  [gun]: { color: 0x475054, rough: 0.4, metal: 0.65 },
-  [inner]: { color: 0x2c5a60, rough: 0.62, metal: 0.1 },
+  [teal]: { color: 0x1b7f80, rough: 0.34, metal: 0 },
+  [salt]: { color: 0xd9dcda, rough: 0.4, metal: 0 },
+  [coral]: { color: 0xe8542f, rough: 0.36, metal: 0 },
   [amber]: { color: 0xd8841e, rough: 0.12, metal: 0, glow: 0.5, kind: KIND.prism },
-  [sun]: { color: 0xf5b91e, rough: 0.46, metal: 0 },
-  [deep]: { color: 0x17404a, rough: 0.48, metal: 0 },
-  [node]: { color: 0x74502a, rough: 0.5, metal: 0, kind: KIND.cane },
-  [cane]: { color: 0xd6aa5c, rough: 0.4, metal: 0, kind: KIND.cane },
-  [weft]: { color: 0xe4533b, rough: 0.86, metal: 0, kind: KIND.cloth },
-  [cord]: { color: 0xeadfc4, rough: 0.9, metal: 0 },
-  [saffron]: { color: 0xf2b526, rough: 0.86, metal: 0, kind: KIND.cloth },
-  [copper]: { color: 0xc07a50, rough: 0.3, metal: 1 },
-  [indigo]: { color: 0x1c4854, rough: 0.86, metal: 0, kind: KIND.cloth },
-  [mat]: { color: 0xd8b26a, rough: 0.62, metal: 0, kind: KIND.wicker },
-  [linen]: { color: 0xeee5d0, rough: 0.86, metal: 0, kind: KIND.cloth },
-  [cover]: { color: 0xc23a2a, rough: 0.6, metal: 0.1, kind: KIND.cast },
+  [sun]: { color: 0xe8542f, rough: 0.36, metal: 0 },
+  [deep]: { color: 0x17363f, rough: 0.4, metal: 0.1 },
+  [weft]: { color: 0x17363f, rough: 0.6, metal: 0 },
+  [saffron]: { color: 0xe8542f, rough: 0.6, metal: 0 },
+  [indigo]: { color: 0x17363f, rough: 0.6, metal: 0 },
+  [mat]: { color: 0x17363f, rough: 0.45, metal: 0.1 },
+  [linen]: { color: 0xd9dcda, rough: 0.6, metal: 0 },
+  [cover]: { color: 0xe8542f, rough: 0.45, metal: 0 },
 };
 
 const HIP: V3 = [1.3, -0.35, 0], KNEE: V3 = [0, -3.55, -0.05], ANKLE: V3 = [0, -3.7, 0.05], TOE: V3 = [0, -0.72, 1.05];
@@ -41,6 +30,7 @@ const FLOOR = 5.0;
 export default function outrigger(): Blueprint {
   const b = new Blueprint("outrigger", 17.5, OUTRIGGER);
   b.ease = [1.35, 2.0];
+  b.stance = { head: { size: 0.79 }, hip: { grow: 1.26 }, knee: { grow: 1.15 } };
   b.joint("pelvis", "root", [0, 8.75, 0]);
   b.joint("waist", "pelvis", [0, 0.85, 0]);
   b.joint("chest", "waist", [0, 0.95, 0]);

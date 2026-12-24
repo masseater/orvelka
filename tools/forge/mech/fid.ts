@@ -6,23 +6,17 @@ const { main, second, accent, frame, steel, rubber, eye, trim, dark, gun, wood, 
 
 export const FID = {
   ...HARD,
-  [main]: { color: 0xb2dcf2, rough: 0.36, metal: 0.8, kind: KIND.anod },
-  [second]: { color: 0x2c3140, rough: 0.5, metal: 0 },
+  [main]: { color: 0xb2dcf2, rough: 0.32, metal: 0.8, kind: KIND.anod },
+  [second]: { color: 0x23262e, rough: 0.45, metal: 0.2 },
   [accent]: { color: 0xd3223c, rough: 0.28, metal: 0 },
-  [frame]: { color: 0x26282f, rough: 0.48, metal: 0.5 },
-  [steel]: { color: 0xc4c9ce, rough: 0.18, metal: 1 },
-  [rubber]: { color: 0x191a1e, rough: 0.85, metal: 0 },
   [eye]: { color: 0xc01408, rough: 0.2, metal: 0, glow: 1 },
-  [trim]: { color: 0xd7dde2, rough: 0.2, metal: 1 },
-  [gun]: { color: 0x3b3f49, rough: 0.4, metal: 0.65 },
-  [wood]: { color: 0x5b3522, rough: 0.34, metal: 0, kind: KIND.wood },
-  [rope]: { color: 0xcdb682, rough: 0.9, metal: 0 },
-  [hide]: { color: 0x94592f, rough: 0.55, metal: 0, kind: KIND.leather },
-  [thread]: { color: 0xe9e0c8, rough: 0.8, metal: 0 },
+  [hide]: { color: 0x23262e, rough: 0.55, metal: 0.1 },
+  [thread]: { color: 0xc6ccd2, rough: 0.6, metal: 0 },
 };
 
 export default function fid(): Blueprint {
   const b = new Blueprint("fid", 18.8, FID);
+  b.stance = { head: { size: 0.77 }, tailA: { size: 0.77 }, tailB: { size: 0.77 }, tailC: { size: 0.77 }, hip: { grow: 1.3 }, knee: { grow: 0.94 } };
   const h = 0.92;
   b.joint("pelvis", "root", [0, 10.45, 0]);
   b.joint("waist", "pelvis", [0, 0.75, 0]);
