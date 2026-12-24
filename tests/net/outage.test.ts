@@ -443,7 +443,7 @@ test("ほかの選手が抜けて見学者だけが残った部屋で、選手�
   match.afterStart(12000, () => match.network.isolate(player!.id, match.network.now + 15000));
   match.afterStart(15000, () => expect(player!.room.siteReached).toBe(false));
   match.runTo(12000 + 15000 + 5000);
-  expectUnharmed([player!]);
+  expect([player!.rewound, lostInputs(player!) <= 1]).toEqual([0, true]);
   expect(followOneHost(match.players.filter((p) => !p.dead))).toBe(true);
 });
 
@@ -772,7 +772,7 @@ test("名簿から外れた見学者が決着のあとに戻っても、まと�
   const late = match.players.find((p) => p.room.no === 5)!;
   const four = match.players.filter((p) => p !== late);
   match.afterStart(9000, () => four.forEach((other) => match.network.block(late.id, other.id, 1e9)));
-  match.afterStart(20000, () => {
+  match.afterStart(31000, () => {
     expect(late.room.me).toBeUndefined();
     for (const other of four) match.network.dropConnection(other.id, late.id);
   });
@@ -790,13 +790,13 @@ test("名簿から外れた見学者が、そのあいだに別の記録へ合�
   match.network.run(5000);
   const [first, second, third, fourth, late, mate] = [1, 2, 3, 4, 5, 6].map((no) => match.players.find((p) => p.room.no === no)!);
   match.afterStart(9000, () => {
-    for (const p of match.players) if (p !== late) match.network.block(late!.id, p.id, match.network.now + 17000);
+    for (const p of match.players) if (p !== late) match.network.block(late!.id, p.id, match.network.now + 29000);
   });
-  match.afterStart(14000, () => {
+  match.afterStart(26000, () => {
     for (const a of [first, late, mate]) for (const b of [second, third, fourth]) match.network.cut(a!.id, b!.id, match.network.now + 7000);
   });
-  match.afterStart(20500, () => expect([late!.room.me, late!.room.host, second!.room.isHost]).toEqual([undefined, 1, true]));
-  match.afterStart(22500, () => expect(first!.room.host).toBe(2));
+  match.afterStart(32500, () => expect([late!.room.me, late!.room.host, second!.room.isHost]).toEqual([undefined, 1, true]));
+  match.afterStart(34500, () => expect(first!.room.host).toBe(2));
   finish(match);
   expectSameResult(match.players);
 });

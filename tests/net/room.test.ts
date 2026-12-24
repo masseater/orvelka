@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Room } from "../../src/net/room.ts";
-import { ANY, type Request, type Table, admit, applyRequest, closeBout, isTable, newTable, notReadyYet, readyEveryone, removeMember } from "../../src/net/table.ts";
+import { ANY, type Request, type Table, admit, applyRequest, callBoutWhenReady, closeBout, isTable, newTable, notReadyYet, readyEveryone, removeMember } from "../../src/net/table.ts";
 import type { Slot } from "../../src/sim/state.ts";
 import { type BurstId, MACHINES } from "../../src/tuning.ts";
 import { expectSameResult, fibre, finish, onlineMatch, slotOf, wifi } from "./match.ts";
@@ -17,8 +17,11 @@ const fill = (...sizes: number[]): Table => {
   sizes.slice(1).forEach((n, k) => admit(t, "bcdefgh"[k]!, "bcdefgh"[k]!, own(k + 1, n)));
   return t;
 };
-const ask = (t: Table, no: number, request: Request, random = even): boolean => applyRequest(t, t.members.find((m) => m.no === no)!, request, HOST, random);
-const allReady = (t: Table): void => t.members.forEach((m) => seats(t).includes(m.no) && ask(t, m.no, { do: "ready", ready: true }));
+const ask = (t: Table, no: number, request: Request): boolean => applyRequest(t, t.members.find((m) => m.no === no)!, request, HOST);
+const allReady = (t: Table): void => {
+  for (const m of t.members) if (seats(t).includes(m.no)) ask(t, m.no, { do: "ready", ready: true });
+  callBoutWhenReady(t, even);
+};
 
 describe("部屋の決まり", () => {
   test("来た順に、味方と敵へ交互に座る", () => {
@@ -58,8 +61,9 @@ describe("部屋の決まり", () => {
     const t = fill(1, 1);
     ask(t, 1, { do: "rule", rule: { stage: 1, cpuLevel: 0, cpuMachines: [ANY, 9, ANY, ANY] } });
     ask(t, 1, { do: "ready", ready: true });
-    expect(t.bout).toBeNull();
+    expect(callBoutWhenReady(t, even)).toBe(false);
     ask(t, 2, { do: "ready", ready: true });
+    expect(callBoutWhenReady(t, even)).toBe(true);
     const { setup, seats: seated, cpuLevels } = t.bout!;
     expect(seated).toEqual([1, null, 2, null]);
     expect(setup.stage).toBe(1);
@@ -86,33 +90,33 @@ describe("部屋の決まり", () => {
   });
 
   test("準備していない人が見学に回るか部屋を出ると、残りの準備がそろったことになる", () => {
-    for (const leave of [(t: Table) => ask(t, 3, { do: "watch", hand: 0 }), (t: Table) => removeMember(t, 3, even)]) {
+    for (const leave of [(t: Table) => ask(t, 3, { do: "watch", hand: 0 }), (t: Table) => removeMember(t, 3)]) {
       const t = fill(1, 1, 1);
       for (const no of [1, 2]) ask(t, no, { do: "ready", ready: true });
-      expect(t.bout).toBeNull();
-      expect(leave(t)).toBe(true);
+      expect([callBoutWhenReady(t, even), leave(t), callBoutWhenReady(t, even)]).toEqual([false, true, true]);
       expect(t.bout!.seats).toEqual([1, null, 2, null]);
     }
   });
 
   test("席に残った人が1人になると準備は外れ、CPU との試合が勝手に始まらない", () => {
-    for (const leave of [(t: Table) => ask(t, 2, { do: "watch", hand: 0 }), (t: Table) => removeMember(t, 2, even)]) {
+    for (const leave of [(t: Table) => ask(t, 2, { do: "watch", hand: 0 }), (t: Table) => removeMember(t, 2)]) {
       const t = fill(1, 1);
       ask(t, 1, { do: "ready", ready: true });
-      expect(leave(t)).toBe(true);
-      expect([t.bout, t.seats[0]]).toEqual([null, { no: 1, hand: 0, ready: false }]);
-      ask(t, 1, { do: "ready", ready: true });
+      expect([leave(t), callBoutWhenReady(t, even)]).toEqual([true, false]);
+      expect(t.seats[0]).toEqual({ no: 1, hand: 0, ready: false });
+      allReady(t);
       expect(t.bout!.seats).toEqual([1, null, null, null]);
     }
   });
 
   test("準備をした人がいるときだけ、残りの席を待たずに始められる", () => {
     const t = fill(1, 1, 1);
-    readyEveryone(t, even);
-    expect([notReadyYet(t), t.bout]).toEqual([[], null]);
+    readyEveryone(t);
+    expect([notReadyYet(t), callBoutWhenReady(t, even)]).toEqual([[], false]);
     ask(t, 2, { do: "ready", ready: true });
     expect(notReadyYet(t).map((q) => q.no)).toEqual([1, 3]);
-    readyEveryone(t, even);
+    readyEveryone(t);
+    expect(callBoutWhenReady(t, even)).toBe(true);
     expect(t.bout!.seats).toEqual([1, 3, 2, null]);
     expect(notReadyYet(t)).toEqual([]);
   });
@@ -123,7 +127,7 @@ describe("部屋の決まり", () => {
     ask(t, 5, { do: "watch", hand: 0 });
     ask(t, 3, { do: "watch", hand: 0 });
     expect(seats(t)).toEqual([1, 6, 2, 4]);
-    removeMember(t, 2, even);
+    removeMember(t, 2);
     expect(seats(t)).toEqual([1, 6, null, 4]);
     expect(ask(t, 5, { do: "sit", hand: 0, seat: 2 })).toBe(true);
   });
@@ -135,9 +139,9 @@ describe("部屋の決まり", () => {
     expect(ask(t, 3, { do: "sit", hand: 0, seat: 0 })).toBe(true);
     expect(ask(t, 3, { do: "sit", hand: 0, seat: 0 })).toBe(false);
     expect(seats(t)).toEqual([1, 5, 2, 4]);
-    removeMember(t, 2, even);
+    removeMember(t, 2);
     expect(seats(t)).toEqual([1, 5, 3, 4]);
-    removeMember(t, 4, even);
+    removeMember(t, 4);
     ask(t, 5, { do: "watch", hand: 0 });
     expect(ask(t, 5, { do: "sit", hand: 0, seat: 2 })).toBe(true);
     expect(seats(t)).toEqual([1, 5, 3, null]);
@@ -193,7 +197,18 @@ describe("部屋の決まり", () => {
     expect(t.bout!.seats).toEqual([1, null, 2, null]);
     expect(seats(t)).toEqual([1, 3, 2, null]);
     expect(ask(t, 3, { do: "ready", ready: true })).toBe(false);
-    expect(removeMember(t, 2, even)).toBe(false);
+    expect(removeMember(t, 2)).toBe(false);
+  });
+
+  test("長く離れて部屋から外れた人も、戻ると勝ち負けの数と見学の選択を取り戻す", () => {
+    const t = fill(1, 1, 1);
+    allReady(t);
+    closeBout(t, { bout: t.bout!.id, winner: 1, hash: 1 }, even);
+    ask(t, 3, { do: "watch", hand: 0 });
+    for (const no of [2, 3]) removeMember(t, no);
+    const [b, c] = ["b", "c"].map((id) => admit(t, id, id, [slot(4)]));
+    expect([b, c].map((m) => [m!.wins, m!.losses, m!.hands])).toEqual([[1, 0, [{ ...slot(4), watches: false }]], [0, 1, [{ ...slot(4), watches: true }]]]);
+    expect(isTable(JSON.parse(JSON.stringify(t)))).toBe(true);
   });
 
   test("壊れた部屋の記録は受け取らない", () => {
@@ -219,28 +234,89 @@ describe("部屋の進行", () => {
   };
   const seatsAndReadiness = (players: Player[]): unknown => players.map(({ room }) => ({ no: room.no, seats: room.table!.seats.map((q) => q.no === room.no && (q.ready ? "ready" : "here")) }));
 
-  test.each([1, 2, 3, 4])("部屋で待つあいだに%i人目の回線が12秒切れて戻っても、残っていた人の席と準備は変わらない", (n) => {
+  test.each([1, 2, 3, 4])("部屋で待つあいだに%i人目の回線が12秒切れて戻っても、全員の番号と席と準備は変わらない", (n) => {
     const { network, players } = lobby(116 + n);
-    const rest = players.filter((_, i) => i !== n - 1);
-    rest[1]!.request({ do: "ready", ready: true });
+    for (const p of players.slice(1, 3)) p.request({ do: "ready", ready: true });
     network.run(network.now + 1000);
-    const was = seatsAndReadiness(rest);
+    const was = seatsAndReadiness(players);
     network.isolate(players[n - 1]!.id, network.now + 12000);
     network.run(network.now + 16000);
-    expect(seatsAndReadiness(rest)).toEqual(was);
+    expect(seatsAndReadiness(players)).toEqual(was);
     expect(new Set(players.map((p) => p.room.host)).size).toBe(1);
+  });
+
+  const calledSeats = (players: Player[]): unknown => players.map((p) => p.room.table!.bout?.seats ?? null);
+
+  test("準備していない人の回線が切れると、残りの全員が準備を済ませていても、20秒は戻るのを待ってから始める", () => {
+    const { network, players } = lobby(131, ["a", "b", "c"]);
+    const [a, b] = players;
+    for (const p of [a!, b!]) p.request({ do: "ready", ready: true });
+    network.isolate("c", Number.POSITIVE_INFINITY);
+    network.run(network.now + 19000);
+    expect(calledSeats([a!, b!])).toEqual([null, null]);
+    network.run(network.now + 2000);
+    expect(calledSeats([a!, b!])).toEqual([[1, null, 2, null], [1, null, 2, null]]);
+  });
+
+  test.each([["まとめ役", 0], ["もう1人", 1]])("相手が準備を済ませたあとで回線が切れ、それから%sが準備を押しても、1人では始まらず、戻ると2人の試合が始まる", (_, last) => {
+    const { network, players } = lobby(132, ["a", "b"]);
+    players[1 - last]!.request({ do: "ready", ready: true });
+    network.run(network.now + 1000);
+    network.isolate("b", network.now + 12000);
+    network.at(network.now + 3000, () => players[last]!.request({ do: "ready", ready: true }));
+    network.run(network.now + 12000);
+    expect(calledSeats(players)).toEqual([null, null]);
+    network.run(network.now + 4000);
+    expect(calledSeats(players)).toEqual([[1, null, 2, null], [1, null, 2, null]]);
+  });
+
+  test("全員の準備がそろった瞬間にまとめ役の回線が切れ、1人だけ試合に入ってしまっても、戻ると全員の試合が始まる", () => {
+    const { network, players } = lobby(134, ["a", "b", "c"]);
+    const [a, ...rest] = players;
+    for (const p of rest) p.request({ do: "ready", ready: true });
+    network.run(network.now + 1000);
+    network.isolate("a", network.now + 12000);
+    a!.request({ do: "ready", ready: true });
+    network.run(network.now + 12000);
+    expect(calledSeats(players)).toEqual([[1, 3, 2, null], null, null]);
+    network.run(network.now + 4000);
+    expect(calledSeats(players)).toEqual(players.map(() => [1, 3, 2, null]));
+    expect(new Set(players.map((p) => p.room.table!.bout!.id)).size).toBe(1);
+  });
+
+  test("切れているあいだに試合を切り上げられた人が戻っても、次の試合の準備を済ませたことにはならない", () => {
+    const { network, players } = lobby(135, ["a", "b", "c"]);
+    for (const p of players) p.request({ do: "ready", ready: true });
+    network.run(network.now + 5000);
+    network.isolate("c", network.now + 12000);
+    network.run(network.now + 9000);
+    for (const p of players.slice(0, 2)) p.request({ do: "stop", bout: p.room.table!.bout!.id, on: true });
+    network.run(network.now + 7000);
+    expect(players.map(({ room }) => [room.table!.boutCount, room.table!.bout, room.table!.seats.some((q) => q.ready)])).toEqual(players.map(() => [1, null, false]));
+  });
+
+  test("まとめ役が消えた直後に準備をやめると、次のまとめ役のもとでもやめたままになる", () => {
+    const { network, players } = lobby(133, ["a", "b", "c"]);
+    const [a, b, c] = players;
+    c!.request({ do: "ready", ready: true });
+    network.run(network.now + 1000);
+    a!.dead = true;
+    network.vanish("a");
+    c!.request({ do: "ready", ready: false });
+    network.run(network.now + 9000);
+    expect([b!, c!].map(({ room }) => [room.host, room.table!.seats.some((q) => q.ready)])).toEqual([[2, false], [2, false]]);
   });
 
   const cutAndReconnectEveryone = ({ network, players }: { network: Network; players: Player[] }): void => {
     const pairs = players.flatMap((p, i) => players.slice(i + 1).map((other) => [p.id, other.id] as const));
-    for (const p of players) network.isolate(p.id, network.now + 15000);
+    for (const p of players) network.isolate(p.id, network.now + 25000);
     network.run(network.now + 10000);
     for (const [c, d] of pairs) network.dropConnection(c, d);
-    network.run(network.now + 5000);
+    network.run(network.now + 15000);
     for (const [c, d] of pairs) network.connect(c, d);
   };
 
-  test("部屋で待つあいだに全員の回線が15秒切れ、つなぎ直しになっても、戻って2秒で全員が1つの部屋にそろう", () => {
+  test("部屋で待つあいだに全員の回線が25秒切れ、つなぎ直しになっても、戻って2秒で全員が1つの部屋にそろう", () => {
     for (const seed of [126, 127, 128, 129]) {
       const { network, players } = lobby(seed);
       cutAndReconnectEveryone({ network, players });
@@ -250,11 +326,11 @@ describe("部屋の進行", () => {
   });
 
   test("部屋で待つ6人全員の回線が切れ、組ごとにばらばらの時刻につながり直しても、最後の組がつながって3秒で全員が1つの部屋にそろう", () => {
-    for (const seed of [30, 176, 218]) {
+    for (const seed of [236, 245, 509]) {
       const { network, players } = lobby(seed, ["a", "b", "c", "d", "e", "f"]);
       const cutAt = network.now;
-      const everyoneIsBackAt = cutAt + 16500;
-      for (const p of players) network.cutFromSite(p.id, cutAt + 15000);
+      const everyoneIsBackAt = cutAt + 26500;
+      for (const p of players) network.cutFromSite(p.id, cutAt + 25000);
       for (const [i, p] of players.entries()) for (const other of players.slice(i + 1)) {
         const backAt = everyoneIsBackAt - network.random() * 1500;
         network.cut(p.id, other.id, backAt);

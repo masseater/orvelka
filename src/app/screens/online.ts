@@ -172,7 +172,7 @@ function readyRow(app: App, party: Party, room: Room, t: Table): Row {
 }
 
 function handRows(app: App, party: Party, t: Table, me: Member): Row[] {
-  const off = party.isReady ? { off: "準備をやめると変えられる" } : t.bout && party.playing ? { off: "試合が終わると変えられる" } : {};
+  const off = t.bout && party.playing ? { off: "試合が終わると変えられる" } : party.isReady ? { off: "準備をやめると変えられる" } : {};
   const f = app.form;
   const two = me.hands.length > 1;
   return HANDS.slice(0, me.hands.length).flatMap((k, hand) => {
@@ -277,7 +277,7 @@ function rows(app: App, party: Party): Row[] {
   if (t.bout) return [{ id: "again", label: "もう一度戦う", off: WAITING_FOR_RESULTS }, back];
   const said = (...text: string[]): string => [...text, party.countdown].filter(Boolean).join("　");
   if (party.isReady) {
-    const late = [...new Set(t.seats.flatMap((q) => (q.no !== null && !q.ready ? [q.no] : [])))];
+    const late = [...new Set(t.seats.flatMap((q) => (q.no !== null && !(q.ready && party.bars(q.no)) ? [q.no] : [])))];
     return [{ id: "again", label: "準備をやめる", value: () => said(late.length === 1 ? `${nameOf(r.member(late[0]!)!)} を待っている` : late.length ? `${late.length}人を待っている` : ""), act: () => party.request({ do: "ready", ready: false }) }, back];
   }
   const drawn = HANDS.flatMap((k, i) => (hands[i] && app.form[k] === ANY ? [machineName(hands[i].machine)] : []));

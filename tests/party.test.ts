@@ -259,8 +259,8 @@ describe("部屋にいる人", () => {
     await Promise.resolve();
     connect("a", "b");
     run(1500, a, b);
-    network.isolate("b", network.now + 16000);
-    run(15900, a, b);
+    network.isolate("b", network.now + 26000);
+    run(25900, a, b);
     expect(a.room!.table!.members.map((m) => m.no)).toEqual([1]);
     const news: string[] = [];
     const until = network.now + 3000;

@@ -7,6 +7,7 @@ import { SEATS } from "./timeline.ts";
 export const MOST_MEMBERS = 8;
 export const ANY = -1;
 const NAME_LENGTH = 10;
+const DEPARTED_REMEMBERED = 8;
 const WEAKEST_PARTNER_LEVEL = 2;
 const ONE_PER_SIDE_THEN_THE_REST = [0, 2, 1, 3];
 const MEMBER_NO_BELOW = 1e6;
@@ -58,6 +59,7 @@ export interface Table extends Reports {
   revision: number;
   nextNo: number;
   members: Member[];
+  departed: Member[];
   seats: Seat[];
   rule: Rule;
   boutCount: number;
@@ -98,7 +100,7 @@ const nothingReported = (): Reports => ({ loaded: [], startsAt: null, results: [
 
 export function newTable(id: string, name: string, hands: readonly Slot[]): Table {
   const t: Table = {
-    revision: 1, nextNo: 1, members: [], seats: SEATS.map(emptySeat), boutCount: 0, bout: null, ...nothingReported(), lastResult: null,
+    revision: 1, nextNo: 1, members: [], departed: [], seats: SEATS.map(emptySeat), boutCount: 0, bout: null, ...nothingReported(), lastResult: null,
     rule: { stage: ANY, duel: false, cpuLevel: WEAKEST_PARTNER_LEVEL, shuffle: false, cpuMachines: SEATS.map(() => ANY) },
   };
   admit(t, id, name, hands);
@@ -107,18 +109,24 @@ export function newTable(id: string, name: string, hands: readonly Slot[]): Tabl
 
 export function admit(t: Table, id: string, name: string, hands: unknown): Member {
   const picks = isList(hands, 2) && hands.length && hands.every(isSlot) ? hands : [{ machine: 0, burst: 0 as BurstId }];
-  const m: Member = { no: t.nextNo++, id, name: cleanName(name), hands: picks.map(({ machine, burst }) => ({ machine, burst, watches: false })), wins: 0, losses: 0, grantedUntil: 0 };
+  const before = t.departed.find((m) => m.id === id);
+  const m: Member = {
+    no: t.nextNo++, id, name: cleanName(name), wins: before?.wins ?? 0, losses: before?.losses ?? 0, grantedUntil: 0,
+    hands: picks.map(({ machine, burst }, hand) => ({ machine, burst, watches: before?.hands[hand]?.watches ?? false })),
+  };
   t.members.push(m);
+  t.departed = t.departed.filter((d) => d !== before);
   seatEveryoneWaiting(t);
   return m;
 }
 
-export function removeMember(t: Table, no: number, random: () => number): boolean {
-  if (t.bout?.seats.includes(no) || !t.members.some((m) => m.no === no)) return false;
-  t.members = t.members.filter((m) => m.no !== no);
+export function removeMember(t: Table, no: number): boolean {
+  const member = t.members.find((m) => m.no === no);
+  if (!member || t.bout?.seats.includes(no)) return false;
+  t.members = t.members.filter((m) => m !== member);
+  t.departed = [...t.departed, member].slice(-DEPARTED_REMEMBERED);
   for (const seat of t.seats) if (seat.no === no) Object.assign(seat, emptySeat());
   refillSeats(t);
-  callBoutWhenReady(t, random);
   return true;
 }
 
@@ -143,13 +151,7 @@ function unready(t: Table): void {
   for (const seat of t.seats) seat.ready = false;
 }
 
-export function applyRequest(t: Table, m: Member, request: Request, host: number, random: () => number): boolean {
-  const changed = changeTable(t, m, request, host);
-  if (changed) callBoutWhenReady(t, random);
-  return changed;
-}
-
-function changeTable(t: Table, m: Member, request: Request, host: number): boolean {
+export function applyRequest(t: Table, m: Member, request: Request, host: number): boolean {
   switch (request.do) {
     case "loaded": return addLoaded(t, m, request.bout);
     case "finish": return addResult(t, m, request.result);
@@ -251,17 +253,17 @@ export function notReadyYet(t: Table): Seat[] {
   return !t.bout && seated.some((seat) => seat.ready) ? seated.filter((seat) => !seat.ready) : [];
 }
 
-export function readyEveryone(t: Table, random: () => number): void {
+export function readyEveryone(t: Table): void {
   for (const seat of notReadyYet(t)) seat.ready = true;
-  callBoutWhenReady(t, random);
 }
 
-function callBoutWhenReady(t: Table, random: () => number): void {
+export function callBoutWhenReady(t: Table, random: () => number): boolean {
   const seated = t.seats.filter((seat) => seat.no !== null);
-  if (t.bout || !seated.length || !seated.every((seat) => seat.ready)) return;
+  if (t.bout || !seated.length || !seated.every((seat) => seat.ready)) return false;
   t.boutCount++;
   t.bout = planBout(t, random);
   Object.assign(t, nothingReported());
+  return true;
 }
 
 function planBout(t: Table, random: () => number): BoutPlan {
@@ -334,6 +336,6 @@ const areReports = (r: Reports): boolean => isList(r.loaded, 64) && (r.startsAt 
 
 export function isTable(v: unknown): v is Table {
   const t = v as Table;
-  return !!t && typeof t === "object" && isCount(t.revision, UINT31) && isCount(t.nextNo, MEMBER_NO_BELOW) && isList(t.members, MOST_MEMBERS) && t.members.every(isMember) && isFour(t.seats) && t.seats.every(isSeat) && isRule(t.rule)
+  return !!t && typeof t === "object" && isCount(t.revision, UINT31) && isCount(t.nextNo, MEMBER_NO_BELOW) && isList(t.members, MOST_MEMBERS) && t.members.every(isMember) && isList(t.departed, DEPARTED_REMEMBERED) && t.departed.every(isMember) && isFour(t.seats) && t.seats.every(isSeat) && isRule(t.rule)
     && isCount(t.boutCount, UINT31) && (!t.bout || isPlan(t.bout)) && areReports(t) && (!t.lastResult || isResult(t.lastResult));
 }
