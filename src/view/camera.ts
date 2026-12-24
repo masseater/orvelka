@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
 import { groundAt, segmentHit, surfaceAt, type Stage } from "../sim/stage.ts";
-import { ST, type Fighter, meleeOf, stageOf } from "../sim/state.ts";
+import { ST, type Fighter, alive, meleeOf, stageOf } from "../sim/state.ts";
 import { SYSTEM, charges } from "../tuning.ts";
 import { type CameraCue, cuesOf } from "./cues.ts";
 import { DUET, Duet, backing } from "./duet.ts";
@@ -28,6 +28,7 @@ const BESIDE = 0.06;
 const EASE = 10;
 const BACK = 24;
 const SWEEP = 8.5 * RAD;
+const FOUND = 12 * RAD;
 const HANG = 14;
 const LAND = 1.5;
 const LONG = 9.5;
@@ -83,7 +84,10 @@ export function crestOf({ id, solid }: MechModel): number {
 
 export const deckOf = (model: MechModel): number => (model.craft ? hullOf(model).top + 0.7 : crestOf(model));
 
+const looksAway = (f: Fighter): boolean => f.mk !== "" && f.mPhase === 1 && f.mark !== f.target;
+
 export function cueOf(f: Fighter): CameraCue | null {
+  if (looksAway(f)) return null;
   const d = meleeOf(f);
   const a = d ?? f.act;
   const part = d ? (f.mPhase === 0 ? d.stages.length : f.mStage) : 0;
@@ -125,6 +129,8 @@ export class Follow {
   private side = 1;
   private was: { x: number; y: number; z: number } | null = null;
   private adrift = 0;
+  private watched = -1;
+  private seeking = false;
   private trauma = 0;
   private clock = 0;
   private push = new Vector3();
@@ -161,6 +167,8 @@ export class Follow {
       near = clamp((46 - d) / 26, 0, 1) * (Math.abs(over) < 30 ? 1 : 0);
       far = clamp((d - 70) / 90, 0, 1);
       foe = [dx, over, dz];
+      if (t.slot !== this.watched || !alive(t)) this.seeking = true;
+      this.watched = t.slot;
       rise = this.over(d, over + c.hang, c.reach, least, STEEP + (CAMERA.clash - STEEP) * near);
       const o = Math.abs(this.swing(c.near, this.dial));
       const beside = Math.atan2(d * Math.sin(o), c.reach + d * Math.cos(o));
@@ -174,13 +182,15 @@ export class Follow {
     }
     const gap = wrap(yaw - c.yaw);
     c.yaw += clamp(gap * clamp(CAMERA.turn * (1 - near * 0.6) + Math.abs(gap) * 0.03, 0, 0.3), Math.min(0, -SWEEP - turn), Math.max(0, SWEEP - turn));
+    this.seeking &&= Math.abs(gap) > FOUND;
+    if (this.seeking) foe = [Math.sin(c.yaw) * Math.hypot(foe[0]!, foe[2]!), foe[1]!, Math.cos(c.yaw) * Math.hypot(foe[0]!, foe[2]!)];
     c.rise += (rise - c.rise) * mix(CAMERA.tilt, 0.2, this.dial.on);
     const strike = f.mk !== "" && f.mPhase === 1 ? 1 : 0;
     const fov = CAMERA.fov - c.far * 10 + widening(f) - strike * 2;
     c.fov += (fov - c.fov) * (fov > c.fov ? 0.2 : 0.07);
     c.lift += (clamp(-f.vy * 0.5, -0.9, 0.9) - c.lift) * (f.grounded ? 0.1 : 0.3);
     const brawl = near * (f.mk !== "" || (t && t.mk) ? 1 : 0);
-    const swift = clamp(this.dial.hang, 0, 1);
+    const swift = this.seeking ? 0 : clamp(this.dial.hang, 0, 1);
     for (const [k, v, rate] of [["tx", foe[0]!, 0.2], ["ty", foe[1]!, mix(0.2, 0.42, near)], ["tz", foe[2]!, 0.2]] as const) c[k] += (v - c[k]) * mix(rate, 1, swift);
     c.near += (brawl - c.near) * (brawl > c.near ? 0.15 : 0.045);
     c.far += (far - c.far) * 0.05;
@@ -251,7 +261,7 @@ export class Follow {
   }
 
   private steer(stage: Stage, f: Fighter, t: Fighter | undefined, next: CameraCue | null): void {
-    if (!next && this.cue && between(f)) next = this.cue;
+    if (!next && this.cue && between(f) && !looksAway(f)) next = this.cue;
     if (next !== this.cue) {
       if (next) {
         if (Math.abs(this.dial.orbit) < 4 || next.ease === 0) this.side = this.free(stage, f, t, next);

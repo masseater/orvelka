@@ -11,21 +11,28 @@ import { enter, parse, rig } from "./drive.ts";
 const MASH = `5*9 ${"5B 5*9 ".repeat(5)}`;
 const HOLD = 20;
 
+const AWAY = 18;
+type Change = "狙う敵を替える" | "敵を倒す";
+
 interface Seen {
   cue: ReturnType<typeof cueOf>;
   busy: boolean;
   foe: [number, number];
   crown: number;
+  own: [number, number];
   feet: number;
   head: number;
   turn: number;
+  moved: number;
 }
 
-function watch(c: MoveCard, dist: number, aspect: number): Seen[] {
-  const { w } = rig([c.machine, null, c.machine ? 0 : 6, null], { dist });
-  const [me, foe] = w.fighters;
+function watch(c: MoveCard, dist: number, aspect: number, change?: Change): Seen[] {
+  const { w } = rig([c.machine, null, c.machine ? 0 : 6, change ? 7 : null], { dist });
+  const [me, foe, other] = w.fighters;
   foe!.hp = 9999;
+  if (other) Object.assign(other, { hp: 9999, x: me!.x + 220, z: me!.z - 60 });
   const cam = new Follow();
+  const eye = new Vector3();
   const at = new Vector3();
   const seen: Seen[] = [];
   const spot = (x: number, y: number, z: number): [number, number] => {
@@ -36,17 +43,22 @@ function watch(c: MoveCard, dist: number, aspect: number): Seen[] {
   };
   let words = parse(`5*${HOLD + 1}`);
   let last = 0;
+  let acting = 0;
   for (let t = 0; t < words.length; t++) {
     if (t === HOLD) words = words.slice(0, HOLD).concat(parse(`${enter(me!, c)} ${isMelee(c.def) ? MASH : ""} 5*150`));
+    if ((acting += me!.mk || me!.act ? 1 : 0) === AWAY && change === "狙う敵を替える") words[t] = parse("5D")[0]!;
+    if (acting === AWAY && change === "敵を倒す") foe!.hp = 1;
     stepWorld(w, [words[t]!, NEUTRAL, NEUTRAL, NEUTRAL]);
     cam.tick(w.stage, me!, w.fighters.find((f) => f.slot === me!.target), []);
     cam.frame(1, new Vector3(me!.x, me!.y, me!.z), w.stage, aspect);
     const gap = cam.heading - last;
     last = cam.heading;
+    const moved = eye.distanceTo(cam.camera.position);
+    eye.copy(cam.camera.position);
     if (t < HOLD) continue;
     seen.push({
-      cue: cueOf(me!), busy: fixed(me!), foe: spot(foe!.x, foe!.y + 9.5, foe!.z), crown: spot(foe!.x, foe!.y + 17, foe!.z)[1], feet: spot(me!.x, me!.y + 2, me!.z)[1], head: spot(me!.x, me!.y + 17, me!.z)[1],
-      turn: (Math.abs(gap - Math.round(gap / (Math.PI * 2)) * Math.PI * 2) * 180) / Math.PI,
+      cue: cueOf(me!), busy: fixed(me!), foe: spot(foe!.x, foe!.y + 9.5, foe!.z), crown: spot(foe!.x, foe!.y + 17, foe!.z)[1], own: spot(me!.x, me!.y + 9.5, me!.z), feet: spot(me!.x, me!.y + 2, me!.z)[1], head: spot(me!.x, me!.y + 17, me!.z)[1],
+      turn: (Math.abs(gap - Math.round(gap / (Math.PI * 2)) * Math.PI * 2) * 180) / Math.PI, moved,
     });
   }
   return seen;
@@ -75,6 +87,18 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
       const rest = seen.slice(end + 70);
       if (end >= 0 && rest.length && Math.abs(rest[0]!.foe[0]) > 0.07) bad.push(`${c.id} 戻らない ${rest[0]!.foe[0].toFixed(2)}`);
     }
+    expect(bad).toEqual([]);
+  });
+
+  it.each(["狙う敵を替える", "敵を倒す"] as const)("技の途中で%sと、自機を写したまま滑らかに向きを変える", (change) => {
+    const bad = cards.flatMap((c) => {
+      const seen = watch(c, 34, 16 / 9, change);
+      return seen.flatMap((s, i) => {
+        const hop = seen.slice(Math.max(0, i - 1), i + 1).some((q) => q.cue?.ease === 0);
+        const lost = Math.abs(s.own[0]) > 0.95 || s.feet < -1.02 || s.head > 1.02;
+        return !hop && (lost || s.turn > 24 || s.moved > 20) ? [`${c.id} ${i}F ${s.own.map((v) => v.toFixed(2)).join(",")} 向き ${s.turn.toFixed(1)}度 移動 ${s.moved.toFixed(1)}m`] : [];
+      });
+    });
     expect(bad).toEqual([]);
   });
 

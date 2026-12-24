@@ -32,15 +32,18 @@ interface State extends Spot {
   yaw: number;
   wide: number;
   tall: number;
+  own: Spot;
   foe: Spot;
 }
 
 const spot = ({ x, y, z }: Spot): Spot => ({ x, y, z });
-const centre = (a: Fighter, b: Fighter): Spot => ({ x: mix(b.x, a.x, PULL), y: mix(b.y, a.y, PULL) + CORE, z: mix(b.z, a.z, PULL) });
+const centre = (a: Spot, b: Spot): Spot => ({ x: mix(b.x, a.x, PULL), y: mix(b.y, a.y, PULL) + CORE, z: mix(b.z, a.z, PULL) });
+const carried = (foe: Spot, was: Spot, own: Spot): Spot => ({ x: foe.x + own.x - was.x, y: foe.y + own.y - was.y, z: foe.z + own.z - was.z });
 
 export class Duet {
-  private cur: State = { yaw: 0, x: 0, y: 0, z: 0, wide: 0, tall: 0, foe: { x: 0, y: 0, z: 0 } };
+  private cur: State = { yaw: 0, x: 0, y: 0, z: 0, wide: 0, tall: 0, own: { x: 0, y: 0, z: 0 }, foe: { x: 0, y: 0, z: 0 } };
   private prev: State = this.cur;
+  private partner = -1;
   live = false;
 
   get yaw(): number {
@@ -55,8 +58,9 @@ export class Duet {
   }
 
   start(yaw: number, a: Fighter, b: Fighter): void {
-    this.cur = { yaw, ...centre(a, b), wide: 0, tall: 0, foe: spot(b) };
-    this.fit(a, b, 1);
+    this.partner = b.slot;
+    this.cur = { yaw, ...centre(a, b), wide: 0, tall: 0, own: spot(a), foe: spot(b) };
+    this.fit(1);
     this.prev = this.cur;
     this.live = true;
   }
@@ -65,15 +69,16 @@ export class Duet {
     this.live = false;
   }
 
-  tick(a: Fighter, b: Fighter | undefined): void {
+  tick(a: Fighter, target: Fighter | undefined): void {
     this.prev = this.cur;
-    if (!b) return;
-    const c = { ...this.cur, foe: spot(b) };
-    const o = centre(a, b);
+    const own = spot(a);
+    const foe = target?.slot === this.partner ? spot(target) : carried(this.cur.foe, this.cur.own, own);
+    const c = { ...this.cur, own, foe };
+    const o = centre(own, foe);
     const gap = Math.hypot(o.x - c.x, o.y - c.y, o.z - c.z);
     const near = Math.max(0.16, 1 - SLACK / Math.max(0.01, gap));
     for (const k of ["x", "y", "z"] as const) c[k] += (o[k] - c[k]) * near;
-    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const [dx, dz] = [foe.x - own.x, foe.z - own.z];
     if (Math.hypot(dx, dz) > FAR) {
       const off = wrap(Math.atan2(dx, dz) - c.yaw);
       const wide = Math.abs(off);
@@ -81,7 +86,7 @@ export class Duet {
       c.yaw = wrap(c.yaw + (off < 0 ? -1 : 1) * turn);
     }
     this.cur = c;
-    this.fit(a, b, 0);
+    this.fit(0);
   }
 
   frame(alpha: number, half: number, aspect: number): Sighting {
@@ -95,11 +100,11 @@ export class Duet {
     return { x: mix(a.x, b.x, alpha), y: mix(a.y, b.y, alpha), z: mix(a.z, b.z, alpha) };
   }
 
-  private fit(a: Fighter, b: Fighter, at: 0 | 1): void {
+  private fit(at: 0 | 1): void {
     const c = this.cur;
     const [rx, rz] = [-Math.cos(c.yaw), Math.sin(c.yaw)];
     let [wide, tall] = [0, 0];
-    for (const f of [a, b]) {
+    for (const f of [c.own, c.foe]) {
       wide = Math.max(wide, Math.abs((f.x - c.x) * rx + (f.z - c.z) * rz) + BODY.wide);
       tall = Math.max(tall, Math.abs(f.y + CORE - c.y) + BODY.tall);
     }
