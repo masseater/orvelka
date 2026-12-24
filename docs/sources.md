@@ -19,7 +19,7 @@
 
 ## 実物の音
 
-[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 219本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
+[FSD50K](https://annotator.freesound.org/fsd/release/FSD50K/) のうち CC0 の録音 222本と、[OpenGameArt](https://opengameart.org/) の CC0 の録音集を使った。録音の説明を1本ずつ読み、発振器や音源ソフトで作ったと書かれたものは外した。
 
 | 録音集 | 作者 |
 | --- | --- |
@@ -88,6 +88,9 @@
 | [Gong_96Khz24bit.wav](https://freesound.org/s/194432/) | psuess |
 | [20131112_Bicycle_Bell_1](https://freesound.org/s/206080/) | Soundscape_Leuphana |
 | [Cell door 4.aiff](https://freesound.org/s/214232/) | kd_jack |
+| [ToyGun 002.MP3](https://freesound.org/s/215842/) | VKProduktion |
+| [ToyGun 001.MP3](https://freesound.org/s/215843/) | VKProduktion |
+| [ToyGun 003.MP3](https://freesound.org/s/215847/) | VKProduktion |
 | [Large Rocket Engine](https://freesound.org/s/237974/) | Zovex |
 | [fire-whoosh.wav](https://freesound.org/s/244926/) | hnhnh |
 | [Glass ding.wav](https://freesound.org/s/245858/) | blukotek |

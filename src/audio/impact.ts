@@ -20,7 +20,7 @@ const swung = (id: string, stage: number): Impact => {
 };
 
 const chain = (s: ShotSpec | undefined): ShotSpec[] => (s ? [s, ...chain(s.child), ...chain(s.leave)] : []);
-const landed = (id: string, s: ShotSpec): Impact => (s.look === "net" ? "snare" : burning(id, s.look) ? "scorch" : SMALL.has(s.look) && s.dmg < PINPRICK ? "chip" : "hit");
+const landed = (id: string, s: ShotSpec): Impact => (s.look === "net" ? "snare" : s.look === "claw" ? "bash" : burning(id, s.look) ? "scorch" : SMALL.has(s.look) && s.dmg < PINPRICK ? "chip" : "hit");
 
 export const shotsOf = (def: ActionDef | MeleeDef): ShotSpec[] => {
   if (isMelee(def)) return [];
@@ -37,5 +37,8 @@ const FLOWN: ReadonlyMap<string, Impact> = new Map([...CARDS.values()].flatMap((
   const striker = helpers.find((h) => h.blow);
   return striker ? [[id, swung(striker.act, 0)]] : [];
 }));
+
+const CLUTCH: ReadonlySet<string> = new Set([...CARDS.values()].filter(({ def }) => shotsOf(def).some((s) => s.look === "claw" && (s.hit === "stun" || s.hit === "pull"))).map((c) => c.id));
+export const clutches = (source: string): boolean => CLUTCH.has(source);
 
 export const impactOf = (source: string, stage: number): Impact => FLOWN.get(source) ?? swung(source, stage);

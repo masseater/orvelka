@@ -11,7 +11,7 @@ import { Seams } from "../view/seams.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { BLIPS, type Blip } from "./blips.ts";
 import { LOAD, barrel, giant, sprung } from "./guns.ts";
-import { burning, impactOf, shotsOf } from "./impact.ts";
+import { burning, clutches, impactOf, shotsOf } from "./impact.ts";
 import { Siren } from "./siren.ts";
 import { Music } from "./music.ts";
 import type { SoundName } from "./names.ts";
@@ -27,6 +27,7 @@ export interface Body {
   heat: number;
   plant: boolean;
   shove: number;
+  dock: "arm" | "barrel" | null;
   x: number;
   y: number;
   z: number;
@@ -72,7 +73,9 @@ const JET = { own: { gain: 0.32, ease: 0.9, haste: 0.8 }, other: { gain: 0.21, e
 const HASTE = { rest: 1.9, span: 2.1, least: -0.2, pitch: 0.24, tone: 3400 };
 const SPURT = { slow: 2, span: 2.4 };
 const SHIP = { own: 0.29, other: 0.24, yield: 0.5 };
-const HOLD: Partial<Record<Look, number>> = { tracer: 0.028, missile: 0.07, fin: 0.05 };
+const HOLD: Partial<Record<Look, number>> = { tracer: 0.028, missile: 0.07, fin: 0.05, claw: 0.1 };
+const DOCK = { gap: 0.12, watched: 1.3, arm: { rate: 1, gain: 1 }, barrel: { rate: 1.25, gain: 0.7 } } as const;
+const HUGE: Partial<Record<Look, { from: number; rate: number }>> = { claw: { from: 4, rate: 0.76 } };
 const DRUM = { free: 4 };
 const SKIRT = { reach: 15, slack: 1.6, gap: 0.06, least: 0.45, keep: 512 };
 const PARKED: ReadonlySet<string> = new Set(["laser", "mine", "wall", "drone", "fog", "pool"]);
@@ -98,6 +101,7 @@ const OMENS = [
   { name: "brim", frames: 42, of: (s) => giant(s) === "unleash" },
 ] as const satisfies { name: SoundName; frames: number; of: (s: ShotSpec) => boolean }[];
 const LANDING: Partial<Record<Look, SoundName>> = { hook: "moor" };
+const HEAVY: ReadonlySet<string> = new Set<Look>(["lob", "claw"]);
 const PLANT: Partial<Record<Look, { rate: number; gain: number }>> = { spear: { rate: 1, gain: 1.3 }, needle: { rate: 1.5, gain: 0.8 } };
 const EMBER = { gain: { blaze: 0.46, boat: 0.4 } as Partial<Record<Look, number>>, fresh: 12, fade: 24, most: 5, gap: 0.06 };
 const BRACED = { gap: 0.12, dull: 0.62 };
@@ -115,6 +119,10 @@ const thrown = (w: World, e: SimEvent) => w.shots.filter((s) => s.owner === e.b 
 const prey = (w: World, s: Shot): Fighter | undefined => w.fighters.filter((f) => f.team !== s.team && f.hp > 0).toSorted((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0];
 const spotted = (s: Shot): SimEvent => ({ t: "blast", a: s.owner, b: -1, x: s.x, y: s.y, z: s.z, v: 0, s: "" });
 const gait = (f: Fighter | undefined): Legs => legsOf(MACHINES[f?.machine ?? 0]!, f?.mode ?? 0);
+const bulk = (s: ShotSpec | undefined): number => {
+  const h = s && HUGE[s.look];
+  return h && s.radius >= h.from ? h.rate : 1;
+};
 const weight = (f: Fighter | undefined): number => 0.9 + 0.18 * gait(f).light;
 const spotOf = (leg: Leg, at: number): number[] => {
   const [turn, out, up] = trace(leg, at);
@@ -385,7 +393,7 @@ export class Sound {
         const rank = !loose ? deed : own ? "afar" : sprung(shot.spec) && mine(shot.target) ? "aimed" : deed;
         if (vast) say(vast, e, own ? "own" : "near");
         else if (look === "laser") say("laserOn", e, rank);
-        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look), e, rank, { rate: heft * (LOAD[source] ?? 1) });
+        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look), e, rank, { rate: heft * (LOAD[source] ?? 1) * bulk(shot?.spec) });
         break;
       }
       case "seek": {
@@ -419,9 +427,10 @@ export class Sound {
           }
           say(deep ? (kind === "scorch" ? "melt" : "crush") : kind, e, blow, { gain: dull * clamp(0.72 + e.v / 200, 0.72, 1.15) });
         }
-        if (actor?.grip && this.once(`grasp${e.a}`, BEAT.held)) {
-          say(GRASP[actor.grip.how], e, blow, { at: BEAT.grasp });
-          if (actor.grip.how === "drag") say("skid", e, blow, { rate: weight(bySlot(w, actor.gripBy)), at: BEAT.drag });
+        const held = actor?.grip;
+        if ((held || clutches(e.s)) && this.once(`grasp${e.a}`, BEAT.held)) {
+          say(held ? GRASP[held.how] : "clinch", e, blow, { at: BEAT.grasp });
+          if (held?.how === "drag") say("skid", e, blow, { rate: weight(bySlot(w, actor!.gripBy)), at: BEAT.drag });
         }
         break;
       }
@@ -445,7 +454,7 @@ export class Sound {
       }
       case "wall": {
         const plant = PLANT[e.s as Look];
-        if (e.s === "lob") say("thud", e, "near", { gain: 1.5 });
+        if (HEAVY.has(e.s)) say("thud", e, "near", { gain: 1.5 });
         else if (!this.once(e.v ? "hop" : "wall", 0.035)) break;
         else if (e.v) say(giant(thrown(w, e)?.spec) ? "plunge" : "hop", e, "near");
         else if (plant) say("stick", e, "near", plant);
@@ -659,10 +668,14 @@ export class Sound {
     j.voice.node.playbackRate.setTargetAtTime((0.82 + heat * (0.42 + haste * HASTE.pitch)) * heft, t, 0.07);
     j.tone.frequency.setTargetAtTime((420 + heat * (7600 + haste * HASTE.tone)) * (1 - p.far * 0.7), t, 0.05);
     j.pan.pan.setTargetAtTime(own ? 0 : p.pan, t, 0.05);
-    if (!h.plant && !h.shove) return;
+    if (!h.plant && !h.shove && !h.dock) return;
     const here: SimEvent = { t: "land", a: h.slot, b: -1, x: h.x, y: h.y, z: h.z, v: 0, s: "" };
     const rank: Rank = own ? "own" : "far";
     if (h.plant) say("walk", here, rank, { rate: heft });
+    if (h.dock && this.once(`dock${h.slot}`, DOCK.gap)) {
+      const { rate, gain } = DOCK[h.dock];
+      say("dock", here, own ? "own" : "near", { rate: heft * rate, gain: gain * (own ? 1 : DOCK.watched) });
+    }
     if (h.shove) say("verge", here, rank, { gain: clamp(0.6 + h.shove / 6, 0.6, 1) });
   }
 

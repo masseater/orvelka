@@ -34,7 +34,8 @@ def decode(path):
 DESK = ["move", "ok", "leave", "no", "join", "muster", "adrift", "depart"]
 BOTH = ["count", "gauge"]
 MORE = [
-    "anchor", "blaze", "boat", "boulder", "brace", "breech", "brim", "gather", "kindle", "moor", "net", "plunge", "pulse", "ram", "rouse", "seek", "snare", "star", "stick", "torrent", "unleash",
+    "anchor", "blaze", "boat", "boulder", "brace", "breech", "brim", "dock", "fling", "gather", "kindle", "moor", "net", "plunge", "pulse", "ram", "rouse", "seek", "snare", "solenoid", "star", "stick", "torrent",
+    "unleash",
 ]
 
 

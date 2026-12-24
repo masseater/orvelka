@@ -135,7 +135,7 @@ export class BattleView {
   }
 
   bodies() {
-    return this.actors.map(({ slot, motion, to }) => ({ slot, heat: motion.cur.heat, plant: motion.marks.some((m) => m.hard <= 0.35), shove: this.verge.grazes.find((g) => g.slot === slot)?.speed ?? 0, x: to.x, y: to.y, z: to.z }));
+    return this.actors.map(({ slot, motion, to }) => ({ slot, heat: motion.cur.heat, plant: motion.marks.some((m) => m.hard <= 0.35), shove: this.verge.grazes.find((g) => g.slot === slot)?.speed ?? 0, dock: motion.davits?.docked.length ? "arm" as const : motion.floats?.docked.length ? "barrel" as const : null, x: to.x, y: to.y, z: to.z }));
   }
 
   tick(): void {

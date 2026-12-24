@@ -1,8 +1,8 @@
-from arms import HEAVY, PUFF, RIFLE, hiss, launch, whoosh
+from arms import HEAVY, PUFF, RIFLE, hiss, launch, pew, whoosh
 from bank import sound
 from craft import crust
 from dsp import eq
-from fx import back, bend, decay, fade, layer, loop, swell, take, vol
+from fx import back, bend, decay, fade, layer, loop, swell, take, unit, vol
 from hits import GOOD, STOMP, debris, iron
 from moves import SERVO, blend, drone, settle
 from signals import WINCH
@@ -174,3 +174,45 @@ def plunge(i, r):
     spill = vol(eq(take(["f:417992", "f:404829", "f:417992"][i], 0.9, semi=-6 + i, tail=0.4), ("hp", 140), ("lp", 9000)), [(0, 0), (0.15, -2), (0.9, -30)])
     low = decay(eq(take("f:189778", 0.6, hit=i, semi=-8), ("lp", 230), ("bell", 60, 4, 1)), 0.5)
     return layer((slam, 0), (rock, -1), (sheet, -3, 20), (spill, -4, 12), (low, 0), (crust(i, 0.7, -2), -10, 14))
+
+
+@sound(-13.5, 3, 1.0, glue=1.7, drive=2)
+def fling(i, r):
+    clasp = decay(eq(take("f:146257", 0.4, at=0.0, semi=1 + 2 * i, tail=0.2), ("hp", 160)), 0.22)
+    hinge = decay(eq(take("f:340636", 0.24, at=0.066, semi=-6 + i, tail=0.1), ("hp", 200), ("lp", 9000)), 0.18)
+    plate = iron(GOOD[(2 * i + 1) % len(GOOD)], 0.6, -9 + i, 0.26)
+    kick = decay(eq(launch(0.4, -2 + i, 0.2), ("lp", 1300)), 0.2)
+    jet = vol(eq(bend(take(JET, 2.1, at=4.6 + 0.8 * i, semi=1, tail=0.02), [(0, -4), (0.16, 7), (0.85, 1)], 0.85), ("hp", 420), ("lp", 12000)), [(0, -18), (0.06, -2), (0.16, 0), (0.4, -7), (0.85, -36)])
+    heft = eq(prompt(whoosh(i, 0.8, -4 + i), 90), ("hp", 130))
+    wide = eq(prompt(whoosh(i + 2, 0.7, -9 + i), 70), ("hp", 110), ("lp", 1800))
+    return layer((clasp, 1), (hinge, 0), (plate, -5), (kick, 0, 8), (jet, 0, 30), (heft, -1, 40), (wide, -3, 40))
+
+
+@sound(-14.5, 3, 0.8, glue=1.8, drive=3)
+def dock(i, r):
+    slam = decay(take(STOMP[i], 0.5, hit=i % 2, semi=-3 - i, tail=0.25), 0.36)
+    jaw = decay(take("f:386196", 0.5, hit=i % 2, semi=-8 + i, tail=0.25), 0.4)
+    plate = iron(GOOD[(2 * i) % len(GOOD)], 0.7, -14 + 1.5 * i, 0.34)
+    low = decay(eq(take("f:189778", 0.5, hit=i, semi=-8), ("lp", 220), ("bell", 60, 4, 1)), 0.3)
+    bolt = decay(take("f:386196", 0.4, hit=1, semi=-5 + i, tail=0.2), 0.28)
+    latch = decay(eq(take(["f:386206", "f:386203", "f:386207"][i], 0.2, semi=-5 + i, tail=0.08), ("hp", 300)), 0.16)
+    servo = vol(eq(take(SERVO[i], 0.5, at=0.2 + 0.25 * i, semi=-1 + i, tail=0.2), ("hp", 180), ("lp", 6000)), [(0, -8), (0.06, 0), (0.5, -28)])
+    vent = vol(eq(take("f:386371", 0.42, semi=-3 + i, tail=0.2), ("hp", 700), ("lp", 9000)), [(0, -6), (0.05, 0), (0.4, -32)])
+    return layer((slam, -2), (jaw, 0), (plate, -8, 2), (low, 0), (bolt, -1, 120), (latch, -4, 128), (servo, -6, 60), (vent, -11, 140))
+
+
+SPARK = ["f:215842", "f:215847", "f:215843"]
+
+
+@sound(-12.5, 3, 1.8, glue=1.6, drive=2)
+def solenoid(i, r):
+    spark = unit(decay(eq(take(SPARK[i], 0.09, semi=3 - i, tail=0.05), ("hp", 1900), ("high", 6000, 4)), 0.06))
+    bolt = vol(pew(2 * i, r, 0.27, 760 + 60 * i, 1.5, -3), [(0, 0), (0.16, 0), (0.55, -24)])
+    shaft = vol(pew(2 * i + 1, r, 0.2, 400 + 30 * i, 1.4, -7), [(0, 0), (0.14, 0), (0.5, -24)])
+    shot = unit(decay(eq(take("f:187767", 1.4, hit=i % 2, semi=-4 - 0.6 * i, tail=0.8, skip=0.02), ("lp", 700)), 1.0))
+    low = unit(decay(eq(take("f:251759", 1.2, semi=-4), ("lp", 300), ("bell", 54, 5, 1)), 1.0, 0.05))
+    barrel = unit(decay(eq(take(["f:194432", "f:375557", "f:194432"][i], 1.8, at=[0.3, 0.05, 0.3][i], semi=[-3, -2, -5][i], tail=0.8), ("hp", 180), ("lp", 7000)), 1.9))
+    roll = unit(decay(eq(take("f:189778", 1.6, hit=(i + 1) % 3, semi=-3, tail=0.9), ("hp", 200), ("lp", 4200)), 1.7))
+    ember = unit(vol(eq(take("f:386221", 0.42, at=0.05 + 0.08 * i, semi=4), ("hp", 3000)), [(0, -8), (0.03, 0), (0.4, -30)]))
+    pawl = unit(decay(eq(take("f:171510", 0.14, at=[4.0, 5.2, 7.0][i], semi=-8, tail=0.06), ("hp", 180), ("lp", 7500)), 0.12))
+    return layer((spark, -5), (bolt, 0, 3), (shaft, -1, 3), (shot, -8, 8), (low, -7, 8), (barrel, -23, 6), (roll, -15, 24), (ember, -22, 30), (pawl, -19, 290 + 20 * i))
