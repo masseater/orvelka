@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: ["2560x1440 high 0", "2560x1440 mid 0", "1920x1080 low 0", "1920x1080 mid 1"]
+        what: ["1920x1080 mid 1 0", "1920x1080 mid 0.7 0", "1920x1080 mid 0.5 1", "2560x1440 high 1 0", "1920x1080 mid 0.7 0 gl"]
     steps:
       - run: |
           git init -q me
@@ -30,7 +30,7 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: |
-          read -r size quality stage <<< "${{ matrix.what }}"
-          STAGE=$stage LIST=1 node me/weigh.mjs "全体" "$PWD/me/site" "$size" "$quality" 900 24
+          read -r size quality scale stage query <<< "${{ matrix.what }}"
+          QUERY=$query node me/ab.mjs "$PWD/me/site" was,first,now "$size" "$quality" "$scale" "$stage" 3
         env:
           CHANNEL: chrome
