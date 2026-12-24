@@ -43,7 +43,7 @@ async function inflate(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
 
-export async function open(file: Uint8Array): Promise<{ head: Head; body: Uint8Array }> {
+async function open(file: Uint8Array): Promise<{ head: Head; body: Uint8Array }> {
   await MeshoptDecoder.ready;
   const raw = await inflate(file);
   const size = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true);
@@ -61,7 +61,7 @@ const indices = (body: Uint8Array, l: Lump): Uint32Array => {
   return new Uint32Array(out.buffer);
 };
 
-export function geometryOf(head: Head, body: Uint8Array, l: Lump, sheet: Sheet = layout(head.stickers)): BufferGeometry {
+function geometryOf(head: Head, body: Uint8Array, l: Lump, sheet: Sheet): BufferGeometry {
   const v = vertices(body, l);
   const d = new DataView(v.buffer);
   const n = l.verts;
@@ -124,6 +124,12 @@ export function solidOf(head: Head, body: Uint8Array): BufferGeometry {
   g.setAttribute("position", new BufferAttribute(position, 3));
   g.setIndex(new BufferAttribute(indices(body, l), 1));
   return g;
+}
+
+export async function levelsOf(file: Uint8Array): Promise<BufferGeometry[]> {
+  const { head, body } = await open(file);
+  const sheet = layout(head.stickers);
+  return head.levels.map((l) => geometryOf(head, body, l, sheet));
 }
 
 export async function unpack(file: Uint8Array): Promise<MechModel> {

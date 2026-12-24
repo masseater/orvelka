@@ -1,6 +1,6 @@
 import { fileOf } from "../files.ts";
 import type { MechModel } from "./build.ts";
-import { geometryOf, open, unpack } from "./pack.ts";
+import { fineHull, hull } from "./hull.ts";
 
 const PACKED = ["halyard", "cutwater", "bollard", "kedge", "fresnel", "fid", "sextant", "harpoon", "fender", "foghorn", "limpet", "semaphore", "ballast", "skipjack", "outrigger"];
 
@@ -26,7 +26,7 @@ const once = (list: Record<string, Promise<void>>, id: string, run: () => Promis
 }));
 
 export const load = (id: string, force = false): Promise<void> => (!force && !PACKED.includes(id) ? Promise.resolve() : once(near, id, async () => {
-  done[id] = await unpack(await read(`${id}.bin`));
+  done[id] = await hull(await read(`${id}.bin`));
   packed.add(id);
 }));
 
@@ -41,8 +41,7 @@ export async function refine(id: string): Promise<void> {
   await load(id);
   const m = mechOf(id);
   if (packed.has(id)) await once(fine, id, async () => {
-    const { head, body } = await open(await read(`${id}.fine.bin`));
-    m.levels.unshift(...head.levels.map((l) => geometryOf(head, body, l)));
+    m.levels.unshift(...await fineHull(await read(`${id}.fine.bin`)));
   });
 }
 

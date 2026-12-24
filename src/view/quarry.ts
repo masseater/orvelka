@@ -1,3 +1,4 @@
+import { errand } from "../errand.ts";
 import type { Stage } from "../sim/stage.ts";
 import { type Rock, type Slabs, cut, unpack } from "./slabs.ts";
 
@@ -10,25 +11,13 @@ export function rockOf(stage: Stage): Rock {
   return r;
 }
 
-const send = (id: string): Promise<Slabs> => new Promise((done, fail) => {
-  const w = new Worker(new URL("./quarry.worker.ts", import.meta.url), { type: "module" });
-  w.onmessage = ({ data }: MessageEvent<Slabs>) => {
-    done(data);
-    w.terminate();
-  };
-  w.onerror = (e) => {
-    e.preventDefault();
-    fail(new Error(`stage ${id}: ${e.message}`));
-    w.terminate();
-  };
-  w.postMessage(id);
-});
+const send = (stage: Stage): Promise<Rock> => errand<Slabs, Rock>(() => new Worker(new URL("./quarry.worker.ts", import.meta.url), { type: "module" }), stage.id, unpack, () => cut(stage));
 
 export function quarry(stage: Stage): Promise<void> {
   if (ready.has(stage.id) || typeof Worker === "undefined") return Promise.resolve();
   let p = coming.get(stage.id);
   if (!p) {
-    p = send(stage.id).then((s) => void (ready.has(stage.id) || ready.set(stage.id, unpack(s)))).catch((e: unknown) => console.warn(e)).finally(() => coming.delete(stage.id));
+    p = send(stage).then((rock) => void (ready.has(stage.id) || ready.set(stage.id, rock))).finally(() => coming.delete(stage.id));
     coming.set(stage.id, p);
   }
   return p;

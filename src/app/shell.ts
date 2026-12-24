@@ -282,12 +282,7 @@ export class Shell implements App {
     let done = 0;
     const step = (): void => bar.style.setProperty("--v", `${((done++ + 0.4) / (list.length * (fine ? 2 : 1) + 2.4)) * 100}%`);
     step();
-    for (const i of list) {
-      await this.foundry.make(i);
-      step();
-    }
-    await ground;
-    step();
+    await Promise.all([ground.then(step), ...list.map((i) => this.foundry.make(i).then(step))]);
     if (fine) await Promise.all(list.map((i) => this.foundry.sharpen(i).then(step)));
     const paint = (): Promise<void> => new Promise((r) => setTimeout(r, 20));
     await paint();

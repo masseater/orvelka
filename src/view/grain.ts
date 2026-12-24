@@ -12,20 +12,39 @@ function lattice(seed: number, n: number): Float32Array {
   return out;
 }
 
-function value(l: Float32Array, n: number, u: number, v: number): number {
-  const x = u * n, y = v * n;
-  const i = Math.floor(x), j = Math.floor(y);
-  const a = x - i, b = y - j;
-  const p = a * a * a * (a * (a * 6 - 15) + 10), q = b * b * b * (b * (b * 6 - 15) + 10);
-  const at = (c: number, d: number): number => l[(((d % n) + n) % n) * n + (((c % n) + n) % n)]!;
-  return (at(i, j) * (1 - p) + at(i + 1, j) * p) * (1 - q) + (at(i, j + 1) * (1 - p) + at(i + 1, j + 1) * p) * q;
+function rungs(n: number): { near: Int32Array; next: Int32Array; mix: Float64Array } {
+  const near = new Int32Array(SIZE), next = new Int32Array(SIZE), mix = new Float64Array(SIZE);
+  for (let k = 0; k < SIZE; k++) {
+    const x = (k / SIZE) * n;
+    const i = Math.floor(x);
+    const a = x - i;
+    near[k] = i;
+    next[k] = (i + 1) % n;
+    mix[k] = a * a * a * (a * (a * 6 - 15) + 10);
+  }
+  return { near, next, mix };
 }
 
-const fractal = (seed: number, from: number, octaves: number, fade = 0.5): ((u: number, v: number) => number) => {
-  const layers = Array.from({ length: octaves }, (_, k) => ({ n: from << k, l: lattice(seed + k * 77, from << k), w: fade ** k }));
-  const sum = layers.reduce((a, o) => a + o.w, 0);
-  return (u, v) => layers.reduce((a, o) => a + value(o.l, o.n, u, v) * o.w, 0) / sum;
-};
+function fractal(seed: number, from: number, octaves: number, fade = 0.5): Float32Array {
+  const sums = new Float64Array(SIZE * SIZE);
+  let all = 0;
+  for (let k = 0; k < octaves; k++) {
+    const n = from << k, w = fade ** k;
+    const l = lattice(seed + k * 77, n);
+    const { near, next, mix } = rungs(n);
+    all += w;
+    for (let y = 0, o = 0; y < SIZE; y++) {
+      const top = near[y]! * n, foot = next[y]! * n, q = mix[y]!;
+      for (let x = 0; x < SIZE; x++, o++) {
+        const i = near[x]!, j = next[x]!, p = mix[x]!;
+        sums[o]! += ((l[top + i]! * (1 - p) + l[top + j]! * p) * (1 - q) + (l[foot + i]! * (1 - p) + l[foot + j]! * p) * q) * w;
+      }
+    }
+  }
+  const out = new Float32Array(sums.length);
+  for (let i = 0; i < out.length; i++) out[i] = sums[i]! / all;
+  return out;
+}
 
 const spread = (d: Float32Array): void => {
   let lo = Infinity, hi = -Infinity;
@@ -39,14 +58,7 @@ const spread = (d: Float32Array): void => {
 let made: Texture | null = null;
 export function grainTexture(): Texture {
   if (made) return made;
-  const cloud = new Float32Array(SIZE * SIZE), fine = new Float32Array(SIZE * SIZE), chip = new Float32Array(SIZE * SIZE), hair = new Float32Array(SIZE * SIZE);
-  const a = fractal(11, 4, 5), b = fractal(23, 48, 3, 0.7), c = fractal(37, 9, 6, 0.72);
-  for (let y = 0, i = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++, i++) {
-    const u = x / SIZE, v = y / SIZE;
-    cloud[i] = a(u, v);
-    fine[i] = b(u, v);
-    chip[i] = c(u, v);
-  }
+  const cloud = fractal(11, 4, 5), fine = fractal(23, 48, 3, 0.7), chip = fractal(37, 9, 6, 0.72), hair = new Float32Array(SIZE * SIZE);
   let s = 5;
   const rnd = (): number => {
     s = (Math.imul(s, 1664525) + 1013904223) | 0;

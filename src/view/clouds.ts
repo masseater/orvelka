@@ -4,7 +4,8 @@ import { type Air, type V, flame } from "./air.ts";
 import { type Batch, billboard, elapse } from "./batch.ts";
 import { type F1, type F2, type F3, type F4, f1, f2, f3, f4 } from "./node.ts";
 import type { Peek } from "./peek.ts";
-import { FRAMES, plumeSheets } from "./plume.ts";
+import { plumeSheets } from "./plume.ts";
+import { FRAMES } from "./unroll.ts";
 
 export interface PuffOptions {
   at: V;
