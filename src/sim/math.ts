@@ -49,7 +49,6 @@ export function atan2(y: number, x: number): number {
 
 export const clamp = (v: number, lo: number, hi: number): number =>
   v < lo ? lo : v > hi ? hi : v;
-export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 export const len2 = (x: number, z: number): number => Math.sqrt(x * x + z * z);
 export const len3 = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
 

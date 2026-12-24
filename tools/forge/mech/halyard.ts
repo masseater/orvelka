@@ -739,7 +739,6 @@ export function wingSail(b: Blueprint): void {
 export default function halyard(): Blueprint {
   const b = new Blueprint("halyard", 18.6, HALYARD);
   b.ease = [1.3, 1.7];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 9.4, 0]);
   b.joint("waist", "pelvis", [0, 0.9, 0]);
   b.joint("chest", "waist", [0, 1.1, 0]);

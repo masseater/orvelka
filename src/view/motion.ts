@@ -23,8 +23,6 @@ import { type Playing, present } from "./shows.ts";
 import { type Blow, type Ctx, type Entry, type Plan, add, stance } from "./stance.ts";
 import { MIGHT, type Tool } from "./strike.ts";
 
-export type { FootMark } from "./foot.ts";
-
 const BOTH = ["L", "R"] as const;
 const DT = 1 / 60;
 const FIELDS = 8;
@@ -39,7 +37,7 @@ const HIPS = set("py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "sp
 const LENGTH = set("py", "pz", "px", "Lx", "Lz", "Rx", "Rz");
 const ROUND = set("tumble", "spin", "twirl", "cart");
 
-export interface Shot extends Base {
+interface Shot extends Base {
   bones: Float32Array;
   heat: number;
 }

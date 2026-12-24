@@ -1,6 +1,6 @@
 import type { Heft } from "./lead.ts";
 import type { Key } from "./keys.ts";
-import { type Leg, type Part, armL, armR, feet, legs } from "./pose.ts";
+import { type Part, armL, armR, feet, legs } from "./pose.ts";
 import { over } from "./stance.ts";
 
 export type Brace = "none" | "brace" | "wide" | "kneel" | "charge" | "leap" | "stand";
@@ -392,5 +392,3 @@ export function actOf(id: string, weapon: string): Act {
   for (let n = id; n.includes("."); n = n.slice(0, n.lastIndexOf("."))) if (ACTS[n]) return ACTS[n];
   return KIND[weapon === "melee" ? "melee" : "shot"]!;
 }
-
-export const airborne = (b: Brace): readonly [Leg, Leg] | null => (b === "none" ? null : [[BRACES[b].air.Lh!, BRACES[b].air.Lb!], [BRACES[b].air.Rh!, BRACES[b].air.Rb!]]);

@@ -1,11 +1,18 @@
 import { DEG } from "../sim/math.ts";
 import * as cam from "./cameras.ts";
 import { SYSTEM } from "./rules.ts";
-import { type ActionDef, type MeleeDef, type MeleeStage, type MoveKey, type ShotSpec, type Spawn, shot, spread, stage, swing } from "./moves.ts";
+import { type ActionDef, type MeleeDef, type MeleeStage, type MoveKey, type Route, type ShotSpec, type Spawn, shot, spread, stage, swing } from "./moves.ts";
 
 type Blow = Partial<MeleeStage> & Pick<MeleeStage, "dmg">;
 
 export const STRINGS: readonly MoveKey[] = ["melee.n", "melee.s"];
+export const FREELY: readonly Route[] = [
+  ["main", "fire", ["sub", "spShot", "spMelee"]],
+  ["sub", "fire", ["main", "spShot", "spMelee"]],
+  ["spShot", "fire", ["main", "sub", "spMelee"]],
+  ["spMelee", "start", ["melee", "step"]],
+  ["spMelee", "fire", ["main", "sub", "spShot"]],
+];
 
 export const flurry = (id: string, label: string, help: string, blows: number, blow: Blow, last: Blow, o: Partial<MeleeDef> = {}): MeleeDef => swing(id, label, [
   ...spread(blows, (i) => stage({ start: 7, active: 3, total: 30, corr: 0.035, down: 0.05, lunge: 0.8, launch: [0.1, 0], camera: cam.rally(i), ...blow })),

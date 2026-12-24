@@ -1,6 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
 import { HARD, KIND, M, above, aim, archFender, bell, bellows, below, between, blades, bolt, bolts, chain, cord, eyebolt, fromFront, fromSide, fromTop, hand, hose, hub, lay, louver, mooringRing, mushroom, piston } from "../kit.ts";
-import { nut as hexNut, tracer, wrapped } from "../joinery.ts";
+import { hexNut, tracer, wrapped } from "../joinery.ts";
 import { type Knot, type Slice, type Solid, type V2, type V3, add, around, ball, box, circle, cut, cut2, cyl, deg, extrude, groove, grow, half, lathe, limb, loft, meet, mirrored, move, none, only, paint, plate, poly, prism, rect, ring, shell, sink, spin, sym, tint, tube, turn, views, weld } from "../sdf.ts";
 import { turnZ, turned } from "../turnery.ts";
 
@@ -24,7 +24,6 @@ export const BOLLARD = {
 
 export default function bollard(): Blueprint {
   const b = new Blueprint("bollard", 16.2, BOLLARD);
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 7.3, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 0.9, 0]);

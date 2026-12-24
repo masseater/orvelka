@@ -1,7 +1,7 @@
 import { ST, type Fighter } from "../sim/state.ts";
 import type { Footing } from "./foot.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
-import { type Channel, type Leg, type Part, type Pose, type Scene, type Style, armL, armR, feet, legs } from "./pose.ts";
+import { type Channel, type Leg, type Part, type Pose, type Style, armL, armR, feet, legs } from "./pose.ts";
 
 export interface Blow {
   ahead: number;
@@ -518,5 +518,3 @@ export function stance(p: Pose, c: Ctx): Plan {
     }
   }
 }
-
-export const scene = (s: Style, n: Scene): Part => s.poses[n];

@@ -51,7 +51,6 @@ const ITEMS: Record<string, Item> = {
 
 export default function munition(): Blueprint {
   const b = new Blueprint("munition", 1, CUTWATER);
-  b.joint("root", null, [0, 0, 0]);
   b.loose = {};
   b.ease = [1, 0.35];
   for (const [name, [palette, make, level]] of Object.entries(ITEMS)) {

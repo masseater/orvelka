@@ -1,3 +1,4 @@
+import { cross, sub as less } from "../../src/mech/vec.ts";
 import { type Form, type Rib, type Ribbed, glide, pin, plank } from "./form.ts";
 import { M } from "./kit.ts";
 import { type Knot, type Slice, type Solid, type Stop, type V2, type V3, add, apart, box, cyl, extrude, fine, flip, loft, move, ngon, paint, patch, pose, rect, tube, turn } from "./sdf.ts";
@@ -6,11 +7,10 @@ import { TAU, mix, run, step, turned, unit } from "./turnery.ts";
 const { steel, rubber, trim: brass, dark, gun, rope: cord } = M;
 
 export type Along = number | ((y: number) => number);
-export const cross = (a: V3, c: V3): V3 => [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]];
-export const less = (a: V3, c: V3): V3 => [a[0] - c[0], a[1] - c[1], a[2] - c[2]];
+export { cross, less };
 export const spread = (y0: number, y1: number, n: number): number[] => Array.from({ length: n + 1 }, (_, i) => mix(y0, y1, i / n));
 export const both = (s: Solid): Solid => add(s, flip(s));
-export const rivets = (f: Form, list: readonly V2[], out: number, r = 0.032): Solid => add(...list.map(([y, a]) => pin(f, nut(r), y, a, out)));
+export const rivets = (f: Form, list: readonly V2[], out: number, r = 0.032): Solid => add(...list.map(([y, a]) => pin(f, hexNut(r), y, a, out)));
 export const level = (y: number, a0: number, a1: number, n: number): V2[] => Array.from({ length: n }, (_, i): V2 => [y, mix(a0, a1, (i + 0.5) / n)]);
 export const panel = (f: Ribbed, ys: readonly number[], a0: number, a1: number, coat: number, out: Along = 0.07, t = 0.1, c = 0.025): Solid => {
   const mids: [number, number][] = [];
@@ -30,7 +30,7 @@ export const whip = (r: number, w: number, turns: number, coat: number = cord): 
   const far = turned([[r * 0.9, -w / 2], [r + 0.036, -w / 2], [r + 0.036, w / 2], [r * 0.9, w / 2]], coat);
   return apart(near, far, far);
 };
-export const nut = (r: number): Solid => fine(paint(extrude(ngon(6, r), "y", -0.012, r * 0.55), steel), 0);
+export const hexNut = (r: number): Solid => fine(paint(extrude(ngon(6, r), "y", -0.012, r * 0.55), steel), 0);
 export interface Rail {
   at(t: number): V3;
   dir(t: number): V3;

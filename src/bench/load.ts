@@ -13,7 +13,7 @@ import { plumes } from "../view/plume.ts";
 
 const middle = (list: number[]): number => Number(list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)]!.toFixed(2));
 
-export async function load(q: URLSearchParams): Promise<void> {
+export async function weigh(q: URLSearchParams): Promise<void> {
   const num = (k: string, v: number): number => Number(q.get(k) ?? v);
   const list = (q.get("p") ?? "0,1,2,3").split(",").map(Number);
   const [cw, ch, from, every, count] = [num("cw", 1280), num("ch", 720), num("from", 200), num("every", 60), num("n", 16)];

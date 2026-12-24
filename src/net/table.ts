@@ -23,7 +23,7 @@ export interface Member {
   heard: number;
 }
 
-export interface Seat {
+interface Seat {
   no: number | null;
   hand: number;
   ready: boolean;
@@ -79,7 +79,7 @@ const crewOk = (v: unknown): v is number[] => four(v) && v.every((m) => orAny(m,
 
 const open = (t: Table, seat: number): boolean => !(t.rule.duel && seat % 2);
 const vacate = (q: Seat): Seat => Object.assign(q, { no: null, hand: 0, ready: false });
-export const seatOf = (t: Table, no: number, hand: number): number => t.seats.findIndex((q) => q.no === no && q.hand === hand);
+export const seatIn = (t: Table, no: number, hand: number): number => t.seats.findIndex((q) => q.no === no && q.hand === hand);
 
 export function openTable(id: string, name: string, hands: readonly Slot[]): Table {
   const t: Table = {
@@ -93,8 +93,8 @@ export function openTable(id: string, name: string, hands: readonly Slot[]): Tab
 function arrange(t: Table): void {
   t.seats.forEach((q, n) => open(t, n) || vacate(q));
   for (const m of t.members) m.hands.forEach((h, hand) => {
-    if (h.rests || seatOf(t, m.no, hand) >= 0) return;
-    const mate = seatOf(t, m.no, 1 - hand);
+    if (h.rests || seatIn(t, m.no, hand) >= 0) return;
+    const mate = seatIn(t, m.no, 1 - hand);
     const free = [...(mate < 0 ? [] : [mate ^ 1]), 0, 2, 1, 3].find((n) => open(t, n) && t.seats[n]!.no === null);
     if (free !== undefined) Object.assign(t.seats[free]!, { no: m.no, hand, ready: false });
   });
@@ -139,7 +139,7 @@ export function closeBout(t: Table, verdict: Verdict | null, random: () => numbe
 }
 
 function deal(t: Table, random: () => number): void {
-  const due = t.members.flatMap((m) => m.hands.flatMap((h, hand) => (h.rests ? [] : [{ no: m.no, hand, turn: Number(seatOf(t, m.no, hand) >= 0) + random() }]))).sort((a, b) => a.turn - b.turn);
+  const due = t.members.flatMap((m) => m.hands.flatMap((h, hand) => (h.rests ? [] : [{ no: m.no, hand, turn: Number(seatIn(t, m.no, hand) >= 0) + random() }]))).sort((a, b) => a.turn - b.turn);
   const places = SEATS.filter((n) => open(t, n)).map((n) => ({ n, lot: random() })).sort((a, b) => a.lot - b.lot);
   t.seats.forEach(vacate);
   places.forEach(({ n }, i) => due[i] && Object.assign(t.seats[n]!, { no: due[i].no, hand: due[i].hand }));
@@ -176,7 +176,7 @@ function obey(t: Table, m: Member, wish: Wish, host: number): boolean {
   }
   if (wish.do === "rule") return m.no === host && revise(t, wish.rule);
   const hand = whole(wish.hand, m.hands.length) ? m.hands[wish.hand]! : null;
-  const at = hand ? seatOf(t, m.no, wish.hand) : -1;
+  const at = hand ? seatIn(t, m.no, wish.hand) : -1;
   if (!hand || t.seats[at]?.ready) return false;
   if (wish.do === "pick") {
     if (!slotOk(wish.pick)) return false;

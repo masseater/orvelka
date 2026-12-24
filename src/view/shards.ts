@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshStandardNodeMaterial, Quaternion, Vector3 } from "three/webgpu";
 import { attribute, float, floor, fract, mix, positionGeometry, smoothstep, texture, vec2, vec3 } from "three/tsl";
 import type { V } from "./air.ts";
+import { elapse } from "./batch.ts";
 import { grainTexture } from "./grain.ts";
 import { f1, f3, f4 } from "./node.ts";
 
@@ -167,14 +168,7 @@ export class Shards {
   }
 
   tick(trail: (at: V, k: number, hot: number) => void): void {
-    let n = 0;
-    for (const s of this.list) {
-      if (s.delay > 0) {
-        s.delay--;
-        this.list[n++] = s;
-        continue;
-      }
-      if (++s.age >= s.life) continue;
+    elapse(this.list, (s) => {
       s.hot *= 0.955;
       if (!s.rest) {
         s.vx *= 0.985; s.vz *= 0.985;
@@ -197,9 +191,7 @@ export class Shards {
         }
         if (s.smoky && s.age < 34 && s.age % 2 === 0) trail([s.x, s.y, s.z], 1 - s.age / 40, s.hot);
       }
-      this.list[n++] = s;
-    }
-    this.list.length = n;
+    });
   }
 
   write(alpha: number): void {

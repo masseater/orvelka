@@ -3,7 +3,6 @@ export const SALT = "#f1e9da";
 export const GOLD = "#f2a900";
 export const SEA = "#6fc3a6";
 export const ROSE = "#d12a52";
-export const RUST = "#9c4a30";
 export const ALERT = "#ff4b5c";
 export const NEAR = "#8be35a";
 export const SIDE = ["#35d3e6", "#ff4a66"] as const;

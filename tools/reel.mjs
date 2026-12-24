@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { launch } from "./browser.mjs";
+import { steady, taped } from "./tape.mjs";
 const [out, w, h, query, from, to, every = "2"] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const sounding = from === "sound";
@@ -8,24 +9,8 @@ const browser = await launch(["--autoplay-policy=no-user-gesture-required"]);
 const page = await browser.newPage({ viewport: { width: +w, height: +h } });
 page.on("pageerror", (e) => console.log("pageerror", String(e.stack ?? e).slice(0, 500)));
 page.on("console", (m) => m.type() === "error" && console.log("error", m.text().slice(0, 300)));
-await page.addInitScript(([frames, sounding]) => {
-  let s = 0x2f6e2b1;
-  Math.random = () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  if (!sounding) return;
-  window.AudioContext = class extends OfflineAudioContext {
-    constructor() {
-      super(2, Math.ceil((frames / 60) * 48000), 48000);
-      window.tape = this;
-    }
-    get state() { return "running"; }
-    resume() { return window.rolling ? super.resume() : Promise.resolve(); }
-  };
-}, [+to, sounding]);
+await page.addInitScript(steady);
+if (sounding) await page.addInitScript(taped, +to);
 await page.goto(`${process.env.URL ?? "http://localhost:5199/"}?manual&${query}`);
 await page.waitForFunction(() => window.orvelka?.match, null, { timeout: 100000 });
 if (sounding) {

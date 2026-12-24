@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { launch } from "./browser.mjs";
+import { steady, taped } from "./tape.mjs";
 
 const [out, machines, stage = "0", seed = "7", frames = "5400"] = process.argv.slice(2);
 const { URL: base = "http://localhost:5199/", DROP = "", MIX = "0.8,0.55" } = process.env;
@@ -9,23 +10,8 @@ const browser = await launch(["--autoplay-policy=no-user-gesture-required"]);
 const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
 page.on("pageerror", (e) => console.log(e.stack ?? String(e)));
 await page.route("**/bout.html", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><title>bout</title>" }));
-await page.addInitScript((length) => {
-  let s = 0x2f6e2b1;
-  Math.random = () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  window.AudioContext = class extends OfflineAudioContext {
-    constructor() {
-      super(2, Math.ceil((length / 60) * 48000), 48000);
-      window.tape = this;
-    }
-    get state() { return "running"; }
-    resume() { return window.rolling ? super.resume() : Promise.resolve(); }
-  };
-}, +frames);
+await page.addInitScript(steady);
+await page.addInitScript(taped, +frames);
 await page.goto(`${base}bout.html`);
 const got = await page.evaluate(async ({ crew, stage, seed, frames, sfx, music, drop }) => {
   const [{ Sound }, { ST, createWorld }, { stepWorld }, { Cpu }, { threatsTo }] = await Promise.all(["audio/sound", "sim/state", "sim/world", "ai/cpu", "ui/threats"].map((k) => import(`/src/${k}.ts`)));

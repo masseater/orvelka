@@ -27,7 +27,6 @@ export const SEXTANT = {
 
 export default function sextant(): Blueprint {
   const b = new Blueprint("sextant", 20.4, SEXTANT);
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 10.197, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 1.05, 0]);

@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import type { Sheet } from "./sheet.ts";
-import { type Poly, type V3, bake, fittings, reseed } from "./poly.ts";
+import { type Baked, type Poly, type V3, bake, fittings, reseed } from "./poly.ts";
 
 export const MAT = {
   main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, brass: 9, mark: 10, gun: 11, edge: 12, deep: 13, print: 14,
@@ -73,12 +73,17 @@ export interface AddOptions {
   both?: boolean;
 }
 
+function placed(poly: Poly, o: AddOptions): Poly {
+  if (!o.rot && !o.at) return poly;
+  const q = poly.clone();
+  if (o.rot) q.turn(...o.rot);
+  if (o.at) q.move(...o.at);
+  return q;
+}
+
 export class Builder {
   bones: BoneDef[] = [];
-  nozzles: Nozzle[] = [];
-  muzzles: Record<string, { bone: string; at: V3 }> = {};
   parts: PartInfo[] = [];
-  props: Record<string, BufferGeometry> = {};
   private pos: number[] = [];
   private nor: number[] = [];
   private info: number[] = [];
@@ -93,47 +98,22 @@ export class Builder {
     this.bones.push({ name, parent, at });
   }
 
-  pair(name: string, parent: string, at: V3): void {
-    const has = this.bones.some((b) => b.name === `${parent}L`);
-    this.joint(`${name}L`, has ? `${parent}L` : parent, at);
-    this.joint(`${name}R`, has ? `${parent}R` : parent, [-at[0], at[1], at[2]]);
-  }
-
   private put(bone: string, poly: Poly, o: AddOptions, armor: boolean): void {
     const bi = this.bones.findIndex((b) => b.name === bone);
     if (bi < 0) throw new Error(`bone ${bone}`);
     const from = this.pos.length / 3;
-    this.append(poly, o);
+    this.append(bake(placed(poly, o), o.bevel ?? 0.045));
     const to = this.pos.length / 3;
     for (let i = from; i < to; i++) this.bone.push(bi);
     this.parts.push({ bone, name: o.name ?? "", armor, from, to });
     if (!armor) return;
-    this.fit(poly, o);
+    this.append(fittings(placed(poly, o), { stud: MAT.steel, print: MAT.print }));
     const end = this.pos.length / 3;
     for (let i = to; i < end; i++) this.bone.push(bi);
     if (end > to) this.parts.push({ bone, name: "fitting", armor: false, from: to, to: end });
   }
 
-  private fit(poly: Poly, o: AddOptions): void {
-    const q = o.rot || o.at ? poly.clone() : poly;
-    if (o.rot) q.turn(o.rot[0], o.rot[1], o.rot[2]);
-    if (o.at) q.move(o.at[0], o.at[1], o.at[2]);
-    const b = fittings(q, { stud: MAT.steel, print: MAT.print });
-    const base = this.pos.length / 3;
-    for (const v of b.pos) this.pos.push(v);
-    for (const v of b.nor) this.nor.push(v);
-    for (const v of b.info) this.info.push(v);
-    for (const v of b.idx) this.idx.push(v + base);
-  }
-
-  private append(poly: Poly, o: AddOptions): void {
-    let q = poly;
-    if (o.rot || o.at) {
-      q = poly.clone();
-      if (o.rot) q.turn(o.rot[0], o.rot[1], o.rot[2]);
-      if (o.at) q.move(o.at[0], o.at[1], o.at[2]);
-    }
-    const b = bake(q, o.bevel ?? 0.045);
+  private append(b: Baked): void {
     const base = this.pos.length / 3;
     for (const v of b.pos) this.pos.push(v);
     for (const v of b.nor) this.nor.push(v);
@@ -147,59 +127,6 @@ export class Builder {
 
   frame(bone: string, poly: Poly, o: AddOptions = {}): void {
     this.put(bone, poly, o, false);
-  }
-
-  sides(bone: string, make: (s: 1 | -1) => Poly, o: AddOptions = {}, armor = true): void {
-    for (const s of [1, -1] as const) {
-      let p = make(s);
-      if (o.rot) p.turn(o.rot[0], o.rot[1], o.rot[2]);
-      if (o.at) p.move(o.at[0], o.at[1], o.at[2]);
-      if (s < 0) p = p.mirror();
-      const name = this.bones.some((b) => b.name === `${bone}L`) ? `${bone}${s > 0 ? "L" : "R"}` : bone;
-      this.put(name, p, { bevel: o.bevel, name: o.name }, armor);
-    }
-  }
-
-  grow(bone: string, k: V3): void {
-    const at = this.bones.findIndex((b) => b.name === bone);
-    this.bone.forEach((b, i) => {
-      if (b !== at) return;
-      for (const q of [0, 1, 2] as const) this.pos[i * 3 + q]! *= k[q];
-    });
-  }
-
-  reshape(form: Record<string, V3>): void {
-    const of = (name: string): V3 => form[name] ?? (/[LR]$/.test(name) ? form[name.slice(0, -1)] : undefined) ?? [1, 1, 1];
-    const by = (v: V3, k: V3): V3 => [v[0] * k[0], v[1] * k[1], v[2] * k[2]];
-    const drop = (): number => ["hipL", "kneeL", "ankleL"].reduce((s, n) => s + this.bones.find((b) => b.name === n)!.at[1], 0);
-    const was = drop();
-    for (const [i, b] of this.bone.entries()) {
-      const k = of(this.bones[b]!.name);
-      const n = new Vector3(this.nor[i * 3]! / k[0], this.nor[i * 3 + 1]! / k[1], this.nor[i * 3 + 2]! / k[2]).normalize();
-      for (const q of [0, 1, 2] as const) {
-        this.pos[i * 3 + q]! *= k[q];
-        this.nor[i * 3 + q] = n.getComponent(q);
-      }
-    }
-    for (const b of this.bones) if (b.parent) b.at = by(b.at, of(b.parent));
-    const pelvis = this.bones.find((b) => b.name === "pelvis")!;
-    pelvis.at = [pelvis.at[0], pelvis.at[1] + was - drop(), pelvis.at[2]];
-    for (const n of this.nozzles) n.at = by(n.at, of(n.bone));
-    for (const m of Object.values(this.muzzles)) m.at = by(m.at, of(m.bone));
-  }
-
-  nozzle(bone: string, at: V3, dir: V3, r: number, group: Nozzle["group"]): void {
-    if (this.bones.some((b) => b.name === `${bone}L`)) {
-      this.nozzles.push({ bone: `${bone}L`, at, dir, r, group });
-      this.nozzles.push({ bone: `${bone}R`, at: [-at[0], at[1], at[2]], dir: [-dir[0], dir[1], dir[2]], r, group });
-    } else this.nozzles.push({ bone, at, dir, r, group });
-  }
-
-  prop(name: string, polys: { poly: Poly; bevel?: number }[]): void {
-    const b = new Builder(name, this.palette, 3);
-    b.joint("root", null, [0, 0, 0]);
-    for (const p of polys) b.armor("root", p.poly, { bevel: p.bevel });
-    this.props[name] = b.geometry();
   }
 
   geometry(): BufferGeometry {
@@ -262,10 +189,5 @@ export class Builder {
       out[i] = m;
     });
     return out;
-  }
-
-  finish(height: number): MechModel {
-    const geometry = this.geometry();
-    return { id: this.id, geometry, levels: [geometry], solid: geometry, sheet: null, bones: this.bones, nozzles: this.nozzles, muzzles: this.muzzles, parts: this.parts, props: this.props, height };
   }
 }

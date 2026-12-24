@@ -9,8 +9,6 @@ import { stepShots } from "./shots.ts";
 import { groundAt, pushOut } from "./stage.ts";
 import { ST, type Fighter, type World, alive, allyOf, bySlot, emit, loadAmmo, spec, stageOf } from "./state.ts";
 
-export { createWorld } from "./state.ts";
-
 function kill(w: World, slot: number): void {
   const f = bySlot(w, slot)!;
   const m = spec(f);

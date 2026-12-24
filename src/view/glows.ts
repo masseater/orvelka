@@ -1,7 +1,7 @@
 import type { Mesh, Vector3 } from "three/webgpu";
-import { abs, atan, cameraPosition, cameraWorldMatrix, clamp, cos, cross, float, floor, length, max, mix, normalize, positionGeometry, sin, smoothstep, texture, varying, vec2, vec3, vec4 } from "three/tsl";
+import { abs, atan, cameraPosition, clamp, cos, cross, float, floor, length, max, mix, normalize, smoothstep, texture, varying, vec2, vec3, vec4 } from "three/tsl";
 import type { Air, Sides, V } from "./air.ts";
-import { Batch, QUAD } from "./batch.ts";
+import { type Batch, billboard, elapse } from "./batch.ts";
 import { grainTexture } from "./grain.ts";
 import { type F1, type F4, either, either3, f1, f2, f3, f4, power } from "./node.ts";
 
@@ -46,13 +46,8 @@ export class Glows {
   private seed = 3;
 
   constructor(private readonly limit: number, air: Air, sides: Sides, order: number) {
-    const b = new Batch(limit, 4, QUAD.position, QUAD.index, order);
-    const [A, B, C, D] = [b.row(0), b.row(1), b.row(2), b.row(3)];
-    const q = positionGeometry.xy;
-    const world = cameraWorldMatrix as unknown as { element(i: number): F4 };
-    const [right, up] = [f3(world.element(0).xyz), f3(world.element(1).xyz)];
+    const { batch: b, rows: [A, B, C, D], axes: [right, up], corner: q, spin: [cr, sr] } = billboard(limit, order);
     const kind = f1(floor(C.x.add(0.5)));
-    const [cr, sr] = [cos(C.y), sin(C.y)];
     const rx = q.x.mul(cr).sub(q.y.mul(sr));
     const ry = q.x.mul(sr).add(q.y.mul(cr));
     const facing = f3(right.mul(rx).add(up.mul(ry)).mul(A.w));
@@ -115,14 +110,7 @@ export class Glows {
   }
 
   tick(): void {
-    let n = 0;
-    for (const s of this.list) {
-      if (s.delay > 0) {
-        s.delay--;
-        this.list[n++] = s;
-        continue;
-      }
-      if (++s.age >= s.life) continue;
+    elapse(this.list, (s) => {
       s.vx *= s.drag; s.vy = s.vy * s.drag - s.fall; s.vz *= s.drag;
       s.x += s.vx; s.y += s.vy; s.z += s.vz;
       if (s.y < s.floor + 0.1 && s.vy < 0) {
@@ -133,9 +121,7 @@ export class Glows {
       }
       s.roll += s.turn;
       s.size += s.grow * (1 - s.age / s.life) ** s.late;
-      this.list[n++] = s;
-    }
-    this.list.length = n;
+    });
   }
 
   write(alpha: number, eye: Vector3): void {

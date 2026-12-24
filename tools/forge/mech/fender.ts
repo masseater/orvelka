@@ -2,7 +2,7 @@ import { Blueprint } from "../blueprint.ts";
 import { type Girth, type Pad, cushion, form, glide, hem, hull, pin, skin, trail } from "../form.ts";
 import { HARD, KIND, M, aim, chain, cord, hand, squash } from "../kit.ts";
 import { type Slice, type Solid, type V3, add, apart, around, ball, box, cut2, cyl, extrude, fine, half, lathe, limb, loft, meet, move, paint, poly, rect, ring, scale, sym, tube, turn } from "../sdf.ts";
-import { type Dot, TAU, alongZ, cylm, screw, step, turnX, turnZ, turned, unit } from "../turnery.ts";
+import { type Dot, TAU, alongZ, cylm, gaiter, oval, screw, step, turnX, turnZ, turned, unit } from "../turnery.ts";
 
 const { main, second: white, accent: tyre, frame, steel, rubber, eye, heat, trim: tape, dark, gun, iron, extra: gel, more: lining, inner: slate, cloth: web, wood: ash, rope, lamp } = M;
 
@@ -30,7 +30,6 @@ export const FENDER = {
 export default function fender(): Blueprint {
   const b = new Blueprint("fender", 15.4, FENDER);
   b.ease = [1.3, 1.7];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 7.15, 0]);
   b.joint("waist", "pelvis", [0, 0.7, 0]);
   b.joint("chest", "waist", [0, 0.85, 0]);
@@ -339,11 +338,7 @@ function arm(b: Blueprint): void {
   b.frame("shoulder", add(
     paint(ball(0.62), rubber), paint(limb([{ y: -2.3, w: 0.3, f: 0.34, b: -0.34, c: 0.12, x: 0.12 }, { y: -0.2, w: 0.4, f: 0.42, b: -0.42, c: 0.14 }]), frame),
   ), { name: "bone" });
-  const fold = (r: number, y0: number, y1: number, n: number): Solid => turned([[0, y0], ...Array.from({ length: n }, (_, i): Dot[] => {
-    const h = (y1 - y0) / n, y = y0 + h * i;
-    return [[r - 0.09, y], [r, y + h * 0.3, 0.05], [r, y + h * 0.7, 0.05], [r - 0.09, y + h]];
-  }).flat(), [0, y1]], rubber);
-  b.armor("shoulder", move(fold(0.66, -1.62, -0.3, 6), 0.06, 0, 0), { mat: rubber, h: 0.022, name: "gaiter" });
+  b.armor("shoulder", move(gaiter(0.66, -1.62, -0.3, 6, 0.09), 0.06, 0, 0), { mat: rubber, h: 0.022, name: "gaiter" });
   const upper = form([{ y: -1.6, w: 0.68, f: 0.68, k: 0.68, x: 0.08 }, { y: -0.9, w: 0.72, f: 0.72, k: 0.72, x: 0.06 }, { y: -0.2, w: 0.66, f: 0.66, k: 0.66, x: 0.04 }]);
   const biceps = cushion(upper, { y: [-1.44, -0.4], from: 0.36, to: Math.PI - 0.2, high: 0.24, corner: 0.2 });
   b.armor("shoulder", quilt(biceps, false), { mat: main, h: 0.022, name: "biceps pad" });
@@ -429,13 +424,9 @@ function shin(b: Blueprint): void {
     fine(add(...[-2.525, -1.085].flatMap((y) => [-0.5, 0, 0.5].map((a) => pin(calf, screw(0.05), y, a, 0.25)))), 1),
   ), { h: 0.018, name: "push knee shelves" });
   b.armor("knee", add(paint(hull(calf, [-2.82, -2.7, -2.56], 0.05, 24), gel), paint(apart(skin(calf, { y: [-1.5, -1.36, -1.22], from: 0.86, to: TAU - 0.86, out: 0.02, t: 0.06, n: 20 }), skin(calf, { y: [-1.5, -1.36, -1.22], from: 0.86, to: TAU - 0.86, out: 0.03, t: 0.08, n: 20 }), skin(calf, { y: [-1.5, -1.22], from: 0.86, to: TAU - 0.86, out: 0.07, t: 0.12, n: 12 })), gel)), { mat: gel, h: 0.02, name: "boot bands" });
-  const cap = (at: number, z: number, w: number, d: number): Slice => ({ at, p: Array.from({ length: 6 }, (_, i): [number, number, number] => {
-    const a = (i / 5) * Math.PI;
-    return [Math.sin(a) * w, z + Math.cos(a) * d, 0];
-  }) });
   b.armor("knee", add(
-    paint(loft("y", [cap(-0.62, 0.98, 0.34, 0.16), cap(-0.5, 0.96, 0.52, 0.3), cap(-0.2, 0.92, 0.68, 0.4), cap(0.16, 0.92, 0.7, 0.42), cap(0.46, 0.96, 0.54, 0.34), cap(0.6, 1.0, 0.36, 0.2)], { mirror: "u", steps: 3, c: 0.04 }), gel),
-    paint(loft("y", [cap(-0.4, 1.12, 0.3, 0.2), cap(-0.26, 1.12, 0.42, 0.32), cap(0, 1.12, 0.46, 0.36), cap(0.22, 1.12, 0.4, 0.3), cap(0.36, 1.12, 0.28, 0.18)], { mirror: "u", steps: 3, c: 0.05 }), tyre),
+    paint(loft("y", [oval(-0.62, 0.98, 0.34, 0.16), oval(-0.5, 0.96, 0.52, 0.3), oval(-0.2, 0.92, 0.68, 0.4), oval(0.16, 0.92, 0.7, 0.42), oval(0.46, 0.96, 0.54, 0.34), oval(0.6, 1.0, 0.36, 0.2)], { mirror: "u", steps: 3, c: 0.04 }), gel),
+    paint(loft("y", [oval(-0.4, 1.12, 0.3, 0.2), oval(-0.26, 1.12, 0.42, 0.32), oval(0, 1.12, 0.46, 0.36), oval(0.22, 1.12, 0.4, 0.3), oval(0.36, 1.12, 0.28, 0.18)], { mirror: "u", steps: 3, c: 0.05 }), tyre),
   ), { mat: gel, h: 0.02, name: "knee guard" });
   b.frame("knee", add(
     fine(add(...[-2.69].flatMap((y) => Array.from({ length: 10 }, (_, i) => pin(calf, screw(0.045), y, 0.3 + (i / 10) * TAU, 0.05)))), 1),

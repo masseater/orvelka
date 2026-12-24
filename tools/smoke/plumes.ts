@@ -79,6 +79,11 @@ export function stir(f: Fluid, cell: number, power: number, rnd: () => number): 
 
 export const DOMAIN = 96;
 
+const lade = (f: Fluid, heat: number, dust: number) => (o: number, k: number): void => {
+  f.heat[o] = Math.max(f.heat[o]!, Math.min(1, k * heat));
+  f.dust[o] = Math.max(f.dust[o]!, Math.min(1, k * dust));
+};
+
 const cloud = (f: Fluid, rnd: () => number, count: number, near: number, spread: number, small: number, big: number, y: number, act: (o: number, k: number) => void): void => {
   const c = f.n / 2;
   const s = f.n / DOMAIN;
@@ -113,10 +118,7 @@ export const PLUMES: Record<string, Plume> = {
     feed(f, t, rnd) {
       const s = f.n / DOMAIN;
       if (t === 0) {
-        const lay = (o: number, k: number): void => {
-          f.heat[o] = Math.max(f.heat[o]!, Math.min(1, k * 2.4));
-          f.dust[o] = Math.max(f.dust[o]!, Math.min(1, k * 2.2));
-        };
+        const lay = lade(f, 2.4, 2.2);
         ball(f, f.n / 2, f.n * 0.43, f.n / 2, 9.5 * s, lay);
         cloud(f, rnd, 30, 10, 14, 2.6, 5.6, 0.43, lay);
         stir(f, 9 * s, 0.75 * s, rnd);
@@ -142,10 +144,7 @@ export const PLUMES: Record<string, Plume> = {
     feed(f, t, rnd) {
       const s = f.n / DOMAIN;
       if (t === 0) {
-        const lay = (o: number, k: number): void => {
-          f.heat[o] = Math.max(f.heat[o]!, Math.min(1, k * 2));
-          f.dust[o] = Math.max(f.dust[o]!, Math.min(1, k * 2.4));
-        };
+        const lay = lade(f, 2, 2.4);
         cloud(f, rnd, 40, 3, 17, 3, 7, 0.47, lay);
         stir(f, 9 * s, 0.6 * s, rnd);
         stir(f, 18 * s, 0.4 * s, rnd);
@@ -171,10 +170,7 @@ export const PLUMES: Record<string, Plume> = {
       const s = n / DOMAIN;
       f.push.fill(0);
       if (t === 0) {
-        const lay = (o: number, k: number): void => {
-          f.heat[o] = Math.max(f.heat[o]!, Math.min(1, k * 2));
-          f.dust[o] = Math.max(f.dust[o]!, Math.min(1, k * 2.2));
-        };
+        const lay = lade(f, 2, 2.2);
         for (let i = 0; i < 140; i++) {
           const a = ((i + rnd()) / 140) * 2 - 1;
           ball(f, n / 2 + a * n * 0.4, s * (2 + 4.5 * rnd() ** 2), n * 0.2 + s * (rnd() * 9 - 4.5), s * (2.2 + 3.2 * rnd() ** 1.5) * (1 - 0.35 * a * a), lay);

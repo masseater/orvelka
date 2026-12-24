@@ -1,6 +1,6 @@
 import type { Paint } from "../../src/mech/build.ts";
 import type { Blueprint } from "./blueprint.ts";
-import { type Shape, type Solid, type Spot, type V2, type V3, add, apart, around, ball, box, circle, compile, curve, cut, cyl, extrude, fine, flip, frameOf, groove, grow, half, lathe, limb, link, lobed, meet, move, paint, plate, poly, pose, prism, rect, ring, row, scale, sink, spin, sym, tint, tube, weld } from "./sdf.ts";
+import { type Shape, type Solid, type Spot, type V2, type V3, add, apart, around, ball, box, compile, curve, cut, cyl, extrude, fine, frameOf, gradient, groove, grow, half, lathe, limb, link, lobed, meet, move, paint, plate, poly, pose, prism, rect, ring, row, scale, sink, spin, sym, tint, tube, weld } from "./sdf.ts";
 
 export const M = {
   main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, dark: 9, glass: 10, gun: 11, inner: 12, lamp: 13, extra: 14, more: 15,
@@ -50,10 +50,6 @@ export const many = (make: (at: V3, i: number) => Solid, points: readonly V3[]):
 
 export const bolt = (r = 0.07, h = 0.05, mat: number = M.steel): Solid =>
   paint(cut(add(cyl(r * 1.35, -0.06, h * 0.35, "y", 0.012), extrude(hex(r), "y", -0.06, h, 0.014)), cyl(r * 0.42, h * 0.35, 1, "y")), mat);
-export const rivet = (r = 0.05, mat?: number): Solid => {
-  const s = meet(move(ball(r * 1.3), 0, -r * 0.75, 0), half(0, -1, 0, 0.08));
-  return mat === undefined ? s : paint(s, mat);
-};
 const hex = (r: number): Shape => poly([0, 1, 2, 3, 4, 5].map((i) => [Math.cos((i * Math.PI) / 3) * r, Math.sin((i * Math.PI) / 3) * r] as V2));
 
 export const bolts = (n: V3, points: readonly V3[], r = 0.07, h = 0.05, mat: number = M.steel): Solid => many((p) => aim(bolt(r, h, mat), n, p), points);
@@ -149,10 +145,6 @@ export function hatch(w: number, h: number, o: { mat?: number; dog?: number; whe
   });
   const wheel = add(ring(w * 0.42, 0.03, "z"), around(move(box(w * 0.21, 0.022, 0.018), w * 0.21, 0, 0), "z", 4), cyl(0.055, -0.14, 0.04, "z", 0.01));
   return add(paint(door, mat), paint(add(...dogs), o.dog ?? M.steel), paint(move(wheel, 0, 0, 0.2), o.wheel ?? M.trim));
-}
-
-export function rail(points: readonly V3[], r = 0.05, mat: number = M.steel): Solid {
-  return paint(tube(points, r), mat);
 }
 
 export interface HandOptions {
@@ -282,9 +274,6 @@ export function anchor(l: number, o: { mat?: number; stock?: number; ring?: bool
 
 export const squash = (s: Solid, k: number): Solid => (k === 1 ? s : pose(s, [1, 0, 0], [0, 1, 0], [0, 0, k], [0, 0, 0]));
 
-export const twin = (s: Solid): Solid => add(s, flip(s));
-export const mirror = (s: Solid): Solid => sym(s);
-export { weld, around, circle, plate };
 
 
 export const hawser = (big: number, r: number, turns = 5, phase = 0, trace?: number): Solid => ({
@@ -404,13 +393,6 @@ export function land(dist: (x: number, y: number, z: number) => number, from: V3
     if (d < 1e-3) break;
     for (let k = 0; k < 3; k++) p[k]! += dir[k]! * Math.max(0.003, d * 0.7);
   }
-  const e = 0.02;
-  const g = [0, 1, 2].map((k) => {
-    const q = [...p] as [number, number, number], r = [...p] as [number, number, number];
-    q[k]! += e;
-    r[k]! -= e;
-    return dist(...q) - dist(...r);
-  });
-  const l = Math.hypot(...g) || 1;
-  return [p, [g[0]! / l, g[1]! / l, g[2]! / l]];
+  const g = gradient(dist, p, 0.02), l = Math.hypot(...g) || 1;
+  return [p, [g[0] / l, g[1] / l, g[2] / l]];
 }

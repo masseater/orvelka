@@ -1,7 +1,7 @@
 import { type Mesh, Vector3 } from "three/webgpu";
-import { cameraFar, cameraNear, cameraWorldMatrix, clamp, cos, dot, float, floor, fract, linearDepth, max, min, mix, positionGeometry, sin, smoothstep, texture, varying, vec2, vec3, vec4, viewportLinearDepth } from "three/tsl";
+import { cameraFar, cameraNear, clamp, dot, float, floor, fract, linearDepth, max, min, mix, smoothstep, texture, varying, vec2, vec3, vec4, viewportLinearDepth } from "three/tsl";
 import { type Air, type V, flame } from "./air.ts";
-import { Batch, QUAD } from "./batch.ts";
+import { type Batch, billboard, elapse } from "./batch.ts";
 import { type F1, type F2, type F3, type F4, f1, f2, f3, f4 } from "./node.ts";
 import type { Peek } from "./peek.ts";
 import { FRAMES, plumeSheets } from "./plume.ts";
@@ -52,12 +52,7 @@ export class Clouds {
   private seed = 11;
 
   constructor(private readonly limit: number, air: Air, peek: Peek, order: number) {
-    const b = new Batch(limit, 4, QUAD.position, QUAD.index, order);
-    const [A, B, C, D] = [b.row(0), b.row(1), b.row(2), b.row(3)];
-    const q = positionGeometry.xy;
-    const world = cameraWorldMatrix as unknown as { element(i: number): F4 };
-    const [right, up, back] = [f3(world.element(0).xyz), f3(world.element(1).xyz), f3(world.element(2).xyz)];
-    const [cr, sr] = [cos(C.y), sin(C.y)];
+    const { batch: b, rows: [A, B, C, D], axes: [right, up, back], corner: q, spin: [cr, sr] } = billboard(limit, order);
     const ax = f3(right.mul(cr).add(up.mul(sr)));
     const ay = f3(up.mul(cr).sub(right.mul(sr)));
     const m = b.material;
@@ -113,21 +108,12 @@ export class Clouds {
   }
 
   tick(): void {
-    let n = 0;
-    for (const s of this.list) {
-      if (s.delay > 0) {
-        s.delay--;
-        this.list[n++] = s;
-        continue;
-      }
-      if (++s.age >= s.life) continue;
+    elapse(this.list, (s) => {
       s.vx *= s.drag; s.vy = s.vy * s.drag + s.lift; s.vz *= s.drag;
       s.x += s.vx; s.y += s.vy; s.z += s.vz;
       s.roll += s.turn;
       s.size += s.grow * (1 - s.age / s.life);
-      this.list[n++] = s;
-    }
-    this.list.length = n;
+    });
   }
 
   write(alpha: number, eye: Vector3): void {

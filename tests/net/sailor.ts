@@ -6,7 +6,7 @@ import { hashWorld, stepWorld } from "../../src/sim/world.ts";
 import type { Bout } from "../../src/net/bout.ts";
 import { Room } from "../../src/net/room.ts";
 import type { Wish } from "../../src/net/table.ts";
-import { AUTO, type End, SEATS, Timeline } from "../../src/net/timeline.ts";
+import { AUTO, SEATS } from "../../src/net/timeline.ts";
 import { Voyage } from "../../src/net/voyage.ts";
 import type { Wire } from "../../src/net/wire.ts";
 import type { Sea } from "./sea.ts";
@@ -50,7 +50,6 @@ export class Sailor {
   readonly own: number[] = [];
   readonly far: number[] = [];
   steps = 0;
-  frames = 0;
   frozen = 0;
   lapse = 0;
   leap = 0;
@@ -219,12 +218,6 @@ export class Sailor {
       this.endings.push({ ...v, frames: line.end!.frame });
     }
   }
-}
-
-export function replay(b: Bout): End | null {
-  const line = new Timeline(b.plan.setup, (f, s) => (b.plan.setup.slots[s] ? b.tape[s]!.at(f) : NEUTRAL));
-  while (!line.end && line.base < b.final) line.advance(line.base + 600, Math.min(b.final, line.base + 600));
-  return line.end;
 }
 
 export function plain(b: Bout): number {

@@ -201,11 +201,6 @@ export class Follow {
     for (const k of DIALS) this.rate[k] = 0;
   }
 
-  still(): void {
-    this.prev = { ...this.cur };
-    this.past = { ...this.dial };
-  }
-
   private goal(cue: CameraCue | null): Dials {
     if (!cue) return REST;
     const orbit = (cue.orbit ?? 0) * this.side;

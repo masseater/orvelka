@@ -1,7 +1,6 @@
 import { Quaternion, Vector3 } from "three/webgpu";
-import { Cpu } from "../src/ai/cpu.ts";
 import { NEUTRAL } from "../src/sim/input.ts";
-import { ST, createWorld } from "../src/sim/state.ts";
+import { ST } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
 import { Actor } from "../src/view/actor.ts";
 import { parse, rig } from "./drive.ts";
@@ -77,21 +76,6 @@ export function scripted(machine: number, script: string, o: { dist?: number; ex
     actor.tick(w, f);
     actor.place(w, f, 1);
     watch.take(label(f), f.stop > 0);
-  }
-  return watch;
-}
-
-export function brawl(machine: number, frames: number, seed = 9): Watch {
-  const w = createWorld({ stage: 0, seed: seed + machine, slots: [{ machine, burst: 0 }, null, { machine: machine === 1 ? 0 : 1, burst: 0 }, null] });
-  const minds = w.fighters.map((f) => new Cpu(f.slot, 3, 9));
-  const f = w.fighters[0]!;
-  const actor = new Actor(0, f);
-  const watch = new Watch(actor);
-  for (let i = 0; i < frames && !w.over; i++) {
-    stepWorld(w, [0, 1, 2, 3].map((s) => minds.find((m) => m.slot === s)?.think(w) ?? NEUTRAL));
-    actor.tick(w, f);
-    actor.place(w, f, 1);
-    watch.take(label(f), f.stop > 0 || f.st === ST.dead);
   }
   return watch;
 }

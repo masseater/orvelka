@@ -36,7 +36,6 @@ const HOIST: V3 = [2.42, 2.26, -1.62], LINK = 1.56;
 export default function semaphore(): Blueprint {
   const b = new Blueprint("semaphore", 17, SEMAPHORE);
   b.ease = [1.3, 1.7];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 8.55, 0]);
   b.joint("waist", "pelvis", [0, 0.7, 0]);
   b.joint("chest", "waist", [0, 0.9, 0]);

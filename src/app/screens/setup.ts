@@ -1,6 +1,6 @@
 import { STAGES } from "../../sim/stage.ts";
 import { BURSTS, CPU, MACHINES } from "../../tuning.ts";
-import { type Seat as Chair, type KeyOf, armsPanel, lineupPanel } from "../../ui/panels.ts";
+import { type Chair, type KeyOf, armsPanel, lineupPanel } from "../../ui/panels.ts";
 import { COURSES } from "../course.ts";
 import { DEVICES, DEVICE_NAME } from "../devices.ts";
 import { ANY, type Kind, type Seat, sortie } from "../form.ts";

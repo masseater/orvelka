@@ -33,6 +33,25 @@ const opened = (shell: Shell): Promise<boolean> => shell.open().then(() => true,
   return false;
 });
 
+const handle = (shell: Shell, drive: (n: number, show?: boolean) => void) => ({
+  get match() {
+    return shell.match;
+  },
+  get sheet() {
+    return shell.menu.spec && shell.menu.page !== "title" ? shell.menu : null;
+  },
+  get mode() {
+    return shell.mode;
+  },
+  shell, sound: shell.sound, save: shell.save, SYSTEM, drive, pilot: (slot: number, level: number, seed: number) => new Cpu(slot, level, seed),
+});
+
+declare global {
+  interface Window {
+    orvelka: ReturnType<typeof handle>;
+  }
+}
+
 const shell = await boot();
 document.querySelector("#boot")?.remove();
 if (shell && (await opened(shell))) {
@@ -78,18 +97,7 @@ if (shell && (await opened(shell))) {
     }
   };
 
-  (window as unknown as { orvelka: unknown }).orvelka = {
-    get match() {
-      return shell.match;
-    },
-    get sheet() {
-      return shell.menu.spec && shell.menu.page !== "title" ? shell.menu : null;
-    },
-    get mode() {
-      return shell.mode;
-    },
-    shell, sound: shell.sound, save: shell.save, SYSTEM, drive, pilot: (slot: number, level: number, seed: number) => new Cpu(slot, level, seed),
-  };
+  window.orvelka = handle(shell, drive);
   if (manual) drive(2);
   else requestAnimationFrame(loop);
 }

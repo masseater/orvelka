@@ -1,8 +1,6 @@
 import { BODY, INK, SALT, alpha } from "./palette.ts";
 import type { Pen } from "./titles.ts";
 
-export const LEAN = 0.24;
-
 export class Brush implements Pen {
   constructor(readonly g: CanvasRenderingContext2D) {}
 
@@ -73,11 +71,6 @@ export class Brush implements Pen {
     this.shape(points);
     this.g.fillStyle = color;
     this.g.fill();
-  }
-
-  slab(x: number, y: number, w: number, h: number, color: string, dir = 1): void {
-    const k = h * LEAN * dir;
-    this.area([[x + Math.max(0, k), y], [x + w + Math.min(0, k) + Math.max(0, k), y], [x + w, y + h], [x, y + h]], color);
   }
 
   bolts(at: readonly (readonly [number, number])[], color = alpha(SALT, 0.4), r = 2.6): void {

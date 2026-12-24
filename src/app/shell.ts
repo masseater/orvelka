@@ -30,9 +30,9 @@ import { embark, handsOf, matchHands, online, room } from "./screens/online.ts";
 import { SPEEDS, pause } from "./screens/pause.ts";
 import { result } from "./screens/result.ts";
 import { setup } from "./screens/setup.ts";
-import { Showroom } from "./showroom.ts";
+import { Showroom, type Vantage } from "./showroom.ts";
 
-const POSE: Record<Pose, { shift: number; near: number; rise: number }> = {
+const POSE: Record<Pose, Vantage> = {
   title: { shift: 0.31, near: 66, rise: 0 }, home: { shift: 0.21, near: 62, rise: 0 }, setup: { shift: 0.04, near: 68, rise: 0.085 }, room: { shift: 0.1, near: 74, rise: 0.085 },
 };
 const SAID: Record<News["what"], string> = { join: "が部屋に入った", back: "が戻った", lost: "の接続が切れた", left: "が部屋を出た" };
@@ -217,7 +217,7 @@ export class Shell implements App {
 
   pose(at: Pose): void {
     this.sound.music.settle();
-    if (this.room) Object.assign(this.room, POSE[at]);
+    if (this.room) this.room.vantage = POSE[at];
   }
 
   private get own(): number {

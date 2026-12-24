@@ -8,10 +8,10 @@ import { stepWorld } from "../sim/world.ts";
 import { type BurstId, CARDS, MACHINES, derived } from "../tuning.ts";
 import { Hud } from "../ui/hud.ts";
 import { loadTypeface } from "../ui/typeface.ts";
-import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { plumes } from "../view/plume.ts";
+import { Album, screen } from "./album.ts";
 import { during, open } from "./pick.ts";
 
 export async function reel(q: URLSearchParams): Promise<void> {
@@ -22,9 +22,7 @@ export async function reel(q: URLSearchParams): Promise<void> {
   const from = num("from", 0);
   const every = num("every", 5);
   const count = num("n", 16);
-  const renderer = await createRenderer(false, q.has("gl"));
-  renderer.setPixelRatio(1);
-  renderer.setSize(cw, ch);
+  const renderer = await screen(q, cw, ch, 1);
   const { w } = rig(list, { dist: num("dist", card && close(card) ? 40 : 80), stage: num("s", 0), burst: num("burst", 0) as BurstId });
   if (!q.has("flat")) w.stage = STAGES[num("s", 0)]!;
   const [cx, cz] = [num("x", 0), num("z", 0)];
@@ -36,15 +34,9 @@ export async function reel(q: URLSearchParams): Promise<void> {
   }
   await Promise.all([loadTypeface(), stock(), plumes(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);
-  const board = document.createElement("canvas");
-  board.width = cw * cols;
-  board.height = ch * Math.ceil(count / cols);
-  document.body.append(board);
-  const ctx = board.getContext("2d")!;
-  const layer = document.createElement("canvas");
-  layer.width = cw;
-  layer.height = ch;
-  const hud = new Hud(layer, 0, 0);
+  const album = new Album(renderer, cw, ch, cols, Math.ceil(count / cols));
+  const hud = new Hud(album.layer, 0, 0);
+  const over = q.has("bare") ? undefined : () => hud.draw(w, view);
   const warm = num("warm", 14);
   const me = w.fighters[0]!;
   let words = parse(`5*${warm}`);
@@ -62,19 +54,7 @@ export async function reel(q: URLSearchParams): Promise<void> {
     if (card && zero === 9999 && during(me, card)) zero = t;
     const at = t - zero - from;
     if (at < 0 || at % every) continue;
-    for (let k = n ? 1 : 0; k < 2; k++) {
-      await new Promise(requestAnimationFrame);
-      view.frame(1, () => cw / ch);
-    }
-    const [x, y] = [(n % cols) * cw, Math.floor(n / cols) * ch];
-    ctx.drawImage(renderer.domElement, x, y, cw, ch);
-    if (!q.has("bare")) {
-      hud.draw(w, view);
-      ctx.drawImage(layer, x, y);
-    }
-    ctx.fillStyle = "#fff";
-    ctx.font = "14px monospace";
-    ctx.fillText(`${t - zero}F st${me.st} af${me.af}${me.mk ? ` ${me.mk}${me.mStage}.${me.mPhase}` : ""}`, x + cw / 2 - 60, y + 40);
+    await album.shoot(n % cols, Math.floor(n / cols), () => view.frame(1, () => cw / ch), `${t - zero}F st${me.st} af${me.af}${me.mk ? ` ${me.mk}${me.mStage}.${me.mPhase}` : ""}`, { over, px: 14, at: [cw / 2 - 60, 40] });
     n++;
   }
 }

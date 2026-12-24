@@ -28,8 +28,7 @@ jobs:
         run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
       - &install
         run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
-      - run: node_modules/.bin/tsc --noEmit
-      - run: node_modules/.bin/oxlint --deny-warnings src tools tests
+      - run: node --run check
       - run: node_modules/.bin/vitest run
 
   play:

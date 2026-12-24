@@ -1,5 +1,5 @@
 import type { Prompt } from "../app/devices.ts";
-import { type Hint, type Menu, type Row, type Table, turns } from "../app/menu.ts";
+import { type Hint, type Menu, type Row, type Grid, turns } from "../app/menu.ts";
 import { esc } from "./panels.ts";
 
 const written = new WeakMap<Element, string>();
@@ -55,7 +55,7 @@ function valueHtml(r: Row, caret: number, start: string): string {
   return r.sub ? `<small>${esc(r.sub)}</small>` : "<span></span>";
 }
 
-function tableHtml(t: Table): string {
+function tableHtml(t: Grid): string {
   const at = t.at();
   const hit = t.hit?.() ?? null;
   return t.columns.map((c, k) => `<ul>${t.heads ? `<li class="draft">${t.heads[k]}</li>` : ""}${c.map((v) => `<li data-v="${v}"${v === at ? ' aria-current="true"' : ""}${v === hit ? ' class="hit"' : ""}>${esc(t.name(v))}</li>`).join("")}</ul>`).join("");

@@ -2,7 +2,7 @@ import { Blueprint } from "../blueprint.ts";
 import { type Cover, type Girth, form, glide, hull, lined, pin, skin, trail, vane } from "../form.ts";
 import { HARD, KIND, M, aim, cord, hand, squash } from "../kit.ts";
 import { type Slice, type Solid, type V2, type V3, add, apart, around, ball, box, cyl, extrude, fine, flip, lathe, limb, loft, move, paint, poly, pose, ring, spline, sym, tube, turn } from "../sdf.ts";
-import { type Dot, TAU, alongZ, cylm, screw, step, sub, turnX, turnZ, turned, unit } from "../turnery.ts";
+import { type Dot, TAU, alongZ, cylm, oval, screw, step, sub, turnX, turnZ, turned, unit } from "../turnery.ts";
 
 const { main, second: bone, accent: baleen, frame, steel, rubber, eye, heat, trim: brass, dark, gun, iron, extra: oak, more: oil, star: tar, inner: hair, wood: bark, rope } = M;
 
@@ -29,7 +29,6 @@ export const HARPOON = {
 export default function harpoon(): Blueprint {
   const b = new Blueprint("harpoon", 17.4, HARPOON);
   b.ease = [1.3, 1.7];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 8.992, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 1, 0]);
@@ -574,11 +573,7 @@ function shin(b: Blueprint): void {
     paint(limb([{ y: -3.72, w: 0.3, f: 0.2, b: -0.46, c: 0.12, x: 0.08 }, { y: -2.0, w: 0.34, f: 0.4, b: -0.4, c: 0.14, x: 0.05 }, { y: -0.2, w: 0.38, f: 0.42, b: -0.42, c: 0.14 }]), frame),
     turnX(add(cylm(0.44, -0.72, 0.72, frame), cylm(0.36, 0.7, 0.82, iron), cylm(0.19, 0.8, 0.88, brass))), turnX(turn(add(cylm(0.36, 0.7, 0.82, iron), cylm(0.19, 0.8, 0.88, brass)), Math.PI, 0, 0)),
   ), { h: 0.02, name: "bone" });
-  const cap = (at: number, z: number, w: number, d: number): Slice => ({ at, p: Array.from({ length: 6 }, (_, i): [number, number, number] => {
-    const a = (i / 5) * Math.PI;
-    return [Math.sin(a) * w, z + Math.cos(a) * d, 0];
-  }) });
-  b.armor("knee", paint(loft("y", [cap(-0.69, 1.04, 0.2, 0.12), cap(-0.6, 1.0, 0.36, 0.22), cap(-0.36, 0.94, 0.54, 0.34), cap(0.05, 0.94, 0.6, 0.38), cap(0.5, 1.0, 0.5, 0.33), cap(0.95, 1.1, 0.29, 0.19), cap(1.24, 1.16, 0.1, 0.08), cap(1.32, 1.17, 0.02, 0.02)], { mirror: "u", steps: 4 }), bone), { mat: bone, h: 0.02, name: "knee fang", marks: [{ key: "scrim/k/whale", at: [0, 0.02, 1.3], n: [0, 0, 1], w: 0.86, deep: 0.3 }] });
+  b.armor("knee", paint(loft("y", [oval(-0.69, 1.04, 0.2, 0.12), oval(-0.6, 1.0, 0.36, 0.22), oval(-0.36, 0.94, 0.54, 0.34), oval(0.05, 0.94, 0.6, 0.38), oval(0.5, 1.0, 0.5, 0.33), oval(0.95, 1.1, 0.29, 0.19), oval(1.24, 1.16, 0.1, 0.08), oval(1.32, 1.17, 0.02, 0.02)], { mirror: "u", steps: 4 }), bone), { mat: bone, h: 0.02, name: "knee fang", marks: [{ key: "scrim/k/whale", at: [0, 0.02, 1.3], n: [0, 0, 1], w: 0.86, deep: 0.3 }] });
   const greave: Cover = { y: [-3.2, -2.8, -2.3, -1.8, -1.3, -0.9, -0.52], from: glide([-3.2, -2.0, -0.52], [-2.2, -2.34, -2.2]), to: glide([-3.2, -2.0, -0.52], [2.2, 2.34, 2.2]), t: 0.14, n: 18 };
   b.armor("knee", lined(calf, greave, main, bone, 0.045), { mat: main, h: 0.022, name: "greave" });
   b.armor("knee", add(...[[-2.98, 0.2], [-0.8, 0.16]].map(([y, w]) => paint(skin(calf, { y: [y! - w! / 2, y!, y! + w! / 2], from: -2.18, to: 2.18, out: 0.045, t: 0.1, n: 18 }), iron))), { mat: iron, h: 0.02, name: "greave bands" });

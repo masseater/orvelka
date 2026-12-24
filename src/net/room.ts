@@ -24,7 +24,7 @@ const CLOSING = 5000;
 const PATIENCE = 60000;
 const AFTER = 2 ** 31 - 1;
 
-export type Refusal = "rev" | "full";
+type Refusal = "rev" | "full";
 
 interface Asked {
   n: number;

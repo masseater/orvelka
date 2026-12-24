@@ -7,7 +7,7 @@ export interface Panel {
   html: string;
 }
 
-export interface Table {
+export interface Grid {
   heads?: readonly string[];
   columns: readonly (readonly number[])[];
   name: (v: number) => string;
@@ -40,7 +40,7 @@ export interface Row {
   value?: () => string;
   change?: (d: 1 | -1) => void;
   act?: () => void;
-  table?: Table;
+  table?: Grid;
   gauge?: Gauge;
   entry?: Entry;
   go?: boolean;
@@ -96,7 +96,7 @@ export interface Cell {
 }
 
 const AGAIN = 350;
-const flat = (t: Table): number[] => t.columns.flat();
+const flat = (t: Grid): number[] => t.columns.flat();
 const fitting = (text: string, letters: string): string => Array.from(text.normalize("NFKC"), (c) => [c, c.toUpperCase(), c.toLowerCase()].find((x) => letters.includes(x)) ?? "").join("");
 const plain = (text: string): string => text.normalize("NFC").replace(/\p{C}/gu, "");
 export const turns = (r: Row): boolean => !!(r.change || r.gauge || r.table);
@@ -150,11 +150,6 @@ export class Menu {
   open(page: Page, at = ""): void {
     this.stack.push({ page, at });
     this.load();
-  }
-
-  swap(page: Page, at = ""): void {
-    this.stack.pop();
-    this.open(page, at);
   }
 
   pop(): void {

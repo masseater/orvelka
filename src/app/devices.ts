@@ -361,10 +361,6 @@ export class Devices {
     return !isPad(id) || this.seat(id) !== undefined;
   }
 
-  get seated(): boolean {
-    return this.seats.some((s) => s !== null);
-  }
-
   last(): DeviceId | null {
     if (this.lastKind === "keys") return "keysA";
     const k = this.seats.indexOf(this.lastPad);
@@ -506,8 +502,4 @@ export class Devices {
     const [ok, back] = make === "nintendo" ? ["b1", "b0"] : ["b0", "b1"];
     return { kind: "pad", move: "↑↓", side: "←→", ok: buttonName(ok, make), back: buttonName(back, make), start: buttonName("b9", make) };
   }
-}
-
-export function labelOf(code: string): string {
-  return /^[bx]\d/.test(code) ? buttonName(code, "xbox") : keyName(code);
 }

@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color } from "three/webgpu";
 import { hulk, shed, vertebra } from "./hulk.ts";
+import { dice } from "./dice.ts";
 import { dress } from "./dressing.ts";
 import { type Span, hostsOf, spanOf } from "./glass.ts";
 import { type AddOptions, Builder, MAT, type Palette, type PartInfo } from "../mech/build.ts";
@@ -108,12 +109,7 @@ export class StageBuilder extends Builder {
   }
 }
 
-let salt = 1;
-const rnd = (): number => {
-  salt = (Math.imul(salt, 1664525) + 1013904223) | 0;
-  return (salt >>> 0) / 4294967296;
-};
-const span = (a: number, b: number): number => a + (b - a) * rnd();
+const { rnd, span, reseed } = dice(1);
 
 function rail(b: StageBuilder, a: V3, c: V3, at: V3, yaw: number): void {
   const n = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[2] - a[2]) / 2.4));
@@ -549,7 +545,7 @@ function rim(stage: Stage, x: number, z: number): number {
 }
 
 export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeometry; hosts: Span[] } {
-  salt = 97 + stage.id.length * 13;
+  reseed(97 + stage.id.length * 13);
   const look = LOOKS[stage.id]!;
   const b = new StageBuilder(stage.id, look.palette, 5, stage.solids.length);
   const gantries = stage.solids.filter((s): s is Extract<Solid, { t: "box" }> => s.tag === "gantry" && s.t === "box");

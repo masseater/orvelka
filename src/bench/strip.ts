@@ -1,4 +1,4 @@
-import { ACESFilmicToneMapping, Color, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, WebGPURenderer } from "three/webgpu";
+import { CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PerspectiveCamera, PlaneGeometry } from "three/webgpu";
 import { parse, rig } from "../../tests/drive.ts";
 import { mechOf, refine } from "../mech/index.ts";
 import { NEUTRAL } from "../sim/input.ts";
@@ -9,7 +9,8 @@ import { Motion } from "../view/motion.ts";
 import type { ShowName } from "../view/shows.ts";
 import { pick, scriptOf } from "./pick.ts";
 import { createRig } from "../view/rig.ts";
-import { STUDIO, environment, sunLight } from "../view/sky.ts";
+import { STUDIO, sunLight } from "../view/sky.ts";
+import { studio } from "./album.ts";
 
 export async function strip(q: URLSearchParams): Promise<void> {
   const id = q.get("m") ?? "halyard";
@@ -24,19 +25,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const W = innerWidth;
   const H = Math.round((W * rows * drop) / (gap * cols));
   const quick = q.has("quick");
-  const renderer = new WebGPURenderer({ antialias: !quick });
-  renderer.setPixelRatio(devicePixelRatio);
-  renderer.setSize(W, H);
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.8;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
-  document.body.append(renderer.domElement);
-  await renderer.init();
-  const scene = new Scene();
-  scene.background = new Color(0xcfc6ae);
-  scene.environment = environment(renderer, STUDIO).texture;
-  scene.environmentIntensity = 0.75;
+  const { renderer, scene } = await studio(W, H, 0xcfc6ae, { antialias: !quick });
   const { w } = rig([index, null, index === 1 ? 0 : 1], { dist: range });
   const inputs = parse(script(w.fighters[0]!));
   const foe = parse(q.get("foe") ?? "5*1");

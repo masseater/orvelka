@@ -1,6 +1,6 @@
 import { DEG } from "../../sim/math.ts";
 import * as cam from "../cameras.ts";
-import { STRINGS, launcher, pointBlank, through } from "../forms.ts";
+import { FREELY, STRINGS, launcher, pointBlank, through } from "../forms.ts";
 import { type AssistSpec, type MachineSpec, type ShotSpec, type Spawn, shot, spread, stage, swing } from "../moves.ts";
 
 const raider = (from: [number, number, number]): AssistSpec => ({
@@ -35,11 +35,7 @@ export const semaphore: MachineSpec = {
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 100, melee: 110 },
   routes: [
-    ["main", "fire", ["sub", "spShot", "spMelee"]],
-    ["sub", "fire", ["main", "spShot", "spMelee"]],
-    ["spShot", "fire", ["main", "sub", "spMelee"]],
-    ["spMelee", "start", ["melee", "step"]],
-    ["spMelee", "fire", ["main", "sub", "spShot"]],
+    ...FREELY,
     ["chargeShot", "fire", ["main", "sub", "spMelee"]],
   ],
   branches: [

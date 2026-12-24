@@ -1,17 +1,16 @@
-import { rig } from "../../tests/drive.ts";
 import { crew } from "../app/foundry.ts";
 import { refine } from "../mech/index.ts";
 import { stock } from "../mech/munition.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { goalAt, launch } from "../sim/shots.ts";
-import { STAGES, groundAt } from "../sim/stage.ts";
+import { groundAt } from "../sim/stage.ts";
 import { type SimEvent, bySlot, emit } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
 import { type ActionDef, CARDS, MACHINES, isMelee } from "../tuning.ts";
-import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { plumes } from "../view/plume.ts";
+import { Album, field, screen } from "./album.ts";
 
 const WARM = 30;
 
@@ -23,26 +22,12 @@ export async function plant(q: URLSearchParams): Promise<void> {
   const [near, far] = [pair("near", "34,-14"), pair("far", "56,14")];
   const [cw, ch] = [num("cw", 640), num("ch", 360)];
   const list = [num("m", 6), null, num("foe", 4), null];
-  const renderer = await createRenderer(false, q.has("gl"));
-  renderer.setPixelRatio(1);
-  renderer.setSize(cw, ch);
+  const renderer = await screen(q, cw, ch, 1);
   await Promise.all([stock(), plumes(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
-  const make = () => {
-    const { w } = rig(list, { dist: num("dist", 100), stage: num("s", 0) });
-    w.stage = STAGES[num("s", 0)]!;
-    for (const f of w.fighters) {
-      f.x += num("x", 130);
-      f.z += num("z", 180);
-    }
-    return w;
-  };
+  const make = () => field(q, list, num("dist", 100));
   const w = make();
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);
-  const board = document.createElement("canvas");
-  board.width = cw * ages.length;
-  board.height = ch * items.length;
-  document.body.append(board);
-  const ctx = board.getContext("2d")!;
+  const album = new Album(renderer, cw, ch, ages.length, items.length);
   for (const [row, item] of items.entries()) {
     const c = CARDS.get(item);
     const [t0, v0] = item.slice(1).split(":");
@@ -71,14 +56,7 @@ export async function plant(q: URLSearchParams): Promise<void> {
       view.tick();
       const col = ages.indexOf(t - WARM);
       if (col < 0) continue;
-      for (let k = row || col ? 1 : 0; k < 2; k++) {
-        await new Promise(requestAnimationFrame);
-        view.frame(1, () => cw / ch);
-      }
-      ctx.drawImage(renderer.domElement, col * cw, row * ch, cw, ch);
-      ctx.fillStyle = "#fff";
-      ctx.font = "13px monospace";
-      ctx.fillText(`${col ? "" : `${item} `}${t - WARM}`, col * cw + 6, row * ch + 14);
+      await album.shoot(col, row, () => view.frame(1, () => cw / ch), `${col ? "" : `${item} `}${t - WARM}`);
     }
   }
 }

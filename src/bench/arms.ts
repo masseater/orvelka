@@ -1,16 +1,15 @@
-import { close, parse, rig } from "../../tests/drive.ts";
+import { close, parse } from "../../tests/drive.ts";
 import { crew } from "../app/foundry.ts";
 import { refine } from "../mech/index.ts";
 import { stock } from "../mech/munition.ts";
 import { NEUTRAL } from "../sim/input.ts";
-import { STAGES } from "../sim/stage.ts";
 import { type World, bySlot } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
 import { type BurstId, CARDS, MACHINES, derived, isMelee } from "../tuning.ts";
-import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { plumes } from "../view/plume.ts";
+import { Album, field, screen } from "./album.ts";
 import { during, open } from "./pick.ts";
 
 const WARM = 14;
@@ -27,28 +26,17 @@ export async function arms(q: URLSearchParams): Promise<void> {
   const reply = parse(q.get("reply") ?? "5*1");
   const way = q.get("way");
   const press = (f: World["fighters"][number], c: (typeof cards)[number]): string => (way ? open(f, c).replace(/\d(?=[A-Z]+\s*$)/, way) : open(f, c));
-  const renderer = await createRenderer(false, q.has("gl"));
-  renderer.setPixelRatio(1);
-  renderer.setSize(cw, ch);
+  const renderer = await screen(q, cw, ch, 1);
   const make = (melee: boolean): World => {
-    const { w } = rig(list, { dist: num("dist", melee ? 34 : 90), stage: num("s", 0), burst: num("burst", 0) as BurstId });
-    w.stage = STAGES[num("s", 0)]!;
-    for (const f of w.fighters) {
-      f.x += num("x", 130);
-      f.z += num("z", 180);
-      f.ex = 0;
-    }
-    return w;
+    const made = field(q, list, num("dist", melee ? 34 : 90), num("burst", 0) as BurstId);
+    for (const f of made.fighters) f.ex = 0;
+    return made;
   };
   await Promise.all([stock(), plumes(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const w = make(false);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "low") as Quality);
-  const board = document.createElement("canvas");
   const shown = rows || cards.length;
-  board.width = cw * rel.length;
-  board.height = ch * shown;
-  document.body.append(board);
-  const ctx = board.getContext("2d")!;
+  const album = new Album(renderer, cw, ch, rel.length, shown);
   const doing = (world: World, i: number): boolean => !derived(cards[i]!) || during(world.fighters[0]!, cards[i]!);
   const notes: string[] = [];
   for (let i = 0; i < shown && i < cards.length; i++) {
@@ -81,14 +69,8 @@ export async function arms(q: URLSearchParams): Promise<void> {
     await run(w, async (t) => {
       view.tick();
       if (!rel.includes(t - zero)) return n >= rel.length || t - zero > Math.max(...rel);
-      for (let k = i || n ? 1 : 0; k < 2; k++) {
-        await new Promise(requestAnimationFrame);
-        view.frame(1, () => cw / ch);
-      }
-      ctx.drawImage(renderer.domElement, rel.indexOf(t - zero) * cw, i * ch, cw, ch);
-      ctx.fillStyle = "#fff";
-      ctx.font = "13px monospace";
-      ctx.fillText(`${rel.indexOf(t - zero) ? "" : `${c.id} `}${t - zero}`, rel.indexOf(t - zero) * cw + 6, i * ch + 14);
+      const col = rel.indexOf(t - zero);
+      await album.shoot(col, i, () => view.frame(1, () => cw / ch), `${col ? "" : `${c.id} `}${t - zero}`);
       n++;
       return false;
     });

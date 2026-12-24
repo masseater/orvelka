@@ -1,11 +1,12 @@
+import { sub } from "../../src/mech/vec.ts";
 import { M, aim } from "./kit.ts";
 import { type Shape, type Slice, type Solid, type Stop, type V2, type V3, add, around, box, cyl, extrude, fine, half, lathe, meet, move, paint, poly, turn } from "./sdf.ts";
 
-const { second, steel, trim, dark } = M;
+const { second, steel, trim, dark, rubber } = M;
 
 export type Dot = [number, number, number?, number?];
 export const TAU = Math.PI * 2;
-export const sub = (a: V3, c: V3): V3 => [a[0] - c[0], a[1] - c[1], a[2] - c[2]];
+export { sub };
 export const unit = (v: V3): V3 => {
   const l = Math.hypot(...v);
   return [v[0] / l, v[1] / l, v[2] / l];
@@ -13,6 +14,10 @@ export const unit = (v: V3): V3 => {
 export const step = (p: V3, d: V3, t: number): V3 => [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t];
 export const turned = (points: readonly (Dot | V2)[], mat: number): Solid => paint(lathe(poly(points), "y"), mat);
 export const band = (r: number, y0: number, y1: number, high = 0.05, mat: number = trim): Solid => turned([[r - 0.06, y0], [r + high * 0.4, y0, 0.01], [r + high, y0 + high * 0.6, 0.015], [r + high, y1 - high * 0.6, 0.015], [r + high * 0.4, y1, 0.01], [r - 0.06, y1]], mat);
+export const gaiter = (r: number, y0: number, y1: number, n: number, deep: number): Solid => turned([[0, y0], ...Array.from({ length: n }, (_, i): Dot[] => {
+  const h = (y1 - y0) / n, y = y0 + h * i;
+  return [[r - deep, y], [r, y + h * 0.3, 0.05], [r, y + h * 0.7, 0.05], [r - deep, y + h]];
+}).flat(), [0, y1]], rubber);
 export const gear = (r: number, n: number, deep: number): Shape => poly(Array.from({ length: n * 2 }, (_, i): V2 => {
   const a = (i / n / 2) * TAU, q = i % 2 ? r - deep : r;
   return [Math.cos(a) * q, Math.sin(a) * q];
@@ -31,6 +36,10 @@ export const screw = (r: number): Solid => paint(add(lathe(poly([[0, -0.05], [r,
 export const oct = (at: number, o: number, i: number, f: number, k: number, c: number, x = 0, z = 0): Slice => ({
   at, p: [[x + o - c, z + f, 1], [x + o, z + f - c, 1], [x + o, z - k + c, 1], [x + o - c, z - k, 1], [x - i + c, z - k, 1], [x - i, z - k + c, 1], [x - i, z + f - c, 1], [x - i + c, z + f, 1]],
 });
+export const oval = (at: number, z: number, w: number, d: number): Slice => ({ at, p: Array.from({ length: 6 }, (_, i): [number, number, number] => {
+  const a = (i / 5) * Math.PI;
+  return [Math.sin(a) * w, z + Math.cos(a) * d, 0];
+}) });
 export const bowl = (r: number, t: number, y0: number): Solid => {
   const q = r - t, a = Math.asin(y0 / r), c = Math.asin(y0 / q);
   return lathe(poly([[Math.cos(a) * r, y0, 0, r * (1 - Math.cos((Math.PI / 2 - a) / 2))], [0, r], [0, q, 0, -q * (1 - Math.cos((Math.PI / 2 - c) / 2))], [Math.cos(c) * q, y0]]), "y");

@@ -1,4 +1,5 @@
-import { Matrix4, Shape, ShapeUtils, Vector2, Vector3 } from "three/webgpu";
+import { Matrix4, ShapeUtils, Vector2, Vector3 } from "three/webgpu";
+import { cross, dot, mixv, sub } from "./vec.ts";
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
@@ -12,17 +13,13 @@ export interface Face {
   soft?: boolean;
 }
 
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mul = (a: V3, k: number): V3 => [a[0] * k, a[1] * k, a[2] * k];
-const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const len = (a: V3): number => Math.hypot(a[0], a[1], a[2]);
 const norm = (a: V3): V3 => {
   const l = len(a);
   return l > 1e-12 ? mul(a, 1 / l) : [0, 1, 0];
 };
-const mixv = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 let seed = 7;
 export const reseed = (n: number): void => {
@@ -382,34 +379,6 @@ export function sym(y: number, half: readonly V2[], tilt = 0): V3[] {
   return [...right, ...left];
 }
 
-export interface Keel {
-  y: number;
-  w: number;
-  d: number;
-  x?: number;
-  z?: number;
-  c?: number;
-  cb?: number;
-  k?: number;
-  b?: number;
-  fw?: number;
-  tilt?: number;
-}
-
-export function keel(rows: Keel[], mat: number): Poly {
-  return loft(rows.map((r) => {
-    const w = r.w / 2;
-    const f = w * (r.fw ?? 1);
-    const d = r.d / 2;
-    const c = r.c ?? 0.22;
-    const cb = r.cb ?? c;
-    const at = (x: number, z: number): V3 => [(r.x ?? 0) + x, r.y + (r.tilt ?? 0) * z, (r.z ?? 0) + z];
-    return [
-      at(0, d + (r.k ?? 0)), at(-f + c, d), at(-w, d - c), at(-w, -d + cb), at(-w + cb, -d), at(0, -d - (r.b ?? 0)), at(w - cb, -d), at(w, -d + cb), at(w, d - c), at(f - c, d),
-    ];
-  }), mat);
-}
-
 export function offset2(poly: readonly V2[], amount: number): V2[] {
   let a = 0;
   poly.forEach((p, i) => {
@@ -488,21 +457,6 @@ export function tube(path: V3[], r: number, mat: number, n = 8): Poly {
     );
   });
   return soften(loft(rings, mat));
-}
-
-export function curve(points: V3[], n: number): V3[] {
-  const out: V3[] = [];
-  const g = (i: number): V3 => points[Math.max(0, Math.min(points.length - 1, i))]!;
-  for (let k = 0; k <= n; k++) {
-    const u = (k / n) * (points.length - 1);
-    const i = Math.min(points.length - 2, Math.floor(u));
-    const t = u - i;
-    const [a, b, c, d] = [g(i - 1), g(i), g(i + 1), g(i + 2)];
-    const f = (q: number): number =>
-      0.5 * (2 * b[q]! + (c[q]! - a[q]!) * t + (2 * a[q]! - 5 * b[q]! + 4 * c[q]! - d[q]!) * t * t + (3 * b[q]! - a[q]! - 3 * c[q]! + d[q]!) * t * t * t);
-    out.push([f(0), f(1), f(2)]);
-  }
-  return out;
 }
 
 export interface Baked {
@@ -752,5 +706,3 @@ function planarConvex(c: V3[], n: V3): boolean {
   }
   return true;
 }
-
-export const shapeOf = (pts: readonly V2[]): Shape => new Shape(pts.map(([x, y]) => new Vector2(x, y)));

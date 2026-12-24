@@ -1,6 +1,6 @@
 import { STAGES } from "../../sim/stage.ts";
 import { BURSTS, MACHINES } from "../../tuning.ts";
-import { type Seat, lineupPanel } from "../../ui/panels.ts";
+import { type Chair, lineupPanel } from "../../ui/panels.ts";
 import type { Page, Panel } from "../menu.ts";
 import { KEPT, type SavedReplay, playable, replayOf, trim } from "../save.ts";
 import { type App, minutes } from "./app.ts";
@@ -13,7 +13,7 @@ const leader = (r: SavedReplay): number => r.setup.slots[r.seat]!.machine;
 const OLD = "前のバージョンの試合なので再生できない";
 
 function sheet(r: SavedReplay): Panel {
-  const team = (n: number): Seat[] => r.setup.slots.slice(n * 2, n * 2 + 2).flatMap((s) => (s ? [{ who: "", machine: MACHINES[s.machine]!.kana, cost: MACHINES[s.machine]!.cost, burst: BURSTS[s.burst]!.name, mind: "" }] : []));
+  const team = (n: number): Chair[] => r.setup.slots.slice(n * 2, n * 2 + 2).flatMap((s) => (s ? [{ who: "", machine: MACHINES[s.machine]!.kana, cost: MACHINES[s.machine]!.cost, burst: BURSTS[s.burst]!.name, mind: "" }] : []));
   const p = lineupPanel(team(side(r)), team(1 - side(r)), `${STAGES[r.setup.stage]!.kana}　${minutes(r.frames)}`);
   return { kind: p.kind, html: `<header><b>${word(r)}</b><small>${when(r)}</small></header>${p.html}<p>${playable(r) ? (r.kept ? "残した試合。自分で消すまで残る" : "直近の試合。10試合を過ぎると古い方から消える") : OLD}</p>` };
 }

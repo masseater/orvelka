@@ -3,7 +3,7 @@ import { type Mark, markSvg } from "../ui/marks.ts";
 import { esc } from "../ui/panels.ts";
 import type { Action } from "./devices.ts";
 
-export interface Page {
+interface Page {
   name: string;
   html: string;
 }

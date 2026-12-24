@@ -1,6 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Ribbed, form, glide, hull, pin, plank, ribbed } from "../form.ts";
-import { type Lap, type Rail, type Spot3, bellowsOf, both, clad, cross, facing, hexa, laid, lames, less, level, lie, nut, octa, panel, rail3, ribs, spread, sweep, whip } from "../joinery.ts";
+import { type Lap, type Rail, type Spot3, bellowsOf, both, clad, cross, facing, hexa, laid, lames, less, level, lie, hexNut, octa, panel, rail3, ribs, spread, sweep, whip } from "../joinery.ts";
 import { HARD, KIND, M, aim, hand } from "../kit.ts";
 import { type Knot, type Slice, type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, cut2, extrude, fine, loft, move, ngon, paint, patch, poly, rect, ring, scale, tube, turn } from "../sdf.ts";
 import { type Dot, TAU, cylm, join, mix, run, step, turnX, turnZ, turned, unit } from "../turnery.ts";
@@ -40,7 +40,6 @@ const FLOOR = 6.95;
 export default function capstan(): Blueprint {
   const b = new Blueprint("capstan", 17.5, CAPSTAN);
   b.ease = [1.35, 1.8];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 8.9, 0]);
   b.joint("waist", "pelvis", [0, 0.75, 0]);
   b.joint("barrel", "waist", [0, 0, 0]);
@@ -54,17 +53,11 @@ export default function capstan(): Blueprint {
   b.joint("head", "neck", [0, 0.4, 0.1]);
   b.pair("pauldron", "chest", [2.3, 2.05, 0]);
   b.pair("shoulder", "chest", [2.95, 1.8, 0]);
-  b.pair("elbow", "shoulder", [0.15, -2.55, 0]);
-  b.pair("wrist", "elbow", [0, -2.5, 0]);
-  b.pair("fingers", "wrist", [-0.06, -0.88, 0]);
-  b.pair("tips", "fingers", [0, -0.68, 0]);
+  b.chain("shoulder", { elbow: [0.15, -2.55, 0], wrist: [0, -2.5, 0], fingers: [-0.06, -0.88, 0], tips: [0, -0.68, 0] });
   b.joint("grapple", "elbowL", [1.24, -1.42, 0]);
   b.joint("gun", "wristR", [0.5, -0.68, 0]);
   b.joint("blade", "wristR", [0.5, -0.68, 0]);
-  b.pair("hip", "pelvis", HIP);
-  b.pair("knee", "hip", KNEE);
-  b.pair("ankle", "knee", ANKLE);
-  b.pair("toe", "ankle", TOE);
+  b.chain("pelvis", { hip: HIP, knee: KNEE, ankle: ANKLE, toe: TOE });
   b.pair("skirtF", "pelvis", [0.7, 0.25, 1.15]);
   b.joint("skirtB", "pelvis", [0, 0.25, -1.2]);
   b.lone = new Set(["barFL", "barFR", "barBL", "barBR", "gun", "blade"]);
@@ -113,7 +106,7 @@ function drum(b: Blueprint): void {
   const whelp = move(loft("y", [[0.14, 1.78, 0.17], [0.34, 1.62, 0.16], [0.6, 1.4, 0.13], [1.25, 1.34, 0.12], [1.9, 1.4, 0.13], [2.16, 1.52, 0.15], [2.26, 1.52, 0.15]].map(([y, r, w]): Slice => ({ at: y!, p: [[-w!, 0.9, 1], [-w!, r! - 0.05, 1], [-w! + 0.05, r!, 1], [w! - 0.05, r!, 1], [w!, r! - 0.05, 1], [w!, 0.9, 1]] })), { c: 0.02, linear: true, ink: [lacquer, lacquer, brass, lacquer, lacquer, lacquer] }), 0, 0, 0);
   b.frame("barrel", add(
     turned([[0, 0.1], [1.7, 0.1, 0.02], [1.74, 0.14, 0.02], [1.6, 0.26], [1.3, 0.4], [1.14, 0.8], [1.12, 1.25], [1.16, 1.75], [1.3, 2.12], [1.42, 2.22, 0.02], [1.42, 2.27, 0.02], [0, 2.27]], scarlet), around(whelp, "y", 8),
-    fine(around(move(turn(nut(0.05), Math.PI / 2, 0, 0), 0, 1.25, 1.345), "y", 8), 1), fine(around(move(turn(nut(0.045), Math.PI / 2, 0, 0), 0, 0.72, 1.385), "y", 8), 1), fine(around(move(turn(nut(0.045), Math.PI / 2, 0, 0), 0, 1.78, 1.385), "y", 8), 1),
+    fine(around(move(turn(hexNut(0.05), Math.PI / 2, 0, 0), 0, 1.25, 1.345), "y", 8), 1), fine(around(move(turn(hexNut(0.045), Math.PI / 2, 0, 0), 0, 0.72, 1.385), "y", 8), 1), fine(around(move(turn(hexNut(0.045), Math.PI / 2, 0, 0), 0, 1.78, 1.385), "y", 8), 1),
   ), { mat: scarlet, h: 0.02, name: "whelps" });
   const y = (i: number): number => LOW + STEP * i;
   const mark = (path: (s: number) => V3, s: number, r: number): Solid => {
@@ -156,7 +149,7 @@ function bars(b: Blueprint): void {
     return turn(add(...[1, -1].map((s) => paint(move(box(0.055, 0.2, 0.3, 0.03), s * 0.33, 0, RIM - 0.02), brass)), paint(move(box(0.38, 0.13, 0.12, 0.02), 0, 0, RIM - 0.3), brass)), 0, a, 0);
   };
   const spots = [BARF, BARB, flipped(BARF), flipped(BARB)];
-  b.frame("bars", add(turned([[1.6, -0.12], [1.98, -0.12, 0.02], [2.04, -0.06, 0.02], [2.04, 0.1, 0.02], [1.98, 0.16, 0.02], [1.6, 0.16]], lacquer), turned([[1.9, -0.03], [2.065, -0.03, 0.01], [2.065, 0.07, 0.01], [1.9, 0.07]], brass), ...spots.map(lug), fine(around(move(nut(0.045), 0, 0.165, 1.8), "y", 12, 0.13), 0)), { mat: lacquer, h: 0.02, name: "bar ring" });
+  b.frame("bars", add(turned([[1.6, -0.12], [1.98, -0.12, 0.02], [2.04, -0.06, 0.02], [2.04, 0.1, 0.02], [1.98, 0.16, 0.02], [1.6, 0.16]], lacquer), turned([[1.9, -0.03], [2.065, -0.03, 0.01], [2.065, 0.07, 0.01], [1.9, 0.07]], brass), ...spots.map(lug), fine(around(move(hexNut(0.045), 0, 0.165, 1.8), "y", 12, 0.13), 0)), { mat: lacquer, h: 0.02, name: "bar ring" });
   const teeth = Array.from({ length: 24 }, (_, i): V2[] => {
     const a = (i / 24) * TAU, c = ((i + 0.94) / 24) * TAU;
     return [[Math.cos(a) * 2.0, Math.sin(a) * 2.0], [Math.cos(c) * 1.82, Math.sin(c) * 1.82]];
@@ -215,7 +208,7 @@ const eaves = (f: Roof, n: number, m: number, from: number, tall: number): Solid
     return add(
       beamOf(r, [0, 1, 0], [[0.03, 0.08, lacquer], [0.03, -tall, lacquer], [-0.075, -tall, scarlet], [-0.075, -tall + 0.07, brass], [-0.075, -tall + 0.1, lacquer], [-0.075, 0.08, lacquer]], spread(0, 1, 16), s),
       flat(0.21, 0.47, -tall * 0.36, tall * 0.4, brass), flat(0.86, 0.985, -tall * 0.36, tall * 0.4, brass), flat(0.02, 0.1, -tall * 0.36, tall * 0.4, brass),
-      ...[0.27, 0.34, 0.41, 0.9, 0.95].map((t) => aim(nut(0.034), [0, 0, s], face(t, t, -tall * 0.36)(0, 0, 0.03))),
+      ...[0.27, 0.34, 0.41, 0.9, 0.95].map((t) => aim(hexNut(0.034), [0, 0, s], face(t, t, -tall * 0.36)(0, 0, 0.03))),
     );
   };
   const eave = beamOf(lineOf((t) => f.at(x1, t * 2 - 1)), [0, 1, 0], [[0.0, 0.05, brass], [0.0, -0.2, scarlet], [0.09, -0.18, brass], [0.09, -0.06, lacquer], [0.075, 0.05, lacquer]], spread(0, 1, 12));
@@ -311,7 +304,7 @@ function torso(b: Blueprint): void {
   };
   b.frame("chest", add(
     ...Array.from({ length: PORTS }, (_, i) => frameOf4(i)), hoop(0.985, 1.035, 0.03, brass), hoop(-0.02, 0.025, 0.02, brass),
-    ...Array.from({ length: PORTS }, (_, i) => [0.1, 0.9].map((y) => pin(RING, nut(0.034), y, (i / PORTS) * TAU, 0.005))).flat(),
+    ...Array.from({ length: PORTS }, (_, i) => [0.1, 0.9].map((y) => pin(RING, hexNut(0.034), y, (i / PORTS) * TAU, 0.005))).flat(),
   ), { mat: brass, h: 0.02, name: "socket frames" });
   b.armor("chest", add(paint(CORE.body({ out: -0.03, c: 0.03 }), lacquer), panel(CORE, [1.0, 1.55, 2.02], 2.08, 2.94, lacquer, 0.05), panel(CORE, [1.0, 1.55, 2.02], 7.06, 7.92, lacquer, 0.05), panel(CORE, [1.0, 1.55, 2.06, 2.44], 4.08, 4.8, lacquer, 0.06), panel(CORE, [1.0, 1.55, 2.06, 2.44], 5.2, 5.92, lacquer, 0.06), lames(CORE, 1.0, 2.1, 3, 3.07, 3.94, () => lacquer, -0.08, 0.13), lames(CORE, 1.0, 2.1, 3, 6.06, 6.93, () => lacquer, -0.08, 0.13)), { mat: lacquer, h: 0.025, name: "torso core" });
   const laps: readonly Lap[] = [[0, 0, 0, scarlet], [0, 0.05, 0.045, lacquer], [0, 1, 0.05, lacquer], [1, 0.9, 0.05, brass], [1, 1, 0.045, scarlet]];
@@ -323,7 +316,7 @@ function torso(b: Blueprint): void {
   b.frame("chest", both(add(
     waves(lay, 0.23, [0, 1.5, 0.98, 2.3], (a, c) => a > 0.08 && a < span(c) - 0.05 && c > 1.0 && c < 1.12 + a * 0.75),
     fine(paint(beamOf(lineOf((t) => front(1.0, mix(0.03, 1, t), 0.06).at), [0, 1, 0], [[0, 0.02, brass], [0, -0.05, brass], [0.03, -0.05, brass], [0.03, 0.02, brass]], spread(0, 1, 3), -1), brass), 1),
-    ...spread(1.06, 2.36, 7).map((y) => lie(nut(0.028), flank(y, 0.95, 0.05))), ...[1.22, 1.5, 1.78].map((y) => lie(paint(extrude(rect(0.2, 0.05, 0.02), "y", -0.02, 0.012), dark), flank(y, 0.5, 0.05))),
+    ...spread(1.06, 2.36, 7).map((y) => lie(hexNut(0.028), flank(y, 0.95, 0.05))), ...[1.22, 1.5, 1.78].map((y) => lie(paint(extrude(rect(0.2, 0.05, 0.02), "y", -0.02, 0.012), dark), flank(y, 0.5, 0.05))),
   )), { mat: gold, h: 0.016, name: "bow inlay" });
   b.frame("chest", number(lay, 0.78, 2.06, 0.44, chalk), { mat: chalk, h: 0.016, name: "breast number" });
   const stem = rail3([[0, 0.12, 1.98], [0, 0.6, 2.28], [0, 1.25, 2.46], [0, 1.8, 2.24], [0, 2.3, 1.72], [0, 2.66, 1.34]]);
@@ -361,7 +354,7 @@ const karahafu = (lines: readonly number[]): [Solid, Solid] => {
       const q = kara(s * mix(x0, x1, s > 0 ? 1 - u : u), GABLE, y0 + v);
       return [q[0], q[1], GABLE - 0.1 - out];
     };
-    return add(clasp(at, k, brass), ...[0.25, 0.5, 0.75].map((t) => aim(nut(0.034), [0, 0, -1], at(t, 0, 0.03))));
+    return add(clasp(at, k, brass), ...[0.25, 0.5, 0.75].map((t) => aim(hexNut(0.034), [0, 0, -1], at(t, 0, 0.03))));
   };
   const crown = beamOf(lineOf((t) => [0, 1.92, mix(0.14, GABLE - 0.16, t)]), [0, 1, 0], [[-0.17, -0.03, lacquer], [-0.15, 0.13, brass], [-0.1, 0.18, nashiji], [0.1, 0.18, brass], [0.15, 0.13, lacquer], [0.17, -0.03, lacquer]], [0, 1]);
   return [shell, add(...[1, -1].flatMap((s) => [...lines.flatMap((z) => [line(z, s), tip(z, s)]), board(GABLE, s, 1), board(0.08, s, -1), hook(s, 0.98, 1.46, -0.03, 0.085)]), crown, move(turn(emblem(0.27, 0.07), -Math.PI / 2, 0, 0), 0, 1.72, GABLE - 0.13))];
@@ -406,12 +399,12 @@ function head(b: Blueprint): void {
     panel(SK, [0.62, 0.8, 1.0], -2.4, 2.4, glass, -0.13, 0.04, 0), panel(SK, [0.775, 0.855], -2.05, 2.05, amber, -0.1, 0.05, 0), ...bars9,
     ...[0.6, 1.03].map((y) => panel(SK, [y - 0.03, y + 0.03], -2.5, 2.5, brass, 0.045, 0.14, 0.012)),
     ...[2.5, 7.5].map((a) => pin(SK, paint(box(0.05, 0.09, 0.25, 0.015), brass), 0.815, a, 0)),
-    pin(SK, paint(box(0.05, 0.06, 0.36, 0.02), brass), 0.22, 0, 0.02), both(add(...[[0.42, 1.8], [0.1, 1.7], [0.42, 0.5]].map(([y, a]) => pin(SK, nut(0.03), y!, a!, 0.05)))),
+    pin(SK, paint(box(0.05, 0.06, 0.36, 0.02), brass), 0.22, 0, 0.02), both(add(...[[0.42, 1.8], [0.1, 1.7], [0.42, 0.5]].map(([y, a]) => pin(SK, hexNut(0.03), y!, a!, 0.05)))),
   ), { mat: amber, h: 0.016, name: "loophole" });
   NAPE.forEach((f, i) => {
     const [y0, y1] = [[0.42, 1.0], [-0.06, 0.54]][i]!, a0 = [1.62, 1.86][i]!;
     b.armor("head", patch((u, v) => f.at(mix(y1!, y0!, v), mix(a0, TAU - a0, u)), { u: run(0, 1, 12), v: [[0], [0.3], [0.62], [0.84, 1], [0.92, 1], [1]] as Stop[], t: 0.06, flip: true, back: scarlet, ink: (_, v) => (v > 0.92 ? brass : v > 0.84 ? scarlet : lacquer) }), { mat: lacquer, h: 0.022, name: `nape ${i + 1}` });
-    b.frame("head", add(...spread(a0 + 0.2, TAU - a0 - 0.2, 6).map((a) => pin(f, nut(0.034), mix(y1!, y0!, 0.45), a, 0.002))), { mat: steel, h: 0.02, name: `nape rivets ${i + 1}` });
+    b.frame("head", add(...spread(a0 + 0.2, TAU - a0 - 0.2, 6).map((a) => pin(f, hexNut(0.034), mix(y1!, y0!, 0.45), a, 0.002))), { mat: steel, h: 0.02, name: `nape rivets ${i + 1}` });
   });
   const wound = (r: number, w: number, f: number, k: number, y0: number, pitch: number, turns: number, start: number) => (s: number): V3 => {
     const a = start + s * turns * TAU, c = Math.cos(a);
@@ -453,7 +446,7 @@ function arms(b: Blueprint): void {
   b.armor("shoulder", add(lames(UPARM, -1.9, -0.5, 2, 0.12, 3.86, () => lacquer, -0.07, 0.11), lames(UPARM, -1.9, -0.5, 2, 4.14, 7.88, () => lacquer, -0.07, 0.11)), { mat: lacquer, h: 0.025, name: "arm lames" });
   b.frame("shoulder", add(
     aim(boss(0.46, 0.1), [1, 0, 0], [0.66, 0, 0]), ...[-1.17, -1.87].flatMap((y) => [panel(UPARM, [y - 0.03, y + 0.03], 0.1, 3.88, brass, 0.125, 0.1, 0.01), panel(UPARM, [y - 0.03, y + 0.03], 4.12, 7.9, brass, 0.125, 0.1, 0.01)]),
-    ...[-0.7, -1.4].flatMap((y) => [1, 3, 5, 7].map((a) => pin(UPARM, nut(0.036), y, a - 0.35, 0.092))), turned([[0.3, -2.14], [0.6, -2.14, 0.02], [0.62, -2.04, 0.02], [0.3, -2.04]], brass),
+    ...[-0.7, -1.4].flatMap((y) => [1, 3, 5, 7].map((a) => pin(UPARM, hexNut(0.036), y, a - 0.35, 0.092))), turned([[0.3, -2.14], [0.6, -2.14, 0.02], [0.62, -2.04, 0.02], [0.3, -2.04]], brass),
   ), { mat: brass, h: 0.02, name: "arm trim" });
   b.frame("elbow", add(aim(whip(0.46, 0.86, 6, cord), [1, 0, 0], [0, 0, 0]), both(aim(boss(0.54, 0.12), [1, 0, 0], [0.5, 0, 0])), cylm(0.3, -0.7, -0.2, frame)), { mat: cord, h: 0.025, name: "elbow winding" });
   const plate = (a0: number, a1: number): Solid => panel(FORE, [-2.12, -1.62, -0.8, -0.54], a0, a1, lacquer, 0.08, 0.1, 0.025);
@@ -464,7 +457,7 @@ function arms(b: Blueprint): void {
   };
   b.frame("elbow", add(
     waves(outer, 0.2, [-0.8, 0.8, -2.0, -0.7], (a, c) => Math.abs(a) < 0.78 && c > -2.04 && c < -1.42 + Math.abs(a - 0.2) * -0.5), ...[0.1, 3.72, 4.16, 7.66].map((a) => panel(FORE, [-2.12, -1.62, -0.8, -0.54], a, a + 0.18, scarlet, 0.1, 0.1, 0.01)),
-    turned([[0.3, -2.4], [0.5, -2.4, 0.02], [0.58, -2.32, 0.02], [0.58, -2.22, 0.02], [0.3, -2.22]], brass), turned([[0.3, -0.5], [0.6, -0.5, 0.02], [0.62, -0.4, 0.02], [0.3, -0.36]], brass), ...[1, 3, 5, 7].map((a) => pin(FORE, nut(0.036), -0.7, a, 0.082)),
+    turned([[0.3, -2.4], [0.5, -2.4, 0.02], [0.58, -2.32, 0.02], [0.58, -2.22, 0.02], [0.3, -2.22]], brass), turned([[0.3, -0.5], [0.6, -0.5, 0.02], [0.62, -0.4, 0.02], [0.3, -0.36]], brass), ...[1, 3, 5, 7].map((a) => pin(FORE, hexNut(0.036), -0.7, a, 0.082)),
   ), { mat: gold, h: 0.018, name: "forearm trim" });
   hand(b, { k: 1.1, mat: frame, back: lacquer, pad: rubber, knuckle: brass });
   const flange = (y: number): Solid => turned([[0.1, y - 0.04], [0.5, y - 0.04, 0.015], [0.5, y + 0.04, 0.015], [0.1, y + 0.04]], brass);
@@ -499,7 +492,7 @@ const flap = (d: Drop, left: (y: number) => number, right: (y: number) => number
 };
 function pelvis(b: Blueprint): void {
   b.armor("pelvis", add(paint(PELV.body({ c: 0.03 }), lacquer), panel(PELV, [-0.56, -0.14], 4.15, 4.85, scarlet, 0.04)), { mat: lacquer, h: 0.03, name: "hull seat" });
-  b.frame("pelvis", add(both(aim(turned([[0, -0.5], [0.46, -0.5], [0.46, 0.04, 0.03], [0.36, 0.1, 0.02], [0, 0.1]], gun), [1, 0, 0], [0.92, -0.35, 0])), panel(PELV, [0.24, 0.34], 0, 7.999, brass, 0.05, 0.12, 0.015), ...level(0.16, 0, 8, 16).map(([y, a]) => pin(PELV, nut(0.036), y, a, 0.002)), both(add(...[0, 1].map((i) => paint(tube([[0.24 + i * 0.86, 0.16, 1.12], [0.24 + i * 0.86, 0.3, 1.22], [0.24 + i * 0.86, 0.32, 1.32]], 0.06), brass))))), { mat: brass, h: 0.02, name: "seat trim" });
+  b.frame("pelvis", add(both(aim(turned([[0, -0.5], [0.46, -0.5], [0.46, 0.04, 0.03], [0.36, 0.1, 0.02], [0, 0.1]], gun), [1, 0, 0], [0.92, -0.35, 0])), panel(PELV, [0.24, 0.34], 0, 7.999, brass, 0.05, 0.12, 0.015), ...level(0.16, 0, 8, 16).map(([y, a]) => pin(PELV, hexNut(0.036), y, a, 0.002)), both(add(...[0, 1].map((i) => paint(tube([[0.24 + i * 0.86, 0.16, 1.12], [0.24 + i * 0.86, 0.3, 1.22], [0.24 + i * 0.86, 0.32, 1.32]], 0.06), brass))))), { mat: brass, h: 0.02, name: "seat trim" });
   const front = dropOf([0.02, 0.1, 0.26, 0.56], [0.12, -0.7, -1.5, -2.15], 0.05, 1);
   const [plateF, ribsF] = flap(front, (y) => -0.56 + 0.03 * y, (y) => 0.74 - 0.13 * y, 0.12, -2.1, 4, 1);
   b.armor("skirtF", plateF!, { mat: lacquer, h: 0.022, name: "front apron" });
@@ -519,7 +512,7 @@ function legs(b: Blueprint): void {
     ...[-1.86, -0.05 - 0.14, 0.05, 1.76].map((a) => panel(THIGH, [-2.42, -1.5, -0.5], a, a + 0.14, scarlet, 0.115, 0.1, 0.012)), panel(THIGH, [-2.52, -2.42], -1.9, 1.94, brass, 0.13, 0.12, 0.015), ...[-1.11, -1.75, -2.385].map((y) => panel(THIGH, [y - 0.035, y + 0.035], 2.1, 3.86, brass, 0.145, 0.1, 0.012)),
     bound(THIGH, -2.87, -2.54, 3), turned([[0.4, -2.98], [0.66, -2.98, 0.02], [0.7, -2.88, 0.02], [0.4, -2.88]], brass),
     paint(tube([[-0.3, -0.72, -0.94], [-0.3, -1.62, -0.98]], 0.13), gun), paint(tube([[-0.3, -1.5, -0.98], [-0.3, -2.4, -0.76]], 0.075), steel), ...[[-0.66, -0.86], [-2.44, -0.68]].map(([y, q]) => paint(move(box(0.17, 0.13, 0.17, 0.03), -0.3, y!, q!), brass)), ...[-0.98, -1.5].map((y) => move(turned([[0.08, y - 0.045], [0.16, y - 0.045, 0.012], [0.16, y + 0.045, 0.012], [0.08, y + 0.045]], brass), -0.3, 0, mix(-0.94, -0.98, (-0.72 - y) / 0.9))),
-    ...[-0.62, -1.4, -2.2].flatMap((y) => [-1.6, 1.62].map((a) => pin(THIGH, nut(0.036), y, a, 0.102))),
+    ...[-0.62, -1.4, -2.2].flatMap((y) => [-1.6, 1.62].map((a) => pin(THIGH, hexNut(0.036), y, a, 0.102))),
   ), { mat: brass, h: 0.02, name: "thigh trim" });
   b.frame("knee", add(aim(whip(0.5, 1.0, 7, cord), [1, 0, 0], [0, 0, 0]), both(aim(boss(0.6, 0.12), [1, 0, 0], [0.92, 0, 0])), turnX(turned([[0, -0.86], [0.3, -0.86], [0.3, 0.86], [0, 0.86]], frame))), { mat: cord, h: 0.025, name: "knee winding" });
   b.armor("knee", add(...[1, -1].map((s) => paint(extrude(poly(CHEEK), "x", s * 0.74 - 0.1, s * 0.74 + 0.1, 0.025), lacquer))), { mat: lacquer, h: 0.025, name: "carriage cheeks" });
@@ -530,7 +523,7 @@ function legs(b: Blueprint): void {
   const fall = (x: number): Solid => add(paint(tube([[x, -1.0, -1.08], [x, -2.8, -1.52], [x, -3.0, -1.54], [x, -3.16, -1.46], [x, -3.18, -1.34]], 0.065), cord), onX(move(whip(0.13, 0.2, 2, cord), 0, x < 0 ? 0.24 : -0.24, 0), -3.0, -1.36));
   b.frame("knee", add(
     edge([[-0.8, -0.62], [-0.8, -1.22], [-1.04, -1.22], [-1.08, -1.3], [-1.08, -1.92], [-1.32, -1.92], [-1.36, -2.0], [-1.36, -2.62], [-1.62, -2.62], [-1.66, -2.7], [-1.66, -3.38]]),
-    ...[1, -1].flatMap((s) => [[0.42, -0.9], [0.42, -2.5], [-0.5, -1.1], [-0.8, -1.72], [-1.06, -2.4], [-1.3, -3.06], [0.36, -3.1]].map(([z, y]) => aim(add(turned([[0, -0.02], [0.1, -0.02], [0.1, 0.03, 0.015], [0, 0.03]], brass), move(nut(0.05), 0, 0.03, 0)), [s, 0, 0], [s * 0.84, y!, z!]))),
+    ...[1, -1].flatMap((s) => [[0.42, -0.9], [0.42, -2.5], [-0.5, -1.1], [-0.8, -1.72], [-1.06, -2.4], [-1.3, -3.06], [0.36, -3.1]].map(([z, y]) => aim(add(turned([[0, -0.02], [0.1, -0.02], [0.1, 0.03, 0.015], [0, 0.03]], brass), move(hexNut(0.05), 0, 0.03, 0)), [s, 0, 0], [s * 0.84, y!, z!]))),
     onX(roller, -1.0, -0.7), fall(0.51), fall(-0.51), onX(turned([[0, -0.66], [0.13, -0.66], [0.13, 0.66], [0, 0.66]], brass), -3.0, -1.36),
     aim(bell4(0.27, 0.38, 0.5), unit([0, -0.5, -1]), [0.0, -2.2, -0.62], [1, 0, 0]),
   ), { mat: brass, h: 0.02, name: "carriage fittings" });
@@ -565,7 +558,7 @@ function feet(b: Blueprint): void {
   const lash = (x: number, z: number): Solid => add(...[1, -1].map((s) => paint(tube([[x - s * 0.3, -0.78, z - 0.27], [x - s * 0.18, -0.42, z - 0.14], [x + s * 0.18, -0.42, z + 0.14], [x + s * 0.3, -0.78, z + 0.27]], 0.055), cord)));
   const iron2 = (x: number): Solid => paint(extrude(poly([[1.06, -1.3], [1.06, -1.16], [-1.94, -1.16], [-2.0, -0.9], [-2.05, -0.92, 0.02], [-2.03, -1.3, 0.04]]), "x", x - 0.19, x + 0.19, 0.015), iron);
   b.frame("ankle", add(
-    ...[0.53, -0.53].flatMap((x) => [iron2(x), cap(x, -0.94, -1.8, 0.265, 0.25, 0.07), cap(x, -0.94, 0.98, 0.265, 0.25, 0.07), lash(x, -1.23), lash(x, 0.48), ...[-1.5, -0.4, 0.8].map((z) => aim(nut(0.05), [Math.sign(x), 0, 0], [x + Math.sign(x) * 0.25, -0.94, z]))]),
+    ...[0.53, -0.53].flatMap((x) => [iron2(x), cap(x, -0.94, -1.8, 0.265, 0.25, 0.07), cap(x, -0.94, 0.98, 0.265, 0.25, 0.07), lash(x, -1.23), lash(x, 0.48), ...[-1.5, -0.4, 0.8].map((z) => aim(hexNut(0.05), [Math.sign(x), 0, 0], [x + Math.sign(x) * 0.25, -0.94, z]))]),
     ...[-1.23, 0.48].flatMap((z) => [1, -1].map((s) => cap(s * 0.94, -0.58, z, 0.05, 0.155, 0.2))), move(whip(0.42, 0.26, 3, cord), 0, 0.36, 0),
     beam(0, -1.02, -0.98, 0.4, -0.86, 0.38, inner, 0), paint(move(box(0.3, 0.012, 0.44), 0, -1.03, -0.24), ember), paint(move(box(0.2, 0.012, 0.3), 0, -1.04, -0.24), heat), ...spread(-0.74, 0.26, 5).map((z) => beam(0, -1.17, -1.04, 0.29, z - 0.03, z + 0.03, scarlet, 0.008)), ...[1, -1].map((s) => beam(s * 0.28, -1.19, -0.98, 0.03, -0.84, 0.36, brass, 0.008)),
     both(aim(turned([[0.0, 0.0], [0.3, 0, 0.02], [0.3, 0.06, 0.02], [0.16, 0.1, 0.02], [0, 0.1]], brass), [1, 0, 0], [0.44, -0.06, 0])),
@@ -581,7 +574,7 @@ function feet(b: Blueprint): void {
   b.armor("toe", paint(extrude(nose, "y", -0.42, 0.04, 0.045), oak), { mat: oak, h: 0.03, name: "sled nose" });
   const strap = rail3([[0, -0.5, 0.0], [0, -0.5, 0.7], [0, -0.48, 1.2], [0, -0.36, 1.52], [0, -0.16, 1.62], [0, 0.04, 1.56], [0, 0.08, 1.2], [0, 0.08, 0.86]]);
   b.frame("toe", add(
-    beamOf(strap, [1, 0, 0], [[-0.05, -0.17, iron], [-0.05, 0.17, iron], [0.03, 0.17, iron], [0.03, -0.17, iron]], spread(0, 1, 14)), ...[0.95, 1.12].map((z) => move(nut(0.05), 0, 0.12, z)), both(paint(extrude(poly([[0.3, -0.5], [0.72, -0.5], [0.72, -0.4], [0.3, -0.4]]), "z", -0.02, 0.36, 0.01), iron)),
+    beamOf(strap, [1, 0, 0], [[-0.05, -0.17, iron], [-0.05, 0.17, iron], [0.03, 0.17, iron], [0.03, -0.17, iron]], spread(0, 1, 14)), ...[0.95, 1.12].map((z) => move(hexNut(0.05), 0, 0.12, z)), both(paint(extrude(poly([[0.3, -0.5], [0.72, -0.5], [0.72, -0.4], [0.3, -0.4]]), "z", -0.02, 0.36, 0.01), iron)),
     ...[1, -1].map((s) => paint(move(turn(box(0.05, 0.25, 0.26, 0.015), 0, -s * 0.46, 0), s * 0.5, -0.19, 0.7), brass)), paint(move(ring(0.19, 0.05, "x"), 0, 0.04, 1.68), brass),
   ), { mat: iron, h: 0.02, name: "nose strap" });
 }
@@ -630,7 +623,7 @@ function cannon(b: Blueprint): void {
     return add(
       paint(extrude(poly(lock.map(([q, y, r]): Dot => [q, GY + y, r!])), "x", x(-0.05), x(0.045), 0.012), brass),
       paint(tube([[x(0.1), GY - 0.02, 0.5], [x(0.12), GY + 0.34, 0.42], [x(0.1), GY + 0.62, 0.66], [x(0.06), GY + 0.66, 0.98], [x(0.04), GY + 0.46, 1.12]], 0.06, { taper: 0.045 }), steel), aim(turned([[0, 0], [0.13, 0, 0.01], [0.13, 0.1, 0.02], [0, 0.1]], steel), [s, 0, 0], [x(0.03), GY - 0.02, 0.5]),
-      ...[[-0.1, 0.0], [1.0, -0.08], [1.55, -0.1], [0.75, -0.18]].map(([q, y]) => aim(nut(0.042), [s, 0, 0], [x(0.045), GY + y!, q!])),
+      ...[[-0.1, 0.0], [1.0, -0.08], [1.55, -0.1], [0.75, -0.18]].map(([q, y]) => aim(hexNut(0.042), [s, 0, 0], [x(0.045), GY + y!, q!])),
     );
   }));
   const grip = add(

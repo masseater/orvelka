@@ -1,5 +1,5 @@
 import { Blueprint } from "../blueprint.ts";
-import { type Form, type Rib, type Ribbed, pin, plank, ribbed, trail, vane } from "../form.ts";
+import { type Form, type Rib, type Ribbed, nine, pin, plank, ribbed, trail, vane } from "../form.ts";
 import { HARD, KIND, M, aim, chain, eyebolt, hand } from "../kit.ts";
 import { type Knot, type Slice, type Solid, type V2, type V3, add, apart, around, ball, box, cut2, cyl, extrude, fine, flip, lathe, loft, move, paint, poly, rect, ring, scale, sym, tube, turn } from "../sdf.ts";
 import { type Dot, TAU, cylm, mix, nut, oct, pare, screw, step, turnX, turned, unit } from "../turnery.ts";
@@ -32,7 +32,6 @@ const RAIL = 2.45, SLING = -0.38, KEEL = [-1.8, 0.5, 2.8, 5.1] as const, SCOPE: 
 export default function ballast(): Blueprint {
   const b = new Blueprint("ballast", 17.5, BALLAST);
   b.ease = [1.3, 1.7];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 8.7, 0]);
   b.joint("waist", "pelvis", [0, 0.85, 0]);
   b.joint("chest", "waist", [0, 0.95, 0]);
@@ -41,14 +40,8 @@ export default function ballast(): Blueprint {
   b.joint("scope", "head", SCOPE);
   b.pair("pauldron", "chest", [2.35, 2.25, -0.05]);
   b.pair("shoulder", "chest", [2.95, 1.9, -0.05]);
-  b.pair("elbow", "shoulder", [0.15, -2.4, 0]);
-  b.pair("wrist", "elbow", [0, -2.5, 0]);
-  b.pair("fingers", "wrist", [-0.06, -0.88, 0]);
-  b.pair("tips", "fingers", [0, -0.68, 0]);
-  b.pair("hip", "pelvis", HIP);
-  b.pair("knee", "hip", KNEE);
-  b.pair("ankle", "knee", ANKLE);
-  b.pair("toe", "ankle", TOE);
+  b.chain("shoulder", { elbow: [0.15, -2.4, 0], wrist: [0, -2.5, 0], fingers: [-0.06, -0.88, 0], tips: [0, -0.68, 0] });
+  b.chain("pelvis", { hip: HIP, knee: KNEE, ankle: ANKLE, toe: TOE });
   b.pair("skirtF", "pelvis", [0.6, 0.12, 1.0]);
   b.joint("skirtB", "pelvis", [0, 0.24, -1.02]);
   b.pair("pump", "chest", [1.32, 1.2, -1.95]);
@@ -110,7 +103,6 @@ const axle = (r: number, w: number, body: number, cap: number = steel, n = 8): S
   return add(turnX(turned([[0, -w], [r * 0.88, -w], [r, -w + r * 0.12, 0.02], [r, w - r * 0.12, 0.02], [r * 0.88, w], [0, w]], body)), aim(face, [1, 0, 0], [w, 0, 0]), aim(face, [-1, 0, 0], [-w, 0, 0]));
 };
 
-const nine = (f: number, x1: number, z1: number, x2: number, z2: number, x3: number, z3: number, x4: number, z4: number): Knot[] => [[0, f, 1], [x1, z1, 1], [x2, z2, 1], [x3, z3, 1], [x4, z4, 1], [-x4, z4, 1], [-x3, z3, 1], [-x2, z2, 1], [-x1, z1, 1]];
 const TIER: readonly Rib[] = [
   { y: -0.42, p: nine(1.62, 1.1, 0.9, 1.48, 0.24, 1.36, -0.9, 0.7, -1.32) },
   { y: 0.65, p: nine(2.35, 1.62, 1.15, 2.1, 0.3, 1.92, -1.1, 0.95, -1.6) },
