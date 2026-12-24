@@ -393,7 +393,7 @@ export function stance(p: Pose, c: Ctx): Plan {
         put(p, s.poses.stand, 0.35);
         put(p, s.carry, 0.5);
       } else {
-        tilt(p, c, 0.8);
+        tilt(p, c, 0.8 * (f.mk && f.mPhase === 1 && !f.mStage ? ease(f.af / 8) : 1));
         p.heat = 0.45;
       }
       stand(p, c, 0.4);
