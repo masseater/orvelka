@@ -99,18 +99,27 @@ export function storm(seed: number, { long = false, many = false }: Season = {})
         x.dead = true;
         sea.vanish(x.id);
       } else if (kind === 7) {
-        note(`${x.id} と ${y.id}、ほかの2つに ${Math.round(last)}ms 分かれる`, ...crew);
-        for (const a of [x, y]) for (const b of crew) if (b !== x && b !== y) sea.cut(a.id, b.id, sea.now + last);
+        const home = Math.floor(last) % 2;
+        if (home) note(`${x.id} と ${y.id} の家の回線が ${Math.round(last)}ms 切れる`, x, y);
+        else note(`${x.id} と ${y.id}、ほかの2つに ${Math.round(last)}ms 分かれる`, ...crew);
+        for (const a of [x, y]) {
+          if (home) fail(a, last);
+          for (const b of crew) if (b !== x && b !== y) sea.cut(a.id, b.id, sea.now + last);
+        }
       } else if (kind > 7 && keeper(x)) {
         const asleep = Math.floor(last) % 2;
-        note(`${x.id} の${asleep ? " PC が" : "回線が"} ${Math.round(last)}ms ${asleep ? "眠る" : "落ちる"}`, x);
+        const home = !asleep && Math.floor(last / 2) % 2 ? [x, y] : [x];
+        note(`${home.map((c) => c.id).join(" と ")} の${asleep ? " PC が" : home[1] ? "家の回線が" : "回線が"} ${Math.round(last)}ms ${asleep ? "眠る" : "落ちる"}`, ...home);
         if (asleep) x.doze(last);
-        const all = (run: (id: string) => void) => (): void => {
-          for (const c of crew) if (c !== x && !dead.has(c) && !dead.has(x)) run(c.id);
+        const all = (run: (a: string, b: string) => void) => (): void => {
+          for (const c of home) for (const o of crew) if (!home.includes(o) && !dead.has(o) && !dead.has(c)) run(o.id, c.id);
         };
-        sea.isolate(x.id, sea.now + last);
-        sea.at(sea.now + 10000, all((id) => sea.sever(id, x.id)));
-        sea.at(sea.now + last, all((id) => sea.connect(id, x.id)));
+        for (const c of home) {
+          sea.fail(c.id, sea.now + last);
+          for (const o of crew) if (!home.includes(o)) sea.cut(c.id, o.id, sea.now + last);
+        }
+        sea.at(sea.now + 10000, all((a, b) => sea.sever(a, b)));
+        sea.at(sea.now + last, all((a, b) => sea.connect(a, b)));
       }
     });
   }
