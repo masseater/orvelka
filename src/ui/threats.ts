@@ -122,7 +122,7 @@ export function threatsTo(w: World, me: Fighter): Threat[] {
     const aimed = aimedAt(f) === me.slot;
     for (const m of muzzlesOf(w, f)) if (aimed || m.shot.grow && m.shot.speed < CREEP) tell(m.shot.kind === "laser" ? "laser" : swarms(m.shot) ? "missile" : "shot", m, (road) => shoots(w, m, road), `s${f.slot}${m.source}`, f.slot, { brew: m.wait, mute: !aimed || (m.apart && m.wait > BREW) });
     if (!aimed) continue;
-    if (f.mk || f.act) tell("melee", f, (road) => cuts(f, road), `b${f.slot}`, f.slot);
+    if (f.mk || f.act) tell("melee", f, (road) => cuts(w, f, road), `b${f.slot}`, f.slot);
     if (lockState(w, f).red && !out.has(`b${f.slot}`)) out.set(`k${f.slot}`, { kind: "lock", x: f.x, y: f.y, z: f.z, due: Infinity, near: 0, key: `k${f.slot}`, by: f.slot, turn: 0 });
   }
   return [...out.values()];

@@ -5,7 +5,7 @@ import { wrap } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
 import { groundAt, surfaceAt } from "../sim/stage.ts";
 import { ST, bySlot, type Fighter, type SimEvent, type World, aimedAt, alive, meleeOf, spec } from "../sim/state.ts";
-import { type ActionDef, SYSTEM } from "../tuning.ts";
+import { type ActionDef, SYSTEM, leapStep } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import { type Base, Body, type Kick } from "./body.ts";
 import { Clearance } from "./clearance.ts";
@@ -553,16 +553,15 @@ export class Motion {
     let over = t ? f.y - t.y : 999;
     let high = -floor;
     const run = (vx: number, vz: number): number => (t && far > 0.1 ? ((vx - t.vx) * dx + (vz - t.vz) * dz) / far : 0);
-    const now = run(f.vx, f.vz);
-    const then = a.glide?.toward === "lever" ? run(f.dirX * d.speed, f.dirZ * d.speed) : d.speed;
+    const closing = run(f.vx, f.vz);
+    const q = { at: f.af, vy: f.vy };
     for (let k = 1; k <= SWOOP + 1; k++) {
       if (f.af + k >= start && far <= reach && Math.abs(over) <= SYSTEM.melee.tall) return k;
-      const fall = f.af + k >= d.from;
-      const sink = fall ? d.sink : -f.vy;
-      far = Math.max(4, far - (fall ? then : now));
-      over -= sink;
-      high -= sink;
-      if (fall && high <= 0) return k;
+      leapStep(a, q);
+      far = Math.max(4, far - closing);
+      over += q.vy;
+      high += q.vy;
+      if (q.at >= d.from && high <= 0) return k;
     }
     return 99;
   }

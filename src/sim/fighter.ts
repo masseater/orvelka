@@ -1,15 +1,15 @@
-import { BURSTS, CARDS, CMD, SYSTEM, charges, formAfter, gainOf, isMelee, leaveOf, stays, type ActionDef, type Button, type Cmd, type Fork, type Green, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
+import { BURSTS, CARDS, CMD, SYSTEM, charges, formAfter, gainOf, isMelee, leapFrames, leapShare, leapStep, leaveOf, stays, type ActionDef, type Button, type Cmd, type Fork, type Green, type Leaping, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
 import { DEG, atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
 import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, leanOf, missed, moveKey, poised, routeLive, routeOpen } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
-import { legOf, openSide, spotAt, steer, strideOf, type Leg } from "./course.ts";
+import { legOf, openSide, spotAt, steer, strideOf, type Leg, type Spot } from "./course.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
 import { load, regain, reloadAll, unloaded } from "./magazine.ts";
 import { flail, helpless, limp, rouseIn } from "./rouse.ts";
-import { bearing, fire, goalOf, lockOn, relay } from "./shots.ts";
+import { bearing, drop, fire, goalOf, lockOn, relay } from "./shots.ts";
 import { groundAt } from "./stage.ts";
 import { ORDER, ST, UKEMI, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, bySlot, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec, stepLeft } from "./state.ts";
 
@@ -855,6 +855,42 @@ function recoil(f: Fighter, kick: number, yaw: number): void {
   f.kickZ -= cos(yaw) * kick;
 }
 
+function landingSpot(w: World, f: Fighter, a: ActionDef, now: Leaping): Spot {
+  const foe = f.actTrack ? bySlot(w, f.mark) : undefined;
+  return foe && limp(foe) ? drop(w, foe, leapFrames(a, 0, f.y - groundAt(w.stage, foe.x, foe.z, foe.y), now)) : goalOf(w, f);
+}
+
+export function leapPace(w: World, f: Fighter, a: ActionDef, now: Leaping): [rate: number, share: number] {
+  const rate = speedRate(f) * (f.mHits > 0 ? DIVE.struck : 1);
+  const spot = landingSpot(w, f, a, now);
+  const [dx, dz, gap] = [spot.x - f.x, spot.z - f.z, a.dive!.gap ?? DIVE.gap];
+  const [ahead, aside] = [dx * f.dirX + dz * f.dirZ, Math.abs(dx * f.dirZ - dz * f.dirX)];
+  if (a.glide?.toward === "lever" && (ahead < 0 || aside > gap)) return [rate, 1];
+  return [rate, leapShare(a, now, ahead - gap, f.y - spot.y, rate)];
+}
+
+function leap(w: World, f: Fighter, a: ActionDef, was: number): void {
+  const foe = bySlot(w, f.mark);
+  if (f.actTrack && !(foe && limp(foe))) {
+    if (foe) see(f, foe);
+    f.actTrack = 0;
+  }
+  const now = { at: f.af - 1, vy: f.vy };
+  if (a.glide?.toward !== "lever" && (f.actTrack || was < (a.glide ?? a.dive!).from)) {
+    const { x, z } = landingSpot(w, f, a, now);
+    const b = facing(f, x, z);
+    f.dirX = b.fx;
+    f.dirZ = b.fz;
+  }
+  const [rate, share] = leapPace(w, f, a, now);
+  const v = leapStep(a, now, share) * rate;
+  f.vx = f.dirX * v;
+  f.vz = f.dirZ * v;
+  f.vy = now.vy;
+  f.yaw = atan2(f.dirX, f.dirZ);
+  f.grounded = 0;
+}
+
 function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const a = f.act!;
   const was = f.af;
@@ -933,20 +969,8 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     const aim = mark.slot >= 0 ? bearing(f, mark) : f.yaw;
     const g = a.glide;
     const struck = blow !== undefined && f.mHits >= most;
-    if (d && !f.grounded && (f.af === d.from || f.af === d.from + 1)) {
-      const free = g?.toward === "lever";
-      if (was < d.from && !free) {
-        const b = toGoal(w, f);
-        f.dirX = b.fx;
-        f.dirZ = b.fz;
-      }
-      const v = d.speed * speedRate(f) * (struck ? DIVE.struck : 1);
-      const far = free ? 999 : chase(w, f, v, d.bend ?? DIVE.bend);
-      const k = f.actTrack && !free ? clamp((far - (d.gap ?? DIVE.over)) / v, 0, 1) : 1;
-      f.vx = f.dirX * v * k;
-      f.vz = f.dirZ * v * k;
-      f.vy = -d.sink;
-    } else if (g && (!struck || g.from > blow.start) && f.af >= g.from && f.af <= g.to) {
+    if (d && f.af <= d.from + 1 && (f.af < d.from ? g !== undefined : !f.grounded)) leap(w, f, a, was);
+    else if (g && (!struck || g.from > blow.start) && f.af >= g.from && f.af <= g.to) {
       if (g.toward === "ally") {
         const m = allyOf(w, f);
         if (m && alive(m) && !(f.dirX === 0 && f.dirZ === 0)) {
@@ -985,19 +1009,17 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         const upon = f.actTrack === 1 && len2(mark.x - f.x, mark.z - f.z) <= G.foe.stop;
         chase(w, f, v, upon ? G.turn : blow?.hits && f.mHits > 0 ? SWING.turn : g.bend ?? G.bend);
         const ahead = f.actTrack ? (mark.x - f.x) * f.dirX + (mark.z - f.z) * f.dirZ : roomBefore(f, bySlot(w, f.mark), f.dirX, f.dirZ, G.foe.stop);
-        drag(f, clamp((ahead - (d?.gap ?? G.foe.stop)) / v, upon && blow && f.af < blow.start ? 0 : G.foe.brake, 1));
+        drag(f, clamp((ahead - G.foe.stop) / v, upon && blow && f.af < blow.start ? 0 : G.foe.brake, 1));
         if (g.lift) {
           const k = (f.af - g.from) / (g.to - g.from);
           const top = v * RUSH.climbMax;
-          f.vy = d || !f.actTrack ? g.lift * (1 - k * (d ? 1 : G.leap)) : clamp((mark.y - f.y) / (g.to - f.af + 1), -top, top) + (g.lift * G.leap * (1 - k)) / 2;
+          f.vy = !f.actTrack ? g.lift * (1 - k * G.leap) : clamp((mark.y - f.y) / (g.to - f.af + 1), -top, top) + (g.lift * G.leap * (1 - k)) / 2;
           f.grounded = 0;
         } else if (!f.actTrack) f.vy = rise * G.float;
       }
     } else {
-      const v = len2(f.vx, f.vz);
       const slip = 1 - (1 - (a.slip ?? M.stopSlip)) * M.grip;
-      if (d && v > 0) drag(f, Math.min(slip, clamp((len2(mark.x - f.x, mark.z - f.z) - (d.gap ?? DIVE.over)) / v, 0, 1)));
-      else drag(f, Math.min(struck ? SYSTEM.melee.brake : slip, short(w, f)));
+      drag(f, Math.min(struck ? SYSTEM.melee.brake : slip, short(w, f)));
       const left = a.start - M.plunge.ahead - f.af;
       if (a.ground && !f.grounded && (left < 0 || !g)) f.vy = Math.max(-Math.max(M.plunge.sink, left > 0 ? (f.y - groundAt(w.stage, f.x, f.z, f.y)) / left : 0), f.vy - M.plunge.gravity);
       else f.vy *= M.stopSink;

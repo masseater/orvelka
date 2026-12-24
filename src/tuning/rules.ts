@@ -89,7 +89,7 @@ export const SYSTEM = {
     cut: 5,
   },
   morph: { fold: 8, least: 10, still: 4, fade: 26, grip: 0.16, veer: { frames: 16, turn: 9 * DEG } },
-  dive: { limit: 78, bend: 1.6 * DEG, over: 4, struck: 0.45, live: 0.5 },
+  dive: { limit: 78, gap: 4, struck: 0.45, live: 0.5 },
   inertia: {
     glide: 1.3,
     heft: 0.4,

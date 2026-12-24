@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { glideSpeed, legsOf } from "../src/sim/legs.ts";
+import { glideSpeed } from "../src/sim/legs.ts";
 import { ST, bySlot } from "../src/sim/state.ts";
 import { lockState } from "../src/sim/shots.ts";
-import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, machineIndex, trunk, type ActionDef, type MoveCard } from "../src/tuning.ts";
-import { type Rig, close, opensAt, press, ready, rig } from "./drive.ts";
+import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, leapFrames, machineIndex, trunk, type ActionDef, type MoveCard } from "../src/tuning.ts";
+import { type Rig, close, opensAt, press, ready, rig, struck } from "./drive.ts";
 
 const card = (id: string): MoveCard => CARDS.get(id)!;
 const at = (r: Rig, slot: number) => bySlot(r.w, slot)!;
@@ -349,6 +349,38 @@ describe("相方を助ける技", () => {
   });
 });
 
+describe("跳び上がって斬る技", () => {
+  const leaps = [...CARDS.values()].filter((c) => !isMelee(c.def) && c.def.dive && c.def.glide).map((c) => [`${MACHINES[c.machine]!.name} ${(c.def as ActionDef).label}`, c] as const);
+  const aimed = leaps.filter(([, c]) => (c.def as ActionDef).glide!.toward === "enemy");
+  test.each(leaps)("%s は、体の2倍から3.5倍の高さまで上がり、40コマまでに降りる", (_, { def }) => {
+    const { glide } = def as ActionDef;
+    const tall = (glide!.lift * glide!.to) / 2 / SYSTEM.body.height;
+    expect(tall).toBeGreaterThanOrEqual(1.99);
+    expect(tall).toBeLessThanOrEqual(3.51);
+    expect(leapFrames(def as ActionDef, 0)).toBeLessThanOrEqual(40);
+  });
+  test.each(aimed)("%s は、跳んだあとに相手が逃げても追わず、跳んだ瞬間に相手がいた所へ降りる", (_, c) => {
+    const lands = (theirs: string): [number, number] => {
+      const r = rig([c.machine, null, id("cutwater"), null], { dist: 40 });
+      at(r, 2).inv = 999;
+      let spot: [number, number] | undefined;
+      r.play([ready(at(r, 0), c), undefined, theirs], 60, (w) => {
+        if (w.events.some((e) => e.t === "land" && e.a === 0)) spot = [at(r, 0).x, at(r, 0).z];
+      });
+      return spot!;
+    };
+    const [still, gone] = [lands("5"), lands("5*2 6C 6 6C 6*30")];
+    expect(Math.hypot(still[0] - gone[0], still[1] - gone[1])).toBeLessThan(0.01);
+    expect(still[1]).toBeCloseTo(-20 + ((c.def as ActionDef).dive!.gap ?? SYSTEM.dive.gap), 0);
+  });
+  test.each(aimed)("%s は、吹き飛んでいる相手には、落ちる所を合わせて当てる", (_, c) => {
+    const r = rig([c.machine, null, id("bollard"), null], { dist: 24 });
+    struck(r.w, at(r, 2), at(r, 0), "knock", 1, 0, true, 0, { push: 1, lift: 1.1 });
+    r.play([ready(at(r, 0), c)], 60);
+    expect(hurt(r, 2, c.id).length).toBe(1);
+  });
+});
+
 describe("突っ込む技", () => {
   const dives = [...CARDS.values()].filter((c) => !isMelee(c.def) && c.def.blow && c.def.glide?.toward === "enemy" && c.weapon !== "counter");
   test.each(dives.map((c) => [`${MACHINES[c.machine]!.name} ${(c.def as ActionDef).label}`, c] as const))("%s は、当たった相手を突き抜けない", (_, c) => {
@@ -358,18 +390,6 @@ describe("突っ込む技", () => {
     r.play([ready(at(r, 0), c)], 130, () => { past ||= at(r, 0).z < at(r, 2).z; });
     expect(hurt(r, 2, c.id).length).toBeGreaterThan(0);
     expect(past).toBe(false);
-  });
-  test("跳び上がって斬る技は、いちばん速いダッシュより速く跳ばず、体の1倍から2倍の高さまで上がる", () => {
-    const most = Math.max(...MACHINES.flatMap((m) => m.modes.map((_, mode) => legsOf(m, mode).dash)));
-    for (const { id, def } of CARDS.values()) {
-      const { dive, glide } = def as ActionDef;
-      if (!dive || !glide?.lift) continue;
-      expect(Math.hypot(glide.speed, glide.lift), id).toBeLessThanOrEqual(most);
-      expect(Math.hypot(dive.speed, dive.sink), id).toBeLessThanOrEqual(most);
-      const tall = (glide.lift * glide.to) / 2 / SYSTEM.body.height;
-      expect(tall, id).toBeGreaterThan(1);
-      expect(tall, id).toBeLessThanOrEqual(2);
-    }
   });
   test("防舷突進は、撃たれても止まらない", () => {
     const r = rig([id("fender"), null, id("halyard"), null], { dist: 100 });

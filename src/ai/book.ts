@@ -1,6 +1,6 @@
 import { firesAt, gives } from "../sim/cancel.ts";
 import { BTN } from "../sim/input.ts";
-import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, swarms, trunk, type ActionDef, type Aim, type Button, type Lever, type MeleeDef, type MeleeKey, type MoveCard, type MoveKey, type ShotSpec, type Weapon } from "../tuning.ts";
+import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, leapFrames, swarms, trunk, type ActionDef, type Aim, type Button, type Lever, type MeleeDef, type MeleeKey, type MoveCard, type MoveKey, type ShotSpec, type Weapon } from "../tuning.ts";
 import { afterHits, bestValue, strokeOf } from "./combo.ts";
 
 export interface Travel {
@@ -52,7 +52,7 @@ export interface MeleeStart {
 
 export const BUTTONS: Record<Weapon | Button, number> = { main: BTN.shot, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, chargeShot: BTN.shot, chargeMelee: BTN.melee, super: BTN.burst, melee: BTN.melee };
 const INSTANT = 1e6;
-const NO_GLIDE = { lift: 5, to: 8 };
+const HOVER_HEIGHT = 20;
 const AUTOFIRE_SHOTS = 6;
 const ALL_AROUND_ARC = 3;
 const STILL_BELOW_SPEED = 0.1;
@@ -69,10 +69,7 @@ function travelOf(a: ActionDef, limp = false): Travel {
     if (first) return { framesToFire: lead + first.at, speed: first.shot.speed, startsAhead: skip };
     return q.blow ? { framesToFire: lead + q.blow.start, speed: q.speed!, startsAhead: skip } : { framesToFire: lead, speed: INSTANT, startsAhead: skip };
   }
-  if (a.dive) {
-    const { lift, to } = a.glide ?? NO_GLIDE;
-    return { framesToFire: a.dive.from + Math.max(1, Math.round((lift * to / 2 - SYSTEM.melee.tall) / a.dive.sink)), speed: INSTANT, startsAhead: skip };
-  }
+  if (a.dive) return { framesToFire: leapFrames(a, SYSTEM.melee.tall, a.glide ? 0 : HOVER_HEIGHT), speed: INSTANT, startsAhead: skip };
   if (a.blow) return limp && a.glide?.toward === "enemy" ? { framesToFire: a.blow.start, speed: a.glide.speed, startsAhead: a.blow.reach + a.glide.speed * (a.blow.start - a.glide.from) } : { framesToFire: a.blow.start, speed: INSTANT, startsAhead: skip };
   const s = a.spawns?.[0];
   if (!s) return { framesToFire: a.start, speed: INSTANT, startsAhead: skip };

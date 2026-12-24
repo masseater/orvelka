@@ -92,7 +92,19 @@ const time = { start: Frame, total: Frame };
 const deed = {
   ...time, ...more, fore: opt(Move), side: opt(Move), back: opt(Move),
   glide: opt(Schema.Struct({ from: Frame, to: Frame, speed: num, toward: oneOf("enemy", "lever", "ally", "away"), lift: num, bend: opt(num) }).annotate({ identifier: "Glide" })),
-  dive: opt(Schema.Struct({ from: Frame, speed: num, sink: num, bend: opt(num), bounce: opt(num), gap: opt(num) }).annotate({ identifier: "Dive" })),
+  dive: opt(Schema.Struct({ from: Frame, over: opt(num), speed: num, sink: num, gather: opt(Frame), bounce: opt(num), gap: opt(num) }).annotate({ identifier: "Dive", description: "空から落ちて斬る。from のコマに相手のいた所へ、sink の速さで落ちる。gather はその速さに届くまでのコマ数" })),
 };
-export const act = { shoot: { ...deed, ...bullet, ...volley, child: opt(Round), leave: opt(Round) }, deed, leap: { ...more, up: Frame, lift: num, along: num, hold: opt(Frame), speed: num, sink: num, gap: opt(num), bounce: opt(num), toward: opt(Schema.Literal("lever")) } };
+const leap = {
+  ...more,
+  rise: num.annotate({ description: "跳び上がる高さ。自分の背の何倍か" }),
+  up: Frame.annotate({ description: "跳んでから頂点までのコマ数" }),
+  hold: opt(Frame.annotate({ description: "頂点に留まるコマ数" })),
+  fall: Frame.annotate({ description: "頂点から、跳んだ高さへ戻るまでのコマ数" }),
+  gather: opt(Frame.annotate({ description: "落ち始めてから、いちばん速くなるまでのコマ数。省くと fall と同じで、地面まで速くなり続ける" })),
+  along: Schema.Tuple([num, num, num]).annotate({ description: "前へ進む速さ(m/コマ)。跳んだとき、頂点、落ちきったとき。負は後ろ。相手が近ければ、そこへ降りるように縮む" }),
+  toward: opt(Schema.Literal("lever").annotate({ description: "レバーの方向へ跳ぶ。省くと、跳んだ瞬間に相手のいた所へ跳ぶ。跳んだあとは追わない。追うのは、のけぞっている相手だけ" })),
+  gap: opt(num.annotate({ description: "相手のどれだけ手前に降りるか(m)" })),
+  bounce: opt(num.annotate({ description: "地面で弾んで、もう一度跳ね上がる速さ" })),
+};
+export const act = { shoot: { ...deed, ...bullet, ...volley, child: opt(Round), leave: opt(Round) }, deed, leap };
 export const swing = { stages: Schema.NonEmptyArray(Stage), stretch: opt(num), track: opt(num), early: opt(num), ramp: opt(Frame), speed: opt(num), bend: opt(num), approach: opt(num), hold: opt(num), green: opt(Green), auto: on, noDash: on, armor: on, without };

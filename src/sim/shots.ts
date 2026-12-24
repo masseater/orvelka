@@ -205,7 +205,7 @@ const limpOf = (w: World, g: Goal): Fighter | undefined => {
   return t && limp(t) ? t : undefined;
 };
 
-function drop(w: World, t: Fighter, frames: number): Mark {
+export function drop(w: World, t: Fighter, frames: number): Mark {
   const at = flung(t, frames);
   return { ...at, y: Math.max(at.y, groundAt(w.stage, at.x, at.z, t.y)) };
 }

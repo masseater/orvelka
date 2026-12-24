@@ -23,14 +23,14 @@ export default strings({
       { way: "drop", start: 17, via: [[-9, 222, 13, 21]], spot: [252, 8, 4], exit: [262, 9, -5], by: 8, total: 46, dmg: 70, reach: 15.5, hit: "bounce", launch: [0.6, -1.6], stop: 10 },
     ],
   }),
-  b: pounce({ up: 16, lift: 2.5, along: 1.5, hold: 4, speed: 1.2, sink: 4, blow: { reach: 14.5, dmg: 80 } }),
+  b: pounce({ rise: 2, up: 14, hold: 5, fall: 9, along: [2.8, 1.3, 1.3], gap: 10, blow: { reach: 14.5, dmg: 80 } }),
   d: through({
     stretch: 108, approach: 44,
     stages: [
       { way: "through", start: 16, spot: [0, 8, 0], exit: [0, -26, 2], by: 10, dmg: 73, reach: 15.5 },
     ],
   }),
-  fly: plunge({ start: 8, total: 52, use: { for: "enter", at: [0, 40], weight: 1.4 }, dive: { from: 8, speed: 1.9, sink: 2.7 }, blow: { total: 40, reach: 16, down: 2, launch: [1.2, -1], dmg: 84 } }),
+  fly: plunge({ start: 8, total: 52, use: { for: "enter", at: [0, 40], weight: 1.4 }, dive: { from: 8, speed: 2.2, sink: 5, gather: 12 }, blow: { total: 40, reach: 16, down: 2, launch: [1.2, -1], dmg: 84 } }),
   branches: {
     rush: { press: "melee", lever: "fore", to: flurry({
       stages: [

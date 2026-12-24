@@ -167,9 +167,9 @@ describe("格闘の書き方", () => {
   test("times は、同じ段をくり返す", () => {
     expect(swung({ times: 4, start: 7, dmg: 20 }, { start: 12, dmg: 90 }).map((s) => s.dmg)).toEqual([20, 20, 20, 20, 90]);
   });
-  test("pounce は、上がるコマ数から、落ち始めと CPU の使う距離が決まる", () => {
-    const made = machine("halyard", halyardRules, { ...halyardStrings, b: vocabulary.pounce({ up: 16, lift: 6, along: 1, hold: 2, speed: 3, sink: 4, blow: { dmg: 84 } }) }, halyardWords).melee.b as ActionDef;
-    expect([made.start, made.glide!.to, made.dive!.from, made.use!.at]).toEqual([19, 16, 19, [0, 62]]);
+  test("pounce は、高さとコマ数から、速さと CPU の使う距離が決まる", () => {
+    const made = machine("halyard", halyardRules, { ...halyardStrings, b: vocabulary.pounce({ rise: 2, up: 14, hold: 2, fall: 13, along: [0, 2, 3], gap: 10, blow: { dmg: 84 } }) }, halyardWords).melee.b as ActionDef;
+    expect([made.start, made.glide, made.dive, made.use!.at]).toEqual([17, { from: 1, to: 14, speed: 0, toward: "enemy", lift: 5 }, { from: 17, over: 2, speed: 3, sink: 5, gather: 13, gap: 10 }, [0, 61]]);
   });
   test("名前のない機体の技は、いまの定義と同じ名札になる", () => {
     expect(MACHINES[0]!.branches.map((b) => b.to.id)).toEqual(["halyard.rush", "halyard.lift", "halyard.shot", "halyard.shot"]);

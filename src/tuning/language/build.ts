@@ -109,11 +109,13 @@ const assistOf = (m: Told, { fire, shot, blow, with: led, act, draw, twin, from,
     ...(fire ? { spawns } : {}), ...(shot ? { shot: roundOf(m, shot) } : {}), ...(blow ? { blow: blowOf(blow, BLOW) } : {}),
   }) as AssistSpec);
 };
-const leapOf = ({ up, lift, along, hold = 0, toward = "enemy", speed, sink, gap, bounce, blow, ...o }: Bag): Bag => {
-  const start = up + hold + 1;
+const leapOf = ({ rise, up, hold = 0, fall, gather = fall, along: [off, top, down], toward = "enemy", gap, bounce, blow, ...o }: Bag): Bag => {
+  const high = rise * SYSTEM.body.height, start = up + hold + 1;
+  const far = (up * (off + top)) / 2 + hold * top + (gather * top + ((down - top) * (gather + 1)) / 2) + (fall - gather) * down;
   return {
-    start, total: start + 2 + SYSTEM.landing.overheat, ...over({ use: { for: "enter", at: [0, Math.round(along * up + (speed * lift * up) / 2 / sink + 10)], weight: 1 } }, o), without: o["without"],
-    glide: { from: 1, to: up, speed: along, toward, lift }, dive: { from: start, speed, sink, ...(gap === undefined ? {} : { gap }), ...(bounce === undefined ? {} : { bounce }) }, blow: { ...LEAP, ...blow },
+    start, total: start + 2 + SYSTEM.landing.overheat, ...over({ use: { for: "enter", at: [0, Math.round(far + (gap ?? SYSTEM.dive.gap))], weight: 1 } }, o), without: o["without"],
+    glide: { from: 1, to: up, speed: off, toward, lift: (2 * high) / up },
+    dive: { from: start, over: top, speed: down, sink: high / (fall - (gather - 1) / 2), gather, ...(gap === undefined ? {} : { gap }), ...(bounce === undefined ? {} : { bounce }) }, blow: { ...LEAP, ...blow },
   };
 };
 export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot: string, feed?: string): ActionDef {
@@ -126,7 +128,7 @@ export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot:
   return {
     id: idOf(m.id, name), label, help, green: charging ? "keep" : "turn", ...rest, start, total,
     ...(ammo ? { ammo: { mode: slot === "main" ? "each" : "all", ...ammo, ...(ammo.regain ? { regain: Object.fromEntries(Object.entries(ammo.regain).map(([k, n]) => [m.keyOf(k), n])) } : {}) } } : {}), ...(from ? { feed: idOf(m.id, from) } : !ammo && feed ? { feed } : {}),
-    ...(glide ? { glide: turned(glide) } : {}), ...(dive ? { dive: turned(dive) } : {}), ...(arc === undefined ? {} : { arc: arc * DEG }),
+    ...(glide ? { glide: turned(glide) } : {}), ...(dive ? { dive: { over: dive.speed, gather: 1, ...dive } } : {}), ...(arc === undefined ? {} : { arc: arc * DEG }),
     ...(mode ? { mode: swapped(mode, ["set", "wind", "release"], (v) => formOf(m, v)) } : {}),
     ...(barrier ? { barrier: { ...barrier, ...(barrier.split ? { split: roundOf(m, barrier.split) } : {}) } } : {}),
     ...(blow ? { blow: blowOf(blow, { ...BLOW, start }, crown ? "must" : undefined) } : {}), ...(assist ? { assist: assistOf(m, assist, start) } : {}),

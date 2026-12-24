@@ -1,7 +1,7 @@
-import { SYSTEM, charges, gainOf, leaveOf, type MeleeDef, type ShotSpec } from "../tuning.ts";
+import { SYSTEM, charges, gainOf, leapStep, leaveOf, type ActionDef, type MeleeDef, type ShotSpec } from "../tuning.ts";
 import { DUTY } from "../sim/assist.ts";
 import { beat, firesAt } from "../sim/cancel.ts";
-import { runOf, rushRate } from "../sim/fighter.ts";
+import { leapPace, runOf, rushRate } from "../sim/fighter.ts";
 import { climbOf } from "../sim/legs.ts";
 import { atan2, cos, len2, len3, sin } from "../sim/math.ts";
 import { plunge } from "../sim/rouse.ts";
@@ -228,7 +228,24 @@ function runs(f: Runner, road: Road, strides: readonly Stride[], near: number, l
   return Infinity;
 }
 
-export function cuts(f: Fighter, road: Road): number {
+function falls(w: World, f: Fighter, a: ActionDef, road: Road): number {
+  const { start, reach } = a.blow!;
+  const q = { at: f.af, vy: f.vy };
+  const [rate, share] = leapPace(w, f, a, q);
+  let { x, y, z } = f;
+  for (const [i, at] of road.slice(1).entries()) {
+    const go = leapStep(a, q, share) * rate;
+    const floor = groundAt(w.stage, x, z, y);
+    x += f.dirX * go;
+    y = Math.max(floor, y + q.vy);
+    z += f.dirZ * go;
+    if (q.at >= start && len2(at.x - x, at.z - z) <= reach + 3 && Math.abs(at.y - y) <= SYSTEM.melee.tall) return i + 1;
+    if (q.at >= start && y === floor) return Infinity;
+  }
+  return Infinity;
+}
+
+export function cuts(w: World, f: Fighter, road: Road): number {
   const d = meleeOf(f);
   const sure = f.actTrack > 0;
   if (d) {
@@ -247,11 +264,11 @@ export function cuts(f: Fighter, road: Road): number {
   const a = f.act;
   const b = a?.blow;
   if (!a || !b || f.af > b.start + b.active) return Infinity;
-  const fast = Math.max(len2(f.vx, f.vz), a.glide?.speed ?? 0, a.dive ? len2(a.dive.speed, 0) : 0, b.lunge);
+  if (a.dive) return falls(w, f, a, road);
+  const fast = Math.max(len2(f.vx, f.vz), a.glide?.speed ?? 0, b.lunge);
   const wait = Math.max(0, b.start - f.af);
-  const fall = a.dive ? Math.max(0, f.y - road[0]!.y) / a.dive.sink : 0;
-  const due = runs(f, road, evenly(fast, sure, wait + b.active + fall), b.reach + 3);
-  return due === Infinity ? due : Math.max(due, wait, a.dive ? wait + fall : 0);
+  const due = runs(f, road, evenly(fast, sure, wait + b.active), b.reach + 3);
+  return due === Infinity ? due : Math.max(due, wait);
 }
 
 export function rams(q: Assist, road: Road): number {
