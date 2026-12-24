@@ -21,8 +21,7 @@ test.each(MACHINES.flatMap((m, i) => (m.draft ? [] : [[m.id, i] as const])))("%s
   const v = new Vector3();
   let poses = 0;
   const sunk = new Map<string, number>();
-  exercise(machine, (w, f, beat, n) => {
-    actor.tick(w, f);
+  exercise(machine, actor, (w, f, beat, n) => {
     if (n % 5 || !f.grounded || LYING.includes(f.st)) return;
     actor.place(w, f, 1);
     poses++;

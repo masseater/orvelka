@@ -269,8 +269,7 @@ export class Seismograph {
 export function tremors(machine: number, focus?: Pick<Tremor, "beat" | "bone">): ReturnType<Seismograph["read"]> {
   const actor = new Actor(0, createFighter(0, { machine, burst: 0 }, STAGES[0]!));
   const needle = new Seismograph(MACHINES[machine]!.id, actor, true, focus);
-  exercise(machine, (w, f, beat, n) => {
-    actor.tick(w, f);
+  exercise(machine, actor, (w, f, beat, n) => {
     if (n >= 0) needle.take(w, f, beat, n);
   });
   return needle.read();

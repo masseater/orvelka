@@ -1,6 +1,7 @@
 import { CARDS, MACHINES, SYSTEM, type ActionDef, type HitKind, type MoveCard, derived, isMelee, trunk } from "../src/tuning.ts";
 import { type Hit, endAction, setState } from "../src/sim/hit.ts";
 import { ST, type Fighter, type World, meleeOf } from "../src/sim/state.ts";
+import type { Actor } from "../src/view/actor.ts";
 import { close, opensAt, press, ready, rig, struck as strike } from "./drive.ts";
 
 export type Look = (w: World, f: Fighter, beat: string, n: number) => void;
@@ -21,26 +22,31 @@ function settle(f: Fighter, z: number, yaw: number): void {
   f.input.meleeHold = 0;
 }
 
-export function exercise(machine: number, look: Look): void {
+export function exercise(machine: number, actor: Actor, look: Look): void {
   const r = rig([machine, null, machine === 1 ? 0 : 1, null], { dist: 70 });
   const [me, foe] = r.w.fighters as [Fighter, Fighter];
   let n = 0;
   let drill = "";
   let unseen = false;
+  const show = (name: string, at: number): void => {
+    actor.tick(r.w, me);
+    look(r.w, me, name, at);
+  };
   const struck = (hit: HitKind, dx: number, dz: number, melee: boolean, y = 0, more?: Partial<Hit>): void => {
     if (!n) run(drill, [`5*${BRACE}`]);
     strike(r.w, me, foe, hit, dx, dz, melee, y, more);
-    look(r.w, me, drill, n++);
+    show(drill, n++);
   };
-  const run = (name: string, scripts: (string | undefined)[], rest = 0): void => r.play(scripts, rest, (w) => look(w, me, name, unseen ? -1 : n++));
+  const run = (name: string, scripts: (string | undefined)[], rest = 0): void => r.play(scripts, rest, () => show(name, unseen ? -1 : n++));
   const beat = (name: string, dist: number, script: string | (() => string), rest = 24, reply?: string): void => {
-    for (let i = 0; i < 240 && FELLED.has(me.st); i++) r.play(["5"], 0, (w) => look(w, me, drill, -1));
+    for (let i = 0; i < 240 && FELLED.has(me.st); i++) r.play(["5"], 0, () => show(drill, -1));
     n = 0;
     drill = name;
     r.w.shots = [];
     r.w.assists = [];
     settle(me, dist / 2, Math.PI);
     settle(foe, -dist / 2, 0);
+    actor.snap(me);
     foe.hp = 9999;
     run(name, [typeof script === "string" ? script : script(), undefined, reply], rest);
   };

@@ -39,8 +39,8 @@ export interface Clip {
 
 const EVERY = 7;
 const CALM: Record<string, number> = {
-  halyard: 660, cutwater: 810, bollard: 180, kedge: 310, fresnel: 290, fid: 1700, sextant: 340, harpoon: 1060,
-  fender: 1030, foghorn: 390, limpet: 260, semaphore: 960, ballast: 570, skipjack: 690, outrigger: 270, capstan: 550, davit: 1440,
+  halyard: 630, cutwater: 850, bollard: 170, kedge: 300, fresnel: 280, fid: 1680, sextant: 330, harpoon: 960,
+  fender: 990, foghorn: 390, limpet: 240, semaphore: 930, ballast: 500, skipjack: 680, outrigger: 270, capstan: 530, davit: 1490,
 };
 const RAYS = [new Vector3(0.0137, 0.9998, 0.0091), new Vector3(0.9997, 0.0113, 0.0171), new Vector3(0.0157, 0.0121, 0.9997)];
 
@@ -200,8 +200,7 @@ function drill(machine: number): { clips: Clip[]; shake: number } {
     actor.rig.mesh.updateMatrixWorld(true);
     scan("", "nest");
   }
-  exercise(machine, (w, f, beat, n) => {
-    actor.tick(w, f);
+  exercise(machine, actor, (w, f, beat, n) => {
     if (n < 0) return;
     needle.take(w, f, beat, n);
     if (!n || n % EVERY || f.st === ST.dead || (f.fold > 0 && f.fold < SYSTEM.morph.fold)) return;
