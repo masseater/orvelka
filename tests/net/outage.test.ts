@@ -116,6 +116,23 @@ test("4人の途中で、まとめ役の人にだけ何も届かなくなって�
   }
 });
 
+test("途中で、切れていた人が戻ったすぐあとに、まとめ役の声だけが途切れても、戻った人が継ぎ、続けていた人の試合は巻き戻らない。別の人が切れたままでも同じ", () => {
+  for (const seed of [251, 252, 253]) for (const n of [4, 5]) {
+    const v = voyage(seed, wifi, n);
+    const [host, heir, ...others] = v.crew;
+    const rest = others.slice(0, 2);
+    const lost = others[2];
+    if (lost) v.underway(8000, () => v.sea.isolate(lost.id, Number.POSITIVE_INFINITY));
+    v.underway(9000, () => v.sea.isolate(heir!.id, v.sea.now + 3000));
+    v.underway(14000, () => v.crew.forEach((c) => c !== host && v.sea.block(host!.id, c.id, v.sea.now + 3000)));
+    v.underway(16500, () => expect(rest.map((c) => c.room.host)).toEqual([2, 2]));
+    v.sea.sail(6000 + 14000 + 3000 + 4000);
+    expect(united([host!, heir!, ...rest])).toBe(true);
+    expect(rest.map((c) => c.fell), `${seed} ${n}人`).toEqual([0, 0]);
+    for (const c of roles(rest)[0]) expect(dropped(c, seatOf(c))).toBe(0);
+  }
+});
+
 test("4人の途中で、まとめ役の人にだけ1秒あまり何も届かなくなっても、戻ったときに、ほかの3人の入力は消えない", () => {
   for (const last of [900, 1200, 1500]) for (const seed of [231, 232, 233]) {
     const v = voyage(seed, wifi, 4);

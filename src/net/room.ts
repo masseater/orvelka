@@ -205,6 +205,11 @@ export class Room {
     if (this.probe && !this.probe.alive && now - this.probedAt >= SWIFT) this.doubtAt = now;
   }
 
+  private absolve(): void {
+    this.probe = null;
+    this.doubtAt = Number.NEGATIVE_INFINITY;
+  }
+
   private inquire(now: number): void {
     if (this.online !== null || !this.probe) this.probedAt = now;
     this.probe = this.wire.probe();
@@ -407,8 +412,7 @@ export class Room {
     this.stale = true;
     this.beat = this.since = 0;
     this.beatAt = this.options.now();
-    this.probe = null;
-    this.doubtAt = Number.NEGATIVE_INFINITY;
+    this.absolve();
     this.poll.at = Number.NaN;
     for (const s of this.signs.values()) s.hears = false;
   }
@@ -712,6 +716,7 @@ export class Room {
     const beat = r.count();
     if (agreed && !this.reigning && beat > this.beat) {
       this.beat = beat;
+      if (now - this.beatAt > HEARS[this.pace]) this.absolve();
       this.beatAt = now;
       if (now - this.rousedAt > LOST.bout) this.rousedAt = Number.NaN;
     }
