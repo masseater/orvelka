@@ -26,7 +26,7 @@ export function beat(f: Fighter): { at: number; link: number; past: number; end:
   return { at, link: closing(f) ? past : Math.min(past, at + Math.min(s.active, SYSTEM.melee.linkAfter)), past, end: Math.round(s.total * tempo) };
 }
 
-const closing = (f: Fighter): boolean => f.mStage === meleeOf(f)!.stages.length - 1;
+const closing = (f: Fighter): boolean => !f.mk || f.mStage === meleeOf(f)!.stages.length - 1;
 export const hefty = (f: Fighter): boolean => ["hard", "bounce"].includes(stageOf(f)!.hit) || (f.mStage > 0 && closing(f));
 
 function reached(f: Fighter, when: When): boolean {
@@ -44,7 +44,9 @@ function reached(f: Fighter, when: When): boolean {
   return f.af >= (when === "fire" ? firesAt(f.act) : when === "last" ? lastAt(f.act) : when);
 }
 
-export const missed = (f: Fighter): boolean => f.mk !== "" && f.mPhase === 1 && f.mHits === 0 && f.af >= beat(f).past;
+export const striking = (f: Fighter): boolean => f.mk !== "" || (f.act !== null && crashes(f.act));
+const swungBy = ({ act, af }: Fighter): boolean => act?.blow !== undefined && af >= act.blow.start + act.blow.active;
+export const missed = (f: Fighter): boolean => f.mHits === 0 && (f.mk ? f.mPhase === 1 && f.af >= beat(f).past : swungBy(f));
 
 function routed(f: Fighter, to: MoveKey | Escape, holds: (when: When) => boolean): boolean {
   const from = moveKey(f);

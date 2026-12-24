@@ -1,10 +1,11 @@
 import { SYSTEM } from "../tuning.ts";
 import { type Stage, groundAt } from "./stage.ts";
-import { ST, type Fighter } from "./state.ts";
+import { ST, type Fighter, alive } from "./state.ts";
 
 const { react: R, sink: S, drag: D } = SYSTEM;
 
-export const helpless = (f: Fighter): boolean => f.hard > 0 || f.yellow > 0 || f.hp <= 0;
+export const floored = (f: Fighter): boolean => f.yellow > 0 || f.hp <= 0 || !alive(f);
+export const helpless = (f: Fighter): boolean => f.hard > 0 || floored(f);
 
 export const rouseIn = (f: Fighter): number =>
   f.st !== ST.knock || helpless(f) ? Infinity : Math.max(0, R.knockLock - f.sf, f.sd - f.sf, Math.ceil(f.vy / R.knockGravity));
@@ -24,6 +25,7 @@ export function flail(f: Fighter, v: Speed = f, ahead = 0): void {
 }
 
 export const limp = (f: Pick<Fighter, "st">): boolean => f.st === ST.knock || f.st === ST.stagger || f.st === ST.stun;
+export const limpOrLying = (f: Fighter): boolean => limp(f) || f.st === ST.down;
 
 export function flung(stage: Stage, f: Fighter, frames: number): { x: number; y: number; z: number } {
   const v = { vx: f.vx, vy: f.vy, vz: f.vz };
@@ -31,7 +33,7 @@ export function flung(stage: Stage, f: Fighter, frames: number): { x: number; y:
   let floor = groundAt(stage, x, z, y);
   let bounces = f.hard === 2 && !f.yellow;
   let aloft = !f.grounded;
-  let lying = false;
+  let lying = f.st === ST.down;
   for (let n = 1; n <= frames - f.stop; n++) {
     if (lying) {
       v.vx *= D.down;

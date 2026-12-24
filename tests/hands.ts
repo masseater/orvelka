@@ -259,6 +259,10 @@ const lunge = (h: Hand): void => {
   h.close("d");
   h.strike("d");
 };
+const again = (key: string) => (h: Hand): void => {
+  h.strike(key);
+  while (h.sees()) h.strike(key);
+};
 const ended = (key: string, next: (h: Hand) => void) => (h: Hand): void => {
   if (h.finish(key)) next(h);
 };
@@ -274,6 +278,7 @@ const single = (key: MeleeKey) => ({ melee }: MachineSpec): boolean => {
   const d = melee[key];
   return isMelee(d) && d.stages.length === 1;
 };
+const leaps = ({ melee }: MachineSpec): boolean => !isMelee(melee.b) && melee.b.dive !== undefined;
 const strung = (key: MeleeKey) => (m: MachineSpec): boolean => slashes(key)(m) && !single(key)(m);
 
 export const PLAYS: readonly Play[] = [
@@ -296,6 +301,11 @@ export const PLAYS: readonly Play[] = [
   { name: "1段の前格が当たったら、そのまま横へ格闘を連打", from: 24, only: single("f"), go: then(hit("f"), hammer("s")), fine: settled },
   { name: "1段の後格が当たったら、そのまま格闘を連打", from: 24, only: single("b"), go: then(hit("b"), hammer("n")), fine: settled },
   { name: "1段の後格が当たったら、そのまま横へ格闘を連打", from: 24, only: single("b"), go: then(hit("b"), hammer("s")), fine: settled },
+  { name: "1段のN格が当たるたびに、もう一度Nを1回", from: 24, only: single("n"), go: again("n"), fine: thrice },
+  { name: "1段の横格が当たるたびに、もう一度横を1回", from: 24, only: single("s"), go: again("s"), fine: thrice },
+  { name: "1段の前格が当たるたびに、もう一度前を1回", from: 24, only: single("f"), go: again("f"), fine: thrice },
+  { name: "1段の後格が当たるたびに、もう一度後を1回", from: 24, only: single("b"), go: again("b"), fine: thrice },
+  { name: "跳んで斬る格闘が当たるたびに、もう一度跳ぶ", from: 24, only: leaps, go: again("b"), fine: thrice },
   { name: "Nを出し切って、そのまま格闘を連打", from: 24, only: strung("n"), go: hammer("n"), fine: settled },
   { name: "横を出し切って、そのまま格闘を連打", from: 24, only: strung("s"), go: hammer("s", "n"), fine: settled },
   { name: "横を出し切って、そのまま横へ格闘を連打", from: 24, only: strung("s"), go: hammer("s"), fine: settled },

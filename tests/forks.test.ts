@@ -170,13 +170,23 @@ describe("格闘から別の格闘へのつなぎ", () => {
       expect(hits.length).toBe(3);
     }
   });
-  test("同じ格闘は出し直せない。跳んで斬る格闘も同じ", () => {
-    const H = id("halyard");
-    for (const [m, script] of [[F, "2B 5*8 2B 5*8 2B 5*60"], [H, "2B 5*24 2B 5*60"]] as const) {
-      const { keys, hits } = swing(m, script);
-      expect(keys).toEqual(["melee.b"]);
-      expect(hits.length).toBe(1);
-    }
+  test("1段の格闘をもう一度押すと、斬り終えてから出る。跳んで斬る格闘は、当たったらすぐに跳び直す。空振りなら、どちらも出ない", () => {
+    const restAfterHit = (m: number, dist: number): number | undefined => {
+      const r = rig([m, null, F, null], { dist });
+      const f = at(r, 0);
+      const swings = (): number => r.log.filter((e) => e.t === "charge" && e.a === f.slot).length;
+      let rest = 0;
+      let second: number | undefined;
+      r.play(["2B 5*6 2B"], 110, () => {
+        if (swings() > 1) second ??= rest;
+        if (f.mHits && !f.stop) rest++;
+      });
+      return second;
+    };
+    const { total, start } = (card("fid.b").def as MeleeDef).stages[0]!;
+    expect(restAfterHit(F, NEAR)).toBeGreaterThanOrEqual(total - start - 1);
+    expect(restAfterHit(id("halyard"), NEAR)).toBeLessThanOrEqual(1);
+    expect([F, id("halyard")].map((m) => restAfterHit(m, AFAR))).toEqual([undefined, undefined]);
   });
   test("締めが当たって斬り終えたら、同じ格闘も別の格闘も、隙を待たずに出る", () => {
     const next = (press: string): [string, boolean] => {
@@ -191,6 +201,44 @@ describe("格闘から別の格闘へのつなぎ", () => {
       return [moveKey(f), left === past];
     };
     expect(["8B", "6B", "5B", "2B"].map(next)).toEqual([["melee.f", true], ["melee.s", true], ["melee.n", true], ["melee.b", true]]);
+  });
+  const REACTION = 14;
+  test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s: 連打で敵を落としたら、押し残した格闘は出ず、その一撃のまま斬り終える", (_, m) => {
+    const r = rig([m, null, F, null], { dist: NEAR });
+    const [f, foe] = [at(r, 0), at(r, 2)];
+    foe.hp = foe.hpMax = 9999;
+    const mash = (frames: number): void => { for (let i = 0; i < frames; i++) r.play([i % 9 < 4 ? "5B" : "5"]); };
+    for (let i = 0; i < 40 && !foe.yellow; i++) mash(9);
+    expect(foe.yellow).toBeGreaterThan(0);
+    const [stage, from] = [f.mStage, f.af];
+    let was = from;
+    let restarted = false;
+    const look = (): void => {
+      if (moveKey(f) === "") return;
+      restarted ||= f.af < was || f.mStage !== stage;
+      was = f.af;
+    };
+    for (let i = 0; i < REACTION; i++) r.play([i % 9 < 4 ? "5B" : "5"], 0, look);
+    r.play([], 60, look);
+    expect(restarted).toBe(false);
+  });
+  test("狙いを替えてから押した武装と格闘は、斬った相手が落ちていれば替えた相手へ、落ちていなければ斬った相手へ続けて出る", () => {
+    const S = id("sextant");
+    const marked = (press: string, down: number): number => {
+      const r = rig([S, null, F, F], { dist: NEAR });
+      const f = at(r, 0);
+      at(r, 2).downValue = down;
+      r.play(["5B"]);
+      until(r, () => f.mHits > 0);
+      const was = moveKey(f);
+      r.play([`5D 5 ${press}`]);
+      until(r, () => moveKey(f) !== was);
+      expect(f.target).toBe(3);
+      return f.mark;
+    };
+    const presses = ["5A", "6B", "5S"];
+    expect(presses.map((q) => marked(q, SYSTEM.damage.downLimit - 1))).toEqual([3, 3, 3]);
+    expect(presses.map((q) => marked(q, 0))).toEqual([2, 2, 2]);
   });
   test("派生と同じ入力なら、派生が出る", () => {
     expect(swing(F, "5B 5*2 6B 5*60").keys).toEqual(["melee.n", "melee.pass"]);

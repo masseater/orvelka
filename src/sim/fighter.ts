@@ -2,13 +2,13 @@ import { BURSTS, CARDS, CMD, SYSTEM, arrival, charges, formAfter, gainOf, isMele
 import { DEG, atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
-import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, hefty, leanOf, missed, moveKey, poised, routeLive, routeOpen, strikesIn } from "./cancel.ts";
+import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, hefty, leanOf, missed, poised, routeLive, routeOpen, strikesIn, striking } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
 import { holds, legOf, openSide, roomAhead, spilled, spinOf, spotAt, steer, strideOf, type Leg, type Spot } from "./course.ts";
 import { endAction, hoist, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
 import { load, regain, reloadAll, unloaded } from "./magazine.ts";
-import { flail, helpless, limp, rouseIn } from "./rouse.ts";
+import { flail, floored, helpless, limp, limpOrLying, rouseIn } from "./rouse.ts";
 import { bearing, drop, fire, goalOf, lockOn, relay } from "./shots.ts";
 import { groundAt } from "./stage.ts";
 import { ORDER, ST, UKEMI, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, bySlot, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec, stepLeft } from "./state.ts";
@@ -302,7 +302,7 @@ const held = (f: Fighter): Held => ({ mark: f.mark, red: f.red, actTrack: f.actT
 
 function lockIn(w: World, f: Fighter, link: Link, was: Held, green: Green): void {
   const old = link === LINK.route || link === LINK.fork ? bySlot(w, was.mark) : undefined;
-  const kept = old !== undefined && alive(old);
+  const kept = old !== undefined && !floored(old);
   const { target, red } = lockOn(w, f, kept ? old : bySlot(w, f.target));
   f.mark = target ? target.slot : -1;
   f.red = kept ? was.red : red ? 1 : 0;
@@ -503,13 +503,18 @@ function plan(f: Fighter, next: number): void {
 
 const keepPress = (f: Fighter): void => void (f.input.cmdAge = 0);
 
-function insteadOfNextStage(f: Fighter): void {
+function insteadOfPlanned(f: Fighter): void {
   keepPress(f);
   f.next = 0;
 }
 
-function afterNextStage(f: Fighter): void {
-  if (!missed(f) && !meleeOf(f)!.auto) keepPress(f);
+function afterPlanned(f: Fighter): void {
+  if (!missed(f) && !meleeOf(f)?.auto) keepPress(f);
+}
+
+function felled(w: World, f: Fighter): boolean {
+  const foe = bySlot(w, f.mark);
+  return foe !== undefined && f.mark === f.target && floored(foe);
 }
 
 const slipped = (f: Fighter, a: ActionDef): boolean => !f.rounds && (f.mk ? f.sf : f.af) <= SYSTEM.input.chord && joined(f.input, CARDS.get(a.id)!.weapon as Weapon);
@@ -601,12 +606,10 @@ function command(w: World, f: Fighter): void {
   if (cmd === CMD.melee) {
     const key = bladeOf(f, false);
     const to: MoveKey = `melee.${key}`;
-    const still = f.mk ? stays(meleeOf(f), f.mk, f.mStage, key as MeleeKey) : moveKey(f) === to;
-    if (f.mk && !missed(f) && (still || !routeLive(f, to))) {
-      if (f.mStage + 1 < meleeOf(f)!.stages.length) plan(f, CHAIN);
-      return;
-    }
-    if (busy && (still || !canCancel(f, cmd, to))) return f.mk && !missed(f) ? insteadOfNextStage(f) : undefined;
+    if (striking(f) && felled(w, f)) return;
+    const still = stays(meleeOf(f), f.mk, f.mStage, key as MeleeKey);
+    if (f.mk && !missed(f) && (still || !routeLive(f, to))) return f.mStage + 1 < meleeOf(f)!.stages.length ? plan(f, CHAIN) : afterPlanned(f);
+    if (busy && (still || !canCancel(f, cmd, to))) return striking(f) && !missed(f) ? insteadOfPlanned(f) : undefined;
     noCmd(f);
     startMelee(w, f, busy ? LINK.route : LINK.none);
     return;
@@ -619,8 +622,10 @@ function command(w: World, f: Fighter): void {
   const slip = busy && !cut && slipped(f, a);
   const to = CARDS.get(a.id)!.key as MoveKey;
   const open = !busy || slip || (cut ? cutOpen(f, a) : canCancel(f, cmd, to));
-  if (!open && !cut && f.mk && !fixed(f)) return routeLive(f, to) ? insteadOfNextStage(f) : afterNextStage(f);
-  if (!open && !(spent && f.act && ammoSlot(f.act) === ammoSlot(a) && emptied(f.act, f.af))) return;
+  if (!open && !(spent && f.act && ammoSlot(f.act) === ammoSlot(a) && emptied(f.act, f.af))) {
+    if (cut || fixed(f) || !striking(f)) return;
+    return routeLive(f, to) ? insteadOfPlanned(f) : afterPlanned(f);
+  }
   if (spent) {
     noCmd(f);
     refill(w, f, a);
@@ -913,7 +918,7 @@ function recoil(f: Fighter, kick: number, yaw: number): void {
 
 function landingSpot(w: World, f: Fighter, a: ActionDef, now: Leaping): Spot {
   const foe = f.actTrack ? bySlot(w, f.mark) : undefined;
-  return foe && limp(foe) ? drop(w, foe, leapFrames(a, 0, f.y - groundAt(w.stage, foe.x, foe.z, foe.y), now)) : goalOf(w, f);
+  return foe && limpOrLying(foe) ? drop(w, foe, leapFrames(a, 0, f.y - groundAt(w.stage, foe.x, foe.z, foe.y), now)) : goalOf(w, f);
 }
 
 export function leapPace(w: World, f: Fighter, a: ActionDef, now: Leaping): [rate: number, share: number] {
@@ -927,7 +932,7 @@ export function leapPace(w: World, f: Fighter, a: ActionDef, now: Leaping): [rat
 
 function leap(w: World, f: Fighter, a: ActionDef, was: number): void {
   const foe = bySlot(w, f.mark);
-  if (f.actTrack && !(foe && limp(foe))) {
+  if (f.actTrack && !(foe && limpOrLying(foe))) {
     if (foe) see(f, foe);
     f.actTrack = 0;
   }

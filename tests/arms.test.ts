@@ -379,6 +379,16 @@ describe("跳び上がって斬る技", () => {
     r.play([ready(at(r, 0), c)], 60);
     expect(hurt(r, 2, c.id).length).toBe(1);
   });
+  test.each(aimed)("%s は、跳んでいる間に相手が地面へ落ちて滑っても、その体へ降りて当てる", (_, c) => {
+    const r = rig([c.machine, null, id("bollard"), null], { dist: 24 });
+    const [me, foe] = [at(r, 0), at(r, 2)];
+    struck(r.w, foe, me, "knock", 0, -1, true, 1);
+    while (foe.vy >= 0) r.play([], 1);
+    Object.assign(foe, { y: 1, z: me.z - 16 });
+    let lay = false;
+    r.play([ready(me, c)], 60, () => { lay ||= foe.st === ST.down && !hurt(r, 2, c.id).length; });
+    expect([lay, hurt(r, 2, c.id).length]).toEqual([true, 1]);
+  });
 });
 
 describe("突っ込む技", () => {

@@ -128,7 +128,7 @@ export const forkAt = (d: MeleeDef, { stages }: Branch, stage: number): boolean 
 
 const TURNS: Partial<Record<MeleeKey, Lever>> = { f: "fore", s: "side", b: "back" };
 export const stays = (d: MeleeDef | undefined, from: string, stage: number, to: MeleeKey): boolean => {
-  if (d === undefined) return to === from;
+  if (d === undefined) return false;
   if (d.auto || d.noDash) return true;
   if (!midway(d, stage)) return false;
   return to === from || (d.stages.length > 1 && (to === "n" || (from === "d" && to === "f")));
