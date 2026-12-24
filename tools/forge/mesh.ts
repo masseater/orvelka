@@ -1,4 +1,5 @@
 import { ShapeUtils, Vector2 } from "three";
+import { cross, dot, mixv, sub } from "../../src/mech/vec.ts";
 import type { Axis, V2, V3 } from "./sdf.ts";
 
 export interface Mesh {
@@ -278,31 +279,34 @@ export interface SweepOptions {
   closed?: boolean;
 }
 
-const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const dot3 = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross3 = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const mix3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const strays = (path: readonly V3[], a: number, b: number): ((i: number) => number) => {
+  const p = path[a]!, e = sub(path[b]!, p), l = dot(e, e);
+  return (i) => {
+    const w = sub(path[i]!, p), t = l ? Math.max(0, Math.min(1, dot(w, e) / l)) : 0;
+    return Math.hypot(w[0] - e[0] * t, w[1] - e[1] * t, w[2] - e[2] * t);
+  };
+};
+
+export function thin(keep: Set<number>, from: number, to: number, tol: number, stray: (a: number, b: number) => (i: number) => number): void {
+  if (to - from < 2) return;
+  const off = stray(from, to);
+  let far = 0, at = -1;
+  for (let i = from + 1; i < to; i++) {
+    const d = off(i);
+    if (d > far) {
+      far = d;
+      at = i;
+    }
+  }
+  if (far <= tol) return;
+  keep.add(at);
+  thin(keep, from, at, tol, stray);
+  thin(keep, at, to, tol, stray);
+}
 
 function straighten(path: readonly V3[], tol: number): number[] {
-  const keep = new Set([0, path.length - 1]);
-  const walk = (a: number, b: number): void => {
-    if (b - a < 2) return;
-    const p = path[a]!, e = sub(path[b]!, p), l = dot3(e, e);
-    let far = 0, at = -1;
-    for (let i = a + 1; i < b; i++) {
-      const w = sub(path[i]!, p), t = l ? Math.max(0, Math.min(1, dot3(w, e) / l)) : 0;
-      const d = Math.hypot(w[0] - e[0] * t, w[1] - e[1] * t, w[2] - e[2] * t);
-      if (d > far) {
-        far = d;
-        at = i;
-      }
-    }
-    if (far <= tol) return;
-    keep.add(at);
-    walk(a, at);
-    walk(at, b);
-  };
-  walk(0, path.length - 1);
+  const last = path.length - 1, keep = new Set([0, last]);
+  thin(keep, 0, last, tol, (a, b) => strays(path, a, b));
   return [...keep].sort((a, b) => a - b);
 }
 
@@ -324,7 +328,7 @@ export function sweep(points: readonly V3[], r: number, o: SweepOptions, d: Deta
       const s = (total * i) / count;
       while (k + 2 < old.length && s > old[k + 1]!.s) k++;
       const a = old[k]!, b = old[k + 1]!;
-      return { p: mix3(a.p, b.p, (s - a.s) / Math.max(1e-9, b.s - a.s)), s };
+      return { p: mixv(a.p, b.p, (s - a.s) / Math.max(1e-9, b.s - a.s)), s };
     });
   }
   path = at.map((q) => q.p);
@@ -340,7 +344,7 @@ export function sweep(points: readonly V3[], r: number, o: SweepOptions, d: Deta
   const rings: { at: V3; t: V3; r: number; k: number }[] = [];
   const limit = d.level === 0 ? 0.62 : 1.1;
   const joint = (p: V3, a: V3, b: V3, s: number): void => {
-    const turn = Math.acos(Math.max(-1, Math.min(1, dot3(a, b))));
+    const turn = Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
     const w = wide(s), k = lean(s);
     if (turn < 0.42) {
       rings.push({ at: p, t: unit3(a[0] + b[0], a[1] + b[1], a[2] + b[2]), r: w / Math.cos(turn / 2) ** 0.5, k });
@@ -359,11 +363,11 @@ export function sweep(points: readonly V3[], r: number, o: SweepOptions, d: Deta
     rings.push({ at: path[count - 1]!, t: dirs[count - 2]!, r: wide(total), k: lean(total) });
   }
   const t0 = rings[0]!.t;
-  let u = unit3(...cross3(Math.abs(t0[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], t0));
+  let u = unit3(...cross(Math.abs(t0[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], t0));
   const frames = rings.map(({ t }) => {
-    const k = dot3(u, t);
+    const k = dot(u, t);
     u = unit3(u[0] - t[0] * k, u[1] - t[1] * k, u[2] - t[2] * k);
-    return { u, v: cross3(t, u) };
+    return { u, v: cross(t, u) };
   });
   const out = (i: number, j: number): V3 => {
     const a = (j / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), f = frames[i]!;
@@ -652,25 +656,11 @@ function sieve(stops: readonly Stop[], lines: readonly (readonly V3[])[], tol: n
     if ((s[1] ?? 0) & 1) keep.add(i);
   });
   if (ring) for (const k of [1, 2]) keep.add(Math.round((last * k) / 3));
-  const walk = (a: number, b: number): void => {
-    if (b - a < 2) return;
-    let far = 0, at = -1;
-    for (let i = a + 1; i < b; i++) for (const l of lines) {
-      const p = l[a]!, e = sub(l[b]!, p), w = sub(l[i]!, p), q = dot3(e, e);
-      const t = q ? Math.max(0, Math.min(1, dot3(w, e) / q)) : 0;
-      const dev = Math.hypot(w[0] - e[0] * t, w[1] - e[1] * t, w[2] - e[2] * t);
-      if (dev > far) {
-        far = dev;
-        at = i;
-      }
-    }
-    if (far <= tol) return;
-    keep.add(at);
-    walk(a, at);
-    walk(at, b);
-  };
   const posts = [...keep].sort((a, b) => a - b);
-  posts.slice(1).forEach((b, i) => walk(posts[i]!, b));
+  posts.slice(1).forEach((b, i) => thin(keep, posts[i]!, b, tol, (from, to) => {
+    const off = lines.map((l) => strays(l, from, to));
+    return (k) => off.reduce((far, f) => Math.max(far, f(k)), 0);
+  }));
   return [...keep].sort((a, b) => a - b);
 }
 
@@ -682,7 +672,7 @@ export function lattice(at: Lay, o: Weave, tol: number, loose: boolean): { u: nu
   const s = o.flip ? -1 : 1, nu = iu.length, nv = iv.length;
   const n = p.map((r, j) => r.map((_, i): V3 => {
     const l = i ? i - 1 : o.ring ? nu - 2 : 0, k = i < nu - 1 ? i + 1 : o.ring ? 1 : i;
-    const a = sub(r[k]!, r[l]!), b = sub(p[Math.min(nv - 1, j + 1)]![i]!, p[Math.max(0, j - 1)]![i]!), c = cross3(unit3(...a), unit3(...b));
+    const a = sub(r[k]!, r[l]!), b = sub(p[Math.min(nv - 1, j + 1)]![i]!, p[Math.max(0, j - 1)]![i]!), c = cross(unit3(...a), unit3(...b));
     return unit3(c[0] * s, c[1] * s, c[2] * s);
   }));
   return { u: iu, v: iv, p, n };
@@ -715,7 +705,7 @@ export function draped(at: Lay, o: Weave, d: Detail): Mesh {
     return blend(a, b, gap(p[j - 1]![i]!, p[j]![i]!), gap(p[j]![i]!, p[j + 1]![i]!));
   };
   const facing = (i: number, j: number, right: boolean, above: boolean): V3 => {
-    const c = cross3(tu(i, j, right), tv(i, j, above)), l = Math.hypot(...c);
+    const c = cross(tu(i, j, right), tv(i, j, above)), l = Math.hypot(...c);
     return l < 0.05 ? mean[j]![i]! : [(c[0] / l) * s, (c[1] / l) * s, (c[2] / l) * s];
   };
   const back = p.map((r, j) => r.map((q, i): V3 => [q[0] - mean[j]![i]![0] * t, q[1] - mean[j]![i]![1] * t, q[2] - mean[j]![i]![2] * t]));
@@ -872,7 +862,7 @@ export function clip(m: Mesh, [a, b, c, d]: Plane, capped = true, coat?: number)
       if (u.s <= 0) out.push(u);
       if ((u.s < 0 && w.s > 0) || (u.s > 0 && w.s < 0)) {
         const flip = u.s > 0, e = flip ? w : u, f = flip ? u : w, z = e.s / (e.s - f.s);
-        out.push({ p: mix3(e.p, f.p, z), n: unit3(...mix3(e.n, f.n, z)), s: 0 });
+        out.push({ p: mixv(e.p, f.p, z), n: unit3(...mixv(e.n, f.n, z)), s: 0 });
       }
     }
     for (let k = 1; k + 1 < out.length; k++) pen.face(out[0]!.p, out[k]!.p, out[k + 1]!.p, out[0]!.n, out[k]!.n, out[k + 1]!.n, m.ridge[t]!, m.mat[t]!);
@@ -886,7 +876,7 @@ export function clip(m: Mesh, [a, b, c, d]: Plane, capped = true, coat?: number)
   }
   if (!capped || !cuts.length) return pen.mesh;
   const n: V3 = [a, b, c];
-  const u = unit3(...cross3(Math.abs(b) < 0.9 ? [0, 1, 0] : [1, 0, 0], n)), v = cross3(n, u);
+  const u = unit3(...cross(Math.abs(b) < 0.9 ? [0, 1, 0] : [1, 0, 0], n)), v = cross(n, u);
   const key = (p: V3): string => p.map((x) => Math.round(x * 2e4)).join();
   const next = new Map<string, V3[]>();
   for (const [p, q] of cuts) if (key(p) !== key(q)) next.set(key(p), [...(next.get(key(p)) ?? []), q]);
@@ -903,7 +893,7 @@ export function clip(m: Mesh, [a, b, c, d]: Plane, capped = true, coat?: number)
     }
     if (ring.length > 2 && key(at) === key(ring[0]!)) rings.push(ring);
   }
-  const flat = rings.map((r) => r.map((p): V2 => [dot3(p, u), dot3(p, v)]));
+  const flat = rings.map((r) => r.map((p): V2 => [dot(p, u), dot(p, v)]));
   lid(pen, flat, (p) => [u[0] * p[0] + v[0] * p[1] + a * d, u[1] * p[0] + v[1] * p[1] + b * d, u[2] * p[0] + v[2] * p[1] + c * d], n, coat ?? ink);
   return pen.mesh;
 }
@@ -920,7 +910,7 @@ export function stain(m: Mesh, dist: Dist, mat: number, over: boolean, grain: nu
       const a = t.v[k]!, b = t.v[(k + 1) % 3]!, p = at.get(key(a.p, b.p));
       if (!p) return null;
       const w = Math.hypot(...sub(p, a.p)) / (Math.hypot(...sub(b.p, a.p)) || 1);
-      return { p, n: unit3(...mix3(a.n, b.n, w)), s: dist(...p) };
+      return { p, n: unit3(...mixv(a.n, b.n, w)), s: dist(...p) };
     });
     const make = (...v: Corner[]): Tri => ({ ...t, v });
     const [a, b, c] = t.v as [Corner, Corner, Corner], [x, y, z] = mids as [Corner | null, Corner | null, Corner | null];
@@ -939,7 +929,7 @@ export function stain(m: Mesh, dist: Dist, mat: number, over: boolean, grain: nu
       if (l < grain) continue;
       const e = key(a.p, b.p);
       if (at.has(e)) continue;
-      const p = mix3(a.p, b.p, 0.5);
+      const p = mixv(a.p, b.p, 0.5);
       if (Math.abs(dist(...p)) < l * 0.52) at.set(e, p);
     }
     if (!at.size) break;
@@ -954,7 +944,7 @@ export function stain(m: Mesh, dist: Dist, mat: number, over: boolean, grain: nu
     if (at.has(e)) continue;
     let p = inside(a.s) ? a.p : b.p, q = inside(a.s) ? b.p : a.p;
     for (let i = 0; i < 14; i++) {
-      const c = mix3(p, q, 0.5);
+      const c = mixv(p, q, 0.5);
       if (inside(dist(...c))) p = c;
       else q = c;
     }
@@ -1003,8 +993,8 @@ export function swell(m: Mesh, by: number): Mesh {
       const q = m.idx[o + k]! * 3;
       return [m.pos[q]!, m.pos[q + 1]!, m.pos[q + 2]!];
     }) as [V3, V3, V3];
-    const g = unit3(...cross3(sub(p[1], p[0]), sub(p[2], p[0])));
-    if (!seen[v]!.some((q) => dot3(q, g) > 0.985)) seen[v]!.push(g);
+    const g = unit3(...cross(sub(p[1], p[0]), sub(p[2], p[0])));
+    if (!seen[v]!.some((q) => dot(q, g) > 0.985)) seen[v]!.push(g);
   });
   const pos = m.pos.slice();
   seen.forEach((list, v) => {

@@ -24,7 +24,6 @@ export const FRESNEL = {
 
 export default function fresnel(): Blueprint {
   const b = new Blueprint("fresnel", 20.4, FRESNEL);
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 10, 0]);
   b.joint("waist", "pelvis", [0, 0.9, 0]);
   b.joint("chest", "waist", [0, 1.25, 0]);

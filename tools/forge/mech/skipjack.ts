@@ -1,5 +1,5 @@
 import { Blueprint } from "../blueprint.ts";
-import { type Form, type Rib, type Ribbed, glide, pin, plank, ribbed } from "../form.ts";
+import { type Form, type Rib, type Ribbed, glide, nine, pin, plank, ribbed } from "../form.ts";
 import { HARD, KIND, M, aim, bellows, hand } from "../kit.ts";
 import { type Knot, type Shape, type Slice, type Solid, type Stop, type V2, type V3, add, around, ball, box, circle, cut2, cyl, extrude, fine, flip, half, loft, meet, move, move2, paint, patch, poly, pose, rect, ring, rotation, spin, tube, turn, turn2 } from "../sdf.ts";
 import { type Dot, TAU, cylm, mix, nut, run, step, strip, turnX, turned, unit } from "../turnery.ts";
@@ -35,7 +35,6 @@ const LOW = 4.65, TUCK = 2.3, STERN = 2.2, BLADE = 8.25;
 export default function skipjack(): Blueprint {
   const b = new Blueprint("skipjack", 17.5, SKIPJACK);
   b.ease = [1.3, 1.7];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 9.35, 0]);
   b.joint("waist", "pelvis", [0, 0.9, 0]);
   b.joint("chest", "waist", [0, 1.1, 0]);
@@ -45,14 +44,8 @@ export default function skipjack(): Blueprint {
   b.lone = new Set([..."ABCD"].map((n) => `crest${n}`));
   b.pair("pauldron", "chest", [1.7, 1.75, 0]);
   b.pair("shoulder", "chest", [2.05, 1.5, 0]);
-  b.pair("elbow", "shoulder", [0.1, -2.45, 0]);
-  b.pair("wrist", "elbow", [0, -2.35, 0]);
-  b.pair("fingers", "wrist", [-0.05, -0.8, 0]);
-  b.pair("tips", "fingers", [0, -0.62, 0]);
-  b.pair("hip", "pelvis", HIP);
-  b.pair("knee", "hip", KNEE);
-  b.pair("ankle", "knee", ANKLE);
-  b.pair("toe", "ankle", TOE);
+  b.chain("shoulder", { elbow: [0.1, -2.45, 0], wrist: [0, -2.35, 0], fingers: [-0.05, -0.8, 0], tips: [0, -0.62, 0] });
+  b.chain("pelvis", { hip: HIP, knee: KNEE, ankle: ANKLE, toe: TOE });
   b.pair("skirtF", "pelvis", [0.55, 0.1, 0.72]);
   b.joint("skirtB", "pelvis", [0, 0.1, -0.78]);
   b.pair("sail", "chest", WING);
@@ -152,7 +145,6 @@ const panel = (f: Ribbed, ys: readonly number[], a0: number, a1: number, mat: nu
   for (let i = Math.ceil(a0 + 0.01); i < a1 - 0.01; i++) mids.push([i, 1]);
   return paint(plank(f, { y: ys, a: [[a0, 1], ...mids, [a1, 1]], out, t, c }), mat);
 };
-const nine = (f: number, x1: number, z1: number, x2: number, z2: number, x3: number, z3: number, x4: number, z4: number): Knot[] => [[0, f, 1], [x1, z1, 1], [x2, z2, 1], [x3, z3, 1], [x4, z4, 1], [-x4, z4, 1], [-x3, z3, 1], [-x2, z2, 1], [-x1, z1, 1]];
 const line = (f: Ribbed, y: number, a0: number, a1: number, mat: number = lemon, out = 0.05, w = 0.028): Solid => panel(f, [y - w, y + w], a0, a1, mat, out, 0.07, 0.008);
 const pairOf = (f: Ribbed, ys: readonly number[], a0: number, a1: number, mat: number, out: Along = 0.07, t = 0.1, c = 0.025): Solid => add(panel(f, ys, a0, a1, mat, out, t, c), panel(f, ys, 9 - a1, 9 - a0, mat, out, t, c));
 const octa = (y: number, f: number, o: number, i: number, k: number, z = 0): Rib => ({ y, p: ([[0, f], [o * 0.7, f * 0.6], [o, -0.04], [o * 0.74, -k * 0.7], [0, -k], [-i * 0.74, -k * 0.7], [-i, -0.04], [-i * 0.7, f * 0.6]] as V2[]).map(([u, v]): Knot => [u, v + z, 1]) });

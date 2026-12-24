@@ -2,7 +2,7 @@ import { Blueprint } from "../blueprint.ts";
 import { bloom, form, glide, hem, horn, hull, lined, pin, round, skin, trail, vane } from "../form.ts";
 import { HARD, KIND, M, aim, hand } from "../kit.ts";
 import { type Solid, type V2, type V3, add, apart, around, ball, box, curve, cut2, cyl, extrude, fine, flip, half, lathe, limb, meet, move, paint, poly, rect, ring, sym, tube, turn } from "../sdf.ts";
-import { type Dot, TAU, cylm, held, screw, step, turnX, turnZ, turned, unit } from "../turnery.ts";
+import { type Dot, TAU, cylm, gaiter, held, screw, step, turnX, turnZ, turned, unit } from "../turnery.ts";
 
 const { main, second: navy, accent: signal, frame, steel, rubber, eye, heat, trim, dark, gun, extra: brass, more: oilskin, iron, copper, wood, white, red, lamp } = M;
 
@@ -31,7 +31,6 @@ export const FOGHORN = {
 export default function foghorn(): Blueprint {
   const b = new Blueprint("foghorn", 17.6, FOGHORN);
   b.ease = [1.3, 1.7];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 7.27, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 0.95, 0]);
@@ -278,12 +277,8 @@ function arms(b: Blueprint): void {
   b.frame("shoulder", add(
     paint(ball(0.62), rubber), paint(limb([{ y: -2.6, w: 0.34, f: 0.36, b: -0.36, c: 0.12, x: 0.13 }, { y: -0.2, w: 0.42, f: 0.44, b: -0.44, c: 0.14 }]), frame),
   ), { name: "bone" });
-  const fold = (r: number, y0: number, y1: number, n: number): Solid => turned([[0, y0], ...Array.from({ length: n }, (_, i): Dot[] => {
-    const h = (y1 - y0) / n, y = y0 + h * i;
-    return [[r - 0.1, y], [r, y + h * 0.3, 0.05], [r, y + h * 0.7, 0.05], [r - 0.1, y + h]];
-  }).flat(), [0, y1]], rubber);
   b.armor("shoulder", move(add(
-    far(fold(0.7, -1.46, -0.24, 5), turned([[0, -1.46], [0.66, -1.46], [0.66, -0.24], [0, -0.24]], rubber)), turned([[0.4, -2.06], [0.7, -2.06, 0.04], [0.78, -1.92, 0.03], [0.78, -1.5, 0.03], [0.7, -1.42, 0.03], [0.4, -1.42]], navy), turned([[0.6, -1.78], [0.82, -1.78, 0.016], [0.82, -1.66, 0.016], [0.6, -1.66]], signal),
+    far(gaiter(0.7, -1.46, -0.24, 5, 0.1), turned([[0, -1.46], [0.66, -1.46], [0.66, -0.24], [0, -0.24]], rubber)), turned([[0.4, -2.06], [0.7, -2.06, 0.04], [0.78, -1.92, 0.03], [0.78, -1.5, 0.03], [0.7, -1.42, 0.03], [0.4, -1.42]], navy), turned([[0.6, -1.78], [0.82, -1.78, 0.016], [0.82, -1.66, 0.016], [0.6, -1.66]], signal),
   ), 0.09, 0, 0), { mat: navy, h: 0.022, name: "upper sleeve" });
   b.frame("elbow", add(
     turnX(add(cylm(0.54, -0.62, 0.62, frame), cylm(0.44, 0.6, 0.72, iron), cylm(0.22, 0.7, 0.8, brass))), turnX(turn(add(cylm(0.44, 0.6, 0.72, iron), cylm(0.22, 0.7, 0.8, brass)), Math.PI, 0, 0)),

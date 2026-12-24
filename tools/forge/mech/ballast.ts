@@ -49,7 +49,6 @@ const mid2 = (a: V2, c: V2, t: number): V2 => [mix(a[0], c[0], t), mix(a[1], c[1
 export default function ballast(): Blueprint {
   const b = new Blueprint("ballast", 17.5, BALLAST);
   b.ease = [1.75, 1.9];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 8.7, 0]);
   b.joint("waist", "pelvis", [0, 0.85, 0]);
   b.joint("chest", "waist", [0, 0.95, 0]);
@@ -58,14 +57,8 @@ export default function ballast(): Blueprint {
   b.joint("scope", "head", SCOPE);
   b.pair("pauldron", "chest", [2.35, 2.25, -0.05]);
   b.pair("shoulder", "chest", [2.95, 1.9, -0.05]);
-  b.pair("elbow", "shoulder", [0.15, -2.4, 0]);
-  b.pair("wrist", "elbow", [0, -2.5, 0]);
-  b.pair("fingers", "wrist", [-0.06, -0.88, 0]);
-  b.pair("tips", "fingers", [0, -0.68, 0]);
-  b.pair("hip", "pelvis", HIP);
-  b.pair("knee", "hip", KNEE);
-  b.pair("ankle", "knee", ANKLE);
-  b.pair("toe", "ankle", TOE);
+  b.chain("shoulder", { elbow: [0.15, -2.4, 0], wrist: [0, -2.5, 0], fingers: [-0.06, -0.88, 0], tips: [0, -0.68, 0] });
+  b.chain("pelvis", { hip: HIP, knee: KNEE, ankle: ANKLE, toe: TOE });
   b.pair("skirtF", "pelvis", [0.6, 0.12, 1.0]);
   b.joint("skirtB", "pelvis", [0, 0.24, -1.02]);
   b.pair("pump", "chest", [1.32, 1.2, -1.95]);

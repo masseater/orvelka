@@ -22,7 +22,6 @@ export const CUTWATER = {
 
 export default function cutwater(): Blueprint {
   const b = new Blueprint("cutwater", 16.4, CUTWATER);
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 9, 0]);
   b.joint("waist", "pelvis", [0, 0.8, 0]);
   b.joint("chest", "waist", [0, 1, 0.05]);

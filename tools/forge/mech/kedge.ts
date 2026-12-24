@@ -1,6 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
 import { glide } from "../form.ts";
-import { both, laid, lie, nut as hexNut, rail3, spread } from "../joinery.ts";
+import { both, laid, lie, hexNut, rail3, spread } from "../joinery.ts";
 import { type Lines, bead, brushed, cap, inscribe, lines, moulding, onto, surface } from "../lines.ts";
 import { HARD, KIND, M, above, aim, bellows, below, between, bolt, cord, fromFront, fromSide, hand, hatch, hose, hub, kort, lamp, land, lay, piston, probe, squash, stout, wing } from "../kit.ts";
 import { type Shape, type Slice, type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, circle, curve, cut, cut2, cyl, extrude, fine, flip, groove, grow, half, lathe, limb, link, loft, meet, mirrored, move, only, paint, plate, poly, prism, rect, ring, sink, spin, spline, stud, sym, sym2, tint, tube, turn, turn2, views, weld, wire2 } from "../sdf.ts";
@@ -122,7 +122,6 @@ const worn = (l: Lines, cols: number, rows: number): Solid => {
 export default function kedge(): Blueprint {
   const b = new Blueprint("kedge", 17.6, KEDGE);
   b.ease = [1.3, 1.7];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 8.7, 0]);
   b.joint("waist", "pelvis", [0, 0.75, 0]);
   b.joint("chest", "waist", [0, 0.95, 0]);

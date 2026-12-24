@@ -32,7 +32,6 @@ const HINGE: V3 = [0.98, 0.5, 0.4], NECK: V3 = [0.32, 2.42, 0.42];
 export default function limpet(): Blueprint {
   const b = new Blueprint("limpet", 14.4, LIMPET);
   b.ease = [1.5, 1.4];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 5.75, 0]);
   b.joint("waist", "pelvis", [0, 0.6, 0]);
   b.joint("chest", "waist", [0, 0.75, 0]);

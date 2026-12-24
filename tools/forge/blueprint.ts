@@ -1,7 +1,7 @@
 import { Euler, Quaternion } from "three/webgpu";
 import type { BoneDef, Craft, Fold, Nozzle, Paint } from "../../src/mech/build.ts";
 import { aspect } from "../../src/mech/sheet.ts";
-import { type Solid, type V3, compile, frameOf, label, paint, within } from "./sdf.ts";
+import { type Solid, type V3, compile, frameOf, gradient, label, paint, within } from "./sdf.ts";
 
 export interface PartSpec {
   bone: string;
@@ -57,12 +57,7 @@ function settle(dist: (x: number, y: number, z: number) => number, at: V3, n: V3
   for (let i = 0; i < 80; i++) {
     const d = dist(...p);
     if (Math.abs(d) < 1e-3) return p;
-    const g = [0, 1, 2].map((k) => {
-      const q = [...p] as [number, number, number], r = [...p] as [number, number, number];
-      q[k]! += e;
-      r[k]! -= e;
-      return (dist(...q) - dist(...r)) / 2 / e;
-    });
+    const g = gradient(dist, p, e).map((v) => v / 2 / e);
     const s = Math.max(0.2, g[0]! ** 2 + g[1]! ** 2 + g[2]! ** 2);
     for (let k = 0; k < 3; k++) p[k]! -= ((g[k]! * d) / s) * 0.8;
   }
@@ -74,7 +69,7 @@ export class Blueprint {
   readonly height: number;
   readonly palette: Record<number, Paint>;
   readonly rival: Record<number, Paint>;
-  bones: BoneDef[] = [];
+  bones: BoneDef[] = [{ name: "root", parent: null, at: [0, 0, 0] }];
   nozzles: Nozzle[] = [];
   muzzles: Record<string, { bone: string; at: V3 }> = {};
   parts: PartSpec[] = [];
@@ -91,7 +86,7 @@ export class Blueprint {
     this.rival = rival;
   }
 
-  joint(name: string, parent: string | null, at: V3): void {
+  joint(name: string, parent: string, at: V3): void {
     this.bones.push({ name, parent, at });
   }
 
@@ -103,6 +98,13 @@ export class Blueprint {
     const two = this.has(`${parent}L`);
     this.joint(`${name}L`, two ? `${parent}L` : parent, at);
     this.joint(`${name}R`, two ? `${parent}R` : parent, [-at[0], at[1], at[2]]);
+  }
+
+  chain(from: string, links: Record<string, V3>): void {
+    for (const [name, at] of Object.entries(links)) {
+      this.pair(name, from, at);
+      from = name;
+    }
   }
 
   private put(bone: string, s: Solid, armor: boolean, o: PartOptions): void {

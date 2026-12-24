@@ -40,12 +40,7 @@ const BACK: readonly P[] = [[14, 23], [22, 19], [30, 14], [36, 13], [48, 9], [64
 const BELLY: readonly P[] = [[99, 15], [100, 23], [97, 30], [84, 34], [70, 38], [54, 41], [38, 38], [26, 32], [16, 28]];
 const FLUKE: readonly P[] = [[17, 25], [10, 20], [4, 9], [-5, 3], [-2, 14], [2, 22], [-3, 31], [-8, 41], [2, 38], [10, 31], [17, 27]];
 
-function whale(g: Pen, x: number, y: number, k: number, tilt: number, w: number): void {
-  g.save();
-  g.translate(x, y);
-  g.rotate(tilt);
-  g.scale(k, k);
-  const q = w / k;
+function whale(g: Pen, q: number): void {
   g.beginPath();
   bend(g, [...BACK, ...BELLY.slice(1)], true);
   g.lineWidth = q * 1.5;
@@ -68,7 +63,6 @@ function whale(g: Pen, x: number, y: number, k: number, tilt: number, w: number)
   bend(g, [[62, 33], [54, 40], [46, 45], [44, 42], [50, 35], [56, 31]], true);
   g.fill();
   for (const [a, b] of [[4, -8], [10, -11], [16, -8], [21, -2]] as const) line(g, [[95, 7], [95 + a * 0.5, b * 0.9], [95 + a, b], [95 + a * 1.35, b + 5]], q * 0.8);
-  g.restore();
 }
 
 function sail(g: Pen, x: number, top: number, low: number, a: number, b: number, w: number): void {
@@ -90,11 +84,7 @@ function sail(g: Pen, x: number, top: number, low: number, a: number, b: number,
   straight(g, [[x - a - 4, top], [x + a + 4, top]], w * 1.5);
 }
 
-function ship(g: Pen, x: number, y: number, k: number, w: number): void {
-  g.save();
-  g.translate(x, y);
-  g.scale(k, k);
-  const q = w / k;
+function ship(g: Pen, q: number): void {
   const hull = (): void => {
     g.moveTo(-104, -20);
     g.quadraticCurveTo(-30, -6, 60, -10);
@@ -139,7 +129,6 @@ function ship(g: Pen, x: number, y: number, k: number, w: number): void {
     g.fill();
   }
   for (const [m, l] of [[-62, -96], [4, -36], [66, -34]] as const) for (const s of [-16, 16]) straight(g, [[m + s, -12], [m, l - 40]], q * 0.5);
-  g.restore();
 }
 
 function sea(g: Pen, x0: number, x1: number, y: number, rows: number, w: number): void {
@@ -158,11 +147,7 @@ function sea(g: Pen, x0: number, x1: number, y: number, rows: number, w: number)
   }
 }
 
-function boat(g: Pen, x: number, y: number, k: number, w: number): void {
-  g.save();
-  g.translate(x, y);
-  g.scale(k, k);
-  const q = w / k;
+function boat(g: Pen, q: number): void {
   g.beginPath();
   g.moveTo(-46, -10);
   g.quadraticCurveTo(0, 2, 48, -14);
@@ -183,7 +168,6 @@ function boat(g: Pen, x: number, y: number, k: number, w: number): void {
   straight(g, [[34, -33], [31, -20], [36, -8]], q * 3);
   straight(g, [[33, -30], [42, -38]], q * 2);
   straight(g, [[22, -45], [78, -29]], q * 1.1);
-  g.restore();
 }
 
 function twist(g: Pen, a: P, b: P, w: number, ink: string): void {
@@ -227,6 +211,15 @@ function star(g: Pen, x: number, y: number, r: number, w: number): void {
   }
 }
 
+function place(g: Pen, draw: (g: Pen, q: number) => void, x: number, y: number, k: number, w: number, tilt = 0): void {
+  g.save();
+  g.translate(x, y);
+  g.rotate(tilt);
+  g.scale(k, k);
+  draw(g, w / k);
+  g.restore();
+}
+
 const ready = (g: Pen, ink: string): void => {
   g.strokeStyle = ink;
   g.fillStyle = ink;
@@ -240,11 +233,11 @@ export const ETCHINGS: Record<string, Etching> = {
     draw: (g, ink) => {
       ready(g, ink);
       twist(g, [6, 22], [324, 22], 15, ink);
-      ship(g, 158, 250, 1, 3.4);
+      place(g, ship, 158, 250, 1, 3.4);
       sea(g, 14, 316, 280, 3, 3);
-      whale(g, 74, 352, 1.95, -0.1, 3.6);
+      place(g, whale, 74, 352, 1.95, 3.6, -0.1);
       sea(g, 30, 312, 442, 2, 3);
-      boat(g, 120, 498, 1.05, 3);
+      place(g, boat, 120, 498, 1.05, 3);
       sea(g, 60, 250, 526, 2, 2.8);
     },
   },
@@ -252,7 +245,7 @@ export const ETCHINGS: Record<string, Etching> = {
     size: [264, 150],
     draw: (g, ink) => {
       ready(g, ink);
-      whale(g, 26, 40, 1.85, 0.02, 4.2);
+      place(g, whale, 26, 40, 1.85, 4.2, 0.02);
       sea(g, 16, 250, 128, 2, 3.4);
     },
   },

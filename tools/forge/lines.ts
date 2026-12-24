@@ -1,3 +1,4 @@
+import { dot } from "../../src/mech/vec.ts";
 import { glide } from "./form.ts";
 import { type Spot3, cross, less, lie } from "./joinery.ts";
 import { type Solid, type Stop, type V2, type V3, type Weave, add, extrude, paint, patch, poly } from "./sdf.ts";
@@ -15,7 +16,6 @@ const threads = (at: readonly number[], hard: readonly number[]) => {
     };
   };
 };
-const dot = (a: V3, c: V3): number => a[0] * c[0] + a[1] * c[1] + a[2] * c[2];
 const beside = (p: V3, x: V3, a: number, y: V3, c: number): V3 => [p[0] + x[0] * a + y[0] * c, p[1] + x[1] * a + y[1] * c, p[2] + x[2] * a + y[2] * c];
 
 export interface Lines {

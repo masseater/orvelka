@@ -1,4 +1,5 @@
-import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, mapLoop, pierced, revolve, rounded, sphere, stain, sweep, twist } from "./mesh.ts";
+import { cross } from "../../src/mech/vec.ts";
+import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, mapLoop, pierced, revolve, rounded, sphere, stain, sweep, thin, twist } from "./mesh.ts";
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
@@ -187,6 +188,13 @@ export function compile(s: Solid, fallback: number, far = 0): Field {
   return { dist: make(a), mat: make(b), source };
 }
 
+export const gradient = (dist: Field["dist"], at: V3, e: number): V3 => [0, 1, 2].map((k) => {
+  const q = [...at] as [number, number, number], r = [...at] as [number, number, number];
+  q[k]! += e;
+  r[k]! -= e;
+  return dist(...q) - dist(...r);
+}) as unknown as V3;
+
 export interface Pins {
   near: (x: number, y: number, z: number, out: Float64Array) => number;
   source: string;
@@ -348,20 +356,23 @@ export function mirrored(points: readonly Corner[], tol = 0.0025): Shape {
   return shape([-wide, s.lo[1]], [wide, s.hi[1]], (g, u, v) => s.e(g, g.v(`abs(${u})`), v), traced([...free, ...back]));
 }
 
-export function spline(points: readonly V2[], closed = true, steps = 10): V2[] {
-  const out: V2[] = [];
+function catmull<P extends readonly number[]>(points: readonly P[], closed: boolean, steps: number): P[] {
+  const out: P[] = [];
   const count = points.length;
-  const at = (i: number): V2 => (closed ? points[(i + count) % count]! : points[Math.max(0, Math.min(count - 1, i))]!);
+  const at = (i: number): P => (closed ? points[(i + count) % count]! : points[Math.max(0, Math.min(count - 1, i))]!);
   for (let i = 0; i < (closed ? count : count - 1); i++) {
     const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
     for (let k = 0; k < steps; k++) {
       const t = k / steps;
-      const f = (j: 0 | 1): number => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
-      out.push([f(0), f(1)]);
+      out.push(b.map((q, j) => 0.5 * (2 * q + (c[j]! - a[j]!) * t + (2 * a[j]! - 5 * q + 4 * c[j]! - d[j]!) * t * t + (3 * q - a[j]! - 3 * c[j]! + d[j]!) * t * t * t)) as unknown as P);
     }
   }
   if (!closed) out.push(at(count - 1));
   return out;
+}
+
+export function spline(points: readonly V2[], closed = true, steps = 10): V2[] {
+  return catmull(points, closed, steps);
 }
 
 export const circle = (r: number, x = 0, y = 0): Shape => shape([x - r, y - r], [x + r, y + r], (g, u, v) => g.v(`hypot(${u}-${n(x)},${v}-${n(y)})-${n(r)}`), (tol) => [rounded(r, x, y, tol)]);
@@ -373,12 +384,6 @@ export const rect = (w: number, h: number, r = 0, x = 0, y = 0): Shape =>
     return g.v(`(${a}>0&&${b}>0?sqrt(${a}*${a}+${b}*${b}):max(${a},${b}))-${n(r)}`);
   }, traced([[x - w, y - h, r], [x + w, y - h, r], [x + w, y + h, r], [x - w, y + h, r]]));
 export const ngon = (count: number, r: number, spin = 0): Shape => poly(Array.from({ length: count }, (_, i) => [Math.cos((i / count) * Math.PI * 2 + spin) * r, Math.sin((i / count) * Math.PI * 2 + spin) * r] as V2));
-export const slab2 = (a: number, b: number, axis: 0 | 1 = 1): Shape => shape(axis ? [-FAR, a] : [a, -FAR], axis ? [FAR, b] : [b, FAR], (g, u, v) => g.v(`abs(${axis ? v : u}-${n((a + b) / 2)})-${n((b - a) / 2)}`));
-export const half2 = (nx: number, ny: number, d: number): Shape => {
-  const l = Math.hypot(nx, ny);
-  return shape([-FAR, -FAR], [FAR, FAR], (g, u, v) => g.v(`${u}*${n(nx / l)}+${v}*${n(ny / l)}-${n(d)}`));
-};
-export const grow2 = (s: Shape, d: number): Shape => shape([s.lo[0] - d, s.lo[1] - d], [s.hi[0] + d, s.hi[1] + d], (g, u, v) => g.v(`${s.e(g, u, v)}-${n(d)}`));
 const recast = (s: Shape, f: (l: Loop) => Loop): Trace | undefined => {
   const loops = s.loops;
   return loops && ((tol) => loops(tol)?.map(f) ?? null);
@@ -389,13 +394,11 @@ export const turn2 = (s: Shape, a: number): Shape => {
   const all = [s.lo, s.hi, [s.lo[0], s.hi[1]], [s.hi[0], s.lo[1]]].map((p) => [p[0]! * c - p[1]! * k, p[0]! * k + p[1]! * c]);
   return shape([Math.min(...all.map((p) => p[0]!)), Math.min(...all.map((p) => p[1]!))], [Math.max(...all.map((p) => p[0]!)), Math.max(...all.map((p) => p[1]!))], (g, u, v) => s.e(g, g.v(`${u}*${n(c)}+${v}*${n(k)}`), g.v(`${v}*${n(c)}-${u}*${n(k)}`)), recast(s, (l) => mapLoop(l, (p) => [p[0] * c - p[1] * k, p[0] * k + p[1] * c], (q) => [q[0] * c - q[1] * k, q[0] * k + q[1] * c])));
 };
-export const flip2 = (s: Shape): Shape => shape([-s.hi[0], s.lo[1]], [-s.lo[0], s.hi[1]], (g, u, v) => s.e(g, g.v(`-${u}`), v), recast(s, (l) => mapLoop(l, (p) => [-p[0], p[1]], (q) => [-q[0], q[1]], true)));
 export const add2 = (...list: Shape[]): Shape => shape([Math.min(...list.map((s) => s.lo[0])), Math.min(...list.map((s) => s.lo[1]))], [Math.max(...list.map((s) => s.hi[0])), Math.max(...list.map((s) => s.hi[1]))], (g, u, v) => g.v(`min(${list.map((s) => s.e(g, u, v)).join()})`));
 export const cut2 = (a: Shape, ...list: Shape[]): Shape => shape(a.lo, a.hi, (g, u, v) => g.v(`max(${a.e(g, u, v)},${list.map((s) => `-${s.e(g, u, v)}`).join()})`), a.loops && list.every((s) => s.loops) ? (tol) => {
   const outer = a.loops!(tol), holes = list.map((s) => s.loops!(tol));
   return outer && holes.every((h) => h) ? pierced(outer, holes.flatMap((h) => h!)) : null;
 } : undefined);
-export const meet2 = (...list: Shape[]): Shape => shape([Math.max(...list.map((s) => s.lo[0])), Math.max(...list.map((s) => s.lo[1]))], [Math.min(...list.map((s) => s.hi[0])), Math.min(...list.map((s) => s.hi[1]))], (g, u, v) => g.v(`max(${list.map((s) => s.e(g, u, v)).join()})`));
 export const sym2 = (s: Shape): Shape => shape([-Math.max(Math.abs(s.lo[0]), Math.abs(s.hi[0])), s.lo[1]], [Math.max(Math.abs(s.lo[0]), Math.abs(s.hi[0])), s.hi[1]], (g, u, v) => s.e(g, g.v(`abs(${u})`), v));
 export const wire2 = (points: readonly V2[], w: number, closed = false): Shape => {
   const list = closed ? [...points, points[0]!] : points;
@@ -512,19 +515,7 @@ export interface TubeOptions {
 }
 
 export function curve(points: readonly V3[], steps = 8): V3[] {
-  if (points.length < 3) return points.slice();
-  const out: V3[] = [];
-  const at = (i: number): V3 => points[Math.max(0, Math.min(points.length - 1, i))]!;
-  for (let i = 0; i + 1 < points.length; i++) {
-    const a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
-    for (let k = 0; k < steps; k++) {
-      const t = k / steps;
-      const f = (j: 0 | 1 | 2): number => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t);
-      out.push([f(0), f(1), f(2)]);
-    }
-  }
-  out.push(at(points.length - 1));
-  return out;
+  return points.length < 3 ? points.slice() : catmull(points, false, steps);
 }
 
 export function tube(points: readonly V3[], r: number, o: TubeOptions = {}): Solid {
@@ -611,28 +602,13 @@ export function limb(rings: readonly Ring[], o: { round?: boolean; cap?: number;
 
 function thinned(tiers: readonly Tier[], tol: number): Tier[] {
   const keep = new Set([0, tiers.length - 1]);
-  const walk = (a: number, b: number): void => {
-    if (b - a < 2) return;
-    const from = tiers[a]!, to = tiers[b]!;
-    let far = 0, at = -1;
-    for (let i = a + 1; i < b; i++) {
-      const mid = tiers[i]!, t = (mid.w - from.w) / (to.w - from.w);
-      let dev = 0;
-      mid.p.forEach((p, j) => {
-        const q = from.p[j]!, r = to.p[j]!;
-        dev = Math.max(dev, Math.hypot(p[0] - q[0] - (r[0] - q[0]) * t, p[1] - q[1] - (r[1] - q[1]) * t));
-      });
-      if (dev > far) {
-        far = dev;
-        at = i;
-      }
-    }
-    if (far <= tol) return;
-    keep.add(at);
-    walk(a, at);
-    walk(at, b);
-  };
-  walk(0, tiers.length - 1);
+  thin(keep, 0, tiers.length - 1, tol, (a, b) => (i) => {
+    const from = tiers[a]!, to = tiers[b]!, mid = tiers[i]!, t = (mid.w - from.w) / (to.w - from.w);
+    return mid.p.reduce((dev, p, j) => {
+      const q = from.p[j]!, r = to.p[j]!;
+      return Math.max(dev, Math.hypot(p[0] - q[0] - (r[0] - q[0]) * t, p[1] - q[1] - (r[1] - q[1]) * t));
+    }, 0);
+  });
   return tiers.filter((_, i) => keep.has(i));
 }
 
@@ -1140,11 +1116,16 @@ export function tint(s: Solid, region: Solid | readonly Solid[], mat: number, ov
   }), s, (k) => (list.every((r) => clear(k, r, 0.004)) ? k : dyed(k)), (rest) => tint(rest, region, mat, over));
 }
 
+const daub = (s: Solid, region: Solid, brush: (g: Gen, k: string, x: string, y: string, z: string) => void, again: (rest: Solid) => Solid): Solid => spare(solid(s.lo, s.hi, (g, x, y, z) => {
+  const [d, m] = s.e(g, x, y, z);
+  if (!g.want || g.far > 1) return [d, m];
+  const k = g.l(m);
+  brush(g, k, x, y, z);
+  return [d, k];
+}), s, (k) => (clear(k, region, 0.01) ? k : null), again);
+
 export function edging(s: Solid, base: Solid, region: Solid, w: number, mat: number): Solid {
-  return spare(solid(s.lo, s.hi, (g, x, y, z) => {
-    const [d, m] = s.e(g, x, y, z);
-    if (!g.want || g.far > 1) return [d, m];
-    const k = g.l(m);
+  return daub(s, region, (g, k, x, y, z) => {
     const near = reach(region, g, x, y, z);
     g.raw(near ? `if(${near}<=0.012){` : "{");
     const r = region.e(g, x, y, z)[0];
@@ -1155,20 +1136,15 @@ export function edging(s: Solid, base: Solid, region: Solid, w: number, mat: num
     const dot = (a: readonly string[], c: readonly string[]): string => a.map((q, i) => `${q}*${c[i]}`).join("+");
     const f = g.v(`${dot(u, u)}-(${dot(u, v)})**2/max(${dot(v, v)},1e-9)`);
     g.raw(`if(${r}>${n(-w)}*sqrt(max(${f},0.05)))${k}=${mat};}}`);
-    return [d, k];
-  }), s, (k) => (clear(k, region, 0.01) ? k : null), (rest) => edging(rest, base, region, w, mat));
+  }, (rest) => edging(rest, base, region, w, mat));
 }
 
 export function label(s: Solid, region: Solid, code: number): Solid {
-  return spare(solid(s.lo, s.hi, (g, x, y, z) => {
-    const [d, m] = s.e(g, x, y, z);
-    if (!g.want || g.far > 1) return [d, m];
-    const k = g.l(m);
+  return daub(s, region, (g, k, x, y, z) => {
     g.raw(`if(${reach(region, g, x, y, z) || "0"}<=0.002){`);
     const q = region.e(g, x, y, z)[0];
     g.raw(`if(${q}<0&&${k}>=0)${k}=(${k}&63)|${code << 6};}`);
-    return [d, k];
-  }), s, (k) => (clear(k, region, 0.01) ? k : null), (rest) => label(rest, region, code));
+  }, (rest) => label(rest, region, code));
 }
 
 export const rim = (region: Solid, d: number): Solid => solid(region.lo.map((v) => v - Math.max(0, d)) as unknown as V3, region.hi.map((v) => v + Math.max(0, d)) as unknown as V3, (g, x, y, z) => [g.v(`${region.e(g, x, y, z)[0]}-${n(d)}`), "-1"]);
@@ -1186,27 +1162,11 @@ export function swirl(axis: Axis, count: number, pitch: number, width: number, p
   });
 }
 
-export const skew = (s: Solid, axis: Axis, by: Axis, k: number): Solid => {
-  const i = "xyz".indexOf(axis), j = "xyz".indexOf(by);
-  const lo = [...s.lo], hi = [...s.hi];
-  const a = k * s.lo[j]!, b = k * s.hi[j]!;
-  lo[i]! += Math.min(a, b);
-  hi[i]! += Math.max(a, b);
-  const f = 1 / Math.sqrt(1 + k * k);
-  return solid(lo as unknown as V3, hi as unknown as V3, (g, x, y, z) => {
-    const q = [x, y, z];
-    q[i] = g.v(`${q[i]}-${n(k)}*${q[j]}`);
-    const [d, m] = s.e(g, q[0]!, q[1]!, q[2]!);
-    return [g.v(`${d}*${n(f)}`), m];
-  });
-};
-
 export function frameOf(n: V3, up?: V3, turnBy = 0): { right: V3; up: V3; n: V3 } {
   const unit = (v: V3): V3 => {
     const l = Math.hypot(...v) || 1;
     return [v[0] / l, v[1] / l, v[2] / l];
   };
-  const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const w = unit(n);
   const guess: V3 = up ?? (Math.abs(w[1]) > 0.9 ? [0, 0, w[1] > 0 ? -1 : 1] : [0, 1, 0]);
   const u = unit(cross(guess, w)), v = cross(w, u);

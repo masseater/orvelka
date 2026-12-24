@@ -24,7 +24,6 @@ export const FID = {
 export default function fid(): Blueprint {
   const b = new Blueprint("fid", 18.8, FID);
   const h = 0.92;
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 10.45, 0]);
   b.joint("waist", "pelvis", [0, 0.75, 0]);
   b.joint("chest", "waist", [0, 1, 0]);

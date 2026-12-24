@@ -1,6 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
-import { type Ribbed, glide, pin, ribbed } from "../form.ts";
-import { type Along, type Corner, type Lap, type Rail, type Spot3, bellowsOf, both, clad, cleat, cloth, cross, facing, hexa, lames, less, level, lie, louvre, nut, octa, panel, rail3, ribs, rivets, spotOf, spread, spun, sweep, tracer, whip } from "../joinery.ts";
+import { type Ribbed, glide, pin, ribbed, nine } from "../form.ts";
+import { type Along, type Corner, type Lap, type Rail, type Spot3, bellowsOf, both, clad, cleat, cloth, cross, facing, hexa, lames, less, level, lie, louvre, hexNut, octa, panel, rail3, ribs, rivets, spotOf, spread, spun, sweep, tracer, whip } from "../joinery.ts";
 import { HARD, KIND, M, aim, hand } from "../kit.ts";
 import { type Knot, type Slice, type Solid, type V2, type V3, add, apart, around, ball, box, cyl, egg, extrude, fine, loft, move, paint, patch, poly, pose, rect, ring, tube, turn } from "../sdf.ts";
 import { TAU, cylm, join, mix, pare, run, step, turnX, turnZ, turned, unit } from "../turnery.ts";
@@ -41,7 +41,6 @@ const FLOOR = 5.0;
 export default function outrigger(): Blueprint {
   const b = new Blueprint("outrigger", 17.5, OUTRIGGER);
   b.ease = [1.35, 2.0];
-  b.joint("root", null, [0, 0, 0]);
   b.joint("pelvis", "root", [0, 8.75, 0]);
   b.joint("waist", "pelvis", [0, 0.85, 0]);
   b.joint("chest", "waist", [0, 0.95, 0]);
@@ -49,15 +48,9 @@ export default function outrigger(): Blueprint {
   b.joint("head", "neck", [0, 0.4, 0.05]);
   b.pair("pauldron", "chest", [2.2, 2.2, 0]);
   b.pair("shoulder", "chest", [2.7, 1.95, 0]);
-  b.pair("elbow", "shoulder", [0.12, -2.5, 0]);
-  b.pair("wrist", "elbow", [0, -2.5, 0]);
-  b.pair("fingers", "wrist", [-0.06, -0.88, 0]);
-  b.pair("tips", "fingers", [0, -0.68, 0]);
+  b.chain("shoulder", { elbow: [0.12, -2.5, 0], wrist: [0, -2.5, 0], fingers: [-0.06, -0.88, 0], tips: [0, -0.68, 0] });
   b.pair("float", "elbow", BEARING);
-  b.pair("hip", "pelvis", HIP);
-  b.pair("knee", "hip", KNEE);
-  b.pair("ankle", "knee", ANKLE);
-  b.pair("toe", "ankle", TOE);
+  b.chain("pelvis", { hip: HIP, knee: KNEE, ankle: ANKLE, toe: TOE });
   b.pair("skirtF", "pelvis", [0.62, 0.1, 0.95]);
   b.joint("skirtB", "pelvis", [0, 0.2, -1.0]);
   b.pair("boom", "chest", YOKE);
@@ -98,7 +91,6 @@ export default function outrigger(): Blueprint {
   return b;
 }
 
-const nine = (f: number, x1: number, z1: number, x2: number, z2: number, x3: number, z3: number, x4: number, z4: number): Knot[] => [[0, f, 1], [x1, z1, 1], [x2, z2, 1], [x3, z3, 1], [x4, z4, 1], [-x4, z4, 1], [-x3, z3, 1], [-x2, z2, 1], [-x1, z1, 1]];
 const pairOf = (f: Ribbed, ys: readonly number[], a0: number, a1: number, coat: number, out: Along = 0.07, t = 0.1, c = 0.025): Solid => add(panel(f, ys, a0, a1, coat, out, t, c), panel(f, ys, 9 - a1, 9 - a0, coat, out, t, c));
 
 const knuckle = (r: number, k = 1): Solid => spun([[r * 0.94, -0.1 * k], [r * 1.075, -0.045 * k], [r * 1.02, -0.018 * k], [r * 1.02, 0.014 * k], [r * 1.085, 0.036 * k], [r * 0.94, 0.11 * k]], [cane, cane, node, cane, cane], r > 0.2 ? 16 : 12);
@@ -202,9 +194,9 @@ function floats(b: Blueprint): void {
       ...spread(-2.86, -4.22, 4).flatMap((y, i) => [lie(turn(tri(0.15, 0.3, i % 2 ? teal : deep), 0, s > 0 ? -Math.PI / 2 : Math.PI / 2, 0), up(y, 0.88, 0.044)), lie(turn(tri(0.15, 0.34, i % 2 ? sun : coral), 0, s > 0 ? Math.PI / 2 : -Math.PI / 2, 0), low(y, 0.12, 0.05))]),
       lie(louvre(0.17, 0.42, 5), up(2.55, 0.62, 0.02)), lie(louvre(0.17, 0.42, 5), up(1.5, 0.62, 0.02)), lie(cleat(0.17), up(-0.2, 0.12, 0.03)),
       ...[1.42, -0.78, -1.98].map((y) => lie(paint(box(0.32 * (plate(y, 1)[0] - plate(y, 0)[0]) / 0.62 + 0.06, 0.006, 0.014), deep), low(y, 0.43, 0.052))),
-      ...[1.42, -0.78, -1.98].flatMap((y) => [0.16, 0.34, 0.52, 0.7].flatMap((q) => [-0.09, 0.09].map((d) => lie(nut(0.028), low(y + d, q, 0.05))))),
-      ...spread(3.1, -2.4, 15).map((y) => lie(nut(0.026), up(y, 0.42, 0.006))), ...spread(-2.8, -4.3, 5).map((y) => lie(nut(0.026), up(y, 0.42, 0.006))), ...spread(3.0, -2.4, 11).map((y) => lie(nut(0.024), low(y, 0.9, 0.018))),
-      lie(add(paint(extrude(rect(0.2, 0.36, 0.06), "y", -0.02, 0.02, 0.008), salt), ...[1, -1].flatMap((i) => [1, -1].map((j) => move(nut(0.026), i * 0.145, 0.02, j * 0.3))), paint(move(box(0.03, 0.012, 0.13, 0.008), 0, 0.03, 0), steel)), low(0.35, 0.43, 0.052)),
+      ...[1.42, -0.78, -1.98].flatMap((y) => [0.16, 0.34, 0.52, 0.7].flatMap((q) => [-0.09, 0.09].map((d) => lie(hexNut(0.028), low(y + d, q, 0.05))))),
+      ...spread(3.1, -2.4, 15).map((y) => lie(hexNut(0.026), up(y, 0.42, 0.006))), ...spread(-2.8, -4.3, 5).map((y) => lie(hexNut(0.026), up(y, 0.42, 0.006))), ...spread(3.0, -2.4, 11).map((y) => lie(hexNut(0.024), low(y, 0.9, 0.018))),
+      lie(add(paint(extrude(rect(0.2, 0.36, 0.06), "y", -0.02, 0.02, 0.008), salt), ...[1, -1].flatMap((i) => [1, -1].map((j) => move(hexNut(0.026), i * 0.145, 0.02, j * 0.3))), paint(move(box(0.03, 0.012, 0.13, 0.008), 0, 0.03, 0), steel)), low(0.35, 0.43, 0.052)),
       lie(add(paint(extrude(rect(0.13, 0.24, 0.12), "y", -0.02, 0.035, 0.012), steel), paint(extrude(rect(0.09, 0.2, 0.085), "y", -0.02, 0.04), dark)), low(-1.38, 0.43, 0.05)),
     );
   });
@@ -303,11 +295,11 @@ function torso(b: Blueprint): void {
   const inner1 = facing(BREAST, 0), outer1 = facing(BREAST, 1), flank = facing(BREAST, 2), rear = facing(BREAST, 3);
   b.frame("chest", both(add(
     ...spread(-0.2, 1.95, 12).map((y) => lie(paint(box(0.06, 0.012, 0.016), cord), outer1(y, 0.15, 0.05))),
-    ...spread(-0.22, 1.98, 9).map((y) => lie(nut(0.026), outer1(y, 0.24, 0.008))), ...spread(-0.22, 1.98, 8).map((y) => lie(nut(0.026), outer1(y, 0.92, 0.014))), ...spread(-0.22, 1.98, 7).map((y) => lie(nut(0.024), inner1(y, 0.08, 0.03))),
-    ...[0.5, 1.24].map((y) => lie(paint(box(0.36, 0.008, 0.014), deep), outer1(y, 0.49, 0.026))), ...[0.5, 1.24].flatMap((y) => [0.3, 0.5, 0.7].flatMap((q) => [-0.09, 0.09].map((d) => lie(nut(0.026), outer1(y + d, q, 0.024))))),
-    lie(louvre(0.22, 0.34, 5), outer1(0.86, 0.5, 0.03)), lie(add(paint(extrude(rect(0.24, 0.3, 0.05), "y", -0.02, 0.03, 0.01), salt), paint(move(box(0.03, 0.016, 0.2, 0.008), 0, 0.03, 0), coral), ...[1, -1].flatMap((i) => [1, -1].map((j) => move(nut(0.026), i * 0.18, 0.03, j * 0.24)))), flank(1.55, 0.5, 0.01)),
+    ...spread(-0.22, 1.98, 9).map((y) => lie(hexNut(0.026), outer1(y, 0.24, 0.008))), ...spread(-0.22, 1.98, 8).map((y) => lie(hexNut(0.026), outer1(y, 0.92, 0.014))), ...spread(-0.22, 1.98, 7).map((y) => lie(hexNut(0.024), inner1(y, 0.08, 0.03))),
+    ...[0.5, 1.24].map((y) => lie(paint(box(0.36, 0.008, 0.014), deep), outer1(y, 0.49, 0.026))), ...[0.5, 1.24].flatMap((y) => [0.3, 0.5, 0.7].flatMap((q) => [-0.09, 0.09].map((d) => lie(hexNut(0.026), outer1(y + d, q, 0.024))))),
+    lie(louvre(0.22, 0.34, 5), outer1(0.86, 0.5, 0.03)), lie(add(paint(extrude(rect(0.24, 0.3, 0.05), "y", -0.02, 0.03, 0.01), salt), paint(move(box(0.03, 0.016, 0.2, 0.008), 0, 0.03, 0), coral), ...[1, -1].flatMap((i) => [1, -1].map((j) => move(hexNut(0.026), i * 0.18, 0.03, j * 0.24)))), flank(1.55, 0.5, 0.01)),
     ...[0.9, 0.62, 0.34, 0.06].map((y, i) => lie(paint(box(0.4 - i * 0.02, 0.05, 0.055, 0.02), cane), flank(y, 0.52, 0.03))), ...[1, -1].map((s) => lie(paint(box(0.035, 0.07, 0.5, 0.012), node), flank(0.48, 0.52 + s * 0.3, 0.05))),
-    ...[0.2, 0.9, 1.5].map((y) => lie(nut(0.03), rear(y, 0.14, 0.006))),
+    ...[0.2, 0.9, 1.5].map((y) => lie(hexNut(0.03), rear(y, 0.14, 0.006))),
   )), { mat: salt, h: 0.016, name: "breast stitches and vents" });
   const dish = turned([[0, 0.1], [0.3, 0.1], [0.34, 0.085], [0.6, 0.07], [0.62, 0.04], [0.7, 0.04], [0.73, 0.07], [0.86, 0.04, 0.03], [0.93, -0.06, 0.04], [0.92, -0.3, 0.02], [0.86, -0.3, 0.02], [0.85, -0.1, 0.03], [0.6, -0.02], [0, -0.02]], brass);
   b.armor("chest", aim(dish, GONGWAY, GONG, [0, 1, 0]), { mat: brass, h: 0.02, name: "gong" });
@@ -346,7 +338,7 @@ function engine(b: Blueprint): void {
   };
   b.frame("chest", both(add(
     bank(add(
-      ...[-0.2, -0.1, 0, 0.1, 0.2].map((x) => paint(move(box(0.018, 0.022, 0.8, 0.006), x, 1.43, 0), linen)), ...[1, -1].flatMap((s) => [-0.92, -0.46, 0, 0.46, 0.92].map((z) => move(nut(0.036), s * 0.4, 1.12, z))),
+      ...[-0.2, -0.1, 0, 0.1, 0.2].map((x) => paint(move(box(0.018, 0.022, 0.8, 0.006), x, 1.43, 0), linen)), ...[1, -1].flatMap((s) => [-0.92, -0.46, 0, 0.46, 0.92].map((z) => move(hexNut(0.036), s * 0.4, 1.12, z))),
       move(turned([[0, 1.4], [0.15, 1.4], [0.15, 1.5, 0.02], [0.1, 1.53, 0.02], [0, 1.53]], brass), 0, 0, 0.66), fine(move(paint(box(0.12, 0.02, 0.025), dark), 0, 1.54, 0.66), 0),
       ...[-0.7, 0, 0.7].map((z) => aim(add(cylm(0.075, -0.02, 0.16, dark), cylm(0.05, 0.14, 0.26, salt)), [-0.8, 0.6, 0], [-0.38, 1.0, z])),
     )),
@@ -365,7 +357,7 @@ function engine(b: Blueprint): void {
     move(turned([[0, -0.52], [0.52, -0.52, 0.03], [0.74, -0.28, 0.04], [0.8, -0.16, 0.02], [0.8, -0.06, 0.02], [0, -0.06]], steel), 0, 0, -1.78), paint(extrude(poly([[-1.06, -2.36, 0.1], [1.06, -2.36, 0.1], [1.12, -1.9, 0.1], [0.62, -1.26, 0.1], [-0.62, -1.26, 0.1], [-1.12, -1.9, 0.1]]), "y", -0.62, -0.24, 0.05), gun),
   ), { mat: gun, h: 0.025, name: "bell housing" });
   b.frame("chest", add(
-    move(fine(around(move(nut(0.036), 0, -0.055, 0.73), "y", 14), 0), 0, 0, -1.78),
+    move(fine(around(move(hexNut(0.036), 0, -0.055, 0.73), "y", 14), 0), 0, 0, -1.78),
     ...[1, -1].map((s) => aim(turned([[0.2, -0.16], [0.42, -0.16], [0.46, -0.06, 0.02], [0.46, 0.1, 0.02], [0.4, 0.16, 0.02], [0.2, 0.16]], steel), unit([s * SHAFT[0], SHAFT[1], SHAFT[2]]), [s * TAIL[0], TAIL[1], TAIL[2]])),
     paint(tube([[-0.34, 0.12, -2.62], [0, 0.0, -2.72], [0.34, 0.12, -2.62]], 0.035), rubber), move(aim(turned([[0, -0.3], [0.2, -0.3, 0.04], [0.21, 0.2, 0.02], [0.17, 0.26], [0, 0.26]], coral), [0, 1, 0], [0, 0, 0]), 0, -0.02, -2.5), move(turned([[0.15, 0.2], [0.22, 0.2], [0.22, 0.27], [0.15, 0.27]], steel), 0, -0.02, -2.5),
     ...[1, -1].map((s) => add(paint(tube([[s * 1.0, 1.7, -0.9], [s * 0.82, 1.74, -1.36], [s * 0.5, 1.78, -1.7]], 0.09), coral), paint(tube([[s * 0.95, 0.2, -0.85], [s * 0.8, 0.14, -1.3], [s * 0.5, 0.1, -1.6]], 0.09), coral), paint(tube([[s * 1.0, 1.66, -0.92], [s * 0.86, 0.9, -1.24], [s * 0.95, 0.24, -0.88]], 0.06), coral))),
@@ -377,7 +369,7 @@ function engine(b: Blueprint): void {
   b.frame("chest", add(
     ...[1, -1].map((s) => add(cylm2(0.12, Y - 0.56, Y + 1.0, s * YOKE[0], Z), move(turned([[0, 0.9], [0.17, 0.9], [0.17, 0.98, 0.015], [0.11, 1.04, 0.015], [0, 1.04]], brass), s * YOKE[0], Y, Z), move(turned([[0, -0.6], [0.11, -0.6, 0.015], [0.17, -0.54, 0.015], [0.17, -0.46], [0, -0.46]], brass), s * YOKE[0], Y, Z))),
     paint(tube([[-0.3, Y + 0.94, Z + 0.5], [-0.3, Y + 1.12, Z + 0.4], [0.3, Y + 1.12, Z + 0.4], [0.3, Y + 0.94, Z + 0.5]], 0.045), steel),
-    ...[-0.5, -0.17, 0.17, 0.5].map((x) => move(nut(0.035), x, Y + 0.91, Z + 0.66)),
+    ...[-0.5, -0.17, 0.17, 0.5].map((x) => move(hexNut(0.035), x, Y + 0.91, Z + 0.66)),
   ), { mat: steel, h: 0.02, name: "kingpins" });
   b.nozzle("chest", step([1.5, -0.42, -2.18], STACK, 1.12), STACK, 0.27, "back");
 }
@@ -404,7 +396,7 @@ function face(b: Blueprint): void {
     panel(FACE, [0.73, 0.87], 7.1, 10.9, amber, 0.002, 0.04, 0.006),
     ...[[0.54, 0.62], [0.98, 1.08]].map(([p, q]) => panel(FACE, [p!, q!], 6.6, 11.4, deep, 0.05, 0.09, 0.012)), ...[0.56, 1.02, 2.0].flatMap((a) => [a, 9 - a]).map((a) => panel(FACE, [0.61, 0.99], a - 0.07, a + 0.07, deep, 0.045, 0.09, 0.008)), panel(FACE, [1.09, 1.13], 6.6, 11.4, brass, 0.045, 0.07, 0.008),
     panel(FACE, [0.54, 1.08], 2.5, 6.5, deep, 0.02, 0.08, 0.02), ...[3.0, 6.0].map((a) => pin(FACE, louvre(0.16, 0.2, 4), 0.8, a + (a < 4 ? 0.5 : -0.5), 0.02)),
-    ...[-0.18, 0.0, 0.18].map((k) => pin(FACE, nut(0.026), 0.58, k * 3, 0.05)),
+    ...[-0.18, 0.0, 0.18].map((k) => pin(FACE, hexNut(0.026), 0.58, k * 3, 0.05)),
   ), { mat: amber, h: 0.016, name: "wheelhouse windows" });
 }
 
@@ -495,7 +487,7 @@ function shoulders(b: Blueprint): void {
   b.armor("pauldron", put(paint(extrude(poly([[0.7, 1.42], [0.94, 1.46, 0.04], [1.08, 1.0, 0.1], [1.12, 0, 0.2], [1.05, -0.8, 0.2], [0.82, -1.46, 0.2], [0.56, -2.02, 0.1], [0.3, -2.18, 0.03], [0.2, -1.92], [0.56, -1.4], [0.84, -0.8], [0.9, 0], [0.84, 0.9]]), "z", -0.055, 0.055, 0.018), coral)), { mat: coral, h: 0.022, name: "shoulder keel" });
   const top = facing(PAULDRON, 2), side = facing(PAULDRON, 3);
   b.frame("pauldron", put(add(
-    ...spread(1.2, -1.2, 13).map((y) => lie(paint(box(0.055, 0.012, 0.016), cord), side(y, 0.8, 0.05))), ...spread(1.2, -1.2, 9).map((y) => lie(nut(0.026), side(y, 0.18, 0.008))), ...spread(1.2, -1.1, 9).map((y) => lie(nut(0.026), top(y, 0.24, 0.006))),
+    ...spread(1.2, -1.2, 13).map((y) => lie(paint(box(0.055, 0.012, 0.016), cord), side(y, 0.8, 0.05))), ...spread(1.2, -1.2, 9).map((y) => lie(hexNut(0.026), side(y, 0.18, 0.008))), ...spread(1.2, -1.1, 9).map((y) => lie(hexNut(0.026), top(y, 0.24, 0.006))),
     lie(louvre(0.17, 0.3, 4), side(-0.42, 0.44, 0.022)), ...[0.95, -0.95].map((y) => lie(paint(box(0.26, 0.007, 0.014), deep), side(y, 0.46, 0.028))),
   )), { mat: salt, h: 0.016, name: "shoulder stitches" });
   const TUBES = [[0.2, 1.36, -0.72, 7, 13], [0.68, 1.4, -0.78, 19, 15], [1.14, 1.32, -0.82, 31, 17]] as const, L = 2.15;
@@ -534,7 +526,7 @@ function arms(b: Blueprint): void {
   ), { mat: teal, h: 0.025, name: "forearm planks" });
   const front = (y: number, a: number, s: Solid): Solid => pin(FORE, s, y, a, 0.05);
   b.frame("elbow", add(
-    ...[7.5, 3.5].map((a) => add(front(-1.24, a, louvre(0.2, 0.28, 4)), ...[-0.62, -1.8].flatMap((y) => [-0.24, 0.24].map((d) => front(y, a + d, nut(0.028)))))), rivets(FORE, level(-2.12, 0, 8, 14), 0.062, 0.026), move(whip(0.46, 0.16, 2, cover), 0, -2.36, 0),
+    ...[7.5, 3.5].map((a) => add(front(-1.24, a, louvre(0.2, 0.28, 4)), ...[-0.62, -1.8].flatMap((y) => [-0.24, 0.24].map((d) => front(y, a + d, hexNut(0.028)))))), rivets(FORE, level(-2.12, 0, 8, 14), 0.062, 0.026), move(whip(0.46, 0.16, 2, cover), 0, -2.36, 0),
   ), { mat: steel, h: 0.018, name: "forearm fittings" });
   b.armor("elbow", move(turnX(add(
     turned([[0, 0.3], [0.6, 0.3], [0.62, 0.52, 0.03], [0.62, 0.62, 0.02], [0.4, 0.7, 0.03], [0.32, 0.74], [0.32, 0.92], [0.54, 1.02, 0.02], [0.56, 1.13, 0.02], [0, 1.13]], gun), turned([[0.3, 0.76], [0.4, 0.76, 0.02], [0.4, 0.88, 0.02], [0.3, 0.88]], brass), fine(paint(around(move(cyl(0.036, 0.6, 0.66, "y"), 0, 0, 0.52), "y", 10), steel), 1),
@@ -550,7 +542,7 @@ function thighs(b: Blueprint): void {
   const stick = rail3([[1.06, 0.1, 0.0], [1.24, -0.9, 0.0], [1.18, -1.9, 0.0], [0.9, -2.9, 0.0]]);
   b.frame("hip", add(
     bough(stick, 0.13, 0.11, [0.3, 0.62], 10, 0.8), ...[0.16, 0.48, 0.82].map((t, i) => aim(whip(0.12, 0.26, 3, i === 1 ? cover : cord), stick.dir(t), stick.at(t))), aim(turned([[0, -0.12], [0.17, -0.12, 0.02], [0.17, 0.06, 0.02], [0.08, 0.12, 0.02], [0.06, 0.18], [0, 0.18]], brass), [0, 1, 0], stick.at(0)), aim(turned([[0, -0.1], [0.15, -0.1, 0.02], [0.15, 0.1, 0.02], [0, 0.1]], brass), stick.dir(1), stick.at(1)),
-    ...[-0.38, -1.0, -1.6, -2.2].map((y) => rivets(THIGH, level(y, 7.02, 7.98, 5), 0.118, 0.028)), pin(THIGH, louvre(0.24, 0.42, 6), -1.3, 3.5, 0.05), ...[-0.62, -1.98].flatMap((y) => [3.2, 3.8].map((a) => pin(THIGH, nut(0.03), y, a, 0.05))),
+    ...[-0.38, -1.0, -1.6, -2.2].map((y) => rivets(THIGH, level(y, 7.02, 7.98, 5), 0.118, 0.028)), pin(THIGH, louvre(0.24, 0.42, 6), -1.3, 3.5, 0.05), ...[-0.62, -1.98].flatMap((y) => [3.2, 3.8].map((a) => pin(THIGH, hexNut(0.03), y, a, 0.05))),
   ), { mat: cane, h: 0.02, name: "thigh pole and rivets" });
   b.frame("hip", add(paint(ball(0.6), frame), cylm(0.34, -3.5, -2.9, frame), aim(add(turned([[0, -0.1], [0.44, -0.1], [0.44, 0.05, 0.02], [0.32, 0.12, 0.02], [0.15, 0.12], [0.13, 0.17, 0.012], [0, 0.17]], brass), fine(paint(around(move(cyl(0.032, 0, 0.085, "y"), 0, 0, 0.38), "y", 8), gun), 0)), [1, 0, 0], [0.62, 0.02, 0])), { mat: frame, h: 0.025, name: "hip joint" });
 }
@@ -572,7 +564,7 @@ function shins(b: Blueprint): void {
   }), r), coat);
   b.frame("knee", add(
     ...[-0.42, -0.35, -0.28].map((y) => tie(y, 0.036, cover)), ...[-1.62, -1.55].map((y) => tie(y, 0.036, cord)), ...[-2.72, -2.65, -2.58].map((y) => tie(y, 0.036, cover)),
-    ...([1, 2] as const).flatMap((s) => spread(0.0, -3.0, 10).map((y) => lie(nut(0.026), facing(CALF, s)(y, s === 1 ? 0.18 : 0.82, 0.01)))), ...spread(-0.1, -2.9, 12).map((y) => lie(paint(box(0.055, 0.012, 0.016), cord), facing(CALF, 0)(y, 0.3, 0.05))),
+    ...([1, 2] as const).flatMap((s) => spread(0.0, -3.0, 10).map((y) => lie(hexNut(0.026), facing(CALF, s)(y, s === 1 ? 0.18 : 0.82, 0.01)))), ...spread(-0.1, -2.9, 12).map((y) => lie(paint(box(0.055, 0.012, 0.016), cord), facing(CALF, 0)(y, 0.3, 0.05))),
     ...[-0.75, -1.75].map((y) => lie(paint(box(0.34, 0.007, 0.014), deep), facing(CALF, 1)(y, 0.46, 0.028))), lie(louvre(0.24, 0.32, 5), facing(CALF, 1)(-1.24, 0.46, 0.03)),
   ), { mat: cover, h: 0.018, name: "greave lashings" });
   const JET: V3 = [0.05, -2.32, -0.92], jet = unit([0, -0.74, -0.67]);
@@ -595,7 +587,7 @@ function feet(b: Blueprint): void {
   const cross1 = (z: number, y: number, l: number, coat: number): Solid => add(move(aim(pole(0.1, l, [-0.02, 0.0].slice(0, 1), salt, 0.85), [1, 0, 0], [0.02, 0, 0]), 0, y, z), ...X.map((x) => move(aim(whip(0.1, 0.3, 4, coat), [1, 0, 0], [0, 0, 0]), x, y, z)));
   b.frame("ankle", add(
     cross1(0.72, -0.35, 0.92, cover), cross1(-0.86, -0.35, 0.92, cover), move(paint(box(0.12, 0.12, 1.05, 0.02), frame), 0.02, -0.62, -0.1),
-    ...X.flatMap((x, i) => spread(1.2, -0.8, 7).map((y) => spot(i ? 1 : 3, x, y, 0.42, 0.012)(nut(0.026)))), ...X.map((x, i) => spot(i ? 1 : 3, x, 0.2, 0.42, 0.014)(paint(extrude(rect(0.1, 0.26, 0.05), "y", -0.02, 0.014, 0.006), salt))),
+    ...X.flatMap((x, i) => spread(1.2, -0.8, 7).map((y) => spot(i ? 1 : 3, x, y, 0.42, 0.012)(hexNut(0.026)))), ...X.map((x, i) => spot(i ? 1 : 3, x, 0.2, 0.42, 0.014)(paint(extrude(rect(0.1, 0.26, 0.05), "y", -0.02, 0.014, 0.006), salt))),
   ), { mat: cane, h: 0.02, name: "foot crossbeams" });
   b.armor("ankle", add(
     ...[-1, 1].map((s) => move(paint(extrude(poly([[-0.62, -0.5], [0.52, -0.5], [0.4, 0.06, 0.1], [0.24, 0.34, 0.12], [-0.24, 0.34, 0.12], [-0.42, 0.06, 0.1]]), "x", -0.07, 0.07, 0.025), deep), 0.02 + s * 0.44, 0, 0)), paint(extrude(poly([[-0.62, -0.52], [0.52, -0.52], [0.52, -0.38], [-0.62, -0.38]]), "x", -0.45, 0.49, 0.03), gun),
@@ -606,7 +598,7 @@ function feet(b: Blueprint): void {
   ), { mat: frame, h: 0.025, name: "ankle joint" });
   b.frame("toe", add(
     cross1(0.72, 0.42, 0.82, cord), turnX(turned([[0, -0.8], [0.14, -0.8, 0.02], [0.17, -0.74, 0.02], [0.17, 0.78, 0.02], [0.14, 0.84, 0.02], [0, 0.84]], steel)),
-    ...X.flatMap((x, i) => spread(-1.24, -2.0, 3).map((y) => spot(i ? 1 : 3, x, y, 0.42, 0.012, true)(nut(0.026)))),
+    ...X.flatMap((x, i) => spread(-1.24, -2.0, 3).map((y) => spot(i ? 1 : 3, x, y, 0.42, 0.012, true)(hexNut(0.026)))),
   ), { mat: steel, h: 0.02, name: "toe hinge and beam" });
 }
 

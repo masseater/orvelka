@@ -127,7 +127,7 @@ for (let i = 0; i < RAYS; i++) {
   fan[i * 3 + 2] = Math.sqrt(1 - u);
 }
 
-export function open(tree: Tree, x: number, y: number, z: number, nx: number, ny: number, nz: number, far: number, lift: number, skin = 0): number {
+function open(tree: Tree, x: number, y: number, z: number, nx: number, ny: number, nz: number, far: number, lift: number, skin = 0): number {
   const s = nz >= 0 ? 1 : -1;
   const a = -1 / (s + nz), b = nx * ny * a;
   const tx = 1 + s * nx * nx * a, ty = s * b, tz = -s * nx;
