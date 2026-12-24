@@ -66,10 +66,15 @@ const GATHER: Part = { pitch: 0.36, py: -1.1, waistX: 0.24, chestX: 0.34, headX:
 const CROUCH: Part = { py: -2.3, pitch: 0.16, waistX: 0.26, chestX: 0.34, headX: -0.5, ...legs([0.9, 1.5, 0.2, 0.14], [0.6, 1.4, 0.4, 0.16]) };
 const SKI: Part = { pitch: 0.3, waistX: 0.1, chestX: 0.12, headX: -0.36, py: -2.0, ...feet(1.8, 2.6, 1.9, 0.4, 0.12, 0.2, -0.04, -0.1) };
 
+const SWIFT: Part = { pitch: 0.02, chestX: -0.22, headX: -0.3, ...armR([0.42, 0.16, -0.32]), ...armL([0.46, 0.18, -0.26]), ...legs([0.12, 0.26, 1.0, 0.06], [-0.06, 0.36, 1.05, 0.07]), sail: 0.14, sailBack: 0.45 };
+const HEAVE: Part = { pitch: 0.12, waistX: 0.1, chestX: 0.16, headX: -0.26, ...armR([0.12, 0.72, -0.75]), ...armL([0.12, 0.76, -0.7]), ...legs([0.75, 1.2, 0.2, 0.28, 0.1], [0.4, 1.05, 0.35, 0.28, 0.1]) };
+
 const push = (p: Pose, c: Ctx): Plan => {
   const s = c.s.poses;
   const hop: Key[] = [[0, c.from.grounded ? CROUCH : GATHER], [2.4, CROUCH], [7, over(s.push, 1.12)], [12, s.push], [22, s.rise]];
   play(p, hop, c.sf);
+  put(p, SWIFT, 0.62 * clamp((c.climb.rise - 0.95) / 0.6, 0, 1) * ease((c.sf - 6) / 9));
+  put(p, HEAVE, 0.62 * clamp((0.95 - c.climb.rise) / 0.5, 0, 1) * ease((c.sf - 9) / 10));
   const k = ease((c.sf - 4) / 8);
   const { fwd } = tilt(p, c, k);
   lean(p, c, k);
@@ -107,15 +112,18 @@ const sink = (p: Pose, c: Ctx): Plan => {
   const sway = 1 - near;
   add(p, { Lh: 0.09 * Math.sin(c.t * 2.6), Lb: 0.12 * Math.sin(c.t * 2.6 + 0.7), Rh: 0.09 * Math.sin(c.t * 2.2 + 2.2), Rb: 0.12 * Math.sin(c.t * 2.2 + 2.9), chestY: 0.03 * Math.sin(c.t * 1.9), rz: 0.05 * Math.sin(c.t * 3), lz: 0.06 * Math.sin(c.t * 3.3 + 1) }, sway);
   add(p, { rz: 0.16, lz: 0.2, lx: -0.12, sail: 0.25, sailUp: 0.4 }, fast);
-  p.heat = 0.25 + 0.4 * near;
+  const plumb = clamp((-c.f.vy - 1.25) / 0.75, 0, 1) * (1 - near);
+  add(p, { rz: 0.3, lz: 0.34, rx: -0.28, lx: -0.24, chestX: 0.06, Lh: 0.22, Rh: 0.3, Lb: 0.28, Rb: 0.2, sailUp: 0.3 }, plumb);
+  p.heat = mix(0.5, 0.14, clamp((c.climb.sink - 1.1) / 0.8, 0, 1)) + 0.4 * near;
   return { foot: "free", stiff: 13, arms: 10, pace: 8, slack: 9, look: 1, limp: 0 };
 };
 
 const dash = (p: Pose, c: Ctx): Plan => {
   const s = c.s.poses;
-  const { sf } = c;
-  const burst = clamp(1 - (sf - 3) / 13, 0, 1);
+  const { sf, legs: { dash: top, cruise, fade } } = c;
+  const burst = clamp(1 - (sf - 3) / Math.max(9, fade * 0.8), 0, 1) * clamp((top - cruise) / 1.5, 0.3, 1);
   const swim = ease((sf - 14) / 18);
+  const heavy = clamp((3 - top) * 1.6, 0, 1.6);
   const a = Math.sin(sf * 0.13);
   const b = Math.sin(sf * 0.13 - 0.9);
   const veer = clamp(c.veer, -0.9, 0.9);
@@ -126,14 +134,14 @@ const dash = (p: Pose, c: Ctx): Plan => {
     p.heat = 0.7 + burst * 0.3;
     return { foot: "ride", stiff: 26, arms: 18, pace: 8, slack: 9, look: 1, limp: 0 };
   }
-  play(p, [[0, GATHER], [1.6, GATHER], [6, over(s.dash, 1.07)], [11, s.dash], [20, s.cruise]], sf);
+  play(p, [[0, GATHER], [1.6 + heavy, GATHER], [6 + heavy, over(s.dash, 1.07)], [11 + heavy, s.dash], [Math.max(17, 11 + fade * 0.75), s.cruise]], sf);
   add(p, { yaw: 0.07 * a, chestZ: 0.05 * a, roll: 0.05 * b, pitch: 0.035 * b, Lh: 0.1 * b, Lb: -0.14 * a, Rh: -0.09 * b, Rb: 0.12 * a, lz: 0.05 * a, sailUp: 0.14 * b, sailBack: 0.1 * a, py: 0.22 * a }, swim);
   p.roll -= veer * 0.75;
   p.chestZ += veer * 0.2;
   p.yaw += veer * 0.25;
   p.Ls += Math.max(0, veer) * 0.3;
   p.Rs += Math.max(0, -veer) * 0.3;
-  p.heat = 0.6 + burst * 0.4;
+  p.heat = 0.5 + 0.5 * clamp(c.speed / 3.4, 0, 1);
   return { foot: "free", stiff: sf < 8 ? 40 : 15, arms: sf < 8 ? 27 : 12, pace: 8, slack: 9, look: 1, limp: 0 };
 };
 
@@ -145,26 +153,31 @@ const embark = (p: Pose, c: Ctx): Plan => {
   return { foot: "free", stiff: c.sf < 8 ? 40 : 15, arms: c.sf < 8 ? 30 : 12, pace: 8, slack: 9, look: 0, limp: 0 };
 };
 
+const COAST: Part = { pitch: 0.3, chestX: 0.04, waistX: 0.02, headX: -0.18, ...legs([0.5, 0.75, 0.5, 0.18], [-0.12, 0.6, 0.8, 0.2]), ...armR([0.1, 0.85, -0.7]), ...armL([0.2, 0.9, -0.55]) };
+
 const brake = (p: Pose, c: Ctx): Plan => {
   const s = c.s.poses;
   const g = c.f.grounded === 1;
-  play(p, [[0, over(s.brake, 0.6, s.float)], [3.5, over(s.brake, 1.05)], [8, s.brake], [16, blend(s.brake, s.float, 0.7)]], c.sf);
+  const hard = clamp(0.2 + c.legs.halt * 1.1, 0, 1);
+  const stop = blend(COAST, s.brake, hard);
+  play(p, [[0, over(stop, 0.6, s.float)], [mix(6, 3.5, hard), over(stop, 1.05)], [mix(12, 8, hard), stop], [16, blend(stop, s.float, 0.7)]], c.sf);
   if (g) put(p, { py: -1.9, ...feet(1.2, 2.4, 1.3, -1.2, 0.15, 0.35, 0.1) });
   p.sail += 0.2;
-  p.heat = 0.45;
+  p.heat = mix(0.3, 0.75, hard) * (1 - 0.4 * ease((c.sf - 8) / 8));
   return { foot: g ? "ride" : "free", stiff: 28, arms: 13, pace: 7, slack: 3, look: 1, limp: 0 };
 };
 
 const sidestep = (p: Pose, c: Ctx): Plan => {
   const { sf, way } = c;
   const left = stepTime(c.f);
-  const k = ease((sf + 0.7) / 2.7) * mix(0.55, 1, ease(left / 5));
+  const keen = clamp((c.legs.snap - 0.75) / 0.65, 0, 1);
+  const k = ease((sf + 0.7) / mix(3.6, 2.3, keen)) * mix(0.55, 1, ease(left / 5)) * mix(0.84, 1.16, keen);
   put(p, c.s.poses.float);
   put(p, CROUCH, 0.8 * (1 - ease(sf / 2)));
   drift(p, way.x, way.z, k);
   add(p, { rz: 0.35 + 0.4 * Math.max(0, -way.x), lz: 0.4 + 0.4 * Math.max(0, way.x), sail: 0.4, sailUp: 0.2 }, k);
   p.heat = 0.55 + 0.45 * ease(left / 4);
-  return { foot: "free", stiff: sf < 4 ? 58 : 24, arms: sf < 4 ? 34 : 15, pace: 7, slack: 9, look: 1, limp: 0 };
+  return { foot: "free", stiff: sf < 4 ? mix(46, 64, keen) : 24, arms: sf < 4 ? 34 : 15, pace: 7, slack: 9, look: 1, limp: 0 };
 };
 
 const course = (c: Ctx): Way => {
@@ -352,9 +365,10 @@ export function stance(p: Pose, c: Ctx): Plan {
     case ST.enter: return arrive(p, c);
     case ST.slide: {
       const k = 1 - ease((c.sf - 8) / 14);
-      put(p, blend(s.poses.stand, s.poses.brake, k));
-      put(p, { py: -2.5, pitch: -0.2, chestX: 0.36, ...feet(1.2, 2.5, 1.3, -1.7, 0.25, 0.5, 0.35) }, k);
-      p.yaw -= 0.3 * k;
+      const hard = clamp(0.25 + c.legs.halt * 1.1, 0, 1);
+      put(p, blend(s.poses.stand, blend(SKI, s.poses.brake, hard), k));
+      put(p, { py: -2.5, pitch: mix(0.12, -0.2, hard), chestX: mix(0.14, 0.36, hard), ...feet(1.2, 2.5, 1.3, -1.7, 0.25, 0.5, 0.35) }, k);
+      p.yaw -= 0.3 * k * hard;
       p.sail += 0.4 * k;
       p.heat = 0.3 * k;
       return { foot: c.speed > 0.4 ? "ride" : "plant", stiff: 26, arms: 14, pace: 9, slack: 1.6, look: 1, limp: 0 };

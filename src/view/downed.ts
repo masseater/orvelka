@@ -90,6 +90,7 @@ export const flat = (p: Pose, c: Ctx): Plan => {
   }
   add(p, { waistX: 0.16, chestX: 0.24, headX: 0.35, Lh: 0.3, Rh: 0.24, Lb: 0.25, Rb: 0.2, rx: -0.4, lx: -0.45, rz: -0.12, lz: -0.14 }, thud * hop * 1.6 * face);
   if (face < 0) add(p, { rz: 0.6, lz: 0.6 }, Math.sin(Math.min(1, sf / 20) * Math.PI));
+  if (face < 0 && c.s.twin) add(p, { rz: 0.3, lz: 0.45, lx: -0.7, le: 0.2 });
   return { foot: "free", stiff: 26, arms: 16, pace: 8, slack: 9, look: 0, limp: 0.7 * Math.exp(-sf / 14) };
 };
 

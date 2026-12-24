@@ -1,4 +1,6 @@
+import type { Climb } from "../sim/legs.ts";
 import type { Fighter } from "../sim/state.ts";
+import type { Legs } from "../tuning.ts";
 import type { Footing } from "./foot.ts";
 import { mix } from "./keys.ts";
 import type { Side } from "./limb.ts";
@@ -32,6 +34,8 @@ export interface Ctx {
   f: Fighter;
   s: Style;
   way: Way;
+  legs: Legs;
+  climb: Climb;
   size: number;
   bare: Readonly<Record<Side, boolean>>;
   t: number;

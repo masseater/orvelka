@@ -1,5 +1,6 @@
 import { type Bone, Euler, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import { fold } from "../mech/craft.ts";
+import { climbOf, legsOf } from "../sim/legs.ts";
 import { wrap } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
 import { groundAt, surfaceAt } from "../sim/stage.ts";
@@ -338,7 +339,7 @@ export class Motion {
     this.awake = rouseIn(f) > 0 ? 0 : this.awake + (still ? 0 : 1);
     const target = w.fighters.find((o) => o.slot === aimedAt(f));
     const ctx: Ctx = {
-      f, s, way: this.heading(f, target), size: this.body.scale, bare: this.bare, t: this.dress.t, sf: hurting ? Math.max(f.sf, Math.min(3, this.halted * 0.75)) : f.sf + creep, ahead, side, speed, walk: WALK,
+      f, s, way: this.heading(f, target), legs: legsOf(spec(f), f.mode), climb: climbOf(spec(f), f.mode), size: this.body.scale, bare: this.bare, t: this.dress.t, sf: hurting ? Math.max(f.sf, Math.min(3, this.halted * 0.75)) : f.sf + creep, ahead, side, speed, walk: WALK,
       veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry, load: load ? tow.tip : null, bound: this.bound, air, awake: this.awake,
     };
     const sight = this.sight(w, f, target && alive(target) ? target : undefined);

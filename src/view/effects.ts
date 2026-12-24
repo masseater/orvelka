@@ -1,6 +1,7 @@
 import { Group, type Scene, Vector3 } from "three/webgpu";
 import { share } from "../mech/craft.ts";
 import { armored } from "../sim/hit.ts";
+import { legsOf } from "../sim/legs.ts";
 import { helpless } from "../sim/rouse.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Fighter, type SimEvent, UKEMI, type World, actionsOf, aimedAt, alive, bySlot, spec } from "../sim/state.ts";
@@ -98,10 +99,13 @@ const flareOf = (f: Fighter): number => {
   if (f.st === ST.act && f.act?.dive) return f.vy > 0.6 ? 2.3 : f.vy < -2 ? 1.6 : 1;
   const popped = f.st === ST.ukemi ? sf : f.st === ST.getUp && f.rainbow === 1 ? sf - SYSTEM.react.popUp.from : -1;
   if (popped >= 0) return mix(2.4, 1, clamp((popped - 8) / 9, 0, 1));
-  if (f.st === ST.dash) return sf < 4 ? 0.6 : sf < 13 ? 2.2 : 1.35;
+  if (f.st === ST.dash) return sf < 4 ? 0.6 : clamp(0.35 + 0.5 * pace(f), 0.9, 2.6);
   if (f.st === ST.morph) return sf < 6 ? 0.6 : sf < 22 ? 2.4 : 1.6;
-  return f.st === ST.rise && f.hop > 0 ? (sf < 14 ? 2 : 1.3) : 1;
+  if (f.st !== ST.rise) return 1;
+  return f.hop > 0 ? (sf < 14 ? 2 : 1.3) : clamp(0.55 + 0.75 * f.vy, 0.75, 1.75);
 };
+const brawn = (f: Fighter): number => (f.st === ST.rise ? clamp(1.5 - 0.5 * f.vy, 0.9, 1.3) : 1);
+const plunging = (f: Fighter): boolean => (f.st === ST.rise && f.vy > 1.2) || (f.st === ST.fall && f.vy < -1.6);
 const boulder = (id: string): boolean => {
   const def = CARDS.get(id)?.def;
   return !!def && !isMelee(def) && !!def.spawns?.some(({ shot }) => shot.look === "stone" && shot.radius > BOULDER);
@@ -743,15 +747,16 @@ export class Effects {
     const { kit } = this;
     const { stage } = w;
     const g = under(w, f);
+    const k = clamp(legsOf(spec(f), f.mode).dash / 3.6, 0.6, 1.3);
     const back: V = [f.x - f.dirX * 3.4, f.y + 9.5, f.z - f.dirZ * 3.4];
     if (f.y - g < 9) {
-      kit.skirt([f.x, g, f.z], 11.5, { stage, tall: 2.5, alpha: 0.6, life: 34 });
+      kit.skirt([f.x, g, f.z], 11.5 * k, { stage, tall: 2.5 * k, alpha: 0.6, life: 34 });
       const lit = kit.lit(stage, f.x, g, f.z);
-      for (let i = 0; i < 5; i++) kit.clouds.add({ at: [f.x - f.dirX * 3 + kit.r(2), g + 1.6, f.z - f.dirZ * 3 + kit.r(2)], vel: [-f.dirX * kit.r(1.7, 0.7), kit.r(0.22, 0.04), -f.dirZ * kit.r(1.7, 0.7)], size: kit.r(3.2, 2.1), grow: 0.07, life: 40, tint: kit.dust, alpha: 0.65, drag: 0.89, lit, from: 3 });
+      for (let i = 0; i < 5; i++) kit.clouds.add({ at: [f.x - f.dirX * 3 + kit.r(2), g + 1.6, f.z - f.dirZ * 3 + kit.r(2)], vel: [-f.dirX * kit.r(1.7, 0.7) * k, kit.r(0.22, 0.04), -f.dirZ * kit.r(1.7, 0.7) * k], size: kit.r(3.2, 2.1) * k, grow: 0.07, life: 40, tint: kit.dust, alpha: 0.65, drag: 0.89, lit, from: 3 });
     }
-    kit.glows.add(GLOW.disc, { at: back, size: 2.6, grow: 1.15, color: [2.6, 1.6, 0.8], life: 9, alpha: 0.45, normal: [f.dirX, 0.05, f.dirZ], spin: 0, hold: 0.1 });
-    kit.glows.add(GLOW.orb, { at: back, size: 6, color: [3.4, 1.4, 0.35], life: 6, alpha: 0.6, hold: 0.1 });
-    kit.sparks(back, 9, 1.7, { way: [-f.dirX, 0.05, -f.dirZ], spread: 0.4, life: 13, size: 0.11 });
+    kit.glows.add(GLOW.disc, { at: back, size: 2.6 * k, grow: 1.15 * k, color: [2.6, 1.6, 0.8], life: 9, alpha: 0.45, normal: [f.dirX, 0.05, f.dirZ], spin: 0, hold: 0.1 });
+    kit.glows.add(GLOW.orb, { at: back, size: 6 * k, color: [3.4, 1.4, 0.35], life: 6, alpha: 0.6, hold: 0.1 });
+    kit.sparks(back, Math.round(9 * k), 1.7 * k, { way: [-f.dirX, 0.05, -f.dirZ], spread: 0.4, life: 13, size: 0.11 });
   }
 
   private sidestep(w: World, f: Fighter, rainbow: boolean, dx = f.dirX, dz = f.dirZ): void {
@@ -819,12 +824,12 @@ export class Effects {
     const g = under(w, f);
     const busy = f.mk ? 0.55 : 1;
     for (const m of a.motion.marks) kit.puffs([m.x, f.y, m.z], m.hard > 0.5 && !f.mk ? 5 : 2, { stage, size: (1.2 + m.hard * 1.5) * busy, speed: 0.12 + m.hard * 0.5, alpha: (0.34 + m.hard * 0.4) * busy, life: (26 + m.hard * 16) * busy, up: 0.03, ring: 1 });
-    if (a.motion.scrape > 0.35 && f.grounded && w.frame % 2 === 0) for (const n of ["@toeL", "@toeR"]) {
+    if (a.motion.scrape > 0.35 && f.grounded && w.frame % 2 === 0 && Math.hypot(f.vx, f.vz) < 1.3) for (const n of ["@toeL", "@toeR"]) {
       const p = a.point(n);
-      if (p.y - f.y < 1.6) kit.clouds.add({ at: [p.x, f.y + 1, p.z], vel: [-f.vx * 0.12 + kit.r(0.1), 0.05, -f.vz * 0.12 + kit.r(0.1)], size: kit.r(1.9, 1.2), grow: 0.05, life: 34, tint: kit.dust, alpha: 0.6, from: 3, lit: kit.lit(stage, p.x, f.y, p.z) });
+      if (p.y - f.y < 1.6) kit.clouds.add({ at: [p.x, f.y + 1, p.z], vel: [-f.vx * 0.12 + kit.r(0.1), 0.05, -f.vz * 0.12 + kit.r(0.1)], size: kit.r(2.6, 1.8), grow: 0.07, life: 30, tint: kit.dust, alpha: 0.42, from: 5, lit: kit.lit(stage, p.x, f.y, p.z) });
     }
     if (f.st === ST.morph) this.wash(w, f, a);
-    else if ((f.st === ST.dash && f.sf > 2) || soaring(f) || lunging(f)) this.rush(w, f);
+    else if ((f.st === ST.dash && f.sf > 2) || soaring(f) || plunging(f) || lunging(f)) this.rush(w, f);
     this.evasion(w, f);
     this.refill(w, f, a);
     const omen = omenOf(f);
@@ -950,7 +955,7 @@ export class Effects {
   private wake(w: World, f: Fighter, a: Actor): void {
     let wake = this.wakes.get(a.slot);
     const boat = a.motion.folded === 1 && f.st === ST.morph;
-    const fast = boat || (f.st === ST.dash && f.sf > 1) || soaring(f) || (f.st === ST.act && pace(f) > 2) || f.st === ST.step;
+    const fast = boat || (f.st === ST.dash && f.sf > 1) || soaring(f) || (f.st === ST.rise && plunging(f)) || (f.st === ST.act && pace(f) > 2) || f.st === ST.step;
     if (!wake) this.wakes.set(a.slot, (wake = { sides: [[], []], tips: [[], []], boat: false }));
     if (fast) a.place(w, f, 1);
     if (boat && !wake.boat) this.ignite(f, a);
@@ -1006,6 +1011,7 @@ export class Effects {
     const boat = a.rig.model.craft ? f.fold / SYSTEM.morph.fold : 0;
     const flare = f.st === ST.knock ? mix(2.3, 1, clamp((a.motion.awake - 3) / 9, 0, 1)) : flareOf(f);
     const tint = f.burstLeft > 0 ? BURST_TINT[f.burstType]! : JET;
+    const wide = brawn(f);
     const n = new Vector3();
     a.rig.model.nozzles.forEach((z, i) => {
       const on = z.craft ? share(boat, [0.5, 1]) : 1 - share(boat, [0, 0.6]);
@@ -1017,7 +1023,7 @@ export class Effects {
       if (k < 0.12) return;
       const b = a.rig.bones[z.bone]!;
       n.set(...z.dir).normalize().transformDirection(b.matrixWorld);
-      beams.jet(b.localToWorld(new Vector3(...z.at)), n, z.r * (0.95 + 0.3 * k) * (0.8 + 0.2 * flare), z.r * (5 + 17 * k) * flare, tint, i + a.slot * 7);
+      beams.jet(b.localToWorld(new Vector3(...z.at)), n, z.r * (0.95 + 0.3 * k) * (0.8 + 0.2 * flare) * wide, z.r * (5 + 17 * k) * flare, tint, i + a.slot * 7);
     });
     const { sides: jets, tips } = this.wakes.get(a.slot) ?? { sides: [], tips: [] };
     for (const pts of jets) if (pts.length > 2) trails.add(pts, (t) => 0.08 + t * 0.5, gain(tint, 2.1), (t) => t ** 1.6 * 0.62);
