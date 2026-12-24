@@ -1,5 +1,6 @@
 import { BTN, packPad } from "../src/sim/input.ts";
 import { beat, moveKey } from "../src/sim/cancel.ts";
+import { wrap } from "../src/sim/math.ts";
 import { ST, type Fighter, isReacting, meleeOf } from "../src/sim/state.ts";
 import type { Solid } from "../src/sim/stage.ts";
 import { CARDS, MACHINES, SYSTEM, forkAt, forksOf, isMelee, machineIndex, meleeBy, turnsOf, type ActionDef, type Fork, type MeleeDef, type MeleeKey } from "../src/tuning.ts";
@@ -36,6 +37,7 @@ export interface Run {
   dmg: number;
   walked: number;
   top: number;
+  astray: number;
   fault: string;
 }
 
@@ -46,6 +48,7 @@ const RUN = 27;
 const gapOf = (d: MeleeDef, root: string): number => (root === "d" ? RUN + d.track * 0.8 : root === "fly" ? 110 : 20);
 const LIMIT = 520;
 const SLACK = 1;
+const AIMED = 25;
 const SIGHT = 16;
 const MISS = "当たらない";
 
@@ -131,7 +134,7 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
   if (p.root === "super") Object.assign(me, { burstLeft: 900, superUsed: 0 });
   const head = parse(FROM[p.root] ?? "5");
   const evade = parse(s.foe ?? "5");
-  const run: Run = { frames: 0, hits: 0, dmg: 0, walked: 0, top: 0, fault: "" };
+  const run: Run = { frames: 0, hits: 0, dmg: 0, walked: 0, top: 0, astray: 0, fault: "" };
   const parts = [{ key: p.root, to: root as ActionDef | MeleeDef }, ...p.legs];
   const target = parts.at(-1)!.to;
   const act = isMelee(target) ? undefined : (target as ActionDef);
@@ -161,6 +164,9 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
     r.step([mine, NONE, first ? (i % 2 ? JUMP : NONE) : (evade[i] ?? NONE), NONE]);
     if (leg && (leg.key ? me.mk === leg.key : me.act === leg.to)) part++;
     const blows = r.log.slice(seen).filter((e) => e.t === "hit" && e.a === foe.slot);
+    if (me.mPhase === 1 && Math.hypot(foe.x - x, foe.z - z) > SYSTEM.body.radius && r.log.slice(seen).some((e) => e.t === "shoot" && e.a === me.slot && e.s.startsWith(`${meleeOf(me)!.id}|`))) {
+      run.astray = Math.max(run.astray, (Math.abs(wrap(Math.atan2(foe.x - x, foe.z - z) - me.yaw)) * 180) / Math.PI);
+    }
     run.dmg += blows.reduce((n, e) => n + e.v, 0);
     run.hits += blows.length;
     if (blows.length) last = i;
@@ -186,7 +192,11 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
 }
 
 export const faultsOf = (p: Plan): string[] => SCENES.flatMap((s) => [false, true].flatMap((late) => {
-  const { fault, top } = perform(p, s, late);
-  const wrong = [...(!fault || (s.foe && fault === MISS) ? [] : [fault]), ...(top > SLACK ? [`上限より1コマに${top.toFixed(1)}m速く動いた`] : [])];
+  const { fault, top, astray } = perform(p, s, late);
+  const wrong = [
+    ...(!fault || (s.foe && fault === MISS) ? [] : [fault]),
+    ...(top > SLACK ? [`上限より1コマに${top.toFixed(1)}m速く動いた`] : []),
+    ...(astray > AIMED ? [`敵から${astray.toFixed(0)}度それた向きのまま撃った`] : []),
+  ];
   return wrong.map((q) => `${s.name}${late ? "(遅)" : ""}: ${q}`);
 }));

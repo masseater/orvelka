@@ -796,7 +796,8 @@ function ride(w: World, f: Fighter, d: MeleeDef, whole: Leg, at: number, past: n
   const [dx, dz] = ahead ? [f.vx, f.vz] : [f.aimX - f.x, f.aimZ - f.z];
   if (len2(dx, dz) <= (ahead ? 1 : PATH.faceFrom)) return;
   const to = atan2(dx, dz);
-  f.yaw = turnTo(f.yaw, to, f.af > at ? PATH.turn : Math.max(PATH.turn, Math.abs(wrap(to - f.yaw)) / (at - f.af + 1)));
+  const due = Math.min(at, ...(s.spawns ?? []).map((q) => at + q.at).filter((k) => k >= f.af));
+  f.yaw = turnTo(f.yaw, to, f.af > at ? PATH.turn : Math.max(PATH.turn, Math.abs(wrap(to - f.yaw)) / (due - f.af + 1)));
 }
 
 export const runOf = (f: Fighter, d: MeleeDef, far: number): number => (far - windup(d)) * (burstOf(f)?.chase ?? 1) + f.mAway;

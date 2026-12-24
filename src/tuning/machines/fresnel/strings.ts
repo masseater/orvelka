@@ -31,11 +31,11 @@ export default strings({
   branches: {
     rush: { press: "melee", lever: "fore", to: flurry({
       stages: [
-        { way: "back", start: 15, spot: [34, 27, 8], leave: 7, exit: [60, 38, 15], reach: 0, dmg: 0, fire: [{ shot: "beam", at: -5, dmg: 28, speed: 6.4, home: 0.4, corr: 0.035, down: 0.05, hit: "stun" }] },
-        { way: "around", start: 13, spot: [112, 27, 12], leave: 7, exit: [138, 38, 20], reach: 0, dmg: 0, fire: [{ shot: "beam", at: -5, dmg: 28, speed: 6.4, home: 0.4, corr: 0.035, down: 0.05, hit: "stun" }] },
-        { way: "around", start: 13, spot: [190, 27, 14], leave: 7, exit: [216, 38, 22], reach: 0, dmg: 0, fire: [{ shot: "beam", at: -5, dmg: 28, speed: 6.4, home: 0.4, corr: 0.035, down: 0.05, hit: "stun" }] },
-        { way: "around", start: 13, spot: [268, 27, 16], leave: 7, exit: [294, 38, 26], reach: 0, dmg: 0, fire: [{ shot: "beam", at: -5, dmg: 28, speed: 6.4, home: 0.4, corr: 0.035, down: 0.05, hit: "stun" }] },
-        { way: "stay", start: 26, spot: [330, 32, 15], exit: [330, 42, 12], by: 14, total: 58, reach: 0, dmg: 0, stop: 12, fire: [
+        { way: "back", start: 15, spot: [20, 26, 6], leave: 7, exit: [30, 36, 14], reach: 0, dmg: 0, fire: [{ shot: "beam", at: -5, dmg: 28, speed: 6.4, home: 0.4, corr: 0.035, down: 0.05, hit: "stun" }] },
+        { way: "over", start: 17, via: [[-8, 36, 0, 25]], spot: [42, -27, 17], leave: 7, exit: [50, -37, 12], reach: 0, dmg: 0, fire: [{ shot: "beam", at: -5, dmg: 28, speed: 6.4, home: 0.4, corr: 0.035, down: 0.05, hit: "stun" }] },
+        { way: "around", start: 14, spot: [122, -25, 2], leave: 7, exit: [146, -34, 6], reach: 0, dmg: 0, fire: [{ shot: "beam", at: -5, dmg: 28, speed: 6.4, home: 0.4, corr: 0.035, down: 0.05, hit: "stun" }] },
+        { way: "over", start: 17, via: [[-8, 154, 0, 27]], spot: [160, 27, 20], leave: 7, exit: [166, 39, 20], reach: 0, dmg: 0, fire: [{ shot: "beam", at: -5, dmg: 28, speed: 6.4, home: 0.4, corr: 0.035, down: 0.05, hit: "stun" }] },
+        { way: "stay", start: 26, spot: [170, 34, 16], exit: [170, 46, 10], by: 14, total: 58, reach: 0, dmg: 0, stop: 12, fire: [
           { shot: "beam", at: -7, dmg: 30, speed: 6, home: 0.4, corr: 0.02, down: 0.1, hit: "stun", twin: true, from: [22, 16, 8] },
           { shot: "beam", at: -5, dmg: 92, speed: 6.4, home: 0.4, radius: 2.2, corr: 0.1, down: 5, hit: "hard" },
         ] },
