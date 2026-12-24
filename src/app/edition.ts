@@ -18,6 +18,6 @@ export async function openEdition(rev: number, code: string): Promise<boolean> {
 
 export async function outdated(): Promise<boolean> {
   const entry = document.querySelector("script[type=module][src]")!.getAttribute("src")!.split("/").at(-1)!;
-  const page = await fetch(home, { cache: "no-store", signal: AbortSignal.timeout(ANSWER) }).then((r) => (r.ok ? r.text() : entry), () => entry);
+  const page = await fetch(home, { cache: "no-store", signal: AbortSignal.timeout(ANSWER) }).then((r) => (r.ok ? r.text() : entry)).catch(() => entry);
   return !page.includes(entry);
 }
