@@ -4,6 +4,7 @@ import { parseArgs, promisify } from "node:util";
 import { launch } from "./browser.mjs";
 import { serve } from "./serve.mjs";
 
+const TRIES = 6;
 const NATIVE = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"];
 const text = { type: "string" };
 const flag = { type: "boolean" };
@@ -28,6 +29,8 @@ async function get(path) {
   return api(path);
 }
 
+const dropped = async (id) => JSON.parse(await get(`runs/${id}/jobs?per_page=100`)).jobs.some((j) => j.conclusion === "cancelled" && !j.steps.length);
+
 async function far() {
   const options = Object.entries(asked).map(([k, v]) => (v === true ? `--${k}` : `--${k}=${v}`)).join(" ");
   const inputs = { machines: machines.join(" "), options, ...(commit ? { commit } : {}) };
@@ -43,6 +46,10 @@ async function far() {
       had.add(a.id);
       console.log(`${out}/${a.name}`);
     }
+    if (run.conclusion === "failure" && run.run_attempt < TRIES && (await dropped(id))) {
+      await api(`runs/${id}/rerun-failed-jobs`, "-X", "POST");
+      run.status = "queued";
+    }
   } while (run.status !== "completed");
   if (run.conclusion !== "success") throw new Error(`${html_url} ${run.conclusion}`);
 }
@@ -54,7 +61,7 @@ async function shoot(browser, url, machine) {
   const failed = new Promise((_, fail) => page.on("pageerror", fail));
   const saved = Promise.all(Array.from({ length: asked.sheet ? 1 : 2 }, (_, i) => page.waitForEvent("download", () => i-- === 0).then((d) => d.saveAs(`${out}/${d.suggestedFilename()}`))));
   try {
-    await page.goto(`${url}film.html?${new URLSearchParams({ machine, ...asked })}`);
+    await page.goto(`${url}?${new URLSearchParams({ film: machine, strip: "", ...asked })}`);
     await Promise.race([failed, saved]);
   } finally {
     await page.close();

@@ -11,6 +11,7 @@ import { Shell } from "./shell.ts";
 settleAddress();
 const q = new URLSearchParams(location.search);
 const manual = q.has("manual");
+const filming = q.has("film");
 const GIVE_UP = 40;
 
 async function boot(): Promise<Shell | null> {
@@ -54,8 +55,9 @@ declare global {
   }
 }
 
-const shell = await boot();
-document.querySelector("#boot")?.remove();
+if (filming) void import("../film/main.ts");
+const shell = filming ? null : await boot();
+if (!filming) document.querySelector("#boot")?.remove();
 if (shell && (await opened(shell))) {
   let failed = 0;
   const prints = document.createElement("div");

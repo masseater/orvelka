@@ -271,7 +271,7 @@ node tools/strings.mjs fender
 
 ## 紹介動画
 
-`node tools/film.mjs <機体の ID> --cloud` が撮る動画も、この定義だけから組み立てる。機体、技、モデル、動きを作り直しても、動画の側に書き足す所はない。
+公開ページの `?film=<機体の ID>` と、`node tools/film.mjs <機体の ID> --cloud` で撮る動画も、この定義だけから組み立てる。機体、技、モデル、動きを作り直しても、動画の側に書き足す所はない。
 
 - 武装の見せ方は、[arms.ts](../src/film/arms.ts) が距離と入力を変えて実際に戦わせ、よく当たったものを選ぶ。弾き、構え、回避は、相手に攻撃させて確かめる。技の項目を [moves.ts](../src/tuning/moves.ts) に足して、当て方や効き目が今までと違うなら、`habitsFor` と `scoreOf` を直す
 - 派生とコンボは、[seek.ts](../src/film/seek.ts) が入力を順に試し、相手が抜けられないまま続いたものから選ぶ

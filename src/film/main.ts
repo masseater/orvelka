@@ -25,8 +25,16 @@ const pick = <T extends { id: string }>(key: string, list: readonly T[], spare: 
   return i;
 };
 
-function hand(blob: Blob, name: string): void {
-  Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name }).click();
+function hand(blob: Blob, name: string): string {
+  const href = URL.createObjectURL(blob);
+  Object.assign(document.createElement("a"), { href, download: name }).click();
+  return href;
+}
+
+function show(it: HTMLElement): void {
+  document.querySelector("#boot")?.remove();
+  Object.assign(it.style, { width: "100%", height: "100%", objectFit: "contain" });
+  document.querySelector("#stage")!.replaceChildren(it);
 }
 
 async function record(reel: Reel, tune: string, scores: Record<string, Score & { mark: number }>, each: (i: number) => void): Promise<Blob> {
@@ -59,7 +67,7 @@ async function record(reel: Reel, tune: string, scores: Record<string, Score & {
 
 async function shoot(): Promise<void> {
   Math.random = dice(5).rnd;
-  const hero = pick("machine", MACHINES, 0);
+  const hero = pick("film", MACHINES, 0);
   const { id, character } = MACHINES[hero]!;
   const foe = pick("foe", MACHINES, machineIndex(character.beats[0]!));
   const stage = pick("stage", STAGES, hero % STAGES.length);
@@ -67,6 +75,7 @@ async function shoot(): Promise<void> {
   const scores = await grab(fileOf("audio/music.json"), (r) => r.json() as Promise<Record<string, Score & { mark: number }>>);
   const brief = q.has("sheet");
   const reel = await Reel.open({ hero, foe, stage, score: scores[tune]!, quality: "high", gl: q.has("gl"), game: q.has("game"), only: q.get("only")?.split(",") ?? [], size: brief ? 0.5 : 1 });
+  show(reel.picture);
   const look = Number(q.get("sheet") || LOOK);
   const sheet = new Sheet(Math.ceil(reel.length / look));
   const keep = (i: number): void => {
@@ -80,8 +89,9 @@ async function shoot(): Promise<void> {
     reel.draw(i);
     keep(i);
   }
-  else hand(await record(reel, tune, scores, keep), `${id}.mp4`);
-  hand(await sheet.print(), `${id}.jpg`);
+  else show(Object.assign(document.createElement("video"), { src: hand(await record(reel, tune, scores, keep), `${id}.mp4`), controls: true, muted: true, autoplay: true, loop: true }));
+  document.title = id;
+  if (brief || q.has("strip")) hand(await sheet.print(), `${id}.jpg`);
 }
 
 await shoot();
