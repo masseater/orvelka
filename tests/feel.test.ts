@@ -208,8 +208,8 @@ describe("被弾", () => {
   });
   test("相方の射撃で格闘が止まる", () => {
     const r = rig([0, null, 0, 0], { dist: 14 });
-    r.w.fighters[2]!.z = -70;
-    r.w.fighters[2]!.x = 40;
+    r.w.fighters[2]!.z = -30;
+    r.w.fighters[2]!.x = 24;
     r.play(["B 5*10 B 5*10 B", undefined, undefined, "A"], 40);
     const cut = r.log.find((e) => e.t === "hit" && e.a === 0 && e.b === 3);
     expect(cut).toBeDefined();
