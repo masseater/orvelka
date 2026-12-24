@@ -389,11 +389,14 @@ export class Body {
   pads(): void {
     const b = this.rig.bones;
     for (const m of BOTH) {
-      const s = SIDE[m];
+      const [pad, joint] = [b[`pauldron${m}`]!, this.rest[`shoulder${m}`]!];
       const arm = new Vector3(0, -1, 0).applyQuaternion(b[`shoulder${m}`]!.quaternion);
-      const out = clamp(Math.asin(clamp(arm.x * s, -1, 1)) - 0.2, 0, 1.4);
-      const up = clamp(Math.atan2(arm.z, -arm.y) - 0.4, 0, 1.6);
-      this.set(`pauldron${m}`, clamp(-arm.z * 0.32, -0.42, 0.3), 0, s * (out * 0.8 + (arm.y > 0.6 ? 1.6 : up) * 0.2));
+      const out = clamp(Math.asin(clamp(arm.x * SIDE[m], -1, 1)) - 0.2, 0, 1.4);
+      const up = clamp(arm.y + Math.max(0, arm.z), 0, 1);
+      this.set(pad.name, -0.32 * arm.z, 0, SIDE[m] * (0.8 * out + 0.32 * up));
+      const back = new Quaternion().setFromAxisAngle(X, -0.8 * Math.max(0, arm.y) ** 2);
+      pad.quaternion.premultiply(back);
+      pad.position.sub(joint).applyQuaternion(back).add(joint);
     }
   }
 
