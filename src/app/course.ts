@@ -45,6 +45,17 @@ const PLAN: readonly Course[] = [
       { stage: 0, foes: [4, 5], level: 4 },
     ],
   },
+  {
+    id: "trench", name: "カイコウ", sub: "海溝", legs: [
+      { stage: 1, foes: [13, 5], level: 5 },
+      { stage: 2, foes: [14, 1], level: 5 },
+      { stage: 0, foes: [15, 3], level: 5 },
+      { stage: 1, foes: [4, 8], level: 5 },
+      { stage: 2, foes: [12, 6], level: 5 },
+      { stage: 1, foes: [7, 10], level: 5 },
+      { stage: 0, foes: [0, 2], level: 5 },
+    ],
+  },
 ];
 
 export const COURSES: readonly Course[] = PLAN.map((c) => ({ ...c, legs: c.legs.filter((l) => l.foes.every((i) => !MACHINES[i]!.draft)) }));
