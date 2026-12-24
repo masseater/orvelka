@@ -59,7 +59,7 @@ jobs:
           case $tool in
             e2e) node tools/e2e.mjs "$RUNNER_TEMP/e2e" ;;
             menus) node tools/menus.mjs ;;
-            online) node tools/online.mjs room,idle,cut,host,watch,couch,away ;;
+            online) node tools/online.mjs cut,room,host,edition,watch,away,couch,idle,barred ;;
             soak) node tools/soak.mjs 60 ;;
           esac
         env:

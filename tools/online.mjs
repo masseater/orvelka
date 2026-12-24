@@ -697,9 +697,11 @@ const scenes = {
     return said;
   },
   async barred(opened) {
+    const { url, publish, close } = await site();
+    await publish(1);
     const fleet = await fleetOf(opened);
-    const a = await found(fleet, "ミナミ");
-    const b = await sail(fleet, "カワセミ", { hash: a.hash, page: { route: ["**/src/app/rev.ts*", (r) => r.fulfill({ contentType: "text/javascript", body: "export const REV = 1, ROOM_REV = 1;" })] } });
+    const a = await found({ ...fleet, url }, "ミナミ");
+    const b = await sail(fleet, "カワセミ", { hash: a.hash });
     await b.page.route("**/*.html", (r) => r.fulfill({ status: 404 }));
     await visit(b);
     await b.stage("refused");
@@ -715,6 +717,7 @@ const scenes = {
     const dry = await sail({ ...fleet, harbor: shut }, "モズ", { hash: "#room=ABCDEF" });
     await visit(dry);
     await dry.until(() => document.querySelector(".warn")?.textContent.includes("中継サーバーにつながらない"));
+    await close();
     return "バージョン違い、相手なし、中継なしを画面で伝える";
   },
   async edition(opened) {

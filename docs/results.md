@@ -43,7 +43,7 @@
 | 3人と CPU の試合を、1人ずつ別の悪い回線につないだ実ブラウザで通す | 下の表の4つの回線と、試合中に回線が3秒から40秒切れる条件のすべてで一致 | [tools/online.mjs](../tools/online.mjs) の storm、sever、blackout |
 | 別の場所の2台で、公開の中継サーバーを通して対戦する | Chrome、Edge、Firefox、Safari のエンジン(WebKit)を組み合わせた5組すべてで一致 | [Actions の online](https://github.com/masseater/orvelka/actions/workflows/online.yml) の crossing |
 | 公開の前と後に開いたページで対戦する | 後から開いた人が、前からの部屋へ部屋のバージョンで入る。試合の途中で読み直しても戻り、状態は一致 | [tools/online.mjs](../tools/online.mjs) の edition |
-| ブラウザの種類ごとに、CPU 同士の同じ120試合を計算する | Chromium 153、Firefox 155、WebKit 26.6 を Windows、Mac、Linux で動かした12通りで、1秒ごとの状態7,712か所が一致 | 同じ Actions の engines |
+| ブラウザの種類ごとに、CPU 同士の同じ120試合を計算する | Chromium 153、Firefox 155、WebKit 26.6 を Windows、Mac、Linux で動かした12通りで、1秒ごとの状態がすべて一致 | 同じ Actions の engines |
 
 乱数の6,321件では、回線と PC に障害を入れなかった人が失ったものも数えた。4,610人のうち、操作が消えたのは15人で、いちばん多い人で0.4秒分。ほかに1人、相手との間だけが1分近くつながらず、別々に決着したあとで相手の結果に合わせた人がいる。ページの置き場所にも誰も届かない条件では、どちらの回線が切れたかを確かめられないので、2,329人のうち73人が最大40秒分を失った。
 
