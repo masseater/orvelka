@@ -1,4 +1,4 @@
-import { along, burner, cage, core, inset, lit, nuts, plates, twin, vent } from "../armour.ts";
+import { all, along, burner, cage, core, inset, lit, nuts, plates, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, ribbed3, shave, swollen, tag, through, toward } from "../cage.ts";
 import { HARD, M, hand, hose, hub, piston } from "../kit.ts";
@@ -16,7 +16,6 @@ export const SEXTANT = {
   [eye]: { color: 0x6fdcff, rough: 0.15, metal: 0, glow: 1 },
 };
 
-const all = (): boolean => true;
 const rad = (deg: number): number => (deg * Math.PI) / 180;
 const swing = (s: Solid, deg: number): Solid => onArc(s, rad(deg));
 const needle = (l: number, w: number, t: number, tail: number, left: number = main, right: number = coal): Cage => {

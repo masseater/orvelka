@@ -81,7 +81,7 @@ export const clad = (corner: readonly Corner[], list: readonly Lap[], back: read
     return [mix(a[0], e[0], q) + (a[1] - e[1]) * k, mix(a[1], e[1], q) + (e[0] - a[0]) * k, 1];
   }), ...back.map(([f]): Knot => [...f(y), 1])],
 })), { c, ink: [...list.map((s) => s[3]), ...back.map((s) => s[1])], ends });
-export const facing = (corner: readonly Corner[], s: number) => {
+export const sideOf = (corner: readonly Corner[], s: number) => {
   const p = (y: number, q: number): V3 => {
     const a = corner[s]!(y), e = corner[s + 1]!(y);
     return [mix(a[0], e[0], q), y, mix(a[1], e[1], q)];

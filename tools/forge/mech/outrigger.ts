@@ -1,6 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Ribbed, glide, pin, ribbed, nine } from "../form.ts";
-import { type Along, type Corner, type Lap, type Rail, type Spot3, bellowsOf, both, clad, cleat, cloth, cross, facing, hexa, lames, less, level, lie, louvre, hexNut, octa, panel, rail3, ribs, rivets, spotOf, spread, spun, sweep, tracer, whip } from "../joinery.ts";
+import { type Along, type Corner, type Lap, type Rail, type Spot3, bellowsOf, both, clad, cleat, cloth, cross, sideOf, hexa, lames, less, level, lie, louvre, hexNut, octa, panel, rail3, ribs, rivets, spotOf, spread, spun, sweep, tracer, whip } from "../joinery.ts";
 import { HARD, KIND, M, aim, hand } from "../kit.ts";
 import { type Knot, type Slice, type Solid, type V2, type V3, add, apart, around, ball, box, cyl, egg, extrude, fine, loft, move, paint, patch, poly, pose, rect, ring, tube, turn } from "../sdf.ts";
 import { TAU, cylm, join, mix, pare, run, step, turnX, turnZ, turned, unit } from "../turnery.ts";
@@ -282,7 +282,7 @@ function torso(b: Blueprint): void {
   b.armor("chest", paint(TORSO.body({ out: -0.03, c: 0.04 }), deep), { mat: deep, h: 0.03, name: "torso core" });
   const laps: readonly Lap[] = [[0, 0, 0.02, salt], [0, 0.17, 0.045, dark], [0, 0.17, 0, teal], [0, 0.82, 0.045, coral], [0, 1, 0.05, coral], [1, 0, 0.05, coral], [1, 0.15, 0.05, dark], [1, 0.15, 0, teal], [1, 0.83, 0.05, dark], [1, 0.83, 0, salt], [1, 1, 0.03, salt], [2, 0, 0.03, dark], [2, 0.06, 0, teal], [2, 1, 0, teal], [3, 0, 0, teal]];
   b.armor("chest", both(paint(clad(BREAST, laps, [[BREAST[4]!, deep], [() => [0.5, -0.4], deep], [(y) => [BREAST[0]!(y)[0] - 0.02, BREAST[0]!(y)[1] - 0.3], salt]], spread(-0.38, 2.1, 6), deep, 0.03), teal)), { mat: teal, h: 0.025, name: "breast hulls" });
-  const inner1 = facing(BREAST, 0), outer1 = facing(BREAST, 1), flank = facing(BREAST, 2), rear = facing(BREAST, 3);
+  const inner1 = sideOf(BREAST, 0), outer1 = sideOf(BREAST, 1), flank = sideOf(BREAST, 2), rear = sideOf(BREAST, 3);
   b.frame("chest", both(add(
     ...spread(-0.2, 1.95, 12).map((y) => lie(paint(box(0.06, 0.012, 0.016), cord), outer1(y, 0.15, 0.05))),
     ...spread(-0.22, 1.98, 9).map((y) => lie(hexNut(0.026), outer1(y, 0.24, 0.008))), ...spread(-0.22, 1.98, 8).map((y) => lie(hexNut(0.026), outer1(y, 0.92, 0.014))), ...spread(-0.22, 1.98, 7).map((y) => lie(hexNut(0.024), inner1(y, 0.08, 0.03))),
@@ -475,7 +475,7 @@ function shoulders(b: Blueprint): void {
   };
   b.armor("pauldron", put(paint(clad(PAULDRON, laps, [[within1(4, 0), inner], [within1(3, 0.12), inner], [within1(2, 0.14), inner], [within1(1, 0.12), inner], [within1(0, 0), salt]], [1.4, 1.0, 0.5, 0, -0.5, -1.0, -1.45, -1.95], coral), teal)), { mat: teal, h: 0.025, name: "shoulder hull" });
   b.armor("pauldron", put(paint(extrude(poly([[0.7, 1.42], [0.94, 1.46, 0.04], [1.08, 1.0, 0.1], [1.12, 0, 0.2], [1.05, -0.8, 0.2], [0.82, -1.46, 0.2], [0.56, -2.02, 0.1], [0.3, -2.18, 0.03], [0.2, -1.92], [0.56, -1.4], [0.84, -0.8], [0.9, 0], [0.84, 0.9]]), "z", -0.055, 0.055, 0.018), coral)), { mat: coral, h: 0.022, name: "shoulder keel" });
-  const top = facing(PAULDRON, 2), side = facing(PAULDRON, 3);
+  const top = sideOf(PAULDRON, 2), side = sideOf(PAULDRON, 3);
   b.frame("pauldron", put(add(
     ...spread(1.2, -1.2, 13).map((y) => lie(paint(box(0.055, 0.012, 0.016), cord), side(y, 0.8, 0.05))), ...spread(1.2, -1.2, 9).map((y) => lie(hexNut(0.026), side(y, 0.18, 0.008))), ...spread(1.2, -1.1, 9).map((y) => lie(hexNut(0.026), top(y, 0.24, 0.006))),
     lie(louvre(0.17, 0.3, 4), side(-0.42, 0.44, 0.022)), ...[0.95, -0.95].map((y) => lie(paint(box(0.26, 0.007, 0.014), deep), side(y, 0.46, 0.028))),
@@ -554,8 +554,8 @@ function shins(b: Blueprint): void {
   }), r), coat);
   b.frame("knee", add(
     ...[-0.42, -0.35, -0.28].map((y) => tie(y, 0.036, cover)), ...[-1.62, -1.55].map((y) => tie(y, 0.036, cord)), ...[-2.72, -2.65, -2.58].map((y) => tie(y, 0.036, cover)),
-    ...([1, 2] as const).flatMap((s) => spread(0.0, -3.0, 10).map((y) => lie(hexNut(0.026), facing(CALF, s)(y, s === 1 ? 0.18 : 0.82, 0.01)))), ...spread(-0.1, -2.9, 12).map((y) => lie(paint(box(0.055, 0.012, 0.016), cord), facing(CALF, 0)(y, 0.3, 0.05))),
-    ...[-0.75, -1.75].map((y) => lie(paint(box(0.34, 0.007, 0.014), deep), facing(CALF, 1)(y, 0.46, 0.028))), lie(louvre(0.24, 0.32, 5), facing(CALF, 1)(-1.24, 0.46, 0.03)),
+    ...([1, 2] as const).flatMap((s) => spread(0.0, -3.0, 10).map((y) => lie(hexNut(0.026), sideOf(CALF, s)(y, s === 1 ? 0.18 : 0.82, 0.01)))), ...spread(-0.1, -2.9, 12).map((y) => lie(paint(box(0.055, 0.012, 0.016), cord), sideOf(CALF, 0)(y, 0.3, 0.05))),
+    ...[-0.75, -1.75].map((y) => lie(paint(box(0.34, 0.007, 0.014), deep), sideOf(CALF, 1)(y, 0.46, 0.028))), lie(louvre(0.24, 0.32, 5), sideOf(CALF, 1)(-1.24, 0.46, 0.03)),
   ), { mat: cover, h: 0.018, name: "greave lashings" });
   const JET: V3 = [0.05, -2.32, -0.92], jet = unit([0, -0.74, -0.67]);
   b.frame("knee", aim(add(turned([[0.18, -0.3], [0.32, -0.3], [0.34, 0.1, 0.02], [0.4, 0.2, 0.02], [0.4, 0.44, 0.02], [0.33, 0.46, 0.015], [0.29, 0.2], [0.18, 0.12]], steel), cylm(0.3, 0.04, 0.1, heat), turned([[0.37, 0.26], [0.42, 0.26, 0.01], [0.42, 0.35, 0.01], [0.37, 0.35]], coral), fine(paint(around(move(box(0.014, 0.12, 0.05, 0.004), 0, 0.32, 0.31), "y", 8), gun), 1)), jet, JET), { mat: steel, h: 0.02, name: "calf jet" });
@@ -573,7 +573,7 @@ function feet(b: Blueprint): void {
   const hullOf = (ys: readonly number[], tip: boolean): Solid => (tip ? paint(clad(PONTOON, laps(coral, sun, coral, coral), [], ys, coral, 0.012), coral) : paint(clad(PONTOON, laps(salt, coral, teal, deep), [], ys, coral, 0.02), teal));
   b.armor("ankle", add(...X.map((x) => put(hullOf([1.5, 1.1, 0.5, -0.1, -0.7, -0.98], false), x))), { mat: teal, h: 0.025, name: "foot hulls" });
   b.armor("toe", add(...X.flatMap((x) => [put(hullOf([-1.14, -1.5, -1.9, -2.12], false), x, TOE[1], TOE[2]), put(hullOf([-2.15, -2.4, -2.62, -2.86], true), x, TOE[1], TOE[2])])), { mat: teal, h: 0.025, name: "toe hulls" });
-  const spot = (i: number, x: number, y: number, q: number, out: number, front = false): ((s: Solid) => Solid) => (s) => put(lie(s, facing(PONTOON, i)(y, q, out)), x, front ? TOE[1] : 0, front ? TOE[2] : 0);
+  const spot = (i: number, x: number, y: number, q: number, out: number, front = false): ((s: Solid) => Solid) => (s) => put(lie(s, sideOf(PONTOON, i)(y, q, out)), x, front ? TOE[1] : 0, front ? TOE[2] : 0);
   const cross1 = (z: number, y: number, l: number, coat: number): Solid => add(move(aim(pole(0.1, l, [-0.02, 0.0].slice(0, 1), salt, 0.85), [1, 0, 0], [0.02, 0, 0]), 0, y, z), ...X.map((x) => move(aim(whip(0.1, 0.3, 4, coat), [1, 0, 0], [0, 0, 0]), x, y, z)));
   b.frame("ankle", add(
     cross1(0.72, -0.35, 0.92, cover), cross1(-0.86, -0.35, 0.92, cover), move(paint(box(0.12, 0.12, 1.05, 0.02), frame), 0.02, -0.62, -0.1),

@@ -1,4 +1,4 @@
-import { along, burner, carried, core, inset, lit, nuts, twin, vent } from "../armour.ts";
+import { all, along, burner, carried, core, facing, inset, lit, nuts, steps, strata, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, ribbed3, shave, swollen, tag, through, toward } from "../cage.ts";
 import { HARD, M, hand, hose, hub, piston } from "../kit.ts";
@@ -16,22 +16,9 @@ export const HALYARD = {
   [eye]: { color: 0xffb84a, rough: 0.2, metal: 0, glow: 1 },
 };
 
-const all = (): boolean => true;
 const REACH: V3 = [0.883, 0, -0.469], ABEAM: V3 = [0.469, 0, 0.883], ROOT: V3 = [0.12, 0, 0.06];
 const rig = (c: number, y: number, z: number): V3 => [ROOT[0] + REACH[0] * c + ABEAM[0] * z, y, ROOT[2] + REACH[2] * c + ABEAM[2] * z];
 const rigged = (s: Solid): Solid => along(s, [0, 1, 0], ABEAM, ROOT);
-const steps = (c: Cage, gap: number, ...cuts: readonly ReturnType<typeof through>[]): Cage[] => {
-  const out: Cage[] = [];
-  let rest = c;
-  for (const q of cuts) {
-    const [low, high] = cleave(rest, q, gap);
-    out.push(high);
-    rest = low;
-  }
-  return [...out, rest];
-};
-const strata = (c: Cage, n: V3, gap: number, inks: readonly number[], ...at: readonly number[]): Cage[] => steps(c, gap, ...at.map((d): ReturnType<typeof through> => [n[0], n[1], n[2], d])).map((q, i) => dye(q, all, inks[i]!));
-const facing = (c: Cage, dir: V3, w: number, deep = 0.04, by = 0.8, least = 0.12): Cage => dent(c, toward(dir, by, least), inset(w, deep));
 
 export default function halyard(): Blueprint {
   const b = new Blueprint("halyard", 18.6, HALYARD);

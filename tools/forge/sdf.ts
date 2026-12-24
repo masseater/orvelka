@@ -399,7 +399,6 @@ export const cut2 = (a: Shape, ...list: Shape[]): Shape => shape(a.lo, a.hi, (g,
   const outer = a.loops!(tol), holes = list.map((s) => s.loops!(tol));
   return outer && holes.every((h) => h) ? pierced(outer, holes.flatMap((h) => h!)) : null;
 } : undefined);
-export const sym2 = (s: Shape): Shape => shape([-Math.max(Math.abs(s.lo[0]), Math.abs(s.hi[0])), s.lo[1]], [Math.max(Math.abs(s.lo[0]), Math.abs(s.hi[0])), s.hi[1]], (g, u, v) => s.e(g, g.v(`abs(${u})`), v));
 export const wire2 = (points: readonly V2[], w: number, closed = false): Shape => {
   const list = closed ? [...points, points[0]!] : points;
   const data: number[] = [];
@@ -747,7 +746,7 @@ export function loft(axis: Axis, slices: readonly Slice[], o: { c?: number; step
   });
 }
 
-export type { Stop, Weave } from "./mesh.ts";
+export type { Stop } from "./mesh.ts";
 export const patch = (at: (u: number, v: number) => V3, o: Weave): Solid => {
   const { u, p, n: lean } = lattice(at, o, 0.004, false), thick = Math.max(o.t ?? 0, 0.06);
   const mid = p.flatMap((r, j) => r.flatMap((q, i) => q.map((v, k) => v - (lean[j]![i]![k]! * thick) / 2)));

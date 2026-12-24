@@ -1,6 +1,6 @@
 import { Blueprint } from "../blueprint.ts";
 import { type Ribbed, form, glide, hull, pin, plank, ribbed } from "../form.ts";
-import { type Lap, type Rail, type Spot3, bellowsOf, both, clad, cross, facing, hexa, laid, lames, less, level, lie, hexNut, octa, panel, rail3, ribs, spread, sweep, whip } from "../joinery.ts";
+import { type Lap, type Rail, type Spot3, bellowsOf, both, clad, cross, sideOf, hexa, laid, lames, less, level, lie, hexNut, octa, panel, rail3, ribs, spread, sweep, whip } from "../joinery.ts";
 import { HARD, KIND, M, aim, hand } from "../kit.ts";
 import { type Knot, type Slice, type Solid, type Stop, type V2, type V3, add, apart, around, ball, box, cut2, extrude, fine, loft, move, ngon, paint, patch, poly, rect, ring, scale, tube, turn } from "../sdf.ts";
 import { type Dot, TAU, cylm, join, mix, run, step, turnX, turnZ, turned, unit } from "../turnery.ts";
@@ -300,7 +300,7 @@ function torso(b: Blueprint): void {
   const laps: readonly Lap[] = [[0, 0, 0, scarlet], [0, 0.05, 0.045, lacquer], [0, 1, 0.05, lacquer], [1, 0.9, 0.05, brass], [1, 1, 0.045, scarlet]];
   const bow = clad(BOW, laps, [[(y) => [BOW[2]!(y)[0] - 0.05, BOW[2]!(y)[1] - 0.16], scarlet], [(y) => [BOW[1]!(y)[0] - 0.05, BOW[1]!(y)[1] - 0.2], scarlet], [(y) => [0.1, BOW[0]!(y)[1] - 0.22], scarlet]], [0.98, 1.3, 1.75, 2.15, 2.42], scarlet, 0.03);
   b.armor("chest", both(paint(bow, lacquer)), { mat: lacquer, h: 0.025, name: "bow plates" });
-  const front = facing(BOW, 0), flank = facing(BOW, 1);
+  const front = sideOf(BOW, 0), flank = sideOf(BOW, 1);
   const span = (y: number): number => Math.hypot(BOW[1]!(y)[0] - BOW[0]!(y)[0], BOW[1]!(y)[1] - BOW[0]!(y)[1]);
   const lay: Lay = (a, c, out = 0) => front(Math.max(0.95, Math.min(2.44, c)), a / span(Math.max(0.95, Math.min(2.44, c))), 0.05 + out);
   b.frame("chest", both(add(

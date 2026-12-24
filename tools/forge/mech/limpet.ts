@@ -1,4 +1,4 @@
-import { along, burner, carried, core, inset, lit, nuts, twin, vent } from "../armour.ts";
+import { all, along, burner, carried, core, inset, lit, nuts, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, ribbed3, shave, tag, through, toward } from "../cage.ts";
 import { hexNut, tracer } from "../joinery.ts";
@@ -19,7 +19,6 @@ export const LIMPET = {
   [eye]: { color: 0xff5f93, rough: 0.15, metal: 0, glow: 1 },
 };
 
-const all = (): boolean => true;
 const AXIS = unit([0, 0.77, -0.64]), RISE: V3 = [0, -AXIS[2], AXIS[1]], APEX: V3 = [0, 3.3, -2.1];
 interface Tier { dir: V3; face: V3; at: V3 }
 const ray = (deg: number): V3 => {

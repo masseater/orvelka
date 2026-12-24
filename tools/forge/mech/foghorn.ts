@@ -1,4 +1,4 @@
-import { along, burner, carried, core, inset, lit, nuts, twin, vent } from "../armour.ts";
+import { all, along, burner, carried, core, inset, lit, nuts, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, seat, shave, tag, through, toward } from "../cage.ts";
 import { lie } from "../joinery.ts";
@@ -20,7 +20,6 @@ export const FOGHORN = {
 
 const OUT = unit([-0.14, 0.31, 0.94]), FAN = unit([0.26, 0.16, 0.95]);
 const level = (s: Solid, to: V3, at: V3): Solid => along(s, [0, to[2], -to[1]], to, at);
-const all = (): boolean => true;
 const slats = (n: number, h: number, step: number, z0: number, z1: number, ink: number): Solid => add(...Array.from({ length: n }, (_, i) => move(plated(carve({ front: [[-0.04, -h], [0.04, -h], [0.04, h], [-0.04, h]], side: [[z0, -h], [z0, h], [z1, h * 0.9], [z1, -h * 0.9]] }, ink), 0.012), (i - (n - 1) / 2) * step, 0, 0)));
 
 export default function foghorn(): Blueprint {
