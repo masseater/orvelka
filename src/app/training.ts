@@ -1,12 +1,12 @@
 import { Cpu } from "../ai/cpu.ts";
 import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
 import { ST, type Fighter, type World, bySlot, isReacting } from "../sim/state.ts";
-import { SYSTEM } from "../tuning.ts";
+import { CARDS, SYSTEM } from "../tuning.ts";
 import { type TrainingOptions, defaultTraining } from "./dummy.ts";
 import { Brush } from "../ui/brush.ts";
 import { HULL } from "../ui/hull.ts";
 import { KeyLog } from "../ui/keylog.ts";
-import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
+import { BODY, GOLD, INK, ROSE, SALT, SEA, SIDE, alpha } from "../ui/palette.ts";
 import { RACK } from "../ui/rack.ts";
 
 const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, btn });
@@ -157,20 +157,28 @@ export class Training {
       text(`直前の硬直 ${this.stunNow || this.lastStun}F`, x + long * 8 - 168, y + 69, GOLD, 16);
     }
     if (o.boost || o.homing) {
+      const b = new Brush(g);
       const x = vw - 334;
-      let y = 200;
-      const line = (t: string, c = SALT): void => {
+      let y = 180;
+      const line = (label: string, tone: string, cells: readonly (readonly [side: string, value: string])[], family = "Orvelka"): void => {
         g.fillStyle = alpha(INK, 0.8);
-        g.fillRect(x, y - 20, 300, 28);
-        text(t, x + 10, y, c, 16);
+        g.fillRect(x, y, 300, 28);
+        b.text(label, x + 12, y + 20, 16, tone, "left", 700, BODY);
+        cells.forEach(([side, value], i) => {
+          const at = x + 104 + i * 98;
+          g.fillStyle = side;
+          g.fillRect(at, y + 5, 5, 18);
+          b.text(value, at + 14, y + 21, family === BODY ? 16 : 20, SALT, "left", 700, family);
+        });
         y += 30;
       };
+      const both = (label: string, read: (f: Fighter) => string): void => line(label, SALT, [me, foe].map((f, i) => [SIDE[i]!, read(f)]));
       if (o.boost) {
-        line(`自分のブースト ${Math.round((me.boost / SYSTEM.boostMax) * 100)}%`);
-        line(`相手のブースト ${Math.round((foe.boost / SYSTEM.boostMax) * 100)}%`);
-        line(`相手のダウン値 ${foe.downValue.toFixed(1)} / 5   補正 ${Math.round((1 - foe.corr) * 100)}%`);
+        both("ブースト", (f) => `${Math.round((f.boost / SYSTEM.boostMax) * 100)}%`);
+        both("ダウン値", (f) => f.downValue.toFixed(1));
+        both("補正", (f) => `${Math.round((1 - f.corr) * 100)}%`);
       }
-      if (o.homing) for (const q of w.shots.slice(0, 6)) line(`${q.team === me.team ? "自弾" : "敵弾"} ${q.track ? "誘導している" : "誘導が切れた"}`, q.track ? ROSE : SALT);
+      if (o.homing) for (const q of w.shots.slice(0, 6)) line(q.track ? "誘導中" : "直進", q.track ? GOLD : SALT, [[SIDE[q.team === me.team ? 0 : 1]!, CARDS.get(q.source)?.def.label ?? ""]], BODY);
     }
     if (this.recording) {
       g.fillStyle = ROSE;

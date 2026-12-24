@@ -9,7 +9,7 @@ import { eaves, lane } from "./forces.ts";
 import { vigour } from "./hull.ts";
 import { LOCK } from "./marks.ts";
 import { ALERT, BODY, GOLD, INK, NEAR, SALT, alpha } from "./palette.ts";
-import { RELOAD, badge, trace } from "./signs.ts";
+import { RELOAD, STATES, type State, badge, trace } from "./signs.ts";
 import { type Threat, beatOf, hueOf, worst } from "./threats.ts";
 
 interface Spot {
@@ -23,6 +23,7 @@ const EAVE = 160;
 const SPLIT = Math.cos(0.4);
 const CHAIN = 110;
 const LINGER = 56;
+const CALLS = { safe: "ムテキ", decoy: "オトリ", hidden: "シャヘイ", mired: "ドンソク" } satisfies Partial<Record<State, string>>;
 
 function around(bearing: number, vw: number, vh: number): [number, number] {
   const turn = Math.atan2(Math.sin(bearing), Math.cos(bearing));
@@ -123,10 +124,10 @@ export class Sights {
     b.rim(String(f.hp), this.ring.x, m.y + 16, 46, down ? GOLD : vigour(f.hp / f.hpMax), flip ? "right" : "left", 9);
     const free = down || f.inv > 0;
     const decoy = w.shots.some((s) => s.spec.lure && !s.dead && s.owner === f.slot);
-    const tag = free ? "ムテキ" : decoy ? "オトリ" : wall ? "シャヘイ" : f.slow > 0 ? "ドンソク" : "";
+    const tag: keyof typeof CALLS | null = free ? "safe" : decoy ? "decoy" : wall ? "hidden" : f.slow > 0 ? "mired" : null;
     const above = m.y - r - 42 > EAVE;
     const under = m.y + r * 1.2 + 34;
-    if (tag) this.label(tag, m.x, above ? m.y - r - 20 : under, free ? GOLD : SALT);
+    if (tag) this.label(CALLS[tag], m.x, above ? m.y - r - 20 : under, free ? GOLD : SALT, tag);
     if (this.dry) this.spent(m.x, tag && !above ? under + 36 : under);
   }
 
@@ -139,12 +140,14 @@ export class Sights {
     b.text("A", x + 17, y + 2, 26, color, "center");
   }
 
-  private label(s: string, x: number, y: number, color: string, family = "Orvelka"): void {
+  private label(s: string, x: number, y: number, color: string, sign?: State): void {
     const { b } = this;
-    const w = b.wide(s, 20, family) + 22;
+    const [lead, family] = sign ? [26, "Orvelka"] : [0, BODY];
+    const w = b.wide(s, 20, family) + 22 + lead;
     b.g.fillStyle = alpha(INK, 0.86);
     b.g.fillRect(x - w / 2, y - 22, w, 30);
-    b.text(s, x, y, 20, color, "center", 700, family);
+    if (sign) trace(b.g, STATES[sign], x - w / 2 + 20, y - 7, 0.64, color);
+    b.text(s, x + lead / 2, y, 20, color, "center", 700, family);
   }
 
   private shackle(x: number, y: number, r: number, red: boolean, color: string, wall: boolean): void {
@@ -195,7 +198,7 @@ export class Sights {
     g.fillRect(p.x - w / 2 - 3, y - 42, w + 6, 13);
     g.fillStyle = vigour(k);
     g.fillRect(p.x - w / 2, y - 39, w * k, 7);
-    if (name) this.label(name, p.x, y - 52, SALT, BODY);
+    if (name) this.label(name, p.x, y - 52, SALT);
     const high = y - (name ? 112 : 82);
     this.notch.set(f.slot, high - 36 > roof(p.x, 36) ? [p.x, high] : [p.x + w / 2 + 42, y - 30]);
   }

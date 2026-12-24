@@ -55,6 +55,18 @@ export const SIGNS: Record<Sign, readonly Stroke[]> = {
   leap: [line("M-12 4L0 -8L12 4M-12 13L0 1L12 13", 4)],
 };
 
+export type State = "safe" | "mired" | "might" | "guard" | "worn" | "decoy" | "hidden";
+
+export const STATES: Record<State, readonly Stroke[]> = {
+  safe: SIGNS.star,
+  mired: SIGNS.hook,
+  might: SIGNS.blade,
+  guard: SIGNS.shield,
+  worn: [...SIGNS.shield, line("M-15 -13L15 13", 3.8)],
+  decoy: [solid(ring(5, -7, 5)), solid("M-4 14Q-4 1 5 1Q14 1 14 14Z"), line("M-4 -12A4.6 4.6 0 0 0 -6 -3.6M-13 11Q-13 1 -6 0", 3)],
+  hidden: SIGNS.wall,
+};
+
 export function signOf(a: ActionDef): Sign {
   if (a.assist) return "assist";
   if (a.counter) return "counter";
@@ -68,6 +80,7 @@ export function signOf(a: ActionDef): Sign {
   return a.glide ? "leap" : "beam";
 }
 
+export const SKIP: readonly Stroke[] = [solid("M-15 -12L0 0L-15 12Z"), solid("M1 -12L16 0L1 12Z")];
 export const RELOAD: readonly Stroke[] = [line("M11.6 -5.4A12.8 12.8 0 1 0 12.4 3.2", 4.6), solid("M2.6 -8.2L16.4 -14.6L15.4 0.4Z")];
 
 export const strokesFor = (d: ActionDef | MeleeDef): readonly Stroke[] => SIGNS[isMelee(d) ? "slash" : signOf(d)];

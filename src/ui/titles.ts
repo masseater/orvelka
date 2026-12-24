@@ -1,6 +1,7 @@
 import { type Fighter, type World, bySlot, spec } from "../sim/state.ts";
 import type { BattleView } from "../view/battle.ts";
 import { BODY, GOLD, INK, SALT, SIDE, alpha } from "./palette.ts";
+import { SKIP, trace } from "./signs.ts";
 
 export interface Pen {
   readonly g: CanvasRenderingContext2D;
@@ -46,11 +47,11 @@ function caption(pen: Pen, w: World, u: number, heading: Heading | null, vh: num
   const e = stop(u - 12, 13);
   if (u <= 12) return;
   const x = -760 * (1 - e);
-  const y = vh - 168;
-  const note = wide(pen, stage.note, 21, BODY, 600);
-  pen.plate(x - 60, y, note + 176, 62, alpha(INK, 0.93));
-  pen.text(stage.note, x + 56, y + 39, 21, SALT, "left", 600, BODY);
-  bolts(pen.g, [[x + note + 92, y + 16], [x + note + 80, y + 46]], alpha(SALT, 0.4));
+  const y = vh - 176;
+  const kana = wide(pen, stage.kana, 46, BODY, 800);
+  pen.plate(x - 60, y, kana + 196, 78, alpha(INK, 0.93));
+  pen.text(stage.kana, x + 56, y + 55, 46, SALT, "left", 800, BODY);
+  bolts(pen.g, [[x + kana + 110, y + 18], [x + kana + 96, y + 60]], alpha(SALT, 0.4));
   const name = wide(pen, stage.name, 30);
   pen.plate(x - 60, y - 44, name + 146, 44, GOLD);
   pen.text(stage.name, x + 56, y - 11, 30, INK);
@@ -178,9 +179,10 @@ function halt(pen: Pen, t: number, word: string, until: number, vw: number, vh: 
 }
 
 function hint(pen: Pen, vw: number): void {
-  const s = "なにか押すと飛ばす";
+  const s = "飛ばす";
   const w = wide(pen, s, 17, BODY, 600);
-  pen.plate(vw - w - 66, 34, w + 40, 34, alpha(INK, 0.66));
+  pen.plate(vw - w - 98, 34, w + 72, 34, alpha(INK, 0.66));
+  trace(pen.g, SKIP, vw - w - 66, 51, 0.62, SALT);
   pen.text(s, vw - w - 46, 57, 17, SALT, "left", 600, BODY);
 }
 

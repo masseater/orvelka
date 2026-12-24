@@ -4,6 +4,7 @@ import { BURSTS, SYSTEM } from "../tuning.ts";
 import type { Brush } from "./brush.ts";
 import { ALERT, BODY, BURST, GOLD, INK, SALT, SEA, alpha } from "./palette.ts";
 import { LABEL } from "./rack.ts";
+import { STATES, type State, trace } from "./signs.ts";
 
 const X = 40;
 const WIDE = 352;
@@ -45,6 +46,7 @@ export function plimsoll(b: Brush, x: number, y: number, r: number, level: numbe
 
 interface Tag {
   text: string;
+  sign?: State;
   key?: string;
   color: string;
   fill: number;
@@ -90,11 +92,11 @@ export class Hull {
     if (me.burstLeft > 0) {
       if (!me.superUsed) list.push({ text: "覚醒技", key: "A+B+C", color: burst, fill: 1, blink: true });
     } else if (me.ex >= 50) list.push({ text: me.ex >= 100 ? "全覚醒" : "半覚醒", key: "A+B+C", color: burst, fill: 1, blink: true });
-    if (me.yellow > 0 || me.inv > 0) list.push({ text: "無敵", color: GOLD, fill: 1 });
-    if (me.slow > 0) list.push({ text: "足が鈍い", color: ALERT, fill: me.slow / this.mire });
-    if (me.guardBuff > 0) list.push({ text: `与ダメージ +${Math.round(damage.guardBuff * 100)}%`, color: GOLD, fill: me.guardBuff / damage.guardBuffFrames });
-    if (me.st === ST.guard || me.st === ST.guardHit) list.push({ text: "盾", color: SEA, fill: 1 - me.guardDrain / SYSTEM.boost.guardHoldMax, room: 150 });
-    else if (me.guardCool > 0) list.push({ text: "盾 使用不可", color: alpha(SALT, 0.5), fill: 1 - me.guardCool / react.guardCooldown });
+    if (me.yellow > 0 || me.inv > 0) list.push({ text: "無敵", sign: "safe", color: GOLD, fill: 1 });
+    if (me.slow > 0) list.push({ text: "鈍足", sign: "mired", color: ALERT, fill: me.slow / this.mire });
+    if (me.guardBuff > 0) list.push({ text: `+${Math.round(damage.guardBuff * 100)}%`, sign: "might", color: GOLD, fill: me.guardBuff / damage.guardBuffFrames });
+    if (me.st === ST.guard || me.st === ST.guardHit) list.push({ text: "盾", sign: "guard", color: SEA, fill: 1 - me.guardDrain / SYSTEM.boost.guardHoldMax, room: 150 });
+    else if (me.guardCool > 0) list.push({ text: "盾", sign: "worn", color: alpha(SALT, 0.5), fill: 1 - me.guardCool / react.guardCooldown, room: 150 });
     return list;
   }
 
@@ -164,7 +166,7 @@ export class Hull {
   }
 
   private long(t: Tag): number {
-    return Math.max(t.room ?? 0, this.b.wide(t.text, 20, BODY, 800) + 34 + (t.key ? this.b.wide(t.key, 20) + 22 : 0));
+    return Math.max(t.room ?? 0, this.b.wide(t.text, 20, BODY, 800) + 34 + (t.sign ? 28 : 0) + (t.key ? this.b.wide(t.key, 20) + 22 : 0));
   }
 
   private tag(t: Tag, x: number, y: number, w: number): void {
@@ -183,7 +185,10 @@ export class Hull {
     g.fillRect(x, y, (w - key) * Math.max(0, Math.min(1, t.fill)), h);
     g.restore();
     const cut = x + (w - key) * t.fill;
-    const words = (color: string): void => b.text(t.text, x + 12, y + 24, 20, color, "left", 800, BODY);
+    const words = (color: string): void => {
+      if (t.sign) trace(g, STATES[t.sign], x + 22, y + h / 2, 0.68, color);
+      b.text(t.text, x + (t.sign ? 40 : 12), y + 24, 20, color, "left", 800, BODY);
+    };
     b.part(x, y, cut - x, h, () => words(INK));
     b.part(cut, y, w, h, () => words(SALT));
     if (t.key) b.text(t.key, x + word + 30, y + 25, 20, lit ? t.color : SALT);
