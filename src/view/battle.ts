@@ -41,6 +41,7 @@ const RIVAL: Record<string, { keep: number; wash: [number, number, number]; alt:
   skipjack: { keep: 0, wash: [1.5, 0.7, 0.5], alt: [0.14, 0.2, 0.3] },
   outrigger: { keep: 0, wash: [0.6, 0.8, 1.2], alt: [0.7, 0.62, 0.5] },
   capstan: { keep: 0, wash: [0.8, 1.1, 0.8], alt: [0.3, 0.2, 0.14] },
+  davit: { keep: 0, wash: [0.5, 1.5, 1.3], alt: [0.6, 0.12, 0.3] },
 };
 
 const TRIM = { own: 0x8f8f80, foe: 0x7c2c42 };

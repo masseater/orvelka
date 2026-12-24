@@ -43,6 +43,7 @@ export const SIGNS: Record<Sign, readonly Stroke[]> = {
   flare: [line("M-14 13Q-10 -2 4 -6", 3), solid("M7 -15L9 -9L15 -8L10 -4L12 3L6 -1L0 2L2 -4L-3 -8L4 -9Z")],
   pool: [line("M-15 1Q-15 -8 0 -8Q15 -8 15 1Q15 10 0 10Q-15 10 -15 1Z", 3.2), line("M-8 1Q-8 -3 0 -3Q8 -3 8 1", 3)],
   torpedo: [solid("M-9 -4Q-9 -8 -4 -8H7Q14 -6 14 0Q14 6 7 8H-4Q-9 8 -9 4Z"), line("M-14 -8V8", 3.8)],
+  claw: [solid("M-15 9L-9 14L1 5L-5 -1Z"), solid("M-3 -4Q-3 -13 6 -14Q15 -13 14 -4Q13 4 4 5Q-3 4 -3 -4Z"), line("M-15 -2L-9 -8M-7 -12L-4 -15", 3)],
   assist: [line("M-10 14V-13", 3.4), solid("M-8 -13L14 -8L-8 0Z"), line("M-3 9H11M4 2V14", 3.4)],
   swap: [line("M-12 -5H8M12 6H-8", 3.8), solid("M6 -13L15 -5L6 2Z"), solid("M-6 -2L-15 6L-6 13Z")],
   shield: [line("M0 -13L11 -9V1Q10 10 0 14Q-10 10 -11 1V-9Z", 3.8)],

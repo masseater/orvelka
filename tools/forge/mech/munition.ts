@@ -3,6 +3,7 @@ import { BALLAST, castLead } from "./ballast.ts";
 import { BOLLARD, boom, breaker, keg, roamer } from "./bollard.ts";
 import { CAPSTAN, throwGrapnel } from "./capstan.ts";
 import { CUTWATER, dragAnchor, ramShot, sword } from "./cutwater.ts";
+import { DAVIT, flyingFist } from "./davit.ts";
 import { FENDER, thrown } from "./fender.ts";
 import { FID, stitch } from "./fid.ts";
 import { FRESNEL, relay } from "./fresnel.ts";
@@ -48,6 +49,7 @@ const ITEMS: Record<string, Item> = {
   torpedo: [OUTRIGGER, swimmer, 1],
   trap: [OUTRIGGER, dropMine, 1],
   grapnel: [CAPSTAN, throwGrapnel, 1],
+  claw: [DAVIT, flyingFist, 1],
 };
 
 export default function munition(): Blueprint {

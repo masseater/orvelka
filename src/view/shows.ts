@@ -42,7 +42,7 @@ const LAG: Partial<Record<Channel, number>> = {
 
 type Set = (p: Poses) => Record<Exclude<ShowName, "fall">, Show>;
 
-export const CLICK: Record<string, number> = { halyard: 38, cutwater: 36, bollard: 32, kedge: 38, fresnel: 32, fid: 41, sextant: 28, harpoon: 40, fender: 38, foghorn: 48, limpet: 32, semaphore: 42, ballast: 36, skipjack: 40, outrigger: 34, capstan: 40 };
+export const CLICK: Record<string, number> = { halyard: 38, cutwater: 36, bollard: 32, kedge: 38, fresnel: 32, fid: 41, sextant: 28, harpoon: 40, fender: 38, foghorn: 48, limpet: 32, semaphore: 42, ballast: 36, skipjack: 40, outrigger: 34, capstan: 40, davit: 38 };
 
 const topple = (p: Poses): Show => {
   const low = p.kneel.py ?? -4;
@@ -269,6 +269,26 @@ const SHOWS: Record<string, Set> = {
       keys: [
         at(0, { py: -1.8, chestX: 0.2, headX: 0 }), at(24, p.kneel, { py: -4.7, chestX: 0.52, headX: 0.14 }),
         at(44, p.kneel, { py: -4.4, chestX: 0.48, chestY: -0.06, headX: 0.52, headZ: 0.14 }),
+      ],
+    },
+  }),
+  davit: (p) => ({
+    enter: {
+      keys: [
+        at(0, p.kneel), at(10, p.kneel, { py: -4.4, chestX: 0.46 }), at(24, { py: -2, chestX: 0.3, headX: 0.1, ...feet(1.4, 1.4, 1.4, -1, 0.3, 0.5), ...both(-0.6, 0.3, -1.4), ...FISTS }),
+        at(38, { py: -0.5, chestX: -0.24, headX: -0.3, ...feet(1.4, 1.4, 1.4, -1, 0.3, 0.5), ...both(0.2, 1.0, -0.9), ...FISTS }), at(54, { py: -1, yaw: -0.24, chestX: 0.06, headX: -0.16, ...feet(1.4, 1.6, 1.4, -1.2, 0.2, 0.6), ...both(-0.35, 0.6, -1.3), ...FISTS }),
+      ],
+    },
+    win: {
+      keys: [
+        at(0, { py: -1.8, chestX: 0.24, ...both(-0.4, 0.4, -1.2) }), at(14, { py: -1.6, chestX: 0.3, headX: 0.1, ...feet(1.5, 0.7, 1.5, -0.3, 0.4, 0.4), ...both(-1.2, 0.05, -1.8, 0.5), ...FISTS }),
+        at(28, { py: -0.6, chestX: -0.24, headX: -0.32, ...feet(1.5, 0.7, 1.5, -0.3, 0.4, 0.4), ...FLEX, ...FISTS }), at(58, { py: -0.9, chestX: -0.16, headX: -0.26, ...feet(1.5, 0.7, 1.5, -0.3, 0.4, 0.4), ...FLEX, ...FISTS }),
+      ],
+    },
+    lose: {
+      keys: [
+        at(0, { py: -1.4, chestX: 0.24, ...both(-0.2, 0.4, -0.6) }), at(22, p.kneel, { py: -4.2, chestX: 0.5, headX: 0.1, ...both(-0.7, 0.3, -0.3) }),
+        at(44, p.kneel, { py: -4, chestX: 0.44, headX: 0.5, chestY: 0.1, ...both(-0.7, 0.24, -0.2) }),
       ],
     },
   }),

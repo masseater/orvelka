@@ -10,7 +10,7 @@ export default words({
     strong: ["殻は全方向の射撃を弾き、閉じたまま口から撃ち返せる", "砲台と貝が、自分が逃げているあいだも撃つ", "地上を走るあいだは着地をしなくてよい"],
     weak: ["落ちる手が一つもない", "殻は格闘を防げない", "足が全機でいちばん遅い"],
     beats: ["outrigger", "kedge", "bollard", "foghorn"],
-    fears: ["fid", "cutwater", "semaphore", "fresnel", "sextant"],
+    fears: ["fid", "cutwater", "semaphore", "fresnel", "sextant", "davit"],
     partner: "作った場所へ敵を連れてくること",
     unique: "殻を閉じると、その場で砲台になる。撃った弾は炎や貝になって地面に残り、来る道を減らす",
     assist: "呼ばない。据えた砲台がその役をする",

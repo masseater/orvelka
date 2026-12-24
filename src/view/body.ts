@@ -71,6 +71,12 @@ export class Body {
   private readonly ik = { L: legPose(), R: legPose() };
   private readonly fk = { L: legPose(), R: legPose() };
 
+  planted({ x, y, z, yaw }: Base): Matrix4 {
+    const root = this.rig.bones["root"]!;
+    root.updateMatrix();
+    return new Matrix4().makeRotationY(yaw).setPosition(x, y, z).multiply(root.matrix);
+  }
+
   constructor(readonly rig: MechRig, readonly style: Style) {
     const { model } = rig;
     for (const b of model.bones) this.rest[b.name] = new Vector3(...b.at);

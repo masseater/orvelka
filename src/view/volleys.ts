@@ -34,12 +34,12 @@ const ASHEN: V = [0.12, 0.1, 0.09];
 const MOST = 96;
 const STILL = 0.05;
 const SURGE = 2;
-const KEEP: Partial<Record<Look, number>> = { missile: 26, flare: 30, torpedo: 26, lob: 20, tracer: 6, lance: 14, lamp: 34, star: 16 };
+const KEEP: Partial<Record<Look, number>> = { missile: 26, claw: 18, flare: 30, torpedo: 26, lob: 20, tracer: 6, lance: 14, lamp: 34, star: 16 };
 const LONG: Partial<Record<Look, number>> = { beam: 24, lance: 44, tracer: 12, shell: 13, bolt: 20, needle: 10, spear: 16 };
 
 type Trace = readonly [root: number, tip: number, floor: number, alpha: number];
 const TRACE: Partial<Record<Look, Trace>> = {
-  needle: [0, 0.34, 0.8, 0.85], spear: [0, 0.6, 0.8, 0.85], missile: [0.18, 0.5, 0, 0.4], flare: [0, 0.6, 0.7, 0.8], torpedo: [0.18, 0.5, 0, 0.4], stone: [0, 0.7, 0.7, 0.6], beam: [0.05, 0.62, 0.7, 0.8], lance: [0.1, 1.1, 0.7, 0.85], tracer: [0, 0.24, 0.7, 0.75], shell: [0.15, 0.6, 0.8, 0.8], bolt: [0.15, 0.9, 0.8, 0.8], fin: [0.1, 0.55, 0.8, 0.75], lob: [0.1, 0.6, 0.8, 0.75], lamp: [0.15, 1.5, 0.7, 0.62], star: [0, 2.3, 0.7, 0.6],
+  needle: [0, 0.34, 0.8, 0.85], spear: [0, 0.6, 0.8, 0.85], missile: [0.18, 0.5, 0, 0.4], claw: [0.3, 0.7, 0, 0.5], flare: [0, 0.6, 0.7, 0.8], torpedo: [0.18, 0.5, 0, 0.4], stone: [0, 0.7, 0.7, 0.6], beam: [0.05, 0.62, 0.7, 0.8], lance: [0.1, 1.1, 0.7, 0.85], tracer: [0, 0.24, 0.7, 0.75], shell: [0.15, 0.6, 0.8, 0.8], bolt: [0.15, 0.9, 0.8, 0.8], fin: [0.1, 0.55, 0.8, 0.75], lob: [0.1, 0.6, 0.8, 0.75], lamp: [0.15, 1.5, 0.7, 0.62], star: [0, 2.3, 0.7, 0.6],
 };
 
 const FADING = 9;
@@ -256,6 +256,13 @@ export class Volleys {
         }
         if (s.age % 3 === 0) kit.sparks(tip, 1, 0.5, { life: 22, size: 0.1, color: sides.tone(s.team, 4, 0.4) });
         if (s.age % 6 === 0) clouds.add({ at: [tip[0], tip[1] + 0.6, tip[2]], size: 0.8, grow: 0.05, life: 52, tint: [0.72, 0.6, 0.57], alpha: 0.42, vel: [kit.r(0.03), 0.13, kit.r(0.03)], lift: 0.002, from: 5 });
+        return;
+      }
+      case "claw": {
+        const tail: V = [s.x - t.dir.x * 3, s.y - t.dir.y * 3, s.z - t.dir.z * 3];
+        glows.add(GLOW.orb, { at: tail, size: 2.4, color: sides.tone(s.team, 2.8, 0.4), life: 3, alpha: 0.9, hold: 0.8 });
+        glows.add(GLOW.streak, { at: tail, vel: [-t.dir.x * 0.8, -t.dir.y * 0.8, -t.dir.z * 0.8], size: 0.3, color: sides.tone(s.team, 2.2, 0.3), alpha: 0.8, life: 8, drag: 0.94, stretch: 9 });
+        if (s.age % 3 === 0) clouds.add({ at: tail, size: 0.9, grow: 0.06, life: 26, tint: SMOKE, alpha: 0.4, from: 4, drag: 0.9 });
         return;
       }
       case "missile":

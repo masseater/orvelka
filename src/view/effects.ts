@@ -28,7 +28,7 @@ import { FUSE } from "./wreck.ts";
 
 export type { Shake } from "./kit.ts";
 
-export const PAINT: Record<string, V> = { halyard: [0.72, 0.68, 0.6], cutwater: [0.24, 0.05, 0.2], bollard: [0.7, 0.36, 0.06], kedge: [0.05, 0.3, 0.25], fresnel: [0.05, 0.08, 0.22], fid: [0.4, 0.62, 0.72], sextant: [0.36, 0.16, 0.08], harpoon: [0.32, 0.02, 0.05], fender: [0.75, 0.13, 0.01], foghorn: [0.26, 0.31, 0.34], limpet: [0.1, 0.12, 0.03], semaphore: [0.6, 0.58, 0.55], ballast: [0.2, 0.21, 0.24], skipjack: [0.1, 0.3, 0.4], outrigger: [0.5, 0.28, 0.08], capstan: [0.3, 0.24, 0.16] };
+export const PAINT: Record<string, V> = { halyard: [0.72, 0.68, 0.6], cutwater: [0.24, 0.05, 0.2], bollard: [0.7, 0.36, 0.06], kedge: [0.05, 0.3, 0.25], fresnel: [0.05, 0.08, 0.22], fid: [0.4, 0.62, 0.72], sextant: [0.36, 0.16, 0.08], harpoon: [0.32, 0.02, 0.05], fender: [0.75, 0.13, 0.01], foghorn: [0.26, 0.31, 0.34], limpet: [0.1, 0.12, 0.03], semaphore: [0.6, 0.58, 0.55], ballast: [0.2, 0.21, 0.24], skipjack: [0.1, 0.3, 0.4], outrigger: [0.5, 0.28, 0.08], capstan: [0.3, 0.24, 0.16], davit: [0.5, 0.05, 0.18] };
 const SEA: V = lin(0x63c7a6);
 export const BURST_TINT: readonly V[] = [lin(0xff5a26), lin(0x5fd0a8), lin(0xffb01e), lin(0xf2e6ff)];
 
@@ -48,6 +48,7 @@ const MUZZLES: Record<string, string[]> = {
   "ballast.main": ["gunR", "gunL"], "ballast.sub": ["gunR", "gunL"], "ballast.fly.main": ["gunR", "gunL"],
   "skipjack.main": ["lamp"], "skipjack.cs": ["lamp"], "skipjack.fly.main": ["lamp"],
   "outrigger.main": ["gunR", "gunL"], "outrigger.sub": ["tubeR", "tubeL"], "outrigger.spshot.fore": ["gunR", "gunL"], "outrigger.cs": ["gunR", "gunL"], "outrigger.super": ["gunR", "gunL", "chest"], "outrigger.fly.main": ["gunR", "gunL"], "outrigger.fly.sub": ["tubeR", "tubeL"],
+  "davit.main": ["clawR", "clawL"], "davit.sub": ["clawR", "clawL"], "davit.spshot": ["clawR", "clawL"], "davit.spshot.back": ["clawR"], "davit.cs": ["clawL", "clawR", "palmL", "palmR"], "davit.shot": ["clawR", "clawL"],
   "capstan.main": ["gun"], "capstan.cs": ["gun"], "capstan.super": ["gun"], "capstan.fly.main": ["gun"],
 };
 const center = (list: readonly V[]): V => {
@@ -64,11 +65,11 @@ const STEAM: V = [0.95, 0.92, 0.88];
 const MIRE: V = lin(0xf2a900);
 const SLIP: V = lin(0x18b39a);
 const ARMOUR: V = [1.6, 0.98, 0.2];
-const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torpedo", "boat"]);
+const BLAZE = new Set<Look>(["shell", "bolt", "lob", "missile", "flare", "torpedo", "boat", "claw"]);
 const SPENT = 0.24;
 const SLATE: V = lin(0x33415a);
 const BOULDER = 4;
-const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, lob: 1.4, lamp: 1.5, boat: 1.5, star: 1.6 };
+const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6, tracer: 0.6, missile: 0.8, claw: 1.5, lob: 1.4, lamp: 1.5, boat: 1.5, star: 1.6 };
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
 const WAKE = 13;
 const ASTRAY = 9;
@@ -834,6 +835,7 @@ export class Effects {
     }
     if (a.motion.flight.kick.lengthSq()) this.launch(w, f, a.motion.flight.kick);
     if (a.motion.floats) this.part(w, f, a, a.motion.floats);
+    if (a.motion.davits) this.part(w, f, a, { ...a.motion.davits, away: 0 }, ["davit", "crane"]);
     if (f.slow > 0) this.mired(w, f, g);
     if (f.st === ST.rise && f.y - g < 14 && w.frame % 3 === 0) {
       const k = 1 - (f.y - g) / 14;
@@ -883,18 +885,18 @@ export class Effects {
     }
   }
 
-  private part(w: World, f: Fighter, a: Actor, { left, docked, away }: Floats): void {
+  private part(w: World, f: Fighter, a: Actor, { left, docked, away }: Pick<Floats, "left" | "docked" | "away">, [root, arm] = ["elbow", "float"]): void {
     const { kit } = this;
     if (left.length || docked.length) a.place(w, f, 1);
     for (const n of left) {
-      const p = a.point(`@elbow${n}`);
+      const p = a.point(`@${root}${n}`);
       const way: V = [Math.sin(f.yaw + (n === "L" ? 1.2 : -1.2)), 0.35, Math.cos(f.yaw + (n === "L" ? 1.2 : -1.2))];
       kit.sparks(xyz(p), 9, 1.7, { way, spread: 0.6, life: 15, size: 0.13 });
       kit.puffs(xyz(p), 5, { stage: w.stage, size: 1.5, speed: 0.5, up: 0.2, alpha: 0.5, life: 26 });
       kit.quake(p.x, p.y, p.z, 0.3, f.slot);
     }
     for (const n of docked) {
-      const p = a.point(`@float${n}`);
+      const p = a.point(`@${arm}${n}`);
       kit.glows.add(GLOW.star, { at: xyz(p), size: 3.4, color: [7, 5.4, 3], life: 4, hold: 0.5, front: 2 });
       kit.sparks(xyz(p), 12, 1.5, { life: 17, size: 0.14, floor: groundAt(w.stage, p.x, p.z, p.y) });
       kit.quake(p.x, p.y, p.z, 0.45, f.slot);
@@ -1007,7 +1009,9 @@ export class Effects {
     const n = new Vector3();
     a.rig.model.nozzles.forEach((z, i) => {
       const on = z.craft ? share(boat, [0.5, 1]) : 1 - share(boat, [0, 0.6]);
-      const loose = z.craft && z.bone.startsWith("float") ? (a.motion.floats?.thrust(z.bone.endsWith("L") ? "L" : "R") ?? 0) : 0;
+      const { floats, davits } = a.motion, side = z.bone.endsWith("L") ? "L" : "R", crane = z.bone.startsWith("crane");
+      const loose = crane ? davits!.thrust(side) : z.craft && z.bone.startsWith("float") ? (floats?.thrust(side) ?? 0) : 0;
+      if (crane && !loose) return;
       if (f.st === ST.ground && !loose && z.group === "leg") return;
       const k = Math.max(loose, on) * (loose ? 1 : z.group === "sail" ? Math.max(0, heat - 0.25) * Math.min(1, Math.max(0, a.motion.cur.sail) * 1.6) : z.group === "leg" ? Math.max(0, heat - 0.45) * 1.5 : heat);
       if (k < 0.12) return;

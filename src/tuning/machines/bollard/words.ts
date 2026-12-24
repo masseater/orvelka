@@ -10,7 +10,7 @@ export default words({
     strong: ["赤ロックが全機でいちばん長い", "地上を走るあいだは着地をしなくてよい", "機体より太い照射で、着地する場所ごと焼き払える"],
     weak: ["落ちる手が一つもない。飛んだら着地を必ず見られる", "空での動きが遅い", "懐に入られると足元臼砲しかない"],
     beats: ["outrigger", "kedge"],
-    fears: ["limpet", "sextant", "skipjack"],
+    fears: ["limpet", "sextant", "skipjack", "davit"],
     partner: "前へ出て、敵の目を引きつけること",
     unique: "地走機。防材をまとうと、射撃を200まで受け止めながら撃ち合える。相方にも貸せる",
     assist: "呼ばない。自分が相方を後ろから撃って助ける側",

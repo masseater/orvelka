@@ -12,7 +12,7 @@ const Span = Schema.Struct({ from: Frame, to: Frame }).annotate({ identifier: "S
 const Launch = Schema.Tuple([num, num]).annotate({ identifier: "Launch", description: "押す速さ。前、上" });
 const oneOf = <const L extends readonly string[]>(...names: L): Schema.Literals<L> => Schema.Literals(names).annotate({ expected: `${names.join("、")} のどれか` });
 const Hit = oneOf("stagger", "knock", "hard", "bounce", "stun", "pull").annotate({ identifier: "Hit" });
-const Look = oneOf("beam", "bolt", "lance", "shell", "tracer", "missile", "lob", "mine", "hook", "blade", "fin", "wall", "drone", "laser", "lens", "dart", "needle", "spear", "buoy", "wave", "fog", "barnacle", "stone", "flare", "torpedo", "pool", "surf", "lamp", "pulse", "blaze", "boat", "star", "net").annotate({ identifier: "Look" });
+const Look = oneOf("beam", "bolt", "lance", "shell", "tracer", "missile", "lob", "mine", "hook", "blade", "fin", "wall", "drone", "laser", "lens", "dart", "needle", "spear", "buoy", "wave", "fog", "barnacle", "stone", "flare", "torpedo", "pool", "surf", "lamp", "pulse", "blaze", "boat", "star", "net", "claw").annotate({ identifier: "Look" });
 const Grip = Schema.Struct({ how: oneOf("lift", "skewer", "drag", "grab"), at: V3 }).annotate({ identifier: "Grip", description: "つかんで運ぶ。at は自分から見た相手の位置" });
 export const Button = oneOf("main", "sub", "spShot", "spMelee", "melee");
 export const Lever = oneOf("fore", "side", "back");

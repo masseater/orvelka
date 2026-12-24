@@ -33,7 +33,7 @@ export interface Grip {
 }
 export type Look =
   | "beam" | "bolt" | "lance" | "shell" | "tracer" | "missile" | "lob" | "mine" | "hook" | "blade" | "fin" | "wall" | "drone" | "laser"
-  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool" | "surf" | "lamp" | "pulse" | "blaze" | "boat" | "star" | "net";
+  | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool" | "surf" | "lamp" | "pulse" | "blaze" | "boat" | "star" | "net" | "claw";
 
 export interface Phase {
   from: number;

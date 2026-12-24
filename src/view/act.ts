@@ -258,6 +258,14 @@ export const ACTS: Record<string, Act> = {
   "harpoon.spmelee.b": { ready: { ...lean(-0.2, 0.2), ...arms([-1.35, 0.1, -0.35], [-1.5, 0.1, -0.15]), rg: 1.2, lg: 1.2 }, fire: { ...lean(-0.45, -0.4), pitch: -0.14, ...arms([0.5, 0.3, -1.6], [0.3, 0.45, -1.7]), rg: 1.2, lg: 1.2 }, legs: "charge", loose: true },
   "harpoon.cs": { ready: { ...lean(0.75), headX: -0.55, ...arms([0.4, 0.45, -0.95], [0.4, 0.5, -0.95]) }, kick: 1.1, legs: "kneel", shake: 0.9 },
 
+  "davit.main": { ready: { ...lean(-0.1, -0.55), pitch: -0.04, ...arms([0.35, 0.5, -1.4], [-0.9, 0.3, -1.2]) }, fire: { ...lean(0.42, 0.4), pitch: 0.16, headX: -0.4, ...arms([-1.35, 0.25, -0.2], [0.5, 0.6, -1.1]) }, kick: 1.7, legs: "charge" },
+  "davit.shot": { ready: { ...lean(0.3), headX: -0.2, ...arms([-1.2, 0.2, -1.4, 0.2], [-1.2, 0.2, -1.4, -0.2]) }, fire: { ...lean(-0.05), ...arms([-1.5, 0.12, -0.15], [-1.5, 0.12, -0.15]), rg: -0.3, lg: -0.3 }, kick: 1.9, legs: "charge" },
+  "davit.sub": { ready: { ...lean(0.5), ...arms([-0.9, 0.05, -1.6, 0.5], [-0.9, 0.05, -1.6, -0.5]) }, fire: { ...lean(-0.3), headX: -0.1, ...arms([-0.9, 1.3, -0.2], [-0.9, 1.3, -0.2]), rg: -0.2, lg: -0.2 }, legs: "wide" },
+  "davit.spshot": { ready: { ...lean(0.4), ...arms([0.3, 0.4, -1.5], [0.3, 0.4, -1.5]) }, fire: { ...lean(-0.4), headX: -0.3, ...arms([-2.2, 0.9, -0.3], [-2.2, 0.9, -0.3]), rg: -0.2, lg: -0.2 }, legs: "brace" },
+  "davit.spshot.back": { ready: { ...lean(0.1, -0.8), ...arms([0.6, 0.6, -1.2], [-0.8, 0.3, -1.4]) }, fire: { ...lean(0.35, 0.6), headX: -0.3, ...arms([-1.4, 0.2, -0.1], [0.6, 0.6, -0.9]), rg: -0.3 }, kick: 1.2, legs: "charge" },
+  "davit.cs": { ready: { ...lean(0.35), headX: -0.3, ...arms([0.2, 0.35, -1.9], [0.2, 0.35, -1.9]) }, fire: { ...lean(-0.05), headX: -0.1, ...arms([-1.55, 0.1, -0.08], [-1.55, 0.1, -0.08]), rg: -0.35, lg: -0.35 }, kick: 2.4, legs: "wide" },
+  "davit.super": { ready: { ...lean(-0.3), headX: -0.15, ...arms([-1.3, 1.25, -1.1], [-1.3, 1.25, -1.1]), rg: 1.1, lg: 1.1 }, fire: { ...lean(0.35), headX: -0.4, ...arms([-1.5, 0.6, -0.3], [-1.5, 0.6, -0.3]), rg: 1.1, lg: 1.1 }, kick: 1.2, legs: "wide" },
+
   "fender.main": { ready: { rx: -0.4, rz: 0.45, re: -1.4 }, aim: "L", lead: -0.5, kick: 1.7, legs: "none" },
   "fender.sub": {
     ready: { ...lean(0.55), ...arms([-1.0, 0.02, -1.6, 0.55], [-1.0, 0.02, -1.6, -0.55]) },

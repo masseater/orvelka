@@ -355,6 +355,25 @@ export const STRIKES: Record<string, readonly Strike[]> = {
     on(BASE.kabuto, { ...TWO, both: wide, wind: { ...twist(-0.2, -0.95), pitch: -0.12, headX: -0.4, ...feet(1.3, 1.2, 1.3, -1.8, 0.2, 0.4, 0.1), py: -0.6 }, hit: { ...lunge("L", 4.2, 4.0, 4.2, 1.8), pitch: 0.34 }, arc: { ...CHOP, edge: [-1.5, 0.12] } }),
   ],
   "harpoon.d": [on(spear("L", 0, [0, 0, 1]), { swing: 6, hit: { pitch: 0.5, pz: 2.0 } })],
+  "davit.n": [
+    on(FIST.straight, { swing: 4, both: wide }), on(FIST.hook, { swing: 4, both: wide }), on(mirrored(FIST.hook), { swing: 4, both: wide }),
+    on(FIST.upper, { swing: 4 }), on(FIST.hammer, { swing: 4, both: GLOVE, wind: { ...armL([-2.9, 0.25, -0.7]) }, hit: { ...twist(0, 1.15), ...armL([-0.9, 0.05, -0.1, -0.2]) } }),
+  ],
+  "davit.f": [on(FIST.straight, { swing: 4, both: wide }), on(FIST.shove, { swing: 4, both: GLOVE }), on(FIST.shove, { both: wide, hit: { pz: 2.4, pitch: 0.44 } })],
+  "davit.s": [on(FIST.whirl, { swing: 4 }), on(mirrored(FIST.straight), { swing: 4 }), on(FIST.swat, { swing: 4, both: GLOVE }), on(FIST.hammer, { swing: 4 }), on(FIST.tackle, { both: wide })],
+  "davit.d": [on(FIST.shove, { both: wide, hit: { pitch: 0.7, py: -2.2 } })],
+  "davit.rush": [
+    on(FIST.hook, { swing: 4, both: GLOVE }), on(FIST.straight, { swing: 4, both: GLOVE, hit: { ...twist(1.2, 0.2), pitch: 0.7 } }), on(FIST.upper, { swing: 4, both: GLOVE }), on(FIST.whirl, { swing: 4 }),
+    on(mirrored(FIST.straight), { swing: 4, both: GLOVE }), on(FIST.hammer, { swing: 4, both: GLOVE }), on(FIST.shove, { both: wide, hit: { ...lunge("L", 4.2, 4.0, 3.4, 1.8), pitch: 0.5 } }),
+  ],
+  "davit.lift": [on(FIST.upper, { hit: { ...armL([-2.55, 0.1, -0.7]), py: 0.6 } })],
+  "davit.drag": [on(FIST.tackle, { both: wide })],
+  "davit.slam": [
+    on(FIST.shove, { both: wide }), on(FIST.shove, {
+      both: { ...wide, ...GLOVE, ...twist(0, -0.16), pitch: 0.04, headX: -0.1, pz: -0.4, ...armR([-1.7, 0.06, -0.12]), ...armL([-1.7, 0.06, -0.12]) },
+    }),
+    on(FIST.hammer, { wind: { ...twist(0, -1.0), pitch: -0.2, py: 0.6, ...armR([-2.95, 0.12, -0.6]), ...armL([-2.95, 0.12, -0.6]) }, hit: { ...twist(0, 1.25), pitch: 0.42, py: -4.2, ...armR([-0.75, 0.05, -0.12]), ...armL([-0.75, 0.05, -0.12]) } }),
+  ],
   "fender.n": [on(FIST.hook, { swing: 4 }), on(FIST.straight, { swing: 4, both: wide, arc: {} }), on(FIST.upper, {})],
   "fender.f": [on(FIST.shove, { both: wide })],
   "fender.s": [on(FIST.hook, { swing: 4, both: wide, hit: { ...twist(-1.15, 0.3, 0.25), ...armL([-1.4, 0.2, -0.5, -0.7]) } }), FIST.whirl],
@@ -561,6 +580,9 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
   "harpoon.super": { strike: on(BASE.kabuto, { ...TWO, both: wide, wind: { ...twist(-0.3, -1.0), ...legs([1.1, 1.7, 0.5], [0.6, 1.8, 0.8]) }, hit: { py: -4.6, pz: 1.4 }, arc: { ...CHOP, edge: [-2.0, 0.4] } }) },
   "harpoon.sub.a": { strike: on(BASE.dou, { ...TWO, both: wide, turns: 1, arc: { tilt: 0.12, ...STAFF }, hit: { py: -3.6 } }) },
   "fid.drop": { strike: on(BASE.kabuto, { flip: 1, swing: 4, wind: { py: 0.4 }, hit: { py: -4.4, pz: 1.6, ...armL([1.2, 0.8, -0.2]) } }) },
+  "davit.spmelee": { strike: on(FIST.shove, { both: wide, hit: { pitch: 0.55, py: -2.6 } }) },
+  "davit.spmelee.side": { strike: on(FIST.whirl, { both: wide, turns: 3 }) },
+  "davit.b": { strike: on(FIST.hammer, { leap: true, wind: { ...armL([-2.9, 0.25, -0.7]) }, hit: { ...twist(0, 1.2), py: -4.4, ...armL([-0.9, 0.05, -0.1, -0.2]) } }) },
   "fender.spmelee.fore": { strike: on(FIST.tackle, { both: wide, hit: { pitch: 0.6, py: -2.4 } }) },
   "fender.bound": {
     strike: on(FIST.stomp, {

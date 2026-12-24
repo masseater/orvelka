@@ -5,7 +5,7 @@
 - 値の意味と書き方は [definitions.md](definitions.md)
 - 総当たりで測った勝率は [results.md](results.md)
 
-## 16機の比較
+## 17機の比較
 
 | 機体 | コスト | 種別 | 役割 | 得意な距離(m) | 耐久 | ダッシュ | 赤ロック(m) | 格闘が届く距離(m) N / 前 / 横 | 着地をごまかせる技 | 呼ぶ支援機 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -25,6 +25,7 @@
 | SKIPJACK | 2500 | 万能機 | 変則機動・水切り | 48〜104 | 600 | 7 | 176 | 61 / 72 / 56 | 水切り石、大石、潮だまり、水切り | なし |
 | OUTRIGGER | 2000 | 射撃寄り万能機 | 砲撃・張り出し射撃 | 102〜178 | 670 | 6 | 225 | 53 / 60 / 52 | 短魚雷、浮き送り、挟み照射、腕木払い、挟み砲 | なし |
 | CAPSTAN | 3000 | 射撃寄り万能機 | 重射撃・巻き上げ | 108〜184 | 790 | 8 | 225 | 54 / 59 / 52 | 巻き込み、絡め綱、逆巻き、芯抜き | なし |
+| DAVIT | 2500 | 格闘寄り万能機 | 格闘・分離腕 | 44〜98 | 690 | 8 | 156 | 72 / 82 / 64 | 挟み取り、離れ掌砲、手繰り、四つ押し、大車輪 | なし |
 
 着地をごまかせる技は、足の止まらない射撃へつないで、撃ちながら落ちられるもの。
 
@@ -45,6 +46,7 @@
 | --- | --- | --- | --- |
 | FENDER | 防舷突進 | 挟み浮輪、待ち浮輪 | 挟み浮輪、大浮輪 |
 | SEMAPHORE | 旗先導 | 突撃の合図、盾の合図、信号弾、旗先導 | 砲撃の合図、突撃の合図、盾の合図、信号弾、補給の合図、旗先導、一斉砲撃 |
+| DAVIT | 四つ押し | 挟み取り、離れ掌砲 | 挟み取り、離れ掌砲、手繰り、四つ押し、大車輪 |
 
 ### 万能機
 
@@ -118,6 +120,7 @@
 | OUTRIGGER(張り出し) | 29 | 2.8 | 99 | 20 | 38 / 32 | 47 | 58 | 112 | 56 |
 | CAPSTAN | 26 | 2.0 | 120 | 42 | 46 / 31 | 47 | 86 | 140 | 37 |
 | CAPSTAN(逆巻き) | 43 | 1.8 | 91 | 64 | 51 / 31 | 53 | 86 | 168 | 38 |
+| DAVIT | 38 | 2.4 | 72 | 40 | 43 / 27 | 53 | 72 | 156 | 55 |
 
 - どの2機を比べても、このうち4つ以上が15%を超えて違う。`tests/gait.test.ts` が確かめる
 - 上がり続けられる時間、ダッシュを続けられる時間、着地の硬直は全機同じ
@@ -135,20 +138,21 @@
 | --- | --- | --- |
 | HALYARD | SKIPJACK | FID |
 | CUTWATER | SEMAPHORE、FID、LIMPET、SKIPJACK | KEDGE、FENDER、BALLAST |
-| BOLLARD | OUTRIGGER、KEDGE | LIMPET、SEXTANT、SKIPJACK |
-| KEDGE | CUTWATER、FID、FENDER、HARPOON | FRESNEL、LIMPET、CAPSTAN、BOLLARD、OUTRIGGER |
+| BOLLARD | OUTRIGGER、KEDGE | LIMPET、SEXTANT、SKIPJACK、DAVIT |
+| KEDGE | CUTWATER、FID、FENDER、HARPOON、DAVIT | FRESNEL、LIMPET、CAPSTAN、BOLLARD、OUTRIGGER |
 | FRESNEL | KEDGE、FOGHORN、LIMPET | SKIPJACK、FID、CAPSTAN |
 | FID | LIMPET、FRESNEL、SEMAPHORE、HALYARD | KEDGE、CUTWATER、FENDER、HARPOON、BALLAST |
 | SEXTANT | BOLLARD、LIMPET | HARPOON |
 | HARPOON | FID、SEXTANT | KEDGE |
 | FENDER | SKIPJACK、FID、CUTWATER | KEDGE、FOGHORN |
 | FOGHORN | FENDER | FRESNEL、LIMPET |
-| LIMPET | OUTRIGGER、KEDGE、BOLLARD、FOGHORN | FID、CUTWATER、SEMAPHORE、FRESNEL、SEXTANT |
+| LIMPET | OUTRIGGER、KEDGE、BOLLARD、FOGHORN | FID、CUTWATER、SEMAPHORE、FRESNEL、SEXTANT、DAVIT |
 | SEMAPHORE | LIMPET | CUTWATER、FID |
-| BALLAST | SKIPJACK、CUTWATER、FID | CAPSTAN |
+| BALLAST | SKIPJACK、CUTWATER、FID、DAVIT | CAPSTAN |
 | SKIPJACK | FRESNEL、BOLLARD、CAPSTAN | FENDER、BALLAST、OUTRIGGER、CUTWATER、HALYARD |
 | OUTRIGGER | SKIPJACK、KEDGE | LIMPET、BOLLARD |
 | CAPSTAN | KEDGE、FRESNEL、BALLAST | SKIPJACK |
+| DAVIT | BOLLARD、LIMPET | KEDGE、BALLAST |
 
 ## HALYARD
 
@@ -758,3 +762,41 @@
 | 空回し | N格、横格 | ↑B | 当たったあと | 251 | 4本の棒で打ち据え続け、最後に突き飛ばす |
 | 巻き上げ | N格、横格 | ↓B | 当たったあと | 132 | 棒を引っかけて真上へ巻き上げる |
 | 砲口当て | N格、横格 | A | 当たったあと | 176 | 大砲を押し当てて撃つ。すぐ終わる強制ダウン |
+
+## DAVIT
+
+背中の大きな腕を切り離して、横と背後から先に触らせ、止まった相手を4本の腕で殴り切る。
+
+- 動き: 重い体を長いダッシュで運ぶ。小回りは利かず、上昇も鈍いが、離すとすぐ踏みとどまる
+- 強み: 腕が飛んで回り込むので、死角から攻められる。挟み取りで止めれば、離れた所から格闘が入る。出し切った格闘の威力が高い
+- 弱み: 主射は3発だけで、撃ち合いが続かない。小回りが利かず、横へ動く相手を追いにくい。腕が戻るまで攻め手が減る
+- ほかにない仕組み: 背中の2本の腕が体から離れて飛び、つかみ、撃ち、また戻ってくる
+- 相方に求めること: 敵の足を止めて、腕が届く時間を作ること
+- アシスト: 呼ばない。離した腕が2機ぶん働く
+
+| 技 | 入力 | 使いどころ | 距離(m) | 弾 | つながる先 |
+| --- | --- | --- | --- | --- | --- |
+| 飛び拳 | A | 牽制 | 16〜156 | 3発、2.2秒で1発、格闘を当てると1発 | 撃ってから 挟み取り、離れ掌砲、四つ押し、格闘 |
+| 挟み取り | A+B | 牽制 | 24〜150 | 1発、6.3秒で全部 | 撃ってから 飛び拳、離れ掌砲、四つ押し、格闘 |
+| 離れ掌砲 | A+C | 牽制 | 30〜156 | 1発、9.3秒で全部 | 撃ってから 挟み取り、四つ押し、飛び拳、格闘 |
+| 手繰り | ↓A+C | 近づく | 30〜130 | 離れ掌砲と共用 | 撃ってから 挟み取り、四つ押し、飛び拳、格闘 |
+| 四つ押し | B+C | 近づく | 20〜104 | 1発、6.3秒で全部 | 撃ってから 飛び拳、挟み取り |
+| 大車輪 | ←→B+C | 近づく敵を止める | 0〜20 | 四つ押しと共用 | 撃ってから 飛び拳、挟み取り |
+| 四掌砲 | A長押し | 着地を撃つ | 30〜170 |  | 撃ってから 挟み取り、四つ押し、格闘 |
+| 千手降ろし | 覚醒中にA+B+C | 決め手 |  |  |  |
+
+| 格闘 | 入力 | 段 | 出だし(F) | 威力 |
+| --- | --- | --- | --- | --- |
+| 渡り打ち 五段 | B | 5 | 11 | 217 |
+| 突っ張り 三段 | ↑B | 3 | 10 | 157 |
+| 腕回し 五段 | ←→B | 5 | 13 | 217 |
+| 抱え落とし | ↓B | 1 | 16 | 88 |
+| 抱え走り | ダッシュ中B | 1 | 14 | 78 |
+
+| 派生技 | 元の技 | 押すボタン | 押せる間 | 威力 | 動き |
+| --- | --- | --- | --- | --- | --- |
+| 渡り殴り | N格、横格 | ↑B | 当たったあと | 242 | 殴っては反対側へ回り、下から突き上げ、空中で挟み、地面へ叩き落として押し切る |
+| 吊り上げ | N格、横格 | ↓B | 当たったあと | 121 | 4本の腕で真上へ放り上げる |
+| 抱え抜け | N格、横格 | ←→B | 当たったあと | 122 | すれ違いざまに背中の腕で引っかけて抜ける |
+| 釣瓶打ち | N格、横格 | B+C | 当たったあと | 239 | つかんで上の腕で殴り続け、両拳で打ち飛ばす。いちばん重いが、終わるまで動けない |
+| 掌撃ち | N格、横格 | A | 当たったあと | 148 | 上の腕で押さえて撃つ。すぐ終わる強制ダウン |

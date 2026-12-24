@@ -9,7 +9,7 @@ export default words({
     gait: "小さく曲がり、離せばその場で止まる。投錨では一歩が短く、重くなる",
     strong: ["攻撃を受けている相方を引き抜ける", "寄る相手を、曳航の連射と投錨の散弾で止められる", "投錨の長砲は全機の主射でいちばん速い"],
     weak: ["投錨の主射は足が止まり、遠くから撃つ相手に狙われる", "落ちるには換装で曳航へ戻るしかなく、その間は無防備", "耐久が低い"],
-    beats: ["cutwater", "fid", "fender", "harpoon"],
+    beats: ["cutwater", "fid", "fender", "harpoon", "davit"],
     fears: ["fresnel", "limpet", "capstan", "bollard", "outrigger"],
     partner: "前で戦い続けること。捕まったら引き抜く",
     unique: "曳航(連射と機雷、よく動く)と投錨(長砲と散弾、足が止まる)を切り替える",

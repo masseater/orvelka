@@ -245,9 +245,7 @@ export class Floats implements Reacher {
 
   seat(base: Base): void {
     if (!this.away) return;
-    const root = this.body.rig.bones["root"]!;
-    root.updateMatrix();
-    const world = new Matrix4().makeRotationY(base.yaw).setPosition(base.x, base.y, base.z).multiply(root.matrix);
+    const world = this.body.planted(base);
     for (const x of this.list) {
       if (!x.k) continue;
       const arm = world.clone().multiply(chain(x.arm, new Matrix4()));

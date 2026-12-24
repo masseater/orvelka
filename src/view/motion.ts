@@ -12,6 +12,7 @@ import { type Deed, type Grip, type Hands, type Meet, carryHold, perform } from 
 import { Drape } from "./drape.ts";
 import { Dress } from "./dress.ts";
 import { Flight } from "./flight.ts";
+import { Davits } from "./davits.ts";
 import { Floats } from "./floats.ts";
 import { Feet, type FootMark, type Footing, type Rest } from "./foot.ts";
 import { Tow, hauled } from "./haul.ts";
@@ -133,6 +134,7 @@ export class Motion {
   readonly helm: Helm | null;
   readonly lead: Lead | null;
   readonly floats: Floats | null;
+  readonly davits: Davits | null;
   readonly grown: Reacher | null;
   private readonly list: Bone[];
   private readonly dress: Dress;
@@ -215,6 +217,7 @@ export class Motion {
     this.helm = rig.model.craft ? new Helm(rig.model, this.style.heavy) : null;
     this.lead = rig.bones["weightA"] ? new Lead(this.body) : null;
     this.floats = rig.bones["floatL"] ? new Floats(this.body) : null;
+    this.davits = rig.bones["davitL"] ? new Davits(this.body) : null;
     this.grown = this.lead ?? this.floats;
     this.list = rig.model.bones.map((b) => rig.bones[b.name]!);
     this.dress = new Dress(this.body, seed);
@@ -350,6 +353,7 @@ export class Motion {
     if (jumped) this.lead?.reset();
     this.lead?.tick(f, deed?.heft, still);
     this.floats?.tick(w, f, deed?.heft, { ahead, heat: this.p.heat }, still, jumped);
+    this.davits?.tick(w, f, { show: this.show, limp: plan.limp, mark: prey.mark, ahead, heat: this.p.heat }, still, jumped);
     for (const n of this.floats?.docked ?? []) this.kick(n === "R" ? "rz" : "lz", -7);
     for (const n of this.floats?.left ?? []) this.kick(n === "R" ? "rz" : "lz", 9);
     const touched = f.grounded === 1 && !this.grounded && !jumped;
@@ -820,6 +824,8 @@ export class Motion {
       this.unship();
       this.lead?.seat(floor);
       this.floats?.seat(this.now);
+      this.davits?.pose(floor);
+      this.davits?.seat(this.now);
     }
     if (this.folded) {
       this.floats?.cast();

@@ -3,6 +3,7 @@ import { ballast } from "./machines/ballast/index.ts";
 import { bollard } from "./machines/bollard/index.ts";
 import { capstan } from "./machines/capstan/index.ts";
 import { cutwater } from "./machines/cutwater/index.ts";
+import { davit } from "./machines/davit/index.ts";
 import { fender } from "./machines/fender/index.ts";
 import { fid } from "./machines/fid/index.ts";
 import { foghorn } from "./machines/foghorn/index.ts";
@@ -16,7 +17,7 @@ import { semaphore } from "./machines/semaphore/index.ts";
 import { sextant } from "./machines/sextant/index.ts";
 import { skipjack } from "./machines/skipjack/index.ts";
 
-export const MACHINES: readonly MachineSpec[] = [halyard, cutwater, bollard, kedge, fresnel, fid, sextant, harpoon, fender, foghorn, limpet, semaphore, ballast, skipjack, outrigger, capstan];
+export const MACHINES: readonly MachineSpec[] = [halyard, cutwater, bollard, kedge, fresnel, fid, sextant, harpoon, fender, foghorn, limpet, semaphore, ballast, skipjack, outrigger, capstan, davit];
 
 export interface Fork extends Branch {
   key: MoveKey;
