@@ -48,9 +48,9 @@ function cut(n, seconds, from = [0, 1, 2, 3, 4]) {
 
 const sunder = (n) => strait.stdin.write(`sunder ${n}\n`);
 
-async function fleetOf(opened) {
+async function fleetOf(opened, rush = 2) {
   const harbor = new Harbor();
-  if (!strait) return { opened, harbor, rush: 2 };
+  if (!strait) return { opened, harbor, rush };
   const { urls } = await harbor.moor(8);
   return { opened, harbor, rush: 1, route: ["**/src/net/relays.ts*", (r) => r.fulfill({ contentType: "text/javascript", body: `export const RELAYS = ${JSON.stringify(urls)};` })] };
 }
@@ -285,8 +285,8 @@ const join = async (fleet, name, hash, more) => enter(await sail(fleet, name, { 
 
 const crewed = (t, n) => t.until((k) => window.orvelka.shell.party.room.table.members.length === k, n);
 
-async function gather(opened, guests, more) {
-  const fleet = await fleetOf(opened);
+async function gather(opened, guests, more, rush) {
+  const fleet = await fleetOf(opened, rush);
   const a = await found(fleet, "ミナミ", more);
   const rest = await Promise.all(guests.map((name) => join(fleet, name, a.hash, more)));
   await crewed(a, guests.length + 1);
@@ -340,13 +340,12 @@ async function gauged(ships) {
 async function agree(ships) {
   const now = await Promise.all(ships.map((t) => t.page.evaluate(() => window.orvelka.shell.party.room.bout.phase(performance.now()))));
   const at = Math.ceil(Math.max(...now) / 60 + 10) * 60;
-  const all = await Promise.all(ships.map(async (t) => {
-    await t.until((f) => window.orvelka.shell.party.room.bout.timeline.hashes.has(f), at);
-    return t.page.evaluate((f) => {
-      const { timeline, mended } = window.orvelka.shell.party.room.bout;
-      return [mended, timeline.hashes.get(f)].join();
-    }, at);
-  }));
+  await Promise.all(ships.map((t) => t.until((f) => window.orvelka.match.ended || window.orvelka.shell.party.room.bout.timeline.hashes.has(f), at)));
+  if (await ships[0].page.evaluate(() => !!window.orvelka.match.ended)) return same(ships);
+  const all = await Promise.all(ships.map((t) => t.page.evaluate((f) => {
+    const { timeline, mended } = window.orvelka.shell.party.room.bout;
+    return [mended, timeline.hashes.get(f)].join();
+  }, at)));
   must(all.every((v) => v === `0,${all[0].split(",")[1]}`), `${at}Fの状態が違う ${all.join(" / ")}`);
   return `${at}Fの状態が${ships.length}人で一致`;
 }
@@ -413,7 +412,7 @@ const scenes = {
     return `${end}、次の試合は${Math.round((Date.now() - from) / 1000)}秒で始まる`;
   },
   async cut(opened) {
-    const { ships: [a, b, c] } = await gather(opened, ["カワセミ", "ツバメ"], TOUGH);
+    const { ships: [a, b, c] } = await gather(opened, ["カワセミ", "ツバメ"], TOUGH, 1);
     await calm(a);
     await sortie([a, b, c]);
     for (const t of [a, b, c]) await t.bot("dodge");
