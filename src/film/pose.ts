@@ -1,11 +1,15 @@
+import { Vector3 } from "three/webgpu";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type SimEvent, type World, bySlot, spec } from "../sim/state.ts";
+import type { MechRig } from "../view/rig.ts";
 import { CLICK, type Playing } from "../view/shows.ts";
 import { HERO, type Spot } from "./bout.ts";
 import { ENTER } from "./edit.ts";
-import type { Size, View } from "./lens.ts";
+import { type Size, type Vec, type View, onScreen } from "./lens.ts";
 
 const KNEEL = 12;
+const EDGE = 0.94;
+const ROOMIEST = 1.5;
 const RAD = Math.PI / 180;
 const descent = (s: number): number => (s > 0 ? 1.5 * s + 0.03 * s * s : 0);
 const clamp = (x: number): number => Math.min(1, Math.max(0, x));
@@ -57,12 +61,29 @@ const round = ({ x, z }: Spot, floor: number, yaw: number, far: number, high: nu
   return { eye: [x + s * far + ox, floor + high, z + k * far + oz], look: [x + ox, floor + look, z + oz], fov };
 };
 
-export function watchFall(w: World, spot: Spot, t: number, beat: number, side: number, { tall }: Size): View {
+export function outlineOf({ model, mesh: { joints } }: MechRig): Vec[] {
+  const far = model.levels.at(-1)!;
+  const [at, bone] = [far.getAttribute("position"), far.getAttribute("skinIndex")];
+  const moved = joints.bones.map((b, i) => b.matrixWorld.clone().multiply(joints.rest[i]!));
+  return Array.from({ length: at.count }, (_, i) => new Vector3().fromBufferAttribute(at, i).applyMatrix4(moved[bone.getX(i)]!).toArray());
+}
+
+export function roomFor(outline: readonly Vec[], from: (room: number) => View): number {
+  const held = (view: View): boolean => outline.every((p) => {
+    const { x, y } = onScreen(view, ...p);
+    return Math.abs(x) < EDGE && y < EDGE;
+  });
+  let room = 1;
+  while (room < ROOMIEST && !held(from(room))) room += 0.02;
+  return room;
+}
+
+export function watchFall(w: World, spot: Spot, t: number, beat: number, side: number, { tall }: Size, room: number): View {
   const s = landing(beat) - t;
   const floor = groundAt(w.stage, spot.x, spot.z, 60);
   const k = out((t - landing(beat)) / 150);
-  const far = mix(tall * 2.5, tall * 2.05, k);
-  return round(spot, floor, spot.yaw + side * mix(0.5, 0.3, k), far, tall * 0.16, tall * 0.5 + Math.min(70, descent(s) * 0.92), 40, 0.4);
+  const far = tall * mix(2.5, 2.05, k) * room;
+  return round(spot, floor, spot.yaw + side * mix(0.5, 0.3, k), far, tall * 0.16, tall * 0.5 * room + Math.min(70, descent(s) * 0.92), 40, 0.4);
 }
 
 export function watchFace(w: World, spot: Spot, t: number, long: number, nth: number, side: number, { tall }: Size, head: readonly [number, number, number]): View {
@@ -77,9 +98,9 @@ export function watchFace(w: World, spot: Spot, t: number, long: number, nth: nu
   return round(spot, floor, spot.yaw - side * mix(0.62, 0.42, k), tall * 1.15, tall * 0.34, tall * mix(0.4, 0.82, out(t / long)), 36);
 }
 
-export function watchLast(w: World, spot: Spot, t: number, long: number, side: number, { tall }: Size): View {
+export function watchLast(w: World, spot: Spot, t: number, long: number, side: number, { tall }: Size, room: number): View {
   const floor = groundAt(w.stage, spot.x, spot.z, 60);
   const k = out(t / 60);
   const drift = clamp(t / long);
-  return round(spot, floor, spot.yaw - side * mix(0.7, 0.34 - 0.1 * drift, k), tall * mix(1.35, 2.1, k), tall * 0.24, tall * 0.52, 40, mix(0.1, 0.4, k));
+  return round(spot, floor, spot.yaw - side * mix(0.7, 0.34 - 0.1 * drift, k), tall * mix(1.35, 2.1, k) * room, tall * 0.24, tall * 0.52 * room, 40, mix(0.1, 0.4, k));
 }

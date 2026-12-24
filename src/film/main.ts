@@ -87,6 +87,7 @@ async function shoot(): Promise<void> {
     if (i % look) continue;
     await new Promise(requestAnimationFrame);
     reel.draw(i);
+    if (reel.view.cutin.on) reel.draw(i);
     keep(i);
   }
   else show(Object.assign(document.createElement("video"), { src: hand(await record(reel, tune, scores, keep), `${id}.mp4`), controls: true, muted: true, autoplay: true, loop: true }));

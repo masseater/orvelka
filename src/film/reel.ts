@@ -9,8 +9,11 @@ import { STAGES } from "../sim/stage.ts";
 import { ST, type World, bySlot } from "../sim/state.ts";
 import { cloneWorld, stepWorld } from "../sim/world.ts";
 import { MACHINES } from "../tuning.ts";
+import { Brush } from "../ui/brush.ts";
 import { Hud } from "../ui/hud.ts";
+import { proclaim } from "../ui/proclaim.ts";
 import { loadTypeface } from "../ui/typeface.ts";
+import type { Actor } from "../view/actor.ts";
 import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
 import { type Take, crestOf } from "../view/camera.ts";
@@ -25,7 +28,7 @@ import { type Choice, type Size, type View, choose, follow } from "./lens.ts";
 import { type Obstacle, obstaclesOf } from "./obstacle.ts";
 import { type Place, placesOf } from "./place.ts";
 import { Plates, TALL, WIDE, loadFaces } from "./plates.ts";
-import { type Act, arrive, clickAt, stay, watchFace, watchFall, watchLast } from "./pose.ts";
+import { type Act, arrive, clickAt, outlineOf, roomFor, stay, watchFace, watchFall, watchLast } from "./pose.ts";
 import { castOf, screenplay } from "./script.ts";
 
 export interface Order {
@@ -56,6 +59,7 @@ export class Reel {
   readonly length: number;
   private readonly glass = canvas();
   private readonly pen = this.picture.getContext("2d", { alpha: false })!;
+  private readonly brush = new Brush(this.pen);
   private readonly hud: Hud;
   private readonly plates: Plates;
   private readonly views: readonly (readonly View[] | null)[];
@@ -64,6 +68,7 @@ export class Reel {
   private readonly beat: number;
   private play: Playing | null = null;
   private take: Take | null = null;
+  private room = 1;
   private words: readonly (readonly number[])[] = [];
   private now = -1;
 
@@ -127,21 +132,41 @@ export class Reel {
   begin(n: number, sound: Sound | null): void {
     const { view, world } = this;
     const clip = this.clips[n]!;
-    const { cut, from, kind } = clip;
+    const { cut, from, frames, kind } = clip;
     this.now = n;
     if (n > 0 && (kind === "face" || (cut && this.clips[n - 1]!.cut === cut))) return;
     sound?.quiet();
     const start = cut ? cut.bout.start : setting({ ...this.cast, whole: false }, this.stand, 60);
     if (!cut) setState(bySlot(start, FOE)!, ST.dead, GONE);
-    Object.assign(world, cloneWorld(start));
     this.words = cut?.bout.words ?? [];
     this.play = null;
     this.take = null;
-    view.effects.clear();
-    for (const a of view.actors) a.snap(bySlot(world, a.slot)!);
-    view.viewers[0]!.follow.reset();
-    if (cut) for (let t = 0; t < from; t++) this.step(t, null, false);
-    else for (let t = 0; t < COOL; t++) this.pose(0, null);
+    const rewind = (): void => {
+      Object.assign(world, cloneWorld(start));
+      view.effects.clear();
+      for (const a of view.actors) a.snap(bySlot(world, a.slot)!);
+      view.viewers[0]!.follow.reset();
+    };
+    rewind();
+    if (cut) {
+      for (let t = 0; t < from; t++) this.step(t, null, false);
+      return;
+    }
+    for (let t = 0; t < frames; t++) this.pose(t, null);
+    this.hero.place(world, bySlot(world, HERO)!, 1);
+    this.room = roomFor(outlineOf(this.hero.rig), (room) => this.still(clip, frames, room));
+    rewind();
+    for (let t = 0; t < COOL; t++) this.pose(0, null);
+  }
+
+  private get hero(): Actor {
+    return this.view.actors.find((a) => a.slot === HERO)!;
+  }
+
+  private still({ kind, frames }: Clip, t: number, room: number): View {
+    const { world, stand, beat, side } = this;
+    const size = this.sizeOf(HERO);
+    return kind === "win" ? watchLast(world, stand, t, frames, side, size, room) : watchFall(world, stand, t, beat, side, size, room);
   }
 
   private step(t: number, sound: Sound | null, heard = true): void {
@@ -179,16 +204,12 @@ export class Reel {
 
   private aim(clip: Clip, n: number, t: number): Take | null {
     if (clip.cut) return this.views[n] ? takeOf(this.views[n][t]!) : null;
-    const { world, stand, beat, side } = this;
-    const size = this.sizeOf(HERO);
-    if (clip.kind === "enter") return takeOf(watchFall(world, stand, t, beat, side, size));
-    if (clip.kind === "win") return takeOf(watchLast(world, stand, t, clip.frames, side, size));
-    const head = this.view.actors.find((a) => a.slot === HERO)!.point("@head");
-    return takeOf(watchFace(world, stand, t, clip.frames, this.clips.slice(0, n).filter((s) => s.kind === "face").length, side, size, [head.x, head.y, head.z]));
+    if (clip.kind !== "face") return takeOf(this.still(clip, t, this.room));
+    return takeOf(watchFace(this.world, this.stand, t, clip.frames, this.clips.slice(0, n).filter((s) => s.kind === "face").length, this.side, this.sizeOf(HERO), this.hero.point("@head").toArray()));
   }
 
   draw(i: number): void {
-    const { view, world, pen, hud, glass, plates } = this;
+    const { view, world, pen, brush, hud, glass, plates } = this;
     const now = this.clips[this.clipAt(i)]!;
     const clip = this.clips.find((s) => s.cut && s.cut === now.cut) ?? now;
     const t = i - clip.at;
@@ -198,7 +219,7 @@ export class Reel {
     if (clip.cut && !this.take) {
       hud.draw(world, view);
       pen.drawImage(glass, 0, 0);
-    }
+    } else proclaim(brush, world, view, bySlot(world, HERO)!.team, {}, WIDE, TALL);
     const late = clip.kind === "enter" ? clickAt(world, this.beat) : clip.kind === "win" ? Math.round(2 * this.beat) : 0;
     plates.paint(clip, t - late, clip.kind === "combo" ? this.clips.filter((s) => s.kind === "combo").indexOf(clip) + 1 : 0);
     if (i < WIPE) plates.wipe(1 + (i + 1) / WIPE);

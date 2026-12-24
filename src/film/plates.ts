@@ -28,6 +28,7 @@ interface Chip {
   mark: Parameters<typeof trace>[1];
 }
 
+const AGAIN = callOf({ fork: null, key: "melee" });
 const pressOf = (c: MoveCard): string => (c.weapon === "super" ? "A+B+C" : c.weapon === "counter" ? "" : callOf({ fork: derived(c) ? c.forks[0]! : null, key: c.key === "melee.d" ? "melee" : c.key }));
 
 export function chipsOf({ bout, press }: Cut): Chip[] {
@@ -43,7 +44,7 @@ export function chipsOf({ bout, press }: Cut): Chip[] {
     const c = CARDS.get(m.id)!;
     const last = out.at(-1);
     if (m.by === "chain" && last?.id === m.id) {
-      last.press += pressOf(c);
+      last.press += AGAIN;
       continue;
     }
     out.push({ id: m.id, at: m.at, tag: c.weapon === "counter" ? MET : c.weapon === "super" && link ? TAGS.route! : (link ?? tag), name: c.def.label, press: pressOf(c), mark: SIGNS[isMelee(c.def) ? "slash" : signOf(c.def as ActionDef)] });
