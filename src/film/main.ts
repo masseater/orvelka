@@ -22,7 +22,7 @@ const q = new URLSearchParams(location.search);
 const pick = <T extends { id: string }>(key: string, list: readonly T[], spare: number): number => {
   const id = q.get(key);
   const i = id ? list.findIndex((x) => x.id === id) : spare;
-  if (!list[i]) throw new Error(`${key}=${id} は無い。使えるのは ${list.map((x) => x.id).join("、")}`);
+  if (!list[i]) throw new RangeError(`${key}=${id} は無い。使えるのは ${list.map((x) => x.id).join("、")}`);
   return i;
 };
 
@@ -66,7 +66,6 @@ async function record(reel: Reel, tune: string, scores: Record<string, Score & {
 }
 
 async function shoot(): Promise<void> {
-  if (!("suspend" in OfflineAudioContext.prototype && "AudioEncoder" in window)) throw new Error("新しい Chrome か Edge で開く");
   Math.random = dice(5).rnd;
   const hero = pick("film", MACHINES, 0);
   const { id, character } = MACHINES[hero]!;
@@ -96,6 +95,6 @@ async function shoot(): Promise<void> {
 }
 
 await shoot().catch((e: unknown) => {
-  fatal("トレナイ", [], e instanceof Error ? e.message : String(e));
+  fatal("トレナイ", e instanceof RangeError ? [] : ["新しい Chrome か Edge で開く"], e instanceof Error ? e.message : String(e));
   throw e;
 });
