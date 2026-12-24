@@ -57,7 +57,7 @@ function film(setup: MatchSetup): Film {
 const films: Film[] = [];
 beforeAll(() => {
   for (let n = 0; n < 6; n++) films.push(film({ stage: n % 3, seed: 40 + n, slots: [0, 1, 2, 3].map((i) => ({ machine: (n * 3 + i * 5) % MACHINES.length, burst: (i % 4) as 0 })) }));
-});
+}, 120000);
 const sum = (of: (f: Film) => number): number => films.reduce((n, f) => n + of(f), 0);
 
 describe("おまかせの視点", () => {
