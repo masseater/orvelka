@@ -242,7 +242,7 @@ const BOUTS: Record<string, Bout> = {
   "davit.s": { last: finish({ orbit: 54, dolly: 0.84 }) },
   "davit.b": { last: finish(HEAVY) },
   "davit.d": { last: finish(RAM) },
-  "davit.slam": { each: cut({ orbit: 42, dolly: 0.84, rise: -8 }), last: finish(HEAVY) },
+  "davit.slam": { each: duet(), last: duet({ to: 57, dolly: 0.92, ease: 9, roll: 3 }) },
   "fender.n": { each: cut({ dolly: 0.88 }), last: finish({ dolly: 0.74, rise: -9 }) },
   "fender.f": { last: finish({ orbit: 46, dolly: 0.74 }) },
   "fender.s": { last: finish({ orbit: 56, dolly: 0.84, fov: 0 }) },

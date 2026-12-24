@@ -15,6 +15,8 @@ import { type Billing, type Heading, titles } from "./titles.ts";
 
 export { type Threat } from "./threats.ts";
 
+const CLEAR_OF_FOE = 240;
+
 interface Notice {
   text: string;
   sub: string;
@@ -158,21 +160,21 @@ export class Hud implements Billing {
   private messages(vw: number, vh: number): void {
     const { b } = this;
     const { g } = b;
-    let y = vh * 0.235;
+    let y = vh * 0.19;
     for (const n of this.notices) {
       const t = Math.min(1, n.age / 7);
       const out = Math.min(1, (n.life - n.age) / 12);
       g.globalAlpha = t * out;
       const head = b.wide(n.text, 40);
       const w = Math.max(260, head + 76);
-      const x = vw / 2 - w / 2 + (1 - t) * 70;
+      const x = vw / 2 - CLEAR_OF_FOE - w - (1 - t) * 70;
       b.area([[x, y], [x + w, y], [x + w - 14, y + 29], [x + w, y + 58], [x, y + 58], [x + 14, y + 29]], alpha(INK, 0.88));
       b.text(n.text, x + w / 2, y + 43, 40, n.color, "center");
       if (n.sub) {
         const sub = b.wide(n.sub, 20, BODY) + 36;
         g.fillStyle = n.color;
-        g.fillRect(x + w / 2 - sub / 2, y + 62, sub, 32);
-        b.text(n.sub, x + w / 2, y + 85, 20, INK, "center", 700, BODY);
+        g.fillRect(x + w - sub, y + 62, sub, 32);
+        b.text(n.sub, x + w - sub / 2, y + 85, 20, INK, "center", 700, BODY);
       }
       g.globalAlpha = 1;
       y += n.sub ? 104 : 68;

@@ -115,6 +115,7 @@ export class Seismograph {
   private readonly track = new Track();
   private readonly mats: Matrix4[];
   private readonly v = new Vector3();
+  private readonly hub: number;
   private readonly last = new Quaternion();
   private readonly turned = [0, 0, 0];
   private started: Quaternion[] = [];
@@ -140,6 +141,7 @@ export class Seismograph {
       }
       return tip;
     });
+    this.hub = home["pelvis"]!.y;
     if (deep) this.listen();
   }
 
@@ -215,7 +217,7 @@ export class Seismograph {
     }
     this.last.copy(whole);
     const [c, s] = [Math.cos(f.yaw), Math.sin(f.yaw)];
-    const at = this.v.setFromMatrixPosition(root).sub(f);
+    const at = this.v.set(0, this.hub, 0).applyMatrix4(root).sub(f);
     [...this.turned, at.x * c - at.z * s, at.y, at.x * s + at.z * c].forEach((x, k) => (this.track.at(FINAL, this.names.length * 3 + k)[this.len] = x));
     this.scenes.push(sceneOf(f));
     this.len++;

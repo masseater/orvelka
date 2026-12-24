@@ -58,6 +58,13 @@ export function ready(f: Fighter, c: MoveCard): string {
   return c.weapon === "chargeShot" ? "A 5" : c.weapon === "chargeMelee" ? "B 5" : press(c.key);
 }
 
+export function enter(f: Fighter, c: MoveCard): string {
+  const words = ready(f, c);
+  const last = words.split(" ").at(-1)!;
+  const held = /^\d/.exec(last)?.[0] ?? "5";
+  return derived(c) ? `${words}${` ${held}*6 ${last}`.repeat(5)}` : words;
+}
+
 export function opensAt(when: When, c: MoveCard): number {
   const a = c.def as ActionDef;
   if (typeof when === "number") return when;

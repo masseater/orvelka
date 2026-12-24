@@ -1,4 +1,5 @@
 import { ST, stepTime } from "../sim/state.ts";
+import type { Grip } from "../tuning.ts";
 import { flat, recover, rise, settled } from "./downed.ts";
 import { type Key, clamp, ease, mix, play } from "./keys.ts";
 import { type Ctx, type Plan, type Way, add, blend, drift, over, put, skid } from "./parts.ts";
@@ -282,18 +283,6 @@ const BENT: Part = { pitch: -0.2, waistX: -0.4, chestX: -0.55, headX: -0.55, ...
 const BUCKLED: Part = { roll: -0.2, waistZ: 0.4, chestZ: 0.6, headZ: 0.45, waistX: 0.14, chestX: 0.2, ...armR([-0.5, 1.5, -0.4]), ...armL([-0.6, 0.15, -0.9]), ...legs([0.4, 0.5, 0.6, -0.2], [0.25, 0.45, 0.7, 0.8]) };
 const LIMP: Part = { waistX: 0.16, chestX: 0.3, headX: 0.6, ...armR([-0.3, 0.16, -0.25]), ...armL([-0.2, 0.2, -0.35]), ...legs([0.35, 0.75, 0.9, 0.06], [0.1, 0.6, 0.95, 0.08]) };
 
-const borne = (p: Pose, c: Ctx): Plan => {
-  const n = (a: number, b: number): number => Math.sin(c.sf * a + b);
-  const v = Math.hypot(c.ahead, c.side);
-  const k = ease((v - 0.4) / 2.2);
-  const [x, z] = v > 0.05 ? [c.side / v, c.ahead / v] : [0, -1];
-  put(p, { yaw: 0, waistY: 0, waistZ: 0, chestY: 0, chestZ: 0, headY: 0, headZ: 0, roll: 0, px: 0, py: 0, pz: 0 });
-  put(p, LIMP);
-  put(p, blend(z < 0 ? DOUBLED : BENT, x > 0 ? BUCKLED : flipped(BUCKLED), x * x), k);
-  add(p, { rx: 0.12 * n(0.9, 0), lx: 0.14 * n(0.8, 2), re: 0.1 * n(1.1, 1), le: 0.1 * n(1, 3), Lb: 0.14 * n(0.85, 1), Rb: 0.14 * n(0.75, 2.4), headX: 0.08 * n(0.95, 0.6), sail: 0.3 }, k);
-  return { foot: "free", stiff: 30, arms: 22, pace: 8, slack: 9, look: 0, limp: 1 };
-};
-
 const hang = (p: Pose, c: Ctx, tip: number): Plan => {
   const n = (a: number, b: number): number => Math.sin(c.t * a + b);
   const fold = clamp(Math.abs(tip) / 1.5, 0, 1);
@@ -305,6 +294,26 @@ const hang = (p: Pose, c: Ctx, tip: number): Plan => {
     ...legs([clamp(-tip, -0.3, 1.5) + 0.3 + 0.1 * n(6, 1), 0.8, 0.8, 0.16, 0.1], [clamp(-tip, -0.3, 1.5) + 0.1 + 0.1 * n(5.3, 2), 0.95, 0.9, 0.2, 0.1]), sail: 0.5, sailUp: 0.3,
   });
   return { foot: "free", stiff: 20, arms: 12, pace: 8, slack: 9, look: 0, limp: 1 };
+};
+
+const GRABBED: Part = { pitch: -0.1, waistX: -0.12, chestX: -0.22, headX: -0.4, ...armR([-1.7, 0.3, -1.75, 0.2]), ...armL([-1.55, 0.36, -1.85, -0.2]), ...legs([0.55, 0.9, 0.85, 0.1], [0.05, 0.8, 0.95, 0.12]) };
+const LIFTED = 1.35;
+const PINNED = 0.7;
+const DRAGGED = 0.6;
+
+const borne = (p: Pose, c: Ctx, how: Grip["how"]): Plan => {
+  const front = c.blow.ahead < 0 ? 1 : -1;
+  if (how === "lift") return hang(p, c, LIFTED * front);
+  const n = (a: number, b: number): number => Math.sin(c.sf * a + b);
+  const v = Math.hypot(c.ahead, c.side);
+  const k = ease((v - 0.4) / 2.2);
+  const [x, z] = v > 0.05 ? [c.side / v, c.ahead / v] : [0, -1];
+  put(p, { yaw: 0, waistY: 0, waistZ: 0, chestY: 0, chestZ: 0, headY: 0, headZ: 0, roll: 0, px: 0, py: 0, pz: 0 });
+  put(p, how === "grab" ? GRABBED : LIMP);
+  put(p, blend(z < 0 ? DOUBLED : BENT, x > 0 ? BUCKLED : flipped(BUCKLED), x * x), how === "skewer" ? Math.max(PINNED, k) : k);
+  if (how === "drag") put(p, { tumble: DRAGGED * front, py: -2 }, k);
+  add(p, { rx: 0.12 * n(0.9, 0), lx: 0.14 * n(0.8, 2), re: 0.1 * n(1.1, 1), le: 0.1 * n(1, 3), Lb: 0.14 * n(0.85, 1), Rb: 0.14 * n(0.75, 2.4), headX: 0.08 * n(0.95, 0.6), sail: 0.3 }, k);
+  return { foot: "free", stiff: 30, arms: 22, pace: 8, slack: 9, look: 0, limp: 1 };
 };
 
 const blast = (p: Pose, c: Ctx): Plan => {
@@ -342,7 +351,7 @@ export function stance(p: Pose, c: Ctx): Plan {
   const g = f.grounded === 1;
   ready(p, s);
   if (c.load !== null) return hang(p, c, c.load);
-  if (f.grip) return borne(p, c);
+  if (f.grip) return borne(p, c, f.grip.how);
   switch (f.st) {
     case ST.rise: return push(p, c);
     case ST.fall: return sink(p, c);

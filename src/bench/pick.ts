@@ -1,4 +1,4 @@
-import { parse, ready, rig, struck } from "../../tests/drive.ts";
+import { enter, parse, rig, struck } from "../../tests/drive.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { type Fighter, type World, actionsOf, spec, stageOf } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
@@ -14,11 +14,7 @@ export function cardOf(f: Fighter, move: string): MoveCard {
 
 export const during = (f: Fighter, c: MoveCard): boolean => f.act?.id === c.id || (f.mk !== "" && `${spec(f).id}.${f.mk}` === c.id && f.mPhase === 1);
 
-export function open(f: Fighter, c: MoveCard): string {
-  const start = ready(f, c);
-  const again = derived(c) ? Array.from({ length: 5 }, () => `5*6 ${start.split(" ").at(-1)}`).join(" ") : "";
-  return `${start} ${again} ${isMelee(c.def) && !c.def.auto ? `5*7 ${MASH}` : ""}`;
-}
+export const open = (f: Fighter, c: MoveCard): string => `${enter(f, c)} ${isMelee(c.def) && !c.def.auto ? `5*7 ${MASH}` : ""}`;
 
 export function scriptOf(f: Fighter, move: string, air: boolean): string {
   const up = air ? "5C*30 5*6" : "5*12";

@@ -2,7 +2,7 @@ import { CARDS, MACHINES, SYSTEM, type ActionDef, type HitKind, type MoveCard, d
 import { type Hit, endAction, setState } from "../src/sim/hit.ts";
 import { ST, type Fighter, type World, meleeOf } from "../src/sim/state.ts";
 import type { Actor } from "../src/view/actor.ts";
-import { close, opensAt, press, ready, rig, struck as strike } from "./drive.ts";
+import { close, enter as reach, opensAt, press, ready, rig, struck as strike } from "./drive.ts";
 
 export type Look = (w: World, f: Fighter, beat: string, n: number) => void;
 
@@ -116,8 +116,9 @@ export function exercise(machine: number, actor: Actor, look: Look): void {
     beat(`melee ${k}${d}`, 20, `${d}B ${"5*7 B ".repeat(12)}`, 50);
     beat(`melee ${k}${d} miss`, 200, `${d}B`, 90);
   }
-  beat("melee d", 60, "8C 8 8C 8*8 8B", 90);
-  for (const c of all.filter((q) => derived(q) && isMelee(q.def))) beat(c.id, 20, () => `${ready(me, c)} ${"5*7 B ".repeat(12)}`, 60);
+  beat("melee d", 60, `8C 8 8C 8*8 8B ${"5*7 B ".repeat(4)}`, 90);
+  for (const c of all.filter((q) => derived(q) && isMelee(q.def))) beat(c.id, 20, () => `${reach(me, c)} ${"5*7 B ".repeat(12)}`, 60);
+  for (const c of all.filter((q) => q.fly && isMelee(q.def))) for (const d of [90, 220]) beat(`${c.id} ${d}`, d, () => ready(me, c), 90);
 
   for (const hit of BLOWS) for (const [side, dx, dz] of [["front", 0, 1], ["back", 0, -1], ["left", 1, 0], ["right", -1, 0]] as const) {
     beat(`${hit} ${side}`, 60, () => {

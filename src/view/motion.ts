@@ -4,12 +4,12 @@ import { climbOf, legsOf } from "../sim/legs.ts";
 import { wrap } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
 import { groundAt, surfaceAt } from "../sim/stage.ts";
-import { ST, bySlot, type Fighter, type SimEvent, type World, aimedAt, alive, heartOf, meleeOf, spec } from "../sim/state.ts";
+import { ST, bySlot, type Fighter, type SimEvent, type World, aimedAt, alive, heartOf, meleeOf, spec, stageOf } from "../sim/state.ts";
 import { type ActionDef, SYSTEM, leapStep } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import { type Base, Body, type Kick } from "./body.ts";
 import { Clearance } from "./clearance.ts";
-import { type Deed, type Grip, type Hands, type Meet, carryHold, perform } from "./deed.ts";
+import { type Deed, type Grip, type Hands, type Meet, carryHold, perform, turned } from "./deed.ts";
 import { Drape } from "./drape.ts";
 import { Dress } from "./dress.ts";
 import { Flight } from "./flight.ts";
@@ -27,7 +27,7 @@ import { type Playing, present } from "./shows.ts";
 import { type Blow, type Ctx, type Entry, type Palm, type Plan, type Way, add } from "./parts.ts";
 import { stance } from "./stance.ts";
 import { airtime, fateOf } from "./thrown.ts";
-import { MIGHT, type Tool } from "./strike.ts";
+import { MIGHT, type Strike, type Tool } from "./strike.ts";
 import { Winch, barWay } from "./winch.ts";
 
 const BOTH = ["L", "R"] as const;
@@ -90,6 +90,7 @@ interface Barrel {
 const JOINT: Record<Tool, string> = { blade: "shoulderR", pole: "shoulderL", fistR: "shoulderR", fistL: "shoulderL", legR: "hipR", legL: "hipL", head: "head", body: "shoulderL", barL: "bars", barR: "bars" };
 const STOP: Record<Tool, number> = { blade: 0, pole: 0, fistR: 1.4, fistL: 1.4, legR: 1.7, legL: 1.7, head: 1.6, body: 1.7, barL: 7.2, barR: 7.2 };
 const TRUNK: ReadonlySet<Tool> = new Set<Tool>(["head", "body", "barL", "barR"]);
+const FIST: Partial<Record<Tool, Side>> = { fistR: "R", fistL: "L" };
 const DEEP = 2.3;
 const HEART = 9;
 const SINK = 1.5;
@@ -104,6 +105,9 @@ const MUZZLE = 0.35;
 const TUCKED = -0.72;
 const STRETCHED = 0.92;
 const SWOOP = 6;
+const ALIGHT = 0.14;
+const BLINK = 2;
+const LOOSEN = 24;
 const UP = new Vector3(0, 1, 0);
 const FLAT = new Vector3(1, 0, 1);
 const FALLEN = 0.5;
@@ -186,10 +190,16 @@ export class Motion {
   private meet: Meet = { tool: "blade", at: new Vector3(), k: 0 };
   private past: Meet = { tool: "blade", at: new Vector3(), k: 0 };
   private bout = "";
+  private readonly taut: Record<Side, Quaternion[]> = { L: [], R: [] };
+  private readonly slack: Record<Side, { turns: Quaternion[]; k: number; v: number }> = { L: { turns: [], k: 0, v: 0 }, R: { turns: [], k: 0, v: 0 } };
   private readonly step = new Vector3();
   private readonly jab = { muzzle: "", k: 0, yaw: { R: null, L: null } as Record<Side, number | null> };
   private readonly barrels: Record<string, Barrel> = {};
   private swoop = 0;
+  private sole = 1;
+  private swung: Strike | null = null;
+  private linked: Strike | null = null;
+  private spent = 99;
   private readonly edge: Record<Side, number>;
   private readonly bare: Readonly<Record<Side, boolean>>;
   private readonly palm: Record<Side, Palm> = { L: { k: 0, out: 0, fore: 0 }, R: { k: 0, out: 0, fore: 0 } };
@@ -323,7 +333,7 @@ export class Motion {
     this.held = still ? this.held + 1 : 0;
     if (jumped) this.start(f);
     const before = this.yaw;
-    this.flight.tick(w, f, jumped);
+    this.flight.tick(w, f, jumped, turned(this.rig.model.id, f));
     this.steer(f, still);
     const load = hauled(w, f);
     const { tow } = this;
@@ -364,13 +374,15 @@ export class Motion {
       veer: speed > 0.5 ? wrap(Math.atan2(f.vx, f.vz) - this.yaw) : 0, curl: this.curl, drop: Math.max(0, -floor), phase: this.feet.s.phase, blow: this.blow, from: this.entry, load: load ? tow.tip : null, bound: this.bound, air, awake: this.awake,
     };
     const sight = this.sight(w, f, target && alive(target) ? target : undefined);
-    if (!f.mk || !f.mHits) this.level = sight.p;
+    if (!f.mk || !f.mHits || (this.flight.riding && f.af < (stageOf(f)?.start ?? 0))) this.level = sight.p;
     const goal = zero();
+    this.link(f, enters);
     const plan = stance(goal, ctx);
     const hands: Hands = { R: null, L: null, two: 0, firm: false };
     const { id } = this.rig.model;
     const prey = this.prey(f, target && alive(target) ? target : null, target && other?.(target.slot));
-    const deed = this.show ? present(goal, hands, s, id, this.show) : f.st === ST.morph ? null : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, aimY: sight.y, aimP: f.mk ? this.level : sight.p, jolt: this.jolt, speed, ahead, across: side, flow: this.flight.riding ? this.flight.seen(this.yaw) : null, swoop: this.dive(f, target && alive(target) ? target : undefined, floor), ...prey });
+    this.sole = this.flight.riding && !jumped ? clamp(f.grounded, this.sole - ALIGHT, this.sole + ALIGHT) : f.grounded;
+    const deed = this.show ? present(goal, hands, s, id, this.show) : f.st === ST.morph ? null : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, sole: this.sole, aimY: sight.y, aimP: f.mk ? this.level : sight.p, jolt: this.jolt, speed, ahead, across: side, flow: this.flight.riding ? this.flight.seen(this.yaw) : null, swoop: this.dive(f, target && alive(target) ? target : undefined, floor), linked: this.linked, ...prey });
     this.deed = deed;
     if (jumped) this.lead?.reset();
     this.lead?.tick(f, deed?.heft, still);
@@ -536,6 +548,14 @@ export class Motion {
     return { y: clamp(wrap(Math.atan2(dx, dz) - this.yaw), -2.1, 2.1), p: Math.atan2(high - f.y - eye, Math.max(5, Math.hypot(dx, dz))), on: 1 };
   }
 
+  private link(f: Fighter, enters: boolean): void {
+    const { swung } = this.deed ?? {};
+    this.spent = swung ? 0 : this.spent + 1;
+    this.swung = swung ?? this.swung;
+    if (f.st !== ST.act) this.linked = null;
+    else if (enters) this.linked = this.spent <= BLINK ? this.swung : null;
+  }
+
   private dive(f: Fighter, t: Fighter | undefined, floor: number): number {
     const a = f.act;
     const d = a?.dive;
@@ -696,12 +716,21 @@ export class Motion {
     if (bout !== this.bout && this.meet.k > this.past.k) {
       [this.meet, this.past] = [this.past, this.meet];
       this.meet.k = 0;
+      const fist = FIST[this.past.tool];
+      if (fist) {
+        this.slack[fist] = { turns: this.taut[fist], k: 1, v: 0 };
+        this.past.k = 0;
+      }
     }
     this.bout = bout;
     const { meet, past } = this;
     if (hands.meet) Object.assign(meet, { R: undefined, L: undefined }, hands.meet, { k: meet.k });
     meet.k = jumped ? 0 : meet.k + clamp((hands.meet?.k ?? 0) - meet.k, -0.3, 0.7);
     past.k = jumped ? 0 : Math.max(0, past.k - 0.3);
+    for (const m of BOTH) {
+      const pull = this.slack[m];
+      [pull.k, pull.v] = jumped ? [0, 0] : settle(pull.k, pull.v, LOOSEN * this.style.heavy, 0.9);
+    }
     if (jumped) this.step.set(0, 0, 0);
   }
 
@@ -786,12 +815,15 @@ export class Motion {
     this.gaze(p, sight, look);
     body.legs(p, this.now, floor, this.feet.s.sole, this.free, kicks);
     body.arms(p);
+    for (const m of BOTH) if (this.slack[m].k > 0.01) body.pull(m, this.slack[m].turns, this.slack[m].k);
     for (const { tool, goal, k } of touches) {
-      if (tool !== "fistR" && tool !== "fistL") continue;
-      const s: Side = tool === "fistR" ? "R" : "L";
+      const s = FIST[tool];
+      if (!s) continue;
       const o: Side = s === "R" ? "L" : "R";
-      if (!this.strikeWith(s, goal, k)) body.meet(s, goal, k);
-      else if (this.grown?.head(o)) this.strikeWith(o, goal.clone().add(new Vector3(SIDE[o] * 1.6, 0, 0)), k);
+      this.taut[s] = body.pulled(s, () => {
+        if (!this.strikeWith(s, goal, k)) body.meet(s, goal, k);
+        else if (this.grown?.head(o)) this.strikeWith(o, goal.clone().add(new Vector3(SIDE[o] * 1.6, 0, 0)), k);
+      });
     }
     for (const m of BOTH) body.level(m, aim[m], aim.y + wrap((this.jab.yaw[m] ?? aim.y) - aim.y) * this.jab.k + SIDE[m] * aim.fan, aim.p + this.knock[m] * (this.style.twin ? 0.4 : 0.6));
     if (this.lay && !(this.style.dome && p.tumble > 0)) body.sprawl(floor, ease(this.lay), { R: !!b["blade"] && (!this.style.swap || p.blade > 0.5), L: !!b["pole"] }, this.floats ? KEEL : 0);

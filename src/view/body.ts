@@ -6,6 +6,7 @@ import type { Pose, Style } from "./pose.ts";
 import type { MechRig } from "./rig.ts";
 
 const BOTH = ["L", "R"] as const;
+const LIMB = ["shoulder", "elbow", "wrist"] as const;
 const FOLD = 2.3;
 const KNEE = 1.98;
 const WRIST = 1.5;
@@ -451,6 +452,17 @@ export class Body {
         if (armed[m]) this.set(`wrist${m}`, REST.wrist, 0, 0);
       });
     }
+  }
+
+  pulled(side: Side, reach: () => void): Quaternion[] {
+    const limb = LIMB.map((n) => this.rig.bones[`${n}${side}`]!.quaternion);
+    const slack = limb.map((q) => q.clone().invert());
+    reach();
+    return limb.map((q, i) => q.clone().multiply(slack[i]!));
+  }
+
+  pull(side: Side, turns: readonly Quaternion[], k: number): void {
+    for (const [i, n] of LIMB.entries()) this.rig.bones[`${n}${side}`]!.quaternion.premultiply(new Quaternion().slerp(turns[i]!, k));
   }
 
   meet(side: Side, goal: Vector3, k: number): void {

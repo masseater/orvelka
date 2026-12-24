@@ -25,8 +25,8 @@ const PALMS = 2.4;
 const CARRIES: Record<string, readonly (Carry | null)[]> = {
   "harpoon.deep": [
     null,
-    { by: "spear", part: "chest", tips: [[0, 0], [14, 0.05], [40, 0.42]] },
-    { by: "spear", part: "chest", tips: [[0, 0.45], [6, 0.7], [12, 1.3], [17, 1.42], [20, 1.05], [22, 0.4]] },
+    { by: "spear", part: "chest", tips: [[0, 0], [4, 0.1], [10, 1.1], [13, 1.3]] },
+    { by: "spear", part: "chest", tips: [[0, 1.3], [6, 1.6], [12, 1.75], [14, 1.5], [16, 0.9]] },
   ],
   "davit.slam": [
     null,

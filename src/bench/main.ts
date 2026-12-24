@@ -9,6 +9,7 @@ import { cue } from "./cue.ts";
 import { arms } from "./arms.ts";
 import { sight } from "./sight.ts";
 import { board } from "./board.ts";
+import { bouts } from "./bouts.ts";
 import { weigh } from "./load.ts";
 import { plant } from "./plant.ts";
 
@@ -22,6 +23,7 @@ const run = async (): Promise<void> => {
   if (mode === "type") await type();
   if (mode === "strip") await strip(q);
   if (mode === "reel") await reel(q);
+  if (mode === "bouts") await bouts(q);
   if (mode === "cue") await cue(q);
   if (mode === "arms") await arms(q);
   if (mode === "sight") await sight(q);

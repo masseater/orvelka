@@ -1,7 +1,7 @@
 import { CircleGeometry, type CanvasTarget, type Light, Matrix4, Mesh, MeshBasicNodeMaterial, Vector3, type WebGPURenderer } from "three/webgpu";
 import { float, length, smoothstep, uniform, uv } from "three/tsl";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type World, bySlot } from "../sim/state.ts";
+import { ST, type World, bySlot, isStray } from "../sim/state.ts";
 import { Actor } from "./actor.ts";
 import { type Arena, createArena } from "./arena.ts";
 import { Follow, crestOf, deckOf } from "./camera.ts";
@@ -185,7 +185,7 @@ export class BattleView {
       if (at) v.follow.rattle(this.effects.shakes, at, -9);
       else v.follow.tick(w.stage, f, bySlot(w, f.target), this.effects.shakes, staging.cue);
       this.arena.glass.tick(i, v.follow.camera.position, at ? null : this.actors.find((q) => q.slot === v.slot)!.at);
-      for (const e of w.events) if (e.t === "hit" && e.a === v.slot) v.hurt = Math.min(1, v.hurt + 0.3 + e.v / 220);
+      for (const e of w.events) if (e.t === "hit" && e.a === v.slot) v.hurt = Math.min(1, v.hurt + (isStray(w, e) ? 0.06 : 0.3) + e.v / 220);
       v.hurt *= 0.9;
     });
     if (enters) staging.settle();

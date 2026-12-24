@@ -6,7 +6,7 @@ import { fixed } from "../src/sim/state.ts";
 import { CARDS, MACHINES, type MoveCard, isMelee } from "../src/tuning.ts";
 import { Follow, cueOf } from "../src/view/camera.ts";
 import { CUED, cuesOf } from "../src/view/cues.ts";
-import { parse, ready, rig } from "./drive.ts";
+import { enter, parse, rig } from "./drive.ts";
 
 const MASH = `5*9 ${"5B 5*9 ".repeat(5)}`;
 const HOLD = 20;
@@ -37,7 +37,7 @@ function watch(c: MoveCard, dist: number, aspect: number): Seen[] {
   let words = parse(`5*${HOLD + 1}`);
   let last = 0;
   for (let t = 0; t < words.length; t++) {
-    if (t === HOLD) words = words.slice(0, HOLD).concat(parse(`${ready(me!, c)} ${isMelee(c.def) ? MASH : ""} 5*150`));
+    if (t === HOLD) words = words.slice(0, HOLD).concat(parse(`${enter(me!, c)} ${isMelee(c.def) ? MASH : ""} 5*150`));
     stepWorld(w, [words[t]!, NEUTRAL, NEUTRAL, NEUTRAL]);
     cam.tick(w.stage, me!, w.fighters.find((f) => f.slot === me!.target), []);
     cam.frame(1, new Vector3(me!.x, me!.y, me!.z), w.stage, aspect);

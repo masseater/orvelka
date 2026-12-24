@@ -5,9 +5,9 @@ import { type Fighter, type World, alive, bySlot, meleeOf, stageOf } from "../si
 import { type PathKind, leaveOf } from "../tuning.ts";
 import { clamp, ease, mix } from "./keys.ts";
 import { put, skid } from "./parts.ts";
-import { type Channel, type Part, type Pose, armL, armR, flipped, legs } from "./pose.ts";
+import { type Channel, type Part, type Pose, type Style, armL, armR, flipped, legs } from "./pose.ts";
 
-export type Trick = "somersault" | "backflip" | "corkscrew" | "barrel";
+export type Trick = "somersault" | "backflip" | "corkscrew" | "barrel" | "spin";
 export const TRICKS: Partial<Record<PathKind, Trick>> = { over: "somersault", rise: "corkscrew" };
 
 const TAU = Math.PI * 2;
@@ -17,15 +17,16 @@ const SOON = 3;
 const SMOOTH = 0.5;
 const LEAN = 2;
 const CLOSE = 3;
+const LEVELLED = 1.42;
 const KICK = { speed: 1.6, gain: 1.5, rest: 7 };
 
-const FORE: Part = { pitch: 1.12, waistX: -0.06, chestX: -0.2, headX: -0.72, ...legs([0.42, 1.15, 0.85, 0.1], [-0.34, 0.3, 1.05, 0.12]), ...armR([0.6, 0.32, -0.9]), ...armL([0.7, 0.36, -0.7]) };
 const AFT: Part = { pitch: -0.56, waistX: 0.26, chestX: 0.42, headX: 0.05, ...legs([1.35, 0.7, -0.15, 0.24], [0.8, 1.2, 0.15, 0.28]), ...armR([-1.1, 0.36, -0.8]), ...armL([-1.25, 0.42, -0.55]) };
 const CLIMB: Part = { pitch: -0.1, waistX: -0.1, chestX: -0.26, headX: 0.25, ...legs([0.1, 0.2, 1.05, 0.06], [-0.2, 0.16, 1.05, 0.08]), ...armR([0.4, 0.3, -0.35]), ...armL([0.45, 0.34, -0.3]) };
 const DIVE: Part = { pitch: 0.34, waistX: 0.26, chestX: 0.24, headX: -0.55, ...legs([1.45, 1.85, 0.4, 0.22], [0.85, 1.75, 0.65, 0.24]), ...armR([-0.5, 1.15, -0.6]), ...armL([-0.5, 1.2, -0.55]) };
 const ASIDE: Part = { pitch: 0.12, roll: -0.88, yaw: 0.24, waistX: 0.06, waistZ: 0.18, chestX: 0.08, chestZ: 0.3, chestY: -0.2, headX: -0.1, headZ: 0.2, ...legs([1.0, 1.5, 0.4, 0.4, 0.2], [-0.02, 0.16, 0.98, 0.68, 0.1]), ...armR([0.2, 1.1, -0.5]), ...armL([-0.4, 0.6, -0.9]) };
 const ACROSS = [flipped(ASIDE), ASIDE] as const;
 const BALLED: Part = { waistX: 0.42, chestX: 0.46, headX: 0.2, ...legs([1.7, 2.0, 0.6, 0.14], [1.5, 1.95, 0.6, 0.16]) };
+const SHEETS = ["sail", "sailUp", "sailBack"] as const;
 const LEVEL: readonly Channel[] = ["pitch", "roll", "yaw", "waistX", "waistY", "waistZ", "chestX", "chestY", "chestZ", "headX", "headZ"];
 
 export class Flight {
@@ -49,7 +50,7 @@ export class Flight {
     else this.kick.setScalar(0);
   }
 
-  tick(w: World, f: Fighter, jumped: boolean): void {
+  tick(w: World, f: Fighter, jumped: boolean, away: boolean): void {
     const d = f.mk && f.mPhase === 1 ? meleeOf(f)! : undefined;
     const s = stageOf(f);
     const leg = d && legOf(d, f.mStage);
@@ -80,7 +81,7 @@ export class Flight {
     const onward = held || (f.af > at && ONWARD.has(s.path.way) && !soon);
     const near = t && alive(t) && f.actTrack ? t : { x: f.aimX, z: f.aimZ };
     const [dx, dz] = onward ? [v.x, v.z] : [near.x - f.x, near.z - f.z];
-    if (Math.hypot(dx, dz) > (onward ? 1 : CLOSE)) this.face = Math.atan2(dx, dz);
+    if (Math.hypot(dx, dz) > (onward ? 1 : CLOSE)) this.face = away && !onward ? Math.atan2(-dx, -dz) : Math.atan2(dx, dz);
     else this.face ??= f.yaw;
   }
 
@@ -91,19 +92,21 @@ export class Flight {
   }
 }
 
+const rigged = (part: Part, scene: Part): Part => ({ ...part, ...Object.fromEntries(SHEETS.map((c) => [c, scene[c] ?? 0])) });
+
 export const haste = (v: Vector3): number => ease((v.length() - 0.5) / 2.6);
 
-export function soar(p: Pose, v: Vector3, soles: number): void {
+export function soar(p: Pose, v: Vector3, sole: number, size: number, { poses }: Style): void {
   const m = v.length();
   if (m < 0.01) return;
   const [x, y, z] = [v.x / m, v.y / m, v.z / m];
-  if (soles && z < 0.5) return put(p, skid({ x, z }, clamp(m / 4, 0.3, 0.9), soles));
-  const share: [Part, number][] = [[z > 0 ? FORE : AFT, z * z], [y > 0 ? CLIMB : DIVE, y * y], [ACROSS[x > 0 ? 1 : 0], x * x]];
+  const share: [Part, number][] = [[z > 0 ? poses.dash : rigged(AFT, poses.brake), z * z], [y > 0 ? rigged(CLIMB, poses.push) : rigged(DIVE, poses.reach), y * y], [rigged(ACROSS[x > 0 ? 1 : 0], poses.cruise), x * x]];
   const sum: Part = {};
   for (const [part, k] of share) for (const c in part) sum[c as Channel] = (sum[c as Channel] ?? 0) + part[c as Channel]! * k;
   for (const c of LEVEL) sum[c] ??= 0;
   put(p, sum);
-  p.pitch *= mix(1, 1.18, clamp((m - 3) / 2.5, 0, 1)) * (soles ? 0.6 : 1);
+  p.pitch = Math.min(LEVELLED, p.pitch * mix(1, 1.18, clamp((m - 3) / 2.5, 0, 1))) * mix(1, 0.6, sole);
+  if (sole && z < 0.5) put(p, skid({ x, z }, clamp(m / 4, 0.3, 0.9), size), sole);
 }
 
 export function tumble(p: Pose, name: Trick, u: number, side: 1 | -1): void {
@@ -111,6 +114,7 @@ export function tumble(p: Pose, name: Trick, u: number, side: 1 | -1): void {
   const turn = TAU * ease(u);
   const bell = Math.sin(clamp(u, 0, 1) * Math.PI);
   if (name === "corkscrew") p.screw += side * turn;
+  else if (name === "spin") p.spin += side * turn;
   else if (name === "barrel") p.cart += side * turn;
   else {
     p.tumble += name === "somersault" ? -turn : turn;
