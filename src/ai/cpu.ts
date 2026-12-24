@@ -1,11 +1,11 @@
-import { type ActionDef, BURSTS, CPU, MACHINES, type MoveKey, SYSTEM, type Wits, actionsOf, formAfter, isMelee, trunk, type Fork, type Lever } from "../tuning.ts";
+import { type ActionDef, BURSTS, CPU, MACHINES, type MoveKey, SYSTEM, type Wits, actionsOf, formAfter, isMelee, runFor, trunk, type Fork, type Lever } from "../tuning.ts";
 import { beat, burstOpen, cutOpen, emptied, firesAt, forksNow, moveKey, routeOpen } from "../sim/cancel.ts";
 import { dashCost, landingFrames, rushRate, stepShut } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
 import { braced, downRate } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
 import { unloaded } from "../sim/magazine.ts";
-import { atan2, cos, len2, len3, sin, wrap } from "../sim/math.ts";
+import { atan2, clamp, cos, len2, len3, sin, wrap } from "../sim/math.ts";
 import { limp, rouseIn } from "../sim/rouse.ts";
 import { groundAt, segmentHit } from "../sim/stage.ts";
 import { ST, type Fighter, type World, aimedAt, alive, ammoSlot, burstOf, bySlot, fixed, isReacting, meleeOf, spec, stageOf } from "../sim/state.ts";
@@ -754,8 +754,9 @@ export class Cpu {
       if (flying !== (c.key === "fly")) continue;
       if (dashing ? c.key === "n" || c.key === "f" : c.key === "d") continue;
       const rate = rushRate(me);
-      if (s.d > c.reach * rate * (burstOf(me)?.chase ?? 1) * 0.92) continue;
-      const t = (Math.max(0, s.d - c.approach) / (c.speed * rate) + c.first) * s.read;
+      const { track, approach, early, speed, stages } = c.to;
+      if (s.d > track * rate * (burstOf(me)?.chase ?? 1) * 0.92) continue;
+      const t = (runFor(c.to, s.d - approach, rate, clamp(len2(me.vx, me.vz), early, speed)) + stages[0]!.start) * s.read;
       const fits = open !== null && t <= open.to - 1 && t >= open.from;
       if (open && !fits) continue;
       out.push([c, bold * (fits ? W.open : s.seen ? (s.d < 42 ? W.near : W.seen) : W.free) * (s.foe.trap ? W.trap : 1) * (c.power / 200)]);
@@ -864,7 +865,7 @@ export class Cpu {
       const c = CHOPS[me.machine]!.find((q) => q.key === (s.d > 40 ? "f" : "n"))!;
       if (me.act && !routeOpen(me, "melee")) return undefined;
       m.next = "";
-      return s.red && !s.foe.out && s.d < c.reach * 0.9 && !this.full(me, BTN.melee) ? this.chop(me, c) : undefined;
+      return s.red && !s.foe.out && s.d < c.to.track * 0.9 && !this.full(me, BTN.melee) ? this.chop(me, c) : undefined;
     }
     const q = PLAYS.get(m.next)!;
     if (me.act && !routeOpen(me, q.key)) return undefined;

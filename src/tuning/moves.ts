@@ -202,7 +202,10 @@ export interface MeleeDef {
   id: string;
   label: string;
   help?: string;
-  rush: number;
+  stretch: number;
+  track: number;
+  early: number;
+  ramp: number;
   speed: number;
   bend: number;
   approach: number;
@@ -316,7 +319,17 @@ export interface MachineSpec {
 }
 
 export const leaveOf = (s: MeleeStage): number => s.leave ?? s.active;
-export const stretchOf = (d: MeleeDef): number => d.rush * d.speed + d.approach;
+export const stretchOf = (d: MeleeDef): number => Math.max(d.approach, d.stretch);
+export const charges = (d: MeleeDef): boolean => d.stretch > d.approach;
+export const gainOf = (d: MeleeDef): number => (d.speed - d.early) / d.ramp;
+export function runFor(d: MeleeDef, far: number, rate = 1, from = d.early): number {
+  let n = 0;
+  for (let left = far, v = from; left > 0; n++) {
+    left -= v * rate;
+    v = Math.min(d.speed, v + gainOf(d));
+  }
+  return n;
+}
 
 const SWARM: ReadonlySet<Look> = new Set(["missile", "flare", "torpedo"]);
 export const swarms = (s: ShotSpec): boolean => SWARM.has(s.look);

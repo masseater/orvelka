@@ -2,7 +2,7 @@ import { chain, circle, flurry, smash, strings, through, thrust } from "../vocab
 
 export default strings({
   n: chain({
-    speed: 2.6, approach: 14, hold: 11.5,
+    stretch: 68, speed: 2.6, approach: 14, hold: 11.5,
     stages: [
       { start: 15, dmg: 72 },
       { way: "drop", start: 15, via: [[-8, 18, 11, 14]], spot: [12, 8, 3], leave: 9, exit: [6, 9, 0], dmg: 62, hit: "stagger", launch: [0.2, 0], stop: 6 },
@@ -10,13 +10,13 @@ export default strings({
     ],
   }),
   f: thrust({
-    speed: 2.8, approach: 14,
+    stretch: 82, speed: 2.8, approach: 14,
     stages: [
       { way: "back", start: 13, spot: [0, 8, 0], exit: [0, 22, 5], by: 11, total: 44, dmg: 95, stop: 9 },
     ],
   }),
   s: circle({
-    speed: 2.7, bend: 3.2, approach: 14,
+    stretch: 70, speed: 2.7, bend: 3.2, approach: 14,
     stages: [
       { start: 14, dmg: 66 },
       { way: "around", start: 15, via: [[-8, 48, 15, 0]], spot: [92, 9, 0], leave: 9, exit: [128, 14, 0], dmg: 54, reach: 15.5, arc: 120, launch: [0.8, 0], stop: 5 },
@@ -24,13 +24,13 @@ export default strings({
     ],
   }),
   b: smash({
-    speed: 2.4,
+    stretch: 48, speed: 2.4,
     stages: [
       { way: "drop", start: 17, via: [[-8, 0, 12, 17]], spot: [0, 8, 4], exit: [0, 8, -10], by: 8, total: 44, dmg: 86, stop: 10 },
     ],
   }),
   d: through({
-    speed: 3, approach: 14, hold: 11.5,
+    stretch: 94, speed: 3, approach: 14, hold: 11.5,
     stages: [
       { way: "carry", start: 15, spot: [0, 7, 0], exit: [0, -6, 0], by: 8, active: 4, total: 44, dmg: 83, arc: 70, stop: 8 },
     ],

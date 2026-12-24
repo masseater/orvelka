@@ -33,7 +33,7 @@ export default strings({
   d: through({
     speed: 3.5,
     stages: [
-      { way: "carry", start: 14, speed: 2.9, active: 5, total: 44, dmg: 78, reach: 16, arc: 80 },
+      { way: "through", start: 14, spot: [0, 9, 0], exit: [0, -29, 0], by: 10, active: 5, total: 44, dmg: 78, reach: 16, arc: 80 },
     ],
   }),
   branches: {
