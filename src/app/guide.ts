@@ -46,7 +46,8 @@ export function guidePages(label: (a: Action) => string, kind: "keys" | "pad"): 
     { name: "技", html: `<h3>つなぎ</h3>${table(
       ["落ちながら撃つ", "足の止まる技から、止まらない技へ", "着地をずらす"],
       ["隙を消す", `${k("shot")} を溜めておき、技の途中で離す`, "戻りを打ち切る"],
-      ["格闘を続ける", "当てた格闘をステップで切る", "別の格闘か射撃へつながる"])}${fact(`つないだ射撃は、威力が ${pct(1 - damage.cancelRate)} 下がる`)}<h3>格闘を当てている途中</h3>${table(...common.map(([name, press, lever, what]) => [name, `${lever ? LEAN[lever] : ""}${k(PUSH[press])}`, what]))}` },
+      ["格闘を続ける", "当てた格闘をステップで切る", "別の格闘か射撃へつながる"],
+      ["格闘を切り替える", `当てている途中に、レバー＋${k("melee")}`, "行き先は機体ごとに違う"])}${fact(`つないだ射撃は、威力が ${pct(1 - damage.cancelRate)} 下がる`)}<h3>格闘を当てている途中</h3>${table(...common.map(([name, press, lever, what]) => [name, `${lever ? LEAN[lever] : ""}${k(PUSH[press])}`, what]))}` },
     ...(MACHINES.some((m) => m.morph && !m.draft) ? [{ name: "変形", html: table(
       ["変形", `${k("jump")} を押したまま、同じ方向へ2回`, "ダッシュより長く飛ぶ"], ["向き直る", "前へ2回", "狙っている敵へ急に曲がる"],
       ["昇る", `${k("jump")} を押し続ける`, ""], ["降りる", `${k("jump")} を2回、押し続ける`, ""], ["解く", `レバーと ${k("jump")} を放す`, "勢いのまま滑る"]) + fact("変形中は、ダッシュもステップも盾も出ない") }] : []),

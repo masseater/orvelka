@@ -108,7 +108,7 @@
 
 ## 画像と動画
 
-- 機体の全方向(上)と可動(下)。変形する機体は、間に変形の途中も並べた: [HALYARD](images/halyard.jpg)、[FRESNEL](images/fresnel.jpg)、[FID](images/fid.jpg)、[CUTWATER](images/cutwater.jpg)、[SEXTANT](images/sextant.jpg)、[HARPOON](images/harpoon.jpg)、[SKIPJACK](images/skipjack.jpg)、[BOLLARD](images/bollard.jpg)、[FENDER](images/fender.jpg)、[FOGHORN](images/foghorn.jpg)、[OUTRIGGER](images/outrigger.jpg)、[KEDGE](images/kedge.jpg)、[LIMPET](images/limpet.jpg)、[SEMAPHORE](images/semaphore.jpg)、[BALLAST](images/ballast.jpg)
+- 機体の全方向(上)と可動(下)。変形する機体は、間に変形の途中も並べた: [HALYARD](images/halyard.jpg)、[FRESNEL](images/fresnel.jpg)、[FID](images/fid.jpg)、[CAPSTAN](images/capstan.jpg)、[CUTWATER](images/cutwater.jpg)、[SEXTANT](images/sextant.jpg)、[HARPOON](images/harpoon.jpg)、[SKIPJACK](images/skipjack.jpg)、[DAVIT](images/davit.jpg)、[BOLLARD](images/bollard.jpg)、[FENDER](images/fender.jpg)、[FOGHORN](images/foghorn.jpg)、[OUTRIGGER](images/outrigger.jpg)、[KEDGE](images/kedge.jpg)、[LIMPET](images/limpet.jpg)、[SEMAPHORE](images/semaphore.jpg)、[BALLAST](images/ballast.jpg)
 - ステージ: [塩の原](images/stage-1-saltpan.jpg)、[船渠](images/stage-2-drydock.jpg)、[鯨の丘](images/stage-3-whalefall.jpg)
 - [戦闘の動画](images/battle.mp4): CPU 同士の試合を、開始から決着まで本番ビルドで1コマずつ描き、ゲームの音を合わせたもの。実機の速さを示すものではない
 
