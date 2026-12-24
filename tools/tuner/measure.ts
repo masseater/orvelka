@@ -1,4 +1,5 @@
-import { ST, type Fighter, type World } from "../../src/sim/state.ts";
+import { ST, type Fighter } from "../../src/sim/state.ts";
+import { SYSTEM } from "../../src/tuning.ts";
 import { rig } from "../../tests/drive.ts";
 
 export interface Slip {
@@ -7,19 +8,22 @@ export interface Slip {
   step: number;
   total: number;
 }
-export interface Leap {
-  far: number;
-  after: number;
+export interface Still {
+  st: number;
+  x: number;
+  y: number;
+  v: number;
+  way: number;
+  boost: number;
 }
 
 const HIGH = "5C*40 5*3";
-const DASH = "6C 6 6C 6*10";
 const speed = (f: Fighter): number => Math.hypot(f.vx, f.vz);
 
-function alone(machine: number, before: string): { me: Fighter; w: World; play: (s: string, watch?: () => void) => void } {
+function alone(machine: number, before: string): { me: Fighter; play: (s: string, watch?: () => void) => void } {
   const r = rig([machine, null, 0, null], { dist: 900 });
   if (before) r.play([before]);
-  return { me: r.w.fighters[0]!, w: r.w, play: (s, watch) => r.play([s], 0, watch) };
+  return { me: r.w.fighters[0]!, play: (s, watch) => r.play([s], 0, watch) };
 }
 
 export function slip(machine: number, held: boolean, high = false): Slip {
@@ -51,17 +55,19 @@ export function slip(machine: number, held: boolean, high = false): Slip {
   return out;
 }
 
-export function leap(machine: number, before: "ground" | "air", act: string, hold: string): Leap {
-  const { me, play } = alone(machine, before === "air" ? `${HIGH} ${DASH}` : DASH);
-  const [x, v] = [me.x, speed(me)];
-  let down = false;
-  let after = 0;
-  let n = 0;
+export function film(machine: number, script: string, hold: string, high = false): Still[] {
+  const { me, play } = alone(machine, high ? HIGH : "");
+  const [x, z] = [me.x, me.z];
+  const out: Still[] = [];
+  let air = false;
+  let over = false;
   const tick = (): void => {
-    if (++n === 60) after = (speed(me) / v) * 100;
-    down ||= me.st === ST.land;
+    if (over) return;
+    out.push({ st: me.st, x: Math.hypot(me.x - x, me.z - z), y: me.y, v: speed(me), way: Math.atan2(me.vx, me.vz), boost: me.boost / SYSTEM.boostMax });
+    air ||= !me.grounded;
+    over = air && me.st === ST.ground;
   };
-  play(act, tick);
-  for (let i = 0; i < 300 && !(down && me.st !== ST.land); i++) play(down ? "5" : hold, tick);
-  return { far: me.x - x, after };
+  play(script, tick);
+  for (let i = 0; i < 420 && !over; i++) play(me.st === ST.land ? "5" : hold, tick);
+  return out;
 }

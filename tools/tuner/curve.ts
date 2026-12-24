@@ -1,95 +1,91 @@
-import type { Values } from "./knobs.ts";
-import type { Slip } from "./measure.ts";
-
-interface Shown {
-  tap: Slip;
-  hold: Slip;
-  was: { tap: Slip; hold: Slip };
-  now: Values;
-  end: number;
-}
-interface Grip {
+type Point = readonly [x: number, y: number];
+type Way = "x" | "y";
+export interface Grip {
   id: string;
   name: string;
-  x: number;
-  y: number;
-  way: "x" | "y";
-  at: readonly [x: number, y: number, anchor: "start" | "middle" | "end"];
+  at: Point;
+  way: Way;
+  tag: readonly [x: number, y: number, anchor: "start" | "middle" | "end"];
+  pull: (to: number) => number;
+}
+interface Line {
+  kind: "main" | "main dash" | "drift" | "back" | "was" | "was dash" | "mark";
+  points: readonly Point[];
+  fill?: true;
+  name?: { text: string; at: number; tag: Grip["tag"] };
+}
+export interface Plot {
+  span: number;
+  top: number;
+  xs: readonly (readonly [at: number, name: string])[];
+  ys: readonly number[];
+  note: string;
+  lines: readonly Line[];
+  grips: readonly Grip[];
 }
 
-const SPAN = 46;
-const TOP = 230;
-const PAD = { l: 34, r: 12, t: 14, b: 24 };
+const PAD = { l: 36, r: 14, t: 14, b: 24 };
 export class Curve {
-  private shown: Shown | null = null;
+  private shown: Plot | null = null;
   private w = 0;
   private h = 0;
-  private grips: Grip[] = [];
   private held: string | null = null;
 
   constructor(private readonly svg: SVGSVGElement, private readonly move: (id: string, v: number) => void) {
     svg.addEventListener("pointerdown", (e) => {
-      const p = this.at(e);
-      const g = this.grips.toSorted((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-      if (!g || Math.hypot(g.x - p.x, g.y - p.y) > 34) return;
+      const [x, y] = this.at(e);
+      const far = (g: Grip): number => Math.hypot(this.x(g.at[0]) - x, this.y(g.at[1]) - y);
+      const g = this.shown?.grips.toSorted((a, b) => far(a) - far(b))[0];
+      if (!g || far(g) > 34) return;
       e.preventDefault();
       this.held = g.id;
       svg.setPointerCapture(e.pointerId);
     });
-    svg.addEventListener("pointermove", (e) => this.held && this.pull(this.at(e)));
+    svg.addEventListener("pointermove", (e) => {
+      const g = this.shown?.grips.find((q) => q.id === this.held);
+      if (!g) return;
+      const [x, y] = this.at(e);
+      const { span, top } = this.shown!;
+      this.move(g.id, g.pull(g.way === "x" ? Math.max(0, ((x - PAD.l) / (this.w - PAD.l - PAD.r)) * span) : Math.max(0, ((this.h - PAD.b - y) / (this.h - PAD.t - PAD.b)) * top)));
+    });
     for (const t of ["pointerup", "pointercancel"] as const) svg.addEventListener(t, () => (this.held = null));
     new ResizeObserver(() => this.shown && this.draw(this.shown)).observe(svg);
   }
 
-  private at(e: PointerEvent): { x: number; y: number } {
+  private at(e: PointerEvent): Point {
     const r = this.svg.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    return [e.clientX - r.left, e.clientY - r.top];
   }
 
-  private x(frame: number): number {
-    return PAD.l + (frame / SPAN) * (this.w - PAD.l - PAD.r);
+  private x(v: number): number {
+    return PAD.l + (Math.min(this.shown!.span, v) / this.shown!.span) * (this.w - PAD.l - PAD.r);
   }
 
-  private y(speed: number): number {
-    return this.h - PAD.b - (Math.min(TOP, speed) / TOP) * (this.h - PAD.t - PAD.b);
+  private y(v: number): number {
+    return this.h - PAD.b - (Math.min(this.shown!.top, v) / this.shown!.top) * (this.h - PAD.t - PAD.b);
   }
 
-  private pull(p: { x: number; y: number }): void {
-    const { now } = this.shown!;
-    const speed = Math.max(0, ((this.h - PAD.b - p.y) / (this.h - PAD.t - PAD.b)) * TOP);
-    const frame = Math.max(1, ((p.x - PAD.l) / (this.w - PAD.l - PAD.r)) * SPAN);
-    const { hold, speed: first } = now as { hold: number; speed: number };
-    const mean = (first * 0.62 + hold * 0.38) / 60;
-    if (this.held === "speed" || this.held === "hold") this.move(this.held, speed);
-    if (this.held === "reach") this.move("reach", frame * mean);
-    if (this.held === "far") this.move("far", now["reach"]! + Math.max(0, frame - now["reach"]! / mean) * (hold / 60));
-    if (this.held === "rest") this.move("rest", Math.min(98, (speed / Math.max(1, hold)) * 100));
-  }
-
-  draw(s: Shown): void {
-    this.shown = s;
+  draw(p: Plot): void {
+    this.shown = p;
     this.w = this.svg.clientWidth;
     this.h = this.svg.clientHeight;
     if (!this.w) return;
-    const { tap, hold, was, now, end } = s;
-    const line = (v: readonly number[], from = 0, to = v.length): string => v.slice(from, Math.min(to, SPAN + 1)).map((q, i) => `${i ? "L" : "M"}${this.x(i + from).toFixed(1)} ${this.y(q * 60).toFixed(1)}`).join("");
-    const area = (from: number, to: number): string => {
-      const last = Math.min(to, tap.speeds.length, SPAN + 1);
-      return last - from < 2 ? "" : `${line(tap.speeds, from, to)}L${this.x(last - 1).toFixed(1)} ${this.y(0)}L${this.x(from).toFixed(1)} ${this.y(0)}Z`;
-    };
-    const n = tap.frames;
-    const far = hold.frames;
-    const rest = Math.min(tap.speeds.length - 1, n + end - 1);
-    this.grips = [
-      { id: "speed", name: "出始め", x: this.x(0), y: this.y(now["speed"]!), way: "y", at: [12, -8, "start"] },
-      { id: "hold", name: "続けている時", x: this.x((n + far) / 2), y: this.y(now["hold"]!), way: "y", at: [0, -20, "middle"] },
-      { id: "reach", name: "離す", x: this.x(n - 1), y: this.y((tap.speeds[n - 1] ?? 0) * 60), way: "x", at: [0, 26, "middle"] },
-      { id: "far", name: "入れっぱなし", x: this.x(far - 1), y: this.y((hold.speeds[far - 1] ?? 0) * 60), way: "x", at: [14, 5, "start"] },
-      { id: "rest", name: "慣性", x: this.x(rest), y: this.y((tap.speeds[rest] ?? 0) * 60), way: "y", at: [0, 26, "middle"] },
-    ];
-    const ticks = [0, 10, 20, 30, 40].map((f) => `<path class="grid" d="M${this.x(f)} ${PAD.t}V${this.y(0)}"/><text x="${this.x(f)}" y="${this.h - 7}" text-anchor="middle">${f}コマ</text>`).join("");
-    const rungs = [60, 120, 180].map((v) => `<path class="grid" d="M${PAD.l} ${this.y(v)}H${this.w - PAD.r}"/><text x="${PAD.l - 6}" y="${this.y(v) + 4}" text-anchor="end">${v}</text>`).join("");
+    const path = (points: readonly Point[]): string => points.filter((q) => q[0] <= p.span).map((q, i) => `${i ? "L" : "M"}${this.x(q[0]).toFixed(1)} ${this.y(q[1]).toFixed(1)}`).join("");
+    const floor = this.y(0);
+    const grid = `${p.xs.map(([at, name]) => `<path class="grid" d="M${this.x(at)} ${PAD.t}V${floor}"/><text x="${this.x(at)}" y="${this.h - 7}" text-anchor="middle">${name}</text>`).join("")}${p.ys.map((v) => `<path class="grid" d="M${PAD.l} ${this.y(v)}H${this.w - PAD.r}"/><text x="${PAD.l - 6}" y="${this.y(v) + 4}" text-anchor="end">${v}</text>`).join("")}`;
+    const tag = (q: Point, { text, tag: [dx, dy, anchor] }: NonNullable<Line["name"]>): string =>
+      `<text class="mark" x="${(this.x(q[0]) + dx).toFixed(1)}" y="${(this.y(q[1]) + dy).toFixed(1)}" text-anchor="${anchor}">${text}</text>`;
+    const lines = p.lines.map(({ kind, points, fill, name }) => {
+      const [first, last] = [points[0], points.findLast((q) => q[0] <= p.span)];
+      if (!first || !last) return "";
+      const area = fill ? `<path class="fill ${kind}" d="${path(points)}L${this.x(last[0]).toFixed(1)} ${floor}L${this.x(first[0]).toFixed(1)} ${floor}Z"/>` : "";
+      return `${area}<path class="line ${kind}" d="${path(points)}"/>${name ? tag(points[Math.min(points.length - 1, name.at)]!, name) : ""}`;
+    });
+    const grips = p.grips.map((g) => {
+      const [x, y] = [this.x(g.at[0]), this.y(g.at[1])];
+      return `<g class="grip ${g.way}${this.held === g.id ? " held" : ""}"><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/><text x="${(x + g.tag[0]).toFixed(1)}" y="${(y + g.tag[1]).toFixed(1)}" text-anchor="${g.tag[2]}">${g.name}</text></g>`;
+    });
     this.svg.setAttribute("viewBox", `0 0 ${this.w} ${this.h}`);
-    this.svg.innerHTML = `${ticks}${rungs}<path class="was" d="${line(was.tap.speeds)}"/><path class="was dash" d="${line(was.hold.speeds)}"/><path class="fill" d="${area(0, n)}"/><path class="fill drift" d="${area(Math.max(0, n - 1), 999)}"/><path class="hold" d="${line(hold.speeds, 0, far)}"/><path class="tap" d="${line(tap.speeds, 0, n)}"/><path class="drift" d="${line(tap.speeds, Math.max(0, n - 1))}"/>${this.grips.map((g) => `<g class="grip ${g.way}${this.held === g.id ? " held" : ""}"><circle cx="${g.x.toFixed(1)}" cy="${g.y.toFixed(1)}" r="7"/><text x="${(g.x + g.at[0]).toFixed(1)}" y="${(g.y + g.at[1]).toFixed(1)}" text-anchor="${g.at[2]}">${g.name}</text></g>`).join("")}`;
+    this.svg.innerHTML = `${grid}${lines.join("")}${grips.join("")}`;
   }
 }

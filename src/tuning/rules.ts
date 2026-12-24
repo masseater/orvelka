@@ -1,6 +1,8 @@
 import { DEG } from "../sim/math.ts";
 import type { Cuts } from "./moves.ts";
 
+type Ends = readonly [heavy: number, light: number];
+
 export const SYSTEM = {
   hz: 60,
   matchFrames: 210 * 60,
@@ -39,9 +41,10 @@ export const SYSTEM = {
     red: 30,
     overheat: 41,
   },
+  lift: { rise: [0.36, 1.66], kick: [0.1, 0.42], gravity: [0.085, 0.032], sink: [2.15, 1.05], coast: 0.07, brim: 0.12 } as {
+    rise: Ends; kick: Ends; gravity: Ends; sink: Ends; coast: number; brim: number;
+  },
   move: {
-    gravity: 0.062,
-    terminal: -1.72,
     walkGrip: 0.22,
     walkTurn: 1.6,
     dashMin: 12,
@@ -54,14 +57,14 @@ export const SYSTEM = {
     dashEndSink: 0.03,
     dashTurn: 2.6 * DEG,
     riseMin: 4,
-    riseAccel: 0.17,
     hopFrom: 1.4,
     bendCone: -0.5,
     stopSlip: 0.93,
+    grip: 1,
     stopLift: 0.2,
     stopSink: 0.72,
     stopTurn: 0.24,
-    plunge: { ahead: 2, gravity: 2, terminal: 1.3 },
+    plunge: { ahead: 2, gravity: 0.124, sink: 2.24 },
     slideFrames: 22,
     overheatPenalty: 25 * 60,
     ceiling: 170,
@@ -69,12 +72,12 @@ export const SYSTEM = {
     enter: { gravity: 0.05, terminal: -2.4 },
   },
   step: {
-    speed: 2.6,
-    hold: 1.75,
-    reach: 20,
-    far: 34,
-    lose: 0.06,
-    leap: 0.9,
+    speed: 118 / 60,
+    hold: 68 / 60,
+    reach: 47,
+    far: 51,
+    lose: 0.1926,
+    leap: 1,
     end: 14,
     sink: 0.02,
     spent: 0.45,
@@ -85,9 +88,12 @@ export const SYSTEM = {
   morph: { fold: 8, least: 10, still: 4, fade: 26, grip: 0.16, veer: { frames: 16, turn: 9 * DEG } },
   dive: { limit: 78, bend: 1.6 * DEG, over: 4, struck: 0.45, live: 0.5 },
   inertia: {
-    lose: { air: 0.0105, against: 0.028, over: 0.08, dashEnd: 0.012, slide: 0.025, land: 0.15, wall: 0.12 },
-    push: 0.0105,
-    bend: 0.7 * DEG,
+    glide: 0.72,
+    heft: 0.4,
+    drive: 0.14,
+    lose: { side: 0.0077, against: 0.0224, over: 0.08, dashEnd: 0.0115, slide: 0.025, land: 0.15, wall: 0.1988 },
+    push: 0.0152,
+    bend: 0.93 * DEG,
   },
   drag: {
     guard: 0.9, guardHit: 0.88, recoil: 0.88, stagger: 0.88, stun: 0.94, knock: 0.978, down: 0.88,
@@ -108,6 +114,7 @@ export const SYSTEM = {
     hardStagger: 60,
     knockLock: 24,
     knockGravity: 0.048,
+    knockSink: 1.72,
     push: { stagger: 0.55, knock: 1.1, lift: 0.8, soft: 0.35, softLift: 0.72 },
     pull: { frames: 54, stop: 13, speed: 0.061, lift: 0.05, liftMax: 1 },
     slow: 0.68,
@@ -225,7 +232,6 @@ export interface BurstType {
   key: string;
   name: string;
   reading: string;
-  note: string;
   half: number;
   full: number;
   boostHalf: number;
@@ -246,8 +252,8 @@ export interface BurstType {
 }
 
 export const BURSTS: readonly BurstType[] = [
-  { id: 0, key: "F", name: "襲", reading: "RUSH", note: "格闘の伸びと威力。ブースト回復が最も多い", half: 420, full: 1050, boostHalf: 0.4, boostFull: 0.7, shot: 1, melee: 1.12, guard: 0.85, speed: 1.05, boostCost: 0.85, escapeAt: 100, meleeDown: 0.7, reload: 1.3, shotChain: false, shotStep: false, shotToMelee: true, lockBonus: 0, chase: 1.3 },
-  { id: 1, key: "S", name: "連", reading: "VOLLEY", note: "射撃を射撃でつなぐ。足を止める射撃もステップで消せる", half: 420, full: 1050, boostHalf: 0.2, boostFull: 0.5, shot: 1.1, melee: 1, guard: 0.92, speed: 1.05, boostCost: 0.85, escapeAt: 100, meleeDown: 0.9, reload: 2.5, shotChain: true, shotStep: true, shotToMelee: false, lockBonus: 25, chase: 1 },
-  { id: 2, key: "M", name: "走", reading: "CURRENT", note: "速度と燃費。着地を見失わせる", half: 390, full: 990, boostHalf: 0.3, boostFull: 0.6, shot: 1.04, melee: 1.04, guard: 1, speed: 1.17, boostCost: 0.75, escapeAt: 100, meleeDown: 0.9, reload: 1.3, shotChain: false, shotStep: true, shotToMelee: false, lockBonus: 10, chase: 1.1 },
-  { id: 3, key: "E", name: "凌", reading: "HOLDFAST", note: "半分のゲージでも被弾中に抜けられる", half: 390, full: 990, boostHalf: 0.3, boostFull: 0.6, shot: 1, melee: 1, guard: 0.8, speed: 1.05, boostCost: 0.85, escapeAt: 50, meleeDown: 0.9, reload: 1.3, shotChain: false, shotStep: false, shotToMelee: false, lockBonus: 0, chase: 1 },
+  { id: 0, key: "F", name: "襲", reading: "RUSH", half: 420, full: 1050, boostHalf: 0.4, boostFull: 0.7, shot: 1, melee: 1.12, guard: 0.85, speed: 1.05, boostCost: 0.85, escapeAt: 100, meleeDown: 0.7, reload: 1.3, shotChain: false, shotStep: false, shotToMelee: true, lockBonus: 0, chase: 1.3 },
+  { id: 1, key: "S", name: "連", reading: "VOLLEY", half: 420, full: 1050, boostHalf: 0.2, boostFull: 0.5, shot: 1.1, melee: 1, guard: 0.92, speed: 1.05, boostCost: 0.85, escapeAt: 100, meleeDown: 0.9, reload: 2.5, shotChain: true, shotStep: true, shotToMelee: false, lockBonus: 25, chase: 1 },
+  { id: 2, key: "M", name: "走", reading: "CURRENT", half: 390, full: 990, boostHalf: 0.3, boostFull: 0.6, shot: 1.04, melee: 1.04, guard: 1, speed: 1.17, boostCost: 0.75, escapeAt: 100, meleeDown: 0.9, reload: 1.3, shotChain: false, shotStep: true, shotToMelee: false, lockBonus: 10, chase: 1.1 },
+  { id: 3, key: "E", name: "凌", reading: "HOLDFAST", half: 390, full: 990, boostHalf: 0.3, boostFull: 0.6, shot: 1, melee: 1, guard: 0.8, speed: 1.05, boostCost: 0.85, escapeAt: 50, meleeDown: 0.9, reload: 1.3, shotChain: false, shotStep: false, shotToMelee: false, lockBonus: 0, chase: 1 },
 ];

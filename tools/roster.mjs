@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { close, ready, rig, runway } from "../tests/drive.ts";
+import { climbOf } from "../src/sim/lift.ts";
 import { meleeOf } from "../src/sim/state.ts";
 import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, isMelee, machineIndex, trunk } from "../src/tuning.ts";
 
@@ -61,6 +62,10 @@ const travel = (m) => {
   });
   return Math.round(end);
 };
+const speeds = (m) => {
+  const { rise, sink } = climbOf(m, 0);
+  return `${Math.round(rise * 60)} / ${Math.round(sink * 60)}`;
+};
 const falls = (i) => [...new Set(MACHINES[i].modes.flatMap((_, k) => fallsOf(i, k).map(([from]) => from.def.label)))].join("、") || "なし";
 const helpers = (i) => [...new Set(own(i).flatMap((c) => c.def.assist?.map((s) => (s.unit === "barge" ? "艀" : name(s.unit))) ?? []))].join("、") || "なし";
 
@@ -75,8 +80,8 @@ const page = `# 機体の特性
 
 ## ${MACHINES.length}機の比較
 
-${table(["機体", "コスト", "役割", "得意な距離(m)", "耐久", "ダッシュ", "赤ロック(m)", "慣性ジャンプ(m)", "着地をごまかせる技", "呼ぶ支援機"], MACHINES.map((m, i) =>
-    [m.name, m.cost, m.role, m.character.range.join("〜"), m.hp, m.dashes, m.lock, travel(i), falls(i), helpers(i)]))}
+${table(["機体", "コスト", "役割", "得意な距離(m)", "耐久", "ダッシュ", "上昇 / 落下(m/秒)", "赤ロック(m)", "慣性ジャンプ(m)", "着地をごまかせる技", "呼ぶ支援機"], MACHINES.map((m, i) =>
+    [m.name, m.cost, m.role, m.character.range.join("〜"), m.hp, m.dashes, speeds(m), m.lock, travel(i), falls(i), helpers(i)]))}
 
 着地をごまかせる技は、足の止まらない射撃へつないで、撃ちながら落ちられるもの。
 

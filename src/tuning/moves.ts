@@ -191,12 +191,17 @@ export interface Inertia {
   low: number;
 }
 
+export interface Lift {
+  light: number;
+  float: number;
+}
+
 export interface Mode {
   name: string;
   speed: number;
   dashes: number;
   reach?: number;
-  sink?: number;
+  lift?: Lift;
 }
 
 export interface Morph {
@@ -246,7 +251,7 @@ export interface MachineSpec {
   dashes: number;
   lock: number;
   walk: number;
-  rise: number;
+  lift: Lift;
   dash: number;
   cruise: number;
   turn: number;

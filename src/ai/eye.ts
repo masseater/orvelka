@@ -1,6 +1,7 @@
 import { SYSTEM } from "../tuning.ts";
 import { len2, len3 } from "../sim/math.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
+import { type Climb, climbOf } from "../sim/lift.ts";
 import { reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Assist, type Fighter, type World, aimedAt, bySlot, meleeOf, spec } from "../sim/state.ts";
@@ -20,7 +21,7 @@ export interface Foe {
   hp: number;
   target: number;
   lock: number;
-  sink: number;
+  climb: Climb;
   slip: number;
   skims: boolean;
 }
@@ -88,7 +89,7 @@ export function look(w: World, me: Fighter): Sight {
     const shield = shielded(f, angle);
     foes.push({
       slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, left: busyFor(f), rush: swinging ? 1 : 0,
-      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, target: aimedAt(f), lock: spec(f).lock, sink: spec(f).modes[f.mode]!.sink ?? 1,
+      out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, target: aimedAt(f), lock: spec(f).lock, climb: climbOf(spec(f), f.mode),
       wall: shield || walled(f, angle), trap: shield || braced(f), slip: f.act?.evade ? Math.max(0, f.act.evade.to - f.af) : 0,
       skims: f.skips > 0,
     });
@@ -141,7 +142,7 @@ export function landsIn(w: World, f: Foe): number {
   let v = Math.min(0, f.vy);
   let n = f.st === ST.dashEnd || f.st === ST.stepEnd || f.st === ST.ukemi ? Math.max(0, f.left) : 0;
   while (y > 0 && n < 90) {
-    v = Math.max(SYSTEM.move.terminal * f.sink, v - SYSTEM.move.gravity * f.sink);
+    v = Math.max(-f.climb.sink, v - f.climb.gravity);
     y += v;
     n++;
   }

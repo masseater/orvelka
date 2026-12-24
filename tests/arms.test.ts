@@ -68,7 +68,7 @@ describe("慣性ジャンプ", () => {
     return out;
   };
   const DASH = "6C 6 6C 6*11";
-  test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s は、跳ぶ瞬間に速度を落とさず、勢いが半分になる前に着地する", (_, m) => {
+  test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s は、跳ぶ瞬間に速度を落とさず、レバーを離しているあいだは、機体ごとの速さを保って着地する", (_, m) => {
     for (const leap of [FREE, HELD]) {
       const seen = track(m, `${DASH} ${leap} 5*200`);
       const up = seen.findIndex((o, i) => i > 12 && o.st === ST.rise);
@@ -76,7 +76,10 @@ describe("慣性ジャンプ", () => {
     }
     const free = track(m, `${DASH} 5*2 C*8 5*200`);
     const up = free.findIndex((o, i) => i > 12 && o.st === ST.rise);
-    expect(free.at(-1)!.v).toBeGreaterThan(free[up]!.v * 0.4);
+    const { ride } = MACHINES[m]!.inertia;
+    const own = (MACHINES[m]!.dash * SYSTEM.inertia.glide * ride) / (ride + SYSTEM.inertia.heft);
+    expect(free.at(-1)!.v).toBeGreaterThan(Math.min(own, free[up]!.v) * 0.99);
+    expect(free.slice(up + 45).every((o, i, all) => !i || o.v > all[i - 1]!.v * 0.99)).toBe(true);
   });
   test("跳んだあとに横へ入れると、勢いを保ったまま曲がる", () => {
     const seen = track(0, `${DASH} 5*2 C 8C*7 8*200`);

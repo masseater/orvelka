@@ -25,7 +25,7 @@ export const outrigger: MachineSpec = {
     assist: "呼ばない。離した浮きが横から撃つ",
     style: { melee: 0.12, high: 0.3, hop: 0.36, fly: 0.74 },
   },
-  hp: 640, dashes: 6, lock: 180, walk: 0.42, rise: 1, dash: 3.1, cruise: 1.86, turn: 4.4 * DEG, crawler: false,
+  hp: 640, dashes: 6, lock: 180, walk: 0.42, lift: { light: 0.42, float: 0.65 }, dash: 3.1, cruise: 1.86, turn: 4.4 * DEG, crawler: false,
   inertia: { ride: 0.9, steer: 0.85, low: 0.66 },
   modes: [{ name: "抱え", speed: 1, dashes: 6 }, { name: "張り出し", speed: 0.95, dashes: 6 }],
   morph: {

@@ -22,6 +22,8 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 後ろへのダッシュ | 3000 と2500 は1回減、速度は約1割減 | 2 | 同上 | 同じ |
 | ダッシュの最長 | 約4.3秒、全機共通 | 2 | 同上 | 259F(4.3秒) |
 | 上昇の最長 | 約2.5秒、全機共通 | 2 | 同上 | 150F |
+| 上昇の速さ | 機体でまったく違う。使える時間は同じなので、届く高さが変わる | 2 | 同上 | 1F ごとに0.4〜1.6m。機体の `lift` で決める(推定) |
+| 上昇と落下の性格 | 上昇と落下の、それぞれの初速と速さ。4つを機体ごとに比べている | MBON | [上昇速度](https://w.atwiki.jp/gundamexvsmbon/pages/400.html)、[落下速度](https://w.atwiki.jp/gundamexvsmbon/pages/398.html) | 上昇の2つを「軽さ」、落下の2つを「浮き」にまとめる |
 | 着地硬直、残り半分以上 | 19F / 20F / 26F | XB / MBON / 2 | [XB の計測](https://twilog.togetter.com/exvsdb/month-2103)、[MBON データ保管庫](https://exvsmbon.fc2.net/blog-entry-18.html)、[移動系の引用動画](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 20F |
 | 着地硬直、残りわずか | 30F / 28F | XB / 2 | 同上 | 30F(残量に応じて20Fから伸びる) |
 | 着地硬直、使い切り | 40F / 41F / 42F | XB / MBON / 2 | 同上 | 41F |
@@ -52,8 +54,8 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 
 | 項目 | EXVS での動き | 版 | 出典 | 採用 |
 | --- | --- | --- | --- | --- |
-| 引き継ぐ勢い | 直前の動作の勢いを持ったまま跳ぶ。ダッシュに限らない | 2 | [検証ブログ 移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 跳ぶ瞬間に速度を落とさない。ステップ、格闘の踏み込み、落下からも同じ |
-| レバーを離して跳ぶ | 勢いのまま高く遠くへ跳ぶ | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/movement) | 同じ。1秒後にも速さの6割以上が残る |
+| 引き継ぐ勢い | 直前の動作の勢いを持ったまま跳ぶ。ダッシュに限らない | 2 | [検証ブログ 移動系](https://www.dragonicfighter.net/entry/2019/10/02/083306) | 跳ぶ瞬間に速度を落とさない。ステップ、格闘の踏み込み、落下からも同じ。機体ごとの速さを超えた分は、跳んだあとに少しずつ消える |
+| レバーを離して跳ぶ | 勢いのまま高く遠くへ跳ぶ | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/movement) | 同じ。離しているあいだは、機体ごとの速さを着地まで保つ |
 | レバーを入れたまま跳ぶ | 低く小さくなる | MBON | 同上 | 同じ。押した後4F までに離せば、高く跳ぶほうになる |
 | 跳んだ後に進む向きへ入れる | さらに加速して伸びる | MBON / EX / FB | 同上、[初代の解説](https://ameblo.jp/gameotasite/entry-11095643162.html)、[FB のテクニック](https://w.atwiki.jp/arcgundamexvsfuvo/pages/194.html) | 同じ |
 | 跳んだ後に横へ入れる | 機体が向きを変え、弧を描く | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/movement) | 同じ |

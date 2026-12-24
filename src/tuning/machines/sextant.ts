@@ -25,7 +25,7 @@ export const sextant: MachineSpec = {
     assist: "呼ばない。星針が手数を足す",
     style: { melee: 0.2, high: 0.4, hop: 0.45 },
   },
-  hp: 610, dashes: 7, lock: 160, walk: 0.46, rise: 1.08, dash: 3.44, cruise: 1.92, turn: 5 * DEG, crawler: false,
+  hp: 610, dashes: 7, lock: 160, walk: 0.46, lift: { light: 0.55, float: 0.6 }, dash: 3.44, cruise: 1.92, turn: 5 * DEG, crawler: false,
   inertia: { ride: 1.2, steer: 1, low: 0.68 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 95, melee: 110 },

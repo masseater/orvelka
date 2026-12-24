@@ -22,7 +22,7 @@ export const skipjack: MachineSpec = {
     assist: "呼ばない。一人で敵のあいだを跳ね回る",
     style: { melee: 0.4, high: 0.28, hop: 0.72, fly: 0.67 },
   },
-  hp: 600, dashes: 7, lock: 146, walk: 0.48, rise: 1.12, dash: 3.5, cruise: 1.98, turn: 5.6 * DEG, crawler: false,
+  hp: 600, dashes: 7, lock: 146, walk: 0.48, lift: { light: 0.76, float: 0.35 }, dash: 3.5, cruise: 1.98, turn: 5.6 * DEG, crawler: false,
   inertia: { ride: 1.4, steer: 1.15, low: 0.7 },
   skip: { times: 3, lift: 0.95, keep: 0.93, push: 1.35 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],

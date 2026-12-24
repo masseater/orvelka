@@ -5,12 +5,20 @@ import { SYSTEM } from "../src/tuning.ts";
 import type { Edit } from "../tools/study/bend.ts";
 import { report } from "../tools/study/report.ts";
 import { study } from "../tools/study/sheet.ts";
-import { parse, setupOf } from "./drive.ts";
+import { parse, rig, setupOf } from "./drive.ts";
 import { played } from "./logs.ts";
 import { Masher } from "./masher.ts";
 
 const DUEL: MatchSetup = { stage: 0, seed: 1, slots: [{ machine: 0, burst: 0 }, null, { machine: 2, burst: 0 }, null] };
-const SCRIPT = parse("5*60 8C 8 8C 8*20 5 5C*9 5*40 6 5 6 5*90 5A 5*60");
+const HOP = "5*60 8C 8 8C 8*20 5 5C*9";
+const airborne = (): number => {
+  const r = rig([0, null, 2, null]);
+  r.play([HOP]);
+  let n = 0;
+  while (r.w.fighters[0]!.st !== ST.land) r.play(["5"], 0, () => n++);
+  return n;
+};
+const SCRIPT = parse(`${HOP} 5*${airborne() + 2} 6 5 6 5*90 5A 5*60`);
 const trail: { st: number; x: number; z: number }[] = [];
 const flight = played(DUEL, SCRIPT.length, (i) => [SCRIPT[i]!, NEUTRAL, NEUTRAL, NEUTRAL], { mode: "solo", own: [0] }, (w) => {
   const { st, x, z } = w.fighters[0]!;
@@ -34,19 +42,19 @@ describe("対戦ログの解析", () => {
     expect(asks["ground>main"]).toMatchObject({ n: 1, lost: 0 });
   });
   test("値を変えた試算は、同じ操作で進む距離の差になり、元の値は残る", () => {
-    const { air } = SYSTEM.inertia.lose;
-    const lose = (o: { to?: number; times?: number }): Edit[] => [{ path: "inertia.lose.air", ...o }];
-    const sheet = study(flight, [lose({ to: air }), lose({ to: 0 }), lose({ times: 4 }), [{ path: "inertia.none", to: 1 }]]);
+    const { glide } = SYSTEM.inertia;
+    const swift = (o: { to?: number; times?: number }): Edit[] => [{ path: "inertia.glide", ...o }];
+    const sheet = study(flight, [swift({ to: glide }), swift({ times: 0.8 }), swift({ times: 0.5 }), [{ path: "inertia.none", to: 1 }]]);
     const { legs } = sheet.seats[0]!;
     const { far, tried } = legs.find((l) => l.way === "hop")!;
-    const [same, more, less, none] = tried as [number, number, number, number];
+    const [same, less, least, none] = tried as [number, number, number, number];
     expect(sheet.ok).toBe(true);
     expect(legs.map((l) => l.tried[0])).toEqual(legs.map((l) => l.far));
     expect(same).toBe(far);
-    expect(more).toBeGreaterThan(far + 1);
     expect(less).toBeLessThan(far - 1);
+    expect(least).toBeLessThan(less - 1);
     expect(none).toBeNaN();
-    expect(SYSTEM.inertia.lose.air).toBe(air);
+    expect(SYSTEM.inertia.glide).toBe(glide);
   });
   test("与えたダメージは、連続技へは全て、武装へもほぼ全て分かれる", () => {
     const hands = [1, 2, 3, 4].map((s) => new Masher(s));

@@ -18,7 +18,7 @@ export const limpet: MachineSpec = {
     assist: "呼ばない。据えた砲台がその役をする",
     style: { melee: 0.12, high: 0.1, hop: 0.2 },
   },
-  hp: 540, dashes: 6, lock: 156, walk: 0.42, rise: 0.94, dash: 3.06, cruise: 1.82, turn: 4.8 * DEG, crawler: true,
+  hp: 540, dashes: 6, lock: 156, walk: 0.42, lift: { light: 0.04, float: 0.2 }, dash: 3.06, cruise: 1.82, turn: 4.8 * DEG, crawler: true,
   inertia: { ride: 0.65, steer: 0.6, low: 0.7 },
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 105, melee: 110 },

@@ -19,7 +19,7 @@ export const bollard: MachineSpec = {
     assist: "呼ばない。自分が相方を後ろから撃って助ける側",
     style: { melee: 0.1, high: 0.12, hop: 0.2 },
   },
-  hp: 690, dashes: 6, lock: 205, walk: 0.4, rise: 0.96, dash: 3.2, cruise: 1.92, turn: 4.4 * DEG, crawler: true,
+  hp: 690, dashes: 6, lock: 205, walk: 0.4, lift: { light: 0.34, float: 0.25 }, dash: 3.2, cruise: 1.92, turn: 4.4 * DEG, crawler: true,
   inertia: { ride: 0.65, steer: 0.6, low: 0.7 },
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 110, melee: 110 },

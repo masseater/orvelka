@@ -24,9 +24,9 @@ export const ballast: MachineSpec = {
     assist: "呼ばない。二丁で撃ち続ける",
     style: { melee: 0.26, high: 0.24, hop: 0.4, fly: 0.3 },
   },
-  hp: 510, dashes: 6, lock: 152, walk: 0.45, rise: 1, dash: 3.14, cruise: 1.88, turn: 5.2 * DEG, crawler: false,
+  hp: 510, dashes: 6, lock: 152, walk: 0.45, lift: { light: 0.08, float: 0 }, dash: 3.14, cruise: 1.88, turn: 5.2 * DEG, crawler: false,
   inertia: { ride: 0.9, steer: 1, low: 0.66 },
-  modes: [{ name: "前積み", speed: 0.97, dashes: 6, sink: 1.5 }, { name: "後ろ積み", speed: 0.99, dashes: 6 }, { name: "空船", speed: 1.13, dashes: 8 }],
+  modes: [{ name: "前積み", speed: 0.97, dashes: 6 }, { name: "後ろ積み", speed: 0.99, dashes: 6, lift: { light: 0.2, float: 0.5 } }, { name: "空船", speed: 1.13, dashes: 8, lift: { light: 0.8, float: 0.6 } }],
   morph: {
     name: "砲台船", speed: 2.14, burst: 3.2, turn: 2.4 * DEG, climb: 0.72, dive: 1, cost: 650, drain: 17, slide: 18,
     arms: {

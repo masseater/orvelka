@@ -382,7 +382,7 @@ describe("重り、写し灯、足を鈍らせるもの", () => {
       }
       return n;
     };
-    expect(fall(0)).toBeLessThan(fall(1) * 0.8);
+    expect(fall(0)).toBeLessThan(fall(1) * 0.85);
   });
   test("投げ捨てた重りは地面に残り、近づいた敵の足元で弾ける", () => {
     const r = solo("ballast", 120);

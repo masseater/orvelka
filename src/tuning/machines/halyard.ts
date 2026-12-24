@@ -19,7 +19,7 @@ export const halyard: MachineSpec = {
     assist: "KEDGE に後ろから撃たせ、前へ出るあいだの弾数を補う",
     style: { melee: 0.32, high: 0.3, hop: 0.5 },
   },
-  hp: 690, dashes: 8, lock: 172, walk: 0.46, rise: 1.12, dash: 3.62, cruise: 2.0, turn: 5 * DEG, crawler: false,
+  hp: 690, dashes: 8, lock: 172, walk: 0.46, lift: { light: 0.62, float: 0.42 }, dash: 3.62, cruise: 2.0, turn: 5 * DEG, crawler: false,
   inertia: { ride: 1.6, steer: 1.15, low: 0.65 },
   modes: [{ name: "巻帆", speed: 1, dashes: 8 }, { name: "展帆", speed: 1.1, dashes: 9 }],
   charge: { shot: 105, melee: 110 },

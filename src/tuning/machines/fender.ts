@@ -17,7 +17,7 @@ export const fender: MachineSpec = {
     exception: "後派生は打ち上げず、叩きつけて弾ませる。離れるより、その場で相方と追撃するほうが盾役に合う。射撃派生はない。弾が遅いので、すぐ終わる強制ダウンは特殊格闘派生の投げが受け持つ",
     style: { melee: 0.72, high: 0.18, hop: 0.35 },
   },
-  hp: 630, dashes: 7, lock: 136, walk: 0.47, rise: 1.08, dash: 3.5, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
+  hp: 630, dashes: 7, lock: 136, walk: 0.47, lift: { light: 0.78, float: 0.4 }, dash: 3.5, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
   inertia: { ride: 0.9, steer: 0.85, low: 0.68 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 90, melee: 100 },

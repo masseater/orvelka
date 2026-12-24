@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { ST, rig } from "../tests/drive.ts";
 import { MACHINES, SYSTEM } from "../src/tuning.ts";
+import { climbOf } from "../src/sim/lift.ts";
 import { slip } from "./tuner/measure.ts";
 
 const COSTS = [3000, 2500, 2000, 1500];
@@ -134,12 +135,25 @@ const repeat = () => {
   const [first, second] = r.log.filter((e) => e.t === "step").map((e) => e.f);
   return second - first;
 };
+const climb = (key) => {
+  const all = MACHINES.map((m) => Math.round(climbOf(m, 0)[key] * 60)).sort((a, b) => a - b);
+  return [all[0], Math.round(climbOf(MACHINES[0], 0)[key] * 60), all.at(-1)].join(" / ");
+};
+const tap = () => {
+  const r = solo(0);
+  let top = 0;
+  r.play(["5C 5*60"], 0, (w) => { top = Math.max(top, w.fighters[0].y); });
+  return Math.round(top);
+};
 const c = chain();
 const rows = [
   ["ブーストダッシュの回数 3000/2500/2000/1500", "8 / 7 / 6 / 6", [0, 1, 2, 3].map((m) => dashes(m, "C 5 C 5*11")).join(" / ")],
   ["後ろへのダッシュの回数", "7 / 6 / 6 / 6", [0, 1, 2, 3].map((m) => dashes(m, "2C 2 2C 5*11")).join(" / ")],
   ["ダッシュを押し続けた長さ(秒)", "約4.3", (count(solo(0, 0, 1200), "6C 6 6C*400", 0, (f) => f.st === ST.dash) / 60).toFixed(1)],
   ["上昇を押し続けた長さ(秒)", "約2.5", (count(solo(0), "C*200", 0, (f) => f.boost > 0 && f.st === ST.rise) / 60).toFixed(1)],
+  ["上昇の速さ いちばん遅い機体 / HALYARD / いちばん速い機体(m/秒)", "数値の出典なし", climb("rise")],
+  ["落下の速さの上限 いちばん遅い機体 / HALYARD / いちばん速い機体(m/秒)", "数値の出典なし", climb("sink")],
+  ["ジャンプを1F だけ押した高さ(m)", "数値の出典なし", String(tap())],
   ["着地硬直 残り半分以上(F)", "19 / 20 / 26", String(landing("C*20 5"))],
   ["着地硬直 残りわずか(F)", "28 / 30", String(landing("C*146 5"))],
   ["着地硬直 使い切り(F)", "40 / 41 / 42", String(landing("C*200 5"))],
@@ -153,7 +167,7 @@ const rows = [
   ["主射の発生(F)", "16", String(c.start)],
   ["主射3発の威力", "75、53、30", c.hits.join("、")],
   ["主射3発で強制ダウン", "する", c.forced ? "する" : "しない"],
-  ["ステップの速さ 出始め / 入れたまま(m/F)", "数値の出典なし", [SYSTEM.step.speed, SYSTEM.step.hold].join(" / ")],
+  ["ステップの速さ 出始め / 入れたまま(m/F)", "数値の出典なし", [SYSTEM.step.speed, SYSTEM.step.hold].map((v) => v.toFixed(2)).join(" / ")],
   ["ステップの距離 レバーを離す / 入れたまま(m)", "数値の出典なし", [false, true].map((held) => Math.round(slip(0, held).step)).join(" / ")],
   ["ステップの距離に、止まるまで流れる分を足す 地上 / 空中(m)", "数値の出典なし", [false, true].map((high) => Math.round(slip(0, false, high).total)).join(" / ")],
   ["同じ方向のステップをもう一度出せるまで(F)", "数値の出典なし", String(repeat())],
@@ -176,6 +190,9 @@ const rows = [
 const same = (a, b) => a === b || a.split(" / ").includes(b) || a.replace("約", "") === b;
 const why = {
   "ダッシュの初速と巡航(m/F)": "推定。横ダッシュが主射に当たらず、着地で当たる値",
+  "上昇の速さ いちばん遅い機体 / HALYARD / いちばん速い機体(m/秒)": "推定。機体の差を大きく取る",
+  "落下の速さの上限 いちばん遅い機体 / HALYARD / いちばん速い機体(m/秒)": "推定。遅いほど長く浮いていられる",
+  "ジャンプを1F だけ押した高さ(m)": "推定。軽い機体ほど、少し押すだけで上がる",
   "慣性ジャンプの距離 離す / 進む向き / 逆(m)": "推定。離せば遠く、進む向きへ入れるとさらに伸び、逆で止まる",
   "慣性ジャンプの0.5秒後 / 1秒後に残る速さ(%)": "推定。着地するまで勢いが続く",
   "ダッシュを離してから止まるまで 地面の近く / 空中(m)": "推定。離しても勢いのまま流れる",
