@@ -16,6 +16,7 @@ export const burning = (source: string, look: Look): boolean => LIT.has(armOf(so
 
 const strikeOf = (id: string, stage: number): Strike | undefined => STRIKES[id]?.[stage] ?? STRIKES[id]?.at(-1) ?? MIGHT[id]?.strike;
 export const whirled = (source: string, stage: number): boolean => !!strikeOf(source, stage)?.lash;
+export const lapped = (source: string, stage: number): boolean => strikeOf(source, stage)?.drill !== "bore";
 export const moored = (source: string, stage: number): boolean => !!strikeOf(source, stage)?.moor;
 
 const swung = (id: string, stage: number): Impact => {
