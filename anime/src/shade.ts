@@ -17,6 +17,8 @@ export const light = {
   uShadowOn: { value: 1 },
   uShadowBias: { value: 0.02 },
   uTime: { value: 0 },
+  uSnow: { value: 0 },
+  uSnowCel: { value: 0 },
   uFog: { value: new THREE.Vector4(0.8, 0.85, 0.95, 0) },
   uFogRange: { value: new THREE.Vector2(20, 200) },
   uSky: { value: hex(0xbfd4ff) },
@@ -63,7 +65,7 @@ attribute float aMat;
 attribute vec4 aLook;
 attribute vec3 aDecal;
 #endif
-#ifdef USE_INSTANCING
+#ifdef TINTED
 attribute vec3 aTint;
 varying vec3 vTint;
 #endif
@@ -103,6 +105,8 @@ void main(){
   mat4 world=modelMatrix;
   #ifdef USE_INSTANCING
     world=modelMatrix*instanceMatrix;
+  #endif
+  #ifdef TINTED
     vTint=aTint;
   #endif
   vec4 w=world*vec4(transformed,1.);
@@ -130,13 +134,13 @@ varying vec2 vUv2;
 varying float vDepth;
 flat varying float vMat;
 flat varying float vBone;
-#ifdef USE_INSTANCING
+#ifdef TINTED
 varying vec3 vTint;
 #endif
 uniform vec3 uSun,uKey,uAmb,uRimDir,uSky,uGround;
 uniform vec4 uRim,uBounce,uFog;
 uniform vec2 uFogRange;
-uniform float uDeep,uTime,uObj;
+uniform float uDeep,uTime,uObj,uSnow,uSnowCel;
 uniform vec4 uLamps[6];
 uniform vec4 uLampColors[6];
 ${NOISE}${SHADOW}${PACKN}
@@ -159,7 +163,7 @@ void main(){
   float ao=vLook.x,ridge=vLook.z;
   vec3 N=normalize(gl_FrontFacing?vNorm:-vNorm);
   vec3 V=normalize(cameraPosition-vWorld);
-  #ifdef USE_INSTANCING
+  #ifdef TINTED
     base*=vTint;shade*=vTint;
   #endif
   if(kind.z>.5&&kind.z<1.5){
@@ -179,6 +183,7 @@ void main(){
     base=mix(base,base*vec3(.82,.72,.62),rust*uWear*.6);
   }
   FRAGMENT_PAINT
+  if(uSnowCel>0.){float sn=smoothstep(.62,.70,N.y+(vnoise(vWorld*5.)-.5)*.5-(1.-uSnowCel)*.5);base=mix(base,vec3(.96,.98,1.),sn);shade=mix(shade,vec3(.55,.62,.84),sn);}
   float nl=dot(N,uSun);
   float th=(.62-ao)*1.15+extra.y;
   float w=max(fwidth(nl)*.8,.006);
@@ -227,7 +232,7 @@ const PAINT = /* glsl */ `
 uniform vec3 uBase[32],uShade[32],uHi[32];
 uniform vec4 uKind[32];
 uniform vec4 uExtra[32];
-uniform float uBrush,uFlash,uLineW,uPartLines,uOpacity,uDecalOn;
+uniform float uBrush,uFlash,uLineW,uPartLines,uOpacity,uDecalOn,uNoSnow;
 uniform vec3 uFlashColor,uTintAll;
 uniform sampler2D uDecals;
 FRAGMENT_HEAD
@@ -237,7 +242,7 @@ void main(){
   vec4 kind=uKind[m],extra=uExtra[m];
   vec3 N=normalize(gl_FrontFacing?vNorm:-vNorm);
   vec3 V=normalize(cameraPosition-vWorld);
-  #ifdef USE_INSTANCING
+  #ifdef TINTED
     base*=vTint;shade*=vTint;
   #endif
   float glow=kind.y;
@@ -247,6 +252,7 @@ void main(){
     base=mix(base,d.rgb,d.a);shade=mix(shade,d.rgb*.6,d.a);
   }
   FRAGMENT_PAINT
+  if(uSnow>0.){float sn=smoothstep(.5,.62,N.y+(fbm(vWorld*2.1)-.5)*.6-(1.-uSnow)*.7)*step(0.,.5-uNoSnow);base=mix(base,vec3(.93,.95,1.),sn);shade=mix(shade,vec3(.50,.57,.80),sn);}
   float g=fbm(P*uBrush)+.35*fbm(P*uBrush*4.3+9.)-.65;
   float nl=dot(N,uSun);
   float day=smoothstep(-.25+g*.35,.75+g*.35,nl+(vLook.x-.6)*.5);
@@ -328,6 +334,8 @@ export interface MatOptions {
   uniforms?: Record<string, THREE.IUniform>;
   depthWrite?: boolean;
   wear?: number;
+  dry?: boolean;
+  tinted?: boolean;
 }
 
 export function material(o: MatOptions): THREE.ShaderMaterial {
@@ -338,7 +346,7 @@ export function material(o: MatOptions): THREE.ShaderMaterial {
     glslVersion: THREE.GLSL3,
     vertexShader: VERT.replace("VERTEX_HEAD", o.vhead ?? "").replace("VERTEX_BODY", o.vbody ?? ""),
     fragmentShader: HEAD + body,
-    defines: o.dressed === false ? {} : { DRESSED: 1 },
+    defines: { ...(o.dressed === false ? {} : { DRESSED: 1 }), ...(o.tinted ? { TINTED: 1 } : {}) },
     side: o.side ?? THREE.FrontSide,
     depthWrite: o.depthWrite ?? true,
     uniforms: {
@@ -360,6 +368,7 @@ export function material(o: MatOptions): THREE.ShaderMaterial {
       uPart: { value: o.part ?? 0 },
       uObj: { value: count++ },
       uBrush: { value: o.brush ?? 0.5 },
+      uNoSnow: { value: o.dry ? 1 : 0 },
       ...(o.uniforms ?? {}),
     },
   });
