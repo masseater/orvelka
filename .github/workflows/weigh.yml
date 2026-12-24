@@ -11,9 +11,13 @@ defaults:
     shell: bash
 
 jobs:
-  profile:
+  weigh:
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [ab-1, ab-2, profile]
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - run: |
           git init -q me
@@ -25,13 +29,18 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: |
-          node me/prof.mjs "$PWD/me/site" 1920x1080 mid 0.7 1 420 300 out/a
-          node me/prof.mjs "$PWD/me/site" 1920x1080 mid 0.7 0 900 300 out/b
+      - if: startsWith(matrix.task, 'ab')
+        run: node me/ab.mjs "$PWD/me/site" 3 240 1920x1080 mid 0.7
+        env:
+          CHANNEL: chrome
+      - if: matrix.task == 'profile'
+        run: |
+          node me/prof.mjs "$PWD/me/site/now" 1920x1080 mid 0.7 1 420 300 out/a
+          node me/prof.mjs "$PWD/me/site/now" 1920x1080 mid 0.7 0 900 300 out/b
         env:
           CHANNEL: chrome
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: matrix.task == 'profile'
         with:
           name: profile
           path: out
