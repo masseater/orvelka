@@ -6,7 +6,7 @@ import { SOUNDS, type SoundName } from "./names.ts";
 export const GUNS: Record<string, SoundName> = {
   "ballast|tracer": "gun", "davit|claw": "fling", "outrigger|bolt": "battery", "outrigger|lance": "cannon", "capstan|lance": "solenoid", "bollard|lance": "broadside", "kedge|lance": "longgun", "limpet|shell": "tubes",
   "fresnel|beam": "prism", "sextant|beam": "sight", "semaphore|beam": "pennant", "skipjack|beam": "glint", "fresnel|pulse": "halo", "harpoon|wave": "gust", "skipjack|lamp": "lantern", "cutwater|surf": "surge",
-  "kedge|hook": "anchor",
+  "kedge|hook": "anchor", "capstan|lob": "anchor",
 };
 const GIANTS: Partial<Record<Look, { from: number; name: SoundName }>> = { laser: { from: 6, name: "unleash" }, stone: { from: 4, name: "boulder" } };
 export const LOAD: Record<string, number> = { "fender.spShot": 0.74, "cutwater.spShot": 0.84, "capstan.main.one": 0.96, "capstan.main.two": 0.9, "capstan.main.three": 0.84, "capstan.main.reverse": 1.08 };

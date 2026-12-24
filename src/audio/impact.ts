@@ -1,4 +1,4 @@
-import { shotsOf, worstOf } from "../sim/blow.ts";
+import { shotsOf } from "../sim/blow.ts";
 import { CARDS, type Look, type ShotSpec, isMelee } from "../tuning.ts";
 import { MIGHT, STRIKES } from "../view/strike.ts";
 
@@ -22,15 +22,12 @@ const swung = (id: string, stage: number): Impact => {
 
 const landed = (id: string, s: ShotSpec): Impact => (s.look === "net" ? "snare" : s.look === "claw" ? "bash" : burning(id, s.look) ? "scorch" : SMALL.has(s.look) && s.dmg < PINPRICK ? "chip" : "hit");
 
-const FLOWN: ReadonlyMap<string, Impact> = new Map([...CARDS.values()].flatMap(({ id, def }): [string, Impact][] => {
-  if (isMelee(def)) return [];
-  const worst = worstOf(def);
-  if (worst) return [[id, landed(id, worst)]];
-  const striker = def.assist?.find((h) => h.blow);
-  return striker ? [[id, swung(striker.act, 0)]] : [];
+const RAMMED: ReadonlyMap<string, string> = new Map([...CARDS.values()].flatMap(({ id, def }): [string, string][] => {
+  const striker = isMelee(def) ? undefined : def.assist?.find((h) => h.blow);
+  return striker ? [[id, striker.act]] : [];
 }));
 
 const CLUTCH: ReadonlySet<string> = new Set([...CARDS.values()].filter(({ def }) => shotsOf(def).some((s) => s.look === "claw" && (s.hit === "stun" || s.hit === "pull"))).map((c) => c.id));
 export const clutches = (source: string): boolean => CLUTCH.has(source);
 
-export const impactOf = (source: string, stage: number): Impact => FLOWN.get(source) ?? swung(source, stage);
+export const impactOf = (source: string, stage: number, shot?: ShotSpec): Impact => (shot ? landed(source, shot) : swung(RAMMED.get(source) ?? source, stage));

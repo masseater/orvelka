@@ -5,7 +5,7 @@ import { GUNS, giant, isSound, sprung } from "../src/audio/guns.ts";
 import { armOf, impactOf } from "../src/audio/impact.ts";
 import { SIDES, TUNES } from "../src/audio/music.ts";
 import { SOUNDS } from "../src/audio/names.ts";
-import { shotsOf } from "../src/sim/blow.ts";
+import { shotsOf, worstOf } from "../src/sim/blow.ts";
 import { CARDS } from "../src/tuning.ts";
 import { massive } from "../src/view/omen.ts";
 
@@ -42,7 +42,7 @@ describe("音", () => {
     expect(Object.keys(GUNS).filter((arm) => !arms.has(arm))).toEqual([]);
   });
   it("当たった音は、光線、連射、刃、打撃で分かれる", () => {
-    const kinds = new Set([...CARDS.keys()].map((id) => impactOf(id, 0)));
+    const kinds = new Set([...CARDS.values()].map(({ id, def }) => impactOf(id, 0, worstOf(def))));
     expect([...kinds].toSorted()).toEqual(["bash", "chip", "cut", "hit", "scorch", "snare"]);
   });
   it("太い照射と、機体ほどの岩には、大きさの違いが分かる別の音がある", () => {

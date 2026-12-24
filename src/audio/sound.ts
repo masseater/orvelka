@@ -102,6 +102,7 @@ const OMENS = [
   { name: "brim", frames: 42, of: (s) => giant(s) === "unleash" },
 ] as const satisfies { name: SoundName; frames: number; of: (s: ShotSpec) => boolean }[];
 const LANDING: Partial<Record<Look, SoundName>> = { hook: "moor" };
+const WHIRL = { least: 12, beats: [0.06, 0.12, 0.18], rate: 0.8, rise: 0.05, gain: 0.8 };
 const HEAVY: ReadonlySet<string> = new Set<Look>(["lob", "claw"]);
 const PLANT: Partial<Record<Look, { rate: number; gain: number }>> = { spear: { rate: 1, gain: 1.3 }, needle: { rate: 1.5, gain: 0.8 } };
 const EMBER = { gain: { blaze: 0.46, boat: 0.4 } as Partial<Record<Look, number>>, fresh: 12, fade: 24, most: 5, gap: 0.06 };
@@ -408,9 +409,9 @@ export class Sound {
       }
       case "hit": {
         if (!this.once(`hit${e.a}`, 0.03)) break;
-        const kind = impactOf(e.s, bySlot(w, e.b)?.mStage ?? 0);
-        const edge = kind === "cut" || kind === "bash";
-        const { might, climb, heft: size } = weigh(w, e);
+        const { might, climb, heft: size, shot } = weigh(w, e);
+        const kind = impactOf(e.s, bySlot(w, e.b)?.mStage ?? 0, shot);
+        const edge = !shot && (kind === "cut" || kind === "bash");
         const heavy = size === "heavy";
         const light = size === "light";
         const rate = !edge ? 1 : heavy ? BLOW.deep : 1 + BLOW.climb * climb;
@@ -452,7 +453,7 @@ export class Sound {
         say(e.t, e, news);
         break;
       case "blast": {
-        const heap = LANDING[e.s as Look];
+        const heap = LANDING[e.s as Look] ?? w.shots.filter((s) => s.owner === e.b && !s.age && s.spec.kind === "drone").map((s) => LANDING[s.spec.look])[0];
         if (heap) say(heap, e, "near", { gain: 1.2 });
         say(e.v >= 9 ? "boom" : "blast", e, "near", { gain: clamp(0.7 + e.v / 24, 0.7, 1.2) });
         break;
@@ -530,9 +531,13 @@ export class Sound {
         say(CAUGHT[e.v as keyof typeof CAUGHT], e, own ? "own" : watched ? "near" : "far", { rate: heft, gain: own ? 1.15 : watched ? 1.3 : 1 });
         break;
       }
-      case "swing":
-        say(e.v >= 2 ? "heave" : "swing", e, e.a < 0 ? "near" : deed, { rate: heft });
+      case "swing": {
+        const from = e.a < 0 ? "near" : deed;
+        const blow = actor?.act?.blow;
+        say(e.v >= 2 ? "heave" : "swing", e, from, { rate: heft });
+        if (blow && !blow.hits && blow.active >= WHIRL.least && blow.arc >= Math.PI) for (const [k, at] of WHIRL.beats.entries()) say("swing", e, from, { rate: heft * (WHIRL.rate + WHIRL.rise * k), gain: WHIRL.gain, at });
         break;
+      }
       case "empty":
         if (own) say("empty", e, "own", {}, 0);
         break;
