@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { Vector3 } from "three/webgpu";
-import type { MechModel } from "../src/mech/build.ts";
 import { mechOf } from "../src/mech/index.ts";
 import { NEUTRAL } from "../src/sim/input.ts";
 import { ST, type Fighter } from "../src/sim/state.ts";
@@ -11,22 +10,12 @@ import { createRig } from "../src/view/rig.ts";
 import { parse, rig } from "./drive.ts";
 import { Watch } from "./flow.ts";
 
-const R = Math.SQRT1_2;
-const LOANED: Record<string, string> = { ballast: "limpet", skipjack: "fid", outrigger: "foghorn", capstan: "halyard" };
 const flyers = MACHINES.flatMap((m, i) => (m.morph ? [[m.id, i] as const] : []));
-
-const boat = (id: string): MechModel => {
-  try {
-    return mechOf(id);
-  } catch {
-    return { ...mechOf(LOANED[id]!), id, craft: { pose: { pelvis: { turn: [R, 0, 0, R], at: [0, -5, -1] }, head: { turn: [-0.6, 0, 0, 0.8], when: [0.4, 1] } } } };
-  }
-};
 
 function sail(id: string, machine: number, script: string, watch: (actor: Actor, f: Fighter) => void): Watch {
   const { w } = rig([machine, null, 0], { dist: 160 });
   const f = w.fighters[0]!;
-  const actor = new Actor(0, f, createRig(boat(id)));
+  const actor = new Actor(0, f, createRig(mechOf(id)));
   const film = new Watch(actor);
   for (const word of parse(script)) {
     stepWorld(w, [word, NEUTRAL, NEUTRAL, NEUTRAL]);
@@ -40,7 +29,7 @@ function sail(id: string, machine: number, script: string, watch: (actor: Actor,
 
 describe.each(flyers)("%s の艇", (id, machine) => {
   test("低く飛び、傾き、降りても、どこも地面に触れない", () => {
-    const { bones, parts, solid } = boat(id);
+    const { bones, parts, solid } = mechOf(id);
     const pos = solid.getAttribute("position");
     const home = new Map<string, Vector3>();
     for (const b of bones) home.set(b.name, new Vector3(...b.at).add(home.get(b.parent ?? "") ?? new Vector3()));

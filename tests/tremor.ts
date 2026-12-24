@@ -33,6 +33,7 @@ const LONG = 700;
 const GAPS = 2;
 const WHOLE = ["root.turn", "root.move"];
 const LEVER = 8;
+const WHEEL = /^(screw[LR]|barrel|bars)$/;
 
 type Step = readonly [part: "motion" | "body" | "dress" | "clear" | "drape", method: string];
 const POSE = "pose";
@@ -127,7 +128,7 @@ export class Seismograph {
     const pos = model.solid.getAttribute("position");
     const home: Record<string, Vector3> = {};
     for (const b of model.bones) home[b.name] = new Vector3(...b.at).add(home[b.parent ?? ""] ?? new Vector3());
-    const list = model.bones.filter((b) => b.name !== "root" && !b.name.startsWith("screw"));
+    const list = model.bones.filter((b) => b.name !== "root" && !WHEEL.test(b.name));
     this.names = list.map((b) => b.name);
     this.parents = list.map((b) => this.names.indexOf(b.parent ?? ""));
     this.mats = list.map(() => new Matrix4());

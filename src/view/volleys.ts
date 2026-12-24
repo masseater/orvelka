@@ -174,7 +174,7 @@ export class Volleys {
       let t = this.tracks.get(s.id);
       if (!t) {
         this.tracks.set(s.id, (t = this.track(s)));
-        if (t.body === "weight" && s.spec.kind === "drone" && s.age < 12) this.thump(w, s);
+        if ((t.body === "weight" || t.body === "grapnel") && s.spec.kind === "drone" && s.age < 12) this.thump(w, s);
         for (const q of this.tracks.values()) if (q.keen > 0 && q.spec.child === s.spec && q.now.distanceTo(t.now) < 12) {
           loose(kit, w, s);
           break;
@@ -627,6 +627,14 @@ export class Volleys {
         }
         return Math.max((r / 1.6) * k * 1.1, floor);
       }
+      case "hook": {
+        if (spec.kind !== "drone") break;
+        const sway = t.keen * Math.sin(now * 1.7);
+        this.q.setFromUnitVectors(this.z, this.s.set(Math.sin(t.length) * 0.55 + 0.16 * sway, -1 + 0.7 * t.keen ** 2, Math.cos(t.length) * 0.55 - 0.16 * sway).normalize());
+        p.y = groundAt(w.stage, t.now.x, t.now.z, t.now.y + 4) + 2.2 + 3 * t.keen ** 2;
+        if ((w.frame + t.id * 7) % (left < 90 ? 14 : 34) < 5) blink([p.x, p.y + 4.2, p.z], 1.6);
+        return 1.7 * Math.min(1, Math.max(0.01, left / 10));
+      }
       case "needle":
       case "spear": {
         if (spec.kind !== "drone") break;
@@ -671,8 +679,8 @@ export class Volleys {
     }
     if (look === "hook") {
       const o = actors.find((a) => a.slot === t.owner);
-      if (o?.rig.model.muzzles["palm"]) {
-        const h = o.point("palm");
+      if (o) {
+        const h = o.point(o.rig.model.muzzles["palm"] ? "palm" : "@grapple");
         const chain = Array.from({ length: 15 }, (_, k) => ({ x: h.x + (p.x - h.x) * (k / 14), y: h.y + (p.y - h.y) * (k / 14) - Math.sin((k / 14) * Math.PI) * 0.8 + (k % 2) * 0.18, z: h.z + (p.z - h.z) * (k / 14) }));
         trails.add(chain, () => 0.62, [0.1, 0.07, 0.09], () => 1);
         trails.add(chain, (u) => (Math.floor(u * 28) % 2 ? 0.42 : 0.2), [1.1, 0.95, 0.7], () => 1);

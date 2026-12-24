@@ -4,6 +4,7 @@ import { type Key, ease, play } from "./keys.ts";
 import { type Channel, type Hold, type Part, type Pose, type Scene, type Style, armL, armR, feet, legs } from "./pose.ts";
 import { put } from "./parts.ts";
 import { breathe, ready } from "./stance.ts";
+import { type Reeling, reelAt } from "./winch.ts";
 
 export type ShowName = "enter" | "win" | "lose" | "fall";
 export interface Playing {
@@ -24,6 +25,7 @@ interface Show {
   firm?: readonly [from: number, to: number];
   sunk?: number;
   live?: (p: Pose, t: number) => void;
+  reel?: Reeling;
 }
 
 const FOREVER = 1e9;
@@ -535,8 +537,9 @@ export function present(p: Pose, hands: Hands, s: Style, id: string, { name, t }
   if (show.L) hands.L = graspAt(show.L, t);
   if (show.two) hands.two = ease((t - show.two[0]) / 8) * (1 - ease((t - show.two[1]) / 8));
   hands.firm = within(show.firm, t);
+  const reel = show.reel && reelAt(show.reel, t);
   return {
     key: `show.${name}`, foot: "plant", stiff: 24, arms: 24, aim: undefined, aimK: 0, point: false, loose: false, trail: null,
-    armed: within(show.armed, t), step: show.step?.find(([, a, b]) => t >= a && t < b)?.[0] ?? 0, look: 0, sunk: show.sunk ?? 0,
+    armed: within(show.armed, t), step: show.step?.find(([, a, b]) => t >= a && t < b)?.[0] ?? 0, look: 0, sunk: show.sunk ?? 0, ...(reel ? { reel } : {}),
   };
 }

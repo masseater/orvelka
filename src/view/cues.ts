@@ -202,6 +202,7 @@ const SHOTS: Record<string, Make> = {
   "outrigger.cs": burst(),
   "outrigger.super": reveal({ dolly: 1.3 }),
   "capstan.sub": wide({ dolly: 1.08 }),
+  "capstan.sub.back": wide({ dolly: 1.12 }),
   "capstan.spmelee": wide({ dolly: 1.1 }),
   "capstan.cs": snipe(),
   "capstan.super": reveal({ orbit: 18 }),

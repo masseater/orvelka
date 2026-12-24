@@ -11,7 +11,7 @@ export const ease = (t: number): number => {
   return k * k * (3 - 2 * k);
 };
 
-function curve(keys: readonly Key[], read: (i: number) => number, t: number): number {
+function curve(keys: readonly (readonly [at: number, ...unknown[]])[], read: (i: number) => number, t: number): number {
   const last = keys.length - 1;
   if (t <= keys[0]![0]) return read(0);
   if (t >= keys[last]![0]) return read(last);
@@ -45,6 +45,8 @@ export function play(p: Pose, keys: readonly Key[], t: number, lead: (c: Channel
     p[c] = curve(keys, (i) => keys[i]![1][c] ?? rest, t + lead(c));
   }
 }
+
+export const sample = (keys: readonly (readonly [number, number, number])[], n: 1 | 2, t: number): number => curve(keys, (i) => keys[i]![n], t);
 
 const STEP = 1 / 60;
 

@@ -13,7 +13,7 @@ export interface BladeRow {
   stroke: number;
 }
 
-const LIMB: Record<Exclude<Tool, "blade" | "pole">, string> = { fistR: "@wristR", fistL: "@wristL", legR: "@toeR", legL: "@toeL", head: "@head", body: "@elbowL" };
+const LIMB: Record<Exclude<Tool, "blade" | "pole" | "barL" | "barR">, string> = { fistR: "@wristR", fistL: "@wristL", legR: "@toeR", legL: "@toeL", head: "@head", body: "@elbowL" };
 const ROWS = 6;
 
 export class Actor {
@@ -116,7 +116,7 @@ export class Actor {
       const long = this.rig.model.id === "halyard" ? 11 : 0;
       return [m["bladeRoot"] ? this.point("bladeRoot", [0, 0, 4]) : this.point("blade", [0, 0, 4.4]), this.point("blade", [0, 0, long])];
     }
-    const rim = tool === "fistR" || tool === "fistL" ? this.motion.grown?.edge(tool === "fistR" ? "R" : "L") : null;
+    const rim = tool === "fistR" || tool === "fistL" ? this.motion.grown?.edge(tool === "fistR" ? "R" : "L") : tool === "barL" || tool === "barR" ? this.motion.winch?.edge(tool === "barL" ? "barFL" : "barBR") : null;
     if (rim) return [this.point(rim.bone, rim.root), this.point(rim.bone, rim.tip)];
     const limb = LIMB[tool as keyof typeof LIMB] ?? "@wristR";
     return [this.point(limb, [0, 0, -1.4]), this.point(limb, [0, 0, 0.6])];

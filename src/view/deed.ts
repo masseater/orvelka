@@ -9,6 +9,7 @@ import type { Heft } from "./lead.ts";
 import { CHANNELS, type Channel, type Hold, type HoldName, KEEL, type Part, type Pose, type Style, flipped } from "./pose.ts";
 import { add, drift, over, put } from "./parts.ts";
 import { type Arc, MIGHT, STRIKES, type Strike, type Tool } from "./strike.ts";
+import { type Reel, reelAt } from "./winch.ts";
 
 export interface Grip {
   h: Vector3;
@@ -59,6 +60,7 @@ export interface Deed {
   fan?: number;
   heft?: Heft;
   whirl?: boolean;
+  reel?: Reel;
 }
 export interface Setting {
   f: Fighter;
@@ -87,7 +89,7 @@ const LEAD: Partial<Record<Channel, number>> = {
 };
 const HEEL: Partial<Record<Channel, number>> = { Rh: 0.6, Rb: -0.6, Lh: 0.6, Lb: -0.6 };
 const FEET: readonly Channel[] = ["Lx", "Lz", "Rx", "Rz"];
-const TOUCH: Record<Tool, readonly [number, number]> = { blade: [0, 0.5], pole: [0, 0], fistR: [-0.4, -0.6], fistL: [0.4, -0.6], legR: [0, 0], legL: [0, 0], head: [0, 0], body: [0, -0.5] };
+const TOUCH: Record<Tool, readonly [number, number]> = { blade: [0, 0.5], pole: [0, 0], fistR: [-0.4, -0.6], fistL: [0.4, -0.6], legR: [0, 0], legL: [0, 0], head: [0, 0], body: [0, -0.5], barL: [0, -1.4], barR: [0, -1.4] };
 
 const short = (o: Part, k: number, ground: boolean): Part => {
   const out: Part = { ...o };
@@ -334,6 +336,9 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   out.trail = t >= (long ? T.start - 3 : s0) && t <= s1 + 1.5 ? S.tool : null;
   if (S.arc && S.arcL) out.pair = S.tool === "blade" ? "pole" : "blade";
   else if (S.heft?.L && S.heft.L !== "fist" && S.heft.R) out.pair = "fistL";
+  else if (S.tool === "barL" || S.tool === "barR") out.pair = S.tool === "barL" ? "barR" : "barL";
+  const reel = S.reel && reelAt(S.reel, t);
+  if (reel) out.reel = reel;
   out.armed = S.tool === "blade" || S.tool === "pole";
   if (S.heft) out.heft = S.heft;
   p.sailBack += 0.35;
@@ -454,6 +459,10 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   }
   out.loose = !!A.loose;
   if (A.heft && t < release) out.heft = A.heft;
+  const reel = A.reel && reelAt(A.reel, t);
+  if (reel) out.reel = reel;
+  const { blow } = a;
+  if (A.trail && blow && t >= blow.start - 3 && t < blow.start + blow.active + 3) [out.trail, out.pair] = A.trail;
 }
 
 function strikesOf(id: string, key: string, stages: number): readonly Strike[] {

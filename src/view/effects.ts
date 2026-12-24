@@ -25,6 +25,7 @@ import { CASE } from "./shards.ts";
 import type { StageLook } from "./stagebuild.ts";
 import { ARC, type Edge } from "./trails.ts";
 import { JET, Volleys } from "./volleys.ts";
+import { REVERSE } from "./winch.ts";
 import { FUSE } from "./wreck.ts";
 
 export type { Shake } from "./kit.ts";
@@ -50,12 +51,13 @@ const MUZZLES: Record<string, string[]> = {
   "skipjack.main": ["lamp"], "skipjack.cs": ["lamp"], "skipjack.fly.main": ["lamp"],
   "outrigger.main": ["gunR", "gunL"], "outrigger.sub": ["tubeR", "tubeL"], "outrigger.spshot.fore": ["gunR", "gunL"], "outrigger.cs": ["gunR", "gunL"], "outrigger.super": ["gunR", "gunL", "chest"], "outrigger.fly.main": ["gunR", "gunL"], "outrigger.fly.sub": ["tubeR", "tubeL"],
   "davit.main": ["clawR", "clawL"], "davit.sub": ["clawR", "clawL"], "davit.spshot": ["clawR", "clawL"], "davit.spshot.back": ["clawR"], "davit.cs": ["clawL", "clawR", "palmL", "palmR"], "davit.shot": ["clawR", "clawL"],
-  "capstan.main": ["gun"], "capstan.cs": ["gun"], "capstan.super": ["gun"], "capstan.fly.main": ["gun"],
+  "capstan.main": ["gun"], "capstan.cs": ["gun"], "capstan.super": ["gun"], "capstan.fly.main": ["gun"], "capstan.spshot": ["@grapple"],
 };
 const center = (list: readonly V[]): V => {
   const sum = list.reduce<V>((q, p) => [q[0] + p[0], q[1] + p[1], q[2] + p[2]], [0, 0, 0]);
   return gain(sum, 1 / list.length);
 };
+const holed = (a: Actor, name: string): boolean => name.startsWith("@") || !!a.rig.model.muzzles[name];
 const muzzlesOf = (source: string): readonly string[] | undefined => {
   for (let id = source; id.includes("."); id = id.slice(0, id.lastIndexOf("."))) if (MUZZLES[id]) return MUZZLES[id];
   return MUZZLES[CARDS.get(source)?.base ?? ""];
@@ -74,6 +76,7 @@ const BORE: Partial<Record<Look, number>> = { laser: 2.4, lance: 1.9, bolt: 1.6,
 const LIMBS = ["@head", "@chest", "@elbowL", "@elbowR", "@kneeL", "@kneeR", "@toeL", "@toeR"];
 const WAKE = 13;
 const ASTRAY = 9;
+const COIL = { from: 2.9, gap: 1.9, wide: 1 } as const;
 const RIBBON = 26;
 const SHINE = 20;
 
@@ -242,7 +245,7 @@ export class Effects {
     let pos = at.clone();
     const own = !!f && fired(e, f);
     const afar = !own && !!actor?.motion.floats?.away;
-    const holes = (own || afar) && actor ? (names ?? []).filter((q) => actor.rig.model.muzzles[q]) : [];
+    const holes = (own || afar) && actor ? (names ?? []).filter((q) => holed(actor, q)) : [];
     if (f && actor && holes.length) {
       actor.place(w, f, 1);
       const spots = holes.map((q) => actor.point(q).clone());
@@ -263,7 +266,7 @@ export class Effects {
     if (look === "pool" && shot) this.splash(w, shot.x, shot.z, shot.y, shot.spec.radius / 16, team);
     if (QUIET.has(look)) return;
     const volley = w.events.filter((q) => q.t === "shoot" && q.a === e.a && q.v === 0);
-    const big = (BORE[look] ?? 1) / volley.length ** 0.3;
+    const big = ((BORE[look] ?? 1) * (look === "lance" && shot ? Math.max(1, shot.spec.radius / 1.5) ** 0.7 : 1)) / volley.length ** 0.3;
     const lead = volley[0] === e ? 1 : 0;
     const p = xyz(pos);
     const way: V = shot ? xyz(new Vector3(shot.vx, shot.vy, shot.vz).normalize()) : f ? [Math.sin(f.yaw), 0, Math.cos(f.yaw)] : [0, 1, 0];
@@ -306,7 +309,7 @@ export class Effects {
   }
 
   private holes(a: Actor, id: string): V[] {
-    const names = (muzzlesOf(id) ?? []).filter((q) => a.rig.model.muzzles[q]);
+    const names = (muzzlesOf(id) ?? []).filter((q) => holed(a, q));
     return names.length ? names.map((q) => xyz(a.point(q))) : [xyz(a.point("@chest"))];
   }
 
@@ -584,8 +587,11 @@ export class Effects {
         kit.lamps.flash(at, [1, 0.9, 0.6], 1100, 8);
         break;
       case "mode":
+        if (f && actor?.motion.winch) return this.wound(w, f, actor, e.v);
+        kit.glows.add(GLOW.ring, { at, size: 2, grow: 0.7, color: gain(SEA, 3), life: 16, spin: 0 });
+        break;
       case "tow":
-        if (e.t === "tow" && e.v === 2) {
+        if (e.v === 2) {
           const m = bySlot(w, e.b);
           if (m) for (let i = 0; i < 14; i++) kit.glows.add(GLOW.streak, { at: [m.x + kit.r(4), m.y + kit.r(9, 0), m.z + kit.r(4)], vel: [0, kit.r(0.9, 0.4), 0], size: 0.2, color: gain(SEA, 5), life: 26, drag: 0.98, stretch: 5 });
         }
@@ -1023,7 +1029,8 @@ export class Effects {
       if (k < 0.12) return;
       const b = a.rig.bones[z.bone]!;
       n.set(...z.dir).normalize().transformDirection(b.matrixWorld);
-      beams.jet(b.localToWorld(new Vector3(...z.at)), n, z.r * (0.95 + 0.3 * k) * (0.8 + 0.2 * flare) * wide, z.r * (5 + 17 * k) * flare, tint, i + a.slot * 7);
+      const bore = Math.min(z.r, 0.3 + z.r * 0.4);
+      beams.jet(b.localToWorld(new Vector3(...z.at)), n, bore * (0.95 + 0.3 * k) * (0.8 + 0.2 * flare) * wide, Math.min(bore, 0.5) * (5 + 17 * k) * flare, tint, i + a.slot * 7);
     });
     const { sides: jets, tips } = this.wakes.get(a.slot) ?? { sides: [], tips: [] };
     for (const pts of jets) if (pts.length > 2) trails.add(pts, (t) => 0.08 + t * 0.5, gain(tint, 2.1), (t) => t ** 1.6 * 0.62);
@@ -1040,6 +1047,43 @@ export class Effects {
     if (guard && f.af >= guard.from && f.af <= guard.to) this.ward(w, f, a, !!guard.around);
     if (f.st === ST.guard || f.st === ST.guardHit) this.shield(a, f.st === ST.guardHit ? 2.4 : 1);
     if (f.st === ST.stun) this.zap(w, a);
+    if (a.motion.winch && !boat) this.coil(w, f, a, a.motion.winch.load);
+  }
+
+  private wound(w: World, f: Fighter, a: Actor, mode: number): void {
+    const { kit } = this;
+    if (!mode) return;
+    a.place(w, f, 1);
+    const at = xyz(a.point("@barrel"));
+    const up = new Vector3(0, 1, 0).transformDirection(a.rig.bones["waist"]!.matrixWorld);
+    const tone = kit.sides.tone(f.team, 1.3, 0.35);
+    const loose = mode === REVERSE;
+    kit.glows.add(GLOW.disc, { at, normal: xyz(up), size: loose ? 3 : 9, grow: loose ? 2.1 : -0.62, color: tone, alpha: 0.9, life: loose ? 13 : 11, spin: loose ? 0.2 : -0.25, hold: 0.9 });
+    kit.glows.add(GLOW.star, { at, size: loose ? 9 : 5 + mode, color: kit.sides.tone(f.team, 5, 0.5), life: 6, hold: 0.4, front: 4 });
+    for (let i = 0; i < (loose ? 26 : 10 + mode * 4); i++) {
+      const q = kit.r(Math.PI);
+      const [s, c] = [Math.sin(q), Math.cos(q)];
+      const v = kit.r(2.2, 1.1) * (loose ? 1.3 : 1);
+      kit.glows.add(GLOW.streak, { at: [at[0] + s * 2, at[1] + kit.r(0.8), at[2] + c * 2], vel: [f.vx * 0.6 + c * v + s * 0.4 * v, kit.r(0.3, -0.1), f.vz * 0.6 - s * v + c * 0.4 * v], size: 0.2, color: i % 3 ? [6, 3.4, 1.2] : tone, life: kit.r(22, 12), drag: 0.9, stretch: 3, fall: 0.02, hold: 0.7 });
+    }
+    kit.lamps.flash([at[0], at[1] + 6, at[2]], kit.sides.rgb(f.team), loose ? 260 : 120 + 40 * mode, 7);
+  }
+
+  private coil(w: World, f: Fighter, a: Actor, load: number): void {
+    if (load < 0.05 || f.mode === REVERSE) return;
+    const { kit } = this;
+    const turn = (along: number, angle: number): V => xyz(a.point("@gun", [Math.cos(angle) * COIL.wide - 0.38, -along, Math.sin(angle) * COIL.wide - 1.31]));
+    const tone = kit.sides.tone(f.team, 1.5, 0.35);
+    for (let n = 0; n < 3; n++) {
+      const k = clamp(load - n, 0, 1);
+      if (k < 0.05) continue;
+      const from = w.frame * 0.09 + n * 2.1;
+      const pts = Array.from({ length: 25 }, (_, i) => {
+        const [x, y, z] = turn(COIL.from + n * COIL.gap + (i / 24) * 0.9, from + (i / 24) * Math.PI * 4 * k);
+        return { x, y, z };
+      });
+      kit.trails.add(pts, () => 0.13 * k, tone, (t) => 0.95 * Math.sin(t * Math.PI) ** 0.4);
+    }
   }
 
   private ward(w: World, f: Fighter, a: Actor, round: boolean): void {

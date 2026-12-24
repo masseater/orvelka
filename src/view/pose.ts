@@ -74,9 +74,12 @@ export interface Style {
   heel?: number;
   dome?: boolean;
   prop?: number;
+  stoop?: number;
   bounce?: number;
   cant?: number;
   grasp?: number;
+  sling?: { at: readonly [number, number, number]; turn: readonly [number, number, number] };
+  fore?: readonly [number, number, number];
   wield?: Wield;
   carry: Part;
   poses: Record<Scene, Part>;
@@ -405,7 +408,8 @@ const STYLES: Record<string, Style> = {
     }),
   },
   capstan: {
-    leg: 7.25, arm: 5.05, stride: 12.6, gait: { bob: 0.9, sway: 1.1, twist: 0.5, arms: 0.45, high: 0.9 }, heavy: 0.88, hover: false, gunBody: false, aimWrist: 0,
+    leg: 7.25, arm: 5.05, stride: 12.6, gait: { bob: 0.9, sway: 1.1, twist: 0.5, arms: 0.45, high: 0.9 }, heavy: 0.88, hover: false, gunBody: false, aimWrist: 0, swap: true, stoop: 0.6, grasp: -1.6,
+    wield: { reach: 6.4, always: false }, fore: [-0.38, -3.6, -0.55], sling: { at: [-2.5, 1.2, -3.9], turn: [0.15, Math.PI, 0.45] },
     carry: { ...armR([-0.16, 0.32, -1.3, 0, 0.06]), ...armL([-0.3, 0.42, -1.3]), gun: 1, rg: 1.1, lg: 0.9 },
     poses: scenes(KNIGHT, {
       stand: { yaw: 0.34, waistY: -0.08, chestY: -0.16, waistX: 0.04, chestX: 0.04, headX: -0.08, py: -0.85, ...feet(1.0, -1.2, 1.05, 1.6, 0.6, 0.1), ...armR([-0.2, 0.3, -1.22, 0, 0.1]), ...armL([-0.55, 0.5, -1.35]) },

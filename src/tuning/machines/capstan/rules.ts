@@ -1,7 +1,6 @@
 import { hook, lance, lob, ram, rules, shift } from "../vocabulary.ts";
 
 export default rules({
-  draft: true,
   cost: 3000, kind: "gunner", hp: 790, gun: [3.6, 12, 12], charge: { shot: 105, melee: 110 },
   legs: {
     dash: 2.2, cruise: 2.7, fade: 36, veer: 1.2, halt: 0.02, stride: 1, snap: 0.9,
@@ -29,7 +28,7 @@ export default rules({
   },
   spShot: hook({
     start: 13, total: 40, dmg: 48, ammo: { max: 1, reload: 480 }, speed: 6, home: 0.9, radius: 1.4, down: 0.8, from: [-3, 12, 5], slow: 300, use: { for: "poke", at: [20, 170], weight: 3.9 },
-    side: lob({ start: 14, total: 40, dmg: 44, ammo: { max: 2, reload: 540, mode: "each" }, speed: 4.8, home: 0.3, radius: 2.2, life: 110, corr: 0.15, down: 1, hit: "stagger", blast: 8, from: [-3, 13, 5], leave: { shot: "drone", look: "hook", radius: 2.4, hp: 70, life: 900, speed: 0, home: 0, relay: ["sub", "sub.back", "fly.sub"], child: { shot: "hook", dmg: 60, speed: 6.4, home: 1.5, radius: 1.8, life: 70, corr: 0.2, down: 1.2, hit: "pull" } }, use: { for: "setup", at: [30, 230], weight: 2.4 }, slip: 0.95 }),
+    side: lob({ start: 14, total: 40, dmg: 44, ammo: { max: 2, reload: 540, mode: "each" }, look: "hook", speed: 4.8, home: 0.3, radius: 2.2, life: 110, corr: 0.15, down: 1, hit: "stagger", blast: 8, from: [-3, 13, 5], leave: { shot: "drone", look: "hook", radius: 2.4, hp: 70, life: 900, speed: 0, home: 0, relay: ["sub", "sub.back", "fly.sub"], child: { shot: "hook", dmg: 60, speed: 6.4, home: 1.5, radius: 1.8, life: 70, corr: 0.2, down: 1.2, hit: "pull" } }, use: { for: "setup", at: [30, 230], weight: 2.4 }, slip: 0.95 }),
   }),
   spMelee: shift({ start: 7, total: 22, cost: 500, mode: { release: "reverse", frames: 210 }, use: { for: "power", at: [0, 206], weight: 2 } }),
   chargeShot: lance({ start: 16, total: 54, dmg: 122, speed: 10.4, home: 0.16, radius: 1.4, corr: 0.35, down: 3, hit: "knock", pierce: true, use: { for: "punish", at: [50, 242], weight: 9.6 } }),

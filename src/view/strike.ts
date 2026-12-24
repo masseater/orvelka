@@ -2,8 +2,9 @@ import type { Trick } from "./flight.ts";
 import type { Heft } from "./lead.ts";
 import type { Side } from "./limb.ts";
 import { type HoldName, type LegKey, type Part, armL, armR, feet, flipped, legs } from "./pose.ts";
+import type { Reeling } from "./winch.ts";
 
-export type Tool = "blade" | "pole" | "fistR" | "fistL" | "legR" | "legL" | "head" | "body";
+export type Tool = "blade" | "pole" | "fistR" | "fistL" | "legR" | "legL" | "head" | "body" | "barL" | "barR";
 
 export interface Arc {
   tilt: number;
@@ -49,6 +50,7 @@ export interface Strike {
   heft?: Heft;
   heat?: number;
   trick?: Trick | "none";
+  reel?: Reeling;
 }
 
 const twist = (y: number, lean = 0, side = 0): Part => ({ yaw: y * 0.42, waistY: y * 0.48, chestY: y * 0.62, waistX: lean * 0.42, chestX: lean * 0.58, chestZ: side, waistZ: side * 0.4 });
@@ -229,6 +231,12 @@ const SWAY: Strike = on(FIST.swat, {
   hit: { ...twist(0.85, 0.3, -0.16), pitch: 0.14, py: -2.9, ...armR([-0.25, 1.35, -0.08, 0.8]), rf: 1, ...armL([0.55, 0.95, -0.7]) },
 });
 
+const HEFTY = { two: true, both: wide } as const;
+const SPINDLE: Strike = {
+  tool: "barL", lead: "L",
+  wind: { ...twist(0.7, 0.05, 0.12), ...COIL("L"), py: -2.6, ...armR([-0.2, 1.25, -0.6]), ...armL([0.2, 1.3, -0.5]) },
+  hit: { ...twist(-0.7, 0.18, -0.14), pitch: 0.1, ...DRIVE("L"), py: -2.8, ...armR([0.3, 1.3, -0.45]), ...armL([-0.4, 1.3, -0.4]) },
+};
 const FULL_SWING = cut({ tilt: -0.42, from: -2.45, to: 2.35, lead: "R", lean: 0.35, side: 0 });
 const STAFF = { staff: true, hand: [0, 0], edge: [-1.55, 1.35] } as const;
 const CHOP = { staff: true, hand: [0, 0], edge: [-1.75, 0.4], tilt: 1.5, cross: -0.28 } as const;
@@ -505,6 +513,35 @@ export const STRIKES: Record<string, readonly Strike[]> = {
   "limpet.s": [on(FIST.hook, { hit: { ...armL([-1.35, 0.15, -0.2, -0.6]) } }), on(FIST.whirl, { both: { pack: 0.6 } })],
   "limpet.b": [on(FIST.stomp, {})],
   "limpet.d": [on(FIST.butt, { both: { pack: 0.8 }, hit: { ...twist(0, 1.1), pitch: 0.7 } })],
+  "capstan.n": [
+    on(BASE.kesa, { ...HEFTY, arc: { tilt: 0.85, reach: 5.4 }, reel: [[0, 0, 0], [6, 0.12, 0.4], [14, -0.3, 0.7], [24, -0.9, 0.3], [32, -1, 0]] }),
+    on(BASE.gyaku, { ...HEFTY, arc: { tilt: 0.22, reach: 5.5 }, reel: [[0, 0, 0.3], [5, -0.12, 0.6], [12, 0.4, 0.8], [22, 1, 0.3], [30, 1, 0]] }),
+    on(BASE.kabuto, { ...HEFTY, hit: { ...twist(0.12, 1.1), py: -4.4, pz: 1.5 }, arc: { tilt: 1.35, reach: 5.7 } }),
+  ],
+  "capstan.f": [on(BASE.tsuki, { ...HEFTY, swing: 5, wind: { ...twist(-0.95, 0.2), py: -3.0, pz: -1.4 }, hit: { ...twist(0.55, 0.4), pitch: 0.36, py: -3.4, pz: 1.8 }, lance: { wind: [-3.0, 0.4, -2.4], hit: [-0.8, 0.8, 5.0] } })],
+  "capstan.s": [
+    on(BASE.dou, { ...HEFTY, turns: 1, arc: { tilt: 0.08, reach: 5.8 }, reel: [[0, 0, 0], [4, 0.1, 0.7], [15, -1.2, 1], [26, -2, 0.4], [32, -2, 0]] }),
+    { ...SPINDLE, reel: [[0, 0, 0.5], [5, 0.15, 1], [20, -1.5, 1], [34, -2, 0.4], [40, -2, 0]] },
+  ],
+  "capstan.b": [on(BASE.kabuto, { ...HEFTY, wind: { ...twist(-0.2, -1.0), py: 0.3 }, hit: { ...twist(0.14, 1.2), py: -4.8, pz: 1.7 }, arc: { tilt: 1.46, edge: [-2.7, 1.45], reach: 5.8 } })],
+  "capstan.d": [on(BASE.nuki, { ...HEFTY, arc: { tilt: 0.16, hand: [-1.6, 1.2], reach: 5.7 }, reel: [[0, 0, 0], [8, 0.2, 0.8], [18, -1.2, 1], [30, -2, 0.4], [38, -2, 0]] })],
+  "capstan.fly": [{
+    tool: "barL", lead: "R", apart: true,
+    wind: { ...twist(0, -0.1), pitch: 1.05, headX: -0.8, ...legs([-0.1, 0.5, 1.0, 0.1], [-0.2, 0.7, 1.0, 0.1]), ...armR([-1.9, 0.12, -0.7]), hold: 1 },
+    hit: { ...twist(0, -0.1), pitch: 1.4, headX: -1.0, ...legs([-0.2, 0.15, 1.05, 0.06], [-0.25, 0.3, 1.05, 0.06]), ...armR([-2.75, 0.08, -0.12]), hold: 1 },
+    after: { ...twist(0.2, 0.2), pitch: 0.5, headX: -0.5, ...legs([0.6, 1.1, 0.4, 0.14], [0, 0.9, 0.7, 0.16]), ...armR([0.3, 0.8, -0.7]), ...armL([0.3, 0.9, -0.6]) },
+    reel: [[0, 0, 0.4], [4, -0.2, 1], [22, -3.4, 1], [34, -4, 0.4], [38, -4, 0]],
+  }],
+  "capstan.rush": [
+    ...[1, -1, 1, -1, 1].map((side): Strike => ({
+      ...SPINDLE, swing: 4, lead: side > 0 ? "R" : "L",
+      wind: { ...SPINDLE.wind, ...twist(side * 0.5, 0.1, side * 0.16) },
+      hit: { ...SPINDLE.hit, ...twist(-side * 0.55, 0.2, -side * 0.2), ...lunge(side > 0 ? "R" : "L", 2.0, 2.0, 2.4, 0.8) },
+      reel: [[0, 0, 1], [30, -3, 1], [31, -3, 1]],
+    })),
+    on(BASE.tsuki, { ...HEFTY, swing: 5, wind: { ...twist(-1.1, 0.25), py: -3.6, pz: -1.8 }, hit: { ...twist(0.6, 0.45), ...lunge("R", 4.4, 4.2, 3.7, 1.9), pitch: 0.42 }, lance: { wind: [-3.0, 0.2, -2.8], hit: [-0.7, 0.8, 5.3] } }),
+  ],
+  "capstan.lift": [on(BASE.age, { ...HEFTY, wind: { py: -4.4, ...twist(-0.4, 1.1), pitch: 0.28 }, hit: { py: 0.6, ...twist(0.4, -0.7), pitch: -0.14 }, arc: { tilt: 1.5, reach: 5.7 }, reel: [[0, 0, 0], [8, 0.2, 0.8], [16, -0.6, 1], [28, -1, 0.3], [34, -1, 0]] })],
   "semaphore.n": [
     on(BASE.kesa, { both: FLAGS_WIND, arc: { tilt: 0.55 } }),
     on(BASE.dou, { tool: "pole", lead: "L", wind: { ...twist(0.95, 0.1), ...COIL("L") }, hit: { ...twist(-0.95, 0.35, 0.25), ...DRIVE("L") }, arc: { tilt: -0.2, hand: [-1.1, -1.5], edge: [-1.4, -1.9] }, arcL: { tilt: 0.45, hand: [-1.7, 1.2], edge: [-2.15, 1.9] } }),

@@ -2,6 +2,8 @@ import type { Heft } from "./lead.ts";
 import type { Key } from "./keys.ts";
 import { type Part, armL, armR, feet, legs } from "./pose.ts";
 import { over } from "./parts.ts";
+import type { Tool } from "./strike.ts";
+import type { Reeling } from "./winch.ts";
 
 export type Brace = "none" | "brace" | "wide" | "kneel" | "charge" | "leap" | "stand";
 export type Aim = "R" | "L" | "both" | "body";
@@ -33,6 +35,8 @@ export interface Act {
   heft?: Heft;
   cuff?: number;
   score?: readonly Key[];
+  reel?: Reeling;
+  trail?: readonly [tool: Tool, pair: Tool];
 }
 
 const lean = (x: number, y = 0, z = 0): Part => ({ waistX: x * 0.42, chestX: x * 0.58, waistY: y * 0.45, chestY: y * 0.55, chestZ: z });
@@ -66,6 +70,10 @@ const beat = (at: number, side: number): readonly Key[] => [
 
 const SOW: Part = { ...lean(0.42, -0.95, 0.24), pitch: 0.12, headX: -0.32, headY: 0.4, py: -2.5, ...arms([0.75, 1.15, -0.55], [-0.95, 0.35, -1.0]), rg: 0.4, sail: 1.0, sailUp: 0.35 };
 const REAP: Part = { ...lean(0.5, 0.95, 0.12), pitch: 0.2, headX: -0.42, headY: -0.4, py: -3.1, ...arms([-1.05, 0.5, -0.12, 0.5], [0.6, 1.0, -0.6]), rg: -0.3, sail: 0.55, sailUp: 0.1 };
+
+const HIPSHOT: Part = { ...lean(0.06), headX: -0.06, ...armL([-0.35, 0.75, -0.95]) };
+const WINDING: Part = { ...lean(0.16, 0.85), headX: -0.12, headY: -0.45, py: -2.6, ...arms([-0.75, 1.3, -0.35], [0.55, 1.3, -0.5]) };
+const BRANDISH: Part = { ...lean(-0.18, -0.7), headX: -0.1, headY: 0.4, py: -3.4, ...arms([-1.55, 1.35, -0.12], [-1.55, 1.35, -0.12]) };
 
 export const REFILL = 48;
 export const REFILLS: Record<string, readonly Key[]> = {
@@ -443,6 +451,47 @@ export const ACTS: Record<string, Act> = {
     ready: { ...lean(-0.35), headX: -0.25, ...arms([-2.75, 0.55, -0.1], [-2.75, 0.55, -0.1]) },
     fire: { ...lean(0.6), headX: -0.45, ...arms([-1.0, 0.35, -0.15], [-1.0, 0.35, -0.15]) }, legs: "wide", whirl: [2, 1, 21], late: 18,
   },
+  "capstan.main": { ready: HIPSHOT, aim: "R", lead: -0.1, bend: 1.25, kick: 1.5, legs: "none" },
+  "capstan.main.one": { ready: HIPSHOT, aim: "R", lead: 0.1, bend: 1.2, kick: 2, legs: "none" },
+  "capstan.main.two": { ready: { ...HIPSHOT, ...lean(0.14) }, aim: "R", two: true, lead: 0.35, bend: 1.1, kick: 2.6, legs: "none" },
+  "capstan.main.three": { ready: { ...HIPSHOT, ...lean(0.22) }, aim: "R", two: true, lead: 0.35, bend: 1.05, kick: 3.4, legs: "none" },
+  "capstan.main.reverse": { ready: HIPSHOT, aim: "R", lead: -0.2, bend: 1.3, kick: 0.4, legs: "none" },
+  "capstan.shot": jab("gun", "R", { kick: 2.4 }),
+  "capstan.sub": {
+    ready: WINDING, legs: "wide", reel: [[0, 0, 0], [3, 0.05, 0.8], [10, -0.35, 1], [17, -0.85, 1], [24, -1, 0.4], [30, -1, 0]], trail: ["barL", "barR"],
+    score: [
+      [0, {}], [6, WINDING], [8, over(WINDING, 1.06)],
+      [17, { ...lean(0.06, -0.95), headX: -0.1, headY: 0.5, py: -3.0, ...arms([0.1, 1.5, -0.12], [-0.6, 1.25, -0.6]) }],
+      [23, { ...lean(-0.08, -0.45), headX: -0.1, headY: 0.25, py: -1.7, ...arms([-0.05, 1.4, -0.3], [-0.4, 1.1, -0.8]) }], [35, {}],
+    ],
+  },
+  "capstan.sub.back": {
+    ready: BRANDISH, legs: "wide", trail: ["barL", "barR"],
+    reel: [[0, 0, 0], [3, 0.12, 0.9], [9, -0.2, 1], [16, -1.1, 1], [24, -2, 1], [34, -2.9, 0.4], [41, -3, 0], [42, -3, 0]],
+    score: [
+      [0, {}], [5, over(WINDING, 1.1)], [10, BRANDISH], [15, over(BRANDISH, 1.06)],
+      [25, { ...lean(-0.12, -0.2), headX: -0.12, headY: 0.1, py: -2.2, ...arms([-1.5, 1.25, -0.25], [-1.5, 1.25, -0.4]) }], [43, {}],
+    ],
+  },
+  "capstan.spshot.side": {
+    ready: { ...lean(-0.4, 0.55, -0.12), headX: 0.2, headY: -0.3, py: -0.5, ...arms([0.3, 0.7, -1.15], [-2.9, 0.4, -0.8]) },
+    fire: { ...lean(0.62, -0.5, 0.1), pitch: 0.2, headX: -0.45, headY: 0.25, py: -3.2, ...arms([0.5, 0.85, -1.05], [-1.05, 0.08, -0.08]) }, legs: "charge", late: -1,
+  },
+  "capstan.spshot": {
+    ready: { ...lean(-0.12, 0.95), headX: 0.02, headY: -0.5, ...arms([-0.6, 0.45, -1.15], [0.75, 0.85, -1.15]) },
+    fire: { ...lean(0.34, -0.75), headX: -0.22, headY: 0.4, ...arms([-0.35, 0.85, -1.25], [-1.5, 0.06, -0.08]) }, legs: "charge", late: -1,
+  },
+  "capstan.spmelee": {
+    ready: { ...lean(-0.28), headX: -0.1, py: 0.2, ...arms([0.05, 1.45, -0.2], [0.05, 1.4, -0.45]) }, legs: "wide",
+    reel: [[0, 0, 0], [3, 0.2, 1], [14, 1.75, 1], [20, 2, 0.5], [21, 2, 0]],
+  },
+  "capstan.cs": { ready: { ...lean(0.16) }, aim: "R", two: true, bend: 0.95, kick: 3.2, legs: "brace" },
+  "capstan.super": {
+    ready: { ...lean(0.12) }, aim: "R", two: true, bend: 1, kick: 2.2, legs: "wide",
+    reel: [[0, 0, 0], [6, -0.2, 1], [24, -2, 1], [30, -2, 0.7], ...Array.from({ length: 8 }, (_, i) => [33 + i * 9, -1.75 + i * 0.25, 1] as const), [112, 0, 0.2], [113, 0, 0]],
+  },
+  "capstan.fly.main": { ready: {}, legs: "none" },
+  "capstan.fly.sub": { ready: {}, legs: "none", reel: [[0, 0, 0], [3, 0.02, 0], [12, -0.09, 0], [17, -0.09, 0], [26, 0, 0], [27, 0, 0]] },
 };
 
 const KIND: Record<string, Act> = {
