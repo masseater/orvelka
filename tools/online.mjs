@@ -439,15 +439,24 @@ const scenes = {
     return `${end}、次の試合は${Math.round((Date.now() - from) / 1000)}秒で始まる`;
   },
   async cut(opened) {
-    const { ships: [a, b, c] } = await gather(opened, ["カワセミ", "ツバメ"], TOUGH, 1);
-    await skirmish([a, b, c]);
+    const { fleet, ships: [a, b, gone] } = await gather(opened, ["カワセミ", "ツバメ"], TOUGH, 1);
+    await skirmish([a, b, gone]);
     await b.stop();
     await a.hears("カワセミ の接続が切れた");
     await b.start();
     await a.hears("カワセミ が戻った");
-    await c.reload();
+    const { table: { no } } = await gone.see();
+    await gone.page.close();
+    opened.splice(opened.indexOf(gone), 1);
     await a.hears("ツバメ の接続が切れた");
+    const c = await sail(fleet, "ツバメ", { page: { beside: gone } });
+    await c.press("Enter");
+    await c.at("home");
+    await c.choose("ツウシンタイセン");
+    await c.at("online");
+    await c.choose(`${a.hash.slice(-6)} ニ モドル`);
     await c.fighting();
+    must((await c.see()).table.no === no, "タブを閉じて戻ると、別の席に着く");
     await c.bot("dodge");
     await a.hears("ツバメ が戻った");
     await c.until(() => window.orvelka.match.huds[0].hint === "");

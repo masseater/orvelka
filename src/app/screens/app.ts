@@ -46,7 +46,9 @@ export interface App {
   resume(): void;
   leave(page: string, at?: string): void;
   measure(): void;
+  readonly lastRoom: string;
   enterRoom(code: string, founder: boolean): void;
+  returnRoom(): void;
   leaveRoom(): void;
   wipe(): void;
   seed(): number;

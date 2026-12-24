@@ -3,7 +3,7 @@ import type { Mood } from "../audio/music.ts";
 import { Sound } from "../audio/sound.ts";
 import type { BoutPlan } from "../net/bout.ts";
 import { codeIn, linkTo } from "../net/code.ts";
-import { Mesh, tearTicket, ticketFor } from "../net/mesh.ts";
+import { Mesh, type Ticket, lastTicket, tabTicket, tearTicket } from "../net/mesh.ts";
 import { STAGES } from "../sim/stage.ts";
 import { fatal } from "../ui/fatal.ts";
 import type { Icon } from "../ui/icons.ts";
@@ -319,15 +319,26 @@ export class Shell implements App {
   }
 
   private rejoin(): boolean {
-    const code = codeIn(location.hash);
-    const ticket = code && ticketFor(code);
-    if (!ticket) return false;
+    const ticket = tabTicket();
+    if (!ticket || ticket.code !== codeIn(location.hash)) return false;
     this.begun = true;
     if (!history.state) history.pushState(HELD, "");
     this.menu.put([home(this), online(this, ticket.code)]);
-    this.enterRoom(ticket.code, ticket.founder, ticket.founder ? 4000 : 8000);
+    this.reclaim(ticket);
     this.warm();
     return true;
+  }
+
+  private reclaim({ code, founder }: Ticket): void {
+    this.enterRoom(code, founder, founder ? 4000 : 8000);
+  }
+
+  get lastRoom(): string {
+    return lastTicket()?.code ?? "";
+  }
+
+  returnRoom(): void {
+    this.reclaim(lastTicket()!);
   }
 
   private invited(): void {

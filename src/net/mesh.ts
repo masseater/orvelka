@@ -1,6 +1,6 @@
 import type { MessageAction, Room as Harbor, UserIdentity } from "@trystero-p2p/nostr";
 import { Beacons } from "./beacons.ts";
-import { keysOf } from "./code.ts";
+import { isCode, keysOf } from "./code.ts";
 import type { Side } from "./exits.ts";
 import { Lookout } from "./lookout.ts";
 import { RELAYS } from "./relays.ts";
@@ -35,19 +35,17 @@ const shelves = (): Storage[] => {
   }
 };
 
-function ticketOn(shelf: Storage, code: string): Ticket | null {
+function ticketOn(shelf: Storage | undefined): Ticket | null {
   try {
-    const t = JSON.parse(shelf.getItem(SEAT) ?? "null") as Ticket | null;
-    return t?.code === code && typeof t.key === "string" ? t : null;
+    const t = JSON.parse(shelf?.getItem(SEAT) ?? "null") as Ticket | null;
+    return t && isCode(t.code) && typeof t.key === "string" ? t : null;
   } catch {
     return null;
   }
 }
 
-export const ticketFor = (code: string): Ticket | null => {
-  const [tab] = shelves();
-  return tab ? ticketOn(tab, code) : null;
-};
+export const tabTicket = (): Ticket | null => ticketOn(shelves()[0]);
+export const lastTicket = (): Ticket | null => ticketOn(shelves()[1]);
 
 export function tearTicket(): void {
   for (const s of shelves()) s.removeItem(SEAT);
@@ -73,8 +71,8 @@ async function identify(t: Trystero, code: string, founder: boolean): Promise<[U
     return [id, free];
   };
   for (const s of shelves()) {
-    const kept = ticketOn(s, code);
-    const id = kept && (await t.importUserIdentity(kept.key).catch(() => null));
+    const kept = ticketOn(s);
+    const id = kept?.code === code && (await t.importUserIdentity(kept.key).catch(() => null));
     const free = id && (await claim(id.userId));
     if (free) return seal(id, free);
   }

@@ -16,7 +16,7 @@ import type { App, Desk } from "../src/app/screens/app.ts";
 import { measured } from "../src/app/screens/bench.ts";
 import { drilled } from "../src/app/screens/drills.ts";
 import { home, title } from "../src/app/screens/home.ts";
-import { embark, handsOf, matchHands, room } from "../src/app/screens/online.ts";
+import { embark, handsOf, matchHands, online, room } from "../src/app/screens/online.ts";
 import { pause } from "../src/app/screens/pause.ts";
 import { type Outcome, result } from "../src/app/screens/result.ts";
 import { settings } from "../src/app/screens/settings.ts";
@@ -152,6 +152,10 @@ class Stage implements App {
   measure(): void {
     this.lobby = this.menu.take();
     this.menu.put([measured(this, { rows: [["平均", "60.0 FPS"]], steady: true, meanFps: 60, lowFps: 58, gpuMs: 3, frames: 10, adapter: "x" })]);
+  }
+  lastRoom = "";
+  returnRoom(): void {
+    this.enterRoom(this.lastRoom, true);
   }
   enterRoom(code: string, founder: boolean): void {
     const { name, hands, delay } = this.save.online;
@@ -564,6 +568,21 @@ describe("部屋で待つ時間", () => {
 });
 
 describe("部屋が見つかるまで", () => {
+  it("部屋を出ずに閉じた人には、いちばん上に同じ部屋へ戻る行を出す。招待で来た人には、招待された部屋だけを出す", () => {
+    const s = new Stage(shows, () => 0.5);
+    s.lastRoom = "ABCDEF";
+    const top = (): string => {
+      expect(s.menu.spec!.rows[1]!.label).toBe("部屋をつくる");
+      return s.menu.row!.label;
+    };
+    s.menu.put([home(s), online(s, "GHJKMN")]);
+    expect(top()).toBe("GHJKMN ニ ハイル");
+    s.menu.put([home(s), online(s)]);
+    expect(top()).toBe("ABCDEF ニ モドル");
+    press(s, "ok");
+    expect(s.party!.code).toBe("ABCDEF");
+  });
+
   it("開くのを待っていた人が部屋に入ると、準備の行を選んでいる", async () => {
     const s = new Stage(shows, () => 0.9);
     s.menu.put([home(s)]);

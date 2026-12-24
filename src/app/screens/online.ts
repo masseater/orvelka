@@ -38,11 +38,12 @@ export function online(app: App, invited = ""): Page {
     id: "online", make: () => {
       const own = app.save.online;
       const two = own.hands === 2;
+      const { lastRoom } = app;
       const devices = two ? [deviceRow(app, "devA", "1P の操作"), deviceRow(app, "devB", "2P の操作")] : [];
       return {
         title: "ツウシンタイセン", fine: true, body: banner("eye", "IP アドレスが、部屋の人、中継サーバー、Google、Cloudflare に見える"), enter: pose, ...(two ? { panel: devices[0]!.panel! } : {}),
         rows: [
-          ...(isCode(code) ? [{ id: "join", label: `${code} ニ ハイル`, go: true, act: join }] : []),
+          ...(isCode(code) ? [{ id: "join", label: `${code} ニ ハイル`, go: true, act: join }] : lastRoom ? [{ id: "back", label: `${lastRoom} ニ モドル`, go: true, act: () => app.returnRoom() }] : []),
           { id: "make", label: "部屋をつくる", act: () => app.enterRoom((code = newCode()), true) },
           { id: "code", label: "番号ではいる", act: join, entry: { at: () => code, size: SIZE, letters: LETTERS, set: (v) => (code = v), read: (text) => codeIn(text.slice(text.indexOf("#"))) ?? text }, ...(isCode(code) ? {} : { off: `番号は${SIZE}文字` }) },
           { id: "name", label: "名前", head: "自分", entry: { at: () => own.name, size: NAME, letters: SPELL, free: true, set: (v) => {
