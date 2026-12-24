@@ -22,7 +22,7 @@ export const place = (w: World, k: number): { at: V3; yaw: number; eye: THREE.Ve
 export function fans(w: World, t: number, o: { clap?: number; gaze?: number } = {}): void {
   const c = o.clap ?? 1, g = o.gaze ?? 0;
   for (const [i, [p, k]] of ([[w.shouter, 64], [w.student, 65], [w.clerk, 67]] as [typeof w.ina, number][]).entries()) {
-    const s = place(w, k), b = Math.abs(Math.sin((claps(t) + i * 0.03) * Math.PI)), side = k < 66 ? 1 : -1;
+    const s = place(w, k), b = Math.abs(Math.sin((claps(t) + i * 0.03) * Math.PI)), side = k < 66 ? -1 : 1;
     const open = 0.05 + 0.17 * b;
     const pose: Bodies = { ...I.sit, at: s.at, yaw: s.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, spine: [6, 14 * side * g, 0], head: [-4, 46 * side * g, 0], handL: { at: mix3([0.06, 0.79, 0.26], [open, 1.03, 0.34], c), turn: [0, 90 * c, 30 * c] }, handR: { at: mix3([-0.06, 0.79, 0.26], [-open, 1.03, 0.34], c), turn: [0, -90 * c, -30 * c] } };
     const look: Looks = c > 0.5 ? { eyes: i === 0 ? "tight" : "open", mouth: b < 0.5 ? "shout" : "a", brow: -0.4 } : { eyes: g > 0.5 ? "wide" : "open", mouth: g > 0.5 ? "o" : "line", brow: 0.4 };
@@ -175,7 +175,7 @@ export const part8: Reel = (w) => {
         w.arena.cheer(0, 0, on(k, 0.35, 1.2), e);
         const m = on(t, 0.2, 1.9);
         w.cam(17, [q.x + 4 + m * 2.4, q.y + 1.6, q.z - 27], [q.x + m * 2.4, q.y + 0.2, q.z]);
-        around(w, q, 13);
+        around(w, q, 17);
         w.shade(q, 9);
         stage.look.near = 26;
         flakes(w, { wind: [0.5, -1.4, 0.2], size: 0.04 });
@@ -191,7 +191,9 @@ export const part8: Reel = (w) => {
         w.arena.cheer(0, 0, 1, e);
         fans(w, t, { clap: 0, gaze: 1 });
         const st = place(w, 65), poke = Math.max(Math.sin(Math.PI * ramp(k, 0.6, 0.9)), Math.sin(Math.PI * ramp(k, 0.95, 1.25)));
-        if (k > 0.45 && k < 1.6) w.person(w.student, { ...I.sit, at: st.at, yaw: st.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, spine: [6, 24, 0], head: [-2, 50, 0], handR: { at: [-0.06, 0.79, 0.26] }, handL: { at: [0.5 + 0.12 * poke, 1.02, 0.22], turn: [0, 0, 80] } }, { eyes: "wide", mouth: "o", brow: 0.4 });
+        const out = on(k, 0.34, 0.56) * (1 - on(k, 1.42, 1.7));
+        const still: Bodies = { ...I.sit, at: st.at, yaw: st.yaw, footL: { at: [0.04, 0.1, 0.5] }, footR: { at: [-0.04, 0.1, 0.5] }, spine: [6, -14, 0], head: [-4, -46, 0], handL: { at: [0.06, 0.79, 0.26] }, handR: { at: [-0.06, 0.79, 0.26] } };
+        w.person(w.student, blend(still, { ...still, spine: [8, -14, 18], head: [-2, -42, -10], handR: { at: [-0.68 - 0.09 * poke, 0.98, 0.18], turn: [0, 0, -40] } }, out), { eyes: "wide", mouth: "o", brow: 0.4 });
         const wake = on(k, 1.25, 1.6), see = on(k, 1.75, 2.1), arm = on(k, 2.7, 3.0, "back"), m = talk("I09", t - 3.0);
         const j = 0.03 * poke;
         const [p] = asleep(k, 1);
@@ -203,7 +205,7 @@ export const part8: Reel = (w) => {
         });
         const h = hand(t, 0.01, 6);
         w.cam(31, [e.x - 3.0 + h[0], e.y + 0.4 + h[1], e.z + 0.3], [e.x, e.y + 0.02, e.z]);
-        around(w, e, 7, 2.75);
+        around(w, e, 7, 3.2);
         w.shade(e, 2.6);
         w.lamp(0, [e.x - 1.6, e.y + 1.0, e.z - 0.2], 3, 0xffe2a0, 0.5);
         stage.look.near = 3.6;
@@ -306,6 +308,7 @@ export const part8: Reel = (w) => {
         const sh = on(k, 0.02, 0.16, "in"), lit = k > 0.45 && !(k > 0.55 && k < 0.63) ? 1 : 0;
         w.act(over(bow, { hatch: -118 * (1 - sh) }), "plain");
         w.ride(w.ina, { ...I.sit, head: [-6, 0, 0] }, { eyes: "smile", mouth: "smile", blush: 1 }, lit);
+        hero.glint(0.4);
         const c = belly(w), j = k > 0.14 ? jolt(k - 0.14, 0.02, 8, 9) : 0, n = new THREE.Vector3(0.12, 0, 1).transformDirection(hero.rig.bones.chest!.matrixWorld);
         w.cam(30, [c.x + n.x * 2.1 + 0.2, c.y + n.y * 2.1 + 0.16 + j, c.z + n.z * 2.1], [c.x, c.y + 0.03 + j, c.z]);
         w.shade(c, 1.8);

@@ -118,6 +118,7 @@ export class World {
     hero.rig.mesh.visible = true;
     hero.offHand(false);
     hero.mirror(null, 0);
+    hero.glint(0);
     this.warmth = 0;
     hero.beaconOn(0, t);
     hero.lamps(0.02);

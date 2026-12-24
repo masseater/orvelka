@@ -214,7 +214,7 @@ export class Hero {
   private readonly mouth: THREE.ShaderMaterial;
   private readonly body: THREE.ShaderMaterial;
   private readonly beacon: THREE.ShaderMaterial;
-  private readonly glass: THREE.Mesh;
+  private readonly glass: THREE.ShaderMaterial;
   readonly beam: THREE.Mesh;
   readonly seat = new THREE.Group();
   readonly cushion: THREE.Mesh;
@@ -244,14 +244,14 @@ export class Hero {
     mm.rotation.x = 0.7;
     rig.bones.head!.add(mm);
     const g = new THREE.CircleGeometry(1.42, 40);
-    const gm = material({ inks: { 0: { base: 0xd6ecff, shade: 0xb9d4f2, line: 0 } }, paint: `
+    this.glass = material({ inks: { 0: { base: 0xd6ecff, shade: 0xb9d4f2, line: 0 } }, head: "uniform float uGlint;", uniforms: { uGlint: { value: 0 } }, paint: `
       vec2 gp=vLocal.xy/1.42;float st=gp.x*.75+gp.y;
-      float on=step(abs(st-1.03),.085)+step(abs(st-.85),.025)+step(abs(st+1.02),.05);
+      float on=step(abs(st-1.03-uGlint),.085)+step(abs(st-.85-uGlint),.025)+step(abs(st+1.02),.05);
       on*=step(length(gp),.9);
       if(on<.5)discard;` });
-    this.glass = mesh(dress(g, 0), gm, false);
-    this.glass.position.set(-1.98, 0, 0.56);
-    rig.bones.hatch!.add(this.glass);
+    const pane = mesh(dress(g, 0), this.glass, false);
+    pane.position.set(-1.98, 0, 0.56);
+    rig.bones.hatch!.add(pane);
     this.beacon = material({ inks: { 0: { base: 0xff8a1e, shade: 0xc4520e, hi: 0xffd9a0, gloss: 1, line: 0.8 } } });
     const bc = mesh(new THREE.CapsuleGeometry(0.4, 0.42, 4, 18), this.beacon, false);
     bc.position.set(0, 0.44, 0);
@@ -340,6 +340,10 @@ export class Hero {
   mirror(t: THREE.Texture | null, k: number): void {
     this.visor.uniforms.uMirror!.value = t;
     this.visor.uniforms.uMirrorOn!.value = k;
+  }
+
+  glint(k: number): void {
+    this.glass.uniforms.uGlint!.value = k;
   }
 
   lamps(k: number): void {

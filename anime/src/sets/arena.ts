@@ -131,6 +131,7 @@ export function spectator(kind: number): THREE.BufferGeometry {
 
 const WEAR = [0x3c4a6a, 0x6a3b44, 0x3f5b4c, 0xd8d2c4, 0x2a2a34, 0x8a6a4a, 0x9a3f3a, 0x55607a, 0xb8925a, 0x474055, 0xe0b04a, 0x6f8aa8, 0x7a7f86];
 
+const NEAR = 400;
 export class Arena {
   readonly group = new THREE.Group();
   readonly crowdMat = crowdMaterial();
@@ -316,8 +317,8 @@ export class Arena {
   neighbours(): THREE.Group {
     const g = new THREE.Group();
     this.close = [0, 1, 2].map((kind) => {
-      const f = spectator(kind), m = new THREE.InstancedMesh(f, this.closeMat, 220);
-      f.setAttribute("aTint", new THREE.InstancedBufferAttribute(new Float32Array(220 * 3), 3));
+      const f = spectator(kind), m = new THREE.InstancedMesh(f, this.closeMat, NEAR);
+      f.setAttribute("aTint", new THREE.InstancedBufferAttribute(new Float32Array(NEAR * 3), 3));
       m.frustumCulled = false;
       g.add(m);
       return m;
@@ -339,7 +340,7 @@ export class Arena {
     this.spots.forEach((s, i) => {
       p.setFromMatrixPosition(s.m).y += 0.4;
       const kind = (i * 7) % 5 < 2 ? 0 : (i * 7) % 5 < 4 ? 1 : 2, m = this.close[kind]!;
-      if (p.distanceTo(center) >= r || (o.eye && p.distanceTo(o.eye) < (o.gap ?? 1.25)) || n[kind]! >= 220) return;
+      if (p.distanceTo(center) >= r || (o.eye && p.distanceTo(o.eye) < (o.gap ?? 1.25)) || n[kind]! >= NEAR) return;
       m.setMatrixAt(n[kind]!, s.m);
       (m.geometry.getAttribute("aTint") as THREE.InstancedBufferAttribute).setXYZ(n[kind]!, s.c.x, s.c.y, s.c.z);
       n[kind]!++;

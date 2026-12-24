@@ -50,7 +50,7 @@ export const part5: Reel = (w) => {
         const m = talk("I04", t - 1.25), [p, q] = asleep(k, 0);
         w.ride(w.ina, blend(p, { ...I.sit, hips: [0, 0.05, 0], head: [-12, 0, 2], handR: { at: [-0.05, 0.79, 0.24] }, handL: { at: [0.075, 1.17, 0.18], hint: [1, -0.6, 0] } }, wake), { ...q, eyes: wake < 0.5 ? "sleep" : k < 1.9 ? "half" : "open", mouth: m > 0.4 ? "a" : m > 0.15 ? "o" : "line", look: [0, 0.6] }, 1);
         const c = belly(w), h = hand(t, 0.008, 1);
-        w.cam(33, [c.x + 0.28 + h[0], c.y + 0.3 + h[1], c.z + 1.75], [c.x - 0.06, c.y + 0.12, c.z - 0.2], 1.5);
+        w.cam(33, [c.x + 0.28 + h[0], c.y - 0.14 + h[1], c.z + 1.75], [c.x - 0.06, c.y + 0.06, c.z - 0.2], 1.5);
         w.lamp(1, [c.x - 0.5, c.y + 0.8, c.z + 1.0], 1.8, 0xffc890, 0.4);
         w.shade(c, 2);
         stage.look.near = 3;
