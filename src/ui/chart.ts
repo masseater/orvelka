@@ -33,6 +33,7 @@ export class Chart {
     g.beginPath();
     g.arc(x, y, scale(spec(me).lock), 0, 7);
     g.stroke();
+    this.shore(me, w.stage.half, heading, scale, x, y);
     g.strokeStyle = SALT;
     g.lineWidth = 3;
     g.beginPath();
@@ -72,6 +73,30 @@ export class Chart {
       }
     }
     this.blip(x, y, heading - me.yaw, 11, SALT);
+  }
+
+  private shore(me: Fighter, half: number, heading: number, scale: (d: number) => number, x: number, y: number): void {
+    const { g } = this.b;
+    g.strokeStyle = ALERT;
+    g.lineWidth = 3.5;
+    g.beginPath();
+    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      let on = false;
+      for (let q = -half; q <= half; q += half / 44) {
+        const [dx, dz] = [(nx ? nx * half : q) - me.x, (nz ? nz * half : q) - me.z];
+        const far = Math.hypot(dx, dz);
+        if (far > FAR) {
+          on = false;
+          continue;
+        }
+        const a = Math.atan2(dx, dz) - heading;
+        const p = [x - Math.sin(a) * scale(far), y - Math.cos(a) * scale(far)] as const;
+        if (on) g.lineTo(...p);
+        else g.moveTo(...p);
+        on = true;
+      }
+    }
+    g.stroke();
   }
 
   private blip(x: number, y: number, turn: number, r: number, color: string): void {

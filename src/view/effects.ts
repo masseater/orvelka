@@ -145,6 +145,11 @@ export class Effects {
     kit.quake(x, y, z, 2.6);
   }
 
+  graze(at: V, way: V, speed: number): void {
+    const k = clamp(speed / 3, 0, 1);
+    if (k > 0.25) this.kit.sparks(at, Math.round(8 + 18 * k), 0.5 + 0.8 * k, { color: [2.7, 0.95, 0.35], way, spread: 1.6, size: 0.17, life: 22 });
+  }
+
   private cutOf(by: Actor | undefined, dx: number, dz: number): V {
     const rows = by?.blade;
     if (rows && rows.length > 8) {

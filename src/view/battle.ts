@@ -13,6 +13,7 @@ import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
 import { prepare, rehearse } from "./rehearse.ts";
 import { LOOKS } from "./stagebuild.ts";
 import { Staging } from "./staging.ts";
+import { Verge } from "./verge.ts";
 
 export interface Viewer {
   slot: number;
@@ -67,6 +68,7 @@ export class BattleView {
   readonly actors: Actor[];
   readonly effects: Effects;
   readonly helpers: Helpers;
+  private readonly verge: Verge;
   readonly viewers: Viewer[];
   private p = new Vector3();
   private facing = -1;
@@ -92,6 +94,8 @@ export class BattleView {
       return { mesh, k };
     });
     this.effects = new Effects(this.arena.scene, LOOKS[world.stage.id]!, this.actors);
+    this.verge = new Verge(world.stage, this.effects.kit.air);
+    this.arena.scene.add(this.verge.group);
     this.viewers = slots.map(({ slot, target }) => {
       const follow = new Follow();
       const marks = new Marks();
@@ -140,8 +144,13 @@ export class BattleView {
     }
     haul(w, this.actors);
     this.helpers.tick(w, other);
-    if (staging.wipe) this.effects.clear();
+    if (staging.wipe) {
+      this.effects.clear();
+      this.verge.clear();
+    }
     this.effects.tick(w, this.actors);
+    this.verge.tick(w, new Set(this.viewers.map((v) => v.slot)));
+    for (const g of this.verge.grazes) this.effects.graze(g.at, g.way, g.speed);
     for (const t of staging.thuds) this.effects.thud(w, t);
     const enters = staging.enters;
     this.viewers.forEach((v, i) => {
@@ -165,6 +174,7 @@ export class BattleView {
     const w = staging.world;
     for (const a of this.actors) a.place(w, bySlot(w, a.slot)!, alpha);
     this.helpers.frame(w, alpha);
+    this.verge.frame(alpha);
     this.actors.forEach((a, i) => {
       const f = bySlot(w, a.slot)!;
       const { mesh, k } = this.spots[i]!;
