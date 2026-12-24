@@ -121,16 +121,6 @@ export const plank = (f: Form, o: Plank): Solid => loft("y", o.y.map((y): Slice 
   return { at: y, p: [...row(q), ...row(q - (o.t ?? 0.1)).reverse()] };
 }), { steps: 3, c: o.c ?? 0.02 });
 
-export const round = (rows: readonly V2[]): Form => form(rows.map(([y, r]) => ({ y, w: r, f: r, k: r })));
-
-export function bloom(rows: readonly (readonly [y: number, r: number, deep: number])[], n: number): Form {
-  const ys = rows.map((r) => r[0]), r = glide(ys, rows.map((q) => q[1])), deep = glide(ys, rows.map((q) => q[2]));
-  return surface((y, a) => {
-    const q = r(y) * (1 - deep(y) * (1 - Math.abs(Math.sin((a * n) / 2)) ** 0.8));
-    return [Math.sin(a) * q, Math.cos(a) * q];
-  });
-}
-
 export interface Cover {
   y: readonly number[];
   from: Along;
@@ -173,38 +163,6 @@ export const hull = (f: Form, ys: readonly number[], out: Along = 0, n = 16, c =
     return [u, v, 0];
   }),
 })), { steps: 3, c });
-
-export interface Horn {
-  y: readonly number[];
-  mouth: number;
-  coat: number;
-  lining: number;
-  rim: number;
-  parts?: number;
-  n?: number;
-  t?: number;
-  r?: number;
-  ribs?: number;
-  rib?: number;
-  ribMat?: number;
-  from?: number;
-  to?: number;
-}
-
-export const horn = (f: Form, o: Horn): Solid => {
-  const from = o.from ?? 0, to = o.to ?? Math.PI * 2, parts = o.parts ?? 2, w = (to - from) / parts, t = (o.t ?? 0.1) / 2, n = o.n ?? 12, open = to - from < Math.PI * 2 - 0.01;
-  const leaves = (out: number, show: "out" | "in"): Solid => add(...Array.from({ length: parts }, (_, i) => skin(f, { y: o.y, from: from + i * w, to: from + (i + 1) * w, out, t, n, show })));
-  const up = o.y.slice().sort((a, b) => Math.abs(b - o.mouth) - Math.abs(a - o.mouth));
-  const lip = (count: number): Solid => tube(Array.from({ length: count + 1 }, (_, i) => f.at(o.mouth, from + ((to - from) * i) / count, -t)), o.r ?? 0.07);
-  const near = lip(parts * n);
-  const edge = (a: number): V3[] => up.map((y) => f.at(y, a, -t));
-  const ribs = o.ribs ?? 0;
-  return add(
-    paint(leaves(0, "out"), o.coat), paint(leaves(-t, "in"), o.lining), paint(apart(near, near, lip(parts * Math.max(1, Math.round(n / 3)))), o.rim),
-    ...(open ? [from, to].map((a) => paint(tube(edge(a), (o.r ?? 0.07) * 0.7), o.rim)) : []),
-    ribs ? fine(paint(add(...Array.from({ length: ribs }, (_, i) => tube(up.map((y) => f.at(y, from + ((to - from) * (i + (open ? 0.5 : 0))) / ribs, 0)), o.rib ?? 0.03))), o.ribMat ?? o.coat), 1) : null,
-  );
-};
 
 export const trail = (f: Form, points: readonly V2[], out: Along = 0, steps = 6): V3[] => {
   const t = points.map((_, i) => i), y = glide(t, points.map((p) => p[0])), a = glide(t, points.map((p) => p[1]));

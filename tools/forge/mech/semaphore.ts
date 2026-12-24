@@ -1,11 +1,11 @@
-import { along, burner, core, inset, nuts, plates, slit, twin } from "../armour.ts";
+import { along, burner, core, inset, lit, nuts, plates, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
-import { type Cage, carve, chamfered, cleave, dent, dye, toward, shave, plated, seat, tag, through } from "../cage.ts";
-import { lie, louvre, tracer, wrapped } from "../joinery.ts";
+import { type Cage, carve, chamfered, cleave, dent, dye, toward, shave, plated, tag, through } from "../cage.ts";
+import { tracer, wrapped } from "../joinery.ts";
 import { HARD, M, hand } from "../kit.ts";
 import type { Plane } from "../mesh.ts";
 import { type Solid, type V2, type V3, add, around, cyl, fine, flip, move, paint, patch, sym, tube, turn } from "../sdf.ts";
-import { chestFrame, footFrame, foreArmFrame, neckFrame, pelvisFrame, shinFrame, spineFrame, thighFrame, upperArmFrame } from "../skeleton.ts";
+import { flanks, hinge, skeleton } from "../skeleton.ts";
 import { alongZ, join, mix, run, turnZ, turned } from "../turnery.ts";
 
 const { main, second: blue, accent: scarlet, frame, rubber, eye, trim: brass, gun, inner: leather, lamp: starboard, extra: yellow, more: navy, cloth: canvas, red: beacon, port: buntR, star: buntY, deck: buntW } = M;
@@ -57,6 +57,7 @@ export default function semaphore(): Blueprint {
   b.joint("flagR", "blade", [0, 0, 3.44]);
   b.joint("pole", "wristL", [-0.437, -0.539, 0]);
   b.joint("flagL", "pole", [0, 0, 3.44]);
+  skeleton(b, 0.85);
   hips(b);
   skirts(b);
   belly(b);
@@ -101,7 +102,6 @@ const slat = ({ l, w, t, inks }: Slat): Solid => {
 };
 
 function hips(b: Blueprint): void {
-  b.frame("pelvis", pelvisFrame(0.86, [0.911, -0.325, 0]), { name: "core" });
   const apron = chamfered(carve({ front: twin([[0.3, 0.44], [0.42, 0.12], [0.36, -0.4], [0.1, -1.5]]), side: [[0.3, 0.44], [0.64, 0.44], [0.9, 0.04, 0.3], [0.84, -0.42, 0.34], [0.5, -1.5], [0.3, -1.5]] }, main), 0.045);
   const [low, top] = cleave(apron, through([0, 1, 0.35], [0, -0.3, 0.8]), 0.05);
   b.armor("pelvis", plates(0.028, dye(low, () => true, navy), dent(top, [0, 0, 1], inset(0.07, 0.04))), { mat: main, name: "apron" });
@@ -119,25 +119,24 @@ function skirts(b: Blueprint): void {
   const fan = (l: number, w: number, tilt: number, out: number, inks: Slat["inks"]): Solid => along(slat({ l, w, t: 0.11, inks }), [0.22 + out * 0.3, -1, -tilt], [1, 0.2, 0], [out, 0.1, -tilt * 0.5]);
   b.armor("skirtS", add(fan(3.3, 1.0, -0.06, 0.08, [blue, blue, main]), fan(3.6, 0.94, 0.3, 0.26, [blue, blue, main])), { mat: blue, name: "fan" });
   const house = chamfered(carve({ front: [[0, 0.3], [0.34, 0.3], [0.6, -0.1], [0.56, -0.62], [0, -0.5]], side: [[0.48, 0.3], [0.62, -0.2], [0.3, -0.62], [-0.62, -0.62], [-0.8, -0.1], [-0.5, 0.3]] }, blue), 0.06);
-  b.armor("skirtS", add(plated(dent(house, [1, 0, 0], inset(0.1, 0.045)), 0.03), lie(slit(0.05, 0.24), seat(house, [1, 0.5, 0], 0, 0, -0.02)), nuts(house, [1, 0, 0], 0.16, 0.04)), { mat: blue, name: "mount" });
+  b.armor("skirtS", add(plated(dent(house, [1, 0, 0], inset(0.1, 0.045)), 0.03), lit([0.05, 0.24], house, [1, 0.5, 0], 0, 0, -0.02), nuts(house, [1, 0, 0], 0.16, 0.04)), { mat: blue, name: "mount" });
   const tail = chamfered(carve({
     front: [[0.06, 0.18], [0.52, 0.18], [0.8, -0.9], [0.64, -2.6], [0.46, -2.9], [0.1, -1.0]],
     side: [[0.12, 0.18], [-0.04, 0.18], [-0.38, -0.6, 0.2], [-0.8, -2.9], [-0.66, -2.9], [-0.06, -0.8]],
   }, main, [0.44, 0, 0]), 0.045);
   const [tip, root] = cleave(tail, through([0.4, 1, 0], [0.5, -1.7, 0]), 0.05);
   b.armor("skirtB", sym(add(plated(dent(root, [0.5, 0.2, -0.85], inset(0.08, 0.04)), 0.028), plated(tip, 0.024), core(tail, 0.05))), { mat: main, name: "tails" });
-  for (const [bone, w, z] of [["skirtF", 0.34, -0.1], ["skirtB", 0.52, 0.08]] as const) b.frame(bone, paint(move(cyl(0.1, -w, w, "x", 0.02), 0, 0.08, z), gun), { name: "hinge" });
+  hinge(b, "skirtF", 0.34, -0.1, 0.1);
+  hinge(b, "skirtB", 0.52, 0.08, 0.1);
 }
 
 function belly(b: Blueprint): void {
-  b.frame("waist", spineFrame(0.84, 0.837), { name: "spine" });
   const wrap = chamfered(carve({ front: twin([[0.56, 0.84], [0.6, 0.6], [0.42, 0.1], [0.24, 0]]), side: [[-0.16, 0.84], [0.56, 0.84], [0.74, 0.58, 0.5], [0.54, 0], [-0.16, 0]] }, main), 0.045);
   const middle = shave(shave(wrap, [1, 0, 0, 0.16]), [-1, 0, 0, 0.16]), side = shave(shave(wrap, [-1, 0, 0, -0.21]), [0, 0, -1, -0.08]);
   b.armor("waist", add(plated(dye(middle, () => true, blue), 0.022), sym(plated(dent(side, [0.7, 0, 0.7], inset(0.07, 0.035)), 0.024)), core(wrap, 0.07)), { mat: main, name: "abdomen" });
 }
 
 function chest(b: Blueprint): void {
-  b.frame("chest", chestFrame(0.84, [2.38, 1.395, -0.046]), { name: "core" });
   const prow = chamfered(carve({
     front: twin([[1.04, 2.1], [1.44, 1.62], [1.34, 1.02], [0.66, 0.18]]),
     side: [[-0.1, 2.16], [0.4, 2.1, 0.36], [1.78, 1.1, 0.62], [1.62, 0.86, 0.62], [0.76, 0.18], [-0.1, 0.18]],
@@ -147,7 +146,7 @@ function chest(b: Blueprint): void {
   const [inner, outer] = cleave(half, through([0.8, 0.5, -0.36], [0.98, 1.5, 0.7]), 0.05), [chin, brow] = cleave(inner, through([0, 1, 0.2], [0, 0.92, 1.6]), 0.05);
   b.armor("chest", sym(add(
     plated(dent(brow, [0.3, 0.7, 0.7], inset(0.1, 0.04)), 0.036), plated(dent(chin, [0.6, -0.6, 0.6], { w: 0.09, deep: 0.11, ink: gun }), 0.028), plated(dye(outer, () => true, blue), 0.032),
-    nuts(brow, [0.3, 0.7, 0.7], 0.19, 0.04), lie(louvre(0.2, 0.22, 4, frame), seat(chin, [0.6, -0.6, 0.6], 0, 0, -0.12)),
+    nuts(brow, [0.3, 0.7, 0.7], 0.19, 0.04), vent([0.2, 0.22, 4, frame], chin, [0.6, -0.6, 0.6], 0, 0, -0.12),
   )), { mat: main, name: "breast" });
   b.frame("chest", core(prow, 0.15), { name: "cavity" });
   const keel = chamfered(carve({ front: twin([[0.12, 2.0], [0.12, 0.14]]), side: [[0.1, 2.0], [0.56, 2.0], [1.66, 1.16, 0.3], [1.52, 0.86, 0.3], [0.82, 0.14], [0.1, 0.14]] }, scarlet), 0.028);
@@ -157,17 +156,16 @@ function chest(b: Blueprint): void {
     side: [[1.42, 1.44], [1.46, 1.78], [-0.7, 3.24], [-1.16, 3.1], [-1.1, 2.2], [0.5, 1.44]],
   }, blue), 0.05);
   b.armor("chest", sym(add(plated(dent(dent(collar, [0.9, 0.2, 0], inset(0.12, 0.045)), [0, 0.8, 0.5], inset(0.07, 0.03)), 0.03), core(collar, 0.08))), { mat: blue, name: "collar" });
-  const flank = carve({ front: [[0.42, 0.3], [0.84, 0.3], [1.28, 1.0], [1.28, 1.2], [0.42, 1.2]], side: [[0.38, 0.3], [0.54, 1.2], [-0.56, 1.2], [-0.42, 0.3]] }, gun);
-  b.armor("chest", sym(add(plated(flank, 0.03), lie(louvre(0.24, 0.28, 5), seat(flank, [0.8, -0.5, 0])))), { mat: gun, name: "flank" });
+  flanks(b, [[0.42, 0.3], [0.84, 0.3], [1.28, 1.0], [1.28, 1.2], [0.42, 1.2]], [[0.38, 0.3], [0.54, 1.2], [-0.56, 1.2], [-0.42, 0.3]], [0.24, 0.28, 5]);
 }
 
 function back(b: Blueprint): void {
   const pack = chamfered(carve({ front: twin([[0.5, 2.24], [0.84, 1.9], [0.84, 0.96], [0.46, 0.2]]), side: [[-0.3, 2.24], [-0.92, 2.24], [-1.34, 1.6], [-1.24, 0.6], [-0.8, 0.2], [-0.3, 0.2]] }, main), 0.07);
   const column = shave(shave(pack, [1, 0, 0, 0.17]), [-1, 0, 0, 0.17]);
-  b.armor("chest", add(plated(dent(dye(column, () => true, navy), [0, 0.1, -1], { w: 0.05, deep: 0.05, ink: gun }), 0.022), sym(plated(dent(shave(pack, [-1, 0, 0, -0.215]), [0, 0.1, -1], inset(0.08, 0.04)), 0.03)), core(pack, 0.07), lie(slit(0.045, 0.3), seat(column, [0, 0.1, -1], 0, 0, -0.05))), { mat: main, name: "pack" });
+  b.armor("chest", add(plated(dent(dye(column, () => true, navy), [0, 0.1, -1], { w: 0.05, deep: 0.05, ink: gun }), 0.022), sym(plated(dent(shave(pack, [-1, 0, 0, -0.215]), [0, 0.1, -1], inset(0.08, 0.04)), 0.03)), core(pack, 0.07), lit([0.045, 0.3], column, [0, 0.1, -1], 0, 0, -0.05)), { mat: main, name: "pack" });
   const pod = chamfered(carve({ front: [[0.34, 1.16], [0.66, 1.24], [1.16, 0.7], [1.02, -0.26], [0.28, -0.26], [0.16, 0.5]], side: [[-0.6, 1.24], [-0.86, 1.24], [-1.66, 0.34], [-1.74, -0.26], [-0.66, -0.26]] }, blue, [0.62, 0, 0]), 0.055);
   const [skirt, cowl] = cleave(pod, through([0, 1, -0.5], [0.6, 0.1, -1.4]), 0.05);
-  b.armor("chest", sym(add(plated(dent(cowl, [0, 0.66, -0.74], { w: 0.1, deep: 0.1, ink: gun }), 0.028), plated(dye(skirt, () => true, main), 0.026), core(pod, 0.13), lie(louvre(0.2, 0.34, 4, frame), seat(cowl, [0, 0.66, -0.74], 0, 0, -0.1)))), { mat: blue, name: "pods" });
+  b.armor("chest", sym(add(plated(dent(cowl, [0, 0.66, -0.74], { w: 0.1, deep: 0.1, ink: gun }), 0.028), plated(dye(skirt, () => true, main), 0.026), core(pod, 0.13), vent([0.2, 0.34, 4, frame], cowl, [0, 0.66, -0.74], 0, 0, -0.1))), { mat: blue, name: "pods" });
   for (const k of [1, -1]) burner(b, "chest", [0.576 * k, -0.558, -1.841], [0, -0.765, -0.644], 0.344, "back", scarlet);
 }
 
@@ -178,7 +176,7 @@ function wings(b: Blueprint): void {
   )), { mat: scarlet, name: "signal arms" });
   const root = chamfered(carve({ front: [[0.5, 1.2], [1.0, 1.16], [1.3, 1.7], [1.16, 2.2], [0.7, 2.24], [0.44, 1.8]], side: [[-1.1, 1.16], [-1.1, 2.24], [-1.7, 2.2], [-2.02, 1.7, 0.2], [-1.76, 1.16]] }, blue, [0.86, 0, 0]), 0.06);
   b.armor("chest", sym(plated(dent(root, [0, 0.2, -1], inset(0.08, 0.04, gun)), 0.03)), { mat: blue, name: "arm roots" });
-  const lamp = (ink: number): Solid => lie(slit(0.055, 0.15, ink), seat(root, [0, -0.2, -1], 0.2, 0, -0.03));
+  const lamp = (ink: number): Solid => lit([0.055, 0.15, ink], root, [0, -0.2, -1], 0.2, 0, -0.03);
   b.frame("chest", add(lamp(beacon), flip(lamp(starboard))), { name: "side lights" });
 }
 
@@ -194,7 +192,6 @@ function mantle(b: Blueprint): void {
 }
 
 function helm(b: Blueprint): void {
-  b.frame("neck", neckFrame(0.84), { name: "neck" });
   const crown = chamfered(carve({
     front: twin([[0.24, 1.26], [0.52, 1.0], [0.62, 0.56]]),
     side: [[-0.9, 0.62], [-0.66, 0.94, 0.12], [0.5, 1.26, 0.2], [0.94, 0.7, 0.36], [0.94, 0.54], [-0.84, 0.52]],
@@ -236,18 +233,16 @@ function shoulders(b: Blueprint): void {
     side: [[-0.9, 0.14], [-0.96, -0.3], [-0.5, -1.2], [-0.2, -1.6], [0.1, -1.6], [0.5, -1.0], [0.84, -0.3], [0.78, 0.14]],
   }, blue), 0.055);
   const [point, face] = cleave(wall, through([0, 1, 0.35], [1.4, -0.86, 0]), 0.05);
-  b.armor("pauldron", add(plated(dent(face, [1, -0.2, 0], inset(0.1, 0.045)), 0.03), plated(point, 0.026), core(wall, 0.09), lie(slit(0.06, 0.22), seat(face, [1, 0.35, 0], 0, 0, -0.02))), { mat: blue, name: "wall", marks: [tag(face, [1, -0.2, 0], "text/w/SEMAPHORE", 0.66, -0.14, -0.08)] });
+  b.armor("pauldron", add(plated(dent(face, [1, -0.2, 0], inset(0.1, 0.045)), 0.03), plated(point, 0.026), core(wall, 0.09), lit([0.06, 0.22], face, [1, 0.35, 0], 0, 0, -0.02)), { mat: blue, name: "wall", marks: [tag(face, [1, -0.2, 0], "text/w/SEMAPHORE", 0.66, -0.14, -0.08)] });
   b.frame("pauldron", add(paint(move(cyl(0.3, -0.1, 0.8, "x", 0.04), 0, -0.28, 0), frame), plated(chamfered(carve({ front: [[0, 0.24], [1.3, 0.24], [1.3, -0.12], [0, -0.12]], side: [[-0.68, 0.24], [0.6, 0.24], [0.5, -0.12], [-0.58, -0.12]] }, gun), 0.05), 0.02)), { name: "boss" });
 }
 
 function arm(b: Blueprint): void {
-  b.frame("shoulder", upperArmFrame(0.86, [0.127, -2.138, 0]), { name: "bone" });
   const upper = chamfered(carve({ front: [[-0.24, -0.46], [0.32, -0.46], [0.46, -0.96], [0.4, -1.72], [-0.16, -1.72], [-0.28, -0.96]], side: [[-0.32, -0.46], [0.32, -0.46], [0.4, -0.96], [0.3, -1.72], [-0.3, -1.72], [-0.4, -0.96]] }, navy), 0.06);
   b.armor("shoulder", plated(dent(upper, [1, 0, 0], inset(0.08, 0.04)), 0.028), { mat: navy, name: "upper arm" });
-  b.frame("elbow", foreArmFrame(0.86, [0, -2.278, 0]), { name: "bone" });
   const fore = chamfered(carve({ front: twin([[0.34, -0.3], [0.54, -0.8], [0.38, -2.0]]), side: [[-0.38, -0.3], [0.36, -0.3], [0.56, -0.86, 0.2], [0.38, -2.0], [-0.38, -2.0], [-0.6, -0.86]] }, main), 0.07);
   const [cuff, bulk] = cleave(fore, through([0, 1, 0.3], [0, -1.6, 0]), 0.05);
-  b.armor("elbow", add(plated(dent(bulk, toward([0, 0.1, 1], 0.86, 0.08), inset(0.06, 0.035)), 0.032), plated(dye(cuff, () => true, blue), 0.028), core(fore), lie(louvre(0.12, 0.2, 4), seat(bulk, [0, 0, -1], 0, -0.1))), { mat: main, name: "forearm" });
+  b.armor("elbow", add(plated(dent(bulk, toward([0, 0.1, 1], 0.86, 0.08), inset(0.06, 0.035)), 0.032), plated(dye(cuff, () => true, blue), 0.028), core(fore), vent([0.12, 0.2, 4], bulk, [0, 0, -1], 0, -0.1)), { mat: main, name: "forearm" });
   b.armor("elbow", add(
     along(slat({ l: 3.2, w: 0.66, t: 0.08, inks: [blue, main, scarlet] }), [0.2, 1, -0.42], [1, -0.1, 0], [0.56, -1.9, 0.12]),
     along(slat({ l: 2.3, w: 0.56, t: 0.07, inks: [blue, blue, main] }), [0.26, 1, -1.0], [1, -0.1, 0], [0.62, -1.84, -0.06]),
@@ -256,7 +251,6 @@ function arm(b: Blueprint): void {
 }
 
 function thigh(b: Blueprint): void {
-  b.frame("hip", thighFrame(0.86, [0.052, -3.857, 0]), { name: "bone" });
   const blank = chamfered(carve({
     front: [[-0.4, -0.36], [0.44, -0.32], [0.72, -1.06], [0.56, -2.6], [0.38, -3.24], [-0.24, -3.24], [-0.4, -2.6], [-0.5, -0.96]],
     side: [[-0.44, -0.36], [0.46, -0.32], [0.8, -1.14, 0.3], [0.62, -2.8, 0.3], [0.38, -3.24], [-0.3, -3.24], [-0.46, -2.56], [-0.54, -1.1]],
@@ -266,7 +260,6 @@ function thigh(b: Blueprint): void {
 }
 
 function shin(b: Blueprint): void {
-  b.frame("knee", shinFrame(0.86, [0.051, -3.612, 0]), { name: "bone" });
   const cap = chamfered(carve({ front: twin([[0.16, 1.24], [0.48, 0.36], [0.42, -0.36], [0.08, -1.1]]), side: [[0.3, 1.24], [0.5, 1.24], [1.18, 0.16, 0.44], [0.92, -1.1], [0.54, -1.1], [0.34, 0]] }, blue), 0.05);
   const [spur, shield] = cleave(cap, through([0, 1, 0.4], [0, -0.2, 0.9]), 0.05);
   b.armor("knee", add(plated([1, -1].reduce((c, s) => dent(c, [0.3 * s, 0.4, 0.8], inset(0.07, 0.035)), shield), 0.028), plated(dye(spur, () => true, main), 0.026), core(cap)), { mat: blue, name: "knee" });
@@ -278,7 +271,7 @@ function shin(b: Blueprint): void {
   const sides = [1, -1].map((k) => cleave(shave(shell, k > 0 ? [-1, 0.03, 0, -0.18] : [1, 0.03, 0, -0.14]), through([0, 1, -0.5], [0, -2.3, 0]), 0.05));
   b.armor("knee", add(
     plated(dye(strip, () => true, blue), 0.022), core(shell, 0.11),
-    ...sides.flatMap(([low, high], i) => [plated(dent(high, [i ? -1 : 1, 0, 0], inset(0.1, 0.045)), 0.028), plated(low, 0.028)]), lie(louvre(0.16, 0.28, 4), seat(sides[0]![1], [1, 0, 0], 0.12, 0.06, -0.045)),
+    ...sides.flatMap(([low, high], i) => [plated(dent(high, [i ? -1 : 1, 0, 0], inset(0.1, 0.045)), 0.028), plated(low, 0.028)]), vent([0.16, 0.28, 4], sides[0]![1], [1, 0, 0], 0.12, 0.06, -0.045),
   ), { mat: main, name: "shin", marks: [tag(sides[0]![0], [1, 0, 0], "chev/b/2", 0.22, 0, -0.2, -90)] });
   const boost = chamfered(carve({ front: twin([[0.22, -1.2], [0.36, -1.6], [0.36, -2.4]]), side: [[-0.6, -1.16], [-0.86, -1.2], [-1.24, -1.7], [-1.2, -2.42], [-0.56, -2.42]] }, blue, [0.028, 0, 0]), 0.05);
   b.armor("knee", add(plated(dent(boost, [0, 0, -1], { w: 0.08, deep: 0.06, ink: gun }), 0.028), core(boost, 0.08)), { mat: blue, name: "booster" });
@@ -290,7 +283,6 @@ function shin(b: Blueprint): void {
 }
 
 function foot(b: Blueprint): void {
-  b.frame("ankle", footFrame(0.84), { name: "bone" });
   const guard = chamfered(carve({ front: twin([[0.16, 0.7], [0.46, 0.1], [0.42, -0.36], [0.2, -0.56]]), side: [[0.46, 0.66], [0.62, 0.66], [1.04, -0.08, 0.42], [1.02, -0.56], [0.42, -0.56]] }, blue), 0.045);
   b.armor("ankle", add(plated([1, -1].reduce((c, s) => dent(c, [0.4 * s, 0.5, 0.7], inset(0.07, 0.035)), guard), 0.024), core(guard, 0.07)), { mat: blue, name: "shield" });
   const heel = chamfered(carve({ front: twin([[0.24, 0], [0.4, -0.4], [0.3, -0.86]]), side: [[-0.2, 0], [-0.6, -0.1], [-1.2, -0.86], [-0.78, -0.86], [-0.06, -0.5]] }, navy), 0.045);

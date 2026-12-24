@@ -1,6 +1,6 @@
 import type { Blueprint } from "./blueprint.ts";
 import { type Cage, chamfered, corners, type Dent, dye, hull, paired, plated, ribbed3, seat, swollen } from "./cage.ts";
-import { hexNut, lie } from "./joinery.ts";
+import { hexNut, lie, louvre } from "./joinery.ts";
 import { M, aim, bell } from "./kit.ts";
 import { type Solid, type V2, type V3, add, box, fine, paint, pose } from "./sdf.ts";
 import { cross, unit } from "../../src/mech/vec.ts";
@@ -17,6 +17,8 @@ type Edge = [number, number, number?];
 export const twin = (list: readonly (readonly [number, number, number?])[]): Edge[] => [...list.map((q): Edge => [q[0], q[1], q[2] ?? 0]), ...list.map((q, i): Edge => [-q[0], q[1], list[i - 1]?.[2] ?? 0]).reverse()];
 export const plates = (c: number, ...list: readonly Cage[]): Solid => add(...list.map((q) => plated(q, c)));
 export const nuts = (c: Cage, pick: V3, w: number, r = 0.045): Solid => fine(paint(add(...corners(c, pick, w).map((q) => lie(hexNut(r), q))), steel), 0);
+export const lit = (slot: Parameters<typeof slit>, ...spot: Parameters<typeof seat>): Solid => lie(slit(...slot), seat(...spot));
+export const vent = (slot: Parameters<typeof louvre>, ...spot: Parameters<typeof seat>): Solid => lie(louvre(...slot), seat(...spot));
 export const jet = (c: Cage, pick: V3, r: number, u = 0, v = 0): Solid => {
   const s = seat(c, pick, u, v, -0.12);
   return aim(bell(r, r * 1.3, { petals: 6, hoops: 1 }), [-s.n[0], -s.n[1], -s.n[2]], s.at);
