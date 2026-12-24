@@ -147,13 +147,13 @@ test("見学していた人は、1人で決着より先まで進めたあとで�
 
 describe("覚醒の発動で止まる試合", () => {
   interface Fact {
-    event: Pick<SimEvent, "t" | "a">;
+    event: Pick<SimEvent, "t" | "a"> & Partial<SimEvent>;
     happensAt: number;
     arrivesAt: number;
   }
   interface Shown {
     frame: number;
-    events: SimEvent["t"][];
+    events: SimEvent[];
     isDead: boolean;
     gauge: number;
   }
@@ -178,11 +178,12 @@ describe("覚醒の発動で止まる試合", () => {
       const redoneFrom = Math.min(frame - 1, ...known.filter((f) => f.arrivesAt === frame).map((f) => f.happensAt));
       shown.advanceTo(timelineOf({ now, settledWorld: now, eventsAt, redoneFrom }), frame, () => Number.POSITIVE_INFINITY);
       const { world } = shown;
-      return { frame, events: world.events.map((e) => e.t), isDead: world.fighters[1]!.st === ST.dead, gauge: world.gauge[1] };
+      return { frame, events: world.events, isDead: world.fighters[1]!.st === ST.dead, gauge: world.gauge[1] };
     });
   }
-  const framesOf = (shown: Shown[], t: SimEvent["t"]): number[] => shown.filter((s) => s.events.includes(t)).map((s) => s.frame);
+  const framesOf = (shown: Shown[], t: SimEvent["t"]): number[] => shown.filter((s) => s.events.some((e) => e.t === t)).map((s) => s.frame);
 
+  const swing: Fact = { event: { t: "swing", a: 1, v: 20 }, happensAt: 17, arrivesAt: 26 };
   const burst: Fact = { event: { t: "burst", a: 0 }, happensAt: 20, arrivesAt: 21 };
   const movesAgainAt = burst.happensAt + halt + 2;
 
@@ -195,6 +196,13 @@ describe("覚醒の発動で止まる試合", () => {
 
   test("止まる前の命中が止まっているあいだに届いたら、動き出したコマで見せる", () => {
     expect(framesOf(show(burst, { event: { t: "hit", a: 1 }, happensAt: 19, arrivesAt: 60 }), "hit")).toEqual([movesAgainAt]);
+  });
+
+  test("格闘の風切りが遅れて届いたら、当たり始めるまでに残っている、試合が動くコマ数を渡す", () => {
+    const heard = (shown: Shown[]): { frame: number; landsIn: number }[] => shown.flatMap(({ frame, events }) => events.filter((e) => e.t === "swing").map((e) => ({ frame, landsIn: e.v })));
+    const landsAt = swing.happensAt + 1 + swing.event.v!;
+    expect(heard(show(swing))).toEqual([{ frame: swing.arrivesAt, landsIn: landsAt - swing.arrivesAt }]);
+    expect(heard(show(burst, swing))).toEqual([{ frame: movesAgainAt, landsIn: landsAt + halt - movesAgainAt }]);
   });
 
   test("止まっているあいだのロックの切り替えは、その場で伝わる", () => {

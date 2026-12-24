@@ -39,6 +39,7 @@ interface ShownEvent {
 type PressedUntil = (slot: number) => number;
 
 const identityOf = (e: SimEvent): string => `${e.t} ${e.a} ${e.b} ${e.s}`;
+const withFramesUntilItLands = (e: SimEvent, framesLate: number): SimEvent => (e.t === "swing" ? { ...e, v: Math.max(0, e.v - framesLate) } : e);
 const offsetFrom = (truth: Fighter, shown: Fighter): Offset => ({ x: shown.x - truth.x, y: shown.y - truth.y, z: shown.z - truth.z, yaw: wrap(shown.yaw - truth.yaw) });
 
 function shrink({ x, y, z, yaw }: Offset): Offset | null {
@@ -144,7 +145,7 @@ export class ShownWorld {
         continue;
       }
       this.shownEvents.push({ key, frame, withdrawn: false });
-      if (waitsFor === "settled" || this.framesMovedBetween(frame, to) <= TOO_LATE_TO_SHOW_FRAMES) out.push(e);
+      if (waitsFor === "settled" || this.framesMovedBetween(frame, to) <= TOO_LATE_TO_SHOW_FRAMES) out.push(withFramesUntilItLands(e, this.framesMovedBetween(frame + 1, to)));
     }
     this.shownEvents = this.shownEvents.filter((s) => s.frame > to - SHOWN_EVENTS_KEPT_FRAMES);
     return out;
