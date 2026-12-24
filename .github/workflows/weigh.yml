@@ -11,24 +11,27 @@ defaults:
     shell: bash
 
 jobs:
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 60
+  profile:
+    runs-on: macos-15
+    timeout-minutes: 40
     steps:
       - run: |
           git init -q me
           git -C me fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
           git -C me checkout -q FETCH_HEAD
-      - run: npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0 webgpu@0.6.2
+      - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
+          echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - run: node me/dawn.mjs me/book.json
-      - run: node me/dawn.mjs me/book.json "disable-dawn-features=use_dxc"
-        if: always()
-      - run: node me/chrome.mjs "$PWD/me/site" now
-        if: always()
+      - run: |
+          node me/prof.mjs "$PWD/me/site" 1920x1080 mid 0.7 1 420 300 out/a
+          node me/prof.mjs "$PWD/me/site" 1920x1080 mid 0.7 0 900 300 out/b
+        env:
+          CHANNEL: chrome
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: shot
-          path: me/shot.png
+          name: profile
+          path: out
