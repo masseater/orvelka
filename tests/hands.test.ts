@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
 import { lockOn } from "../src/sim/shots.ts";
 import { ST, type Fighter, type World, isReacting, meleeOf } from "../src/sim/state.ts";
-import { type ActionDef, CARDS, MACHINES, type MoveCard, derived, isMelee, machineIndex, meleeBy } from "../src/tuning.ts";
+import { type ActionDef, BURSTS, CARDS, MACHINES, type MoveCard, derived, isMelee, machineIndex, meleeBy } from "../src/tuning.ts";
 import { parse, ready, rig, struck } from "./drive.ts";
-import { Hand, PLAYS, act, armsOf, either, openings, slackOf, suits, type Play, type Tale } from "./hands.ts";
+import { type Field, Hand, PLAYS, act, armsOf, either, openings, slackOf, suits, type Play, type Tale } from "./hands.ts";
 
 const SIGHT = 16;
 const BEATS = [0, 4, 8, 12, SIGHT];
@@ -38,6 +38,30 @@ describe("人の手で押すつなぎ", () => {
   });
   it.each(PLAYS.filter((p) => p.name.endsWith("主射")).map((p) => [p.name, p] as const))("%s: 横へダッシュしながらでも続く", (_, p) => {
     expect(cuts(p, (i, late) => act(i, late, p, { aside: true }), BRISK)).toEqual([]);
+  });
+});
+
+describe("覚醒や換装をしているあいだのつなぎ", () => {
+  const ON = PLAYS.filter((p) => !p.name.endsWith("横を出し切る") && !p.name.endsWith("Nを出し切る"));
+  const lapses = (crew: typeof CREW, plays: readonly Play[], field: Field): string[] => plays.flatMap((p) => crew.filter(([, i]) => suits(i, p)).flatMap(([name, i]) =>
+    [0, BRISK].map((late) => [late, either(i, late, p, field)] as const).filter(([, t]) => !p.fine(t) && t.end !== "強制ダウン").map(([late, t]) => `${name}、${p.name}、遅れ ${late}F: ${told(t)}`)));
+  it.each(BURSTS.map((b) => [b.name, b.id] as const))("%s: 敵に入るダウン値が減っても、押し続ければ、落ちるまで続く", (_, burst) => {
+    expect(lapses(CREW, ON, { burst })).toEqual([]);
+  });
+  const kits = CREW.flatMap(([name, i]) => MACHINES[i]!.modes.slice(1).map((m, k) => [name, m.name!, i, k + 1] as const));
+  it.each(kits)("%s: %s でも、同じつなぎが続く", (name, _, i, mode) => {
+    expect(lapses([[name, i]], PLAYS, { mode })).toEqual([]);
+  });
+  const rays = [...CARDS.values()].filter((c) => !isMelee(c.def) && c.weapon !== "super" && c.def.spawns?.some((s) => s.shot.kind === "laser"));
+  it.each(rays.map((c) => [c.id, c] as const))("%s: 使う間合いのどこから照射しても、覚醒中でも、最後まで当てれば落ちる", (_, c) => {
+    const [near, far] = (c.def as ActionDef).use!.at;
+    const left = [near, (near + far) / 2, far].flatMap((from) => [undefined, ...BURSTS.map((b) => b.id)].map((burst) => {
+      const h = new Hand(c.machine, 0, from, 0, { burst });
+      h.use(c);
+      while (h.me.act && !h.over) h.tick();
+      return [from, burst, h.foe.yellow, h.foe.downValue] as const;
+    })).filter(([, , yellow]) => !yellow);
+    expect(left.map(([from, burst, , down]) => `${from}m、${burst === undefined ? "覚醒なし" : BURSTS[burst]!.name}: ダウン値 ${down.toFixed(2)}`)).toEqual([]);
   });
 });
 

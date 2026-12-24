@@ -2,7 +2,7 @@ import { emptied } from "../src/sim/cancel.ts";
 import { setState } from "../src/sim/hit.ts";
 import { BTN, NEUTRAL, packPad, unpackPad } from "../src/sim/input.ts";
 import { ST, type Fighter, isReacting, meleeOf, spec } from "../src/sim/state.ts";
-import { type ActionDef, CARDS, MACHINES, type MachineSpec, type MeleeKey, type MoveCard, derived, isMelee, meleeBy } from "../src/tuning.ts";
+import { type ActionDef, type BurstId, CARDS, MACHINES, type MachineSpec, type MeleeKey, type MoveCard, derived, isMelee, meleeBy } from "../src/tuning.ts";
 import { type Rig, parse, ready, rig } from "./drive.ts";
 
 type Way = -1 | 0 | 1;
@@ -27,12 +27,14 @@ const CHASE = 60;
 const BESIDE = 45;
 const ROUNDS = 60;
 const TANK = 5;
-const BLAZE = 1;
+const BLAZE = 900;
 
-interface Field {
+export interface Field {
   walks?: Way;
   high?: number;
   aside?: boolean;
+  mode?: number;
+  burst?: BurstId;
 }
 
 export class Hand {
@@ -54,13 +56,14 @@ export class Hand {
   private hold: Way = 0;
   private slipped: End | "" = "";
 
-  constructor(machine: number, late: number, gap: number, prior = 0, { walks = 0, high = 0, aside = false }: Field = {}) {
+  constructor(machine: number, late: number, gap: number, prior = 0, { walks = 0, high = 0, aside = false, mode = 0, burst }: Field = {}) {
     this.late = late;
     this.walks = walks;
     this.high = high;
     this.aside = aside;
     this.r = rig([machine, null, TANK, null], { dist: gap });
-    Object.assign(this.me, { x: 0, target: 2, superUsed: 1 });
+    Object.assign(this.me, { x: 0, target: 2, superUsed: 1, mode });
+    if (burst !== undefined) Object.assign(this.me, { burstType: burst, burstLeft: BLAZE });
     Object.assign(this.foe, { x: 0, target: 0, hp: 9999, hpMax: 9999, downValue: prior });
     if (!high) return;
     this.float(this.me);
@@ -150,7 +153,7 @@ export class Hand {
     this.tap(BTN.melee, (x * this.way) as Way, y);
   }
   crown(): void {
-    Object.assign(this.me, { burst: BLAZE, burstLeft: 900, superUsed: 0 });
+    Object.assign(this.me, { burstLeft: BLAZE, superUsed: 0 });
     this.tap(BTN.burst);
     for (let i = 0; i < CHASE && !this.over && !this.me.superUsed; i++) this.tick();
     for (let i = 0; i < 300 && !this.over && (this.me.act || this.r.w.shots.some((s) => s.owner === this.me.slot)); i++) this.tick();
