@@ -14,6 +14,7 @@ import { Bench } from "./bench.ts";
 import { desk } from "./desk.ts";
 import { DEVICE_NAME, Devices } from "./devices.ts";
 import { openEdition, outdated } from "./edition.ts";
+import { Fit } from "./fit.ts";
 import { ANY, type Form, type Kind, formOf, sortie } from "./form.ts";
 import { Foundry, crew } from "./foundry.ts";
 import { Helm } from "./helm.ts";
@@ -71,6 +72,9 @@ export class Shell implements App {
   readonly menu: Menu;
   readonly desk: Desk = desk;
   readonly sheet: Sheet;
+  private readonly fits = { battle: new Fit(this.save.fits.battle), room: new Fit(this.save.fits.room) };
+  private fit: Fit | null = null;
+  private drawn = 0;
   match: Match | null = null;
   blocked = false;
   silent = false;
@@ -202,6 +206,7 @@ export class Shell implements App {
   }
 
   regrade(): void {
+    for (const fit of Object.values(this.fits)) fit.forget();
     this.room?.grade();
     void this.match?.view.grade(this.save.settings.quality);
   }
@@ -213,6 +218,7 @@ export class Shell implements App {
 
   private flush(): void {
     this.dirty = 0;
+    this.save.fits = { battle: this.fits.battle.kept, room: this.fits.room.kept };
     if (!this.stay) this.blocked = store(this.save) === "blocked";
   }
 
@@ -414,7 +420,7 @@ export class Shell implements App {
     if (match) this.scene = match.cfg.setup.stage;
     this.match = null;
     this.clear();
-    const room = (this.room ??= new Showroom(this.renderer, this.save, this.scene, this.stage));
+    const room = (this.room ??= new Showroom(this.renderer, this.save, this.fits.room, this.scene, this.stage));
     void room.ready.finally(() => match?.dispose());
     this.show(this.own);
     this.sound.music.play("menu");
@@ -463,7 +469,7 @@ export class Shell implements App {
     const next = await this.forge(crew(cfg.setup.slots.flatMap((s) => (s ? [s.machine] : []))), label, cfg.setup.stage, true, async () => {
       await room?.close();
       this.clear();
-      const made = new Match(this.renderer, cfg, this.devices, this.sound, this.save, this.stage);
+      const made = new Match(this.renderer, cfg, this.devices, this.sound, this.save, this.fits.battle, this.stage);
       await made.view.rehearse();
       return made;
     });
@@ -569,8 +575,24 @@ export class Shell implements App {
     this.devices.hush();
   }
 
+  get scale(): number {
+    return this.save.settings.scale || (this.match ? this.fits.battle : this.fits.room).at;
+  }
+
+  private pace(gap: number, work: number, mute: boolean): void {
+    const { match, menu, room, fits } = this;
+    const fit = mute || this.loading || this.probe || this.save.settings.scale ? null : !match ? room && fits.room : menu.spec ? null : fits.battle;
+    if (fit !== this.fit) {
+      this.fit = fit;
+      fit?.rest();
+    } else if (fit?.feed(gap, work)) this.keep();
+  }
+
   tick(now: number, mute = false): void {
+    const from = performance.now();
     this.turn(now, mute);
+    this.pace(now - this.drawn, performance.now() - from, mute);
+    this.drawn = now;
     if (this.party) this.crew(this.party, now);
     const title = `${this.party?.heading ?? ""} ORVELKA`.trim();
     if (document.title !== title) document.title = title;

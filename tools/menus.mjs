@@ -317,7 +317,7 @@ const scenes = {
       await t.choose("2×2 タッグ");
       const v = await page.evaluate(() => {
         const { save, shell } = window.orvelka;
-        return save.settings.sfx >= 0 && save.settings.sfx <= 1 && [0.5, 0.7, 0.85, 1].includes(save.settings.scale) && new Set(Object.values(save.bindings.keysA)).size === Object.keys(save.bindings.keysB).length && shell.form.me < 12 && save.replays.length === 0;
+        return save.settings.sfx >= 0 && save.settings.sfx <= 1 && [0, 0.5, 0.7, 0.85, 1].includes(save.settings.scale) && new Set(Object.values(save.bindings.keysA)).size === Object.keys(save.bindings.keysB).length && shell.form.me < 12 && save.replays.length === 0;
       });
       must(v, `壊れた保存がそのまま使われた ${raw.slice(0, 40)}`);
     }

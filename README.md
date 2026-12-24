@@ -45,6 +45,8 @@ WebGPU が動くブラウザ([Chrome、Edge、Safari 26 以降、Windows と mac
 
 戦闘の曲はステージごとに2つあり、続けて戦うと入れ替わる。「セッテイ」で6曲のどれか1つに決めることもでき、選ぶとその場で聴ける。
 
+「描画の細かさ」がおまかせのとき、60fps に届かない PC では、届く所まで絵を粗くして描く。文字と照準は粗くならない。「fps の表示」を出すと、下がっている割合も並ぶ。
+
 パッドは、当てたとき、受けたとき、重い一発を撃ったとき、溜めが満ちたとき、覚醒したときなどに震える。強さは「セッテイ」で変えられる。[Firefox では震えない](https://developer.mozilla.org/en-US/docs/Web/API/GamepadHapticActuator/playEffect#browser_compatibility)。
 
 ## 通信対戦

@@ -12,6 +12,7 @@ import { BattleView } from "../view/battle.ts";
 import { HitBoxes } from "../view/debug.ts";
 import type { Action, DeviceId, Devices } from "./devices.ts";
 import { DRILLS, Drill } from "./drill.ts";
+import type { Fit } from "./fit.ts";
 import type { Kind } from "./form.ts";
 import { Ledger } from "./ledger.ts";
 import type { LogEntry, Turn } from "./logbook.ts";
@@ -107,7 +108,7 @@ export class Match {
   ended: Result | null = null;
   steps = 0;
 
-  constructor(readonly renderer: WebGPURenderer, readonly cfg: MatchConfig, private devices: Devices, private sound: Sound, private save: SaveData, host: HTMLElement) {
+  constructor(readonly renderer: WebGPURenderer, readonly cfg: MatchConfig, private devices: Devices, private sound: Sound, private save: SaveData, private fit: Fit, host: HTMLElement) {
     this.world = cfg.live?.voyage.world ?? createWorld(cfg.setup);
     this.play = cfg.replay ? unpackWords(cfg.replay.words) : null;
     this.drill = cfg.drill ? new Drill(DRILLS.find((d) => d.id === cfg.drill)!, (a) => this.keyName(0, a)) : null;
@@ -153,10 +154,12 @@ export class Match {
 
   private lay(): void {
     const H = innerHeight;
-    const s = this.save.settings.scale;
     const bench = this.cfg.mode === "bench";
     const { solo } = this;
-    const key = `${innerWidth}x${H}x${s}x${solo}`;
+    const most = Math.min(devicePixelRatio, Math.max(1, 1440 / H));
+    const wide = this.huds.reduce((n, _, i) => n + (solo < 0 || solo === i ? this.wide(i) : 0), 0);
+    const ratio = most * (this.save.settings.scale || this.fit.scale(wide * H * most * most));
+    const key = `${innerWidth}x${H}x${ratio}x${solo}`;
     if (key === this.size) return;
     this.size = key;
     this.view.viewers.forEach((v, i) => {
@@ -166,7 +169,6 @@ export class Match {
         this.renderer.setPixelRatio(1);
         this.renderer.setSize(2560, 1440, false);
       } else {
-        const ratio = Math.min(devicePixelRatio, 1440 / H < 1 ? 1 : 1440 / H) * s;
         this.renderer.setPixelRatio(ratio);
         this.renderer.setSize(w, H, false);
       }

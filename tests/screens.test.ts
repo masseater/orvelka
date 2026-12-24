@@ -19,6 +19,7 @@ import { home, title } from "../src/app/screens/home.ts";
 import { embark, handsOf, matchHands, room } from "../src/app/screens/online.ts";
 import { pause } from "../src/app/screens/pause.ts";
 import { type Outcome, result } from "../src/app/screens/result.ts";
+import { settings } from "../src/app/screens/settings.ts";
 import { setup } from "../src/app/screens/setup.ts";
 import { Training } from "../src/app/training.ts";
 import { STAGES } from "../src/sim/stage.ts";
@@ -72,6 +73,7 @@ class Stage implements App {
   party: Party | null = null;
   blocked = false;
   silent = false;
+  scale = 1;
   now = 0;
   picked = "";
   stood = NaN;
@@ -316,6 +318,22 @@ describe("どこで撃たれたか", () => {
     w.events.push({ t: "hit", a: 0, b: 2, x: 0, y: 0, z: 0, v: 50, s: "cutwater.main" });
     ledger.after(w);
     expect(ledger.wounds.map((o) => [o.cause, o.damage])).toEqual([[cause, 50]]);
+  });
+});
+
+describe("描画の細かさ", () => {
+  it("初めはおまかせ。下げて描いているときは割合も見せ、左右で決まった割合に替わる", () => {
+    const s = new Stage(shows, () => 0.5);
+    s.menu.put([settings(s)]);
+    s.menu.to("settings", "scale");
+    const value = (): string => s.menu.row!.value!();
+    expect(value()).toBe("おまかせ");
+    s.scale = 0.7;
+    expect(value()).toBe("おまかせ 70%");
+    press(s, "left");
+    expect([value(), s.save.settings.scale]).toEqual(["100%", 1]);
+    press(s, "right", "right");
+    expect(value()).toBe("50%");
   });
 });
 

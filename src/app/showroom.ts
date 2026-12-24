@@ -10,6 +10,7 @@ import { type Quality, type ViewPipeline, createPipeline } from "../view/pipelin
 import { prepare, rehearse } from "../view/rehearse.ts";
 import { release } from "../view/release.ts";
 import { LOOKS } from "../view/stagebuild.ts";
+import type { Fit } from "./fit.ts";
 import type { SaveData } from "./save.ts";
 
 interface Spot {
@@ -75,7 +76,7 @@ export class Showroom {
   vantage: Vantage = { shift: 0.21, rise: 0, near: 62 };
   edge = 0;
 
-  constructor(private renderer: WebGPURenderer, private save: SaveData, stage: number, private host: HTMLElement) {
+  constructor(private renderer: WebGPURenderer, private save: SaveData, private fit: Fit, stage: number, private host: HTMLElement) {
     this.want = { stage, machine: null };
     host.classList.add("dim");
     this.ready = rest(0).then(() => this.move());
@@ -233,7 +234,8 @@ export class Showroom {
 
   private fill(w: number, h: number): void {
     const c = this.renderer.domElement;
-    const ratio = Math.min(devicePixelRatio, 2) * this.save.settings.scale;
+    const most = Math.min(devicePixelRatio, 2);
+    const ratio = most * (this.save.settings.scale || this.fit.scale(w * h * most * most));
     if (c.width === Math.floor(w * ratio) && c.height === Math.floor(h * ratio)) return;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);

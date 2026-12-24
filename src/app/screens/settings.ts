@@ -11,13 +11,15 @@ import { unplugged } from "./pickers.ts";
 
 const GRADE: Record<Quality, string> = { low: "軽い", mid: "標準", high: "高い" };
 
+const percent = (x: number): string => `${Math.round(x * 100)}%`;
+
 const CHOICES: readonly (Tune | "")[] = ["", ...(Object.keys(TUNES) as Tune[])];
 
 export const settings = (app: App): Page => ({
   id: "settings", make: () => {
     const s = app.save.settings;
     const level = (k: "sfx" | "music" | "shake" | "rumble", label: string, more: Partial<Row> = {}): Row => ({
-      id: k, label, ...more, value: () => `${Math.round(s[k] * 100)}%`,
+      id: k, label, ...more, value: () => percent(s[k]),
       gauge: { steps: 20, at: () => s[k], set: (v) => {
         s[k] = v;
         app.volume();
@@ -30,13 +32,13 @@ export const settings = (app: App): Page => ({
       app.keep();
     } });
     return {
-      title: "セッテイ", fine: true, enter: () => app.pose("home"), live: () => `${app.desk.full}${DEVICES.map((d) => app.devices.padName(d)).join()}`, rows: [
+      title: "セッテイ", fine: true, enter: () => app.pose("home"), live: () => `${app.desk.full}${app.scale}${DEVICES.map((d) => app.devices.padName(d)).join()}`, rows: [
         { id: "quality", label: "画質", head: "画面", value: () => GRADE[s.quality], change: (d) => {
           s.quality = QUALITIES[(QUALITIES.indexOf(s.quality) + d + QUALITIES.length) % QUALITIES.length]!;
           app.regrade();
           app.keep();
         } },
-        { id: "scale", label: "描画の細かさ", value: () => `${Math.round(s.scale * 100)}%`, change: (d) => {
+        { id: "scale", label: "描画の細かさ", value: () => (s.scale ? percent(s.scale) : app.scale < 1 ? `おまかせ ${percent(app.scale)}` : "おまかせ"), change: (d) => {
           s.scale = SCALES[(SCALES.indexOf(s.scale) + d + SCALES.length) % SCALES.length]!;
           app.keep();
         } },

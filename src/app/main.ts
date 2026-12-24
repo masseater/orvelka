@@ -70,7 +70,7 @@ if (shell && (await opened(shell))) {
     if (times.length > 61) times.shift();
     if (!prints.isConnected) document.body.append(prints);
     const ms = (now - times[0]!) / Math.max(1, times.length - 1);
-    if (Math.floor(now / 250) !== Math.floor((times.at(-2) ?? 0) / 250)) prints.textContent = `${(1000 / ms).toFixed(0)} fps  ${ms.toFixed(1)} ms`;
+    if (Math.floor(now / 250) !== Math.floor((times.at(-2) ?? 0) / 250)) prints.textContent = `${(1000 / ms).toFixed(0)} fps  ${ms.toFixed(1)} ms${shell.scale < 1 ? `  ${Math.round(shell.scale * 100)}%` : ""}`;
   };
 
   const turn = (now: number, mute = false): void => {

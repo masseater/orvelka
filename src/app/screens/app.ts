@@ -31,6 +31,7 @@ export interface App {
   readonly desk: Desk;
   readonly blocked: boolean;
   readonly silent: boolean;
+  readonly scale: number;
   readonly party: Party | null;
   blip(tone: Tone): void;
   volume(): void;

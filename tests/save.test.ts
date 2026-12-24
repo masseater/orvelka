@@ -35,7 +35,7 @@ const replay = (more: Partial<SavedReplay> = {}): SavedReplay => ({
 
 describe("壊れたセーブ", () => {
   it("どの値が壊れていても、使える値に直して始められる", () => {
-    const d = from({ settings: { quality: "ultra", scale: 0, shake: 9, rumble: -1, sfx: "大", music: -3, tune: "polka", alerts: 0, fps: null }, last: { me: 40, stage: 9, meBurst: 7, level: -4, foeA: 1.5, devA: 2, devB: 2 }, course: { shoal: 99, nowhere: 3 }, lessons: { dash: 1, land: "x" }, replays: [null, 3, { name: "x" }, replay()], training: { dummy: "play", stun: 3 } });
+    const d = from({ settings: { quality: "ultra", scale: 0.4, shake: 9, rumble: -1, sfx: "大", music: -3, tune: "polka", alerts: 0, fps: null }, last: { me: 40, stage: 9, meBurst: 7, level: -4, foeA: 1.5, devA: 2, devB: 2 }, course: { shoal: 99, nowhere: 3 }, lessons: { dash: 1, land: "x" }, replays: [null, 3, { name: "x" }, replay()], training: { dummy: "play", stun: 3 } });
     expect(d.settings).toEqual({ quality: "mid", scale: 0.5, shake: 1, rumble: 0, sfx: 0.8, music: 0, tune: "", alerts: true, fps: false });
     expect(d.course).toEqual({ shoal: COURSES.find((c) => c.id === "shoal")!.legs.length });
     expect(d.lessons).toEqual({ dash: 1 });
@@ -44,6 +44,12 @@ describe("壊れたセーブ", () => {
     const f = formOf(d.last);
     expect(f).toMatchObject({ me: 0, stage: 0, meBurst: 0, level: 2, foeA: 1 });
     expect(f.devA).not.toBe(f.devB);
+  });
+
+  it("細かさを選べなかった頃の 100% はおまかせに変え、選んで決めた値は変えない", () => {
+    expect(from({ settings: { scale: 1 } }).settings.scale).toBe(0);
+    expect(from({ settings: { scale: 0.7 } }).settings.scale).toBe(0.7);
+    expect(from({ settings: { scale: 1 }, fits: { battle: 1.5e6 } })).toMatchObject({ settings: { scale: 1 }, fits: { battle: 1.5e6, room: 0 } });
   });
 
   it("文字化け、空、別の形でも始められる", () => {

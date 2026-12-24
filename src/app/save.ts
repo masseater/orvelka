@@ -12,7 +12,8 @@ import { clean } from "../net/table.ts";
 import { LONGEST, unpackWords } from "./words.ts";
 
 export const QUALITIES: readonly Quality[] = ["low", "mid", "high"];
-export const SCALES: readonly number[] = [0.5, 0.7, 0.85, 1];
+export const FITTED = 0;
+export const SCALES: readonly number[] = [0.5, 0.7, 0.85, 1, FITTED];
 
 export interface Settings {
   quality: Quality;
@@ -32,6 +33,11 @@ export interface Online {
   hands: number;
 }
 
+export interface Fits {
+  battle: number;
+  room: number;
+}
+
 export interface SavedReplay {
   name: string;
   at: number;
@@ -47,6 +53,7 @@ export interface SavedReplay {
 
 export interface SaveData {
   settings: Settings;
+  fits: Fits;
   bindings: Bindings;
   course: Record<string, number>;
   lessons: Record<string, number>;
@@ -74,15 +81,15 @@ const between = (v: unknown, lo: number, hi: number, or: number): number => (typ
 const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 const flag = (v: unknown, or: boolean): boolean => (typeof v === "boolean" ? v : or);
 
-const freshSettings = (): Settings => ({ quality: "mid", scale: 1, shake: 1, rumble: 1, sfx: 0.8, music: 0.55, tune: "", alerts: true, fps: false });
+const freshSettings = (): Settings => ({ quality: "mid", scale: FITTED, shake: 1, rumble: 1, sfx: 0.8, music: 0.55, tune: "", alerts: true, fps: false });
 
-function settingsOf(raw: unknown): Settings {
+function settingsOf(raw: unknown, aged: boolean): Settings {
   const d = loose(raw);
   const base = freshSettings();
   const want = between(d["scale"], 0, 1, base.scale);
   return {
     quality: QUALITIES.find((x) => x === d["quality"]) ?? base.quality,
-    scale: [...SCALES].sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0]!,
+    scale: aged && want === 1 ? FITTED : [...SCALES].sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0]!,
     shake: between(d["shake"], 0, 1, base.shake), rumble: between(d["rumble"], 0, 1, base.rumble), sfx: between(d["sfx"], 0, 1, base.sfx), music: between(d["music"], 0, 1, base.music),
     tune: Object.keys(TUNES).find((k): k is Tune => k === d["tune"]) ?? base.tune,
     alerts: flag(d["alerts"], base.alerts), fps: flag(d["fps"], base.fps),
@@ -167,8 +174,11 @@ export function trim(list: readonly SavedReplay[]): SavedReplay[] {
 export function saveOf(raw: unknown): SaveData {
   const d = loose(raw);
   const last = loose(d["last"]);
+  const fits = loose(d["fits"]);
+  const pixels = (v: unknown): number => Math.round(between(v, 0, 1e9, 0));
   return {
-    settings: settingsOf(d["settings"]),
+    settings: settingsOf(d["settings"], !("fits" in d)),
+    fits: { battle: pixels(fits["battle"]), room: pixels(fits["room"]) },
     bindings: bindingsOf(d["bindings"]),
     course: counts(d["course"], COURSES.map((c) => [c.id, c.legs.length])),
     lessons: Object.fromEntries(Object.entries(loose(d["lessons"])).filter(([, v]) => v === 1)) as Record<string, number>,
