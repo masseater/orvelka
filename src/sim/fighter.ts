@@ -4,7 +4,7 @@ import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
 import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, leanOf, missed, moveKey, poised, routeLive, routeOpen } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
-import { legOf, openSide, spotAt, steer, type Leg } from "./course.ts";
+import { legOf, openSide, spotAt, steer, strideOf, type Leg } from "./course.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
 import { load, regain, reloadAll, unloaded } from "./magazine.ts";
@@ -733,6 +733,7 @@ function ride(w: World, f: Fighter, s: MeleeStage, whole: Leg, at: number, past:
   f.vy = clamp(next.y + (f.y - now.y) * keep - f.y, -PATH.climb, PATH.climb);
   const v = len2(f.vx, f.vz);
   if (v > PATH.top) drag(f, PATH.top / v);
+  drag(f, Math.min(1, PATH.top / strideOf(w, f)));
   if (f.vy > 0.02) f.grounded = 0;
   const ahead = t?.gripBy === f.slot || (f.af > at && ONWARD.has(s.path!.way));
   const [dx, dz] = ahead ? [f.vx, f.vz] : [f.aimX - f.x, f.aimZ - f.z];

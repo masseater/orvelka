@@ -169,6 +169,13 @@ export function spotAt(w: World, f: Fighter, leg: Leg, at: number): Spot {
   return { x: p.x, y: Math.max(f.aimY + up + f.mLift, groundAt(w.stage, p.x, p.z, eye)), z: p.z };
 }
 
+export function strideOf(w: World, f: Fighter): number {
+  const { vx, vy, vz } = f;
+  const p = { x: f.x + vx, y: f.y + vy, z: f.z + vz, vx, vy, vz };
+  pushOut(w.stage, p);
+  return len2(p.x - f.x, p.z - f.z);
+}
+
 export function openSide(w: World, f: Fighter): 1 | -1 {
   const a = f.mTurn;
   const free = (side: 1 | -1): number => room(w, f, cos(a) * side * P.room, -sin(a) * side * P.room);
