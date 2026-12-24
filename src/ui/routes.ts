@@ -32,11 +32,12 @@ function dueSvg({ link, x, y, w }: Chip, def: ActionDef): string {
   return note(x + w / 2, link.exit === "leave" ? y + 30 : y - 20, at < Infinity ? `${at}F` : "当てて", ' text-anchor="middle"');
 }
 
-function lineSvg(c: Chip, exit: Exit, pitch: number, port: number, off: boolean): string {
-  const mid = c.x + c.w / 2;
+function lineSvg(c: Chip, exit: Exit, bend: number, port: number, off: boolean, k: number): string {
+  const mid = (c.x + c.w / 2) * k;
+  const y = c.y * k;
   const side = exit === "leave" ? -1 : exit === "fall" ? 1 : 0;
-  const level = c.y + side * Math.min(pitch / 2 - 7, 34);
-  const start = side ? `M${mid} ${c.y + side * (SIZE.chip / 2 + TIP) * c.k}Q${mid} ${level} ${mid + 12} ${level}` : `M${c.x + c.w + TIP * c.k} ${c.y}`;
+  const level = y + side * bend * k;
+  const start = side ? `M${mid} ${y + side * (SIZE.chip / 2 + TIP) * c.k * k}Q${mid} ${level} ${mid + 12} ${level}` : `M${(c.x + c.w + TIP * c.k) * k} ${y}`;
   return `<path${cls(exit, c.terms && "if", off && "off")} d="${start}H${SIZE.edge}C${SIZE.edge + 40} ${level} ${SIZE.port - 44} ${port} ${SIZE.port - 10} ${port}"/>`;
 }
 
@@ -45,17 +46,18 @@ export function tagSvg(x: number, y: number, text: string): string {
   return `<g class="tag"><path d="M${x} ${y - 11}h${w}v22h${-w}Z"/>${note(x + 6, y + 6, text)}</g>`;
 }
 
-function trackSvg({ arm, y, from, to, chips, marks, only, notes, name }: Track, i: number, pitch: number, focus: Focus): string {
+function trackSvg({ arm, top: ceiling, y, tall, from, to, chips, marks, only, notes, name }: Track, i: number, above: number, fire: number, edge: number, focus: Focus): string {
   const def = arm.cards[0]!.def as ActionDef;
   const own = focus.arm === arm;
   const lit = (c: Chip): boolean => own || (focus.arm ? leads(c.link, focus.arm) : focus.exit ? c.link.exit === focus.exit : true);
   const off = !own && !chips.some(lit) && !!(focus.arm ?? focus.exit);
   const top = y + 7 - notes.length * 12;
   const box = SIZE.label + 22 + Math.max(108, name, ...notes.map((t) => wide(t) * SIZE.note));
-  const press = `${arm.fork ? `<path class="stem" d="M9 ${y - pitch + 16}V${y}H20"/>` : ""}<text class="press" x="${arm.fork ? 28 : 0}" y="${y + 7}">${callOf(arm)}</text>`;
-  return `<g${cls("arm", own && "on", off && "off")} data-i="${i + 1}"><rect class="hit" x="-10" y="${y - pitch / 2}" width="${SIZE.edge + 10}" height="${pitch}"/>${own ? `<rect class="pick" x="-10" y="${y - 28}" width="${box}" height="56"/>` : ""}
+  const high = Math.min(tall, 56);
+  const press = `${arm.fork ? `<path class="stem" d="M9 ${above + 16}V${y}H20"/>` : ""}<text class="press" x="${arm.fork ? 28 : 0}" y="${y + 7}">${callOf(arm)}</text>`;
+  return `<g${cls("arm", own && "on", off && "off")} data-i="${i + 1}"><rect class="hit" x="-10" y="${ceiling}" width="${edge + 10}" height="${tall}"/>${own ? `<rect class="pick" x="-10" y="${y - high / 2}" width="${box}" height="${high}"/>` : ""}
 ${press}<g class="sign" transform="translate(${SIZE.sign + 15} ${y})">${signPaths(def)}</g><text class="name" x="${SIZE.label}" y="${top}">${def.label}</text>${only ? tagSvg(SIZE.label + wide(def.label) * SIZE.name + 12, top - 7, only) : ""}${notes.map((t, k) => note(SIZE.label, top + 22 + k * 20, t)).join("")}
-<rect class="wind" x="${from}" y="${y - 5}" width="${SIZE.fire - from}" height="10"/><rect${cls("rest", chips.some((c) => c.link.when !== "start") && "cut")} x="${SIZE.fire}" y="${y - 5}" width="${to - SIZE.fire}" height="10"/>${focus.exit ? chips.filter(lit).map((c) => dueSvg(c, def)).join("") : marks.map((k) => `<text class="note over" x="${k.x}" y="${k.y}">${k.text}</text>`).join("")}${chips.map((c) => chipSvg(c, !lit(c) && !off)).join("")}</g>`;
+<rect class="wind" x="${from}" y="${y - 5}" width="${fire - from}" height="10"/><rect${cls("rest", chips.some((c) => c.link.when !== "start") && "cut")} x="${fire}" y="${y - 5}" width="${to - fire}" height="10"/>${focus.exit ? chips.filter(lit).map((c) => dueSvg(c, def)).join("") : marks.map((k) => `<text class="note over" x="${k.x}" y="${k.y}">${k.text}</text>`).join("")}${chips.map((c) => chipSvg(c, !lit(c) && !off)).join("")}</g>`;
 }
 
 function blockSvg({ exit, name, y, k, tall, words, chips }: Block, i: number, arms: readonly Arm[], focus: Focus): string {
@@ -69,14 +71,16 @@ function blockSvg({ exit, name, y, k, tall, words, chips }: Block, i: number, ar
 }
 
 export function figure(machine: number, at: number): string {
-  const { tracks, blocks, pitch } = planOf(machine);
+  const { k, fire, tracks, blocks } = planOf(machine);
   const arms = tracks.map((t) => t.arm);
   const focus = focusOn(arms, at);
   const lines = tracks.flatMap((t) => t.chips.flatMap((c) => {
     const { exit } = c.link;
     if (!exit) return [];
     const off = focus.arm ? focus.arm !== t.arm : focus.exit !== null && focus.exit !== exit;
-    return [{ off, svg: lineSvg(c, exit, pitch, blocks.find((b) => b.exit === exit)!.y, off) }];
+    return [{ off, svg: lineSvg(c, exit, t.bend, blocks.find((b) => b.exit === exit)!.y, off, k) }];
   })).sort((a, b) => Number(b.off) - Number(a.off));
-  return `<svg class="routes" viewBox="-10 0 ${SIZE.wide + 10} ${SIZE.tall}" role="img" aria-label="${MACHINES[machine]!.kana}の技のつながり">${note(SIZE.fire - 10, 14, "出してすぐ", ' text-anchor="end"')}${note(SIZE.fire + 10, 14, "撃ってから")}<path class="axis" d="M${SIZE.fire} 0V${SIZE.tall}"/><g class="lines">${lines.map((l) => l.svg).join("")}</g>${tracks.map((t, i) => trackSvg(t, i, pitch, focus)).join("")}${blocks.map((b, k) => blockSvg(b, arms.length + 1 + k, arms, focus)).join("")}</svg>`;
+  const axis = fire * k;
+  const rows = tracks.map((t, i) => trackSvg(t, i, tracks[i - 1]?.y ?? 0, fire, SIZE.edge / k, focus)).join("");
+  return `<svg class="routes" viewBox="-10 0 ${SIZE.wide + 10} ${SIZE.tall}" role="img" aria-label="${MACHINES[machine]!.kana}の技のつながり">${note(axis - 10, 14, "出してすぐ", ' text-anchor="end"')}${note(axis + 10, 14, "撃ってから")}<path class="axis" d="M${axis} 0V${SIZE.tall}"/><g class="lines">${lines.map((l) => l.svg).join("")}</g>${k < 1 ? `<g transform="scale(${k})">${rows}</g>` : rows}${blocks.map((b, i) => blockSvg(b, arms.length + 1 + i, arms, focus)).join("")}</svg>`;
 }

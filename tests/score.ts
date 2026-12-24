@@ -69,11 +69,13 @@ export function playsAsWritten(machine: number): void {
 
 export function chainsFit(machine: number): void {
   const { x, band, lanes } = scoreOf(machine);
+  expect(band, `${MACHINES[machine]!.id} の帯の高さ`).toBeGreaterThanOrEqual(SIZE.code);
   let low = 0;
   for (const lane of lanes) {
     const what = `${MACHINES[machine]!.id} ${lane.card.id}`;
     expect(SIZE.label + nameOf(lane), what).toBeLessThan(x - (lane.lines.some((l) => l.reach) ? 60 : 12));
     for (const { spans, y, k, damage } of lane.lines) {
+      expect(k, `${what} の札の字の大きさ`).toBeGreaterThanOrEqual(0.8);
       expect(y - band / 2, what).toBeGreaterThan(low);
       low = y + band / 2;
       spans.forEach((s, i) => {

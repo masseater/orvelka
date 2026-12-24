@@ -12,6 +12,7 @@ export const SIZE = { wide: 1260, tall: 600, sign: 98, label: 136, fire: 540, ed
 const HEAD = 30;
 const FRAME = 4.2;
 const SHRINK = [1, 0.95, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6];
+const LEAST = 0.85;
 const GAP = 6;
 const SPACE = 16;
 const APART = 9;
@@ -43,7 +44,10 @@ export interface Mark {
 
 export interface Track {
   arm: Arm;
+  top: number;
   y: number;
+  tall: number;
+  bend: number;
   from: number;
   to: number;
   chips: readonly Chip[];
@@ -67,7 +71,8 @@ export interface Block extends Body {
 }
 
 export interface Plan {
-  pitch: number;
+  k: number;
+  fire: number;
   tracks: readonly Track[];
   blocks: readonly Block[];
 }
@@ -159,39 +164,63 @@ function shift(m: MachineSpec, { cards }: Arm): string {
   return cards.length > 2 ? cards.slice(1).map((c) => m.modes[c.mode]!.name).join(" ") : `${m.modes[cards[1]!.mode]!.name} ${strong(cards[1]!.def.label)}`;
 }
 
-function paceOf(arms: readonly Arm[]): number {
-  return Math.min(FRAME, ...arms.flatMap(({ cards }) => {
-    const def = cards[0]!.def as ActionDef;
-    const fire = opensAt(def, "fire");
-    return [(SIZE.fire - SIZE.label - 200) / fire, (SIZE.edge - 6 - SIZE.fire) / (def.total - fire)];
-  }));
-}
+const CLEAR = 22;
+const SLOWEST = 1;
+const startsIn = (machine: number, a: Arm): Chip[] => a.links.filter((l) => l.when === "start").map((l) => chipOf(machine, a, l)).sort(byExit);
 
-function trackOf(machine: number, a: Arm, arms: readonly Arm[], y: number, pace: number): Track {
+function headOf(machine: number, a: Arm, arms: readonly Arm[]): Pick<Track, "only" | "notes" | "name"> & { until: number } {
   const m = MACHINES[machine]!;
-  const def = a.cards[0]!.def as ActionDef;
-  const fire = opensAt(def, "fire");
-  const from = SIZE.fire - fire * pace;
   const only = a.modes.length < m.modes.length ? forms(m, a.modes) : "";
   const notes = [supply(machine, a, arms), shift(m, a)].filter(Boolean);
-  const name = wide(def.label) * SIZE.name + (only ? wide(only) * SIZE.note + 24 : 0);
-  const all = a.links.map((l) => chipOf(machine, a, l)).sort(byExit);
-  const early = all.filter((c) => c.link.when === "start");
-  const near = sized(early, fit(from - 22 - SIZE.label - Math.max(name, ...notes.map((t) => wide(t) * SIZE.note)), (k) => total(sized(early, k))));
-  const chips = lay(near, from - total(near) - 10, y);
+  const name = wide(a.cards[0]!.def.label) * SIZE.name + (only ? wide(only) * SIZE.note + 24 : 0);
+  return { only, notes, name, until: SIZE.label + Math.max(name, ...notes.map((t) => wide(t) * SIZE.note)) + CLEAR };
+}
+
+interface Frame {
+  fire: number;
+  edge: number;
+  dense: boolean;
+}
+
+function paceOf(machine: number, arms: readonly Arm[], { fire, edge }: Frame): number {
+  return Math.max(SLOWEST, Math.min(FRAME, ...arms.flatMap((a) => {
+    const def = a.cards[0]!.def as ActionDef;
+    const wind = opensAt(def, "fire");
+    const early = startsIn(machine, a);
+    const { name, until } = headOf(machine, a, arms);
+    const taken = early.length ? until + total(sized(early, LEAST)) : SIZE.label + name + CLEAR;
+    return [(fire - Math.max(SIZE.label + 200, taken)) / wind, (edge - 6 - fire) / (def.total - wind)];
+  })));
+}
+
+function trackOf(machine: number, a: Arm, arms: readonly Arm[], pace: number, { fire, edge, dense }: Frame): Track {
+  const def = a.cards[0]!.def as ActionDef;
+  const wind = opensAt(def, "fire");
+  const from = fire - wind * pace;
+  const { until, ...head } = headOf(machine, a, arms);
+  const early = startsIn(machine, a);
+  const near = sized(early, fit(from - until, (k) => total(sized(early, k))));
+  const chips = lay(near, from - total(near) - 10, 0);
   const marks: Mark[] = [];
-  const rest = [...Map.groupBy(all.filter((c) => !early.includes(c)), (c) => shotAt(c.link))].sort((p, q) => opensAt(def, p[1][0]!.link.when) - opensAt(def, q[1][0]!.link.when));
-  const widthOf = (text: string, group: readonly Chip[], k: number): number => Math.max(total(sized(group, k)), wide(text) * SIZE.note) + GAP;
-  const far = fit(SIZE.edge - SIZE.fire - 10, (k) => rest.reduce((n, [text, group]) => n + widthOf(text, group, k), -GAP));
-  let x = SIZE.fire + 10;
+  const all = a.links.filter((l) => l.when !== "start").map((l) => chipOf(machine, a, l)).sort(byExit);
+  const rest = [...Map.groupBy(all, (c) => shotAt(c.link))].sort((p, q) => opensAt(def, p[1][0]!.link.when) - opensAt(def, q[1][0]!.link.when));
+  const lead = (text: string): number => (text ? wide(text) * SIZE.note + GAP : 0);
+  const over = (text: string, group: readonly Chip[], k: number): number => Math.max(total(sized(group, k)) + GAP, lead(text));
+  const beside = (text: string, group: readonly Chip[], k: number): number => lead(text) + total(sized(group, k)) + GAP * 2;
+  const scaleOf = (size: typeof over): number => fit(edge - fire - 10, (k) => rest.reduce((n, [text, group]) => n + size(text, group, k), -GAP));
+  const inline = dense && scaleOf(beside) * SIZE.edge >= LEAST * edge;
+  const widthOf = inline ? beside : over;
+  const far = scaleOf(widthOf);
+  const leaves = (list: readonly Chip[]): boolean => list.some((c) => c.link.exit === "leave");
+  let x = fire + 10;
   for (const [text, group] of rest) {
-    if (text) marks.push({ x, y: y - (group.some((c) => c.link.exit === "leave") ? 20 + TIP : 20), text });
-    chips.push(...lay(sized(group, far), x, y));
+    if (text) marks.push({ x, y: inline ? 6 : leaves([...chips, ...group]) ? -20 - TIP : -20, text });
+    chips.push(...lay(sized(group, far), inline ? x + lead(text) : x, 0));
     x += widthOf(text, group, far);
   }
-  const one = notes.join("　");
+  const one = head.notes.join("　");
   const room = Math.min(from, chips[0]?.x ?? from) - SIZE.label - 12;
-  return { arm: a, y, from, to: SIZE.fire + (def.total - fire) * pace, chips, marks, only, notes: one && wide(one) * SIZE.note <= room ? [one] : notes, name };
+  return { arm: a, top: 0, y: 0, tall: 0, bend: 0, from, to: fire + (def.total - wind) * pace, chips, marks, ...head, notes: one && wide(one) * SIZE.note <= room ? [one] : head.notes };
 }
 
 type Piece = Chip | Word;
@@ -294,9 +323,70 @@ function blocksOf(machine: number): Block[] {
   });
 }
 
+const AIR = 5;
+const CURL = SIZE.chip / 2 + TIP + 1;
+interface Part {
+  x: number;
+  r: number;
+  up: number;
+  down: number;
+}
+const endOf = ({ x, text }: Mark): number => x + wide(text) * SIZE.note;
+const leavesAt = ({ chips }: Track): number => Math.min(...chips.filter((c) => c.link.exit === "leave").map((c) => c.x + c.w / 2));
+function partsOf({ notes, name, chips, marks, from }: Track): Part[] {
+  const curls = (exit: Exit): number => (chips.some((c) => c.link.exit === exit) ? CURL : SIZE.chip / 2);
+  return [
+    { x: SIZE.label, r: SIZE.label + Math.max(name, ...notes.map((t) => wide(t) * SIZE.note)), up: 10 + notes.length * 12, down: 10 + notes.length * 9 },
+    { x: Math.min(from, ...chips.map((c) => c.x)), r: Infinity, up: Math.max(curls("leave"), ...marks.map((q) => 12 - q.y)), down: curls("fall") },
+  ];
+}
+const apart = (a: readonly Part[], b: readonly Part[]): number => AIR + Math.max(...a.flatMap((p) => b.map((q) => (p.r > q.x && q.r > p.x ? p.down + q.up : 0))));
+const edges = (list: readonly Part[][]): number => AIR + Math.max(...list[0]!.map((p) => p.up)) + Math.max(...list.at(-1)!.map((p) => p.down));
+const needOf = (list: readonly Part[][]): number => list.slice(1).reduce((n, p, i) => n + apart(list[i]!, p), edges(list));
+
+function rowsOf(list: readonly Track[], head: number, room: number): Track[] {
+  const parts = list.map(partsOf);
+  const even = room / list.length;
+  const loose = edges(parts) <= even + AIR && parts.every((p, i) => !i || apart(parts[i - 1]!, p) <= even + AIR);
+  const clear = Math.min(...parts.slice(1).flatMap((p, i) => [even - p[1]!.up, even - parts[i]![1]!.down]));
+  const bend = loose ? Math.max(CURL, Math.min(even / 2 - 7, clear - 2, 34)) : CURL;
+  const spare = (room - needOf(parts)) / list.length;
+  let y = head + (loose ? even / 2 : Math.max(...parts[0]!.map((p) => p.up)) + (AIR + spare) / 2);
+  const ys = list.map((_, i) => (y += i ? (loose ? even : apart(parts[i - 1]!, parts[i]!) + spare) : 0));
+  const cut = (i: number): number => (i < 0 ? head : i + 1 < ys.length ? (ys[i]! + ys[i + 1]!) / 2 : head + room);
+  return list.map((t, i) => ({
+    ...t,
+    top: cut(i - 1),
+    y: ys[i]!,
+    tall: cut(i) - cut(i - 1),
+    bend: t.marks.some((q) => q.y < 0 && leavesAt(t) < endOf(q)) ? CURL : bend,
+    chips: t.chips.map((c) => ({ ...c, y: ys[i]! })),
+    marks: t.marks.map((q) => ({ ...q, y: ys[i]! + q.y })),
+  }));
+}
+
+const AXES = [SIZE.fire, 560, 580, 520, 500, 480, 460];
+const SCALES = Array.from({ length: 31 }, (_, i) => 1 - i / 100);
+
 export function planOf(machine: number): Plan {
   const arms = armsOf(machine);
-  const pitch = (SIZE.tall - HEAD) / arms.length;
-  const pace = paceOf(arms);
-  return { pitch, tracks: arms.map((a, i) => trackOf(machine, a, arms, HEAD + pitch * (i + 0.5), pace)), blocks: blocksOf(machine) };
+  const room = SIZE.tall - HEAD;
+  const draw = (axis: number, k: number, dense: boolean) => {
+    const frame = { fire: axis / k, edge: SIZE.edge / k, dense };
+    const pace = paceOf(machine, arms, frame);
+    const list = arms.map((a) => trackOf(machine, a, arms, pace, frame));
+    return { k, fire: frame.fire, list, high: needOf(list.map(partsOf)) * k, chip: Math.min(1, ...list.flatMap((t) => t.chips.map((c) => c.k))) * k };
+  };
+  const settle = (axis: number) => {
+    const plain = draw(axis, 1, false);
+    return plain.high <= room ? plain : draw(axis, SCALES.find((k) => draw(axis, k, true).high <= room) ?? SCALES.at(-1)!, true);
+  };
+  let best = settle(AXES[0]!);
+  for (const axis of AXES.slice(1)) {
+    if (best.chip >= LEAST) break;
+    const next = settle(axis);
+    if (next.chip > best.chip) best = next;
+  }
+  const { k, fire, list } = best;
+  return { k, fire, tracks: rowsOf(list, HEAD / k, room / k), blocks: blocksOf(machine) };
 }

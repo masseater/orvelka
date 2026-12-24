@@ -3,6 +3,7 @@ import { armOf } from "../src/sim/arms.ts";
 import { beat, cutOpen, forkOpen, forksNow, routeOpen } from "../src/sim/cancel.ts";
 import { type Fighter, bySlot, createWorld, fixed } from "../src/sim/state.ts";
 import { type ActionDef, CARDS, LEVERS, MACHINES, type MeleeDef, type MoveCard, type MoveKey, formAfter, isMelee, machineIndex } from "../src/tuning.ts";
+import { KIND } from "../src/tuning/language/kinds.ts";
 import { dossierPanel, entriesOf } from "../src/ui/dossier.ts";
 import { type Arm, type Link, armsOf, cutBars, kinsOf, opensAt } from "../src/ui/links.ts";
 import { spacing } from "../src/ui/panels.ts";
@@ -49,7 +50,7 @@ function agree(machine: number, { cards, modes, key }: Arm, links: readonly Link
       Object.assign(f, { mStage: stage, mHits: hits });
       const link = isMelee(def) ? beat(f).link : 1;
       const end = isMelee(def) ? beat(f).end : def.total;
-      for (let af = link; af <= end; af++) {
+      for (let af = isMelee(def) || !hits ? link : opensAt(def, "fire"); af <= end; af++) {
         Object.assign(f, { af, mode: !isMelee(def) && af >= def.start ? formAfter(def, mode) : mode });
         expect(drawn(links.filter((l) => l.modes.includes(mode)), f, def), `${MACHINES[machine]!.id} ${key} 形態${mode} ${stage + 1}段目 当たり${hits} ${af}F`).toEqual(opened(f, card));
       }
@@ -99,7 +100,7 @@ export function pageHolds(machine: number): void {
   expect(entries.every((e) => e.label), m.id).toBe(true);
   const pages = entries.map((_, i) => dossierPanel(machine, i, (a) => `<${a}>`).html);
   for (const html of pages) expect(html, m.id).not.toMatch(/undefined|NaN|Infinity|\[object|<text[^>]*><\/text>/);
-  const said = [m.name, m.kana, m.role, m.character.plan, ...m.character.strong, ...m.character.weak, ...[...m.character.beats, ...m.character.fears].map((id) => MACHINES[machineIndex(id)]!).flatMap((x) => (x.draft ? [] : [x.kana])), m.actions.super.label, ...m.morph ? [m.morph.name, ...Object.values(m.morph.arms).map((d) => d.label)] : [], ...m.branches.map((b) => b.to.label)];
+  const said = [m.name, m.kana, KIND[m.kind].name, m.character.plan, ...m.character.strong, ...m.character.weak, ...[...m.character.beats, ...m.character.fears].map((id) => MACHINES[machineIndex(id)]!).flatMap((x) => (x.draft ? [] : [x.kana])), m.actions.super.label, ...m.morph ? [m.morph.name, ...Object.values(m.morph.arms).map((d) => d.label)] : [], ...m.branches.map((b) => b.to.label)];
   for (const text of said) expect(pages[0], `${m.id} ${text}`).toContain(text);
   expect(pages[0], m.id).toContain(spacing(machine));
   const whole = pages.join("");
@@ -121,14 +122,20 @@ const textBox = (id: string, { x, y, text }: { x: number; y: number; text: strin
 
 export function figureFits(machine: number): void {
   const { id } = MACHINES[machine]!;
-  const { tracks, blocks } = planOf(machine);
+  const { k, tracks, blocks } = planOf(machine);
   const rows = tracks.flatMap(({ arm, y, notes, name, chips, marks }) => {
     const what = `${id} ${arm.key}`;
     const top = y - 10 - notes.length * 12;
-    return [...chips.map((c) => chipBox(what, c)), ...marks.map((k) => textBox(what, k)), { what: `${what} の名前`, x: SIZE.label, r: SIZE.label + Math.max(name, ...notes.map((n) => wide(n) * SIZE.note)), top, low: top + 20 + notes.length * 21 }];
+    return [...chips.map((c) => chipBox(what, c)), ...marks.map((q) => textBox(what, q)), { what: `${what} の名前`, x: SIZE.label, r: SIZE.label + Math.max(name, ...notes.map((n) => wide(n) * SIZE.note)), top, low: top + 20 + notes.length * 21 }];
   });
-  expect(clashes(rows)).toEqual([]);
-  expect(Math.max(...tracks.map((t) => t.to), ...rows.map((b) => b.r)), id).toBeLessThanOrEqual(SIZE.edge);
+  const lines = tracks.flatMap(({ arm, y, bend, chips }) => chips.flatMap(({ x, w, link: { exit } }) => {
+    const level = y + (exit === "leave" ? -bend : bend);
+    return exit === "leave" || exit === "fall" ? [{ what: `${id} ${arm.key} の線`, x: x + w / 2 + 12, r: SIZE.edge / k, top: level, low: level }] : [];
+  }));
+  expect(clashes([...rows, ...lines])).toEqual([]);
+  for (const { arm, from, name } of tracks) expect(from, `${id} ${arm.key} の帯`).toBeGreaterThan(SIZE.label + name);
+  expect(Math.max(...tracks.map((t) => t.to), ...rows.map((b) => b.r)) * k, id).toBeLessThanOrEqual(SIZE.edge + 0.01);
+  expect(Math.max(...rows.map((b) => b.low)) * k, id).toBeLessThanOrEqual(SIZE.tall);
   blocks.forEach((b, i) => {
     const next = blocks[i + 1];
     const what = `${id} ${b.name}`;
@@ -137,4 +144,12 @@ export function figureFits(machine: number): void {
     expect(b.y + b.tall, what).toBeLessThanOrEqual(next ? next.y - SIZE.ceiling - 8 : SIZE.tall + 1);
     expect(Math.max(...boxes.map((x) => x.r)) * b.k, what).toBeLessThanOrEqual(SIZE.wide - SIZE.port);
   });
+}
+
+export function figureReads(machine: number): void {
+  const { id } = MACHINES[machine]!;
+  const { k, tracks, blocks } = planOf(machine);
+  expect(k, `${id} の${tracks.length}行の字の大きさ`).toBeGreaterThanOrEqual(0.85);
+  for (const { arm, chips } of tracks) expect(k * Math.min(1, ...chips.map((c) => c.k)), `${id} ${arm.key} の札${chips.length}枚の字の大きさ`).toBeGreaterThanOrEqual(0.8);
+  for (const b of blocks) expect(b.k, `${id} ${b.name} の字の大きさ`).toBeGreaterThanOrEqual(0.85);
 }

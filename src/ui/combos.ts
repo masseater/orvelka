@@ -57,6 +57,8 @@ const WIDE = 32;
 const GLANCE = 8;
 const DEEP = 6;
 const TRIES = 16;
+const LANES = 16;
+const LINES = 21;
 
 interface Trail {
   b: Bout;
@@ -252,8 +254,17 @@ function climaxOf(machine: number): Follow | null {
   return both ? { id: struck(best.start.b)[0]!.id, burst: best.post.burst, quick: comboOf(both[0].end), full: both[1] && comboOf(both[1].end) } : null;
 }
 
+const gainOf = ({ quick }: Follow): number => quick.damage - quick.beats[0]!.damage;
+const swellOf = ({ quick, full }: Follow): number => (full ? full.damage / quick.damage : 0);
+function trimmed(list: readonly Follow[], lanes: number, lines: number): Follow[] {
+  const best = new Set(list.toSorted((p, q) => gainOf(q) - gainOf(p)).slice(0, lanes));
+  const kept = list.filter((f) => best.has(f));
+  const least = kept.map(swellOf).sort((p, q) => q - p)[lines - kept.length] ?? 0;
+  return kept.map((f) => (swellOf(f) > least ? f : { ...f, full: null }));
+}
+
 export function searchFollows(machine: number): Follow[] {
   const all = mine(machine).filter((c) => !derived(c) && c.weapon !== "super").flatMap((c) => followOf(c) ?? []);
   const usual = all.map((f) => f.quick.damage).sort((p, q) => p - q)[all.length >> 1]!;
-  return [...all.filter(({ quick }) => quick.damage - quick.beats[0]!.damage >= usual * ADDS), climaxOf(machine) ?? []].flat();
+  return [...trimmed(all.filter((f) => gainOf(f) >= usual * ADDS), LANES - 1, LINES - 2), climaxOf(machine) ?? []].flat();
 }

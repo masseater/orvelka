@@ -125,14 +125,14 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .bars div { position: relative; }
 .bars .bar::before { content: ""; position: absolute; left: var(--v); bottom: 0; width: calc(var(--w) - var(--v)); height: var(--bar); background: repeating-linear-gradient(to right, transparent 0 calc(var(--u) * 0.3), var(--salt) 0 calc(var(--u) * 0.8)); }
 .bars div::after { content: ""; display: block; height: var(--bar); margin-top: calc(var(--u) * 0.3); background: linear-gradient(to right, var(--salt) var(--v), color-mix(in srgb, var(--salt) 20%, transparent) 0); }
-.spacing { display: grid; grid-template: "turn range lock" auto "turn leap leap" auto "turn rule rule" auto / minmax(calc(var(--u) * 5.6), calc(var(--u) * 9)) 1fr auto; column-gap: calc(var(--u) * 1.6); margin-top: calc(var(--u) * 0.9); white-space: nowrap; }
+.spacing { display: grid; grid-template: "name range lock" auto "turn leap leap" auto "turn rule rule" auto / minmax(calc(var(--u) * 5.6), calc(var(--u) * 8.2)) 1fr auto; column-gap: calc(var(--u) * 1.6); margin-top: calc(var(--u) * 0.9); white-space: nowrap; }
 .spacing strong { grid-area: range; font: inherit; }
 .spacing i { grid-area: lock; font-style: normal; color: color-mix(in srgb, var(--rose) 62%, var(--salt)); }
-.spacing small { grid-area: turn; place-self: end; font-size: 1em; line-height: 1; color: var(--dim); }
+.panel .spacing small { grid-area: name; font-size: 1em; color: var(--dim); }
 .spacing::after { content: ""; grid-area: rule; height: var(--bar); background: linear-gradient(var(--rose) 0 0) var(--lock) 0 / calc(var(--u) * 0.5) 100% no-repeat, linear-gradient(to right, transparent var(--from), var(--gold) 0 var(--to), transparent 0), color-mix(in srgb, var(--salt) 20%, transparent); }
 .spacing svg { display: block; width: 100%; overflow: visible; }
 .spacing .turn { grid-area: turn; align-self: end; }
-.spacing .leap { grid-area: leap; }
+.spacing .leap { grid-area: leap; align-self: end; }
 .spacing path { fill: none; stroke: var(--salt); stroke-width: calc(var(--u) * 0.18); stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .spacing .others { opacity: 0.13; }
 .spacing .form { opacity: 0.6; stroke-dasharray: calc(var(--u) * 0.5) calc(var(--u) * 0.4); }

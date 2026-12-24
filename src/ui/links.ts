@@ -74,10 +74,12 @@ function linksAt(c: MoveCard, mode: number): Link[] {
     }
   }
   const next = turned(def, mode);
+  const swap = next === mode ? 0 : (def as ActionDef).start;
   const falls = (k: MoveCard): boolean => c.weapon !== "melee" && moveOf(def) === "stop" && moveOf(k.def) === "free";
   const modes = [mode];
   const routes = [...spans].flatMap(([to, list]): Link[] => {
-    const into = CALM.has(to) ? [] : cardsOf(machine).filter((k) => !derived(k) && holds(k, next) && (k.key === to || trunk(k.key) === to) && !shut.has(k.key) && !shut.has(trunk(k.key)));
+    const early = list.some((span) => opensAt(def, span.when) < swap);
+    const into = CALM.has(to) ? [] : cardsOf(machine).filter((k) => !derived(k) && (holds(k, next) || (early && holds(k, mode))) && (k.key === to || trunk(k.key) === to) && !shut.has(k.key) && !shut.has(trunk(k.key)));
     if (CALM.has(to) ? shut.has(to) : !into.length) return [];
     const exit = CALM.has(to) ? "leave" : trunk(to) === "melee" ? "enter" : into.some(falls) ? "fall" : null;
     const wide = trunk(to) === to ? [] : spans.get(trunk(to) as MoveKey) ?? [];

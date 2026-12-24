@@ -1,5 +1,6 @@
 import type { Panel } from "../app/menu.ts";
 import { type ActionDef, MACHINES, machineIndex, trunk } from "../tuning.ts";
+import { KIND } from "../tuning/language/kinds.ts";
 import { type Arm, armsOf, kinsOf, opensAt } from "./links.ts";
 import { chainPart, chainsFigure, startsOf } from "./chains.ts";
 import { type KeyOf, type Press, esc, meters, spacing } from "./panels.ts";
@@ -67,6 +68,6 @@ export function dossierPanel(machine: number, at = 0, tap?: KeyOf, view: View = 
   const { label, help } = m.actions.super;
   return {
     kind: `dossier ${view}`,
-    html: `<header><div><h1 class="draft" style="--n:${m.name.length}"><span data-i="0">${m.name}<small>${m.cost}</small></span><i class="less" data-i="${at}"></i><i class="more" data-i="${at}"></i></h1><p>${m.character.plan}</p></div><div><b>${m.kana}　${m.role}</b>${meters(machine)}<b class="burst"><small>覚醒中 A+B+C</small>${label}</b><p>${brief(help)}</p></div>${spacing(machine)}</header>${view === "combo" ? chainsFigure(machine, at) : figure(machine, at)}<div class="part">${at && view === "combo" ? chainPart(machine, at) : partOf(machine, at, tap)}</div>`,
+    html: `<header><div><h1 class="draft" style="--n:${m.name.length}"><span data-i="0">${m.name}<small>${m.cost}</small></span><i class="less" data-i="${at}"></i><i class="more" data-i="${at}"></i></h1><p>${m.character.plan}</p></div><div><b>${m.kana}　${KIND[m.kind].name}</b>${meters(machine)}<b class="burst"><small>覚醒中 A+B+C</small>${label}</b><p>${brief(help)}</p></div>${spacing(machine)}</header>${view === "combo" ? chainsFigure(machine, at) : figure(machine, at)}<div class="part">${at && view === "combo" ? chainPart(machine, at) : partOf(machine, at, tap)}</div>`,
   };
 }
