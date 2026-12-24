@@ -16,6 +16,10 @@ defaults:
 
 jobs:
   code:
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [1/2, 2/2]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -28,8 +32,9 @@ jobs:
         run: for d in "$RUNNER_TOOL_CACHE"/node/26.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
       - &install
         run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
-      - run: node --run check
-      - run: node_modules/.bin/vitest run
+      - if: matrix.half == '1/2'
+        run: node --run check
+      - run: node_modules/.bin/vitest run --shard=${{ matrix.half }}
 
   play:
     strategy:
