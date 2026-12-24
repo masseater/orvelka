@@ -163,12 +163,3 @@ const thumb = (mat: number, pad: number, back: number): Solid => {
     paint(aim(extrude(rect(0.13, 0.16, 0.03), "y", 0.08, 0.17, 0.03), [0.1, 0.15, 1], [-0.5, -0.31, 0.53]), back),
   );
 };
-
-export function bellows(r: number, a: number, b: number, n: number, o: { squash?: number; mat?: number; ringMat?: number } = {}): Solid {
-  const l = (b - a) / n;
-  const q = o.squash ?? 1;
-  const s = lathe(poly([[0, a], [r * 0.86, a], ...Array.from({ length: n }, (_, i) => [[r * 0.86, a + l * (i + 0.06)], [r, a + l * (i + 0.34), 0.03], [r, a + l * (i + 0.66), 0.03], [r * 0.86, a + l * (i + 0.94)]] as V2[]).flat(), [r * 0.86, b], [0, b]]), "y");
-  return paint(squash(s, q), o.mat ?? M.rubber);
-}
-
-export const squash = (s: Solid, k: number): Solid => (k === 1 ? s : pose(s, [1, 0, 0], [0, 1, 0], [0, 0, k], [0, 0, 0]));

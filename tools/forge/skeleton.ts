@@ -15,8 +15,8 @@ const spineFrame = (k: number, rise: number): Solid => add(
   ...[0.08, 0.46, 0.84].map((y, i) => move(scale(plated(tower(i % 2 ? gun : frame, [[-0.16, 0.5, 0.42, 0.42, 0.16], [0, 0.62, 0.52, 0.52, 0.18], [0.16, 0.54, 0.46, 0.46, 0.16]]), 0.02), k), 0, y * rise, 0)),
   sym(piston([0.56 * k, -0.05, -0.36 * k], [0.66 * k, rise * 1.06, -0.46 * k], 0.09 * k)),
 );
-const chestFrame = (k: number, [x, y, z]: V3): Solid => add(
-  scale(plated(tower(frame, [[-0.02, 0.5, 0.46, 0.5, 0.16], [0.6, 0.9, 0.7, 0.8, 0.24], [1.5, 1.24, 0.6, 0.95, 0.26], [2.5, 1.06, 0.5, 0.86, 0.26]]), 0.03), k),
+const chestFrame = (k: number, [x, y, z]: V3, top: number): Solid => add(
+  scale(plated(tower(frame, [[-0.02, 0.5, 0.46, 0.5, 0.16], [0.6, 0.9, 0.7, 0.8, 0.24], [Math.min(1.5, top - 0.3), 1.24, 0.6, 0.95, 0.26], [top, 1.06, 0.5, 0.86, 0.26]]), 0.03), k),
   paint(move(cyl(0.5 * k, 0.29 * k - x, x - 0.29 * k, "x", 0.04), 0, y, z), gun),
   sym(add(...[0.79, 0.65, 0.51].map((d) => paint(move(ring(0.46 * k, 0.05 * k, "x"), x - d * k, y, z), frame)))),
 );
@@ -30,10 +30,10 @@ const footFrame = (k: number): Solid => add(
   scale(plated(chamfered(carve({ front: twin([[0.36, -0.3], [0.44, -0.86]]), side: [[-0.7, -0.4], [0.9, -0.3], [1.1, -0.86], [-0.9, -0.86]] }, gun), 0.05), 0.02), k),
 );
 
-export function skeleton(b: Blueprint, k: number): void {
+export function skeleton(b: Blueprint, k: number, top = 2.5): void {
   const to = (bone: string): V3 => b.bones.find((q) => q.name === bone)!.at;
   const list: readonly (readonly [string, Solid])[] = [
-    ["pelvis", pelvisFrame(k, to("hipL"))], ["waist", spineFrame(k, to("chest")[1])], ["chest", chestFrame(k, to("shoulderL"))], ["neck", neckFrame(k)], ["shoulder", upperArmFrame(k, to("elbowL"))],
+    ["pelvis", pelvisFrame(k, to("hipL"))], ["waist", spineFrame(k, to("chest")[1])], ["chest", chestFrame(k, to("shoulderL"), top)], ["neck", neckFrame(k)], ["shoulder", upperArmFrame(k, to("elbowL"))],
     ["elbow", foreArmFrame(k, to("wristL"))], ["hip", thighFrame(k, to("kneeL"))], ["knee", shinFrame(k, to("ankleL"))], ["ankle", footFrame(k)],
   ];
   for (const [bone, s] of list) b.frame(bone, s, { name: "bone" });

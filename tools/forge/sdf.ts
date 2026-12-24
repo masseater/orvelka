@@ -1,5 +1,5 @@
 import { cross, unit } from "../../src/mech/vec.ts";
-import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, mapLoop, pierced, revolve, rounded, scribe, sphere, stain, swept, thin } from "./mesh.ts";
+import { type Detail, type Loop, type Mesh, type Plane, type Tier, type Weave, affine, brick, clip, draped, empty, extruded, gather, lattice, lofted, loopOf, pierced, revolve, rounded, scribe, sphere, stain, swept, thin } from "./mesh.ts";
 
 export type V2 = readonly [number, number];
 export type V3 = readonly [number, number, number];
@@ -349,16 +349,6 @@ export const rect = (w: number, h: number, r = 0, x = 0, y = 0): Shape =>
     return g.v(`(${a}>0&&${b}>0?sqrt(${a}*${a}+${b}*${b}):max(${a},${b}))-${n(r)}`);
   }, traced([[x - w, y - h, r], [x + w, y - h, r], [x + w, y + h, r], [x - w, y + h, r]]));
 export const ngon = (count: number, r: number, spin = 0): Shape => poly(Array.from({ length: count }, (_, i) => [Math.cos((i / count) * Math.PI * 2 + spin) * r, Math.sin((i / count) * Math.PI * 2 + spin) * r] as V2));
-const recast = (s: Shape, f: (l: Loop) => Loop): Trace | undefined => {
-  const loops = s.loops;
-  return loops && ((tol) => loops(tol)?.map(f) ?? null);
-};
-export const move2 = (s: Shape, x: number, y: number): Shape => shape([s.lo[0] + x, s.lo[1] + y], [s.hi[0] + x, s.hi[1] + y], (g, u, v) => s.e(g, g.v(`${u}-${n(x)}`), g.v(`${v}-${n(y)}`)), recast(s, (l) => mapLoop(l, (p) => [p[0] + x, p[1] + y], (q) => q)));
-export const turn2 = (s: Shape, a: number): Shape => {
-  const c = Math.cos(a), k = Math.sin(a);
-  const all = [s.lo, s.hi, [s.lo[0], s.hi[1]], [s.hi[0], s.lo[1]]].map((p) => [p[0]! * c - p[1]! * k, p[0]! * k + p[1]! * c]);
-  return shape([Math.min(...all.map((p) => p[0]!)), Math.min(...all.map((p) => p[1]!))], [Math.max(...all.map((p) => p[0]!)), Math.max(...all.map((p) => p[1]!))], (g, u, v) => s.e(g, g.v(`${u}*${n(c)}+${v}*${n(k)}`), g.v(`${v}*${n(c)}-${u}*${n(k)}`)), recast(s, (l) => mapLoop(l, (p) => [p[0] * c - p[1] * k, p[0] * k + p[1] * c], (q) => [q[0] * c - q[1] * k, q[0] * k + q[1] * c])));
-};
 export const cut2 = (a: Shape, ...list: Shape[]): Shape => shape(a.lo, a.hi, (g, u, v) => g.v(`max(${a.e(g, u, v)},${list.map((s) => `-${s.e(g, u, v)}`).join()})`), a.loops && list.every((s) => s.loops) ? (tol) => {
   const outer = a.loops!(tol), holes = list.map((s) => s.loops!(tol));
   return outer && holes.every((h) => h) ? pierced(outer, holes.flatMap((h) => h!)) : null;

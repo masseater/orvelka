@@ -78,8 +78,6 @@ export interface Rib {
   y: number;
   p: readonly Knot[];
 }
-export const nine = (f: number, x1: number, z1: number, x2: number, z2: number, x3: number, z3: number, x4: number, z4: number): Knot[] => [[0, f, 1], [x1, z1, 1], [x2, z2, 1], [x3, z3, 1], [x4, z4, 1], [-x4, z4, 1], [-x3, z3, 1], [-x2, z2, 1], [-x1, z1, 1]];
-
 export interface Ribbed extends Form {
   body(o?: { ys?: readonly number[]; out?: Along; c?: number; ink?: readonly number[]; ends?: number }): Solid;
 }
