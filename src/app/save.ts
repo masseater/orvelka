@@ -9,6 +9,7 @@ import type { Past } from "./lots.ts";
 import { type TrainingOptions, DUMMY, defaultTraining } from "./dummy.ts";
 import { REV } from "./rev.ts";
 import { clean } from "../net/table.ts";
+import { SEATS } from "../net/timeline.ts";
 import { LONGEST, unpackWords } from "./words.ts";
 
 export const QUALITIES: readonly Quality[] = ["low", "mid", "high"];
@@ -49,6 +50,7 @@ export interface SavedReplay {
   seat: number;
   rev: number;
   kept: boolean;
+  names?: Record<number, string>;
 }
 
 export interface SaveData {
@@ -74,6 +76,7 @@ const KEY = "orvelka.save.v1";
 export const RECENT = 10;
 export const KEPT = 50;
 export const DELAYS = 6;
+const TAG = 16;
 
 type Loose = Record<string, unknown>;
 const loose = (v: unknown): Loose => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Loose) : {});
@@ -141,6 +144,12 @@ function onlineOf(raw: unknown): Online {
   return { name: clean(d["name"]), delay: whole(d["delay"], 0, DELAYS) ? d["delay"] : 0, hands: d["hands"] === 2 ? 2 : 1 };
 }
 
+function namesOf(raw: unknown): Pick<SavedReplay, "names"> {
+  const d = loose(raw);
+  const names = Object.fromEntries(SEATS.flatMap((n) => (typeof d[n] === "string" ? [[n, [...d[n]].slice(0, TAG).join("")]] : [])));
+  return Object.keys(names).length ? { names } : {};
+}
+
 export function replayOf(raw: unknown): SavedReplay | null {
   const d = loose(raw);
   const s = loose(d["setup"]);
@@ -162,7 +171,7 @@ export function replayOf(raw: unknown): SavedReplay | null {
   if (typeof s["training"] === "boolean") setup.training = s["training"];
   return {
     name: typeof d["name"] === "string" ? d["name"].slice(0, 40) : "リプレイ", at: between(d["at"], 0, 8.64e15, 0), setup, words: d["words"], frames: d["frames"], hash: d["hash"], winner: d["winner"],
-    seat: whole(d["seat"], 0, 3) && seats[d["seat"]] ? d["seat"] : seats.findIndex((x) => x), rev: typeof d["rev"] === "number" ? d["rev"] : 0, kept: d["kept"] !== false,
+    seat: whole(d["seat"], 0, 3) && seats[d["seat"]] ? d["seat"] : seats.findIndex((x) => x), rev: typeof d["rev"] === "number" ? d["rev"] : 0, kept: d["kept"] !== false, ...namesOf(d["names"]),
   };
 }
 

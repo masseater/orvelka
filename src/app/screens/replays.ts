@@ -17,7 +17,7 @@ const FULL = `残せるのは${KEPT}件まで`;
 const fileName = (at: number, kind = ""): string => `orvelka-${kind}${new Date(at).toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-")}.json`;
 
 function sheet(r: SavedReplay): Panel {
-  const team = (n: number): Chair[] => r.setup.slots.slice(n * 2, n * 2 + 2).flatMap((s) => (s ? [{ who: "", machine: MACHINES[s.machine]!.kana, cost: MACHINES[s.machine]!.cost, burst: BURSTS[s.burst]!.name, mind: "" }] : []));
+  const team = (n: number): Chair[] => r.setup.slots.slice(n * 2, n * 2 + 2).flatMap((s, i) => (s ? [{ who: r.names?.[n * 2 + i] ?? "", machine: MACHINES[s.machine]!.kana, cost: MACHINES[s.machine]!.cost, burst: BURSTS[s.burst]!.name, mind: "" }] : []));
   const p = lineupPanel(team(side(r)), team(1 - side(r)), `${STAGES[r.setup.stage]!.kana}　${minutes(r.frames)}`);
   return { kind: p.kind, html: `<header><b>${word(r)}</b><small>${when(r)}</small></header>${p.html}${playable(r) ? (r.kept ? "" : `<p class="fact">${icon("clock")}10試合を過ぎると消える</p>`) : `<p class="fact">${icon("warn")}${OLD}</p>`}` };
 }

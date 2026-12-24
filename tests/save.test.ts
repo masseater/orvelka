@@ -136,9 +136,15 @@ describe("書き込み", () => {
 
 describe("リプレイのファイル", () => {
   it("書き出したものは読める", () => {
-    const r = replay();
-    expect(replayOf(JSON.parse(JSON.stringify(r)))).toEqual(r);
-    expect(unpackWords(r.words)[0]).toEqual([5, 5, 21]);
+    for (const r of [replay(), replay({ names: { 0: "ミナミ", 1: "CPU", 2: "カワセミ 1P", 3: "カワセミ 2P" } })]) {
+      expect(replayOf(JSON.parse(JSON.stringify(r)))).toEqual(r);
+      expect(unpackWords(r.words)[0]).toEqual([5, 5, 21]);
+    }
+  });
+
+  it("名前は、文字だけを決まった長さまで読む", () => {
+    expect(replayOf({ ...replay(), names: { 0: "あ".repeat(99), 1: 3, 2: null, 9: "だれ" } })!.names).toEqual({ 0: "あ".repeat(16) });
+    expect(replayOf({ ...replay(), names: "ミナミ" })).toEqual(replay());
   });
 
   it("違うファイル、途中で切れたファイルは断る", () => {

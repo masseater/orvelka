@@ -132,7 +132,7 @@ export class Match {
     this.view = new BattleView(renderer, this.world, views.map((slot, i) => ({ slot, target: targets[i]! })), cfg.mode === "bench" ? "high" : save.settings.quality, {
       opening: !staged ? null : cfg.brief || cfg.mode === "replay" ? "brief" : "full", ends: staged, fixed: !!cfg.live,
     });
-    const names = cfg.names ?? (views.length > 1 ? Object.fromEntries(views.map((slot, i) => [slot, `${i + 1}P`])) : null);
+    const names = cfg.names ?? cfg.replay?.names ?? (views.length > 1 ? Object.fromEntries(views.map((slot, i) => [slot, `${i + 1}P`])) : null);
     if (names) for (const h of this.huds) h.names = names;
     if (cfg.title) for (const h of this.huds) h.heading = { mark: `ダイ${(cfg.course?.leg ?? 0) + 1}セン`, title: cfg.title };
     for (const v of this.view.viewers) v.follow.shake = save.settings.shake;
@@ -327,7 +327,7 @@ export class Match {
     return {
       winner: w.winner, frames: w.frame, hash,
       replay: this.cfg.replay ?? {
-        name: `${this.cfg.live ? "通信 " : ""}${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(words), frames: words[0]!.length, hash, winner: w.winner, seat: this.cfg.humans[0]?.slot ?? w.fighters[0]!.slot, rev: REV, kept: false,
+        name: `${this.cfg.live ? "通信 " : ""}${names === 2 ? "1対1" : "2対2"} ${w.stage.kana}`, at: Date.now(), setup: this.cfg.setup, words: packWords(words), frames: words[0]!.length, hash, winner: w.winner, seat: this.cfg.humans[0]?.slot ?? w.fighters[0]!.slot, rev: REV, kept: false, ...(this.cfg.names ? { names: this.cfg.names } : {}),
       },
       fighters: w.fighters.map((f) => ({ slot: f.slot, machine: f.machine, dealt: f.dealt, kills: f.kills, deaths: f.deaths, team: f.team })),
     };

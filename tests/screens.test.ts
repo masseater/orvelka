@@ -18,6 +18,7 @@ import { drilled } from "../src/app/screens/drills.ts";
 import { home, title } from "../src/app/screens/home.ts";
 import { embark, handsOf, matchHands, online, room } from "../src/app/screens/online.ts";
 import { pause } from "../src/app/screens/pause.ts";
+import { replayId, replays, toReplay } from "../src/app/screens/replays.ts";
 import { type Outcome, result } from "../src/app/screens/result.ts";
 import { settings } from "../src/app/screens/settings.ts";
 import { setup } from "../src/app/screens/setup.ts";
@@ -787,5 +788,19 @@ describe("止めない試合", () => {
     s.leave = (page) => void to.push(page);
     press(s, "back");
     expect(to).toEqual(["room"]);
+  });
+
+  it("リプレイの一覧と見終えた結果に、どの機体がだれかを出す", () => {
+    const s = new Stage(shows, () => 0.5);
+    const o = outcomes[0]!;
+    const r: SavedReplay = { ...o.ended.replay, names: { 0: "ミナミ", 1: "CPU", 2: "<カワセミ>", 3: "モズ 2P" } };
+    const said = ["ミナミ", "CPU", "&lt;カワセミ&gt;", "モズ 2P"];
+    s.save.replays = [r];
+    s.menu.put([replays(s)]);
+    s.menu.to("replays", replayId(r));
+    for (const name of said) expect(s.menu.row!.panel!()!.html).toContain(name);
+    s.menu.put([result(s, { ...o, cfg: toReplay(r) })]);
+    for (const name of said) expect(s.menu.spec!.body).toContain(name);
+    expect(s.menu.spec!.body).not.toContain("自分");
   });
 });

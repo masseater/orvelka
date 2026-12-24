@@ -27,11 +27,13 @@ export interface LogEntry extends SavedReplay {
 const NAME = "orvelka.log";
 const SHELF = "matches";
 
+const nameless = ({ names: _names, ...rest }: SavedReplay): Omit<SavedReplay, "names"> => rest;
+
 const open = (past: readonly SavedReplay[]): Promise<IDBDatabase> => new Promise((ok, no) => {
   const asked = indexedDB.open(NAME, 1);
   asked.onupgradeneeded = () => {
     const shelf = asked.result.createObjectStore(SHELF, { keyPath: "at" });
-    for (const r of past) shelf.put(r);
+    for (const r of past) shelf.put(nameless(r));
   };
   asked.onsuccess = () => {
     asked.result.onversionchange = () => asked.result.close();
@@ -75,7 +77,7 @@ export class Logbook {
   }
 
   write(e: LogEntry): Promise<void> {
-    return this.change((shelf) => shelf.put(e));
+    return this.change((shelf) => shelf.put(nameless(e)));
   }
 
   burn(): Promise<void> {

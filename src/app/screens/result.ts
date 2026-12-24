@@ -29,8 +29,8 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
   const aside = !!cfg.live && !cfg.humans.length;
   const word = r.winner === 2 ? "ヒキワケ" : aside ? `${r.winner + 1}クミ ノ カチ` : versus ? (won ? "1P ノ カチ" : "2P ノ カチ") : won ? "カチ" : "マケ";
   const tone = r.winner === 2 ? "" : aside || versus || won ? "win" : "lose";
-  const { names } = cfg;
-  const who = (s: number): string => (names && (aside || !seats.includes(s)) ? esc(names[s]!) : seats.includes(s) && !watching ? (seats.length > 1 ? `${seats.indexOf(s) + 1}P` : "自分") : versus ? `${team(s) === mine ? 1 : 2}P の相方` : team(s) === mine ? (watching && s === seats[0] ? "自分" : "相方") : "敵");
+  const names = cfg.names ?? cfg.replay?.names;
+  const who = (s: number): string => (names?.[s] && (aside || watching || !seats.includes(s)) ? esc(names[s]) : seats.includes(s) && !watching ? (seats.length > 1 ? `${seats.indexOf(s) + 1}P` : "自分") : versus ? `${team(s) === mine ? 1 : 2}P の相方` : team(s) === mine ? (watching && s === seats[0] ? "自分" : "相方") : "敵");
   const strayed = watching && r.hash !== cfg.replay!.hash ? `<p class="warn">${icon("warn")}記録した試合と違う結果になった</p>` : "";
   const body = `${strayed}<table><tr><th colspan="2">${world.stage.kana}　${minutes(r.frames)}</th><th>与えたダメージ</th><th>撃墜</th><th>被撃墜</th></tr>${r.fighters.map((f) => `<tr class="${seats.includes(f.slot) ? "me" : ""}"><td><span class="draft">${MACHINES[f.machine]!.name}</span></td><td>${who(f.slot)}</td><td><span class="draft">${f.dealt}</span></td><td><span class="draft">${f.kills}</span></td><td><span class="draft">${f.deaths}</span></td></tr>`).join("")}</table>`;
   const many = seats.length > 1;
