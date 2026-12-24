@@ -58,7 +58,8 @@ declare global {
 if (filming) void import("../film/main.ts");
 const shell = filming ? null : await boot();
 if (!filming) document.querySelector("#boot")?.remove();
-if (shell && (await opened(shell))) {
+if (shell) {
+  const isOpen = opened(shell);
   let failed = 0;
   const prints = document.createElement("div");
   prints.className = "fps";
@@ -101,7 +102,9 @@ if (shell && (await opened(shell))) {
     }
   };
 
-  window.orvelka = handle(shell, drive);
-  if (manual) drive(2);
-  else requestAnimationFrame(loop);
+  if (!manual) requestAnimationFrame(loop);
+  if (await isOpen) {
+    window.orvelka = handle(shell, drive);
+    if (manual) drive(2);
+  }
 }

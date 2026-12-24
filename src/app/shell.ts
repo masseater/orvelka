@@ -328,28 +328,21 @@ export class Shell implements App {
   }
 
   async open(): Promise<void> {
+    const kind = this.q.get("auto") as Kind | null;
+    const lastTicket = kind ? null : ticketOfThisTab();
+    const ticket = lastTicket?.code === codeFromHash(location.hash) ? lastTicket : null;
+    if (ticket) this.reconnect(ticket);
     await this.forge([this.own], "ORVELKA", this.scene, false, () => this.enter().ready);
     this.unveil();
-    const kind = this.q.get("auto") as Kind | null;
     if (kind) {
       this.menu.put([home(this), setup(this, kind)]);
       this.play(sortie(kind, this.lots.cast(kind, this.form), { seed: this.seed(), cpu: this.q.has("cpu"), ...(kind === "course" ? { course: { id: "shoal", leg: 0 } } : {}) }));
-    } else if (!this.rejoin()) this.menu.put([title(this)]);
-  }
-
-  private rejoin(): boolean {
-    const ticket = ticketOfThisTab();
-    if (!ticket || ticket.code !== codeFromHash(location.hash)) return false;
-    this.begun = true;
-    if (!history.state) history.pushState(HELD, "");
-    this.menu.put([home(this), online(this, ticket.code)]);
-    this.reclaim(ticket);
-    this.warm();
-    return true;
-  }
-
-  private reclaim({ code, founder, wasAlone }: Ticket): void {
-    this.enterRoom(code, founder, wasAlone ? 0 : founder ? 4000 : 8000);
+    } else if (ticket) {
+      this.begun = true;
+      if (!history.state) history.pushState(HELD, "");
+      this.menu.put([home(this), online(this, ticket.code), room(this)]);
+      this.warm();
+    } else this.menu.put([title(this)]);
   }
 
   get lastRoom(): string {
@@ -357,7 +350,8 @@ export class Shell implements App {
   }
 
   returnRoom(): void {
-    this.reclaim(ticketOfLastTab()!);
+    this.reconnect(ticketOfLastTab()!);
+    this.menu.open(room(this));
   }
 
   private invited(): void {
@@ -374,7 +368,16 @@ export class Shell implements App {
     history.replaceState(history.state, "", code ? inviteLink(code, page) : page);
   }
 
-  enterRoom(code: string, founder: boolean, openAfterMs = founder ? 0 : Number.POSITIVE_INFINITY): void {
+  enterRoom(code: string, founder: boolean): void {
+    this.connect(code, founder, founder ? 0 : Number.POSITIVE_INFINITY);
+    this.menu.open(room(this));
+  }
+
+  private reconnect({ code, founder, wasAlone }: Ticket): void {
+    this.connect(code, founder, wasAlone ? 0 : founder ? 4000 : 8000);
+  }
+
+  private connect(code: string, founder: boolean, openAfterMs: number): void {
     const { name, hands, delay } = this.save.online;
     this.party?.close();
     const party: Party = new Party({
@@ -389,7 +392,6 @@ export class Shell implements App {
     });
     this.party = party;
     this.mark(code);
-    this.menu.open(room(this));
   }
 
   leaveRoom(): void {

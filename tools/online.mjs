@@ -259,7 +259,7 @@ async function openPage(room, name, { hash = "", save = {}, page: options = {} }
     await t.page.evaluate(KEEP_DRIVING, speed);
   };
   t.reload = async () => {
-    await t.page.reload();
+    await t.page.reload({ waitUntil: "commit" });
     await t.untilPageReloaded();
   };
   const setHidden = (hidden) => t.page.evaluate((v) => {
@@ -275,6 +275,18 @@ async function openPage(room, name, { hash = "", save = {}, page: options = {} }
     await setHidden(false);
   };
   return t;
+}
+
+const DRIVE_BY_HAND_ONCE_MOVED = `location.pathname.startsWith("/assets/") && history.replaceState(history.state, "", location.href.replace("?", "?manual&"))`;
+
+async function reloadWithMachinesHeldBackUntilMoved(t) {
+  let hasMoved = false;
+  t.page.on("framenavigated", (f) => (hasMoved ||= f.url().includes("/assets/")));
+  await t.page.route("**/*.bin", (r) => hasMoved && r.continue());
+  await t.page.addInitScript(DRIVE_BY_HAND_ONCE_MOVED);
+  const runningByItself = t.page.url().replace("manual&", "");
+  await t.page.goto(runningByItself, { waitUntil: "commit" });
+  await t.untilPageReloaded();
 }
 
 async function pressCreateRoom(t) {
@@ -762,8 +774,7 @@ const scenes = {
     await b.untilStage("in");
     await a.untilMembers(2);
     await startLongBout([a, b]);
-    await b.reload();
-    await b.untilPageReloaded();
+    await reloadWithMachinesHeldBackUntilMoved(b);
     await b.untilFighting();
     for (const t of [a, b]) await t.letPilotPlay();
     const agreed = await mustBeInSameState([a, b]);
