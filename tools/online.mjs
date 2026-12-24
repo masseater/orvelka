@@ -72,7 +72,14 @@ const tap = (dry) => {
       super(...args);
       this.log = { made: at(), told: Number.NaN, ice: [], out: [], in: [] };
       window.wires.push(this.log);
-      this.addEventListener("iceconnectionstatechange", () => this.log.ice.push(`${this.iceConnectionState} ${at()}`));
+      this.addEventListener("iceconnectionstatechange", async () => {
+        const state = this.iceConnectionState;
+        this.log.ice.push(`${state} ${at()}`);
+        if (state !== "failed" && state !== "disconnected") return;
+        const all = await this.getStats();
+        const end = (id) => (({ candidateType, port }) => `${candidateType}:${port}`)(all.get(id));
+        this.log.tried = [...all.values()].filter((v) => v.type === "candidate-pair").map((v) => `${end(v.localCandidateId)}>${end(v.remoteCandidateId)} 送${v.requestsSent} 答${v.responsesReceived} 受${v.requestsReceived}`);
+      });
       this.addEventListener("icecandidate", ({ candidate: c }) => {
         if (!c?.candidate) return;
         this.log.out.push(brief(c.candidate));
@@ -613,11 +620,11 @@ const scenes = {
       if (!BARE) await berth(t, codeOf(CROSSING), name === NAMES[0]);
       await t.until(([n, most]) => {
         const { room, trouble } = window.orvelka.shell.party;
-        window.barred = ["own", "far"].includes(trouble) ? window.barred || performance.now() : Number.NaN;
+        window.barred = ["own", "far", "direct"].includes(trouble) ? window.barred || performance.now() : Number.NaN;
         return (room?.me && room.table.members.length === n) || performance.now() - window.barred > most;
       }, [NAMES.length, LIMIT]);
       const { trouble } = await t.see();
-      must(!trouble, `回線が直接の通信を通さない組だった（原因は${trouble === "own" ? "自分" : "相手"}の側）`);
+      must(!trouble, `回線が直接の通信を通さない組だった（原因は${{ own: "自分の側", far: "相手の側" }[trouble] ?? "わからない"}）`);
       console.log(name, `${Math.round((Date.now() - from) / 1000)}秒で相手とつながった`, JSON.stringify(await t.page.evaluate(() => window.orvelka.shell.party.span.relays)), ...(await t.lines()));
       await t.page.waitForTimeout(3000);
       return t;
