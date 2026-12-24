@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="干上がった海の底で戦う、2対2の3D対戦アクション。ブラウザだけで動く。">
+<title>ORVELKA</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ORVELKA">
+<meta property="og:title" content="ORVELKA">
+<meta property="og:description" content="干上がった海の底で戦う、2対2の3D対戦アクション。ブラウザだけで動く。">
+<meta property="og:url" content="https://masseater.github.io/orvelka/">
+<meta property="og:image" content="https://masseater.github.io/orvelka/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="塩の原に立つ白い人型機と、ORVELKA の文字">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#2b1a2e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%232b1a2e' d='M0 0h32v32H0z'/%3E%3Cpath fill='none' stroke='%23f2a900' stroke-width='4' d='M7 14V10l4-4h10l4 4v4M7 18v4l4 4h10l4-4v-4'/%3E%3C/svg%3E">
+<style>
+body { background: #2b1a2e; color: #f1e9da; }
+#boot { position: fixed; inset: 0; display: grid; place-content: center; font: 600 18px/1.8 "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", sans-serif; }
+#boot button { margin-top: 20px; padding: 10px 24px; font: inherit; color: #2b1a2e; background: #f2a900; border: 0; cursor: pointer; }
+</style>
+<script>
+{
+  const stuck = () => {
+    const at = document.querySelector("#boot");
+    if (!at) return;
+    at.textContent = "読み込めなかった";
+    const again = document.createElement("button");
+    again.textContent = "読み込み直す";
+    again.onclick = () => location.reload();
+    at.append(document.createElement("br"), again);
+  };
+  addEventListener("error", stuck, true);
+  addEventListener("unhandledrejection", stuck);
+}
+</script>
+  <script type="module" crossorigin src="./assets/index-CKaNzwup.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/plan-CdcUXJkv.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-B1KqyK6z.css">
+</head>
+<body>
+<div id="stage"></div>
+<div id="ui"></div>
+<div id="boot">読み込み中<noscript>JavaScript を有効にすると遊べる</noscript></div>
+</body>
+</html>

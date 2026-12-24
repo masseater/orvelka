@@ -11,13 +11,9 @@ defaults:
     shell: bash
 
 jobs:
-  weigh:
-    strategy:
-      fail-fast: false
-      matrix:
-        task: [spikes, gl, profile]
+  open:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 40
     steps:
       - run: |
           git init -q me
@@ -29,23 +25,16 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - if: matrix.task == 'spikes'
-        run: node me/ab.mjs "$PWD/me/site" 3 240 1920x1080 mid 0.7 1:0,0:0
+      - run: |
+          for k in 1 2 3; do echo "== そのまま $k"; node me/open.mjs "$PWD/me/site" out/x 1; done
+          for k in 1 2; do echo "== CPU を4分の1に $k"; node me/open.mjs "$PWD/me/site" out/x 4; done
+          echo "== 記録を取る"; node me/open.mjs "$PWD/me/site" out/a 1 1
+          echo "== 記録を取る(CPU 4分の1)"; node me/open.mjs "$PWD/me/site" out/b 4 1
+          for k in 1 2; do echo "== WebGL2 $k"; node me/open.mjs "$PWD/me/site" out/x 1 "" 1920x1080 gl; done
         env:
           CHANNEL: chrome
-          LONG: 1500
-      - if: matrix.task == 'gl'
-        run: node me/ab.mjs "$PWD/me/site" 2 240 1920x1080 mid 0.7
-        env:
-          CHANNEL: chrome
-          SIDES: now,now+gl
-      - if: matrix.task == 'profile'
-        run: node me/prof.mjs "$PWD/me/site/now" 1920x1080 mid 0.7 1 420 300 out/gl
-        env:
-          CHANNEL: chrome
-          QUERY: gl
       - uses: actions/upload-artifact@v4
-        if: matrix.task == 'profile'
+        if: always()
         with:
           name: profile
           path: out
