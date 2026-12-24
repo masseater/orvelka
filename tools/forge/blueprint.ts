@@ -1,7 +1,6 @@
 import { Euler, Quaternion } from "three/webgpu";
 import type { BoneDef, Craft, Fold, Nozzle, Paint } from "../../src/mech/build.ts";
 import { aspect } from "../../src/mech/sheet.ts";
-import type { Stance } from "./stance.ts";
 import { type Solid, type V3, compile, frameOf, gradient, label, paint, within } from "./sdf.ts";
 
 export interface PartSpec {
@@ -79,7 +78,6 @@ export class Blueprint {
   ease: [number, number] = [1, 1];
   craft: Craft | null = null;
   lone: ReadonlySet<string> = new Set();
-  stance: Stance = {};
 
   constructor(id: string, height: number, palette: Record<number, Paint>, rival: Record<number, Paint> = palette) {
     this.id = id;

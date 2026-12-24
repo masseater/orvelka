@@ -204,11 +204,6 @@ export function rounded(r: number, x: number, y: number, d: number): Loop {
   });
 }
 
-export const mapLoop = (l: Loop, at: (p: V2) => V2, way: (n: V2) => V2, flip = false): Loop => (flip
-  ? l.map((e) => ({ p: at(e.q), q: at(e.p), n: way(e.m), m: way(e.n), ridge: e.ridge })).reverse()
-  : l.map((e) => ({ p: at(e.p), q: at(e.q), n: way(e.n), m: way(e.m), ridge: e.ridge })));
-export const holed = (l: Loop): Loop => mapLoop(l, (p) => p, (n) => [-n[0], -n[1]], true).map((e) => ({ ...e, ridge: 0 }));
-
 export function signed(loops: readonly Loop[], x: number, y: number): number {
   let d = 1e18, s = 1;
   for (const l of loops) for (const { p, q } of l) {
@@ -219,14 +214,6 @@ export function signed(loops: readonly Loop[], x: number, y: number): number {
     if (a ? b && c : !b && !c) s = -s;
   }
   return s * Math.sqrt(d);
-}
-
-export function pierced(outer: readonly Loop[], holes: readonly Loop[]): Loop[] | null {
-  for (const [i, h] of holes.entries()) {
-    for (const e of h) if (signed(outer, e.p[0], e.p[1]) > -0.004) return null;
-    for (const [j, o] of holes.entries()) if (i !== j) for (const e of h) if (signed([o], e.p[0], e.p[1]) < 0.004) return null;
-  }
-  return [...outer, ...holes.map(holed)];
 }
 
 const spun = (axis: Axis, r: number, c: number, s: number, h: number): V3 => (axis === "x" ? [h, r * c, r * s] : axis === "y" ? [r * c, h, r * s] : [r * c, r * s, h]);
