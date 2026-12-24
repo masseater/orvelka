@@ -13,7 +13,7 @@ export function leaf(w: number, h: number, bend: number, tex: THREE.Texture, lin
     P.setZ(i, -bend * x * x - bend * 0.25 * y * y + Math.sin(x * 9 + y * 5) * 0.004);
   }
   g.computeVertexNormals();
-  const m = mesh(dress(g, 0), printed(tex, { cel: true, line }), true);
+  const m = mesh(dress(g, 0), printed(tex, { cel: true, line, blank: true }), true);
   return m;
 }
 
@@ -77,7 +77,7 @@ export function jets(w: World, k: number, t: number, o: { feet?: number; back?: 
   }
 }
 
-export function boom(w: World, at: V3, t: number, o: { size?: number; seed?: number; smoke?: boolean } = {}): void {
+export function boom(w: World, at: V3, t: number, o: { size?: number; seed?: number; dark?: boolean } = {}): void {
   if (t < 0) return;
   const { fx } = w, s = o.size ?? 1, sd = o.seed ?? 1;
   if (t < 0.13) fx.burst(at, 5.5 * s * (0.6 + t * 6), 0xffd070, 1, sd + Math.floor(t * 24), 13);
@@ -88,6 +88,6 @@ export function boom(w: World, at: V3, t: number, o: { size?: number; seed?: num
     const h = (q: number): number => Math.abs(Math.sin(i * 12.9 + q * 78.2 + sd * 3.7) * 43758.5) % 1;
     const a = h(1) * 6.283, e = h(2) * 1.4 - 0.15, v = (2.2 + 3.4 * h(3)) * s, k = 1 - Math.exp(-t * 3.4);
     const p: V3 = [at[0] + Math.cos(a) * Math.cos(e) * v * k, at[1] + Math.sin(e) * v * k + t * 0.9 * s, at[2] + Math.sin(a) * Math.cos(e) * v * k];
-    fx.puff(p, s * (0.7 + 1.1 * h(4)) * (0.35 + 0.95 * k), i + sd * 11, t / (1.5 + 1.2 * h(5)), h(6) > 0.6 ? 1 : 0);
+    fx.puff(p, s * (0.7 + 1.1 * h(4)) * (0.35 + 0.95 * k), i + sd * 11, t / (1.5 + 1.2 * h(5)), o.dark && h(6) < 0.7 ? 2 : h(6) > 0.6 ? 1 : 0);
   }
 }

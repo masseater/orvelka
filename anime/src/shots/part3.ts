@@ -6,7 +6,7 @@ import { dur, talk } from "../lines.ts";
 import { stick } from "../props.ts";
 import { over } from "../rig.ts";
 import type { World } from "../world.ts";
-import { dial, eyesOf, paperAd, pillow, porthole, v } from "./common.ts";
+import { dial, eyesOf, paperAd, pillow, porthole, upright, v } from "./common.ts";
 
 const HOME: V3 = [-2.2, 0, -2.6];
 const sitting = over(P.sit!, { at: HOME, yaw: 20 });
@@ -50,7 +50,7 @@ export const part3: Reel = (w) => {
         const h = hand(t, 0.014, 4);
         w.cam(44, [1.75 + h[0], 1.62 + h[1], -6.3], [-0.55, 1.62, 4]);
         w.shade([-0.4, 1.5, 1.5], 8);
-        fx.shaft([1.2, 3.0, 9.5], [-0.4, 0, 1.4], 2.6, 3.4, 0xffe9c0, 0.16);
+        fx.shaft([1.2, 3.0, 9.5], [-0.4, 0, 1.4], 2.6, 3.4, 0xffe9c0, 0.28);
         stage.look.near = 6;
       },
     },
@@ -158,10 +158,10 @@ export const part3: Reel = (w) => {
         w.warmth = 1;
         const kn = hero.rig.spot("kneeL", [0.4, 0.2, 1.2]);
         const o = dial(w, Math.max(0, Math.min(100, 58 * load + 9 * bob * load)), "kg");
-        stick(o, hero.rig.bones.hipL!, [2.05, -1.9, 0.5], [0, 0, 0], 0.32);
-        o.quaternion.setFromEuler(new THREE.Euler(-0.1, 1.5, 0.05));
+        stick(o, hero.rig.bones.hipL!, [2.0, -1.9, 0.3], [0, Math.PI / 2, 0], 0.32);
+        upright(o);
         const d = o.position.clone(), n = new THREE.Vector3(0, 0, 1).applyQuaternion(o.quaternion);
-        w.cam(31, [d.x + n.x * 1.15 + 0.1, d.y + 0.16, d.z + n.z * 1.15 + 0.5], [d.x - 0.04, d.y - 0.06, d.z + 0.12], -4);
+        w.cam(31, [d.x + n.x * 1.15 + 0.35, d.y + 0.12, d.z + n.z * 1.15 + 0.35], [d.x - 0.02, d.y - 0.05, d.z + 0.06], -4);
         w.shade(kn, 2);
         stage.look.near = 3;
       },

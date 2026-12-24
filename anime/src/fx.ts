@@ -84,7 +84,7 @@ export class Fx {
         float l=dot(n.xy,uLight)*.75+n.z*.28+(w-.5)*.55;
         float t1=smoothstep(.16,.19,l),t2=smoothstep(.56,.59,l);
         vec3 c=mix(uDark,uMid,t1);c=mix(c,uLit,t2);
-        c=mix(c,c*1.12,vD.z);
+        c=vD.z>1.5?mix(c*vec3(.44,.38,.44),vec3(1.,.62,.3),.45*(1.-smoothstep(.0,.34,life))):mix(c,c*1.12,vD.z);
         float lw=fwidth(edge)*1.4;
         float li=1.-smoothstep(lw*.6,lw*1.3,edge);li=max(li,1.-smoothstep(.0,.035,hole));
         c=mix(c,uLine,li*.75*(1.-er*.5));
@@ -207,7 +207,7 @@ export class Fx {
         vec3 o=uMid-uBox*.5;p=mod(p-o,uBox)+o;
         if(uBurst.w>0.&&uBurstT>0.){vec3 d=p-uBurst.xyz;float r=length(d);float fr=uBurstT*26.*exp(-uBurstT*.9);float k=exp(-r*.12)*uBurst.w*smoothstep(0.,1.,(fr+3.-r)*.4);p+=normalize(d*vec3(1.,.35,1.)+vec3(0.,.8,0.))*k*(1.-exp(-uBurstT*3.))*5.;}
         vec4 v=viewMatrix*vec4(p,1.);vZ=-v.z;vF=smoothstep(uBox.z*.5,uBox.z*.36,length(p-cameraPosition));float sz=uSize*(.55+aS.w);vS=aS.x;vP=position.xy;v.xy+=position.xy*sz;gl_Position=projectionMatrix*v;}`,
-      `in vec2 vP;in float vZ,vF,vS;uniform vec3 uCol;uniform float uSoft,uK;void main(){if(vZ<.35||sceneZ()<vZ)discard;float r=length(vP*(1.+.18*sin(atan(vP.y,vP.x)*3.+vS*30.)));float px=fwidth(r);float a=1.-smoothstep(1.-max(px,uSoft),1.,r);a*=vF*uK;if(a<.01)discard;a*=mix(1.,.35,smoothstep(2.2,.5,vZ));oC=vec4(uCol*a,a);}`,
+      `in vec2 vP;in float vZ,vF,vS;uniform vec3 uCol;uniform float uSoft,uK;void main(){if(vZ<.35||sceneZ()<vZ)discard;float r=length(vP*(1.+.06*sin(atan(vP.y,vP.x)*3.+vS*30.)));float px=fwidth(r);float a=1.-smoothstep(1.-max(px,uSoft),1.,r);a*=vF*uK;if(a<.01)discard;a*=mix(1.,.35,smoothstep(2.2,.5,vZ));oC=vec4(uCol*a,a);}`,
       { uMid: { value: new THREE.Vector3() }, uBox: { value: new THREE.Vector3(50, 26, 50) }, uWind: { value: new THREE.Vector3(0.5, -1.5, 0.3) }, uT: { value: 0 }, uSize: { value: 0.05 }, uSway: { value: 0.35 }, uBurst: { value: new THREE.Vector4() }, uBurstT: { value: 0 }, uCol: { value: hex(0xf4f8ff) }, uSoft: { value: 0.25 }, uK: { value: 1 } });
     this.rain = flakes(2600,
       `in vec4 aS;out vec2 vP;out float vZ;uniform vec3 uMid,uBox,uWind;uniform float uT;void main(){vec3 p=aS.xyz*uBox+uWind*uT*(.9+.2*aS.w);vec3 o=uMid-uBox*.5;p=mod(p-o,uBox)+o;vec3 A=p,B=p-normalize(uWind)*(.5+.4*aS.w);${strip}vP=position.xy;vec3 q=mid+sd*position.x*.009;vZ=-q.z;gl_Position=projectionMatrix*vec4(q,1.);}`,

@@ -11,11 +11,11 @@ import { porthole, v } from "./common.ts";
 
 export const BAR = 1.5;
 
-export function bunny(w: World, at: V3, yaw: number, t: number, o: { run?: number; swing?: number; hop?: number; look?: V3 } = {}): void {
+export function bunny(w: World, at: V3, yaw: number, t: number, o: { run?: number; swing?: number; hop?: number; look?: V3; lean?: number } = {}): void {
   const run = o.run ?? 1, q = t * Math.PI * 2 * 1.9, s = Math.sin(q), c = Math.cos(q), up = o.hop ?? 0, sw = o.swing ?? 0;
   w.rabbit.group.visible = true;
   w.rabbit.pose({
-    at: [at[0], at[1] + Math.abs(s) * 0.34 * run + up, at[2]], yaw, lean: [run * 11, 0, 0],
+    at: [at[0], at[1] + Math.abs(s) * 0.34 * run + up, at[2]], yaw, lean: [o.lean ?? run * 11, 0, 0],
     hips: [0, -0.1 * run, 0], chest: [run * 4 + sw * 22, c * 9 * run - sw * 26, 0], head: o.look ?? [-run * 12, 0, wave(t, 1.9, 0.1) * 4 * run],
     footL: { at: [0, Math.max(0, s) * 0.4 * run + up * 0.1, -c * 0.62 * run], pitch: Math.max(0, s) * 26 * run }, footR: { at: [0, Math.max(0, -s) * 0.4 * run + up * 0.1, c * 0.62 * run], pitch: Math.max(0, -s) * 26 * run },
     handL: { at: [1.12, 1.08, 0.3 + c * 0.5 * run] },

@@ -59,10 +59,10 @@ export function dial(w: World, value: number, unit: string, foot = ""): THREE.Me
         g.fillText(String(i * 2), Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55);
       }
     }
-    g.font = "120px Dela";
-    g.fillText(String(Math.round(value)), 0, R * 0.44);
-    g.font = "50px ZenK";
-    g.fillText(unit, 0, R * 0.72);
+    g.font = "88px Dela";
+    g.fillText(String(Math.round(value)), 0, R * 0.42);
+    g.font = "44px ZenK";
+    g.fillText(unit, 0, R * 0.66);
     const a = (-225 + (value / 100) * 270) * (Math.PI / 180);
     g.rotate(a);
     g.fillStyle = "#c8281e";
@@ -212,3 +212,45 @@ export const dayAt = (o: THREE.Mesh, d: number, a: number): THREE.Vector3 => {
   return new THREE.Vector3(((x + Math.cos(a) * 60) / 1024 - 0.5) * 1.24, (-(y + Math.sin(a) * 55) / 1100) * 1.332, 0).applyMatrix4(o.matrixWorld);
 };
 void [tube, sheet];
+
+export const pile = (w: World): THREE.Group => w.prop("pile", "cel", () => {
+  const g = new THREE.Group();
+  g.add(mesh(box(0.42, 0.075, 0.585), material({ inks: { 0: { base: 0xf4e9c4, shade: 0xa9907e, line: 0.6 } }, paint: "float pl=step(.55,fract(vLocal.y*110.));base*=1.-pl*.16;" })));
+  const top = mesh(dress(new THREE.PlaneGeometry(0.42, 0.588).rotateX(-Math.PI / 2), 0), printed(w.flyer, { cel: true, line: 0.5 }), false);
+  top.position.y = 0.0385;
+  g.add(top);
+  return g;
+});
+
+export function scatter(w: World, t: number, from: V3, wind: V3, n = 30, over = 0.9): void {
+  const o = w.prop("scatter", "cel", () => {
+    const l = leaf(0.42, 0.588, 0.55, w.flyer, 0.6);
+    const im = new THREE.InstancedMesh(l.geometry, l.material as THREE.Material, 60);
+    im.frustumCulled = false;
+    im.layers.enable(1);
+    return im;
+  });
+  const r = seeded(5), M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  let c = 0;
+  for (let i = 0; i < n; i++) {
+    const a = r(), b = r(), d = r(), k = r(), s = t - (i / n) * over - a * 0.08;
+    if (s <= 0) continue;
+    const u = 1 - Math.exp(-s * 1.1), side = 0.55 * Math.sin(s * (2.2 + b) + i * 1.9);
+    const x = from[0] + (wind[0] * (0.5 + 0.9 * k) + (b - 0.5) * 1.6) * (s - 0.5 * u) + side * u;
+    const z = from[2] + (wind[2] + (d - 0.5) * 2.4) * (s - 0.4 * u) + side * 0.5 * u;
+    let y = from[1] - 0.62 * (0.6 + 0.8 * a) * s + 0.75 * u * (k - 0.25) + 0.16 * Math.cos(s * (4.4 + 2 * b) + i);
+    const lie = y < 0.03;
+    if (lie) y = 0.03 + 0.012 * (i % 5);
+    const w1 = lie ? 0 : Math.min(1, s * 2.4);
+    e.set(-Math.PI / 2 + w1 * (0.7 * Math.sin(s * 3.1 + i) + 0.5), i * 2.1, w1 * 0.9 * Math.cos(s * 2.6 + i * 1.3));
+    q.setFromEuler(e);
+    o.setMatrixAt(c++, M.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(1, 1, 1)));
+  }
+  o.count = c;
+  o.instanceMatrix.needsUpdate = true;
+}
+
+export function upright(o: THREE.Object3D): void {
+  const n = new THREE.Vector3(0, 0, 1).applyQuaternion(o.quaternion), x = new THREE.Vector3(0, 1, 0).cross(n).normalize(), y = n.clone().cross(x);
+  o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, n));
+}

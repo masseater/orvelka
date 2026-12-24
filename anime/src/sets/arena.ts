@@ -165,7 +165,7 @@ export class Arena {
     const spots: { m: THREE.Matrix4; c: THREE.Vector3 }[] = [];
     for (let k = 0; k < 4; k++) for (let r = 0; r < R; r++) for (let i = 0; i < C; i++) {
       const u = rnd(), v = rnd(), q = rnd(), t = rnd();
-      if (u > 0.86 * density) continue;
+      if (u > 0.86 * density || (k === 1 && r === 13 && i >= 62 && i <= 70)) continue;
       const s = this.seatAt(k, r, i);
       const m = new THREE.Matrix4().compose(new THREE.Vector3(s.at[0], s.at[1], s.at[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, s.yaw + (v - 0.5) * 0.5, 0)), new THREE.Vector3(1, 1, 1).multiplyScalar(0.98 + t * 0.2));
       spots.push({ m, c: hex(WEAR[Math.floor(q * WEAR.length)]!).multiplyScalar(0.85 + t * 0.3) });
