@@ -4,7 +4,7 @@
    "title": "VSCO 2 Community Edition",
    "url": "https://github.com/sgossner/VSCO-2-CE",
    "by": "Sam Gossner ほか",
-   "used": "弦、金管、ハープ、大太鼓、ティンパニ、金床、鉄琴、木琴",
+   "used": "弦、金管、ハープ、大太鼓、ティンパニ、金床、シンバル",
    "license": "CC0"
   },
   {
@@ -276,6 +276,12 @@
    "title": "hammering.L.wav",
    "url": "https://freesound.org/s/125531/",
    "by": "krissyeliot",
+   "license": "CC0"
+  },
+  {
+   "title": "Alarm Clock.wav",
+   "url": "https://freesound.org/s/128910/",
+   "by": "ecfike",
    "license": "CC0"
   },
   {

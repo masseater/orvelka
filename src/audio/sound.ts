@@ -13,7 +13,7 @@ import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { BLIPS, type Blip } from "./blips.ts";
 import { LOAD, barrel, giant, sprung } from "./guns.ts";
 import { burning, clutches, impactOf } from "./impact.ts";
-import { Siren } from "./siren.ts";
+import { type Attack, Siren } from "./siren.ts";
 import { Music } from "./music.ts";
 import type { SoundName } from "./names.ts";
 
@@ -87,13 +87,18 @@ const BOUND = { least: 12, full: 44, most: 0.8, gap: 0.15 };
 const CAUGHT = { [UKEMI.spot]: "recover", [UKEMI.leap]: "recover", [UKEMI.slide]: "skid", [UKEMI.kneel]: "kneel" } as const satisfies Record<number, SoundName>;
 const TRIM = 0.94;
 const TOLL = { lull: 0.09, most: 0.34, yield: 0.5, hold: 0.42 };
-const ALARM = { lock: "warnLock", shot: "warnShot", missile: "warnMissile", laser: "warnLaser", melee: "warnMelee", mine: "warnMine" } as const;
+const ALARM = {
+  shot: { name: "alertShot", gain: 1.1, again: 0.075 },
+  missile: { name: "alertMissile", gain: 1.1, again: 0.19 },
+  laser: { name: "warnLaser", gain: 1.35, again: 0.12 },
+  melee: { name: "warnMelee", gain: 1.5, again: 0 },
+} as const satisfies Record<Attack, { name: SoundName; gain: number; again: number }>;
+const RAISE = { far: 0.7, now: 1.05 };
 const HOME = [0, -3, 2] as const;
 const TUNED: ReadonlySet<SoundName> = new Set<SoundName>(["cancel", "chop", "counter", "sever", "calm", "call", "wave", "lens", "pool", "gauge", "time", "count", "verge"]);
 const FOURTH_DOWN = 0.75;
 const THIRD_UP = 1.2;
 const SEAM = { enter: { tune: THIRD_UP, gain: 0.7 }, fall: { tune: FOURTH_DOWN, gain: 0.85 } } as const;
-const AGAIN = { lock: 0, shot: 0.07, missile: 0.11, laser: 0.12, melee: 0, mine: 0 } as const;
 const APART = 0.22;
 const AIM = 16;
 const SWELL = { least: 0.6, most: 1.6 };
@@ -109,7 +114,6 @@ const EMBER = { gain: { blaze: 0.46, boat: 0.4 } as Partial<Record<Look, number>
 const BRACED = { gap: 0.12, dull: 0.62 };
 const TURN = { frames: 22, least: 0.75, most: 1.35, launch: 0.7 };
 const LEAP = 1;
-const URGENCY = { lock: 1.2, shot: 1.15, missile: 1.35, laser: 1.35, melee: 1.5, mine: 1.2 } as const;
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "pose"] as const;
@@ -826,16 +830,16 @@ export class Sound {
       const me = bySlot(w, ear.slot)!;
       const siren = (this.sirens[i] ??= new Siren());
       for (const { threat, now } of siren.watch(isReacting(me) ? [] : list, c.currentTime)) {
-        const { kind, x, z } = threat;
+        const { x, z } = threat;
+        const { name, gain, again } = ALARM[threat.kind];
         const bearing = Math.atan2(x - me.x, z - me.z) - ear.heading;
         const behind = Math.cos(bearing) < -0.2;
         const at = { pan: ears.length > 1 ? ear.bias : -Math.sin(bearing) * 0.9, far: behind ? 0.3 : 0, vol: 1 };
-        const cue = { tune, gain: URGENCY[kind] * (now ? 1.05 : 0.8), rate: (behind ? FOURTH_DOWN : 1) * (now ? THIRD_UP : 1) };
-        this.bank.play(c, ALARM[kind], this.bus(at, this.ui, 0), cue);
+        const cue = { tune, gain: gain * (now ? RAISE.now : RAISE.far), rate: (behind ? FOURTH_DOWN : 1) * (now ? THIRD_UP : 1) };
+        this.bank.play(c, name, this.bus(at, this.ui, 0), cue);
         if (!now) continue;
         this.music.dip(0.8, 0.2);
-        const lone = this.once("again", APART);
-        if (lone && AGAIN[kind]) this.bank.play(c, ALARM[kind], this.bus(at, this.ui, 0), { ...cue, at: AGAIN[kind] });
+        if (this.once("again", APART) && again) this.bank.play(c, name, this.bus(at, this.ui, 0), { ...cue, at: again });
       }
     }
   }

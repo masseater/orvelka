@@ -15,6 +15,7 @@ def thrum(note, seconds, k=1, semi=0.0):
     return eq(x, ("hp", 36), ("bell", 1800, 4, 0.8))
 
 WINCH = "o:chain-winch-sounds/x/winch.zip/winch/winch - Marker #{}.wav"
+TRUMPET = "v:Brass/Trumpet/{0}/Sum_SHTrumpet_{0}_{1}_rr1.wav"
 CLICK = "o:87-clickety-clips/x/Click_Clips.zip/Click_Clips/click{}.wav"
 
 
@@ -162,38 +163,35 @@ def order(i, r):
     return layer((a, 0), (b, 0, 120))
 
 
-@sound(-19, 1, 0.4, glue=0, drive=0)
-def warnLock(i, r):
-    a = decay(eq(take("f:383598", 0.12, semi=reach("ping", "G7"), tail=0.06), ("hp", 500)), 0.16)
-    b = decay(eq(take("f:383598", 0.2, semi=reach("ping", "D7"), tail=0.1), ("hp", 400)), 0.2)
-    return layer((a, 0), (b, 0, 85))
+def pip(note, seconds):
+    parts = [
+        take(TRUMPET.format("stac", "C5_v3"), seconds, semi=reach("cornet", note), tail=0.01),
+        take(TRUMPET.format("harmonM-sus", "A4_v1"), seconds, at=0.35, semi=reach("mute", note), tail=0.01),
+        take("f:128910", seconds, at=0.1, semi=reach("clock", note) + 12, tail=0.01),
+    ]
+    shape = [(0, -9), (0.004, 0), (seconds - 0.014, -1), (seconds, -26)]
+    return layer(*[(vol(eq(x, ("hp", 350)), shape), gain) for x, gain in zip(parts, (0, -2, -6))])
 
 
-@sound(-18.5, 1, 0.22, glue=1.5, drive=1)
-def warnShot(i, r):
-    return decay(take("v:Percussion/Glock/glock_medium_C6.wav", 0.22, semi=reach("glock", "D7"), tail=0.06), 0.4)
+@sound(-14, 1, 0.07, glue=1.5, drive=1)
+def alertShot(i, r):
+    return pip("D5", 0.06)
 
 
-@sound(-19.5, 1, 0.17, glue=1.5, drive=1)
-def warnMissile(i, r):
-    return layer((toot("high", "D7"), 0), (toot("high", "D6"), -6))
+@sound(-14, 1, 0.17, glue=1.5, drive=1)
+def alertMissile(i, r):
+    return layer(*[(pip(note, 0.044), 0, 58 * k) for k, note in enumerate(["A5", "A5", "D6"])])
 
 
 @sound(-15, 1, 0.17, glue=1.5, drive=1)
 def warnLaser(i, r):
-    x = take("v:Brass/Trumpet/straightM-sus/Sum_SHTrumpet_straightM-sus_D3_v3_rr1.wav", 0.17, lead=-0.03, tail=0.02)
+    x = take(TRUMPET.format("straightM-sus", "D3_v3"), 0.17, lead=-0.03, tail=0.02)
     return vol(x, [(0, -8), (0.01, 0), (0.12, -1), (0.17, -26)])
 
 
 @sound(-14, 1, 0.22, glue=1.5, drive=1)
 def warnMelee(i, r):
     return bugle(["A4", "D5"], 0.22, "melee")
-
-
-@sound(-14.3, 1, 0.2, glue=1.4, drive=1)
-def warnMine(i, r):
-    a = decay(take("v:Percussion/Xylo/Xylo_Medium_C6_ff_01_far.wav", 0.1, semi=reach("xylo", "D7"), tail=0.04), 0.15)
-    return layer((a, 0), (a, 0, 70))
 
 
 @sound(-24, 4, 0.18, glue=0, drive=0)

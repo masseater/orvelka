@@ -121,6 +121,7 @@ export interface Muzzle {
   track: number;
   x: number; y: number; z: number;
   over?: number | undefined;
+  apart?: true;
 }
 
 const HARMLESS: ReadonlySet<string> = new Set(["drone", "wall", "fog", "pool"]);
@@ -162,7 +163,7 @@ export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[]
       continue;
     }
     const age = s.age - delay;
-    out.push({ shot: child, wait: age < 0 ? -age : every - (age % every), track: 1, x, y, z, source });
+    out.push({ shot: child, wait: age < 0 ? -age : every - (age % every), track: 1, x, y, z, source, apart: true });
   }
   for (const q of w.assists) {
     if (q.owner !== f.slot || q.state === "go") continue;
@@ -171,7 +172,7 @@ export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[]
     if (q.spec.style === "shoot" || q.phase === DUTY.open) {
       const age = q.state === "come" ? q.sf - SYSTEM.assist.come : q.af;
       const shot = q.spec.spawns!.find((s) => s.at > age);
-      if (shot) out.push({ shot: shot.shot, wait: shot.at - age, track, x, y, z, source });
+      if (shot) out.push({ shot: shot.shot, wait: shot.at - age, track, x, y, z, source, apart: true });
     } else if (a && cue > 0 && q.spec.with?.includes(a.id) && q.shots < (q.spec.shots ?? 0)) out.push({ shot: q.spec.shot!, wait: cue, track: f.actTrack, x, y, z, source });
   }
   return out;
