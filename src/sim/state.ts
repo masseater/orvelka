@@ -266,6 +266,8 @@ export function emit(w: World, t: SimEvent["t"], f: Fighter | null, v = 0, s = "
   w.events.push({ t, a: f ? f.slot : -1, b, x: at?.x ?? f?.x ?? 0, y: at?.y ?? (f ? f.y + SYSTEM.body.center : 0), z: at?.z ?? f?.z ?? 0, v, s });
 }
 
+export const isStray = (w: World, e: SimEvent): boolean => e.t === "hit" && bySlot(w, e.a)!.team === bySlot(w, e.b)!.team;
+
 export const isReacting = (f: Fighter): boolean =>
   f.st === ST.stagger || f.st === ST.stun || f.st === ST.knock || f.st === ST.down || f.st === ST.getUp || f.st === ST.guardHit;
 

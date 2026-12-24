@@ -1,5 +1,5 @@
 import { shotsOf, weigh } from "../sim/blow.ts";
-import { type SimEvent, type World, bySlot, spec } from "../sim/state.ts";
+import { type SimEvent, type World, bySlot, isStray, spec } from "../sim/state.ts";
 import { CARDS } from "../tuning.ts";
 
 export interface Knock {
@@ -75,7 +75,7 @@ export class Rumble {
     const f = bySlot(w, this.slot)!;
     const { charge, actions } = spec(f);
     const { shotHold, meleeHold } = f.input;
-    const all = w.events.map((e) => knockOf(e, this.slot, thump(w, e))).filter((k) => k !== null);
+    const all = w.events.filter((e) => e.a === this.slot || !isStray(w, e)).map((e) => knockOf(e, this.slot, thump(w, e))).filter((k) => k !== null);
     const full = shotHold >= charge.shot || (!!actions.chargeMelee && meleeHold >= charge.melee);
     if (full && !this.full) all.push(READY);
     this.full = full;

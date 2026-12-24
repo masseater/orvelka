@@ -1,4 +1,4 @@
-import { type Fighter, type World, alive } from "../sim/state.ts";
+import { type Fighter, type World, alive, isStray } from "../sim/state.ts";
 import { lockState } from "../sim/shots.ts";
 import { segmentHit } from "../sim/stage.ts";
 import { SYSTEM } from "../tuning.ts";
@@ -59,7 +59,7 @@ export class Sights {
       this.lockAge = 0;
     }
     for (const e of w.events) {
-      if (e.t !== "hit" || e.b !== me.slot) continue;
+      if (e.t !== "hit" || e.b !== me.slot || isStray(w, e)) continue;
       if (this.combo.age > CHAIN) this.combo = { hits: 0, dmg: 0, age: 0 };
       this.combo.hits++;
       this.combo.dmg += e.v;

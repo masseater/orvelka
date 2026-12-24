@@ -154,7 +154,8 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   let dmg = h.dmg * additive * rate;
   const room = SYSTEM.damage.bigThreshold - v.taken;
   if (dmg > room) dmg = Math.max(0, room) + (dmg - Math.max(0, room)) * SYSTEM.damage.bigRate;
-  dmg = Math.min(v.hp, Math.ceil(dmg - 1e-6));
+  const astray = h.attacker.team === v.team;
+  dmg = Math.min(astray ? v.hp - 1 : v.hp, Math.ceil(dmg - 1e-6));
 
   v.corr = Math.min(1 - SYSTEM.damage.floor, v.corr + h.corr);
   v.downValue = pile(v.downValue, h.down * downRate(h.attacker, h.melee), h.fells);
@@ -163,16 +164,18 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   if (w.setup.training) v.hp = Math.max(1, v.hp - dmg);
   else v.hp -= dmg;
   if (h.slow) v.slow = Math.max(v.slow, h.slow);
-  v.lastHitBy = h.attacker.slot;
-  h.attacker.dealt += dmg;
-  if (v.st === ST.land) {
-    h.attacker.landHits++;
-    if (v.taken === dmg) {
-      h.attacker.caughtOn++;
-      v.caught++;
+  if (!astray) {
+    v.lastHitBy = h.attacker.slot;
+    h.attacker.dealt += dmg;
+    if (v.st === ST.land) {
+      h.attacker.landHits++;
+      if (v.taken === dmg) {
+        h.attacker.caughtOn++;
+        v.caught++;
+      }
     }
+    gainEx(h.attacker, (dmg / 100) * SYSTEM.ex.dealtPer100);
   }
-  gainEx(h.attacker, (dmg / 100) * SYSTEM.ex.dealtPer100);
   gainEx(v, (dmg / v.hpMax) * 100 * SYSTEM.ex.hurtPerPercent[spec(v).cost]!);
 
   const forced = v.downValue >= SYSTEM.damage.downLimit - 1e-9;

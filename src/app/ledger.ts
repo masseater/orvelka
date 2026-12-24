@@ -1,4 +1,4 @@
-import { ST, type Fighter, type World, bySlot } from "../sim/state.ts";
+import { ST, type Fighter, type World, bySlot, isStray } from "../sim/state.ts";
 import { MACHINES, SYSTEM } from "../tuning.ts";
 
 export type Cause = "land" | "dry" | "act" | "melee" | "fly" | "move" | "still";
@@ -57,7 +57,7 @@ export class Ledger {
   after(w: World): void {
     if (w.frame % 30 === 0) this.gauge.push([w.gauge[0], w.gauge[1]]);
     for (const e of w.events) {
-      if (e.t !== "hit") continue;
+      if (e.t !== "hit" || isStray(w, e)) continue;
       const b = this.was.get(e.a);
       const f = bySlot(w, e.a);
       if (!b || !f) continue;
