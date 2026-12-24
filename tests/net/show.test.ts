@@ -29,7 +29,8 @@ function truth(c: Sailor): { list: Happening[]; hash: number } {
 
 function compare(c: Sailor, kinds: SimEvent["t"][]): { all: number; missed: number; extra: number } {
   const want = truth(c).list.filter((h) => kinds.some((k) => h.key.startsWith(`${k} `)));
-  const got = c.seen.flatMap((g) => g.events.filter((e) => kinds.includes(e.t)).map((e) => ({ key: key(e), frame: g.frame })));
+  const settled = c.seen.find((g) => g.events.some((e) => e.t === "over"))?.frame ?? Number.POSITIVE_INFINITY;
+  const got = c.seen.filter((g) => g.frame <= settled).flatMap((g) => g.events.filter((e) => kinds.includes(e.t)).map((e) => ({ key: key(e), frame: g.frame })));
   const free = [...got];
   let missed = 0;
   for (const h of want) {

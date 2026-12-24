@@ -104,7 +104,7 @@ export function levelPanel(at: number): Panel {
   return {
     kind: "spec",
     html: `<header><b>${l[at]!.name}</b><span class="draft">${at + 1} / ${l.length}</span></header>${matrix(l.map((x) => x.name), [
-      ["反応の遅れ", l.map((x) => `${x.delay}F`)], ["狙いのずれ", l.map((x) => pct(x.noise))], ["着地を撃つ", l.map((x) => pct(x.punish))], ["ステップで避ける", l.map((x) => pct(x.step))],
+      ["反応の遅れ", l.map((x) => `${x.react[1]}F`)], ["読み違い", l.map((x) => pct(x.blur))], ["着地を撃つ", l.map((x) => pct(x.punish))], ["ステップで避ける", l.map((x) => pct(x.step))],
       ["盾で受ける", l.map((x) => pct(x.guard))], ["2機で1機を狙う", l.map((x) => pct(x.focus))], ["攻めの多さ", l.map((x) => pct(x.aggression))], ["ブーストの節約", l.map((x) => pct(x.thrift))],
     ], at)}`,
   };

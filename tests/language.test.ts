@@ -11,7 +11,7 @@ import halyardRules from "../src/tuning/machines/halyard/rules.ts";
 import halyardStrings from "../src/tuning/machines/halyard/strings.ts";
 import halyardWords from "../src/tuning/machines/halyard/words.ts";
 import * as vocabulary from "../src/tuning/machines/vocabulary.ts";
-import { type ActionDef, MACHINES, type MeleeDef, type MeleeStage, type Spawn } from "../src/tuning.ts";
+import { type ActionDef, CPU, MACHINES, type MeleeDef, type MeleeStage, type Spawn } from "../src/tuning.ts";
 
 const FILES = ["rules", "strings", "words"] as const;
 const HALYARD: Sheet = { rules: halyardRules, strings: halyardStrings, words: halyardWords };
@@ -91,7 +91,8 @@ describe("書き方の説明", () => {
     expect(rows.filter((r) => !prose.includes(r))).toEqual([]);
   });
   test("docs/definitions.md の表にある項目は、どれも書ける", () => {
-    const known = new Set([...words, "true"]);
+    const { levels, wits } = CPU;
+    const known = new Set([...words, "true", ...Object.keys(levels[0]!), ...Object.values(wits).flatMap((o) => Object.keys(o))]);
     const rows = prose.split("\n\n").filter((b) => b.startsWith("|")).flatMap((b) => {
       const [head, , ...list] = b.trim().split("\n").map((r) => r.split("|").map((c) => c.trim()));
       const at = head!.indexOf("項目");

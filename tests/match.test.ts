@@ -1,27 +1,55 @@
 import { describe, expect, test } from "vitest";
 import { Cpu } from "../src/ai/cpu.ts";
 import { playMatch } from "../src/ai/league.ts";
-import { NEUTRAL } from "../src/sim/input.ts";
-import { type SimEvent, aimedAt, bySlot, createWorld } from "../src/sim/state.ts";
-import { stepWorld } from "../src/sim/world.ts";
-import { type BurstId, machineIndex } from "../src/tuning.ts";
+import { BTN, NEUTRAL } from "../src/sim/input.ts";
+import { type SimEvent, type World, aimedAt, bySlot, createWorld } from "../src/sim/state.ts";
+import { cloneWorld, stepWorld } from "../src/sim/world.ts";
+import { type BurstId, CPU, machineIndex } from "../src/tuning.ts";
 import { setupOf } from "./drive.ts";
+import { Masher } from "./masher.ts";
+
+const FACES = BTN.shot | BTN.melee | BTN.jump | BTN.sub | BTN.spShot | BTN.spMelee;
 
 describe("CPU", () => {
-  test("入力を読まない。見えるのは反応の遅れの分だけ前の場面", () => {
-    const run = (late: boolean) => {
-      const w = createWorld({ stage: 0, seed: 5, slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null] });
-      const mind = new Cpu(2, 4, 5);
-      const out: number[] = [];
-      for (let i = 0; i < 260; i++) {
-        const human = i >= 240 && late ? 5 | (1 << 4) : NEUTRAL;
-        const foe = mind.think(w);
-        out.push(foe);
-        stepWorld(w, [human, NEUTRAL, foe, NEUTRAL]);
+  test("入力を読まない。押したものが相手の動きに出てから、反応の速さの分だけ遅れて気づく", { timeout: 60000 }, () => {
+    let changed = 0;
+    CPU.levels.forEach((skill, level) => {
+      const quick = Math.min(skill.react[0], skill.track);
+      for (const seed of [3, 4, 5]) {
+        const w = createWorld(setupOf(seed));
+        const hand = new Masher(seed * 31 + level);
+        const words = Array.from({ length: 1500 }, () => hand.next());
+        const minds = [1, 2, 3].map((slot) => new Cpu(slot, level, seed));
+        const step = (at: World, crew: Cpu[], word: number): number[] => {
+          const said = crew.map((m) => m.think(at));
+          stepWorld(at, [word, ...said]);
+          return said;
+        };
+        const body = (at: World, slot: number): string => {
+          const { x, y, z, st, sf, boost, hp } = bySlot(at, slot)!;
+          return JSON.stringify([x, y, z, st, sf, boost, hp]);
+        };
+        for (let i = 0; i < 1400 && !w.over; i++) {
+          if (words[i]! & ~words[Math.max(0, i - 1)]! & (FACES << 4)) {
+            const [a, b] = [cloneWorld(w), cloneWorld(w)];
+            const [as, bs] = [minds.map((m) => m.clone()), minds.map((m) => m.clone())];
+            const touched = new Set<number>();
+            for (let k = 0; k < quick + 20; k++) {
+              for (const { slot } of minds) if (body(a, slot) !== body(b, slot)) touched.add(slot);
+              const [p, q] = [step(a, as, words[i + k]!), step(b, bs, NEUTRAL)];
+              minds.forEach(({ slot }, n) => {
+                if (touched.has(slot) || p[n] === q[n]) return;
+                expect(k, `${skill.name} ${seed} ${i} ${slot}`).toBeGreaterThanOrEqual(quick);
+                changed++;
+              });
+              if (touched.size === minds.length) break;
+            }
+          }
+          step(w, minds, words[i]!);
+        }
       }
-      return out;
-    };
-    expect(run(true).slice(0, 253)).toEqual(run(false).slice(0, 253));
+    });
+    expect(changed).toBeGreaterThan(100);
   });
   test("変形して飛び、押し続けて撃ち、巻き切ってから撃ち、水面を跳ねる", { timeout: 60000 }, () => {
     const crew = ["ballast", "skipjack", "outrigger", "capstan"];

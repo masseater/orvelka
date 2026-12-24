@@ -1,18 +1,21 @@
 import { SYSTEM, leaveOf } from "../tuning.ts";
-import { len2, len3 } from "../sim/math.ts";
+import { dashCost } from "../sim/fighter.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
 import { type Climb, climbOf } from "../sim/legs.ts";
-import { reachOf } from "../sim/shots.ts";
+import { len2, len3 } from "../sim/math.ts";
+import { lockState, reachOf } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Assist, type Fighter, type World, aimedAt, bySlot, meleeOf, spec } from "../sim/state.ts";
+import { ST, type Assist, type Fighter, type World, aimedAt, allyOf, bySlot, meleeOf, spec } from "../sim/state.ts";
 import { PLAYS } from "./book.ts";
 
-export interface Foe {
+export interface Shape {
   slot: number;
   machine: number;
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
   st: number;
+  sf: number;
+  doing: string;
   left: number;
   rush: number;
   out: number;
@@ -24,22 +27,35 @@ export interface Foe {
   climb: Climb;
   slip: number;
   skims: boolean;
+  burn: number;
+}
+export interface Foe extends Shape {
+  since: number;
+  tank: number;
 }
 export interface Threat {
   id: number;
+  by: number;
+  source: string;
   kind: "shot" | "beam" | "mine" | "rush";
   target: number;
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
   r: number;
+  home: number;
   due: number;
   past: number;
+  since: number;
 }
-export interface Sight {
-  foes: Foe[];
+export type Mate = Pick<Fighter, "slot" | "machine" | "x" | "y" | "z" | "st" | "grounded" | "yellow" | "boost" | "hp" | "target" | "order">;
+export interface View<F extends Shape = Shape> {
+  foes: F[];
   threats: Threat[];
+  mate: Mate | undefined;
   gauge: number;
+  red: boolean;
 }
+export type Sight = View<Foe>;
 
 export interface Gap {
   from: number;
@@ -49,6 +65,19 @@ export interface Gap {
 
 const HELPLESS: ReadonlySet<number> = new Set([ST.land, ST.stagger, ST.stun, ST.recoil, ST.slide]);
 const LINGER = 8;
+
+const B = SYSTEM.boost;
+function burnOf(f: Fighter): number {
+  switch (f.st) {
+    case ST.dash: return f.sf === 1 ? dashCost(f) : f.sf > B.cruiseStart ? B.cruisePerFrame : 0;
+    case ST.step: return f.sf === 1 ? B.step : 0;
+    case ST.rise: return SYSTEM.boostMax / B.riseFrames;
+    case ST.act: return f.mk ? B.meleeRushDrain : B.stopActionDrain;
+    case ST.morph: return spec(f).morph!.drain;
+    case ST.ground: case ST.land: case ST.down: case ST.getUp: case ST.enter: return -SYSTEM.boostMax;
+    default: return 0;
+  }
+}
 
 function busyFor(f: Fighter): number {
   if (f.st !== ST.act) return f.sd - f.sf;
@@ -79,31 +108,35 @@ function hornOf(w: World, q: Assist): Blade {
   return { due, past: due + b.active, r: b.reach };
 }
 
-export function look(w: World, me: Fighter): Sight {
-  const foes: Foe[] = [];
+const mateOf = ({ slot, machine, x, y, z, st, grounded, yellow, boost, hp, target, order }: Fighter): Mate => ({ slot, machine, x, y, z, st, grounded, yellow, boost, hp, target, order });
+
+export function look(w: World, me: Fighter): View {
+  const foes: Shape[] = [];
   const threats: Threat[] = [];
+  const mate = allyOf(w, me);
   for (const f of w.fighters) {
     if (f.team === me.team) continue;
+    const doing = meleeOf(f)?.id ?? f.act?.id ?? "";
     const swinging = f.st === ST.act && (f.mk !== "" || f.act?.weapon === "melee");
     const angle = facingError(f, me.x, me.z);
     const shield = shielded(f, angle);
     foes.push({
-      slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, left: busyFor(f), rush: swinging ? 1 : 0,
+      slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, sf: f.sf, doing, left: busyFor(f), rush: swinging ? 1 : 0,
       out: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, target: aimedAt(f), lock: spec(f).lock, climb: climbOf(spec(f), f.mode),
-      wall: shield || walled(f, angle), trap: shield || braced(f), slip: f.act?.evade ? Math.max(0, f.act.evade.to - f.af) : 0,
-      skims: f.skips > 0,
+      wall: shield || walled(f, angle), trap: shield || braced(f), slip: f.act?.evade?.to ?? 0,
+      skims: f.skips > 0, burn: burnOf(f) / SYSTEM.boostMax,
     });
-    if (swinging) threats.push({ id: -1 - f.slot, kind: "rush", target: aimedAt(f), x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, ...bladeOf(w, f) });
+    if (swinging) threats.push({ id: -1 - f.slot, by: f.slot, source: doing, kind: "rush", target: aimedAt(f), x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, home: 0, since: 0, ...bladeOf(w, f) });
   }
   for (const s of w.shots) {
     const k = s.spec.kind;
     if (s.team === me.team || k === "drone" || k === "wall" || k === "fog" || k === "pool") continue;
-    threats.push({ id: s.id, kind: k === "mine" ? "mine" : k === "laser" ? "beam" : "shot", target: s.target, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, r: reachOf(s), due: 0, past: 0 });
+    threats.push({ id: s.id, by: s.owner, source: s.source, kind: k === "mine" ? "mine" : k === "laser" ? "beam" : "shot", target: s.target, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, r: reachOf(s), home: s.track ? s.spec.home : 0, due: 0, past: 0, since: 0 });
   }
   for (const q of w.assists) {
-    if (q.team !== me.team && q.spec.style === "rush" && q.state === "work") threats.push({ id: q.id, kind: "rush", target: q.target, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, ...hornOf(w, q) });
+    if (q.team !== me.team && q.spec.style === "rush" && q.state === "work") threats.push({ id: q.id, by: q.owner, source: q.source, kind: "rush", target: q.target, x: q.x, y: q.y, z: q.z, vx: q.vx, vy: q.vy, vz: q.vz, home: 0, since: 0, ...hornOf(w, q) });
   }
-  return { foes, threats, gauge: w.gauge[(1 - me.team) as 0 | 1] };
+  return { foes, threats, mate: mate && mateOf(mate), gauge: w.gauge[(1 - me.team) as 0 | 1], red: lockState(w, me).red };
 }
 
 export interface Life {
@@ -149,22 +182,21 @@ export function landsIn(w: World, f: Foe): number {
   return n;
 }
 
-export function gapOf(w: World, f: Foe, lag: number, me: number): Gap | null {
+export function gapOf(w: World, f: Foe, me: number): Gap | null {
   if (f.out) return null;
-  if (HELPLESS.has(f.st)) return f.left - lag > 1 ? { from: 0, to: f.left - lag, soft: false } : null;
+  if (HELPLESS.has(f.st)) return f.left > 1 ? { from: 0, to: f.left, soft: false } : null;
   if (f.st === ST.act) {
-    if (f.rush && f.target !== me) return { from: 0, to: Math.max(26, f.left - lag), soft: false };
-    return f.left - lag > 6 ? { from: Math.max(0, f.slip - lag), to: f.left - lag, soft: false } : null;
+    if (f.rush && f.target !== me) return { from: 0, to: Math.max(26, f.left), soft: false };
+    return f.left > 6 ? { from: f.slip, to: f.left, soft: false } : null;
   }
   if (f.st === ST.knock) return { from: 0, to: 18, soft: false };
   if (f.st !== ST.fall && f.st !== ST.dashEnd && f.st !== ST.stepEnd && f.st !== ST.ukemi) return null;
   if (f.st !== ST.ukemi && (f.vy > 0.1 || f.skims)) return null;
-  const at = landsIn(w, f) - lag;
-  const to = at + SYSTEM.landing.base + 4;
-  return to > 2 ? { from: Math.max(0, at), to, soft: true } : null;
+  const at = landsIn(w, f);
+  return { from: at, to: at + SYSTEM.landing.base + 4, soft: true };
 }
 
-export function miss(t: Threat, me: Fighter, lag: number): { at: number; off: number; dx: number; dz: number } {
+export function miss(t: Threat, me: Fighter): { at: number; off: number; dx: number; dz: number } {
   const cy = me.y + SYSTEM.body.center;
   if (t.kind === "beam") {
     const l = Math.max(0.01, len3(t.vx, t.vy, t.vz));
@@ -174,22 +206,20 @@ export function miss(t: Threat, me: Fighter, lag: number): { at: number; off: nu
     const dz = t.z + (t.vz / l) * along - me.z;
     return { at: along > 0 ? 0 : -99, off: len3(dx, dy, dz) - t.r, dx, dz };
   }
-  const x = t.x + t.vx * lag;
-  const y = t.y + t.vy * lag;
-  const z = t.z + t.vz * lag;
   const v2 = t.vx * t.vx + t.vy * t.vy + t.vz * t.vz || 1;
-  const at = ((me.x - x) * t.vx + (cy - y) * t.vy + (me.z - z) * t.vz) / v2;
-  const dx = x + t.vx * at - me.x - me.vx * at;
-  const dy = y + t.vy * at - cy - me.vy * at;
-  const dz = z + t.vz * at - me.z - me.vz * at;
-  return { at, off: len3(dx, dy, dz) - t.r, dx, dz };
+  const at = ((me.x - t.x) * t.vx + (cy - t.y) * t.vy + (me.z - t.z) * t.vz) / v2;
+  const dx = t.x + t.vx * at - me.x - me.vx * at;
+  const dy = t.y + t.vy * at - cy - me.vy * at;
+  const dz = t.z + t.vz * at - me.z - me.vz * at;
+  const bend = 0.5 * Math.sqrt(v2) * t.home * at * at;
+  return { at, off: Math.max(0, len3(dx, dy, dz) - bend) - t.r, dx, dz };
 }
 
-export function pressed(sight: Sight, slot: number, x: number, z: number, lag: number, rush = true): boolean {
+export function pressed(sight: Sight, slot: number, x: number, z: number, rush = true): boolean {
   return sight.threats.some((t) => {
     if (t.target !== slot || t.kind === "mine" || (t.kind === "rush" && !rush)) return false;
-    const dx = x - t.x - t.vx * lag;
-    const dz = z - t.z - t.vz * lag;
+    const dx = x - t.x;
+    const dz = z - t.z;
     if (t.kind === "rush") return len2(dx, dz) < 70;
     return len2(dx, dz) < 120 && dx * t.vx + dz * t.vz > 0;
   });
