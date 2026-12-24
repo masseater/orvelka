@@ -1,6 +1,6 @@
 import { Bone, Matrix4, Quaternion, Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
-import { CELL, CLUMP, type Shell, VEIL, shellsOf } from "../mech/shells.ts";
+import { CELL, CLUMP, DENT, type Shell, VEIL, shellsOf } from "../mech/shells.ts";
 
 function sample(s: Shell, x: number, y: number, z: number, out: Vector3): number {
   const [nx, ny, nz] = s.size;
@@ -233,8 +233,8 @@ export class Clearance {
     const nx = b.size[0], ny = b.size[1];
     const lx = b.lo.x, ly = b.lo.y, lz = b.lo.z;
     const hx = lx + nx * CELL, hy = ly + ny * CELL, hz = lz + b.size[2] * CELL;
-    const s = a.points, clumps = a.clumps, least = b.least;
-    const rim = b.veil.rim, dim = b.veil.least, vx = b.veil.size[0], vy = b.veil.size[1];
+    const s = a.points, clumps = a.clumps, dents = b.dents;
+    const rim = b.veil.rim, dim = b.veil.dents, vx = b.veil.size[0], vy = b.veil.size[1];
     const wide = m.getMaxScaleOnAxis();
     const all = a.radius * wide + CLUMP.slack;
     const ax = e0 * a.mid.x + e4 * a.mid.y + e8 * a.mid.z + e12;
@@ -250,7 +250,7 @@ export class Clearance {
       const my = e1 * cx + e5 * cy + e9 * cz + e13;
       const mz = e2 * cx + e6 * cy + e10 * cz + e14;
       if (mx + r < lx || mx - r > hx || my + r < ly || my - r > hy || mz + r < lz || mz - r > hz
-        || (snug && -dim[(((mx - lx) / CELL + rim) / VEIL | 0) + vx * ((((my - ly) / CELL + rim) / VEIL | 0) + vy * (((mz - lz) / CELL + rim) / VEIL | 0))]! <= deep)) {
+        || (snug && dim[(((mx - lx) / CELL + rim) / VEIL | 0) + vx * ((((my - ly) / CELL + rim) / VEIL | 0) + vy * (((mz - lz) / CELL + rim) / VEIL | 0))]! * DENT <= deep)) {
         i = end;
         continue;
       }
@@ -263,7 +263,7 @@ export class Clearance {
         const pz = e2 * x + e6 * y + e10 * z + e14;
         if (pz < lz || pz > hz) continue;
         const cell = ((px - lx) / CELL | 0) + nx * (((py - ly) / CELL | 0) + ny * ((pz - lz) / CELL | 0));
-        if (-least[cell]! <= deep) continue;
+        if (dents[cell]! * DENT <= deep) continue;
         const d = -sample(b, px, py, pz, this.g);
         if (d <= deep) continue;
         deep = d;
@@ -335,13 +335,17 @@ export class Clearance {
     } else if (move.length() > t.limit) move.setLength(t.limit);
   }
 
-  private recall(root: Bone, floor: number, firm: boolean): void {
+  private note(): void {
     for (const x of this.fixes) {
       x.rest.copy(x.bone.quaternion);
       x.place.copy(x.bone.position);
     }
-    root.updateMatrixWorld(true);
     for (const { fix, level } of this.hands) fix.bone.getWorldQuaternion(level);
+  }
+
+  private recall(root: Bone, floor: number, firm: boolean): void {
+    this.note();
+    root.updateMatrixWorld(true);
     for (const x of this.fixes) {
       const big = sizeOf(x) > FREE;
       if (!big) {
@@ -490,6 +494,15 @@ export class Clearance {
       if (!moved) break;
     }
     this.lift(floor);
+    this.show();
+  }
+
+  coast(): void {
+    this.note();
+    this.show();
+  }
+
+  private show(): void {
     for (const x of this.fixes) {
       const gap = x.shown.angleTo(x.turn);
       const slow = x.calm > 0 && x.calm-- > 0;

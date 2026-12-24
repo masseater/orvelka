@@ -181,8 +181,8 @@ export class Match {
     const { solo } = this;
     const most = Math.min(devicePixelRatio, Math.max(1, 1440 / H));
     const wide = this.huds.reduce((n, _, i) => n + (solo < 0 || solo === i ? this.wide(i) : 0), 0);
-    const ratio = most * (this.save.settings.scale || this.fit.scale(wide * H * most * most));
-    const key = `${innerWidth}x${H}x${ratio}x${solo}`;
+    const scale = bench ? 1 : this.save.settings.scale || this.fit.scale(wide * H * most * most);
+    const key = `${innerWidth}x${H}x${most * scale}x${solo}`;
     if (key === this.size) return;
     this.size = key;
     this.view.viewers.forEach((v, i) => {
@@ -192,9 +192,10 @@ export class Match {
         this.renderer.setPixelRatio(1);
         this.renderer.setSize(2560, 1440, false);
       } else {
-        this.renderer.setPixelRatio(ratio);
+        this.renderer.setPixelRatio(most * scale);
         this.renderer.setSize(w, H, false);
       }
+      v.pipe.scale = scale;
       const c = v.target!.domElement as HTMLCanvasElement;
       c.className = "world";
       const css = `left:${solo < 0 ? i * (w + 4) : 0}px;width:${w}px;height:${H}px${solo < 0 || solo === i ? "" : ";display:none"}`;

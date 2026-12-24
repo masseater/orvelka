@@ -151,6 +151,7 @@ export class Motion {
   scrape = 0;
   deed: Deed | null = null;
   show: Playing | null = null;
+  remote = false;
   foot: Footing = "plant";
   folded = 0;
   readonly helm: Helm | null;
@@ -240,8 +241,10 @@ export class Motion {
   private curl = 0;
   private grounded = true;
   private born = false;
+  private idle: boolean;
 
   constructor(readonly rig: MechRig, seed = 0) {
+    this.idle = seed % 2 === 1;
     this.style = styleOf(rig.model.id, rig.model.bones);
     this.body = new Body(rig, this.style);
     this.helm = rig.model.craft ? new Helm(rig.model, this.style.heavy) : null;
@@ -882,7 +885,9 @@ export class Motion {
       const lying = Math.abs(p.tumble) > FALLEN;
       if (lying) root.updateWorldMatrix(true, true);
       this.drape.lay(ground, new Vector3(0, -1, 0).transformDirection(root.matrixWorld).multiply(FLAT).normalize(), lying);
-      this.clear.solve(root, ground - sunk, this.firm);
+      this.idle = this.remote && !jumped && !this.idle;
+      if (this.idle) this.clear.coast();
+      else this.clear.solve(root, ground - sunk, this.firm);
       away?.scale.setScalar(size);
       this.floats?.ghost(1);
       this.clasp(true);

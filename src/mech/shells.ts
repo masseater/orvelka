@@ -6,6 +6,7 @@ const PAD = 2;
 const SPREAD = 0.5;
 export const CLUMP = { most: 16, wide: 0.9, slack: 1e-3, step: 5 };
 export const VEIL = 2;
+export const DENT = 1 / 32;
 const WEAVE = 0.5;
 
 type Spot = [x: number, y: number, z: number];
@@ -16,7 +17,7 @@ export interface Shell {
   lo: Vector3Like;
   size: [number, number, number];
   sd: Float32Array;
-  least: Float32Array;
+  dents: Uint8Array;
   veil: Veil;
   mid: Vector3Like;
   radius: number;
@@ -24,7 +25,7 @@ export interface Shell {
 interface Veil {
   rim: number;
   size: [number, number, number];
-  least: Float32Array;
+  dents: Uint8Array;
 }
 export type Shells = Map<string, Shell>;
 
@@ -82,7 +83,7 @@ function shellOf(model: MechModel, bone: string, rest: Vector3): Shell | null {
   for (const f of faces) if (f.length) carve(f, lo, size, sd);
   const points = new Float32Array(woven([...kept.values()], lo).flat());
   const least = leastOf(size, sd);
-  return { points, clumps: clumpsOf(points), lo, size, sd, least, veil: veilOf(size, least), mid, radius };
+  return { points, clumps: clumpsOf(points), lo, size, sd, dents: dentsOf(least), veil: veilOf(size, least), mid, radius };
 }
 
 function woven(list: Spot[], lo: Vector3): Spot[] {
@@ -124,6 +125,8 @@ function leastOf([nx, ny, nz]: Shell["size"], sd: Float32Array): Float32Array {
   return out;
 }
 
+const dentsOf = (least: Float32Array): Uint8Array => Uint8Array.from(least, (d) => Math.min(255, Math.ceil(Math.max(0, -d) / DENT)));
+
 function veilOf(size: Shell["size"], least: Float32Array): Veil {
   const rim = Math.ceil((CLUMP.wide + CLUMP.slack) / CELL);
   let from = least;
@@ -145,7 +148,7 @@ function veilOf(size: Shell["size"], least: Float32Array): Veil {
     from = out;
     now = next;
   }
-  return { rim, size: now, least: from };
+  return { rim, size: now, dents: dentsOf(from) };
 }
 
 function reach(f: Float32Array, t: number, px: number, py: number, pz: number): number {

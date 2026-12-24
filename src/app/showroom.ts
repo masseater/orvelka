@@ -235,7 +235,9 @@ export class Showroom {
   private fill(w: number, h: number): void {
     const c = this.renderer.domElement;
     const most = Math.min(devicePixelRatio, 2);
-    const ratio = most * (this.save.settings.scale || this.fit.scale(w * h * most * most));
+    const scale = this.save.settings.scale || this.fit.scale(w * h * most * most);
+    const ratio = most * scale;
+    this.place!.pipe.scale = scale;
     if (c.width === Math.floor(w * ratio) && c.height === Math.floor(h * ratio)) return;
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);

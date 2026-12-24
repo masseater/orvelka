@@ -2,25 +2,36 @@ import type { BufferGeometry } from "three/webgpu";
 import { type Slab, block, buffersOf, slab } from "../mech/slab.ts";
 import type { Stage } from "../sim/stage.ts";
 import type { Span } from "./glass.ts";
+import { GRAIN, divide, lean, thin } from "./plots.ts";
 import { buildGround, buildStage } from "./stagebuild.ts";
 
 interface Of<T> {
   near: T;
+  low: T;
   far: T;
   ground: T;
 }
-interface Hosts {
+interface Spans {
   hosts: Span[];
+  plots: { near: Span[]; low: Span[]; far: Span[] };
 }
-export type Rock = Of<BufferGeometry> & Hosts;
-export type Slabs = Of<Slab> & Hosts;
+export type Rock = Of<BufferGeometry> & Spans;
+export type Slabs = Of<Slab> & Spans;
 
-const each = <A, B>(from: Of<A>, f: (a: A) => B): Of<B> => ({ near: f(from.near), far: f(from.far), ground: f(from.ground) });
+const HORIZON = 900;
 
-export const cut = (stage: Stage): Rock => ({ ...buildStage(stage), ground: buildGround(stage) });
+const each = <A, B>(from: Of<A>, f: (a: A) => B): Of<B> => ({ near: f(from.near), low: f(from.low), far: f(from.far), ground: f(from.ground) });
 
-export const pack = (rock: Rock): Slabs => ({ ...each(rock, slab), hosts: rock.hosts });
+export function cut(stage: Stage): Rock {
+  const { near, far, hosts } = buildStage(stage);
+  const inner = divide(near, hosts, stage.half);
+  const outer = divide(far, [], HORIZON);
+  const [low, horizon] = [thin(near, inner.plots, GRAIN.low), thin(far, outer.plots, GRAIN.far)];
+  return { near: lean(near), low: lean(low.shape), far: lean(horizon.shape), ground: buildGround(stage), hosts: inner.hosts, plots: { near: inner.plots, low: low.plots, far: horizon.plots } };
+}
 
-export const unpack = (slabs: Slabs): Rock => ({ ...each(slabs, block), hosts: slabs.hosts });
+export const pack = ({ hosts, plots, ...rock }: Rock): Slabs => ({ ...each(rock, slab), hosts, plots });
 
-export const buffers = (s: Slabs): ArrayBuffer[] => buffersOf([s.near, s.far, s.ground]);
+export const unpack = ({ hosts, plots, ...slabs }: Slabs): Rock => ({ ...each(slabs, block), hosts, plots });
+
+export const buffers = (s: Slabs): ArrayBuffer[] => buffersOf([s.near, s.low, s.far, s.ground]);

@@ -1,5 +1,6 @@
 import { type CanvasTarget, InstancedMesh, type Light, type Mesh, type Object3D, type WebGPURenderer } from "three/webgpu";
 import type { ViewPipeline } from "./pipeline.ts";
+import { Plots } from "./plots.ts";
 
 export interface Angle {
   target: CanvasTarget | null;
@@ -16,6 +17,10 @@ function bare<T>(scene: Object3D, run: () => T): T {
     undo.push(() => Object.assign(o, { visible, frustumCulled }));
     o.visible = true;
     o.frustumCulled = false;
+    if (o instanceof Plots) {
+      o.autoUpdate = false;
+      undo.push(() => (o.autoUpdate = true));
+    }
     let hidden = under || !visible;
     if (o instanceof InstancedMesh && !o.count) {
       hidden = true;

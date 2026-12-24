@@ -13,6 +13,7 @@ import { Helpers } from "./helpers.ts";
 import { Insert } from "./insert.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
 import { prepare, rehearse } from "./rehearse.ts";
+import { isClose } from "./rig.ts";
 import { LOOKS } from "./stagebuild.ts";
 import { Staging } from "./staging.ts";
 import { Verge } from "./verge.ts";
@@ -161,6 +162,7 @@ export class BattleView {
     for (const f of w.fighters) {
       const a = this.actors.find((q) => q.slot === f.slot)!;
       a.motion.show = staging.show(f.slot);
+      a.motion.remote = !this.viewers.some((v) => v.slot === f.slot || isClose(v.follow.camera, a.at));
       a.tick(w, f, other);
     }
     haul(w, this.actors);
@@ -287,7 +289,7 @@ export class BattleView {
 
   async grade(quality: Quality): Promise<void> {
     const turn = ++this.graded;
-    const fresh = this.viewers.map((v) => createPipeline(this.renderer, this.arena.scene, v.follow.camera, quality, v.marks, v.insert));
+    const fresh = this.viewers.map((v) => Object.assign(createPipeline(this.renderer, this.arena.scene, v.follow.camera, quality, v.marks, v.insert), { scale: v.pipe.scale }));
     await prepare(this.arena.scene, fresh);
     if (turn !== this.graded) return fresh.forEach((p) => p.dispose());
     this.arena.shade(SHADOW[quality]);

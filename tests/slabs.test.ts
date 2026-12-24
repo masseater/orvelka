@@ -3,7 +3,7 @@ import { STAGES } from "../src/sim/stage.ts";
 import { buffers, cut, pack, unpack } from "../src/view/slabs.ts";
 import { buildGround } from "../src/view/stagebuild.ts";
 
-const PARTS = ["near", "far", "ground"] as const;
+const PARTS = ["near", "low", "far", "ground"] as const;
 
 test("別の処理から受け取ったステージの形は、その場で組んだものと同じ", () => {
   const rock = cut(STAGES[2]!);
@@ -20,7 +20,7 @@ test("別の処理から受け取ったステージの形は、その場で組�
     }
     expect(got[k].boundingSphere!.radius).toBe(radius);
   }
-  expect(got.hosts).toEqual(want.hosts);
+  expect([got.hosts, got.plots]).toEqual([want.hosts, want.plots]);
 }, 30000);
 
 test("地面の高さの計算で、起動と出撃を待たせない", () => {

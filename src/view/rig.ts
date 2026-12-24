@@ -1,9 +1,10 @@
-import { Bone, type BufferGeometry, type Camera, LOD } from "three/webgpu";
+import { Bone, type BufferGeometry, type Camera, LOD, type Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
 import { refine } from "../mech/index.ts";
 import { uniform } from "three/tsl";
 import { HAZY, pierce } from "./air.ts";
 import { ghostMaterial, stamped } from "./contour.ts";
+import { density } from "./density.ts";
 import { Jointed, Joints, joint } from "./joint.ts";
 import { type MechUniforms, mechMaterial, prismatic } from "./material.ts";
 import type { F1 } from "./node.ts";
@@ -22,6 +23,8 @@ const CAST = 1;
 const NEAR = 19;
 const FAR = 9;
 const SLACK = 1.12;
+
+export const isClose = (camera: Camera, at: Vector3): boolean => density(camera) > NEAR * camera.position.distanceTo(at);
 
 class Sight extends LOD {
   private rank = 2;
@@ -42,7 +45,7 @@ class Sight extends LOD {
 
   override update(camera: Camera): void {
     const e = camera.matrixWorld.elements, m = this.mesh.matrixWorld.elements;
-    const scale = (720 * camera.projectionMatrix.elements[5]!) / Math.max(1, Math.hypot(e[12]! - m[12]!, e[13]! - m[13]! - 9, e[14]! - m[14]!));
+    const scale = density(camera) / Math.max(1, Math.hypot(e[12]! - m[12]!, e[13]! - m[13]! - 9, e[14]! - m[14]!));
     const want = (k: number): number => (scale * k > NEAR ? 2 : scale * k > FAR ? 1 : 0);
     if (want(SLACK) < this.rank) this.rank = want(SLACK);
     else if (want(1 / SLACK) > this.rank) this.rank = want(1 / SLACK);

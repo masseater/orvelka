@@ -14,7 +14,7 @@ export async function crate(file: Uint8Array): Promise<Sent<Crate>> {
   const model = await unpack(file);
   const levels = model.levels.map(slab), solid = slab(model.solid), shells = shellsOf(model);
   const { geometry: _, ...rest } = model;
-  const tables = [...shells.values()].flatMap((s) => [s.points, s.clumps, s.sd, s.least, s.veil.least].map((a) => a.buffer as ArrayBuffer));
+  const tables = [...shells.values()].flatMap((s) => [s.points, s.clumps, s.sd, s.dents, s.veil.dents].map((a) => a.buffer as ArrayBuffer));
   return { sent: { ...rest, levels, solid, shells }, transfer: [...buffersOf([...levels, solid]), ...tables] };
 }
 

@@ -52,17 +52,17 @@ export function spanOf(g: BufferGeometry, host: number, start: number, count: nu
   return { host, start, count, at: v.copy(lo).add(hi).multiplyScalar(0.5).toArray(), r: lo.distanceTo(hi) / 2 };
 }
 
-const cuts = new WeakMap<BufferGeometry, BufferGeometry[]>();
+const cuts = new WeakMap<readonly Span[], BufferGeometry[]>();
 
-function panesOf(shape: BufferGeometry, spans: readonly Span[]): BufferGeometry[] {
-  const found = cuts.get(shape) ?? spans.map(({ start, count, at, r }) => {
+export function sharesOf(shape: BufferGeometry, spans: readonly Span[]): BufferGeometry[] {
+  const found = cuts.get(spans) ?? spans.map(({ start, count, at, r }) => {
     const g = new BufferGeometry().setIndex(shape.getIndex());
     for (const [name, a] of Object.entries(shape.attributes)) g.setAttribute(name, a);
     g.setDrawRange(start, count);
     g.boundingSphere = new Sphere(new Vector3(...at), r);
     return g;
   });
-  cuts.set(shape, found);
+  cuts.set(spans, found);
   return found;
 }
 
@@ -85,7 +85,7 @@ export class Glass {
 
   constructor(stage: Stage, shape: BufferGeometry, spans: readonly Span[], material: Material, private readonly state: Vector4[]) {
     const owner = hostsOf(stage);
-    const panes = panesOf(shape, spans);
+    const panes = sharesOf(shape, spans);
     this.hosts = spans.map((span, k) => {
       const mesh = new Mesh(panes[k], material);
       mesh.receiveShadow = true;

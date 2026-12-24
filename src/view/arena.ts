@@ -7,10 +7,11 @@ import { propMaterial, soilMaterial } from "./ground.ts";
 import { Lamps } from "./lamps.ts";
 import { loam } from "./loam.ts";
 import { environment, fill, skyDome } from "./sky.ts";
+import { Plots, lean } from "./plots.ts";
 import { release } from "./release.ts";
 import { rockOf } from "./quarry.ts";
 import { LOOKS, linear } from "./stagebuild.ts";
-import { MOVES, STANDS, Sun } from "./sun.ts";
+import { MOVES, Sun } from "./sun.ts";
 
 export async function createRenderer(antialias = false, forceWebGL = false): Promise<WebGPURenderer> {
   const r = new WebGPURenderer({ antialias, forceWebGL, powerPreference: "high-performance" });
@@ -50,23 +51,20 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   const { shade } = look;
   const day = new Daylight(look.sky, env.texture, AMBIENCE, sun, lamps.flashes, shade);
   const { solid, glass: pane, focus, melt, hosts } = propMaterial(linear(look.dust), shade, day, stage.solids.length);
-  const props = new Mesh(rock.near, solid);
-  const distant = new Mesh(rock.far, solid);
+  const props = new Plots(rock, solid);
   const glass = new Glass(stage, rock.near, rock.hosts, pane, hosts);
-  props.castShadow = props.receiveShadow = true;
-  props.layers.enable(STANDS);
   const { soil } = look;
   const paint = { ...soil, low: linear(soil.low), high: linear(soil.high), patch: linear(soil.patch), pool: linear(soil.pool) };
   const ground = new Mesh(rock.ground, soilMaterial(loam(renderer, soil.kind), paint, day));
   ground.receiveShadow = true;
-  scene.add(props, distant, ground, ...glass.meshes);
-  const kept = new Set<BufferGeometry>([rock.near, rock.far, rock.ground, ...glass.meshes.map((m) => m.geometry)]);
+  scene.add(props, ground, ...glass.meshes);
+  const kept = new Set<BufferGeometry>([...props.shapes, rock.ground, ...glass.meshes.map((m) => m.geometry)]);
   scene.add(...sun.parts, ...lamps.flashes, fill(look.sky));
   return {
     scene,
     lamps,
     stand(shape) {
-      const m = new Mesh(shape, solid);
+      const m = new Mesh(lean(shape), solid);
       m.castShadow = m.receiveShadow = true;
       m.layers.enable(MOVES);
       scene.add(m);
