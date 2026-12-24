@@ -155,14 +155,18 @@ export class Sheet {
     const on = t.closest<HTMLElement>("[data-on]")?.dataset["on"];
     if (on === "back") return this.menu.back();
     if (on === "ok") return this.menu.ok();
+    if (on === "more") return this.menu.peek();
     const i = this.index(e);
-    if (i >= 0 && !t.closest(".gauge, input")) this.menu.press(i, t.closest(".less") ? "less" : t.closest(".more") ? "more" : "row");
+    if (i < 0 || t.closest(".gauge, input")) return;
+    const part = t.closest(".less") ? "less" : t.closest(".more") ? "more" : "row";
+    if (part === "row" && this.panel.contains(t)) this.menu.hover(i);
+    else this.menu.press(i, part);
   }
 
   render(): void {
     const { menu } = this;
     const p = this.prompt();
-    const now = `${menu.version} ${p.kind}${p.ok}${p.back}${p.start}`;
+    const now = `${menu.version} ${p.kind}${p.ok}${p.back}${p.start}${p.more}`;
     if (now === this.drawn) return;
     this.drawn = now;
     const s = menu.spec;
@@ -198,7 +202,9 @@ export class Sheet {
     const relisted = put(this.fleet, table ? tableHtml(table) : "");
     this.fleet.style.setProperty("--n", String(table?.columns.length ?? 1));
     this.panel.className = `panel ${panel?.kind ?? ""}`;
-    if (put(this.panel, panel?.html ?? "") || relisted || fresh) fitPanel(this.panel, this.fleet);
+    const more = panel ? menu.more?.text : "";
+    const peek = more ? `<span class="peek" data-on="more"><kbd>${esc(p.more)}</kbd>${esc(more)}</span>` : "";
+    if (put(this.panel, `${panel?.html ?? ""}${peek}`) || relisted || fresh) fitPanel(this.panel, this.fleet);
     if (grown || fresh) fit(this.el, this.list, 0.8);
     if (fresh) this.span();
     this.items.forEach((li, i) => li.setAttribute("aria-selected", String(i === menu.at)));

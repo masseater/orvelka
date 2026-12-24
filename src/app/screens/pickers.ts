@@ -1,10 +1,11 @@
 import { STAGES } from "../../sim/stage.ts";
 import { BURSTS, CPU, MACHINES } from "../../tuning.ts";
-import { type KeyOf, anyPanel, armsPanel, burstPanel, keysPanel, levelPanel, namePanel, stagePanel, traitPanel } from "../../ui/panels.ts";
+import { type KeyOf, anyPanel, armsPanel, burstPanel, keysPanel, levelPanel, namePanel, stagePanel } from "../../ui/panels.ts";
 import { ACTIONS, ACTION_NAME, DEVICES, DEVICE_NAME, type DeviceId, isPad } from "../devices.ts";
 import { ANY, COSTS, ROSTER, type Seat, hand } from "../form.ts";
 import type { Panel, Row } from "../menu.ts";
 import type { App } from "./app.ts";
+import { dossier } from "./dossier.ts";
 
 export interface Choice {
   id: string;
@@ -36,7 +37,20 @@ export function machineRow(app: App, c: Choice, { seat, keys }: { seat?: Seat; k
   const open = (): boolean => !!app.menu.cell && app.menu.row?.id === c.id;
   const drawn = (): Seat | null => (c.at() === ANY && seat && !open() ? seat : null);
   const text = (i: number): string => `${MACHINES[i]!.kana} ${MACHINES[i]!.cost}`;
+  const settle = (v: number): void => {
+    if (seat) app.lots.choose(seat, v);
+  };
+  const pick = (v: number): void => {
+    c.set(v);
+    settle(v);
+  };
   return row(c, {
+    more: () => {
+      const k = drawn();
+      if (k ? !app.lots.still(k) : c.at() === ANY) return null;
+      const at = k ? app.lots.face(k) : c.at();
+      return { text: "機体の紹介", act: () => app.menu.open(dossier(app, { list: ROSTER, at, keys, ...(c.off ? {} : { pick }) })) };
+    },
     value: () => {
       const k = drawn();
       return k ? `? ${text(app.lots.face(k))}` : c.at() === ANY ? machineName(ANY) : text(c.at());
@@ -48,11 +62,11 @@ export function machineRow(app: App, c: Choice, { seat, keys }: { seat?: Seat; k
     panel: () => {
       const k = drawn();
       if (k) return drawnPanel(app, k, (i) => armsPanel(i, keys));
-      if (c.at() !== ANY) return open() ? traitPanel(c.at()) : armsPanel(c.at(), keys);
+      if (c.at() !== ANY) return armsPanel(c.at(), keys);
       return anyPanel(ROSTER.map(machineName), seat === "me" ? app.lots.gone.map(machineName) : []);
     },
     table: {
-      heads: [...COSTS.map(String), "?"], columns: [...COSTS.map((x) => ROSTER.filter((i) => MACHINES[i]!.cost === x)), [ANY]], name: machineName, at: c.at, pick: c.set, done: (v) => seat && app.lots.choose(seat, v), hit: () => {
+      heads: [...COSTS.map(String), "?"], columns: [...COSTS.map((x) => ROSTER.filter((i) => MACHINES[i]!.cost === x)), [ANY]], name: machineName, at: c.at, pick: c.set, done: settle, hit: () => {
         const k = drawn();
         return k && app.lots.face(k);
       },

@@ -1,0 +1,61 @@
+import type { Panel } from "../app/menu.ts";
+import { type ActionDef, MACHINES, machineIndex, trunk } from "../tuning.ts";
+import { type Arm, armsOf, kinsOf, opensAt } from "./links.ts";
+import { type KeyOf, type Press, esc, meters } from "./panels.ts";
+import { GOALS, PRESS, pressOf, termsOf } from "./plan.ts";
+import { figure, focusOn } from "./routes.ts";
+import "./dossier.css";
+
+const KEYS: Record<string, Press> = { main: "shot", melee: "melee", sub: "sub", spShot: "spShot", spMelee: "spMelee", chargeShot: "shot", chargeMelee: "melee" };
+
+const say = (name: string, help = ""): string => `<b>${name}</b>${help}`;
+const brief = (text = ""): string => text.replace(/^(変形中|覚醒中の一度きり|[^。]{1,5}のとき)。/, "");
+const section = (head: string, lines: readonly string[], more = ""): string => `<section><h2 class="draft">${head}</h2><ul${lines.length > 3 ? ' class="two"' : ""}>${lines.map((t) => `<li>${t}</li>`).join("")}</ul>${more}</section>`;
+
+function rivals(head: string, ids: readonly string[]): string {
+  const known = ids.map((id) => MACHINES[machineIndex(id)]!).filter((m) => !m.draft);
+  return known.length ? `<h3>${head}</h3><p>${known.map((m) => m.kana).join("、")}</p>` : "";
+}
+
+function movePart(machine: number, { cards, key, fork }: Arm, tap?: KeyOf): string {
+  const { modes } = MACHINES[machine]!;
+  const def = cards[0]!.def as ActionDef;
+  const base = fork?.press ?? trunk(key);
+  const form = (mode: number, label: string): string => {
+    const { name } = modes[Math.max(0, mode)]!;
+    return (mode > 0 || (mode === 0 && cards.length === 1)) && !label.startsWith(name) ? `${name} ` : "";
+  };
+  const helps = cards.map((c) => say(`${form(c.mode, c.def.label)}${c.def.label}`, brief(c.def.help)));
+  return `${section(`${PRESS[base]}${tap ? `<kbd>${esc(tap(KEYS[base]!))}</kbd>` : ""}`, helps)}<dl class="pace"><dt>発生</dt><dd>${opensAt(def, "fire")}F</dd><dt>全体</dt><dd>${def.total}F</dd></dl>`;
+}
+
+function forksPart(machine: number, arms: readonly Arm[]): string {
+  const all = [...arms, ...kinsOf(machine).kins.flatMap((k) => k.strings)].flatMap((a) => a.links.flatMap((l): [string, string][] => {
+    if (!l.fork || (l.exit !== "enter" && !a.key.startsWith("melee"))) return [];
+    return [[l.fork.to.id, say(`${termsOf(machine, a, l)} ${pressOf(l)}`.trim(), l.fork.to.help)]];
+  }));
+  return section("ハセイ", [...new Map(all).values()]);
+}
+
+function partOf(machine: number, at: number, tap?: KeyOf): string {
+  const { morph, character: { strong, weak, beats, fears } } = MACHINES[machine]!;
+  const arms = armsOf(machine);
+  const { arm, exit } = focusOn(arms, at);
+  if (arm) return movePart(machine, arm, tap);
+  if (exit === "leave" && morph) return section("ヘンケイ", Object.entries(morph.arms).map(([k, d]) => say(`${PRESS[k]} ${d.label}`, brief(d.help))));
+  if (exit === "enter") return forksPart(machine, arms);
+  return section("ツヨミ", strong, rivals("有利", beats)) + section("ヨワミ", weak, rivals("不利", fears));
+}
+
+export function entriesOf(machine: number): { id: string; label: string }[] {
+  return [{ id: "self", label: MACHINES[machine]!.kana }, ...armsOf(machine).map((a) => ({ id: a.key, label: a.cards[0]!.def.label })), ...GOALS.map((g) => ({ id: g.exit, label: g.name }))];
+}
+
+export function dossierPanel(machine: number, at = 0, tap?: KeyOf): Panel {
+  const m = MACHINES[machine]!;
+  const { label, help } = m.actions.super;
+  return {
+    kind: "dossier",
+    html: `<header><div><h1 class="draft" style="--n:${m.name.length}"><span data-i="0">${m.name}<small>${m.cost}</small></span><i class="less" data-i="${at}"></i><i class="more" data-i="${at}"></i></h1><p>${m.character.plan}</p></div><div><b>${m.kana}　${m.role}</b>${meters(machine)}</div><div><b><small>覚醒中 A+B+C</small>${label}</b><p>${brief(help)}</p></div></header>${figure(machine, at)}<div class="part">${partOf(machine, at, tap)}</div>`,
+  };
+}

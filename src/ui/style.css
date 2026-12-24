@@ -118,7 +118,7 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .sign { flex: none; width: 1.7em; height: 1.7em; fill: currentColor; stroke: currentColor; }
 .panel dt.by { justify-self: end; color: color-mix(in srgb, var(--gold) 72%, var(--ink)); }
 .panel dd { margin: 0; }
-@media (max-height: 760px) { .spec:not(.trait, .goal) dd { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1em; } }
+@media (max-height: 760px) { .spec:not(.goal) dd { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1em; } }
 .panel dd small { display: block; text-wrap: pretty; word-break: auto-phrase; font-size: 0.89em; color: var(--dim); }
 .panel[data-brief] { padding-block: calc(var(--u) * 3) calc(var(--u) * 1.6); }
 .panel[data-brief] dl { row-gap: calc(var(--u) * 0.5); margin-top: calc(var(--u) * 1); line-height: 1.33; }
@@ -135,9 +135,6 @@ kbd { font: 700 0.92em/1.4 var(--body); color: var(--ink); background: var(--sal
 .panel table th.on { background: var(--gold); color: var(--ink); }
 .panel dl.keys { grid-template-columns: auto auto auto auto; gap: calc(var(--u) * 0.7) calc(var(--u) * 1.2); font-size: calc(var(--u) * 1.75); }
 .panel dl.keys dt { color: var(--dim); }
-.trait dd p { margin-top: 0; }
-.trait dd p + p { margin-top: calc(var(--u) * 0.6); }
-.trait .creed { margin-top: calc(var(--u) * 1.8); color: var(--dim); }
 .panel.spec ul { list-style: none; padding: 0; margin-top: calc(var(--u) * 1); }
 .panel.spec ul li { padding: calc(var(--u) * 0.4) 0; color: var(--sea); }
 .panel.spec ul.flow { display: grid; grid-template-columns: 1fr 1fr; gap: 0 calc(var(--u) * 2); }

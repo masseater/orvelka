@@ -17,8 +17,8 @@ export const MARKS: Record<Mark, readonly Stroke[]> = {
 };
 export const LOCK = "M16 -26L28 0L16 26";
 
-export const strokesSvg = (kind: string, list: readonly Stroke[]): string =>
-  `<svg class="${kind}" viewBox="-19 -19 38 38" aria-hidden="true">${list.map((s) => `<path d="${s.d}" stroke-width="${s.line}" ${s.line ? "" : 'stroke="none"'} ${s.fill ? "" : 'fill="none"'} />`).join("")}</svg>`;
+export const pathsOf = (list: readonly Stroke[]): string => list.map((s) => `<path d="${s.d}" stroke-width="${s.line}" ${s.line ? "" : 'stroke="none"'} ${s.fill ? "" : 'fill="none"'} />`).join("");
+export const strokesSvg = (kind: string, list: readonly Stroke[]): string => `<svg class="${kind}" viewBox="-19 -19 38 38" aria-hidden="true">${pathsOf(list)}</svg>`;
 
 export const markSvg = (m: Mark | "lock"): string => (m === "lock"
   ? `<svg class="mark aim" viewBox="1 -31 40 62"><path d="${LOCK}" fill="none" stroke-width="5" /></svg>`

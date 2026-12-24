@@ -39,14 +39,14 @@ const BITS: Partial<Record<Action, number>> = {
 };
 
 export type Way = "up" | "down" | "left" | "right";
-export type Intent = Way | "ok" | "back" | "start";
+export type Intent = Way | "ok" | "back" | "start" | "more";
 export interface Cue {
   go: Intent;
   again: boolean;
 }
 
 const FIXED: Record<string, Intent> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right", Enter: "ok", NumpadEnter: "ok", Escape: "back", Backspace: "back" };
-const MEANS: Partial<Record<Action, Intent>> = { up: "up", down: "down", left: "left", right: "right", shot: "ok", jump: "ok", melee: "back", pause: "back" };
+const MEANS: Partial<Record<Action, Intent>> = { up: "up", down: "down", left: "left", right: "right", shot: "ok", jump: "ok", melee: "back", pause: "back", search: "more" };
 const FIRST = 380;
 const EACH = 80;
 
@@ -154,6 +154,7 @@ export interface Prompt {
   ok: string;
   back: string;
   start: string;
+  more: string;
 }
 
 export class Devices {
@@ -319,7 +320,7 @@ export class Devices {
         this.touch();
         const swap = makeOf(pad.id, pad.mapping) === "nintendo";
         for (const c of hits) {
-          const go: Intent | null = c === (swap ? "b1" : "b0") ? "ok" : c === (swap ? "b0" : "b1") ? "back" : c === "b9" ? "start" : null;
+          const go: Intent | null = c === (swap ? "b1" : "b0") ? "ok" : c === (swap ? "b0" : "b1") ? "back" : c === "b9" ? "start" : c === "b3" ? "more" : null;
           if (go) cues.push({ go, again: false });
         }
       }
@@ -500,10 +501,10 @@ export class Devices {
   }
 
   prompt(): Prompt {
-    if (this.lastKind === "keys") return { kind: "keys", move: "↑↓", side: "←→", ok: "Enter", back: "Esc", start: "" };
+    if (this.lastKind === "keys") return { kind: "keys", move: "↑↓", side: "←→", ok: "Enter", back: "Esc", start: "", more: this.label("keysA", "search") };
     const p = this.pads.get(this.lastPad)?.pad;
     const make = p ? makeOf(p.id, p.mapping) : "xbox";
     const [ok, back] = make === "nintendo" ? ["b1", "b0"] : ["b0", "b1"];
-    return { kind: "pad", move: "↑↓", side: "←→", ok: buttonName(ok, make), back: buttonName(back, make), start: buttonName("b9", make) };
+    return { kind: "pad", move: "↑↓", side: "←→", ok: buttonName(ok, make), back: buttonName(back, make), start: buttonName("b9", make), more: buttonName("b3", make) };
   }
 }

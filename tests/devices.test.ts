@@ -97,10 +97,12 @@ describe("メニューでのキーの意味", () => {
     expect(tap("KeyJ")).toEqual(["up"]);
   });
 
-  it("射撃とジャンプで決定、格闘で戻る", () => {
+  it("射撃とジャンプで決定、格闘で戻り、サーチで詳しく見る", () => {
     expect(tap("KeyJ")).toEqual(["ok"]);
     expect(tap("Space")).toEqual(["ok"]);
     expect(tap("KeyK")).toEqual(["back"]);
+    expect(tap("KeyL")).toEqual(["more"]);
+    expect(d.prompt().more).toBe("L");
     expect(tap("KeyG")).toEqual([]);
   });
 
@@ -209,12 +211,13 @@ describe("文字を打つ", () => {
 });
 
 describe("パッド", () => {
-  it("下のボタンで決定、右のボタンで戻る。任天堂のパッドは A で決定、B で戻る", () => {
+  it("下のボタンで決定、右のボタンで戻り、上のボタンで詳しく見る。任天堂のパッドは A で決定、B で戻る", () => {
     desk.plug(0);
     expect(push(0, 0)).toEqual(["ok"]);
     expect(push(0, 1)).toEqual(["back"]);
+    expect(push(0, 3)).toEqual(["more"]);
     expect(push(0, 9)).toEqual(["start"]);
-    expect(d.prompt()).toMatchObject({ kind: "pad", ok: "A", back: "B" });
+    expect(d.prompt()).toMatchObject({ kind: "pad", ok: "A", back: "B", more: "Y" });
     desk.plug(1, "Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)");
     expect(push(1, 1)).toEqual(["ok"]);
     expect(d.prompt()).toMatchObject({ ok: "A", back: "B" });

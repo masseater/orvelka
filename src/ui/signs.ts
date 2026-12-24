@@ -1,6 +1,6 @@
 import { type ActionDef, type Look, type MeleeDef, isMelee } from "../tuning.ts";
 import type { Brush } from "./brush.ts";
-import { MARKS, type Mark, type Stroke, strokesSvg } from "./marks.ts";
+import { MARKS, type Mark, type Stroke, pathsOf, strokesSvg } from "./marks.ts";
 import { INK, alpha } from "./palette.ts";
 
 export type Sign = Look | "assist" | "swap" | "shield" | "counter" | "aid" | "tow" | "slash" | "ram" | "leap" | "dodge";
@@ -63,7 +63,9 @@ export function signOf(a: ActionDef): Sign {
   return a.glide ? "leap" : "beam";
 }
 
-export const signSvg = (d: ActionDef | MeleeDef): string => strokesSvg("sign", SIGNS[isMelee(d) ? "slash" : signOf(d)]);
+const strokesFor = (d: ActionDef | MeleeDef): readonly Stroke[] => SIGNS[isMelee(d) ? "slash" : signOf(d)];
+export const signSvg = (d: ActionDef | MeleeDef): string => strokesSvg("sign", strokesFor(d));
+export const signPaths = (d: ActionDef | MeleeDef): string => pathsOf(strokesFor(d));
 
 const PATHS = new Map<string, Path2D>();
 export function trace(g: CanvasRenderingContext2D, list: readonly Stroke[], x: number, y: number, k: number, color: string): void {

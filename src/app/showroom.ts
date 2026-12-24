@@ -51,6 +51,7 @@ export interface Vantage {
   shift: number;
   rise: number;
   near: number;
+  far?: number;
 }
 
 const FADE = 130;
@@ -227,7 +228,7 @@ export class Showroom {
   private framing(w: number, h: number): Vantage {
     if (!this.edge) return this.vantage;
     const room = (w - this.edge) / h;
-    return room < SLIM ? { shift: 0.1, rise: 0, near: 62 } : { shift: this.edge / w / 2, rise: -0.05, near: Math.min(130, Math.max(62, 46 / room)) };
+    return room < SLIM ? { shift: 0.1, rise: 0, near: 62 } : { shift: this.edge / w / 2, rise: -0.05, near: Math.min(this.vantage.far ?? 130, Math.max(62, 46 / room)) };
   }
 
   private fill(w: number, h: number): void {

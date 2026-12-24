@@ -7,6 +7,7 @@ import { differs } from "./rerun.mjs";
 const only = process.argv[2]?.split(",");
 const SIZES = (process.argv[3] ?? "1280x595,1280x720,1024x768,1920x950,820x1100").split(",").map((s) => s.split("x").map(Number));
 const KEY = "orvelka.save.v1";
+const BROAD = '"IPAGothic"';
 const MECH = /\.bin$/;
 const browser = await launch();
 const textOf = async (page, act) => {
@@ -104,6 +105,28 @@ const audit = () => {
     if (b && v?.textContent && text(b).right > box(v).left + 1) bad.push(`名前と値が重なる ${name(li)}`);
     if (b && text(b).height > parseFloat(getComputedStyle(b).fontSize) * 2.2) bad.push(`行が折れる ${name(li)}`);
   }
+  const chart = panel.querySelector(".routes");
+  if (chart) {
+    const glyphs = (e) => {
+      const { left, right, top, bottom } = box(e);
+      const half = parseFloat(getComputedStyle(e).fontSize) * e.getScreenCTM().a;
+      if (half < 8) bad.push(`図の文字が小さい ${name(e)}`);
+      return { left, right, top: (top + bottom) / 2 - half * 0.45, bottom: (top + bottom) / 2 + half * 0.45 };
+    };
+    const hit = (p, q) => p.right > q.left + 1 && p.left < q.right - 1 && p.bottom > q.top + 1 && p.top < q.bottom - 1;
+    const all = [...chart.querySelectorAll("text, .wind")].filter((e) => !e.closest(".chip")).map((e) => [name(e), e.matches("text") ? glyphs(e) : box(e)]);
+    for (const e of chart.querySelectorAll(".chip")) {
+      const [r, t] = [box(e.querySelector("path")), glyphs(e.querySelector("text"))];
+      if (t.left < r.left + 1 || t.right > r.right - 1) bad.push(`札から文字がはみ出す ${name(e)}`);
+      all.push([name(e), r]);
+    }
+    all.forEach(([p, a], i) => all.slice(i + 1).forEach(([q, b]) => hit(a, b) && bad.push(`図の中で重なる ${p} ${q}`)));
+    const edge = box(chart);
+    for (const [p, a] of all) if (a.left < edge.left - 1 || a.right > edge.right + 1 || a.top < edge.top - 1 || a.bottom > edge.bottom + 1) bad.push(`図の外 ${p}`);
+    if (box(panel.querySelector("header")).bottom > edge.top + 1 || edge.bottom > box(panel.querySelector(".part")).top + 1) bad.push("図が上下の説明に重なる");
+    for (const e of panel.querySelectorAll(".part li, .part h3 + p, .pace")) if (text(e).bottom > box(root.querySelector(".help")).top + 1) bad.push(`下の案内に当たる ${name(e)}`);
+    if (text(panel.querySelector("h1 span")).right > box(panel.querySelector("h1 .less")).left) bad.push(`名前が矢印に当たる ${name(panel.querySelector("h1"))}`);
+  }
   const parts = [...sheet.children].filter((e) => seen(e) && e.textContent.trim());
   parts.forEach((p, i) => parts.slice(i + 1).forEach((q) => box(p).bottom > box(q).top + 1 && box(p).top < box(q).bottom - 1 && bad.push(`上下が重なる ${name(p)} ${name(q)}`)));
   const slant = parseFloat(getComputedStyle(root.querySelector(".help")).columnGap) / 2.4 * 12;
@@ -180,6 +203,62 @@ const scenes = {
     await t.drive(2);
     await t.expect("メニュー", "下の「戻る」を押す");
     return "選ぶ、二度押し、◀ ▶、一覧、右クリック、目盛り、戻る";
+  },
+
+  async dossier(opened) {
+    const t = await begin(opened, { init: PADS });
+    const { page } = t;
+    const me = () => page.evaluate(() => window.orvelka.shell.form.me);
+    const listed = () => page.evaluate(() => window.orvelka.sheet.cell !== null);
+    const on = () => page.evaluate(() => window.orvelka.shell.menu.page === "dossier" && document.querySelector(".dossier h1 span").firstChild.data);
+    const click = async (place) => {
+      await t.settle();
+      const { x, y, width, height } = await place.boundingBox();
+      await page.mouse.move(x + width / 2, y + height / 2);
+      await page.mouse.down();
+      await page.mouse.up();
+      await t.drive(3);
+    };
+    await t.press("KeyZ");
+    await t.choose("2×2 タッグ");
+    await t.choose("自分の機体");
+    await t.press("ArrowDown", "KeyL");
+    const was = await me();
+    const first = await on();
+    must(first, "一覧の途中で L を押しても、紹介が開かない");
+    await t.press("ArrowRight");
+    must((await on()) && (await on()) !== first && (await me()) === was, "左右で、見る機体だけを変えられない");
+    await t.press("KeyL");
+    must((await listed()) && (await me()) === was, "閉じると、開いていた一覧へ戻らない");
+    await t.press("KeyL", "ArrowRight", "Enter");
+    must(!(await listed()) && (await me()) !== was && (await t.row()).id === "me", "決めた機体に替わらない");
+    await click(page.locator(".peek"));
+    const shown = await on();
+    await click(page.locator(".dossier h1 .more"));
+    must(shown && (await on()) !== shown, "マウスで開くか、次の機体へ送ることができない");
+    await click(page.locator(".routes .arm .name").nth(1));
+    const lit = () => page.evaluate(() => [document.querySelectorAll(".routes .pick").length, document.querySelector(".dossier .part h2").textContent]);
+    const arm = await lit();
+    await click(page.locator(".routes .goal .exit").nth(1));
+    const exit = await lit();
+    must(arm[0] === 1 && exit[0] === 1 && arm[1] !== exit[1] && (await on()), `技と出口を押して選べない ${arm} ${exit}`);
+    await page.evaluate(() => window.padOn(0));
+    await t.tap(0, 15);
+    await t.tap(0, 3);
+    must(!(await on()) && (await page.locator(".peek kbd").innerText()) === "Y", "パッドの上のボタンで閉じない");
+    await t.choose("シュツゲキ");
+    await t.inMatch("battle");
+    await t.press("Escape", "KeyL");
+    const crew = await page.evaluate(() => new Set(window.orvelka.match.cfg.setup.slots.map((s) => s.machine)).size);
+    const seen = new Set();
+    for (let i = 0; i < crew; i++) {
+      seen.add(await on());
+      await t.press("ArrowRight");
+    }
+    must(seen.size === crew && seen.has(await on()) && !(await page.locator(".help").innerText()).includes("決める"), `ポーズから、試合に出ている${crew}機を一回りできない ${[...seen]}`);
+    await t.press("Escape");
+    await t.expect("ポーズ", "紹介を閉じる");
+    return "一覧の途中、決める、マウス、パッド、ポーズから開き、元の場所へ戻る";
   },
 
   async saves(opened) {
@@ -1008,10 +1087,16 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
   const t = await begin(opened, { size });
   const all = [];
   let count = 0;
-  const look = async (where) => {
+  const look = async (where, fonts = [""]) => {
     await t.settle();
     count++;
-    for (const b of await t.page.evaluate(audit)) all.push(`${where}: ${b}`);
+    for (const font of fonts) {
+      if (fonts.length > 1) await t.page.evaluate((name) => {
+        document.documentElement.style.setProperty("--body", name);
+        dispatchEvent(new Event("resize"));
+      }, font);
+      for (const b of await t.page.evaluate(audit)) all.push(`${where}${font && "（全角幅の字）"}: ${b}`);
+    }
   };
   const walk = async (where) => {
     const rows = await t.page.evaluate(() => window.orvelka.sheet.spec.rows.length);
@@ -1041,6 +1126,16 @@ for (const size of SIZES) scenes[`layout${size.join("x")}`] = async (opened) => 
         await look(`機体の武装 ${(await t.row()).value}`);
         await t.press("ArrowRight");
       }
+      await t.press("ArrowRight", "KeyL");
+      for (const _ of machines) {
+        const { title, rows } = await t.page.evaluate(() => ({ title: window.orvelka.sheet.spec.title, rows: window.orvelka.sheet.spec.rows.length }));
+        for (let i = 0; i < rows; i++) {
+          await look(`紹介 ${title} ${(await t.row()).label}`, [BROAD, ""]);
+          await t.press("ArrowDown");
+        }
+        await t.press("ArrowRight");
+      }
+      await t.press("Escape");
       for (const i of machines) {
         await t.page.evaluate((machine) => {
           const { lots, form, menu } = window.orvelka.shell;

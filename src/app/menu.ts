@@ -32,6 +32,11 @@ export interface Entry {
   read?: (pasted: string) => string;
 }
 
+export interface More {
+  text: string;
+  act: () => void;
+}
+
 export interface Row {
   id: string;
   label: string;
@@ -53,6 +58,7 @@ export interface Row {
   panel?: () => Panel | null;
   focus?: () => void;
   hud?: boolean;
+  more?: () => More | null;
 }
 
 export interface Spec {
@@ -70,6 +76,8 @@ export interface Spec {
   asking?: () => string | null;
   live?: () => string;
   enter?: () => void;
+  more?: () => More | null;
+  all?: string;
 }
 
 export interface Page {
@@ -80,6 +88,7 @@ export interface Page {
 export interface Frame {
   page: Page;
   at: string;
+  cell?: Cell | null;
 }
 
 export interface Hint {
@@ -125,6 +134,10 @@ export class Menu {
     return this.spec?.rows[this.at];
   }
 
+  get more(): More | null {
+    return (this.row?.more ?? this.spec?.more)?.() ?? null;
+  }
+
   get page(): string | null {
     return this.stack.at(-1)?.page.id ?? null;
   }
@@ -150,13 +163,16 @@ export class Menu {
   }
 
   open(page: Page, at = ""): void {
+    const from = this.stack.at(-1);
+    if (from) from.cell = this.cell;
     this.stack.push({ page, at });
     this.load();
   }
 
-  pop(): void {
+  pop(settled = false): void {
     this.stack.pop();
     this.load();
+    if (!settled && this.row?.table) this.cell = this.stack.at(-1)!.cell ?? null;
   }
 
   to(id: string, at?: string): void {
@@ -242,8 +258,16 @@ export class Menu {
       else this.turn(go === "right" ? 1 : -1, again);
     } else if (again) return;
     else if (go === "back") this.back();
+    else if (go === "more") this.peek();
     else if (go === "start" && this.spec!.start && !this.cell && !this.typing) this.launch();
     else this.ok();
+  }
+
+  peek(): void {
+    const { more } = this;
+    if (!more || this.typing) return;
+    this.blip("ok");
+    more.act();
   }
 
   private launch(): void {
@@ -536,9 +560,10 @@ export class Menu {
     if (this.cell) return [{ on: "all", text: "選ぶ" }, { on: "ok", text: "決める" }, { on: "back", text: "やめる" }];
     if (this.armed) return [{ on: "ok", text: "実行する" }, { on: "back", text: "やめる" }];
     const out: Hint[] = [];
-    if (s.rows.length > 1) out.push({ on: r?.col !== undefined && !turns(r) ? "all" : "move", text: "選ぶ" });
+    if (s.all) out.push({ on: "all", text: s.all });
+    else if (s.rows.length > 1) out.push({ on: r?.col !== undefined && !turns(r) ? "all" : "move", text: "選ぶ" });
     if (r?.gauge) out.push({ on: "side", text: "変える" });
-    if (r && (r.entry || (!r.off && (r.act || (turns(r) && !r.gauge))))) out.push({ on: "ok", text: r.entry ? "文字を入れる" : r.act ? "決める" : r.table && flat(r.table).length > 2 ? "一覧" : "切り替える" });
+    if (r && (r.entry || (!r.off && (r.act || (turns(r) && !r.gauge && !s.all))))) out.push({ on: "ok", text: r.entry ? "文字を入れる" : r.act ? "決める" : r.table && flat(r.table).length > 2 ? "一覧" : "切り替える" });
     if (s.back !== null) out.push({ on: "back", text: s.backLabel ?? "戻る" });
     return out;
   }

@@ -1,11 +1,12 @@
 import { MACHINES } from "../../tuning.ts";
 import { icon } from "../../ui/icons.ts";
-import { armsPanel, esc } from "../../ui/panels.ts";
+import { type KeyOf, armsPanel, esc } from "../../ui/panels.ts";
 import { DUMMY, type TrainingOptions } from "../dummy.ts";
 import type { MatchConfig } from "../match.ts";
-import type { Page, Row } from "../menu.ts";
+import type { More, Page, Row } from "../menu.ts";
 import type { Training } from "../training.ts";
 import { type App, keyOf } from "./app.ts";
+import { dossier } from "./dossier.ts";
 import { guide } from "./guide.ts";
 import { settings } from "./settings.ts";
 
@@ -22,9 +23,12 @@ export function pause(app: App, m: Bout, why = ""): Page {
   const { cfg } = m;
   const { live } = cfg;
   const humans = cfg.humans.map((h) => h.slot);
-  const arms = (slot: number) => (): ReturnType<typeof armsPanel> => {
+  const crew = cfg.setup.slots.flatMap((s) => (s ? [s.machine] : []));
+  const arms = (slot: number): { panel: () => ReturnType<typeof armsPanel>; more: () => More } => {
     const own = cfg.humans.find((h) => h.slot === slot)!.devices;
-    return armsPanel(cfg.setup.slots[slot]!.machine, own.length === 1 ? (a) => app.devices.label(own[0]!, a) : keyOf(app));
+    const { machine } = cfg.setup.slots[slot]!;
+    const keys = own.length === 1 ? (a: Parameters<KeyOf>[0]): string => app.devices.label(own[0]!, a) : keyOf(app);
+    return { panel: () => armsPanel(machine, keys), more: () => ({ text: "機体の紹介", act: () => app.menu.open(dossier(app, { list: [...new Set([machine, ...crew])], at: machine, keys })) }) };
   };
   const t = m.training;
   const flag = (k: Exclude<keyof TrainingOptions, "dummy">, label: string, on: string, off: string, head?: string): Row => ({
@@ -67,10 +71,10 @@ export function pause(app: App, m: Bout, why = ""): Page {
   return {
     id: "pause", make: () => ({
       title: t ? "トレーニング" : live ? "メニュー" : "ポーズ", fine: true, body: why ? `<p class="warn">${icon("cut")}${esc(why)}</p>` : live ? `<p class="warn">${icon("clock")}試合は進んでいる</p>` : "", back: () => app.resume(), backLabel: "続ける", start: () => app.resume(), live: () => `${app.devices.last()} ${live?.state()}`,
-      ...(humans.length === 1 ? { panel: arms(humans[0]!) } : {}),
+      ...(humans.length === 1 ? arms(humans[0]!) : {}),
       rows: [
         { id: "resume", label: "続ける", act: () => app.resume() }, ...(t ? drill(t) : []), ...(watching ? [speed] : []),
-        ...(humans.length > 1 ? humans.map((s, i): Row => ({ id: `arms${i}`, label: `${i + 1}P の武装`, value: () => MACHINES[cfg.setup.slots[s]!.machine]!.kana, panel: arms(s) })) : []),
+        ...(humans.length > 1 ? humans.map((s, i): Row => ({ id: `arms${i}`, label: `${i + 1}P の武装`, value: () => MACHINES[cfg.setup.slots[s]!.machine]!.kana, ...arms(s) })) : []),
         { id: "guide", label: "アソビカタ", ...(t ? { head: "ほか" } : {}), act: () => app.menu.open(guide(app)) }, { id: "settings", label: "セッテイ", act: () => app.menu.open(settings(app)) },
         ...(t || live ? [] : [{ id: "again", label: watching ? "最初から見る" : "最初からやり直す", ...sure, act: () => app.again() }]),
         ...(watching || cfg.drill || live ? [] : [{ id: "setup", label: "編成を変える", ...sure, act: () => app.leave("setup") }]),

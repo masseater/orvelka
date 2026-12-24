@@ -1,6 +1,6 @@
 import type { Panel } from "../app/menu.ts";
 import { STAGES, type Solid } from "../sim/stage.ts";
-import { type ActionDef, BURSTS, type Button, CARDS, CPU, type Fork, type Lever, MACHINES, type MeleeDef, type MeleeKey, SYSTEM, forksOf, isMelee, machineIndex, variantsOf } from "../tuning.ts";
+import { type ActionDef, BURSTS, type Button, CARDS, CPU, type Fork, type Lever, MACHINES, type MeleeDef, type MeleeKey, SYSTEM, forksOf, isMelee, variantsOf } from "../tuning.ts";
 import { icon } from "./icons.ts";
 import { signSvg } from "./signs.ts";
 
@@ -11,20 +11,25 @@ export type KeyOf = (a: Press) => string;
 
 const LEAN: Record<Lever, string> = { fore: "前", side: "横", back: "後ろ" };
 const MELEE: readonly [MeleeKey, string][] = [["f", LEAN.fore], ["s", LEAN.side], ["b", LEAN.back], ["d", "ダッシュ"]];
-const PUSH: Record<Button, string> = { main: "A", melee: "B", sub: "A+B", spShot: "A+C", spMelee: "B+C" };
+export const PUSH: Record<Button, string> = { main: "A", melee: "B", sub: "A+B", spShot: "A+C", spMelee: "B+C" };
 const BUTTONS: readonly Button[] = ["main", "sub", "spShot", "spMelee", "melee"];
-const WAY: Record<Lever, string> = { fore: "↑", side: "←→", back: "↓" };
+export const WAY: Record<Lever, string> = { fore: "↑", side: "←→", back: "↓" };
 const FARTHEST = 210;
 const least = Math.min(...MACHINES.map((m) => m.dash)) - 0.4;
 const most = (pick: (m: (typeof MACHINES)[number]) => number): number => Math.max(...MACHINES.map(pick));
 
-function plate(i: number): string {
+export function meters(i: number): string {
   const m = MACHINES[i]!;
   const bar = (label: string, v: number): string => `<div style="--v:${Math.round(v * 100)}%">${label}</div>`;
   const at = (v: number): string => `${((v / FARTHEST) * 100).toFixed(1)}%`;
   const [near, far] = m.character.range;
+  return `<div class="bars">${bar(`耐久 ${m.hp}`, m.hp / most((x) => x.hp))}${bar("速度", (m.dash - least) / (most((x) => x.dash) - least))}${bar(`ダッシュ ${m.dashes}回`, m.dashes / most((x) => x.dashes))}<div class="reach" style="--from:${at(near)};--to:${at(far)};--lock:${at(m.lock)}">得意な距離 ${near}〜${far}<i>赤ロック ${m.lock}</i></div></div>`;
+}
+
+function plate(i: number): string {
+  const m = MACHINES[i]!;
   return `<header><b class="draft">${m.name}</b><span class="draft">${m.cost}</span><small>${m.kana}<i></i>${m.role}</small></header>
-<div class="bars">${bar(`耐久 ${m.hp}`, m.hp / most((x) => x.hp))}${bar("速度", (m.dash - least) / (most((x) => x.dash) - least))}${bar(`ダッシュ ${m.dashes}回`, m.dashes / most((x) => x.dashes))}<div class="reach" style="--from:${at(near)};--to:${at(far)};--lock:${at(m.lock)}">得意な距離 ${near}〜${far}<i>赤ロック ${m.lock}</i></div></div>`;
+${meters(i)}`;
 }
 
 export function armsPanel(i: number, key?: KeyOf): Panel {
@@ -49,13 +54,6 @@ export function armsPanel(i: number, key?: KeyOf): Panel {
     kind: "spec",
     html: `${plate(i)}<dl class="arms">${forms("A", "shot", a.main)}${row("B", "melee", what(m.melee.n))}<dt></dt><dd class="kinds">${melee}</dd>${leap ? under(WAY.back, what(leap)) : ""}<dt class="by">当てて</dt><dd class="kinds">${chain}</dd>${forms("A+B", "sub", a.sub)}${move("A+C", "spShot", a.spShot)}${move("B+C", "spMelee", a.spMelee)}${move("溜A", null, a.chargeShot)}${move("溜B", null, a.chargeMelee)}${move("覚醒中", "burst", a.super)}${flight}${skip}</dl>`,
   };
-}
-
-export function traitPanel(i: number): Panel {
-  const { character: c, creed } = MACHINES[i]!;
-  const names = (ids: readonly string[]): string => ids.map((id) => MACHINES[machineIndex(id)]!).filter((m) => !m.draft).map((m) => m.kana).join("、");
-  const line = (name: string, ...text: readonly string[]): string => (text[0] ? `<dt>${name}</dt><dd>${text.map((t) => `<p>${t}</p>`).join("")}</dd>` : "");
-  return { kind: "spec trait", html: `${plate(i)}<dl>${line("強み", ...c.strong)}${line("弱み", ...c.weak)}${line("仕組み", c.unique)}${line("派生", c.exception ?? "")}${line("相方には", c.partner)}${line("有利", names(c.beats))}${line("不利", names(c.fears))}</dl><p class="creed">「${creed}」</p>` };
 }
 
 const gain = (v: number): string => (Math.abs(v - 1) < 0.005 ? "±0" : `${v > 1 ? "+" : "−"}${Math.round(Math.abs(v - 1) * 100)}%`);

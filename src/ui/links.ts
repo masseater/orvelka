@@ -1,0 +1,137 @@
+import { firesAt } from "../sim/cancel.ts";
+import { type ActionDef, type Branch, CARDS, type CutKey, type Cuts, type Escape, type Fork, MACHINES, type MeleeDef, type MoveCard, type MoveKey, SYSTEM, type When, derived, forksOf, formAfter, isMelee, trunk } from "../tuning.ts";
+
+export type Exit = "leave" | "enter" | "fall";
+
+interface Span {
+  when: When;
+  until: number;
+}
+
+export interface Link extends Span {
+  to: MoveKey | Escape;
+  modes: readonly number[];
+  exit: Exit | null;
+  into: readonly MoveCard[];
+  fork: Fork | null;
+}
+
+export interface Arm {
+  key: string;
+  fork: Branch | null;
+  modes: readonly number[];
+  cards: readonly MoveCard[];
+  links: readonly Link[];
+}
+
+const ORDER: readonly string[] = ["main", "sub", "spShot", "spMelee", "chargeShot", "chargeMelee", "step", "jump", "morph", "melee"];
+const CALM: ReadonlySet<string> = new Set(["step", "jump", "morph"]);
+
+const cardsOf = (machine: number): MoveCard[] => [...CARDS.values()].filter((c) => c.machine === machine && !c.fly && c.weapon !== "counter");
+function holds({ machine, weapon, mode: own }: MoveCard, mode: number): boolean {
+  const spare = (weapon === "main" || weapon === "sub") && !MACHINES[machine]!.actions[weapon][mode];
+  return own < 0 || own === (spare ? 0 : mode);
+}
+const strikes = (d: ActionDef | MeleeDef): boolean => isMelee(d) || d.weapon === "melee";
+const moveOf = (d: ActionDef | MeleeDef): ActionDef["move"] | null => (isMelee(d) ? null : d.move);
+
+export function opensAt(def: ActionDef | MeleeDef, when: When): number {
+  if (when === "start") return 0;
+  if (typeof when === "number") return when;
+  if (when === "hit" || when === "never") return Infinity;
+  if (isMelee(def)) return when === "fire" ? def.stages[0]!.start : Infinity;
+  return when === "fire" ? firesAt(def) : Math.max(def.start, ...(def.spawns ?? []).map((s) => s.at));
+}
+
+const turned = (def: ActionDef | MeleeDef, mode: number): number => (isMelee(def) ? mode : formAfter(def, mode));
+
+function spanOf(def: ActionDef | MeleeDef, when: When, mode: number, only: number | undefined, until = Infinity): Span | null {
+  const next = turned(def, mode);
+  if (only === undefined || (only === mode && only === next)) return { when, until };
+  const swap = next === mode ? Infinity : (def as ActionDef).start;
+  const ahead = opensAt(def, when) < swap;
+  if (only === next) return { when: ahead ? swap : when, until };
+  return only === mode && ahead ? { when, until: Math.min(until, swap - 1) } : null;
+}
+
+function covers(def: ActionDef | MeleeDef, a: Span, b: Span): boolean {
+  const at = opensAt(def, b.when);
+  return a.until >= b.until && (a.when === b.when || opensAt(def, a.when) <= (at === Infinity ? opensAt(def, "fire") : at));
+}
+
+function linksAt(c: MoveCard, mode: number): Link[] {
+  const { def, machine } = c;
+  const slash = c.weapon !== "melee" && strikes(def) && !def.noDash;
+  const spans = new Map<MoveKey | Escape, Span[]>(slash ? [["step", [{ when: "start", until: Infinity }]]] : []);
+  const shut = new Set<string>();
+  for (const [from, when, list, only] of def.noDash ? [] : MACHINES[machine]!.routes) {
+    const span = from === c.key || from === trunk(c.key) ? spanOf(def, when, mode, only) : null;
+    if (!span) continue;
+    for (const to of list) {
+      const known = spans.get(to) ?? [];
+      if (when === "never") shut.add(to);
+      else if (!known.some((k) => covers(def, k, span))) spans.set(to, [...known.filter((k) => !covers(def, span, k)), span]);
+    }
+  }
+  const next = turned(def, mode);
+  const falls = (k: MoveCard): boolean => c.weapon !== "melee" && moveOf(def) === "stop" && moveOf(k.def) === "free";
+  const modes = [mode];
+  const routes = [...spans].flatMap(([to, list]): Link[] => {
+    const into = CALM.has(to) ? [] : cardsOf(machine).filter((k) => !derived(k) && holds(k, next) && (k.key === to || trunk(k.key) === to) && !shut.has(k.key) && !shut.has(trunk(k.key)));
+    if (CALM.has(to) ? shut.has(to) : !into.length) return [];
+    const exit = CALM.has(to) ? "leave" : trunk(to) === "melee" ? "enter" : into.some(falls) ? "fall" : null;
+    return list.map((span) => ({ ...span, to, modes, exit, into, fork: null }));
+  });
+  const forks = forksOf(machine, c.key).flatMap((fork): Link[] => {
+    const into = CARDS.get(fork.to.id)!;
+    const span = spanOf(def, fork.when ?? "hit", mode, fork.mode, fork.until);
+    return span ? [{ ...span, to: fork.key, modes, exit: strikes(into.def) && !strikes(def) ? "enter" : null, into: [into], fork }] : [];
+  });
+  return [...forks, ...routes];
+}
+
+const sign = (l: Link): string => [l.to, l.when, l.until, l.exit, l.fork?.to.id].join();
+const rank = (l: Link): number => ORDER.indexOf(trunk(l.fork ? l.fork.press : l.to));
+
+function linksOf(key: string, cards: readonly MoveCard[], modes: readonly number[]): Link[] {
+  const all = modes.flatMap((mode) => cards.filter((c) => c.key === key && holds(c, mode)).flatMap((c) => linksAt(c, mode)));
+  return [...Map.groupBy(all, sign).values()].map((same) => ({ ...same[0]!, modes: same.flatMap((l) => l.modes), into: [...new Set(same.flatMap((l) => l.into))] })).sort((a, b) => rank(a) - rank(b));
+}
+
+function arm(machine: number, key: string): Arm {
+  const cards = cardsOf(machine).filter((c) => c.key === key);
+  const modes = MACHINES[machine]!.modes.flatMap((_, m) => (cards.some((c) => holds(c, m)) ? [m] : []));
+  return { key, fork: derived(cards[0]!) ? cards[0]!.forks[0]! : null, modes, cards, links: linksOf(key, cards, modes) };
+}
+
+const pick = (machine: number, wanted: (c: MoveCard) => boolean): Arm[] => [...new Set(cardsOf(machine).filter(wanted).map((c) => c.key))].map((k) => arm(machine, k));
+
+export function armsOf(machine: number): Arm[] {
+  const list = pick(machine, (c) => c.weapon !== "super" && trunk(c.key) !== "melee");
+  const after = (a: Arm): Arm[] => [a, ...list.filter((b) => b.fork?.from[0] === a.key).flatMap(after)];
+  return list.filter((a) => !a.fork).flatMap(after);
+}
+
+export function cutBars(c: MoveCard): MoveCard[] | null {
+  if (c.weapon !== "chargeShot" && c.weapon !== "chargeMelee") return null;
+  const rule: Cuts = { ...SYSTEM.charge.cuts, ...(c.def as ActionDef).cuts };
+  const when = ({ key, def }: MoveCard): When => rule[key as CutKey] ?? rule[trunk(key) as CutKey] ?? rule[isMelee(def) ? "melee" : def.assist ? "assist" : def.weapon] ?? "never";
+  return cardsOf(c.machine).filter((k) => !k.def.noDash && when(k) === "never");
+}
+
+export interface Kin {
+  strings: readonly Arm[];
+  links: readonly Link[];
+}
+
+export function kinsOf(machine: number): { kins: Kin[]; shared: Link[] } {
+  const all = pick(machine, (c) => c.weapon === "melee");
+  const mark = (l: Link): string => `${sign(l)}@${l.modes}`;
+  const loose = all.map((a) => ({ def: a.cards[0]!.def, links: a.links })).filter((a) => !a.def.noDash);
+  const known = (s: Link): boolean => loose.every(({ def, links }) => links.some((l) => !l.fork && l.to === s.to && `${l.modes}` === `${s.modes}` && covers(def, l, s)));
+  const shared = [...new Map(all.flatMap((a) => a.links).filter((l) => !l.fork && known(l)).map((l) => [mark(l), l])).values()];
+  const common = new Set(shared.map(mark));
+  const own = (a: Arm): Link[] => a.links.filter((l) => !common.has(mark(l)));
+  const kins = [...Map.groupBy(all, (a) => own(a).map(mark).join()).values()].map((strings) => ({ strings, links: own(strings[0]!) }));
+  return { shared, kins: kins.map((k) => (k.links.length ? k : { ...k, strings: k.strings.filter((a) => !a.fork) })).filter((k) => k.strings.length) };
+}

@@ -299,6 +299,31 @@ describe("画面の行き来", () => {
     expect(did).toBe(1);
   });
 
+  it("一覧の途中で詳しい画面を開いて戻ると、続きから選べる。詳しい画面で決めると、一覧は閉じる", () => {
+    const t = set();
+    const v = { at: 1 };
+    const detail = make({ more: () => ({ text: "", act: () => t.menu.pop() }), rows: [{ id: "y", label: "", act: () => t.menu.pop(true) }] }, "detail");
+    t.menu.open(make({ rows: [{ id: "x", label: "", more: () => ({ text: "詳しく", act: () => t.menu.open(detail) }), table: { columns: [[1, 2, 3]], name: String, at: () => v.at, pick: (n) => (v.at = n) } }] }));
+    t.feed("ok", "down", "more");
+    expect(t.menu.page).toBe("detail");
+    t.feed("more");
+    t.feed("down");
+    expect([t.menu.page, v.at]).toEqual(["a", 3]);
+    t.feed("back");
+    expect([t.menu.cell, v.at]).toEqual([null, 1]);
+    t.feed("ok", "down", "more");
+    t.feed("ok");
+    expect([t.menu.page, t.menu.cell, v.at]).toEqual(["a", null, 2]);
+  });
+
+  it("詳しい画面の無い行と、文字を打っている間は、何も開かない", () => {
+    const t = set();
+    const open = (): void => t.menu.open(make({ rows: plain(1) }, "detail"));
+    t.menu.open(make({ rows: [...plain(1), { id: "x", label: "", more: () => ({ text: "詳しく", act: open }), entry: { size: 6, at: () => "", set: () => undefined, letters: "AB" } }] }));
+    t.feed("more", "down", "ok", "more");
+    expect([t.menu.page, t.heard]).toEqual(["a", ["move", "ok"]]);
+  });
+
   it("START は、出撃できる画面なら行に関わらず出撃する", () => {
     const t = set();
     let did = "";
@@ -327,6 +352,12 @@ describe("操作の案内", () => {
     const entry = { size: 6, at: () => "", set: () => undefined, letters: "AB" };
     expect(hints({ id: "x", label: "", entry, off: "あと6文字", act: () => undefined })).toEqual(["move 選ぶ", "ok 文字を入れる", "back 戻る"]);
     expect(hints({ id: "x", label: "", off: "理由", act: () => undefined })).toEqual(["move 選ぶ", "back 戻る"]);
+  });
+
+  it("全ての向きの使い道を画面が決めていれば、それを1つにまとめて書く", () => {
+    const change = (): void => undefined;
+    expect(hints({ id: "x", label: "", change, act: () => undefined }, { all: "技と機体" })).toEqual(["all 技と機体", "ok 決める", "back 戻る"]);
+    expect(hints({ id: "x", label: "", change }, { all: "技と機体" })).toEqual(["all 技と機体", "back 戻る"]);
   });
 
   it("ボタンを待っている間は、やめ方だけを出す", () => {

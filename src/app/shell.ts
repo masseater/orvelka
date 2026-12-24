@@ -35,6 +35,7 @@ import { Showroom, type Vantage } from "./showroom.ts";
 
 const POSE: Record<Pose, Vantage> = {
   title: { shift: 0.31, near: 66, rise: 0 }, home: { shift: 0.21, near: 62, rise: 0 }, setup: { shift: 0.04, near: 68, rise: 0.085 }, room: { shift: 0.1, near: 74, rise: 0.085 },
+  dossier: { shift: 0.21, near: 62, rise: 0, far: 88 },
 };
 const SAID: Record<News["what"], string> = { join: "が部屋に入った", back: "が戻った", lost: "の接続が切れた", left: "が部屋を出た" };
 const REST = 400;

@@ -18,7 +18,7 @@ export interface Desk {
   readonly page: string;
 }
 
-export type Pose = "title" | "home" | "setup" | "room";
+export type Pose = "title" | "home" | "setup" | "room" | "dossier";
 
 export interface App {
   readonly save: SaveData;

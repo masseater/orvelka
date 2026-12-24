@@ -217,7 +217,7 @@ describe("全ての画面", () => {
     const s = new Stage(shows, random);
     void new Sailor(s.sea, "sailor", { opens: true, load: 0 });
     const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
-    const went: Intent[] = ["down", "down", "down", "up", "left", "right", "right", "ok", "ok", "ok", "back", "start"];
+    const went: Intent[] = ["down", "down", "down", "up", "left", "right", "right", "ok", "ok", "ok", "back", "start", "more"];
     const pages = new Set<string>();
     const rows = new Set<string>();
     for (let i = 0; i < 30000; i++) {
@@ -252,7 +252,7 @@ describe("全ての画面", () => {
       expect(formOf({ ...s.form })).toEqual(s.form);
       expect(saveOf(JSON.parse(JSON.stringify(s.save)))).toEqual(JSON.parse(JSON.stringify(s.save)));
     }
-    expect([...pages].sort()).toEqual(["bench", "binds", "courses", "drilled", "drills", "guide", "home", "online", "pause", "replay", "replays", "result", "room", "rules", "settings", "setup", "title"]);
+    expect([...pages].sort()).toEqual(["bench", "binds", "courses", "dossier", "drilled", "drills", "guide", "home", "online", "pause", "replay", "replays", "result", "room", "rules", "settings", "setup", "title"]);
     expect(new Set(s.played)).toEqual(new Set([...s.played, "tag", "solo", "pair", "training", "replay", "clip", "live"]));
     expect(s.visited.has("wipe")).toBe(true);
     expect(rows.size).toBeGreaterThan(120);
@@ -350,6 +350,59 @@ describe("戦力の移り変わりの図", () => {
 const press = (s: Stage, ...list: Intent[]): void => list.forEach((go) => {
   for (let i = 0; i < 3; i++) s.tick([]);
   s.tick([{ go, again: false }]);
+});
+
+describe("機体の紹介", () => {
+  const rig = (): Stage => {
+    const s = new Stage(shows, () => 0.5);
+    s.menu.put([home(s)]);
+    s.menu.open(setup(s, "tag"), "me");
+    return s;
+  };
+
+  it("機体の行から開き、左右で見比べる。決めるとその機体に替わり、戻ると元の機体のまま", () => {
+    const s = rig();
+    const was = s.form.me;
+    press(s, "more", "right");
+    const next = s.shown;
+    expect([s.menu.page, s.menu.spec!.title, s.form.me]).toEqual(["dossier", MACHINES[next]!.name, was]);
+    expect(next).not.toBe(was);
+    press(s, "back");
+    expect([s.menu.page, s.menu.row!.id, s.form.me, s.shown]).toEqual(["setup", "me", was, was]);
+    press(s, "more", "right", "ok");
+    expect([s.menu.page, s.form.me, s.shown]).toEqual(["setup", next, next]);
+  });
+
+  it("ランダムの枠は、機体が決まってから開ける。出ていない席がランダムでも、画面は開く", () => {
+    const s = rig();
+    Object.assign(s.form, { me: ANY, mate: ANY });
+    s.menu.refresh();
+    s.menu.row!.value!();
+    press(s, "more");
+    expect(s.menu.page).toBe("setup");
+    for (let i = 0; i < 40; i++) s.tick([]);
+    press(s, "more");
+    expect([s.menu.page, s.menu.spec!.title]).toEqual(["dossier", MACHINES[s.shown]!.name]);
+    s.menu.open(setup(s, "solo"));
+    expect(s.menu.page).toBe("setup");
+  });
+
+  it("ポーズからは、自分の機体から順に、試合に出ている機体だけを見る", () => {
+    const s = rig();
+    const { cfg } = outcomes[0]!;
+    const crew = cfg.setup.slots.map((x) => MACHINES[x!.machine]!.name);
+    s.menu.put([pause(s, { cfg, training: null, speed: 1, resetTraining: () => undefined })]);
+    press(s, "more");
+    const seen = crew.map(() => {
+      const { title } = s.menu.spec!;
+      press(s, "right");
+      return title;
+    });
+    expect([seen, s.menu.spec!.title]).toEqual([crew, crew[0]]);
+    expect(s.menu.hints().map((h) => h.on)).toEqual(["all", "back"]);
+    press(s, "more");
+    expect(s.menu.page).toBe("pause");
+  });
 });
 
 describe("ランダムの枠のある編成", () => {
