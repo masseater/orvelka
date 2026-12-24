@@ -8,7 +8,7 @@ import { ST, type SimEvent, type World, createWorld } from "../../src/sim/state.
 import { hashWorld, stepWorld } from "../../src/sim/world.ts";
 import { SYSTEM } from "../../src/tuning.ts";
 import { abroad, fibre, finish, onlineMatch, phone, wifi } from "./match.ts";
-import { Player, type ShownFrame } from "./player.ts";
+import { Player, type ShownFrame, distance } from "./player.ts";
 
 interface Happening {
   key: string;
@@ -41,7 +41,7 @@ function missedAndExtra(p: Player, kinds: SimEvent["t"][]): { all: number; misse
   return { all: happened.length, missed, extra: unmatched.length };
 }
 
-function movesBeyondSpeed(shown: ShownFrame[]): number[] {
+function movesBeyondMatch(shown: ShownFrame[]): number[] {
   const beyond: number[] = [];
   for (const [i, now] of shown.entries()) {
     const before = shown[i - 1];
@@ -49,7 +49,7 @@ function movesBeyondSpeed(shown: ShownFrame[]): number[] {
     for (const [k, f] of now.fighters.entries()) {
       const was = before.fighters[k]!;
       if (f.deaths !== was.deaths || f.st === ST.dead || was.st === ST.dead) continue;
-      beyond.push(Math.hypot(f.x - was.x, f.y - was.y, f.z - was.z) - Math.max(f.v, was.v));
+      if (!Number.isNaN(f.movedInMatch)) beyond.push(distance(f, was) - f.movedInMatch);
     }
   }
   return beyond;
@@ -74,13 +74,10 @@ describe("画面へ渡す試合", () => {
     }
   });
 
-  test("巻き戻しで敵の位置が変わっても、画面では1コマに2mを超えて飛ばない", () => {
+  test("巻き戻しで敵の位置が変わっても、画面の機体は、1コマのずれを、試合の中で動いた分から2mまでに抑える", () => {
     const match = onlineMatch(203, abroad, 4, { playsBack: true, inputDelay: 3 });
     finish(match);
-    for (const p of match.players) {
-      const moves = movesBeyondSpeed(p.shown).sort((a, b) => a - b);
-      expect(moves[Math.floor(moves.length * 0.999)]).toBeLessThan(3.5);
-    }
+    for (const p of match.players) expect(Math.max(...movesBeyondMatch(p.shown))).toBeLessThan(2.01);
   });
 
   test("撃墜が決まるまで、敵は消えず、戦力ゲージも減らない", () => {

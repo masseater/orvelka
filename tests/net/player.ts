@@ -27,7 +27,7 @@ export interface Traits {
 export interface ShownFrame {
   frame: number;
   events: SimEvent[];
-  fighters: { slot: number; x: number; y: number; z: number; v: number; st: number; deaths: number }[];
+  fighters: { slot: number; x: number; y: number; z: number; movedInMatch: number; st: number; deaths: number }[];
   gauge: number[];
   over: number;
 }
@@ -38,6 +38,14 @@ export interface Ending {
   hash: number;
   frames: number;
 }
+
+interface Place {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export const distance = (a: Place, b: Place): number => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 const FRAME_MS = 1000 / 60;
 const REOPENS_AFTER_MS = { founder: 4000, guest: 8000 };
@@ -200,7 +208,10 @@ export class Player {
     const { playback } = this;
     playback.advance(playback.due(this.clock(), FRAME_MS).steps, () => {
       const w = playback.world;
-      this.shown.push({ frame: w.frame, events: w.events, gauge: [...w.gauge], over: w.over, fighters: w.fighters.map((f) => ({ slot: f.slot, x: f.x, y: f.y, z: f.z, v: Math.hypot(f.vx, f.vy, f.vz), st: f.st, deaths: f.deaths })) });
+      const { timeline } = playback.bout!;
+      const [before, now] = [w.frame - 1, w.frame].map((frame) => timeline.worldAt(frame));
+      const movedInMatch = (slot: number): number => (before && now ? distance(bySlot(before, slot)!, bySlot(now, slot)!) : Number.NaN);
+      this.shown.push({ frame: w.frame, events: w.events, gauge: [...w.gauge], over: w.over, fighters: w.fighters.map(({ slot, x, y, z, st, deaths }) => ({ slot, x, y, z, movedInMatch: movedInMatch(slot), st, deaths })) });
     });
     if (playback.over) this.endingToCome ??= { ...bout.result(), frames: bout.timeline.end!.frame };
     if (playback.world.over > RESULT_SCREEN_AFTER_FRAMES) this.endings.push(this.endingToCome!);
