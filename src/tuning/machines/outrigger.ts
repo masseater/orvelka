@@ -27,7 +27,7 @@ export const outrigger: MachineSpec = {
     style: { melee: 0.12, high: 0.3, hop: 0.36, fly: 0.74 },
   },
   hp: 640, dashes: 6, lock: 180, walk: 0.42, rise: 1, dash: 3.1, cruise: 1.86, turn: 4.4 * DEG, crawler: false,
-  inertia: { hold: 0.988, push: 0.01, brake: 0.96, bend: 0.6 * DEG, low: 0.66 },
+  inertia: { ride: 0.9, steer: 0.85, low: 0.66 },
   modes: [{ name: "抱え", speed: 1, dashes: 6 }, { name: "張り出し", speed: 0.95, dashes: 6 }],
   morph: {
     name: "双胴船", speed: 2.2, burst: 3.2, turn: 2.1 * DEG, climb: 0.7, dive: 0.95, cost: 620, drain: 16, slide: 22,

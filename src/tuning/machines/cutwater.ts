@@ -21,7 +21,7 @@ export const cutwater: MachineSpec = {
     style: { melee: 0.95, high: 0.2, hop: 0.55 },
   },
   hp: 690, dashes: 7, lock: 134, walk: 0.48, rise: 1.08, dash: 3.58, cruise: 1.95, turn: 5.4 * DEG, crawler: false,
-  inertia: { hold: 0.994, push: 0.012, brake: 0.965, bend: 0.8 * DEG, low: 0.65 },
+  inertia: { ride: 1.6, steer: 1.15, low: 0.65 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 80, melee: 100 },
   routes: [
@@ -101,7 +101,7 @@ export const cutwater: MachineSpec = {
     chargeMelee: {
       id: "cutwater.cm", label: "大断ち", help: "攻撃を受けても止まらない重い一撃", weapon: "melee",
       use: { for: "punish", at: [20, 62], weight: 0.94 },
-      start: 30, total: 66, move: "stop", slip: 0.9, face: "snap", armor: { from: 2, to: 34 }, camera: [cam.charge(2, 30, { ease: 18, orbit: 26, dolly: 0.78, rise: -10, fov: 0 }), ...cam.finish(56, { orbit: 66, dolly: 0.8, rise: -10, roll: 5 })],
+      start: 30, total: 66, move: "stop", slip: 0.8, face: "snap", armor: { from: 2, to: 34 }, camera: [cam.charge(2, 30, { ease: 18, orbit: 26, dolly: 0.78, rise: -10, fov: 0 }), ...cam.finish(56, { orbit: 66, dolly: 0.8, rise: -10, roll: 5 })],
       glide: { from: 8, to: 32, speed: 2.7, toward: "enemy", lift: 0, bend: 2 * DEG },
       blow: stage({ dmg: 145, corr: 0.4, down: 5, start: 30, active: 6, hit: "hard", launch: [2.6, 0.7], reach: 17.5, arc: 95 * DEG }),
     },

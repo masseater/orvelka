@@ -23,7 +23,7 @@ export const fresnel: MachineSpec = {
     style: { melee: 0.14, high: 0.34, hop: 0.45 },
   },
   hp: 740, dashes: 8, lock: 190, walk: 0.45, rise: 1.1, dash: 3.52, cruise: 1.96, turn: 4.8 * DEG, crawler: false,
-  inertia: { hold: 0.99, push: 0.01, brake: 0.962, bend: 0.6 * DEG, low: 0.65 },
+  inertia: { ride: 1.1, steer: 0.85, low: 0.65 },
   modes: [{ name: "通常", speed: 1, dashes: 8 }],
   charge: { shot: 95, melee: 110 },
   routes: [

@@ -20,7 +20,7 @@ export const limpet: MachineSpec = {
     style: { melee: 0.12, high: 0.1, hop: 0.2 },
   },
   hp: 540, dashes: 6, lock: 156, walk: 0.42, rise: 0.94, dash: 3.06, cruise: 1.82, turn: 4.8 * DEG, crawler: true,
-  inertia: { hold: 0.984, push: 0.008, brake: 0.95, bend: 0.4 * DEG, low: 0.7 },
+  inertia: { ride: 0.65, steer: 0.6, low: 0.7 },
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 105, melee: 110 },
   routes: [

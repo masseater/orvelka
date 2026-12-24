@@ -25,7 +25,7 @@ export const capstan: MachineSpec = {
     style: { melee: 0.2, high: 0.32, hop: 0.46, fly: 0.58 },
   },
   hp: 750, dashes: 8, lock: 186, walk: 0.45, rise: 1.08, dash: 3.5, cruise: 1.95, turn: 4.6 * DEG, crawler: false,
-  inertia: { hold: 0.99, push: 0.01, brake: 0.962, bend: 0.6 * DEG, low: 0.65 },
+  inertia: { ride: 1.1, steer: 0.85, low: 0.65 },
   modes: [...["緩み", "一巻き", "二巻き", "三巻き"].map((name) => ({ name, speed: 0.98, dashes: 8 })), { name: "逆巻き", speed: 1.1, dashes: 9 }],
   morph: {
     name: "砲艦", speed: 2.95, burst: 4.2, turn: 1.8 * DEG, climb: 0.8, dive: 1.2, cost: 680, drain: 17, slide: 20,

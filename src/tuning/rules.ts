@@ -45,7 +45,7 @@ export const SYSTEM = {
     walkGrip: 0.22,
     walkTurn: 1.6,
     dashMin: 12,
-    dashBurst: 15,
+    dashBurst: 20,
     dashLift: 0.16,
     dashLiftFrames: 10,
     hover: { height: 1.4, rise: 0.5 },
@@ -56,7 +56,6 @@ export const SYSTEM = {
     riseMin: 4,
     riseAccel: 0.17,
     hopFrom: 1.4,
-    overspeed: 0.92,
     bendCone: -0.5,
     stopSlip: 0.93,
     stopLift: 0.2,
@@ -80,8 +79,15 @@ export const SYSTEM = {
   },
   morph: { fold: 8, least: 10, still: 4, fade: 26, grip: 0.16, veer: { frames: 16, turn: 9 * DEG } },
   dive: { limit: 78, bend: 1.6 * DEG, over: 4, struck: 0.45, live: 0.5 },
+  inertia: {
+    lose: { air: 0.0035, along: 0.3, against: 0.035, over: 0.08, dashEnd: 0.012, stepEnd: 0.1, slide: 0.025, land: 0.15, act: 0.5, miss: 0.08 },
+    rise: { push: 0.04, more: 0.01 },
+    fall: { push: 0.018, more: 0.003 },
+    drift: 0.6,
+    bend: 0.7 * DEG,
+  },
   drag: {
-    dashEnd: 0.965, slide: 0.945, stepEnd: 0.9, land: 0.8, guard: 0.9, guardHit: 0.88, recoil: 0.88, stagger: 0.88, stun: 0.94, knock: 0.978, down: 0.88,
+    guard: 0.94, guardHit: 0.88, recoil: 0.88, stagger: 0.88, stun: 0.94, knock: 0.978, down: 0.88,
   },
   sink: {
     guard: 0.6, recoil: 0.8,

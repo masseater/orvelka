@@ -76,7 +76,7 @@ describe("定義のつじつま", () => {
     expect(by((m) => m.lock).at(-1)).toBe("fid");
     expect(by((m) => m.hp).at(-1)).toBe("semaphore");
     expect(by((m) => m.cruise).at(-1)).toBe("limpet");
-    expect(by((m) => m.inertia.hold)[0]).toBe("fid");
+    expect(by((m) => m.inertia.ride)[0]).toBe("fid");
     expect(by(reach)[0]).toBe("harpoon");
     expect(MACHINES.filter((m) => m.cost === 2500).sort((p, q) => p.hp - q.hp)[0]!.id).toBe("skipjack");
     expect(forksOf(machineIndex("cutwater"), "melee.reel").map((b) => b.to.id)).toEqual(forksOf(machineIndex("cutwater"), "melee.n").map((b) => b.to.id));

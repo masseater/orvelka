@@ -12,6 +12,7 @@ import { ST, UKEMI, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot
 const M = SYSTEM.move;
 const B = SYSTEM.boost;
 const D = SYSTEM.drag;
+const I = SYSTEM.inertia;
 const G = SYSTEM.glide;
 const S = SYSTEM.sink;
 const R = SYSTEM.react;
@@ -230,22 +231,30 @@ function startJump(w: World, f: Fighter): void {
   f.grounded = 0;
 }
 
-function soar(f: Fighter, lx: number, lz: number, rate: number): void {
-  const n = spec(f).inertia;
-  const top = spec(f).cruise * rate;
+const coast = (f: Fighter, lose: number): void => drag(f, 1 - lose / spec(f).inertia.ride);
+
+function soar(f: Fighter, lx: number, lz: number, rate: number, { push, more }: { push: number; more: number }): void {
+  const m = spec(f);
+  const { ride, steer } = m.inertia;
+  const steered = lx !== 0 || lz !== 0;
+  const top = m.dash * rate;
   const v = len2(f.vx, f.vz);
   if (v > 1e-6) {
     const along = (f.vx * lx + f.vz * lz) / v;
-    const keep = (v > top ? (top + (v - top) * M.overspeed) / v : 1) * (along < 0 ? n.hold + (n.hold - n.brake) * along : n.hold);
-    if ((lx || lz) && along > M.bendCone) {
-      const to = turnTo(atan2(f.vx, f.vz), atan2(lx, lz), n.bend);
+    if (steered && along > M.bendCone) {
+      const to = turnTo(atan2(f.vx, f.vz), atan2(lx, lz), I.bend * steer);
       f.vx = sin(to) * v;
       f.vz = cos(to) * v;
     }
-    drag(f, keep);
+    const lose = (I.lose.air / ride) * (along > 0 ? 1 - (1 - I.lose.along) * along : 1) + (along < 0 ? -along * I.lose.against : 0);
+    drag(f, (v > top ? 1 - (I.lose.over * (v - top)) / v : 1) * (1 - lose));
   }
-  f.vx += lx * n.push * rate;
-  f.vz += lz * n.push * rate;
+  if (!steered) return;
+  const ahead = f.vx * lx + f.vz * lz;
+  const drift = m.cruise * rate * I.drift;
+  const gain = (ahead < drift ? Math.min(push * steer, drift - ahead) : ahead < top ? Math.min(more * steer, top - ahead) : 0) * rate;
+  f.vx += lx * gain;
+  f.vz += lz * gain;
 }
 
 const LINK = { none: 0, route: 1, cut: 2, fork: 3 } as const;
@@ -598,7 +607,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
       f.vy = clamp((t.y - f.y) * SWING.climb, -SWING.climbMax, SWING.climbMax);
       if (f.vy > 0.02) f.grounded = 0;
     } else {
-      const v = s.pass ?? s.lunge * SWING.miss;
+      const v = s.pass ?? Math.max(s.lunge * SWING.miss, len2(f.vx, f.vz) * (1 - I.lose.miss));
       f.vx = sin(f.yaw) * v;
       f.vz = cos(f.yaw) * v;
       f.vy = 0;
@@ -613,7 +622,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
     f.vy *= SWING.sink;
   } else {
     if (s.pass && f.af < past + SYSTEM.melee.carry) sweep(f, s.pass);
-    else drag(f, SYSTEM.melee.brake);
+    else drag(f, f.mHits ? SYSTEM.melee.brake : 1 - I.lose.miss);
     f.vy *= SYSTEM.melee.sink;
     if ((d.auto || f.next === CHAIN) && f.mHits > 0 && f.mStage + 1 < d.stages.length) {
       f.mStage++;
@@ -789,7 +798,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         } else if (!f.actTrack) f.vy = rise * G.float;
       }
     } else {
-      drag(f, struck ? SYSTEM.melee.brake : (a.slip ?? M.stopSlip));
+      drag(f, struck ? SYSTEM.melee.brake : 1 - (1 - (a.slip ?? M.stopSlip)) * (a.dive ? 1 : I.lose.act));
       if (a.ground && f.af > a.start - M.plunge.ahead && !f.grounded) f.vy = Math.max(M.terminal * M.plunge.terminal, f.vy - M.gravity * M.plunge.gravity);
       else f.vy *= M.stopSink;
       if ((a.face === "follow" || f.actTurned) && f.af <= a.start) f.yaw = turnTo(f.yaw, aim, M.stopTurn);
@@ -824,7 +833,7 @@ function updateBody(w: World, f: Fighter): void {
     case ST.rise: {
       if (f.hop === HOP.low && f.sf <= SYSTEM.input.hopFix && !steered) f.hop = HOP.high;
       f.vy += (m.rise * rate * (f.hop === HOP.low ? m.inertia.low : 1) - f.vy) * M.riseAccel;
-      soar(f, lx, lz, rate);
+      soar(f, lx, lz, rate, I.rise);
       if (steered) f.yaw = turnTo(f.yaw, atan2(lx, lz), m.turn);
       spend(f, SYSTEM.boostMax / B.riseFrames);
       if ((!holdJump && f.sf > M.riseMin) || f.boost <= 0) setState(f, ST.fall);
@@ -833,7 +842,7 @@ function updateBody(w: World, f: Fighter): void {
     case ST.fall: {
       const sink = m.modes[f.mode]!.sink ?? 1;
       f.vy = Math.max(M.terminal * sink, f.vy - M.gravity * sink);
-      soar(f, lx, lz, rate);
+      soar(f, lx, lz, rate, I.fall);
       break;
     }
     case ST.dash: {
@@ -876,13 +885,13 @@ function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.dashEnd: {
-      drag(f, D.dashEnd);
+      coast(f, I.lose.dashEnd);
       f.vy = -M.dashEndSink * f.sf;
       if (f.sf >= f.sd) setState(f, ST.fall);
       break;
     }
     case ST.slide: {
-      drag(f, D.slide);
+      drag(f, 1 - I.lose.slide);
       if (f.sf >= f.sd) {
         if (f.boost <= 0) touchDown(w, f);
         else toFree(f);
@@ -912,13 +921,13 @@ function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.stepEnd: {
-      drag(f, D.stepEnd);
+      coast(f, I.lose.stepEnd);
       f.vy = -M.stepEndSink * f.sf;
       if (f.sf >= f.sd) setState(f, ST.fall);
       break;
     }
     case ST.land: {
-      drag(f, D.land);
+      drag(f, 1 - I.lose.land);
       f.vy = 0;
       if (f.sf >= f.sd) {
         f.boost = SYSTEM.boostMax;

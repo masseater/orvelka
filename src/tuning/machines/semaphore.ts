@@ -31,7 +31,7 @@ export const semaphore: MachineSpec = {
     style: { melee: 0.34, high: 0.36, hop: 0.55 },
   },
   hp: 470, dashes: 7, lock: 166, walk: 0.5, rise: 1.1, dash: 3.36, cruise: 1.92, turn: 5.8 * DEG, crawler: false,
-  inertia: { hold: 0.993, push: 0.013, brake: 0.965, bend: 1 * DEG, low: 0.65 },
+  inertia: { ride: 1.5, steer: 1.4, low: 0.65 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   charge: { shot: 100, melee: 110 },
   routes: [

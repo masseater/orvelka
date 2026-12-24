@@ -113,7 +113,7 @@ export function exercise(machine: number, look: Look): void {
     beat(`${hit} ${side}`, 60, () => {
       struck(hit, dx, dz, hit !== "pull");
       return side === "left" ? "5*100 C*3" : side === "front" ? "5*30 6C*4" : side === "back" ? "5*100 6*3" : "5";
-    }, hit === "stagger" ? 50 : hit === "stun" || hit === "pull" ? 95 : side === "right" ? 90 : 50);
+    }, hit === "stagger" ? 50 : hit === "stun" || hit === "pull" ? 95 : side === "right" ? 90 : 75);
   }
   for (const [name, y] of [["low", 0], ["high", 20]] as const) for (const d of ["5", "8", "6"]) {
     beat(`recover ${name} ${d}`, 60, () => {

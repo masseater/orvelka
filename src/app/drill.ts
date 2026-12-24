@@ -41,7 +41,7 @@ const idle: Hand = () => NEUTRAL;
 const hop: Hand = (d) => {
   const k = d.clock % 300;
   const x = d.clock % 600 < 300 ? 1 : -1;
-  return k < 40 ? NEUTRAL : k < 84 ? pad(x, 0, BTN.jump) : k < 88 ? pad(x, 0) : k < 190 ? pad(x, 0, BTN.jump) : NEUTRAL;
+  return k < 40 || k > 189 ? NEUTRAL : k < 44 ? pad(x, 0, BTN.jump) : k < 84 || k > 87 ? pad(0, 0, BTN.jump) : NEUTRAL;
 };
 const shoot = (every: number, first = 40): Hand => (d) => pad(0, 0, d.clock % every === first ? BTN.shot : 0);
 const cpu = (level: number): Hand => (d, w, f) => (d.minds[f.slot] ??= new Cpu(f.slot, level, 11 + f.slot)).think(w);
@@ -56,6 +56,7 @@ export function folded(text: string, wide: (t: string) => number, room: number):
 const F = 60;
 const QUICK = 45;
 const LYING = 20;
+const HOP = 150;
 const HERE: [number, number] = [50, 150];
 const ahead = (far: number, side = 0): [number, number] => [HERE[0] + side, HERE[1] + far];
 const FAR = ahead(84);
@@ -92,7 +93,7 @@ export const DRILLS: readonly DrillSpec[] = [
   },
   {
     id: "glide", name: "慣性ジャンプ", why: "ダッシュの勢いのまま遠くへ跳ぶ。跳んだ後は、入れた向きへ曲がる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, idle, null],
-    goal: (k) => `ダッシュ中にレバーを離して ${k("jump")} を長めに押し、90m より遠くへ降りる`,
+    goal: (k) => `ダッシュ中にレバーを離して ${k("jump")} を長めに押し、${HOP}m より遠くへ降りる`,
     judge: (d, w, me, k) => {
       const hop = mine(w, "jump");
       if (me.st === ST.rise && d.was.st !== ST.rise) Object.assign(d.memo, { x: me.x, z: me.z, up: 0 });
@@ -101,7 +102,7 @@ export const DRILLS: readonly DrillSpec[] = [
       if (!d.memo.up || me.st === ST.rise || me.st === ST.fall) return null;
       d.memo.up = 0;
       const far = Math.round(Math.sqrt((me.x - d.memo.x!) ** 2 + (me.z - d.memo.z!) ** 2));
-      if (far > 90) return good(`${far}m 進んだ`);
+      if (far > HOP) return good(`${far}m 進んだ`);
       return me.st === ST.land || me.st === ST.ground ? bad(`${far}m で止まった。${k("jump")} を長めに押し、逆へは入れない`) : null;
     },
   },

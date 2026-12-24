@@ -110,6 +110,23 @@ const hop = (after) => {
   });
   return { reach: Math.round(to - from), top: Math.round(top), turn: Math.round(turn) };
 };
+const AIR = "5C*40 5 ";
+const drift = (before, act) => {
+  const r = solo(0, 0, 1200);
+  const f = r.w.fighters[0];
+  r.play([before]);
+  const [x, v] = [f.x, Math.hypot(f.vx, f.vz)];
+  const kept = [];
+  let far = 0;
+  let down = false;
+  r.play([act], 200, () => {
+    kept.push(Math.round((Math.hypot(f.vx, f.vz) / v) * 100));
+    down ||= f.st === ST.land;
+    if (!down || f.st === ST.land) far = f.x - x;
+  });
+  return { far: Math.round(far), half: kept[29], full: kept[59] };
+};
+const DASH = "6C 6 6C 6*10";
 const c = chain();
 const rows = [
   ["ブーストダッシュの回数 3000/2500/2000/1500", "8 / 7 / 6 / 6", [0, 1, 2, 3].map((m) => dashes(m, "C 5 C 5*11")).join(" / ")],
@@ -121,6 +138,9 @@ const rows = [
   ["着地硬直 使い切り(F)", "40 / 41 / 42", String(landing("C*200 5"))],
   ["ダッシュの初速と巡航(m/F)", "数値の出典なし", speed()],
   ["慣性ジャンプの距離 離す / 進む向き / 逆(m)", "数値の出典なし", ["5C*20 5*200", "5C*4 6C*16 6*200", "5C*4 4C*16 4*200"].map((s) => hop(s).reach).join(" / ")],
+  ["慣性ジャンプの0.5秒後 / 1秒後に残る速さ(%)", "数値の出典なし", ["half", "full"].map((k) => drift(DASH, "5C*20")[k]).join(" / ")],
+  ["ダッシュを離してから止まるまで 地面の近く / 空中(m)", "数値の出典なし", [DASH, AIR + DASH].map((s) => drift(s, "5").far).join(" / ")],
+  ["空中ダッシュから足の止まる射撃を出して滑る距離(m)", "数値の出典なし", String(drift(AIR + DASH, "5S").far)],
   ["慣性ジャンプの高さ 離す / 入れたまま(m)", "数値の出典なし", ["5C*20 5*200", "6C*20 6*200"].map((s) => hop(s).top).join(" / ")],
   ["慣性ジャンプが横で曲がる角度(度)", "数値の出典なし", String(hop("5C*4 8C*16 8*200").turn)],
   ["主射の発生(F)", "16", String(c.start)],
@@ -146,6 +166,9 @@ const same = (a, b) => a === b || a.split(" / ").includes(b) || a.replace("約",
 const why = {
   "ダッシュの初速と巡航(m/F)": "推定。横ダッシュが主射に当たらず、着地で当たる値",
   "慣性ジャンプの距離 離す / 進む向き / 逆(m)": "推定。離せば遠く、進む向きへ入れるとさらに伸び、逆で止まる",
+  "慣性ジャンプの0.5秒後 / 1秒後に残る速さ(%)": "推定。着地するまで勢いが続く",
+  "ダッシュを離してから止まるまで 地面の近く / 空中(m)": "推定。離しても勢いのまま流れる",
+  "空中ダッシュから足の止まる射撃を出して滑る距離(m)": "推定。足は止まっても勢いは続く",
   "慣性ジャンプの高さ 離す / 入れたまま(m)": "推定。入れたままは低くなる",
   "慣性ジャンプが横で曲がる角度(度)": "推定。弧を描く",
   "主射3発の威力": "減り方は同じ。もとの威力は総当たりの勝率で調整",

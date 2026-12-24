@@ -24,7 +24,7 @@ export const skipjack: MachineSpec = {
     style: { melee: 0.4, high: 0.28, hop: 0.72, fly: 0.67 },
   },
   hp: 600, dashes: 7, lock: 146, walk: 0.48, rise: 1.12, dash: 3.5, cruise: 1.98, turn: 5.6 * DEG, crawler: false,
-  inertia: { hold: 0.992, push: 0.012, brake: 0.962, bend: 0.8 * DEG, low: 0.7 },
+  inertia: { ride: 1.4, steer: 1.15, low: 0.7 },
   skip: { times: 3, lift: 0.95, keep: 0.93, push: 1.35 },
   modes: [{ name: "通常", speed: 1, dashes: 7 }],
   morph: {

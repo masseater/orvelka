@@ -203,10 +203,8 @@ export interface Branch {
 }
 
 export interface Inertia {
-  hold: number;
-  push: number;
-  brake: number;
-  bend: number;
+  ride: number;
+  steer: number;
   low: number;
 }
 

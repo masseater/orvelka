@@ -21,7 +21,7 @@ export const bollard: MachineSpec = {
     style: { melee: 0.1, high: 0.12, hop: 0.2 },
   },
   hp: 690, dashes: 6, lock: 205, walk: 0.4, rise: 0.96, dash: 3.2, cruise: 1.92, turn: 4.4 * DEG, crawler: true,
-  inertia: { hold: 0.984, push: 0.008, brake: 0.95, bend: 0.4 * DEG, low: 0.7 },
+  inertia: { ride: 0.65, steer: 0.6, low: 0.7 },
   modes: [{ name: "通常", speed: 1, dashes: 6 }],
   charge: { shot: 110, melee: 110 },
   routes: [
