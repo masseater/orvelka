@@ -203,7 +203,7 @@ async function forge(id: string): Promise<void> {
       return { name, palette, lo, step, lump: pack.lump(bulk, lo, step, false) };
     });
     const file = pack.file({ items });
-    writeFileSync(`${OUT}${id}.bin`, file);
+    writeFileSync(`${OUT}${id.split("/").at(-1)}.bin`, file);
     console.log(`${id} ${items.map((i) => `${i.name} ${i.lump.tris}`).join(", ")} size ${Math.round(file.length / 1024)}KB total ${Math.round(performance.now() - t0)}ms`);
     return;
   }
@@ -235,11 +235,11 @@ async function forge(id: string): Promise<void> {
   const far = base.lump(bulks[2]!, lo, step, false);
   const solid = base.lump(hull, lo, step, true);
   const file = base.file(head([far], solid));
-  writeFileSync(`${OUT}${id}.bin`, file);
+  writeFileSync(`${OUT}${id.split("/").at(-1)}.bin`, file);
   const top = new Packer();
   const fine = [top.lump(bulks[0]!, lo, step, false), top.lump(bulks[1]!, lo, step, false)];
   const best = top.file(head(fine, null));
-  writeFileSync(`${OUT}${id}.fine.bin`, best);
+  writeFileSync(`${OUT}${id.split("/").at(-1)}.fine.bin`, best);
   const tris = [...fine, far, solid].map((l) => l.tris).join("/");
   const verts = [...fine, far, solid].map((l) => l.verts).join("/");
   console.log(`${id} parts ${b.parts.length} tris ${tris} verts ${verts} size ${Math.round(best.length / 1024)}+${Math.round(file.length / 1024)}KB carve ${Math.round(t1 - t0)}ms light ${Math.round(t2 - t1)}ms total ${Math.round(performance.now() - t0)}ms`);
