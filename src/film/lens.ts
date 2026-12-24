@@ -26,7 +26,7 @@ const LESSER = 0.85;
 const GIRTH = 0.62;
 const SIGHT = 2;
 const TIERS = [0.25, 0.55, 0.9] as const;
-const GRID = [-0.92, -0.5, 0, 0.5, 0.92].flatMap((x) => [-0.1, 0.4, 0.85].map((y) => [x, y] as const));
+const GRID = [-0.92, -0.5, 0, 0.5, 0.92].flatMap((x) => [-0.6, -0.1, 0.4, 0.85].map((y) => [x, y] as const));
 
 export type Vec = readonly [number, number, number];
 export interface View {
@@ -218,7 +218,7 @@ export function judge(track: Track, views: readonly View[], stage: Stage, solid:
   const by = 1 / n.count;
   const aim = track[0]!.length > 1 ? AIM.pair : AIM.solo;
   const v = { tall: n.tall * by, rival: n.rival * by, hidden: n.hidden * by, clutter: n.clutter * by, worst: n.worst, buried: n.buried * by, cover: n.cover * by, mixed: n.mixed * by, out: n.out * by };
-  return { ...v, score: -Math.abs(Math.log(v.tall / aim)) * 2.4 - v.rival * 5 - v.hidden * 7 - v.clutter * 6 - v.worst * 2 - v.buried * 9 - v.cover * 6 - v.mixed * 3 - v.out * 5 + n.light * by * 0.7 + n.front * by * 0.6 };
+  return { ...v, score: -Math.abs(Math.log(v.tall / aim)) * 2.4 - v.rival * 5 - v.hidden * 7 - v.clutter * 6 - v.worst * 6 - v.buried * 9 - v.cover * 6 - v.mixed * 3 - v.out * 5 + n.light * by * 0.7 + n.front * by * 0.6 };
 }
 
 export interface Choice extends Aim {
