@@ -17,7 +17,10 @@ SCENES = [
     {"自分のダッシュと上昇の噴射": ("ride",)},
     {"狙われた合図": ("warnLock",), "撃たれた警告": ("warnShot",), "ミサイルの警告": ("warnMissile",), "照射の警告": ("warnLaser",), "格闘が来る警告": ("warnMelee",), "機雷の警告": ("warnMine",)},
 ]
+ARMED = [("2,9,3,0", 0, 7), ("9,0,2,3", 1, 11), ("2,1,9,6", 2, 13), ("9,4,2,8", 0, 17), ("2,5,9,11", 1, 19), ("9,10,2,12", 2, 23), ("2,14,9,7", 0, 29), ("9,13,2,4", 1, 31)]
+ARMS = [{"装填が始まった": ("breech",), "装填が終わった": ("ram",), "ミサイルが狙い直した": ("seek",), "敵を退ける一発を溜めた": ("gather",), "敵を退ける一発を放った": ("pulse",), "受け身が取れるようになった": ("rouse",)}]
 LOOPS = {"ride": "boost"}
+SPAN = {"gather": 0.6}
 BANDS = 63 * 2 ** (np.arange(25) / 3)
 PIECE = int(0.06 * SR)
 
@@ -46,12 +49,12 @@ def lift(alone, rest, at, seconds):
     return float((10 * np.log10((a[loud] + 1e-15) / (r[loud] + 1e-15))).max()) if a.sum() > 1e-8 else None
 
 
-def main(out):
+def measure(out, bouts, scenes):
     found, peak = collections.defaultdict(list), 0.0
-    for i, (crew, stage, seed) in enumerate(BOUTS):
+    for i, (crew, stage, seed) in enumerate(bouts):
         full, heard, top = bout(f"{out}/{i}", crew, stage, seed)
         peak = max(peak, top)
-        for scene in SCENES:
+        for scene in scenes:
             names = tuple(n for group in scene.values() for n in group)
             rest, _, _ = bout(f"{out}/{i}", crew, stage, seed, ",".join(LOOPS.get(n, n) for n in names))
             alone = full - rest
@@ -60,7 +63,7 @@ def main(out):
                 for at, name, near in heard:
                     if name not in group or not near or (names[0] == "hurt" and name not in ("hurt", "maul") and round(at, 3) in taken):
                         continue
-                    v = lift(alone, rest, at, 0.06 if name.startswith("warn") else 0.4)
+                    v = lift(alone, rest, at, SPAN.get(name, 0.06 if name.startswith("warn") else 0.4))
                     if v is not None:
                         found[title].append(v)
     for title, v in found.items():
@@ -69,4 +72,5 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    measure(sys.argv[1], BOUTS, SCENES)
+    measure(sys.argv[1], ARMED, ARMS)
