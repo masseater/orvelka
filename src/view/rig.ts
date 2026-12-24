@@ -19,6 +19,10 @@ export interface MechRig {
   sight: Sight;
 }
 
+interface Watched {
+  _onChange(told: () => void): void;
+}
+
 const CAST = 1;
 const NEAR = 19;
 const FAR = 9;
@@ -66,6 +70,7 @@ export function createRig(model: MechModel): MechRig {
   const bones: Record<string, Bone> = {};
   const list = model.bones.map((d) => {
     const b = new Bone();
+    (b.quaternion as unknown as Watched)._onChange(() => {});
     b.name = d.name;
     b.position.set(...d.at);
     bones[d.name] = b;

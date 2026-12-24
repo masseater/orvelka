@@ -11,7 +11,8 @@ export type Channel = (typeof CHANNELS)[number];
 export type Pose = Record<Channel, number>;
 export type Part = Partial<Pose>;
 
-export const zero = (): Pose => Object.fromEntries(CHANNELS.map((c) => [c, 0])) as Pose;
+const REST = Object.fromEntries(CHANNELS.map((c) => [c, 0])) as Pose;
+export const zero = (): Pose => ({ ...REST });
 
 export type Arm = readonly [x: number, z: number, e: number, y?: number, w?: number, wy?: number];
 export type LegKey = readonly [flex: number, bend: number, ankle?: number, spread?: number, out?: number];

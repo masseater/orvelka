@@ -76,7 +76,14 @@ export const put = (p: Pose, o: Part, k = 1): void => {
 export const add = (p: Pose, o: Part, k = 1): void => {
   for (const c in o) p[c as Channel] += o[c as Channel]! * k;
 };
-export const over = (o: Part, k: number, base: Part = {}): Part => Object.fromEntries(Object.entries(o).map(([c, v]) => [c, (base[c as Channel] ?? 0) + (v - (base[c as Channel] ?? 0)) * k])) as Part;
+export const over = (o: Part, k: number, base: Part = {}): Part => {
+  const out: Part = { ...o };
+  for (const c in o) {
+    const from = base[c as Channel] ?? 0;
+    out[c as Channel] = from + (o[c as Channel]! - from) * k;
+  }
+  return out;
+};
 export const blend = (a: Part, b: Part, k: number): Part => {
   const out: Part = { ...a };
   for (const c in b) out[c as Channel] = mix(a[c as Channel] ?? b[c as Channel]!, b[c as Channel]!, k);

@@ -44,6 +44,7 @@ const HIPS = set("py", "pz", "px", "pitch", "roll", "yaw", "tumble", "cart", "sp
 const LENGTH = set("py", "pz", "px", "Lx", "Lz", "Rx", "Rz");
 const ROUND = set("tumble", "spin", "screw", "twirl", "cart");
 const PACES = [["flap", 0.42], ["arms", 0.66], ["stiff", 0.84], ["stiff", 0.74]] as const;
+const PLACE = Object.fromEntries(CHANNELS.map((c, i) => [c, i])) as Record<Channel, number>;
 const RULES = CHANNELS.map((c) => ({ c, round: ROUND.has(c), far: LENGTH.has(c) ? 1.4 : ROUND.has(c) ? 2.4 : 0.42, pace: SOFT.has(c) ? 0 : ARMS.has(c) ? 1 : HIPS.has(c) ? 2 : 3 }));
 
 interface Shot extends Base {
@@ -171,11 +172,11 @@ export class Motion {
   private near = 0;
   private readonly span: number;
   private at = { x: 0, y: 0, z: 0 };
-  private gap = zero();
-  private rush = zero();
-  private shove = zero();
-  private aimed = zero();
-  private prior = zero();
+  private readonly gap = new Float64Array(CHANNELS.length);
+  private readonly rush = new Float64Array(CHANNELS.length);
+  private readonly shove = new Float64Array(CHANNELS.length);
+  private readonly aimed = new Float64Array(CHANNELS.length);
+  private readonly prior = new Float64Array(CHANNELS.length);
   private readonly holds: Record<Side, Hold>;
   private two = 0;
   private both = 0;
@@ -298,7 +299,7 @@ export class Motion {
   }
 
   kick(c: Channel, v: number): void {
-    this.shove[c] += v;
+    this.shove[PLACE[c]]! += v;
   }
 
   struck(ahead: number, across: number, k: number, melee: boolean): void {
@@ -485,9 +486,7 @@ export class Motion {
     this.faced = f.yaw;
     this.way = Math.atan2(f.vx, f.vz);
     this.curl = 0;
-    this.gap = zero();
-    this.rush = zero();
-    this.shove = zero();
+    for (const x of [this.gap, this.rush, this.shove]) x.fill(0);
     this.feet.s.fresh = true;
     this.st = -1;
     this.dress.reset();
@@ -632,36 +631,33 @@ export class Motion {
     p.blade = this.style.swap ? (deed?.armed || (f.st === ST.recoil && this.p.blade > 0.5) ? 1 : 0) : thrown || !this.rig.bones["blade"] ? 0 : 1;
   }
 
-  private join(goal: Pose, o: { cut: boolean; jumped: boolean; frozen: boolean; firm: boolean; whirl: boolean; stiff: number; arms: number; flap: number }): void {
-    const n = this.p;
-    const old = { ...n };
-    const soft = this.yielding(o.frozen);
-    const springs = PACES.map(([pace, z]) => spring(o[pace] * soft, z));
-    for (const { c, far, round, pace } of RULES) {
-      const instant = c === "gun" || (c === "blade" && !this.style.swap);
-      if (instant || o.jumped) {
-        this.gap[c] = 0;
-        this.rush[c] = 0;
-        n[c] = goal[c];
-      } else if (c === "blade") n[c] = clamp(n[c] + (goal[c] > 0.5 ? 0.26 : -0.2), 0, 1);
-      else if (c === "heat") n[c] += (goal[c] - n[c]) * (goal[c] > n[c] ? 0.5 : 0.3);
+  private join(goal: Pose, { cut, jumped, frozen, firm, whirl, ...paces }: { cut: boolean; jumped: boolean; frozen: boolean; firm: boolean; whirl: boolean; stiff: number; arms: number; flap: number }): void {
+    const { p, gap, rush, shove, aimed, prior } = this;
+    const soft = this.yielding(frozen);
+    const springs = PACES.map(([pace, z]) => spring(paces[pace] * soft, z));
+    RULES.forEach(({ c, far, round, pace }, i) => {
+      const from = p[c];
+      const to = goal[c];
+      let now = to;
+      if (jumped || c === "gun" || (c === "blade" && !this.style.swap)) gap[i] = rush[i] = 0;
+      else if (c === "blade") now = clamp(from + (to > 0.5 ? 0.26 : -0.2), 0, 1);
+      else if (c === "heat") now = from + (to - from) * (to > from ? 0.5 : 0.3);
       else {
-        const leap = !o.frozen && !o.firm && Math.abs(goal[c] - this.aimed[c]) > far;
-        if (o.cut || leap) {
-          const x = n[c] - goal[c];
-          this.gap[c] = round ? wrap(x) : x;
-          this.rush[c] = o.cut && !(round && (o.firm || o.whirl)) ? clamp((n[c] - this.prior[c]) * 33, -22, 22) : 0;
+        if (cut || (!frozen && !firm && Math.abs(to - aimed[i]!) > far)) {
+          gap[i] = round ? wrap(from - to) : from - to;
+          rush[i] = cut && !(round && (firm || whirl)) ? clamp((from - prior[i]!) * 33, -22, 22) : 0;
         }
         const { xx, xv, vx, vv } = springs[pace]!;
-        const [x, v] = [this.gap[c], this.rush[c] + this.shove[c]];
-        this.gap[c] = x * xx + v * xv;
-        this.rush[c] = x * vx + v * vv;
-        n[c] = goal[c] + this.gap[c];
+        const x = gap[i]!, v = rush[i]! + shove[i]!;
+        gap[i] = x * xx + v * xv;
+        rush[i] = x * vx + v * vv;
+        now = to + gap[i]!;
       }
-      this.shove[c] = 0;
-      this.aimed[c] = goal[c];
-    }
-    this.prior = o.jumped ? { ...n } : old;
+      p[c] = now;
+      prior[i] = jumped ? now : from;
+      shove[i] = 0;
+      aimed[i] = to;
+    });
   }
 
   private yielding(frozen: boolean): number {

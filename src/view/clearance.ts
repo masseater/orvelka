@@ -156,6 +156,8 @@ export class Clearance {
   private q = new Quaternion();
   private q2 = new Quaternion();
   private was = new Quaternion();
+  private turned = new Quaternion();
+  private moved = new Vector3();
 
   private hands: { fix: Fix; held: Held[]; level: Quaternion }[] = [];
 
@@ -215,8 +217,10 @@ export class Clearance {
       deep = this.scan(a, mover, b, wall, 1, 0);
       deep = this.scan(b, wall, a, mover, -1, deep);
     }
-    last.at.set(from);
-    last.at.set(to, 16);
+    for (let i = 0; i < 16; i++) {
+      last.at[i] = from[i]!;
+      last.at[i + 16] = to[i]!;
+    }
     last.deep = deep;
     if (deep) {
       last.spot.copy(this.hitP);
@@ -380,8 +384,8 @@ export class Clearance {
       x.jam = 0;
       return;
     }
-    const turn = x.turn.clone();
-    const move = x.move.clone();
+    const turn = this.turned.copy(x.turn);
+    const move = this.moved.copy(x.move);
     const ease = (k: number): void => {
       x.turn.copy(turn).slerp(NONE, k);
       x.move.copy(move).multiplyScalar(1 - k);
