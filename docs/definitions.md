@@ -145,6 +145,15 @@ node tools/strings.mjs fender
 - `character` の `strong` と `weak` は、1つ28字までなら折り返さない
 - 性能の目盛りは最初の形態の値で、ほかの形態で上がる分を点線で伸ばす
 
+## 紹介動画
+
+`node tools/film.mjs <機体の ID> --cloud` が撮る動画も、この定義だけから組み立てる。機体、技、モデル、動きを作り直しても、動画の側に書き足す所はない。
+
+- 武装の見せ方は、[arms.ts](../src/film/arms.ts) が距離と入力を変えて実際に戦わせ、よく当たったものを選ぶ。弾き、構え、回避は、相手に攻撃させて確かめる。技の項目を [moves.ts](../src/tuning/moves.ts) に足して、当て方や効き目が今までと違うなら、`habitsFor` と `scoreOf` を直す
+- 派生とコンボは、[seek.ts](../src/film/seek.ts) が入力を順に試し、相手が抜けられないまま続いたものから選ぶ
+- 場面の種類と順番は [script.ts](../src/film/script.ts)、長さと曲の合わせ方は [edit.ts](../src/film/edit.ts)、カメラは [lens.ts](../src/film/lens.ts)、字幕は [plates.ts](../src/film/plates.ts) が決める
+- 場面が作れなくなると、[film.test.ts](../tests/film.test.ts) が止める。見た目は `--sheet 60` で1秒ごとの絵を1枚に並べて確かめる
+
 ## CPU が技を選ぶ手がかり
 
 射撃と特殊の技には `use` を書く。CPU はこの1行だけを読んで、いつ出すかを決める。機体ごとの手順は書かない。

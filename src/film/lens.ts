@@ -1,0 +1,219 @@
+import { type Stage, segmentHit, surfaceAt } from "../sim/stage.ts";
+import { ST, type World, bySlot } from "../sim/state.ts";
+import { cloneWorld, stepWorld } from "../sim/world.ts";
+import { type Bout, FOE, HERO, MATE } from "./bout.ts";
+import type { Place } from "./place.ts";
+
+const RAD = Math.PI / 180;
+const ASPECT = 16 / 9;
+const SAFE = { left: -0.88, right: 0.88, low: -0.6, high: 0.66, tall: 0.62 } as const;
+const SOLO = { ...SAFE, low: -0.84, high: 0.84, tall: 0.8 } as const;
+const HOLD = 9;
+const EVERY = 5;
+const ANGLES = [26, 38, 52, 66, 80, 94, 108, 122, 138] as const;
+const PITCHES = [2, 8, 18, 32] as const;
+const FOVS = [34, 46] as const;
+const CLEAR = 2.6;
+const GUEST = 70;
+const LOFT = { free: 16, rate: 0.35 } as const;
+const PUSH = 0.05;
+const AIM = { pair: 0.46, solo: 0.72 } as const;
+const LESSER = 0.85;
+const GRID = [-0.92, -0.5, 0, 0.5, 0.92].flatMap((x) => [-0.1, 0.4, 0.85].map((y) => [x, y] as const));
+
+export type Vec = readonly [number, number, number];
+export interface View {
+  eye: Vec;
+  look: Vec;
+  fov: number;
+}
+export interface Size {
+  tall: number;
+  wide: number;
+}
+interface Body {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  size: Size;
+}
+export type Track = readonly (readonly Body[])[];
+
+const loft = (high: number): number => (high > LOFT.free ? LOFT.free + (high - LOFT.free) * LOFT.rate : high);
+const bodyOf = (w: World, slot: number, size: Size): Body | null => {
+  const f = bySlot(w, slot)!;
+  return f.st === ST.dead ? null : { x: f.x, y: f.y, z: f.z, yaw: f.yaw, size };
+};
+
+export function follow(bout: Bout, from: number, frames: number, [hero, foe, other]: readonly [Size, Size, Size], alone = false): Track {
+  const w = cloneWorld(bout.start);
+  const out: Body[][] = [];
+  for (let t = 0; t < from + frames; t++) {
+    stepWorld(w, bout.words.map((list) => list[t] ?? list.at(-1)!));
+    if (t < from) continue;
+    const me = bodyOf(w, HERO, hero)!;
+    const guests = w.assists.filter((a) => a.owner === HERO && Math.hypot(a.x - me.x, a.z - me.z) < GUEST).map((a): Body => ({ x: a.x, y: a.y, z: a.z, yaw: a.yaw, size: other }));
+    const all = [me, ...(alone ? [] : [bodyOf(w, FOE, foe), bodyOf(w, MATE, other), ...guests].filter((b) => b !== null))];
+    const floor = Math.min(...all.slice(0, 2).map((b) => b.y));
+    out.push(all.map((b) => ({ ...b, y: floor + loft(b.y - floor) })));
+  }
+  return out;
+}
+
+interface Aim {
+  yaw: number;
+  pitch: number;
+  fov: number;
+  sweep: number;
+}
+
+const spread = (list: readonly number[], n: number, pick: (...v: number[]) => number): number[] => list.map((_, i) => pick(...list.slice(Math.max(0, i - n), i + n + 1)));
+function soften(list: readonly number[], n: number): number[] {
+  let sum = 0;
+  const heap = [0, ...list.map((v) => (sum += v))];
+  return list.map((_, i) => {
+    const [a, b] = [Math.max(0, i - n), Math.min(list.length, i + n + 1)];
+    return (heap[b]! - heap[a]!) / (b - a);
+  });
+}
+const calm = (list: readonly number[], pick: (...v: number[]) => number): number[] => soften(soften(spread(list, HOLD * 2, pick), HOLD), HOLD);
+
+export function shootAll(track: Track, { yaw, pitch, fov, sweep }: Aim): View[] {
+  const ty = Math.tan((fov * RAD) / 2);
+  const tx = ty * ASPECT;
+  const { left, right, low, high, tall } = track[0]!.length > 1 ? SAFE : SOLO;
+  const last = Math.max(1, track.length - 1);
+  const mid = (["x", "y", "z"] as const).map((k) => soften(soften(track.map((bodies) => bodies.slice(0, 2).reduce((n, b) => n + b[k], 0) / Math.min(2, bodies.length)), HOLD), HOLD));
+  const axes = track.map((_, t) => {
+    const a = yaw + sweep * (t / last - 0.5);
+    const [s, c, sp, cp] = [Math.sin(a), Math.cos(a), Math.sin(pitch), Math.cos(pitch)];
+    return { r: [c, 0, -s] as Vec, u: [-s * sp, cp, -c * sp] as Vec, d: [s * cp, sp, c * cp] as Vec };
+  });
+  const dot = (a: Vec, x: number, y: number, z: number): number => a[0] * x + a[1] * y + a[2] * z;
+  const edge = track.map((bodies, t) => {
+    const { r, u, d } = axes[t]!;
+    const e = { a: -1e9, b: 1e9, c: -1e9, e: 1e9, f: -1e9 };
+    for (const { x, y, z, size } of bodies) {
+      for (const h of [0, size.tall]) {
+        const [px, py, pz] = [x - mid[0]![t]!, y + h - mid[1]![t]!, z - mid[2]![t]!];
+        const [pr, pu, pd] = [dot(r, px, py, pz), dot(u, px, py, pz), dot(d, px, py, pz)];
+        e.a = Math.max(e.a, pr + size.wide + right * tx * pd);
+        e.b = Math.min(e.b, pr - size.wide + left * tx * pd);
+        e.c = Math.max(e.c, pu + high * ty * pd);
+        e.e = Math.min(e.e, pu + low * ty * pd);
+        e.f = Math.max(e.f, pd + size.tall / (2 * ty * tall));
+      }
+    }
+    return e;
+  });
+  const [A, C, F] = (["a", "c", "f"] as const).map((k) => calm(edge.map((q) => q[k]), Math.max));
+  const [B, E] = (["b", "e"] as const).map((k) => calm(edge.map((q) => q[k]), Math.min));
+  const far = calm(edge.map((_, t) => Math.max((A![t]! - B![t]!) / (tx * (right - left)), (C![t]! - E![t]!) / (ty * (high - low)), F![t]!)), Math.max).map((q, t) => q * (1 + PUSH * (1 - t / last)));
+  return track.map((_, t) => {
+    const { r, u, d } = axes[t]!;
+    const q = far[t]!;
+    const er = (A![t]! - right * tx * q + B![t]! - left * tx * q) / 2;
+    const eu = (C![t]! - high * ty * q + E![t]! - low * ty * q) / 2;
+    const eye = [0, 1, 2].map((i) => mid[i]![t]! + r[i]! * er + u[i]! * eu + d[i]! * q) as unknown as Vec;
+    return { eye, look: [eye[0] - d[0] * q, eye[1] - d[1] * q, eye[2] - d[2] * q], fov };
+  });
+}
+
+export function onScreen({ eye, look, fov }: View, x: number, y: number, z: number): { x: number; y: number; far: number } {
+  const [dx, dy, dz] = [eye[0] - look[0], eye[1] - look[1], eye[2] - look[2]];
+  const long = Math.hypot(dx, dy, dz);
+  const flat = Math.hypot(dx, dz) || 1e-6;
+  const [fx, fy, fz] = [dx / long, dy / long, dz / long];
+  const [rx, rz] = [dz / flat, -dx / flat];
+  const [ux, uy, uz] = [fy * rz, fz * rx - fx * rz, -fy * rx];
+  const [px, py, pz] = [x - eye[0], y - eye[1], z - eye[2]];
+  const far = -(px * fx + py * fy + pz * fz);
+  const ty = Math.tan((fov * RAD) / 2);
+  return { x: (px * rx + pz * rz) / (far * ty * ASPECT), y: (px * ux + py * uy + pz * uz) / (far * ty), far };
+}
+
+export interface Verdict {
+  tall: number;
+  rival: number;
+  hidden: number;
+  clutter: number;
+  buried: number;
+  mixed: number;
+  out: number;
+  score: number;
+}
+
+function clutter({ eye, look, fov }: View, stage: Stage, far: number): number {
+  const [dx, dy, dz] = [look[0] - eye[0], look[1] - eye[1], look[2] - eye[2]];
+  const flat = Math.hypot(dx, dz) || 1e-6;
+  const long = Math.hypot(flat, dy);
+  const ty = Math.tan((fov * RAD) / 2) * long;
+  const [rx, rz] = [(-dz / flat) * ty * ASPECT, (dx / flat) * ty * ASPECT];
+  let n = 0;
+  for (const [x, y] of GRID) {
+    const ray = [dx + rx * x - (dx / flat) * (dy / long) * ty * y, dy + (flat / long) * ty * y, dz + rz * x - (dz / flat) * (dy / long) * ty * y] as const;
+    const k = far / Math.hypot(...ray);
+    if (segmentHit(stage, eye[0], eye[1], eye[2], eye[0] + ray[0] * k, eye[1] + ray[1] * k, eye[2] + ray[2] * k) >= 0) n++;
+  }
+  return n / GRID.length;
+}
+
+export function judge(track: Track, views: readonly View[], stage: Stage, sun: readonly [number, number, number]): Verdict {
+  const lit = Math.atan2(sun[0], sun[2]);
+  const n = { tall: 0, rival: 0, hidden: 0, clutter: 0, buried: 0, mixed: 0, out: 0, light: 0, front: 0, count: 0 };
+  for (let t = 0; t < track.length; t += EVERY) {
+    const view = views[t]!;
+    const { eye } = view;
+    const [me, foe] = track[t]!;
+    n.count++;
+    const seen = [me!, ...(foe ? [foe] : [])].map((b) => ({ feet: onScreen(view, b.x, b.y, b.z), head: onScreen(view, b.x, b.y + b.size.tall, b.z), b }));
+    const k = 1 / (2 * Math.tan((view.fov * RAD) / 2));
+    n.tall += (me!.size.tall * k) / seen[0]!.feet.far;
+    for (const { feet, head, b } of seen) {
+      const hit = segmentHit(stage, eye[0], eye[1], eye[2], b.x, b.y + b.size.tall * 0.55, b.z);
+      if (hit >= 0 && hit < 0.97) n.hidden += 1 / seen.length;
+      if (Math.abs(feet.x) > 0.97 || feet.y < -0.94 || head.y > 0.96 || feet.far < 1) n.out += 1 / seen.length;
+    }
+    if (eye[1] < surfaceAt(stage, eye[0], eye[2]) + CLEAR || Math.max(Math.abs(eye[0]), Math.abs(eye[2])) > stage.half + 60) n.buried++;
+    n.clutter += clutter(view, stage, seen[0]!.feet.far * 0.75);
+    if (seen[1]) {
+      const [p, q] = [seen[0]!, seen[1]];
+      n.rival += Math.max(0, (q.b.size.tall * p.feet.far) / (p.b.size.tall * q.feet.far) - LESSER);
+      const room = (p.b.size.wide / p.feet.far + q.b.size.wide / q.feet.far) * k * 2 * 0.62;
+      const apart = Math.abs(p.feet.x - q.feet.x) * ASPECT;
+      n.mixed += Math.max(0, 1 - apart / room);
+    }
+    const back = Math.atan2(eye[0] - me!.x, eye[2] - me!.z);
+    n.light += Math.cos(back - lit);
+    n.front += foe ? Math.min(0, Math.cos(back - me!.yaw) + 0.45) : 2 * Math.cos(back - me!.yaw);
+  }
+  const by = 1 / n.count;
+  const aim = track[0]!.length > 1 ? AIM.pair : AIM.solo;
+  const v = { tall: n.tall * by, rival: n.rival * by, hidden: n.hidden * by, clutter: n.clutter * by, buried: n.buried * by, mixed: n.mixed * by, out: n.out * by };
+  return { ...v, score: -Math.abs(Math.log(v.tall / aim)) * 2.4 - v.rival * 3 - v.hidden * 7 - v.clutter * 6 - v.buried * 9 - v.mixed * 2 - v.out * 5 + n.light * by * 0.7 + n.front * by * 0.6 };
+}
+
+export interface Choice extends Aim {
+  views: readonly View[];
+  verdict: Verdict;
+}
+
+export function choose(track: Track, place: Place, stage: Stage, sun: readonly [number, number, number], past: Choice | null, order: number): Choice {
+  let top: Choice | null = null;
+  for (const side of [place.side, -place.side]) {
+    for (const angle of ANGLES) {
+      for (const pitch of PITCHES) {
+        for (const fov of FOVS) {
+          const aim = { yaw: place.yaw + Math.PI + side * (angle * RAD) * -1, pitch: pitch * RAD, fov, sweep: (order % 2 ? 1 : -1) * 7 * RAD };
+          const views = shootAll(track, aim);
+          const verdict = judge(track, views, stage, sun);
+          const same = past ? Math.max(0, 1 - Math.abs(past.yaw - aim.yaw) / (24 * RAD)) * 0.7 + (past.pitch === aim.pitch ? 0.15 : 0) : 0;
+          const score = verdict.score - same - (side === place.side ? 0 : 0.8) - (pitch > 20 ? 0.6 : 0) - (fov > 40 ? 0.1 : 0);
+          if (!top || score > top.verdict.score) top = { ...aim, views, verdict: { ...verdict, score } };
+        }
+      }
+    }
+  }
+  return top!;
+}

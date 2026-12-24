@@ -133,8 +133,8 @@ export class BattleView {
     this.effects.face(team);
   }
 
-  shove(slot: number): number {
-    return this.verge.grazes.find((g) => g.slot === slot)?.speed ?? 0;
+  bodies() {
+    return this.actors.map(({ slot, motion, to }) => ({ slot, heat: motion.cur.heat, plant: motion.marks.some((m) => m.hard <= 0.35), shove: this.verge.grazes.find((g) => g.slot === slot)?.speed ?? 0, x: to.x, y: to.y, z: to.z }));
   }
 
   tick(): void {

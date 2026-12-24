@@ -1,0 +1,68 @@
+name: film
+run-name: film ${{ inputs.machines }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      machines:
+        description: 機体の ID を空白で区切る
+        required: true
+      options:
+        description: tools/film.mjs に渡す指定（--only combo、--game、--fps 30 など）
+      commit:
+        description: 撮る版のコミット。空なら選んだブランチの最新
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  list:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      machines: ${{ steps.split.outputs.machines }}
+    steps:
+      - id: split
+        run: echo "machines=$(jq -cn '$ARGS.positional' --args $MACHINES)" >> "$GITHUB_OUTPUT"
+        env:
+          MACHINES: ${{ inputs.machines }}
+
+  film:
+    needs: list
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: ${{ fromJSON(needs.list.outputs.machines) }}
+    name: ${{ matrix.machine }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - run: |
+          git init -q .
+          git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "${COMMIT:-$GITHUB_SHA}"
+          git checkout -q FETCH_HEAD
+        env:
+          COMMIT: ${{ inputs.commit }}
+      - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+      - run: npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
+          echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: node tools/film.mjs "$MACHINE" $OPTIONS --out film
+        env:
+          CHANNEL: chrome
+          MACHINE: ${{ matrix.machine }}
+          OPTIONS: ${{ inputs.options }}
+      - uses: actions/upload-artifact@v7
+        with:
+          path: film/${{ matrix.machine }}.mp4
+          archive: false
+      - uses: actions/upload-artifact@v7
+        with:
+          path: film/${{ matrix.machine }}.jpg
+          archive: false
