@@ -476,7 +476,7 @@ export class Shell implements App {
   private warm(): void {
     if (this.warming) return;
     this.warming = true;
-    const soon = (): number[] => [...this.lots.drawn, this.form.me, this.form.mate, this.form.foeA, this.form.foeB].filter((i) => i !== ANY);
+    const soon = (): number[] => crew([...this.lots.drawn, this.form.me, this.form.mate, this.form.foeA, this.form.foeB].filter((i) => i !== ANY));
     setTimeout(() => this.watchOver(this.foundry.warm(() => !this.match && !this.loading, soon)), 900);
   }
 
