@@ -105,7 +105,7 @@ export class Fx {
       vec3 sd=normalize(cross(ax,-mid)+vec3(1e-6,0.,0.));`;
     const sparkMat = base(
       `in vec4 aA,aB;in vec3 aC;out vec2 vP;out vec3 vC;out float vZ,vK;void main(){vec3 A=aA.xyz,B=aB.xyz;${strip}vP=position.xy;vC=aC;vK=aB.w;vec3 p=mid+sd*position.x*aA.w;vZ=-p.z;gl_Position=projectionMatrix*vec4(p,1.);}`,
-      `in vec2 vP;in vec3 vC;in float vZ,vK;void main(){if(sceneZ()<vZ)discard;float t=vP.y*.5+.5;float w=abs(vP.x)-(t*.95+.05);if(w>0.)discard;vec3 c=mix(vC,vec3(1.),smoothstep(.5,.2,abs(vP.x)));oC=vec4(c*vK,1.);}`, {},
+      `in vec2 vP;in vec3 vC;in float vZ,vK;void main(){if(sceneZ()<vZ)discard;float t=vP.y*.5+.5;float w=abs(vP.x)-(t*.95+.05);if(w>0.)discard;vec3 c=mix(vC,vec3(1.),smoothstep(.5,.2,abs(vP.x)));oC=vec4(c*(vK+.5),1.);}`, {},
     );
     const sparkMesh = new THREE.Mesh(this.sparkGeo, sparkMat);
     this.group.add(this.puffMesh, sparkMesh);
@@ -129,7 +129,7 @@ export class Fx {
         float core=step(d,r*.52),mid=step(d,r*.82),rim=step(d,r);
         float halo=max(0.,1.-d)*.0+exp(-max(0.,d-r)*7.)*.55*uK*smoothstep(1.,.75,d);
         vec3 c=mix(uCol*.55,uCol,mid);c=mix(c,vec3(1.),core);
-        oC=vec4(mix(uCol*halo,c,rim),rim);}`,
+        oC=vec4(mix(uCol*halo,c*1.7,rim),rim);}`,
       { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uW: { value: 1 }, uCol: { value: hex(0xff6a3a) }, uT: { value: 0 }, uK: { value: 1 } },
     ), 14, this.beams, 3);
     single(base(
@@ -139,7 +139,7 @@ export class Fx {
         float r=(sin(min(1.,y*3.2)*1.5708))*(1.-pow(y,1.6))*.86*(1.+n*.8)*uK;
         float d=abs(vP.x+n*.22*y);
         if(d>r){float h=exp(-(d-r)*5.)*.35*(1.-y)*uK*smoothstep(1.,.7,abs(vP.x));oC=vec4(uCol*h,0.);return;}
-        vec3 c=uCol;c=mix(c,uCol2,step(d,r*.7)*step(y,.72));c=mix(c,vec3(1.),step(d,r*.42)*step(y,.45));oC=vec4(c,1.);}`,
+        vec3 c=uCol;c=mix(c,uCol2,step(d,r*.7)*step(y,.72));c=mix(c,vec3(1.),step(d,r*.42)*step(y,.45));oC=vec4(c*1.5,1.);}`,
       { uA: { value: new THREE.Vector3() }, uB: { value: new THREE.Vector3() }, uW: { value: 1 }, uCol: { value: hex(0xff7a2a) }, uCol2: { value: hex(0xffd45a) }, uT: { value: 0 }, uK: { value: 1 } },
     ), 14, this.flames, 2);
     single(base(
@@ -150,7 +150,7 @@ export class Fx {
         float e=mix(in0,len,pow(1.-f,1.7));
         float rim=step(r,e),core=step(r,e*.68);
         float halo=exp(-r*3.2)*.8*uK;
-        oC=vec4(mix(uCol*halo,mix(uCol,vec3(1.),core),rim),rim);}`,
+        oC=vec4(mix(uCol*halo,mix(uCol,vec3(1.),core)*1.6,rim),rim);}`,
       { uA: { value: new THREE.Vector3() }, uW: { value: 1 }, uRot: { value: 0 }, uCol: { value: hex(0xffa040) }, uK: { value: 1 }, uN: { value: 11 }, uSeed: { value: 0 } },
     ), 10, this.bursts, 4);
     single(base(
@@ -223,7 +223,7 @@ export class Fx {
     for (const l of [this.beams, this.flames, this.bursts, this.rings, this.cones]) for (const o of l) o.visible = false;
     (this.lines.material as THREE.ShaderMaterial).uniforms.uK!.value = 0;
     this.lines.visible = this.snow.visible = this.rain.visible = false;
-    this.smokeInk(0xfff6e6, 0xe2cdb4, 0xa5899a, 0x5a4658, 0);
+    this.smokeInk(0xf1e6d6, 0xd6c3b0, 0xa28c98, 0x5a4658, 0);
   }
 
   smokeInk(lit: number, mid: number, dark: number, line: number, glow = 0): void {

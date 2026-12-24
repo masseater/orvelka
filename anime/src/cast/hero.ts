@@ -1,18 +1,20 @@
 import * as THREE from "three";
 import { ball, box, mesh } from "../geom.ts";
-import { type Face, type Pose, Rig, forged } from "../rig.ts";
+import { type Face, type Pose, Rig, type V3, forged } from "../rig.ts";
+import { printed } from "../sets/prop.ts";
 import { type Ink, dress, hex, light, material } from "../shade.ts";
 
 const INKY = "#23222c";
 
-function tally(g: CanvasRenderingContext2D, w: number, h: number): void {
-  g.strokeStyle = "#f7f3e6";
+const STROKES: [number, number, number, number][] = [[0.08, 0.06, 0.94, 0.03], [0.5, 0.05, 0.52, 0.95], [0.52, 0.48, 0.88, 0.46], [0.2, 0.42, 0.22, 0.95], [0.0, 0.97, 1.0, 0.93]];
+function tally(g: CanvasRenderingContext2D, w: number, count = 31, last = 1): void {
+  g.strokeStyle = INKY;
   g.lineCap = "round";
   g.lineJoin = "round";
   const mark = (x: number, y: number, s: number, n: number, k: number): void => {
     g.lineWidth = s * 0.13;
-    const p: [number, number, number, number][] = [[0.08, 0.06, 0.94, 0.03], [0.5, 0.05, 0.52, 0.95], [0.52, 0.48, 0.88, 0.46], [0.2, 0.42, 0.22, 0.95], [0.0, 0.97, 1.0, 0.93]];
-    p.slice(0, n).forEach(([a, b, c, d], i) => {
+    STROKES.slice(0, Math.ceil(n)).forEach(([a, b, c0, d0], i) => {
+      const u = Math.min(1, n - i), c = a + (c0 - a) * u, d = b + (d0 - b) * u;
       const j = (q: number): number => Math.sin(k * 7.1 + i * 3.3 + q * 5.7) * 0.03;
       g.beginPath();
       g.moveTo(x + (a + j(1)) * s, y + (b + j(2)) * s);
@@ -20,8 +22,15 @@ function tally(g: CanvasRenderingContext2D, w: number, h: number): void {
       g.stroke();
     });
   };
-  const s = w * 0.2;
-  for (let i = 0; i < 7; i++) mark(w * 0.06 + (i % 4) * s * 1.18, h * 0.12 + Math.floor(i / 4) * s * 1.75, s, i < 6 ? 5 : 1, i);
+  const all = count - 1 + last;
+  for (let i = 0; i < Math.ceil(all / 5); i++) mark(...spotOf(i, w), w * 0.165, Math.min(5, all - i * 5), i);
+}
+const spotOf = (i: number, w: number): [number, number] => [w * (0.07 + (i % 4) * 0.215), w * (0.06 + Math.floor(i / 4) * 0.265)];
+const PLATE = 2.7;
+export function tallyPoint(count: number, k: number): V3 {
+  const i = Math.floor((count - 1) / 5), n = (count - 1) % 5, [x, y] = spotOf(i, 1), q = STROKES[n]!;
+  const u = x + 0.165 * (q[0] + (q[2] - q[0]) * k), v = y + 0.165 * (q[1] + (q[3] - q[1]) * k);
+  return [2.74, 0.1 + PLATE * 0.297 - v * PLATE, (0.5 - u) * PLATE];
 }
 
 const sheet = (key: string, g: CanvasRenderingContext2D, w: number, h: number): void => {
@@ -37,12 +46,8 @@ const sheet = (key: string, g: CanvasRenderingContext2D, w: number, h: number): 
     g.restore();
   };
   g.clearRect(0, 0, w, h);
-  if (key.startsWith("tally")) {
-    g.save();
-    g.scale(1, h / w / 0.577 * 0.577 * 1.0);
-    tally(g, w, w);
-    g.restore();
-  } else if (key.startsWith("logo")) {
+  if (key.startsWith("tally") || key === "logo") return;
+  if (key.startsWith("logo")) {
     g.save();
     g.translate(w / 2, h / 2);
     g.scale(0.583, 1);
@@ -137,6 +142,57 @@ export const EYES: Record<string, Face> = {
   smile: { smile: 1, size: 1, lid: 0, low: 0, tilt: 0 },
 };
 
+export interface Sticker {
+  mesh: THREE.Mesh;
+  redraw: (draw: (g: CanvasRenderingContext2D, w: number, h: number) => void) => void;
+}
+export function sticker(rig: Rig, bone: string, at: V3, n: V3, w: number, h: number, px: number, draw: (g: CanvasRenderingContext2D, w: number, h: number) => void): Sticker {
+  const geo = rig.mesh.geometry, P = geo.getAttribute("position"), I = geo.index!, S = geo.getAttribute("skinIndex");
+  const id = rig.head.bones.findIndex((b) => b.name === bone);
+  const home = new THREE.Vector3();
+  for (let b = rig.head.bones[id]; b; b = rig.head.bones.find((q) => q.name === b!.parent)) home.add(new THREE.Vector3(...b.at));
+  const N = new THREE.Vector3(...n).normalize(), up0 = new THREE.Vector3(0, 1, 0);
+  const R = new THREE.Vector3().crossVectors(up0, N).normalize(), U = new THREE.Vector3().crossVectors(N, R);
+  const tris: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
+  const v = (i: number): THREE.Vector3 => new THREE.Vector3().fromBufferAttribute(P, i);
+  const c = new THREE.Vector3(...at);
+  for (let i = 0; i < I.count; i += 3) {
+    const a = I.getX(i);
+    if (S.getX(a) !== id) continue;
+    const A = v(a), B = v(I.getX(i + 1)), C = v(I.getX(i + 2));
+    const f = B.clone().sub(A).cross(C.clone().sub(A));
+    if (f.dot(N) <= 0) continue;
+    tris.push([A, B, C]);
+  }
+  const g = new THREE.PlaneGeometry(w, h, 18, 12), Q = g.getAttribute("position"), ray = new THREE.Ray(), hit = new THREE.Vector3();
+  for (let i = 0; i < Q.count; i++) {
+    const o = c.clone().addScaledVector(R, Q.getX(i)).addScaledVector(U, Q.getY(i)).addScaledVector(N, 3);
+    ray.set(o, N.clone().negate());
+    let best = 9;
+    for (const [A, B, C] of tris) if (ray.intersectTriangle(A, B, C, false, hit)) best = Math.min(best, hit.distanceTo(o));
+    o.addScaledVector(N, -(best < 9 ? best : 3) + 0.03).sub(home);
+    Q.setXYZ(i, o.x, o.y, o.z);
+  }
+  g.computeVertexNormals();
+  const k = document.createElement("canvas");
+  k.width = px;
+  k.height = Math.round((px * h) / w);
+  const t = new THREE.CanvasTexture(k);
+  t.anisotropy = 8;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  const redraw = (d: typeof draw): void => {
+    const x = k.getContext("2d")!;
+    x.clearRect(0, 0, k.width, k.height);
+    d(x, k.width, k.height);
+    t.needsUpdate = true;
+  };
+  redraw(draw);
+  const m = mesh(dress(g, 0), printed(t, { cel: true, line: 0 }), false);
+  (m.material as THREE.ShaderMaterial).uniforms.uPartLines!.value = 0;
+  rig.bones[bone]!.add(m);
+  return { mesh: m, redraw };
+}
+
 export class Hero {
   readonly rig: Rig;
   readonly fist: Rig;
@@ -150,6 +206,9 @@ export class Hero {
   readonly seat = new THREE.Group();
   readonly cushion: THREE.Mesh;
   fanTurn = 0;
+
+  private tallied = "31:1";
+  private readonly marks: Sticker;
 
   private constructor(rig: Rig, fist: Rig, body: THREE.ShaderMaterial) {
     this.rig = rig;
@@ -190,11 +249,29 @@ export class Hero {
     this.beam = new THREE.Mesh(cone);
     this.beam.visible = false;
     rig.bones.chest!.add(this.seat);
-    this.seat.position.set(0, 0.9, 0.05);
+    this.seat.scale.setScalar(4);
     const cu = material({ inks: { 0: { base: 0xe86a6a, shade: 0xa83f5c }, 1: { base: 0xf6e4c8 } } });
-    this.cushion = mesh(box(1.8, 0.34, 1.6, 0.14), cu, true);
-    this.cushion.position.set(0, 0.0, 0.1);
+    this.cushion = mesh(box(0.45, 0.085, 0.4, 0.035), cu, true);
+    this.cushion.position.set(0, 0.1, 0.0);
     this.seat.add(this.cushion);
+    this.marks = sticker(rig, "pauldronL", [6.5, 12.25, -0.1], [1, 0, 0], PLATE, PLATE * 0.594, 768, (g, w) => tally(g, w));
+    const word = (t: string, font: string, k: number, sx = 1) => (g: CanvasRenderingContext2D, w: number, h: number): void => {
+      g.translate(w / 2, h * 0.53);
+      g.scale(sx, 1);
+      g.font = `${h * k}px ${font}`;
+      g.fillStyle = INKY;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(t, 0, 0);
+    };
+    sticker(rig, "pauldronR", [-6.5, 12.25, -0.1], [-1, 0, 0], 1.6, 1.6, 384, (g, w, h) => {
+      g.lineWidth = w * 0.07;
+      g.strokeStyle = INKY;
+      g.beginPath();
+      g.arc(w / 2, h / 2, w * 0.43, 0, 7);
+      g.stroke();
+      word("解", "Dela", 0.56)(g, w, h);
+    });
     void ball;
   }
 
@@ -222,6 +299,13 @@ export class Hero {
     const rig = new Rig(f.head, f.geometry, m, 4);
     const fist = new Rig(f.head, f.geometry, f.make(), 4, arm);
     return new Hero(rig, fist, m);
+  }
+
+  tally(count: number, last = 1): void {
+    const key = `${count}:${last.toFixed(2)}`;
+    if (key === this.tallied) return;
+    this.tallied = key;
+    this.marks.redraw((g, w) => tally(g, w, count, last));
   }
 
   face(f: Face): void {

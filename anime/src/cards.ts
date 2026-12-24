@@ -385,7 +385,7 @@ export function lesson(g: G, w: number, h: number, t: number): void {
   }
 }
 
-export function gauge(g: G, x: number, y: number, s: number, o: { ours: number; theirs: number; clock: string }): void {
+export function gauge(g: G, x: number, y: number, s: number, o: { ours: number; theirs: number; clock: string; bare?: boolean }): void {
   g.save();
   g.translate(x, y);
   g.scale(s, s);
@@ -399,7 +399,7 @@ export function gauge(g: G, x: number, y: number, s: number, o: { ours: number; 
     const w = 588 * v;
     g.roundRect(k < 0 ? -106 - w : 106, -28, w, 56, 7);
     g.fill();
-    text(g, n, "54px ZenK", k * 400, -82, { fill: "#fff" });
+    if (!o.bare) text(g, n, "54px ZenK", k * 400, -82, { fill: "#fff" });
   }
   text(g, o.clock, "86px Dot", 0, 2, { fill: "#fff" });
   g.restore();

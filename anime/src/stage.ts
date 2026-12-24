@@ -84,12 +84,13 @@ void main(){
 `;
 
 const RESOLVE = /* glsl */ `
-uniform sampler2D uA,uB;uniform vec2 uTexel;
+uniform sampler2D uA,uB;uniform vec2 uTexel;uniform float uSs;
 void main(){
   o0=texture(uA,vUv);
   vec4 b=texture(uB,vUv);
   float z=1e6;
-  for(int i=0;i<4;i++){float q=texture(uB,vUv+(vec2(i&1,i>>1)-.5)*uTexel).a;if(q>0.)z=min(z,q);}
+  ivec2 at=ivec2(floor(vUv/uTexel-.5*(uSs-1.)));
+  for(int i=0;i<4;i++){if(uSs<1.5&&i>0)break;float q=texelFetch(uB,at+ivec2(i&1,i>>1),0).a;if(q>0.)z=min(z,q);}
   o1=vec4(b.rgb,z>1e5?0.:z);
 }
 `;
@@ -186,7 +187,7 @@ void main(){
   vec4 f=texture(uFx,vUv);
   c=c*(1.-clamp(f.a,0.,1.))+f.rgb;
   vec3 gl=texture(uBgGlow,vUv).rgb*(1.-k.a)*(1.-.0*coc)+kb.rgb;
-  gl=gl*(1.-clamp(f.a,0.,1.))+f.rgb;
+  gl=gl*(1.-clamp(f.a,0.,1.))+max(f.rgb-vec3(f.a),0.);
   o0=vec4(c,1.);
   o1=vec4(gl,1.);
 }
@@ -393,7 +394,7 @@ export class Stage {
     const v = (x: unknown): THREE.IUniform => ({ value: x });
     const p = this.p;
     p.ink = pass(INK, { uColor: v(t.cel.textures[0]), uGeo: v(t.cel.textures[1]), uGlow: v(t.cel.textures[2]), uBgGeo: v(t.bg.textures[1]), uSize: v(new THREE.Vector2(W, Q)), uPx: v(Q / 1080), uNear: v(9), uWide: v(3), uThin: v(1.6), uBoil: v(0.5), uSeed: v(0), uInk: v(hex(0x1a1420)), uInkMix: v(0.5), uSun2: v(new THREE.Vector2()) }, 2);
-    p.resolve = pass(RESOLVE, { uA: v(t.ink.textures[0]), uB: v(t.ink.textures[1]), uTexel: v(new THREE.Vector2(1 / W, 1 / Q)) }, 2);
+    p.resolve = pass(RESOLVE, { uA: v(t.ink.textures[0]), uB: v(t.ink.textures[1]), uTexel: v(new THREE.Vector2(1 / W, 1 / Q)), uSs: v(ss) }, 2);
     p.kuwa = pass(KUWA, { uA: v(t.bg.textures[0]), uTexel: v(new THREE.Vector2(1 / w, 1 / h)), uRadius: v(4), uSharp: v(1) });
     p.streak = pass(STREAK, { uA: v(t.paint.texture), uDir: v(new THREE.Vector2()), uRadial: v(new THREE.Vector3(0.5, 0.5, 0)), uSeed: v(0) });
     p.blur = pass(BLUR, { uA: v(null), uStep: v(new THREE.Vector2()), uSigma: v(3) });

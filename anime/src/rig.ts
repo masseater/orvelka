@@ -232,6 +232,43 @@ export class Rig {
   }
 }
 
+export function reach(rig: Rig, side: "L" | "R", goal: THREE.Vector3, o: { bone?: string; tip?: V3; keep?: number; rounds?: number } = {}): void {
+  const S = rig.bones[`shoulder${side}`]!, E = rig.bones[`elbow${side}`]!;
+  const bone = rig.bones[o.bone ?? `fingers${side}`]!, tip = new THREE.Vector3(...(o.tip ?? [0, -1.6, 0]));
+  const v = [S.rotation.x, S.rotation.y, S.rotation.z, E.rotation.x];
+  const v0 = v.slice(), keep = o.keep ?? 0.004;
+  const set = (q: number[]): void => {
+    S.rotation.set(q[0]!, q[1]!, q[2]!, "YXZ");
+    E.rotation.x = Math.min(0, q[3]!);
+  };
+  const at = (q: number[]): THREE.Vector3 => {
+    set(q);
+    S.updateWorldMatrix(true, false);
+    S.updateMatrixWorld(true);
+    return tip.clone().applyMatrix4(bone.matrixWorld);
+  };
+  rig.root.updateMatrixWorld(true);
+  for (let n = 0; n < (o.rounds ?? 24); n++) {
+    const p = at(v), e = goal.clone().sub(p);
+    if (e.length() < 0.004) break;
+    const J: THREE.Vector3[] = v.map((_, i) => {
+      const q = v.slice();
+      q[i]! += 0.01;
+      return at(q).sub(p).multiplyScalar(100);
+    });
+    const A = Array.from({ length: 4 }, (_, i) => Array.from({ length: 5 }, (_, j) => (j < 4 ? J[i]!.dot(J[j]!) + (i === j ? 0.02 + keep : 0) : J[i]!.dot(e) + keep * (v0[i]! - v[i]!))));
+    for (let i = 0; i < 4; i++) for (let k = i + 1; k < 4; k++) {
+      const f = A[k]![i]! / A[i]![i]!;
+      for (let j = i; j < 5; j++) A[k]![j]! -= f * A[i]![j]!;
+    }
+    const d = [0, 0, 0, 0];
+    for (let i = 3; i >= 0; i--) d[i] = (A[i]![4]! - d.reduce((a, x, j) => a + (j > i ? A[i]![j]! * x : 0), 0)) / A[i]![i]!;
+    for (let i = 0; i < 4; i++) v[i] = v[i]! + Math.max(-0.35, Math.min(0.35, d[i]!));
+    v[3] = Math.min(0, v[3]!);
+  }
+  set(v);
+}
+
 export async function forged(name: string, inks: (p: Record<number, { color: number }>) => Record<number, Ink>, o: { sheet?: (key: string, g: CanvasRenderingContext2D, w: number, h: number) => void; wear?: number } = {}): Promise<{ head: Head; geometry: THREE.BufferGeometry; make: () => THREE.ShaderMaterial }> {
   const { head, geometry } = await open(`/mech/${name}.fine.bin`);
   let decals: THREE.Texture | null = null;

@@ -67,6 +67,8 @@ export class Site {
     const rub: Bit[] = [];
     for (let i = 0; i < 70; i++) {
       const a = rnd() * 6.283, r = 7 + rnd() * 26, s = 0.4 + rnd() * 1.5;
+      const near = Math.sin(a) * r * 0.6 - 16;
+      if (near > -12.5 && Math.abs(Math.cos(a) * r) < 11) continue;
       rub.push({ g: box(s * 1.6, s * 0.8, s), m: rnd() < 0.7 ? 0 : rnd() < 0.5 ? 2 : 1, at: [Math.cos(a) * r, s * 0.25, Math.sin(a) * r * 0.6 - 16], rot: [rnd() * 1.2, rnd() * 6, rnd() * 1.2] });
     }
     for (let i = 0; i < 22; i++) rub.push({ g: box(2.0, 2.4, 0.1), m: 5, at: [-26 + i * 2.5, 1.2, -34] }, { g: box(2.0, 0.3, 0.12), m: 3, at: [-26 + i * 2.5, 2.2, -33.95] });

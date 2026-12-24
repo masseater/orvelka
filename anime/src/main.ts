@@ -1,0 +1,19 @@
+import { Film } from "./film.ts";
+import { part1 } from "./shots/part1.ts";
+import { World } from "./world.ts";
+
+const q = new URLSearchParams(location.search);
+const w = Number(q.get("w") ?? 1920), h = Number(q.get("h") ?? 1080), ss = Number(q.get("ss") ?? 1);
+const world = new World(document.querySelector("canvas")!, w, h, ss, Number(q.get("crowd") ?? 1));
+let film: Film;
+const ready = world.load().then(() => {
+  film = new Film(world, [part1]);
+  Object.assign(window, { score: film.score() });
+});
+(window as unknown as Record<string, unknown>).film = {
+  ready,
+  draw: (i: number) => film.draw(i),
+  cuts: () => film.cuts.map((c) => ({ id: c.cut.id, from: c.from, frames: c.frames })),
+  total: () => film.total,
+  score: () => film.score(),
+};
