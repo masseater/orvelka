@@ -54,6 +54,7 @@ export class Logbook {
     return new Promise((ok, no) => {
       const t = book.transaction(SHELF, mode);
       const got = act(t.objectStore(SHELF));
+      t.commit();
       t.oncomplete = () => ok(got.result);
       t.onabort = () => no(t.error);
     });
