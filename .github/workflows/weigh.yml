@@ -1,0 +1,36 @@
+name: weigh
+
+on:
+  push:
+    branches: [claude/ci-gpu]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  weigh:
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ["2560x1440 high 0", "2560x1440 mid 0", "1920x1080 low 0", "1920x1080 mid 1"]
+    steps:
+      - run: |
+          git init -q me
+          git -C me fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C me checkout -q FETCH_HEAD
+      - run: for d in "$RUNNER_TOOL_CACHE"/node/24.*/*; do printf '%s\n' "$d" "$d/bin"; done >> "$GITHUB_PATH"
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
+          echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: |
+          read -r size quality stage <<< "${{ matrix.what }}"
+          STAGE=$stage LIST=1 node me/weigh.mjs "全体" "$PWD/me/site" "$size" "$quality" 900 24
+        env:
+          CHANNEL: chrome
