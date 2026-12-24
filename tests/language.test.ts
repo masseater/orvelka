@@ -55,6 +55,7 @@ describe("機体の定義の書き方", () => {
     ["ない技へのつなぎ", (s) => (s.rules.routes[0][2][1] = "spShott"), "rules routes.0.2.1"],
     ["ない技からの派生", (s) => (s.strings.branches.rush.from = ["n", "x"]), "strings branches.rush.from.1"],
     ["ない弾倉", (s) => (s.rules.branches.shot.to.feed = "mane"), "rules branches.shot.to.feed"],
+    ["ない技で戻る弾", (s) => (s.rules.main.base.ammo.regain = { spShott: 1 }), "rules main.base.ammo.regain.spShott"],
     ["ない形態", (s) => (s.rules.chargeMelee.mode.set = "sale"), "rules chargeMelee.mode.set"],
     ["形態と順の違う主射", (s) => (s.rules.main = { sail: s.rules.main.sail, base: s.rules.main.base }), "rules main.sail"],
     ["格闘の段数を超えた派生", (s) => (s.strings.branches.rush.stages = [4]), "strings branches.rush.stages.0"],

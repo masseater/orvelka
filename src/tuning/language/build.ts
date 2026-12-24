@@ -14,6 +14,7 @@ interface Told {
   said: Readonly<Record<string, Said>>;
   forms: readonly string[];
   stretch: Readonly<Record<string, number>>;
+  keyOf: (name: string) => MoveKey;
 }
 
 const IDS: Readonly<Record<string, string>> = { spShot: "spshot", spMelee: "spmelee", chargeShot: "cs", chargeMelee: "cm", counterBack: "back", counterShot: "bound" };
@@ -108,7 +109,7 @@ export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot:
   const [label, help = ""] = m.said[name]!;
   return {
     id: idOf(m.id, name), label, help, ...rest, start, total,
-    ...(ammo ? { ammo: { mode: slot === "main" ? "each" : "all", ...ammo } } : {}), ...(from ? { feed: idOf(m.id, from) } : !ammo && feed ? { feed } : {}),
+    ...(ammo ? { ammo: { mode: slot === "main" ? "each" : "all", ...ammo, ...(ammo.regain ? { regain: Object.fromEntries(Object.entries(ammo.regain).map(([k, n]) => [m.keyOf(k), n])) } : {}) } } : {}), ...(from ? { feed: idOf(m.id, from) } : !ammo && feed ? { feed } : {}),
     ...(glide ? { glide: turned(glide) } : {}), ...(dive ? { dive: turned(dive) } : {}), ...(arc === undefined ? {} : { arc: arc * DEG }),
     ...(mode ? { mode: swapped(mode, ["set", "wind", "release"], (v) => formOf(m, v)) } : {}),
     ...(barrier ? { barrier: { ...barrier, ...(barrier.split ? { split: roundOf(m, barrier.split) } : {}) } } : {}),
@@ -145,7 +146,6 @@ const linked = (own: readonly Row[], leaps: boolean): Row[] => {
 
 export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves: said, modes: called, morph: craft, ...text }: Words): MachineSpec {
   const { _tag: _r, kind, lock = KIND[kind].lock, gun, legs, cpu, modes, main, sub, spShot, spMelee, chargeShot, chargeMelee, super: last, counterBack, counterShot, morph, routes = [], branches, ...rest } = rules;
-  const m: Told = { id, gun: [...gun], said, forms: Object.keys(modes), stretch: KIND[kind].stretch }, made = (o: Bag, name: string, slot = name): ActionDef => actionOf(m, o, name, slot);
   const formed = (slot: "main" | "sub", list: Bag): ActionDef[] => {
     const names = Object.keys(list).map((form) => (form === "base" ? slot : `${slot}.${form}`));
     return Object.values(list).map((o, i) => actionOf(m, o, names[i]!, slot, i ? idOf(id, names[0]!) : undefined));
@@ -156,6 +156,7 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
     if (b) return `${b["to"].stages ? "melee" : keyOf(b["from"]?.[0] ?? FROM[0]).split(".")[0]}.${name}` as MoveKey;
     return (STRINGS.has(name) ? `melee.${name}` : name) as MoveKey;
   };
+  const m: Told = { id, gun: [...gun], said, forms: Object.keys(modes), stretch: KIND[kind].stretch, keyOf }, made = (o: Bag, name: string, slot = name): ActionDef => actionOf(m, o, name, slot);
   const branch = ([name, { to, also = [], ...row }]: [string, Bag]): Branch[] => {
     const move = moveOf(m, to, name, "fork");
     return [row, ...also.map((q: Bag) => ({ ...row, ...q }))].map(({ from = FROM, ...q }) => ({ from: from.map(keyOf), ...swapped(q, ["mode"], (v) => formOf(m, v)), to: move }) as unknown as Branch);

@@ -1,4 +1,4 @@
-import { type ActionDef, type Branch, CARDS, MACHINES, type MachineSpec, type MeleeDef, type MoveCard, type MoveKey, actionsOf, derived, formAfter, isMelee, trunk } from "../tuning.ts";
+import { type ActionDef, type Branch, CARDS, MACHINES, type MachineSpec, type Magazine, type MeleeDef, type MoveCard, type MoveKey, actionsOf, derived, formAfter, isMelee, trunk } from "../tuning.ts";
 import { type Arm, type Exit, type Link, armsOf, cutBars, kinsOf, opensAt } from "./links.ts";
 import { PUSH, WAY } from "./panels.ts";
 
@@ -143,12 +143,14 @@ function anywhere(machine: number, c: MoveCard): string {
   return bars ? `${bars.length ? `${barred(machine, bars).join("、")}以外の` : ""}どの技からも` : "";
 }
 
+const returns = ({ mode, reload }: Magazine): string => (mode === "land" ? "着地で全部" : `${mode === "hand" ? "押すと" : ""}${seconds(reload)}秒で${mode === "each" ? "1発" : "全部"}`);
+
 function supply(machine: number, a: Arm, arms: readonly Arm[]): string {
   const c = a.cards[0]!;
   const { ammo } = c.def as ActionDef;
   const lender = actionsOf(MACHINES[machine]!)[c.slot];
   const owner = lender?.ammo && lender.id !== c.id && arms.find((x) => x.cards.some((k) => k.id === lender.id));
-  const stock = ammo ? `${ammo.max}発 ${ammo.mode === "land" ? "着地で全部" : `${seconds(ammo.reload)}秒で${ammo.mode === "each" ? "1発" : "全部"}`}` : owner ? `${button(owner.key)}と共用` : "";
+  const stock = ammo ? `${ammo.max}発 ${returns(ammo)}` : owner ? `${button(owner.key)}と共用` : "";
   return [stock, anywhere(machine, c)].filter(Boolean).join("　");
 }
 

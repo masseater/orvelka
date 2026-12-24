@@ -24,6 +24,7 @@ export interface Load {
   max: number;
   part: number;
   each: boolean;
+  waits: boolean;
 }
 export interface Span {
   left: number;
@@ -98,7 +99,7 @@ export function linesOf(machine: number, mode: number, fly = false): readonly Li
 const loadOf = (f: Fighter, slot: number): Load => {
   const { max, reload, mode } = actionsOf(spec(f))[slot]!.ammo!;
   const count = f.ammo[slot] ?? 0;
-  return { count, max, part: count >= max ? 1 : Math.min(1, (f.reload[slot] ?? 0) / reload), each: mode !== "all" };
+  return { count, max, part: count >= max ? 1 : Math.min(1, (f.reload[slot] ?? 0) / reload), each: mode === "each" || mode === "land", waits: mode === "hand" && count < 1 && f.loading !== slot + 1 };
 };
 
 function outside(w: World, f: Fighter, kin: ReadonlySet<string>): Span | null {

@@ -180,7 +180,7 @@ export class Rack {
     const paint = (color: string, dim: string): void => {
       trace(g, SIGNS[signOf(line.act)], body + 24, y + TALL / 2 - 1, 0.86, dim);
       const room = wide - 47 - (load ? (load.max > 9 ? 60 : 38) : 12) - line.levers.length * 17;
-      const long = b.fit(line.act.label, body + 45, y + 29, 19, room, dim);
+      const long = b.fit(load?.waits ? "もう一度押して装填" : line.act.label, body + 45, y + 29, 19, room, dim);
       line.levers.forEach((lever, i) => pointer(b, lever, body + 45 + long + 14 + i * 17, y + 22, 7, dim));
       if (load) {
         const size = 40 * (1 + (beat?.shot ?? 0) * 0.22);

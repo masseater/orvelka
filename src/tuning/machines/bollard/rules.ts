@@ -9,7 +9,7 @@ export default rules({
   cpu: { range: [140, 214], melee: 0.1, high: 0.12, hop: 0.2 },
   modes: { base: { speed: 1, dashes: 6 } },
   main: {
-    base: bolt({ start: 17, total: 38, dmg: 54, n: 2, gap: 4, ammo: { max: 6, reload: 225 }, speed: 5.5, home: 0.34, life: 110, corr: 0.18, down: 1.1, swap: true, from: [5, 15, 6], use: { for: "poke", at: [24, 255], weight: 8.8 }, arc: 80 }),
+    base: bolt({ start: 17, total: 38, dmg: 48, n: 2, gap: 4, ammo: { max: 8, reload: 48, mode: "hand" }, speed: 5.5, home: 0.34, life: 110, corr: 0.18, down: 1.1, swap: true, from: [5, 15, 6], use: { for: "poke", at: [24, 255], weight: 8.8 }, arc: 80 }),
   },
   sub: {
     base: missile({ start: 14, total: 50, dmg: 40, n: 6, gap: 3, ammo: { max: 1, reload: 390 }, radius: 1, swap: true, yaw: -18, pitch: 26, from: [5, 17, -1], step: { yaw: -7, pitch: 5 }, use: { for: "poke", at: [60, 255], weight: 6.4 } }),
@@ -31,7 +31,7 @@ export default rules({
     ["chargeShot", "never", ["sub", "spMelee"]],
   ],
   branches: {
-    brace: { from: ["spMelee"], press: "main", when: "fire", to: bolt({ start: 13, total: 46, dmg: 70, n: 2, gap: 6, speed: 7.4, home: 0.3, radius: 1.5, life: 110, corr: 0.2, down: 1.9, hit: "stagger", swap: true, from: [5, 15, 6], use: { for: "poke", at: [40, 255], weight: 3 }, feed: "main" }) },
+    brace: { from: ["spMelee"], press: "main", when: "fire", to: bolt({ start: 13, total: 46, dmg: 70, n: 2, gap: 6, speed: 7.4, home: 0.3, radius: 1.5, life: 110, corr: 0.2, down: 1.9, hit: "stagger", swap: true, from: [5, 15, 6], use: { for: "poke", at: [40, 255], weight: 3 } }) },
     shot: { press: "main", to: bolt({ start: 12, total: 45, dmg: 58, n: 2, gap: 3, speed: 5.5, corr: 0.1, down: 1, hit: "stagger", swap: true, from: [5, 15, 6], last: { down: 5, hit: "hard" } }) },
   },
 });

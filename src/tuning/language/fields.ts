@@ -74,7 +74,7 @@ export const nameMoves = (move: Schema.Codec<Word>): void => {
 export const Move: Schema.Codec<Word> = Schema.suspend(() => table.move!).annotate({ identifier: "Move" });
 
 const more = {
-  ammo: opt(Schema.Struct({ max: Schema.Int, reload: Frame, mode: opt(oneOf("each", "all", "land")), start: opt(Schema.Int) }).annotate({ identifier: "Ammo" })),
+  ammo: opt(Schema.Struct({ max: Schema.Int, reload: Frame, mode: opt(oneOf("each", "all", "land", "hand")), start: opt(Schema.Int), regain: opt(Schema.Record(Schema.String, Schema.Int).annotate({ description: "出すと弾が戻る技と、戻る数。melee は格闘を当てたとき、block は攻撃を防いだとき" })) }).annotate({ identifier: "Ammo" })),
   use: opt(Schema.Struct({ for: oneOf("poke", "punish", "ward", "enter", "setup", "flee", "cover", "aid", "power"), at: Schema.Tuple([num, num]), weight: num }).annotate({ identifier: "Use", description: "CPU の使いどころ" })),
   weapon: opt(oneOf("shot", "special", "melee")), feed: opt(Key), cost: opt(num), slip: opt(Rate), face: opt(oneOf("snap", "follow", "keep", "lever", "arc")), move: opt(oneOf("free", "stop")), arc: opt(num),
   evade: opt(Span), armor: opt(Span), counter: opt(Span),

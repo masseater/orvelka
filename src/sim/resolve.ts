@@ -1,6 +1,8 @@
-import { SYSTEM, type ActionDef } from "../tuning.ts";
+import { SYSTEM, type ActionDef, type MoveKey } from "../tuning.ts";
 import { rebound } from "./fighter.ts";
 import { applyHit, braced, endAction, setState, stopOf, type Hit } from "./hit.ts";
+import { moveKey } from "./cancel.ts";
+import { regain } from "./magazine.ts";
 import { bearing, goalAt, launch } from "./shots.ts";
 import { ST, type Fighter, type World, emit, meleeOf, spec, stageOf } from "./state.ts";
 
@@ -53,9 +55,11 @@ export function resolveHits(w: World, hits: Hit[]): void {
       part(w, h);
       if (braced(v) && spec(v).counterShot) rebound(w, v, spec(v).counterShot!);
     }
+    if (r === "guard" || r === "deflect" || r === "counter") regain(v, "block");
     if (r !== "hit") continue;
     if (h.shot > a.actSent && fired(a) === h.source) a.mHits++;
     if (!h.melee || h.remote) continue;
+    if (a.mk && a.mHits === 1 && !blows.some((q) => q.attacker === a)) regain(a, moveKey(a) as MoveKey);
     a.stop = Math.max(a.stop, stopOf(h));
     const met = blows.find((q) => q.attacker === v && q.victim === a);
     if (met) emit(w, "clash", met.attacker, 0, met.source, a.slot, { x: (h.x + met.x) / 2, y: (h.y + met.y) / 2, z: (h.z + met.z) / 2 });

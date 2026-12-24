@@ -7,6 +7,7 @@ import { BTN, gripped } from "./input.ts";
 import { legOf, openSide, spotAt, type Leg } from "./course.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
+import { load, regain, reloadAll, unloaded } from "./magazine.ts";
 import { helpless, rouseIn } from "./rouse.ts";
 import { bearing, fire, goalOf, lockOn, relay } from "./shots.ts";
 import { groundAt } from "./stage.ts";
@@ -290,6 +291,11 @@ function lockIn(w: World, f: Fighter, link: Link, was: Held): Fighter | undefine
   return target;
 }
 
+function loosen(f: Fighter): void {
+  setState(f, f.grounded ? ST.ground : ST.fall);
+  f.vy = Math.min(f.vy, 0);
+}
+
 function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LINK.none, penal = false, x = f.input.cmdX, y = f.input.cmdY): boolean {
   const slot = ammoSlot(a);
   const stock = actionsOf(spec(f))[slot]?.ammo;
@@ -322,16 +328,19 @@ function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LINK.none,
     f.vy *= M.stopLift;
     if (a.face === "snap") f.yaw = aim;
     if (a.face === "lever") f.yaw = atan2(f.dirX, f.dirZ);
-  } else if (f.st === ST.act) {
-    setState(f, f.grounded ? ST.ground : ST.fall);
-    f.vy = Math.min(f.vy, 0);
-  }
+  } else if (f.st === ST.act) loosen(f);
   if (link === LINK.route || link === LINK.cut) emit(w, "cancel", f, link === LINK.cut ? 1 : 0, a.id);
   if (a.id === spec(f).actions.super.id) {
     f.superUsed = 1;
     emit(w, "super", f, 0, a.id);
   } else emit(w, "charge", f, 0, a.id);
   return true;
+}
+
+function refill(w: World, f: Fighter, a: ActionDef): void {
+  endAction(f);
+  if (f.st === ST.act) loosen(f);
+  load(w, f, a);
 }
 
 export const rebound = (w: World, f: Fighter, a: ActionDef): boolean => startAction(w, f, a, LINK.none, false, f.input.x, f.input.y);
@@ -370,7 +379,8 @@ function startMelee(w: World, f: Fighter, link: Link = LINK.none): void {
 function fork(w: World, f: Fighter, b: Fork, x: number, y: number): void {
   const { to } = b;
   if (!isMelee(to)) {
-    startAction(w, f, to, LINK.fork, false, x, y);
+    if (unloaded(f, to)) refill(w, f, to);
+    else startAction(w, f, to, LINK.fork, false, x, y);
     return;
   }
   const side = x || (f.mk ? f.mSide : f.side);
@@ -555,7 +565,14 @@ function command(w: World, f: Fighter): void {
     noCmd(f);
     return;
   }
-  if (busy && !(cut ? cutOpen(f, a) : canCancel(f, cmd, CARDS.get(a.id)!.key as MoveKey))) return;
+  const spent = unloaded(f, a);
+  const open = !busy || (cut ? cutOpen(f, a) : canCancel(f, cmd, CARDS.get(a.id)!.key as MoveKey));
+  if (!open && !(spent && f.act && ammoSlot(f.act) === ammoSlot(a) && emptied(f.act, f.af))) return;
+  if (spent) {
+    noCmd(f);
+    refill(w, f, a);
+    return;
+  }
   const thin = busy && !cut && cmd !== CMD.main && a.weapon === "shot" && f.burstLeft === 0 && !a.spawns?.every((s) => s.shot.kind === "drone");
   noCmd(f);
   startAction(w, f, a, busy ? (cut ? LINK.cut : LINK.route) : LINK.none, thin);
@@ -761,13 +778,14 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     callAssists(w, f, a.id, a.assist, g, a.join);
     relay(w, f, a.id, g);
   }
+  if (begins) regain(f, CARDS.get(a.id)!.key as MoveKey);
   if (a.mode && begins) reform(w, f, a);
   if (a.aid && begins) {
     const m = allyOf(w, f);
     if (m && alive(m)) {
       m.boost = Math.min(SYSTEM.boostMax, m.boost + SYSTEM.boostMax * a.aid.boost);
       actionsOf(spec(m)).forEach((q, i) => {
-        if (q?.ammo) m.ammo[i] = Math.min(q.ammo.max, m.ammo[i]! + (i < 2 ? a.aid!.ammo : 1));
+        if (q?.ammo) m.ammo[i] = Math.min(q.ammo.max, m.ammo[i]! + (CARDS.get(q.id)!.weapon === "main" ? a.aid!.ammo : 1));
       });
       emit(w, "tow", f, 2, "", m.slot);
       emit(w, "mode", m, 0, "aid");
@@ -1103,27 +1121,6 @@ function updateBody(w: World, f: Fighter): void {
     }
     default:
   }
-}
-
-function reloadAll(w: World, f: Fighter): void {
-  const rate = burstOf(f)?.reload ?? 1;
-  const using = f.act ? ammoSlot(f.act) : -1;
-  const away = w.assists.filter((q) => q.owner === f.slot).map((q) => CARDS.get(q.source)!.slot);
-  actionsOf(spec(f)).forEach((a, k) => {
-    const d = a?.ammo;
-    if (!d || f.ammo[k]! >= d.max || (k === using && d.mode !== "each") || away.includes(k)) return;
-    if (d.mode === "land") {
-      if (f.st === ST.ground || f.st === ST.land) f.ammo[k] = d.max;
-      return;
-    }
-    if (d.mode === "all" && f.ammo[k]! > 0) return;
-    if (a.mode?.frames && f.modeLeft > 0) return;
-    f.reload[k]! += rate;
-    if (f.reload[k]! >= d.reload) {
-      f.reload[k] = 0;
-      f.ammo[k] = d.mode === "all" ? d.max : f.ammo[k]! + 1;
-    }
-  });
 }
 
 export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {

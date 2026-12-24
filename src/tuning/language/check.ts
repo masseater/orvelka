@@ -61,11 +61,11 @@ function names(s: Sheet): Problem[] {
   ];
 }
 function links(s: Sheet): Problem[] {
-  const made = new Set(movesOf(s).flatMap(({ name }) => [name, name.split(".")[0]!])), keys = new Set([...made, "melee", "step", "jump", ...(s.rules.morph ? ["morph"] : [])]);
+  const made = new Set(movesOf(s).flatMap(({ name }) => [name, name.split(".")[0]!])), keys = new Set([...made, "melee", "step", "jump", ...(s.rules.morph ? ["morph"] : [])]), gains = new Set([...made, "melee", "block"]);
   const lost = (known: ReadonlySet<string>, file: keyof Sheet, path: Path, k: string): Problem[] => (known.has(k) ? [] : [bad(file, path, `${k} という技はない`)]);
   return [
     ...(s.rules.routes ?? []).flatMap(([from, , to], i) => [...lost(keys, "rules", ["routes", i, 0], from), ...to.flatMap((k, j) => lost(keys, "rules", ["routes", i, 2, j], k))]),
-    ...everywhere(s).flatMap(([file, k, v, path]) => (k === "feed" ? lost(made, file, path, v) : (k === "relay" || k === "with" || (k === "from" && path[0] === "branches" && typeof v[0] === "string")) ? (v as string[]).flatMap((q, j) => lost(made, file, [...path, j], q)) : [])),
+    ...everywhere(s).flatMap(([file, k, v, path]) => (k === "feed" ? lost(made, file, path, v) : k === "regain" ? Object.keys(v).flatMap((q) => lost(gains, file, [...path, q], q)) : (k === "relay" || k === "with" || (k === "from" && path[0] === "branches" && typeof v[0] === "string")) ? (v as string[]).flatMap((q, j) => lost(made, file, [...path, j], q)) : [])),
   ];
 }
 function forms(s: Sheet): Problem[] {

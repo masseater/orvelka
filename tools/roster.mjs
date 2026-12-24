@@ -44,10 +44,11 @@ const next = (i, c) => {
   }
   return [...by].map(([word, to]) => `${word} ${[...new Set(to)].join("、")}`).join("。");
 };
+const CAUSE = { melee: "格闘を当てる", block: "攻撃を防ぐ" };
 const ammo = (c) => {
   const a = c.def.ammo;
   const time = a && Math.round(a.reload / 6) / 10;
-  if (a) return `${a.max}発、${a.mode === "each" ? `${time}秒で1発` : a.mode === "all" ? `${time}秒で全部` : "着地で全部"}`;
+  if (a) return [`${a.max}発`, a.mode === "land" ? "着地で全部" : `${a.mode === "hand" ? "撃ち切って押すと" : ""}${time}秒で${a.mode === "each" ? "1発" : "全部"}`, ...Object.entries(a.regain ?? {}).map(([k, n]) => `${CAUSE[k] ?? `${target(c.machine, k)}を出す`}と${n < a.max ? `${n}発` : "全部"}`)].join("、");
   const lender = actionsOf(MACHINES[c.machine])[c.slot];
   return lender?.ammo && lender.id !== c.id ? `${lender.label}と共用` : "";
 };

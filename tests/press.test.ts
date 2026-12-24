@@ -53,6 +53,84 @@ describe("弾倉", () => {
   });
 });
 
+describe("押して装填する弾倉", () => {
+  const { slot, def } = card("bollard.main");
+  const { max, reload } = def.ammo!;
+  const dry = (): Rig => {
+    const r = solo("bollard");
+    r.w.fighters[0]!.ammo[slot] = 0;
+    return r;
+  };
+  test("撃ち切っても、押すまでは戻らない", () => {
+    const r = dry();
+    r.play([], 600);
+    expect(r.w.fighters[0]!.ammo[slot]).toBe(0);
+  });
+  test("押すと詰め始め、決めたコマで全部戻る。移動しても止まらない", () => {
+    const r = dry();
+    const f = r.w.fighters[0]!;
+    r.play([`5A 8C 8 8C 8*${reload}`]);
+    expect(f.ammo[slot]).toBe(max);
+    expect(r.log.filter((e) => e.t === "load").map((e) => e.v)).toEqual([0, 1]);
+    expect(r.log.filter((e) => e.t === "empty")).toEqual([]);
+  });
+  test("ほかの武装を出すと止まり、押し直すと続きから進む", () => {
+    const r = dry();
+    const f = r.w.fighters[0]!;
+    r.play(["5A 5*20 5X 5*90"]);
+    const half = f.reload[slot]!;
+    expect(f.ammo[slot]).toBe(0);
+    expect(half).toBeGreaterThan(15);
+    r.play([`5A 5*${reload - half + 2}`]);
+    expect(f.ammo[slot]).toBe(max);
+  });
+  test("最後の1発のあとにもう一度押すと、残りの硬直を消して詰める", () => {
+    const long = card("kedge.main.b");
+    const r = solo("kedge");
+    const f = r.w.fighters[0]!;
+    f.mode = 1;
+    f.ammo[long.slot] = 1;
+    r.play(["5A 5*8 5A 5*14"]);
+    expect(f.act).toBeNull();
+    expect(f.loading).toBe(long.slot + 1);
+    expect(r.log.filter((e) => e.t === "shoot")).toHaveLength(1);
+    r.play([], long.def.ammo!.reload);
+    expect(f.ammo[long.slot]).toBe(long.def.ammo!.max);
+  });
+});
+
+describe("技で戻る弾", () => {
+  test("積み替えると、銃の弾が全部戻る", () => {
+    const { slot, def } = card("ballast.main");
+    const r = solo("ballast");
+    const f = r.w.fighters[0]!;
+    f.ammo[slot] = 3;
+    r.play(["5X 5*12"]);
+    expect(f.ammo[slot]).toBe(def.ammo!.max);
+  });
+  test("格闘を当てると、1段ごとに戻る。空振りでは戻らない", () => {
+    const { slot } = card("fid.main");
+    const after = (dist: number): number => {
+      const r = rig([MACHINES.findIndex((m) => m.id === "fid"), null, 0, null], { dist });
+      const f = r.w.fighters[0]!;
+      f.ammo[slot] = 0;
+      r.play(["5B 5*20 5B 5*20"]);
+      return f.ammo[slot]!;
+    };
+    expect(after(16)).toBe(2);
+    expect(after(300)).toBe(0);
+  });
+  test("構えで弾を受けると戻る", () => {
+    const { slot } = card("fender.main");
+    const r = rig([MACHINES.findIndex((m) => m.id === "fender"), null, 0, null], { dist: 60 });
+    const f = r.w.fighters[0]!;
+    f.ammo[slot] = 0;
+    r.play(["5*16 5Z 5*30", "", "5A 5*40"]);
+    expect(r.log.filter((e) => e.t === "deflect" && e.a === 0).length).toBeGreaterThan(0);
+    expect(f.ammo[slot]).toBe(2);
+  });
+});
+
 describe("着地の硬直の間に押した操作", () => {
   const down = (early = ""): Rig => {
     const r = solo("halyard");

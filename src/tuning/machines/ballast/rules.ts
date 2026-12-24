@@ -13,7 +13,7 @@ export default rules({
     light: { speed: 1.13, dashes: 8, legs: { dash: 3.7, cruise: 1.95, fade: 8, veer: 4.2, halt: 0, stride: 1.02, snap: 1.2, light: 0.95, float: 0.62, ride: 0.7, steer: 1.9, turn: 6.6 } },
   },
   main: {
-    base: tracer({ start: 9, total: 27, dmg: 14, ammo: { max: 60, reload: 330, mode: "all" }, use: { for: "poke", at: [16, 178], weight: 5 }, loop: { from: 9, to: 14, least: 3, swap: true }, arc: 115 }),
+    base: tracer({ start: 9, total: 27, dmg: 14, ammo: { max: 60, reload: 330, mode: "all", regain: { spShot: 60 } }, use: { for: "poke", at: [16, 178], weight: 5 }, loop: { from: 9, to: 14, least: 3, swap: true }, arc: 115 }),
     aft: tracer({ start: 9, total: 26, dmg: 14, speed: 6.8, home: 0.55, life: 34, use: { for: "poke", at: [16, 208], weight: 5 }, loop: { from: 9, to: 13, least: 3, swap: true }, arc: 100 }),
     light: tracer({ start: 8, total: 24, dmg: 11, life: 24, down: 0.34, flinch: 0.25, use: { for: "poke", at: [16, 154], weight: 3.5 }, face: "keep", kick: 0.07, loop: { from: 8, to: 12, least: 3, swap: true } }),
   },

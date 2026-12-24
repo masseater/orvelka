@@ -9,7 +9,7 @@ export default rules({
   cpu: { range: [30, 66], melee: 0.95, high: 0.24, hop: 0.7 },
   modes: { base: { speed: 1, dashes: 8 } },
   main: {
-    base: needle({ start: 13, total: 32, dmg: 64, ammo: { max: 5, reload: 160 }, speed: 7, use: { for: "poke", at: [16, 125], weight: 3.6 }, arc: 125 }),
+    base: needle({ start: 13, total: 32, dmg: 64, ammo: { max: 5, reload: 160, regain: { melee: 1 } }, speed: 7, use: { for: "poke", at: [16, 125], weight: 3.6 }, arc: 125 }),
   },
   sub: {
     base: needle({ start: 14, total: 40, dmg: 30, ammo: { max: 1, reload: 400 }, home: 0.7, radius: 1.3, life: 48, corr: 0.15, down: 0.5, hit: "stun", use: { for: "poke", at: [18, 110], weight: 2.8 } }),

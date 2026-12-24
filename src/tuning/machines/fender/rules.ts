@@ -9,7 +9,7 @@ export default rules({
   cpu: { range: [40, 86], melee: 0.72, high: 0.18, hop: 0.35 },
   modes: { base: { speed: 1, dashes: 7 } },
   main: {
-    base: buoy({ start: 15, total: 36, dmg: 74, ammo: { max: 4, reload: 190 }, speed: 4, corr: 0.3, from: [-3.5, 10, 6], use: { for: "poke", at: [18, 150], weight: 5 } }),
+    base: buoy({ start: 15, total: 36, dmg: 74, ammo: { max: 4, reload: 190, regain: { block: 2 } }, speed: 4, corr: 0.3, from: [-3.5, 10, 6], use: { for: "poke", at: [18, 150], weight: 5 } }),
   },
   sub: {
     base: fin({ start: 13, total: 42, dmg: 52, ammo: { max: 1, reload: 340 }, speed: 4.1, home: 2.6, radius: 2.4, life: 100, corr: 0.2, down: 1.3, twin: true, from: [4, 10, 3], look: "buoy", yaw: -48, use: { for: "poke", at: [24, 132], weight: 8.8 }, slip: 0.96 }),

@@ -84,8 +84,9 @@ export interface Spawn {
 export interface Magazine {
   max: number;
   reload: number;
-  mode: "each" | "all" | "land";
+  mode: "each" | "all" | "land" | "hand";
   start?: number;
+  regain?: Readonly<Partial<Record<MoveKey | "block", number>>>;
 }
 
 export type Aim = "poke" | "punish" | "ward" | "enter" | "setup" | "flee" | "cover" | "aid" | "power";

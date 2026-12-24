@@ -13,7 +13,7 @@ export default rules({
   },
   main: {
     a: tracer({ start: 10, total: 26, dmg: 18, n: 4, gap: 4, ammo: { max: 50, reload: 330, mode: "all" }, speed: 6, home: 0.5, life: 60, corr: 0.06, from: [2.4, 11, 6], use: { for: "poke", at: [24, 235], weight: 5 }, arc: 115 }),
-    b: lance({ start: 18, total: 44, dmg: 80, ammo: { max: 4, reload: 310 }, speed: 10.5, home: 0.16, radius: 0.9, life: 60, corr: 0.35, down: 2.5, hit: "knock", from: [2.4, 11, 10], use: { for: "poke", at: [60, 294], weight: 5 }, move: "stop", slip: 0.92, face: "follow" }),
+    b: lance({ start: 18, total: 44, dmg: 76, ammo: { max: 5, reload: 54, mode: "hand" }, speed: 10.5, home: 0.16, radius: 0.9, life: 60, corr: 0.35, down: 2.5, hit: "knock", from: [2.4, 11, 10], use: { for: "poke", at: [60, 294], weight: 5 }, move: "stop", slip: 0.92, face: "follow" }),
   },
   sub: {
     a: mine({ start: 10, total: 34, dmg: 55, n: 3, gap: 3, ammo: { max: 2, reload: 420 }, radius: 7, corr: 0.2, down: 1, hit: "stun", fan: -30, row: 6, from: [0, 11, 5], look: "mine", blast: 8, pitch: 8, use: { for: "setup", at: [20, 176], weight: 2 }, slip: 0.97, face: "keep" }),
@@ -37,6 +37,6 @@ export default rules({
   branches: {
     volley: { press: "main", mode: "a", to: tracer({ start: 8, total: 56, dmg: 17, n: 8, gap: 3, speed: 6, corr: 0.03, down: 0.05, hit: "stagger", from: [2.4, 11, 6], last: { down: 5, hit: "hard" }, without: ["flinch"] }) },
     slug: { press: "main", mode: "b", to: lance({ start: 11, total: 44, dmg: 118, speed: 10.5, life: 6, from: [2.4, 11, 8] }) },
-    second: { from: ["main"], press: "main", mode: "b", when: "fire", to: lance({ start: 13, total: 42, dmg: 78, speed: 10.5, home: 0.16, radius: 0.9, life: 60, corr: 0.35, down: 2.5, hit: "knock", from: [2.4, 11, 10], use: { for: "poke", at: [60, 294], weight: 4 }, slip: 0.92, feed: "main.b" }) },
+    second: { from: ["main"], press: "main", mode: "b", when: "fire", to: lance({ start: 13, total: 42, dmg: 76, speed: 10.5, home: 0.16, radius: 0.9, life: 60, corr: 0.35, down: 2.5, hit: "knock", from: [2.4, 11, 10], use: { for: "poke", at: [60, 294], weight: 4 }, slip: 0.92, feed: "main.b" }) },
   },
 });

@@ -444,6 +444,9 @@ export class Sound {
       case "empty":
         if (own) say("empty", e, "own", {}, 0);
         break;
+      case "load":
+        if (own || toMe) say(e.v ? "wake" : "fold", e, own ? "own" : "near", { rate: heft * 1.3, gain: 0.6 });
+        break;
       case "charge":
         if (!e.v && (actor?.act?.glide?.lift ?? 0) >= LEAP) say("vault", e, act, { rate: heft, gain: 0.95 });
         else if (!own) break;

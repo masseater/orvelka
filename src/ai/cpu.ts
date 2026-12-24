@@ -3,6 +3,7 @@ import { beat, burstOpen, cutOpen, forksNow, routeOpen } from "../sim/cancel.ts"
 import { dashCost, rushRate, stepShut } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
 import { braced, facingError } from "../sim/hit.ts";
+import { unloaded } from "../sim/magazine.ts";
 import { atan2, cos, len2, len3, sin, wrap } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
 import { segmentHit } from "../sim/stage.ts";
@@ -297,7 +298,12 @@ export class Cpu {
     if (foe.out || foe.st === ST.down || !s.red) m.spray = 0;
     if (me.mk) return this.slash(w, me, s, seen);
     if (me.st === ST.act && me.act) return this.finish(w, me, s, seen);
-    return this.strike(w, me, s) ?? (flying ? this.soar(w, me, s, seen) : this.move(w, me, s, seen));
+    return this.reload(me) ?? this.strike(w, me, s) ?? (flying ? this.soar(w, me, s, seen) : this.move(w, me, s, seen));
+  }
+
+  private reload(me: Fighter): number | undefined {
+    const main = BOOK[me.machine]![me.mode]!.find((q) => q.weapon === "main");
+    return main && !me.act && !me.loading && unloaded(me, main.def) && this.clear(me) ? this.tap(me, this.m.x, this.m.y, BTN.shot) : undefined;
   }
 
   private hounded(seen: Sight, f: Mate): boolean {
