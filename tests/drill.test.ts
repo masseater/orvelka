@@ -41,6 +41,8 @@ const PLAYERS: Record<string, Player> = {
       return k < 3 ? pad(0, -1) : k < 40 ? pad(0, 1) : NEUTRAL;
     };
   })(),
+  ukemi: (_w, me) => (me.st === ST.knock ? pad(1, 0, BTN.jump) : NEUTRAL),
+  turn: cycle("6B*2 5*20 2B*2", 240),
   triple: cycle("A*2 5*8 8C*3 8*3 8C*5 5*2 A*2 5*8 8C*3 8*3 8C*5 5*2 A*2", 330),
   drop: cycle("C*3 C*22 5*2 S*2 5*9 A*2", 110),
   call: cycle("C*3 C*22 5*2 6X*2 5*12 A*2", 110),
@@ -102,6 +104,16 @@ describe("ケイコ", () => {
       expect(r.d.count, script).toBe(0);
       expect(r.said.some((s) => s.endsWith("bad")), script).toBe(true);
     }
+  });
+  test("受け身は、早く押してすぐ離すか、押さずに倒れると数えず、直し方が出る。レバーなしなら、向きの入れ方を教える", () => {
+    const tapped = run("ukemi", (_w, me) => (me.st === ST.knock && me.sf < 4 ? pad(0, 0, BTN.jump) : NEUTRAL), 900);
+    expect([tapped.d.count, tapped.said.some((s) => s.endsWith("bad"))]).toEqual([0, true]);
+    const idle = run("ukemi", () => NEUTRAL, 900);
+    expect([idle.d.count, idle.said.some((s) => s.endsWith("bad"))]).toEqual([0, true]);
+    expect(run("ukemi", (_w, me) => (me.st === ST.knock ? pad(0, 0, BTN.jump) : NEUTRAL), 60 * 40).d.count).toBe(3);
+  });
+  test("格闘の切り替えは、後ろの格闘だけ、横の格闘だけでは数えない", () => {
+    for (const script of ["2B*2", "6B*2", "6B*2 5*20 B*2 5*20 B*2"]) expect(run("turn", cycle(script, 260), 1200).d.count, script).toBe(0);
   });
   test("長い課題の文は、読点で2行に分ける", () => {
     const goal = DRILLS.find((d) => d.id === "triple")!.goal((a) => (a === "jump" ? "スペース" : "J"));

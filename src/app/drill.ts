@@ -1,7 +1,7 @@
 import { Cpu } from "../ai/cpu.ts";
 import { BTN, NEUTRAL, packPad } from "../sim/input.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type World, bySlot, createFighter, isReacting, spec as machineOf } from "../sim/state.ts";
+import { ST, UKEMI, type Fighter, type World, bySlot, createFighter, isReacting, spec as machineOf } from "../sim/state.ts";
 import { CARDS, MACHINES, SYSTEM, actionsOf, meleeBy } from "../tuning.ts";
 import { lane } from "../ui/forces.ts";
 import { BODY, GOLD, INK, ROSE, SALT, SEA, alpha } from "../ui/palette.ts";
@@ -43,7 +43,7 @@ const hop: Hand = (d) => {
   const x = d.clock % 600 < 300 ? 1 : -1;
   return k < 40 || k > 189 ? NEUTRAL : k < 44 ? pad(x, 0, BTN.jump) : k < 84 || k > 87 ? pad(0, 0, BTN.jump) : NEUTRAL;
 };
-const shoot = (every: number, first = 40): Hand => (d) => pad(0, 0, d.clock % every === first ? BTN.shot : 0);
+const shoot = (every: number, btn: number = BTN.shot): Hand => (d) => pad(0, 0, d.clock % every === 40 ? btn : 0);
 const cpu = (level: number): Hand => (d, w, f) => (d.minds[f.slot] ??= new Cpu(f.slot, level, 11 + f.slot)).think(w);
 
 export function folded(text: string, wide: (t: string) => number, room: number): string[] {
@@ -144,6 +144,16 @@ export const DRILLS: readonly DrillSpec[] = [
     judge: (_d, w) => (mine(w, "guard") ? good() : mine(w, "hit") ? bad("早めに構える") : null),
   },
   {
+    id: "ukemi", name: "受け身を取る", why: "倒れずに立て直し、追撃から離れる", need: 3, slots: [0, null, 1, null], at: [HERE, null, FAR, null], hands: [null, null, shoot(240, BTN.spShot), null],
+    goal: (k) => `大波に飛ばされたら、倒れる前に ${k("jump")}`,
+    judge: (d, w, me, k) => {
+      const up = mine(w, "ukemi");
+      if (up) return good(up.v === UKEMI.spot || up.v === UKEMI.kneel ? "レバーを入れておくと、その方向へ離れる" : "離れた");
+      if (me.st === ST.knock) d.memo.early = d.was.st === ST.knock && (d.memo.early || me.rouse > 0) ? 1 : 0;
+      return me.st === ST.down && d.was.st === ST.knock ? bad(d.memo.early ? "早い。落ち始めてから押す" : `倒れる前に ${k("jump")}`) : null;
+    },
+  },
+  {
     id: "triple", reseat: true, name: "射撃、ダッシュ、射撃", why: "3発でダウンを奪う", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(70), null], hands: [null, null, idle, null],
     goal: (k) => `${k("shot")}、${k("jump")} を2回、${k("shot")}、${k("jump")} を2回、${k("shot")} を途切れさせずに当てる`,
     judge: (d, w, me) => {
@@ -202,6 +212,21 @@ export const DRILLS: readonly DrillSpec[] = [
       if (!chain) return null;
       delete d.memo.via;
       return good("つながった");
+    },
+  },
+  {
+    id: "turn", reseat: true, name: "別の格闘へ切り替える", why: "跳び上がって、もう一人の敵の弾を避ける", need: 3, slots: [0, null, 1, null], at: [HERE, null, ahead(34), null], hands: [null, null, idle, null],
+    goal: (k) => `レバーを横に入れて ${k("melee")}、当たったら後ろに入れて ${k("melee")}`,
+    judge: (d, w, me) => {
+      const by = blade(w);
+      if (by === "s") {
+        d.memo.side = w.frame;
+        return me.mStage === meleeBy(0, "s").stages.length - 1 ? bad("最後の段より前に押す") : null;
+      }
+      if (!by) return null;
+      const near = w.frame - (d.memo.side ?? -999) < 90;
+      delete d.memo.side;
+      return by === "b" && near ? good("切り替えた") : bad("最初はレバーを横に入れて押す");
     },
   },
   {
