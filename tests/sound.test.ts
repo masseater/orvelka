@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { BLIPS } from "../src/audio/blips.ts";
-import { GUNS, giant, isSound } from "../src/audio/guns.ts";
+import { GUNS, giant, isSound, sprung } from "../src/audio/guns.ts";
 import { armOf, impactOf, shotsOf } from "../src/audio/impact.ts";
 import { SIDES, TUNES } from "../src/audio/music.ts";
 import { SOUNDS } from "../src/audio/names.ts";
@@ -50,5 +50,11 @@ describe("音", () => {
     const beams = [...CARDS.values()].flatMap(({ def }) => shotsOf(def).filter((s) => s.look === "laser"));
     expect(new Set(beams.map((s) => giant(s) === "unleash"))).toEqual(new Set([true, false]));
     expect(beams.map((s) => giant(s) === "unleash")).toEqual(beams.map(massive));
+  });
+  it("待たせておいた物が飛び出す弾と、置いた砲が撃つ弾を分ける", () => {
+    const placed = [...CARDS.values()].flatMap(({ def }) => shotsOf(def).filter((s) => s.child));
+    const leaping = placed.filter((s) => sprung(s.child!));
+    expect(leaping).toEqual(placed.filter((s) => s.relay || s.wary));
+    expect([leaping.length > 0, leaping.length < placed.length]).toEqual([true, true]);
   });
 });

@@ -1,5 +1,5 @@
-import type { Look, ShotSpec } from "../tuning.ts";
-import { armOf } from "./impact.ts";
+import { CARDS, type Look, type ShotSpec } from "../tuning.ts";
+import { armOf, shotsOf } from "./impact.ts";
 import { SOUNDS, type SoundName } from "./names.ts";
 
 export const GUNS: Record<string, SoundName> = {
@@ -16,3 +16,5 @@ export const giant = (s: ShotSpec | undefined): SoundName | null => {
   const g = s && GIANTS[s.look];
   return g && s.radius >= g.from ? g.name : null;
 };
+const SPRUNG: ReadonlySet<ShotSpec> = new Set([...CARDS.values()].flatMap(({ def }) => shotsOf(def)).flatMap((s) => (s.child && (s.relay || s.wary) ? [s.child] : [])));
+export const sprung = (s: ShotSpec): boolean => SPRUNG.has(s);

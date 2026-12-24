@@ -3,12 +3,12 @@ import { armored } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
 import { DEG } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
-import { type Fighter, type SimEvent, UKEMI, type World, aimedAt, bySlot, isReacting, meleeOf, spec } from "../sim/state.ts";
+import { type Fighter, type Shot, type SimEvent, UKEMI, type World, aimedAt, bySlot, isReacting, meleeOf, spec } from "../sim/state.ts";
 import { type Grip, type Legs, type Look, MACHINES, SYSTEM, type ShotSpec } from "../tuning.ts";
 import type { Threat } from "../ui/hud.ts";
 import { Bank, type Cue, type Lane, RATE, type Voice } from "./bank.ts";
 import { BLIPS, type Blip } from "./blips.ts";
-import { LOAD, barrel, giant } from "./guns.ts";
+import { LOAD, barrel, giant, sprung } from "./guns.ts";
 import { burning, impactOf, shotsOf } from "./impact.ts";
 import { Siren } from "./siren.ts";
 import { Music } from "./music.ts";
@@ -48,12 +48,14 @@ interface Stream {
   pan: StereoPannerNode;
 }
 
-type Rank = "key" | "own" | "aimed" | "near" | "far";
+type Rank = "key" | "own" | "afar" | "aimed" | "near" | "far";
 type Say = (name: SoundName, e: SimEvent, rank: Rank, cue?: Cue, wet?: number) => Voice | null;
 
 const clamp = (v: number, a: number, b: number): number => Math.min(b, Math.max(a, v));
 const PRESENCE = { near: 0.86, far: 0.48 } as const;
 const AIMED = { least: 0.8, far: 0.12, reach: 70 };
+const AFAR = { least: 0.55, from: 20 };
+const PLATE = { rate: 1.32, gain: 0.72 };
 const REAR = 0.7;
 const SELF = 0.85;
 const FRONT = 1.2;
@@ -93,7 +95,7 @@ const OMENS = [
 ] as const satisfies { name: SoundName; frames: number; of: (s: ShotSpec) => boolean }[];
 const LANDING: Partial<Record<Look, SoundName>> = { hook: "moor" };
 const PLANT: Partial<Record<Look, { rate: number; gain: number }>> = { spear: { rate: 1, gain: 1.3 }, needle: { rate: 1.5, gain: 0.8 } };
-const EMBER = { gain: { blaze: 0.55, boat: 0.4 } as Partial<Record<Look, number>>, fresh: 12, fade: 24, most: 5, gap: 0.06 };
+const EMBER = { gain: { blaze: 0.46, boat: 0.4 } as Partial<Record<Look, number>>, fresh: 12, fade: 24, most: 5, gap: 0.06 };
 const BRACED = { gap: 0.12, dull: 0.62 };
 const TURN = { frames: 22, least: 0.75, most: 1.35, launch: 0.7 };
 const LEAP = 1;
@@ -327,10 +329,11 @@ export class Sound {
       if (crowded) return null;
       const own = rank === "key" || rank === "own";
       const aimed = rank === "aimed";
+      const least = aimed ? AIMED.least : rank === "afar" ? AFAR.least : 0;
       const from = place(e.x, e.y, e.z);
       const at = aimed ? { ...from, far: Math.min(from.far, AIMED.far) } : from;
       const side = ears.length > 1 ? (ears.find((q) => q.slot === e.a || q.slot === e.b)?.bias ?? 0) * 0.8 : rank === "key" ? at.pan * 0.4 : 0;
-      const gain = (cue.gain ?? 1) * (own ? 1 : aimed ? Math.max(AIMED.least, at.vol) : at.vol * PRESENCE[rank as "near" | "far"]);
+      const gain = (cue.gain ?? 1) * (own ? 1 : least ? Math.max(least, at.vol) : at.vol * PRESENCE[rank as "near" | "far"]);
       if (gain < 0.035) return null;
       if (rank === "key") this.struck = c.currentTime;
       return this.bank.play(c, name, this.bus(own ? { pan: side, far: 0, vol: 1 } : at, rank === "key" || aimed ? this.key : own ? this.own : this.field, wet * (own || aimed ? 0.5 : 1)), TUNED.has(name) ? { ...cue, rate: 1, tune, gain } : { ...cue, gain });
@@ -340,7 +343,7 @@ export class Sound {
     this.spill(w);
     for (const h of bodies) this.jet(h, bySlot(w, h.slot)!, place, mine(h.slot), say);
     this.beams(w, place, mine);
-    this.embers(w, place, say);
+    this.embers(w, place, mine, say);
     if (!crowded) this.alarms(w, ears, threats);
     if (!crowded) this.skirt(w, ears);
     this.clock(w, ears, crowded);
@@ -360,10 +363,13 @@ export class Sound {
     switch (e.t) {
       case "shoot": {
         const [source, look] = e.s.split("|") as [string, Look];
-        const vast = giant(w.shots.find((s) => s.id === e.b)?.spec);
+        const shot = w.shots.find((s) => s.id === e.b);
+        const vast = giant(shot?.spec);
+        const loose = shot && shot.on < 0 && actor && Math.hypot(e.x - actor.x, e.z - actor.z) > AFAR.from;
+        const rank = !loose ? deed : own ? "afar" : sprung(shot.spec) && mine(shot.target) ? "aimed" : deed;
         if (vast) say(vast, e, own ? "own" : "near");
-        else if (look === "laser") say("laserOn", e, deed);
-        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look), e, deed, { rate: heft * (LOAD[source] ?? 1) });
+        else if (look === "laser") say("laserOn", e, rank);
+        else if (this.once(`sh${look}${e.a}`, HOLD[look] ?? 0.045)) say(barrel(source, look), e, rank, { rate: heft * (LOAD[source] ?? 1) });
         break;
       }
       case "seek": {
@@ -407,7 +413,8 @@ export class Sound {
       case "deflect":
         if (!this.once(`gd${e.a}`, 0.05)) break;
         if (ours) this.makeWay(0.55, 0.06);
-        say(e.t, e, blow);
+        if (e.t === "deflect" && !actor?.act?.barrier) say("guard", e, blow, PLATE);
+        else say(e.t, e, blow);
         break;
       case "counter":
       case "clash":
@@ -698,9 +705,12 @@ export class Sound {
     }
   }
 
-  private embers(w: World, place: (x: number, y: number, z: number) => Place, say: Say): void {
+  private embers(w: World, place: (x: number, y: number, z: number) => Place, mine: (s: number) => boolean, say: Say): void {
     const c = this.ctx!;
     const t = c.currentTime;
+    const from = (s: Shot): SimEvent => ({ t: "blast", a: s.owner, b: -1, x: s.x, y: s.y, z: s.z, v: 0, s: "" });
+    const caught = w.shots.find((s) => s.spec.cling === "foe" && s.on >= 0 && s.age < EMBER.fresh);
+    if (caught && this.once(`cling${caught.on}`, 1)) say(barrel(caught.source, caught.spec.look), from(caught), mine(caught.on) ? "aimed" : "near");
     const lit = w.shots.flatMap((s) => {
       const gain = s.dead ? undefined : EMBER.gain[s.spec.look];
       return gain === undefined ? [] : [{ s, gain, p: place(s.x, s.y, s.z) }];
@@ -712,7 +722,7 @@ export class Sound {
         if (!stream) continue;
         v = { ...stream, seen: t };
         this.fires.set(s.id, v);
-        if (s.spec.look === "blaze" && s.age < EMBER.fresh && this.once("kindle", EMBER.gap)) say("kindle", { t: "blast", a: s.owner, b: -1, x: s.x, y: s.y, z: s.z, v: 0, s: "" }, "near");
+        if (s.spec.look === "blaze" && s.age < EMBER.fresh && this.once("kindle", EMBER.gap)) say("kindle", from(s), "near");
       }
       v.seen = t;
       v.voice.gain.gain.setTargetAtTime(gain * p.vol * Math.min(1, (s.spec.life - s.age) / EMBER.fade), t, 0.08);
