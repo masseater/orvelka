@@ -4,6 +4,7 @@ import type { Slip } from "./measure.ts";
 interface Shown {
   tap: Slip;
   hold: Slip;
+  was: { tap: Slip; hold: Slip };
   now: Values;
   end: number;
 }
@@ -19,11 +20,6 @@ interface Grip {
 const SPAN = 46;
 const TOP = 230;
 const PAD = { l: 34, r: 12, t: 14, b: 24 };
-const WAS = {
-  tap: [2.5, 2.48, 2.42, 2.33, 2.21, 2.05, 1.88, 1.71, 1.24, 0.95, 0.63, 0.49, 0.38, 0.3, 0.23, 0.18, 0.14, 0.11, 0.09, 0.07, 0.05, 0.04, 0.03, 0.02, 0.02],
-  hold: [2.5, 2.48, 2.42, 2.33, 2.21, 2.05, 1.88, 1.88, 1.88, 1.88, 1.88, 1.88, 1.74, 1.5, 1.24, 0.95, 0.63, 0.59, 0.56, 0.54, 0.52, 0.51, 0.5, 0.49, 0.48, 0.48],
-};
-
 export class Curve {
   private shown: Shown | null = null;
   private w = 0;
@@ -59,7 +55,7 @@ export class Curve {
   }
 
   private pull(p: { x: number; y: number }): void {
-    const { now, end } = this.shown!;
+    const { now } = this.shown!;
     const speed = Math.max(0, ((this.h - PAD.b - p.y) / (this.h - PAD.t - PAD.b)) * TOP);
     const frame = Math.max(1, ((p.x - PAD.l) / (this.w - PAD.l - PAD.r)) * SPAN);
     const { hold, speed: first } = now as { hold: number; speed: number };
@@ -68,7 +64,6 @@ export class Curve {
     if (this.held === "reach") this.move("reach", frame * mean);
     if (this.held === "far") this.move("far", now["reach"]! + Math.max(0, frame - now["reach"]! / mean) * (hold / 60));
     if (this.held === "rest") this.move("rest", Math.min(98, (speed / Math.max(1, hold)) * 100));
-    void end;
   }
 
   draw(s: Shown): void {
@@ -76,7 +71,7 @@ export class Curve {
     this.w = this.svg.clientWidth;
     this.h = this.svg.clientHeight;
     if (!this.w) return;
-    const { tap, hold, now, end } = s;
+    const { tap, hold, was, now, end } = s;
     const line = (v: readonly number[], from = 0, to = v.length): string => v.slice(from, Math.min(to, SPAN + 1)).map((q, i) => `${i ? "L" : "M"}${this.x(i + from).toFixed(1)} ${this.y(q * 60).toFixed(1)}`).join("");
     const area = (from: number, to: number): string => {
       const last = Math.min(to, tap.speeds.length, SPAN + 1);
@@ -95,6 +90,6 @@ export class Curve {
     const ticks = [0, 10, 20, 30, 40].map((f) => `<path class="grid" d="M${this.x(f)} ${PAD.t}V${this.y(0)}"/><text x="${this.x(f)}" y="${this.h - 7}" text-anchor="middle">${f}コマ</text>`).join("");
     const rungs = [60, 120, 180].map((v) => `<path class="grid" d="M${PAD.l} ${this.y(v)}H${this.w - PAD.r}"/><text x="${PAD.l - 6}" y="${this.y(v) + 4}" text-anchor="end">${v}</text>`).join("");
     this.svg.setAttribute("viewBox", `0 0 ${this.w} ${this.h}`);
-    this.svg.innerHTML = `${ticks}${rungs}<path class="was" d="${line(WAS.tap)}"/><path class="was dash" d="${line(WAS.hold)}"/><path class="fill" d="${area(0, n)}"/><path class="fill drift" d="${area(Math.max(0, n - 1), 999)}"/><path class="hold" d="${line(hold.speeds, 0, far)}"/><path class="tap" d="${line(tap.speeds, 0, n)}"/><path class="drift" d="${line(tap.speeds, Math.max(0, n - 1))}"/>${this.grips.map((g) => `<g class="grip ${g.way}${this.held === g.id ? " held" : ""}"><circle cx="${g.x.toFixed(1)}" cy="${g.y.toFixed(1)}" r="7"/><text x="${(g.x + g.at[0]).toFixed(1)}" y="${(g.y + g.at[1]).toFixed(1)}" text-anchor="${g.at[2]}">${g.name}</text></g>`).join("")}`;
+    this.svg.innerHTML = `${ticks}${rungs}<path class="was" d="${line(was.tap.speeds)}"/><path class="was dash" d="${line(was.hold.speeds)}"/><path class="fill" d="${area(0, n)}"/><path class="fill drift" d="${area(Math.max(0, n - 1), 999)}"/><path class="hold" d="${line(hold.speeds, 0, far)}"/><path class="tap" d="${line(tap.speeds, 0, n)}"/><path class="drift" d="${line(tap.speeds, Math.max(0, n - 1))}"/>${this.grips.map((g) => `<g class="grip ${g.way}${this.held === g.id ? " held" : ""}"><circle cx="${g.x.toFixed(1)}" cy="${g.y.toFixed(1)}" r="7"/><text x="${(g.x + g.at[0]).toFixed(1)}" y="${(g.y + g.at[1]).toFixed(1)}" text-anchor="${g.at[2]}">${g.name}</text></g>`).join("")}`;
   }
 }

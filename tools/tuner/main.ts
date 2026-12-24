@@ -12,8 +12,8 @@ import { BattleView } from "../../src/view/battle.ts";
 import { quarry } from "../../src/view/quarry.ts";
 import { parse } from "../../tests/drive.ts";
 import { Curve } from "./curve.ts";
-import { GROUPS, KNOBS, type Values, raw, read, write } from "./knobs.ts";
-import { leap, slip } from "./measure.ts";
+import { GROUPS, KNOBS, LIVE, type Values, raw, write } from "./knobs.ts";
+import { type Slip, leap, slip } from "./measure.ts";
 import "./style.css";
 
 interface Scene {
@@ -69,8 +69,7 @@ const SCENES: readonly Scene[] = [
 const PACES = [["1", 1, "等速"], ["2", 0.5, "半分"], ["4", 0.25, "4分の1"]] as const;
 const DOTS = 220;
 
-const state: Saved = { mine: { ...read(), ...GROUPS[0]!.presets[0]!.at, ...GROUPS[1]!.presets[0]!.at }, machine: 0, tab: "step", scene: "tap" };
-const LIVE: Values = Object.assign({}, ...GROUPS.map((g) => g.presets.find((p) => p.id === "live")!.at));
+const state: Saved = { mine: { ...LIVE }, machine: 0, tab: "step", scene: "tap" };
 const past: Values[] = [];
 let other = false;
 let pace = 1;
@@ -283,7 +282,7 @@ function paint(): void {
   $("#tabs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset["id"] === g.id)));
   $("#scenes").replaceChildren(...SCENES.filter((s) => !s.group || s.group === g.id).map((s) => button(s.name, state.scene === s.id, () => pick(s.id))));
   $("#versus").replaceChildren(
-    ...g.presets.filter((p) => p.id !== "live").map((p) => button(p.name, !other && near(state.mine, p.at, g.knobs.map((k) => k.id)), () => {
+    ...[{ name: "公開中", at: Object.fromEntries(g.knobs.map((k) => [k.id, LIVE[k.id]!])) }, ...g.presets].map((p) => button(p.name, !other && near(state.mine, p.at, g.knobs.map((k) => k.id)), () => {
       past.push({ ...state.mine });
       other = false;
       Object.assign(state.mine, p.at);
@@ -318,13 +317,22 @@ function paint(): void {
   facts();
 }
 
+let known: { m: number; tap: Slip; hold: Slip } | null = null;
+function live(m: number): { tap: Slip; hold: Slip } {
+  if (known?.m === m) return known;
+  write(LIVE);
+  known = { m, tap: slip(m, false), hold: slip(m, true) };
+  write(other ? LIVE : state.mine);
+  return known;
+}
+
 function facts(): void {
   const m = state.machine;
   const t = $<HTMLTableElement>("#facts");
   const row = (name: string, ...cells: string[]): string => `<tr><th scope="row">${name}</th>${cells.map((c) => `<td>${c}</td>`).join("")}</tr>`;
   if (state.tab === "step") {
     const [tap, hold, up] = [slip(m, false), slip(m, true), slip(m, false, true)];
-    curve.draw({ tap, hold, now: other ? LIVE : state.mine, end: SYSTEM.step.end });
+    curve.draw({ tap, hold, was: live(m), now: other ? LIVE : state.mine, end: SYSTEM.step.end });
     const line = (n: string, s: typeof tap): string => row(n, `${s.step.toFixed(0)} m`, `${(s.frames / 60).toFixed(2)} 秒`, `${s.total.toFixed(0)} m`);
     t.innerHTML = `<thead><tr><td></td><th>ステップ</th><th>時間</th><th>止まるまで</th></tr></thead><tbody>${line("地上で離す", tap)}${line("地上で入れっぱなし", hold)}${line("空中で離す", up)}</tbody>`;
     return;

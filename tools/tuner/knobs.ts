@@ -17,7 +17,7 @@ export interface Group {
   id: string;
   name: string;
   knobs: Knob[];
-  presets: { id: string; name: string; at: Record<string, number> }[];
+  presets: { name: string; at: Record<string, number> }[];
 }
 
 const { step, inertia, move } = SYSTEM;
@@ -47,9 +47,8 @@ export const GROUPS: readonly Group[] = [
       knob("leap", "跳ぶ時に持っていく勢い", "%", [0, 140, 2], step, "leap", times(100), "出始めの速さに対する割合"),
     ],
     presets: [
-      { id: "plan", name: "おすすめ", at: { speed: 156, hold: 104, reach: 20, far: 34, rest: 42, leap: 90 } },
-      { id: "live", name: "公開中", at: { speed: 150, hold: 114, reach: 14, far: 26, rest: 4, leap: 88 } },
-      { id: "wide", name: "半分にする前", at: { speed: 138, hold: 58, reach: 42, far: 42, rest: 23, leap: 100 } },
+      { name: "鋭く短い", at: { speed: 208, hold: 120, reach: 18, far: 30, rest: 20, leap: 90 } },
+      { name: "長く流れる", at: { speed: 150, hold: 120, reach: 22, far: 44, rest: 72, leap: 100 } },
     ],
   },
   {
@@ -64,9 +63,8 @@ export const GROUPS: readonly Group[] = [
       knob("slip", "足を止めて撃つ時", "%", [0, 60, 1], move, "stopSlip", held(30), "撃って0.5秒後に残る勢い"),
     ],
     presets: [
-      { id: "plan", name: "おすすめ", at: { air: 53, stop: 87, wall: 22, push: 100, against: 100, bend: 42, slip: 11 } },
-      { id: "live", name: "公開中", at: { air: 81, stop: 87, wall: 0, push: 290, against: 125, bend: 42, slip: 34 } },
-      { id: "past", name: "強める前", at: { air: 40, stop: 65, wall: 0, push: 100, against: 100, bend: 42, slip: 11 } },
+      { name: "弱め", at: { air: 40, stop: 65, wall: 0, push: 100, against: 100, bend: 42, slip: 11 } },
+      { name: "強め", at: { air: 78, stop: 90, wall: 40, push: 220, against: 110, bend: 60, slip: 30 } },
     ],
   },
 ];
@@ -77,4 +75,5 @@ export const read = (): Values => Object.fromEntries(KNOBS.map((k) => [k.id, Mat
 export function write(v: Values): void {
   for (const k of KNOBS) if (v[k.id] !== undefined) k.set(v[k.id]!);
 }
+export const LIVE: Values = read();
 export const raw = (): object => ({ step: { ...step }, inertia: { ...inertia, lose: { ...inertia.lose } }, stopSlip: move.stopSlip });
