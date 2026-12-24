@@ -1,4 +1,5 @@
 import type { Lift } from "../../src/tuning.ts";
+import { type Box, clearest, wide } from "./labels.ts";
 
 export interface Dot extends Lift {
   id: number;
@@ -10,13 +11,9 @@ export interface Spread {
   mine: number;
   was: Lift;
 }
-type Box = readonly [x: number, y: number, w: number, h: number];
 
-const PAD = { l: 14, r: 14, t: 14, b: 26 };
+const PAD = { l: 14, r: 14, t: 26, b: 26 };
 const NEAR = 26;
-const wide = (text: string, size: number): number => [...text].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? size : size * 0.74), 0);
-const overlap = ([ax, ay, aw, ah]: Box, [bx, by, bw, bh]: Box): number =>
-  Math.max(0, Math.min(ax + aw, bx + bw) - Math.max(ax, bx)) * Math.max(0, Math.min(ay + ah, by + bh) - Math.max(ay, by));
 
 export class Field {
   private shown: Spread | null = null;
@@ -68,14 +65,17 @@ export class Field {
     if (!this.w) return;
     const [mid, floor, end] = [(PAD.t + this.h - PAD.b) / 2, this.h - PAD.b, this.w - PAD.r];
     const taken: Box[] = [...s.dots, ...s.marks].map((q) => [this.x(q.light) - 6, this.y(q.float) - 6, 12, 12]);
-    taken.push([PAD.l, floor - 20, 74, 20], [PAD.l, PAD.t, 146, 20]);
+    const [low, high] = [this.h - 8, 17];
+    const captions = ([["重い（ゆっくり上がる）", PAD.l, low, 0], ["すぐ落ちる", this.w / 2, low, 0.5], ["軽い（速く上がる）", end, low, 1], ["浮く（ゆっくり落ちる）", this.w / 2, high, 0.5]] as const).map(([text, x, y, k]) => {
+      const w = wide(text, 12);
+      taken.push([x - w * k, y - 12, w, 15]);
+      return `<text class="axis" x="${x}" y="${y}" text-anchor="${["start", "middle", "end"][k * 2]!}">${text}</text>`;
+    });
     const label = (q: Lift & { name: string }, size: number, cls: string): string => {
       const [x, y, w] = [this.x(q.light), this.y(q.float), wide(q.name, size)];
       const spots: [number, number][] = [[x + 9, y - size / 2], [x - 9 - w, y - size / 2], [x - w / 2, y - 9 - size], [x - w / 2, y + 8], [x + 7, y - 8 - size], [x + 7, y + 6], [x - 7 - w, y - 8 - size], [x - 7 - w, y + 6]];
-      const cost = ([bx, by]: [number, number]): number =>
-        taken.reduce((n, t) => n + overlap([bx, by, w, size], t), 0) + (bx < 2 || bx + w > this.w - 2 || by < 2 || by + size > this.h - 2 ? 900 : 0);
-      const best = spots.map((p, i) => [p, cost(p) + i * 0.01] as const).toSorted((a, b) => a[1] - b[1])[0]![0];
-      taken.push([best[0], best[1], w, size]);
+      const best = clearest(spots.map(([bx, by]) => [bx, by, w, size]), taken, [this.w, this.h]);
+      taken.push(best);
       return `<text class="${cls}" x="${best[0].toFixed(1)}" y="${(best[1] + size * 0.86).toFixed(1)}" style="font-size:${size}px">${q.name}</text>`;
     };
     const me = s.dots.find((q) => q.id === s.mine)!;
@@ -85,8 +85,7 @@ export class Field {
     this.svg.setAttribute("viewBox", `0 0 ${this.w} ${this.h}`);
     this.svg.innerHTML = [
       `<path class="grid" d="M${PAD.l} ${mid}H${end}M${this.w / 2} ${PAD.t}V${floor}M${PAD.l} ${PAD.t}H${end}V${floor}H${PAD.l}Z"/>`,
-      `<text class="axis" x="${PAD.l}" y="${this.h - 8}">重い（ゆっくり上がる）</text><text class="axis" x="${end}" y="${this.h - 8}" text-anchor="end">軽い（速く上がる）</text>`,
-      `<text class="axis" x="${PAD.l + 6}" y="${PAD.t + 16}">浮く（ゆっくり落ちる）</text><text class="axis" x="${PAD.l + 6}" y="${floor - 7}">すぐ落ちる</text>`,
+      ...captions,
       ...s.marks.map((q) => `<path class="mark" d="M${this.x(q.light)} ${this.y(q.float) - 7}l7 7l-7 7l-7 -7Z"/>`),
       ...rest.map((q) => `<circle class="dot" cx="${this.x(q.light).toFixed(1)}" cy="${this.y(q.float).toFixed(1)}" r="4.5"/>`),
       `<path class="was" d="M${wx} ${wy}L${mx} ${my}"/><circle class="was" cx="${wx}" cy="${wy}" r="5"/>`,
