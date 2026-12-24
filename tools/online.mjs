@@ -72,14 +72,7 @@ const tap = (dry) => {
       super(...args);
       this.log = { made: at(), told: Number.NaN, ice: [], out: [], in: [] };
       window.wires.push(this.log);
-      this.addEventListener("iceconnectionstatechange", async () => {
-        const state = this.iceConnectionState;
-        this.log.ice.push(`${state} ${at()}`);
-        if (state !== "failed" && state !== "disconnected") return;
-        const all = await this.getStats();
-        const end = (id) => (({ candidateType, port }) => `${candidateType}:${port}`)(all.get(id));
-        this.log.tried = [...all.values()].filter((v) => v.type === "candidate-pair").map((v) => `${end(v.localCandidateId)}>${end(v.remoteCandidateId)} 送${v.requestsSent} 答${v.responsesReceived} 受${v.requestsReceived}`);
-      });
+      this.addEventListener("iceconnectionstatechange", () => this.log.ice.push(`${this.iceConnectionState} ${at()}`));
       this.addEventListener("icecandidate", ({ candidate: c }) => {
         if (!c?.candidate) return;
         this.log.out.push(brief(c.candidate));
@@ -599,11 +592,11 @@ const scenes = {
     await b.press("Enter");
     await b.at("online");
     await b.press("Enter");
-    for (const t of [a, b]) await t.until(() => window.orvelka.shell.party.trouble === "own" && document.querySelector(".warn").textContent.includes("3人目を招く"));
+    for (const t of [a, b]) await t.until(() => window.orvelka.shell.party.trouble === "own" && document.querySelector(".warn")?.textContent.includes("3人目を招く"));
     const c = await join(fleet, "ツバメ", a.hash);
     await b.stage("in");
     for (const t of [a, b, c]) await crewed(t, 3);
-    for (const t of [a, b]) await t.until(() => !document.querySelector(".warn") && document.querySelector(".ties").textContent.includes("人づて"));
+    for (const t of [a, b]) await t.until(() => !document.querySelector(".warn") && document.querySelector(".ties")?.textContent.includes("人づて"));
     await sortie([a, b, c]);
     const end = await gauged([a, b, c]);
     for (const t of [a, b, c]) console.log(t.name, JSON.stringify(await t.tally()));
