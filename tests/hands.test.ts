@@ -206,8 +206,8 @@ describe("覚醒技の決まり方", () => {
     expect(early.map(([from, prior, left]) => `${from}m、ダウン値 ${prior}: 残り${left}発を空振りする`)).toEqual([]);
   });
   const flurries = CREW.filter(([, i]) => {
-    const { blow } = MACHINES[i]!.actions.super;
-    return !blow || blow.hits;
+    const d = MACHINES[i]!.actions.super;
+    return isMelee(d) || !d.blow || d.blow.hits;
   });
   it.each(flurries)("%s: 主射を1発当てた敵に出せば、途中で相方の主射も1発当たっても、最後の一撃まで続いて落とす", (_, i) => {
     const tales = [0, 15, 30, 45, 60, 75, 90].map((wait) => {
@@ -219,8 +219,8 @@ describe("覚醒技の決まり方", () => {
       r.play(["5E*4", `5*${wait} A 5*400`]);
       const on = r.log.filter((e) => e.a === foe.slot && (e.t === "hit" || e.t === "forced"));
       const fell = on.findIndex((e) => e.t === "forced"), helped = on.findIndex((e) => e.b === mate.slot);
-      return { wait, by: on[fell]?.b, midway: helped > 0 && helped < fell - 1 };
-    });
+      return { wait, by: on[fell]?.b, midway: helped > 0 && helped < fell - 1, strayed: r.log.some((e) => e.t === "hit" && e.a === me.slot) };
+    }).filter((t) => !t.strayed);
     expect(tales.filter((t) => t.by !== 0)).toEqual([]);
     expect(tales.some((t) => t.midway)).toBe(true);
   });

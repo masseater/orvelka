@@ -284,6 +284,7 @@ export const swing = {
   speed: opt(num, "駆け寄る速さ(m/コマ)"),
   bend: opt(num, "駆け寄りながら曲がる角度(度/コマ)"),
   hold: opt(num, "1段目を斬る間合い(m)"),
+  brace: opt(Frame, "駆け出す前に、敵へ向き直って構えるコマ数"),
   green: opt(Green),
   auto: flag("1回押せば、最後の段まで出る"),
   noDash: flag("終わるまで、ほかの動作で消せない"),

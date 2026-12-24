@@ -218,6 +218,7 @@ export interface MeleeDef {
   strike: number;
   coast: number;
   hold: number;
+  brace?: number;
   green: Green;
   stages: MeleeStage[];
   auto?: boolean;
@@ -321,7 +322,7 @@ export interface MachineSpec {
   charge: { shot: number; melee: number };
   routes: readonly Route[];
   branches: readonly Branch[];
-  actions: Record<Shaped, ActionDef[]> & { chargeShot: ActionDef; chargeMelee?: ActionDef; super: ActionDef };
+  actions: Record<Shaped, ActionDef[]> & { chargeShot: ActionDef; chargeMelee?: ActionDef; super: ActionDef | MeleeDef };
   melee: Record<Exclude<MeleeKey, "b">, MeleeDef> & { b: MeleeDef | ActionDef };
   counterBack?: ActionDef;
   counterShot?: ActionDef;
@@ -332,7 +333,7 @@ export const windup = (d: MeleeDef, speed = d.speed): number => d.strike + speed
 export const stretchOf = (d: MeleeDef): number => Math.max(windup(d), d.stretch);
 export const charges = (d: MeleeDef): boolean => d.stretch > windup(d);
 export const gainOf = (d: MeleeDef): number => (d.speed - d.early) / d.ramp;
-export function runFor(d: MeleeDef, far: number, rate = 1, from = d.early): number {
+function runFor(d: MeleeDef, far: number, rate: number, from: number): number {
   let n = 0;
   for (let left = far, v = from; left > windup(d, v); n++) {
     left -= v * rate;
@@ -340,6 +341,8 @@ export function runFor(d: MeleeDef, far: number, rate = 1, from = d.early): numb
   }
   return n;
 }
+
+export const arrival = (d: MeleeDef, far: number, rate = 1, from = d.early): number => (d.brace ?? 0) + runFor(d, far, rate, from) + d.stages[0]!.start;
 
 const SWARM: ReadonlySet<Look> = new Set(["missile", "flare", "torpedo"]);
 export const swarms = (s: ShotSpec): boolean => SWARM.has(s.look);

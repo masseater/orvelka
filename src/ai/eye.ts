@@ -1,4 +1,4 @@
-import { type ShotSpec, SYSTEM, leaveOf, runFor } from "../tuning.ts";
+import { type ShotSpec, SYSTEM, arrival, leaveOf } from "../tuning.ts";
 import { DUTY } from "../sim/assist.ts";
 import { dashCost } from "../sim/fighter.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
@@ -117,7 +117,7 @@ function swingTimingOf(w: World, f: Fighter): SwingTiming {
   const d = meleeOf(f);
   if (d) {
     const s = d.stages[f.mStage]!;
-    const due = f.mPhase === 0 ? runFor(d, t ? len2(t.x - f.x, t.z - f.z) : d.stretch, 1, f.mPace) + s.start : s.start - f.af;
+    const due = f.mPhase === 0 ? arrival(d, t ? len2(t.x - f.x, t.z - f.z) : d.stretch, 1, f.mPace) - Math.min(f.af, d.brace ?? 0) : s.start - f.af;
     return { hitsIn: due, endsIn: due + (s.spawns ? leaveOf(s) : s.active), radius: s.path && f.mPhase ? SYSTEM.melee.path.near : s.reach };
   }
   const b = f.act?.blow;

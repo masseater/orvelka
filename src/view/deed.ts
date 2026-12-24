@@ -501,7 +501,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
   const { f, s, id } = o;
   const out: Deed = { key: "", foot: null, stiff: 24, arms: 22, aim: undefined, aimK: 0, point: false, loose: false, trail: null, armed: false, step: 0, look: 1, sunk: 0 };
   if (f.mk) {
-    const { stages, early, speed } = meleeOf(f)!;
+    const { stages, early, speed, brace = 0 } = meleeOf(f)!;
     const pace = clamp((f.mPace - early) / (speed - early), 0, 1);
     const list = strikesOf(id, f.mk, stages.length);
     const strokeOf = (i: number): Strike => sided(list[Math.min(i, list.length - 1)]!, f.mSide);
@@ -511,16 +511,17 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     const { linked } = o;
     const entry = (ran: number): Part => (linked ? blend(short(linked.hit, o.scale, 0), approach(s, S, 1, pace), ease(ran / THROUGH)) : approach(s, S, ease(ran / 8), pace));
     if (f.mPhase === 0) {
-      put(p, entry(o.t));
+      put(p, entry(Math.max(0, o.t - brace)));
+      if (brace) put(p, short(S.wind, o.scale, o.sole), ease(o.t / (brace * 0.6)) * (1 - ease((o.t - brace) / 5)));
       if (S.arc) hands.R = along(S.arc, s.wield?.reach ?? 6, !!S.two, S.arc.hand[0] * 0.8, S.arc.edge[0] * 0.92, 0);
       else if (S.lance) hands.R = { h: new Vector3(...S.lance.wind), d: new Vector3(0.12, 0.05, 1).normalize(), e: new Vector3(0, -1, 0) };
       if (S.arcL) hands.L = mirror(along(S.arcL, s.wield?.reach ?? 6, false, S.arcL.hand[0] * 0.8, S.arcL.edge[0] * 0.92, 0));
       hands.two = S.two ? ease(o.t / 6) : 0;
-      p.heat = 1;
+      p.heat = o.t > brace ? 1 : 0.5;
       p.sailBack = 0.7;
       out.stiff = 27;
       out.arms = 22;
-      out.foot = "free";
+      out.foot = f.grounded && o.t <= brace ? "plant" : "free";
       out.armed = S.tool === "blade" || S.tool === "pole";
       if (S.heft) out.heft = S.heft;
       return out;
@@ -544,27 +545,10 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
   const might = MIGHT[a.id];
   const heavy = HEAVY[a.id];
   out.key = a.id;
-  if (might && (might.strike || heavy)) {
+  if (might) {
     const start = heavy?.start ?? a.start;
     const active = heavy?.active ?? 6;
-    if (might.flurry && o.t >= start - 5) {
-      const every = might.every ?? 10;
-      const n = Math.floor((o.t - start + 5) / every);
-      if (n < might.flurry.length) {
-        out.key = `${a.id}#${n}`;
-        strike(p, hands, might.flurry[n]!, o.t - (start - 5 + n * every), { start: 5, active: 4, total: 40 }, o, out, n ? short(might.flurry[n - 1]!.hit, o.scale, 0) : {}, n > 0 && !!might.flurry[n - 1]!.two);
-        out.foot = "free";
-        p.heat = 0.9;
-        return out;
-      }
-      if (might.last) {
-        out.key = `${a.id}#z`;
-        const from = start - 5 + might.flurry.length * every;
-        strike(p, hands, might.last, o.t - from, { start: 16, active: 5, total: a.total - from }, o, out, short(might.flurry.at(-1)!.hit, o.scale, 0), !!might.flurry.at(-1)!.two);
-        return out;
-      }
-    }
-    const S = might.strike ?? might.flurry![0]!;
+    const S = might.strike;
     const { dive } = a;
     const ready = start - (S.swing ?? (S.arc ? 5 : 6));
     const swoop = dive && o.t < dive.from + 2 ? o.swoop : 1;

@@ -152,13 +152,15 @@ const stageOf = (m: Told, { way, spot, exit, by, speed, via, spin, fire, ...s }:
   return { ...blow, ...(way ? { path: pathOf({ way, spot, exit, by, speed, via, spin, leave: blow.leave ?? blow.active }) } : {}), ...(fire ? { spawns: roundsOf(m, fire, 0) } : {}) };
 };
 const per = (total: number, hits = 1): number => Math.ceil((total / hits) * 100 - 1e-6) / 100;
-function stagesOf(m: Told, type: Bag, rows: readonly Bag[], auto: boolean, opener: boolean): MeleeStage[] {
+function stagesOf(m: Told, type: Bag, rows: readonly Bag[], auto: boolean, name: string): MeleeStage[] {
   const end = rows.length - 1, mids = Math.max(1, end - 1), close = end ? type["last"] : over(type["last"], type["only"]);
+  const crown = name === "super" ? crownDown(rows.slice(0, end).reduce((n, { hits = 1 }) => n + hits, 0)) : undefined;
   let left: number = STRING_TOTAL.down;
   return rows.map((s, i) => {
     const last = i === end, mid = i > 0 && !last, part = (last ? undefined : mid ? type["mid"] : type["first"]) ?? close, base = over(STANDING_STAGE, s["way"] && !last ? MOVING_STAGE : part);
+    if (crown) return stageOf(m, s, { ...base, down: crown }, last ? "must" : "never");
     const down = mid ? Math.min(part.down, STRING_TOTAL.middle.down / mids) : last && i ? Math.max(STRING_TOTAL.lastDownAtLeast, left) : part.down, corr = mid ? Math.min(part.corr, STRING_TOTAL.middle.corr / mids) : part.corr;
-    const hits = s["hits"] ?? base["hits"], made = stageOf(m, s, auto ? base : { ...base, down: per(down, hits), corr: per(corr, hits) }, last ? undefined : opener && !i ? "late" : "never");
+    const hits = s["hits"] ?? base["hits"], made = stageOf(m, s, auto ? base : { ...base, down: per(down, hits), corr: per(corr, hits) }, last ? undefined : STRINGS.has(name) && !i ? "late" : "never");
     left -= made.down * ((made.hits ?? 1) - 1) + (made.end?.down ?? made.down);
     return made;
   });
@@ -166,8 +168,8 @@ function stagesOf(m: Told, type: Bag, rows: readonly Bag[], auto: boolean, opene
 function swingOf(m: Told, { _tag, stages, ...own }: Bag, name: string): MeleeDef {
   const type = (STAGES_OF as Bag)[_tag], [label, help] = m.said[name]!;
   const rows = (stages as Bag[]).flatMap(({ times = 1, ...s }) => Array.from({ length: times }, () => s));
-  const { bend, stretch = m.kind.stretch[name] ?? 0, track = Math.min(stretch, m.kind.track[name] ?? stretch), ...o } = over(RUN_IN, type.swing, own);
-  const made = stagesOf(m, type, rows, o["auto"] === true, STRINGS.has(name));
+  const { bend, stretch = m.kind.stretch[name] ?? 0, track = Math.min(stretch, m.kind.track[name] ?? stretch), ...o } = over(RUN_IN, type.swing, name === "super" ? { green: SLOT.super.green } : undefined, own);
+  const made = stagesOf(m, type, rows, o["auto"] === true, name);
   const { start, path } = made[0]!, [at, , far] = path?.keys[0] ?? [];
   const [strike, coast] = path?.way === "through" && at === 0 ? [far, start + 0.5] : [o["hold"], start / 2 + 1];
   return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, stretch, track, strike, coast, pace: Math.max(STAGE_SPEED.atLeast, STAGE_SPEED.timesDash * m.dash(name)), bend: bend * DEG, stages: made } as unknown as MeleeDef;
@@ -227,7 +229,7 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
     routes: [...table, ...lone], branches: Object.entries(forks).flatMap(branch),
     actions: {
       ...Object.fromEntries(SHAPED.map((slot) => [slot, formed(slot, arms[slot])])), chargeShot: made(chargeShot, "chargeShot"),
-      ...(chargeMelee ? { chargeMelee: made(chargeMelee, "chargeMelee") } : {}), super: made(last, "super"),
+      ...(chargeMelee ? { chargeMelee: made(chargeMelee, "chargeMelee") } : {}), super: moveOf(m, last, "super", "super"),
     },
     melee: { n: swingOf(m, s.n, "n"), f: swingOf(m, s.f, "f"), s: swingOf(m, s.s, "s"), b: moveOf(m, s.b, "b", "b"), d: swingOf(m, s.d, "d") },
     ...(morph ? { morph: flown(morph) } : {}),

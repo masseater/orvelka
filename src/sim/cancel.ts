@@ -2,8 +2,8 @@ import { CARDS, SYSTEM, finishes, forkAt, forksOf, trunk, type ActionDef, type B
 import { ST, type Fighter, burstOf, fixed, meleeOf, spec, stageOf } from "./state.ts";
 
 export function moveKey(f: Fighter): string {
-  if (f.mk) return `melee.${f.mk}`;
-  return f.act ? CARDS.get(f.act.id)!.key : "";
+  const def = f.act ?? meleeOf(f);
+  return def ? CARDS.get(def.id)!.key : "";
 }
 
 export const leanOf = (x: number, y: number): Lever | undefined => (x !== 0 ? "side" : y > 0 ? "fore" : y < 0 ? "back" : undefined);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ST, bySlot, type Fighter } from "../src/sim/state.ts";
 import { beat, forkLive, forkOpen, moveKey, routeOpen } from "../src/sim/cancel.ts";
-import { CARDS, MACHINES, SYSTEM, forksOf, machineIndex, type Fork, type MeleeDef, type MoveCard } from "../src/tuning.ts";
+import { CARDS, MACHINES, SYSTEM, derived, forksOf, machineIndex, type Fork, type MeleeDef, type MoveCard } from "../src/tuning.ts";
 import { type Rig, press, ready, rig } from "./drive.ts";
 
 const card = (id: string): MoveCard => CARDS.get(id)!;
@@ -68,7 +68,7 @@ describe("技の途中のボタンで出る派生", () => {
   });
   test("自動でつながる派生は、押し足さなくても最後の段まで出る", () => {
     for (const [i, m] of MACHINES.entries()) {
-      for (const c of [...CARDS.values()].filter((q) => q.machine === i && (q.def as MeleeDef).auto)) {
+      for (const c of [...CARDS.values()].filter((q) => q.machine === i && derived(q) && (q.def as MeleeDef).auto)) {
         const { r, hits } = swing(i, `${ready(at(rig([i, null, id("fid"), null]), 0), c)} 5*200`);
         const swings = (c.def as MeleeDef).stages.reduce((n, s) => n + (s.hits ?? 1), 0);
         const landed = hits.filter((s) => s === c.id).length;

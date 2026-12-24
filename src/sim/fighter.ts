@@ -1,4 +1,4 @@
-import { BURSTS, CARDS, CMD, SYSTEM, charges, formAfter, gainOf, isMelee, leapFrames, leapShare, leapStep, leaveOf, stays, windup, type ActionDef, type Button, type Cmd, type Fork, type Green, type Leaping, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
+import { BURSTS, CARDS, CMD, SYSTEM, arrival, charges, formAfter, gainOf, isMelee, leapFrames, leapShare, leapStep, leaveOf, stays, windup, type ActionDef, type Button, type Cmd, type Fork, type Green, type Leaping, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
 import { DEG, atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
@@ -350,10 +350,7 @@ function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LINK.none,
     if (a.face === "lever") f.yaw = atan2(f.dirX, f.dirZ);
   } else if (f.st === ST.act) loosen(f);
   if (link === LINK.route || link === LINK.cut) emit(w, "cancel", f, link === LINK.cut ? 1 : 0, a.id);
-  if (a.id === spec(f).actions.super.id) {
-    f.superUsed = 1;
-    emit(w, "super", f, 0, a.id);
-  } else emit(w, "charge", f, 0, a.id);
+  emit(w, a === spec(f).actions.super ? "super" : "charge", f, 0, a.id);
   return true;
 }
 
@@ -367,7 +364,7 @@ export const rebound = (w: World, f: Fighter, a: ActionDef): boolean => startAct
 
 function setOff(w: World, f: Fighter, d: MeleeDef): void {
   const t = bySlot(w, f.mark);
-  f.mPace = t && limp(t) ? d.speed : clamp(f.vx * f.dirX + f.vz * f.dirZ, d.early, d.speed);
+  f.mPace = t && limp(t) ? d.speed : clamp(d.brace ? 0 : f.vx * f.dirX + f.vz * f.dirZ, d.early, d.speed);
   f.mRan = 0;
   f.mAway = 0;
   f.mShun = 0;
@@ -375,14 +372,15 @@ function setOff(w: World, f: Fighter, d: MeleeDef): void {
   f.mLift = 0;
 }
 
-function startMelee(w: World, f: Fighter, link: Link = LINK.none): void {
+function startMelee(w: World, f: Fighter, link: Link): void {
   const { melee, morph } = spec(f);
   const key = bladeOf(f, f.st === ST.dash || f.st === ST.dashEnd);
   const d: MeleeDef | ActionDef = key === "fly" ? morph!.arms.melee! : melee[key];
-  if (!isMelee(d)) {
-    startAction(w, f, d, link);
-    return;
-  }
+  if (isMelee(d)) rushIn(w, f, key, d, link);
+  else startAction(w, f, d, link);
+}
+
+function rushIn(w: World, f: Fighter, key: string, d: MeleeDef, link: Link): void {
   const side = f.input.cmdX;
   const caught = f.mHits > 0;
   const was = held(f);
@@ -487,9 +485,13 @@ function runNext(w: World, f: Fighter): void {
   fork(w, f, b, x, y);
 }
 
-function awe(w: World, f: Fighter): void {
+function unleash(w: World, f: Fighter): void {
+  const a = spec(f).actions.super;
+  f.superUsed = 1;
+  if (isMelee(a)) rushIn(w, f, "super", a, LINK.none);
+  else startAction(w, f, a);
   const foe = bySlot(w, f.mark);
-  if (foe) hoist(w, f, foe, firesAt(f.act!) + R.awe);
+  if (foe) hoist(w, f, foe, (isMelee(a) ? arrival(a, len2(foe.x - f.x, foe.z - f.z), rushRate(f), a.speed) : firesAt(a)) + R.awe);
 }
 
 function plan(f: Fighter, next: number): void {
@@ -520,7 +522,7 @@ function command(w: World, f: Fighter): void {
     if (f.burstLeft > 0) {
       if (!f.superUsed && !isReacting(f) && (isFree(f) || f.st === ST.act)) {
         noCmd(f);
-        if (startAction(w, f, spec(f).actions.super)) awe(w, f);
+        unleash(w, f);
       }
       return;
     }
@@ -785,6 +787,15 @@ function ride(w: World, f: Fighter, d: MeleeDef, whole: Leg, at: number, past: n
 
 export const runOf = (f: Fighter, d: MeleeDef, far: number): number => (far - windup(d)) * (burstOf(f)?.chase ?? 1) + f.mAway;
 
+function brace(w: World, f: Fighter): void {
+  const { fx, fz } = toGoal(w, f);
+  f.dirX = fx;
+  f.dirZ = fz;
+  f.yaw = turnTo(f.yaw, atan2(fx, fz), M.stopTurn);
+  drag(f, SYSTEM.melee.brake);
+  f.vy *= SYSTEM.melee.sink;
+}
+
 function ahead(w: World, f: Fighter): boolean {
   const t = bySlot(w, f.mark);
   return t !== undefined && Math.abs(wrap(atan2(t.x - f.x, t.z - f.z) - atan2(f.dirX, f.dirZ))) <= RUSH.front * DEG;
@@ -795,7 +806,9 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   const scale = spec(f).modes[f.mode]!.reach ?? 1;
   f.af++;
   if (f.mPhase === 0) {
-    if (f.af === 1) emit(w, "charge", f, 1, d.id);
+    if (f.af === 1) emit(w, d === spec(f).actions.super ? "super" : "charge", f, 1, d.id);
+    const waits = d.brace ?? 0;
+    if (f.af <= waits) return brace(w, f);
     const rate = rushRate(f);
     f.mAway += fleeing(w, f) / rate;
     const led = f.mRan < runOf(f, d, d.track);
@@ -806,7 +819,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
     f.mRan += f.mPace;
     f.mPace = Math.min(d.speed, f.mPace + gainOf(d));
     const met = gapAfter(w, f) <= windup(d, f.mPace) * scale && (led || ahead(w, f));
-    if (f.af >= 2 && (met || (f.actTrack ? f.mRan >= runOf(f, d, d.stretch) : f.af >= RUSH.lost))) {
+    if (f.af >= 2 && (met || (f.actTrack ? f.mRan >= runOf(f, d, d.stretch) : f.af - waits >= RUSH.lost))) {
       if (charges(d) && !met) f.actTrack = 0;
       enter(w, f, d, 0, charges(d) ? Infinity : PATH.near);
       f.vy *= RUSH.halt;

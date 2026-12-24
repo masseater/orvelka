@@ -1,4 +1,4 @@
-import { type ActionDef, BURSTS, CMD, CPU, MACHINES, type MoveKey, SYSTEM, type Weights, actionsOf, formAfter, isMelee, leapFrames, runFor, trunk, weightsAt, type Fork, type Lever } from "../tuning.ts";
+import { type ActionDef, BURSTS, CMD, CPU, MACHINES, type MoveKey, SYSTEM, type Weights, actionsOf, arrival, formAfter, isMelee, leapFrames, trunk, weightsAt, type Fork, type Lever } from "../tuning.ts";
 import { beat, burstOpen, cutOpen, emptied, firesAt, forksNow, moveKey, routeLive, routeOpen } from "../sim/cancel.ts";
 import { dashCost, landingFrames, rushRate, stepShut } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
@@ -839,10 +839,10 @@ export class Cpu {
       if (flying !== (start.key === "fly")) continue;
       if (dashing ? start.key === "n" || start.key === "f" : start.key === "d") continue;
       const rate = rushRate(me);
-      const { track, early, speed, stages } = start.def;
+      const { track, early, speed } = start.def;
       if (scene.distance > track * rate * (burstOf(me)?.chase ?? 1) * 0.92) continue;
-      const arrival = (runFor(start.def, scene.distance, rate, clamp(len2(me.vx, me.vz), early, speed)) + stages[0]!.start) * scene.misreading;
-      const fitsOpening = open !== null && arrival <= open.to - 1 && arrival >= open.from;
+      const due = arrival(start.def, scene.distance, rate, clamp(len2(me.vx, me.vz), early, speed)) * scene.misreading;
+      const fitsOpening = open !== null && due <= open.to - 1 && due >= open.from;
       if (open && !fitsOpening) continue;
       bag.push([start, boldness * (fitsOpening ? W.atOpening : scene.watched ? (scene.distance < 42 ? W.watchedAtCloseRange : W.watched) : W.unwatched) * (scene.foe.counters ? W.intoCounter : 1) * (start.power / 200)]);
     }
@@ -983,10 +983,7 @@ export class Cpu {
     if (me.st === ST.act || me.st === ST.land || me.st === ST.morph || !scene.redLock || scene.foe.untouchable) return undefined;
     if (me.burstLeft > 0) {
       if (me.superUsed) return undefined;
-      const play = PLAYS.get(spec(me).actions.super.id)!;
-      const helplessFor = limp(scene.foe) ? firesAt(play.def) + SYSTEM.react.awe : 0;
-      const landsNow = play.aim === "setup" ? !scene.underFire && scene.distance >= play.near && scene.distance <= play.far : scene.opening !== null && framesToHit(play, scene) <= Math.max(helplessFor, scene.opening.to + 6);
-      return landsNow && this.decides(`super ${me.burstLeft >> 6}`, 0.5 * skill.punishesOpenings) ? padOf(0, 0, BTN.burst) : undefined;
+      return this.superLands(me, scene) && this.decides(`super ${me.burstLeft >> 6}`, 0.5 * skill.punishesOpenings) ? padOf(0, 0, BTN.burst) : undefined;
     }
     if (scene.own.burstGauge < 50 || mind.burstRetryIn > 0) return undefined;
     const W = this.weights.burst;
@@ -997,6 +994,16 @@ export class Cpu {
     if (this.random() >= chance) return undefined;
     mind.burstRetryIn = 40;
     return padOf(0, 0, BTN.burst);
+  }
+
+  private superLands(me: Fighter, scene: Scene): boolean {
+    const { distance, foe, opening } = scene;
+    const last = spec(me).actions.super;
+    const play = PLAYS.get(last.id);
+    if (play?.aim === "setup") return !scene.underFire && distance >= play.near && distance <= play.far;
+    if (!opening) return false;
+    if (!isMelee(last)) return framesToHit(play!, scene) <= Math.max(limp(foe) ? firesAt(last) + SYSTEM.react.awe : 0, opening.to + 6);
+    return distance < last.track && (limp(foe) || arrival(last, distance, rushRate(me)) <= opening.to + 6);
   }
 
   private endAction(w: Place, me: Fighter, scene: Scene, seen: Sight): number {

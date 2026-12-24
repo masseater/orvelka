@@ -2,7 +2,7 @@ import { BTN, packPad } from "../src/sim/input.ts";
 import { beat, moveKey } from "../src/sim/cancel.ts";
 import { ST, type Fighter, isReacting, meleeOf } from "../src/sim/state.ts";
 import type { Solid } from "../src/sim/stage.ts";
-import { MACHINES, SYSTEM, forkAt, forksOf, isMelee, machineIndex, meleeBy, turnsOf, type ActionDef, type Fork, type MeleeDef, type MeleeKey } from "../src/tuning.ts";
+import { CARDS, MACHINES, SYSTEM, forkAt, forksOf, isMelee, machineIndex, meleeBy, turnsOf, type ActionDef, type Fork, type MeleeDef, type MeleeKey } from "../src/tuning.ts";
 import { type Rig, SOAR, parse, rig } from "./drive.ts";
 
 interface Leg {
@@ -41,7 +41,7 @@ export interface Run {
 
 const LEVER: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = { n: [0, 0], f: [0, 1], s: [1, 0], b: [0, -1], fore: [0, 1], side: [1, 0], back: [0, -1] };
 const PRESS: Record<string, number> = { main: BTN.shot, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, melee: BTN.melee };
-const FROM: Record<string, string> = { d: "8C 8 8C 8*7 8B", fly: `${SOAR} 5B` };
+const FROM: Record<string, string> = { d: "8C 8 8C 8*7 8B", fly: `${SOAR} 5B`, super: "E" };
 const RUN = 27;
 const gapOf = (d: MeleeDef, root: string): number => (root === "d" ? RUN + d.track * 0.8 : root === "fly" ? 110 : 20);
 const LIMIT = 520;
@@ -63,7 +63,7 @@ const turned = (machine: number, k: MeleeKey, leave: number): Leg => {
 
 export function plansOf(machine: number): Plan[] {
   const m = MACHINES[machine]!;
-  const roots = [...Object.entries(m.melee), ...(m.morph?.arms.melee ? [["fly", m.morph.arms.melee] as const] : [])].filter((e): e is [string, MeleeDef] => isMelee(e[1]));
+  const roots = [...Object.entries(m.melee), ...(m.morph?.arms.melee ? [["fly", m.morph.arms.melee] as const] : []), ["super", m.actions.super] as const].filter((e): e is [string, MeleeDef] => isMelee(e[1]));
   const plan = (mode: number, root: string, ...legs: Leg[]): Plan => ({ name: [`${m.id}.${root}`, ...legs.map((l) => `${l.leave + 1}>${tip(l.to.id)}`)].join(""), machine, mode, root, legs });
   const stagesOf = (d: MeleeDef): number[] => d.stages.map((_, i) => i);
   const turnsAt = (d: MeleeDef, key: string): [mode: number, leave: number, k: MeleeKey][] => {
@@ -72,7 +72,7 @@ export function plansOf(machine: number): Plan[] {
   };
   const strung = new Set<string>();
   return roots.flatMap(([root, d]) => {
-    const key = `melee.${root}`;
+    const { key } = CARDS.get(d.id)!;
     const out: Plan[] = [plan(0, root)];
     for (const fork of forksOf(machine, key)) {
       const from = stagesOf(d).filter((i) => forkAt(d, fork, i));
@@ -128,6 +128,7 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
   const r = rig([p.machine, null, FID, FID], { burst: 0 });
   const [me, foe] = place(r, s, gapOf(root, p.root));
   me.mode = p.mode;
+  if (p.root === "super") Object.assign(me, { burstLeft: 900, superUsed: 0 });
   const head = parse(FROM[p.root] ?? "5");
   const evade = parse(s.foe ?? "5");
   const run: Run = { frames: 0, hits: 0, dmg: 0, walked: 0, top: 0, fault: "" };

@@ -202,11 +202,11 @@ const evenly = (go: number, led: boolean, frames: number): Stride[] => Array.fro
 
 function lunge(f: Fighter, d: MeleeDef): Stride[] {
   const [led, far] = [runOf(f, d, d.track), runOf(f, d, d.stretch)];
-  const [rate, track] = [rushRate(f), f.actTrack > 0];
-  const out: Stride[] = [];
+  const [rate, track, brace] = [rushRate(f), f.actTrack > 0, d.brace ?? 0];
+  const out = evenly(0, false, Math.max(0, brace - f.af));
   let [ran, pace] = [f.mRan, f.mPace];
   for (let spare = 2; spare > 0 && out.length < AHEAD; ran += pace, pace = Math.min(d.speed, pace + gainOf(d))) {
-    if (track ? ran >= far : f.af + out.length >= SYSTEM.melee.rush.lost) spare--;
+    if (track ? ran >= far : f.af + out.length - brace >= SYSTEM.melee.rush.lost) spare--;
     out.push({ go: pace * rate, led: track && ran < led });
   }
   return out;
@@ -240,7 +240,7 @@ const during = ({ active }: MeleeStage): number[] => [0, active / 2, active - 1]
 
 function rushes(f: Fighter, road: Road, d: MeleeDef, scale: number, blade: number): number {
   const [strides, leg, first] = [lunge(f, d), legOf(d, 0), d.stages[0]!];
-  const { met, x, z, way } = run(f, road, strides, windup(d, f.mPace) * scale + 2);
+  const { met, x, z, way } = run({ x: f.x, y: f.y, z: f.z, vx: f.dirX, vz: f.dirZ }, road, strides, windup(d, f.mPace) * scale + 2);
   const due = Math.min(met, strides.length) + first.start;
   if (met < Infinity && f.actTrack) return due;
   const here = road[Math.min(AHEAD, due)]!;

@@ -98,7 +98,6 @@ const SHOTS: Record<string, Make> = {
   "cutwater.spmelee.side": charge({ dolly: 0.94, rise: -3 }),
   "cutwater.cs": burst(),
   "cutwater.cm": both(charge({ to: 30, ease: 18, orbit: 26, dolly: 0.78, rise: -10, fov: 0 }), finish({ orbit: 66, dolly: 0.8, rise: -10, roll: 5 })),
-  "cutwater.super": both(reveal({ to: 48, orbit: 34, dolly: 1.05 }), finish({ from: 48, ease: 20, orbit: 66, dolly: 1.05, rise: -6, fov: 0 })),
   "bollard.brace": snipe({ dolly: 0.84, orbit: -9 }),
   "bollard.sub": wide({ rise: -4 }),
   "bollard.spshot": beam({ dolly: 0.72, rise: -9 }),
@@ -130,7 +129,6 @@ const SHOTS: Record<string, Make> = {
   "fid.spmelee": charge(DASH),
   "fid.spmelee.back": wide({ dolly: 1.1 }),
   "fid.cs": snipe(),
-  "fid.super": both(reveal({ to: 46, orbit: 36, dolly: 1.05 }), finish({ from: 46, ease: 20, orbit: 70, dolly: 1.05, rise: -4, fov: 0 })),
   "fid.drop": both(charge({ to: 18, orbit: 30, rise: -9 }), finish()),
   "sextant.spshot": wide({ dolly: 1.08 }),
   "sextant.spmelee": wide({ rise: 4, dolly: 1.1 }),
@@ -289,8 +287,9 @@ const chosen = (d: MeleeDef, i: number): Make | undefined => {
   return d.stages[i]!.path?.way === "over" ? undefined : BOUTS[d.id]?.each;
 };
 
+const LONGEST_RUN = 200;
 function made(d: ActionDef | MeleeDef): (readonly CameraCue[])[] {
-  if (isMelee(d)) return d.stages.map((s, i) => (chosen(d, i) ?? natural(d, i))(s, i));
+  if (isMelee(d)) return [...d.stages.map((s, i) => (chosen(d, i) ?? natural(d, i))(s, i)), ...(d.brace ? [reveal()({ start: d.brace + 6, total: LONGEST_RUN }, 0)] : [])];
   const card = CARDS.get(d.id);
   const own = SHOTS[d.id] ?? (d.dive ? both(leap(), CHOP) : card && derived(card) && d.weapon === "shot" ? press() : undefined);
   return [own?.(d, 0) ?? []];

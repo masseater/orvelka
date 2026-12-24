@@ -360,6 +360,19 @@ export const STRIKES: Record<string, readonly Strike[]> = {
     on(cut({ tilt: -0.3, from: -2.2, to: 2.1, lead: "R", lean: 0.1 }), { ...TWO, both: wide, turns: 1, arc: { reach: 5.8 } }),
     on(FULL_SWING, { ...TWO, both: wide, wind: { ...twist(-1.35, 0.35, 0.2), py: -3.4, pz: -1.3 }, hit: { ...twist(1.15, 0.1, -0.3), pitch: 0.02, ...lunge("R", 4.0, 3.6, 3.0, 1.0) }, arc: { reach: 6 } }),
   ],
+  "cutwater.super": [
+    on(BASE.kesa, { ...TWO, both: wide, turns: 1, arc: { tilt: 0.45, reach: 6 } }),
+    on(BASE.gyaku, { ...TWO, both: wide, turns: -1, arc: { tilt: 0.2, reach: 6 } }),
+    on(BASE.dou, { ...TWO, both: wide, turns: 1, arc: { tilt: 0.12, reach: 6 } }),
+    on(BASE.age, { ...TWO, both: wide, wind: { py: -4.6, ...twist(-0.45, 1.1), pitch: 0.3 }, hit: { py: 0.4, ...twist(0.45, -0.7), pitch: -0.15 }, arc: { tilt: 1.3, reach: 6 } }),
+    on(FULL_SWING, {
+      ...TWO, both: wide, poise: true,
+      wind: { ...twist(-1.35, 0.35, 0.2), pitch: 0.2, py: -3.4, pz: -1.3 },
+      hit: { ...twist(1.15, 0.2, -0.3), pitch: 0.06, ...lunge("R", 4.6, 4.2, 4.2, 1.4) },
+      after: { ...twist(1.2, 0.3, -0.2), pitch: 0.1, headY: -0.5, ...lunge("R", 4.6, 4.2, 4.2, 1.0) },
+      arc: { tilt: -0.2, reach: 6.2 },
+    }),
+  ],
   "cutwater.lift": [on(BASE.age, { ...TWO, both: wide, wind: { py: -4.6, ...twist(-0.45, 1.15), pitch: 0.3 }, hit: { py: 0.9, ...twist(0.45, -0.72), pitch: -0.15 }, arc: { tilt: 1.52, reach: 5.9 } })],
   "cutwater.pass": [on(BASE.nuki, { ...TWO, both: wide, arc: { tilt: 0.22, hand: [-1.75, 1.15], reach: 5.8, cross: 0 }, wind: { pitch: 0.5, py: -3.0 }, hit: { pitch: 0.42 }, after: { ...twist(1.15, 0.2, -0.1), pitch: 0.12, headY: -0.5, ...lunge("R", 4.2, 4.0, 3.9, 0.6) } })],
   "cutwater.reel": [
@@ -405,6 +418,20 @@ export const STRIKES: Record<string, readonly Strike[]> = {
   "fid.b": [on(BASE.age, { flip: -1, trick: "none", arc: { hand: [0.3, -2.2], cross: 0.2 }, hit: { py: 0.8 } })],
   "fid.d": [flash(1, -0.1), on(flash(-1, 0.2), linger(-1))],
   "fid.rush": [flash(1, 0.24), flash(-1, -0.2), flash(1, -0.36), flash(-1, 0.32), flash(1, 0.05), SHEATHE],
+  "fid.super": [
+    flash(1, -0.75),
+    on(flash(-1, -0.7), { trick: "barrel" }),
+    flash(1, -0.5),
+    on(flash(-1, -0.85), { trick: "barrel" }),
+    flash(1, -0.3),
+    on(BASE.kabuto, {
+      flip: 1, swing: 4, poise: true,
+      wind: { ...twist(-0.2, -0.7), pitch: 0.5, headX: -0.5, ...legs([0.9, 1.7, 0.6, 0.14], [0.1, 1.5, 0.9, 0.14]) },
+      hit: { ...twist(0.1, 0.7), pitch: 1.0, headX: -0.7, py: -2.4, ...legs([0.1, 0.5, 1.0, 0.1], [-0.3, 0.9, 1.0, 0.12]), ...armL([1.2, 0.8, -0.2]) },
+      after: { ...lunge("L", 3.4, 3.4, 4.8, 1.0), ...air("L", [1.4, 1.7, 0.3, 0.2], [-0.4, 1.1, 0.9, 0.24]), ...twist(0.1, 0.6), pitch: 0.3, headX: -0.4, ...armL([1.05, 0.9, -0.3]) },
+      arc: { tilt: 1.45, hand: [-1.5, 1.4] },
+    }),
+  ],
   "fid.lift": [on(FIST.high, { trick: "none", lead: "L", wind: { py: -4.0, ...twist(-0.35, 0.9) }, hit: { py: 1.2, pz: 2.6, ...legs([-0.2, 0.9, 0.9, 0.1], [1.6, 0.05, 0.7, 0.05]) } })],
   "fid.pass": [on(flash(1), linger(1))],
   "sextant.n": [on(BASE.kesa, { both: BACK, arc: { tilt: 0.7 } }), on(BASE.gyaku, { both: BACK, arc: { tilt: -0.15 } }), on(BASE.kabuto, { both: BACK, lead: "R", wind: { ...COIL("R"), py: 0 }, hit: { ...DRIVE("R"), py: -3.2 } })],
@@ -651,7 +678,7 @@ const DROP: Strike = on(FIST.stomp, {
   after: { ...feet(1.7, 1.0, 1.7, -1.0, 0.35, 0.4, 0.2), ...twist(0, 0.75), py: -4.4, pz: 0.2, pitch: 0.24, headX: -0.7, ...armR([-0.35, 1.15, -0.5]), ...armL([-0.35, 1.15, -0.5]) },
 });
 
-export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]; every?: number; last?: Strike }> = {
+export const MIGHT: Record<string, { strike: Strike }> = {
   "halyard.b": {
     strike: on(BASE.kabuto, {
       ...TWO, trail: "hang", flip: 1, dart: true, wake: 18,
@@ -681,16 +708,6 @@ export const MIGHT: Record<string, { strike?: Strike; flurry?: readonly Strike[]
     }),
   },
   "cutwater.cm": { strike: on(BASE.kabuto, { ...TWO, both: wide, wind: { ...twist(-0.9, -0.5), pitch: 0.24 }, hit: { py: -4.8, pz: 1.9, ...twist(0.3, 1.3) }, arc: { tilt: 1.2, hand: [-2.1, 1.0], edge: [-2.8, 1.5], reach: 6 } }) },
-  "cutwater.super": {
-    flurry: [on(BASE.kesa, { ...TWO, both: wide, arc: { tilt: 0.8, reach: 5.7 } }), on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.25, reach: 5.7 } }), on(BASE.dou, { ...TWO, both: wide, turns: 1, arc: { reach: 5.8 } }), on(BASE.kaeshi, { ...TWO, both: wide, arc: { reach: 5.7 } }), on(BASE.kesa, { ...TWO, both: wide, arc: { tilt: 1.2, reach: 5.7 } }), on(BASE.gyaku, { ...TWO, both: wide, arc: { tilt: 0.05, reach: 5.7 }, turns: -1 })],
-    every: 10,
-    last: on(BASE.kabuto, { ...TWO, both: wide, hit: { py: -4.8, pz: 1.8 }, arc: { reach: 6 } }),
-  },
-  "fid.super": {
-    flurry: [on(BASE.dou, { turns: 1, arc: { tilt: 0.15 } }), on(BASE.kaeshi, {}), on(BASE.kesa, { turns: 1, arc: { tilt: 0.5 } }), on(BASE.gyaku, { arc: { tilt: 0.5 } }), on(BASE.dou, { turns: 1, arc: { tilt: -0.3 } }), on(BASE.kaeshi, { arc: { tilt: -0.9 } })],
-    every: 10,
-    last: on(BASE.tsuki, { hit: { ...lunge("R", 4.6, 4.2, 4.0, 1.8), pitch: 0.4 } }),
-  },
   "harpoon.b": {
     strike: on(BASE.tsuki, {
       ...TWO, flip: -1, dart: true, trail: "lift",

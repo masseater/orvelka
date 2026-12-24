@@ -15,8 +15,7 @@ export const armOf = (source: string, look: Look): string => `${source.split("."
 export const burning = (source: string, look: Look): boolean => LIT.has(armOf(source, look)) || (HOT.has(look) && !LIVE.has(armOf(source, look)));
 
 const swung = (id: string, stage: number): Impact => {
-  const might = MIGHT[id];
-  const strike = STRIKES[id]?.[stage] ?? STRIKES[id]?.at(-1) ?? might?.strike ?? might?.last;
+  const strike = STRIKES[id]?.[stage] ?? STRIKES[id]?.at(-1) ?? MIGHT[id]?.strike;
   return (strike ? strike.tool === "blade" || strike.tool === "pole" : EDGED.has(id.split(".")[0]!)) ? "cut" : "bash";
 };
 

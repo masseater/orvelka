@@ -84,8 +84,10 @@ export function crestOf({ id, solid }: MechModel): number {
 export const deckOf = (model: MechModel): number => (model.craft ? hullOf(model).top + 0.7 : crestOf(model));
 
 export function cueOf(f: Fighter): CameraCue | null {
-  const d = f.mk ? f.mPhase === 1 && meleeOf(f) : f.act;
-  return (d && cuesOf(d)[f.mk ? f.mStage : 0]!.findLast((c) => f.af >= c.from && f.af < c.to && (!c.hit || f.mHits > 0))) || null;
+  const d = meleeOf(f);
+  const a = d ?? f.act;
+  const part = d ? (f.mPhase === 0 ? d.stages.length : f.mStage) : 0;
+  return (a && cuesOf(a)[part]?.findLast((c) => f.af >= c.from && f.af < c.to && (!c.hit || f.mHits > 0))) ?? null;
 }
 
 const widening = (f: Fighter): number => {

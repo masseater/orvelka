@@ -160,7 +160,7 @@ export class Hand {
     Object.assign(this.me, { burstLeft: BLAZE, superUsed: 0 });
     this.tap(BTN.burst);
     for (let i = 0; i < CHASE && !this.over && !this.me.superUsed; i++) this.tick();
-    for (let i = 0; i < 300 && !this.over && (this.me.act || this.r.w.shots.some((s) => s.owner === this.me.slot)); i++) this.tick();
+    for (let i = 0; i < 300 && !this.over && (this.busy || this.r.w.shots.some((s) => s.owner === this.me.slot)); i++) this.tick();
   }
   ignite(burst: BurstId): void {
     Object.assign(this.me, { ex: 100, burstType: burst });

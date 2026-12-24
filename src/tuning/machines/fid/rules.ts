@@ -1,4 +1,4 @@
-import { fin, needle, ram, rules, shift, slide, spear } from "../vocabulary.ts";
+import { fin, flurry, needle, ram, rules, shift, slide, spear } from "../vocabulary.ts";
 
 export default rules({
   cost: 3000, kind: "melee", hp: 750, lock: 152, gun: [-3, 13, 6], charge: { shot: 85, melee: 100 },
@@ -24,7 +24,17 @@ export default rules({
     back: slide({ start: 5, total: 30, use: { for: "flee", at: [0, 34], weight: 2 }, slip: 0.95, glide: { from: 2, to: 21, speed: 2.8, toward: "lever", lift: 1.5 } }),
   }),
   chargeShot: spear({ start: 13, total: 46, dmg: 72, home: 0.2, radius: 1.3, corr: 0.25, down: 1.6, hit: "stun", from: [2.6, 13, 9], pierce: true, use: { for: "punish", at: [40, 125], weight: 3.8 }, slip: 0.94 }),
-  super: ram({ start: 24, total: 106, armor: { from: 1, to: 58 }, noDash: true, glide: { from: 6, to: 58, speed: 4.1, toward: "enemy", lift: 0, bend: 4.4 }, blow: { active: 60, corr: 0.045, hit: "stagger", launch: [0.6, 0.15], dmg: 25, hits: 12, every: 5, end: { dmg: 76, hit: "hard", launch: [2.8, 0.9] }, arc: 120 } }),
+  super: flurry({
+    brace: 12, stretch: 200, track: 180, early: 3, ramp: 8, speed: 5.4, bend: 4.4, armor: true, noDash: true,
+    stages: [
+      { way: "through", start: 10, spot: [0, 8, 0], leave: 8, exit: [0, -32, 15], total: 54, dmg: 34, reach: 16.5, stop: 3, launch: [0.1, 1.3] },
+      { way: "through", start: 9, via: [[-4, 36, -32, 17]], spot: [48, -8, 3], leave: 8, exit: [48, 32, -9], dmg: 34, reach: 16.5, stop: 3, launch: [0.1, 1.3] },
+      { way: "through", start: 9, via: [[-4, 84, 32, -7]], spot: [96, 8, 0], leave: 8, exit: [96, -32, 17], dmg: 34, reach: 16.5, stop: 3, launch: [0.1, 1.3] },
+      { way: "through", start: 9, via: [[-4, 132, -32, 19]], spot: [144, -8, 3], leave: 8, exit: [144, 32, -9], dmg: 34, reach: 16.5, stop: 3, launch: [0.1, 1.3] },
+      { way: "through", start: 9, via: [[-4, 180, 32, -7]], spot: [192, 8, 0], leave: 9, exit: [192, -26, 26], dmg: 36, reach: 16.5, stop: 4, launch: [0.1, 1.5] },
+      { way: "drop", start: 20, via: [[-10, 192, -14, 42]], spot: [192, -8, 5], exit: [192, -7.5, -40], by: 14, total: 60, dmg: 128, reach: 17.5, launch: [0.5, -1.7], stop: 14 },
+    ],
+  }),
   routes: [
     ["spMelee", "start", ["melee", "step"]],
     ["melee", "start", ["spMelee"]],

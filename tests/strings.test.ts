@@ -5,7 +5,7 @@ import { len2, len3 } from "../src/sim/math.ts";
 import type { Fighter } from "../src/sim/state.ts";
 import { CARDS, MACHINES, SYSTEM, isMelee, leaveOf, machineIndex, meleeBy, stretchOf, type MeleeDef } from "../src/tuning.ts";
 import { rig } from "./drive.ts";
-import { faultsOf, plansOf } from "./strings.ts";
+import { SCENES, faultsOf, perform, plansOf } from "./strings.ts";
 
 const STRINGS = [...CARDS.values()].flatMap(({ def }): MeleeDef[] => (isMelee(def) ? [def] : []));
 
@@ -44,6 +44,16 @@ describe("格闘の段の定義", () => {
 describe.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の連続技", (_, machine) => {
   it.each(plansOf(machine).map((p) => [p.name, p] as const))("%s は、締めるまで相手が抜けず、自分も1コマで飛ばない", (_name, plan) => {
     expect(faultsOf(plan)).toEqual([]);
+  });
+});
+
+describe("乱舞の動き", () => {
+  const flurries = MACHINES.flatMap((_, i) => plansOf(i)).filter((p) => p.name.endsWith(".super") || p.name.endsWith(".n1>rush"));
+  it("どの機体にも乱舞がある", () => {
+    expect(new Set(flurries.map((p) => p.machine)).size).toBe(MACHINES.length);
+  });
+  it.each(flurries.map((p) => [p.name, p] as const))("%s は、その場に立ったまま斬り続けず、敵のまわりを動く", (_, plan) => {
+    expect(perform(plan, SCENES[0]!, false).walked).toBeGreaterThan(80);
   });
 });
 

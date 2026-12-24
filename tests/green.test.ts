@@ -21,10 +21,11 @@ function leaving(c: MoveCard, dist: number): Exit {
   const r = rig([c.machine, null, 0, null], { dist });
   const [me, foe] = r.w.fighters as [Fighter, Fighter];
   const { def } = c;
-  const running = (): boolean => (isMelee(def) ? meleeOf(me) === def : me.act === def && me.af > (def.dive?.from ?? def.glide!.from));
+  const running = (): boolean => (isMelee(def) ? meleeOf(me) === def && me.af > (def.brace ?? 0) : me.act === def && me.af > (def.dive?.from ?? def.glide!.from));
   const nose = Math.PI - ASIDE;
   for (const word of [...parse(ready(me, c)), ...parse("5*60")]) {
-    if (!meleeOf(me) && !me.act) me.yaw = nose;
+    const v = len2(me.vx, me.vz);
+    if (!meleeOf(me) && !me.act) Object.assign(me, { yaw: nose, vx: v * Math.sin(nose), vz: v * Math.cos(nose) });
     r.step([word, still, still, still]);
     if (running()) break;
   }

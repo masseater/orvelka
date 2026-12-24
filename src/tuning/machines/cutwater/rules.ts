@@ -1,4 +1,4 @@
-import { boomerang, call, guard, hook, ram, rules, shell, wall } from "../vocabulary.ts";
+import { boomerang, call, flurry, guard, hook, ram, rules, shell, wall } from "../vocabulary.ts";
 
 export default rules({
   cost: 2500, kind: "melee", hp: 650, lock: 134, gun: [-3, 12, 6], charge: { shot: 80, melee: 100 },
@@ -25,7 +25,16 @@ export default rules({
   }),
   chargeShot: shell({ start: 13, total: 46, dmg: 26, n: 5, home: 0.12, life: 26, corr: 0.12, down: 0.4, hit: "stagger", fan: 4.5, row: 0.675, from: [0, 12, 6], use: { for: "ward", at: [12, 60], weight: 0.4 }, slip: 0.94, face: "snap" }),
   chargeMelee: ram({ start: 30, total: 66, green: "turn", use: { for: "punish", at: [20, 62], weight: 0.94 }, slip: 0.9, armor: { from: 2, to: 34 }, glide: { from: 8, to: 32, speed: 2.7, toward: "enemy", lift: 0, bend: 2 }, blow: { active: 6, corr: 0.4, down: 5, hit: "hard", launch: [2.6, 0.7], dmg: 145, arc: 95 } }),
-  super: ram({ start: 26, total: 110, armor: { from: 1, to: 60 }, noDash: true, glide: { from: 6, to: 60, speed: 3.9, toward: "enemy", lift: 0, bend: 4 }, blow: { active: 60, corr: 0.05, hit: "stagger", launch: [0.6, 0.15], dmg: 28, hits: 12, every: 5, end: { dmg: 86, hit: "hard", launch: [2.8, 0.9] }, arc: 120 } }),
+  super: flurry({
+    brace: 12, stretch: 190, track: 170, early: 3, ramp: 8, speed: 5.2, bend: 4, armor: true, noDash: true,
+    stages: [
+      { way: "around", start: 12, via: [[-6, -20, 22, 1]], spot: [26, 8, 0], leave: 7, exit: [34, 14, 0], total: 56, dmg: 44, corr: 0.04, reach: 16.5, arc: 115, stop: 7, launch: [4.2, 0.6] },
+      { way: "around", start: 12, via: [[-6, 8, 26, 2]], spot: [-28, 8, 0], leave: 7, exit: [-36, 14, 0], dmg: 44, corr: 0.04, reach: 16.5, arc: 115, stop: 7, launch: [4.2, 0.6] },
+      { way: "around", start: 12, via: [[-6, -8, 26, 2]], spot: [28, 8, 0], leave: 7, exit: [36, 14, 0], dmg: 46, corr: 0.04, reach: 16.5, arc: 115, stop: 7, launch: [4.2, 0.6] },
+      { way: "rise", start: 13, via: [[-6, 0, 24, 0]], spot: [0, 8, 1], leave: 9, exit: [0, 14, 4], dmg: 50, corr: 0.04, reach: 16.5, hit: "knock", launch: [3, 1.8], pin: 70, stop: 8 },
+      { way: "around", start: 28, via: [[-17, 60, 26, 0], [-9, 150, 30, 0]], spot: [180, 9, 0], leave: 14, exit: [180, 11, 0], total: 66, dmg: 140, reach: 17.5, arc: 120, launch: [2.8, 0.9], stop: 16 },
+    ],
+  }),
   routes: [
     ["spShot.side", "fire", ["main"]],
     ["spMelee", "start", ["melee", "step"]],
