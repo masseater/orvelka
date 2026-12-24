@@ -64,14 +64,16 @@ export class Flight {
     const { at, past } = beat(f);
     const clock = (k: number): number => (k < at ? ((k - at) * s.start) / at : ((k - at) * leaveOf(s)) / (past - at));
     const v = { x: f.vx, y: f.vy, z: f.vz };
-    if (leg.hit + clock(f.af + AHEAD[1]) <= leg.rows.at(-1)![0]) {
-      const [a, b] = AHEAD.map((k) => spotAt(w, f, leg, clock(f.af + k))) as [typeof v, typeof v];
+    const end = leg.rows.at(-1)![0] - leg.hit;
+    const under = clock(f.af) < end;
+    if (under) {
+      const [a, b] = AHEAD.map((k) => spotAt(w, f, leg, Math.min(end, clock(f.af + k)))) as [typeof v, typeof v];
       for (const c of ["x", "y", "z"] as const) v[c] = (b[c] - a[c]) / (AHEAD[1] - AHEAD[0]);
     }
     const was = this.flow.clone();
     if (jumped) this.flow.set(v.x, v.y, v.z);
     else this.flow.lerp(new Vector3(v.x, v.y, v.z), SMOOTH);
-    this.lean.copy(this.flow).addScaledVector(was.negate().add(this.flow), jumped ? 0 : LEAN);
+    this.lean.copy(this.flow).addScaledVector(was.negate().add(this.flow), jumped || !under ? 0 : LEAN);
     const t = bySlot(w, f.mark);
     const held = t?.gripBy === f.slot;
     const soon = d.auto && f.af >= past - SOON && f.mStage + 1 < d.stages.length;

@@ -64,6 +64,7 @@ const AXES = ["x", "y", "z"] as const;
 const NIL = 0.0001;
 const HAND = 3;
 const HOME = 1 / 26;
+const BERTH = 12;
 const FAR = 80;
 const SOLE = 1.7;
 const CREASE = 1.25;
@@ -389,15 +390,19 @@ export class Davits {
       if (x.gone || x.k <= 0) continue;
       const arm = world.clone().multiply(chain(x.davit, new Matrix4()));
       const dock = x.crane.position.clone().applyMatrix4(arm);
-      const from = x.from.clone().sub(dock).clampLength(0, FAR).add(dock);
       const u = 1 - ease(1 - x.k);
-      const at = dock.clone().lerp(from, u);
-      const home = dock.clone().sub(from).normalize();
-      at.y += 5 * Math.sin(u * Math.PI);
+      const seated = turnOf(arm).multiply(x.crane.quaternion);
+      const mouth = Y.clone().applyQuaternion(seated).multiplyScalar(-BERTH).add(dock);
+      const from = x.from.clone().sub(dock).clampLength(0, FAR).add(dock);
+      from.lerp(mouth, 1 - ease(from.distanceTo(dock) / BERTH / 2));
+      const [leg, last] = [from.clone().lerp(mouth, 1 - u), mouth.clone().lerp(dock, 1 - u)];
+      const at = leg.clone().lerp(last, 1 - u);
+      const home = last.sub(leg).normalize();
+      at.y += 5 * u * Math.sin(u * Math.PI);
       const side = Math.abs(home.y) > 0.95 ? Z.clone() : Y.clone();
       const right = home.clone().cross(side).normalize();
       const fly = turnOf(new Matrix4().makeBasis(right, home, right.clone().cross(home)));
-      const turn = turnOf(arm).multiply(x.crane.quaternion).slerp(fly, ease(u * 5));
+      const turn = seated.slerp(fly, ease(u * 5));
       new Matrix4().compose(at, turn, ONE).premultiply(arm.invert()).decompose(x.crane.position, x.crane.quaternion, new Vector3());
     }
   }

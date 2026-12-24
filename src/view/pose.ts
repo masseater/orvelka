@@ -169,7 +169,7 @@ const STYLES: Record<string, Style> = {
     }),
   },
   cutwater: {
-    leg: 7.21, arm: 5.05, stride: 13, gait: { bob: 1.2, sway: 1.5, twist: 1.35, arms: 0.8, high: 1 }, heavy: 0.92, hover: false, gunBody: false, aimWrist: -1.35, grasp: -1.5,
+    leg: 7.21, arm: 5.05, stride: 13, gait: { bob: 1.2, sway: 1.5, twist: 1.35, arms: 0.8, high: 1 }, heavy: 0.92, hover: false, gunBody: false, aimWrist: -1.35, stoop: 0.8, grasp: -1.5,
     wield: { reach: 6.6, always: true },
     carry: { ...armR([0.24, 0.42, -0.66, 0, -0.62, -3]), ...armL([-0.12, 0.42, -0.95]), blade: 1, rg: 1, lg: 0.6 },
     poses: scenes(KNIGHT, {

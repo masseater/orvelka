@@ -154,6 +154,8 @@ const nearness = (m: Vector3, S: Strike): number => {
   return (1 - ease((Math.hypot(m.x, m.z) - far) / 4)) * ease((m.z - close) / 3) * (1 - ease((Math.abs(m.y - 9) - 7) / 5));
 };
 
+const kicks = ({ tool }: Strike): boolean => tool === "legR" || tool === "legL";
+
 const unease = (q: number): number => 0.5 - Math.sin(Math.asin(clamp(1 - 2 * q, -1, 1)) / 3);
 
 function gyre(t: number, T: Beat, side: number): number {
@@ -195,7 +197,7 @@ function fly(p: Pose, S: Strike, t: number, T: Beat, o: Setting, s0: number, s1:
   const flow = o.flow!;
   const k = haste(flow);
   const into = 1 - ease((t - s0) / (T.start - s0));
-  const off = ease((t - s1 - 1) / 3.5);
+  const off = kicks(S) ? 0 : ease((t - s1 - 1) / 3.5);
   const q: Pose = { ...p };
   soar(q, flow, o.f.grounded ? o.scale : 0);
   const [low, up] = [k * Math.max(0.85 * into, off), k * off * (S.after ? 0.25 : 0.8)];
@@ -221,7 +223,7 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
   const s0 = Math.max(1.6, T.start - (S.swing ?? (pierce ? 6 : 5)));
   const s1 = S.slow ? T.start + T.active * 0.9 : long && !S.drill ? T.start + T.active : T.start + (pierce ? 1.2 : 4.4);
   const tw = Math.max(1, s0 * 0.62);
-  const kick = S.tool === "legR" || S.tool === "legL";
+  const kick = kicks(S);
   const press = S.press ?? 0;
   const prey = press && o.live && o.mark ? o.live.clone().setY(Math.min(o.live.y, o.mark.y)) : o.mark;
   const close = o.mark ? nearness(o.mark, S) : 0;
@@ -347,8 +349,8 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
 }
 
 const READY = ["waistY", "chestY", "rx", "ry", "rz", "re", "lx", "ly", "lz", "le"] as const;
-const approach = (s: Style, S: Strike, k: number): Part => {
-  const base: Part = { ...s.poses.dash, pitch: 0.86, headX: -0.6, chestX: -0.12 };
+const approach = (s: Style, S: Strike, k: number, pace: number): Part => {
+  const base: Part = { ...s.poses.dash, pitch: mix(0.4, 0.86, pace), headX: mix(-0.3, -0.6, pace), chestX: -0.12 };
   for (const c of READY) if (S.wind[c] !== undefined) base[c] = mix(base[c] ?? s.carry[c] ?? 0, S.wind[c]!, 0.62 * k);
   return base;
 };
@@ -486,13 +488,14 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
   const { f, s, id } = o;
   const out: Deed = { key: "", foot: null, stiff: 24, arms: 22, aim: undefined, aimK: 0, point: false, loose: false, trail: null, armed: false, step: 0, look: 1, sunk: 0 };
   if (f.mk) {
-    const { stages } = meleeOf(f)!;
+    const { stages, early, speed } = meleeOf(f)!;
+    const pace = clamp((f.mPace - early) / (speed - early), 0, 1);
     const list = strikesOf(id, f.mk, stages.length);
     const S = list[Math.min(f.mStage, list.length - 1)]!;
     const T = stages[Math.min(f.mStage, stages.length - 1)]!;
     out.key = `${f.mk}${f.mStage}.${f.mPhase}`;
     if (f.mPhase === 0) {
-      put(p, approach(s, S, ease(o.t / 8)));
+      put(p, approach(s, S, ease(o.t / 8), pace));
       if (S.arc) hands.R = along(S.arc, s.wield?.reach ?? 6, !!S.two, S.arc.hand[0] * 0.8, S.arc.edge[0] * 0.92, 0);
       else if (S.lance) hands.R = { h: new Vector3(...S.lance.wind), d: new Vector3(0.12, 0.05, 1).normalize(), e: new Vector3(0, -1, 0) };
       if (S.arcL) hands.L = mirror(along(S.arcL, s.wield?.reach ?? 6, false, S.arcL.hand[0] * 0.8, S.arcL.edge[0] * 0.92, 0));
@@ -508,7 +511,7 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     }
     const before = f.mStage > 0 ? list[Math.min(f.mStage - 1, list.length - 1)]! : null;
     const t = o.t / (f.burstLeft > 0 ? SYSTEM.melee.tempo : 1);
-    strike(p, hands, S, t, T, o, out, before ? short(before.hit, o.scale, f.grounded === 1) : approach(s, S, 1), before ? !!before.two : !!S.two, !!before && !before.leap && !before.flip);
+    strike(p, hands, S, t, T, o, out, before ? short(before.hit, o.scale, f.grounded === 1) : approach(s, S, 1, pace), before ? !!before.two : !!S.two, !!before && !before.leap && !before.flip);
     if (o.flow) {
       const turn = (i: number): Turn | undefined => (stages[i] ? { S: list[Math.min(i, list.length - 1)]!, T: stages[i] } : undefined);
       const side = f.mSide < 0 ? -1 : 1;

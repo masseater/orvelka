@@ -603,7 +603,7 @@ export class Motion {
     p.skirt = clamp(-f.vy * 0.3 + Math.hypot(f.vx, f.vz) * 0.1, -0.1, 0.6);
     const thrown = (this.style.wield?.always && f.mode === 1) || w.shots.some((o) => !o.dead && o.owner === f.slot && o.spec.kind === "boomerang" && o.spec.look === "blade");
     p.gun = 1;
-    p.blade = this.style.swap ? (deed?.armed ? 1 : 0) : thrown || !this.rig.bones["blade"] ? 0 : 1;
+    p.blade = this.style.swap ? (deed?.armed || (f.st === ST.recoil && this.p.blade > 0.5) ? 1 : 0) : thrown || !this.rig.bones["blade"] ? 0 : 1;
   }
 
   private join(goal: Pose, o: { cut: boolean; jumped: boolean; frozen: boolean; firm: boolean; whirl: boolean; stiff: number; arms: number; flap: number }): void {
@@ -841,8 +841,10 @@ export class Motion {
       away?.scale.setScalar(NIL);
       this.floats?.ghost(NIL);
       const ground = root.parent!.getWorldPosition(new Vector3()).y + Math.max(-40, floor);
+      const lying = Math.abs(p.tumble) > FALLEN;
+      if (lying) root.updateWorldMatrix(true, true);
+      this.drape.lay(ground, new Vector3(0, -1, 0).transformDirection(root.matrixWorld).multiply(FLAT).normalize(), lying);
       this.clear.solve(root, ground - sunk, this.firm);
-      this.drape.lay(ground, new Vector3(0, -1, 0).transformDirection(root.matrixWorld).multiply(FLAT).normalize(), Math.abs(p.tumble) > FALLEN);
       away?.scale.setScalar(size);
       this.floats?.ghost(1);
       this.clasp(true);

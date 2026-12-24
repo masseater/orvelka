@@ -52,8 +52,8 @@ export const RULES: readonly Rule[] = [
   { move: "wristL", by: "turn", with: ["gunL"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "elbowR", "shoulderL", "pauldronL", "ankleL", "ankleR", "pumpL", "pumpR"], limit: 1.6 },
   { move: "wristL", by: "turn", with: ["gunL"], from: ["elbowL"], limit: 1.5 },
   ...both((n) => [
-    { move: `pauldron${n}`, by: "turn", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: ["head", "chest", "shell", `shoulder${n}`, `elbow${n}`, ...(n === "R" ? ["blade", "gun"] : ["hipL", "kneeL", "skirtSL"])], limit: 0.5 },
-    { move: `pauldron${n}`, by: "slide", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: [`shoulder${n}`, `elbow${n}`, `float${n}`, "head", "chest", "shell", `pack${n}`, ...(n === "R" ? ["blade", "gun", "bugle"] : ["hipL", "kneeL", "skirtSL", "piper"])], limit: 2 },
+    { move: `pauldron${n}`, by: "turn", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: ["head", "chest", "shell", `shoulder${n}`, `elbow${n}`, `crane${n}`, ...(n === "R" ? ["blade", "gun"] : ["hipL", "kneeL", "skirtSL"])], limit: 0.5 },
+    { move: `pauldron${n}`, by: "slide", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: [`shoulder${n}`, `elbow${n}`, `float${n}`, `crane${n}`, "head", "chest", "shell", `pack${n}`, ...(n === "R" ? ["blade", "gun", "bugle"] : ["hipL", "kneeL", "skirtSL", "piper"])], limit: 2 },
     { move: `sail${n}`, by: "turn", with: [`sail${n}`, `jib${n}`, `motor${n}`], from: ["head", "chest", `pauldron${n}`, `shoulder${n}`, `elbow${n}`, `hip${n}`, `knee${n}`], limit: 0.85 },
     { move: `gaiter${n}`, by: "lift", with: [`gaiter${n}`], from: [`ankle${n}`, `toe${n}`], limit: 0.9 },
     { move: `toe${n}`, by: "turn", with: [`toe${n}`], from: [`knee${n}`, `gaiter${n}`], limit: 0.7 },
@@ -136,6 +136,7 @@ const ARM = /^(shoulder|elbow)/;
 const BEND = 0.4;
 const SHIFT = 0.45;
 const LAG = 0.08;
+const WORSE = 0.05;
 const NONE = new Quaternion();
 const sizeOf = (x: Fix): number => x.turn.angleTo(NONE) + x.move.length();
 const HELD: Record<string, readonly string[]> = { wristR: ["blade", "gun", "long", "short", "flagR"], wristL: ["pole", "flagL", "gunL"], floatR: ["floatR"], floatL: ["floatL"] };
@@ -154,6 +155,7 @@ export class Clearance {
   private axis = new Vector3();
   private q = new Quaternion();
   private q2 = new Quaternion();
+  private was = new Quaternion();
 
   private hands: { fix: Fix; held: Held[]; level: Quaternion }[] = [];
 
@@ -419,6 +421,9 @@ export class Clearance {
   private shove(t: Task): boolean {
     const loose = t.fix.chase > CHASE;
     const most = t.by === "turn" ? BEND : loose ? SHIFT * 2 : SHIFT;
+    const held = this.hands.some((x) => x.fix === t.fix);
+    this.was.copy(t.fix.turn);
+    let first = 0;
     let spent = 0;
     let moved = false;
     for (let n = 0; n < (loose ? 5 : 3) && spent < most; n++) {
@@ -431,6 +436,7 @@ export class Clearance {
         this.axis.copy(this.hitN);
       }
       if (worst < 0.03) break;
+      first ||= worst;
       const b = t.fix.bone;
       if (t.by === "turn") {
         const step = this.swivel(t.fix, this.pivot, this.axis, worst, most - spent);
@@ -451,6 +457,10 @@ export class Clearance {
       moved = true;
     }
     this.bound(t);
+    if (moved && held && t.pairs.some((x) => this.probe(x) - Math.max(0, x.slack) > first + WORSE)) {
+      t.fix.turn.copy(this.was);
+      this.pose(t.fix);
+    }
     return moved;
   }
 
