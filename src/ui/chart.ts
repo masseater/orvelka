@@ -5,6 +5,7 @@ import { ALERT, INK, SALT, alpha } from "./palette.ts";
 export const ROUND = 88;
 export const RIM = ROUND + 20;
 const FAR = 420;
+const SHORES = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 export class Chart {
   private frames = 0;
@@ -81,19 +82,19 @@ export class Chart {
     g.strokeStyle = ALERT;
     g.lineWidth = 3.5;
     g.beginPath();
-    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+    for (const [nx, nz] of SHORES) {
+      if (Math.abs(nx ? nx * half - me.x : nz * half - me.z) > FAR) continue;
       let on = false;
       for (let q = -half; q <= half; q += half / 44) {
-        const [dx, dz] = [(nx ? nx * half : q) - me.x, (nz ? nz * half : q) - me.z];
-        const far = Math.hypot(dx, dz);
+        const dx = (nx ? nx * half : q) - me.x, dz = (nz ? nz * half : q) - me.z;
+        const far = Math.sqrt(dx * dx + dz * dz);
         if (far > FAR) {
           on = false;
           continue;
         }
-        const a = Math.atan2(dx, dz) - heading;
-        const p = [x - Math.sin(a) * scale(far), y - Math.cos(a) * scale(far)] as const;
-        if (on) g.lineTo(...p);
-        else g.moveTo(...p);
+        const a = Math.atan2(dx, dz) - heading, r = scale(far);
+        if (on) g.lineTo(x - Math.sin(a) * r, y - Math.cos(a) * r);
+        else g.moveTo(x - Math.sin(a) * r, y - Math.cos(a) * r);
         on = true;
       }
     }

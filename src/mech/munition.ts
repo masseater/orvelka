@@ -31,3 +31,4 @@ export const munition = (name: string): BufferGeometry => {
   if (!g) throw new Error(`munition ${name} is not loaded`);
   return g;
 };
+export const isStock = (g: BufferGeometry): boolean => Object.values(done).includes(g);

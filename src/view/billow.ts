@@ -29,17 +29,24 @@ const LANE = Array.from({ length: LANES }, (_, i) => {
 });
 
 export function billow({ weave }: Arcs, air: Air, crests: readonly Crest[], { ahead: [x1, x2, x3], up: [y1, y2, y3], sink, shade = () => 1 }: Curl, tint: V, seed: number): void {
-  if (!weave.strip(crests.length, LANES)) return;
+  let j = weave.strip(crests.length, LANES);
+  if (j < 0) return;
+  const [at, by, hue] = weave.rows;
   const [sx, sy, sz] = air.dir;
   const { dim, sun } = air.tones(tint);
   const lanes = LANE.map(({ v, at: [b, c, d], slope: [p, q, r] }) => ({ v, d, r, k: shade(v), x: b * x1 + c * x2 + d * x3, y: b * y1 + c * y2 + d * y3, across: p * x1 + q * (x2 - x1) + r * (x3 - x2), rise: p * y1 + q * (y2 - y1) + r * (y3 - y2) }));
-  for (const { x, z, way: [wx, wz], out, low, tall, flop, lit, run, worn, alpha } of crests) {
+  for (let i = 0; i < crests.length; i++) {
+    const m = crests[i]!;
+    const wx = m.way[0], wz = m.way[1], tall = m.tall, flop = m.flop;
     const toSun = wx * sx + wz * sz;
-    for (const n of lanes) {
-      const o = out + tall * (n.x + n.d * flop);
+    for (let k = 0; k < LANES; k++, j += 4) {
+      const n = lanes[k]!;
+      const o = m.out + tall * (n.x + n.d * flop);
       const across = n.across + n.r * flop, rise = n.rise - n.r * sink * flop;
-      const k = air.facing((across * sy - rise * toSun) / (Math.sqrt(across * across + rise * rise) || 1), lit);
-      weave.put(x + wx * o, low + tall * (n.y - n.d * sink * flop), z + wz * o, run, worn, n.v, seed, ARC.sand, (dim[0] + sun[0] * k) * n.k, (dim[1] + sun[1] * k) * n.k, (dim[2] + sun[2] * k) * n.k, alpha);
+      const lit = air.facing((across * sy - rise * toSun) / (Math.sqrt(across * across + rise * rise) || 1), m.lit);
+      at[j] = m.x + wx * o; at[j + 1] = m.low + tall * (n.y - n.d * sink * flop); at[j + 2] = m.z + wz * o; at[j + 3] = m.run;
+      by[j] = m.worn; by[j + 1] = n.v; by[j + 2] = seed; by[j + 3] = ARC.sand;
+      hue[j] = (dim[0] + sun[0] * lit) * n.k; hue[j + 1] = (dim[1] + sun[1] * lit) * n.k; hue[j + 2] = (dim[2] + sun[2] * lit) * n.k; hue[j + 3] = m.alpha;
     }
   }
 }

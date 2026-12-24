@@ -47,25 +47,18 @@ class Weave {
     this.corners = 0;
   }
 
-  strip(rows: number, lanes: number): boolean {
+  strip(rows: number, lanes: number): number {
     const { links, verts } = this;
     let j = this.corners;
-    if (rows < 2 || verts + rows * lanes > this.limit || j + (rows - 1) * (lanes - 1) * 6 > links.length) return false;
+    if (rows < 2 || verts + rows * lanes > this.limit || j + (rows - 1) * (lanes - 1) * 6 > links.length) return -1;
     for (let i = 1; i < rows; i++) for (let k = 1; k < lanes; k++) {
       const d = verts + i * lanes + k, c = d - 1, b = d - lanes, a = b - 1;
       links[j++] = a; links[j++] = b; links[j++] = c;
       links[j++] = b; links[j++] = d; links[j++] = c;
     }
     this.corners = j;
-    return true;
-  }
-
-  put(x: number, y: number, z: number, w: number, b0: number, b1: number, b2: number, b3: number, r: number, g: number, b: number, a: number): void {
-    const j = this.verts++ * 4;
-    const [at, by, hue] = this.rows;
-    at[j] = x; at[j + 1] = y; at[j + 2] = z; at[j + 3] = w;
-    by[j] = b0; by[j + 1] = b1; by[j + 2] = b2; by[j + 3] = b3;
-    hue[j] = r; hue[j + 1] = g; hue[j + 2] = b; hue[j + 3] = a;
+    this.verts += rows * lanes;
+    return verts * 4;
   }
 
   end(): void {
@@ -111,16 +104,19 @@ export class Trails {
 
   add(pts: readonly { x: number; y: number; z: number }[], width: (t: number) => number, color: V, alpha: (t: number) => number): void {
     const n = pts.length;
-    const w = this.weave;
-    if (!w.strip(n, 2)) return;
-    const [r, g, b] = color;
+    let j = this.weave.strip(n, 2);
+    if (j < 0) return;
+    const [at, way, hue] = this.weave.rows;
     for (let i = 0; i < n; i++) {
       const p = pts[i]!;
       const from = pts[Math.max(0, i - 1)]!;
       const to = pts[Math.min(n - 1, i + 1)]!;
-      const t = i / (n - 1);
-      const [wide, k] = [width(t), alpha(t)];
-      for (let side = 1; side >= -1; side -= 2) w.put(p.x, p.y, p.z, wide, to.x - from.x, to.y - from.y, to.z - from.z, side, r, g, b, k);
+      const wide = width(i / (n - 1)), k = alpha(i / (n - 1));
+      for (let side = 1; side >= -1; side -= 2, j += 4) {
+        at[j] = p.x; at[j + 1] = p.y; at[j + 2] = p.z; at[j + 3] = wide;
+        way[j] = to.x - from.x; way[j + 1] = to.y - from.y; way[j + 2] = to.z - from.z; way[j + 3] = side;
+        hue[j] = color[0]; hue[j + 1] = color[1]; hue[j + 2] = color[2]; hue[j + 3] = k;
+      }
     }
   }
 
@@ -229,14 +225,18 @@ export class Arcs {
   }
 
   sheet(rows: number, lanes: number, at: (row: number, v: number) => V, [r, g, b]: V, kind: number, seed: number, alpha: (t: number) => number): void {
-    if (!this.weave.strip(rows, lanes)) return;
+    let j = this.weave.strip(rows, lanes);
+    if (j < 0) return;
+    const [place, by, hue] = this.weave.rows;
     for (let i = 0; i < rows; i++) {
       const t = i / (rows - 1);
       const k = alpha(t);
-      for (let n = 0; n < lanes; n++) {
+      for (let n = 0; n < lanes; n++, j += 4) {
         const v = n / (lanes - 1);
-        const [x, y, z] = at(i, v);
-        this.weave.put(x, y, z, 0, t, v, seed, kind, r, g, b, k);
+        const p = at(i, v);
+        place[j] = p[0]; place[j + 1] = p[1]; place[j + 2] = p[2]; place[j + 3] = 0;
+        by[j] = t; by[j + 1] = v; by[j + 2] = seed; by[j + 3] = kind;
+        hue[j] = r; hue[j + 1] = g; hue[j + 2] = b; hue[j + 3] = k;
       }
     }
   }

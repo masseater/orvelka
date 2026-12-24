@@ -53,13 +53,13 @@ export class Batch {
   put(...values: readonly (readonly [number, number, number, number])[]): void {
     if (this.count >= this.max) return;
     const j = this.count++ * 4;
-    values.forEach((v, i) => {
-      const d = this.rows[i]!;
+    for (let i = 0; i < values.length; i++) {
+      const d = this.rows[i]!, v = values[i]!;
       d[j] = v[0];
       d[j + 1] = v[1];
       d[j + 2] = v[2];
       d[j + 3] = v[3];
-    });
+    }
   }
 
   end(): void {

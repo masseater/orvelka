@@ -42,12 +42,14 @@ export class Joints {
   }
 
   span(from: Vector3): number {
+    const { bones, reach } = this;
     let far = 0;
-    this.bones.forEach((b, i) => {
-      const reach = this.reach[i]!;
-      const e = b.matrixWorld.elements;
-      if (reach) far = Math.max(far, Math.hypot(e[12]! - from.x, e[13]! - from.y, e[14]! - from.z) + reach * Math.hypot(e[0]!, e[1]!, e[2]!));
-    });
+    for (let i = 0; i < bones.length; i++) {
+      if (!reach[i]) continue;
+      const e = bones[i]!.matrixWorld.elements;
+      const x = e[12]! - from.x, y = e[13]! - from.y, z = e[14]! - from.z;
+      far = Math.max(far, Math.sqrt(x * x + y * y + z * z) + reach[i]! * Math.sqrt(e[0]! * e[0]! + e[1]! * e[1]! + e[2]! * e[2]!));
+    }
     return far;
   }
 

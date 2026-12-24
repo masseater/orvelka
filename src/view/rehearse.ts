@@ -1,5 +1,6 @@
-import { type CanvasTarget, InstancedMesh, type Light, type Mesh, type Object3D, type WebGPURenderer } from "three/webgpu";
+import { type CanvasTarget, type Group, InstancedMesh, type Light, type Mesh, type Object3D, type WebGPURenderer } from "three/webgpu";
 import type { ViewPipeline } from "./pipeline.ts";
+import { RANKS, Sight } from "./rig.ts";
 
 export interface Angle {
   target: CanvasTarget | null;
@@ -36,6 +37,30 @@ function bare<T>(scene: Object3D, run: () => T): T {
   return out;
 }
 
+function parade(scene: Object3D, look: () => void): void {
+  const undo: (() => void)[] = [];
+  const sights: Sight[] = [];
+  for (const o of scene.children) {
+    const { visible, frustumCulled } = o;
+    const sight = o.children.find((c): c is Sight => c instanceof Sight && c.autoUpdate);
+    if (sight) sights.push(sight);
+    else if (!("geometry" in o) && !(o as Group).isGroup) continue;
+    undo.push(() => Object.assign(o, { visible, frustumCulled }));
+    Object.assign(o, { visible: !!sight, frustumCulled: false });
+  }
+  for (const g of new Set(sights.flatMap((s) => s.shapes))) {
+    const { start, count } = g.drawRange;
+    undo.push(() => g.setDrawRange(start, count));
+    g.setDrawRange(start, GLIMPSE);
+  }
+  for (let rank = RANKS - 1; rank >= 0; rank--) {
+    for (const s of sights) s.pin(rank);
+    look();
+  }
+  for (const s of sights) s.autoUpdate = true;
+  for (const f of undo.reverse()) f();
+}
+
 export async function prepare(scene: Object3D, pipes: readonly ViewPipeline[]): Promise<void> {
   await Promise.all(bare(scene, () => pipes.map((p) => p.prepare())));
 }
@@ -46,6 +71,7 @@ export async function rehearse(renderer: WebGPURenderer, scene: Object3D, angles
     if (target) renderer.setCanvasTarget(target);
     pipe.warm();
   }));
+  parade(scene, () => angles[0]!.pipe.glance());
   const { device, gl } = renderer.backend as { device?: GPUDevice; gl?: WebGL2RenderingContext };
   gl?.finish();
   await device?.queue.onSubmittedWorkDone();

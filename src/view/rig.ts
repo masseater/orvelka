@@ -27,6 +27,7 @@ const CAST = 1;
 const NEAR = 19;
 const FAR = 9;
 const SLACK = 1.12;
+export const RANKS = 3;
 
 export const isClose = (camera: Camera, at: Vector3): boolean => density(camera) > NEAR * camera.position.distanceTo(at);
 
@@ -37,10 +38,10 @@ export function isSeen(camera: Camera, at: Vector3): boolean {
   return cone.intersectsSphere(bulk);
 }
 
-class Sight extends LOD {
-  private rank = 2;
+export class Sight extends LOD {
+  private rank = RANKS - 1;
   private readonly mesh: Jointed;
-  private readonly shapes: BufferGeometry[];
+  readonly shapes: BufferGeometry[];
 
   constructor(mesh: Jointed, shapes: BufferGeometry[]) {
     super();

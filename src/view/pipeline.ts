@@ -1,4 +1,4 @@
-import { BlendMode, type Camera, MaterialBlending, NearestFilter, NoColorSpace, type Node, RenderPipeline, RenderTarget, type Scene, type TextureNode, UnsignedByteType, Vector2, type WebGPURenderer } from "three/webgpu";
+import { BlendMode, type Camera, MaterialBlending, NearestFilter, NoColorSpace, type Node, type NodeFrame, RenderPipeline, RenderTarget, type Scene, type TextureNode, UnsignedByteType, Vector2, type WebGPURenderer } from "three/webgpu";
 import { clamp, dot, float, luminance, max, min, mix, mrt, output, pass, sample, screenUV, smoothstep, texture, uniform, unpackRGBToNormal, uv, vec2, vec3, vec4 } from "three/tsl";
 import { ao } from "three/examples/jsm/tsl/display/GTAONode.js";
 import { bloom } from "three/examples/jsm/tsl/display/BloomNode.js";
@@ -32,6 +32,7 @@ interface Show {
 export interface ViewPipeline {
   render(): void;
   warm(): void;
+  glance(): void;
   hold(): void;
   insert(): void;
   prepare(): Promise<void>;
@@ -165,6 +166,7 @@ export function createPipeline(renderer: WebGPURenderer, scene: Scene, camera: C
       }
       ready(main);
     },
+    glance: () => scenePass.updateBefore({ renderer } as unknown as NodeFrame),
     hold,
     insert: () => within && lay(within).render(),
     prepare: () => scenePass.compileAsync(renderer), hurt: hurt as unknown as { value: number }, dispose: () => held.forEach((h) => h.dispose()),

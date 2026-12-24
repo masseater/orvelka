@@ -1,4 +1,5 @@
 import { type BufferGeometry, NeutralToneMapping, Mesh, PCFShadowMap, Scene, type Vector3, WebGPURenderer } from "three/webgpu";
+import { isStock } from "../mech/munition.ts";
 import { type Stage } from "../sim/stage.ts";
 import { Air } from "./air.ts";
 import { Daylight } from "./daylight.ts";
@@ -85,7 +86,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     tighten: (x, z, r) => sun.aim(x, 8, z, r),
     aim: (x, y, z, r) => sun.aim(x, y, z, r),
     dispose() {
-      release(scene, (x) => kept.has(x) || x.hasAttribute("skinIndex"));
+      release(scene, (x) => kept.has(x) || isStock(x) || x.hasAttribute("skinIndex"));
       sun.dispose();
       env.dispose();
     },
