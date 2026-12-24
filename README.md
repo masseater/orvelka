@@ -49,7 +49,7 @@ WebGPU が動くブラウザ([Chrome、Edge、Safari 26 以降、Windows と mac
 
 メニューの「ツウシンタイセン」で「部屋をつくる」を選び、出てきた番号か招待リンクを相手に送る。2対2と1対1があり、空いた席には CPU が入る。1台に2人まで、1つの部屋に8人まで入れる。アカウントは要らない。
 
-ブラウザどうしを直接つなぐ。つなぐと、同じ部屋の人と、相手を見つけるための公開の中継サーバーに、IP アドレスが伝わる。直接の通信を通さない回線では遊べない。
+ブラウザどうしを直接つなぐ。つなぐと、同じ部屋の人と、相手を見つけるための公開のサーバー(Nostr の中継と STUN)に、IP アドレスが伝わる。両方の回線で IPv6 が使えれば、直接つながる。どちらかが IPv4 だけだと、ルーターによっては2人だけではつながらない。そのときは、どちらの回線が原因かと、つながることのある直し方が、部屋の画面に出る。
 
 ## 開発
 
@@ -74,6 +74,11 @@ pnpm build
 | 試合の中での音の聞こえやすさ | `python tools/audio/heard.py <出力先>` |
 | リンクを貼ったときに出る画像の撮り直し | `node tools/card.mjs` |
 | 機体とステージの画像の撮り直し | `tools/album.sh`(機体の名前か `stages` を並べると、それだけ) |
+| 通信対戦の結果の一致(回線を計算で再現) | `pnpm test tests/net` |
+| 通信対戦で、結果の食い違いや操作の消えが起きる切れ方を探す | `node tools/outages.mjs random 850`(切断や固まりを乱数で重ねて850秒探す)。`returns` は、切れていた人が戻る前後にまとめ役が抜ける4,704通りを試す。`trace <種>` は、見つかった1件の経過を出す |
+| 通信対戦の通し(実ブラウザ) | `node tools/online.mjs`。`node tools/online.mjs storm 50,25,0.03` は、片道50ms、揺れ25ms、欠落3%の回線を1人ずつに割り当てる(Linux の root で動かす) |
+| 別の場所の2台での対戦、ブラウザの種類ごとの計算の一致 | [Actions の online](https://github.com/masseater/orvelka/actions/workflows/online.yml) を手で動かす |
+| 中継サーバーが使えるか | `node tools/relays.mjs` |
 
 曲の譜面は [tools/audio/songs](tools/audio/songs)、効果音の作り方は [tools/audio](tools/audio) にある。書き出しには [素材](docs/sources.md) を手元に置く必要がある。
 
