@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { NEUTRAL } from "../src/sim/input.ts";
 import { ST, type MatchSetup } from "../src/sim/state.ts";
-import { SYSTEM } from "../src/tuning.ts";
+import { MACHINES, SYSTEM } from "../src/tuning.ts";
 import type { Edit } from "../tools/study/bend.ts";
 import { report } from "../tools/study/report.ts";
 import { study } from "../tools/study/sheet.ts";
@@ -19,10 +19,10 @@ const airborne = (): number => {
   return n;
 };
 const SCRIPT = parse(`${HOP} 5*${airborne() + 2} 6 5 6 5*90 5A 5*60`);
-const trail: { st: number; x: number; z: number }[] = [];
+const trail: { st: number; x: number; y: number; z: number }[] = [];
 const flight = played(DUEL, SCRIPT.length, (i) => [SCRIPT[i]!, NEUTRAL, NEUTRAL, NEUTRAL], { mode: "solo", own: [0] }, (w) => {
-  const { st, x, z } = w.fighters[0]!;
-  trail.push({ st, x, z });
+  const { st, x, y, z } = w.fighters[0]!;
+  trail.push({ st, x, y, z });
 });
 
 describe("対戦ログの解析", () => {
@@ -47,14 +47,28 @@ describe("対戦ログの解析", () => {
     const sheet = study(flight, [swift({ to: glide }), swift({ times: 0.8 }), swift({ times: 0.5 }), [{ path: "inertia.none", to: 1 }]]);
     const { legs } = sheet.seats[0]!;
     const { far, tried } = legs.find((l) => l.way === "hop")!;
-    const [same, less, least, none] = tried as [number, number, number, number];
+    const [same, less, least, none] = tried.map((q) => q.far) as [number, number, number, number];
     expect(sheet.ok).toBe(true);
-    expect(legs.map((l) => l.tried[0])).toEqual(legs.map((l) => l.far));
+    expect(legs.map((l) => l.tried[0])).toEqual(legs.map((l) => ({ far: l.far, up: l.up })));
     expect(same).toBe(far);
     expect(less).toBeLessThan(far - 1);
     expect(least).toBeLessThan(less - 1);
     expect(none).toBeNaN();
     expect(SYSTEM.inertia.glide).toBe(glide);
+  });
+  test("上がった高さと上昇の長さを区間ごとに測り、乗っている機体の値だけを変えて試せる", () => {
+    const { id, lift: { light } } = MACHINES[0]!;
+    const slow = (whose: string): Edit[] => [{ path: `${whose}.lift.light`, times: 0.5 }];
+    const { at, n, rise, up, down, far, tried } = study(flight, [slow("own"), slow(id), slow(MACHINES[2]!.id)]).seats[0]!.legs.find((l) => l.way === "hop")!;
+    const during = trail.slice(at - 1, at - 1 + n);
+    const from = trail[at - 2]!.y;
+    const peak = Math.max(...during.map((q) => q.y));
+    expect(rise).toBe(during.filter((q) => q.st === ST.rise).length);
+    expect([up, down]).toEqual([peak - from, peak - during.at(-1)!.y].map((v) => expect.closeTo(v, 9)));
+    expect(tried[0]!.up).toBeLessThan(up - 1);
+    expect(tried[1]).toEqual(tried[0]);
+    expect(tried[2]).toEqual({ far, up });
+    expect(MACHINES[0]!.lift.light).toBe(light);
   });
   test("与えたダメージは、連続技へは全て、武装へもほぼ全て分かれる", () => {
     const hands = [1, 2, 3, 4].map((s) => new Masher(s));

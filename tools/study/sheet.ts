@@ -12,6 +12,8 @@ import { type Edit, bend } from "./bend.ts";
 type Who = "me" | "man" | "cpu";
 export type Way = "dash" | "step" | "morph" | "hop" | "low" | "jump" | "let" | "aim" | "lunge";
 
+export type Trip = Pick<Leg, "far" | "up">;
+
 export interface Leg {
   way: Way;
   from: Way | "";
@@ -20,11 +22,14 @@ export interface Leg {
   v: number;
   n: number;
   far: number;
+  rise: number;
+  up: number;
+  down: number;
   v15: number;
   v30: number;
   lean: number;
   cut: boolean;
-  tried: number[];
+  tried: Trip[];
 }
 
 interface Land {
@@ -151,6 +156,7 @@ interface Start {
 
 interface Live extends Leg {
   x: number;
+  y: number;
   z: number;
   sum: number;
   start: Start;
@@ -168,7 +174,7 @@ class Eye {
   readonly last = new Map<string, Use>();
   private readonly shadow: InputState = createInput();
   private readonly asked = new Map<string, "done" | "lost" | "empty">();
-  private was: { st: number; what: string; x: number; z: number; v: number; dry: boolean; hurt: boolean; hits: number; stage: number };
+  private was: { st: number; what: string; x: number; y: number; z: number; v: number; dry: boolean; hurt: boolean; hits: number; stage: number };
   private leg: Live | null = null;
   private blow: Use | null = null;
   private fell: Fell | null = null;
@@ -176,7 +182,7 @@ class Eye {
   private left = 0;
   private ops = 0;
 
-  constructor(f: Fighter, who: Who, level: number, private readonly tries: ((leg: Live, slot: number) => number[]) | null) {
+  constructor(f: Fighter, who: Who, level: number, private readonly tries: ((leg: Live, seat: Seat) => Trip[]) | null) {
     this.seat = {
       slot: f.slot, machine: MACHINES[f.machine]!.id, who, level, frames: 0, time: {}, air: { n: 0, fast: 0, sum: 0 }, range: [], red: 0, turns: 0, press: 0,
       legs: [], lands: [], fells: [], uses: [], asks: {}, full: {}, dealt: 0, kills: 0, deaths: 0,
@@ -185,7 +191,7 @@ class Eye {
   }
 
   private look(f: Fighter): Eye["was"] {
-    return { st: f.st, what: doing(f), x: f.x, z: f.z, v: pace(f), dry: f.boost <= 0, hurt: isReacting(f), hits: f.mHits, stage: f.mStage };
+    return { st: f.st, what: doing(f), x: f.x, y: f.y, z: f.z, v: pace(f), dry: f.boost <= 0, hurt: isReacting(f), hits: f.mHits, stage: f.mStage };
   }
 
   placed(f: Fighter, t: number): void {
@@ -222,7 +228,7 @@ class Eye {
       if (way) {
         const start = { at: t, world: before };
         const [from, root] = !leg ? ["" as const, start] : leg.way === "let" ? [leg.from, leg.root] : [leg.way, leg.start];
-        this.leg = { way, from, to: "", at: t, v: was.v, n: 0, far: 0, v15: Number.NaN, v30: Number.NaN, lean: 0, cut: false, tried: [], x: was.x, z: was.z, sum: 0, start, root };
+        this.leg = { way, from, to: "", at: t, v: was.v, n: 0, far: 0, rise: 0, up: 0, down: 0, v15: Number.NaN, v30: Number.NaN, lean: 0, cut: false, tried: [], x: was.x, y: was.y, z: was.z, sum: 0, start, root };
       }
       if (way === "dash" || way === "step") this.ops++;
     }
@@ -232,6 +238,9 @@ class Eye {
       const [lx, lz] = lever(w, f);
       now.n++;
       now.far = Math.hypot(f.x - now.x, f.z - now.z);
+      if (f.st === ST.rise) now.rise++;
+      now.up = Math.max(now.up, f.y - now.y);
+      now.down = now.up + now.y - f.y;
       if (v > 0.01) now.sum += (f.vx * lx + f.vz * lz) / v;
       if (now.n === 15) now.v15 = v;
       if (now.n === 30) now.v30 = v;
@@ -256,8 +265,8 @@ class Eye {
     const { leg } = this;
     this.leg = null;
     if (!leg) return;
-    const { x: _x, z: _z, sum, start: _start, root: _root, ...rest } = leg;
-    this.seat.legs.push({ ...rest, to, lean: sum / leg.n, tried: this.tries?.(leg, this.seat.slot) ?? [] });
+    const { x: _x, y: _y, z: _z, sum, start: _start, root: _root, ...rest } = leg;
+    this.seat.legs.push({ ...rest, to, lean: sum / leg.n, tried: this.tries?.(leg, this.seat) ?? [] });
   }
 
   private command(f: Fighter, t: number, own: readonly SimEvent[]): void {
@@ -446,18 +455,19 @@ export function study(log: Log, trials: readonly (readonly Edit[])[] = []): Shee
   let end: World | undefined;
   let before: World | null = null;
   let t = 0;
-  const tried = ({ root: { world, at: from }, at, n }: Live, slot: number): number[] => trials.map((edits) => {
-    const undo = world && bend(edits);
-    if (!undo) return Number.NaN;
+  const tried = ({ root: { world, at: from }, at, n }: Live, { slot, machine }: Seat): Trip[] => trials.map((edits) => {
+    const undo = world && bend(edits, machine);
+    if (!undo) return { far: Number.NaN, up: Number.NaN };
     const w = cloneWorld(world);
     const f = bySlot(w, slot)!;
-    let [x, z] = [f.x, f.z];
+    let [x, y, z, up] = [f.x, f.y, f.z, 0];
     for (let i = from; i < at + n; i++) {
-      if (i === at) [x, z] = [f.x, f.z];
+      if (i === at) [x, y, z] = [f.x, f.y, f.z];
       stepWorld(w, tracks.map((q) => q[i - 1] ?? NEUTRAL));
+      if (i >= at) up = Math.max(up, f.y - y);
     }
     undo();
-    return Math.hypot(f.x - x, f.z - z);
+    return { far: Math.hypot(f.x - x, f.z - z), up };
   });
   for (const w of rerun(log)) {
     if (!t++) {
