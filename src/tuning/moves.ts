@@ -20,6 +20,16 @@ export type Cuts = Partial<Record<CutKey, When>>;
 export type Facing = "snap" | "follow" | "keep" | "lever" | "arc";
 
 export type HitKind = "stagger" | "knock" | "hard" | "bounce" | "stun" | "pull";
+export type PathKind = "stay" | "through" | "around" | "over" | "rise" | "drop" | "carry" | "back" | "cling";
+export type Key = readonly [at: number, turn: number, out: number, up: number];
+export interface Path {
+  way: PathKind;
+  keys: readonly Key[];
+}
+export interface Grip {
+  how: "lift" | "skewer" | "drag" | "grab";
+  at: readonly [right: number, up: number, front: number];
+}
 export type Look =
   | "beam" | "bolt" | "lance" | "shell" | "tracer" | "missile" | "lob" | "mine" | "hook" | "blade" | "fin" | "wall" | "drone" | "laser"
   | "lens" | "dart" | "needle" | "spear" | "buoy" | "wave" | "fog" | "barnacle" | "stone" | "flare" | "torpedo" | "pool" | "surf" | "lamp";
@@ -31,6 +41,7 @@ export interface ShotSpec {
   corr: number;
   down: number;
   hit: HitKind;
+  pin?: number;
   speed: number;
   home: number;
   radius: number;
@@ -97,10 +108,16 @@ export interface MeleeStage {
   down: number;
   hit: HitKind;
   launch: [number, number];
+  pin?: number;
+  stop?: number;
+  grip?: Grip;
   hits?: number;
   every?: number;
-  end?: Partial<Pick<MeleeStage, "dmg" | "down" | "hit" | "launch">>;
-  pass?: number;
+  end?: Partial<Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "pin" | "stop" | "grip">>;
+  leave?: number;
+  path?: Path;
+  far?: true;
+  spawns?: Spawn[];
 }
 
 export interface AssistSpec {
@@ -280,6 +297,8 @@ export const stage = (o: Partial<MeleeStage> & Pick<MeleeStage, "dmg">): MeleeSt
 export const swing = (id: string, label: string, stages: MeleeStage[], o: Partial<MeleeDef> = {}): MeleeDef => ({
   id, label, rush: 26, speed: 2.9, bend: 3.2 * DEG, approach: 16, hold: 13.5, stages, ...o,
 });
+
+export const leaveOf = (s: MeleeStage): number => s.leave ?? s.active;
 
 const SWARM: ReadonlySet<Look> = new Set(["missile", "flare", "torpedo"]);
 export const swarms = (s: ShotSpec): boolean => SWARM.has(s.look);

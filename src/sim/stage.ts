@@ -166,7 +166,7 @@ function slab(o: number, d: number, lo: number, hi: number, span: [number, numbe
   return span[0] <= span[1];
 }
 
-export function segmentHit(stage: Stage, ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
+export function segmentHit(stage: Stage, ax: number, ay: number, az: number, bx: number, by: number, bz: number, wallsOnly = false): number {
   let best = 2;
   const dx = bx - ax;
   const dy = by - ay;
@@ -179,7 +179,7 @@ export function segmentHit(stage: Stage, ax: number, ay: number, az: number, bx:
     const gz = az + dz * k - s.z;
     if (gx * gx + gz * gz > r * r) continue;
     if (s.t === "hill" || s.t === "ramp") {
-      (slopes ??= []).push(s);
+      if (!wallsOnly) (slopes ??= []).push(s);
       continue;
     }
     if (s.t === "box") {

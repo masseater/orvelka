@@ -21,8 +21,9 @@ export const flurry = (id: string, label: string, help: string, blows: number, b
 export const launcher = (id: string, label: string, help: string, blow: Blow, o: Partial<MeleeDef> = {}): MeleeDef =>
   swing(id, label, [stage({ start: 10, total: 38, corr: 0.15, down: 0.3, hit: "hard", launch: [0.3, 1.9], ...blow })], { help, rush: 0, ...o });
 
+const NEAR = 8;
 export const through = (id: string, label: string, speed: number, blow: Blow, o: Partial<MeleeDef> = {}): MeleeDef =>
-  swing(id, label, [stage({ start: 14, active: 5, total: 40, arc: 85 * DEG, corr: 0.18, down: 1.7, hit: "knock", launch: [0.6, 1.25], pass: speed, ...blow })], { approach: 46, ...o });
+  swing(id, label, [stage({ start: 14, active: 5, total: 40, arc: 85 * DEG, corr: 0.18, down: 1.7, hit: "knock", launch: [0.6, 1.25], path: { way: "through", keys: [[0, 0, NEAR, 0], [9, 0, NEAR - 9 * speed, 0], [24, 0, NEAR - 14 * speed, 0]] }, ...blow })], { approach: 46, ...o });
 
 interface Leap {
   up: number;

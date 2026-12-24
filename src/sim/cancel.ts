@@ -15,7 +15,8 @@ export function beat(f: Fighter): { at: number; link: number; past: number; end:
   const s = stageOf(f)!;
   const tempo = f.burstLeft > 0 ? SYSTEM.melee.tempo : 1;
   const at = Math.round(s.start * tempo);
-  return { at, link: at + Math.min(s.active, SYSTEM.melee.link), past: at + s.active, end: Math.round(s.total * tempo) };
+  const past = at + (s.leave === undefined ? s.active : Math.round(s.leave * tempo));
+  return { at, link: Math.min(past, at + Math.min(s.active, SYSTEM.melee.link)), past, end: Math.round(s.total * tempo) };
 }
 
 function reached(f: Fighter, when: When): boolean {

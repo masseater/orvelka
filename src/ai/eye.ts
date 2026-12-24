@@ -1,4 +1,4 @@
-import { SYSTEM } from "../tuning.ts";
+import { SYSTEM, leaveOf } from "../tuning.ts";
 import { len2, len3 } from "../sim/math.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
 import { type Climb, climbOf } from "../sim/lift.ts";
@@ -66,7 +66,7 @@ function bladeOf(w: World, f: Fighter): Blade {
   if (d) {
     const s = d.stages[f.mStage]!;
     const due = f.mPhase === 0 ? (t ? closing(t, f, d.approach, d.speed) : d.rush) + s.start : s.start - f.af;
-    return { due, past: due + s.active, r: s.reach };
+    return { due, past: due + (s.spawns ? leaveOf(s) : s.active), r: s.path && f.mPhase ? SYSTEM.melee.path.near : s.reach };
   }
   const b = f.act?.blow;
   return b ? { due: b.start - f.af, past: b.start + b.active - f.af, r: b.reach } : { due: 0, past: f.act!.total - f.af, r: 0 };

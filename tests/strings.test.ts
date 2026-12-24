@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { courseOf, type Course } from "../src/sim/forecast.ts";
+import { len3 } from "../src/sim/math.ts";
+import type { Fighter } from "../src/sim/state.ts";
+import { CARDS, MACHINES, SYSTEM, isMelee, leaveOf, machineIndex, type MeleeDef } from "../src/tuning.ts";
+import { rig } from "./drive.ts";
+import { faultsOf, plansOf } from "./strings.ts";
+
+const STRINGS = [...CARDS.values()].flatMap(({ def }): MeleeDef[] => (isMelee(def) ? [def] : []));
+
+describe("格闘の段の定義", () => {
+  it("軌道の点は、段の始まりから後へ順に並ぶ", () => {
+    const wrong = STRINGS.flatMap((d) => d.stages.map((s, i) => [`${d.id}#${i + 1}`, [1 - s.start, ...(s.path?.keys.map(([at]) => at) ?? [])]] as const)).filter(([, at]) => at.some((n, i) => i > 0 && n <= at[i - 1]!));
+    expect(wrong).toEqual([]);
+  });
+
+  it("次の段へは、当たりの判定が終わってから移る", () => {
+    expect(STRINGS.flatMap((d) => d.stages.filter((s) => leaveOf(s) < s.active || s.start + leaveOf(s) > s.total).map((s) => `${d.id}#${d.stages.indexOf(s) + 1}`))).toEqual([]);
+  });
+
+  it("つかむ段は、相手をスタンさせる", () => {
+    expect(STRINGS.flatMap((d) => d.stages.filter((s) => (s.grip && s.hit !== "stun") || (s.end?.grip && s.end.hit !== "stun")).map((s) => `${d.id}#${d.stages.indexOf(s) + 1}`))).toEqual([]);
+  });
+
+  it("強制ダウンの値を持つのは、最後の段だけ", () => {
+    expect(STRINGS.flatMap((d) => d.stages.slice(0, -1).filter((s) => (s.end?.down ?? s.down) >= SYSTEM.damage.downLimit).map((s) => `${d.id}#${d.stages.indexOf(s) + 1}`))).toEqual([]);
+  });
+});
+
+describe.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の連続技", (_, machine) => {
+  it.each(plansOf(machine).map((p) => [p.name, p] as const))("%s は、締めるまで相手が抜けない", (_name, plan) => {
+    expect(faultsOf(plan)).toEqual([]);
+  });
+});
+
+describe("段の先読み", () => {
+  it("段の始まりに出した位置が、そのあとの動きと同じになる", () => {
+    const r = rig([machineIndex("fender"), null, 5, null], { dist: 20 });
+    const [me, foe] = r.w.fighters as [Fighter, Fighter];
+    foe.hp = foe.hpMax = 9999;
+    const courses: (Course & { from: number })[] = [];
+    const off: number[] = [];
+    r.play(["B 5*22 8B 5*240"], 0, (w) => {
+      if (me.mk === "rush" && me.mPhase === 1 && courses.at(-1)?.stage !== me.mStage) courses.push({ ...courseOf(w, me)!, from: w.frame });
+      const now = courses.at(-1);
+      const at = me.mk === "rush" ? now?.me[w.frame - now.from] : undefined;
+      if (at) off.push(len3(at.x - me.x, at.y - me.y, at.z - me.z));
+    });
+    const last = courses.at(-1)!;
+    expect(last).toMatchObject({ id: "fender.rush", last: true, stage: courses.length - 1 });
+    expect(courses.every((c) => c.hits.length === 1)).toBe(true);
+    expect(off.length).toBeGreaterThan(80);
+    expect(Math.max(...off)).toBeLessThan(1e-9);
+  });
+});

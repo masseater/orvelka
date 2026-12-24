@@ -371,7 +371,7 @@ export class Motion {
   private linger(f: Fighter, jumped: boolean): void {
     const s = f.mPhase === 1 ? meleeOf(f)?.stages[f.mStage] : undefined;
     if (jumped) this.lag = 0;
-    else if (s?.pass && f.mHits > 0 && f.af >= s.start) this.lag = s.pass * (1 - ease((f.af - s.start) / CATCH));
+    else if (s?.path?.way === "through" && f.mHits > 0 && f.af >= s.start) this.lag = Math.hypot(f.vx, f.vz) * (1 - ease((f.af - s.start) / CATCH));
     else this.lag *= 0.6;
   }
 

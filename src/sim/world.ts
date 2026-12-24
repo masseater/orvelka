@@ -1,11 +1,11 @@
 import { MACHINES, SYSTEM } from "../tuning.ts";
 import { clearAssists, dismissAll, stepAssists } from "./assist.ts";
-import { PI, TAU, clamp, cos, len2, sin } from "./math.ts";
+import { PI, TAU, clamp, cos, len2, len3, sin } from "./math.ts";
 import { endAction, gainEx, setState, type Hit } from "./hit.ts";
 import { NEUTRAL, readInput } from "./input.ts";
 import { settle, stepFighter, travel } from "./fighter.ts";
 import { resolveHits } from "./resolve.ts";
-import { stepShots } from "./shots.ts";
+import { muzzle, stepShots } from "./shots.ts";
 import { groundAt, pushOut } from "./stage.ts";
 import { ST, type Fighter, type World, alive, allyOf, bySlot, emit, loadAmmo, spec, stageOf } from "./state.ts";
 
@@ -70,7 +70,7 @@ function respawn(w: World, slot: number): void {
   emit(w, "spawn", f, left < m.cost ? 1 : 0);
 }
 
-const ghost = (f: Fighter): boolean => !alive(f) || f.st === ST.knock || stageOf(f)?.pass !== undefined;
+const ghost = (f: Fighter): boolean => !alive(f) || f.st === ST.knock || f.grip !== null || stageOf(f)?.path !== undefined;
 
 function separate(w: World): void {
   const r = SYSTEM.body.radius * 1.75;
@@ -94,6 +94,29 @@ function separate(w: World): void {
   }
 }
 
+function haul(w: World, v: Fighter): void {
+  const by = bySlot(w, v.gripBy)!;
+  if (by.st !== ST.act) {
+    endAction(v);
+    setState(v, ST.knock);
+    v.vy = SYSTEM.react.push.softLift;
+    v.grounded = 0;
+    return;
+  }
+  const [x, y, z] = muzzle(by, v.grip!.at);
+  const [dx, dy, dz] = [x - v.x, y - v.y, z - v.z];
+  const k = Math.min(1, (SYSTEM.melee.path.tug + len3(by.vx, by.vy, by.vz)) / Math.max(0.01, len3(dx, dy, dz)));
+  const at = { x: v.x + dx * k, y: v.y + dy * k, z: v.z + dz * k, vx: 0, vy: 0, vz: 0 };
+  const [ax, az] = [at.x, at.z];
+  pushOut(w.stage, at);
+  by.x += at.x - ax;
+  by.z += at.z - az;
+  const floor = groundAt(w.stage, at.x, at.z, Math.max(v.y, at.y));
+  v.grounded = at.y <= floor ? 1 : 0;
+  at.y = Math.max(at.y, floor);
+  Object.assign(v, at);
+}
+
 export function stepWorld(w: World, inputs: readonly number[]): void {
   w.events = [];
   if (w.over) {
@@ -115,6 +138,7 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
     pushOut(w.stage, f, f.st === ST.dash || f.st === ST.step || f.st === ST.morph || (f.st === ST.act && (f.mk !== "" || !!f.act?.glide)));
     settle(w, f);
   }
+  for (const f of w.fighters) if (f.grip) haul(w, f);
   stepAssists(w, hits);
   hits.push(...stepShots(w));
   resolveHits(w, hits);

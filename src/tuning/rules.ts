@@ -191,9 +191,10 @@ export const SYSTEM = {
     } as Cuts,
   },
   melee: {
-    tall: 12, link: 4, carry: 4, beside: 5, tempo: 0.9, brake: 0.84, sink: 0.7,
+    tall: 12, link: 4, tempo: 0.9, brake: 0.84, sink: 0.7, raise: 0.5,
     rush: { climb: 0.14, climbMax: 0.75, lost: 6, burst: 0.6, halt: 0.3, side: [0.8, 0.6] },
-    swing: { turn: 0.16, climb: 0.2, climbMax: 2, back: 0.9, passBack: 0.4, passReach: 0.6, lunge: 1.6, miss: 0.7, drag: 0.86, sink: 0.6, warn: 5 },
+    swing: { turn: 0.16, climb: 0.2, climbMax: 2, back: 0.9, lunge: 1.6, miss: 0.7, drag: 0.86, sink: 0.6, warn: 5 },
+    path: { near: 44, high: 36, top: 7.5, climb: 6, keep: 0.75, turn: 0.42, blind: 2, beside: 5, width: 14, clear: 4.2, room: 26, tug: 2.4 },
   },
   tow: { reach: 70, stop: 14, speed: 0.075, lift: 0.5 },
   shot: {

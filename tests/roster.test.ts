@@ -55,7 +55,7 @@ describe("定義のつじつま", () => {
         if (b.press === "spMelee") return list.every((q) => q === b || top(q.to) < top(d) * 1.1);
         if (b.lever === "fore") return d.auto === true && d.stages.length > 3 && last.down >= 5;
         if (b.lever === "back") return d.stages.length === 1 && last.hit === "hard" && last.launch[1] > 1.5;
-        return b.lever === "side" && last.pass !== undefined;
+        return b.lever === "side" && last.path?.way === "through";
       };
       return !list.every(fits) || !list.some((b) => b.press === "main");
     });

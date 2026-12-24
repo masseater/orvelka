@@ -1,8 +1,8 @@
 import { SYSTEM, type ActionDef } from "../tuning.ts";
 import { rebound } from "./fighter.ts";
-import { applyHit, braced, endAction, setState, type Hit } from "./hit.ts";
+import { applyHit, braced, endAction, setState, stopOf, type Hit } from "./hit.ts";
 import { bearing, goalAt, launch } from "./shots.ts";
-import { ST, type Fighter, type World, emit, spec } from "./state.ts";
+import { ST, type Fighter, type World, emit, meleeOf, spec, stageOf } from "./state.ts";
 
 const R = SYSTEM.react;
 const SPLIT = SYSTEM.shot.split;
@@ -40,6 +40,8 @@ function part(w: World, h: Hit): void {
   for (const side of [-1, 1]) launch(w, v, wave, [h.x, h.y, h.z], v.yaw, side * SPLIT.yaw, 0, v.act!.id, 1, goalAt(-1, undefined, false));
 }
 
+const fired = (a: Fighter): string | undefined => (a.act ? (a.act.blow ? undefined : a.act.id) : stageOf(a)?.spawns && meleeOf(a)!.id);
+
 export function resolveHits(w: World, hits: Hit[]): void {
   const blows: Hit[] = [];
   for (const h of hits) {
@@ -52,9 +54,9 @@ export function resolveHits(w: World, hits: Hit[]): void {
       if (braced(v) && spec(v).counterShot) rebound(w, v, spec(v).counterShot!);
     }
     if (r !== "hit") continue;
-    if (h.shot > a.actSent && a.act?.id === h.source && !a.act.blow) a.mHits++;
+    if (h.shot > a.actSent && fired(a) === h.source) a.mHits++;
     if (!h.melee || h.remote) continue;
-    a.stop = Math.max(a.stop, h.heavy ? R.heavyHitstop : R.hitstop);
+    a.stop = Math.max(a.stop, stopOf(h));
     const met = blows.find((q) => q.attacker === v && q.victim === a);
     if (met) emit(w, "clash", met.attacker, 0, met.source, a.slot, { x: (h.x + met.x) / 2, y: (h.y + met.y) / 2, z: (h.z + met.z) / 2 });
     blows.push(h);

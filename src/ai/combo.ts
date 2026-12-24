@@ -1,4 +1,4 @@
-import { SYSTEM, forksOf, isMelee, meleeBy, type ActionDef, type Fork, type MeleeDef, type MeleeStage } from "../tuning.ts";
+import { SYSTEM, forksOf, isMelee, leaveOf, meleeBy, type ActionDef, type Fork, type MeleeDef, type MeleeStage } from "../tuning.ts";
 
 interface Blow {
   at: number;
@@ -35,12 +35,15 @@ const CAUGHT = 90;
 const TIRED = 40;
 const LOOK = 3;
 
+const holdOf = (s: MeleeStage): number => s.stop ?? SYSTEM.react.hitstop;
+
 function blowsOf(s: MeleeStage, from: number): Blow[] {
-  const n = s.hits ?? 1;
-  return Array.from({ length: n }, (_, i) => {
+  const n = s.reach > 0 ? (s.hits ?? 1) : 0;
+  const cuts = Array.from({ length: n }, (_, i) => {
     const q = i === n - 1 ? { ...s, ...s.end } : s;
-    return { at: from + s.start + i * ((s.every ?? 0) + SYSTEM.react.hitstop), dmg: q.dmg, corr: q.corr, down: q.down };
+    return { at: from + s.start + i * ((s.every ?? 0) + holdOf(s)), dmg: q.dmg, corr: q.corr, down: q.down };
   });
+  return [...cuts, ...(s.spawns ?? []).filter((q) => q.shot.dmg > 0).map((q) => ({ at: from + s.start + q.at + 2, dmg: q.shot.dmg, corr: q.shot.corr, down: q.shot.down }))].toSorted((a, b) => a.at - b.at);
 }
 
 function melee(d: MeleeDef, from: number, count: number): Stroke {
@@ -49,8 +52,8 @@ function melee(d: MeleeDef, from: number, count: number): Stroke {
   let rest = 0;
   for (const s of d.stages.slice(from, from + count)) {
     blows.push(...blowsOf(s, t));
-    t += s.start + s.active + SYSTEM.react.hitstop * (s.hits ?? 1);
-    rest = d.noDash ? s.total - s.start - s.active : 0;
+    t += s.start + leaveOf(s) + holdOf(s) * (s.hits ?? 1);
+    rest = d.noDash ? s.total - s.start - leaveOf(s) : 0;
   }
   return { blows, free: t + rest, bound: d.noDash === true };
 }

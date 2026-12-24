@@ -1,5 +1,5 @@
 import { DEG } from "../../sim/math.ts";
-import { STRINGS, flurry, launcher, pounce } from "../forms.ts";
+import { STRINGS, launcher, pounce } from "../forms.ts";
 import { type MachineSpec, shot, sides, spread, stage, swing } from "../moves.ts";
 
 export const fender: MachineSpec = {
@@ -30,7 +30,18 @@ export const fender: MachineSpec = {
     ["chargeShot", "start", ["step"]],
   ],
   branches: [
-    { from: STRINGS, press: "melee", lever: "fore", to: flurry("fender.rush", "殴り込み", "その場で殴り続ける。威力は高いが、動けない", 6, { dmg: 27, start: 8 }, { dmg: 108, start: 17, launch: [3.2, 0.6] }, { hold: 11.5 }) },
+    {
+      from: STRINGS, press: "melee", lever: "fore",
+      to: swing("fender.rush", "弾み殴り", [
+        stage({ dmg: 30, corr: 0.04, down: 0.05, start: 7, leave: 8, stop: 3, launch: [0.3, 0], path: { way: "back", keys: [[0, 0, 8, 0], [7, 70, 25, 5]] } }),
+        stage({ dmg: 30, corr: 0.04, down: 0.05, start: 7, leave: 8, stop: 3, launch: [0.3, 0], path: { way: "over", keys: [[0, 85, 8, 3], [3, 85, -3, 17], [8, 85, -23, 13]] } }),
+        stage({ dmg: 30, corr: 0.04, down: 0.05, start: 7, leave: 5, stop: 3, launch: [0, 0], path: { way: "drop", keys: [[0, 85, -8, 0], [5, 85, -10, 0]] } }),
+        stage({ dmg: 36, corr: 0.05, down: 0.1, start: 8, leave: 7, stop: 5, launch: [0, 1.6], path: { way: "rise", keys: [[0, 85, -7, 2], [7, 85, -8, 7]] } }),
+        stage({ dmg: 40, corr: 0.06, down: 0.2, start: 9, leave: 13, stop: 6, hit: "bounce", launch: [0.2, -2.8], path: { way: "drop", keys: [[0, 85, -6, 6], [6, 85, -12, -14], [13, 85, -34, -14]] } }),
+        stage({ dmg: 40, corr: 0.05, down: 0.2, start: 15, leave: 9, stop: 4, hit: "stun", launch: [0, 0], grip: { how: "drag", at: [0, 1, 7] }, path: { way: "carry", keys: [[-8, 85, -38, -15], [0, 85, -7, 0], [9, 85, 34, 0]] } }),
+        stage({ dmg: 90, corr: 0.1, down: 5, start: 5, total: 46, stop: 11, hit: "hard", launch: [3.4, 0.8], path: { way: "carry", keys: [[0, 85, 52, 0], [12, 85, 62, 0]] } }),
+      ], { help: "殴った反動で次の位置へ弾み、斜め、頭上、下から殴る。最後は体ごと押し切る", rush: 0, auto: true, hold: 11.5 }),
+    },
     { from: STRINGS, press: "melee", lever: "back", to: launcher("fender.slam", "叩き伏せ", "地面へ叩きつけて弾ませる", { dmg: 80, start: 12, hit: "bounce", launch: [0.3, -1.4] }, { hold: 11.5 }) },
     {
       from: STRINGS, press: "spMelee",
@@ -60,7 +71,7 @@ export const fender: MachineSpec = {
       spawns: [{ at: 19, from: [0, 10, 7], shot: shot({ look: "buoy", kind: "boomerang", dmg: 62, corr: 0.2, down: 1.5, speed: 3, home: 0.8 * DEG, radius: 4.6, life: 92, pierce: true, hit: "stagger" }) }],
     },
     spMelee: {
-      id: "fender.spmelee", label: "受け身構え", help: "弾を受けると、その勢いでレバーの方向へ弾んで踏みつける。格闘を受けると殴り返す", weapon: "special", cost: 500, ammo: { max: 2, reload: 300, mode: "each" },
+      id: "fender.spmelee", label: "受け構え", help: "弾を受けると、その勢いでレバーの方向へ弾んで踏みつける。格闘を受けると殴り返す", weapon: "special", cost: 500, ammo: { max: 2, reload: 300, mode: "each" },
       use: { for: "ward", at: [0, 150], weight: 2.5 },
       start: 3, total: 44, move: "stop", slip: 0.92, face: "snap", counter: { from: 3, to: 34 }, barrier: { from: 3, to: 34 },
       lever: {

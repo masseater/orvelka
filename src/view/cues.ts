@@ -251,7 +251,7 @@ const BOUTS: Record<string, Bout> = {
 
 const natural = (d: MeleeDef, i: number): Make => {
   const s = d.stages[i]!;
-  if (s.pass) return pass();
+  if (s.path?.way === "through") return pass();
   if (s.launch[1] > 1.5) return loft();
   if (i === d.stages.length - 1) return finish(d.auto ? BLAST : {});
   return d.auto ? rally() : cut();

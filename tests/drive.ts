@@ -83,6 +83,7 @@ export function struck(w: World, me: Fighter, foe: Fighter, hit: HitKind, dx: nu
 export interface Rig {
   w: World;
   log: (SimEvent & { f: number })[];
+  step: (words: readonly number[]) => void;
   play: (scripts: (string | undefined)[], extra?: number, watch?: (w: World) => void) => void;
 }
 
@@ -100,14 +101,17 @@ export function rig(machines: (number | null)[], o: { stage?: number; dist?: num
     f.yaw = f.team === 0 ? Math.PI : 0;
   }
   const log: Rig["log"] = [];
+  const step = (words: readonly number[]): void => {
+    stepWorld(w, words);
+    for (const e of w.events) log.push({ ...e, f: w.frame });
+  };
   return {
-    w, log,
+    w, log, step,
     play(scripts, extra = 0, watch) {
       const words = scripts.map((s) => (s ? parse(s) : []));
       const n = Math.max(0, ...words.map((x) => x.length)) + extra;
       for (let i = 0; i < n; i++) {
-        stepWorld(w, words.map((x) => x[i] ?? packPad({ x: 0, y: 0, btn: 0 })));
-        for (const e of w.events) log.push({ ...e, f: w.frame });
+        step(words.map((x) => x[i] ?? packPad({ x: 0, y: 0, btn: 0 })));
         watch?.(w);
       }
     },
