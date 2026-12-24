@@ -89,6 +89,8 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | 赤ロックだけ誘導 | 緑は直進。真上と真下も緑 | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/system-and-controls) | 同じ |
 | 射角の外 | 振り向いて撃ち、足が止まる | MBON | 同上 | 左右100度(推定) |
 | 弾速、誘導の強さ、赤ロックの長さ | メートルの値は見つからない |  |  | 推定 |
+| 1発ずつ戻る弾 | 減るたびに、何をしていても戻り始める | IB | [用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html) | 同じ。撃っている間も進む |
+| 撃つ前の中断 | 弾は減らない | 2 | [テクニック](https://w.atwiki.jp/exvs2/pages/292.html) | 同じ |
 
 ## ロックの引き継ぎ
 

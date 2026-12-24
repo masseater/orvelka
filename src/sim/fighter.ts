@@ -267,6 +267,8 @@ function soar(f: Fighter, g: Legs, lx: number, lz: number, rate: number): void {
   f.vz += lz * gain;
 }
 
+const opens = (a: ActionDef): number => Math.min(a.start, a.glide?.from ?? a.start, a.evade?.from ?? a.start);
+
 const LINK = { none: 0, route: 1, cut: 2, fork: 3 } as const;
 type Link = (typeof LINK)[keyof typeof LINK];
 type Held = Pick<Fighter, "mark" | "red" | "actTrack">;
@@ -295,7 +297,6 @@ function startAction(w: World, f: Fighter, a: ActionDef, link: Link = LINK.none,
   const [lx, lz] = lean || link === LINK.fork || a.weapon === "melee" ? lever(w, f, x, y) : lever(w, f);
   const was = held(f);
   endAction(f);
-  if (stock) f.ammo[slot]!--;
   f.act = a;
   f.af = 0;
   f.actSent = f.sent;
@@ -732,6 +733,8 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const quick = f.burstLeft > 0 && was < a.start && was > 0 && was % SYSTEM.ex.haste === 0 && !a.noDash;
   f.af += quick ? 2 : 1;
   const begins = f.af >= a.start && was < a.start;
+  const slot = ammoSlot(a);
+  if (!f.rounds && was < opens(a) && f.af >= opens(a) && actionsOf(spec(f))[slot]?.ammo) f.ammo[slot]!--;
   if (a.loop && f.af >= a.loop.to && was < a.loop.to && again(w, f, a)) f.af = a.loop.from;
   const d = a.dive;
   const diving = d !== undefined && was === d.from + 1;
@@ -1105,7 +1108,7 @@ function reloadAll(w: World, f: Fighter): void {
   const away = w.assists.filter((q) => q.owner === f.slot).map((q) => CARDS.get(q.source)!.slot);
   actionsOf(spec(f)).forEach((a, k) => {
     const d = a?.ammo;
-    if (!d || f.ammo[k]! >= d.max || k === using || away.includes(k)) return;
+    if (!d || f.ammo[k]! >= d.max || (k === using && d.mode !== "each") || away.includes(k)) return;
     if (d.mode === "land") {
       if (f.st === ST.ground || f.st === ST.land) f.ammo[k] = d.max;
       return;
