@@ -11,7 +11,8 @@ export async function open(browser, { url = URL, query = "?manual&short&seed=11"
   if (!beside) await harbor?.attach(ctx);
   const page = await ctx.newPage();
   const errors = [];
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text().slice(0, 300)));
+  const hints = [];
+  page.on("console", (m) => (m.type() === "error" ? errors : m.type() === "warning" ? hints : []).push(m.text().slice(0, 300)));
   page.on("pageerror", (e) => errors.push(String(e.stack || e).slice(0, 400)));
   for (const s of [init ?? []].flat()) await page.addInitScript(s);
   if (route) await page.route(...route);
@@ -65,7 +66,7 @@ export async function open(browser, { url = URL, query = "?manual&short&seed=11"
     });
     await drive(16);
   };
-  return { ctx, page, errors, drive, press, title, row, said, pick, choose, expect, until, arrive, inMatch };
+  return { ctx, page, errors, hints, drive, press, title, row, said, pick, choose, expect, until, arrive, inMatch };
 }
 
 export async function runAll(scenes, only, width, report) {
@@ -83,7 +84,11 @@ export async function runAll(scenes, only, width, report) {
       note = await scenes[name](opened);
     } catch (e) {
       ok = false;
-      note = String(e.message ?? e).slice(0, 400);
+      const at = await Promise.all(opened.map(({ page }) => page.evaluate(() => {
+        const { menu, loading, party } = window.orvelka.shell;
+        return `${menu.page ?? "試合"}${loading ? " 読み込み中" : ""} ${party?.state ?? ""}`;
+      }).catch((x) => String(x).slice(0, 80))));
+      note = [String(e.message ?? e).slice(0, 400), ...at, ...opened.flatMap((t) => t.hints ?? []).slice(-4)].join("\n");
       await opened.at(-1)?.fail?.(name).catch(() => undefined);
     }
     const errors = opened.flatMap((t) => t.errors);
