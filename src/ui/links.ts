@@ -69,9 +69,16 @@ function covers(def: ActionDef | MeleeDef, a: Span, b: Span): boolean {
   return a.until >= b.until && (a.when === b.when || (a.when === "hit" && at === Infinity) || opensAt(def, a.when) <= (at === Infinity ? opensAt(def, "fire") : at));
 }
 
+function turnsAt({ def, machine, key }: MoveCard, mode: number, when: When): ReadonlySet<string> {
+  const closing = isMelee(def) ? def.stages.length - 1 : 0;
+  const stages = when === "last" ? [closing] : [...Array(closing || 1).keys()];
+  return new Set(stages.flatMap((i) => turnsOf(machine, mode, key, i).map((k) => `melee.${k}`)));
+}
+
 function linksAt(c: MoveCard, mode: number): Link[] {
   const { def, machine } = c;
-  const turns = c.weapon === "melee" ? new Set((isMelee(def) ? def.stages : [def]).flatMap((_, i) => turnsOf(machine, mode, c.key, i).map((k) => `melee.${k}`))) : null;
+  const turning = (to: string): boolean => c.weapon === "melee" && trunk(to) === "melee";
+  const hides = (to: string, a: Span, b: Span): boolean => covers(def, a, b) && (!turning(to) || [...turnsAt(c, mode, b.when)].every((k) => turnsAt(c, mode, a.when).has(k)));
   const slash = c.weapon !== "melee" && strikes(def) && !def.noDash;
   const spans = new Map<MoveKey | Escape, Span[]>(slash ? [["step", [{ when: "start", until: Infinity }]]] : []);
   const shut = new Set<string>();
@@ -81,7 +88,7 @@ function linksAt(c: MoveCard, mode: number): Link[] {
     for (const to of list) {
       const known = spans.get(to) ?? [];
       if (when === "never") shut.add(to);
-      else if (!known.some((k) => covers(def, k, span))) spans.set(to, [...known.filter((k) => !covers(def, span, k)), span]);
+      else if (!known.some((k) => hides(to, k, span))) spans.set(to, [...known.filter((k) => !hides(to, span, k)), span]);
     }
   }
   const next = turned(def, mode);
@@ -89,11 +96,14 @@ function linksAt(c: MoveCard, mode: number): Link[] {
   const modes = [mode];
   const routes = [...spans].flatMap(([to, list]): Link[] => {
     const early = list.some((span) => opensAt(def, span.when) < swap);
-    const into = CALM.has(to) ? [] : cardsOf(machine).filter((k) => !derived(k) && (holds(k, next) || (early && holds(k, mode))) && (k.key === to || trunk(k.key) === to) && !shut.has(k.key) && !shut.has(trunk(k.key)) && (!turns || trunk(k.key) !== "melee" || turns.has(k.key)));
-    if (CALM.has(to) ? shut.has(to) : !into.length) return [];
-    const exit = CALM.has(to) ? "leave" : into.map((k) => seam(c, k)).find(Boolean) ?? null;
+    const all = CALM.has(to) ? [] : cardsOf(machine).filter((k) => !derived(k) && (holds(k, next) || (early && holds(k, mode))) && (k.key === to || trunk(k.key) === to) && !shut.has(k.key) && !shut.has(trunk(k.key)));
     const wide = trunk(to) === to ? [] : spans.get(trunk(to) as MoveKey) ?? [];
-    return list.filter((span) => !wide.some((k) => covers(def, k, span))).map((span) => ({ ...span, to, modes, exit, into, fork: null }));
+    return list.filter((span) => !wide.some((k) => hides(to, k, span))).flatMap((span): Link[] => {
+      const into = turning(to) ? all.filter((k) => turnsAt(c, mode, span.when).has(k.key)) : all;
+      if (CALM.has(to) ? shut.has(to) : !into.length) return [];
+      const exit = CALM.has(to) ? "leave" : into.map((k) => seam(c, k)).find(Boolean) ?? null;
+      return [{ ...span, to, modes, exit, into, fork: null }];
+    });
   });
   const forks = forksOf(machine, c.key).flatMap((fork): Link[] => {
     const into = CARDS.get(fork.to.id)!;

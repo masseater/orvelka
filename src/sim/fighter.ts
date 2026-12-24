@@ -4,7 +4,7 @@ import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
 import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, leanOf, missed, moveKey, poised, routeLive, routeOpen } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
-import { legOf, openSide, spotAt, steer, type Leg } from "./course.ts";
+import { legOf, openSide, spotAt, steer, strideOf, type Leg } from "./course.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
 import { load, regain, reloadAll, unloaded } from "./magazine.ts";
@@ -598,7 +598,7 @@ function command(w: World, f: Fighter): void {
   if (cmd === CMD.melee) {
     const key = bladeOf(f, false);
     const to: MoveKey = `melee.${key}`;
-    const still = stays(meleeOf(f), f.mk, f.mStage, key as MeleeKey) || moveKey(f) === to;
+    const still = f.mk ? stays(meleeOf(f), f.mk, f.mStage, key as MeleeKey) : moveKey(f) === to;
     if (f.mk && !missed(f) && (still || !routeLive(f, to))) {
       if (f.mStage + 1 < meleeOf(f)!.stages.length) plan(f, CHAIN);
       return;
@@ -734,6 +734,7 @@ function ride(w: World, f: Fighter, s: MeleeStage, whole: Leg, at: number, past:
   f.vy = clamp(next.y + (f.y - now.y) * keep - f.y, -PATH.climb, PATH.climb);
   const v = len2(f.vx, f.vz);
   if (v > PATH.top) drag(f, PATH.top / v);
+  drag(f, Math.min(1, PATH.top / strideOf(w, f)));
   if (f.vy > 0.02) f.grounded = 0;
   const ahead = t?.gripBy === f.slot || (f.af > at && ONWARD.has(s.path!.way));
   const [dx, dz] = ahead ? [f.vx, f.vz] : [f.aimX - f.x, f.aimZ - f.z];
@@ -812,7 +813,7 @@ function lunge(w: World, f: Fighter, d: MeleeDef, s: MeleeStage, scale: number, 
     const gap = len2(dx, dz);
     f.yaw = turnTo(f.yaw, atan2(dx, dz), SWING.turn);
     const flown = gap > 0 ? (t.vx * dx + t.vz * dz) / gap : 0;
-    const close = clamp((gap - d.hold * scale) / Math.max(1, due - f.af + 1) + flown, -SWING.back, Math.max(s.lunge * SWING.lunge, limp(t) ? flown : 0));
+    const close = clamp((gap - d.hold * scale) / Math.max(1, due - f.af + 1) + flown, -SWING.back, s.lunge * SWING.lunge + (limp(t) ? Math.max(0, flown) : 0));
     f.vx = sin(f.yaw) * close;
     f.vz = cos(f.yaw) * close;
     f.vy = clamp(t.vy + (t.y - f.y) * SWING.climb, -SWING.climbMax, SWING.climbMax);

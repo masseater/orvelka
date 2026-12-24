@@ -6,7 +6,7 @@ export default strings({
     stages: [
       { start: 13, dmg: 62 },
       { way: "around", start: 14, via: [[-7, 74, 17, 2]], spot: [140, 8, 1], leave: 8, exit: [176, 16, 3], dmg: 50, reach: 15.5, arc: 110, launch: [0.2, 0.6], stop: 5 },
-      { way: "around", start: 15, via: [[-8, 92, 19, 6]], spot: [20, 8, 2], exit: [-24, 16, 2], by: 9, total: 46, dmg: 78, reach: 15.5, arc: 110, launch: [1.4, 1.4], stop: 9 },
+      { way: "around", start: 15, via: [[-8, 92, 19, 6]], spot: [20, 8, 2], exit: [-24, 16, 2], by: 9, total: 46, dmg: 78, reach: 15.5, arc: 110, launch: [1.1, 1.4], stop: 9 },
     ],
   }),
   f: thrust({

@@ -20,7 +20,7 @@ export function beat(f: Fighter): { at: number; link: number; past: number; end:
   const tempo = f.burstLeft > 0 ? SYSTEM.melee.tempo : 1;
   const at = Math.round(s.start * tempo);
   const past = at + (s.leave === undefined ? s.active : Math.round(s.leave * tempo));
-  return { at, link: Math.min(past, at + Math.min(s.active, SYSTEM.melee.link)), past, end: Math.round(s.total * tempo) };
+  return { at, link: closing(f) ? past : Math.min(past, at + Math.min(s.active, SYSTEM.melee.link)), past, end: Math.round(s.total * tempo) };
 }
 
 const closing = (f: Fighter): boolean => f.mStage === meleeOf(f)!.stages.length - 1;
