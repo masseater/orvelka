@@ -179,8 +179,10 @@ export class Hand {
     }
     return false;
   }
-  mash(btn: number): void {
-    for (let i = 0; i < FRENZY && !this.over; i++) this.tick(i % BEAT < TAP ? btn : 0);
+  mash(btn: number, key = "n"): void {
+    const [x, y] = LEAN[key]!;
+    const press = [btn, (x * this.way) as Way, y] as const;
+    for (let i = 0; i < FRENZY && !this.over; i++) this.tick(...(i % BEAT < TAP ? press : ([] as const)));
   }
   finish(key: string): boolean {
     const more = meleeBy(this.me.machine, key).stages.length > 1;
@@ -214,6 +216,7 @@ export interface Play {
 }
 const lastOf = (t: Tale): Part | undefined => t.parts.at(-1);
 const settled = (t: Tale): boolean => t.end === "強制ダウン" && lastOf(t) !== "初段" && lastOf(t) !== "中段";
+const thrice = (t: Tale): boolean => t.end === "強制ダウン" && t.parts.length > 2;
 const ends = (part: Part) => (t: Tale): boolean => lastOf(t) === part;
 const felled = (by: Part) => (t: Tale): boolean => t.end === "強制ダウン" && lastOf(t) === by;
 const loop = (key: string) => (h: Hand): void => {
@@ -248,27 +251,33 @@ const ended = (key: string, next: (h: Hand) => void) => (h: Hand): void => {
 const shot = (h: Hand): void => h.shoot();
 const burst = (h: Hand): void => h.crown();
 const hit = (key: string) => (h: Hand): void => h.strike(key);
-const hammer = (key: string) => (h: Hand): void => void h.finish(key);
+const hammer = (key: string) => (h: Hand): void => {
+  if (h.finish(key)) h.mash(BTN.melee, key);
+};
 const spray = (h: Hand): void => h.mash(BTN.shot);
 const slashes = (key: MeleeKey) => ({ melee }: MachineSpec): boolean => isMelee(melee[key]);
 const single = (key: MeleeKey) => ({ melee }: MachineSpec): boolean => {
   const d = melee[key];
   return isMelee(d) && d.stages.length === 1;
 };
+const strung = (key: MeleeKey) => (m: MachineSpec): boolean => slashes(key)(m) && !single(key)(m);
 
 export const PLAYS: readonly Play[] = [
-  { name: "横が当たるたびに、ステップして横", from: 24, go: loop("s"), fine: (t) => t.end === "強制ダウン" && t.parts.length > 2 },
-  { name: "横が当たったら、ステップして横を出し切る", from: 24, go: then(hit("s"), full("s")), fine: settled },
+  { name: "横が当たるたびに、ステップして横", from: 24, go: loop("s"), fine: thrice },
+  { name: "Nが当たるたびに、ステップしてN", from: 24, go: loop("n"), fine: thrice },
+  { name: "横が当たったら、ステップして横を出し切る", from: 24, only: strung("s"), go: then(hit("s"), full("s")), fine: settled },
   { name: "相方の射撃が当たった敵に、横からステップして横を出し切る", from: 24, prior: 2, go: then(hit("s"), full("s")), fine: settled },
-  { name: "Nが当たったら、ステップしてNを出し切る", from: 24, go: then(hit("n"), full("n")), fine: settled },
+  { name: "Nが当たったら、ステップしてNを出し切る", from: 24, only: strung("n"), go: then(hit("n"), full("n")), fine: settled },
   { name: "Nを出し切って、主射", from: 24, go: ended("n", volley), fine: felled("主射") },
   { name: "横を出し切って、主射", from: 24, go: ended("s", volley), fine: felled("主射") },
   { name: "前格が当たったら、落ちるまで主射", from: 24, go: then(hit("f"), volley), fine: felled("主射") },
   { name: "後格が当たったら、落ちるまで主射", from: 24, only: slashes("b"), go: then(hit("b"), volley), fine: felled("主射") },
   { name: "ダッシュ格闘が当たったら、落ちるまで主射", from: 90, go: then(lunge, volley), fine: felled("主射") },
-  { name: "ダッシュ格闘が当たったら、横を出し切る", from: 90, go: then(lunge, full("s")), fine: settled },
+  { name: "ダッシュ格闘が当たったら、横を出し切る", from: 90, only: strung("s"), go: then(lunge, full("s")), fine: settled },
   { name: "ダッシュ格闘が当たったら、そのまま格闘を連打", from: 90, go: then(lunge, hammer("n")), fine: settled },
   { name: "ダッシュ格闘が当たったら、そのまま横へ格闘を連打", from: 90, go: then(lunge, hammer("s")), fine: settled },
+  { name: "1段のN格が当たったら、そのまま格闘を連打", from: 24, only: single("n"), go: then(hit("n"), hammer("n")), fine: settled },
+  { name: "1段の横格が当たったら、そのまま横へ格闘を連打", from: 24, only: single("s"), go: then(hit("s"), hammer("s")), fine: settled },
   { name: "1段の前格が当たったら、そのまま格闘を連打", from: 24, only: single("f"), go: then(hit("f"), hammer("n")), fine: settled },
   { name: "1段の前格が当たったら、そのまま横へ格闘を連打", from: 24, only: single("f"), go: then(hit("f"), hammer("s")), fine: settled },
   { name: "1段の後格が当たったら、そのまま格闘を連打", from: 24, only: single("b"), go: then(hit("b"), hammer("n")), fine: settled },
@@ -282,7 +291,7 @@ export const PLAYS: readonly Play[] = [
   { name: "主射が当たったら、覚醒技", from: 70, go: then(shot, burst), fine: felled("覚醒技") },
   { name: "主射が当たるたびに、主射", from: 120, go: volley, fine: felled("主射") },
   { name: "主射が当たったら、ダッシュ格闘", from: "d", go: then(shot, (h) => { h.dash(); h.close("d"); h.finish("d"); }), fine: (t) => ends("単発")(t) || ends("締め")(t) },
-  { name: "主射が当たったら、横を出し切る", from: "s", go: then(shot, (h) => { h.dash(); h.close("s"); h.finish("s"); }), fine: ends("締め") },
+  { name: "主射が当たったら、横を出し切る", from: "s", go: then(shot, (h) => { h.dash(); h.close("s"); h.finish("s"); }), fine: (t) => ends("単発")(t) || ends("締め")(t) },
 ];
 
 const FIELD = [16, 170] as const;

@@ -11,6 +11,7 @@ const BEATS = [0, 4, 8, 12, SIGHT];
 const ALOFT = { high: 18 };
 const BRISK = 8;
 const LIMIT = 3.3;
+const LONE = 2;
 const CREW = MACHINES.map((m, i) => [m.name, i] as const);
 const CROWN = PLAYS.find((p) => p.name === "覚醒技")!;
 const AIMED: readonly string[] = ["poke", "punish"];
@@ -115,11 +116,11 @@ describe("覚醒技の決まり方", () => {
 });
 
 describe("出し切りのダウン値", () => {
-  it.each(CREW)("%s: N と横は、段の数によらず合計 3.3 で、途中の段では落とさない", (_, i) => {
+  it.each(CREW)("%s: N と横は、1段なら 2.0、2段から上は段の数によらず合計 3.3 で、途中の段では落とさない", (_, i) => {
     for (const key of ["n", "s"]) {
       const { stages } = meleeBy(i, key);
       const sum = stages.reduce((all, s) => all + s.down * ((s.hits ?? 1) - 1) + (s.end?.down ?? s.down), 0);
-      expect(Math.abs(sum - LIMIT), `${key} の合計は ${sum}`).toBeLessThan(0.05);
+      expect(Math.abs(sum - (stages.length > 1 ? LIMIT : LONE)), `${key} の合計は ${sum}`).toBeLessThan(0.05);
       expect(stages.map((s) => s.fells ?? "always").slice(0, -1).filter((fells) => fells !== "late" && fells !== "never")).toEqual([]);
     }
   });
