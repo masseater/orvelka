@@ -1,3 +1,5 @@
+import type { Kind } from "./language/kinds.ts";
+
 export const CMD = {
   none: 0, main: 1, sub: 2, spShot: 3, spMelee: 4, melee: 5, chargeShot: 6, chargeMelee: 7, dash: 8, step: 9, jump: 10, guard: 11, burst: 12, morph: 13,
 } as const;
@@ -265,6 +267,7 @@ export interface MachineSpec {
   name: string;
   kana: string;
   cost: 3000 | 2500 | 2000 | 1500;
+  kind: Kind;
   role: string;
   creed: string;
   character: Character;
@@ -286,6 +289,7 @@ export interface MachineSpec {
 }
 
 export const leaveOf = (s: MeleeStage): number => s.leave ?? s.active;
+export const stretchOf = (d: MeleeDef): number => d.rush * d.speed + d.approach;
 
 const SWARM: ReadonlySet<Look> = new Set(["missile", "flare", "torpedo"]);
 export const swarms = (s: ShotSpec): boolean => SWARM.has(s.look);

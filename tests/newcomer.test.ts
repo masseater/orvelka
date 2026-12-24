@@ -18,7 +18,7 @@ vi.mock("../src/tuning/machines/capstan/index.ts", async () => {
   const round = { ...time, dmg: 60 };
   const swung = (times: number) => ({ stages: [{ times, start: 9, dmg: 50 }] as const });
   const capstan = machine("newcomer", rules({
-    cost: 1500, hp: 690, lock: 172, gun: [0, 9, 0], charge: { shot: 105, melee: 110 },
+    cost: 1500, kind: "gunner", hp: 690, gun: [0, 9, 0], charge: { shot: 105, melee: 110 },
     legs: { dash: 3.62, cruise: 2, fade: 15, veer: 2.6, halt: 0.1, stride: 1, snap: 1, light: 0.62, float: 0.42, ride: 1.6, steer: 1.15, low: 0.65, walk: 0.46, turn: 5 }, cpu: { range: [40, 90], melee: 0.4, high: 0.2, hop: 0.3 },
     modes: { base: { speed: 1, dashes: 0 }, b: { speed: 1.2, dashes: 0, legs: { light: 0.95, float: 0.1 } }, c: { speed: 0.9, dashes: 0 } },
     main: { base: beam({ ...round, ammo: { max: 8, reload: 150 } }), b: beam({ ...round, move: "stop" }) },

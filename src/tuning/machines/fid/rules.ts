@@ -1,7 +1,7 @@
 import { fin, needle, ram, rules, slide, spear } from "../vocabulary.ts";
 
 export default rules({
-  cost: 3000, hp: 750, lock: 128, gun: [-3, 13, 6], charge: { shot: 85, melee: 100 },
+  cost: 3000, kind: "melee", hp: 750, lock: 128, gun: [-3, 13, 6], charge: { shot: 85, melee: 100 },
   legs: {
     dash: 4.3, cruise: 2.2, fade: 12, veer: 3, halt: 0, stride: 1.3, snap: 1.3,
     light: 0.84, float: 0.12, ride: 8, steer: 1.9, low: 0.5, walk: 0.52, turn: 6.4,

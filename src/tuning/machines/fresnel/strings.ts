@@ -2,7 +2,7 @@ import { chain, circle, launch, smash, strings, through, thrust } from "../vocab
 
 export default strings({
   n: chain({
-    rush: 22, speed: 2.7, approach: 14, hold: 11.5,
+    speed: 2.7, approach: 14, hold: 11.5,
     stages: [
       { start: 13, dmg: 62 },
       { start: 12, dmg: 80, down: 1.3 },
@@ -22,13 +22,11 @@ export default strings({
     ],
   }),
   b: smash({
-    rush: 16,
     stages: [
       { start: 14, total: 42, dmg: 72, down: 1.7, launch: [0.3, 1.75] },
     ],
   }),
   d: through({
-    rush: 18,
     stages: [
       { way: "through", start: 16, speed: 3.5, dmg: 76, launch: [0.9, 1.1] },
     ],

@@ -2,7 +2,7 @@ import { chain, circle, dive, launch, smash, strings, through, thrust } from "..
 
 export default strings({
   n: chain({
-    rush: 18, speed: 2.5, approach: 15, hold: 12.5,
+    speed: 2.5, approach: 15, hold: 12.5,
     stages: [
       { start: 14, dmg: 62 },
       { start: 13, dmg: 78, down: 1.3 },
@@ -15,7 +15,7 @@ export default strings({
     ],
   }),
   s: circle({
-    rush: 16, speed: 2.4, hold: 13,
+    speed: 2.4, hold: 13,
     stages: [
       { start: 14, dmg: 52, reach: 17, arc: 130 },
       { start: 13, dmg: 62, down: 1.3, launch: [1.4, 1], reach: 17, arc: 130 },
@@ -28,13 +28,13 @@ export default strings({
     ],
   }),
   d: through({
-    rush: 20, speed: 3,
+    speed: 3,
     stages: [
       { way: "through", start: 17, speed: 3.1, dmg: 76, launch: [1, 1], reach: 17, arc: 110 },
     ],
   }),
   fly: dive({
-    rush: 18, speed: 3.1,
+    speed: 3.1,
     stages: [
       { way: "through", start: 13, speed: 3.2, dmg: 68, launch: [1, 1], reach: 17, arc: 110 },
     ],

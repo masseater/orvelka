@@ -2,7 +2,7 @@ import { chain, circle, smash, strings, through, thrust } from "../vocabulary.ts
 
 export default strings({
   n: chain({
-    rush: 18, speed: 2.5, approach: 14, hold: 11.5,
+    speed: 2.5, approach: 14, hold: 11.5,
     stages: [
       { start: 14, dmg: 54 },
       { start: 12, dmg: 68, down: 1.3, launch: [2, 0.7] },
@@ -15,7 +15,7 @@ export default strings({
     ],
   }),
   s: circle({
-    rush: 16, speed: 2.5, bend: 3.2, approach: 14,
+    speed: 2.5, bend: 3.2, approach: 14,
     stages: [
       { start: 14, dmg: 50 },
       { start: 12, dmg: 60, down: 1.3, launch: [1.1, 1.1] },

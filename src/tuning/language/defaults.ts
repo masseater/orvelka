@@ -76,7 +76,7 @@ export const WORD = {
 export const BLOW = { active: 4, total: 34, reach: 17.5, arc: 180, lunge: 1.3, corr: 0.2, down: 1.7, hit: "bounce", launch: [0.9, -1.2] } as const;
 export const LEAP = { total: 40, reach: 15.5, arc: 85 } as const;
 export const COURSE = { start: 7, corr: 0.04, down: 0.05, launch: [0.3, 0], stop: 3 } as const;
-export const SWING = { rush: 26, speed: 2.9, bend: 3.2, approach: 16, hold: 13.5 } as const;
+export const SWING = { speed: 2.9, bend: 3.2, approach: 16, hold: 13.5 } as const;
 export const STEP = { active: 4, total: 34, reach: 14.5, arc: 70, lunge: 1.3, hit: "stagger", launch: [0.5, 0.1] } as const;
 
 export const ROUTES = [
@@ -96,19 +96,19 @@ export const STAGE = {
     last: { start: 12, total: 46, corr: 0.18, down: 1, hit: "knock", launch: [2.1, 0.7] },
   },
   thrust: {
-    swing: { rush: 24, hold: 11.5 },
+    swing: { hold: 11.5 },
     first: { start: 9, reach: 16.5, arc: 34, lunge: 2.2, corr: 0.08, down: 1.2 },
     mid: { start: 6, active: 18, total: 38, reach: 17.5, lunge: 1.8, corr: 0.03, down: 0.2, hits: 4, every: 4 },
     last: { start: 13, total: 46, lunge: 2, corr: 0.2, down: 2, hit: "knock", launch: [2.8, 0.5] },
   },
   circle: {
-    swing: { rush: 18, bend: 4.4, hold: 11.5 },
+    swing: { bend: 4.4, hold: 11.5 },
     first: { start: 14, arc: 120, corr: 0.2, down: 1.7 },
     mid: { start: 8, reach: 15.5, arc: 115, corr: 0.12, down: 0.3 },
     last: { start: 11, total: 46, arc: 120, corr: 0.18, down: 1, hit: "knock", launch: [1.2, 1.1] },
   },
   smash: {
-    swing: { rush: 14, approach: 14, hold: 11.5 },
+    swing: { approach: 14, hold: 11.5 },
     last: { start: 15, total: 46, corr: 0.2, down: 2, hit: "knock", launch: [0.4, -1] },
   },
   through: {
@@ -116,21 +116,21 @@ export const STAGE = {
     last: { start: 15, active: 5, total: 40, arc: 85, corr: 0.2, down: 1.7, hit: "knock", launch: [1, 1.1] },
   },
   flurry: {
-    swing: { rush: 0, auto: true },
+    swing: { auto: true },
     first: { start: 7, active: 3, total: 30, lunge: 0.8, corr: 0.035, down: 0.05, launch: [0.1, 0] },
     mid: { start: 7, active: 3, total: 30, lunge: 0.8, corr: 0.035, down: 0.05, launch: [0.1, 0] },
     last: { start: 15, active: 5, total: 52, corr: 0.1, down: 5, hit: "hard", launch: [2.8, 0.7] },
   },
   launch: {
-    swing: { rush: 0 },
+    swing: {},
     last: { start: 10, total: 38, corr: 0.15, down: 0.3, hit: "hard", launch: [0.3, 1.9] },
   },
   pass: {
-    swing: { rush: 0, approach: 46 },
+    swing: { approach: 46 },
     last: { start: 12, active: 5, total: 40, reach: 15.5, arc: 85, corr: 0.15, down: 0.8, hit: "knock", launch: [0.6, 1.25] },
   },
   combo: {
-    swing: { rush: 0, hold: 15, auto: true, noDash: true },
+    swing: { hold: 15, auto: true, noDash: true },
     first: { start: 10, total: 40, arc: 45, lunge: 1.8, corr: 0.05, down: 0.1, hit: "stun", launch: [0.1, 0] },
     mid: { start: 8, active: 32, total: 54, reach: 18, corr: 0.02, down: 0.05, hit: "stun", launch: [0, 0], hits: 5, every: 7 },
     last: { start: 22, active: 5, total: 62, corr: 0.2, down: 5, hit: "hard", launch: [-2.6, 1] },

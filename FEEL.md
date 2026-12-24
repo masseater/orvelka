@@ -92,7 +92,8 @@ EXVS2 のシステムと数値、出典、この作品で使う値をまとめ�
 | ビームの威力、補正、ダウン値 | 75、-30%、2.0。3発で強制ダウン | 2 | [ダメージ計算](https://www.dragonicfighter.net/entry/2018/11/03/230142)、[検証](https://w.atwiki.jp/exvs2/pages/249.html) | 同じ |
 | 赤ロックだけ誘導 | 緑は直進。真上と真下も緑 | MBON | [MBON ガイド](https://sites.google.com/view/mbon-guide/system-and-controls) | 同じ |
 | 射角の外 | 振り向いて撃ち、足が止まる | MBON | 同上 | 左右100度(推定) |
-| 弾速、誘導の強さ、赤ロックの長さ | メートルの値は見つからない |  |  | 推定 |
+| 赤ロックの長さ | 機体ごとに決まり、長い順に S、A、B、C、D。万能機は B、格闘を狙う機体は C が多く、後ろから撃つ機体は A | IB | [赤ロック距離](https://w.atwiki.jp/exvs2infiniteboost/pages/592.html)、[Ex-S](https://w.atwiki.jp/exvs2infiniteboost/pages/157.html)、[アヴァランチエクシア](https://w.atwiki.jp/exvs2infiniteboost/pages/400.html) | [種別ごとに5段階](docs/definitions.md#種別ごとの基準)。メートルの値は推定 |
+| 弾速、誘導の強さ | メートルの値は見つからない |  |  | 推定 |
 | 1発ずつ戻る弾 | 減るたびに、何をしていても戻り始める | IB | [用語集](https://w.atwiki.jp/exvs2infiniteboost/pages/172.html) | 同じ。撃っている間も進む |
 | 撃つ前の中断 | 弾は減らない | 2 | [テクニック](https://w.atwiki.jp/exvs2/pages/292.html) | 同じ |
 

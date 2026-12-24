@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import { DEG } from "../src/sim/math.ts";
 import { machine } from "../src/tuning/language/build.ts";
 import { type Sheet, problemsOf } from "../src/tuning/language/check.ts";
+import { KIND } from "../src/tuning/language/kinds.ts";
 import { nodes } from "../src/tuning/language/schema.ts";
 import halyardRules from "../src/tuning/machines/halyard/rules.ts";
 import halyardStrings from "../src/tuning/machines/halyard/strings.ts";
@@ -73,6 +74,10 @@ describe("書き方の説明", () => {
   test("語と項目は、どれも docs/definitions.md に書いてある", () => {
     const told = new Set(named(prose));
     expect(words.filter((k) => !told.has(k))).toEqual([]);
+  });
+  test("docs/definitions.md の種別の表は、いまの基準と同じ", () => {
+    const rows = Object.entries(KIND).map(([key, { name, lock, stretch: q }]) => `| \`${key}\` | ${name} | ${lock} | ${[q.n, q.f, q.s, q.b, q.d].join(" / ")} |`);
+    expect(rows.filter((r) => !prose.includes(r))).toEqual([]);
   });
   test("docs/definitions.md の表にある項目は、どれも書ける", () => {
     const known = new Set([...words, "true"]);

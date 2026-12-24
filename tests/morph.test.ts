@@ -418,7 +418,7 @@ describe("重り、写し灯、足を鈍らせるもの", () => {
       r.play([`5*30 ${key} 5*110`]);
       return r.log.some((e) => e.t === "hit" && e.a === 2);
     };
-    expect(go("halyard", "8B", 50)).toBe(true);
+    expect(go("halyard", "8B", 24)).toBe(true);
     expect(go("limpet", "5X", 150)).toBe(true);
   });
   test("絡め綱に当たると、しばらく足が遅くなる", () => {

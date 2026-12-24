@@ -644,6 +644,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
     if (f.boost > 0) spend(f, B.meleeRushDrain);
     const dist = chase(w, f, d.speed * rushRate(f), d.bend);
     if (f.af >= 2 && (dist <= d.approach * scale || f.af >= limit)) {
+      if (d.rush && dist > d.approach * scale) f.actTrack = 0;
       enter(w, f, d, 0, d.rush ? d.approach * scale : PATH.near);
       f.vy *= RUSH.halt;
     }
@@ -694,9 +695,8 @@ function lunge(w: World, f: Fighter, d: MeleeDef, s: MeleeStage, scale: number, 
     if (f.vy > 0.02) f.grounded = 0;
     return;
   }
-  const v = s.lunge * SWING.miss;
-  f.vx = sin(f.yaw) * v;
-  f.vz = cos(f.yaw) * v;
+  f.vx = sin(f.yaw) * SWING.miss;
+  f.vz = cos(f.yaw) * SWING.miss;
   f.vy = 0;
 }
 

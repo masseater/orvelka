@@ -2,6 +2,7 @@ import { DEG } from "../../sim/math.ts";
 import type { ActionDef, AssistSpec, Branch, MachineSpec, MeleeDef, MeleeStage, MoveKey, Path, Route, ShotSpec, Spawn } from "../moves.ts";
 import { SYSTEM } from "../rules.ts";
 import { BLOW, BULLET, CLOSE, COURSE, LEAP, LEAPT, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
+import { KIND } from "./kinds.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
 type V3 = [number, number, number];
@@ -12,6 +13,7 @@ interface Told {
   gun: V3;
   said: Readonly<Record<string, Said>>;
   forms: readonly string[];
+  stretch: Readonly<Record<string, number>>;
 }
 
 const IDS: Readonly<Record<string, string>> = { spShot: "spshot", spMelee: "spmelee", chargeShot: "cs", chargeMelee: "cm", counterBack: "back", counterShot: "bound" };
@@ -127,8 +129,8 @@ const stageOf = (m: Told, { way, spot, exit, by, speed, via, fire, ...s }: Bag, 
 function swingOf(m: Told, { _tag, stages, ...own }: Bag, name: string): MeleeDef {
   const type = (STAGE as Bag)[_tag], [label, help] = m.said[name]!;
   const rows = (stages as Bag[]).flatMap(({ times = 1, ...s }) => Array.from({ length: times }, () => s)), end = rows.length - 1;
-  const { bend, ...o } = over(SWING, type.swing, own), part = (s: Bag, i: number): Bag => (i === end ? type.last : s["way"] ? COURSE : (i ? type.mid : type.first) ?? type.last);
-  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, bend: bend * DEG, stages: rows.map((s, i) => stageOf(m, s, over(STEP, part(s, i)))) } as unknown as MeleeDef;
+  const { bend, stretch = m.stretch[name] ?? 0, ...o } = over(SWING, type.swing, own), rush = Math.max(0, Math.ceil((stretch - o["approach"]) / o["speed"])), part = (s: Bag, i: number): Bag => (i === end ? type.last : s["way"] ? COURSE : (i ? type.mid : type.first) ?? type.last);
+  return { id: idOf(m.id, name), label, ...(help ? { help } : {}), ...o, rush, bend: bend * DEG, stages: rows.map((s, i) => stageOf(m, s, over(STEP, part(s, i)))) } as unknown as MeleeDef;
 }
 const moveOf = (m: Told, o: Bag, name: string, slot: string): ActionDef | MeleeDef => (o["stages"] ? swingOf(m, o, name) : actionOf(m, o, name, slot));
 
@@ -142,8 +144,8 @@ const linked = (own: readonly Row[], leaps: boolean): Row[] => {
 };
 
 export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves: said, modes: called, morph: craft, ...text }: Words): MachineSpec {
-  const { _tag: _r, gun, legs, cpu, modes, main, sub, spShot, spMelee, chargeShot, chargeMelee, super: last, counterBack, counterShot, morph, routes = [], branches, ...rest } = rules;
-  const m: Told = { id, gun: [...gun], said, forms: Object.keys(modes) }, made = (o: Bag, name: string, slot = name): ActionDef => actionOf(m, o, name, slot);
+  const { _tag: _r, kind, lock = KIND[kind].lock, gun, legs, cpu, modes, main, sub, spShot, spMelee, chargeShot, chargeMelee, super: last, counterBack, counterShot, morph, routes = [], branches, ...rest } = rules;
+  const m: Told = { id, gun: [...gun], said, forms: Object.keys(modes), stretch: KIND[kind].stretch }, made = (o: Bag, name: string, slot = name): ActionDef => actionOf(m, o, name, slot);
   const formed = (slot: "main" | "sub", list: Bag): ActionDef[] => {
     const names = Object.keys(list).map((form) => (form === "base" ? slot : `${slot}.${form}`));
     return Object.values(list).map((o, i) => actionOf(m, o, names[i]!, slot, i ? idOf(id, names[0]!) : undefined));
@@ -165,7 +167,7 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
   const { range, ...style } = cpu, { crawler = false, ...feet } = legs;
   const shapes = Object.entries(modes).map(([k, { legs: own, ...q }]) => ({ name: called[k]!, ...q, ...(own ? { legs: paced(own) } : {}) }));
   return {
-    id, ...rest, ...text, character: { ...text.character, range, style }, dashes: shapes[0]!.dashes, modes: shapes,
+    id, kind, lock, ...rest, ...text, character: { ...text.character, range, style }, dashes: shapes[0]!.dashes, modes: shapes,
     legs: paced(feet), crawler,
     routes: linked(routes, s.b._tag === "pounce").map(([from, when, to, form]) => [keyOf(from), when, to.map(keyOf), ...(form === undefined ? [] : [formOf(m, form)])] as unknown as Route), branches: Object.entries(forks).flatMap(branch),
     actions: {

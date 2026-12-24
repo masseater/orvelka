@@ -2,7 +2,7 @@ import { BTN, packPad } from "../src/sim/input.ts";
 import { beat, moveKey } from "../src/sim/cancel.ts";
 import { ST, type Fighter, isReacting, meleeOf } from "../src/sim/state.ts";
 import type { Solid } from "../src/sim/stage.ts";
-import { MACHINES, forksOf, isMelee, machineIndex, meleeBy, type ActionDef, type Fork, type MeleeDef } from "../src/tuning.ts";
+import { MACHINES, forksOf, isMelee, machineIndex, meleeBy, stretchOf, type ActionDef, type Fork, type MeleeDef } from "../src/tuning.ts";
 import { type Rig, SOAR, parse, rig } from "./drive.ts";
 
 export interface Plan {
@@ -35,7 +35,8 @@ export interface Run {
 const LEVER: Record<string, [-1 | 0 | 1, -1 | 0 | 1]> = { n: [0, 0], f: [0, 1], s: [1, 0], b: [0, -1], fore: [0, 1], side: [1, 0], back: [0, -1] };
 const PRESS: Record<string, number> = { main: BTN.shot, sub: BTN.sub, spShot: BTN.spShot, spMelee: BTN.spMelee, melee: BTN.melee };
 const FROM: Record<string, string> = { d: "8C 8 8C 8*7 8B", fly: `${SOAR} 5B` };
-const GAP: Record<string, number> = { d: 90, fly: 110 };
+const RUN = 27;
+const gapOf = (d: MeleeDef, root: string): number => (root === "d" ? RUN + stretchOf(d) * 0.8 : root === "fly" ? 110 : 20);
 const LIMIT = 520;
 const MISS = "当たらない";
 
@@ -95,11 +96,10 @@ const NONE = word(undefined, 0);
 const JUMP = word(undefined, BTN.jump);
 
 export function perform(p: Plan, s: Scene, late: boolean): Run {
-  const gap = GAP[p.root] ?? 20;
-  const r = rig([p.machine, null, FID, FID], { burst: 0 });
-  const [me, foe] = place(r, s, gap);
-  me.mode = p.fork?.mode ?? 0;
   const root = meleeBy(p.machine, p.root);
+  const r = rig([p.machine, null, FID, FID], { burst: 0 });
+  const [me, foe] = place(r, s, gapOf(root, p.root));
+  me.mode = p.fork?.mode ?? 0;
   const head = parse(FROM[p.root] ?? "5");
   const evade = parse(s.foe ?? "5");
   const run: Run = { frames: 0, hits: 0, dmg: 0, walked: 0, top: 0, fault: "" };

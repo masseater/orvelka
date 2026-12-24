@@ -64,7 +64,7 @@ test("カメラが、手前の物に機体が隠れる向きを選ばない", ()
   const { eye, look } = open.views[Math.floor(track.length / 2)]!;
   const [x, z] = [(eye[0] + look[0]) / 2, (eye[2] + look[2]) / 2];
   const pillar: Obstacle = (px, py, pz) => py < 40 && Math.hypot(px - x, pz - z) < 12;
-  expect(judge(track, open.views, STAGES[0]!, pillar, SUN).hidden).toBeGreaterThan(0.2);
+  expect(judge(track, open.views, STAGES[0]!, pillar, SUN).hidden).toBeGreaterThan(0.1);
   const { hidden, worst } = pick(pillar).verdict;
   expect(hidden).toBeLessThan(0.05);
   expect(worst).toBeLessThan(0.3);

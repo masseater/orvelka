@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { courseOf, type Course } from "../src/sim/forecast.ts";
 import { len3 } from "../src/sim/math.ts";
 import type { Fighter } from "../src/sim/state.ts";
-import { CARDS, MACHINES, SYSTEM, isMelee, leaveOf, machineIndex, type MeleeDef } from "../src/tuning.ts";
+import { CARDS, MACHINES, SYSTEM, isMelee, leaveOf, machineIndex, meleeBy, stretchOf, type MeleeDef } from "../src/tuning.ts";
 import { rig } from "./drive.ts";
 import { faultsOf, plansOf } from "./strings.ts";
 
@@ -30,6 +30,18 @@ describe("格闘の段の定義", () => {
 describe.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の連続技", (_, machine) => {
   it.each(plansOf(machine).map((p) => [p.name, p] as const))("%s は、締めるまで相手が抜けない", (_name, plan) => {
     expect(faultsOf(plan)).toEqual([]);
+  });
+});
+
+describe.each(MACHINES.map((m, i) => [m.id, i] as const))("%s の格闘の伸び", (_, machine) => {
+  it.each([["n", "5B"], ["f", "8B"], ["s", "6B"]] as const)("%s は、決めた距離にいる敵まで届き、その先までは追わない", (key, press) => {
+    const lands = (dist: number): boolean => {
+      const r = rig([machine, null, 0, null], { dist });
+      r.play([`${press} 5*110`]);
+      return r.log.some((e) => e.t === "hit" && e.b === 0);
+    };
+    const reach = stretchOf(meleeBy(machine, key));
+    expect([lands(reach - 2), lands(reach + 24)]).toEqual([true, false]);
   });
 });
 

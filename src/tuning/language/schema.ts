@@ -1,4 +1,5 @@
 import { Schema, Struct } from "effect";
+import { KIND, type Kind } from "./kinds.ts";
 import { BULLETS, Button, Form, Frame, Key, Lever, Move, Rate, V3, When, act, nameMoves, num, on, opt, swing } from "./fields.ts";
 
 const DEEDS = ["call", "slide", "shift", "guard", "ram", "plunge"] as const;
@@ -18,7 +19,7 @@ const branches = Schema.Record(Schema.String, Schema.Struct({
 const Legs = Schema.Struct({ dash: num, cruise: num, fade: Frame, veer: num, halt: Rate, stride: num, snap: num, light: Rate, float: Rate, ride: num, steer: num, low: num, walk: num, turn: num });
 
 const Rules = Schema.TaggedStruct("rules", {
-  draft: on, cost: Schema.Literals([3000, 2500, 2000, 1500]), hp: num, lock: num, gun: V3, charge: Schema.Struct({ shot: Frame, melee: Frame }), legs: Schema.Struct({ ...Legs.fields, crawler: on }).annotate({ identifier: "Legs" }),
+  draft: on, cost: Schema.Literals([3000, 2500, 2000, 1500]), kind: Schema.Literals(Object.keys(KIND) as Kind[]), hp: num, lock: opt(num), gun: V3, charge: Schema.Struct({ shot: Frame, melee: Frame }), legs: Schema.Struct({ ...Legs.fields, crawler: on }).annotate({ identifier: "Legs" }),
   modes: Schema.Record(Schema.String, Schema.Struct({ speed: num, dashes: Schema.Int, reach: opt(num), legs: opt(Legs.mapFields(Struct.map(opt)).annotate({ description: "この形態のあいだだけ変わる足" })) })),
   cpu: Schema.Struct({ range: Schema.Tuple([num, num]), melee: num, high: num, hop: num, fly: opt(num) }).annotate({ identifier: "Cpu", description: "CPU が取る間合い(m)と、格闘、高度、跳ねる移動、変形の好み" }),
   skip: opt(Schema.Struct({ times: Schema.Int, lift: num, keep: num, push: num })),

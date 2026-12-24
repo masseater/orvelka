@@ -89,7 +89,7 @@ describe("巻き戻し", () => {
   const units = new Set<string>();
   const kinds = new Set<string>();
   test.each(MACHINES.map((m, i) => [m.name, i] as const))("%s を入れた4機がでたらめに操作しても、どのコマの写しも元と同じ結果になる", (_, machine) => {
-    const w = createWorld({ stage: machine % 3, seed: machine, slots: SEATS.map((s) => ({ machine: (machine + s * 5) % MACHINES.length, burst: ((machine + s) % 4) as 0 | 1 | 2 | 3 })), frames: 1e6 });
+    const w = createWorld({ stage: machine % 3, seed: machine, slots: SEATS.map((s) => ({ machine: s === 2 ? machine : (machine + s * 5) % MACHINES.length, burst: ((machine + s) % 4) as 0 | 1 | 2 | 3 })), frames: 1e6 });
     w.fighters.forEach((f, i) => Object.assign(f, { x: i * 14 - 20, z: f.team ? -24 : 24 }));
     const spot = clearing(w.stage);
     const hands = SEATS.map((s) => new Masher(machine * 4 + s + 1));
@@ -109,7 +109,7 @@ describe("巻き戻し", () => {
             for (const f of w.fighters) f.input.cmd = CMD.none;
           }
         } else {
-          hands[0]!.put("5*3 5Z 5*60");
+          hands[0]!.put(beat === own.length + 2 ? "5*9 5B 5*30" : "5*3 5Z 5*60");
           hands[2]!.put(beat === own.length ? "5 5A 5*30" : "5*9 5B 5*30");
           w.fighters[0]!.ammo.fill(1);
         }

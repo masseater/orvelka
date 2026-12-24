@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { ST, bySlot } from "../src/sim/state.ts";
 import { type ActionDef, CARDS, MACHINES, type MoveCard, actionsOf, isMelee, variantsOf } from "../src/tuning.ts";
 import { type Item, formsOf, linesOf, stockOf } from "../src/ui/stock.ts";
-import { ready, rig } from "./drive.ts";
+import { close, ready, rig } from "./drive.ts";
 
 const LASTS = new Set(["mine", "wall", "drone", "fog", "pool"]);
 const lasting = (c: MoveCard): boolean => {
@@ -13,8 +13,8 @@ const sorted = <T>(list: readonly T[]): T[] => list.toSorted((a, b) => (a < b ? 
 
 describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (_, machine) => {
   const m = MACHINES[machine]!;
-  const seat = () => {
-    const r = rig([machine, null, machine ? 0 : 6, null], { dist: 110 });
+  const seat = (dist = 110) => {
+    const r = rig([machine, null, machine ? 0 : 6, null], { dist });
     return { r, f: bySlot(r.w, 0)! };
   };
 
@@ -57,7 +57,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
   });
 
   test.each([...CARDS.values()].filter((c) => c.machine === machine && lasting(c)).map((c) => [(c.def as ActionDef).label, c] as const))("%s は、続いている間の残り時間が減っていくのが見える", (_name, c) => {
-    const { r, f } = seat();
+    const { r, f } = seat(close(c) ? 20 : 110);
     const seen: number[] = [];
     r.play([ready(f, c)], 120, (w) => {
       const q = stockOf(w, f).find((i) => i.out && i.line.kin.has(c.id));

@@ -1,8 +1,9 @@
 import { writeFileSync } from "node:fs";
 import { close, ready, rig, runway } from "../tests/drive.ts";
 import { meleeOf } from "../src/sim/state.ts";
+import { KIND } from "../src/tuning/language/kinds.ts";
 import { gaitOf } from "./tuner/gait.ts";
-import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, isMelee, machineIndex, trunk } from "../src/tuning.ts";
+import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, isMelee, machineIndex, stretchOf, trunk } from "../src/tuning.ts";
 
 const KEY = { main: "A", melee: "B", sub: "A+B", spShot: "A+C", spMelee: "B+C", chargeShot: "A長押し", chargeMelee: "B長押し", super: "覚醒中にA+B+C" };
 const ARROW = { fore: "↑", side: "←→", back: "↓" };
@@ -73,8 +74,8 @@ const page = `# 機体の特性
 
 ## ${MACHINES.length}機の比較
 
-${table(["機体", "コスト", "役割", "得意な距離(m)", "耐久", "ダッシュ", "赤ロック(m)", "着地をごまかせる技", "呼ぶ支援機"], MACHINES.map((m, i) =>
-    [m.name, m.cost, m.role, m.character.range.join("〜"), m.hp, m.dashes, m.lock, falls(i), helpers(i)]))}
+${table(["機体", "コスト", "種別", "役割", "得意な距離(m)", "耐久", "ダッシュ", "赤ロック(m)", "格闘が届く距離(m) N / 前 / 横", "着地をごまかせる技", "呼ぶ支援機"], MACHINES.map((m, i) =>
+    [m.name, m.cost, KIND[m.kind].name, m.role, m.character.range.join("〜"), m.hp, m.dashes, m.lock, ["n", "f", "s"].map((k) => Math.round(stretchOf(m.melee[k]))).join(" / "), falls(i), helpers(i)]))}
 
 着地をごまかせる技は、足の止まらない射撃へつないで、撃ちながら落ちられるもの。
 
