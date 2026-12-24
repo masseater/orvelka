@@ -374,13 +374,16 @@ async function agree(ships) {
 const scenes = {
   async room(opened) {
     const fleet = await fleetOf(opened);
-    const a = await found(fleet, "ミナミ", { page: { context: { permissions: ["clipboard-read", "clipboard-write"] } } });
+    const more = { page: { context: { permissions: ["clipboard-read", "clipboard-write", "screen-wake-lock"] } } };
+    const a = await found(fleet, "ミナミ", more);
     await a.choose("招待リンクをコピー");
     const link = await a.page.evaluate(() => navigator.clipboard.readText());
     must(link.endsWith(a.hash), `リンクが違う ${link}`);
-    const b = await join(fleet, "カワセミ", a.hash);
+    const b = await join(fleet, "カワセミ", a.hash, more);
     await crewed(a, 2);
+    const awake = (t) => t.page.evaluate(() => window.orvelka.shell.vigil.lock?.released === false);
     for (const t of [a, b]) {
+      must(await awake(t), "部屋にいるのに、画面が消える");
       const { crew } = await t.see();
       must(crew.includes("ミナミ") && crew.includes("カワセミ"), `名前が無い ${crew}`);
       const wires = await t.page.evaluate(() => window.wires);
@@ -409,6 +412,8 @@ const scenes = {
     await b.press("Escape");
     await b.choose("部屋を出る");
     await b.at("online");
+    await b.drive(2);
+    must(!(await awake(b)), "部屋を出ても、画面が消えない");
     await a.hears("カワセミ が部屋を出た");
     const alone = await same([a]);
     for (const t of [a, b]) {

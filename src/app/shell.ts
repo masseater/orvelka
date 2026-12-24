@@ -35,6 +35,7 @@ import { SPEEDS, pause } from "./screens/pause.ts";
 import { result } from "./screens/result.ts";
 import { setup } from "./screens/setup.ts";
 import { Showroom, type Vantage } from "./showroom.ts";
+import { Vigil } from "./vigil.ts";
 
 const POSE: Record<Pose, Vantage> = {
   title: { shift: 0.31, near: 66, rise: 0 }, home: { shift: 0.21, near: 62, rise: 0 }, setup: { shift: 0.04, near: 68, rise: 0.085 }, room: { shift: 0.1, near: 74, rise: 0.085 },
@@ -87,6 +88,7 @@ export class Shell implements App {
   private lobby: Frame[] = [];
   private report: Frame[] | null = null;
   private foundry = new Foundry();
+  private vigil = new Vigil();
   private veil = document.createElement("div");
   private note = document.createElement("p");
   private now = 0;
@@ -110,7 +112,10 @@ export class Shell implements App {
     this.form = formOf({ ...this.save.last, ...Object.fromEntries([...q].map(([k, v]) => [k, Number(v)])) });
     this.lots = new Lots(() => this.save.lots, dice(q.get("seed")));
     this.devices = new Devices(this.save.bindings);
-    this.devices.touch = () => this.sound.start();
+    this.devices.touch = () => {
+      this.sound.start();
+      this.vigil.touch(this.now);
+    };
     this.devices.paste = (text) => this.menu.paste(text);
     this.menu = new Menu((k) => this.blip(k));
     const page = document.createElement("div");
@@ -594,6 +599,7 @@ export class Shell implements App {
     this.pace(now - this.drawn, performance.now() - from, mute);
     this.drawn = now;
     if (this.party) this.crew(this.party, now);
+    this.vigil.keep(!!this.party || (!!this.match && !this.menu.spec), now);
     const title = `${this.party?.heading ?? ""} ORVELKA`.trim();
     if (document.title !== title) document.title = title;
   }
