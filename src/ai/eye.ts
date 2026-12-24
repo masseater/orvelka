@@ -1,4 +1,4 @@
-import { SYSTEM, leaveOf } from "../tuning.ts";
+import { type ShotSpec, SYSTEM, leaveOf } from "../tuning.ts";
 import { DUTY } from "../sim/assist.ts";
 import { dashCost } from "../sim/fighter.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
@@ -44,7 +44,7 @@ export interface Threat {
   id: number;
   by: number;
   source: string;
-  kind: "shot" | "beam" | "mine" | "lurk" | "rush" | "pulse";
+  kind: "shot" | "beam" | "mine" | "lurk" | "gun" | "rush" | "pulse";
   target: number;
   x: number; y: number; z: number;
   vx: number; vy: number; vz: number;
@@ -86,6 +86,8 @@ export interface Gap {
   soft: boolean;
 }
 
+const GLIMPSE = 12;
+const SOON = 20;
 const HELPLESS: ReadonlySet<number> = new Set([ST.land, ST.stagger, ST.stun, ST.recoil, ST.slide]);
 const LINGER = 8;
 
@@ -137,10 +139,16 @@ function lungeOf({ spec: { phases }, age, track, vx, vy, vz }: Shot): Pick<Threa
   return track && next ? { hold: Math.max(0, next.from - age), lunge: next.speed } : { hold: 0, lunge: 0 };
 }
 
+export function volley({ child, relay, delay = 0, every = 40, shots = 1 }: ShotSpec, age: number): Pick<Threat, "due" | "past" | "r"> | undefined {
+  const fired = age < delay ? 0 : Math.floor((age - delay) / every) + 1;
+  return child?.dmg && !relay && fired < shots ? { due: delay + fired * every - age, past: delay + (shots - 1) * every - age, r: child.speed * GLIMPSE } : undefined;
+}
+
 function shotOf(s: Shot): Threat {
   const { kind: k, wary, delay = 0 } = s.spec;
   const flat = { id: s.id, by: s.owner, source: s.source, target: s.target, x: s.x, y: s.y, z: s.z, vx: s.vx, vy: s.vy, vz: s.vz, due: 0, since: 0 };
   if (wary) return { ...flat, kind: "lurk", target: -1, r: wary, home: 0, hold: 0, lunge: 0, due: Math.max(0, delay - s.age), past: 0 };
+  if (k === "drone") return { ...flat, kind: "gun", home: 0, hold: 0, lunge: 0, ...volley(s.spec, s.age)! };
   return spreads(s.spec)
     ? { ...flat, kind: "pulse", r: widest(s.spec), home: 0, hold: 0, lunge: 0, past: s.spec.life - s.age }
     : { ...flat, kind: k === "mine" || (k === "shot" && !s.spec.speed) ? "mine" : k === "laser" ? "beam" : "shot", r: reachOf(s), home: s.track ? homeOf(s) : 0, ...lungeOf(s), past: 0 };
@@ -185,7 +193,7 @@ export function look(w: World, me: Fighter): View {
   }
   for (const s of w.shots) {
     const k = s.spec.kind;
-    if (s.team === me.team || (k === "drone" && !s.spec.wary) || (k === "wall" && !s.spec.dmg) || k === "fog" || k === "pool") continue;
+    if (s.team === me.team || (k === "drone" && !s.spec.wary && !volley(s.spec, s.age)) || (k === "wall" && !s.spec.dmg) || k === "fog" || k === "pool") continue;
     threats.push(shotOf(s));
   }
   for (const q of w.assists) {
@@ -278,6 +286,7 @@ export function pressed(sight: Sight, slot: number, x: number, z: number, rush =
     if (t.kind === "beam" && t.due > 0) return true;
     const dx = x - t.x;
     const dz = z - t.z;
+    if (t.kind === "gun") return t.past > 0 && t.due < SOON && len2(dx, dz) < t.r;
     if (t.kind === "rush") return len2(dx, dz) < 70;
     return len2(dx, dz) < 120 && dx * t.vx + dz * t.vz > 0;
   });

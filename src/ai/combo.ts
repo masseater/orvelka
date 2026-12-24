@@ -1,5 +1,5 @@
 import { pile } from "../sim/hit.ts";
-import { MACHINES, SYSTEM, forkAt, forksOf, isMelee, leaveOf, meleeBy, turnsOf, type ActionDef, type Fells, type Fork, type MeleeDef, type MeleeKey, type MeleeStage } from "../tuning.ts";
+import { CARDS, MACHINES, SYSTEM, finishes, forkAt, forksOf, isMelee, leaveOf, meleeBy, trunk, turnsOf, type ActionDef, type Fells, type Fork, type MeleeDef, type MeleeKey, type MeleeStage } from "../tuning.ts";
 
 export interface Blow {
   at: number;
@@ -27,8 +27,8 @@ export interface Way {
   stroke: Stroke;
   boost: number;
   fork?: Fork;
-  step?: "n" | "f";
   turn?: MeleeKey;
+  step?: boolean;
 }
 
 const D = SYSTEM.damage;
@@ -104,6 +104,14 @@ export const settled = (v: Wound, calm: number, boost: number): number => v.gain
 const STEP = SYSTEM.boost.step + SYSTEM.boost.meleeSwing;
 const LAG = { step: SYSTEM.input.chord + 10, turn: 2 };
 const later = (s: Stroke, by: number): Stroke => ({ ...s, blows: s.blows.map((b) => ({ ...b, at: b.at + by })), free: s.free + by });
+const LAST = new Set([...CARDS.values()].filter(finishes).map((c) => `${c.machine}|${c.key}`));
+
+export function turnsFrom(machine: number, mode: number, key: string, stage: number): readonly MeleeKey[] {
+  if (key.startsWith("melee.") && meleeBy(machine, key.slice(6))) return turnsOf(machine, mode, key, stage);
+  const root = LAST.has(`${machine}|${key}`) ? key : trunk(key);
+  const to = MACHINES[machine]!.routes.flatMap(([from, when, list, form]): readonly string[] => (when === "hit" && (from === key || from === root) && (form === undefined || form === mode) ? list : []));
+  return (["n", "f", "s", "b"] as const).filter((k) => key !== `melee.${k}` && (to.includes("melee") || to.includes(`melee.${k}`)));
+}
 
 export function waysFrom(machine: number, mode: number, burst: boolean, key: string, stage: number, boost: number): Way[] {
   const out: Way[] = [];
@@ -115,11 +123,11 @@ export function waysFrom(machine: number, mode: number, burst: boolean, key: str
     if ((b.mode !== undefined && b.mode !== mode) || (b.burst && !burst) || (d && !forkAt(d, b, stage))) continue;
     out.push({ key: b.key, stage: lastStage(b.to), stroke: strokeOf(b.to), boost: boost - (isMelee(b.to) ? SYSTEM.boost.meleeSwing : 0), fork: b });
   }
-  if (d) for (const turn of turnsOf(machine, mode, key, stage)) {
+  for (const turn of turnsFrom(machine, mode, key, stage)) {
     const to = MACHINES[machine]!.melee[turn];
     if (isMelee(to)) out.push({ key: `melee.${turn}`, stage: 0, stroke: later(strokeOf(to), LAG.turn), boost: boost - SYSTEM.boost.meleeSwing, turn });
   }
-  if (d && boost > STEP) for (const k of ["n", "f"] as const) out.push({ key: `melee.${k}`, stage: 0, stroke: later(strokeOf(meleeBy(machine, k)), LAG.step), boost: boost - STEP, step: k });
+  if (d && boost > STEP) for (const turn of ["n", "f"] as const) out.push({ key: `melee.${turn}`, stage: 0, stroke: later(strokeOf(meleeBy(machine, turn)), LAG.step), boost: boost - STEP, turn, step: true });
   return out;
 }
 

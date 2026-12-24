@@ -3,11 +3,12 @@ import { PLAYS } from "../src/ai/book.ts";
 import { Cpu } from "../src/ai/cpu.ts";
 import { look, miss } from "../src/ai/eye.ts";
 import { playMatch } from "../src/ai/league.ts";
+import { firesAt } from "../src/sim/cancel.ts";
 import { BTN, NEUTRAL } from "../src/sim/input.ts";
 import { launch } from "../src/sim/shots.ts";
 import { ST, type SimEvent, type World, aimedAt, bySlot, createWorld, isReacting } from "../src/sim/state.ts";
 import { cloneWorld, stepWorld } from "../src/sim/world.ts";
-import { type BurstId, CPU, MACHINES, SYSTEM, machineIndex } from "../src/tuning.ts";
+import { type ActionDef, type BurstId, CPU, MACHINES, SYSTEM, machineIndex } from "../src/tuning.ts";
 import { type Rig, parse, rig, setupOf } from "./drive.ts";
 import { Masher } from "./masher.ts";
 
@@ -203,8 +204,60 @@ describe("CPU", () => {
     expect(strong).toBeLessThan(weak! - 0.1);
     expect(top).toBeLessThan(strong! - 0.1);
   });
+  test("周りを飛んで撃つ子機は、撃たれる直前に踏んで外す", { timeout: 60000 }, () => {
+    const caught = (level: number): number => {
+      const got = { balls: new Set<string>(), hits: 0 };
+      for (const [id, script] of [["davit", "5X*3"], ["sextant", "5S*3"]] as const) for (const dist of [60, 90, 120]) for (const machine of MACHINES.keys()) {
+        const r = rig([machineIndex(id), null, machine, null], { dist });
+        const mind = new Cpu(2, level, machine + dist);
+        const words = parse(`5*10 ${script}`);
+        for (let k = 0; k < 150; k++) {
+          r.step([words[k] ?? NEUTRAL, NEUTRAL, mind.think(r.w), NEUTRAL]);
+          for (const s of r.w.shots) if (s.owner === 0 && s.spec.kind !== "drone") got.balls.add(`${id}${dist}.${machine}.${s.id}`);
+        }
+        got.hits += r.log.filter((e) => e.t === "hit" && e.a === 2).length;
+      }
+      return got.hits / got.balls.size;
+    };
+    const [weak, strong, top] = [0, 4, 5].map(caught);
+    expect(weak).toBeGreaterThan(0.6);
+    expect(strong).toBeLessThan(0.55);
+    expect(top).toBeLessThan(0.55);
+  });
+  test("突進が当たったら、敵が落ちる前に、続く技へつなぐ", { timeout: 60000 }, () => {
+    const rams = [["davit.spmelee", "5Z*3"], ["semaphore.spmelee", "5Z*3"], ["ballast.spmelee", "5Z*3"], ["fender.spmelee.fore", "8Z*3"]] as const;
+    const strings = rams.flatMap(([id, script]) => [30, 45, 60].flatMap((dist) => [1, 2, 3, 4].map((seed) => {
+      const r = rig([machineIndex(id.split(".")[0]!), null, machineIndex("halyard"), null], { dist });
+      const mind = new Cpu(0, 4, seed);
+      const words = parse(script);
+      let landed = false;
+      for (let k = 0; k < 160; k++) {
+        const word = mind.think(r.w);
+        landed ||= bySlot(r.w, 0)!.mHits > 0;
+        r.step([landed ? word : (words[k] ?? NEUTRAL), NEUTRAL, NEUTRAL, NEUTRAL]);
+      }
+      return new Set(r.log.flatMap((e) => (e.t === "hit" && e.a === 2 ? [e.s] : []))).size;
+    })));
+    expect(strings.filter((n) => n > 1).length / strings.length).toBeGreaterThan(0.9);
+  });
+  test("撃った弾を捨てずに、弾が出る直前からダッシュを始める", { timeout: 60000 }, () => {
+    const got = { shots: 0, early: 0, lost: 0 };
+    for (let s = 0; s < 12; s++) {
+      const was = [0, 1, 2, 3].map(() => ({ act: null as ActionDef | null, af: 0, parting: 0 }));
+      playMatch(setupOf(300 + s), 4, (w) => was.forEach((p, slot) => {
+        const f = bySlot(w, slot)!;
+        const at = p.act?.spawns ? firesAt(p.act) : -1;
+        if (p.af < at && f.act === p.act && f.af >= at) got.shots++;
+        if (f.parting && !p.parting) got.early++;
+        if (p.act && p.af < at - SYSTEM.input.poise && f.act !== p.act && f.st === ST.dash) got.lost++;
+        Object.assign(p, { act: f.act, af: f.af, parting: f.parting });
+      }));
+    }
+    expect(got.early / got.shots).toBeGreaterThan(0.12);
+    expect(got.lost / got.shots).toBeLessThan(0.02);
+  });
   test("霧は遠くから狙われた時に、綱の機雷は追われたらすぐに出し、針は残っている時だけ引き戻す", { timeout: 60000 }, () => {
-    const uses = (id: string, dist: number, each: (r: Rig) => void, when: (r: Rig) => boolean = () => true): { at: number; since: number }[] => Array.from({ length: 16 }, (_, seed) => {
+    const uses = (id: string, dist: number, each: (r: Rig) => void, when: (r: Rig) => boolean = () => true): number[] => Array.from({ length: 48 }, (_, seed) => {
       const r = rig([machineIndex("halyard"), null, machineIndex(id.split(".")[0]!), machineIndex("kedge")], { dist });
       const mind = new Cpu(2, 4, seed + 1);
       const list = [];
@@ -213,7 +266,7 @@ describe("CPU", () => {
         each(r);
         if (when(r)) last = k;
         r.step([NEUTRAL, NEUTRAL, mind.think(r.w), NEUTRAL]);
-        if (r.w.events.some((e) => e.t === "charge" && e.a === 2 && e.s === id)) list.push({ at: k, since: k - last });
+        if (r.w.events.some((e) => e.t === "charge" && e.a === 2 && e.s === id)) list.push(k - last);
       }
       return list;
     }).flat();
@@ -226,13 +279,14 @@ describe("CPU", () => {
       const v = Math.hypot(dx, dz) > 50 ? speed / Math.hypot(dx, dz) : 0;
       Object.assign(f, { target: 2, vx: dx * v, vz: dz * v, x: f.x + dx * v, z: f.z + dz * v });
     };
-    const mean = (list: { at: number }[]): number => list.reduce((n, q) => n + q.at, 0) / list.length;
-    expect(uses("foghorn.sub", 130, eye(2)).length).toBeGreaterThan(5);
-    expect(uses("foghorn.sub", 130, eye(3)).length).toBeLessThan(3);
-    expect(mean(uses("kedge.sub.a", 130, chase(3)))).toBeLessThan(mean(uses("kedge.sub.a", 130, chase(0))) - 50);
+    const [fogs, idle, nets, spare] = [uses("foghorn.sub", 130, eye(2)), uses("foghorn.sub", 130, eye(3)), uses("kedge.sub.a", 130, chase(3)), uses("kedge.sub.a", 130, chase(0))].map((list) => list.length);
+    expect(fogs).toBeGreaterThan(15);
+    expect(idle).toBeLessThan(8);
+    expect(nets).toBeGreaterThan(24);
+    expect(spare).toBeLessThan(8);
     const pulls = uses("fid.spshot.back", 80, eye(2), (r) => r.w.shots.some((s) => s.spec.relay?.includes("fid.spshot.back")));
     expect(pulls.length).toBeGreaterThan(3);
-    expect(Math.max(...pulls.map((q) => q.since))).toBeLessThan(20);
+    expect(Math.max(...pulls)).toBeLessThan(20);
   });
   test("手で装填する弾倉は、撃ち終わりの硬直から装填を始め、隙を撃つときのほかは途中でやめない", { timeout: 60000 }, () => {
     const crew = ["kedge", "bollard", "kedge", "bollard"];

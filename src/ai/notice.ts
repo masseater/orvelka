@@ -2,7 +2,7 @@ import { type CPU, SYSTEM } from "../tuning.ts";
 import { len2, len3 } from "../sim/math.ts";
 import { type Fighter, type World, aimedAt } from "../sim/state.ts";
 import { PLAYS, spreads, widest } from "./book.ts";
-import { type Foe, type Own, type Shape, type Sight, type Threat, type View, look } from "./eye.ts";
+import { type Foe, type Own, type Shape, type Sight, type Threat, type View, look, volley } from "./eye.ts";
 
 export type Skill = (typeof CPU.levels)[number];
 
@@ -96,8 +96,11 @@ export class Eyes {
   private expect(me: Fighter, f: Foe, { brink }: Skill): Threat | undefined {
     const a = PLAYS.get(f.doing)?.def;
     const s = a?.spawns?.[0];
-    if (!s || (PLACED.has(s.shot.kind) && !(s.shot.run && s.shot.dmg))) return undefined;
+    if (!s) return undefined;
     const told = { id: -9 - f.slot, by: f.slot, source: f.doing, target: me.slot, hold: 0, lunge: 0 };
+    const guns = s.shot.kind === "drone" && f.target === me.slot ? volley(s.shot, f.sf - s.at) : undefined;
+    if (guns) return { ...told, ...guns, kind: "gun", x: me.x, y: me.y, z: me.z, vx: 0, vy: 0, vz: 0, home: 0, since: f.since };
+    if (PLACED.has(s.shot.kind) && !(s.shot.run && s.shot.dmg)) return undefined;
     if (spreads(s.shot)) {
       const past = s.at + s.shot.life - f.sf;
       return past > 0 ? { ...told, kind: "pulse", x: f.x, y: f.y + s.from[1], z: f.z, vx: 0, vy: 0, vz: 0, r: widest(s.shot), home: 0, due: s.at - f.sf, past, since: f.since } : undefined;

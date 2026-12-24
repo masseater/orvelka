@@ -1,8 +1,15 @@
+import { firesAt, gives } from "../sim/cancel.ts";
 import { BTN } from "../sim/input.ts";
 import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, stretchOf, swarms, trunk, type ActionDef, type Aim, type Button, type Lever, type MeleeDef, type MeleeKey, type MoveCard, type MoveKey, type ShotSpec, type Weapon } from "../tuning.ts";
 import { land, prospect, strokeOf } from "./combo.ts";
 
-export interface Play {
+export interface Travel {
+  lead: number;
+  pace: number;
+  skip: number;
+}
+
+export interface Play extends Travel {
   id: string;
   key: MoveKey;
   weapon: Weapon | "branch" | "melee";
@@ -15,8 +22,7 @@ export interface Play {
   lean: Lever | undefined;
   slot: number;
   charged: boolean;
-  lead: number;
-  pace: number;
+  swift: Travel;
   spent: number;
   power: number;
   drops: string[];
@@ -33,6 +39,7 @@ export interface Play {
   round: boolean;
   tough: boolean;
   escort: number;
+  early: number;
 }
 
 export interface Chop {
@@ -56,24 +63,31 @@ const CREEP = 0.1;
 export const spreads = (s: ShotSpec): boolean => s.speed < CREEP && s.grow !== undefined;
 export const widest = (s: ShotSpec): number => s.radius + (s.grow ?? 0) * s.life;
 
-function flight(a: ActionDef): { lead: number; pace: number } {
+function flight(a: ActionDef, limp = false): Travel {
+  const skip = 4;
   const q = a.assist?.[0];
   if (q) {
     const lead = a.start + SYSTEM.assist.come;
     const first = q.spawns?.[0];
-    if (first) return { lead: lead + first.at, pace: first.shot.speed };
-    return q.blow ? { lead: lead + q.blow.start, pace: q.speed! } : { lead, pace: INSTANT };
+    if (first) return { lead: lead + first.at, pace: first.shot.speed, skip };
+    return q.blow ? { lead: lead + q.blow.start, pace: q.speed!, skip } : { lead, pace: INSTANT, skip };
   }
   if (a.dive) {
     const { lift, to } = a.glide ?? HOVER;
-    return { lead: a.dive.from + Math.max(1, Math.round((lift * to / 2 - SYSTEM.melee.tall) / a.dive.sink)), pace: INSTANT };
+    return { lead: a.dive.from + Math.max(1, Math.round((lift * to / 2 - SYSTEM.melee.tall) / a.dive.sink)), pace: INSTANT, skip };
   }
-  if (a.blow) return { lead: a.blow.start, pace: INSTANT };
+  if (a.blow) return limp && a.glide?.toward === "enemy" ? { lead: a.blow.start, pace: a.glide.speed, skip: a.blow.reach + a.glide.speed * (a.blow.start - a.glide.from) } : { lead: a.blow.start, pace: INSTANT, skip };
   const s = a.spawns?.[0];
-  if (!s) return { lead: a.start, pace: INSTANT };
-  if (s.over) return { lead: s.at + (s.over - SYSTEM.body.center) / s.shot.speed, pace: INSTANT };
-  if (s.shot.kind === "lob") return { lead: s.at + SYSTEM.shot.loft, pace: INSTANT };
-  return { lead: s.at, pace: Math.max(CREEP, spreads(s.shot) ? s.shot.grow! : s.shot.speed) };
+  if (!s) return { lead: a.start, pace: INSTANT, skip };
+  if (s.over) return { lead: s.at + (s.over - SYSTEM.body.center) / s.shot.speed, pace: INSTANT, skip };
+  const { kind, phases, child, relay, seek = 0, delay = 0, speed, grow } = s.shot;
+  if (kind === "lob") return { lead: s.at + SYSTEM.shot.loft, pace: INSTANT, skip };
+  if (phases?.some((p) => p.seek)) return { lead: s.at + (limp ? 0 : phases.at(-1)!.from), pace: phases.at(-1)!.speed, skip };
+  if (kind === "drone" && child?.dmg && !relay) {
+    const due = limp ? Math.min(delay, SYSTEM.shot.drone.eager) : delay;
+    return { lead: s.at + due + seek / child.speed, pace: child.speed, skip: seek + speed * due };
+  }
+  return { lead: s.at, pace: Math.max(CREEP, spreads(s.shot) ? grow! : speed), skip };
 }
 
 function spentAt(a: ActionDef): number {
@@ -106,6 +120,8 @@ const stays = (a: ActionDef): boolean => a.spawns?.some((s) => ["drone", "fog", 
 
 const escort = ({ glide: g }: ActionDef): number => (g?.toward === "ally" ? (g.to - g.from) * g.speed : INSTANT);
 
+const early = (a: ActionDef): number => (!a.loop && gives(a) && spentAt(a) === firesAt(a) + 1 ? SYSTEM.input.poise : 0);
+
 const round = (a: ActionDef): boolean => a.counter !== undefined || a.barrier?.around === true || (a.blow?.arc ?? 0) >= ROUND || a.spawns?.some((s) => s.shot.speed < CREEP) === true;
 
 const tough = (a: ActionDef): boolean => a.armor !== undefined && a.armor.to >= flight(a).lead;
@@ -120,8 +136,8 @@ export const PLAYS: ReadonlyMap<string, Play> = new Map([...CARDS.values()].flat
   return [[c.id, {
     id: c.id, key: c.key as MoveKey, weapon: c.weapon, def, aim: def.use?.for ?? "punish", near: def.use?.at[0] ?? 0, far: def.use?.at[1] ?? 999, weight: def.use?.weight ?? 0,
     btn: BUTTONS[c.weapon === "branch" ? c.forks[0]!.press : c.weapon], lean: c.lever ?? c.forks[0]?.lever ?? (c.weapon === "melee" && !c.fly ? "back" : undefined), slot: c.slot, charged: c.weapon === "chargeShot" || c.weapon === "chargeMelee",
-    ...flight(def), spent: spentAt(def), power: powerOf(def), drops: [...new Set(drops)], links, over: over(def), stays: stays(def),
-    nose: def.spawns?.[0]?.nose ?? Math.PI, relayed: RELAYS.has(c.id), recall: RELAYS.has(c.id) && (def.use?.for === "setup" || def.use?.for === "power") && !powerOf(def), worn: wornOf(def), towed: def.spawns?.some((s) => s.shot.rope) === true, hollow: RELAYS.has(c.id) && empty(def), toss: tossOf(def), round: round(def), tough: tough(def), escort: escort(def),
+    ...flight(def), swift: flight(def, true), spent: spentAt(def), power: powerOf(def), drops: [...new Set(drops)], links, over: over(def), stays: stays(def),
+    nose: def.spawns?.[0]?.nose ?? Math.PI, relayed: RELAYS.has(c.id), recall: RELAYS.has(c.id) && (def.use?.for === "setup" || def.use?.for === "power") && !powerOf(def), worn: wornOf(def), towed: def.spawns?.some((s) => s.shot.rope) === true, hollow: RELAYS.has(c.id) && empty(def), toss: tossOf(def), round: round(def), tough: tough(def), escort: escort(def), early: early(def),
   }]];
 }));
 
@@ -130,7 +146,7 @@ export const BOOK: readonly (readonly (readonly Play[])[])[] = MACHINES.map((m, 
   [...CARDS.values()].filter((c) => c.machine === machine && !c.fly && listed(c) && (c.mode < 0 || c.mode === mode)).map((c) => PLAYS.get(c.id)!)));
 export const WINGS: readonly (readonly Play[])[] = MACHINES.map((_, machine) => [...CARDS.values()].filter((c) => c.machine === machine && c.fly && listed(c)).map((c) => PLAYS.get(c.id)!));
 
-const LEVER: Record<MeleeKey, [0 | 1, -1 | 0 | 1]> = { n: [0, 0], f: [0, 1], s: [1, 0], b: [0, -1], d: [0, 1] };
+export const LEVER: Record<MeleeKey, [0 | 1, -1 | 0 | 1]> = { n: [0, 0], f: [0, 1], s: [1, 0], b: [0, -1], d: [0, 1] };
 const CALM = 1e6;
 const FRESH = { corr: 0, down: 0, taken: 0, hp: CALM, at: 0, gain: 0 };
 export const CHOPS: readonly (readonly Chop[])[] = MACHINES.map((m, machine) => ([...Object.entries(m.melee), ["fly", m.morph?.arms.melee]] as [Chop["key"], ActionDef | MeleeDef | undefined][]).flatMap(([key, d]) => {
