@@ -10,6 +10,7 @@ export const leanOf = (x: number, y: number): Lever | undefined => (x !== 0 ? "s
 
 export const firesAt = (a: ActionDef): number => a.spawns?.[0]?.at ?? a.start;
 const lastAt = (a: ActionDef): number => (a.spawns ?? []).reduce((n, s) => Math.max(n, s.at), a.start);
+export const crashes = (a: ActionDef): boolean => a.blow !== undefined && !a.spawns;
 export const gives = (a: ActionDef): boolean => !a.blow && !a.dive && (a.spawns ? a.spawns[0]!.shot.kind !== "laser" : (a.assist ?? a.mode ?? a.aid) !== undefined);
 export const poised = ({ act: a, af, rounds }: Fighter): boolean => a !== null && !rounds && af < firesAt(a) && af >= firesAt(a) - SYSTEM.input.poise && gives(a);
 export const emptied = (a: ActionDef, af: number): boolean => af > Math.max(lastAt(a), a.glide?.to ?? 0, a.blow ? a.blow.start + a.blow.active : 0);
@@ -22,6 +23,8 @@ export function beat(f: Fighter): { at: number; link: number; past: number; end:
   return { at, link: Math.min(past, at + Math.min(s.active, SYSTEM.melee.link)), past, end: Math.round(s.total * tempo) };
 }
 
+const closing = (f: Fighter): boolean => f.mStage === meleeOf(f)!.stages.length - 1;
+
 function reached(f: Fighter, when: When): boolean {
   if (when === "start") return true;
   if (when === "never") return false;
@@ -29,11 +32,11 @@ function reached(f: Fighter, when: When): boolean {
     if (f.mPhase !== 1) return false;
     const b = beat(f);
     if (when === "hit") return f.mHits > 0 && f.af >= b.link;
-    if (when === "last") return f.mStage === meleeOf(f)!.stages.length - 1 && f.af >= b.past;
+    if (when === "last") return f.mHits > 0 && closing(f) && f.af >= b.past;
     return f.af >= (when === "fire" ? b.at : when);
   }
   if (!f.act) return true;
-  if (when === "hit") return f.mHits > 0;
+  if (when === "hit" || (when === "last" && crashes(f.act))) return f.mHits > 0;
   return f.af >= (when === "fire" ? firesAt(f.act) : when === "last" ? lastAt(f.act) : when);
 }
 
@@ -53,7 +56,7 @@ function routed(f: Fighter, to: MoveKey | Escape, holds: (when: When) => boolean
   return some;
 }
 export const routeOpen = (f: Fighter, to: MoveKey | Escape): boolean => routed(f, to, (when) => reached(f, when));
-export const routeLive = (f: Fighter, to: MoveKey | Escape): boolean => routed(f, to, (when) => when !== "hit" || !missed(f));
+export const routeLive = (f: Fighter, to: MoveKey | Escape): boolean => routed(f, to, (when) => (when !== "hit" && when !== "last") || (!missed(f) && (when === "hit" || closing(f))));
 
 export function burstOpen(f: Fighter, press: string): boolean {
   const b = burstOf(f);

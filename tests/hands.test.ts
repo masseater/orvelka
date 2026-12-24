@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BTN, NEUTRAL, packPad } from "../src/sim/input.ts";
 import { resolveHits } from "../src/sim/resolve.ts";
 import { lockOn } from "../src/sim/shots.ts";
-import { ST, type Fighter, type World, isReacting } from "../src/sim/state.ts";
+import { ST, type Fighter, type World, isReacting, meleeOf } from "../src/sim/state.ts";
 import { type ActionDef, CARDS, MACHINES, type MoveCard, SYSTEM, derived, isMelee, machineIndex, meleeBy } from "../src/tuning.ts";
 import { blowOn, parse, ready, rig, struck } from "./drive.ts";
 import { type Aid, Hand, PLAYS, act, armsOf, either, openings, slackOf, suits, type Play, type Tale } from "./hands.ts";
@@ -53,6 +53,45 @@ describe("武装のあとの続き", () => {
   });
   it.each(CREW)("%s: 2機とも宙にいても、落ちるまで主射が続く", (_, i) => {
     expect(broken(follow(i, aloft))).toEqual([]);
+  });
+});
+
+describe("格闘のあとの武装", () => {
+  const GUNS = [["射撃", BTN.shot, "main"], ["サブ射撃", BTN.sub, "sub"], ["特殊射撃", BTN.spShot, "spShot"], ["特殊格闘", BTN.spMelee, "spMelee"]] as const;
+  const WAIT = 90;
+  const strings = (i: number) => (["n", "s", "f", "b", "d"] as const).filter((key) => isMelee(MACHINES[i]!.melee[key])).flatMap((key) => meleeBy(i, key).stages.map((_, stage) => [key, stage] as const));
+  const slashed = (i: number, [key, stage]: ReturnType<typeof strings>[number], late: number, high = 0): Hand | null => {
+    const h = new Hand(i, late, key === "d" ? 90 : 24, 0, { high });
+    if (key === "d") {
+      h.dash();
+      h.close(key);
+    }
+    return h.finish(key, stage) ? h : null;
+  };
+  const lates = [0, BRISK, SIGHT];
+  it.each(CREW)("%s: どの格闘のどの段が当たっても、そのまま射撃を連打すれば、落ちるまで続く", (_, i) => {
+    const short = [0, ALOFT.high].flatMap((high) => strings(i).flatMap((from) => lates.map((late) => {
+      const h = slashed(i, from, late, high);
+      h?.mash(BTN.shot);
+      return [high, from, late, h?.tale()] as const;
+    }))).filter(([, , , t]) => t?.end !== "強制ダウン" && !t?.landed);
+    expect(short.map(([high, [key, stage], late, t]) => `高さ ${high}m、${key} の${stage + 1}段目、遅れ ${late}F: ${t ? told(t) : "当たらない"}`)).toEqual([]);
+  });
+  it.each(CREW)("%s: どの格闘のどの段のあとでも、武装を1回だけ押せば、消えずに出る", (_, i) => {
+    const comes = (h: Hand, weapon: string): boolean => {
+      for (let k = 0; k < WAIT; k++) {
+        const c = CARDS.get(h.me.act?.id ?? meleeOf(h.me)?.id ?? "");
+        if (c && (c.weapon === weapon || c.forks.some((b) => b.press === weapon))) return true;
+        h.tick();
+      }
+      return false;
+    };
+    const lost = strings(i).flatMap((from) => lates.flatMap((late) => GUNS.filter(([, btn, weapon]) => {
+      const h = slashed(i, from, late)!;
+      h.tap(btn);
+      return !comes(h, weapon);
+    }).map(([name]) => `${from[0]} の${from[1] + 1}段目から ${late}F 後の${name}`)));
+    expect(lost).toEqual([]);
   });
 });
 

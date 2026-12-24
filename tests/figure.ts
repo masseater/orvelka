@@ -37,9 +37,10 @@ function drawn(links: readonly Link[], f: Fighter, def: ActionDef | MeleeDef): s
   const swing = isMelee(def) ? beat(f) : null;
   const reached = ({ when, until, fork }: Link): boolean => {
     if (f.af > until || (fork && !forksNow(f).some((b) => b.to.id === fork.to.id))) return false;
-    if (when === "start" || when === "hit") return when === "start" || f.mHits > 0;
+    if (when === "start") return true;
+    if (when === "hit") return f.mHits > 0;
+    if (when === "last" && opensAt(def, when) === Infinity) return f.mHits > 0 && (!swing || (f.mStage === (def as MeleeDef).stages.length - 1 && f.af >= swing.past));
     if (!swing) return f.af >= opensAt(def, when);
-    if (when === "last") return f.mStage === (def as MeleeDef).stages.length - 1 && f.af >= swing.past;
     return f.af >= (when === "fire" ? swing.at : Number(when));
   };
   return [...new Set(links.filter(reached).flatMap((l) => (l.fork ? [l.fork.to.id] : l.exit === "leave" ? [l.to] : (l.to === "melee" ? TURNS : l.into.map((c) => c.key)).filter((k) => atHand(f).has(k) && turns(f, k)))))].sort();

@@ -471,9 +471,15 @@ function plan(f: Fighter, next: number): void {
   noCmd(f);
 }
 
-function wait(f: Fighter): void {
-  f.input.cmdAge = 0;
+const keepPress = (f: Fighter): void => void (f.input.cmdAge = 0);
+
+function insteadOfNextStage(f: Fighter): void {
+  keepPress(f);
   f.next = 0;
+}
+
+function afterNextStage(f: Fighter): void {
+  if (!missed(f) && !meleeOf(f)!.auto) keepPress(f);
 }
 
 const slipped = (f: Fighter, a: ActionDef): boolean => !f.rounds && (f.mk ? f.sf : f.af) <= SYSTEM.input.chord && joined(f.input, CARDS.get(a.id)!.weapon as Weapon);
@@ -570,7 +576,7 @@ function command(w: World, f: Fighter): void {
       if (f.mStage + 1 < meleeOf(f)!.stages.length) plan(f, CHAIN);
       return;
     }
-    if (busy && (still || !canCancel(f, cmd, to))) return f.mk && !missed(f) ? wait(f) : undefined;
+    if (busy && (still || !canCancel(f, cmd, to))) return f.mk && !missed(f) ? insteadOfNextStage(f) : undefined;
     noCmd(f);
     startMelee(w, f, busy ? LINK.route : LINK.none);
     return;
@@ -583,7 +589,7 @@ function command(w: World, f: Fighter): void {
   const slip = busy && !cut && slipped(f, a);
   const to = CARDS.get(a.id)!.key as MoveKey;
   const open = !busy || slip || (cut ? cutOpen(f, a) : canCancel(f, cmd, to));
-  if (!open && !cut && f.mk && !fixed(f) && routeLive(f, to)) return wait(f);
+  if (!open && !cut && f.mk && !fixed(f)) return routeLive(f, to) ? insteadOfNextStage(f) : afterNextStage(f);
   if (!open && !(spent && f.act && ammoSlot(f.act) === ammoSlot(a) && emptied(f.act, f.af))) return;
   if (spent) {
     noCmd(f);

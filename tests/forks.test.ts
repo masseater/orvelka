@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ST, bySlot, type Fighter } from "../src/sim/state.ts";
-import { forkLive, forkOpen, moveKey } from "../src/sim/cancel.ts";
+import { beat, forkLive, forkOpen, moveKey, routeOpen } from "../src/sim/cancel.ts";
 import { CARDS, MACHINES, SYSTEM, forksOf, machineIndex, type Fork, type MeleeDef, type MoveCard } from "../src/tuning.ts";
 import { type Rig, press, ready, rig } from "./drive.ts";
 
@@ -195,5 +195,36 @@ describe("格闘から別の格闘へのつなぎ", () => {
     };
     expect(Math.abs(side(4))).toBeGreaterThan(6);
     expect(side(4) + side(6)).toBeCloseTo(0, 6);
+  });
+});
+
+describe("格闘から武装へのつなぎ", () => {
+  const H = id("halyard");
+  const GUNS = ["main", "sub", "spShot", "spMelee"] as const;
+  const open = (stage: number, hits: number, ripe = true): boolean[] => {
+    const r = rig([H, null, id("fid"), null], { dist: NEAR });
+    const f = at(r, 0);
+    r.play(["5B"]);
+    until(r, () => f.mPhase === 1);
+    Object.assign(f, { mStage: stage, mHits: hits });
+    f.af = beat(f).past - (ripe ? 0 : 1);
+    return GUNS.map((k) => routeOpen(f, k));
+  };
+  test("締めが当たって斬り終えたら、どの武装へも移れる。空振りからは移れない", () => {
+    expect([open(2, 1), open(2, 0)]).toEqual([[true, true, true, true], [false, false, false, false]]);
+    expect(open(2, 1, false).slice(0, 3)).toEqual([false, false, false]);
+    expect(open(1, 1)).toEqual([false, false, false, true]);
+  });
+  test("途中の段のあとに1回だけ押した武装は、隙が解けたら出る。空振りからは出ない", () => {
+    expect(swing(H, "5B 5*20 S 5*90").keys).toEqual(["melee.n", "sub"]);
+    expect(swing(H, "5B 5*20 S 5*90", AFAR).keys).toEqual(["melee.n"]);
+  });
+  test("格闘、格闘、武装と先に押しておけば、押した順に出る", () => {
+    const { keys, hits } = swing(H, "5B 5*2 5B 5*2 S 5*90");
+    expect(keys).toEqual(["melee.n", "sub"]);
+    expect(hits.slice(0, 3)).toEqual(["halyard.n", "halyard.n", "halyard.sub"]);
+  });
+  test("自動で続く派生の途中に押した武装は、締めまで待たずに捨てる", () => {
+    expect(swing(H, "5B 5*2 8B 5*30 S 5*150").keys).toEqual(["melee.n", "melee.rush"]);
   });
 });

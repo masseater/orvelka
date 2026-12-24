@@ -99,7 +99,7 @@ describe("新しい機体", () => {
 
   it("どの格闘からも出る技は1回だけ書き、終わるまで動けない格闘は数えない", () => {
     const { shared, kins } = kinsOf(i);
-    expect(shared.map((l) => l.to)).toEqual(["spMelee", "melee"]);
+    expect(shared.map((l) => l.to)).toEqual(["main", "sub", "spShot", "spMelee", "melee"]);
     expect(kins.map((k) => k.strings.map((a) => a.key))).toEqual([["melee.n"], ["melee.f"], ["melee.s"], ["melee.b"], ["melee.d"], ["melee.rush"], ["melee.lift"]]);
   });
 

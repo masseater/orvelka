@@ -201,7 +201,7 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
     ...Object.entries(arms).flatMap(([k, told]) => Object.values(shapesOf<Bag>(told)).flatMap((o) => [[k, o] as const, ...LEVERS.map((way) => [`${k}.${way}`, o[way]] as const)])),
   ].flatMap(([k, o]) => (once(o) ? [k] : []));
   const lone = [...new Set(blows)].flatMap((k): Route[] => {
-    const key = keyOf(k), known = (to: string): boolean => table.some(([from, , list, form]) => form === undefined && (from === key || from === trunk(key)) && (list as readonly string[]).includes(to)) ||
+    const key = keyOf(k), known = (to: string): boolean => table.some(([from, when, list, form]) => form === undefined && when !== "last" && (from === key || from === trunk(key)) && (list as readonly string[]).includes(to)) ||
       Object.values(forks).some((b) => b["press"] === to && [b, ...(b["also"] ?? [])].some((q: Bag) => q["from"]?.includes(k)));
     const barred = routes.flatMap(([from, when, to]) => (when === "never" && [k, trunk(key)].includes(from) ? to.map(keyOf) : [])), open = SWINGS.map(keyOf).filter((q) => !barred.includes(q));
     const to = LONE[1].filter((q) => !known(q)).flatMap((q) => (q === "melee" && open.length < SWINGS.length ? open : [q]));

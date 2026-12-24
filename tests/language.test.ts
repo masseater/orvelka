@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { DEG } from "../src/sim/math.ts";
 import { machine } from "../src/tuning/language/build.ts";
 import { type Sheet, problemsOf } from "../src/tuning/language/check.ts";
-import type { Kind } from "../src/tuning/language/kinds.ts";
+import { KIND, type Kind } from "../src/tuning/language/kinds.ts";
 import { nodes } from "../src/tuning/language/schema.ts";
 import halyardRules from "../src/tuning/machines/halyard/rules.ts";
 import halyardStrings from "../src/tuning/machines/halyard/strings.ts";
@@ -87,12 +87,19 @@ describe("つなぎの書き方", () => {
     expect(common).toContain("spMelee fire main");
   });
   test("格闘へのつなぎと、格闘からのつなぎは、種別で決まる", () => {
-    const blades = (kind: Kind): string[] => linked([], kind).filter((k) => k.includes("melee") && !/^melee\.\w+ hit/.test(k));
+    const blades = (kind: Kind): string[] => linked([], kind).filter((k) => k.includes("melee") && !k.includes(" last ") && !/^melee\.\w+ hit/.test(k));
     expect(blades("melee")).toEqual(["main fire melee", "sub fire melee", "spShot fire melee", "chargeShot fire melee", "melee hit melee", "melee hit spMelee"]);
     expect(blades("duelist")).toEqual(["main fire melee", "sub fire melee", "melee hit melee", "melee hit spMelee"]);
     expect(blades("allround")).toEqual(["main fire melee.b", "melee hit melee.b", "melee hit spMelee"]);
     expect(blades("gunner")).toEqual(["main fire melee.b"]);
     expect(blades("artillery")).toEqual(["melee hit main", "melee hit sub", "melee hit spShot", "melee hit spMelee"]);
+  });
+  test("どの種別も、格闘の締めが当たれば、どの武装へも続く。never で外れる", () => {
+    const ends = (kind: Kind, routes: Parameters<typeof linked>[0] = []): string[] => linked(routes, kind).filter((k) => k.startsWith("melee last"));
+    const all = ["main", "sub", "spShot", "spMelee"].map((k) => `melee last ${k}`);
+    const kinds = Object.keys(KIND) as Kind[];
+    expect(kinds.map((kind) => ends(kind))).toEqual(kinds.map(() => all));
+    expect(ends("melee", [["melee", "never", ["sub"]]])).toEqual(all.filter((k) => !k.endsWith("sub")));
   });
   test("後格闘へのつなぎは、never で外れ、格闘の全部へつなげば重ねて書かない", () => {
     expect(linked([["main", "never", ["b"]]])).not.toContain("main fire melee.b");

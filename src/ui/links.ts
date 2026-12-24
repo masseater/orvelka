@@ -1,4 +1,4 @@
-import { firesAt } from "../sim/cancel.ts";
+import { crashes, firesAt } from "../sim/cancel.ts";
 import { type Fighter, meleeOf } from "../sim/state.ts";
 import { type ActionDef, type Branch, CARDS, type CutKey, type Cuts, type Escape, type Fork, MACHINES, type MeleeDef, type MoveCard, type MoveKey, SHAPED, SYSTEM, type When, derived, forksOf, formAfter, isMelee, trunk, turnsOf } from "../tuning.ts";
 
@@ -49,6 +49,7 @@ export function opensAt(def: ActionDef | MeleeDef, when: When): number {
   if (typeof when === "number") return when;
   if (when === "hit" || when === "never") return Infinity;
   if (isMelee(def)) return when === "fire" ? def.stages[0]!.start : Infinity;
+  if (when === "last" && crashes(def)) return Infinity;
   return when === "fire" ? firesAt(def) : Math.max(def.start, ...(def.spawns ?? []).map((s) => s.at));
 }
 
@@ -65,7 +66,7 @@ function spanOf(def: ActionDef | MeleeDef, when: When, mode: number, only: numbe
 
 function covers(def: ActionDef | MeleeDef, a: Span, b: Span): boolean {
   const at = opensAt(def, b.when);
-  return a.until >= b.until && (a.when === b.when || opensAt(def, a.when) <= (at === Infinity ? opensAt(def, "fire") : at));
+  return a.until >= b.until && (a.when === b.when || (a.when === "hit" && at === Infinity) || opensAt(def, a.when) <= (at === Infinity ? opensAt(def, "fire") : at));
 }
 
 function linksAt(c: MoveCard, mode: number): Link[] {

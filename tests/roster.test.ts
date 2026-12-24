@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { hasMech } from "../src/mech/index.ts";
 import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, finishes, forksOf, isMelee, machineIndex, trunk, unitsOf, variantsOf, type ActionDef, type Branch, type MoveCard, type MoveKey } from "../src/tuning.ts";
+import { crashes } from "../src/sim/cancel.ts";
 import { rebound } from "../src/sim/fighter.ts";
 import { ST, type Fighter, type SimEvent } from "../src/sim/state.ts";
 import { type Rig, close, opensAt, press, ready, rig, runway } from "./drive.ts";
@@ -153,7 +154,7 @@ describe("キャンセル表のとおりに動く", () => {
     return r.log.some((e) => e.t === "cancel" && e.s === to.id) ? "out" : "held";
   };
   test.each(rows.map(([c, when, k, mode]) => [`${c.id} > ${k}`, c, when, k, mode] as const))("%s", (_, c, when, k, mode) => {
-    const hit = when === "hit";
+    const hit = when === "hit" || (when === "last" && crashes(act(c)));
     expect((hit ? [16, 60] : [undefined]).map((dist) => run(c, k as MoveKey, mode, opensAt(when, c) + 1, hit, dist))).toContain("out");
   });
   test("跳び上がって斬る後格闘は、どの機体のどの形態でも、主射を撃ってから続けられる", () => {

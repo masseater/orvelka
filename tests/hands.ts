@@ -203,18 +203,19 @@ export class Hand {
     const press = [btn, (x * this.way) as Way, y] as const;
     for (let i = 0; i < FRENZY && !this.over; i++) this.tick(...(i % BEAT < TAP ? press : ([] as const)));
   }
-  finish(key: string): boolean {
-    const more = meleeBy(this.me.machine, key).stages.length > 1;
+  finish(key: string, upto = Infinity): boolean {
+    const end = meleeBy(this.me.machine, key).stages.length - 1;
+    const last = Math.min(upto, end);
     this.strike(key);
     for (let i = TAP, idle = TAP; i < 400 && !this.over && idle <= 12; i++) {
       idle = this.me.mk ? 0 : idle + 1;
       const d = this.me.mk === key ? meleeOf(this.me) : null;
       const s = d?.stages[this.me.mStage];
-      if (d && s && this.me.mStage === d.stages.length - 1 && this.me.mHits >= (s.hits ?? 1)) {
+      if (d && s && this.me.mStage === last && this.me.mHits >= (s.hits ?? 1)) {
         this.rest(this.late);
         return !this.over;
       }
-      this.tick(more && i % BEAT < TAP ? BTN.melee : 0);
+      this.tick(end && i % BEAT < TAP ? BTN.melee : 0);
     }
     return false;
   }

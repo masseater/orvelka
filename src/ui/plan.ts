@@ -115,8 +115,9 @@ export function termsOf(machine: number, a: Arm, link: Link): string {
   ].filter(Boolean).join(" ");
 }
 
-function chipOf(machine: number, a: Arm, link: Link): Chip {
-  const [terms, text] = [termsOf(machine, a, link), !link.fork && link.to === "melee" && a.cards[0]!.weapon === "melee" ? "別の格闘" : pressOf(link)];
+const callsOf = (a: Arm, link: Link): string => (!link.fork && link.to === "melee" && a.cards[0]!.weapon === "melee" ? "別の格闘" : pressOf(link));
+function chipOf(machine: number, a: Arm, link: Link, text = callsOf(a, link)): Chip {
+  const terms = termsOf(machine, a, link);
   return { link, terms, text, x: 0, y: 0, w: (wide(terms) + (terms ? 0.4 : 0) + wide(text)) * SIZE.code + 14, k: 1 };
 }
 
@@ -128,7 +129,7 @@ const fit = (room: number, size: (k: number) => number): number => SHRINK.find((
 const sized = (list: readonly Chip[], k: number): Chip[] => list.map((c) => ({ ...c, k, w: c.w * k }));
 const late = (l: Link): string => (typeof l.when === "number" ? `${l.when}Fから` : l.when === "hit" ? "当てて" : "");
 const shotAt = (l: Link): string => (l.when === "last" ? "撃ち切って" : late(l));
-const swungAt = (l: Link): string => (l.when === "start" ? "出してすぐ" : l.when === "fire" ? "振ってから" : l.when === "last" ? "振り切って" : late(l));
+const swungAt = (l: Link): string => (l.when === "start" ? "出してすぐ" : l.when === "fire" ? "振ってから" : l.when === "last" ? "締めで" : late(l));
 
 function lay(list: readonly Chip[], left: number, y: number): Chip[] {
   let x = left;
@@ -288,15 +289,23 @@ function named({ def, key, fork }: Pick<Arm, "key" | "fork"> & { def: ActionDef 
   return lean ? `${strong(lean)} ${label}` : label;
 }
 
+const GUNS: readonly string[] = ["main", "sub", "spShot", "spMelee"];
+const ripens = ({ when }: Link): number => (when === "start" ? 0 : when === "hit" ? 2 : when === "last" ? 3 : 1);
+
 function enterOf(machine: number, room: number): Line[] {
   const { kins, shared } = kinsOf(machine);
   let said = "";
   const follow = (names: readonly Word[], a: Arm, links: readonly Link[]): Line[] => {
     const chips: Piece[] = [];
-    for (const [text, group] of Map.groupBy(links, swungAt)) {
+    const open = new Set<string>();
+    for (const [text, group] of Map.groupBy(links.toSorted((p, q) => ripens(p) - ripens(q)), swungAt)) {
       if (text !== said) chips.push(word(text));
       said = text;
-      chips.push(...group.map((l) => chipOf(machine, a, l.exit === "enter" ? { ...l, exit: null } : l)));
+      const guns = group.filter((l) => GUNS.includes(l.to));
+      guns.forEach((l) => open.add(l.to));
+      const all = guns.length > 1 && open.size === GUNS.length;
+      if (all) chips.push(chipOf(machine, a, { ...guns[0]!, into: guns.flatMap((l) => l.into) }, "全武装"));
+      chips.push(...(all ? group.filter((l) => !guns.includes(l)) : group).map((l) => chipOf(machine, a, l.exit === "enter" ? { ...l, exit: null } : l)));
     }
     const one = wrap([...names, ...chips], room);
     return one.length < 2 ? one : [...wrap(names, room), ...wrap(chips, room, isChip(chips[0]) || !chips[0] ? 0 : step(chips[0]))];
