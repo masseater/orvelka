@@ -272,6 +272,25 @@ describe("動けない敵への狙い", () => {
       return !r.log.some((e) => e.t === "hit" && e.a === foe.slot);
     })).toEqual([]);
   });
+  const SLASHES = [["斬り飛ばされた", "knock", { push: 2, lift: 1.4, pin: 52 }], ["叩きつけられて跳ね返る", "bounce", { push: 0.9, lift: -1.2 }]] as const;
+  it.each(CREW.flatMap(([name, i]) => SLASHES.map(([how, hit, blow]) => [name, how, i, hit, blow] as const)))("%s: 主射が出る直前に、相方の格闘で%s敵にも、主射が当たる", (_, __, i, hit, blow) => {
+    const keys = parse("5*10 5A*4");
+    const shoot = (dist: number, slashedAt = -1, side = 0) => {
+      const r = rig([i, 0, 0, null], { dist });
+      const [me, mate, foe] = r.w.fighters as [Fighter, Fighter, Fighter];
+      me.target = foe.slot;
+      for (let t = 0; t < 100; t++) {
+        if (t === slashedAt) struck(r.w, foe, mate, hit, side, 0, true, 6, { ...blow, heavy: true });
+        r.step([keys[t] ?? NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
+      }
+      return { fired: r.log.find((e) => e.t === "shoot")!.f, hits: r.log.some((e) => e.t === "hit" && e.b === me.slot) };
+    };
+    const missed = [50, 80].flatMap((dist) => {
+      const { fired } = shoot(dist);
+      return [1, 5, 9].flatMap((before) => [-1, 1].map((side) => [dist, before, side] as const)).filter(([, before, side]) => !shoot(dist, fired - before, side).hits);
+    });
+    expect(missed.map(([dist, before, side]) => `${dist}m、撃つ ${before}F 前に${side < 0 ? "左" : "右"}へ`)).toEqual([]);
+  });
   it("真上へ浮いた敵からは照準が外れない。動ける敵なら、真上へ抜けて外せる", () => {
     const r = rig([0, null, 0, null], { dist: 10 });
     const [me, foe] = [r.w.fighters[0]!, r.w.fighters[1]!];

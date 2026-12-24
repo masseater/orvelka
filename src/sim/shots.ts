@@ -211,7 +211,7 @@ const limpOf = (w: World, g: Goal): Fighter | undefined => {
 const preyOf = (t: Fighter): Prey => ({ x: t.x, y: t.y, z: t.z, heart: heartOf(t) });
 
 export function drop(w: World, t: Fighter, frames: number): Prey {
-  const at = flung(t, frames);
+  const at = flung(w.stage, t, frames);
   const floor = groundAt(w.stage, at.x, at.z, t.y);
   return { ...at, y: Math.max(at.y, floor), heart: t.st === ST.knock && at.y <= floor ? SYSTEM.body.lying : heartOf(t) };
 }

@@ -1,4 +1,5 @@
 import { SYSTEM } from "../tuning.ts";
+import { type Stage, groundAt } from "./stage.ts";
 import { ST, type Fighter } from "./state.ts";
 
 const { react: R, sink: S, drag: D } = SYSTEM;
@@ -24,14 +25,30 @@ export function flail(f: Fighter, v: Speed = f, ahead = 0): void {
 
 export const limp = (f: Pick<Fighter, "st">): boolean => f.st === ST.knock || f.st === ST.stagger || f.st === ST.stun;
 
-export function flung(f: Fighter, frames: number): { x: number; y: number; z: number } {
+export function flung(stage: Stage, f: Fighter, frames: number): { x: number; y: number; z: number } {
   const v = { vx: f.vx, vy: f.vy, vz: f.vz };
   let { x, y, z } = f;
-  for (let n = 1; n <= frames; n++) {
-    flail(f, v, n);
+  let floor = groundAt(stage, x, z, y);
+  let bounces = f.hard === 2 && !f.yellow;
+  let aloft = !f.grounded;
+  let lying = false;
+  for (let n = 1; n <= frames - f.stop; n++) {
+    if (lying) {
+      v.vx *= D.down;
+      v.vz *= D.down;
+    } else flail(f, v, n);
     x += v.vx;
-    y += v.vy;
     z += v.vz;
+    if (!aloft) continue;
+    y += v.vy;
+    if (v.vy > 0 || y > floor) continue;
+    floor = groundAt(stage, x, z, y - v.vy);
+    if (y > floor) continue;
+    y = floor;
+    v.vy = R.bounce;
+    aloft = bounces;
+    lying = !bounces && f.st === ST.knock;
+    bounces = false;
   }
   return { x, y, z };
 }
