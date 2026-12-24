@@ -278,6 +278,18 @@ node tools/strings.mjs fender
 - 場面の種類と順番は [script.ts](../src/film/script.ts)、長さと曲の合わせ方は [edit.ts](../src/film/edit.ts)、カメラは [lens.ts](../src/film/lens.ts)、字幕は [plates.ts](../src/film/plates.ts) が決める
 - 場面が作れなくなると、[film.test.ts](../tests/film.test.ts) が止める。見た目は `--sheet 60` で1秒ごとの絵を1枚に並べて確かめる
 
+撮り方は次の指定で変える。`--commit` と `--run` のほかは、`?film=fid&only=combo&game` のように URL にも付けられる。
+
+| 指定 | 働き |
+| --- | --- |
+| `--only combo` | その種類の場面だけを撮る。種類は `enter`、`face`、`arm`、`craft`、`branch`、`combo`、`super`、`win`。`fid.sub` のような技の ID なら、その技の場面だけ。`,` で並べてよい |
+| `--game` | 対戦中のカメラと画面で撮る |
+| `--foe kedge`、`--stage saltpan`、`--tune mirage` | 相手、ステージ、曲を選ぶ |
+| `--fps 30` | 1秒のコマ数。初めは60 |
+| `--sheet 60` | 動画の代わりに、60コマごとの絵を1枚に並べる |
+| `--commit <コミット>` | main の最新でなく、その版を撮る。`--cloud` のときだけ |
+| `--run <番号>` | 途中で切れた `--cloud` の待ちを、続きから受け取る。番号は Actions の URL の末尾 |
+
 ## CPU が技を選ぶ手がかり
 
 射撃と特殊の技には `use` を書く。CPU はこの1行だけを読んで、いつ出すかを決める。機体ごとの手順は書かない。

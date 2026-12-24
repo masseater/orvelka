@@ -6,6 +6,7 @@ import { Sound } from "../audio/sound.ts";
 import { fileOf } from "../files.ts";
 import { STAGES } from "../sim/stage.ts";
 import { MACHINES, machineIndex } from "../tuning.ts";
+import { fatal } from "../ui/fatal.ts";
 import { dice } from "../view/dice.ts";
 import { FPS, type Score, cueIn } from "./edit.ts";
 import { blend } from "./mix.ts";
@@ -21,7 +22,7 @@ const q = new URLSearchParams(location.search);
 const pick = <T extends { id: string }>(key: string, list: readonly T[], spare: number): number => {
   const id = q.get(key);
   const i = id ? list.findIndex((x) => x.id === id) : spare;
-  if (!list[i]) throw new Error(`${key} ${id} が無い`);
+  if (!list[i]) throw new Error(`${key}=${id} は無い。使えるのは ${list.map((x) => x.id).join("、")}`);
   return i;
 };
 
@@ -52,7 +53,6 @@ async function record(reel: Reel, tune: string, scores: Record<string, Score & {
   const heard = await roll(tape, reel.length, async (i) => {
     reel.advance(i, sound);
     if (i % every) return;
-    await new Promise(requestAnimationFrame);
     reel.draw(i);
     each(i);
     await lens.add(i / FPS, every / FPS);
@@ -66,6 +66,7 @@ async function record(reel: Reel, tune: string, scores: Record<string, Score & {
 }
 
 async function shoot(): Promise<void> {
+  if (!("suspend" in OfflineAudioContext.prototype && "AudioEncoder" in window)) throw new Error("新しい Chrome か Edge で開く");
   Math.random = dice(5).rnd;
   const hero = pick("film", MACHINES, 0);
   const { id, character } = MACHINES[hero]!;
@@ -94,4 +95,7 @@ async function shoot(): Promise<void> {
   if (brief || q.has("strip")) hand(await sheet.print(), `${id}.jpg`);
 }
 
-await shoot();
+await shoot().catch((e: unknown) => {
+  fatal("トレナイ", [], e instanceof Error ? e.message : String(e));
+  throw e;
+});

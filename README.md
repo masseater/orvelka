@@ -91,7 +91,7 @@ pnpm build
 | 1440p の速さ | 画面の「ケイソク」 |
 | 音の負荷と途切れ | `node tools/soak.mjs 90` |
 | 試合の中での音の聞こえやすさ | `python tools/audio/heard.py <出力先>` |
-| 機体の紹介動画 | 公開ページを [`?film=fid`](https://masseater.github.io/orvelka/?film=fid) のように機体の ID を付けて開くと、開いたブラウザが撮り、音つきの mp4 を保存する。GPU のない所からは `node tools/film.mjs fid --cloud --out <書き出し先>`(ID は並べてよい)で、GitHub の Mac が撮った mp4 と、場面を並べた jpg を受け取る。見せる技、コンボ、カメラ、字幕は機体の定義から決まる。`--only combo` や `--only fid.sub` でその場面だけ、`--game` で対戦中のカメラになる。ほかに `--foe`、`--stage`、`--tune`、`--fps`。どれも `&only=combo` のように URL にも付けられる。`--commit <コミット>` で別の版を撮る |
+| 機体の紹介動画 | 公開ページを [`?film=fid`](https://masseater.github.io/orvelka/?film=fid) のように機体の ID を付けて開くと、開いたブラウザが撮り、音つきの mp4 を保存する。GPU のない所からは `node tools/film.mjs fid --cloud --out <書き出し先>`(ID は並べてよい)で、GitHub の Mac が撮った mp4 と、場面を並べた jpg を受け取る。見せる技、コンボ、カメラ、字幕は機体の定義から決まる([場面やカメラの指定](docs/definitions.md#紹介動画)) |
 | リンクを貼ったときに出る画像の撮り直し | `node tools/card.mjs` |
 | 機体とステージの画像の撮り直し | `tools/album.sh`(機体の名前か `stages` を並べると、それだけ) |
 | 通信対戦の結果の一致(回線を計算で再現) | `pnpm test tests/net` |

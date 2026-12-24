@@ -8,11 +8,11 @@ const TRIES = 6;
 const NATIVE = ["--enable-unsafe-webgpu", "--ignore-gpu-blocklist"];
 const text = { type: "string" };
 const flag = { type: "boolean" };
-const { values: { out, cloud, commit, ...asked }, positionals: machines } = parseArgs({
+const { values: { out, cloud, commit, run: left, ...asked }, positionals: machines } = parseArgs({
   allowPositionals: true,
-  options: { out: { ...text, default: "film" }, cloud: flag, commit: text, only: text, foe: text, stage: text, tune: text, fps: text, sheet: text, game: flag, gl: flag },
+  options: { out: { ...text, default: "film" }, cloud: flag, commit: text, run: text, only: text, foe: text, stage: text, tune: text, fps: text, sheet: text, game: flag, gl: flag },
 });
-if (!machines.length) throw new Error("機体の ID を書く。例：node tools/film.mjs fid kedge --out film");
+if (!machines.length && !left) throw new Error("機体の ID を書く。例：node tools/film.mjs fid kedge --out film");
 mkdirSync(out, { recursive: true });
 
 const rest = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000));
@@ -31,11 +31,14 @@ async function get(path) {
 
 const dropped = async (id) => JSON.parse(await get(`runs/${id}/jobs?per_page=100`)).jobs.some((j) => j.conclusion === "cancelled" && !j.steps.length);
 
-async function far() {
+async function order() {
   const options = Object.entries(asked).map(([k, v]) => (v === true ? `--${k}` : `--${k}=${v}`)).join(" ");
   const inputs = { machines: machines.join(" "), options, ...(commit ? { commit } : {}) };
-  const { workflow_run_id: id, html_url } = JSON.parse(await api("workflows/film.yml/dispatches", "-f", "ref=main", ...Object.entries(inputs).flatMap(([k, v]) => ["-f", `inputs[${k}]=${v}`])));
-  console.log(html_url);
+  return JSON.parse(await api("workflows/film.yml/dispatches", "-f", "ref=main", ...Object.entries(inputs).flatMap(([k, v]) => ["-f", `inputs[${k}]=${v}`]))).workflow_run_id;
+}
+
+async function far(id) {
+  console.log(`https://github.com/masseater/orvelka/actions/runs/${id}`);
   const had = new Set();
   let run;
   do {
@@ -51,7 +54,7 @@ async function far() {
       run.status = "queued";
     }
   } while (run.status !== "completed");
-  if (run.conclusion !== "success") throw new Error(`${html_url} ${run.conclusion}`);
+  if (run.conclusion !== "success") throw new Error(`${run.html_url} ${run.conclusion}`);
 }
 
 async function shoot(browser, url, machine) {
@@ -84,5 +87,5 @@ async function near() {
   await server.close();
 }
 
-await (cloud ? far() : near());
+await (cloud || left ? far(left ?? await order()) : near());
 process.exit();

@@ -20,7 +20,7 @@ import { quarry, rockOf } from "../view/quarry.ts";
 import type { Playing } from "../view/shows.ts";
 import { LOOKS } from "../view/stagebuild.ts";
 import { type Casting, FOE, HERO, MATE, type Spot, setting } from "./bout.ts";
-import { type Clip, type Score, beatOf, edit } from "./edit.ts";
+import { type Clip, FPS, type Score, beatOf, edit } from "./edit.ts";
 import { type Choice, type Size, type View, choose, follow } from "./lens.ts";
 import { type Obstacle, obstaclesOf } from "./obstacle.ts";
 import { type Place, placesOf } from "./place.ts";
@@ -81,6 +81,7 @@ export class Reel {
     const [here, there] = placesOf(STAGES[stage]!, solid, sunDir, 2);
     const reel = new Reel(order, cast, setting(cast, here!, 60), renderer.domElement, (w) => new BattleView(renderer, w, [{ slot: HERO, target: null }], quality), [here!, there ?? here!], solid, sunDir);
     await reel.view.rehearse();
+    renderer.frameAutoUpdate = false;
     return reel;
   }
 
@@ -191,6 +192,7 @@ export class Reel {
     const now = this.clips[this.clipAt(i)]!;
     const clip = this.clips.find((s) => s.cut && s.cut === now.cut) ?? now;
     const t = i - clip.at;
+    view.renderer.updateFrame(1 / FPS);
     view.frame(1, () => WIDE / TALL);
     pen.drawImage(this.screen, 0, 0, WIDE, TALL);
     if (clip.cut && !this.take) {
