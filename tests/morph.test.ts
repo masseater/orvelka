@@ -243,7 +243,7 @@ describe("跳び上がって斬り下ろす格闘", () => {
   });
   test("地面に着いた瞬間からステップで抜けられる。ふつうの着地は抜けられない", () => {
     const land = (script: string): Rig => {
-      const r = solo("ballast", 60);
+      const r = solo("ballast", 120);
       r.play([script]);
       while (!r.log.some((e) => e.t === "land")) r.play(["5"]);
       r.play(["6 5 6 5*2"]);
@@ -254,7 +254,7 @@ describe("跳び上がって斬り下ろす格闘", () => {
   });
   test("抜けずに待つと、使ったブーストに見合う着地の隙が残る", () => {
     const stuck = (boost: number): number => {
-      const r = solo("ballast", 60);
+      const r = solo("ballast", 120);
       lift(at(r), 12);
       at(r).boost = boost;
       r.play(["2B"]);
