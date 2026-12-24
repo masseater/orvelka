@@ -1,17 +1,30 @@
-import { Bone, Matrix4, Quaternion, Triangle, Vector3 } from "three/webgpu";
+import { Bone, Box3, Matrix4, Quaternion, Triangle, Vector3 } from "three/webgpu";
 import type { MechModel } from "../mech/build.ts";
 
 const CELL = 0.25;
 const PAD = 2;
 const SPREAD = 0.5;
+const CLUMP = { most: 16, wide: 0.9, slack: 1e-3, step: 5 };
+const VEIL = 2;
+const WEAVE = 0.5;
+
+type Spot = [x: number, y: number, z: number];
 
 interface Shell {
   points: Float32Array;
+  clumps: Float32Array;
   lo: Vector3;
   size: [number, number, number];
   sd: Float32Array;
+  least: Float32Array;
+  veil: Veil;
   mid: Vector3;
   radius: number;
+}
+interface Veil {
+  rim: number;
+  size: [number, number, number];
+  least: Float32Array;
 }
 
 const tri = new Triangle();
@@ -41,7 +54,7 @@ function shellOf(model: MechModel, bone: string, rest: Vector3): Shell | null {
   });
   const lo = new Vector3(1e9, 1e9, 1e9);
   const hi = new Vector3(-1e9, -1e9, -1e9);
-  const kept = new Map<string, [number, number, number]>();
+  const kept = new Map<string, Spot>();
   const v = new Vector3();
   for (const f of faces) {
     for (let i = 0; i < f.length; i += 9) {
@@ -66,7 +79,72 @@ function shellOf(model: MechModel, bone: string, rest: Vector3): Shell | null {
   const [nx, ny, nz] = size;
   const sd = new Float32Array(nx * ny * nz).fill(1);
   for (const f of faces) carve(f, lo, size, sd);
-  return { points: new Float32Array([...kept.values()].flat()), lo, size, sd, mid, radius };
+  const points = new Float32Array(woven([...kept.values()], lo).flat());
+  const least = leastOf(size, sd);
+  return { points, clumps: clumpsOf(points), lo, size, sd, least, veil: veilOf(size, least), mid, radius };
+}
+
+function woven(list: Spot[], lo: Vector3): Spot[] {
+  const codeOf = ([x, y, z]: Spot): number => {
+    let code = 0;
+    const cells = [x - lo.x, y - lo.y, z - lo.z].map((v) => Math.floor(v / WEAVE));
+    for (let bit = 7; bit >= 0; bit--) for (const c of cells) code = code * 2 + ((c >> bit) & 1);
+    return code;
+  };
+  return list.map((at) => ({ at, code: codeOf(at) })).toSorted((a, b) => a.code - b.code).map((q) => q.at);
+}
+
+function clumpsOf(points: Float32Array): Float32Array {
+  const out: number[] = [];
+  const at = new Vector3();
+  const mid = new Vector3();
+  const box = new Box3();
+  const farOf = (from: number, to: number): number => {
+    box.setFromArray(points.subarray(from, to)).getCenter(mid);
+    let far = 0;
+    for (let k = from; k < to; k += 3) far = Math.max(far, at.fromArray(points, k).distanceTo(mid));
+    return far;
+  };
+  for (let from = 0, to = 0; from < points.length; from = to) {
+    for (to = from + 3; to < points.length && to - from < CLUMP.most * 3 && farOf(from, to + 3) <= CLUMP.wide; ) to += 3;
+    const far = farOf(from, to);
+    out.push(to, mid.x, mid.y, mid.z, far + CLUMP.slack);
+  }
+  return new Float32Array(out);
+}
+
+function leastOf([nx, ny, nz]: Shell["size"], sd: Float32Array): Float32Array {
+  const out = new Float32Array(sd.length).fill(1);
+  const [a, b] = [nx, nx * ny];
+  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+    const o = i + a * j + b * k;
+    out[o] = Math.min(sd[o]!, sd[o + 1]!, sd[o + a]!, sd[o + a + 1]!, sd[o + b]!, sd[o + b + 1]!, sd[o + a + b]!, sd[o + a + b + 1]!);
+  }
+  return out;
+}
+
+function veilOf(size: Shell["size"], least: Float32Array): Veil {
+  const rim = Math.ceil((CLUMP.wide + CLUMP.slack) / CELL);
+  let from = least;
+  let now: [number, number, number] = [...size];
+  for (const axis of [0, 1, 2] as const) {
+    const next: [number, number, number] = [...now];
+    next[axis] = Math.ceil((now[axis] + rim * 2) / VEIL);
+    const out = new Float32Array(next[0] * next[1] * next[2]).fill(1);
+    for (let k = 0; k < next[2]; k++) for (let j = 0; j < next[1]; j++) for (let i = 0; i < next[0]; i++) {
+      const spot = [i, j, k];
+      const first = spot[axis]! * VEIL - rim * 2;
+      let low = 1;
+      for (let q = Math.max(0, first); q < Math.min(now[axis], first + VEIL + rim * 2); q++) {
+        spot[axis] = q;
+        low = Math.min(low, from[spot[0]! + now[0] * (spot[1]! + now[1] * spot[2]!)]!);
+      }
+      out[i + next[0] * (j + next[1] * k)] = low;
+    }
+    from = out;
+    now = next;
+  }
+  return { rim, size: now, least: from };
 }
 
 function carve(f: Float32Array, lo: Vector3, [nx, ny, nz]: [number, number, number], sd: Float32Array): void {
@@ -227,6 +305,12 @@ interface Pair {
   a: Shell;
   b: Shell;
   slack: number;
+  last: { at: Float64Array; deep: number; spot: Vector3; way: Vector3 };
+}
+const fresh = (): Pair["last"] => ({ at: new Float64Array(32).fill(NaN), deep: 0, spot: new Vector3(), way: new Vector3() });
+function still(at: Float64Array, from: number, now: readonly number[]): boolean {
+  for (let i = 0; i < 16; i++) if (at[from + i] !== now[i]) return false;
+  return true;
 }
 interface Fix {
   bone: Bone;
@@ -300,7 +384,7 @@ export class Clearance {
         const a = shells.get(m);
         const b = shells.get(o);
         if (!a || !b) continue;
-        const pair = { mover: bones[m]!, wall: bones[o]!, a, b, slack: 0 };
+        const pair = { mover: bones[m]!, wall: bones[o]!, a, b, slack: 0, last: fresh() };
         if (o === "pelvis" || SNUG.test(m)) pair.slack = this.probe(pair) * 0.85;
         else if (m.startsWith("gun") && o.startsWith("elbow")) pair.slack = this.probe(pair) + 0.02;
         pairs.push(pair);
@@ -317,35 +401,78 @@ export class Clearance {
   }
 
   private probe(x: Pair): number {
-    const { mover, wall, a, b } = x;
+    const { mover, wall, a, b, last } = x;
     if (mover.scale.x < 0.5 || wall.scale.x < 0.5) return 0;
+    const from = mover.matrixWorld.elements, to = wall.matrixWorld.elements;
+    if (still(last.at, 0, from) && still(last.at, 16, to)) {
+      if (last.deep) {
+        this.hitP.copy(last.spot);
+        this.hitN.copy(last.way);
+      }
+      return last.deep;
+    }
     this.c.copy(a.mid).applyMatrix4(mover.matrixWorld);
     this.p.copy(b.mid).applyMatrix4(wall.matrixWorld);
-    if (this.c.distanceTo(this.p) > a.radius + b.radius) return 0;
-    let deep = this.scan(a, mover, b, wall, 1, 0);
-    deep = this.scan(b, wall, a, mover, -1, deep);
+    let deep = 0;
+    if (this.c.distanceTo(this.p) <= a.radius + b.radius) {
+      deep = this.scan(a, mover, b, wall, 1, 0);
+      deep = this.scan(b, wall, a, mover, -1, deep);
+    }
+    last.at.set(from);
+    last.at.set(to, 16);
+    last.deep = deep;
+    if (deep) {
+      last.spot.copy(this.hitP);
+      last.way.copy(this.hitN);
+    }
     return deep;
   }
 
   private scan(a: Shell, from: Bone, b: Shell, to: Bone, sign: number, deep: number): number {
     this.inv.copy(to.matrixWorld).invert();
-    const e = this.rel.multiplyMatrices(this.inv, from.matrixWorld).elements;
-    const [nx, ny, nz] = b.size;
-    const hx = b.lo.x + nx * CELL, hy = b.lo.y + ny * CELL, hz = b.lo.z + nz * CELL;
-    const s = a.points;
-    for (let i = 0; i < s.length; i += 3) {
-      const x = s[i]!, y = s[i + 1]!, z = s[i + 2]!;
-      const px = e[0]! * x + e[4]! * y + e[8]! * z + e[12]!;
-      if (px < b.lo.x || px > hx) continue;
-      const py = e[1]! * x + e[5]! * y + e[9]! * z + e[13]!;
-      if (py < b.lo.y || py > hy) continue;
-      const pz = e[2]! * x + e[6]! * y + e[10]! * z + e[14]!;
-      if (pz < b.lo.z || pz > hz) continue;
-      const d = -sample(b, px, py, pz, this.g);
-      if (d <= deep) continue;
-      deep = d;
-      this.hitP.set(px, py, pz).applyMatrix4(to.matrixWorld);
-      this.hitN.copy(this.g).transformDirection(to.matrixWorld).multiplyScalar(sign);
+    const m = this.rel.multiplyMatrices(this.inv, from.matrixWorld);
+    const e = m.elements;
+    const e0 = e[0]!, e1 = e[1]!, e2 = e[2]!, e4 = e[4]!, e5 = e[5]!, e6 = e[6]!, e8 = e[8]!, e9 = e[9]!, e10 = e[10]!, e12 = e[12]!, e13 = e[13]!, e14 = e[14]!;
+    const nx = b.size[0], ny = b.size[1];
+    const lx = b.lo.x, ly = b.lo.y, lz = b.lo.z;
+    const hx = lx + nx * CELL, hy = ly + ny * CELL, hz = lz + b.size[2] * CELL;
+    const s = a.points, clumps = a.clumps, least = b.least;
+    const rim = b.veil.rim, dim = b.veil.least, vx = b.veil.size[0], vy = b.veil.size[1];
+    const wide = m.getMaxScaleOnAxis();
+    const all = a.radius * wide + CLUMP.slack;
+    const ax = e0 * a.mid.x + e4 * a.mid.y + e8 * a.mid.z + e12;
+    const ay = e1 * a.mid.x + e5 * a.mid.y + e9 * a.mid.z + e13;
+    const az = e2 * a.mid.x + e6 * a.mid.y + e10 * a.mid.z + e14;
+    if (ax + all < lx || ax - all > hx || ay + all < ly || ay - all > hy || az + all < lz || az - all > hz) return deep;
+    const snug = wide < 1 + 1e-4;
+    for (let g = 0, i = 0; g < clumps.length; g += CLUMP.step) {
+      const end = clumps[g]!;
+      const r = clumps[g + 4]! * wide;
+      const cx = clumps[g + 1]!, cy = clumps[g + 2]!, cz = clumps[g + 3]!;
+      const mx = e0 * cx + e4 * cy + e8 * cz + e12;
+      const my = e1 * cx + e5 * cy + e9 * cz + e13;
+      const mz = e2 * cx + e6 * cy + e10 * cz + e14;
+      if (mx + r < lx || mx - r > hx || my + r < ly || my - r > hy || mz + r < lz || mz - r > hz
+        || (snug && -dim[(((mx - lx) / CELL + rim) / VEIL | 0) + vx * ((((my - ly) / CELL + rim) / VEIL | 0) + vy * (((mz - lz) / CELL + rim) / VEIL | 0))]! <= deep)) {
+        i = end;
+        continue;
+      }
+      for (; i < end; i += 3) {
+        const x = s[i]!, y = s[i + 1]!, z = s[i + 2]!;
+        const px = e0 * x + e4 * y + e8 * z + e12;
+        if (px < lx || px > hx) continue;
+        const py = e1 * x + e5 * y + e9 * z + e13;
+        if (py < ly || py > hy) continue;
+        const pz = e2 * x + e6 * y + e10 * z + e14;
+        if (pz < lz || pz > hz) continue;
+        const cell = ((px - lx) / CELL | 0) + nx * (((py - ly) / CELL | 0) + ny * ((pz - lz) / CELL | 0));
+        if (-least[cell]! <= deep) continue;
+        const d = -sample(b, px, py, pz, this.g);
+        if (d <= deep) continue;
+        deep = d;
+        this.hitP.set(px, py, pz).applyMatrix4(to.matrixWorld);
+        this.hitN.copy(this.g).transformDirection(to.matrixWorld).multiplyScalar(sign);
+      }
     }
     return deep;
   }
@@ -398,7 +525,7 @@ export class Clearance {
     const list = pairs.flatMap(([m, o]) => {
       const a = this.shells.get(m);
       const b = this.shells.get(o);
-      return a && b ? [{ mover: this.bones[m]!, wall: this.bones[o]!, a, b, slack: 0 }] : [];
+      return a && b ? [{ mover: this.bones[m]!, wall: this.bones[o]!, a, b, slack: 0, last: fresh() }] : [];
     });
     return () => list.reduce((deep, x) => Math.max(deep, this.probe(x)), 0);
   }
