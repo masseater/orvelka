@@ -7,8 +7,8 @@ import { lockOn, lockState } from "../../src/sim/shots.ts";
 import { ST, type Fighter, type SimEvent, type World, actionsOf, alive, bySlot, isReacting, meleeOf, spec } from "../../src/sim/state.ts";
 import { cloneWorld, hashWorld, stepWorld } from "../../src/sim/world.ts";
 import { CMD, MACHINES, SYSTEM } from "../../src/tuning.ts";
+import { type Edit, bend } from "./bend.ts";
 
-export type Edit = readonly [path: string, value: number];
 type Who = "me" | "man" | "cpu";
 export type Way = "dash" | "step" | "morph" | "hop" | "low" | "jump" | "let" | "aim" | "lunge";
 
@@ -24,7 +24,7 @@ export interface Leg {
   v30: number;
   lean: number;
   cut: boolean;
-  tried: number;
+  tried: number[];
 }
 
 interface Land {
@@ -144,22 +144,6 @@ function wayOf(f: Fighter, now: Way | ""): Way | "" {
   }
 }
 
-function bend(edits: readonly Edit[]): () => void {
-  const undo = edits.map(([path, value]) => {
-    const keys = path.split(".");
-    const own = MACHINES.find((m) => m.id === keys[0]);
-    const last = keys.pop()!;
-    const at = keys.slice(own ? 1 : 0).reduce<Record<string, unknown> | undefined>((o, k) => o?.[k] as Record<string, unknown>, (own ?? SYSTEM) as unknown as Record<string, unknown>);
-    const was = at?.[last];
-    if (!at || typeof was !== "number") throw new Error(`${path} という値は無い`);
-    at[last] = value;
-    return () => {
-      at[last] = was;
-    };
-  });
-  return () => undo.forEach((f) => f());
-}
-
 interface Live extends Leg {
   x: number;
   z: number;
@@ -186,7 +170,7 @@ class Eye {
   private left = 0;
   private ops = 0;
 
-  constructor(f: Fighter, who: Who, level: number, private readonly tries: ((leg: Live, slot: number) => number) | null) {
+  constructor(f: Fighter, who: Who, level: number, private readonly tries: ((leg: Live, slot: number) => number[]) | null) {
     this.seat = {
       slot: f.slot, machine: MACHINES[f.machine]!.id, who, level, frames: 0, time: {}, air: { n: 0, fast: 0, sum: 0 }, range: [], red: 0, turns: 0, press: 0,
       legs: [], lands: [], fells: [], uses: [], asks: {}, full: {}, dealt: 0, kills: 0, deaths: 0,
@@ -198,13 +182,21 @@ class Eye {
     return { st: f.st, what: doing(f), x: f.x, z: f.z, v: pace(f), dry: f.boost <= 0, hurt: isReacting(f), hits: f.mHits, stage: f.mStage };
   }
 
-  see(w: World, f: Fighter, t: number): void {
+  placed(f: Fighter, t: number): void {
+    this.settle("end");
+    this.was = this.look(f);
+    this.blow = this.fell = this.ask = null;
+    this.left = t;
+    this.ops = 0;
+  }
+
+  see(w: World, f: Fighter, t: number, before: World | null): void {
     const { seat, was } = this;
     const own = w.events.filter((e) => e.a === f.slot);
     seat.time[NAMES[f.st]!] = (seat.time[NAMES[f.st]!] ?? 0) + 1;
     if (f.st !== was.st || doing(f) !== was.what) this.beats.push({ at: t, kind: "do", id: doing(f) || NAMES[f.st]!, v: pace(f) });
     for (const e of w.events) if (e.t === "hit" && (e.a === f.slot || e.b === f.slot)) this.beats.push({ at: t, kind: e.a === f.slot ? "hurt" : "hit", id: sourceOf(e), v: e.v });
-    this.travel(w, f, t, own);
+    this.travel(w, f, t, own, before);
     this.command(f, t, own);
     this.strike(w, f, t, own);
     this.tumble(f, t);
@@ -213,7 +205,7 @@ class Eye {
     this.was = this.look(f);
   }
 
-  private travel(w: World, f: Fighter, t: number, own: readonly SimEvent[]): void {
+  private travel(w: World, f: Fighter, t: number, own: readonly SimEvent[], before: World | null): void {
     const { seat, was } = this;
     const { leg } = this;
     const way = wayOf(f, leg?.way ?? "");
@@ -221,7 +213,7 @@ class Eye {
     if (leg && !fresh && (leg.way === way || (RISEN.has(leg.way) && RISEN.has(way)))) leg.way = way as Way;
     else {
       this.settle(way || (isReacting(f) ? "hurt" : NAMES[f.st]!));
-      if (way) this.leg = { way, from: leg?.way ?? "", to: "", at: t, v: was.v, n: 0, far: 0, v15: Number.NaN, v30: Number.NaN, lean: 0, cut: false, tried: Number.NaN, x: was.x, z: was.z, sum: 0, world: this.tries && cloneWorld(w) };
+      if (way) this.leg = { way, from: (leg?.way === "let" ? leg.from : leg?.way) ?? "", to: "", at: t, v: was.v, n: 0, far: 0, v15: Number.NaN, v30: Number.NaN, lean: 0, cut: false, tried: [], x: was.x, z: was.z, sum: 0, world: before };
       if (way === "dash" || way === "step") this.ops++;
     }
     const now = this.leg;
@@ -255,7 +247,7 @@ class Eye {
     this.leg = null;
     if (!leg) return;
     const { x: _x, z: _z, sum, world: _world, ...rest } = leg;
-    this.seat.legs.push({ ...rest, to, lean: sum / leg.n, tried: this.tries ? this.tries(leg, this.seat.slot) : Number.NaN });
+    this.seat.legs.push({ ...rest, to, lean: sum / leg.n, tried: this.tries?.(leg, this.seat.slot) ?? [] });
   }
 
   private command(f: Fighter, t: number, own: readonly SimEvent[]): void {
@@ -432,38 +424,43 @@ class Chains {
   }
 }
 
-export function study(log: Log, edits: readonly Edit[] = []): Sheet {
+export function study(log: Log, trials: readonly (readonly Edit[])[] = []): Sheet {
   const own = log.own ?? [log.seat];
   const training = log.mode === "training" || log.mode === "drill";
   const tracks = unpackWords(log.words, log.frames);
   const marks = log.marks ?? [];
+  const resets = new Set((log.turns ?? []).flatMap((q) => (q.reset ? [q.at + 1] : [])));
   let eyes = new Map<number, Eye>();
   let range = new Range(eyes);
   const chains = new Chains();
   let end: World | undefined;
+  let before: World | null = null;
   let t = 0;
-  const tried = (leg: Live, slot: number): number => {
-    const { world, at, n, x, z } = leg;
-    const undo = bend(edits);
-    for (let i = at; i < at + n - 1; i++) stepWorld(world!, tracks.map((q) => q[i] ?? NEUTRAL));
+  const tried = ({ world, at, n, x, z }: Live, slot: number): number[] => trials.map((edits) => {
+    const undo = world && bend(edits);
+    if (!undo) return Number.NaN;
+    const w = cloneWorld(world);
+    for (let i = at - 1; i < at - 1 + n; i++) stepWorld(w, tracks.map((q) => q[i] ?? NEUTRAL));
     undo();
-    const f = bySlot(world!, slot)!;
+    const f = bySlot(w, slot)!;
     return Math.hypot(f.x - x, f.z - z);
-  };
+  });
   for (const w of rerun(log)) {
     if (!t++) {
       eyes = new Map(w.fighters.filter((f) => !training || own.includes(f.slot)).map((f) => {
         const mine = own.includes(f.slot);
         const who = mine ? "me" : log.online?.people[f.slot] ? "man" : "cpu";
-        return [f.slot, new Eye(f, who, log.levels?.[f.slot] ?? -1, mine && edits.length ? tried : null)];
+        return [f.slot, new Eye(f, who, log.levels?.[f.slot] ?? -1, mine && trials.length ? tried : null)];
       }));
       range = new Range(eyes);
     } else chains.see(w, t);
-    if (!w.over) {
-      for (const f of w.fighters) eyes.get(f.slot)?.see(w, f, t);
+    if (resets.has(t)) for (const f of w.fighters) eyes.get(f.slot)?.placed(f, t);
+    else if (!w.over) {
+      for (const f of w.fighters) eyes.get(f.slot)?.see(w, f, t, before);
       range.see(w);
     }
     chains.before(w);
+    if (trials.length) before = cloneWorld(w);
     end = w;
   }
   const seats = [...eyes.values()].map((e) => {

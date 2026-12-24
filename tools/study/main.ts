@@ -5,8 +5,9 @@ import { loadConfigFromFile } from "vite";
 import type { Log } from "../../src/app/rerun.ts";
 import { MACHINES } from "../../src/tuning.ts";
 import { Pool } from "../forge/pool.ts";
+import { type Edit, KNOBS, bend } from "./bend.ts";
 import { report } from "./report.ts";
-import type { Edit, Sheet } from "./sheet.ts";
+import type { Sheet } from "./sheet.ts";
 import type { Job } from "./worker.ts";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
@@ -14,16 +15,19 @@ const SHELF = `${ROOT}/.cache/study`;
 const REVS = `${SHELF}/revs.json`;
 const PUBLISHED = "元のコミット: ";
 const RULES = ["src/ai", "src/sim", "src/tuning"];
+const TOOLS = ["bend", "sheet"].map((f) => `tools/study/${f}.ts`);
 const LENT = ["words", "rerun", "ledger"].map((f) => `src/app/${f}.ts`);
 const BATCH = 6;
 
 const args = process.argv.slice(2);
 const flags = (name: string): string[] => args.filter((a) => a.startsWith(`--${name}=`)).map((a) => a.slice(name.length + 3));
 const files = args.filter((a) => !a.startsWith("--"));
-const edits = flags("set").map((s): Edit => [s.slice(0, s.lastIndexOf("=")), Number(s.slice(s.lastIndexOf("=") + 1))]);
+const set = flags("set").map((s): Edit => ({ path: s.slice(0, s.lastIndexOf("=")), to: Number(s.slice(s.lastIndexOf("=") + 1)) }));
+for (const e of set) if (!bend([{ ...e, to: undefined }])) throw new Error(`${e.path} という値は無い`);
+const trials: Edit[][] = args.includes("--sweep") ? KNOBS.map((path) => [{ path, times: 0.5 }]) : set.length ? [set] : [];
 const bouts = Number(flags("cpu")[0] ?? 0);
 const only = { mode: flags("mode")[0]?.split(","), machine: flags("machine")[0]?.split(","), since: Date.parse(flags("since")[0] ?? "1970-01-01") };
-if (!files.length && !bouts) throw new Error("node tools/study/main.ts <書き出した対戦ログ> [--set=inertia.lose.air=0.002] [--mode=tag,online] [--machine=halyard] [--since=2026-12-24T18:00+09:00] [--cpu=<足す CPU 同士の試合の数>] [--json=<出力先>]");
+if (!files.length && !bouts) throw new Error("node tools/study/main.ts <書き出した対戦ログ> [--set=inertia.lose.air=0.002 | --sweep] [--mode=tag,online] [--machine=halyard] [--since=2026-12-24T18:00+09:00] [--cpu=<足す CPU 同士の試合の数>] [--json=<出力先>]");
 
 mkdirSync(SHELF, { recursive: true });
 const git = (...list: string[]): Buffer => execFileSync("git", ["-C", ROOT, ...list], { maxBuffer: 1 << 28 });
@@ -55,7 +59,7 @@ async function commitsOf(wanted: ReadonlySet<number>): Promise<Map<number, strin
 
 function furnish(commit: string): string {
   const root = unfold(commit);
-  cpSync(`${ROOT}/tools/study/sheet.ts`, `${root}/tools/study/sheet.ts`);
+  for (const f of TOOLS) cpSync(`${ROOT}/${f}`, `${root}/${f}`);
   for (const f of LENT) if (!existsSync(`${root}/${f}`)) cpSync(`${ROOT}/${f}`, `${root}/${f}`);
   return root;
 }
@@ -80,7 +84,7 @@ const sheets: Sheet[] = [];
 await Promise.all([...roots].flatMap(([rev, root]) => {
   const list = logs.filter((l) => l.rev === rev);
   return Array.from({ length: Math.ceil(list.length / BATCH) }, (_, i) => list.slice(i * BATCH, (i + 1) * BATCH)).map((part) =>
-    run<Sheet[]>({ root, logs: part, edits }).then((got) => sheets.push(...got), (e: Error) => unread.push(`${commits.get(rev) ?? "作業中"} の ${part.length} 試合: ${e.message.split("\n")[0]}`)));
+    run<Sheet[]>({ root, logs: part, trials }).then((got) => sheets.push(...got), (e: Error) => unread.push(`${commits.get(rev) ?? "作業中"} の ${part.length} 試合: ${e.message.split("\n")[0]}`)));
 }));
 await pool.close();
 
@@ -92,4 +96,4 @@ if (unread.length) console.log(`読めなかった分: ${unread.join("。")}\n`)
 const good = sheets.filter((s) => s.ok && s.seats.every((q) => q.who !== "me" || !only.machine || only.machine.includes(q.machine))).sort((a, b) => a.at - b.at);
 const [json] = flags("json");
 if (json) writeFileSync(json, JSON.stringify(good));
-if (good.length) console.log(report(good, edits, new Map([[here, "作業中"], ...commits])));
+if (good.length) console.log(report(good, trials, new Map([[here, "作業中"], ...commits])));

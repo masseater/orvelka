@@ -1,5 +1,6 @@
 import { CARDS, MACHINES, bladed, isMelee } from "../../src/tuning.ts";
-import type { Beat, Chain, Edit, Leg, Seat, Sheet, Use, Way } from "./sheet.ts";
+import type { Edit } from "./bend.ts";
+import type { Beat, Chain, Leg, Seat, Sheet, Use, Way } from "./sheet.ts";
 
 const WAY: Record<Way, string> = {
   dash: "ダッシュ", step: "ステップ", morph: "変形", hop: "慣性ジャンプ", low: "慣性ジャンプ(低)", jump: "その場のジャンプ", let: "離して流れる", aim: "足を止める技", lunge: "突進する技",
@@ -14,6 +15,7 @@ const COMMAND: Record<string, string> = {
 const CAUSE: Record<Chain["cause"], string> = { land: "着地の硬直", dry: "ブースト切れの落下", act: "足を止めた技の途中", melee: "格闘の途中", fly: "変形中", move: "動いている間", still: "立ち止まり、歩き" };
 const OUT: Record<string, string> = { forced: "強制ダウン", ukemi: "受け身", kill: "撃破", "": "その他" };
 const LEAST = 3;
+const NOTABLE = 2;
 const DAY = new Intl.DateTimeFormat("ja-JP", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
 
 interface Group {
@@ -70,27 +72,45 @@ function matches(sheets: readonly Sheet[]): string {
 画面の更新は中央値で ${num(1000 / mid(screens.map((s) => s.refresh)))}Hz。25ms を超えて遅れたコマは1分に ${num((3600 * sum(screens, (s) => s.late)) / frames, 1)} 回。`;
 }
 
-function moves(groups: readonly Group[], edits: readonly Edit[]): string {
-  const legs = (g: Group, way: string): Leg[] => g.seats.flatMap(([, q]) => q.legs.filter((l) => l.way === way && l.to !== "end" && (way !== "aim" || l.v > 0.5)));
-  const rows = Object.keys(WAY).flatMap((way) => groups.flatMap((g) => {
-    const list = legs(g, way);
-    if (!list.length) return [];
+type Trials = readonly (readonly Edit[])[];
+const COASTING: ReadonlySet<Way> = new Set<Way>(["hop", "low", "let"]);
+const trip = ({ way, from }: Leg): string => (COASTING.has(way) ? `${WAY[from as Way] ?? "その場"}→${WAY[way]}` : WAY[way]);
+const legsOf = (g: Group, coasting: boolean): [string, Leg[]][] => {
+  const all = by(g.seats.flatMap(([, q]) => q.legs.filter((l) => COASTING.has(l.way) === coasting && l.to !== "end" && (l.way !== "aim" || l.v > 0.5))), trip);
+  return [...all].filter(([, list]) => list.length >= LEAST).sort((a, b) => b[1].length - a[1].length);
+};
+const change = (list: readonly Leg[], k: number): number => {
+  const run = list.filter((l) => Number.isFinite(l.tried[k]));
+  return sum(run, (l) => l.tried[k]!) / sum(run, (l) => l.far);
+};
+const kept = (list: readonly Leg[], at: "v15" | "v30"): string => {
+  const long = list.filter((l) => Number.isFinite(l[at]) && l.v > 0.5);
+  return long.length >= LEAST ? `${num(100 * mid(long.map((l) => l[at] / l.v)))}%` : "—";
+};
+
+function moves(groups: readonly Group[], trials: Trials, coasting: boolean): string {
+  const rows = groups.flatMap((g) => legsOf(g, coasting).map(([name, list]) => {
     const far = list.map((l) => l.far);
-    const kept = list.filter((l) => l.n >= 30 && l.v > 0.5).map((l) => l.v30 / l.v);
-    const tried = list.filter((l) => Number.isFinite(l.tried));
-    return [[
-      WAY[way as Way], g.name, num(list.length / g.minutes, 1), num(mid(list.map((l) => l.v)), 2), `${num(mid(far))} (${num(cut(far, 0.25))}〜${num(cut(far, 0.75))})`, num(mid(list.map((l) => l.n))), kept.length > 4 ? num(100 * mid(kept)) + "%" : "—", top(list, (l) => next(l.to)),
-      ...(edits.length ? [tried.length ? `×${num(sum(tried, (l) => l.tried) / sum(tried, (l) => l.far), 2)}` : "—"] : []),
-    ]];
+    return [
+      name, g.name, `${list.length}`, num(mid(list.map((l) => l.v)), 2), `${num(mid(far))} (${num(cut(far, 0.25))}〜${num(cut(far, 0.75))})`, num(mid(list.map((l) => l.n))),
+      kept(list, "v15"), kept(list, "v30"), num(mid(list.map((l) => l.lean)), 1), top(list, (l) => next(l.to)), ...(trials.length === 1 ? [`×${num(change(list, 0), 2)}`] : []),
+    ];
   }));
-  const airs = groups.map((g) => {
+  return table(["移動", "だれ", "回数", "入ったときの速さ", "進んだ距離 m (半分が入る幅)", "続いたF", "15F後に残る速さ", "30F後", "レバー(進む向き1、逆-1)", "次の動き", ...(trials.length === 1 ? ["値を変えたときの距離の合計"] : [])], rows);
+}
+
+function airs(groups: readonly Group[]): string {
+  return groups.map((g) => {
     const air = g.seats.map(([, q]) => q.air);
     const n = sum(air, (a) => a.n);
     return `${g.name}は、空中にいるコマの${pct(sum(air, (a) => a.fast), n)}で巡航の8割より速く、平均は巡航の${pct(sum(air, (a) => a.sum), n)}。`;
-  });
-  return `${table(["移動", "だれ", "1分の回数", "入ったときの速さ", "進んだ距離 m (半分が入る幅)", "続いたF", "30F後に残る速さ", "次の動き", ...(edits.length ? ["値を変えたときの距離の合計"] : [])], rows)}
+  }).join("");
+}
 
-${airs.join("")}`;
+function levers(g: Group, trials: Trials): string {
+  const ways = [...legsOf(g, true), ...legsOf(g, false)];
+  const rows = trials.map(([edit], k) => ({ path: edit!.path, by: ways.map(([, list]) => 100 * (change(list, k) - 1)) })).filter((r) => r.by.some((v) => Math.abs(v) >= NOTABLE)).sort((a, b) => Math.max(...b.by.map(Math.abs)) - Math.max(...a.by.map(Math.abs)));
+  return table(["半分にした値", ...ways.map(([name]) => name)], rows.map((r) => [r.path, ...r.by.map((v) => (Math.abs(v) < 0.5 ? "" : `${v > 0 ? "+" : ""}${num(v)}%`))]));
 }
 
 function landings(groups: readonly Group[]): string {
@@ -216,7 +236,7 @@ function scenes(sheets: readonly Sheet[]): string {
   return sheets.flatMap((s) => s.scenes.map((q) => `- ${DAY.format(s.at)} の試合 ${num(q.at / 60, 1)}秒: ${q.beats.map((b) => `${b.at > q.at ? "+" : ""}${b.at - q.at} ${word(b)}`).join("、")}`)).join("\n");
 }
 
-export function report(sheets: readonly Sheet[], edits: readonly Edit[], commits: ReadonlyMap<number, string>): string {
+export function report(sheets: readonly Sheet[], trials: Trials, commits: ReadonlyMap<number, string>): string {
   const bouts = sheets.filter((s) => !practice(s));
   const me = group("自分", bouts, (_, q) => q.who === "me");
   const drills = group("自分の練習", sheets, (s, q) => practice(s) && q.who === "me");
@@ -224,10 +244,13 @@ export function report(sheets: readonly Sheet[], edits: readonly Edit[], commits
   const man = group("ほかの人", bouts, (_, q) => q.who === "man");
   const seen = (...list: Group[]): Group[] => list.filter((g) => g.seats.length);
   const self = me.seats.length ? me : cpu;
+  const tried = trials.length === 1 ? `(試した値 ${trials[0]!.map((e) => `${e.path}=${e.to}`).join("、")})` : "";
   const marked = sheets.some((s) => s.scenes.length);
   const parts: [string, string][] = [
     ["試合", matches(sheets)],
-    [`移動${edits.length ? `(試した値 ${edits.map(([k, v]) => `${k}=${v}`).join("、")})` : ""}`, moves(seen(me, drills, man, cpu), edits)],
+    [`慣性で進む区間${tried}`, `${moves(seen(me, drills, man, cpu), trials, true)}\n\n${airs(seen(me, drills, man, cpu))}`],
+    [`そのほかの移動${tried}`, moves(seen(me, drills, man, cpu), trials, false)],
+    ...(trials.length > 1 ? [["値ごとの、同じ操作で進む距離の変化", levers(me.seats.length ? me : drills, trials)] as [string, string]] : []),
     ["着地", landings(seen(me, man, cpu))],
     ["受け身", tumbles(seen(me, man, cpu))],
     [`押したのに出なかった操作(${self.name})`, refusals(self)],
