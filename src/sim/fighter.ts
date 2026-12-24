@@ -1,8 +1,8 @@
-import { BURSTS, CARDS, CMD, SYSTEM, formAfter, isMelee, leaveOf, type ActionDef, type Button, type Cmd, type Fork, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
+import { BURSTS, CARDS, CMD, SYSTEM, formAfter, isMelee, leaveOf, stays, type ActionDef, type Button, type Cmd, type Fork, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
-import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, leanOf, missed, poised, routeLive, routeOpen } from "./cancel.ts";
+import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, leanOf, missed, moveKey, poised, routeLive, routeOpen } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
 import { legOf, openSide, spotAt, type Leg } from "./course.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
@@ -145,13 +145,13 @@ function regard(w: World, f: Fighter): void {
   f.yaw = turnTo(f.yaw, atan2(b.fx, b.fz), M.stopTurn);
 }
 
-const meleeKey = (fromDash: boolean, x: number, y: number): MeleeKey => {
-  if (x !== 0) return "s";
-  if (y > 0) return fromDash ? "d" : "f";
-  if (y < 0) return "b";
+const meleeKey = (f: Fighter, fromDash: boolean): MeleeKey => {
+  if (f.input.cmdX !== 0) return "s";
+  if (f.input.cmdY > 0) return fromDash ? "d" : "f";
+  if (f.input.cmdY < 0) return "b";
   return fromDash ? "d" : "n";
 };
-const bladeOf = (f: Fighter, fromDash: boolean, x = f.input.cmdX, y = f.input.cmdY): MeleeKey | "fly" => (f.st === ST.morph && spec(f).morph?.arms.melee ? "fly" : meleeKey(fromDash, x, y));
+const bladeOf = (f: Fighter, fromDash: boolean): MeleeKey | "fly" => (f.st === ST.morph && spec(f).morph?.arms.melee ? "fly" : meleeKey(f, fromDash));
 
 const ARM: Partial<Record<Cmd, Weapon>> = {
   [CMD.main]: "main", [CMD.sub]: "sub", [CMD.spShot]: "spShot", [CMD.spMelee]: "spMelee", [CMD.chargeShot]: "chargeShot", [CMD.chargeMelee]: "chargeMelee",
@@ -351,21 +351,23 @@ function refill(w: World, f: Fighter, a: ActionDef): void {
 
 export const rebound = (w: World, f: Fighter, a: ActionDef): boolean => startAction(w, f, a, LINK.none, false, f.input.x, f.input.y);
 
-function startMelee(w: World, f: Fighter, link: Link = LINK.none, x = f.input.cmdX, y = f.input.cmdY): void {
+function startMelee(w: World, f: Fighter, link: Link = LINK.none): void {
   const { melee, morph } = spec(f);
-  const key = bladeOf(f, f.st === ST.dash || f.st === ST.dashEnd, x, y);
+  const key = bladeOf(f, f.st === ST.dash || f.st === ST.dashEnd);
   const d: MeleeDef | ActionDef = key === "fly" ? morph!.arms.melee! : melee[key];
   if (!isMelee(d)) {
-    startAction(w, f, d, link, false, x, y);
+    startAction(w, f, d, link);
     return;
   }
-  const side = x || 1;
+  const side = f.input.cmdX;
+  const caught = f.mHits > 0;
   const was = held(f);
   endAction(f);
   f.mk = key;
   f.mSide = side;
   f.mPhase = 0;
   lockIn(w, f, link, was);
+  if (link === LINK.route && caught) f.actTrack = 1;
   if (f.inv > 0) f.inv = Math.min(f.inv, R.wakeInvincibleAttack);
   setState(f, ST.act);
   const b = basis(w, f, f.mark);
@@ -389,7 +391,7 @@ function fork(w: World, f: Fighter, b: Fork, x: number, y: number): void {
     else startAction(w, f, to, LINK.fork, false, x, y);
     return;
   }
-  const side = x || (f.mk ? f.mSide : f.side);
+  const side = x || (to.stages[0]!.path ? 0 : f.mk ? f.mSide : f.side);
   const caught = f.mHits > 0;
   const was = held(f);
   endAction(f);
@@ -403,7 +405,6 @@ function fork(w: World, f: Fighter, b: Fork, x: number, y: number): void {
   f.dirZ = base.fz;
   if (to.rush > 0) return;
   enter(w, f, to, 0, PATH.near);
-  if (!x && to.stages[0]!.path) f.mSide = openSide(w, f);
   emit(w, "charge", f, 1, to.id);
 }
 
@@ -452,17 +453,20 @@ function runNext(w: World, f: Fighter): void {
   if (!f.next || (!f.act && !f.mk)) return;
   const x = (Math.floor(f.next / 3) % 3) - 1;
   const y = (f.next % 3) - 1;
-  const cmd = Math.floor(f.next / 9) as Cmd;
-  const b = forkFor(f, PRESS[cmd]!, x, y);
-  if (b && forkOpen(f, b)) {
-    f.next = 0;
-    fork(w, f, b, x, y);
-  } else if (!b && cmd === CMD.melee && f.mk && routeOpen(f, `melee.${bladeOf(f, false, x, y)}`) && f.af >= beat(f).past) startMelee(w, f, LINK.route, x, y);
+  const b = forkFor(f, PRESS[Math.floor(f.next / 9) as Cmd]!, x, y);
+  if (!b || !forkOpen(f, b)) return;
+  f.next = 0;
+  fork(w, f, b, x, y);
 }
 
 function awe(w: World, f: Fighter): void {
   const foe = bySlot(w, f.mark);
   if (foe && limp(foe) && !helpless(foe)) foe.sd = Math.max(foe.sd, foe.sf + firesAt(f.act!) + R.awe);
+}
+
+function wait(f: Fighter): void {
+  f.input.cmdAge = 0;
+  f.next = 0;
 }
 
 const slipped = (f: Fighter, a: ActionDef): boolean => !f.rounds && (f.mk ? f.sf : f.af) <= SYSTEM.input.chord && joined(f.input, CARDS.get(a.id)!.weapon as Weapon);
@@ -550,21 +554,22 @@ function command(w: World, f: Fighter): void {
   const busy = f.act !== null || f.mk !== "";
   const press = busy ? PRESS[cmd] : undefined;
   const b = press && forkFor(f, press, i.cmdX, i.cmdY);
-  const said = cmd * 9 + (i.cmdX + 1) * 3 + i.cmdY + 1;
   if (b && forkLive(f, b)) {
-    f.next = said;
+    f.next = cmd * 9 + (i.cmdX + 1) * 3 + i.cmdY + 1;
     noCmd(f);
     return;
   }
   if (cmd === CMD.melee) {
-    const to: MoveKey = `melee.${bladeOf(f, false)}`;
-    const more = f.mk !== "" && f.mStage + 1 < meleeOf(f)!.stages.length;
-    if (more ? !missed(f) : f.mk && !fixed(f) && routeLive(f, to)) {
-      f.next = more ? CHAIN : said;
+    const key = bladeOf(f, false);
+    const to: MoveKey = `melee.${key}`;
+    const still = stays(meleeOf(f), f.mk, f.mStage, key as MeleeKey) || moveKey(f) === to;
+    if (f.mk && !missed(f) && (still || !routeLive(f, to))) {
+      if (f.mStage + 1 === meleeOf(f)!.stages.length) return;
+      f.next = CHAIN;
       noCmd(f);
       return;
     }
-    if (busy && !canCancel(f, cmd, to)) return;
+    if (busy && (still || !canCancel(f, cmd, to))) return f.mk && !missed(f) ? wait(f) : undefined;
     noCmd(f);
     startMelee(w, f, busy ? LINK.route : LINK.none);
     return;
@@ -575,7 +580,9 @@ function command(w: World, f: Fighter): void {
   }
   const spent = unloaded(f, a);
   const slip = busy && !cut && slipped(f, a);
-  const open = !busy || slip || (cut ? cutOpen(f, a) : canCancel(f, cmd, CARDS.get(a.id)!.key as MoveKey));
+  const to = CARDS.get(a.id)!.key as MoveKey;
+  const open = !busy || slip || (cut ? cutOpen(f, a) : canCancel(f, cmd, to));
+  if (!open && !cut && f.mk && !fixed(f) && routeLive(f, to)) return wait(f);
   if (!open && !(spent && f.act && ammoSlot(f.act) === ammoSlot(a) && emptied(f.act, f.af))) return;
   if (spent) {
     noCmd(f);
@@ -628,7 +635,10 @@ function enter(w: World, f: Fighter, d: MeleeDef, stage: number, near: number): 
   f.mHits = 0;
   f.actSent = f.sent;
   spend(f, B.meleeSwing);
-  if (!d.stages[stage]!.path) return;
+  if (!d.stages[stage]!.path) {
+    f.mSide ||= 1;
+    return;
+  }
   const t = bySlot(w, f.mark);
   if (t?.gripBy !== f.slot) {
     if (t && f.actTrack && alive(t) && len2(t.x - f.x, t.z - f.z) <= near && Math.abs(t.y - f.y) < PATH.high) see(f, t);
@@ -640,12 +650,20 @@ function enter(w: World, f: Fighter, d: MeleeDef, stage: number, near: number): 
     }
   }
   if (!d.stages[stage - 1]?.path) f.mTurn = atan2(f.x - f.aimX, f.z - f.aimZ);
+  f.mSide ||= openSide(w, f);
 }
 
 const ONWARD: ReadonlySet<PathKind> = new Set<PathKind>(["through", "over", "carry"]);
 const fade = (k: number): number => 1 - k * k * (3 - 2 * k);
 
-function ride(w: World, f: Fighter, s: MeleeStage, leg: Leg, at: number, past: number): void {
+function ride(w: World, f: Fighter, s: MeleeStage, whole: Leg, at: number, past: number): void {
+  const freed = f.af > at ? whole.freed : undefined;
+  const leg = freed ?? whole;
+  const t = bySlot(w, f.mark);
+  if (freed && f.af === at + 1) {
+    if (t) see(f, t);
+    f.mTurn = atan2(f.x - f.aimX, f.z - f.aimZ);
+  }
   const clock = (k: number): number => (k < at ? ((k - at) * s.start) / at : ((k - at) * leaveOf(s)) / (past - at));
   if (leg.hit + clock(f.af) >= leg.rows.at(-1)![0]) {
     drag(f, SYSTEM.melee.brake);
@@ -653,7 +671,6 @@ function ride(w: World, f: Fighter, s: MeleeStage, leg: Leg, at: number, past: n
     f.vy = f.grounded ? 0 : leg.last ? Math.max(-sink, f.vy - gravity) : f.vy * SYSTEM.melee.sink;
     return;
   }
-  const t = bySlot(w, f.mark);
   if (f.af <= at && f.actTrack && t && alive(t) && t.gripBy !== f.slot) see(f, t);
   const now = spotAt(w, f, leg, clock(f.af));
   const next = spotAt(w, f, leg, clock(f.af + 1));
@@ -666,7 +683,9 @@ function ride(w: World, f: Fighter, s: MeleeStage, leg: Leg, at: number, past: n
   if (f.vy > 0.02) f.grounded = 0;
   const ahead = t?.gripBy === f.slot || (f.af > at && ONWARD.has(s.path!.way));
   const [dx, dz] = ahead ? [f.vx, f.vz] : [f.aimX - f.x, f.aimZ - f.z];
-  if (len2(dx, dz) > (ahead ? 1 : PATH.blind)) f.yaw = turnTo(f.yaw, atan2(dx, dz), PATH.turn);
+  if (len2(dx, dz) <= (ahead ? 1 : PATH.blind)) return;
+  const to = atan2(dx, dz);
+  f.yaw = turnTo(f.yaw, to, f.af > at ? PATH.turn : Math.max(PATH.turn, Math.abs(wrap(to - f.yaw)) / (at - f.af + 1)));
 }
 
 function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
@@ -897,9 +916,10 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         }
         const rise = f.vy;
         const v = g.speed * speedRate(f);
-        const dist = chase(w, f, v, blow?.hits && f.mHits > 0 ? SWING.turn : g.bend ?? G.bend);
+        const upon = f.actTrack === 1 && len2(mark.x - f.x, mark.z - f.z) <= G.foe.stop;
+        const dist = chase(w, f, v, upon ? G.turn : blow?.hits && f.mHits > 0 ? SWING.turn : g.bend ?? G.bend);
         const ahead = f.actTrack ? (mark.x - f.x) * f.dirX + (mark.z - f.z) * f.dirZ : dist;
-        drag(f, clamp((ahead - (d?.gap ?? G.foe.stop)) / v, G.foe.brake, 1));
+        drag(f, clamp((ahead - (d?.gap ?? G.foe.stop)) / v, upon && blow && f.af < blow.start ? 0 : G.foe.brake, 1));
         if (g.lift) {
           const k = (f.af - g.from) / (g.to - g.from);
           const top = v * RUSH.climbMax;

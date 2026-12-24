@@ -1,4 +1,4 @@
-import { type ActionDef, BURSTS, CPU, MACHINES, type MoveKey, SYSTEM, type Wits, actionsOf, formAfter, isMelee, trunk, type Fork, type Lever } from "../tuning.ts";
+import { type ActionDef, BURSTS, CPU, MACHINES, type MoveKey, SYSTEM, type Wits, actionsOf, formAfter, isMelee, trunk, turnsOf, type Fork, type Lever } from "../tuning.ts";
 import { beat, burstOpen, cutOpen, emptied, firesAt, forksNow, routeOpen } from "../sim/cancel.ts";
 import { dashCost, landingFrames, rushRate, stepShut } from "../sim/fighter.ts";
 import { BTN, NEUTRAL, packPad, unpackPad, type Pad } from "../sim/input.ts";
@@ -953,7 +953,7 @@ export class Cpu {
   private take(me: Fighter, q: Way): number {
     const m = this.m;
     if (q.fork) return this.branch(me, q.fork);
-    if (!q.step) return this.tap(me, 0, 0, BTN.melee);
+    if (!q.step) return this.tap(me, q.turn === "s" ? m.x || 1 : 0, q.turn === "f" ? 1 : q.turn === "b" ? -1 : 0, BTN.melee);
     m.queue = [...this.step(me, m.x || 1, 0, this.touch()), ...many(this.touch(), to(0, q.step === "f" ? 1 : 0, BTN.melee))];
     return m.queue.shift()!;
   }
@@ -1011,8 +1011,9 @@ export class Cpu {
       for (const q of waysFrom(me.machine, me.mode, me.burstLeft > 0, `melee.${me.mk}`, me.mStage, me.boost)) {
         bag.push([() => this.take(me, q), prospect(me.machine, me.mode, me.burstLeft > 0, q.key, q.stage, land(q.stroke, wound, calm), calm, q.boost)]);
       }
+      const turns = turnsOf(me.machine, me.mode, `melee.${me.mk}`, me.mStage);
       for (const q of BOOK[me.machine]![me.mode]!) {
-        if (q.power <= 0 || !this.stocked(me, q) || s.d < q.near * 0.5 || (q.charged ? q.btn !== BTN.shot || !this.full(me, q.btn) || !this.cuts(me) : !routeOpen(me, q.key))) continue;
+        if (q.power <= 0 || !this.stocked(me, q) || s.d < q.near * 0.5 || (q.key === "melee.b" && !turns.includes("b")) || (q.charged ? q.btn !== BTN.shot || !this.full(me, q.btn) || !this.cuts(me) : !routeOpen(me, q.key))) continue;
         bag.push([() => this.perform(me, q), prospect(me.machine, me.mode, me.burstLeft > 0, q.key, 0, land(strokeOf(q.def), wound, calm), calm, me.boost)]);
       }
     }

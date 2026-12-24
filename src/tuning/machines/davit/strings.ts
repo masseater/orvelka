@@ -57,7 +57,7 @@ export default strings({
     }) },
     drag: { press: "melee", lever: "side", to: pass({
       stages: [
-        { way: "through", start: 12, dmg: 70, speed: 3.4 },
+        { way: "through", start: 12, spot: [0, 9, 0], exit: [0, -28, 2], by: 10, dmg: 70 },
       ],
     }) },
     slam: { press: "spMelee", to: combo({

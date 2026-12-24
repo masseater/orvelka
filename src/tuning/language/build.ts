@@ -1,8 +1,8 @@
 import { DEG } from "../../sim/math.ts";
 import { type ActionDef, type AssistSpec, type Branch, type Fells, LEVERS, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, SHAPED, type ShotSpec, type Spawn, shapesOf, trunk } from "../moves.ts";
 import { SYSTEM } from "../rules.ts";
-import { BLOW, BULLET, CLOSE, COURSE, LEAP, LEAPT, LOAD, LONE, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
-import { KIND } from "./kinds.ts";
+import { BLOW, BULLET, CLOSE, COURSE, LEAP, LINKS, LOAD, LONE, MINOR, ROUTES, SLOT, STAGE, STEP, SWING, WORD } from "./defaults.ts";
+import { KIND, type Kind } from "./kinds.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
 type V3 = [number, number, number];
@@ -19,7 +19,7 @@ interface Told {
 
 const IDS: Readonly<Record<string, string>> = { spShot: "spshot", spMelee: "spmelee", chargeShot: "cs", chargeMelee: "cm", counterBack: "back", counterShot: "bound" };
 const FROM = ["n", "s"];
-const STRINGS = new Set(["n", "f", "s", "b", "d", "fly"]);
+const SWINGS = ["n", "f", "s", "b"], STRINGS = new Set([...SWINGS, "d", "fly"]);
 const NEAR = 8;
 const idOf = (machine: string, name: string): string => [machine, ...(name === "fly" ? ["fly", "melee"] : name.split(".").map((k) => IDS[k] ?? k))].join(".");
 const poseOf = (act: string): string => idOf(act.slice(0, act.indexOf(".")), act.slice(act.indexOf(".") + 1));
@@ -144,10 +144,10 @@ const stageOf = (m: Told, { way, spot, exit, by, speed, via, fire, ...s }: Bag, 
 };
 const per = (total: number, hits = 1): number => Math.ceil((total / hits) * 100 - 1e-6) / 100;
 function stagesOf(m: Told, type: Bag, rows: readonly Bag[], auto: boolean, opener: boolean): MeleeStage[] {
-  const end = rows.length - 1, mids = Math.max(1, end - 1);
+  const end = rows.length - 1, mids = Math.max(1, end - 1), close = end ? type["last"] : over(type["last"], type["only"]);
   let left: number = LOAD.whole;
   return rows.map((s, i) => {
-    const last = i === end, mid = i > 0 && !last, part = (last ? undefined : mid ? type["mid"] : type["first"]) ?? type["last"], base = over(STEP, s["way"] && !last ? COURSE : part);
+    const last = i === end, mid = i > 0 && !last, part = (last ? undefined : mid ? type["mid"] : type["first"]) ?? close, base = over(STEP, s["way"] && !last ? COURSE : part);
     const down = mid ? Math.min(part.down, LOAD.mids.down / mids) : last && i ? Math.max(LOAD.least, left) : part.down, corr = mid ? Math.min(part.corr, LOAD.mids.corr / mids) : part.corr;
     const hits = s["hits"] ?? base["hits"], made = stageOf(m, s, auto ? base : { ...base, down: per(down, hits), corr: per(corr, hits) }, last ? undefined : opener && !i ? "late" : "never");
     left -= made.down * ((made.hits ?? 1) - 1) + (made.end?.down ?? made.down);
@@ -164,10 +164,10 @@ const moveOf = (m: Told, o: Bag, name: string, slot: string): ActionDef | MeleeD
 
 type Row = NonNullable<Rules["routes"]>[number];
 const once = (o: Bag = {}): boolean => (o["stages"] ? (o["stages"] as Bag[]).reduce((n, { times = 1 }) => n + times, 0) === 1 : o["_tag"] === "pounce" || o["blow"] !== undefined);
-const linked = (own: readonly Row[], leaps: boolean): Row[] => {
+const linked = (own: readonly Row[], kind: Kind): Row[] => {
   const pairs = (rows: readonly Row[]): Set<string> => new Set(rows.flatMap(([from, , to]) => to.map((k) => `${from} ${k}`)));
-  const entry = leaps && !own.some(([from, when, to, form]) => from === LEAPT[0] && when === LEAPT[1] && to.includes("melee") && form === undefined);
-  const shared: readonly Row[] = entry ? [...ROUTES, LEAPT] : ROUTES, common = pairs(shared), told = pairs(own);
+  const whole = (from: string, when: unknown): boolean => own.some(([f, w, to, form]) => f === from && w === when && form === undefined && to.includes("melee"));
+  const shared = [...ROUTES, ...LINKS[kind]].map(([from, when, to]): Row => [from, when, to.filter((k) => k !== "b" || !whole(from, when))]), common = pairs(shared), told = pairs(own);
   const less = ([from, when, to, ...form]: Row, but: ReadonlySet<string>): Row => [from, when, to.filter((k) => !but.has(`${from} ${k}`)), ...form];
   return [...shared.map((r) => less(r, told)), ...own.map((r) => (r[1] === "never" ? less(r, common) : r))].filter(([, , to]) => to.length);
 };
@@ -194,7 +194,7 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
     const arms = Object.fromEntries(Object.entries({ main: a, sub: b, spShot: c, spMelee: d }).filter(([, o]) => o).map(([k, o]) => [k, made(o, `fly.${k}`, "fly")]));
     return { name: craft!, ...own, turn: turn * DEG, arms: { ...arms, ...(s.fly ? { melee: moveOf(m, s.fly, "fly", "fly") } : {}) } } as MachineSpec["morph"];
   };
-  const table = linked(routes, s.b._tag === "pounce").map(([from, when, to, form]) => [keyOf(from), when, to.map(keyOf), ...(form === undefined ? [] : [formOf(m, form)])] as unknown as Route);
+  const table = linked(routes, kind).map(([from, when, to, form]) => [keyOf(from), when, to.map(keyOf), ...(form === undefined ? [] : [formOf(m, form)])] as unknown as Route);
   const blows = [
     ...Object.entries({ f: s.f, b: s.b, d: s.d, fly: s.fly, counter: counterBack }), ...Object.entries(forks).map(([k, b]) => [k, b["to"]] as const),
     ...Object.entries(arms).flatMap(([k, told]) => Object.values(shapesOf<Bag>(told)).flatMap((o) => [[k, o] as const, ...LEVERS.map((way) => [`${k}.${way}`, o[way]] as const)])),
@@ -202,7 +202,8 @@ export function machine(id: string, rules: Rules, s: Strings, { _tag: _w, moves:
   const lone = [...new Set(blows)].flatMap((k): Route[] => {
     const key = keyOf(k), known = (to: string): boolean => table.some(([from, , list, form]) => form === undefined && (from === key || from === trunk(key)) && (list as readonly string[]).includes(to)) ||
       Object.values(forks).some((b) => b["press"] === to && [b, ...(b["also"] ?? [])].some((q: Bag) => q["from"]?.includes(k)));
-    const to = LONE[1].filter((q) => !known(q));
+    const barred = routes.flatMap(([from, when, to]) => (when === "never" && [k, trunk(key)].includes(from) ? to.map(keyOf) : [])), open = SWINGS.map(keyOf).filter((q) => !barred.includes(q));
+    const to = LONE[1].filter((q) => !known(q)).flatMap((q) => (q === "melee" && open.length < SWINGS.length ? open : [q]));
     return to.length ? [[key, LONE[0], to]] : [];
   });
   const { range, ...style } = cpu, { crawler = false, ...feet } = legs;

@@ -106,6 +106,7 @@ export const CARDS: ReadonlyMap<string, MoveCard> = new Map(MACHINES.flatMap((m,
 }));
 
 export const derived = (c: MoveCard): boolean => c.weapon === "branch" || (c.weapon === "melee" && !c.fly && !(tip(c.key) in MACHINES[c.machine]!.melee));
+export const finishes = (c: MoveCard): boolean => c.weapon === "branch" && trunk(c.key) === "melee";
 export const bladed = (id: string): boolean => {
   const d = CARDS.get(id)?.def;
   return d !== undefined && (isMelee(d) || d.blow !== undefined);
@@ -121,10 +122,26 @@ const FORKS: readonly ReadonlyMap<string, readonly Fork[]>[] = MACHINES.map((m) 
   return new Map(all.flatMap((b) => b.from).map((k) => [k, all.filter((b) => b.from.includes(k))]));
 });
 export const forksOf = (machine: number, key: string): readonly Fork[] => FORKS[machine]!.get(key) ?? [];
+const midway = (d: MeleeDef, stage: number): boolean => d.stages.length === 1 || stage + 1 < d.stages.length;
+export const forkAt = (d: MeleeDef, { stages }: Branch, stage: number): boolean => stages?.includes(stage + 1) ?? midway(d, stage);
+
+const TURNS: Partial<Record<MeleeKey, Lever>> = { f: "fore", s: "side", b: "back" };
+export const stays = (d: MeleeDef | undefined, from: string, stage: number, to: MeleeKey): boolean =>
+  to === from || (d !== undefined && (d.auto === true || d.noDash === true || !midway(d, stage) || (d.stages.length > 1 && (to === "n" || (from === "d" && to === "f")))));
+export function turnsOf(machine: number, mode: number, key: string, stage: number): MeleeKey[] {
+  const d = MELEES[machine]!.get(tip(key));
+  const own = <T extends { mode?: number }>({ mode: only }: T): boolean => only === undefined || only === mode;
+  const taken = forksOf(machine, key).filter((b) => b.press === "melee" && own(b) && (!d || forkAt(d, b, stage)));
+  const rows = MACHINES[machine]!.routes.filter(([from, , , only]) => (from === key || from === "melee") && own({ mode: only }));
+  return (["n", "f", "s", "b"] as const).filter((k) => {
+    const list = rows.filter(([, , to]) => to.includes("melee") || to.includes(`melee.${k}`));
+    return list.length > 0 && list.every(([, when]) => when !== "never") && !stays(d, tip(key), stage, k) && !taken.some((b) => !b.lever || b.lever === TURNS[k]);
+  });
+}
 
 export function fallsOf(machine: number, mode = 0): [MoveCard, MoveCard][] {
   const list = (move: "free" | "stop", at: number): MoveCard[] => [...CARDS.values()].filter((c) =>
-    c.machine === machine && !c.fly && c.weapon !== "melee" && c.weapon !== "counter" && (c.mode < 0 || c.mode === at) && (c.def as ActionDef).move === move);
+    c.machine === machine && !c.fly && c.weapon !== "melee" && c.weapon !== "counter" && !finishes(c) && (c.mode < 0 || c.mode === at) && (c.def as ActionDef).move === move);
   return list("stop", mode).flatMap((from) => {
     const next = formAfter(from.def as ActionDef, mode);
     return list("free", next).filter((to) => to.weapon !== "branch" && MACHINES[machine]!.routes.some(([k, when, keys, only]) =>

@@ -33,10 +33,6 @@ const CARRIES: Record<string, readonly (Carry | null)[]> = {
     { by: "hands", part: "waist", tips: [[0, 0], [40, 0.06]] },
     { by: "hands", part: "waist", tips: [[0, 0.1], [12, 1.1], [18, 1.6], [24, 1.7], [28, 0.6]] },
   ],
-  "fender.throw": [
-    null,
-    { by: "hands", part: "waist", tips: [[0, 0], [5, 0.1], [10, 0.8], [15, 1.5], [24, 1.75], [27.5, 2.5], [30, 3.05]] },
-  ],
 };
 
 const along = (tips: readonly Tip[], t: number): number => {

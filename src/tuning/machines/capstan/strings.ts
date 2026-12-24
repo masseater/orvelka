@@ -36,7 +36,7 @@ export default strings({
   fly: dive({
     stretch: 120, speed: 4.1, bend: 2,
     stages: [
-      { way: "through", start: 12, speed: 4.4, dmg: 98, reach: 16 },
+      { way: "through", start: 12, spot: [0, 9, 1], exit: [0, -34, 3], by: 9, dmg: 98, reach: 16 },
     ],
   }),
   branches: {

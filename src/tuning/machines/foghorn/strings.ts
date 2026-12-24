@@ -24,7 +24,7 @@ export default strings({
   b: smash({
     speed: 2.4,
     stages: [
-      { start: 17, total: 48, dmg: 85 },
+      { start: 17, total: 44, dmg: 85 },
     ],
   }),
   d: through({

@@ -1,6 +1,6 @@
 import { firesAt } from "../sim/cancel.ts";
 import { type Fighter, meleeOf } from "../sim/state.ts";
-import { type ActionDef, type Branch, CARDS, type CutKey, type Cuts, type Escape, type Fork, MACHINES, type MeleeDef, type MoveCard, type MoveKey, SHAPED, SYSTEM, type When, derived, forksOf, formAfter, isMelee, trunk } from "../tuning.ts";
+import { type ActionDef, type Branch, CARDS, type CutKey, type Cuts, type Escape, type Fork, MACHINES, type MeleeDef, type MoveCard, type MoveKey, SHAPED, SYSTEM, type When, derived, forksOf, formAfter, isMelee, trunk, turnsOf } from "../tuning.ts";
 
 export type Exit = "leave" | "enter" | "fall";
 
@@ -70,6 +70,7 @@ function covers(def: ActionDef | MeleeDef, a: Span, b: Span): boolean {
 
 function linksAt(c: MoveCard, mode: number): Link[] {
   const { def, machine } = c;
+  const turns = c.weapon === "melee" ? new Set((isMelee(def) ? def.stages : [def]).flatMap((_, i) => turnsOf(machine, mode, c.key, i).map((k) => `melee.${k}`))) : null;
   const slash = c.weapon !== "melee" && strikes(def) && !def.noDash;
   const spans = new Map<MoveKey | Escape, Span[]>(slash ? [["step", [{ when: "start", until: Infinity }]]] : []);
   const shut = new Set<string>();
@@ -87,7 +88,7 @@ function linksAt(c: MoveCard, mode: number): Link[] {
   const modes = [mode];
   const routes = [...spans].flatMap(([to, list]): Link[] => {
     const early = list.some((span) => opensAt(def, span.when) < swap);
-    const into = CALM.has(to) ? [] : cardsOf(machine).filter((k) => !derived(k) && (holds(k, next) || (early && holds(k, mode))) && (k.key === to || trunk(k.key) === to) && !shut.has(k.key) && !shut.has(trunk(k.key)));
+    const into = CALM.has(to) ? [] : cardsOf(machine).filter((k) => !derived(k) && (holds(k, next) || (early && holds(k, mode))) && (k.key === to || trunk(k.key) === to) && !shut.has(k.key) && !shut.has(trunk(k.key)) && (!turns || trunk(k.key) !== "melee" || turns.has(k.key)));
     if (CALM.has(to) ? shut.has(to) : !into.length) return [];
     const exit = CALM.has(to) ? "leave" : into.map((k) => seam(c, k)).find(Boolean) ?? null;
     const wide = trunk(to) === to ? [] : spans.get(trunk(to) as MoveKey) ?? [];
@@ -139,7 +140,7 @@ export function kinsOf(machine: number): { kins: Kin[]; shared: Link[] } {
   const all = pick(machine, (c) => c.weapon === "melee");
   const mark = (l: Link): string => `${sign(l)}@${l.modes}`;
   const loose = all.map((a) => ({ def: a.cards[0]!.def, links: a.links })).filter((a) => !a.def.noDash);
-  const known = (s: Link): boolean => loose.every(({ def, links }) => links.some((l) => !l.fork && l.to === s.to && `${l.modes}` === `${s.modes}` && covers(def, l, s)));
+  const known = (s: Link): boolean => loose.every(({ def, links }) => (isMelee(def) && def.auto && trunk(s.to) === "melee") || links.some((l) => !l.fork && l.to === s.to && `${l.modes}` === `${s.modes}` && covers(def, l, s)));
   const shared = [...new Map(all.flatMap((a) => a.links).filter((l) => !l.fork && known(l)).map((l) => [mark(l), l])).values()];
   const common = new Set(shared.map(mark));
   const own = (a: Arm): Link[] => a.links.filter((l) => !common.has(mark(l)));

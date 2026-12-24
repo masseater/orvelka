@@ -93,8 +93,31 @@ export const ROUTES = [
   ["spMelee", "fire", ["main", "sub", "spShot"]],
   ["chargeShot", "fire", ["sub", "spMelee"]],
 ] as const;
-export const LEAPT = ["main", "fire", ["b"]] as const;
 export const LONE = ["hit", ["main", "melee"]] as const;
+export const LINKS = {
+  melee: [
+    ["main", "fire", ["melee"]],
+    ["sub", "fire", ["melee"]],
+    ["spShot", "fire", ["melee"]],
+    ["chargeShot", "fire", ["melee"]],
+    ["melee", "hit", ["melee", "spMelee"]],
+  ],
+  duelist: [
+    ["main", "fire", ["melee"]],
+    ["sub", "fire", ["melee"]],
+    ["melee", "hit", ["melee", "spMelee"]],
+  ],
+  allround: [
+    ["main", "fire", ["b"]],
+    ["melee", "hit", ["b", "spMelee"]],
+  ],
+  gunner: [
+    ["main", "fire", ["b"]],
+  ],
+  artillery: [
+    ["melee", "hit", ["main", "sub", "spShot", "spMelee"]],
+  ],
+} as const;
 
 export const STAGE = {
   chain: {
@@ -108,6 +131,7 @@ export const STAGE = {
     first: { start: 9, reach: 16.5, arc: 34, lunge: 2.2, corr: 0.08, down: 1.2 },
     mid: { start: 6, active: 18, total: 38, reach: 17.5, lunge: 1.8, corr: 0.12, down: 0.3, hits: 4, every: 4 },
     last: { start: 13, total: 46, lunge: 2, corr: 0.2, down: 2, hit: "hard", launch: [2.4, 1.2] },
+    only: { launch: [0.5, 1.6], pin: 60 },
   },
   circle: {
     swing: { bend: 4.4, hold: 11.5 },
@@ -121,7 +145,9 @@ export const STAGE = {
   },
   through: {
     swing: { speed: 3.2, approach: 46 },
+    first: { start: 13, arc: 85, corr: 0.2, down: 1.7 },
     last: { start: 15, active: 5, total: 40, arc: 85, corr: 0.2, down: 1.7, hit: "knock", launch: [1, 1.25], pin: 48 },
+    only: { launch: [0.5, 1.5], pin: 60 },
   },
   flurry: {
     swing: { auto: true },
@@ -135,7 +161,7 @@ export const STAGE = {
   },
   pass: {
     swing: { approach: 46 },
-    last: { start: 12, active: 5, total: 40, reach: 15.5, arc: 85, corr: 0.15, down: 0.8, hit: "knock", launch: [0.6, 1.25], pin: 48 },
+    last: { start: 12, active: 5, total: 40, reach: 15.5, arc: 85, corr: 0.15, down: 0.8, hit: "knock", launch: [0.4, 1.5], pin: 60 },
   },
   combo: {
     swing: { hold: 15, auto: true, noDash: true },
@@ -145,6 +171,6 @@ export const STAGE = {
   },
   dive: {
     swing: { speed: 3.9, approach: 46 },
-    last: { start: 11, active: 5, total: 40, reach: 15, arc: 85, corr: 0.2, down: 1.7, hit: "knock", launch: [0.9, 1.25], pin: 48 },
+    last: { start: 11, active: 5, total: 40, reach: 15, arc: 85, corr: 0.2, down: 1.7, hit: "knock", launch: [0.5, 1.5], pin: 60 },
   },
 } as const;

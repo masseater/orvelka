@@ -2,15 +2,21 @@ import { BTN, packPad } from "../src/sim/input.ts";
 import { beat, moveKey } from "../src/sim/cancel.ts";
 import { ST, type Fighter, isReacting, meleeOf } from "../src/sim/state.ts";
 import type { Solid } from "../src/sim/stage.ts";
-import { MACHINES, forksOf, isMelee, machineIndex, meleeBy, stretchOf, type ActionDef, type Fork, type MeleeDef } from "../src/tuning.ts";
+import { MACHINES, forkAt, forksOf, isMelee, machineIndex, meleeBy, stretchOf, turnsOf, type ActionDef, type Fork, type MeleeDef, type MeleeKey } from "../src/tuning.ts";
 import { type Rig, SOAR, parse, rig } from "./drive.ts";
 
+interface Leg {
+  leave: number;
+  word: number;
+  key: string;
+  to: ActionDef | MeleeDef;
+}
 export interface Plan {
   name: string;
   machine: number;
+  mode: number;
   root: string;
-  leave: number;
-  fork?: Fork;
+  legs: readonly Leg[];
 }
 
 export interface Scene {
@@ -40,16 +46,38 @@ const gapOf = (d: MeleeDef, root: string): number => (root === "d" ? RUN + stret
 const LIMIT = 520;
 const MISS = "当たらない";
 
+const word = (lever: string | undefined, btn: number): number => {
+  const [x, y] = LEVER[lever ?? "n"]!;
+  return packPad({ x, y, btn });
+};
+const tip = (id: string): string => id.split(".").slice(1).join(".");
+const forked = (fork: Fork, leave: number): Leg => ({ leave, word: word(fork.lever, PRESS[fork.press]!), key: isMelee(fork.to) ? tip(fork.to.id) : "", to: fork.to });
+const turned = (machine: number, k: MeleeKey, leave: number): Leg => {
+  const to = MACHINES[machine]!.melee[k];
+  return { leave, word: word(k, BTN.melee), key: isMelee(to) ? k : "", to };
+};
+
 export function plansOf(machine: number): Plan[] {
   const m = MACHINES[machine]!;
   const roots = [...Object.entries(m.melee), ...(m.morph?.arms.melee ? [["fly", m.morph.arms.melee] as const] : [])].filter((e): e is [string, MeleeDef] => isMelee(e[1]));
+  const plan = (mode: number, root: string, ...legs: Leg[]): Plan => ({ name: [`${m.id}.${root}`, ...legs.map((l) => `${l.leave + 1}>${tip(l.to.id)}`)].join(""), machine, mode, root, legs });
+  const stagesOf = (d: MeleeDef): number[] => d.stages.map((_, i) => i);
+  const turnsAt = (d: MeleeDef, key: string): [mode: number, leave: number, k: MeleeKey][] => {
+    const all = m.modes.flatMap((_, mode) => stagesOf(d).flatMap((leave) => turnsOf(machine, mode, key, leave).map((k): [number, number, MeleeKey] => [mode, leave, k])));
+    return all.filter(([mode, leave, k]) => all.find((q) => q[1] === leave && q[2] === k)![0] === mode);
+  };
+  const strung = new Set<string>();
   return roots.flatMap(([root, d]) => {
-    const last = d.stages.length - 1;
-    const out: Plan[] = [{ name: `${m.id}.${root}`, machine, root, leave: last }];
-    for (const fork of forksOf(machine, `melee.${root}`)) {
-      const from = d.stages.map((_, i) => i).filter((i) => (fork.stages ? fork.stages.includes(i + 1) : i < last));
-      for (const leave of from) out.push({ name: `${m.id}.${root}${leave + 1}>${fork.to.id.split(".").slice(1).join(".")}`, machine, root, leave, fork });
+    const key = `melee.${root}`;
+    const out: Plan[] = [plan(0, root)];
+    for (const fork of forksOf(machine, key)) {
+      const from = stagesOf(d).filter((i) => forkAt(d, fork, i));
+      for (const leave of from) out.push(plan(fork.mode ?? 0, root, forked(fork, leave)));
+      if (!isMelee(fork.to) || strung.has(fork.key) || !from.length) continue;
+      strung.add(fork.key);
+      for (const [mode, leave, k] of turnsAt(fork.to, fork.key)) out.push(plan(mode, root, forked(fork, from[0]!), turned(machine, k, leave)));
     }
+    for (const [mode, leave, k] of turnsAt(d, key)) out.push(plan(mode, root, turned(machine, k, leave)));
     return out;
   });
 }
@@ -72,7 +100,7 @@ export const SCENES: readonly Scene[] = [
   { name: "もう一人", other: [12, -14] },
 ];
 
-function place(r: Rig, s: Scene, gap: number): [Fighter, Fighter] {
+export function place(r: Rig, s: Scene, gap: number): [Fighter, Fighter] {
   const [me, foe, more] = r.w.fighters as [Fighter, Fighter, Fighter];
   r.w.stage = { ...r.w.stage, solids: s.solids ?? [], half: s.half ? 400 : 900 };
   const shift = s.half ? -400 + s.half + 10 : 0;
@@ -87,10 +115,6 @@ function place(r: Rig, s: Scene, gap: number): [Fighter, Fighter] {
   return [me, foe];
 }
 
-const word = (lever: string | undefined, btn: number): number => {
-  const [x, y] = LEVER[lever ?? "n"]!;
-  return packPad({ x, y, btn });
-};
 const FID = machineIndex("fid");
 const NONE = word(undefined, 0);
 const JUMP = word(undefined, BTN.jump);
@@ -99,29 +123,33 @@ export function perform(p: Plan, s: Scene, late: boolean): Run {
   const root = meleeBy(p.machine, p.root);
   const r = rig([p.machine, null, FID, FID], { burst: 0 });
   const [me, foe] = place(r, s, gapOf(root, p.root));
-  me.mode = p.fork?.mode ?? 0;
+  me.mode = p.mode;
   const head = parse(FROM[p.root] ?? "5");
   const evade = parse(s.foe ?? "5");
   const run: Run = { frames: 0, hits: 0, dmg: 0, walked: 0, top: 0, fault: "" };
-  const target = p.fork?.to ?? root;
+  const parts = [{ key: p.root, to: root as ActionDef | MeleeDef }, ...p.legs];
+  const target = parts.at(-1)!.to;
   const act = isMelee(target) ? undefined : (target as ActionDef);
   const end = isMelee(target) ? target.stages.length - 1 : 0;
   const need = isMelee(target) ? (target.stages[end]!.hits ?? 1) : 1;
   let first = 0;
   let still = 0;
+  let part = 0;
   for (let i = 0; i < LIMIT; i++) {
     let mine = i < head.length ? head[i]! : NONE;
-    const inRoot = me.mk === p.root && me.mPhase === 1;
+    const { key, to: now } = parts[part]!;
+    const leg = p.legs[part];
     if (i === 0 && !FROM[p.root]) mine = word(p.root, BTN.melee);
-    else if (inRoot && !me.next && i % 2) {
-      const ripe = !late || (me.mHits >= (root.stages[me.mStage]!.hits ?? 1) && me.af >= beat(me).end - 6);
-      if (me.mStage < p.leave && ripe && !root.auto) mine = word(undefined, BTN.melee);
-      else if (me.mStage === p.leave && p.fork && ripe) mine = word(p.fork.lever, PRESS[p.fork.press]!);
+    else if (isMelee(now) && me.mk === key && me.mPhase === 1 && !me.next && i % 2) {
+      const ripe = !late || (me.mHits >= (now.stages[me.mStage]!.hits ?? 1) && me.af >= beat(me).end - 6);
+      if (me.mStage < (leg?.leave ?? now.stages.length - 1) && ripe && !now.auto) mine = word(undefined, BTN.melee);
+      else if (leg && me.mStage === leg.leave && ripe) mine = leg.word;
     }
     const [x, z] = [me.x, me.z];
     const [was, stage] = [moveKey(me), me.mStage];
     const seen = r.log.length;
     r.step([mine, NONE, first ? (i % 2 ? JUMP : NONE) : (evade[i] ?? NONE), NONE]);
+    if (leg && (leg.key ? me.mk === leg.key : me.act === leg.to)) part++;
     const blows = r.log.slice(seen).filter((e) => e.t === "hit" && e.a === foe.slot);
     run.dmg += blows.reduce((n, e) => n + e.v, 0);
     run.hits += blows.length;

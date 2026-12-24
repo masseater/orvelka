@@ -38,7 +38,7 @@ export default rules({
     ["spShot.side", "fire", ["main", "spMelee"]],
     ["spMelee", "start", ["step", "melee"], "sail"],
     ["chargeMelee", "fire", ["main", "sub"]],
-    ["melee", "hit", ["spMelee"], "sail"],
+    ["melee", "hit", ["melee"], "sail"],
     ["b", "hit", ["main"]],
     ["spShot", "never", ["sub", "spMelee"]],
     ["spMelee", "never", ["spShot"]],

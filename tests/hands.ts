@@ -183,15 +183,17 @@ export class Hand {
     for (let i = 0; i < FRENZY && !this.over; i++) this.tick(i % BEAT < TAP ? btn : 0);
   }
   finish(key: string): boolean {
+    const more = meleeBy(this.me.machine, key).stages.length > 1;
     this.strike(key);
-    for (let i = TAP; i < 400 && !this.over && (this.me.mk || i <= 12); i++) {
+    for (let i = TAP, idle = TAP; i < 400 && !this.over && idle <= 12; i++) {
+      idle = this.me.mk ? 0 : idle + 1;
       const d = this.me.mk === key ? meleeOf(this.me) : null;
       const s = d?.stages[this.me.mStage];
       if (d && s && this.me.mStage === d.stages.length - 1 && this.me.mHits >= (s.hits ?? 1)) {
         this.rest(this.late);
         return !this.over;
       }
-      this.tick(i % BEAT < TAP ? BTN.melee : 0);
+      this.tick(more && i % BEAT < TAP ? BTN.melee : 0);
     }
     return false;
   }
@@ -279,7 +281,7 @@ export const PLAYS: readonly Play[] = [
   { name: "横を出し切って、覚醒技", from: 24, go: ended("s", burst), fine: felled("覚醒技") },
   { name: "主射が当たったら、覚醒技", from: 70, go: then(shot, burst), fine: felled("覚醒技") },
   { name: "主射が当たるたびに、主射", from: 120, go: volley, fine: felled("主射") },
-  { name: "主射が当たったら、ダッシュ格闘", from: "d", go: then(shot, (h) => { lunge(h); h.sees(); }), fine: ends("単発") },
+  { name: "主射が当たったら、ダッシュ格闘", from: "d", go: then(shot, (h) => { h.dash(); h.close("d"); h.finish("d"); }), fine: (t) => ends("単発")(t) || ends("締め")(t) },
   { name: "主射が当たったら、横を出し切る", from: "s", go: then(shot, (h) => { h.dash(); h.close("s"); h.finish("s"); }), fine: ends("締め") },
 ];
 

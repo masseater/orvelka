@@ -44,8 +44,8 @@ export const RULES: readonly Rule[] = [
   { move: "head", by: "lift", with: ["head"], from: ["chest"], limit: 1 },
   ...both((n) => [
     { move: `pack${n}`, by: "turn", with: [`pack${n}`], from: ["chest", "head"], limit: 0.4 },
-    { move: `shoulder${n}`, by: "turn", with: [`shoulder${n}`, `elbow${n}`, `float${n}`], from: [...CORE, "hipL", "hipR", "skirtFL", "skirtFR", `skirtS${n}`, "kneeL", "kneeR", ...(n === "L" ? ["bow"] : [])], limit: 1.4 },
-    { move: `elbow${n}`, by: "turn", with: [`elbow${n}`], from: [`shoulder${n}`, "chest", "head", ...(n === "L" ? ["bow"] : [])], limit: 1.4 },
+    { move: `shoulder${n}`, by: "turn", with: [`shoulder${n}`, `elbow${n}`, `float${n}`], from: [...CORE, "hipL", "hipR", "skirtFL", "skirtFR", `skirtS${n}`, "kneeL", "kneeR", `crane${n}`, ...(n === "L" ? ["bow"] : [])], limit: 1.4 },
+    { move: `elbow${n}`, by: "turn", with: [`elbow${n}`], from: [`shoulder${n}`, `crane${n}`, "chest", "head", ...(n === "L" ? ["bow"] : [])], limit: 1.4 },
   ]),
   { move: "wristR", by: "turn", with: ["blade", "gun"], from: [...CORE, "hipL", "hipR", "kneeL", "kneeR", "skirtFL", "skirtFR", "skirtSL", "skirtSR", "elbowL", "shoulderR", "pauldronR", "bow", "sailL", "sailR", "ankleL", "ankleR", "bugle", "piper", "rack", "fan", "lens", "shell"], limit: 1.6 },
   { move: "wristR", by: "turn", with: ["blade", "gun"], from: ["elbowR"], limit: 1.5 },
@@ -53,7 +53,7 @@ export const RULES: readonly Rule[] = [
   { move: "wristL", by: "turn", with: ["gunL"], from: ["elbowL"], limit: 1.5 },
   ...both((n) => [
     { move: `pauldron${n}`, by: "turn", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: ["head", "chest", "shell", `shoulder${n}`, `elbow${n}`, ...(n === "R" ? ["blade", "gun"] : ["hipL", "kneeL", "skirtSL"])], limit: 0.5 },
-    { move: `pauldron${n}`, by: "slide", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: [`shoulder${n}`, `elbow${n}`, "head", "chest", "shell", `pack${n}`, ...(n === "R" ? ["blade", "gun", "bugle"] : ["hipL", "kneeL", "skirtSL", "piper"])], limit: 2 },
+    { move: `pauldron${n}`, by: "slide", with: [`pauldron${n}`, ...(n === "L" ? ["bow"] : [])], from: [`shoulder${n}`, `elbow${n}`, `float${n}`, "head", "chest", "shell", `pack${n}`, ...(n === "R" ? ["blade", "gun", "bugle"] : ["hipL", "kneeL", "skirtSL", "piper"])], limit: 2 },
     { move: `sail${n}`, by: "turn", with: [`sail${n}`, `jib${n}`, `motor${n}`], from: ["head", "chest", `pauldron${n}`, `shoulder${n}`, `elbow${n}`, `hip${n}`, `knee${n}`], limit: 0.85 },
     { move: `gaiter${n}`, by: "lift", with: [`gaiter${n}`], from: [`ankle${n}`, `toe${n}`], limit: 0.9 },
     { move: `toe${n}`, by: "turn", with: [`toe${n}`], from: [`knee${n}`, `gaiter${n}`], limit: 0.7 },
@@ -77,7 +77,7 @@ export const RULES: readonly Rule[] = [
   { move: "bugle", by: "turn", with: ["bugle"], from: ["chest", "head", "pauldronR", "shoulderR", "elbowR"], limit: 0.7 },
   { move: "piper", by: "turn", with: ["piper"], from: ["chest", "head", "pauldronL", "shoulderL", "elbowL", "bugle"], limit: 0.7 },
   { move: "piper", by: "slide", with: ["piper"], from: ["pauldronL", "chest", "head"], limit: 1.4 },
-  { move: "tailA", by: "turn", with: ["tailA", "tailB"], from: ["head", "chest"], limit: 0.85 },
+  { move: "tailA", by: "turn", with: ["tailA", "tailB"], from: ["head", "chest"], limit: 1.1 },
   { move: "tailB", by: "turn", with: ["tailB"], from: ["chest"], limit: 0.9 },
   { move: "tailC", by: "turn", with: ["tailC"], from: ["chest", "pelvis", "hipL", "hipR"], limit: 1 },
   { move: "hoistA", by: "turn", with: ["hoistA", "hoistB", "hoistC"], from: ["chest", "pauldronL", "shoulderL", "elbowL", "skirtSL"], limit: 0.8 },

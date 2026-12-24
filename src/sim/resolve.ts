@@ -42,7 +42,11 @@ function part(w: World, h: Hit): void {
   for (const side of [-1, 1]) launch(w, v, wave, [h.x, h.y, h.z], v.yaw, side * SPLIT.yaw, 0, v.act!.id, 1, goalAt(-1, undefined, false));
 }
 
-const fired = (a: Fighter): string | undefined => (a.act ? (a.act.blow ? undefined : a.act.id) : stageOf(a)?.spawns && meleeOf(a)!.id);
+function fired(a: Fighter): string | undefined {
+  if (a.act) return a.act.blow ? undefined : a.act.id;
+  const s = stageOf(a);
+  return s?.spawns && !s.reach ? meleeOf(a)!.id : undefined;
+}
 
 export function resolveHits(w: World, hits: Hit[]): void {
   const blows: Hit[] = [];

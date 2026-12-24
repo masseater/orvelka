@@ -25,8 +25,6 @@ export default rules({
   counterBack: ram({ start: 14, total: 44, slip: 0.9, armor: { from: 0, to: 20 }, glide: { from: 2, to: 14, speed: 1.6, toward: "enemy", lift: 0, bend: 12 }, blow: { active: 6, reach: 18, corr: 0.3, down: 3, hit: "hard", launch: [2.6, 1.3], dmg: 120, arc: 90 } }),
   counterShot: pounce({ up: 14, lift: 4.8, along: 3, speed: 3.6, sink: 5, bounce: 1.9, toward: "lever", barrier: { from: 0, to: 12, around: true }, blow: { reach: 18, down: 1.8, dmg: 84, arc: 180 }, without: ["cost", "use"] }),
   routes: [
-    ["main", "fire", ["melee"]],
-    ["sub", "fire", ["melee"]],
     ["spShot", "fire", ["main"]],
     ["spMelee", "start", ["step"]],
     ["spMelee.back", "fire", ["sub", "melee"]],

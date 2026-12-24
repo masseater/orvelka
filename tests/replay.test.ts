@@ -36,7 +36,7 @@ function clearing(stage: Stage): { x: number; z: number } {
   throw new Error("開けた場所がない");
 }
 
-const FIXED = new Set(["spec", "act", "stage", "setup", "events"]);
+const FIXED = new Set(["spec", "act", "grip", "stage", "setup", "events"]);
 function* parts(v: object): Generator<object> {
   yield v;
   for (const [k, x] of Object.entries(v)) if (x && typeof x === "object" && !FIXED.has(k)) yield* parts(x as object);

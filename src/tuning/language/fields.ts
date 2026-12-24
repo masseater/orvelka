@@ -44,7 +44,9 @@ export interface Round extends Flat {
   readonly child?: Round;
   readonly leave?: Round;
 }
-const Round: Schema.Codec<Round> = Schema.Struct({ ...flat, child: opt(Schema.suspend((): Schema.Codec<Round> => Round)), leave: opt(Schema.suspend((): Schema.Codec<Round> => Round)) }).annotate({ identifier: "Round" });
+const round = { ...flat, child: opt(Schema.suspend((): Schema.Codec<Round> => Round)), leave: opt(Schema.suspend((): Schema.Codec<Round> => Round)) };
+const Round: Schema.Codec<Round> = Schema.Struct(round).annotate({ identifier: "Round" });
+const Salvo = Schema.Struct({ ...round, at: opt(Schema.Int) }).annotate({ identifier: "Salvo", description: "段で撃つ弾。at は当たりから数えたコマで、負は当たる前" });
 
 const Way = oneOf("stay", "through", "around", "over", "rise", "drop", "carry", "back", "cling").annotate({ identifier: "Way", description: "動きの種類。書くと、spot から exit へ動く" });
 const blow = {
@@ -57,7 +59,7 @@ const Blow = Schema.Struct(blow).annotate({ identifier: "Blow" });
 const Stage = Schema.Struct({
   way: opt(Way), spot: opt(Spot), leave: opt(Frame), exit: opt(Spot), by: opt(Frame), speed: opt(num), far: on,
   via: opt(Schema.Array(Schema.Tuple([Schema.Int, num, num, num])).annotate({ description: "途中の点。当たりから数えたコマ、角度、距離、高さ" })),
-  times: opt(Schema.Int), fire: list(Round), ...blow,
+  times: opt(Schema.Int), fire: list(Salvo), ...blow,
 }).annotate({ identifier: "Stage" });
 
 const Assist = Schema.Struct({

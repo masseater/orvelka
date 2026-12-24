@@ -1,4 +1,4 @@
-import { MACHINES, SYSTEM } from "../tuning.ts";
+import { MACHINES, SYSTEM, type PathKind } from "../tuning.ts";
 import { clearAssists, dismissAll, stepAssists } from "./assist.ts";
 import { PI, TAU, clamp, cos, len2, len3, sin } from "./math.ts";
 import { endAction, gainEx, setState, type Hit } from "./hit.ts";
@@ -70,7 +70,12 @@ function respawn(w: World, slot: number): void {
   emit(w, "spawn", f, left < m.cost ? 1 : 0);
 }
 
+const CROSSING: ReadonlySet<PathKind> = new Set<PathKind>(["through", "over"]);
 const ghost = (f: Fighter): boolean => !alive(f) || f.st === ST.knock || f.grip !== null || stageOf(f)?.path !== undefined;
+function presses(f: Fighter, v: Fighter): boolean {
+  const way = stageOf(f)?.path?.way;
+  return way !== undefined && !CROSSING.has(way) && f.mark === v.slot && alive(v) && v.grip === null;
+}
 
 function separate(w: World): void {
   const r = SYSTEM.body.radius * 1.75;
@@ -78,18 +83,20 @@ function separate(w: World): void {
     for (let b = a + 1; b < w.fighters.length; b++) {
       const p = w.fighters[a]!;
       const q = w.fighters[b]!;
-      if (ghost(p) || ghost(q) || Math.abs(p.y - q.y) > SYSTEM.body.height - 2) continue;
+      const shared = !ghost(p) && !ghost(q);
+      const [mine, theirs] = shared ? [0.5, 0.5] : [presses(p, q) ? 1 : 0, presses(q, p) ? 1 : 0];
+      if (mine + theirs === 0 || Math.abs(p.y - q.y) > SYSTEM.body.height - 2) continue;
       const dx = q.x - p.x;
       const dz = q.z - p.z;
       const d = len2(dx, dz);
       if (d >= r) continue;
       const nx = d > 0.01 ? dx / d : 1;
       const nz = d > 0.01 ? dz / d : 0;
-      const m = (r - d) * 0.5;
-      p.x -= nx * m;
-      p.z -= nz * m;
-      q.x += nx * m;
-      q.z += nz * m;
+      const deep = r - d;
+      p.x -= nx * deep * mine;
+      p.z -= nz * deep * mine;
+      q.x += nx * deep * theirs;
+      q.z += nz * deep * theirs;
     }
   }
 }

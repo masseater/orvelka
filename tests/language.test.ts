@@ -5,7 +5,7 @@ import { describe, expect, test } from "vitest";
 import { DEG } from "../src/sim/math.ts";
 import { machine } from "../src/tuning/language/build.ts";
 import { type Sheet, problemsOf } from "../src/tuning/language/check.ts";
-import { COST, HANDS, KIND } from "../src/tuning/language/kinds.ts";
+import { COST, HANDS, KIND, type Kind } from "../src/tuning/language/kinds.ts";
 import { nodes } from "../src/tuning/language/schema.ts";
 import halyardRules from "../src/tuning/machines/halyard/rules.ts";
 import halyardStrings from "../src/tuning/machines/halyard/strings.ts";
@@ -110,15 +110,22 @@ describe("書き方の説明", () => {
 });
 
 describe("つなぎの書き方", () => {
-  const linked = (routes: Sheet["rules"]["routes"]): string[] => machine("halyard", { ...halyardRules, routes }, halyardStrings, halyardWords).routes.flatMap(([from, when, to]) => to.map((k) => `${from} ${when} ${k}`));
+  const linked = (routes: Sheet["rules"]["routes"], kind: Kind = "allround"): string[] => machine("halyard", { ...halyardRules, routes, kind }, halyardStrings, halyardWords).routes.flatMap(([from, when, to]) => to.map((k) => `${from} ${when} ${k}`));
   const common = linked([]);
 
   test("何も書かなければ、共通のつなぎが付く", () => {
     expect(common).toContain("main fire sub");
     expect(common).toContain("spMelee fire main");
   });
-  test("跳び上がる後格闘へは、主射から続けられる。never で外れ、格闘の全部へつなげば重ねて書かない", () => {
-    expect(common).toContain("main fire melee.b");
+  test("格闘へのつなぎと、格闘からのつなぎは、種別で決まる", () => {
+    const blades = (kind: Kind): string[] => linked([], kind).filter((k) => k.includes("melee") && !/^melee\.\w+ hit/.test(k));
+    expect(blades("melee")).toEqual(["main fire melee", "sub fire melee", "spShot fire melee", "chargeShot fire melee", "melee hit melee", "melee hit spMelee"]);
+    expect(blades("duelist")).toEqual(["main fire melee", "sub fire melee", "melee hit melee", "melee hit spMelee"]);
+    expect(blades("allround")).toEqual(["main fire melee.b", "melee hit melee.b", "melee hit spMelee"]);
+    expect(blades("gunner")).toEqual(["main fire melee.b"]);
+    expect(blades("artillery")).toEqual(["melee hit main", "melee hit sub", "melee hit spShot", "melee hit spMelee"]);
+  });
+  test("後格闘へのつなぎは、never で外れ、格闘の全部へつなげば重ねて書かない", () => {
     expect(linked([["main", "never", ["b"]]])).not.toContain("main fire melee.b");
     expect(linked([["main", "fire", ["melee"]]])).not.toContain("main fire melee.b");
     expect(linked([["main", "fire", ["melee"], "sail"]])).toContain("main fire melee.b");

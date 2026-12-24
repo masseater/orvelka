@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { hasMech } from "../src/mech/index.ts";
-import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, forksOf, isMelee, machineIndex, trunk, unitsOf, variantsOf, type ActionDef, type Branch, type MoveCard, type MoveKey } from "../src/tuning.ts";
+import { CARDS, MACHINES, SYSTEM, actionsOf, derived, fallsOf, finishes, forksOf, isMelee, machineIndex, trunk, unitsOf, variantsOf, type ActionDef, type Branch, type MoveCard, type MoveKey } from "../src/tuning.ts";
 import { rebound } from "../src/sim/fighter.ts";
 import { ST, type Fighter, type SimEvent } from "../src/sim/state.ts";
 import { type Rig, close, opensAt, press, ready, rig, runway } from "./drive.ts";
@@ -126,9 +126,9 @@ describe("攻撃は当たる", () => {
 
 describe("キャンセル表のとおりに動く", () => {
   const rows = MACHINES.flatMap((m, i) => m.routes.flatMap(([from, when, to, mode]) => {
-    const froms = own(i).filter((c) => (c.key === from || trunk(c.key) === from) && !isMelee(c.def) && (when !== "hit" || c.def.blow) && (mode === undefined || c.mode < 0 || c.mode === mode));
-    const forked = (c: MoveCard, k: string): boolean => forksOf(i, c.key).some((b) => b.press === trunk(k) && (b.lever ?? "") === (k.split(".")[1] ?? "") && (b.when ?? "hit") !== "hit");
-    return froms.flatMap((c) => to.filter((k) => k !== "jump" && !forked(c, k) && !(c.fly && k.startsWith("melee."))).map((k) => [c, when, k, mode ?? Math.max(0, c.mode)] as const));
+    const froms = own(i).filter((c) => (c.key === from || trunk(c.key) === from) && !isMelee(c.def) && !finishes(c) && (when !== "hit" || c.def.blow) && (mode === undefined || c.mode < 0 || c.mode === mode));
+    const forked = (c: MoveCard, k: string): boolean => forksOf(i, c.key).some((b) => b.press === trunk(k) && (b.lever ?? "") === (k.split(".")[1] ?? "") && (when !== "hit" || (b.when ?? "hit") !== "hit"));
+    return froms.flatMap((c) => to.filter((k) => k !== "jump" && k !== c.key && !forked(c, k) && !(c.fly && k.startsWith("melee."))).map((k) => [c, when, k, mode ?? Math.max(0, c.mode)] as const));
   }));
   const target = (m: number, key: MoveKey | "step", mode: number, fly: boolean): MoveCard | undefined => {
     const list = own(m).filter((c) => c.mode < 0 || c.mode === mode);

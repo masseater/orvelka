@@ -1,8 +1,8 @@
 import { expect } from "vitest";
 import { armOf } from "../src/sim/arms.ts";
-import { beat, cutOpen, forkOpen, forksNow, routeOpen } from "../src/sim/cancel.ts";
+import { beat, cutOpen, forkOpen, forksNow, moveKey, routeOpen } from "../src/sim/cancel.ts";
 import { type Fighter, bySlot, createWorld, fixed } from "../src/sim/state.ts";
-import { type ActionDef, CARDS, LEVERS, MACHINES, type MeleeDef, type MoveCard, type MoveKey, formAfter, isMelee, machineIndex } from "../src/tuning.ts";
+import { type ActionDef, CARDS, LEVERS, MACHINES, type MeleeDef, type MoveCard, type MoveKey, formAfter, isMelee, machineIndex, trunk, turnsOf } from "../src/tuning.ts";
 import { KIND } from "../src/tuning/language/kinds.ts";
 import { dossierPanel, entriesOf } from "../src/ui/dossier.ts";
 import { type Arm, type Link, armsOf, cutBars, kinsOf, opensAt } from "../src/ui/links.ts";
@@ -23,10 +23,13 @@ function doing(machine: number, card: MoveCard, mode: number): Fighter {
 
 const atHand = (f: Fighter): Set<string> => new Set([undefined, ...LEVERS].flatMap((lean) => [...ARMS, "melee" as const].map((by) => armOf(f, by, lean))).flatMap((a) => (a ? [keyOf(a)] : [])));
 
+const TURNS = (["n", "f", "s", "b"] as const).map((k): MoveKey => `melee.${k}`);
+const turns = (f: Fighter, k: string): boolean => trunk(moveKey(f)) !== "melee" || trunk(k) !== "melee" || turnsOf(f.machine, f.mode, moveKey(f), f.mStage).some((to) => k === `melee.${to}`);
+
 function opened(f: Fighter, card: MoveCard): string[] {
   const blade = !isMelee(card.def) && card.def.weapon === "melee";
   const out = ESCAPES.filter((e) => (card.weapon === "melee" && e === "step" ? false : (blade && e === "step") || routeOpen(f, e))) as string[];
-  for (const k of atHand(f)) if (routeOpen(f, k as MoveKey)) out.push(k);
+  for (const k of atHand(f)) if (turns(f, k) && routeOpen(f, k as MoveKey)) out.push(k);
   return [...fixed(f) ? [] : out, ...forksNow(f).filter((b) => forkOpen(f, b)).map((b) => b.to.id)].sort();
 }
 
@@ -39,7 +42,7 @@ function drawn(links: readonly Link[], f: Fighter, def: ActionDef | MeleeDef): s
     if (when === "last") return f.mStage === (def as MeleeDef).stages.length - 1 && f.af >= swing.past;
     return f.af >= (when === "fire" ? swing.at : Number(when));
   };
-  return [...new Set(links.filter(reached).flatMap((l) => (l.fork ? [l.fork.to.id] : l.exit === "leave" ? [l.to] : l.into.map((c) => c.key).filter((k) => atHand(f).has(k)))))].sort();
+  return [...new Set(links.filter(reached).flatMap((l) => (l.fork ? [l.fork.to.id] : l.exit === "leave" ? [l.to] : (l.to === "melee" ? TURNS : l.into.map((c) => c.key)).filter((k) => atHand(f).has(k) && turns(f, k)))))].sort();
 }
 
 function agree(machine: number, { cards, modes, key }: Arm, links: readonly Link[]): void {

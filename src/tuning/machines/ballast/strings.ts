@@ -38,7 +38,7 @@ export default strings({
     }) },
     lift: { press: "melee", lever: "back", to: launch({
       stages: [
-        { start: 12, dmg: 64 },
+        { start: 12, dmg: 64, launch: [0.3, 1.6], pin: 56 },
       ],
     }) },
   },

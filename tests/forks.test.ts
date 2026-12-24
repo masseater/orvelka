@@ -134,3 +134,59 @@ describe("技の途中のボタンで出る派生", () => {
     expect(spent("5B")).toBe(SYSTEM.boost.meleeSwing);
   });
 });
+
+describe("格闘から別の格闘へのつなぎ", () => {
+  const F = id("fid");
+  test("当てた段から、レバーで選んだ格闘へ移る。早く押しても、当たるまで待つ", () => {
+    for (const wait of [2, 14]) {
+      expect(swing(F, `8B 5*${wait} 6B 5*60`).keys).toEqual(["melee.f", "melee.s"]);
+      expect(swing(F, `8B 5*${wait} 2B 5*60`).keys).toEqual(["melee.f", "melee.b"]);
+    }
+    expect(swing(F, "2B 5*2 5B 5*60").keys).toEqual(["melee.b", "melee.n"]);
+  });
+  test("空振りからは移らない", () => {
+    const miss = swing(F, "8B 5*2 6B 5*90", AFAR);
+    expect(miss.keys).toEqual(["melee.f"]);
+    expect(miss.hits).toEqual([]);
+  });
+  test("レバーを入れないか、同じ格闘を押せば、次の段へ進む", () => {
+    for (const again of ["5B", "8B"]) {
+      const { keys, hits } = swing(F, `8B 5*2 ${again} 5*16 ${again} 5*60`);
+      expect(keys).toEqual(["melee.f"]);
+      expect(hits.length).toBe(3);
+    }
+  });
+  test("同じ格闘は出し直せない。跳んで斬る格闘も同じ", () => {
+    const H = id("halyard");
+    for (const [m, script] of [[F, "2B 5*8 2B 5*8 2B 5*60"], [H, "2B 5*24 2B 5*60"]] as const) {
+      const { keys, hits } = swing(m, script);
+      expect(keys).toEqual(["melee.b"]);
+      expect(hits.length).toBe(1);
+    }
+  });
+  test("最後の段からは移らず、終わってから新しく出る", () => {
+    const r = rig([F, null, F, null], { dist: NEAR });
+    const f = at(r, 0);
+    r.play(["8B"]);
+    while (f.mStage < 2) r.play([f.mHits ? "5B 5" : "5"]);
+    until(r, () => f.mHits > 0);
+    r.play(["6B 5*8"]);
+    expect([moveKey(f), f.mStage]).toEqual(["melee.f", 2]);
+  });
+  test("派生と同じ入力なら、派生が出る", () => {
+    expect(swing(F, "5B 5*2 6B 5*60").keys).toEqual(["melee.n", "melee.pass"]);
+    expect(swing(F, "5B 5*2 2B 5*60").keys).toEqual(["melee.n", "melee.lift"]);
+  });
+  test("レバーを左へ入れた格闘は、左右が入れ替わる", () => {
+    const side = (lever: 4 | 6): number => {
+      const r = rig([F, null, F, null], { dist: NEAR });
+      const f = at(r, 0);
+      const from = f.x;
+      let far = 0;
+      r.play([`${lever}B 5*2 5B 5*30`], 0, () => { if (f.mStage === 1 && Math.abs(f.x - from) > Math.abs(far)) far = f.x - from; });
+      return far;
+    };
+    expect(Math.abs(side(4))).toBeGreaterThan(6);
+    expect(side(4) + side(6)).toBeCloseTo(0, 6);
+  });
+});

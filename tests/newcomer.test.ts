@@ -34,7 +34,7 @@ vi.mock("../src/tuning/machines/capstan/index.ts", async () => {
       ["sub", "last", ["main", "spMelee"]], ["sub.side", "never", ["main"]], ["sub.back", "hit", ["melee"]],
       ["spShot", "start", ["step"]], ["spShot", "start", ["main"], "b"], ["spShot", "fire", ["sub", "melee"], "base"],
       ["spMelee", 6, ["main", "sub", "jump"]], ["chargeShot", "fire", ["sub", "main", "b"]], ["chargeMelee", "last", ["melee"]],
-      ["melee", "hit", ["spMelee"]], ["b", "fire", ["main", "spMelee"]], ["f", "last", ["sub"]],
+      ["melee", "hit", ["melee", "spMelee"]], ["b", "fire", ["main", "spMelee"]], ["f", "last", ["sub"]],
     ],
     branches: {
       twice: { from: ["main"], press: "main", when: "fire", until: 30, to: beam({ ...round, feed: "main" }) },
@@ -99,7 +99,7 @@ describe("新しい機体", () => {
 
   it("どの格闘からも出る技は1回だけ書き、終わるまで動けない格闘は数えない", () => {
     const { shared, kins } = kinsOf(i);
-    expect(shared.map((l) => l.to)).toEqual(["spMelee"]);
+    expect(shared.map((l) => l.to)).toEqual(["spMelee", "melee"]);
     expect(kins.map((k) => k.strings.map((a) => a.key))).toEqual([["melee.n"], ["melee.f"], ["melee.s"], ["melee.b"], ["melee.d"], ["melee.rush"], ["melee.lift"]]);
   });
 

@@ -10,7 +10,6 @@ export interface Stage {
   id: string;
   name: string;
   kana: string;
-  note: string;
   half: number;
   solids: Solid[];
   spawns: [number, number, number][];
@@ -27,8 +26,8 @@ const mirrored = (s: Solid): Solid => ("yaw" in s ? { ...s, z: -s.z, yaw: PI - s
 const turned = (s: Solid): Solid => ("yaw" in s ? { ...s, x: -s.x, z: -s.z, yaw: s.yaw + PI } : { ...s, x: -s.x, z: -s.z });
 const both = (other: (s: Solid) => Solid, list: Solid[]): Solid[] => list.flatMap((s) => [s, other(s)]);
 
-const field = (id: string, name: string, kana: string, note: string, solids: Solid[]): Stage => ({
-  id, name, kana, note, solids, half: FIELD.half,
+const field = (id: string, name: string, kana: string, solids: Solid[]): Stage => ({
+  id, name, kana, solids, half: FIELD.half,
   spawns: [[-FIELD.apart, FIELD.back, PI], [FIELD.apart, FIELD.back, PI], [-FIELD.apart, -FIELD.back, 0], [FIELD.apart, -FIELD.back, 0]],
 });
 
@@ -44,7 +43,7 @@ const ship = (x: number, z: number): Solid[] => [
 const beam = (x: number, z: number, y: number): Solid => box("beam", 0, 0, 3, len2(x, z) + 30, y + 7, atan2(x, z), y);
 
 export const STAGES: readonly Stage[] = [
-  field("saltpan", "SALTPAN", "塩の原", "東は折れた大きな船の陰、西は見通しのよい平地。どちらへ寄るかで戦い方が変わる", [
+  field("saltpan", "SALTPAN", "塩の原", [
     ...ship(222, -4),
     box("deck", 0, 0, 22, 10, 7.5, 0.18),
     box("deck", 156, 0, 12, 20, 7.5),
@@ -65,7 +64,7 @@ export const STAGES: readonly Stage[] = [
       hill("dune", 176, 336, 92, 14),
     ]),
   ]),
-  field("drydock", "DRYDOCK", "空の船渠", "両岸が高い。上から撃つか、底で隠れるか、岸の裏を回るか", [
+  field("drydock", "DRYDOCK", "空の船渠", [
     box("block", 0, 0, 6, 6, 6.5, 0.78),
     beam(78, 16, 58),
     ...both(turned, [
@@ -91,7 +90,7 @@ export const STAGES: readonly Stage[] = [
       box("container", -394, 44, 8, 20, 26, 0.06),
     ]),
   ]),
-  field("whalefall", "WHALEFALL", "鯨の丘", "起伏が射線を切る。丘の上は見晴らしがよく、肋骨の柱だけが陰になる", [
+  field("whalefall", "WHALEFALL", "鯨の丘", [
     hill("mound", 0, 0, 160, 22),
     hill("mound", 344, 0, 104, 20),
     hill("mound", -356, 0, 100, 18),
