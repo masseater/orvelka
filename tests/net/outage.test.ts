@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { NEUTRAL } from "../../src/sim/input.ts";
-import { type Trouble, breaks, falls, freezes, homecoming, quits } from "./homecoming.ts";
+import { MEANWHILE, type Trouble, breaks, falls, freezes, homecoming, quits, reloads, succession } from "./homecoming.ts";
 import { Sailor } from "./sailor.ts";
 import { type Voyage, alike, autos, dropped, fibre, finish, phone, seatOf, united, voyage, wifi } from "./voyage.ts";
 
@@ -41,14 +41,7 @@ test.each(sides)("%s が消えたら CPU が代わり、残った3人の結果�
 test.each(sides)("%s がページを読み直しても、同じ席に戻って最後まで戦える", (_, i) => {
   const v = voyage(41 + i, wifi, 4);
   const c = v.crew[i]!;
-  v.underway(20000, () => {
-    v.sea.vanish(c.id);
-    c.frozen = v.sea.now + 4000;
-  });
-  v.underway(24000, () => {
-    c.reload();
-    for (const o of v.crew) if (o !== c) v.sea.connect(o.id, c.id);
-  });
+  v.underway(20000, () => reloads(4000)(v, c));
   finish(v);
   alike(v.crew);
   expect(c.bouts.length).toBe(2);
@@ -315,6 +308,60 @@ test.each<[string, readonly number[], boolean, readonly number[], Trouble]>([
   for (const n of crews) for (const gap of gaps) expect(homecoming(275, n, heir, gap, trouble), `${n} ${gap}`).toEqual({ fell: 0, lost: 0, united: true });
 });
 
+test.each([60, 80, 100, 120])("回線の切れていた人が戻り、切れていたあいだの記録を受け取り終える前の%iミリ秒で、まとめ役が部屋を抜けても、残りの人の試合は巻き戻らず、入力も消えない", (gap) => {
+  for (const heir of [false, true]) expect(homecoming(275, 3, heir, gap, quits), `${heir}`).toEqual({ fell: 0, lost: 0, united: true });
+});
+
+test.each([-1400, -1100, -800])("だれも自分の回線を確かめられない3人で、切れていた1人の戻りから数えて%iミリ秒にまとめ役が落ちても、続けていた人の試合は巻き戻らない", (gap) => {
+  for (const seed of [275, 276]) expect(homecoming(seed, 3, false, gap, falls, true), `${seed}`).toMatchObject({ fell: 0, united: true });
+});
+
+test.each([
+  ["固まっていた画面が動き出す", 5, [900, 1000, 1100, 1200]],
+  ["切れていた回線が戻る", 5, [900, 1000, 1100, 1200]],
+  ["回線も切れる", 1, [220, 240, 260, 280]],
+] as const)("まとめ役の回線が切れ、代わりが決まる前に、ほかの人の%sのが重なっても、続けていた人の試合は巻き戻らず、入力も消えない", (what, nth, gaps) => {
+  for (const gap of gaps) expect(succession(281, wifi, 6, breaks(6000), nth, MEANWHILE[what]!(gap)), `${gap}`).toMatchObject({ fell: 0, lost: 0, united: true });
+});
+
+test("次に代わる人の固まっていた画面が動き出し、2人が同時にまとめ役に代わっても、その場で1人に決まり、続けていた人の試合は巻き戻らない", () => {
+  const ends = [304, 308].flatMap((seed) => [240, 250].map((gap) => succession(seed, wifi, 5, breaks(6000), 1, MEANWHILE["固まっていた画面が動き出す"]!(gap))));
+  expect(ends).toEqual(ends.map(() => ({ heirs: 2, fell: 0, lost: 0, united: true })));
+});
+
+test("切れていた人が戻り、まとめ役が人数を数え直した直後に落ちても、2秒で次の1人に代わり、続けていた人の試合は巻き戻らない", () => {
+  for (const seed of [291, 292, 293]) {
+    const v = voyage(seed, wifi, 4);
+    const [host, late, ...rest] = v.crew;
+    v.underway(9000, () => [host!, ...rest].forEach((c) => v.sea.cut(late!.id, c.id, v.sea.now + 3000)));
+    expect(v.sea.sail(20000, () => rest.every((c) => c.room.reigns > 1))).toBe(true);
+    falls(v, host!);
+    v.sea.sail(v.sea.now + 2000);
+    expect([united([late!, ...rest]), rest.map((c) => c.fell), rest.map((c) => dropped(c, seatOf(c)))], `${seed}`).toEqual([true, [0, 0], [0, 0]]);
+  }
+});
+
+test("前の試合で回線の切れた人が、次の試合の途中に戻って部屋の記録を待つあいだに、まとめ役が落ちても、残った人の試合は巻き戻らない", () => {
+  for (const seed of [1, 2]) {
+    const v = voyage(seed, wifi, 3);
+    v.sea.sail(5000);
+    const [host, late, alone] = [...v.crew].sort((x, y) => x.room.no - y.room.no);
+    v.underway(8000, () => v.sea.isolate(late!.id, Number.POSITIVE_INFINITY));
+    v.sea.sail(24000);
+    for (const c of [host!, alone!]) c.wish({ do: "drop", bout: c.room.table!.bout!.id, on: true });
+    expect(v.sea.sail(30000, () => !host!.room.table!.bout && !alone!.room.table!.bout)).toBe(true);
+    for (const c of [host!, alone!]) c.wish({ do: "ready", ready: true });
+    expect(v.sea.sail(60000, () => alone!.room.running && alone!.room.bout!.final > 300)).toBe(true);
+    const next = alone!.room.table!.bout!.id;
+    alone!.fell = 0;
+    v.sea.heal(late!.id);
+    expect(v.sea.sail(v.sea.now + 5000, () => late!.room.host === host!.room.no && late!.room.table!.bout!.id !== next)).toBe(true);
+    falls(v, host!);
+    v.sea.sail(v.sea.now + 8000);
+    expect([alone!.fell, alone!.room.table!.bout?.id, late!.room.table!.bout?.id, united([late!, alone!])], `${seed}`).toEqual([0, next, next, true]);
+  }
+});
+
 test("まとめ役の声だけが5秒届かないあいだに、もう1人が落ちても、残りの1人の入力は消えない", () => {
   const v = voyage(229, wifi, 3);
   const [host, lost, other] = v.crew;
@@ -439,14 +486,7 @@ test("部屋を作った人がページをすばやく読み直しても、ほ�
   for (const last of [900, 1100, 1300]) {
     const v = voyage(224, wifi, 4);
     const [host, ...rest] = v.crew;
-    v.underway(9000, () => {
-      v.sea.vanish(host!.id);
-      host!.frozen = v.sea.now + last;
-    });
-    v.underway(9000 + last, () => {
-      host!.reload();
-      for (const c of rest) v.sea.connect(c.id, host!.id);
-    });
+    v.underway(9000, () => reloads(last)(v, host!));
     v.underway(9000 + 1500, () => expect(united(v.crew)).toBe(true));
     v.sea.sail(6000 + 9000 + last + 5000);
     expect(rest.map((c) => c.fell)).toEqual(rest.map(() => 0));

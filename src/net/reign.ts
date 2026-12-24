@@ -35,21 +35,32 @@ export function extend(l: Line, r: Omit<Reign, "seal">): Line {
   return { ...l, at: l.at + drop, reigns: reigns.slice(drop) };
 }
 
-function apart(a: Line, b: Line): [Reign[], Reign[]] {
+function apart(a: Line, b: Line): [Reign[], Reign[], Reign | undefined] {
   const least = Math.max(a.at, b.at);
   let i = Math.max(least, Math.min(a.at + a.reigns.length, b.at + b.reigns.length));
   while (i > least && a.reigns[i - 1 - a.at]!.seal !== b.reigns[i - 1 - b.at]!.seal) i--;
-  return [a.reigns.slice(i - a.at), b.reigns.slice(i - b.at)];
+  return [a.reigns.slice(i - a.at), b.reigns.slice(i - b.at), i > least ? a.reigns[i - 1 - a.at] : undefined];
+}
+
+export function heaviest(a: Line, b: Line): number {
+  return Math.max(...apart(a, b)[0].map((r) => r.weight));
+}
+
+export function prolongs(a: Line, b: Line): boolean {
+  const [more, other] = apart(a, b);
+  return !other.length && more.every((r) => r.host === latest(b).host);
 }
 
 export function outranks(a: Line, b: Line): boolean {
   if (a.opened !== b.opened) return a.opened < b.opened;
   if (a.root !== b.root) return a.root < b.root;
-  const [xs, ys] = apart(a, b);
-  const [[x], [y]] = [xs, ys];
+  const [[x], [y], trunk] = apart(a, b);
   if (!x || !y) return !!x;
-  const [p, q] = [xs, ys].map((r) => Math.max(...r.map((k) => k.weight))) as [number, number];
+  const [p, q] = [heaviest(a, b), heaviest(b, a)];
   if (p !== q) return p > q;
+  if (x.serial !== y.serial) return x.serial > y.serial;
+  const stayed = (r: Reign): number => (r.host === trunk?.host ? Number.POSITIVE_INFINITY : r.from);
+  if (stayed(x) !== stayed(y)) return stayed(x) > stayed(y);
   if (x.host !== y.host) return x.host < y.host;
   return x.seal < y.seal;
 }
@@ -57,7 +68,8 @@ export function outranks(a: Line, b: Line): boolean {
 export function parting(a: Line, b: Line, serial: number): number {
   if (a.opened !== b.opened || a.root !== b.root) return Number.NEGATIVE_INFINITY;
   const start = (r: Reign): number => (r.serial > serial ? Number.POSITIVE_INFINITY : r.serial < serial ? Number.NEGATIVE_INFINITY : r.from);
-  return Math.min(...apart(a, b).flat().map(start), Number.POSITIVE_INFINITY);
+  const [own, other] = apart(a, b);
+  return Math.min(...[...own, ...other].map(start), Number.POSITIVE_INFINITY);
 }
 
 export function writeLine(w: Writer, l: Line): void {

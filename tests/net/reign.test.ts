@@ -52,6 +52,29 @@ describe("判定役の系譜", () => {
     expect(parting(old, many, 0)).toBe(Number.POSITIVE_INFINITY);
   });
 
+  test("支えが同じなら、前の判定役に最後まで従っていた側が勝つ。前の判定役が続けていれば、その側が勝つ", () => {
+    const old = found(1, 5, 5);
+    const claim = (host: number, from: number, serial = 1): Line => extend(old, { host, weight: 16, serial, from });
+    expect(outranks(claim(3, 900), claim(2, 300))).toBe(true);
+    expect(outranks(claim(1, 300), claim(2, 900))).toBe(true);
+    expect(outranks(claim(3, 0, 2), claim(2, 900))).toBe(true);
+    expect(outranks(claim(2, 300), claim(3, 300))).toBe(true);
+  });
+
+  test("分かれる前の判定役を片方だけが忘れていても、どちらから比べても同じ側が勝つ", () => {
+    const old = extend(found(1, 5, 5), { host: 1, weight: 16, serial: 1, from: 200 });
+    for (const host of [1, 2, 3]) {
+      let long = old;
+      for (let i = 0; i < 20; i++) {
+        long = extend(long, { host, weight: 16, serial: 1, from: 300 + i });
+        for (const rival of [1, 2, 3]) for (const from of [100, 300, 900]) {
+          const short = extend(old, { host: rival, weight: 16, serial: 1, from });
+          expect(Number(outranks(long, short)) + Number(outranks(short, long))).toBe(latest(long).seal === latest(short).seal ? 0 : 1);
+        }
+      }
+    }
+  });
+
   test("続けて代わった判定役が、前の判定役より早いコマから決め直していたら、そこまで戻る", () => {
     const old = found(1, 5, 5);
     const first = extend(old, { host: 1, weight: 1, serial: 1, from: 909 });

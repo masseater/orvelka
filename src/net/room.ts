@@ -1,7 +1,7 @@
 import { Bout, type BoutPlan, type Court, GRACE } from "./bout.ts";
 import { Reader, Writer } from "./bytes.ts";
 import { Link } from "./link.ts";
-import { type Line, extend, found, latest, outranks, parting, readLine, soundLine, writeLine } from "./reign.ts";
+import { type Line, extend, found, heaviest, latest, outranks, parting, prolongs, readLine, soundLine, writeLine } from "./reign.ts";
 import type { Slot } from "../sim/state.ts";
 import { CREW, type Member, type Table, type Wish, admit, agree, closeBout, dismiss, grant, hurry, openTable, sound, tardy, whole } from "./table.ts";
 import type { Pass } from "./timeline.ts";
@@ -13,6 +13,7 @@ const FAINT = { bout: 600, rest: 3000 };
 const LOST = { bout: 1200, rest: 6000 };
 const GONE = 8000;
 const TURN = 250;
+const LATE = 3600;
 const RELAY = 300;
 const SWIFT = 600;
 const AGAIN = 1000;
@@ -381,6 +382,7 @@ export class Room {
   }
 
   private yields(line: Line, from: string): boolean {
+    if (!this.me || !this.member(this.host)) return true;
     const now = this.options.now();
     if (!this.reigning && this.host !== this.no && now - this.beatAt < LOST[this.pace]) {
       if ([latest(line).host, this.known(from)?.no].includes(this.host)) return true;
@@ -391,9 +393,8 @@ export class Room {
       return false;
     }
     const cost = this.place - parting(this.line!, line, this.table!.serial);
-    if (!this.me) return true;
     if (!this.reigning) return cost <= SLACK;
-    return (!!this.table!.bout && cost <= GRACE && !this.proof) || this.outvoted(line, now);
+    return (!!this.table!.bout && cost <= GRACE && (!this.proof || heaviest(line, this.line!) >= HEFT.player[1])) || this.outvoted(line, now);
   }
 
   private outvoted(line: Line, now: number): boolean {
@@ -411,9 +412,9 @@ export class Room {
 
   private heed(line: Line): void {
     if (this.line) this.bout?.part(Math.max(0, parting(this.line, line, this.bout.plan.serial)), false);
+    this.stale ||= !this.line || !prolongs(line, this.line);
     this.line = line;
     this.reigning = false;
-    this.stale = true;
     this.beat = this.since = 0;
     this.beatAt = this.options.now();
     this.probe = null;
@@ -634,13 +635,11 @@ export class Room {
   }
 
   private ripe(now: number): boolean {
-    const { near } = this;
+    const { near, bout } = this;
     const lost = LOST[this.pace];
-    const silent = now - this.beatAt;
-    if (silent < (this.stale ? lost * 4 : lost) || near.some((m) => this.signs.get(m.no)!.hears)) return false;
-    const rank = near.filter((m) => m.no !== this.host && (this.seated(m.no) === this.seated(this.no) ? m.no < this.no : this.seated(m.no))).length;
-    if (silent < lost + rank * TURN) return false;
-    return !near.some((m) => now - (this.link(m.no)?.heard ?? Number.NEGATIVE_INFINITY) < lost && this.bout && this.bout.final + (this.closed ? 0 : SLACK) < this.bout.finalOf(m.no));
+    const ahead = (m: Member): boolean => !!bout && now - (this.link(m.no)?.heard ?? Number.NEGATIVE_INFINITY) < lost && bout.final < bout.finalOf(m.no);
+    const before = (m: Member): boolean => m.no !== this.host && (this.seated(m.no) === this.seated(this.no) ? m.no < this.no : this.seated(m.no));
+    return now - this.beatAt >= lost + (this.stale ? LATE : 0) + near.filter(before).length * TURN && !near.some(ahead);
   }
 
   private succeed(now: number): void {

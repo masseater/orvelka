@@ -231,6 +231,38 @@ describe("部屋の進行", () => {
     expect(new Set(crew.map((c) => c.room.host)).size).toBe(1);
   });
 
+  const parted = ({ sea, crew }: { sea: Sea; crew: Sailor[] }): void => {
+    const pairs = crew.flatMap((c, i) => crew.slice(i + 1).map((d) => [c.id, d.id] as const));
+    for (const c of crew) sea.isolate(c.id, sea.now + 15000);
+    sea.sail(sea.now + 10000);
+    for (const [c, d] of pairs) sea.sever(c, d);
+    sea.sail(sea.now + 5000);
+    for (const [c, d] of pairs) sea.connect(c, d);
+  };
+
+  test("部屋で待つあいだに全員の回線が15秒切れ、つなぎ直しになっても、戻って2秒で全員が1つの部屋にそろう", () => {
+    for (const seed of [126, 127, 128, 129]) {
+      const { sea, crew } = lobby(seed);
+      parted({ sea, crew });
+      sea.sail(sea.now + 2000);
+      expect(crew.map((c) => [c.room.host, c.room.table!.members.length]), `${seed}`).toEqual(crew.map(() => [crew.find((c) => c.room.hosting)!.room.no, 4]));
+    }
+  });
+
+  test("戻って相手の部屋へ移ろうとした時に、その相手が消えても、10秒で自分の部屋を開き直す", () => {
+    const { sea, crew } = lobby(130);
+    const [a, b, ...rest] = crew;
+    for (const c of rest) {
+      c.dead = true;
+      sea.vanish(c.id);
+    }
+    parted({ sea, crew: [a!, b!] });
+    expect(sea.sail(sea.now + 2000, () => b!.room.host === a!.room.no)).toBe(true);
+    a!.dead = true;
+    sea.vanish(a!.id);
+    expect(sea.sail(sea.now + 10000, () => b!.room.hosting)).toBe(true);
+  });
+
   test("部屋を作った人が抜けると、残った3人は1秒で同じ人に従い、席と準備は変わらない", () => {
     const { sea, crew } = lobby(124);
     const rest = crew.slice(1);

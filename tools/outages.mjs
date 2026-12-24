@@ -1,9 +1,9 @@
 import { availableParallelism } from "node:os";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
-import { breaks, falls, freezes, homecoming, quits } from "../tests/net/homecoming.ts";
+import { MEANWHILE, breaks, falls, freezes, homecoming, quits, succession } from "../tests/net/homecoming.ts";
 import { Sea } from "../tests/net/sea.ts";
 import { storm } from "../tests/net/storm.ts";
-import { dropped, seatOf } from "../tests/net/voyage.ts";
+import { dropped, seatOf, wifi } from "../tests/net/voyage.ts";
 import { Room } from "../src/net/room.ts";
 
 const [mode = "random", ...rest] = process.argv.slice(2);
@@ -19,8 +19,17 @@ const TROUBLES = [
   ...[700, 1100, 1190, 1250, 1300, 1500, 1700, 2000, 2500].flatMap((ms) => ["読む", "描く"].map((first) => [`画面が${ms}ミリ秒固まり、起きてすぐ${first}`, freezes(ms, first)])),
   ...[["声", "声だけが"], ["耳", "耳だけが"], ["両方", "回線が"]].flatMap(([way, what]) => [400, 700, 1000, 1190, 1300, 1500, 1700, 2000, 2300, 2600, 3000, 5000].map((ms) => [`${what}${ms}ミリ秒切れる`, breaks(ms, way)])),
 ];
-const GAPS = Array.from({ length: 21 }, (_, i) => i * 100 - 1600);
-const ENTRIES = TROUBLES.flatMap((_, trouble) => [3, 4].flatMap((n) => [false, true].map((heir) => ({ trouble, n, heir }))));
+const steps = (from, to, step) => Array.from({ length: (to - from) / step + 1 }, (_, i) => from + i * step);
+const SCENES = {
+  returns: {
+    gaps: steps(-1600, 400, 100),
+    entries: TROUBLES.flatMap(([what, strike]) => [3, 4].flatMap((n) => [false, true].map((heir) => [`${n}人、${heir ? "代わった" : "はじめの"}まとめ役の${what}`, (seed, gap) => homecoming(seed, n, heir, gap, strike)]))),
+  },
+  heirs: {
+    gaps: steps(0, 1600, 50),
+    entries: [["落ちて", falls], ["回線が切れて", breaks(6000)]].flatMap(([how, strike]) => Object.entries(MEANWHILE).flatMap(([what, plight]) => [4, 5, 6].flatMap((n) => [1, n - 1].map((nth) => [`${n}人、まとめ役の${how}、${nth}番目に代わる人の${what}`, (seed, gap) => succession(seed + gap, wifi, n, strike, nth, plight(gap))])))),
+  },
+};
 
 const cruise = ({ season, seed, until }) => {
   const [name, weather] = SEASONS[season];
@@ -45,13 +54,12 @@ const cruise = ({ season, seed, until }) => {
   parentPort.postMessage({ line: `${name}: ${sum.runs}件、食い違い${sum.faults}件。障害のない人${sum.sure[0]}人のうち、巻き戻るか操作が消えた人${sum.sure[1]}人（自分の回線を確かめられないときは${sum.blind[0]}人のうち${sum.blind[1]}人）`, done: true });
 };
 
-const welcome = ({ seed, lane, lanes }) => {
-  for (const [i, { trouble, n, heir }] of ENTRIES.entries()) {
-    if (i % lanes !== lane) continue;
-    const [name, strike] = TROUBLES[trouble];
-    const ends = GAPS.map((gap) => ({ gap, ...homecoming(seed, n, heir, gap, strike) }));
+const sweep = ({ scene, seed, lane, lanes }) => {
+  const { gaps, entries } = SCENES[scene];
+  for (const [name, play] of entries.filter((_, i) => i % lanes === lane)) {
+    const ends = gaps.map((gap) => ({ gap, ...play(seed, gap) }));
     const odd = ends.filter((e) => e.fell > 15 || e.lost || !e.united);
-    const line = odd.length ? `${n}人、${heir ? "代わった" : "はじめの"}まとめ役の${name}: ${odd.map((e) => `${e.gap}ミリ秒で巻き戻り${e.fell}、消えた操作${e.lost}${e.united ? "" : "、ばらばら"}`).join(" / ")}` : "";
+    const line = odd.length ? `${name}: ${odd.map((e) => `${e.gap}ミリ秒で巻き戻り${e.fell}、消えた操作${e.lost}${e.united ? "" : "、ばらばら"}`).join(" / ")}` : "";
     parentPort.postMessage({ line, ends, done: false });
   }
   parentPort.postMessage({ line: "", done: true });
@@ -91,14 +99,14 @@ const crowd = (jobs) => Promise.all(jobs.map((job) => new Promise((done, fail) =
   });
 })));
 
-if (!isMainThread) (workerData.season === undefined ? welcome : cruise)(workerData);
+if (!isMainThread) (workerData.scene ? sweep : cruise)(workerData);
 else if (mode === "random") {
   const [seconds = 850, seed = 1] = rest.map(Number);
   await crowd(SEASONS.map((_, season) => ({ season, seed: seed + season * 10000, until: Date.now() + seconds * 1000 })));
-} else if (mode === "returns") {
+} else if (SCENES[mode]) {
   const [seed = 275] = rest.map(Number);
   const lanes = availableParallelism();
-  const ends = (await crowd(Array.from({ length: lanes }, (_, lane) => ({ seed, lane, lanes })))).flat();
+  const ends = (await crowd(Array.from({ length: lanes }, (_, lane) => ({ scene: mode, seed, lane, lanes })))).flat();
   console.log(`${ends.length}件、まとまらない${ends.filter((e) => !e.united).length}件。続けていた人の巻き戻りは最大${Math.max(...ends.map((e) => e.fell))}コマ、消えた操作は最大${Math.max(...ends.map((e) => e.lost))}コマ`);
 } else if (mode === "trace") trace(Number(rest[0]), { long: rest.includes("long"), many: rest.includes("many") });
-else throw new Error(`${mode} は random、returns、trace のどれでもない`);
+else throw new Error(`${mode} は random、returns、heirs、trace のどれでもない`);
