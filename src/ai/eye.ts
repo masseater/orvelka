@@ -4,7 +4,6 @@ import { dashCost } from "../sim/fighter.ts";
 import { braced, facingError, shielded, walled } from "../sim/hit.ts";
 import { type Climb, climbOf } from "../sim/legs.ts";
 import { atan2, len2, len3 } from "../sim/math.ts";
-import { helpless } from "../sim/rouse.ts";
 import { armourOf, homeOf, lockState, reachOf, veiled } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, aimedAt, allyOf, bySlot, meleeOf, spec } from "../sim/state.ts";
@@ -24,7 +23,6 @@ export interface Shape {
   untouchable: number;
   shielded: boolean;
   counters: boolean;
-  helpless: boolean;
   armored: boolean;
   hidden: boolean;
   hp: number;
@@ -187,7 +185,7 @@ export function look(w: World, me: Fighter): View {
     foes.push({
       slot: f.slot, machine: f.machine, x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, st: f.st, sf: f.sf, move, busyFor: busyFor(f), swinging: swinging ? 1 : 0,
       untouchable: f.st === ST.dead || f.st === ST.enter || f.yellow || f.inv > 0 || f.st === ST.getUp ? 1 : 0, hp: f.hp, wound: { corr: f.corr, down: f.downValue, taken: f.taken, hp: f.yellow ? 0 : f.hp, at: 0, gain: 0 }, target: aimedAt(f), lockRange: spec(f).lock, climb: climbOf(spec(f), f.mode),
-      shielded: isShielded || walled(f, angle), counters: isShielded || braced(f), helpless: helpless(f), armored: armourOf(w, f) !== undefined, hidden: veiled(w, f, me.x, me.y, me.z), evadesFor: f.act?.evade?.to ?? 0,
+      shielded: isShielded || walled(f, angle), counters: isShielded || braced(f), armored: armourOf(w, f) !== undefined, hidden: veiled(w, f, me.x, me.y, me.z), evadesFor: f.act?.evade?.to ?? 0,
       skims: f.skips > 0, boostUse: boostUsePerFrame(f) / SYSTEM.boostMax,
     });
     if (swinging) threats.push({ id: -1 - f.slot, by: f.slot, source: move, kind: "melee", target: aimedAt(f), x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, homing: 0, lungesIn: 0, lungeSpeed: 0, since: 0, ...swingTimingOf(w, f) });

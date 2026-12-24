@@ -158,6 +158,12 @@ export class Hand {
     for (let i = 0; i < CHASE && !this.over && !this.me.superUsed; i++) this.tick();
     for (let i = 0; i < 300 && !this.over && (this.me.act || this.r.w.shots.some((s) => s.owner === this.me.slot)); i++) this.tick();
   }
+  ignite(burst: BurstId): void {
+    Object.assign(this.me, { ex: 100, burstType: burst });
+    this.tap(BTN.burst);
+    while (this.r.w.halt) this.tick();
+    this.rest(this.late);
+  }
   hop(): void {
     this.way = -this.way as Way;
     for (const x of [this.way, 0, this.way] as const) this.rest(3, x);

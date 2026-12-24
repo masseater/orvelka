@@ -152,7 +152,7 @@ export class Eyes {
       this.foesSeen.set(f.slot, { ...gaze, boostLeft });
       return {
         ...f, x: f.x + f.vx * lag, y: f.y + f.vy * lag, z: f.z + f.vz * lag, st: noticed.st, sf: elapsed, move: noticed.move, since: noticed.since,
-        busyFor: Math.round(noticed.busyFor * (1 + skill.misreadsTimingBy * strain * misjudgment(this.dice(noticed.since, f.slot + 8)))) - elapsed, swinging: noticed.swinging, helpless: noticed.helpless,
+        busyFor: Math.round(noticed.busyFor * (1 + skill.misreadsTimingBy * strain * misjudgment(this.dice(noticed.since, f.slot + 8)))) - elapsed, swinging: noticed.swinging,
         shielded: isNoticedMove && f.shielded, counters: isNoticedMove && f.counters, evadesFor: Math.max(0, noticed.evadesFor - elapsed), boostLeft: 0.5 + (boostLeft - 0.5) * skill.avoidsWaste,
       };
     });

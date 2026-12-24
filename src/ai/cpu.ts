@@ -970,7 +970,7 @@ export class Cpu {
     if (me.burstLeft > 0) {
       if (me.superUsed) return undefined;
       const play = PLAYS.get(spec(me).actions.super.id)!;
-      const helplessFor = limp(scene.foe) && !scene.foe.helpless ? firesAt(play.def) + SYSTEM.react.awe : 0;
+      const helplessFor = limp(scene.foe) ? firesAt(play.def) + SYSTEM.react.awe : 0;
       const landsNow = play.aim === "setup" ? !scene.underFire && scene.distance >= play.near && scene.distance <= play.far : scene.opening !== null && framesToHit(play, scene) <= Math.max(helplessFor, scene.opening.to + 6);
       return landsNow && this.decides(`super ${me.burstLeft >> 6}`, 0.5 * skill.punishesOpenings) ? padOf(0, 0, BTN.burst) : undefined;
     }

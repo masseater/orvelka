@@ -1,6 +1,7 @@
 import { SYSTEM, type Fells, type Grip, type HitKind, type MeleeStage } from "../tuning.ts";
 import { atan2, clamp, cos, len2, sin, wrap } from "./math.ts";
 import { groundAt } from "./stage.ts";
+import { limp } from "./rouse.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, burstOf, bySlot, emit, isReacting, meleeOf, spec } from "./state.ts";
 
 const R = SYSTEM.react;
@@ -105,6 +106,18 @@ export function pile(down: number, add: number, fells: Fells = "always"): number
 
 const loft = (w: World, v: Fighter, frames: number): number =>
   Math.sqrt(2 * R.knockGravity * Math.max(0, R.aloft.sink * frames - v.y + groundAt(w.stage, v.x, v.z, v.y))) - R.aloft.sink;
+
+export function hoist(w: World, by: Fighter, v: Fighter, frames: number): void {
+  if (!limp(v) || v.yellow || v.hp <= 0) return;
+  if (v.gripBy === by.slot) {
+    endAction(v);
+    setState(v, ST.knock);
+    v.grounded = 0;
+  }
+  v.hard = 0;
+  v.sd = Math.max(v.sd, v.sf + frames);
+  if (v.st === ST.knock) v.vy = Math.max(v.vy, loft(w, v, frames));
+}
 
 export const stopOf = (h: Hit): number => h.stop ?? (h.heavy ? R.heavyHitstop : R.hitstop);
 
