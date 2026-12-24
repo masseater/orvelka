@@ -285,7 +285,7 @@ export const part4: Reel = (w) => {
       },
     },
     {
-      id: "S18b", len: 0.55 + D("N18") + 1.35, say: [["N18", 0.62]],
+      id: "S18b", len: 1.55 + D("N18") + 0.45, say: [["N18", 1.55]],
       cue: [["waltz_one", 0.55, 1], ["touch_soft", 0.55, 1], ["damper_slow", 0.65, 0.7]],
       draw: (t, k) => {
         dusk(w, { sun: [-0.72, 0.42, 0.36] });

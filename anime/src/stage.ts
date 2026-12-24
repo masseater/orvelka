@@ -377,7 +377,8 @@ export class Stage {
     t.softB = rt(w >> 1, h >> 1);
     t.fx = rt(w, h);
     t.comp = rt(w, h, { count: 2 });
-    t.shadow = new THREE.WebGLRenderTarget(2048, 2048, { type: F, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
+    const fine = ss > 1 ? 4096 : 2048;
+    t.shadow = new THREE.WebGLRenderTarget(fine, fine, { type: F, format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true });
     t.shadow.texture.generateMipmaps = false;
     for (let i = 1; i <= 6; i++) {
       this.chain.push(rt(Math.max(2, w >> i), Math.max(2, h >> i)));
@@ -445,7 +446,7 @@ export class Stage {
     s.updateProjectionMatrix();
     s.updateMatrixWorld(true);
     light.uShadowMat.value.multiplyMatrices(s.projectionMatrix, s.matrixWorldInverse);
-    light.uShadowBias.value = Math.max(0.006, (R * 2) / 2048 * 1.6);
+    light.uShadowBias.value = (R * 2) / t.shadow!.width;
     cam.updateMatrixWorld(true);
     this.cel.updateMatrixWorld(true);
     this.bg.updateMatrixWorld(true);

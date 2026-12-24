@@ -41,15 +41,22 @@ float fbm2(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*vnoise2(p);p=mat2(1
 
 export const SHADOW = /* glsl */ `
 uniform sampler2D uShadowMap; uniform mat4 uShadowMat; uniform float uShadowOn; uniform float uShadowBias;
-float shadowAt(vec3 w, vec3 n, float soft){
+float shadowAt(vec3 w, vec3 n){
   if(uShadowOn<.5) return 1.;
-  vec4 q=uShadowMat*vec4(w+n*uShadowBias,1.);
+  float c=dot(n,uSun),r=sqrt(max(0.,1.-c*c)),size=float(textureSize(uShadowMap,0).x);
+  vec4 q=uShadowMat*vec4(w+n*uShadowBias*(1.+4.5*r),1.);
+  float e=(min(6.,r/max(.1,abs(c)))*2.+.3)/(3.*size);
   vec3 s=q.xyz*.5+.5;
-  if(s.x<0.||s.x>1.||s.y<0.||s.y>1.||s.z>1.) return 1.;
-  vec2 t=1./vec2(textureSize(uShadowMap,0));
-  float a=0.;
-  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){a+=step(s.z,texture(uShadowMap,s.xy+vec2(i,j)*t*soft).r);}
-  return a/9.;
+  if(any(lessThan(s.xy,vec2(.002)))||any(greaterThan(s.xy,vec2(.998)))||s.z>1.) return 1.;
+  vec2 p=s.xy*size-.5,b=floor(p),f=p-b;
+  float a=0.,k=0.;
+  for(int i=-2;i<=3;i++)for(int j=-2;j<=3;j++){
+    vec2 d=1.-abs(vec2(i,j)-f)/3.;
+    float g=d.x*d.y;
+    a+=g*clamp((texelFetch(uShadowMap,ivec2(b)+ivec2(i,j),0).r-s.z)/e+.5,0.,1.);
+    k+=g;
+  }
+  return a/k;
 }
 `;
 
@@ -187,7 +194,7 @@ void main(){
   float nl=dot(N,uSun);
   float th=(.62-ao)*1.15+extra.y;
   float w=max(fwidth(nl)*.8,.006);
-  float dropped=shadowAt(vWorld,N,1.);
+  float dropped=shadowAt(vWorld,N);
   dropped=smoothstep(.42,.58,dropped);
   float lit=smoothstep(th-w,th+w,nl)*dropped;
   vec3 dark=shade*uAmb;
@@ -260,7 +267,7 @@ void main(){
   vec3 amb=mix(uGround,uSky,smoothstep(.1,.95,up));
   vec3 c=mix(shade*amb,base*uKey,day*extra.z);
   c*=1.+g*extra.w;
-  float dropped=shadowAt(vWorld,N,1.6);
+  float dropped=shadowAt(vWorld,N);
   for(int i=0;i<6;i++){
     vec4 l=uLamps[i];if(l.w<=0.)continue;
     vec3 d=l.xyz-vWorld;float r=length(d);

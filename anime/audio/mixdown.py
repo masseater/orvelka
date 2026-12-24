@@ -35,7 +35,7 @@ ROOM = dict(
 LEVEL = dict(
     slam=-10, explode=-10.5, hit_wall=-11, hit_ground=-13, hit_metal=-12, fist_fire=-12.5, beam_near=-12.5, jump=-14, jump_foe=-14, jump_soft=-19, boost=-14.5, collapse=-13, rubble=-15, gong=-13, beam=-15.5, crowd_up=-15, stamp=-15,
     swing=-14, hatch_close=-16, hatch_open=-20, paper_slap=-17, paper_rub=-28, paper=-28, page=-27, paper_fall=-26, slap_big=-15, brush=-27, finger_tap=-22, servo=-23, small=-26.5, servo_soft=-23, servo_strain=-20, servo_low=-19,
-    foe_servo=-24, foe_step=-15, foe_aim=-19, gun_down=-20, explode_far=-18, yell=-13, yell_far=-19, gulp=-17, rattle=-15, sway=-20, button=-16, fist_away=-18, fist_dock=-19, shutter=-18, cloth=-31, cushion=-22, lamp_on=-23, lamp_off=-21,
+    foe_servo=-24, foe_step=-15, foe_aim=-19, gun_down=-20, explode_far=-18, yell=-16, yell_far=-20, gulp=-17, rattle=-15, sway=-20, button=-16, fist_away=-18, fist_dock=-19, shutter=-18, cloth=-31, cushion=-22, lamp_on=-23, lamp_off=-21,
     damper=-20, damper_slow=-20, eye_on=-23, hop_toy=-18, toy_fall=-14, squeak_hammer=-19, squeak_step=-20, snore=-20.5, snort=-19, wiper=-23, whoosh=-20, cabin_thud=-14, touch_soft=-20, touch_wet=-20, chalk=-24, pen=-25, land_icon=-19, lock=-18,
     pop_icon=-19, bowl=-20, printer=-18, till=-15, pat=-23, fan_stop=-24, fan_fast=-20, water=-26, chime=-19, needle=-24, snow_spray=-15, skid=-13, rust_creak=-18, rattle_can=-15, siren=-17, tick=-18, antenna=-21, static=-23, screen_on=-19,
     heads_turn=-23, snow_step=-24, breath_ina=-22, rise_air=-15, step_far=-25, step_small=-25, poke=-23,
@@ -330,7 +330,7 @@ def short(x):
 
 CLEAR = dict(N=9.5, S=10.0, R=10.0, I=10.5, A=9.0, D=10.0)
 BASE = dict(effects=1.5, airs=2.0, tunes=5.0)
-MOST = dict(effects=11.0, airs=8.0, tunes=12.0)
+MOST = dict(effects=14.0, airs=8.0, tunes=13.0)
 
 
 def clearing(stems, score):
@@ -340,7 +340,7 @@ def clearing(stems, score):
         a, b = int(s["at"] * SR), int((s["at"] + s["len"]) * SR)
         voice = short(band["voices"][a:b])
         lost = 0.0
-        while lost < 12:
+        while lost < 14:
             rest = sum(band[k][a:b] * db(-min(MOST[k], BASE[k] + lost)) for k in BASE)
             if voice - short(rest) >= CLEAR[s["id"][0]]:
                 break
@@ -363,6 +363,8 @@ def blend(stems, score):
 
 def master(stems, f, score):
     parts, _ = blend(stems, score)
+    parts["effects"] = ceiling(squeeze(parts["effects"], -11, 2.5, 0.002, 0.09), -6.0)
+    parts["tunes"] = ceiling(parts["tunes"], -6.5)
     x = sum(parts.values())
     x = eq(x, ("hp", 27, 2))
     x = squeeze(x, -13, 1.7, 0.012, 0.22)
