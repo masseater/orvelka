@@ -293,6 +293,10 @@ export class Motion {
     return this.p;
   }
 
+  get slung(): number {
+    return Math.max(this.stow, this.clutch);
+  }
+
   kick(c: Channel, v: number): void {
     this.shove[c] += v;
   }
@@ -865,18 +869,18 @@ export class Motion {
     body.pads();
     const flow = { x: f.vx, y: f.vy, z: f.vz };
     if (!this.folded) dress.trail(this.now, flow);
-    if (this.style.swap) this.stow = clamp(this.stow + (this.p.blade > 0.5 ? 0.22 : -0.22), 0, 1);
+    if (this.style.swap) this.trade();
     this.sheathe();
     this.unship(true);
     const root = b["root"]!;
     if (this.folded < 1) {
       const gun = b["gun"];
-      const drawn = this.stow > 0.3 && this.p.blade <= 0.5;
+      const drawn = !this.dock && this.stow > 0.3 && this.p.blade <= 0.5;
       if (gun && drawn) {
         gun.position.copy(body.rest["gun"]!);
         gun.quaternion.identity();
       }
-      const away = drawn ? undefined : this.stow > 0.3 ? gun : this.dock && b["blade"];
+      const away = drawn ? undefined : this.slung > 0.3 ? gun : this.dock && b["blade"];
       const size = away?.scale.x ?? 1;
       away?.scale.setScalar(NIL);
       this.floats?.ghost(NIL);
@@ -1082,9 +1086,16 @@ export class Motion {
     this.body.set("head", hx * 0.65, hy * 0.65, p.headZ * 0.6);
   }
 
+  private trade(): void {
+    this.stow = clamp(this.stow + (this.p.blade > 0.5 ? 0.22 : -0.22), 0, 1);
+    if (!this.dock) return;
+    const busy = !!this.deed && !this.deed.armed;
+    this.clutch = clamp(this.clutch + (this.deed?.armed ? 0.34 : busy ? -0.34 : this.stow > 0 ? 0 : -0.17), 0, 1);
+  }
+
   private sheathe(): void {
     const gun = this.rig.bones["gun"];
-    const k = ease(this.stow);
+    const k = ease(this.slung);
     if (!gun || k < 0.01) return;
     gun.position.copy(this.body.rest["gun"]!);
     const chest = chain(this.rig.bones["chest"]!, new Matrix4());
@@ -1096,9 +1107,9 @@ export class Motion {
     const arc = Math.sin(k * Math.PI);
     const { at, turn } = this.style.sling ?? SLING;
     pos.lerp(new Vector3(...at), k);
-    const round = this.body.around(pos.clone().add(new Vector3(-2 * arc, 0.6 * arc, 0)), -1, 1.7, 0);
+    const round = this.body.around(pos.clone().add(new Vector3(-3 * arc, -0.6 * arc, 0)), -1, 1.7, 0);
     pos.lerp(round, ease(arc * 1.6));
-    q.slerp(new Quaternion().setFromEuler(new Euler(...turn)), k);
+    q.slerp(new Quaternion().setFromEuler(new Euler(...turn)), k * k);
     hand.invert().multiply(chest).multiply(new Matrix4().compose(pos, q, one)).decompose(gun.position, gun.quaternion, new Vector3());
   }
 
@@ -1107,10 +1118,6 @@ export class Motion {
     const { body, dock } = this;
     if (!dock || !blade || !wristR) return;
     const home = body.rest["blade"]!;
-    if (hold) {
-      const busy = !!this.deed && !this.deed.armed;
-      this.clutch = clamp(this.clutch + (this.deed?.armed ? 0.34 : busy ? -0.34 : this.stow > 0 ? 0 : -0.17), 0, 1);
-    }
     const k = ease(this.stow);
     dock.bone.scale.setScalar(1);
     const berth = chain(dock.bone, new Matrix4());
