@@ -118,6 +118,7 @@ export const SYSTEM = {
     knockSink: 1.72,
     push: { stagger: 0.55, knock: 1.1, lift: 1.3, soft: 0.35, softLift: 0.72, beam: 0.12, hover: 0.07 },
     aloft: { pin: 60, spare: 6, sink: 0.5 },
+    awe: 30,
     pull: { frames: 54, stop: 13, speed: 0.061, lift: 0.05, liftMax: 1 },
     slow: 0.68,
     flinchFrames: 60,
@@ -201,7 +202,7 @@ export const SYSTEM = {
   },
   tow: { reach: 70, stop: 14, speed: 0.075, lift: 0.5 },
   shot: {
-    curl: 0.85, tighten: 1.15, loft: 60, gravity: 0.09, guess: 0.45, laser: 430, wall: 21, surge: 0.15,
+    curl: 0.85, tighten: 1.15, loft: 60, brisk: 24, gravity: 0.09, guess: 0.45, laser: 430, wall: 21, surge: 0.15,
     lose: { after: 30, facing: 0.12 },
     missile: { after: 45, facing: -0.35 },
     boomerang: { turn: 34, steer: 0.2, catch: 7 },

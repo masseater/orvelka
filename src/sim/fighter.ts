@@ -2,13 +2,13 @@ import { BURSTS, CARDS, CMD, SYSTEM, formAfter, isMelee, leaveOf, type ActionDef
 import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
-import { beat, burstOpen, cutOpen, emptied, forkFor, forkLive, forkOpen, leanOf, routeOpen } from "./cancel.ts";
+import { beat, burstOpen, cutOpen, emptied, firesAt, forkFor, forkLive, forkOpen, leanOf, routeOpen } from "./cancel.ts";
 import { BTN, gripped, joined, pass } from "./input.ts";
 import { legOf, openSide, spotAt, type Leg } from "./course.ts";
 import { endAction, setState, swingHit, type Hit } from "./hit.ts";
 import { climbOf, dashSpeed, glideSpeed, halting, legsOf, stepSpeed } from "./legs.ts";
 import { load, regain, reloadAll, unloaded } from "./magazine.ts";
-import { helpless, plunge, rouseIn } from "./rouse.ts";
+import { flail, helpless, limp, rouseIn } from "./rouse.ts";
 import { bearing, fire, goalOf, lockOn, relay } from "./shots.ts";
 import { groundAt } from "./stage.ts";
 import { ST, UKEMI, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, bySlot, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec, stepLeft } from "./state.ts";
@@ -452,6 +452,11 @@ function runNext(w: World, f: Fighter): void {
   fork(w, f, b, x, y);
 }
 
+function awe(w: World, f: Fighter): void {
+  const foe = bySlot(w, f.mark);
+  if (foe && limp(foe) && !helpless(foe)) foe.sd = Math.max(foe.sd, foe.sf + firesAt(f.act!) + R.awe);
+}
+
 const slipped = (f: Fighter, a: ActionDef): boolean => !f.rounds && (f.mk ? f.sf : f.af) <= SYSTEM.input.chord && joined(f.input, CARDS.get(a.id)!.weapon as Weapon);
 
 function command(w: World, f: Fighter): void {
@@ -462,7 +467,7 @@ function command(w: World, f: Fighter): void {
     if (f.burstLeft > 0) {
       if (!f.superUsed && !isReacting(f) && (isFree(f) || f.st === ST.act)) {
         noCmd(f);
-        startAction(w, f, spec(f).actions.super);
+        if (startAction(w, f, spec(f).actions.super)) awe(w, f);
       }
       return;
     }
@@ -876,7 +881,8 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         drag(f, clamp((ahead - (d?.gap ?? G.foe.stop)) / v, G.foe.brake, 1));
         if (g.lift) {
           const k = (f.af - g.from) / (g.to - g.from);
-          f.vy = g.lift * (1 - k * (d ? 1 : G.leap));
+          const top = v * RUSH.climbMax;
+          f.vy = d || !f.actTrack ? g.lift * (1 - k * (d ? 1 : G.leap)) : clamp((mark.y - f.y) / (g.to - f.af + 1), -top, top) + (g.lift * G.leap * (1 - k)) / 2;
           f.grounded = 0;
         } else if (!f.actTrack) f.vy = rise * G.float;
       }
@@ -885,7 +891,8 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
       const slip = 1 - (1 - (a.slip ?? M.stopSlip)) * M.grip;
       if (d && v > 0) drag(f, Math.min(slip, clamp((len2(mark.x - f.x, mark.z - f.z) - (d.gap ?? DIVE.over)) / v, 0, 1)));
       else drag(f, struck ? SYSTEM.melee.brake : slip);
-      if (a.ground && f.af > a.start - M.plunge.ahead && !f.grounded) f.vy = Math.max(-M.plunge.sink, f.vy - M.plunge.gravity);
+      const left = a.start - M.plunge.ahead - f.af;
+      if (a.ground && !f.grounded && (left < 0 || !g)) f.vy = Math.max(-Math.max(M.plunge.sink, left > 0 ? (f.y - groundAt(w.stage, f.x, f.z, f.y)) / left : 0), f.vy - M.plunge.gravity);
       else f.vy *= M.stopSink;
       if ((a.face === "follow" || f.actTurned) && f.af <= a.start) f.yaw = turnTo(f.yaw, aim, M.stopTurn);
     }
@@ -1050,8 +1057,7 @@ function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.stagger: {
-      drag(f, D.stagger);
-      f.vy = f.grounded ? 0 : Math.max(S.stagger.terminal, f.vy * S.stagger.keep - S.stagger.gravity);
+      flail(f);
       if (f.sf >= f.sd) {
         f.boost = Math.max(f.boost, B.staggerFloor);
         toFree(f);
@@ -1059,8 +1065,7 @@ function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.stun: {
-      drag(f, D.stun);
-      f.vy = f.grounded ? 0 : f.vy * S.stun.keep - S.stun.gravity;
+      flail(f);
       if (f.sf >= f.sd) {
         f.boost = Math.max(f.boost, B.staggerFloor);
         toFree(f);
@@ -1068,8 +1073,7 @@ function updateBody(w: World, f: Fighter): void {
       break;
     }
     case ST.knock: {
-      drag(f, D.knock);
-      f.vy = plunge(f);
+      flail(f);
       if (f.rouse > 0 && rouseIn(f) === 0) recover(w, f);
       break;
     }

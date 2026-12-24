@@ -134,6 +134,7 @@ export interface Shot {
   source: string;
   spot: number;
   after: number;
+  fuse: number;
 }
 
 export interface Assist {
