@@ -118,11 +118,11 @@ def effects(f, score):
 
 
 def chorus(m, f):
-    beat = f.hits("S36", "foe_step")[0]
-    till, sunk = f.at("S37", 3.6), f.at("S37")
-    beats = [beat + k for k in range(-1, 40)]
-    near = [t for t in beats if f.at("S36") - 0.2 <= t < till]
-    x, o = F.chant(near, [54 if t < f.at("S36") else 84 for t in near], [0.55 if t < f.at("S36") else 1.0 for t in near])
+    first, sunk, till = f.at("S36"), f.at("S37"), f.at("S37", 3.6)
+    beats = [first + k / 1.5 for k in range(-1, 60)]
+    near = [t for t in beats if t < till - 0.1]
+    grow = [1.0 if t >= first + 1.2 else 0.5 + 0.2 * k for k, t in enumerate(near)]
+    x, o = F.chant(near, [20 + 22 * k if k < 3 else 84 for k in range(len(near))], grow)
     x = x * db(-11.5 - F.mass(x))
     t = np.arange(len(x)) / SR + o
     k = np.clip((t - sunk) / (till - sunk), 0, 1)
@@ -130,15 +130,15 @@ def chorus(m, f):
     out = x * (db(-9 * k) * (1 - k) ** 1.1)[:, None] + dark * (np.sin(np.pi * np.minimum(1, k * 1.25) ** 0.7) * 0.8)[:, None]
     m.put(out.astype(np.float32), o, "snow", 3)
     a, b = f.at("S38a"), f.hit("S39b", "chant_die")
-    far = [t for t in beats if a - 0.6 <= t < b - 0.3]
+    far = [t for t in beats if a - 0.6 <= t < b - 0.2]
     x, o = F.chant(far, 84)
     x = eq(x, ("lp", 1500, 2), ("hp", 160, 2))
     x = x * db(-24 - F.mass(x))
     t = np.arange(len(x)) / SR + o
     x = x * np.clip(np.minimum((t - a + 0.02) / 0.04, (b + 0.6 - t) / 0.5), 0, 1).astype(np.float32)[:, None]
     m.put(x, o, "stand", 6)
-    first = next(t for t in beats if t >= b - 0.3)
-    x, o = F.chant([first, first + 1, first + 2.05], [30, 8, 1], [1.0, 0.62, 0.42])
+    rest = [t for t in beats if t >= b - 0.2][:4]
+    x, o = F.chant([rest[0], rest[1], rest[2], rest[3] + 0.12], [30, 14, 5, 1], [1.0, 0.75, 0.55, 0.42])
     x = eq(x, ("lp", 2600, 2)) * db(-19 - F.mass(x))
     m.put(x, o, "stand", 5)
 
@@ -331,6 +331,11 @@ def short(x):
 CLEAR = dict(N=9.5, S=10.0, R=10.0, I=10.5, A=9.0, D=10.0)
 BASE = dict(effects=1.5, airs=2.0, tunes=5.0)
 MOST = dict(effects=14.0, airs=8.0, tunes=13.0)
+CLEARER = dict(N08=(13.0, 24.0), N18=(12.0, 16.0), N37=(13.0, 16.0))
+
+
+def deepest(id, k):
+    return MOST[k] if id not in CLEARER else max(MOST[k], CLEARER[id][1])
 
 
 def clearing(stems, score):
@@ -339,14 +344,15 @@ def clearing(stems, score):
     for s in score["say"]:
         a, b = int(s["at"] * SR), int((s["at"] + s["len"]) * SR)
         voice = short(band["voices"][a:b])
+        want = CLEARER[s["id"]][0] if s["id"] in CLEARER else CLEAR[s["id"][0]]
         lost = 0.0
-        while lost < 14:
-            rest = sum(band[k][a:b] * db(-min(MOST[k], BASE[k] + lost)) for k in BASE)
-            if voice - short(rest) >= CLEAR[s["id"][0]]:
+        while lost < 24:
+            rest = sum(band[k][a:b] * db(-min(deepest(s["id"], k), BASE[k] + lost)) for k in BASE)
+            if voice - short(rest) >= want:
                 break
             lost += 0.5
         for k in BASE:
-            spans[k].append((s["at"], s["at"] + s["len"], min(MOST[k], BASE[k] + lost)))
+            spans[k].append((s["at"], s["at"] + s["len"], min(deepest(s["id"], k), BASE[k] + lost)))
     return spans
 
 

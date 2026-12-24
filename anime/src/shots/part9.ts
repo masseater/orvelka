@@ -163,7 +163,7 @@ export const part9: Reel = (w) => {
         w.act(over(over(P.hang!, drift(k + 3)), { at: [0, HIGH, 0], yaw: 24, head: [lerp(-8, 26, dn), 4, 0] }), "soft", { mouth: talk("S07", t - 0.75), look: [0, -0.7 * dn], lid: k > 1.0 + s7 && k < 1.12 + s7 ? 0.95 : 0.22 });
         rider();
         const e = eyesOf(w), h = hand(t, 0.02, 4);
-        w.cam(33, [e.x - 1.15 + h[0], e.y - 1.0 + h[1], e.z + 4.1], [e.x + 0.12, e.y - 0.52, e.z]);
+        w.cam(33, [e.x + 0.95 + h[0], e.y - 1.85 + h[1], e.z + 4.1], [e.x + 0.14, e.y - 0.5, e.z]);
         w.shade(e, 3);
         stage.look.near = 4.5;
         still();
@@ -377,9 +377,9 @@ export const part9: Reel = (w) => {
           for (const [d, c] of [[4, "#c8281e"], [0, "#1d1a22"]] as [number, string][]) cards.text(g, "中の人、急募", "92px Dela", d, -222 + d, { fill: c, sx: 0.94 });
           g.fillStyle = "#1d1a22";
           g.fillRect(-256, -146, 512, 5);
-          ([["声", "Irodori-TTS"], ["楽器", "VSCO 2 CE"], ["物音", "Freesound"], ["絵と動き", "three.js"]] as [string, string][]).forEach(([a, b], i) => {
-            cards.text(g, a, "40px ZenK", -252, -78 + i * 92, { fill: "#c8281e", align: "left" });
-            cards.text(g, b, "44px ZenK", 254, -78 + i * 92, { fill: "#1d1a22", align: "right" });
+          ([["声", "Irodori-TTS"], ["楽器", "VSCO 2 CE"], ["物音", "Freesound"], ["響き", "Sonic Palimpsest"], ["絵と動き", "three.js"]] as [string, string][]).forEach(([a, b], i) => {
+            cards.text(g, a, "38px ZenK", -252, -92 + i * 78, { fill: "#c8281e", align: "left" });
+            cards.text(g, b, "40px ZenK", 254, -92 + i * 78, { fill: "#1d1a22", align: "right" });
           });
           g.restore();
         }

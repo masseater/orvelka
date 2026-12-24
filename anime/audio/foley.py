@@ -642,7 +642,7 @@ def chant(beats, crowd, gains=None):
     for k, t in enumerate(beats):
         c = crowd[k] if isinstance(crowd, (list, tuple)) else crowd
         g = 1.0 if gains is None else gains[k]
-        parts = [(shout(k, c), t - 0.32, 1.0)] + ([(stomps(k, max(3, c * 2 // 3)), t + 0.5 - 0.12, 0.55)] if c >= 12 else [])
+        parts = [(shout(k, c), t + 0.16 - 0.32, 1.0)] + ([(stomps(k, max(3, c * 2 // 3)), t - 0.12, 0.5)] if c >= 12 else [])
         for x, a, h in parts:
             a = int((a - o) * SR)
             x = x[: len(out) - a]
