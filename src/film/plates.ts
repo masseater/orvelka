@@ -15,6 +15,7 @@ const LEFT = 78;
 const RIGHT = 1850;
 const SLANT = 0.1;
 const LABEL: Record<Clip["kind"], string> = { enter: "", face: "", arm: "", craft: "変形", branch: "派生", combo: "コンボ", super: "覚醒", win: "" };
+const MET = ["成立", SEA, INK] as const;
 const TAGS: Partial<Record<Move["by"], readonly [string, string, string]>> = {
   fork: ["派生", SEA, INK], route: ["キャンセル", ROSE, SALT], cut: ["溜め撃ち", GOLD, INK], step: ["ステップ", SALT, INK], dash: ["ダッシュ", SALT, INK],
 };
@@ -27,7 +28,7 @@ interface Chip {
   mark: Parameters<typeof trace>[1];
 }
 
-const pressOf = (c: MoveCard): string => (c.weapon === "super" ? "A+B+C" : callOf({ fork: derived(c) ? c.forks[0]! : null, key: c.key === "melee.d" ? "melee" : c.key }));
+const pressOf = (c: MoveCard): string => (c.weapon === "super" ? "A+B+C" : c.weapon === "counter" ? "" : callOf({ fork: derived(c) ? c.forks[0]! : null, key: c.key === "melee.d" ? "melee" : c.key }));
 
 export function chipsOf({ bout, press }: Cut): Chip[] {
   const out: (Chip & { id: string })[] = [];
@@ -45,7 +46,7 @@ export function chipsOf({ bout, press }: Cut): Chip[] {
       last.press += pressOf(c);
       continue;
     }
-    out.push({ id: m.id, at: m.at, tag: link ?? tag, name: c.def.label, press: pressOf(c), mark: SIGNS[isMelee(c.def) ? "slash" : signOf(c.def as ActionDef)] });
+    out.push({ id: m.id, at: m.at, tag: c.weapon === "counter" ? MET : c.weapon === "super" && link ? TAGS.route! : (link ?? tag), name: c.def.label, press: pressOf(c), mark: SIGNS[isMelee(c.def) ? "slash" : signOf(c.def as ActionDef)] });
     tag = null;
   }
   return out;
@@ -157,7 +158,7 @@ export class Plates {
       this.plate(left, -164 + rise, w, 98, SOLID);
       trace(g, c.mark, left + 34 + 30, -115 + rise, 1.75, SALT);
       b.text(c.name, left + 34 + 74, -164 + rise + 71, 60, SALT, "left", 900, FACE);
-      this.line(c.press, left - 11, -60 + rise, 36, 56, 30, INK, hot ? GOLD : SALT, 1);
+      if (c.press) this.line(c.press, left - 11, -60 + rise, 36, 56, 30, INK, hot ? GOLD : SALT, 1);
       if (c.tag) this.line(c.tag[0], left + 21, -164 - 52 + rise, 30, 46, 22, c.tag[2], c.tag[1], out((n - 2) / 6));
     });
     g.restore();
@@ -227,6 +228,6 @@ export class Plates {
 export async function loadFaces(machine: number): Promise<void> {
   const { role, creed } = MACHINES[machine]!;
   const labels = [...CARDS.values()].filter((c) => c.machine === machine).map((c) => c.def.label);
-  const words = [role, creed, ...labels, ...Object.values(LABEL), ...Object.values(TAGS).map((t) => t[0]), "ダメージHIT強制ダウン0123456789A+B+C溜↑↓←→ジャンプ"].join("");
+  const words = [role, creed, ...labels, ...Object.values(LABEL), ...[MET, ...Object.values(TAGS)].map((t) => t[0]), "ダメージHIT強制ダウン0123456789A+B+C溜↑↓←→ジャンプ"].join("");
   await Promise.all([800, 900].map((w) => document.fonts.load(`${w} 40px "Noto Sans JP Variable"`, words)));
 }

@@ -1,6 +1,6 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { parseArgs } from "node:util";
+import { parseArgs, promisify } from "node:util";
 import { launch } from "./browser.mjs";
 import { serve } from "./serve.mjs";
 
@@ -14,23 +14,36 @@ const { values: { out, cloud, commit, ...asked }, positionals: machines } = pars
 if (!machines.length) throw new Error("機体の ID を書く。例：node tools/film.mjs fid kedge --out film");
 mkdirSync(out, { recursive: true });
 
-const api = (path, ...more) => execFileSync("gh", ["api", "-H", "X-GitHub-Api-Version: 2026-03-10", `repos/masseater/orvelka/actions/${path}`, ...more], { maxBuffer: 2 ** 30 });
-const ask = (...a) => JSON.parse(api(...a));
+const rest = (seconds) => new Promise((go) => setTimeout(go, seconds * 1000));
+const api = async (path, ...more) => (await promisify(execFile)("gh", ["api", "-H", "X-GitHub-Api-Version: 2026-03-10", `repos/masseater/orvelka/actions/${path}`, ...more], { encoding: "buffer", maxBuffer: 2 ** 30 })).stdout;
+async function get(path) {
+  for (const pause of [5, 20, 60]) {
+    try {
+      return await api(path);
+    } catch (e) {
+      console.warn(e.message);
+      await rest(pause);
+    }
+  }
+  return api(path);
+}
 
 async function far() {
   const options = Object.entries(asked).map(([k, v]) => (v === true ? `--${k}` : `--${k}=${v}`)).join(" ");
   const inputs = { machines: machines.join(" "), options, ...(commit ? { commit } : {}) };
-  const { workflow_run_id: id, html_url } = ask("workflows/film.yml/dispatches", "-f", "ref=main", ...Object.entries(inputs).flatMap(([k, v]) => ["-f", `inputs[${k}]=${v}`]));
+  const { workflow_run_id: id, html_url } = JSON.parse(await api("workflows/film.yml/dispatches", "-f", "ref=main", ...Object.entries(inputs).flatMap(([k, v]) => ["-f", `inputs[${k}]=${v}`])));
   console.log(html_url);
+  const had = new Set();
   let run;
   do {
-    await new Promise((go) => setTimeout(go, 15000));
-    run = ask(`runs/${id}`);
+    await rest(15);
+    run = JSON.parse(await get(`runs/${id}`));
+    for (const a of JSON.parse(await get(`runs/${id}/artifacts?per_page=100`)).artifacts.filter((q) => !had.has(q.id))) {
+      writeFileSync(`${out}/${a.name}`, await get(`artifacts/${a.id}/zip`));
+      had.add(a.id);
+      console.log(`${out}/${a.name}`);
+    }
   } while (run.status !== "completed");
-  for (const a of ask(`runs/${id}/artifacts?per_page=100`).artifacts) {
-    writeFileSync(`${out}/${a.name}`, api(`artifacts/${a.id}/zip`));
-    console.log(`${out}/${a.name}`);
-  }
   if (run.conclusion !== "success") throw new Error(`${html_url} ${run.conclusion}`);
 }
 

@@ -22,6 +22,7 @@ import { LOOKS } from "../view/stagebuild.ts";
 import { type Casting, FOE, HERO, MATE, type Spot, setting } from "./bout.ts";
 import { type Clip, type Score, beatOf, edit } from "./edit.ts";
 import { type Choice, type Size, type View, choose, follow } from "./lens.ts";
+import { type Obstacle, obstaclesOf } from "./obstacle.ts";
 import { type Place, placesOf } from "./place.ts";
 import { Plates, TALL, WIDE, loadFaces } from "./plates.ts";
 import { type Act, arrive, clickAt, stay, watchFace, watchFall, watchLast } from "./pose.ts";
@@ -76,15 +77,16 @@ export class Reel {
     renderer.setPixelRatio(1);
     renderer.setSize(WIDE * size, TALL * size, false);
     const { sunDir } = LOOKS[STAGES[stage]!.id]!.sky;
-    const [here, there] = placesOf(STAGES[stage]!, rockOf(STAGES[stage]!).near, sunDir, 2);
-    const reel = new Reel(order, cast, setting(cast, here!, 60), renderer.domElement, (w) => new BattleView(renderer, w, [{ slot: HERO, target: null }], quality), [here!, there ?? here!], sunDir);
+    const solid = obstaclesOf(STAGES[stage]!, rockOf(STAGES[stage]!).near);
+    const [here, there] = placesOf(STAGES[stage]!, solid, sunDir, 2);
+    const reel = new Reel(order, cast, setting(cast, here!, 60), renderer.domElement, (w) => new BattleView(renderer, w, [{ slot: HERO, target: null }], quality), [here!, there ?? here!], solid, sunDir);
     await reel.view.rehearse();
     return reel;
   }
 
   readonly view: BattleView;
 
-  private constructor(order: Order, private readonly cast: Casting, readonly world: World, private readonly screen: HTMLCanvasElement, show: (w: World) => BattleView, private readonly places: readonly [Place, Place], sun: readonly [number, number, number]) {
+  private constructor(order: Order, private readonly cast: Casting, readonly world: World, private readonly screen: HTMLCanvasElement, show: (w: World) => BattleView, private readonly places: readonly [Place, Place], solid: Obstacle, sun: readonly [number, number, number]) {
     const { hero, score, only } = order;
     this.beat = beatOf(score);
     this.view = show(world);
@@ -100,7 +102,7 @@ export class Reel {
     let past: Choice | null = null;
     this.views = this.clips.map(({ cut, from, frames, alone }, i) => {
       if (!cut || cut.live || order.game) return null;
-      past = choose(follow(cut.bout, from, frames, sizes, alone), this.placeOf(this.clips[i]!), world.stage, sun, past, i);
+      past = choose(follow(cut.bout, from, frames, sizes, alone), this.placeOf(this.clips[i]!), world.stage, solid, sun, past, i);
       return past.views;
     });
     const { staging } = this.view;

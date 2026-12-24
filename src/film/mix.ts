@@ -80,10 +80,6 @@ export async function blend(voice: AudioBuffer, tune: AudioBuffer, from: number)
       src.start();
     }
   };
-  let [k, whole] = [1, await render(duration, both(1))];
-  for (let pass = 0; pass < 2; pass++) {
-    k *= gainFor(LEVEL.whole, await loudness(whole));
-    whole = tame(await render(duration, both(k)));
-  }
-  return whole;
+  const draft = await render(duration, both(1));
+  return tame(await render(duration, both(gainFor(LEVEL.whole, await loudness(draft)))));
 }
