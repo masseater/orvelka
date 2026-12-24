@@ -156,11 +156,13 @@ export class Hand {
     const [x, y] = LEAN[key]!;
     this.tap(BTN.melee, (x * this.way) as Way, y);
   }
-  crown(): void {
+  crown(btn = 0): boolean {
     Object.assign(this.me, { burstLeft: BLAZE, superUsed: 0 });
     this.tap(BTN.burst);
     for (let i = 0; i < CHASE && !this.over && !this.me.superUsed; i++) this.tick();
-    for (let i = 0; i < 300 && !this.over && (this.busy || this.r.w.shots.some((s) => s.owner === this.me.slot)); i++) this.tick();
+    const begun = this.me.superUsed > 0;
+    for (let i = 0; i < 300 && !this.over && (this.busy || this.r.w.shots.some((s) => s.owner === this.me.slot)); i++) this.tick(i % BEAT < TAP ? btn : 0);
+    return begun;
   }
   ignite(burst: BurstId): void {
     Object.assign(this.me, { ex: 100, burstType: burst });
@@ -267,7 +269,7 @@ const ended = (key: string, next: (h: Hand) => void) => (h: Hand): void => {
   if (h.finish(key)) next(h);
 };
 const shot = (h: Hand): void => h.shoot();
-const burst = (h: Hand): void => h.crown();
+const burst = (h: Hand): void => void h.crown();
 const hit = (key: string) => (h: Hand): void => h.strike(key);
 const hammer = (key: string, next = key) => (h: Hand): void => {
   if (h.finish(key, Infinity, next === key ? key : "n")) h.mash(BTN.melee, next);

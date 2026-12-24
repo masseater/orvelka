@@ -205,6 +205,23 @@ describe("覚醒技の決まり方", () => {
     })).filter(([, , left]) => left);
     expect(early.map(([from, prior, left]) => `${from}m、ダウン値 ${prior}: 残り${left}発を空振りする`)).toEqual([]);
   });
+  it.each(CREW)("%s: 武装が当たってすぐに出しても、先に撃っていた弾では落とさず、最後の一撃まで入る", (_, i) => {
+    const lost = armsOf(i).flatMap((card) => openings(card).flatMap(({ from }) => [0, 1.7].flatMap((prior) => [0, 6, 12, 18].map((late) => {
+      const h = new Hand(i, late, from as number, prior);
+      h.use(card);
+      const begun = h.sees() && h.crown();
+      return { where: `${card.id}を${from}mで当て、遅れ${late}F、ダウン値${prior}`, begun, t: h.tale() };
+    })))).filter(({ begun, t }) => begun && !CROWN.fine(t));
+    expect(lost.map(({ where, t }) => `${where}: ${told(t)}`)).toEqual([]);
+  });
+  it.each(CREW)("%s: 出したあとに射撃、格闘、サブを連打しても、それで先に落とさず、最後の一撃まで入る", (_, i) => {
+    const lost = [24, 60, 100].flatMap((from) => [0, 1.7, 3.4].flatMap((prior) => [BTN.shot, BTN.melee, BTN.sub].map((btn) => {
+      const h = new Hand(i, 0, from, prior);
+      h.crown(btn);
+      return { where: `${from}m、ダウン値${prior}`, t: h.tale() };
+    }))).filter(({ t }) => !CROWN.fine(t));
+    expect(lost.map(({ where, t }) => `${where}: ${told(t)}`)).toEqual([]);
+  });
   const flurries = CREW.filter(([, i]) => {
     const d = MACHINES[i]!.actions.super;
     return isMelee(d) || !d.blow || d.blow.hits;

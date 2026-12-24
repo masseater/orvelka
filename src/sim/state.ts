@@ -205,6 +205,7 @@ export const ammoSlot = (a: ActionDef): number => CARDS.get(a.id)!.slot;
 export const meleeOf = (f: Fighter): MeleeDef | undefined => (f.mk ? meleeBy(f.machine, f.mk) : undefined);
 export const stageOf = (f: Fighter): MeleeStage | undefined => (f.mPhase === 1 ? meleeOf(f)?.stages[f.mStage] : undefined);
 export const fixed = (f: Fighter): boolean => (f.act ?? meleeOf(f))?.noDash === true;
+export const usesSuper = (f: Fighter): boolean => (f.act ?? meleeOf(f)) === spec(f).actions.super;
 
 export function loadAmmo(f: Fighter, start: boolean): void {
   actionsOf(spec(f)).forEach((a, i) => {

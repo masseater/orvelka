@@ -3,8 +3,8 @@ import { rebound } from "./fighter.ts";
 import { applyHit, braced, endAction, setState, stopOf, type Hit } from "./hit.ts";
 import { moveKey } from "./cancel.ts";
 import { regain } from "./magazine.ts";
-import { bearing, goalAt, launch } from "./shots.ts";
-import { ST, type Fighter, type World, emit, meleeOf, spec, stageOf } from "./state.ts";
+import { bearing, goalAt, inbound, launch } from "./shots.ts";
+import { ST, type Fighter, type World, emit, meleeOf, spec, stageOf, usesSuper } from "./state.ts";
 
 const R = SYSTEM.react;
 const SPLIT = SYSTEM.shot.split;
@@ -48,11 +48,16 @@ function fired(a: Fighter): string | undefined {
   return s?.spawns && !s.reach ? meleeOf(a)!.id : undefined;
 }
 
+function leavesToSuper(w: World, { attacker: a, victim: v, source }: Hit): boolean {
+  const { id } = spec(a).actions.super;
+  return source !== id && ((usesSuper(a) && a.mark === v.slot) || inbound(w, a.slot, id, v));
+}
+
 export function resolveHits(w: World, hits: Hit[]): void {
   const blows: Hit[] = [];
   for (const h of hits) {
     const { victim: v, attacker: a } = h;
-    const r = applyHit(w, h);
+    const r = applyHit(w, leavesToSuper(w, h) ? { ...h, fells: "never" } : h);
     if (r === "guard" && h.melee && !h.remote) rebuff(h);
     if (r === "counter" && spec(v).counterBack) strikeBack(v, a, spec(v).counterBack!);
     if (r === "deflect" && !h.melee) {
