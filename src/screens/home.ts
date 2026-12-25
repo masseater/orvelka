@@ -16,6 +16,7 @@ import { online } from "./online.ts";
 import { newest, replays } from "./replays.ts";
 import { settings } from "./settings.ts";
 import { KIND_NAME, setup } from "./setup.ts";
+import { title } from "./title.ts";
 import "./home.css";
 
 const SAYS = words(
@@ -46,17 +47,6 @@ const SAYS = words(
     blocked: "Closing this tab erases your settings and replays.",
   },
 );
-
-export const title = (app: App): Page => ({
-  id: "title",
-  make: () => ({
-    title: "ORVELKA",
-    kind: "title",
-    rows: [],
-    back: null,
-    enter: () => app.pose("title"),
-  }),
-});
 
 const LEADS = ["fresnel", "limpet", "ballast", "davit", "bollard", "kedge", "fender"].map((id) =>
   MACHINES.findIndex((m) => m.id === id),

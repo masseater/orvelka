@@ -108,7 +108,6 @@ kbd {
 .wide {
   --w: calc(var(--b) * 150);
 }
-.title,
 .none {
   --w: 0px;
 }
@@ -934,35 +933,6 @@ li[aria-selected="true"] .value i {
 .fleet li.hit {
   background: var(--gold);
   color: var(--ink);
-}
-
-.title .sheet {
-  inset: auto auto calc(var(--b) * 9) calc(var(--b) * 9);
-  width: auto;
-  padding: 0;
-}
-.title h1 {
-  font-size: calc(var(--b) * 21);
-  text-shadow: calc(var(--b) * 0.55) calc(var(--b) * 0.55) 0 var(--ink);
-  line-height: 0.95;
-  letter-spacing: -0.01em;
-}
-.title header p,
-.title header small {
-  display: table;
-  margin-top: calc(var(--b) * 2);
-  padding: calc(var(--b) * 0.8) calc(var(--b) * 2.4);
-  background: var(--ink);
-  font-size: max(calc(var(--b) * 2.4), 13px);
-}
-.title header small {
-  display: none;
-  font-size: max(calc(var(--b) * 2), 13px);
-}
-@media not (any-pointer: fine) {
-  .title header small {
-    display: table;
-  }
 }
 
 .sheet table {

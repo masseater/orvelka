@@ -1,16 +1,20 @@
+import type { Action, DeviceId } from "#/controls/index.ts";
+import { tintOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
-import { icon } from "#/lettering/index.ts";
-import { armsPanel, type KeyOf, type More, type Page, type Row } from "#/menu/index.ts";
-import { scorePanel } from "#/records/index.ts";
-import { SQUADS, type MatchConfig } from "#/sortie/index.ts";
+import { icon, lettered, type Icon } from "#/lettering/index.ts";
+import { listHtml, type Page, type Row } from "#/menu/index.ts";
+import { scoresHtml } from "#/records/index.ts";
+import type { MatchConfig } from "#/sortie/index.ts";
 import { DUMMY, type Training, type TrainingOptions } from "#/training/index.ts";
-import { MACHINES } from "#/tuning/index.ts";
-import { UNRECORDED, keyOf, type App } from "./app.ts";
+import { words } from "#/words.ts";
+import { UNRECORDED, type App } from "./app.ts";
+import { commandsHtml } from "./commands.ts";
 import { dossier } from "./dossier.ts";
 import { guide } from "./guide.ts";
+import { machineName, portrait } from "./names.ts";
 import { log } from "./replays.ts";
 import { settings } from "./settings.ts";
-import { KIND_NAME } from "./setup.ts";
+import "./pause.css";
 
 export interface Bout {
   readonly cfg: MatchConfig;
@@ -19,179 +23,238 @@ export interface Bout {
   resetTraining(): void;
 }
 
+type Flag = Exclude<keyof TrainingOptions, "dummy">;
+
+const SAYS = words(
+  {
+    pause: "ポーズ",
+    menu: "メニュー",
+    training: "練習",
+    resume: "続ける",
+    moves: "技を見る",
+    record: "記録する",
+    stop: "記録を終えて再生",
+    place: "位置を戻す",
+    speed: "速さ",
+    guide: "遊び方",
+    settings: "設定",
+    again: "やり直す",
+    rewatch: "最初から見る",
+    setup: "編成を変える",
+    list: "一覧へ",
+    quit: "メニューへ",
+    lose: "今の試合を捨てる",
+    running: "試合は進んでいる",
+    flags: {
+      heal: "耐久が戻る",
+      ex: "覚醒がすぐ溜まる",
+      keys: "入力と技",
+      stun: "硬直",
+      boost: "ブースト残量",
+      homing: "誘導",
+      boxes: "当たり判定",
+    },
+  },
+  {
+    pause: "PAUSE",
+    menu: "MENU",
+    training: "TRAINING",
+    resume: "Resume",
+    moves: "Moves",
+    record: "Record",
+    stop: "Stop and play",
+    place: "Reset positions",
+    speed: "Speed",
+    guide: "How to play",
+    settings: "Settings",
+    again: "Restart",
+    rewatch: "Watch from start",
+    setup: "Change setup",
+    list: "Back to list",
+    quit: "Quit",
+    lose: "This match will be lost",
+    running: "Match still running",
+    flags: {
+      heal: "HP recovers",
+      ex: "Burst fills",
+      keys: "Inputs",
+      stun: "Recovery frames",
+      boost: "Boost left",
+      homing: "Homing",
+      boxes: "Hitboxes",
+    },
+  },
+);
+const FLAGS = Object.keys(SAYS.flags) as Flag[];
+
 export const SPEEDS: readonly number[] = [0.25, 0.5, 1, 2, 4];
+const PACES = SPEEDS.map((v) => `<b class="fig flat">${v}</b>`);
+
+function pairs<T>(list: readonly T[]): T[][] {
+  return Array.from({ length: Math.ceil(list.length / 2) }, (_, i) => list.slice(i * 2, i * 2 + 2));
+}
 
 export function pause(app: App, m: Bout, why = ""): Page {
-  const { cfg } = m;
+  const { cfg, training: t } = m;
   const { live } = cfg;
-  const humans = cfg.humans.map((h) => h.slot);
+  const { menu, devices, endless } = app;
   const crew = cfg.setup.slots.flatMap((s) => (s ? [s.machine] : []));
-  const arms = (slot: number): { panel: () => ReturnType<typeof armsPanel>; more: () => More } => {
-    const own = cfg.humans.find((h) => h.slot === slot)!.devices;
-    const { machine } = cfg.setup.slots[slot]!;
-    const keys =
-      own.length === 1
-        ? (a: Parameters<KeyOf>[0]): string => app.devices.label(own[0]!, a)
-        : keyOf(app);
+  const flown = cfg.humans.map((h) => ({
+    machine: cfg.setup.slots[h.slot]!.machine,
+    cap: (a: Action): string => {
+      const [own, more]: readonly DeviceId[] = h.devices;
+      return devices.cap(more ? (devices.last() ?? "keysA") : own!, a);
+    },
+  }));
+  let seen = flown[0];
+  const foe = cfg.setup.slots.findLast((s) => s)!.machine;
+  const look = ({ machine, cap }: (typeof flown)[number]): void =>
+    menu.open(dossier(app, { list: [...new Set([machine, ...crew])], at: machine, keys: cap }));
+  const watching = !flown.length && !live;
+  const replayed = cfg.mode === "replay";
+  const sure: Partial<Row> =
+    !watching && (cfg.mode === "battle" || cfg.mode === "course") ? { sure: SAYS.lose } : {};
+  const list = cfg.drill ? "drills" : replayed ? "replays" : "home";
+
+  const moves = flown.map((f, i): Row => ({
+    id: flown.length > 1 ? `moves${i}` : "moves",
+    label: flown.length > 1 ? `${i + 1}P` : SAYS.moves,
+    ...(flown.length > 1 ? { sub: machineName(f.machine) } : {}),
+    focus: () => (seen = f),
+    act: () => look(f),
+  }));
+  const drill = (x: Training): Row[] => [
+    {
+      id: "record",
+      label: x.recording ? SAYS.stop : SAYS.record,
+      act: () => {
+        x.toggleRecord();
+        app.resume();
+      },
+    },
+    {
+      id: "place",
+      label: SAYS.place,
+      act: () => {
+        m.resetTraining();
+        app.resume();
+      },
+    },
+  ];
+  const chips = (x: Training): { kinds: Row[]; flags: Row[] } => {
+    const set = (to: Partial<TrainingOptions>): void => {
+      Object.assign(x.options, to);
+      app.save.training = { ...x.options };
+      app.keep();
+      menu.refresh();
+    };
     return {
-      panel: () => armsPanel(machine, keys),
-      more: () => ({
-        text: "機体の紹介",
-        act: () =>
-          app.menu.open(
-            dossier(app, { list: [...new Set([machine, ...crew])], at: machine, keys }),
-          ),
-      }),
+      kinds: DUMMY.filter((d) => d.id !== "play" || x.tape.length).map(({ id, name }) => ({
+        id: `dummy:${id}`,
+        label: name,
+        act: () => set({ dummy: id }),
+      })),
+      flags: FLAGS.map((k) => ({
+        id: k,
+        label: SAYS.flags[k],
+        act: () => set({ [k]: !x.options[k] }),
+      })),
     };
   };
-  const t = m.training;
-  const flag = (
-    k: Exclude<keyof TrainingOptions, "dummy">,
-    label: string,
-    on: string,
-    off: string,
-    head?: string,
-  ): Row => ({
-    id: k,
-    label,
-    hud: true,
-    ...(head ? { head } : {}),
-    value: () => (t!.options[k] ? on : off),
-    change: () => {
-      t!.options[k] = !t!.options[k];
-      app.save.training = { ...t!.options };
-      app.keep();
-    },
-  });
-  const drill = (x: Training): Row[] => {
-    const list = DUMMY.flatMap((d, i) => (d.id !== "play" || x.tape.length ? [i] : []));
-    const half = Math.ceil(list.length / 2);
-    return [
-      {
-        id: "dummy",
-        label: "相手の行動",
-        head: "相手",
-        value: () => DUMMY.find((d) => d.id === x.options.dummy)!.name,
-        table: {
-          columns: [list.slice(0, half), list.slice(half)],
-          name: (v) => DUMMY[v]!.name,
-          at: () => DUMMY.findIndex((d) => d.id === x.options.dummy),
-          pick: (v) => {
-            x.options.dummy = DUMMY[v]!.id;
-            app.save.training = { ...x.options };
-            app.keep();
-          },
-        },
-      },
-      {
-        id: "record",
-        label: x.recording ? "記録を終えて再生する" : "相手を動かして記録する",
-        act: () => {
-          x.toggleRecord();
-          app.resume();
-        },
-      },
-      {
-        id: "place",
-        label: "位置を戻す",
-        act: () => {
-          m.resetTraining();
-          app.resume();
-        },
-      },
-      flag("heal", "耐久", "すぐ戻る", "減ったまま"),
-      flag("ex", "覚醒ゲージ", "すぐ溜まる", "ふつう"),
-      flag("keys", "入力と技", "出す", "出さない", "表示"),
-      flag("stun", "硬直", "出す", "出さない"),
-      flag("boost", "ブースト残量", "出す", "出さない"),
-      flag("homing", "誘導", "出す", "出さない"),
-      flag("boxes", "当たり判定", "出す", "出さない"),
-    ];
-  };
-  const watching = !humans.length && !live;
-  const { endless } = app;
-  const replayed = cfg.mode === "replay";
-  const speed: Row = {
-    id: "speed",
-    label: "速さ",
-    value: () => `×${m.speed}`,
-    change: (d) => {
-      m.speed = SPEEDS[(SPEEDS.indexOf(m.speed) + d + SPEEDS.length) % SPEEDS.length]!;
-    },
-  };
-  const sure: Partial<Row> =
-    !watching && (cfg.mode === "battle" || cfg.mode === "course")
-      ? { sure: "今の試合を捨てる" }
-      : {};
-  const list = cfg.drill ? "drills" : replayed ? "replays" : "home";
-  const warn = (sign: Parameters<typeof icon>[0], text: string): string =>
-    `<p class="warn">${icon(sign)}${text}</p>`;
+  const isOn = ({ options }: Training, { id }: Row): boolean =>
+    id.startsWith("dummy:") ? id === `dummy:${options.dummy}` : options[id as Flag];
+
   return {
     id: "pause",
-    make: () => ({
-      title: endless ? KIND_NAME.endless : t ? "トレーニング" : live ? "メニュー" : "ポーズ",
-      fine: true,
-      body: why
-        ? warn("cut", esc(why))
-        : live
-          ? warn("clock", "試合は進んでいる")
-          : endless && app.logbook.blocked
-            ? warn("warn", UNRECORDED)
-            : "",
-      back: () => app.resume(),
-      backLabel: "続ける",
-      start: () => app.resume(),
-      live: () =>
-        `${app.devices.last()} ${live?.state()} ${endless && [app.logbook.endless, app.logbook.blocked]}`,
-      ...(humans.length === 1 ? arms(humans[0]!) : {}),
-      ...(endless ? { panel: () => scorePanel(endless.score, endless.load, SQUADS) } : {}),
-      rows: [
-        { id: "resume", label: "続ける", act: () => app.resume() },
+    make: () => {
+      const speed: Row = {
+        id: "speed",
+        label: SAYS.speed,
+        pick: {
+          at: () => SPEEDS.indexOf(m.speed),
+          set: (n) => {
+            m.speed = SPEEDS[n]!;
+          },
+          of: SPEEDS.length,
+          faces: PACES,
+        },
+      };
+      const go: Row[] = [
+        { id: "resume", label: SAYS.resume, act: () => app.resume() },
         ...(t ? drill(t) : []),
         ...(watching ? [speed] : []),
         ...(endless ? [log(app)] : []),
-        ...(humans.length > 1
-          ? humans.map((s, i): Row => ({
-              id: `arms${i}`,
-              label: `${i + 1}P の武装`,
-              value: () => MACHINES[cfg.setup.slots[s]!.machine]!.kana,
-              ...arms(s),
-            }))
-          : []),
-        {
-          id: "guide",
-          label: "アソビカタ",
-          ...(t ? { head: "ほか" } : {}),
-          act: () => app.menu.open(guide(app)),
-        },
-        { id: "settings", label: "セッテイ", act: () => app.menu.open(settings(app)) },
+        ...moves,
+        { id: "guide", label: SAYS.guide, act: () => menu.open(guide(app)) },
+        { id: "settings", label: SAYS.settings, act: () => menu.open(settings(app)) },
         ...(t || live || endless
           ? []
           : [
               {
                 id: "again",
-                label: watching ? "最初から見る" : "最初からやり直す",
+                label: watching ? SAYS.rewatch : SAYS.again,
                 ...sure,
                 act: () => app.again(),
               },
             ]),
         ...(replayed || cfg.drill || live
           ? []
-          : [{ id: "setup", label: "編成を変える", ...sure, act: () => app.leave("setup") }]),
+          : [{ id: "setup", label: SAYS.setup, ...sure, act: () => app.leave("setup") }]),
         ...(live?.exits() ?? []),
         live
           ? live.leave()
           : {
               id: "quit",
-              label: {
-                drills: "ケイコの一覧へ",
-                replays: "リプレイの一覧へ",
-                home: "やめてメニューへ",
-              }[list],
+              label: list === "home" ? SAYS.quit : SAYS.list,
               ...sure,
               act: () => app.leave(list, cfg.drill),
             },
-      ],
-    }),
+      ];
+      const { kinds, flags } = t ? chips(t) : { kinds: [], flags: [] };
+      const grid = [...pairs(kinds), ...pairs(flags)];
+      const beside = ({ id }: Row): boolean => go.some((r) => r.id === id);
+      const now = (): Row => kinds.find((r) => t && isOn(t, r)) ?? kinds[0]!;
+      const title = t ? SAYS.training : live ? SAYS.menu : SAYS.pause;
+      const note: readonly [Icon, string] | null = why
+        ? ["cut", why]
+        : live
+          ? ["clock", SAYS.running]
+          : endless && app.logbook.blocked
+            ? ["warn", UNRECORDED]
+            : null;
+      const chip = (r: Row): string =>
+        `<li data-id="${r.id}"${isOn(t!, r) ? ' class="on"' : ""}><b class="flat">${esc(r.label)}</b></li>`;
+      return {
+        title,
+        rows: [
+          ...go.map((r): Row => (t && !r.pick ? { ...r, ways: { right: now().id } } : r)),
+          ...grid.flatMap((line) =>
+            line.map((r, i): Row => (i ? r : { ...r, ways: { left: "resume" } })),
+          ),
+        ],
+        lines: () =>
+          !menu.row || beside(menu.row)
+            ? go.map((r) => [r.id])
+            : grid.map((line) => line.map((r) => r.id)),
+        back: () => app.resume(),
+        start: () => app.resume(),
+        live: () =>
+          `${devices.last()} ${live?.state()} ${endless && [app.logbook.endless, app.logbook.blocked]}`,
+        ...(seen ? { more: () => ({ text: SAYS.moves, act: () => look(seen!) }) } : {}),
+        view: {
+          name: "pause",
+          html: () => {
+            const side = t
+              ? `<section class="drill lean"><p style="--tint:${tintOf(foe)}"><span class="cut">${portrait(foe, true)}</span><b class="flat">${esc(machineName(foe))}</b></p><ol>${kinds.map(chip).join("")}</ol><ol>${flags.map(chip).join("")}</ol></section>`
+              : endless
+                ? scoresHtml(endless.score, endless.load)
+                : seen
+                  ? commandsHtml(seen.machine, seen.cap)
+                  : "";
+            return `${live ? "" : '<i class="stopped"></i>'}<kbd data-on="back" data-key="back"></kbd><div class="ways"><h1 class="${lettered(title)}">${title}</h1>${note ? `<p class="told">${icon(note[0])}<span>${esc(note[1])}</span></p>` : ""}${listHtml(go, menu)}</div>${side}`;
+          },
+        },
+      };
+    },
   };
 }

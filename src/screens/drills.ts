@@ -2,13 +2,14 @@ import { esc } from "#/html.ts";
 import { icon, lettered } from "#/lettering/index.ts";
 import type { Page, Row } from "#/menu/index.ts";
 import { EVERY, type MatchConfig } from "#/sortie/index.ts";
-import { DRILLS, HOW, arrowsOf, type Beat, type Stick } from "#/training/index.ts";
+import { DRILLS, HOW, type Beat } from "#/training/index.ts";
 import type { BurstId } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import { keyOf, type App } from "./app.ts";
 import { closing } from "./closing.ts";
 import { portrait } from "./names.ts";
 import { setup } from "./setup.ts";
+import { stickHtml } from "./stick.ts";
 import "./drills.css";
 
 const SAYS = words(
@@ -43,13 +44,6 @@ export const practice = (id: string): MatchConfig => {
     drill: id,
   };
 };
-
-const stickHtml = (stick: Stick): string =>
-  stick === "off"
-    ? `<kbd>${HOW.off}</kbd>`
-    : `<kbd class="stick"><svg viewBox="-2.3 -2.3 4.6 4.6">${arrowsOf(stick)
-        .map((points) => `<path d="M${points.map((p) => p.join(" ")).join("L")}Z"/>`)
-        .join("")}</svg></kbd>`;
 
 const beatHtml = (name: (a: NonNullable<Beat["keys"]>[number]) => string, b: Beat): string =>
   `<li>${b.when ? `<b class="flat">${esc(b.when)}</b>` : ""}${[

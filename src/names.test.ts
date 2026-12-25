@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { MACHINES, STAGES } from "#/tuning/index.ts";
+import { CARDS, MACHINES, STAGES } from "#/tuning/index.ts";
 
 const JAPANESE = /[\u3040-\u30ff\u4e00-\u9fff]/;
 
@@ -32,6 +32,37 @@ describe("英語の名前", () => {
       const forms = m.modes.map((_q, k) => names.formOf(i, k));
       expect([m.id, new Set(forms).size]).toEqual([m.id, m.modes.length]);
       expect([m.id, !!names.craftOf(i)]).toEqual([m.id, !!m.morph]);
+    });
+  });
+});
+
+describe("英語の技の名前", () => {
+  let techniques: typeof import("./techniques.ts");
+
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.stubGlobal("document", {});
+    vi.stubGlobal("location", { search: "?lang=en" });
+    techniques = await import("./techniques.ts");
+    vi.unstubAllGlobals();
+  });
+
+  test("全部の技に英語の名前があり、無くなった技の名前は残っていない", () => {
+    const known = Object.entries(techniques.ENGLISH).flatMap(([machine, list]) =>
+      Object.keys(list).map((k) => `${machine}.${k}`),
+    );
+    expect(known.toSorted()).toEqual([...CARDS.keys()].toSorted());
+  });
+
+  test("ひとつの機体の中で、違う名前の技は、英語でも違う名前になる", () => {
+    MACHINES.forEach((m, machine) => {
+      const cards = [...CARDS.values()].filter((c) => c.machine === machine);
+      const [ja, en] = [
+        new Set(cards.map((c) => c.def.label)),
+        new Set(cards.map((c) => techniques.techOf(c.def))),
+      ];
+      expect([m.id, en.size]).toEqual([m.id, ja.size]);
+      expect([...en].filter((s) => JAPANESE.test(s))).toEqual([]);
     });
   });
 });

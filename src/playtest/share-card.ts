@@ -7,7 +7,7 @@ export async function drawShareCard(out: string, line: string): Promise<void> {
   await page.waitForFunction(() => window.orvelka.shell.room, null, { timeout: 240000 });
   await page.evaluate(async (text) => {
     await window.orvelka.shell.room!.ready;
-    document.querySelector(".sheet p")!.textContent = text;
+    document.querySelector(".title header b")!.textContent = text;
     await document.fonts.ready;
     window.orvelka.drive(90, false);
     for (const a of document.getAnimations()) a.finish();

@@ -68,7 +68,6 @@ export interface Row {
   focus?: (byKeys: boolean) => void;
   ways?: Partial<Record<Way, string>>;
   unfolds?: true;
-  hud?: boolean;
   more?: () => More | null;
 }
 
@@ -83,7 +82,7 @@ export interface Spec {
   rows: Row[];
   top?: string;
   body?: string;
-  kind?: "title" | "wide" | "room";
+  kind?: "wide" | "room";
   fine?: boolean;
   panel?: () => Panel | null;
   back?: (() => void) | null;

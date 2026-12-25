@@ -67,7 +67,7 @@ import { Showroom, type Vantage } from "./showroom.ts";
 import { ScreenWakeLock } from "./wakelock.ts";
 
 const POSE: Record<Pose, Vantage> = {
-  title: { shift: 0.31, near: 66, rise: 0 },
+  title: { shift: 0.335, near: 66, rise: 0 },
   home: { shift: 0.21, near: 62, rise: 0 },
   setup: { shift: 0.04, near: 68, rise: 0.085 },
   room: { shift: 0.1, near: 74, rise: 0.085 },
@@ -893,10 +893,7 @@ export class Shell implements App {
     const m = this.match;
     if (!m?.aside || menu.spec || this.loading) this.booth.close();
     document.documentElement.classList.toggle("playing", !menu.spec && !!m && !this.booth.open);
-    this.stage.classList.toggle(
-      "bare",
-      !!menu.spec && !!m && !(m.cfg.live && !m.ended) && !menu.row?.hud,
-    );
+    this.stage.classList.toggle("bare", !!menu.spec && !!m && !(m.cfg.live && !m.ended));
     devices.writing = !!menu.typing && !!menu.row?.entry?.free;
     devices.sink = menu.typing && !devices.writing ? (letter) => menu.type(letter) : null;
     this.sheet.render();

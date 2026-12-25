@@ -21,18 +21,20 @@ import {
   type MatchConfig,
 } from "#/sortie/index.ts";
 import { Training } from "#/training/index.ts";
-import { MACHINES, STAGES } from "#/tuning/index.ts";
+import { CARDS, MACHINES, STAGES } from "#/tuning/index.ts";
 import type { App, Desk } from "./app.ts";
 import { measured } from "./bench.ts";
+import { commandsHtml } from "./commands.ts";
 import { drilled } from "./drills.ts";
 import { guidePages } from "./guide-pages.ts";
-import { home, title } from "./home.ts";
+import { home } from "./home.ts";
 import { handsOf, matchHands, online, onlineMatch, room } from "./online.ts";
 import { pause } from "./pause.ts";
 import { replayId, replays, toReplay } from "./replays.ts";
 import { result, type Outcome } from "./result.ts";
 import { settings } from "./settings.ts";
 import { setup } from "./setup.ts";
+import { title } from "./title.ts";
 import { spread, stretches } from "./tide.ts";
 
 function fight(cfg: MatchConfig, frames = 700): Outcome {
@@ -517,22 +519,17 @@ describe("背景のステージ", () => {
 });
 
 describe("変形と形態の案内", () => {
-  it("変形中の技、形態ごとの主射、跳び上がる格闘が、武装の表に全て載る", () => {
+  it("ポーズの右の一覧に、どの機体の技も1つ残らず1度だけ載り、変形する機体にだけ変形が載る", () => {
     for (const [i, m] of MACHINES.entries()) {
-      const { html } = armsPanel(i, (a) => a);
-      const leap = m.melee.b;
-      for (const d of [
-        ...m.actions.main,
-        ...m.actions.sub,
-        ...Object.values(m.morph?.arms ?? {}),
-        ...("help" in leap && leap.help ? [leap] : []),
-      ]) {
-        expect(html, `${m.name} ${d.label}`).toContain(d.label);
-      }
-      expect(html.includes("<kbd>jump</kbd>"), m.name).toBe(!!m.morph);
-      expect(html.includes("跳ね返り"), m.name).toBe(!!m.skip);
-      expect(html.includes("撃破"), m.name).toBe(!!m.rally);
-      expect(html, m.name).not.toMatch(/undefined|<span><\/span>/);
+      const html = commandsHtml(i, (a) => a);
+      const listed = [...html.matchAll(/<b class="flat">([^<]+)<\/b>/g)].map(([, name]) => name!);
+      const labels = [...CARDS.values()].filter((c) => c.machine === i).map((c) => c.def.label);
+      const shown = (name: string): number => listed.filter((x) => x === name).length;
+      const due = (name: string): number => labels.filter((x) => x === name).length;
+      for (const name of labels)
+        expect([m.name, name, shown(name)]).toEqual([m.name, name, due(name)]);
+      expect([m.name, listed.includes("jump")]).toEqual([m.name, !!m.morph]);
+      expect(html, m.name).not.toMatch(/undefined|NaN/);
     }
   });
 
@@ -967,7 +964,7 @@ describe("ランダムの席", () => {
     const s = opened("endless", { oneB: 3 });
     expect(s.menu.spec!.view!.html().match(/class="any/g)).toHaveLength(4);
     press(s, "start");
-    const { rows, panel: score } = s.menu.spec!;
+    const { rows, view } = s.menu.spec!;
     expect(s.played).toEqual(["endless"]);
     expect(rows.map((r) => r.id)).toEqual([
       "resume",
@@ -979,10 +976,10 @@ describe("ランダムの席", () => {
       "quit",
     ]);
     expect(rows.some((r) => r.sure)).toBe(false);
-    expect(score!()!.html).toContain(`${s.endless!.score.bouts}試合`);
+    expect(view!.html()).toContain(`${s.endless!.score.bouts}試合`);
     s.logbook.blocked = true;
     s.tick([]);
-    expect(s.menu.spec!.body).toContain("記録できない");
+    expect(s.menu.spec!.view!.html()).toContain("記録できない");
     s.leave("setup");
     expect([s.menu.page, s.endless]).toEqual(["setup", null]);
     expect(s.menu.spec!.rows.at(-1)!.off).toContain("記録できない");
@@ -1246,6 +1243,7 @@ describe("止めない試合", () => {
     s.menu.put([pause(s, { cfg, training: null, speed: 1, resetTraining: () => undefined })]);
     expect(s.menu.spec!.rows.map((r) => r.id)).toEqual([
       "resume",
+      "moves",
       "guide",
       "settings",
       "stop",

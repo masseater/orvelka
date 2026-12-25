@@ -11,19 +11,38 @@ import {
 } from "#/lettering/index.ts";
 import { running, seam, type Exit } from "#/links.ts";
 import { BTN, ST, bySlot, meleeOf, unpackPad, type SimEvent, type World } from "#/sim/index.ts";
+import { techOf } from "#/techniques.ts";
 import { CARDS, SYSTEM, derived, type MoveCard } from "#/tuning/index.ts";
+import { words } from "#/words.ts";
 
 const KEEP = 24;
 const LATE = 45;
-const COMMAND: Partial<Record<SimEvent["t"], string>> = {
-  step: "ステップ",
-  dash: "ダッシュ",
-  morph: "変形",
-  burst: "覚醒",
-  ukemi: "受け身",
-  load: "装填",
-};
-const JUMP = ["ジャンプ", "慣性ジャンプ", "低い慣性ジャンプ", "起き上がり"];
+const SAYS = words(
+  {
+    step: "ステップ",
+    dash: "ダッシュ",
+    morph: "変形",
+    burst: "覚醒",
+    ukemi: "受け身",
+    load: "装填",
+    jumps: ["ジャンプ", "慣性ジャンプ", "低い慣性ジャンプ", "起き上がり"],
+    guard: "盾",
+    blow: (n: number) => `${n}段目`,
+  },
+  {
+    step: "Step",
+    dash: "Dash",
+    morph: "Transform",
+    burst: "Burst",
+    ukemi: "Tech",
+    load: "Reload",
+    jumps: ["Jump", "Momentum jump", "Low momentum jump", "Get up"],
+    guard: "Guard",
+    blow: (n) => `Hit ${n}`,
+  },
+);
+const { step, dash, morph, burst, ukemi, load } = SAYS;
+const COMMAND: Partial<Record<SimEvent["t"], string>> = { step, dash, morph, burst, ukemi, load };
 
 type Tie = Exit | "on";
 
@@ -76,10 +95,10 @@ export class KeyLog {
     if (this.was && this.was !== now) this.left = { card: this.was, at: this.clock };
     for (const e of w.events) if (e.a === slot) this.hear(e);
     const guards = f.state === ST.guard;
-    if (guards && !this.guards) this.raise("盾", null, this.since(0) && "leave", true);
+    if (guards && !this.guards) this.raise(SAYS.guard, null, this.since(0) && "leave", true);
     this.guards = guards;
     const stage = f.meleeKey && !meleeOf(f)!.auto ? f.meleeStage : 0;
-    if (now === this.was && stage > this.stage) this.raise(`${stage + 1}段目`, null, "on");
+    if (now === this.was && stage > this.stage) this.raise(SAYS.blow(stage + 1), null, "on");
     this.stage = stage;
     this.was = now;
   }
@@ -100,14 +119,14 @@ export class KeyLog {
             ? this.since(1)
             : null;
       this.raise(
-        card.def.label,
+        techOf(card.def),
         card,
         from && (seam(from, card) ?? "on"),
         card.weapon === "chargeShot" || card.weapon === "chargeMelee" || card.weapon === "counter",
       );
     } else if (t === "jump") {
       const from = this.since(v === 1 || v === 2 ? SYSTEM.input.hopSettled + 1 : 0);
-      if (v || from) this.raise(JUMP[v]!, null, from && "leave");
+      if (v || from) this.raise(SAYS.jumps[v]!, null, from && "leave");
     } else if (COMMAND[t] && !(t === "morph" && !v) && !(t === "load" && v))
       this.raise(
         COMMAND[t],

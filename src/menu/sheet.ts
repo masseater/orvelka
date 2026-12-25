@@ -213,8 +213,7 @@ export class Sheet {
     if (s?.view) return this.paint(s.view, fresh, p);
     this.board.hidden = true;
     const panel = s ? ((menu.row?.panel ?? s.panel)?.() ?? null) : null;
-    const beside =
-      !!s && s.kind !== "wide" && s.kind !== "title" && !!(s.panel || s.rows.some((r) => r.panel));
+    const beside = !!s && s.kind !== "wide" && !!(s.panel || s.rows.some((r) => r.panel));
     const side = panel?.kind.split(" ")[0] ?? "spec";
     this.root.className = !s
       ? "none"
@@ -232,17 +231,6 @@ export class Sheet {
           { duration: 150, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" },
         );
       this.list.scrollTop = 0;
-    }
-    if (s.kind === "title") {
-      this.edge = 0;
-      put(
-        this.top,
-        `<h1 class="draft">${s.title}</h1><p>何かキーかボタンを押す</p><small>${icon("pad")}キーボードかパッドが要る</small>`,
-      );
-      for (const e of [this.lead, this.body, this.list, this.help, this.panel, this.fleet])
-        put(e, "");
-      this.items = [];
-      return;
     }
     let grown = put(this.top, s.top ?? `<h1 class="draft">${esc(s.title)}</h1>`);
     grown = put(this.lead, this.note()) || grown;
@@ -394,7 +382,7 @@ export class Sheet {
   }
 
   private refit(): void {
-    if (!this.menu.spec || this.menu.spec.kind === "title") return;
+    if (!this.menu.spec) return;
     if (this.menu.spec.view) return this.span();
     fitPanel(this.panel, this.fleet);
     fit(this.el, this.list, 0.8);

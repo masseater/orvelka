@@ -1136,8 +1136,8 @@ const scenes: Scenes<Opened> = {
     await t.press("KeyT");
     await hands(40, "KeyA");
     await t.press("Escape");
-    await t.pick("dummy");
-    await t.press("ArrowRight", "ArrowRight", "Escape");
+    await t.choose("dummy:walk");
+    await t.press("Escape");
     await hands(200, "KeyK");
     await quit();
     await t.until(() => window.orvelka.shell.logbook.count === 3);
@@ -1207,7 +1207,8 @@ const scenes: Scenes<Opened> = {
     await t.muster("tag");
     await t.choose("go");
     await t.inMatch("battle");
-    const why = () => page.evaluate(() => document.querySelector(".body .warn")?.textContent ?? "");
+    const why = () =>
+      page.evaluate(() => document.querySelector(".pause .told")?.textContent ?? "");
     const paused = async (what: string, word = "") => {
       await t.drive(2);
       await t.expect("pause", what);
@@ -1336,7 +1337,7 @@ const scenes: Scenes<Opened> = {
     await page.evaluate(() => window.padOff(1));
     await t.drive(2);
     await t.expect("pause", "片方のパッドが抜けても止まらない");
-    const why = await page.evaluate(() => document.querySelector(".body .warn")?.textContent);
+    const why = await page.evaluate(() => document.querySelector(".pause .told")?.textContent);
     must(why === "パッド 2の接続が切れた", `理由が「${why}」`);
     return "操作の入れ替え、つながっていないパッド、抜き差し、二人の入力と振動が混ざらない";
   },

@@ -17,7 +17,7 @@ import {
 } from "#/sortie/index.ts";
 import { BURSTS, CPU, MACHINES, STAGES } from "#/tuning/index.ts";
 import { BOT, words } from "#/words.ts";
-import { keyOf, type App } from "./app.ts";
+import { UNRECORDED, keyOf, type App } from "./app.ts";
 import { dossier } from "./dossier.ts";
 import { grounds } from "./grounds.ts";
 import { machineName, portrait, stageName } from "./names.ts";
@@ -42,7 +42,6 @@ const SAYS = words(
     once: "1戦",
     forever: "連戦",
     unplugged: "未接続",
-    unrecorded: "このブラウザでは試合を記録できない",
   },
   {
     kind: {
@@ -62,7 +61,6 @@ const SAYS = words(
     once: "ONCE",
     forever: "ENDLESS",
     unplugged: "NOT CONNECTED",
-    unrecorded: "This browser cannot store matches",
   },
 );
 
@@ -179,7 +177,7 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
       const missing = seats.find((c) => c.hand && !app.devices.ready(DEVICES[f[c.hand]]!));
       const off =
         kind === "endless" && app.logbook.blocked
-          ? SAYS.unrecorded
+          ? UNRECORDED
           : missing
             ? `${DEVICE_NAME[DEVICES[f[missing.hand!]]!]} ${SAYS.unplugged}`
             : "";
