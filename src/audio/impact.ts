@@ -1,4 +1,4 @@
-import { MIGHT, STRIKES, type Strike } from "#/motion/index.ts";
+import { edgeOf, strikeOn } from "#/motion/index.ts";
 import { shotsOf } from "#/sim/index.ts";
 import { CARDS, REACTIONS, isMelee, type Look, type ShotSpec } from "#/tuning/index.ts";
 
@@ -28,18 +28,14 @@ export const armOf = (source: string, look: Look): string => `${source.split("."
 export const burning = (source: string, look: Look): boolean =>
   LIT.has(armOf(source, look)) || (HOT.has(look) && !LIVE.has(armOf(source, look)));
 
-const strikeOf = (id: string, stage: number): Strike | undefined =>
-  STRIKES[id]?.[stage] ?? STRIKES[id]?.at(-1) ?? MIGHT[id]?.strike;
-export const whirled = (source: string, stage: number): boolean => !!strikeOf(source, stage)?.lash;
+export const whirled = (source: string, stage: number): boolean => !!strikeOn(source, stage)?.lash;
 export const lapped = (source: string, stage: number): boolean =>
-  strikeOf(source, stage)?.drill !== "bore";
-export const moored = (source: string, stage: number): boolean => !!strikeOf(source, stage)?.moor;
+  strikeOn(source, stage)?.drill !== "bore";
+export const moored = (source: string, stage: number): boolean => !!strikeOn(source, stage)?.moor;
 
 const swung = (id: string, stage: number): Impact => {
-  const strike = strikeOf(id, stage);
-  return (strike ? strike.tool === "blade" || strike.tool === "pole" : EDGED.has(id.split(".")[0]!))
-    ? "cut"
-    : "bash";
+  const edge = edgeOf(id, stage);
+  return (edge ? edge !== "bash" : EDGED.has(id.split(".")[0]!)) ? "cut" : "bash";
 };
 
 const landed = (id: string, s: ShotSpec): Impact =>
