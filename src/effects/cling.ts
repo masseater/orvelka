@@ -2,6 +2,7 @@ import { Vector3 } from "three/webgpu";
 import { lin, type V } from "#/render/index.ts";
 import { alive, bySlot, groundAt, type Shot, type World } from "#/sim/index.ts";
 import type { ShotSpec } from "#/tuning/index.ts";
+import { xyz } from "#/vec.ts";
 import { GLOW } from "./glows.ts";
 import { IRON, type Kit } from "./kit.ts";
 
@@ -11,7 +12,6 @@ const MIST: V = [0.8, 0.85, 0.88];
 const MURK: V = [0.3, 0.28, 0.38];
 const HEED = 34;
 
-const xyz = (p: { x: number; y: number; z: number }): V => [p.x, p.y, p.z];
 const unit = (x: number): number => Math.min(1, Math.max(0, x));
 
 export interface Worn {
