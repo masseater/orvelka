@@ -2,13 +2,12 @@ import { afterEach, describe, expect, test } from "vite-plus/test";
 import { CAMERA } from "#/camera/index.ts";
 import { NEUTRAL } from "#/sim/index.ts";
 import { MACHINES, SYSTEM } from "#/tuning/index.ts";
-import { SCREENS, pick } from "./pick.ts";
+import { SCREENS } from "./pick.ts";
 import { pegOf, record } from "./record.ts";
 import type { Screen } from "./screen.ts";
 import type { Values } from "./sheet.ts";
 
 const LONGEST = 1200;
-const screens = await Promise.all(SCREENS.map(async (id) => [id, await pick(id)] as const));
 const inPlay = (screen: Screen): string => JSON.stringify([MACHINES, SYSTEM, CAMERA, screen.raw()]);
 const pushed = ({ sheet, offered }: Screen, end: "min" | "max"): Values => {
   const v = { ...sheet.live };
@@ -18,7 +17,7 @@ const pushed = ({ sheet, offered }: Screen, end: "min" | "max"): Values => {
   return v;
 };
 
-describe.each(screens)("調整画面 %s", (_, screen) => {
+describe.each([...SCREENS])("調整画面 %s", (_, screen) => {
   const { sheet, scenes, offered, first } = screen;
   afterEach(() => sheet.write(sheet.live));
 
@@ -51,8 +50,8 @@ describe.each(screens)("調整画面 %s", (_, screen) => {
   );
 });
 
-test("コマ数のつまみを時間軸で引くと、引いた分だけ棒が伸びる", async () => {
-  const { sheet, player, offered } = await pick("bullet");
+test("コマ数のつまみを時間軸で引くと、引いた分だけ棒が伸びる", () => {
+  const { sheet, player, offered } = SCREENS.get("bullet")!;
   const [target] = offered as [number];
   const k = sheet.knobOf("start");
   const film = (more: number): ReturnType<typeof record>["roll"] => {

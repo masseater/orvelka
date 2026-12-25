@@ -12,6 +12,7 @@ import {
   type State,
 } from "#/lettering/index.ts";
 import { ST, holdsOut, spec, type Fighter, type World } from "#/sim/index.ts";
+import { nameOf } from "#/names.ts";
 import { SYSTEM } from "#/tuning/index.ts";
 import { pays } from "./forces.ts";
 import { TOLD } from "./told.ts";
@@ -66,7 +67,7 @@ export class Hull {
     if (me.standLeft > 0)
       list.push({ sign: "stand", color: SEA, left: me.standLeft / stand.frames, sum: me.shell });
     if (me.yellowLock > 0 || me.invincibleLeft > 0)
-      list.push({ sign: "safe", color: GOLD, left: 1 });
+      list.push({ sign: "safe", color: SEA, left: 1 });
     if (me.slowLeft > 0) list.push({ sign: "mired", color: ALERT, left: me.slowLeft / this.mire });
     if (me.guardBuff > 0)
       list.push({ sign: "might", color: SALT, left: me.guardBuff / damage.guardBuffFrames });
@@ -83,15 +84,14 @@ export class Hull {
 
   draw(w: World, me: Fighter, own: string, vh: number): void {
     const { b, wound } = this;
-    const { kana, cost } = spec(me);
     const base = vh - FOOT;
     const k = me.hp / me.hpMax;
     const color = vigour(k);
     const foot = base - NAME;
     let at = LEFT + 36;
-    at += b.figure(String(cost), at, foot, 42, own, { bare: true }) + 12;
-    at += b.say(kana, at, foot - 1, 28, SALT, { bare: true, room: 250 }) + 16;
-    if (pays(w, me)) at += this.last(at, foot - 28);
+    at += b.figure(String(spec(me).cost), at, foot, 42, own, { bare: true }) + 12;
+    at += b.say(nameOf(me.machine), at, foot - 1, 28, SALT, { bare: true, room: 250 }) + 16;
+    if (pays(w, me)) at += this.last(at, foot - 34);
     for (const t of this.tags(w, me)) at += this.tag(t, at, foot - 34) + 5;
     const { sum, age } = this.mended;
     if (age < MEND) {
@@ -102,21 +102,21 @@ export class Hull {
       });
       b.g.globalAlpha = 1;
     }
-    const pale = k < 0.25 && this.frames % 40 < 12;
-    const ink = age < 8 ? SEA : pale ? SALT : color;
+    const ink = age < 8 ? SEA : color;
     b.figure(String(me.hp), LEFT - 4 + wound.shake(8), base - 28, 178, ink, { bare: true });
     const { wide, tall } = LIFE;
     const y = base - tall;
     b.slab(LEFT - 5, y - 5, wide + 10, tall + 10, alpha(INK, 0.82));
-    b.slab(LEFT, y, (wide * wound.ghost) / me.hpMax, tall, ALERT);
-    b.slab(LEFT, y, wide * k, tall, color);
+    b.slab(LEFT + wide * k, y, (wide * (wound.ghost - me.hp)) / me.hpMax, tall, ALERT);
+    const beat = k < 0.25 && this.frames % 40 < 12;
+    b.slab(LEFT, y, wide * k, tall, beat ? alpha(color, 0.3) : color);
   }
 
   private last(x: number, y: number): number {
     const { b } = this;
     const wide = b.sayLong(TOLD.last, 24) + 30;
-    b.slab(x, y, wide, 34, GOLD);
-    b.say(TOLD.last, x + wide / 2 + 3, y + 28, 24, INK, { align: "center" });
+    b.slab(x, y, wide, TAG.tall, GOLD);
+    b.say(TOLD.last, x + wide / 2 + 4, y + 31, 24, INK, { align: "center" });
     return wide + 10;
   }
 
@@ -127,10 +127,7 @@ export class Hull {
     const part = Math.max(0, Math.min(1, left));
     const ink = part > 0.5 ? INK : SALT;
     b.slab(x, y, wide, tall, alpha(INK, 0.86));
-    b.within(x, y, wide, tall, () => {
-      b.g.fillStyle = color;
-      b.g.fillRect(x - 4, y + tall * (1 - part), wide + 20, tall * part);
-    });
+    b.pour(x, y, wide, tall, part, color);
     trace(b.g, STATES[sign], x + TAG.wide / 2 + 4, y + tall / 2, 0.84, ink);
     if (sum) b.figure(`+${sum}`, x + TAG.wide + 2, y + 33, 34, ink);
     return wide;

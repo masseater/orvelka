@@ -64,6 +64,7 @@ export default strings({
         reach: 15,
         arc: 180,
         dmg: 98,
+        launch: [2.6, 1.1],
       },
     ],
   }),

@@ -2,15 +2,22 @@ import { NEUTRAL } from "#/sim/index.ts";
 import { Booth } from "./booth.ts";
 import { $ } from "./dom.ts";
 import { Panel } from "./panel.ts";
-import { SCREENS, pick } from "./pick.ts";
+import { SCREENS } from "./pick.ts";
 import { HAND } from "./player.ts";
 import { Reel } from "./reel.ts";
+import type { Screen } from "./screen.ts";
 import "./tuner.css";
 
-declare const __SCREEN__: string;
+function entitle(name: string): void {
+  const titles = $<HTMLSelectElement>("#screen");
+  for (const [id, { title }] of SCREENS) titles.add(new Option(title, id));
+  titles.value = name;
+  titles.onchange = () => (location.hash = titles.value);
+  document.title = SCREENS.get(name)!.title;
+}
 
-async function raise(name: string): Promise<void> {
-  const screen = await pick(name);
+async function raise(name: string, screen: Screen): Promise<void> {
+  entitle(name);
   const booth = await Booth.raise($("#view"));
   const play = (scene: string): void => {
     booth.player?.play(scene, panel.state.tab);
@@ -35,14 +42,12 @@ async function raise(name: string): Promise<void> {
   );
 }
 
-async function list(): Promise<void> {
-  document.title = "調整画面";
-  const all = await Promise.all(SCREENS.map(async (name) => ({ name, ...(await pick(name)) })));
+function list(): void {
   const nav = document.createElement("nav");
   nav.append(
-    ...all.map(({ name, title, about }) => {
+    ...[...SCREENS].map(([name, { title, about }]) => {
       const a = document.createElement("a");
-      a.href = `?${name}`;
+      a.href = `#${name}`;
       const [head, text] = [document.createElement("b"), document.createElement("span")];
       head.textContent = title;
       text.textContent = about;
@@ -53,5 +58,8 @@ async function list(): Promise<void> {
   document.body.replaceChildren(nav);
 }
 
-const name = __SCREEN__ || location.search.slice(1);
-await (SCREENS.includes(name) ? raise(name) : list());
+addEventListener("hashchange", () => location.reload());
+const name = location.hash.slice(1);
+const screen = SCREENS.get(name);
+if (screen) await raise(name, screen);
+else list();

@@ -1,7 +1,6 @@
 import { readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { build } from "vite-plus";
-import { throughVite } from "#/runner.ts";
-import { STAGES } from "#/tuning/index.ts";
+import { MACHINES, STAGES } from "#/tuning/index.ts";
 
 const PAGE = "tuner.html";
 const output = {
@@ -10,26 +9,17 @@ const output = {
   assetFileNames: "[name][extname]",
 };
 const HEARD = /^(sfx|more|cues)\b/;
-const ELSEWHERE = STAGES.slice(1).map(({ id }) => `${id}.`);
+const HEAVY = /\.(mp3|json|jpg)$/;
+const UNSHOWN = [
+  ...STAGES.flatMap(({ id }, i) => [`stage${i}.webp`, ...(i ? [`${id}.`] : [])]),
+  ...MACHINES.flatMap(({ id }) => [`${id}.webp`, `${id}.bust.webp`]),
+];
 
-export async function publish(name: string, out: string): Promise<void> {
-  const { SCREENS, pick } = await throughVite<typeof import("./pick.ts")>("src/tuner/pick.ts");
-  if (!SCREENS.includes(name) || !out)
-    throw new Error(`node bin/tuner.ts <${SCREENS.join("|")}> <書き出し先>`);
-  const { title, about, sound } = await pick(name);
+export async function publish(out: string): Promise<void> {
+  if (!out) throw new Error("node bin/tuner.ts <書き出し先>");
   await build({
     base: "./",
     publicDir: false,
-    define: { __SCREEN__: JSON.stringify(name) },
-    plugins: [
-      {
-        name: "named",
-        transformIndexHtml: (html) => ({
-          html: html.replace(/<title>.*<\/title>/, `<title>${title}</title>`),
-          tags: [{ tag: "meta", attrs: { name: "claude:search", content: about } }],
-        }),
-      },
-    ],
     build: {
       target: "esnext",
       outDir: out,
@@ -41,9 +31,7 @@ export async function publish(name: string, out: string): Promise<void> {
     worker: { format: "es", rollupOptions: { output } },
   });
   for (const f of readdirSync(out)) {
-    const spare =
-      ELSEWHERE.some((id) => f.startsWith(id)) ||
-      (/\.(mp3|json|jpg)$/.test(f) && !(sound && HEARD.test(f)));
+    const spare = UNSHOWN.some((at) => f.startsWith(at)) || (HEAVY.test(f) && !HEARD.test(f));
     if (f.endsWith(".bin") && !spare)
       writeFileSync(`${out}/${f}.txt`, readFileSync(`${out}/${f}`).toString("base64"));
     if (spare || f.endsWith(".bin")) rmSync(`${out}/${f}`);

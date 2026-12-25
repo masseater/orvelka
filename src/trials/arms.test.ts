@@ -558,7 +558,7 @@ describe("置く技と曲げる技", () => {
 });
 
 describe("相方を助ける技", () => {
-  test("曳索は、よろけている相方を手元へ引き抜く", () => {
+  test("救助綱は、よろけている相方を手元へ引き抜く", () => {
     const go = (tow: string): number => {
       const r = rig([id("kedge"), id("halyard"), id("halyard"), null], { dist: 110 });
       put(r, 1, { x: 0, z: -5 });

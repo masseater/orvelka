@@ -1,5 +1,5 @@
 import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
-import { both, cut, pass, sever, volley, wide } from "#/camera/cue-kit.ts";
+import { both, cut, pass, sever, volley, wide, worm } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const skipjack: MachineCues = {
@@ -38,6 +38,7 @@ export const skipjack: MachineCues = {
     }),
   },
   bouts: {
+    s: { last: worm({ orbit: 72, rise: -30, dolly: 1, fov: 4 }) },
     f: { last: sever({ orbit: 50, dolly: 0.8 }) },
     pass: { last: pass({ orbit: 50, dolly: 1.12 }) },
   },

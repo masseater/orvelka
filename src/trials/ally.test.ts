@@ -53,7 +53,7 @@ describe("味方の弾", () => {
     r.play(["5B 5*40"]);
     expect(struck(r, 1)).toEqual([]);
   });
-  test("味方が着けた防材は、味方の弾も受け止める。防材は減らない", () => {
+  test("味方が着けた鋼板バリアは、味方の弾も受け止める。鋼板は減らない", () => {
     const r = lined("bollard");
     r.play(["2Z 5*60 5A 5*60"]);
     const wall = r.w.shots.find((s) => s.spec.kind === "wall")!;

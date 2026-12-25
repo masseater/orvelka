@@ -12,7 +12,10 @@ const HOLD = 20;
 const AWAY = 18;
 type Change = "狙う敵を替える" | "敵を倒す";
 
+const BESIDE = 40;
+
 interface Seen {
+  apart: number;
   cue: ReturnType<typeof cueOf>;
   busy: boolean;
   acting: boolean;
@@ -87,6 +90,7 @@ function watch({ card: c, lever }: Take, dist: number, aspect: number, change?: 
     eye.copy(cam.camera.position);
     if (t < HOLD) continue;
     seen.push({
+      apart: Math.hypot(foe!.x - me!.x, foe!.z - me!.z),
       cue: cueOf(me!),
       busy: fixed(me!),
       acting: me!.meleeKey !== "" || me!.action !== null,
@@ -129,7 +133,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
     },
   );
 
-  it("切り替え以外では急に回らず、技が終われば真後ろへ戻る", () => {
+  it("切り替え以外では急に回らず、技が終われば真後ろへ戻る。敵がすぐ横にいるあいだは、自機の陰から出して見せる", () => {
     const bad: string[] = [];
     for (const c of takes) {
       const seen = watch(c, 60, 16 / 9);
@@ -138,9 +142,9 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
         if (!hop && s.turn > 9.5) bad.push(`${c.name} ${i}F ${s.turn.toFixed(1)}`);
       });
       const end = seen.findLastIndex((s) => s.cue || s.acting);
-      const rest = seen.slice(end + 70);
-      if (end >= 0 && rest.length && Math.abs(rest[0]!.foe[0]) > 0.07)
-        bad.push(`${c.name} 戻らない ${rest[0]!.foe[0].toFixed(2)}`);
+      const rest = seen[end + 70];
+      if (end >= 0 && rest && Math.abs(rest.foe[0]) > (rest.apart < BESIDE ? 0.5 : 0.07))
+        bad.push(`${c.name} 戻らない ${rest.foe[0].toFixed(2)} ${rest.apart.toFixed(0)}m`);
     }
     expect(bad).toEqual([]);
   });
@@ -179,7 +183,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
   });
 });
 
-describe("FRESNEL の写し灯", () => {
+describe("FRESNEL の身代わり灯", () => {
   const card = CARDS.get("fresnel.spmelee.side")!;
   it.each([40, 110, 200])("走らせた像は、消えるまで画面に映り続ける（距離 %i）", (dist) => {
     for (const { lever } of takesOf(card)) {

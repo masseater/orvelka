@@ -1,0 +1,124 @@
+.closing .own {
+  --side: var(--own);
+}
+.closing .foe {
+  --side: var(--foe);
+}
+.closing .even {
+  --side: var(--salt);
+}
+.closing .done {
+  --side: var(--volley);
+}
+.closing .wall {
+  position: absolute;
+  inset: 0 auto 0 -4rem;
+  width: 15.2rem;
+  background: color-mix(in srgb, var(--ink) 90%, transparent);
+}
+.closing .sum {
+  position: absolute;
+  left: 0.44rem;
+  bottom: 0.44rem;
+  width: 9.4rem;
+  height: 9.9rem;
+  transform-origin: 0 100%;
+}
+.closing h1 {
+  position: absolute;
+  left: -5rem;
+  top: 0;
+  height: 2.5rem;
+  display: grid;
+  align-items: center;
+  padding: 0 0.5rem 0 5.1rem;
+  background: var(--side);
+  color: var(--ink);
+  animation: from-left var(--enter) var(--glide) backwards;
+}
+.closing h1 span {
+  font-size: 3.3rem;
+}
+.closing h1 small {
+  margin-right: 0.14rem;
+  font-size: 1.78rem;
+}
+.closing nav {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 0.7rem;
+  display: flex;
+  gap: 0.08rem;
+  animation: from-left var(--enter) var(--glide) 48ms backwards;
+}
+.closing nav b {
+  display: grid;
+  align-items: center;
+  padding: 0 0.28rem;
+  background: color-mix(in srgb, var(--salt) 15%, var(--ink));
+  font-size: 0.24rem;
+  white-space: nowrap;
+}
+.closing nav small {
+  margin-left: 0.2rem;
+  color: color-mix(in srgb, var(--salt) 66%, transparent);
+  font-size: 0.2rem;
+}
+.closing nav [aria-disabled] {
+  color: color-mix(in srgb, var(--salt) 46%, var(--ink));
+}
+.closing nav [aria-selected="true"],
+.closing nav [aria-selected="true"] small {
+  background: var(--gold);
+  color: var(--ink);
+}
+.closing .onward {
+  position: absolute;
+  right: -0.6rem;
+  bottom: 0.44rem;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.12rem 0.08rem;
+  transform-origin: 100% 100%;
+  animation: from-right var(--enter) var(--glide) backwards;
+}
+.closing .go {
+  grid-column: 2;
+  min-width: 3.4rem;
+  height: 1.5rem;
+  padding: 0 1.1rem 0 0.5rem;
+  display: grid;
+  align-items: center;
+  background: var(--salt);
+  color: var(--ink);
+  font-size: 0.66rem;
+  line-height: 1;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.closing .go[aria-disabled] {
+  background: color-mix(in srgb, var(--salt) 30%, var(--ink));
+}
+.closing .go[aria-selected="true"] {
+  background: var(--gold);
+}
+.closing .told {
+  grid-column: 1/-1;
+  justify-self: end;
+  padding: 0.14rem 1.1rem 0.14rem 0.3rem;
+  background: var(--ink);
+  font-size: 0.28rem;
+}
+.closing .told b {
+  display: block;
+}
+.closing .said {
+  bottom: 1.3rem;
+}
+@media (max-aspect-ratio: 1/1) {
+  .closing .wall {
+    inset: 45% -4rem 0;
+    width: auto;
+  }
+}

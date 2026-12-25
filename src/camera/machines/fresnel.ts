@@ -1,4 +1,4 @@
-import { beam, finish, loft, reveal, snipe, stream, wide } from "#/camera/cue-kit.ts";
+import { beam, finish, reveal, snipe, stream, wide, worm } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const fresnel: MachineCues = {
@@ -16,6 +16,6 @@ export const fresnel: MachineCues = {
   },
   bouts: {
     f: { last: finish({ orbit: 50, dolly: 0.94 }) },
-    b: { last: loft() },
+    b: { last: worm({ orbit: 50, dolly: 0.92 }) },
   },
 };

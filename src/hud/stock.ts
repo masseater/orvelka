@@ -1,3 +1,4 @@
+import { UPRIGHT, craftOf, formOf } from "#/names.ts";
 import { DUTY, ST, spec, type Fighter, type World } from "#/sim/index.ts";
 import {
   CARDS,
@@ -9,7 +10,6 @@ import {
   type Lever,
   type MachineSpec,
 } from "#/tuning/index.ts";
-import { UPRIGHT } from "./told.ts";
 
 const KEYS = ["main", "sub", "spShot", "spMelee", "chargeShot", "chargeMelee"] as const;
 export type Key = (typeof KEYS)[number];
@@ -36,22 +36,18 @@ export interface Load {
   each: boolean;
   hand?: "asks" | "fills";
 }
-export interface Span {
-  left: number;
-  total: number;
-  n: number;
-}
 export interface Item {
   line: Line;
   load: Load | null;
   tabs: readonly { tab: Tab; load: Load }[];
   hold: number;
-  out: Span | null;
+  out: readonly number[];
   ready: boolean;
 }
 
 const PLACED = new Set(["mine", "wall", "drone", "fog", "pool"]);
 const STAYS = 60;
+const MOST = 6;
 const WIDE_STYLES = new Set(["guard", "follow"]);
 
 const held = (m: MachineSpec, key: Key): readonly (ActionDef | undefined)[] => {
@@ -132,8 +128,8 @@ const loadOf = (f: Fighter, slot: number): Load => {
     : load;
 };
 
-function outside(w: World, f: Fighter, kin: ReadonlySet<string>): Span | null {
-  const spans: [number, number][] = [];
+function outside(w: World, f: Fighter, kin: ReadonlySet<string>): number[] {
+  const left: number[] = [];
   for (const q of w.assists) {
     if (q.owner !== f.slot || q.state === "go" || !kin.has(q.source)) continue;
     const spent =
@@ -146,9 +142,9 @@ function outside(w: World, f: Fighter, kin: ReadonlySet<string>): Span | null {
             : q.phase === DUTY.open
               ? 0
               : q.motionFrame;
-    spans.push([Math.max(0, q.spec.stay - spent), q.spec.stay]);
+    left.push(1 - spent / q.spec.stay);
   }
-  if (!spans.length)
+  if (!left.length)
     for (const s of w.shots)
       if (
         s.owner === f.slot &&
@@ -157,18 +153,19 @@ function outside(w: World, f: Fighter, kin: ReadonlySet<string>): Span | null {
         PLACED.has(s.spec.kind) &&
         kin.has(s.source)
       )
-        spans.push([Math.max(0, s.spec.life - s.age), s.spec.life]);
-  if (!spans.length) return null;
-  const [left, total] = spans.reduce((a, b) => (b[0] > a[0] ? b : a));
-  return { left, total, n: spans.length };
+        left.push(1 - s.age / s.spec.life);
+  return left
+    .map((k) => Math.min(1, Math.max(0, k)))
+    .toSorted((a, z) => z - a)
+    .slice(0, MOST);
 }
 
-const timed = (f: Fighter, { kin }: Line): Span | null => {
+const timed = (f: Fighter, { kin }: Line): number[] | null => {
   const q = [...kin]
     .map((id) => (CARDS.get(id)!.def as ActionDef).mode)
     .find((mode) => mode?.frames && f.mode === (mode.set ?? mode.release));
   return q && f.modeLeft > 0
-    ? { left: f.modeLeft, total: q.frames! * (q.release ? q.release - 1 : 1), n: 1 }
+    ? [Math.min(1, f.modeLeft / (q.frames! * (q.release ? q.release - 1 : 1)))]
     : null;
 };
 
@@ -209,8 +206,8 @@ export const formsOf = (f: Fighter): Form[] => {
   const m = spec(f);
   const top = wound(m);
   const modes = m.modes
-    .map((q, i): Form => ({
-      name: q.name,
+    .map((_, i): Form => ({
+      name: formOf(f.machine, i),
       on: i === f.mode || (i > 0 && i < f.mode && f.mode <= top),
     }))
     .slice(top ? 1 : 0);
@@ -218,6 +215,6 @@ export const formsOf = (f: Fighter): Form[] => {
   const fly = f.state === ST.morph;
   return [
     ...(modes.length > 1 ? modes : [{ name: UPRIGHT, on: !fly }]),
-    { name: m.morph.name, on: fly, boat: true },
+    { name: craftOf(f.machine), on: fly, boat: true },
   ];
 };

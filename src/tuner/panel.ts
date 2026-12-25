@@ -522,8 +522,7 @@ export class Panel {
   }
 
   private build(): void {
-    const { names, offered, sheet, title } = this.screen;
-    document.title = $("h1").textContent = title;
+    const { names, offered, sheet } = this.screen;
     $("#tabs").replaceChildren(
       ...sheet.groups.map((g) => {
         const b = button(g.name, null, () => this.turn(g.id));

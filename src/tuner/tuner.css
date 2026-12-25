@@ -412,7 +412,17 @@ header {
 }
 h1 {
   grid-area: title;
+}
+#screen {
+  max-width: 100%;
+  padding-left: 0;
+  background: none;
+  border-color: transparent;
   font-size: 17px;
+  font-weight: 700;
+}
+#screen option {
+  background: var(--deep);
 }
 #who {
   grid-area: who;

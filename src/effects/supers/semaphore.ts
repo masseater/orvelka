@@ -381,7 +381,7 @@ export class Semaphore extends Showpiece {
     this.ships.begin();
     const t = this.beat - this.called + alpha - 1;
     const gone = this.left > this.called ? (this.beat - this.left + alpha - 1) / FLEET.down : 0;
-    if (gone < 1)
+    if (this.called >= 0 && gone < 1)
       for (let i = 0; i < FLEET.ships; i++) {
         const up = ease((t - ((i * 3) % FLEET.ships)) / FLEET.up);
         if (up <= 0) continue;

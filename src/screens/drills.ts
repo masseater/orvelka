@@ -6,6 +6,7 @@ import { DRILLS, HOW, arrowsOf, type Beat, type Stick } from "#/training/index.t
 import type { BurstId } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import { keyOf, type App } from "./app.ts";
+import { closing } from "./closing.ts";
 import { portrait } from "./names.ts";
 import { setup } from "./setup.ts";
 import "./drills.css";
@@ -21,7 +22,7 @@ const SAYS = words(
   {
     title: "TRAINING",
     free: "Free training",
-    list: "Back to list",
+    list: "List",
     next: "Next",
     again: "Again",
   },
@@ -118,34 +119,33 @@ export const drills = (app: App): Page => ({
 
 export function drilled(app: App, id: string): Page {
   const at = DRILLS.findIndex((d) => d.id === id);
-  const to =
-    DRILLS.find((d, i) => i > at && !app.save.lessons[d.id]) ??
-    DRILLS.find((d) => !app.save.lessons[d.id]);
+  const left = DRILLS.filter((d) => !app.save.lessons[d.id]);
+  const to = left.find((d) => DRILLS.indexOf(d) > at) ?? left[0];
+  const back = (): void => app.leave("drills", id);
+  const again: Row = { id: "again", label: SAYS.again, act: () => app.play(practice(id)) };
+  const list: Row = { id: "list", label: SAYS.list, act: back };
   return {
     id: "drilled",
     make: () => ({
-      title: "CLEAR",
-      top: `<h1 class="draft verdict win">CLEAR</h1>`,
-      kind: "result",
-      fine: true,
-      ...(to
-        ? {}
-        : { body: `<p class="fact">${icon("done")}${DRILLS.length} / ${DRILLS.length}</p>` }),
-      back: () => app.leave("drills", id),
-      backLabel: SAYS.list,
-      rows: [
-        ...(to
+      ...closing(app, {
+        name: "drilled",
+        word: "CLEAR",
+        tone: "done",
+        body: `<div class="learnt"><b class="flat">${esc(DRILLS[at]!.name)}</b><ol>${DRILLS.map((x) => `<li${app.save.lessons[x.id] ? ' class="on"' : ""}></li>`).join("")}</ol><i class="fig flat">${DRILLS.length - left.length}/${DRILLS.length}</i></div>`,
+        rows: to
           ? [
               {
                 id: "next",
-                label: `${SAYS.next}　${to.name}`,
+                label: SAYS.next,
+                value: () => to.name,
                 act: () => app.play(practice(to.id)),
               },
+              again,
+              list,
             ]
-          : []),
-        { id: "again", label: SAYS.again, act: () => app.play(practice(id)) },
-        { id: "list", label: SAYS.list, act: () => app.leave("drills", id) },
-      ],
+          : [list, again],
+      }),
+      back,
     }),
   };
 }

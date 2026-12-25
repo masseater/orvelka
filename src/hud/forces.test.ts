@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import { Brush, INK, SIDE, alpha } from "#/lettering/index.ts";
 import { createWorld, spec, type World } from "#/sim/index.ts";
-import { machineIndex } from "#/tuning/index.ts";
+import { BURSTS, machineIndex } from "#/tuning/index.ts";
 import { BOT } from "#/words.ts";
 import { Forces } from "./forces.ts";
 import { TOLD } from "./told.ts";
@@ -111,6 +111,19 @@ describe("名札", () => {
         for (const f of w.fighters) Object.assign(f, { machine: machineIndex("fid"), rallied });
       }).marks;
     expect(marks(0)).toBe(marks(1) + 3);
+  });
+});
+
+describe("覚醒の印", () => {
+  const kind = BURSTS[0]!.name;
+  const count = (ex: number): number =>
+    look({}, (w) => {
+      for (const f of w.fighters) f.ex = ex;
+    }).words.filter((s) => s === kind).length;
+
+  it("相方の種類はいつも出て、敵の種類は使えるようになってから出る", () => {
+    expect(count(49)).toBe(1);
+    expect(count(50)).toBe(3);
   });
 });
 

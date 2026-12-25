@@ -10,6 +10,7 @@ import {
   trace,
   type Brush,
 } from "#/lettering/index.ts";
+import { nameOf } from "#/names.ts";
 import { ST, alive, bySlot, holdsOut, spec, type Fighter, type World } from "#/sim/index.ts";
 import { BURSTS, SYSTEM } from "#/tuning/index.ts";
 import { BOT } from "#/words.ts";
@@ -30,6 +31,8 @@ const AHEAD = 156;
 const MARGIN = 26;
 const ECHO = 100;
 const BLINK = 40;
+const TOKEN = 26;
+const TIGHT = 160;
 
 export const MATE = { x: 102, foot: 260, wide: CARD.wide + TILE + 94, tall: CARD.tall } as const;
 
@@ -37,6 +40,16 @@ const longOf = (vw: number): number => Math.min(520, vw * 0.271);
 const edgeOf = (vw: number): number => BAR.core + longOf(vw);
 const cardsUntil = (rows: number): number => CARD.top + rows * PITCH;
 export const lane = (vw: number): number => (edgeOf(vw) - CARD.wide - MARGIN) * 2;
+
+export function porch(vw: number, foes: number): { half: number; drop: number } {
+  const half = edgeOf(vw) - CARD.wide - TILE - MARGIN;
+  return half < TIGHT ? { half: 300, drop: cardsUntil(foes) - CARD.top + 4 } : { half, drop: 0 };
+}
+
+export function roster(vw: number, foes: number): Box {
+  const edge = vw / 2 + edgeOf(vw);
+  return [edge - CARD.wide - TILE - 20, CARD.top, edge + 12, cardsUntil(foes)];
+}
 
 export function berth(vw: number): { x: number; y: number } {
   const x = vw - 22 - ROUND;
@@ -117,6 +130,7 @@ export class Forces {
       [mid - out, 0, mid + out, brow],
       [mid - out, brow, mid - edge + 10, LOSS.foot],
       [mid - core, brow, mid + core, TIMER.top + TIMER.tall + 4],
+      [mid + core - TOKEN, TIMER.top + TIMER.tall + 4, mid + core, foot],
       [mid + core, brow, mid + edge + 16, foot],
       [mid + edge + 16, brow, mid + out, LOSS.foot],
     ];
@@ -153,7 +167,7 @@ export class Forces {
           const y = CARD.top + row * PITCH;
           const left = mid + BAR.core + long - CARD.wide - row * 13;
           this.card(w, f, me, side(team), names[f.slot] ?? "", left, y);
-          if (f.burstLeft > 0) this.burst(f, left - TILE - 5, y, false);
+          if (alive(f)) this.burst(f, left - TILE - 5, y, false);
         });
     });
     this.clock(w, mid);
@@ -256,7 +270,8 @@ export class Forces {
   ): void {
     const { b } = this;
     const { wide, tall, chip } = CARD;
-    const { kana, cost } = spec(f);
+    const { cost } = spec(f);
+    const own = f.team === me.team;
     const live = alive(f);
     const locked = live && f.slot === me.target;
     const wound = this.wounds.get(f.slot);
@@ -271,12 +286,14 @@ export class Forces {
     const left = x + chip + 18;
     const right = x + wide - 4;
     const faint = alpha(ink, live ? 1 : 0.6);
-    const lying = f.team === me.team && (f.state === ST.down || f.state === ST.knock);
+    const lying = own && (f.state === ST.down || f.state === ST.knock);
     const under =
       f.standLeft > 0 ? TOLD.stand : name || (lying ? TOLD.down : last ? TOLD.last : "");
     const spare = live && holdsOut(w, f);
-    b.say(kana, left, y + (under ? 25 : 34), under || spare ? 20 : 24, faint, {
-      room: NAME - (spare ? 26 : 0),
+    const lead = spare ? TOKEN : 0;
+    if (spare) token(b, left - 3, y + (under ? 5 : 14));
+    b.say(nameOf(f.machine), left + lead, y + (under ? 25 : 34), under || spare ? 20 : 24, faint, {
+      room: NAME - lead,
     });
     if (under) b.say(under, left - 4, y + 45, 18, alpha(ink, 0.82), { room: NAME });
     if (!live) {
@@ -285,35 +302,30 @@ export class Forces {
       b.figure(String(wait), right, y + 43, 52, faint, { align: "right" });
       return;
     }
-    const digits = right + (wound?.shake(5) ?? 0);
-    const long = b.figure(String(f.hp), digits, y + 43, 52, ink, { align: "right" });
-    if (spare) token(b, right - Math.max(long, 62) - 34, y + 15);
     const k = f.hp / f.hpMax;
+    const tone = own ? vigour(k) : SALT;
+    const digits = right + (wound?.shake(5) ?? 0);
+    b.figure(String(f.hp), digits, y + 43, 52, own ? tone : ink, { align: "right" });
     const [from, full, thick] = [x + chip + 3, wide - chip - 3, 6];
     b.slab(from, y + tall - thick, full, thick, alpha(INK, locked ? 0.9 : 0.4));
     b.slab(from, y + tall - thick, (full * (wound?.ghost ?? f.hp)) / f.hpMax, thick, ALERT);
-    b.slab(from, y + tall - thick, full * k, thick, vigour(k));
+    b.slab(from, y + tall - thick, full * k, thick, tone);
   }
 
   private burst(f: Fighter, x: number, y: number, known: boolean): void {
     const { b } = this;
     const { tall } = CARD;
     const on = f.burstLeft > 0;
-    const level = on ? burstLeft(f) : f.ex / 100;
-    const tint = BURST[f.burstType]!;
     const ready = on || f.ex >= 50;
-    b.slab(x, y, TILE, tall, alpha(INK, 0.82));
-    b.within(x, y, TILE, tall, () => {
-      b.g.fillStyle = alpha(tint, ready ? 1 : 0.6);
-      b.g.fillRect(x - 4, y + tall * (1 - level), TILE + 24, tall * level);
-    });
-    b.seal(
-      BURSTS[f.burstType]!.name,
-      x + TILE / 2 + 6,
-      y + 38,
-      27,
-      known && !ready ? alpha(SALT, 0.75) : SALT,
-    );
+    if (!known && !ready) return;
+    const color = ready ? BURST[f.burstType]! : alpha(SALT, 0.5);
+    const mark = (ink: string): void =>
+      b.seal(BURSTS[f.burstType]!.name, x + TILE / 2 + 6, y + 36, 30, ink);
+    b.slab(x, y, TILE, tall, alpha(INK, 0.86));
+    mark(color);
+    if (on) return b.pour(x, y, TILE, tall, burstLeft(f), color, () => mark(INK));
+    const level = known ? f.ex / 100 : f.ex >= 100 ? 1 : 0.5;
+    b.slab(x, y + tall - 6, TILE * level, 6, color);
   }
 
   private order(order: number, x: number, y: number, color: string): void {

@@ -235,6 +235,10 @@ export class Eyes {
     };
   }
 
+  private readsStand(slot: number, skill: Skill): boolean {
+    return this.dice(slot, 7) < skill.readsLastStand;
+  }
+
   private hasNoticed(threat: Threat, v: View<Pose>, now: number, ripe: boolean): boolean {
     if (threat.id >= 0) return this.shotsSpotted.get(threat.id)!.noticedAt <= now;
     const { noticed } = this.foesSeen.get(threat.by)!;
@@ -244,13 +248,14 @@ export class Eyes {
     );
   }
 
-  private feelOwn(old: Own, now: Own): Own {
+  private feelOwn(old: Own, now: Own, readsStand: boolean): Own {
     const { beam } = old;
     const turnsByLever = this.recentViews.findLast((v) => v.own.turnsByLever !== undefined)?.own
       .turnsByLever;
     const turned = this.recentViews.reduce((n, v, i) => n + (i ? (v.own.beam?.turn ?? 0) : 0), 0);
     return {
       ...old,
+      stands: now.stands && readsStand,
       yaw: turnsByLever ? now.yaw : old.yaw,
       shotsOut: [...old.shotsOut, ...now.shotsOut],
       placedShots: [...old.placedShots, ...now.placedShots],
@@ -309,6 +314,7 @@ export class Eyes {
         shielded: isNoticedMove && f.shielded,
         counters: isNoticedMove && f.counters,
         evadesFor: Math.max(0, noticed.evadesFor - elapsed),
+        stands: f.stands && this.readsStand(f.slot, skill),
         boostLeft: 0.5 + (boostLeft - 0.5) * skill.avoidsWaste,
       };
     });
@@ -352,6 +358,7 @@ export class Eyes {
       const inView = new Set(recentViews.flatMap((v) => v.threats.map((threat) => threat.id)));
       this.shotsSpotted = new Map([...this.shotsSpotted].filter(([id]) => inView.has(id)));
     }
-    return { ...old, framesLate: lag, foes, threats, own: this.feelOwn(old.own, view.own) };
+    const own = this.feelOwn(old.own, view.own, this.readsStand(me.slot, skill));
+    return { ...old, framesLate: lag, foes, threats, own };
   }
 }
