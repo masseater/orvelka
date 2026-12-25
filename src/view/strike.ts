@@ -805,7 +805,7 @@ export const STRIKES: Record<string, readonly Strike[]> = {
   ],
   "ballast.n": [
     on(FIST.straight, { heft: FISTS, both: wide }),
-    on(FIST.hook, { heft: FISTS, both: wide, trick: "none", hit: { ...twist(-1.15, 0.35, 0.25), roll: 0.2 } }),
+    on(FIST.hook, { heft: FISTS, both: wide, trick: "none", hit: { ...twist(-1.15, 0.35, 0.25), roll: 0.2, ...armL([-1.45, 0.12, -0.55, -0.5]) } }),
     on(mirrored(FIST.hook), { heft: FISTS, both: wide, wind: { ...twist(-1.25, 0.1, 0.1) }, hit: { ...twist(1.2, 0.4, -0.25), roll: -0.24, ...lunge("R", 4.2, 3.8, 3.4, 1.6) } }),
   ],
   "ballast.f": [on(FIST.straight, { heft: FISTS, both: wide, wind: { ...twist(-1.3, -0.05, 0.1), py: -2.8, pz: -1.7, pitch: -0.1, ...armR([1.05, 0.4, -1.7, 0.1]) }, hit: { ...twist(1.1, 0.45), pitch: 0.36, ...lunge("R", 4.2, 3.8, 3.2, 2.0) } })],

@@ -39,8 +39,8 @@ export interface Clip {
 
 const EVERY = 7;
 const CALM: Record<string, number> = {
-  halyard: 490, cutwater: 560, bollard: 220, kedge: 880, fresnel: 380, fid: 1260, sextant: 420, harpoon: 750,
-  fender: 780, foghorn: 300, limpet: 380, semaphore: 1050, ballast: 680, skipjack: 1030, outrigger: 380, capstan: 400, davit: 1690,
+  halyard: 490, cutwater: 580, bollard: 220, kedge: 880, fresnel: 380, fid: 1260, sextant: 420, harpoon: 750,
+  fender: 780, foghorn: 300, limpet: 380, semaphore: 1050, ballast: 680, skipjack: 1030, outrigger: 380, capstan: 400, davit: 1710,
 };
 const RAYS = [new Vector3(0.0137, 0.9998, 0.0091), new Vector3(0.9997, 0.0113, 0.0171), new Vector3(0.0157, 0.0121, 0.9997)];
 

@@ -48,6 +48,7 @@ const STATION = { wide: 30, high: 11, fore: 4 };
 const OUT = 1 / 14;
 const HOME = 1 / 12;
 const SLUNG = { out: 1 / 6, home: 1 / 8, short: 2.4, pinch: 1.35 };
+const ROUND = { out: 1.4, up: 0.8 };
 const NEAR = 9;
 const SLIDE = 1.5;
 const THROW = 4;
@@ -264,7 +265,9 @@ export class Floats implements Reacher {
       const back = new Vector3(0, clamp(x.kick, -0.12, 0.8) * SLIDE * 1.5, 0).applyQuaternion(x.look);
       const to = x.goal.clone().add(x.off).add(back);
       const at = from.lerp(to, u);
-      at.y += 1.6 * Math.sin(u * Math.PI);
+      const pass = Math.sin(u * Math.PI);
+      at.add(new Vector3(ROUND.out * SIDE[x.side] * pass, 0, 0).applyQuaternion(turnOf(arm)));
+      at.y += ROUND.up * pass;
       const rise = new Quaternion().setFromAxisAngle(X, -clamp(x.kick, 0, 0.8) * 0.16);
       const pose = new Matrix4().compose(at, dock.slerp(x.look.clone().multiply(rise), ease(u * 1.25)), ONE).premultiply(arm.invert());
       pose.decompose(x.bone.position, x.bone.quaternion, new Vector3());
