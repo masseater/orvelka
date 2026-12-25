@@ -41,6 +41,7 @@ type I1 = Node<"int">;
 const CODES = 8;
 export const GUEST = 4;
 export const HIDDEN = 7;
+const NOBODY = -1;
 const share = (code: number): number => code / CODES;
 
 export const plainNormal = (): Node => vec4(packNormalToRGB(normalView), 1);
@@ -97,8 +98,8 @@ export class Marks {
     return share(slot + 1);
   }
 
-  begin(slot: number): void {
-    this.own.value = slot + 1;
+  begin(slot: number, lined: boolean): void {
+    this.own.value = lined ? NOBODY : slot + 1;
     this.thinned.value = 0;
     for (const v of this.box) v.set(2, 2, 2, 2);
   }

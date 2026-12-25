@@ -89,8 +89,10 @@ const PENS: readonly [
     veil: { color: 0xff6a92, width: 1.1, alpha: 0.75, dark: 0 },
   },
 ];
+const SELF: Pen = { color: 0x9cecff, width: 1.2, alpha: 0.9, dark: 0 };
 const BULK = 15;
 const CLINCH = 46;
+const APPROACH = 64;
 
 const figureOf = ({ at, rig }: Actor): Figure => ({ at, tall: crestOf(rig.model) });
 
@@ -363,7 +365,18 @@ export class BattleView {
       camera.layers.set(0);
       v.into.copy(camera.matrixWorldInverse);
       v.onto.copy(camera.projectionMatrix);
-      v.marks.begin(v.slot);
+      const foes = this.actors.filter(({ slot }) => {
+        const f = bySlot(w, slot)!;
+        return f.team !== own && f.state !== ST.dead;
+      });
+      const apart = Math.min(APPROACH, ...foes.map((q) => q.at.distanceTo(a.at)));
+      const lined = staged ? 0 : Math.min(1, (APPROACH - apart) / (APPROACH - CLINCH));
+      v.marks.begin(v.slot, lined > 0);
+      if (lined > 0) {
+        this.p.copy(a.at);
+        this.p.y += 9;
+        v.marks.put(a.slot + 1, { ...SELF, alpha: SELF.alpha * lined }, this.p, BULK, camera);
+      }
       const veil = (q: Actor): number => {
         const k = staged || q === a ? 0 : veilOf(camera, figureOf(a), figureOf(q));
         q.rig.veil(k);
