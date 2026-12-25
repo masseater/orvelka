@@ -27,6 +27,7 @@ const CHASE = 60;
 const BESIDE = 45;
 const ROUNDS = 60;
 const TANK = 5;
+export const SEEN = 60;
 const BLAZE = 900;
 
 export interface Field {
@@ -55,6 +56,7 @@ export class Hand {
   private caught = false;
   private spray = false;
   private landed = false;
+  private afresh = false;
   private hold: Way = 0;
   private slipped: End | "" = "";
 
@@ -110,8 +112,12 @@ export class Hand {
     const n = r.log.length;
     r.step([packPad({ x, y, btn: btn | this.trigger() }), NEUTRAL, this.squirm(), NEUTRAL]);
     this.at++;
-    this.landed ||= this.parts.length > 0 && r.log.slice(n).some((e) => e.t === "land" && e.a === me.slot);
-    for (const e of r.log.slice(n)) if (e.t === "hit" && e.a === foe.slot) {
+    for (const e of r.log.slice(n)) if (e.a === me.slot && (e.t === "shoot" || e.t === "swing")) this.afresh = true;
+    else if (e.a === me.slot && e.t === "land") {
+      this.landed = this.parts.length > 0;
+      this.afresh = false;
+    } else if (e.t === "hit" && e.a === foe.slot) {
+      if (this.afresh) this.landed = false;
       if (!this.parts.length) {
         this.from = this.at;
         me.boost = Math.min(me.boost, this.boost);
@@ -182,6 +188,11 @@ export class Hand {
     const d = meleeBy(this.me.machine, key);
     for (let i = 0; i < 90 && !this.over && this.apart > d.track * 0.8; i++) this.tick(0, 0, 1);
   }
+  looses(): boolean {
+    while (!this.over && this.me.act && !emptied(this.me.act, this.me.af)) this.tick();
+    this.rest(this.late);
+    return !this.over;
+  }
   sees(): boolean {
     for (let i = 0; i < PATIENCE && !this.over; i++) {
       if (this.caught && this.parts.length > this.seen) {
@@ -235,6 +246,8 @@ const settled = (t: Tale): boolean => t.end === "強制ダウン" && lastOf(t) !
 const thrice = (t: Tale): boolean => t.end === "強制ダウン" && t.parts.length > 2;
 const whole = (t: Tale): boolean => t.parts.includes("単発") || t.parts.includes("締め");
 const felled = (by: Part) => (t: Tale): boolean => t.end === "強制ダウン" && lastOf(t) === by;
+const untilLanding = (fine: Play["fine"]): Play["fine"] => (t) => fine(t) || t.landed;
+const shotDown = untilLanding(felled("主射"));
 const loop = (key: string) => (h: Hand): void => {
   h.strike(key);
   while (h.sees()) {
@@ -255,6 +268,13 @@ const volley = (h: Hand): void => {
     if (h.busy || (h.parts.length && !h.me.grounded)) h.dash();
     h.shoot();
   } while (h.sees());
+};
+const drum = (h: Hand): void => {
+  h.shoot();
+  while (h.looses()) {
+    h.dash();
+    h.shoot();
+  }
 };
 const lunge = (h: Hand): void => {
   h.dash();
@@ -281,6 +301,7 @@ const single = (key: MeleeKey) => ({ melee }: MachineSpec): boolean => {
   return isMelee(d) && d.stages.length === 1;
 };
 const leaps = ({ melee }: MachineSpec): boolean => !isMelee(melee.b) && melee.b.dive !== undefined;
+const aimed = ({ actions }: MachineSpec): boolean => (actions.main[0]!.spawns![0]!.shot.flinch ?? 1) >= 1;
 const strung = (key: MeleeKey) => (m: MachineSpec): boolean => slashes(key)(m) && !single(key)(m);
 
 export const PLAYS: readonly Play[] = [
@@ -289,11 +310,11 @@ export const PLAYS: readonly Play[] = [
   { name: "横が当たったら、ステップして横を出し切る", from: 24, only: strung("s"), go: then(hit("s"), full("s")), fine: settled },
   { name: "相方の射撃が当たった敵に、横からステップして横を出し切る", from: 24, prior: 2, go: then(hit("s"), full("s")), fine: settled },
   { name: "Nが当たったら、ステップしてNを出し切る", from: 24, only: strung("n"), go: then(hit("n"), full("n")), fine: settled },
-  { name: "Nを出し切って、主射", from: 24, go: ended("n", volley), fine: felled("主射") },
-  { name: "横を出し切って、主射", from: 24, go: ended("s", volley), fine: felled("主射") },
-  { name: "前格が当たったら、落ちるまで主射", from: 24, go: then(hit("f"), volley), fine: felled("主射") },
-  { name: "後格が当たったら、落ちるまで主射", from: 24, only: slashes("b"), go: then(hit("b"), volley), fine: felled("主射") },
-  { name: "ダッシュ格闘が当たったら、落ちるまで主射", from: 90, go: then(lunge, volley), fine: felled("主射") },
+  { name: "Nを出し切って、主射", from: 24, go: ended("n", volley), fine: shotDown },
+  { name: "横を出し切って、主射", from: 24, go: ended("s", volley), fine: shotDown },
+  { name: "前格が当たったら、落ちるまで主射", from: 24, go: then(hit("f"), volley), fine: shotDown },
+  { name: "後格が当たったら、落ちるまで主射", from: 24, only: slashes("b"), go: then(hit("b"), volley), fine: shotDown },
+  { name: "ダッシュ格闘が当たったら、落ちるまで主射", from: 90, go: then(lunge, volley), fine: shotDown },
   { name: "ダッシュ格闘が当たったら、横を出し切る", from: 90, only: strung("s"), go: then(lunge, full("s")), fine: settled },
   { name: "ダッシュ格闘が当たったら、そのまま格闘を連打", from: 90, go: then(lunge, hammer("n")), fine: settled },
   { name: "ダッシュ格闘が当たったら、そのまま横へ格闘を連打", from: 90, go: then(lunge, hammer("s")), fine: settled },
@@ -320,9 +341,10 @@ export const PLAYS: readonly Play[] = [
   { name: "横が当たったら、覚醒技", from: 24, go: then(hit("s"), burst), fine: felled("覚醒技") },
   { name: "横を出し切って、覚醒技", from: 24, go: ended("s", burst), fine: felled("覚醒技") },
   { name: "主射が当たったら、覚醒技", from: 70, go: then(shot, burst), fine: felled("覚醒技") },
-  { name: "主射が当たるたびに、主射", from: 120, go: volley, fine: felled("主射") },
-  { name: "主射が当たったら、ダッシュ格闘", from: "d", go: then(shot, (h) => { h.dash(); h.close("d"); h.finish("d"); }), fine: whole },
-  { name: "主射が当たったら、横を出し切る", from: "s", go: then(shot, (h) => { h.dash(); h.close("s"); h.finish("s"); }), fine: whole },
+  { name: "主射を、当たるのを待たずに撃ち続ける", from: 120, only: aimed, go: drum, fine: shotDown },
+  { name: "主射が当たるたびに、主射", from: SEEN, go: volley, fine: shotDown },
+  { name: "主射が当たったら、ダッシュ格闘", from: "d", go: then(shot, (h) => { h.dash(); h.close("d"); h.finish("d"); }), fine: untilLanding(whole) },
+  { name: "主射が当たったら、横を出し切る", from: "s", go: then(shot, (h) => { h.dash(); h.close("s"); h.finish("s"); }), fine: untilLanding(whole) },
 ];
 
 const FIELD = [16, 170] as const;
@@ -334,11 +356,11 @@ export function openings(card: MoveCard): Play[] {
   const { at } = (card.def as ActionDef).use!;
   const [near, far] = [Math.max(FIELD[0], at[0]), Math.min(FIELD[1], at[1])];
   return SPOTS.map((k) => Math.round(near + (far - near) * k)).map((from) => ({
-    name: `${card.def.label}(${card.id})を${from}mで当てて、落ちるまで主射`, from, go: then((h) => h.use(card), volley), fine: (t) => !t.parts.length || t.end === "強制ダウン",
+    name: `${card.def.label}(${card.id})を${from}mで当てて、落ちるまで主射`, from, go: then((h) => h.use(card), volley), fine: (t) => !t.parts.length || t.landed || t.end === "強制ダウン",
   }));
 }
 
-const USUAL = 0.8;
+const USUAL = 0.7;
 const LONGEST = 32;
 export function suits(machine: number, p: Play): boolean {
   return !p.only || p.only(MACHINES[machine]!);

@@ -112,7 +112,7 @@ export const SYSTEM = {
     ally: { stop: 16 },
   },
   react: {
-    stagger: 60,
+    stagger: 46,
     stun: 90,
     hardStagger: 60,
     knockLock: 40,

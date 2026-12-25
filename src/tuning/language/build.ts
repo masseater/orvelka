@@ -1,7 +1,7 @@
 import { DEG } from "../../sim/math.ts";
 import { type ActionDef, type AssistSpec, type Branch, type Fells, LEVERS, type MachineSpec, type MeleeDef, type MeleeStage, type MoveKey, type Path, type Phase, type Route, SHAPED, type ShotSpec, type Spawn, shapesOf, trunk } from "../moves.ts";
 import { SYSTEM } from "../rules.ts";
-import { BLOW, BULLET, EXTRA_BULLET, FORK_BULLET, LEAP_BLOW, MOVING_STAGE, ROUTES_BY_KIND, ROUTES_FOR_ALL, ROUTE_AFTER_ONE_HIT, RUN_IN, SLOT, STAGES_OF, STAGE_SPEED, STANDING_STAGE, STRING_TOTAL, SUPER_TOTAL, WORD } from "./defaults.ts";
+import { BLOW, BULLET, EXTRA_BULLET, FORK_BULLET, LEAP_BLOW, MOVING_STAGE, ROUTES_BY_KIND, ROUTES_FOR_ALL, ROUTE_AFTER_ONE_HIT, RUN_IN, SLOT, STAGES_OF, STAGE_SPEED, STANDING_STAGE, STRING_TOTAL, SUPER_HIT, WORD } from "./defaults.ts";
 import { KIND, type Kind } from "./kinds.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
@@ -99,15 +99,10 @@ const blowOf = (b: Bag, base: Bag, fells: Fells = "always"): MeleeStage => {
   return { ...rest, arc: arc * DEG, ...(many ? { fells: "never", end: { ...rest["end"], fells } } : fells === "always" ? {} : { fells }) } as MeleeStage;
 };
 const FIELD: readonly string[] = ["mine", "fog", "pool"];
-const strikesOf = ({ child, shots = 1, kind, life, every = 1 }: ShotSpec): number => (child ? shots * strikesOf(child) : kind === "laser" ? Math.floor(life / every) : 1);
-const crownDown = (strikes = 1): number => Math.floor((SUPER_TOTAL.middle.down / strikes) * 100) / 100;
-const closed = (list: readonly Spawn[]): Spawn[] => {
-  const down = crownDown(list.reduce((n, { shot }) => n + strikesOf(shot), 0));
-  return list.map(({ shot, ...q }) => {
-    const share = { down, fells: FIELD.includes(shot.kind) ? "never" : "must" } as const;
-    return { ...q, shot: shot.child ? { ...shot, child: { ...shot.child, ...share } } : { ...shot, ...share } };
-  });
-};
+const closed = (list: readonly Spawn[]): Spawn[] => list.map(({ shot, ...q }) => {
+  const share = { ...SUPER_HIT, fells: FIELD.includes(shot.kind) ? "never" : "must" } as const;
+  return { ...q, shot: shot.child ? { ...shot, child: { ...shot.child, ...share } } : { ...shot, ...share } };
+});
 const assistOf = (m: Told, { fire, shot, blow, with: led, act, draw, twin, from, ...c }: Bag, start: number): AssistSpec[] => {
   const spawns = roundsOf(m, fire ?? [], start), opens = c["style"] === "rush" && fire ? Math.max(...spawns.map((s) => s.at)) + SYSTEM.assist.lower : 0;
   return (twin ? [[-from[0], from[1], from[2]], from] : [from]).map((at) => ({
@@ -137,7 +132,7 @@ export function actionOf(m: Told, { _tag, ...written }: Bag, name: string, slot:
     ...(glide ? { glide: turned(glide) } : {}), ...(dive ? { dive: { over: dive.speed, gather: 1, ...dive } } : {}), ...(arc === undefined ? {} : { arc: arc * DEG }),
     ...(mode ? { mode: swapped(mode, ["set", "wind", "release"], (v) => formOf(m, v)) } : {}),
     ...(barrier ? { barrier: { ...barrier, ...(barrier.split ? { split: roundOf(m, barrier.split) } : {}) } } : {}),
-    ...(blow ? { blow: crown ? blowOf({ ...blow, down: crownDown(blow.hits) }, { ...BLOW, start }, "must") : blowOf(blow, { ...BLOW, start }) } : {}), ...(assist ? { assist: assistOf(m, assist, start) } : {}),
+    ...(blow ? { blow: crown ? blowOf({ ...blow, ...SUPER_HIT }, { ...BLOW, start }, "must") : blowOf(blow, { ...BLOW, start }) } : {}), ...(assist ? { assist: assistOf(m, assist, start) } : {}),
     ...(spawns.length ? { spawns: crown ? closed(spawns) : spawns } : {}), ...(Object.keys(lever).length ? { lever } : {}),
   } as ActionDef;
 }
@@ -154,11 +149,10 @@ const stageOf = (m: Told, { way, spot, exit, by, speed, via, spin, fire, ...s }:
 const per = (total: number, hits = 1): number => Math.ceil((total / hits) * 100 - 1e-6) / 100;
 function stagesOf(m: Told, type: Bag, rows: readonly Bag[], auto: boolean, name: string): MeleeStage[] {
   const end = rows.length - 1, mids = Math.max(1, end - 1), close = end ? type["last"] : over(type["last"], type["only"]);
-  const crown = name === "super" ? crownDown(rows.slice(0, end).reduce((n, { hits = 1 }) => n + hits, 0)) : undefined;
   let left: number = STRING_TOTAL.down;
   return rows.map((s, i) => {
     const last = i === end, mid = i > 0 && !last, part = (last ? undefined : mid ? type["mid"] : type["first"]) ?? close, base = over(STANDING_STAGE, s["way"] && !last ? MOVING_STAGE : part);
-    if (crown) return stageOf(m, s, { ...base, down: crown }, last ? "must" : "never");
+    if (name === "super") return stageOf(m, s, { ...base, ...SUPER_HIT }, last ? "must" : "never");
     const down = mid ? Math.min(part.down, STRING_TOTAL.middle.down / mids) : last && i ? Math.max(STRING_TOTAL.lastDownAtLeast, left) : part.down, corr = mid ? Math.min(part.corr, STRING_TOTAL.middle.corr / mids) : part.corr;
     const hits = s["hits"] ?? base["hits"], made = stageOf(m, s, auto ? base : { ...base, down: per(down, hits), corr: per(corr, hits) }, last ? undefined : STRINGS.has(name) && !i ? "late" : "never");
     left -= made.down * ((made.hits ?? 1) - 1) + (made.end?.down ?? made.down);

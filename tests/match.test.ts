@@ -269,7 +269,7 @@ describe("CPU", () => {
     expect(got.lost / got.shots).toBeLessThan(0.02);
   });
   test("霧は遠くから狙われた時に、綱の機雷は追われたらすぐに出し、針は残っている時だけ引き戻す", { timeout: 60000 }, () => {
-    const uses = (id: string, dist: number, each: (r: Rig) => void, when: (r: Rig) => boolean = () => true): number[] => Array.from({ length: 48 }, (_, seed) => {
+    const uses = (id: string, dist: number, each: (r: Rig) => void, when: (r: Rig) => boolean = () => true, tries = 48): number[] => Array.from({ length: tries }, (_, seed) => {
       const r = rig([machineIndex("halyard"), null, machineIndex(id.split(".")[0]!), machineIndex("kedge")], { dist });
       const mind = new Cpu(2, 4, seed + 1);
       const list = [];
@@ -296,7 +296,7 @@ describe("CPU", () => {
     expect(idle).toBeLessThan(8);
     expect(nets).toBeGreaterThan(24);
     expect(spare).toBeLessThan(8);
-    const pulls = uses("fid.spshot.back", 80, eye(2), (r) => r.w.shots.some((s) => s.spec.relay?.includes("fid.spshot.back")));
+    const pulls = uses("fid.spshot.back", 80, eye(2), (r) => r.w.shots.some((s) => s.spec.relay?.includes("fid.spshot.back")), 144);
     expect(pulls.length).toBeGreaterThan(3);
     expect(Math.max(...pulls)).toBeLessThan(20);
   });

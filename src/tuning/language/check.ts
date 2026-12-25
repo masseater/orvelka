@@ -1,5 +1,4 @@
 import { SHAPED, shapesOf } from "../moves.ts";
-import { SUPER_TOTAL } from "./defaults.ts";
 import type { Rules, Strings, Words } from "./schema.ts";
 
 export interface Sheet {
@@ -112,7 +111,7 @@ const ONLY: Readonly<Record<string, readonly string[]>> = {
   phases: ["beam", "bolt", "lance", "shell", "tracer", "needle", "spear", "missile", "torpedo", "flare", "hook", "fin", "surf", "buoy", "lamp"],
 };
 const fits = (s: Sheet): Problem[] => everywhere(s).flatMap(([file, k, v, path]) => {
-  if (k === "down" && path[0] === "super") return [bad(file, path, `覚醒技に down は書かない。途中は合わせて${SUPER_TOTAL.middle.down}まで、最後の一撃で必ず落ちる`)];
+  if (k === "down" && path[0] === "super") return [bad(file, path, "覚醒技に down は書かない。途中の当たりは増やさず、最後の一撃で必ず落ちる")];
   const word: unknown = v?._tag ?? v?.shot;
   return typeof word === "string" && !v.stages ? Object.keys(ONLY).filter((q) => v[q] !== undefined && !ONLY[q]!.includes(word)).map((q) => bad(file, [...path, q], `${q} が効くのは ${ONLY[q]!.join("、")} だけ`)) : [];
 });

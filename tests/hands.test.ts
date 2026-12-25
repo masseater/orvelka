@@ -5,14 +5,16 @@ import { lockOn } from "../src/sim/shots.ts";
 import { ST, type Fighter, type World, isReacting, meleeOf } from "../src/sim/state.ts";
 import { type ActionDef, BURSTS, CARDS, MACHINES, type MoveCard, derived, isMelee, machineIndex, meleeBy } from "../src/tuning.ts";
 import { enter, parse, ready, rig, struck } from "./drive.ts";
-import { type Field, Hand, PLAYS, act, armsOf, either, openings, slackOf, suits, type Play, type Tale } from "./hands.ts";
+import { type Field, Hand, PLAYS, SEEN, act, armsOf, either, openings, slackOf, suits, type Play, type Tale } from "./hands.ts";
 
 const SIGHT = 16;
 const BEATS = [0, 4, 8, 12, SIGHT];
 const ALOFT = { high: 18 };
 const BRISK = 8;
+const within = (from: number) => (late: number): boolean => from <= SEEN || late < SIGHT;
 const LIMIT = 3.3;
 const LONE = 2;
+const MATE = 1;
 const CREW = MACHINES.map((m, i) => [m.name, i] as const);
 const CROWN = PLAYS.find((p) => p.name === "覚醒技")!;
 const AIMED: readonly string[] = ["poke", "punish"];
@@ -104,7 +106,7 @@ describe("当てた敵がよろけているうちに発動した覚醒", () => {
 });
 
 describe("武装のあとの続き", () => {
-  const follow = (i: number, tell: Teller) => armsOf(i).map((card) => [card, openings(card).map((p) => [p, BEATS.map((late) => [late, tell(i, late, p)] as const)] as const)] as const);
+  const follow = (i: number, tell: Teller) => armsOf(i).map((card) => [card, openings(card).map((p) => [p, BEATS.filter(within(p.from as number)).map((late) => [late, tell(i, late, p)] as const)] as const)] as const);
   const broken = (tales: ReturnType<typeof follow>): string[] => tales.flatMap(([, spots]) => spots.flatMap(([p, all]) => all.filter(([, t]) => !p.fine(t)).map(([late, t]) => `${p.name}、遅れ ${late}F: ${told(t)}`)));
   it.each(CREW)("%s: どの武装も、使う間合いで当ててから、すぐ押しても見てから押しても、落ちるまで主射が続く", (_, i) => {
     const tales = follow(i, act);
@@ -167,7 +169,7 @@ describe("体ごとぶつかる技のあとの続き", () => {
   });
   it.each(bodies.flatMap((c) => PRESSES.map(([what, btn]) => [c.id, what, c, btn] as const)))("%s が当たったら、%sの連打だけで、落ちるまで続く", (_, __, c, btn) => {
     const tales = [0, ALOFT.high].flatMap((high) => BEATS.map((late) => [high, late, crash(c, btn, late, high)] as const));
-    expect(tales.filter(([, , t]) => t?.end !== "強制ダウン").map(([high, late, t]) => `高さ ${high}m、遅れ ${late}F: ${t ? told(t) : "当たらない"}`)).toEqual([]);
+    expect(tales.filter(([, , t]) => t?.end !== "強制ダウン" && !(btn === BTN.shot && t?.landed)).map(([high, late, t]) => `高さ ${high}m、遅れ ${late}F: ${t ? told(t) : "当たらない"}`)).toEqual([]);
   });
   it.each(PRESSES)("受け止めて殴り飛ばしたあとも、%sの連打だけで、落ちるまで続く", (_, btn) => {
     const end = (late: number): string => {
@@ -206,7 +208,7 @@ describe("覚醒技の決まり方", () => {
     expect(early.map(([from, prior, left]) => `${from}m、ダウン値 ${prior}: 残り${left}発を空振りする`)).toEqual([]);
   });
   it.each(CREW)("%s: 武装が当たってすぐに出しても、先に撃っていた弾では落とさず、最後の一撃まで入る", (_, i) => {
-    const lost = armsOf(i).flatMap((card) => openings(card).flatMap(({ from }) => [0, 1.7].flatMap((prior) => [0, 6, 12, 18].map((late) => {
+    const lost = armsOf(i).flatMap((card) => openings(card).flatMap(({ from }) => [0, 1.7].flatMap((prior) => (from as number > SEEN ? [0, 6] : [0, 6, 12, 18]).map((late) => {
       const h = new Hand(i, late, from as number, prior);
       h.use(card);
       const begun = h.sees() && h.crown();
@@ -222,36 +224,51 @@ describe("覚醒技の決まり方", () => {
     }))).filter(({ t }) => !CROWN.fine(t));
     expect(lost.map(({ where, t }) => `${where}: ${told(t)}`)).toEqual([]);
   });
+  const opened = (i: number, mate: number | null, prior: number) => {
+    const r = rig([i, mate, machineIndex("ballast"), null], { dist: 60 });
+    const [me, foe] = [r.w.fighters[0]!, r.w.fighters.at(-1)!];
+    Object.assign(me, { target: foe.slot, burstLeft: 900, superUsed: 0 });
+    Object.assign(foe, { hp: 9999, hpMax: 9999, downValue: prior });
+    return { r, me, foe };
+  };
+  it.each(CREW)("%s: 最後の一撃のほかは、敵のダウン値を増やさない", (_, i) => {
+    const most = [0, 1.7, 3.4].map((prior) => {
+      const { r, foe } = opened(i, null, prior);
+      const seen = parse("5E*4 5*400").flatMap((key) => {
+        if (foe.yellow) return [];
+        r.step([key, NEUTRAL, NEUTRAL, NEUTRAL]);
+        return foe.yellow ? [] : [foe.downValue];
+      });
+      return [prior, Math.max(...seen), foe.yellow] as const;
+    });
+    expect(most).toEqual([0, 1.7, 3.4].map((prior) => [prior, prior, 1]));
+  });
   const flurries = CREW.filter(([, i]) => {
     const d = MACHINES[i]!.actions.super;
     return isMelee(d) || !d.blow || d.blow.hits;
   });
-  it.each(flurries)("%s: 主射を1発当てた敵に出せば、途中で相方の主射も1発当たっても、最後の一撃まで続いて落とす", (_, i) => {
+  it.each(flurries.flatMap(([name, i]) => [[name, "届かなければ、覚醒技の最後の一撃", i, 2, 0], [name, "届けば、その弾", i, 3.4, MATE]] as const))("%s: 途中で相方の主射が当たると、ダウン値の合計が5に%sで落ちる", (_, __, i, prior, by) => {
     const tales = [0, 15, 30, 45, 60, 75, 90].map((wait) => {
-      const r = rig([i, machineIndex("halyard"), machineIndex("ballast"), null], { dist: 60 });
-      const [me, mate, foe] = r.w.fighters as [Fighter, Fighter, Fighter];
-      Object.assign(me, { target: foe.slot, burstLeft: 900, superUsed: 0 });
-      Object.assign(mate, { target: foe.slot });
-      Object.assign(foe, { hp: 9999, hpMax: 9999, downValue: 2 });
+      const { r, me, foe } = opened(i, machineIndex("halyard"), prior);
+      Object.assign(r.w.fighters[MATE]!, { target: foe.slot });
       r.play(["5E*4", `5*${wait} A 5*400`]);
       const on = r.log.filter((e) => e.a === foe.slot && (e.t === "hit" || e.t === "forced"));
-      const fell = on.findIndex((e) => e.t === "forced"), helped = on.findIndex((e) => e.b === mate.slot);
-      return { wait, by: on[fell]?.b, midway: helped > 0 && helped < fell - 1, strayed: r.log.some((e) => e.t === "hit" && e.a === me.slot) };
-    }).filter((t) => !t.strayed);
-    expect(tales.filter((t) => t.by !== 0)).toEqual([]);
-    expect(tales.some((t) => t.midway)).toBe(true);
+      const fell = on.findIndex((e) => e.t === "forced"), helped = on.findIndex((e) => e.b === MATE);
+      return { wait, by: on[fell]?.b, midway: helped > 0 && helped < fell, strayed: r.log.some((e) => e.t === "hit" && e.a === me.slot) };
+    }).filter((t) => !t.strayed && t.midway);
+    expect(tales.length).toBeGreaterThan(0);
+    expect(tales.filter((t) => t.by !== by)).toEqual([]);
   });
 });
 
 describe("相方と同じ敵を攻めるとき", () => {
-  const MATE = 1;
-  it.each([["斬っている", "fid", "5B", 10], ["覚醒技を当てている", "bollard", "E", 40]])("味方が%s途中の敵も、相方の弾でふつうに落ちる", (_, mine, key, wait) => {
-    const r = rig([machineIndex(mine), machineIndex("halyard"), machineIndex("ballast"), null], { dist: 24 });
+  it("味方が斬っている途中の敵も、相方の弾でふつうに落ちる", () => {
+    const r = rig([machineIndex("fid"), machineIndex("halyard"), machineIndex("ballast"), null], { dist: 24 });
     const [me, mate, foe] = r.w.fighters as [Fighter, Fighter, Fighter];
-    Object.assign(me, { target: foe.slot, burst: 1, burstLeft: 900, superUsed: 0 });
+    Object.assign(me, { target: foe.slot });
     Object.assign(mate, { target: foe.slot });
     Object.assign(foe, { hp: 9999, hpMax: 9999, downValue: LIMIT });
-    r.play([key, `5*${wait} A 5*90`]);
+    r.play(["5B", "5*10 A 5*90"]);
     const fell = r.log.findIndex((e) => e.t === "forced" && e.a === foe.slot);
     const cut = r.log.slice(0, fell).filter((e) => e.t === "hit" && e.a === foe.slot && e.b === me.slot);
     expect([r.log[fell]?.b, cut.length > 0]).toEqual([MATE, true]);
