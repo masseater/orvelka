@@ -53,7 +53,7 @@ class Sitting {
     this.cutout = createCutout(renderer, this.scene, this.finder.camera);
   }
 
-  async whole(machine: number): Promise<Plate> {
+  async whole(machine: number): Promise<{ plate: Plate; brow: readonly [number, number] }> {
     const actor = await this.pose(machine, stanceOf(machine, false));
     const outline = outlineOf(actor.rig);
     const [low, high] = outline.reduce(
@@ -62,17 +62,21 @@ class Sitting {
     );
     this.aim(actor, (low + high) / 2);
     const { left, right, top, bottom } = this.finder.boxOf(outline);
+    const head = this.finder.boxOf(outlineOf(actor.rig, (bone) => bone === "head"));
     const [across, down] = [right - left, bottom - top];
     const zoom = Math.min(WHOLE.wide / across, WHOLE.tall / down);
     const spare = 2 * WHOLE.margin;
-    const plate = await this.take(actor, {
+    const crop = {
       wide: Math.ceil(across * zoom + 2 * spare),
       tall: Math.ceil(down * zoom + 2 * spare),
       zoom,
       left: left - spare / zoom,
       top: top - spare / zoom,
-    });
-    return trim(plate, WHOLE.margin);
+    };
+    const plate = trim(await this.take(actor, crop), WHOLE.margin);
+    const x = ((head.left + head.right) / 2 - crop.left) * zoom - plate.left;
+    const y = ((head.top + head.bottom) / 2 - crop.top) * zoom - plate.top;
+    return { plate, brow: [x / plate.wide, y / plate.tall] };
   }
 
   async bust(machine: number): Promise<Plate> {
@@ -140,11 +144,11 @@ export async function portrait(): Promise<void> {
   const sitting = new Sitting(renderer);
   window.benchPicture = async (name) => {
     const stage = STAGES.findIndex((_, i) => name === `stage${i}`);
-    if (stage >= 0) return print(await vista(renderer, stage), VIEW.bytes);
+    if (stage >= 0) return { file: await print(await vista(renderer, stage), VIEW.bytes) };
     const [id, bust] = name.split(".");
     const machine = MACHINES.findIndex((m) => m.id === id);
-    return bust
-      ? print(await sitting.bust(machine), BUST.bytes)
-      : print(await sitting.whole(machine), WHOLE.bytes);
+    if (bust) return { file: await print(await sitting.bust(machine), BUST.bytes) };
+    const { plate, brow } = await sitting.whole(machine);
+    return { file: await print(plate, WHOLE.bytes), brow };
   };
 }

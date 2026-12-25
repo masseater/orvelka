@@ -22,7 +22,7 @@ declare global {
     benchInfo?: unknown;
     benchViews?: number;
     benchView?: (i: number) => void;
-    benchPicture?: (name: string) => Promise<string>;
+    benchPicture?: (name: string) => Promise<{ file: string; brow?: readonly [number, number] }>;
   }
 }
 

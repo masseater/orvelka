@@ -1209,27 +1209,6 @@ li[aria-selected="true"] .value i {
   background: var(--ink);
   padding: calc(var(--b) * 0.6) calc(var(--b) * 2);
 }
-.load {
-  position: fixed;
-  inset: 0;
-  background: var(--ink);
-  display: grid;
-  place-content: center;
-  gap: calc(var(--b) * 2);
-}
-.load b {
-  font-size: calc(var(--b) * 5);
-}
-.load i {
-  display: block;
-  height: calc(var(--b) * 1);
-  width: calc(var(--b) * 60);
-  background: linear-gradient(
-    to right,
-    var(--gold) var(--v, 0%),
-    color-mix(in srgb, var(--salt) 20%, transparent) 0
-  );
-}
 .reel {
   display: grid;
   grid-template-columns: auto 1fr;

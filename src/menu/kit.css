@@ -194,6 +194,17 @@ html {
   left: 0.44rem;
   top: 0.38rem;
 }
+@media (1/1 < aspect-ratio <= 3/2) {
+  .strips > ol > :first-child:not([aria-selected="true"]) {
+    flex-grow: 1.4;
+  }
+  .strips .wild {
+    flex-grow: 0.7;
+  }
+  .strips .wild[aria-selected="true"] {
+    flex-grow: 0.9;
+  }
+}
 @media (max-aspect-ratio: 1/1) {
   .strips {
     --lean: 0;
@@ -311,18 +322,18 @@ html {
 [aria-selected="true"] .seg > .on .pair {
   box-shadow: 0 0 0 0.06rem var(--ink);
 }
-.bars {
+.list .bars {
   display: flex;
   gap: 0.07rem;
   padding: 0.22rem 0;
   touch-action: none;
 }
-.bars > i {
+.list .bars > i {
   width: 0.28rem;
   height: 0.44rem;
   background: color-mix(in srgb, currentcolor 20%, transparent);
 }
-.bars > .on {
+.list .bars > .on {
   background: currentcolor;
 }
 

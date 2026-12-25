@@ -40,6 +40,11 @@
 .courses .pips .on {
   background: var(--salt);
 }
+@media (1/1 < aspect-ratio <= 3/2) {
+  .courses footer {
+    font-size: 0.46rem;
+  }
+}
 @media (max-aspect-ratio: 1/1) {
   .courses .cut > :nth-child(2) {
     left: 58%;

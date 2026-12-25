@@ -88,7 +88,7 @@ export function whet({ wide, tall, paint, cover }: Plate, by: number): Plate {
   return { wide, tall, paint: keen, cover };
 }
 
-export function trim(from: Plate, margin: number): Plate {
+export function trim(from: Plate, margin: number): Plate & { left: number; top: number } {
   const { wide, tall, cover } = from;
   let [left, right, top, bottom] = [wide, 0, tall, 0];
   for (let k = 0; k < cover.length; k++) {
@@ -104,7 +104,7 @@ export function trim(from: Plate, margin: number): Plate {
     to.cover.set(cover.subarray(row, row + long), at);
     to.paint.set(from.paint.subarray(row * 3, (row + long) * 3), at * 3);
   }
-  return to;
+  return { ...to, left: left - margin, top: top - margin };
 }
 
 export async function print({ wide, tall, paint, cover }: Plate, bytes: number): Promise<string> {

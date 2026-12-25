@@ -1838,7 +1838,7 @@ const scenes: Scenes<Opened> = {
       window.bar = [];
       new MutationObserver(() => {
         const v = parseFloat(
-          document.querySelector<HTMLElement>(".load i")?.style.getPropertyValue("--v") ?? "",
+          document.querySelector<HTMLElement>(".load .bar")?.style.getPropertyValue("--v") ?? "",
         );
         if (v >= 0 && window.bar.at(-1) !== v) window.bar.push(v);
       }).observe(document.body, {

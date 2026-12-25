@@ -26,6 +26,7 @@ import { ROOM_REV, trim } from "#/replay/index.ts";
 import { store, watch, wipe, type SaveData } from "#/save/index.ts";
 import {
   Filming,
+  LOGO,
   SPEEDS,
   drilled,
   firstRow,
@@ -42,6 +43,7 @@ import {
   room,
   setup,
   title,
+  versus,
   type App,
   type Desk,
   type Pose,
@@ -104,6 +106,7 @@ const HASTE = 10;
 const JOT = 10000;
 const SHOWN = 900;
 const NEXT = 12000;
+const LIFTED = 240;
 
 export class Shell implements App {
   private renderer: WebGPURenderer;
@@ -185,7 +188,6 @@ export class Shell implements App {
     this.devices.paste = (text) => this.menu.paste(text);
     this.menu = new Menu((k) => this.blip(k));
     const page = document.createElement("div");
-    this.veil.className = "load";
     this.note.className = "note";
     ui.replaceChildren(page);
     ui.append(this.note);
@@ -388,16 +390,17 @@ export class Shell implements App {
 
   private async forge<T>(
     list: readonly number[],
-    label: string,
+    cover: string,
     stage: number,
     fine: boolean,
     last: () => Promise<T>,
   ): Promise<T> {
     this.loading = true;
     const ground = quarry(STAGES[stage]!);
-    this.veil.innerHTML = `<b class="draft">${label}</b><i></i>`;
+    this.veil.className = "screen veil load";
+    this.veil.innerHTML = cover;
     this.stage.after(this.veil);
-    const bar = this.veil.querySelector("i")!;
+    const bar = this.veil.querySelector<HTMLElement>(".bar")!;
     let done = 0;
     const step = (): void =>
       bar.style.setProperty(
@@ -416,8 +419,9 @@ export class Shell implements App {
   }
 
   private unveil(): void {
-    this.veil.remove();
+    this.veil.classList.replace("load", "lifted");
     this.loading = false;
+    setTimeout(() => this.loading || this.veil.remove(), LIFTED);
   }
 
   async open(): Promise<void> {
@@ -425,7 +429,7 @@ export class Shell implements App {
     const lastTicket = kind ? null : ticketOfThisTab();
     const ticket = lastTicket?.code === codeFromHash(location.hash) ? lastTicket : null;
     if (ticket) this.reconnect(ticket);
-    await this.forge([this.own], "ORVELKA", this.scene, false, () => this.enter().ready);
+    await this.forge([this.own], LOGO, this.scene, false, () => this.enter().ready);
     this.unveil();
     if (kind) {
       this.menu.put([home(this), setup(this, kind)]);
@@ -659,12 +663,12 @@ export class Shell implements App {
     this.watchOver(this.begin(cfg));
   }
 
-  private async launch(cfg: MatchConfig, label: string): Promise<Match> {
+  private async launch(cfg: MatchConfig): Promise<Match> {
     const { room, match } = this;
     this.jot();
     const next = await this.forge(
       crew(cfg.setup.slots.flatMap((s) => (s ? [s.machine] : []))),
-      label,
+      versus(cfg),
       cfg.setup.stage,
       true,
       async () => {
@@ -697,10 +701,7 @@ export class Shell implements App {
     const { endless, match } = this;
     const mood = cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage}` as Mood);
     void this.sound.music.prepare(mood);
-    const m = await this.launch(
-      cfg,
-      cfg.clip ? "リプレイ" : endless ? `ダイ${endless.score.bouts + 1}セン` : "シュツゲキ",
-    );
+    const m = await this.launch(cfg);
     this.sound.music.play(mood);
     this.sound.blip("go");
     if (cfg.clip) m.speed = 0.5;
@@ -744,24 +745,21 @@ export class Shell implements App {
   }
 
   private async gauge(): Promise<void> {
-    await this.launch(
-      {
-        setup: {
-          stage: 0,
-          seed: 7,
-          slots: [
-            { machine: 0, burst: 0 },
-            { machine: 1, burst: 1 },
-            { machine: 2, burst: 1 },
-            { machine: 3, burst: 2 },
-          ],
-        },
-        humans: [{ slot: 0, devices: [] }],
-        levels: [3, 3, 3, 3],
-        mode: "bench",
+    await this.launch({
+      setup: {
+        stage: 0,
+        seed: 7,
+        slots: [
+          { machine: 0, burst: 0 },
+          { machine: 1, burst: 1 },
+          { machine: 2, burst: 1 },
+          { machine: 3, burst: 2 },
+        ],
       },
-      "ケイソク",
-    );
+      humans: [{ slot: 0, devices: [] }],
+      levels: [3, 3, 3, 3],
+      mode: "bench",
+    });
     this.probe = new Bench(this.renderer, this.stopwatch, this.quick ? 6 : 2400);
     this.note.hidden = false;
   }
