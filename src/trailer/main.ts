@@ -228,6 +228,6 @@ async function shoot(): Promise<void> {
 
 export const trailer = (): Promise<void> =>
   shoot().catch((e: unknown) => {
-    fatal("トレナイ", [], e instanceof Error ? e.message : String(e));
+    fatal("録画できない", e);
     throw e;
   });

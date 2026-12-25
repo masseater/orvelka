@@ -26,6 +26,7 @@ const BUST = {
   bytes: 45_000,
 };
 const VIEW = { bytes: 100_000 };
+export type Brow = readonly [x: number, y: number, tall: number];
 const SHOULDERS = ["pauldronL", "pauldronR", "shoulderL", "shoulderR", "chest"];
 
 function headOf({ rig: { mesh } }: Actor): { tall: number; high: number; yaw: number } {
@@ -53,7 +54,7 @@ class Sitting {
     this.cutout = createCutout(renderer, this.scene, this.finder.camera);
   }
 
-  async whole(machine: number): Promise<{ plate: Plate; brow: readonly [number, number] }> {
+  async whole(machine: number): Promise<{ plate: Plate; brow: Brow }> {
     const actor = await this.pose(machine, stanceOf(machine, false));
     const outline = outlineOf(actor.rig);
     const [low, high] = outline.reduce(
@@ -76,7 +77,8 @@ class Sitting {
     const plate = trim(await this.take(actor, crop), WHOLE.margin);
     const x = ((head.left + head.right) / 2 - crop.left) * zoom - plate.left;
     const y = ((head.top + head.bottom) / 2 - crop.top) * zoom - plate.top;
-    return { plate, brow: [x / plate.wide, y / plate.tall] };
+    const tall = (head.bottom - head.top) * zoom;
+    return { plate, brow: [x / plate.wide, y / plate.tall, tall / plate.tall] };
   }
 
   async bust(machine: number): Promise<Plate> {

@@ -12,11 +12,18 @@ function put(el: Element, html: string): boolean {
   return true;
 }
 
-function reachOf(el: HTMLElement, root: Element): number {
-  let x = el.offsetWidth;
-  for (let e: Element | null = el; e instanceof HTMLElement && e !== root; e = e.offsetParent)
-    x += e.offsetLeft;
-  return x;
+export interface Clear {
+  left: number;
+  bottom: number;
+}
+
+function clearOf(el: HTMLElement, root: HTMLElement): Clear {
+  let [right, top] = [el.offsetWidth, 0];
+  for (let e: Element | null = el; e instanceof HTMLElement && e !== root; e = e.offsetParent) {
+    right += e.offsetLeft;
+    top += e.offsetTop;
+  }
+  return top > 0 ? { left: 0, bottom: top } : { left: right, bottom: root.offsetHeight };
 }
 
 const over = (box: HTMLElement): boolean => box.scrollHeight > box.clientHeight + 1;
@@ -106,7 +113,7 @@ export class Sheet {
   private drag = -1;
   private composing = false;
   private struck = 0;
-  edge = 0;
+  room: Clear | null = null;
 
   constructor(root: HTMLElement, menu: Menu, prompt: () => Prompt) {
     this.root = root;
@@ -213,8 +220,7 @@ export class Sheet {
     if (s?.view) return this.paint(s.view, fresh, p);
     this.board.hidden = true;
     const panel = s ? ((menu.row?.panel ?? s.panel)?.() ?? null) : null;
-    const beside =
-      !!s && s.kind !== "wide" && s.kind !== "title" && !!(s.panel || s.rows.some((r) => r.panel));
+    const beside = !!s && s.kind !== "wide" && !!(s.panel || s.rows.some((r) => r.panel));
     const side = panel?.kind.split(" ")[0] ?? "spec";
     this.root.className = !s
       ? "none"
@@ -232,17 +238,6 @@ export class Sheet {
           { duration: 150, easing: "cubic-bezier(0.2, 0.9, 0.3, 1)" },
         );
       this.list.scrollTop = 0;
-    }
-    if (s.kind === "title") {
-      this.edge = 0;
-      put(
-        this.top,
-        `<h1 class="draft">${s.title}</h1><p>何かキーかボタンを押す</p><small>${icon("pad")}キーボードかパッドが要る</small>`,
-      );
-      for (const e of [this.lead, this.body, this.list, this.help, this.panel, this.fleet])
-        put(e, "");
-      this.items = [];
-      return;
     }
     let grown = put(this.top, s.top ?? `<h1 class="draft">${esc(s.title)}</h1>`);
     grown = put(this.lead, this.note()) || grown;
@@ -394,7 +389,7 @@ export class Sheet {
   }
 
   private refit(): void {
-    if (!this.menu.spec || this.menu.spec.kind === "title") return;
+    if (!this.menu.spec) return;
     if (this.menu.spec.view) return this.span();
     fitPanel(this.panel, this.fleet);
     fit(this.el, this.list, 0.8);
@@ -404,11 +399,11 @@ export class Sheet {
 
   private span(): void {
     const wall = this.menu.spec?.view && this.board.querySelector<HTMLElement>("[data-edge]");
-    this.edge = wall
-      ? reachOf(wall, this.board)
+    this.room = wall
+      ? clearOf(wall, this.board)
       : this.menu.spec?.kind === "wide"
-        ? this.el.offsetWidth * 0.96
-        : 0;
+        ? { left: this.el.offsetWidth * 0.96, bottom: innerHeight }
+        : null;
   }
 
   private clear(): void {

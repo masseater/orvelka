@@ -233,8 +233,7 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
       await t.press("Escape");
       await t.expect("pause", "練習のポーズ");
       if (!(await t.page.evaluate((x) => window.orvelka.match!.training!.options[x], k))) {
-        await t.pick(k);
-        await t.press("ArrowRight");
+        await t.choose(k);
       }
       await t.press("Escape");
       await t.drive(10);

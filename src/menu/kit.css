@@ -47,7 +47,12 @@ html {
 .screen .big {
   font-weight: 900;
   line-height: 1;
+}
+.screen .big:lang(ja) {
   transform: skewX(calc(-1 * atan(var(--tilt))));
+}
+.screen .big.flat:lang(ja) {
+  transform: skewX(calc(atan(var(--lean)) - atan(var(--tilt))));
 }
 .screen kbd {
   display: inline-block;
@@ -102,6 +107,16 @@ html {
   bottom: 0;
   translate: -50% 0;
 }
+.screen .cut [style*="--grown"] {
+  left: var(--axis, 50%);
+  top: var(--eyes);
+  bottom: auto;
+  width: auto;
+  height: calc(var(--stature) * var(--grown));
+  max-width: none;
+  translate: calc(-100% * var(--x)) calc(-100% * var(--y));
+  transform-origin: calc(100% * var(--x)) calc(100% * var(--y));
+}
 .screen .any {
   position: absolute;
   inset: 0;
@@ -123,14 +138,14 @@ html {
 .strips {
   background: var(--ink);
 }
-.strips ol {
+.strips > ol {
   position: absolute;
   inset: 0 0 0 calc(-100vh * var(--lean));
   display: flex;
   gap: 0.08rem;
   transform-origin: 0 100%;
 }
-.strips li {
+.strips > ol > li {
   animation: from-left var(--enter) var(--glide) backwards;
   position: relative;
   flex: 1 1 0;
@@ -162,6 +177,7 @@ html {
   position: absolute;
   left: 0.4rem;
   bottom: 0.7rem;
+  display: grid;
   font-size: 0.48rem;
   white-space: nowrap;
 }
@@ -187,7 +203,6 @@ html {
   background: var(--gold);
   color: var(--ink);
   font-size: 0.66rem;
-  transform: none;
 }
 .strips > kbd {
   position: absolute;
@@ -203,6 +218,10 @@ html {
   }
   .strips .wild[aria-selected="true"] {
     flex-grow: 0.9;
+  }
+  .strips [aria-selected="true"] > b {
+    padding: 0.14rem 0.3rem;
+    font-size: 0.48rem;
   }
 }
 @media (max-aspect-ratio: 1/1) {
@@ -284,13 +303,7 @@ html {
   place-items: center;
   height: 0.48rem;
   background: color-mix(in srgb, currentcolor 15%, transparent);
-  font-size: max(9.5px, 0.23rem);
-}
-.seg .fig {
-  font-size: 0.38rem;
-}
-.seg b > .fig {
-  font-size: 0.32rem;
+  font-size: max(9.5px, 0.26rem);
 }
 .seg > .on {
   background: var(--salt);
@@ -302,6 +315,42 @@ html {
 }
 .seg > li:has(.pair) {
   background: none;
+}
+.screen .own {
+  --side: var(--own);
+}
+.screen .foe {
+  --side: var(--foe);
+}
+.screen .chip {
+  display: grid;
+  place-items: center;
+  padding: 0.05rem 0.13rem 0.04rem;
+  background: var(--side);
+  color: var(--ink);
+}
+.screen .pips {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  height: 0.42rem;
+  padding: 0 0.1rem;
+  background: var(--ink);
+  color: var(--salt);
+  font-size: 0.34rem;
+}
+.screen .pips ol {
+  display: flex;
+  gap: 0.05rem;
+  padding: 0.1rem 0;
+}
+.screen .pips li {
+  width: 0.13rem;
+  height: 0.22rem;
+  background: color-mix(in srgb, var(--salt) 38%, transparent);
+}
+.screen .pips .on {
+  background: var(--salt);
 }
 .pair {
   display: grid;

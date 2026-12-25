@@ -1,8 +1,6 @@
 import { BODY, FIGURE, INK, alpha } from "./palette.ts";
-import { LATIN, LEAN, TILT, type Figure, type Text } from "./scale.ts";
+import { LATIN, LATIN_SIZE, LEAN, TILT, type Figure, type Text } from "./scale.ts";
 import { taste } from "./taste.ts";
-
-const LATIN_SIZE = 1.3;
 
 const figureFont = (size: number): string => `italic 900 ${size}px ${FIGURE}`;
 const wordFont = (s: string, size: number): string =>

@@ -1,12 +1,6 @@
 .review {
   background: color-mix(in srgb, var(--salt) 4%, var(--ink));
 }
-.review .own {
-  --side: var(--own);
-}
-.review .foe {
-  --side: var(--foe);
-}
 .review .bar {
   position: absolute;
   inset: 0 0 auto;
@@ -146,7 +140,12 @@
 }
 .review .causes {
   display: grid;
-  align-content: space-between;
+  align-content: start;
+  gap: 0.12rem;
+}
+.review h2 {
+  color: color-mix(in srgb, var(--salt) 66%, transparent);
+  font-size: 0.2rem;
 }
 .review .causes ol {
   display: grid;
@@ -186,15 +185,10 @@
 .review .causes ul {
   display: grid;
   gap: 0.18rem;
+  margin-top: 0.24rem;
   font-size: 0.38rem;
   word-break: auto-phrase;
   text-wrap: balance;
-}
-.review .causes ul li {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: start;
-  gap: 0.18rem;
 }
 
 .review .moments {
@@ -214,17 +208,19 @@
   bottom: 0.9rem;
   width: 4.7rem;
 }
-.review .moments li > i {
+.review .moments header {
   position: absolute;
-  left: 0.12rem;
+  left: 0;
   top: 0.12rem;
+  display: grid;
+  justify-items: start;
+  gap: 0.05rem;
+  font-size: 0.42rem;
+}
+.review .moments header span {
   display: flex;
   align-items: center;
   gap: 0.1rem;
-  padding: 0.07rem 0.12rem 0.06rem;
-  background: var(--side);
-  color: var(--ink);
-  font-size: 0.42rem;
 }
 .review .moments footer {
   position: absolute;
@@ -233,14 +229,15 @@
   display: grid;
   align-content: center;
   justify-items: start;
-  gap: 0.08rem;
+  gap: 0.1rem;
   padding: 0 0.18rem;
   background: var(--ink);
   font-size: 0.2rem;
-  white-space: nowrap;
+  line-height: 1.1;
+  word-break: auto-phrase;
 }
 .review .moments footer i {
-  font-size: 0.74rem;
+  font-size: 0.66rem;
 }
 .review .moments [aria-selected="true"] {
   z-index: 2;
@@ -273,9 +270,6 @@
     inset: 7.2rem 0.6rem 0.8rem;
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
-  }
-  .review .causes {
-    gap: 0.4rem;
   }
   .review .moments {
     margin-right: 1.3rem;

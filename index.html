@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta
       name="description"
-      content="干上がった海の底で戦う、2対2の3D対戦アクション。ブラウザだけで動く。"
+      content="2対2の3D対戦アクション。ブラウザだけで遊べる。2 on 2 3D arena action, right in your browser."
     />
     <title>ORVELKA</title>
     <meta property="og:type" content="website" />
@@ -13,44 +13,58 @@
     <meta property="og:title" content="ORVELKA" />
     <meta
       property="og:description"
-      content="干上がった海の底で戦う、2対2の3D対戦アクション。ブラウザだけで動く。"
+      content="2対2の3D対戦アクション。ブラウザだけで遊べる。2 on 2 3D arena action, right in your browser."
     />
     <meta property="og:url" content="https://masseater.github.io/orvelka/" />
     <meta property="og:image" content="https://masseater.github.io/orvelka/card.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="塩の原に立つ白い人型機と、ORVELKA の文字" />
+    <meta property="og:image:alt" content="水色と赤に分かれて剣と銃を構える4機と、ORVELKA の文字" />
     <meta property="og:locale" content="ja_JP" />
+    <meta property="og:locale:alternate" content="en_US" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#2b1a2e" />
+    <meta name="theme-color" content="#0c0d12" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%232b1a2e' d='M0 0h32v32H0z'/%3E%3Cpath fill='none' stroke='%23f2a900' stroke-width='4' d='M7 14V10l4-4h10l4 4v4M7 18v4l4 4h10l4-4v-4'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%230c0d12' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23ffd21f' fill-rule='evenodd' d='M10 4H28L23 28H5ZM15.2 10L12.7 22H17.7L20.2 10Z'/%3E%3C/svg%3E"
     />
     <style>
       body {
-        background: #2b1a2e;
-        color: #f1e9da;
+        margin: 0;
+        background: #0c0d12;
+        color: #ffffff;
       }
       #boot {
         position: fixed;
+        inset: auto 0 0;
+        height: min(1.11vh, 0.87vw);
+        background: #3d3d41;
+      }
+      .stuck,
+      #boot.stuck {
+        position: fixed;
         inset: 0;
+        height: auto;
         display: grid;
         place-content: center;
+        justify-items: center;
+        gap: 28px;
+        background: #0c0d12;
         font:
-          600 18px/1.8 "Hiragino Sans",
+          800 24px/1.5 "Hiragino Sans",
           "Yu Gothic UI",
           "Noto Sans JP",
           sans-serif;
+        text-align: center;
       }
       #boot button {
-        margin-top: 20px;
-        padding: 10px 24px;
+        padding: 12px 40px;
         font: inherit;
-        color: #2b1a2e;
-        background: #f2a900;
+        color: #0c0d12;
+        background: #ffd21f;
         border: 0;
         cursor: pointer;
+        clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
       }
     </style>
     <script>
@@ -59,11 +73,14 @@
           const at = document.querySelector("#boot");
           if (!at) return;
           frameElement?.dispatchEvent(new Event("error"));
-          at.textContent = "読み込めなかった";
+          const [said, press] = navigator.language.startsWith("ja")
+            ? ["読み込めなかった", "読み込み直す"]
+            : ["Couldn't load the game", "Reload"];
           const again = document.createElement("button");
-          again.textContent = "読み込み直す";
+          again.textContent = press;
           again.onclick = () => location.reload();
-          at.append(document.createElement("br"), again);
+          at.className = "stuck";
+          at.replaceChildren(said, again);
         };
         addEventListener("error", stuck, true);
         addEventListener("unhandledrejection", stuck);
@@ -73,7 +90,12 @@
   <body>
     <div id="stage"></div>
     <div id="ui"></div>
-    <div id="boot">読み込み中<noscript>JavaScript を有効にすると遊べる</noscript></div>
+    <div id="boot"></div>
+    <noscript>
+      <p class="stuck">
+        JavaScript を有効にすると遊べる<span lang="en">Turn on JavaScript to play</span>
+      </p>
+    </noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

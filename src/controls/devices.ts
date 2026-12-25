@@ -173,6 +173,8 @@ const MEANS: Partial<Record<Action, Intent>> = {
   pause: "back",
   search: "more",
 };
+const BUTTONS: Readonly<Record<string, Intent>> = { b0: "ok", b1: "back", b3: "more", b9: "start" };
+const SWAPPED: Readonly<Record<string, Intent>> = { ...BUTTONS, b0: "back", b1: "ok" };
 const FIRST = 380;
 const EACH = 80;
 
@@ -467,18 +469,10 @@ export class Devices {
       if (hits.some((c) => c[0] === "b")) {
         this.sit(i, pad.id);
         this.touch();
-        const swap = makeOf(pad.id, pad.mapping) === "nintendo";
+        const fixed = makeOf(pad.id, pad.mapping) === "nintendo" ? SWAPPED : BUTTONS;
+        const { shot } = this.bindings[this.seats[1] === i ? "pad1" : "pad0"];
         for (const c of hits) {
-          const go: Intent | null =
-            c === (swap ? "b1" : "b0")
-              ? "ok"
-              : c === (swap ? "b0" : "b1")
-                ? "back"
-                : c === "b9"
-                  ? "start"
-                  : c === "b3"
-                    ? "more"
-                    : null;
+          const go = fixed[c] ?? (c === shot ? "ok" : null);
           if (go) cues.push({ go, again: false });
         }
       }

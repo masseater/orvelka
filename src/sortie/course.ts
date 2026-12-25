@@ -1,4 +1,5 @@
 import { MACHINES } from "#/tuning/index.ts";
+import { words } from "#/words.ts";
 
 export interface Leg {
   stage: number;
@@ -8,15 +9,13 @@ export interface Leg {
 export interface Course {
   id: string;
   name: string;
-  sub: string;
   legs: Leg[];
 }
 
 const PLAN: readonly Course[] = [
   {
     id: "shoal",
-    name: "アサセ",
-    sub: "浅瀬",
+    name: words("浅瀬", "SHOAL"),
     legs: [
       { stage: 0, foes: [3, 3], level: 0 },
       { stage: 0, foes: [7, 10], level: 0 },
@@ -28,8 +27,7 @@ const PLAN: readonly Course[] = [
   },
   {
     id: "offing",
-    name: "ガイヨウ",
-    sub: "外洋",
+    name: words("外洋", "OFFING"),
     legs: [
       { stage: 2, foes: [1, 7], level: 1 },
       { stage: 0, foes: [2, 6], level: 2 },
@@ -42,10 +40,9 @@ const PLAN: readonly Course[] = [
   },
   {
     id: "abyss",
-    name: "フカミ",
-    sub: "深み",
+    name: words("深み", "ABYSS"),
     legs: [
-      { stage: 1, foes: [3, 5], level: 3 },
+      { stage: 1, foes: [5, 3], level: 3 },
       { stage: 2, foes: [8, 4], level: 3 },
       { stage: 0, foes: [7, 0], level: 3 },
       { stage: 2, foes: [9, 10], level: 4 },
@@ -56,8 +53,7 @@ const PLAN: readonly Course[] = [
   },
   {
     id: "trench",
-    name: "カイコウ",
-    sub: "海溝",
+    name: words("海溝", "TRENCH"),
     legs: [
       { stage: 1, foes: [13, 5], level: 5 },
       { stage: 2, foes: [14, 1], level: 5 },
