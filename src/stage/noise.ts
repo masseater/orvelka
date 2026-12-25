@@ -1,6 +1,5 @@
-import { cos, dot, hash, ivec2, mix, sin, uint, vec2 } from "three/tsl";
+import { dot, ivec2, mix, vec2 } from "three/tsl";
 import type { Node } from "three/webgpu";
-import { TAU } from "#/math.ts";
 import { f1, f2, type F1, type F2 } from "#/render/index.ts";
 
 export type Cell = Node<"ivec2">;
@@ -29,13 +28,6 @@ export const drift = (first: number, octaves: number, salt: number, fade = 0.5):
 };
 
 export const seedOf = ({ salt }: Lattice, k = 0): number => (salt + k) * 7919 + 3;
-
-export const rolled: Dice = (l, cell) => {
-  const turn = hash(uint(cell.y.mul(l.n).add(cell.x).add(seedOf(l))))
-    .mul(TAU)
-    .toVar();
-  return f2(vec2(cos(turn), sin(turn)));
-};
 
 const wave = (at: F2, w: Wave, slope: Dice): F1 => {
   const p = f2((w.times > 1 ? at.mul(w.times).fract() : at).mul(w.n)).toVar();
