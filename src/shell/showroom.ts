@@ -1,13 +1,22 @@
-import { PerspectiveCamera, Vector3, type WebGPURenderer } from "three/webgpu";
-import { prepare, reveal, stock } from "#/battle/index.ts";
+import {
+  Group,
+  MathUtils,
+  PerspectiveCamera,
+  Vector3,
+  type Object3D,
+  type WebGPURenderer,
+} from "three/webgpu";
+import { dress, prepare, reveal, stock } from "#/battle/index.ts";
+import { Follow, crestOf, deckOf } from "#/camera/index.ts";
 import { Effects, plumes } from "#/effects/index.ts";
 import type { Fit } from "#/frames/index.ts";
-import { Actor } from "#/motion/index.ts";
+import { Actor, Helpers } from "#/motion/index.ts";
 import { createPipeline, type Quality, type ViewPipeline } from "#/render/index.ts";
 import type { SaveData } from "#/save/index.ts";
 import {
   BTN,
   NEUTRAL,
+  bySlot,
   createWorld,
   groundAt,
   packPad,
@@ -17,6 +26,7 @@ import {
 } from "#/sim/index.ts";
 import { LOOKS, createArena, release, type Arena } from "#/stage/index.ts";
 import type { Clear } from "#/menu/index.ts";
+import type { Showing } from "#/screens/index.ts";
 import { STAGES } from "#/tuning/index.ts";
 
 interface Spot {
@@ -32,6 +42,9 @@ const SPOTS: Record<string, Spot> = {
 const SIDE = 0.62;
 const FACING = SIDE + 0.5;
 const SLIM = 0.3;
+const LENS = 24;
+const CLOSE = 34;
+const SHOWN = 110;
 
 interface Place {
   index: number;
@@ -44,15 +57,22 @@ interface Place {
   stocked: boolean;
 }
 
+interface Cast {
+  show: Showing;
+  helpers: Helpers;
+}
+
 interface Model {
-  machine: number;
+  machine: number | null;
   world: World;
-  actor: Actor;
+  actors: readonly Actor[];
+  cast: Cast | null;
 }
 
 interface Want {
   stage: number;
   machine: number | null;
+  show: Showing | null;
 }
 
 export interface Vantage {
@@ -64,7 +84,11 @@ export interface Vantage {
 
 const FADE = 130;
 const rest = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-const discard = (m: Model | null): void => (m ? release(m.actor.rig.mesh, () => true) : undefined);
+const meshes = ({ actors, cast }: Model): Object3D[] =>
+  [...actors, ...(cast?.helpers.all ?? [])].map((a) => a.rig.mesh);
+const discard = (m: Model | null): void =>
+  m ? meshes(m).forEach((mesh) => release(mesh, () => true)) : undefined;
+const rosterOf = (w: World): string => w.fighters.map((f) => `${f.slot}:${f.machine}`).join();
 
 export class Showroom {
   private renderer: WebGPURenderer;
@@ -72,7 +96,8 @@ export class Showroom {
   private fit: Fit;
   private host: HTMLElement;
   readonly ready: Promise<void>;
-  private camera = new PerspectiveCamera(24, 1, 1, 5000);
+  private camera = new PerspectiveCamera(LENS, 1, 1, 5000);
+  private readonly follow = new Follow();
   private place: Place | null = null;
   private model: Model | null = null;
   private rehearsed: Model | null = null;
@@ -99,7 +124,7 @@ export class Showroom {
     this.save = save;
     this.fit = fit;
     this.host = host;
-    this.want = { stage, machine: null };
+    this.want = { stage, machine: null, show: null };
     host.classList.add("dim");
     this.ready = rest(0).then(() => this.move());
     this.work = this.settle();
@@ -122,7 +147,11 @@ export class Showroom {
   }
 
   show(machine: number | null): void {
-    this.ask({ machine });
+    this.ask({ machine, show: null });
+  }
+
+  perform(show: Showing): void {
+    this.ask({ machine: null, show });
   }
 
   grade(): void {
@@ -138,15 +167,20 @@ export class Showroom {
     try {
       await this.ready;
       while (!this.closed) {
-        const { stage, machine } = this.want;
+        const { stage } = this.want;
         if (stage !== this.stage) await this.move();
-        else if (machine !== this.machine) await this.swap();
+        else if (!this.stands) await this.swap();
         else if (this.save.settings.quality !== this.place!.quality) await this.tune();
         else break;
       }
     } finally {
       this.work = null;
     }
+  }
+
+  private get stands(): boolean {
+    const { machine, show } = this.want;
+    return machine === this.machine && show === (this.model?.cast?.show ?? null);
   }
 
   private light(on: boolean): void {
@@ -159,7 +193,6 @@ export class Showroom {
     const stage = STAGES[index]!;
     const spot = SPOTS[stage.id]!;
     const arena = createArena(this.renderer, stage, 2048);
-    arena.tighten(spot.x, spot.z, 34);
     return {
       index,
       home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z),
@@ -177,11 +210,11 @@ export class Showroom {
       this.light(false);
       await rest(FADE);
     }
-    const { stage, machine } = this.want;
+    const { stage } = this.want;
     if (stage !== this.stage && !this.closed) {
       this.raze();
       const place = (this.place = this.raise(stage));
-      this.put(machine === null ? null : this.pose(machine));
+      this.put(this.make());
       this.fill(innerWidth, innerHeight);
       await reveal(this.renderer, place.arena.scene, place.pipe);
       this.drop();
@@ -204,21 +237,31 @@ export class Showroom {
     );
   }
 
+  private make(): Model | null {
+    const { machine, show } = this.want;
+    return show ? this.cast(show) : machine === null ? null : this.pose(machine);
+  }
+
   private async swap(): Promise<void> {
-    const { machine } = this.want;
+    const { machine, show } = this.want;
     const {
       arena: { scene },
       pipe,
     } = this.place!;
-    const next = machine === null ? null : this.pose(machine);
-    if (next) {
-      const { mesh } = next.actor.rig;
+    const { model } = this;
+    if (show && model?.cast && rosterOf(model.world) === rosterOf(show.world)) {
+      model.cast.show = show;
+      model.world = show.world;
+      return;
+    }
+    const next = this.make();
+    for (const mesh of next ? meshes(next) : []) {
       scene.add(mesh);
       const work = prepare(mesh, [pipe]);
       scene.remove(mesh);
       await work;
     }
-    if (this.want.machine === machine) this.put(next);
+    if (this.want.machine === machine && this.want.show === show) this.put(next);
     else discard(next);
   }
 
@@ -230,6 +273,11 @@ export class Showroom {
     place.pipe.dispose();
     Object.assign(place, { quality, pipe });
     if (!place.stocked) this.stock(place);
+  }
+
+  private shade(): void {
+    const { arena, spot } = this.place!;
+    arena.tighten(spot.x, spot.z, CLOSE);
   }
 
   private pose(machine: number): Model {
@@ -249,7 +297,16 @@ export class Showroom {
     Object.assign(g, { x: x + 160 * Math.sin(yaw), z: z + 160 * Math.cos(yaw) });
     const actor = new Actor(0, f);
     for (let i = 0; i < 40; i++) actor.motion.tick(world, f);
-    return { machine, world, actor };
+    return { machine, world, actors: [actor], cast: null };
+  }
+
+  private cast(show: Showing): Model {
+    const { world } = show;
+    const actors = world.fighters.map((f) => new Actor(f.slot, f));
+    const helpers = new Helpers(new Group(), world);
+    for (const a of actors) dress(a, bySlot(world, a.slot)!.team === 0, world.stage.id);
+    helpers.each((a, team) => dress(a, team === 0, world.stage.id));
+    return { machine: null, world, actors, cast: { show, helpers } };
   }
 
   private put(next: Model | null): void {
@@ -258,14 +315,17 @@ export class Showroom {
       effects,
     } = this.place!;
     if (this.model) {
-      scene.remove(this.model.actor.rig.mesh);
+      scene.remove(...meshes(this.model));
       if (this.rehearsed) discard(this.model);
       else this.rehearsed = this.model;
     }
-    if (next) scene.add(next.actor.rig.mesh);
+    if (next) scene.add(...meshes(next));
     this.model = next;
     this.clock = 0;
+    this.key = "";
     effects.clear();
+    if (next?.cast) effects.face(0);
+    else this.shade();
   }
 
   private drop(): void {
@@ -317,6 +377,61 @@ export class Showroom {
     c.style.cssText = `left:0;width:${w}px;height:${h}px`;
   }
 
+  private act({ world, actors }: Model, { show, helpers }: Cast): void {
+    const { effects, stocked } = this.place!;
+    const { follow } = this;
+    if (show.tick()) {
+      for (const a of actors) a.snap(bySlot(world, a.slot)!);
+      helpers.clear();
+      effects.clear();
+      follow.reset();
+    }
+    const all = helpers.follow(world);
+    const other = (slot: number): Actor["motion"] | undefined =>
+      actors.find((q) => q.slot === slot)?.motion;
+    for (const a of actors) a.tick(all, bySlot(world, a.slot)!, other);
+    helpers.tick(all, other, () => "whole");
+    if (stocked) effects.tick(all, [...actors, ...helpers.out]);
+    const [own] = actors as readonly [Actor];
+    const me = bySlot(world, own.slot)!;
+    follow.crest = crestOf(own.rig.model);
+    follow.deck = deckOf(own.rig.model);
+    follow.lay = own.motion.p.sink;
+    follow.tick(
+      world.stage,
+      me,
+      bySlot(world, me.target),
+      effects.shakes,
+      undefined,
+      bySlot(world, me.grippedBy),
+      own.at,
+    );
+  }
+
+  private film({ world, actors }: Model, { helpers }: Cast, w: number, h: number): void {
+    const { arena, effects, stocked } = this.place!;
+    const { camera, follow, bank } = this;
+    const alpha = bank / (1000 / 60);
+    const { left, bottom } = this.clear ?? { left: 0, bottom: h };
+    const [own] = actors as readonly [Actor];
+    const mark = actors.find((a) => a.slot === bySlot(world, own.slot)!.target) ?? own;
+    for (const a of actors) a.place(world, bySlot(world, a.slot)!, alpha);
+    helpers.frame(world, alpha);
+    follow.frame(alpha, own.at, world.stage, (w - left) / bottom);
+    camera.position.copy(follow.camera.position);
+    camera.quaternion.copy(follow.camera.quaternion);
+    const half = Math.tan(MathUtils.degToRad(follow.camera.fov / 2)) * (h / bottom);
+    camera.fov = MathUtils.radToDeg(Math.atan(half)) * 2;
+    camera.aspect = w / h;
+    camera.setViewOffset(w, h, -left / 2, (h - bottom) / 2, w, h);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    const mid = own.at.clone().add(mark.at).multiplyScalar(0.5);
+    arena.aim(mid.x, mid.y, mid.z, SHOWN);
+    if (stocked)
+      effects.frame(helpers.join(world), [...actors, ...helpers.out], alpha, camera.position);
+  }
+
   frame(now: number): void {
     if (!this.lit || !this.place) return;
     const w = innerWidth;
@@ -326,11 +441,12 @@ export class Showroom {
     const key = `${w}x${h}x${shift}x${rise}`;
     if (key !== this.key) {
       this.key = key;
+      this.camera.fov = LENS;
       this.camera.aspect = w / h;
       this.camera.setViewOffset(w, h, -w * shift, h * rise, w, h);
       this.camera.updateProjectionMatrix();
     }
-    const { index, home, spot, effects, pipe, stocked } = this.place;
+    const { effects, pipe, stocked } = this.place;
     const { model } = this;
     const gap = Math.min(80, this.last ? now - this.last : 16);
     this.last = now;
@@ -340,26 +456,37 @@ export class Showroom {
       this.bank -= 1000 / 60;
       this.turn += 0.0011;
       if (!model) continue;
-      const { world, actor } = model;
+      if (model.cast) {
+        this.act(model, model.cast);
+        continue;
+      }
+      const { world, actors } = model;
       this.clock++;
       const beat = this.clock % 420;
       const pad = beat === 170 && stocked ? packPad({ x: 0, y: 0, btn: BTN.shot }) : NEUTRAL;
       stepWorld(world, [pad, NEUTRAL, NEUTRAL, NEUTRAL]);
-      actor.tick(world, world.fighters[0]!);
-      if (stocked) effects.tick(world, [actor]);
+      actors[0]!.tick(world, world.fighters[0]!);
+      if (stocked) effects.tick(world, actors);
     }
+    if (model?.cast) this.film(model, model.cast, w, h);
+    else this.pan(near);
+    pipe.hurt.value = 0;
+    pipe.render();
+  }
+
+  private pan(near: number): void {
+    const { index, home, spot, effects, stocked } = this.place!;
+    const { camera, model } = this;
     const alpha = this.bank / (1000 / 60);
     const f = model?.world.fighters[0];
-    if (f) model!.actor.place(model!.world, f, alpha);
+    if (f) model!.actors[0]!.place(model!.world, f, alpha);
     const { x, y, z } = f ?? home;
     const a = spot.yaw + SIDE + Math.sin(this.turn) * 0.42;
     const at = new Vector3(x + Math.sin(a) * near, 0, z + Math.cos(a) * near);
     at.y = Math.max(y + 7.2, surfaceAt(STAGES[index]!, at.x, at.z) + 3);
-    this.camera.position.copy(at);
-    this.camera.lookAt(new Vector3(x, y + 9.4, z));
-    this.camera.updateMatrixWorld(true);
-    if (model && stocked) effects.frame(model.world, [model.actor], alpha, this.camera.position);
-    pipe.hurt.value = 0;
-    pipe.render();
+    camera.position.copy(at);
+    camera.lookAt(new Vector3(x, y + 9.4, z));
+    camera.updateMatrixWorld(true);
+    if (model && stocked) effects.frame(model.world, model.actors, alpha, camera.position);
   }
 }

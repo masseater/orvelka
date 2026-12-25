@@ -2,7 +2,7 @@ import { esc } from "#/html.ts";
 import { icon } from "#/lettering/index.ts";
 import type { Page, Row } from "#/menu/index.ts";
 import { EVERY, type MatchConfig } from "#/sortie/index.ts";
-import { DRILLS, HOW, type Beat } from "#/training/index.ts";
+import { DRILLS, HOW, Showing, type Beat } from "#/training/index.ts";
 import type { BurstId } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import { keyOf, type App } from "./app.ts";
@@ -42,8 +42,12 @@ export const practice = (id: string): MatchConfig => {
   };
 };
 
-const beatHtml = (name: (a: NonNullable<Beat["keys"]>[number]) => string, b: Beat): string =>
-  `<li>${b.when ? `<b class="flat">${esc(b.when)}</b>` : ""}${[
+const beatHtml = (
+  name: (a: NonNullable<Beat["keys"]>[number]) => string,
+  b: Beat,
+  lit = false,
+): string =>
+  `<li${lit ? ' class="on"' : ""}>${b.when ? `<b class="flat">${esc(b.when)}</b>` : ""}${[
     ...(b.stick ? [stickHtml(b.stick)] : []),
     ...(b.keys ?? []).map((a) => `<kbd>${esc(name(a))}</kbd>`),
   ].join('<i class="fig">+</i>')}${
@@ -55,46 +59,57 @@ export const nextDrill = (app: App): string =>
 
 const DEEP = Math.ceil(DRILLS.length / 2);
 
-export const drills = (app: App): Page => ({
-  id: "drills",
-  make: () => {
-    const { lessons } = app.save;
-    return {
-      title: SAYS.title,
-      rows: DRILLS.map((d) => ({
-        id: d.id,
-        label: d.name,
-        act: () => app.play(practice(d.id)),
-        focus: () => app.show(d.slots[0]!),
-      })),
-      first: nextDrill(app),
-      lines: () =>
-        Array.from({ length: DEEP }, (_, i) =>
-          DRILLS.filter((_d, k) => k % DEEP === i).map((d) => d.id),
-        ),
-      enter: () => {
-        app.pose("home");
-        app.stand(practice(DRILLS[0]!.id).setup.stage);
-      },
-      live: () => app.devices.last() ?? "",
-      view: {
-        name: "practice",
-        html: () => {
-          const at = DRILLS.find((d) => d.id === app.menu.row?.id);
-          return `<div class="slope lean"><i class="wall" data-edge></i>
-<ul style="--deep:${DEEP}">${DRILLS.map(
-            (d) =>
-              `<li data-id="${d.id}"><b class="flat">${esc(d.name)}</b>${lessons[d.id] ? icon("done") : ""}</li>`,
-          ).join("")}</ul>${
-            at
-              ? `<ol data-now="${at.id}">${at.goal.map((b) => beatHtml(keyOf(app), b)).join("")}</ol>`
-              : ""
-          }</div>${titleHtml(SAYS.title)}<p class="fig score">${DRILLS.filter((d) => lessons[d.id]).length}/${DRILLS.length}</p>`;
+export const drills = (app: App): Page => {
+  let shown = "";
+  let showing: Showing | null = null;
+  const perform = (id: string): void => {
+    if (id === shown) return;
+    shown = id;
+    showing = new Showing(id);
+    app.perform(showing);
+  };
+  return {
+    id: "drills",
+    make: () => {
+      const { lessons } = app.save;
+      return {
+        title: SAYS.title,
+        rows: DRILLS.map((d) => ({
+          id: d.id,
+          label: d.name,
+          act: () => app.play(practice(d.id)),
+          focus: () => perform(d.id),
+        })),
+        first: nextDrill(app),
+        lines: () =>
+          Array.from({ length: DEEP }, (_, i) =>
+            DRILLS.filter((_d, k) => k % DEEP === i).map((d) => d.id),
+          ),
+        enter: () => {
+          shown = "";
+          app.pose("home");
+          app.stand(practice(DRILLS[0]!.id).setup.stage);
         },
-      },
-    };
-  },
-});
+        live: () => `${app.devices.last() ?? ""}${showing?.lit ?? 0}`,
+        view: {
+          name: "practice",
+          html: () => {
+            const at = DRILLS.find((d) => d.id === app.menu.row?.id);
+            return `<div class="slope lean"><i class="wall" data-edge></i>
+<ul style="--deep:${DEEP}">${DRILLS.map(
+              (d) =>
+                `<li data-id="${d.id}"><b class="flat">${esc(d.name)}</b>${lessons[d.id] ? icon("done") : ""}</li>`,
+            ).join("")}</ul>${
+              at
+                ? `<ol data-now="${at.id}">${at.goal.map((b, i) => beatHtml(keyOf(app), b, i < (showing?.lit ?? 0))).join("")}</ol>`
+                : ""
+            }</div>${titleHtml(SAYS.title)}<p class="fig score">${DRILLS.filter((d) => lessons[d.id]).length}/${DRILLS.length}</p>`;
+          },
+        },
+      };
+    },
+  };
+};
 
 export function drilled(app: App, id: string): Page {
   const at = DRILLS.findIndex((d) => d.id === id);

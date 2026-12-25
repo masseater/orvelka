@@ -23,11 +23,11 @@ import {
 import { Training } from "#/training/index.ts";
 import { CARDS, MACHINES, STAGES } from "#/tuning/index.ts";
 import { techOf } from "#/techniques.ts";
-import type { App, Desk } from "./app.ts";
+import type { App, Desk, Showing } from "./app.ts";
 import { measured } from "./bench.ts";
 import { fallsOf } from "./board.ts";
 import { commandsHtml } from "./commands.ts";
-import { drilled } from "./drills.ts";
+import { drilled, drills } from "./drills.ts";
 import { guidePages } from "./guide-pages.ts";
 import { home } from "./home.ts";
 import { onlineMatch } from "./live.ts";
@@ -139,6 +139,7 @@ class Stage implements App {
   picked = "";
   stood = NaN;
   shown = NaN;
+  performed: Showing | null = null;
 
   constructor(shows: (cfg: MatchConfig) => Outcome, random: () => number) {
     this.shows = shows;
@@ -191,6 +192,9 @@ class Stage implements App {
   show(m: number): void {
     expect(m === ANY || MACHINES[m]).toBeTruthy();
     this.shown = m;
+  }
+  perform(show: Showing): void {
+    this.performed = show;
   }
   stand(k: number): void {
     expect(k === ANY || STAGES[k]).toBeTruthy();
@@ -770,6 +774,34 @@ const opened = (kind: Kind, form: Partial<Form> = {}): Stage => {
   return s;
 };
 const crew = (cfg: MatchConfig): number[] => cfg.setup.slots.flatMap((x) => (x ? [x.machine] : []));
+
+describe("レッスンの一覧", () => {
+  it("合わせたレッスンを背景で実演し、キーの絵を実演に合わせて光らせる", () => {
+    const s = new Stage(shows, () => 0.5);
+    s.menu.put([drills(s)]);
+    const first = s.performed!;
+    s.menu.refresh();
+    expect(s.performed).toBe(first);
+    s.menu.refresh("shoot");
+    expect(s.performed).not.toBe(first);
+    const lit = (): number =>
+      s.menu.spec!.view!.html().split("<ol")[1]!.split('class="on"').length - 1;
+    expect(lit()).toBe(0);
+    const still = s.menu.spec!.live!();
+    for (let i = 0; i < 60 && s.menu.spec!.live!() === still; i++) s.performed!.tick();
+    expect(s.menu.spec!.live!()).not.toBe(still);
+    expect(lit()).toBe(1);
+  });
+  it("試合から戻ると、選んでいたレッスンの実演を初めから出し直す", () => {
+    const s = new Stage(shows, () => 0.5);
+    const list = { page: drills(s), at: "shoot" };
+    s.menu.put([list]);
+    const first = s.performed!;
+    s.menu.put([list]);
+    expect(s.menu.row!.id).toBe("shoot");
+    expect(s.performed).not.toBe(first);
+  });
+});
 
 describe("戦力の帯", () => {
   it("2機が交互に落ちたとき、何回目で戦力が尽きるかと、最後に足りない分を出す", () => {

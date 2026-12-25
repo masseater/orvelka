@@ -1,4 +1,4 @@
-import type { Scene } from "three/webgpu";
+import type { Object3D } from "three/webgpu";
 import { muzzle, type Assist, type Shot, type World } from "#/sim/index.ts";
 import { CARDS, MACHINES, SYSTEM, isMelee, unitsOf } from "#/tuning/index.ts";
 import { Actor } from "./actor.ts";
@@ -32,7 +32,7 @@ const bodiesOf = (machine: number, unit: string): number =>
 export class Helpers {
   private readonly list: Helper[] = [];
 
-  constructor(scene: Scene, w: World) {
+  constructor(scene: Object3D, w: World) {
     for (const f of w.fighters)
       for (const unit of unitsOf(f.machine)) {
         const machine = MACHINES.findIndex((m) => m.id === unit);

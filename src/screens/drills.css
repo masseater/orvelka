@@ -37,10 +37,10 @@
 .practice ul {
   top: 1.4rem;
   display: grid;
-  grid-template-rows: repeat(var(--deep), 0.74rem);
+  grid-template-rows: repeat(var(--deep), 0.55rem);
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  gap: 0.11rem 0.14rem;
+  gap: 0.1rem 0.14rem;
 }
 .practice li {
   display: flex;
@@ -83,6 +83,12 @@
 }
 .practice ol b {
   font-size: 0.32rem;
+}
+.practice ol .on {
+  color: var(--volley);
+}
+.practice ol .on :is(kbd, .held) {
+  background: var(--volley);
 }
 .practice ol .fig {
   font-size: 0.44rem;

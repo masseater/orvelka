@@ -1,4 +1,4 @@
-export { keyOf, many, type App, type Desk, type Pose } from "./app.ts";
+export { keyOf, many, type App, type Desk, type Pose, type Showing } from "./app.ts";
 export { measured } from "./bench.ts";
 export { cardHtml } from "./card.ts";
 export { clearing } from "./closing.ts";

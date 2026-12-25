@@ -50,6 +50,7 @@ import {
   type App,
   type Desk,
   type Pose,
+  type Showing,
 } from "#/screens/index.ts";
 import {
   sortie,
@@ -210,6 +211,7 @@ export class Shell implements App {
   private moving = 0;
   private calling = 0;
   wanted = ANY;
+  private staged: Showing | null = null;
   private canvas: CanvasTarget;
   private readonly q: URLSearchParams;
 
@@ -402,8 +404,31 @@ export class Shell implements App {
     return this.opening.own;
   }
 
+  perform(show: Showing): void {
+    this.wanted = ANY;
+    this.staged = show;
+    if (!this.room) return;
+    clearTimeout(this.calling);
+    const raise = (): void => {
+      if (this.staged === show) this.room?.perform(show);
+    };
+    const absent = crew(show.world.fighters.map((f) => f.machine)).filter(
+      (m) => !this.foundry.has(m),
+    );
+    if (!absent.length) return raise();
+    this.calling = window.setTimeout(
+      () =>
+        void Promise.all(absent.map((m) => this.foundry.make(m))).then(raise, (e: unknown) => {
+          console.warn(e);
+          this.menu.say(SAYS.absent);
+        }),
+      SETTLE,
+    );
+  }
+
   show(machine: number): void {
     this.wanted = machine;
+    this.staged = null;
     if (!this.room) return;
     clearTimeout(this.calling);
     if (machine === ANY) return this.room.show(null);
