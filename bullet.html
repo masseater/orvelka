@@ -1,0 +1,1861 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>メインの弾速の調整</title>
+    <link rel="icon" href="data:," />
+    <script type="application/json" id="packed">
+      ["__PACKED__"]
+    </script>
+    <script>
+      (() => {
+        const packed = new Set(JSON.parse(document.getElementById("packed").textContent));
+        const plain = globalThis.fetch;
+        globalThis.fetch = async (from, how) => {
+          const url = new URL(from instanceof Request ? from.url : from, document.baseURI);
+          const name = decodeURIComponent(url.pathname.split("/").at(-1));
+          if (!packed.has(name)) return plain(from, how);
+          const got = await plain(`${url.origin}${url.pathname}.txt`, how);
+          return got.ok ? new Response(Uint8Array.fromBase64(await got.text())) : got;
+        };
+        const troubles = (globalThis.troubles = []);
+        const shout = console.error;
+        console.error = (...all) => {
+          troubles.push(all.map((one) => String(one?.stack ?? one)).join(" "));
+          shout(...all);
+        };
+        addEventListener("error", (e) => troubles.push(String(e.error?.stack ?? e.message)));
+        addEventListener("unhandledrejection", (e) =>
+          troubles.push(String(e.reason?.stack ?? e.reason)),
+        );
+      })();
+    </script>
+    <style>
+      :root {
+        --back: #22242a;
+        --text: #ecebe6;
+        --main: #e9a21b;
+        --sub: #56c3d8;
+        --sink: 26%;
+        --deep: color-mix(in oklab, var(--back), black var(--sink));
+        --dim: color-mix(in oklab, var(--text), var(--back) 34%);
+        --line: color-mix(in oklab, var(--text), var(--back) 74%);
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+        margin: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background: var(--back);
+        color: var(--text);
+        word-break: auto-phrase;
+        font: 500 15px/1.5
+          var(
+            --font,
+            "Hiragino Sans",
+            "Hiragino Kaku Gothic ProN",
+            "Yu Gothic UI",
+            "Noto Sans JP",
+            sans-serif
+          );
+      }
+      main {
+        height: 100dvh;
+        display: grid;
+        grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(360px, 38vw, 500px);
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        min-height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: transparent;
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--text);
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      button[aria-pressed="true"] {
+        background: var(--text);
+        border-color: var(--text);
+        color: var(--back);
+      }
+      :focus-visible {
+        outline: 2px solid var(--main);
+        outline-offset: 2px;
+      }
+      select {
+        min-height: 44px;
+        padding: 0 10px;
+        border: 1px solid var(--line);
+        border-radius: 3px;
+        background: var(--deep);
+      }
+
+      #view {
+        position: relative;
+        overflow: hidden;
+        background: var(--deep);
+        outline: none;
+        touch-action: manipulation;
+      }
+      #stage {
+        position: absolute;
+        inset: 0;
+      }
+      #stage canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+      #boot {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: grid;
+        place-content: center;
+        padding: 24px;
+        background: var(--back);
+        font-weight: 700;
+      }
+      #meter,
+      #deck button,
+      #pace button {
+        background: color-mix(in oklab, var(--back), transparent 14%);
+      }
+      #meter {
+        position: absolute;
+        left: 20px;
+        top: 16px;
+        padding: 10px 16px 10px 14px;
+        font-size: 14px;
+        line-height: 1.35;
+        font-variant-numeric: tabular-nums;
+      }
+      #meter:empty {
+        display: none;
+      }
+      #meter b {
+        font-size: 34px;
+        line-height: 1.1;
+        color: var(--main);
+      }
+      #meter div + div b {
+        color: var(--sub);
+      }
+      #pace {
+        position: absolute;
+        right: 16px;
+        top: 16px;
+        display: flex;
+        gap: 3px;
+      }
+      #pace button,
+      #deck button {
+        border-color: transparent;
+      }
+      #pace button {
+        min-height: 36px;
+        padding: 0 10px;
+        font-size: 14px;
+      }
+      #pace button[aria-pressed="true"],
+      #scenes button[aria-pressed="true"],
+      #deck button.down {
+        background: var(--main);
+        color: var(--back);
+      }
+      #deck {
+        position: absolute;
+        inset: auto 0 0 0;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px 16px;
+      }
+      #scenes {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        gap: 6px;
+        justify-content: center;
+      }
+      #lever,
+      #keys {
+        display: grid;
+        flex: none;
+        gap: 3px;
+      }
+      #lever {
+        grid-template: ". up ." 44px "left down right" 44px / 44px 44px 44px;
+      }
+      #keys {
+        grid-auto-flow: column;
+        grid-template-rows: repeat(3, 44px);
+        align-content: end;
+      }
+      #lever button {
+        padding: 0;
+      }
+      #lever button,
+      #keys button {
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      kbd {
+        display: none;
+        margin-right: 5px;
+        font: inherit;
+        font-size: 12px;
+        opacity: 0.7;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        #lever button {
+          line-height: 1.15;
+          font-size: 13px;
+        }
+        #lever kbd {
+          display: block;
+          margin: 0;
+        }
+        #keys kbd {
+          display: inline;
+        }
+      }
+
+      aside {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        border-left: 1px solid var(--deep);
+      }
+      header {
+        display: grid;
+        grid-template: "title target" auto "groups groups" auto / minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 4px 16px;
+        padding: 14px 20px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      h1 {
+        grid-area: title;
+        padding-bottom: 6px;
+        font-size: 17px;
+        line-height: 1.35;
+      }
+      #target {
+        grid-area: target;
+        max-width: 11em;
+      }
+      #groups {
+        grid-area: groups;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 18px;
+      }
+      #groups button {
+        padding: 0 4px;
+        border: 0;
+        border-bottom: 3px solid transparent;
+        border-radius: 0;
+        color: var(--dim);
+        white-space: nowrap;
+      }
+      #groups button[aria-current="true"] {
+        border-color: var(--main);
+        color: var(--text);
+        font-weight: 700;
+      }
+      #groups .moved::after {
+        content: "";
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        margin: 0 0 8px 3px;
+        border-radius: 50%;
+        background: var(--main);
+      }
+      #body {
+        display: grid;
+        align-content: start;
+        gap: 16px;
+        padding: 14px 20px 20px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--line) transparent;
+      }
+      #versus {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+      }
+      #versus button {
+        min-height: 38px;
+        padding: 0 9px;
+        font-size: 14px;
+      }
+      #versus .compare {
+        margin-left: auto;
+      }
+      #versus .compare[aria-pressed="true"] {
+        background: var(--sub);
+        border-color: var(--sub);
+      }
+
+      figure svg {
+        display: block;
+        width: 100%;
+        overflow: hidden;
+        background: var(--deep);
+        touch-action: pan-y;
+      }
+      #chart svg {
+        height: 190px;
+      }
+      #map svg {
+        height: 216px;
+        cursor: pointer;
+      }
+      figcaption {
+        min-height: 2.8em;
+        margin-top: 6px;
+        font-size: 13px;
+        line-height: 1.4;
+        color: var(--dim);
+      }
+      svg text {
+        fill: var(--dim);
+        font-size: 13px;
+        pointer-events: none;
+      }
+      svg text.name {
+        fill: var(--text);
+        stroke: var(--deep);
+        stroke-width: 4px;
+        stroke-linejoin: round;
+        paint-order: stroke;
+      }
+      svg .grid {
+        fill: none;
+        stroke: var(--line);
+        opacity: 0.6;
+      }
+      svg .guide {
+        stroke: var(--dim);
+      }
+      svg .now {
+        fill: none;
+        stroke: var(--main);
+        stroke-width: 3;
+        stroke-linejoin: round;
+      }
+      svg .now.sub {
+        stroke: var(--sub);
+      }
+      svg .now.dash {
+        stroke-dasharray: 7 5;
+      }
+      svg .was {
+        fill: none;
+        stroke: var(--text);
+        stroke-width: 1.5;
+        opacity: 0.7;
+      }
+      svg .was.dash {
+        stroke-dasharray: 3 4;
+      }
+      svg .hit {
+        fill: transparent;
+        touch-action: none;
+      }
+      svg .grip.x {
+        cursor: ew-resize;
+      }
+      svg .grip.y {
+        cursor: ns-resize;
+      }
+      svg .grip .dot {
+        fill: var(--back);
+        stroke: var(--text);
+        stroke-width: 3;
+      }
+      svg .grip:hover .dot,
+      svg .grip.held .dot {
+        fill: var(--main);
+      }
+      #map .other {
+        fill: var(--dim);
+      }
+      #map text.other {
+        stroke: var(--deep);
+        stroke-width: 3px;
+        paint-order: stroke;
+      }
+      #map .mark {
+        fill: var(--sub);
+      }
+      #map .me {
+        fill: var(--main);
+        stroke: var(--back);
+        stroke-width: 2;
+        cursor: grab;
+        touch-action: none;
+      }
+
+      #knobs {
+        container-type: inline-size;
+      }
+      #knobs section,
+      .rows {
+        display: grid;
+        gap: 10px;
+      }
+      h2 {
+        padding: 8px 0 4px;
+        border-bottom: 1px solid var(--line);
+        font-size: 15px;
+      }
+      h2.own {
+        color: var(--main);
+      }
+      .knob {
+        display: grid;
+        grid-template: "name bar num" auto "help bar num" auto / minmax(9.4em, 11.4em) minmax(
+            0,
+            1fr
+          ) auto;
+        align-items: center;
+        column-gap: 12px;
+      }
+      .knob label {
+        grid-area: name;
+        font-weight: 600;
+        line-height: 1.35;
+      }
+      .knob p {
+        grid-area: help;
+        font-size: 13px;
+        line-height: 1.35;
+        color: var(--dim);
+      }
+      .knob p:empty {
+        display: none;
+      }
+      .knob:has(p:empty) label {
+        grid-row-end: help;
+      }
+      .num {
+        grid-area: num;
+        display: flex;
+        align-items: baseline;
+        gap: 5px;
+      }
+      .num input {
+        width: 3.6em;
+        height: 36px;
+        padding: 0 6px;
+        border: 1px solid transparent;
+        border-radius: 3px;
+        background: var(--deep);
+        font-size: 17px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        appearance: textfield;
+      }
+      .num input::-webkit-inner-spin-button {
+        appearance: none;
+      }
+      .num i {
+        width: var(--unit);
+        font-style: normal;
+        font-size: 13px;
+        white-space: nowrap;
+        color: var(--dim);
+      }
+      .moved .num input {
+        color: var(--main);
+      }
+      @container (max-width: 380px) {
+        .knob {
+          grid-template: "name num" auto "help num" auto "bar bar" auto / minmax(0, 1fr) auto;
+        }
+      }
+      input[type="range"] {
+        --track:
+          linear-gradient(var(--text), var(--text)) var(--was) 50% / 2px 100% no-repeat,
+          linear-gradient(to right, var(--main) var(--at), var(--line) var(--at));
+        grid-area: bar;
+        width: 100%;
+        height: 36px;
+        appearance: none;
+        background: transparent;
+        cursor: pointer;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        height: 6px;
+        background: var(--track);
+      }
+      input[type="range"]::-moz-range-track {
+        height: 6px;
+        background: var(--track);
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        width: 14px;
+        height: 26px;
+        margin-top: -10px;
+        appearance: none;
+        border-radius: 2px;
+        background: var(--text);
+      }
+      input[type="range"]::-moz-range-thumb {
+        width: 14px;
+        height: 26px;
+        border: 0;
+        border-radius: 2px;
+        background: var(--text);
+      }
+      .comparing #knobs {
+        opacity: 0.55;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      th,
+      td {
+        padding: 6px 0 6px 10px;
+        border-bottom: 1px solid var(--line);
+        font-weight: 500;
+        text-align: right;
+      }
+      tbody th {
+        padding-left: 0;
+        text-align: left;
+      }
+      thead th {
+        font-size: 13px;
+        color: var(--dim);
+      }
+      td {
+        white-space: nowrap;
+      }
+      td i {
+        font-style: normal;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      td.is {
+        font-weight: 700;
+      }
+      td.old {
+        color: var(--dim);
+      }
+      tr.moved td.is {
+        color: var(--main);
+      }
+      td.strip {
+        width: 104px;
+      }
+      .strip div {
+        position: relative;
+        height: 14px;
+        margin: 0 6px;
+        background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat;
+      }
+      .strip span {
+        position: absolute;
+        top: 1px;
+        width: 4px;
+        height: 12px;
+        margin-left: -2px;
+        background: var(--dim);
+        opacity: 0.55;
+      }
+      .strip .me {
+        top: -1px;
+        width: 5px;
+        height: 16px;
+        background: var(--main);
+        opacity: 1;
+      }
+      summary {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        color: var(--dim);
+        cursor: pointer;
+      }
+
+      footer {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 8px;
+        padding: 12px 20px 16px;
+        border-top: 1px solid var(--line);
+      }
+      footer p {
+        grid-column: 1 / -1;
+        font-size: 14px;
+        color: var(--sub);
+      }
+      footer p:empty {
+        display: none;
+      }
+      footer textarea {
+        width: 100%;
+        height: 72px;
+        margin-top: 6px;
+        border: 1px solid var(--line);
+        background: var(--deep);
+        color: var(--text);
+        font: 13px/1.4 monospace;
+      }
+      #decide {
+        border-color: var(--main);
+        background: var(--main);
+        color: var(--back);
+        font-weight: 700;
+      }
+
+      .still #stage,
+      .still #meter,
+      .still #pace,
+      .still #deck,
+      .still #boot {
+        display: none;
+      }
+      .still #view {
+        display: grid;
+        align-content: start;
+        gap: 20px;
+        padding: 20px;
+        overflow-y: auto;
+        background: var(--back);
+      }
+      .still #chart svg {
+        height: 44dvh;
+      }
+
+      @media (max-width: 1240px) or (max-height: 760px) {
+        #chart svg {
+          height: 168px;
+        }
+        #map svg {
+          height: 200px;
+        }
+        #body {
+          gap: 12px;
+        }
+        #knobs section,
+        .rows {
+          gap: 6px;
+        }
+      }
+      @media (max-width: 820px) {
+        main {
+          grid-template: 44dvh minmax(0, 1fr) / minmax(0, 1fr);
+        }
+        aside {
+          border-left: 0;
+        }
+        header {
+          padding: 8px 16px 0;
+        }
+        h1 {
+          font-size: 15px;
+        }
+        #groups,
+        #scenes {
+          flex-wrap: nowrap;
+          overflow-x: auto;
+          scrollbar-width: none;
+        }
+        #body {
+          padding: 12px 16px 16px;
+        }
+        .still #view {
+          gap: 12px;
+          padding: 12px 16px;
+        }
+        .still #chart svg {
+          height: calc(44dvh - 72px);
+        }
+        #meter {
+          left: 10px;
+          top: 10px;
+          padding: 6px 12px;
+          font-size: 13px;
+        }
+        #meter b {
+          font-size: 24px;
+        }
+        #pace {
+          right: 8px;
+          top: 8px;
+        }
+        #deck {
+          padding: 8px;
+        }
+        #scenes {
+          position: absolute;
+          inset: auto 0 8px 0;
+          justify-content: flex-start;
+          padding: 0 8px;
+        }
+        #scenes button {
+          flex: none;
+          min-height: 38px;
+          font-size: 14px;
+        }
+        #lever,
+        #keys {
+          margin-bottom: 46px;
+        }
+        #versus .compare {
+          margin-left: 0;
+        }
+        td.strip {
+          width: 72px;
+        }
+        footer {
+          padding: 10px 16px 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section id="view" tabindex="-1" aria-label="動く実物">
+        <div id="stage"></div>
+        <div id="meter"></div>
+        <div id="pace" role="group" aria-label="再生の速さ"></div>
+        <div id="deck">
+          <div id="lever"></div>
+          <div id="scenes" role="group" aria-label="動かし方"></div>
+          <div id="keys"></div>
+        </div>
+        <p id="boot" role="status">読み込み中</p>
+      </section>
+      <aside>
+        <header>
+          <h1></h1>
+          <select id="target" aria-label="調整する対象"></select>
+          <div id="groups"></div>
+        </header>
+        <div id="body">
+          <div id="versus" role="group" aria-label="見比べる"></div>
+          <figure id="map"><svg role="img" aria-label="値を並べた地図"></svg></figure>
+          <figure id="chart">
+            <svg role="img" aria-label="測った結果のグラフ"></svg>
+            <figcaption></figcaption>
+          </figure>
+          <div id="knobs"></div>
+          <table id="facts"></table>
+        </div>
+        <footer>
+          <p id="said" role="status"></p>
+          <button type="button" id="copy">値をコピー</button>
+          <button type="button" id="decide">この値に決める</button>
+        </footer>
+      </aside>
+    </main>
+    <script type="module">
+      import tuner from "/src/bullet/index.ts";
+
+      const { title, theme = {}, everyone = "全員", keys = [], targets, groups } = tuner;
+      const $ = (query, from = document) => from.querySelector(query);
+      const esc = (text) => String(text).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+      const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+      const close = (a, b) => Math.abs(a - b) <= Math.abs(b) * 1e-6 + 1e-9;
+      const same = (v) => v;
+      const host = globalThis.claude;
+      const abilities = { db: host?.use?.("db"), comments: host?.use?.("comments") };
+
+      const knobs = groups.flatMap((g) => g.knobs);
+      const knobOf = Object.fromEntries(knobs.map((k) => [k.id, k]));
+      const targetOf = Object.fromEntries(targets.map((t) => [t.id, t]));
+      const keyOf = (k, t) => (k.own ? `${k.id}@${t.id}` : k.id);
+      const slots = knobs.flatMap((k) =>
+        (k.own ? targets : [targets[0]]).map((t) => [keyOf(k, t), k, t]),
+      );
+      const shipped = Object.fromEntries(slots.map(([key, k, t]) => [key, k.get(t.id)]));
+      const write = (values) => slots.forEach(([key, k, t]) => k.set(values[key], t.id));
+      const rawOf = (k, t, values) =>
+        values[keyOf(k, t)] ?? (t.of ? rawOf(k, targetOf[t.of], values) : undefined);
+      const shown = (k, t, values) => (k.to ?? same)(rawOf(k, t, values), t.id);
+      const hidden = (k, t, v) => (k.from ?? same)(v, t.id);
+      const snap = (k, v) => clamp(k.min + Math.round((v - k.min) / k.step) * k.step, k.min, k.max);
+      const print = (k, v) => v.toFixed((String(k.step).split(".")[1] ?? "").length);
+
+      let mine = { ...shipped };
+      let target = targets[0];
+      let group = groups[0];
+      let scene = "";
+      let comparing = false;
+      let sliding = "";
+      const past = [];
+      const now = () => (comparing ? shipped : mine);
+      const movedKeys = () => slots.filter(([key]) => mine[key] !== shipped[key]);
+
+      const STORE = `tuning-page:${title}`;
+      const packUp = () => ({
+        moves: movedKeys().map(([key]) => [key, mine[key], shipped[key] ?? null]),
+        target: target.id,
+        group: group.id,
+      });
+      const unpack = (had) => {
+        for (const [key, v, was] of had?.moves ?? [])
+          if (key in shipped && (shipped[key] ?? null) === was) mine[key] = v ?? undefined;
+        target = targetOf[had?.target] ?? target;
+        group = groups.find((g) => g.id === had?.group) ?? group;
+      };
+      const stored = () => {
+        try {
+          return JSON.parse(localStorage.getItem(STORE));
+        } catch {
+          return null;
+        }
+      };
+      const remember = () => {
+        try {
+          localStorage.setItem(STORE, JSON.stringify(packUp()));
+        } catch {}
+      };
+
+      const measured = new Map();
+      const signOf = (g, t, values) =>
+        `${g.id}|${t.id}|${knobs.map((k) => rawOf(k, t, values)).join()}`;
+      const study = (g, t, values) => {
+        const sign = signOf(g, t, values);
+        if (!measured.has(sign)) {
+          if (measured.size > 800) measured.clear();
+          write(values);
+          try {
+            measured.set(sign, g.measure(t.id));
+          } finally {
+            write(now());
+          }
+        }
+        return measured.get(sign);
+      };
+
+      function keep() {
+        past.push(mine);
+        if (past.length > 80) past.shift();
+        comparing = false;
+      }
+      function swap(values) {
+        keep();
+        sliding = "";
+        mine = values;
+        apply();
+      }
+      const settled = (k, v) => {
+        const at = snap(k, v);
+        return Math.abs(at - shown(k, target, shipped)) < k.step / 2
+          ? shipped[keyOf(k, target)]
+          : hidden(k, target, at);
+      };
+      function change(to) {
+        if (Object.values(to).some((v) => !Number.isFinite(v))) return paint();
+        const ids = Object.keys(to);
+        const next = Object.fromEntries(
+          ids.map((id) => [keyOf(knobOf[id], target), settled(knobOf[id], to[id])]),
+        );
+        if (!comparing && Object.entries(next).every(([key, v]) => mine[key] === v)) return;
+        if (sliding !== ids.join() || comparing) keep();
+        sliding = ids.join();
+        mine = { ...mine, ...next };
+        apply();
+      }
+      function apply() {
+        write(now());
+        remember();
+        paint();
+      }
+
+      function button(text, pressed, go, name = "") {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = text;
+        b.className = name;
+        if (pressed !== null) b.setAttribute("aria-pressed", String(pressed));
+        b.onclick = go;
+        return b;
+      }
+
+      function paintVersus() {
+        const ours = group.knobs.map((k) => keyOf(k, target));
+        const base = Object.fromEntries(ours.map((key) => [key, shipped[key]]));
+        const presets = (group.presets ?? []).map((p) => ({
+          name: p.name,
+          at: {
+            ...base,
+            ...Object.fromEntries(
+              Object.entries(p.at).map(([id, v]) => [
+                keyOf(knobOf[id], target),
+                settled(knobOf[id], v),
+              ]),
+            ),
+          },
+        }));
+        const box = $("#versus");
+        const focused = [...box.children].indexOf(document.activeElement);
+        box.replaceChildren(
+          ...[{ name: "既定", at: base }, ...presets].map((p) =>
+            button(p.name, !comparing && ours.every((key) => mine[key] === p.at[key]), () =>
+              swap({ ...mine, ...p.at }),
+            ),
+          ),
+          button(
+            "既定と比べる",
+            comparing,
+            () => {
+              comparing = !comparing;
+              apply();
+            },
+            "compare",
+          ),
+          button("戻す", null, () => {
+            mine = past.pop();
+            comparing = false;
+            sliding = "";
+            apply();
+          }),
+        );
+        box.lastChild.disabled = !past.length;
+        box.children[focused]?.focus();
+      }
+
+      function paint() {
+        paintVersus();
+        const moved = new Set(movedKeys().map(([, k]) => k.id));
+        for (const b of $("#groups").children) {
+          const g = groups.find((one) => one.id === b.dataset.id);
+          b.setAttribute("aria-current", String(g === group));
+          b.classList.toggle(
+            "moved",
+            g.knobs.some((k) => moved.has(k.id)),
+          );
+        }
+        for (const k of group.knobs) {
+          const row = document.getElementById(`knob-${k.id}`);
+          const [v, was] = [shown(k, target, now()), shown(k, target, shipped)];
+          const along = (q) => `${clamp(((q - k.min) / (k.max - k.min)) * 100, 0, 100)}%`;
+          const [range, box] = row.querySelectorAll("input");
+          range.value = v;
+          if (!box.classList.contains("typing")) box.value = print(k, v);
+          row.style.setProperty("--at", along(v));
+          row.style.setProperty("--was", along(was));
+          row.classList.toggle("moved", now()[keyOf(k, target)] !== shipped[keyOf(k, target)]);
+          row.hidden = Boolean(k.idle?.(target.id));
+        }
+        for (const s of $("#knobs").children) s.hidden = s.dataset.id !== group.id;
+        for (const h of $("#knobs section:not([hidden])").querySelectorAll("h2, details")) {
+          const rows = [
+            ...(h.tagName === "H2" ? h.nextElementSibling : h).querySelectorAll(".knob"),
+          ].filter((row) => !row.hidden);
+          h.hidden = !rows.length;
+          if (h.className === "own") h.textContent = `${target.name} だけ`;
+          if (h.tagName === "DETAILS") $("summary", h).textContent = `細かい値（${rows.length}）`;
+        }
+        $("#map").hidden = !group.map;
+        $("#target").value = target.id;
+        document.body.classList.toggle("comparing", comparing);
+        later();
+      }
+
+      let due = false;
+      function later() {
+        if (due) return;
+        due = true;
+        requestAnimationFrame(() => {
+          due = false;
+          facts();
+        });
+      }
+      const cell = (v, unit = "", digits = 0) =>
+        Number.isFinite(v) ? `${v.toFixed(digits)} <i>${esc(unit)}</i>` : "―";
+      function facts() {
+        const [was, is] = [study(group, target, shipped), study(group, target, now())];
+        const crowd = targets.length > 2;
+        $("#chart").hidden = !is.plot;
+        if (is.plot) chart.draw(is.plot, was.plot);
+        if (group.map) map.draw();
+        const line = ([name, v, unit, digits]) => {
+          const [a, b] = [
+            cell(v, unit, digits),
+            cell(was.rows.find((row) => row[0] === name)?.[1], unit, digits),
+          ];
+          return `<tr${a === b ? "" : ' class="moved"'}><th scope="row">${esc(name)}</th><td class="is">${a}</td><td class="old">${b}</td>${crowd ? '<td class="strip"></td>' : ""}</tr>`;
+        };
+        $("#facts").innerHTML =
+          `<thead><tr><td></td><th>いま</th><th>既定</th>${crowd ? "<th>全体の中で</th>" : ""}</tr></thead><tbody>${is.rows.map(line).join("")}</tbody>`;
+        if (crowd) survey();
+        chart.seek();
+      }
+
+      let waiting = 0;
+      function survey() {
+        clearTimeout(waiting);
+        const values = now();
+        const left = targets.find((t) => !measured.has(signOf(group, t, values)));
+        if (!left) return strips(values);
+        waiting = setTimeout(() => {
+          study(group, left, values);
+          survey();
+        }, 40);
+      }
+      function strips(values) {
+        const all = targets.map((t) => [t, study(group, t, values).rows]);
+        const { rows } = study(group, target, values);
+        $("#facts")
+          .querySelectorAll(".strip")
+          .forEach((box, i) => {
+            const [name, , unit = "", digits = 0] = rows[i];
+            const spots = all
+              .map(([t, theirs]) => [t, theirs.find((row) => row[0] === name)?.[1]])
+              .filter(([, v]) => Number.isFinite(v));
+            const [lo, hi] = [
+              Math.min(...spots.map((s) => s[1])),
+              Math.max(...spots.map((s) => s[1])),
+            ];
+            if (!(hi > lo)) return;
+            const tick = ([t, v]) =>
+              `<span${t === target ? ' class="me"' : ""} style="left:${(((v - lo) / (hi - lo)) * 100).toFixed(1)}%" title="${esc(`${t.name} ${v.toFixed(digits)}${unit}`)}"></span>`;
+            box.innerHTML = `<div>${spots
+              .toSorted((a, b) => Number(a[0] === target) - Number(b[0] === target))
+              .map(tick)
+              .join("")}</div>`;
+          });
+      }
+
+      const wide = (text, size) =>
+        [...text].reduce((n, c) => n + (c.charCodeAt(0) > 255 ? size : size * 0.66), 0);
+      const shared = ([ax, ay, aw, ah], [bx, by, bw, bh]) =>
+        Math.max(0, Math.min(ax + aw, bx + bw) - Math.max(ax, bx)) *
+        Math.max(0, Math.min(ay + ah, by + bh) - Math.max(ay, by));
+      const clearest = (spots, taken, w, h) => {
+        const out = (q) => q[0] < 2 || q[0] + q[2] > w - 2 || q[1] < 2 || q[1] + q[3] > h - 2;
+        const cost = (q, i) =>
+          i * 0.01 + taken.reduce((n, t) => n + shared(q, t), 0) + (out(q) ? 900 : 0);
+        const best = spots.map((q, i) => [q, cost(q, i)]).toSorted((a, b) => a[1] - b[1])[0][0];
+        taken.push([best[0] - 5, best[1] - 2, best[2] + 10, best[3] + 4]);
+        return best;
+      };
+      const beads = (points) => {
+        const out = [];
+        let left = 0;
+        for (const [i, [x, y]] of points.entries()) {
+          const [fromX, fromY] = points[i - 1] ?? [x, y];
+          const far = Math.hypot(x - fromX, y - fromY);
+          for (; left <= far; left += 8) {
+            const part = far ? left / far : 0;
+            out.push([fromX + (x - fromX) * part - 3, fromY + (y - fromY) * part - 3, 6, 6]);
+          }
+          left -= far;
+        }
+        return out;
+      };
+      const around = (x, y, w, size) =>
+        [
+          [x + 11, y - size / 2],
+          [x - 11 - w, y - size / 2],
+          [x - w / 2, y - 12 - size],
+          [x - w / 2, y + 12],
+          [x + 8, y - 10 - size],
+          [x + 8, y + 8],
+          [x - 8 - w, y - 10 - size],
+          [x - 8 - w, y + 8],
+        ].map((at) => [...at, w, size]);
+      const word = (text, [x, y], size, name) =>
+        `<text class="${name}" x="${x.toFixed(1)}" y="${(y + size * 0.86).toFixed(1)}" style="font-size:${size}px">${esc(text)}</text>`;
+      const pointIn = (svg, e) => {
+        const box = svg.getBoundingClientRect();
+        return [e.clientX - box.left, e.clientY - box.top];
+      };
+      const nice = (lo, hi) => {
+        const rough = Math.max(hi - lo, 1e-9) / 4;
+        const ten = 10 ** Math.floor(Math.log10(rough));
+        const step = [1, 2, 2.5, 5, 10].find((k) => k * ten >= rough * 0.999) * ten;
+        const [from, to] = [Math.floor(lo / step) * step, Math.ceil(hi / step) * step];
+        const ticks = Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) =>
+          Number((from + i * step).toPrecision(6)),
+        );
+        return { from, to, ticks };
+      };
+
+      const chart = (() => {
+        const svg = $("#chart svg");
+        const caption = $("#chart figcaption");
+        const PAD = { l: 46, r: 22, t: 24, b: 24 };
+        const SIZE = 13;
+        let [plot, was, w, h, held, guide] = [null, null, 0, 0, null, null];
+        let reach = { of: "" };
+        let [xs, ys] = [nice(0, 1), nice(0, 1)];
+        const X = (v) => PAD.l + ((v - xs.from) / (xs.to - xs.from)) * (w - PAD.l - PAD.r);
+        const Y = (v) => h - PAD.b - ((v - ys.from) / (ys.to - ys.from)) * (h - PAD.t - PAD.b);
+        const unX = (x) => xs.from + ((x - PAD.l) / (w - PAD.l - PAD.r)) * (xs.to - xs.from);
+        const unY = (y) => ys.from + ((h - PAD.b - y) / (h - PAD.t - PAD.b)) * (ys.to - ys.from);
+        const sideOf = (g) => (g.way === "x" ? 0 : 1);
+        const gripIn = (p, id) => p?.grips?.find((g) => g.knob === id);
+
+        function slopeOf(g) {
+          const k = knobOf[g.knob];
+          const v = shown(k, target, mine);
+          const at = (q) =>
+            gripIn(
+              study(group, target, { ...mine, [keyOf(k, target)]: hidden(k, target, q) }).plot,
+              g.knob,
+            )?.at[sideOf(g)];
+          for (const part of [0.04, 0.2]) {
+            const [lo, hi] = [-1, 1].map((way) =>
+              clamp(v + way * part * (k.max - k.min), k.min, k.max),
+            );
+            const slope = (at(hi) - at(lo)) / (hi - lo);
+            if (Number.isFinite(slope) && Math.abs(slope) > 1e-9) return slope;
+          }
+          return 0;
+        }
+
+        svg.addEventListener("pointerdown", (e) => {
+          const [x, y] = pointIn(svg, e);
+          const far = (g) => Math.hypot(X(g.at[0]) - x, Y(g.at[1]) - y);
+          const g = (plot?.grips ?? []).toSorted((a, b) => far(a) - far(b))[0];
+          if (!g || far(g) > 30) return;
+          const slope = slopeOf(g);
+          if (!slope) return;
+          e.preventDefault();
+          guide = null;
+          held = {
+            id: g.knob,
+            side: sideOf(g),
+            slope,
+            off: g.way === "x" ? X(g.at[0]) - x : Y(g.at[1]) - y,
+            goal: g.at[sideOf(g)],
+            best: null,
+          };
+          svg.setPointerCapture(e.pointerId);
+        });
+        svg.addEventListener("pointermove", (e) => {
+          const at = pointIn(svg, e);
+          if (held) {
+            held.goal = held.side ? unY(at[1] + held.off) : unX(at[0] + held.off);
+            held.best = null;
+            return seek();
+          }
+          guide = at[0] > PAD.l && at[0] < w - PAD.r ? unX(at[0]) : null;
+          draw(plot, was);
+        });
+        const drop = () => {
+          held = null;
+          guide = null;
+          sliding = "";
+          draw(plot, was);
+        };
+        for (const type of ["pointerup", "pointercancel", "pointerleave"])
+          svg.addEventListener(type, drop);
+        new ResizeObserver(() => draw(plot, was)).observe(svg);
+
+        function seek() {
+          const g = held && gripIn(plot, held.id);
+          if (!g) return;
+          const v = shown(knobOf[held.id], target, mine);
+          const gap = held.goal - g.at[held.side];
+          if (held.best && Math.abs(gap) >= Math.abs(held.best.gap))
+            return change({ [held.id]: held.best.v });
+          held.best = { v, gap };
+          change({ [held.id]: v + gap / held.slope });
+        }
+
+        function stretch(is, old) {
+          const of = `${group.id}|${target.id}`;
+          if (reach.of !== of) reach = { of, x: [0, 0], y: [0, 0] };
+          const points = [...is.lines, ...(old?.lines ?? [])]
+            .flatMap((l) => l.points)
+            .concat((is.grips ?? []).map((g) => g.at));
+          for (const [axis, i] of Object.entries({ x: 0, y: 1 }))
+            for (const p of points)
+              reach[axis] = [Math.min(reach[axis][0], p[i]), Math.max(reach[axis][1], p[i])];
+          xs = nice(...reach.x);
+          ys = nice(reach.y[0], reach.y[1] * 1.04);
+        }
+
+        function draw(is, old) {
+          if (!is) return;
+          [plot, was, w, h] = [is, old, svg.clientWidth, svg.clientHeight];
+          if (!w) return;
+          stretch(is, old);
+          const floor = Y(ys.from);
+          const path = (l) =>
+            l.points
+              .map(([x, y], i) => `${i ? "L" : "M"}${X(x).toFixed(1)} ${Y(y).toFixed(1)}`)
+              .join("");
+          const grips = is.grips ?? [];
+          const taken = [
+            ...grips.map((g) => [X(g.at[0]) - 9, Y(g.at[1]) - 9, 18, 18]),
+            ...xs.ticks.map((v) => [X(v) - 14, h - 20, 28, 16]),
+            ...is.lines.flatMap((l) => beads(l.points.map(([x, y]) => [X(x), Y(y)]))),
+          ];
+          const handles = grips.map((g) => {
+            const [x, y, name] = [X(g.at[0]), Y(g.at[1]), knobOf[g.knob]?.name ?? g.knob];
+            const text = word(
+              name,
+              clearest(around(x, y, wide(name, SIZE), SIZE), taken, w, h),
+              SIZE,
+              "name",
+            );
+            return `<g class="grip ${g.way}${held?.id === g.knob ? " held" : ""}"><circle class="hit" cx="${x}" cy="${y}" r="20"/><circle class="dot" cx="${x}" cy="${y}" r="7"/>${text}</g>`;
+          });
+          const names = is.lines
+            .filter((l) => l.name && l.points.length)
+            .map((l) => {
+              const size = [wide(l.name, SIZE), SIZE];
+              const spots = [0.5, 0.35, 0.65, 0.2, 0.8, 0.95].flatMap((part) => {
+                const [x, y] = l.points[Math.round((l.points.length - 1) * part)];
+                return [-22, 9].map((dy) => [X(x) - size[0] / 2, Y(y) + dy, ...size]);
+              });
+              return word(l.name, clearest(spots, taken, w, h), SIZE, "name");
+            });
+          const across = xs.ticks.map(
+            (v, i) =>
+              `<path class="grid" d="M${X(v)} ${PAD.t}V${floor}"/><text x="${X(v)}" y="${h - 7}" text-anchor="middle">${v}${i === xs.ticks.length - 1 ? esc(is.x) : ""}</text>`,
+          );
+          const up = ys.ticks.map(
+            (v) =>
+              `<path class="grid" d="M${PAD.l} ${Y(v)}H${w - PAD.r}"/><text x="${PAD.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`,
+          );
+          svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+          svg.innerHTML = [
+            ...across,
+            ...up,
+            `<text x="${PAD.l}" y="14">${esc(is.y)}</text>`,
+            guide === null ? "" : `<path class="guide" d="M${X(guide)} ${PAD.t}V${floor}"/>`,
+            ...(old?.lines ?? []).map((l) => `<path class="was ${l.kind ?? ""}" d="${path(l)}"/>`),
+            ...is.lines.map((l) => `<path class="now ${l.kind ?? ""}" d="${path(l)}"/>`),
+            ...names,
+            ...handles,
+          ].join("");
+          caption.textContent =
+            guide === null ? `${is.note ? `${is.note}。` : ""}細い線は既定` : reading(is, old);
+        }
+
+        function readAt(lines) {
+          const spots = new Map();
+          let name = "";
+          for (const l of lines) {
+            name = l.name ?? name;
+            const along = l.points.map(([x]) => x);
+            if (guide < Math.min(...along) || guide > Math.max(...along) || spots.has(name))
+              continue;
+            const far = (p) => Math.abs(p[0] - guide);
+            spots.set(name, l.points.toSorted((a, b) => far(a) - far(b))[0][1]);
+          }
+          return spots;
+        }
+        function reading(is, old) {
+          const fine = clamp(2 - Math.floor(Math.log10(ys.to || 1)), 0, 4);
+          const say = (v) => (v === undefined ? "―" : v.toFixed(fine));
+          const was = readAt(old?.lines ?? []);
+          const spots = [...readAt(is.lines)].map(([name, v]) =>
+            `${name} ${say(v)}（既定 ${say(was.get(name))}）`.trim(),
+          );
+          const at = `${Number(guide.toPrecision(3))}${is.x}のとき`;
+          return spots.length ? `${at} ${spots.join("、")} ${is.y}` : `${at} 線がない`;
+        }
+        return { draw, seek };
+      })();
+
+      const map = (() => {
+        const svg = $("#map svg");
+        const PAD = { l: 16, r: 16, t: 26, b: 26 };
+        let [w, h, dots, held] = [0, 0, [], false];
+        const X = (x) => PAD.l + x * (w - PAD.l - PAD.r);
+        const Y = (y) => h - PAD.b - y * (h - PAD.t - PAD.b);
+        const axes = () => [knobOf[group.map.x], knobOf[group.map.y]];
+        const part = (k, v) => clamp((v - k.min) / (k.max - k.min), 0, 1);
+        const spot = (t, values) => axes().map((k) => part(k, shown(k, t, values)));
+
+        svg.addEventListener("pointerdown", (e) => {
+          const [x, y] = pointIn(svg, e);
+          const far = (q) => Math.hypot(X(q.at[0]) - x, Y(q.at[1]) - y);
+          const me = dots.find((q) => q.of === target);
+          const other = dots.filter((q) => q !== me).toSorted((a, b) => far(a) - far(b))[0];
+          if (other && far(other) < Math.min(14, far(me))) return choose(other.of);
+          if (far(me) > 26) return;
+          e.preventDefault();
+          held = true;
+          svg.setPointerCapture(e.pointerId);
+        });
+        svg.addEventListener("pointermove", (e) => {
+          if (!held) return;
+          const [x, y] = pointIn(svg, e);
+          const [kx, ky] = axes();
+          change({
+            [kx.id]: kx.min + ((x - PAD.l) / (w - PAD.l - PAD.r)) * (kx.max - kx.min),
+            [ky.id]: ky.min + ((h - PAD.b - y) / (h - PAD.t - PAD.b)) * (ky.max - ky.min),
+          });
+        });
+        const drop = () => {
+          held = false;
+          sliding = "";
+        };
+        for (const type of ["pointerup", "pointercancel"]) svg.addEventListener(type, drop);
+        new ResizeObserver(() => group.map && draw()).observe(svg);
+
+        function draw() {
+          [w, h] = [svg.clientWidth, svg.clientHeight];
+          if (!w) return;
+          const values = now();
+          const apart = (t) =>
+            t === target ||
+            !t.of ||
+            spot(t, values).some((v, i) => Math.abs(v - spot(targetOf[t.of], values)[i]) > 0.02);
+          dots = targets.filter(apart).map((t) => ({ of: t, name: t.name, at: spot(t, values) }));
+          const marks = (group.map.marks ?? []).map((m) => ({
+            name: m.name,
+            at: [part(axes()[0], m.x), part(axes()[1], m.y)],
+          }));
+          const me = dots.find((q) => q.of === target);
+          const rest = dots.filter((q) => q !== me);
+          const [left, right, bottom, top] = group.map.ends;
+          const [mid, floor, end] = [(PAD.t + h - PAD.b) / 2, h - PAD.b, w - PAD.r];
+          const taken = [...dots, ...marks].map((q) => [X(q.at[0]) - 6, Y(q.at[1]) - 6, 12, 12]);
+          const caption = (text, x, y, k) => {
+            taken.push([x - wide(text, 12) * k, y - 12, wide(text, 12), 15]);
+            return `<text x="${x}" y="${y}" text-anchor="${["start", "middle", "end"][k * 2]}" style="font-size:12px">${esc(text)}</text>`;
+          };
+          const ends = [
+            caption(left, PAD.l, h - 8, 0),
+            caption(bottom, w / 2, h - 8, 0.5),
+            caption(right, end, h - 8, 1),
+            caption(top, w / 2, 17, 0.5),
+          ];
+          const label = (q, size, name) =>
+            word(
+              q.name,
+              clearest(around(X(q.at[0]), Y(q.at[1]), wide(q.name, size), size), taken, w, h),
+              size,
+              name,
+            );
+          const [mx, my] = [X(me.at[0]), Y(me.at[1])];
+          const home = spot(target, shipped);
+          const words = [
+            label(me, 14, "name"),
+            ...marks.map((q) => label(q, 13, "name")),
+            ...rest.map((q) => label(q, 12, "other")),
+          ];
+          svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+          svg.innerHTML = [
+            `<path class="grid" d="M${PAD.l} ${mid}H${end}M${w / 2} ${PAD.t}V${floor}M${PAD.l} ${PAD.t}H${end}V${floor}H${PAD.l}Z"/>`,
+            ...ends,
+            ...marks.map(
+              (q) => `<path class="mark" d="M${X(q.at[0])} ${Y(q.at[1]) - 7}l7 7l-7 7l-7 -7Z"/>`,
+            ),
+            ...rest.map(
+              (q) => `<circle class="other" cx="${X(q.at[0])}" cy="${Y(q.at[1])}" r="4.5"/>`,
+            ),
+            `<path class="was" d="M${X(home[0])} ${Y(home[1])}L${mx} ${my}"/><circle class="was" cx="${X(home[0])}" cy="${Y(home[1])}" r="5"/>`,
+            ...words,
+            `<circle class="me" cx="${mx}" cy="${my}" r="9"/>`,
+          ].join("");
+        }
+        return { draw };
+      })();
+
+      const FRAME = 1000 / 60;
+      let stage = null;
+      let opened = null;
+      let opening = Promise.resolve();
+      let pace = 1;
+      const boot = (text) => {
+        $("#boot").hidden = text === "";
+        $("#boot").textContent = text;
+      };
+      const failed = (e) => {
+        opened = null;
+        console.error(e);
+        boot(`止まった: ${e instanceof Error ? e.message : String(e)}`);
+      };
+      async function enter() {
+        if (opened === target) return;
+        const want = target;
+        if (!stage) {
+          const loaded = await tuner.stage();
+          stage = loaded.default ?? loaded;
+        }
+        await stage.open($("#stage"), want.id, (part) =>
+          boot(`読み込み中 ${Math.round(part * 100)}%`),
+        );
+        if (want !== target) return;
+        opened = want;
+        stage.play(scene, group.id);
+        boot("");
+      }
+      function open() {
+        if (!tuner.stage) return;
+        opened = null;
+        boot("読み込み中");
+        opening = opening.then(enter).catch(failed);
+      }
+      function play(id) {
+        scene = id;
+        for (const b of $("#scenes").children)
+          b.setAttribute("aria-pressed", String(b.dataset.id === id));
+        if (opened) stage.play(id, group.id);
+      }
+      function choose(t) {
+        if (t === target) return;
+        target = t;
+        sliding = "";
+        remember();
+        paint();
+        open();
+      }
+      function show(g) {
+        group = g;
+        sliding = "";
+        remember();
+        const scenes = [
+          ...(g.scenes ?? []),
+          ...(keys.length ? [{ id: "hand", name: "自分で動かす" }] : []),
+        ];
+        $("#scenes").replaceChildren(
+          ...scenes.map((s) => {
+            const b = button(s.name, false, () => {
+              play(s.id);
+              $("#view").focus({ preventScroll: true });
+            });
+            b.dataset.id = s.id;
+            return b;
+          }),
+        );
+        play(scenes[0]?.id ?? "");
+        paint();
+      }
+
+      let [last, bank, spoken] = [0, 0, ""];
+      function frame(at) {
+        requestAnimationFrame(frame);
+        const gap = Math.min(80, at - last || FRAME);
+        last = at;
+        if (!opened) return;
+        try {
+          if (pace === 1 && Math.abs(gap - FRAME) < 2.5) {
+            stage.tick();
+            bank = FRAME;
+          } else for (bank += gap * pace; bank >= FRAME; bank -= FRAME) stage.tick();
+          stage.draw(bank === FRAME ? 1 : bank / FRAME);
+          const words = (stage.meter?.() ?? [])
+            .map(([v, unit, what]) => `<div><b>${esc(v)}</b> ${esc(unit)} ${esc(what)}</div>`)
+            .join("");
+          if (words !== spoken) $("#meter").innerHTML = spoken = words;
+        } catch (e) {
+          failed(e);
+        }
+      }
+
+      const LEVER = {
+        KeyW: "up",
+        ArrowUp: "up",
+        KeyA: "left",
+        ArrowLeft: "left",
+        KeyS: "down",
+        ArrowDown: "down",
+        KeyD: "right",
+        ArrowRight: "right",
+      };
+      const cap = (code) => code.replace(/^(Key|Digit|Arrow)/, "");
+      function buildKeys() {
+        const codes = new Set(keys.map(([code]) => code));
+        const typing = (e) =>
+          e.target.matches?.(
+            `input[type="number"], select, textarea${e.code.startsWith("Arrow") ? ", input" : ""}`,
+          );
+        addEventListener(
+          "keydown",
+          (e) => {
+            if (!codes.has(e.code) || typing(e)) return;
+            e.preventDefault();
+            if (document.activeElement !== $("#view")) $("#view").focus({ preventScroll: true });
+            if (scene !== "hand") play("hand");
+          },
+          true,
+        );
+        for (const [code, name] of keys) {
+          const b = button("", null, null);
+          b.innerHTML = `<kbd>${esc(cap(code))}</kbd>${esc(name)}`;
+          b.tabIndex = -1;
+          b.style.gridArea = LEVER[code] ?? "";
+          const send = (type) => (e) => {
+            if (type === "keyup" && !b.classList.contains("down")) return;
+            e.preventDefault();
+            b.classList.toggle("down", type === "keydown");
+            if (type === "keydown") b.setPointerCapture(e.pointerId);
+            $("#view").dispatchEvent(
+              new KeyboardEvent(type, {
+                code,
+                key: cap(code).toLowerCase(),
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+          };
+          b.onpointerdown = send("keydown");
+          b.onpointerup = b.onpointercancel = b.onlostpointercapture = send("keyup");
+          $(LEVER[code] ? "#lever" : "#keys").append(b);
+        }
+        $("#lever").hidden = !$("#lever").children.length;
+        $("#keys").hidden = !$("#keys").children.length;
+      }
+
+      function buildKnobs(g) {
+        const s = document.createElement("section");
+        s.dataset.id = g.id;
+        s.style.setProperty(
+          "--unit",
+          `${Math.max(1.4, ...g.knobs.map((k) => wide(k.unit ?? "", 1.05)))}em`,
+        );
+        const row = (k) => {
+          const span = `min="${k.min}" max="${k.max}" step="${k.step}"`;
+          return `<div class="knob" id="knob-${k.id}"><label for="range-${k.id}">${esc(k.name)}</label><p>${esc(k.help ?? "")}</p><input type="range" id="range-${k.id}" ${span}><span class="num"><input type="number" aria-label="${esc(k.name)}" inputmode="decimal" ${span}><i>${esc(k.unit ?? "")}</i></span></div>`;
+        };
+        const part = (list, before, after = "") =>
+          list.length ? `${before}<div class="rows">${list.map(row).join("")}</div>${after}` : "";
+        s.innerHTML = [
+          part(
+            g.knobs.filter((k) => k.own && !k.fine),
+            '<h2 class="own"></h2>',
+          ),
+          part(
+            g.knobs.filter((k) => !k.own && !k.fine),
+            `<h2>${targets.length > 1 ? esc(everyone) : "つまみ"}</h2>`,
+          ),
+          part(
+            g.knobs.filter((k) => k.fine),
+            "<details><summary></summary>",
+            "</details>",
+          ),
+        ].join("");
+        for (const k of g.knobs) {
+          const [range, box] = $(`#knob-${CSS.escape(k.id)}`, s).querySelectorAll("input");
+          range.oninput = () => change({ [k.id]: range.valueAsNumber });
+          range.onchange = () => (sliding = "");
+          box.oninput = () => box.classList.add("typing");
+          box.onchange = () => {
+            box.classList.remove("typing");
+            change({ [k.id]: box.valueAsNumber });
+            sliding = "";
+            box.value = print(k, shown(k, target, mine));
+          };
+        }
+        return s;
+      }
+
+      function build() {
+        document.title = title;
+        $("h1").textContent = title;
+        const root = document.documentElement.style;
+        for (const [name, v] of Object.entries(theme)) root.setProperty(`--${name}`, v);
+        const light = theme.back !== undefined && luminance(theme.back) > 0.3;
+        root.setProperty("--sink", light ? "7%" : "26%");
+        root.setProperty("color-scheme", light ? "light" : "dark");
+        $("#target").append(...targets.map((t) => new Option(t.name, t.id)));
+        $("#target").hidden = targets.length < 2;
+        $("#target").onchange = (e) => choose(targetOf[e.target.value]);
+        $("#groups").append(
+          ...groups.map((g) => {
+            const b = button(g.name, null, () => show(g));
+            b.dataset.id = g.id;
+            return b;
+          }),
+        );
+        $("#groups").hidden = groups.length < 2;
+        $("#knobs").append(...groups.map(buildKnobs));
+        const paces = Object.entries({ 等速: 1, 半分: 0.5, "4分の1": 0.25 }).map(([name, k]) =>
+          button(name, pace === k, () => {
+            pace = k;
+            for (const b of paces) b.setAttribute("aria-pressed", String(b.textContent === name));
+          }),
+        );
+        $("#pace").append(...paces);
+        buildKeys();
+        if (!tuner.stage) {
+          document.body.classList.add("still");
+          $("#view").append($("#chart"), $("#map"), $("#facts"));
+        }
+        $("#copy").onclick = () => void copy();
+        $("#decide").onclick = () => void decide();
+      }
+
+      const said = (text) => ($("#said").textContent = text);
+      const words = () =>
+        groups
+          .flatMap((g) => {
+            const list = movedKeys().filter(([, k]) => g.knobs.includes(k));
+            const line = ([, k, t]) =>
+              `${k.own && targets.length > 1 ? `${t.name} ` : ""}${k.name} ${print(k, shown(k, t, shipped))} → ${print(k, shown(k, t, mine))}${k.unit ?? ""}`;
+            return list.length ? [`${g.name}: ${list.map(line).join("、")}`] : [];
+          })
+          .join("\n");
+      const changed = () =>
+        Object.fromEntries(movedKeys().map(([key]) => [key, mine[key] ?? null]));
+      const letter = () => `${title}\n${words()}\n${JSON.stringify(changed())}`;
+      const nothing = () => !movedKeys().length && (said("動かした値がない"), true);
+
+      async function copy() {
+        if (nothing()) return;
+        try {
+          await navigator.clipboard.writeText(letter());
+          said("コピーした。チャットに貼れば、ゲームに入れる");
+        } catch {
+          const box = Object.assign(document.createElement("textarea"), {
+            value: letter(),
+            readOnly: true,
+          });
+          $("#said").replaceChildren("この文字をチャットへ貼る", box);
+          box.select();
+        }
+      }
+      const within = (promise, ms) =>
+        Promise.race([promise, new Promise((done) => setTimeout(() => done(null), ms))]);
+      const brief = (text) => {
+        let out = text;
+        while (new TextEncoder().encode(out).length > 3900)
+          out = `${out.slice(0, Math.floor(out.length * 0.9))}…`;
+        return out;
+      };
+      async function send(id) {
+        try {
+          const comments = await within(abilities.comments, 500);
+          if ((await comments?.canSendToClaude()) !== "available") return false;
+          const anchor = await comments.anchorFor($("#decide"));
+          await comments.sendToClaude({
+            anchor,
+            text: brief(`この値に決めた（db の picks/${id}）。ゲームへ入れて。\n${letter()}`),
+          });
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      async function save(id, pick) {
+        try {
+          const db = await within(abilities.db, 12000);
+          if (!db) return false;
+          await db.doc(`picks/${id}`).set(pick);
+          return true;
+        } catch {
+          return false;
+        }
+      }
+      async function decide() {
+        if (nothing()) return;
+        const at = new Date().toISOString();
+        const id = at.replaceAll(/\D/g, "");
+        said("送っている");
+        const [told, kept] = await Promise.all([
+          send(id),
+          save(id, { at, target: target.name, words: words(), changed: changed() }),
+        ]);
+        if (told) said("Claude に渡した。ゲームへ入れたら、ここのコメントで知らせる");
+        else if (kept) said("保存した。チャットで一言くれれば、ゲームに入れる");
+        else await copy();
+      }
+
+      function luminance(color) {
+        const pen = Object.assign(document.createElement("canvas"), {
+          width: 1,
+          height: 1,
+        }).getContext("2d");
+        pen.fillStyle = color;
+        pen.fillRect(0, 0, 1, 1);
+        const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((v) => linear(v / 255));
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      }
+      const token = (name) =>
+        getComputedStyle(document.documentElement).getPropertyValue(`--${name}`);
+      const contrast = (a, b) => {
+        const [lo, hi] = [luminance(token(a)), luminance(token(b))].toSorted((x, y) => x - y);
+        return (hi + 0.05) / (lo + 0.05);
+      };
+
+      function inspectKnob(g, t, k, usual, see) {
+        const v = shown(k, t, shipped);
+        if (!Number.isFinite(v)) return ["既定の値が数にならない"];
+        const pushed = [0.2, -0.2]
+          .map((part) => snap(k, v + part * (k.max - k.min)))
+          .filter((to) => Math.abs(to - v) >= k.step / 2);
+        const looks = [];
+        for (const to of pushed) {
+          const values = { ...shipped, [keyOf(k, t)]: hidden(k, t, to) };
+          const look = see(values);
+          looks.push({ ...look, kept: close(k.get(t.id), values[keyOf(k, t)]) });
+          if (look.all !== usual.all) break;
+        }
+        const still = looks.every((look) => look.all === usual.all);
+        const idle = Boolean(k.idle?.(t.id));
+        const grip = usual.grips.find((one) => one.knob === k.id);
+        const stuck = (look) =>
+          look.grips.find((one) => one.knob === k.id)?.at[grip.way === "x" ? 0 : 1] ===
+          grip.at[grip.way === "x" ? 0 : 1];
+        return [
+          (v < k.min || v > k.max) &&
+            `既定の ${print(k, v)}${k.unit ?? ""} が、つまみの範囲の外にある`,
+          !close(hidden(k, t, v), rawOf(k, t, shipped)) && "from が to の逆になっていない",
+          looks.some((look) => !look.kept) &&
+            "set で入れた値を get が返さない。同じ値を2つのつまみが書いていないかも見る",
+          still &&
+            !idle &&
+            "動かしても数字と線が変わらない。測り方を足すか、効かない対象だけ idle で隠す",
+          !still && idle && "idle なのに、動かすと数字か線が変わる",
+          grip && looks.every(stuck) && `グラフの点を ${grip.way} の向きへ引けない`,
+        ].filter(Boolean);
+      }
+      function inspect(g, t) {
+        const see = (values) => {
+          write(values);
+          const { rows, plot } = g.measure(t.id);
+          return { all: JSON.stringify([rows, plot?.lines]), grips: plot?.grips ?? [] };
+        };
+        const usual = see(shipped);
+        if (see(shipped).all !== usual.all)
+          return ["同じ値で2回測ると結果が変わる。測る前の状態をそろえる"];
+        return [
+          ...g.knobs.flatMap((k) =>
+            inspectKnob(g, t, k, usual, see).map((what) => `${k.name}: ${what}`),
+          ),
+          ...usual.grips
+            .filter((grip) => !g.knobs.some((k) => k.id === grip.knob))
+            .map((grip) => `グラフの点 ${grip.knob} に当たるつまみがない`),
+          ...(see(shipped).all === usual.all
+            ? []
+            : ["値を動かして既定へ戻すと、測った結果が元に戻らない"]),
+        ];
+      }
+      function check() {
+        const ids = knobs.map((k) => k.id);
+        const doubled = [...new Set(ids.filter((id, i) => ids.indexOf(id) !== i))].map(
+          (id) => `つまみの id ${id} が重なっている`,
+        );
+        const faint = Object.entries({ text: 7, main: 4.5, sub: 4.5 })
+          .filter(([name, least]) => contrast(name, "back") < least)
+          .map(
+            ([name, least]) =>
+              `theme の ${name} と back の明るさの比が ${contrast(name, "back").toFixed(1)}。${least} 以上にする`,
+          );
+        const who = new Map();
+        for (const g of groups)
+          for (const t of targets)
+            for (const what of inspect(g, t))
+              who.set(`${g.name} / ${what}`, [...(who.get(`${g.name} / ${what}`) ?? []), t.name]);
+        write(shipped);
+        const facts = (g, t) =>
+          Object.fromEntries(
+            g
+              .measure(t.id)
+              .rows.map(([name, v, unit = "", digits = 0]) => [
+                `${name} ${unit}`.trim(),
+                Number.isFinite(v) ? Number(v.toFixed(digits)) : null,
+              ]),
+          );
+        const rows = Object.fromEntries(
+          groups.map((g) => [
+            g.name,
+            Object.fromEntries(targets.map((t) => [t.name, facts(g, t)])),
+          ]),
+        );
+        write(now());
+        return {
+          findings: [
+            ...doubled,
+            ...faint,
+            ...[...who].map(([what, names]) =>
+              names.length === targets.length ? what : `${what}（${names.join("、")}）`,
+            ),
+          ],
+          rows,
+        };
+      }
+      const troubles = () => [
+        ...new Set([
+          ...globalThis.troubles,
+          ...performance
+            .getEntriesByType("resource")
+            .filter((r) => r.responseStatus >= 400)
+            .map((r) => `${r.name.split("/").at(-1)} を読めない（${r.responseStatus}）`),
+        ]),
+      ];
+      const spill = () => [
+        ...(document.documentElement.scrollWidth > innerWidth + 1
+          ? [`横に ${document.documentElement.scrollWidth - innerWidth}px はみ出す`]
+          : []),
+        ...[...document.querySelectorAll("h1, h2, button, label, p, th, td, .num i")]
+          .filter(
+            (e) => e.checkVisibility() && e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1,
+          )
+          .map((e) => `「${e.textContent.trim().slice(0, 24)}」が枠からはみ出す`),
+      ];
+      globalThis.tuning = {
+        about: {
+          title,
+          omit: tuner.omit ?? [],
+          groups: groups.map((g) => g.id),
+          targets: targets.map((t) => t.id),
+          summary:
+            `動く実物を見ながら数値を決める調整画面。${groups.map((g) => `${g.name}（${g.knobs.map((k) => k.name).join("、")}）`).join("、")}を変えられる。ゲームに入っている値と見比べ、決めた値を保存、コピーできる。`.slice(
+              0,
+              590,
+            ),
+        },
+        check,
+        spill,
+        troubles,
+        open: async (groupId, targetId) => {
+          show(groups.find((g) => g.id === groupId));
+          choose(targetOf[targetId]);
+          await opening;
+          return troubles();
+        },
+      };
+
+      function start(kept) {
+        unpack(kept?.state ?? stored());
+        host?.hot?.snapshot?.(() => ({ state: packUp() }));
+        build();
+        write(mine);
+        show(group);
+        open();
+        requestAnimationFrame(frame);
+      }
+      if (host?.hot?.ready) host.hot.ready(start);
+      else start(host?.hot?.data);
+    </script>
+  </body>
+</html>
