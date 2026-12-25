@@ -33,7 +33,7 @@ import {
   type Pose,
   type Style,
 } from "./pose.ts";
-import { add, blend, carve, coast, drift, over, put } from "./posing.ts";
+import { add, blend, carve, coast, drift, over, put, type Plan } from "./posing.ts";
 import { GATHER } from "./state-poses.ts";
 import { reelAt, type Reel } from "./winch.ts";
 
@@ -102,6 +102,8 @@ export interface Deed {
   sling?: readonly Side[];
   lash?: Lash;
   moor?: Moor;
+  palm?: Plan["palm"];
+  climb?: number;
   thrust?: boolean;
 }
 export interface Setting {
@@ -848,14 +850,17 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
     p.chestY += body * 0.5 * on;
     if (!free) p.yaw += body * 0.1 * on;
     const rest = clamp(o.aimY - body, -0.9, 0.9);
-    const lift = -o.aimP - (p.pitch + p.chestX + p.waistX) * 0.9;
+    const climb =
+      (A.climb ?? 0) * ease((t - last) / 4) * (1 - ease((t - last - 5) / (end - last - 5)));
+    const lift = -o.aimP - climb - (p.pitch + p.chestX + p.waistX) * 0.9;
     let bend = A.jab ? DRAWN * load + SPENT * spent : (A.bend ?? 0);
     if (A.jab && A.pump && shots.length > 1 && t >= start && t < last) {
       const every = (last - start) / (shots.length - 1);
       bend += A.pump * paced(every) * Math.sin((((t - start) % every) / every) * Math.PI);
     }
     const cock = A.jab ? 0.16 * load : 0;
-    const straight = t > release ? on * on : on;
+    const held = A.flung ? on * (1 - ease((t - last - A.flung) / 3)) : on;
+    const straight = t > release ? held * held : held;
     if (aim === "R" || aim === "both") {
       put(
         p,
@@ -866,7 +871,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
           rw: aim === "both" ? 0 : s.aimWrist,
           rwy: 0,
         },
-        on,
+        held,
       );
       put(p, { re: -0.05 - bend }, straight);
     }
@@ -880,14 +885,15 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
           lw: A.cuff ?? (s.twin ? 0 : -1.35),
           lg: s.twin || A.cuff !== undefined ? 1 : -0.3,
         },
-        on,
+        held,
       );
       put(p, { le: -0.05 - bend }, straight);
     }
-    p.aimP = o.aimP * on;
+    p.aimP += clamp(o.aimP, -0.7, 0.7) * on;
     if (A.two) p.hold = on;
     out.aim = aim;
-    out.aimK = on;
+    out.aimK = held;
+    out.climb = climb;
     if (A.fan)
       out.fan = A.fan[0] * on * (1 - clamp((t + 1.5 - A.fan[1]) / (A.fan[2] - A.fan[1]), 0, 1));
   }
@@ -944,6 +950,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
     if (t > release) hands.R = null;
   }
   out.loose = !!A.loose;
+  if (A.palm && g) out.palm = { L: { k: on, ...A.palm }, R: { k: on, ...A.palm } };
   if (A.kick) out.kick = A.kick;
   if (A.heft && t < release) out.heft = A.heft;
   const reel = A.reel && reelAt(A.reel, t);
