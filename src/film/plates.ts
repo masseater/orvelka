@@ -130,10 +130,9 @@ export function ribbon(
 ): number {
   const { g } = b;
   const w = b.wide(s, size, family, 900) + pad * 2;
-  plate(b, x, y, w, h, bg, cut);
+  if (cut <= 0) return w;
   g.save();
-  g.beginPath();
-  g.rect(x - h, y, (w + h * 2) * cut, h);
+  plate(b, x, y, w, h, bg, cut);
   g.clip();
   const m = g.measureText(s);
   b.text(

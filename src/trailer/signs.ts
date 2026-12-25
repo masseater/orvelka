@@ -84,10 +84,13 @@ export class Signs {
     const w = ribbon(b, kana, LEFT - 26 * (1 - e), 278, size, 150, 40, SALT, SOLID, e, "Orvelka");
     const y = 436;
     const cw = b.wide(String(cost), 46);
-    plate(b, LEFT - 6, y, Math.max(w * 0.62, cw + b.wide(role, 32, FACE, 900) + 84), 60, GOLD, e);
-    if (e < 0.6) return;
+    const long = Math.max(w * 0.62, cw + b.wide(role, 32, FACE, 900) + 84);
+    b.g.save();
+    plate(b, LEFT - 6, y, long, 60, GOLD, e);
+    b.g.clip();
     b.text(String(cost), LEFT + 30, y + 46, 46, INK);
     b.text(role, LEFT + 50 + cw, y + 42, 32, INK, "left", 900, FACE);
+    b.g.restore();
   }
 
   private card(t: number): void {
