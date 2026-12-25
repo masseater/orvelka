@@ -7,6 +7,7 @@ import type { Board, Cut } from "./board-kit.ts";
 import { boardOf } from "./boards.ts";
 import type { Take } from "./camera.ts";
 import type { CameraCue } from "./cue-kit.ts";
+import { roomier } from "./frame.ts";
 import { besideFor, drifted, perchFor, settle, sideFor, type Perch } from "./vantage.ts";
 
 const RAD = Math.PI / 180;
@@ -252,7 +253,7 @@ export class Setpiece {
     return {
       eye,
       look,
-      fov: (2 * Math.atan(lens * Math.max(1, WIDE / aspect) ** NARROW)) / RAD,
+      fov: roomier((2 * Math.atan(lens * Math.max(1, WIDE / aspect) ** NARROW)) / RAD, aspect),
       roll: drifted(cut.roll, k) * perch.side,
     };
   }

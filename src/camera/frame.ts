@@ -18,11 +18,17 @@ const RAD = Math.PI / 180;
 const TURNS = 5;
 const ZOOMS = 6;
 const NEAREST = 0.5;
+const STILL = 2e-4;
+const SNUG = 2e-3;
 
 const tangent = (fov: number): number => Math.tan((fov * RAD) / 2);
 
 export const widened = (fov: number, aspect: number, k = 1): number =>
   Math.min(92, (Math.atan(tangent(fov) * Math.max(1, 1.7778 / aspect) ** k) * 2) / RAD);
+
+const NARROW = { below: 1.2, by: 1.12 };
+export const roomier = (fov: number, aspect: number): number =>
+  fov * (aspect < NARROW.below ? NARROW.by : 1);
 
 interface Spread {
   left: number;
@@ -56,6 +62,9 @@ function middle(points: readonly Vector3[]): Vector3 {
   return lo.add(hi).multiplyScalar(0.5);
 }
 
+const swerve = (a: number, b: number, want: number): number =>
+  ((a + b) / 2 - want) / (1 + (a * a + b * b) / 2);
+
 export function aim(
   eye: Vector3,
   points: readonly Vector3[],
@@ -68,14 +77,16 @@ export function aim(
   const to = middle(points).sub(eye);
   let yaw = Math.atan2(to.x, to.z);
   let pitch = Math.atan2(to.y, Math.hypot(to.x, to.z));
-  const across = Math.atan((pane.left + pane.right - 1) * wide);
-  const up = Math.atan((1 - pane.top - pane.bottom) * tall);
+  const across = (pane.left + pane.right - 1) * wide;
+  const up = (1 - pane.top - pane.bottom) * tall;
+  let s = spread(eye, points, yaw, pitch);
   for (let n = 0; n < TURNS; n++) {
-    const s = spread(eye, points, yaw, pitch);
-    yaw -= Math.atan((s.left + s.right) / 2) - across;
-    pitch = clamp(pitch + Math.atan((s.top + s.bottom) / 2) - up, -1.4, 1.4);
+    const [turn, tilt] = [swerve(s.left, s.right, across), swerve(s.top, s.bottom, up)];
+    if (Math.abs(turn) + Math.abs(tilt) < STILL) break;
+    yaw -= turn;
+    pitch = clamp(pitch + tilt, -1.4, 1.4);
+    s = spread(eye, points, yaw, pitch);
   }
-  const s = spread(eye, points, yaw, pitch);
   const far = to.length();
   return {
     look: new Vector3(
@@ -98,13 +109,15 @@ export function zoom(
   aspect: number,
 ): { fov: number; over: number } {
   const [lo, hi] = [tangent(least), tangent(most)];
-  let tall = hi;
-  for (let n = 0; n < ZOOMS; n++) {
-    const { over } = aim(eye, points, pane, (Math.atan(tall) * 2) / RAD, aspect);
-    tall = clamp(tall * over, lo, hi);
+  let fov = most;
+  let { over } = aim(eye, points, pane, fov, aspect);
+  for (let n = 0; n < ZOOMS && Math.abs(over - 1) > SNUG; n++) {
+    const closer = (Math.atan(clamp(tangent(fov) * over, lo, hi)) * 2) / RAD;
+    if (Math.abs(closer - fov) < SNUG) break;
+    fov = closer;
+    ({ over } = aim(eye, points, pane, fov, aspect));
   }
-  const fov = (Math.atan(tall) * 2) / RAD;
-  return { fov, over: aim(eye, points, pane, fov, aspect).over };
+  return { fov, over };
 }
 
 export type Path = (k: number, away: number) => Vector3;

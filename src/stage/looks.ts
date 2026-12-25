@@ -26,7 +26,7 @@ const paint = (c: Record<string, number>): Palette => ({
   [mark]: { color: 0xe6dfcd, rough: 0.8, metal: 0 },
   [deep]: { color: 0x5b4c45, rough: 0.95, metal: 0 },
   [MAT.gun]: { color: 0x4a4642, rough: 0.7, metal: 0.4 },
-  [MAT.edge]: { color: 0xbab2a4, rough: 0.6, metal: 0.4 },
+  [MAT.edge]: { color: 0x5d4c43, rough: 0.8, metal: 0.2, rust: c["rust"]! },
   [MAT.eye]: { color: 0xffc060, rough: 0.4, metal: 0, glow: 1 },
   [MAT.heat]: { color: 0x2a2320, rough: 0.6, metal: 0.4, glow: 0 },
 });
