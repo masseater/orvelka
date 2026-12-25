@@ -3,7 +3,7 @@ import { TAU, clamp } from "#/math.ts";
 import { ease, mix } from "#/motion/index.ts";
 import { SHAFT } from "#/effects/beams.ts";
 import { GLOW } from "#/effects/glows.ts";
-import { STEAM } from "#/effects/kit.ts";
+import { BEHIND, STEAM } from "#/effects/kit.ts";
 import { lin, type V } from "#/render/index.ts";
 import { groundAt, type Shot, type SimEvent } from "#/sim/index.ts";
 import { SYSTEM, type Stage } from "#/tuning/index.ts";
@@ -53,6 +53,7 @@ const COLUMN = {
   dry: { tall: 46, r: 3.4, life: 50 },
   wet: { tall: 25, r: 2.2, life: 34 },
 };
+const SPARED = { near: 20, from: 11, to: 23, past: 9 };
 const MOTHER = { seed: 1.3, size: 17, grown: 34, ring: 18, fall: 3, stay: 46, sink: 22 };
 const DOOM = { reach: 66, pace: 3.4 };
 const HATCH = { from: 2, till: 15, each: 4, tall: 40, r: 3 };
@@ -140,6 +141,7 @@ export class Limpet extends Showpiece {
   private tide: Tide | null = null;
   private flashes: number[] = [];
   private mother: Mother | null = null;
+  private flank = 1;
   private beat = 0;
 
   constructor(backstage: Backstage, tag: string) {
@@ -261,17 +263,18 @@ export class Limpet extends Showpiece {
   private burst(s: Scene, ground: V, high: number): void {
     const { kit } = this;
     const { stage } = s.w;
-    const [x, floor, z] = ground;
-    const at: V = [x, floor + high, z];
+    const at: V = [ground[0], ground[1] + high, ground[2]];
     kit.boom(at, 6, { stage, paint: kit.dust, lumps: 6, soot: 0.6 });
     kit.quake(...at, 1.8, s.f.slot);
     if (high > 14) return;
     const mud = gain(kit.dust, 0.5);
     const wet = kit.wet(ground);
     const { tall, r, life } = wet ? COLUMN.wet : COLUMN.dry;
+    const root = this.spared(s, ground);
+    const [x, floor, z] = root;
     for (const k of wet ? [1] : [1, 0.7])
       this.dust.add(stage, {
-        at: ground,
+        at: root,
         r: r * k * kit.r(1.15, 0.85),
         tall: tall * k * kit.r(1.15, 0.85),
         life: life * kit.r(1.1, 0.9),
@@ -294,6 +297,18 @@ export class Limpet extends Showpiece {
     }
     kit.skirt(ground, 18, { stage, tall: 4, alpha: 0.75, life: 36 });
     this.shove(ground);
+  }
+
+  private spared({ f, foe, w }: Scene, at: V): V {
+    if (!foe || Math.hypot(foe.x - at[0], foe.z - at[2]) > SPARED.near) return at;
+    const { kit } = this;
+    const [dx, dz] = [foe.x - f.x, foe.z - f.z];
+    const flat = Math.hypot(dx, dz) || 1;
+    const off = (this.flank *= -1) * kit.r(SPARED.to, SPARED.from);
+    const past = kit.r(SPARED.past, 0);
+    const x = foe.x + (dx * past - dz * off) / flat;
+    const z = foe.z + (dz * past + dx * off) / flat;
+    return [x, groundAt(w.stage, x, z, at[1] + 3), z];
   }
 
   private shove(at: V): void {
@@ -339,12 +354,15 @@ export class Limpet extends Showpiece {
     };
     kit.glows.add(GLOW.star, {
       at: [x, floor + high + 8, z],
-      size: 60,
-      color: FLARE,
+      size: 44,
+      color: gain(FLARE, 0.4),
       life: 6,
       hold: 0.5,
+      front: -2 * BEHIND,
     });
-    kit.lamps.flash([x, floor + high + 16, z], MOON, 3600, 18);
+    const [dx, dz] = [x - s.f.x, z - s.f.z];
+    const far = 14 / (Math.hypot(dx, dz) || 1);
+    kit.lamps.flash([x + dx * far, floor + high + 16, z + dz * far], MOON, 2600, 18);
     this.drop(s);
   }
 
@@ -567,6 +585,7 @@ export class Limpet extends Showpiece {
       xyz(e.applyQuaternion(turn)),
     ) as [V, V];
     kit.loop(xyz(at), side, fore, size * 1.12, 0.2 + size * 0.05, kit.sides.tone(team, 2, 0.2), 1);
+    const left = SYSTEM.shot.lobFrames - t;
     const back = v.clone().normalize();
     const crown = at.clone().addScaledVector(back, -size * 0.55);
     kit.beams.put(
@@ -575,10 +594,9 @@ export class Limpet extends Showpiece {
       size * 0.27,
       kit.sides.tone(team, 1.4, 0.15),
       SHAFT.bolt,
-      1,
+      clamp((left - 4) / 10, 0, 1),
       id * 0.137,
     );
-    const left = SYSTEM.shot.lobFrames - t;
     const [x, z] = [at.x + v.x * left, at.z + v.z * left];
     const near = clamp(1 - left / SYSTEM.shot.lobFrames, 0, 1);
     kit.hoop(

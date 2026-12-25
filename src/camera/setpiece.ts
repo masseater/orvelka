@@ -1,8 +1,8 @@
 import { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { mix } from "#/motion/index.ts";
-import { alive, type Fighter, type World } from "#/sim/index.ts";
-import { SYSTEM, type ActionDef, type Spawn, type Stage } from "#/tuning/index.ts";
+import { ST, alive, bySlot, type Fighter, type World } from "#/sim/index.ts";
+import { SYSTEM, type ActionDef, type ShotSpec, type Spawn, type Stage } from "#/tuning/index.ts";
 import type { Board, Cut } from "./board-kit.ts";
 import { boardOf } from "./boards.ts";
 import type { Take } from "./camera.ts";
@@ -30,6 +30,25 @@ const HOME: CameraCue = {
   back: 22,
 };
 const WATCH: CameraCue = { ...HOME, dolly: 1.4, rise: -6, fov: -28, focus: 0.9 };
+const CLOSE: CameraCue = {
+  from: 0,
+  to: 2,
+  ease: 44,
+  back: 34,
+  orbit: 20,
+  rise: -12,
+  focus: 0.9,
+  fill: 0.37,
+};
+const closeUp = (gap: number): CameraCue => ({ ...CLOSE, dolly: clamp(gap / 62, 1.3, 2.3) });
+const REELING: ReadonlySet<number> = new Set([ST.stagger, ST.stun, ST.knock]);
+
+interface Due {
+  deed: ActionDef;
+  shot: ShotSpec;
+  foe: number;
+  cue?: CameraCue;
+}
 
 const closerOf = (a: ActionDef): Spawn | undefined => a.spawns?.find((q) => q.shot.freeze);
 
@@ -49,6 +68,7 @@ export class Setpiece {
   private seen: [gap: number, frame: number] | null = null;
   private homing = 0;
   private home = HOME;
+  private due: Due | null = null;
   private readonly past = new Vector3();
   private readonly foe = new Vector3();
   private readonly eye = new Vector3();
@@ -61,10 +81,12 @@ export class Setpiece {
   reset(): void {
     this.leave();
     this.homing = 0;
+    this.due = null;
   }
 
   tick(w: World, f: Fighter, t: Fighter | undefined): void {
     this.homing--;
+    if (this.homing <= 0) this.await(w, f);
     const a = f.action;
     const board = a && boardOf(a);
     if (!board) return this.leave();
@@ -90,9 +112,13 @@ export class Setpiece {
       closer && board.back === undefined
         ? [Math.max(closer.at + FIRED, this.lands - LEAD), Math.min(free, landed)]
         : [Infinity, Math.min(free, board.back ?? free)];
-    if (this.frame >= back) return this.finish(board, HOME, 2);
+    if (this.frame >= back) {
+      if (closer && mark && board.back !== undefined)
+        this.due = { deed: a, shot: closer.shot, foe: mark.slot };
+      return this.finish(board, HOME, 2);
+    }
     if (closer && this.frame >= closer.at + FIRED && landed > free && !this.receiving(board))
-      return this.finish(board, this.beside(w.stage, f), Math.max(2, back - this.frame));
+      return this.finish(board, this.beside(w.stage, f, WATCH), Math.max(2, back - this.frame));
     const begins = (c: Cut): number => c.from ?? enters;
     const next = board.cuts.findLastIndex(
       (c, i) =>
@@ -107,10 +133,29 @@ export class Setpiece {
     this.enter(w.stage, f, mark, board, next);
   }
 
-  private beside(stage: Stage, f: Fighter): CameraCue {
+  private await(w: World, f: Fighter): void {
+    const { due } = this;
+    if (!due) return;
+    const mark = bySlot(w, due.foe);
+    const free = (!f.action || f.action === due.deed) && !f.meleeKey && !REELING.has(f.state);
+    if (!mark || !free || f.target !== due.foe) {
+      this.due = null;
+      return;
+    }
+    const falling = w.shots.some((s) => !s.dead && s.owner === f.slot && s.spec === due.shot);
+    if (!falling) this.due = null;
+    if (!(falling ? REELING.has(mark.state) : mark.hitstop > 0)) return;
+    this.foe.set(mark.x, mark.y, mark.z);
+    const gap = Math.hypot(mark.x - f.x, mark.z - f.z);
+    this.home = due.cue ??= this.beside(w.stage, f, closeUp(gap));
+    this.homing = falling ? 1 : AFTER;
+  }
+
+  private beside(stage: Stage, f: Fighter, cue: CameraCue): CameraCue {
     const { foe, perch } = this;
     const [own, yaw] = [new Vector3(f.x, f.y, f.z), Math.atan2(foe.x - f.x, foe.z - f.z)];
-    return { ...WATCH, orbit: besideFor({ stage, yaw }, own, foe, perch.side) };
+    const orbit = besideFor({ stage, yaw }, own, foe, perch.side);
+    return { ...cue, orbit, side: perch.side };
   }
 
   private receiving(board: Board): boolean {
@@ -164,7 +209,7 @@ export class Setpiece {
     this.cut = null;
     this.index = board.cuts.length;
     this.homing = ticks;
-    this.home = { ...home, side: this.perch.side };
+    this.home = home.side ? home : { ...home, side: this.perch.side };
   }
 
   private leave(): void {
