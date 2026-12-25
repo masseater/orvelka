@@ -223,6 +223,67 @@ export const pass =
     },
   ];
 
+export const crush =
+  (o: Tweak = {}): Make =>
+  ({ start, total }) => [
+    {
+      from: 0,
+      to: start - 3,
+      hit: true,
+      ease: start * 0.8,
+      orbit: 54,
+      dolly: 0.7,
+      rise: -14,
+      fov: -6,
+      roll: 4,
+      focus: 0.35,
+      ...o,
+    },
+    {
+      from: start - 3,
+      to: total - 6,
+      hit: true,
+      ease: 5,
+      back: 34,
+      orbit: o.orbit ?? 46,
+      dolly: 1,
+      rise: -10,
+      fov: 6,
+      roll: -3,
+      focus: 0.5,
+    },
+  ];
+
+export const sever =
+  (o: Tweak = {}): Make =>
+  ({ start, total }) => [
+    {
+      from: 0,
+      to: start - 4,
+      hit: true,
+      ease: start * 0.7,
+      orbit: 58,
+      dolly: 0.74,
+      rise: -8,
+      fov: -6,
+      focus: 0.3,
+      ...o,
+    },
+    {
+      from: start - 4,
+      to: total - 4,
+      hit: true,
+      ease: 8,
+      back: 34,
+      orbit: 34,
+      dolly: 1.1,
+      rise: -7,
+      fov: 6,
+      roll: 3,
+      focus: 0.35,
+    },
+  ];
+
 export const loft = (o: Tweak = {}): Make =>
   finish({ orbit: 40, dolly: 0.88, rise: -14, fov: 2, focus: 0.3, ...o });
 

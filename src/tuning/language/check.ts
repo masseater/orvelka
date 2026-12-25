@@ -269,6 +269,7 @@ const ONLY: Readonly<Record<string, readonly string[]>> = {
   delay: ["drone"],
   shots: ["drone"],
   seek: ["drone"],
+  dial: ["drone"],
   around: ["drone"],
   park: ["drone"],
   lure: ["drone"],

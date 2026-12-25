@@ -174,7 +174,9 @@ describe("巻き戻し", () => {
             w.fighters[0]!.ammo.fill(1);
           }
         }
-        w.gauge = [CORNERED, 6000];
+        const frail = w.fighters.find((f) => f.slot === 3)!;
+        const holds = MACHINES[frail.machine]!.rally !== undefined && !frail.rallied;
+        w.gauge = holds ? [6000, CORNERED] : [CORNERED, 6000];
         const words = hands.map((h) => h.next());
         const copy = cloneWorld(w);
         if (i % 20 === 0) {

@@ -76,11 +76,15 @@ const SCOUT = [
   [0, -1],
 ] as const;
 const OFF = 9e5;
+const GILT = vec3(1, 0.76, 0.24);
+const HEM = 2.6;
 const VEILED = 0.3;
 const SHEER = 0.25;
 const CELL = [-1, 0, 1, 2] as const;
 
 const list = (n = CODES): Vector4[] => Array.from({ length: n }, () => new Vector4());
+const sheer = (ids: TextureNode, at: Node<"ivec2">): Node<"bool"> =>
+  abs(fract((ids.load(at) as unknown as F4).w.mul(CODES)).sub(SHEER)).lessThan(SHEER / 2);
 
 export class Marks {
   private readonly box = list();
@@ -104,7 +108,15 @@ export class Marks {
     for (const v of this.box) v.set(2, 2, 2, 2);
   }
 
-  put(code: number, pen: Pen, at: Vector3, r: number, camera: PerspectiveCamera, veil = 0): void {
+  put(
+    code: number,
+    pen: Pen,
+    at: Vector3,
+    r: number,
+    camera: PerspectiveCamera,
+    veil = 0,
+    gilt = 0,
+  ): void {
     if (veil) this.thinned.value = 1;
     this.c.set(pen.color).convertLinearToSRGB();
     this.p.copy(at).applyMatrix4(camera.matrixWorldInverse);
@@ -118,7 +130,7 @@ export class Marks {
       pen.width,
       pen.dark * firm,
       code === HIDDEN ? -OFF : fresh ? far : Math.min(far, this.pen[code]!.z),
-      0,
+      gilt * firm,
     );
     if (far < r * 1.5) {
       box.set(0, 0, 1, 1);
@@ -145,10 +157,7 @@ export class Marks {
         const out = vec4((seen as unknown as F4).rgb, 0).toVar();
         If(this.thinned.greaterThan(0), () => {
           const some = bool(false).toVar();
-          for (const at of near) {
-            const mark = fract((ids.load(at) as unknown as F4).w.mul(CODES));
-            some.assign(some.or(abs(mark.sub(SHEER)).lessThan(SHEER / 2)));
-          }
+          for (const at of near) some.assign(some.or(sheer(ids, at)));
           If(some, () => {
             const sum = vec3(0).toVar();
             for (const at of near) sum.addAssign((seen.load(at) as unknown as F4).rgb);
@@ -186,40 +195,53 @@ export class Marks {
         If(inside, () => {
           const k = clamp((screenSize as unknown as F4).y.div(1080), 0.7, 3) as unknown as F1;
           const here = read(0, 0, k).toVar();
+          const mine = here.greaterThan(0).and(here.lessThan(HIDDEN));
+          const body = (this.pens.element(here) as unknown as F4).toVar();
+          const gilt = mine.select(body.w, 0) as unknown as F1;
+          const gilded = gilt.greaterThan(0);
           const other = (q: I1): Node<"bool"> =>
             q
               .greaterThan(0)
               .and(q.lessThan(CODES))
-              .and(q.notEqual(this.own))
               .and(q.notEqual(here)) as unknown as Node<"bool">;
           const some = bool(false).toVar();
-          If(here.notEqual(this.own), () => {
-            for (const [x, y] of SCOUT) some.assign(some.or(other(read(x, y, k))));
+          const bare = sheer(ids, ivec2(screenCoordinate.xy)).not();
+          If(here.notEqual(this.own).and(bare).or(gilded), () => {
+            for (const [x, y] of SCOUT) {
+              const q = read(x, y, k).toVar();
+              some.assign(some.or(other(q as unknown as I1)).or(gilded.and(q.notEqual(here))));
+            }
           });
           If(some, () => {
             const who = int(0).toVar();
             const near = float(9).toVar();
+            const hem = float(9).toVar();
             for (const [x, y, r] of DISC) {
               const q = read(x, y, k).toVar();
               const on = other(q as unknown as I1);
               who.assign(on.select(q, who));
               near.assign(on.select(float(r), near));
+              hem.assign(q.notEqual(here).select(float(r), hem));
             }
+            out.assign(mix(out, GILT, smoothstep(HEM, HEM - 1.4, hem).mul(gilt)));
             const pen = (this.pens.element(who) as unknown as F4).toVar();
             const ink = (this.inks.element(who) as unknown as F4).toVar();
-            const taken = here.greaterThan(0).and(here.lessThan(HIDDEN));
-            const depth = taken.select(
-              (this.pens.element(here) as unknown as F4).z.sub(3),
-              away.add(14),
+            const depth = mine.select(body.z.sub(3), away.add(14));
+            If(
+              who.greaterThan(0).and(here.notEqual(this.own)).and(depth.greaterThan(pen.z)),
+              () => {
+                const edge = (w: Node<"float">): F1 =>
+                  smoothstep(w.add(0.55), w.sub(0.45), near) as unknown as F1;
+                out.assign(
+                  mix(
+                    out,
+                    vec3(0.07, 0.02, 0.06),
+                    edge(pen.x.add(1.1) as unknown as F1).mul(pen.y),
+                  ),
+                );
+                out.assign(mix(out, ink.xyz, edge(pen.x as unknown as F1).mul(ink.w)));
+              },
             );
-            If(who.greaterThan(0).and(depth.greaterThan(pen.z)), () => {
-              const edge = (w: Node<"float">): F1 =>
-                smoothstep(w.add(0.55), w.sub(0.45), near) as unknown as F1;
-              out.assign(
-                mix(out, vec3(0.07, 0.02, 0.06), edge(pen.x.add(1.1) as unknown as F1).mul(pen.y)),
-              );
-              out.assign(mix(out, ink.xyz, edge(pen.x as unknown as F1).mul(ink.w)));
-            });
           });
         });
         return out;

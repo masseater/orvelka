@@ -9,7 +9,7 @@ type Tie = Exit | "on";
 
 export const HUES: Record<Tie, V> = {
   leave: lin(0x46c79d),
-  enter: lin(0xe02450),
+  enter: lin(0x9b51f0),
   fall: lin(0xf2a900),
   on: lin(0xf1e9da),
 };

@@ -6,7 +6,7 @@ export const fresnel: MachineCues = {
     main: stream({ orbit: 6 }),
     sub: wide({ dolly: 1.2 }),
     "sub.fore": wide(),
-    spshot: beam({ orbit: 14, dolly: 0.74 }),
+    spshot: beam({ orbit: 38, dolly: 0.74 }),
     "spshot.side": wide({ dolly: 1.08 }),
     spmelee: wide({ dolly: 1.1 }),
     "spmelee.side": wide({ dolly: 1.1 }),

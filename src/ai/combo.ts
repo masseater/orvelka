@@ -56,14 +56,12 @@ const INTERRUPTED_COST = 90;
 const LOW_BOOST_COST = 40;
 const MOVES_AHEAD = 3;
 
-const hitstopOf = (s: MeleeStage): number => s.stop ?? SYSTEM.react.hitstop;
-
 function swingHits(s: MeleeStage, from = 0): Blow[] {
   const n = s.reach > 0 ? (s.hits ?? 1) : 0;
   return Array.from({ length: n }, (_, i) => {
     const q = i === n - 1 ? { ...s, ...s.end } : s;
     return {
-      at: from + s.start + i * ((s.every ?? 0) + hitstopOf(s)),
+      at: from + s.start + i * ((s.every ?? 0) + s.stop),
       dmg: q.dmg,
       corr: q.corr,
       down: q.down,
@@ -98,7 +96,7 @@ function meleeStroke(d: MeleeDef, from: number, count: number): Stroke {
   let rest = 0;
   for (const s of d.stages.slice(from, from + count)) {
     blows.push(...swingAndShotHits(s, t));
-    t += s.start + leaveOf(s) + hitstopOf(s) * (s.hits ?? 1);
+    t += s.start + leaveOf(s) + s.stop * ((s.hits ?? 1) - 1) + (s.end?.stop ?? s.stop);
     rest = d.noDash ? s.total - s.start - leaveOf(s) : 0;
   }
   return { blows, doneAt: t + rest, cannotCancel: d.noDash === true };

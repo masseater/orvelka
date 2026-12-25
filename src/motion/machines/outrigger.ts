@@ -313,6 +313,7 @@ export const outrigger: MachineMotion = {
   },
   strikes: {
     n: [
+      on(SWAY, { swing: 5 }),
       on(LAUNCH, {
         sling: "both",
         poise: true,
@@ -387,7 +388,7 @@ export const outrigger: MachineMotion = {
         },
       }),
     ],
-    s: [mirrored(LAUNCH)],
+    s: [on(mirrored(SWAY), { swing: 5 }), on(mirrored(LAUNCH), { swing: 5, reap: true, wake: 12 })],
     b: [
       on(FIST.hammer, {
         heft: BEAMS,

@@ -1,12 +1,17 @@
 import { readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { build } from "vite-plus";
+import { STAGES } from "#/tuning/index.ts";
 
 const output = {
   entryFileNames: "[name].js",
   chunkFileNames: "[name].js",
   assetFileNames: "[name][extname]",
 };
-export async function publish(out: string): Promise<void> {
+export const PAGES = ["tuner", "rhythm", "bullet"] as const;
+const HEARD = /^(sfx|more|cues)\b/;
+const ELSEWHERE = STAGES.slice(1).map(({ id }) => `${id}.`);
+
+export async function publish(page: (typeof PAGES)[number], out: string): Promise<void> {
   await build({
     base: "./",
     publicDir: false,
@@ -16,15 +21,17 @@ export async function publish(out: string): Promise<void> {
       emptyOutDir: true,
       assetsInlineLimit: 0,
       chunkSizeWarningLimit: 3000,
-      rollupOptions: { input: "tuner.html", output },
+      rollupOptions: { input: `${page}.html`, output },
     },
     worker: { format: "es", rollupOptions: { output } },
   });
   for (const f of readdirSync(out)) {
-    const spare = /\.(mp3|json|jpg)$/.test(f);
+    const spare =
+      ELSEWHERE.some((id) => f.startsWith(id)) ||
+      (/\.(mp3|json|jpg)$/.test(f) && !(page === "rhythm" && HEARD.test(f)));
     if (f.endsWith(".bin") && !spare)
       writeFileSync(`${out}/${f}.txt`, readFileSync(`${out}/${f}`).toString("base64"));
     if (spare || f.endsWith(".bin")) rmSync(`${out}/${f}`);
   }
-  renameSync(`${out}/tuner.html`, `${out}/index.html`);
+  renameSync(`${out}/${page}.html`, `${out}/index.html`);
 }

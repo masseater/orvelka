@@ -176,9 +176,9 @@ export class Match {
     this.frames = cfg.load ? new FrameLog(renderer, cfg.load) : null;
   }
 
-  suit({ shake, reach, flash }: Settings): void {
-    for (const { follow } of this.view.viewers) Object.assign(follow, { shake, far: reach });
-    this.view.flash = this.view.arena.lamps.force = flash;
+  suit(settings: Settings): void {
+    for (const { follow } of this.view.viewers) follow.adopt(settings);
+    this.view.flash = this.view.arena.lamps.force = settings.flash;
     this.view.recolor();
   }
 

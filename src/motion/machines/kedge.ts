@@ -174,8 +174,10 @@ export const kedge: MachineMotion = {
   },
   strikes: {
     n: [
+      on(FIST.jabgun, { swing: 4 }),
       on(FIST.hook, {
         poise: true,
+        swing: 5,
         moor: ["L"],
         after: {
           ...twist(-0.45, -0.45, 0.24),

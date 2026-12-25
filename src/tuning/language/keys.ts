@@ -31,6 +31,7 @@ export const BULLET_KEYS = [
   "hp",
   "relay",
   "seek",
+  "dial",
   "around",
   "park",
   "crawl",
