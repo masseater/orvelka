@@ -18,8 +18,8 @@ import type { Stage } from "#/tuning/index.ts";
 import {
   LOOKS,
   SETS,
+  hoist,
   sighted,
-  sign,
   type Arena,
   type Camp,
   type Sight,
@@ -146,7 +146,6 @@ const SAFE = 0.93;
 export const WING = 12.4;
 
 export class Staging {
-  private readonly arena: Arena;
   private readonly real: World;
   private readonly slots: number[];
   phase: Phase = "play";
@@ -186,7 +185,6 @@ export class Staging {
     slots: number[],
     { opening, ends, fixed }: { opening: Opening | null; ends: boolean; fixed?: boolean },
   ) {
-    this.arena = arena;
     this.real = real;
     this.slots = slots;
     this.ends = ends;
@@ -195,7 +193,7 @@ export class Staging {
     this.span = opening ? OPENING[opening] : 0;
     this.set = SETS[real.stage.id] ?? SETS["saltpan"]!;
     this.cast = cloneWorld(real);
-    if (opening === "full" && SETS[real.stage.id]) this.board = this.hoist();
+    if (opening === "full" && SETS[real.stage.id]) this.board = hoist(arena, real.stage, this.set);
     this.letters = ends ? new Verdict(arena, real) : null;
     if (!opening) return;
     this.phase = "open";
@@ -411,21 +409,6 @@ export class Staging {
 
   private ground(x: number, z: number): number {
     return groundAt(this.real.stage, x, z, 4);
-  }
-
-  private hoist(): Mesh {
-    const { word, plate, mount, at, yaw } = this.set;
-    const [sx, cx] = [Math.sin(yaw), Math.cos(yaw)];
-    const reach = (x: number): number =>
-      mount === "hang"
-        ? 59 - at[1]
-        : surfaceAt(this.real.stage, at[0] + x * cx, at[2] - x * sx) - at[1];
-    const mesh = this.arena.stand(
-      sign(word, LOOKS[this.real.stage.id]!.palette, plate, mount, reach),
-    );
-    mesh.position.set(...at);
-    mesh.rotation.y = yaw;
-    return mesh;
   }
 
   private team(i: number): number {

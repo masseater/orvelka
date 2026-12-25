@@ -1,6 +1,6 @@
 import { MAT } from "#/mech/index.ts";
 import type { V3 } from "#/vec.ts";
-import type { Mount, Plate } from "./letters.ts";
+import type { Board } from "./board.ts";
 
 const RAD = Math.PI / 180;
 
@@ -20,12 +20,7 @@ export interface Sight {
   fov: number;
 }
 
-export interface StageSet {
-  word: string;
-  plate: Plate;
-  mount: Mount;
-  at: V3;
-  yaw: number;
+export interface StageSet extends Board {
   from: Sight;
   to: Sight;
   camps: readonly [Camp, Camp];

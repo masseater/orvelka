@@ -6,7 +6,6 @@ export { openMp4 } from "./mp4.ts";
 export {
   BLEED,
   CAPTION,
-  CHIP,
   HEADLINE,
   LEFT,
   SOLID,
@@ -15,6 +14,7 @@ export {
   band,
   chip,
   nameplate,
+  type Row,
 } from "./plates.ts";
 export { Sheet } from "./sheet.ts";
 export { show } from "./show.ts";
