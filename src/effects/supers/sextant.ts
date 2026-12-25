@@ -304,13 +304,13 @@ export class Sextant extends Showpiece {
     this.hand += (to - this.hand) * Math.max(0.22, 1 / Math.max(1, soon));
   }
 
-  override draw(s: Scene, alpha: number): void {
+  override draw(s: Scene, alpha: number, eye: Vector3): void {
     this.props.begin();
     this.own(s, alpha);
     this.sky(s, alpha);
     for (const q of this.leaves) this.leaf(s, q, alpha);
     for (const r of this.rays) this.ray(s, r, alpha);
-    this.scraps.draw(this.props, alpha);
+    this.scraps.draw(this.props, alpha, eye);
     this.props.end();
   }
 

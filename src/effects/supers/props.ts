@@ -31,7 +31,7 @@ export class Props<Name extends string> {
   ) {
     const { material, uniforms } = mechMaterial(null, 1, true);
     pierce(material, haze);
-    thin(material, f1(kit.peek.before(f3(positionWorld)).mul(PARTED)));
+    thin(material, f1(kit.peek.beforeInPlay(f3(positionWorld)).mul(PARTED)));
     material.maskShadowNode = bool(true);
     uniforms.dust.value = 0;
     uniforms.heat.value = 1;

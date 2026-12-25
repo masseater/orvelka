@@ -153,7 +153,7 @@ export default rules({
   }),
   super: wave({
     start: 34,
-    total: 132,
+    total: 142,
     dmg: 38,
     n: 9,
     gap: 6,

@@ -4,6 +4,7 @@ import {
   clamp,
   cross,
   float,
+  length,
   mix,
   normalize,
   smoothstep,
@@ -147,7 +148,8 @@ function eased(rows: readonly Edge[], fine: number): Edge[] {
 
 export const ARC = { slash: 0, wall: 1, surf: 2, sand: 3, foam: 4 } as const;
 
-const PARTED = 0.78;
+const PARTED = 0.82;
+const NEAR = { gone: 12, whole: 32 };
 const DEEP = vec3(0.02, 0.13, 0.17);
 const SHALLOW = vec3(0.13, 0.46, 0.48);
 const FOAM = vec3(0.92, 0.94, 0.9);
@@ -168,7 +170,7 @@ export class Arcs {
     const [A, B, C] = [w.row(0), w.row(1), w.row(2)];
     const m = w.material;
     m.positionNode = A.xyz as unknown as typeof m.positionNode;
-    const parted = f1(varying(peek.before(f3(A.xyz)), "vArcParted"));
+    const place = f3(varying(A.xyz, "vArcAt"));
     const tone = f4(varying(vec4(sides.read(f3(C.xyz)), C.w), "vArc"));
     const [u, v, seed, kind] = [B.x, B.y, B.z, B.w];
     const mist = f1(varying(air.fade(f3(A.xyz)), "vArcHaze"));
@@ -305,8 +307,9 @@ export class Arcs {
       either(foam, foamA, sandA),
       either(surf, surfA, either(wall, f1(wallK.mul(0.42)), slashA)),
     );
-    const clear = either(surf, f1(float(1).sub(parted.mul(PARTED))), 1);
-    const k = f1(tone.w.mul(float(1).sub(mist.mul(0.6))).mul(clear));
+    const near = f1(smoothstep(NEAR.gone, NEAR.whole, length(cameraPosition.sub(place))));
+    const parted = f1(near.mul(float(1).sub(peek.before(place).mul(PARTED))));
+    const k = f1(tone.w.mul(float(1).sub(mist.mul(0.6))).mul(either(surf, parted, float(1))));
     m.outputNode = vec4(colour.mul(k), cover.mul(k)) as unknown as F4;
     this.weave = w;
     this.mesh = w.mesh;

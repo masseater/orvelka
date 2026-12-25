@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { ease, mix } from "#/motion/index.ts";
 import { GLOW } from "#/effects/glows.ts";
+import { BEHIND } from "#/effects/kit.ts";
 import { LUMP } from "#/effects/shards.ts";
 import { SPUME } from "#/effects/splash.ts";
 import { ARC } from "#/effects/trails.ts";
@@ -190,14 +191,16 @@ export class Skipjack extends Showpiece {
     const { dir } = r.flight;
     for (let i = 0; i < CHUNKS; i++) {
       const way = new Vector3(...kit.around(0.9));
-      const big = i % 5 ? kit.r(2.4, 1.1) : kit.r(4.4, 3.2);
+      const heavy = i % 5 === 0;
+      const big = heavy ? kit.r(4.4, 3.2) : kit.r(2.4, 1.1);
+      if (heavy) way.addScaledVector(dir, -2 * Math.max(0, way.dot(dir)));
       this.scraps.add({
         name: "rock",
         at: at.clone().addScaledVector(way, BOULDER.r * kit.r(0.75, 0.3)),
         v: way
           .multiplyScalar(kit.r(2.6, 1.1))
-          .addScaledVector(dir, kit.r(1.1, 0.1))
-          .add(this.v.set(0, kit.r(1.5, 0.5), 0)),
+          .addScaledVector(dir, heavy ? 0 : kit.r(0.8, 0.1))
+          .add(this.v.set(0, kit.r(2.3, 0.9), 0)),
         q: new Quaternion().setFromAxisAngle(this.v.set(...kit.around()).normalize(), kit.r(3)),
         axis: new Vector3(...kit.around()),
         spin: kit.r(0.32, 0.1),
@@ -205,7 +208,14 @@ export class Skipjack extends Showpiece {
         life: kit.r(96, 70),
       });
     }
-    kit.glows.add(GLOW.star, { at: p, size: 34, color: [5, 4.6, 4], life: 5, hold: 0.5 });
+    kit.glows.add(GLOW.star, {
+      at: p,
+      size: 34,
+      color: [5, 4.6, 4],
+      life: 5,
+      hold: 0.5,
+      front: -BEHIND,
+    });
     kit.glows.add(GLOW.ring, {
       at: p,
       size: 8,
@@ -298,9 +308,9 @@ export class Skipjack extends Showpiece {
 
   override draw(s: Scene, alpha: number, eye: Vector3): void {
     this.props.begin();
-    this.scraps.draw(this.props, alpha);
+    this.scraps.draw(this.props, alpha, eye);
     this.spouts.draw(alpha, eye);
-    for (const q of this.scoops) this.scoop(s, q, alpha);
+    for (const q of this.scoops) this.scoop(s, q, alpha, eye);
     for (const r of this.hands.keys()) {
       if (r.last) this.boulder(s, this.rolling(r, alpha), r, alpha);
       else this.stone(s, r, alpha);
@@ -391,11 +401,13 @@ export class Skipjack extends Showpiece {
     }
   }
 
-  private scoop(s: Scene, { at, yaw, side, age }: Scoop, alpha: number): void {
+  private scoop(s: Scene, { at, yaw, side, age }: Scoop, alpha: number, eye: Vector3): void {
     const t = (age + alpha - 1) / SCOOP.life;
     const reach = SCOOP.r * (0.7 + 0.9 * t);
+    const away = Math.atan2(at[0] - eye.x, at[2] - eye.z);
+    const turn = (u: number): number => yaw + side * mix(1.5, -1.2, u);
     const point = (i: number, v: number): V => {
-      const a = yaw + side * mix(1.5, -1.2, i / 15);
+      const a = turn(i / 15);
       const out = reach * (1 + 0.24 * v);
       const high = SCOOP.tall * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.8)) * v;
       return [at[0] + Math.sin(a) * out, at[1] - 0.2 + high, at[2] + Math.cos(a) * out];
@@ -408,7 +420,11 @@ export class Skipjack extends Showpiece {
       BRINE,
       ARC.surf,
       side + yaw,
-      () => 0.8 * (1 - t * t),
+      (u) =>
+        0.8 *
+        (1 - t * t) *
+        Math.sin(u * Math.PI) ** 0.7 *
+        (0.1 + 0.9 * Math.abs(Math.cos(turn(u) - away)) ** 1.3),
       (i) => 0.08 + 0.05 * Math.sin((i / 15) * Math.PI),
     );
     const [c, e] = [Math.cos(yaw), Math.sin(yaw)];

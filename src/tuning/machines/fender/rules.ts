@@ -133,7 +133,7 @@ export default rules({
   }),
   super: buoy({
     start: 30,
-    total: 112,
+    total: 123,
     dmg: 48,
     n: 12,
     gap: 4,

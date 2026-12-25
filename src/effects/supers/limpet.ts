@@ -494,7 +494,7 @@ export class Limpet extends Showpiece {
     this.vents(s, alpha);
     this.props.begin();
     for (const q of this.clams) this.clam(q, alpha);
-    this.scraps.draw(this.props, alpha);
+    this.scraps.draw(this.props, alpha, eye);
     for (const r of this.rounds) if (r.last) this.falling(s, r, alpha);
     this.nest(alpha);
     this.props.end();

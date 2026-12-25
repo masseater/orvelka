@@ -40,6 +40,10 @@ const bruiseOf = (id: string, stage: number): Bruise => {
 
 const HEAVE = 1.7;
 
+const GRAND = 110;
+const HEAVY_RING = [2.3, 8] as const;
+const GRAND_RINGS = [HEAVY_RING, [3.6, 12]] as const;
+
 const SKIN = 3.4;
 const LIMBS = 6.5;
 
@@ -98,7 +102,7 @@ export function hurt(kit: Kit, w: World, e: SimEvent, actors: readonly Actor[]):
     });
     kit.sparks(at, Math.round(12 * k), 1.6, { life: 22, size: 0.15, floor });
   }
-  if (heavy && (!bruise || bruise === "bash")) clinch(kit, at, k, floor);
+  if (heavy && (!bruise || bruise === "bash")) clinch(kit, at, k, floor, might >= GRAND);
   if (bruise && by) {
     const cut = cutOf(striker, nx, nz);
     const n = Math.hypot(...cut) || 1;
@@ -195,21 +199,22 @@ export function cutOf(by: Actor | undefined, dx: number, dz: number): V {
   return [dx, 0.25, dz];
 }
 
-export function clinch(kit: Kit, at: V, k: number, floor: number): void {
-  kit.glows.add(GLOW.ring, {
-    at,
-    size: 3 * k,
-    grow: 2.3 * k,
-    color: [5, 3.4, 1.6],
-    life: 8,
-    alpha: 0.75,
-    spin: 0,
-    hold: 0.6,
-    front: 6,
-  });
+export function clinch(kit: Kit, at: V, k: number, floor: number, grand: boolean): void {
+  for (const [grow, life] of grand ? GRAND_RINGS : [HEAVY_RING])
+    kit.glows.add(GLOW.ring, {
+      at,
+      size: 3 * k,
+      grow: grow * k,
+      color: [5, 3.4, 1.6],
+      life,
+      alpha: 0.75,
+      spin: 0,
+      hold: 0.6,
+      front: 6,
+    });
   kit.glows.add(GLOW.star, {
     at,
-    size: 15 * k ** 0.5,
+    size: (grand ? 22.5 : 15) * k ** 0.5,
     color: [3.6, 2.9, 1.8],
     life: 6,
     hold: 0.5,

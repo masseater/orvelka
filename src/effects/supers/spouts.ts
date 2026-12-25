@@ -4,7 +4,7 @@ import { GLOW } from "#/effects/glows.ts";
 import { ASH, type Kit } from "#/effects/kit.ts";
 import { SPUME } from "#/effects/splash.ts";
 import { ARC } from "#/effects/trails.ts";
-import type { V } from "#/render/index.ts";
+import { lin, type V } from "#/render/index.ts";
 import { groundAt } from "#/sim/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { gain } from "#/vec.ts";
@@ -16,7 +16,8 @@ const ROWS = 15;
 const LANES = 6;
 const DRAG = 0.9;
 const CROWN = 14;
-export const BRINE: V = [0.56, 0.84, 0.8];
+const STOOP = 0.72;
+export const BRINE: V = lin(0x3f9db2);
 
 type Flat = readonly [x: number, z: number];
 export interface Spout {
@@ -27,17 +28,24 @@ export interface Spout {
   lean?: Flat;
   dirt?: V;
   thick?: number;
+  hub?: Flat;
 }
 
-interface Prong extends Omit<Spout, "at" | "dirt"> {
+interface Prong extends Omit<Spout, "at" | "dirt" | "hub"> {
   off: Flat;
 }
 
-interface Column extends Required<Omit<Spout, "dirt" | "thick">> {
+interface Column extends Required<Omit<Spout, "dirt" | "thick" | "hub">> {
+  hub: Flat | null;
   body: V;
   age: number;
   seed: number;
 }
+
+export const facing = (at: V, [x, z]: Flat, eye: Vector3): number => {
+  const [ax, az, ex, ez] = [at[0] - x, at[2] - z, eye.x - x, eye.z - z];
+  return Math.max(0, (ax * ex + az * ez) / (Math.hypot(ax, az) * Math.hypot(ex, ez) || 1));
+};
 
 export class Spouts {
   private readonly kit: Kit;
@@ -49,10 +57,10 @@ export class Spouts {
 
   add(stage: Stage, o: Spout): void {
     const { kit } = this;
-    const { at, tall, r, life, lean = [0, 0], thick = 1 } = o;
+    const { at, tall, r, life, lean = [0, 0], thick = 1, hub = null } = o;
     const sea = !o.dirt || kit.wet(at);
     const [body, spray] = sea ? [BRINE, SPUME] : [null, o.dirt!];
-    if (body) this.list.push({ at, tall, r, life, lean, body, age: 0, seed: kit.r(9, 0) });
+    if (body) this.list.push({ at, tall, r, life, lean, hub, body, age: 0, seed: kit.r(9, 0) });
     const n = Math.round((3 + tall * 0.12) * thick);
     const lit = kit.lit(stage, at[0], at[1], at[2]);
     for (let i = 0; i < n; i++) {
@@ -107,6 +115,7 @@ export class Spouts {
         ...spout,
         at: [px, groundAt(stage, px, pz, y + 4), pz],
         dirt: i % 3 ? kit.dust : gain(ASH, 1.4),
+        hub: [x, z],
       });
     }
   }
@@ -116,10 +125,11 @@ export class Spouts {
   }
 
   draw(alpha: number, eye: Vector3): void {
-    for (const { at, tall, r, life, lean, body, age, seed } of this.list) {
+    for (const { at, tall, r, life, lean, hub, body, age, seed } of this.list) {
       const t = (age + alpha - 1) / life;
       const up = 1 - (1 - clamp(t / RISE, 0, 1)) ** 2;
-      const high = tall * up * (1 - 0.82 * clamp((t - HANG) / (1 - HANG), 0, 1) ** 2);
+      const low = 1 - STOOP * (hub ? facing(at, hub, eye) : 0);
+      const high = tall * low * up * (1 - 0.82 * clamp((t - HANG) / (1 - HANG), 0, 1) ** 2);
       const away = Math.atan2(at[2] - eye.z, at[0] - eye.x);
       this.kit.arcs.sheet(
         ROWS,
@@ -138,7 +148,8 @@ export class Spouts {
         body,
         ARC.surf,
         seed,
-        () => 0.66 * clamp((1 - t) * 2.6, 0, 1),
+        (u) =>
+          0.72 * clamp((1 - t) * 2.6, 0, 1) * (0.14 + 0.86 * Math.abs(Math.cos(u * TAU)) ** 1.3),
         (i) => 0.07 + 0.1 * (i / (ROWS - 1)),
       );
     }

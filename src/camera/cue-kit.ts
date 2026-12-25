@@ -13,6 +13,7 @@ export interface CameraCue {
   duet?: number;
   slide?: number;
   flank?: boolean;
+  side?: number;
   hit?: boolean;
   row?: number;
 }

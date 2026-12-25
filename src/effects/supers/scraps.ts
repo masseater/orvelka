@@ -4,10 +4,11 @@ import { groundAt } from "#/sim/index.ts";
 import type { V } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 
-const FALL = 0.045;
+const FALL = 0.1;
 const DRAG = 0.965;
 const BOUNCE = 0.42;
 const FADE = 16;
+const NEAR = { gone: 9, whole: 30 };
 
 export interface Scrap<Name extends string> {
   name: Name;
@@ -48,13 +49,15 @@ export class Scraps<Name extends string> {
     this.list = this.list.filter((p) => p.age < p.life);
   }
 
-  draw(tray: Tray<Name>, alpha: number): void {
+  draw(tray: Tray<Name>, alpha: number, eye: Vector3): void {
     const back = alpha - 1;
     for (const { name, at, v, q, axis, spin, size, age, life } of this.list) {
-      const k = clamp((life - age) / FADE, 0.01, 1);
+      this.at.copy(at).addScaledVector(v, back);
+      const clear = (this.at.distanceTo(eye) - NEAR.gone) / (NEAR.whole - NEAR.gone);
+      const k = clamp(Math.min((life - age) / FADE, clear), 0.01, 1);
       tray.put(
         name,
-        this.at.copy(at).addScaledVector(v, back),
+        this.at,
         this.q.setFromAxisAngle(axis, spin * back).multiply(q),
         size[0] * k,
         size[1] * k,

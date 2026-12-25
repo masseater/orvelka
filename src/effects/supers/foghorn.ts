@@ -252,11 +252,11 @@ export class Foghorn extends Showpiece {
     });
     kit.glows.add(GLOW.star, {
       at: xyz(lip),
-      size: 40 * k,
-      color: [5, 4.2, 3],
+      size: 34 * k,
+      color: [4, 3.3, 2.3],
       life: r.last ? 6 : 4,
       hold: 0.5,
-      front: -BEHIND,
+      front: -BEHIND * (r.last ? 3 : 1),
     });
     kit.glows.add(GLOW.disc, {
       at: xyz(lip),
@@ -276,7 +276,12 @@ export class Foghorn extends Showpiece {
       alpha: 0.7,
       life: r.last ? 56 : 26,
     });
-    kit.lamps.flash(xyz(lip), [1, 0.86, 0.62], r.last ? 8000 : 2400, r.last ? 18 : 7);
+    kit.lamps.flash(
+      xyz(lip.clone().addScaledVector(axis, 12)),
+      [1, 0.86, 0.62],
+      r.last ? 2600 : 1400,
+      r.last ? 16 : 7,
+    );
     kit.quake(...xyz(at), r.last ? 4.2 : 1.7, f.slot);
     actor.motion.kick("pz", r.last ? -46 : -10);
     actor.motion.kick("chestX", r.last ? -9 : -2.2);
@@ -387,7 +392,14 @@ export class Foghorn extends Showpiece {
       force: 1.5,
       life: 22,
     });
-    kit.glows.add(GLOW.star, { at: xyz(at), size: 62, color: [5, 4.2, 3], life: 6, hold: 0.5 });
+    kit.glows.add(GLOW.star, {
+      at: xyz(at),
+      size: 62,
+      color: [5, 4.2, 3],
+      life: 6,
+      hold: 0.5,
+      front: -BEHIND * 2,
+    });
     kit.glows.add(GLOW.disc, {
       at: xyz(at),
       normal: xyz(dir),
@@ -398,7 +410,7 @@ export class Foghorn extends Showpiece {
       spin: 0,
       hold: 0.4,
     });
-    kit.lamps.flash([at.x, at.y + 10, at.z], [1, 0.86, 0.62], 3600, 16);
+    kit.lamps.flash([at.x, at.y + 16, at.z], [1, 0.86, 0.62], 2200, 16);
     kit.quake(...xyz(at), 4.4, s.f.slot);
     const floor = groundAt(stage, at.x, at.z, at.y + 4);
     if (at.y - floor > 26) return;
@@ -412,7 +424,7 @@ export class Foghorn extends Showpiece {
       lean: [c * 0.5 + dir.x * 0.7, e * 0.5 + dir.z * 0.7],
       thick: 1.6,
     }));
-    kit.skirt(ground, 42, { stage, tall: 6, alpha: 0.8, life: 56 });
+    kit.skirt(ground, 42, { stage, tall: 4.4, alpha: 0.8, life: 56 });
   }
 
   override tick(s: Scene): void {

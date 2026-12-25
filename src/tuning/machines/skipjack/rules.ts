@@ -114,7 +114,7 @@ export default rules({
   }),
   super: skim({
     start: 26,
-    total: 108,
+    total: 118,
     dmg: 32,
     n: 8,
     gap: 5,
