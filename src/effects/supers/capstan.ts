@@ -3,7 +3,7 @@ import { clamp } from "#/math.ts";
 import { ease, mix } from "#/motion/index.ts";
 import { SHAFT } from "#/effects/beams.ts";
 import { GLOW } from "#/effects/glows.ts";
-import { BEHIND, SEA, STEAM } from "#/effects/kit.ts";
+import { BEHIND, STEAM } from "#/effects/kit.ts";
 import { frameOf } from "#/effects/torrent.ts";
 import { ARC } from "#/effects/trails.ts";
 import type { V } from "#/render/index.ts";
@@ -12,6 +12,7 @@ import { xyz } from "#/vec.ts";
 import { Props } from "./props.ts";
 import { POLISHED, solid } from "./shapes.ts";
 import { Showpiece, type Backstage, type Round, type Scene } from "./showpiece.ts";
+import { BRINE } from "./spouts.ts";
 
 const TAU = Math.PI * 2;
 const LOOPS = 8;
@@ -26,7 +27,17 @@ const AUGER = {
 } as const;
 const RACK = { from: 0.6, gap: 0.95, r: 2.1, x: -0.38, z: -1.31 };
 const INHALE = { from: 3, to: 26, arms: 7, far: 17 };
-const STORM = { bands: 5, wide: 17, tight: 7.5, close: 9, burst: 6, tall: 5.4, spin: 0.66 };
+const STORM = {
+  ribbons: 4,
+  turns: 1.2,
+  wide: 17,
+  tight: 7.5,
+  close: 9,
+  burst: 6,
+  tall: 29,
+  deep: 7,
+  spin: 0.66,
+};
 const STEEL: V = [0.72, 0.74, 0.78];
 const COPPER: V = [0.95, 0.42, 0.16];
 
@@ -382,48 +393,60 @@ export class Capstan extends Showpiece {
     const r = this.girth(t);
     const fade = clamp(1 - (t - STORM.close) / STORM.burst, 0, 1) * clamp(t / 1.5, 0, 1);
     const [x, y, z] = xyz(new Vector3().lerpVectors(was, now, alpha));
-    for (let n = 0; n < STORM.bands; n++) {
-      const turn = (n * TAU * 2) / STORM.bands - t * STORM.spin * (1 + 0.12 * n);
-      const low = -2 + n * 4.3;
-      const lean = 0.32 * Math.sin(n * 2.1);
-      kit.arcs.sheet(
-        30,
-        4,
-        (i, v) => {
-          const a = turn - (i / 29) * TAU * 0.86;
-          const out = r * (0.86 + 0.14 * v + 0.05 * n);
-          return [
-            x + Math.cos(a) * out,
-            y + low + STORM.tall * v + Math.sin(a) * r * lean + (i / 29) * 2.4,
-            z + Math.sin(a) * out,
-          ];
-        },
-        kit.sides.tone(s.f.team, 1.5, 0.15),
-        ARC.slash,
-        n * 0.37,
-        () => fade,
-      );
-    }
+    const swell = (u: number): number => Math.sin(u * Math.PI);
     const away = Math.atan2(z - eye.z, x - eye.x);
     kit.arcs.sheet(
-      36,
+      40,
       6,
       (i, v) => {
-        const a = away + ((i / 35) * 2 - 1) * 2.1;
-        const out = r * (0.92 + 0.5 * v * v);
-        return [x + Math.cos(a) * out, y - 1 + 31 * v, z + Math.sin(a) * out];
+        const a = away + ((i / 39) * 2 - 1) * 1.5;
+        const out = r * (0.9 + 0.42 * v * v);
+        const high = STORM.tall * (0.86 + 0.14 * Math.sin(a * 3 + t * STORM.spin));
+        return [x + Math.cos(a) * out, y - 3 + high * v, z + Math.sin(a) * out];
       },
-      SEA,
+      BRINE,
       ARC.surf,
       at * 0.13 + t * 0.045,
-      () => fade * 0.92,
+      (u) => fade * 0.8 * swell(u) ** 1.2,
     );
+    for (let n = 0; n < STORM.ribbons; n++) {
+      const turn = (n / STORM.ribbons) * TAU - t * STORM.spin;
+      const round = (u: number): number => turn - u * TAU * STORM.turns;
+      const spot = (u: number, v: number): V => {
+        const a = round(u);
+        const out = r * (0.84 + 0.46 * u * u + 0.12 * v + 0.07 * Math.sin(a * 2 + n * 1.7));
+        const wide = STORM.deep * swell(u) ** 0.6;
+        return [
+          x + Math.cos(a) * out,
+          y - 3 + (STORM.tall - STORM.deep) * u + wide * v,
+          z + Math.sin(a) * out,
+        ];
+      };
+      kit.arcs.sheet(
+        46,
+        4,
+        (i, v) => spot(i / 45, v),
+        BRINE,
+        ARC.surf,
+        n * 0.37 + t * 0.03,
+        (u) => fade * swell(u) ** 0.8 * (0.1 + 0.9 * Math.abs(Math.cos(round(u) - away)) ** 0.8),
+      );
+      kit.trails.add(
+        Array.from({ length: 46 }, (_, i) => {
+          const [px, py, pz] = spot(i / 45, 0.92);
+          return { x: px, y: py, z: pz };
+        }),
+        (u) => 0.5 * swell(u) + 0.05,
+        kit.sides.tone(s.f.team, 2.2, 0.35),
+        (u) => fade * 0.9 * swell(u) ** 0.8,
+      );
+    }
     kit.hoop(
       s.w.stage,
       [x, groundAt(s.w.stage, x, z, y + 4), z],
       r * 1.25,
-      1.6,
-      kit.sides.tone(s.f.team, 1.3, 0.2),
+      0.8,
+      kit.sides.tone(s.f.team, 1.5, 0.25),
       fade * 0.8,
     );
   }
