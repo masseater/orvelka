@@ -63,8 +63,17 @@ export class Poses {
     return f1(this.read(LAST).y);
   }
 
+  private get rows(): [F4, F4, F4] {
+    return [0, 1, 2].map((k) => f4(this.read(k).toVar())) as [F4, F4, F4];
+  }
+
+  swing<T extends F3[]>(...ways: T): T {
+    const [x, y, z] = this.rows;
+    return ways.map((v) => f3(normalize(vec3(dot(x.xyz, v), dot(y.xyz, v), dot(z.xyz, v))))) as T;
+  }
+
   place(): { at: F3; normal: F3 } {
-    const [x, y, z] = [0, 1, 2].map((k) => f4(this.read(k).toVar())) as [F4, F4, F4];
+    const [x, y, z] = this.rows;
     const from = vec4(positionGeometry, 1);
     const n = normalGeometry;
     return {

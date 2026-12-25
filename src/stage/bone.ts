@@ -39,6 +39,7 @@ import {
   type V,
 } from "#/render/index.ts";
 import { FIBRE } from "./fibre.ts";
+import { held } from "./held.ts";
 
 type Tint = readonly [number, number, number];
 
@@ -84,12 +85,6 @@ export const boneness = (kind: F1): F1 =>
   f1(step(FIBRE.lying - 0.1, kind).mul(step(kind, FIBRE.upright + 0.1)));
 
 const tone = ([r, g, b]: Tint): F3 => f3(vec3(r, g, b));
-const held = {
-  one: (n: unknown): F1 => f1((n as F1).toVar()),
-  two: (n: unknown): F2 => f2((n as F2).toVar()),
-  three: (n: unknown): F3 => f3((n as F3).toVar()),
-  four: (n: unknown): F4 => f4((n as F4).toVar()),
-};
 const read = ({ at, gx, gy }: Chart, kx: number, ky = kx, aside: F2 | null = null): F4 => {
   const k = vec2(kx, ky);
   const spot = aside ? at.add(aside) : at;

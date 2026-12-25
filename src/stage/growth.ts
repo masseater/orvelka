@@ -1,9 +1,10 @@
-import { MAT, REEF, loft, merge, type Poly } from "#/mech/index.ts";
+import { MAT, Poly, REEF, loft, merge } from "#/mech/index.ts";
 import type { Solid } from "#/tuning/index.ts";
 import { cross, sub, unit, type V2, type V3 } from "#/vec.ts";
-import type { Block } from "./block.ts";
+import type { Block, Part } from "./block.ts";
 import { dice } from "./dice.ts";
 import type { Weave } from "./fibre.ts";
+import { LATTICE } from "./lattice.ts";
 import { ease } from "./plan.ts";
 import { layers, type Split } from "./shatter.ts";
 
@@ -13,7 +14,8 @@ const { trim: clear, heat: tinged } = MAT;
 const { rnd, span, reseed } = dice(31);
 const SIDES = 6;
 const FLAT = 0.74;
-const BURIED = 1;
+const BURIED = LATTICE.buried;
+const RIM = { stem: 0.1, blade: 0.07 };
 const BRINE = { crest: 0.9, fall: 1.4, tilt: 0.05 };
 
 interface Tip {
@@ -35,15 +37,30 @@ const dissolved = (): Tip => ({
   cant: span(-BRINE.tilt, BRINE.tilt),
 });
 
-function prism(r: number, h: number, mat: number, tip: Tip, flat = FLAT): Poly {
+const STAND: readonly V3[] = [
+  [0, 0, 0],
+  [1, 0, 0],
+  [0, 1, 0],
+  [0, 0, 1],
+];
+
+type Grown = Required<Pick<Part, "poly" | "lattice">>;
+
+function prism(
+  r: number,
+  h: number,
+  mat: number,
+  tip: Tip,
+  flat = FLAT,
+): (stand: (p: Poly) => Poly) => Grown {
   const turn = span(-0.16, 0.16);
+  const corners = Array.from({ length: SIDES }, (_, i): V2 => {
+    const u = ((i + (i % 2 ? turn : -turn)) / SIDES) * Math.PI * 2;
+    return [Math.cos(u), Math.sin(u) * flat];
+  });
   const ring = (y: number, wide: number, deep: number, cant = 0): V3[] =>
-    Array.from({ length: SIDES }, (_, i): V3 => {
-      const u = ((i + (i % 2 ? turn : -turn)) / SIDES) * Math.PI * 2;
-      const [x, z] = [Math.cos(u) * r * wide, Math.sin(u) * r * flat * deep];
-      return [x, y + x * cant, z];
-    });
-  return loft(
+    corners.map(([x, z]): V3 => [x * r * wide, y + x * r * wide * cant, z * r * deep]);
+  const poly = loft(
     [
       ring(0, 1.05, 1.05),
       ring(h * tip.narrow.from, 1, 1),
@@ -52,6 +69,16 @@ function prism(r: number, h: number, mat: number, tip: Tip, flat = FLAT): Poly {
     ],
     mat,
   );
+  return (stand) => {
+    const marks = new Poly();
+    for (const p of STAND) marks.vert(p);
+    const [foot, ...ends] = stand(marks).pos as [V3, V3, V3, V3];
+    const [x, y, z] = ends.map((e) => sub(e, foot)) as [V3, V3, V3];
+    return {
+      poly: stand(poly),
+      lattice: { foot, axes: [x, y, z], corners, r, h, warm: mat === tinged },
+    };
+  };
 }
 
 const LEVELS = [0.24, 0.5, 0.76];
@@ -119,11 +146,17 @@ export function gypsum(s: Pillar): Block[] {
     const [x, z] = out(u, away);
     const [r, h] = [s.r * wide, top + BURIED];
     const yaw = Math.PI / 2 - (from + u) + span(-0.16, 0.16);
-    const shape = prism(r, h, clear, dissolved(), flat).turn(0, yaw, 0).move(x, -BURIED, z);
+    const shape = prism(
+      r,
+      h,
+      clear,
+      dissolved(),
+      flat,
+    )((p) => p.turn(0, yaw, 0).move(x, -BURIED, z));
     return {
       yaw,
       core: clear,
-      parts: [{ poly: shape, bevel: 0.3 }],
+      parts: [{ ...shape, bevel: RIM.stem }],
       plan: () => cloven(x, z, yaw, r * flat, h, halves ? LEVELS : [0.36, 0.7], halves),
     };
   });
@@ -136,14 +169,21 @@ export function gypsum(s: Pillar): Block[] {
     const [x, z] = out(u, away);
     const mat = rnd() < amber ? tinged : clear;
     const yaw = span(0, Math.PI);
-    const shape = prism(r, h, mat, pointed(r))
-      .turn(0, yaw, 0)
-      .turn((z / s.r) * lean, 0, (-x / s.r) * lean)
-      .move(x, -BURIED, z);
+    const shape = prism(
+      r,
+      h,
+      mat,
+      pointed(r),
+    )((p) =>
+      p
+        .turn(0, yaw, 0)
+        .turn((z / s.r) * lean, 0, (-x / s.r) * lean)
+        .move(x, -BURIED, z),
+    );
     return {
       yaw,
       core: mat,
-      parts: [{ poly: shape, bevel: 0.2 }],
+      parts: [{ ...shape, bevel: RIM.blade }],
       plan: () => cloven(x, z, yaw, r * FLAT, h, h > s.y1 * 0.5 ? [0.36, 0.7] : [0.5], false),
     };
   };
@@ -166,25 +206,33 @@ export function gypsum(s: Pillar): Block[] {
   const shoots = Array.from({ length: 12 }, (_, i) => {
     const [x, z] = out((i / 12) * Math.PI * 2 + span(-0.2, 0.2), span(0.9, 1.08));
     const [lean, r] = [span(0.5, 1.15), span(0.5, 1.3)];
-    return prism(r, span(3, 8.5), rnd() < 0.4 ? tinged : clear, pointed(r))
-      .turn(0, span(0, 3), 0)
-      .turn((z / s.r) * lean, 0, (-x / s.r) * lean)
-      .move(x, -0.8, z);
+    const shape = prism(r, span(3, 8.5), rnd() < 0.4 ? tinged : clear, pointed(r));
+    const yaw = span(0, 3);
+    return shape((p) =>
+      p
+        .turn(0, yaw, 0)
+        .turn((z / s.r) * lean, 0, (-x / s.r) * lean)
+        .move(x, -0.8, z),
+    );
   });
   for (let i = 0; i < 9; i++) {
     const host = level[i % level.length]!;
     const [x, z] = out(host.u + span(-0.3, 0.3), Math.min(0.94, host.away + host.wide * 0.6));
     const [r, lean] = [span(0.3, 0.7), span(0.1, 0.6)];
+    const shape = prism(r, span(1, 1.7), rnd() < 0.35 ? tinged : clear, pointed(r));
+    const yaw = span(0, 3);
     stems[i % level.length]!.parts.push({
-      poly: prism(r, span(1, 1.7), rnd() < 0.35 ? tinged : clear, pointed(r))
-        .turn(0, span(0, 3), 0)
-        .turn((z / s.r) * lean, 0, (-x / s.r) * lean)
-        .move(x, s.y1 - 0.8, z),
+      ...shape((p) =>
+        p
+          .turn(0, yaw, 0)
+          .turn((z / s.r) * lean, 0, (-x / s.r) * lean)
+          .move(x, s.y1 - 0.8, z),
+      ),
       bevel: 0,
     });
   }
   const sprays = [0, 3, 6, 9].map((k): Draft => ({
-    parts: shoots.slice(k, k + 3).map((poly) => ({ poly, bevel: 0 })),
+    parts: shoots.slice(k, k + 3).map((shape) => ({ ...shape, bevel: 0 })),
   }));
   return [...stems, ...flanks, ...beams, ...sprays].map(({ plan, ...block }, stem) => ({
     ...block,
