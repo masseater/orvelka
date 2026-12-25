@@ -12,7 +12,7 @@ const flags = flagsOf(args);
 const ids = args.filter((a) => !a.startsWith("--"));
 
 if (!isMainThread) {
-  const server = await createServer({ root: `${import.meta.dirname}/..`, appType: "custom", logLevel: "error", server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } });
+  const server = await createServer({ root: new URL("../", import.meta.url).pathname, appType: "custom", logLevel: "error", server: { middlewareMode: true, hmr: false, ws: false, watch: null }, optimizeDeps: { noDiscovery: true, include: [] } });
   const { tremors } = await server.ssrLoadModule("/tests/tremor.ts") as { tremors: typeof Tremors };
   const [beat, bone] = [flags.get("beat"), flags.get("bone")];
   const focus = beat && bone ? { beat, bone } : undefined;

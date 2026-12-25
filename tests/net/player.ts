@@ -211,7 +211,7 @@ export class Player {
       const { timeline } = playback.bout!;
       const [before, now] = [w.frame - 1, w.frame].map((frame) => timeline.worldAt(frame));
       const movedInMatch = (slot: number): number => (before && now ? distance(bySlot(before, slot)!, bySlot(now, slot)!) : Number.NaN);
-      this.shown.push({ frame: w.frame, events: w.events, gauge: [...w.gauge], over: w.over, fighters: w.fighters.map(({ slot, x, y, z, st, deaths }) => ({ slot, x, y, z, movedInMatch: movedInMatch(slot), st, deaths })) });
+      this.shown.push({ frame: w.frame, events: w.events, gauge: [...w.gauge], over: w.over, fighters: w.fighters.map(({ slot, x, y, z, st, deaths }): ShownFrame["fighters"][number] => ({ slot, x, y, z, movedInMatch: movedInMatch(slot), st, deaths })) });
     });
     if (playback.over) this.endingToCome ??= { ...bout.result(), frames: bout.timeline.end!.frame };
     if (playback.world.over > RESULT_SCREEN_AFTER_FRAMES) this.endings.push(this.endingToCome!);

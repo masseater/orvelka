@@ -2,6 +2,7 @@ import { writeFileSync } from "node:fs";
 import { cpus } from "node:os";
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
 import { PLAYS } from "../src/ai/book.ts";
+import { playMatch } from "../src/ai/league.ts";
 import { type BurstId, CPU, MACHINES } from "../src/tuning.ts";
 import { flagsOf } from "./flags.ts";
 import { type Tried, weightsOf } from "./weights.ts";
@@ -38,7 +39,6 @@ const dice = (n: number): (() => number) => {
 };
 
 if (!isMainThread) {
-  const { playMatch } = await import("../src/ai/league.ts");
   parentPort!.on("message", (from: number) => {
     const sum = new Map(ALL.map((q) => [q.id, [0, 0, 0] as Sum]));
     for (let k = from; k < from + PART; k++) {

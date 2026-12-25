@@ -60,7 +60,7 @@ const STURDY_MACHINE = { save: { last: { me: 10 } } };
 const CLOCK_ERROR_MS: Record<string, number> = { ミナミ: -1200000, カワセミ: 1200000 };
 const server = await serve(badLine && "0.0.0.0");
 const browsers = new Map<number, Promise<Browser>>();
-const line = badLine && spawn("python3", [`${import.meta.dirname}/badline.py`, "4", ...badLine], { stdio: ["pipe", "pipe", "inherit"] });
+const line = badLine && spawn("python3", [new URL("./badline.py", import.meta.url).pathname, "4", ...badLine], { stdio: ["pipe", "pipe", "inherit"] });
 await (line && new Promise((done) => line.stdout.once("data", done)));
 
 function browserOnPc(n: number): Promise<Browser> {

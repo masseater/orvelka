@@ -1,5 +1,6 @@
 import { cpus } from "node:os";
 import { Worker, isMainThread, parentPort } from "node:worker_threads";
+import { playMatch } from "../src/ai/league.ts";
 import type { MatchSetup } from "../src/sim/state.ts";
 import { type BurstId, MACHINES, machineIndex } from "../src/tuning.ts";
 import { flagsOf } from "./flags.ts";
@@ -28,7 +29,6 @@ const among = flags.get("with")?.split(",").map((team) => team.split("+").map(ma
 const listed = ([a, b]: Pair): boolean => !among || among.some(([p, q]) => (q === undefined ? a === p || b === p : (a === p && b === q) || (a === q && b === p)));
 
 if (!isMainThread) {
-  const { playMatch } = await import("../src/ai/league.ts");
   parentPort!.on("message", ({ text, jobs }: { text: string; jobs: Bout[] }) => {
     const mine = weightsOf(text);
     parentPort!.postMessage(jobs.map(({ pair, side, setup }): Outcome => {

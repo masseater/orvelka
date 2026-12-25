@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { skip } from "../src/sim/shots.ts";
+import { type Flight, skip } from "../src/sim/shots.ts";
 import { ST, type Fighter, bySlot } from "../src/sim/state.ts";
 import { CARDS, MACHINES, SYSTEM, machineIndex, type ActionDef, type ShotSpec } from "../src/tuning.ts";
 import { type Rig, SOAR, press, ready, rig } from "./drive.ts";
@@ -496,7 +496,7 @@ describe("地面で跳ね返る光と石", () => {
     const stone = (id: string): ShotSpec => (CARDS.get(id)!.def as ActionDef).spawns![0]!.shot;
     const leap = (id: string, far: number, up: number): number => {
       const spec = stone(id);
-      const s = { spec, track: 1, age: 0, x: 0, y: 0, z: 0, vx: 0, vy: -1, vz: spec.speed };
+      const s: Flight = { spec, track: 1, age: 0, x: 0, y: 0, z: 0, vx: 0, vy: -1, vz: spec.speed };
       skip(s, { x: 0, y: up, z: far });
       return s.vy;
     };

@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from "three/webgpu";
 import { NEUTRAL } from "../src/sim/input.ts";
-import { ST } from "../src/sim/state.ts";
+import { type Fighter, ST } from "../src/sim/state.ts";
 import { stepWorld } from "../src/sim/world.ts";
 import { Actor } from "../src/view/actor.ts";
 import { parse, rig } from "./drive.ts";
@@ -61,7 +61,7 @@ export class Watch {
   }
 }
 
-export const sceneOf = (f: { st: number; mk: string; mStage: number; mPhase: number; af: number; sf: number; act: { id: string } | null; grounded: number }): string =>
+export const sceneOf = (f: Fighter): string =>
   `${NAME[f.st]}${f.grounded ? "" : "^"}${f.mk ? `:${f.mk}${f.mStage}.${f.mPhase}@${f.af}` : f.act ? `:${f.act.id}@${f.af}` : `@${f.sf}`}`;
 
 export function scripted(machine: number, script: string, o: { dist?: number; extra?: number; foe?: string; rival?: number } = {}): Watch {

@@ -1,23 +1,13 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { MACHINES, machineIndex } from "../src/tuning.ts";
-import { armsOf, kinsOf } from "../src/ui/links.ts";
-import { type Chip, planOf } from "../src/ui/plan.ts";
-import { cutsMatch, figureFits, linksMatch, pageHolds } from "./figure.ts";
-import { chainsFit, chainsHold, flipKeeps, playsAsWritten } from "./score.ts";
+import { machine } from "../src/tuning/language/build.ts";
+import { beam, bolt, chain, circle, combo, dive, flurry, launch, ram, rules, shift, slide, strings, through, thrust, words } from "../src/tuning/machines/vocabulary.ts";
+import type { Chip } from "../src/ui/plan.ts";
 
-vi.mock("../src/ui/follows.ts", async () => {
-  const { searchFollows } = await import("../src/ui/combos.ts");
-  const list = searchFollows(machineIndex("newcomer"));
-  return { followsOf: () => list };
-});
-
-vi.mock("../src/tuning/machines/capstan/index.ts", async () => {
-  const { machine } = await import("../src/tuning/language/build.ts");
-  const { beam, bolt, chain, circle, combo, dive, flurry, launch, ram, rules, shift, slide, strings, through, thrust, words } = await import("../src/tuning/machines/vocabulary.ts");
+function newcomer(): ReturnType<typeof machine> {
   const time = { start: 12, total: 40 };
   const round = { ...time, dmg: 60 };
   const swung = (times: number) => ({ stages: [{ times, start: 9, dmg: 50 }] as const });
-  const capstan = machine("newcomer", rules({
+  return machine("newcomer", rules({
     cost: 1500, kind: "gunner", hp: 690, gun: [0, 9, 0], charge: { shot: 105, melee: 110 },
     legs: { dash: 3.62, cruise: 2, fade: 15, veer: 2.6, halt: 0.1, stride: 1, snap: 1, light: 0.62, float: 0.42, ride: 1.6, steer: 1.15, low: 0.65, walk: 0.46, turn: 5 }, cpu: { range: [40, 90], melee: 0.4, high: 0.2, hop: 0.3 },
     modes: { base: { speed: 1, dashes: 0 }, b: { speed: 1.2, dashes: 0, legs: { light: 0.95, float: 0.1 } }, c: { speed: 0.9, dashes: 0 } },
@@ -63,8 +53,20 @@ vi.mock("../src/tuning/machines/capstan/index.ts", async () => {
       twice: ["重ね撃ち", "重ね撃ちの説明"], leap: ["飛び込み", "飛び込みの説明"], shot: ["荷解き", "荷解きの説明"], hook: ["鉤撃ち", "鉤撃ちの説明"], rush: ["乱れ荷", "乱れ荷の説明"], lift: ["荷揚げ", "荷揚げの説明"], throw: ["放り投げ", "放り投げの説明"],
     },
   }));
-  return { capstan };
+}
+
+vi.resetModules();
+vi.doMock("../src/tuning/machines/capstan/index.ts", () => ({ capstan: newcomer() }));
+vi.doMock("../src/ui/follows.ts", async () => {
+  const { searchFollows } = await import("../src/ui/combos.ts");
+  const list = searchFollows(machineIndex("newcomer"));
+  return { followsOf: () => list };
 });
+const { MACHINES, machineIndex } = await import("../src/tuning.ts");
+const { armsOf, kinsOf } = await import("../src/ui/links.ts");
+const { planOf } = await import("../src/ui/plan.ts");
+const { cutsMatch, figureFits, linksMatch, pageHolds } = await import("./figure.ts");
+const { chainsFit, chainsHold, flipKeeps, playsAsWritten } = await import("./score.ts");
 
 describe("新しい機体", () => {
   const i = machineIndex("newcomer");

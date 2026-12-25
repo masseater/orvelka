@@ -7,28 +7,30 @@ import { machine } from "../src/tuning/language/build.ts";
 import { type Sheet, problemsOf } from "../src/tuning/language/check.ts";
 import { KIND, type Kind } from "../src/tuning/language/kinds.ts";
 import { nodes } from "../src/tuning/language/schema.ts";
-import halyardRules from "../src/tuning/machines/halyard/rules.ts";
-import halyardStrings from "../src/tuning/machines/halyard/strings.ts";
-import halyardWords from "../src/tuning/machines/halyard/words.ts";
 import * as vocabulary from "../src/tuning/machines/vocabulary.ts";
-import { type ActionDef, MACHINES, type MeleeDef, type MeleeStage, type Spawn } from "../src/tuning.ts";
+import type { ActionDef, MeleeDef, MeleeStage, Spawn } from "../src/tuning/moves.ts";
 
 const FILES = ["rules", "strings", "words"] as const;
-const HALYARD: Sheet = { rules: halyardRules, strings: halyardStrings, words: halyardWords };
+const MACHINES = "src/tuning/machines";
 const LANGUAGE = defineLanguage({ name: "machine", from: "../vocabulary.ts", nodes, roots: FILES, schema: Schema.Union(FILES.map((k) => nodes[k])), rules: [], outputs: {} });
-const fileOf = (id: string, k: keyof Sheet): string => `src/tuning/machines/${id}/${k}.ts`;
+const fileOf = (id: string, k: keyof Sheet): string => `${MACHINES}/${id}/${k}.ts`;
+
+async function draftsOf(id: string, edited: Partial<Record<keyof Sheet, string>> = {}) {
+  const read = async (k: keyof Sheet) => ({ file: fileOf(id, k), ...(await Effect.runPromise(checkDraft(LANGUAGE, edited[k] ?? readFileSync(fileOf(id, k), "utf8"), fileOf(id, k)))) });
+  return { rules: await read("rules"), strings: await read("strings"), words: await read("words") };
+}
+const sheetOf = (drafts: Awaited<ReturnType<typeof draftsOf>>): Sheet => Object.fromEntries(FILES.map((k) => [k, Option.getOrThrow(drafts[k].value)])) as unknown as Sheet;
+const HALYARD = sheetOf(await draftsOf("halyard"));
 
 async function problemsIn(id: string, edited: Partial<Record<keyof Sheet, string>> = {}): Promise<string[]> {
-  const read = async (k: keyof Sheet) => ({ file: fileOf(id, k), ...(await Effect.runPromise(checkDraft(LANGUAGE, edited[k] ?? readFileSync(fileOf(id, k), "utf8"), fileOf(id, k)))) });
-  const drafts = { rules: await read("rules"), strings: await read("strings"), words: await read("words") };
+  const drafts = await draftsOf(id, edited);
   const wrong = Object.values(drafts).flatMap((d) => d.diagnostics.map((q) => formatDiagnostic(d.file, q)));
   if (wrong.length) return wrong;
-  const sheet = Object.fromEntries(FILES.map((k) => [k, Option.getOrThrow(drafts[k].value)])) as unknown as Sheet;
-  return problemsOf(sheet).map(({ rule, file, path, message }) => formatDiagnostic(drafts[file].file, { ...drafts[file].positionOf(path), code: `machine/${rule}`, message }));
+  return problemsOf(sheetOf(drafts)).map(({ rule, file, path, message }) => formatDiagnostic(drafts[file].file, { ...drafts[file].positionOf(path), code: `machine/${rule}`, message }));
 }
 
 describe("機体の定義の書き方", () => {
-  test.each(MACHINES.map((m) => m.id))("%s は、決めた語と項目だけで書いてあり、決まりを守っている", async (id) => {
+  test.each(readdirSync(MACHINES, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name))("%s は、決めた語と項目だけで書いてあり、決まりを守っている", async (id) => {
     expect(await problemsIn(id)).toEqual([]);
   });
   test.each<[string, keyof Sheet, string, string, number?]>([
@@ -74,13 +76,13 @@ describe("機体の定義の書き方", () => {
     expect(Object.keys(vocabulary).sort()).toEqual(Object.keys(nodes).sort());
   });
   test("ゲームは、語の定義を型としてだけ読む", () => {
-    const list = readdirSync("src", { encoding: "utf8", recursive: true }).filter((n) => n.endsWith(".ts") && readFileSync(`src/${n}`, "utf8").split("\n").some((l) => /^import (?!type).*("effect"|\/schema\.ts"|\/fields\.ts")/.test(l)));
+    const list = readdirSync("src", { encoding: "utf8", recursive: true }).filter((n) => /(?<!\.test)\.ts$/.test(n) && readFileSync(`src/${n}`, "utf8").split("\n").some((l) => /^(import|export) (?!type).* from ("effect"|".*\/(schema|fields)\.ts")/.test(l)));
     expect(list.sort()).toEqual(["tuning/language/fields.ts", "tuning/language/schema.ts"]);
   });
 });
 
 describe("つなぎの書き方", () => {
-  const linked = (routes: Sheet["rules"]["routes"], kind: Kind = "allround"): string[] => machine("halyard", { ...halyardRules, routes, kind }, halyardStrings, halyardWords).routes.flatMap(([from, when, to]) => to.map((k) => `${from} ${when} ${k}`));
+  const linked = (routes: Sheet["rules"]["routes"], kind: Kind = "allround"): string[] => machine("halyard", { ...HALYARD.rules, routes, kind }, HALYARD.strings, HALYARD.words).routes.flatMap(([from, when, to]) => to.map((k) => `${from} ${when} ${k}`));
   const common = linked([]);
 
   test("何も書かなければ、共通のつなぎが付く", () => {
@@ -115,7 +117,7 @@ describe("つなぎの書き方", () => {
 });
 
 describe("弾の並べ方", () => {
-  const fired = (o: object): Spawn[] => machine("halyard", { ...halyardRules, main: { base: vocabulary.beam({ start: 10, total: 40, dmg: 10, from: [3, 9, 4], ...o }) } }, halyardStrings, halyardWords).actions.main[0]!.spawns!;
+  const fired = (o: object): Spawn[] => machine("halyard", { ...HALYARD.rules, main: { base: vocabulary.beam({ start: 10, total: 40, dmg: 10, from: [3, 9, 4], ...o }) } }, HALYARD.strings, HALYARD.words).actions.main[0]!.spawns!;
   const turns = (list: Spawn[]): number[] => list.map((s) => Math.round(s.yaw! / DEG) + 0);
   const across = (list: Spawn[]): number[] => list.map((s) => s.from[0]);
   const times = (list: Spawn[]): number[] => list.map((s) => s.at);
@@ -150,7 +152,7 @@ describe("弾の並べ方", () => {
 });
 
 describe("格闘の書き方", () => {
-  const swung = (...stages: Parameters<typeof vocabulary.thrust>[0]["stages"][number][]): MeleeStage[] => machine("halyard", halyardRules, { ...halyardStrings, f: vocabulary.thrust({ stages: stages as never }) }, halyardWords).melee.f.stages;
+  const swung = (...stages: Parameters<typeof vocabulary.thrust>[0]["stages"][number][]): MeleeStage[] => machine("halyard", HALYARD.rules, { ...HALYARD.strings, f: vocabulary.thrust({ stages: stages as never }) }, HALYARD.words).melee.f.stages;
 
   test("way のある段は、spot で当たり、leave のコマに exit へ抜ける", () => {
     const [a, b, c] = swung(
@@ -169,11 +171,12 @@ describe("格闘の書き方", () => {
     expect(swung({ times: 4, start: 7, dmg: 20 }, { start: 12, dmg: 90 }).map((s) => s.dmg)).toEqual([20, 20, 20, 20, 90]);
   });
   test("pounce は、高さとコマ数から、速さと CPU の使う距離が決まる", () => {
-    const made = machine("halyard", halyardRules, { ...halyardStrings, b: vocabulary.pounce({ rise: 2, up: 14, hold: 2, fall: 13, along: [0, 2, 3], gap: 10, blow: { dmg: 84 } }) }, halyardWords).melee.b as ActionDef;
+    const made = machine("halyard", HALYARD.rules, { ...HALYARD.strings, b: vocabulary.pounce({ rise: 2, up: 14, hold: 2, fall: 13, along: [0, 2, 3], gap: 10, blow: { dmg: 84 } }) }, HALYARD.words).melee.b as ActionDef;
     expect([made.start, made.glide, made.dive, made.use!.at]).toEqual([17, { from: 1, to: 14, speed: 0, toward: "enemy", lift: 5 }, { from: 17, over: 2, speed: 3, sink: 5, gather: 13, gap: 10 }, [0, 61]]);
   });
   test("名前のない機体の技は、いまの定義と同じ名札になる", () => {
-    expect(MACHINES[0]!.branches.map((b) => b.to.id)).toEqual(["halyard.rush", "halyard.lift", "halyard.shot", "halyard.shot"]);
-    expect((MACHINES[0]!.melee.n as MeleeDef).id).toBe("halyard.n");
+    const { branches, melee } = machine("halyard", HALYARD.rules, HALYARD.strings, HALYARD.words);
+    expect(branches.map((b) => b.to.id)).toEqual(["halyard.rush", "halyard.lift", "halyard.shot", "halyard.shot"]);
+    expect((melee.n as MeleeDef).id).toBe("halyard.n");
   });
 });

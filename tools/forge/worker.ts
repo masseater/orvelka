@@ -1,5 +1,5 @@
 import { parentPort } from "node:worker_threads";
-import type { Blueprint } from "./blueprint.ts";
+import { blueprintOf } from "./drafts.ts";
 import { hash, kept } from "./cache.ts";
 import { type Raw, contour } from "./contour.ts";
 import { type Shaded, type Skin, compact, lean, plain, proxy, reduce, shade, split } from "./finish.ts";
@@ -28,18 +28,9 @@ export interface LightJob {
   options: RefineOptions;
 }
 
-const plans = new Map<string, Blueprint>();
-async function plan(mech: string): Promise<Blueprint> {
-  let b = plans.get(mech);
-  if (!b) {
-    b = ((await import(`./mech/${mech}.ts`)) as { default: () => Blueprint }).default();
-    plans.set(mech, b);
-  }
-  return b;
-}
 
 async function carve(job: CarveJob): Promise<Carved> {
-  const b = await plan(job.mech), p = b.parts[job.part]!;
+  const b = await blueprintOf(job.mech), p = b.parts[job.part]!;
   const { soft, trims } = sort(p.solid, job.errors.length, b.ease.map((k) => k * job.coarse));
   const own = soft ?? p.solid;
   const fields = job.errors.map((_, k) => compile(own, p.mat, k));

@@ -60,7 +60,7 @@ declare global {
   }
 }
 
-if (filming) void import("../film/main.ts");
+if (filming) void import("../film/main.ts").then(({ film }) => film());
 const shell = filming ? null : await boot();
 if (!filming) document.querySelector("#boot")?.remove();
 if (shell) {

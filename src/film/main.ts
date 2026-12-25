@@ -95,7 +95,7 @@ async function shoot(): Promise<void> {
   if (brief || q.has("strip")) hand(await sheet.print(), `${id}.jpg`);
 }
 
-await shoot().catch((e: unknown) => {
+export const film = (): Promise<void> => shoot().catch((e: unknown) => {
   fatal("トレナイ", e instanceof RangeError ? [] : ["新しい Chrome か Edge で開く"], e instanceof Error ? e.message : String(e));
   throw e;
 });

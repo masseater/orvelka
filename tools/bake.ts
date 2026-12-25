@@ -5,8 +5,8 @@ import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { type Rolldown, build } from "vite-plus";
 
-const ROOT = `${import.meta.dirname}/..`;
-const CACHE = `${ROOT}/node_modules/.cache/orvelka`;
+const ROOT = new URL("../", import.meta.url).pathname;
+const CACHE = `${ROOT}node_modules/.cache/orvelka`;
 const KEEP = 60 * 60 * 1000;
 const HAND = `const { parentPort, workerData: { url, work } } = require("node:worker_threads");
 import(url).then((code) => {
@@ -15,7 +15,7 @@ import(url).then((code) => {
 });`;
 
 async function pack(entry: string): Promise<string> {
-  const done = await build({ configFile: false, logLevel: "warn", publicDir: false, root: ROOT, build: { ssr: `${ROOT}/${entry}`, write: false, minify: false } }) as Rolldown.RolldownOutput;
+  const done = await build({ configFile: false, logLevel: "warn", publicDir: false, root: ROOT, build: { ssr: `${ROOT}${entry}`, write: false, minify: false } }) as Rolldown.RolldownOutput;
   return done.output[0].code;
 }
 

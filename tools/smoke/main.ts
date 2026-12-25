@@ -15,7 +15,7 @@ const QUALITY = flag("quality", 82);
 const COLS = 8;
 const OUT = new URL("../../public/fx/", import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
-const source = ["fluid.ts", "light.ts", "plumes.ts", "worker.ts"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\u0000");
+const source = ["./fluid.ts", "./light.ts", "./plumes.ts", "./worker.ts"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\u0000");
 const pool = new Pool(new URL("./worker.ts", import.meta.url), Math.min(3, names.length));
 
 await Promise.all(names.map(async (name) => {

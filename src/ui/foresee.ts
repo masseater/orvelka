@@ -31,7 +31,7 @@ export function roadOf(w: World, me: Fighter, halt = false): Road {
   const fall = (v: number, n: number): number => (me.st === ST.knock ? plunge(me, v, n) : Math.max(-sink, v - gravity));
   let { x, y, z, vx, vy, vz } = me;
   return Array.from({ length: AHEAD + 1 }, (_, n) => {
-    const at = { st: me.st, x, y, z };
+    const at: Body = { st: me.st, x, y, z };
     x += vx;
     z += vz;
     y = Math.max(floor, y + vy);

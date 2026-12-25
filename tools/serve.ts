@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { type ViteDevServer, build, createServer, preview } from "vite-plus";
 
-const root = `${import.meta.dirname}/..`;
+const root = new URL("../", import.meta.url).pathname;
 
 export interface Served {
   url: string;

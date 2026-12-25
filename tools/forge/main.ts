@@ -4,6 +4,7 @@ import type { PartInfo } from "../../src/mech/build.ts";
 import type { Head, Stamp } from "../../src/mech/pack.ts";
 import type { Blueprint, Decal, PartSpec } from "./blueprint.ts";
 import { hash } from "./cache.ts";
+import { blueprintOf } from "./drafts.ts";
 import { KIND } from "./kit.ts";
 import type { Skin } from "./finish.ts";
 import type { Lit, RefineOptions } from "./occlude.ts";
@@ -73,7 +74,7 @@ function kindle(s: Lit, panes: ReadonlySet<number>, flames: ReadonlySet<number>)
 
 async function forge(id: string): Promise<void> {
   const t0 = performance.now();
-  const b = ((await import(`./mech/${id}.ts`)) as { default: () => Blueprint }).default();
+  const b = await blueprintOf(id);
   const coarse = b.loose ? Math.max(1.6, asked) : asked;
   const carved = await Promise.all(b.parts.map((_, part) => pool.run<Carved>({ kind: "carve", mech: id, part, errors: ERRORS.map((e, k) => (k ? e : e * coarse ** 2)), coarse })));
   const t1 = performance.now();
