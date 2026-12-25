@@ -13,11 +13,7 @@ defaults:
 jobs:
   mac:
     runs-on: macos-15
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [first, stamps]
+    timeout-minutes: 30
     steps:
       - run: |
           git init -q me
@@ -29,20 +25,11 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
-      - if: matrix.part == 'first'
-        run: |
-          echo "== 初めて now"; node me/pipes.ts "$PWD/me/now" out/cold 1 || true
-          for k in 1 2 3; do for s in was now; do echo "== $s $k"; node me/pipes.ts "$PWD/me/$s" out/$s$k || true; done; done
-          echo "== 押した瞬間"; node me/load.ts "$PWD/me/now" out/key trace || true
+      - run: node me/again.ts me/site out 3 200
         env:
           CHANNEL: chrome
-      - if: matrix.part == 'stamps'
-        run: |
-          for k in 0 1; do for s in was now; do echo "== 段ごと $s $k"; node me/load.ts "$PWD/me/$s" out/$s$k stamp || true; done; done
-        env:
-          CHANNEL: chrome
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: mac-${{ matrix.part }}
+          name: again
           path: out
