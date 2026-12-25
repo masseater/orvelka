@@ -310,7 +310,7 @@ function addOnlineMethods<T extends Reaching>(opened: Opened[], name: string, ta
         match: m && {
           frame: m.world.frame,
           over: m.world.over,
-          hint: m.huds?.[0]?.hint,
+          hint: m.huds?.[0]?.hints[0]?.text,
           ended: m.ended && { winner: m.ended.winner, hash: m.ended.hash, frames: m.ended.frames },
         },
         bout: bout && {
@@ -848,7 +848,7 @@ const scenes: Scenes<Opened> = {
     must((await c.state()).room!.no === no, "タブを閉じて戻ると、別の席に着く");
     await c.letPilotPlay("moves only");
     await a.untilNews("ツバメ が戻った");
-    await c.until(() => window.orvelka.match!.huds[0]!.hint === "");
+    await c.until(() => !window.orvelka.match!.huds[0]!.hints.length);
     for (const t of [a, b, c]) await t.letPilotPlay();
     return mustBeInSameState([a, b, c]);
   },

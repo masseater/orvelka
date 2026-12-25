@@ -5,3 +5,4 @@ export { HULL } from "./hull.ts";
 export { KeyLog } from "./keylog.ts";
 export { proclaim } from "./proclaim.ts";
 export { RACK } from "./rack.ts";
+export { TOLD } from "./told.ts";

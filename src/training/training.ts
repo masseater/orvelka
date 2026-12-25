@@ -1,6 +1,6 @@
 import { Cpu } from "#/ai/index.ts";
 import { HULL, KeyLog, RACK } from "#/hud/index.ts";
-import { BODY, Brush, GOLD, INK, ROSE, SALT, SEA, SIDE, alpha } from "#/lettering/index.ts";
+import { ALERT, Brush, GOLD, INK, SALT, SEA, SIDE, alpha } from "#/lettering/index.ts";
 import {
   BTN,
   NEUTRAL,
@@ -26,15 +26,26 @@ const lasting = (kind: ReactionKind): string => {
   return `${r.name} ${r.state === "knock" ? (r.ukemi ? `受け身${r.ukemi}F` : "受け身不可") : `${r.frames}F`}`;
 };
 const COLOR: Record<Phase, string> = {
-  free: "#5b4a5e",
+  free: alpha(SALT, 0.14),
   start: GOLD,
-  active: ROSE,
-  end: "#7e9fd0",
-  land: "#e9e2d2",
-  hurt: "#ff7a45",
+  active: ALERT,
+  end: "#6f9bff",
+  land: SALT,
+  hurt: "#ff8a3a",
   safe: SEA,
-  move: "#8a6f8d",
+  move: "#8d93a5",
 };
+const LEGEND: readonly (readonly [Phase, string])[] = [
+  ["start", "出始め"],
+  ["active", "攻撃"],
+  ["end", "戻り"],
+  ["land", "着地"],
+  ["hurt", "のけぞり"],
+  ["safe", "無敵"],
+  ["move", "移動"],
+];
+const CELL = { wide: 8, tall: 26, gap: 5 } as const;
+const TABLE = { x: 348, wide: 308, tall: 36, top: 206 } as const;
 
 export function phaseOf(f: Fighter): Phase {
   if (f.invincibleLeft > 0 || f.yellowLock > 0) return "safe";
@@ -66,8 +77,6 @@ export class Training {
   private readonly log = new KeyLog();
   private rows: Phase[][] = [[], []];
   private quiet = 0;
-  private lastStun = 0;
-  private stunNow = 0;
   private hurt: Fighter["reaction"] = "";
 
   constructor(me: number, foe: number) {
@@ -168,104 +177,94 @@ export class Training {
         r.push(p[i]!);
         if (r.length > PAST) r.shift();
       });
-    if (p[0] === "land" || p[0] === "end" || p[0] === "hurt") this.stunNow++;
-    else if (this.stunNow) {
-      this.lastStun = this.stunNow;
-      this.stunNow = 0;
-    }
   }
 
   draw(g: CanvasRenderingContext2D, w: World, width: number, height: number): void {
-    const s = Math.min(height / 1080, width / 1380);
-    g.setTransform(s, 0, 0, s, 0, 0);
-    const vw = width / s;
-    const o = this.options;
-    const text = (t: string, x: number, y: number, c: string, size = 17, font = BODY): void => {
-      g.font = `700 ${size}px ${font}`;
-      g.textAlign = "left";
-      g.fillStyle = c;
-      g.fillText(t, x, y);
-    };
-    const me = bySlot(w, this.me)!;
-    const foe = bySlot(w, this.foe)!;
-    if (o.keys) this.log.draw(new Brush(g));
-    if (o.stun) {
-      const legend: [Phase, string][] = [
-        ["start", "出始め"],
-        ["active", "攻撃"],
-        ["end", "戻り"],
-        ["land", "着地硬直"],
-        ["hurt", "のけぞり"],
-        ["safe", "無敵"],
-        ["move", "移動"],
-      ];
-      const long = Math.min(PAST, Math.floor((vw - HULL - RACK - 48) / 8));
-      const per = Math.min(legend.length, Math.floor((long * 8 - 176) / 96));
-      const deep = Math.ceil(legend.length / per) * 20 + 72;
-      const x = HULL + (vw - HULL - RACK - long * 8) / 2;
-      const y = height / s - 66 - deep;
-      g.fillStyle = alpha(INK, 0.84);
-      g.fillRect(x - 12, y - 8, long * 8 + 28, deep);
-      this.rows.forEach((r, i) =>
-        r.slice(-long).forEach((p, k) => {
-          g.fillStyle = COLOR[p];
-          g.fillRect(x + k * 8, y + i * 25, 7, 21);
-        }),
-      );
-      legend.forEach(([p, n], k) => {
-        const [lx, ly] = [x + (k % per) * 96, y + 56 + Math.floor(k / per) * 20];
-        g.fillStyle = COLOR[p];
-        g.fillRect(lx, ly, 12, 12);
-        text(n, lx + 16, ly + 12, SALT, 14);
-      });
-      text(`直前の硬直 ${this.stunNow || this.lastStun}F`, x + long * 8 - 168, y + 69, GOLD, 16);
-    }
-    if (o.boost || o.homing) {
-      const b = new Brush(g);
-      const x = vw - 334;
-      let y = 180;
-      const line = (
-        label: string,
-        tone: string,
-        cells: readonly (readonly [side: string, value: string])[],
-        family = "Orvelka",
-      ): void => {
-        g.fillStyle = alpha(INK, 0.8);
-        g.fillRect(x, y, 300, 28);
-        b.text(label, x + 12, y + 20, 16, tone, "left", 700, BODY);
-        cells.forEach(([side, value], i) => {
-          const at = x + 104 + i * 98;
-          g.fillStyle = side;
-          g.fillRect(at, y + 5, 5, 18);
-          b.text(value, at + 14, y + 21, family === BODY ? 16 : 20, SALT, "left", 700, family);
-        });
-        y += 30;
-      };
-      const both = (label: string, read: (f: Fighter) => string): void =>
-        line(
-          label,
-          SALT,
-          [me, foe].map((f, i) => [SIDE[i]!, read(f)]),
-        );
-      if (o.boost) {
-        both("ブースト", (f) => `${Math.round((f.boost / SYSTEM.boostMax) * 100)}%`);
-        both("ダウン値", (f) => f.downValue.toFixed(1));
-        both("補正", (f) => `${Math.round((1 - f.correction) * 100)}%`);
-        if (this.hurt) line("敵の状態", SALT, [[SIDE[1]!, lasting(this.hurt)]], BODY);
-      }
-      if (o.homing)
-        for (const q of w.shots.slice(0, 6))
-          line(
-            q.tracking ? "誘導中" : "直進",
-            q.tracking ? GOLD : SALT,
-            [[SIDE[q.team === me.team ? 0 : 1]!, CARDS.get(q.source)?.def.label ?? ""]],
-            BODY,
-          );
-    }
+    const b = new Brush(g);
+    const { vw, vh } = b.spread(width, height);
+    const { keys, stun, boost, homing } = this.options;
+    if (keys) this.log.draw(b);
+    if (stun) this.meter(b, vw, vh);
+    if (boost || homing) this.table(b, w, vw);
     if (this.recording) {
-      g.fillStyle = ROSE;
-      g.fillRect(vw / 2 - 120, 230, 240, 40);
-      text(`記録中 ${(this.recording.length / 60).toFixed(1)}秒`, vw / 2 - 74, 257, SALT, 20);
+      b.slab(vw / 2 - 74, 214, 148, 48, ALERT);
+      b.slab(vw / 2 - 50, 230, 17, 17, INK);
+      b.figure((this.recording.length / 60).toFixed(1), vw / 2 + 52, 251, 42, INK, {
+        align: "right",
+      });
     }
+  }
+
+  private meter(b: Brush, vw: number, vh: number): void {
+    const { wide, tall, gap } = CELL;
+    const cells = Math.min(PAST, Math.floor((vw - HULL - RACK - 60) / wide));
+    const long = cells * wide;
+    const x = HULL + 6 + (vw - HULL - RACK - long) / 2;
+    const y = vh - 214;
+    b.slab(x - 22, y - 10, long + 34, 2 * tall + gap + 42, alpha(INK, 0.88));
+    this.rows.forEach((r, i) => {
+      const row = r.slice(-cells);
+      const top = y + i * (tall + gap);
+      row.forEach((p, k) => {
+        b.g.fillStyle = COLOR[p];
+        b.g.fillRect(x + k * wide, top, wide - 1, tall);
+      });
+      let from = 0;
+      row.forEach((p, k) => {
+        if (row[k + 1] === p) return;
+        const n = k + 1 - from;
+        if (p !== "free" && n > 2)
+          b.figure(String(n), x + (k + 1) * wide - 4, top + 22, 26, INK, { align: "right" });
+        from = k + 1;
+      });
+    });
+    const each = long / LEGEND.length;
+    LEGEND.forEach(([p, name], k) => {
+      const at = x + k * each;
+      b.slab(at, y + 2 * tall + gap + 9, 11, 13, COLOR[p]);
+      b.say(name, at + 20, y + 2 * tall + gap + 22, 18, SALT, { room: each - 24 });
+    });
+  }
+
+  private table(b: Brush, w: World, vw: number): void {
+    const [me, foe] = [bySlot(w, this.me)!, bySlot(w, this.foe)!];
+    const { x: from, wide, tall, top } = TABLE;
+    const x = vw - from;
+    let y = top;
+    const row = (label: string): number => {
+      b.slab(x, y, wide, tall, alpha(INK, 0.88));
+      b.say(label, x + 20, y + 24, 18, SALT, { room: 116 });
+      y += tall + 3;
+      return y - 11;
+    };
+    if (this.options.boost) {
+      const both = (label: string, read: (f: Fighter) => string): void => {
+        const foot = row(label);
+        [me, foe].forEach((f, i) =>
+          b.figure(read(f), x + 214 + i * 88, foot, 34, SIDE[i]!, { align: "right" }),
+        );
+      };
+      both("ブースト", (f) => `${Math.round((f.boost / SYSTEM.boostMax) * 100)}%`);
+      both("ダウン値", (f) => f.downValue.toFixed(1));
+      both("補正", (f) => `${Math.round((1 - f.correction) * 100)}%`);
+      if (this.hurt) {
+        const foot = row("");
+        b.say(lasting(this.hurt), x + 20, foot - 1, 18, SIDE[1]!, { room: wide - 40 });
+      }
+    }
+    if (this.options.homing)
+      for (const q of w.shots.slice(0, 6)) {
+        const foot = row(q.tracking ? "誘導" : "直進");
+        b.say(
+          CARDS.get(q.source)?.def.label ?? "",
+          x + 88,
+          foot - 1,
+          18,
+          SIDE[q.team === me.team ? 0 : 1]!,
+          {
+            room: wide - 108,
+          },
+        );
+      }
   }
 }

@@ -1,8 +1,7 @@
 import type { BattleView } from "#/battle/index.ts";
-import { BODY, BURST, CUT, INK, SALT, SIDE, SLANT, alpha, type Brush } from "#/lettering/index.ts";
+import { BURST, CUT, INK, SALT, SIDE, SLANT, alpha, type Brush } from "#/lettering/index.ts";
 import { bySlot, spec, type World } from "#/sim/index.ts";
 import { BURSTS } from "#/tuning/index.ts";
-import { emblem } from "./emblem.ts";
 
 const out = (x: number): number => 1 - (1 - Math.min(1, Math.max(0, x))) ** 3;
 
@@ -45,47 +44,29 @@ export function proclaim(
     g.scale(2.4 - 1.4 * slam, 2.4 - 1.4 * slam);
     g.globalAlpha = slam;
     const { name } = BURSTS[by.burstType]!;
-    g.translate(-0.012 * vh, 0.012 * vh);
-    emblem(g, name, size, own ? SALT : alpha(hue, 0.35));
-    g.translate(0.012 * vh, -0.012 * vh);
-    emblem(g, name, size, own ? INK : hue);
+    const drop = 0.012 * vh;
+    for (const [off, color] of [
+      [drop, own ? SALT : alpha(hue, 0.35)],
+      [0, own ? INK : hue],
+    ] as const)
+      b.seal(name, -off, size * 0.37 + off, size * 1.04, color);
     g.restore();
   }
   if (!narrow && click > 0) {
-    const slide = (1 - out(click / 6)) * 0.5 * vh;
-    const { reading } = BURSTS[by.burstType]!;
-    const room = 0.4 * vh;
-    const tall = Math.min(0.125 * vh, (0.125 * vh * room) / b.wide(reading, 0.125 * vh));
-    const x = at + side * (size / 2 + 0.035 * vh + slide);
+    const slide = (1 - out(click / 6)) * 540;
+    const x = at + side * (size / 2 + 38 + slide);
     const align = own ? "left" : "right";
-    b.text(reading, x, tall * 0.36, tall, own ? INK : SALT, align);
-    const kana = spec(by).kana;
+    const { reading } = BURSTS[by.burstType]!;
+    const tall = b.figureLong(reading, 178) > 454 ? 128 : 178;
+    b.figure(reading, x, 54, tall, own ? INK : SALT, { align, room: 454 });
+    const { kana } = spec(by);
     const who = names[by.slot];
-    const h = 0.042 * vh;
-    const long = b.wide(kana, h * 0.62, BODY) + h * 0.8;
-    const y = tall * 0.36 + 0.022 * vh;
-    b.plate(own ? x : x - long, y, long, h, own ? INK : SIDE[1], 0);
-    b.text(
-      kana,
-      own ? x + h * 0.4 : x - h * 0.4,
-      y + h * 0.74,
-      h * 0.62,
-      own ? SALT : INK,
-      align,
-      800,
-      BODY,
-    );
+    const y = 74;
+    const long = b.sayLong(kana, 28) + 46;
+    b.slab(own ? x : x - long, y, long, 50, own ? INK : SIDE[1]);
+    b.say(kana, own ? x + 27 : x - long + 27, y + 35, 28, own ? SALT : INK);
     if (who)
-      b.text(
-        who,
-        own ? x + long + h * 0.4 : x - long - h * 0.4,
-        y + h * 0.74,
-        h * 0.62,
-        own ? INK : SALT,
-        align,
-        800,
-        BODY,
-      );
+      b.say(who, own ? x + long + 26 : x - long - 16, y + 35, 28, own ? INK : SALT, { align });
   }
   g.restore();
 }
