@@ -1,4 +1,4 @@
-import { BURSTS, CARDS, CMD, SYSTEM, arrival, charges, formAfter, gainOf, isMelee, leapFrames, leapShare, leapStep, leaveOf, stays, swerve, windup, type ActionDef, type Button, type Cmd, type Fork, type Green, type Leaping, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
+import { BURSTS, CARDS, CMD, SLIDES, SYSTEM, arrival, charges, formAfter, gainOf, isMelee, leapFrames, leapShare, leapStep, leaveOf, stays, swerve, windup, type ActionDef, type Button, type Cmd, type Fork, type Green, type Leaping, type Legs, type MeleeDef, type MeleeKey, type MeleeStage, type MoveKey, type PathKind, type Weapon } from "../tuning.ts";
 import { DEG, atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { armOf } from "./arms.ts";
 import { callAssists, echo } from "./assist.ts";
@@ -1113,7 +1113,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
         } else if (!f.actTrack) f.vy = rise * G.float;
       }
     } else {
-      const slip = 1 - (1 - (a.slip ?? M.stopSlip)) * M.stopGrip;
+      const slip = 1 - M.stopGrip / SLIDES[a.slip ?? M.stopSlip].coast;
       drag(f, Math.min(struck ? SYSTEM.melee.brake : slip, short(w, f)));
       const left = a.start - M.toGround.ahead - f.af;
       if (a.ground && !f.grounded && (left < 0 || !g)) f.vy = Math.max(-Math.max(M.toGround.sink, left > 0 ? (f.y - groundAt(w.stage, f.x, f.z, f.y)) / left : 0), f.vy - M.toGround.gravity);

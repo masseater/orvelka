@@ -23,7 +23,7 @@ export default strings({
       { way: "through", start: 12, via: [[-5, 158, 30, 0]], spot: [172, 8, 0], exit: [172, -43, 1], by: 14, total: 44, dmg: 78, reach: 15.5, launch: [0.8, 1.4], stop: 9 },
     ],
   }),
-  b: ram({ start: 10, total: 38, cost: 400, use: { for: "ward", at: [0, 17], weight: 1.8 }, slip: 0.95, face: "follow", glide: { from: 14, to: 32, speed: 2.8, toward: "lever", lift: 0.6 }, blow: { total: 38, reach: 16.5, hit: "knock", launch: [1.6, 0.9], dmg: 74, arc: 110 } }),
+  b: ram({ start: 10, total: 38, cost: 400, use: { for: "ward", at: [0, 17], weight: 1.8 }, slip: "flow", face: "follow", glide: { from: 14, to: 32, speed: 2.8, toward: "lever", lift: 0.6 }, blow: { total: 38, reach: 16.5, hit: "knock", launch: [1.6, 0.9], dmg: 74, arc: 110 } }),
   d: through({
     stretch: 148, early: 1.7, ramp: 8, speed: 3.4,
     stages: [

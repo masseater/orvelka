@@ -15,9 +15,9 @@ export default rules({
     base: missile({ start: 14, total: 50, dmg: 35, n: 6, gap: 3, ammo: { max: 1, reload: 450 }, radius: 1, life: 200, phases: [{ for: 54 }, { for: 22, home: 20, speed: 0.7, seek: true }, { home: 1.1, speed: 5.5 }], swap: true, yaw: -18, pitch: 26, from: [5, 17, -1], step: { yaw: -7, pitch: 5 }, use: { for: "poke", at: [60, 255], weight: 6.4 } }),
   },
   spShot: laser({
-    start: 46, total: 126, dmg: 23, ammo: { max: 1, reload: 900 }, radius: 10, life: 64, down: 0.36, home: 0.06, from: [0, 15, 14], ground: true, armor: { from: 1, to: 46 }, use: { for: "punish", at: [70, 300], weight: 3 }, slip: 0.84,
-    side: lob({ start: 20, total: 56, dmg: 80, n: 3, gap: 5, ammo: { max: 1, reload: 600 }, down: 2, fan: 7, row: 3, from: [0, 18, 0], blast: 12, use: { for: "poke", at: [70, 224], weight: 0.91 }, slip: 0.94 }),
-    back: mine({ start: 11, total: 48, dmg: 64, n: 3, gap: 1, ammo: { max: 1, reload: 480 }, speed: 0, radius: 0, life: 3, look: "lob", blast: 13, each: { from: [[0, 4, 9], [-8, 4, -4], [8, 4, -4]] }, use: { for: "ward", at: [0, 22], weight: 2.6 }, slip: 0.92, face: "snap" }),
+    start: 46, total: 126, dmg: 23, ammo: { max: 1, reload: 900 }, radius: 10, life: 64, down: 0.36, home: 0.06, from: [0, 15, 14], ground: true, armor: { from: 1, to: 46 }, use: { for: "punish", at: [70, 300], weight: 3 },
+    side: lob({ start: 20, total: 56, dmg: 80, n: 3, gap: 5, ammo: { max: 1, reload: 600 }, down: 2, fan: 7, row: 3, from: [0, 18, 0], blast: 12, use: { for: "poke", at: [70, 224], weight: 0.91 }, slip: "skid" }),
+    back: mine({ start: 11, total: 48, dmg: 64, n: 3, gap: 1, ammo: { max: 1, reload: 480 }, speed: 0, radius: 0, life: 3, look: "lob", blast: 13, each: { from: [[0, 4, 9], [-8, 4, -4], [8, 4, -4]] }, use: { for: "ward", at: [0, 22], weight: 2.6 }, slip: "skid", face: "snap" }),
   }),
   spMelee: wall({
     start: 12, total: 32, ammo: { max: 1, reload: 1200 }, hp: 200, life: 420, cling: "owner", use: { for: "ward", at: [50, 212], weight: 0.8 },

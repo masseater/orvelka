@@ -12,17 +12,17 @@ export default rules({
     base: shell({ start: 13, total: 34, dmg: 66, ammo: { max: 3, reload: 145, regain: { melee: 1 } }, look: "claw", speed: 5.6, home: 0.52, radius: 1.9, life: 40, down: 1.86, hit: "stagger", swap: true, use: { for: "poke", at: [16, 156], weight: 5 } }),
   },
   sub: {
-    base: missile({ start: 15, total: 42, dmg: 46, ammo: { max: 1, reload: 380 }, look: "claw", speed: 3.6, home: 0.4, radius: 2.4, life: 120, until: "down", corr: 0.12, down: 0.9, hit: "stun", twin: true, yaw: -46, blast: 0, phases: [{ for: 16 }, { for: 14, home: 20, speed: 0.4, seek: true }, { home: 6, speed: 6.2 }], use: { for: "poke", at: [24, 150], weight: 6 }, slip: 0.95 }),
+    base: missile({ start: 15, total: 42, dmg: 46, ammo: { max: 1, reload: 380 }, look: "claw", speed: 3.6, home: 0.4, radius: 2.4, life: 120, until: "down", corr: 0.12, down: 0.9, hit: "stun", twin: true, yaw: -46, blast: 0, phases: [{ for: 16 }, { for: 14, home: 20, speed: 0.4, seek: true }, { home: 6, speed: 6.2 }], use: { for: "poke", at: [24, 150], weight: 6 } }),
   },
   spShot: drone({
-    start: 14, total: 38, ammo: { max: 1, reload: 620 }, look: "claw", twin: true, speed: 4.2, seek: 26, delay: 30, shots: 2, every: 26, life: 150, until: "stun", radius: 1.9, child: { shot: "beam", dmg: 42, down: 0.7, corr: 0.14 }, use: { for: "poke", at: [30, 156], weight: 7 }, slip: 0.95,
-    back: hook({ start: 16, total: 50, dmg: 40, look: "claw", speed: 5.4, home: 0.7, radius: 2.8, life: 30, hit: "pull", from: [0, 16, 6], use: { for: "enter", at: [30, 130], weight: 3 }, slip: 0.95 }),
+    start: 14, total: 38, ammo: { max: 1, reload: 620 }, look: "claw", twin: true, speed: 4.2, seek: 26, delay: 30, shots: 2, every: 26, life: 150, until: "stun", radius: 1.9, child: { shot: "beam", dmg: 42, down: 0.7, corr: 0.14 }, use: { for: "poke", at: [30, 156], weight: 7 },
+    back: hook({ start: 16, total: 50, dmg: 40, look: "claw", speed: 5.4, home: 0.7, radius: 2.8, life: 30, hit: "pull", from: [0, 16, 6], use: { for: "enter", at: [30, 130], weight: 3 } }),
   }),
   spMelee: ram({
-    start: 14, total: 58, ammo: { max: 1, reload: 380 }, use: { for: "enter", at: [20, 104], weight: 4 }, slip: 0.92, armor: { from: 4, to: 40 }, glide: { from: 9, to: 40, speed: 3.5, toward: "enemy", lift: 0, bend: 2 }, blow: { active: 27, reach: 14, corr: 0.3, down: 3, hit: "knock", launch: [1.6, 2], dmg: 96, arc: 80 },
-    side: ram({ start: 13, total: 56, use: { for: "ward", at: [0, 20], weight: 3 }, slip: 0.95, glide: { from: 6, to: 34, speed: 1.9, toward: "lever", lift: 0 }, blow: { active: 21, reach: 22, arc: 180, corr: 0.1, down: 0.5, hit: "stagger", launch: [0, 0], dmg: 24, hits: 3, every: 7, end: { dmg: 48, down: 2, hit: "knock", launch: [2.6, 1.2] } } }),
+    start: 14, total: 58, ammo: { max: 1, reload: 380 }, use: { for: "enter", at: [20, 104], weight: 4 }, slip: "skid", armor: { from: 4, to: 40 }, glide: { from: 9, to: 40, speed: 3.5, toward: "enemy", lift: 0, bend: 2 }, blow: { active: 27, reach: 14, corr: 0.3, down: 3, hit: "knock", launch: [1.6, 2], dmg: 96, arc: 80 },
+    side: ram({ start: 13, total: 56, use: { for: "ward", at: [0, 20], weight: 3 }, glide: { from: 6, to: 34, speed: 1.9, toward: "lever", lift: 0 }, blow: { active: 21, reach: 22, arc: 180, corr: 0.1, down: 0.5, hit: "stagger", launch: [0, 0], dmg: 24, hits: 3, every: 7, end: { dmg: 48, down: 2, hit: "knock", launch: [2.6, 1.2] } } }),
   }),
-  chargeShot: beam({ start: 18, total: 52, dmg: 38, n: 4, gap: 0, speed: 7.6, home: 0.36, radius: 1.5, down: 0.95, corr: 0.12, hit: "knock", each: { from: [[8, 19, 5], [-8, 19, 5], [4, 10, 7], [-4, 10, 7]] }, use: { for: "punish", at: [30, 170], weight: 3 }, slip: 0.93 }),
+  chargeShot: beam({ start: 18, total: 52, dmg: 38, n: 4, gap: 0, speed: 7.6, home: 0.36, radius: 1.5, down: 0.95, corr: 0.12, hit: "knock", each: { from: [[8, 19, 5], [-8, 19, 5], [4, 10, 7], [-4, 10, 7]] }, use: { for: "punish", at: [30, 170], weight: 3 } }),
   super: shell({ start: 30, total: 128, dmg: 26, n: 14, gap: 5, look: "claw", speed: 5.6, home: 3, radius: 2.4, corr: 0.03, hit: "stagger", each: { from: [[9, 16, 2], [-9, 16, 2], [12, 22, 0], [-12, 22, 0], [6, 27, -1], [-6, 27, -1], [0, 30, -2]], yaw: [16, -16, 24, -24, 10, -10, 0], pitch: [0, 0, 6, 6, 16, 16, 22] }, last: { dmg: 120, radius: 5, speed: 6.4, hit: "hard", from: [0, 16, 8], yaw: 0, pitch: 0 }, armor: { from: 1, to: 40 }, noDash: true }),
   routes: [
     ["spShot", "fire", ["main", "melee"]],

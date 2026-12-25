@@ -1,8 +1,9 @@
-import { describe, expect, test } from "vite-plus/test";
+import { afterEach, describe, expect, test } from "vite-plus/test";
 import { glideSpeed } from "../src/sim/legs.ts";
+import { len2 } from "../src/sim/math.ts";
 import { ST, bySlot } from "../src/sim/state.ts";
 import { lockState } from "../src/sim/shots.ts";
-import { CARDS, MACHINES, SYSTEM, fallsOf, isMelee, leapFrames, machineIndex, trunk, type ActionDef, type MoveCard } from "../src/tuning.ts";
+import { CARDS, MACHINES, SLIDES, SYSTEM, fallsOf, isMelee, leapFrames, machineIndex, trunk, type ActionDef, type MoveCard } from "../src/tuning.ts";
 import { type Rig, close, opensAt, press, ready, rig, struck } from "./drive.ts";
 
 const card = (id: string): MoveCard => CARDS.get(id)!;
@@ -292,6 +293,9 @@ describe("滑りながら撃つ技", () => {
     expect(right.x).toBeGreaterThan(40);
     expect(left.x).toBeCloseTo(-right.x, 0);
   });
+  test.each([30, 60])("横転照射は、%fm に立つ相手を、どちらへ倒れても同じだけ照らす", (dist) => {
+    expect([slid("spShot.side", "6", dist).hits, slid("spShot.side", "4", dist).hits]).toEqual([10, 10]);
+  });
   test("水切り石は、レバーを入れなければ相手へ近づきながら投げる", () => {
     const { x, z, hits } = slid("sub", "5", 160);
     expect([Math.abs(x) < 1, z < -40, hits]).toEqual([true, true, 3]);
@@ -304,6 +308,37 @@ describe("滑りながら撃つ技", () => {
     const dash = (way: string): number => slid("spShot.side", "6", 100, `${way}C ${way} ${way}C ${way}*120`).hits;
     expect(dash("4")).toBeGreaterThan(5);
     expect(dash("6")).toBeLessThan(2);
+  });
+});
+
+describe("足を止める武装が引き継ぐ慣性", () => {
+  const spShot = card("halyard.spshot").def as ActionDef;
+  const { slip } = spShot;
+  afterEach(() => void Object.assign(spShot, { slip }));
+  const DASH = "6C 6 6C 6*10 5";
+  const go = (key: string, before: string, foe = "5"): { far: number; hits: number } => {
+    const c = card(key);
+    const r = rig([c.machine, null, id("harpoon"), null], { dist: 100, training: true });
+    const f = at(r, 0);
+    r.play([`5*6 ${before}`]);
+    const { x, z } = f;
+    r.play([`${ready(f, c)} 5*${(c.def as ActionDef).total}`, undefined, foe]);
+    return { far: len2(f.x - x, f.z - z), hits: hurt(r, 2, key).length };
+  };
+  test("選んだ種類の順に、長く滑る", () => {
+    const far = Object.keys(SLIDES).map((kind) => {
+      Object.assign(spShot, { slip: kind });
+      return go("halyard.spshot", DASH).far;
+    });
+    for (const [i, longer] of far.slice(1).entries()) expect(longer).toBeGreaterThan(far[i]! + 5);
+  });
+  test.each(["halyard.spshot", "cutwater.cs"])("%s は、走った勢いのまま5機分より長く滑る", (key) => {
+    expect(go(key, DASH).far).toBeGreaterThan(5 * SYSTEM.body.height);
+    expect(go(key, "5*13").far).toBeLessThan(2 * SYSTEM.body.height);
+  });
+  test("滑りながらの照射は、立っている相手と同じ側へ走る相手を照らし続け、逆へ走る相手には当たらない", () => {
+    const [still, along, against] = ["5*140", "4C 4 4C 4*140", "6C 6 6C 6*140"].map((foe) => go("halyard.spshot", DASH, foe).hits);
+    expect([still, along, against]).toEqual([10, 10, 0]);
   });
 });
 

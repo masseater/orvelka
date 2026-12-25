@@ -1,5 +1,5 @@
 import { DEG } from "../../src/sim/math.ts";
-import { type ActionDef, type Legs, SYSTEM } from "../../src/tuning.ts";
+import { type ActionDef, type Legs, SLIDES, SYSTEM } from "../../src/tuning.ts";
 import type { Spread } from "./field.ts";
 import { RIDERS, bodyOf, legs, rate, riderOf } from "./riders.ts";
 
@@ -56,7 +56,7 @@ export function stopOf(r: number): Stop {
   const { sub, spShot, main } = bodyOf(r).actions;
   const all: [string, ActionDef | undefined][] = [["S", sub[0]], ["X", spShot[0]], ["A", main[0]]];
   const [key, a] = all.find(([, q]) => q?.move === "stop" && !q.glide)!;
-  return { key, slip: a!.slip ?? move.stopSlip };
+  return { key, slip: 1 - 1 / SLIDES[a!.slip ?? move.stopSlip].coast };
 }
 const skid: Way = {
   to: (v, r) => 100 * Math.max(0, 1 - (1 - stopOf(r).slip) * v) ** 30, from: (v, r) => (1 - left(v, 30)) / (1 - stopOf(r).slip),

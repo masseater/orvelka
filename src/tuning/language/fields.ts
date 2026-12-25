@@ -1,10 +1,12 @@
 import { Schema } from "effect";
+import { SLIDES } from "../slides.ts";
 import type { AimKey, BulletKey, VolleyKey } from "./build.ts";
 
 export const says = <S extends Schema.Top>(s: S, description: string): S["Rebuild"] => s.annotate({ description });
 export const opt = <S extends Schema.Top>(s: S, description?: string): Schema.optionalKey<S["Rebuild"]> => Schema.optionalKey(s.annotate(description === undefined ? {} : { description }));
 export const flag = (description: string): Schema.optionalKey<Schema.Literal<true>> => opt(Schema.Literal(true), description);
 const list = <S extends Schema.Top>(s: S, description?: string): Schema.optionalKey<Schema.$Array<S>> => opt(Schema.Array(s), description);
+const keysOf = <T extends object>(table: T): (keyof T & string)[] => Object.keys(table) as (keyof T & string)[];
 const oneOf = <const L extends readonly string[]>(...names: L): Schema.Literals<L> => Schema.Literals(names).annotate({ expected: `${names.join("、")} のどれか` });
 
 export const num = Schema.Finite;
@@ -23,6 +25,7 @@ export const Lever = oneOf("fore", "side", "back");
 export const Key = Schema.String.annotate({ identifier: "Key", description: "技の名前。main、spShot.side、n、rush など。sub や melee と書けば、そのボタンの技すべて" });
 export const Form = Schema.String.annotate({ identifier: "Form", description: "形態の名前。modes に書いたもの" });
 export const When = Schema.Union([Schema.Literals(["start", "fire", "last", "hit", "never"]), Frame]).annotate({ expected: "start、fire、last、hit、never のどれかか、コマ数", description: "消せるようになる時機。start は出した瞬間、fire は撃つか斬ったあと、last は最後の1発か1段のあと、hit は当てたとき、never は消せない" });
+const Slip = oneOf(...keysOf(SLIDES)).annotate({ identifier: "Slip", description: `足を止めて出すとき、直前の動きの勢いをどれだけ引き継いで滑るか。${Object.entries(SLIDES).map(([k, q]) => `${k} は${q.name}`).join("、")}` });
 const Green = oneOf("turn", "keep").annotate({ identifier: "Green", description: "緑ロックで出したときの向き。turn は相手のいた所へ向き直る。keep は機体が向いている方へ、そのまま出る。省くと、格闘と、相手へ突っ込む技は keep。撃つ技、その場で払う技、覚醒技は turn" });
 const without = opt(Schema.Array(Schema.String), "外す既定の名前");
 
@@ -52,7 +55,6 @@ const bullet = {
   slow: opt(num, "触れた敵が遅くなるコマ数"),
   every: opt(Frame, "laser が当たる間隔、drone が子の弾を撃つ間隔(コマ)"),
   bend: opt(num, "撃つ間に、レバーで光線を曲げられる角度(度/コマ)"),
-  latch: opt(num, "当てた敵を照らし続けるために、光線が敵へ曲がる角度(度/コマ)"),
   mirror: flag("光線が地面で跳ね返る"),
   hops: opt(int, "地面で跳ねる回数"),
   hop: opt(num, "地面から跳ね上がる速さ(m/コマ)"),
@@ -214,7 +216,7 @@ const more = {
   cost: opt(num, "使うブースト。満タンは8400"),
   weapon: opt(oneOf("shot", "special", "melee"), "種類。shot は撃つ技、special は動く技や呼ぶ技、melee は斬る技"),
   move: opt(oneOf("free", "stop"), "free は動きながら出す。stop は足を止めて出す"),
-  slip: opt(Rate, "足を止めたとき、1コマごとに残る勢いの割合"),
+  slip: opt(Slip),
   face: opt(oneOf("snap", "follow", "keep", "lever", "arc"), "向き。snap は出した瞬間に敵へ向く。follow は撃つまで敵を向き続ける。keep は変えない。lever はレバーの方を向く。arc は動きながら撃ち、敵が arc の角度より外なら、止まって振り向いて撃つ"),
   arc: opt(num, "振り向かずに撃てる角度。正面から左右へ何度まで"),
   steady: opt(Frame, "撃つ何コマ前に、狙いを固めるか。固めたあとに敵が動いても、固めたときの所へ撃つ"),

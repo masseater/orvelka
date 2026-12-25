@@ -4,7 +4,7 @@ import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { hurtAssist, hurtShot, launches, type Hit, type Pose } from "./hit.ts";
 import { flung, limp, limpOrLying } from "./rouse.ts";
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
-import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, heartOf, isReacting, nextId, serial, spec } from "./state.ts";
+import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, heartOf, nextId, serial, spec } from "./state.ts";
 import { erode } from "./walls.ts";
 
 const { drone: DRONE, mine: MINE, boomerang: BOOMERANG, skim: SKIM, pool: POOL, roll: WALL } = SYSTEM.shot;
@@ -590,6 +590,11 @@ function markOf(w: World, lures: readonly Shot[], s: Shot, t: Fighter): Mark {
   return { x, y: y + heart, z };
 }
 
+function sway({ vx, vy, vz }: Fighter, from: Mark, at: Mark): number {
+  const [dx, dy, dz] = [at.x - from.x, at.y - from.y, at.z - from.z];
+  return len3(vy * dz - vz * dy, vz * dx - vx * dz, vx * dy - vy * dx) / Math.max(1, dx * dx + dy * dy + dz * dz);
+}
+
 function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void {
   const o = bySlot(w, s.owner)!;
   if (s.age > s.spec.life || !o.act || o.act.id !== s.source || o.st === ST.dead) {
@@ -597,12 +602,13 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
     return;
   }
   const sp = o.act.spawns![s.spot]!;
-  const from: Point = [...mouth(o, sp)];
+  const [right, up, front] = mouth(o, sp);
+  const from: Point = [right * o.side, up, front];
   [s.x, s.y, s.z] = parted(o, sp) ? floatAt(w, o, from, goalOf(w, o)) : barrel(w, o, o, from);
   const t = bySlot(w, s.target);
   if (t && s.track) {
     const m = markOf(w, lures, s, t);
-    steer(s, m.x, s.spec.mirror ? 2 * surfaceAt(w.stage, m.x, m.z) - m.y : m.y, m.z, s.hits && isReacting(t) ? (s.spec.latch ?? s.spec.home) : s.spec.home);
+    steer(s, m.x, s.spec.mirror ? 2 * surfaceAt(w.stage, m.x, m.z) - m.y : m.y, m.z, s.spec.home + sway(o, s, m));
   }
   if (s.spec.bend && o.input.x) {
     const flat = len2(s.vx, s.vz);
@@ -631,7 +637,6 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
     if (v.slot === s.owner) continue;
     const reach = s.spec.radius + BODY;
     if (segToBody(s.x, s.y, s.z, near.x, near.y, near.z, v).d <= reach || (far && segToBody(s.px, s.py, s.pz, far.x, far.y, far.z, v).d <= reach)) {
-      if (v.slot === s.target) s.hits++;
       hits.push(hitOf(w, s, v, v.x, v.y + heartOf(v), v.z));
     }
   }

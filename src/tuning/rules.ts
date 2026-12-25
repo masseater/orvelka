@@ -1,5 +1,6 @@
 import { DEG } from "../sim/math.ts";
 import type { Cuts } from "./moves.ts";
+import type { SlideKind } from "./slides.ts";
 
 type Ends = readonly [heavy: number, light: number];
 
@@ -60,7 +61,7 @@ export const SYSTEM = {
     riseMin: 4,
     hopAboveWalk: 1.4,
     bendCos: -0.5,
-    stopSlip: 0.93,
+    stopSlip: "skid" as SlideKind,
     stopGrip: 1,
     stopLift: 0.2,
     stopSink: 0.72,

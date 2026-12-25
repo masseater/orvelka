@@ -1,4 +1,5 @@
 import type { Kind } from "./language/kinds.ts";
+import type { SlideKind } from "./slides.ts";
 
 export const CMD = {
   none: 0, main: 1, sub: 2, spShot: 3, spMelee: 4, melee: 5, chargeShot: 6, chargeMelee: 7, dash: 8, step: 9, jump: 10, guard: 11, burst: 12, morph: 13,
@@ -75,7 +76,6 @@ export interface ShotSpec {
   crawl?: number;
   grow?: number;
   bend?: number;
-  latch?: number;
   mirror?: boolean;
   hops?: number;
   hop?: number;
@@ -182,7 +182,7 @@ export interface ActionDef {
   face: Facing;
   green: Green;
   arc?: number;
-  slip?: number;
+  slip?: SlideKind;
   steady?: number;
   glide?: { from: number; to: number; speed: number; toward: "enemy" | "lever" | "ally" | "away"; lift: number; bend?: number };
   ground?: boolean;

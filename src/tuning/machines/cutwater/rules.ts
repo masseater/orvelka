@@ -23,8 +23,8 @@ export default rules({
     start: 8, total: 44, ammo: { max: 2, reload: 420, mode: "each" }, use: { for: "enter", at: [34, 105], weight: 1.9 }, face: "snap", barrier: { from: 6, to: 34, split: { shot: "surf", dmg: 44 } }, glide: { from: 4, to: 34, speed: 3.5, toward: "enemy", lift: 0, bend: 2.4 }, without: ["slip"],
     side: guard({ start: 6, total: 34, cost: 800, use: { for: "ward", at: [20, 90], weight: 4.7 }, face: "follow", barrier: { from: 4, to: 24, split: { shot: "surf", dmg: 44 } }, glide: { from: 3, to: 24, speed: 3.4, toward: "lever", lift: 0 }, without: ["slip"] }),
   }),
-  chargeShot: shell({ start: 13, total: 46, dmg: 26, n: 5, home: 0.12, life: 26, corr: 0.12, down: 0.4, hit: "stagger", fan: 4.5, row: 0.675, from: [0, 12, 6], use: { for: "ward", at: [12, 60], weight: 0.4 }, slip: 0.94, face: "snap" }),
-  chargeMelee: ram({ start: 30, total: 66, green: "turn", use: { for: "punish", at: [20, 62], weight: 0.94 }, slip: 0.9, armor: { from: 2, to: 34 }, glide: { from: 8, to: 32, speed: 2.7, toward: "enemy", lift: 0, bend: 2 }, blow: { active: 6, corr: 0.4, down: 5, hit: "hard", launch: [2.6, 0.7], dmg: 145, arc: 95 } }),
+  chargeShot: shell({ start: 13, total: 46, dmg: 26, n: 5, home: 0.12, life: 26, corr: 0.12, down: 0.4, hit: "stagger", fan: 4.5, row: 0.675, from: [0, 12, 6], use: { for: "ward", at: [12, 60], weight: 0.4 }, slip: "drift", face: "snap" }),
+  chargeMelee: ram({ start: 30, total: 66, green: "turn", use: { for: "punish", at: [20, 62], weight: 0.94 }, slip: "brake", armor: { from: 2, to: 34 }, glide: { from: 8, to: 32, speed: 2.7, toward: "enemy", lift: 0, bend: 2 }, blow: { active: 6, corr: 0.4, down: 5, hit: "hard", launch: [2.6, 0.7], dmg: 145, arc: 95 } }),
   super: flurry({
     brace: 12, stretch: 190, track: 170, early: 3, ramp: 8, speed: 5.2, bend: 4, armor: true, noDash: true,
     stages: [
