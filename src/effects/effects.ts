@@ -16,6 +16,7 @@ import {
 import type { Arena, StageLook, Thud } from "#/stage/index.ts";
 import { afflict, ails } from "./ails.ts";
 import { barriers } from "./barriers.ts";
+import { engulf } from "./bite.ts";
 import { Blades } from "./blades.ts";
 import { refit } from "./boat.ts";
 import { Echoes } from "./echoes.ts";
@@ -26,7 +27,7 @@ import { Gunfire } from "./gunfire.ts";
 import { clash, fizzle, hurt, parry, strikeWall } from "./hits.ts";
 import { recall, seek } from "./homing.ts";
 import { jets } from "./jets.ts";
-import { Kit, type Ground, type Shake } from "./kit.ts";
+import { JET, Kit, type Ground, type Shake } from "./kit.ts";
 import { Mantle } from "./mirage.ts";
 import { glint, shift, tow } from "./modes.ts";
 import { part } from "./parting.ts";
@@ -41,7 +42,7 @@ import { brim, drench, erupt, waterline } from "./stand.ts";
 import { Supers } from "./supers/index.ts";
 import { gather, telegraph } from "./telegraph.ts";
 import { moor } from "./tethers.ts";
-import { JET, Volleys } from "./volleys.ts";
+import { Volleys } from "./volleys.ts";
 import { Wakes } from "./wakes.ts";
 import { coil, wound } from "./winding.ts";
 
@@ -198,6 +199,7 @@ export class Effects {
       case "hit":
         this.pillars.hear(w, e);
         if (f && armored(f)) this.mantles.get(f.slot)?.strike();
+        engulf(kit, w, e);
         return hurt(kit, w, e, actors);
       case "guard":
       case "deflect":

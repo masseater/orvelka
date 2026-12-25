@@ -21,6 +21,7 @@ import {
   type Figure,
 } from "#/camera/index.ts";
 import { Effects, plumes } from "#/effects/index.ts";
+import { clamp } from "#/math.ts";
 import { Actor, Helpers, isClose, isSeen, type Heed } from "#/motion/index.ts";
 import {
   GUEST,
@@ -33,7 +34,7 @@ import {
   type Quality,
   type ViewPipeline,
 } from "#/render/index.ts";
-import { ST, bySlot, groundAt, isStray, type World } from "#/sim/index.ts";
+import { ST, armored, bySlot, groundAt, isStray, type World } from "#/sim/index.ts";
 import { LOOKS, Verge, createArena, type Arena } from "#/stage/index.ts";
 import { STAGES } from "#/tuning/index.ts";
 import { prepare, rehearse } from "./rehearse.ts";
@@ -92,9 +93,16 @@ const PENS: readonly [
     veil: { color: 0xff6a92, width: 1.1, alpha: 0.75, dark: 0 },
   },
 ];
+const SELF: Pen = { color: 0xd6f7ff, width: 1.4, alpha: 0.9, dark: 0.35 };
 const BULK = 15;
+const [CROWDED, APART] = [45, 75];
 const CLINCH = 46;
 
+const lined = (near: number): Pen => ({
+  ...SELF,
+  alpha: SELF.alpha * near,
+  dark: SELF.dark * near,
+});
 const figureOf = ({ at, rig }: Actor): Figure => ({ at, tall: crestOf(rig.model) });
 
 const SHADOW: Record<Quality, number> = { low: 2048, mid: 4096, high: 4096 };
@@ -247,6 +255,12 @@ export class BattleView {
     }));
   }
 
+  private beside(w: World, me: Actor): number {
+    const others = this.actors.filter((q) => q !== me && bySlot(w, q.slot)!.state !== ST.dead);
+    const gap = Math.min(...others.map((q) => q.at.distanceTo(me.at)));
+    return clamp((APART - gap) / (APART - CROWDED), 0, 1);
+  }
+
   private heed({ slot, at }: Actor): Heed {
     if (this.viewers.some((v) => v.slot === slot)) return "whole";
     const seen = this.viewers.filter((v) => isSeen(v.follow.camera, at));
@@ -385,6 +399,7 @@ export class BattleView {
         q.rig.veil(thin);
         return thin;
       };
+      const self = lined(this.beside(w, a));
       for (const q of this.actors) {
         const f = bySlot(w, q.slot)!;
         const target = q.slot === mark?.slot && !!seen && !staged;
@@ -393,11 +408,13 @@ export class BattleView {
         q.rig.ghost.renderOrder = q.at.distanceTo(a.at) > CLINCH ? 3 : 1;
         const k = veil(q);
         this.effects.veil(q.slot, k);
-        if (staged || q === a || f.state === ST.dead) continue;
+        if (staged || f.state === ST.dead) continue;
         this.p.copy(q.at);
         this.p.y += 9;
         const pen = PENS[f.team === own ? 0 : 1];
-        v.marks.put(q.slot + 1, target ? pen.mark : pen.near, this.p, BULK, camera, k);
+        const line = q === a ? self : target ? pen.mark : pen.near;
+        const gilt = armored(f) ? 1 : 0;
+        if (line.alpha || gilt) v.marks.put(q.slot + 1, line, this.p, BULK, camera, k, gilt);
         if (target) v.marks.put(HIDDEN, pen.veil, this.p, BULK, camera);
       }
       this.effects.peek(staged ? null : seen);

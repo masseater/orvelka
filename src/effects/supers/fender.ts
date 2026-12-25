@@ -93,7 +93,6 @@ export class Fender extends Showpiece {
   private readonly props: Props<"hoop" | "cuffs" | "white" | "red">;
   private beat = 0;
   private from = -1;
-  private rounds: Round[] = [];
   private caught: Catch[] = [];
   private readonly scraps = new Scraps<"white" | "red">();
   private free = 0;
@@ -112,15 +111,6 @@ export class Fender extends Showpiece {
 
   override open(): void {
     this.from = this.beat;
-    this.rounds = [];
-  }
-
-  override fired(_s: Scene, r: Round): void {
-    this.rounds.push(r);
-  }
-
-  override spent(_s: Scene, r: Round): void {
-    this.rounds = this.rounds.filter((q) => q !== r);
   }
 
   override struck(s: Scene, e: SimEvent, r: Round | undefined): void {
@@ -364,7 +354,6 @@ export class Fender extends Showpiece {
   }
 
   override clear(): void {
-    this.rounds = [];
     this.caught = [];
     this.scraps.clear();
     this.from = -1;
