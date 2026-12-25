@@ -2648,6 +2648,7 @@ export class Cpu {
       return false;
     if (
       (scene.mateInWay && shoots(play)) ||
+      (play.onlyTriggersPlaced && !placedDamage(play, scene)) ||
       scene.distance < near * 0.6 ||
       scene.distance > far * 1.15 ||
       (def.face === "keep" && scene.bearing > SYSTEM.lock.sideArc)

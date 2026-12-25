@@ -182,15 +182,13 @@ export default rules({
   },
   routes: [
     ["main", "fire", ["melee"]],
-    ["sub", "fire", ["melee"]],
-    ["spShot", "fire", ["main", "morph"]],
+    ["sub", "fire", ["main", "melee", "spMelee"]],
+    ["spShot", "fire", ["main", "spMelee", "morph"]],
     ["spMelee", "start", ["main", "sub", "melee"]],
     ["spMelee", 8, ["spShot", "morph"]],
-    ["chargeShot", "fire", ["spShot", "melee"]],
+    ["chargeShot", "fire", ["sub", "spShot", "melee", "spMelee"]],
     ["b", "fire", ["main", "spMelee"]],
     ["melee", "never", ["b"]],
-    ["sub", "never", ["spShot"]],
-    ["spShot", "never", ["sub"]],
   ],
   branches: {
     shot: { press: "main", to: beam({ start: 9, total: 42, dmg: 110, from: [-2.6, 11.5, 6.4] }) },

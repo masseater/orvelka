@@ -178,8 +178,10 @@ export default rules({
     ],
   }),
   routes: [
-    ["sub", "never", ["main"]],
-    ["spMelee", "never", ["main"]],
+    ["sub", "fire", ["spShot", "spMelee"]],
+    ["spShot", "fire", ["sub", "spMelee"]],
+    ["spMelee", "fire", ["sub", "spShot"]],
+    ["chargeShot", "fire", ["sub", "spShot", "spMelee"]],
   ],
   branches: {
     mouth: {

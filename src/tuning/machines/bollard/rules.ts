@@ -192,9 +192,9 @@ export default rules({
     ],
   }),
   routes: [
-    ["sub", "never", ["main"]],
-    ["spMelee", "never", ["main"]],
-    ["spShot", "never", ["sub", "spMelee"]],
+    ["sub", "fire", ["spShot", "spMelee"]],
+    ["spMelee", "fire", ["sub", "spShot"]],
+    ["chargeShot", "fire", ["sub", "spMelee"]],
   ],
   branches: {
     brace: {
