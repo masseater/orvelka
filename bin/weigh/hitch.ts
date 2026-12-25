@@ -3,8 +3,9 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { extname, join, normalize } from "node:path";
 import type { BrowserType, Page } from "playwright-core";
+import { tellBins } from "./bins.ts";
 import { tellFrames } from "./frames.ts";
-import { tellTrace } from "./trace.ts";
+import { tellCosts } from "./costs.ts";
 
 const [root, out, mode = "plain", loads = "2", each = "150"] = process.argv.slice(2) as [
   string,
@@ -162,18 +163,7 @@ await page.addInitScript(() => {
   requestAnimationFrame(look);
 });
 
-const CATEGORIES = [
-  "blink.user_timing",
-  "devtools.timeline",
-  "disabled-by-default-devtools.timeline",
-  "v8",
-  "disabled-by-default-v8.gc",
-  "disabled-by-default-v8.cpu_profiler",
-  "disabled-by-default-v8.compile",
-  "gpu",
-  "gpu.dawn",
-  "audio",
-];
+const CATEGORIES = ["blink.user_timing", "devtools.timeline", "v8", "disabled-by-default-v8.gc"];
 
 async function begin(p: Page, k: number): Promise<void> {
   const from = Date.now();
@@ -190,7 +180,7 @@ for (let k = 0; k < Number(loads); k++) {
     await browser.startTracing(page, { path: `${out}/trace${k}.json`, categories: CATEGORIES });
     await page.waitForTimeout(Number(each) * 1000);
     await browser.stopTracing();
-    tellTrace(`${out}/trace${k}.json`);
+    tellCosts(`${out}/trace${k}.json`);
   } else {
     await begin(page, k);
     await page.waitForTimeout(Number(each) * 1000);
@@ -230,6 +220,7 @@ if (mode !== "trace") {
     JSON.stringify(await window.orvelka.shell.logbook.pages()),
   );
   writeFileSync(`${out}/pages.json`, pages);
+  await tellBins(pages);
   await tellFrames(pages);
 }
 await browser.close();

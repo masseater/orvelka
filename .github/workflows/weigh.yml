@@ -18,11 +18,11 @@ defaults:
 jobs:
   mac:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 14
     strategy:
       fail-fast: false
       matrix:
-        run: [plain 2 230, trace 3 24]
+        run: [plain 2 120, plain 2 120, trace 2 40]
     steps:
       - run: |
           git init -q .
@@ -36,7 +36,7 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: node_modules/.bin/vp build --minify false
-      - run: node bin/weigh/hitch.ts dist out $RUN
+      - run: perl -e 'alarm shift; exec @ARGV' 560 node bin/weigh/hitch.ts dist out $RUN
         env:
           CHANNEL: chrome
           RUN: ${{ matrix.run }}
