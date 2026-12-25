@@ -8,7 +8,6 @@ import {
   length,
   max,
   min,
-  mix,
   normalWorldGeometry,
   normalize,
   positionWorld,
@@ -26,12 +25,13 @@ import {
   type Node,
   type Texture,
 } from "three/webgpu";
-import { f1, f2, f3, f4, type F1, type F2, type F3, type F4 } from "#/render/index.ts";
+import { f1, f2, f3, f4, type F1, type F2, type F4 } from "#/render/index.ts";
 import type { Daylight } from "./daylight.ts";
 import { docks, wharf } from "./dockfloor.ts";
 import { worn } from "./ground.ts";
-import { base, tint, type Field, type Lay, type SoilLook } from "./lay.ts";
+import type { Field, Lay, SoilLook } from "./lay.ts";
 import { TILE, type Soil } from "./loam.ts";
+import { mudflat } from "./mudflat.ts";
 import { saltworks } from "./saltworks.ts";
 import { SITE } from "./site.ts";
 
@@ -92,18 +92,6 @@ const standing = (map: Texture, at: F2, wet: F1, sway: F1): F4 =>
     })(),
   );
 
-const pooled = (hex: number, col: F3, wide: F4, fine: F4): Lay => {
-  const flat = smoothstep(1.4, 0.2, positionWorld.y);
-  const level = wide.w.add(fine.z.sub(0.5).mul(0.012));
-  const pool = f1(smoothstep(0.655, 0.662, level).mul(flat));
-  const damp = f3(col.mul(float(1).sub(smoothstep(0.6, 0.655, level).mul(flat).mul(0.14))));
-  return {
-    color: f3(mix(damp, tint(hex), pool.mul(0.86))),
-    rough: f1(mix(float(0.94), float(0.56), pool)),
-    plates: f1(pool.oneMinus()),
-  };
-};
-
 const across = (n: F1): F1 => f1(n.sub(0.5).mul(2 * SITE.reach));
 
 const laid = (o: SoilLook, g: Field, deck: F4 | null): Lay =>
@@ -113,7 +101,7 @@ const laid = (o: SoilLook, g: Field, deck: F4 | null): Lay =>
       ? deck
         ? wharf(o, g, across(f1(deck.z)))
         : docks(o, g)
-      : pooled(o.pool, base(o, g), g.wide, g.fine);
+      : mudflat(o, g);
 
 export function soilMaterial(
   maps: Record<"loam" | "chart", Texture>,
