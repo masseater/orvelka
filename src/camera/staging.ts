@@ -141,6 +141,7 @@ export class Staging {
 
   readonly ends: boolean;
   private readonly fixed: boolean;
+  drawsNear = true;
 
   constructor(
     arena: Arena,
@@ -835,7 +836,7 @@ export class Staging {
     const crew = this.cast.fighters.filter((f) => f.team === team);
     const p = both ? c : this.post(c, own, "podium");
     const k = smooth(u / 62);
-    const later = smooth((u - (CLOSING - STAGE)) / 50);
+    const later = this.drawsNear ? smooth((u - (CLOSING - STAGE)) / 50) : 0;
     const yaw = c.yaw + mix(0.62, 0.17, k) + Math.sin(Math.max(0, u - 60) * 0.0052) * 0.13;
     const far = mix(22, 38, k) + (both ? 9 : 0);
     const [dx, dz] = heading(yaw);

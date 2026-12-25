@@ -23,6 +23,7 @@ import { Logbook } from "#/records/index.ts";
 import { ROOM_REV, trim } from "#/replay/index.ts";
 import { store, watch, wipe, type SaveData } from "#/save/index.ts";
 import {
+  Filming,
   SPEEDS,
   drilled,
   firstRow,
@@ -95,6 +96,7 @@ export class Shell implements App {
   readonly sound = new Sound();
   readonly menu: Menu;
   readonly desk: Desk = desk;
+  readonly studio: Filming;
   readonly sheet: Sheet;
   private readonly fits: Record<"battle" | "room", Fit>;
   private fit: Fit | null = null;
@@ -152,6 +154,7 @@ export class Shell implements App {
     this.canvas = renderer.getCanvasTarget();
     this.emulated = isEmulated(renderer);
     this.stopwatch = new Stopwatch(renderer);
+    this.studio = new Filming(stage, this.q);
     for (const f of Object.values(this.fits)) f.blind = !this.stopwatch.able;
     this.devices = new Devices(save.bindings);
     this.devices.touch = () => {
@@ -195,6 +198,7 @@ export class Shell implements App {
     addEventListener("beforeunload", (e) => {
       const m = this.match;
       if (!this.stay) this.jot();
+      if (this.studio.busy) e.preventDefault();
       if (
         !m ||
         m.ended ||
@@ -791,7 +795,7 @@ export class Shell implements App {
   private pace(gap: number, work: number, mute: boolean): void {
     const { match, menu, room, fits } = this;
     const fit =
-      mute || this.loading || this.probe || this.save.settings.scale
+      mute || this.loading || this.probe || this.studio.busy || this.save.settings.scale
         ? null
         : !match
           ? room?.stocked
@@ -821,9 +825,13 @@ export class Shell implements App {
     this.drawn = now;
     if (this.party) this.crew(this.party, now);
     this.wakeLock.hold(
-      !!this.party || !!this.endless || this.due > 0 || (!!this.match && !this.menu.spec),
+      !!this.party ||
+        !!this.endless ||
+        this.studio.busy ||
+        this.due > 0 ||
+        (!!this.match && !this.menu.spec),
       now,
-      !!this.endless,
+      !!this.endless || this.studio.busy,
     );
     this.entitle();
   }
@@ -839,7 +847,8 @@ export class Shell implements App {
   }
 
   private entitle(): void {
-    const title = `${this.party?.tabTitle ?? this.tally} ORVELKA`.trim();
+    const title =
+      `${this.party?.tabTitle ?? (this.studio.busy ? `${Math.floor(this.studio.part * 100)}%` : this.tally)} ORVELKA`.trim();
     if (document.title !== title) document.title = title;
   }
 
@@ -852,6 +861,7 @@ export class Shell implements App {
     this.silent = now - this.hush > 1200;
     if (devices.cues.length) this.sheet.byKeys();
     devices.away = !!menu.spec;
+    if (this.studio.busy && menu.page !== "film") this.studio.stop();
     if (this.loading) return devices.settle();
     if (this.probe) this.measuring(this.probe, now);
     else if (menu.spec) this.browse(now, mute);
@@ -877,7 +887,7 @@ export class Shell implements App {
     if (menu.page !== "title") menu.feed(devices.cues, now);
     else if (devices.struck) this.start();
     devices.settle();
-    if (this.loading) return;
+    if (this.loading || this.studio.busy) return;
     const m = this.match;
     if (m?.cfg.live && !m.ended) {
       m.frame(now, mute);

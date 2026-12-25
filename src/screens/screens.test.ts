@@ -108,6 +108,14 @@ class Stage implements App {
   readonly menu = new Menu(() => undefined);
   readonly devices: Devices;
   readonly desk: Desk;
+  readonly studio = {
+    able: true,
+    busy: false,
+    part: 0,
+    left: 0,
+    stop: () => undefined,
+    start: () => Promise.resolve(null),
+  };
   readonly visited = new Set<string>();
   readonly played: string[] = [];
   readonly bouts: MatchConfig[] = [];
@@ -441,6 +449,7 @@ describe("全ての画面", () => {
       "dossier",
       "drilled",
       "drills",
+      "film",
       "guide",
       "home",
       "online",

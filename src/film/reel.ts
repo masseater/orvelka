@@ -3,14 +3,14 @@ import type { Sound } from "#/audio/index.ts";
 import { BattleView } from "#/battle/index.ts";
 import { crestOf, type Take } from "#/camera/index.ts";
 import { Hud, proclaim } from "#/hud/index.ts";
-import { Brush, loadTypeface } from "#/lettering/index.ts";
-import { crew, load, refine, stock } from "#/mech/index.ts";
+import { Brush } from "#/lettering/index.ts";
 import type { Actor, Playing } from "#/motion/index.ts";
 import type { Quality } from "#/render/index.ts";
 import { NEUTRAL, ST, bySlot, cloneWorld, setState, stepWorld, type World } from "#/sim/index.ts";
 import { FOE, HERO, MATE, setting, type Casting, type Spot } from "#/sparring/index.ts";
-import { LOOKS, createRenderer, quarry, rockOf } from "#/stage/index.ts";
+import { LOOKS, createRenderer, rockOf } from "#/stage/index.ts";
 import { MACHINES, STAGES } from "#/tuning/index.ts";
+import { assemble } from "./assemble.ts";
 import { FPS, beatOf, edit, type Clip, type Score } from "./edit.ts";
 import { choose, follow, type Choice, type Size, type View } from "./lens.ts";
 import { obstaclesOf, type Obstacle } from "./obstacle.ts";
@@ -83,15 +83,7 @@ export class Reel {
   static async open(order: Order): Promise<Reel> {
     const { hero, foe, stage, quality, gl, game, size } = order;
     const cast = castOf(hero, foe, stage, game);
-    const list = crew(cast.machines);
-    await Promise.all([
-      loadTypeface(),
-      loadFaces(hero),
-      stock(),
-      quarry(STAGES[stage]!),
-      ...list.map((i) => load(MACHINES[i]!.id, true)),
-    ]);
-    await Promise.all(list.map((i) => refine(MACHINES[i]!.id)));
+    await Promise.all([loadFaces(hero), assemble(cast.machines, stage)]);
     const renderer = await createRenderer(false, gl);
     renderer.setPixelRatio(1);
     renderer.setSize(WIDE * size, TALL * size, false);

@@ -2,7 +2,8 @@ import { icon } from "#/lettering/index.ts";
 import { lineupPanel, type Chair, type Page, type Panel, type Row } from "#/menu/index.ts";
 import { KEPT, playable, replayOf, trim, type SavedReplay } from "#/replay/index.ts";
 import { BURSTS, MACHINES, STAGES } from "#/tuning/index.ts";
-import { UNRECORDED, many, minutes, type App } from "./app.ts";
+import { SAVED, UNRECORDED, many, minutes, type App } from "./app.ts";
+import { film } from "./film.ts";
 
 export const replayId = (r: SavedReplay): string => `${r.at}.${r.hash}`;
 const when = (r: SavedReplay): string =>
@@ -17,10 +18,9 @@ const word = (r: SavedReplay): string =>
   r.winner === 2 ? "引き分け" : r.winner === side(r) ? "勝ち" : "負け";
 const leader = (r: SavedReplay): number => r.setup.slots[r.seat]!.machine;
 const OLD = "前のバージョンの試合は再生できない";
-const SAVED = "書き出した";
 const FULL = `残せるのは${KEPT}件まで`;
-const fileName = (at: number, kind = ""): string =>
-  `orvelka-${kind}${new Date(at).toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-")}.json`;
+const fileName = (at: number, kind = "", form = "json"): string =>
+  `orvelka-${kind}${new Date(at).toISOString().slice(0, 16).replace(/[-:]/g, "").replace("T", "-")}.${form}`;
 
 function sheet(r: SavedReplay): Panel {
   const team = (n: number): Chair[] =>
@@ -67,6 +67,13 @@ export function retain(app: App, r: SavedReplay): string {
   app.keep();
   return "";
 }
+
+export const filmed = (app: App, r: SavedReplay): Row => ({
+  id: "film",
+  label: "動画で保存",
+  ...(!playable(r) ? { off: OLD } : app.studio.able ? {} : { off: "Chrome か Edge が要る" }),
+  act: () => app.menu.open(film(app, r, fileName(r.at, "", "mp4"), () => sheet(r))),
+});
 
 export const newest = ({ save }: App): string =>
   save.replays[0] ? replayId(save.replays[0]) : "file";
@@ -175,6 +182,7 @@ function replay(app: App, id: string): Page {
             ...(playable(r) ? {} : { off: OLD }),
             act: () => app.play(toReplay(r)),
           },
+          filmed(app, r),
           {
             id: "keep",
             label: "残しておく",

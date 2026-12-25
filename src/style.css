@@ -1293,6 +1293,35 @@ li[aria-selected="true"] .value i {
     color-mix(in srgb, var(--salt) 20%, transparent) 0
   );
 }
+.reel {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: calc(var(--u) * 0.6) calc(var(--u) * 1.6);
+  margin-top: calc(var(--u) * 1.2);
+}
+.reel b {
+  font-size: calc(var(--u) * 4.6);
+}
+.reel i {
+  grid-column: 1 / -1;
+  height: calc(var(--u) * 1);
+  background: linear-gradient(
+    to right,
+    var(--gold) var(--v),
+    color-mix(in srgb, var(--salt) 20%, transparent) 0
+  );
+}
+.studio {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0 calc(var(--b) * 4) 0 calc(var(--b) * 78);
+  border: 0;
+  background: var(--ink);
+  pointer-events: none;
+}
 .fatal {
   position: fixed;
   inset: 0;

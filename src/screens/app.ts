@@ -5,12 +5,13 @@ import type { Party } from "#/online/index.ts";
 import type { Logbook } from "#/records/index.ts";
 import type { SaveData } from "#/save/index.ts";
 import type { Form, Lots, MatchConfig } from "#/sortie/index.ts";
+import type { Filming } from "./filming.ts";
 
 export interface Desk {
   readonly full: boolean;
   readonly canFull: boolean;
   fullscreen(on: boolean): void;
-  download(name: string, text: string): void;
+  download(name: string, what: string | Blob): void;
   pickFile(done: (text: string) => void): void;
   copy(text: string): Promise<boolean>;
   gesture(): boolean;
@@ -29,6 +30,7 @@ export interface App {
   readonly devices: Devices;
   readonly menu: Menu;
   readonly desk: Desk;
+  readonly studio: Pick<Filming, "able" | "busy" | "part" | "left" | "start" | "stop">;
   readonly blocked: boolean;
   readonly silent: boolean;
   readonly emulated: boolean;
@@ -58,6 +60,7 @@ export interface App {
 }
 
 export const UNRECORDED = "このブラウザでは試合を記録できない";
+export const SAVED = "書き出した";
 export const keyOf =
   (app: App) =>
   (a: Action): string =>
