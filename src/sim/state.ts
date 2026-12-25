@@ -166,6 +166,7 @@ export interface Fighter {
   hitstop: number;
   homingCutLeft: number;
   lastHitBy: number;
+  rallied: number;
   order: number;
   dealt: number;
   kills: number;
@@ -250,6 +251,7 @@ export type SimEvent = {
     | "clash"
     | "down"
     | "forced"
+    | "rally"
     | "kill"
     | "burst"
     | "burstEnd"

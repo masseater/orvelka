@@ -3,7 +3,8 @@ import { beam, lamp, laser, pool, rules, skim, slide } from "#/tuning/language/i
 export default rules({
   cost: 2500,
   kind: "allround",
-  hp: 600,
+  hp: 560,
+  rally: 100,
   lock: 176,
   gun: [3, 6, 6],
   charge: { shot: 85, melee: 100 },

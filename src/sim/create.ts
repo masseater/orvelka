@@ -103,6 +103,7 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     hitstop: 0,
     homingCutLeft: 0,
     lastHitBy: -1,
+    rallied: 0,
     order: 0,
     dealt: 0,
     kills: 0,

@@ -1517,6 +1517,8 @@ export class Cpu {
             (foeIsDown ? W.placingWhileFoeIsDown : W.placing) *
             (scene.watched ? 1 - 0.6 * skill.avoidsWaste : 1)
         : 0;
+    const shields = def.barrier !== undefined || def.counter !== undefined;
+    if (play.aim === "ward" && shields && scene.underGunfire) return weight * W.shieldUnderFire;
     const greenShot =
       !scene.redLock &&
       play.weapon === "main" &&
@@ -1565,7 +1567,8 @@ export class Cpu {
     const fitsOpening = open !== null && stopsAiming >= open.from && arrival <= open.to - 2;
     const power = powerRate(play.power);
     if (play.aim === "ward") {
-      if (staysProtected) return scene.underGunfire ? weight * W.shieldUnderFire : 0;
+      if (staysProtected && !shields) return scene.underGunfire ? weight * W.shieldUnderFire : 0;
+      if (shields && !def.blow && !def.counter) return 0;
       return (
         whenStopped *
         (fitsOpening

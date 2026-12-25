@@ -420,6 +420,7 @@ export interface MachineSpec {
   legs: Legs;
   morph?: Morph;
   skip?: Skip;
+  rally?: { hp: number; label: string; text: string };
   modes: Mode[];
   charge: { shot: number; melee: number };
   routes: readonly Route[];

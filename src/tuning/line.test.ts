@@ -88,8 +88,9 @@ describe("種別とコストの基準", () => {
       } = COST[m.cost as keyof typeof COST];
       const kind = KIND[m.kind];
       expect(m.dashes).toBe(dashes + kind.extra);
-      expect(m.hp).toBeGreaterThanOrEqual(least);
-      expect(m.hp).toBeLessThanOrEqual(most);
+      const lasts = m.hp + (m.rally?.hp ?? 0);
+      expect(lasts).toBeGreaterThanOrEqual(least);
+      expect(lasts).toBeLessThanOrEqual(most);
       if ((kind.hands as readonly string[]).includes("fall"))
         expect(holdersOf(i, "fall").length).toBeGreaterThanOrEqual(falls);
     },

@@ -195,7 +195,7 @@ export default rules({
     from: [0.6, 14.4, -1],
     step: { pitch: -4, from: [0, -0.2, -0.85] },
     each: { yaw: [10, -18, 26, -34, 42] },
-    use: { for: "poke", at: [44, 200], weight: 8.8 },
+    use: { for: "poke", at: [44, 200], weight: 5 },
   }),
   super: ram({
     start: 44,

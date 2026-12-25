@@ -53,6 +53,7 @@ const WAITS_FOR: Record<SimEvent["t"], "settled" | "input" | "nothing"> = {
   clash: "nothing",
   down: "nothing",
   forced: "nothing",
+  rally: "nothing",
   burst: "nothing",
   burstEnd: "nothing",
   search: "nothing",

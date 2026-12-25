@@ -3,7 +3,8 @@ import { boomerang, buoy, drone, fin, guard, pounce, ram, rules } from "#/tuning
 export default rules({
   cost: 2000,
   kind: "duelist",
-  hp: 630,
+  hp: 580,
+  rally: 100,
   gun: [-4, 11, 4],
   charge: { shot: 90, melee: 100 },
   legs: {

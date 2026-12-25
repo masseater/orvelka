@@ -632,3 +632,51 @@ describe("跳び上がって斬り下ろす格闘を持つ機体", () => {
     },
   );
 });
+
+describe("一度だけ持ち直す機体", () => {
+  const LASTS = MACHINES.filter((m) => m.rally);
+  const fell = (r: Rig, slot = 0): void => {
+    put(r, slot, { hp: 0, lastHitBy: slot ? 0 : 2 });
+    r.play(["5"]);
+  };
+  test("持ち直す機体は3機。落ちるだけの傷を受けても、倒れて踏みとどまり、コストは減らない", () => {
+    expect(LASTS.map((m) => m.id).sort()).toEqual(["fender", "fid", "skipjack"]);
+    for (const m of LASTS) {
+      const r = solo(m.id);
+      const [before] = r.w.gauge;
+      fell(r);
+      expect([m.id, at(r).hp, at(r).state, r.w.gauge[0]]).toEqual([
+        m.id,
+        m.rally!.hp,
+        ST.knock,
+        before,
+      ]);
+      expect([count(r, "rally"), count(r, "kill")]).toEqual([1, 0]);
+    }
+  });
+  test("倒れてから起きるまで追い打ちは当たらず、起きれば戦える", () => {
+    const r = solo("fid", 60);
+    fell(r);
+    r.play(["5*20", undefined, "A 5*20"]);
+    expect(at(r).hp).toBe(100);
+    for (let i = 0; i < 300 && at(r).state !== ST.ground; i++) r.play(["6"]);
+    expect(at(r).state).toBe(ST.ground);
+    r.play(["A 5*30"]);
+    expect(r.w.shots.some((q) => q.owner === 0) || hurt(r).length > 0).toBe(true);
+  });
+  test("試合を通して一度きり。2度目は落ち、出直したあとも持ち直さない", () => {
+    const r = solo("skipjack");
+    fell(r);
+    fell(r);
+    expect([count(r, "rally"), count(r, "kill")]).toEqual([1, 1]);
+    r.play([`5*${SYSTEM.react.respawnFrames + 120}`]);
+    expect(at(r).hp).toBeGreaterThan(0);
+    fell(r);
+    expect([count(r, "rally"), count(r, "kill")]).toEqual([1, 2]);
+  });
+  test("持たない機体は、そのまま落ちる", () => {
+    const r = solo("halyard");
+    fell(r);
+    expect([count(r, "rally"), count(r, "kill")]).toEqual([0, 1]);
+  });
+});

@@ -3,7 +3,7 @@ import { barnacle, drone, guard, lob, mine, rules, shell } from "#/tuning/langua
 export default rules({
   cost: 1500,
   kind: "artillery",
-  hp: 520,
+  hp: 540,
   gun: [0, 15, -4],
   charge: { shot: 105, melee: 110 },
   legs: {
@@ -106,7 +106,7 @@ export default rules({
     dmg: 62,
     n: 4,
     gap: 5,
-    ammo: { max: 1, reload: 580 },
+    ammo: { max: 1, reload: 500 },
     radius: 1.5,
     corr: 0.2,
     down: 1.6,
@@ -128,7 +128,7 @@ export default rules({
   chargeShot: drone({
     start: 12,
     total: 36,
-    ammo: { max: 1, reload: 660 },
+    ammo: { max: 1, reload: 600 },
     speed: 0,
     home: 0,
     radius: 2.4,
