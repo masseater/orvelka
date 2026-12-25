@@ -28,6 +28,7 @@ export interface Graze {
 export class Verge {
   private readonly stage: Stage;
   readonly group = new Group();
+  readonly cordon = new Group();
   readonly margin: Mesh;
   readonly grazes: Graze[] = [];
   private readonly tide: Tide;
@@ -40,7 +41,8 @@ export class Verge {
     this.tide = new Tide(stage.half);
     this.swell = water(stage, this.tide, air);
     this.margin = margin(stage, air);
-    this.group.add(this.margin, this.swell, boom(stage, this.tide, air));
+    this.cordon.add(this.swell, boom(stage, this.tide, air));
+    this.group.add(this.margin, this.cordon);
   }
 
   private strike(at: V, force: number): void {
