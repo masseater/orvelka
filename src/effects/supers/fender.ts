@@ -8,6 +8,7 @@ import type { V } from "#/render/index.ts";
 import { groundAt, limp, type SimEvent } from "#/sim/index.ts";
 import { xyz } from "#/vec.ts";
 import { Props } from "./props.ts";
+import { Scraps } from "./scraps.ts";
 import { carve, joined, repaint, reshape, solid } from "./shapes.ts";
 import { Showpiece, type Backstage, type Round, type Scene } from "./showpiece.ts";
 
@@ -25,7 +26,7 @@ const PARTS = 8;
 const JOINT = 0.05;
 const TIGHT = { ticks: 6, k: 0.8 };
 const LET_GO = 5;
-const SCRAP = { life: 74, thick: 0.6, fade: 16 };
+const SCRAP = { life: 74, thick: 0.6 };
 const RED: V = [0.92, 0.1, 0.03];
 const FOAM: V = [0.9, 0.78, 0.5];
 const ROPE: V = [0.32, 0.27, 0.22];
@@ -41,17 +42,6 @@ interface Catch {
   n: number;
   from: Pose;
   born: number;
-}
-
-interface Piece {
-  paint: "white" | "red";
-  at: Vector3;
-  v: Vector3;
-  q: Quaternion;
-  axis: Vector3;
-  spin: number;
-  size: number;
-  age: number;
 }
 
 const part = (x: number, _y: number, z: number): number =>
@@ -105,7 +95,7 @@ export class Fender extends Showpiece {
   private from = -1;
   private rounds: Round[] = [];
   private caught: Catch[] = [];
-  private pieces: Piece[] = [];
+  private readonly scraps = new Scraps<"white" | "red">();
   private free = 0;
   private squeeze = 0;
   private squeezed = 0;
@@ -168,7 +158,7 @@ export class Fender extends Showpiece {
     if (now < 0) this.from = -1;
     else if (this.from < 0) this.from = this.beat - now;
     this.was.copy(this.heart);
-    this.scatter(s);
+    this.scraps.tick(s.w.stage);
     if (!this.caught.length) return;
     const { foe } = s;
     if (foe) this.heart.set(foe.x, foe.y, foe.z);
@@ -183,21 +173,6 @@ export class Fender extends Showpiece {
     if (this.free > LET_GO || (now < 0 && !this.rounds.length)) this.burst(s);
   }
 
-  private scatter(s: Scene): void {
-    for (const p of this.pieces) {
-      p.age++;
-      p.v.multiplyScalar(0.965).y -= 0.045;
-      p.at.add(p.v);
-      p.q.premultiply(this.t.setFromAxisAngle(p.axis, p.spin));
-      const floor = groundAt(s.w.stage, p.at.x, p.at.z, p.at.y + 4) + 0.8;
-      if (p.at.y > floor || p.v.y > 0) continue;
-      p.at.y = floor;
-      p.v.set(p.v.x * 0.6, -p.v.y * 0.42, p.v.z * 0.6);
-      p.spin *= 0.6;
-    }
-    this.pieces = this.pieces.filter((p) => p.age < SCRAP.life);
-  }
-
   private burst(s: Scene): void {
     const { kit, caught } = this;
     const { stage } = s.w;
@@ -209,8 +184,9 @@ export class Fender extends Showpiece {
       for (let i = 0; i < PARTS; i++) {
         const turn = new Quaternion().setFromAxisAngle(UP, (i / PARTS) * TAU);
         const rim = new Vector3(1, 0, 0).applyQuaternion(turn.premultiply(q));
-        this.pieces.push({
-          paint: i % 2 ? "red" : "white",
+        const wide = (size / RIM) * SCRAP.thick;
+        this.scraps.add({
+          name: i % 2 ? "red" : "white",
           at: rim.clone().multiplyScalar(size).add(mid),
           v: rim
             .multiplyScalar(kit.r(2.3, 1.2) * k)
@@ -218,8 +194,8 @@ export class Fender extends Showpiece {
           q: turn,
           axis: new Vector3(...kit.around()),
           spin: kit.r(0.34, 0.12),
-          size: size / RIM,
-          age: 0,
+          size: [wide, wide, wide],
+          life: SCRAP.life,
         });
       }
     }
@@ -346,16 +322,7 @@ export class Fender extends Showpiece {
       const { at, q, size } = this.caged(c, alpha);
       props.put("hoop", at, q, size);
     }
-    for (const { paint, at, v, q, axis, spin, size, age } of this.pieces) {
-      const back = alpha - 1;
-      const k = size * SCRAP.thick * clamp((SCRAP.life - age) / SCRAP.fade, 0.01, 1);
-      props.put(
-        paint,
-        this.v.copy(at).addScaledVector(v, back),
-        this.t.setFromAxisAngle(axis, spin * back).multiply(q),
-        k,
-      );
-    }
+    this.scraps.draw(props, alpha);
     for (const r of this.rounds) {
       const { at, q, size } = this.flying(r, alpha);
       this.buoy(team, at, q, size);
@@ -399,7 +366,7 @@ export class Fender extends Showpiece {
   override clear(): void {
     this.rounds = [];
     this.caught = [];
-    this.pieces = [];
+    this.scraps.clear();
     this.from = -1;
     this.free = this.squeeze = this.squeezed = 0;
   }

@@ -141,7 +141,7 @@ export class Effects {
         this.rubble.struck(w, e);
         continue;
       }
-      this.hear(w, e, actors);
+      if (!this.supers.shows(w, e, actors)) this.hear(w, e, actors);
       this.supers.hear(w, e, actors);
       this.join(w, e);
     }

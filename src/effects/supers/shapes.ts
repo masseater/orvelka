@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Vector3 } from "three/webgpu";
+import { BufferAttribute, BufferGeometry, IcosahedronGeometry, Vector3 } from "three/webgpu";
 import type { V } from "#/render/index.ts";
 
 type Move = (x: number, y: number, z: number) => V;
@@ -106,4 +106,25 @@ export function joined(all: readonly BufferGeometry[]): BufferGeometry {
     g.setAttribute(name, new BufferAttribute(to, size));
   }
   return g;
+}
+
+export function rock(flat: number, paint: (...mid: V) => V): BufferGeometry {
+  const g = new IcosahedronGeometry(1, 2);
+  const p = g.getAttribute("position");
+  const spot = (i: number): V => {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)];
+    const r =
+      1 +
+      0.13 * Math.sin(2.7 * x + 1.9 * y + 0.4) * Math.cos(2.3 * z - 1.1 * x) +
+      0.07 * Math.sin(5.1 * y + 4.3 * z) +
+      0.05 * Math.sin(7.7 * x - 5.9 * z + 1.3);
+    const top = Math.min(flat, y * flat * r * 1.12);
+    return [x * r, Math.max(-flat * 0.86, top), z * r];
+  };
+  const faces = Array.from({ length: p.count / 3 }, (_, i) => [
+    spot(i * 3),
+    spot(i * 3 + 1),
+    spot(i * 3 + 2),
+  ]);
+  return solid(faces, paint);
 }

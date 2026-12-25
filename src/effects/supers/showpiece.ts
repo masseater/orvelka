@@ -51,6 +51,10 @@ export abstract class Showpiece {
 
   struck(_s: Scene, _e: SimEvent, _r: Round | undefined): void {}
 
+  grounded(_s: Scene, _e: SimEvent, _r: Round): boolean {
+    return false;
+  }
+
   spent(_s: Scene, _r: Round): void {}
 
   tick(_s: Scene): void {}

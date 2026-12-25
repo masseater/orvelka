@@ -3,12 +3,16 @@ import type { Actor } from "#/motion/index.ts";
 import { bySlot, type SimEvent, type World } from "#/sim/index.ts";
 import { Capstan } from "./capstan.ts";
 import { Fender } from "./fender.ts";
+import { Skipjack } from "./skipjack.ts";
 import type { Backstage, Round, Scene, Showpiece } from "./showpiece.ts";
 
 const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiece>> = {
   capstan: Capstan,
   fender: Fender,
+  skipjack: Skipjack,
 };
+
+const SLACK = 6;
 
 interface Act {
   slot: number;
@@ -45,6 +49,19 @@ export class Supers {
       foe,
       mark: actors.find((a) => a.slot === foe?.slot),
     };
+  }
+
+  shows(w: World, e: SimEvent, actors: readonly Actor[]): boolean {
+    if (e.t !== "wall" && e.t !== "blast") return false;
+    return this.acts.some(({ slot, piece, rounds }) => {
+      const r = e.b === slot ? nearest(rounds, e) : undefined;
+      return (
+        !!r &&
+        r.look === e.s &&
+        gap(r, e) < r.flight.v.length() + SLACK &&
+        piece.grounded(this.scene(w, actors, slot), e, r)
+      );
+    });
   }
 
   hear(w: World, e: SimEvent, actors: readonly Actor[]): void {
@@ -100,8 +117,7 @@ export class Supers {
   }
 }
 
-const nearest = (rounds: readonly Round[], e: SimEvent): Round | undefined => {
-  const far = ({ flight: { now } }: Round): number =>
-    Math.hypot(now.x - e.x, now.y - e.y, now.z - e.z);
-  return rounds.reduce<Round | undefined>((q, r) => (q && far(q) <= far(r) ? q : r), undefined);
-};
+const gap = ({ flight: { now } }: Round, e: SimEvent): number =>
+  Math.hypot(now.x - e.x, now.y - e.y, now.z - e.z);
+const nearest = (rounds: readonly Round[], e: SimEvent): Round | undefined =>
+  rounds.reduce<Round | undefined>((q, r) => (q && gap(q, e) <= gap(r, e) ? q : r), undefined);
