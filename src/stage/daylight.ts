@@ -47,7 +47,7 @@ export interface Skin {
 const PLAIN = 0.04;
 const GRAZE = 1 / 21;
 const SMOOTHEST = 0.045;
-const GLARE = 0.6;
+const GLARE = { sun: 0.6, flash: 0.16 } as const;
 const scaled = (v: V, k: number): F3 => f3(vec3(v[0] * k, v[1] * k, v[2] * k));
 
 const blur = (): F1 => {
@@ -122,7 +122,7 @@ export class Daylight {
       };
       const facing = metal ? f3(mix(vec3(PLAIN), base, metal)) : f1(float(PLAIN));
       const spare = f3((facing as F3).mul(kept.reciprocal().sub(1)).add(1));
-      const struck = (l: F3, light: F3): F3 => {
+      const struck = (l: F3, light: F3, most: number): F3 => {
         const h = normalize(l.add(v));
         const nl = clamp(dot(n, l), 0, 1);
         const nh = clamp(dot(n, h), 0, 1);
@@ -143,7 +143,7 @@ export class Daylight {
             .mul(bright(facing as F3))
             .mul(peak)
             .mul(spare),
-          GLARE,
+          most,
         );
         return f3(light.mul(nl).mul(matte).mul(deep).add(shine));
       };
@@ -161,7 +161,7 @@ export class Daylight {
         : (bounced as unknown as F3);
       const lamp = this.rays.mul(mix(vec3(...this.shade), vec3(1, 1, 1), this.sun.open));
       const sum = f3(
-        struck(this.way, f3(lamp))
+        struck(this.way, f3(lamp), GLARE.sun)
           .add(around.mul(matte).mul(bounced.oneMinus()))
           .add(mirrored.mul(total)),
       );
@@ -182,6 +182,7 @@ export class Daylight {
             struck(
               f3(to.mul(off.inverseSqrt())),
               f3(flash.glow.mul(near.mul(near)).div(max(off, 0.01))),
+              GLARE.flash,
             ),
           );
         });

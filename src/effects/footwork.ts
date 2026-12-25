@@ -16,6 +16,13 @@ const MIRE: V = lin(0xf2a900);
 const SLIP: V = lin(0x18b39a);
 
 const AFTERGLOW = 0.5;
+const IMPACT: Partial<Record<Fighter["reaction"], number>> = {
+  slam: 1.6,
+  bounce: 1.35,
+  dust: 1.2,
+  spin: 1,
+  forced: 1,
+};
 
 export class Footwork {
   private readonly kit: Kit;
@@ -413,13 +420,33 @@ export class Footwork {
     });
   }
 
-  fall(w: World, f: Fighter, soft: boolean): void {
-    if (!soft) return this.crash(w, f, 1.15);
+  fall(w: World, f: Fighter): void {
     const { kit } = this;
     const { stage } = w;
-    kit.skirt([f.x, f.y, f.z], 16, { stage, from: 4.5, tall: 4, alpha: 0.75, life: 54 });
-    kit.debris([f.x, f.y + 1, f.z], 7, 0.6, f.y, { paint: gain(kit.dust, 0.75), size: 0.4 });
-    kit.quake(f.x, f.y, f.z, 0.9, f.slot);
+    const at: V = [f.x, f.y, f.z];
+    const kind = f.state === ST.knock ? "bounce" : f.reaction;
+    const k = IMPACT[kind];
+    if (k) this.crash(w, f, k);
+    else {
+      kit.skirt(at, 16, { stage, from: 4.5, tall: 4, alpha: 0.75, life: 54 });
+      kit.debris([f.x, f.y + 1, f.z], 7, 0.6, f.y, { paint: gain(kit.dust, 0.75), size: 0.4 });
+      kit.quake(f.x, f.y, f.z, 0.9, f.slot);
+    }
+    if (kind === "slam" || kind === "bounce") {
+      kit.debris([f.x, f.y + 1, f.z], 16, 1.25, f.y, { paint: gain(kit.dust, 0.62), size: 0.95 });
+      kit.skirt(at, 34, { stage, from: 9, tall: 2.4, alpha: 0.5, life: 34, drag: 0.92 });
+    }
+    if (kind === "dust")
+      kit.puffs(at, 9, {
+        stage,
+        size: 3.6,
+        speed: 0.3,
+        up: 0.46,
+        alpha: 0.6,
+        life: 88,
+        ring: 2.6,
+        drag: 0.95,
+      });
   }
 
   tick(w: World, f: Fighter, a: Actor): void {
@@ -471,21 +498,5 @@ export class Footwork {
         up: 0.03,
         ring: 1,
       });
-    if (a.motion.scrape > 0.35 && f.grounded && w.frame % 2 === 0 && Math.hypot(f.vx, f.vz) < 1.3)
-      for (const n of ["@toeL", "@toeR"]) {
-        const p = a.point(n);
-        if (p.y - f.y < 1.6)
-          kit.clouds.add({
-            at: [p.x, f.y + 1, p.z],
-            vel: [-f.vx * 0.12 + kit.r(0.1), 0.05, -f.vz * 0.12 + kit.r(0.1)],
-            size: kit.r(2.6, 1.8),
-            grow: 0.07,
-            life: 30,
-            tint: kit.dust,
-            alpha: 0.42,
-            from: 5,
-            lit: kit.lit(stage, p.x, f.y, p.z),
-          });
-      }
   }
 }

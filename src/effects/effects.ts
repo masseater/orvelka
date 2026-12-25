@@ -1,6 +1,6 @@
 import { Group, type Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
-import type { Actor } from "#/motion/index.ts";
+import { BURST_TINT, type Actor } from "#/motion/index.ts";
 import type { V } from "#/render/index.ts";
 import {
   ST,
@@ -14,7 +14,7 @@ import {
   type World,
 } from "#/sim/index.ts";
 import type { Arena, StageLook, Thud } from "#/stage/index.ts";
-import { ails } from "./ails.ts";
+import { afflict, ails } from "./ails.ts";
 import { barriers } from "./barriers.ts";
 import { Blades } from "./blades.ts";
 import { refit } from "./boat.ts";
@@ -31,7 +31,7 @@ import { Mantle } from "./mirage.ts";
 import { glint, shift, tow } from "./modes.ts";
 import { part } from "./parting.ts";
 import { Pillars } from "./pillars.ts";
-import { BURST_TINT, aura, rouse } from "./roused.ts";
+import { aura, rouse } from "./roused.ts";
 import { Rubble, thud } from "./rubble.ts";
 import { crumble, demise, smolder, wreckage } from "./ruin.ts";
 import { Sand, keel } from "./sand.ts";
@@ -198,7 +198,7 @@ export class Effects {
         if (f && actor && f.state === ST.dead) actor.perish(w, f, w.frame + e.a);
         return demise(kit, w, [e.x, e.y, e.z], actor?.rig.model.id, f?.team ?? 0);
       case "burst":
-        return rouse(kit, w, e, f, actor);
+        return rouse(kit, w, e, f);
       case "mode":
         if (f && actor?.motion.winch) return wound(kit, w, f, actor, e.v);
         return shift(kit, e);
@@ -224,7 +224,7 @@ export class Effects {
       case "land":
         return footwork.land(w, f, !!e.v);
       case "down":
-        return footwork.fall(w, f, !!e.v);
+        return footwork.fall(w, f);
       case "morph":
         return refit(kit, w, f, e.v > 0);
       case "spawn":
@@ -265,6 +265,7 @@ export class Effects {
       part(kit, w, f, a, { left: davits.left, docked: davits.docked, away: 0 }, ["davit", "crane"]);
     footwork.hover(w, f, g);
     if (f.state === ST.knock) thrown(kit, w, f, a, g);
+    if (f.state === ST.stun) afflict(kit, w, f, a, g);
     smolder(kit, w, f, g);
     glint(kit, w, f);
     aura(kit, w, f);

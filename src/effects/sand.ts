@@ -130,6 +130,18 @@ export function keel(f: Fighter, a: Actor, g: number): Keel | null {
       lead: 2.5,
       deep: [clamp(v / 1.5, 0, 1), clamp(v / 1.5, 0, 1)],
     };
+  if (a.motion.scrape > 0.35 && f.grounded && v > 0.12 && v < 1.3) {
+    const k = clamp(v / 0.7, 0, 1);
+    return {
+      ...at,
+      dx: f.vx / v,
+      dz: f.vz / v,
+      wide: 1.2,
+      tall: 1 + 1.4 * k,
+      lead: 2.2,
+      deep: [k, k],
+    };
+  }
   const circling = charging(f) && meleeOf(f)!.around[0] ? f.meleeSide : 0;
   if (
     v < 1.2 ||
