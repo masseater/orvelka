@@ -26,7 +26,7 @@ import { Gunfire } from "./gunfire.ts";
 import { clash, fizzle, hurt, parry, strikeWall } from "./hits.ts";
 import { recall, seek } from "./homing.ts";
 import { jets } from "./jets.ts";
-import { Kit, type Shake } from "./kit.ts";
+import { JET, Kit, type Shake } from "./kit.ts";
 import { Mantle } from "./mirage.ts";
 import { glint, shift, tow } from "./modes.ts";
 import { part } from "./parting.ts";
@@ -40,7 +40,7 @@ import { HUES, Seams, mark } from "./seams.ts";
 import { brim, drench, erupt, waterline } from "./stand.ts";
 import { gather, telegraph } from "./telegraph.ts";
 import { moor } from "./tethers.ts";
-import { JET, Volleys } from "./volleys.ts";
+import { Volleys } from "./volleys.ts";
 import { Wakes } from "./wakes.ts";
 import { coil, wound } from "./winding.ts";
 

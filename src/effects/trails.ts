@@ -1,6 +1,5 @@
 import {
   abs,
-  attribute,
   cameraPosition,
   clamp,
   cross,
@@ -14,7 +13,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh } from "three/webgpu";
+import type { Mesh } from "three/webgpu";
 import {
   either,
   either3,
@@ -23,113 +22,28 @@ import {
   f4,
   grainTexture,
   power,
-  shining,
   type Air,
   type F4,
   type Sides,
   type V,
 } from "#/render/index.ts";
+import { Weave, bearing, type Spot } from "./weave.ts";
 
 export interface Edge {
   a: V;
   b: V;
 }
 
-class Weave {
-  readonly limit: number;
-  readonly mesh: Mesh;
-  readonly rows: [Float32Array, Float32Array, Float32Array];
-  private readonly attrs: BufferAttribute[];
-  private readonly links: Uint32Array;
-  private readonly index: BufferAttribute;
-  private readonly geometry = new BufferGeometry();
-  verts = 0;
-  private corners = 0;
-
-  constructor(limit: number, order: number) {
-    this.limit = limit;
-    this.rows = [
-      new Float32Array(limit * 4),
-      new Float32Array(limit * 4),
-      new Float32Array(limit * 4),
-    ];
-    this.links = new Uint32Array(limit * 5);
-    this.attrs = this.rows.map((r, i) => {
-      const a = new BufferAttribute(r, 4);
-      a.setUsage(DynamicDrawUsage);
-      this.geometry.setAttribute(`r${i}`, a);
-      return a;
-    });
-    this.geometry.setAttribute("position", new BufferAttribute(new Float32Array(limit * 3), 3));
-    this.index = new BufferAttribute(this.links, 1);
-    this.index.setUsage(DynamicDrawUsage);
-    this.geometry.setIndex(this.index);
-    this.mesh = new Mesh(this.geometry, shining());
-    this.mesh.visible = this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = order;
-  }
-
-  row(i: number): F4 {
-    return f4(attribute(`r${i}`, "vec4"));
-  }
-
-  begin(): void {
-    this.verts = 0;
-    this.corners = 0;
-  }
-
-  strip(rows: number, lanes: number): number {
-    const { links, verts } = this;
-    let j = this.corners;
-    if (
-      rows < 2 ||
-      verts + rows * lanes > this.limit ||
-      j + (rows - 1) * (lanes - 1) * 6 > links.length
-    )
-      return -1;
-    for (let i = 1; i < rows; i++)
-      for (let k = 1; k < lanes; k++) {
-        const d = verts + i * lanes + k,
-          c = d - 1,
-          b = d - lanes,
-          a = b - 1;
-        links[j++] = a;
-        links[j++] = b;
-        links[j++] = c;
-        links[j++] = b;
-        links[j++] = d;
-        links[j++] = c;
-      }
-    this.corners = j;
-    this.verts += rows * lanes;
-    return verts * 4;
-  }
-
-  end(): void {
-    this.mesh.visible = this.corners > 0;
-    this.geometry.setDrawRange(0, this.corners);
-    if (!this.corners) return;
-    for (const a of this.attrs) {
-      a.clearUpdateRanges();
-      a.addUpdateRange(0, this.verts * 4);
-      a.needsUpdate = true;
-    }
-    this.index.clearUpdateRanges();
-    this.index.addUpdateRange(0, this.corners);
-    this.index.needsUpdate = true;
-  }
-}
-
 export class Trails {
   readonly mesh: Mesh;
-  private readonly weave: Weave;
+  private readonly weave: Weave<3>;
 
   constructor(limit: number, air: Air, sides: Sides, order: number) {
-    const w = new Weave(limit, order);
+    const w = new Weave(limit, 3, order);
     const [A, B, C] = [w.row(0), w.row(1), w.row(2)];
     const side = f3(normalize(cross(B.xyz.add(vec3(0.00001, 0, 0)), cameraPosition.sub(A.xyz))));
     const at = f3(A.xyz.add(side.mul(A.w.mul(B.w))));
-    const m = w.mesh.material as ReturnType<typeof shining>;
+    const m = w.material;
     m.positionNode = at;
     const tone = f4(varying(vec4(sides.read(f3(C.xyz)), C.w), "vTrail"));
     const across = f1(varying(B.w, "vTrailAcross"));
@@ -147,36 +61,17 @@ export class Trails {
   }
 
   add(
-    pts: readonly { x: number; y: number; z: number }[],
+    pts: readonly Spot[],
     width: (t: number) => number,
     color: V,
     alpha: (t: number) => number,
   ): void {
-    const n = pts.length;
-    let j = this.weave.strip(n, 2);
+    const j = this.weave.strip(pts.length, 2);
     if (j < 0) return;
-    const [at, way, hue] = this.weave.rows;
-    for (let i = 0; i < n; i++) {
-      const p = pts[i]!;
-      const from = pts[Math.max(0, i - 1)]!;
-      const to = pts[Math.min(n - 1, i + 1)]!;
-      const wide = width(i / (n - 1)),
-        k = alpha(i / (n - 1));
-      for (let side = 1; side >= -1; side -= 2, j += 4) {
-        at[j] = p.x;
-        at[j + 1] = p.y;
-        at[j + 2] = p.z;
-        at[j + 3] = wide;
-        way[j] = to.x - from.x;
-        way[j + 1] = to.y - from.y;
-        way[j + 2] = to.z - from.z;
-        way[j + 3] = side;
-        hue[j] = color[0];
-        hue[j + 1] = color[1];
-        hue[j + 2] = color[2];
-        hue[j + 3] = k;
-      }
-    }
+    pts.forEach((p, i) => {
+      const t = i / (pts.length - 1);
+      this.weave.rung(j + i * 8, p, width(t), bearing(pts, i), color, alpha(t));
+    });
   }
 
   end(): void {
@@ -253,12 +148,12 @@ export const ARC = { slash: 0, wall: 1, surf: 2, sand: 3 } as const;
 
 export class Arcs {
   readonly mesh: Mesh;
-  readonly weave: Weave;
+  readonly weave: Weave<3>;
 
   constructor(limit: number, air: Air, sides: Sides, order: number, clock: { value: number }) {
-    const w = new Weave(limit, order);
+    const w = new Weave(limit, 3, order);
     const [A, B, C] = [w.row(0), w.row(1), w.row(2)];
-    const m = w.mesh.material as ReturnType<typeof shining>;
+    const m = w.material;
     m.positionNode = A.xyz as unknown as typeof m.positionNode;
     const tone = f4(varying(vec4(sides.read(f3(C.xyz)), C.w), "vArc"));
     const [u, v, seed, kind] = [B.x, B.y, B.z, B.w];

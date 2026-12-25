@@ -22,6 +22,7 @@ import { splash } from "./pools.ts";
 import { pound } from "./pulse.ts";
 import { crack } from "./ray.ts";
 import { CASE } from "./shards.ts";
+import { frameOf } from "./torrent.ts";
 import type { Volleys } from "./volleys.ts";
 
 const QUIET = new Set<Look>([
@@ -47,6 +48,20 @@ const BLAZE = new Set<Look>([
   "claw",
 ]);
 
+const THROWN = new Set<Look>([
+  "needle",
+  "spear",
+  "hook",
+  "blade",
+  "fin",
+  "stone",
+  "buoy",
+  "lamp",
+  "star",
+  "wave",
+]);
+
+const NTH = 3;
 const SPENT = 0.24;
 
 const BORE: Partial<Record<Look, number>> = {
@@ -64,6 +79,20 @@ const BORE: Partial<Record<Look, number>> = {
 };
 
 const ASTRAY = 9;
+
+interface Muzzle {
+  p: V;
+  way: V;
+  big: number;
+  team: number;
+  lamp: boolean;
+}
+
+const ahead = (p: V, way: V, k: number): V => [
+  p[0] + way[0] * k,
+  p[1] + way[1] * k,
+  p[2] + way[2] * k,
+];
 
 export class Gunfire {
   private readonly kit: Kit;
@@ -145,97 +174,14 @@ export class Gunfire {
       });
     const jab = own && !!f?.action && !!actOf(f.action.id, f.action.weapon).jab;
     const mouths = muzzlesOf(source)?.length ?? 1;
+    const shone = { p, way, big, team, lamp: lead > 0 && !jab };
     if (look === "tracer") {
-      const hot = kit.r(1.2, 0.8) * (volley.length > 2 ? 0.8 : 1);
-      const tip: V = [p[0] + way[0] * 0.8, p[1] + way[1] * 0.8, p[2] + way[2] * 0.8];
-      if (lead && !jab) kit.lamps.flash(tip, [1, 0.66, 0.36], 150, 4);
-      kit.glows.add(GLOW.star, {
-        at: tip,
-        size: 3.7 * hot,
-        color: [8, 5.6, 2.6],
-        life: 3,
-        hold: 0.55,
-        front: 2,
-      });
-      kit.glows.add(GLOW.orb, {
-        at: tip,
-        size: 2.4 * hot,
-        color: kit.sides.tone(team, 2.4, 0.3),
-        life: 5,
-        alpha: 0.8,
-        hold: 0.5,
-      });
-      kit.sparks(tip, 2, 2.6, { way, spread: 0.16, life: 7, size: 0.2, stretch: 2.6 });
+      this.spat(shone, n % NTH ? 0.72 : 1.15);
       if (own) this.casing(w, f, p, way);
-    } else if (BLAZE.has(look)) {
-      if (lead && !jab) kit.lamps.flash(p, [1, 0.6, 0.3], 300 * big * big, 6);
-      kit.glows.add(GLOW.star, {
-        at: p,
-        size: 2.7 * big,
-        color: [8, 5.6, 2.8],
-        life: 4,
-        hold: 0.5,
-      });
-      kit.clouds.add({
-        at: p,
-        book: BOOK.blast,
-        size: 1.7 * big,
-        life: 15,
-        to: 44,
-        tint: ASH,
-        alpha: 0.85,
-        fire: 1.2,
-        vel: gain(way, 0.5 * big),
-        drag: 0.84,
-        tilt: 3,
-        rush: 1.4,
-      });
-      const lit = kit.lit(w.stage, ...p);
-      for (let i = 0; i < Math.round(3 * big); i++)
-        kit.clouds.add({
-          at: p,
-          size: kit.r(1.7, 1.1) * big,
-          grow: 0.05,
-          life: kit.r(44, 30),
-          tint: [0.55, 0.5, 0.45],
-          alpha: 0.5,
-          vel: [
-            way[0] * kit.r(0.9, 0.2) + kit.r(0.14),
-            way[1] * 0.5 + kit.r(0.12, 0),
-            way[2] * kit.r(0.9, 0.2) + kit.r(0.14),
-          ],
-          drag: 0.86,
-          lit,
-          from: 4,
-          lift: 0.002,
-        });
-      kit.sparks(p, Math.round(5 * big), 1.5, { way, spread: 0.45, life: 12, size: 0.1 });
-    } else if (look === "ray") return crack(kit, w.stage, p, way, team, own && f.grounded === 1);
-    else {
-      if (lead && !jab) kit.lamps.flash(p, kit.sides.rgb(team), 190 * big * big, 6);
-      kit.glows.add(GLOW.star, {
-        at: p,
-        size: 2.5 * big,
-        color: kit.sides.tone(team, 5, 0.45),
-        life: 4,
-        hold: 0.4,
-      });
-      kit.glows.add(GLOW.orb, {
-        at: p,
-        size: 3.6 * big,
-        color: kit.sides.tone(team, 2.2, 0.1),
-        life: 7,
-        alpha: 0.7,
-        hold: 0.2,
-      });
-      kit.sparks(p, Math.round(4 * big), 1.4, {
-        way,
-        spread: 0.5,
-        life: 10,
-        size: 0.09,
-        color: kit.sides.tone(team, 5, 0.5),
-      });
-    }
+    } else if (BLAZE.has(look)) this.blazed(w, shone);
+    else if (look === "ray") return crack(kit, w.stage, p, way, team, own && f.grounded === 1);
+    else if (THROWN.has(look)) this.flung(shone);
+    else this.beamed(shone);
     if (jab && volley.indexOf(e) < mouths)
       this.muzzled(
         w,
@@ -256,6 +202,147 @@ export class Gunfire {
         life: 34,
       });
     if (big > 1.2) kit.quake(at.x, at.y, at.z, 0.35 * big, e.a);
+  }
+
+  private spat({ p, way, team, lamp }: Muzzle, hot: number): void {
+    const { kit } = this;
+    const tip = ahead(p, way, 0.8);
+    if (lamp) kit.lamps.flash(tip, [1, 0.66, 0.36], 150 * hot, 4);
+    kit.glows.add(GLOW.star, {
+      at: tip,
+      size: 3.2 * hot,
+      color: [8, 5.6, 2.6],
+      life: 3,
+      hold: 0.55,
+      front: 2,
+    });
+    kit.glows.add(GLOW.streak, {
+      at: ahead(p, way, 4.6 * hot),
+      vel: gain(way, 0.5),
+      size: 0.75 * hot,
+      color: [6.5, 3.6, 1.1],
+      life: 4,
+      stretch: 4.2 * hot,
+      hold: 0.7,
+    });
+    kit.glows.add(GLOW.orb, {
+      at: tip,
+      size: 1.9 * hot,
+      color: kit.sides.tone(team, 2.2, 0.2),
+      life: 4,
+      alpha: 0.7,
+      hold: 0.5,
+    });
+    kit.sparks(tip, 2, 2.6, { way, spread: 0.16, life: 7, size: 0.16, stretch: 2.6 });
+  }
+
+  private blazed(w: World, { p, way, big, lamp }: Muzzle): void {
+    const { kit } = this;
+    if (lamp) kit.lamps.flash(p, [1, 0.6, 0.3], 300 * big * big, 6);
+    kit.glows.add(GLOW.star, { at: p, size: 2.7 * big, color: [8, 5.6, 2.8], life: 4, hold: 0.5 });
+    kit.clouds.add({
+      at: ahead(p, way, 0.8 * big),
+      book: BOOK.blast,
+      size: 1.25 * big,
+      life: 13,
+      to: 40,
+      tint: ASH,
+      alpha: 0.85,
+      fire: 1.25,
+      vel: gain(way, 0.6 * big),
+      drag: 0.82,
+      tilt: 3,
+      rush: 1.4,
+    });
+    const lit = kit.lit(w.stage, ...p);
+    const [side] = frameOf(way);
+    for (const s of [-1, 1])
+      for (let i = 0; i < Math.round(1.6 * big); i++) {
+        const v = kit.r(1.25, 0.6) * s * big ** 0.5;
+        kit.clouds.add({
+          at: p,
+          size: kit.r(1.1, 0.7) * big,
+          grow: 0.07,
+          life: kit.r(38, 26),
+          tint: [0.5, 0.46, 0.42],
+          alpha: 0.6,
+          vel: [side[0] * v + way[0] * 0.25, kit.r(0.16, 0.02), side[2] * v + way[2] * 0.25],
+          drag: 0.82,
+          lit,
+          from: 3,
+          lift: 0.002,
+        });
+      }
+    kit.sparks(p, Math.round(5 * big), 1.5, { way, spread: 0.45, life: 12, size: 0.1 });
+  }
+
+  private beamed({ p, way, big, team, lamp }: Muzzle): void {
+    const { kit } = this;
+    const { glows, sides } = kit;
+    if (lamp) kit.lamps.flash(p, sides.rgb(team), 190 * big * big, 6);
+    glows.add(GLOW.star, {
+      at: p,
+      size: 2.1 * big,
+      color: sides.tone(team, 5, 0.55),
+      life: 4,
+      hold: 0.4,
+    });
+    glows.add(GLOW.streak, {
+      at: ahead(p, way, 7 * big),
+      vel: gain(way, 0.5),
+      size: 0.8 * big,
+      color: sides.tone(team, 3.4, 0.5),
+      life: 5,
+      stretch: 6.4 * big,
+      hold: 0.8,
+    });
+    for (let i = 0; i < (big > 1.4 ? 2 : 1); i++)
+      glows.add(GLOW.disc, {
+        at: ahead(p, way, 0.9 + 2.4 * i),
+        normal: way,
+        size: (1.2 - 0.4 * i) * big,
+        grow: (0.62 - 0.2 * i) * big,
+        color: sides.tone(team, 1.6, 0.2),
+        alpha: 0.95,
+        life: 9 + 3 * i,
+        spin: 0,
+        hold: 0.75,
+      });
+  }
+
+  private flung({ p, way, big, team }: Muzzle): void {
+    const { kit } = this;
+    const [side, up] = frameOf(way);
+    kit.glows.add(GLOW.disc, {
+      at: p,
+      normal: way,
+      size: 1.3 * big,
+      grow: 0.42 * big,
+      color: kit.sides.tone(team, 1.3, 0.55),
+      alpha: 0.6,
+      life: 9,
+      spin: 0,
+      hold: 0.6,
+    });
+    for (let i = 0; i < 5; i++) {
+      const [a, r] = [kit.r(Math.PI), kit.r(1.7, 0.9) * big];
+      const [c, q] = [Math.cos(a) * r, Math.sin(a) * r];
+      kit.glows.add(GLOW.streak, {
+        at: [
+          p[0] + side[0] * c + up[0] * q,
+          p[1] + side[1] * c + up[1] * q,
+          p[2] + side[2] * c + up[2] * q,
+        ],
+        vel: gain(way, kit.r(1.5, 0.9)),
+        size: 0.1,
+        color: [1.7, 1.68, 1.6],
+        alpha: 0.7,
+        life: kit.r(12, 8),
+        drag: 0.9,
+        stretch: 2.6,
+        hold: 0.6,
+      });
+    }
   }
 
   private outlet(

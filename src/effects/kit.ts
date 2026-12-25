@@ -9,6 +9,7 @@ import { GLOW, Glows } from "./glows.ts";
 import { Peek } from "./peek.ts";
 import { BOOK } from "./plume.ts";
 import { Shards } from "./shards.ts";
+import { Strokes } from "./strokes.ts";
 import { Surge } from "./surge.ts";
 import { Arcs, Trails } from "./trails.ts";
 
@@ -21,6 +22,7 @@ export const EMBER: V = [7.5, 2.9, 0.62];
 export const SPUME: V = [0.9, 0.93, 0.94];
 export const SPARK: V = [8, 5.4, 2.4];
 export const SEA: V = lin(0x63c7a6);
+export const JET: V = [1.0, 0.24, 0.02];
 export const BEHIND = 7;
 const CROWD = 16;
 const SPACED = 12;
@@ -54,6 +56,7 @@ export class Kit {
   readonly beams: Beams;
   readonly trails: Trails;
   readonly arcs: Arcs;
+  readonly strokes: Strokes;
   readonly shards = new Shards();
   readonly surge = new Surge();
   readonly dust: V;
@@ -73,6 +76,7 @@ export class Kit {
     this.glows = new Glows(900, this.air, this.sides, 6);
     this.beams = new Beams(420, this.air, this.sides, this.peek, 7);
     this.arcs = new Arcs(9000, this.air, this.sides, 6, this.beams.clock);
+    this.strokes = new Strokes(9000, this.air, this.sides, this.peek, 7);
     group.add(
       this.marks.mesh,
       this.trails.mesh,
@@ -80,6 +84,7 @@ export class Kit {
       this.glows.mesh,
       this.beams.mesh,
       this.arcs.mesh,
+      this.strokes.mesh,
       ...this.shards.meshes,
     );
   }
@@ -132,6 +137,7 @@ export class Kit {
     this.beams.begin((this.beat + alpha) / 60);
     this.trails.begin();
     this.arcs.begin();
+    this.strokes.begin();
     this.surge.draw(this.arcs, this.air, alpha);
   }
 
@@ -139,6 +145,7 @@ export class Kit {
     this.beams.end();
     this.trails.end();
     this.arcs.end();
+    this.strokes.end();
   }
 
   eye(alpha: number, eye: Vector3): void {
