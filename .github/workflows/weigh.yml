@@ -11,13 +11,9 @@ defaults:
     shell: bash
 
 jobs:
-  open:
+  load:
     runs-on: macos-15
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        lead: [was, now]
     steps:
       - run: |
           git init -q me
@@ -30,14 +26,13 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: |
-          echo "== 初めて ${{ matrix.lead }}"; node me/pipes.ts "$PWD/me/${{ matrix.lead }}" out/cold 1 || true
-          for k in 1 2 3; do for s in was now; do echo "== $s $k"; node me/pipes.ts "$PWD/me/$s" out/$s$k || true; done; done
-          echo "== 記録 ${{ matrix.lead }}"; node me/pipes.ts "$PWD/me/${{ matrix.lead }}" out/warm 1 || true
-          echo "== CPU を4分の1に ${{ matrix.lead }}"; SLOW=4 node me/pipes.ts "$PWD/me/${{ matrix.lead }}" out/slow || true
+          for k in 0 1 2; do echo "== gpu $k"; node me/load.ts "$PWD/me/site" out/gpu$k gpu || true; done
+          for k in 1 2; do echo "== prof $k"; node me/load.ts "$PWD/me/site" out/prof$k prof || true; done
+          echo "== trace"; node me/load.ts "$PWD/me/site" out/trace trace || true
         env:
           CHANNEL: chrome
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ matrix.lead }}
+          name: load
           path: out
