@@ -75,6 +75,7 @@ export interface View {
   name: string;
   html: () => string;
   solid?: boolean;
+  hud?: boolean;
 }
 
 export interface Spec {
@@ -273,13 +274,16 @@ export class Menu {
     this.deaf = until;
   }
 
+  private follow(): void {
+    const live = this.spec?.live?.() ?? "";
+    if (live === this.seen) return;
+    this.seen = live;
+    this.refresh();
+  }
+
   feed(cues: readonly Cue[], now: number): void {
     this.now = now;
-    const live = this.spec?.live?.() ?? "";
-    if (live !== this.seen) {
-      this.seen = live;
-      this.refresh();
-    }
+    this.follow();
     for (const c of cues) {
       if (!this.spec || now < this.deaf) return;
       if (this.spec.heeds?.(c.go) === false) {
@@ -289,6 +293,7 @@ export class Menu {
       const was = this.loads;
       this.obey(c);
       if (this.loads !== was) return;
+      this.follow();
     }
   }
 
