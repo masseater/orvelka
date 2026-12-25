@@ -55,6 +55,7 @@ const SAYS = words(
     flash: "光の強さ",
     reach: "カメラの距離",
     reaches: ["近い", "標準", "遠い"],
+    superCam: "覚醒技のカメラ",
     tongue: "言語",
     wipe: "全て消す",
     wiped: "設定もリプレイも対戦ログも消える。元に戻せない",
@@ -93,6 +94,7 @@ const SAYS = words(
     flash: "Flashes",
     reach: "Camera",
     reaches: ["NEAR", "NORMAL", "FAR"],
+    superCam: "Burst attack camera",
     tongue: "Language",
     wipe: "Erase everything",
     wiped: "Erases settings, replays and battle logs. This can't be undone.",
@@ -111,7 +113,7 @@ const OWNED: Partial<Record<Tab, readonly (keyof Settings)[]>> = {
   video: ["quality", "scale"],
   sound: ["sfx", "music", "tune", "alerts"],
   hands: ["rumble"],
-  looks: ["size", "sides", "shake", "flash", "reach", "fps"],
+  looks: ["size", "sides", "shake", "flash", "reach", "superCam", "fps"],
 };
 
 const fig = (text: string | number): string => `<b class="fig flat">${text}</b>`;
@@ -163,7 +165,7 @@ export function settings(app: App): Page {
     label,
     pick: { at: () => Number(at()), set: (n) => set(n === 1), of: 2, faces: SWITCH },
   });
-  const flag = (k: "alerts" | "fps", label: string): Row =>
+  const flag = (k: "alerts" | "superCam" | "fps", label: string): Row =>
     flip(
       k,
       label,
@@ -244,6 +246,7 @@ export function settings(app: App): Page {
       level("shake", SAYS.shake),
       level("flash", SAYS.flash),
       choice("reach", SAYS.reach, REACHES, SAYS.reaches.map(say)),
+      flag("superCam", SAYS.superCam),
       flag("fps", "fps"),
     ],
     tongue: () => [

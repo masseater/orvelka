@@ -155,7 +155,8 @@
   width: min(var(--wide) * 2.17, var(--tall) * 2);
 }
 .setup .tile .any {
-  font-size: min(1.5rem, var(--tall) * 0.8);
+  top: 0.24rem;
+  font-size: min(1.5rem, var(--tall) * 0.7);
 }
 .setup .tile .name {
   position: absolute;
