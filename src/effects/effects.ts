@@ -56,6 +56,7 @@ export class Effects {
   private readonly echoes: Echoes;
   private readonly mantles: ReadonlyMap<number, Mantle>;
   private readonly seams = new Seams();
+  private readonly field: Arena["field"];
 
   constructor(
     { scene, lamps, field }: Pick<Arena, "scene" | "lamps" | "field">,
@@ -64,6 +65,7 @@ export class Effects {
   ) {
     const kit = new Kit(this.group, look, lamps, field);
     this.kit = kit;
+    this.field = field;
     this.sand = new Sand(kit);
     this.rubble = new Rubble(kit, field);
     this.volleys = new Volleys(this.group, kit, actors);
@@ -105,12 +107,13 @@ export class Effects {
   graze(at: V, way: V, speed: number): void {
     const k = clamp(speed / 3, 0, 1);
     if (k > 0.25)
-      this.kit.sparks(at, Math.round(8 + 18 * k), 0.5 + 0.8 * k, {
-        color: [2.7, 0.95, 0.35],
-        way,
-        spread: 1.6,
-        size: 0.17,
-        life: 22,
+      this.kit.spume(at, Math.round(5 + 9 * k), {
+        stage: this.field,
+        way: [way[0], 1, way[2]],
+        speed: 0.7 + 0.8 * k,
+        size: 1.5 + 1.3 * k,
+        spread: 0.9,
+        life: 30,
       });
   }
 
