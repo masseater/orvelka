@@ -1,9 +1,12 @@
-import { type Cut, all, along, burner, core, facing, flat, inlay, lit, nuts, steps, twin, vent } from "../armour.ts";
+import { unit } from "../../../src/mech/vec.ts";
+import { type Cut, all, along, burner, burners, core, facing, flat, inlay, lit, nuts, steps, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dye, plated, shave, tag, through } from "../cage.ts";
 import { HARD, M, hand, piston } from "../kit.ts";
+import { calfPlates, footArch } from "../limbs.ts";
 import { type Solid, type V3, add, cyl, move, paint, scale, sym } from "../sdf.ts";
 import { abdomen, hinge, skeleton } from "../skeleton.ts";
+import { step } from "../turnery.ts";
 
 const { main: rose, second: coal, accent: bone, frame, eye, trim: silver, gun, extra: mint } = M;
 
@@ -100,8 +103,7 @@ function back(b: Blueprint): void {
   b.armor("chest", sym(digits(yoke, [0, 0.86, -0.5], [0.1, 0.5, -1], 3.5, 2.78, [rose, rose, coal])), { mat: rose, name: "yoke" });
   const engine = chamfered(carve({ front: [[0, -1.8], [0.4, -0.9], [0.62, 0.3], [0.56, 1.7], [-0.56, 1.7], [-0.62, 0.3], [-0.4, -0.9]], side: [[0.04, -1.8], [0.5, -0.6], [0.66, 0.6], [0.5, 1.7], [-0.3, 1.7], [-0.4, 0.4], [-0.1, -1.8]] }, rose), 0.04), at: V3 = [0.98, 0.5, -1.62];
   b.armor("chest", sym(along(digits(engine, [0.3, 0.95, 0], [0, 0, 1], 0.74, -0.3, [coal, rose, rose]), DOWN, ABAFT, at)), { mat: rose, name: "boosters" });
-  const l = Math.hypot(...DOWN), d = DOWN.map((v) => v / l) as unknown as V3, mouth = at.map((v, k) => v + d[k]! * 2.1) as unknown as V3;
-  for (const s of [1, -1]) burner(b, "chest", [mouth[0] * s, mouth[1], mouth[2]], [d[0] * s, d[1], d[2]], 0.42, "back", mint);
+  burners(b, "chest", step(at, unit(DOWN), 2.1), unit(DOWN), 0.42, "back", mint);
 }
 
 function helm(b: Blueprint): void {
@@ -150,7 +152,7 @@ function shin(b: Blueprint): void {
   }, rose), 0.05), lower = shave(guard, [0, 1, 0, -0.46]), knee = shave(shave(guard, [0, -1, 0, 0.36]), [0, 0, -1, -0.42]);
   b.armor("knee", add(plated(facing(knee, [0, 0.2, 1], 0.1, 0.045, 0.7, 0.2), 0.028), ...steps(shave(lower, [0, 0, -1, 0]), 0.1, [0.4, 0.916, 0, -1.3], [0.4, 0.916, 0, -2.1]).map((q, i) => plated(facing(facing(facing(dye(q, all, i === 2 ? coal : rose), [0.7, 0, 0.7], 0.11, 0.05, 0.7, 0.2), [-0.7, 0, 0.7], 0.11, 0.05, 0.7, 0.2), [0, 0, 1], 0.1, 0.045, 0.85, 0.2), 0.028)), core(shave(guard, [0, 0, -1, -0.38]), 0.16), inlay(lower, [0.4, 0.916, 0, -2.1], mint, 0.05, 0.05)), { mat: rose, name: "long greave" });
   const calf = chamfered(carve({ top: [[-0.74, -0.08], [0.9, -0.08], [0.86, -0.56], [0.44, -1.1], [-0.36, -1.1], [-0.68, -0.56]], side: [[-0.56, -0.44], [-0.08, -0.54], [-0.08, -3.1], [-0.42, -3.2], [-1, -2.2], [-1.1, -1.2]], front: [[-0.5, -0.44], [0.64, -0.44], [0.92, -1.2], [0.76, -2.4], [0.4, -3.2], [-0.34, -3.2], [-0.6, -2.4], [-0.76, -1.2]] }, coal), 0.05);
-  b.armor("knee", plated(facing(facing(calf, [0.8, 0, -0.6], 0.1, 0.045, 0.85, 0.3), [0, 0, -1], 0.12, 0.05, 0.85, 0.3), 0.028), { mat: coal, name: "calf" });
+  calfPlates(b, calf, coal);
   burner(b, "knee", [0.03, -2.86, -1.3], [0, -0.8, -0.6], 0.32, "leg", mint);
   const pod = chamfered(carve({ front: twin([[0.24, -0.9], [0.46, -1.4], [0.4, -2.5]]), side: [[-0.6, -0.9], [-1.1, -0.9], [-1.5, -1.6], [-1.34, -2.5], [-0.6, -2.6]] }, rose), 0.035);
   b.armor("knee", plated(facing(pod, [0, 0.2, -1], 0.09, 0.04, 0.7, 0.14), 0.024), { mat: rose, name: "calf jet" });
@@ -158,7 +160,7 @@ function shin(b: Blueprint): void {
 
 function foot(b: Blueprint): void {
   const heel = chamfered(carve({ side: [[0.7, -0.5], [-0.8, -0.46], [-1.5, -0.7], [-1.7, -0.9], [-1.6, -1.055], [0.7, -1.055]], top: twin([[0.76, 0.7], [0.8, -0.5], [0.3, -1.7]]) }, coal, [0, -0.8, -0.6]), 0.03);
-  const arch = chamfered(carve({ side: [[-0.62, -0.2], [-0.4, 0.26], [0.34, 0.3], [0.94, -0.3], [1.3, -0.72], [1.2, -0.94], [-0.6, -0.94]], front: twin([[0.42, 0.34], [0.64, -0.2], [0.64, -0.94]]) }, coal), 0.045);
+  const arch = footArch(0.42, 0.64, coal);
   b.armor("ankle", add(plated(facing(arch, [0, 0.6, 0.8], 0.1, 0.04, 0.7, 0.16), 0.024), plated(heel, 0.022)), { mat: coal, name: "arch" });
   const nail = (x0: number, x1: number, tip: number, z1: number): Solid => {
     const m = (x0 + x1) / 2, w = (x1 - x0) / 2, c = chamfered(carve({ side: [[-0.24, 0.24], [0.4, 0.24], [z1 - 0.5, 0.02], [z1, -0.2], [z1 - 0.1, -0.375], [-0.24, -0.375]], top: [[m - w, -0.5], [m + w, -0.5], [m + w * 1.05 + tip * 0.3, 0.5], [m + tip + w * 0.4, z1], [m + tip - w * 0.4, z1], [m - w * 1.05 + tip * 0.3, 0.5]] }, rose, [m, 0, 0.3]), 0.03), [near, end] = cleave(c, through([0, 0, 1], [0, 0, z1 - 0.62]), 0.05);

@@ -139,6 +139,10 @@ export function contour(f: Field["dist"], lo: readonly number[], hi: readonly nu
   const herm = new Float64Array(C * C * C * 3 * 4);
   const seen = new Int32Array(C * C * C * 3).fill(-1);
   const eps = 2e-4;
+  const lean = (x: number, y: number, z: number): [number, number, number] => {
+    const e1 = f(x + eps, y - eps, z - eps), e2 = f(x - eps, y - eps, z + eps), e3 = f(x - eps, y + eps, z - eps), e4 = f(x + eps, y + eps, z + eps);
+    return [e1 - e2 - e3 + e4, -e1 - e2 + e3 + e4, -e1 + e2 - e3 + e4];
+  };
   let stamp = 0;
   const step = [1, C, C * C];
   for (const [bi, bj, bk, block] of list) {
@@ -166,8 +170,7 @@ export function contour(f: Field["dist"], lo: readonly number[], hi: readonly nu
         }
       }
       const px = ax === 0 ? x + t * h : x, py = ax === 1 ? y + t * h : y, pz = ax === 2 ? z + t * h : z;
-      const e1 = f(px + eps, py - eps, pz - eps), e2 = f(px - eps, py - eps, pz + eps), e3 = f(px - eps, py + eps, pz - eps), e4 = f(px + eps, py + eps, pz + eps);
-      const gx = e1 - e2 - e3 + e4, gy = -e1 - e2 + e3 + e4, gz = -e1 + e2 - e3 + e4;
+      const [gx, gy, gz] = lean(px, py, pz);
       const l = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
       herm[id * 4] = t;
       herm[id * 4 + 1] = gx / l;
@@ -202,8 +205,7 @@ export function contour(f: Field["dist"], lo: readonly number[], hi: readonly nu
         const wx = ox + (bi * B + a + sol[0]!) * h, wy = oy + (bj * B + b + sol[1]!) * h, wz = oz + (bk * B + c + sol[2]!) * h;
         const d = f(wx, wy, wz);
         if (Math.abs(d) < h * 0.004) break;
-        const e1 = f(wx + eps, wy - eps, wz - eps), e2 = f(wx - eps, wy - eps, wz + eps), e3 = f(wx - eps, wy + eps, wz - eps), e4 = f(wx + eps, wy + eps, wz + eps);
-        const gx = e1 - e2 - e3 + e4, gy = -e1 - e2 + e3 + e4, gz = -e1 + e2 - e3 + e4;
+        const [gx, gy, gz] = lean(wx, wy, wz);
         const l = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
         const k = d / (l / (4 * eps)) / h;
         ps.push(sol[0]! - (gx / l) * k, sol[1]! - (gy / l) * k, sol[2]! - (gz / l) * k, gx / l, gy / l, gz / l);
@@ -214,8 +216,7 @@ export function contour(f: Field["dist"], lo: readonly number[], hi: readonly nu
       for (let round = 0; round < 3; round++) {
         const d = f(wx, wy, wz);
         if (Math.abs(d) < 1e-6) break;
-        const e1 = f(wx + eps, wy - eps, wz - eps), e2 = f(wx - eps, wy - eps, wz + eps), e3 = f(wx - eps, wy + eps, wz - eps), e4 = f(wx + eps, wy + eps, wz + eps);
-        const gx = (e1 - e2 - e3 + e4) / 4 / eps, gy = (-e1 - e2 + e3 + e4) / 4 / eps, gz = (-e1 + e2 - e3 + e4) / 4 / eps;
+        const [gx, gy, gz] = lean(wx, wy, wz).map((v) => v / 4 / eps) as [number, number, number];
         const k = Math.max(-h, Math.min(h, d)) / Math.max(0.2, gx * gx + gy * gy + gz * gz);
         wx -= gx * k;
         wy -= gy * k;

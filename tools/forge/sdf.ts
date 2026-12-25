@@ -582,10 +582,12 @@ export function rotation(rx: number, ry: number, rz: number): number[] {
   return [c * e, -c * f, d, a * f + b * e * d, a * e - b * f * d, -b * c, b * f - a * e * d, b * e + a * f * d, a * c];
 }
 
+const spanOf = (s: Solid, to: (p: V3, axis: number) => number): readonly [lo: V3, hi: V3] =>
+  s.lo.some((v) => v <= -FAR) || s.hi.some((v) => v >= FAR) ? [[-FAR, -FAR, -FAR], [FAR, FAR, FAR]] : hull(corners(s).map((p): V3 => [to(p, 0), to(p, 1), to(p, 2)]));
+
 export function turn(s: Solid, rx: number, ry: number, rz: number): Solid {
   const m = rotation(rx, ry, rz);
-  const wide = s.lo.some((v) => v <= -FAR) || s.hi.some((v) => v >= FAR);
-  const [lo, hi] = wide ? [[-FAR, -FAR, -FAR] as V3, [FAR, FAR, FAR] as V3] : hull(corners(s).map((p) => [0, 1, 2].map((r) => m[r * 3]! * p[0] + m[r * 3 + 1]! * p[1] + m[r * 3 + 2]! * p[2]) as unknown as V3));
+  const [lo, hi] = spanOf(s, (p, r) => m[r * 3]! * p[0] + m[r * 3 + 1]! * p[1] + m[r * 3 + 2]! * p[2]);
   return each(solid(lo, hi, (g, x, y, z) => {
     const q = [0, 1, 2].map((k) => g.v(`${x}*${n(m[k]!)}+${y}*${n(m[3 + k]!)}+${z}*${n(m[6 + k]!)}`)) as [string, string, string];
     return s.e(g, ...q);
@@ -596,8 +598,7 @@ export function pose(s: Solid, right: V3, up: V3, fwd: V3, at: V3): Solid {
   const cols = [right, up, fwd];
   const sq = cols.map((c) => c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
   const k = Math.sqrt(Math.min(...sq));
-  const wide = s.lo.some((v) => v <= -FAR) || s.hi.some((v) => v >= FAR);
-  const [lo, hi] = wide ? [[-FAR, -FAR, -FAR] as V3, [FAR, FAR, FAR] as V3] : hull(corners(s).map((p) => [0, 1, 2].map((r) => at[r]! + right[r]! * p[0] + up[r]! * p[1] + fwd[r]! * p[2]) as unknown as V3));
+  const [lo, hi] = spanOf(s, (p, r) => at[r]! + right[r]! * p[0] + up[r]! * p[1] + fwd[r]! * p[2]);
   return each(solid(lo, hi, (g, x, y, z) => {
     const a = g.v(`${x}-${n(at[0])}`), b = g.v(`${y}-${n(at[1])}`), c = g.v(`${z}-${n(at[2])}`);
     const q = cols.map((v, i) => g.v(`${a}*${n(v[0] / sq[i]!)}+${b}*${n(v[1] / sq[i]!)}+${c}*${n(v[2] / sq[i]!)}`)) as [string, string, string];
@@ -737,14 +738,18 @@ export function meet(a: Solid, b: Solid, c = 0, coat?: number): Solid {
   return spare(out, a, (k) => (inside(k) ? k : c ? null : sliced(k, meet(leaf(k), b, 0, coat), planes, coat)), (rest) => meet(rest, b, c, coat));
 }
 
+const opened = (base: Solid, region: Solid, g: Gen, x: string, y: string, z: string): { p: [dist: string, mat: string]; d: string; m: string; near: string } => {
+  const p = base.e(g, x, y, z);
+  const d = g.l(p[0]), m = g.want ? g.l(p[1]) : "";
+  return { p, d, m, near: reach(region, g, x, y, z) };
+};
+
 export function plate(base: Solid, region: Solid, high: number, o: { c?: number; mat?: number; inset?: number } = {}): Solid {
   const c = o.c ?? Math.min(0.05, high * 0.6);
   const own = (g: Gen, k: string): string => (k === "-1" ? k : g.v(`${k}<0?-1:${k}&31`));
   const lo = base.lo.map((v) => v - high) as unknown as V3, hi = base.hi.map((v) => v + high) as unknown as V3;
   return spare(solid(lo, hi, (g, x, y, z) => {
-    const p = base.e(g, x, y, z);
-    const d = g.l(p[0]), m = g.want ? g.l(p[1]) : "";
-    const near = reach(region, g, x, y, z);
+    const { p, d, m, near } = opened(base, region, g, x, y, z);
     g.raw(near ? `if(${near}<${d}+${n(high)}){` : "{");
     const r = region.e(g, x, y, z);
     const a = g.v(`${p[0]}-${n(high)}`);
@@ -756,9 +761,7 @@ export function plate(base: Solid, region: Solid, high: number, o: { c?: number;
 
 export function sink(base: Solid, region: Solid, deep: number, o: { c?: number; mat?: number } = {}): Solid {
   return spare(solid(base.lo, base.hi, (g, x, y, z) => {
-    const p = base.e(g, x, y, z);
-    const d = g.l(p[0]), m = g.want ? g.l(p[1]) : "";
-    const near = reach(region, g, x, y, z);
+    const { p, d, m, near } = opened(base, region, g, x, y, z);
     const c = o.c ?? 0;
     g.raw(near ? `if(${near}<${n(Math.max(0.12, c))}){` : "{");
     const r = region.e(g, x, y, z);

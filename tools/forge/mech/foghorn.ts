@@ -1,8 +1,9 @@
-import { all, along, burner, carried, core, inset, lit, nuts, twin, vent } from "../armour.ts";
+import { all, along, burner, burners, carried, core, inset, lit, nuts, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, seat, shave, tag, through, toward } from "../cage.ts";
 import { lie } from "../joinery.ts";
 import { HARD, M, aim, hand, hose, hub, piston } from "../kit.ts";
+import { handle } from "../limbs.ts";
 import { type Solid, type V3, add, cyl, move, paint, sym, tube, turn } from "../sdf.ts";
 import { flanks, hinge, skeleton } from "../skeleton.ts";
 import { unit } from "../../../src/mech/vec.ts";
@@ -143,7 +144,7 @@ function back(b: Blueprint): void {
   const pod = chamfered(carve({ front: [[0.36, 0.86], [1.0, 0.94], [1.5, 0.4], [1.34, -0.5], [0.3, -0.5], [0.16, 0.3]], side: [[-0.8, 0.94], [-1.16, 0.94], [-2.1, 0.2], [-2.2, -0.5], [-1.0, -0.5]] }, coal), 0.07);
   const [skirt, cowl] = cleave(pod, through([0, 1, -0.5], [0.8, -0.1, -1.9]), 0.05);
   b.armor("chest", sym(add(plated(dent(cowl, [0, 0.66, -0.74], { w: 0.12, deep: 0.1, ink: gun }), 0.03), plated(dye(skirt, all, main), 0.03), core(pod, 0.13), vent([0.26, 0.4, 4, frame], cowl, [0, 0.66, -0.74], 0, 0, -0.1))), { mat: coal, name: "pods" });
-  for (const k of [1, -1]) burner(b, "chest", [0.81 * k, -0.835, -2.046], [0, -0.902, -0.431], 0.4, "back", signal);
+  burners(b, "chest", [0.81, -0.835, -2.046], [0, -0.902, -0.431], 0.4, "back", signal);
   const strut = (from: V3, to: V3, w: number): Solid => {
     const d: V3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]], l = Math.hypot(...d);
     return along(plated(chamfered(carve({ front: [[-w, 0], [w, 0], [w * 0.76, l], [-w * 0.76, l]], side: [[-w * 1.2, 0], [w * 1.2, 0], [w, l], [-w, l]] }, frame), 0.05), 0.025), d, [0, 0, 1], from);
@@ -330,7 +331,7 @@ function blaster(b: Blueprint): void {
   b.frame("gun", held(add(
     plated(carve({ side: [[2.1, -0.3], [2.1, 0.3], [3.7, 0.44], [3.7, -0.44]], front: twin([[0.54, 0.44], [0.54, -0.44]]), top: twin([[0.4, 2.1], [0.54, 3.7]]) }, gun), 0.01), slats(4, 0.42, 0.26, 3.76, 4.24, frame),
     ...[-0.26, 0, 0.26].map((x) => plated(carve({ side: [[3.68, -0.28], [3.68, 0.28], [3.74, 0.28], [3.74, -0.28]], front: [[x - 0.03, -0.28], [x + 0.03, -0.28], [x + 0.03, 0.28], [x - 0.03, 0.28]] }, eye), 0.004)),
-    plated(chamfered(carve({ side: [[-0.28, -0.38], [0.2, -0.38], [0.08, -1.14], [-0.34, -1.14]], front: twin([[0.15, -0.38], [0.15, -1.14]]) }, rubber), 0.04), 0.02),
+    handle([[-0.28, -0.38], [0.2, -0.38], [0.08, -1.14], [-0.34, -1.14]], 0.15),
     paint(tube([[0, -0.42, 0.6], [0, -0.76, 0.56], [0, -0.8, 0.26], [0, -0.7, 0.08]], 0.04), trim),
     plated(chamfered(carve({ side: [[0.72, -0.44], [1.7, -0.48], [1.6, -1.16], [0.86, -1.2]], front: twin([[0.24, -0.44], [0.3, -0.7], [0.24, -1.2]]) }, coal), 0.05), 0.024),
     plated(chamfered(carve({ side: [[-0.6, 0.46], [-0.44, 0.84], [0.9, 0.84], [1.1, 0.5]], front: twin([[0.1, 0.86], [0.18, 0.7], [0.18, 0.46]]) }, gun), 0.03), 0.018), paint(move(cyl(0.1, 0.9, 1.0, "z", 0.01), 0, 0.7, 0), eye),

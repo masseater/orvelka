@@ -69,6 +69,8 @@ export function hull(points: readonly V3[], ink = -1): Cage {
   return { p, f };
 }
 
+const block = (lo: V3, hi: V3, ink?: number): Cage => hull([0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]]), ink);
+
 export const planesOf = (c: Cage): Plane[] => c.f.map((f): Plane => {
   const at = spots(c, f), n = newell(at);
   return [n[0], n[1], n[2], Math.max(...at.map((q) => dot(n, q)))];
@@ -130,8 +132,7 @@ export function carve(views: { front?: readonly Edge[]; side?: readonly Edge[]; 
       }
     });
   }
-  const box = hull([0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]]), ink);
-  return cuts.reduce((c, q) => shave(c, q, ink), box);
+  return cuts.reduce((c, q) => shave(c, q, ink), block(lo, hi, ink));
 }
 
 export const cleave = (c: Cage, [a, b, k, d]: Plane, gap: number, ink?: number): [Cage, Cage] => {
@@ -140,8 +141,9 @@ export const cleave = (c: Cage, [a, b, k, d]: Plane, gap: number, ink?: number):
 };
 
 export const swollen = (c: Cage, by: number): Cage => {
-  const lo = [0, 1, 2].map((k) => Math.min(...c.p.map((q) => q[k]!)) - by - 1), hi = [0, 1, 2].map((k) => Math.max(...c.p.map((q) => q[k]!)) + by + 1);
-  const box = hull([0, 1, 2, 3, 4, 5, 6, 7].map((i): V3 => [i & 1 ? hi[0]! : lo[0]!, i & 2 ? hi[1]! : lo[1]!, i & 4 ? hi[2]! : lo[2]!]));
+  const far = (pick: (...v: number[]) => number, k: number): number => pick(...c.p.map((q) => q[k]!));
+  const lo = (k: number): number => far(Math.min, k) - by - 1, hi = (k: number): number => far(Math.max, k) + by + 1;
+  const box = block([lo(0), lo(1), lo(2)], [hi(0), hi(1), hi(2)]);
   return planesOf(c).reduce((out, [x, y, z, d], i) => shave(out, [x, y, z, d + by], c.f[i]!.ink), box);
 };
 

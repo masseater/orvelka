@@ -1,4 +1,4 @@
-import { type Cut, all, along, burner, core, facing, flat, inlay, rod, steps, twin, vent } from "../armour.ts";
+import { type Cut, all, along, burner, burners, core, facing, flat, inlay, rod, steps, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dye, plated, ribbed3, shave, swollen, tag, through } from "../cage.ts";
 import { tracer } from "../joinery.ts";
@@ -92,7 +92,7 @@ function quills(b: Blueprint): void {
   b.armor("chest", sym(along(add(plated(dye(tip!, all, crimson), 0.018), threaded(mid!), plated(dye(root!, all, coal), 0.024), core(quill, 0.09)), out, face, [0.86, 1.62, -1.22])), { mat: ice, name: "quill" });
   const pod = chamfered(carve({ front: [[0.4, 1.2], [1.1, 1.3], [1.34, 0.9], [1.24, 0.5], [0.8, 0.3], [0.44, 0.5]], side: [[-0.8, 1.3], [-1.4, 1.2], [-2, 0.7], [-1.7, 0.3], [-0.8, 0.4]] }, coal), 0.04);
   b.armor("chest", sym(plated(pod, 0.024)), { mat: coal, name: "motor" });
-  for (const k of [1, -1]) burner(b, "chest", [0.926 * k, 0.226, -2.133], [0.12 * k, -0.702, -0.702], 0.34, "back");
+  burners(b, "chest", [0.926, 0.226, -2.133], [0.12, -0.702, -0.702], 0.34, "back");
 }
 
 function helm(b: Blueprint): void {

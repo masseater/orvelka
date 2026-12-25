@@ -2,6 +2,7 @@ import { type Cut, all, along, burner, core, facing, flat, inlay, lit, nuts, rod
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, shave, swollen, tag, through } from "../cage.ts";
 import { HARD, M, hand } from "../kit.ts";
+import { upperArm } from "../limbs.ts";
 import { type Solid, type V3, add, around, box, cyl, flip, move, paint, sym, turn } from "../sdf.ts";
 import { abdomen, hinge, skeleton } from "../skeleton.ts";
 import { turned } from "../turnery.ts";
@@ -187,7 +188,7 @@ function shoulders(b: Blueprint): void {
 
 function arm(b: Blueprint): void {
   const upper = chamfered(carve({ front: [[-0.34, -0.5], [0.42, -0.5], [0.5, -0.96], [0.42, -1.7], [-0.3, -1.7], [-0.4, -0.96]], side: [[-0.42, -0.5], [0.42, -0.5], [0.54, -0.96], [0.42, -1.7], [-0.42, -1.7], [-0.54, -0.96]] }, coal), 0.05);
-  b.armor("shoulder", plated(facing(facing(upper, [1, 0, 0], 0.09), [0, 0, 1], 0.09), 0.026), { mat: coal, name: "upper arm" });
+  upperArm(b, upper, coal, 0.09);
   const fore = chamfered(carve({ side: [[-1.16, 0.84], [-1.02, 0.84], [0.36, -0.3], [0.7, -0.84], [0.52, -1.96], [-0.4, -1.96], [-0.76, -1.2], [-1.24, 0.6]], top: [[-0.4, 0.7], [0.3, 0.7], [0.7, 0.06], [0.4, -1.24], [-0.36, -1.24], [-0.58, 0]], front: [[-0.36, 0.84], [0.3, 0.84], [0.72, -0.5], [0.6, -1.5], [0.44, -1.96], [-0.42, -1.96], [-0.58, -1.5], [-0.58, -0.2]] }, plum), 0.045);
   const [high, low, line] = chined(fore, through([0, -0.24, 1], [0, -0.8, -0.1]));
   b.armor("elbow", add(plated(facing(facing(high, [0.5, 0, 0.86], 0.1, 0.045, 0.8, 0.2), [-0.5, 0, 0.86], 0.1, 0.045, 0.8, 0.2), 0.028), plated(facing(low, [0.9, 0, -0.3], 0.1, 0.045, 0.8, 0.2), 0.028), line), { mat: plum, name: "forearm" });

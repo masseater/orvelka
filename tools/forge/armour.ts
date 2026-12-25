@@ -15,6 +15,7 @@ export const inset = (w: number, deep: number, ink?: number): Dent => ({ w, deep
 export const slit = (w: number, l: number, ink: number = eye): Solid => add(paint(box(w + 0.05, 0.05, l + 0.05, 0.02), gun), paint(box(w, 0.07, l, 0.012), ink));
 export const all = (): boolean => true;
 export const facing = (c: Cage, dir: V3, w: number, deep = 0.04, by = 0.8, least = 0.12): Cage => dent(c, toward(dir, by, least), inset(w, deep));
+export const facings = (c: Cage, [x, y, z]: V3, ...how: [w: number, deep?: number, by?: number, least?: number]): Cage => facing(facing(c, [x, y, z], ...how), [-x, y, z], ...how);
 export type Cut = ReturnType<typeof through>;
 export const flat = (y: number, k = 0, x = 0): Cut => through([k, 1, 0], [x, y, 0]);
 export const steps = (c: Cage, gap: number, ...cuts: readonly Cut[]): Cage[] => {
@@ -58,4 +59,8 @@ export function burner(b: Blueprint, bone: string, at: V3, dir: V3, r: number, g
   const d = unit(dir), l = r * 1.4;
   b.frame(bone, aim(bell(r * 1.05, l, { petals: 8, hoops: 1, ...(lip === undefined ? {} : { lip }) }), [-d[0], -d[1], -d[2]], [at[0] - d[0] * l, at[1] - d[1] * l, at[2] - d[2] * l]), { h: 0.02, name: "burner" });
   b.nozzle(bone, at, dir, r, group);
+}
+export function burners(b: Blueprint, bone: string, [x, y, z]: V3, [i, j, k]: V3, ...how: [r: number, group: Parameters<Blueprint["nozzle"]>[4], lip?: number]): void {
+  burner(b, bone, [x, y, z], [i, j, k], ...how);
+  burner(b, bone, [-x, y, z], [-i, j, k], ...how);
 }

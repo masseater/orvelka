@@ -1,9 +1,10 @@
 import { sub, unit } from "../../../src/mech/vec.ts";
-import { all, burner, core, facing, flat, lit, nuts, opposite, rod, steps, twin, vent } from "../armour.ts";
+import { all, burner, burners, core, facing, flat, lit, nuts, opposite, rod, steps, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, hull, plated, ribbed3, shave, swollen, tag, through, toward } from "../cage.ts";
 import { tracer } from "../joinery.ts";
 import { HARD, M, hand } from "../kit.ts";
+import { calfPlates, upperArm } from "../limbs.ts";
 import { type Solid, type V2, type V3, add, box, cyl, flip, move, paint, sym, turn } from "../sdf.ts";
 import { abdomen, hinge, skeleton } from "../skeleton.ts";
 import { turnZ } from "../turnery.ts";
@@ -102,7 +103,7 @@ function stacks(b: Blueprint): void {
     plated(dent(dye(cap!, all, wine), toward(mouth, 0.98, 0.3), { w: 0.12, deep: 0.26, ink: dark }), 0.03), lit([0.06, 0.24], cap!, mouth, 0, 0, -0.24), plated(facing(facing(barrel!, [1, 0, 0.3], 0.1, 0.045, 0.8, 0.2), [1, 0, -0.8], 0.1, 0.045, 0.8, 0.2), 0.03), plated(base!, 0.03), core(stack, 0.12),
     honed([[1.04, -0.36, -2.76], [1.24, 1.2, -3.1], [1.48, 2.9, -3.46]], [0, 0, 0.42], [0.2, 0, 0]),
   )), { mat: coal, name: "stack" });
-  for (const k of [1, -1]) burner(b, "chest", [1.082 * k, -0.916, -2.081], [0, -0.96, -0.28], 0.458, "back");
+  burners(b, "chest", [1.082, -0.916, -2.081], [0, -0.96, -0.28], 0.458, "back");
 }
 
 function helm(b: Blueprint): void {
@@ -145,7 +146,7 @@ function prow(b: Blueprint): void {
 
 function arm(b: Blueprint): void {
   const upper = chamfered(carve({ front: [[-0.34, -0.5], [0.42, -0.5], [0.48, -0.9], [0.4, -1.56], [-0.3, -1.56], [-0.4, -0.9]], side: [[-0.42, -0.5], [0.42, -0.5], [0.52, -0.9], [0.4, -1.56], [-0.4, -1.56], [-0.52, -0.9]] }, coal), 0.05);
-  b.armor("shoulder", plated(facing(facing(upper, [1, 0, 0], 0.09), [0, 0, 1], 0.09), 0.026), { mat: coal, name: "upper arm" });
+  upperArm(b, upper, coal, 0.09);
   const fore = chamfered(carve({ front: [[-0.42, -0.24], [0.5, -0.24], [0.74, -0.7], [0.56, -1.92], [-0.36, -1.92], [-0.52, -0.9]], side: [[-0.6, -0.2], [0.36, -0.34], [0.62, -0.8], [0.46, -1.92], [-0.46, -1.92], [-0.7, -0.8]], top: [[-0.52, 0.4], [0.06, 0.64], [0.76, 0.16], [0.76, -0.16], [0.06, -0.72], [-0.52, -0.44]] }, wine), 0.045);
   const [outer, inner] = steps(fore, 0.05, through([1, 0, 0], [0.02, 0, 0])), [cuff, bracer] = steps(outer!, 0.05, flat(-0.82, -0.3));
   b.armor("elbow", add(plated(cuff!, 0.026), plated(facing(facing(bracer!, [0.6, 0, 0.8], 0.08, 0.04, 0.8, 0.16), [0.6, 0, -0.8], 0.08, 0.04, 0.8, 0.16), 0.026), plated(dye(inner!, all, coal), 0.026), core(fore, 0.09), honed([[0.62, 0.5, 0], [1.08, -0.6, 0], [0.82, -2.16, 0]], [-0.38, 0, 0], [0, 0, 0.22])), { mat: wine, name: "forearm" });
@@ -174,7 +175,7 @@ function shin(b: Blueprint): void {
   b.armor("knee", add(plated(facing(facing(crest, [0.5, 0.4, 0.75], 0.07, 0.04, 0.8, 0.12), [-0.5, 0.4, 0.75], 0.07, 0.04, 0.8, 0.12), 0.028), plated(facing(facing(face, [0.6, 0, 0.8], 0.1, 0.045, 0.85, 0.3), [-0.6, 0, 0.8], 0.09, 0.045, 0.85, 0.25), 0.03), plated(dye(shave(hem!, [0, 0, -1, -0.04]), all, coal), 0.03), core(crest, 0.08)), { mat: wine, name: "greave" });
   b.armor("knee", honed([[0.02, 1.16, 0.62], [0.02, -0.24, 1.5], [0.04, -1.8, 1.24], [0.05, -3.46, 0.66]], [0, 0, -0.44], [0.24, 0, 0]), { mat: keen, name: "shin edge" });
   const calf = chamfered(carve({ top: [[-0.6, 0], [0.82, 0], [0.8, -0.4], [0.44, -0.94], [-0.36, -0.94], [-0.6, -0.5]], side: [[-0.6, -0.5], [0, -0.7], [0, -3.3], [-0.36, -3.36], [-0.84, -2.2], [-0.96, -1.2]], front: [[-0.5, -0.5], [0.6, -0.5], [0.82, -1.1], [0.72, -2.2], [0.42, -3.36], [-0.34, -3.36], [-0.54, -2.2], [-0.6, -0.9]] }, coal), 0.05);
-  b.armor("knee", plated(facing(facing(calf, [0.8, 0, -0.6], 0.1, 0.045, 0.85, 0.3), [0, 0, -1], 0.12, 0.05, 0.85, 0.3), 0.03), { mat: coal, name: "calf" });
+  calfPlates(b, calf, coal, 0.03);
   const pod = chamfered(carve({ front: twin([[0.3, -1.3], [0.42, -1.8], [0.36, -2.8]]), side: [[-0.5, -1.3], [-0.86, -1.3], [-1.3, -1.9], [-1.34, -2.6], [-1.16, -2.9], [-0.5, -2.7]] }, wine), 0.04);
   b.armor("knee", plated(facing(pod, [0, 0.1, -1], 0.08, 0.04, 0.8, 0.12), 0.024), { mat: wine, name: "calf jet" });
   burner(b, "knee", [0.042, -3.213, -1.124], [0, -0.88, -0.48], 0.283, "leg");

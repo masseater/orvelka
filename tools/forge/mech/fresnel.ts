@@ -1,11 +1,12 @@
-import { burner, cage, core, inset, jet, lit, mid, nuts, plates, slit, twin, vent } from "../armour.ts";
-import { type Cage, carve, chamfered, cleave, dent, dye, toward, shave, plated, seat, swollen, tag, through } from "../cage.ts";
+import { burner, burners, cage, core, inset, jet, lit, mid, nuts, plates, slit, twin, vent } from "../armour.ts";
+import { type Cage, carve, chamfered, cleave, dent, dye, plated, seat, shave, swollen, tag, through, toward } from "../cage.ts";
 import { Blueprint } from "../blueprint.ts";
+import { handle, skirtPin, triggerGuard } from "../limbs.ts";
 import { flanks, hinge, skeleton } from "../skeleton.ts";
 import { HARD, KIND, M, hand, hose } from "../kit.ts";
 import { lie } from "../joinery.ts";
 import { held } from "../turnery.ts";
-import { type Solid, type V3, add, around, box, cyl, fine, lathe, limb, move, paint, poly, scale, spin, sym, tube, turn } from "../sdf.ts";
+import { type Solid, type V3, add, around, box, cyl, fine, lathe, limb, move, paint, poly, scale, spin, sym, turn } from "../sdf.ts";
 
 const { main, second, accent, frame, rubber, eye, trim, glass, gun, extra: warm } = M;
 
@@ -96,7 +97,7 @@ function skirts(b: Blueprint): void {
   b.armor("skirtS", add(plated(dent(dent(topBox, [1, 0, 0], inset(0.12, 0.05)), [0, 0.45, -0.9], { w: 0.1, deep: 0.12, ink: gun }), 0.035), plated(dye(lowBox, () => true, second), 0.03), core(house, 0.16), lit([0.07, 0.4], topBox, [1, 0, 0], 0.1, 0.05, -0.02), nuts(lowBox, [1, 0, 0], 0.13)), { mat: main, name: "binder", marks: [tag(topBox, [1, 0, 0], "tri/w", 0.2, -0.42, 0.2)] });
   b.frame("skirtS", add(jet(topBox, [0, 0.45, -0.9], 0.15, 0, -0.24), jet(topBox, [0, 0.45, -0.9], 0.15, 0, 0.18)), { h: 0.018, name: "verniers" });
   b.armor("skirtS", add(plated(dent(root1, [1, 0.1, 0], inset(0.12, 0.035)), 0.02), plated(foil, 0.02), plated(dye(main1, () => true, main), 0.02), core(blade, 0.05), nuts(foil, [1, 0, 0], 0.22, 0.04)), { mat: second, name: "blade", marks: [tag(foil, [1, 0, 0], "text/b/NO STEP", 0.62, -0.1, -0.86)] });
-  b.frame("skirtS", paint(move(cyl(0.16, -0.5, 0.5, "z", 0.02), 0.1, 0.06, 0), gun), { name: "hinge" });
+  skirtPin(b, 0.16, 0.5, 0.1, 0.06);
 
   const tail = chamfered(carve({
     front: [[0.08, 0.22], [0.66, 0.22], [1.02, -1.4], [0.96, -4.0], [0.72, -5.0], [0.56, -5.0], [0.12, -1.4]],
@@ -148,7 +149,7 @@ function back(b: Blueprint): void {
   const pod = chamfered(carve({ front: [[0.46, 1.9], [1.04, 1.9], [1.42, 1.0], [1.3, 0.02], [0.5, 0.02], [0.34, 1.0]], side: [[-0.8, 1.9], [-1.1, 1.9], [-1.6, 0.8, 0.2], [-1.6, 0.02], [-0.8, 0.02]] }, main, [0.84, 0, 0]), 0.07);
   const [skirt, cowl] = cleave(pod, through([0, 1, -0.2], [0.8, 0.5, -1.3]), 0.05);
   b.armor("chest", sym(add(plated(dent(cowl, [0, 0.5, -0.8], inset(0.1, 0.05)), 0.035), plated(dye(skirt, () => true, second), 0.03), core(pod))), { mat: main, name: "pods", marks: [1, -1].map((k) => ({ ...tag(skirt, [0, 0, -1], "hazard/y/5", 0.46), at: [0.86 * k, 0.24, -1.6] as V3 })) });
-  for (const k of [1, -1]) burner(b, "chest", [0.93 * k, -0.42, -1.56], [0.12 * k, -0.86, -0.5], 0.42, "back", second);
+  burners(b, "chest", [0.93, -0.42, -1.56], [0.12, -0.86, -0.5], 0.42, "back", second);
   b.frame("chest", add(
     plated(mid(frame, [[0.22, 2.75, -1.0], [0.26, 2.2, -1.1], [0.2, 2.7, -1.75], [0.24, 2.3, -1.75]], 0.04), 0.03),
     sym(hose([[0.5, 2.2, -1.2], [0.72, 2.5, -1.5], [0.5, 2.62, -1.72]], 0.08)),
@@ -361,8 +362,8 @@ function rifle(b: Blueprint): void {
   const scope = chamfered(carve({ side: [[-0.3, 0.66], [-0.24, 0.94], [0.6, 1.0], [0.74, 0.7], [0.6, 0.62]], front: [[-0.02, 1.0], [0.2, 0.96], [0.26, 0.8], [0.2, 0.62], [-0.06, 0.62], [-0.1, 0.82]] }, gun), 0.03);
   b.frame("gun", grip(add(
     plated(scope, 0.02), paint(move(cyl(0.1, 0.62, 0.72, "z", 0.01), 0.08, 0.82, 0), eye),
-    plated(chamfered(carve({ side: [[-0.26, -0.3], [0.18, -0.3], [0.06, -0.98], [-0.3, -0.98]], front: twin([[0.13, -0.3], [0.13, -0.98]]) }, rubber), 0.04), 0.02),
-    paint(tube([[0, -0.34, 0.5], [0, -0.62, 0.46], [0, -0.66, 0.2], [0, -0.6, 0.06]], 0.035), trim),
+    handle([[-0.26, -0.3], [0.18, -0.3], [0.06, -0.98], [-0.3, -0.98]], 0.13),
+    triggerGuard([[0, -0.34, 0.5], [0, -0.62, 0.46], [0, -0.66, 0.2], [0, -0.6, 0.06]]),
     plated(chamfered(carve({ side: [[0.66, -0.38], [1.4, -0.38], [1.24, -1.0], [0.62, -1.08]], front: twin([[0.16, -0.38], [0.16, -1.08]]) }, gun), 0.04), 0.02),
   )), { h: 0.018, name: "grip and scope" });
   const butt = chamfered(carve({ side: [[-2.9, 0.34], [-1.7, 0.3], [-1.3, 0.1], [-1.34, -0.1], [-2.74, -0.72], [-3.0, -0.62]], front: twin([[0.12, 0.34], [0.2, 0.1], [0.2, -0.5], [0.1, -0.72]]) }, main), 0.04);

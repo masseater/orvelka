@@ -1,6 +1,6 @@
-import { along, burner, core, inset, lit, nuts, plates, twin, vent } from "../armour.ts";
+import { along, burner, burners, core, inset, lit, nuts, plates, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
-import { type Cage, carve, chamfered, cleave, dent, dye, toward, shave, plated, tag, through } from "../cage.ts";
+import { type Cage, carve, chamfered, cleave, dent, dye, plated, shave, tag, through, toward } from "../cage.ts";
 import { tracer, wrapped } from "../joinery.ts";
 import { HARD, M, hand } from "../kit.ts";
 import type { Plane } from "../mesh.ts";
@@ -166,7 +166,7 @@ function back(b: Blueprint): void {
   const pod = chamfered(carve({ front: [[0.34, 1.16], [0.66, 1.24], [1.16, 0.7], [1.02, -0.26], [0.28, -0.26], [0.16, 0.5]], side: [[-0.6, 1.24], [-0.86, 1.24], [-1.66, 0.34], [-1.74, -0.26], [-0.66, -0.26]] }, blue, [0.62, 0, 0]), 0.055);
   const [skirt, cowl] = cleave(pod, through([0, 1, -0.5], [0.6, 0.1, -1.4]), 0.05);
   b.armor("chest", sym(add(plated(dent(cowl, [0, 0.66, -0.74], { w: 0.1, deep: 0.1, ink: gun }), 0.028), plated(dye(skirt, () => true, main), 0.026), core(pod, 0.13), vent([0.2, 0.34, 4, frame], cowl, [0, 0.66, -0.74], 0, 0, -0.1))), { mat: blue, name: "pods" });
-  for (const k of [1, -1]) burner(b, "chest", [0.576 * k, -0.558, -1.841], [0, -0.765, -0.644], 0.344, "back", scarlet);
+  burners(b, "chest", [0.576, -0.558, -1.841], [0, -0.765, -0.644], 0.344, "back", scarlet);
 }
 
 function wings(b: Blueprint): void {

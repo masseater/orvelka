@@ -4,6 +4,7 @@ import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dye, plated, shave, swollen, tag, through } from "../cage.ts";
 import { tracer } from "../joinery.ts";
 import { HARD, M, aim, bell, hand, hose } from "../kit.ts";
+import { sternPlates } from "../limbs.ts";
 import { type Solid, type V3, add, around, cyl, move, paint, scale, sym } from "../sdf.ts";
 import { hinge, skeleton } from "../skeleton.ts";
 import { turnZ } from "../turnery.ts";
@@ -202,8 +203,7 @@ function hips(b: Blueprint): void {
   b.armor("skirtF", add(plated(facing(front, [0.2, 0, 1], 0.12, 0.045, 0.8, 0.2), 0.026)), { mat: black, name: "front plate" });
   hinge(b, "skirtF", 0.36, 0, 0.1);
   const stern = chamfered(carve({ front: twin([[0.5, 0.2], [0.78, -0.3], [0.5, -1.7], [0.24, -2]]), side: [[0.12, 0.2], [-0.12, 0.2], [-0.52, -0.6], [-0.4, -2], [-0.14, -2], [0.1, -0.6]] }, black), 0.045);
-  b.armor("skirtB", add(...cleave(stern, [1, 0, 0, 0], 0.12).map((q) => plated(facing(q, [0, 0.2, -1], 0.1, 0.04, 0.8, 0.14), 0.026)), core(stern, 0.12)), { mat: black, name: "stern plate" });
-  hinge(b, "skirtB", 0.42, 0.04, 0.1);
+  sternPlates(b, stern, 0.12, black);
 }
 
 function thigh(b: Blueprint): void {

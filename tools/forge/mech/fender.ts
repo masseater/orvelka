@@ -1,11 +1,12 @@
-import { type Cut, all, along, burner, core, facing, flat, inlay, inset, nuts, steps, twin, vent } from "../armour.ts";
+import { type Cut, all, along, burner, burners, core, facing, flat, inlay, inset, nuts, steps, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, dent, dye, plated, ribbed3, shave, swollen, tag, through, toward } from "../cage.ts";
 import { HARD, M, hand } from "../kit.ts";
+import { flatRump, skirtPin } from "../limbs.ts";
 import { type Solid, type V2, type V3, add, cyl, move, paint, scale, sym, turn } from "../sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "../skeleton.ts";
 
-const { main, second: coal, accent: tyre, frame, eye, trim: silver, white, gun } = M;
+const { main, second: coal, accent: tyre, frame, eye, trim: silver, white } = M;
 
 export const FENDER = {
   ...HARD,
@@ -90,14 +91,14 @@ function hips(b: Blueprint): void {
   b.armor("pelvis", sym(plated(facing(halved(apron), [0.3, 0, 1], 0.1, 0.045, 0.85, 0.2), 0.028)), { mat: coal, name: "apron" });
   abdomen(b, chamfered(carve({ front: twin([[0.84, 0.72], [1, 0.42], [0.84, 0.06], [0.66, -0.08]]), side: [[-0.3, 0.72], [0.66, 0.72], [0.98, 0.42], [0.82, -0.08], [-0.3, -0.08]] }, coal), 0.05), coal);
   const rump = chamfered(carve({ front: twin([[0.7, 0.5], [1, 0.1], [0.8, -0.6], [0.4, -0.86]]), side: [[-0.4, 0.5], [-0.9, 0.46], [-1.16, 0.04], [-1, -0.6], [-0.66, -0.86], [-0.4, -0.86]] }, coal), 0.05);
-  b.armor("pelvis", plated(facing(rump, [0, 0.2, -1], 0.1, 0.04, 0.9, 0.4), 0.028), { mat: coal, name: "rump" });
+  flatRump(b, rump, coal);
 }
 
 function skirts(b: Blueprint): void {
   mount(b, "skirtF", "front", { rows: [[-0.24, 0.46], [0.5, 0.64], [1.5, 0.24]], pitch: 0.46, cuts: [[0.92, 0.6]], inks: [tyre, main], rim: 0.09 }, { dir: [0.16, -0.98, 0.1], face: [0.16, 0.1, 1], at: [0.08, 0.02, 0.16] });
   hinge(b, "skirtF", 0.36, -0.1, 0.12);
   mount(b, "skirtS", "side", { rows: [[-0.4, 0.66], [0.5, 1.04], [1.9, 0.34]], pitch: 0.56, cuts: [[1.2, 0.6, true]], inks: [coal, main] }, { dir: [0.14, -0.99, 0], face: [0.99, 0.14, 0], at: [0.32, 0.12, 0] });
-  b.frame("skirtS", paint(move(cyl(0.16, -0.5, 0.5, "z", 0.02), 0.06, 0.05, 0), gun), { name: "hinge" });
+  skirtPin(b, 0.16, 0.5);
   mount(b, "skirtB", "stern", { rows: [[-0.3, 0.8], [0.6, 1.1], [1.9, 0.34]], pitch: 0.42, cuts: [[1.16, 0.5, true]], inks: [coal, main] }, { dir: [0, -0.95, -0.3], face: [0, 0.3, -0.95], at: [0, 0.1, -0.16] });
   hinge(b, "skirtB", 0.7, 0.06, 0.12);
 }
@@ -130,7 +131,7 @@ function back(b: Blueprint): void {
   const [lid, rest] = steps(spine, 0.06, flat(1.5));
   b.armor("chest", add(plated(facing(facing(lid!, [0, 0.2, -1], 0.09, 0.045, 0.8, 0.2), [0, 0.8, -0.5], 0.08, 0.04, 0.8, 0.16), 0.028), plated(dye(rest!, all, coal), 0.028), core(spine, 0.09)), { mat: main, name: "spine", marks: [tag(lid!, [0, 0.1, -1], "num/k/09", 0.44)] });
   for (const k of [1, -1]) mount(b, "chest", "thrust slab", { rows: [[-1.5, 0.46], [-0.8, 0.8], [1, 0.9], [2.1, 0.64]], pitch: 0.72, cuts: [[1.24, -0.5, true], [0.9, -0.5]], inks: [coal, tyre, main] }, { dir: [0.28 * k, -0.94, -0.14], face: [0.3 * k, 0.02, -0.95], at: [1.16 * k, 1.5, -1.74] });
-  for (const k of [1, -1]) burner(b, "chest", [1.8 * k, -0.86, -2.36], [0.2 * k, -0.86, -0.46], 0.46, "back");
+  burners(b, "chest", [1.8, -0.86, -2.36], [0.2, -0.86, -0.46], 0.46, "back");
 }
 
 function helm(b: Blueprint): void {

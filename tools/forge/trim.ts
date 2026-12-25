@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { cross, sub } from "../../src/mech/vec.ts";
 import type { Skin } from "./finish.ts";
 import { type Detail, type Dist, type Mesh, bare, prune, samples, swell } from "./mesh.ts";
 import { type Solid, type V3, add, bits, compile } from "./sdf.ts";
@@ -17,8 +18,7 @@ function flush(m: Mesh, dist: Dist): number {
       const v = m.idx[t * 3 + k]! * 3;
       return [m.pos[v]!, m.pos[v + 1]!, m.pos[v + 2]!];
     }) as [V3, V3, V3];
-    const ux = p[1][0] - p[0][0], uy = p[1][1] - p[0][1], uz = p[1][2] - p[0][2], vx = p[2][0] - p[0][0], vy = p[2][1] - p[0][1], vz = p[2][2] - p[0][2];
-    const x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx;
+    const [x, y, z] = cross(sub(p[1], p[0]), sub(p[2], p[0]));
     const l = Math.sqrt(x * x + y * y + z * z);
     if (l < 1e-9) continue;
     const spots = l > 0.06 ? samples(m, t, 0.3).slice(3) : [[(p[0][0] + p[1][0] + p[2][0]) / 3, (p[0][1] + p[1][1] + p[2][1]) / 3, (p[0][2] + p[1][2] + p[2][2]) / 3] as V3];

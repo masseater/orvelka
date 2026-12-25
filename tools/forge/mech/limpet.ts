@@ -1,5 +1,5 @@
 import { cross, unit } from "../../../src/mech/vec.ts";
-import { all, along, burner, carried, core, inset, lit, nuts, twin, vent } from "../armour.ts";
+import { all, along, burner, burners, carried, core, inset, lit, nuts, twin, vent } from "../armour.ts";
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, ribbed3, shave, tag, through, toward } from "../cage.ts";
 import { tracer } from "../joinery.ts";
@@ -152,7 +152,7 @@ function back(b: Blueprint): void {
     plated(dent(cowl, [0, 0.66, -0.74], { w: 0.09, deep: 0.08, ink: gun }), 0.026), plated(dye(skirt, all, main), 0.026), core(pod, 0.1), vent([0.2, 0.3, 4, frame], cowl, [0, 0.66, -0.74], 0, 0, -0.08),
   )), { mat: main, name: "pack" });
   b.frame("chest", add(sym(lit([0.05, 0.22], high, [0, 0.1, -1], 0, 0, -0.03)), sym(move(hub(0.34, 0.2, { mat: frame, cap: trim, n: 6 }), 0.42, 0.523, -0.697)), paint(move(cyl(0.2, -0.5, 0.5, "x", 0.02), 0, 0.523, -0.697), gun)), { name: "trunnion" });
-  for (const k of [1, -1]) burner(b, "chest", [0.6 * k, -0.76, -1.6], [0, -0.878, -0.479], 0.34, "back");
+  burners(b, "chest", [0.6, -0.76, -1.6], [0, -0.878, -0.479], 0.34, "back");
 }
 
 const ringOf = (at: number, k: number, x: number, t: number): { at: number; p: V2[] } => ({ at, p: [[x - k, -0.02], [x - k * 0.58, t], [x + k * 0.58, t], [x + k, -0.02], [x + k * 0.84, -t * 0.7], [x - k * 0.84, -t * 0.7]] });
