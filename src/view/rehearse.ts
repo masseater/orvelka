@@ -1,5 +1,5 @@
 import { type CanvasTarget, type DirectionalLight, type Group, InstancedMesh, type Light, type Mesh, type Object3D, type WebGPURenderer } from "three/webgpu";
-import { drawAhead, finishDraws } from "./ahead.ts";
+import { drawAhead, finishDraws, sketch } from "./ahead.ts";
 import type { ViewPipeline } from "./pipeline.ts";
 import { RANKS, Sight } from "./rig.ts";
 
@@ -10,7 +10,9 @@ export interface Angle {
 
 const GLIMPSE = 3;
 
-function bare<T>(scene: Object3D, run: () => T): T {
+const idle = (o: Object3D): o is InstancedMesh => o instanceof InstancedMesh && !o.count;
+
+function bare<T>(scene: Object3D, run: () => T, shown: (o: Object3D, hidden: boolean) => boolean = () => true): T {
   const undo: (() => void)[] = [];
   const open = (o: Object3D, under: boolean): void => {
     if ((o as Light).isLight) return;
@@ -18,11 +20,15 @@ function bare<T>(scene: Object3D, run: () => T): T {
     undo.push(() => Object.assign(o, { visible, frustumCulled }));
     o.visible = true;
     o.frustumCulled = false;
-    let hidden = under || !visible;
-    if (o instanceof InstancedMesh && !o.count) {
-      hidden = true;
+    const hidden = under || !visible || idle(o);
+    if (idle(o)) {
       undo.push(() => (o.count = 0));
       o.count = 1;
+    }
+    if (!shown(o, hidden)) {
+      const { mask } = o.layers;
+      undo.push(() => (o.layers.mask = mask));
+      o.layers.mask = 0;
     }
     const { geometry } = o as Partial<Mesh>;
     if (hidden && geometry) {
@@ -44,8 +50,10 @@ function parade(scene: Object3D, look: () => void): void {
   for (const o of scene.children) {
     const { visible, frustumCulled } = o;
     const sight = o.children.find((c): c is Sight => c instanceof Sight && c.autoUpdate);
-    if (sight) sights.push(sight);
-    else if (!("geometry" in o) && !(o as Group).isGroup) continue;
+    if (sight) {
+      sights.push(sight);
+      undo.push(sight.hold());
+    } else if (!("geometry" in o) && !(o as Group).isGroup) continue;
     undo.push(() => Object.assign(o, { visible, frustumCulled }));
     Object.assign(o, { visible: !!sight, frustumCulled: false });
   }
@@ -58,8 +66,52 @@ function parade(scene: Object3D, look: () => void): void {
     for (const s of sights) s.pin(rank);
     look();
   }
-  for (const s of sights) s.autoUpdate = true;
   for (const f of undo.reverse()) f();
+}
+
+function unseen(o: Object3D, under = false): Mesh[] {
+  const hidden = under || !o.visible || idle(o);
+  return [...(hidden && "geometry" in o ? [o as Mesh] : []), ...o.children.flatMap((c) => unseen(c, hidden))];
+}
+
+const nextFrame = (): Promise<unknown> => new Promise(requestAnimationFrame);
+
+function relight(scene: Object3D): void {
+  for (const { shadow } of scene.children as DirectionalLight[]) if (shadow) shadow.needsUpdate = true;
+}
+
+async function drained(renderer: WebGPURenderer): Promise<void> {
+  const { device, gl } = renderer.backend as { device?: GPUDevice; gl?: WebGL2RenderingContext };
+  gl?.finish();
+  await device?.queue.onSubmittedWorkDone();
+}
+
+export async function reveal(renderer: WebGPURenderer, scene: Object3D, pipe: ViewPipeline): Promise<void> {
+  drawAhead(renderer, () => {
+    relight(scene);
+    bare(scene, () => pipe.render(), (_, hidden) => !hidden);
+  });
+  await finishDraws(renderer);
+  await drained(renderer);
+}
+
+export async function stock(renderer: WebGPURenderer, scene: Object3D, pipe: ViewPipeline, live: () => boolean): Promise<boolean> {
+  const kinds = [...Map.groupBy(unseen(scene), (o) => o.material).values()];
+  const steps = [() => pipe.warm(), ...kinds.map((kind) => () => bare(scene, () => pipe.glance(), (o) => kind.includes(o as Mesh)))];
+  const waits: Promise<unknown>[] = [];
+  for (const step of steps) {
+    await nextFrame();
+    if (!live()) return false;
+    waits.push(sketch(renderer, step));
+    renderer.updateFrame();
+  }
+  await Promise.all(waits);
+  await nextFrame();
+  if (!live()) return false;
+  bare(scene, () => pipe.glance());
+  parade(scene, () => pipe.glance());
+  renderer.updateFrame();
+  return true;
 }
 
 export async function prepare(scene: Object3D, pipes: readonly ViewPipeline[]): Promise<void> {
@@ -68,7 +120,7 @@ export async function prepare(scene: Object3D, pipes: readonly ViewPipeline[]): 
 
 export async function rehearse(renderer: WebGPURenderer, scene: Object3D, angles: readonly Angle[]): Promise<void> {
   drawAhead(renderer, () => {
-    for (const { shadow } of scene.children as DirectionalLight[]) if (shadow) shadow.needsUpdate = true;
+    relight(scene);
     bare(scene, () => angles.forEach(({ target, pipe }) => {
       if (target) renderer.setCanvasTarget(target);
       pipe.warm();
@@ -76,7 +128,5 @@ export async function rehearse(renderer: WebGPURenderer, scene: Object3D, angles
   });
   await finishDraws(renderer);
   parade(scene, () => angles[0]!.pipe.glance());
-  const { device, gl } = renderer.backend as { device?: GPUDevice; gl?: WebGL2RenderingContext };
-  gl?.finish();
-  await device?.queue.onSubmittedWorkDone();
+  await drained(renderer);
 }

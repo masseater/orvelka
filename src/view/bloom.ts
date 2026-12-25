@@ -1,12 +1,15 @@
 import { type ComputeNode, HalfFloatType, Node, type NodeFrame, NodeUpdateType, StorageTexture, type TextureNode, Vector2 } from "three/webgpu";
-import { Fn, globalId, luminance, smoothstep, storageTexture, texture, textureSize, textureStore, vec2, vec4 } from "three/tsl";
-import { type F2, type F3, type F4, f2, f3 } from "./node.ts";
+import { Fn, Loop, globalId, int, luminance, smoothstep, storageTexture, texture, textureSize, textureStore, uniform, uniformArray, vec2, vec4 } from "three/tsl";
+import { type F2, type F3, type F4, f1, f2, f3 } from "./node.ts";
 
 const REACH = [6, 10, 14, 18, 22] as const;
+const PAIRS = Math.max(...REACH) / 2;
 const SHARE = [1, 0.8, 0.6, 0.4, 0.2] as const;
 const MIRROR = 1.2;
 const EASE = 0.01;
 const TILE = 8;
+const ACROSS = new Vector2(1, 0);
+const DOWN = new Vector2(0, 1);
 
 interface Step {
   to: StorageTexture;
@@ -16,16 +19,21 @@ interface Step {
 
 const read = (from: TextureNode, at: F2): F3 => f3((from.sample(at) as unknown as { level(n: number): F4 }).level(0).xyz);
 
-function smear(from: TextureNode, at: F2, along: F2, reach: number): F3 {
+function smear(from: TextureNode, at: F2, px: F2, along: Vector2, reach: number): F3 {
   const sigma = reach / 3;
   const heft = (i: number): number => (i < reach ? (0.39894 * Math.exp((-0.5 * i * i) / (sigma * sigma))) / sigma : 0);
-  let sum = read(from, at).mul(heft(0));
-  for (let i = 1; i < reach; i += 2) {
-    const both = heft(i) + heft(i + 1);
-    const off = along.mul(i + heft(i + 1) / both);
-    sum = sum.add(read(from, f2(at.add(off))).add(read(from, f2(at.sub(off)))).mul(both));
-  }
-  return f3(sum);
+  const pairs = uniformArray<"vec2">(Array.from({ length: PAIRS }, (_, k) => {
+    const [near, both] = [2 * k + 1, heft(2 * k + 1) + heft(2 * k + 2)];
+    return both ? new Vector2(near + heft(near + 1) / both, both) : new Vector2();
+  }), "vec2");
+  const step = f2(px.mul(uniform(along)).toVar());
+  const sum = f3(read(from, at).mul(uniform(heft(0))).toVar());
+  Loop({ start: int(0), end: uniform(reach / 2, "int") }, ({ i }) => {
+    const pair = f2(pairs.element(i).toVar());
+    const off = f2(step.mul(pair.x).toVar());
+    (sum as unknown as { addAssign(n: F3): void }).addAssign(f3(read(from, f2(at.add(off))).add(read(from, f2(at.sub(off)))).mul(f1(pair.y))));
+  });
+  return sum;
 }
 
 export class Bloom extends Node<"vec4"> {
@@ -44,8 +52,8 @@ export class Bloom extends Node<"vec4"> {
     });
     const levels = REACH.map((reach, i) => {
       const from = last;
-      const flat = this.lay(i + 1, (at, px) => smear(from, at, f2(vec2(px.x, 0)), reach));
-      return (last = this.lay(i + 1, (at, px) => smear(flat, at, f2(vec2(0, px.y)), reach)));
+      const flat = this.lay(i + 1, (at, px) => smear(from, at, px, ACROSS, reach));
+      return (last = this.lay(i + 1, (at, px) => smear(flat, at, px, DOWN, reach)));
     });
     this.seen = this.lay(1, (at) => levels.map((from, i) => {
       const share = SHARE[i]!;

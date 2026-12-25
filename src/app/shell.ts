@@ -635,7 +635,7 @@ export class Shell implements App {
 
   private pace(gap: number, work: number, mute: boolean): void {
     const { match, menu, room, fits } = this;
-    const fit = mute || this.loading || this.probe || this.endless || this.save.settings.scale ? null : !match ? room && fits.room : menu.spec ? null : fits.battle;
+    const fit = mute || this.loading || this.probe || this.endless || this.save.settings.scale ? null : !match ? (room?.stocked ? fits.room : null) : menu.spec ? null : fits.battle;
     if (fit !== this.fit) {
       this.fit = fit;
       fit?.rest();

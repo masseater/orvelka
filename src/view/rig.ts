@@ -55,6 +55,14 @@ export class Sight extends LOD {
     this.swap();
   }
 
+  hold(): () => void {
+    const { rank } = this;
+    return () => {
+      this.pin(rank);
+      this.autoUpdate = true;
+    };
+  }
+
   override update(camera: Camera): void {
     const e = camera.matrixWorld.elements, m = this.mesh.matrixWorld.elements;
     const scale = density(camera) / Math.max(1, Math.hypot(e[12]! - m[12]!, e[13]! - m[13]! - 9, e[14]! - m[14]!));

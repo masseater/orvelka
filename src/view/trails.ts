@@ -34,7 +34,7 @@ class Weave {
     this.index.setUsage(DynamicDrawUsage);
     this.geometry.setIndex(this.index);
     this.mesh = new Mesh(this.geometry, shining());
-    this.mesh.frustumCulled = false;
+    this.mesh.visible = this.mesh.frustumCulled = false;
     this.mesh.renderOrder = order;
   }
 

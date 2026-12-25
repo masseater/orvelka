@@ -2,9 +2,13 @@ import type { WebGPURenderer } from "three/webgpu";
 
 type Waits = Promise<void>[];
 
+interface Reckoning {
+  computeProgram: object;
+}
+
 interface Backend {
   createRenderPipeline: (this: Backend, drawn: unknown, waits: Waits | null) => void;
-  createComputePipeline: (this: Backend, pipeline: unknown, bindings: unknown, waits: Waits | null) => void;
+  createComputePipeline: (this: Backend, pipeline: Reckoning, bindings: unknown, waits: Waits | null) => void;
   compute: (this: Backend, group: unknown, node: unknown, bindings: unknown, pipeline: object, size: unknown) => void;
   get(pipeline: object): { pipeline?: unknown };
 }
@@ -16,12 +20,21 @@ interface Load {
 }
 
 const loads = new WeakMap<WebGPURenderer, Load>();
+const firsts = new WeakMap<object, Promise<object>>();
 
 function withoutWaiting<T>(backend: Backend, waits: Waits, draw: () => T): T {
   const { createRenderPipeline, createComputePipeline, compute } = backend;
   const patient: Omit<Backend, "get"> = {
     createRenderPipeline: (drawn, to) => createRenderPipeline.call(backend, drawn, to ?? waits),
-    createComputePipeline: (pipeline, bindings, to) => createComputePipeline.call(backend, pipeline, bindings, to ?? waits),
+    createComputePipeline(pipeline, bindings, to) {
+      const { computeProgram } = pipeline;
+      const first = firsts.get(computeProgram);
+      if (first) return void (to ?? waits).push(first.then((same) => void Object.assign(backend.get(pipeline), same)));
+      const own: Waits = [];
+      createComputePipeline.call(backend, pipeline, bindings, own);
+      firsts.set(computeProgram, Promise.all(own).then(() => ({ ...backend.get(pipeline) })));
+      (to ?? waits).push(...own);
+    },
     compute(group, node, bindings, pipeline, size) {
       if (backend.get(pipeline).pipeline) compute.call(backend, group, node, bindings, pipeline, size);
     },
@@ -32,6 +45,12 @@ function withoutWaiting<T>(backend: Backend, waits: Waits, draw: () => T): T {
   } finally {
     for (const k of Object.keys(patient)) Reflect.deleteProperty(backend, k);
   }
+}
+
+export function sketch(renderer: WebGPURenderer, draw: () => void): Promise<unknown> {
+  const waits: Waits = [];
+  withoutWaiting(renderer.backend as unknown as Backend, waits, draw);
+  return Promise.all(waits);
 }
 
 export function drawAhead<T>(renderer: WebGPURenderer, draw: (drawn: T | null) => T, sweep?: () => void): T {

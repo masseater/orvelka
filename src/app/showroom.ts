@@ -8,7 +8,7 @@ import { type Arena, createArena } from "../view/arena.ts";
 import { Effects } from "../view/effects.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "../view/pipeline.ts";
 import { plumes } from "../view/plume.ts";
-import { prepare, rehearse } from "../view/rehearse.ts";
+import { prepare, reveal, stock } from "../view/rehearse.ts";
 import { release } from "../view/release.ts";
 import { LOOKS } from "../view/stagebuild.ts";
 import type { Fit } from "./fit.ts";
@@ -36,6 +36,7 @@ interface Place {
   effects: Effects;
   quality: Quality;
   pipe: ViewPipeline;
+  stocked: boolean;
 }
 
 interface Model {
@@ -93,6 +94,10 @@ export class Showroom {
     return this.model?.machine ?? null;
   }
 
+  get stocked(): boolean {
+    return !!this.place?.stocked;
+  }
+
   stand(stage: number): void {
     this.ask({ stage });
   }
@@ -136,7 +141,7 @@ export class Showroom {
     const spot = SPOTS[stage.id]!;
     const arena = createArena(this.renderer, stage, 2048);
     arena.tighten(spot.x, spot.z, 34);
-    return { index, home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z), spot, arena, effects: new Effects(arena, LOOKS[stage.id]!), quality, pipe: createPipeline(this.renderer, arena.scene, this.camera, quality) };
+    return { index, home: new Vector3(spot.x, groundAt(stage, spot.x, spot.z, 200), spot.z), spot, arena, effects: new Effects(arena, LOOKS[stage.id]!), quality, pipe: createPipeline(this.renderer, arena.scene, this.camera, quality), stocked: false };
   }
 
   private async move(): Promise<void> {
@@ -150,11 +155,17 @@ export class Showroom {
       const place = (this.place = this.raise(stage));
       this.put(machine === null ? null : this.pose(machine));
       this.fill(innerWidth, innerHeight);
-      await rehearse(this.renderer, place.arena.scene, [{ target: null, pipe: place.pipe }]);
+      await reveal(this.renderer, place.arena.scene, place.pipe);
       this.drop();
       void plumes(this.renderer);
+      this.stock(place);
     }
     this.light(true);
+  }
+
+  private stock(place: Place): void {
+    const { arena, pipe } = place;
+    stock(this.renderer, arena.scene, pipe, () => !this.closed && this.place === place && place.pipe === pipe).then((full) => (place.stocked ||= full), (e: unknown) => console.warn(e));
   }
 
   private async swap(): Promise<void> {
@@ -164,7 +175,7 @@ export class Showroom {
     if (next) {
       const { mesh } = next.actor.rig;
       scene.add(mesh);
-      const work = pipe.prepare();
+      const work = prepare(mesh, [pipe]);
       scene.remove(mesh);
       await work;
     }
@@ -179,6 +190,7 @@ export class Showroom {
     await prepare(place.arena.scene, [pipe]);
     place.pipe.dispose();
     Object.assign(place, { quality, pipe });
+    if (!place.stocked) this.stock(place);
   }
 
   private pose(machine: number): Model {
@@ -261,7 +273,7 @@ export class Showroom {
       this.camera.setViewOffset(w, h, -w * shift, h * rise, w, h);
       this.camera.updateProjectionMatrix();
     }
-    const { index, home, spot, effects, pipe } = this.place;
+    const { index, home, spot, effects, pipe, stocked } = this.place;
     const { model } = this;
     const gap = Math.min(80, this.last ? now - this.last : 16);
     this.last = now;
@@ -273,10 +285,10 @@ export class Showroom {
       const { world, actor } = model;
       this.clock++;
       const beat = this.clock % 420;
-      const pad = beat === 170 ? packPad({ x: 0, y: 0, btn: BTN.shot }) : NEUTRAL;
+      const pad = beat === 170 && stocked ? packPad({ x: 0, y: 0, btn: BTN.shot }) : NEUTRAL;
       stepWorld(world, [pad, NEUTRAL, NEUTRAL, NEUTRAL]);
       actor.tick(world, world.fighters[0]!);
-      effects.tick(world, [actor]);
+      if (stocked) effects.tick(world, [actor]);
     }
     const alpha = this.bank / (1000 / 60);
     const f = model?.world.fighters[0];
@@ -288,7 +300,7 @@ export class Showroom {
     this.camera.position.copy(at);
     this.camera.lookAt(new Vector3(x, y + 9.4, z));
     this.camera.updateMatrixWorld(true);
-    if (model) effects.frame(model.world, [model.actor], alpha, this.camera.position);
+    if (model && stocked) effects.frame(model.world, [model.actor], alpha, this.camera.position);
     pipe.hurt.value = 0;
     pipe.render();
   }

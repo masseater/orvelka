@@ -970,7 +970,7 @@ const scenes: Scenes<Opened> = {
         await t.press("Escape");
         await t.choose("やめてメニューへ");
         await t.arrive("メニュー");
-        await t.shown();
+        await t.until(() => window.orvelka.shell.room?.stocked);
         held.push(await page.evaluate(() => window.gpuHeld?.() ?? [0, 0]));
       }
       must(held[1]![0] === held[2]![0] && Math.abs(held[1]![1] - held[2]![1]) < 8, `${kind}の試合のたびに GPU の持ち物が増える ${JSON.stringify(held)}`);
@@ -1004,6 +1004,7 @@ const scenes: Scenes<Opened> = {
       await t.press("ArrowRight");
       await move(0);
       await move(1);
+      await t.until(() => window.orvelka.shell.room?.stocked);
       await page.evaluate(() => window.orvelka.drive(2));
       held.push(await page.evaluate(() => window.gpuHeld?.() ?? [0, 0]));
     }
