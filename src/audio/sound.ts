@@ -158,6 +158,7 @@ const boundOf = (f: Fighter): number => {
 };
 
 export class Sound {
+  private made: AudioContext | null = null;
   private ctx: AudioContext | null = null;
   readonly music = new Music();
   private desk = new Bank(["cues"]);
@@ -217,12 +218,14 @@ export class Sound {
     return Promise.all([this.desk.opened, this.bank.opened]);
   }
 
+  prepare(): AudioContext {
+    return (this.made ??= new AudioContext({ latencyHint: "interactive", sampleRate: RATE }));
+  }
+
   start(): void {
-    if (this.ctx) {
-      if (this.ctx.state !== "running") void this.ctx.resume();
-      return;
-    }
-    const c = new AudioContext({ latencyHint: "interactive", sampleRate: RATE });
+    const c = this.prepare();
+    if (c.state !== "running") void c.resume();
+    if (this.ctx) return;
     this.ctx = c;
     const limiter = c.createDynamicsCompressor();
     limiter.threshold.value = -4;

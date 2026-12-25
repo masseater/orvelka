@@ -461,6 +461,7 @@ export class Shell implements App {
     this.clear();
     const room = (this.room ??= new Showroom(this.renderer, this.save, this.fits.room, this.scene, this.stage));
     void room.ready.finally(() => match?.dispose());
+    setTimeout(() => this.sound.prepare());
     this.show(this.own);
     this.sound.music.play("menu");
     return room;
