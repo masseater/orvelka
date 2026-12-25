@@ -1,3 +1,4 @@
+import type { Opening } from "#/camera/index.ts";
 import { Hud } from "#/hud/index.ts";
 import { NEUTRAL, ST, bySlot, createWorld, groundAt, spec, stepWorld } from "#/sim/index.ts";
 import { parse } from "#/trials/index.ts";
@@ -21,7 +22,7 @@ export async function cue(q: URLSearchParams): Promise<void> {
   const born = performance.now();
   const view = battleView(renderer, q, w, {
     slots,
-    craft: { opening: kind === "end" ? null : (kind as "full" | "brief"), ends: true },
+    craft: { opening: kind === "end" ? null : (kind as Opening), ends: true },
   });
   const made = Math.round(performance.now() - born);
   const album = new Album(renderer, cw, ch, cols, Math.ceil(times.length / cols));

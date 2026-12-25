@@ -1,3 +1,4 @@
+import type { Opening } from "#/camera/index.ts";
 import type { DeviceId } from "#/controls/index.ts";
 import type { Load } from "#/frames/index.ts";
 import type { Row } from "#/menu/index.ts";
@@ -34,5 +35,6 @@ export interface MatchConfig {
   names?: Record<number, string>;
   live?: Live;
   brief?: boolean;
+  opening?: Opening;
   load?: Load;
 }

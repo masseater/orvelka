@@ -12,8 +12,9 @@ import {
   trace,
   type Text,
 } from "#/lettering/index.ts";
+import { nameOf } from "#/names.ts";
 import type { Move } from "#/sparring/index.ts";
-import { CARDS, derived, type MachineSpec, type MoveCard } from "#/tuning/index.ts";
+import { CARDS, derived, machineIndex, type MachineSpec, type MoveCard } from "#/tuning/index.ts";
 import { spell, words } from "#/words.ts";
 import type { Clip } from "./edit.ts";
 import type { Cut } from "./script.ts";
@@ -101,21 +102,22 @@ export function chip(b: Brush, text: string, y: number, t: number): void {
 
 export function nameplate(
   b: Brush,
-  { kana, cost }: MachineSpec,
+  { id, cost }: MachineSpec,
   y: number,
   t: number,
   right = false,
 ): void {
   const { tall, size, foot } = HEADLINE;
+  const name = nameOf(machineIndex(id));
   const price = b.figureLong(String(cost), 74) + 56;
-  const long = price + b.sayLong(kana, size) + 96;
+  const long = price + b.sayLong(name, size) + 96;
   const away = (1 - entered(t)) * (long + LEFT + BLEED);
   const x = right ? WIDE - long + away : LEFT - 28 - away;
   const [from, to] = right ? [x, WIDE + BLEED] : [x - LEFT - BLEED, x + long];
   b.slab(from, y, to - from, tall, SOLID);
   b.slab(from, y, x + price - from, tall, SALT);
   b.figure(String(cost), x + 28, y + foot + 2, 74, INK);
-  b.say(kana, x + price + 44, y + foot, size, SALT, { lean: true });
+  b.say(name, x + price + 44, y + foot, size, SALT, { lean: true });
 }
 
 interface Chip {

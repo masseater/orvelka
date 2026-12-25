@@ -18,18 +18,31 @@ import { fileOf } from "#/files.ts";
 import { Brush, fatal } from "#/lettering/index.ts";
 import { saveOf } from "#/save/index.ts";
 import { createRenderer, dice } from "#/stage/index.ts";
+import type { Crew } from "./bout.ts";
 import { HERO } from "./campaigns.ts";
+import { Debut } from "./debut.ts";
 import { Porch } from "./porch.ts";
-import { Scene, type Crew } from "./scene.ts";
+import { Roster } from "./roster.ts";
+import { Scene } from "./scene.ts";
 import { Signs } from "./signs.ts";
 import { Stick } from "./stick.ts";
-import { musicFrom, storyboard, type Cut, type Tempo } from "./story.ts";
+import {
+  arrange,
+  beatOf,
+  musicFrom,
+  storyboard,
+  type Cut,
+  type Passage,
+  type Score,
+  type Tempo,
+} from "./story.ts";
 import type { Take } from "./take.ts";
 
 const TUNE = "saltpan";
 const FANFARE = 1.4;
 const HUSH = 0.12;
 const TAIL = 2;
+const SEAM = 0.012;
 const MASTER = 40e6;
 const FRIENDS = { 0: "アナタ", 1: "トモダチ", 2: "トモダチ", 3: "トモダチ" };
 const STICK = { x: 1398, y: 562 };
@@ -41,7 +54,7 @@ declare global {
   }
 }
 
-type Scores = Record<string, { mark: number; start: number; bar: number }>;
+type Scores = Record<string, Score & { mark: number }>;
 
 class Projector {
   readonly picture = document.createElement("canvas");
@@ -51,11 +64,13 @@ class Projector {
   private readonly crew: Crew;
   private readonly takes: Record<string, Take>;
   private readonly size: number;
-  private scene: Scene | Porch | null = null;
+  private readonly beat: number;
+  private scene: Scene | Debut | Roster | Porch | null = null;
   private stick = new Stick();
 
-  constructor(crew: Crew, takes: Record<string, Take>, size: number) {
+  constructor(crew: Crew, takes: Record<string, Take>, size: number, beat: number) {
     this.crew = crew;
+    this.beat = beat;
     this.takes = takes;
     this.size = size;
     Object.assign(this.picture, { width: innerWidth, height: innerHeight });
@@ -64,25 +79,24 @@ class Projector {
     this.brush = new Brush(this.pen);
   }
 
-  async enter({ role, act, from, go, near, signs }: Cut): Promise<void> {
+  async enter({ role, act, from, go, near }: Cut): Promise<void> {
     const { crew } = this;
     crew.sound.quiet();
     this.scene?.close();
     this.stick = new Stick();
-    this.scene =
-      act === "card"
-        ? await Porch.open(crew.renderer, crew.save, HERO)
-        : await Scene.open(crew, {
-            take: this.takes[role]!,
-            act,
-            from,
-            go,
-            near,
-            duel: role === "strike",
-            order: signs.reduce((n, s) => (s.kind === "machine" ? s.order : n), 0),
-            pair: role === "pair",
-            names: role === "rescue" ? FRIENDS : null,
-          });
+    if (act === "card") this.scene = await Porch.open(crew.renderer, crew.save, HERO);
+    else if (act === "roster") this.scene = await Roster.open(crew, this.beat);
+    else if (act === "debut") this.scene = await Debut.open(crew, role);
+    else
+      this.scene = await Scene.open(crew, {
+        take: this.takes[role]!,
+        act,
+        from,
+        go,
+        near,
+        pair: role === "pair",
+        names: role === "rescue" ? FRIENDS : null,
+      });
   }
 
   step(cut: Cut, k: number, drawn: boolean): void {
@@ -112,20 +126,34 @@ async function score(cuts: readonly Cut[], scores: Scores, tempo: Tempo): Promis
   const finale = cuts.find((c) => c.act === "finale")!;
   const verdict = (finale.at + finale.frames) / FPS - tempo.chord;
   const last = cuts.at(-1)!;
-  return render((last.at + last.frames) / FPS, (c) => {
-    for (const [tape, name, at, level] of [
-      [tune!, TUNE, musicFrom(tempo) / FPS, 1],
-      [win!, "win", verdict, FANFARE],
-    ] as const) {
+  const whole = (last.at + last.frames) / FPS;
+  const [song, fanfare] = [scores[TUNE]!, scores["win"]!];
+  return render(whole, (c) => {
+    const duck = c.createGain();
+    duck.connect(c.destination);
+    duck.gain.setTargetAtTime(HUSH, verdict - VERDICT / FPS, 0.012);
+    const spin = (
+      tape: AudioBuffer,
+      mark: number,
+      { from, at, until }: Passage,
+      out: AudioNode,
+    ) => {
       const src = play(c, tape);
-      const gain = c.createGain();
-      gain.gain.value = level;
-      src.connect(gain).connect(c.destination);
-      src.start(at, slip(tape, scores[name]!.mark) + scores[name]!.start);
-      if (name !== TUNE) continue;
-      gain.gain.setTargetAtTime(HUSH, verdict - VERDICT / FPS, 0.012);
-      src.stop(verdict);
-    }
+      const fade = c.createGain();
+      fade.gain.setValueAtTime(0, at - SEAM);
+      fade.gain.linearRampToValueAtTime(1, at + SEAM);
+      fade.gain.setValueAtTime(1, until - SEAM);
+      fade.gain.linearRampToValueAtTime(0, until + SEAM);
+      src.connect(fade).connect(out);
+      src.start(at - SEAM, from + slip(tape, mark) - SEAM);
+      src.stop(until + SEAM);
+    };
+    for (const passage of arrange(song, musicFrom(tempo) / FPS, verdict))
+      spin(tune!, song.mark, passage, duck);
+    const loud = c.createGain();
+    loud.gain.value = FANFARE;
+    loud.connect(c.destination);
+    spin(win!, fanfare.mark, { from: fanfare.start, at: verdict, until: whole }, loud);
   });
 }
 
@@ -149,7 +177,7 @@ async function shoot(): Promise<void> {
   const sound = new Sound();
   const [renderer] = await Promise.all([createRenderer(false, q.has("gl")), sound.opened]);
   renderer.frameAutoUpdate = false;
-  const projector = new Projector({ renderer, sound, save }, takes, size);
+  const projector = new Projector({ renderer, sound, save }, takes, size, beatOf(tempo));
   show(projector.picture);
   const last = cuts.at(-1)!;
   const whole = last.at + last.frames;

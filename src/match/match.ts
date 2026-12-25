@@ -150,7 +150,9 @@ export class Match {
       views.map((slot, i) => ({ slot, target: targets[i]! })),
       cfg.mode === "bench" ? "high" : save.settings.quality,
       {
-        opening: !staged ? null : cfg.brief || cfg.mode === "replay" ? "brief" : "full",
+        opening: staged
+          ? (cfg.opening ?? (cfg.brief || cfg.mode === "replay" ? "brief" : "full"))
+          : null,
         ends: staged,
         fixed: !!cfg.live,
       },
