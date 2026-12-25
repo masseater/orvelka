@@ -1,0 +1,1 @@
+export{t as film}from"./film-DJnMJer5.js";
