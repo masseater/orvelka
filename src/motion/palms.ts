@@ -19,9 +19,9 @@ export class Palms {
     this.kit = kit;
   }
 
-  tick(plan: Plan, jumped: boolean): void {
+  tick(pressed: Plan["palm"], jumped: boolean): void {
     for (const m of BOTH) {
-      const { k, ...at } = plan.palm?.[m] ?? { k: 0 };
+      const { k, ...at } = pressed?.[m] ?? { k: 0 };
       const palm = this.palm[m];
       Object.assign(palm, { k: jumped ? k : palm.k + clamp(k - palm.k, -0.2, 0.25) }, at);
     }

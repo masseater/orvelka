@@ -2,12 +2,13 @@ import { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { share, type MechModel } from "#/mech/index.ts";
 import { BURST_TINT, mix, type Actor } from "#/motion/index.ts";
-import { lin, type V } from "#/render/index.ts";
+import { TEAM, lin, type V } from "#/render/index.ts";
 import { ST, spec, type Fighter } from "#/sim/index.ts";
 import { MACHINES, SYSTEM, type JetForm } from "#/tuning/index.ts";
 import { gain } from "#/vec.ts";
 import { charging, pace, sliding } from "./fighters.ts";
 import type { Kit } from "./kit.ts";
+import { asideOf, sidesNow } from "./tones.ts";
 
 export const flareOf = (f: Fighter): number => {
   const { stateFrame } = f;
@@ -31,9 +32,15 @@ export const flareOf = (f: Fighter): number => {
 export const brawn = (f: Fighter): number =>
   f.state === ST.rise ? clamp(1.5 - 0.5 * f.vy, 0.9, 1.3) : 1;
 
-const TONES = MACHINES.map((m) => lin(m.jet.tone));
+const kept = new Map<number, readonly V[]>();
+export const tones = (): readonly V[] => {
+  const { shot } = TEAM[0];
+  const made = kept.get(shot) ?? MACHINES.map((m) => asideOf(lin(m.jet.tone), sidesNow()));
+  kept.set(shot, made);
+  return made;
+};
 export const tintOf = (f: Fighter): V =>
-  f.burstLeft > 0 ? BURST_TINT[f.burstType]! : TONES[f.machine]!;
+  f.burstLeft > 0 ? BURST_TINT[f.burstType]! : tones()[f.machine]!;
 export const heated = (tint: V, k: number, white: number): V => [
   (tint[0] + (1 - tint[0]) * white) * k,
   (tint[1] + (1 - tint[1]) * white) * k,

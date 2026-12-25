@@ -1,5 +1,5 @@
 import { clamp } from "#/math.ts";
-import type { Actor } from "#/motion/index.ts";
+import { edgeOf, type Actor } from "#/motion/index.ts";
 import { lin, type V } from "#/render/index.ts";
 import {
   armored,
@@ -16,8 +16,9 @@ import {
 import { CARDS, bladed, isMelee } from "#/tuning/index.ts";
 import { gain } from "#/vec.ts";
 import { bite } from "./bite.ts";
+import { gash, type Bruise } from "./gash.ts";
 import { GLOW } from "./glows.ts";
-import { ASH, BEHIND, SPARK, type Kit } from "./kit.ts";
+import { BEHIND, SPARK, type Kit } from "./kit.ts";
 import { PAINT } from "./ruin.ts";
 import { skim } from "./skim.ts";
 
@@ -30,6 +31,12 @@ export const BOULDER = 4;
 const pierced = (f: Fighter): boolean => ["through", "over"].includes(stageOf(f)?.path?.way ?? "");
 
 const GLANCE = 0.35;
+
+const NICKERS: ReadonlySet<string> = new Set(["fid", "semaphore"]);
+const bruiseOf = (id: string, stage: number): Bruise => {
+  const edge = edgeOf(id, stage) ?? "slash";
+  return edge === "slash" && NICKERS.has(id.split(".")[0]!) ? "nick" : edge;
+};
 
 const HEAVE = 1.7;
 
@@ -83,70 +90,37 @@ export function hurt(kit: Kit, w: World, e: SimEvent, actors: readonly Actor[]):
     (melee ? 240 : 200) * Math.min(1, k) ** 0.6,
     5,
   );
-  kit.glows.add(GLOW.star, {
-    at,
-    size: (melee ? 7.4 : 3) * Math.min(1, k) ** 0.7,
-    color: [7, 5.7, 3.6],
-    life: 3,
-    hold: melee ? 0.3 : 0.7,
-    front: melee ? 16 : 7,
-  });
-  kit.sparks(at, Math.round((melee ? 16 : 12) * k), melee ? 2.2 : 1.6, {
-    life: 22,
-    size: 0.15,
-    floor,
-  });
-  if (heavy) clinch(kit, at, k, floor, might >= GRAND);
-  if (melee && by) {
-    const cut = cutOf(striker, nx, nz);
-    const [cx, cy, cz] = cut;
-    const n = Math.hypot(cx, cy, cz) || 1;
-    kit.glows.add(GLOW.orb, {
+  const bruise = melee ? bruiseOf(e.s, by?.meleeStage ?? 0) : undefined;
+  if (!bruise) {
+    kit.glows.add(GLOW.star, {
       at,
-      size: 8 * Math.min(1, k) ** 0.8,
-      color: [1.6, 0.55, 0.11],
-      alpha: 0.75,
-      life: 5,
-      hold: 0.45,
-      front: -BEHIND,
+      size: 3 * Math.min(1, k) ** 0.7,
+      color: [7, 5.7, 3.6],
+      life: 3,
+      hold: 0.7,
+      front: 7,
     });
-    kit.glows.add(GLOW.streak, {
-      at: [at[0] + (cx / n) * 9 * k, at[1] + (cy / n) * 9 * k, at[2] + (cz / n) * 9 * k],
-      vel: [(cx / n) * 0.9 * k, (cy / n) * 0.9 * k, (cz / n) * 0.9 * k],
-      size: 0.75 * k,
-      color: [9, 8, 6],
-      life: 7,
-      drag: 0.8,
-      stretch: 11,
-    });
-    kit.sparks(at, Math.round(18 * k), 2.9, {
-      way: [cx / n, cy / n + 0.12, cz / n],
-      spread: 0.36,
-      size: 0.2,
-      life: 24,
-      stretch: 3.4,
-      floor,
-    });
-    kit.debris(at, k > 0.9 ? 6 : 4, 0.85, floor, {
-      ...(paint ? { paint } : {}),
-      size: 0.55,
-      hot: 1,
-      way: [(cx / n) * 0.9, 0.8, (cz / n) * 0.9],
-      smoky: k > 1 ? 1 : 0,
-    });
-    kit.puffs(at, 2, {
+    kit.sparks(at, Math.round(12 * k), 1.6, { life: 22, size: 0.15, floor });
+  }
+  if (heavy && (!bruise || bruise === "bash")) clinch(kit, at, k, floor, might >= GRAND);
+  if (bruise && by) {
+    const cut = cutOf(striker, nx, nz);
+    const n = Math.hypot(...cut) || 1;
+    gash(kit, bruise, {
       stage,
-      size: 2.2 * k,
-      speed: 0.2,
-      alpha: 0.45,
-      life: 26,
-      tint: ASH,
-      up: 0.06,
+      at,
+      cut: [cut[0] / n, cut[1] / n, cut[2] / n],
+      way: [nx, 0, nz],
+      k,
+      floor,
+      heavy,
+      low: !!f && f.y - floor < 9,
+      paint,
     });
     if (f && k > 0.95 && f.y - floor < 9)
       kit.skirt([f.x, floor, f.z], 14 * k, { stage, tall: 2.7 * k, alpha: 0.6, life: 34 });
   } else {
-    bite(kit, shot?.look ?? "beam", {
+    bite(kit, e.s, shot?.look ?? "beam", {
       stage,
       at,
       way: [nx, 0, nz],

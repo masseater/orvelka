@@ -1,9 +1,11 @@
 import { clamp } from "#/math.ts";
+import { roundOf } from "#/mech/index.ts";
 import type { V } from "#/render/index.ts";
 import { bySlot, groundAt, heartOf, weigh, type SimEvent, type World } from "#/sim/index.ts";
 import { CARDS, isMelee, type Look, type Stage } from "#/tuning/index.ts";
 import { GLOW } from "./glows.ts";
 import { ASH, BEHIND, EMBER, RUST, SOOT, type Kit } from "./kit.ts";
+import { CHALK, FRONT, GLINT, REST, along, line, spokes } from "./lines.ts";
 import { BOOK } from "./plume.ts";
 import { frameOf } from "./torrent.ts";
 
@@ -18,33 +20,8 @@ interface Wound {
 }
 type Bite = (kit: Kit, o: Wound) => void;
 
-const REST: V = [0, 0, 0];
-const FRONT = 5;
-const GLINT: V = [5.2, 4.9, 4.3];
-const CHALK: V = [1.7, 1.6, 1.42];
 const SOLID = 0.6;
 const DROPLET: V = [2.3, 2.35, 2.3];
-
-const along = (p: V, d: V, k: number): V => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
-const spokes = (kit: Kit, way: V, n: number, wild = 0.35): V[] => {
-  const [side, up] = frameOf(way);
-  const from = kit.r(Math.PI);
-  return Array.from({ length: n }, (_, i) => {
-    const a = from + ((i + kit.r(wild)) / n) * Math.PI * 2;
-    return along(along(REST, side, Math.cos(a)), up, Math.sin(a));
-  });
-};
-const line = (kit: Kit, at: V, tail: V, size: number, color: V, life: number, front = 0): void =>
-  kit.glows.add(GLOW.streak, {
-    at,
-    vel: along(REST, tail, -0.005),
-    size,
-    color,
-    life,
-    stretch: 100,
-    hold: 0.9,
-    front,
-  });
 
 const claim: Bite = (kit, { at, k, team }) =>
   kit.glows.add(GLOW.hoop, {
@@ -278,10 +255,13 @@ const BITES: Partial<Record<Look, Bite>> = {
 const spreadOf = (k: number): number =>
   k < 1 ? 0.4 + 0.95 * clamp((k - 0.5) / 0.4, 0, 1) ** 1.4 : 1.35 + 1.1 * (k - 1);
 
-export function bite(kit: Kit, look: Look, o: Wound): void {
+const biteOf = (source: string, look: Look): Bite =>
+  roundOf(source, look) === "weight" ? batter : (BITES[look] ?? scorch);
+
+export function bite(kit: Kit, source: string, look: Look, o: Wound): void {
   const heft = { ...o, k: spreadOf(o.k) };
   claim(kit, heft);
-  (BITES[look] ?? scorch)(kit, heft);
+  biteOf(source, look)(kit, heft);
 }
 
 const GRAND = 112;
@@ -322,7 +302,7 @@ export function engulf(kit: Kit, w: World, e: SimEvent): void {
     });
     const floor = groundAt(w.stage, f.x, f.z, f.y + 3);
     const wound = { stage: w.stage, at, way, k: GIANT, floor, team: by.team };
-    (BITES[shot?.look ?? "beam"] ?? scorch)(kit, wound);
+    biteOf(e.s, shot?.look ?? "beam")(kit, wound);
   }
   for (const out of spokes(kit, way, Math.round(wide * 0.6)))
     kit.glows.add(GLOW.streak, {

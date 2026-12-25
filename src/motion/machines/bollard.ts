@@ -1,12 +1,18 @@
 import { REFILL, arms, lean, type Act } from "#/motion/action-kit.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
 import { FIST, lunge, on, twist, wide, type Strike } from "#/motion/melee-kit.ts";
-import { armL, armR, feet, legs } from "#/motion/pose.ts";
+import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
 import { SKI, scenes } from "#/motion/scenes.ts";
 import { FISTS, FLEX, at, both } from "#/motion/show-kit.ts";
 
+const stowed = (lean: number): Part => ({ aimP: 1.6 + lean, pack: 1 });
 const MORTAR: Act = {
-  ready: { ...lean(0.6), headX: -0.3, ...arms([-0.75, 0.35, -0.6], [-0.75, 0.35, -0.6]), pack: 1 },
+  ready: {
+    ...lean(0.6),
+    ...stowed(0.6),
+    headX: -0.3,
+    ...arms([-0.75, 0.35, -0.6], [-0.75, 0.35, -0.6]),
+  },
   kick: 2,
   legs: "kneel",
 };
@@ -162,8 +168,12 @@ export const bollard: MachineMotion = {
       jab: "cannonL",
     },
     sub: {
-      ready: { ...lean(-0.35, 0.6), ...arms([0.5, 0.7, -1.0], [-1.45, 0.9, -0.5]), pack: 1 },
-      fire: { ...lean(0.2, -0.3), ...arms([-0.2, 0.8, -0.7], [0.4, 0.8, -0.7]), pack: 1 },
+      ready: {
+        ...lean(-0.35, 0.6),
+        ...stowed(-0.35),
+        ...arms([0.5, 0.7, -1.0], [-1.45, 0.9, -0.5]),
+      },
+      fire: { ...lean(0.2, -0.3), ...stowed(0.2), ...arms([-0.2, 0.8, -0.7], [0.4, 0.8, -0.7]) },
       kick: 1.2,
       legs: "wide",
     },
@@ -190,44 +200,50 @@ export const bollard: MachineMotion = {
     spmelee: {
       ready: {
         ...lean(-0.45),
+        ...stowed(-0.45),
         ...arms([-2.5, 0.35, -0.7], [-2.5, 0.35, -0.7]),
         rg: 1.2,
         lg: 1.2,
-        pack: 1,
       },
       fire: {
         ...lean(0.85),
+        ...stowed(0.4),
         headX: -0.5,
         ...arms([-0.95, 0.2, -0.1], [-0.95, 0.2, -0.1]),
         rg: 1.2,
         lg: 1.2,
-        pack: 1,
       },
       legs: "brace",
     },
     "spmelee.back": {
       ready: {
         ...lean(0.75),
+        ...stowed(0.4),
         headX: -0.45,
         ...arms([-0.45, 0.45, -0.35], [-0.45, 0.45, -0.35]),
         rg: -0.1,
         lg: -0.1,
         py: -0.9,
-        pack: 1,
       },
       fire: {
         ...lean(-0.3),
+        ...stowed(-0.3),
         headX: -0.1,
         ...arms([-2.45, 0.45, -0.25], [-2.45, 0.45, -0.25]),
         rg: -0.1,
         lg: -0.1,
         py: 0.6,
-        pack: 1,
       },
       legs: "wide",
     },
     cs: {
       ready: { ...lean(0.3), headX: -0.1, ...arms([-0.6, 0.42, -0.85], [-0.6, 0.42, -0.85]) },
+      fire: {
+        ...lean(-0.4),
+        headX: 0.05,
+        aimP: 0.85,
+        ...arms([-0.15, 0.85, -0.6], [-0.15, 0.85, -0.6]),
+      },
       aim: "body",
       kick: 3,
       legs: "brace",
@@ -244,12 +260,9 @@ export const bollard: MachineMotion = {
   refills: {
     main: [
       [0, {}],
-      [
-        8,
-        { ...lean(-0.3), py: 0.3, ...arms([-2.55, 0.5, -1.35], [-2.55, 0.5, -1.35]), aimP: 0.85 },
-      ],
-      [14, { ...lean(-0.42), ...arms([-2.3, 0.75, -1.8], [-2.3, 0.75, -1.8]), aimP: 0.95 }],
-      [28, { ...lean(-0.38), ...arms([-2.35, 0.72, -1.75], [-2.35, 0.72, -1.75]), aimP: 0.92 }],
+      [8, { ...lean(-0.3), py: 0.3, ...arms([-2.55, 0.5, -1.35], [-2.55, 0.5, -1.35]), aimP: 0.7 }],
+      [14, { ...lean(-0.42), ...arms([-2.3, 0.75, -1.8], [-2.3, 0.75, -1.8]), aimP: 0.7 }],
+      [28, { ...lean(-0.38), ...arms([-2.35, 0.72, -1.75], [-2.35, 0.72, -1.75]), aimP: 0.7 }],
       [
         33,
         { ...lean(0.42), py: -1.4, ...arms([-1.35, 0.42, -0.5], [-1.35, 0.42, -0.5]), aimP: -0.1 },

@@ -247,10 +247,11 @@ export const outrigger: MachineMotion = {
     },
     cs: {
       ready: { ...lean(0.02), headX: 0 },
-      fire: { ...lean(-0.1), headX: -0.05, pz: -0.5 },
+      fire: { ...lean(-0.3), headX: -0.05, pz: -1.2 },
       aim: "both",
       bend: 0.75,
       kick: 2.6,
+      climb: 0.8,
       legs: "brace",
     },
     super: {

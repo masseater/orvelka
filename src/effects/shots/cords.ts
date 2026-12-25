@@ -100,11 +100,11 @@ export const tow: Sign = {
       LINE.bead,
       0.2,
       path,
-      () => Math.max(0.5 * big, floor * 0.72) * (1 + 0.35 * bright),
+      () => Math.max(0.6 * big, floor * 1.05) * (1 + 0.35 * bright),
       (u) => left(f, u) ** 0.5 * (0.72 + 0.28 * bright),
       (u) => -(0.3 + 0.7 * bright) * u,
     );
-    const size = Math.max(0.62 * big, floor * 0.95) * (1 + 0.4 * bright);
+    const size = Math.max(0.8 * big, floor * 1.45) * (1 + 0.3 * bright);
     kit.strokes.head(
       HEAD.stone,
       p,
@@ -124,7 +124,7 @@ export const lead: Sign = {
     const { kit, t, p, floor, path, fade } = f;
     const bright = shine(f);
     const big = t.spec.radius / 0.8;
-    const wide = Math.max(0.4 * big, floor * 0.6) * (1 + 0.55 * bright);
+    const wide = Math.max(0.5 * big, floor * 0.9) * (1 + 0.45 * bright);
     tail(
       f,
       LINE.ray,
@@ -134,7 +134,7 @@ export const lead: Sign = {
       (u) => left(f, u) ** 0.6 * (0.6 + 0.4 * bright),
       (u) => -(0.25 + 0.75 * bright) * u,
     );
-    const size = Math.max(0.55 * big, floor * 0.8) * (1 + 0.45 * bright);
+    const size = Math.max(0.7 * big, floor * 1.25) * (1 + 0.35 * bright);
     kit.strokes.head(
       HEAD.shell,
       p,
