@@ -23,6 +23,7 @@ export interface Act {
   spin?: number;
   flip?: number;
   roll?: number;
+  cant?: number;
   slip?: number;
   jab?: string;
   pump?: number;
@@ -425,6 +426,10 @@ export const ACTS: Record<string, Act> = {
   "skipjack.spshot": {
     ready: { ...lean(0.25, -1.25, 0.2), headX: -0.15, headY: 0.4, py: -2.7, ...arms([0.95, 0.95, -0.25], [-1.2, 0.55, -0.5]), rg: 0.9, sail: 0.8, sailUp: 0.4 },
     fire: { ...lean(0.6, 1.3, 0.1), pitch: 0.24, headX: -0.5, headY: -0.45, py: -2.9, ...arms([-1.2, 0.18, -0.06, 0.3], [0.9, 0.95, -0.4]), rg: -0.3, sail: 1.1, sailUp: 0.2 }, legs: "charge", whirl: [1, 2, 18],
+  },
+  "skipjack.spshot.side": {
+    ready: { ...lean(-0.12, 0, 0.1), headX: -0.1, rx: 0.35, rz: 1.15, re: -0.35, rg: -0.2, sail: 1.25, sailUp: 0.35, sailBack: 0.5 },
+    aim: "L", lead: -0.5, cuff: 0.2, kick: 0.5, legs: "leap", slip: 0.35, cant: 1.35, shake: 0.8,
   },
   "skipjack.spshot.back": {
     ready: { ...lean(-0.22), headX: 0, ...arms([-1.35, 0.75, -1.0], [-1.35, 0.75, -1.0]), rg: -0.1, lg: 0.2, py: 0.3, sail: 1.15, sailUp: 0.8 },

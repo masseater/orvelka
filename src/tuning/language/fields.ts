@@ -52,6 +52,7 @@ const bullet = {
   slow: opt(num, "触れた敵が遅くなるコマ数"),
   every: opt(Frame, "laser が当たる間隔、drone が子の弾を撃つ間隔(コマ)"),
   bend: opt(num, "撃つ間に、レバーで光線を曲げられる角度(度/コマ)"),
+  latch: opt(num, "当てた敵を照らし続けるために、光線が敵へ曲がる角度(度/コマ)"),
   mirror: flag("光線が地面で跳ね返る"),
   hops: opt(int, "地面で跳ねる回数"),
   hop: opt(num, "地面から跳ね上がる速さ(m/コマ)"),

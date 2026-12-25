@@ -52,7 +52,7 @@ const MUZZLES: Record<string, string[]> = {
   "limpet.main": ["gunR", "gunL"], "limpet.mouth": ["mouth"], "limpet.spshot": ["top"], "limpet.sub": ["packL", "packR"],
   "semaphore.main": ["gun"], "semaphore.spshot": ["palm"],
   "ballast.main": ["gunR", "gunL"], "ballast.sub": ["gunR", "gunL"], "ballast.fly.main": ["gunR", "gunL"],
-  "skipjack.main": ["lamp"], "skipjack.cs": ["lamp"], "skipjack.fly.main": ["lamp"],
+  "skipjack.main": ["lamp"], "skipjack.cs": ["lamp"], "skipjack.spshot.side": ["lamp"], "skipjack.fly.main": ["lamp"],
   "outrigger.main": ["gunR", "gunL"], "outrigger.sub": ["tubeR", "tubeL"], "outrigger.spshot.fore": ["gunR", "gunL"], "outrigger.cs": ["gunR", "gunL"], "outrigger.super": ["gunR", "gunL", "chest"], "outrigger.fly.main": ["gunR", "gunL"], "outrigger.fly.sub": ["tubeR", "tubeL"],
   "davit.main": ["clawR", "clawL"], "davit.sub": ["clawR", "clawL"], "davit.spshot": ["clawR", "clawL"], "davit.spshot.back": ["clawR"], "davit.cs": ["clawL", "clawR", "palmL", "palmR"], "davit.shot": ["clawR", "clawL"],
   "capstan.main": ["gun"], "capstan.cs": ["gun"], "capstan.super": ["gun"], "capstan.fly.main": ["gun"], "capstan.spshot": ["@grapple"],

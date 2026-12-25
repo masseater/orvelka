@@ -41,7 +41,7 @@ const paced = (legs: Bag): Bag => swapped(legs, ["veer", "turn"], (v: number) =>
 
 const AIM = ["at", "from", "away", "yaw", "pitch", "nose", "over", "place"] as const;
 const VOLLEY = ["n", "gap", "ways", "fan", "row", "twin", "swap", "step", "each", "last"] as const;
-const BULLETS = ["look", "kind", "dmg", "corr", "down", "hit", "pin", "speed", "home", "radius", "life", "blast", "flinch", "every", "pierce", "delay", "shots", "hp", "relay", "seek", "around", "park", "crawl", "grow", "bend", "mirror", "hops", "hop", "soar", "renew", "slow", "lure", "unblockable", "run", "tall", "cling", "until", "rope", "wary", "phases"] as const;
+const BULLETS = ["look", "kind", "dmg", "corr", "down", "hit", "pin", "speed", "home", "radius", "life", "blast", "flinch", "every", "pierce", "delay", "shots", "hp", "relay", "seek", "around", "park", "crawl", "grow", "bend", "latch", "mirror", "hops", "hop", "soar", "renew", "slow", "lure", "unblockable", "run", "tall", "cling", "until", "rope", "wary", "phases"] as const;
 export type AimKey = (typeof AIM)[number];
 export type VolleyKey = (typeof VOLLEY)[number];
 export type BulletKey = (typeof BULLETS)[number];
@@ -62,7 +62,7 @@ function bulletOf(m: Told, word: string, o: Bag, minor: boolean): ShotSpec {
   const [f] = pick(over((BULLET as Bag)[word], minor ? (EXTRA_BULLET as Bag)[word] : undefined, o["relay"] ? MUTE : undefined, o), SHOT);
   const { home, speed, child, leave, relay, phases } = f;
   return {
-    ...turned(f), home: home * DEG,
+    ...swapped(turned(f)!, ["latch"], (v: number) => v * DEG), home: home * DEG,
     ...(relay ? { relay: relay.map((k: string) => idOf(m.id, k)) } : {}), ...(child ? { child: roundOf(m, child) } : {}), ...(leave ? { leave: roundOf(m, leave) } : {}), ...(phases ? { phases: phased(phases, home, speed) } : {}),
   } as ShotSpec;
 }

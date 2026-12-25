@@ -88,8 +88,8 @@ test("決めポーズのカメラが、掲げた武器の先まで画面に入�
 });
 
 test("カメラが、機体を隠す物も、画面の隅へ入り込む手前の物も避ける", () => {
-  const s = clips.find((q) => q.kind === "combo")!;
-  const track = follow(s.cut!.bout, s.from, s.frames, [SIZE, SIZE, SIZE]);
+  const w = setting(cast, places[1]!, 60);
+  const track = Array.from({ length: 120 }, () => [HERO, FOE].map((slot) => ({ ...bySlot(w, slot)!, size: SIZE })));
   const pick = (solid: Obstacle) => choose(track, places[1]!, STAGES[0]!, solid, SUN, null, 0);
   const open = pick(bare);
   const half = Math.floor(track.length / 2);

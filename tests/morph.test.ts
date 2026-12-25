@@ -461,7 +461,7 @@ describe("地面で跳ね返る光と石", () => {
       r.w.stage = { ...r.w.stage, solids: [{ t: "box", tag: "block", x: 0, z: 0, hx: 200, hz: 5, y0: 0, y1: height, yaw: 0 }] };
       at(r).z = me;
       at(r, 2).z = -60;
-      r.play([ready(at(r), CARDS.get(id)!)], 160);
+      r.play([ready(at(r), CARDS.get(id)!).replace("5S", "6S")], 160);
       return r.log.some((e) => e.t === "hit" && e.s === id);
     };
     for (const id of ["skipjack.spshot", "skipjack.sub"]) for (const me of [35, 50, 65, 80, 95, 110]) {

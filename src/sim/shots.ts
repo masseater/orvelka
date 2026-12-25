@@ -4,7 +4,7 @@ import { atan2, clamp, cos, len2, len3, sin, turnTo, wrap } from "./math.ts";
 import { hurtAssist, hurtShot, launches, type Hit, type Pose } from "./hit.ts";
 import { flung, limp, limpOrLying } from "./rouse.ts";
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
-import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, heartOf, nextId, serial, spec } from "./state.ts";
+import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, heartOf, isReacting, nextId, serial, spec } from "./state.ts";
 
 const { drone: DRONE, mine: MINE, boomerang: BOOMERANG, skim: SKIM, pool: POOL, roll: WALL } = SYSTEM.shot;
 export const LASER_TICK = 3;
@@ -598,7 +598,7 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
   const t = bySlot(w, s.target);
   if (t && s.track) {
     const m = markOf(w, lures, s, t);
-    steer(s, m.x, s.spec.mirror ? 2 * surfaceAt(w.stage, m.x, m.z) - m.y : m.y, m.z, s.spec.home);
+    steer(s, m.x, s.spec.mirror ? 2 * surfaceAt(w.stage, m.x, m.z) - m.y : m.y, m.z, s.hits && isReacting(t) ? (s.spec.latch ?? s.spec.home) : s.spec.home);
   }
   if (s.spec.bend && o.input.x) {
     const flat = len2(s.vx, s.vz);
@@ -624,7 +624,10 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
   for (const v of w.fighters) {
     if (v.slot === s.owner) continue;
     const reach = s.spec.radius + BODY;
-    if (segToBody(s.x, s.y, s.z, near.x, near.y, near.z, v).d <= reach || (far && segToBody(s.px, s.py, s.pz, far.x, far.y, far.z, v).d <= reach)) hits.push(hitOf(w, s, v, v.x, v.y + heartOf(v), v.z));
+    if (segToBody(s.x, s.y, s.z, near.x, near.y, near.z, v).d <= reach || (far && segToBody(s.px, s.py, s.pz, far.x, far.y, far.z, v).d <= reach)) {
+      if (v.slot === s.target) s.hits++;
+      hits.push(hitOf(w, s, v, v.x, v.y + heartOf(v), v.z));
+    }
   }
 }
 

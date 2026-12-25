@@ -280,6 +280,33 @@ describe("銃の長さ", () => {
   });
 });
 
+describe("滑りながら撃つ技", () => {
+  const slid = (key: string, lean: "4" | "6" | "5", dist: number, foe = "5"): { r: Rig; hits: number; x: number; z: number } => {
+    const r = rig([id("skipjack"), null, id("halyard"), null], { dist, training: true });
+    const { x, z } = at(r, 0);
+    r.play([`5*8 ${lean}${press(key).at(-1)} ${lean}*90`, undefined, `5*8 ${foe}`]);
+    return { r, hits: hurt(r, 2).length, x: at(r, 0).x - x, z: at(r, 0).z - z };
+  };
+  test.each(["sub", "spShot.side"])("%s は、撃ちながらレバーの側へ滑る", (key) => {
+    const [right, left] = [slid(key, "6", 120), slid(key, "4", 120)];
+    expect(right.x).toBeGreaterThan(40);
+    expect(left.x).toBeCloseTo(-right.x, 0);
+  });
+  test("水切り石は、レバーを入れなければ相手へ近づきながら投げる", () => {
+    const { x, z, hits } = slid("sub", "5", 160);
+    expect([Math.abs(x) < 1, z < -40, hits]).toEqual([true, true, 3]);
+  });
+  test.each([40, 90, 140])("横転照射は、%fm で当てた相手を、滑り抜けても落とすまで照らし続ける", (dist) => {
+    const { r } = slid("spShot.side", "6", dist);
+    expect(at(r, 2).yellow).toBe(1);
+  });
+  test("横転照射は、滑るのと同じ側へ走る相手を捕らえ、逆へ走る相手は照らし続けられない", () => {
+    const dash = (way: string): number => slid("spShot.side", "6", 100, `${way}C ${way} ${way}C ${way}*120`).hits;
+    expect(dash("4")).toBeGreaterThan(5);
+    expect(dash("6")).toBeLessThan(2);
+  });
+});
+
 describe("置く技と曲げる技", () => {
   const F = id("fresnel");
   test("レンズは主射に合わせて撃ち、撃ち切ると消える", () => {

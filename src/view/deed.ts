@@ -448,6 +448,7 @@ function travel(p: Pose, A: Act, t: number, { from, to }: NonNullable<ActionDef[
   if (A.flip) p.tumble -= TAU * A.flip * u;
   if (A.roll) p.cart -= TAU * A.roll * (Math.sign(across) || 1) * u;
   if (A.spin) p.spin += TAU * A.spin * (Math.sign(across) || 1) * u;
+  if (A.cant) p.cart -= A.cant * (Math.sign(across) || 1) * k;
   if (A.flip || A.roll) p.py += 1.6 * Math.sin(u * Math.PI);
 }
 
@@ -528,7 +529,7 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   if (A.jab || a.glide) out.flap = 15;
   out.stiff = A.jab || a.glide ? 32 : 26;
   out.arms = clamp(310 / start, t < start || A.fire ? 27 : 24, 38);
-  if (!free) out.foot = g && !(A.flip || A.roll) ? (o.speed > 0.5 || (a.glide && t < a.glide.to) ? "ride" : "plant") : "free";
+  if (!free) out.foot = g && !(A.flip || A.roll || A.cant) ? (o.speed > 0.5 || (a.glide && t < a.glide.to) ? "ride" : "plant") : "free";
   if (A.point) {
     const y = clamp(o.aimY, -1.9, 1.9);
     const d = new Vector3(Math.sin(y) * Math.cos(o.aimP), Math.sin(o.aimP), Math.cos(y) * Math.cos(o.aimP));

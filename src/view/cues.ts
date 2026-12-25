@@ -192,6 +192,7 @@ const SHOTS: Record<string, Make> = {
   "ballast.fly.melee": wide({ dolly: 1.12 }),
   "skipjack.sub": wide({ dolly: 1.12 }),
   "skipjack.spshot": wide({ dolly: 1.1, rise: -5 }),
+  "skipjack.spshot.side": wide({ dolly: 1.14, rise: -4 }),
   "skipjack.spshot.back": wide({ dolly: 1.08 }),
   "skipjack.spmelee": wide({ dolly: 1.1 }),
   "skipjack.super": reveal({ dolly: 1.24, rise: -8 }),

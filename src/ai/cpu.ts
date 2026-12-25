@@ -763,11 +763,11 @@ export class Cpu {
     if (def.cost && me.boost < def.cost * 1.3) return 0;
     const inRange = scene.distance >= play.near && scene.distance <= play.far;
     const foeIsDown = scene.foe.untouchable === 1 || scene.foe.st === ST.down;
-    const standsStill = def.move === "stop";
+    const standsStill = def.move === "stop" && def.glide?.toward !== "lever";
     const placed = placedDamage(play, scene);
     if ((play.staysOut && scene.own.shotsOut.includes(play.id)) || (play.onlyTriggersPlaced && !placed)) return 0;
     if (def.assist && !def.join && scene.own.assistOut) return 0;
-    if (standsStill && !play.fallCancels.length && !me.grounded && me.boost < this.boostReserve(me) * W.boostToSpare && this.decides(`careful ${w.frame >> 5}`, skill.avoidsWaste)) return 0;
+    if (def.move === "stop" && !play.fallCancels.length && !me.grounded && me.boost < this.boostReserve(me) * W.boostToSpare && this.decides(`careful ${w.frame >> 5}`, skill.avoidsWaste)) return 0;
     if (play.aim === "cover" || play.aim === "aid") {
       if (!scene.mate || !isInPlay(scene.mate) || len2(scene.mate.x - me.x, scene.mate.z - me.z) > play.escortRange) return 0;
       if (play.aim === "cover") return scene.mateInTrouble ? weight * W.coverMate : 0;
@@ -1156,7 +1156,7 @@ export class Cpu {
     const { link, past } = beat(me);
     if (!me.mHits || !foeWound) {
       if (me.af < past + mind.pauseAfterFiring || !this.decides(`whiff ${w.frame - me.af}`, this.weights.combo.dashesOutOfWhiff * skill.avoidsWaste)) return NEUTRAL;
-      const evasiveMove = BOOK[me.machine]![me.mode]!.find((play) => play.def.glide?.toward === "lever" && !play.lever && this.hasAmmo(me, play) && routeOpen(me, play.key) && me.boost > (play.def.cost ?? 0));
+      const evasiveMove = BOOK[me.machine]![me.mode]!.find((play) => play.aim === "flee" && play.def.glide?.toward === "lever" && !play.lever && this.hasAmmo(me, play) && routeOpen(me, play.key) && me.boost > (play.def.cost ?? 0));
       mind.leverY = evasiveMove ? 0 : -1;
       if (evasiveMove) return this.perform(me, evasiveMove);
       return me.boost < dashCost(me) ? NEUTRAL : this.dash(me);

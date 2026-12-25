@@ -1,4 +1,4 @@
-import { beam, lamp, pool, rules, skim, slide } from "../vocabulary.ts";
+import { beam, lamp, laser, pool, rules, skim, slide } from "../vocabulary.ts";
 
 export default rules({
   cost: 2500, kind: "allround", hp: 600, lock: 176, gun: [3, 6, 6], charge: { shot: 85, melee: 100 },
@@ -13,10 +13,11 @@ export default rules({
     base: beam({ start: 14, total: 31, dmg: 78, ammo: { max: 6, reload: 165 }, from: [-2.6, 11.5, 6.4], use: { for: "poke", at: [16, 176], weight: 7.2 }, arc: 120 }),
   },
   sub: {
-    base: skim({ start: 11, total: 38, dmg: 52, n: 3, ammo: { max: 2, reload: 420 }, fan: 13, row: -1.4, from: [1.2, 5.6, 6], use: { for: "punish", at: [26, 168], weight: 2.8 } }),
+    base: skim({ start: 11, total: 38, dmg: 52, n: 3, gap: 6, ammo: { max: 2, reload: 420 }, from: [1.2, 5.6, 6], cost: 500, glide: { from: 3, to: 30, speed: 3, toward: "lever", lift: 0 }, use: { for: "poke", at: [26, 168], weight: 2.8 } }),
   },
   spShot: skim({
     start: 20, total: 50, dmg: 96, ammo: { max: 1, reload: 600 }, speed: 4.1, radius: 5.4, corr: 0.35, down: 3, hit: "knock", home: 40, hops: 14, hop: 0.36, renew: true, life: 150, from: [0, 7, 8], use: { for: "punish", at: [26, 176], weight: 2.6 }, slip: 0.94,
+    side: laser({ start: 14, total: 68, dmg: 18, life: 43, home: 1.2, latch: 6, from: [-2.6, 11.5, 6.4], ammo: { max: 1, reload: 660 }, cost: 900, glide: { from: 4, to: 54, speed: 2.4, toward: "lever", lift: 0 }, use: { for: "poke", at: [30, 176], weight: 3 } }),
     back: pool({ start: 8, total: 26, ammo: { max: 1, reload: 840 }, radius: 14, life: 330, cling: "owner", use: { for: "setup", at: [16, 132], weight: 2 }, face: "keep" }),
   }),
   spMelee: slide({ start: 4, total: 24, ammo: { max: 1, reload: 1, mode: "land" }, use: { for: "flee", at: [0, 108], weight: 3 }, slip: 0.98, glide: { from: 2, to: 22, speed: 3.6, toward: "lever", lift: 0.5 }, without: ["cost"] }),
