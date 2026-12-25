@@ -6,6 +6,7 @@ import { GUEST, HAZY, Marks, lin, pierce, stamped, type F1, type V } from "#/ren
 import { bySlot, groundAt, radiusOf, type Shot, type World } from "#/sim/index.ts";
 import { MOVES } from "#/stage/index.ts";
 import { CARDS, isMelee, type Look, type ShotSpec } from "#/tuning/index.ts";
+import { xyz } from "#/vec.ts";
 import { SHAFT } from "./beams.ts";
 import { chain, slack } from "./chains.ts";
 import { eager, guard, loose, plates, shroud, strain } from "./cling.ts";
@@ -132,7 +133,6 @@ const burning = ({ spec, age }: Aged): number =>
   Math.max(0.01, Math.min(1, age / 10, (spec.life - age) / 26));
 const shone = ({ spec, age }: Aged): number =>
   Math.max(0.05, Math.min(1, 0.3 + age / 9, (spec.life - age) / 8));
-const xyz = (p: { x: number; y: number; z: number }): V => [p.x, p.y, p.z];
 const cladding = ({ spec, on }: Pick<Track, "spec" | "on">): boolean =>
   on >= 0 && spec.kind === "wall";
 const lures = (id: string): boolean =>
