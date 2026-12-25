@@ -18,7 +18,7 @@ interface Pace {
 type Course<T> = Generator<undefined, T, Pace>;
 
 const empty = () => ({ frames: 0, gap: 0, work: 0, worst: { gap: 0, work: 0 }, paints: [] as number[] });
-const middle = (list: number[]): number => list.sort((a, b) => a - b)[list.length >> 1] ?? Number.NaN;
+export const middle = (list: number[]): number => list.sort((a, b) => a - b)[list.length >> 1] ?? Number.NaN;
 const both = (a: Pace, b: Pace): Pace => ({ gap: (a.gap + b.gap) / 2, busy: (a.busy + b.busy) / 2, paint: Number.isNaN(a.paint) ? b.paint : (a.paint + b.paint) / 2 });
 const slow = ({ gap }: Pace): boolean => gap > SLOW;
 const heavy = (p: Pace): boolean => slow(p) && p.busy < BUSY && !(p.paint <= HEAVY);

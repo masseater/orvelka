@@ -15,7 +15,10 @@ import { Director } from "./director.ts";
 import { DRILLS, Drill } from "./drill.ts";
 import type { Fit } from "./fit.ts";
 import { type Kind, SQUADS } from "./form.ts";
+import { FrameLog } from "./framelog.ts";
+import type { Part } from "./frames.ts";
 import { Ledger } from "./ledger.ts";
+import type { Load } from "./load.ts";
 import type { LogEntry, Turn } from "./logbook.ts";
 import type { Row } from "./menu.ts";
 import { Recount } from "./recount.ts";
@@ -53,6 +56,7 @@ export interface MatchConfig {
   names?: Record<number, string>;
   live?: Live;
   brief?: boolean;
+  load?: Load;
 }
 
 export interface Result {
@@ -81,6 +85,7 @@ export class Match {
   readonly training: Training | null;
   readonly ledger = new Ledger();
   readonly drill: Drill | null;
+  readonly frames: FrameLog | null;
   private director: Director | null = null;
   auto = false;
   private rumbles: Rumble[];
@@ -146,6 +151,11 @@ export class Match {
     if (this.drill) this.drill.moved = () => this.snap();
     if (this.watched) this.guide();
     this.lay();
+    this.frames = cfg.load ? new FrameLog(renderer, cfg.load) : null;
+  }
+
+  private spend<T>(part: Part, run: () => T): T {
+    return this.frames ? this.frames.spend(part, run) : run();
   }
 
   async rehearse(): Promise<void> {
@@ -266,13 +276,13 @@ export class Match {
       this.flow = Math.max(0, this.flow - 1);
       this.advance(true, last || s.pace < 1);
     }
-    this.sound.stage(s.cues, s.world, this.ears());
+    this.spend("sound", () => this.sound.stage(s.cues, s.world, this.ears()));
     this.recount?.run(s.done ? RUSH : RECOUNT);
     if (s.done && !this.ended && this.recount?.done !== false) this.finish();
   }
 
   private pose(): void {
-    this.view.tick();
+    this.spend("look", () => this.view.tick());
     this.hear({ ...this.view.staging.world, events: [] });
   }
 
@@ -322,15 +332,17 @@ export class Match {
 
   private advance(show: boolean, last = true): void {
     const { world, view } = this;
-    const words = this.words();
+    const words = this.spend("mind", () => this.words());
     const told = JSON.stringify(this.training?.options);
     if (told !== this.told) this.note({ options: JSON.parse((this.told = told)!) });
     if (!world.over) words.forEach((v, i) => this.tracks[i]!.push(v));
-    this.ledger.before(world);
-    this.drill?.before(world);
-    stepWorld(world, words);
-    this.director?.scout(world);
-    this.ledger.after(world);
+    this.spend("step", () => {
+      this.ledger.before(world);
+      this.drill?.before(world);
+      stepWorld(world, words);
+      this.ledger.after(world);
+    });
+    this.spend("mind", () => this.director?.scout(world));
     if (this.drill) this.practice(this.drill);
     this.steps++;
     this.training?.after(world);
@@ -341,10 +353,16 @@ export class Match {
 
   private present(last: boolean): void {
     const { world, view } = this;
-    if (this.director && (this.auto || (this.watched && world.over))) this.sit(this.director.follow(world));
-    view.staging.watch(world);
-    view.tick(last);
-    for (const h of this.huds) h.tick(world);
+    this.spend("mind", () => {
+      if (this.director && (this.auto || (this.watched && world.over))) this.sit(this.director.follow(world));
+    });
+    this.spend("look", () => {
+      view.staging.watch(world);
+      view.tick(last);
+    });
+    this.spend("hud", () => {
+      for (const h of this.huds) h.tick(world);
+    });
     this.hear(view.staging.world);
   }
 
@@ -354,7 +372,7 @@ export class Match {
   }
 
   hear(w: World): void {
-    this.sound.battle(w, this.ears(), this.huds.map((h) => (this.save.settings.alerts && !this.watched && !this.view.staging.holds && !this.view.cutin.on ? h.threats : [])), this.view.bodies());
+    this.spend("sound", () => this.sound.battle(w, this.ears(), this.huds.map((h) => (this.save.settings.alerts && !this.watched && !this.view.staging.holds && !this.view.cutin.on ? h.threats : [])), this.view.bodies()));
     this.rumbles.forEach((r, i) => {
       const k = r.feel(w, performance.now());
       if (k) this.devices.shake(this.cfg.humans[i]!.devices, k);
@@ -431,10 +449,15 @@ export class Match {
     this.part = speed >= 1 && this.refresh > STEP + 0.9 ? 1 : this.bank / STEP;
   }
 
+  skip(): void {
+    this.last = 0;
+    this.frames?.skip();
+  }
+
   frame(now: number, mute = false): void {
     const { over, winner } = this.world;
     const before = this.beats;
-    if (this.paused) this.last = 0;
+    if (this.paused) this.skip();
     else if (this.cfg.live && !this.recount) this.sail(now, this.lap(now));
     else {
       this.struck = this.devices.struck && !this.devices.away;
@@ -443,6 +466,7 @@ export class Match {
     }
     if (this.beats !== before) this.devices.settle();
     if (!mute) this.draw(this.part);
+    if (!mute && !this.paused) this.frames?.show({ now, frame: this.world.frame, seat: this.huds[0]!.slot, scale: this.view.viewers[0]!.pipe.scale, quality: this.save.settings.quality });
     if (++this.drawn === WARMED) this.cfg.live?.drawn();
   }
 
@@ -452,7 +476,7 @@ export class Match {
       staging.beat();
       this.view.tick();
     });
-    else this.last = 0;
+    else this.skip();
     if (!mute) this.draw(this.part);
   }
 
@@ -460,14 +484,16 @@ export class Match {
     this.lay();
     const s = this.view.staging;
     const { solo } = this;
-    this.boxes.update(this.world, this.training?.options.boxes ?? false);
-    this.view.frame(s.holds ? part : Math.min(1, this.flow + s.pace * part), (i) => (this.cfg.mode === "bench" ? 16 / 9 : this.wide(i) / innerHeight), part, (i) => solo < 0 || solo === i);
-    this.huds.forEach((h, i) => {
+    this.spend("look", () => {
+      this.boxes.update(this.world, this.training?.options.boxes ?? false);
+      this.view.frame(s.holds ? part : Math.min(1, this.flow + s.pace * part), (i) => (this.cfg.mode === "bench" ? 16 / 9 : this.wide(i) / innerHeight), part, (i) => solo < 0 || solo === i);
+    });
+    this.spend("hud", () => this.huds.forEach((h, i) => {
       if (solo >= 0 && solo !== i) return;
       h.draw(this.world, this.view);
       if (i === 0 && !this.ended) this.drill?.draw(h.canvas.getContext("2d")!, h.canvas.width, h.canvas.height);
       if (i === 0) this.training?.draw(h.canvas.getContext("2d")!, this.world, h.canvas.width, h.canvas.height);
-    });
+    }));
   }
 
   look(d: 1 | -1): void {
@@ -506,6 +532,7 @@ export class Match {
   }
 
   dispose(): void {
+    this.frames?.dispose();
     this.view.dispose();
     this.extra?.dispose();
   }

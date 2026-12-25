@@ -25,7 +25,7 @@ export type Pose = "title" | "home" | "setup" | "room" | "dossier";
 export interface App {
   readonly save: SaveData;
   readonly logbook: Pick<Logbook, "count" | "endless" | "blocked" | "pages">;
-  readonly endless: Pick<Endless, "score"> | null;
+  readonly endless: Pick<Endless, "score" | "load"> | null;
   readonly form: Form;
   readonly lots: Lots;
   readonly devices: Devices;

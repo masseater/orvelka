@@ -36,7 +36,7 @@ export class Bench {
     this.last = now;
     const t = performance.now();
     m.step(true);
-    if (this.seen > warm) this.stopwatch.time(() => m.draw(1), (ms) => this.gpu.push(ms));
+    if (this.seen > warm) this.stopwatch.time(() => m.draw(1), ({ delta }) => this.gpu.push(delta));
     else m.draw(1);
     this.cpu.push(performance.now() - t);
     return this.seen >= this.frames + warm || m.ended !== null;

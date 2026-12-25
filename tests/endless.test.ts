@@ -2,23 +2,21 @@ import { describe, expect, it } from "vite-plus/test";
 import { playMatch } from "../src/ai/league.ts";
 import { Endless, fixture } from "../src/app/endless.ts";
 import { ANY, SQUADS, formOf } from "../src/app/form.ts";
-import { type Series, blank, bound, record, boutSetup } from "../src/app/series.ts";
+import { Load } from "../src/app/load.ts";
+import { type Series, UNFINISHED, blank, bound, boutSetup, record } from "../src/app/series.ts";
 import { MACHINES } from "../src/tuning.ts";
 import { scorePanel } from "../src/ui/scores.ts";
-import { referee } from "./referee.ts";
 
 const form = formOf({});
-const settled = (): Promise<void> => new Promise((done) => setTimeout(done));
 
-function run(rule: Parameters<typeof referee>[0], accepts = (): boolean => true) {
+function run() {
   const written: Series[] = [];
-  const said: string[] = [];
-  const { hire, judge, collapse, orders } = referee(rule);
-  const endless = new Endless(form, 7, { add: (s) => Promise.resolve(accepts() && !!written.push(s)) }, { written: () => undefined, broke: (e) => said.push(e.message) }, hire);
-  return { endless, written, said, collapse, orders, judge: async (bouts: number) => {
-    judge(bouts);
-    await settled();
-  } };
+  const endless = new Endless(form, 7, { add: async (s) => void written.push(s), draw: () => Promise.resolve() });
+  const show = (frames: number, winner?: number): void => {
+    const ended = winner === undefined ? null : { frames, winner };
+    endless.write({ cfg: endless.next, world: { frame: frames }, ended, frames: null });
+  };
+  return { endless, written, show };
 }
 
 describe("無限CPU戦", () => {
@@ -32,51 +30,22 @@ describe("無限CPU戦", () => {
     expect([fixed.setup.slots[0]!.machine, fixed.setup.slots[3]!.machine, fixed.setup.stage, fixed.levels]).toEqual([3, 5, 1, [5, 5, 0, 0]]);
   });
 
-  it("残した1行から同じ試合を計算し直すと、同じ長さと勝ち負けになる", async () => {
-    const { endless, judge, written } = run(({ setup, levels }) => {
-      const { frames, winner } = playMatch(setup, levels);
-      return [frames, winner];
-    });
-    await judge(2);
-    await endless.close();
-    const [{ bouts, levels }] = JSON.parse(JSON.stringify(written)) as [Series];
-    expect(bouts).toHaveLength(2);
-    for (const b of bouts) expect(playMatch(boutSetup(b), levels)).toMatchObject({ frames: b[4], winner: b[5] });
+  it("映した試合を1件ずつ残し、途中の分は勝率に入れず、終わったときに同じ番号で書き直す", () => {
+    const { endless, written, show } = run();
+    show(600);
+    show(3600, 1);
+    show(60);
+    expect(written.map(({ from, bouts: [b] }) => [from, b![1], b![4], b![5]])).toEqual([[0, 7, 600, UNFINISHED], [0, 7, 3600, 1], [1, 8, 60, UNFINISHED]]);
+    expect([endless.score.bouts, endless.score.squads]).toEqual([1, [0, 1]]);
   });
 
-  it("画面には、次に計算が終わる試合が出る", async () => {
-    const { endless, judge, orders } = run(() => [60, 0]);
-    expect(endless.now.setup).toEqual(orders[0]!.setup);
-    await judge(3);
-    expect([endless.now.setup, endless.score.bouts]).toEqual([orders[0]!.setup, 3]);
-  });
-
-  it("10試合ごとに書き、閉じるときに残りを書く。書けなかった分は、次に書くときまで取っておく", async () => {
-    let full = false;
-    const { endless, judge, written } = run(({ setup }) => [setup.seed, 0], () => !full);
-    const seeds = (): number[] => written.flatMap((s) => s.bouts.map((b) => b[4]));
-    await judge(9);
-    expect(written).toEqual([]);
-    await judge(1);
-    expect(written.map((s) => [s.from, s.bouts.length])).toEqual([[0, 10]]);
-    full = true;
-    await judge(10);
-    expect(written).toHaveLength(1);
-    full = false;
-    await judge(10);
-    await judge(3);
-    await endless.close();
-    expect(written.map((s) => [s.from, s.bouts.length])).toEqual([[0, 10], [10, 20], [30, 3]]);
-    expect(seeds()).toEqual(Array.from({ length: 33 }, (_, i) => 7 + i));
-    expect(bound(written)).toEqual([{ ...written[0], bouts: written.flatMap((s) => s.bouts) }]);
-  });
-
-  it("計算が途中で壊れたら、そこまでを書いて止まり、壊れたことを知らせる", async () => {
-    const { judge, collapse, written, said, orders } = run(() => [60, 0]);
-    await judge(4);
-    collapse("だめ");
-    await settled();
-    expect([written.map((s) => s.bouts.length), said, orders]).toEqual([[4], ["だめ"], []]);
+  it("残した1行から同じ試合を計算し直すと、同じ長さと勝ち負けになる", () => {
+    const { endless, written, show } = run();
+    const { setup, levels } = endless.next;
+    const { frames, winner } = playMatch(setup, levels);
+    show(frames, winner);
+    const [{ bouts: [bout], levels: minds }] = JSON.parse(JSON.stringify(written)) as [Series];
+    expect(playMatch(boutSetup(bout!), minds)).toMatchObject({ frames: bout![4], winner: bout![5] });
   });
 
   it("別々に流した分は、書き出すときに混ざらない", () => {
@@ -88,9 +57,24 @@ describe("無限CPU戦", () => {
     const score = blank();
     for (const winner of [0, 0, 1, 2]) record(score, [0, 1, [0, 1, 2, 3], [0, 0, 0, 0], 60, winner]);
     expect([score.squads, score.flown.get(0), score.flown.get(3)]).toEqual([[2, 1], { bouts: 4, wins: 2.5 }, { bouts: 4, wins: 1.5 }]);
-    const { html } = scorePanel(score, SQUADS);
+    const { html } = scorePanel(score, new Load(), SQUADS);
     for (const text of ["4試合", "引き分け 1", MACHINES[3]!.kana, "62.5%", "37.5%"]) expect(html).toContain(text);
-    expect(html).not.toContain(MACHINES[4]!.kana);
+    for (const text of [MACHINES[4]!.kana, "GPU", "カクツキ"]) expect(html).not.toContain(text);
+  });
+
+  it("描いた重さは、中央値と、重いほうの1%と、25ms を超えた回数で出し、GPU の時間が取れないブラウザでは CPU だけを出す", () => {
+    const load = new Load();
+    const said = (): string => scorePanel(blank(), load, SQUADS).html;
+    for (let i = 0; i < 100; i++) {
+      load.pass(i % 50 ? 167 : 400);
+      load.spend("cpu", i < 98 ? 61 : 94);
+    }
+    expect([load.within("cpu", 0.5), load.within("cpu", 0.99), load.recent.cpu, load.recent.gpu]).toEqual([6.1, 9.4, 6.1, Number.NaN]);
+    expect(load.hitches).toBeCloseTo((2 * 60000) / (98 * 16.7 + 2 * 40), 6);
+    for (const text of ["CPU</dt><dd>6.1", "下位1% 9.4ms", "カクツキ</dt><dd>69.9"]) expect(said()).toContain(text);
+    expect(said()).not.toContain("GPU");
+    load.spend("gpu", 53);
+    expect(said()).toContain("GPU</dt><dd>5.3");
   });
 });
 

@@ -1,4 +1,4 @@
-import { DRAW, type Bout, type Series } from "../../src/app/series.ts";
+import { DRAW, type Bout, type Series, UNFINISHED } from "../../src/app/series.ts";
 import { STAGES } from "../../src/sim/stage.ts";
 import { BURSTS, CPU, MACHINES } from "../../src/tuning.ts";
 import { num, pct, sum, table } from "./report.ts";
@@ -37,7 +37,7 @@ export function standings(runs: readonly Series[], commits: ReadonlyMap<number, 
   const name = (level: number): string => CPU.levels[level]!.name;
   return [...Map.groupBy(runs, (r) => `${r.rev} ${r.levels.join()}`).values()].map((same) => {
     const { rev, levels } = same[0]!;
-    const bouts = same.flatMap((r) => r.bouts);
+    const bouts = same.flatMap((r) => r.bouts).filter((b) => b[5] !== UNFINISHED);
     const all = Map.groupBy(bouts.flatMap(flights), (f) => f.machine);
     const rows = [...all].map(([machine, own]) => ({ machine, own, ...mark(own) })).sort((a, b) => b.wins / b.n - a.wins / a.n);
     const won = (side: number): string => pct(bouts.filter((b) => b[5] === side).length, bouts.length);

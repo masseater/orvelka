@@ -32,7 +32,6 @@ import { armsPanel } from "../src/ui/panels.ts";
 import { spread } from "../src/ui/why.ts";
 import { Network, connection } from "./net/network.ts";
 import { Player } from "./net/player.ts";
-import { referee } from "./referee.ts";
 
 function fight(cfg: MatchConfig, frames = 700): Outcome {
   const w = createWorld({ ...cfg.setup, frames });
@@ -142,10 +141,13 @@ class Stage implements App {
   }
   playEndlessly(): void {
     this.played.push("endless");
-    const { hire, judge } = referee(({ setup }) => [60, setup.seed % 3]);
-    this.endless = new Endless({ ...this.form }, this.seed(), { add: () => Promise.resolve(true) }, { written: () => undefined, broke: () => undefined }, hire);
-    judge(this.n % 40);
-    this.bout = this.endless.now;
+    const endless = new Endless({ ...this.form }, this.seed(), { add: () => Promise.resolve(), draw: () => Promise.resolve() });
+    for (let i = this.n % 40; i > 0; i--) {
+      const { next: cfg } = endless;
+      endless.write({ cfg, world: { frame: 60 }, ended: { frames: 60, winner: cfg.setup.seed % 3 }, frames: null });
+    }
+    this.endless = endless;
+    this.bout = endless.next;
     this.lobby = this.menu.take();
     this.menu.put([pause(this, { cfg: this.bout, training: null, speed: 1, resetTraining: () => undefined })]);
   }
@@ -160,7 +162,6 @@ class Stage implements App {
     const frames = k >= 0 ? this.lobby.slice(0, k + 1) : [{ page: home(this), at: page }];
     if (at) frames.at(-1)!.at = at;
     this.party?.leaveBout();
-    void this.endless?.close();
     this.endless = null;
     this.bout = null;
     this.report = null;

@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import { parseSync } from "vite-plus";
 import { describe, expect, test } from "vite-plus/test";
 import { NEUTRAL } from "../src/sim/input.ts";
-import type { Bout } from "../src/app/series.ts";
+import { COLUMNS, type Column, type Drawing } from "../src/app/frames.ts";
+import { type Bout, UNFINISHED } from "../src/app/series.ts";
 import { ST, type MatchSetup } from "../src/sim/state.ts";
-import { MACHINES, SYSTEM } from "../src/tuning.ts";
+import { CARDS, MACHINES, SYSTEM } from "../src/tuning.ts";
 import type { Edit } from "../tools/study/bend.ts";
+import { type Shown, drawings } from "../tools/study/drawn.ts";
 import { report } from "../tools/study/report.ts";
 import { type Seat, study } from "../tools/study/sheet.ts";
 import { dated } from "../tools/study/shelf.ts";
@@ -29,6 +31,17 @@ const flight = played(DUEL, SCRIPT.length, (i) => [SCRIPT[i]!, NEUTRAL, NEUTRAL,
   const { st, x, y, z } = w.fighters[0]!;
   trail.push({ st, x, y, z });
 });
+
+type Row = Partial<Record<Column, number>>;
+const USUAL: Row = { gap: 167, steps: 1, js: 60, look: 40, gpu: 50 };
+const drawn = (rows: number, own: Record<number, Row>, more: Partial<Drawing> = {}, uses: Shown["uses"] = []): Shown => ({
+  uses, bout: [0, 1, [0, 1, 2, 3], [0, 0, 0, 0], rows, 0],
+  drawing: {
+    at: 1, from: 0, began: 0, gpu: "nvidia", browser: "Chrome/159.0", rows, looks: [{ row: 0, width: 1920, height: 1080, scale: 1, quality: "mid" }], seats: [], made: [], sweeps: [], long: [], passes: [],
+    table: Object.fromEntries(COLUMNS.map((c) => [c, Uint16Array.from({ length: rows }, (_, i) => own[i]?.[c] ?? USUAL[c] ?? 0)])) as Drawing["table"], ...more,
+  },
+});
+const cellsOf = (said: string, title: string): string[][] => said.split(`## ${title}\n\n`)[1]!.split("\n\n")[0]!.trim().split("\n").slice(2).map((l) => l.slice(2, -2).split(" | "));
 
 const TURNS = parse("5*60 8C 8 8C 8*20 5 8 5 8*3 5*40 8C 8 8C 8*20 5 6 5 6*3 5*60");
 
@@ -73,13 +86,31 @@ describe("対戦ログの解析", () => {
   });
   test("無限CPU戦の記録からは、機体ごとに、ステージ、覚醒、相方で分けた勝率と、偶然でもぶれる幅が分かる", () => {
     const bouts = Array.from({ length: 100 }, (_, i): Bout => [i % 2, i, [0, i < 60 ? 1 : 2, 3, 4], [i % 4, 0, 0, 0], 3600, i % 4 ? 0 : 1]);
-    const said = standings([{ at: 1, from: 0, mode: "endless", rev: 9, levels: [4, 4, 5, 5], bouts }], new Map([[9, "abc1234"]]));
+    const left: Bout = [0, 100, [0, 1, 2, 3], [0, 0, 0, 0], 60, UNFINISHED];
+    const said = standings([{ at: 1, from: 0, mode: "endless", rev: 9, levels: [4, 4, 5, 5], bouts: [...bouts, left] }], new Map([[9, "abc1234"]]));
     const cells = said.split("\n").find((l) => l.startsWith(`| ${MACHINES[0]!.kana}`))!.split(" | ");
     expect(said).toContain("abc1234 大時化 対 海神");
     expect(said).toContain("100試合。1試合の平均は60秒。1組の勝ち 75%");
     expect(cells.slice(1, 7)).toEqual([`${MACHINES[0]!.cost}`, "100", "75.0% ±9.8", "50.0% ±13.9", "100.0% ±13.9", "—"]);
     expect(cells.at(-1)).toContain(MACHINES[1]!.kana);
     expect(cells.at(-2)).toContain("75.0%");
+  });
+  test("遅れたコマを、直前のコマにあったことで、どこが遅らせたかに分ける", () => {
+    const late: Row = { gap: 334 };
+    const look = { width: 1920, height: 1080, quality: "mid" } as const;
+    const said = drawings([drawn(200, { 19: { js: 240, look: 200 }, 20: late, 39: { gpu: 300 }, 40: late, 60: late, 80: late, 100: late, 120: late, 140: late }, {
+      made: [{ row: 60, type: "programs", name: "火花" }], sweeps: [30, 79], long: [{ row: 99, ms: 30, scripts: [{ invoker: "setTimeout", file: "a.js", char: 1, ms: 20 }] }], looks: [{ row: 0, scale: 1, ...look }, { row: 120, scale: 0.5, ...look }],
+    })]);
+    expect(cellsOf(said, "遅れたコマ").map(([cause, n]) => `${cause} ${n}`)).toEqual(["動きと見た目 1", "GPU 1", "途中で作った(シェーダー 1) 1", "記憶の片づけ 1", "ほかの処理(setTimeout) 1", "窓の大きさか細かさの切り替え 1", "このページの外 1"]);
+  });
+  test("技を出した後に重くなった分を、出す直前との差で示し、変わらない技は出さない", () => {
+    const [heavy, light] = [0, 1].map((m) => [...CARDS].find(([, c]) => c.machine === m)![0]) as [string, string];
+    const starts = [100, 400, 700];
+    const own = Object.fromEntries(starts.flatMap((at) => Array.from({ length: 90 }, (_, k) => [at - 1 + k, { gpu: 80 }])));
+    const said = drawings([drawn(1000, own, {}, [...starts.map((at) => ({ id: heavy, at })), ...[250, 550, 850].map((at) => ({ id: light, at }))])]);
+    const rows = cellsOf(said, "技");
+    expect(rows.map((r) => r.slice(1, 4))).toEqual([["3", "+3.00 ±0.00", "0.00 ±0.00"]]);
+    expect(rows[0]![0]).toContain(MACHINES[0]!.kana);
   });
   test("過去の版の計算の上でも動くよう、最初の記録の版からある部品だけを読む", () => {
     const code = readFileSync(new URL("../tools/study/sheet.ts", import.meta.url), "utf8");

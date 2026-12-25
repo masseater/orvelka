@@ -152,11 +152,12 @@ export class Shell implements App {
       if (this.endless) this.sound.rest(document.hidden);
       if (!document.hidden) return this.wakeLock.touch(performance.now());
       this.probe?.skip();
+      this.match?.skip();
       this.flush();
       this.jot();
-      if (this.playing && !this.match?.cfg.live) this.halt();
+      this.distract();
     });
-    addEventListener("blur", () => this.playing && !this.match?.cfg.live && this.halt());
+    addEventListener("blur", () => this.distract());
     addEventListener("pagehide", () => {
       this.flush();
       if (this.party?.isAlone) rememberBeingAlone();
@@ -170,7 +171,7 @@ export class Shell implements App {
     });
     addEventListener("hashchange", () => this.invited());
     document.addEventListener("fullscreenchange", () => {
-      if (!this.desk.full && this.playing && !this.match?.cfg.live) this.halt();
+      if (!this.desk.full) this.distract();
     });
     let spent = false;
     addEventListener("pointerdown", () => {
@@ -202,6 +203,10 @@ export class Shell implements App {
 
   private get playing(): boolean {
     return !!this.match && !this.menu.spec && !this.probe && !this.match.aside;
+  }
+
+  private distract(): void {
+    if (this.playing && !this.match?.cfg.live && !this.endless) this.halt();
   }
 
   get mode(): Mode | "menu" {
@@ -249,14 +254,15 @@ export class Shell implements App {
   wipe(): void {
     this.stay = true;
     wipe();
-    void Promise.resolve(this.endless?.close()).then(() => this.logbook.burn()).finally(() => location.reload());
+    void this.logbook.burn().finally(() => location.reload());
   }
 
   private jot(last = false): void {
-    const { match } = this;
-    void this.endless?.write();
+    const { match, endless } = this;
     this.jotted = this.now;
-    const entry = match && (last || !match.ended) ? match.entry : null;
+    if (!match || (match.ended && !last)) return;
+    if (endless) return endless.write(match);
+    const { entry } = match;
     if (entry) void this.logbook.write(entry);
   }
 
@@ -493,8 +499,8 @@ export class Shell implements App {
   }
 
   playEndlessly(): void {
-    this.endless = new Endless({ ...this.form }, this.seed(), this.logbook, { written: () => this.entitle(), broke: (e) => this.watchOver(Promise.reject(e)) });
-    this.play(this.endless.now);
+    this.endless = new Endless({ ...this.form }, this.seed(), this.logbook);
+    this.play(this.endless.next);
   }
 
   play(cfg: MatchConfig, chosen = !this.due || this.now < this.due): void {
@@ -548,7 +554,6 @@ export class Shell implements App {
 
   resume(): void {
     if (!this.match) return;
-    if (this.endless && this.match.ended) return this.play(this.endless.now);
     this.sound.music.settle();
     this.match.paused = false;
     this.menu.take();
@@ -562,12 +567,11 @@ export class Shell implements App {
     const frames: Frame[] = k >= 0 ? this.lobby.slice(0, k + 1) : [{ page: home(this), at: page }];
     if (at) frames.at(-1)!.at = at;
     this.party?.leaveBout();
-    void this.endless?.close();
-    this.endless = null;
     this.report = null;
     this.probe = null;
     this.note.hidden = true;
     this.enter();
+    this.endless = null;
     this.menu.put(frames);
     this.devices.hush();
   }
@@ -587,9 +591,10 @@ export class Shell implements App {
 
   halt(why = ""): void {
     const m = this.match;
-    if (!m || (m.ended && !this.endless) || this.menu.spec || this.loading || this.probe) return;
+    if (!m || m.ended || this.menu.spec || this.loading || this.probe) return;
     m.paused = !m.cfg.live;
     if (m.paused) this.sound.quiet();
+    this.jot();
     this.devices.hush();
     if (m.cfg.clip) return this.recall();
     this.menu.put([{ page: pause(this, m, why), at: m.training?.recording ? "record" : "" }]);
@@ -604,10 +609,10 @@ export class Shell implements App {
   }
 
   private finish(m: Match): void {
-    if (this.endless) return this.unattended ? this.halt() : this.play(this.endless.now, false);
     const { cfg } = m;
     const r = m.ended!;
     this.jot(true);
+    if (this.endless) return this.play(this.endless.next, false);
     if (cfg.clip) return this.recall();
     let page: Page;
     if (cfg.drill) {
@@ -636,7 +641,7 @@ export class Shell implements App {
 
   private pace(gap: number, work: number, mute: boolean): void {
     const { match, menu, room, fits } = this;
-    const fit = mute || this.loading || this.probe || this.endless || this.save.settings.scale ? null : !match ? (room?.stocked ? fits.room : null) : menu.spec ? null : fits.battle;
+    const fit = mute || this.loading || this.probe || this.save.settings.scale ? null : !match ? (room?.stocked ? fits.room : null) : menu.spec ? null : fits.battle;
     if (fit !== this.fit) {
       this.fit = fit;
       fit?.rest();
@@ -645,9 +650,12 @@ export class Shell implements App {
 
   tick(now: number, mute = false): void {
     const from = performance.now();
-    const { fit } = this;
-    if (fit?.timed && !mute) this.stopwatch.time(() => this.turn(now, mute), (ms) => fit.paint(ms));
-    else this.turn(now, mute);
+    const { fit, stopwatch } = this;
+    const frames = mute ? null : this.match?.frames;
+    const turn = (): void => this.turn(now, mute);
+    const paced = fit?.timed && !mute ? (): void => stopwatch.time(turn, ({ delta }) => fit.paint(delta)) : turn;
+    if (frames) frames.time(paced, stopwatch);
+    else paced();
     this.pace(now - this.drawn, performance.now() - from, mute);
     this.drawn = now;
     if (this.party) this.crew(this.party, now);
@@ -659,13 +667,15 @@ export class Shell implements App {
     return this.endless ? `${many(this.endless.score.bouts)}試合` : "";
   }
 
+  private get strain(): string {
+    const { gpu, cpu } = this.endless?.load.recent ?? {};
+    const read = (name: string, ms = 0): string => (ms ? `　${name} ${ms.toFixed(1)}ms` : "");
+    return `${this.tally}${read("GPU", gpu)}${read("CPU", cpu)}`;
+  }
+
   private entitle(): void {
     const title = `${this.party?.tabTitle ?? this.tally} ORVELKA`.trim();
     if (document.title !== title) document.title = title;
-  }
-
-  private get unattended(): boolean {
-    return !!this.endless && this.wakeLock.nobodyIsThere(this.now);
   }
 
   private turn(now: number, mute: boolean): void {
@@ -704,7 +714,7 @@ export class Shell implements App {
     if (m?.cfg.live && !m.ended) {
       m.frame(now, mute);
       if (m.ended) this.finish(m);
-    } else if (m) m.idle(now, mute || this.unattended);
+    } else if (m) m.idle(now, mute);
     else if (this.room && !mute) {
       this.room.edge = this.sheet.edge;
       this.room.frame(now);
@@ -788,6 +798,6 @@ export class Shell implements App {
     const view: Lever = { id: "view", key: p.move, text: "視点", value: m.auto ? "おまかせ" : MACHINES[m.world.fighters.find((f) => f.slot === m.huds[0]!.slot)!.machine]!.kana, act: () => m.look(1) };
     const menu: Lever = { id: "menu", key: keyOf(this)("pause"), text: clip ? "結果へ戻る" : "メニュー", act: () => this.halt() };
     const tempo: Lever = m.paused ? { id: "step", key: "→", text: "1コマ進める", act: () => m.step(true) } : { id: "speed", key: p.side, text: "速さ", value: `×${m.speed}`, act: () => pace(1, true) };
-    this.booth.show(live ? [view, menu] : [view, tempo, { id: "hold", key: p.ok, text: m.paused ? "再開" : "止める", act: hold }, menu], now, devices.cues.length > 0 || devices.struck || m.paused, this.tally);
+    this.booth.show(live ? [view, menu] : [view, tempo, { id: "hold", key: p.ok, text: m.paused ? "再開" : "止める", act: hold }, menu], now, devices.cues.length > 0 || devices.struck || m.paused, this.strain);
   }
 }

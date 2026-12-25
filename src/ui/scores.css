@@ -1,5 +1,9 @@
 .panel.scores { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .panel.scores small { font-size: max(9.5px, 0.85em); color: var(--dim); }
+.panel.scores .pace { display: grid; grid-template-columns: max-content max-content 1fr; gap: calc(var(--u) * 0.5) calc(var(--u) * 0.8); margin-top: calc(var(--u) * 1.2); }
+.panel.scores .pace dt { padding-right: calc(var(--u) * 1); color: var(--salt); font-weight: 700; }
+.panel.scores .pace dd { margin: 0; text-align: right; }
+.panel.scores .pace dd + dd { font: inherit; font-size: max(9.5px, 0.85em); text-align: left; color: var(--dim); }
 .panel.scores section { position: relative; display: flex; justify-content: space-between; margin-top: calc(var(--u) * 1.4); padding-bottom: calc(var(--u) * 1.2); }
 .panel.scores section::before, .panel.scores section::after { content: ""; position: absolute; bottom: 0; height: calc(var(--u) * 0.7); }
 .panel.scores section::before { left: 0; width: calc(var(--v) - 1px); background: var(--own); }

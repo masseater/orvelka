@@ -1,15 +1,19 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
+import { type Drawing, type PackedTable, unpacked } from "../../src/app/frames.ts";
 import type { Log } from "../../src/app/rerun.ts";
-import { type Series, boutSetup } from "../../src/app/series.ts";
+import { type Series, UNFINISHED, boutSetup } from "../../src/app/series.ts";
 import { MACHINES } from "../../src/tuning.ts";
 import { Pool } from "../forge/pool.ts";
 import { type Edit, KNOBS, bend } from "./bend.ts";
+import { type Shown, drawings } from "./drawn.ts";
 import { report } from "./report.ts";
 import type { Sheet } from "./sheet.ts";
 import { ROOT, commitsOf, furnish, revOf } from "./shelf.ts";
 import { standings } from "./standings.ts";
 import type { CpuBout, Job } from "./worker.ts";
+
+type Page = Log | Series | Drawing<PackedTable>;
 
 const BATCH = 6;
 const STRONG = 4;
@@ -28,23 +32,33 @@ const here = await revOf(ROOT);
 const pool = new Pool(new URL("./worker.ts", import.meta.url), availableParallelism());
 const run = <T>(job: Job): Promise<T> => pool.run<T>(job);
 
-const isRun = (e: Log | Series): e is Series => "bouts" in e;
-const read = files.flatMap((f) => [JSON.parse(readFileSync(f, "utf8")) as Log | Series | (Log | Series)[]].flat()).filter((e) => e.at >= only.since);
-const longest = <T extends Log | Series>(list: readonly T[], length: (e: T) => number): T[] => [...Map.groupBy(list, (e) => e.at).values()].map((same) => same.reduce((a, b) => (length(b) > length(a) ? b : a)));
+const isRun = (e: Page): e is Series => "bouts" in e;
+const isDrawing = (e: Page): e is Drawing<PackedTable> => "table" in e;
+const read = files.flatMap((f) => [JSON.parse(readFileSync(f, "utf8")) as Page | Page[]].flat()).filter((e) => e.at >= only.since);
+const longest = <T extends Page>(list: readonly T[], length: (e: T) => number, key = (e: T): unknown => e.at): T[] => [...Map.groupBy(list, key).values()].map((same) => same.reduce((a, b) => (length(b) > length(a) ? b : a)));
 const runs = longest(read.filter(isRun), (r) => r.bouts.length);
-const mine = longest(read.filter((e): e is Log => !isRun(e)), (l) => l.frames).filter((l) => !only.mode || only.mode.includes(l.mode ?? ""));
+const drawn = longest(read.filter(isDrawing), (d) => d.rows, (d) => `${d.at} ${d.from}`);
+const mine = longest(read.filter((e): e is Log => !isRun(e) && !isDrawing(e)), (l) => l.frames).filter((l) => !only.mode || only.mode.includes(l.mode ?? ""));
 const flown = [...new Set(mine.flatMap((l) => (l.own ?? [l.seat]).map((s) => l.setup.slots[s]!.machine)))].filter((m) => m < MACHINES.length && (!only.machine || only.machine.includes(MACHINES[m]!.id)));
-const drawn = (i: number): CpuBout => ({
+const dealt = (i: number): CpuBout => ({
   setup: { stage: i % 3, seed: 7919 * (i + 1), slots: [0, 1, 2, 3].map((k) => ({ machine: k || !flown.length ? (i * 4 + k * 5) % MACHINES.length : flown[i % flown.length]!, burst: ((i + k) % 4) as 0 })) }, levels: Array(4).fill(STRONG), rev: here,
 });
 
 const commits = await commitsOf(new Set([...mine, ...runs].map((l) => l.rev).filter((r) => r !== here)));
 const roots = new Map<number, string>([[here, ROOT], ...[...commits].map(([rev, commit]) => [rev, furnish(commit)] as const)]);
-const fought = runs.filter((r) => roots.has(r.rev)).flatMap(({ bouts: list, levels, rev }) => list.map((b): CpuBout => ({ setup: boutSetup(b), levels, rev, ends: [b[4], b[5]] })));
+const fought = runs.filter((r) => roots.has(r.rev)).flatMap(({ bouts: list, levels, rev }) => list.filter((b) => b[5] !== UNFINISHED).map((b): CpuBout => ({ setup: boutSetup(b), levels, rev, ends: [b[4], b[5]] })));
 const many = fought.length ? Math.min(bouts, fought.length) : bouts;
-const chosen = Array.from({ length: many }, (_, i) => fought[Math.floor((i * fought.length) / many)] ?? drawn(i));
+const chosen = Array.from({ length: many }, (_, i) => fought[Math.floor((i * fought.length) / many)] ?? dealt(i));
 const played = await Promise.all(chosen.map((bout) => run<Log>({ root: roots.get(bout.rev)!, bout })));
 const logs = [...mine, ...played];
+async function draw(drawing: Drawing<PackedTable>): Promise<Shown[]> {
+  const series = runs.find((r) => r.at === drawing.at);
+  const bout = series?.bouts[drawing.from];
+  if (!bout) return [];
+  const root = roots.get(series!.rev);
+  const [sheet] = root ? await run<Sheet[]>({ root, logs: [await run<Log>({ root, bout: { ...series!, setup: boutSetup(bout) } })], trials: [] }) : [];
+  return [{ drawing: await unpacked(drawing), bout, uses: sheet?.seats.flatMap((s) => s.uses) ?? [] }];
+}
 const unread: string[] = [];
 const sheets: Sheet[] = [];
 await Promise.all([...roots].flatMap(([rev, root]) => {
@@ -52,6 +66,7 @@ await Promise.all([...roots].flatMap(([rev, root]) => {
   return Array.from({ length: Math.ceil(list.length / BATCH) }, (_, i) => list.slice(i * BATCH, (i + 1) * BATCH)).map((part) =>
     run<Sheet[]>({ root, logs: part, trials }).then((got) => sheets.push(...got), (e: Error) => unread.push(`${commits.get(rev) ?? "作業中"} の ${part.length} 試合: ${e.message.split("\n")[0]}`)));
 }));
+const shown = (await Promise.all(drawn.map(draw))).flat();
 await pool.close();
 
 const lost = logs.filter((l) => !roots.has(l.rev));
@@ -64,4 +79,5 @@ const [json] = flags("json");
 if (json) writeFileSync(json, JSON.stringify(good));
 const names = new Map([[here, "作業中"], ...commits]);
 if (runs.length) console.log(standings(runs, names));
+if (shown.length) console.log(drawings(shown));
 if (good.length) console.log(report(good, trials, names));

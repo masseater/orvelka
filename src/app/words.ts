@@ -1,5 +1,13 @@
 export const LONGEST = 60 * 60 * 10;
 
+export function textOf(bytes: Iterable<number>): string {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s);
+}
+
+export const bytesOf = (text: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
 export function packWords(tracks: readonly (readonly number[])[]): string {
   const bytes: number[] = [];
   const n = (v: number): void => {
@@ -20,19 +28,17 @@ export function packWords(tracks: readonly (readonly number[])[]): string {
     n(runs.length);
     for (const v of runs) n(v);
   }
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s);
+  return textOf(bytes);
 }
 
 export function unpackWords(s: string, longest = LONGEST): number[][] {
-  const raw = atob(s);
+  const raw = bytesOf(s);
   let at = 0;
   const n = (): number => {
     let v = 0;
     for (let k = 0; k < 35; k += 7) {
       if (at >= raw.length) break;
-      const b = raw.charCodeAt(at++);
+      const b = raw[at++]!;
       v |= (b & 127) << k;
       if (b < 128) return v;
     }

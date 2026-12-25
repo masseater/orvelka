@@ -19,6 +19,7 @@ export interface Score {
 }
 
 export const DRAW = 2;
+export const UNFINISHED = -1;
 
 export function boutOf({ stage, seed, slots }: MatchSetup, frames: number, winner: number): Bout {
   const crew = slots.map((s) => s!);

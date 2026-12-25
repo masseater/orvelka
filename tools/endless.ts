@@ -1,5 +1,7 @@
 import type { Page } from "playwright-core";
-import type { Series } from "../src/app/series.ts";
+import { playMatch } from "../src/ai/league.ts";
+import { type Drawing, type PackedTable, unpacked } from "../src/app/frames.ts";
+import { type Series, UNFINISHED, boutSetup } from "../src/app/series.ts";
 import { type Tab, must } from "./driver.ts";
 
 type Tester = Tab & { settle: () => Promise<void> };
@@ -11,16 +13,29 @@ interface Kit {
   textOf: (page: Page, act: () => Promise<unknown>) => Promise<string>;
 }
 
-const ONE_NIGHT = 1000;
-const LONG_AGO = -1e9;
+const NIGHT = 1000;
+
+function lookAway(): boolean {
+  dispatchEvent(new Event("blur"));
+  for (const value of [true, false]) {
+    Object.defineProperty(document, "hidden", { configurable: true, value });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }
+  const { match, shell } = window.orvelka;
+  return !match!.paused && !shell.menu.spec;
+}
 
 export async function endless(t: Tester, { audit, sizes, broad, textOf }: Kit): Promise<string> {
   const { page } = t;
-  const held = (): Promise<[number, number]> => page.evaluate((): [number, number] => {
-    window.orvelka.drive(2);
-    return window.gpuHeld?.() ?? [0, 0];
-  });
-  const logged = (): Promise<number> => page.evaluate(() => window.orvelka.shell.logbook.endless);
+  const watch = async (): Promise<[number, number]> => {
+    await t.inMatch("battle");
+    const held = await page.evaluate((): [number, number] => {
+      window.orvelka.drive(2);
+      return window.gpuHeld?.() ?? [0, 0];
+    });
+    await t.until(() => window.orvelka.match!.frames!.sheet().table.gpu[0]);
+    return held;
+  };
   const finish = (): Promise<number[]> => page.evaluate(() => {
     const { match, drive } = window.orvelka;
     while (!match!.ended) drive(1, false);
@@ -34,38 +49,37 @@ export async function endless(t: Tester, { audit, sizes, broad, textOf }: Kit): 
   const shown: number[][] = [];
   const kept: [number, number][] = [];
   for (let i = 0; i < 3; i++) {
-    await t.inMatch("battle");
-    kept.push(await held());
-    must(/^\d+試合$/.test(await page.evaluate(() => document.querySelector(".booth output")!.textContent)), "続けた試合の数が画面に無い");
-    if (i === 2) await page.evaluate((then: number) => void (window.orvelka.shell["wakeLock"]["touchedAt"] = then), LONG_AGO);
+    kept.push(await watch());
+    must((await page.evaluate(() => document.querySelector(".booth output")!.textContent)).startsWith(`${i}試合`), "続けた試合の数が画面に無い");
+    must(await page.evaluate(lookAway), "ほかの窓を見ると止まる");
     shown.push(await finish());
   }
   must(kept[1]![0] === kept[2]![0] && Math.abs(kept[1]![1] - kept[2]![1]) < 8, `試合が替わるたびに GPU の持ち物が増える ${JSON.stringify(kept)}`);
-  await t.expect("ムゲンCPUセン", "だれも触らないまま試合が終わったあと");
-  await t.until((n: number) => window.orvelka.shell.logbook.endless > n, await logged());
-  await t.press("Enter");
-  await t.inMatch("battle");
+  await watch();
 
   await t.press("Escape");
   await t.choose("編成を変える");
   await t.arrive("ムゲンCPUセン");
-  const machines: number = await page.evaluate(() => {
+  const machines: number[] = await page.evaluate(() => {
     const { form, menu } = window.orvelka.shell;
     Object.assign(form, { oneA: -1, oneB: -1, twoA: -1, twoB: -1, site: -1 });
-    return menu.spec!.rows[0]!.table!.columns.flat().filter((v) => v >= 0).length;
+    return menu.spec!.rows[0]!.table!.columns.flat().filter((v) => v >= 0);
   });
   await t.choose("ハジメル");
-  await t.inMatch("battle");
-  await t.until((n: number) => window.orvelka.shell.endless!.score.flown.size === n, machines);
+  await watch();
   await t.press("Escape");
-  await page.evaluate((times: number) => {
+  const real = await page.evaluateHandle(([all, many]) => {
     const { endless: run, menu } = window.orvelka.shell;
-    const { score } = run!;
-    score.bouts *= times;
-    score.squads = [score.squads[0] * times, score.squads[1] * times];
-    for (const m of score.flown.values()) Object.assign(m, { bouts: m.bouts * times, wins: m.wins * times });
+    const { score, load } = run!;
+    Object.assign(run!, { score: { bouts: 4 * many, squads: [2 * many, many], flown: new Map(all.map((m) => [m, { bouts: many, wins: many * 0.6 }])) } });
+    for (let i = 0; i < 60; i++) {
+      load.pass(400);
+      load.spend("gpu", 999);
+      load.spend("cpu", 999);
+    }
     menu.refresh();
-  }, ONE_NIGHT);
+    return score;
+  }, [machines, NIGHT] as const);
   const bad: string[] = [];
   for (const [width, height] of sizes) {
     await page.setViewportSize({ width, height });
@@ -76,6 +90,7 @@ export async function endless(t: Tester, { audit, sizes, broad, textOf }: Kit): 
     }
   }
   must(!bad.length, bad.slice(0, 12).join("\n"));
+  await page.evaluate((score) => void Object.assign(window.orvelka.shell.endless!, { score }), real);
 
   await t.choose("やめて");
   await t.arrive("メニュー");
@@ -84,10 +99,14 @@ export async function endless(t: Tester, { audit, sizes, broad, textOf }: Kit): 
   await t.until(() => window.orvelka);
   await t.press("KeyZ");
   await t.choose("リプレイ");
-  const runs = JSON.parse(await textOf(page, () => t.choose("対戦ログを書き出す"))) as Series[];
-  const count = runs.reduce((n, r) => n + r.bouts.length, 0);
-  must(runs.length === 2 && count === (await logged()), `${await logged()}試合のはずが、書き出したのは ${runs.map((r) => r.bouts.length).join("＋")}試合`);
-  const ends = new Map(runs[0]!.bouts.map(([, seed, , , frames, winner]) => [seed, [seed, frames, winner].join()]));
-  for (const s of shown) must(ends.get(s[0]!) === s.join(), `画面では ${s.join()} の試合が、記録では ${ends.get(s[0]!)}`);
-  return `${shown.length}試合を続けて映し、同じ番号の記録と結果が一致。だれも触らなくても進み、${count}試合を読み直しても残す`;
+  const pages = JSON.parse(await textOf(page, () => t.choose("対戦ログを書き出す"))) as (Series | Drawing<PackedTable>)[];
+  const [first, second, ...more] = pages.filter((p) => "bouts" in p);
+  must(second && !more.length, `始めたのは2回なのに、${pages.length}件`);
+  const ends = first!.bouts.map(([, seed, , , frames, winner]) => [seed, frames, winner]);
+  must(ends.length === 4 && ends[3]![2] === UNFINISHED && ends.slice(0, 3).join(";") === shown.join(";"), `画面では ${shown.join(" / ")}、記録では ${ends.join(" / ")}`);
+  const { frames, winner } = playMatch(boutSetup(first!.bouts[0]!), first!.levels);
+  must([frames, winner].join() === shown[0]!.slice(1).join(), `計算し直すと ${frames},${winner}`);
+  const drawn = await Promise.all(pages.filter((p) => "table" in p).map(unpacked));
+  must(drawn.length === 5 && drawn.every((d) => d.rows > 0 && d.table.js.every((v) => v) && d.table.gpu.every((v) => v)), `描いたコマの記録が ${drawn.map((d) => `${d.at} ${d.from} ${d.rows}行 GPU ${d.table.gpu.join()}`).join(" / ")}`);
+  return `${shown.length}試合を続けて映し、だれも触らなくても次へ進んだ。記録は、結果も、計算し直した結果も画面と同じで、描いたコマの GPU の時間も残る`;
 }

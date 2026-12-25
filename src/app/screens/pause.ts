@@ -78,7 +78,7 @@ export function pause(app: App, m: Bout, why = ""): Page {
   return {
     id: "pause", make: () => ({
       title: endless ? KIND_NAME.endless : t ? "トレーニング" : live ? "メニュー" : "ポーズ", fine: true, body: why ? warn("cut", esc(why)) : live ? warn("clock", "試合は進んでいる") : endless && app.logbook.blocked ? warn("warn", UNRECORDED) : "", back: () => app.resume(), backLabel: "続ける", start: () => app.resume(), live: () => `${app.devices.last()} ${live?.state()} ${endless && [app.logbook.endless, app.logbook.blocked]}`,
-      ...(humans.length === 1 ? arms(humans[0]!) : {}), ...(endless ? { panel: () => scorePanel(endless.score, SQUADS) } : {}),
+      ...(humans.length === 1 ? arms(humans[0]!) : {}), ...(endless ? { panel: () => scorePanel(endless.score, endless.load, SQUADS) } : {}),
       rows: [
         { id: "resume", label: "続ける", act: () => app.resume() }, ...(t ? drill(t) : []), ...(watching ? [speed] : []), ...(endless ? [log(app)] : []),
         ...(humans.length > 1 ? humans.map((s, i): Row => ({ id: `arms${i}`, label: `${i + 1}P の武装`, value: () => MACHINES[cfg.setup.slots[s]!.machine]!.kana, ...arms(s) })) : []),
