@@ -1,4 +1,5 @@
 import { clamp } from "#/math.ts";
+import { roundOf } from "#/mech/index.ts";
 import type { V } from "#/render/index.ts";
 import { bySlot, groundAt, heartOf, weigh, type SimEvent, type World } from "#/sim/index.ts";
 import { CARDS, isMelee, type Look, type Stage } from "#/tuning/index.ts";
@@ -254,10 +255,13 @@ const BITES: Partial<Record<Look, Bite>> = {
 const spreadOf = (k: number): number =>
   k < 1 ? 0.4 + 0.95 * clamp((k - 0.5) / 0.4, 0, 1) ** 1.4 : 1.35 + 1.1 * (k - 1);
 
-export function bite(kit: Kit, look: Look, o: Wound): void {
+const biteOf = (source: string, look: Look): Bite =>
+  roundOf(source, look) === "weight" ? batter : (BITES[look] ?? scorch);
+
+export function bite(kit: Kit, source: string, look: Look, o: Wound): void {
   const heft = { ...o, k: spreadOf(o.k) };
   claim(kit, heft);
-  (BITES[look] ?? scorch)(kit, heft);
+  biteOf(source, look)(kit, heft);
 }
 
 const GRAND = 112;
@@ -298,7 +302,7 @@ export function engulf(kit: Kit, w: World, e: SimEvent): void {
     });
     const floor = groundAt(w.stage, f.x, f.z, f.y + 3);
     const wound = { stage: w.stage, at, way, k: GIANT, floor, team: by.team };
-    (BITES[shot?.look ?? "beam"] ?? scorch)(kit, wound);
+    biteOf(e.s, shot?.look ?? "beam")(kit, wound);
   }
   for (const out of spokes(kit, way, Math.round(wide * 0.6)))
     kit.glows.add(GLOW.streak, {

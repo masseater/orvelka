@@ -177,7 +177,7 @@ export const talon: Sign = {
       path,
       (u) => wide * (0.55 + 0.45 * u),
       (u) => left(f, u) ** 0.6,
-      (u) => u,
+      (u) => 0.32 * u ** 3,
     );
   },
 };

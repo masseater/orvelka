@@ -79,7 +79,7 @@ export const twin: Sign = {
 export const bubbles: Sign = {
   keep: 24,
   draw(f) {
-    const { kit, t, path, eye } = f;
+    const { kit, t, p, floor, fade, path, eye } = f;
     const big = t.spec.radius / 1.1;
     const [across] = frameOf([t.dir.x, t.dir.y, t.dir.z]);
     for (const k of beads(path, BUBBLE).slice(1, -1)) {
@@ -93,7 +93,8 @@ export const bubbles: Sign = {
       const size = Math.max(0.7 * big, apart(at, eye) * 0.006) * (0.8 + 1.2 * (1 - rest));
       kit.strokes.head(HEAD.bubble, at, t.dir, size, size, FILM, Math.min(1, rest * 1.6), 0.4);
     }
-    comet(f, 1.2 * big);
+    const size = Math.max(2 * big, floor * 2.3);
+    kit.strokes.head(HEAD.bubble, p, t.dir, size, size, kit.sides.tone(t.team, 1.5), fade, 1);
   },
 };
 

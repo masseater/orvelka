@@ -1,6 +1,8 @@
-import { describe, expect, test } from "vite-plus/test";
-import { Sides, lin, type V } from "#/render/index.ts";
+import { afterEach, describe, expect, test } from "vite-plus/test";
+import { Sides, dye, lin, type V } from "#/render/index.ts";
 import { MACHINES } from "#/tuning/index.ts";
+import { tones } from "./jets.ts";
+import { APART as LEAST, gapOf, sidesNow } from "./tones.ts";
 
 const APART = 30;
 const hueOf = (tone: V): number | null => {
@@ -26,4 +28,18 @@ describe("推進の炎", () => {
       expect(apart(hue, OWN)).toBeGreaterThan(APART);
     },
   );
+  describe.each([0, 1, 2])("敵味方の色の組 %i", (pair) => {
+    afterEach(() => dye(0));
+    test("どの機体の炎も、敵の色とも味方の色とも見分けられる", () => {
+      dye(pair);
+      const near = tones().flatMap((tone, i) =>
+        sidesNow().some((side) => gapOf(tone, side) < LEAST) ? [MACHINES[i]!.name] : [],
+      );
+      expect(near).toEqual([]);
+    });
+  });
+  test("敵味方の色と離れている炎は、色を変えない", () => {
+    const own = MACHINES.map((m) => lin(m.jet.tone));
+    expect(tones()).toEqual(own);
+  });
 });

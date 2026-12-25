@@ -116,7 +116,7 @@ export function hurt(kit: Kit, w: World, e: SimEvent, actors: readonly Actor[]):
     if (f && k > 0.95 && f.y - floor < 9)
       kit.skirt([f.x, floor, f.z], 14 * k, { stage, tall: 2.7 * k, alpha: 0.6, life: 34 });
   } else {
-    bite(kit, shot?.look ?? "beam", {
+    bite(kit, e.s, shot?.look ?? "beam", {
       stage,
       at,
       way: [nx, 0, nz],
