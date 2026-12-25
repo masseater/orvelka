@@ -2,7 +2,7 @@ import type { Climb } from "../sim/legs.ts";
 import type { Fighter } from "../sim/state.ts";
 import type { Legs } from "../tuning.ts";
 import type { Footing } from "./foot.ts";
-import { mix } from "./keys.ts";
+import { clamp, mix } from "./keys.ts";
 import type { Side } from "./limb.ts";
 import { type Channel, type LegKey, type Part, type Pose, type Style, armL, armR, feet, legs } from "./pose.ts";
 
@@ -91,13 +91,21 @@ export const blend = (a: Part, b: Part, k: number): Part => {
 };
 
 const lateral = (dir: number, lead: LegKey, trail: LegKey): Part => (dir > 0 ? legs(lead, trail) : legs(trail, lead));
+const lunge = (way: number): Part => lateral(way, [0.85, 1.35, 0.4, 0.42, 0.2], [0.02, 0.22, 0.95, 0.72, 0.1]);
+
+const LIST = 0.62;
+export function carve(p: Pose, aside: number, bend: number): void {
+  const list = LIST * (aside * 0.85 + bend);
+  put(p, lunge(list), clamp(Math.abs(list) / LIST, 0, 1) * 0.85);
+  add(p, { yaw: aside * 0.8, waistY: -aside * 0.36, chestY: -aside * 0.42, roll: -list, waistZ: list * 0.2, chestZ: list * 0.3, headZ: list * 0.4 });
+}
 
 export function drift(p: Pose, across: number, along: number, k: number, ground = false): void {
   const wide = Math.abs(across);
   const way = Math.sign(across) || 1;
   const side: Part = ground
     ? { ...(way > 0 ? feet(1.1, 0.7, 3.3, -0.7, 0.35, 0.3, 0.2) : feet(3.3, -0.7, 1.1, 0.7, 0.3, 0.35, 0, 0.2)), py: -3, roll: -way * 0.34, waistZ: way * 0.1, chestZ: way * 0.12, chestY: -way * 0.16, yaw: way * 0.26 }
-    : { ...lateral(way, [0.85, 1.35, 0.4, 0.42, 0.2], [0.02, 0.22, 0.95, 0.72, 0.1]), roll: -way * 0.62, waistZ: way * 0.16, chestZ: way * 0.26, chestY: -way * 0.2, yaw: way * 0.22 };
+    : { ...lunge(way), roll: -way * LIST, waistZ: way * 0.16, chestZ: way * 0.26, chestY: -way * 0.2, yaw: way * 0.22 };
   const ahead: Part = along >= 0
     ? { pitch: 0.66, chestX: -0.16, headX: -0.4, ...legs([0.75, 1.4, 0.6, 0.12], [-0.42, 0.25, 1.0, 0.14]) }
     : { pitch: -0.42, chestX: 0.34, waistX: 0.14, headX: 0, ...legs([1.15, 0.7, -0.1, 0.14], [0.7, 1.25, 0.2, 0.18]) };

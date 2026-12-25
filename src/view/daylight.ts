@@ -18,6 +18,7 @@ export interface Skin {
 const PLAIN = 0.04;
 const GRAZE = 1 / 21;
 const SMOOTHEST = 0.045;
+const GLARE = 0.6;
 const scaled = (v: V, k: number): F3 => f3(vec3(v[0] * k, v[1] * k, v[2] * k));
 
 const blur = (): F1 => {
@@ -74,7 +75,8 @@ export class Daylight {
         const spread = nh.mul(nh).mul(a2.oneMinus()).oneMinus();
         const peak = a2.div(spread.mul(spread)).mul(0.5 / Math.PI).div(max(mix(nl.mul(nv).mul(2), nl.add(nv), a), 1e-6));
         const deep = bright(float(PLAIN) as unknown as F3).oneMinus().mul(1 / Math.PI);
-        return f3(light.mul(nl).mul(matte.mul(deep).add(bright(facing as F3).mul(peak).mul(spare))));
+        const shine = min(light.mul(nl).mul(bright(facing as F3)).mul(peak).mul(spare), GLARE);
+        return f3(light.mul(nl).mul(matte).mul(deep).add(shine));
       };
       const bounced = f1(thrown(f1(float(PLAIN))).toVar());
       const around = f3(this.seen(n, f1(float(1))).mul(this.power).add(mix(this.below, this.above, n.y.mul(0.5).add(0.5))));

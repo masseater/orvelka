@@ -5,7 +5,7 @@ import { armored } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
 import { helpless, limp } from "../sim/rouse.ts";
 import { groundAt } from "../sim/stage.ts";
-import { ST, type Fighter, type SimEvent, UKEMI, type World, actionsOf, aimedAt, alive, bySlot, heartOf, isStray, spec, stageOf } from "../sim/state.ts";
+import { ST, type Fighter, type SimEvent, UKEMI, type World, actionsOf, aimedAt, alive, bySlot, heartOf, isStray, meleeOf, spec, stageOf } from "../sim/state.ts";
 import { CARDS, type Look, SYSTEM, bladed, isMelee } from "../tuning.ts";
 import { actOf } from "./act.ts";
 import type { Actor, BladeRow } from "./actor.ts";
@@ -109,13 +109,15 @@ const aft = (f: Fighter, up: number): V => {
 const xyz = (p: { x: number; y: number; z: number }): V => [p.x, p.y, p.z];
 const pace = (f: Fighter): number => Math.hypot(f.vx, f.vy, f.vz);
 const under = (w: World, f: Fighter): number => groundAt(w.stage, f.x, f.z, f.y + 2);
-const lunging = (f: Fighter): boolean => f.st === ST.act && f.stop === 0 && pace(f) > 2.6;
+const charging = (f: Fighter): boolean => f.mk !== "" && f.mPhase === 0 && f.af > (meleeOf(f)!.brace ?? 0);
+const lunging = (f: Fighter): boolean => f.st === ST.act && f.stop === 0 && pace(f) > (charging(f) ? 1.4 : 2.6);
 const soaring = (f: Fighter): boolean => (f.st === ST.rise || f.st === ST.fall) && Math.hypot(f.vx, f.vz) > 1.6;
 const flareOf = (f: Fighter): number => {
   const { sf } = f;
   if (f.st === ST.act && f.act?.dive) return f.vy > 0.6 ? 2.3 : f.vy < -2 ? 1.6 : 1;
   const popped = f.st === ST.ukemi ? sf : f.st === ST.getUp && f.rainbow === 1 ? sf - SYSTEM.react.popUp.from : -1;
   if (popped >= 0) return mix(2.4, 1, clamp((popped - 8) / 9, 0, 1));
+  if (charging(f)) return mix(2.3, clamp(0.5 + 0.45 * pace(f), 1, 2), clamp((f.af - 4) / 10, 0, 1));
   if (f.st === ST.dash) return sf < 4 ? 0.6 : clamp(0.35 + 0.5 * pace(f), 0.9, 2.6);
   if (f.st === ST.morph) return sf < 6 ? 0.6 : sf < 22 ? 2.4 : 1.6;
   if (f.st !== ST.rise) return 1;
@@ -140,6 +142,7 @@ export class Effects {
   private readonly volleys: Volleys;
   private readonly wakes = new Map<number, Wake>();
   private readonly thrusts = new Set<number>();
+  private readonly bolted = new Set<number>();
   private readonly sand: Sand;
   private readonly counter = new Map<number, number>();
   private readonly filled = new Map<number, number>();
@@ -183,6 +186,7 @@ export class Effects {
     this.volleys.clear();
     this.wakes.clear();
     this.thrusts.clear();
+    this.bolted.clear();
     this.sand.clear();
     this.dodges.clear();
     this.pillars.length = 0;
@@ -563,7 +567,7 @@ export class Effects {
         break;
       }
       case "dash":
-        if (f) this.kickoff(w, f);
+        if (f) this.kickoff(w, f, legsOf(spec(f), f.mode).dash / 3.6);
         break;
       case "step":
         if (f) this.sidestep(w, f, e.v > 0);
@@ -820,11 +824,11 @@ export class Effects {
     kit.debris([f.x, floor + 0.4, f.z], 6, 0.6, floor, { paint: gain(kit.dust, 0.75), size: 0.34, way: [f.dirX, 0.3, f.dirZ] });
   }
 
-  private kickoff(w: World, f: Fighter): void {
+  private kickoff(w: World, f: Fighter, force: number): void {
     const { kit } = this;
     const { stage } = w;
     const g = under(w, f);
-    const k = clamp(legsOf(spec(f), f.mode).dash / 3.6, 0.6, 1.3);
+    const k = clamp(force, 0.6, 1.3);
     const back: V = [f.x - f.dirX * 3.4, f.y + 9.5, f.z - f.dirZ * 3.4];
     if (f.y - g < 9) {
       kit.skirt([f.x, g, f.z], 11.5 * k, { stage, tall: 2.5 * k, alpha: 0.6, life: 34 });
@@ -909,6 +913,11 @@ export class Effects {
     if (a.motion.scrape > 0.35 && f.grounded && w.frame % 2 === 0 && Math.hypot(f.vx, f.vz) < 1.3) for (const n of ["@toeL", "@toeR"]) {
       const p = a.point(n);
       if (p.y - f.y < 1.6) kit.clouds.add({ at: [p.x, f.y + 1, p.z], vel: [-f.vx * 0.12 + kit.r(0.1), 0.05, -f.vz * 0.12 + kit.r(0.1)], size: kit.r(2.6, 1.8), grow: 0.07, life: 30, tint: kit.dust, alpha: 0.42, from: 5, lit: kit.lit(stage, p.x, f.y, p.z) });
+    }
+    if (!charging(f)) this.bolted.delete(a.slot);
+    else if (!this.bolted.has(a.slot)) {
+      this.bolted.add(a.slot);
+      this.kickoff(w, f, meleeOf(f)!.speed / 2.4);
     }
     if (f.st === ST.morph) this.wash(w, f, a);
     else if ((f.st === ST.dash && f.sf > 2) || soaring(f) || plunging(f) || lunging(f)) this.rush(w, f);
@@ -1035,15 +1044,16 @@ export class Effects {
       return { ...at, dx: Math.sin(f.yaw), dz: Math.cos(f.yaw), wide: (helm?.hull.wide ?? 4) * 0.42, tall: 5, lead: 0, deep: [k * (1 + 0.7 * Math.max(0, -lean)), k * (1 + 0.7 * Math.max(0, lean))] };
     }
     if (caught(f) && v > 0.45) return { ...at, dx: f.vx / v, dz: f.vz / v, wide: 1.6, tall: 3.6, lead: 2.5, deep: [clamp(v / 1.5, 0, 1), clamp(v / 1.5, 0, 1)] };
-    if (v < 1.2 || !((f.st === ST.dash && f.sf > 2) || soaring(f))) return null;
+    const circling = charging(f) && meleeOf(f)!.around[0] ? f.mSide : 0;
+    if (v < 1.2 || !((f.st === ST.dash && f.sf > 2) || soaring(f) || charging(f))) return null;
     const k = clamp(1 - (f.y - g) / 13, 0, 1) * clamp((v - 1.1) / 1.1, 0, 1);
-    return { ...at, dx: f.vx / v, dz: f.vz / v, wide: 1.3, tall: 2.9, lead: 5, deep: [k, k] };
+    return { ...at, dx: f.vx / v, dz: f.vz / v, wide: 1.3, tall: 2.9, lead: 5, deep: [k * (1 - 0.45 * circling), k * (1 + 0.45 * circling)] };
   }
 
   private wake(w: World, f: Fighter, a: Actor): void {
     let wake = this.wakes.get(a.slot);
     const boat = a.motion.folded === 1 && f.st === ST.morph;
-    const fast = boat || (f.st === ST.dash && f.sf > 1) || soaring(f) || (f.st === ST.rise && plunging(f)) || (f.st === ST.act && pace(f) > 2) || f.st === ST.step;
+    const fast = boat || (f.st === ST.dash && f.sf > 1) || soaring(f) || (f.st === ST.rise && plunging(f)) || (f.st === ST.act && pace(f) > 2) || charging(f) || f.st === ST.step;
     if (!wake) this.wakes.set(a.slot, (wake = { sides: [[], []], tips: [[], []], boat: false, glow: 0 }));
     if (fast) a.place(w, f, 1);
     if (boat && !wake.boat) this.ignite(f, a);

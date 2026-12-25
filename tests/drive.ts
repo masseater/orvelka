@@ -65,6 +65,9 @@ export function enter(f: Fighter, c: MoveCard): string {
   return derived(c) ? `${words}${` ${held}*6 ${last}`.repeat(5)}` : words;
 }
 
+const FACING: Record<string, string> = { "1": "3", "3": "1", "4": "6", "6": "4", "7": "9", "9": "7" };
+export const mirrored = (script: string): string => script.replace(/(?<=^|\s)[1-9]/g, (key) => FACING[key] ?? key);
+
 export function opensAt(when: When, c: MoveCard): number {
   const a = c.def as ActionDef;
   if (typeof when === "number") return when;

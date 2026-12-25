@@ -398,7 +398,7 @@ export class Motion {
     const prey = this.prey(f, target && alive(target) ? target : null, target && other?.(target.slot));
     if (!this.flight.riding || jumped) this.sole = f.grounded;
     else if (!still) this.sole = clamp(f.grounded, this.sole - ALIGHT, this.sole + ALIGHT);
-    const deed = this.show ? present(goal, hands, s, id, this.show) : f.st === ST.morph ? null : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, sole: this.sole, aimY: sight.y, aimP: f.mk ? this.level : sight.p, jolt: this.jolt, speed, ahead, across: side, flow: this.flight.riding ? this.flight.seen(this.yaw) : null, swoop: this.dive(f, target && alive(target) ? target : undefined, floor), linked: this.linked, ...prey });
+    const deed = this.show ? present(goal, hands, s, id, this.show) : f.st === ST.morph ? null : perform(goal, hands, { f, s, id, t: f.af + creep, scale: this.body.scale, sole: this.sole, aimY: sight.y, aimP: f.mk ? this.level : sight.p, jolt: this.jolt, speed, ahead, across: side, curl: this.curl, flow: this.flight.riding ? this.flight.seen(this.yaw) : null, swoop: this.dive(f, target && alive(target) ? target : undefined, floor), linked: this.linked, ...prey });
     this.before = this.deed;
     this.deed = deed;
     if (jumped) this.lead?.reset();
@@ -550,7 +550,8 @@ export class Motion {
 
   private bank(f: Fighter, speed: number): void {
     const way = Math.atan2(f.vx, f.vz);
-    const turn = speed > 0.9 && (f.st === ST.rise || f.st === ST.fall) ? clamp(wrap(way - this.way), -0.06, 0.06) : 0;
+    const banks = f.st === ST.rise || f.st === ST.fall || (f.mk !== "" && f.sf > 1 && !f.mStage && !f.mHits);
+    const turn = speed > 0.9 && banks ? clamp(wrap(way - this.way), -0.06, 0.06) : 0;
     this.way = way;
     this.curl += (turn - this.curl) * 0.22;
   }

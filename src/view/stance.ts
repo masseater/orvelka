@@ -63,7 +63,7 @@ function stroll(p: Pose, c: Ctx, k: number): void {
   }, full);
 }
 
-const GATHER: Part = { pitch: 0.36, py: -1.1, waistX: 0.24, chestX: 0.34, headX: -0.5, ...legs([1.05, 1.7, 0.3, 0.12], [0.55, 1.5, 0.7, 0.14]) };
+export const GATHER: Part = { pitch: 0.36, py: -1.1, waistX: 0.24, chestX: 0.34, headX: -0.5, ...legs([1.05, 1.7, 0.3, 0.12], [0.55, 1.5, 0.7, 0.14]) };
 const CROUCH: Part = { py: -2.3, pitch: 0.16, waistX: 0.26, chestX: 0.34, headX: -0.5, ...legs([0.9, 1.5, 0.2, 0.14], [0.6, 1.4, 0.4, 0.16]) };
 const SKI: Part = { pitch: 0.3, waistX: 0.1, chestX: 0.12, headX: -0.36, py: -2.0, ...feet(1.8, 2.6, 1.9, 0.4, 0.12, 0.2, -0.04, -0.1) };
 

@@ -1,6 +1,6 @@
 import { Vector3 } from "three/webgpu";
 import { type Fighter, actionsOf, meleeOf, spec } from "../sim/state.ts";
-import { type ActionDef, HEAVY, type MeleeStage, type Path, type PathKind, SYSTEM, leaveOf } from "../tuning.ts";
+import { type ActionDef, HEAVY, type MeleeStage, type Path, type PathKind, SYSTEM, charges, leaveOf } from "../tuning.ts";
 import { type Act, BRACES, REFILL, REFILLS, actOf } from "./act.ts";
 import { TRICKS, haste, soar, tumble } from "./flight.ts";
 import type { Footing } from "./foot.ts";
@@ -8,8 +8,9 @@ import { type Key, clamp, ease, mix, play } from "./keys.ts";
 import type { Heft } from "./lead.ts";
 import type { Side } from "./limb.ts";
 import { CHANNELS, type Channel, type Hold, type HoldName, KEEL, type Part, type Pose, type Style, flipped } from "./pose.ts";
-import { add, blend, drift, over, put } from "./parts.ts";
+import { add, blend, carve, drift, over, put } from "./parts.ts";
 import { type Arc, MIGHT, OTHER, STRIKES, type Strike, type Tool, sided } from "./strike.ts";
+import { GATHER } from "./stance.ts";
 import { type Reel, reelAt } from "./winch.ts";
 
 export interface Grip {
@@ -92,6 +93,7 @@ export interface Setting {
   speed: number;
   ahead: number;
   across: number;
+  curl: number;
   flow: Vector3 | null;
   swoop: number;
   mark: Vector3 | null;
@@ -425,11 +427,19 @@ function strike(p: Pose, hands: Hands, S: Strike, t: number, T: Beat, o: Setting
 }
 
 const READY = ["waistY", "chestY", "rx", "ry", "rz", "re", "lx", "ly", "lz", "le"] as const;
-const approach = (s: Style, S: Strike, k: number, pace: number): Part => {
+const SETTLED = 8;
+const approach = (s: Style, S: Strike, ran: number, pace: number): Part => {
   const base: Part = { ...s.poses.dash, pitch: mix(0.4, 0.86, pace), headX: mix(-0.3, -0.6, pace), chestX: -0.12 };
-  for (const c of READY) if (S.wind[c] !== undefined) base[c] = mix(base[c] ?? s.carry[c] ?? 0, S.wind[c]!, 0.62 * k);
-  return base;
+  const k = 0.62 * ease(ran / SETTLED);
+  for (const c of READY) if (S.wind[c] !== undefined) base[c] = mix(base[c] ?? s.carry[c] ?? 0, S.wind[c]!, k);
+  return blend(base, GATHER, 1 - ease((ran - 1.5) / (SETTLED - 1.5)));
 };
+
+function curve(p: Pose, o: Setting, k: number): void {
+  const v = Math.hypot(o.ahead, o.across);
+  const aside = Math.atan2(o.across, Math.max(0.01, o.ahead)) * clamp(v / 0.5, 0, 1);
+  carve(p, clamp(aside, -0.8, 0.8) * k, clamp(o.curl * 24, -1, 1) * k);
+}
 
 const THROUGH = 7;
 const SPUN = 0.88;
@@ -576,9 +586,10 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     const T = stages[Math.min(f.mStage, stages.length - 1)]!;
     out.key = `${f.mk}${f.mStage}.${f.mPhase}`;
     const { linked } = o;
-    const entry = (ran: number): Part => (linked ? blend(short(linked.hit, o.scale, 0), approach(s, S, 1, pace), ease(ran / THROUGH)) : approach(s, S, ease(ran / 8), pace));
+    const entry = (ran: number): Part => (linked ? blend(short(linked.hit, o.scale, 0), approach(s, S, SETTLED, pace), ease(ran / THROUGH)) : approach(s, S, ran, pace));
     if (f.mPhase === 0) {
       put(p, entry(Math.max(0, o.t - brace)));
+      if (o.t > brace) curve(p, o, 1);
       if (brace) put(p, short(S.wind, o.scale, o.sole), ease(o.t / (brace * 0.6)) * (1 - ease((o.t - brace) / 5)));
       if (S.arc) hands.R = along(S.arc, s.wield?.reach ?? 6, !!S.two, S.arc.hand[0] * 0.8, S.arc.edge[0] * 0.92, 0);
       else if (S.lance) hands.R = { h: new Vector3(...S.lance.wind), d: new Vector3(0.12, 0.05, 1).normalize(), e: new Vector3(0, -1, 0) };
@@ -597,7 +608,8 @@ export function perform(p: Pose, hands: Hands, o: Setting): Deed | null {
     const t = o.t / (f.burstLeft > 0 ? SYSTEM.melee.burstTempo : 1);
     const b = bout(S, T, t, before);
     if (b.S !== S) out.key += "+";
-    strike(p, hands, b.S, b.t, b.T, o, out, b.before ? short(b.before.hit, o.scale, o.sole) : entry(linked ? f.sf - f.af : 8), b.before ? !!b.before.two : !!S.two, !!b.before && !b.before.leap && !b.before.flip);
+    strike(p, hands, b.S, b.t, b.T, o, out, b.before ? short(b.before.hit, o.scale, o.sole) : entry(linked ? f.sf - f.af : SETTLED), b.before ? !!b.before.two : !!S.two, !!b.before && !b.before.leap && !b.before.flip);
+    if (!f.mStage && !f.mHits && !o.flow && charges(meleeOf(f)!)) curve(p, o, 1 - ease((t - T.start + 8) / 5));
     if (S.moor && (before?.moor || t > T.start)) out.moor = { sides: S.moor, k: 1 - ease((t - T.start - parted(T)) / 7) };
     if (t > T.start - 1) out.swung = S;
     if (o.flow) {

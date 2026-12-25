@@ -13,6 +13,8 @@ export interface CameraCue {
   focus?: number;
   hang?: number;
   duet?: number;
+  slide?: number;
+  flank?: boolean;
   hit?: boolean;
 }
 
@@ -70,6 +72,8 @@ const loft = (o: Tweak = {}): Make => finish({ orbit: 40, dolly: 0.88, rise: -14
 const duet = (o: Tweak = {}): Make => () => [{ from: 0, to: 60, hit: true, ease: 22, back: 34, duet: 1, ...o }];
 
 const whip = (o: Tweak = {}): Make => () => [{ from: 0, to: 60, hit: true, ease: 16, back: 34, orbit: 14, dolly: 1.25, rise: 14, fov: 4, ...o }];
+
+const flank = (o: Tweak = {}): Make => ({ total }) => [{ from: 1, to: total, ease: 16, back: 26, orbit: 14, slide: 6, rise: -2, roll: -3, flank: true, ...o }];
 
 const both = (...all: Make[]): Make => (span, i) => all.flatMap((m) => m(span, i));
 
@@ -293,8 +297,11 @@ const chosen = (d: MeleeDef, i: number): Make | undefined => {
 };
 
 const LONGEST_RUN = 200;
+const circles = (d: MeleeDef): boolean => d.around[0] > 0 && !d.brace;
+const runIn = (d: MeleeDef): CameraCue[] => (d.brace ? reveal()({ start: d.brace + 6, total: LONGEST_RUN }, 0) : circles(d) ? flank()({ start: 0, total: LONGEST_RUN }, 0) : []);
+
 function made(d: ActionDef | MeleeDef): (readonly CameraCue[])[] {
-  if (isMelee(d)) return [...d.stages.map((s, i) => (chosen(d, i) ?? natural(d, i))(s, i)), ...(d.brace ? [reveal()({ start: d.brace + 6, total: LONGEST_RUN }, 0)] : [])];
+  if (isMelee(d)) return [...d.stages.map((s, i) => [...(i || !circles(d) ? [] : flank({ to: s.start + s.active, ease: 12, orbit: 30, slide: 4 })(s, i)), ...(chosen(d, i) ?? natural(d, i))(s, i)]), runIn(d)];
   const card = CARDS.get(d.id);
   const own = SHOTS[d.id] ?? (d.dive ? both(leap(), CHOP) : card && derived(card) && d.weapon === "shot" ? press() : undefined);
   return [own?.(d, 0) ?? []];

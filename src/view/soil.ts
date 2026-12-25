@@ -150,7 +150,8 @@ function saltworks(o: Crust, g: Field): Lay {
   const bank = bell(shore.add(1.5), 1.15).mul(0.42).mul(lane.oneMinus());
   const across = vec2(Math.cos(PANS.turn), -Math.sin(PANS.turn));
   const gust = smoothstep(0.44, 0.56, wide.w);
-  const ripples = normalize(cameraPosition.xz.sub(at)).mul(mix(float(0.1), float(0.2), gust)).mul(brine);
+  const waves = fine.xy.mul(2).sub(1).mul(0.16);
+  const ripples = normalize(cameraPosition.xz.sub(at)).mul(mix(float(0.1), float(0.2), gust)).add(waves).mul(brine);
   return {
     color: col,
     rough: f1(mix(mix(float(0.94), float(0.82), pan), mix(float(0.05), float(0.26), gust), brine)),

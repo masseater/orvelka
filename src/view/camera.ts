@@ -29,15 +29,28 @@ const EASE = 10;
 const BACK = 24;
 const SWEEP = 8.5 * RAD;
 const FOUND = 12 * RAD;
+const PASSED = 100 * RAD;
+const ASIDE = 20;
+const EDGE = 0.82;
+const PULL = { most: 1.7, out: 0.14, back: 0.03 };
 const HANG = 14;
 const LAND = 1.5;
 const LONG = 9.5;
 const AFLOAT = { reach: 0.17, low: 0.08, hang: 3.4 };
 
-const DIALS = ["dolly", "orbit", "rise", "fov", "roll", "focus", "hang", "on", "solo", "duet"] as const;
+const DIALS = ["dolly", "orbit", "rise", "fov", "roll", "focus", "hang", "on", "solo", "duet", "slide"] as const;
 type Dial = (typeof DIALS)[number];
 type Dials = Record<Dial, number>;
-const REST: Dials = { dolly: 1, orbit: 0, rise: 0, fov: 0, roll: 0, focus: 0, hang: 0, on: 0, solo: 0, duet: 0 };
+const REST: Dials = { dolly: 1, orbit: 0, rise: 0, fov: 0, roll: 0, focus: 0, hang: 0, on: 0, solo: 0, duet: 0, slide: 0 };
+
+const least = (lo: number, hi: number, enough: (v: number) => boolean, steps: number): number => {
+  for (let i = 0; i < steps; i++) {
+    const mid = (lo + hi) / 2;
+    if (enough(mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+};
 
 export interface Take {
   eye: Vector3;
@@ -59,6 +72,10 @@ interface State {
   tx: number;
   ty: number;
   tz: number;
+  gx: number;
+  gz: number;
+  slack: number;
+  pull: number;
   far: number;
   vx: number;
   vz: number;
@@ -115,7 +132,7 @@ function clear(f: Fighter, t: Fighter, yaw: number, far: number): number {
 
 export class Follow {
   readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.6, 5200);
-  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0, ox: 0, oy: 0, oz: 0 };
+  private cur: State = { yaw: 0, rise: CAMERA.low, reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, gx: 0, gz: 0, slack: 0, pull: 1, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0, ox: 0, oy: 0, oz: 0 };
   private prev: State = { ...this.cur };
   private dial: Dials = { ...REST };
   private past: Dials = { ...REST };
@@ -135,6 +152,9 @@ export class Follow {
   private clock = 0;
   private push = new Vector3();
   private ready = false;
+  private fresh = true;
+  private aim = 0;
+  private aspect = 16 / 9;
   private v = new Vector3();
   private look = new Vector3();
   private seat = new Vector3();
@@ -152,12 +172,12 @@ export class Follow {
     const spinning = f.mPhase === 1 && stageOf(f)?.path?.spin;
     c.sail += (ease(f.fold / SYSTEM.morph.foldFrames) - c.sail) * 0.14;
     c.lay += (clamp(this.lay, 0, 1) - c.lay) * 0.16;
-    const least = CAMERA.low - AFLOAT.low * c.sail;
+    const low = CAMERA.low - AFLOAT.low * c.sail;
     let yaw = f.yaw;
     let near = 0;
     let far = 0;
     let foe = [Math.sin(c.yaw) * 60, 0, Math.cos(c.yaw) * 60];
-    let rise = least;
+    let rise = low;
     if (t) {
       const d = Math.hypot(t.x - f.x - c.ox, t.z - f.z - c.oz);
       const [dx, dz] = spinning ? [Math.sin(c.yaw) * d, Math.cos(c.yaw) * d] : [t.x - f.x - c.ox, t.z - f.z - c.oz];
@@ -169,10 +189,10 @@ export class Follow {
       foe = [dx, over, dz];
       if (t.slot !== this.watched || !alive(t)) this.seeking = true;
       this.watched = t.slot;
-      rise = this.over(d, over + c.hang, c.reach, least, STEEP + (CAMERA.clash - STEEP) * near);
+      rise = this.over(d, over + c.hang, c.reach, low, STEEP + (CAMERA.clash - STEEP) * near);
       const o = Math.abs(this.swing(c.near, this.dial));
       const beside = Math.atan2(d * Math.sin(o), c.reach + d * Math.cos(o));
-      rise = mix(rise, Math.min(rise, least), Math.max(clamp(beside / BESIDE - 1, 0, 1), clamp(this.dial.hang, 0, 1)));
+      rise = mix(rise, Math.min(rise, low), Math.max(clamp(beside / BESIDE - 1, 0, 1), clamp(this.dial.hang, 0, 1)));
     }
     if (!this.ready) {
       c.yaw = yaw;
@@ -180,11 +200,13 @@ export class Follow {
       this.ready = true;
       this.prev = { ...c };
     }
+    if (!this.seeking && Math.abs(wrap(yaw - c.yaw)) > PASSED && Math.abs(this.dial.orbit) > ASIDE) this.swap();
     const gap = wrap(yaw - c.yaw);
     c.yaw += clamp(gap * clamp(CAMERA.turn * (1 - near * 0.6) + Math.abs(gap) * 0.03, 0, 0.3), Math.min(0, -SWEEP - turn), Math.max(0, SWEEP - turn));
     this.seeking &&= Math.abs(gap) > FOUND;
     if (this.seeking) foe = [Math.sin(c.yaw) * Math.hypot(foe[0]!, foe[2]!), foe[1]!, Math.cos(c.yaw) * Math.hypot(foe[0]!, foe[2]!)];
     c.rise += (rise - c.rise) * mix(CAMERA.tilt, 0.2, this.dial.on);
+    [c.gx, c.gz] = [foe[0]!, foe[2]!];
     const strike = f.mk !== "" && f.mPhase === 1 ? 1 : 0;
     const fov = CAMERA.fov - c.far * 10 + widening(f) - strike * 2;
     c.fov += (fov - c.fov) * (fov > c.fov ? 0.2 : 0.07);
@@ -206,7 +228,23 @@ export class Follow {
     c.hang = AFLOAT.hang * c.sail + this.room;
     const reach = CAMERA.distance * (1 + AFLOAT.reach * c.sail) * clamp(this.open(stage, f, c.yaw + this.swing(c.near, this.dial), c.rise + this.dial.rise * RAD), 0.7, 1);
     c.reach += (reach - c.reach) * (reach < c.reach ? 0.45 : 0.06);
+    this.follow(f);
     this.rattle(shakes, f, f.slot);
+  }
+
+  private follow(f: Fighter): void {
+    const c = this.cur;
+    const { d, half, behind, reach, heading, real: [gx, gz], place } = this.sight(1, f, this.aspect);
+    this.aim = this.fresh ? heading : this.aim + clamp(wrap(heading - this.aim), -SWEEP, SWEEP);
+    c.slack = wrap(this.aim - heading);
+    const holds = (pull: number): boolean => {
+      const { x, z } = place(behind + c.slack, reach * pull);
+      return Math.abs(wrap(Math.atan2(gx - x, gz - z) - this.aim)) < Math.atan(EDGE * half * this.aspect);
+    };
+    const pull = d.solo > 0.01 || d.duet > 0.01 || holds(1) ? 1 : least(1, PULL.most, holds, 7);
+    c.pull = this.fresh ? pull : c.pull + clamp(pull - c.pull, -PULL.back, PULL.out);
+    if (this.fresh) Object.assign(this.prev, { slack: c.slack, pull });
+    this.fresh = false;
   }
 
   private trail(f: Fighter, holder: Fighter | undefined): void {
@@ -234,10 +272,11 @@ export class Follow {
 
   reset(): void {
     this.ready = false;
+    this.fresh = true;
     this.trauma = 0;
     this.room = 0;
     this.push.set(0, 0, 0);
-    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0, ox: 0, oy: 0, oz: 0 });
+    Object.assign(this.cur, { reach: CAMERA.distance, fov: CAMERA.fov, lift: 0, hang: 0, sail: 0, lay: 0, near: 0, tx: 0, ty: 0, tz: 0, gx: 0, gz: 0, slack: 0, pull: 1, far: 0, vx: 0, vz: 0, wx: 0, wz: 0, flank: 0, ox: 0, oy: 0, oz: 0 });
     this.was = null;
     this.duet.drop();
     this.cut(null);
@@ -248,6 +287,7 @@ export class Follow {
     this.side = side;
     this.dial = { ...this.goal(cue) };
     this.past = { ...this.dial };
+    this.fresh = true;
     for (const k of DIALS) this.rate[k] = 0;
   }
 
@@ -256,7 +296,7 @@ export class Follow {
     const orbit = (cue.orbit ?? 0) * this.side;
     return {
       dolly: cue.dolly ?? 1, orbit, rise: cue.rise ?? 0, fov: cue.fov ?? 0, roll: (cue.roll ?? 0) * this.side, focus: cue.focus ?? 0, hang: cue.hang ?? 0,
-      on: cue.orbit || cue.focus || cue.duet ? 1 : 0, solo: clamp((Math.abs(orbit) - 85) / 25, 0, 1), duet: cue.duet ?? 0,
+      on: cue.orbit || cue.focus || cue.duet ? 1 : 0, solo: clamp((Math.abs(orbit) - 85) / 25, 0, 1), duet: cue.duet ?? 0, slide: (cue.slide ?? 0) * this.side,
     };
   }
 
@@ -264,7 +304,7 @@ export class Follow {
     if (!next && this.cue && between(f) && !looksAway(f)) next = this.cue;
     if (next !== this.cue) {
       if (next) {
-        if (Math.abs(this.dial.orbit) < 4 || next.ease === 0) this.side = this.free(stage, f, t, next);
+        if (next.flank || Math.abs(this.dial.orbit) < 4 || next.ease === 0) this.side = this.free(stage, f, t, next);
         if (next.ease === 0) return this.cut(next, this.side);
         this.span = next.ease ?? EASE;
       } else this.span = this.cue?.back ?? BACK;
@@ -279,6 +319,13 @@ export class Follow {
       this.dial[k] = to[k] + (x + v) * e;
       this.rate[k] = (this.rate[k] - w * v) * e;
     }
+  }
+
+  private swap(): void {
+    const way = Math.sign(this.dial.orbit);
+    for (const s of [this.cur, this.prev]) s.yaw += way * Math.PI;
+    for (const d of [this.dial, this.past]) d.orbit -= way * 180;
+    this.side = -this.side;
   }
 
   private pair(stage: Stage, f: Fighter, t: Fighter | undefined): void {
@@ -305,13 +352,14 @@ export class Follow {
   }
 
   private free(stage: Stage, f: Fighter, t: Fighter | undefined, cue: CameraCue): number {
-    if (Math.abs(cue.orbit ?? 0) < 8) return 1;
+    const first = cue.flank ? -f.mSide : 1;
+    if (Math.abs(cue.orbit ?? 0) < 8) return first;
     const rise = this.cur.rise + (cue.rise ?? 0) * RAD;
     const at = (s: number): number => {
       const yaw = this.cur.yaw + s * cue.orbit! * RAD;
       return Math.min(this.open(stage, f, yaw, rise), t ? clear(f, t, yaw, CAMERA.distance * (cue.dolly ?? 1)) : 1);
     };
-    return at(1) < 0.72 && at(-1) > at(1) + 0.15 ? -1 : 1;
+    return at(first) < 0.72 && at(-first) > at(first) + 0.15 ? -first : first;
   }
 
   private open(stage: Stage, f: Fighter, yaw: number, rise: number): number {
@@ -322,7 +370,7 @@ export class Follow {
     return hit < 0 ? 1 : hit * 0.92;
   }
 
-  private over(d: number, y: number, r: number, least: number, most: number): number {
+  private over(d: number, y: number, r: number, low: number, most: number): number {
     const { sail } = this.cur;
     const crest = mix(this.crest, this.deck, sail) + AFLOAT.hang * sail;
     const gap = (e: number): number => {
@@ -330,30 +378,19 @@ export class Follow {
       const high = CAMERA.pivot + r * Math.sin(e);
       return Math.atan2(y + CAMERA.sole - high, d + back) - Math.atan2(crest - high, back) - CAMERA.gap;
     };
-    let lo = clamp(least - Math.max(0, Math.atan2(y, Math.max(30, d))) * 0.5, -0.12, least);
-    let hi = Math.max(lo, most);
+    const lo = clamp(low - Math.max(0, Math.atan2(y, Math.max(30, d))) * 0.5, -0.12, low);
+    const hi = Math.max(lo, most);
     if (gap(lo) >= 0) return lo;
     if (gap(hi) <= 0) return hi;
-    for (let i = 0; i < 10; i++) {
-      const mid = (lo + hi) / 2;
-      if (gap(mid) < 0) lo = mid;
-      else hi = mid;
-    }
-    return hi;
+    return least(lo, hi, (e) => gap(e) >= 0, 10);
   }
 
   private swing(near: number, d: Dials): number {
     return near * TURN * (1 - d.on) + d.orbit * RAD;
   }
 
-  frame(alpha: number, at: Vector3, stage: Stage, aspect: number, take?: Take | null): void {
+  private sight(alpha: number, at: { x: number; y: number; z: number }, aspect: number) {
     const cam = this.camera;
-    if (take) {
-      cam.position.copy(take.eye);
-      this.look.copy(take.look);
-      this.heading = Math.atan2(take.look.x - take.eye.x, take.look.z - take.eye.z);
-      return this.settle(alpha, take.fov, take.roll, aspect);
-    }
     const a = this.prev;
     const b = this.cur;
     const m = (k: Plain): number => a[k] + (b[k] - a[k]) * alpha;
@@ -367,9 +404,9 @@ export class Follow {
     const half = Math.tan((fov * Math.PI) / 360);
     const lx = clamp((m("wx") - m("vx")) * 1.1, -2.4, 2.4);
     const lz = clamp((m("wz") - m("vz")) * 1.1, -2.4, 2.4);
-    const px = at.x + lx;
+    const px = at.x + lx - Math.cos(yaw) * d.slide;
     const py = at.y + CAMERA.pivot + m("lift") - m("hang");
-    const pz = at.z + lz;
+    const pz = at.z + lz + Math.sin(yaw) * d.slide;
     const tx = at.x + m("tx");
     const ty = at.y + m("ty");
     const tz = at.z + m("tz");
@@ -388,13 +425,7 @@ export class Follow {
         return Math.max(high() - sky, crown() - brim) - low() - sole;
       };
       if (need(plain) <= 0) return plain;
-      let [lo, hi] = [1, 2.2 / Math.min(1, d.dolly)];
-      for (let i = 0; i < 8; i++) {
-        const mid = (lo + hi) / 2;
-        if (need(plain * mid) > 0) lo = mid;
-        else hi = mid;
-      }
-      return plain * lo;
+      return plain * least(1, 2.2 / Math.min(1, d.dolly), (r) => need(plain * r) <= 0, 8);
     };
     const across = half * aspect;
     const rim = mix(Math.atan(WIDE * across), Math.PI, d.solo);
@@ -404,25 +435,32 @@ export class Follow {
       return wrap(Math.atan2(tx - cam.position.x, tz - cam.position.z) - o);
     };
     const full = this.swing(near, d);
-    let turn = full;
-    if (d.on > 0.01 && Math.abs(lead(yaw + full)) > rim + own) {
-      let [lo, hi] = [0, 1];
-      for (let i = 0; i < 7; i++) {
-        const mid = (lo + hi) / 2;
-        if (Math.abs(lead(yaw + full * mid)) > rim + own) hi = mid;
-        else lo = mid;
-      }
-      turn = full * lo;
-    }
+    const shown = (o: number): boolean => Math.abs(lead(yaw + o)) <= rim + own;
+    const turn = d.on < 0.01 || shown(full) ? full : full * (1 - least(0, 1, (q) => shown(full * (1 - q)), 7));
     const aside = lead(yaw + turn);
     const pan = clamp(clamp(aside * d.focus * 0.5, aside - rim, aside + rim), -own, own);
+    const behind = yaw + turn;
+    return { at, d, fov, half, rise, behind, reach: reach(behind), heading: behind + pan + m("flank"), pan, pivot: [px, py, pz] as const, foe: [tx, ty, tz] as const, real: [at.x + m("gx"), at.z + m("gz")] as const, slack: m("slack"), pull: m("pull"), place, pitch, high, crown, low, sky, brim, sole };
+  }
+
+  frame(alpha: number, from: Vector3, stage: Stage, aspect: number, take?: Take | null): void {
+    const cam = this.camera;
+    if (take) {
+      cam.position.copy(take.eye);
+      this.look.copy(take.look);
+      this.heading = Math.atan2(take.look.x - take.eye.x, take.look.z - take.eye.z);
+      return this.settle(alpha, take.fov, take.roll, aspect);
+    }
+    this.aspect = aspect;
+    const { at, d, fov, half, rise, behind, reach, heading, pan, pivot: [px, py, pz], foe: [tx, ty, tz], slack, pull, place, pitch, high, crown, low, sky, brim, sole } = this.sight(alpha, from, aspect);
+    const k = clamp(d.duet, 0, 1);
+    place(behind + slack, reach * pull);
     const floor = surfaceAt(stage, cam.position.x, cam.position.z);
     const lowest = floor > at.y + 9 ? -999 : floor + 3;
     if (cam.position.y < lowest) cam.position.y = lowest;
     const foe = pitch(tx, ty + CORE, tz);
     const gaze = mix(clamp(foe - Math.atan(0.2 * half), Math.max(foe - sky, high() - sky, crown() - brim), low() + sole), pitch(at.x, at.y + 10.5, at.z), d.solo);
-    const k = clamp(d.duet, 0, 1);
-    const o = yaw + turn + pan + m("flank");
+    const o = heading + slack;
     this.heading = o;
     let [tip, lens] = [clamp(gaze, -1.35, 1.35), fov];
     if (this.duet.live) {
