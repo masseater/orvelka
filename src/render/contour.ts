@@ -35,6 +35,7 @@ import {
   type TextureNode,
 } from "three/webgpu";
 import { f3, f4, type F1, type F3, type F4 } from "./node.ts";
+import { GHOST } from "./teams.ts";
 
 type I1 = Node<"int">;
 
@@ -246,11 +247,11 @@ export function sift(m: NodeMaterial, code: F1): { value: number } {
 
 export function ghostMaterial(): MeshBasicNodeMaterial {
   const m = new MeshBasicNodeMaterial({
-    color: 0xff6a92,
     fog: false,
     depthWrite: false,
     depthFunc: GreaterDepth,
   });
+  m.colorNode = GHOST;
   const grid = screenCoordinate.xy.floor();
   m.maskNode = grid.x.add(grid.y).mod(2).lessThan(1) as unknown as Node<"bool">;
   m.mrtNode = stamped(float(share(HIDDEN)) as unknown as F1);

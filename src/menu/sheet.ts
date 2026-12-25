@@ -162,7 +162,7 @@ export class Sheet {
   private slide(e: PointerEvent): void {
     const item = this.items[this.drag];
     const box = (
-      item?.matches("[data-gauge]") ? item : item?.querySelector(".gauge")
+      item?.matches("[data-gauge]") ? item : item?.querySelector(".gauge, [data-gauge]")
     )?.getBoundingClientRect();
     if (box) this.menu.slide(this.drag, (e.clientX - box.left) / box.width);
   }
@@ -271,7 +271,7 @@ export class Sheet {
   private paint(view: View, fresh: boolean, p: Prompt): void {
     const { menu } = this;
     const next = drawn(
-      `<section class="screen ${view.name}">${view.html()}<p class="said" role="status">${this.note()}</p></section>`,
+      `<section class="screen ${view.name}">${view.html()}<p class="said" role="status">${menu.armed ? "" : this.note()}</p></section>`,
     );
     const at = new Map(menu.spec!.rows.map((r, i) => [r.id, i]));
     for (const el of next.querySelectorAll<HTMLElement>("[data-id]")) {

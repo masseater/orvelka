@@ -179,7 +179,7 @@ class Stage implements App {
     this.hear["keyup"]!(e);
   }
   blip(): void {}
-  volume(): void {}
+  suit(): void {}
   sample(): void {}
   regrade(): void {}
   pose(): void {}

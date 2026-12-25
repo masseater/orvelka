@@ -8,6 +8,10 @@
   background: var(--ink);
   transform-origin: 0 0;
 }
+.settings .brink {
+  position: absolute;
+  width: 11.2rem;
+}
 .settings h1 {
   position: absolute;
   left: 1.5rem;
@@ -80,11 +84,13 @@
   width: 6.4rem;
   height: 5.9rem;
   box-shadow: 0 0 0 0.08rem var(--salt);
+  font-size: 0.24rem;
   transform-origin: 0 0;
   animation: from-right var(--enter) var(--glide) backwards;
 }
 .sample .cut {
   overflow: hidden;
+  animation: quake 420ms linear;
 }
 .sample .view {
   height: calc(120% / var(--far));
@@ -103,9 +109,6 @@
   opacity: 0;
   animation: flare 620ms ease-out;
 }
-.sample .cut {
-  animation: quake 420ms linear;
-}
 .sample .lock {
   position: absolute;
   left: 50%;
@@ -115,33 +118,54 @@
   color: var(--foe);
 }
 .sample .lock svg {
-  width: 2.8rem;
-  margin: 0 0 0 -1.4rem;
+  width: 11.6em;
+  margin-left: -5.8em;
   fill: none;
   stroke: currentcolor;
   stroke-width: 5;
 }
-.sample .lock > span {
+.sample :is(.lock, .mate) > span {
   display: grid;
-  gap: 0.06rem;
+  gap: 0.2em;
   color: var(--salt);
-  font-size: calc(0.24rem * var(--size));
+  font-size: calc(1em * var(--size));
   white-space: nowrap;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.25em var(--ink);
 }
 .sample .lock .fig {
-  font-size: calc(0.7rem * var(--size));
+  font-size: 2.9em;
+  -webkit-text-stroke-width: 0.1em;
 }
-.sample .lock s {
-  height: calc(0.1rem * var(--size));
+.sample s {
+  width: 4.6em;
+  height: 0.38em;
   background: var(--foe);
+  box-shadow: 0 0 0 0.12em var(--ink);
 }
-.sample .fps {
+.sample .mate {
   position: absolute;
-  right: 0.2rem;
-  top: 0.24rem;
-  padding: 0.08rem 0.16rem;
+  left: 12%;
+  top: 13%;
+}
+.sample .mate > span {
+  justify-items: center;
+}
+.sample .mate :is(s, i) {
+  background: var(--own);
+}
+.sample .mate i {
+  width: 1.25em;
+  height: 0.84em;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.sample .rate {
+  position: absolute;
+  right: 0.8em;
+  top: 1em;
+  padding: 0.2em 0.4em;
   background: var(--ink);
-  font-size: calc(0.36rem * var(--size));
+  font-size: calc(1.5em * var(--size));
 }
 @keyframes flare {
   8% {
@@ -160,10 +184,20 @@
 }
 @media (max-aspect-ratio: 3 / 2) {
   .sample {
-    left: 4.4rem;
+    left: 3.2rem;
     top: 8.2rem;
-    width: 3.7rem;
+    width: 3.8rem;
     height: 2.3rem;
+    font-size: 0.135rem;
+  }
+}
+@media (max-aspect-ratio: 1 / 1) {
+  .sample {
+    left: 3.6rem;
+    top: 9.1rem;
+    width: 7.6rem;
+    height: 6.4rem;
+    font-size: 0.24rem;
   }
 }
 .binds .wall {
@@ -184,8 +218,8 @@
 }
 .diagram {
   position: absolute;
-  inset: 1.6rem 0.9rem auto;
-  height: 3.9rem;
+  inset: 1.5rem 0.9rem auto;
+  height: 4.1rem;
 }
 .diagram svg {
   display: block;
@@ -197,7 +231,7 @@
   fill: color-mix(in srgb, var(--salt) 9%, transparent);
 }
 .diagram .other rect {
-  fill: color-mix(in srgb, var(--salt) 20%, transparent);
+  fill: color-mix(in srgb, var(--salt) 22%, transparent);
 }
 .diagram .used rect,
 .diagram :is(rect, circle).used {
@@ -215,9 +249,21 @@
 .diagram .cap {
   font-size: 11px;
 }
-.diagram .away,
+.diagram .away {
+  fill: var(--salt);
+  text-anchor: start;
+}
+.diagram .pad path:not(.body) {
+  fill: none;
+  stroke: color-mix(in srgb, var(--salt) 40%, transparent);
+  stroke-width: 1.5;
+}
 .diagram .pad text {
   fill: var(--salt);
+  font-size: 15px;
+}
+.diagram .pad .cap {
+  font-size: 13px;
 }
 .diagram .pad .start {
   text-anchor: start;
@@ -225,18 +271,17 @@
 .diagram .pad .end {
   text-anchor: end;
 }
-.diagram .pad .on {
+.diagram .pad :is(.on text, text.on) {
   fill: var(--gold);
 }
-.diagram .pad path:not(.body) {
-  fill: none;
-  stroke: color-mix(in srgb, var(--salt) 40%, transparent);
+.diagram .pad .on path {
+  stroke: var(--gold);
 }
 .binds .list {
   position: absolute;
   left: 2.2rem;
   right: 0.9rem;
-  top: 6rem;
+  top: 5.84rem;
   grid-template-rows: repeat(var(--deep), 0.68rem);
   grid-auto-flow: column;
   grid-auto-columns: 1fr;

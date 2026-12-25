@@ -25,3 +25,4 @@ export {
 } from "./node.ts";
 export { createPipeline, type Quality, type ViewPipeline } from "./pipeline.ts";
 export { luma } from "./smooth.ts";
+export { TEAM, dye } from "./teams.ts";

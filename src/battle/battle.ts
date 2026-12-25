@@ -26,6 +26,7 @@ import {
   HIDDEN,
   Insert,
   Marks,
+  TEAM,
   createPipeline,
   hidden,
   type Pen,
@@ -73,23 +74,13 @@ const RIVAL: Record<
   davit: { keep: 0, wash: [0.5, 1.5, 1.3], alt: [0.6, 0.12, 0.3] },
 };
 
-const TRIM = { own: 0x8f8f80, foe: 0x7c2c42 };
-const [BLUE, RED] = [0x23c4ea, 0xff2f52];
-const PENS: readonly [
-  Record<"near" | "mark" | "veil", Pen>,
-  Record<"near" | "mark" | "veil", Pen>,
-] = [
-  {
-    near: { color: BLUE, width: 1.3, alpha: 0.85, dark: 0 },
-    mark: { color: BLUE, width: 2, alpha: 1, dark: 0.5 },
-    veil: { color: 0x7fdcf2, width: 1.1, alpha: 0.75, dark: 0 },
-  },
-  {
-    near: { color: RED, width: 1.4, alpha: 0.9, dark: 0.25 },
-    mark: { color: RED, width: 2, alpha: 1, dark: 0.5 },
-    veil: { color: 0xff6a92, width: 1.1, alpha: 0.75, dark: 0 },
-  },
+type Stroke = Omit<Pen, "color">;
+const NEAR_PEN: readonly [own: Stroke, foe: Stroke] = [
+  { width: 1.3, alpha: 0.85, dark: 0 },
+  { width: 1.4, alpha: 0.9, dark: 0.25 },
 ];
+const MARK_PEN: Stroke = { width: 2, alpha: 1, dark: 0.5 };
+const VEIL_PEN: Stroke = { width: 1.1, alpha: 0.75, dark: 0 };
 const BULK = 15;
 const CLINCH = 46;
 
@@ -121,6 +112,7 @@ export class BattleView {
   private p = new Vector3();
   private facing = -1;
   home: number | null = null;
+  flash = 1;
   private graded = 0;
   private spots: { mesh: Mesh; k: { value: number } }[];
 
@@ -199,6 +191,10 @@ export class BattleView {
     ]);
   }
 
+  recolor(): void {
+    this.facing = -1;
+  }
+
   private face(team: number): void {
     if (team === this.facing) return;
     this.facing = team;
@@ -210,7 +206,7 @@ export class BattleView {
     const dress = (a: Actor, side: number): void => {
       const own = side === team;
       const { uniforms, model } = a.rig;
-      uniforms.side.value.set(own ? TRIM.own : TRIM.foe);
+      uniforms.side.value.set(TEAM[own ? 0 : 1].trim);
       uniforms.ink.value = own ? 0 : stage.id === "saltpan" ? 0.4 : 0.22;
       const rival = !own && ours.has(model.id) ? RIVAL[model.id]! : null;
       uniforms.swap.value = rival ? 1 : 0;
@@ -386,15 +382,17 @@ export class BattleView {
         if (staged || q === a || f.state === ST.dead) continue;
         this.p.copy(q.at);
         this.p.y += 9;
-        const pen = PENS[f.team === own ? 0 : 1];
-        v.marks.put(q.slot + 1, target ? pen.mark : pen.near, this.p, BULK, camera, k);
-        if (target) v.marks.put(HIDDEN, pen.veil, this.p, BULK, camera);
+        const side = f.team === own ? 0 : 1;
+        const { edge, veil: faint } = TEAM[side];
+        const pen = target ? MARK_PEN : NEAR_PEN[side];
+        v.marks.put(q.slot + 1, { ...pen, color: edge }, this.p, BULK, camera, k);
+        if (target) v.marks.put(HIDDEN, { ...VEIL_PEN, color: faint }, this.p, BULK, camera);
       }
       this.effects.peek(staged ? null : seen);
       const guest = (at: Vector3, r: number, side: number, k = 0): void =>
         v.marks.put(
           GUEST + 1 + (side === own ? 0 : 1),
-          PENS[side === own ? 0 : 1].near,
+          { ...NEAR_PEN[side === own ? 0 : 1], color: TEAM[side === own ? 0 : 1].edge },
           at,
           r,
           camera,
@@ -426,6 +424,7 @@ export class BattleView {
         this.arena.aim(this.p.x, this.p.y, this.p.z, NEAR);
       }
       v.pipe.hurt.value = staged ? 0 : v.hurt;
+      v.pipe.flare.value = this.flash;
       if (v.target) this.renderer.setCanvasTarget(v.target);
       if (!cutin.on) return v.pipe.render();
       v.pipe.hold();

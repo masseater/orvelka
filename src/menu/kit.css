@@ -64,7 +64,7 @@ html {
   background: currentColor;
   clip-path: polygon(100% 0, 0 50%, 100% 100%);
 }
-.screen .turn.more {
+.screen .turn:is(.more, .into) {
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 .screen .said {

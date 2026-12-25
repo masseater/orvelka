@@ -246,6 +246,7 @@ export class Follow {
   private look = new Vector3();
   private seat = new Vector3();
   shake = 1;
+  far = 1;
   crest = 19;
   deck = 19;
   lay = 0;
@@ -346,6 +347,7 @@ export class Follow {
     c.hang = AFLOAT.hang * c.sail + this.room;
     const reach =
       CAMERA.distance *
+      this.far *
       (1 + AFLOAT.reach * c.sail) *
       clamp(
         this.open(stage, f, c.yaw + this.swing(c.near, this.dial), c.rise + this.dial.rise * RAD),
@@ -507,14 +509,14 @@ export class Follow {
       const yaw = this.cur.yaw + s * cue.orbit! * RAD;
       return Math.min(
         this.open(stage, f, yaw, rise),
-        t ? clear(f, t, yaw, CAMERA.distance * (cue.dolly ?? 1)) : 1,
+        t ? clear(f, t, yaw, CAMERA.distance * this.far * (cue.dolly ?? 1)) : 1,
       );
     };
     return at(first) < 0.72 && at(-first) > at(first) + 0.15 ? -first : first;
   }
 
   private open(stage: Stage, f: Fighter, yaw: number, rise: number): number {
-    const D = CAMERA.distance;
+    const D = CAMERA.distance * this.far;
     const flat = Math.cos(rise) * D;
     const y = f.y + 13;
     const hit = segmentHit(

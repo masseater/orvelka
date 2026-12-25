@@ -18,7 +18,8 @@ function controlHtml(r: Row): string {
     return `<span class="bars" data-gauge>${Array.from({ length: steps }, (_, i) => `<i${i < lit ? ' class="on"' : ""}></i>`).join("")}</span><b class="fig flat">${Math.round(at() * 100)}</b>`;
   }
   const said = flat(r.value?.() ?? r.sub ?? "");
-  return turns(r) ? `<i class="turn less"></i>${said}<i class="turn more"></i>` : said;
+  if (turns(r)) return `<i class="turn less"></i>${said}<i class="turn more"></i>`;
+  return r.act && !r.sure ? `${said}<i class="turn into"></i>` : said;
 }
 
 export function rowHtml(r: Row, menu: Menu): string {

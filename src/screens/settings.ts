@@ -259,9 +259,11 @@ export function settings(app: App): Page {
     ],
     data: () => [{ id: "wipe", label: SAYS.wipe, sure: SAYS.wiped, act: () => app.wipe() }],
   };
+  const stand = (): void => app.show(tab === "looks" ? ANY : app.form.me);
   const turn = (to: Tab): void => {
     if (tab === to) return;
     tab = to;
+    stand();
     app.menu.refresh(`tab:${to}`);
   };
   const reset: Row = {
@@ -304,20 +306,23 @@ export function settings(app: App): Page {
             ? tabs.map((k) => [`tab:${k}`])
             : all.map((r) => [r.id]),
         back: () => (app.menu.row?.id.startsWith("tab:") ? app.menu.pop() : app.menu.refresh(to)),
-        enter: () => app.pose("home"),
+        enter: () => {
+          app.pose("home");
+          stand();
+        },
         live: () =>
           `${app.desk.full}${app.scale}${DEVICES.map((d) => app.devices.padName(d)).join()}`,
         view: {
           name: "settings",
           html: () =>
-            `<i class="wall lean" data-edge></i><kbd data-on="back" data-key="back"></kbd><h1 class="${lettered(SAYS.title)}">${SAYS.title}</h1>
+            `<i class="wall lean"></i><i class="brink" data-edge></i><kbd data-on="back" data-key="back"></kbd><h1 class="${lettered(SAYS.title)}">${SAYS.title}</h1>
 <ol class="tabs lean">${tabs
               .map(
                 (k) =>
                   `<li data-id="tab:${k}"${k === tab ? ' class="on"' : ""}><b class="flat">${esc(SAYS.tabs[k])}</b></li>`,
               )
               .join("")}</ol>
-${listHtml(rows, app.menu)}${OWNED[tab] ? `<ul class="list reset lean">${rowHtml(reset, app.menu)}</ul>` : ""}${tab === "looks" ? sampleHtml(app) : ""}${tab === "hands" ? diagram(app, app.menu.row?.id) : ""}`,
+${listHtml(rows, app.menu)}${OWNED[tab] ? `<ul class="list reset lean" style="--n:${rows.length}">${rowHtml(reset, app.menu)}</ul>` : ""}${tab === "looks" ? sampleHtml(app) : ""}`,
         },
       };
     },
@@ -325,20 +330,18 @@ ${listHtml(rows, app.menu)}${OWNED[tab] ? `<ul class="list reset lean">${rowHtml
 }
 
 function sampleHtml({ form: f, save: { settings: s } }: App): string {
-  const foe = f.foeA === ANY ? 7 : f.foeA;
+  const [mate, foe] = [f.mate === ANY ? 2 : f.mate, f.foeA === ANY ? 7 : f.foeA];
   const stage = f.stage === ANY ? 0 : f.stage;
-  return `<figure class="sample lean" style="--size:${s.size};--far:${REACHES.indexOf(s.reach)};--shake:${s.shake};--flash:${s.flash}"><span class="cut" data-now="${s.shake}"><img class="flat view" src="${viewOf(stage)}" alt="">${figure(foe, true)}<i class="flash" data-now="${s.flash}"></i></span><span class="lock flat"><svg viewBox="-60 -60 120 120"><path d="M-34 -42A54 54 0 0 0 -34 42M34 -42A54 54 0 0 1 34 42"/></svg><span><b>${esc(machineName(foe))}</b><i class="fig">435</i><s></s></span></span>${s.fps ? '<b class="fig fps flat">60</b>' : ""}</figure>`;
+  return `<figure class="sample lean" style="--size:${s.size};--far:${s.reach};--shake:${s.shake};--flash:${s.flash}"><span class="cut" data-now="${s.shake}"><img class="flat view" src="${viewOf(stage)}" alt="">${figure(foe, true)}<i class="flash" data-now="${s.flash}"></i></span><span class="lock flat"><svg viewBox="-60 -60 120 120"><path d="M-34 -42A54 54 0 0 0 -34 42M34 -42A54 54 0 0 1 34 42"/></svg><span><b>${esc(machineName(foe))}</b><i class="fig">435</i><s></s></span></span><span class="mate flat"><span><b>${esc(machineName(mate))}</b><s></s><i></i></span></span>${s.fps ? '<b class="fig rate flat">60</b>' : ""}</figure>`;
 }
 
-function diagram(app: App, id: string | undefined, on: Action | null = null): string {
-  const d = DEVICES.find((x) => x === id);
-  if (!d) return "";
-  const make = app.devices.makeOf(d);
-  const draw = !isPad(d)
-    ? keyboardSvg(app.save.bindings, d, on)
+function diagram(app: App, id: DeviceId, on: Action | null): string {
+  const make = app.devices.makeOf(id);
+  const draw = !isPad(id)
+    ? keyboardSvg(app.save.bindings, id, on)
     : make === "plain"
       ? ""
-      : padSvg(app.save.bindings[d], make, on);
+      : padSvg(app.save.bindings[id], make, on);
   return draw ? `<figure class="diagram">${draw}</figure>` : "";
 }
 
@@ -395,7 +398,6 @@ export function binds(app: App, id: DeviceId): Page {
         },
       });
       const deep = Math.ceil(rows.length / ACROSS);
-      const at = menu.page === "binds" ? (menu.row?.id ?? "") : "";
       return {
         title: DEVICE_NAME[id],
         rows,
@@ -408,7 +410,7 @@ export function binds(app: App, id: DeviceId): Page {
         view: {
           name: "binds",
           html: () =>
-            `<i class="wall"></i><kbd data-on="back" data-key="back"></kbd><h1 class="${lettered(DEVICE_NAME[id])}">${esc(DEVICE_NAME[id])}</h1>${diagram(app, id, ACTIONS.find((a) => a === at) ?? null)}<ul class="list lean" style="--deep:${deep}">${rows
+            `<i class="wall"></i><kbd data-on="back" data-key="back"></kbd><h1 class="${lettered(DEVICE_NAME[id])}">${esc(DEVICE_NAME[id])}</h1>${diagram(app, id, ACTIONS.find((a) => a === menu.row?.id) ?? null)}<ul class="list lean" style="--deep:${deep}">${rows
               .map((r) => {
                 const a = r.id as Action;
                 const key = r.value?.() ?? "";

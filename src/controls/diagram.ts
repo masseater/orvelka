@@ -142,7 +142,7 @@ export function keyboardSvg(b: Bindings, id: DeviceId, on: Action | null): strin
         `<text class="away" x="${2 * U + i * 5 * U}" y="26">${esc(keyName(code))} ${SHORT[a]}</text>`,
     )
     .join("");
-  return `<svg class="board" preserveAspectRatio="xMinYMid" viewBox="-2 -2 ${22.8 * U + 4} ${6 * U + 4}" role="img" aria-label="${SAYS.keys}">${main}${rest}${away}</svg>`;
+  return `<svg viewBox="-2 -2 ${22.8 * U + 4} ${6 * U + 4}" role="img" aria-label="${SAYS.keys}">${main}${rest}${away}</svg>`;
 }
 
 interface Spot {
@@ -223,5 +223,5 @@ export function padSvg(set: Record<Action, string>, make: Make, on: Action | nul
     .join("");
   const way = !!on && ["up", "down", "left", "right"].includes(on);
   const move = `<text class="end${way ? " on" : ""}" x="100" y="205">${SAYS.lever}</text>`;
-  return `<svg class="board pad" viewBox="-110 -4 880 222" role="img" aria-label="${SAYS.pad}"><path class="body" d="M172 50Q330 34 488 50Q520 54 532 100L548 184Q552 214 522 212Q496 210 478 184H182Q164 210 138 212Q108 214 112 184L128 100Q140 54 172 50Z" />${shape}<circle class="${lever ? (way ? "on" : "used") : ""}" cx="${left.x}" cy="${left.y}" r="14" /><circle cx="408" cy="158" r="14" />${middle}${call(leftSide, false)}${call(rightSide, true)}${lever ? move : ""}</svg>`;
+  return `<svg class="pad" viewBox="-110 -4 880 222" role="img" aria-label="${SAYS.pad}"><path class="body" d="M172 50Q330 34 488 50Q520 54 532 100L548 184Q552 214 522 212Q496 210 478 184H182Q164 210 138 212Q108 214 112 184L128 100Q140 54 172 50Z" />${shape}<circle class="${lever ? (way ? "on" : "used") : ""}" cx="${left.x}" cy="${left.y}" r="14" /><circle cx="408" cy="158" r="14" />${middle}${call(leftSide, false)}${call(rightSide, true)}${lever ? move : ""}</svg>`;
 }

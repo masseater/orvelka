@@ -61,6 +61,7 @@ export interface ViewPipeline {
   prepare(): Promise<void>;
   scale: number;
   hurt: { value: number };
+  flare: { value: number };
   dispose(): void;
 }
 
@@ -78,6 +79,7 @@ export function createPipeline(
   cut: Insert | null = null,
 ): ViewPipeline {
   const hurt = uniform(0);
+  const flare = uniform(1);
   const scenePass = pass(scene, camera, { samples: 0 });
   const useAo = quality !== "low";
   const glass = mirror?.pools.length && useAo ? new Reflection(scene, mirror) : null;
@@ -100,7 +102,7 @@ export function createPipeline(
   const glow = modern
     ? new Bloom(blaze, ...GLOW)
     : bloom(vec4(blaze(uv() as unknown as F2), 1) as unknown as Node<"vec4">, ...GLOW);
-  const figure = grade(renderer, f3(lit.add(vec3(glow.rgb))));
+  const figure = grade(renderer, f3(lit.add(vec3(glow.rgb).mul(flare))));
   const c = marks
     ? marks.draw(figure, ids(), scenePass.getViewZNode().negate() as unknown as F1)
     : figure;
@@ -211,6 +213,7 @@ export function createPipeline(
     insert: () => within && lay(within).render(),
     prepare: () => scenePass.compileAsync(renderer),
     hurt: hurt as unknown as { value: number },
+    flare: flare as unknown as { value: number },
     dispose: () => held.forEach((h) => h.dispose()),
   };
 }

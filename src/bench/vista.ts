@@ -29,7 +29,7 @@ export async function vista(renderer: WebGPURenderer, stage: number): Promise<Pl
   const camera = new PerspectiveCamera(open, WIDE / TALL, 0.5, 6000);
   camera.position.set(...from);
   camera.lookAt(...to);
-  const pipe = createPipeline(renderer, arena.scene, camera, "high");
+  const pipe = createPipeline(renderer, arena, camera, "high");
   const [wide, tall] = [2 * WIDE, 2 * TALL];
   const plate = await expose(renderer, wide, tall, TIMES, (i) => {
     camera.setViewOffset(wide, tall, spread(i, 2) - 0.5, spread(i, 3) - 0.5, wide, tall);

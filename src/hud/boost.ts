@@ -8,6 +8,7 @@ import { TOLD } from "./told.ts";
 
 const TALL = 26;
 const MOST = 560;
+const COUNT = 84;
 const CHARGE = { tall: 12, gap: 14, cap: 28 } as const;
 const HOLDS = ["chargeShot", "chargeMelee"] as const;
 
@@ -41,8 +42,9 @@ export class Boost {
 
   draw(me: Fighter, vw: number, vh: number): void {
     const { b } = this;
-    const wide = Math.min(MOST, vw - 2 * Math.max(HULL + 64, RACK));
-    const x = vw / 2 - wide / 2;
+    const [from, to] = [HULL + COUNT, vw - RACK];
+    const wide = Math.min(MOST, to - from);
+    const x = Math.min(to - wide, Math.max(from, vw / 2 - wide / 2));
     const y = vh - FOOT - TALL;
     const k = me.boost / SYSTEM.boostMax;
     const cost = dashCost(me) / SYSTEM.boostMax;

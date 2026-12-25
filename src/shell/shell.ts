@@ -3,7 +3,7 @@ import { Sound, type Mood } from "#/audio/index.ts";
 import { DEVICE_NAME, Devices } from "#/controls/index.ts";
 import { PICTURES } from "#/faces/index.ts";
 import { Fit, Stopwatch } from "#/frames/index.ts";
-import { fatal, type Icon } from "#/lettering/index.ts";
+import { dress, fatal, type Icon } from "#/lettering/index.ts";
 import { Bench, Endless, Match } from "#/match/index.ts";
 import { crew, type Foundry } from "#/mech/index.ts";
 import { Menu, Sheet, type Frame, type Page, type Tone } from "#/menu/index.ts";
@@ -21,6 +21,7 @@ import {
 } from "#/net/index.ts";
 import { Autopilot, Party, Signals, isOutdated, openVersion, type News } from "#/online/index.ts";
 import { Logbook } from "#/records/index.ts";
+import { dye } from "#/render/index.ts";
 import { ROOM_REV, trim } from "#/replay/index.ts";
 import { store, watch, wipe, type SaveData } from "#/save/index.ts";
 import {
