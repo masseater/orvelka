@@ -1,4 +1,4 @@
-import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
+import { finale, stance, under } from "#/camera/board-kit.ts";
 import { both, cut, pass, sever, volley, wide, worm } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
@@ -25,7 +25,7 @@ export const skipjack: MachineCues = {
           aside: [-10, -20],
           rush: 0.9,
         }),
-        beyond(lands(72, 5.6, -12), {
+        finale({
           turn: [134, 146],
           far: [42, 36],
           high: [5, 4],
@@ -34,7 +34,6 @@ export const skipjack: MachineCues = {
           aside: [12, 6],
         }),
       ],
-      back: lands(72, 5.6, 12),
     }),
   },
   bouts: {

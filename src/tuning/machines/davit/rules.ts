@@ -149,7 +149,7 @@ export default rules({
   }),
   super: shell({
     start: 30,
-    total: 136,
+    total: 146,
     dmg: 26,
     n: 14,
     gap: 5,

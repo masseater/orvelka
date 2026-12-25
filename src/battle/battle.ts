@@ -305,7 +305,7 @@ export class BattleView {
       if (enters) v.follow.reset();
       const at = staging.focus(i);
       if (at || !v.follow.superCam) v.setpiece.reset();
-      else v.setpiece.tick(w.stage, f, bySlot(w, f.moveTarget));
+      else v.setpiece.tick(w, f, bySlot(w, f.moveTarget));
       const subject = v.setpiece.subject(own);
       if (at) v.follow.rattle(this.effects.shakes, at, -9);
       else

@@ -128,3 +128,28 @@ export function sideFor(
     }, 0);
   return total(-1) > total(1) + LEFTY ? -1 : 1;
 }
+
+const BESIDE = [24, 16, 32, 8];
+const BEHIND = { far: 57, high: 23 };
+
+export function besideFor(
+  { stage, yaw }: Pick<Sight, "stage" | "yaw">,
+  own: Vector3,
+  foe: Vector3,
+  side: number,
+): number {
+  const seen = (orbit: number): number => {
+    const o = yaw + orbit * side * RAD;
+    const [sx, cz] = [Math.sin(o), Math.cos(o)];
+    const [x, y, z] = [own.x - sx * BEHIND.far, own.y + BEHIND.high, own.z - cz * BEHIND.far];
+    const open = ([at, across]: [Vector3, number]): boolean =>
+      segmentHit(stage, at.x - cz * across, at.y + CHEST, at.z + sx * across, x, y, z) < 0;
+    const points: [Vector3, number][] = [
+      [own, 0],
+      ...[-5, 0, 5].map((n) => [foe, n] as [Vector3, number]),
+    ];
+    return points.filter(open).length;
+  };
+  const views = BESIDE.map(seen);
+  return BESIDE[views.indexOf(Math.max(...views))]!;
+}

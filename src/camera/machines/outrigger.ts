@@ -1,4 +1,4 @@
-import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
+import { finale, stance, under } from "#/camera/board-kit.ts";
 import { beam, burst, crush, finish, wide, worm, crow } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
@@ -30,7 +30,7 @@ export const outrigger: MachineCues = {
           fov: [48, 46],
           aside: 0,
         }),
-        beyond(lands(94, 9, -8), {
+        finale({
           turn: [142, 147],
           far: [58, 52],
           high: [16, 12],
@@ -38,7 +38,6 @@ export const outrigger: MachineCues = {
           fov: 42,
         }),
       ],
-      back: 126,
     }),
   },
   bouts: {

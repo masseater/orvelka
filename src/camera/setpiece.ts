@@ -1,20 +1,24 @@
 import { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { mix } from "#/motion/index.ts";
-import { alive, type Fighter } from "#/sim/index.ts";
-import type { ActionDef, Stage } from "#/tuning/index.ts";
-import type { Board, Cut, When } from "./board-kit.ts";
+import { alive, type Fighter, type World } from "#/sim/index.ts";
+import { SYSTEM, type ActionDef, type Spawn, type Stage } from "#/tuning/index.ts";
+import type { Board, Cut } from "./board-kit.ts";
 import { boardOf } from "./boards.ts";
 import type { Take } from "./camera.ts";
 import type { CameraCue } from "./cue-kit.ts";
-import { drifted, perchFor, settle, sideFor, type Perch } from "./vantage.ts";
+import { besideFor, drifted, perchFor, settle, sideFor, type Perch } from "./vantage.ts";
 
 const RAD = Math.PI / 180;
 const FOLLOW = 0.28;
 const NARROW = 0.55;
 const WIDE = 16 / 9;
-export const SHORTEST = 10;
+const SHORTEST = 10;
 export const HANDOVER = 10;
+export const FIRED = 5;
+const LEAD = 12;
+export const AFTER = 20;
+const SLOWED = 0.85;
 const REST: Perch = { side: 1, turn: 0, near: 1, lift: 0 };
 const HOME: CameraCue = {
   from: 0,
@@ -25,8 +29,9 @@ const HOME: CameraCue = {
   rise: -8,
   back: 22,
 };
+const WATCH: CameraCue = { ...HOME, dolly: 1.4, rise: -6, fov: -28, focus: 0.9 };
 
-const due = (w: When, reach: number): number => (typeof w === "number" ? w : w(reach));
+const closerOf = (a: ActionDef): Spawn | undefined => a.spawns?.find((q) => q.shot.freeze);
 
 export class Setpiece {
   private deed: ActionDef | null = null;
@@ -39,8 +44,11 @@ export class Setpiece {
   private end = 0;
   private perch = REST;
   private yaw = 0;
+  private lands = Infinity;
+  private landed = false;
+  private seen: [gap: number, frame: number] | null = null;
   private homing = 0;
-  private home: CameraCue = HOME;
+  private home = HOME;
   private readonly past = new Vector3();
   private readonly foe = new Vector3();
   private readonly eye = new Vector3();
@@ -51,66 +59,121 @@ export class Setpiece {
   }
 
   reset(): void {
-    this.deed = null;
-    this.cut = null;
-    this.index = -1;
+    this.leave();
     this.homing = 0;
   }
 
-  tick(stage: Stage, f: Fighter, t: Fighter | undefined): void {
+  tick(w: World, f: Fighter, t: Fighter | undefined): void {
     this.homing--;
-    const board = f.action && boardOf(f.action);
+    const a = f.action;
+    const board = a && boardOf(a);
     if (!board) return this.leave();
-    if (this.deed !== f.action || this.slot !== f.slot || f.moveFrame < this.last - HANDOVER) {
+    if (this.deed !== a || this.slot !== f.slot || f.moveFrame < this.last - HANDOVER) {
       this.reset();
-      this.deed = f.action;
+      this.deed = a;
       this.slot = f.slot;
       this.frame = f.moveFrame;
     }
     this.last = this.frame;
     this.frame = f.moveFrame;
     if (this.index >= board.cuts.length) return;
-    const seen = !!t && alive(t);
+    const mark = t && alive(t) ? t : undefined;
     this.past.copy(this.foe);
-    if (seen) this.foe.lerp(this.eye.set(t.x, t.y, t.z), this.cut ? FOLLOW : 1);
-    const reach = seen ? Math.hypot(t.x - f.x, t.y - f.y, t.z - f.z) : 0;
-    const back = Math.min(due(board.back, reach), f.action!.total - HANDOVER);
-    if (this.frame >= back) return this.finish(board);
-    const next = board.cuts.findLastIndex((c, i) => {
-      if (i <= this.index) return false;
-      const from = due(c.from, reach);
-      return from <= this.frame && (c.on === "own" || (seen && back - from >= SHORTEST));
-    });
+    if (mark) {
+      this.foe.lerp(this.eye.set(mark.x, mark.y, mark.z), this.cut ? FOLLOW : 1);
+      this.foresee(w, f, mark);
+    }
+    const free = a.total - HANDOVER;
+    const closer = closerOf(a);
+    const landed = Math.ceil(this.lands) + AFTER;
+    const [enters, back] =
+      closer && board.back === undefined
+        ? [Math.max(closer.at + FIRED, this.lands - LEAD), Math.min(free, landed)]
+        : [Infinity, Math.min(free, board.back ?? free)];
+    if (this.frame >= back) return this.finish(board, HOME, 2);
+    if (closer && this.frame >= closer.at + FIRED && landed > free && !this.receiving(board))
+      return this.finish(board, this.beside(w.stage, f), Math.max(2, back - this.frame));
+    const begins = (c: Cut): number => c.from ?? enters;
+    const next = board.cuts.findLastIndex(
+      (c, i) =>
+        i > this.index &&
+        begins(c) <= this.frame &&
+        (c.on === "own" || (mark && back - begins(c) >= SHORTEST)),
+    );
     if (next < 0) return;
-    const cut = (this.cut = board.cuts[next]!);
+    this.cut = board.cuts[next]!;
+    const then = board.cuts[next + 1];
+    this.end = then ? Math.min(back, begins(then)) : back;
+    this.enter(w.stage, f, mark, board, next);
+  }
+
+  private beside(stage: Stage, f: Fighter): CameraCue {
+    const { foe, perch } = this;
+    const [own, yaw] = [new Vector3(f.x, f.y, f.z), Math.atan2(foe.x - f.x, foe.z - f.z)];
+    return { ...WATCH, orbit: besideFor({ stage, yaw }, own, foe, perch.side) };
+  }
+
+  private receiving(board: Board): boolean {
+    return board.back !== undefined || this.cut?.from === undefined;
+  }
+
+  private foresee(w: World, f: Fighter, t: Fighter): void {
+    const q = closerOf(f.action!);
+    if (!q || this.landed) return;
+    if (this.frame < q.at) {
+      this.lands = q.at + (q.over ?? Math.hypot(t.x - f.x, t.z - f.z)) / q.shot.speed;
+      return;
+    }
+    const s = w.shots.find((o) => !o.dead && o.owner === f.slot && o.spec === q.shot);
+    if (!s || t.hitstop > 0) {
+      this.landed = this.seen !== null;
+      if (this.landed) this.lands = this.frame;
+      return;
+    }
+    const { hurt, height } = SYSTEM.body;
+    const rise = clamp(s.y, t.y + hurt, t.y + height - hurt) - s.y;
+    const gap = Math.max(0, Math.hypot(t.x - s.x, rise, t.z - s.z) - q.shot.radius - hurt);
+    this.seen ??= [gap, this.frame];
+    const [first, since] = this.seen;
+    const pace = this.frame > since ? (first - gap) / (this.frame - since) : q.shot.speed;
+    this.lands = this.frame + gap / Math.max(pace, q.shot.speed * SLOWED);
+  }
+
+  private enter(
+    stage: Stage,
+    f: Fighter,
+    t: Fighter | undefined,
+    { cuts }: Board,
+    next: number,
+  ): void {
+    const own = new Vector3(f.x, f.y, f.z);
     const first = this.index < 0;
     this.index = next;
     this.last = this.from = this.frame;
-    const then = board.cuts[next + 1];
-    this.end = then ? Math.min(back, due(then.from, reach)) : back;
-    if (seen) {
+    if (t) {
       this.past.copy(this.foe.set(t.x, t.y, t.z));
       this.yaw = Math.atan2(t.x - f.x, t.z - f.z);
     } else if (first) this.yaw = f.yaw;
-    const { yaw, foe } = this;
-    const own = new Vector3(f.x, f.y, f.z);
-    const side = first
-      ? sideFor({ stage, yaw }, board.cuts, own, seen ? foe : null)
-      : this.perch.side;
-    this.perch = perchFor({ stage, yaw, cut, pivot: cut.on === "own" ? own : foe }, side);
+    const { yaw } = this;
+    const cut = this.cut!;
+    const side = first ? sideFor({ stage, yaw }, cuts, own, t ? this.foe : null) : this.perch.side;
+    this.perch = perchFor({ stage, yaw, cut, pivot: cut.on === "own" ? own : this.foe }, side);
   }
 
-  private finish(board: Board): void {
+  private finish(board: Board, home: CameraCue, ticks: number): void {
     this.cut = null;
     this.index = board.cuts.length;
-    this.homing = 2;
-    this.home = { ...HOME, ...board.home, side: this.perch.side };
+    this.homing = ticks;
+    this.home = { ...home, side: this.perch.side };
   }
 
   private leave(): void {
     this.deed = null;
     this.cut = null;
     this.index = -1;
+    this.lands = Infinity;
+    this.landed = false;
+    this.seen = null;
   }
 
   subject(own: Vector3): Vector3 {

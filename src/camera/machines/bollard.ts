@@ -1,4 +1,4 @@
-import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
+import { finale, stance, under } from "#/camera/board-kit.ts";
 import { beam, burst, cut, RAM, snipe, wide, worm, bore } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
@@ -23,9 +23,8 @@ export const bollard: MachineCues = {
           fov: [42, 48],
           aside: [-4, -5],
         }),
-        beyond(lands(98, 6.6, -5), { turn: [152, 162], far: [48, 42], look: [13, 11], fov: 50 }),
+        finale({ turn: [152, 162], far: [48, 42], look: [13, 11], fov: 50 }),
       ],
-      back: 128,
     }),
   },
   shots: {

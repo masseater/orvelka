@@ -2,10 +2,10 @@ import { Vector3 } from "three/webgpu";
 import { describe, expect, it } from "vite-plus/test";
 import { NEUTRAL, bySlot, groundAt, segmentHit, stepWorld, type Fighter } from "#/sim/index.ts";
 import { enter, parse, rig } from "#/trials/index.ts";
-import { CARDS, STAGES } from "#/tuning/index.ts";
-import { BOARDED } from "./boards.ts";
+import { CARDS, STAGES, type ActionDef } from "#/tuning/index.ts";
+import { BOARDED, boardOf } from "./boards.ts";
 import { Follow } from "./camera.ts";
-import { HANDOVER, Setpiece } from "./setpiece.ts";
+import { AFTER, FIRED, HANDOVER, Setpiece } from "./setpiece.ts";
 
 const SETTLE = 21;
 const TALL = 17;
@@ -20,6 +20,7 @@ interface Shown {
   led: boolean;
   across: number;
   shaded: boolean;
+  struck: boolean;
 }
 
 type Place = readonly [stage: number, x: number, z: number, toX: number, toZ: number];
@@ -58,7 +59,7 @@ function play(id: string, { dist = 75, aspect = 16 / 9, superCam = true, place }
   const words = [...parse(`5*${SETTLE}`), ...parse(`${enter(me, card)} 5*190`)];
   for (const word of words) {
     stepWorld(w, [word, NEUTRAL, NEUTRAL, NEUTRAL]);
-    if (superCam) piece.tick(w.stage, me, bySlot(w, me.moveTarget));
+    if (superCam) piece.tick(w, me, bySlot(w, me.moveTarget));
     cam.tick(w.stage, me, bySlot(w, me.target), [], piece.cue);
     const own = new Vector3(me.x, me.y, me.z);
     const take = piece.take(1, own, w.stage, aspect);
@@ -76,6 +77,7 @@ function play(id: string, { dist = 75, aspect = 16 / 9, superCam = true, place }
       led: take !== null || piece.cue !== undefined,
       across: (right.x * dx + right.z * dz) / Math.hypot(dx, dz),
       shaded: segmentHit(w.stage, shown.x, shown.y + CHEST, shown.z, eye.x, eye.y, eye.z) >= 0,
+      struck: mark.hitstop > 0,
     });
   }
   return seen;
@@ -144,4 +146,28 @@ describe.each(BOARDED.map((id) => [id]))("%s を、物の多い所で撃つと�
     const taken = shows.flat().filter((s) => s.on);
     expect(taken.filter((s) => s.shaded).length).toBeLessThan(taken.length * 0.03);
   });
+});
+
+const closerOf = (id: string) =>
+  (CARDS.get(id)!.def as ActionDef).spawns!.find((q) => q.shot.freeze)!;
+const ENDED = BOARDED.filter((id) => boardOf(CARDS.get(id)!.def as ActionDef)!.back === undefined);
+
+describe.each(ENDED.map((id) => [id]))("%s の締めの一撃", (id) => {
+  const fired = closerOf(id).at;
+
+  it.each([30, 80, 125, 170])(
+    "撃ったあとに受ける側へ切り替え、当たる所を見せる（距離%f）",
+    (dist) => {
+      const seen = play(id, { dist });
+      const taken = seen.filter((s) => s.on === "foe").map((s) => s.frame);
+      const hit = seen.find((s) => s.struck);
+      if (dist <= 80) expect(taken.length).toBeGreaterThan(0);
+      if (taken.length) {
+        expect(taken[0]).toBeGreaterThanOrEqual(fired + FIRED);
+        expect(taken.at(-1)).toBeGreaterThanOrEqual(hit!.frame + AFTER - 1);
+      } else if (hit) {
+        expect(Math.max(...hit.both.map(Math.abs))).toBeLessThan(0.86);
+      }
+    },
+  );
 });

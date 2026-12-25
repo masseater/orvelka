@@ -197,7 +197,7 @@ export default rules({
   }),
   super: bolt({
     start: 22,
-    total: 116,
+    total: 126,
     at: 30,
     dmg: 42,
     n: 22,

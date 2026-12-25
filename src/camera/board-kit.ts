@@ -1,10 +1,7 @@
-import type { CameraCue } from "./cue-kit.ts";
-
 export type Drift = number | readonly [from: number, to: number];
-export type When = number | ((reach: number) => number);
 
 export interface Cut {
-  from: When;
+  from?: number;
   on: "own" | "foe";
   turn: Drift;
   far: Drift;
@@ -18,18 +15,12 @@ export interface Cut {
 
 export interface Board {
   cuts: readonly Cut[];
-  back: When;
-  home?: Partial<CameraCue>;
+  back?: number;
 }
 
 export type Draft = (span: { start: number; total: number }) => Board;
 
 type Retouch = Partial<Omit<Cut, "from" | "on">>;
-
-export const lands =
-  (shot: number, speed: number, lead = 0): When =>
-  (reach) =>
-    shot + reach / speed + lead;
 
 export const stance = (o: Retouch = {}): Cut => ({
   from: 0,
@@ -43,7 +34,7 @@ export const stance = (o: Retouch = {}): Cut => ({
   ...o,
 });
 
-export const under = (from: When, o: Retouch = {}): Cut => ({
+export const under = (from: number, o: Retouch = {}): Cut => ({
   from,
   on: "own",
   turn: [142, 130],
@@ -55,8 +46,7 @@ export const under = (from: When, o: Retouch = {}): Cut => ({
   ...o,
 });
 
-export const beyond = (from: When, o: Retouch = {}): Cut => ({
-  from,
+export const finale = (o: Retouch = {}): Cut => ({
   on: "foe",
   turn: [150, 160],
   far: [40, 34],
@@ -66,3 +56,5 @@ export const beyond = (from: When, o: Retouch = {}): Cut => ({
   aside: 4,
   ...o,
 });
+
+export const beyond = (from: number, o: Retouch = {}): Cut => ({ from, ...finale(o) });

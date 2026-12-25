@@ -158,7 +158,7 @@ export default rules({
   }),
   super: bolt({
     start: 34,
-    total: 140,
+    total: 146,
     dmg: 34,
     n: 7,
     gap: 6,

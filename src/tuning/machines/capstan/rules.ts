@@ -194,7 +194,7 @@ export default rules({
   }),
   super: lance({
     start: 30,
-    total: 132,
+    total: 136,
     dmg: 70,
     n: 8,
     gap: 9,
