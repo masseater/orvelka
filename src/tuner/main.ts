@@ -19,6 +19,7 @@ import { parse } from "#/trials/index.ts";
 import { STAGES, SYSTEM } from "#/tuning/index.ts";
 import { Curve } from "./curve.ts";
 import { Field, type Spot } from "./field.ts";
+import { Keep, copyOut, settle, unpack } from "./host.ts";
 import {
   GROUPS,
   KNOBS,
@@ -37,6 +38,8 @@ import {
 import { WALL, type Site } from "./measure.ts";
 import { studyOf, type Study } from "./plots.ts";
 import { RIDERS, bodyOf, riderOf, type Rider } from "./riders.ts";
+import { Theatre } from "./theatre.ts";
+import "./base.css";
 import "./style.css";
 
 interface Scene {
@@ -47,17 +50,6 @@ interface Scene {
   at?: Site;
 }
 
-interface Store {
-  doc(path: string): { set(data: object): Promise<unknown> };
-}
-interface Host {
-  use?: (name: string) => Promise<unknown>;
-  hot?: {
-    snapshot(f: () => object): void;
-    ready?(f: (d: { state?: Saved }) => void): void;
-    data?: { state?: Saved };
-  };
-}
 interface Saved {
   form: number;
   mine: Values;
@@ -66,23 +58,9 @@ interface Saved {
   scene: string;
 }
 
-if (import.meta.env.PROD) {
-  const plain = globalThis.fetch;
-  globalThis.fetch = async (from, how) => {
-    const url = from instanceof Request ? from.url : String(from);
-    if (!url.endsWith(".bin")) return plain(from, how);
-    const packed = await plain(`${url}.txt`, how);
-    return packed.ok
-      ? new Response(Uint8Array.from(atob(await packed.text()), (c) => c.charCodeAt(0)))
-      : packed;
-  };
-}
-
-const STORE = "orvelka-tuner";
+unpack();
 const FORM = 3;
 const $ = <T extends Element = HTMLElement>(q: string): T => document.querySelector<T>(q)!;
-const host = (window as unknown as { claude?: Host }).claude;
-const FRAME = 1000 / 60;
 const HERE: Site = [120, 205, 120, 120];
 const LONG: Site = [-236, 205, -236, 120];
 const SCENES: readonly Scene[] = [
@@ -176,26 +154,12 @@ const DOTS = 220;
 const state: Saved = { form: FORM, mine: { ...LIVE }, rider: 0, tab: "dash", scene: "quick" };
 const past: Values[] = [];
 let other = false;
-let pace = 1;
+const store = new Keep<Saved>("orvelka-tuner", () => state);
 
 const tabOf = () => GROUPS.find((g) => g.id === state.tab)!;
 const now = (): Values => (other ? LIVE : state.mine);
-const say = (text: string): void => void ($("#said").textContent = text);
 
-function remember(): void {
-  try {
-    localStorage.setItem(STORE, JSON.stringify(state));
-  } catch {
-    return;
-  }
-}
-function recall(from?: Saved): void {
-  let had = from;
-  try {
-    had ??= JSON.parse(localStorage.getItem(STORE) ?? "null") ?? undefined;
-  } catch {
-    had = undefined;
-  }
+function recall(had?: Saved): void {
   if (had?.form !== FORM) return;
   state.mine = { ...had.mine };
   for (const [id, v] of Object.entries(LIVE)) state.mine[id] ??= v;
@@ -208,9 +172,7 @@ let view: BattleView | null = null;
 let world = createWorld(setup());
 const devices = new Devices(defaultBindings());
 const foundry = new Foundry();
-const renderer = await createRenderer();
-const canvas = renderer.getCanvasTarget().domElement as HTMLCanvasElement;
-$("#view").prepend(canvas);
+const theatre = new Theatre(await createRenderer(), $("#view"));
 const curve = new Curve($<SVGSVGElement>("#curve"), (id, v) => change({ [id]: v }));
 const field = new Field($<SVGSVGElement>("#field"), roam, board);
 let script: number[] = [];
@@ -403,45 +365,6 @@ function landing(me: Fighter, was: number): Said {
     : [];
 }
 
-let last = 0;
-let bank = 0;
-let slow = 0;
-let ratio = 0;
-function frame(now: number): void {
-  requestAnimationFrame(frame);
-  if (!view) return;
-  const gap = Math.min(80, now - last || FRAME);
-  last = now;
-  devices.poll(now);
-  if (pace === 1 && Math.abs(gap - FRAME) < 2.5) {
-    tick();
-    bank = FRAME;
-  } else {
-    bank += gap * pace;
-    while (bank >= FRAME) {
-      bank -= FRAME;
-      tick();
-    }
-  }
-  devices.settle();
-  slow = gap > 24 ? slow + 1 : Math.max(0, slow - 0.25);
-  if (slow > 40 && ratio > 0.6) {
-    ratio *= 0.8;
-    slow = 0;
-    fit();
-  }
-  const { clientWidth: w, clientHeight: h } = $("#view");
-  view.frame(pace === 1 && bank === FRAME ? 1 : bank / FRAME, () => w / Math.max(1, h));
-}
-
-function fit(): void {
-  const { clientWidth: w, clientHeight: h } = $("#view");
-  if (!w || !h) return;
-  ratio ||= Math.min(devicePixelRatio, 1.5, Math.max(1, 1080 / h));
-  renderer.setPixelRatio(ratio);
-  renderer.setSize(w, h, false);
-}
-
 function pick(id: string): void {
   state.scene = id;
   script = parse(
@@ -479,7 +402,7 @@ function change(to: Values): void {
 
 function apply(): void {
   write(now());
-  remember();
+  store.remember();
   paint();
 }
 
@@ -676,7 +599,7 @@ function board(rider: number): void {
   const same = RIDERS[rider]!.machine === RIDERS[state.rider]!.machine;
   state.rider = rider;
   sliding = "";
-  remember();
+  store.remember();
   pick(state.scene);
   if (same) place();
   else void open();
@@ -751,8 +674,8 @@ function build(): void {
   const paintPaces = (): void =>
     paces.replaceChildren(
       ...PACES.map(([, k, name]) =>
-        button(name, pace === k, () => {
-          pace = k;
+        button(name, theatre.pace === k, () => {
+          theatre.pace = k;
           paintPaces();
         }),
       ),
@@ -768,8 +691,8 @@ function build(): void {
     };
     b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => (press = null);
   });
-  $("#copy").onclick = () => void copy();
-  $("#fix").onclick = () => void decide();
+  $("#copy").onclick = () => void copyOut(told(), $("#said"));
+  $("#fix").onclick = decide;
 }
 
 const ALL = RIDERS.map((_, r) => r);
@@ -794,46 +717,17 @@ const words = (): string =>
 const changed = (): Values =>
   Object.fromEntries(moved().map(([k, m]) => [keyOf(k.id, m), state.mine[keyOf(k.id, m)]!]));
 
-async function copy(): Promise<void> {
-  const text = `${words()}\n${JSON.stringify(changed())}`;
-  try {
-    await navigator.clipboard.writeText(text);
-    say("コピーした。チャットに貼れば、ゲームに入れる");
-  } catch {
-    prompter(text);
-  }
-}
-
-function prompter(text: string): void {
-  const box = document.createElement("textarea");
-  box.value = text;
-  box.readOnly = true;
-  $("#said").replaceChildren("この文字をチャットへ貼る", box);
-  box.select();
-}
-
-async function decide(): Promise<void> {
+const told = (): string => `${words()}\n${JSON.stringify(changed())}`;
+function decide(): void {
   write(state.mine);
-  const data = {
-    at: new Date().toISOString(),
+  const picked = {
     machine: RIDERS[state.rider]!.name,
     words: words(),
     changed: changed(),
     raw: raw(),
   };
   write(now());
-  say("保存している");
-  try {
-    const db = (await Promise.race([
-      host?.use?.("db"),
-      new Promise((r) => setTimeout(() => r(null), 12000)),
-    ])) as Store | null | undefined;
-    if (!db) throw new Error("db");
-    await db.doc(`picks/${data.at.replaceAll(/[^0-9]/g, "")}`).set(data);
-    say("保存した。チャットで一言くれれば、すぐゲームに入れる");
-  } catch {
-    await copy();
-  }
+  void settle(picked, told(), $("#said"));
 }
 
 let turn = 0;
@@ -854,11 +748,11 @@ async function open(): Promise<void> {
   view?.dispose();
   view = null;
   world = createWorld(setup());
-  fit();
+  theatre.fit();
   const next = new BattleView(
-    renderer,
+    theatre.renderer,
     world,
-    [{ slot: 0, target: renderer.getCanvasTarget() }],
+    [{ slot: 0, target: theatre.renderer.getCanvasTarget() }],
     matchMedia("(max-width: 820px)").matches ? "low" : "mid",
   );
   trail = [0xf2a900, 0x35d3e6].map((color, i) => {
@@ -883,23 +777,25 @@ async function open(): Promise<void> {
   $("#boot").hidden = true;
 }
 
-function start(d: { state?: Saved }): void {
-  recall(d.state);
-  host?.hot?.snapshot(() => ({ state }));
+store.boot((had) => {
+  recall(had);
   write(state.mine);
   build();
   pick(state.scene);
   void open().then(
-    () => requestAnimationFrame(frame),
+    () =>
+      theatre.run({
+        poll: (now) => devices.poll(now),
+        tick: () => {
+          if (view) tick();
+        },
+        show: (alpha) => {
+          devices.settle();
+          view?.frame(alpha, () => theatre.aspect);
+        },
+      }),
     (e: unknown) =>
       ($("#boot").textContent = `読み込めなかった: ${e instanceof Error ? e.message : String(e)}`),
   );
-}
-
-new ResizeObserver(() => {
-  ratio = 0;
-  fit();
-  facts();
-}).observe($("#view"));
-if (host?.hot?.ready) host.hot.ready(start);
-else start(host?.hot?.data ?? {});
+});
+new ResizeObserver(facts).observe($("#view"));

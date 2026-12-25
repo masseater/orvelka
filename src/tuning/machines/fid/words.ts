@@ -4,7 +4,6 @@ export default words({
   name: "FID",
   kana: "フィッド",
   role: "格闘・高機動",
-  creed: "ほどけない結び目は、まだ見つかっていない",
   modes: { base: "通常" },
   rally: ["結び直し", "試合で一度だけ、落ちる代わりに倒れて踏みとどまり、耐久100で起き上がる"],
   character: {

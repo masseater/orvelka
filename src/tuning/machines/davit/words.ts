@@ -4,7 +4,6 @@ export default words({
   name: "DAVIT",
   kana: "ダビット",
   role: "格闘・分離腕",
-  creed: "降ろした腕は、獲物を抱えて戻る",
   modes: { base: "通常" },
   character: {
     plan: "背中の大きな腕を切り離して、横と背後から先に触らせ、止まった相手を4本の腕で殴り切る",

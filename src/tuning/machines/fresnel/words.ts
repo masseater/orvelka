@@ -4,7 +4,6 @@ export default words({
   name: "FRESNEL",
   kana: "フレネル",
   role: "射撃・交差射撃",
-  creed: "光は、曲げた数だけ逃げ道を消す",
   modes: { base: "通常" },
   character: {
     plan: "左右にレンズを置き、一人で三方向から撃って着地の逃げ道を消す",

@@ -8,6 +8,7 @@ import { wash } from "./boat.ts";
 import type { Echoes } from "./echoes.ts";
 import { aft, charging, lunging, pace, plunging, soaring, under } from "./fighters.ts";
 import { GLOW } from "./glows.ts";
+import type { ImprintOptions } from "./imprints.ts";
 import { ASH, SEA, type Kit } from "./kit.ts";
 import { skim } from "./skim.ts";
 
@@ -91,25 +92,12 @@ export class Footwork {
     const g = under(w, f);
     const c = rainbow ? kit.sides.tone(f.team, 2.2, 0.2) : gain(SEA, 2);
     this.echoes.cast(w, f, rainbow ? null : SLIP);
-    kit.marks.add(GLOW.disc, {
-      at: [f.x, Math.max(g + 0.3, f.y + 0.4), f.z],
-      size: 3,
-      grow: 0.8,
-      color: c,
-      alpha: 0.7,
-      life: 11,
-      spin: 0,
-    });
-    if (rainbow)
-      kit.marks.add(GLOW.disc, {
-        at: [f.x, f.y + 1, f.z],
-        size: 4,
-        grow: 0.7,
-        color: [4, 3.4, 2.2],
-        alpha: 0.9,
-        life: 14,
-        spin: 0,
-      });
+    const halo = (o: Omit<ImprintOptions, "at">): void =>
+      f.y - g < 1
+        ? kit.marks.ring({ ...o, at: [f.x, g, f.z] })
+        : kit.glows.add(GLOW.disc, { ...o, at: [f.x, f.y + 0.4, f.z], spin: 0 });
+    halo({ size: 3, grow: 0.8, color: c, alpha: 0.7, life: 11 });
+    if (rainbow) halo({ size: 4, grow: 0.7, color: [4, 3.4, 2.2], alpha: 0.9, life: 14 });
     for (let i = 0; i < 9; i++)
       kit.glows.add(GLOW.streak, {
         at: [f.x + kit.r(3), f.y + kit.r(16, 2), f.z + kit.r(3)],
@@ -189,14 +177,13 @@ export class Footwork {
     const near = clamp(1.4 - (f.y - g) / 12, 0, 1);
     this.spring(w, f, 1.15, [0, -1, 0]);
     if (!near) return;
-    kit.marks.add(GLOW.disc, {
-      at: [f.x, g + 0.5, f.z],
+    kit.marks.ring({
+      at: [f.x, g, f.z],
       size: 5,
       grow: 3.4 * near,
       color: [2.3, 2.2, 2],
       alpha: 0.9 * near,
       life: 14,
-      spin: 0,
       hold: 0.85,
     });
     kit.skirt([f.x, g, f.z], 21 * near, { stage, from: 3, tall: 4.4 * near, alpha: 0.8, life: 48 });
@@ -303,23 +290,21 @@ export class Footwork {
       size: 0.5,
     });
     kit.sparks([x, y + 0.6, z], Math.round(12 * k), 2, { life: 20, size: 0.13, floor: y });
-    kit.marks.add(GLOW.disc, {
-      at: [x, y + 0.35, z],
+    kit.marks.ring({
+      at: [x, y, z],
       size: 4 * k,
       grow: 2.3 * k,
       color: [1.7, 1.55, 1.25],
       alpha: 0.6,
       life: 14,
-      spin: 0,
       hold: 0.5,
     });
-    kit.marks.add(GLOW.scar, {
-      at: [x, y + 0.24, z],
+    kit.marks.scar({
+      at: [x, y, z],
       size: 5.4 * k,
       color: [0.06, 0.05, 0.045],
       alpha: 0.6,
       life: 300,
-      spin: 0,
     });
     kit.lamps.flash([x, y + 3, z], [1, 0.8, 0.55], 420 * k, 8);
     kit.quake(x, y, z, 1.5 * k, slot);
@@ -330,14 +315,13 @@ export class Footwork {
     if (f.y - g > 14) return;
     const beat = w.frame % 10;
     if (beat === 0)
-      kit.marks.add(GLOW.disc, {
-        at: [f.x, g + 0.4, f.z],
+      kit.marks.ring({
+        at: [f.x, g, f.z],
         size: 6.4,
         grow: -0.24,
         color: MIRE,
         alpha: 0.95,
         life: 20,
-        spin: 0,
         hold: 0.98,
       });
     if (beat % 5 === 0)
@@ -409,14 +393,13 @@ export class Footwork {
       paint: gain(kit.dust, 0.75),
       size: 0.34,
     });
-    kit.marks.add(GLOW.disc, {
-      at: [f.x, f.y + 0.3, f.z],
+    kit.marks.ring({
+      at: [f.x, f.y, f.z],
       size: 3,
       grow: 1.1 * hard,
       color: [1.5, 1.35, 1.1],
       alpha: 0.42,
       life: 14,
-      spin: 0,
     });
   }
 

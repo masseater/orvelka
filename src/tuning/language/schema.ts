@@ -171,6 +171,7 @@ export const Rules = Schema.TaggedStruct("rules", {
   branches: opt(branches),
 });
 export const Strings = Schema.TaggedStruct("strings", {
+  heft: opt(num, "打ち込みの重さ。当てたときに止まる長さの倍率。省くと 1"),
   n: says(Swing, "レバーを入れない格闘"),
   f: says(Swing, "前へ入れた格闘"),
   s: says(Swing, "横へ入れた格闘"),
@@ -185,7 +186,6 @@ export const Words = Schema.TaggedStruct("words", {
   name: text,
   kana: text,
   role: says(text, "役割を一言で"),
-  creed: says(text, "この機体らしさを1文で。紹介動画の終わりに出る"),
   modes: says(Schema.Record(Schema.String, text), "形態の名前"),
   morph: opt(text, "変形した形の名前"),
   rally: opt(Schema.Tuple([text, text]), "落ちる代わりに持ち直すことの名前と、画面に出る説明"),

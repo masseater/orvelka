@@ -40,6 +40,7 @@ import {
   f4,
   grainTexture,
   lin,
+  pierce,
   silent,
   type F1,
   type F2,
@@ -48,7 +49,7 @@ import {
   type V,
 } from "#/render/index.ts";
 import type { Daylight } from "./daylight.ts";
-import { PARTING } from "./glass.ts";
+import { KEEPS, PARTING } from "./glass.ts";
 import type { Poses } from "./poses.ts";
 
 const LUMA = [0.3, 0.55, 0.15] as const;
@@ -73,6 +74,7 @@ export type Opening = ReturnType<typeof opening>;
 
 const PANE = 0.2;
 const TRACE = 0.01;
+const FRAMED = { wide: 9, tall: 11.5, soft: 1.3 };
 
 export function opening(owners: number) {
   const hosts = Array.from({ length: owners + 1 }, () => new Vector4());
@@ -84,7 +86,21 @@ export function opening(owners: number) {
   };
 }
 
-function clearance(host: F1, { focus, melt, states }: Opening): { owned: F1; gone: F1; flash: F1 } {
+const LANDMARK_HAZE = 0.45;
+const kept = (keeps: F1): { vast: F1; landmark: F1 } => {
+  const landmark = f1(step(KEEPS.landmark - 0.5, keeps));
+  return { landmark, vast: f1(keeps.sub(landmark.mul(KEEPS.landmark))) };
+};
+
+interface Clearance {
+  owned: F1;
+  gone: F1;
+  bare: F1;
+  flash: F1;
+  haze: F1;
+}
+
+function clearance(host: F1, { focus, melt, states }: Opening): Clearance {
   const p = f3(positionWorld);
   const state = f4(varying(states.element(int(host)) as unknown as F4));
   const rel = f3(p.sub(cameraPosition));
@@ -99,19 +115,48 @@ function clearance(host: F1, { focus, melt, states }: Opening): { owned: F1; gon
     .mul(smoothstep(span.sub(3), span.sub(8), along))
     .mul(above);
   const close = smoothstep(PARTING.close, 10, length(rel));
+  const aside = f3(rel.mul(span.div(max(along, 0.01))).sub(to));
+  const upright = f3(normalize(vec3(0, 1, 0).sub(ray.mul(ray.y))));
+  const height = f1(dot(aside, upright));
+  const breadth = f1(length(aside.sub(upright.mul(height))));
+  const bare = smoothstep(
+    FRAMED.soft,
+    1,
+    length(vec2(breadth.div(FRAMED.wide), height.div(FRAMED.tall))),
+  )
+    .mul(smoothstep(span.sub(3), span.sub(8), along))
+    .mul(above)
+    .mul(melt);
   const hole = smoothstep(34, 20, off)
     .mul(smoothstep(span.add(8), span.sub(2), along))
     .mul(above);
-  const whole = state.x.mul(mix(float(1), hole, state.y));
+  const { vast, landmark } = kept(f1(state.y));
+  const whole = state.x.mul(mix(float(1), hole, vast));
   return {
     owned: f1(varying(host.mul(state.w.oneMinus()))),
     gone: f1(max(whole, max(cone, close)).mul(melt)),
+    bare: f1(bare),
     flash: state.z,
+    haze: f1(mix(float(1), float(LANDMARK_HAZE), landmark)),
   };
 }
 
-export const unmelted = (open: Opening): Node<"bool"> =>
-  clearance(f1(attribute("aHost", "float")), open).gone.lessThan(TRACE) as unknown as Node<"bool">;
+const dither = (): F1 => {
+  const grid = screenCoordinate.xy.floor();
+  return f1(fract(fract(grid.x.mul(0.06711056).add(grid.y.mul(0.00583715))).mul(52.9829189)));
+};
+const lasts = (gone: F1): Node<"bool"> => dither().greaterThan(gone.mul(1.02).sub(0.01));
+
+export const unmelted = (open: Opening): Node<"bool"> => {
+  const host = f1(attribute("aHost", "float"));
+  const { gone } = clearance(host, open);
+  const { vast } = kept(f1(varying((open.states.element(int(host)) as unknown as F4).y)));
+  return either(
+    vast.greaterThan(0.5),
+    gone.lessThan(TRACE),
+    lasts(gone),
+  ) as unknown as Node<"bool">;
+};
 
 export function propMaterial(
   dust: V,
@@ -120,25 +165,24 @@ export function propMaterial(
   open = opening(0),
   poses?: Poses,
 ): Prop {
-  const { owned, gone, flash } = clearance(
+  const { owned, gone, bare, flash, haze } = clearance(
     poses ? poses.host : f1(attribute("aHost", "float")),
     open,
   );
   const solid = propSurface(dust, shade, day, poses && { poses, flash });
-  const grid = screenCoordinate.xy.floor();
-  const dither = fract(fract(grid.x.mul(0.06711056).add(grid.y.mul(0.00583715))).mul(52.9829189));
   solid.maskNode = either(
     owned.lessThan(0.5),
-    dither.greaterThan(gone.mul(1.02).sub(0.01)),
+    lasts(gone),
     gone.lessThan(TRACE),
   ) as unknown as Node<"bool">;
   solid.maskShadowNode = bool(true) as unknown as Node<"bool">;
   const glass = propSurface(dust, shade, day, poses && { poses, flash });
   glass.maskNode = gone.greaterThanEqual(TRACE) as unknown as Node<"bool">;
-  glass.opacityNode = mix(float(1), float(PANE), gone);
+  glass.opacityNode = mix(float(1), float(PANE), gone).mul(bare.oneMinus());
   glass.transparent = glass.premultipliedAlpha = true;
   glass.depthWrite = false;
   glass.mrtNode = silent();
+  for (const m of [solid, glass]) pierce(m, haze);
   return { solid, glass };
 }
 

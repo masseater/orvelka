@@ -249,14 +249,13 @@ export function splash(
 ): void {
   const { stage } = w;
   const c = kit.sides.tone(team, 1.3, 0.6);
-  kit.marks.add(GLOW.disc, {
-    at: [x, y + 0.5, z],
+  kit.marks.ring({
+    at: [x, y, z],
     size: 5 * k,
     grow: 1.5 * k,
     color: c,
     alpha: 0.95,
     life: 15,
-    spin: 0,
     hold: 0.95,
   });
   kit.skirt([x, y, z], 15 * k, {

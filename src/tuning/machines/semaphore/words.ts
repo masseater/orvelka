@@ -4,7 +4,6 @@ export default words({
   name: "SEMAPHORE",
   kana: "セマフォア",
   role: "指揮・切り込み",
-  creed: "合図ひとつで、空が落ちてくる",
   modes: { base: "通常" },
   character: {
     plan: "号令で砲撃と味方を先に動かし、旗で弾を払いながら踏み込んで斬る",

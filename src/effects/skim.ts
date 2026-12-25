@@ -8,24 +8,22 @@ const FOAM: V = [1.9, 1.95, 1.9];
 export function skim(kit: Kit, w: World, [x, y, z]: V, k: number): void {
   const { stage } = w;
   const g = groundAt(stage, x, z, y + 3);
-  kit.marks.add(GLOW.disc, {
-    at: [x, g + 0.35, z],
+  kit.marks.ring({
+    at: [x, g, z],
     size: 1.6 * k,
     grow: 0.75 * k,
     color: FOAM,
     alpha: 0.75,
     life: 12,
-    spin: 0,
     hold: 0.85,
   });
-  kit.marks.add(GLOW.disc, {
-    at: [x, g + 0.35, z],
+  kit.marks.ring({
+    at: [x, g, z],
     size: 1.1 * k,
     grow: 0.42 * k,
     color: FOAM,
     alpha: 0.8,
     life: 17,
-    spin: 0,
     hold: 0.85,
   });
   kit.skirt([x, g, z], 7.5 * k, { stage, tall: 1.9 * k, alpha: 0.6, life: 24 + 6 * k });

@@ -141,8 +141,9 @@ function names(pen: Pen, w: World, view: BattleView, who: Billing, vw: number, v
     );
     if (c.tag) {
       const t = wide(pen, c.tag, 18, BODY, 700);
-      pen.plate(x + 18, y - 29, t + 30, 30, SALT);
-      pen.text(c.tag, x + 33, y - 8, 18, INK, "left", 700, BODY);
+      const top = who.names[c.f.slot] ? y + 104 : y - 29;
+      pen.plate(x + 18, top, t + 30, 30, SALT);
+      pen.text(c.tag, x + 33, top + 21, 18, INK, "left", 700, BODY);
     }
   }
 }
