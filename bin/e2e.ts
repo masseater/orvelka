@@ -15,12 +15,12 @@ mkdirSync(out, { recursive: true });
 const browser = await launch();
 
 async function fight(
-  { page, title, drive }: Tab,
+  { page, on, drive }: Tab,
   bot: boolean,
   limit = 22000,
 ): Promise<{ winner: number; frames: number }> {
   let ran = 0;
-  while (ran < limit && !(await title())) {
+  while (ran < limit && !(await on())) {
     ran += await page.evaluate((play) => {
       const o = window.orvelka;
       const key = (down: boolean, code: string): boolean =>
@@ -73,81 +73,78 @@ async function boot(opened: Opened[]) {
   });
   opened.push(t);
   await t.press("Enter");
-  await t.expect("メニュー", "起動");
+  await t.expect("home", "起動");
   return t;
 }
 
 const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
   async solo(opened) {
     const t = await boot(opened);
-    await t.choose("1×1");
-    await t.expect("1×1", "1対1の編成");
-    await t.pick("CPU の強さ");
+    await t.muster("solo");
+    await t.pick("level:foeA");
     await t.press("ArrowLeft", "ArrowLeft");
     await t.shot("solo-setup");
-    await t.choose("シュツゲキ");
+    await t.choose("go");
     await t.inMatch("battle");
     await t.press("Escape");
-    await t.expect("ポーズ", "ポーズ");
-    await t.choose("続ける");
+    await t.expect("pause", "ポーズ");
+    await t.choose("resume");
     const a = await t.fight(true);
     const v = await t.title();
     await t.shot("solo-result");
-    await t.choose("リプレイを残す");
-    await t.choose("同じ組で再戦");
+    await t.choose("keep");
+    await t.choose("again");
     await t.inMatch("battle");
     const b = await t.fight(false);
     const w = await t.title();
-    await t.choose("メニューへ");
-    await t.arrive("メニュー");
-    await t.choose("リプレイ");
+    await t.choose("home");
+    await t.arrive("home");
+    await t.choose("replays");
     await t.press("Enter");
-    await t.choose("見る");
+    await t.choose("see");
     await t.inMatch("replay");
     await t.fight(false);
     const odd = await t.page.evaluate(() => document.querySelector(".body .warn")?.textContent);
     if (odd) throw new Error(odd);
-    await t.choose("リプレイの一覧へ");
-    await t.expect("リプレイ", "一覧へ戻る");
+    await t.choose("list");
+    await t.expect("replays", "一覧へ戻る");
     const kept = await t.page.evaluate(() => window.orvelka.save.replays.map((r) => r.kept).join());
     if (kept !== "false,true") throw new Error(`残した試合の印が ${kept}`);
     return `動かして${v}(${a.frames}F)、放置で${w}(${b.frames}F)、再戦、リプレイが同じ結果になる`;
   },
   async tag(opened) {
     const t = await boot(opened);
-    await t.choose("2×2 タッグ");
-    await t.choose("シュツゲキ");
+    await t.muster("tag");
+    await t.choose("go");
     await t.inMatch("battle");
     await t.press("KeyH", "KeyL");
     const a = await t.fight(true);
     const v = (await t.title())!;
     await t.shot("tag-result");
     const scene = await t.page.evaluate(
-      () => window.orvelka.sheet!.spec!.rows.find((r) => r.label.includes("被弾"))?.label ?? null,
+      () => window.orvelka.sheet!.spec!.rows.find((r) => r.id.startsWith("scene"))?.id ?? null,
     );
     if (scene) {
       await t.choose(scene);
       await t.inMatch("replay");
       await t.fight(false, 4000);
-      await t.expect(v, "場面を見て結果へ戻る");
+      await t.expect("result", "場面を見て結果へ戻る");
     }
-    await t.choose("編成を変える");
-    await t.arrive("2×2 タッグ");
-    await t.press("Escape");
-    await t.expect("メニュー", "戻る");
+    await t.choose("setup");
+    await t.arrive("setup");
+    for (let k = 0; k < 4 && (await t.on()) === "setup"; k++) await t.press("Escape");
+    await t.expect("home", "戻る");
     return `${v}(${a.frames}F)、${scene ?? "被弾なし"}、編成へ戻る`;
   },
   async pair(opened) {
     const t = await boot(opened);
     const done: string[] = [];
     for (const kind of ["協力", "対戦"]) {
-      await t.choose("フタリ");
-      if (kind === "対戦") {
-        await t.pick("遊び方");
-        await t.press("ArrowRight");
-      }
+      await t.muster("pair");
+      await t.pick("two");
+      if (kind === "対戦") await t.press("ArrowRight");
       await t.shot(`pair-setup-${kind === "対戦" ? "versus" : "coop"}`);
-      await t.choose("シュツゲキ");
+      await t.choose("go");
       await t.inMatch("battle");
       await t.page.keyboard.down("KeyD");
       await t.page.keyboard.down("ArrowLeft");
@@ -160,18 +157,18 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
       const a = await t.fight(true);
       done.push(`${kind}: ${await t.title()}(${a.frames}F, 入力 ${words.join("/")})`);
       await t.shot(`pair-result-${kind === "対戦" ? "versus" : "coop"}`);
-      await t.choose("メニューへ");
-      await t.arrive("メニュー");
+      await t.choose("home");
+      await t.arrive("home");
     }
     return done.join("、");
   },
   async course(opened) {
     const t = await boot(opened);
-    await t.choose("コース");
-    await t.expect("コース", "コース");
+    await t.choose("courses");
+    await t.expect("courses", "コース");
     await t.shot("course");
-    await t.choose("アサセ");
-    await t.choose("シュツゲキ");
+    await t.choose("shoal");
+    await t.choose("go");
     const log: string[] = [];
     for (let k = 0; k < 7; k++) {
       await t.inMatch("course");
@@ -179,10 +176,10 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
       const a = await t.fight(true);
       const v = await t.title();
       log.push(`${v}(${a.frames}F)`);
-      const next = await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows[0]!.label);
-      if (next === "コースを終える") {
+      const next = await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows[0]!.id);
+      if (next === "end") {
         await t.choose(next);
-        await t.arrive("コース");
+        await t.arrive("courses");
         log.push("制覇");
         return log.join("、");
       }
@@ -190,49 +187,45 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
       await t.choose(next);
     }
     await t.press("Escape");
-    await t.expect("アサセ", "結果から編成へ");
+    await t.expect("setup", "結果から編成へ");
     return log.join("、");
   },
   async drills(opened) {
     const t = await boot(opened);
-    await t.choose("ケイコ");
-    await t.expect("ケイコ", "一覧");
-    await t.choose("ブーストダッシュ");
+    await t.choose("practice");
+    await t.expect("drills", "一覧");
+    await t.choose("dash");
     await t.inMatch("training");
-    for (let k = 0; k < 12 && !(await t.title()); k++) {
+    for (let k = 0; k < 12 && !(await t.on()); k++) {
       await t.page.keyboard.down("KeyW");
       await t.press("Space", "Space");
       await t.drive(12);
       await t.page.keyboard.up("KeyW");
       await t.drive(k > 3 ? 60 : 40);
     }
-    await t.expect("デキタ", "1つ目を終える");
+    await t.expect("drilled", "1つ目を終える");
     await t.shot("drill-done");
-    await t.choose("次へ");
+    await t.choose("next");
     await t.inMatch("training");
     const id = await t.page.evaluate(() => window.orvelka.match!.drill!.spec.id);
     await t.shot("drill");
     await t.press("Escape");
-    await t.choose("ケイコの一覧へ");
-    await t.arrive("ケイコ");
-    const mark = await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows[0]!.value!());
-    if (id !== "land" || mark !== "できた") throw new Error(`${id} ${mark}`);
+    await t.choose("quit");
+    await t.arrive("drills");
+    const marks = await t.page.locator('.practice [data-id="dash"] .icon').count();
+    if (id !== "land" || marks !== 1) throw new Error(`${id} ${marks}`);
     return "1つ目を達成、次へ進む、印が残る";
   },
   async training(opened) {
     const t = await boot(opened);
-    await t.choose("トレーニング");
-    await t.choose("シュツゲキ");
+    await t.muster("training");
+    await t.choose("go");
     await t.inMatch("training");
-    for (const l of ["入力と技", "硬直", "ブースト残量", "誘導", "当たり判定"]) {
+    for (const k of ["keys", "stun", "boost", "homing", "boxes"] as const) {
       await t.press("Escape");
-      await t.expect("トレーニング", "メニュー");
-      const on = await t.page.evaluate(
-        (x) => window.orvelka.sheet!.spec!.rows.find((r) => r.label === x)!.value!(),
-        l,
-      );
-      if (on !== "出す") {
-        await t.pick(l);
+      await t.expect("pause", "練習のポーズ");
+      if (!(await t.page.evaluate((x) => window.orvelka.match!.training!.options[x], k))) {
+        await t.pick(k);
         await t.press("ArrowRight");
       }
       await t.press("Escape");
@@ -254,15 +247,15 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
     );
     if (!word) throw new Error("記録が再生されない");
     await t.press("KeyT", "Escape");
-    await t.choose("やめてメニューへ");
-    await t.arrive("メニュー");
+    await t.choose("quit");
+    await t.arrive("home");
     return `表示5種、記録と再生(直近40Fのうち${word}Fに入力)、位置戻し`;
   },
   async options(opened) {
     const t = await boot(opened);
     await t.drive(200);
     await t.shot("menu");
-    await t.choose("アソビカタ");
+    await t.choose("guide");
     const pages = new Set();
     const count = await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows.length);
     for (let k = 0; k < count; k++) {
@@ -272,49 +265,51 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
     }
     if (pages.size !== count) throw new Error(`遊び方のページが${pages.size}`);
     await t.press("Escape");
-    await t.choose("セッテイ");
+    await t.choose("settings");
     await t.shot("settings");
-    for (const l of [
-      "描画の細かさ",
-      "効果音",
-      "音楽",
-      "画面の揺れ",
-      "攻撃の警告音",
-      "fps の表示",
-    ]) {
-      await t.pick(l);
+    for (const [tab, id] of [
+      ["video", "scale"],
+      ["sound", "sfx"],
+      ["sound", "music"],
+      ["sound", "alerts"],
+      ["looks", "shake"],
+      ["looks", "fps"],
+    ] as const) {
+      await t.turnTo(tab, id);
       await t.press("ArrowLeft");
     }
-    await t.pick("画質");
+    await t.turnTo("video", "quality");
     await t.press("ArrowRight");
     await t.page.waitForTimeout(500);
     await t.drive(4);
-    await t.choose("キーボード 左");
-    await t.pick("射撃 A");
+    await t.turnTo("hands", "keysA");
     await t.press("Enter");
+    await t.choose("shot");
     await t.press("KeyG");
     await t.drive(20);
     const v = await t.page.evaluate(() => window.orvelka.save.bindings.keysA.shot);
     if (v !== "KeyG") throw new Error(`割り当てが ${v}`);
     await t.shot("binds");
-    await t.choose("初めの配置に戻す");
+    await t.choose("reset");
     const base = await t.page.evaluate(() => window.orvelka.save.bindings.keysA.shot);
     if (base !== "KeyJ") throw new Error(`初めの配置に戻らず ${base}`);
-    await t.press("Escape", "Escape");
-    await t.expect("メニュー", "設定から戻る");
+    await t.press("Escape", "Escape", "Escape");
+    await t.expect("home", "設定から戻る");
     return "設定6項目、配置の変更と初期化";
   },
   async bench(opened) {
     const t = await boot(opened);
-    await t.choose("ケイソク");
+    await t.choose("settings");
+    await t.turnTo("video", "bench");
+    await t.press("Enter");
     await t.until(() => window.orvelka.mode === "bench");
-    for (let k = 0; k < 60 && !(await t.title()); k++) await t.drive(10);
-    await t.expect("ケイソク", "計測の結果");
+    for (let k = 0; k < 60 && !(await t.on()); k++) await t.drive(10);
+    await t.expect("bench", "計測の結果");
     await t.shot("bench");
     const r = await t.page.evaluate(() => window.orvelkaBench);
     await t.drive(30);
-    await t.choose("メニューへ");
-    await t.arrive("メニュー");
+    await t.choose("home");
+    await t.arrive("settings");
     return `結果まで表示(${r!.adapter})`;
   },
 };

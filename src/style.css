@@ -1199,81 +1199,6 @@ li[aria-selected="true"] .value i {
   width: 0;
 }
 
-.board {
-  display: block;
-  width: 100%;
-  max-height: calc(var(--u) * 30);
-  margin-top: calc(var(--u) * 0.6);
-}
-.board rect,
-.board circle {
-  fill: none;
-  stroke: color-mix(in srgb, var(--salt) 26%, transparent);
-  stroke-width: 2;
-}
-.board text {
-  font: 700 14px var(--body);
-  fill: var(--ink);
-  text-anchor: middle;
-}
-.board .cap {
-  font-size: 11px;
-  opacity: 0.72;
-}
-.board .other rect {
-  fill: color-mix(in srgb, var(--salt) 12%, transparent);
-}
-.board .used rect,
-.board rect.used,
-.board circle.used {
-  fill: var(--salt);
-  stroke: var(--salt);
-}
-.board .on rect,
-.board rect.on,
-.board circle.on {
-  fill: var(--gold);
-  stroke: var(--gold);
-}
-.board .away {
-  text-anchor: start;
-  fill: var(--salt);
-}
-.board.pad .body {
-  fill: color-mix(in srgb, var(--salt) 5%, transparent);
-  stroke: color-mix(in srgb, var(--salt) 34%, transparent);
-  stroke-width: 2;
-}
-.board.pad path {
-  fill: none;
-  stroke: color-mix(in srgb, var(--salt) 40%, transparent);
-  stroke-width: 1.5;
-}
-.board.pad .on path {
-  stroke: var(--gold);
-}
-.board.pad text {
-  font-size: 15px;
-  fill: var(--salt);
-}
-.board .mid {
-  text-anchor: middle;
-}
-.board .start {
-  text-anchor: start;
-}
-.board .end {
-  text-anchor: end;
-}
-.board.pad .on text,
-.board.pad text.on {
-  fill: var(--gold);
-}
-.board.pad .cap {
-  font-size: 13px;
-  opacity: 0.8;
-}
-
 .note {
   position: absolute;
   inset: auto 0 calc(var(--b) * 4) 0;
@@ -1283,27 +1208,6 @@ li[aria-selected="true"] .value i {
 .note span {
   background: var(--ink);
   padding: calc(var(--b) * 0.6) calc(var(--b) * 2);
-}
-.load {
-  position: fixed;
-  inset: 0;
-  background: var(--ink);
-  display: grid;
-  place-content: center;
-  gap: calc(var(--b) * 2);
-}
-.load b {
-  font-size: calc(var(--b) * 5);
-}
-.load i {
-  display: block;
-  height: calc(var(--b) * 1);
-  width: calc(var(--b) * 60);
-  background: linear-gradient(
-    to right,
-    var(--gold) var(--v, 0%),
-    color-mix(in srgb, var(--salt) 20%, transparent) 0
-  );
 }
 .reel {
   display: grid;

@@ -3,10 +3,12 @@ import { board } from "./board.ts";
 import { bouts } from "./bouts.ts";
 import { cue } from "./cue.ts";
 import { duel } from "./duel.ts";
+import { faces } from "./faces.ts";
 import { fall } from "./fall.ts";
 import { weigh } from "./load.ts";
 import { model } from "./model.ts";
 import { plant } from "./plant.ts";
+import { portrait } from "./portrait.ts";
 import { reel } from "./reel.ts";
 import { sheet } from "./sheet.ts";
 import { sight } from "./sight.ts";
@@ -20,6 +22,7 @@ declare global {
     benchInfo?: unknown;
     benchViews?: number;
     benchView?: (i: number) => void;
+    benchPicture?: (name: string) => Promise<{ file: string; brow?: readonly [number, number] }>;
   }
 }
 
@@ -41,6 +44,8 @@ const run = async (): Promise<void> => {
   if (mode === "load") await weigh(q);
   if (mode === "plant") await plant(q);
   if (mode === "fall") await fall(q);
+  if (mode === "portrait") await portrait();
+  if (mode === "faces") await faces();
   window.benchReady = true;
 };
 run().catch((e: unknown) => {

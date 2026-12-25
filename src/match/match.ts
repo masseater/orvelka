@@ -9,7 +9,7 @@ import { CPU_PLAYS, SEATS, framesDue, type Bout, type Timeline } from "#/net/ind
 import { Ledger, Recount, restart, type LogEntry, type Turn } from "#/records/index.ts";
 import { HitBoxes } from "#/render/index.ts";
 import { REV, packWords, unpackWords, type SavedReplay } from "#/replay/index.ts";
-import type { SaveData } from "#/save/index.ts";
+import type { SaveData, Settings } from "#/save/index.ts";
 import {
   NEUTRAL,
   bySlot,
@@ -167,13 +167,19 @@ export class Match {
     if (cfg.kind === "watch") for (const h of this.huds) h.squads = SQUADS;
     if (cfg.title)
       for (const h of this.huds) h.heading = { leg: (cfg.course?.leg ?? 0) + 1, title: cfg.title };
-    for (const v of this.view.viewers) v.follow.adopt(save.settings);
+    this.suit(save.settings);
     if (this.aside) this.view.home = bySlot(this.world, views[0]!)!.team;
     this.boxes = new HitBoxes(this.view.arena.scene);
     if (this.drill) this.drill.moved = () => this.snap();
     if (this.watched) this.guide();
     this.lay();
     this.frames = cfg.load ? new FrameLog(renderer, cfg.load) : null;
+  }
+
+  suit(settings: Settings): void {
+    for (const { follow } of this.view.viewers) follow.adopt(settings);
+    this.view.flash = this.view.arena.lamps.force = settings.flash;
+    this.view.recolor();
   }
 
   private spend<T>(part: Part, run: () => T): T {

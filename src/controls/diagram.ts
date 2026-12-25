@@ -1,23 +1,41 @@
 import { esc } from "#/html.ts";
+import { words } from "#/words.ts";
 import type { Action, Bindings, DeviceId } from "./devices.ts";
-import { buttonName, keyName, type Make } from "./keynames.ts";
+import { buttonName, capName, keyName, type Make } from "./keynames.ts";
 
-export const SHORT: Record<Action, string> = {
-  up: "↑",
-  down: "↓",
-  left: "←",
-  right: "→",
-  shot: "射撃",
-  melee: "格闘",
-  jump: "ジャンプ",
-  search: "サーチ",
-  sub: "サブ",
-  spShot: "特射",
-  spMelee: "特格",
-  burst: "覚醒",
-  order: "指示",
-  pause: "ポーズ",
-};
+const ARROW = { up: "↑", down: "↓", left: "←", right: "→" };
+export const SHORT: Record<Action, string> = words(
+  {
+    ...ARROW,
+    shot: "射撃",
+    melee: "格闘",
+    jump: "ジャンプ",
+    search: "サーチ",
+    sub: "サブ",
+    spShot: "特射",
+    spMelee: "特格",
+    burst: "覚醒",
+    order: "指示",
+    pause: "ポーズ",
+  },
+  {
+    ...ARROW,
+    shot: "Shot",
+    melee: "Melee",
+    jump: "Jump",
+    search: "Search",
+    sub: "Sub",
+    spShot: "SP shot",
+    spMelee: "SP melee",
+    burst: "Burst",
+    order: "Order",
+    pause: "Pause",
+  },
+);
+const SAYS = words(
+  { keys: "キーの配置", pad: "パッドの配置", lever: "レバー 十字か左スティック" },
+  { keys: "Key layout", pad: "Pad layout", lever: "Move: D-pad or left stick" },
+);
 
 type Cap = readonly [code: string, width: number];
 const run = (codes: string): Cap[] => codes.split(" ").map((c) => [c, 1]);
@@ -100,7 +118,7 @@ export function keyboardSvg(b: Bindings, id: DeviceId, on: Action | null): strin
     const box = `<rect x="${(x * U + 2).toFixed(1)}" y="${y * U + 2}" width="${(w * U - 4).toFixed(1)}" height="${h * U - 4}" />`;
     const mid = (x + w / 2) * U;
     if (!a) return `<g class="${kind}">${box}</g>`;
-    const name = keyName(code).replace("テンキー ", "");
+    const name = capName(code, "plain");
     return `<g class="${kind}">${box}<text class="cap" x="${mid}" y="${y * U + 15}">${esc(name)}</text><text x="${mid}" y="${(y + h) * U - 9}" ${SHORT[a].length > 2 && w < 1.4 ? `textLength="${w * U - 8}" lengthAdjust="spacingAndGlyphs"` : ""}>${SHORT[a]}</text></g>`;
   };
   const main = MAIN.map((line, y) => {
@@ -124,7 +142,7 @@ export function keyboardSvg(b: Bindings, id: DeviceId, on: Action | null): strin
         `<text class="away" x="${2 * U + i * 5 * U}" y="26">${esc(keyName(code))} ${SHORT[a]}</text>`,
     )
     .join("");
-  return `<svg class="board" preserveAspectRatio="xMinYMid" viewBox="-2 -2 ${22.8 * U + 4} ${6 * U + 4}" role="img" aria-label="キーの配置">${main}${rest}${away}</svg>`;
+  return `<svg viewBox="-2 -2 ${22.8 * U + 4} ${6 * U + 4}" role="img" aria-label="${SAYS.keys}">${main}${rest}${away}</svg>`;
 }
 
 interface Spot {
@@ -204,6 +222,6 @@ export function padSvg(set: Record<Action, string>, make: Make, on: Action | nul
     })
     .join("");
   const way = !!on && ["up", "down", "left", "right"].includes(on);
-  const move = `<text class="end${way ? " on" : ""}" x="100" y="205">レバー 十字か左スティック</text>`;
-  return `<svg class="board pad" viewBox="-110 -4 880 222" role="img" aria-label="パッドの配置"><path class="body" d="M172 50Q330 34 488 50Q520 54 532 100L548 184Q552 214 522 212Q496 210 478 184H182Q164 210 138 212Q108 214 112 184L128 100Q140 54 172 50Z" />${shape}<circle class="${lever ? (way ? "on" : "used") : ""}" cx="${left.x}" cy="${left.y}" r="14" /><circle cx="408" cy="158" r="14" />${middle}${call(leftSide, false)}${call(rightSide, true)}${lever ? move : ""}</svg>`;
+  const move = `<text class="end${way ? " on" : ""}" x="100" y="205">${SAYS.lever}</text>`;
+  return `<svg class="pad" viewBox="-110 -4 880 222" role="img" aria-label="${SAYS.pad}"><path class="body" d="M172 50Q330 34 488 50Q520 54 532 100L548 184Q552 214 522 212Q496 210 478 184H182Q164 210 138 212Q108 214 112 184L128 100Q140 54 172 50Z" />${shape}<circle class="${lever ? (way ? "on" : "used") : ""}" cx="${left.x}" cy="${left.y}" r="14" /><circle cx="408" cy="158" r="14" />${middle}${call(leftSide, false)}${call(rightSide, true)}${lever ? move : ""}</svg>`;
 }

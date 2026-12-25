@@ -1,5 +1,5 @@
 import { esc } from "#/html.ts";
-import { SIDE, icon, type Icon } from "#/lettering/index.ts";
+import { icon, type Icon } from "#/lettering/index.ts";
 import type { Panel } from "#/menu/index.ts";
 import "./panel.css";
 
@@ -85,7 +85,6 @@ export class Signals {
 
   constructor(after: Element) {
     this.el.className = "signals";
-    ["--own", "--foe"].forEach((name, i) => this.el.style.setProperty(name, SIDE[i]!));
     this.el.setAttribute("aria-live", "polite");
     after.after(this.el);
   }

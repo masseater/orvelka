@@ -7,6 +7,7 @@ import {
   isPad,
   type Bindings,
 } from "#/controls/index.ts";
+import { SIDES } from "#/lettering/index.ts";
 import { between, flag, loose, whole } from "#/loose.ts";
 import { cleanName } from "#/net/index.ts";
 import type { Quality } from "#/render/index.ts";
@@ -18,11 +19,17 @@ import { MACHINES } from "#/tuning/index.ts";
 export const QUALITIES: readonly Quality[] = ["low", "mid", "high"];
 export const FITTED = 0;
 export const SCALES: readonly number[] = [0.5, 0.7, 0.85, 1, FITTED];
+export const SIZES: readonly number[] = [1, 1.1, 1.2, 1.3, 1.4];
+export const REACHES: readonly number[] = [0.86, 1, 1.18];
 
 export interface Settings {
   quality: Quality;
   scale: number;
+  size: number;
+  sides: number;
   shake: number;
+  flash: number;
+  reach: number;
   rumble: number;
   sfx: number;
   music: number;
@@ -66,10 +73,14 @@ const KEY = "orvelka.save.v1";
 
 export const DELAYS = 6;
 
-const freshSettings = (): Settings => ({
+export const freshSettings = (): Settings => ({
   quality: "mid",
   scale: FITTED,
+  size: 1,
+  sides: 0,
   shake: 1,
+  flash: 1,
+  reach: 1,
   rumble: 1,
   sfx: 0.8,
   music: 0.55,
@@ -79,17 +90,21 @@ const freshSettings = (): Settings => ({
   fps: false,
 });
 
+const nearest = (list: readonly number[], want: number): number =>
+  list.toSorted((a, b) => Math.abs(a - want) - Math.abs(b - want))[0]!;
+
 function settingsOf(raw: unknown, aged: boolean): Settings {
   const d = loose(raw);
   const base = freshSettings();
   const want = between(d["scale"], 0, 1, base.scale);
   return {
     quality: QUALITIES.find((x) => x === d["quality"]) ?? base.quality,
-    scale:
-      aged && want === 1
-        ? FITTED
-        : [...SCALES].sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0]!,
+    scale: aged && want === 1 ? FITTED : nearest(SCALES, want),
+    size: nearest(SIZES, between(d["size"], 0, 9, base.size)),
+    sides: whole(d["sides"], 0, SIDES.length - 1) ? d["sides"] : base.sides,
     shake: between(d["shake"], 0, 1, base.shake),
+    flash: between(d["flash"], 0, 1, base.flash),
+    reach: nearest(REACHES, between(d["reach"], 0, 9, base.reach)),
     rumble: between(d["rumble"], 0, 1, base.rumble),
     sfx: between(d["sfx"], 0, 1, base.sfx),
     music: between(d["music"], 0, 1, base.music),
