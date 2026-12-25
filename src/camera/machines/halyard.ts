@@ -7,10 +7,10 @@ export const halyard: MachineCues = {
     "sub.sail": wide({ dolly: 1.2 }),
     spshot: beam(),
     "spshot.side": wide(),
-    spmelee: wide({ rise: -4 }),
+    cm: wide({ rise: -4 }),
     "spmelee.sail": charge(DASH),
     cs: snipe(),
-    cm: pose({ to: 24 }),
+    spmelee: pose({ to: 24 }),
     super: reveal({ orbit: 28, focus: 0.4 }),
   },
   bouts: {

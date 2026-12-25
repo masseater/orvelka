@@ -1,7 +1,7 @@
 import { updateAction } from "#/sim/action/index.ts";
 import { alive, isFree, isReacting, noCmd } from "#/sim/condition.ts";
 import { pickTarget } from "#/sim/create.ts";
-import type { Hit } from "#/sim/hit/index.ts";
+import { breakStand, type Hit } from "#/sim/hit/index.ts";
 import { BTN } from "#/sim/input.ts";
 import { reloadAll } from "#/sim/magazine.ts";
 import { updateMelee } from "#/sim/melee/index.ts";
@@ -60,6 +60,10 @@ export function stepFighter(w: World, f: Fighter, hits: Hit[]): boolean {
   if (f.burstLeft > 0) {
     f.burstLeft--;
     if (f.burstLeft === 0) emit(w, "burstEnd", f);
+  }
+  if (f.standLeft > 0 && --f.standLeft === 0) {
+    breakStand(f);
+    emit(w, "standEnd", f);
   }
   if (!isReacting(f)) {
     f.sinceHurt++;

@@ -330,7 +330,8 @@ export class Kit {
     } = o;
     const wave = { stage: o.stage, from, tall, life, drag, alpha, lit: this.lit(o.stage, x, y, z) };
     if (!o.tint && this.wet([x, y, z])) return crown(this, [x, y, z], R, wave);
-    this.surge.add([x, y, z], R, { ...wave, tint }, () => this.r(1, 0));
+    const wet = tint === SPUME ? 1 : 0;
+    this.surge.add([x, y, z], R, { ...wave, tint, wet }, () => this.r(1, 0));
   }
 
   hoop(stage: Stage, [x, y, z]: V, r: number, wide: number, color: V, alpha: number): void {

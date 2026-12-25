@@ -113,8 +113,16 @@ export class Hull {
   }
 
   private tags(me: Fighter): Tag[] {
-    const { damage, react } = SYSTEM;
+    const { damage, react, stand } = SYSTEM;
     const list: Tag[] = [];
+    if (me.standLeft > 0)
+      list.push({
+        text: me.shell > 0 ? `背水 +${me.shell}` : "背水",
+        sign: "might",
+        color: SEA,
+        fill: me.standLeft / stand.frames,
+        room: 168,
+      });
     if (me.yellowLock > 0 || me.invincibleLeft > 0)
       list.push({ text: "無敵", sign: "safe", color: GOLD, fill: 1 });
     if (me.slowLeft > 0)

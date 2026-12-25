@@ -106,7 +106,7 @@ export default rules({
     side: ram({
       start: 13,
       total: 56,
-      use: { for: "ward", at: [0, 20], weight: 3 },
+      use: { for: "ward", at: [0, 20], weight: 6 },
       glide: { from: 6, to: 34, speed: 1.9, toward: "lever", lift: 0 },
       blow: {
         active: 21,
@@ -175,9 +175,9 @@ export default rules({
     noDash: true,
   }),
   routes: [
-    ["spShot", "fire", ["main", "melee"]],
-    ["chargeShot", "fire", ["melee"]],
-    ["spMelee", "never", ["spShot"]],
+    ["sub", "fire", ["melee", "spShot", "spMelee"]],
+    ["spShot", "fire", ["main", "melee", "spMelee"]],
+    ["chargeShot", "fire", ["melee", "sub", "spMelee"]],
   ],
   branches: {
     shot: {

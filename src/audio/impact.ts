@@ -11,7 +11,7 @@ const LIVE: ReadonlySet<string> = new Set([
   "capstan|lance",
   "outrigger|lance",
 ]);
-const LIT: ReadonlySet<string> = new Set(["fresnel|pulse", "skipjack|lamp"]);
+const LIT: ReadonlySet<string> = new Set(["skipjack|lamp"]);
 const SMALL: ReadonlySet<Look> = new Set<Look>(["tracer", "needle", "dart"]);
 const PINPRICK = 40;
 const EDGED: ReadonlySet<string> = new Set([

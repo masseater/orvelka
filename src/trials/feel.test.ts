@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vite-plus/test";
 import { ST } from "#/sim/index.ts";
-import { MACHINES, SYSTEM } from "#/tuning/index.ts";
+import { MACHINES, SYSTEM, machineIndex } from "#/tuning/index.ts";
 import { rig } from "./drive.ts";
 
 const RIFLE = MACHINES[0]!.actions.main[0]!.spawns![0]!.shot.dmg;
@@ -107,7 +107,7 @@ describe("キャンセル", () => {
     expect(r.w.fighters[0]!.state).toBe(ST.act);
   });
   test("足の止まる射撃から足の止まらない射撃へつなぐと落下する", () => {
-    const r = solo(0);
+    const r = solo(machineIndex("fresnel"));
     r.play(["C*60 5*2 S 5*13 A"], 6);
     expect(r.w.fighters[0]!.state).toBe(ST.fall);
   });

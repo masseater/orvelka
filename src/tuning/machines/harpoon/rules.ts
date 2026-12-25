@@ -195,7 +195,7 @@ export default rules({
     from: [0.6, 14.4, -1],
     step: { pitch: -4, from: [0, -0.2, -0.85] },
     each: { yaw: [10, -18, 26, -34, 42] },
-    use: { for: "poke", at: [44, 200], weight: 8.8 },
+    use: { for: "poke", at: [44, 200], weight: 5 },
   }),
   super: ram({
     start: 44,
@@ -210,14 +210,13 @@ export default rules({
   }),
   routes: [
     ["main", "fire", ["melee"]],
-    ["sub", "fire", ["spMelee", "melee"], "a"],
+    ["sub", "fire", ["melee", "spMelee"], "a"],
     ["sub", "start", ["melee", "step"], "b"],
-    ["sub", "fire", ["main"], "b"],
-    ["spShot", "fire", ["main"]],
-    ["chargeShot", "fire", ["melee"]],
+    ["sub", "fire", ["main", "spMelee"], "b"],
+    ["spShot", "fire", ["main", "sub"]],
+    ["spMelee", "fire", ["main", "sub", "spShot"]],
+    ["chargeShot", "fire", ["melee", "spMelee"]],
     ["chargeShot", "last", ["main"]],
-    ["sub", "never", ["spShot"]],
-    ["chargeShot", "never", ["sub"]],
   ],
   branches: {
     shot: {

@@ -18,7 +18,8 @@ export const GUNS: Record<string, SoundName> = {
   "sextant|beam": "sight",
   "semaphore|beam": "pennant",
   "skipjack|beam": "glint",
-  "fresnel|pulse": "halo",
+  "fresnel|lance": "prism",
+  "fresnel.spmelee|lens": "halo",
   "harpoon|wave": "gust",
   "skipjack|lamp": "lantern",
   "cutwater|surf": "surge",
@@ -44,7 +45,10 @@ export const isSound = (name: string): name is SoundName =>
 export const barrel = (source: string, look: Look, s?: ShotSpec): SoundName =>
   s?.leave?.look === "hook"
     ? "anchor"
-    : (GUNS[armOf(source, look)] ?? PLAIN[look] ?? (isSound(look) ? look : "shell"));
+    : (GUNS[`${source}|${look}`] ??
+      GUNS[armOf(source, look)] ??
+      PLAIN[look] ??
+      (isSound(look) ? look : "shell"));
 export const giant = (s: ShotSpec | undefined): SoundName | null => {
   const g = s && GIANTS[s.look];
   return g && s.radius >= g.from ? g.name : null;

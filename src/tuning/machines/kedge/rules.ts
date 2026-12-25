@@ -188,10 +188,12 @@ export default rules({
   }),
   routes: [
     ["sub", "fire", ["main"], "a"],
-    ["spShot", "fire", ["main"], "a"],
+    ["sub", "fire", ["spShot", "spMelee"]],
+    ["spShot", "fire", ["sub"]],
     ["spShot.back", "start", ["sub", "step"]],
+    ["spMelee", "fire", ["main", "sub", "spShot"]],
     ["chargeShot", "fire", ["main"], "a"],
-    ["spShot", "never", ["spMelee"]],
+    ["chargeShot", "fire", ["sub", "spShot", "spMelee"]],
   ],
   branches: {
     volley: {

@@ -162,9 +162,10 @@ function outside(w: World, f: Fighter, kin: ReadonlySet<string>): Span | null {
   return { left, total, n: spans.length };
 }
 
-const timed = (f: Fighter, act: ActionDef): Span | null => {
-  const all = [act, ...variantsOf(act).map(([, v]) => v)];
-  const q = all.find(({ mode }) => mode?.frames && f.mode === (mode.set ?? mode.release))?.mode;
+const timed = (f: Fighter, { kin }: Line): Span | null => {
+  const q = [...kin]
+    .map((id) => (CARDS.get(id)!.def as ActionDef).mode)
+    .find((mode) => mode?.frames && f.mode === (mode.set ?? mode.release));
   return q && f.modeLeft > 0
     ? { left: f.modeLeft, total: q.frames! * (q.release ? q.release - 1 : 1), n: 1 }
     : null;
@@ -189,7 +190,7 @@ export function stockOf(w: World, f: Fighter): Item[] {
       load,
       tabs: line.tabs.map((tab) => ({ tab, load: loadOf(f, tab.slot) })),
       hold: Math.min(1, hold),
-      out: timed(f, act) ?? outside(w, f, line.kin),
+      out: timed(f, line) ?? outside(w, f, line.kin),
       ready,
     };
   });

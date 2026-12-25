@@ -514,6 +514,7 @@ describe("変形と形態の案内", () => {
       }
       expect(html.includes("<kbd>jump</kbd>"), m.name).toBe(!!m.morph);
       expect(html.includes("跳ね返り"), m.name).toBe(!!m.skip);
+      expect(html.includes("撃破"), m.name).toBe(!!m.rally);
       expect(html, m.name).not.toMatch(/undefined|<span><\/span>/);
     }
   });

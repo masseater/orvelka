@@ -30,7 +30,7 @@ export default rules({
     base: bolt({
       start: 17,
       total: 38,
-      dmg: 48,
+      dmg: 45,
       n: 2,
       gap: 4,
       ammo: { max: 8, reload: 48, mode: "hand" },
@@ -52,7 +52,7 @@ export default rules({
       dmg: 35,
       n: 6,
       gap: 3,
-      ammo: { max: 1, reload: 450 },
+      ammo: { max: 1, reload: 510 },
       radius: 1,
       life: 200,
       phases: [
@@ -82,18 +82,19 @@ export default rules({
     armor: { from: 1, to: 46 },
     use: { for: "punish", at: [70, 300], weight: 3 },
     side: lob({
-      start: 20,
-      total: 56,
-      dmg: 80,
+      start: 16,
+      total: 52,
+      dmg: 64,
       n: 3,
       gap: 5,
-      ammo: { max: 1, reload: 600 },
+      ammo: { max: 1, reload: 540 },
       down: 2,
-      fan: 7,
+      fan: 11,
       row: 3,
       from: [0, 18, 0],
       blast: 12,
-      use: { for: "poke", at: [70, 224], weight: 0.91 },
+      leave: { shot: "blaze", dmg: 16, radius: 9, life: 240 },
+      use: { for: "poke", at: [70, 224], weight: 2.4 },
       slip: "skid",
     }),
     back: mine({
@@ -123,7 +124,7 @@ export default rules({
   spMelee: wall({
     start: 12,
     total: 32,
-    ammo: { max: 1, reload: 1200 },
+    ammo: { max: 1, reload: 960 },
     hp: 200,
     life: 420,
     cling: "owner",
@@ -192,9 +193,9 @@ export default rules({
     ],
   }),
   routes: [
-    ["sub", "never", ["main"]],
-    ["spMelee", "never", ["main"]],
-    ["spShot", "never", ["sub", "spMelee"]],
+    ["sub", "fire", ["spShot", "spMelee"]],
+    ["spMelee", "fire", ["sub", "spShot"]],
+    ["chargeShot", "fire", ["sub", "spMelee"]],
   ],
   branches: {
     brace: {

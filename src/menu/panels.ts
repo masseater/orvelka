@@ -129,9 +129,12 @@ export function armsPanel(i: number, key?: KeyOf): Panel {
   const skip = m.skip
     ? row("着地", null, `<span>跳ね返り</span><em class="draft">${m.skip.times}</em>`)
     : "";
+  const rally = m.rally
+    ? row("撃破", null, `<span>${m.rally.label}</span><em class="draft">${m.rally.hp}</em>`)
+    : "";
   return {
     kind: "spec",
-    html: `${plate(i)}<dl class="arms">${forms("A", "shot", a.main)}${row("B", "melee", what(m.melee.n))}<dt></dt><dd class="kinds">${melee}</dd>${leap ? under(WAY.back, what(leap)) : ""}<dt class="by">当てて</dt><dd class="kinds">${chain}</dd>${forms("A+B", "sub", a.sub)}${forms("A+C", "spShot", a.spShot)}${forms("B+C", "spMelee", a.spMelee)}${move("溜A", null, a.chargeShot)}${move("溜B", null, a.chargeMelee)}${row("覚醒中", "burst", what(a.super))}${flight}${skip}</dl>`,
+    html: `${plate(i)}<dl class="arms">${forms("A", "shot", a.main)}${row("B", "melee", what(m.melee.n))}<dt></dt><dd class="kinds">${melee}</dd>${leap ? under(WAY.back, what(leap)) : ""}<dt class="by">当てて</dt><dd class="kinds">${chain}</dd>${forms("A+B", "sub", a.sub)}${forms("A+C", "spShot", a.spShot)}${forms("B+C", "spMelee", a.spMelee)}${move("溜A", null, a.chargeShot)}${move("溜B", null, a.chargeMelee)}${row("覚醒中", "burst", what(a.super))}${flight}${skip}${rally}</dl>`,
   };
 }
 

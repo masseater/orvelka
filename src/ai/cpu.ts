@@ -8,6 +8,7 @@ import {
   alive,
   allReleased,
   ammoSlot,
+  barrierOf,
   braced,
   burstOf,
   burstRouteOpen,
@@ -172,11 +173,10 @@ const hasMissed = ({ action, hitsLanded, moveFrame, grounded }: Fighter): boolea
     : moveFrame >= action.blow.start + action.blow.active);
 const repeat = (n: number, word: number): number[] => Array.from({ length: n }, () => word);
 const isStoppedByBarrier = (f: Fighter, yaw: number, x: number, z: number, at: number): boolean => {
-  const b = f.action?.barrier;
+  const b = f.meleeKey ? barrierOf(f) : f.action?.barrier;
   return (
     b !== undefined &&
-    f.moveFrame + at >= b.from &&
-    f.moveFrame + at <= b.to &&
+    (f.meleeKey !== "" || (f.moveFrame + at >= b.from && f.moveFrame + at <= b.to)) &&
     (b.around === true || Math.abs(wrap(atan2(x - f.x, z - f.z) - yaw)) < SYSTEM.react.barrierArc)
   );
 };
@@ -1517,6 +1517,8 @@ export class Cpu {
             (foeIsDown ? W.placingWhileFoeIsDown : W.placing) *
             (scene.watched ? 1 - 0.6 * skill.avoidsWaste : 1)
         : 0;
+    const shields = def.barrier !== undefined || def.counter !== undefined;
+    if (play.aim === "ward" && shields && scene.underGunfire) return weight * W.shieldUnderFire;
     const greenShot =
       !scene.redLock &&
       play.weapon === "main" &&
@@ -1565,7 +1567,8 @@ export class Cpu {
     const fitsOpening = open !== null && stopsAiming >= open.from && arrival <= open.to - 2;
     const power = powerRate(play.power);
     if (play.aim === "ward") {
-      if (staysProtected) return scene.underGunfire ? weight * W.shieldUnderFire : 0;
+      if (staysProtected && !shields) return scene.underGunfire ? weight * W.shieldUnderFire : 0;
+      if (shields && !def.blow && !def.counter) return 0;
       return (
         whenStopped *
         (fitsOpening
@@ -1633,7 +1636,7 @@ export class Cpu {
     const skill = this.skill;
     const bag: Weighted<MeleeStart> = [];
     if (
-      scene.underFire ||
+      (scene.underFire && !scene.underGunfire) ||
       scene.foeIsPulsing ||
       scene.foe.untouchable ||
       scene.foe.state === ST.down ||
@@ -1659,6 +1662,7 @@ export class Cpu {
     for (const start of MELEE_STARTS[me.machine]!) {
       if (flying !== (start.key === "fly")) continue;
       if (dashing ? start.key === "n" || start.key === "f" : start.key === "d") continue;
+      if (scene.underFire && !start.def.barrier) continue;
       const rate = rushRate(me);
       const { track, early, speed } = start.def;
       if (scene.distance > track * rate * (burstOf(me)?.chase ?? 1) * 0.92) continue;
@@ -1678,6 +1682,7 @@ export class Cpu {
                 : W.watched
               : W.unwatched) *
           (scene.foe.counters ? W.intoCounter : 1) *
+          (scene.underFire ? W.throughGunfire : 1) *
           (start.power / 200),
       ]);
     }
@@ -2648,6 +2653,7 @@ export class Cpu {
       return false;
     if (
       (scene.mateInWay && shoots(play)) ||
+      (play.onlyTriggersPlaced && !placedDamage(play, scene)) ||
       scene.distance < near * 0.6 ||
       scene.distance > far * 1.15 ||
       (def.face === "keep" && scene.bearing > SYSTEM.lock.sideArc)

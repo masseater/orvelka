@@ -17,6 +17,11 @@ const card = (id: string) => {
   const c = CARDS.get(id)!;
   return { c, slot: c.slot, def: c.def as ActionDef };
 };
+const loaded = (id: string): Rig => {
+  const r = solo(id);
+  ready(r.w.fighters[0]!, card(`${id}.main`).c);
+  return r;
+};
 
 const deeds = (r: Rig, from: number): string[] =>
   r.log
@@ -185,7 +190,7 @@ describe("技で戻る弾", () => {
 
 describe("着地の硬直の間に押した操作", () => {
   const down = (early = ""): Rig => {
-    const r = solo("halyard");
+    const r = loaded("halyard");
     r.play(["5C*9 5*8"]);
     const f = r.w.fighters[0]!;
     while (f.state !== ST.land) {
@@ -402,7 +407,7 @@ describe("1段で終わる格闘に続けて押した格闘", () => {
 
 describe("2つの同時押し", () => {
   const out = (id: string, script: string): string => {
-    const r = solo(id);
+    const r = loaded(id);
     const f = r.w.fighters[0]!;
     r.play([script]);
     return f.action?.id ?? f.meleeKey;

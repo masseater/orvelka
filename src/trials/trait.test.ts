@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
-import { ST, bySlot, lockState, type Fighter, type Shot } from "#/sim/index.ts";
+import { ST, bySlot, lockState, spec, type Fighter, type Shot } from "#/sim/index.ts";
 import { CARDS, MACHINES, SYSTEM, isMelee, machineIndex, type ActionDef } from "#/tuning/index.ts";
 import { press, ready, rig, type Rig } from "./drive.ts";
 
@@ -41,7 +41,7 @@ describe("狙いを外す技", () => {
 describe("帆を張っているあいだ", () => {
   const sail = (): Rig => {
     const r = solo("halyard", 110);
-    r.play([`${start(r, "halyard.cm")} 5*30`]);
+    r.play([`${start(r, "halyard.spmelee")} 5*30`]);
     return r;
   };
   test("主射とサブが変わり、畳むと元へ戻る。弾倉は主射だけ共通", () => {
@@ -52,7 +52,7 @@ describe("帆を張っているあいだ", () => {
     expect(at(r).ammo[0]).toBeLessThan(before!);
     r.play(["S 5*3"]);
     expect(at(r).action?.id).toBe("halyard.sub.sail");
-    r.play(["5*600 S 5*3"]);
+    r.play(["5*660 S 5*3"]);
     expect(at(r).mode).toBe(0);
     expect(at(r).action?.id).toBe("halyard.sub");
   });
@@ -474,7 +474,7 @@ describe("前へ進む大波", () => {
 describe("弾が残す物", () => {
   const blazes = (r: Rig): Shot[] => r.w.shots.filter((s) => s.spec.look === "blaze" && !s.dead);
   test("火船は、当たった所でも止まった所でも地面を燃やし、火は消えるまで踏んだ機体を焼く。味方は10分の1だけ減る", () => {
-    const BOAT = "halyard.spmelee";
+    const BOAT = "halyard.cm";
     const near = solo("halyard", 70);
     near.play([`${start(near, BOAT)} 5*60`]);
     expect(hurt(near, 2, BOAT).length).toBeGreaterThan(1);
@@ -551,7 +551,7 @@ describe("怯まずに進む突進", () => {
     expect(hurt(r, 2, c.id).length).toBeGreaterThan(0);
   });
   test("1発で倒す弾には止められる", () => {
-    const c = CARDS.get("semaphore.spmelee")!;
+    const c = CARDS.get("semaphore.spmelee.fore")!;
     const r = solo("semaphore", 100);
     const cs = CARDS.get("halyard.cs")!;
     r.play([`5*4 ${ready(at(r), c)}`, undefined, ready(at(r, 2), cs)], 60);
@@ -631,4 +631,102 @@ describe("跳び上がって斬り下ろす格闘を持つ機体", () => {
       expect(at(high).grounded).toBe(1);
     },
   );
+});
+
+describe("一度だけ持ち直す機体", () => {
+  const LASTS = MACHINES.filter((m) => m.rally);
+  const fell = (r: Rig, slot = 0): void => {
+    put(r, slot, { hp: 0, lastHitBy: slot ? 0 : 2 });
+    r.play(["5"]);
+  };
+  test("持ち直す機体は3機。落ちるだけの傷を受けても、倒れて踏みとどまり、コストは減らない", () => {
+    expect(LASTS.map((m) => m.id).sort()).toEqual(["fender", "fid", "skipjack"]);
+    for (const m of LASTS) {
+      const r = solo(m.id);
+      const [before] = r.w.gauge;
+      fell(r);
+      expect([m.id, at(r).hp, at(r).state, r.w.gauge[0]]).toEqual([
+        m.id,
+        m.rally!.hp,
+        ST.knock,
+        before,
+      ]);
+      expect([count(r, "rally"), count(r, "kill")]).toEqual([1, 0]);
+    }
+  });
+  test("倒れてから起きるまで追い打ちは当たらず、起きれば戦える", () => {
+    const r = solo("fid", 60);
+    fell(r);
+    r.play(["5*20", undefined, "A 5*20"]);
+    expect(at(r).hp).toBe(100);
+    for (let i = 0; i < 300 && at(r).state !== ST.ground; i++) r.play(["6"]);
+    expect(at(r).state).toBe(ST.ground);
+    r.play(["A 5*30"]);
+    expect(r.w.shots.some((q) => q.owner === 0) || hurt(r).length > 0).toBe(true);
+  });
+  test("試合を通して一度きり。2度目は落ち、出直したあとも持ち直さない", () => {
+    const r = solo("skipjack");
+    fell(r);
+    fell(r);
+    expect([count(r, "rally"), count(r, "kill")]).toEqual([1, 1]);
+    r.play([`5*${SYSTEM.react.respawnFrames + 120}`]);
+    expect(at(r).hp).toBeGreaterThan(0);
+    fell(r);
+    expect([count(r, "rally"), count(r, "kill")]).toEqual([1, 2]);
+  });
+  test("持たない機体は、そのまま落ちる", () => {
+    const r = solo("halyard");
+    fell(r);
+    expect([count(r, "rally"), count(r, "kill")]).toEqual([0, 1]);
+  });
+});
+
+describe("追い込まれた機体の背水", () => {
+  const { frames, shell, mends } = SYSTEM.stand;
+  const cornered = (team: 0 | 1, dist = 60): Rig => {
+    const r = solo("halyard", dist);
+    r.w.gauge[team] = spec(at(r)).cost;
+    return r;
+  };
+  test("落ちると負ける機体は、当てられた瞬間に始まり、膜がダメージを肩代わりする", () => {
+    const r = cornered(0);
+    const { hp } = at(r);
+    r.play(["5*40", undefined, "A"]);
+    const [struck] = hurt(r, 0);
+    expect(struck).toBeDefined();
+    expect(count(r, "stand")).toBe(1);
+    expect(at(r).standLeft).toBeGreaterThan(0);
+    expect(at(r).hp).toBe(hp);
+    expect(at(r).shell).toBe(shell - at(r).comboDamage);
+  });
+  test("当てた瞬間にも始まり、当てたダメージの半分だけ耐久が戻る", () => {
+    const r = cornered(0);
+    put(r, 0, { hp: 300 });
+    r.play(["A 5*40"]);
+    const dealt = hurt(r).reduce((n, v) => n + v, 0);
+    expect(dealt).toBeGreaterThan(0);
+    expect(at(r).hp).toBe(300 + Math.ceil(dealt * mends));
+  });
+  test("時間が来ると膜も消え、同じ試合では二度と始まらない", () => {
+    const r = cornered(0);
+    r.play(["A 5*40"]);
+    r.play([`5*${frames}`]);
+    expect([count(r, "stand"), count(r, "standEnd")]).toEqual([1, 1]);
+    expect([at(r).standLeft, at(r).shell]).toEqual([0, 0]);
+    r.play(["A 5*40"]);
+    expect(count(r, "stand")).toBe(1);
+  });
+  test("戦力に余りがあるうちは始まらない", () => {
+    const r = solo("halyard", 60);
+    r.play(["A 5*40", undefined, "5*50 A 5*40"]);
+    expect(hurt(r).length).toBeGreaterThan(0);
+    expect(count(r, "stand")).toBe(0);
+  });
+  test("膜の分だけ、落ちるはずの一撃に耐える", () => {
+    const r = cornered(0);
+    put(r, 0, { hp: 10 });
+    r.play(["5*40", undefined, "A"]);
+    expect(count(r, "kill")).toBe(0);
+    expect(at(r).hp).toBe(10);
+  });
 });

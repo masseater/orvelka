@@ -241,11 +241,11 @@ export default rules({
     }),
   },
   routes: [
-    ["sub", "fire", ["morph"]],
-    ["spShot", "fire", ["main"]],
-    ["spMelee", "fire", ["morph"]],
+    ["main", "fire", ["b"]],
+    ["sub", "fire", ["spShot", "spMelee", "morph"]],
+    ["spShot", "fire", ["main", "sub", "spMelee"]],
+    ["spMelee", "fire", ["spShot", "morph"]],
     ["chargeShot", "fire", ["main", "spShot"]],
-    ["chargeShot", "never", ["spMelee"]],
   ],
   branches: {
     shot: {

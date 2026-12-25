@@ -321,6 +321,7 @@ describe("格闘のあとの武装", () => {
       lates.flatMap((late) =>
         GUNS.filter(([, btn, weapon]) => {
           const h = slashed(i, from, late)!;
+          h.load();
           h.tap(btn);
           return !comes(h, weapon);
         }).map(([name]) => `${from[0]} の${from[1] + 1}段目から ${late}F 後の${name}`),

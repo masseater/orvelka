@@ -351,7 +351,7 @@ export class Arcs {
         grainTexture(),
         vec2(
           A.w.mul(either(foam, float(0.1), float(0.016))).add(seed),
-          either(foam, f1(v.mul(0.14).sub(time.mul(0.4))), f1(v.mul(0.3).add(seed.mul(1.3)))),
+          either(foam, f1(v.mul(0.42).sub(time.mul(0.4))), f1(v.mul(0.3).add(seed.mul(1.3)))),
         ),
       ).x,
     );
@@ -360,7 +360,7 @@ export class Arcs {
         grainTexture(),
         vec2(
           A.w.mul(either(foam, float(0.31), float(0.055))).add(seed.mul(2.1)),
-          either(foam, f1(v.mul(0.7).sub(time.mul(1.1))), f1(v.mul(0.62).sub(time.mul(0.32)))),
+          either(foam, f1(v.mul(1.9).sub(time.mul(1.1))), f1(v.mul(0.62).sub(time.mul(0.32)))),
         ),
       ).x,
     );

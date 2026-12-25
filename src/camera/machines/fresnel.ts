@@ -1,4 +1,4 @@
-import { beam, burst, finish, loft, reveal, snipe, stream, wide } from "#/camera/cue-kit.ts";
+import { beam, finish, loft, reveal, snipe, stream, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const fresnel: MachineCues = {
@@ -7,9 +7,11 @@ export const fresnel: MachineCues = {
     sub: wide({ dolly: 1.2 }),
     "sub.fore": wide(),
     spshot: beam({ orbit: 14, dolly: 0.74 }),
-    spmelee: burst(),
+    "spshot.side": wide({ dolly: 1.08 }),
+    spmelee: wide({ dolly: 1.1 }),
     "spmelee.side": wide({ dolly: 1.1 }),
     cs: snipe(),
+    cm: wide({ dolly: 1.1 }),
     super: reveal({ orbit: 26, focus: 0.4 }),
   },
   bouts: {

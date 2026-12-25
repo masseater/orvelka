@@ -305,8 +305,9 @@ const dash = (p: Pose, c: Ctx): Plan => {
   const a = Math.sin(stateFrame * 0.13);
   const b = Math.sin(stateFrame * 0.13 - 0.9);
   const veer = clamp(c.veer, -0.9, 0.9);
-  if (c.s.hover && c.f.grounded) {
-    put(p, SKI);
+  const ride = c.s.hover ? SKI : c.s.surf;
+  if (ride && c.f.grounded) {
+    put(p, ride);
     add(p, {
       pitch: 0.2 * burst,
       chestX: 0.1 * burst,

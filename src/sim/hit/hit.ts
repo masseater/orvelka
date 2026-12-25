@@ -11,7 +11,8 @@ import {
   type HitKind,
   type ReactionKind,
 } from "#/tuning/index.ts";
-import { armored, braced, facingError, shielded, tier, walled } from "./defence.ts";
+import { armored, barrierOf, braced, facingError, shielded, tier, walled } from "./defence.ts";
+import { makeStand, onLastStand, soak, standing } from "./stand.ts";
 
 export interface Hit {
   victim: Fighter;
@@ -44,9 +45,6 @@ export interface Hit {
   y: number;
   z: number;
 }
-
-export const onLastStand = (w: World, f: Fighter): boolean =>
-  w.gauge[f.team as 0 | 1] <= spec(f).cost;
 
 export function gainEx(w: World, f: Fighter, amount: number): void {
   if (f.burstLeft > 0) return;
@@ -137,7 +135,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     emit(w, "guard", v, strong ? 1 : 0, "", h.attacker.slot, h);
     return "guard";
   }
-  if (!h.melee && walled(v, angle) && (!h.unblockable || v.action!.barrier!.around)) {
+  if (!h.melee && walled(v, angle) && (!h.unblockable || barrierOf(v)!.around)) {
     emit(w, "deflect", v, 0, "", h.attacker.slot, h);
     return "deflect";
   }
@@ -149,8 +147,11 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   const vb = burstOf(v);
   const ab = burstOf(h.attacker);
   const lying = v.state === ST.down;
+  const astray = h.attacker.team === v.team;
+  if (!astray) for (const f of [v, h.attacker]) makeStand(w, f);
   let rate = h.rate * (vb ? vb.guard : 1);
   if (ab) rate *= h.melee ? ab.melee : ab.shot;
+  if (standing(h.attacker)) rate *= SYSTEM.stand.attack;
   rate *=
     tier(SYSTEM.guts.attack, h.attacker.hp / h.attacker.hpMax) *
     tier(SYSTEM.guts.guard[spec(v).cost]!, v.hp / v.hpMax);
@@ -162,19 +163,24 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
   let dmg = h.dmg * additive * rate;
   const room = SYSTEM.damage.bigThreshold - v.comboDamage;
   if (dmg > room) dmg = Math.max(0, room) + (dmg - Math.max(0, room)) * SYSTEM.damage.bigRate;
-  const astray = h.attacker.team === v.team;
-  dmg = Math.min(astray ? v.hp - 1 : v.hp, Math.ceil(dmg - 1e-6));
+  dmg = Math.min(astray ? v.hp - 1 : v.hp + v.shell, Math.ceil(dmg - 1e-6));
+  const hurt = soak(w, v, dmg);
 
   v.correction = Math.min(1 - SYSTEM.damage.floor, v.correction + h.corr);
   v.downValue = pile(v.downValue, h.down * downRate(h.attacker, h.melee), h.fells);
   v.sinceHurt = 0;
   v.comboDamage += dmg;
-  if (w.setup.training) v.hp = Math.max(1, v.hp - dmg);
-  else v.hp -= dmg;
+  if (w.setup.training) v.hp = Math.max(1, v.hp - hurt);
+  else v.hp -= hurt;
   if (h.slow) v.slowLeft = Math.max(v.slowLeft, h.slow);
   if (!astray) {
     v.lastHitBy = h.attacker.slot;
     h.attacker.dealt += dmg;
+    if (standing(h.attacker))
+      h.attacker.hp = Math.min(
+        h.attacker.hpMax,
+        h.attacker.hp + Math.ceil(dmg * SYSTEM.stand.mends),
+      );
     if (v.state === ST.land) {
       h.attacker.landHits++;
       if (v.comboDamage === dmg) {
@@ -184,7 +190,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     }
     gainEx(w, h.attacker, (dmg / 100) * SYSTEM.ex.dealtPer100);
   }
-  gainEx(w, v, (dmg / v.hpMax) * 100 * SYSTEM.ex.hurtPerPercent);
+  gainEx(w, v, (hurt / v.hpMax) * 100 * SYSTEM.ex.hurtPerPercent);
 
   const forced = v.downValue >= SYSTEM.damage.downLimit - 1e-9;
   emit(w, "hit", v, dmg, h.source, h.attacker.slot, h);

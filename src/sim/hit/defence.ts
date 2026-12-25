@@ -1,6 +1,6 @@
 import { atan2, wrap } from "#/math.ts";
 import { ST, meleeOf, type Fighter } from "#/sim/state.ts";
-import { SYSTEM } from "#/tuning/index.ts";
+import { SYSTEM, type ActionDef, type MeleeDef } from "#/tuning/index.ts";
 
 export const tier = (table: readonly (readonly [number, number])[], ratio: number): number => {
   for (const [limit, rate] of table) if (ratio <= limit) return rate;
@@ -17,18 +17,25 @@ export const shielded = (f: Fighter, angle: number): boolean =>
   f.state === ST.guard &&
   f.stateFrame < f.stateLength - SYSTEM.react.guardEnd &&
   angle <= SYSTEM.react.guardArc;
-export const walled = (f: Fighter, angle: number): boolean =>
-  during(f, f.action?.barrier) &&
-  (f.action!.barrier!.around === true || angle < SYSTEM.react.barrierArc);
+const opens = (f: Fighter, { stages: [first] }: MeleeDef): boolean =>
+  f.meleeStage === 0 && (f.meleePhase === 0 || f.moveFrame < first!.start + first!.active);
+
+const FRONTAL: ActionDef["barrier"] = { from: 0, to: 0 };
+
+export function barrierOf(f: Fighter): ActionDef["barrier"] {
+  const d = meleeOf(f);
+  if (d) return d.barrier && opens(f, d) ? FRONTAL : undefined;
+  return during(f, f.action?.barrier) ? f.action!.barrier : undefined;
+}
+
+export function walled(f: Fighter, angle: number): boolean {
+  const barrier = barrierOf(f);
+  return barrier !== undefined && (barrier.around === true || angle < SYSTEM.react.barrierArc);
+}
+
 export const braced = (f: Fighter): boolean => during(f, f.action?.counter);
 
 export function armored(f: Fighter): boolean {
   const d = meleeOf(f);
-  if (!d) return during(f, f.action?.armor);
-  const [first] = d.stages;
-  return (
-    d.armor === true &&
-    f.meleeStage === 0 &&
-    (f.meleePhase === 0 || f.moveFrame < first!.start + first!.active)
-  );
+  return d ? d.armor === true && opens(f, d) : during(f, f.action?.armor);
 }

@@ -97,7 +97,7 @@ describe("機体の定義の書き方", () => {
       (s) => (s.rules.main.base.ammo.regain = { spShott: 1 }),
       "rules main.base.ammo.regain.spShott",
     ],
-    ["ない形態", (s) => (s.rules.chargeMelee.mode.set = "sale"), "rules chargeMelee.mode.set"],
+    ["ない形態", (s) => (s.rules.spMelee.base.mode.set = "sale"), "rules spMelee.base.mode.set"],
     [
       "形態と順の違う主射",
       (s) => (s.rules.main = { sail: s.rules.main.sail, base: s.rules.main.base }),
@@ -160,35 +160,24 @@ describe("つなぎの書き方", () => {
     ).routes.flatMap(([from, when, to]) => to.map((k) => `${from} ${when} ${k}`));
   const common = linked([]);
 
-  test("何も書かなければ、共通のつなぎが付く", () => {
-    expect(common).toContain("main fire sub");
-    expect(common).toContain("spMelee fire main");
+  test("何も書かなければ、主射からと格闘の締めからのつなぎだけが付く", () => {
+    expect(common.filter((k) => / fire | start /.test(k))).toEqual([
+      "main fire sub",
+      "main fire spShot",
+      "main fire spMelee",
+    ]);
+    expect(common).toContain("melee last main");
   });
   test("格闘へのつなぎと、格闘からのつなぎは、種別で決まる", () => {
     const blades = (kind: Kind): string[] =>
       linked([], kind).filter(
         (k) => k.includes("melee") && !k.includes(" last ") && !/^melee\.\w+ hit/.test(k),
       );
-    expect(blades("melee")).toEqual([
-      "main fire melee",
-      "sub fire melee",
-      "spShot fire melee",
-      "chargeShot fire melee",
-      "melee hit melee",
-      "melee hit spMelee",
-    ]);
-    expect(blades("duelist")).toEqual([
-      "main fire melee",
-      "sub fire melee",
-      "melee hit melee",
-      "melee hit spMelee",
-    ]);
-    expect(blades("allround")).toEqual([
-      "main fire melee.b",
-      "melee hit melee.b",
-      "melee hit spMelee",
-    ]);
-    expect(blades("gunner")).toEqual(["main fire melee.b"]);
+    const close = ["main fire melee", "melee hit melee", "melee hit spMelee"];
+    expect(blades("melee")).toEqual(close);
+    expect(blades("duelist")).toEqual(close);
+    expect(blades("allround")).toEqual(["melee hit melee.b", "melee hit spMelee"]);
+    expect(blades("gunner")).toEqual([]);
     expect(blades("artillery")).toEqual([
       "melee hit main",
       "melee hit sub",
@@ -209,20 +198,20 @@ describe("つなぎの書き方", () => {
     expect(linked([["melee", "never", ["b"]]], "allround")).toContain("melee never melee.b");
   });
   test("後格闘へのつなぎは、never で外れ、格闘の全部へつなげば重ねて書かない", () => {
-    expect(linked([["main", "never", ["b"]]])).not.toContain("main fire melee.b");
-    expect(linked([["main", "fire", ["melee"]]])).not.toContain("main fire melee.b");
-    expect(linked([["main", "fire", ["melee"], "sail"]])).toContain("main fire melee.b");
+    expect(linked([["melee", "never", ["b"]]])).not.toContain("melee hit melee.b");
+    expect(linked([["melee", "hit", ["melee"]]])).not.toContain("melee hit melee.b");
+    expect(linked([["melee", "hit", ["melee"], "sail"]])).toContain("melee hit melee.b");
   });
   test("書いた組だけが替わり、never で外れ、共通にない never はそのまま残る", () => {
     expect(
       linked([
         ["main", 9, ["sub"]],
-        ["spMelee", "never", ["main"]],
+        ["main", "never", ["spShot"]],
         ["n", "never", ["spMelee"]],
       ]).sort(),
     ).toEqual(
       [
-        ...common.filter((k) => k !== "main fire sub" && k !== "spMelee fire main"),
+        ...common.filter((k) => k !== "main fire sub" && k !== "main fire spShot"),
         "main 9 sub",
         "melee.n never spMelee",
       ].sort(),
