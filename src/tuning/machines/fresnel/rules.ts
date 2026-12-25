@@ -26,8 +26,8 @@ export default rules({
   modes: { base: { speed: 1, dashes: 8 } },
   main: {
     base: laser({
-      start: 18,
-      total: 42,
+      start: 21,
+      total: 45,
       dmg: 26,
       corr: 0.06,
       down: 0.72,
