@@ -1,6 +1,8 @@
-import { bustOf, faceOf } from "#/faces/index.ts";
+import { browOf, bustOf, faceOf } from "#/faces/index.ts";
+import { esc } from "#/html.ts";
 import { nameOf, placeOf } from "#/names.ts";
 import { ANY } from "#/net/index.ts";
+import { CPU } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import type { App } from "./app.ts";
 
@@ -9,14 +11,26 @@ const RANDOM = words("ランダム", "RANDOM");
 export const machineName = (v: number): string => (v === ANY ? RANDOM : nameOf(v));
 export const stageName = (v: number): string => (v === ANY ? RANDOM : placeOf(v));
 
+export const labelHtml = (text: string): string => `<b class="flat">${esc(text)}</b>`;
+export const titleHtml = (title: string): string =>
+  `<kbd data-on="back" data-key="back"></kbd><h1 class="big">${esc(title)}</h1>`;
+
 export const strips = ({ desk }: App, ids: readonly string[]): readonly (readonly string[])[] =>
   desk.tall ? ids.map((id) => [id]) : [ids];
 
+export const strengthHtml = (level: number, seat = ""): string =>
+  `<div class="pips"${seat ? ` data-id="level:${seat}"` : ""}><i class="fig flat">${level + 1}</i><ol data-gauge>${CPU.levels.map((_, i) => `<li${i <= level ? ' class="on"' : ""}></li>`).join("")}</ol>${seat ? '<kbd data-on="more" data-key="more"></kbd>' : ""}</div>`;
+
 const picture =
-  (srcOf: (machine: number) => string) =>
+  (srcOf: (machine: number) => string, lookOf: (machine: number) => string = () => "") =>
   (v: number, turned: boolean): string =>
     v === ANY
       ? '<i class="any fig flat">?</i>'
-      : `<img data-now="${v}" class="${turned ? "flip" : "flat"}" src="${srcOf(v)}" alt="" decoding="sync">`;
+      : `<img data-now="${v}" class="${turned ? "flip" : "flat"}"${lookOf(v)} src="${srcOf(v)}" alt="" decoding="sync">`;
 export const portrait = picture(bustOf);
 export const figure = picture(faceOf);
+export const cameo = picture(faceOf, (v) => {
+  const [x, y, head] = browOf(v) as [number, number, number];
+  const grown = Math.min(1.3, Math.max(0.9, (0.12 / head) ** 0.6)).toFixed(2);
+  return ` style="--x:${x};--y:${y};--grown:${grown}"`;
+});

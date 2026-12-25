@@ -2,6 +2,7 @@ import { Vector3 } from "three/webgpu";
 import type { Volleys } from "#/effects/volleys.ts";
 import type { Actor } from "#/motion/index.ts";
 import { bySlot, type SimEvent, type World } from "#/sim/index.ts";
+import { Ballast } from "./ballast.ts";
 import { Bollard } from "./bollard.ts";
 import { Capstan } from "./capstan.ts";
 import { Davit } from "./davit.ts";
@@ -15,6 +16,7 @@ import { Skipjack } from "./skipjack.ts";
 import type { Backstage, Round, Scene, Showpiece } from "./showpiece.ts";
 
 const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiece>> = {
+  ballast: Ballast,
   bollard: Bollard,
   capstan: Capstan,
   davit: Davit,
@@ -122,6 +124,10 @@ export class Supers {
 
   draw(w: World, actors: readonly Actor[], alpha: number, eye: Vector3): void {
     for (const { slot, piece } of this.acts) piece.draw(this.scene(w, actors, slot), alpha, eye);
+  }
+
+  solid(x: number, y: number, z: number): boolean {
+    return this.acts.some(({ piece }) => piece.solid(x, y, z));
   }
 
   clear(): void {

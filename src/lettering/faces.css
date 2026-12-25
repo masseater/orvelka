@@ -1,2 +1,12 @@
 @import "@fontsource-variable/m-plus-1/index.css";
 @import "@fontsource-variable/sofia-sans-extra-condensed/wght-italic.css";
+
+@font-face {
+  font-family: "Orvelka Latin";
+  src: url("@fontsource-variable/sofia-sans-extra-condensed/files/sofia-sans-extra-condensed-latin-wght-italic.woff2")
+    format("woff2-variations");
+  font-weight: 900;
+  font-display: swap;
+  size-adjust: 130%;
+  unicode-range: U+21-7E, U+D7;
+}

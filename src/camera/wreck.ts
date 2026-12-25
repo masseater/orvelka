@@ -63,6 +63,7 @@ function shove({ stage }: World, r: Ruin, steps: number): [number, number] {
 }
 
 function drop({ stage }: World, r: Ruin, steps: number): SimEvent[] {
+  if (r.gone) return [];
   const floor = groundAt(stage, r.x, r.z, r.y + 3);
   if (!r.flying) {
     r.y = floor;
@@ -75,10 +76,12 @@ function drop({ stage }: World, r: Ruin, steps: number): SimEvent[] {
   return [told("down", r)];
 }
 
+export const lain = (r: Ruin): boolean => !r.flying && r.vy < 0;
+
 const stateOf = (r: Ruin, steps: number): Fighter["state"] => {
   if (r.gone) return ST.dead;
   if (r.flying) return ST.knock;
-  if (r.vy < 0) return ST.down;
+  if (lain(r)) return ST.down;
   return steps < FALL ? ST.stagger : ST.ground;
 };
 
@@ -114,7 +117,7 @@ export function sink(
       yaw: r.yaw,
       state,
       stateFrame: steps,
-      stateLength: r.vy < 0 && !r.flying ? 200 : 46,
+      stateLength: r.flying || lain(r) ? 200 : 46,
       grounded: r.flying ? 0 : 1,
       target: -1,
       hp: 1,

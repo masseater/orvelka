@@ -3,7 +3,7 @@ import { bolt, laser, mine, ram, rules, shell, shift, torpedo } from "#/tuning/l
 export default rules({
   cost: 2000,
   kind: "gunner",
-  hp: 670,
+  hp: 690,
   gun: [4.6, 8.9, 9.8],
   jet: { form: "foam", tone: 0xffffff },
   foot: "sole",
@@ -33,7 +33,7 @@ export default rules({
     base: bolt({
       start: 13,
       total: 32,
-      dmg: 56,
+      dmg: 60,
       ammo: { max: 12, reload: 72 },
       home: 0.44,
       use: { for: "poke", at: [20, 225], weight: 5 },
@@ -43,7 +43,7 @@ export default rules({
     away: bolt({
       start: 13,
       total: 32,
-      dmg: 51,
+      dmg: 56,
       away: [30, 11, 4],
       use: { for: "poke", at: [20, 225], weight: 5 },
       loop: { from: 13, to: 29, swap: true },
@@ -81,7 +81,7 @@ export default rules({
       start: 22,
       total: 80,
       dmg: 17,
-      ammo: { max: 1, reload: 900 },
+      ammo: { max: 1, reload: 780 },
       home: 0.42,
       life: 42,
       corr: 0.045,
@@ -119,7 +119,7 @@ export default rules({
   }),
   super: bolt({
     start: 28,
-    total: 136,
+    total: 139,
     dmg: 24,
     n: 6,
     gap: 9,
@@ -134,7 +134,7 @@ export default rules({
     noDash: true,
     fire: [
       { shot: "bolt", dmg: 24, at: 92, corr: 0.02, twin: true, speed: 9, from: [23, 11, 4] },
-      { shot: "lance", dmg: 160, at: 94, from: [0, 11, 3] },
+      { shot: "lance", dmg: 160, freeze: 14, at: 94, from: [0, 11, 3] },
     ],
   }),
   morph: {
@@ -192,7 +192,7 @@ export default rules({
     ["sub", "fire", ["spShot", "spMelee", "morph"]],
     ["spShot", "fire", ["main", "sub"]],
     ["spShot.fore", "never", ["main"]],
-    ["spMelee", "fire", ["sub", "morph"]],
+    ["spMelee", "fire", ["sub", "spShot", "morph"]],
     ["chargeShot", "fire", ["spShot", "morph"]],
     ["melee", "hit", ["morph"]],
   ],

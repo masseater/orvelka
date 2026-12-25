@@ -1,4 +1,5 @@
-import { choose, type Choice, type Obstacle } from "#/film/index.lens.ts";
+import { choose, type Choice } from "#/film/index.lens.ts";
+import type { Obstacle } from "#/stage/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import type { Step } from "./take.ts";
 

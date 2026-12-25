@@ -197,7 +197,7 @@ export default rules({
   }),
   super: bolt({
     start: 22,
-    total: 116,
+    total: 126,
     at: 30,
     dmg: 42,
     n: 22,
@@ -224,18 +224,17 @@ export default rules({
         [-8, 0, -13],
       ],
     },
-    last: { from: [0, 0, 0], at: 38, dmg: 120 },
+    last: { from: [0, 0, 0], at: 38, dmg: 120, freeze: 12 },
     armor: { from: 1, to: 40 },
     noDash: true,
   }),
   routes: [
-    ["sub", "fire", ["melee", "spShot", "spMelee"]],
-    ["sub.side", "fire", ["main"]],
-    ["sub.back", "fire", ["main"]],
+    ["sub", "fire", ["main", "melee", "spShot", "spMelee"]],
     ["spShot", "fire", ["sub", "spMelee"]],
+    ["spShot.back", "fire", ["main"]],
     ["spMelee", "start", ["step"]],
     ["spMelee", "fire", ["main", "sub", "spShot", "melee"]],
-    ["chargeShot", "fire", ["sub", "spMelee"]],
+    ["chargeShot", "fire", ["main", "sub", "spShot", "spMelee"]],
   ],
   branches: {
     shot: {

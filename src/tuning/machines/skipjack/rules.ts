@@ -33,8 +33,8 @@ export default rules({
     base: beam({
       start: 15,
       total: 42,
-      dmg: 62,
-      ammo: { max: 6, reload: 72, mode: "hand" },
+      dmg: 60,
+      ammo: { max: 6, reload: 84, mode: "hand" },
       home: 0.42,
       inRow: 3,
       from: [-2.6, 11.5, 6.4],
@@ -77,7 +77,7 @@ export default rules({
     side: laser({
       start: 14,
       total: 68,
-      dmg: 18,
+      dmg: 17,
       life: 43,
       from: [-2.6, 11.5, 6.4],
       ammo: { max: 1, reload: 660 },
@@ -114,7 +114,7 @@ export default rules({
   }),
   super: skim({
     start: 26,
-    total: 108,
+    total: 118,
     dmg: 32,
     n: 8,
     gap: 5,
@@ -135,6 +135,7 @@ export default rules({
       {
         shot: "skim",
         dmg: 128,
+        freeze: 12,
         at: 72,
         speed: 5.6,
         soar: 3,
@@ -188,11 +189,11 @@ export default rules({
   },
   routes: [
     ["main", "fire", ["melee"]],
-    ["sub", "fire", ["main", "melee", "spMelee"]],
-    ["spShot", "fire", ["main", "spMelee", "morph"]],
+    ["sub", "fire", ["melee", "spShot", "spMelee"]],
+    ["spShot", "fire", ["main", "sub", "spMelee", "morph"]],
     ["spMelee", "start", ["main", "sub", "melee"]],
     ["spMelee", 8, ["spShot", "morph"]],
-    ["chargeShot", "fire", ["sub", "spShot", "melee", "spMelee"]],
+    ["chargeShot", "fire", ["main", "sub", "spShot", "melee", "spMelee"]],
     ["b", "fire", ["main", "spMelee"]],
     ["melee", "never", ["b"]],
   ],

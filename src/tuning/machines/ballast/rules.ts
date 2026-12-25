@@ -3,7 +3,7 @@ import { lob, ram, rules, shift, tracer } from "#/tuning/language/index.ts";
 export default rules({
   cost: 1500,
   kind: "allround",
-  hp: 560,
+  hp: 570,
   lock: 180,
   gun: [2.6, 11, 9.6],
   jet: { form: "drips", tone: 0xff8a1e },
@@ -69,7 +69,7 @@ export default rules({
     base: tracer({
       start: 9,
       total: 27,
-      dmg: 15,
+      dmg: 17,
       ammo: { max: 60, reload: 330, mode: "all", regain: { spShot: 60 } },
       use: { for: "poke", at: [16, 178], weight: 5 },
       loop: { from: 9, to: 14, least: 3, swap: true },
@@ -78,7 +78,7 @@ export default rules({
     aft: tracer({
       start: 9,
       total: 26,
-      dmg: 14,
+      dmg: 15,
       speed: 6.8,
       home: 0.55,
       life: 34,
@@ -89,7 +89,7 @@ export default rules({
     light: tracer({
       start: 8,
       total: 24,
-      dmg: 11,
+      dmg: 13,
       life: 24,
       down: 0.34,
       flinch: 0.25,
@@ -103,7 +103,7 @@ export default rules({
     base: tracer({
       start: 12,
       total: 48,
-      dmg: 17,
+      dmg: 19,
       n: 7,
       gap: 3,
       ammo: { max: 2, reload: 360 },
@@ -163,13 +163,13 @@ export default rules({
       },
       each: { at: [13, 16] },
       use: { for: "poke", at: [20, 110], weight: 2 },
-      mode: { set: "light", frames: 720 },
+      mode: { set: "light", frames: 840 },
     }),
   }),
   spMelee: ram({
     start: 20,
     total: 60,
-    ammo: { max: 1, reload: 420 },
+    ammo: { max: 1, reload: 360 },
     weapon: "special",
     cost: 600,
     use: { for: "enter", at: [20, 110], weight: 2.4 },
@@ -195,7 +195,7 @@ export default rules({
   }),
   super: lob({
     start: 26,
-    total: 92,
+    total: 101,
     dmg: 78,
     n: 4,
     gap: 9,
@@ -215,7 +215,7 @@ export default rules({
         [0, 0, 0],
       ],
     },
-    last: { hit: "dust", dmg: 120 },
+    last: { hit: "dust", dmg: 120, freeze: 12 },
     use: { for: "punish", at: [16, 180], weight: 1.5 },
     armor: { from: 1, to: 40 },
     noDash: true,
@@ -247,7 +247,8 @@ export default rules({
     ["sub", "fire", ["spShot", "spMelee", "morph"]],
     ["spShot", "fire", ["main", "sub", "spMelee"]],
     ["spMelee", "fire", ["spShot", "morph"]],
-    ["chargeShot", "fire", ["main", "spShot"]],
+    ["spMelee", "hit", ["sub"]],
+    ["chargeShot", "fire", ["main", "sub", "spShot", "spMelee"]],
   ],
   branches: {
     shot: {

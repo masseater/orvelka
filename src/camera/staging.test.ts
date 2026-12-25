@@ -1,4 +1,4 @@
-import { Mesh, PerspectiveCamera, Vector3 } from "three/webgpu";
+import { Mesh, PerspectiveCamera, Vector3, type BufferGeometry } from "three/webgpu";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { load } from "#/mech/index.ts";
 import { Actor } from "#/motion/index.ts";
@@ -16,10 +16,14 @@ import {
   type World,
 } from "#/sim/index.ts";
 import type { Arena } from "#/stage/index.ts";
+import { facesAround } from "#/stage/index.testing.ts";
 import { parse } from "#/trials/index.ts";
 import { MACHINES, STAGES } from "#/tuning/index.ts";
-import { corners, veiled, type Mass } from "./duo.ts";
+import type { V2 } from "#/vec.ts";
+import type { Take } from "./camera.ts";
+import { corners, veiled } from "./duo.ts";
 import { placed, type Pane } from "./frame.ts";
+import type { Mass } from "./sight.ts";
 import { CLOSING, OPENING, Staging, VERDICT, WING } from "./staging.ts";
 
 const arena = { stand: () => new Mesh() } as unknown as Arena;
@@ -39,10 +43,15 @@ const world = (stage: number, slots: (number | null)[] = [0, 1, 2, 3]): World =>
     slots: slots.map((machine) => (machine === null ? null : { machine, burst: 0 })),
   });
 
-function finish(w: World, how: "melee" | "time" | "even"): void {
+function finish(
+  w: World,
+  how: "melee" | "time" | "even",
+  [x, z]: V2 = [130, 180],
+  [mx, mz]: V2 = [130, 220],
+): void {
   const [me, , foe] = w.fighters;
-  Object.assign(foe!, { x: 130, z: 180, hp: 1, target: 0, stood: 1 });
-  Object.assign(me!, { x: 130, z: 220, yaw: Math.PI, target: 2 });
+  Object.assign(foe!, { x, z, hp: 1, target: 0, stood: 1 });
+  Object.assign(me!, { x: mx, z: mz, yaw: Math.atan2(x - mx, z - mz), target: 2 });
   w.gauge[1] = how === "even" ? w.gauge[0] : spec(foe!).cost;
   if (how !== "melee") {
     foe!.hp = 500;
@@ -50,8 +59,8 @@ function finish(w: World, how: "melee" | "time" | "even"): void {
   }
 }
 
-function toEnd(w: World, s: Staging): void {
-  const words = parse("5*4 5B 5*300");
+function toEnd(w: World, s: Staging, by: "A" | "B" = "B"): void {
+  const words = parse(`5*4 5${by} 5*300`);
   for (let t = 0; s.phase === "play" && t < 400; t++) {
     stepWorld(w, [words[t] ?? NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
     s.watch(w);
@@ -62,6 +71,7 @@ function close(
   w: World,
   s: Staging,
   struck: (t: number) => boolean = () => false,
+  until = CLOSING,
 ): { beats: number; cues: string[] } {
   let flow = 0;
   const cues: string[] = [];
@@ -73,7 +83,7 @@ function close(
       stepWorld(w, IDLE);
       s.watch(w);
     }
-    if (s.done) return { beats, cues };
+    if (s.done || s.t >= until) return { beats, cues };
   }
   throw new Error("決着の演出が終わらない");
 }
@@ -85,9 +95,9 @@ const tips = (a: Actor): Vector3[] => {
   for (const b of bones)
     rest[b.name] = new Vector3(...b.at).add(b.parent ? rest[b.parent]! : new Vector3());
   return parts.flatMap(({ bone, from, to }) =>
-    Array.from({ length: Math.ceil((to - from) / 41) }, (_x, n) =>
+    Array.from({ length: to - from }, (_x, n) =>
       new Vector3()
-        .fromBufferAttribute(at, from + n * 41)
+        .fromBufferAttribute(at, from + n)
         .sub(rest[bone]!)
         .applyMatrix4(a.rig.bones[bone]!.matrixWorld),
     ),
@@ -418,7 +428,7 @@ describe("1機だけの登場", () => {
 });
 
 describe("決着の構図", () => {
-  const body = (w: World, slot: number): Vector3[] => {
+  const body = (w: World, slot: number): readonly Vector3[] => {
     const f = w.fighters.find((q) => q.slot === slot)!;
     return corners({ at: new Vector3(f.x, f.y, f.z), tall: 18, half: 3 });
   };
@@ -454,29 +464,144 @@ describe("決着の構図", () => {
     },
   );
 
-  it.each([
-    ["横長の右側", 1.78, { left: 0.6, right: 0.98, top: 0.08, bottom: 0.95 }],
-    ["縦長の上側", 0.745, { left: 0.04, right: 0.96, top: 0.03, bottom: 0.45 }],
-  ] as const)(
-    "結果の画面が空けた場所（%s）に、自分の組の体が入る",
-    (...[, aspect, room]: readonly [string, number, Pane]) => {
-      for (const [stage] of STAGES.entries()) {
-        const w = world(stage);
-        const s = new Staging(arena, w, [0], { opening: null, ends: true });
+  it.each(
+    MACHINES.flatMap((m, i) =>
+      (
+        [
+          ["横長の右側", 1.78, { left: 0.6, right: 0.98, top: 0.08, bottom: 0.95 }],
+          ["縦長の上側", 0.745, { left: 0.04, right: 0.96, top: 0.03, bottom: 0.45 }],
+        ] as const
+      ).map(([where, aspect, room]) => [m.id, where, i, aspect, room] as const),
+    ),
+  )(
+    "%s と相方の全身が、結果の画面が空けた場所（%s）に大きく収まる",
+    (...[, , machine, aspect, room]: readonly [string, string, number, number, Pane]) => {
+      const pair = [machine, (machine + 5) % MACHINES.length];
+      for (const seat of [0, 2]) {
+        const w = world(machine % STAGES.length, [...pair, ...pair]);
+        const s = new Staging(arena, w, [seat], { opening: null, ends: true });
         s.vacant = () => room;
-        finish(w, "melee");
+        finish(w, "time");
         toEnd(w, s);
         close(w, s);
-        for (let t = 0; t < 300; t++) {
+        const actors = [seat, seat + 1].map((q) => new Actor(q, bySlot(s.world, q)!));
+        for (let t = 0; t <= 120; t++) {
           s.beat();
-          if (t < 60 || t % 40) continue;
-          const take = s.take(0, 1, aspect)!;
-          for (const slot of [0, 1]) {
-            const at = placed(take, body(s.world, slot), aspect);
-            expect(inside(at, room), `${stage} ${t} ${slot} ${JSON.stringify(at)}`).toBe(true);
-          }
+          const points = actors.flatMap((actor) => {
+            const f = bySlot(s.world, actor.slot)!;
+            actor.motion.show = s.show(actor.slot);
+            actor.tick(s.world, f);
+            if (t < 60 || t % 60) return [];
+            actor.place(s.world, f, 1);
+            return tips(actor);
+          });
+          if (!points.length) continue;
+          const at = placed(s.take(0, 1, aspect)!, points, aspect);
+          const slips = [
+            room.left - at.left,
+            at.right - room.right,
+            room.top - at.top,
+            at.bottom - room.bottom,
+          ];
+          expect(Math.max(...slips), `${seat} ${t} ${JSON.stringify(at)}`).toBeLessThan(0.1);
+          const filled = Math.max(
+            (at.right - at.left) / (room.right - room.left),
+            (at.bottom - at.top) / (room.bottom - room.top),
+          );
+          expect(filled, `${seat} ${t}`).toBeGreaterThan(0.85);
         }
       }
+    },
+  );
+});
+
+describe("爆発を映すカメラ", () => {
+  const cut = (stage: number, change: (killer: Fighter) => void): { take: Take; blast: Mass }[] => {
+    const w = world(stage);
+    const s = new Staging(arena, w, [0], { opening: null, ends: true });
+    finish(w, "melee");
+    toEnd(w, s);
+    const seen: { take: Take; blast: Mass }[] = [];
+    let flow = 0;
+    for (s.beat(); s.t < VERDICT; s.beat()) {
+      if (s.t === 60) change(bySlot(w, 0)!);
+      if ((flow += s.pace) >= 1) {
+        flow -= 1;
+        stepWorld(w, IDLE);
+        s.watch(w);
+      }
+      const { x, y, z } = bySlot(s.world, 2)!;
+      if (s.t > 97)
+        seen.push({
+          take: s.take(0, 1, 1.78)!,
+          blast: { at: new Vector3(x, y, z), tall: 24, half: 10 },
+        });
+    }
+    return seen;
+  };
+  const bearing = ({ eye, look }: Take): Vector3 => look.clone().sub(eye).normalize();
+
+  it.each(STAGES.map((s, i) => [s.kana, i] as const))(
+    "%s で、決めた機体が空から降りて来ても向きを変えず、爆発を画面に収める",
+    (_, stage) => {
+      const seen = cut(stage, (f) =>
+        Object.assign(f, { y: f.y + 70, state: ST.fall, grounded: 0 }),
+      );
+      for (const { take, blast } of seen) {
+        expect(bearing(take).angleTo(bearing(seen[0]!.take))).toBeLessThan(0.05);
+        const { left, right, top, bottom } = placed(take, corners(blast), 1.78);
+        expect(left).toBeGreaterThan(0);
+        expect(right).toBeLessThan(1);
+        expect(top).toBeGreaterThan(-0.05);
+        expect(bottom).toBeLessThan(1);
+      }
+    },
+  );
+
+  it("決めた機体が先に倒されたら、爆発を画面の真ん中に大きく映す", () => {
+    const seen = cut(0, (f) => Object.assign(f, { hp: 0, state: ST.dead }));
+    const { left, right, top, bottom } = placed(seen.at(-1)!.take, corners(seen[0]!.blast), 1.78);
+    expect((left + right) / 2).toBeCloseTo(0.5, 1);
+    expect(bottom - top).toBeGreaterThan(0.5);
+  });
+});
+
+describe("勝ち負けの字", () => {
+  it.each(STAGES.map((s, i) => [s.kana, i] as const))(
+    "%s で、下の端まで地面の上に立ち、画面からはみ出さない",
+    (_, stage) => {
+      for (const how of ["melee", "even"] as const)
+        for (const slots of [[0], [2]]) {
+          const stones: Mesh[] = [];
+          const stand = (geometry: BufferGeometry): Mesh => {
+            const mesh = new Mesh(geometry);
+            stones.push(mesh);
+            return mesh;
+          };
+          const w = world(stage);
+          const s = new Staging({ stand } as unknown as Arena, w, slots, {
+            opening: null,
+            ends: true,
+          });
+          finish(w, how);
+          toEnd(w, s);
+          close(w, s, undefined, CLOSING - 1);
+          const shown = stones.filter((m) => m.visible);
+          expect(shown.length).toBeGreaterThan(2);
+          for (const mesh of shown) {
+            const box = mesh.geometry.boundingBox!;
+            mesh.updateMatrixWorld();
+            const foot = new Vector3((box.min.x + box.max.x) / 2, box.min.y, 0).applyMatrix4(
+              mesh.matrixWorld,
+            );
+            const floor = surfaceAt(w.stage, foot.x, foot.z);
+            expect(foot.y - floor).toBeGreaterThan(-1.2);
+            for (const aspect of [1.78, 2.37]) {
+              const { left } = placed(s.take(0, 1, aspect)!, [foot], aspect);
+              expect(left, `${how} ${slots} ${aspect}`).toBeGreaterThan(0);
+            }
+          }
+        }
     },
   );
 });
@@ -525,6 +650,80 @@ describe("倒れる機体を映すカメラ", () => {
       }
     },
   );
+});
+
+describe("決着のカメラと、実際に描く景色", () => {
+  it.each([
+    ["塩の原の船の切り口", 0, [-245, -54]],
+    ["塩の原の結晶", 0, [-193, -154]],
+    ["船渠の岸壁ぎわ", 1, [-128, 150]],
+    ["鯨の丘の筒虫", 2, [250, -326]],
+    ["鯨の頭骨の中", 2, [170, 3]],
+  ] as const)("%s で、どこから撃たれても、倒れる機体が景色の裏に回らない", (_, stage, at) => {
+    const pierced = facesAround(world(stage), new Vector3(at[0], 10, at[1]), 130);
+    let ends = 0;
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
+      const w = world(stage);
+      const s = new Staging(arena, w, [0], { opening: null, ends: true });
+      finish(w, "melee", at, [at[0] + Math.sin(a) * 40, at[1] + Math.cos(a) * 40]);
+      toEnd(w, s, "A");
+      if (s.phase !== "blow") continue;
+      ends++;
+      let [shown, hidden, flow] = [0, 0, 0];
+      for (s.beat(); s.t < 96; s.beat()) {
+        if ((flow += s.pace) >= 1) {
+          flow -= 1;
+          stepWorld(w, IDLE);
+          s.watch(w);
+        }
+        if (s.t % 24 !== 8) continue;
+        const { eye } = s.take(0, 1, 1.78)!;
+        const f = bySlot(s.world, 2)!;
+        for (const y of [3, 9, 15])
+          if (pierced(eye, new Vector3(f.x, f.y + y, f.z))) hidden++;
+          else shown++;
+      }
+      expect.soft(hidden / (shown + hidden), a.toFixed(1)).toBeLessThan(0.35);
+    }
+    expect(ends).toBeGreaterThan(2);
+  });
+});
+
+describe("決めた瞬間の光と、技が残した物", () => {
+  const REST = 44;
+  const play = (beats: number, piled?: Staging["piled"]) => {
+    const w = world(0);
+    const s = new Staging(arena, w, [0], { opening: null, ends: true });
+    if (piled) s.piled = piled;
+    finish(w, "melee");
+    toEnd(w, s);
+    close(w, s, undefined, beats);
+    return { s, body: bySlot(s.world, 2)! };
+  };
+
+  it("光は、止まっているあいだに弱まり、倒れる場面で元に戻る", () => {
+    const dims = [1, 6, 12, REST - 1, REST].map((t) => play(t).s.dim);
+    expect(dims[0]).toBeLessThan(0.1);
+    expect(dims[1]).toBeCloseTo(0.5);
+    expect(dims.slice(2)).toEqual([1, 1, 0]);
+  });
+
+  it.each([
+    ["決めた一撃", 4],
+    ["倒れる場面", REST + 16],
+    ["爆発", 100],
+  ] as const)("%s のカメラは、覚醒技が残した大きな物を避ける", (_, beats) => {
+    const line = (piled?: Staging["piled"]) => {
+      const { s, body } = play(beats, piled);
+      const { eye } = s.take(0, 1, 1.78)!;
+      const chest = new Vector3(body.x, body.y + 8, body.z);
+      return Array.from({ length: 40 }, (__, i) => eye.clone().lerp(chest, i / 48));
+    };
+    const { x, z } = line()[24]!;
+    const pillar: Staging["piled"] = (px, py, pz) => py < 50 && Math.hypot(px - x, pz - z) < 7;
+    expect(line().some((p) => pillar(...p.toArray()))).toBe(true);
+    expect(line(pillar).some((p) => pillar(...p.toArray()))).toBe(false);
+  });
 });
 
 describe("決着の姿勢の幅", () => {

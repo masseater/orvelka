@@ -14,8 +14,9 @@ import {
   show,
   tapeOf,
 } from "#/film/index.ts";
+import { fatal } from "#/fatal.ts";
 import { fileOf } from "#/files.ts";
-import { Brush, fatal } from "#/lettering/index.ts";
+import { Brush } from "#/lettering/index.ts";
 import { saveOf } from "#/save/index.ts";
 import { createRenderer, dice } from "#/stage/index.ts";
 import type { Crew } from "./bout.ts";
@@ -31,6 +32,7 @@ import {
   beatOf,
   musicFrom,
   storyboard,
+  verdictAt,
   type Cut,
   type Passage,
   type Score,
@@ -123,8 +125,7 @@ async function score(cuts: readonly Cut[], scores: Scores, tempo: Tempo): Promis
   const [tune, win] = await Promise.all(
     [TUNE, "win"].map((n) => grab(fileOf(`audio/${n}.mp3`), (r) => r.arrayBuffer()).then(decode)),
   );
-  const finale = cuts.find((c) => c.act === "finale")!;
-  const verdict = (finale.at + finale.frames) / FPS - tempo.chord;
+  const verdict = verdictAt(cuts, tempo) / FPS;
   const last = cuts.at(-1)!;
   const whole = (last.at + last.frames) / FPS;
   const [song, fanfare] = [scores[TUNE]!, scores["win"]!];
@@ -228,6 +229,6 @@ async function shoot(): Promise<void> {
 
 export const trailer = (): Promise<void> =>
   shoot().catch((e: unknown) => {
-    fatal("トレナイ", [], e instanceof Error ? e.message : String(e));
+    fatal("録画できない", e);
     throw e;
   });

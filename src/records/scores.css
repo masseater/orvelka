@@ -1,107 +1,108 @@
-.panel.scores {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.panel.scores small {
-  font-size: max(9.5px, 0.85em);
-  color: var(--dim);
-}
-.panel.scores .pace {
+.scores {
+  position: absolute;
   display: grid;
-  grid-template-columns: max-content max-content 1fr;
-  gap: calc(var(--u) * 0.5) calc(var(--u) * 0.8);
-  margin-top: calc(var(--u) * 1.2);
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  gap: 0.24rem;
+  padding-top: 0.3rem;
+  background: color-mix(in srgb, var(--ink) 92%, transparent);
+  transform-origin: 0 0;
+  white-space: nowrap;
+  animation: from-right var(--enter) var(--glide) backwards;
 }
-.panel.scores .pace dt {
-  padding-right: calc(var(--u) * 1);
-  color: var(--salt);
-  font-weight: 700;
+.scores > * {
+  margin-left: 0.6rem;
 }
-.panel.scores .pace dd {
-  margin: 0;
-  text-align: right;
+.scores header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.48rem;
 }
-.panel.scores .pace dd + dd {
-  font: inherit;
-  font-size: max(9.5px, 0.85em);
-  text-align: left;
-  color: var(--dim);
+.scores small {
+  color: color-mix(in srgb, var(--salt) 66%, var(--ink));
+  font-size: max(9.5px, 0.24rem);
 }
-.panel.scores section {
+.scores .squads {
   position: relative;
   display: flex;
   justify-content: space-between;
-  margin-top: calc(var(--u) * 1.4);
-  padding-bottom: calc(var(--u) * 1.2);
+  padding-bottom: 0.3rem;
 }
-.panel.scores section::before,
-.panel.scores section::after {
+.scores .squads::before,
+.scores .squads::after {
   content: "";
   position: absolute;
   bottom: 0;
-  height: calc(var(--u) * 0.7);
+  height: 0.16rem;
 }
-.panel.scores section::before {
+.scores .squads::before {
   left: 0;
-  width: calc(var(--v) - 1px);
+  width: calc(var(--v) - 0.03rem);
   background: var(--own);
 }
-.panel.scores section::after {
+.scores .squads::after {
   right: 0;
-  width: calc(100% - var(--v) - 1px);
+  width: calc(100% - var(--v) - 0.03rem);
   background: var(--foe);
 }
-.panel.scores section div {
+.scores .squads b {
   display: flex;
   align-items: baseline;
-  gap: calc(var(--u) * 0.8);
+  gap: 0.2rem;
 }
-.panel.scores section .foe {
+.scores .squads .foe {
   flex-direction: row-reverse;
 }
-.panel.scores section span {
-  font-size: 1.25em;
+.scores .squads .fig {
+  font-size: 0.74rem;
 }
-.panel.scores p {
-  color: var(--dim);
-}
-.panel.scores ul {
+.scores ol {
   display: grid;
-  grid-template-columns: max-content max-content 1fr max-content;
-  column-gap: calc(var(--u) * 1);
-  margin-top: calc(var(--u) * 1.6);
+  grid-auto-rows: minmax(0, 0.4rem);
 }
-.panel.scores ul li {
+.scores ol > li {
   display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+  grid-template-columns: 2.4rem 0.7rem 1fr 1rem;
   align-items: center;
-  padding: calc(var(--u) * 0.35) 0;
-  border-bottom: 2px solid var(--line);
-  color: var(--salt);
+  gap: 0.2rem;
+  font-size: max(9.5px, 0.24rem);
 }
-.panel.scores li small,
-.panel.scores li span {
+.scores ol .fig {
+  font-size: 0.34rem;
   text-align: right;
 }
-.panel.scores li i {
+.scores ol s {
   position: relative;
-  justify-self: end;
-  width: min(100%, calc(var(--u) * 13));
-  height: calc(var(--u) * 1.1);
-  background: linear-gradient(var(--dim), var(--dim)) center / 2px 100% no-repeat;
+  height: 0.22rem;
 }
-.panel.scores li i::after {
+.scores ol s::before,
+.scores ol s::after {
   content: "";
   position: absolute;
-  inset-block: calc(var(--u) * 0.15);
+  inset: 0 50% 0 auto;
+  width: 0.03rem;
+  background: var(--salt);
+}
+.scores ol s::after {
   width: var(--v);
-  background: var(--dim);
+  background: color-mix(in srgb, var(--salt) 50%, var(--ink));
 }
-.panel.scores li.ahead i::after {
-  left: 50%;
-  background: var(--gold);
+.scores .ahead s::after {
+  inset: 0 auto 0 50%;
+  background: var(--volley);
 }
-.panel.scores li.behind i::after {
-  right: 50%;
+.scores .load {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  padding-bottom: 0.3rem;
+}
+.scores .load > li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.14rem;
+  font-size: max(9.5px, 0.24rem);
+}
+.scores .load .fig {
+  font-size: 0.42rem;
 }

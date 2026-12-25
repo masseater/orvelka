@@ -97,9 +97,9 @@ export class Sextant extends Showpiece {
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    const { group, model } = backstage;
+    const { model } = backstage;
     const fan = limb(model, "fan", {});
-    this.props = new Props(group, {
+    this.props = new Props(backstage, {
       leaf: [between(fan, LEAF.lean, LEAF.wide, LEAF.root), LEAVES * 2],
       needle: [between(limb(model, "index", {}), 0, 0.5, LEAF.root), 2],
       link: [link(false), LINKS.side * 2 + 1],
@@ -304,13 +304,13 @@ export class Sextant extends Showpiece {
     this.hand += (to - this.hand) * Math.max(0.22, 1 / Math.max(1, soon));
   }
 
-  override draw(s: Scene, alpha: number): void {
+  override draw(s: Scene, alpha: number, eye: Vector3): void {
     this.props.begin();
     this.own(s, alpha);
     this.sky(s, alpha);
     for (const q of this.leaves) this.leaf(s, q, alpha);
     for (const r of this.rays) this.ray(s, r, alpha);
-    this.scraps.draw(this.props, alpha);
+    this.scraps.draw(this.props, alpha, eye);
     this.props.end();
   }
 

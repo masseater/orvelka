@@ -1,16 +1,33 @@
-export const DUMMY = [
-  { id: "stand", name: "棒立ち" },
-  { id: "walk", name: "歩く" },
-  { id: "jump", name: "上昇と着地" },
-  { id: "dash", name: "ダッシュと着地" },
-  { id: "step", name: "ステップ" },
-  { id: "guard", name: "盾" },
-  { id: "shoot", name: "射撃" },
-  { id: "melee", name: "格闘" },
-  { id: "cpu", name: "CPU 強風" },
-  { id: "play", name: "記録を再生" },
-] as const;
-export type DummyId = (typeof DUMMY)[number]["id"];
+import { BOT, words } from "#/words.ts";
+
+const NAMES = words(
+  {
+    stand: "棒立ち",
+    walk: "歩く",
+    jump: "ジャンプ",
+    dash: "ダッシュ",
+    step: "ステップ",
+    guard: "盾",
+    shoot: "射撃",
+    melee: "格闘",
+    cpu: BOT,
+    play: "記録を再生",
+  },
+  {
+    stand: "Stand",
+    walk: "Walk",
+    jump: "Jump",
+    dash: "Dash",
+    step: "Step",
+    guard: "Guard",
+    shoot: "Shoot",
+    melee: "Melee",
+    cpu: BOT,
+    play: "Playback",
+  },
+);
+export type DummyId = keyof typeof NAMES;
+export const DUMMY = (Object.keys(NAMES) as DummyId[]).map((id) => ({ id, name: NAMES[id] }));
 
 export interface TrainingOptions {
   dummy: DummyId;

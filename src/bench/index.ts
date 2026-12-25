@@ -1,6 +1,7 @@
 import { arms } from "./arms.ts";
 import { board } from "./board.ts";
 import { bouts } from "./bouts.ts";
+import { card } from "./card.ts";
 import { cue } from "./cue.ts";
 import { duel } from "./duel.ts";
 import { faces } from "./faces.ts";
@@ -8,7 +9,7 @@ import { fall } from "./fall.ts";
 import { weigh } from "./load.ts";
 import { model } from "./model.ts";
 import { plant } from "./plant.ts";
-import { portrait } from "./portrait.ts";
+import { portrait, type Brow } from "./portrait.ts";
 import { reel } from "./reel.ts";
 import { sheet } from "./sheet.ts";
 import { sight } from "./sight.ts";
@@ -22,7 +23,7 @@ declare global {
     benchInfo?: unknown;
     benchViews?: number;
     benchView?: (i: number) => void;
-    benchPicture?: (name: string) => Promise<{ file: string; brow?: readonly [number, number] }>;
+    benchPicture?: (name: string) => Promise<{ file: string; brow?: Brow }>;
   }
 }
 
@@ -37,6 +38,7 @@ const run = async (): Promise<void> => {
   if (mode === "strip") await strip(q);
   if (mode === "reel") await reel(q);
   if (mode === "bouts") await bouts(q);
+  if (mode === "card") await card(q);
   if (mode === "cue") await cue(q);
   if (mode === "arms") await arms(q);
   if (mode === "sight") await sight(q);

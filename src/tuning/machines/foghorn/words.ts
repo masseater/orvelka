@@ -16,7 +16,7 @@ export default words({
     weak: [
       "音の輪は途中で消え、遠い相手に届かない",
       "足が遅い",
-      "一手ごとの溜めが長く、外したあとを狙われる",
+      "一手ごとの溜めが長く、撃つ前を狙われる",
     ],
     beats: ["fid", "fender"],
     fears: ["sextant", "fresnel", "ballast"],

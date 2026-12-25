@@ -414,7 +414,9 @@ const scenes: Scenes<Opened> = {
     await click(at("burst:me:2"));
     must((await form()).meBurst === 2, "覚醒を押しても決まらない");
     const level = async (across: number) => {
-      await click(at("level:foeA"), across);
+      await spot(at("level:foeA"));
+      await t.drive(1);
+      await click(`${at("level:foeA")} [data-gauge]`, across);
       return (await form()).foeALevel;
     };
     must((await level(0.96)) === 5 && (await level(0.04)) === 0, "CPU の強さの目盛りが合わない");
@@ -1016,16 +1018,16 @@ const scenes: Scenes<Opened> = {
       await tap("視点");
       const { auto, slot, same } = await seen();
       must(same, "画面の表示とカメラが別の機体を見ている");
-      views.push(auto ? "おまかせ" : slot);
+      views.push(auto ? "自動" : slot);
     }
-    must(views.join() === "0,1,2,3,おまかせ", `視点が ${views} と替わる`);
+    must(views.join() === "0,1,2,3,自動", `視点が ${views} と替わる`);
     await tap("速さ");
     must((await seen()).speed === 2, "速くならない");
     await tap("止める");
     const { frame } = await seen();
     await t.drive(20);
     must((await seen()).paused && (await seen()).frame === frame, "止まらない");
-    await tap("1コマ進める");
+    await tap("1コマ");
     must((await seen()).frame === frame + 1, "1コマ進まない");
     await tap("再開");
     await t.drive(300);
@@ -1136,8 +1138,8 @@ const scenes: Scenes<Opened> = {
     await t.press("KeyT");
     await hands(40, "KeyA");
     await t.press("Escape");
-    await t.pick("dummy");
-    await t.press("ArrowRight", "ArrowRight", "Escape");
+    await t.choose("dummy:walk");
+    await t.press("Escape");
     await hands(200, "KeyK");
     await quit();
     await t.until(() => window.orvelka.shell.logbook.count === 3);
@@ -1207,7 +1209,8 @@ const scenes: Scenes<Opened> = {
     await t.muster("tag");
     await t.choose("go");
     await t.inMatch("battle");
-    const why = () => page.evaluate(() => document.querySelector(".body .warn")?.textContent ?? "");
+    const why = () =>
+      page.evaluate(() => document.querySelector(".pause .told")?.textContent ?? "");
     const paused = async (what: string, word = "") => {
       await t.drive(2);
       await t.expect("pause", what);
@@ -1336,7 +1339,7 @@ const scenes: Scenes<Opened> = {
     await page.evaluate(() => window.padOff(1));
     await t.drive(2);
     await t.expect("pause", "片方のパッドが抜けても止まらない");
-    const why = await page.evaluate(() => document.querySelector(".body .warn")?.textContent);
+    const why = await page.evaluate(() => document.querySelector(".pause .told")?.textContent);
     must(why === "パッド 2の接続が切れた", `理由が「${why}」`);
     return "操作の入れ替え、つながっていないパッド、抜き差し、二人の入力と振動が混ざらない";
   },
@@ -1985,7 +1988,7 @@ for (const size of SIZES)
     await walk("コースの編成");
     await home();
     await t.choose("practice");
-    await walk("練習");
+    await walk("レッスン");
     await home();
     for (const page of ["replays", "guide", "online"]) {
       await t.choose(page);

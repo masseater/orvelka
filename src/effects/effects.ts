@@ -99,12 +99,20 @@ export class Effects {
     this.volleys.face(team);
   }
 
-  peek(at: Vector3 | null): void {
-    this.kit.peek.at(at);
+  peek(mark: Vector3 | null, self: Vector3 | null, staged: boolean): void {
+    this.kit.peek.at(mark, self, staged);
   }
 
   veil(slot: number, k: number): void {
     this.kit.peek.veil(slot, k);
+  }
+
+  dim(k: number): void {
+    this.kit.dim = k;
+  }
+
+  solid(x: number, y: number, z: number): boolean {
+    return this.supers.solid(x, y, z);
   }
 
   present(run: (at: Vector3, r: number, team: number) => void): void {

@@ -16,6 +16,7 @@ import type { Stage } from "#/tuning/index.ts";
 import type { V2, V3 } from "#/vec.ts";
 import { BERTH, hulled } from "./berth.ts";
 import { dice } from "./dice.ts";
+import { link } from "./props.ts";
 import { HAUL, PANS, rakedBeds, roomAt } from "./site.ts";
 import type { StageBuilder } from "./stage-builder.ts";
 
@@ -329,22 +330,8 @@ function chain(b: StageBuilder, stage: Stage, a: V2, c: V2, k: number): void {
     const x = a[0] + (c[0] - a[0]) * t + Math.sin(t * 9) * 2.2;
     const z = a[1] + (c[1] - a[1]) * t + Math.cos(t * 7) * 2.2;
     const yaw = Math.atan2(c[0] - a[0], c[1] - a[1]) + Math.cos(t * 9) * 0.35;
-    const link = tube(
-      [
-        [-0.45, 0, -0.7],
-        [-0.45, 0, 0.7],
-        [0, 0, 1],
-        [0.45, 0, 0.7],
-        [0.45, 0, -0.7],
-        [0, 0, -1],
-        [-0.45, 0, -0.7],
-      ],
-      0.2,
-      frame,
-      4,
-    );
     list.push(
-      link
+      link(frame)
         .scale(k)
         .turn(0, 0, i % 2 ? 0.9 : -0.35)
         .turn(0, yaw, 0)

@@ -1,9 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vite-plus/test";
 import { GLIDE, PACE } from "./pace.ts";
 import { BODY, BURST, FIGURE, GOLD, INK, NEAR, ROSE, SALT, SEA, SIDE } from "./palette.ts";
-import { FIGURES, LEAN, SPACE, TEXT, TILT } from "./scale.ts";
+import { FIGURES, LATIN_SIZE, LEAN, SPACE, TEXT, TILT } from "./scale.ts";
 
 const at = (path: string): string => fileURLToPath(new URL(`../../${path}`, import.meta.url));
 const design = readFileSync(at("DESIGN.md"), "utf8");
@@ -67,6 +67,16 @@ test("DESIGN.md が見せる絵は、リポジトリにある", () => {
   expect(shown.filter((path) => !existsSync(at(path)))).toEqual([]);
 });
 
+test("字と印の部品は、画面を持たない Worker からも読み込める", () => {
+  const parts = readdirSync(at("src/lettering")).filter((name) => /(?<!\.test)\.ts$/.test(name));
+  expect(parts).toContain("index.ts");
+  expect(
+    parts.filter((name) =>
+      /^import "[^"]+\.css"/m.test(readFileSync(at(`src/lettering/${name}`), "utf8")),
+    ),
+  ).toEqual([]);
+});
+
 test("メニューの値は、対戦中の画面と同じ", () => {
   expect(root).toMatchObject({
     "--ink": INK,
@@ -83,4 +93,10 @@ test("メニューの値は、対戦中の画面と同じ", () => {
     "--enter": `${PACE.enter}ms`,
     "--glide": glide,
   });
+});
+
+test("欧文を大きく描く割合は、メニューと対戦中で同じ", () => {
+  const faces = readFileSync(at("src/lettering/faces.css"), "utf8");
+  expect(faces).toContain(`size-adjust: ${LATIN_SIZE * 100}%`);
+  expect(design).toContain(`${LATIN_SIZE}倍で描かれる`);
 });

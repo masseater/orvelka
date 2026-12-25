@@ -44,6 +44,7 @@ export const BULLET_KEYS = [
   "soar",
   "renew",
   "slow",
+  "freeze",
   "lure",
   "unblockable",
   "run",

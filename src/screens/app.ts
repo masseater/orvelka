@@ -5,6 +5,7 @@ import type { Party } from "#/online/index.ts";
 import type { Logbook } from "#/records/index.ts";
 import type { SaveData } from "#/save/index.ts";
 import type { Form, Lots, MatchConfig } from "#/sortie/index.ts";
+import { words } from "#/words.ts";
 import type { Filming } from "./filming.ts";
 
 export interface Desk {
@@ -61,8 +62,10 @@ export interface App {
   seed(): number;
 }
 
-export const UNRECORDED = "このブラウザでは試合を記録できない";
-export const SAVED = "書き出した";
+export const { UNRECORDED, SAVED } = words(
+  { UNRECORDED: "このブラウザでは試合を記録できない", SAVED: "書き出した" },
+  { UNRECORDED: "This browser cannot store matches", SAVED: "Exported" },
+);
 export const keyOf =
   (app: App) =>
   (a: Action): string =>

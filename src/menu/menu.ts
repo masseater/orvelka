@@ -1,4 +1,4 @@
-import type { Cue, Way } from "#/controls/index.ts";
+import type { Cue, Intent, Way } from "#/controls/index.ts";
 
 export type Tone = "move" | "ok" | "back" | "go" | "no" | "join" | "ready" | "lost";
 
@@ -68,7 +68,6 @@ export interface Row {
   focus?: (byKeys: boolean) => void;
   ways?: Partial<Record<Way, string>>;
   unfolds?: true;
-  hud?: boolean;
   more?: () => More | null;
 }
 
@@ -83,12 +82,13 @@ export interface Spec {
   rows: Row[];
   top?: string;
   body?: string;
-  kind?: "title" | "wide" | "room";
+  kind?: "wide" | "room";
   fine?: boolean;
   panel?: () => Panel | null;
   back?: (() => void) | null;
   backLabel?: string;
   start?: () => void;
+  heeds?: (go: Intent) => boolean;
   asking?: () => string | null;
   live?: () => string;
   enter?: () => void;
@@ -276,6 +276,10 @@ export class Menu {
     }
     for (const c of cues) {
       if (!this.spec || now < this.deaf) return;
+      if (this.spec.heeds?.(c.go) === false) {
+        if (!c.again) this.blip("no");
+        continue;
+      }
       const was = this.loads;
       this.obey(c);
       if (this.loads !== was) return;

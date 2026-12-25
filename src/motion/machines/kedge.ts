@@ -107,7 +107,15 @@ export const kedge: MachineMotion = {
       },
       legs: "stand",
     },
-    "sub.b": { ready: { ...lean(0.2), ...SUPPORT }, aim: "R", two: true, kick: 2.8, legs: "brace" },
+    "sub.b": {
+      ready: { ...lean(0.2), ...SUPPORT },
+      fire: { ...lean(-0.35), pz: -1.4 },
+      aim: "R",
+      two: true,
+      kick: 2.8,
+      climb: 0.6,
+      legs: "brace",
+    },
     spshot: {
       ready: {
         ...lean(-0.3),
@@ -131,6 +139,7 @@ export const kedge: MachineMotion = {
     "spshot.back": {
       ready: { ...lean(0.1, 0.7), ...arms([0.2, 0.35, -1.0], [0.35, 0.45, -1.6, 0.2]) },
       fire: { ...lean(0.2, -0.45), ...arms([0.45, 0.4, -0.9], [-1.65, 0.08, -0.04]) },
+      late: -4,
       legs: "charge",
     },
     spmelee: {

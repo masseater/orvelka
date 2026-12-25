@@ -139,7 +139,15 @@ export const fresnel: MachineMotion = {
       legs: "stand",
       hand: true,
     },
-    cs: { ready: { ...SUPPORT }, aim: "R", two: true, kick: 2.3, legs: "brace" },
+    cs: {
+      ready: { ...SUPPORT },
+      fire: { ...lean(-0.3), pz: -1.2 },
+      aim: "R",
+      two: true,
+      kick: 2.3,
+      climb: 0.85,
+      legs: "brace",
+    },
     cm: {
       ready: { ...lean(-0.05), ...armL([-1.5, 0.1, -0.35, -0.3]), lg: -0.35 },
       aim: "R",

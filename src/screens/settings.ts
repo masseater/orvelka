@@ -16,13 +16,13 @@ import {
 } from "#/controls/index.ts";
 import { viewOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
-import { SIDES, lettered } from "#/lettering/index.ts";
+import { SIDES } from "#/lettering/index.ts";
 import { listHtml, rowHtml, type Page, type Row } from "#/menu/index.ts";
 import { ANY } from "#/net/index.ts";
 import { QUALITIES, REACHES, SCALES, SIZES, freshSettings, type Settings } from "#/save/index.ts";
 import { TONGUES, choose, tongue, words } from "#/words.ts";
 import type { App } from "./app.ts";
-import { figure, machineName } from "./names.ts";
+import { figure, labelHtml, machineName, titleHtml } from "./names.ts";
 import "./settings.css";
 
 const SAYS = words(
@@ -58,7 +58,7 @@ const SAYS = words(
     superCam: "覚醒技のカメラ",
     tongue: "言語",
     wipe: "全て消す",
-    wiped: "設定もリプレイも対戦ログも消える。元に戻せない",
+    wiped: "全て消す。元に戻せない",
     reset: "初めの設定に戻す",
     layout: "初めの配置に戻す",
     unplugged: "つないでボタンを押す",
@@ -97,7 +97,7 @@ const SAYS = words(
     superCam: "Burst attack camera",
     tongue: "Language",
     wipe: "Erase everything",
-    wiped: "Erases settings, replays and battle logs. This can't be undone.",
+    wiped: "Erase all. Can't be undone.",
     reset: "Restore defaults",
     layout: "Restore defaults",
     unplugged: "Connect and press a button",
@@ -116,9 +116,8 @@ const OWNED: Partial<Record<Tab, readonly (keyof Settings)[]>> = {
   looks: ["size", "sides", "shake", "flash", "reach", "superCam", "fps"],
 };
 
-const fig = (text: string | number): string => `<b class="fig flat">${text}</b>`;
-const say = (text: string): string => `<b class="flat">${esc(text)}</b>`;
-const SWITCH = [fig("OFF"), fig("ON")];
+const percent = (v: number): string => labelHtml(String(Math.round(v * 100)));
+const SWITCH = ["OFF", "ON"].map(labelHtml);
 
 export function settings(app: App): Page {
   const s = app.save.settings;
@@ -178,15 +177,19 @@ export function settings(app: App): Page {
   const tunes: readonly (Tune | "")[] = ["", ...(Object.keys(TUNES) as Tune[])];
   const rowsOf: Record<Tab, () => Row[]> = {
     video: () => [
-      choice("quality", SAYS.quality, QUALITIES, SAYS.grades.map(say), () => app.regrade()),
+      choice("quality", SAYS.quality, QUALITIES, SAYS.grades.map(labelHtml), () => app.regrade()),
       choice(
         "scale",
         SAYS.scale,
         SCALES,
         SCALES.map((v) =>
           v
-            ? fig(Math.round(v * 100))
-            : `<b class="flat">${SAYS.auto}${app.scale < 1 && !s.scale ? ` <i class="fig">${Math.round(app.scale * 100)}</i>` : ""}</b>`,
+            ? percent(v)
+            : labelHtml(
+                app.scale < 1 && !s.scale
+                  ? `${SAYS.auto} ${Math.round(app.scale * 100)}`
+                  : SAYS.auto,
+              ),
         ),
       ),
       ...(app.desk.canFull
@@ -229,12 +232,7 @@ export function settings(app: App): Page {
       ...(app.devices.shakes ? [level("rumble", SAYS.rumble)] : []),
     ],
     looks: () => [
-      choice(
-        "size",
-        SAYS.size,
-        SIZES,
-        SIZES.map((v) => fig(Math.round(v * 100))),
-      ),
+      choice("size", SAYS.size, SIZES, SIZES.map(percent)),
       choice(
         "sides",
         SAYS.sides,
@@ -245,7 +243,7 @@ export function settings(app: App): Page {
       ),
       level("shake", SAYS.shake),
       level("flash", SAYS.flash),
-      choice("reach", SAYS.reach, REACHES, SAYS.reaches.map(say)),
+      choice("reach", SAYS.reach, REACHES, SAYS.reaches.map(labelHtml)),
       flag("superCam", SAYS.superCam),
       flag("fps", "fps"),
     ],
@@ -260,7 +258,7 @@ export function settings(app: App): Page {
             app.desk.reload();
           },
           of: TONGUES.length,
-          faces: TONGUES.map(([, name]) => say(name)),
+          faces: TONGUES.map(([, name]) => labelHtml(name)),
         },
       },
     ],
@@ -322,7 +320,7 @@ export function settings(app: App): Page {
         view: {
           name: "settings",
           html: () =>
-            `<i class="wall lean"></i><i class="brink" data-edge></i><kbd data-on="back" data-key="back"></kbd><h1 class="${lettered(SAYS.title)}">${SAYS.title}</h1>
+            `<i class="wall lean"></i><i class="brink" data-edge></i>${titleHtml(SAYS.title)}
 <ol class="tabs lean">${tabs
               .map(
                 (k) =>
@@ -417,7 +415,7 @@ export function binds(app: App, id: DeviceId): Page {
         view: {
           name: "binds",
           html: () =>
-            `<i class="wall"></i><kbd data-on="back" data-key="back"></kbd><h1 class="${lettered(DEVICE_NAME[id])}">${esc(DEVICE_NAME[id])}</h1>${diagram(app, id, ACTIONS.find((a) => a === menu.row?.id) ?? null)}<ul class="list lean" style="--deep:${deep}">${rows
+            `<i class="wall"></i>${titleHtml(DEVICE_NAME[id])}${diagram(app, id, ACTIONS.find((a) => a === menu.row?.id) ?? null)}<ul class="list lean" style="--deep:${deep}">${rows
               .map((r) => {
                 const a = r.id as Action;
                 const key = r.value?.() ?? "";

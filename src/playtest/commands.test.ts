@@ -1,0 +1,20 @@
+import { execFile } from "node:child_process";
+import { readFileSync, readdirSync } from "node:fs";
+import { promisify } from "node:util";
+import { expect, it } from "vite-plus/test";
+
+const partsOf = (command: string): string[] =>
+  [...readFileSync(`bin/${command}`, "utf8").matchAll(/^import (?!type)[^;]*"(#\/[^"]+)";$/gm)].map(
+    (found) => found[1]!,
+  );
+
+it("bin の道具が使う部品は、どれも画面のない Node で読み込める", async () => {
+  const parts = new Set(
+    readdirSync("bin")
+      .filter((name) => name.endsWith(".ts"))
+      .flatMap(partsOf),
+  );
+  expect(parts).toContain("#/trailer/index.server.ts");
+  const load = `for (const part of ${JSON.stringify([...parts])}) await import(part); process.exit();`;
+  await promisify(execFile)(process.execPath, ["--input-type=module", "-e", load]);
+});

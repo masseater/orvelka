@@ -1,66 +1,81 @@
-import { Box3, Vector3 } from "three/webgpu";
+import { Vector3 } from "three/webgpu";
 import { mechOf, type MechModel } from "#/mech/index.ts";
 import { Actor, type Playing } from "#/motion/index.ts";
 import { spec, type Fighter, type World } from "#/sim/index.ts";
 
-type Boxes = readonly (readonly [bone: string, corners: readonly Vector3[]])[];
+type Rind = readonly (readonly [bone: string, points: readonly Vector3[]])[];
 
-const TURNS = 12;
-const TILTS = [-1, -0.5, 0, 0.5, 1] as const;
-const WAYS = TILTS.flatMap((y) =>
-  Array.from({ length: TURNS }, (_, n) => {
-    const a = (n / TURNS) * Math.PI * 2;
-    const flat = Math.sqrt(1 - y * y);
-    return new Vector3(Math.sin(a) * flat, y, Math.cos(a) * flat);
-  }),
-);
+const SETTLES = 8;
+const FOLLOWS = 2;
+const TURN = Math.PI / 6;
+const WAYS = [1, 2, 3, 4, 5]
+  .flatMap((down) =>
+    Array.from({ length: 12 }, (_, round) =>
+      new Vector3().setFromSphericalCoords(1, down * TURN, round * TURN),
+    ),
+  )
+  .concat(new Vector3(0, 1, 0), new Vector3(0, -1, 0));
 
-const BOXES = new Map<string, Boxes>();
+const STEPS = [-1, 0, 1];
+const SIDES = STEPS.flatMap((x) =>
+  STEPS.flatMap((y) => STEPS.map((z) => [x, y, z] as const)),
+).filter((side) => side.some(Boolean));
 
-function boxesOf({ id, bones, parts, solid }: MechModel): Boxes {
-  const had = BOXES.get(id);
+const RINDS = new Map<string, Rind>();
+
+function rindOf({ id, bones, parts, solid }: MechModel): Rind {
+  const had = RINDS.get(id);
   if (had) return had;
   const home: Record<string, Vector3> = {};
   for (const b of bones)
     home[b.name] = new Vector3(...b.at).add(b.parent ? home[b.parent]! : new Vector3());
-  const boxes = new Map<string, Box3>();
   const at = solid.getAttribute("position");
-  const v = new Vector3();
-  for (const p of parts) {
-    const box = boxes.get(p.bone) ?? new Box3();
-    boxes.set(p.bone, box);
-    for (let i = p.from; i < p.to; i++)
-      box.expandByPoint(v.fromBufferAttribute(at, i).sub(home[p.bone]!));
+  const tips = new Map<string, { far: Float64Array; who: Int32Array }>();
+  for (const { bone, from, to } of parts) {
+    const tip = tips.get(bone) ?? {
+      far: new Float64Array(SIDES.length).fill(-Infinity),
+      who: new Int32Array(SIDES.length),
+    };
+    tips.set(bone, tip);
+    const { far, who } = tip;
+    for (let i = from; i < to; i++) {
+      const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+      for (let n = 0; n < SIDES.length; n++) {
+        const side = SIDES[n]!;
+        const d = x * side[0] + y * side[1] + z * side[2];
+        if (d <= far[n]!) continue;
+        far[n] = d;
+        who[n] = i;
+      }
+    }
   }
-  const list: Boxes = [...boxes].map(([bone, { min, max }]) => [
+  const rind: Rind = [...tips].map(([bone, { who }]) => [
     bone,
-    [min.x, max.x].flatMap((x) =>
-      [min.y, max.y].flatMap((y) => [min.z, max.z].map((z) => new Vector3(x, y, z))),
-    ),
+    [...new Set(who)].map((i) => new Vector3().fromBufferAttribute(at, i).sub(home[bone]!)),
   ]);
-  BOXES.set(id, list);
-  return list;
+  RINDS.set(id, rind);
+  return rind;
 }
 
 export class Doll {
   private readonly actor: Actor;
-  private readonly boxes: Boxes;
+  private readonly rind: Rind;
 
   constructor(f: Fighter) {
     this.actor = new Actor(f.slot, f);
-    this.boxes = boxesOf(mechOf(spec(f).id));
+    this.rind = rindOf(mechOf(spec(f).id));
   }
 
   outline(w: World, f: Fighter, shows: readonly (Playing | null)[]): Vector3[] {
     const { actor } = this;
-    const all = shows.flatMap((show) => {
-      actor.snap(f);
+    actor.snap(f);
+    const all = shows.flatMap((show, n) => {
       actor.motion.show = show;
-      actor.tick(w, f);
+      for (let i = 0; i < (n ? FOLLOWS : SETTLES); i++) actor.tick(w, f);
       actor.place(w, f, 1);
-      return this.boxes.flatMap(([bone, corners]) => {
+      return this.rind.flatMap(([bone, points]) => {
         const { matrixWorld } = actor.rig.bones[bone]!;
-        return corners.map((c) => c.clone().applyMatrix4(matrixWorld));
+        return points.map((p) => p.clone().applyMatrix4(matrixWorld));
       });
     });
     return WAYS.map((way) => all.reduce((a, b) => (b.dot(way) > a.dot(way) ? b : a)));

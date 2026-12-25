@@ -16,6 +16,7 @@ import {
   type World,
 } from "#/sim/index.ts";
 import { LOOKS, createArena, release, type Arena } from "#/stage/index.ts";
+import type { Clear } from "#/menu/index.ts";
 import { STAGES } from "#/tuning/index.ts";
 
 interface Spot {
@@ -29,8 +30,8 @@ const SPOTS: Record<string, Spot> = {
   whalefall: { x: 20, z: 100, yaw: -0.92 },
 };
 const SIDE = 0.62;
+const FACING = SIDE + 0.5;
 const SLIM = 0.3;
-const LEFT_ARMED: ReadonlySet<number> = new Set([1]);
 
 interface Place {
   index: number;
@@ -85,7 +86,7 @@ export class Showroom {
   private turn = 0.5;
   private key = "";
   vantage: Vantage = { shift: 0.21, rise: 0, near: 62 };
-  edge = 0;
+  clear: Clear | null = null;
 
   constructor(
     renderer: WebGPURenderer,
@@ -236,7 +237,7 @@ export class Showroom {
       index,
       spot: { x, z, yaw: front },
     } = this.place!;
-    const yaw = front + (LEFT_ARMED.has(machine) ? SIDE + 0.5 : 0);
+    const yaw = front + FACING;
     const world = createWorld({
       stage: index,
       seed: 1,
@@ -292,14 +293,15 @@ export class Showroom {
   }
 
   private framing(w: number, h: number): Vantage {
-    if (!this.edge) return this.vantage;
-    const room = (w - this.edge) / h;
-    return room < SLIM
+    if (!this.clear) return this.vantage;
+    const { left, bottom } = this.clear;
+    const [wide, tall] = [(w - left) / h, bottom / h];
+    return wide < SLIM
       ? { shift: 0.1, rise: 0, near: 62 }
       : {
-          shift: this.edge / w / 2,
-          rise: -0.05,
-          near: Math.min(this.vantage.far ?? 130, Math.max(62, 46 / room)),
+          shift: left / w / 2,
+          rise: (1 - tall) / 2 - 0.05 * tall,
+          near: Math.min(this.vantage.far ?? 130, Math.max(44, 32 / wide, 36 / tall)),
         };
   }
 

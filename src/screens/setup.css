@@ -4,12 +4,6 @@
   --crews: 4.04rem;
   background: color-mix(in srgb, var(--salt) 4%, var(--ink));
 }
-.setup .own {
-  --side: var(--own);
-}
-.setup .foe {
-  --side: var(--foe);
-}
 
 .setup .bar {
   position: absolute;
@@ -23,9 +17,6 @@
   animation: from-top var(--enter) var(--glide) backwards;
 }
 .setup h1 {
-  font-size: 0.74rem;
-}
-.setup h1.big {
   font-size: 0.56rem;
 }
 .setup .segment {
@@ -120,7 +111,7 @@
   color: var(--ink);
 }
 .setup .legs .shut {
-  color: color-mix(in srgb, var(--salt) 40%, var(--ink));
+  color: color-mix(in srgb, var(--salt) 46%, var(--ink));
 }
 
 .setup .roster {
@@ -218,13 +209,6 @@
   padding: 0.05rem 0.08rem 0.04rem;
   background: var(--ink);
 }
-.setup .chip {
-  display: grid;
-  place-items: center;
-  padding: 0.05rem 0.13rem 0.04rem;
-  background: var(--side);
-  color: var(--ink);
-}
 .setup .roster > .chip {
   --high: 0.16rem;
   z-index: 3;
@@ -284,9 +268,9 @@
   transform-origin: 0 100%;
 }
 .setup .slot img {
+  --stature: min(var(--tall) * 2.5, 250cqw);
+  --eyes: calc(var(--tall) * 0.32);
   animation: from-left var(--enter) var(--glide) backwards;
-  bottom: -0.3rem;
-  width: max(var(--tall) * 1.87, 100%);
 }
 .setup .slot .cut {
   clip-path: inset(-0.22rem 0 0);
@@ -299,7 +283,7 @@
 }
 .setup .slot .any {
   bottom: 0.76rem;
-  color: color-mix(in srgb, var(--salt) 28%, transparent);
+  color: color-mix(in srgb, var(--salt) 44%, transparent);
   font-size: 1.9rem;
 }
 .setup .slot .cut {
@@ -319,20 +303,25 @@
   font-size: 0.42rem;
 }
 .setup .pips {
-  display: flex;
-  gap: 0.05rem;
-  padding: 0.08rem;
-  background: var(--ink);
   transform-origin: 0 50%;
   transition: scale var(--focus) var(--glide);
 }
-.setup .pips li {
-  width: 0.16rem;
-  height: 0.26rem;
-  background: color-mix(in srgb, var(--salt) 22%, transparent);
+.setup .pips kbd {
+  display: none;
+  transform: none;
 }
-.setup .pips .on {
-  background: var(--salt);
+.setup .slot[aria-selected="true"] .pips kbd {
+  display: block;
+}
+@container (max-width: 2.6rem) {
+  .setup .pips {
+    position: relative;
+  }
+  .setup .pips kbd {
+    position: absolute;
+    top: 100%;
+    right: 0;
+  }
 }
 .setup .pips[aria-selected="true"] {
   box-shadow: 0 0 0 0.07rem var(--gold);
@@ -362,22 +351,30 @@
 }
 .setup .slot footer {
   position: absolute;
-  inset: auto -0.24rem 0 -0.06rem;
-  height: 0.78rem;
-  padding: 0.09rem 0.2rem 0;
+  inset: auto -0.08rem 0 -0.06rem;
+  height: 0.84rem;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 0.05rem;
+  padding: 0 0.18rem;
   background: var(--ink);
 }
-.setup .slot footer span {
+.setup .slot footer p {
   display: flex;
-  flex-direction: column;
-  align-items: start;
-}
-.setup .slot footer i {
+  align-items: center;
+  gap: 0.14rem;
   color: var(--side);
-  font-size: 0.34rem;
+  font-size: 0.36rem;
 }
-.setup .slot footer b {
-  font-size: min(0.38rem, (100cqw - 0.9rem) / 6.6);
+.setup .slot footer small {
+  display: flex;
+  color: var(--salt);
+  font-size: min(0.2rem, 7.2cqw);
+  white-space: nowrap;
+}
+.setup .slot footer > b {
+  font-size: min(0.36rem, (100cqw - 1rem) / 6.6);
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -389,74 +386,60 @@
   background: var(--gold);
   color: var(--ink);
 }
-.setup .slot[aria-selected="true"] footer i {
+.setup .slot[aria-selected="true"] footer :is(p, small) {
   color: var(--ink);
 }
 .setup .burst {
   position: absolute;
-  right: -0.3rem;
-  bottom: -0.08rem;
-  width: 0.86rem;
-  height: 0.92rem;
+  right: -0.08rem;
+  bottom: 0;
+  width: 0.84rem;
+  height: 0.84rem;
   display: grid;
   place-items: center;
   background: var(--ink);
   color: var(--burst);
-  font: 900 0.62rem/1 var(--body);
+  font: 900 0.6rem/1 var(--body);
 }
 .setup .bursts {
   position: absolute;
-  left: -0.06rem;
-  bottom: -0.12rem;
-  z-index: 2;
-  height: 1.62rem;
-  display: grid;
-  grid-template-columns: repeat(4, 1.4rem);
+  inset: auto -0.08rem 0 -0.06rem;
   background: var(--ink);
 }
-.setup .crews:has(.bursts) .versus,
-.setup .crews:has(.own .bursts) .own:not(.live) > :is(footer, .burst),
-.setup .crews:has(.foe .bursts) .foe:not(.live) > :is(footer, .burst) {
-  visibility: hidden;
-}
-.setup .bursts li {
-  animation: grow var(--focus) var(--glide) backwards;
-}
-.setup :is(.slot.own ~ .slot.own, .slot.foe ~ .slot.foe) .bursts {
-  left: auto;
-  right: -0.24rem;
+.setup .bursts ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
 }
 .setup .bursts li {
   display: grid;
   place-items: center;
-  background: var(--ink);
+  height: 0.98rem;
   color: var(--burst);
+  font: 900 min(0.74rem, 20cqw) / 1 var(--body);
+  animation: grow var(--focus) var(--glide) backwards;
 }
-.setup .bursts li > span {
-  display: grid;
-  justify-items: center;
-  gap: 0.1rem;
-}
-.setup .bursts b {
-  font: 900 0.78rem/1 var(--body);
-}
-.setup .bursts i {
-  display: flex;
-  align-items: center;
-  gap: 0.05rem;
-  color: var(--salt);
-  font-size: 0.38rem;
-}
-.setup .bursts svg {
-  width: 0.3rem;
-  height: 0.3rem;
-  fill: currentColor;
-  stroke: currentColor;
-}
-.setup .bursts [aria-selected="true"],
-.setup .bursts [aria-selected="true"] i {
+.setup .bursts [aria-selected="true"] {
   background: var(--gold);
   color: var(--ink);
+}
+.setup .bursts p {
+  display: grid;
+  align-content: center;
+  gap: 0.04rem;
+  height: 0.72rem;
+  padding: 0 0.16rem;
+  font-size: min(0.24rem, 8cqw);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.setup .bursts span {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.setup .bursts .turn {
+  width: 0.5em;
+  height: 0.8em;
 }
 .setup .go {
   grid-area: 1 / -2;
@@ -476,6 +459,9 @@
   line-height: 1;
   white-space: nowrap;
 }
+.setup .go:lang(en) {
+  font-size: 0.4rem;
+}
 .setup .go[aria-disabled] {
   background: color-mix(in srgb, var(--salt) 30%, var(--ink));
 }
@@ -484,14 +470,11 @@
 }
 
 @container (max-width: 2.9rem) {
-  .setup .bursts {
-    grid-template-columns: repeat(4, 1.2rem);
-  }
   .setup .slot .burst {
-    bottom: 0.72rem;
+    bottom: 0.84rem;
   }
-  .setup .slot footer b {
-    font-size: min(0.38rem, (100cqw - 0.1rem) / 7.2);
+  .setup .slot footer > b {
+    font-size: min(0.36rem, (100cqw - 0.1rem) / 7.2);
   }
 }
 @media (1/1 < aspect-ratio <= 3/2) {

@@ -1,28 +1,29 @@
 import { tintOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
-import { icon, lettered } from "#/lettering/index.ts";
 import type { Result } from "#/match/index.ts";
 import type { Page, Row } from "#/menu/index.ts";
 import { CAUSE, clock, lessonOf, type Ledger, type Lesson, type Wound } from "#/records/index.ts";
 import { bySlot, type World } from "#/sim/index.ts";
+import { techOf } from "#/techniques.ts";
+import { CARDS } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import type { App } from "./app.ts";
-import { portrait } from "./names.ts";
+import { portrait, titleHtml } from "./names.ts";
 import { tideHtml } from "./tide.ts";
 import "./review.css";
 
 const SAYS = words(
   {
     title: "振り返り",
+    taken: "受けたダメージ",
     best: "最大コンボ",
-    fall: "撃墜",
     caught: "着地を取った",
     gave: "着地を取られた",
   },
   {
     title: "REVIEW",
-    best: "Best combo",
-    fall: "Kill",
+    taken: "DAMAGE TAKEN",
+    best: "MAX COMBO",
     caught: "Landings punished",
     gave: "Punished on landing",
   },
@@ -51,12 +52,14 @@ export interface Angle {
   moments: readonly Moment[];
 }
 
+const armOf = ({ source }: Wound): string => techOf(CARDS.get(source)!.def);
+
 export const fallsOf = ({ wounds }: Ledger): Angle => ({
   slot: 0,
   moments: wounds
     .filter((o) => o.dead)
     .slice(-FALLS)
-    .map((o, i) => ({ id: `fall${i}`, wound: o, eye: o.by, who: o.slot, label: SAYS.fall })),
+    .map((o, i) => ({ id: `fall${i}`, wound: o, eye: o.by, who: o.slot, label: armOf(o) })),
 });
 
 export function angleOf(ledger: Ledger, world: World, slot: number): Angle {
@@ -69,7 +72,7 @@ export function angleOf(ledger: Ledger, world: World, slot: number): Angle {
     wound: o,
     eye: slot,
     who: o.by,
-    label: CAUSE[o.cause].name,
+    label: armOf(o),
   }));
   if (best)
     moments.push({ id: `best${slot}`, wound: best, eye: slot, who: best.slot, label: SAYS.best });
@@ -78,7 +81,7 @@ export function angleOf(ledger: Ledger, world: World, slot: number): Angle {
 
 function causesHtml({ rows, advice }: Lesson): string {
   const most = rows[0]?.damage ?? 1;
-  return `<section class="causes"><ol>${rows
+  return `<section class="causes"><h2>${SAYS.taken}</h2><ol>${rows
     .slice(0, CAUSES)
     .map(
       (r) =>
@@ -86,7 +89,7 @@ function causesHtml({ rows, advice }: Lesson): string {
     )
     .join("")}</ol><ul>${advice
     .slice(0, 2)
-    .map((t) => `<li>${icon("aim")}<b>${esc(t)}</b></li>`)
+    .map((t) => `<li><b>${esc(t)}</b></li>`)
     .join("")}</ul></section>`;
 }
 
@@ -138,7 +141,7 @@ export function review(
             const now = moments.find((m) => m.id === app.menu.row?.id)?.wound;
             const stat = (text: string, n: number): string =>
               `<li>${esc(text)}<i class="fig">${n}</i></li>`;
-            return `<header class="bar"><kbd data-on="back" data-key="back"></kbd><h1 class="${lettered(SAYS.title)}">${SAYS.title}</h1>${
+            return `<header class="bar">${titleHtml(SAYS.title)}${
               seat.length
                 ? `<div class="eyes lean" data-id="seat">${angles.map((_, k) => `<b data-pick="${k}"${k === at ? ' class="on"' : ""}><span class="fig flat">${k + 1}P</span></b>`).join("")}</div>`
                 : ""
@@ -154,7 +157,7 @@ ${tideHtml({
 })}<div class="lower">${lesson ? causesHtml(lesson) : "<i></i>"}<ol class="moments lean">${moments
               .map(
                 ({ id, wound, who, label }, i) =>
-                  `<li class="${wound.by >> 1 === slot >> 1 ? "own" : "foe"}" data-id="${id}" style="--tint:${tintOf(machineOf(who))};--i:${i}"><span class="cut">${portrait(machineOf(who), false)}</span><i class="fig flat"><i class="turn more"></i>${clock(wound.frame)}</i><footer><i class="fig flat">${wound.damage}</i><b class="flat">${esc(label)}</b></footer></li>`,
+                  `<li class="${wound.by >> 1 === slot >> 1 ? "own" : "foe"}" data-id="${id}" style="--tint:${tintOf(machineOf(who))};--i:${i}"><span class="cut">${portrait(machineOf(who), false)}</span><header><b class="chip"><span class="fig flat"><i class="turn more"></i>${clock(wound.frame)}</span></b>${wound.dead ? '<b class="chip"><span class="fig flat">DOWN</span></b>' : ""}</header><footer><i class="fig flat">${wound.damage}</i><b class="flat">${esc(label)}</b></footer></li>`,
               )
               .join("")}</ol></div>`;
           },

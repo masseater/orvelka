@@ -10,6 +10,7 @@ import { airtime, fateOf } from "./thrown.ts";
 const ROLLBACK = 8;
 const BITE = { from: -0.7, to: 0.35 } as const;
 const LURCH = { snap: 0.75, most: 3, deeper: 1.6, over: 6, loose: 0.3 } as const;
+const SNAG = { first: 0.86, over: 8, loose: 0.24 } as const;
 
 const deedOf = (f: Fighter): string =>
   `${f.state}${f.meleeKey}${f.meleeStage}${f.action?.id ?? ""}`;
@@ -20,6 +21,7 @@ export class Felt {
   halted = 0;
   bound = 99;
   lurch = 0;
+  snag = 0;
   blow: Blow = { ahead: -1, across: 0, up: 0, k: 1 };
   entry: Entry = {
     state: 0,
@@ -56,6 +58,9 @@ export class Felt {
     const still = f.hitstop > 0;
     this.halted = still ? this.halted + 1 : f.stateFrame > 8 ? 0 : this.halted;
     this.held = still ? this.held + 1 : 0;
+    this.snag = still
+      ? 1 - (1 - SNAG.first) * Math.exp(-this.held / SNAG.over)
+      : Math.max(0, this.snag - SNAG.loose);
     return still;
   }
 

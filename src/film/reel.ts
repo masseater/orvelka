@@ -8,12 +8,11 @@ import { outlineOf, type Actor, type Playing } from "#/motion/index.ts";
 import type { Quality } from "#/render/index.ts";
 import { NEUTRAL, ST, bySlot, cloneWorld, setState, stepWorld, type World } from "#/sim/index.ts";
 import { FOE, HERO, MATE, setting, type Casting, type Spot } from "#/sparring/index.ts";
-import { LOOKS, createRenderer, rockOf } from "#/stage/index.ts";
+import { LOOKS, createRenderer, obstaclesIn, type Obstacle } from "#/stage/index.ts";
 import { MACHINES, STAGES } from "#/tuning/index.ts";
 import { assemble } from "./assemble.ts";
 import { FPS, beatOf, edit, type Clip, type Score } from "./edit.ts";
 import { choose, follow, type Choice, type Size, type View } from "./lens.ts";
-import { obstaclesOf, type Obstacle } from "./obstacle.ts";
 import { placesOf, type Place } from "./place.ts";
 import { Plates, TALL, WIDE, spellMoves } from "./plates.ts";
 import {
@@ -88,8 +87,7 @@ export class Reel {
     renderer.setPixelRatio(1);
     renderer.setSize(WIDE * size, TALL * size, false);
     const { sunDir } = LOOKS[STAGES[stage]!.id]!.sky;
-    const { near, brittle } = rockOf(STAGES[stage]!);
-    const solid = obstaclesOf(STAGES[stage]!, [near, brittle.shape]);
+    const solid = obstaclesIn({ stage: STAGES[stage]!, walls: [] });
     const [here, there] = placesOf(STAGES[stage]!, solid, sunDir, 2);
     const reel = new Reel(
       order,

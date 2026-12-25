@@ -1,6 +1,6 @@
 import { SIDES, Sound, decode, grab, slip } from "#/audio/index.ts";
+import { fatal } from "#/fatal.ts";
 import { fileOf } from "#/files.ts";
-import { fatal } from "#/lettering/index.ts";
 import type { Studio } from "#/screens/index.ts";
 import { dice } from "#/stage/index.ts";
 import { MACHINES, STAGES, machineIndex } from "#/tuning/index.ts";
@@ -116,10 +116,6 @@ export const film = (): Promise<void> =>
   window.frameElement
     ? filmReplay(window.frameElement as Studio)
     : shoot().catch((e: unknown) => {
-        fatal(
-          "トレナイ",
-          e instanceof RangeError ? [] : ["新しい Chrome か Edge で開く"],
-          e instanceof Error ? e.message : String(e),
-        );
+        fatal("録画できない", e, e instanceof RangeError ? [] : ["新しい Chrome か Edge で開く"]);
         throw e;
       });

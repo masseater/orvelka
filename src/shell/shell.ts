@@ -2,11 +2,13 @@ import type { CanvasTarget, WebGPURenderer } from "three/webgpu";
 import { Sound, type Mood } from "#/audio/index.ts";
 import { DEVICE_NAME, Devices } from "#/controls/index.ts";
 import { PICTURES } from "#/faces/index.ts";
+import { fatal } from "#/fatal.ts";
 import { Fit, Stopwatch } from "#/frames/index.ts";
-import { dress, fatal, type Icon } from "#/lettering/index.ts";
+import { dress, type Icon } from "#/lettering/index.ts";
 import { Bench, Endless, Match } from "#/match/index.ts";
 import { crew, type Foundry } from "#/mech/index.ts";
 import { Menu, Sheet, type Frame, type Page, type Tone } from "#/menu/index.ts";
+import { nameOf } from "#/names.ts";
 import {
   ANY,
   Mesh,
@@ -58,7 +60,7 @@ import {
   type Mode,
 } from "#/sortie/index.ts";
 import { isEmulated, quarry } from "#/stage/index.ts";
-import { MACHINES, STAGES } from "#/tuning/index.ts";
+import { STAGES } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import { Booth, type Lever } from "./booth.ts";
 import { desk } from "./desk.ts";
@@ -67,17 +69,17 @@ import { Showroom, type Vantage } from "./showroom.ts";
 import { ScreenWakeLock } from "./wakelock.ts";
 
 const POSE: Record<Pose, Vantage> = {
-  title: { shift: 0.31, near: 66, rise: 0 },
+  title: { shift: 0.26, near: 42, rise: -0.06 },
   home: { shift: 0.21, near: 62, rise: 0 },
   setup: { shift: 0.04, near: 68, rise: 0.085 },
   room: { shift: 0.1, near: 74, rise: 0.085 },
   dossier: { shift: 0.21, near: 62, rise: 0, far: 88 },
 };
-const SAID: Record<News["what"], readonly [Icon, string]> = {
-  join: ["invite", "が部屋に入った"],
-  back: ["link", "が戻った"],
-  lost: ["cut", "の接続が切れた"],
-  left: ["exit", "が部屋を出た"],
+const SIGN: Record<News["what"], Icon> = {
+  join: "invite",
+  back: "link",
+  lost: "cut",
+  left: "exit",
 };
 const SAYS = words(
   {
@@ -87,6 +89,31 @@ const SAYS = words(
     reset: "位置を戻す",
     record: "記録",
     stop: "記録を終える",
+    unready: "試合を用意できなかった",
+    absent: "機体を読み込めなかった",
+    occupied: "いまの部屋を出ると、招待された部屋に入れる",
+    relinked: "つながり直した",
+    over: "切れているあいだに、試合が終わった",
+    calledOff: "試合を切り上げた",
+    vacated: "操作がなかったので、席を空けた",
+    severed: "回線が切れている。つなぎ直している",
+    awaiting: (names: string) => `${names} を待っている`,
+    unplugged: (device: string) => `${device}の接続が切れた`,
+    news: {
+      join: (name: string) => `${name} が部屋に入った`,
+      back: (name: string) => `${name} が戻った`,
+      lost: (name: string) => `${name} の接続が切れた`,
+      left: (name: string) => `${name} が部屋を出た`,
+    },
+    bouts: (n: string) => `${n}試合`,
+    view: "視点",
+    auto: "自動",
+    speed: "速さ",
+    frame: "1コマ",
+    hold: "止める",
+    go: "再開",
+    result: "結果へ戻る",
+    quit: "やめる",
   },
   {
     flown: "CPU in control",
@@ -95,6 +122,31 @@ const SAYS = words(
     reset: "Reset",
     record: "Record",
     stop: "Stop",
+    unready: "Couldn't set up the match",
+    absent: "Couldn't load the machine",
+    occupied: "Leave this room to join the one you were invited to",
+    relinked: "Reconnected",
+    over: "The match ended while you were disconnected",
+    calledOff: "The match was called off",
+    vacated: "No input, so your seat was opened",
+    severed: "Connection lost. Reconnecting",
+    awaiting: (names) => `Waiting for ${names}`,
+    unplugged: (device) => `${device} disconnected`,
+    news: {
+      join: (name) => `${name} joined`,
+      back: (name) => `${name} is back`,
+      lost: (name) => `${name} lost connection`,
+      left: (name) => `${name} left`,
+    },
+    bouts: (n) => `${n} matches`,
+    view: "View",
+    auto: "AUTO",
+    speed: "Speed",
+    frame: "1 frame",
+    hold: "Pause",
+    go: "Resume",
+    result: "Back to result",
+    quit: "Quit",
   },
 );
 const REST = 400;
@@ -144,7 +196,6 @@ export class Shell implements App {
   readonly foundry: Foundry;
   wakeLock = new ScreenWakeLock();
   private veil = document.createElement("div");
-  private note = document.createElement("p");
   private now = 0;
   private dirty = 0;
   private hush = 0;
@@ -189,15 +240,12 @@ export class Shell implements App {
     this.devices.paste = (text) => this.menu.paste(text);
     this.menu = new Menu((k) => this.blip(k));
     const page = document.createElement("div");
-    this.note.className = "note";
     ui.replaceChildren(page);
-    ui.append(this.note);
     this.sheet = new Sheet(page, this.menu, () => this.devices.prompt());
     ui.after(this.veil);
     this.signals = new Signals(ui);
     this.booth = new Booth(ui);
     this.veil.remove();
-    this.note.hidden = true;
     this.quick = this.q.has("short");
     this.suit();
     this.listen();
@@ -370,7 +418,7 @@ export class Shell implements App {
         .make(machine)
         .then(show(machine), (e: unknown) => {
           console.warn(e);
-          this.menu.say("機体を読み込めなかった");
+          this.menu.say(SAYS.absent);
         })
         .finally(() => clearTimeout(late));
     }, SETTLE);
@@ -465,7 +513,7 @@ export class Shell implements App {
     if (this.party) {
       if (code === this.party.code) return;
       this.mark(this.party.code);
-      this.menu.say("いまの部屋を出ると、招待された部屋に入れる");
+      this.menu.say(SAYS.occupied);
     } else if (code && this.begun && !this.match && !this.loading && !this.probe)
       this.menu.put([home(this), online(this, code)]);
   }
@@ -543,7 +591,7 @@ export class Shell implements App {
     if (p.boutToEnter) {
       const { resultOverturned } = p;
       this.board(p, p.boutToEnter);
-      if (resultOverturned) this.signals.tell("link", "つながり直した", now);
+      if (resultOverturned) this.signals.tell("link", SAYS.relinked, now);
       return;
     }
     matchHands(this);
@@ -557,7 +605,7 @@ export class Shell implements App {
     if (live && calledOff) {
       this.leave("room");
       return this.menu.say(
-        calledOff === "missed" ? "切れているあいだに、試合が終わった" : "試合を切り上げた",
+        calledOff === "missed" ? SAYS.over : SAYS.calledOff,
         calledOff === "stopped",
       );
     }
@@ -568,18 +616,17 @@ export class Shell implements App {
         live.view.staging.hud ? p.signals() : [],
         now,
         late.length
-          ? ["clock", `${late.join("、")} を待っている`]
+          ? ["clock", SAYS.awaiting(late.join(" / "))]
           : p.isCutOff
-            ? ["cut", "回線が切れている。つなぎ直している"]
+            ? ["cut", SAYS.severed]
             : null,
       );
     else this.signals.clear();
   }
 
   private hail({ what, name }: News, now: number): void {
-    const [sign, text] = SAID[what];
     this.blip(what === "join" || what === "back" ? "join" : "lost");
-    this.signals.tell(sign, `${name} ${text}`, now);
+    this.signals.tell(SIGN[what], SAYS.news[what](name), now);
   }
 
   private clear(): void {
@@ -638,11 +685,7 @@ export class Shell implements App {
   private watchOver(work: Promise<void>): void {
     work.catch((e: unknown) => {
       console.error(e);
-      fatal(
-        "トマッタ",
-        ["試合を用意できなかった"],
-        e instanceof Error ? (e.stack ?? e.message) : String(e),
-      );
+      fatal(SAYS.unready, e);
     });
   }
 
@@ -731,7 +774,6 @@ export class Shell implements App {
     this.party?.leaveBout();
     this.report = null;
     this.probe = null;
-    this.note.hidden = true;
     this.enter();
     this.endless = null;
     this.menu.put(frames);
@@ -762,7 +804,6 @@ export class Shell implements App {
       mode: "bench",
     });
     this.probe = new Bench(this.renderer, this.stopwatch, this.quick ? 6 : 2400);
-    this.note.hidden = false;
   }
 
   halt(why = ""): void {
@@ -806,7 +847,7 @@ export class Shell implements App {
     this.menu.put([page]);
     if (cfg.live && this.autopilot?.wasNeverSteered) {
       this.party?.sitOutAfterBout();
-      this.menu.say("操作がなかったので、席を空けた");
+      this.menu.say(SAYS.vacated);
     }
     this.menu.mute(this.now + GUARD);
     this.devices.hush();
@@ -861,12 +902,12 @@ export class Shell implements App {
   }
 
   private get tally(): string {
-    return this.endless ? `${many(this.endless.score.bouts)}試合` : "";
+    return this.endless ? SAYS.bouts(many(this.endless.score.bouts)) : "";
   }
 
   private get strain(): string {
     const { gpu, cpu } = this.endless?.load.recent ?? {};
-    const read = (name: string, ms = 0): string => (ms ? `　${name} ${ms.toFixed(1)}ms` : "");
+    const read = (name: string, ms = 0): string => (ms ? `  ${name} ${ms.toFixed(1)}ms` : "");
     return `${this.tally}${read("GPU", gpu)}${read("CPU", cpu)}`;
   }
 
@@ -891,12 +932,9 @@ export class Shell implements App {
     else if (menu.spec) this.browse(now, mute);
     else if (this.match) this.fight(this.match, now, mute);
     const m = this.match;
-    if (!m?.aside || menu.spec || this.loading) this.booth.close();
+    if (menu.spec || this.loading || !(m?.aside || this.probe)) this.booth.close();
     document.documentElement.classList.toggle("playing", !menu.spec && !!m && !this.booth.open);
-    this.stage.classList.toggle(
-      "bare",
-      !!menu.spec && !!m && !(m.cfg.live && !m.ended) && !menu.row?.hud,
-    );
+    this.stage.classList.toggle("bare", !!menu.spec && !!m && !(m.cfg.live && !m.ended));
     devices.writing = !!menu.typing && !!menu.row?.entry?.free;
     devices.sink = menu.typing && !devices.writing ? (letter) => menu.type(letter) : null;
     this.sheet.render();
@@ -919,7 +957,7 @@ export class Shell implements App {
       if (m.ended) this.finish(m);
     } else if (m) m.idle(now, mute || solid);
     else if (this.room && !mute && !solid) {
-      this.room.edge = this.sheet.edge;
+      this.room.clear = this.sheet.room;
       this.room.frame(now);
     }
   }
@@ -932,13 +970,13 @@ export class Shell implements App {
   private measuring(b: Bench, now: number): void {
     if (this.devices.cues.some((c) => c.go === "back")) return this.abandon();
     const done = b.tick(this.match!, now);
-    const text = `1440p　${Math.floor(b.progress * 100)}%　${this.devices.prompt().back} やめる`;
-    if (this.note.textContent !== text) this.note.innerHTML = `<span>${text}</span>`;
+    const { back } = this.devices.prompt();
+    const quit: Lever = { id: "quit", key: back, text: SAYS.quit, act: () => this.abandon() };
+    this.booth.show([quit], now, true, `1440p  ${Math.floor(b.progress * 100)}%`);
     if (!done) return;
     const r = b.report();
     window.orvelkaBench = r;
     this.probe = null;
-    this.note.hidden = true;
     this.menu.put([measured(this, r)]);
   }
 
@@ -949,7 +987,7 @@ export class Shell implements App {
         (h) => h.devices.includes(id) && (h.devices.length === 1 || devices.lastKind === "pad"),
       ),
     );
-    if (lost) return this.halt(`${DEVICE_NAME[lost]}の接続が切れた`);
+    if (lost) return this.halt(SAYS.unplugged(DEVICE_NAME[lost]));
     if (devices.hit("pause")) return this.halt();
     for (const h of m.huds)
       h.hints = m.cfg.live && !m.aside && this.autopilot?.isFlying ? [{ text: SAYS.flown }] : [];
@@ -1012,28 +1050,34 @@ export class Shell implements App {
     const view: Lever = {
       id: "view",
       key: p.move,
-      text: "視点",
+      text: SAYS.view,
       value: m.auto
-        ? "おまかせ"
-        : MACHINES[m.world.fighters.find((f) => f.slot === m.huds[0]!.slot)!.machine]!.kana,
+        ? SAYS.auto
+        : nameOf(m.world.fighters.find((f) => f.slot === m.huds[0]!.slot)!.machine),
       act: () => m.look(1),
     };
     const menu: Lever = {
       id: "menu",
       key: keyOf(this)("pause"),
-      text: clip ? "結果へ戻る" : "メニュー",
+      text: clip ? SAYS.result : SAYS.menu,
       act: () => this.halt(),
     };
     const tempo: Lever = m.paused
-      ? { id: "step", key: "→", text: "1コマ進める", act: () => m.step(true) }
-      : { id: "speed", key: p.side, text: "速さ", value: `×${m.speed}`, act: () => pace(1, true) };
+      ? { id: "step", key: "→", text: SAYS.frame, act: () => m.step(true) }
+      : {
+          id: "speed",
+          key: p.side,
+          text: SAYS.speed,
+          value: `×${m.speed}`,
+          act: () => pace(1, true),
+        };
     this.booth.show(
       live
         ? [view, menu]
         : [
             view,
             tempo,
-            { id: "hold", key: p.ok, text: m.paused ? "再開" : "止める", act: hold },
+            { id: "hold", key: p.ok, text: m.paused ? SAYS.go : SAYS.hold, act: hold },
             menu,
           ],
       now,

@@ -28,7 +28,7 @@ export async function drawFaces(asked: readonly string[], out: string): Promise<
       const { file, brow } = await page.evaluate((n) => window.benchPicture!(n), name);
       const picture = bytesOf(file);
       writeFileSync(`${out}${name}.webp`, picture);
-      if (brow) brows[name] = brow.map((part) => Math.round(part * 100) / 100);
+      if (brow) brows[name] = brow.map((part) => Math.round(part * 1000) / 1000);
       console.log(name, `${Math.round(picture.length / 1000)} KB`);
     }
   };

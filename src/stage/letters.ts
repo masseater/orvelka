@@ -21,6 +21,8 @@ export interface Letter {
   width: number;
 }
 
+export const spanOf = (word: string, tall: number): number => (typeset(word).width * tall) / GRID;
+
 function plate(quad: V2[], z: number, o: Plate, k: number): Poly {
   const p = slab(quad, o.deep, o.side, {
     axis: "z",
@@ -86,7 +88,7 @@ export function letters(
     x: l.at,
     width: l.width,
   }));
-  return { list, width: typeset(word).width * k };
+  return { list, width: spanOf(word, o.tall) };
 }
 
 export type Mount = "wall" | "legs" | "hang";
@@ -100,7 +102,7 @@ export function sign(
 ): BufferGeometry {
   const k = o.tall / GRID;
   const all = shape(word, o);
-  const half = (typeset(word).width * k) / 2;
+  const half = spanOf(word, o.tall) / 2;
   const parts = all.flatMap((l) => l.parts.map((p) => p.move(l.at - half, 0, 0)));
   const from = all[0]!.at - half;
   const to = all.at(-1)!.at + all.at(-1)!.width - half;

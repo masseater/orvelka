@@ -7,7 +7,6 @@ import {
   bySlot,
   cloneWorld,
   groundAt,
-  segmentHit,
   spec,
   stepWorld,
   surfaceAt,
@@ -17,20 +16,23 @@ import {
 import {
   LOOKS,
   SETS,
-  sign,
+  hoist,
+  obstaclesIn,
   type Arena,
   type Camp,
+  type Obstacle,
   type Sight,
   type Spot,
   type StageSet,
 } from "#/stage/index.ts";
 import type { Take } from "./camera.ts";
 import type { CameraCue } from "./cue-kit.ts";
-import { GRAZE, corners, openness, roomy, seatFor, veiled, type Mass } from "./duo.ts";
+import { GRAZE, corners, seatFor, veiled, type Moment } from "./duo.ts";
 import { aim, fitted, shoot, widened, type Fit, type Lens, type Pane, type Path } from "./frame.ts";
 import { Doll } from "./outline.ts";
+import { crowded, free, openness, roomy, type Mass, type Scenery } from "./sight.ts";
 import { Verdict, descent, type Outcome } from "./verdict.ts";
-import { ruinOf, sink, told, type Ruin } from "./wreck.ts";
+import { lain, ruinOf, sink, told, type Ruin } from "./wreck.ts";
 
 export const OPENING = { full: 360, brief: 150, solo: 120 };
 export type Opening = keyof typeof OPENING;
@@ -48,7 +50,19 @@ export interface Cue {
 interface Ahead {
   t: number;
   body: Mass;
+  front: Mass | null;
   others: Mass[];
+}
+
+interface Seat {
+  take: Take;
+  near: number;
+  held: readonly Vector3[] | null;
+}
+
+interface Bearing {
+  yaw: number;
+  lift: number;
 }
 
 interface Scene {
@@ -74,6 +88,7 @@ const PLANS: Record<Opening, readonly Scene[]> = {
 };
 const GLIDE: Record<Opening, number> = { full: 68, brief: 90, solo: 120 };
 const HELD_AT = [30, 42, 48, 54];
+const SWAYED_AT = [160, 320, 490];
 const FRONT: CameraCue = {
   from: 0,
   to: 1,
@@ -88,18 +103,31 @@ const KNEEL = 12;
 const SHOWN = 18;
 const LEAP = 50;
 const REST = 44;
+const DAZZLED = 12;
 const CRASH = 96;
 export const VERDICT = 150;
 const SETTLED = 66;
 const HOLD = 70;
 const LOW = 0.32;
-const TRAIL = 0.24;
+const TRAIL = { hit: 0.24, fall: 0.62 };
+const DOLLY = { hit: 0.05, blast: -0.03 };
 const APART = 14;
 const GLIMPSE = 9;
+const BLAST = { tall: 27, half: 15 };
+const SHOVED = { back: 22, up: 3, over: 26 };
+const LYING = 13;
+const LIFTS = [0, 7, 16];
+const TOLL = { hidden: 6, crowd: 5, cramped: 2, veil: 4, lift: 0.04 };
 
 const smooth = (x: number): number => ease(clamp(x, 0, 1));
+const between = (a: Mass, b: Mass, k: number): Mass => ({
+  at: a.at.clone().lerp(b.at, k),
+  tall: mix(a.tall, b.tall, k),
+  half: mix(a.half, b.half, k),
+});
 const out = (x: number): number => 1 - (1 - clamp(x, 0, 1)) ** 3;
 const heading = (yaw: number): [number, number] => [Math.sin(yaw), Math.cos(yaw)];
+const chestOf = ({ x, y, z }: Fighter): Vector3 => new Vector3(x, y + 10, z);
 
 const POSTS = {
   rival: { lead: [-9.5, 7], mate: [11, -11] },
@@ -127,7 +155,6 @@ const SAFE = 0.93;
 export const WING = 12.4;
 
 export class Staging {
-  private readonly arena: Arena;
   private readonly real: World;
   private readonly slots: number[];
   phase: Phase = "play";
@@ -147,8 +174,10 @@ export class Staging {
   private ruins: Ruin[] = [];
   private mixed: World | null = null;
   private angle: number[] = [];
-  private readonly seats = new Map<string, Take | null>();
-  private readonly tracks = new Map<number, { was: Vector3; now: Vector3 }>();
+  private bearings: Bearing[] = [];
+  private readonly seats = new Map<string, Seat | null>();
+  private known: Scenery | null = null;
+  private readonly tracks = new Map<number, { was: Mass; now: Mass }>();
   private outcome: Outcome[] = [];
   private ready = false;
   private readonly dolls = new Map<number, Doll>();
@@ -158,6 +187,7 @@ export class Staging {
   readonly ends: boolean;
   private readonly fixed: boolean;
   drawsNear = true;
+  piled: Obstacle = () => false;
   vacant: ((aspect: number) => Pane) | null = null;
 
   constructor(
@@ -166,7 +196,6 @@ export class Staging {
     slots: number[],
     { opening, ends, fixed }: { opening: Opening | null; ends: boolean; fixed?: boolean },
   ) {
-    this.arena = arena;
     this.real = real;
     this.slots = slots;
     this.ends = ends;
@@ -175,7 +204,7 @@ export class Staging {
     this.span = opening ? OPENING[opening] : 0;
     this.set = SETS[real.stage.id] ?? SETS["saltpan"]!;
     this.cast = cloneWorld(real);
-    if (opening === "full" && SETS[real.stage.id]) this.board = this.hoist();
+    if (opening === "full" && SETS[real.stage.id]) this.board = hoist(arena, real.stage, this.set);
     this.letters = ends ? new Verdict(arena, real) : null;
     if (!opening) return;
     this.phase = "open";
@@ -210,6 +239,14 @@ export class Staging {
 
   get idle(): boolean {
     return !this.ruins.length;
+  }
+
+  get dim(): number {
+    return this.phase === "blow" && !this.idle && this.t < REST ? smooth(this.t / DAZZLED) : 0;
+  }
+
+  get bared(): number | null {
+    return this.phase === "blow" && this.t < CRASH ? (this.ruins[0]?.slot ?? null) : null;
   }
 
   get skippable(): boolean {
@@ -326,7 +363,10 @@ export class Staging {
       .filter((e) => e.t === "kill")
       .map((e) => ruinOf(w, e))
       .sort((a, b) => Math.sign(b.by) - Math.sign(a.by));
+    for (const { slot } of w.fighters) this.outlines.delete(`podium${slot}`);
     this.angle = [];
+    this.bearings = [];
+    this.known = null;
     this.seats.clear();
     this.tracks.clear();
     this.wreck(w);
@@ -385,21 +425,6 @@ export class Staging {
 
   private ground(x: number, z: number): number {
     return groundAt(this.real.stage, x, z, 4);
-  }
-
-  private hoist(): Mesh {
-    const { word, plate, mount, at, yaw } = this.set;
-    const [sx, cx] = [Math.sin(yaw), Math.cos(yaw)];
-    const reach = (x: number): number =>
-      mount === "hang"
-        ? 59 - at[1]
-        : surfaceAt(this.real.stage, at[0] + x * cx, at[2] - x * sx) - at[1];
-    const mesh = this.arena.stand(
-      sign(word, LOOKS[this.real.stage.id]!.palette, plate, mount, reach),
-    );
-    mesh.position.set(...at);
-    mesh.rotation.y = yaw;
-    return mesh;
   }
 
   private team(i: number): number {
@@ -511,7 +536,7 @@ export class Staging {
       this.cues.push({ name: "pose", slot: f.slot, k: 1 });
   }
 
-  private outline(f: Fighter, cast: Cast): readonly Vector3[] {
+  private outline(f: Fighter, cast: Cast | "podium"): readonly Vector3[] {
     const key = `${cast}${f.slot}`;
     const had = this.outlines.get(key);
     if (had) return had;
@@ -522,7 +547,11 @@ export class Staging {
     const made = doll.outline(
       this.cast,
       at,
-      cast === "duel" ? [null] : HELD_AT.map((t) => ({ name: "enter", t })),
+      cast === "duel"
+        ? [null]
+        : cast === "podium"
+          ? SWAYED_AT.map((t) => this.ending(f.team, t))
+          : HELD_AT.map((t) => ({ name: "enter", t })),
     );
     this.outlines.set(key, made);
     return made;
@@ -565,25 +594,19 @@ export class Staging {
   }
 
   private trail(): void {
-    for (const { slot, x, y, z } of this.world.fighters) {
-      const track = this.tracks.get(slot);
-      if (!track || this.t === REST || this.t === CRASH) {
-        const [was, now] = [new Vector3(x, y, z), new Vector3(x, y, z)];
-        this.tracks.set(slot, { was, now });
-        continue;
-      }
-      track.was.copy(track.now);
-      track.now.lerp(new Vector3(x, y, z), TRAIL);
+    const keen = this.t < REST ? TRAIL.hit : TRAIL.fall;
+    for (const f of this.world.fighters) {
+      const r = this.ruins.find((q) => q.slot === f.slot);
+      const spot = this.massAt(f, 7, r ? lain(r) : f.state === ST.down);
+      const cut = this.t === REST || this.t === CRASH;
+      const was = (!cut && this.tracks.get(f.slot)?.now) || spot;
+      this.tracks.set(f.slot, { was, now: between(was, spot, keen) });
     }
   }
 
-  private mass(slot: number, alpha: number, wide = 7): Mass {
+  private mass(slot: number, alpha: number, half = 7): Mass {
     const { was, now } = this.tracks.get(slot)!;
-    return {
-      at: was.clone().lerp(now, alpha),
-      tall: this.tall(slot),
-      half: wide,
-    };
+    return { ...between(was, now, alpha), half };
   }
 
   private ahead(until: number, but: readonly number[]): Ahead[] {
@@ -595,21 +618,23 @@ export class Staging {
       if ((flow += this.paceAt(t)) >= 1) {
         flow--;
         stepWorld(w, []);
-        sink(w, bySlot(w, r.slot)!, r, ++steps, false);
+        sink(w, bySlot(w, r.slot)!, r, ++steps, t >= CRASH);
       }
       if ((until - t) % GLIMPSE !== 1) continue;
       const others = w.fighters.filter((f) => !but.includes(f.slot) && f.state !== ST.dead);
+      const by = bySlot(w, r.by);
       seen.push({
         t,
-        body: this.massAt(r, 8),
+        body: this.massAt(r, 8, lain(r)),
+        front: by && by.state !== ST.dead ? this.massAt(by, 7) : null,
         others: others.map((f) => this.massAt(f, 5)),
       });
     }
     return seen;
   }
 
-  private massAt({ slot, x, y, z }: Ruin | Fighter, half: number): Mass {
-    return { at: new Vector3(x, y, z), tall: this.tall(slot), half };
+  private massAt({ slot, x, y, z }: Ruin | Fighter, half: number, lies = false): Mass {
+    return { at: new Vector3(x, y, z), tall: lies ? LYING : this.tall(slot), half };
   }
 
   private blow(): void {
@@ -647,7 +672,11 @@ export class Staging {
     const u = this.t - VERDICT;
     this.cast.frame++;
     this.shown.clear();
-    if (u === 0) for (const name of new Set(this.outcome)) this.cues.push({ name, k: 1 });
+    if (u === 0) {
+      for (const name of new Set(this.outcome)) this.cues.push({ name, k: 1 });
+      const teams = this.slots.map((_, i) => this.team(i));
+      for (const f of this.cast.fighters) if (teams.includes(f.team)) this.outline(f, "podium");
+    }
     for (const f of this.cast.fighters) {
       const late = f.slot === this.lead(f.team) ? 0 : 7;
       this.stand(f, this.post(f, "podium"), 0, this.ending(f.team, Math.max(0, u - late)));
@@ -729,6 +758,13 @@ export class Staging {
     return this.film("duel", 0, { path, pane: FOUR, lens: ASIDE }, u, aspect);
   }
 
+  private get scenery(): Scenery {
+    if (this.known) return this.known;
+    const still = obstaclesIn(this.real);
+    const solid: Obstacle = (x, y, z) => still(x, y, z) || this.piled(x, y, z);
+    return (this.known = { stage: this.real.stage, solid });
+  }
+
   private get lit(): number {
     const { sunDir } = LOOKS[this.real.stage.id]!.sky;
     return Math.atan2(sunDir[0], sunDir[2]);
@@ -738,55 +774,74 @@ export class Staging {
     const { slot, by } = this.ruins[0]!;
     const crash = time >= CRASH;
     if (by < 0 || (!crash && time >= REST)) return null;
-    const front = this.mass(by, alpha);
-    const back = this.mass(slot, alpha);
-    if (crash) Object.assign(back, { tall: 27, half: 15 });
     const key = `${crash} ${aspect.toFixed(1)}`;
     let seat = this.seats.get(key);
-    const pane = crash ? BOOM : BLOW;
-    if (seat === undefined) {
-      const { stage } = this.real;
-      seat = seatFor({
-        stage,
-        front,
-        back,
-        others: this.ahead(crash ? VERDICT : REST, [slot, by]).flatMap((a) => a.others),
-        pane,
-        lens: { ...LONG, most: widened(LONG.most, aspect) },
-        lit: this.lit,
-        aspect,
-        backlit: crash,
-      });
-      this.seats.set(key, seat);
-    }
+    if (seat === undefined) this.seats.set(key, (seat = this.paired(crash, aspect)));
     if (!seat) return null;
+    const { take, near, held } = seat;
     const k = crash ? (time - CRASH) / (VERDICT - CRASH) : out(time / REST);
-    const eye = seat.eye.clone().lerp(seat.look, crash ? -0.03 * k : 0.05 * k);
+    const push = take.look.clone().sub(take.eye);
+    push.setLength(Math.min(near, push.length()) * (crash ? DOLLY.blast : DOLLY.hit) * k);
+    const eye = take.eye.clone().add(push);
     eye.y = Math.max(eye.y, surfaceAt(this.real.stage, eye.x, eye.z) + 2);
-    const { look } = aim(eye, [...corners(front), ...corners(back)], pane, seat.fov, aspect);
-    return { eye, look, fov: seat.fov, roll: crash ? 0 : 3 * (1 - k) };
+    const points = held ?? [by, slot].flatMap((s) => corners(this.mass(s, alpha)));
+    const { look } = aim(eye, points, crash ? BOOM : BLOW, take.fov, aspect);
+    return { eye, look, fov: take.fov, roll: crash ? 0 : 3 * (1 - k) };
+  }
+
+  private paired(crash: boolean, aspect: number): Seat | null {
+    const { slot, by } = this.ruins[0]!;
+    const seen = this.ahead(crash ? VERDICT : REST, [slot, by]);
+    const moments = seen.flatMap(({ body, front, others }): Moment[] =>
+      front ? [{ front, back: { ...body, ...(crash ? BLAST : { half: 7 }) }, others }] : [],
+    );
+    if (moments.length < seen.length) return null;
+    const take = seatFor({
+      scenery: this.scenery,
+      moments,
+      pane: crash ? BOOM : BLOW,
+      lens: { ...LONG, most: widened(LONG.most, aspect) },
+      lit: this.lit,
+      aspect,
+      backlit: crash,
+    });
+    const { front, back } = moments.at(-1)!;
+    return (
+      take && {
+        take,
+        near: front.at.distanceTo(take.eye),
+        held: crash ? [...corners(front), ...corners(back)] : null,
+      }
+    );
   }
 
   private last(i: number, time: number, alpha: number, aspect: number): Take {
     const r = this.ruins[0]!;
-    const yaw = (this.angle[i] ??= this.seat(r, i, aspect));
-    return this.over(this.mass(r.slot, alpha, 8), yaw, time, aspect);
+    const from = (this.bearings[i] ??= this.seat(r, i, aspect));
+    return this.over(this.mass(r.slot, alpha, 8), from, time, aspect);
   }
 
-  private over(body: Mass, side: number, time: number, aspect: number): Take {
+  private over(body: Mass, { yaw, lift }: Bearing, time: number, aspect: number): Take {
     const low = time >= REST;
     const k = low ? out((time - REST) / 70) : time / REST;
-    const [dx, dz] = heading(side + (low ? LOW : 0) + 0.12 * k);
-    const far = low ? 30 - 3 * k : 38 - 6 * k;
+    const blown = out((time - CRASH) / SHOVED.over);
+    const [dx, dz] = heading(yaw + (low ? LOW : 0) + 0.12 * k);
+    const far = (low ? 30 - 3 * k : 38 - 6 * k) + SHOVED.back * blown;
     const eye = new Vector3(body.at.x + dx * far, 0, body.at.z + dz * far);
     eye.y = Math.max(
       surfaceAt(this.real.stage, eye.x, eye.z) + 2,
-      body.at.y + (low ? 2.4 : 6 - 2 * k),
+      body.at.y + (low ? 2.4 : 6 - 2 * k) + SHOVED.up * blown + lift,
     );
     const fov = widened(low ? 48 : 44, aspect, 0.5);
+    const { tall, half } = body;
+    const seen = {
+      ...body,
+      tall: mix(tall, BLAST.tall, blown),
+      half: mix(half, BLAST.half, blown),
+    };
     return {
       eye,
-      look: aim(eye, corners(body), BLOW, fov, aspect).look,
+      look: aim(eye, corners(seen), BLOW, fov, aspect).look,
       fov,
       roll: low ? 0 : 3.5 * (1 - k),
     };
@@ -807,8 +862,8 @@ export class Staging {
     const far = mix(46, 30, k);
     const [dx, dz] = heading(yaw);
     const eye = new Vector3(f.x + dx * far, 0, f.z + dz * far);
-    const free = segmentHit(w.stage, f.x, f.y + 10, f.z, eye.x, f.y + 8, eye.z);
-    if (free >= 0) eye.set(f.x + dx * far * free * 0.9, 0, f.z + dz * far * free * 0.9);
+    const open = free(this.scenery, chestOf(f), eye.clone().setY(f.y + 8));
+    if (open < 1) eye.set(f.x + dx * far * open * 0.9, 0, f.z + dz * far * open * 0.9);
     eye.y = Math.max(surfaceAt(w.stage, eye.x, eye.z) + 2, f.y + mix(15, 4, k));
     return {
       eye,
@@ -822,49 +877,49 @@ export class Staging {
     const open = (side: number): number =>
       [0.6, 1.2, 1.8, 2.4].reduce((sum, a) => {
         const [dx, dz] = heading(back + a * side);
-        const hit = segmentHit(
-          this.real.stage,
-          f.x,
-          f.y + 10,
-          f.z,
-          f.x + dx * 38,
-          f.y + 8,
-          f.z + dz * 38,
-        );
-        return sum + (hit < 0 ? 1 : hit);
+        const to = new Vector3(f.x + dx * 38, f.y + 8, f.z + dz * 38);
+        return sum + free(this.scenery, chestOf(f), to);
       }, 0);
     return open(1) >= open(-1) ? 2.5 : -2.5;
   }
 
-  private seat(r: Ruin, i: number, aspect: number): number {
-    const { lit } = this;
-    const { stage } = this.real;
+  private seat(r: Ruin, i: number, aspect: number): Bearing {
+    const { lit, scenery } = this;
+    const { half } = this.real.stage;
     const own = bySlot(this.real, this.slots[i]!)!;
     const back = Math.atan2(own.x - r.x, own.z - r.z);
-    const seen = this.ahead(this.t < CRASH ? CRASH : VERDICT, [r.slot]);
-    const flaw = (yaw: number, { t, body, others }: Ahead): number => {
-      const take = this.over(body, yaw, t, aspect);
+    const seen = this.ahead(VERDICT, [r.slot]);
+    const flaw = (way: Bearing, { t, body, others }: Ahead): number => {
+      const take = this.over(body, way, t, aspect);
       const { eye } = take;
       return (
-        (1 - openness(stage, eye, body)) * 6 +
-        (Math.max(Math.abs(eye.x), Math.abs(eye.z)) < stage.half ? 0 : 2) +
-        (roomy(stage, eye) ? 0 : 2) +
-        (others.some((o) => o.at.distanceTo(eye) < APART) ? 2 : 0) +
-        Math.max(0, veiled(take, body, others, aspect) - GRAZE) * 4
+        (1 - openness(scenery, eye, body)) * TOLL.hidden +
+        crowded(scenery, take, body, aspect) * TOLL.crowd +
+        (Math.max(Math.abs(eye.x), Math.abs(eye.z)) < half ? 0 : TOLL.cramped) +
+        (roomy(scenery, eye) ? 0 : TOLL.cramped) +
+        (others.some((o) => o.at.distanceTo(eye) < APART) ? TOLL.cramped : 0) +
+        Math.max(0, veiled(take, body, others, aspect) - GRAZE) * TOLL.veil
       );
     };
-    const worth = (yaw: number): number => {
+    const charm = (yaw: number): number => {
       const [dx, dz] = heading(yaw);
       return (
         Math.cos(yaw - lit) * 0.7 +
         (1 - Math.abs(dx * r.dx + dz * r.dz)) * 0.9 +
-        (own.slot === r.slot ? 0 : Math.cos(yaw - back) * 0.5) -
-        seen.reduce((sum, a) => sum + flaw(yaw, a), 0) / seen.length
+        (own.slot === r.slot ? 0 : Math.cos(yaw - back) * 0.5)
       );
     };
-    return Array.from({ length: 24 }, (_, n) => (n / 24) * Math.PI * 2)
-      .map((yaw) => [worth(yaw), yaw] as const)
-      .reduce((a, b) => (b[0] > a[0] ? b : a))[1];
+    const ways = Array.from({ length: 24 }, (_, n) => (n / 24) * Math.PI * 2)
+      .flatMap((yaw) => LIFTS.map((lift) => ({ yaw, lift, charm: charm(yaw) - lift * TOLL.lift })))
+      .sort((a, b) => b.charm - a.charm);
+    let best = { yaw: 0, lift: 0, worth: -Infinity };
+    for (const way of ways) {
+      if (way.charm <= best.worth) break;
+      const flaws = seen.reduce((sum, a) => sum + flaw(way, a), 0) / seen.length;
+      const worth = way.charm - flaws;
+      if (worth > best.worth) best = { ...way, worth };
+    }
+    return best;
   }
 
   private verdict(i: number, u: number, aspect: number): Take {
@@ -887,9 +942,7 @@ export class Staging {
     const path: Path = (_, away) => this.around({ ...c, ...first }, yaw, 26 * away, 3.2);
     const bodies = this.cast.fighters
       .filter((f) => f.team === team)
-      .flatMap(({ slot, x, y, z }) =>
-        corners({ at: new Vector3(x, y, z), tall: this.tall(slot), half: 4.5 }),
-      );
+      .flatMap((f) => this.outline(f, "podium"));
     const lens = { ...PORTRAIT, most: widened(PORTRAIT.most, aspect) };
     return shoot(path, 1, fitted(path, bodies, pane, lens, aspect), bodies, pane, aspect);
   }

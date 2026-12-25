@@ -1,9 +1,3 @@
-.closing .own {
-  --side: var(--own);
-}
-.closing .foe {
-  --side: var(--foe);
-}
 .closing .even {
   --side: var(--salt);
 }

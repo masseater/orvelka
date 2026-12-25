@@ -8,6 +8,22 @@ export const { main, second, accent, frame, steel, rubber, trim, brass, mark, de
 
 export const { rnd, span, reseed } = dice(1);
 
+export const link = (mat: number): Poly =>
+  tube(
+    [
+      [-0.45, 0, -0.7],
+      [-0.45, 0, 0.7],
+      [0, 0, 1],
+      [0.45, 0, 0.7],
+      [0.45, 0, -0.7],
+      [0, 0, -1],
+      [-0.45, 0, -0.7],
+    ],
+    0.2,
+    mat,
+    4,
+  );
+
 export function crib(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
   const cap = 1.5;
   const rows = Math.max(3, Math.round((s.y1 - cap) / 1.5));
