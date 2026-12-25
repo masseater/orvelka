@@ -606,7 +606,7 @@ export class Bollard extends Showpiece {
     this.muzzles(s, alpha);
     this.props.begin();
     if (this.firm && this.run >= 0) this.anchors(s, this.run + alpha - 1);
-    this.scraps.draw(this.props, alpha);
+    this.scraps.draw(this.props, alpha, eye);
     for (const r of this.rounds) if (r.look !== "missile") this.flying(s, r, alpha);
     this.props.end();
   }

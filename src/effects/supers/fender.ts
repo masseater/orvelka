@@ -299,20 +299,20 @@ export class Fender extends Showpiece {
     };
   }
 
-  override draw(s: Scene, alpha: number): void {
+  override draw(s: Scene, alpha: number, eye: Vector3): void {
     this.props.begin();
-    this.show(s, alpha);
+    this.show(s, alpha, eye);
     this.props.end();
   }
 
-  private show(s: Scene, alpha: number): void {
+  private show(s: Scene, alpha: number, eye: Vector3): void {
     const { props } = this;
     const { team } = s.f;
     for (const c of this.caught) {
       const { at, q, size } = this.caged(c, alpha);
       props.put("hoop", at, q, size);
     }
-    this.scraps.draw(props, alpha);
+    this.scraps.draw(props, alpha, eye);
     for (const r of this.rounds) {
       const { at, q, size } = this.flying(r, alpha);
       this.buoy(team, at, q, size);

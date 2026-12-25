@@ -191,14 +191,16 @@ export class Skipjack extends Showpiece {
     const { dir } = r.flight;
     for (let i = 0; i < CHUNKS; i++) {
       const way = new Vector3(...kit.around(0.9));
-      const big = i % 5 ? kit.r(2.4, 1.1) : kit.r(4.4, 3.2);
+      const heavy = i % 5 === 0;
+      const big = heavy ? kit.r(4.4, 3.2) : kit.r(2.4, 1.1);
+      if (heavy) way.addScaledVector(dir, -2 * Math.max(0, way.dot(dir)));
       this.scraps.add({
         name: "rock",
         at: at.clone().addScaledVector(way, BOULDER.r * kit.r(0.75, 0.3)),
         v: way
           .multiplyScalar(kit.r(2.6, 1.1))
-          .addScaledVector(dir, kit.r(1.1, 0.1))
-          .add(this.v.set(0, kit.r(1.5, 0.5), 0)),
+          .addScaledVector(dir, heavy ? 0 : kit.r(0.8, 0.1))
+          .add(this.v.set(0, kit.r(2.3, 0.9), 0)),
         q: new Quaternion().setFromAxisAngle(this.v.set(...kit.around()).normalize(), kit.r(3)),
         axis: new Vector3(...kit.around()),
         spin: kit.r(0.32, 0.1),
@@ -306,7 +308,7 @@ export class Skipjack extends Showpiece {
 
   override draw(s: Scene, alpha: number, eye: Vector3): void {
     this.props.begin();
-    this.scraps.draw(this.props, alpha);
+    this.scraps.draw(this.props, alpha, eye);
     this.spouts.draw(alpha, eye);
     for (const q of this.scoops) this.scoop(s, q, alpha, eye);
     for (const r of this.hands.keys()) {
