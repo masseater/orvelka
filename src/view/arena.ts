@@ -4,7 +4,7 @@ import { type Stage } from "../sim/stage.ts";
 import { Air } from "./air.ts";
 import { Daylight } from "./daylight.ts";
 import { Glass, HEART } from "./glass.ts";
-import { propMaterial, soilMaterial } from "./ground.ts";
+import { propMaterial } from "./ground.ts";
 import { Lamps } from "./lamps.ts";
 import { loam } from "./loam.ts";
 import { environment, fill, skyDome } from "./sky.ts";
@@ -12,6 +12,7 @@ import { lean, nearby } from "./plots.ts";
 import { Quilt } from "./quilt.ts";
 import { release } from "./release.ts";
 import { rockOf } from "./quarry.ts";
+import { chart, soilMaterial } from "./soil.ts";
 import { LOOKS, linear } from "./stagebuild.ts";
 import { MOVES, STANDS, Sun } from "./sun.ts";
 
@@ -68,8 +69,8 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   cast.layers.set(STANDS);
   const glass = new Glass(stage, rock.shape, rock.hosts, pane, hosts);
   const { soil } = look;
-  const paint = { ...soil, low: linear(soil.low), high: linear(soil.high), patch: linear(soil.patch), pool: linear(soil.pool) };
-  const ground = new Mesh(rock.ground, soilMaterial(loam(renderer, soil.kind), paint, day));
+  const maps = { loam: loam(renderer, soil.kind), chart: chart(rock.site) };
+  const ground = new Mesh(rock.ground, soilMaterial(maps, soil, day));
   ground.receiveShadow = true;
   ground.renderOrder = 0.5;
   scene.add(props, cast, glass.mesh, ground);
@@ -96,6 +97,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
     aim: (x, y, z, r) => sun.aim(x, y, z, r),
     dispose() {
       release(scene, (x) => kept.has(x) || isStock(x) || x.hasAttribute("skinIndex"));
+      maps.chart.dispose();
       sun.dispose();
       env.dispose();
     },

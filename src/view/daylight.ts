@@ -2,7 +2,7 @@ import type { CubeTexture, Texture } from "three/webgpu";
 import { DFGLUT, Fn, abs, cameraPosition, clamp, cubeTexture, dFdx, dFdy, dot, exp2, float, max, min, mix, normalWorldGeometry, normalize, positionWorld, reflect, vec3 } from "three/tsl";
 import { type V, lin } from "./air.ts";
 import { type Flash, REACH, lit } from "./lamps.ts";
-import { type F1, type F3, f1, f2, f3 } from "./node.ts";
+import { type F1, type F3, type F4, f1, f2, f3, f4 } from "./node.ts";
 import type { SkyLook } from "./sky.ts";
 import type { Sun } from "./sun.ts";
 
@@ -12,6 +12,7 @@ export interface Skin {
   normal: F3;
   metal?: F1;
   glow?: F3;
+  before?: F4;
 }
 
 const PLAIN = 0.04;
@@ -25,7 +26,7 @@ const blur = (): F1 => {
 };
 
 export class Daylight {
-  private readonly way: F3;
+  readonly way: F3;
   private readonly rays: F3;
   private readonly above: F3;
   private readonly below: F3;
@@ -43,7 +44,7 @@ export class Daylight {
     return f3(cubeTexture(this.sky as CubeTexture, way).level(rough.mul(rough.negate().add(2)).mul(this.deepest)).rgb);
   }
 
-  on({ color, rough, normal, metal, glow }: Skin): F3 {
+  on({ color, rough, normal, metal, glow, before }: Skin): F3 {
     return Fn(() => {
       const n = f3(normal.toVar());
       const base = f3(color.toVar());
@@ -77,7 +78,9 @@ export class Daylight {
       };
       const bounced = f1(thrown(f1(float(PLAIN))).toVar());
       const around = f3(this.seen(n, f1(float(1))).mul(this.power).add(mix(this.below, this.above, n.y.mul(0.5).add(0.5))));
-      const mirrored = f3(this.seen(f3(mix(reflect(v.negate(), n), n, a2)), r).mul(this.power));
+      const sky = f3(this.seen(f3(mix(reflect(v.negate(), n), n, a2)), r).mul(this.power));
+      const hides = before && f4(before.toVar());
+      const mirrored = hides ? f3(mix(sky, hides.rgb, hides.a)) : sky;
       const total = metal ? f3(mix(vec3(bounced), thrown(base), metal)) : (bounced as unknown as F3);
       const lamp = this.rays.mul(mix(vec3(...this.shade), vec3(1, 1, 1), this.sun.open));
       const sum = f3(struck(this.way, f3(lamp)).add(around.mul(matte).mul(bounced.oneMinus())).add(mirrored.mul(total)));

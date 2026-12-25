@@ -1,25 +1,29 @@
 import { BufferAttribute, BufferGeometry, Color } from "three/webgpu";
+import { LIVERIES, coatsOf, shipOf } from "./coats.ts";
 import { hulk, shed, vertebra } from "./hulk.ts";
 import { dice } from "./dice.ts";
 import { dress } from "./dressing.ts";
+import { gypsum } from "./growth.ts";
 import { type Span, hostsOf, spanOf } from "./glass.ts";
 import { type AddOptions, Builder, MAT, type Palette, type PartInfo } from "../mech/build.ts";
 import { bolts, merge, rod } from "../mech/kit.ts";
 import { type Poly, type V2, type V3, hull, lathe, loft, slab, tube } from "../mech/poly.ts";
 import { type Solid, type Stage, hillHeight, surfaceAt } from "../sim/stage.ts";
+import { wreck } from "./wrecks.ts";
 
 const { main, second, accent, frame, steel, rubber, trim, brass, mark, deep } = MAT;
 
 export interface StageLook {
   sky: import("./sky.ts").SkyLook;
-  soil: { kind: import("./loam.ts").Soil; low: number; high: number; patch: number; pool: number; relief: number; slab?: number };
+  soil: import("./soil.ts").SoilLook;
   shade: [number, number, number];
   palette: Palette;
   dust: number;
 }
 
 const paint = (c: Record<string, number>): Palette => ({
-  [main]: { color: c["main"]!, rough: 0.86, metal: 0 }, [second]: { color: c["second"]!, rough: 0.84, metal: 0 }, [accent]: { color: c["accent"]!, rough: 0.7, metal: 0 },
+  ...LIVERIES,
+  [main]: { color: c["main"]!, rough: 0.86, metal: 0, rust: 1 }, [second]: { color: c["second"]!, rough: 0.84, metal: 0, rust: 1 }, [accent]: { color: c["accent"]!, rough: 0.7, metal: 0, rust: 0.8 },
   [frame]: { color: c["frame"]!, rough: 0.8, metal: 0.2 }, [steel]: { color: 0x7c756c, rough: 0.55, metal: 0.6 }, [rubber]: { color: 0x25211f, rough: 0.9, metal: 0 },
   [trim]: { color: c["trim"]!, rough: 0.8, metal: 0 }, [brass]: { color: 0xa9864a, rough: 0.5, metal: 0.6 }, [mark]: { color: 0xe6dfcd, rough: 0.8, metal: 0 },
   [deep]: { color: 0x5b4c45, rough: 0.95, metal: 0 }, [MAT.gun]: { color: 0x4a4642, rough: 0.7, metal: 0.4 }, [MAT.edge]: { color: 0xbab2a4, rough: 0.6, metal: 0.4 },
@@ -29,12 +33,12 @@ const paint = (c: Record<string, number>): Palette => ({
 export const LOOKS: Record<string, StageLook> = {
   saltpan: {
     sky: { zenith: 0x2f7f9c, mid: 0x86c0c6, haze: 0xf4e6d0, ground: 0xc9bcad, sun: 0xfff1da, sunPower: 4.6, sunDir: [-0.62, 0.55, 0.5], ambient: 0.4, half: 480, cloud: 0.55 },
-    soil: { kind: "crust", low: 0xa59c93, high: 0xd2ccc2, patch: 0xb39a8a, pool: 0xa88590, relief: 0.75 }, shade: [0.34, 0.4, 0.5], dust: 0xe5dfd4,
-    palette: paint({ main: 0xb0664a, second: 0x5c8f92, accent: 0xd9a648, frame: 0x6d5a50, trim: 0xe4d8c6 }),
+    soil: { kind: "crust", low: 0xa59c93, high: 0xc9c2b8, patch: 0xb39a8a, relief: 0.75, brine: [0x1f949c, 0xcc9a52, 0xd97a90], salt: 0xe4dcd0, road: 0x8f8274, rust: 0xb0664a }, shade: [0.34, 0.4, 0.5], dust: 0xe5dfd4,
+    palette: { ...paint({ main: 0xb0664a, second: 0x5c8f92, accent: 0xd9a648, frame: 0x6d5a50, trim: 0xe8ddd0 }), [trim]: { color: 0xd3d2cc, rough: 0.2, metal: 0, clear: 1 }, [MAT.heat]: { color: 0xd8c6a8, rough: 0.16, metal: 0, clear: 1 } },
   },
   drydock: {
     sky: { zenith: 0x5b7fae, mid: 0xb7b3c4, haze: 0xf4dcc2, ground: 0x9a9490, sun: 0xffe6c6, sunPower: 5.2, sunDir: [0.72, 0.5, 0.38], ambient: 0.6, half: 480, cloud: 0.7 },
-    soil: { kind: "slab", low: 0xa3a5a4, high: 0xc3c4c0, patch: 0xa99e90, pool: 0x68777a, relief: 0.6, slab: 0.06 }, shade: [0.36, 0.4, 0.5], dust: 0xc9bfb0,
+    soil: { kind: "slab", low: 0xa3a5a4, high: 0xc3c4c0, patch: 0xa99e90, pool: 0x68777a, relief: 0.6, plots: 0.06 }, shade: [0.36, 0.4, 0.5], dust: 0xc9bfb0,
     palette: paint({ main: 0xbdb9b0, second: 0x55898a, accent: 0xb0735a, frame: 0x6e6a6b, trim: 0xe0b95a }),
   },
   whalefall: {
@@ -65,14 +69,16 @@ export class StageBuilder extends Builder {
 
   place(p: Poly, at: V3, yaw = 0, o: AddOptions = {}): void {
     const from = this.parts.length;
-    this.armor(this.host, yaw ? p.turn(0, yaw, 0) : p, { ...o, at });
-    for (const x of this.parts.slice(from)) if (!x.armor || (o.bevel ?? 0) < BODY) this.fine.add(x);
+    this.frame(this.host, yaw ? p.turn(0, yaw, 0) : p, { ...o, at });
+    if ((o.bevel ?? 0) < BODY) for (const x of this.parts.slice(from)) this.fine.add(x);
   }
 
   override geometry(): BufferGeometry {
     const g = super.geometry();
     const of = g.getAttribute("skinIndex");
     g.setAttribute("aHost", new BufferAttribute(Float32Array.from({ length: of.count }, (_, i) => of.getX(i)), 1));
+    const [wear, look] = [g.getAttribute("aWear"), g.getAttribute("aLook")];
+    g.setAttribute("aWear", new BufferAttribute(Float32Array.from({ length: of.count * 4 }, (_, i) => (i % 4 < 2 ? wear.array[(i >> 2) * 2 + (i % 4)]! : look.array[i]!)), 4));
     for (const name of ["skinIndex", "aLook"]) g.deleteAttribute(name);
     this.group(g);
     g.computeBoundingSphere();
@@ -123,100 +129,6 @@ function rail(b: StageBuilder, a: V3, c: V3, at: V3, yaw: number): void {
   }
   parts.push(tube([[a[0], a[1] + 1.15, a[2]], [c[0], c[1] + 1.15, c[2]]], 0.05, steel, 5), tube([[a[0], a[1] + 0.6, a[2]], [c[0], c[1] + 0.6, c[2]]], 0.035, steel, 5));
   b.place(merge(...parts), at, yaw, { bevel: 0.005 });
-}
-
-function wreck(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
-  const { hx, hz } = s;
-  const h = s.y1;
-  const at: V3 = [s.x, 0, s.z];
-  const n = 9;
-  const sec = (z: number, k: number): V3[] => [
-    [hx * 0.5 * k, 0, z], [hx * 0.93 * k, h * 0.16, z], [hx * k, h * 0.4, z], [hx * k, h, z], [-hx * k, h, z], [-hx * k, h * 0.4, z], [-hx * 0.93 * k, h * 0.16, z], [-hx * 0.5 * k, 0, z],
-  ];
-  const own = Math.abs(Math.sin(s.x * 3.1 + s.z * 1.7)) * 40;
-  const rag = (k: number): number => Math.sin(k * 5.3 + own) * 1.5 + Math.sin(k * 11.9 + own) * 0.9;
-  const rings: V3[][] = [];
-  for (let i = 0; i <= n; i++) {
-    const z = -hz + (2 * hz * i) / n;
-    const end = i === 0 ? -1 : i === n ? 1 : 0;
-    rings.push(sec(z, end ? 1.02 : 1 + 0.012 * Math.sin(i * 2.7 + own)).map((v, k): V3 => [v[0], v[1], v[2] + end * rag(k + (end + 1) * 9)]));
-  }
-  const p = loft(rings, main);
-  for (let k = 0; k < n; k++) {
-    for (const i of [2, 4]) {
-      const f = p.cell(k, i);
-      if (rnd() < 0.3) p.recess(f, 0.5, 0.7, deep);
-      else p.panel(f, 0.28, 0.14, 0.03);
-    }
-    for (const i of [1, 5]) p.panel(p.cell(k, i), 0.24, 0.1, 0.03);
-    if (rnd() < 0.6) p.panel(p.cell(k, 3), 0.6, 0.12, 0.03, k % 3 ? frame : second);
-  }
-  p.seam([0, h * 0.44, 0], [0, 1, 0], h * 0.045, mark, (q) => Math.abs(q[0]) > 0.7);
-  p.seam([0, h * 0.33, 0], [0, 1, 0], h * 0.17, second, (q) => Math.abs(q[0]) > 0.7);
-  for (const f of p.faces.slice()) {
-    if (f.tag !== "cap0" && f.tag !== "cap1") continue;
-    p.recess(f, 0.9, 5.5, deep);
-  }
-  b.place(p, at, s.yaw, { bevel: 0.09 });
-  for (const e of [-1, 1]) {
-    const inner: Poly[] = [];
-    for (const y of [h * 0.3, h * 0.62]) inner.push(slab([[-4.6, y - 0.25], [0, y - 0.25], [0.6, y + 0.1], [-4.6, y + 0.25]], hx * 1.8, frame, { inset: 0.1 }).turn(0, e > 0 ? 0 : Math.PI, 0).move(0, 0, e * (hz - 0.9)));
-    for (const x of [-hx * 0.55, 0, hx * 0.5]) inner.push(hull([{ y: h * 0.06, w: 0.6, d: 0.9, x, z: e * (hz - 2), c: 0.1 }, { y: h - 0.8, w: 0.6, d: 0.9, x, z: e * (hz - 2), c: 0.1 }], steel));
-    for (let i = 0; i < 5; i++) {
-      const x = span(-hx * 0.8, hx * 0.8);
-      const y = span(h * 0.3, h * 0.95);
-      inner.push(tube([[x, y, e * (hz - 3)], [x + span(-0.4, 0.4), y - span(0.2, 1), e * (hz - 0.4)], [x + span(-1, 1), y - span(1, 3.4), e * (hz - 0.2)]], 0.09, rubber, 6));
-    }
-    b.place(merge(...inner), at, s.yaw, { bevel: 0.03 });
-  }
-  const torn: Poly[] = [];
-  const m = Math.round(hz / 2.6);
-  for (const e of [-1, 1]) for (let k = 0; k < m; k++) {
-    const z0 = -hz + (2 * hz * k) / m;
-    const z1 = z0 + (2 * hz) / m;
-    const sheer = (q: number): number => Math.min(4.6, 0.7 + (Math.sin(q * 0.55 + own + e) + 0.6 * Math.sin(q * 1.7 + own * 2 + e)) * 1.9);
-    const u = sheer(k);
-    const v = sheer(k + 1);
-    if (u < 0.3 && v < 0.3) continue;
-    const lean = e * 0.35;
-    torn.push(loft([
-      [[e * (hx - 0.32), h - 0.6, z0], [e * (hx + 0.02), h - 0.6, z0], [e * (hx + 0.02), h - 0.6, z1], [e * (hx - 0.32), h - 0.6, z1]],
-      [[e * (hx - 0.3) + lean, h + Math.max(-0.2, u), z0], [e * hx + lean, h + Math.max(-0.2, u), z0], [e * hx + lean, h + Math.max(-0.2, v), z1], [e * (hx - 0.3) + lean, h + Math.max(-0.2, v), z1]],
-    ].map((r) => (e > 0 ? r : r.slice().reverse()) as unknown as V3[]), k % 5 === 2 ? second : main));
-    if (k % 2) torn.push(tube([[e * (hx - 0.5), h - 0.4, z0], [e * (hx - 0.5) + lean * 0.8, h + u + 0.7, z0 + 0.3]], 0.17, frame, 6));
-  }
-  for (const e of [-1, 1]) for (let k = 0; k < 9; k++) {
-    const side = k % 3 === 2 ? 0 : k % 3 ? 1 : -1;
-    const y = side ? h * (0.3 + 0.075 * k) : h - 0.15;
-    const x = side ? side * hx : -hx * 0.8 + (k / 9) * hx * 1.6;
-    const l = 1.8 + Math.abs(rag(k * 3 + e)) * 1.5;
-    const curl = 0.6 + Math.abs(rag(k + 4)) * 0.7;
-    const w = 1.5;
-    const pt = (t: number, o: number): V3 => (side ? [x + side * curl * t * t, y + o * w * (1 - t * 0.7), e * (hz - 0.4 + l * t)] : [x + o * w * (1 - t * 0.7), y + curl * t * t, e * (hz - 0.4 + l * t)]);
-    const strip = [0, 0.4, 0.75, 1].map((t): V3[] => {
-      const p0 = pt(t, -1);
-      const p1 = pt(t, 1);
-      const d: V3 = side ? [side * 0.22, 0, 0] : [0, 0.22, 0];
-      const r: V3[] = [p0, p1, [p1[0] - d[0], p1[1] - d[1], p1[2]], [p0[0] - d[0], p0[1] - d[1], p0[2]]];
-      return (side ? side * e : -e) > 0 ? r.slice().reverse() : r;
-    });
-    torn.push(loft(strip, side ? main : frame));
-  }
-  b.place(merge(...torn), at, s.yaw, { bevel: 0.03 });
-  const ribs: Poly[] = [];
-  for (let k = 1; k < n * 2; k++) {
-    const z = -hz + (hz * k) / n;
-    if (rnd() < 0.2) continue;
-    for (const e of [-1, 1]) ribs.push(tube([[e * hx * 0.94, h * 0.18, z], [e * hx * 1.005, h * 0.4, z], [e * hx * 1.005, h * 0.98, z]], 0.12, frame, 6));
-  }
-  b.place(merge(...ribs), at, s.yaw, { bevel: 0.02 });
-  const top: Poly[] = [];
-  for (let i = 0; i < 5; i++) {
-    const w = span(1.6, 3.4);
-    const y = span(0.7, 1.5);
-    top.push(hull([{ y: h, w, d: span(2, 4), x: span(-hx * 0.5, hx * 0.5), z: -hz * 0.8 + (hz * 1.6 * i) / 4, c: 0.2 }, { y: h + y, w: w * 0.9, d: 2, x: 0, z: -hz * 0.8 + (hz * 1.6 * i) / 4, c: 0.2 }], i % 2 ? second : trim));
-  }
-  b.place(merge(...top.map((q) => q)), at, s.yaw, { bevel: 0.05 });
 }
 
 function rock(b: StageBuilder, s: Extract<Solid, { t: "cyl" }>, a: number, c: number): void {
@@ -474,7 +386,7 @@ function litter(b: StageBuilder, stage: Stage): void {
   const free = (x: number, z: number, r: number): boolean => stage.solids.every((s) => (s.t === "hill" ? true : Math.hypot(x - s.x, z - s.z) > r + ("r" in s ? s.r : Math.hypot(s.hx, s.hz) * 0.9)));
   const bone = stage.id === "whalefall";
   const list: Poly[] = [];
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 340; i++) {
     const x = span(-stage.half, stage.half);
     const z = span(-stage.half, stage.half);
     if (!free(x, z, 4)) continue;
@@ -488,7 +400,7 @@ function litter(b: StageBuilder, stage: Stage): void {
     else p = hull([{ y: -0.3, w: 1.6 * k, d: 1.1 * k, c: 0.12 }, { y: 0.9 * k, w: 1.6 * k, d: 1.1 * k, c: 0.12 }], accent);
     list.push(p.turn(0, span(0, 6.28), 0).move(x, y, z));
   }
-  b.place(merge(...list), [0, 0, 0], 0, { bevel: 0.04 });
+  b.place(merge(...list), [0, 0, 0], 0, { bevel: bone ? 0.04 : 0 });
 }
 
 function horizon(b: StageBuilder, stage: Stage): void {
@@ -544,26 +456,29 @@ function rim(stage: Stage, x: number, z: number): number {
   return k * k * (12 * Math.sin(x * 0.007 + 1.3) * Math.cos(z * 0.006) + 7 * Math.sin(x * 0.013 + z * 0.011)) + (d > 700 ? (d - 700) * 0.045 * (1 + 0.7 * Math.sin(x * 0.0021 + z * 0.0033)) : 0);
 }
 
+export const huesOf = (stage: Stage): number[] => coatsOf(stage).map((coat) => LOOKS[stage.id]!.palette[coat]!.color);
+
 export function buildStage(stage: Stage): { near: BufferGeometry; far: BufferGeometry; hosts: Span[] } {
   reseed(97 + stage.id.length * 13);
   const look = LOOKS[stage.id]!;
   const b = new StageBuilder(stage.id, look.palette, 5, stage.solids.length);
   const gantries = stage.solids.filter((s): s is Extract<Solid, { t: "box" }> => s.tag === "gantry" && s.t === "box");
-  const host = hostsOf(stage);
+  const [host, coats] = [hostsOf(stage), coatsOf(stage)];
   stage.solids.forEach((s, i) => b.under(host[i]!, () => {
     if (s.t === "ramp") wedge(b, s);
     if (s.t === "cyl") {
       if (s.tag === "rib") rib(b, s, 1, s.z < 0 ? -Math.PI / 2 : Math.PI / 2);
       else if (s.tag === "bollard") b.place(lathe([[s.r * 1.1, s.y0], [s.r * 1.1, s.y0 + 0.8], [s.r * 0.74, s.y0 + 1.2], [s.r * 0.66, s.y0 + 3.4], [s.r, s.y0 + 4.2], [s.r, s.y1 - 0.5], [s.r * 0.86, s.y1]], 24, second, "y"), [s.x, 0, s.z], 0, { bevel: 0.1 });
+      else if (s.tag === "saltstack") gypsum(b, s);
       else rock(b, s, trim, mark);
     }
     if (s.t === "box") {
       if (s.tag === "beam" || (s.tag.startsWith("ship") && s.tag !== "ship.stern")) return;
       if (s.tag === "ship.stern") hulk(b, [s.x, -1, s.z + 84], s.yaw, 0, 9, main, true);
-      else if (s.tag === "hull") wreck(b, s);
+      else if (s.tag === "hull") wreck(b, s, shipOf(coats[i]!));
       else if (s.tag === "quay") quay(b, s);
       else if (s.tag === "gantry") gantry(b, s, gantries.find((g) => g !== s)!);
-      else if (s.tag === "container") crate(b, s, rnd() < 0.5 ? second : accent);
+      else if (s.tag === "container") crate(b, s, coats[i]!);
       else if (s.tag === "block") crib(b, s);
       else if (s.tag === "skull") skull(b, s);
       else if (s.tag === "vertebra") vertebra(b, [s.x, 0, s.z], s.yaw, s.hx, s.hz, s.y1);

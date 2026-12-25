@@ -2,10 +2,10 @@ import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Quaternion, Vec
 import { type Baked, bake } from "./bake.ts";
 import type { Shells } from "./shells.ts";
 import type { Sheet } from "./sheet.ts";
-import { type Poly, type V3, fittings, reseed } from "./poly.ts";
+import { type Poly, type V3, reseed } from "./poly.ts";
 
 export const MAT = {
-  main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, brass: 9, mark: 10, gun: 11, edge: 12, deep: 13, print: 14,
+  main: 0, second: 1, accent: 2, frame: 3, steel: 4, rubber: 5, eye: 6, heat: 7, trim: 8, brass: 9, mark: 10, gun: 11, edge: 12, deep: 13,
 } as const;
 
 export interface Paint {
@@ -14,10 +14,10 @@ export interface Paint {
   metal: number;
   glow?: number;
   kind?: number;
+  rust?: number;
+  clear?: number;
 }
 export type Palette = Record<number, Paint>;
-
-const PRINT: Paint = { color: 0x57504c, rough: 0.7, metal: 0 };
 
 export interface BoneDef {
   name: string;
@@ -102,28 +102,17 @@ export class Builder {
     this.bones.push({ name, parent, at });
   }
 
-  private put(bone: string, poly: Poly, o: AddOptions, armor: boolean): void {
+  frame(bone: string, poly: Poly, o: AddOptions = {}): void {
     const bi = this.bones.findIndex((b) => b.name === bone);
     if (bi < 0) throw new Error(`bone ${bone}`);
     const from = this.count;
     const to = this.add(bake(placed(poly, o), o.bevel ?? 0.045), bi);
-    this.parts.push({ bone, name: o.name ?? "", armor, from, to });
-    if (!armor) return;
-    const end = this.add(fittings(placed(poly, o), { stud: MAT.steel, print: MAT.print }), bi);
-    if (end > to) this.parts.push({ bone, name: "fitting", armor: false, from: to, to: end });
+    this.parts.push({ bone, name: o.name ?? "", armor: false, from, to });
   }
 
   private add(of: Baked, bone: number): number {
     this.pieces.push({ of, bone });
     return (this.count += of.pos.length / 3);
-  }
-
-  armor(bone: string, poly: Poly, o: AddOptions = {}): void {
-    this.put(bone, poly, o, true);
-  }
-
-  frame(bone: string, poly: Poly, o: AddOptions = {}): void {
-    this.put(bone, poly, o, false);
   }
 
   geometry(): BufferGeometry {
@@ -138,7 +127,7 @@ export class Builder {
     const paint = (m: number): { c: Color; p: Paint } => {
       let found = paints.get(m);
       if (!found) {
-        const p = this.palette[m] ?? PRINT;
+        const p = this.palette[m]!;
         paints.set(m, (found = { c: new Color(p.color), p }));
       }
       return found;
@@ -163,6 +152,8 @@ export class Builder {
         wear[at * 2 + 1] = cav;
         look[at * 4] = 1 - wear[at * 2 + 1]! * 0.7;
         look[at * 4 + 1] = edge;
+        look[at * 4 + 2] = p.rust ?? 0;
+        look[at * 4 + 3] = p.clear ?? 0;
         v.fromArray(position, at * 3).applyMatrix4(rest[bone]!).toArray(position, at * 3);
         skin[at] = bone;
       }

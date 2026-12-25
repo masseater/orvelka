@@ -3,6 +3,7 @@ import { grille, merge, rod } from "../mech/kit.ts";
 import { type Poly, type V2, type V3, hull, lathe, loft, slab, tube } from "../mech/poly.ts";
 import { type Stage, surfaceAt } from "../sim/stage.ts";
 import { dice } from "./dice.ts";
+import { HAUL, PANS, rakedBeds } from "./site.ts";
 import type { StageBuilder } from "./stagebuild.ts";
 
 const { main, second, accent, frame, steel, rubber, trim, mark, deep, eye } = MAT;
@@ -85,20 +86,24 @@ function chain(b: StageBuilder, stage: Stage, a: V2, c: V2, k: number): void {
     const x = a[0] + (c[0] - a[0]) * t + Math.sin(t * 9) * 2.2;
     const z = a[1] + (c[1] - a[1]) * t + Math.cos(t * 7) * 2.2;
     const yaw = Math.atan2(c[0] - a[0], c[1] - a[1]) + Math.cos(t * 9) * 0.35;
-    const link = tube([[-0.45, 0, -0.7], [-0.45, 0, 0.7], [0, 0, 1], [0.45, 0, 0.7], [0.45, 0, -0.7], [0, 0, -1], [-0.45, 0, -0.7]], 0.19, frame, 5);
+    const link = tube([[-0.45, 0, -0.7], [-0.45, 0, 0.7], [0, 0, 1], [0.45, 0, 0.7], [0.45, 0, -0.7], [0, 0, -1], [-0.45, 0, -0.7]], 0.2, frame, 4);
     list.push(link.scale(k).turn(0, 0, i % 2 ? 0.9 : -0.35).turn(0, yaw, 0).move(x, surfaceAt(stage, x, z) + 0.24 * k, z));
   }
-  b.place(merge(...list), [0, 0, 0], 0, { bevel: 0.01 });
+  b.place(merge(...list), [0, 0, 0], 0, { bevel: 0 });
 }
 
-function heap(r: number, h: number, mat: number): Poly {
-  const n = 18;
+function heap(r: number, h: number, mat: number, n = 18): Poly {
   const seed = span(0, 9);
-  return loft([0, 0.25, 0.5, 0.75, 0.93, 1].map((t) => Array.from({ length: n }, (_, i): V3 => {
+  return loft((n < 18 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 0.93, 1]).map((t) => Array.from({ length: n }, (_, i): V3 => {
     const u = (i / n) * Math.PI * 2;
     const q = r * (1 - t ** 1.15 * 0.96) * (1 + 0.09 * Math.sin(u * 3 + seed) + 0.05 * Math.sin(u * 7 + t * 5 + seed));
     return [Math.cos(u) * q * 1.25, -0.3 + h * t, Math.sin(u) * q];
   })), mat);
+}
+
+function harvest(): Poly[] {
+  const rows = [-9, 0, 9].filter(() => rnd() < 0.8);
+  return [merge(...rows.flatMap((x) => [-14, -5, 5, 14].filter(() => rnd() < 0.86).map((z) => heap(span(2, 2.9), span(1.5, 2.3), mark, 10).move(x + span(-0.6, 0.6), 0, z + span(-0.8, 0.8)))))];
 }
 
 function track(b: StageBuilder, x: number, z0: number, z1: number): void {
@@ -188,10 +193,10 @@ export function dress(b: StageBuilder, stage: Stage): void {
     });
     b.place(merge(...list), [0, 0, 0], 0, { bevel: 0.004 });
   };
-  const bounds = (step: number, make: (i: number) => Poly[]): void => {
+  const bounds = (step: number, make: (i: number) => Poly[], bevel = 0.06): void => {
     const e = stage.half + 4;
     let i = 0;
-    for (let q = -e; q < e; q += step) for (const [x, z, yaw] of [[q, -e, 0], [q, e, 0], [-e, q, Math.PI / 2], [e, q, Math.PI / 2]] as V3[]) put(make(i++), x + span(-1.5, 1.5), z + span(-1.5, 1.5), yaw, 0.06);
+    for (let q = -e; q < e; q += step) for (const [x, z, yaw] of [[q, -e, 0], [q, e, 0], [-e, q, Math.PI / 2], [e, q, Math.PI / 2]] as V3[]) put(make(i++), x + span(-1.5, 1.5), z + span(-1.5, 1.5), yaw, bevel);
   };
 
   const onto = (tag: string, n: number, make: () => Poly[], rim = 0.8): void => {
@@ -214,19 +219,24 @@ export function dress(b: StageBuilder, stage: Stage): void {
   if (stage.id === "saltpan") {
     onto("hull", 5, vent, 0.7);
     for (const [x, z, yaw] of [[-252, -60, 1.3], [250, 90, -1.8]] as V3[]) put(screw(15), x * k, z * k, yaw, 0.08);
-    bounds(19, (i) => (i % 9 === 4 ? lamp(10) : [heap(span(5, 8.5), span(2, 4.2), mark)]));
+    bounds(19, (i) => (i % 9 === 4 ? lamp(10) : [heap(span(5, 8.5), span(2, 4.2), mark, 11)]), 0);
     wire(wide([[-205, 40], [-172, 50], [-128, 62], [-92, 84], [-60, 130], [-30, 212]]), 11);
     wire(wide([[206, -30], [190, 8], [180, 46], [166, 82], [140, 128], [122, 190]]), 11);
     chain(b, stage, [-88, 58], [-30, 40], 1.5);
     chain(b, stage, [196, 24], [120, 62], 1.5);
     chain(b, stage, [-88, -58], [-34, -120], 1.4);
-    near(7, truck, [2.6, 5]);
+    for (const [x, z] of rakedBeds()) if (rnd() < 0.42 && free(x, z, 22)) put(harvest(), x, z, PANS.turn, 0);
+    for (const road of HAUL) for (let i = 9; i + 4 < road.length; i += 13) {
+      const [[x, z], next] = [road[i]!, road[i + 1]!];
+      const yaw = Math.atan2(next[0] - x, next[1] - z);
+      if (free(x, z, 3)) put(truck(), x + Math.cos(yaw) * 1.7, z - Math.sin(yaw) * 1.7, yaw);
+    }
+    near(3, truck, [2.6, 5]);
     near(15, drums, [1.6, 3.5]);
     near(9, spool, [1.8, 4]);
     near(5, () => stairs(4.4), [1.5, 2]);
     near(4, () => anchor(1.3), [5, 9]);
     loose(4, shack, 9, 0.9);
-    loose(7, () => [heap(span(2.2, 4), span(1.2, 2.2), mark), heap(span(1.6, 3), span(1, 1.6), trim).move(span(4, 6), 0, span(-2, 2))], 9);
     loose(3, () => pipes(17), 13);
     loose(4, drums, 6);
   } else if (stage.id === "drydock") {

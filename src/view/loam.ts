@@ -69,15 +69,15 @@ const bump = (d: F1, wide: number): F1 => f1(exp(d.div(wide).mul(d.div(wide)).ne
 const layers: Record<Soil, (at: F2) => F4> = {
   crust(at) {
     const warp = f2(vec2(drift(at, 24, 3, 101), drift(at, 24, 3, 151)));
-    const big = plates(f2(at.add(warp.mul(0.006))), 34, 7);
-    const small = plates(f2(at.add(warp.mul(0.003))), 170, 31);
+    const big = plates(f2(at.add(warp.mul(0.0035))), 112, 7);
+    const small = plates(f2(at.add(warp.mul(0.002))), 300, 31);
     const broad = drift(at, 4, 4, 11).toVar();
     const mid = drift(at, 22, 4, 41).toVar();
     const fine = drift(at, 190, 3, 61);
     const own = mid.mul(0.5).add(0.7);
-    const ridge = bump(f1(big.mul(512 / 34)), 0.7).mul(own);
-    const web = bump(f1(small.mul(512 / 170)), 0.34).mul(smoothstep(-0.25, 0.4, mid));
-    const height = ridge.mul(0.5).add(web.mul(0.14)).add(mid.mul(0.5)).add(fine.mul(0.16));
+    const ridge = bump(f1(big.mul(512 / 112)), 0.36).mul(own);
+    const web = bump(f1(small.mul(512 / 300)), 0.24).mul(smoothstep(-0.25, 0.4, mid));
+    const height = ridge.mul(0.26).add(web.mul(0.07)).add(mid.mul(0.5)).add(fine.mul(0.13));
     const tone = broad.mul(0.62).add(mid.mul(0.24)).add(fine.mul(0.12)).add(0.5).add(ridge.mul(0.2)).add(web.mul(0.08));
     const pool = drift(at, 3, 4, 77, 0.42).mul(0.5).add(0.5).add(mid.mul(0.03));
     return vec4(height, tone, pool, ridge) as unknown as F4;

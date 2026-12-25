@@ -3,22 +3,24 @@ import { type Slab, block, buffersOf, slab } from "../mech/slab.ts";
 import type { Stage } from "../sim/stage.ts";
 import { type Span, share } from "./glass.ts";
 import { GRAIN, type Lots, divide, join, lean, thin } from "./plots.ts";
-import { buildGround, buildStage } from "./stagebuild.ts";
+import { survey } from "./site.ts";
+import { buildGround, buildStage, huesOf } from "./stagebuild.ts";
 
 interface Of<T> {
   shape: T;
   ground: T;
 }
-interface Spans {
+interface Plain {
   hosts: Span[];
   plots: Lots;
+  site: Uint8Array;
 }
-export type Rock = Of<BufferGeometry> & Spans & { near: BufferGeometry };
-export type Slabs = Of<Slab> & Spans;
+export type Rock = Of<BufferGeometry> & Plain & { near: BufferGeometry };
+export type Slabs = Of<Slab> & Plain;
 
 const HORIZON = 900;
 
-const stand = (rock: Of<BufferGeometry> & Spans): Rock => ({ ...rock, near: share(rock.shape, 0, rock.plots.near.reduce((n, p) => n + p.count, 0)) });
+const stand = (rock: Of<BufferGeometry> & Plain): Rock => ({ ...rock, near: share(rock.shape, 0, rock.plots.near.reduce((n, p) => n + p.count, 0)) });
 
 export function cut(stage: Stage): Rock {
   const { near, far, hosts } = buildStage(stage);
@@ -28,11 +30,11 @@ export function cut(stage: Stage): Rock {
   const { shape, starts } = join([near, low.shape, horizon.shape].map(lean));
   const [, second, third] = starts as [number, number, number];
   const after = (plots: Span[], n: number): Span[] => plots.map((p) => ({ ...p, start: p.start + n }));
-  return stand({ shape, ground: buildGround(stage), hosts: inner.hosts, plots: { near: inner.plots, low: after(low.plots, second), far: after(horizon.plots, third) } });
+  return stand({ shape, ground: buildGround(stage), hosts: inner.hosts, plots: { near: inner.plots, low: after(low.plots, second), far: after(horizon.plots, third) }, site: survey(stage, huesOf(stage)) });
 }
 
-export const pack = ({ shape, ground, hosts, plots }: Rock): Slabs => ({ shape: slab(shape), ground: slab(ground), hosts, plots });
+export const pack = ({ shape, ground, hosts, plots, site }: Rock): Slabs => ({ shape: slab(shape), ground: slab(ground), hosts, plots, site });
 
-export const unpack = ({ shape, ground, hosts, plots }: Slabs): Rock => stand({ shape: block(shape), ground: block(ground), hosts, plots });
+export const unpack = ({ shape, ground, hosts, plots, site }: Slabs): Rock => stand({ shape: block(shape), ground: block(ground), hosts, plots, site });
 
-export const buffers = (s: Slabs): ArrayBuffer[] => buffersOf([s.shape, s.ground]);
+export const buffers = (s: Slabs): ArrayBuffer[] => [...buffersOf([s.shape, s.ground]), s.site.buffer as ArrayBuffer];

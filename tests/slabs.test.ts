@@ -21,6 +21,7 @@ test("別の処理から受け取ったステージの形は、その場で組�
     expect(got[k].boundingSphere!.radius).toBe(radius);
   }
   expect([got.hosts, got.plots]).toEqual([want.hosts, want.plots]);
+  expect(Buffer.compare(got.site, want.site)).toBe(0);
 }, 30000);
 
 test("地面の高さの計算で、起動と出撃を待たせない", () => {
