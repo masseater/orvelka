@@ -1,9 +1,3 @@
-.home .own {
-  --side: var(--own);
-}
-.home .foe {
-  --side: var(--foe);
-}
 .home .wall {
   position: absolute;
   inset: 0 auto 0 -4rem;
@@ -24,7 +18,7 @@
   top: 1.7rem;
   width: 9.6rem;
   display: grid;
-  grid-template: 4.3rem 2.26rem 0.78rem / repeat(3, 1fr);
+  grid-template: 4.3rem 2.26rem 0.78rem / repeat(4, 1fr);
   gap: 0.22rem;
   transform-origin: 0 100%;
 }
@@ -43,32 +37,26 @@
 .home nav {
   grid-column: 1 / -1;
 }
-.home .versus .cut {
-  inset: 0 50% 1.12rem 0;
+.home .side {
+  position: absolute;
+  inset: 0 calc(50% + 0.04rem) 1.12rem 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.05rem;
+}
+.home .side.foe {
+  inset: 0 0 1.12rem calc(50% + 0.04rem);
+}
+.home .side .cut {
+  --stature: 8.6rem;
+  --eyes: 1.2rem;
+  position: relative;
   background: color-mix(in srgb, var(--side) 62%, var(--ink));
 }
-.home .versus .cut.foe {
-  inset: 0 0 1.12rem 50%;
-}
-.home .versus .cut > * {
-  left: 40%;
-  bottom: -0.62rem;
-  width: 6rem;
-}
-.home .versus .n2 > :first-child {
-  z-index: 1;
-  left: 34%;
-}
-.home .versus .n2 > :last-child {
-  left: 74%;
-  bottom: -0.42rem;
-  width: 5.4rem;
-}
-.home .versus .foe.n2 > :first-child {
-  left: 62%;
-}
-.home .versus .foe.n2 > :last-child {
-  left: 26%;
+.home .side .cut:only-child {
+  --stature: 9.8rem;
+  --eyes: 1.36rem;
 }
 .home .versus .any {
   bottom: 0;
@@ -82,13 +70,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 0.22rem 0 0.26rem;
+  padding: 0 0.2rem 0 0.22rem;
   background: var(--ink);
-  font-size: 0.32rem;
+  font-size: 0.27rem;
+  white-space: nowrap;
 }
-.home footer i {
-  color: color-mix(in srgb, var(--salt) 64%, transparent);
+.home .door footer i {
   font-size: 0.36rem;
+  color: color-mix(in srgb, var(--salt) 64%, transparent);
 }
 .home .versus footer {
   height: 1.12rem;
@@ -96,12 +85,6 @@
   gap: 0.44rem;
   padding: 0 0.3rem 0 0.44rem;
   font-size: 0.7rem;
-}
-.home .versus footer .fig {
-  font-size: 0.9rem;
-}
-.home .versus footer b {
-  transform: none;
 }
 .home .versus ol {
   display: flex;
@@ -121,21 +104,23 @@
 .home .cut {
   overflow: hidden;
 }
+.home .door .cut {
+  bottom: 0.62rem;
+}
 .home .door img {
-  bottom: -0.1rem;
-  width: 4.3rem;
+  bottom: -0.52rem;
+  width: 3.1rem;
 }
 .home nav {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.14rem;
+  grid-template-columns: subgrid;
 }
-.home nav b {
+.home nav span {
   display: grid;
   align-items: center;
-  padding-left: 0.28rem;
+  padding-left: 0.22rem;
   background: color-mix(in srgb, var(--salt) 15%, transparent);
-  font-size: 0.28rem;
+  font-size: 0.27rem;
 }
 .home [aria-selected="true"] {
   z-index: 2;
@@ -146,7 +131,7 @@
   background: var(--gold);
   color: var(--ink);
 }
-.home [aria-selected="true"] footer i {
+.home .door[aria-selected="true"] footer i {
   color: var(--ink);
 }
 .home .versus[aria-selected="true"] li.on {
@@ -198,8 +183,22 @@
   color: var(--gold);
 }
 @media (max-aspect-ratio: 1/1) {
+  .home {
+    --low: calc(100vh - 10.2rem);
+  }
+  .home .wall {
+    inset: var(--low) -4rem 0;
+    width: auto;
+  }
+  .home h1 {
+    top: calc(var(--low) + 0.44rem);
+  }
   .home .doors {
     top: auto;
-    bottom: 1.6rem;
+    bottom: 0.66rem;
+  }
+  .home .plate {
+    top: calc(var(--low) - 0.98rem);
+    bottom: auto;
   }
 }

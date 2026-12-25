@@ -1,9 +1,9 @@
-import { DEVICES, DEVICE_NAME } from "#/controls/index.ts";
+import { DEVICES, DEVICE_NAME, isPad, type Intent } from "#/controls/index.ts";
 import { tintOf, viewOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
-import { JET, RELOAD, SIGNS, lettered, strokesSvg } from "#/lettering/index.ts";
 import { COSTS, ROSTER } from "#/mech/index.ts";
 import type { KeyOf, Page, Row } from "#/menu/index.ts";
+import { kindOf } from "#/names.ts";
 import { ANY } from "#/net/index.ts";
 import {
   COURSES,
@@ -20,7 +20,15 @@ import { BOT, words } from "#/words.ts";
 import { UNRECORDED, keyOf, type App } from "./app.ts";
 import { dossier } from "./dossier.ts";
 import { grounds } from "./grounds.ts";
-import { machineName, portrait, stageName } from "./names.ts";
+import {
+  cameo,
+  labelHtml,
+  machineName,
+  portrait,
+  stageName,
+  strengthHtml,
+  titleHtml,
+} from "./names.ts";
 import "./setup.css";
 
 const SAYS = words(
@@ -29,7 +37,7 @@ const SAYS = words(
       tag: "2 ON 2",
       solo: "1 ON 1",
       pair: "2P",
-      training: "練習",
+      training: "トレーニング",
       course: "コース",
       watch: "観戦",
       endless: "観戦",
@@ -42,6 +50,14 @@ const SAYS = words(
     once: "1戦",
     forever: "連戦",
     unplugged: "未接続",
+    level: "強さ",
+    melee: "格闘",
+    reload: "リロード",
+    speed: "速度",
+    guard: "耐久",
+    shot: "射撃",
+    step: "ステップ",
+    escape: "半覚抜け",
   },
   {
     kind: {
@@ -61,6 +77,14 @@ const SAYS = words(
     once: "ONCE",
     forever: "ENDLESS",
     unplugged: "NOT CONNECTED",
+    level: "LEVEL",
+    melee: "MELEE",
+    reload: "RELOAD",
+    speed: "SPEED",
+    guard: "DEFENSE",
+    shot: "SHOT",
+    step: "STEP",
+    escape: "ESCAPE AT 50%",
   },
 );
 
@@ -132,15 +156,27 @@ function sidesOf(kind: Kind, f: Form, foes: readonly NonNullable<Chair["foe"]>[]
 const BOARD = [...ROSTER, ANY];
 const burstOf = (seat: Seat) => `${seat as Player}Burst` as const;
 const levelOf = (seat: Seat) => `${seat}Level` as const;
-const percent = (n: number): string => `${n < 0 ? "−" : "+"}${Math.round(Math.abs(n) * 100)}%`;
-const BEST = BURSTS.map(
-  ({ melee, reload, speed, guard }, i) =>
-    [
-      strokesSvg("sign", SIGNS.slash) + percent(melee - 1),
-      `${strokesSvg("sign", RELOAD)}×${reload}`,
-      strokesSvg("sign", JET) + percent(speed - 1),
-      strokesSvg("sign", SIGNS.shield) + percent(guard - 1),
-    ][i]!,
+const perk = (what: string, much: string): string =>
+  `<span>${labelHtml(what)}${labelHtml(much)}</span>`;
+const more = (n: number): string => `+${Math.round((n - 1) * 100)}%`;
+const route = (...to: readonly string[]): string =>
+  `<span>${labelHtml(SAYS.shot)}<i class="turn more"></i>${to.map(labelHtml).join(labelHtml("/"))}</span>`;
+const PERKS = BURSTS.map(
+  ({ melee, reload, speed, guard, shotToMelee, shotChain, shotStep, escapeAt }, i) => {
+    const after = [
+      ...(shotToMelee ? [SAYS.melee] : []),
+      ...(shotChain ? [SAYS.shot] : []),
+      ...(shotStep ? [SAYS.step] : []),
+    ];
+    return `${
+      [
+        perk(SAYS.melee, more(melee)),
+        perk(SAYS.reload, `×${reload}`),
+        perk(SAYS.speed, more(speed)),
+        perk(SAYS.guard, more(1 / guard)),
+      ][i]
+    }${after.length ? route(...after) : ""}${escapeAt < 100 ? `<span>${labelHtml(SAYS.escape)}</span>` : ""}`;
+  },
 );
 
 export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -1): Page {
@@ -150,11 +186,6 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
   const leg = { at: from, done: from < 0 ? -1 : (app.save.course[courseId] ?? 0) };
   let kind = asked;
   let active: Seat = "me";
-
-  const depart = (): void =>
-    kind === "endless"
-      ? app.playEndlessly()
-      : launch(app, kind, kind === "course" ? { course: { id: courseId, leg: leg.at } } : {});
 
   return {
     id: "setup",
@@ -172,7 +203,8 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
       );
       const chairs = sides.flat();
       const seats = chairs.filter((c) => !c.foe);
-      if (!seats.some((c) => c.seat === active)) active = seats[0]!.seat;
+      const first = seats[0]!.seat;
+      if (!seats.some((c) => c.seat === active)) active = first;
       const site = aside ? "site" : "stage";
       const missing = seats.find((c) => c.hand && !app.devices.ready(DEVICES[f[c.hand]]!));
       const off =
@@ -184,6 +216,30 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
       const put = (k: keyof Form, v: number): void => {
         f[k] = v;
         app.keep();
+      };
+      const take = (v: number): void => {
+        put(active, v);
+        lots.choose(active, v);
+        if (v !== ANY) app.show(v);
+      };
+      const depart = (): void => {
+        menu.refresh(aside ? "go" : `machine:${f[(active = first)]}`);
+        if (kind === "endless") return app.playEndlessly();
+        launch(app, kind, kind === "course" ? { course: { id: courseId, leg: leg.at } } : {});
+      };
+      const settle = (): void => {
+        const [part, who, n] = (menu.row?.id ?? "").split(":");
+        if (part === "machine") take(Number(who));
+        if (part === "burst") put(burstOf(who as Seat), Number(n));
+        depart();
+      };
+      const heeds = (go: Intent): boolean => {
+        const [own, other] = [true, false].map(
+          (on) => seats.find((c) => c.hand && (c.seat === active) === on)?.hand,
+        );
+        if (!own || !other || go === "start" || menu.row?.id === "go") return true;
+        const [mine, theirs] = [DEVICES[f[own]]!, DEVICES[f[other]]!];
+        return !isPad(theirs) || !app.devices.ready(mine) || app.devices.last() !== theirs;
       };
       const step = (c: Chair, next: number): string => {
         const to = c.steps[next];
@@ -261,9 +317,7 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
         id: `machine:${v}`,
         label: machineName(v),
         act: () => {
-          put(active, v);
-          lots.choose(active, v);
-          if (v !== ANY) app.show(v);
+          take(v);
           pass(
             seats.find((c) => c.seat === active)!,
             null,
@@ -299,6 +353,18 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
             if (byKeys) active = c.seat;
           },
           act: () => sit(c),
+          ...(c.steps.includes("level")
+            ? {
+                more: () => ({
+                  text: SAYS.level,
+                  act: () => {
+                    const k = levelOf(c.seat);
+                    put(k, (f[k] + 1) % CPU.levels.length);
+                    menu.refresh();
+                  },
+                }),
+              }
+            : {}),
         },
         ...c.steps.flatMap((s): Row[] => {
           if (s === "burst")
@@ -349,6 +415,8 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
         id: "go",
         label: aside ? SAYS.start : SAYS.go,
         go: true,
+        ways: { up: `machine:${f[first]}` },
+        focus: () => (active = first),
         act: depart,
         ...(off ? { off } : {}),
       };
@@ -376,10 +444,14 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
           const [part, seat] = (menu.row?.id ?? "").split(":");
           if (part === "burst" || part === "level" || part === "hand")
             return menu.refresh(`machine:${f[seat as Seat]}`);
-          if (part !== "machine" || active === seats[0]!.seat) return menu.pop();
-          menu.refresh(`slot:${active}`);
+          if (part === "machine" && (aside || active !== first))
+            return menu.refresh(`slot:${active}`);
+          if (part === "machine" || aside) return menu.pop();
+          active = first;
+          menu.refresh(`machine:${f[first]}`);
         },
-        start: off ? undefined : depart,
+        start: off ? undefined : settle,
+        heeds,
         enter: () => {
           app.pose("setup");
           app.show(f.me);
@@ -390,7 +462,7 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
           name: "setup",
           solid: true,
           html: () => {
-            const [part, who] = (menu.row?.id ?? "").split(":");
+            const [part, who, nth] = (menu.row?.id ?? "").split(":");
             const shown = (c: Chair): number =>
               c.foe?.machine ?? (part === "machine" && c.seat === active ? Number(who) : f[c.seat]);
             const spot = (v: number): string => {
@@ -400,7 +472,7 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
             const sideOf = (c: Chair): string => (sides[0].includes(c) ? "own" : "foe");
             const chips = seats.map((c, i) => {
               const v = shown(c);
-              const under = seats.slice(0, i).filter((x) => shown(x) === v).length;
+              const under = seats.slice(i + 1).filter((x) => shown(x) === v).length;
               return `<li class="chip ${sideOf(c)}${c.seat === active && part === "machine" ? " live" : ""}" style="${spot(v)};--n:${under}"><b class="fig flat">${c.chip}</b></li>`;
             });
             return `<header class="bar">${headHtml(title, heads, { at: f[site], leg: leg.at, legs: course.legs.length, done: progress, stage: to.stage })}</header>
@@ -417,14 +489,14 @@ export function setup(app: App, asked: Kind, courseId = COURSES[0]!.id, from = -
                     slotHtml(c, k ? "foe" : "own", shown(c), f, app, {
                       column: k * (sides[0].length + 1) + i + 1,
                       live: c.seat === active,
-                      part: c.seat === active ? part! : "",
+                      burst: part === "burst" && who === c.seat ? Number(nth) : -1,
                     }),
                   )
                   .join(""),
               )
               .join(
                 `<b class="versus fig">VS</b>`,
-              )}<div class="go lean" data-id="go"${off ? ' aria-disabled="true"' : ""}><b class="flat">${esc(go.label)}</b></div></div>`;
+              )}<div class="go lean" data-id="go"${off ? ' aria-disabled="true"' : ""}>${labelHtml(go.label)}</div></div>`;
           },
         },
       };
@@ -456,7 +528,7 @@ function headHtml(
           `<li data-pick="${i}" class="${i === o.leg ? "on" : i < o.done ? "won" : i > o.done ? "shut" : ""}"><b class="fig flat">${i + 1}</b></li>`,
       ).join("")}</ol>${view(o.stage)}<i class="turn more"></i></div>`
     : `<div class="site" data-id="stage"><i class="turn less"></i><b>${esc(stageName(o.at))}</b>${view(o.at)}<i class="turn more"></i></div>`;
-  return `<kbd data-on="back" data-key="back"></kbd><h1 class="${lettered(title)}">${esc(title)}</h1>${segment("two", [SAYS.together, SAYS.versus])}${segment("run", [SAYS.once, SAYS.forever])}${site}`;
+  return `${titleHtml(title)}${segment("two", [SAYS.together, SAYS.versus])}${segment("run", [SAYS.once, SAYS.forever])}${site}`;
 }
 
 const tint = (v: number): string => (v === ANY ? "" : `--tint:${tintOf(v)}`);
@@ -470,20 +542,21 @@ function slotHtml(
   v: number,
   f: Form,
   app: App,
-  { column, live, part }: { column: number; live: boolean; part: string },
+  { column, live, burst }: { column: number; live: boolean; burst: number },
 ): string {
   const n = f[burstOf(c.seat)];
   const level = c.foe?.level ?? f[levelOf(c.seat)];
-  const pips =
-    c.foe || c.steps.includes("level")
-      ? `<ol class="pips" data-gauge ${c.foe ? "" : `data-id="level:${c.seat}"`}>${CPU.levels.map((_, i) => `<li${i <= level ? ' class="on"' : ""}></li>`).join("")}</ol>`
+  const pips = c.foe
+    ? strengthHtml(level)
+    : c.steps.includes("level")
+      ? strengthHtml(level, c.seat)
       : "";
   const pad = c.hand
     ? `<div class="pad${app.devices.ready(DEVICES[f[c.hand]]!) ? "" : " off"}" data-id="hand:${c.seat}"><i class="turn less"></i><b class="flat">${esc(DEVICE_NAME[DEVICES[f[c.hand]]!])}</b><i class="turn more"></i></div>`
     : "";
   const foot =
-    part === "burst"
-      ? `<ol class="bursts">${BURSTS.map((b, k) => `<li class="b${k}" data-id="burst:${c.seat}:${k}"><span class="flat"><b>${b.name}</b><i class="fig">${BEST[k]}</i></span></li>`).join("")}</ol>`
-      : `<footer>${v === ANY ? "" : `<span class="flat"><i class="fig">${MACHINES[v]!.cost}</i><b>${esc(machineName(v))}</b></span>`}</footer>${c.steps.includes("burst") ? `<b class="burst b${n}" data-id="burst:${c.seat}:${n}"><span class="flat">${BURSTS[n]!.name}</span></b>` : ""}`;
-  return `<div class="slot lean ${side}${live ? " live" : ""}" ${c.foe ? "" : `data-id="slot:${c.seat}"`} style="--at:${column};${tint(v)}"><span class="cut">${portrait(v, side === "foe")}</span><header><b class="chip"><span class="fig flat">${c.chip}</span></b>${pips}${pad}</header>${foot}</div>`;
+    burst >= 0
+      ? `<div class="bursts"><ol>${BURSTS.map((b, k) => `<li class="b${k}" data-id="burst:${c.seat}:${k}"><b class="flat">${b.name}</b></li>`).join("")}</ol><p>${PERKS[burst]}</p></div>`
+      : `<footer>${v === ANY ? "" : `<p><i class="fig flat">${MACHINES[v]!.cost}</i><small>${labelHtml(kindOf(v))}</small></p><b class="flat">${esc(machineName(v))}</b>`}</footer>${c.steps.includes("burst") ? `<b class="burst b${n}" data-id="burst:${c.seat}:${n}"><span class="flat">${BURSTS[n]!.name}</span></b>` : ""}`;
+  return `<div class="slot lean ${side}${live ? " live" : ""}" ${c.foe ? "" : `data-id="slot:${c.seat}"`} style="--at:${column};${tint(v)}"><span class="cut">${cameo(v, side === "foe")}</span><header><b class="chip"><span class="fig flat">${c.chip}</span></b>${pips}${pad}</header>${foot}</div>`;
 }

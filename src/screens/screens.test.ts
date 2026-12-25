@@ -22,6 +22,7 @@ import {
 } from "#/sortie/index.ts";
 import { Training } from "#/training/index.ts";
 import { CARDS, MACHINES, STAGES } from "#/tuning/index.ts";
+import { techOf } from "#/techniques.ts";
 import type { App, Desk } from "./app.ts";
 import { measured } from "./bench.ts";
 import { commandsHtml } from "./commands.ts";
@@ -522,7 +523,11 @@ describe("変形と形態の案内", () => {
   it("ポーズの右の一覧に、どの機体の技も1つ残らず1度だけ載り、変形する機体にだけ変形が載る", () => {
     for (const [i, m] of MACHINES.entries()) {
       const html = commandsHtml(i, (a) => a);
-      const listed = [...html.matchAll(/<b class="flat">([^<]+)<\/b>/g)].map(([, name]) => name!);
+      const listed = [
+        ...html
+          .replace(/<small>.*?<\/small>/g, "")
+          .matchAll(/<b class="(?:fig )?flat">([^<]+)<\/b>/g),
+      ].map(([, name]) => name!);
       const labels = [...CARDS.values()].filter((c) => c.machine === i).map((c) => c.def.label);
       const shown = (name: string): number => listed.filter((x) => x === name).length;
       const due = (name: string): number => labels.filter((x) => x === name).length;
@@ -670,7 +675,9 @@ describe("試合の結果", () => {
     const { ledger, world } = outcomes[0]!;
     const [worst] = lessonOf(ledger, world, 0).scenes;
     s.menu.to("result", "review");
-    press(s, "ok", "ok");
+    press(s, "ok");
+    expect(s.menu.row!.label).toBe(techOf(CARDS.get(worst!.source)!.def));
+    press(s, "ok");
     const { from, until, slot } = s.bouts.at(-1)!.clip!;
     expect(from).toBeLessThan(worst!.frame);
     expect(until).toBeGreaterThan(worst!.last);
@@ -813,16 +820,51 @@ describe("編成を選ぶ画面", () => {
     expect(s.menu.row!.id).toBe("machine:1");
   });
 
-  it("戻るは、覚醒なら機体へ、ほかの席の機体ならその席へ、自分の機体なら前の画面へ", () => {
+  it("戻るは、覚醒なら機体へ、ほかの席の機体ならその席へ、席や出撃なら自分の機体へ、自分の機体なら前の画面へ", () => {
     const s = opened("tag", four);
     press(s, "ok", "back");
     expect(s.menu.row!.id).toBe("machine:0");
     s.menu.refresh("slot:foeA");
     press(s, "ok", "back");
     expect(s.menu.row!.id).toBe("slot:foeA");
-    s.menu.refresh("slot:me");
-    press(s, "ok", "back");
+    press(s, "back");
+    expect([s.menu.page, s.menu.row!.id]).toEqual(["setup", "machine:0"]);
+    s.menu.refresh("go");
+    press(s, "back");
+    expect([s.menu.page, s.menu.row!.id]).toEqual(["setup", "machine:0"]);
+    press(s, "back");
     expect(s.menu.page).toBe("home");
+  });
+
+  it("開始ボタンは、いま見えている機体と覚醒を決めてから始める", () => {
+    const s = opened("tag", four);
+    press(s, "right", "start");
+    expect(crew(s.bouts[0]!)).toEqual([ROSTER[1], 1, 2, 3]);
+    s.leave("setup");
+    press(s, "ok", "right", "right", "start");
+    expect(s.bouts[1]!.setup.slots[0]).toEqual({ machine: ROSTER[1], burst: 2 });
+  });
+
+  it("ほかの席の機体を選んでいるときに始めても、戻ると自分の機体から選び直せて、編成は変わらない", () => {
+    const s = opened("tag", four);
+    s.menu.refresh("slot:foeA");
+    press(s, "ok", "start");
+    s.leave("setup");
+    expect(s.menu.row!.id).toBe("machine:0");
+    press(s, "start");
+    expect(s.bouts.map(crew)).toEqual([
+      [0, 1, 2, 3],
+      [0, 1, 2, 3],
+    ]);
+  });
+
+  it("CPUの席で詳しく見るボタンを押すと、強さが1つずつ上がり、いちばん上の次は、いちばん下に戻る", () => {
+    const s = opened("tag", { ...four, foeALevel: 4 });
+    s.menu.refresh("slot:foeA");
+    press(s, "more");
+    expect(s.form.foeALevel).toBe(5);
+    press(s, "more");
+    expect([s.form.foeALevel, s.menu.row!.id]).toEqual([0, "slot:foeA"]);
   });
 
   it("二人なら、1Pの機体、覚醒、操作の次に、2Pが同じ順で決める", () => {
@@ -835,6 +877,34 @@ describe("編成を選ぶ画面", () => {
     expect(s.menu.row!.id).toBe("hand:mate");
     press(s, "ok");
     expect(s.menu.row!.id).toBe("go");
+  });
+
+  it("二人がそれぞれのパッドで選ぶとき、ひとりが決めているあいだ、もうひとりの操作は効かない。始めるのはどちらでもできる", () => {
+    const s = opened("pair", { ...four, devA: 2, devB: 3 });
+    const touch = (index: number): void =>
+      [true, false].forEach((pressed) => {
+        s.pads[index] = {
+          ...PAD,
+          index,
+          buttons: PAD.buttons.map((b, k) => (k === 5 && pressed ? { pressed, value: 1 } : b)),
+        };
+        s.tick([]);
+      });
+    touch(0);
+    touch(1);
+    press(s, "right", "ok");
+    expect(s.menu.row!.id).toBe("machine:0");
+    touch(0);
+    press(s, "right", "ok", "ok", "ok");
+    expect([s.form.me, s.menu.row!.id]).toEqual([ROSTER[1], "machine:1"]);
+    press(s, "right", "ok");
+    expect([s.form.mate, s.menu.row!.id]).toEqual([1, "machine:1"]);
+    touch(1);
+    press(s, "ok", "ok");
+    expect(s.menu.row!.id).toBe("hand:mate");
+    touch(0);
+    press(s, "start");
+    expect(crew(s.bouts[0]!)).toEqual([ROSTER[1], 1, 2, 3]);
   });
 
   it("対戦では、1Pと2Pが別の組に分かれる", () => {

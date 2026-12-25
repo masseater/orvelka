@@ -1,5 +1,5 @@
 import { esc } from "#/html.ts";
-import { icon, lettered } from "#/lettering/index.ts";
+import { icon } from "#/lettering/index.ts";
 import type { Page, Row } from "#/menu/index.ts";
 import { EVERY, type MatchConfig } from "#/sortie/index.ts";
 import { DRILLS, HOW, type Beat } from "#/training/index.ts";
@@ -7,22 +7,19 @@ import type { BurstId } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import { keyOf, type App } from "./app.ts";
 import { closing } from "./closing.ts";
-import { portrait } from "./names.ts";
-import { setup } from "./setup.ts";
+import { titleHtml } from "./names.ts";
 import { stickHtml } from "./stick.ts";
 import "./drills.css";
 
 const SAYS = words(
   {
-    title: "練習",
-    free: "自由に練習",
+    title: "レッスン",
     list: "一覧へ",
     next: "次へ",
     again: "もう一度",
   },
   {
-    title: "TRAINING",
-    free: "Free training",
+    title: "LESSONS",
     list: "List",
     next: "Next",
     again: "Again",
@@ -62,30 +59,19 @@ export const drills = (app: App): Page => ({
   id: "drills",
   make: () => {
     const { lessons } = app.save;
-    const rows: Row[] = [
-      {
-        id: "free",
-        label: SAYS.free,
-        act: () => app.menu.open(setup(app, "training")),
-        focus: () => app.show(app.form.me),
-      },
-      ...DRILLS.map((d): Row => ({
+    return {
+      title: SAYS.title,
+      rows: DRILLS.map((d) => ({
         id: d.id,
         label: d.name,
         act: () => app.play(practice(d.id)),
         focus: () => app.show(d.slots[0]!),
       })),
-    ];
-    return {
-      title: SAYS.title,
-      rows,
-      first: "free",
-      lines: () => [
-        ["free"],
-        ...Array.from({ length: DEEP }, (_, i) =>
+      first: nextDrill(app),
+      lines: () =>
+        Array.from({ length: DEEP }, (_, i) =>
           DRILLS.filter((_d, k) => k % DEEP === i).map((d) => d.id),
         ),
-      ],
       enter: () => {
         app.pose("home");
         app.stand(practice(DRILLS[0]!.id).setup.stage);
@@ -96,7 +82,6 @@ export const drills = (app: App): Page => ({
         html: () => {
           const at = DRILLS.find((d) => d.id === app.menu.row?.id);
           return `<div class="slope lean"><i class="wall" data-edge></i>
-<div class="free" data-id="free"><span class="cut">${portrait(app.form.me, false)}</span><b class="flat">${SAYS.free}</b></div>
 <ul style="--deep:${DEEP}">${DRILLS.map(
             (d) =>
               `<li data-id="${d.id}"><b class="flat">${esc(d.name)}</b>${lessons[d.id] ? icon("done") : ""}</li>`,
@@ -104,7 +89,7 @@ export const drills = (app: App): Page => ({
             at
               ? `<ol data-now="${at.id}">${at.goal.map((b) => beatHtml(keyOf(app), b)).join("")}</ol>`
               : ""
-          }</div><kbd data-on="back" data-key="back"></kbd><h1 class="${lettered(SAYS.title)}">${SAYS.title}</h1><p class="fig score">${DRILLS.filter((d) => lessons[d.id]).length}/${DRILLS.length}</p>`;
+          }</div>${titleHtml(SAYS.title)}<p class="fig score">${DRILLS.filter((d) => lessons[d.id]).length}/${DRILLS.length}</p>`;
         },
       },
     };

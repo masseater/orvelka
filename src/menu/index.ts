@@ -26,4 +26,4 @@ export {
   type KeyOf,
   type Press,
 } from "./panels.ts";
-export { Sheet } from "./sheet.ts";
+export { Sheet, type Clear } from "./sheet.ts";

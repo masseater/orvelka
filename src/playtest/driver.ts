@@ -132,8 +132,7 @@ export async function open(
   };
   const muster = async (kind: Exclude<Kind, "course">) => {
     if (kind === "training") {
-      await choose("practice");
-      await choose("free");
+      await choose("training");
     } else if (kind === "watch" || kind === "endless") {
       await choose("watch");
       if (kind === "endless") {

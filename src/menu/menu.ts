@@ -1,4 +1,4 @@
-import type { Cue, Way } from "#/controls/index.ts";
+import type { Cue, Intent, Way } from "#/controls/index.ts";
 
 export type Tone = "move" | "ok" | "back" | "go" | "no" | "join" | "ready" | "lost";
 
@@ -88,6 +88,7 @@ export interface Spec {
   back?: (() => void) | null;
   backLabel?: string;
   start?: () => void;
+  heeds?: (go: Intent) => boolean;
   asking?: () => string | null;
   live?: () => string;
   enter?: () => void;
@@ -275,6 +276,10 @@ export class Menu {
     }
     for (const c of cues) {
       if (!this.spec || now < this.deaf) return;
+      if (this.spec.heeds?.(c.go) === false) {
+        if (!c.again) this.blip("no");
+        continue;
+      }
       const was = this.loads;
       this.obey(c);
       if (this.loads !== was) return;

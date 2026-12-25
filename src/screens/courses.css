@@ -1,43 +1,48 @@
 .courses .cut > :nth-child(2) {
+  --axis: 32%;
+  --eyes: 38%;
+  --stature: 8.6rem;
   z-index: 1;
-  left: 38%;
-  bottom: -2.7rem;
-  width: 8rem;
 }
 .courses .cut > :nth-child(3) {
-  left: 76%;
-  bottom: -1.2rem;
-  width: 6.6rem;
+  --axis: 76%;
+  --eyes: 19%;
+  --stature: 8rem;
 }
 .courses footer {
+  --pad: 0.3rem;
   position: absolute;
   inset: auto 0 0;
   display: grid;
   gap: 0.2rem;
-  padding: 0.24rem 0.3rem 0.4rem;
+  padding: 0.24rem 0.3rem 0.4rem var(--pad);
   background: var(--ink);
   font-size: 0.56rem;
 }
 .courses li:first-child footer {
-  padding-left: calc(100vh * var(--lean) + 0.44rem);
+  --pad: calc(100vh * var(--lean) + 0.44rem);
 }
-.courses footer b {
+.courses footer > b {
   justify-self: start;
 }
-.courses .pips {
-  position: static;
+.courses header {
+  position: absolute;
+  left: calc(var(--pad) - 0.3rem);
+  bottom: 100%;
+  display: flex;
+  align-items: end;
+  font-size: 0.42rem;
+}
+.courses .steps {
   display: flex;
   gap: 0.07rem;
-  transform: none;
 }
-.courses .pips li {
-  flex: none;
+.courses .steps li {
   width: 0.22rem;
   height: 0.3rem;
-  background: color-mix(in srgb, var(--salt) 24%, transparent);
-  animation: none;
+  background: color-mix(in srgb, var(--salt) 38%, transparent);
 }
-.courses .pips .on {
+.courses .steps .on {
   background: var(--salt);
 }
 @media (1/1 < aspect-ratio <= 3/2) {
@@ -47,14 +52,12 @@
 }
 @media (max-aspect-ratio: 1/1) {
   .courses .cut > :nth-child(2) {
-    left: 58%;
-    bottom: -3.2rem;
-    width: 6.4rem;
+    --axis: 60%;
+    --eyes: 1.5rem;
   }
   .courses .cut > :nth-child(3) {
-    left: 82%;
-    bottom: -2.2rem;
-    width: 5.4rem;
+    --axis: 84%;
+    --eyes: 1.2rem;
   }
   .courses footer {
     right: 54%;
@@ -64,9 +67,9 @@
   background: var(--gold);
   color: var(--ink);
 }
-.courses [aria-selected="true"] .pips li {
-  background: color-mix(in srgb, var(--ink) 26%, transparent);
+.courses [aria-selected="true"] .steps li {
+  background: color-mix(in srgb, var(--ink) 50%, transparent);
 }
-.courses [aria-selected="true"] .pips .on {
+.courses [aria-selected="true"] .steps .on {
   background: var(--ink);
 }

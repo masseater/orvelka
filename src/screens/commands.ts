@@ -1,7 +1,7 @@
 import type { Action } from "#/controls/index.ts";
 import { tintOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
-import { lettered, signSvg } from "#/lettering/index.ts";
+import { signSvg } from "#/lettering/index.ts";
 import { craftOf, formOf, nameOf } from "#/names.ts";
 import { techOf } from "#/techniques.ts";
 import {
@@ -17,7 +17,7 @@ import {
   type MoveKey,
 } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
-import { portrait } from "./names.ts";
+import { labelHtml, portrait } from "./names.ts";
 import { stickSvg } from "./stick.ts";
 import "./commands.css";
 
@@ -51,9 +51,6 @@ interface Group {
   lines: string[];
 }
 
-const plain = (s: string): string =>
-  `<b class="${lettered(s) === "fig" ? "fig flat" : "flat"}">${esc(s)}</b>`;
-
 const spanOf = (groups: readonly Group[]): number =>
   groups.reduce((n, { lines }) => n + lines.length, 0);
 
@@ -67,8 +64,8 @@ export function commandsHtml(machine: number, capOf: CapOf): string {
     shown.add(d.id);
     const name = techOf(d);
     const ammo = "ammo" in d && d.ammo ? `<i class="fig flat">${d.ammo.max}</i>` : "";
-    const when = name.includes(form) ? "" : `<small>${plain(form)}</small>`;
-    return [`<li><span>${way}${press}</span>${signSvg(d)}${plain(name)}${when}${ammo}</li>`];
+    const when = name.includes(form) ? "" : `<small>${labelHtml(form)}</small>`;
+    return [`<li><span>${way}${press}</span>${signSvg(d)}${labelHtml(name)}${when}${ammo}</li>`];
   };
   const after = (from: MoveKey, mode: number): string[] =>
     forksOf(machine, from)
@@ -114,7 +111,7 @@ export function commandsHtml(machine: number, capOf: CapOf): string {
           key: "jump",
           held: true,
           lines: [
-            `<li><span></span><i class="sign"></i>${plain(craftOf(machine))}</li>`,
+            `<li><span></span><i class="sign"></i>${labelHtml(craftOf(machine))}</li>`,
             ...BUTTONS.flatMap((b) => {
               const d = morph.arms[b];
               return d ? line(NEXT, d, "", cap(KEY[b])) : [];

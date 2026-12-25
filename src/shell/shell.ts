@@ -67,7 +67,7 @@ import { Showroom, type Vantage } from "./showroom.ts";
 import { ScreenWakeLock } from "./wakelock.ts";
 
 const POSE: Record<Pose, Vantage> = {
-  title: { shift: 0.335, near: 66, rise: 0 },
+  title: { shift: 0.26, near: 42, rise: -0.06 },
   home: { shift: 0.21, near: 62, rise: 0 },
   setup: { shift: 0.04, near: 68, rise: 0.085 },
   room: { shift: 0.1, near: 74, rise: 0.085 },
@@ -916,7 +916,7 @@ export class Shell implements App {
       if (m.ended) this.finish(m);
     } else if (m) m.idle(now, mute || solid);
     else if (this.room && !mute && !solid) {
-      this.room.edge = this.sheet.edge;
+      this.room.clear = this.sheet.room;
       this.room.frame(now);
     }
   }

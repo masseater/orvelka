@@ -12,11 +12,18 @@ function put(el: Element, html: string): boolean {
   return true;
 }
 
-function reachOf(el: HTMLElement, root: Element): number {
-  let x = el.offsetWidth;
-  for (let e: Element | null = el; e instanceof HTMLElement && e !== root; e = e.offsetParent)
-    x += e.offsetLeft;
-  return x;
+export interface Clear {
+  left: number;
+  bottom: number;
+}
+
+function clearOf(el: HTMLElement, root: HTMLElement): Clear {
+  let [right, top] = [el.offsetWidth, 0];
+  for (let e: Element | null = el; e instanceof HTMLElement && e !== root; e = e.offsetParent) {
+    right += e.offsetLeft;
+    top += e.offsetTop;
+  }
+  return top > 0 ? { left: 0, bottom: top } : { left: right, bottom: root.offsetHeight };
 }
 
 const over = (box: HTMLElement): boolean => box.scrollHeight > box.clientHeight + 1;
@@ -106,7 +113,7 @@ export class Sheet {
   private drag = -1;
   private composing = false;
   private struck = 0;
-  edge = 0;
+  room: Clear | null = null;
 
   constructor(root: HTMLElement, menu: Menu, prompt: () => Prompt) {
     this.root = root;
@@ -392,11 +399,11 @@ export class Sheet {
 
   private span(): void {
     const wall = this.menu.spec?.view && this.board.querySelector<HTMLElement>("[data-edge]");
-    this.edge = wall
-      ? reachOf(wall, this.board)
+    this.room = wall
+      ? clearOf(wall, this.board)
       : this.menu.spec?.kind === "wide"
-        ? this.el.offsetWidth * 0.96
-        : 0;
+        ? { left: this.el.offsetWidth * 0.96, bottom: innerHeight }
+        : null;
   }
 
   private clear(): void {

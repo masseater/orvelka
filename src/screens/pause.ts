@@ -1,7 +1,7 @@
 import type { Action, DeviceId } from "#/controls/index.ts";
 import { tintOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
-import { icon, lettered, type Icon } from "#/lettering/index.ts";
+import { icon, type Icon } from "#/lettering/index.ts";
 import { listHtml, type Page, type Row } from "#/menu/index.ts";
 import { scoresHtml } from "#/records/index.ts";
 import type { MatchConfig } from "#/sortie/index.ts";
@@ -29,7 +29,7 @@ const SAYS = words(
   {
     pause: "ポーズ",
     menu: "メニュー",
-    training: "練習",
+    training: "トレーニング",
     resume: "続ける",
     moves: "技を見る",
     record: "記録する",
@@ -251,7 +251,7 @@ export function pause(app: App, m: Bout, why = ""): Page {
                 : seen
                   ? commandsHtml(seen.machine, seen.cap)
                   : "";
-            return `${live ? "" : '<i class="stopped"></i>'}<kbd data-on="back" data-key="back"></kbd><div class="ways"><h1 class="${lettered(title)}">${title}</h1>${note ? `<p class="told">${icon(note[0])}<span>${esc(note[1])}</span></p>` : ""}${listHtml(go, menu)}</div>${side}`;
+            return `${live ? "" : '<i class="stopped"></i>'}<kbd data-on="back" data-key="back"></kbd><div class="ways"><h1 class="big">${title}</h1>${note ? `<p class="told">${icon(note[0])}<span>${esc(note[1])}</span></p>` : ""}${listHtml(go, menu)}</div>${side}`;
           },
         },
       };

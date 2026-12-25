@@ -29,37 +29,18 @@
   font-size: 0.5rem;
   text-align: right;
 }
-.practice :is(.free, ul, ol) {
+.practice :is(ul, ol) {
   position: absolute;
   width: 100%;
   animation: from-left var(--enter) var(--glide) backwards;
 }
-.practice .free {
-  top: 1.4rem;
-  height: 1.3rem;
-  background: var(--ink);
-}
-.practice .free .cut {
-  inset: 0 0 0 50%;
-  overflow: hidden;
-}
-.practice .free img {
-  bottom: -1.6rem;
-  width: 4.6rem;
-}
-.practice .free > b {
-  position: absolute;
-  left: 0.4rem;
-  bottom: 0.3rem;
-  font-size: 0.42rem;
-}
 .practice ul {
-  top: 2.84rem;
+  top: 1.4rem;
   display: grid;
-  grid-template-rows: repeat(var(--deep), 0.6rem);
+  grid-template-rows: repeat(var(--deep), 0.74rem);
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
-  gap: 0.09rem 0.14rem;
+  gap: 0.11rem 0.14rem;
 }
 .practice li {
   display: flex;
@@ -69,12 +50,12 @@
   justify-content: space-between;
   padding: 0 0.24rem;
   background: var(--ink);
-  font-size: max(9.5px, 0.26rem);
+  font-size: max(9.5px, 0.28rem);
 }
 .practice ul .icon {
   color: var(--volley);
 }
-.practice :is(.free, ul > li)[aria-selected="true"] {
+.practice ul > [aria-selected="true"] {
   background: var(--gold);
   color: var(--ink);
 }
@@ -128,6 +109,27 @@
   height: 0.18rem;
   margin-left: -0.12rem;
   background: var(--salt);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .practice {
+    --low: calc(100vh - 10.8rem);
+  }
+  .practice .slope {
+    top: var(--low);
+  }
+  .practice .wall {
+    right: -9rem;
+  }
+  .practice > kbd {
+    top: calc(var(--low) + 0.62rem);
+  }
+  .practice h1 {
+    top: calc(var(--low) + 0.5rem);
+  }
+  .practice .score {
+    top: calc(var(--low) + 0.7rem);
+  }
 }
 
 .drilled .wall {

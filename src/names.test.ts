@@ -20,11 +20,17 @@ describe("英語の名前", () => {
       ...STAGES.map((_, i) => names.placeOf(i)),
       ...MACHINES.flatMap((m, i) => [
         names.nameOf(i),
+        names.kindOf(i),
         names.craftOf(i),
         ...m.modes.map((_q, k) => names.formOf(i, k)),
       ]),
     ];
     expect(told.filter((s) => JAPANESE.test(s))).toEqual([]);
+  });
+
+  test("機体の型は、日本語で違う呼び名なら、英語でも違う呼び名になる", () => {
+    const pairs = new Set(MACHINES.map((m, i) => `${m.kind} ${names.kindOf(i)}`));
+    expect(new Set(MACHINES.map((_, i) => names.kindOf(i))).size).toBe(pairs.size);
   });
 
   test("形を2つ以上持つ機体は形ごとに、変形する機体は変形後の姿に、名前がある", () => {

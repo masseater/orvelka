@@ -284,6 +284,15 @@ describe("パッド", () => {
     expect(d.prompt()).toMatchObject({ kind: "keys", ok: "Enter" });
   });
 
+  it("射撃に割り当てたボタンでも決定できる。戻る、詳しく見る、始めるに使うボタンの意味は変わらない", () => {
+    desk.plug(0);
+    expect(push(0, 2)).toEqual(["ok"]);
+    d.bindings.pad0.shot = "b7";
+    expect([push(0, 2), push(0, 7)]).toEqual([[], ["ok"]]);
+    d.bindings.pad0.shot = "b1";
+    expect([push(0, 7), push(0, 1)]).toEqual([[], ["back"]]);
+  });
+
   it("スティックのふらつきで二重に動かず、斜めでは向きを変えない", () => {
     const p = desk.plug(0);
     p.axes[1] = 0.7;

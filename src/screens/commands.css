@@ -80,9 +80,6 @@
 .commands ul > li > b {
   margin-right: auto;
 }
-.commands ul b.fig {
-  font-size: max(11.5px, 0.34rem);
-}
 .commands ul span {
   position: absolute;
   right: calc(100% + 0.08rem);
@@ -107,9 +104,6 @@
   display: flex;
   color: color-mix(in srgb, var(--salt) 62%, var(--ink));
   font-size: max(9px, 0.2rem);
-}
-.commands small b.fig {
-  font-size: max(10px, 0.26rem);
 }
 .commands ul i.fig {
   min-width: 0.4rem;

@@ -23,8 +23,8 @@
   --dim: color-mix(in srgb, var(--salt) 72%, var(--ink));
   --line: color-mix(in srgb, var(--salt) 14%, transparent);
   --body:
-    "M PLUS 1 Variable", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI",
-    "Noto Sans JP", sans-serif;
+    "Orvelka Latin", "M PLUS 1 Variable", "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+    "Yu Gothic UI", "Noto Sans JP", sans-serif;
   --figure: "Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif;
 }
 @media (max-height: 760px) {

@@ -1986,7 +1986,7 @@ for (const size of SIZES)
     await walk("コースの編成");
     await home();
     await t.choose("practice");
-    await walk("練習");
+    await walk("レッスン");
     await home();
     for (const page of ["replays", "guide", "online"]) {
       await t.choose(page);
