@@ -41,7 +41,6 @@ jobs:
       - run: perl -e 'alarm shift; exec @ARGV' 1200 node bin/weigh/duel.ts now was/dist out
         env:
           CHANNEL: chrome
-      - if: github.event_name == 'workflow_dispatch'
-        run: node bin/weigh/hitch.ts now out plain 1 60
+      - run: perl -e 'alarm shift; exec @ARGV' 420 node bin/weigh/hitch.ts now out plain 2 120
         env:
           CHANNEL: chrome
