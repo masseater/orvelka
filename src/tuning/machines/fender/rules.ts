@@ -130,10 +130,11 @@ export default rules({
   }),
   super: buoy({
     start: 30,
-    total: 104,
+    total: 112,
     dmg: 48,
     n: 12,
-    gap: 5,
+    gap: 4,
+    speed: 4.8,
     home: 2.2,
     radius: 2.8,
     swap: true,

@@ -1,4 +1,5 @@
-import { HEAVY, RAM, both, charge, cut, finish, reveal, wide } from "#/camera/cue-kit.ts";
+import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
+import { HEAVY, RAM, both, charge, cut, finish, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const fender: MachineCues = {
@@ -10,13 +11,22 @@ export const fender: MachineCues = {
     "spmelee.fore": both(charge(), finish({ orbit: 48 })),
     "spmelee.back": wide({ dolly: 1.25 }),
     cs: wide({ dolly: 1.12 }),
-    super: reveal({ dolly: 1.22 }),
     back: both(
       ({ start }) => [
         { from: 0, to: start, ease: 9, orbit: 48, dolly: 0.76, rise: -9, focus: 0.5 },
       ],
       finish({ ease: 6, orbit: 60, dolly: 0.96, fov: 5, rise: -9, roll: 4 }),
     ),
+  },
+  boards: {
+    super: ({ start }) => ({
+      cuts: [
+        stance({ far: [25, 32], high: [5, 4], look: [10.5, 13], rush: 1.8 }),
+        under(start - 6, { far: [31, 26], look: [12, 12.5], fov: [58, 54] }),
+        beyond(lands(74, 4.8, -13), { far: [44, 38] }),
+      ],
+      back: lands(74, 4.8, 13),
+    }),
   },
   bouts: {
     n: { each: cut({ dolly: 0.88 }), last: finish({ dolly: 0.74, rise: -9 }) },

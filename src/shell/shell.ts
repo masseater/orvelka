@@ -273,7 +273,7 @@ export class Shell implements App {
     this.sound.apply();
     this.sound.music.choice = s.tune;
     this.devices.force = s.rumble;
-    for (const v of this.match?.view.viewers ?? []) v.follow.shake = s.shake;
+    for (const v of this.match?.view.viewers ?? []) v.follow.adopt(s);
   }
 
   sample(): void {

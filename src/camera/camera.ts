@@ -11,6 +11,7 @@ import {
   segmentHit,
   stageOf,
   surfaceAt,
+  usesSuper,
   type Fighter,
 } from "#/sim/index.ts";
 import { SYSTEM, charges, type Stage } from "#/tuning/index.ts";
@@ -193,6 +194,11 @@ export function cueOf(f: Fighter): CameraCue | null {
   );
 }
 
+const plainCue = (f: Fighter): CameraCue | null => {
+  const cue = cueOf(f);
+  return cue && usesSuper(f) && !cue.hit && !cue.duet ? null : cue;
+};
+
 const widening = (f: Fighter): number => {
   if (f.meleeKey) return f.meleePhase === 0 ? 3.5 : 0;
   if (f.state === ST.step || f.state === ST.knock) return 0;
@@ -245,7 +251,8 @@ export class Follow {
   private v = new Vector3();
   private look = new Vector3();
   private seat = new Vector3();
-  shake = 1;
+  private shake = 1;
+  superCam = true;
   crest = 19;
   deck = 19;
   lay = 0;
@@ -257,6 +264,7 @@ export class Follow {
     shakes: Shake[],
     forced?: CameraCue | null,
     holder?: Fighter,
+    ear: { x: number; y: number; z: number } = f,
   ): void {
     const turn = this.swing(this.cur.near, this.dial) - this.swing(this.prev.near, this.past);
     this.prev = { ...this.cur };
@@ -336,7 +344,7 @@ export class Follow {
     c.vz += (f.vz - c.vz) * ebb;
     c.wx += (f.vx - c.wx) * 0.09;
     c.wz += (f.vz - c.wz) * 0.09;
-    this.steer(stage, f, t, forced === undefined ? cueOf(f) : forced);
+    this.steer(stage, f, t, forced === undefined ? (this.superCam ? cueOf : plainCue)(f) : forced);
     this.pair(stage, f, t);
     const room =
       this.dial.hang > 0.01
@@ -354,7 +362,7 @@ export class Follow {
       );
     c.reach += (reach - c.reach) * (reach < c.reach ? 0.45 : 0.06);
     this.follow(f);
-    this.rattle(shakes, f, f.slot);
+    this.rattle(shakes, ear, f.slot);
   }
 
   private follow(f: Fighter): void {
@@ -406,6 +414,11 @@ export class Follow {
     this.trauma *= 0.87;
     this.push.multiplyScalar(0.76);
     this.clock++;
+  }
+
+  adopt({ shake, superCam }: { shake: number; superCam: boolean }): void {
+    this.shake = shake;
+    this.superCam = superCam;
   }
 
   reset(): void {

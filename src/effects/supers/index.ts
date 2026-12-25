@@ -1,0 +1,99 @@
+import type { Vector3 } from "three/webgpu";
+import type { Actor } from "#/motion/index.ts";
+import { bySlot, type SimEvent, type World } from "#/sim/index.ts";
+import { Fender } from "./fender.ts";
+import type { Backstage, Round, Scene, Showpiece } from "./showpiece.ts";
+
+const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiece>> = {
+  fender: Fender,
+};
+
+interface Act {
+  slot: number;
+  piece: Showpiece;
+  rounds: Round[];
+  sent: number;
+}
+
+export class Supers {
+  private readonly backstage: Backstage;
+  private readonly acts: Act[] = [];
+
+  constructor(backstage: Backstage, actors: readonly Actor[]) {
+    this.backstage = backstage;
+    for (const { slot, rig } of actors) {
+      const Cast = CASTS[rig.model.id];
+      if (Cast)
+        this.acts.push({
+          slot,
+          piece: new Cast(backstage, `${rig.model.id}.super`),
+          rounds: [],
+          sent: 0,
+        });
+    }
+  }
+
+  private scene(w: World, actors: readonly Actor[], slot: number): Scene {
+    const f = bySlot(w, slot)!;
+    const foe = bySlot(w, f.moveTarget < 0 ? f.target : f.moveTarget);
+    return {
+      w,
+      f,
+      actor: actors.find((a) => a.slot === slot)!,
+      foe,
+      mark: actors.find((a) => a.slot === foe?.slot),
+    };
+  }
+
+  hear(w: World, e: SimEvent, actors: readonly Actor[]): void {
+    for (const act of this.acts) {
+      const { slot, piece } = act;
+      if (e.t === "super" && e.a === slot) {
+        act.sent = 0;
+        piece.open(this.scene(w, actors, slot));
+      } else if (e.t === "shoot" && e.a === slot && e.s.split("|", 1)[0] === piece.tag)
+        this.fire(w, e, act, actors);
+      else if (e.t === "hit" && e.b === slot && e.s === piece.tag)
+        piece.struck(this.scene(w, actors, slot), e, nearest(act.rounds, e));
+    }
+  }
+
+  private fire(w: World, e: SimEvent, act: Act, actors: readonly Actor[]): void {
+    const { piece } = act;
+    const shot = w.shots.find((s) => s.id === e.b);
+    const flight = shot && this.backstage.volleys.stage(shot.id, piece.takes(shot));
+    if (!flight) return;
+    const s = this.scene(w, actors, act.slot);
+    const spawns = (s.f.action?.id === piece.tag && s.f.action.spawns) || [];
+    const n = spawns.some((q) => q.shot === shot.spec) ? act.sent++ : -1;
+    const round = { n, last: n === spawns.length - 1, look: shot.spec.look, flight };
+    act.rounds.push(round);
+    piece.fired(s, round);
+  }
+
+  tick(w: World, actors: readonly Actor[]): void {
+    for (const act of this.acts) {
+      const s = this.scene(w, actors, act.slot);
+      for (const r of act.rounds) if (!r.flight.live) act.piece.spent(s, r);
+      act.rounds = act.rounds.filter((r) => r.flight.live);
+      act.piece.tick(s);
+    }
+  }
+
+  draw(w: World, actors: readonly Actor[], alpha: number, eye: Vector3): void {
+    for (const { slot, piece } of this.acts) piece.draw(this.scene(w, actors, slot), alpha, eye);
+  }
+
+  clear(): void {
+    for (const act of this.acts) {
+      act.rounds = [];
+      act.piece.clear();
+    }
+  }
+}
+
+const nearest = (rounds: readonly Round[], e: SimEvent): Round | undefined => {
+  const far = ({ flight: { now } }: Round): number =>
+    Math.hypot(now.x - e.x, now.y - e.y, now.z - e.z);
+  return rounds.reduce<Round | undefined>((q, r) => (q && far(q) <= far(r) ? q : r), undefined);
+};

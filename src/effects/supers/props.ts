@@ -1,0 +1,50 @@
+import {
+  InstancedMesh,
+  Matrix4,
+  Vector3,
+  type BufferGeometry,
+  type Group,
+  type Quaternion,
+} from "three/webgpu";
+import { mechMaterial } from "#/motion/index.ts";
+import { HAZY, pierce } from "#/render/index.ts";
+import { MOVES } from "#/stage/index.ts";
+
+export class Props<Name extends string> {
+  private readonly meshes = new Map<string, InstancedMesh>();
+  private readonly m = new Matrix4();
+  private readonly s = new Vector3();
+
+  constructor(group: Group, shapes: Readonly<Record<Name, readonly [BufferGeometry, number]>>) {
+    const { material, uniforms } = mechMaterial(null, 1, true);
+    pierce(material, HAZY);
+    uniforms.dust.value = 0;
+    uniforms.heat.value = 1;
+    for (const [name, [shape, most]] of Object.entries<readonly [BufferGeometry, number]>(shapes)) {
+      const mesh = new InstancedMesh(shape, material, most);
+      mesh.count = 0;
+      mesh.visible = mesh.frustumCulled = false;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.layers.enable(MOVES);
+      group.add(mesh);
+      this.meshes.set(name, mesh);
+    }
+  }
+
+  begin(): void {
+    for (const mesh of this.meshes.values()) mesh.count = 0;
+  }
+
+  put(name: Name, at: Vector3, q: Quaternion, x: number, y = x, z = x): void {
+    const mesh = this.meshes.get(name)!;
+    if (mesh.count >= mesh.instanceMatrix.count) return;
+    mesh.setMatrixAt(mesh.count++, this.m.compose(at, q, this.s.set(x, y, z)));
+  }
+
+  end(): void {
+    for (const mesh of this.meshes.values()) {
+      mesh.visible = mesh.count > 0;
+      if (mesh.visible) mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+}

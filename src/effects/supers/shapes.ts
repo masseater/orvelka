@@ -1,0 +1,103 @@
+import { BufferAttribute, BufferGeometry, Vector3 } from "three/webgpu";
+import type { V } from "#/render/index.ts";
+
+type Move = (x: number, y: number, z: number) => V;
+type Face = (...mid: V) => boolean;
+type Tint = (...mid: V) => V | null;
+
+const PARTS = [
+  ["position", 3],
+  ["normal", 3],
+  ["aColor", 4],
+  ["aSurf", 4],
+  ["aLook", 4],
+] as const;
+const PLAIN = { aSurf: [0.55, 0, 0, 0.5], aLook: [1, 0, 0, 0] } as const;
+
+const loose = (g: BufferGeometry): BufferGeometry => (g.index ? g.toNonIndexed() : g.clone());
+
+const middle = (g: BufferGeometry, i: number): V => {
+  const p = g.getAttribute("position");
+  const mid = (of: (n: number) => number): number => (of(i) + of(i + 1) + of(i + 2)) / 3;
+  return [mid((n) => p.getX(n)), mid((n) => p.getY(n)), mid((n) => p.getZ(n))];
+};
+
+export function reshape(g: BufferGeometry, move: Move): BufferGeometry {
+  const out = g.clone();
+  const p = out.getAttribute("position");
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, ...move(p.getX(i), p.getY(i), p.getZ(i)));
+  return out;
+}
+
+export function carve(g: BufferGeometry, keep: Face): BufferGeometry {
+  const from = loose(g);
+  const out = new BufferGeometry();
+  const kept: number[] = [];
+  for (let i = 0; i < from.getAttribute("position").count; i += 3)
+    if (keep(...middle(from, i))) kept.push(i, i + 1, i + 2);
+  for (const [name, size] of PARTS) {
+    const a = from.getAttribute(name);
+    const to = new Float32Array(kept.length * size);
+    kept.forEach((i, k) => {
+      for (let c = 0; c < size; c++) to[k * size + c] = a.getComponent(i, c);
+    });
+    out.setAttribute(name, new BufferAttribute(to, size));
+  }
+  return out;
+}
+
+export function repaint(g: BufferGeometry, tint: Tint): BufferGeometry {
+  const out = loose(g);
+  const [c, s] = [out.getAttribute("aColor"), out.getAttribute("aSurf")];
+  for (let i = 0; i < c.count; i += 3) {
+    const to = tint(...middle(out, i));
+    if (!to) continue;
+    for (let k = i; k < i + 3; k++) {
+      c.setXYZ(k, ...to);
+      s.setZ(k, 0);
+    }
+  }
+  return out;
+}
+
+export function solid(faces: readonly (readonly V[])[], paint: (...mid: V) => V): BufferGeometry {
+  const rows: Record<string, number[]> = Object.fromEntries(PARTS.map(([name]) => [name, []]));
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  for (const face of faces)
+    for (let i = 1; i < face.length - 1; i++) {
+      const tri = [face[0]!, face[i]!, face[i + 1]!];
+      a.set(...tri[0]!);
+      b.set(...tri[1]!).sub(a);
+      c.set(...tri[2]!).sub(a);
+      const n = b.cross(c).normalize();
+      const mid = [0, 1, 2].map((k) => tri.reduce((sum, p) => sum + p[k]!, 0) / 3) as V;
+      const tone = paint(...mid);
+      for (const p of tri) {
+        rows["position"]!.push(...p);
+        rows["normal"]!.push(n.x, n.y, n.z);
+        rows["aColor"]!.push(...tone, 0);
+        rows["aSurf"]!.push(...PLAIN.aSurf);
+        rows["aLook"]!.push(...PLAIN.aLook);
+      }
+    }
+  const g = new BufferGeometry();
+  for (const [name, size] of PARTS)
+    g.setAttribute(name, new BufferAttribute(new Float32Array(rows[name]!), size));
+  return g;
+}
+
+export function joined(all: readonly BufferGeometry[]): BufferGeometry {
+  const list = all.map(loose);
+  const g = new BufferGeometry();
+  for (const [name, size] of PARTS) {
+    const parts = list.map((q) => q.getAttribute(name).array as Float32Array);
+    const to = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of parts) {
+      to.set(p, at);
+      at += p.length;
+    }
+    g.setAttribute(name, new BufferAttribute(to, size));
+  }
+  return g;
+}
