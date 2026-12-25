@@ -323,6 +323,18 @@ export const fender: MachineMotion = {
       },
       legs: "wide",
     },
+    "spmelee.side": {
+      ready: {
+        ...lean(0.38, -0.3),
+        headX: -0.3,
+        headY: 0.3,
+        ...arms([-1.3, 0.24, -1.6, 1.05], [-1.3, 0.24, -1.6, -1.05]),
+        rg: 1.2,
+        lg: 1.2,
+      },
+      legs: "leap",
+      slip: 1.1,
+    },
     "spmelee.back": {
       ready: {
         ...lean(0.2),

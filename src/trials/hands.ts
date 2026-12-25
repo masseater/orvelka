@@ -54,6 +54,7 @@ const CHASE = 60;
 const BESIDE = 45;
 const ROUNDS = 60;
 const TANK = 5;
+const UNANSWERED = 24;
 export const SEEN = 60;
 const BLAZE = 900;
 
@@ -200,10 +201,13 @@ export class Hand {
     this.tap(BTN.shot);
     for (let i = 0; i < SPRAY && this.spray && !this.caught; i++) this.tick();
   }
+  load(): void {
+    this.me.ammo = this.me.ammo.map(() => ROUNDS);
+  }
   use(card: MoveCard): void {
     const script = parse(ready(this.me, card));
     const beam = (card.def as ActionDef).spawns?.some((s) => s.shot.kind === "laser");
-    this.me.ammo = this.me.ammo.map(() => ROUNDS);
+    this.load();
     for (const { btn, x, y } of script.map(unpackPad)) this.tick(btn, x, y);
     while (
       this.me.action &&
@@ -286,7 +290,7 @@ export class Hand {
     const last = Math.min(upto, end);
     const [x, y] = LEAN[held]!;
     this.strike(key);
-    for (let i = TAP, idle = TAP; i < 400 && !this.over && idle <= 12; i++) {
+    for (let i = TAP, idle = TAP; i < 400 && !this.over && idle <= UNANSWERED; i++) {
       idle = this.me.meleeKey ? 0 : idle + 1;
       const d = this.me.meleeKey === key ? meleeOf(this.me) : null;
       const s = d?.stages[this.me.meleeStage];

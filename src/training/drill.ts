@@ -41,7 +41,9 @@ const good = (note = ""): Verdict => ({ ok: true, note });
 const bad = (note: string): Verdict => ({ ok: false, note });
 const mine = (w: World, t: string, slot = 0) => w.events.find((e) => e.t === t && e.a === slot);
 const fired = (w: World, weapon: string): boolean =>
-  w.events.some((e) => e.t === "shoot" && e.a === 0 && e.s.startsWith(`halyard.${weapon}`));
+  w.events.some(
+    (e) => e.t === "shoot" && e.a === 0 && CARDS.get(e.s.split("|")[0]!)?.weapon === weapon,
+  );
 const dropped = (
   w: World,
   me: Fighter,
@@ -97,6 +99,7 @@ export function folded(text: string, wide: (t: string) => number, room: number):
 }
 
 const FLURRIED = machineIndex("fid");
+const FALLER = machineIndex("skipjack");
 const F = 60;
 const QUICK = 45;
 const LYING = 20;
@@ -290,10 +293,11 @@ export const DRILLS: readonly DrillSpec[] = [
   },
   {
     id: "drop",
+    reseat: true,
     name: "落ちながら撃つ",
     why: "着地をずらす",
     need: 3,
-    slots: [0, null, 1, null],
+    slots: [FALLER, null, 1, null],
     at: [HERE, null, FAR, null],
     hands: [null, null, idle, null],
     goal: (k) => `空中で ${k("sub")}、すぐに ${k("shot")}`,

@@ -551,7 +551,7 @@ describe("怯まずに進む突進", () => {
     expect(hurt(r, 2, c.id).length).toBeGreaterThan(0);
   });
   test("1発で倒す弾には止められる", () => {
-    const c = CARDS.get("semaphore.spmelee")!;
+    const c = CARDS.get("semaphore.spmelee.fore")!;
     const r = solo("semaphore", 100);
     const cs = CARDS.get("halyard.cs")!;
     r.play([`5*4 ${ready(at(r), c)}`, undefined, ready(at(r, 2), cs)], 60);

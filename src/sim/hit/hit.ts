@@ -11,7 +11,7 @@ import {
   type HitKind,
   type ReactionKind,
 } from "#/tuning/index.ts";
-import { armored, braced, facingError, shielded, tier, walled } from "./defence.ts";
+import { armored, barrierOf, braced, facingError, shielded, tier, walled } from "./defence.ts";
 
 export interface Hit {
   victim: Fighter;
@@ -137,7 +137,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     emit(w, "guard", v, strong ? 1 : 0, "", h.attacker.slot, h);
     return "guard";
   }
-  if (!h.melee && walled(v, angle) && (!h.unblockable || v.action!.barrier!.around)) {
+  if (!h.melee && walled(v, angle) && (!h.unblockable || barrierOf(v)!.around)) {
     emit(w, "deflect", v, 0, "", h.attacker.slot, h);
     return "deflect";
   }

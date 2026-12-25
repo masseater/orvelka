@@ -441,7 +441,7 @@ describe("CPU", () => {
   test("突進が当たったら、敵が落ちる前に、続く技へつなぐ", { timeout: 60000 }, () => {
     const rams = [
       ["davit.spmelee", "5Z*3"],
-      ["semaphore.spmelee", "5Z*3"],
+      ["semaphore.spmelee.fore", "8Z*3"],
       ["ballast.spmelee", "5Z*3"],
       ["fender.spmelee.fore", "8Z*3"],
     ] as const;

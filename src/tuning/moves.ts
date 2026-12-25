@@ -323,6 +323,7 @@ export interface MeleeDef {
   auto?: boolean;
   noDash?: boolean;
   armor?: true;
+  barrier?: true;
 }
 
 export interface Branch {

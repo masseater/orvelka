@@ -3,7 +3,15 @@ import { describe, expect, it } from "vite-plus/test";
 import { massive } from "#/effects/index.ts";
 import { shotsOf, worstOf } from "#/sim/index.ts";
 import { parse, rig, struck } from "#/trials/index.ts";
-import { CARDS, HIT_KINDS, STAGES, SYSTEM, machineIndex, type HitKind } from "#/tuning/index.ts";
+import {
+  CARDS,
+  HIT_KINDS,
+  STAGES,
+  SYSTEM,
+  isMelee,
+  machineIndex,
+  type HitKind,
+} from "#/tuning/index.ts";
 import { Ails, slammed } from "./ails.ts";
 import { BLIPS } from "./blips.ts";
 import { GUNS, barrel, giant, isFlash, isSound, pitchInRow, sprung } from "./guns.ts";
@@ -23,13 +31,12 @@ const sheet = (name: string): Sheet =>
 const cues = sheet("cues").sounds;
 const fight = sheet("sfx").sounds;
 const more = sheet("more").sounds;
-const arms = new Set(
-  [...CARDS.values()].flatMap(({ id, def }) =>
-    [...shotsOf(def), ...("barrier" in def && def.barrier?.split ? [def.barrier.split] : [])].map(
-      (s) => armOf(id, s.look),
-    ),
+const fired = [...CARDS.values()].flatMap(({ id, def }) =>
+  [...shotsOf(def), ...(isMelee(def) || !def.barrier?.split ? [] : [def.barrier.split])].map(
+    ({ look }) => [id, look] as const,
   ),
 );
+const arms = new Set(fired.map(([id, look]) => armOf(id, look)));
 
 function suffered(hit: HitKind, times = 1, gap = 0, y = 0): { cries: string[]; falls: boolean[] } {
   const r = rig([0, null, 0, null]);
@@ -90,7 +97,8 @@ describe("音", () => {
     ).toEqual([]);
   });
   it("撃つ音の表に、もう無い武装が残っていない", () => {
-    expect(Object.keys(GUNS).filter((arm) => !arms.has(arm))).toEqual([]);
+    const moves = new Set(fired.map((arm) => arm.join("|")));
+    expect(Object.keys(GUNS).filter((arm) => !arms.has(arm) && !moves.has(arm))).toEqual([]);
   });
   it("当たった音は、光線、連射、刃、打撃で分かれる", () => {
     const kinds = new Set([...CARDS.values()].map(({ id, def }) => impactOf(id, 0, worstOf(def))));

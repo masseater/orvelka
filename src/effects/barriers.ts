@@ -1,5 +1,5 @@
 import type { Actor } from "#/motion/index.ts";
-import { ST, type Fighter, type World } from "#/sim/index.ts";
+import { ST, barrierOf, type Fighter, type World } from "#/sim/index.ts";
 import { gain } from "#/vec.ts";
 import { SEA, type Kit } from "./kit.ts";
 import { ARC, type Edge } from "./trails.ts";
@@ -47,9 +47,8 @@ function shield(kit: Kit, a: Actor, hot: number): void {
 }
 
 export function barriers(kit: Kit, w: World, f: Fighter, a: Actor): void {
-  const guard = f.action?.barrier;
-  if (guard && f.moveFrame >= guard.from && f.moveFrame <= guard.to)
-    ward(kit, w, f, a, !!guard.around);
+  const guard = barrierOf(f);
+  if (guard) ward(kit, w, f, a, guard.around === true);
   if (f.state === ST.guard || f.state === ST.guardHit)
     shield(kit, a, f.state === ST.guardHit ? 2.4 : 1);
 }
