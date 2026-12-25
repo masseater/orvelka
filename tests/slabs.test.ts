@@ -1,26 +1,41 @@
 import { expect, test } from "vitest";
+import type { TypedArray } from "three/webgpu";
+import type { Slab } from "../src/mech/slab.ts";
 import { STAGES } from "../src/sim/stage.ts";
-import { buffers, cut, pack, unpack } from "../src/view/slabs.ts";
+import { openRock } from "../src/view/rockfile.ts";
+import { buffers, cut, rockFrom, slabsOf } from "../src/view/slabs.ts";
 import { buildGround } from "../src/view/stagebuild.ts";
+import { ROCKS, saveRock } from "../tools/rock.ts";
 
+const PLACE = 2;
+const STAGE = STAGES[PLACE]!;
 const PARTS = ["shape", "ground"] as const;
+const bytesOf = (a: TypedArray): Buffer => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
+
+function expectSame(got: Slab, want: Slab): void {
+  expect([got.at, got.radius]).toEqual([want.at, want.radius]);
+  expect(got.attributes.map(([name, array, ...rest]) => [name, array.constructor, ...rest])).toEqual(want.attributes.map(([name, array, ...rest]) => [name, array.constructor, ...rest]));
+  expect(Buffer.compare(bytesOf(got.index), bytesOf(want.index))).toBe(0);
+  for (const [i, [name, array]] of want.attributes.entries()) expect(Buffer.compare(bytesOf(got.attributes[i]![1]), bytesOf(array)), name).toBe(0);
+}
 
 test("別の処理から受け取ったステージの形は、その場で組んだものと同じ", () => {
-  const rock = cut(STAGES[2]!);
-  const want = structuredClone(pack(rock));
-  const slabs = pack(rock);
-  const got = unpack(structuredClone(slabs, { transfer: buffers(slabs) }));
-  for (const k of PARTS) {
-    const { index, attributes, radius } = want[k];
-    expect(got[k].index!.array).toEqual(index);
-    expect(Object.keys(got[k].attributes)).toEqual(attributes.map(([name]) => name));
-    for (const [name, array, size] of attributes) {
-      expect(got[k].getAttribute(name).itemSize).toBe(size);
-      expect(Buffer.compare(Buffer.from(got[k].getAttribute(name).array.buffer), Buffer.from(array.buffer))).toBe(0);
-    }
-    expect(got[k].boundingSphere!.radius).toBe(radius);
-  }
+  const rock = cut(STAGE);
+  const want = structuredClone(slabsOf(rock));
+  const slabs = slabsOf(rock);
+  const got = slabsOf(rockFrom(structuredClone(slabs, { transfer: buffers(slabs) })));
+  for (const k of PARTS) expectSame(got[k], want[k]);
   expect([got.hosts, got.plots]).toEqual([want.hosts, want.plots]);
+  expect(Buffer.compare(got.site, want.site)).toBe(0);
+}, 30000);
+
+test("ビルドのときに書いたステージの形を開くと、その場で組んだものと同じになる", async () => {
+  expect(ROCKS).toEqual(STAGES.map((s) => s.id));
+  const want = slabsOf(cut(STAGE));
+  const got = await openRock(STAGE, await saveRock(PLACE));
+  for (const k of PARTS) expectSame(got[k], want[k]);
+  expect([got.hosts, got.plots]).toEqual([want.hosts, want.plots]);
+  expect(Buffer.compare(got.site, want.site)).toBe(0);
   expect(Buffer.compare(got.site, want.site)).toBe(0);
 }, 30000);
 

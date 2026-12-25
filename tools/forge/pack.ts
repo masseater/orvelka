@@ -1,6 +1,6 @@
-import { gzipSync } from "node:zlib";
 import { MeshoptEncoder } from "meshoptimizer";
 import { type Head, type Loose, type Lump, STRIDE } from "../../src/mech/pack.ts";
+import { Chest } from "../chest.ts";
 
 export interface Bulk {
   pos: Float32Array;
@@ -14,17 +14,7 @@ export interface Bulk {
   idx: Uint32Array;
 }
 
-export class Packer {
-  private chunks: Uint8Array[] = [];
-  private size = 0;
-
-  private put(b: Uint8Array): [number, number] {
-    const at = this.size;
-    this.chunks.push(b);
-    this.size += b.length;
-    return [at, b.length];
-  }
-
+export class Packer extends Chest<Head | Loose> {
   lump(m: Bulk, lo: readonly number[], step: readonly number[], keep: boolean): Lump {
     const n = m.pos.length / 3;
     const data = new Uint8Array(n * STRIDE);
@@ -63,16 +53,4 @@ export class Packer {
     return { verts, tris: idx.length / 3, at: [...a, ...b] };
   }
 
-  file(head: Head | Loose): Uint8Array {
-    const text = new TextEncoder().encode(JSON.stringify(head));
-    const out = new Uint8Array(4 + text.length + this.size);
-    new DataView(out.buffer).setUint32(0, text.length, true);
-    out.set(text, 4);
-    let at = 4 + text.length;
-    for (const c of this.chunks) {
-      out.set(c, at);
-      at += c.length;
-    }
-    return gzipSync(out, { level: 9 });
-  }
 }

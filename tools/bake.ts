@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
@@ -7,9 +7,10 @@ import { type Rolldown, build } from "vite";
 
 const ROOT = `${import.meta.dirname}/..`;
 const CACHE = `${ROOT}/node_modules/.cache/orvelka`;
-const HAND = `const { parentPort, workerData } = require("node:worker_threads");
-import(workerData).then(({ searchFollows }) => {
-  parentPort.on("message", (i) => parentPort.postMessage([i, searchFollows(i)]));
+const KEEP = 60 * 60 * 1000;
+const HAND = `const { parentPort, workerData: { url, work } } = require("node:worker_threads");
+import(url).then((code) => {
+  parentPort.on("message", async (i) => parentPort.postMessage([i, await code[work](i)]));
   parentPort.postMessage(null);
 });`;
 
@@ -18,13 +19,13 @@ async function pack(entry: string): Promise<string> {
   return done.output[0].code;
 }
 
-function share(url: string, jobs: readonly number[]): Promise<Map<number, unknown>> {
+function share<Made>(url: string, work: string, jobs: readonly number[]): Promise<Map<number, Made>> {
   const left = [...jobs];
-  const found = new Map<number, unknown>();
-  const hands = Array.from({ length: Math.min(availableParallelism(), jobs.length) }, () => new Worker(HAND, { eval: true, workerData: url }));
-  return new Promise<Map<number, unknown>>((resolve, reject) => {
+  const found = new Map<number, Made>();
+  const hands = Array.from({ length: Math.min(availableParallelism(), jobs.length) }, () => new Worker(HAND, { eval: true, workerData: { url, work } }));
+  return new Promise<Map<number, Made>>((resolve, reject) => {
     for (const hand of hands) {
-      hand.on("error", reject).on("message", (got: [number, unknown] | null) => {
+      hand.on("error", reject).on("message", (got: [number, Made] | null) => {
         if (got) found.set(...got);
         if (found.size === jobs.length) resolve(found);
         const next = left.shift();
@@ -34,28 +35,46 @@ function share(url: string, jobs: readonly number[]): Promise<Map<number, unknow
   }).finally(() => Promise.all(hands.map((h) => h.terminate())));
 }
 
-async function bake(): Promise<string> {
-  const code = await pack("src/ui/combos.ts");
-  const name = `combos-${createHash("sha256").update(code).digest("hex").slice(0, 16)}.json`;
-  const file = `${CACHE}/${name}`;
-  if (existsSync(file)) return readFileSync(file, "utf8");
-  mkdirSync(CACHE, { recursive: true });
-  const draft = `${CACHE}/${process.pid}.mjs`;
-  writeFileSync(draft, code);
+async function bake(kind: string, entry: string, make: (url: string) => Promise<Record<string, string | Uint8Array>>): Promise<string> {
+  const code = await pack(entry);
+  const name = `${kind}-${createHash("sha256").update(code).digest("hex").slice(0, 16)}`;
+  const shelf = `${CACHE}/${name}`;
+  if (existsSync(shelf)) return shelf;
+  const draft = `${CACHE}/${process.pid}-${name}`;
+  mkdirSync(draft, { recursive: true });
   try {
-    const url = pathToFileURL(draft).href;
-    const { CREW } = await import(`${url}?${name}`) as { CREW: number[] };
-    const found = await share(url, CREW);
-    writeFileSync(draft, JSON.stringify(Array.from({ length: Math.max(...CREW) + 1 }, (_, i) => found.get(i) ?? [])));
-    renameSync(draft, file);
+    writeFileSync(`${draft}.mjs`, code);
+    for (const [file, what] of Object.entries(await make(pathToFileURL(`${draft}.mjs`).href))) writeFileSync(`${draft}/${file}`, what);
+    if (!existsSync(shelf)) renameSync(draft, shelf);
   } finally {
-    rmSync(draft, { force: true });
+    for (const left of [draft, `${draft}.mjs`]) rmSync(left, { recursive: true, force: true });
   }
-  for (const old of readdirSync(CACHE)) if (old.endsWith(".json") && old !== name) rmSync(`${CACHE}/${old}`, { force: true });
-  return readFileSync(file, "utf8");
+  for (const old of readdirSync(CACHE).filter((n) => n.startsWith(`${kind}-`))) if (statSync(`${CACHE}/${old}`).mtimeMs < Date.now() - KEEP) rmSync(`${CACHE}/${old}`, { recursive: true, force: true });
+  return shelf;
 }
 
-let baking: Promise<string> | null = null;
-export const bakeFollows = (): Promise<string> => (baking ??= bake().finally(() => {
-  baking = null;
-}));
+function shared(run: () => Promise<string>): () => Promise<string> {
+  let running: Promise<string> | null = null;
+  return () => (running ??= run().finally(() => {
+    running = null;
+  }));
+}
+
+export const bakeFollows = shared(async () => {
+  const shelf = await bake("combos", "src/ui/combos.ts", async (url) => {
+    const { CREW } = await import(url) as { CREW: number[] };
+    const found = await share(url, "searchFollows", CREW);
+    return { "all.json": JSON.stringify(Array.from({ length: Math.max(...CREW) + 1 }, (_, i) => found.get(i) ?? [])) };
+  });
+  return readFileSync(`${shelf}/all.json`, "utf8");
+});
+
+export const bakeRocks = shared(async () => {
+  const shelf = await bake("rocks", "tools/rock.ts", async (url) => {
+    const { ROCKS } = await import(url) as { ROCKS: string[] };
+    const saved = await share<Uint8Array>(url, "saveRock", [...ROCKS.keys()]);
+    return Object.fromEntries([...saved].map(([i, file]) => [`${ROCKS[i]!}.rock.bin`, file]));
+  });
+  const names = readdirSync(shelf);
+  return `${names.map((n, i) => `import url${i} from ${JSON.stringify(`${shelf}/${n}?url`)};`).join("\n")}\nexport const rocks = { ${names.map((n, i) => `${JSON.stringify(n.split(".")[0])}: url${i}`).join(", ")} };`;
+});

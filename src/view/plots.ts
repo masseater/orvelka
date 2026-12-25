@@ -9,6 +9,7 @@ const HOSTS = 256;
 const CLOSER = 0.92;
 export const GRAIN = { low: 0.12, far: 0.2 };
 const ROD = { wide: 1.5, long: 6, finer: 4 };
+export const SNAP = 1024;
 const WELD = 1000;
 const APART = 2 ** 20;
 
@@ -158,6 +159,8 @@ export function thin(g: BufferGeometry, plots: readonly Span[], grain: number): 
 }
 
 export function lean(g: BufferGeometry): BufferGeometry {
+  const at = g.getAttribute("position").array;
+  for (let i = 0; i < at.length; i++) at[i] = Math.round(at[i]! * SNAP) / SNAP + 0;
   const pack = (name: string, Kind: Int8ArrayConstructor | Uint8ArrayConstructor | Uint16ArrayConstructor, most: number): void => {
     const { array, itemSize, count } = g.getAttribute(name);
     const out = new Kind(count * 4);

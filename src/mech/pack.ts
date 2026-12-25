@@ -44,11 +44,11 @@ async function inflate(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
 
-async function open(file: Uint8Array): Promise<{ head: Head; body: Uint8Array }> {
+export async function open<T = Head>(file: Uint8Array): Promise<{ head: T; body: Uint8Array }> {
   await MeshoptDecoder.ready;
   const raw = await inflate(file);
   const size = new DataView(raw.buffer, raw.byteOffset).getUint32(0, true);
-  return { head: JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + size))) as Head, body: raw.subarray(4 + size) };
+  return { head: JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + size))) as T, body: raw.subarray(4 + size) };
 }
 
 const vertices = (body: Uint8Array, l: Lump): Uint8Array => {

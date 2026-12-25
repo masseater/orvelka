@@ -1,6 +1,14 @@
 import { errand } from "../errand.ts";
 import type { Stage } from "../sim/stage.ts";
-import { type Rock, type Slabs, cut, unpack } from "./slabs.ts";
+import { rocks } from "./rocks.ts";
+import { type Rock, type Slabs, cut, rockFrom } from "./slabs.ts";
+
+const PATIENCE = 2500;
+
+export interface Wanted {
+  id: string;
+  file: Uint8Array | null;
+}
 
 const ready = new Map<string, Rock>();
 const coming = new Map<string, Promise<void>>();
@@ -11,7 +19,21 @@ export function rockOf(stage: Stage): Rock {
   return r;
 }
 
-const send = (stage: Stage): Promise<Rock> => errand<Slabs, Rock>(() => new Worker(new URL("./quarry.worker.ts", import.meta.url), { type: "module" }), stage.id, unpack, () => cut(stage));
+async function fetched(url: string): Promise<Uint8Array | null> {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(PATIENCE) });
+    return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+  } catch {
+    return null;
+  }
+}
+
+async function wantedFor({ id }: Stage): Promise<Wanted> {
+  const url = rocks[id];
+  return { id, file: url ? await fetched(url) : null };
+}
+
+const send = (stage: Stage): Promise<Rock> => errand<Slabs, Rock>(() => new Worker(new URL("./quarry.worker.ts", import.meta.url), { type: "module" }), wantedFor(stage), rockFrom, () => cut(stage));
 
 export function quarry(stage: Stage): Promise<void> {
   if (ready.has(stage.id) || typeof Worker === "undefined") return Promise.resolve();

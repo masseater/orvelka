@@ -8,7 +8,7 @@ const post = <Sent>(worker: Worker, order: unknown): Promise<Sent> => new Promis
     fail(new Error(e.message));
     worker.terminate();
   };
-  worker.postMessage(order);
+  Promise.resolve(order).then((o) => worker.postMessage(o)).catch(fail);
 });
 
 export async function errand<Sent, Made>(hire: () => Worker, order: unknown, open: (sent: Sent) => Made, here: () => Made | Promise<Made>): Promise<Made> {

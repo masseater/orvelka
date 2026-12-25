@@ -33,8 +33,8 @@ export function cut(stage: Stage): Rock {
   return stand({ shape, ground: buildGround(stage), hosts: inner.hosts, plots: { near: inner.plots, low: after(low.plots, second), far: after(horizon.plots, third) }, site: survey(stage, huesOf(stage)) });
 }
 
-export const pack = ({ shape, ground, hosts, plots, site }: Rock): Slabs => ({ shape: slab(shape), ground: slab(ground), hosts, plots, site });
+export const slabsOf = ({ shape, ground, hosts, plots, site }: Rock): Slabs => ({ shape: slab(shape), ground: slab(ground), hosts, plots, site });
 
-export const unpack = ({ shape, ground, hosts, plots, site }: Slabs): Rock => stand({ shape: block(shape), ground: block(ground), hosts, plots, site });
+export const rockFrom = ({ shape, ground, hosts, plots, site }: Slabs): Rock => stand({ shape: block(shape), ground: block(ground), hosts, plots, site });
 
 export const buffers = (s: Slabs): ArrayBuffer[] => [...buffersOf([s.shape, s.ground]), s.site.buffer as ArrayBuffer];

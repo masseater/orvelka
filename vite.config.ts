@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { defineConfig } from "vitest/config";
-import { bakeFollows } from "./tools/bake.ts";
+import { bakeFollows, bakeRocks } from "./tools/bake.ts";
 
 function markOf(...dirs: string[]): number {
   const code = createHash("sha256");
@@ -15,6 +15,7 @@ const FIGHT = ["ai", "sim", "tuning"];
 const CARD = "card.jpg";
 const ROOM = "__ROOM_REV__";
 const FOLLOWS = "/src/ui/follows.ts";
+const ROCKS = "/src/view/rocks.ts";
 
 export default defineConfig({
   base: "./",
@@ -27,6 +28,12 @@ export default defineConfig({
     configureVitest: ({ defineCacheKeyGenerator }) => defineCacheKeyGenerator(({ id }) => (id.endsWith(FOLLOWS) ? false : null)),
     async load(id) {
       return id.endsWith(FOLLOWS) ? `const all = ${await bakeFollows()};\nexport const followsOf = (machine) => all[machine];` : null;
+    },
+  }, {
+    name: "rocks",
+    apply: "build",
+    async load(id) {
+      return id.endsWith(ROCKS) ? await bakeRocks() : null;
     },
   }, {
     name: "card",
