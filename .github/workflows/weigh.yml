@@ -13,7 +13,7 @@ defaults:
 jobs:
   open:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 25
     steps:
       - run: |
           git init -q me
@@ -26,11 +26,10 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: |
-          for k in 1 2 3; do echo "== そのまま $k"; node me/open.mjs "$PWD/me/site" out/x 1; done
-          for k in 1 2; do echo "== CPU を4分の1に $k"; node me/open.mjs "$PWD/me/site" out/x 4; done
-          echo "== 記録を取る"; node me/open.mjs "$PWD/me/site" out/a 1 1
-          echo "== 記録を取る(CPU 4分の1)"; node me/open.mjs "$PWD/me/site" out/b 4 1
-          for k in 1 2; do echo "== WebGL2 $k"; node me/open.mjs "$PWD/me/site" out/x 1 "" 1920x1080 gl; done
+          echo "== 初めて"; node me/pipes.mjs "$PWD/me/site" out/cold 1 || true
+          for k in 1 2 3; do for s in site yield; do echo "== $s $k"; node me/pipes.mjs "$PWD/me/$s" out/$s$k || true; done; done
+          echo "== 記録"; node me/pipes.mjs "$PWD/me/site" out/warm 1 || true
+          echo "== CPU を4分の1に"; SLOW=4 node me/pipes.mjs "$PWD/me/site" out/slow || true
         env:
           CHANNEL: chrome
       - uses: actions/upload-artifact@v4
