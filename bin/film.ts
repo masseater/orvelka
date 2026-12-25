@@ -34,6 +34,7 @@ const {
     stage: text,
     tune: text,
     fps: text,
+    lang: text,
     sheet: text,
     game: flag,
     gl: flag,

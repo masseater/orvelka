@@ -1,5 +1,6 @@
 import { OPENING, VERDICT } from "#/camera/index.ts";
 import { FPS } from "#/film/index.ts";
+import { words } from "#/words.ts";
 import { TOGETHER } from "./campaigns.ts";
 import { OPENER, PACE, SHOWCASES, landsOn } from "./showcase.ts";
 import type { Take } from "./take.ts";
@@ -35,14 +36,15 @@ const OPEN = 16;
 const FINALE = 64;
 const LINGER = 264;
 const LESSONS = [
-  { role: "landing", hit: 4, text: "着地を取る" },
-  { role: "dodge", hit: 2, text: "ステップで誘導を切る" },
-  { role: "chain", hit: 6, text: "格闘をステップでつなぐ" },
+  { role: "landing", hit: 4, text: words("着地を取る", "Punish the landing") },
+  { role: "dodge", hit: 2, text: words("ステップで誘導を切る", "Step to break homing") },
+  { role: "chain", hit: 6, text: words("格闘をステップでつなぐ", "Link melee with steps") },
 ] as const;
-const COMPANY = {
-  pair: "画面分割でふたり",
-  rescue: "部屋をつくって通信対戦",
-} as const satisfies Record<keyof typeof TOGETHER, string>;
+const COMPANY: Record<keyof typeof TOGETHER, string> = {
+  pair: words("画面分割でふたり", "Two players, split screen"),
+  rescue: words("部屋をつくって通信対戦", "Open a room, play online"),
+};
+const AIM = words("戦力6000を先に削りきれ", "Drain 6000 first to win");
 const LEAD = 12;
 export const beatOf = ({ bar }: Tempo): number => (bar * FPS) / 4;
 export const musicFrom = (tempo: Tempo): number =>
@@ -86,7 +88,7 @@ export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo):
     () => 0,
     (frames) => [
       { kind: "tagline", from: LEAD, until: Math.round((go * 112) / OPENING.full) },
-      ...line("戦力6000を先に削りきれ", { from: go + 44 })(frames),
+      ...line(AIM, { from: go + 44 })(frames),
     ],
   );
   for (const { role, hit, text } of LESSONS) clip(role, 8, hit, line(text), { stick: true });

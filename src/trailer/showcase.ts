@@ -1,4 +1,5 @@
 import type { SimEvent } from "#/sim/index.ts";
+import { words } from "#/words.ts";
 import type { Deed, Footage } from "./footage.ts";
 
 export type Cue = readonly [t: SimEvent["t"], move?: string];
@@ -28,7 +29,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "halyard",
     stage: "whalefall",
-    line: "帆を開いて撃ちまくる",
+    line: words("帆を開いて撃ちまくる", "Opens its sails and pours fire"),
     setup: ["charge", "spmelee"],
     payoff: ["main.sail"],
     more: ["shoot", "main.sail"],
@@ -36,7 +37,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "fresnel",
     stage: "drydock",
-    line: "三方向から同時に撃つ",
+    line: words("三方向から同時に撃つ", "Fires from three sides at once"),
     setup: ["charge", "sub"],
     payoff: ["main"],
     proves: (f, e) => count(f, e, ["shoot", "sub"], e.at - 30, e.at) > 1,
@@ -44,7 +45,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "fid",
     stage: "saltpan",
-    line: "綱で懐へ飛び込む",
+    line: words("綱で懐へ飛び込む", "Dives in on its lines"),
     setup: ["charge", "spmelee"],
     payoff: STRIKES,
     more: ["swing", "rush"],
@@ -53,7 +54,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "capstan",
     stage: "drydock",
-    line: "巻くほど主砲が強まる",
+    line: words("巻くほど主砲が強まる", "Winds up its main gun"),
     setup: ["charge", "sub"],
     payoff: ["main.three", "main.two"],
     more: ["charge", "sub"],
@@ -61,14 +62,14 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "cutwater",
     stage: "whalefall",
-    line: "錨で引き寄せて斬る",
+    line: words("錨で引き寄せて斬る", "Reels you in and cuts"),
     setup: ["charge", "sub"],
     payoff: ["reel"],
   },
   {
     id: "skipjack",
     stage: "saltpan",
-    line: "着地せず跳ね続ける",
+    line: words("着地せず跳ね続ける", "Skips on without landing"),
     setup: ["skip"],
     payoff: ["spshot.side", "sub", "main", "fly.main", "fly.melee"],
     more: ["skip"],
@@ -77,7 +78,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "harpoon",
     stage: "whalefall",
-    line: "銛を投げて飛び込む",
+    line: words("銛を投げて飛び込む", "Throws its harpoon and dives in"),
     setup: ["charge", "spshot"],
     payoff: STRIKES,
     proves: (f, e, since) =>
@@ -87,7 +88,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "sextant",
     stage: "drydock",
-    line: "遠くの着地を撃ち抜く",
+    line: words("遠くの着地を撃ち抜く", "Picks off far landings"),
     setup: ["charge", "main"],
     payoff: ["main"],
     more: ["shoot", "sub"],
@@ -96,7 +97,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "davit",
     stage: "saltpan",
-    line: "両腕を飛ばして挟み取る",
+    line: words("両腕を飛ばして挟み取る", "Both arms fly out and clamp"),
     setup: ["charge", "sub"],
     payoff: ["sub"],
     proves: (f, e) => blowsAfter(f, e) > 1,
@@ -104,35 +105,35 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "bollard",
     stage: "whalefall",
-    line: "極太の照射で焼き払う",
+    line: words("極太の照射で焼き払う", "Burns through with a wide beam"),
     setup: ["charge", "spshot"],
     payoff: ["spshot"],
   },
   {
     id: "fender",
     stage: "saltpan",
-    line: "受け止めて殴り返す",
+    line: words("受け止めて殴り返す", "Takes the hit and strikes back"),
     setup: ["charge", "spmelee"],
     payoff: ["bound", "back"],
   },
   {
     id: "outrigger",
     stage: "drydock",
-    line: "左右の砲で挟み撃ちにする",
+    line: words("左右の砲で挟み撃ちにする", "Cannons close in from both sides"),
     setup: ["charge", "spshot"],
     payoff: ["spshot.fore"],
   },
   {
     id: "foghorn",
     stage: "whalefall",
-    line: "音の輪でしびれさせる",
+    line: words("音の輪でしびれさせる", "Stuns with rings of sound"),
     setup: ["charge", "spshot"],
     payoff: ["spshot"],
   },
   {
     id: "kedge",
     stage: "drydock",
-    line: "長砲に持ち替えて撃つ",
+    line: words("長砲に持ち替えて撃つ", "Swaps to a long gun"),
     setup: ["charge", "spmelee"],
     payoff: ["main.b"],
     more: ["shoot", "main.a"],
@@ -140,7 +141,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "semaphore",
     stage: "saltpan",
-    line: "旗の合図で援軍を呼ぶ",
+    line: words("旗の合図で援軍を呼ぶ", "Flags in reinforcements"),
     setup: ["charge", "sub.side"],
     payoff: ["sub.side"],
     more: ["call"],
@@ -148,7 +149,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "limpet",
     stage: "drydock",
-    line: "弾を弾いて撃ち返す",
+    line: words("弾を弾いて撃ち返す", "Deflects shots and fires back"),
     setup: ["charge", "spmelee"],
     payoff: ["mouth"],
     more: ["deflect"],
@@ -157,7 +158,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "ballast",
     stage: "whalefall",
-    line: "二丁で撃ち続ける",
+    line: words("二丁で撃ち続ける", "Two guns that never stop"),
     setup: ["shoot"],
     payoff: ["main", "main.aft", "main.light"],
     proves: (f, e) => blowsAfter(f, e) > 3,

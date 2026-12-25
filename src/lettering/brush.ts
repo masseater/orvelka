@@ -79,7 +79,11 @@ export class Brush {
   }
 
   seal(s: string, x: number, y: number, tall: number, color: string): void {
-    this.text(s, x, y, tall, color, "center", 900, BODY);
+    const { g } = this;
+    g.font = `900 ${tall}px ${BODY}`;
+    g.textAlign = "center";
+    g.fillStyle = color;
+    g.fillText(s, x, y);
   }
 
   figureLong(s: string, size: Figure): number {
@@ -130,40 +134,5 @@ export class Brush {
     this.shape(points);
     this.g.fillStyle = color;
     this.g.fill();
-  }
-
-  text(
-    s: string,
-    x: number,
-    y: number,
-    size: number,
-    color: string,
-    align: CanvasTextAlign = "left",
-    weight = 700,
-    family = "Orvelka",
-  ): void {
-    const { g } = this;
-    g.font = `${weight} ${size}px ${family}`;
-    g.textAlign = align;
-    g.fillStyle = color;
-    g.fillText(s, x, y);
-  }
-
-  wide(s: string, size: number, family = "Orvelka", weight = 700): number {
-    this.g.font = `${weight} ${size}px ${family}`;
-    return this.g.measureText(s).width;
-  }
-
-  plate(x: number, y: number, w: number, h: number, color: string, skew = 0.22): void {
-    const { g } = this;
-    const k = h * skew;
-    g.beginPath();
-    g.moveTo(x + k, y);
-    g.lineTo(x + w + k, y);
-    g.lineTo(x + w - k, y + h);
-    g.lineTo(x - k, y + h);
-    g.closePath();
-    g.fillStyle = color;
-    g.fill();
   }
 }
