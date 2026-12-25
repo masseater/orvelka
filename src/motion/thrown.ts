@@ -109,12 +109,12 @@ const ARCHED: Part = {
   waistX: -0.4,
   chestX: -0.52,
   headX: -0.7,
-  ...armR([1.0, 0.6, -0.3]),
-  ...armL([0.9, 0.75, -0.35]),
+  ...armR([0.9, 0.5, -0.5]),
+  ...armL([0.75, 0.65, -0.55]),
   ...legs([0.25, 1.4, 0.75, 0.22, 0.1], [-0.15, 1.3, 0.95, 0.28, 0.12]),
-  sail: 0.8,
+  sail: 0.6,
   sailUp: 0.2,
-  sailBack: 0.6,
+  sailBack: 0.5,
 };
 const CRUSHED: Part = {
   py: -3.4,
