@@ -923,7 +923,7 @@ export class Shell implements App {
 
   private abandon(): void {
     this.sound.blip("back");
-    this.leave("home", "bench");
+    this.leave("settings", "bench");
   }
 
   private measuring(b: Bench, now: number): void {
