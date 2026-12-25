@@ -1,8 +1,9 @@
 import { BackSide, Color, type CubeRenderTarget, DirectionalLight, HemisphereLight, Mesh, MeshBasicNodeMaterial, type Node, PMREMGenerator, RedFormat, RenderTarget, Scene, SphereGeometry, type Texture, UnsignedByteType, Vector3, type WebGPURenderer } from "three/webgpu";
-import { clamp, dot, float, mix, modelViewProjection, mx_fractal_noise_float, normalize, positionLocal, pow, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, clamp, dot, float, mix, modelViewProjection, normalize, positionLocal, pow, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { bake } from "./bake.ts";
 import { drawAhead } from "./ahead.ts";
-import { f4 } from "./node.ts";
+import { f2, f4 } from "./node.ts";
+import { drift, rolled, swell } from "./noise.ts";
 import { release } from "./release.ts";
 
 export interface SkyLook {
@@ -25,16 +26,19 @@ const rgb = (hex: number): Node<"vec3"> => {
 
 const HORIZON = 0.42;
 const WIDTH = 2 / HORIZON;
-const FINE = { x: 1024, z: 2048 };
+const FINE = { x: 512, z: 1024 };
+const WISP = drift(21, 4, 1641, 0.55);
+const STRETCH = 2.1;
 const wisps = new WeakMap<WebGPURenderer, Texture>();
 
 function clouds(renderer: WebGPURenderer): Texture {
   const old = wisps.get(renderer);
   if (old) return old;
   const target = new RenderTarget(FINE.x, FINE.z, { format: RedFormat, type: UnsignedByteType, depthBuffer: false });
-  const at = screenCoordinate.xy.div(vec2(FINE.x, FINE.z)).sub(0.5).mul(WIDTH);
-  const wisp = mx_fractal_noise_float(vec3(at.x.mul(2.1), at.y.mul(4.4), 0.3), 4, 2.1, 0.55);
-  bake(renderer, target, vec4(smoothstep(0.05, 0.75, wisp), 0, 0, 1) as unknown as Node<"vec4">);
+  bake(renderer, target, Fn(() => {
+    const at = f2(screenCoordinate.xy.div(vec2(FINE.x * STRETCH, FINE.z))).toVar();
+    return vec4(smoothstep(0.029, 0.415, swell(at, WISP, rolled)), 0, 0, 1);
+  })() as unknown as Node<"vec4">);
   wisps.set(renderer, target.texture);
   return target.texture;
 }

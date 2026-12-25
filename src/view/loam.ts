@@ -1,8 +1,9 @@
 import { DataTexture, FloatType, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, type Node, RGFormat, RenderTarget, RepeatWrapping, type Texture, UnsignedByteType, type WebGPURenderer } from "three/webgpu";
-import { Fn, abs, cos, dot, exp, float, floor, hash, int, inverseSqrt, ivec2, length, max, min, mix, screenCoordinate, select, sin, smoothstep, texture, textureLoad, uint, vec2, vec3, vec4 } from "three/tsl";
+import { Fn, abs, dot, exp, float, floor, inverseSqrt, ivec2, length, max, min, screenCoordinate, select, sin, smoothstep, texture, textureLoad, vec2, vec3, vec4 } from "three/tsl";
 import { TAU } from "../sim/math.ts";
 import { bake } from "./bake.ts";
 import { type F1, type F2, type F4, f1, f2, f4 } from "./node.ts";
+import { type Cell, type Dice, type Drift, type Lattice, type Wave, drift, seedOf, swell } from "./noise.ts";
 
 export type Soil = "crust" | "slab" | "silt";
 
@@ -12,41 +13,12 @@ export const TILE: Record<Soil, number> = { crust: 512, slab: 504, silt: 512 };
 
 const JITTER = { least: 0.07, span: 0.86 };
 
-type Cell = Node<"ivec2">;
-interface Lattice {
-  n: number;
-  salt: number;
-}
-interface Wave extends Lattice {
-  share: number;
-}
-type Drift = readonly Wave[];
-type Dice = (l: Lattice, cell: Cell) => F2;
-
 interface Recipe {
   calm: readonly Drift[];
   near: readonly Drift[];
   plates: readonly Lattice[];
   paint: (at: F2, calm: F4, near: readonly F1[], platesAt: (at: F2, l: Lattice) => F1) => F4;
 }
-
-const drift = (n: number, octaves: number, salt: number, fade = 0.5): Drift => {
-  const shares = Array.from({ length: octaves }, (_, k) => fade ** k);
-  const whole = shares.reduce((a, b) => a + b);
-  return shares.map((w, k) => ({ n: n << k, salt: salt + k * 5, share: w / whole }));
-};
-
-const wave = (at: F2, w: Wave, slope: Dice): F1 => {
-  const p = f2(at.mul(w.n)).toVar();
-  const f = f2(p.fract()).toVar();
-  const u = f2(f.mul(f).mul(f).mul(f.mul(f.mul(6).sub(15)).add(10))).toVar();
-  const here = ivec2(p).toVar();
-  const next = here.add(1).mod(w.n).toVar();
-  const corner = (x: number, y: number): F1 => f1(dot(slope(w, ivec2(x ? next.x : here.x, y ? next.y : here.y) as unknown as Cell), f.sub(vec2(x, y))));
-  return f1(mix(mix(corner(0, 0), corner(1, 0), u.x), mix(corner(0, 1), corner(1, 1), u.x), u.y).mul(1.42));
-};
-
-const sum = (at: F2, d: Drift, slope: Dice): F1 => f1(d.map((w) => wave(at, w, slope).mul(w.share)).reduce((a, b) => a.add(b) as never)).toVar() as F1;
 
 const REACH = [-1, 0, 1, 2];
 const AROUND = REACH.flatMap((y) => REACH.map((x) => [x, y] as const));
@@ -55,10 +27,10 @@ const plates = (at: F2, l: Lattice, spot: Dice): F1 => {
   const p = f2(at.mul(l.n)).toVar();
   const home = f2(floor(p.sub(0.5))).toVar();
   const f = f2(p.sub(home)).toVar();
-  const base = ivec2(home).add(l.n).toVar();
+  const cell = ivec2(home).toVar();
   const best = vec3(9, 0, 0).toVar();
   const seen = AROUND.map(([x, y]) => {
-    const way = spot(l, base.add(ivec2(x, y)).mod(l.n) as unknown as Cell).mul(JITTER.span).add(vec2(x, y).add(JITTER.least)).sub(f).toVar();
+    const way = spot(l, cell.add(ivec2(x, y)) as unknown as Cell).mul(JITTER.span).add(vec2(x, y).add(JITTER.least)).sub(f).toVar();
     const one = vec3(dot(way, way), way).toVar();
     best.assign(select(one.x.lessThan(best.x), one, best));
     return one;
@@ -127,64 +99,59 @@ const recipes: Record<Soil, Recipe> = {
   },
 };
 
-const seedOf = ({ salt }: Lattice, k = 0): number => (salt + k) * 7919 + 3;
-
 function chance(seed: number): number {
   const state = (Math.imul(seed, 747796405) + 2891336453) >>> 0;
   const word = Math.imul((state >>> ((state >>> 28) + 4)) ^ state, 277803737);
   return (((word >>> 22) ^ word) >>> 0) / 2 ** 32;
 }
 
-const ROW = 1024;
-const TABLED = 200;
+const WIDTH = 512;
+const MARGIN = 3;
 
 class Table {
   readonly map: DataTexture;
-  private readonly from = new Map<Lattice, number>();
+  private readonly corners = new Map<Lattice, readonly [x: number, y: number]>();
 
-  constructor(waves: readonly Wave[], spots: readonly Lattice[]) {
-    let size = 0;
-    for (const l of [...waves, ...spots]) {
-      this.from.set(l, size);
-      size += l.n * l.n;
+  constructor(spots: readonly Lattice[], waves: readonly Wave[]) {
+    let x = 0, y = 0, tall = 0;
+    for (const l of [...spots, ...waves]) {
+      const side = l.n + 2 * MARGIN;
+      if (x + side > WIDTH) {
+        y += tall;
+        x = tall = 0;
+      }
+      this.corners.set(l, [x + MARGIN, y + MARGIN]);
+      x += side;
+      tall = Math.max(tall, side);
     }
-    const rows = Math.ceil(size / ROW);
-    const pairs = new Float32Array(rows * ROW * 2);
-    const deal = (l: Lattice, face: (k: number, at: number) => void): void => {
-      const first = this.from.get(l)!;
-      for (let k = 0; k < l.n * l.n; k++) face(k, 2 * (first + k));
-    };
+    const pairs = new Float32Array(WIDTH * (y + tall) * 2);
+    for (const l of spots) {
+      this.deal(l, (seed, at) => {
+        pairs[at] = chance(seed);
+        pairs[at + 1] = chance(seed + seedOf(l, 1) - seedOf(l));
+      });
+    }
     for (const l of waves) {
-      deal(l, (k, at) => {
-        const turn = chance(k + seedOf(l)) * TAU;
+      this.deal(l, (seed, at) => {
+        const turn = chance(seed) * TAU;
         pairs[at] = Math.cos(turn);
         pairs[at + 1] = Math.sin(turn);
       });
     }
-    for (const l of spots) {
-      deal(l, (k, at) => {
-        pairs[at] = chance(k + seedOf(l));
-        pairs[at + 1] = chance(k + seedOf(l, 1));
-      });
-    }
-    this.map = new DataTexture(pairs, ROW, rows, RGFormat, FloatType);
+    this.map = new DataTexture(pairs, WIDTH, y + tall, RGFormat, FloatType);
     this.map.needsUpdate = true;
   }
 
-  has(l: Lattice): boolean {
-    return this.from.has(l);
+  private deal(l: Lattice, face: (seed: number, at: number) => void): void {
+    const [left, top] = this.corners.get(l)!;
+    const { n } = l;
+    for (let y = -MARGIN; y < n + MARGIN; y++) {
+      for (let x = -MARGIN; x < n + MARGIN; x++) face(((y + n) % n) * n + ((x + n) % n) + seedOf(l), 2 * ((top + y) * WIDTH + left + x));
+    }
   }
 
-  readonly at: Dice = (l, cell) => {
-    const k = int(cell.y.mul(l.n).add(cell.x).add(this.from.get(l)!)).toVar();
-    return f2(textureLoad(this.map, ivec2(k.mod(ROW), k.div(ROW))).xy);
-  };
+  readonly at: Dice = (l, cell) => f2(textureLoad(this.map, cell.add(ivec2(...this.corners.get(l)!))).xy);
 }
-
-const rolled: Dice = (l, cell) => {
-  const turn = hash(uint(cell.y.mul(l.n).add(cell.x).add(seedOf(l)))).mul(TAU).toVar();
-  return f2(vec2(cos(turn), sin(turn)));
-};
 
 const made = new WeakMap<WebGPURenderer, Map<Soil, Texture>>();
 
@@ -194,18 +161,17 @@ export function loam(renderer: WebGPURenderer, soil: Soil): Texture {
   const old = had.get(soil);
   if (old) return old;
   const { calm, near, plates: spots, paint } = recipes[soil];
-  const table = new Table([...calm, ...near].flat().filter((w) => w.n <= TABLED), spots);
-  const slope: Dice = (l, cell) => (table.has(l) ? table.at : rolled)(l, cell);
+  const table = new Table(spots, [...calm, ...near].flat());
   const still = new RenderTarget(CALM, CALM, { type: HalfFloatType, depthBuffer: false, wrapS: RepeatWrapping, wrapT: RepeatWrapping });
   bake(renderer, still, Fn(() => {
     const at = f2(screenCoordinate.xy.div(CALM)).toVar();
-    const [x, y, z, w = float(0)] = calm.map((d) => sum(at, d, slope));
+    const [x, y, z, w = float(0)] = calm.map((d) => swell(at, d, table.at));
     return vec4(x!, y!, z!, w);
   })() as unknown as Node<"vec4">);
   const rough = new RenderTarget(SIZE, SIZE, { type: HalfFloatType, depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter });
   bake(renderer, rough, Fn(() => {
     const at = f2(screenCoordinate.xy.div(SIZE)).toVar();
-    return paint(at, f4(texture(still.texture, at, float(0))).toVar() as F4, near.map((d) => sum(at, d, slope)), (p, l) => plates(p, l, table.at));
+    return paint(at, f4(texture(still.texture, at, float(0))).toVar() as F4, near.map((d) => swell(at, d, table.at)), (p, l) => plates(p, l, table.at));
   })() as unknown as Node<"vec4">, () => {
     still.dispose();
     table.map.dispose();
