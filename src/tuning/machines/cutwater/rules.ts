@@ -17,7 +17,7 @@ export default rules({
   hp: 710,
   lock: 134,
   gun: [-3, 12, 6],
-  jet: { form: "bow", tone: 0xff5ad2 },
+  jet: { form: "bow", tone: 0xc44dff },
   foot: "hem",
   charge: { shot: 80, melee: 100 },
   legs: {
@@ -43,8 +43,8 @@ export default rules({
     base: shell({
       start: 15,
       total: 34,
-      dmg: 72,
-      ammo: { max: 5, reload: 130, regain: { block: 1 } },
+      dmg: 75,
+      ammo: { max: 5, reload: 120, regain: { block: 1 } },
       radius: 1.3,
       life: 70,
       down: 1.7,
@@ -56,8 +56,8 @@ export default rules({
     base: hook({
       start: 13,
       total: 46,
-      dmg: 29,
-      ammo: { max: 1, reload: 220 },
+      dmg: 32,
+      ammo: { max: 1, reload: 190 },
       life: 22,
       corr: 0.1,
       hit: "kneel",
@@ -68,8 +68,8 @@ export default rules({
   spShot: wall({
     start: 18,
     total: 46,
-    dmg: 76,
-    ammo: { max: 1, reload: 600 },
+    dmg: 82,
+    ammo: { max: 1, reload: 560 },
     look: "surf",
     radius: 13,
     tall: 15,
@@ -85,7 +85,7 @@ export default rules({
     side: call({
       start: 8,
       total: 34,
-      ammo: { max: 1, reload: 440 },
+      ammo: { max: 1, reload: 380 },
       use: { for: "enter", at: [30, 130], weight: 2.6 },
       assist: {
         unit: "harpoon",
@@ -143,7 +143,7 @@ export default rules({
     side: slide({
       start: 4,
       total: 52,
-      cost: 800,
+      cost: 650,
       use: { for: "enter", at: [20, 110], weight: 4.7 },
       face: "follow",
       glide: { from: 3, to: 42, speed: 3.5, toward: "lever", lift: 0 },

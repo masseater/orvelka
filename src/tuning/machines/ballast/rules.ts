@@ -69,7 +69,7 @@ export default rules({
     base: tracer({
       start: 9,
       total: 27,
-      dmg: 15,
+      dmg: 17,
       ammo: { max: 60, reload: 330, mode: "all", regain: { spShot: 60 } },
       use: { for: "poke", at: [16, 178], weight: 5 },
       loop: { from: 9, to: 14, least: 3, swap: true },
@@ -78,7 +78,7 @@ export default rules({
     aft: tracer({
       start: 9,
       total: 26,
-      dmg: 14,
+      dmg: 15,
       speed: 6.8,
       home: 0.55,
       life: 34,
@@ -89,7 +89,7 @@ export default rules({
     light: tracer({
       start: 8,
       total: 24,
-      dmg: 11,
+      dmg: 13,
       life: 24,
       down: 0.34,
       flinch: 0.25,
@@ -103,7 +103,7 @@ export default rules({
     base: tracer({
       start: 12,
       total: 48,
-      dmg: 17,
+      dmg: 19,
       n: 7,
       gap: 3,
       ammo: { max: 2, reload: 360 },
@@ -163,13 +163,13 @@ export default rules({
       },
       each: { at: [13, 16] },
       use: { for: "poke", at: [20, 110], weight: 2 },
-      mode: { set: "light", frames: 720 },
+      mode: { set: "light", frames: 840 },
     }),
   }),
   spMelee: ram({
     start: 20,
     total: 60,
-    ammo: { max: 1, reload: 420 },
+    ammo: { max: 1, reload: 360 },
     weapon: "special",
     cost: 600,
     use: { for: "enter", at: [20, 110], weight: 2.4 },

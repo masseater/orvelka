@@ -40,8 +40,8 @@ export default rules({
     base: lance({
       start: 15,
       total: 38,
-      dmg: 90,
-      ammo: { max: 4, reload: 210, regain: { sub: 1 } },
+      dmg: 94,
+      ammo: { max: 4, reload: 190, regain: { sub: 1 } },
       speed: 8.4,
       use: { for: "poke", at: [24, 225], weight: 2.4 },
       kick: 0.12,
@@ -50,7 +50,7 @@ export default rules({
     one: lance({
       start: 16,
       total: 40,
-      dmg: 114,
+      dmg: 120,
       radius: 1.5,
       down: 2.5,
       use: { for: "poke", at: [24, 225], weight: 5 },
@@ -61,7 +61,7 @@ export default rules({
     two: lance({
       start: 17,
       total: 43,
-      dmg: 138,
+      dmg: 146,
       speed: 9.6,
       home: 0.38,
       radius: 1.8,
@@ -76,7 +76,7 @@ export default rules({
     three: lance({
       start: 18,
       total: 47,
-      dmg: 166,
+      dmg: 174,
       speed: 10.2,
       home: 0.36,
       radius: 2.2,
@@ -91,7 +91,7 @@ export default rules({
     reverse: lance({
       start: 12,
       total: 29,
-      dmg: 90,
+      dmg: 94,
       speed: 8.8,
       home: 0.46,
       use: { for: "poke", at: [24, 225], weight: 2.9 },
@@ -125,7 +125,7 @@ export default rules({
     start: 13,
     total: 40,
     dmg: 48,
-    ammo: { max: 1, reload: 480 },
+    ammo: { max: 1, reload: 420 },
     speed: 6,
     home: 0.9,
     radius: 1.4,
@@ -176,7 +176,7 @@ export default rules({
     start: 7,
     total: 22,
     cost: 500,
-    mode: { release: "reverse", frames: 250 },
+    mode: { release: "reverse", frames: 300 },
     use: { for: "power", at: [0, 206], weight: 2 },
   }),
   chargeShot: lance({

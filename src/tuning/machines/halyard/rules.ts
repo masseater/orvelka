@@ -37,7 +37,7 @@ export default rules({
   cpu: { range: [84, 144], melee: 0.32, high: 0.3, hop: 0.5 },
   modes: {
     base: { speed: 1, dashes: 8 },
-    sail: { speed: 1.13, dashes: 9, legs: { cruise: 2.15 } },
+    sail: { speed: 1.1, dashes: 9, legs: { cruise: 2.15 } },
   },
   main: {
     base: beam({
