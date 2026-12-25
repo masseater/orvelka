@@ -6,20 +6,22 @@ import { LOOKS, letters, type Arena, type Letter, type Spot } from "#/stage/inde
 export type Outcome = "win" | "lose" | "draw";
 
 const WORDS: Record<Outcome, { text: string; tall: number; face: number }> = {
-  win: { text: "カチ", tall: 27, face: 0xe79a08 },
-  lose: { text: "マケ", tall: 27, face: 0xa8264a },
-  draw: { text: "ヒキワケ", tall: 15, face: 0xe9dfca },
+  win: { text: "WIN", tall: 23, face: 0xe79a08 },
+  lose: { text: "LOSE", tall: 16.5, face: 0xa8264a },
+  draw: { text: "DRAW", tall: 14.6, face: 0xe9dfca },
 };
 const BACK = 36;
 const [FIRST, NEXT] = [34, 9];
 const SEEN = 26;
 const BOUNCE = 9;
+const SUNK = 0.5;
 
 export const descent = (s: number): number => (s > 0 ? 1.5 * s + 0.03 * s * s : 0);
 
 interface Stone {
   mesh: Mesh;
   item: Letter;
+  sole: number;
   floor: number;
   x: number;
   z: number;
@@ -39,7 +41,7 @@ function cut(arena: Arena, { stage }: World, kind: Outcome): Word {
   };
   const { list, width } = letters(text, palette, {
     tall,
-    deep: tall * 0.2,
+    deep: tall * 0.16,
     face: MAT.trim,
     side: MAT.frame,
     back: MAT.frame,
@@ -47,7 +49,8 @@ function cut(arena: Arena, { stage }: World, kind: Outcome): Word {
   const stones = list.map((item) => {
     const mesh = arena.stand(item.geometry);
     mesh.visible = false;
-    return { mesh, item, floor: 0, x: 0, z: 0 };
+    item.geometry.computeBoundingBox();
+    return { mesh, item, sole: item.geometry.boundingBox!.min.y, floor: 0, x: 0, z: 0 };
   });
   return { width, stones };
 }
@@ -72,12 +75,13 @@ export class Verdict {
   lay(kind: Outcome, c: Spot, edge: number): void {
     const { width, stones } = this.words[kind];
     for (const stone of stones) {
-      const { mesh, item } = stone;
+      const { mesh, item, sole } = stone;
       const x = item.x - width + edge;
       const [from, mid] = [this.at(c, x), this.at(c, x + item.width / 2)];
       mesh.position.set(from.x, 0, from.z);
       mesh.rotation.y = c.yaw;
-      Object.assign(stone, mid, { floor: surfaceAt(this.world.stage, mid.x, mid.z) - 0.4 });
+      const floor = surfaceAt(this.world.stage, mid.x, mid.z) - sole - SUNK;
+      Object.assign(stone, mid, { floor });
     }
   }
 

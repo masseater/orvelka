@@ -19,6 +19,7 @@ import { openSide } from "./aside.ts";
 import type { CameraCue } from "./cue-kit.ts";
 import { cuesOf } from "./cues.ts";
 import { DUET, Duet, backing } from "./duet.ts";
+import { roomier } from "./frame.ts";
 
 const wrap = (a: number): number => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
 const RAD = Math.PI / 180;
@@ -806,7 +807,7 @@ export class Follow {
       cam.position.y + Math.tan(tip) * 60,
       cam.position.z + Math.cos(o) * 60,
     );
-    this.settle(alpha, lens, d.roll, aspect);
+    this.settle(alpha, roomier(lens, aspect), d.roll, aspect);
   }
 
   private settle(alpha: number, fov: number, roll: number, aspect: number): void {
@@ -820,7 +821,7 @@ export class Follow {
     cam.up.set(0, 1, 0);
     cam.lookAt(this.look);
     cam.rotateZ(roll * RAD + Math.sin(n * 1.55) * t * 0.022);
-    cam.fov = fov * (aspect < 1.2 ? 1.12 : 1);
+    cam.fov = fov;
     cam.aspect = aspect;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld(true);

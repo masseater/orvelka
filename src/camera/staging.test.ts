@@ -1,4 +1,4 @@
-import { Mesh, PerspectiveCamera, Vector3 } from "three/webgpu";
+import { Mesh, PerspectiveCamera, Vector3, type BufferGeometry } from "three/webgpu";
 import { beforeAll, describe, expect, it } from "vite-plus/test";
 import { load } from "#/mech/index.ts";
 import { Actor } from "#/motion/index.ts";
@@ -18,6 +18,7 @@ import {
 import type { Arena } from "#/stage/index.ts";
 import { parse } from "#/trials/index.ts";
 import { MACHINES, STAGES } from "#/tuning/index.ts";
+import type { Take } from "./camera.ts";
 import { corners, veiled, type Mass } from "./duo.ts";
 import { placed, type Pane } from "./frame.ts";
 import { CLOSING, OPENING, Staging, VERDICT, WING } from "./staging.ts";
@@ -62,6 +63,7 @@ function close(
   w: World,
   s: Staging,
   struck: (t: number) => boolean = () => false,
+  until = CLOSING,
 ): { beats: number; cues: string[] } {
   let flow = 0;
   const cues: string[] = [];
@@ -73,7 +75,7 @@ function close(
       stepWorld(w, IDLE);
       s.watch(w);
     }
-    if (s.done) return { beats, cues };
+    if (s.done || s.t >= until) return { beats, cues };
   }
   throw new Error("決着の演出が終わらない");
 }
@@ -85,9 +87,9 @@ const tips = (a: Actor): Vector3[] => {
   for (const b of bones)
     rest[b.name] = new Vector3(...b.at).add(b.parent ? rest[b.parent]! : new Vector3());
   return parts.flatMap(({ bone, from, to }) =>
-    Array.from({ length: Math.ceil((to - from) / 41) }, (_x, n) =>
+    Array.from({ length: to - from }, (_x, n) =>
       new Vector3()
-        .fromBufferAttribute(at, from + n * 41)
+        .fromBufferAttribute(at, from + n)
         .sub(rest[bone]!)
         .applyMatrix4(a.rig.bones[bone]!.matrixWorld),
     ),
@@ -418,7 +420,7 @@ describe("1機だけの登場", () => {
 });
 
 describe("決着の構図", () => {
-  const body = (w: World, slot: number): Vector3[] => {
+  const body = (w: World, slot: number): readonly Vector3[] => {
     const f = w.fighters.find((q) => q.slot === slot)!;
     return corners({ at: new Vector3(f.x, f.y, f.z), tall: 18, half: 3 });
   };
@@ -454,29 +456,144 @@ describe("決着の構図", () => {
     },
   );
 
-  it.each([
-    ["横長の右側", 1.78, { left: 0.6, right: 0.98, top: 0.08, bottom: 0.95 }],
-    ["縦長の上側", 0.745, { left: 0.04, right: 0.96, top: 0.03, bottom: 0.45 }],
-  ] as const)(
-    "結果の画面が空けた場所（%s）に、自分の組の体が入る",
-    (...[, aspect, room]: readonly [string, number, Pane]) => {
-      for (const [stage] of STAGES.entries()) {
-        const w = world(stage);
-        const s = new Staging(arena, w, [0], { opening: null, ends: true });
+  it.each(
+    MACHINES.flatMap((m, i) =>
+      (
+        [
+          ["横長の右側", 1.78, { left: 0.6, right: 0.98, top: 0.08, bottom: 0.95 }],
+          ["縦長の上側", 0.745, { left: 0.04, right: 0.96, top: 0.03, bottom: 0.45 }],
+        ] as const
+      ).map(([where, aspect, room]) => [m.id, where, i, aspect, room] as const),
+    ),
+  )(
+    "%s と相方の全身が、結果の画面が空けた場所（%s）に大きく収まる",
+    (...[, , machine, aspect, room]: readonly [string, string, number, number, Pane]) => {
+      const pair = [machine, (machine + 5) % MACHINES.length];
+      for (const seat of [0, 2]) {
+        const w = world(machine % STAGES.length, [...pair, ...pair]);
+        const s = new Staging(arena, w, [seat], { opening: null, ends: true });
         s.vacant = () => room;
-        finish(w, "melee");
+        finish(w, "time");
         toEnd(w, s);
         close(w, s);
-        for (let t = 0; t < 300; t++) {
+        const actors = [seat, seat + 1].map((q) => new Actor(q, bySlot(s.world, q)!));
+        for (let t = 0; t <= 120; t++) {
           s.beat();
-          if (t < 60 || t % 40) continue;
-          const take = s.take(0, 1, aspect)!;
-          for (const slot of [0, 1]) {
-            const at = placed(take, body(s.world, slot), aspect);
-            expect(inside(at, room), `${stage} ${t} ${slot} ${JSON.stringify(at)}`).toBe(true);
-          }
+          const points = actors.flatMap((actor) => {
+            const f = bySlot(s.world, actor.slot)!;
+            actor.motion.show = s.show(actor.slot);
+            actor.tick(s.world, f);
+            if (t < 60 || t % 60) return [];
+            actor.place(s.world, f, 1);
+            return tips(actor);
+          });
+          if (!points.length) continue;
+          const at = placed(s.take(0, 1, aspect)!, points, aspect);
+          const slips = [
+            room.left - at.left,
+            at.right - room.right,
+            room.top - at.top,
+            at.bottom - room.bottom,
+          ];
+          expect(Math.max(...slips), `${seat} ${t} ${JSON.stringify(at)}`).toBeLessThan(0.1);
+          const filled = Math.max(
+            (at.right - at.left) / (room.right - room.left),
+            (at.bottom - at.top) / (room.bottom - room.top),
+          );
+          expect(filled, `${seat} ${t}`).toBeGreaterThan(0.85);
         }
       }
+    },
+  );
+});
+
+describe("爆発を映すカメラ", () => {
+  const cut = (stage: number, change: (killer: Fighter) => void): { take: Take; blast: Mass }[] => {
+    const w = world(stage);
+    const s = new Staging(arena, w, [0], { opening: null, ends: true });
+    finish(w, "melee");
+    toEnd(w, s);
+    const seen: { take: Take; blast: Mass }[] = [];
+    let flow = 0;
+    for (s.beat(); s.t < VERDICT; s.beat()) {
+      if (s.t === 60) change(bySlot(w, 0)!);
+      if ((flow += s.pace) >= 1) {
+        flow -= 1;
+        stepWorld(w, IDLE);
+        s.watch(w);
+      }
+      const { x, y, z } = bySlot(s.world, 2)!;
+      if (s.t > 97)
+        seen.push({
+          take: s.take(0, 1, 1.78)!,
+          blast: { at: new Vector3(x, y, z), tall: 24, half: 10 },
+        });
+    }
+    return seen;
+  };
+  const bearing = ({ eye, look }: Take): Vector3 => look.clone().sub(eye).normalize();
+
+  it.each(STAGES.map((s, i) => [s.kana, i] as const))(
+    "%s で、決めた機体が空から降りて来ても向きを変えず、爆発を画面に収める",
+    (_, stage) => {
+      const seen = cut(stage, (f) =>
+        Object.assign(f, { y: f.y + 70, state: ST.fall, grounded: 0 }),
+      );
+      for (const { take, blast } of seen) {
+        expect(bearing(take).angleTo(bearing(seen[0]!.take))).toBeLessThan(0.05);
+        const { left, right, top, bottom } = placed(take, corners(blast), 1.78);
+        expect(left).toBeGreaterThan(0);
+        expect(right).toBeLessThan(1);
+        expect(top).toBeGreaterThan(-0.05);
+        expect(bottom).toBeLessThan(1);
+      }
+    },
+  );
+
+  it("決めた機体が先に倒されたら、爆発を画面の真ん中に大きく映す", () => {
+    const seen = cut(0, (f) => Object.assign(f, { hp: 0, state: ST.dead }));
+    const { left, right, top, bottom } = placed(seen.at(-1)!.take, corners(seen[0]!.blast), 1.78);
+    expect((left + right) / 2).toBeCloseTo(0.5, 1);
+    expect(bottom - top).toBeGreaterThan(0.5);
+  });
+});
+
+describe("勝ち負けの字", () => {
+  it.each(STAGES.map((s, i) => [s.kana, i] as const))(
+    "%s で、下の端まで地面の上に立ち、画面からはみ出さない",
+    (_, stage) => {
+      for (const how of ["melee", "even"] as const)
+        for (const slots of [[0], [2]]) {
+          const stones: Mesh[] = [];
+          const stand = (geometry: BufferGeometry): Mesh => {
+            const mesh = new Mesh(geometry);
+            stones.push(mesh);
+            return mesh;
+          };
+          const w = world(stage);
+          const s = new Staging({ stand } as unknown as Arena, w, slots, {
+            opening: null,
+            ends: true,
+          });
+          finish(w, how);
+          toEnd(w, s);
+          close(w, s, undefined, CLOSING - 1);
+          const shown = stones.filter((m) => m.visible);
+          expect(shown.length).toBeGreaterThan(2);
+          for (const mesh of shown) {
+            const box = mesh.geometry.boundingBox!;
+            mesh.updateMatrixWorld();
+            const foot = new Vector3((box.min.x + box.max.x) / 2, box.min.y, 0).applyMatrix4(
+              mesh.matrixWorld,
+            );
+            const floor = surfaceAt(w.stage, foot.x, foot.z);
+            expect(foot.y - floor).toBeGreaterThan(-1.2);
+            for (const aspect of [1.78, 2.37]) {
+              const { left } = placed(s.take(0, 1, aspect)!, [foot], aspect);
+              expect(left, `${how} ${slots} ${aspect}`).toBeGreaterThan(0);
+            }
+          }
+        }
     },
   );
 });
