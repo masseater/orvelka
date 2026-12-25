@@ -1,5 +1,5 @@
 export { Autopilot } from "./autopilot.ts";
-export { hideVersionInAddress, isOutdated, openVersion } from "./edition.ts";
+export { editionPage, hideVersionInAddress, isOutdated, openVersion } from "./edition.ts";
 export {
   Signals,
   banner,

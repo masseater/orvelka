@@ -8,4 +8,5 @@ export {
   watch,
   wipe,
   type SaveData,
+  type Settings,
 } from "./save.ts";

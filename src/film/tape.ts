@@ -3,7 +3,7 @@ import { FPS } from "./edit.ts";
 
 const NUDGE = 1e-4;
 
-export function tapeOf(sound: Sound, frames: number): OfflineAudioContext {
+export function tapeOf(sound: Sound, frames: number, volume: Sound["volume"]): OfflineAudioContext {
   const tape = Object.defineProperties(
     new OfflineAudioContext(2, Math.ceil((frames / FPS) * RATE), RATE),
     {
@@ -14,7 +14,7 @@ export function tapeOf(sound: Sound, frames: number): OfflineAudioContext {
   window.AudioContext = function () {
     return tape;
   } as unknown as typeof AudioContext;
-  sound.volume = { sfx: 0.8, music: 0 };
+  sound.volume = volume;
   sound.start();
   return tape;
 }

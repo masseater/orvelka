@@ -33,9 +33,11 @@ export const desk: Desk = {
       void document.exitFullscreen().catch(() => undefined);
     }
   },
-  download(name, text) {
+  download(name, what) {
     const a = document.createElement("a");
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const url = URL.createObjectURL(
+      typeof what === "string" ? new Blob([what], { type: "application/json" }) : what,
+    );
     a.href = url;
     a.download = name;
     document.body.append(a);

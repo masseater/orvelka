@@ -14,8 +14,10 @@ export function hideVersionInAddress(): void {
     );
 }
 
+export const editionPage = (rev: number): URL => new URL(`${rev}.html`, assets);
+
 export async function openVersion(rev: number, code: string): Promise<boolean> {
-  const page = new URL(`${rev}.html`, assets);
+  const page = editionPage(rev);
   const there = await fetch(page, { method: "HEAD", cache: "no-store" }).then(
     (r) => r.ok,
     () => false,

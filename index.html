@@ -58,6 +58,7 @@
         const stuck = () => {
           const at = document.querySelector("#boot");
           if (!at) return;
+          frameElement?.dispatchEvent(new Event("error"));
           at.textContent = "読み込めなかった";
           const again = document.createElement("button");
           again.textContent = "読み込み直す";
