@@ -67,6 +67,7 @@ export { createFighter, createWorld } from "./create.ts";
 export { courseOf, type Course } from "./forecast.ts";
 export {
   BTN,
+  gripped,
   NEUTRAL,
   createInput,
   packPad,

@@ -12,7 +12,8 @@ import {
 } from "#/sim/index.ts";
 import { parse } from "#/trials/index.ts";
 import { MACHINES } from "#/tuning/index.ts";
-import { DRILLS, Drill, flight, folded, type DrillSpec } from "./drill.ts";
+import { DRILLS, Drill, flight, type DrillSpec } from "./drill.ts";
+import { Steps } from "./goal.ts";
 
 type Player = (w: World, me: Fighter, t: number) => number;
 const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, btn });
@@ -96,7 +97,7 @@ function run(
   id: string | DrillSpec,
   player: Player,
   limit: number,
-): { d: Drill; w: World; frames: number; said: string[] } {
+): { d: Drill; w: World; frames: number; said: string[]; lit: number } {
   const spec = typeof id === "string" ? DRILLS.find((d) => d.id === id)! : id;
   const w = createWorld({
     stage: 0,
@@ -108,6 +109,8 @@ function run(
   d.place(w);
   const out = [0, 0, 0, 0];
   const said: string[] = [];
+  const steps = new Steps(spec.goal);
+  let lit = 0;
   let t = 0;
   for (let i = 0; i < limit && d.done === 0; i++) {
     out.fill(NEUTRAL);
@@ -115,13 +118,17 @@ function run(
     d.words(w, out);
     d.before(w);
     stepWorld(w, out);
+    if (!d.count) {
+      steps.read(bySlot(w, 0)!);
+      lit = Math.max(lit, steps.at);
+    }
     const r = d.after(w);
     if (r) said.push(`${w.frame}:${r}`);
   }
-  return { d, w, frames: w.frame, said };
+  return { d, w, frames: w.frame, said, lit };
 }
 
-describe("ケイコ", () => {
+describe("練習", () => {
   for (const spec of DRILLS.filter((x) => x.id !== "spar"))
     test(`${spec.name}は条件を満たすと終わる`, () => {
       const r = run(spec.id, PLAYERS[spec.id]!, 60 * 60);
@@ -185,15 +192,32 @@ describe("ケイコ", () => {
     for (const script of ["2B*2", "6B*2", "6B*2 5*20 B*2 5*20 B*2"])
       expect(run("turn", cycle(script, 260), 1200).d.count, script).toBe(0);
   });
-  test("長い課題の文は、読点で2行に分ける", () => {
-    const goal = DRILLS.find((d) => d.id === "triple")!.goal((a) =>
-      a === "jump" ? "スペース" : "J",
-    );
-    expect(folded(goal, (t) => t.length, 99)).toEqual([goal]);
-    expect(folded(goal, (t) => t.length, 24)).toEqual([
-      "J、スペース を2回、J、スペース を2回、",
-      "J を途切れさせずに当てる",
-    ]);
+  test.each(DRILLS.filter((d) => d.id !== "spar").map((d) => [d.name, d] as const))(
+    "%sは、絵の順に押すと光り、全部光るころに数える",
+    (_, d) => {
+      const pressed = d.goal.filter((b) => b.keys || b.stick).length;
+      expect(run(d.id, PLAYERS[d.id]!, 60 * 60).lit).toBe(pressed);
+    },
+  );
+  test("順番が違うと光らず、初めのキーを押すと初めに戻る", () => {
+    const steps = new Steps(DRILLS.find((d) => d.id === "triple")!.goal);
+    const w = createWorld({
+      stage: 0,
+      seed: 1,
+      slots: [{ machine: 0, burst: 0 }, null, { machine: 1, burst: 0 }, null],
+    });
+    const lit = (script: string): number[] =>
+      parse(script).map((v) => {
+        stepWorld(w, [v, NEUTRAL, NEUTRAL, NEUTRAL]);
+        steps.read(bySlot(w, 0)!);
+        return steps.at;
+      });
+    expect(lit("8C*2 8*2").at(-1)).toBe(0);
+    expect(lit("A*2 5*8 8C*3 8*3 8C*5 5*2").at(-1)).toBe(2);
+    expect(lit("8C*3 8*3 8C*5 5*2").at(-1)).toBe(2);
+    expect(lit("A*2 5*2").at(-1)).toBe(3);
+    expect(lit("A*2 5*2").at(-1)).toBe(1);
+    expect(lit("5*200").at(-1)).toBe(0);
   });
   test("溜め撃ちは、立ったまま離しても数えない", () => {
     expect(run("charge", cycle("A*110 5*2", 60), 900).d.count).toBe(0);

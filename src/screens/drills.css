@@ -1,0 +1,131 @@
+.practice .slope {
+  position: absolute;
+  inset: 0 auto 0 2.6rem;
+  width: 9rem;
+  transform-origin: 0 0;
+}
+.practice .wall {
+  position: absolute;
+  inset: 0 -0.24rem 0 -9rem;
+  background: color-mix(in srgb, var(--ink) 84%, transparent);
+}
+.practice > kbd {
+  position: absolute;
+  left: 0.44rem;
+  top: 0.62rem;
+}
+.practice h1 {
+  position: absolute;
+  left: 1.5rem;
+  top: 0.5rem;
+  font-size: 0.56rem;
+  animation: from-left var(--enter) var(--glide) backwards;
+}
+.practice .score {
+  position: absolute;
+  left: 9.4rem;
+  top: 0.7rem;
+  width: 2rem;
+  font-size: 0.5rem;
+  text-align: right;
+}
+.practice :is(.free, ul, ol) {
+  position: absolute;
+  width: 100%;
+  animation: from-left var(--enter) var(--glide) backwards;
+}
+.practice .free {
+  top: 1.4rem;
+  height: 1.3rem;
+  background: var(--ink);
+}
+.practice .free .cut {
+  inset: 0 0 0 50%;
+  overflow: hidden;
+}
+.practice .free img {
+  bottom: -1.6rem;
+  width: 4.6rem;
+}
+.practice .free > b {
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.3rem;
+  font-size: 0.42rem;
+}
+.practice ul {
+  top: 2.84rem;
+  display: grid;
+  grid-template-rows: repeat(var(--deep), 0.6rem);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.09rem 0.14rem;
+}
+.practice li {
+  display: flex;
+  align-items: center;
+}
+.practice ul > li {
+  justify-content: space-between;
+  padding: 0 0.24rem;
+  background: var(--ink);
+  font-size: max(9.5px, 0.26rem);
+}
+.practice ul .icon {
+  color: var(--volley);
+}
+.practice :is(.free, ul > li)[aria-selected="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
+.practice [aria-selected="true"] .icon {
+  color: inherit;
+}
+.practice ol {
+  top: 9.24rem;
+  display: flex;
+  height: 1.05rem;
+  padding: 0 0.44rem;
+  background: var(--ink);
+}
+.practice ol > li {
+  gap: 0.12rem;
+  white-space: nowrap;
+}
+.practice ol > li + li::before {
+  content: "";
+  width: 0.14rem;
+  height: 0.2rem;
+  margin: 0 0.06rem 0 0.18rem;
+  background: color-mix(in srgb, var(--salt) 60%, transparent);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.practice ol b {
+  font-size: 0.32rem;
+}
+.practice ol .fig {
+  font-size: 0.44rem;
+}
+.practice ol kbd {
+  display: grid;
+  place-items: center;
+  height: 0.54rem;
+  min-width: 0.6rem;
+  padding: 0 0.16rem;
+  font-size: 0.32rem;
+  transform: none;
+}
+.practice ol .stick {
+  padding: 0;
+  width: 0.72rem;
+}
+.practice ol svg {
+  height: 0.5rem;
+  fill: var(--ink);
+}
+.practice ol .held {
+  width: 0.9rem;
+  height: 0.18rem;
+  margin-left: -0.12rem;
+  background: var(--salt);
+}

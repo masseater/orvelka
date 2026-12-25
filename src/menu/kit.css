@@ -249,6 +249,9 @@ html {
 .seg .fig {
   font-size: 0.38rem;
 }
+.seg b > .fig {
+  font-size: 0.32rem;
+}
 .seg > .on {
   background: var(--salt);
   color: var(--ink);

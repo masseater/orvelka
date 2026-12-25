@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ACTIONS, DEVICES, defaultBindings } from "#/controls/index.ts";
+import { SIDES } from "#/lettering/index.ts";
 import { ROSTER } from "#/mech/index.ts";
 import { ANY } from "#/net/index.ts";
 import {
@@ -73,7 +74,11 @@ describe("壊れたセーブ", () => {
       settings: {
         quality: "ultra",
         scale: 0.4,
+        size: 7,
+        sides: SIDES.length,
         shake: 9,
+        flash: -2,
+        reach: 1.3,
         rumble: -1,
         sfx: "大",
         music: -3,
@@ -90,7 +95,11 @@ describe("壊れたセーブ", () => {
     expect(d.settings).toEqual({
       quality: "mid",
       scale: 0.5,
+      size: 1.4,
+      sides: 0,
       shake: 1,
+      flash: 0,
+      reach: 1.18,
       rumble: 0,
       sfx: 0.8,
       music: 0,

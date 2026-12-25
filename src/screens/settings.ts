@@ -181,7 +181,11 @@ export function settings(app: App): Page {
         "scale",
         SAYS.scale,
         SCALES,
-        SCALES.map((v) => (v ? fig(Math.round(v * 100)) : say(SAYS.auto))),
+        SCALES.map((v) =>
+          v
+            ? fig(Math.round(v * 100))
+            : `<b class="flat">${SAYS.auto}${app.scale < 1 && !s.scale ? ` <i class="fig">${Math.round(app.scale * 100)}</i>` : ""}</b>`,
+        ),
       ),
       ...(app.desk.canFull
         ? [

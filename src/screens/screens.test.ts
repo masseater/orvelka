@@ -586,18 +586,22 @@ describe("どこで撃たれたか", () => {
 });
 
 describe("描画の細かさ", () => {
-  it("初めはおまかせ。下げて描いているときは割合も見せ、左右で決まった割合に替わる", () => {
+  it("初めは自動。下げて描いているときは割合も見せ、左右で決まった割合に替わる", () => {
     const s = new Stage(shows, () => 0.5);
     s.menu.put([settings(s)]);
     s.menu.to("settings", "scale");
-    const value = (): string => s.menu.row!.value!();
-    expect(value()).toBe("おまかせ");
+    const chosen = (): string => {
+      const { faces, at } = s.menu.row!.pick!;
+      return faces![at()]!.replace(/<[^>]*>/g, "");
+    };
+    expect(chosen()).toBe("自動");
     s.scale = 0.7;
-    expect(value()).toBe("おまかせ 70%");
+    s.menu.refresh();
+    expect(chosen()).toBe("自動 70");
     press(s, "left");
-    expect([value(), s.save.settings.scale]).toEqual(["100%", 1]);
-    press(s, "right", "right");
-    expect(value()).toBe("50%");
+    expect([chosen(), s.save.settings.scale]).toEqual(["100", 1]);
+    press(s, "left", "left", "left");
+    expect(chosen()).toBe("50");
   });
 });
 
