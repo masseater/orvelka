@@ -73,6 +73,7 @@ export default defineConfig({
   define: { __REV__: markOf(...FIGHT), [ROOM]: markOf(...FIGHT, "net") },
   test: { include: ["src/**/*.test.ts"], testTimeout: 60000 },
   fmt: { ignorePatterns: ["public/**"] },
+  staged: { "*": "vp fmt --no-error-on-unmatched-pattern" },
   lint: {
     options: { typeAware: true, typeCheck: true, denyWarnings: true },
     rules: { "typescript/restrict-template-expressions": ["error", { allowArray: true }] },
