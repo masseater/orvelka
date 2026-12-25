@@ -44,16 +44,16 @@
   "dodge": {
     "slots": [
       ["halyard", 3],
-      ["skipjack", 0],
-      ["fresnel", 2],
-      ["bollard", 2]
+      ["ballast", 2],
+      ["skipjack", 2],
+      ["kedge", 2]
     ],
     "stage": "saltpan",
-    "seed": 759523,
-    "hash": 2765754021,
-    "frames": 4260,
+    "seed": 173336,
+    "hash": 3889864499,
+    "frames": 6014,
     "seat": 0,
-    "at": 3914
+    "at": 453
   },
   "chain": {
     "slots": [
@@ -206,31 +206,31 @@
     "slots": [
       ["harpoon", 1],
       ["halyard", 3],
-      ["cutwater", 0],
-      ["foghorn", 3]
+      ["ballast", 1],
+      ["cutwater", 3]
     ],
     "stage": "whalefall",
-    "seed": 305777,
-    "hash": 2726374991,
-    "frames": 6203,
-    "seat": 2,
-    "at": 1217,
-    "since": 1174
+    "seed": 365402,
+    "hash": 871464509,
+    "frames": 4501,
+    "seat": 3,
+    "at": 1815,
+    "since": 1759
   },
   "harpoon": {
     "slots": [
-      ["foghorn", 2],
-      ["halyard", 0],
-      ["harpoon", 1],
-      ["bollard", 0]
+      ["ballast", 0],
+      ["foghorn", 0],
+      ["cutwater", 1],
+      ["harpoon", 3]
     ],
     "stage": "whalefall",
-    "seed": 369107,
-    "hash": 1490167671,
-    "frames": 6042,
-    "seat": 2,
-    "at": 1261,
-    "since": 1179
+    "seed": 454680,
+    "hash": 3492015456,
+    "frames": 5676,
+    "seat": 3,
+    "at": 351,
+    "since": 280
   },
   "bollard": {
     "slots": [
@@ -279,18 +279,18 @@
   },
   "fid": {
     "slots": [
-      ["davit", 2],
-      ["fid", 2],
+      ["davit", 1],
       ["skipjack", 2],
+      ["fid", 1],
       ["semaphore", 3]
     ],
     "stage": "saltpan",
-    "seed": 210886,
-    "hash": 3186031290,
-    "frames": 4544,
-    "seat": 1,
-    "at": 1553,
-    "since": 1504
+    "seed": 674402,
+    "hash": 1686200274,
+    "frames": 4005,
+    "seat": 2,
+    "at": 463,
+    "since": 345
   },
   "skipjack": {
     "slots": [
@@ -339,18 +339,18 @@
   },
   "semaphore": {
     "slots": [
-      ["semaphore", 0],
-      ["skipjack", 0],
-      ["davit", 2],
-      ["fender", 2]
+      ["semaphore", 1],
+      ["fid", 0],
+      ["fender", 1],
+      ["skipjack", 1]
     ],
     "stage": "saltpan",
-    "seed": 416994,
-    "hash": 3920305767,
-    "frames": 4957,
+    "seed": 145686,
+    "hash": 989588342,
+    "frames": 4126,
     "seat": 0,
-    "at": 420,
-    "since": 373
+    "at": 2510,
+    "since": 2457
   },
   "pair": {
     "slots": [

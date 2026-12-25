@@ -2,7 +2,7 @@ import type { Choice } from "#/film/index.lens.ts";
 import { ST, groundAt } from "#/sim/index.ts";
 import { CARDS, MACHINES, SYSTEM, beamOf, isMelee, type Weapon } from "#/tuning/index.ts";
 import type { Deed, Footage } from "./footage.ts";
-import { portrait, type Pose } from "./portrait.ts";
+import { portrait, veil, type Pose } from "./portrait.ts";
 import { LASTS, OPENER, PACE, SHOWCASES, landsOn } from "./showcase.ts";
 
 export interface Moment {
@@ -80,17 +80,21 @@ function framed(
 }
 
 function posing(f: Footage, seat: number, from: number): number {
-  const { verdict, yaw } = framed(f, { seat, rival: null }, from, PACE.near);
+  const { verdict, views, yaw } = framed(f, { seat, rival: null }, from, PACE.near);
   const times = Array.from({ length: (PACE.near * BEAT) / 8 }, (_, i) => from + i * 8);
   const bodies = times.map((t) => f.body(seat, t));
   const share = (of: (body: (typeof bodies)[number]) => number): number =>
     bodies.reduce((n, body) => n + of(body), 0) / bodies.length;
+  const veiled = Math.max(
+    ...views.map((view, i) => veil(view, f.body(seat, from + i), f.others(seat, from + i))),
+  );
   return (
     5 * near(-verdict.tall, -0.75, -0.45) -
     6 * (verdict.hidden + verdict.clutter + verdict.worst) -
     4 * near(Math.min(...times.map((t) => f.alone(seat, t, seat))), 12, 28) +
     2 * share((body) => Math.cos(yaw - body.yaw)) -
-    8 * share((body) => Number(body.reacts))
+    8 * share((body) => Number(body.reacts)) -
+    8 * near(-veiled, -0.3, -0.05)
   );
 }
 

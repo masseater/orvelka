@@ -4,6 +4,7 @@ import { VERDICT } from "#/camera/index.ts";
 import { CARDS, MACHINES, machineIndex } from "#/tuning/index.ts";
 import { CAMPAIGNS, ROLES, TOGETHER } from "./campaigns.ts";
 import { Footage } from "./footage.ts";
+import { veil } from "./portrait.ts";
 import { survey } from "./scout.ts";
 import { SHOWCASES } from "./showcase.ts";
 import { beatOf, musicFrom, storyboard } from "./story.ts";
@@ -79,6 +80,17 @@ describe("機体の紹介", () => {
   it("コストの高い機体から順に出る", () => {
     const costs = SHOWCASES.map(({ id }) => MACHINES[machineIndex(id)]!.cost);
     expect(costs).toEqual(costs.toSorted((a, b) => b - a));
+  });
+
+  it("大写しの手前を横切る機体だけを、画面を覆う広さで数える", () => {
+    const view = { eye: [0, 9, 60], look: [0, 9, 0], fov: 40 } as const;
+    const hero = { x: 0, y: 0, z: 0 };
+    const covered = (x: number, z: number): number => veil(view, hero, [{ x, y: 0, z }]);
+    expect(covered(0, 40)).toBeGreaterThan(covered(0, 20));
+    expect(covered(0, 40)).toBeGreaterThan(0.5);
+    expect(covered(0, -20)).toBe(0);
+    expect(covered(90, 20)).toBe(0);
+    expect(veil(view, hero, [])).toBe(0);
   });
 });
 

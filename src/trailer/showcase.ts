@@ -96,7 +96,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "davit",
     stage: "saltpan",
-    line: "飛ばした腕でつかむ",
+    line: "両腕を飛ばして挟み取る",
     setup: ["charge", "sub"],
     payoff: ["sub"],
     proves: (f, e) => blowsAfter(f, e) > 1,
@@ -118,7 +118,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "outrigger",
     stage: "drydock",
-    line: "左右の砲で挟み撃つ",
+    line: "左右の砲で挟み撃ちにする",
     setup: ["charge", "spshot"],
     payoff: ["spshot.fore"],
   },
@@ -140,7 +140,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "semaphore",
     stage: "saltpan",
-    line: "号令で砲撃を呼ぶ",
+    line: "旗の合図で援軍を呼ぶ",
     setup: ["charge", "sub.side"],
     payoff: ["sub.side"],
     more: ["call"],
