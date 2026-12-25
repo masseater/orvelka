@@ -71,7 +71,7 @@ export class Effects {
     this.volleys = new Volleys(this.group, kit, actors);
     this.gunfire = new Gunfire(kit, this.volleys);
     this.echoes = new Echoes(this.group, kit.sides, actors);
-    this.footwork = new Footwork(kit, this.echoes);
+    this.footwork = new Footwork(this.group, kit, this.echoes);
     this.blades = new Blades(kit);
     this.wakes = new Wakes(kit);
     this.pillars = new Pillars(kit);
@@ -146,6 +146,7 @@ export class Effects {
     this.gunfire.holdBeams(w, actors);
     this.echoes.tick();
     this.pillars.tick();
+    this.footwork.fade();
     for (const a of actors) this.follow(w, bySlot(w, a.slot)!, a);
   }
 
@@ -161,6 +162,7 @@ export class Effects {
       this.sand.draw(a.slot, alpha);
     }
     this.pillars.draw(alpha);
+    this.footwork.draw(alpha);
     kit.close();
     kit.eye(alpha, eye);
   }

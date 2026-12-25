@@ -7,6 +7,7 @@ export default rules({
   lock: 180,
   gun: [2.6, 11, 9.6],
   jet: { form: "drips", tone: 0xff8a1e },
+  foot: "sole",
   charge: { shot: 110, melee: 110 },
   legs: {
     dash: 2.1,

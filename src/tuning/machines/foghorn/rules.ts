@@ -6,6 +6,7 @@ export default rules({
   hp: 660,
   gun: [2, 16, 6],
   jet: { form: "rings", tone: 0xffd23c },
+  foot: "pillar",
   charge: { shot: 100, melee: 110 },
   legs: {
     dash: 2.15,

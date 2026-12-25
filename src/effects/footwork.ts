@@ -1,8 +1,9 @@
-import type { Vector3 } from "three/webgpu";
+import type { Group, Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import type { Actor } from "#/motion/index.ts";
 import { lin, type V } from "#/render/index.ts";
 import { ST, UKEMI, meleeOf, spec, type Fighter, type World } from "#/sim/index.ts";
+import type { Foot } from "#/tuning/index.ts";
 import { gain, xyz } from "#/vec.ts";
 import { wash } from "./boat.ts";
 import type { Echoes } from "./echoes.ts";
@@ -10,6 +11,7 @@ import { aft, charging, lunging, pace, plunging, soaring, under } from "./fighte
 import { GLOW } from "./glows.ts";
 import { heated, tintOf } from "./jets.ts";
 import { ASH, SEA, type Kit } from "./kit.ts";
+import { Prints } from "./prints.ts";
 import { skim } from "./skim.ts";
 
 const MIRE: V = lin(0xf2a900);
@@ -25,15 +27,35 @@ const IMPACT: Partial<Record<Fighter["reaction"], number>> = {
   forced: 1,
 };
 
+interface Scuff {
+  n: number;
+  ring: number;
+  size: number;
+  speed: number;
+  up: number;
+  alpha: number;
+  life: number;
+  chips: number;
+}
+const SCUFF: Record<Foot, Scuff> = {
+  sole: { n: 2, ring: 1, size: 1, speed: 1, up: 0.03, alpha: 1, life: 1, chips: 0 },
+  claw: { n: 3, ring: 1.7, size: 0.5, speed: 1.5, up: 0.1, alpha: 1, life: 0.7, chips: 2 },
+  pillar: { n: 7, ring: 2, size: 1.05, speed: 2.4, up: 0.02, alpha: 1.15, life: 1.15, chips: 1 },
+  hem: { n: 5, ring: 2.8, size: 1.3, speed: 0.7, up: 0.01, alpha: 0.75, life: 1.6, chips: 0 },
+};
+
 export class Footwork {
   private readonly kit: Kit;
   private readonly echoes: Echoes;
+  private readonly prints: Prints;
   private readonly dodges = new Set<number>();
   private readonly lunges = new Set<number>();
 
-  constructor(kit: Kit, echoes: Echoes) {
+  constructor(group: Group, kit: Kit, echoes: Echoes) {
     this.kit = kit;
     this.echoes = echoes;
+    this.prints = new Prints(kit.air);
+    group.add(this.prints.mesh);
   }
 
   kickoff(w: World, f: Fighter, force: number): void {
@@ -490,24 +512,43 @@ export class Footwork {
     }
   }
 
+  fade(): void {
+    this.prints.tick();
+  }
+
+  draw(alpha: number): void {
+    this.prints.draw(alpha);
+  }
+
   clear(): void {
     this.dodges.clear();
     this.lunges.clear();
+    this.prints.clear();
   }
 
   private steps(w: World, f: Fighter, a: Actor): void {
     const { kit } = this;
     const { stage } = w;
     const busy = f.meleeKey ? 0.55 : 1;
-    for (const m of a.motion.marks)
-      kit.puffs([m.x, f.y, m.z], m.hard > 0.5 && !f.meleeKey ? 5 : 2, {
+    const { foot } = spec(f);
+    const { n, ring, size, speed, up, alpha, life, chips } = SCUFF[foot];
+    for (const m of a.motion.marks) {
+      kit.puffs([m.x, f.y, m.z], m.hard > 0.5 && !f.meleeKey ? Math.max(5, n) : n, {
         stage,
-        size: (1.2 + m.hard * 1.5) * busy,
-        speed: 0.12 + m.hard * 0.5,
-        alpha: (0.34 + m.hard * 0.4) * busy,
-        life: (26 + m.hard * 16) * busy,
-        up: 0.03,
-        ring: 1,
+        size: (1.2 + m.hard * 1.5) * busy * size,
+        speed: (0.12 + m.hard * 0.5) * speed,
+        alpha: (0.34 + m.hard * 0.4) * busy * alpha,
+        life: (26 + m.hard * 16) * busy * life,
+        up,
+        ring,
       });
+      if (chips)
+        kit.debris([m.x, m.y + 0.3, m.z], chips, 0.3 + m.hard * 0.3, m.y, {
+          paint: gain(kit.dust, 0.75),
+          size: 0.2,
+          way: [-Math.sin(f.yaw), 0.6, -Math.cos(f.yaw)],
+        });
+      this.prints.press(stage, foot, m, f.yaw, m.hard);
+    }
   }
 }

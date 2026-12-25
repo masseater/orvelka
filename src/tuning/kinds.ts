@@ -33,6 +33,14 @@ export const JETS = {
 } as const;
 export type JetForm = keyof typeof JETS;
 
+export const FEET = {
+  sole: "つま先とかかとの足",
+  claw: "逆関節の3本爪",
+  pillar: "太い柱",
+  hem: "裾の広い装甲",
+} as const;
+export type Foot = keyof typeof FEET;
+
 export const KIND = {
   melee: {
     name: "格闘機",

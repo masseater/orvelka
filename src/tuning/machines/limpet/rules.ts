@@ -6,6 +6,7 @@ export default rules({
   hp: 540,
   gun: [0, 15, -4],
   jet: { form: "bubbles", tone: 0xa4ff3a },
+  foot: "sole",
   charge: { shot: 105, melee: 110 },
   legs: {
     dash: 3,
