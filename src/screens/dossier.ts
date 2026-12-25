@@ -44,10 +44,7 @@ export function dossier(app: App, { list, at, keys, pick }: Tour): Page {
         },
         ...(pick
           ? {
-              act: () => {
-                pick(shown);
-                app.menu.pop(true);
-              },
+              act: () => pick(shown),
             }
           : {}),
       })),

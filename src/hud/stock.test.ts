@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vite-plus/test";
+import { signSvg } from "#/lettering/index.ts";
 import { ST, bySlot } from "#/sim/index.ts";
 import { close, ready, rig } from "#/trials/index.ts";
 import {
@@ -83,6 +84,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
       const script = ready(f, c);
       f.ammo = actionsOf(m).map((q) => q?.ammo?.max ?? 0);
       r.play([script], l.act.start + 20);
+      f.mode = 0;
       const now = stockOf(r.w, f).find((q) => q.line.key === l.key)!;
       expect(now.load!.count, l.act.id).toBeLessThan(l.act.ammo!.max);
       expect(now.load!.part, l.act.id).toBeLessThan(1);
@@ -97,12 +99,27 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
     const { r, f } = seat(close(c) ? 20 : 110);
     const seen: number[] = [];
     r.play([ready(f, c)], 120, (w) => {
-      const q = stockOf(w, f).find((i) => i.out && i.line.kin.has(c.id));
-      if (q) seen.push(q.out!.left / q.out!.total);
+      const q = stockOf(w, f).find((i) => i.out.length && i.line.kin.has(c.id));
+      if (q) seen.push(q.out[0]!);
     });
     expect(seen.length).toBeGreaterThan(8);
     expect(seen.every((v) => v >= 0 && v <= 1)).toBe(true);
     expect(seen.at(-1)!).toBeLessThan(seen[0]!);
+  });
+
+  test("同時に並ぶ武装は、どれも違う絵になる", () => {
+    const looks = [
+      ...m.modes.map((_q, i) => [i, false] as const),
+      ...(m.morph ? [[0, true] as const] : []),
+    ];
+    for (const [mode, fly] of looks) {
+      const acts = linesOf(machine, mode, fly).flatMap((l) => [l.act, ...l.tabs.map((t) => t.act)]);
+      const drawn = new Map([...new Set(acts)].map((a) => [a.id, signSvg(a)]));
+      const twins = [...drawn].filter(([id, svg]) =>
+        [...drawn].some(([q, s]) => q !== id && s === svg),
+      );
+      expect(twins.map(([id]) => id)).toEqual([]);
+    }
   });
 
   test("形が2つ以上あれば、名前といまの形が出る", () => {

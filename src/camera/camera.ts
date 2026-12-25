@@ -11,9 +11,11 @@ import {
   segmentHit,
   stageOf,
   surfaceAt,
+  usesSuper,
   type Fighter,
 } from "#/sim/index.ts";
 import { SYSTEM, charges, type Stage } from "#/tuning/index.ts";
+import { openSide } from "./aside.ts";
 import type { CameraCue } from "./cue-kit.ts";
 import { cuesOf } from "./cues.ts";
 import { DUET, Duet, backing } from "./duet.ts";
@@ -32,6 +34,7 @@ export const CAMERA = {
   clash: 0.46,
   gap: 0.06,
   sole: 1,
+  beside: 0.95,
 };
 
 const CORE = 9.5;
@@ -48,6 +51,8 @@ const BESIDE = 0.06;
 const EASE = 10;
 const BACK = 24;
 const SWEEP = 8.5 * RAD;
+const LEAN = 0.16;
+const HUGGING = { from: 40, full: 22, level: 14, lag: 0.03 };
 const FOUND = 12 * RAD;
 const PASSED = 100 * RAD;
 const ASIDE = 20;
@@ -56,6 +61,7 @@ const PULL = { most: 1.7, out: 0.14, back: 0.03 };
 const HANG = 14;
 const LAND = 1.5;
 const LONG = 9.5;
+const BITE = { from: 7, full: 22, in: 0.24, dolly: 0.12, fov: 5, stiff: 0.2, damp: 0.66 };
 const AFLOAT = { reach: 0.17, low: 0.08, hang: 3.4 };
 
 const DIALS = [
@@ -72,6 +78,10 @@ const DIALS = [
   "slide",
 ] as const;
 type Dial = (typeof DIALS)[number];
+const TURNING: ReadonlySet<Dial> = new Set(["orbit", "focus", "on", "solo", "duet", "slide"]);
+const HELD = 0.08;
+const poised = (f: Fighter): number =>
+  f.meleeKey !== "" && f.state === ST.act && f.hitstop > 0 ? HELD : 1;
 type Dials = Record<Dial, number>;
 const REST: Dials = {
   dolly: 1,
@@ -113,6 +123,7 @@ interface State {
   sail: number;
   lay: number;
   near: number;
+  lean: number;
   tx: number;
   ty: number;
   tz: number;
@@ -129,6 +140,7 @@ interface State {
   ox: number;
   oy: number;
   oz: number;
+  bite: number;
 }
 type Plain = Exclude<keyof State, "yaw">;
 const SETTLED: Omit<State, "yaw" | "rise"> = {
@@ -139,6 +151,7 @@ const SETTLED: Omit<State, "yaw" | "rise"> = {
   sail: 0,
   lay: 0,
   near: 0,
+  lean: 1,
   tx: 0,
   ty: 0,
   tz: 0,
@@ -155,6 +168,7 @@ const SETTLED: Omit<State, "yaw" | "rise"> = {
   ox: 0,
   oy: 0,
   oz: 0,
+  bite: 0,
 };
 
 const TOPS = new Map<string, number>();
@@ -193,6 +207,11 @@ export function cueOf(f: Fighter): CameraCue | null {
   );
 }
 
+const plainCue = (f: Fighter): CameraCue | null => {
+  const cue = cueOf(f);
+  return cue && usesSuper(f) && !cue.hit && !cue.duet ? null : cue;
+};
+
 const widening = (f: Fighter): number => {
   if (f.meleeKey) return f.meleePhase === 0 ? 3.5 : 0;
   if (f.state === ST.step || f.state === ST.knock) return 0;
@@ -217,6 +236,9 @@ function clear(f: Fighter, t: Fighter, yaw: number, far: number): number {
   return on < 0 || on > far + 14 ? 1 : clamp(Math.abs(dx * z - dz * x) / 14, 0, 1);
 }
 
+const swing = ({ near, lean }: Pick<State, "near" | "lean">, d: Dials): number =>
+  near * lean * TURN * (1 - d.on) + d.orbit * RAD;
+
 export class Follow {
   readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.6, 5200);
   private cur: State = { yaw: 0, rise: CAMERA.low, ...SETTLED };
@@ -237,6 +259,8 @@ export class Follow {
   private seeking = false;
   private trauma = 0;
   private clock = 0;
+  private stop = 0;
+  private loose = 0;
   private push = new Vector3();
   private ready = false;
   private fresh = true;
@@ -245,7 +269,9 @@ export class Follow {
   private v = new Vector3();
   private look = new Vector3();
   private seat = new Vector3();
-  shake = 1;
+  private shake = 1;
+  private far = 1;
+  superCam = true;
   crest = 19;
   deck = 19;
   lay = 0;
@@ -257,8 +283,9 @@ export class Follow {
     shakes: Shake[],
     forced?: CameraCue | null,
     holder?: Fighter,
+    ear: { x: number; y: number; z: number } = f,
   ): void {
-    const turn = this.swing(this.cur.near, this.dial) - this.swing(this.prev.near, this.past);
+    const turn = swing(this.cur, this.dial) - swing(this.prev, this.past);
     this.prev = { ...this.cur };
     this.past = { ...this.dial };
     const c = this.cur;
@@ -270,6 +297,7 @@ export class Follow {
     let yaw = f.yaw;
     let near = 0;
     let far = 0;
+    let hugging = 0;
     let foe = [Math.sin(c.yaw) * 60, 0, Math.cos(c.yaw) * 60];
     let rise = low;
     if (t) {
@@ -282,11 +310,13 @@ export class Follow {
       const over = t.y - f.y - c.oy;
       near = clamp((46 - d) / 26, 0, 1) * (Math.abs(over) < 30 ? 1 : 0);
       far = clamp((d - 70) / 90, 0, 1);
+      if (Math.abs(over) < HUGGING.level)
+        hugging = CAMERA.beside * clamp((HUGGING.from - d) / (HUGGING.from - HUGGING.full), 0, 1);
       foe = [dx, over, dz];
       if (t.slot !== this.watched || !alive(t)) this.seeking = true;
       this.watched = t.slot;
       rise = this.over(d, over + c.hang, c.reach, low, STEEP + (CAMERA.clash - STEEP) * near);
-      const o = Math.abs(this.swing(c.near, this.dial));
+      const o = Math.abs(swing(c, this.dial));
       const beside = Math.atan2(d * Math.sin(o), c.reach + d * Math.cos(o));
       rise = mix(
         rise,
@@ -303,11 +333,13 @@ export class Follow {
     if (!this.seeking && Math.abs(wrap(yaw - c.yaw)) > PASSED && Math.abs(this.dial.orbit) > ASIDE)
       this.swap();
     const gap = wrap(yaw - c.yaw);
-    c.yaw += clamp(
-      gap * clamp(CAMERA.turn * (1 - near * 0.6) + Math.abs(gap) * 0.03, 0, 0.3),
-      Math.min(0, -SWEEP - turn),
-      Math.max(0, SWEEP - turn),
-    );
+    c.yaw +=
+      poised(f) *
+      clamp(
+        gap * clamp(CAMERA.turn * (1 - near * 0.6) + Math.abs(gap) * 0.03, 0, 0.3),
+        Math.min(0, -SWEEP - turn),
+        Math.max(0, SWEEP - turn),
+      );
     this.seeking &&= Math.abs(gap) > FOUND;
     if (this.seeking)
       foe = [
@@ -321,22 +353,29 @@ export class Follow {
     const fov = CAMERA.fov - c.far * 10 + widening(f) - strike * 2;
     c.fov += (fov - c.fov) * (fov > c.fov ? 0.2 : 0.07);
     c.lift += (clamp(-f.vy * 0.5, -0.9, 0.9) - c.lift) * (f.grounded ? 0.1 : 0.3);
-    const brawl = near * (f.meleeKey !== "" || (t && t.meleeKey) ? 1 : 0);
+    const brawl = Math.max(hugging, near * (f.meleeKey !== "" || (t && t.meleeKey) ? 1 : 0));
     const swift = this.seeking ? 0 : clamp(this.dial.hang, 0, 1);
     for (const [k, v, rate] of [
       ["tx", foe[0]!, 0.2],
-      ["ty", foe[1]!, mix(0.2, 0.42, near)],
+      ["ty", foe[1]!, mix(0.2, strike ? 0.7 : 0.42, near)],
       ["tz", foe[2]!, 0.2],
     ] as const)
       c[k] += (v - c[k]) * mix(rate, 1, swift);
-    c.near += (brawl - c.near) * (brawl > c.near ? 0.15 : 0.045);
+    c.near += (brawl - c.near) * (brawl > c.near ? 0.15 : 0.045) * poised(f);
+    const held = c.lean < 0 ? -1 : 1;
+    const side = f.meleeKey
+      ? openSide(f, held)
+      : c.near < HUGGING.lag && Math.abs(gap) > HUGGING.lag
+        ? -Math.sign(gap)
+        : held;
+    c.lean += clamp(side - c.lean, -LEAN, LEAN) * poised(f);
     c.far += (far - c.far) * 0.05;
     const ebb = Math.hypot(f.vx, f.vz) < Math.hypot(c.vx, c.vz) ? 0.2 : 1;
     c.vx += (f.vx - c.vx) * ebb;
     c.vz += (f.vz - c.vz) * ebb;
     c.wx += (f.vx - c.wx) * 0.09;
     c.wz += (f.vz - c.wz) * 0.09;
-    this.steer(stage, f, t, forced === undefined ? cueOf(f) : forced);
+    this.steer(stage, f, t, forced === undefined ? (this.superCam ? cueOf : plainCue)(f) : forced);
     this.pair(stage, f, t);
     const room =
       this.dial.hang > 0.01
@@ -346,15 +385,31 @@ export class Follow {
     c.hang = AFLOAT.hang * c.sail + this.room;
     const reach =
       CAMERA.distance *
+      this.far *
       (1 + AFLOAT.reach * c.sail) *
       clamp(
-        this.open(stage, f, c.yaw + this.swing(c.near, this.dial), c.rise + this.dial.rise * RAD),
+        this.open(stage, f, c.yaw + swing(c, this.dial), c.rise + this.dial.rise * RAD),
         0.7,
         1,
       );
     c.reach += (reach - c.reach) * (reach < c.reach ? 0.45 : 0.06);
+    this.sink(f);
     this.follow(f);
-    this.rattle(shakes, f, f.slot);
+    this.rattle(shakes, ear, f.slot);
+  }
+
+  private sink(f: Fighter): void {
+    const c = this.cur;
+    const landed = f.state === ST.act && f.hitstop > 0;
+    this.stop = landed ? Math.max(this.stop, f.hitstop) : 0;
+    const hold = clamp((this.stop - BITE.from) / (BITE.full - BITE.from), 0, 1);
+    if (landed && hold > 0) {
+      this.loose = 0;
+      c.bite += (hold - c.bite) * BITE.in;
+      return;
+    }
+    this.loose = (this.loose - c.bite * BITE.stiff) * BITE.damp;
+    c.bite += this.loose;
   }
 
   private follow(f: Fighter): void {
@@ -408,10 +463,17 @@ export class Follow {
     this.clock++;
   }
 
+  adopt({ shake, reach, superCam }: { shake: number; reach: number; superCam: boolean }): void {
+    this.shake = shake;
+    this.far = reach;
+    this.superCam = superCam;
+  }
+
   reset(): void {
     this.ready = false;
     this.fresh = true;
     this.trauma = 0;
+    this.loose = 0;
     this.room = 0;
     this.push.set(0, 0, 0);
     Object.assign(this.cur, SETTLED);
@@ -448,10 +510,16 @@ export class Follow {
   }
 
   private steer(stage: Stage, f: Fighter, t: Fighter | undefined, next: CameraCue | null): void {
+    if (next?.duet && t && Math.hypot(t.x - f.x, t.z - f.z) > DUET.apart) next = null;
     if (!next && this.cue && between(f) && !looksAway(f)) next = this.cue;
     if (next !== this.cue) {
       if (next) {
-        if (next.flank || Math.abs(this.dial.orbit) < 4 || next.ease === 0)
+        if (
+          next.flank ||
+          Math.abs(this.dial.orbit) < 4 ||
+          next.ease === 0 ||
+          openSide(f, this.side) !== this.side
+        )
           this.side = this.free(stage, f, t, next);
         if (next.ease === 0) return this.cut(next, this.side);
         this.span = next.ease ?? EASE;
@@ -460,12 +528,13 @@ export class Follow {
     }
     const to = this.goal(this.cue);
     const w = 5.4 / Math.max(2, this.span);
-    const e = Math.exp(-w);
     for (const k of DIALS) {
+      const step = TURNING.has(k) ? poised(f) : 1;
+      const e = Math.exp(-w * step);
       const x = this.dial[k] - to[k];
       const v = this.rate[k] + w * x;
-      this.dial[k] = to[k] + (x + v) * e;
-      this.rate[k] = (this.rate[k] - w * v) * e;
+      this.dial[k] = to[k] + (x + v * step) * e;
+      this.rate[k] = (this.rate[k] - w * v * step) * e;
     }
   }
 
@@ -479,7 +548,7 @@ export class Follow {
   private pair(stage: Stage, f: Fighter, t: Fighter | undefined): void {
     const { duet } = this;
     const c = this.cur;
-    const plain = c.yaw + this.swing(c.near, this.dial);
+    const plain = c.yaw + swing(c, this.dial);
     const k = this.dial.duet;
     if (!this.cue?.duet && k < 0.002 && Math.abs(c.flank) < 0.002) {
       duet.drop();
@@ -487,10 +556,12 @@ export class Follow {
       this.view = plain;
       return;
     }
-    if (duet.live) duet.tick(f, t);
+    if (duet.live) duet.tick(f, t, poised(f));
     else if (t) {
+      const first = openSide(f, c.lean < 0 ? -1 : 1);
       const at = (s: number): number => Duet.open(stage, f, t, c.yaw + s * DUET.side);
-      duet.start(c.yaw + (at(1) < 0.8 && at(-1) > at(1) + 0.15 ? -1 : 1) * DUET.side, f, t);
+      const side = at(first) < 0.8 && at(-first) > at(first) + 0.15 ? -first : first;
+      duet.start(c.yaw + side * DUET.side, f, t);
       this.off = wrap(duet.yaw - plain);
     }
     const gap = duet.yaw - plain;
@@ -500,21 +571,21 @@ export class Follow {
   }
 
   private free(stage: Stage, f: Fighter, t: Fighter | undefined, cue: CameraCue): number {
-    const first = cue.flank ? -f.meleeSide : 1;
+    const first = cue.flank ? -f.meleeSide : openSide(f, 1);
     if (Math.abs(cue.orbit ?? 0) < 8) return first;
     const rise = this.cur.rise + (cue.rise ?? 0) * RAD;
     const at = (s: number): number => {
       const yaw = this.cur.yaw + s * cue.orbit! * RAD;
       return Math.min(
         this.open(stage, f, yaw, rise),
-        t ? clear(f, t, yaw, CAMERA.distance * (cue.dolly ?? 1)) : 1,
+        t ? clear(f, t, yaw, CAMERA.distance * this.far * (cue.dolly ?? 1)) : 1,
       );
     };
     return at(first) < 0.72 && at(-first) > at(first) + 0.15 ? -first : first;
   }
 
   private open(stage: Stage, f: Fighter, yaw: number, rise: number): number {
-    const D = CAMERA.distance;
+    const D = CAMERA.distance * this.far;
     const flat = Math.cos(rise) * D;
     const y = f.y + 13;
     const hit = segmentHit(
@@ -546,10 +617,6 @@ export class Follow {
     return least(lo, hi, (e) => gap(e) >= 0, 10);
   }
 
-  private swing(near: number, d: Dials): number {
-    return near * TURN * (1 - d.on) + d.orbit * RAD;
-  }
-
   private sight(alpha: number, at: { x: number; y: number; z: number }, aspect: number) {
     const cam = this.camera;
     const a = this.prev;
@@ -561,7 +628,7 @@ export class Follow {
     const near = m("near");
     const yaw = a.yaw + wrap(b.yaw - a.yaw) * alpha;
     const rise = clamp(mix(m("rise"), 0.12, d.solo) + d.rise * RAD, -0.32, 1.2);
-    const fov = m("fov") + d.fov;
+    const fov = m("fov") + d.fov - BITE.fov * m("bite");
     const half = Math.tan((fov * Math.PI) / 360);
     const lx = clamp((m("wx") - m("vx")) * 1.1, -2.4, 2.4);
     const lz = clamp((m("wz") - m("vz")) * 1.1, -2.4, 2.4);
@@ -594,7 +661,7 @@ export class Follow {
       number,
     ];
     const wide = clamp(1.5 / aspect, 0.92, 1.35);
-    const plain = m("reach") * wide * (1 + near * 0.12) * d.dolly;
+    const plain = m("reach") * wide * (1 + near * 0.12) * d.dolly * (1 - BITE.dolly * m("bite"));
     const reach = (o: number): number => {
       const need = (r: number): number => {
         place(o, r);
@@ -610,7 +677,7 @@ export class Follow {
       place(o, reach(o));
       return wrap(Math.atan2(tx - cam.position.x, tz - cam.position.z) - o);
     };
-    const full = this.swing(near, d);
+    const full = swing({ near, lean: m("lean") }, d);
     const shown = (o: number): boolean => Math.abs(lead(yaw + o)) <= rim + own;
     const turn =
       d.on < 0.01 || shown(full) ? full : full * (1 - least(0, 1, (q) => shown(full * (1 - q)), 7));

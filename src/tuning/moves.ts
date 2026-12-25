@@ -1,4 +1,4 @@
-import type { Kind } from "./kinds.ts";
+import type { Foot, JetForm, Kind } from "./kinds.ts";
 import type { HitKind } from "./reactions.ts";
 import type { SlideKind } from "./slides.ts";
 
@@ -141,6 +141,7 @@ export interface ShotSpec {
   hp?: number;
   relay?: string[];
   seek?: number;
+  dial?: number;
   around?: "target" | "owner";
   park?: number;
   crawl?: number;
@@ -214,12 +215,15 @@ export interface MeleeStage {
   down: number;
   hit: HitKind;
   launch: readonly [forward: number, up: number];
-  stop?: number;
+  stop: number;
+  freeze?: number;
   grip?: Grip;
   hits?: number;
   every?: number;
   fells?: Fells;
-  end?: Partial<Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "stop" | "grip" | "fells">>;
+  end?: Partial<
+    Pick<MeleeStage, "dmg" | "down" | "hit" | "launch" | "stop" | "freeze" | "grip" | "fells">
+  >;
   leave?: number;
   path?: Path;
   far?: true;
@@ -417,6 +421,9 @@ export interface MachineSpec {
   dashes: number;
   lock: number;
   crawler: boolean;
+  treads: boolean;
+  jet: { form: JetForm; tone: number };
+  foot: Foot;
   legs: Legs;
   morph?: Morph;
   skip?: Skip;

@@ -2,14 +2,14 @@ import { CanvasTarget, type WebGPURenderer } from "three/webgpu";
 import { Cpu } from "#/ai/index.ts";
 import type { Ear, Sound } from "#/audio/index.ts";
 import { BattleView } from "#/battle/index.ts";
-import { Rumble, type Action, type Devices } from "#/controls/index.ts";
+import { Rumble, type Action, type DeviceId, type Devices } from "#/controls/index.ts";
 import { FrameLog, type Fit, type Part } from "#/frames/index.ts";
 import { Hud } from "#/hud/index.ts";
 import { CPU_PLAYS, SEATS, framesDue, type Bout, type Timeline } from "#/net/index.ts";
 import { Ledger, Recount, restart, type LogEntry, type Turn } from "#/records/index.ts";
 import { HitBoxes } from "#/render/index.ts";
 import { REV, packWords, unpackWords, type SavedReplay } from "#/replay/index.ts";
-import type { SaveData } from "#/save/index.ts";
+import type { SaveData, Settings } from "#/save/index.ts";
 import {
   NEUTRAL,
   bySlot,
@@ -150,7 +150,9 @@ export class Match {
       views.map((slot, i) => ({ slot, target: targets[i]! })),
       cfg.mode === "bench" ? "high" : save.settings.quality,
       {
-        opening: !staged ? null : cfg.brief || cfg.mode === "replay" ? "brief" : "full",
+        opening: staged
+          ? (cfg.opening ?? (cfg.brief || cfg.mode === "replay" ? "brief" : "full"))
+          : null,
         ends: staged,
         fixed: !!cfg.live,
       },
@@ -160,17 +162,26 @@ export class Match {
       cfg.replay?.names ??
       (views.length > 1 ? Object.fromEntries(views.map((slot, i) => [slot, `${i + 1}P`])) : null);
     if (names) for (const h of this.huds) h.names = names;
+    this.huds.forEach((h, i) => {
+      const { caps } = h;
+      h.caps = (a) => this.capOf(i, a) || caps(a);
+    });
     if (cfg.kind === "watch") for (const h of this.huds) h.squads = SQUADS;
     if (cfg.title)
-      for (const h of this.huds)
-        h.heading = { mark: `ダイ${(cfg.course?.leg ?? 0) + 1}セン`, title: cfg.title };
-    for (const v of this.view.viewers) v.follow.shake = save.settings.shake;
+      for (const h of this.huds) h.heading = { leg: (cfg.course?.leg ?? 0) + 1, title: cfg.title };
+    this.suit(save.settings);
     if (this.aside) this.view.home = bySlot(this.world, views[0]!)!.team;
     this.boxes = new HitBoxes(this.view.arena.scene);
     if (this.drill) this.drill.moved = () => this.snap();
     if (this.watched) this.guide();
     this.lay();
     this.frames = cfg.load ? new FrameLog(renderer, cfg.load) : null;
+  }
+
+  suit(settings: Settings): void {
+    for (const { follow } of this.view.viewers) follow.adopt(settings);
+    this.view.flash = this.view.arena.lamps.force = settings.flash;
+    this.view.recolor();
   }
 
   private spend<T>(part: Part, run: () => T): T {
@@ -264,11 +275,20 @@ export class Match {
     });
   }
 
-  private keyName(i: number, a: Action): string {
+  private deviceOf(i: number): DeviceId | undefined {
     const own = this.cfg.mode === "bench" ? undefined : this.cfg.humans[i]?.devices;
     const last = this.devices.last();
-    const from = last && own?.includes(last) ? last : own?.[0];
+    return last && own?.includes(last) ? last : own?.[0];
+  }
+
+  private keyName(i: number, a: Action): string {
+    const from = this.deviceOf(i);
     return from ? this.devices.label(from, a) : "";
+  }
+
+  private capOf(i: number, a: Action): string {
+    const from = this.deviceOf(i);
+    return from ? this.devices.cap(from, a) : "";
   }
 
   private words(): number[] {

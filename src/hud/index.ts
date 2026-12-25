@@ -3,5 +3,7 @@ export { lane } from "./forces.ts";
 export { Hud } from "./hud.ts";
 export { HULL } from "./hull.ts";
 export { KeyLog } from "./keylog.ts";
+export { capLong } from "./keys.ts";
 export { proclaim } from "./proclaim.ts";
 export { RACK } from "./rack.ts";
+export { TOLD } from "./told.ts";

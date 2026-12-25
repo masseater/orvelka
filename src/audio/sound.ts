@@ -46,8 +46,8 @@ export class Sound extends Desk {
   private away = false;
   private late = false;
 
-  constructor() {
-    super();
+  constructor(tunes = true) {
+    super(tunes);
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && this.jets.on) this.away = true;
     });
@@ -226,8 +226,7 @@ export class Sound extends Desk {
         if (own) this.play("search", this.ui, { tune: this.tune(h.w) });
         return;
       case "order":
-        if (h.ears.some((q) => bySlot(h.w, q.slot)!.team === actor?.team))
-          this.play("order", this.ui);
+        if (own) this.play("order", this.ui);
         return;
       case "mode":
         if (!actor || MACHINES[actor.machine]!.id !== "capstan") h.say("mode", e, act);

@@ -14,7 +14,7 @@ import {
 import { Vector3 } from "three/webgpu";
 import { f1, f3, power, type F1, type F3 } from "#/render/index.ts";
 
-export const CREW = 5;
+export const CREW = 17;
 
 export class Peek {
   private readonly spot = uniform(new Vector3());
@@ -29,6 +29,10 @@ export class Peek {
 
   veil(slot: number, k: number): void {
     this.veiled[slot + 1] = k;
+  }
+
+  shown(slot: number): number {
+    return (1 - this.veiled[slot + 1]!) ** 2;
   }
 
   whole(): () => void {

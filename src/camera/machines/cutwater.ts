@@ -1,4 +1,4 @@
-import { both, burst, charge, cut, finish, snipe, wide } from "#/camera/cue-kit.ts";
+import { both, burst, charge, crush, cut, finish, snipe, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const cutwater: MachineCues = {
@@ -16,11 +16,12 @@ export const cutwater: MachineCues = {
     ),
   },
   bouts: {
-    n: { last: finish({ orbit: 66, dolly: 0.74, rise: -11, roll: 5 }) },
+    n: { last: crush({ orbit: 60, dolly: 0.68, rise: -17 }) },
     f: {
       each: cut({ ease: 14, orbit: 60, dolly: 0.86, rise: -5, focus: 0.4 }),
-      last: finish({ ease: 7, orbit: 46, dolly: 0.98, fov: 6 }),
+      last: crush({ orbit: 52, dolly: 0.8, rise: -7 }),
     },
-    s: { last: finish({ roll: 4 }) },
+    s: { last: crush({ orbit: 60, dolly: 0.8, rise: -10, roll: 5 }) },
+    fell: { last: crush({ orbit: 52, dolly: 0.62, rise: -18, fov: -9, roll: 7 }) },
   },
 };

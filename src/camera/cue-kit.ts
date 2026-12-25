@@ -212,16 +212,123 @@ export const pass =
       from: 0,
       to: total - 4,
       hit: true,
-      ease: 12,
+      ease: 7,
       back: 30,
-      orbit: 34,
-      dolly: 1.06,
+      orbit: 66,
+      dolly: 1,
       rise: -7,
-      fov: 5,
-      focus: 0.3,
+      fov: 2,
+      focus: 0.4,
       ...o,
     },
   ];
+
+export const crush =
+  (o: Tweak = {}): Make =>
+  ({ start, total }) => [
+    {
+      from: 0,
+      to: start - 3,
+      ease: start * 0.8,
+      orbit: 54,
+      dolly: 0.7,
+      rise: -14,
+      fov: -6,
+      roll: 4,
+      focus: 0.35,
+      ...o,
+    },
+    {
+      from: start - 3,
+      to: total - 6,
+      hit: true,
+      ease: 5,
+      back: 34,
+      orbit: o.orbit ?? 46,
+      dolly: 1,
+      rise: -10,
+      fov: 6,
+      roll: -3,
+      focus: 0.5,
+    },
+  ];
+
+export const sever =
+  (o: Tweak = {}): Make =>
+  ({ start, total }) => [
+    {
+      from: 0,
+      to: start - 4,
+      ease: start * 0.7,
+      orbit: 58,
+      dolly: 0.74,
+      rise: -8,
+      fov: -6,
+      focus: 0.3,
+      ...o,
+    },
+    {
+      from: start - 4,
+      to: total - 4,
+      hit: true,
+      ease: 8,
+      back: 34,
+      orbit: 34,
+      dolly: 1.1,
+      rise: -7,
+      fov: 6,
+      roll: 3,
+      focus: 0.35,
+    },
+  ];
+
+const staged =
+  (wind: Tweak, blow: Tweak) =>
+  (o: Tweak = {}, struck: Tweak = {}): Make =>
+  ({ start, total }) => [
+    { from: 0, to: start - 2, ease: start * 0.7, ...wind, ...o },
+    {
+      from: start - 2,
+      to: total - 6,
+      hit: true,
+      ease: 5,
+      back: 34,
+      ...wind,
+      ...o,
+      ...blow,
+      ...struck,
+    },
+  ];
+
+export const worm = staged(
+  { orbit: 62, dolly: 0.84, rise: -36, fov: 8, focus: 0.3 },
+  { dolly: 1, fov: 14, roll: -4 },
+);
+export const crow = staged(
+  { orbit: 24, dolly: 1.24, rise: 40, fov: -2, focus: 0.2 },
+  { dolly: 1.1, fov: 5, roll: 5 },
+);
+export const facing = staged(
+  { orbit: 84, dolly: 0.96, rise: -8, fov: -2 },
+  { dolly: 1.02, fov: 6, roll: -5 },
+);
+export const bore = staged(
+  { orbit: 66, dolly: 0.58, rise: -9, fov: -7, focus: 0.5 },
+  { dolly: 1, fov: 9, roll: -5 },
+);
+export const tilt = staged(
+  { orbit: 56, dolly: 0.8, rise: -8, roll: 14, focus: 0.4 },
+  { dolly: 0.98, roll: -9, fov: 5 },
+);
+export const scope = staged(
+  { orbit: 72, dolly: 1.9, rise: -12, fov: -26, focus: 0.5 },
+  { dolly: 1.6, fov: -20 },
+);
+export const chase = staged(
+  { orbit: 32, dolly: 0.8, rise: -10, fov: 10 },
+  { orbit: 44, dolly: 1.12, fov: 15, roll: 4 },
+);
+export const afar = staged({ orbit: 20, dolly: 1.3, rise: 10, fov: 2 }, { dolly: 1.3, fov: 5 });
 
 export const loft = (o: Tweak = {}): Make =>
   finish({ orbit: 40, dolly: 0.88, rise: -14, fov: 2, focus: 0.3, ...o });
@@ -257,6 +364,7 @@ export const RAM: Bout = { last: finish({ orbit: 48, dolly: 0.84, fov: 4 }) };
 export const DASH = { ease: 6, back: 18, dolly: 0.94, rise: -2, fov: 6 };
 export const KIT = { ease: 6, back: 18, dolly: 0.84, rise: -5, fov: 0 };
 export const BLAST = { ease: 8, orbit: 54, dolly: 0.96, rise: -13, fov: 5 };
+export const ABOVE = { dolly: 1.08, rise: 0 };
 export const CHOP = finish({ orbit: 40, dolly: 0.92, rise: -9, hang: 0.5 });
 
 export interface Bout {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { ACTIONS, DEVICES, defaultBindings } from "#/controls/index.ts";
+import { SIDES } from "#/lettering/index.ts";
 import { ROSTER } from "#/mech/index.ts";
 import { ANY } from "#/net/index.ts";
 import {
@@ -73,15 +74,20 @@ describe("壊れたセーブ", () => {
       settings: {
         quality: "ultra",
         scale: 0.4,
+        size: 7,
+        sides: SIDES.length,
         shake: 9,
+        flash: -2,
+        reach: 1.3,
         rumble: -1,
         sfx: "大",
         music: -3,
         tune: "polka",
         alerts: 0,
+        superCam: "off",
         fps: null,
       },
-      last: { me: 40, stage: 9, meBurst: 7, level: -4, foeA: 1.5, devA: 2, devB: 2 },
+      last: { me: 40, stage: 9, meBurst: 7, foeALevel: -4, foeA: 1.5, devA: 2, devB: 2 },
       course: { shoal: 99, nowhere: 3 },
       lessons: { dash: 1, land: "x" },
       replays: [null, 3, { name: "x" }, replay()],
@@ -90,12 +96,17 @@ describe("壊れたセーブ", () => {
     expect(d.settings).toEqual({
       quality: "mid",
       scale: 0.5,
+      size: 1.4,
+      sides: 0,
       shake: 1,
+      flash: 0,
+      reach: 1.18,
       rumble: 0,
       sfx: 0.8,
       music: 0,
       tune: "",
       alerts: true,
+      superCam: true,
       fps: false,
     });
     expect(d.course).toEqual({ shoal: COURSES.find((c) => c.id === "shoal")!.legs.length });
@@ -103,7 +114,7 @@ describe("壊れたセーブ", () => {
     expect(d.replays).toHaveLength(1);
     expect(d.training).toMatchObject({ dummy: "stand", stun: true });
     const f = formOf(d.last);
-    expect(f).toMatchObject({ me: 0, stage: 0, meBurst: 0, level: 2, foeA: 1 });
+    expect(f).toMatchObject({ me: 0, stage: 0, meBurst: 0, foeALevel: 2, foeA: 7 });
     expect(f.devA).not.toBe(f.devB);
   });
 
@@ -293,9 +304,11 @@ describe("リプレイのファイル", () => {
 
 describe("編成から試合を作る", () => {
   it("選んだ CPU の強さが、対戦でも使われる", () => {
-    const c = sortie("pair", fixed({ ...formOf({}), two: 1, level: 4 }), { seed: 1 });
+    const c = sortie("pair", fixed({ ...formOf({}), two: 1, foeALevel: 4, foeBLevel: 1 }), {
+      seed: 1,
+    });
     expect(c.levels[1]).toBe(4);
-    expect(c.levels[3]).toBe(4);
+    expect(c.levels[3]).toBe(1);
     expect(c.humans.map((h) => h.slot)).toEqual([0, 2]);
   });
 

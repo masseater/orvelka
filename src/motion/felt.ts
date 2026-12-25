@@ -2,11 +2,14 @@ import { clamp, wrap } from "#/math.ts";
 import { ST, rouseIn, type Fighter, type World } from "#/sim/index.ts";
 import { rebounds } from "#/tuning/index.ts";
 import type { Dress } from "./dress.ts";
+import { mix } from "./keyframes.ts";
 import type { Kit } from "./kit.ts";
 import type { Blow, Entry } from "./posing.ts";
 import { airtime, fateOf } from "./thrown.ts";
 
 const ROLLBACK = 8;
+const BITE = { from: -0.7, to: 0.35 } as const;
+const LURCH = { snap: 0.75, most: 3, deeper: 1.6, over: 6, loose: 0.3 } as const;
 
 const deedOf = (f: Fighter): string =>
   `${f.state}${f.meleeKey}${f.meleeStage}${f.action?.id ?? ""}`;
@@ -16,6 +19,7 @@ export class Felt {
   held = 0;
   halted = 0;
   bound = 99;
+  lurch = 0;
   blow: Blow = { ahead: -1, across: 0, up: 0, k: 1 };
   entry: Entry = {
     state: 0,
@@ -56,10 +60,25 @@ export class Felt {
   }
 
   creep(f: Fighter, still: boolean): number {
-    if (still)
-      this.caught = { af: f.moveFrame, key: deedOf(f), by: Math.min(0.55, this.halted * 0.09) };
+    if (still) {
+      const rest = f.hitstop / (this.held + f.hitstop);
+      this.caught = {
+        af: f.moveFrame,
+        key: deedOf(f),
+        by: mix(BITE.to, BITE.from, rest * rest),
+      };
+    }
     const { af, key, by } = this.caught;
     return af === f.moveFrame && key === deedOf(f) ? by : 0;
+  }
+
+  reel(f: Fighter, still: boolean): number {
+    const { snap, most, deeper, over, loose } = LURCH;
+    this.lurch = still
+      ? Math.min(most, this.halted * snap) +
+        deeper * (1 - Math.exp(-Math.max(0, this.halted - most / snap) / over))
+      : Math.max(0, this.lurch - loose);
+    return f.stateFrame + this.lurch;
   }
 
   struck(ahead: number, across: number, k: number, melee: boolean): void {
@@ -141,5 +160,6 @@ export class Felt {
     };
     if (f.state === ST.down && Math.abs(this.entry.tumble) < 0.3) this.entry.tumble = 1;
     if (f.state !== ST.down && f.state !== ST.getUp) this.halted = still ? 1 : 0;
+    if (!still) this.lurch = 0;
   }
 }

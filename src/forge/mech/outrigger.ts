@@ -42,8 +42,8 @@ export const OUTRIGGER = {
   ...HARD,
   [teal]: { color: 0x0f8f8b, rough: 0.42, metal: 0 },
   [coal]: { color: 0x24272b, rough: 0.56, metal: 0.06 },
-  [coral]: { color: 0xf0523a, rough: 0.4, metal: 0 },
-  [salt]: { color: 0xdde3e1, rough: 0.46, metal: 0 },
+  [coral]: { color: 0xf5661c, rough: 0.4, metal: 0 },
+  [salt]: { color: 0xeef0ec, rough: 0.46, metal: 0 },
   [eye]: { color: 0xff5a28, rough: 0.6, metal: 0, glow: 0.6 },
 };
 
@@ -920,14 +920,14 @@ function floats(b: Blueprint): void {
     carve(
       {
         front: [
-          [-0.08, 3.4],
+          [-0.04, 3.4],
           [0.9, 3.7],
           [1.56, 2.3],
           [1.8, 0.3],
           [1.7, -1.9],
           [1.3, -3.7],
           [0.1, -3.7],
-          [-0.1, -1.8],
+          [-0.06, -1.8],
         ],
         side: twin([
           [0.5, 3.7],
@@ -937,14 +937,14 @@ function floats(b: Blueprint): void {
           [0.8, -3.7],
         ]),
         top: [
-          [-0.1, 0.55],
+          [-0.06, 0.55],
           [0.36, 1.1],
           [1.04, 0.92],
           [1.8, 0.34],
           [1.8, -0.34],
           [1.04, -0.92],
           [0.36, -1.1],
-          [-0.1, -0.55],
+          [-0.06, -0.55],
         ],
       },
       teal,
@@ -955,12 +955,15 @@ function floats(b: Blueprint): void {
   const [deck, body] = cleave(hull, through([1, 0, 0], [0.24, 0, 0]), 0.06),
     [port, star, lines] = hulls(body, [0, 0, 1, 0], 0.32, 0.08);
   const cut = (q: Cage, s: number): Solid[] => {
-    const [stern, waist, bow] = steps(q, 0.06, flat(1.9, -0.7, 0.8), flat(-2.3, -0.7, 0.8)),
+    const [stern, ...bands] = steps(
+        q,
+        0.05,
+        ...[1.9, 0.9, -0.1, -1.1, -2.1].map((y) => flat(y, -0.7, 0.8)),
+      ),
       aft = facing(dye(stern!, all, coal), [0.4, 0, s], 0.1, 0.045, 0.8, 0.2);
     return [
       plated(aft, 0.026),
-      plated(facing(waist!, [0.5, 0, s], 0.12, 0.05, 0.96, 0.4), 0.028),
-      plated(bow!, 0.026),
+      ...bands.map((c, i) => plated(dye(c, all, i % 2 ? salt : coral), 0.026)),
       vent([0.24, 0.4, 5, gun], aft, [0.4, 0, s], 0, 0.1),
     ];
   };
@@ -971,16 +974,15 @@ function floats(b: Blueprint): void {
         ...cut(port, -1),
         ...cut(star, 1),
         lines,
-        inlay(hull, flat(-2.33, -0.7, 0.8), coral, 0.035, 0.05),
         plated(dye(facing(deck, [-1, 0, 0], 0.14, 0.05, 0.8, 0.3), all, coal), 0.026),
         core(hull, 0.12),
       ),
     ),
     {
-      mat: teal,
+      mat: salt,
       name: "hull",
       marks: [port, star]
-        .map((q) => tag(q, [0.3, 0, q === port ? -1 : 1], "num/w/15", 0.8, 0, 0))
+        .map((q) => tag(q, [0.3, 0, q === port ? -1 : 1], "num/k/15", 1.1, 0, 0.36))
         .map((m) => ({ ...m, at: [m.at[0] + OUT, m.at[1], m.at[2]] as V3, up: [1, 0, 0] as V3 })),
     },
   );
@@ -1004,7 +1006,7 @@ function floats(b: Blueprint): void {
             [0.36 * s, -7.2],
           ],
         },
-        teal,
+        salt,
         [0.6, -5, 0.5 * s],
       ),
       0.03,
@@ -1013,11 +1015,11 @@ function floats(b: Blueprint): void {
       [root, tip] = steps(far, 0.05, flat(-5.9, -0.6, 0.7));
     return add(
       plated(facing(root!, [0.4, 0, s], 0.09, 0.04, 0.75, 0.2), 0.022),
-      plated(dye(tip!, all, coal), 0.018),
-      plated(dye(near, all, salt), 0.012),
+      plated(dye(tip!, all, coral), 0.018),
+      plated(dye(near, all, coal), 0.012),
     );
   };
-  b.armor("float", out(add(prong(1), prong(-1))), { mat: teal, name: "prongs" });
+  b.armor("float", out(add(prong(1), prong(-1))), { mat: salt, name: "prongs" });
   b.armor(
     "float",
     move(

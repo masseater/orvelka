@@ -1,24 +1,31 @@
-import { BODY, INK, SALT, alpha } from "./palette.ts";
+import { BODY, FIGURE, INK, alpha } from "./palette.ts";
+import { LATIN, LEAN, TILT, type Figure, type Text } from "./scale.ts";
+import { taste } from "./taste.ts";
 
-export interface Pen {
-  readonly g: CanvasRenderingContext2D;
-  text(
-    s: string,
-    x: number,
-    y: number,
-    size: number,
-    color: string,
-    align?: CanvasTextAlign,
-    weight?: number,
-    family?: string,
-  ): void;
-  plate(x: number, y: number, w: number, h: number, color: string, skew?: number): void;
+const LATIN_SIZE = 1.3;
+
+const figureFont = (size: number): string => `italic 900 ${size}px ${FIGURE}`;
+const wordFont = (s: string, size: number): string =>
+  LATIN.test(s) ? figureFont(size * LATIN_SIZE) : `800 ${size}px ${BODY}`;
+
+export interface Hand {
+  align?: CanvasTextAlign;
+  room?: number;
+  grow?: number;
+  bare?: boolean;
+  lean?: boolean;
 }
 
-export class Brush implements Pen {
+export class Brush {
   g: CanvasRenderingContext2D;
   constructor(g: CanvasRenderingContext2D) {
     this.g = g;
+  }
+
+  spread(width: number, height: number): { s: number; vw: number; vh: number } {
+    const s = Math.min(height / 1080, width / 1380) * taste.size;
+    this.g.setTransform(s, 0, 0, s, 0, 0);
+    return { s, vw: width / s, vh: height / s };
   }
 
   onto(g: CanvasRenderingContext2D, run: () => void): void {
@@ -28,87 +35,113 @@ export class Brush implements Pen {
     this.g = kept;
   }
 
-  text(
+  private write(
+    font: string,
     s: string,
     x: number,
     y: number,
     size: number,
     color: string,
-    align: CanvasTextAlign = "left",
-    weight = 700,
-    family = "Orvelka",
-  ): void {
+    { align = "left", room = Infinity, grow = 1, bare, lean }: Hand,
+  ): number {
     const { g } = this;
-    g.font = `${weight} ${size}px ${family}`;
+    g.font = font;
+    const own = g.measureText(s).width;
+    const k = Math.min(1, room / own);
+    const tilt = lean && !LATIN.test(s) ? TILT : 0;
+    const plain = k === 1 && grow === 1 && !tilt;
+    const [u, v] = plain ? [x, y] : [0, 0];
+    if (!plain) {
+      g.save();
+      g.translate(x, y);
+      g.transform(k * grow, 0, -tilt * grow, grow, 0, 0);
+    }
     g.textAlign = align;
+    if (bare) {
+      g.lineJoin = "round";
+      g.lineWidth = 5 + size * 0.05;
+      g.strokeStyle = alpha(INK, 0.86);
+      g.strokeText(s, u, v);
+      g.lineJoin = "miter";
+    }
+    g.fillStyle = color;
+    g.fillText(s, u, v);
+    if (!plain) g.restore();
+    return own * k;
+  }
+
+  figure(s: string, x: number, y: number, size: Figure, color: string, hand: Hand = {}): number {
+    return this.write(figureFont(size), s, x, y, size, color, hand);
+  }
+
+  say(s: string, x: number, y: number, size: Text, color: string, hand: Hand = {}): number {
+    return this.write(wordFont(s, size), s, x, y, size, color, hand);
+  }
+
+  seal(s: string, x: number, y: number, tall: number, color: string): void {
+    const { g } = this;
+    g.font = `900 ${tall}px ${BODY}`;
+    g.textAlign = "center";
     g.fillStyle = color;
     g.fillText(s, x, y);
   }
 
-  wide(s: string, size: number, family = "Orvelka", weight = 700): number {
-    this.g.font = `${weight} ${size}px ${family}`;
+  figureLong(s: string, size: Figure): number {
+    this.g.font = figureFont(size);
     return this.g.measureText(s).width;
   }
 
-  fit(
-    s: string,
-    x: number,
-    y: number,
-    size: number,
-    room: number,
-    color: string,
-    align: CanvasTextAlign = "left",
-    family = BODY,
-  ): number {
-    const { g } = this;
-    const w = this.wide(s, size, family);
-    const k = Math.min(1, room / w);
-    g.textAlign = align;
-    g.fillStyle = color;
-    if (k > 0.995) g.fillText(s, x, y);
-    else {
-      g.save();
-      g.translate(x, y);
-      g.scale(k, 1);
-      g.fillText(s, 0, 0);
-      g.restore();
-    }
-    return w * k;
+  sayLong(s: string, size: Text): number {
+    this.g.font = wordFont(s, size);
+    return this.g.measureText(s).width;
   }
 
-  rim(
-    s: string,
+  slabPath(x: number, y: number, w: number, h: number): void {
+    const top = h * LEAN;
+    this.shape([
+      [x + top, y],
+      [x + w + top, y],
+      [x + w, y + h],
+      [x, y + h],
+    ]);
+  }
+
+  slab(x: number, y: number, w: number, h: number, color: string): void {
+    if (w <= 0 || h <= 0) return;
+    this.slabPath(x, y, w, h);
+    this.g.fillStyle = color;
+    this.g.fill();
+  }
+
+  within(x: number, y: number, w: number, h: number, run: () => void): void {
+    if (w <= 0 || h <= 0) return;
+    const { g } = this;
+    g.save();
+    this.slabPath(x, y, w, h);
+    g.clip();
+    run();
+    g.restore();
+  }
+
+  pour(
     x: number,
     y: number,
-    size: number,
+    w: number,
+    h: number,
+    part: number,
     color: string,
-    align: CanvasTextAlign = "left",
-    thick = size * 0.2,
-    family = "Orvelka",
+    over?: () => void,
   ): void {
     const { g } = this;
-    g.font = `700 ${size}px ${family}`;
-    g.textAlign = align;
-    g.lineJoin = "round";
-    g.lineWidth = thick;
-    g.strokeStyle = alpha(INK, 0.9);
-    g.strokeText(s, x, y);
-    g.lineJoin = "miter";
-    g.fillStyle = color;
-    g.fillText(s, x, y);
-  }
-
-  plate(x: number, y: number, w: number, h: number, color: string, skew = 0.22): void {
-    const { g } = this;
-    const k = h * skew;
-    g.beginPath();
-    g.moveTo(x + k, y);
-    g.lineTo(x + w + k, y);
-    g.lineTo(x + w - k, y + h);
-    g.lineTo(x - k, y + h);
-    g.closePath();
-    g.fillStyle = color;
-    g.fill();
+    const cut = y + h * (1 - part);
+    this.within(x, y, w, h, () => {
+      g.beginPath();
+      g.rect(x, cut, w + h * LEAN, y + h - cut);
+      g.clip();
+      g.fillStyle = color;
+      g.fill();
+      over?.();
+    });
   }
 
   shape(points: readonly (readonly [number, number])[]): void {
@@ -122,32 +155,5 @@ export class Brush implements Pen {
     this.shape(points);
     this.g.fillStyle = color;
     this.g.fill();
-  }
-
-  bolts(at: readonly (readonly [number, number])[], color = alpha(SALT, 0.4), r = 2.6): void {
-    const { g } = this;
-    g.fillStyle = color;
-    for (const [x, y] of at) {
-      g.beginPath();
-      g.arc(x, y, r, 0, 7);
-      g.fill();
-    }
-  }
-
-  part(x: number, y: number, w: number, h: number, run: () => void): void {
-    const { g } = this;
-    if (w <= 0 || h <= 0) return;
-    const m = g.getTransform();
-    const [left, right] = [x, x + w].map((v) => Math.round(m.a * v + m.e)) as [number, number];
-    const [top, foot] = [y, y + h].map((v) => Math.round(m.d * v + m.f)) as [number, number];
-    if (right <= left || foot <= top) return;
-    g.save();
-    g.resetTransform();
-    g.beginPath();
-    g.rect(left, top, right - left, foot - top);
-    g.clip();
-    g.setTransform(m);
-    run();
-    g.restore();
   }
 }

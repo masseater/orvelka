@@ -1,6 +1,6 @@
 import { arms, lean } from "#/motion/action-kit.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
-import { FIST, GLOVE, lunge, mirrored, on, twist, wide } from "#/motion/melee-kit.ts";
+import { FIST, GLOVE, brace, mirrored, on, twist, wide } from "#/motion/melee-kit.ts";
 import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
 import { KNIGHT, scenes } from "#/motion/scenes.ts";
 import { FISTS, FLEX, at, both } from "#/motion/show-kit.ts";
@@ -194,14 +194,20 @@ export const davit: MachineMotion = {
     n: [
       on(FIST.straight, { swing: 4, both: wide }),
       on(FIST.hook, { swing: 4, both: wide }),
-      on(mirrored(FIST.hook), { swing: 4, both: wide }),
       on(FIST.upper, { swing: 4 }),
-      on(FIST.hammer, {
-        swing: 4,
-        both: GLOVE,
-        wind: { ...armL([-2.9, 0.25, -0.7]) },
-        hit: { ...twist(0, 1.15), ...armL([-0.9, 0.05, -0.1, -0.2]) },
-      }),
+      on(
+        on(FIST.hammer, {
+          swing: 4,
+          both: GLOVE,
+          wind: { ...armL([-2.9, 0.25, -0.7]) },
+          hit: { ...twist(0, 1.15), ...armL([-0.9, 0.05, -0.1, -0.2]) },
+        }),
+        {
+          reap: true,
+          wake: 14,
+          ...brace("L", { ...armR([-0.55, 0.35, -0.25]), ...armL([-0.55, 0.35, -0.25]) }),
+        },
+      ),
     ],
     f: [
       on(FIST.straight, { swing: 4, both: wide }),
@@ -210,20 +216,21 @@ export const davit: MachineMotion = {
     ],
     s: [
       on(FIST.whirl, { swing: 4 }),
-      on(mirrored(FIST.straight), { swing: 4 }),
-      on(FIST.swat, { swing: 4, both: GLOVE }),
       on(FIST.hammer, { swing: 4 }),
-      on(FIST.tackle, { both: wide }),
+      on(FIST.tackle, {
+        both: wide,
+        swing: 5,
+        wind: { ...twist(0.7, 0.5), pitch: 0.3, py: -4.0, pz: -1.6 },
+        hit: { pitch: 0.62, pz: 2.2 },
+      }),
     ],
     d: [on(FIST.shove, { both: wide, hit: { pitch: 0.7, py: -2.2 } })],
     rush: [
-      on(FIST.hook, { swing: 4, both: GLOVE }),
       on(FIST.straight, { swing: 4, both: GLOVE, hit: { ...twist(1.2, 0.2), pitch: 0.7 } }),
       on(FIST.upper, { swing: 4, both: GLOVE }),
       on(FIST.whirl, { swing: 4 }),
       on(mirrored(FIST.straight), { swing: 4, both: GLOVE }),
-      on(FIST.hammer, { swing: 4, both: GLOVE }),
-      on(FIST.shove, { both: wide, hit: { ...lunge("L", 4.2, 4.0, 3.4, 1.8), pitch: 0.5 } }),
+      on(on(FIST.hammer, { swing: 4, both: GLOVE }), { reap: true, wake: 14 }),
     ],
     lift: [on(FIST.upper, { hit: { ...armL([-2.55, 0.1, -0.7]), py: 0.6 } })],
     drag: [on(FIST.tackle, { both: wide })],

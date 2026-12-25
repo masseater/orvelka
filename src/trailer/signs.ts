@@ -1,13 +1,62 @@
-import { FACE, TALL, WIDE, out, plate, ribbon } from "#/film/index.ts";
-import { Brush, GOLD, INK, SALT, SIDE, alpha } from "#/lettering/index.ts";
-import { MACHINES, machineIndex } from "#/tuning/index.ts";
+import {
+  BLEED,
+  CAPTION,
+  CHIP,
+  HEADLINE,
+  LEFT,
+  SOLID,
+  TALL,
+  WIDE,
+  band,
+  chip,
+  nameplate,
+} from "#/film/index.ts";
+import { Brush, GOLD, INK, LEAN, SALT, SIDE, SPACE, alpha, entered } from "#/lettering/index.ts";
+import { nameOf } from "#/names.ts";
+import { KIND, MACHINES, machineIndex } from "#/tuning/index.ts";
+import { words } from "#/words.ts";
 import type { Sign } from "./story.ts";
 
-const SOLID = alpha(INK, 0.95);
-const LEFT = 62;
-const UNDER_NOTICE = 306;
-const FOOT = 950;
 const HOME = "masseater.github.io/orvelka";
+const Y = { headline: 890, caption: 662, shared: 520, gauge: 628 } as const;
+const OVER = SPACE.gap + CHIP.tall;
+
+const TOLD = words(
+  {
+    game: "2対2の3D対戦アクション",
+    where: "ブラウザだけで動く",
+    role: {
+      melee: KIND.melee.name,
+      duelist: KIND.duelist.name,
+      allround: KIND.allround.name,
+      gunner: KIND.gunner.name,
+      artillery: KIND.artillery.name,
+    },
+    left: "残り戦力",
+    played: "キーボード、ゲームパッド",
+    sound: "音源",
+  },
+  {
+    game: "2 on 2 3D arena action",
+    where: "Runs in your browser",
+    role: {
+      melee: "Melee",
+      duelist: "Melee all-rounder",
+      allround: "All-rounder",
+      gunner: "Ranged all-rounder",
+      artillery: "Ranged",
+    },
+    left: "Force left",
+    played: "Keyboard, gamepad",
+    sound: "Sound",
+  },
+);
+const CREDITS = [
+  `${TOLD.sound}  CC BY 4.0`,
+  "CrocellKit: DrumGizmo.org",
+  "epic-choir: thepok, VocalSet",
+  "Sonic Palimpsest: University of Kent",
+];
 
 export class Signs {
   private readonly b: Brush;
@@ -20,128 +69,71 @@ export class Signs {
     const { b } = this;
     b.g.save();
     b.g.textBaseline = "alphabetic";
-    if (sign.kind === "tagline") this.tagline(t);
-    if (sign.kind === "line") this.line(sign.text, sign.split ? UNDER_NOTICE : FOOT, t);
-    if (sign.kind === "gauge") this.gauge(gauge, sign.side, t);
-    if (sign.kind === "machine") this.machine(sign.id, sign.order, t);
+    if (sign.kind === "tagline") {
+      chip(b, TOLD.where, Y.headline - OVER, t - 5);
+      band(b, TOLD.game, Y.headline, HEADLINE, t);
+    }
+    if (sign.kind === "line") {
+      if (sign.split) this.middle(sign.text, t);
+      else band(b, sign.text, Y.caption, CAPTION, t);
+    }
+    if (sign.kind === "gauge" && gauge[1]) this.gauge(gauge, t);
+    if (sign.kind === "machine") {
+      const machine = MACHINES[machineIndex(sign.id)]!;
+      nameplate(b, machine, Y.headline, t + 2);
+      chip(b, TOLD.role[machine.kind], Y.headline - OVER, t - 6);
+    }
+    if (sign.kind === "trait") {
+      chip(b, nameOf(machineIndex(sign.id)), Y.caption - OVER, t);
+      band(b, sign.text, Y.caption, CAPTION, t - 3);
+    }
     if (sign.kind === "card") this.card(t);
     b.g.restore();
   }
 
-  private tagline(t: number): void {
+  private middle(text: string, t: number): void {
     const { b } = this;
-    ribbon(b, "ブラウザだけで動く", LEFT + 12, 806, 34, 56, 30, INK, GOLD, out((t - 5) / 10));
-    ribbon(b, "2対2の3D対戦アクション", LEFT, 862, 78, 124, 48, SALT, SOLID, out(t / 10));
+    const { tall, size, foot } = CAPTION;
+    const long = b.sayLong(text, size) + 104;
+    b.g.globalAlpha = entered(t);
+    b.slab((WIDE - long) / 2, Y.shared, long, tall, SOLID);
+    b.say(text, WIDE / 2, Y.shared + foot, size, SALT, { align: "center", lean: true });
   }
 
-  private line(text: string, y: number, t: number): void {
+  private gauge(sides: readonly [number, number], t: number): void {
     const { b } = this;
-    const x = WIDE / 2 - b.wide(text, 58, FACE, 900) / 2 - 34;
-    ribbon(b, text, x, y, 58, 96, 34, SALT, SOLID, out(t / 8));
-    plate(b, x - 10, y, 14, 96, GOLD, out(t / 5));
-  }
-
-  private gauge([own, foe]: readonly [number, number], side: 0 | 1, t: number): void {
-    if (side && !foe) return;
-    const { b } = this;
-    const { g } = b;
-    const [size, small] = [168, 62];
-    const parts = [
-      ["残り", small, SALT, FACE],
-      [String(own), size, SIDE[0], "Orvelka"],
-      ["対", small, SALT, FACE],
-      [String(foe), size, SIDE[1], "Orvelka"],
-    ] as const;
-    const gap = 22;
-    const long = parts.reduce((n, [s, k, , f]) => n + b.wide(s, k, f, 900) + gap, -gap);
-    const scale = side ? 0.5 : 1;
-    const k = scale * (1.25 - 0.25 * out(t / 9));
-    g.translate(side ? LEFT + (long / 2 + 70) * scale : WIDE / 2, UNDER_NOTICE + 112 * scale);
-    g.scale(k, k);
-    g.globalAlpha = out(t / 4);
-    b.plate(-long / 2 - 70, -112, long + 140, 206, SOLID, 0.1);
-    let x = -long / 2;
-    for (const [s, k2, color, face] of parts) {
-      b.text(s, x, k2 === size ? 58 : 40, k2, color, "left", 900, face);
-      x += b.wide(s, k2, face, 900) + gap;
-    }
-  }
-
-  private machine(id: string, order: number, t: number): void {
-    const { b } = this;
-    const { kana, cost, role } = MACHINES[machineIndex(id)]!;
-    ribbon(
-      b,
-      `全${MACHINES.length}機`,
-      LEFT + 10,
-      UNDER_NOTICE - 64,
-      34,
-      56,
-      28,
-      INK,
-      SALT,
-      order ? 1 : out(t / 6),
-    );
-    const e = out((t + 2) / 5);
-    const size = Math.min(116, (116 * 620) / b.wide(kana, 116));
-    const w = ribbon(
-      b,
-      kana,
-      LEFT - 26 * (1 - e),
-      UNDER_NOTICE,
-      size,
-      150,
-      40,
-      SALT,
-      SOLID,
-      e,
-      "Orvelka",
-    );
-    const y = UNDER_NOTICE + 158;
-    const cw = b.wide(String(cost), 46);
-    const long = Math.max(w * 0.62, cw + b.wide(role, 32, FACE, 900) + 84);
-    b.g.save();
-    plate(b, LEFT - 6, y, long, 60, GOLD, e);
-    b.g.clip();
-    b.text(String(cost), LEFT + 30, y + 46, 46, INK);
-    b.text(role, LEFT + 50 + cw, y + 42, 32, INK, "left", 900, FACE);
-    b.g.restore();
+    const [long, tall] = [250, 118];
+    chip(b, TOLD.left, Y.gauge - OVER, t);
+    sides.forEach((left, i) => {
+      const x = LEFT - 32 + i * (long + SPACE.gap);
+      b.slab(i ? x : -BLEED, Y.gauge, i ? long : x + long + BLEED, tall, SIDE[i]!);
+      b.figure(String(left), x + long / 2 + 12, Y.gauge + 101, 128, INK, {
+        align: "center",
+        grow: 1.3 - 0.3 * entered(t),
+      });
+    });
   }
 
   private card(t: number): void {
     const { b } = this;
-    const { g } = b;
-    const e = out(t / 9);
-    g.save();
-    g.globalAlpha = e;
-    g.translate(97 - 60 * (1 - e), 610);
-    b.text("ORVELKA", 8, 8, 212, INK);
-    b.text("ORVELKA", 0, 0, 212, SALT);
-    g.restore();
-    ribbon(
-      b,
-      "2対2の3D対戦アクション。ブラウザだけで動く。",
-      97,
-      662,
-      40,
-      70,
-      30,
-      SALT,
-      SOLID,
-      out((t - 8) / 9),
+    const edge = 1180 * entered(t);
+    b.area(
+      [
+        [0, 0],
+        [edge, 0],
+        [edge - TALL * LEAN, TALL],
+        [0, TALL],
+      ],
+      alpha(INK, 0.86),
     );
-    ribbon(b, HOME, 97, 752, 58, 98, 38, INK, GOLD, out((t - 16) / 9));
-    ribbon(b, "キーボード / ゲームパッド", 97, 872, 30, 54, 28, SALT, SOLID, out((t - 24) / 9));
-    if (t < 30) return;
-    b.text(
-      "音源  CrocellKit: DrumGizmo.org / epic-choir: thepok (VocalSet) / Sonic Palimpsest: University of Kent ― CC BY 4.0",
-      WIDE - 40,
-      TALL - 30,
-      17,
-      alpha(SALT, 0.85),
-      "right",
-      700,
-      FACE,
-    );
+    const from = (late: number): number => (entered(t - late) - 1) * WIDE;
+    b.figure("ORVELKA", LEFT + from(3), 372, 330, SALT);
+    b.say(TOLD.game, LEFT + from(6), 470, 48, SALT, { lean: true });
+    const x = from(9);
+    b.slab(x - BLEED, 520, LEFT + b.sayLong(HOME, 66) + 40 + BLEED, 112, GOLD);
+    b.say(HOME, x + LEFT, 604, 66, INK);
+    b.say(TOLD.where, LEFT + from(12), 700, 38, SALT);
+    b.say(TOLD.played, LEFT + from(12), 754, 28, SALT);
+    CREDITS.forEach((line, i) => b.say(line, LEFT + from(15), 898 + i * 42, 28, SALT));
   }
 }

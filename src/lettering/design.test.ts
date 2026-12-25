@@ -1,0 +1,86 @@
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { expect, test } from "vite-plus/test";
+import { GLIDE, PACE } from "./pace.ts";
+import { BODY, BURST, FIGURE, GOLD, INK, NEAR, ROSE, SALT, SEA, SIDE } from "./palette.ts";
+import { FIGURES, LEAN, SPACE, TEXT, TILT } from "./scale.ts";
+
+const at = (path: string): string => fileURLToPath(new URL(`../../${path}`, import.meta.url));
+const design = readFileSync(at("DESIGN.md"), "utf8");
+const css = readFileSync(at("src/style.css"), "utf8");
+const root = Object.fromEntries(
+  css
+    .slice(css.indexOf("{") + 1, css.indexOf("}"))
+    .split(";")
+    .map((line) => line.split(":").map((s) => s.trim())),
+);
+
+const bursts = ["rush", "volley", "current", "holdfast"];
+const glide = `cubic-bezier(${GLIDE.join(", ")})`;
+const sizes = (name: string, family: string, weight: number, list: readonly number[]): string[] =>
+  list.map(
+    (px) =>
+      `  ${name}-${px}: { fontFamily: ${/^"(.+?) Variable"/.exec(family)![1]!}, fontSize: ${px}px, fontWeight: ${weight} }`,
+  );
+
+const tokens = [
+  "version: alpha",
+  "name: ORVELKA",
+  "description: 斜めに切った黒い面に、機体の絵と太い数字を大きく置く",
+  "omitted:",
+  "  - section: rounded",
+  "    reason: 角を丸めない",
+  "colors:",
+  `  primary: "${GOLD}"`,
+  `  surface: "${INK}"`,
+  `  on-surface: "${SALT}"`,
+  `  own: "${SIDE[0]}"`,
+  `  foe: "${SIDE[1]}"`,
+  `  recover: "${SEA}"`,
+  `  far: "${NEAR}"`,
+  "  burst:",
+  ...bursts.map((name, i) => `    ${name}: "${BURST[i]}"`),
+  "typography:",
+  ...sizes("text", BODY, 800, TEXT),
+  ...sizes("figure", FIGURE, 900, FIGURES),
+  "spacing:",
+  `  gap: ${SPACE.gap}px`,
+  `  edge: ${SPACE.edge}px`,
+  "shape:",
+  `  lean: ${LEAN}`,
+  `  heading-lean: ${TILT}`,
+  "motion:",
+  ...Object.entries(PACE).map(
+    ([name, ms]) => `  ${name}: { duration: ${ms}ms, timingFunction: "${glide}" }`,
+  ),
+].join("\n");
+
+test("DESIGN.md の先頭の値は、画面のコードが使う値と同じ", async () => {
+  await expect(
+    design.replace(/^---\n[\s\S]*?\n---\n/, `---\n${tokens}\n---\n`),
+  ).toMatchFileSnapshot(at("DESIGN.md"));
+});
+
+test("DESIGN.md が見せる絵は、リポジトリにある", () => {
+  const shown = [...design.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)].map(([, path]) => path!);
+  expect(shown).not.toEqual([]);
+  expect(shown.filter((path) => !existsSync(at(path)))).toEqual([]);
+});
+
+test("メニューの値は、対戦中の画面と同じ", () => {
+  expect(root).toMatchObject({
+    "--ink": INK,
+    "--salt": SALT,
+    "--gold": GOLD,
+    "--sea": SEA,
+    "--rose": ROSE,
+    ...Object.fromEntries(bursts.map((name, i) => [`--${name}`, BURST[i]])),
+    "--own": SIDE[0],
+    "--foe": SIDE[1],
+    "--lean": String(LEAN),
+    "--tilt": String(TILT),
+    "--focus": `${PACE.focus}ms`,
+    "--enter": `${PACE.enter}ms`,
+    "--glide": glide,
+  });
+});

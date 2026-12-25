@@ -34,10 +34,7 @@ export class Desk {
   private ctx: AudioContext | null = null;
   readonly music = new Music();
   private readonly cues = new Bank(["cues"]);
-  readonly bank = new Bank(
-    ["sfx", "more"],
-    this.cues.opened.catch(() => undefined).then(() => this.music.prime("menu")),
-  );
+  readonly bank: Bank;
   private out!: GainNode;
   key!: GainNode;
   own!: GainNode;
@@ -53,6 +50,15 @@ export class Desk {
   private readonly recent = new Map<string, number>();
   struck = -9;
   volume = { sfx: 0.8, music: 0.55 };
+
+  constructor(tunes = true) {
+    this.bank = new Bank(
+      ["sfx", "more"],
+      this.cues.opened
+        .catch(() => undefined)
+        .then(() => (tunes ? this.music.prime("menu") : undefined)),
+    );
+  }
 
   get state(): string {
     return this.ctx?.state ?? "none";

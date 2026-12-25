@@ -282,11 +282,11 @@ export const outrigger: MachineMotion = {
             sailBack: 0.8,
           },
         ],
-        ...Array.from({ length: 7 }, (_, i) => beat(28 + i * 9, i % 2 ? -1 : 1)).flat(),
-        [87, GONG],
-        [91, over(GONG, 1.08)],
+        ...Array.from({ length: 6 }, (_, i) => beat(28 + i * 9, i % 2 ? -1 : 1)).flat(),
+        [84, GONG],
+        [92, over(GONG, 1.12)],
         [
-          94,
+          96,
           {
             ...lean(-0.5),
             headX: 0.1,
@@ -298,7 +298,7 @@ export const outrigger: MachineMotion = {
           },
         ],
         [
-          102,
+          106,
           {
             ...lean(-0.1),
             headX: -0.1,
@@ -307,12 +307,13 @@ export const outrigger: MachineMotion = {
             ...arms([-0.5, 1.1, -0.6], [-0.5, 1.1, -0.6]),
           },
         ],
-        [123, {}],
+        [135, {}],
       ],
     },
   },
   strikes: {
     n: [
+      on(SWAY, { swing: 5 }),
       on(LAUNCH, {
         sling: "both",
         poise: true,
@@ -387,7 +388,7 @@ export const outrigger: MachineMotion = {
         },
       }),
     ],
-    s: [mirrored(LAUNCH)],
+    s: [on(mirrored(SWAY), { swing: 5 }), on(mirrored(LAUNCH), { swing: 5, reap: true, wake: 12 })],
     b: [
       on(FIST.hammer, {
         heft: BEAMS,

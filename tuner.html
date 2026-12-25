@@ -3,55 +3,63 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>機体の動きの調整</title>
+    <title>調整画面</title>
     <meta
       name="claude:search"
-      content="対戦アクションの機体を実際に動かしながら、機体ごと、形態ごとの動きを決める調整画面。ダッシュの出足と伸び、曲がりやすさと止まりやすさ、ステップの長さと速さ、慣性、上昇と落下、着地の硬直を、全機を並べた地図とグラフで比べながら変えられる。グラフをつまむか、つまみを動かすと、画面の機体の動きがその場で変わる。決めた値は保存でき、文字でコピーもできる。"
+      content="ロボット対戦アクションの手触りを決める調整画面。格闘のリズム、メインの弾速、動き、カメラを、本物の試合を繰り返し映しながら、つまみと時間軸で変えて見比べる。"
     />
   </head>
   <body>
     <main>
-      <section id="view" tabindex="0" aria-label="機体の動き">
+      <section id="view" tabindex="0" aria-label="動き">
         <div id="boot">読み込み中 <span id="load">0%</span></div>
         <div id="meter" aria-live="off"></div>
-        <div id="tags"></div>
+        <div id="tags" hidden>
+          <b>W A S D</b><span>レバー</span><b>Space</b><span>跳ぶ。2回押すとダッシュ</span><b>J</b
+          ><span>射撃</span><b>K</b><span>格闘</span><b>U</b><span>サブ射撃</span><b>I</b
+          ><span>特殊射撃</span><b>O</b><span>特殊格闘</span>
+        </div>
         <div id="deck">
-          <div id="pad">
-            <button data-go="8" aria-label="前へステップ">前</button>
-            <button data-go="4" aria-label="左へステップ">左</button>
-            <button data-go="6" aria-label="右へステップ">右</button>
-            <button data-go="2" aria-label="後ろへステップ">後</button>
+          <div id="pad" hidden>
+            <button data-go="8">前</button>
+            <button data-go="4">左</button>
+            <button data-go="6">右</button>
+            <button data-go="2">後</button>
           </div>
           <div id="scenes" role="group" aria-label="動かし方"></div>
-          <div id="keep">
-            <button data-go="jump">跳ぶ</button>
+          <div id="keep" hidden>
+            <button data-go="A">射撃</button>
+            <button data-go="B">格闘</button>
+            <button data-go="C">跳ぶ</button>
             <button data-go="dash">ダッシュ</button>
           </div>
         </div>
       </section>
+      <section id="desk">
+        <div id="reel" role="group" aria-label="再生"></div>
+        <div id="roll" hidden><svg id="axis" role="img" aria-label="時間軸"></svg></div>
+      </section>
       <aside>
         <header>
-          <h1>機体の動きの調整</h1>
+          <h1><select id="screen" aria-label="調整画面"></select></h1>
           <div id="who"></div>
           <div id="tabs" role="tablist"></div>
         </header>
+        <div id="shelf"></div>
         <div id="body">
           <div id="versus" role="group" aria-label="見比べる"></div>
-          <figure id="map">
+          <figure id="map" hidden>
             <svg id="field" role="img" aria-label="機体ごとの値を並べた地図"></svg>
           </figure>
-          <figure id="chart">
-            <svg id="curve" role="img" aria-label="動きのグラフ"></svg>
+          <figure id="chart" hidden>
+            <svg id="curve" role="img" aria-label="グラフ"></svg>
             <figcaption id="note"></figcaption>
           </figure>
           <div id="knobs"></div>
           <table id="facts"></table>
-          <details id="more">
-            <summary>再生の速さ</summary>
-            <div id="options"></div>
-          </details>
         </div>
         <footer>
+          <div id="common"></div>
           <p id="said" role="status"></p>
           <button id="copy">値をコピー</button>
           <button id="fix">この値に決める</button>

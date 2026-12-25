@@ -1,6 +1,6 @@
 import { arms, jab, lean } from "#/motion/action-kit.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
-import { BASE, HEFTY, on, twist } from "#/motion/melee-kit.ts";
+import { BASE, HEFTY, linger, on, twist } from "#/motion/melee-kit.ts";
 import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
 import { over } from "#/motion/posing.ts";
 import { KNIGHT, scenes } from "#/motion/scenes.ts";
@@ -285,6 +285,11 @@ export const capstan: MachineMotion = {
   },
   strikes: {
     n: [
+      on(BASE.kesa, {
+        ...HEFTY,
+        swing: 4.5,
+        arc: { tilt: 0.62, reach: 5.6 },
+      }),
       on(BASE.tsuki, {
         ...HEFTY,
         swing: 5,
@@ -318,6 +323,7 @@ export const capstan: MachineMotion = {
       }),
     ],
     s: [
+      on(BASE.dou, { ...HEFTY, swing: 4.5, arc: { tilt: 0.16, reach: 5.7 }, hit: { py: -3.0 } }),
       on(BASE.gyaku, {
         ...HEFTY,
         turns: -1,
@@ -339,10 +345,19 @@ export const capstan: MachineMotion = {
         hit: { ...twist(0.14, 1.2), py: -4.8, pz: 1.7 },
         arc: { tilt: 1.46, edge: [-2.7, 1.45], reach: 5.8 },
       }),
+      on(BASE.nuki, {
+        ...HEFTY,
+        ...linger(1),
+        swing: 5,
+        wind: { ...twist(-1.05, 0.4), py: -3.6 },
+        hit: { ...twist(0.95, 0.4, -0.2), pitch: 0.4, py: -3.2 },
+        arc: { tilt: 0.34, hand: [-1.6, 1.2], reach: 5.8 },
+      }),
     ],
     d: [
       on(BASE.nuki, {
         ...HEFTY,
+        hit: { ...twist(0.8, 0.36, -0.2), pitch: 0.4 },
         arc: { tilt: 0.16, hand: [-1.6, 1.2], reach: 5.7 },
         reel: [
           [0, 0, 0],

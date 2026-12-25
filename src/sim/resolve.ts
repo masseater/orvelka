@@ -1,9 +1,10 @@
+import { len2, wrap } from "#/math.ts";
 import { rebound } from "#/sim/action/index.ts";
-import { applyHit, braced, stopOf, suffer, type Hit } from "#/sim/hit/index.ts";
+import { applyHit, braced, suffer, type Hit } from "#/sim/hit/index.ts";
 import { bearing, goalAt, inbound, launch } from "#/sim/shots/index.ts";
 import { SYSTEM, type ActionDef, type MoveKey } from "#/tuning/index.ts";
 import { moveKey } from "./cancel.ts";
-import { endAction, setState, usesSuper } from "./condition.ts";
+import { alive, endAction, setState, usesSuper } from "./condition.ts";
 import { regainAmmo } from "./magazine.ts";
 import { ST, emit, meleeOf, spec, stageOf, type Fighter, type World } from "./state.ts";
 
@@ -37,8 +38,10 @@ function splitWave(w: World, h: Hit): void {
   const wave = v.action?.barrier?.split;
   if (!wave || v.rounds >= SYSTEM.shot.split.most) return;
   v.rounds++;
-  for (const side of [-1, 1])
-    launch(
+  const other = w.fighters.find((o) => o.team !== v.team && o.slot !== v.moveTarget && alive(o));
+  const to = other && (wrap(bearing(v, other) - v.yaw) < 0 ? -1 : 1);
+  for (const side of [-1, 1]) {
+    const half = launch(
       w,
       v,
       wave,
@@ -50,6 +53,8 @@ function splitWave(w: World, h: Hit): void {
       1,
       goalAt(-1, undefined, false),
     );
+    if (side === to) Object.assign(half, { target: other!.slot, tracking: 1 });
+  }
 }
 
 function fired(a: Fighter): string | undefined {
@@ -78,10 +83,15 @@ export function resolveHits(w: World, hits: Hit[]): void {
     if (r === "guard" || r === "deflect" || r === "counter") regainAmmo(v, "block");
     if (r !== "hit") continue;
     if (h.shot > a.idsBeforeMove && fired(a) === h.source) a.hitsLanded++;
-    if (!h.melee || h.remote) continue;
+    if (!h.melee) continue;
+    if (h.remote) {
+      if (meleeOf(a)?.id === h.source && len2(v.x - a.x, v.z - a.z) < SYSTEM.react.stop.near)
+        a.hitstop = Math.max(a.hitstop, Math.round((h.stop ?? 0) * SYSTEM.react.stop.afar));
+      continue;
+    }
     if (a.meleeKey && a.hitsLanded === 1 && !blows.some((q) => q.attacker === a))
       regainAmmo(a, moveKey(a) as MoveKey);
-    a.hitstop = Math.max(a.hitstop, stopOf(h));
+    a.hitstop = Math.max(a.hitstop, h.stop ?? 0);
     const met = blows.find((q) => q.attacker === v && q.victim === a);
     if (met)
       emit(w, "clash", met.attacker, 0, met.source, a.slot, {

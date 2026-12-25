@@ -18,6 +18,7 @@ import { Color, Vector3, type Node, type NodeBuilder, type NodeMaterial } from "
 import { clamp } from "#/math.ts";
 import { gain } from "#/vec.ts";
 import { either3, f1, f3, type F1, type F3, type F4 } from "./node.ts";
+import { TEAM } from "./teams.ts";
 
 export interface SkyLook {
   zenith: number;
@@ -120,22 +121,24 @@ export function pierce(m: NodeMaterial, share: number | F1): void {
     mix(out as F4, thick(b, out) as F4, share)) as unknown as typeof m.setupFog;
 }
 
-const OWN = lin(0x12c2ea);
-const FOE = lin(0xff2347);
-
 export class Sides {
-  private readonly first = uniform(vec(OWN));
-  private readonly second = uniform(vec(FOE));
-  private own = 0;
+  private readonly first = uniform(new Vector3());
+  private readonly second = uniform(new Vector3());
+  private shots: readonly V[] = [];
+
+  constructor() {
+    this.face(0);
+  }
 
   face(team: number): void {
-    this.own = team;
-    this.first.value.set(...(team === 0 ? OWN : FOE));
-    this.second.value.set(...(team === 0 ? FOE : OWN));
+    const [own, foe] = TEAM.map((t) => lin(t.shot)) as [V, V];
+    this.shots = team === 0 ? [own, foe] : [foe, own];
+    this.first.value.set(...this.shots[0]!);
+    this.second.value.set(...this.shots[1]!);
   }
 
   rgb(team: number): V {
-    return team === this.own ? OWN : FOE;
+    return this.shots[team]!;
   }
 
   tone(team: number, k = 1, white = 0): V {

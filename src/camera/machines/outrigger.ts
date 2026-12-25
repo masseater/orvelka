@@ -1,4 +1,5 @@
-import { beam, burst, finish, reveal, wide } from "#/camera/cue-kit.ts";
+import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
+import { beam, burst, crush, finish, wide, worm, crow } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const outrigger: MachineCues = {
@@ -8,10 +9,42 @@ export const outrigger: MachineCues = {
     "spshot.fore": beam({ orbit: 8, dolly: 1.12 }),
     spmelee: wide({ dolly: 1.06 }),
     cs: burst(),
-    super: reveal({ dolly: 1.3 }),
+  },
+  boards: {
+    super: ({ start }) => ({
+      cuts: [
+        stance({ turn: [172, 160], far: [34, 30], high: [4, 3], look: [10, 11], fov: [46, 52] }),
+        under(start - 2, {
+          turn: [58, 50],
+          far: [44, 40],
+          high: [19, 17],
+          look: 9,
+          fov: 50,
+          aside: [-13, -11],
+        }),
+        under(76, {
+          turn: [176, 171],
+          far: [46, 35],
+          high: [3, 5],
+          look: [10, 11.5],
+          fov: [48, 46],
+          aside: 0,
+        }),
+        beyond(lands(94, 9, -8), {
+          turn: [142, 147],
+          far: [58, 52],
+          high: [16, 12],
+          look: [10, 11],
+          fov: 42,
+        }),
+      ],
+      back: 126,
+    }),
   },
   bouts: {
+    n: { last: crow({ orbit: 9, rise: 26, dolly: 1.2 }) },
     f: { last: finish({ orbit: 48 }) },
-    b: { last: finish({ orbit: 36, dolly: 0.9, rise: -10 }) },
+    s: { last: crush({ orbit: 48, dolly: 0.84 }) },
+    b: { last: worm({ dolly: 0.95 }) },
   },
 };

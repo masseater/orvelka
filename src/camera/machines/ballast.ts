@@ -1,4 +1,17 @@
-import { KIT, both, burst, charge, finish, pose, reveal, wide } from "#/camera/cue-kit.ts";
+import {
+  both,
+  burst,
+  charge,
+  cut,
+  finish,
+  KIT,
+  pose,
+  reveal,
+  wide,
+  tilt,
+  afar,
+  ABOVE,
+} from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const ballast: MachineCues = {
@@ -12,7 +25,7 @@ export const ballast: MachineCues = {
     "fly.melee": wide({ dolly: 1.12 }),
   },
   bouts: {
-    n: { last: finish({ dolly: 0.84 }) },
-    f: { last: finish({ orbit: 48, dolly: 0.8 }) },
+    n: { each: cut({ hit: false, ease: 14, orbit: 36 }), last: afar() },
+    s: { last: tilt({ ...ABOVE, roll: 10 }) },
   },
 };

@@ -101,6 +101,7 @@ export const bollard: MachineMotion = {
     gunBody: true,
     aimWrist: 0,
     knee: 1.7,
+    squat: 6,
     astride: [0.4, 1.2],
     carry: {
       ...armR([-0.2, 0.42, -0.75]),
@@ -249,9 +250,9 @@ export const bollard: MachineMotion = {
     ],
   },
   strikes: {
-    n: [GUNSTOCK],
+    n: [on(FIST.hook, { swing: 4, both: wide }), GUNSTOCK],
     f: [on(FIST.tackle, { both: wide })],
-    s: [TURNTABLE],
+    s: [on(FIST.swat, { both: wide }), TURNTABLE],
     b: [on(FIST.stomp, {})],
     d: [
       on(FIST.butt, {

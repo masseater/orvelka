@@ -276,12 +276,17 @@ export const halyard: MachineMotion = {
         arc: { tilt: 0.62 },
         hit: { roll: -0.16, sail: 0.9, sailUp: 0.2 },
       }),
-      on(flash(1), { wind: SAILS.furled, hit: { sail: 0.7 }, ...linger(1, SAILS.open) }),
+      on(flash(1), {
+        swing: 4,
+        wind: { ...SAILS.furled, ...twist(-1.35, 0.2), py: -2.6 },
+        hit: { sail: 0.7 },
+        ...linger(1, SAILS.open),
+      }),
     ],
     f: [
       on(BASE.tsuki, { hit: { sail: 0.2, sailBack: 0.6 } }),
       on(THRUST, {
-        wind: SAILS.furled,
+        wind: { ...SAILS.furled, ...twist(-1.3, 0.1), pz: -1.8 },
         hit: { ...DRIVE("L"), pitch: 1.2, sail: 0.3, sailBack: 0.8 },
         ...linger(-1, SAILS.open),
       }),
@@ -289,23 +294,18 @@ export const halyard: MachineMotion = {
     s: [
       on(BASE.dou, { arc: { tilt: 0.05 }, hit: { sail: 0.4 } }),
       on(BASE.gyaku, { arc: { tilt: 0.34 }, hit: { roll: 0.22, sail: 0.8, sailUp: 0.2 } }),
-      on(BASE.age, {
-        turns: -1,
-        poise: true,
-        wind: SAILS.furled,
-        hit: { py: 0.8, sail: 1.0, sailUp: 0.9 },
-        after: {
-          ...twist(0.5, -0.45),
-          pitch: -0.1,
-          headX: -0.3,
-          ...legs([-0.1, 0.4, 1.05, 0.1], [0.7, 1.3, 0.8, 0.12]),
-          ...armL([0.6, 1.1, -0.3]),
-          ...SAILS.open,
-          sailUp: 1.1,
-        },
+      SAILFALL,
+    ],
+    d: [
+      on(flash(1, 0.2), { wind: SAILS.furled, hit: { sail: 0.7 } }),
+      on(flash(-1, 0.3), { wind: SAILS.furled, hit: { sail: 0.8, sailUp: 0.2 } }),
+      on(flash(1, 0.1), {
+        swing: 4,
+        wind: { ...SAILS.furled, ...twist(-1.35, 0.2), py: -2.6 },
+        hit: { sail: 0.7 },
+        ...linger(1, SAILS.open),
       }),
     ],
-    d: [on(flash(1, 0.2), { wind: SAILS.furled, hit: { sail: 0.7 }, ...linger(1, SAILS.open) })],
     rush: [
       on(BASE.gyaku, { swing: 4, arc: { tilt: 0.45 }, hit: { roll: 0.2, sail: 0.6 } }),
       on(BASE.kesa, { swing: 4, arc: { tilt: 0.85 }, hit: { sail: 0.9, sailUp: 0.3 } }),
@@ -313,11 +313,6 @@ export const halyard: MachineMotion = {
         swing: 4,
         arc: { tilt: 0.8 },
         hit: { ...twist(-0.9, -0.2), roll: 0.24, sail: 0.7 },
-      }),
-      on(BASE.dou, {
-        swing: 4,
-        arc: { tilt: -0.55 },
-        hit: { ...twist(0.95, -0.1, -0.2), roll: -0.28, sail: 1.0, sailUp: 0.4 },
       }),
       on(BASE.age, { swing: 4, wind: SAILS.furled, hit: { py: 0.9, ...SAILS.open, sailUp: 1.1 } }),
       SAILFALL,

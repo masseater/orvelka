@@ -1,6 +1,6 @@
 import { Vector3 } from "three/webgpu";
 import { describe, expect, it } from "vite-plus/test";
-import { NEUTRAL, fixed, stepWorld } from "#/sim/index.ts";
+import { NEUTRAL, fixed, stepWorld, type Fighter, type World } from "#/sim/index.ts";
 import { enter, mirrored, parse, rig } from "#/trials/index.ts";
 import { CARDS, MACHINES, isMelee, type MoveCard } from "#/tuning/index.ts";
 import { Follow, cueOf } from "./camera.ts";
@@ -12,7 +12,10 @@ const HOLD = 20;
 const AWAY = 18;
 type Change = "狙う敵を替える" | "敵を倒す";
 
+const BESIDE = 40;
+
 interface Seen {
+  apart: number;
   cue: ReturnType<typeof cueOf>;
   busy: boolean;
   acting: boolean;
@@ -39,6 +42,26 @@ const takesOf = (card: MoveCard): Take[] => {
     : [...takes, { card, name: `${card.id} 左へ`, lever: mirrored }];
 };
 
+const sightOf = ({ camera }: Follow) => {
+  const at = new Vector3();
+  return (x: number, y: number, z: number): [number, number] => {
+    const p = at.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+    if (p.z > -0.5) return [9, 9];
+    p.applyMatrix4(camera.projectionMatrix);
+    return [p.x, p.y];
+  };
+};
+
+const film = (cam: Follow, { stage, fighters }: World, me: Fighter, aspect: number): void => {
+  cam.tick(
+    stage,
+    me,
+    fighters.find((f) => f.slot === me.target),
+    [],
+  );
+  cam.frame(1, new Vector3(me.x, me.y, me.z), stage, aspect);
+};
+
 function watch({ card: c, lever }: Take, dist: number, aspect: number, change?: Change): Seen[] {
   const { w } = rig([c.machine, null, c.machine ? 0 : 6, change ? 7 : null], { dist });
   const [me, foe, other] = w.fighters;
@@ -46,14 +69,8 @@ function watch({ card: c, lever }: Take, dist: number, aspect: number, change?: 
   if (other) Object.assign(other, { hp: 9999, x: me!.x + 220, z: me!.z - 60 });
   const cam = new Follow();
   const eye = new Vector3();
-  const at = new Vector3();
   const seen: Seen[] = [];
-  const spot = (x: number, y: number, z: number): [number, number] => {
-    const p = at.set(x, y, z).applyMatrix4(cam.camera.matrixWorldInverse);
-    if (p.z > -0.5) return [9, 9];
-    p.applyMatrix4(cam.camera.projectionMatrix);
-    return [p.x, p.y];
-  };
+  const spot = sightOf(cam);
   let words = parse(`5*${HOLD + 1}`);
   let last = 0;
   let acting = 0;
@@ -66,19 +83,14 @@ function watch({ card: c, lever }: Take, dist: number, aspect: number, change?: 
       words[t] = parse("5D")[0]!;
     if (acting === AWAY && change === "敵を倒す") foe!.hp = 1;
     stepWorld(w, [words[t]!, NEUTRAL, NEUTRAL, NEUTRAL]);
-    cam.tick(
-      w.stage,
-      me!,
-      w.fighters.find((f) => f.slot === me!.target),
-      [],
-    );
-    cam.frame(1, new Vector3(me!.x, me!.y, me!.z), w.stage, aspect);
+    film(cam, w, me!, aspect);
     const gap = cam.heading - last;
     last = cam.heading;
     const moved = eye.distanceTo(cam.camera.position);
     eye.copy(cam.camera.position);
     if (t < HOLD) continue;
     seen.push({
+      apart: Math.hypot(foe!.x - me!.x, foe!.z - me!.z),
       cue: cueOf(me!),
       busy: fixed(me!),
       acting: me!.meleeKey !== "" || me!.action !== null,
@@ -121,7 +133,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
     },
   );
 
-  it("切り替え以外では急に回らず、技が終われば真後ろへ戻る", () => {
+  it("切り替え以外では急に回らず、技が終われば真後ろへ戻る。敵がすぐ横にいるあいだは、自機の陰から出して見せる", () => {
     const bad: string[] = [];
     for (const c of takes) {
       const seen = watch(c, 60, 16 / 9);
@@ -130,9 +142,9 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
         if (!hop && s.turn > 9.5) bad.push(`${c.name} ${i}F ${s.turn.toFixed(1)}`);
       });
       const end = seen.findLastIndex((s) => s.cue || s.acting);
-      const rest = seen.slice(end + 70);
-      if (end >= 0 && rest.length && Math.abs(rest[0]!.foe[0]) > 0.07)
-        bad.push(`${c.name} 戻らない ${rest[0]!.foe[0].toFixed(2)}`);
+      const rest = seen[end + 70];
+      if (end >= 0 && rest && Math.abs(rest.foe[0]) > (rest.apart < BESIDE ? 0.5 : 0.07))
+        bad.push(`${c.name} 戻らない ${rest.foe[0].toFixed(2)} ${rest.apart.toFixed(0)}m`);
     }
     expect(bad).toEqual([]);
   });
@@ -168,6 +180,27 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s のカメラ", (
         )
         .map((c) => c.id),
     ).toEqual([]);
+  });
+});
+
+describe("FRESNEL の身代わり灯", () => {
+  const card = CARDS.get("fresnel.spmelee.side")!;
+  it.each([40, 110, 200])("走らせた像は、消えるまで画面に映り続ける（距離 %i）", (dist) => {
+    for (const { lever } of takesOf(card)) {
+      const { w } = rig([card.machine, null, 0, null], { dist });
+      const me = w.fighters[0]!;
+      const cam = new Follow();
+      const spot = sightOf(cam);
+      const wide: number[] = [];
+      for (const pad of parse(`5*${HOLD} ${lever(enter(me, card))} 5*240`)) {
+        stepWorld(w, [pad, NEUTRAL, NEUTRAL, NEUTRAL]);
+        film(cam, w, me, 16 / 9);
+        const image = w.shots.find((s) => s.spec.lure);
+        if (image) wide.push(Math.abs(spot(image.x, image.y, image.z)[0]));
+      }
+      expect(wide.length).toBeGreaterThan(200);
+      expect(Math.max(...wide)).toBeLessThan(0.9);
+    }
   });
 });
 

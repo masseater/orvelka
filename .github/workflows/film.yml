@@ -37,7 +37,7 @@ jobs:
       matrix:
         group: ${{ fromJSON(needs.list.outputs.groups) }}
     name: ${{ join(matrix.group, ' ') }}
-    runs-on: ${{ contains(fromJSON('["2","4","6"]'), github.run_attempt) && 'macos-26' || 'macos-15' }}
+    runs-on: ${{ contains(fromJSON('["2","4","6"]'), github.run_attempt) && 'macos-15' || 'macos-26' }}
     timeout-minutes: 20
     steps:
       - run: |

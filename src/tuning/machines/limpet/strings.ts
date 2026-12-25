@@ -1,6 +1,7 @@
 import { chain, circle, smash, strings, through, thrust } from "#/tuning/language/index.ts";
 
 export default strings({
+  heft: 1.1,
   n: chain({
     hold: 11.5,
     stages: [
@@ -25,14 +26,16 @@ export default strings({
   }),
   f: thrust({
     stages: [
+      { start: 12, dmg: 42 },
       {
         way: "back",
-        start: 12,
+        start: 23,
+        via: [[-11, 0, 15, 1]],
         spot: [0, 7, 0],
         exit: [0, 34, 17],
         by: 15,
-        total: 46,
-        dmg: 74,
+        total: 50,
+        dmg: 88,
         reach: 15.5,
       },
     ],
@@ -60,16 +63,18 @@ export default strings({
   b: smash({
     stages: [
       {
-        way: "drop",
-        start: 16,
-        via: [[-8, 0, 13, 22]],
-        spot: [0, 7, 5],
-        exit: [0, 9, -12],
-        by: 8,
-        total: 44,
-        dmg: 72,
+        way: "over",
+        start: 21,
+        via: [
+          [-13, 0, 17, 19],
+          [-5, 0, 11, 29],
+        ],
+        spot: [0, 7, 10],
+        exit: [0, -22, 0],
+        by: 13,
+        total: 48,
+        dmg: 84,
         reach: 15.5,
-        stop: 10,
       },
     ],
   }),
@@ -78,12 +83,12 @@ export default strings({
     stages: [
       {
         way: "carry",
-        start: 14,
+        start: 15,
         spot: [0, 7, 0],
-        exit: [0, -18, 0],
+        exit: [0, -22, 0],
         by: 15,
-        total: 42,
-        dmg: 68,
+        total: 44,
+        dmg: 72,
         reach: 15.5,
       },
     ],

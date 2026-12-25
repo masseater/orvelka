@@ -4,7 +4,7 @@ import type { MatchSetup } from "#/sim/index.ts";
 import { BURSTS, MACHINES, STAGES, machineIndex, type BurstId } from "#/tuning/index.ts";
 import { CAMPAIGNS, type Campaign } from "./campaigns.ts";
 import { Footage } from "./footage.ts";
-import { JUDGES, debut } from "./judges.ts";
+import { JUDGES, debut, type Moment } from "./judges.ts";
 import type { Take } from "./take.ts";
 
 const BATCH = 10;
@@ -53,7 +53,7 @@ function watch(setup: MatchSetup, roles: readonly string[]): Find[] {
     const top =
       seat < 0
         ? null
-        : (judge ?? debut)(f, seat).reduce((a, b) => (b.score > a.score ? b : a), {
+        : (judge ?? debut)(f, seat).reduce<Moment>((a, b) => (b.score > a.score ? b : a), {
             at: 0,
             score: 0,
           });

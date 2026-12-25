@@ -21,6 +21,14 @@ export interface Gauge {
   at: () => number;
   set: (v: number) => void;
   steps: number;
+  least?: 1;
+}
+
+export interface Pick {
+  at: () => number;
+  set: (n: number) => void;
+  of: number;
+  faces?: readonly string[];
 }
 
 export interface Entry {
@@ -47,6 +55,7 @@ export interface Row {
   act?: () => void;
   table?: Grid;
   gauge?: Gauge;
+  pick?: Pick;
   entry?: Entry;
   go?: boolean;
   tone?: Tone;
@@ -56,9 +65,17 @@ export interface Row {
   head?: string;
   apart?: boolean;
   panel?: () => Panel | null;
-  focus?: () => void;
+  focus?: (byKeys: boolean) => void;
+  ways?: Partial<Record<Way, string>>;
+  unfolds?: true;
   hud?: boolean;
   more?: () => More | null;
+}
+
+export interface View {
+  name: string;
+  html: () => string;
+  solid?: boolean;
 }
 
 export interface Spec {
@@ -66,7 +83,7 @@ export interface Spec {
   rows: Row[];
   top?: string;
   body?: string;
-  kind?: "title" | "wide" | "result" | "room";
+  kind?: "title" | "wide" | "room";
   fine?: boolean;
   panel?: () => Panel | null;
   back?: (() => void) | null;
@@ -77,6 +94,9 @@ export interface Spec {
   enter?: () => void;
   more?: () => More | null;
   all?: string;
+  first?: string;
+  lines?: () => readonly (readonly string[])[];
+  view?: View;
 }
 
 export interface Page {
@@ -112,21 +132,24 @@ const fitting = (text: string, letters: string): string =>
     (c) => [c, c.toUpperCase(), c.toLowerCase()].find((x) => letters.includes(x)) ?? "",
   ).join("");
 const plain = (text: string): string => text.normalize("NFC").replace(/\p{C}/gu, "");
-export const turns = (r: Row): boolean => !!(r.change || r.gauge || r.table);
+export const turns = (r: Row): boolean => !!(r.change || r.gauge || r.pick || r.table);
 
 export class Menu {
   private blip: (k: Tone) => void;
   private stack: Frame[] = [];
   private lane = 0;
+  private aim = { at: "", x: 0 };
   private deaf = -1;
   private now = 0;
   private armedAt = 0;
   private seen = "";
   private loads = 0;
+  private byKeys = true;
   spec: Spec | null = null;
   at = 0;
   cell: Cell | null = null;
   typing: { caret: number; was: string } | null = null;
+  struck = { count: 0, at: 0 };
   armed = false;
   word = "";
   done = false;
@@ -200,11 +223,13 @@ export class Menu {
     this.seen = this.spec?.live?.() ?? "";
     this.version++;
     if (!f || !this.spec) return;
-    const i = this.spec.rows.findIndex((r) => r.id === f.at);
-    this.at = Math.max(0, i);
+    const { rows, first } = this.spec;
+    const seek = (id?: string): number => rows.findIndex((r) => r.id === id);
+    this.at = Math.max(0, seek(f.at) < 0 ? seek(first) : seek(f.at));
     this.settle();
     this.spec.enter?.();
-    this.row?.focus?.();
+    this.byKeys = true;
+    this.row?.focus?.(true);
   }
 
   private settle(): void {
@@ -228,7 +253,7 @@ export class Menu {
     if (!this.row?.table) this.cell = null;
     if (!this.row?.entry) this.typing = null;
     this.settle();
-    this.row?.focus?.();
+    this.row?.focus?.(this.byKeys);
     this.version++;
   }
 
@@ -261,6 +286,8 @@ export class Menu {
     if (go === "up" || go === "down" || go === "left" || go === "right") {
       if (this.typing) this.spell(go);
       else if (this.cell) this.browse(go, again);
+      else if (this.spec!.lines && !(turns(this.row!) && (go === "left" || go === "right")))
+        this.roam(go, again, this.spec!.lines());
       else if (go === "up" || go === "down") this.step(go === "down" ? 1 : -1, again);
       else this.turn(go === "right" ? 1 : -1, again);
     } else if (again) return;
@@ -285,13 +312,14 @@ export class Menu {
   private go(i: number, loud: boolean): void {
     if (!this.spec?.rows[i] || (i === this.at && !this.armed && !this.word && !this.cell)) return;
     const moved = i !== this.at;
+    this.byKeys = loud;
     this.at = i;
     this.cell = null;
     this.typing = null;
     this.armed = false;
     this.word = "";
     this.settle();
-    if (moved) this.row!.focus?.();
+    if (moved) this.row!.focus?.(loud);
     if (loud) this.blip("move");
     this.version++;
   }
@@ -305,6 +333,34 @@ export class Menu {
       n = (n + lane.length) % lane.length;
     }
     this.go(lane[n]!, true);
+  }
+
+  private roam(go: Way, again: boolean, lines: readonly (readonly string[])[]): void {
+    const { rows } = this.spec!;
+    const to = (id: string | undefined): void =>
+      this.go(
+        rows.findIndex((r) => r.id === id),
+        true,
+      );
+    const { id, ways } = this.row!;
+    if (ways?.[go]) return to(ways[go]);
+    const y = lines.findIndex((line) => line.includes(id));
+    if (y < 0) return to(lines[0]![0]);
+    const line = lines[y]!;
+    const x = line.indexOf(id);
+    if (this.aim.at !== id) this.aim = { at: id, x: (x + 0.5) / line.length };
+    const d = go === "down" || go === "right" ? 1 : -1;
+    const side = go === "left" || go === "right";
+    const n = side ? line.length : lines.length;
+    const next = (side ? x : y) + d;
+    if (n < 2 || (again && (next < 0 || next >= n))) return;
+    const k = (next + n) % n;
+    if (side) return to(line[k]);
+    const near = lines[k]!;
+    const gap = (i: number): number => Math.abs((i + 0.5) / near.length - this.aim.x);
+    const best = near.reduce((b, _, i) => (gap(i) < gap(b) - 1e-9 ? i : b), 0);
+    this.aim.at = near[best]!;
+    to(near[best]);
   }
 
   private aside(d: 1 | -1): void {
@@ -334,6 +390,11 @@ export class Menu {
       const v = Math.min(steps, Math.max(0, Math.round(at() * steps) + d)) / steps;
       if (Math.abs(v - at()) < 1e-6) return;
       set(v);
+    } else if (r.pick) {
+      const { at, set, of } = r.pick;
+      const n = at() + d;
+      if (of < 2 || (again && (n < 0 || n >= of))) return;
+      set((n + of) % of);
     } else if (r.table) {
       const list = flat(r.table);
       const i = list.indexOf(r.table.at()) + d;
@@ -493,6 +554,7 @@ export class Menu {
       if (r.sure && this.now - this.armedAt < AGAIN) return;
       this.armed = false;
       this.blip(r.tone ?? (r.go ? "go" : "ok"));
+      this.struck = { count: this.struck.count + 1, at: this.at };
       return r.act();
     }
     if (r.table && flat(r.table).length > 2) {
@@ -543,9 +605,20 @@ export class Menu {
     if (!this.cell && !this.typing && i !== this.at) this.go(i, false);
   }
 
-  press(i: number, part: "row" | "less" | "more"): void {
+  pick(i: number, n: number): void {
     if (i !== this.at) this.go(i, false);
-    if (part === "row") this.ok();
+    const p = this.row?.pick;
+    if (!p || n >= p.of) return this.blip("no");
+    if (p.at() !== n) p.set(n);
+    this.blip("move");
+    this.refresh();
+  }
+
+  press(i: number, part: "row" | "less" | "more"): void {
+    const came = i !== this.at;
+    if (came) this.go(i, false);
+    if (came && this.row?.unfolds) this.blip("move");
+    else if (part === "row") this.ok();
     else this.turn(part === "more" ? 1 : -1);
   }
 
@@ -553,7 +626,8 @@ export class Menu {
     if (i !== this.at) this.go(i, false);
     const g = this.row?.gauge;
     if (!g) return;
-    const to = Math.min(g.steps, Math.max(0, Math.round(v * g.steps))) / g.steps;
+    const cell = g.least ? Math.ceil(v * (g.steps + 1)) - 1 : Math.round(v * g.steps);
+    const to = Math.min(g.steps, Math.max(0, cell)) / g.steps;
     if (Math.abs(to - g.at()) < 1e-6) return;
     g.set(to);
     this.blip("move");

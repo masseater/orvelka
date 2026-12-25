@@ -243,9 +243,7 @@ export class Motion extends Frames {
       size: this.body.scale,
       bare: this.bare,
       t: dress.t,
-      stateFrame: hurting
-        ? Math.max(f.stateFrame, Math.min(3, felt.halted * 0.75))
-        : f.stateFrame + creep,
+      stateFrame: hurting ? felt.reel(f, still) : f.stateFrame + creep,
       ahead,
       side,
       speed,
@@ -415,7 +413,7 @@ export class Motion extends Frames {
 
   private extras(w: World, f: Fighter, p: Pose, deed: Deed | null, plan: Plan): void {
     if (f.grounded && deed?.aim && this.recoil.jolt > 0)
-      add(p, { pz: -1.2, pitch: -0.1 }, this.recoil.jolt);
+      add(p, { pz: -1.2, pitch: -0.1, py: -(this.style.squat ?? 0) }, this.recoil.jolt);
     if (f.burstLeft > 0) p.heat = Math.max(p.heat, 0.7);
     if (f.mode === 1 && this.rig.model.id === "halyard") {
       p.sail = Math.max(p.sail, 0) + 0.55;

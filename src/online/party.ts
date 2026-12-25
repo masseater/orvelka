@@ -12,6 +12,7 @@ import {
   type Request,
 } from "#/net/index.ts";
 import type { Slot } from "#/sim/index.ts";
+import { BOT } from "#/words.ts";
 import type { MemberSignal } from "./panel.ts";
 
 const RELAYS_SILENT_AFTER_MS = 6000;
@@ -245,7 +246,7 @@ export class Party {
         if (!plan.setup.slots[slot]) return [];
         const no = plan.seats[slot] ?? null;
         const m = no === null ? undefined : this.room!.member(no);
-        return [[slot, m && (!onlyHeard || this.bars(m.no)) ? nameOf(m, plan.hands[slot]) : "CPU"]];
+        return [[slot, m && (!onlyHeard || this.bars(m.no)) ? nameOf(m, plan.hands[slot]) : BOT]];
       }),
     );
   }
