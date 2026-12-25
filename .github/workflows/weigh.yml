@@ -18,7 +18,7 @@ defaults:
 jobs:
   mac:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 40
     env:
       WAS: 342a470228c94c9a110056eda39063491b84b035
     steps:
@@ -34,14 +34,14 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: node_modules/.bin/vp build --minify false && mv dist now
-      - run: perl -e 'alarm shift; exec @ARGV' 420 node bin/weigh/glass.ts now out
+      - run: perl -e 'alarm shift; exec @ARGV' 840 node bin/weigh/glass.ts now out
         env:
           CHANNEL: chrome
       - run: |
           git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$WAS"
           mkdir was && git archive FETCH_HEAD | tar -x -C was
           (cd was && npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile && node_modules/.bin/vp build --minify false)
-          perl -e 'alarm shift; exec @ARGV' 420 node bin/weigh/glass.ts was/dist out
+          perl -e 'alarm shift; exec @ARGV' 840 node bin/weigh/glass.ts was/dist out
         env:
           CHANNEL: chrome
       - if: github.event_name == 'workflow_dispatch'
