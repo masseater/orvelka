@@ -8,7 +8,7 @@ const RELEASE = 0.985;
 const FADE = { head: 0.04, tail: 0.6 } as const;
 const gainFor = (want: number, have: number): number => 10 ** ((want - have) / 20);
 
-async function render(
+export async function render(
   seconds: number,
   wire: (c: OfflineAudioContext) => void,
 ): Promise<AudioBuffer> {
@@ -17,7 +17,7 @@ async function render(
   return c.startRendering();
 }
 
-const play = (c: OfflineAudioContext, buffer: AudioBuffer): AudioBufferSourceNode =>
+export const play = (c: OfflineAudioContext, buffer: AudioBuffer): AudioBufferSourceNode =>
   Object.assign(c.createBufferSource(), { buffer });
 
 async function loudness(b: AudioBuffer): Promise<number> {
@@ -96,21 +96,11 @@ export const trim = (voice: AudioBuffer, seconds: number): Promise<AudioBuffer> 
     src.start();
   });
 
-export async function blend(
-  voice: AudioBuffer,
-  tune: AudioBuffer,
-  from: number,
-): Promise<AudioBuffer> {
-  const { duration } = voice;
-  const part = await render(duration, (c) => {
-    const src = play(c, tune);
-    src.connect(c.destination);
-    src.start(0, from);
-  });
-  const [music, shots] = [await loudness(part), await loudness(voice)];
-  return master(duration, (c, out) => {
+export async function lay(voice: AudioBuffer, tune: AudioBuffer): Promise<AudioBuffer> {
+  const [music, shots] = [await loudness(tune), await loudness(voice)];
+  return master(voice.duration, (c, out) => {
     for (const [b, g] of [
-      [part, gainFor(LEVEL.music, music)],
+      [tune, gainFor(LEVEL.music, music)],
       [voice, Math.min(MOST, gainFor(LEVEL.voice, shots))],
     ] as const) {
       const src = play(c, b);
@@ -121,3 +111,17 @@ export async function blend(
     }
   });
 }
+
+export const blend = async (
+  voice: AudioBuffer,
+  tune: AudioBuffer,
+  from: number,
+): Promise<AudioBuffer> =>
+  lay(
+    voice,
+    await render(voice.duration, (c) => {
+      const src = play(c, tune);
+      src.connect(c.destination);
+      src.start(0, from);
+    }),
+  );
