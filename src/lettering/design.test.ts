@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vite-plus/test";
 import { GLIDE, PACE } from "./pace.ts";
@@ -65,6 +65,16 @@ test("DESIGN.md が見せる絵は、リポジトリにある", () => {
   const shown = [...design.matchAll(/!\[[^\]]+\]\(([^)]+)\)/g)].map(([, path]) => path!);
   expect(shown).not.toEqual([]);
   expect(shown.filter((path) => !existsSync(at(path)))).toEqual([]);
+});
+
+test("字と印の部品は、画面を持たない Worker からも読み込める", () => {
+  const parts = readdirSync(at("src/lettering")).filter((name) => /(?<!\.test)\.ts$/.test(name));
+  expect(parts).toContain("index.ts");
+  expect(
+    parts.filter((name) =>
+      /^import "[^"]+\.css"/m.test(readFileSync(at(`src/lettering/${name}`), "utf8")),
+    ),
+  ).toEqual([]);
 });
 
 test("メニューの値は、対戦中の画面と同じ", () => {

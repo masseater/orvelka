@@ -1,6 +1,7 @@
 import "./style.css";
 import { Cpu } from "#/ai/index.ts";
-import { fatal, loadTypeface } from "#/lettering/index.ts";
+import { fatal } from "#/fatal.ts";
+import { loadTypeface } from "#/lettering/index.ts";
 import type { BenchReport } from "#/match/index.ts";
 import { BackgroundTicker } from "#/net/index.ts";
 import { hideVersionInAddress } from "#/online/index.ts";

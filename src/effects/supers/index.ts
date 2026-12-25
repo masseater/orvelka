@@ -136,6 +136,10 @@ export class Supers {
     for (const { slot, piece } of this.acts) piece.draw(this.scene(w, actors, slot), alpha, eye);
   }
 
+  solid(x: number, y: number, z: number): boolean {
+    return this.acts.some(({ piece }) => piece.solid(x, y, z));
+  }
+
   clear(): void {
     for (const { piece } of this.acts) {
       piece.rounds = [];

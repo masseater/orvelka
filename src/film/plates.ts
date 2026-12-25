@@ -31,7 +31,7 @@ export interface Row {
   foot: number;
 }
 export const HEADLINE: Row = { tall: 104, size: 66, foot: 76 };
-export const CAPTION: Row = { tall: 84, size: 48, foot: 60 };
+const CAPTION: Row = { tall: 84, size: 48, foot: 60 };
 export const CHIP: Row = { tall: 44, size: 28, foot: 32 };
 const LINE: Row = { tall: 36, size: 24, foot: 27 };
 

@@ -17,7 +17,7 @@ import { Spouts } from "./spouts.ts";
 const HEART = 9.5;
 const SHIPS = 6;
 const MIDDLE = (SHIPS - 1) / 2;
-const SHIP = { size: 1.5, sunk: 5, reach: 34, turn: 0.25 };
+const SHIP = { size: 1.5, sunk: 5, reach: 34, turn: 0.25, bulk: 7 };
 const GUN: V = [0, 0.72, 2.9];
 const BOW: V = [0, 0.1, 2.5];
 const HAUL = { from: 2, long: 10, taut: 13, pull: 5, loose: 41, gone: 8, knots: 20, thick: 0.34 };
@@ -338,6 +338,13 @@ export class Kedge extends Showpiece {
     const t = this.beat - blow.at;
     if (t === ANCHOR.fall) this.bite(s, blow);
     if (t > ANCHOR.keep + ANCHOR.gone) this.blow = null;
+  }
+
+  override solid(x: number, y: number, z: number): boolean {
+    return this.ships.some((q) => {
+      const { at } = this.pose(q, 1);
+      return Math.hypot(x - at.x, y - at.y, z - at.z) < SHIP.bulk;
+    });
   }
 
   private stir(s: Scene, first: boolean): void {

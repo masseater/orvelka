@@ -28,6 +28,8 @@ function expectSameStage(got: Slabs, want: Slabs): void {
   expectSame(got.brittle.shape, want.brittle.shape);
   expect({ ...got.brittle, shape: null }).toEqual({ ...want.brittle, shape: null });
   expect(Buffer.compare(got.site, want.site)).toBe(0);
+  expect(got.bulk.heaps).toEqual(want.bulk.heaps);
+  expect(Buffer.compare(bytesOf(got.bulk.cells), bytesOf(want.bulk.cells))).toBe(0);
 }
 
 test("別の処理から受け取ったステージの形は、その場で組んだものと同じ", () => {

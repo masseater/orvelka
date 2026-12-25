@@ -165,6 +165,7 @@ export class BattleView {
       return { slot, mesh, k };
     });
     this.effects = new Effects(this.arena, LOOKS[world.stage.id]!, this.actors);
+    this.staging.piled = (x, y, z) => this.effects.solid(x, y, z);
     const { asides } = this.arena.mirror;
     asides.push(...this.spots.map((s) => hidden(s.mesh)));
     for (const { rig } of this.actors) asides.push(() => rig.whole());
@@ -349,6 +350,7 @@ export class BattleView {
     this.arena.ruins.frame(alpha);
     this.arena.drift((w.frame + alpha) / 60);
     this.verge.frame(alpha);
+    this.verge.cordon.visible = staging.phase !== "blow";
     for (const { slot, mesh, k } of this.spots) {
       const a = crew.find((q) => q.slot === slot);
       mesh.visible = !!a && bySlot(all, slot)!.state !== ST.dead;
@@ -371,6 +373,7 @@ export class BattleView {
       k.value = 0.62 * Math.max(0.35, 1 - up / 90) * (1 - this.helpers.faded(slot));
     }
     const first = this.viewers.findIndex((_, i) => open(i));
+    this.effects.dim(staging.dim);
     this.viewers.forEach((v, i) => {
       if (!open(i)) return;
       const a = this.actors.find((q) => q.slot === v.slot)!;

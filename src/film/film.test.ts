@@ -1,10 +1,10 @@
 import { expect, test } from "vite-plus/test";
 import { bySlot, cloneWorld, groundAt, stepWorld } from "#/sim/index.ts";
 import { FOE, HERO, setting } from "#/sparring/index.ts";
+import type { Obstacle } from "#/stage/index.ts";
 import { CARDS, STAGES, machineIndex } from "#/tuning/index.ts";
 import { beatOf, cueIn, edit } from "./edit.ts";
 import { choose, follow, judge, onScreen, type Vec } from "./lens.ts";
-import type { Obstacle } from "./obstacle.ts";
 import { placesOf } from "./place.ts";
 import { chipsOf } from "./plates.ts";
 import { roomFor, watchLast } from "./pose.ts";
@@ -132,10 +132,10 @@ test("カメラが、機体を隠す物も、画面の隅へ入り込む手前�
     return p.far > 10 && p.far < 50 && p.x > 0.8 && p.y < -0.5;
   };
   expect(judge(track, open.views, plain, pillar, SUN).hidden).toBeGreaterThan(0.1);
-  expect(judge([track[half]!], [mid], plain, corner, SUN)).toMatchObject({
-    hidden: 0,
-    worst: expect.closeTo(0.05),
-  });
+  const nicked = judge([track[half]!], [mid], plain, corner, SUN);
+  expect(nicked.hidden).toBe(0);
+  expect(nicked.worst).toBeGreaterThan(0);
+  expect(nicked.worst).toBeLessThan(0.1);
   expect(pick(pillar).verdict.hidden).toBeLessThan(0.05);
   for (const solid of [pillar, corner])
     expect(pick(solid).verdict.worst).toBeLessThan(

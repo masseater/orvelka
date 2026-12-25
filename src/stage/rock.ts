@@ -19,10 +19,12 @@ export const ROCKS = STAGES.map((s) => s.id);
 
 export async function saveRock(i: number): Promise<Uint8Array> {
   await MeshoptEncoder.ready;
-  const { shape, brittle, hosts, plots, site } = slabsOf(cut(STAGES[i]!));
+  const { shape, brittle, hosts, plots, site, bulk } = slabsOf(cut(STAGES[i]!));
   const chest = new Chest<RockHead>();
   const pressed = (bytes: Uint8Array, count: number): [number, number] =>
     chest.put(MeshoptEncoder.encodeVertexBufferLevel(bytes, count, bytes.length / count, 3, 1));
+  const sequence = (order: TypedArray): [number, number] =>
+    chest.put(MeshoptEncoder.encodeIndexSequence(bytesOf(order), order.length, 4));
   const press = ({ index, attributes, at, radius }: PackedGeometry): Pressed => {
     const vertices = attributes[0]![1].length / attributes[0]![2];
     return {
@@ -30,7 +32,7 @@ export async function saveRock(i: number): Promise<Uint8Array> {
       corners: index.length,
       at,
       radius,
-      index: chest.put(MeshoptEncoder.encodeIndexSequence(bytesOf(index), index.length, 4)),
+      index: sequence(index),
       attributes: attributes.map(([name, array, size, normalized]) => {
         const steps = stepsOf(array);
         return {
@@ -52,5 +54,6 @@ export async function saveRock(i: number): Promise<Uint8Array> {
     site: pressed(site, cells),
     hosts,
     plots,
+    bulk: { heaps: bulk.heaps, many: bulk.cells.length, cells: sequence(bulk.cells) },
   });
 }

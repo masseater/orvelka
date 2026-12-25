@@ -40,6 +40,7 @@ export const GLOW = { orb: 0, streak: 1, star: 2, ring: 3, disc: 4, dent: 5, hoo
 
 const TEETH = 9;
 const TURNED = new Set<number>([GLOW.ring, GLOW.dent, GLOW.hoop]);
+const GLARE = { from: 0.05, over: 0.11, cut: 0.88 };
 
 export interface GlowOptions {
   at: V;
@@ -248,7 +249,7 @@ export class Glows {
     });
   }
 
-  write(alpha: number, eye: Vector3): void {
+  write(alpha: number, eye: Vector3, dim: number): void {
     const back = 1 - alpha;
     this.batch.begin();
     for (const s of this.list) {
@@ -260,7 +261,8 @@ export class Glows {
       const near =
         s.type === GLOW.disc ? 1 : Math.min(1, Math.max(0, (far - 14 - s.size * 0.9) / 26));
       if (near <= 0) continue;
-      const fade = line ? 1 - t ** 3 : (1 - t) ** 1.5;
+      const broad = Math.min(1, Math.max(0, (s.size / far - GLARE.from) / GLARE.over));
+      const fade = (line ? 1 - t ** 3 : (1 - t) ** 1.5) * (1 - dim * GLARE.cut * broad);
       const pull = Math.min(s.front, far * 0.55) / Math.max(far, 0.01);
       const tail = s.flown ? Math.min(s.stretch, (s.age + alpha) / 2) : s.stretch;
       this.batch.put(

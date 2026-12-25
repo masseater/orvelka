@@ -6,7 +6,6 @@ import type { V2, V3 } from "#/vec.ts";
 import { dice } from "./dice.ts";
 import { FIBRE, piecesOf, type Fibre, type Weave } from "./fibre.ts";
 import { costaWeave } from "./growth.ts";
-import { mandible, rostrum } from "./jaws.ts";
 import { LOOKS, linear } from "./looks.ts";
 import { chance, ease, roll } from "./plan.ts";
 import type { StageBuilder } from "./stage-builder.ts";
@@ -208,25 +207,25 @@ const pebble = (at: V3, [x, y, z]: V3, mat: number): Poly =>
     ),
   );
 
-function beak(host: Boxy): Poly {
-  const limb = rostrum(host);
+function beak(hx: number, hz: number, h: number, k: number): Poly {
+  const reach = 50 * k;
   return softly(
     loft(
       Array.from({ length: 21 }, (_, n): V3[] => {
         const t = n / 20;
         const root = ease(-0.02, 0.12, t);
-        const { spot, wide, thick: whole } = limb(t);
-        const w = wide * (n === 20 ? 0.6 : 1) * lerp(0.7, 1, root);
-        const thick = whole * lerp(0.4, 1, root);
+        const w = lerp(hx * 0.78, 3.6 * k, t ** 0.72) * (n === 20 ? 0.6 : 1) * lerp(0.7, 1, root);
+        const crown = lerp(h * 0.9, 2.6 * k, t ** 1.7) + Math.sin(t * Math.PI) * h * 0.05;
+        const thick = lerp(5.2, 1.3, t ** 0.7) * k * lerp(0.4, 1, root);
         return around(32, (c, s) => {
           const [x, across] = [blunt(c, 0.8), Math.abs(blunt(c, 0.8))];
           const slit = lump(across, 0, 0.07) * lerp(1.5, 0.5, t) + 0.55 * lump(across, 0.42, 0.06);
           return [
             x * w,
-            spot[1] -
+            crown -
               across ** 1.7 * w * 0.42 +
               (s > 0 ? s ** 0.5 * thick * 0.5 - slit * thick * 0.62 * s : s * thick * 0.6),
-            spot[2],
+            -hz * 0.7 - t * reach,
           ];
         });
       }),
@@ -257,9 +256,10 @@ const strut = (
 
 export function skull(b: StageBuilder, s: Boxy): void {
   const { hx, hz, y1: h } = s;
-  const at: V3 = [s.x, 0, s.z];
+  const [k, at] = [h / 31, [s.x, 0, s.z] as V3];
+  const reach = 50 * k;
   const deep = (t: number): number => hz * lerp(CRANIUM.front, CRANIUM.back, t);
-  const list = [beak(s)];
+  const list = [beak(hx, hz, h, k)];
   for (const e of [-1, 1])
     list.push(
       pebble(
@@ -282,7 +282,16 @@ export function skull(b: StageBuilder, s: Boxy): void {
         thick: h * lerp(0.13, 0.05, t),
       })),
       pebble([e * hx * NARES.off, h * 0.97, deep(NARES.at)], [hx * 0.055, 1.2, hz * 0.14], hollow),
-      strut(20, 12, marrow, (t) => ({ ...mandible(s, e)(t), tilt: e * 0.16 })),
+      strut(20, 12, marrow, (t) => ({
+        spot: [
+          e * (hx * 0.98 + Math.sin(Math.PI * t ** 0.86) * hx * 0.36 - t ** 2.4 * hx * 0.84),
+          lerp(3.4, 1.3, t) * k + 1.5 * k * lump(t, 0.17, 0.06),
+          hz * 0.44 - t * (hz * 1.36 + reach),
+        ],
+        wide: lerp(1.9, 1, t) * k,
+        thick: (lerp(3.2, 1.4, t) + 0.8 * lump(t, 0, 0.06)) * k,
+        tilt: e * 0.16,
+      })),
     );
   b.place(cranium(hx, hz, h), at, s.yaw, { bevel: 0.1 });
   for (const p of list) b.place(p, at, s.yaw, { bevel: 0.08 });

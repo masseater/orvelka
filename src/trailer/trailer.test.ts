@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { VERDICT } from "#/camera/index.ts";
 import { CARDS, MACHINES, machineIndex } from "#/tuning/index.ts";
 import { CAMPAIGNS, ROLES, TOGETHER } from "./campaigns.ts";
@@ -89,6 +89,19 @@ describe("曲と場面の合わせ方", () => {
       expect(hit, c.role).toBeGreaterThan(10);
       expect(hit, c.role).toBeLessThan(c.frames - 10);
     }
+  });
+});
+
+describe("字幕", () => {
+  it("英語でも、自機に重ならない26字までに収まる", async () => {
+    vi.resetModules();
+    vi.stubGlobal("document", {});
+    vi.stubGlobal("location", { search: "?lang=en" });
+    const english = (await import("./story.ts")).storyboard(takes, TEMPO);
+    vi.unstubAllGlobals();
+    const told = english.flatMap((c) => c.signs.flatMap((s) => ("text" in s ? [s.text] : [])));
+    expect(told).toContain("Fires from three sides");
+    expect(told.filter((text) => text.length > 26)).toEqual([]);
   });
 });
 

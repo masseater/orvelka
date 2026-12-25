@@ -18,6 +18,7 @@ const SIZE = { each: 16.2, last: 19 };
 const BODY = { tip: 1.5, top: 1.72, wide: 0.8, waist: 1.9 };
 const LANES = [0, 1, -1, 0];
 const APART = 26;
+const GIRTH = 1.2;
 const CLEAR = 2.7;
 const PRESS = 0.16;
 const RUSH = { each: 7, last: 14 };
@@ -43,6 +44,7 @@ interface Weight {
   held: number;
   met: number;
   landed: number;
+  struck: boolean;
 }
 
 export class Ballast extends Showpiece {
@@ -70,7 +72,9 @@ export class Ballast extends Showpiece {
     this.across.crossVectors(UP, this.way);
   }
 
-  override fired({ w: { stage }, f, foe }: Scene, round: Round): void {
+  override fired({ w, f, foe }: Scene, round: Round): void {
+    if (w.over) return;
+    const { stage } = w;
     const { n, last, from } = round;
     const [x = 0, , z = 0] = f.action?.spawns?.[n]?.from ?? [];
     const lane = LANES[n] ?? 0;
@@ -84,13 +88,15 @@ export class Ballast extends Showpiece {
     const over = floor - under - CLEAR;
     const tip = from.y + over;
     const deep = tall * (1 - shown);
-    const still = { held: 0, met: -1, landed: -1 };
+    const still = { held: 0, met: -1, landed: -1, struck: false };
     this.weights.push({ round, at, size, lane, floor, over, deep, tip, was: tip, ...still });
   }
 
   override struck(s: Scene, e: SimEvent, r: Round | undefined): void {
     const q = this.weights.find((o) => o.round === r);
-    if (!q?.round.last) return;
+    if (!q) return;
+    q.struck = true;
+    if (!q.round.last) return;
     q.held = s.foe?.hitstop ?? 0;
     q.met = this.beat;
     q.tip = Math.min(q.tip, e.y + q.over);
@@ -124,6 +130,7 @@ export class Ballast extends Showpiece {
     this.beat++;
     this.cracks.tick();
     this.dust.tick();
+    if (s.w.over) this.weights = this.weights.filter((q) => q.landed >= 0 || q.struck);
     const sunk = Math.max(0, this.beat - this.opened - LEAVE.at) * LEAVE.speed;
     for (const q of this.weights) {
       q.was = q.tip;
@@ -136,6 +143,12 @@ export class Ballast extends Showpiece {
       if (sunk && this.beat % 5 === 0 && this.peak(q) > q.floor) this.settle(s, q);
     }
     this.weights = this.weights.filter((q) => this.peak(q) > q.floor - 1);
+  }
+
+  override solid(x: number, y: number, z: number): boolean {
+    return this.weights.some(
+      (q) => y < this.peak(q) && Math.hypot(x - q.at.x, z - q.at.z) < q.size * BODY.wide * GIRTH,
+    );
   }
 
   private peak({ tip, size }: Weight): number {

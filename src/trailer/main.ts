@@ -14,8 +14,9 @@ import {
   show,
   tapeOf,
 } from "#/film/index.ts";
+import { fatal } from "#/fatal.ts";
 import { fileOf } from "#/files.ts";
-import { Brush, fatal } from "#/lettering/index.ts";
+import { Brush } from "#/lettering/index.ts";
 import { saveOf } from "#/save/index.ts";
 import { createRenderer, dice } from "#/stage/index.ts";
 import type { Crew } from "./bout.ts";

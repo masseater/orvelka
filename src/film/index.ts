@@ -5,7 +5,6 @@ export { lay, play, render } from "./mix.ts";
 export { openMp4 } from "./mp4.ts";
 export {
   BLEED,
-  CAPTION,
   HEADLINE,
   LEFT,
   SOLID,

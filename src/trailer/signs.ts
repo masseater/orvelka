@@ -1,6 +1,5 @@
 import {
   BLEED,
-  CAPTION,
   HEADLINE,
   LEFT,
   SOLID,
@@ -19,7 +18,6 @@ import type { Sign } from "./story.ts";
 
 const HOME = "masseater.github.io/orvelka";
 const Y = { headline: 890, caption: 662, shared: 520, gauge: 628 } as const;
-const SAID = words(HEADLINE, CAPTION);
 const TAG: Row = { tall: 58, size: 38, foot: 43 };
 const OVER = SPACE.gap + TAG.tall;
 
@@ -77,10 +75,10 @@ export class Signs {
     }
     if (sign.kind === "line") {
       if (sign.split) this.middle(sign.text, t);
-      else band(b, sign.text, Y.caption, SAID, t);
+      else band(b, sign.text, Y.caption, HEADLINE, t);
     }
     if (sign.kind === "aim") {
-      band(b, sign.text, Y.gauge - SPACE.gap - SAID.tall, SAID, t);
+      band(b, sign.text, Y.gauge - SPACE.gap - HEADLINE.tall, HEADLINE, t);
       this.forces(gauge, t - 6);
     }
     if (sign.kind === "gauge" && gauge[1]) {
@@ -94,7 +92,7 @@ export class Signs {
     }
     if (sign.kind === "trait") {
       chip(b, nameOf(machineIndex(sign.id)), Y.caption - OVER, t, TAG);
-      band(b, sign.text, Y.caption, SAID, t - 3);
+      band(b, sign.text, Y.caption, HEADLINE, t - 3);
     }
     if (sign.kind === "card") this.card(t);
     b.g.restore();
@@ -102,7 +100,7 @@ export class Signs {
 
   private middle(text: string, t: number): void {
     const { b } = this;
-    const { tall, size, foot } = SAID;
+    const { tall, size, foot } = HEADLINE;
     const long = b.sayLong(text, size) + 104;
     b.g.globalAlpha = entered(t);
     b.slab((WIDE - long) / 2, Y.shared, long, tall, SOLID);

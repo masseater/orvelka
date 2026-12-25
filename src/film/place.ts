@@ -1,7 +1,7 @@
 import { groundAt, segmentHit, surfaceAt } from "#/sim/index.ts";
 import type { Spot } from "#/sparring/index.ts";
+import type { Obstacle } from "#/stage/index.ts";
 import type { Stage } from "#/tuning/index.ts";
-import type { Obstacle } from "./obstacle.ts";
 
 const GRID = 20;
 const EDGE = 130;
