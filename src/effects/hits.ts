@@ -34,6 +34,7 @@ const GLANCE = 0.35;
 const HEAVE = 1.7;
 
 const SKIN = 3.4;
+const LIMBS = 6.5;
 
 const boulder = (id: string): boolean => {
   const def = CARDS.get(id)?.def;
@@ -44,10 +45,10 @@ const boulder = (id: string): boolean => {
   );
 };
 
-const skin = (f: Fighter, [x, y, z]: V): V => {
+const skin = (f: Fighter, [x, y, z]: V, tall = SKIN): V => {
   const k = Math.min(1, SKIN / Math.max(0.01, Math.hypot(x - f.x, z - f.z)));
   const heart = f.y + heartOf(f);
-  return [f.x + (x - f.x) * k, clamp(y, heart - SKIN, heart + SKIN), f.z + (z - f.z) * k];
+  return [f.x + (x - f.x) * k, clamp(y, heart - tall, heart + tall), f.z + (z - f.z) * k];
 };
 
 export function hurt(kit: Kit, w: World, e: SimEvent, actors: readonly Actor[]): void {
@@ -67,7 +68,7 @@ export function hurt(kit: Kit, w: World, e: SimEvent, actors: readonly Actor[]):
   const l = Math.hypot(dx, dz) || 1;
   const [nx, nz] = [dx / l, dz / l];
   const touch = melee ? striker?.touch(at) : null;
-  if (touch) at.splice(0, 3, ...touch);
+  if (touch) at.splice(0, 3, ...(f ? skin(f, touch, LIMBS) : touch));
   else if (melee && by) {
     at[0] -= nx * 2.4;
     at[2] -= nz * 2.4;

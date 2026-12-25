@@ -183,15 +183,23 @@ interface Toss {
   wakes: number;
 }
 
+const JOLT = { to: 0.55, by: 4 };
+const knocked = (start: number, to: number, n: number, by: number): number => {
+  const bent = Math.max(start, JOLT.to);
+  return n < JOLT.by
+    ? mix(start, bent, Math.sin((n / JOLT.by) * (Math.PI / 2)))
+    : mix(bent, to, ease((n - JOLT.by) / (by - JOLT.by)));
+};
+
 const tosses: Record<Loose, (n: number, start: number, dir: 1 | -1, c: Ctx) => Toss> = {
   blown: (n, start, dir, { blow }) => ({
-    tumble: mix(start, 1.08, ease(n / 26)),
+    tumble: knocked(start, 1.08, n, 26),
     spin: -blow.across * 0.5 * ease(n / 34),
     part: dir > 0 ? FOLDED : BOWED,
     wakes: 5,
   }),
   afloat: (n, start, dir, { blow }) => ({
-    tumble: mix(start, 1.42 + 0.08 * Math.sin(n * 0.09), ease(n / 22)),
+    tumble: knocked(start, 1.42 + 0.08 * Math.sin(n * 0.09), n, 22),
     spin: (blow.across > 0 ? -1 : 1) * 0.95 * ease(n / 28),
     part: dir > 0 ? DANGLED : FOLDED,
     wakes: 6,
