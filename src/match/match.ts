@@ -634,15 +634,15 @@ export class Match {
       this.huds.forEach((h, i) => {
         if (solo >= 0 && solo !== i) return;
         h.draw(this.world, this.view);
-        if (i === 0 && !this.ended)
+        if (i || h.named) return;
+        if (!this.ended)
           this.drill?.draw(h.canvas.getContext("2d")!, h.canvas.width, h.canvas.height);
-        if (i === 0)
-          this.training?.draw(
-            h.canvas.getContext("2d")!,
-            this.world,
-            h.canvas.width,
-            h.canvas.height,
-          );
+        this.training?.draw(
+          h.canvas.getContext("2d")!,
+          this.world,
+          h.canvas.width,
+          h.canvas.height,
+        );
       }),
     );
   }

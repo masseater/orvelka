@@ -29,7 +29,7 @@ import { measured } from "./bench.ts";
 import { fallsOf } from "./board.ts";
 import { commandsHtml } from "./commands.ts";
 import { drilled, drills } from "./drills.ts";
-import { guidePages } from "./guide-pages.ts";
+import { guide } from "./guide.ts";
 import { home } from "./home.ts";
 import { onlineMatch } from "./live.ts";
 import { online } from "./online.ts";
@@ -542,26 +542,45 @@ describe("変形と形態の案内", () => {
       expect(html, m.name).not.toMatch(/undefined|NaN/);
     }
   });
-
-  it("操作説明の変形のページは、変形する機体が選べるときだけ出る", () => {
-    expect(guidePages((a) => a, "keys").some((p) => p.name === "変形")).toBe(
-      MACHINES.some((m) => m.morph && !m.draft),
-    );
-  });
 });
 
-describe("派生技の案内", () => {
-  it("格闘からの派生の入力が、全機ぶん操作説明に載る", () => {
-    const page = guidePages((a) => a, "keys").find((p) => p.name === "技")!.html;
-    const lean = { fore: "前＋", side: "横＋", back: "後ろ＋" };
-    const push = { main: "shot", melee: "melee", sub: "sub", spShot: "spShot", spMelee: "spMelee" };
-    for (const m of MACHINES)
-      if (!m.draft)
-        for (const b of m.branches)
-          if (b.from.includes("melee.n"))
-            expect(page, `${m.name} ${b.to.label}`).toContain(
-              `<td>${b.lever ? lean[b.lever] : ""}<kbd>${push[b.press]}</kbd></td>`,
-            );
+describe("遊び方", () => {
+  it("操作のページは、いま割り当ててあるキーで見せ、キーを替えるページへ続く", () => {
+    const s = new Stage(fight, () => 0.5);
+    s.save.bindings.keysA.jump = "KeyG";
+    s.menu.put([home(s), guide(s)]);
+    const { view, rows } = s.menu.spec!;
+    expect(rows.map((r) => r.id)).toEqual(["tab:keys", "tab:screen", "change"]);
+    expect(view!.html()).toContain("<kbd>G</kbd>");
+    expect(view!.html()).not.toContain("<kbd>スペース</kbd>");
+    press(s, "down", "ok");
+    expect([s.menu.page, s.menu.spec!.title]).toEqual(["binds", s.devices.called("keysA")]);
+  });
+
+  it("画面のページは、背景で4機の試合を動かし、その表示に名前を付ける。戻って開き直しても同じ試合が続く", () => {
+    const s = new Stage(fight, () => 0.5);
+    Object.assign(s.form, { me: ANY, foeB: ANY, stage: ANY });
+    s.menu.put([home(s), guide(s)]);
+    expect([s.performed, !!s.menu.spec!.view!.hud]).toEqual([null, false]);
+    press(s, "right");
+    const { world } = s.performed!;
+    expect([s.menu.row!.id, s.menu.spec!.view!.hud]).toEqual(["tab:screen", true]);
+    expect(world.fighters.map((f) => ROSTER.includes(f.machine))).toEqual([true, true, true, true]);
+    expect(s.stood).toBe(world.setup.stage);
+    const at = world.frame;
+    s.performed!.tick();
+    expect(world.frame).toBe(at + 1);
+    press(s, "left", "right");
+    expect(s.performed!.world).toBe(world);
+  });
+
+  it("試合を止めて開いたときは、背景に別の試合を出さず、止めた試合の表示に名前を付ける", () => {
+    const s = new Stage(fight, () => 0.5);
+    const cfg = sortie("tag", { ...s.form, lots: false }, { seed: 3 });
+    const paused = { cfg, training: null, speed: 1, resetTraining: () => undefined };
+    s.menu.put([pause(s, paused), guide(s)]);
+    press(s, "right");
+    expect([s.menu.spec!.view!.hud, s.performed]).toEqual([true, null]);
   });
 });
 
@@ -1237,6 +1256,20 @@ describe("部屋の席", () => {
     expect(await seen()).toEqual(["(参加)", "席待ち"]);
     z!.request({ do: "watch", hand: 0 });
     expect(await seen()).toEqual(["準備", "席"]);
+  });
+
+  it("部屋から遊び方の画面を見て戻ると、部屋のステージに戻る", async () => {
+    const s = new Stage(shows, () => 0.9);
+    s.menu.put([home(s)]);
+    s.enterRoom("ABCDEF", true);
+    await sail(s);
+    const { stage } = s.party!.room!.table!.rule;
+    s.form.stage = (stage + 1) % STAGES.length;
+    press(s, "guide");
+    press(s, "tab:screen");
+    expect([s.stood === stage, !!s.performed]).toEqual([false, true]);
+    s.menu.back();
+    expect([s.menu.page, s.stood]).toEqual(["room", stage]);
   });
 
   it("相手の席を押すと敵の組へ移り、CPUの席は主催だけが機体を選べる。機体や席を変えると準備は取り消される", async () => {

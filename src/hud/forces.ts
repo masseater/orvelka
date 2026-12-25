@@ -39,6 +39,7 @@ export const MATE = { x: 102, foot: 260, wide: CARD.wide + TILE + 94, tall: CARD
 
 const longOf = (vw: number): number => Math.min(520, vw * 0.271);
 const edgeOf = (vw: number): number => BAR.core + longOf(vw);
+export const hoist = (vw: number): number => vw / 2 - edgeOf(vw);
 const cardsUntil = (rows: number): number => CARD.top + rows * PITCH;
 export const lane = (vw: number): number => (edgeOf(vw) - CARD.wide - MARGIN) * 2;
 

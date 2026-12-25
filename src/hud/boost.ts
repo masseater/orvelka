@@ -13,6 +13,12 @@ const LOW = 0.42;
 const CHARGE = { tall: 12, gap: 14, cap: 28 } as const;
 const HOLDS = ["chargeShot", "chargeMelee"] as const;
 
+export function gauge(vw: number): { x: number; wide: number } {
+  const [from, to] = [HULL + COUNT, vw - RACK];
+  const wide = Math.min(MOST, to - from);
+  return { x: Math.min(to - wide, Math.max(from, vw / 2 - wide / 2)), wide };
+}
+
 export class Boost {
   private readonly b: Brush;
   private frames = 0;
@@ -43,9 +49,7 @@ export class Boost {
 
   draw(me: Fighter, vw: number, vh: number): void {
     const { b } = this;
-    const [from, to] = [HULL + COUNT, vw - RACK];
-    const wide = Math.min(MOST, to - from);
-    const x = Math.min(to - wide, Math.max(from, vw / 2 - wide / 2));
+    const { x, wide } = gauge(vw);
     const y = vh - FOOT - TALL;
     const k = me.boost / SYSTEM.boostMax;
     const cost = dashCost(me) / SYSTEM.boostMax;

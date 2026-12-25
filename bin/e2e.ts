@@ -262,14 +262,12 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
     await t.drive(200);
     await t.shot("menu");
     await t.choose("guide");
-    const pages = new Set();
-    const count = await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows.length);
-    for (let k = 0; k < count; k++) {
-      pages.add(await t.page.evaluate(() => document.querySelector(".page")!.textContent));
-      if (k === 0) await t.shot("guide");
-      await t.press("ArrowDown");
-    }
-    if (pages.size !== count) throw new Error(`遊び方のページが${pages.size}`);
+    await t.shot("guide");
+    await t.press("ArrowRight");
+    await t.drive(20);
+    await t.shot("screen");
+    const row = (await t.row())!.id;
+    if (row !== "tab:screen") throw new Error(`遊び方の画面のページへ移れず ${row}`);
     await t.press("Escape");
     await t.choose("settings");
     await t.shot("settings");

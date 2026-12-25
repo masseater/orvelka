@@ -2026,6 +2026,10 @@ for (const size of SIZES)
     for (const page of ["replays", "guide", "online"]) {
       await t.choose(page);
       await walk(page);
+      if (page === "guide") {
+        await t.choose("tab:screen");
+        await walk("guide 画面");
+      }
       await home();
     }
     for (const count of [4, 60]) {

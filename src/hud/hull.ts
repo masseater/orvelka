@@ -18,7 +18,7 @@ import { pays } from "./forces.ts";
 import { TOLD } from "./told.ts";
 import { Wound, vigour } from "./vigour.ts";
 
-const LEFT = 58;
+export const LEFT = 58;
 export const FOOT = SPACE.edge;
 const LIFE = { wide: 344, tall: 14 } as const;
 const NAME = 172;

@@ -69,54 +69,6 @@
   padding: 0 0.44rem;
   background: var(--ink);
 }
-.practice ol > li {
-  gap: 0.12rem;
-  white-space: nowrap;
-}
-.practice ol > li + li::before {
-  content: "";
-  width: 0.14rem;
-  height: 0.2rem;
-  margin: 0 0.06rem 0 0.18rem;
-  background: color-mix(in srgb, var(--salt) 60%, transparent);
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-}
-.practice ol b {
-  font-size: 0.32rem;
-}
-.practice ol .on {
-  color: var(--volley);
-}
-.practice ol .on :is(kbd, .held) {
-  background: var(--volley);
-}
-.practice ol .fig {
-  font-size: 0.44rem;
-}
-.practice ol kbd {
-  display: grid;
-  place-items: center;
-  height: 0.54rem;
-  min-width: 0.6rem;
-  padding: 0 0.16rem;
-  font-size: 0.32rem;
-  transform: none;
-}
-.practice ol .stick {
-  padding: 0;
-  width: 0.72rem;
-}
-.practice ol svg {
-  height: 0.5rem;
-  fill: var(--ink);
-}
-.practice ol .held {
-  width: 0.9rem;
-  height: 0.18rem;
-  margin-left: -0.12rem;
-  background: var(--salt);
-}
-
 @media (max-aspect-ratio: 1/1) {
   .practice {
     --low: calc(100vh - 10.8rem);

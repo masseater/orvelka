@@ -7,9 +7,10 @@ import {
   type WebGPURenderer,
 } from "three/webgpu";
 import { dress, prepare, reveal, stock } from "#/battle/index.ts";
-import { Follow, crestOf, deckOf } from "#/camera/index.ts";
+import { Follow, Staging, crestOf, deckOf } from "#/camera/index.ts";
 import { Effects, plumes } from "#/effects/index.ts";
 import type { Fit } from "#/frames/index.ts";
+import { Hud } from "#/hud/index.ts";
 import { Actor, Helpers } from "#/motion/index.ts";
 import { createPipeline, type Quality, type ViewPipeline } from "#/render/index.ts";
 import type { SaveData } from "#/save/index.ts";
@@ -60,6 +61,8 @@ interface Place {
 interface Cast {
   show: Showing;
   helpers: Helpers;
+  hud: Hud;
+  staging: Staging;
 }
 
 interface Model {
@@ -98,6 +101,7 @@ export class Showroom {
   readonly ready: Promise<void>;
   private camera = new PerspectiveCamera(LENS, 1, 1, 5000);
   private readonly follow = new Follow();
+  private readonly glass = document.createElement("canvas");
   private place: Place | null = null;
   private model: Model | null = null;
   private rehearsed: Model | null = null;
@@ -112,6 +116,7 @@ export class Showroom {
   private key = "";
   vantage: Vantage = { shift: 0.21, rise: 0, near: 62 };
   clear: Clear | null = null;
+  caps: Hud["caps"] = () => "";
 
   constructor(
     renderer: WebGPURenderer,
@@ -126,6 +131,7 @@ export class Showroom {
     this.host = host;
     this.want = { stage, machine: null, show: null };
     host.classList.add("dim");
+    this.glass.className = "hud";
     this.ready = rest(0).then(() => this.move());
     this.work = this.settle();
   }
@@ -140,6 +146,12 @@ export class Showroom {
 
   get stocked(): boolean {
     return !!this.place?.stocked;
+  }
+
+  set named(on: boolean) {
+    if (on === this.glass.isConnected) return;
+    if (on) this.host.append(this.glass);
+    else this.glass.remove();
   }
 
   stand(stage: number): void {
@@ -304,9 +316,15 @@ export class Showroom {
     const { world } = show;
     const actors = world.fighters.map((f) => new Actor(f.slot, f));
     const helpers = new Helpers(new Group(), world);
+    const [{ slot }] = world.fighters as [World["fighters"][0]];
+    const hud = new Hud(this.glass, slot, 0);
+    hud.named = true;
+    hud.caps = (a) => this.caps(a);
+    hud.tick(world);
+    const staging = new Staging(this.place!.arena, world, [slot], { opening: null, ends: false });
     for (const a of actors) dress(a, bySlot(world, a.slot)!.team === 0, world.stage.id);
     helpers.each((a, team) => dress(a, team === 0, world.stage.id));
-    return { machine: null, world, actors, cast: { show, helpers } };
+    return { machine: null, world, actors, cast: { show, helpers, hud, staging } };
   }
 
   private put(next: Model | null): void {
@@ -347,6 +365,7 @@ export class Showroom {
   }
 
   dispose(): void {
+    this.named = false;
     this.raze();
     this.drop();
     this.host.classList.remove("dim");
@@ -375,9 +394,12 @@ export class Showroom {
     this.renderer.setPixelRatio(ratio);
     this.renderer.setSize(w, h, false);
     c.style.cssText = `left:0;width:${w}px;height:${h}px`;
+    const { glass } = this;
+    [glass.width, glass.height] = [Math.round(w * most), Math.round(h * most)];
+    glass.style.cssText = c.style.cssText;
   }
 
-  private act({ world, actors }: Model, { show, helpers }: Cast): void {
+  private act({ world, actors }: Model, { show, helpers, hud }: Cast): void {
     const { effects, stocked } = this.place!;
     const { follow } = this;
     if (show.tick()) {
@@ -385,7 +407,9 @@ export class Showroom {
       helpers.clear();
       effects.clear();
       follow.reset();
+      hud.sit(hud.slot);
     }
+    hud.tick(world);
     const all = helpers.follow(world);
     const other = (slot: number): Actor["motion"] | undefined =>
       actors.find((q) => q.slot === slot)?.motion;
@@ -408,7 +432,12 @@ export class Showroom {
     );
   }
 
-  private film({ world, actors }: Model, { helpers }: Cast, w: number, h: number): void {
+  private film(
+    { world, actors }: Model,
+    { helpers, hud, staging }: Cast,
+    w: number,
+    h: number,
+  ): void {
     const { arena, effects, stocked } = this.place!;
     const { camera, follow, bank } = this;
     const alpha = bank / (1000 / 60);
@@ -430,6 +459,14 @@ export class Showroom {
     arena.aim(mid.x, mid.y, mid.z, SHOWN);
     if (stocked)
       effects.frame(helpers.join(world), [...actors, ...helpers.out], alpha, camera.position);
+    if (!this.glass.isConnected) return;
+    const project = (_: number, x: number, y: number, z: number) => {
+      const p = new Vector3(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+      const front = p.z < -0.5;
+      p.applyMatrix4(camera.projectionMatrix);
+      return { x: p.x, y: p.y, front };
+    };
+    hud.draw(world, { staging, cutin: { now: null }, viewers: [{ follow }], actors, project });
   }
 
   frame(now: number): void {

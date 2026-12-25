@@ -672,6 +672,7 @@ export class Shell implements App {
       this.scene,
       this.stage,
     ));
+    room.caps = (a) => this.devices.cap(this.devices.last() ?? "keysA", a);
     void room.ready.finally(() => match?.dispose());
     setTimeout(() => this.sound.prepare());
     this.show(this.own);
@@ -958,7 +959,10 @@ export class Shell implements App {
     const m = this.match;
     if (menu.spec || this.loading || !(m?.aside || this.probe)) this.booth.close();
     document.documentElement.classList.toggle("playing", !menu.spec && !!m && !this.booth.open);
-    this.stage.classList.toggle("bare", !!menu.spec && !!m && !(m.cfg.live && !m.ended));
+    const named = !!menu.spec?.view?.hud;
+    for (const h of m?.huds ?? []) h.named = named;
+    if (this.room) this.room.named = named && !m;
+    this.stage.classList.toggle("bare", !!menu.spec && !named && !!m && !(m.cfg.live && !m.ended));
     devices.writing = !!menu.typing && !!menu.row?.entry?.free;
     devices.sink = menu.typing && !devices.writing ? (letter) => menu.type(letter) : null;
     this.sheet.render();

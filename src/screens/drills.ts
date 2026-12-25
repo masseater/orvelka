@@ -2,13 +2,13 @@ import { esc } from "#/html.ts";
 import { icon } from "#/lettering/index.ts";
 import type { Page, Row } from "#/menu/index.ts";
 import { EVERY, type MatchConfig } from "#/sortie/index.ts";
-import { DRILLS, HOW, Showing, type Beat } from "#/training/index.ts";
+import { DRILLS, Showing } from "#/training/index.ts";
 import type { BurstId } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 import { keyOf, type App } from "./app.ts";
+import { beatsHtml } from "./beats.ts";
 import { closing } from "./closing.ts";
 import { titleHtml } from "./names.ts";
-import { stickHtml } from "./stick.ts";
 import "./drills.css";
 
 const SAYS = words(
@@ -41,18 +41,6 @@ export const practice = (id: string): MatchConfig => {
     drill: id,
   };
 };
-
-const beatHtml = (
-  name: (a: NonNullable<Beat["keys"]>[number]) => string,
-  b: Beat,
-  lit = false,
-): string =>
-  `<li${lit ? ' class="on"' : ""}>${b.when ? `<b class="flat">${esc(b.when)}</b>` : ""}${[
-    ...(b.stick ? [stickHtml(b.stick)] : []),
-    ...(b.keys ?? []).map((a) => `<kbd>${esc(name(a))}</kbd>`),
-  ].join('<i class="fig">+</i>')}${
-    b.how ? `<b class="${b.how === "twice" ? "fig" : ""} flat">${HOW[b.how]}</b>` : ""
-  }${b.hold ? '<i class="held"></i>' : ""}</li>`;
 
 export const nextDrill = (app: App): string =>
   (DRILLS.find((d) => !app.save.lessons[d.id]) ?? DRILLS[0]!).id;
@@ -100,9 +88,7 @@ export const drills = (app: App): Page => {
               (d) =>
                 `<li data-id="${d.id}"><b class="flat">${esc(d.name)}</b>${lessons[d.id] ? icon("done") : ""}</li>`,
             ).join("")}</ul>${
-              at
-                ? `<ol data-now="${at.id}">${at.goal.map((b, i) => beatHtml(keyOf(app), b, i < (showing?.lit ?? 0))).join("")}</ol>`
-                : ""
+              at ? beatsHtml(keyOf(app), at.goal, showing?.lit ?? 0, at.id) : ""
             }</div>${titleHtml(SAYS.title)}<p class="fig score">${DRILLS.filter((d) => lessons[d.id]).length}/${DRILLS.length}</p>`;
           },
         },

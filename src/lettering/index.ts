@@ -2,7 +2,7 @@ export { CUT, SLANT } from "./band.ts";
 export { Brush } from "./brush.ts";
 export { signPaths, signSvg, strokesFor } from "./emblems.ts";
 export { icon, type Icon } from "./icons.ts";
-export { LOCK, markSvg, type Mark, type Stroke } from "./marks.ts";
+export { LOCK, type Mark, type Stroke } from "./marks.ts";
 export { ALERT, BURST, GOLD, INK, NEAR, SALT, SEA, SIDE, SIDES, alpha } from "./palette.ts";
 export { eased, entered } from "./pace.ts";
 export { LEAN, SPACE, type Text } from "./scale.ts";

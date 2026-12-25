@@ -135,6 +135,20 @@ html {
 .screen .b3 {
   --burst: var(--holdfast);
 }
+.tabs > li {
+  display: grid;
+  align-items: center;
+  background: color-mix(in srgb, var(--salt) 14%, var(--ink));
+  font-size: max(10px, 0.34rem);
+}
+.tabs > .on {
+  background: var(--salt);
+  color: var(--ink);
+}
+.tabs > [aria-selected="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
 .strips {
   background: var(--ink);
 }

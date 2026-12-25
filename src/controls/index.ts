@@ -18,5 +18,5 @@ export {
   type Refusal,
   type Way,
 } from "./devices.ts";
-export { keyboardSvg, padSvg } from "./diagram.ts";
+export { SHORT, keyboardSvg, padSvg } from "./diagram.ts";
 export { Rumble, SAMPLE } from "./rumble.ts";

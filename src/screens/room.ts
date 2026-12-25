@@ -222,6 +222,7 @@ export function room(app: App): Page {
       const enter = (): void => {
         app.pose("home");
         app.show(f.me);
+        if (t) app.stand(t.rule.stage);
       };
       if (!r?.me || !t)
         return { ...waiting(app, party, invite), live, enter, back: () => app.leaveRoom() };

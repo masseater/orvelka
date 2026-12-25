@@ -104,6 +104,9 @@ const NUMPAD: readonly (readonly [string, number, number, number, number])[] = [
   ["NumpadDecimal", 2, 5, 1, 1],
 ];
 
+const spanOf = (name: string): number =>
+  Array.from(name).reduce((sum, c) => sum + (c < "\u0080" ? 6.8 : 14), 0);
+
 export function keyboardSvg(b: Bindings, id: DeviceId, on: Action | null): string {
   const mine = new Map<string, Action>();
   const theirs = new Set(Object.values(b[id === "keysA" ? "keysB" : "keysA"]));
@@ -119,7 +122,7 @@ export function keyboardSvg(b: Bindings, id: DeviceId, on: Action | null): strin
     const mid = (x + w / 2) * U;
     if (!a) return `<g class="${kind}">${box}</g>`;
     const name = capName(code, "plain");
-    return `<g class="${kind}">${box}<text class="cap" x="${mid}" y="${y * U + 15}">${esc(name)}</text><text x="${mid}" y="${(y + h) * U - 9}" ${SHORT[a].length > 2 && w < 1.4 ? `textLength="${w * U - 8}" lengthAdjust="spacingAndGlyphs"` : ""}>${SHORT[a]}</text></g>`;
+    return `<g class="${kind}">${box}<text class="cap" x="${mid}" y="${y * U + 15}">${esc(name)}</text><text x="${mid}" y="${(y + h) * U - 9}" ${spanOf(SHORT[a]) > w * U - 8 ? `textLength="${w * U - 8}" lengthAdjust="spacingAndGlyphs"` : ""}>${SHORT[a]}</text></g>`;
   };
   const main = MAIN.map((line, y) => {
     let x = 0;

@@ -1,4 +1,3 @@
-import type { BattleView } from "#/battle/index.ts";
 import {
   ALERT,
   GOLD,
@@ -32,6 +31,7 @@ import { MATE, eaves, porch, roster, token } from "./forces.ts";
 import { FOOT } from "./hull.ts";
 import { arcade, cap, type Caps } from "./keys.ts";
 import { RACK } from "./rack.ts";
+import type { Scene } from "./scene.ts";
 import { SEAT, isSeat, seat } from "./seat.ts";
 import type { Box } from "./slate.ts";
 import { LINGER, Tally } from "./tally.ts";
@@ -70,12 +70,23 @@ interface Sign {
 }
 
 type Hold = "red" | "far" | "free";
+export interface Sight {
+  x: number;
+  y: number;
+  color: string;
+  align: "left" | "right" | "center";
+}
+export interface Seen {
+  ring: (Sight & { hold: Hold }) | null;
+  alarm: (Sight & { coming: boolean }) | null;
+}
 const HOLDS: Record<Hold, { color: string; half: number; turns: readonly number[] }> = {
   red: { color: ALERT, half: 0.86, turns: [0, 2] },
   far: { color: NEAR, half: 0.6, turns: [1, 3] },
   free: { color: GOLD, half: 0.42, turns: [0.5, 1.5, 2.5, 3.5] },
 };
 const TOUCH = 1.1;
+const ASIDE = 48;
 
 function around(bearing: number, vw: number, vh: number): [number, number] {
   const turn = Math.atan2(Math.sin(bearing), Math.cos(bearing));
@@ -108,6 +119,7 @@ export class Sights {
   timed = false;
   dry = false;
   told: readonly Box[] = [];
+  readonly seen: Seen = { ring: null, alarm: null };
   caps: Caps = arcade;
 
   constructor(b: Brush) {
@@ -127,7 +139,7 @@ export class Sights {
 
   draw(
     w: World,
-    view: BattleView,
+    view: Scene,
     index: number,
     me: Fighter,
     side: (team: number) => string,
@@ -152,6 +164,7 @@ export class Sights {
     this.crossed = seen.some((p) => Math.abs(p.x - vw / 2) < 260 && p.y > vh - 340);
     this.timed = seen.some((p) => Math.abs(p.x - vw / 2) < 130 && p.y < 150);
     this.notch.clear();
+    this.seen.ring = null;
     const stage = porch(vw, foes.length);
     this.signs.splice(
       0,
@@ -219,7 +232,8 @@ export class Sights {
       red &&
       Math.hypot(f.x - me.x, f.z - me.z) <=
         rushLimit(me, blow, blow.stretch) - me.rushFled + windup(blow);
-    this.bracket(m.x, m.y, r, free ? "free" : red ? "red" : "far", near, wall);
+    const hold = free ? "free" : red ? "red" : "far";
+    this.bracket(m.x, m.y, r, hold, near, wall);
     const mate = w.fighters.find(
       (q) => q.team === me.team && q !== me && alive(q) && q.target === f.slot,
     );
@@ -258,6 +272,14 @@ export class Sights {
     const top = roof(flip ? x - long / 2 : x + long / 2, long / 2);
     const y = Math.min(vh - COLUMN - 60, Math.max(m.y + 14, top + tall + 56));
     this.column = { x, y, left: flip, top: y - 56 - tall, own };
+    const { color } = HOLDS[hold];
+    this.seen.ring = {
+      x: flip ? m.x + gap : m.x - gap,
+      y: m.y,
+      hold,
+      color,
+      align: flip ? "left" : "right",
+    };
     const align = flip ? "right" : "left";
     const k = f.hp / f.hpMax;
     this.called(sign, flip ? x : x + lead, y - 54, align);
@@ -475,7 +497,7 @@ export class Sights {
   }
 
   private alarms(
-    view: BattleView,
+    view: Scene,
     index: number,
     me: Fighter,
     threats: readonly Threat[],
@@ -496,18 +518,28 @@ export class Sights {
       (p.front && Math.abs(p.x) < 0.94 && Math.abs(p.y) < 0.94 ? fore : rest).push(t);
     }
     const taken: number[] = [];
+    this.seen.alarm = null;
     for (const t of worst(rest)) {
       const way = Math.atan2(t.x - me.x, t.z - me.z) - heading;
       if (taken.some((a) => Math.cos(a - way) > SPLIT)) continue;
       taken.push(way);
       const [x, y] = this.beside(around(way, vw, vh), 52);
       this.arrow(t, x, y, Math.atan2(y - vh / 2, x - vw / 2));
+      const right = x > vw / 2;
+      const coming = t.kind !== "lock";
+      const color = coming ? hueOf(t) : GOLD;
+      const align = right ? "right" : "left";
+      this.seen.alarm ??= { x: right ? x - ASIDE : x + ASIDE, y, coming, color, align };
     }
     for (const [slot, at] of this.notch) {
       const t = worst(fore.filter((q) => q.by === slot))[0];
       if (t) this.intent(t, at[0], at[1], slot === me.target);
     }
     this.ahead.draw(fore, this.frames, vw / 2, stage);
+    const { sign } = this.ahead;
+    if (!sign) return;
+    const { coming, color, sink } = sign;
+    this.seen.alarm ??= { x: vw / 2, y: stage.drop + sink, coming, color, align: "center" };
   }
 
   private intent(t: Threat, x: number, y: number, marked: boolean): void {

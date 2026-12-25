@@ -320,12 +320,10 @@ export function settings(app: App): Page {
           name: "settings",
           html: () =>
             `<i class="wall lean"></i><i class="brink" data-edge></i>${titleHtml(SAYS.title)}
-<ol class="tabs lean">${tabs
-              .map(
-                (k) =>
-                  `<li data-id="tab:${k}"${k === tab ? ' class="on"' : ""}><b class="flat">${esc(SAYS.tabs[k])}</b></li>`,
-              )
-              .join("")}</ol>
+${tabsHtml(
+  tabs.map((k) => [k, SAYS.tabs[k]]),
+  tab,
+)}
 ${listHtml(rows, app.menu)}${OWNED[tab] ? `<ul class="list reset lean" style="--n:${rows.length}">${rowHtml(reset, app.menu)}</ul>` : ""}${tab === "looks" ? sampleHtml(app) : ""}`,
         },
       };
@@ -339,7 +337,15 @@ function sampleHtml({ form: f, save: { settings: s } }: App): string {
   return `<figure class="sample lean" style="--size:${s.size};--far:${s.reach};--shake:${s.shake};--flash:${s.flash}"><span class="cut" data-now="${s.shake}"><img class="flat view" src="${viewOf(stage)}" alt="">${figure(foe, true)}<i class="flash" data-now="${s.flash}"></i></span><span class="lock flat"><svg viewBox="-60 -60 120 120"><path d="M-34 -42A54 54 0 0 0 -34 42M34 -42A54 54 0 0 1 34 42"/></svg><span><b>${esc(machineName(foe))}</b><i class="fig">435</i><s></s></span></span><span class="mate flat"><span><b>${esc(machineName(mate))}</b><s></s><i></i></span></span>${s.fps ? '<b class="fig rate flat">60</b>' : ""}</figure>`;
 }
 
-function diagram(app: App, id: DeviceId, on: Action | null): string {
+export const tabsHtml = (tabs: readonly (readonly [string, string])[], on: string): string =>
+  `<ol class="tabs lean">${tabs
+    .map(
+      ([k, name]) =>
+        `<li data-id="tab:${k}"${k === on ? ' class="on"' : ""}><b class="flat">${esc(name)}</b></li>`,
+    )
+    .join("")}</ol>`;
+
+export function diagram(app: App, id: DeviceId, on: Action | null): string {
   const make = app.devices.makeOf(id);
   const draw = !isPad(id)
     ? keyboardSvg(app.save.bindings, id, on)
