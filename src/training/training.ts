@@ -1,6 +1,7 @@
 import { Cpu } from "#/ai/index.ts";
 import { HULL, KeyLog, RACK } from "#/hud/index.ts";
 import { ALERT, BURST, Brush, GOLD, INK, SALT, SEA, SIDE, alpha } from "#/lettering/index.ts";
+import { fateOf } from "#/names.ts";
 import {
   BTN,
   NEUTRAL,
@@ -13,7 +14,9 @@ import {
   type Fighter,
   type World,
 } from "#/sim/index.ts";
+import { techOf } from "#/techniques.ts";
 import { CARDS, REACTIONS, SYSTEM, type ReactionKind } from "#/tuning/index.ts";
+import { words } from "#/words.ts";
 import { defaultTraining, type TrainingOptions } from "./dummy.ts";
 
 const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, btn });
@@ -21,9 +24,49 @@ const pad = (x: -1 | 0 | 1, y: -1 | 0 | 1, btn = 0): number => packPad({ x, y, b
 export type Phase = "free" | "start" | "active" | "end" | "land" | "hurt" | "safe" | "move";
 const PAST = 110;
 const SHOWN = 4;
+const SEED = 5;
+const SAYS = words(
+  {
+    phases: {
+      start: "出始め",
+      active: "攻撃",
+      end: "戻り",
+      land: "着地",
+      hurt: "のけぞり",
+      safe: "無敵",
+      move: "移動",
+    },
+    boost: "ブースト",
+    down: "ダウン値",
+    scale: "補正",
+    homing: "誘導",
+    straight: "直進",
+    rolls: (frames: number) => `受け身${frames}F`,
+    drops: "受け身不可",
+  },
+  {
+    phases: {
+      start: "Startup",
+      active: "Active",
+      end: "Recovery",
+      land: "Landing",
+      hurt: "Hitstun",
+      safe: "Invincible",
+      move: "Moving",
+    },
+    boost: "Boost",
+    down: "Down",
+    scale: "Scaling",
+    homing: "Homing",
+    straight: "Straight",
+    rolls: (frames: number) => `roll ${frames}F`,
+    drops: "no roll",
+  },
+);
 const lasting = (kind: ReactionKind): string => {
   const r = REACTIONS[kind];
-  return `${r.name} ${r.state === "knock" ? (r.ukemi ? `受け身${r.ukemi}F` : "受け身不可") : `${r.frames}F`}`;
+  const ends = r.state === "knock" ? (r.ukemi ? SAYS.rolls(r.ukemi) : SAYS.drops) : `${r.frames}F`;
+  return `${fateOf(kind)} ${ends}`;
 };
 const COLOR: Record<Phase, string> = {
   free: alpha(SALT, 0.14),
@@ -35,15 +78,7 @@ const COLOR: Record<Phase, string> = {
   safe: SEA,
   move: alpha(SALT, 0.54),
 };
-const LEGEND: readonly (readonly [Phase, string])[] = [
-  ["start", "出始め"],
-  ["active", "攻撃"],
-  ["end", "戻り"],
-  ["land", "着地"],
-  ["hurt", "のけぞり"],
-  ["safe", "無敵"],
-  ["move", "移動"],
-];
+const LEGEND = Object.entries(SAYS.phases) as [Phase, string][];
 const CELL = { wide: 8, tall: 26, gap: 5 } as const;
 const TABLE = { x: 348, wide: 308, tall: 36, top: 206 } as const;
 
@@ -78,11 +113,12 @@ export class Training {
   private rows: Phase[][] = [[], []];
   private quiet = 0;
   private hurt: Fighter["reaction"] = "";
+  private held: number = defaultTraining().hull;
 
   constructor(me: number, foe: number) {
     this.me = me;
     this.foe = foe;
-    this.cpu = new Cpu(foe, 2, 5);
+    this.cpu = new Cpu(foe, this.options.level, SEED);
   }
 
   toggleRecord(): void {
@@ -141,8 +177,11 @@ export class Training {
           0,
           t % 110 === 0 || (f.state === ST.act && f.hitsLanded > 0 && t % 5 === 0) ? BTN.melee : 0,
         );
-      case "cpu":
+      case "cpu": {
+        const { level } = this.options;
+        if (this.cpu.level !== level) this.cpu = new Cpu(this.foe, level, SEED);
         return this.cpu.think(w);
+      }
       case "play": {
         if (!this.tape.length) return NEUTRAL;
         this.at = (this.at + 1) % (this.tape.length + 40);
@@ -156,6 +195,7 @@ export class Training {
   rewind(): void {
     this.at = 0;
     this.clock = 0;
+    this.held = defaultTraining().hull;
     this.log.clear();
   }
 
@@ -163,9 +203,13 @@ export class Training {
     const me = bySlot(w, this.me)!;
     const foe = bySlot(w, this.foe)!;
     this.log.watch(w, this.recording ? this.foe : this.me);
-    if (this.options.heal)
-      for (const f of [me, foe]) if (!isReacting(f) && f.state !== ST.dead) f.hp = f.hpMax;
-    if (this.options.ex && me.burstLeft === 0) me.ex = 100;
+    const { heal, hull, ex } = this.options;
+    const changed = hull !== this.held;
+    this.held = hull;
+    for (const f of [me, foe])
+      if (f.state !== ST.dead && (changed || (heal && !isReacting(f))))
+        f.hp = Math.round(f.hpMax * hull);
+    if (ex && me.burstLeft === 0) me.ex = 100;
     this.hurt = foe.reaction || this.hurt;
     w.gauge[0] = SYSTEM.teamGauge;
     w.gauge[1] = SYSTEM.teamGauge;
@@ -244,9 +288,9 @@ export class Training {
           b.figure(read(f), x + 214 + i * 88, foot, 34, SIDE[i]!, { align: "right" }),
         );
       };
-      both("ブースト", (f) => `${Math.round((f.boost / SYSTEM.boostMax) * 100)}%`);
-      both("ダウン値", (f) => f.downValue.toFixed(1));
-      both("補正", (f) => `${Math.round((1 - f.correction) * 100)}%`);
+      both(SAYS.boost, (f) => `${Math.round((f.boost / SYSTEM.boostMax) * 100)}%`);
+      both(SAYS.down, (f) => f.downValue.toFixed(1));
+      both(SAYS.scale, (f) => `${Math.round((1 - f.correction) * 100)}%`);
       if (this.hurt) {
         const foot = row("");
         b.say(lasting(this.hurt), x + 20, foot - 1, 18, SIDE[1]!, { room: wide - 40 });
@@ -254,9 +298,10 @@ export class Training {
     }
     if (this.options.homing)
       for (const q of w.shots.slice(0, 6)) {
-        const foot = row(q.tracking ? "誘導" : "直進");
+        const foot = row(q.tracking ? SAYS.homing : SAYS.straight);
+        const card = CARDS.get(q.source);
         b.say(
-          CARDS.get(q.source)?.def.label ?? "",
+          card ? techOf(card.def) : "",
           x + 88,
           foot - 1,
           18,

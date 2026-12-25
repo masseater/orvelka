@@ -15,6 +15,7 @@ import {
   COURSES,
   Lots,
   formOf,
+  sortie,
   type Form,
   type Kind,
   type Live,
@@ -1092,6 +1093,38 @@ describe("ランダムの席", () => {
     s.leave("setup");
     expect([s.menu.page, s.endless]).toEqual(["setup", null]);
     expect(s.menu.spec!.rows.at(-1)!.off).toContain("記録できない");
+  });
+});
+
+describe("トレーニングのポーズ", () => {
+  it("CPUの強さと耐久の残りを左右で選び、選んだ相手と値を次も使う", () => {
+    const s = opened("training");
+    const training = new Training(0, 2);
+    s.menu.put([
+      pause(s, {
+        cfg: sortie("training", s.lots.cast("training", s.form), { seed: 1 }),
+        training,
+        speed: 1,
+        resetTraining: () => undefined,
+      }),
+    ]);
+    const lit = (id: string): string[] =>
+      s.menu.spec!.rows.find((r) => r.id === id)!.pick!.faces!.filter((_, i) => i === at(id));
+    const at = (id: string): number => s.menu.spec!.rows.find((r) => r.id === id)!.pick!.at();
+    press(s, "right");
+    expect(s.menu.row!.id).toBe("dummy:stand");
+    expect(lit("dummy:cpu")).toEqual([]);
+    s.menu.refresh("dummy:cpu");
+    press(s, "ok");
+    expect([training.options.dummy, at("dummy:cpu")]).toEqual(["cpu", 2]);
+    press(s, "right", "right", "right", "right");
+    expect([training.options.level, s.menu.row!.id]).toEqual([0, "dummy:cpu"]);
+    press(s, "down", "left");
+    expect([s.menu.row!.id, training.options.hull]).toEqual(["hull", 0.2]);
+    expect(lit("hull")[0]).toContain("20%");
+    press(s, "down");
+    expect(s.menu.row!.id).toBe("heal");
+    expect(s.save.training).toMatchObject({ dummy: "cpu", level: 0, hull: 0.2 });
   });
 });
 

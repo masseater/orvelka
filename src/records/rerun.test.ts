@@ -59,7 +59,8 @@ describe("対戦ログの再計算", () => {
   test("トレーニングは、位置を戻しても、相手と耐久の設定を変えても、同じ結果になる", () => {
     const log = trained(2400, [700, 701, 1500], {
       300: { dummy: "shoot" },
-      900: { heal: false, dummy: "cpu" },
+      900: { heal: false, dummy: "cpu", level: 4 },
+      1200: { hull: 0.33 },
       1800: { ex: true, dummy: "melee" },
     });
     expect(ending(log)).toEqual({ hash: log.hash, steps: 2400 });

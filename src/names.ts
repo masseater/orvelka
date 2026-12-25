@@ -1,4 +1,4 @@
-import { KIND, MACHINES, STAGES } from "#/tuning/index.ts";
+import { KIND, MACHINES, REACTIONS, STAGES, type ReactionKind } from "#/tuning/index.ts";
 import { words } from "#/words.ts";
 
 const FORMS: Record<string, readonly string[]> = {
@@ -24,8 +24,29 @@ const KINDS: Record<keyof typeof KIND, string> = {
   artillery: "ARTILLERY",
 };
 
+const FATES: Record<ReactionKind, string> = {
+  stagger: "Stagger",
+  hardStagger: "Heavy stagger",
+  kneel: "Crumple",
+  stun: "Stun",
+  hardStun: "Heavy stun",
+  burn: "Burn",
+  hold: "Grab",
+  knock: "Knockback",
+  float: "Launch",
+  flip: "Flip down",
+  dust: "Dust down",
+  spin: "Spin down",
+  slam: "Slam",
+  bounce: "Bounce",
+  forced: "Hard down",
+};
+
 const NAMES = words(
   {
+    fates: Object.fromEntries(
+      Object.entries(REACTIONS).map(([kind, { name }]) => [kind, name]),
+    ) as Record<ReactionKind, string>,
     kinds: MACHINES.map((m) => KIND[m.kind].name.replace(/機$/, "")),
     machines: MACHINES.map((m) => m.kana),
     stages: STAGES.map((s) => s.kana),
@@ -34,6 +55,7 @@ const NAMES = words(
     upright: "人型",
   },
   {
+    fates: FATES,
     kinds: MACHINES.map((m) => KINDS[m.kind]),
     machines: MACHINES.map((m) => m.name),
     stages: STAGES.map((s) => s.name),
@@ -48,4 +70,5 @@ export const nameOf = (machine: number): string => NAMES.machines[machine]!;
 export const kindOf = (machine: number): string => NAMES.kinds[machine]!;
 export const placeOf = (stage: number): string => NAMES.stages[stage]!;
 export const formOf = (machine: number, mode: number): string => NAMES.forms[machine]![mode]!;
+export const fateOf = (kind: ReactionKind): string => NAMES.fates[kind];
 export const craftOf = (machine: number): string => NAMES.craft[machine]!;

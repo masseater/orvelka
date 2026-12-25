@@ -13,8 +13,8 @@ import { cleanName } from "#/net/index.ts";
 import type { Quality } from "#/render/index.ts";
 import { KEPT, RECENT, replayOf, type SavedReplay } from "#/replay/index.ts";
 import { COURSES, type Past } from "#/sortie/index.ts";
-import { DUMMY, defaultTraining, type TrainingOptions } from "#/training/index.ts";
-import { MACHINES } from "#/tuning/index.ts";
+import { DUMMY, HULLS, defaultTraining, type TrainingOptions } from "#/training/index.ts";
+import { CPU, MACHINES } from "#/tuning/index.ts";
 
 export const QUALITIES: readonly Quality[] = ["low", "mid", "high"];
 export const FITTED = 0;
@@ -161,6 +161,8 @@ function trainingOf(raw: unknown): TrainingOptions {
     ...base,
     dummy: DUMMY.find((x) => x.id === d["dummy"] && x.id !== "play")?.id ?? base.dummy,
   };
+  if (whole(d["level"], 0, CPU.levels.length - 1)) out.level = d["level"];
+  out.hull = HULLS.find((v) => v === d["hull"]) ?? base.hull;
   for (const k of ["keys", "stun", "boost", "homing", "boxes", "heal", "ex"] as const)
     out[k] = flag(d[k], base[k]);
   return out;

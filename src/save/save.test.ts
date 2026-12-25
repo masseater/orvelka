@@ -91,7 +91,7 @@ describe("壊れたセーブ", () => {
       course: { shoal: 99, nowhere: 3 },
       lessons: { dash: 1, land: "x" },
       replays: [null, 3, { name: "x" }, replay()],
-      training: { dummy: "play", stun: 3 },
+      training: { dummy: "play", stun: 3, level: 9, hull: 0.7 },
     });
     expect(d.settings).toEqual({
       quality: "mid",
@@ -112,7 +112,7 @@ describe("壊れたセーブ", () => {
     expect(d.course).toEqual({ shoal: COURSES.find((c) => c.id === "shoal")!.legs.length });
     expect(d.lessons).toEqual({ dash: 1 });
     expect(d.replays).toHaveLength(1);
-    expect(d.training).toMatchObject({ dummy: "stand", stun: true });
+    expect(d.training).toMatchObject({ dummy: "stand", stun: true, level: 2, hull: 1 });
     const f = formOf(d.last);
     expect(f).toMatchObject({ me: 0, stage: 0, meBurst: 0, foeALevel: 2, foeA: 7 });
     expect(f.devA).not.toBe(f.devB);

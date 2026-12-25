@@ -40,19 +40,19 @@
   height: 1.1em;
   color: var(--gold);
 }
-.pause .list {
+.pause .ways > .list {
   width: 9.1rem;
   margin-left: -2rem;
   grid-auto-rows: 0.8rem;
   gap: 0.1rem;
 }
-.pause .list > li {
+.pause .ways > .list > li {
   padding: 0 0.4rem 0 3.9rem;
 }
-.pause .list > :first-child {
+.pause .ways > .list > :first-child {
   font-size: max(12px, 0.42rem);
 }
-.pause .seg {
+.pause .ways .seg {
   width: 3.4rem;
 }
 .pause .commands,
@@ -65,14 +65,14 @@
   right: 2rem;
   bottom: 0.6rem;
   display: grid;
-  gap: 0.3rem;
+  gap: 0.24rem;
   transform-origin: 0 100%;
   animation: from-right var(--enter) var(--glide) backwards;
 }
 .pause .drill > p {
   position: relative;
   height: 1.1rem;
-  margin-bottom: -0.22rem;
+  margin-bottom: -0.16rem;
   overflow: hidden;
 }
 .pause .drill [style*="--grown"] {
@@ -90,10 +90,21 @@
 .pause .drill > ol {
   display: grid;
   grid-template-columns: 2.9rem 2.9rem;
-  grid-auto-rows: 0.7rem;
+  grid-auto-rows: 0.66rem;
   gap: 0.08rem;
 }
-.pause .drill li {
+.pause .drill > .list {
+  grid-auto-rows: 0.66rem;
+  gap: 0.08rem;
+}
+.pause .drill > .list > li {
+  padding: 0 0.1rem 0 0.24rem;
+  font-size: max(9.5px, 0.27rem);
+}
+.pause .drill .seg {
+  width: 4.4rem;
+}
+.pause .drill > ol > li {
   display: grid;
   align-items: center;
   padding: 0 0.24rem;
@@ -101,19 +112,19 @@
   font-size: max(9.5px, 0.27rem);
   white-space: nowrap;
 }
-.pause .drill .on {
+.pause .drill > ol > .on {
   background: var(--salt);
   color: var(--ink);
 }
-.pause .drill [aria-selected="true"] {
+.pause .drill > ol > [aria-selected="true"] {
   background: var(--gold);
   color: var(--ink);
 }
-.pause .drill .on[aria-selected="true"] {
+.pause .drill > ol > .on[aria-selected="true"] {
   box-shadow: inset 0.12rem 0 0 var(--ink);
 }
 @media (max-aspect-ratio: 3/2) {
-  .pause .list {
+  .pause .ways > .list {
     width: 6.8rem;
   }
   .pause .commands,
@@ -128,7 +139,7 @@
   .pause .commands ul i.fig {
     min-width: 0;
   }
-  .pause:has(.scores) .list {
+  .pause:has(.scores) .ways > .list {
     width: 7.9rem;
   }
   .pause:has(.scores) .seg {
@@ -139,7 +150,7 @@
   }
 }
 @media (max-aspect-ratio: 1/1) {
-  .pause .list {
+  .pause .ways > .list {
     width: 9.1rem;
   }
   .pause .commands,

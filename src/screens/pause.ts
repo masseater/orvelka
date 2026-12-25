@@ -2,11 +2,12 @@ import type { Action, DeviceId } from "#/controls/index.ts";
 import { tintOf } from "#/faces/index.ts";
 import { esc } from "#/html.ts";
 import { icon, type Icon } from "#/lettering/index.ts";
-import { listHtml, type Page, type Row } from "#/menu/index.ts";
+import { listHtml, rowHtml, type Page, type Row } from "#/menu/index.ts";
 import { scoresHtml } from "#/records/index.ts";
 import type { MatchConfig } from "#/sortie/index.ts";
-import { DUMMY, type Training, type TrainingOptions } from "#/training/index.ts";
-import { words } from "#/words.ts";
+import { DUMMY, HULLS, type Training, type TrainingOptions } from "#/training/index.ts";
+import { CPU } from "#/tuning/index.ts";
+import { BOT, words } from "#/words.ts";
 import { UNRECORDED, type App } from "./app.ts";
 import { commandsHtml } from "./commands.ts";
 import { dossier } from "./dossier.ts";
@@ -23,7 +24,7 @@ export interface Bout {
   resetTraining(): void;
 }
 
-type Flag = Exclude<keyof TrainingOptions, "dummy">;
+type Flag = Exclude<keyof TrainingOptions, "dummy" | "level" | "hull">;
 
 const SAYS = words(
   {
@@ -45,6 +46,7 @@ const SAYS = words(
     quit: "メニューへ",
     lose: "今の試合を捨てる",
     running: "試合は進んでいる",
+    hull: "耐久",
     flags: {
       heal: "耐久が戻る",
       ex: "覚醒がすぐ溜まる",
@@ -74,6 +76,7 @@ const SAYS = words(
     quit: "Quit",
     lose: "This match will be lost",
     running: "Match still running",
+    hull: "HP",
     flags: {
       heal: "HP recovers",
       ex: "Burst fills",
@@ -88,7 +91,10 @@ const SAYS = words(
 const FLAGS = Object.keys(SAYS.flags) as Flag[];
 
 export const SPEEDS: readonly number[] = [0.25, 0.5, 1, 2, 4];
-const PACES = SPEEDS.map((v) => `<b class="fig flat">${v}</b>`);
+const face = (text: string | number): string => `<b class="fig flat">${text}</b>`;
+const PACES = SPEEDS.map(face);
+const LEVELS = CPU.levels.map((_, i) => face(i + 1));
+const SHARES = HULLS.map((v) => face(`${v * 100}%`));
 
 function pairs<T>(list: readonly T[]): T[][] {
   return Array.from({ length: Math.ceil(list.length / 2) }, (_, i) => list.slice(i * 2, i * 2 + 2));
@@ -141,7 +147,7 @@ export function pause(app: App, m: Bout, why = ""): Page {
       },
     },
   ];
-  const chips = (x: Training): { kinds: Row[]; flags: Row[] } => {
+  const chips = (x: Training): { kinds: Row[]; dials: Row[]; flags: Row[] } => {
     const set = (to: Partial<TrainingOptions>): void => {
       Object.assign(x.options, to);
       app.save.training = { ...x.options };
@@ -149,11 +155,32 @@ export function pause(app: App, m: Bout, why = ""): Page {
       menu.refresh();
     };
     return {
-      kinds: DUMMY.filter((d) => d.id !== "play" || x.tape.length).map(({ id, name }) => ({
-        id: `dummy:${id}`,
-        label: name,
-        act: () => set({ dummy: id }),
-      })),
+      kinds: DUMMY.filter((d) => d.id !== "cpu" && (d.id !== "play" || x.tape.length)).map(
+        ({ id, name }) => ({ id: `dummy:${id}`, label: name, act: () => set({ dummy: id }) }),
+      ),
+      dials: [
+        {
+          id: "dummy:cpu",
+          label: BOT,
+          act: () => set({ dummy: "cpu" }),
+          pick: {
+            at: () => (x.options.dummy === "cpu" ? x.options.level : -1),
+            set: (level) => set({ dummy: "cpu", level }),
+            of: LEVELS.length,
+            faces: LEVELS,
+          },
+        },
+        {
+          id: "hull",
+          label: SAYS.hull,
+          pick: {
+            at: () => HULLS.indexOf(x.options.hull),
+            set: (n) => set({ hull: HULLS[n]! }),
+            of: SHARES.length,
+            faces: SHARES,
+          },
+        },
+      ],
       flags: FLAGS.map((k) => ({
         id: k,
         label: SAYS.flags[k],
@@ -210,10 +237,10 @@ export function pause(app: App, m: Bout, why = ""): Page {
               act: () => app.leave(list, cfg.drill),
             },
       ];
-      const { kinds, flags } = t ? chips(t) : { kinds: [], flags: [] };
-      const grid = [...pairs(kinds), ...pairs(flags)];
+      const { kinds, dials, flags } = t ? chips(t) : { kinds: [], dials: [], flags: [] };
+      const grid = [...pairs(kinds), ...dials.map((r) => [r]), ...pairs(flags)];
       const beside = ({ id }: Row): boolean => go.some((r) => r.id === id);
-      const now = (): Row => kinds.find((r) => t && isOn(t, r)) ?? kinds[0]!;
+      const now = (): Row => [...kinds, ...dials].find((r) => t && isOn(t, r)) ?? kinds[0]!;
       const title = t ? SAYS.training : live ? SAYS.menu : SAYS.pause;
       const note: readonly [Icon, string] | null = why
         ? ["cut", why]
@@ -245,7 +272,7 @@ export function pause(app: App, m: Bout, why = ""): Page {
           name: "pause",
           html: () => {
             const side = t
-              ? `<section class="drill lean"><p style="--tint:${tintOf(foe)}"><span class="cut">${cameo(foe, true)}</span><b class="flat">${esc(machineName(foe))}</b></p><ol>${kinds.map(chip).join("")}</ol><ol>${flags.map(chip).join("")}</ol></section>`
+              ? `<section class="drill lean"><p style="--tint:${tintOf(foe)}"><span class="cut">${cameo(foe, true)}</span><b class="flat">${esc(machineName(foe))}</b></p><ol>${kinds.map(chip).join("")}</ol><ul class="list">${dials.map((r) => rowHtml(r, menu)).join("")}</ul><ol>${flags.map(chip).join("")}</ol></section>`
               : endless
                 ? scoresHtml(endless.score, endless.load)
                 : seen
