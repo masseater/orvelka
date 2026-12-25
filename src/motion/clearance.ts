@@ -241,6 +241,7 @@ export const RULES: readonly Rule[] = [
         "skirtFR",
         `shoulder${n}`,
         `pauldron${n}`,
+        `boom${n}`,
         ...(n === "L" ? ["floatR"] : []),
       ],
       limit: 1,
