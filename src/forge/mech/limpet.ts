@@ -41,9 +41,9 @@ export const LIMPET = {
   ...HARD,
   [main]: { color: 0x5c5f3a, rough: 0.4, metal: 0.08 },
   [coal]: { color: 0x23271f, rough: 0.45, metal: 0.15 },
-  [pink]: { color: 0xff70b0, rough: 0.4, metal: 0 },
+  [pink]: { color: 0xff9ad8, rough: 0.4, metal: 0 },
   [sand]: { color: 0xbdb48f, rough: 0.42, metal: 0.05 },
-  [eye]: { color: 0xff7ab8, rough: 0.15, metal: 0, glow: 1 },
+  [eye]: { color: 0xff8fd4, rough: 0.15, metal: 0, glow: 1 },
 };
 
 const AXIS = unit([0, 0.77, -0.64]),
