@@ -52,16 +52,17 @@ it.each(MACHINES.map((m, i) => [m.name, i] as const))(
   },
 );
 
+function burst(id: string) {
+  const play = played(MACHINES.findIndex((m) => m.id === id));
+  const [me, , foe] = play.w.fighters;
+  Object.assign(foe!, { x: 130, z: 180, y: 0, hp: 9000, stood: 1 });
+  Object.assign(me!, { x: 130, z: 225, y: 0, yaw: Math.PI, burstLeft: 900, target: 2 });
+  for (const word of parse("5*4 5E")) play.step(word);
+  return play;
+}
+
 describe("BALLASTの錘", () => {
-  const dropped = () => {
-    const play = played(MACHINES.findIndex((m) => m.id === "ballast"));
-    const [me, , foe] = play.w.fighters;
-    Object.assign(foe!, { x: 130, z: 180, y: 0, hp: 9000, stood: 1 });
-    Object.assign(me!, { x: 130, z: 225, y: 0, yaw: Math.PI, burstLeft: 900, target: 2 });
-    for (const word of parse("5*4 5E")) play.step(word);
-    return play;
-  };
-  const weights = ({ effects, seen }: ReturnType<typeof dropped>): number => {
+  const weights = ({ effects, seen }: ReturnType<typeof burst>): number => {
     seen();
     return effects.group.children
       .filter((o) => o instanceof InstancedMesh && o.geometry === munition("weight"))
@@ -69,7 +70,7 @@ describe("BALLASTの錘", () => {
   };
 
   it("相手の左右に落ちて立ち、その場所を塞ぐ", () => {
-    const play = dropped();
+    const play = burst("ballast");
     for (let t = 0; t < 90; t++) play.step();
     expect(weights(play)).toBe(3);
     const blocked = [-26, 26].map((x) => play.effects.solid(130 + x, 4, 180));
@@ -78,11 +79,24 @@ describe("BALLASTの錘", () => {
   });
 
   it("試合が決まると、まだ空中にある錘は降ってこない", () => {
-    const play = dropped();
+    const play = burst("ballast");
     for (let t = 0; t < 60 && weights(play) < 2; t++) play.step();
     expect(weights(play)).toBe(2);
     play.w.over = play.w.frame;
     for (let t = 0; t < 60; t++) play.step();
     expect(weights(play)).toBe(0);
   });
+});
+
+it("DAVITの巨大な腕は、1度も描かれていなくても、相手までのあいだを塞ぐ", () => {
+  const { effects, step } = burst("davit");
+  const blocked = (): boolean =>
+    Array.from({ length: 24 }, (_, i) => 4 + i * 2).some((y) => effects.solid(130, y, 200));
+  const beats = Array.from({ length: 260 }, () => {
+    step();
+    return blocked();
+  });
+  expect(beats[0]).toBe(false);
+  expect(beats.filter(Boolean).length).toBeGreaterThan(8);
+  expect(beats.at(-1)).toBe(false);
 });
