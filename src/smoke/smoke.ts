@@ -1,7 +1,7 @@
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { kept } from "#/cache.ts";
+import { greyWebp } from "#/grey.ts";
 import { Pool } from "#/pool.ts";
 import { bake, type Job } from "./bake.ts";
 import { LAYERS } from "./light.ts";
@@ -49,21 +49,13 @@ export async function smoke(names: readonly string[], o: Smoking): Promise<void>
     const job: Job = { name, n: o.n, res: o.res };
     const frames = await kept(keyOf(job), () => pool.run(BAKE, bake, job));
     const { w, h, pixels } = sheetOf(frames, o.res);
-    const [temp, made] = [`${o.out}${name}.pgm`, `${o.out}${name}.webp`];
-    writeFileSync(temp, Buffer.concat([Buffer.from(`P5 ${w} ${h} 255\n`), pixels]));
-    const done = spawnSync(
-      "convert",
-      [temp, "-quality", String(o.quality), "-define", "webp:method=6", made],
-      { encoding: "utf8" },
-    );
-    rmSync(temp);
-    if (done.status) throw new Error(done.stderr);
+    const size = greyWebp(`${o.out}${name}`, [w, h], pixels, o.quality);
     console.log(
       name,
       `${frames.length} frames`,
       `${w}x${h}`,
       `${((performance.now() - from) / 1000).toFixed(0)}s`,
-      `${(readFileSync(made).length / 1024).toFixed(0)}KB`,
+      `${(size / 1024).toFixed(0)}KB`,
     );
   };
   await Promise.all(names.map(save));

@@ -43,7 +43,7 @@ export const LOOKS: Record<string, StageLook> = {
       sunDir: [-0.62, 0.55, 0.5],
       ambient: 0.4,
       half: 480,
-      cloud: 0.55,
+      clouds: { lit: 0xfff6e6, shade: 0x86b2c8, under: 0xa3a9b8 },
     },
     soil: {
       kind: "crust",
@@ -82,7 +82,7 @@ export const LOOKS: Record<string, StageLook> = {
       sunDir: [0.72, 0.5, 0.38],
       ambient: 0.6,
       half: 480,
-      cloud: 0.7,
+      clouds: { lit: 0xffe9cf, shade: 0xa9a3bf, under: 0x9c93ad },
     },
     soil: {
       kind: "slab",
@@ -121,7 +121,7 @@ export const LOOKS: Record<string, StageLook> = {
       sunDir: [-0.55, 0.48, -0.5],
       ambient: 0.42,
       half: 480,
-      cloud: 0.9,
+      clouds: { lit: 0xfff5e0, shade: 0x86b0b4, under: 0x7f9aa0 },
     },
     soil: {
       kind: "silt",

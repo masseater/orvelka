@@ -3,6 +3,7 @@ import type { Stage } from "#/tuning/index.ts";
 import type { Wanted } from "./quarry.worker.ts";
 import { rocks } from "./rocks.ts";
 import { cut, rockFrom, type Rock, type Slabs } from "./slabs.ts";
+import { gather } from "./weather.ts";
 
 const PATIENCE = 2500;
 
@@ -35,8 +36,8 @@ const errands = new Errands(
 const send = (stage: Stage): Promise<Rock> =>
   errands.run<Slabs, Rock>(wantedFor(stage), rockFrom, () => cut(stage));
 
-export function quarry(stage: Stage): Promise<void> {
-  if (ready.has(stage.id) || typeof Worker === "undefined") return Promise.resolve();
+function hewn(stage: Stage): Promise<void> {
+  if (ready.has(stage.id)) return Promise.resolve();
   let p = coming.get(stage.id);
   if (!p) {
     p = send(stage)
@@ -47,4 +48,8 @@ export function quarry(stage: Stage): Promise<void> {
     coming.set(stage.id, p);
   }
   return p;
+}
+
+export async function quarry(stage: Stage): Promise<void> {
+  if (typeof Worker !== "undefined") await Promise.all([hewn(stage), gather(stage.id)]);
 }
