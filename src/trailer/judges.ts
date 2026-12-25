@@ -50,6 +50,15 @@ const astray = (f: Footage, seat: number, from: number, to: number): number =>
     return target < 0 || Math.abs(f.pitch(seat, target, at)) > 0.5 || f.far(seat, target, at) > 160;
   });
 
+const TIRED = 4;
+const ALONE = 3;
+const weary = (f: Footage, seat: number, from: number, to: number): number =>
+  near(-share(from, to, (at) => f.body(seat, at).spent), -0.6, -0.2);
+const bereft = (f: Footage, seat: number, from: number, to: number): number =>
+  Number(f.some("kill", from, to).some((e) => e.a === f.mate(seat)));
+const troubles = (f: Footage, seat: number, from: number, to: number): number =>
+  TIRED * weary(f, seat, from, to) + ALONE * bereft(f, seat, from, to);
+
 const bladed = (id: string): boolean => {
   const card = CARDS.get(id);
   return !!card && isMelee(card.def);
@@ -111,7 +120,9 @@ export const debut: Judge = (f, seat) => {
           2 * near(Math.abs(at - since - SETUP.ideal), 10, 50) -
           (f.body(seat, at).roused ? 5 : 0) -
           2 * near(f.body(seat, at).hp, 60, 120) -
-          (drowned(f, seat, at - SETUP.most, at + LASTS) ? 4 : 0) +
+          (drowned(f, seat, at - SETUP.most, at + LASTS) ? 4 : 0) -
+          ALONE * bereft(f, seat, from, at + LASTS) -
+          (setup[0] === "skip" ? 0 : TIRED * weary(f, seat, from, at + LASTS)) +
           framing(f, seat, e.a, at),
       },
     ];
@@ -133,7 +144,8 @@ const landing: Judge = (f, seat) =>
             hit.v / 25 +
             (since >= 2 && since <= 14 ? 2 : 0) +
             2 * near(-rise, -30, 0) +
-            (f.body(seat, at - since).state === ST.ground ? 1 : 0) +
+            (f.body(seat, at - since).state === ST.ground ? 1 : 0) -
+            troubles(f, seat, at - 125, at + 60) +
             framing(f, seat, hit.a, at),
         },
       ];
@@ -150,7 +162,8 @@ const dodge: Judge = (f, seat) =>
         {
           at,
           score:
-            Math.min(8, many) +
+            Math.min(8, many) -
+            troubles(f, seat, at - 50, at + 140) +
             3 * near(gap, 25, 60) +
             Math.min(
               3,
@@ -182,7 +195,8 @@ const chain: Judge = (f, seat) => {
           sum(run) / 40 +
           new Set(run.map((e) => e.s)).size +
           2 * Math.min(3, hops) +
-          (kill ? 4 : 0) +
+          (kill ? 4 : 0) -
+          troubles(f, seat, from - 20, to + 30) +
           3 * near(Math.abs(to - from - 130), 0, 60) +
           framing(f, seat, run[0]!.a, from),
       },

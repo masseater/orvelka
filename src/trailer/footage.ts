@@ -20,6 +20,7 @@ interface Body extends Step {
   reacts: boolean;
   swings: boolean;
   roused: boolean;
+  spent: boolean;
 }
 
 export type Deed = SimEvent & { at: number };
@@ -62,6 +63,7 @@ export class Footage {
       reacts: isReacting(f),
       swings: f.meleeKey !== "",
       roused: f.burstLeft > 0 || f.standLeft > 0,
+      spent: f.boost <= 0,
     }));
     for (const f of w.fighters)
       if (f.state === ST.land && before?.[f.slot]!.state !== ST.land) this.landed[f.slot] = at;
