@@ -37,7 +37,7 @@ const MOST = 72;
 const LIFT = 0.16;
 const DARK = [0.035, 0.03, 0.027] as const;
 const ORDER: readonly Foot[] = ["sole", "claw", "pillar", "hem"];
-export const SPREAD: Record<Foot, number> = { sole: 2.1, claw: 2.5, pillar: 2.35, hem: 3 };
+const SPREAD: Record<Foot, number> = { sole: 2.1, claw: 2.5, pillar: 2.35, hem: 3 };
 
 interface Print {
   kind: number;
