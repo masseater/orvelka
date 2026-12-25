@@ -65,7 +65,11 @@ export default defineConfig({
           allowProperties: ["PI", "abs", "ceil", "floor", "imul", "max", "min", "round", "sqrt"],
           message: "答えがブラウザごとに変わるので、通信対戦の結果が食い違う。src/sim/math.ts を使う",
         }],
-        "eslint-js/no-restricted-syntax": ["error", { selector: "[operator=/^\\*\\*=?$/]", message: "べき乗の答えはブラウザごとに変わるので、通信対戦の結果が食い違う。掛け算で書く" }],
+        "eslint-js/no-restricted-syntax": [
+          "error",
+          { selector: "[operator=/^\\*\\*=?$/]", message: "べき乗の答えはブラウザごとに変わるので、通信対戦の結果が食い違う。掛け算で書く" },
+          { selector: "CallExpression[callee.property.name=/^(sort|toSorted)$/][arguments.length=0], CallExpression[callee.property.name='localeCompare']", message: "文字の順や言語の設定で並ぶので、通信対戦の結果が食い違う。数を比べる関数を渡して並べる" },
+        ],
       },
     }],
   },

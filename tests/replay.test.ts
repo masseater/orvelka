@@ -10,7 +10,6 @@ import { close, ready, setupOf } from "./drive.ts";
 import { Masher } from "./masher.ts";
 
 const SEATS = [0, 1, 2, 3];
-const codeIn = (dir: string): string[] => readdirSync(dir, { encoding: "utf8", recursive: true }).filter((n) => n.endsWith(".ts") && !n.endsWith(".test.ts"));
 
 function record(setup: MatchSetup): { tracks: number[][]; hashes: number[]; end: World } {
   const w = createWorld(setup);
@@ -55,13 +54,6 @@ describe("再生", () => {
     expect(wrong).toEqual([]);
     expect(w.over).toBeGreaterThan(0);
     expect(w.winner).toBe(a.end.winner);
-  });
-  test("試合の計算は、環境で値が変わる関数と時計を使わない", () => {
-    for (const dir of ["src/sim", "src/ai", "src/tuning"]) {
-      for (const f of codeIn(dir)) {
-        expect(readFileSync(`${dir}/${f}`, "utf8"), f).not.toMatch(/Math\.(?!abs|ceil|floor|imul|max|min|round|sqrt|sign|PI)\w+|\*\*|Date\b|performance\b|\.sort\(\)|localeCompare/);
-      }
-    }
   });
 });
 
@@ -140,7 +132,8 @@ describe("巻き戻し", () => {
     expect([...CARDS.keys()].filter((id) => !moves.has(id))).toEqual([]);
     const calls = [...CARDS.values()].flatMap((c) => ("assist" in c.def && c.def.assist ? c.def.assist.map((q) => `${c.id}|${q.unit}`) : []));
     expect(calls.filter((k) => !units.has(k))).toEqual([]);
-    const emitted = codeIn("src/sim").flatMap((f) => [...readFileSync(`src/sim/${f}`, "utf8").matchAll(/emit\(w, "(\w+)"/g)].map((m) => m[1]!));
+    const code = readdirSync("src/sim", { encoding: "utf8", recursive: true }).filter((n) => n.endsWith(".ts") && !n.endsWith(".test.ts"));
+    const emitted = code.flatMap((f) => [...readFileSync(`src/sim/${f}`, "utf8").matchAll(/emit\(w, "(\w+)"/g)].map((m) => m[1]!));
     expect([...new Set(emitted)].filter((t) => !events.has(t as SimEvent["t"]) && t !== "over")).toEqual([]);
   });
   test("状態のどの数が変わっても、照合の値が変わる", () => {
