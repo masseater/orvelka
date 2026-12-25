@@ -1,11 +1,19 @@
 import { ACESFilmicToneMapping, Color, PCFShadowMap, Scene, WebGPURenderer } from "three/webgpu";
 import { rig } from "../../tests/drive.ts";
+import { crew } from "../app/foundry.ts";
+import { refine } from "../mech/index.ts";
+import { stock } from "../mech/munition.ts";
 import { STAGES } from "../sim/stage.ts";
 import type { World } from "../sim/state.ts";
-import type { BurstId } from "../tuning.ts";
+import { type BurstId, MACHINES } from "../tuning.ts";
+import { loadTypeface } from "../ui/typeface.ts";
 import { createRenderer } from "../view/arena.ts";
 import { finishDraws } from "../view/ahead.ts";
+import { BattleView } from "../view/battle.ts";
+import type { Quality } from "../view/pipeline.ts";
+import { plumes } from "../view/plume.ts";
 import { STUDIO, environment } from "../view/sky.ts";
+import { numbers } from "./query.ts";
 
 export async function screen(q: URLSearchParams, w = innerWidth, h = innerHeight, ratio = devicePixelRatio): Promise<WebGPURenderer> {
   const renderer = await createRenderer(false, q.has("gl"));
@@ -33,7 +41,7 @@ export async function studio(w: number, h: number, wall: number, { antialias = t
 }
 
 export function field(q: URLSearchParams, list: Parameters<typeof rig>[0], dist: number, burst: BurstId = 0): World {
-  const num = (k: string, v: number): number => Number(q.get(k) ?? v);
+  const num = numbers(q);
   const { w } = rig(list, { dist, stage: num("s", 0), burst });
   w.stage = STAGES[num("s", 0)]!;
   for (const f of w.fighters) {
@@ -41,6 +49,14 @@ export function field(q: URLSearchParams, list: Parameters<typeof rig>[0], dist:
     f.z += num("z", 180);
   }
   return w;
+}
+
+export async function loadBattle(renderer: WebGPURenderer, w: World): Promise<void> {
+  await Promise.all([loadTypeface(), stock(), plumes(renderer), ...crew(w.fighters.map((f) => f.machine)).map((i) => refine(MACHINES[i]!.id))]);
+}
+
+export function battleView(renderer: WebGPURenderer, q: URLSearchParams, w: World, { slots = [0], quality = "mid", craft }: { slots?: number[]; quality?: Quality; craft?: ConstructorParameters<typeof BattleView>[4] } = {}): BattleView {
+  return new BattleView(renderer, w, slots.map((slot) => ({ slot, target: null })), (q.get("quality") ?? quality) as Quality, craft);
 }
 
 const canvas = (width: number, height: number): HTMLCanvasElement => Object.assign(document.createElement("canvas"), { width, height });

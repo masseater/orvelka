@@ -1,16 +1,11 @@
 import { close, parse } from "../../tests/drive.ts";
-import { crew } from "../app/foundry.ts";
-import { refine } from "../mech/index.ts";
-import { stock } from "../mech/munition.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import type { Fighter, World } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
 import { CARDS, MACHINES, type MoveCard, isMelee, trunk } from "../tuning.ts";
-import { BattleView } from "../view/battle.ts";
-import type { Quality } from "../view/pipeline.ts";
-import { plumes } from "../view/plume.ts";
-import { Album, field, screen } from "./album.ts";
+import { Album, battleView, field, loadBattle, screen } from "./album.ts";
 import { during, open } from "./pick.ts";
+import { numbers } from "./query.ts";
 import { beside } from "./reel.ts";
 
 const REST = 40;
@@ -42,7 +37,7 @@ function beatsOf(run: () => { w: World; me: Fighter }, c: MoveCard): { at: numbe
 }
 
 export async function bouts(q: URLSearchParams): Promise<void> {
-  const num = (k: string, v: number): number => Number(q.get(k) ?? v);
+  const num = numbers(q);
   const m = num("m", 0);
   const foe = num("foe", m === 6 ? 0 : 6);
   const [cw, ch, cols] = [num("cw", 400), num("ch", 240), num("cols", 10)];
@@ -56,10 +51,10 @@ export async function bouts(q: URLSearchParams): Promise<void> {
   const films = cards.map((card) => ({ card, ...beatsOf(stand, card) })).filter((c) => c.from >= 0);
   const rows = films.map((c) => Math.ceil(c.at.length / cols));
   const renderer = await screen(q, cw, ch, 1);
-  await Promise.all([stock(), plumes(renderer), ...crew([m, foe]).map((i) => refine(MACHINES[i]!.id))]);
   const { w, me } = stand();
+  await loadBattle(renderer, w);
   const fresh = structuredClone(w.fighters);
-  const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);
+  const view = battleView(renderer, q, w);
   const album = new Album(renderer, cw, ch, cols, rows.reduce((a, b) => a + b, 0));
   const side = q.has("back") ? null : beside(view.viewers[0]!.follow, [me, w.fighters.find((o) => o.slot === 2)!], num("el", 8), num("wide", 62));
   let row = 0;

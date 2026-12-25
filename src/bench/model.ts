@@ -9,11 +9,13 @@ import { Motion } from "../view/motion.ts";
 import { createRig } from "../view/rig.ts";
 import { STUDIO, sunLight } from "../view/sky.ts";
 import { studio } from "./album.ts";
+import { lists, numbers } from "./query.ts";
 
 export async function model(q: URLSearchParams): Promise<void> {
+  const [num, listed] = [numbers(q), lists(q)];
   const W = innerWidth;
   const H = innerHeight;
-  const { renderer, scene } = await studio(W, H, 0xbfb59c, { exposure: Number(q.get("exp") ?? 0.8) });
+  const { renderer, scene } = await studio(W, H, 0xbfb59c, { exposure: num("exp", 0.8) });
   const sun = sunLight(STUDIO, 34, 2048);
   sun.position.set(...STUDIO.sunDir).multiplyScalar(80);
   sun.position.y += 8;
@@ -27,18 +29,18 @@ export async function model(q: URLSearchParams): Promise<void> {
   const ids = (q.get("m") ?? "halyard").split(",");
   if (q.has("pack")) await Promise.all(ids.map((id) => load(id, true)));
   if (q.get("lod") !== "2") await Promise.all(ids.map(refine));
-  const level = Number(q.get("lod") ?? 0);
+  const level = num("lod", 0);
   const m = mechOf(ids[0]!);
-  const turns = (q.get("a") ?? "0,90,180,-35").split(",").map(Number);
+  const turns = listed("a", "0,90,180,-35");
   const angles = ids.length > 1 ? ids.flatMap(() => turns) : turns;
-  const cols = Number(q.get("cols") ?? angles.length);
-  const drop = Number(q.get("row") ?? 24);
+  const cols = num("cols", angles.length);
+  const drop = num("row", 24);
   const black = q.has("flat") ? new MeshBasicNodeMaterial({ color: 0x000000 }) : null;
-  const gap = Number(q.get("gap") ?? 22);
-  const dist = Number(q.get("d") ?? 60);
-  const at = (q.get("at") ?? "0,9,0").split(",").map(Number);
-  const el = (Number(q.get("el") ?? 6) * Math.PI) / 180;
-  const folds = (q.get("fold") ?? "0").split(",").map(Number);
+  const gap = num("gap", 22);
+  const dist = num("d", 60);
+  const at = listed("at", "0,9,0");
+  const el = (num("el", 6) * Math.PI) / 180;
+  const folds = listed("fold", "0");
   const stands: Group[] = [];
   const item = q.get("item");
   if (item) {
@@ -52,7 +54,7 @@ export async function model(q: URLSearchParams): Promise<void> {
       mesh.castShadow = mesh.receiveShadow = true;
       const g = new Group();
       g.add(mesh);
-      g.position.set(((i % cols) - (Math.min(cols, names.length) - 1) / 2) * gap, Number(q.get("up") ?? 4) - Math.floor(i / cols) * drop, 0);
+      g.position.set(((i % cols) - (Math.min(cols, names.length) - 1) / 2) * gap, num("up", 4) - Math.floor(i / cols) * drop, 0);
       scene.add(g);
       stands.push(g);
     });
@@ -81,7 +83,7 @@ export async function model(q: URLSearchParams): Promise<void> {
     scene.add(g);
     stands.push(g);
   });
-  const cam = new PerspectiveCamera(Number(q.get("fov") ?? 26), W / H, 0.5, 600);
+  const cam = new PerspectiveCamera(num("fov", 26), W / H, 0.5, 600);
   const look = (x: number, y: number, z: number, far: number, tilt: number): void => {
     const c = new Vector3(x, y, z);
     cam.position.set(c.x, c.y + Math.sin(tilt) * far, c.z + Math.cos(tilt) * far);

@@ -1,19 +1,12 @@
 import { Color, type Material, Mesh, MeshBasicNodeMaterial, type Object3D } from "three/webgpu";
 import { Cpu } from "../ai/cpu.ts";
-import { crew } from "../app/foundry.ts";
-import { refine } from "../mech/index.ts";
-import { stock } from "../mech/munition.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { ST, type World, bySlot, createWorld } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
-import { MACHINES } from "../tuning.ts";
 import { Hud } from "../ui/hud.ts";
-import { loadTypeface } from "../ui/typeface.ts";
-import { createRenderer } from "../view/arena.ts";
-import { BattleView } from "../view/battle.ts";
 import { finishDraws } from "../view/ahead.ts";
-import type { Quality } from "../view/pipeline.ts";
-import { plumes } from "../view/plume.ts";
+import { battleView, loadBattle, screen } from "./album.ts";
+import { lists, numbers } from "./query.ts";
 
 const IDS = [[255, 0, 0], [0, 0, 255], [0, 255, 0], [255, 255, 0]] as const;
 const NAMES = ["own", "mate", "foeA", "foeB"];
@@ -96,18 +89,16 @@ export interface Kept {
 const flat = (c: readonly number[]): MeshBasicNodeMaterial => new MeshBasicNodeMaterial({ color: new Color(...c.map((v) => v / 255) as [number, number, number]), fog: false, toneMapped: false });
 
 export async function sight(q: URLSearchParams): Promise<void> {
-  const num = (k: string, v: number): number => Number(q.get(k) ?? v);
-  const list = (q.get("p") ?? "0,1,2,3").split(",").map(Number);
+  const num = numbers(q);
+  const list = lists(q)("p", "0,1,2,3");
   const [cw, ch, cols] = [num("cw", 960), num("ch", 540), num("cols", 4)];
   const [from, every, count] = [num("from", 200), num("every", 130), num("n", 12)];
-  const renderer = await createRenderer(false, q.has("gl"));
-  renderer.setPixelRatio(1);
-  renderer.setSize(cw, ch);
+  const renderer = await screen(q, cw, ch, 1);
   const seed = num("seed", 1);
   const w = createWorld({ stage: num("s", 0), seed, slots: list.map((machine) => ({ machine, burst: 0 })) });
   const minds = w.fighters.map((f) => new Cpu(f.slot, num("level", 2), seed));
-  await Promise.all([loadTypeface(), stock(), plumes(renderer), ...crew(list).map((i) => refine(MACHINES[i]!.id))]);
-  const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);
+  await loadBattle(renderer, w);
+  const view = battleView(renderer, q, w);
   await finishDraws(renderer);
   const board = document.createElement("canvas");
   const tile = num("tile", 0.5);

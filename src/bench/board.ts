@@ -5,6 +5,7 @@ import { type BurstId, MACHINES } from "../tuning.ts";
 import { Hud } from "../ui/hud.ts";
 import { loadTypeface } from "../ui/typeface.ts";
 import type { BattleView } from "../view/battle.ts";
+import { numbers } from "./query.ts";
 import type { Kept } from "./sight.ts";
 
 export interface Case {
@@ -58,7 +59,7 @@ export async function board(q: URLSearchParams): Promise<void> {
   const given = window as unknown as { benchScenes?: Kept[]; benchCases?: Case[] };
   const scenes = given.benchScenes ?? [plain()];
   const cases = given.benchCases ?? [{}];
-  const num = (k: string, v: number): number => Number(q.get(k) ?? v);
+  const num = numbers(q);
   const [cw, ch, cols, tile] = [num("cw", 1920), num("ch", 1080), num("cols", 1), num("tile", 1)];
   await loadTypeface();
   const sheet = document.createElement("canvas");

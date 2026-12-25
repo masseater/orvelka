@@ -8,20 +8,22 @@ import { MACHINES } from "../tuning.ts";
 import { Motion } from "../view/motion.ts";
 import type { ShowName } from "../view/shows.ts";
 import { drain, pick, scriptOf, strike } from "./pick.ts";
+import { lists, numbers } from "./query.ts";
 import { createRig } from "../view/rig.ts";
 import { STUDIO, sunLight } from "../view/sky.ts";
 import { studio } from "./album.ts";
 
 export async function strip(q: URLSearchParams): Promise<void> {
+  const [num, listed] = [numbers(q), lists(q)];
   const id = q.get("m") ?? "halyard";
   const index = MACHINES.findIndex((m) => m.id === id);
   const range = Number(q.get("dist") ?? (q.has("move") ? 44 : 60));
   const script = (f: Fighter): string => (q.has("move") ? scriptOf(f, q.get("move")!, q.has("air")) : (q.get("in") ?? "5*200"));
-  const times = q.has("t") || !q.has("move") ? (q.get("t") ?? "10,20,30,40,50,60").split(",").map(Number) : pick(index, script, { dist: range, move: q.get("move")! });
-  const cols = Number(q.get("cols") ?? times.length);
+  const times = q.has("t") || !q.has("move") ? listed("t", "10,20,30,40,50,60") : pick(index, script, { dist: range, move: q.get("move")! });
+  const cols = num("cols", times.length);
   const rows = Math.ceil(times.length / cols);
-  const gap = Number(q.get("gap") ?? 20);
-  const drop = Number(q.get("row") ?? 24);
+  const gap = num("gap", 20);
+  const drop = num("row", 24);
   const W = innerWidth;
   const H = Math.round((W * rows * drop) / (gap * cols));
   const quick = q.has("quick");
@@ -29,7 +31,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const { w } = rig([index, null, index === 1 ? 0 : 1], { dist: range });
   const inputs = parse(script(w.fighters[0]!));
   const foe = parse(q.get("foe") ?? "5*1");
-  const view = (Number(q.get("a") ?? 60) * Math.PI) / 180;
+  const view = (num("a", 60) * Math.PI) / 180;
   await refine(id);
   const mech = mechOf(id);
   const source = createRig(mech);
@@ -41,7 +43,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const pal = q.has("both") ? (await refine(rival), new Motion(createRig(mechOf(rival)))) : null;
   const theta = view - Math.PI;
   const show = q.get("show") as ShowName | null;
-  const kneel = Number(q.get("kneel") ?? 12);
+  const kneel = num("kneel", 12);
   const act = (t: number): void => {
     const down = show === "enter" && t < kneel;
     Object.assign(f, { target: -1, st: down ? ST.land : ST.ground, sf: down ? t : t - kneel, sd: down ? 38 : 0, vy: down && !t ? -1.6 : 0 });
@@ -113,7 +115,7 @@ export async function strip(q: URLSearchParams): Promise<void> {
   const dist = Math.max(height / 2 / Math.tan((fov * Math.PI) / 360), (gap * cols) / 2 / Math.tan((fov * Math.PI) / 360) / (W / H));
   const cam = new PerspectiveCamera(fov, W / H, 1, dist * 3);
   const cy = height / 2 - 1.5;
-  const el = (Number(q.get("el") ?? 5.7) * Math.PI) / 180;
+  const el = (num("el", 5.7) * Math.PI) / 180;
   cam.position.set(0, cy + dist * Math.sin(el), dist * Math.cos(el));
   cam.lookAt(0, cy, 0);
   renderer.render(scene, cam);

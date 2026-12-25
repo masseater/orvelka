@@ -1,10 +1,10 @@
 import type { Blueprint, Mass } from "./design.ts";
 import { type Poly, type V2, type V3, hull, lathe, slab, tube } from "./poly.ts";
 
-const one = (poly: Poly, color: number): Mass => ({ poly, color, both: false });
-const two = (poly: Poly, color: number): Mass => ({ poly, color, both: true });
-const plate = (profile: V2[], thick: number, at: V3, turn: V3 = [0, 0, 0]): Poly => slab(profile, thick, 0, { inset: thick * 0.3 }).turn(...turn).move(...at);
-const block = (rows: [y: number, w: number, d: number, z?: number][], x = 0): Poly => hull(rows.map(([y, w, d, z]) => ({ y, w, d, z: z ?? 0, x, c: Math.min(w, d) * 0.22 })), 0);
+export const one = (poly: Poly, color: number): Mass => ({ poly, color, both: false });
+export const two = (poly: Poly, color: number): Mass => ({ poly, color, both: true });
+export const plate = (profile: V2[], thick: number, at: V3, turn: V3 = [0, 0, 0]): Poly => slab(profile, thick, 0, { inset: thick * 0.3 }).turn(...turn).move(...at);
+export const block = (rows: [y: number, w: number, d: number, z?: number][], x = 0): Poly => hull(rows.map(([y, w, d, z]) => ({ y, w, d, z: z ?? 0, x, c: Math.min(w, d) * 0.22 })), 0);
 const cone = (rows: V2[], axis: "x" | "y" | "z", at: V3, turn: V3 = [0, 0, 0], n = 20): Poly => lathe(rows, n, 0, axis).turn(...turn).move(...at);
 const hoop = (r: number, t: number, axis: "x" | "y" | "z", at: V3, turn: V3 = [0, 0, 0]): Poly =>
   lathe([[r - t, -t], [r, -t], [r, t], [r - t, t], [r - t, -t]], 28, 0, axis, [false, false]).turn(...turn).move(...at);

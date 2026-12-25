@@ -32,6 +32,9 @@ export const HIGH = "5C*40 5*3";
 export const DASH = "6C 6 6C 6*10";
 export const WALL: Site = [120, -60, 120, -400];
 const speed = (f: Fighter): number => Math.hypot(f.vx, f.vz);
+export const until = (f: readonly Still[], st: number): number => f.findIndex((q) => q.st === st);
+export const since = (f: readonly Still[], st: number): Still[] => f.slice(Math.max(0, until(f, st)));
+export const left = (f: readonly Still[], st: number): number => f.findIndex((q, i) => i > 0 && f[i - 1]!.st === st && q.st !== st);
 
 function alone(machine: number, { before = "", site, mode = 0, from = 0 }: Scene): { me: Fighter; play: (s: string, watch?: () => void) => void } {
   const r = rig([machine, null, 0, null], { dist: 900 });

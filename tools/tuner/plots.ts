@@ -3,7 +3,7 @@ import { ST } from "../../src/sim/state.ts";
 import { SYSTEM } from "../../src/tuning.ts";
 import type { Grip, Plot } from "./curve.ts";
 import { MARKS, type Values, knobOf, shown, stopOf } from "./knobs.ts";
-import { DASH, HIGH, type Scene, type Slip, type Still, WALL, film, gap, slip } from "./measure.ts";
+import { DASH, HIGH, type Scene, type Slip, type Still, WALL, film, gap, left, since, slip, until } from "./measure.ts";
 import { RIDERS, bodyOf, legs, rate } from "./riders.ts";
 
 export type Row = readonly [name: string, value: number, unit: string, digits?: number];
@@ -17,15 +17,12 @@ const shoot = (r: number, script: string, hold: string, scene: Scene = {}): Stil
 const strode = (r: number, held: boolean, scene: Scene = {}): Slip => slip(RIDERS[r]!.machine, held, { ...scene, mode: RIDERS[r]!.mode });
 const spaced = (r: number, script: string): number => gap(RIDERS[r]!.machine, script, RIDERS[r]!.mode);
 const speeds = (s: readonly number[], from = 0): [number, number][] => s.map((v, i) => [i + from, v * 60]);
-const cut = (f: readonly Still[], st: number): Still[] => f.slice(Math.max(0, f.findIndex((q) => q.st === st)));
 const fast = (f: readonly Still[]): [number, number][] => speeds(f.map((q) => q.v));
 const high = (f: readonly Still[]): [number, number][] => f.map((q, i) => [i, q.y]);
 const seconds = (upTo: number, by: number): [number, string][] => Array.from({ length: Math.floor(upTo / by) + 1 }, (_, i) => [i * by, `${(i * by) / 60}秒`]);
-const until = (f: readonly Still[], st: number): number => f.findIndex((q) => q.st === st);
 const gone = (f: readonly Still[]): number => {
   const v = f[until(f, ST.dash)]!;
-  const from = f.findIndex((q, i) => i > 0 && f[i - 1]!.st === ST.dash && q.st !== ST.dash);
-  return f.at(-1)!.x - (f[from - 1] ?? v).x;
+  return f.at(-1)!.x - (f[left(f, ST.dash) - 1] ?? v).x;
 };
 const landing = (f: readonly Still[]): number => f.filter((q) => q.st === ST.land).length;
 
@@ -71,18 +68,18 @@ function hopped(r: number): number {
 }
 
 function bumped(r: number): number {
-  const f = cut(shoot(r, `${DASH} 5C*46`, "5", { site: WALL }), ST.rise);
+  const f = since(shoot(r, `${DASH} 5C*46`, "5", { site: WALL }), ST.rise);
   const hit = f.findIndex((q, i) => i > 1 && q.y > 1 && q.x - f[i - 1]!.x < (f[i - 1]!.x - f[i - 2]!.x) * 0.5);
   return hit < 0 ? Infinity : f[Math.min(f.length - 1, hit + 12)]!.v * 60;
 }
 
 function inertia(r: number, now: Values): Study {
-  const free = cut(shoot(r, `${DASH} 5C*20`, "5"), ST.dash);
-  const on = cut(shoot(r, `${DASH} 5C*4 6C*16`, "6"), ST.dash);
-  const back = cut(shoot(r, `${DASH} 5C*4 4C*16`, "4"), ST.dash);
-  const longer = cut(shoot(r, `${DASH} 6*28 5C*20`, "5"), ST.dash);
+  const free = since(shoot(r, `${DASH} 5C*20`, "5"), ST.dash);
+  const on = since(shoot(r, `${DASH} 5C*4 6C*16`, "6"), ST.dash);
+  const back = since(shoot(r, `${DASH} 5C*4 4C*16`, "4"), ST.dash);
+  const longer = since(shoot(r, `${DASH} 6*28 5C*20`, "5"), ST.dash);
   const shot = shoot(r, `${DASH} 5${stopOf(r).key} 5*30`, "5", { before: HIGH });
-  const over = cut(shoot(r, `${DASH} 5C*4 8C*16 8*40`, "8"), ST.rise);
+  const over = since(shoot(r, `${DASH} 5C*4 8C*16 8*40`, "8"), ST.rise);
   const up = until(free, ST.rise);
   const late = Math.min(free.length - 1, up + 52);
   const brake = Math.min(back.length - 1, up + 20);
@@ -113,7 +110,7 @@ function inertia(r: number, now: Values): Study {
 
 const REACH = { side: 240, ahead: 97 };
 function turn(r: number, now: Values): Study {
-  const bent = cut(shoot(r, `${DASH} 8*110`, "5"), ST.dash);
+  const bent = since(shoot(r, `${DASH} 8*110`, "5"), ST.dash);
   const [low, off] = [shoot(r, DASH, "5"), shoot(r, DASH, "5", { before: HIGH })];
   const about = shoot(r, "6*40 4*60", "5").slice(39);
   const square = bent.findIndex((q) => Math.abs(q.way - bent[2]!.way) > 1.5);
@@ -142,8 +139,8 @@ function turn(r: number, now: Values): Study {
 
 function dash(r: number, now: Values): Study {
   const v = (id: string): number => shown(id, now, r);
-  const long = cut(shoot(r, "6C 6 6C 6C*399", "5"), ST.dash);
-  const quick = cut(shoot(r, "6C 6 6C 5", "5"), ST.dash);
+  const long = since(shoot(r, "6C 6 6C 6C*399", "5"), ST.dash);
+  const quick = since(shoot(r, "6C 6 6C 5", "5"), ST.dash);
   const on = long.filter((q) => q.st === ST.dash);
   const off = quick.findIndex((q) => q.st !== ST.dash);
   const at = (n: number): number => (on[Math.min(on.length - 1, n)]?.x ?? 0) - on[0]!.x;
@@ -177,18 +174,18 @@ function climbing(r: number): [number, number][][] {
   const mine = POISE.map((id) => knobOf(id).get(r));
   const out = MARKS.map((q) => {
     for (const id of POISE) knobOf(id).set(q[id], r);
-    return high(cut(shoot(r, "5C*400", "5"), ST.rise));
+    return high(since(shoot(r, "5C*400", "5"), ST.rise));
   });
   POISE.forEach((id, i) => knobOf(id).set(mine[i], r));
   return out;
 }
 
 function jump(r: number, now: Values): Study {
-  const long = cut(shoot(r, "5C*400", "5"), ST.rise);
-  const short = cut(shoot(r, `5C*${TAP}`, "5"), ST.rise);
+  const long = since(shoot(r, "5C*400", "5"), ST.rise);
+  const short = since(shoot(r, `5C*${TAP}`, "5"), ST.rise);
   const [touch, dropped] = [shoot(r, "5C", "5"), shoot(r, DASH, "5", { before: "5C*110 5*2" })];
   const loose = until(dropped, ST.dashEnd);
-  const [far, flat] = [cut(shoot(r, `${DASH} 5C*20`, "5"), ST.rise), cut(shoot(r, `${DASH} 6C*20`, "6"), ST.rise)];
+  const [far, flat] = [since(shoot(r, `${DASH} 5C*20`, "5"), ST.rise), since(shoot(r, `${DASH} 6C*20`, "6"), ST.rise)];
   const peak = (f: readonly Still[]): number => Math.max(...f.map((q) => q.y));
   const apex = until(long, ST.fall);
   const down = until(long, ST.land);

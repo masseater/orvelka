@@ -12,18 +12,20 @@ import { createRig } from "../view/rig.ts";
 import { type Mount, sign } from "../view/letters.ts";
 import { LOOKS } from "../view/stagebuild.ts";
 import { screen } from "./album.ts";
+import { lists, numbers } from "./query.ts";
 
 export async function stage(q: URLSearchParams): Promise<void> {
+  const [num, listed] = [numbers(q), lists(q)];
   const renderer = await screen(q);
   document.body.append(renderer.domElement);
-  const s = STAGES[Number(q.get("s") ?? 0)]!;
+  const s = STAGES[num("s", 0)]!;
   const t0 = performance.now();
   const arena = createArena(renderer, s);
   await finishDraws(renderer);
   const t1 = performance.now();
-  const cam = new PerspectiveCamera(Number(q.get("fov") ?? 52), innerWidth / innerHeight, 0.5, 6000);
-  const from = (q.get("from") ?? "0,22,120").split(",").map(Number);
-  const to = (q.get("to") ?? "0,8,0").split(",").map(Number);
+  const cam = new PerspectiveCamera(num("fov", 52), innerWidth / innerHeight, 0.5, 6000);
+  const from = listed("from", "0,22,120");
+  const to = listed("to", "0,8,0");
   cam.position.set(from[0]!, from[1]!, from[2]!);
   cam.lookAt(new Vector3(to[0], to[1], to[2]));
   const { w } = rig([0, 1, 1, 0], { dist: 70 });

@@ -1,21 +1,15 @@
 import { Vector3 } from "three/webgpu";
 import { close, parse, rig } from "../../tests/drive.ts";
-import { crew } from "../app/foundry.ts";
-import { refine } from "../mech/index.ts";
-import { stock } from "../mech/munition.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { STAGES } from "../sim/stage.ts";
 import type { Fighter } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
-import { type BurstId, CARDS, MACHINES, derived } from "../tuning.ts";
+import { type BurstId, CARDS, derived } from "../tuning.ts";
 import { Hud } from "../ui/hud.ts";
-import { loadTypeface } from "../ui/typeface.ts";
-import { BattleView } from "../view/battle.ts";
 import type { Follow } from "../view/camera.ts";
-import type { Quality } from "../view/pipeline.ts";
-import { plumes } from "../view/plume.ts";
-import { Album, screen } from "./album.ts";
+import { Album, battleView, loadBattle, screen } from "./album.ts";
 import { drain, during, open, strike } from "./pick.ts";
+import { numbers, seats } from "./query.ts";
 
 const ROOM = 36;
 
@@ -41,9 +35,9 @@ export function beside(follow: Follow, [a, b]: readonly [Fighter, Fighter], lift
 }
 
 export async function reel(q: URLSearchParams): Promise<void> {
-  const num = (k: string, v: number): number => Number(q.get(k) ?? v);
+  const num = numbers(q);
   const card = q.get("card") ? CARDS.get(q.get("card")!)! : null;
-  const list = (q.get("p") ?? (card ? `${card.machine},-,${card.machine ? 0 : 6},-` : "0,-,1,-")).split(",").map((v) => (v === "-" ? null : Number(v)));
+  const list = seats(q.get("p") ?? (card ? `${card.machine},-,${card.machine ? 0 : 6},-` : "0,-,1,-"));
   const [cw, ch, cols] = [num("cw", 640), num("ch", 360), num("cols", 4)];
   const from = num("from", 0);
   const every = num("every", 5);
@@ -59,8 +53,8 @@ export async function reel(q: URLSearchParams): Promise<void> {
     f.hp = Number((q.get("hp") ?? "").split(",")[f.slot] || f.hp);
     if (q.has("dry")) drain(f);
   }
-  await Promise.all([loadTypeface(), stock(), plumes(renderer), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
-  const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);
+  await loadBattle(renderer, w);
+  const view = battleView(renderer, q, w);
   const album = new Album(renderer, cw, ch, cols, Math.ceil(count / cols));
   const hud = new Hud(album.layer, 0, 0);
   const over = q.has("bare") ? undefined : () => hud.draw(w, view);

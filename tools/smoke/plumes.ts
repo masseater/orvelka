@@ -56,25 +56,30 @@ function modes(cell: number, count: number, rnd: () => number): Mode[] {
   });
 }
 
+function embers({ n, heat }: Fluid, each: (o: number, x: number, y: number, z: number) => void): void {
+  let o = 0;
+  for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, o++) if (heat[o]! >= 0.04) each(o, x, y, z);
+}
+
+const wave = ({ k, p }: Mode, x: number, y: number, z: number): number => Math.cos(k[0] * x + k[1] * y + k[2] * z + p);
+
 export function stir(f: Fluid, cell: number, power: number, rnd: () => number): void {
-  const { n, u, v, w, heat } = f;
+  const { u, v, w, heat } = f;
   const list = modes(cell, 18, rnd);
   const amp = (power * 2.4) / Math.sqrt(list.length);
-  let o = 0;
-  for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, o++) {
+  embers(f, (o, x, y, z) => {
     const h = Math.min(1, heat[o]!);
-    if (h < 0.04) continue;
     let [a, b, c] = [0, 0, 0];
-    for (const { k, d, p } of list) {
-      const s = Math.cos(k[0] * x + k[1] * y + k[2] * z + p);
-      a += d[0] * s;
-      b += d[1] * s;
-      c += d[2] * s;
+    for (const m of list) {
+      const s = wave(m, x, y, z);
+      a += m.d[0] * s;
+      b += m.d[1] * s;
+      c += m.d[2] * s;
     }
     u[o]! += amp * h * a;
     v[o]! += amp * h * b;
     w[o]! += amp * h * c;
-  }
+  });
 }
 
 export const DOMAIN = 96;
@@ -95,17 +100,13 @@ const cloud = (f: Fluid, rnd: () => number, count: number, near: number, spread:
 };
 
 function burn(f: Fluid, rnd: () => number, cell: number, act: (o: number, h: number, g: number) => void): void {
-  const { n } = f;
-  const list = modes((cell * n) / DOMAIN, 12, rnd);
+  const list = modes((cell * f.n) / DOMAIN, 12, rnd);
   const amp = 1 / Math.sqrt(list.length);
-  let o = 0;
-  for (let z = 0; z < n; z++) for (let y = 0; y < n; y++) for (let x = 0; x < n; x++, o++) {
-    const h = f.heat[o]!;
-    if (h < 0.04) continue;
+  embers(f, (o, x, y, z) => {
     let g = 0;
-    for (const { k, p } of list) g += Math.cos(k[0] * x + k[1] * y + k[2] * z + p);
-    act(o, h, g * amp);
-  }
+    for (const m of list) g += wave(m, x, y, z);
+    act(o, f.heat[o]!, g * amp);
+  });
 }
 
 export const PLUMES: Record<string, Plume> = {

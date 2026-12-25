@@ -1,5 +1,5 @@
 import { ST } from "../../src/sim/state.ts";
-import { DASH, type Still, film, slip } from "./measure.ts";
+import { DASH, film, left, since, slip } from "./measure.ts";
 
 export interface Gait {
   start: number;
@@ -17,8 +17,6 @@ export interface Gait {
 const FAR = 300;
 const SECOND = 60;
 const TALL = 160;
-const since = (f: readonly Still[], st: number): Still[] => f.slice(Math.max(0, f.findIndex((q) => q.st === st)));
-const left = (f: readonly Still[], st: number): number => f.findIndex((q, i) => i > 0 && f[i - 1]!.st === st && q.st !== st);
 
 export function gaitOf(machine: number, mode = 0): Gait {
   const scene = { mode };

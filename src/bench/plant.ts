@@ -1,32 +1,26 @@
-import { crew } from "../app/foundry.ts";
-import { refine } from "../mech/index.ts";
-import { stock } from "../mech/munition.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { goalAt, launch } from "../sim/shots.ts";
 import { groundAt } from "../sim/stage.ts";
 import { type SimEvent, bySlot, emit } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
-import { type ActionDef, CARDS, MACHINES, isMelee } from "../tuning.ts";
-import { BattleView } from "../view/battle.ts";
-import type { Quality } from "../view/pipeline.ts";
-import { plumes } from "../view/plume.ts";
-import { Album, field, screen } from "./album.ts";
+import { type ActionDef, CARDS, isMelee } from "../tuning.ts";
+import { Album, battleView, field, loadBattle, screen } from "./album.ts";
+import { lists, numbers } from "./query.ts";
 
 const WARM = 30;
 
 export async function plant(q: URLSearchParams): Promise<void> {
-  const num = (k: string, v: number): number => Number(q.get(k) ?? v);
-  const pair = (k: string, v: string): number[] => (q.get(k) ?? v).split(",").map(Number);
+  const [num, pair] = [numbers(q), lists(q)];
   const items = (q.get("cards") ?? "").split(",");
   const ages = pair("rel", "4,14,60,200");
   const [near, far] = [pair("near", "34,-14"), pair("far", "56,14")];
   const [cw, ch] = [num("cw", 640), num("ch", 360)];
   const list = [num("m", 6), null, num("foe", 4), null];
   const renderer = await screen(q, cw, ch, 1);
-  await Promise.all([stock(), plumes(renderer), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const make = () => field(q, list, num("dist", 100));
   const w = make();
-  const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);
+  await loadBattle(renderer, w);
+  const view = battleView(renderer, q, w);
   const album = new Album(renderer, cw, ch, ages.length, items.length);
   for (const [row, item] of items.entries()) {
     const c = CARDS.get(item);

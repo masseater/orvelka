@@ -1,28 +1,23 @@
 import { Vector3 } from "three/webgpu";
 import { close, parse } from "../../tests/drive.ts";
-import { crew } from "../app/foundry.ts";
-import { refine } from "../mech/index.ts";
-import { stock } from "../mech/munition.ts";
 import { NEUTRAL } from "../sim/input.ts";
 import { type World, bySlot } from "../sim/state.ts";
 import { stepWorld } from "../sim/world.ts";
 import { type BurstId, CARDS, MACHINES, derived, isMelee } from "../tuning.ts";
-import { BattleView } from "../view/battle.ts";
-import type { Quality } from "../view/pipeline.ts";
-import { plumes } from "../view/plume.ts";
-import { Album, field, screen } from "./album.ts";
+import { Album, battleView, field, loadBattle, screen } from "./album.ts";
 import { during, open } from "./pick.ts";
+import { lists, numbers } from "./query.ts";
 
 const WARM = 14;
 const HEART = 10;
 
 export async function arms(q: URLSearchParams): Promise<void> {
-  const num = (k: string, v: number): number => Number(q.get(k) ?? v);
+  const num = numbers(q);
   const machine = num("m", 0);
   const id = MACHINES[machine]!.id;
   const keys = (q.get("cards") ?? "").split(",").filter(Boolean);
   const cards = keys.length ? keys.map((k) => CARDS.get(k.includes(".") && CARDS.has(k) ? k : `${id}.${k}`)!) : [...CARDS.values()].filter((c) => c.machine === machine && c.id === c.base);
-  const rel = (q.get("rel") ?? "-6,1,4,8,14,24").split(",").map(Number);
+  const rel = lists(q)("rel", "-6,1,4,8,14,24");
   const [cw, ch, rows, zoom] = [num("cw", 480), num("ch", 270), num("rows", 0), num("zoom", 1)];
   const list = [machine, null, num("foe", machine ? 0 : 6), null];
   const reply = parse(q.get("reply") ?? "5*1");
@@ -35,9 +30,9 @@ export async function arms(q: URLSearchParams): Promise<void> {
     for (const f of made.fighters) f.ex = 0;
     return made;
   };
-  await Promise.all([stock(), plumes(renderer), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const w = make(false);
-  const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "low") as Quality);
+  await loadBattle(renderer, w);
+  const view = battleView(renderer, q, w, { quality: "low" });
   const shown = rows || cards.length;
   const album = new Album(renderer, cw, ch, rel.length, shown);
   const onFoe = (): [number, number] => {
