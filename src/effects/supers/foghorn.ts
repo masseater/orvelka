@@ -21,15 +21,15 @@ const LENSES = 9;
 const BARREL: V = [-0.14, 0.31, 0.94];
 const AIMED = 0.55;
 const PETALS = 8;
-const BELL = { throat: 1.35, mouth: 4.9, long: 5.6, thick: 0.2, rows: 9, across: 4 };
+const BELL = { throat: 1.35, mouth: 4.7, long: 5.6, thick: 0.2, across: 4, lap: 0.09 };
 const TURN = { bud: -0.5, open: 0.06, out: 3, bloom: 8, stow: 118, gone: 16 };
 const SPRING = { pull: 0.16, drag: 0.74, shot: 0.12, giant: 0.5 };
 const BREATH = [
   { from: 5, to: 31 },
   { from: 77, to: 91 },
 ] as const;
-const FOG = { many: 36, life: 128, near: 10, far: 92 };
-const RING = { swell: 1.12, deep: 0.5, trail: 3, giant: 1.35 };
+const DRAW = { lines: 22, wide: 19, deep: 15, pace: 0.055, long: 0.42, twist: 2.1 };
+const RING = { swell: 1.14, deep: 0.5, trail: 5, giant: 1.35 };
 const FURROW = { life: 24, most: 26 };
 const CURL: Curl = {
   ahead: [0.2, 0.75, 1.3],
@@ -42,19 +42,18 @@ const COAL: V = lin(0x262d33);
 const AMBER: V = lin(0xe5a71a);
 const LAMP: V = [4.2, 1.9, 0.5];
 const FROST: V = [2.6, 2.5, 2.35];
-
-interface Peal {
-  r: Round;
-  spec: ShotSpec;
-  giant: boolean;
-}
-
-interface Fog {
-  at: Vector3;
-  tow: Vector3;
-  age: number;
-  life: number;
-}
+const FLARE = [
+  { u: 0, within: COAL, without: PLATE },
+  { u: 0.24, within: COAL, without: PLATE },
+  { u: 0.46, within: AMBER, without: PLATE },
+  { u: 0.5, within: COAL, without: PLATE },
+  { u: 0.64, within: COAL, without: COAL },
+  { u: 0.72, within: AMBER, without: PLATE },
+  { u: 0.755, within: COAL, without: PLATE },
+  { u: 0.86, within: COAL, without: PLATE },
+  { u: 0.95, within: AMBER, without: AMBER },
+  { u: 1, within: AMBER, without: AMBER },
+];
 
 interface Mouth {
   at: Vector3;
@@ -63,71 +62,72 @@ interface Mouth {
 
 const flare = (u: number): number => (BELL.mouth - BELL.throat) * (0.1 * u + 0.9 * u ** 2.7);
 
+const wide = (spec: ShotSpec, age: number, giant: boolean): number =>
+  radiusOf({ spec, age }) * (giant ? RING.giant : RING.swell);
+
 const petal = () => {
-  const half = Math.PI / PETALS - 0.035;
+  const half = Math.PI / PETALS + 0.02;
+  const last = FLARE.length - 1;
   const at = (i: number, j: number, out: number): V => {
-    const u = i / BELL.rows;
-    const a = (j / BELL.across - 0.5) * 2 * half * (1 - 0.1 * u);
+    const u = FLARE[i]!.u;
+    const a = (j / BELL.across - 0.5) * 2 * half;
     const r = BELL.throat + flare(u) + out * BELL.thick;
     return [Math.sin(a) * r, u * BELL.long - out * BELL.thick * u, Math.cos(a) * r - BELL.throat];
   };
-  const skin = (out: number): V[][] =>
-    Array.from({ length: BELL.rows * BELL.across }, (_, n) => {
-      const [i, j] = [Math.floor(n / BELL.across), n % BELL.across];
+  const skin = (i: number, out: number): V[][] =>
+    Array.from({ length: BELL.across }, (_, j) => {
       const face = [at(i, j, out), at(i, j + 1, out), at(i + 1, j + 1, out), at(i + 1, j, out)];
       return out ? face : face.reverse();
     });
-  const { rows, across } = BELL;
   const edge = (p: (out: number) => V, q: (out: number) => V): V[] => [p(0), q(0), q(1), p(1)];
   const rim = [
-    ...Array.from({ length: across }, (_, j) =>
+    ...Array.from({ length: BELL.across }, (_, j) =>
       edge(
-        (o) => at(rows, j, o),
-        (o) => at(rows, j + 1, o),
+        (o) => at(last, j, o),
+        (o) => at(last, j + 1, o),
       ),
     ),
-    ...Array.from({ length: rows }, (_, i) =>
+    ...Array.from({ length: last }, (_, i) => [
       edge(
-        (o) => at(i + 1, across, o),
-        (o) => at(i, across, o),
+        (o) => at(i + 1, BELL.across, o),
+        (o) => at(i, BELL.across, o),
       ),
-    ),
-    ...Array.from({ length: rows }, (_, i) =>
       edge(
         (o) => at(i, 0, o),
         (o) => at(i + 1, 0, o),
       ),
-    ),
+    ]).flat(),
   ];
-  const spine = Array.from({ length: rows - 1 }, (_, i) => {
-    const [p, q] = [at(i, across / 2, 1), at(i + 1, across / 2, 1)];
-    const lift = 0.34 * (1 - i / rows);
-    const wide = 0.24;
+  const spine = Array.from({ length: last - 1 }, (_, i) => {
+    const [p, q] = [at(i, BELL.across / 2, 1), at(i + 1, BELL.across / 2, 1)];
+    const lift = 0.36 * (1 - FLARE[i]!.u);
+    const [l, r] = [-0.24, 0.24];
     return [
       [
-        [-wide, p[1], p[2] + lift],
-        [wide, p[1], p[2] + lift],
-        [wide, q[1], q[2] + lift],
-        [-wide, q[1], q[2] + lift],
+        [l, p[1], p[2] + lift],
+        [r, p[1], p[2] + lift],
+        [r, q[1], q[2] + lift],
+        [l, q[1], q[2] + lift],
       ],
       [
-        [wide, p[1], p[2] - 0.1],
-        [wide, q[1], q[2] - 0.1],
-        [wide, q[1], q[2] + lift],
-        [wide, p[1], p[2] + lift],
+        [r, p[1], p[2] - 0.1],
+        [r, q[1], q[2] - 0.1],
+        [r, q[1], q[2] + lift],
+        [r, p[1], p[2] + lift],
       ],
       [
-        [-wide, q[1], q[2] - 0.1],
-        [-wide, p[1], p[2] - 0.1],
-        [-wide, p[1], p[2] + lift],
-        [-wide, q[1], q[2] + lift],
+        [l, q[1], q[2] - 0.1],
+        [l, p[1], p[2] - 0.1],
+        [l, p[1], p[2] + lift],
+        [l, q[1], q[2] + lift],
       ],
     ] as V[][];
   }).flat();
-  const banded = (y: number): boolean => y > BELL.long * 0.82;
   return joined([
-    solid(skin(1), (_x, y) => (banded(y) ? AMBER : PLATE), [0.36, 0.25, 0, 0.5]),
-    solid(skin(0), (_x, y) => (banded(y) ? AMBER : COAL), [0.3, 0.6, 0, 0.5]),
+    ...FLARE.slice(0, last).flatMap(({ within, without }, i) => [
+      solid(skin(i, 0), () => within, [0.32, 0.5, within === AMBER ? 0.35 : 0, 0.5]),
+      solid(skin(i, 1), () => without, [0.36, 0.25, 0, 0.5]),
+    ]),
     solid(rim, () => AMBER),
     solid(spine, () => COAL, POLISHED),
   ]);
@@ -202,11 +202,9 @@ const shapes = () =>
 
 export class Foghorn extends Showpiece {
   private readonly props: Props<"petal" | "neck" | "plug">;
-  private readonly ripples: Ripples;
-  private readonly cracks: Cracks;
-  private readonly dust: Spouts;
-  private peals: Peal[] = [];
-  private fogs: Fog[] = [];
+  private readonly ripples = new Ripples(LENSES);
+  private readonly cracks = new Cracks(this.kit);
+  private readonly dust = new Spouts(this.kit);
   private run = -1;
   private beat = 0;
   private sway = 0;
@@ -216,11 +214,8 @@ export class Foghorn extends Showpiece {
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    const { kit, group, mirror } = backstage;
+    const { group, mirror } = backstage;
     this.props = new Props(group, shapes());
-    this.ripples = new Ripples(LENSES);
-    this.cracks = new Cracks(kit);
-    this.dust = new Spouts(kit);
     group.add(this.ripples.mesh);
     mirror.asides.push(hidden(this.ripples.mesh));
   }
@@ -234,47 +229,13 @@ export class Foghorn extends Showpiece {
     return { at, axis: axis.lerp(aim, AIMED).normalize() };
   }
 
-  override open(s: Scene): void {
-    const { kit } = this;
-    const { f, foe, w } = s;
+  override open(): void {
     this.run = 0;
     this.sway = TURN.bud;
     this.push = this.was = 0;
-    this.peals = [];
-    this.fogs = [];
-    const ahead = foe ? Math.atan2(foe.x - f.x, foe.z - f.z) : f.yaw;
-    const [fx, fz] = [Math.sin(ahead), Math.cos(ahead)];
-    const reach = foe ? Math.hypot(foe.x - f.x, foe.z - f.z) : FOG.far;
-    const far = clamp(reach + 8, 40, FOG.far);
-    for (let i = 0; i < FOG.many; i++) {
-      const out = mix(FOG.near, far, (i + kit.r(1, 0)) / FOG.many);
-      const side = (i % 2 ? 1 : -1) * kit.r(10 + out * 0.4, 3);
-      const [x, z] = [f.x + fx * out + fz * side, f.z + fz * out - fx * side];
-      const size = kit.r(12, 7);
-      const at = new Vector3(x, groundAt(w.stage, x, z, f.y + 6) + size * kit.r(0.55, 0.3), z);
-      const tow = new Vector3();
-      const life = FOG.life + kit.r(14);
-      kit.clouds.add({
-        at: xyz(at),
-        size,
-        grow: 0.05,
-        life,
-        tint: STEAM,
-        alpha: 0.44,
-        from: kit.r(12, 6),
-        to: 20,
-        lit: kit.lit(w.stage, ...xyz(at)),
-        tilt: 0.4,
-        tow,
-      });
-      this.fogs.push({ at, tow, age: 0, life });
-    }
   }
 
   override fired(s: Scene, r: Round): void {
-    const spec = s.w.shots.find((q) => q.id === r.flight.id)?.spec;
-    if (!spec) return;
-    this.peals.push({ r, spec, giant: r.last });
     this.push += r.last ? SPRING.giant : SPRING.shot;
     this.blare(s, r);
   }
@@ -314,28 +275,6 @@ export class Foghorn extends Showpiece {
       spin: 0,
       hold: 0.3,
     });
-    const [side, up] = this.frame(axis);
-    const n = r.last ? 22 : 9;
-    for (let i = 0; i < n; i++) {
-      const a = ((i + kit.r(0.4)) / n) * TAU;
-      const e = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
-      const out = r.last ? kit.r(2.6, 1.6) : kit.r(1.3, 0.8);
-      const go = r.last ? kit.r(3.4, 2) : kit.r(2.4, 1.6);
-      kit.clouds.add({
-        at: xyz(lip.clone().addScaledVector(e, BELL.mouth)),
-        vel: [e.x * out + axis.x * go, e.y * out + axis.y * go, e.z * out + axis.z * go],
-        size: r.last ? kit.r(4.6, 3) : kit.r(2.4, 1.6),
-        grow: r.last ? 0.3 : 0.16,
-        life: r.last ? kit.r(40, 26) : kit.r(22, 14),
-        tint: STEAM,
-        alpha: 0.5,
-        drag: 0.9,
-        from: kit.r(9, 4),
-        lit: kit.lit(w.stage, ...xyz(lip)),
-        rush: 1.4,
-        tilt: 3,
-      });
-    }
     kit.skirt([f.x, f.y, f.z], r.last ? 44 : 20, {
       stage: w.stage,
       from: 5,
@@ -347,27 +286,47 @@ export class Foghorn extends Showpiece {
     kit.quake(...xyz(at), r.last ? 4.2 : 1.7, f.slot);
     actor.motion.kick("pz", r.last ? -46 : -10);
     actor.motion.kick("chestX", r.last ? -9 : -2.2);
-    if (r.last) this.uproar(s, lip, dir, r.flight.v);
+    if (r.last) this.uproar(s, lip, axis, r.flight);
   }
 
-  private uproar(s: Scene, lip: Vector3, dir: Vector3, v: Vector3): void {
-    const { ripples } = this;
+  private uproar(s: Scene, lip: Vector3, axis: Vector3, { dir, v }: Round["flight"]): void {
+    const { kit, ripples } = this;
     const { stage } = s.w;
     const { f } = s;
-    for (const [wait, r, force] of [
+    for (const [delay, r, force] of [
       [2, 52, 1.2],
       [5, 34, 1],
     ] as const)
       ripples.add({
         at: lip,
         way: v.clone(),
-        dir,
+        dir: dir.clone(),
         r: [4, r],
         wide: [2, 6],
         force,
         life: 24,
-        wait,
+        delay,
       });
+    const [side, up] = this.frame(axis);
+    for (let i = 0; i < 22; i++) {
+      const a = ((i + kit.r(0.4)) / 22) * TAU;
+      const e = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
+      const [out, go] = [kit.r(2.6, 1.6), kit.r(3.4, 2)];
+      kit.clouds.add({
+        at: xyz(lip.clone().addScaledVector(e, BELL.mouth)),
+        vel: [e.x * out + axis.x * go, e.y * out + axis.y * go, e.z * out + axis.z * go],
+        size: kit.r(4.6, 3),
+        grow: 0.3,
+        life: kit.r(40, 26),
+        tint: STEAM,
+        alpha: 0.5,
+        drag: 0.9,
+        from: kit.r(9, 4),
+        lit: kit.lit(stage, ...xyz(lip)),
+        rush: 1.4,
+        tilt: 3,
+      });
+    }
     ripples.add({
       at: new Vector3(f.x, f.y + 0.6, f.z),
       way: new Vector3(),
@@ -434,7 +393,7 @@ export class Foghorn extends Showpiece {
       force: 1.5,
       life: 22,
     });
-    kit.glows.add(GLOW.star, { at: xyz(at), size: 90, color: [6, 5, 3.6], life: 7, hold: 0.5 });
+    kit.glows.add(GLOW.star, { at: xyz(at), size: 62, color: [5, 4.2, 3], life: 6, hold: 0.5 });
     kit.glows.add(GLOW.disc, {
       at: xyz(at),
       normal: xyz(dir),
@@ -445,32 +404,21 @@ export class Foghorn extends Showpiece {
       spin: 0,
       hold: 0.4,
     });
-    kit.lamps.flash([at.x, at.y + 10, at.z], [1, 0.86, 0.62], 9000, 20);
+    kit.lamps.flash([at.x, at.y + 10, at.z], [1, 0.86, 0.62], 3600, 16);
     kit.quake(...xyz(at), 4.4, s.f.slot);
     const floor = groundAt(stage, at.x, at.z, at.y + 4);
     if (at.y - floor > 26) return;
     const ground: V = [at.x, floor, at.z];
     this.cracks.add(stage, ground, 40, 2.1, 110);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * TAU + kit.r(0.2);
-      const [c, e] = [Math.cos(a), Math.sin(a)];
-      const far = 14 + (i % 2) * 7;
-      const [x, z] = [at.x + c * far + dir.x * 8, at.z + e * far + dir.z * 8];
-      this.dust.add(stage, {
-        at: [x, groundAt(stage, x, z, floor + 4), z],
-        r: kit.r(3.6, 2.4),
-        tall: kit.r(32, 17),
-        life: kit.r(52, 38),
-        lean: [c * 0.4 + dir.x * 0.6, e * 0.4 + dir.z * 0.6],
-        dirt: kit.dust,
-        thick: 2,
-      });
-    }
-    kit.skirt(ground, 46, { stage, tall: 8, alpha: 0.85, life: 60 });
-  }
-
-  override spent(_s: Scene, r: Round): void {
-    this.peals = this.peals.filter((q) => q.r !== r);
+    this.dust.crown(stage, ground, (i, c, e) => ({
+      off: [c * (14 + (i % 2) * 7) + dir.x * 8, e * (14 + (i % 2) * 7) + dir.z * 8],
+      r: kit.r(3.6, 2.4),
+      tall: kit.r(24, 11),
+      life: kit.r(50, 36),
+      lean: [c * 0.5 + dir.x * 0.7, e * 0.5 + dir.z * 0.7],
+      thick: 1.6,
+    }));
+    kit.skirt(ground, 42, { stage, tall: 6, alpha: 0.8, life: 56 });
   }
 
   override tick(s: Scene): void {
@@ -491,8 +439,7 @@ export class Foghorn extends Showpiece {
     const breath = now < 0 ? undefined : BREATH.find((q) => now >= q.from && now < q.to);
     if (breath) this.inhale(s, now - breath.from, breath.to - now);
     if (this.run > 94 && this.run < 124 && this.run % 2 === 0) this.vent(s);
-    for (const p of this.peals) this.tear(s, p);
-    this.drift(s, !!breath);
+    for (const r of this.rounds) this.tear(s, r);
   }
 
   private inhale(s: Scene, since: number, left: number): void {
@@ -506,50 +453,37 @@ export class Foghorn extends Showpiece {
         at: lip.clone().addScaledVector(axis, 17),
         way: axis.clone().multiplyScalar(-17 / 12),
         dir: axis.clone(),
-        r: [17, 1.6],
-        wide: [2.2, 0.7],
-        force: 0.9,
+        r: [13, 1.6],
+        wide: [1.8, 0.6],
+        force: 0.7,
         life: 12,
       });
-    for (let i = 0; i < 3; i++) {
-      const a = kit.r(Math.PI);
-      const wide = kit.r(15, 5);
+    for (let i = 0; i < 2; i++) {
+      const a = kit.r(0.3, -Math.PI - 0.3);
+      const wide = kit.r(21, 12);
       const from = lip
         .clone()
-        .addScaledVector(axis, kit.r(24, 9))
+        .addScaledVector(axis, kit.r(7, -5))
         .addScaledVector(side, Math.cos(a) * wide)
         .addScaledVector(up, Math.sin(a) * wide);
       const low = groundAt(stage, from.x, from.z, from.y + 4) + 1;
       from.y = Math.max(from.y, low);
       const life = Math.min(left + 3, Math.round(kit.r(15, 10)));
-      const go = lip.clone().sub(from).divideScalar(life);
-      if (i)
-        kit.glows.add(GLOW.streak, {
-          at: xyz(from),
-          vel: xyz(go),
-          size: 0.17,
-          color: [3.4, 2.9, 2.1],
-          life,
-          drag: 1,
-          stretch: 3.4,
-          hold: 0.8,
-        });
-      else {
-        const size = kit.r(5, 3.2);
-        kit.clouds.add({
-          at: xyz(from),
-          vel: xyz(go),
-          size,
-          grow: (-1.7 * size) / life,
-          life: life + 2,
-          tint: from.y < low + 1 ? kit.soil(xyz(from)) : STEAM,
-          alpha: 0.6,
-          drag: 1,
-          from: kit.r(10, 4),
-          lit: kit.lit(stage, ...xyz(from)),
-          tilt: 3,
-        });
-      }
+      const go = lip.clone().addScaledVector(axis, 3).sub(from).divideScalar(life);
+      const size = kit.r(3.2, 1.9);
+      kit.clouds.add({
+        at: xyz(from),
+        vel: xyz(go),
+        size,
+        grow: (-1.7 * size) / life,
+        life: life + 2,
+        tint: from.y < low + 1 ? kit.soil(xyz(from)) : STEAM,
+        alpha: 0.95,
+        drag: 1,
+        from: kit.r(10, 4),
+        lit: kit.lit(stage, ...xyz(from)),
+        tilt: 3,
+      });
     }
     kit.glows.add(GLOW.orb, {
       at: xyz(at.clone().addScaledVector(axis, 2.4)),
@@ -582,17 +516,17 @@ export class Foghorn extends Showpiece {
     });
   }
 
-  private tear(s: Scene, { r, spec, giant }: Peal): void {
+  private tear(s: Scene, { flight, last: giant }: Round): void {
     const { kit } = this;
     const { stage } = s.w;
-    const { now, off, dir, age } = r.flight;
+    const { now, off, dir, age } = flight;
     if (age > FURROW.life || (!giant && age % 2)) return;
     const at = now.clone().add(off);
     const low = groundAt(stage, at.x, at.z, at.y);
     if (at.y - low > FURROW.most) return;
     const [side, up] = this.frame(dir);
-    const far = this.radius(spec, age, giant) * (giant ? 2.2 : 1.7);
-    for (let i = 0; i < (giant ? 6 : 2); i++) {
+    const far = wide(flight.spec, age, giant) * (giant ? 2.2 : 1.7);
+    for (let i = 0; i < (giant ? 5 : 0); i++) {
       const a = kit.r(Math.PI);
       const e = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a));
       const from = at.clone().addScaledVector(e, far);
@@ -600,9 +534,9 @@ export class Foghorn extends Showpiece {
       kit.clouds.add({
         at: xyz(from),
         vel: [e.x * 0.5 + dir.x * 2.2, e.y * 0.5, e.z * 0.5 + dir.z * 2.2],
-        size: kit.r(3, 1.8) * (giant ? 1.7 : 1),
+        size: kit.r(5, 3),
         grow: 0.18,
-        life: kit.r(22, 14),
+        life: kit.r(20, 12),
         tint: STEAM,
         alpha: 0.4,
         drag: 0.86,
@@ -616,7 +550,7 @@ export class Foghorn extends Showpiece {
       const out = q * far * (giant ? kit.r(1.3, 0.8) : 0.9);
       const [x, z] = [at.x + dir.z * out, at.z - dir.x * out];
       const spot: V = [x, groundAt(stage, x, z, at.y), z];
-      if (giant && age % 2)
+      if (giant && age % 3 === 0)
         this.dust.add(stage, {
           at: spot,
           r: kit.r(3.2, 2),
@@ -630,47 +564,48 @@ export class Foghorn extends Showpiece {
     }
   }
 
-  private radius(spec: ShotSpec, age: number, giant: boolean): number {
-    return radiusOf({ spec, age }) * (giant ? RING.giant : RING.swell);
-  }
-
-  private drift(s: Scene, breathing: boolean): void {
-    const { at: horn } = this.mouth(s);
-    for (const q of this.fogs) {
-      q.age++;
-      q.at.addScaledVector(q.tow, Math.min(1, 2.4 * (1 - q.age / q.life)));
-      q.tow.multiplyScalar(0.93);
-      if (breathing) {
-        const pull = horn.clone().sub(q.at);
-        const far = pull.length();
-        q.tow.addScaledVector(pull, (0.07 / Math.max(far, 6)) * clamp((far - 9) / 12, 0, 1));
-      }
-      for (const { r, giant } of this.peals) {
-        const { now, off, dir, v } = r.flight;
-        const away = q.at.clone().sub(now).sub(off);
-        const along = away.dot(dir);
-        if (along > 0 || along <= -v.length()) continue;
-        away.addScaledVector(dir, -along);
-        const far = away.length();
-        const k = (giant ? 3.4 : 1.25) * Math.exp(-far / 24);
-        q.tow.addScaledVector(away, k / Math.max(far, 1)).addScaledVector(dir, k * 0.8);
-        q.tow.y = Math.max(q.tow.y, 0) + 0.12 * k;
-      }
-    }
-    this.fogs = this.fogs.filter((q) => q.age < q.life);
-  }
-
   override draw(s: Scene, alpha: number, eye: Vector3): void {
-    this.cracks.draw(alpha);
-    this.dust.draw(alpha, eye);
     this.ripples.draw(alpha);
-    for (const p of this.peals) {
-      this.ring(s, p, alpha);
-      this.furrow(s.w.stage, p, alpha);
+    this.dust.draw(alpha, eye);
+    this.cracks.draw(alpha);
+    for (const r of this.rounds) {
+      this.ring(s, r, alpha);
+      this.furrow(s.w.stage, r, alpha);
     }
+    const now = this.since(s) + alpha - 1;
+    const breath = BREATH.find((q) => now > q.from && now < q.to + 2);
+    if (breath) this.gulp(s, now - breath.from, breath.to + 2 - now);
     this.props.begin();
     if (this.run >= 0) this.bell(s, this.run + alpha - 1, mix(this.was, this.sway, alpha));
     this.props.end();
+  }
+
+  private gulp(s: Scene, t: number, left: number): void {
+    const { kit } = this;
+    const { at, axis } = this.mouth(s);
+    const [side, up] = this.frame(axis);
+    const seen = Math.min(1, t / 6, left / 4);
+    for (let i = 0; i < DRAW.lines; i++) {
+      const turn = i * 2.399;
+      const head = (t * DRAW.pace * (1 + 0.3 * Math.sin(i * 5.1)) + i * 0.618) % 1;
+      const line = Array.from({ length: 9 }, (_, n) => {
+        const u = clamp(head - (n / 8) * DRAW.long, 0, 1);
+        const far = DRAW.wide * (1 - u) ** 1.4 * (1 + 0.25 * Math.sin(i * 3.7)) + 1.2;
+        const a = turn + u * u * DRAW.twist;
+        const p = at
+          .clone()
+          .addScaledVector(axis, 1 + DRAW.deep * Math.sin(u * Math.PI) ** 0.8 * (1 - 0.5 * u))
+          .addScaledVector(side, Math.cos(a) * far)
+          .addScaledVector(up, Math.sin(a) * far);
+        return p.setY(Math.max(p.y, groundAt(s.w.stage, p.x, p.z, p.y + 4) + 0.6));
+      });
+      kit.trails.add(
+        line,
+        (u) => 0.3 * Math.sin(Math.min(1, u * 1.15) * Math.PI) + 0.04,
+        FROST,
+        (u) => 0.75 * seen * Math.sin(head * Math.PI) * Math.sin(u * Math.PI),
+      );
+    }
   }
 
   private bell(s: Scene, t: number, turn: number): void {
@@ -688,17 +623,17 @@ export class Foghorn extends Showpiece {
       const [c, k] = [Math.cos(turn), Math.sin(turn)];
       const along = axis.clone().multiplyScalar(c).addScaledVector(e, k);
       const out = e.clone().multiplyScalar(c).addScaledVector(axis, -k);
-      const hinge = at.clone().addScaledVector(e, BELL.throat * size);
+      const hinge = at.clone().addScaledVector(e, (BELL.throat + (i % 2) * BELL.lap) * size);
       props.put("petal", hinge, poised(along, out), size);
     }
   }
 
-  private ring(s: Scene, { r, spec, giant }: Peal, alpha: number): void {
+  private ring(s: Scene, { flight, last: giant }: Round, alpha: number): void {
     const { kit } = this;
-    const { prev, now, off, dir, age, id } = r.flight;
+    const { prev, now, off, dir, age, id, spec } = flight;
     const t = age + alpha - 1;
     const at = new Vector3().lerpVectors(prev, now, alpha).add(off);
-    const far = this.radius(spec, t, giant) * ease(Math.min(1, 0.4 + t / 4));
+    const far = wide(spec, t, giant) * ease(Math.min(1, 0.4 + t / 4));
     const seen = Math.min(1, (spec.life - t) / 10);
     if (seen <= 0) return;
     const [side, up] = this.frame(dir);
@@ -724,23 +659,25 @@ export class Foghorn extends Showpiece {
       );
     hoop(far * 0.66, far * 1.04, far * RING.deep, kit.sides.tone(s.f.team, 1.9, 0.12), 0.9 * seen);
     for (let i = 1; i <= RING.trail; i++) {
-      const back = at.clone().addScaledVector(dir, -i * (2.2 + far * 0.34));
+      const behind = i * (1.7 + far * 0.24);
+      if (behind > t * flight.v.length()) break;
+      const back = at.clone().addScaledVector(dir, -behind);
       kit.loop(
         xyz(back),
         xyz(side),
         xyz(up),
-        far * (1 - 0.15 * i),
-        (0.3 + far * 0.05) * (1 - 0.2 * i),
-        kit.sides.tone(s.f.team, 1.7, 0.15),
-        0.85 * seen * (1 - 0.24 * i),
+        far * (1 - 0.13 * i),
+        (0.46 + far * 0.07) * (1 - 0.14 * i),
+        kit.sides.tone(s.f.team, 1.9, 0.12),
+        0.95 * seen * (1 - 0.16 * i),
       );
     }
     if (giant) hoop(far * 1.8, far * 2.25, far * 0.7, FROST, 0.5 * seen);
   }
 
-  private furrow(stage: Stage, { r, giant }: Peal, alpha: number): void {
+  private furrow(stage: Stage, { flight, last: giant }: Round, alpha: number): void {
     const { kit } = this;
-    const { prev, now, off, dir, age, id } = r.flight;
+    const { prev, now, off, dir, age, id } = flight;
     const t = age + alpha - 1;
     const left = 1 - t / FURROW.life;
     const at = new Vector3().lerpVectors(prev, now, alpha).add(off);
@@ -783,8 +720,6 @@ export class Foghorn extends Showpiece {
   }
 
   override clear(): void {
-    this.peals = [];
-    this.fogs = [];
     this.ripples.clear();
     this.cracks.clear();
     this.dust.clear();

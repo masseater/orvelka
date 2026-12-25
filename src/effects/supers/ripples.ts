@@ -23,14 +23,15 @@ import {
 } from "three/tsl";
 import { FrontSide, type Mesh, type Vector3 } from "three/webgpu";
 import { ease, mix } from "#/motion/index.ts";
-import { Batch, f1, f2, f3, power, type F1, type F3, type F4 } from "#/render/index.ts";
+import { Batch, elapse, f1, f2, f3, power, type F1, type F3, type F4 } from "#/render/index.ts";
 
 const AROUND = 72;
 const TUBE = 12;
 const CROWD = 28;
-const BEND = 1.5;
-const SPLIT = 0.14;
-const SHEEN = 0.16;
+const BEND = 0.8;
+const MOST = 0.075;
+const SPLIT = 0.035;
+const SHEEN = 0.14;
 const CLOSE = 3;
 
 function tube(): { position: number[]; index: number[] } {
@@ -59,13 +60,13 @@ export interface Ripple {
   wide: Span;
   force: number;
   life: number;
-  wait?: number;
+  delay?: number;
 }
 
 export class Ripples {
   readonly mesh: Mesh;
   private readonly batch: Batch;
-  private list: (Ripple & { age: number })[] = [];
+  private readonly list: (Required<Ripple> & { age: number })[] = [];
 
   constructor(order: number) {
     const { position, index } = tube();
@@ -91,14 +92,11 @@ export class Ripples {
         dot(face, axis(1)).mul(lens.element(1).y).negate(),
       ),
     );
-    const bend = f2(
-      lean
-        .mul(facing)
-        .mul(force)
-        .mul(varying(B.w, "vRippleWide"))
-        .mul(BEND)
-        .div(max(positionView.z.negate(), CLOSE)),
+    const reach = min(
+      varying(B.w, "vRippleWide").mul(BEND).div(max(positionView.z.negate(), CLOSE)),
+      MOST,
     );
+    const bend = f2(lean.mul(facing).mul(force).mul(reach));
     const seen = viewportTexture();
     const look = (k: number): F3 =>
       f3(seen.sample(clamp(screenUV.add(bend.mul(k)), 0.001, 0.999)).rgb);
@@ -119,18 +117,18 @@ export class Ripples {
   }
 
   add(o: Ripple): void {
-    this.list.push({ ...o, at: o.at.clone(), age: -(o.wait ?? 0) });
+    this.list.push({ delay: 0, ...o, at: o.at.clone(), age: 0 });
   }
 
   tick(): void {
-    this.list = this.list.filter((q) => ++q.age < q.life);
+    elapse(this.list, () => {});
   }
 
   draw(alpha: number): void {
     this.batch.begin();
     for (const { at, way, dir, r, wide, force, life, age } of this.list) {
+      if (!age) continue;
       const t = age + alpha - 1;
-      if (t < 0) continue;
       const u = t / life;
       const far = 1 - (1 - u) ** 1.7;
       this.batch.put(
@@ -143,6 +141,6 @@ export class Ripples {
   }
 
   clear(): void {
-    this.list = [];
+    this.list.length = 0;
   }
 }

@@ -15,22 +15,22 @@ export const foghorn: MachineCues = {
   boards: {
     super: ({ start }) => ({
       cuts: [
-        stance({ turn: [150, 168], far: [32, 24], high: [3, 5], look: [11, 13], fov: [48, 46] }),
+        stance({ turn: [150, 166], far: [46, 38], high: [3, 5], look: [11, 13], fov: [36, 33] }),
         under(start - 3, {
-          turn: [152, 140],
-          far: [33, 28],
+          turn: [130, 118],
+          far: [38, 35],
           high: [3, 4],
-          look: [11, 12],
-          fov: [58, 56],
-          aside: [-6, -8],
+          look: [12, 13],
+          fov: [52, 50],
+          aside: [-13, -16],
         }),
         under(77, {
-          turn: [164, 171],
-          far: [30, 21],
+          turn: [163, 171],
+          far: [44, 32],
           high: [6, 9],
           look: [13, 15],
-          fov: [48, 42],
-          aside: [2, 3],
+          fov: [36, 30],
+          aside: [1, 3],
         }),
         beyond(lands(92, 5.6, -10), {
           turn: [150, 160],
