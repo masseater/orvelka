@@ -320,20 +320,23 @@ const DETAIL = {
 };
 const DRUM = {
   toppled: { wide: 1.08, waist: 0.18, upper: 0.66, lower: 0.66 },
-  lying: { wide: 1.13, waist: 0.17, upper: 0.5, lower: 0.92 },
+  lying: { wide: 1.17, waist: 0.36, upper: 0.5, lower: 0.92 },
 };
 const PLATE: readonly V2[] = [
-  [0.4, 0.05],
-  [0.44, 0.016],
-  [0.64, 0.044],
-  [0.86, 0.034],
-  [0.9, -0.012],
+  [0.28, 0.1],
+  [0.54, 0.08],
+  [0.76, 0.045],
+  [0.88, 0.01],
+  [0.93, -0.012],
 ];
 const CHIP = Math.SQRT1_2;
 const BROKEN = 0.75;
 const WHOLE = 0.8;
 const INTACT: Fate = { spine: 1, wings: [1, 1] };
-const BACKBONE: Record<number, Fate> = {
+const FATES: Record<number, Fate> = {
+  [-92]: { spine: 1, wings: [1, 1], lean: [0.02, 0, -0.035], bites: [[0, 3.5, 0.34]] },
+  [92]: { spine: 0.6, wings: [0.35, 1], lean: [-0.015, 0, 0.025], bites: [[1, -0.5, 0.36]] },
+  [-28]: { spine: 1, wings: [1, 0.5], lean: [0.02, 0, 0.06], bites: [[0, 5.4, 0.28]] },
   [-108]: { spine: 1, wings: [1, 0.3], lean: [0.015, -0.04, 0.035], bites: [[1, 3.4, 0.32]] },
   [-143]: {
     spine: 0.4,
@@ -344,7 +347,7 @@ const BACKBONE: Record<number, Fate> = {
       [1, 3.6, 0.3],
     ],
   },
-  [-175]: { toppled: true, spine: 0.25, wings: [0.5, 0], bites: [[1, 5.2, 0.2]] },
+  [-175]: { spine: 0.85, wings: [0.5, 0], lean: [0.03, 0.05, 0.04], bites: [[1, 5.2, 0.2]] },
   [-204]: {
     spine: 0,
     wings: [0, 0.35],
@@ -354,16 +357,6 @@ const BACKBONE: Record<number, Fate> = {
       [1, -0.2, 0.3],
     ],
   },
-};
-const fateOf = (x: number, z: number, h: number): Fate => {
-  if (z === 0) return BACKBONE[x] ?? INTACT;
-  const own = Math.abs(Math.sin(x * 3.7 + z * 1.3));
-  return {
-    toppled: h < 19,
-    spine: 0.55,
-    wings: [own < 0.38 ? 0.3 : 1, own > 0.62 ? 0.3 : 1],
-    bites: [[1, own * 6.28, 0.26]],
-  };
 };
 
 function drum({ hx, hz, h, worn, own, fate }: Joint): Poly {
@@ -383,14 +376,14 @@ function drum({ hx, hz, h, worn, own, fate }: Joint): Poly {
     }, at);
   const body = (t: number, scale: number, sunk: number): V3[] => {
     const pinch = Math.sin(t * Math.PI) ** 1.4;
-    const lip = 0.05 * (lump(t, 0.045, 0.045) + lump(t, 0.955, 0.045)) - (t % 1 ? 0 : 0.045);
+    const lip = 0.07 * (lump(t, 0.045, 0.06) + lump(t, 0.955, 0.06)) - (t % 1 ? 0 : 0.06);
     return around(sides, (c, s, i) => {
       const upper = worn && s > 0;
       const bent = s > 0 ? over : under;
       const rough = 1 + 0.012 * Math.sin(i * 1.05 + t * 7 + own * 9);
       const [u, v] = [blunt(c, bent), blunt(s, bent)];
-      const across = wide + lip - waist * pinch * (upper ? lerp(1, 0.6, s) : 1);
-      const tall = (upper ? 1.035 : 1) + lip - waist * pinch * (upper ? 0.22 : 0.9);
+      const across = wide + lip - waist * pinch * (upper ? lerp(1, 0.36, s ** 0.6) : 1);
+      const tall = (upper ? 1.035 : 1) + lip - waist * pinch * (upper ? 0.1 : 0.6);
       const canal = upper
         ? ease(0.6, 0.95, s) * (0.1 * lump(c, 0, 0.17) - 0.07 * lump(Math.abs(c), 0.36, 0.1))
         : 0;
@@ -501,7 +494,7 @@ export function vertebra(
   hx: number,
   hz: number,
   h: number,
-  fate = fateOf(at[0], at[2], h),
+  fate = FATES[at[0]] ?? INTACT,
 ): void {
   const own = Math.abs(Math.sin(at[0] * 3.7 + at[2] * 1.3));
   const { toppled, afar, lean = [0, 0, 0] } = fate;
@@ -614,7 +607,6 @@ const vertebraWeave =
   (mid) => {
     const [mx, my, mz] = within(s, mid);
     const { hx, hz, y1: h } = s;
-    const { toppled } = fateOf(s.x, s.z, h);
     const radial = (u: number, v: number, wide: number): Fibre => {
       const far = Math.hypot(u, v) || 1;
       const k = (wide * SPREAD) / far;
@@ -637,27 +629,6 @@ const vertebraWeave =
           bared: lerp(0.2, 0.9, ease(1.2, 1.75, out / hx)),
         };
       };
-    if (toppled)
-      return mz < -hz
-        ? (at) => {
-            const [x, y, z] = within(s, at);
-            const out = hz - z;
-            return {
-              lie: "lying",
-              off: [x, y],
-              along: out,
-              bared: lerp(0.2, 0.9, ease(2.4, 3.2, out / hz)),
-            };
-          }
-        : ([x, y, z], [, up]) =>
-            up > 0.5 && y > h * 0.85
-              ? radial(x - s.x, z - s.z, Math.min(hx, hz))
-              : {
-                  lie: "upright",
-                  off: [x - s.x, z - s.z],
-                  along: y,
-                  bared: rim((2 * y) / h - 1),
-                };
     if (mz < -hz || my > h)
       return ([x, y, z]) => ({
         lie: "upright",
