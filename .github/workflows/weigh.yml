@@ -34,14 +34,11 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: node_modules/.bin/vp build --minify false && mv dist now
-      - run: perl -e 'alarm shift; exec @ARGV' 840 node bin/weigh/glass.ts now out
-        env:
-          CHANNEL: chrome
       - run: |
           git fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$WAS"
           mkdir was && git archive FETCH_HEAD | tar -x -C was
           (cd was && npx --yes "$(node -p 'require("./package.json").packageManager')" install --frozen-lockfile && node_modules/.bin/vp build --minify false)
-          perl -e 'alarm shift; exec @ARGV' 840 node bin/weigh/glass.ts was/dist out
+      - run: perl -e 'alarm shift; exec @ARGV' 1200 node bin/weigh/duel.ts now was/dist out
         env:
           CHANNEL: chrome
       - if: github.event_name == 'workflow_dispatch'
