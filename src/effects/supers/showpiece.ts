@@ -16,6 +16,7 @@ export interface Round {
   readonly n: number;
   readonly last: boolean;
   readonly look: string;
+  readonly from: Vector3;
   readonly flight: Flight;
 }
 

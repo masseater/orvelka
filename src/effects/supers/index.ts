@@ -1,10 +1,12 @@
-import type { Vector3 } from "three/webgpu";
+import { Vector3 } from "three/webgpu";
 import type { Actor } from "#/motion/index.ts";
 import { bySlot, type SimEvent, type World } from "#/sim/index.ts";
+import { Capstan } from "./capstan.ts";
 import { Fender } from "./fender.ts";
 import type { Backstage, Round, Scene, Showpiece } from "./showpiece.ts";
 
 const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiece>> = {
+  capstan: Capstan,
   fender: Fender,
 };
 
@@ -66,7 +68,13 @@ export class Supers {
     const s = this.scene(w, actors, act.slot);
     const spawns = (s.f.action?.id === piece.tag && s.f.action.spawns) || [];
     const n = spawns.some((q) => q.shot === shot.spec) ? act.sent++ : -1;
-    const round = { n, last: n === spawns.length - 1, look: shot.spec.look, flight };
+    const round = {
+      n,
+      last: n === spawns.length - 1,
+      look: shot.spec.look,
+      from: new Vector3(e.x, e.y, e.z).add(flight.off),
+      flight,
+    };
     act.rounds.push(round);
     piece.fired(s, round);
   }

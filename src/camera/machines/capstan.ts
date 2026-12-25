@@ -1,4 +1,5 @@
-import { finish, reveal, snipe, wide } from "#/camera/cue-kit.ts";
+import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
+import { finish, snipe, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const capstan: MachineCues = {
@@ -7,7 +8,16 @@ export const capstan: MachineCues = {
     "sub.back": wide({ dolly: 1.12 }),
     spmelee: wide({ dolly: 1.1 }),
     cs: snipe(),
-    super: reveal({ orbit: 18 }),
+  },
+  boards: {
+    super: ({ start }) => ({
+      cuts: [
+        stance({ far: [24, 21] }),
+        under(start - 6, { turn: [132, 116], far: [31, 26], high: [3, 4], aside: [-7, -9] }),
+        beyond(lands(93, 11.5, -10), { turn: [160, 168], far: [44, 36], high: [5, 3] }),
+      ],
+      back: lands(93, 11.5, 17),
+    }),
   },
   bouts: {
     f: { last: finish({ orbit: 48, dolly: 0.82 }) },

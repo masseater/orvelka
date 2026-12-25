@@ -12,7 +12,9 @@ const PARTS = [
   ["aSurf", 4],
   ["aLook", 4],
 ] as const;
-const PLAIN = { aSurf: [0.55, 0, 0, 0.5], aLook: [1, 0, 0, 0] } as const;
+type Finish = readonly [rough: number, metal: number, glow: number, tone: number];
+const MATTE: Finish = [0.55, 0, 0, 0.5];
+export const POLISHED: Finish = [0.34, 0.85, 0, 0.5];
 
 const loose = (g: BufferGeometry): BufferGeometry => (g.index ? g.toNonIndexed() : g.clone());
 
@@ -60,7 +62,11 @@ export function repaint(g: BufferGeometry, tint: Tint): BufferGeometry {
   return out;
 }
 
-export function solid(faces: readonly (readonly V[])[], paint: (...mid: V) => V): BufferGeometry {
+export function solid(
+  faces: readonly (readonly V[])[],
+  paint: (...mid: V) => V,
+  finish = MATTE,
+): BufferGeometry {
   const rows: Record<string, number[]> = Object.fromEntries(PARTS.map(([name]) => [name, []]));
   const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
   for (const face of faces)
@@ -76,8 +82,8 @@ export function solid(faces: readonly (readonly V[])[], paint: (...mid: V) => V)
         rows["position"]!.push(...p);
         rows["normal"]!.push(n.x, n.y, n.z);
         rows["aColor"]!.push(...tone, 0);
-        rows["aSurf"]!.push(...PLAIN.aSurf);
-        rows["aLook"]!.push(...PLAIN.aLook);
+        rows["aSurf"]!.push(...finish);
+        rows["aLook"]!.push(1, 0, 0, 0);
       }
     }
   const g = new BufferGeometry();
