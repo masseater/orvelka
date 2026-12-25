@@ -13,9 +13,20 @@ import {
   twist,
   type Strike,
 } from "#/motion/melee-kit.ts";
-import { armL, armR, feet, legs } from "#/motion/pose.ts";
+import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
 import { KNIGHT, scenes } from "#/motion/scenes.ts";
 import { FOREVER, at, both, hold } from "#/motion/show-kit.ts";
+
+const BRACED: Part = { ...SUPPORT, ...lean(0.12), sail: 1.25, sailUp: 0.65 };
+const FURLED: Part = {
+  ...SUPPORT,
+  ...lean(0.36),
+  headX: 0.08,
+  py: -5,
+  sail: 0.2,
+  sailUp: -0.2,
+  sailBack: 0.6,
+};
 
 const SAILFALL: Strike = on(BASE.kabuto, {
   ...TWO,
@@ -268,12 +279,36 @@ export const halyard: MachineMotion = {
       late: 4,
     },
     super: {
-      ready: { ...SUPPORT, ...lean(0.12), sail: 1.25, sailUp: 0.65 },
+      ready: BRACED,
       aim: "R",
       two: true,
-      kick: 0.6,
+      kick: 1.1,
       legs: "kneel",
       shake: 1.6,
+      score: [
+        [0, {}],
+        [24, { ...SUPPORT, ...lean(0.13), sail: 1.3, sailUp: 0.7 }],
+        [38, BRACED],
+        [81, BRACED],
+        [90, FURLED],
+        [93, FURLED],
+        [
+          97,
+          {
+            ...SUPPORT,
+            ...lean(-0.26),
+            headX: -0.1,
+            py: -3.2,
+            pz: -2.4,
+            sail: 1.6,
+            sailUp: 1.05,
+            sailBack: -0.1,
+          },
+        ],
+        [106, { ...SUPPORT, ...lean(-0.1), pz: -1.6, sail: 1.4, sailUp: 0.85 }],
+        [119, { ...SUPPORT, ...lean(0.02), pz: -0.6, sail: 1.2, sailUp: 0.6 }],
+        [129, {}],
+      ],
     },
   },
   strikes: {

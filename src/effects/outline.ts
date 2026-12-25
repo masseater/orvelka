@@ -26,10 +26,17 @@ const OUTLINES: Record<string, Outline> = { halyard: sail, bollard: helix };
 export const machineOf = (source: string): string => source.split(".", 1)[0]!;
 export const outlineOf = (source: string): Outline => OUTLINES[machineOf(source)] ?? ring;
 
-export function outlined(outline: Outline, at: V, dir: V, r: number, pitch = 0): Knot[] {
+export function outlined(
+  outline: Outline,
+  at: V,
+  dir: V,
+  r: number,
+  pitch = 0,
+  sides = SIDES,
+): Knot[] {
   const [side, up] = frameOf(dir);
-  return Array.from({ length: SIDES + 1 }, (_, i): Knot => {
-    const turn = (i / SIDES) * TAU;
+  return Array.from({ length: sides + 1 }, (_, i): Knot => {
+    const turn = (i / sides) * TAU;
     const [out, back] = outline(turn, r, pitch);
     const [c, s] = [Math.cos(turn) * out, Math.sin(turn) * out];
     return {
