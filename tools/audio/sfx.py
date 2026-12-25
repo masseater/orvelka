@@ -6,6 +6,7 @@ import cues
 import heavy
 import hits
 import moves
+import ruins
 import signals
 from bank import SOUNDS, main
 

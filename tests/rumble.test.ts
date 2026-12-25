@@ -21,6 +21,9 @@ describe("パッドの震え方", () => {
     expect(heavy!.ms).toBeGreaterThan(light!.ms * 2);
     for (const v of [20, 70, 130]) expect(heft(knockOf(event("hit", 0, 2, v), 0)!)).toBeGreaterThan(heft(knockOf(event("hit", 2, 0, v), 0)!));
   });
+  it("障害物を崩した人だけが震える", () => {
+    expect([event("crumble", 5, 0, 120), event("crumble", 0, 1, 120), event("chip", 5, 0, 120)].map((e) => knockOf(e, 0) !== null)).toEqual([true, false, false]);
+  });
   it("反動で震えるのは、重い一発かチャージ射撃を撃ったときだけ", () => {
     for (const [source, felt] of [["halyard.shot|beam", true], ["kedge.cs|beam", true], ["halyard.main|beam", false], ["ballast.main|tracer", false], ["halyard.spshot|laser", false]] as const) {
       expect(knockOf(event("shoot", 0, 9, 0, source), 0) !== null, source).toBe(felt);

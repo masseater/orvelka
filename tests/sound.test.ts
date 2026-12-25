@@ -5,8 +5,10 @@ import { GUNS, giant, isSound, sprung } from "../src/audio/guns.ts";
 import { armOf, impactOf } from "../src/audio/impact.ts";
 import { SIDES, TUNES } from "../src/audio/music.ts";
 import { SOUNDS } from "../src/audio/names.ts";
+import { STUFF } from "../src/audio/rubble.ts";
 import { shotsOf, worstOf } from "../src/sim/blow.ts";
 import { CARDS, SYSTEM } from "../src/tuning.ts";
+import { STAGES } from "../src/tuning/stages.ts";
 import { massive } from "../src/view/omen.ts";
 
 interface Sheet { sounds: Record<string, [number, number, number?][]>; halls: number[][] }
@@ -57,6 +59,9 @@ describe("音", () => {
     const beams = [...CARDS.values()].flatMap(({ def }) => shotsOf(def).filter((s) => s.look === "laser"));
     expect(new Set(beams.map((s) => giant(s) === "unleash"))).toEqual(new Set([true, false]));
     expect(beams.map((s) => giant(s) === "unleash")).toEqual(beams.map(massive));
+  });
+  it("壊れる障害物には、どれも材質の音がある(無ければ src/audio/rubble.ts の STUFF に行を足す)", () => {
+    expect(new Set(STAGES.flatMap((s) => s.solids.filter((q) => "hp" in q && q.hp).map((q) => q.tag)))).toEqual(new Set(Object.keys(STUFF)));
   });
   it("待たせておいた物が飛び出す弾と、置いた砲が撃つ弾を分ける", () => {
     const placed = [...CARDS.values()].flatMap(({ def }) => shotsOf(def).filter((s) => s.child));

@@ -5,7 +5,7 @@ import { armored } from "../sim/hit.ts";
 import { legsOf } from "../sim/legs.ts";
 import { DEG } from "../sim/math.ts";
 import { rouseIn } from "../sim/rouse.ts";
-import { groundAt } from "../sim/stage.ts";
+import { STAGES, groundAt } from "../sim/stage.ts";
 import { type Fighter, type Shot, type SimEvent, UKEMI, type World, aimedAt, bySlot, isReacting, isStray, meleeOf, spec, stageOf } from "../sim/state.ts";
 import { type Grip, type Legs, type Look, MACHINES, SYSTEM, type ShotSpec } from "../tuning.ts";
 import { PERIL } from "../ui/ensign.ts";
@@ -20,6 +20,7 @@ import { burning, clutches, impactOf, lapped, moored, whirled } from "./impact.t
 import { type Attack, Siren } from "./siren.ts";
 import { Music } from "./music.ts";
 import type { SoundName } from "./names.ts";
+import { STUFF } from "./rubble.ts";
 
 export interface Ear {
   slot: number;
@@ -122,6 +123,7 @@ const EMBER = { gain: { blaze: 0.46, boat: 0.4 } as Partial<Record<Look, number>
 const BRACED = { gap: 0.12, dull: 0.62 };
 const TURN = { frames: 22, least: 0.75, most: 1.35, launch: 0.7 };
 const LEAP = 1;
+const RAZE = { chip: 0.11, fall: 0.07, even: 30, sink: 0.25, high: 1.2, low: 0.82, gain: 1.45, light: 0.7, heavy: 1.2, full: 120 };
 const HALL_WET = [0.2, 0.42, 0.4];
 const AIR = ["air0", "air1", "air2"] as const;
 const OPENING = ["sweep", "drop", "pose"] as const;
@@ -389,6 +391,10 @@ export class Sound {
     for (const e of w.events) {
       const tie = this.seams.hear(w, e);
       if (crowded && e.t !== "over") continue;
+      if (e.t === "chip" || e.t === "crumble") {
+        this.raze(w, e, mine, say);
+        continue;
+      }
       this.tell(w, e, mine, say, ears);
       if (mine(e.a) && !(e.t === "cancel" && e.v) && (tie === "enter" || tie === "fall") && this.once(`seam${e.a}`, 0.1)) say("chop", e, "own", SEAM[tie]);
     }
@@ -643,6 +649,16 @@ export class Sound {
         break;
       default:
     }
+  }
+
+  private raze(w: World, e: SimEvent, mine: (s: number) => boolean, say: Say): void {
+    const solid = STAGES[w.setup.stage]!.solids[e.a]!;
+    const stuff = STUFF[solid.tag];
+    if (!stuff || !("y1" in solid)) return;
+    const rate = clamp((RAZE.even / (solid.y1 - solid.y0)) ** RAZE.sink, RAZE.low, RAZE.high);
+    if (e.t === "crumble") {
+      if (this.once(`fall${stuff}`, RAZE.fall)) say(`${stuff}Fall`, e, "near", { rate, gain: RAZE.gain / rate ** 1.5 });
+    } else if (this.once(`chip${e.a}`, RAZE.chip)) say(`${stuff}Chip`, e, mine(e.b) ? "near" : "far", { rate, gain: clamp(e.v / RAZE.full, RAZE.light, RAZE.heavy) });
   }
 
   private tonic(w: World): number {
