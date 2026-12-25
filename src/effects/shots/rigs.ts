@@ -186,7 +186,10 @@ export function furrow(
     ruts.map(({ at: [x, y, z], run }) => ({ x, y, z, run })),
     SALT,
     (_, k) => wide * (0.86 + 0.14 * Math.sin(k.run * 0.09)),
-    (_, k) => ruts[Math.round(k.run / SPACING)]!.deep * left,
+    (_, k) => {
+      const { at, deep } = ruts[Math.round(k.run / SPACING)]!;
+      return deep * (1 - kit.lapped(at)) * left;
+    },
     () => clamp(1 - old / 46, 0, 1),
   );
 }
