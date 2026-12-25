@@ -11,6 +11,7 @@ import {
   lit,
   nuts,
   opposite,
+  rod,
   steps,
   strata,
   twin,
@@ -51,7 +52,7 @@ import {
 } from "#/forge/limbs.ts";
 import { add, cyl, fine, flip, move, paint, sym, tube, type Solid } from "#/forge/sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "#/forge/skeleton.ts";
-import { alongZ, held } from "#/forge/turnery.ts";
+import { alongZ, held, turnX } from "#/forge/turnery.ts";
 import { TAU } from "#/math.ts";
 import type { V2, V3 } from "#/vec.ts";
 
@@ -1264,6 +1265,29 @@ function thigh(b: Blueprint): void {
   thighPlates(b, blank, [main, coal], 0.09, through([0.42, 0.91, 0], [0.3, -1.16, 0]));
 }
 
+const sheave = (r: number, w: number): Solid => {
+  const disc = (y0: number, y1: number, r0: number, r1: number, ink: number): Solid =>
+    plated(
+      rod(
+        [
+          [y0, r0],
+          [y1, r1],
+        ],
+        ink,
+        12,
+      ),
+      0.022,
+    );
+  return turnX(
+    add(
+      disc(-w / 2, -w / 2 + 0.12, r, r, coal),
+      disc(-w / 2 + 0.12, w / 2 - 0.12, r * 0.84, r * 0.84, red),
+      disc(w / 2 - 0.12, w / 2, r, r * 0.94, coal),
+      disc(w / 2, w / 2 + 0.05, r * 0.72, r * 0.68, main),
+      disc(w / 2 + 0.05, w / 2 + 0.16, r * 0.36, r * 0.28, red),
+    ),
+  );
+};
 function shin(b: Blueprint): void {
   const cap = chamfered(
     carve(
@@ -1353,35 +1377,23 @@ function shin(b: Blueprint): void {
   );
   booster(b, boost, coal, [0.18, 0.36]);
   burner(b, "knee", [0.033, -3.3015, -0.984], [0, -0.94, -0.34], 0.233, "leg");
-  const fin = chamfered(
-    carve(
-      {
-        side: [
-          [0.42, -0.9],
-          [-1, -0.42],
-          [-1.5, -0.5],
-          [-1.62, -0.9],
-          [-0.5, -3.3],
-          [-0.2, -3.3],
-          [0.5, -1.4],
-        ],
-        front: [
-          [0.7, -0.42],
-          [0.84, -0.42],
-          [1.02, -1.2],
-          [0.8, -3.3],
-          [0.58, -3.3],
-        ],
-      },
-      main,
-    ),
-    0.04,
-  );
-  const leaves = strata(fin, [0, 0.947, 0.32], 0.045, [coal, main, red], -1.02, -2.36);
+  const knee: V3 = [0.92, 0, 0],
+    foot: V3 = [0.86, -4.2, -0.08],
+    line = (k: number): Solid =>
+      paint(
+        tube(
+          [
+            [knee[0], -0.1, 0.78 * k],
+            [foot[0], foot[1] + 0.05, foot[2] + 0.56 * k],
+          ],
+          0.11,
+        ),
+        red,
+      );
   b.armor(
     "knee",
-    add(...leaves.map((c, i) => plated(i === 1 ? facing(c, [1, 0, 0], 0.09, 0.04) : c, 0.022))),
-    { mat: main, h: 0.022, name: "fin" },
+    add(move(sheave(0.94, 0.5), ...knee), move(sheave(0.7, 0.44), ...foot), line(1), line(-1)),
+    { mat: coal, name: "sheaves" },
   );
 }
 

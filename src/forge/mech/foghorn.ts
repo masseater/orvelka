@@ -8,6 +8,8 @@ import {
   inset,
   lit,
   nuts,
+  rod,
+  staves,
   twin,
   vent,
 } from "#/forge/armour.ts";
@@ -28,18 +30,18 @@ import {
 } from "#/forge/cage.ts";
 import { lie } from "#/forge/joinery.ts";
 import { HARD, M, aim, hand, hose, hub, piston } from "#/forge/kit.ts";
-import { handle } from "#/forge/limbs.ts";
+import { handle, pillar, roundFoot } from "#/forge/limbs.ts";
 import { add, cyl, move, paint, sym, tube, turn, type Solid } from "#/forge/sdf.ts";
 import { flanks, hinge, skeleton } from "#/forge/skeleton.ts";
 import { unit, type V3 } from "#/vec.ts";
 
-const { main, second: coal, accent: signal, frame, steel, rubber, eye, trim, gun, lamp } = M;
+const { main, second: coal, accent: signal, frame, steel, eye, trim, gun, lamp } = M;
 
 export const FOGHORN = {
   ...HARD,
-  [main]: { color: 0x64798a, rough: 0.34, metal: 0.1 },
+  [main]: { color: 0x587c9c, rough: 0.36, metal: 0.05 },
   [coal]: { color: 0x262d33, rough: 0.42, metal: 0.15 },
-  [signal]: { color: 0xe5a71a, rough: 0.36, metal: 0 },
+  [signal]: { color: 0xf0a010, rough: 0.36, metal: 0 },
   [eye]: { color: 0xffa23c, rough: 0.15, metal: 0, glow: 1 },
   [lamp]: { color: 0xffd890, rough: 0.2, metal: 0, glow: 1 },
 };
@@ -855,203 +857,107 @@ function cannon(b: Blueprint): void {
       ),
     },
   );
-  const rail = (k: number, ink: number): Solid => {
-    const c = chamfered(
-      carve(
-        {
-          side: [
-            [0.8, 0.46 * k],
-            [0.8, 0.94 * k],
-            [3.3, 0.82 * k],
-            [3.3, 0.42 * k],
-          ],
-          front: twin([
-            [0.34, 0.95 * k],
-            [0.62, 0.7 * k],
-            [0.62, 0.42 * k],
-          ]),
-        },
-        ink,
-      ),
-      0.05,
-    );
-    return plated(dent(c, [0, k, 0], inset(0.1, 0.05, gun)), 0.025);
-  };
-  b.armor("bugle", put(add(rail(1, main), rail(-1, coal))), { mat: main, h: 0.022, name: "rails" });
-  const jaw = (k: number): Cage =>
-    chamfered(
-      carve(
-        {
-          side: [
-            [2.9, 0.48 * k],
-            [3.0, 0.94 * k],
-            [4.1, 1.24 * k],
-            [4.5, 1.2 * k],
-            [4.32, 0.74 * k],
-            [3.2, 0.48 * k],
-          ],
-          front: twin([
-            [0.74, 1.26 * k],
-            [1.12, 0.92 * k],
-            [0.94, 0.46 * k],
-          ]),
-        },
-        main,
-      ),
-      0.06,
-    );
-  const lipped = (k: number, deep: number): Solid => {
-    const [body0, rest0] = cleave(jaw(k), through([0, 0.24 * k, 1], [0, 1.2 * k, 3.96]), 0.045),
-      [band, lip] = cleave(rest0, through([0, 0.24 * k, 1], [0, 1.2 * k, 4.12]), 0.04);
-    return add(
-      plated(dent(body0, [0, k, -0.2], inset(0.1, deep)), 0.03),
-      plated(dye(band, all, signal), 0.018),
-      plated(dye(lip, all, coal), 0.026),
-    );
-  };
-  const cheek = chamfered(
-    carve(
-      {
-        side: [
-          [2.96, 0.44],
-          [4.2, 0.72],
-          [4.36, 0],
-          [4.2, -0.72],
-          [2.96, -0.44],
-        ],
-        top: [
-          [0.58, 2.96],
-          [0.88, 4.2],
-          [1.0, 4.36],
-          [1.16, 4.2],
-          [1.12, 3.4],
-          [0.86, 2.96],
-        ],
-      },
-      coal,
-    ),
-    0.05,
-  );
+  const flared = (list: readonly (readonly [number, number])[], deep: number, ink: number): Solid =>
+      add(...staves(rod(list, ink, 12), deep, 0.045).map(({ plate }) => plated(plate, 0.022))),
+    forward = (s: Solid): Solid => turn(s, Math.PI / 2, 0, 0);
   b.armor(
     "bugle",
     put(
-      add(
-        lipped(1, 0.045),
-        lipped(-1, 0.045),
-        sym(plated(dent(cheek, [1, 0, -0.1], inset(0.1, 0.05, gun)), 0.028)),
+      forward(
+        add(
+          plated(
+            rod(
+              [
+                [0.94, 0.56],
+                [2.5, 0.78],
+              ],
+              main,
+              12,
+            ),
+            0.03,
+          ),
+          plated(
+            rod(
+              [
+                [1.5, 0.76],
+                [1.72, 0.79],
+              ],
+              signal,
+              12,
+            ),
+            0.02,
+          ),
+          flared(
+            [
+              [2.55, 0.8],
+              [3.5, 1.22],
+            ],
+            0.2,
+            main,
+          ),
+          flared(
+            [
+              [3.55, 1.24],
+              [4.3, 2.06],
+            ],
+            0.2,
+            main,
+          ),
+          flared(
+            [
+              [4.35, 2.1],
+              [4.62, 2.3],
+            ],
+            0.36,
+            signal,
+          ),
+        ),
       ),
     ),
-    { mat: main, h: 0.022, name: "mouth" },
+    { mat: main, h: 0.022, name: "bell" },
   );
   b.frame(
     "bugle",
     put(
-      add(
-        plated(
-          carve(
-            {
-              side: [
-                [0.6, -0.5],
-                [0.6, 0.5],
-                [3.5, 0.44],
-                [3.5, -0.44],
-              ],
-              front: twin([
-                [0.44, 0.5],
-                [0.44, -0.5],
-              ]),
-            },
-            gun,
-          ),
-          0.03,
-        ),
-        ...[1.16, 1.58, 2.0, 2.42, 2.84].map((z) =>
+      forward(
+        add(
           plated(
-            chamfered(
-              carve(
-                {
-                  side: [
-                    [z - 0.07, -0.56],
-                    [z - 0.07, 0.56],
-                    [z + 0.07, 0.56],
-                    [z + 0.07, -0.56],
-                  ],
-                  front: twin([
-                    [0.48, 0.56],
-                    [0.66, 0.36],
-                    [0.66, -0.36],
-                    [0.48, -0.56],
-                  ]),
-                },
-                steel,
-              ),
-              0.02,
+            rod(
+              [
+                [2.6, 0.6],
+                [2.9, 0.72],
+              ],
+              frame,
+              12,
             ),
-            0.012,
+            0.02,
           ),
-        ),
-        plated(
-          carve(
-            {
-              side: [
-                [3.4, -0.5],
-                [3.4, 0.5],
-                [3.5, 0.56],
-                [3.5, -0.56],
-              ],
-              front: twin([
-                [0.76, 0.56],
-                [0.76, -0.56],
-              ]),
-            },
-            frame,
-          ),
-          0.01,
-        ),
-        slats(6, 0.72, 0.3, 3.56, 4.16, frame),
-        plated(
-          carve(
-            {
-              side: [
-                [3.6, -0.045],
-                [3.6, 0.045],
-                [4.1, 0.045],
-                [4.1, -0.045],
-              ],
-              front: twin([
-                [0.9, 0.045],
-                [0.9, -0.045],
-              ]),
-            },
-            frame,
-          ),
-          0.012,
-        ),
-        ...[-0.6, 0, 0.6].map((x) =>
           plated(
-            carve(
-              {
-                side: [
-                  [3.48, -0.4],
-                  [3.48, 0.4],
-                  [3.54, 0.4],
-                  [3.54, -0.4],
-                ],
-                front: [
-                  [x - 0.035, -0.4],
-                  [x + 0.035, -0.4],
-                  [x + 0.035, 0.4],
-                  [x - 0.035, 0.4],
-                ],
-              },
+            rod(
+              [
+                [2.9, 0.5],
+                [3.0, 0.42],
+              ],
               eye,
+              12,
             ),
-            0.004,
+            0.01,
+          ),
+          plated(
+            rod(
+              [
+                [2.9, 0.26],
+                [3.9, 0.06],
+              ],
+              gun,
+              8,
+            ),
+            0.02,
           ),
         ),
       ),
     ),
-    { h: 0.02, name: "coils and baffles" },
+    { h: 0.02, name: "throat" },
   );
   const sight = chamfered(
     carve(
@@ -1643,87 +1549,17 @@ function shin(b: Blueprint): void {
     ),
     { mat: main, name: "knee" },
   );
-  const shell = chamfered(
-    carve(
-      {
-        front: twin([
-          [0.62, -0.42],
-          [0.96, -1.0],
-          [0.98, -1.7],
-          [0.68, -2.46],
-        ]),
-        side: [
-          [-0.6, -0.42],
-          [0.72, -0.46],
-          [1.12, -1.1],
-          [1.06, -1.7],
-          [0.62, -2.46],
-          [-0.34, -2.46],
-          [-0.84, -2.02],
-          [-1.12, -1.36],
-          [-0.96, -0.72],
-        ],
-      },
-      main,
-      [0.04, 0, 0],
-    ),
-    0.1,
-  );
-  const strip = shave(shave(shave(shell, [1, 0, 0, 0.34]), [-1, 0, 0, 0.26]), [0, 0, -1, 0]);
-  const sides = [1, -1].map((k) =>
-    cleave(
-      shave(shell, k > 0 ? [-1, 0, 0, -0.39] : [1, 0, 0, -0.31]),
-      through([0, 1, -0.45], [0, -1.86, 0]),
-      0.055,
-    ),
-  );
-  b.armor(
-    "knee",
-    add(
-      plated(dent(dye(strip, all, coal), toward([0, 0, 1], 0.9, 0.2), inset(0.08, 0.04)), 0.026),
-      core(shell, 0.12),
-      ...sides.flatMap(([low, high], i) => [
-        plated(dent(high, [i ? -1 : 1, 0, 0], inset(0.12, 0.05)), 0.032),
-        plated(low, 0.03),
-      ]),
-      nuts(sides[0]![0], [1, 0, 0], 0.14, 0.045),
-    ),
-    { mat: main, name: "shin" },
-  );
-  const jack = chamfered(
-    carve(
-      {
-        front: [
-          [0.82, -0.6],
-          [1.06, -0.6],
-          [1.27, -1.1],
-          [1.27, -2.0],
-          [1.14, -2.62],
-          [0.94, -2.62],
-          [0.82, -1.4],
-        ],
-        side: [
-          [0.16, -0.6],
-          [0.3, -1.2],
-          [0.06, -2.62],
-          [-0.36, -2.62],
-          [-0.74, -1.3],
-          [-0.5, -0.6],
-        ],
-      },
-      coal,
-    ),
-    0.05,
-  );
-  const [spike, sleeve] = cleave(jack, through([0, 1, 0.3], [1.1, -2.02, 0]), 0.05);
-  b.armor(
-    "knee",
-    add(
-      plated(dent(sleeve, [1, 0, 0], inset(0.09, 0.045)), 0.028),
-      plated(dye(spike, all, signal), 0.026),
-      core(jack, 0.07),
-    ),
-    { mat: coal, name: "ground anchor" },
+  pillar(
+    b,
+    [0.04, 0.02],
+    [
+      [-0.5, -1.24, 1.14, 1.14, main],
+      [-1.29, -1.54, 1.22, 1.22, signal],
+      [-1.59, -2.2, 1.14, 1.14, main],
+      [-2.25, -2.74, 1.2, 1.34, coal],
+    ],
+    through([0, 0.77, -0.64], [0, -0.5, -0.5]),
+    main,
   );
   const boost = chamfered(
     carve(
@@ -1759,146 +1595,15 @@ function shin(b: Blueprint): void {
 }
 
 function foot(b: Blueprint): void {
-  const guard = chamfered(
-    carve(
-      {
-        front: twin([
-          [0.34, 0.52],
-          [0.66, 0.04],
-          [0.64, -0.34],
-          [0.42, -0.54],
-        ]),
-        side: [
-          [0.5, 0.52],
-          [0.72, 0.52],
-          [1.12, -0.08],
-          [1.1, -0.54],
-          [0.46, -0.54],
-        ],
-      },
-      main,
-    ),
-    0.06,
-  );
-  b.armor(
-    "ankle",
-    add(plated(dent(guard, [0, 0.6, 0.7], inset(0.09, 0.045)), 0.03), core(guard, 0.08)),
-    { mat: main, name: "shield" },
-  );
-  const heel = chamfered(
-    carve(
-      {
-        front: twin([
-          [0.42, -0.04],
-          [0.78, -0.46],
-          [0.9, -0.84],
-        ]),
-        side: [
-          [-0.26, -0.04],
-          [-0.76, -0.24],
-          [-1.7, -0.72],
-          [-1.7, -0.84],
-          [0.1, -0.84],
-          [0.14, -0.4],
-        ],
-      },
-      main,
-    ),
-    0.06,
-  );
-  const [spur, hock] = cleave(heel, through([0, 0.3, 1], [0, -0.56, -1.06]), 0.05);
-  const pad = carve(
-    {
-      front: twin([
-        [0.84, -0.8],
-        [0.8, -1.02],
-      ]),
-      side: [
-        [-1.62, -0.8],
-        [-1.5, -1.02],
-        [0.06, -1.02],
-        [0.1, -0.8],
-      ],
-    },
-    rubber,
-  );
-  b.armor(
-    "ankle",
-    add(
-      plated(dent(hock, [1, 0.2, 0], inset(0.06, 0.035)), 0.03),
-      plated(dye(spur, all, coal), 0.028),
-      plated(pad, 0.02),
-    ),
-    { mat: main, name: "heel" },
-  );
-  const prong = chamfered(
-    carve(
-      {
-        front: [
-          [0.07, 0.5],
-          [0.52, 0.5],
-          [1.08, 0.08],
-          [1.2, -0.2],
-          [0.07, -0.2],
-        ],
-        side: [
-          [-0.52, 0.42],
-          [-0.1, 0.5],
-          [1.0, 0.32],
-          [1.84, -0.02],
-          [1.84, -0.2],
-          [-0.52, -0.2],
-        ],
-        top: [
-          [0.07, 0.96],
-          [0.5, 1.86],
-          [0.96, 1.8],
-          [1.2, 0.7],
-          [1.12, -0.52],
-          [0.07, -0.52],
-        ],
-      },
-      main,
-    ),
-    0.055,
-  );
-  const [claw, rear] = cleave(prong, through([0, 0.4, -1], [0.3, 0, 0.94]), 0.05);
-  const sole = carve(
-    {
-      front: [
-        [0.09, -0.16],
-        [1.14, -0.16],
-        [1.08, -0.341],
-        [0.09, -0.341],
-      ],
-      side: [
-        [-0.48, -0.16],
-        [-0.44, -0.341],
-        [1.7, -0.341],
-        [1.8, -0.16],
-      ],
-      top: [
-        [0.09, 0.92],
-        [0.5, 1.78],
-        [0.94, 1.72],
-        [1.16, 0.66],
-        [1.08, -0.48],
-        [0.09, -0.48],
-      ],
-    },
-    rubber,
-  );
-  b.armor(
-    "toe",
-    sym(
-      add(
-        plated(dent(rear, [0.4, 1, 0.1], inset(0.09, 0.04)), 0.03),
-        plated(dye(claw, all, coal), 0.028),
-        plated(sole, 0.02),
-      ),
-    ),
-    { mat: main, name: "toe" },
-  );
+  roundFoot(b, {
+    floor: -1.023,
+    rise: 0.68,
+    w: 1.4,
+    z: [-1.5, 2.1],
+    toe: [0, -0.682, 0.835],
+    split: 0.78,
+    inks: [main, coal],
+  });
 }
 
 function blaster(b: Blueprint): void {

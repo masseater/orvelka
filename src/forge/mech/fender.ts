@@ -39,7 +39,7 @@ const { main, second: coal, accent: tyre, frame, eye, trim: silver, white } = M;
 
 export const FENDER = {
   ...HARD,
-  [main]: { color: 0xcf4c10, rough: 0.42, metal: 0 },
+  [main]: { color: 0xdc620c, rough: 0.42, metal: 0 },
   [coal]: { color: 0x2b2d32, rough: 0.58, metal: 0.06 },
   [tyre]: { color: 0x17181b, rough: 0.84, metal: 0 },
   [silver]: { color: 0xaeb2b7, rough: 0.36, metal: 0.8 },
@@ -788,95 +788,98 @@ function helm(b: Blueprint): void {
   );
 }
 
+const hooped = (c: Cage, at: readonly number[], inks: readonly number[]): Solid =>
+  add(
+    ...steps(c, 0.05, ...at.map((y) => flat(y))).map((q, i) =>
+      inks[i] === tyre
+        ? plated(swollen(dye(q, all, tyre), 0.07), 0.05)
+        : plated(dye(q, all, inks[i]!), 0.035),
+    ),
+    core(c, 0.1),
+  );
+const HALF_ROUND: readonly V2[] = [
+  [0, 1],
+  [0.38, 0.93],
+  [0.71, 0.71],
+  [0.93, 0.38],
+  [1, 0],
+  [0.93, -0.38],
+  [0.71, -0.71],
+  [0.38, -0.93],
+  [0, -1],
+];
+
 function shoulders(b: Blueprint): void {
-  const house = chamfered(
+  const dome = chamfered(
     carve(
       {
         front: [
           [-0.5, 0.1],
-          [-0.44, 0.62],
-          [0.1, 1.1],
-          [1.4, 1.36],
-          [1.6, 1.1],
-          [1.6, -0.2],
+          [-0.46, 0.6],
+          [-0.1, 1.02],
+          [0.4, 1.16],
+          [1, 1.06],
+          [1.56, 0.78],
+          [1.56, -0.2],
           [1.24, -0.46],
           [-0.1, -0.16],
         ],
-        side: [
-          [-0.7, 1.36],
-          [0.9, 1.36],
-          [1.24, 0.6],
-          [1.12, 0],
+        side: twin([
+          [0.4, 1.16],
+          [0.9, 0.94],
+          [1.2, 0.5],
+          [1.2, 0],
           [0.7, -0.46],
-          [-0.6, -0.46],
-          [-0.96, 0],
-          [-1.06, 0.6],
-        ],
+        ]),
       },
       main,
       [0.5, 0.4, 0],
     ),
     0.055,
   );
-  const [roof, under] = steps(house, 0.06, through([-0.36, 1, 0], [0.4, 0.36, 0]));
+  const [roof, under] = steps(dome, 0.06, flat(0.34));
   b.armor(
     "pauldron",
-    add(
-      plated(
-        facing(
-          facing(
-            facing(roof!, [-0.2, 1, 0], 0.12, 0.05, 0.85, 0.3),
-            [0, 0.4, 0.9],
-            0.1,
-            0.045,
-            0.8,
-            0.2,
-          ),
-          [0, 0.4, -0.9],
-          0.1,
-          0.045,
-          0.8,
-          0.2,
-        ),
-        0.03,
-      ),
-      plated(
-        facing(
-          facing(dye(under!, all, coal), [0, -0.1, 1], 0.1, 0.05, 0.85, 0.2),
-          [0, -0.1, -1],
-          0.1,
-          0.05,
-          0.85,
-          0.2,
-        ),
-        0.03,
-      ),
-      core(house, 0.1),
-    ),
-    { mat: main, name: "house" },
+    add(plated(roof!, 0.035), plated(dye(under!, all, coal), 0.03), core(dome, 0.1)),
+    { mat: main, name: "dome" },
   );
-  mount(
-    b,
+  const bumper = chamfered(
+    carve(
+      {
+        front: [
+          [1.58, 0.94],
+          [1.96, 0.84],
+          [2.46, 0.46],
+          [2.84, -0.06],
+          [2.98, -0.6],
+          [2.8, -1.16],
+          [2.42, -1.56],
+          [1.96, -1.78],
+          [1.58, -1.78],
+        ],
+        side: twin([
+          [0.44, 0.94],
+          [1.02, 0.7],
+          [1.42, 0.2],
+          [1.56, -0.46],
+          [1.42, -1.06],
+          [1.02, -1.54],
+          [0.44, -1.78],
+        ]),
+        top: HALF_ROUND.map(([x, z]): V2 => [1.58 + x * 1.38, z * 1.56]),
+      },
+      main,
+      [2.1, -0.4, 0],
+    ),
+    0.05,
+  );
+  b.armor(
     "pauldron",
-    "binder",
+    hooped(bumper, [0.24, -0.12, -0.82, -1.18], [main, tyre, white, tyre, main]),
     {
-      rows: [
-        [-1.8, 0.26],
-        [-0.5, 1.02],
-        [1.4, 1.5],
-        [2.5, 1.1],
-      ],
-      pitch: 0.72,
-      crown: [0.5, 1.84],
-      cuts: [
-        [-0.1, -0.7, true],
-        [-0.46, -0.7],
-        [-0.72, -0.7],
-      ],
-      inks: [main, tyre, main, coal],
-      rim: 0.15,
+      mat: main,
+      name: "bumper",
     },
-    { dir: [0.14, 0.98, -0.1], face: [0.98, -0.14, 0], at: [1.8, 0.1, 0] },
   );
   b.frame(
     "pauldron",
@@ -1112,28 +1115,75 @@ function shin(b: Blueprint): void {
     ),
     { mat: coal, name: "calf" },
   );
-  mount(
-    b,
+  const pad = chamfered(
+    carve(
+      {
+        front: twin([
+          [0.46, 1.06],
+          [0.86, 0.78],
+          [1.12, 0.3],
+          [1.2, -0.26],
+          [1.08, -0.82],
+          [0.76, -1.26],
+        ]),
+        side: [
+          [0.42, 1.06],
+          [0.86, 0.96],
+          [1.3, 0.6],
+          [1.56, 0.1],
+          [1.6, -0.36],
+          [1.42, -0.86],
+          [1.02, -1.26],
+          [0.42, -1.26],
+        ],
+        top: HALF_ROUND.map(([z, x]): V2 => [x * 1.22, 0.42 + z * 1.2]),
+      },
+      main,
+    ),
+    0.05,
+  );
+  b.armor(
     "knee",
-    "greave",
+    move(hooped(pad, [0.36, 0.02, -0.5, -0.8], [main, tyre, white, tyre, main]), 0.044, 0, 0),
     {
-      rows: [
-        [-0.9, 0.42],
-        [-0.2, 0.8],
-        [1, 1.04],
-        [2, 0.8],
-        [2.72, 0.44],
-      ],
-      pitch: 0.7,
-      cuts: [
-        [2.06, 0.6],
-        [1.78, 0.6],
-        [1.48, 0.6, true],
-      ],
-      inks: [coal, main, tyre, main],
-      rim: 0.13,
+      mat: main,
+      name: "knee bumper",
     },
-    { dir: [0, -1, -0.09], face: [0, -0.09, 1], at: [0.044, 0, 0.8] },
+  );
+  const greave = chamfered(
+    carve(
+      {
+        front: twin([
+          [0.8, -1.2],
+          [0.84, -1.7],
+          [0.44, -2.74],
+        ]),
+        side: [
+          [0.3, -1.2],
+          [1.24, -1.2],
+          [1.2, -1.7],
+          [0.86, -2.74],
+          [0.3, -2.74],
+        ],
+      },
+      main,
+    ),
+    0.05,
+  );
+  const [plate, hem] = steps(greave, 0.06, flat(-2.3));
+  b.armor(
+    "knee",
+    move(
+      add(
+        plated(facing(plate!, [0, 0, 1], 0.12, 0.045), 0.03),
+        plated(dye(hem!, all, coal), 0.028),
+        core(greave, 0.1),
+      ),
+      0.044,
+      0,
+      0,
+    ),
+    { mat: main, name: "greave" },
   );
   const boost = chamfered(
     carve(

@@ -58,6 +58,7 @@ import {
   poly,
   sym,
   tube,
+  turn,
   type Solid,
 } from "#/forge/sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "#/forge/skeleton.ts";
@@ -69,9 +70,9 @@ const { main, second: coal, accent: orange, frame, rubber, eye, trim, gun, lamp 
 
 export const KEDGE = {
   ...HARD,
-  [main]: { color: 0x2c6256, rough: 0.34, metal: 0 },
+  [main]: { color: 0x1e6a45, rough: 0.36, metal: 0 },
   [coal]: { color: 0x2b3033, rough: 0.4, metal: 0.2 },
-  [orange]: { color: 0xe0602a, rough: 0.34, metal: 0 },
+  [orange]: { color: 0xee6a1c, rough: 0.4, metal: 0 },
   [eye]: { color: 0x74e6bd, rough: 0.2, metal: 0, glow: 0.6 },
 };
 
@@ -272,7 +273,7 @@ function skirts(b: Blueprint): void {
     "skirtF",
     add(
       plated(facings(plate!, [0.25, 0, 1], 0.08, 0.04, 0.85, 0.1), 0.026),
-      plated(dye(tip!, all, coal), 0.024),
+      plated(dye(tip!, all, orange), 0.024),
       core(front, 0.08),
       nuts(plate!, [0.25, 0, 1], 0.17, 0.04),
     ),
@@ -674,9 +675,9 @@ function drum(b: Blueprint): void {
     coil = Array.from({ length: n }, (_, i): [number, number, number][] => {
       const at = (i - (n - 1) / 2) * (wide / n);
       return [
-        [0.98, at - (wide / n) * 0.5, 0],
-        [1.08, at - (wide / n) * 0.2, 0.05],
-        [1.08, at + (wide / n) * 0.2, 0.05],
+        [1.02, at - (wide / n) * 0.5, 0],
+        [1.2, at - (wide / n) * 0.24, 0.06],
+        [1.2, at + (wide / n) * 0.24, 0.06],
       ];
     }).flat();
   const teeth = 20,
@@ -686,13 +687,13 @@ function drum(b: Blueprint): void {
       return [Math.cos(a) * r, Math.sin(a) * r];
     });
   const flange = add(
-    paint(extrude(poly(cog), "x", 0.72, 0.9, 0.02), orange),
+    paint(extrude(poly(cog), "x", 0.72, 0.9, 0.02), coal),
     paint(cyl(1.1, 0.68, 0.94, "x", 0.02), coal),
   );
   b.frame(
     "drum",
     add(
-      turnX(turned([[0, -wide / 2], ...coil, [0.98, wide / 2], [0, wide / 2]], gun)),
+      turnX(turned([[0, -wide / 2], ...coil, [1.02, wide / 2], [0, wide / 2]], orange)),
       sym(flange),
       sym(paint(cyl(0.4, 0.9, 1, "x"), trim)),
     ),
@@ -700,9 +701,161 @@ function drum(b: Blueprint): void {
   );
 }
 
-const ELBOW: V3 = [-0.1, 2.6, -1.4],
-  WRIST: V3 = [-0.16, 3.7, 0.8],
-  DROP: V3 = unit([0, -0.74, 0.67]);
+const ELBOW: V3 = [-0.1, 2.7, -1.4],
+  WRIST: V3 = [-0.16, 4.1, 0.6],
+  DROP: V3 = unit([0, -0.86, 0.5]);
+const anchor = (): Solid => {
+  const shank = chamfered(
+      carve(
+        {
+          front: twin([
+            [0.22, 0.7],
+            [0.36, 1.1],
+            [0.36, 3.1],
+          ]),
+          side: [
+            [-0.2, 0.7],
+            [0.2, 0.7],
+            [0.34, 1.1],
+            [0.34, 3.1],
+            [-0.34, 3.1],
+            [-0.34, 1.1],
+          ],
+        },
+        orange,
+      ),
+      0.05,
+    ),
+    crown = chamfered(
+      carve(
+        {
+          front: twin([
+            [0.98, 2.44],
+            [1.16, 2.98],
+            [0.4, 3.36],
+          ]),
+          side: [
+            [-0.3, 2.44],
+            [0.3, 2.44],
+            [0.42, 2.9],
+            [0.24, 3.36],
+            [-0.24, 3.36],
+            [-0.42, 2.9],
+          ],
+        },
+        orange,
+      ),
+      0.05,
+    ),
+    arm = chamfered(
+      carve(
+        {
+          front: [
+            [0.92, 2.46],
+            [1.1, 3.02],
+            [1.96, 2.24],
+            [1.5, 1.86],
+          ],
+          side: [
+            [-0.28, 1.86],
+            [0.28, 1.86],
+            [0.38, 2.5],
+            [0.28, 3.02],
+            [-0.28, 3.02],
+            [-0.38, 2.5],
+          ],
+        },
+        orange,
+      ),
+      0.045,
+    ),
+    bill = chamfered(
+      carve(
+        {
+          front: [
+            [1.02, 1.6],
+            [1.66, 2.24],
+            [2.4, 1.86],
+            [1.98, 0.3],
+            [1.86, 0.34],
+          ],
+          side: [
+            [-0.42, 2.2],
+            [0.42, 2.2],
+            [0.6, 1.76],
+            [0.08, 0.3],
+            [-0.08, 0.3],
+            [-0.6, 1.76],
+          ],
+        },
+        orange,
+      ),
+      0.04,
+    ),
+    stock = chamfered(
+      carve(
+        {
+          front: twin([
+            [0.26, 0.86],
+            [0.26, 1.4],
+          ]),
+          side: [
+            [-1.36, 0.94],
+            [0, 0.86],
+            [1.36, 0.94],
+            [1.36, 1.32],
+            [0, 1.4],
+            [-1.36, 1.32],
+          ],
+        },
+        coal,
+      ),
+      0.05,
+    ),
+    knob = chamfered(
+      carve(
+        {
+          front: twin([
+            [0.34, 0.84],
+            [0.34, 1.42],
+          ]),
+          side: [
+            [1.28, 0.84],
+            [1.7, 0.96],
+            [1.7, 1.3],
+            [1.28, 1.42],
+          ],
+        },
+        orange,
+      ),
+      0.06,
+    );
+  const [edge, root] = steps(bill, 0.045, through([0.5, 1, 0], [1.7, 1.42, 0]));
+  return add(
+    plated(shank, 0.024),
+    plated(crown, 0.026),
+    plated(stock, 0.024),
+    sym(
+      add(
+        plated(arm, 0.024),
+        plated(root!, 0.022),
+        plated(facings(edge!, [0.35, -0.3, 1], 0.08, 0.035, 0.8, 0.1), 0.022),
+      ),
+    ),
+    plated(knob, 0.024),
+    turn(plated(knob, 0.024), 0, Math.PI, 0),
+    paint(
+      tube(
+        Array.from({ length: 13 }, (_, i): V3 => {
+          const a = (i / 12) * TAU;
+          return [Math.sin(a) * 0.36, 0.52 - Math.cos(a) * 0.36, 0];
+        }),
+        0.1,
+      ),
+      trim,
+    ),
+  );
+};
 function boom(b: Blueprint): void {
   const low = unit(ELBOW),
     l1 = Math.hypot(...ELBOW),
@@ -817,65 +970,36 @@ function boom(b: Blueprint): void {
     carve(
       {
         front: twin([
-          [0.1, 1.3],
-          [0.44, 0.6],
-          [0.56, 0.16],
+          [0.16, 0.74],
+          [0.4, 0.5],
+          [0.5, 0.1],
           [0.34, -0.42],
         ]),
         side: [
-          [-0.1, 1.3],
-          [0.1, 1.3],
-          [0.42, 0.3],
+          [-0.14, 0.74],
+          [0.14, 0.74],
+          [0.42, 0.24],
           [0.34, -0.42],
           [-0.34, -0.42],
-          [-0.42, 0.3],
+          [-0.42, 0.24],
         ],
       },
       coal,
     ),
     0.045,
   );
-  const link = chamfered(
-    carve(
-      {
-        front: [
-          [0.26, 0.3],
-          [0.5, -0.08],
-          [0.66, -0.04],
-          [1.16, 0.36],
-          [1.16, 0.74],
-          [0.96, 0.84],
-        ],
-        side: [
-          [-0.2, 0],
-          [0.2, 0],
-          [0.26, 0.5],
-          [0.2, 0.86],
-          [-0.2, 0.86],
-          [-0.26, 0.5],
-        ],
-      },
-      coal,
-    ),
-    0.03,
-  );
   b.armor(
     "boom",
     along(
       add(
-        ...steps(palm, 0.045, through([0, 1, 0], [0, 0.44, 0])).map((c) => plated(c, 0.024)),
-        sym(
-          add(
-            plated(link, 0.02),
-            along(fluke(2.4, 0.5, 0.3), [-0.2, 0.98, 0], [0, 0, 1], [1.1, 0.1, 0]),
-          ),
-        ),
+        ...steps(palm, 0.045, through([0, 1, 0], [0, 0.3, 0])).map((c) => plated(c, 0.024)),
+        anchor(),
       ),
       DROP,
       face,
       WRIST,
     ),
-    { mat: orange, h: 0.02, name: "fluke claw" },
+    { mat: orange, h: 0.02, name: "anchor" },
   );
   b.frame(
     "boom",
@@ -885,13 +1009,21 @@ function boom(b: Blueprint): void {
       move(hub(0.32, 0.9, { mat: frame, cap: trim, n: 6 }), ...WRIST),
       along(paint(cyl(0.16, 0, l1, "y", 0.01), frame), low, front, [-0.1, 0, 0]),
       piston([-0.1, 0.5, 0.3], [-0.12, 2.3, -0.7], 0.1),
-      hose(
-        [
-          [-0.4, 2.9, -1.6],
-          [-0.6, 3.3, -0.9],
-          [-0.56, 3.6, -0.1],
-        ],
-        0.07,
+      paint(
+        tube(
+          [
+            [-0.1, 0.2, -0.86],
+            [-0.1, 2.0, -1.66],
+            [-0.12, 2.96, -2.0],
+            [-0.12, 3.36, -1.6],
+            [-0.14, 4.0, -0.4],
+            [-0.16, 4.62, 0.46],
+            [-0.16, 4.5, 0.96],
+            [-0.16, 3.86, 1.04],
+          ],
+          0.13,
+        ),
+        orange,
       ),
     ),
     { h: 0.02, name: "boom joints" },
@@ -1076,7 +1208,7 @@ function shoulders(b: Blueprint): void {
     steps(
       shave(wall, through([0, 0.3, -k * 0.95], [0, -0.2, 0.05 * k])),
       0.045,
-      through([0, 1, -0.6 * k], [0, -0.62, 0.66 * k]),
+      through([0, 1, -0.6 * k], [0, -0.38, 0.66 * k]),
     );
   b.armor(
     "pauldron",
@@ -1311,7 +1443,7 @@ function shin(b: Blueprint): void {
     "knee",
     sym(
       add(
-        plated(facing(spear, [0.1, 0.4, 0.9], 0.07, 0.035, 0.8, 0.1), 0.024),
+        plated(facing(dye(spear, all, orange), [0.1, 0.4, 0.9], 0.07, 0.035, 0.8, 0.1), 0.024),
         plated(dye(chin, all, coal), 0.022),
         core(prong, 0.06),
       ),
@@ -1402,7 +1534,7 @@ function shin(b: Blueprint): void {
   b.armor(
     "knee",
     add(
-      ...strata(spade, [0, 0.95, -0.31], 0.045, [coal, main, orange], -1.2, -2.42).map((c, i) =>
+      ...strata(spade, [0, 0.95, -0.31], 0.045, [coal, main, orange], -1.2, -1.9).map((c, i) =>
         plated(i === 1 ? facing(c, [1, 0, 0], 0.08, 0.04) : c, 0.022),
       ),
     ),
