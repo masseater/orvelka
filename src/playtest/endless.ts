@@ -2,6 +2,7 @@ import type { Page } from "playwright-core";
 import { playMatch } from "#/ai/index.ts";
 import { unpacked, type Drawing, type PackedTable } from "#/frames/index.server.ts";
 import { UNFINISHED, boutSetup, type Series } from "#/records/index.server.ts";
+import { MACHINES } from "#/tuning/index.ts";
 import { must, type Tab } from "./driver.ts";
 
 type Tester = Tab & { fits: (where: string) => Promise<void> };
@@ -44,8 +45,8 @@ export async function endless(
   await page.evaluate(() =>
     Object.assign(window.orvelka.shell.form, { oneA: 0, oneB: 1, twoA: 2, twoB: 3, site: 0 }),
   );
-  await t.choose("ムゲンCPUセン");
-  await t.choose("ハジメル");
+  await t.muster("endless");
+  await t.choose("go");
   const shown: number[][] = [];
   const kept: [number, number][] = [];
   for (let i = 0; i < 3; i++) {
@@ -66,14 +67,12 @@ export async function endless(
   await watch();
 
   await t.press("Escape");
-  await t.choose("編成を変える");
-  await t.arrive("ムゲンCPUセン");
-  const machines: number[] = await page.evaluate(() => {
-    const { form, menu } = window.orvelka.shell;
-    Object.assign(form, { oneA: -1, oneB: -1, twoA: -1, twoB: -1, site: -1 });
-    return menu.spec!.rows[0]!.table!.columns.flat().filter((v) => v >= 0);
-  });
-  await t.choose("ハジメル");
+  await t.choose("setup");
+  await t.arrive("setup");
+  await page.evaluate(() =>
+    Object.assign(window.orvelka.shell.form, { oneA: -1, oneB: -1, twoA: -1, twoB: -1, site: -1 }),
+  );
+  await t.choose("go");
   await watch();
   await t.press("Escape");
   const real = await page.evaluateHandle(
@@ -95,7 +94,7 @@ export async function endless(
       menu.refresh();
       return score;
     },
-    [machines, NIGHT] as const,
+    [[...MACHINES.keys()], NIGHT] as const,
   );
   await t.fits("ポーズ");
   await page.evaluate(
@@ -103,13 +102,13 @@ export async function endless(
     real,
   );
 
-  await t.choose("やめて");
-  await t.arrive("メニュー");
+  await t.choose("quit");
+  await t.arrive("home");
   await page.waitForFunction(() => !window.orvelka.shell.endless);
   await t.reload();
   await t.press("KeyZ");
-  await t.choose("リプレイ");
-  const pages = JSON.parse(await textOf(page, () => t.choose("対戦ログを書き出す"))) as (
+  await t.choose("replays");
+  const pages = JSON.parse(await textOf(page, () => t.choose("log"))) as (
     | Series
     | Drawing<PackedTable>
   )[];

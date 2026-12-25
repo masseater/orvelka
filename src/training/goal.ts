@@ -49,14 +49,17 @@ export const arrowsOf = (stick: Stick): readonly (readonly Point[])[] =>
     }),
   );
 
-const down = (btn: number, a: Action): boolean =>
-  a === "jump"
+const THREE = BTN.shot | BTN.melee | BTN.jump;
+const down = (held: number, a: Action): boolean => {
+  const btn = held & BTN.burst ? held | THREE : held;
+  return a === "jump"
     ? (btn & BTN.jump) !== 0
     : a === "sub" || a === "spShot" || a === "spMelee"
       ? gripped(btn, a)
       : a === "shot"
         ? gripped(btn, "main")
         : a === "melee" && gripped(btn, "melee");
+};
 const leans = (stick: Stick | undefined, x: number, y: number): boolean =>
   !stick ||
   (stick === "off"

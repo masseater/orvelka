@@ -577,9 +577,9 @@ async function reloadWithMachinesHeldBackUntilMoved(t: Player): Promise<void> {
 async function pressCreateRoom(t: Player): Promise<void> {
   await t.press("Enter");
   await t.untilScreen("home");
-  await t.choose("ツウシンタイセン");
+  await t.choose("online");
   await t.untilScreen("online");
-  await t.choose("部屋をつくる");
+  await t.choose("make");
 }
 
 async function createRoom(room: Meeting, name: string, options?: Settings) {
@@ -654,8 +654,7 @@ async function startBout(players: readonly Player[]): Promise<void> {
     await t.drive(RESULT_IGNORES_KEYS_FOR_FRAMES);
     await t.pick(
       await t.page.evaluate(
-        () =>
-          window.orvelka.sheet!.spec!.rows.find((r) => r.id === "go" || r.id === "again")!.label,
+        () => window.orvelka.sheet!.spec!.rows.find((r) => r.id === "go" || r.id === "again")!.id,
       ),
     );
     await t.press("Enter");
@@ -731,7 +730,7 @@ const scenes: Scenes<Opened> = {
       page: { context: { permissions: ["clipboard-read", "clipboard-write", "screen-wake-lock"] } },
     };
     const a = await createRoom(room, "ミナミ", options);
-    await a.choose("招待リンクをコピー");
+    await a.choose("copy");
     const link = await a.page.evaluate(() => navigator.clipboard.readText());
     must(link.endsWith(a.hash), `リンクが違う ${link}`);
     const b = await join(room, "カワセミ", a.hash, options);
@@ -749,10 +748,10 @@ const scenes: Scenes<Opened> = {
       );
       must((await t.page.title()) === "2人 ORVELKA", `タブの名前が違う ${await t.page.title()}`);
     }
-    await b.pick("機体");
+    await b.pick("machine0");
     await b.press("ArrowRight");
     must((await a.state()).hiddenMachines === 1, "相手の機体が見える");
-    await b.choose("試合の決まり");
+    await b.choose("rules");
     must((await b.row())!.off.includes("ミナミ"), "決まりを誰でも変えられる");
     await b.press("Escape");
     await b.untilScreen("room");
@@ -761,7 +760,7 @@ const scenes: Scenes<Opened> = {
     await a.untilFrame(240);
     for (const t of [a, b]) {
       await t.press("Escape");
-      await t.choose("試合を切り上げる");
+      await t.choose("stop");
     }
     for (const t of [a, b]) await t.untilScreen("room");
     await startBout([a, b]);
@@ -769,7 +768,7 @@ const scenes: Scenes<Opened> = {
     await startBout([a, b]);
     await b.untilFrame(600);
     await b.press("Escape");
-    await b.choose("部屋を出る");
+    await b.choose("quit");
     await b.untilScreen("online");
     await b.drive(2);
     must(!(await screenStaysOn(b)), "部屋を出ても、画面が消えない");
@@ -809,7 +808,7 @@ const scenes: Scenes<Opened> = {
     } = await gather(opened, ["カワセミ"]);
     await b.hide();
     await a.drive(RESULT_IGNORES_KEYS_FOR_FRAMES);
-    await a.choose("ジュンビ");
+    await a.choose("go");
     await a.until(() => document.querySelector(".sheet h1")!.textContent.includes("あと"));
     await a.untilFighting();
     await a.letPilotPlay();
@@ -841,9 +840,9 @@ const scenes: Scenes<Opened> = {
     const c = await openPage(room, "ツバメ", { page: { beside: closed } });
     await c.press("Enter");
     await c.untilScreen("home");
-    await c.choose("ツウシンタイセン");
+    await c.choose("online");
     await c.untilScreen("online");
-    await c.choose(`${a.hash.slice(-6)} ニ モドル`);
+    await c.choose("back");
     await c.untilFighting();
     must((await c.state()).room!.no === no, "タブを閉じて戻ると、別の席に着く");
     await c.letPilotPlay("moves only");
@@ -866,7 +865,7 @@ const scenes: Scenes<Opened> = {
     const withoutHost = await mustSeeSameResult([b, c]);
     const d = await join(room, "モズ", a.hash);
     for (const t of [b, c]) await t.untilMembers(3);
-    for (const t of [b, c]) await t.choose("部屋へ戻る");
+    for (const t of [b, c]) await t.choose("room");
     await startBout([b, c, d]);
     for (const t of [b, c, d]) await t.letPilotPlay();
     return `${withoutHost} / 引き継いだ部屋で ${await mustSeeSameResult([b, c, d])}`;
@@ -881,15 +880,15 @@ const scenes: Scenes<Opened> = {
     await enterRoom(c);
     await c.untilScreen("room");
     await c.drive(4);
-    await c.pick("シアイ ヲ ミル");
+    await c.pick("go");
     await c.press("Enter");
     await c.untilFighting();
     await c.press("ArrowRight");
     await c.until(() => document.querySelector(".booth.open")?.textContent.includes("視点"));
     await c.press("Escape");
-    await c.choose("部屋へ戻る");
+    await c.choose("room");
     await c.untilScreen("room");
-    await c.pick("シアイ ヲ ミル");
+    await c.pick("go");
     await c.press("Enter");
     await c.untilFighting();
     for (const t of [a, b]) await t.letPilotPlay();
@@ -1262,7 +1261,7 @@ const scenes: Scenes<Opened> = {
     });
     await pressEnterRoom(withWrongCode);
     await withWrongCode.untilWarned("この番号の部屋は開いていない");
-    await withWrongCode.choose("この番号で部屋を開く");
+    await withWrongCode.choose("cure");
     await withWrongCode.untilStage("in");
     await withWrongCode.reload();
     await withWrongCode.untilStage("in");

@@ -32,7 +32,7 @@ export function grounds(app: App, now: number, set: (stage: number) => void): Pa
           `<ol class="lean">${list
             .map((v) =>
               v === ANY
-                ? `<li class="any" data-id="ground:${v}"><i class="fig flat">?</i></li>`
+                ? `<li class="wild" data-id="ground:${v}"><i class="fig flat">?</i></li>`
                 : `<li data-id="ground:${v}"><span class="cut"><img class="flat view" src="${viewOf(v)}" alt="" decoding="sync"></span><b class="flat">${esc(stageName(v))}</b></li>`,
             )
             .join("")}</ol><kbd data-on="back" data-key="back"></kbd>`,

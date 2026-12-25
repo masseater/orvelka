@@ -124,14 +124,14 @@ html {
   flex: 1 1 0;
   transition: flex-grow var(--enter) var(--glide);
 }
-.strips .any {
+.strips .wild {
   flex-grow: 0.46;
   display: grid;
   place-items: end center;
   padding-bottom: 0.7rem;
   background: color-mix(in srgb, var(--salt) 12%, var(--ink));
 }
-.strips .any i {
+.strips .wild i {
   font-size: 1.78rem;
 }
 .strips .cut {
@@ -161,7 +161,7 @@ html {
   flex-grow: 1.5;
   box-shadow: 0 0 0 0.1rem var(--gold);
 }
-.strips .any[aria-selected="true"] {
+.strips .wild[aria-selected="true"] {
   flex-grow: 0.6;
   color: var(--gold);
 }

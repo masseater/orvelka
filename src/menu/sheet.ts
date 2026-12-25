@@ -12,6 +12,13 @@ function put(el: Element, html: string): boolean {
   return true;
 }
 
+function reachOf(el: HTMLElement, root: Element): number {
+  let x = el.offsetWidth;
+  for (let e: Element | null = el; e instanceof HTMLElement && e !== root; e = e.offsetParent)
+    x += e.offsetLeft;
+  return x;
+}
+
 const over = (box: HTMLElement): boolean => box.scrollHeight > box.clientHeight + 1;
 
 function fit(el: HTMLElement, box: HTMLElement, least: number): void {
@@ -398,7 +405,7 @@ export class Sheet {
   private span(): void {
     const wall = this.menu.spec?.view && this.board.querySelector<HTMLElement>("[data-edge]");
     this.edge = wall
-      ? wall.offsetLeft + wall.offsetWidth
+      ? reachOf(wall, this.board)
       : this.menu.spec?.kind === "wide"
         ? this.el.offsetWidth * 0.96
         : 0;

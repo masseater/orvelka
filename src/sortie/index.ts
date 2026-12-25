@@ -2,10 +2,8 @@ export type { Kind, Live, MatchConfig, Mode } from "./config.ts";
 export { COURSES, type Course } from "./course.ts";
 export {
   EVERY,
-  PLAYERS,
   SPREADS,
   SQUADS,
-  WATCHED,
   formOf,
   hand,
   sortie,

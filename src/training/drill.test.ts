@@ -53,6 +53,10 @@ const flier: Player = (w, me, t) =>
     : me.stateFrame < 40
       ? pad(0, 1, me.stateFrame % 24 < 2 ? BTN.shot : 0)
       : NEUTRAL;
+const awaken =
+  (btn: number): Player =>
+  (_w, me, t) =>
+    t % 40 < 3 || (me.burstLeft > 0 && t % 40 > 20 && t % 40 < 24) ? pad(0, 0, btn) : NEUTRAL;
 const PLAYERS: Record<string, Player> = {
   dash: cycle("8C*3 8*3 8C*20", 60),
   land: cycle("6C*3 6*3 6C*16", 90),
@@ -83,12 +87,7 @@ const PLAYERS: Record<string, Player> = {
   rush: cycle("B*2 5*20 8B*2", 300),
   rainbow: chaser(),
   morph: flier,
-  burst: (_w, me, t) =>
-    t % 40 < 3
-      ? pad(0, 0, BTN.shot | BTN.melee | BTN.jump)
-      : me.burstLeft > 0 && t % 40 > 20 && t % 40 < 24
-        ? pad(0, 0, BTN.shot | BTN.melee | BTN.jump)
-        : NEUTRAL,
+  burst: awaken(BTN.shot | BTN.melee | BTN.jump),
 };
 
 const key = (): string => "K";
@@ -199,6 +198,10 @@ describe("練習", () => {
       expect(run(d.id, PLAYERS[d.id]!, 60 * 60).lit).toBe(pressed);
     },
   );
+  test("覚醒を1つのキーで押しても、3つのキーの絵が光って数える", () => {
+    const r = run("burst", awaken(BTN.burst), 60 * 60);
+    expect([r.lit, r.d.count]).toEqual([2, 1]);
+  });
   test("順番が違うと光らず、初めのキーを押すと初めに戻る", () => {
     const steps = new Steps(DRILLS.find((d) => d.id === "triple")!.goal);
     const w = createWorld({
