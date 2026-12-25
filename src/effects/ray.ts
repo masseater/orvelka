@@ -12,6 +12,7 @@ import {
 import type { ShotSpec, Stage } from "#/tuning/index.ts";
 import { GLOW } from "./glows.ts";
 import type { Kit } from "./kit.ts";
+import { along } from "./lines.ts";
 import { LINE } from "./strokes.ts";
 import { frameOf } from "./torrent.ts";
 import type { Spot } from "./weave.ts";
@@ -35,7 +36,6 @@ interface Ray {
   dir: Vector3;
 }
 
-const along = (p: V, d: V, k: number): V => [p[0] + d[0] * k, p[1] + d[1] * k, p[2] + d[2] * k];
 const apart = (p: V, eye: Vector3): number => Math.hypot(eye.x - p[0], eye.y - p[1], eye.z - p[2]);
 
 export const lingers = (t: Ray): boolean => t.dying < LINGER;
