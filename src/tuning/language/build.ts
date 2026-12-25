@@ -643,7 +643,14 @@ export function machine(
       arms: { ...arms, ...(s.fly ? { melee: moveOf(m, s.fly, "fly", "fly") } : {}) },
     } as MachineSpec["morph"];
   };
-  const table = linked(routes, kind).map(
+  const inRowRoutes = Object.entries(arms).flatMap(([slot, told]) =>
+    Object.entries(shapesOf<Bag>(told)).flatMap(([form, o], _i, all) =>
+      o["inRow"]
+        ? [[slot, "fire", [slot], ...(all.length > 1 ? [form] : [])] as unknown as Row]
+        : [],
+    ),
+  );
+  const table = linked([...routes, ...inRowRoutes], kind).map(
     ([from, when, to, form]) =>
       [
         keyOf(from),

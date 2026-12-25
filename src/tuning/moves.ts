@@ -296,6 +296,7 @@ export interface ActionDef {
   tow?: boolean;
   noDash?: boolean;
   rehome?: boolean;
+  inRow?: number;
   cuts?: Cuts;
   lever?: Partial<Record<Lever, ActionDef>>;
 }

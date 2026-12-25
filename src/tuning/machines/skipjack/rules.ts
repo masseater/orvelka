@@ -28,10 +28,12 @@ export default rules({
   skip: { times: 3, lift: 0.95, keep: 0.93, push: 1.35 },
   main: {
     base: beam({
-      start: 14,
-      total: 31,
-      dmg: 78,
-      ammo: { max: 6, reload: 165 },
+      start: 15,
+      total: 42,
+      dmg: 62,
+      ammo: { max: 6, reload: 72, mode: "hand" },
+      home: 0.42,
+      inRow: 3,
       from: [-2.6, 11.5, 6.4],
       use: { for: "poke", at: [16, 176], weight: 7.2 },
       arc: 120,

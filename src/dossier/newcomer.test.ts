@@ -65,6 +65,7 @@ function newcomer(): ReturnType<typeof machine> {
           n: 3,
           gap: 8,
           ammo: { max: 2, reload: 420 },
+          inRow: 2,
           side: beam({ ...round, feed: "sub" }),
           back: beam({ ...round, feed: "sub" }),
         }),

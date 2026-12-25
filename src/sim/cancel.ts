@@ -29,6 +29,7 @@ export const leverOf = (x: number, y: number): Lever | undefined =>
 
 function routeHolds(f: Fighter, to: MoveKey | Escape, holds: (when: When) => boolean): boolean {
   const from = moveKey(f);
+  if (to === from && f.action?.inRow !== undefined && f.timesInRow >= f.action.inRow) return false;
   const root = f.action && finishes(CARDS.get(f.action.id)!) ? from : trunk(from);
   let some = false;
   for (const [key, when, list, mode] of spec(f).routes) {

@@ -51,9 +51,11 @@ export function startAction(
   const [lx, lz] =
     lean || link === LINK.fork || a.weapon === "melee" ? lever(w, f, x, y) : lever(w, f);
   const was = lockOf(f);
+  const timesInRow = link === LINK.route && f.action?.id === a.id ? f.timesInRow + 1 : 1;
   endAction(f);
   f.action = a;
   f.moveFrame = 0;
+  f.timesInRow = timesInRow;
   f.idsBeforeMove = f.idsIssued;
   if (link !== LINK.fork) f.side = lean === "side" && x < 0 ? -1 : 1;
   f.cancelPenalty = penal ? 1 : 0;

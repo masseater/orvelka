@@ -1821,7 +1821,9 @@ export class Cpu {
     const skill = this.skill;
     const mind = this.mind;
     mind.followUp = "";
-    if (play.aim === "enter" && play.cancelsInto.includes("melee")) mind.followUp = "melee";
+    if (play.def.inRow && this.random() < this.weights.tempo.pressesAgain)
+      mind.followUp = play.def.id;
+    else if (play.aim === "enter" && play.cancelsInto.includes("melee")) mind.followUp = "melee";
     else if (play.aim === "flee" && play.fallCancels.length) mind.followUp = play.fallCancels[0]!;
     else if (
       this.random() <
@@ -1860,7 +1862,8 @@ export class Cpu {
     }
     const play = PLAYS.get(mind.followUp)!;
     if (me.action && !routeOpen(me, play.key)) return undefined;
-    mind.followUp = "";
+    mind.followUp =
+      me.action === play.def && me.timesInRow + 1 < (play.def.inRow ?? 0) ? play.def.id : "";
     if (
       !this.hasAmmo(me, play) ||
       (scene.mateInWay && shoots(play)) ||

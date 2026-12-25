@@ -286,14 +286,14 @@ export function muzzlesOf(w: World, f: Fighter): (Muzzle & { source: string })[]
   if (a && next) {
     const [x, y, z] = next.shot.kind === "mine" ? muzzle(f, next.from) : [at.x, at.y, at.z];
     const wait = next.at - f.moveFrame;
-    const track = a.rehome ? f.redLock : f.tracking;
     const foe = bySlot(w, f.moveTarget);
     const still = foe && limpOrLying(foe) ? wait : steadiesAt(a) - f.moveFrame;
-    const aim = track && still > 0 ? Math.min(wait, still) : { x: f.aimX, y: f.aimY, z: f.aimZ };
+    const aim =
+      f.tracking && still > 0 ? Math.min(wait, still) : { x: f.aimX, y: f.aimY, z: f.aimZ };
     out.push({
       shot: next.shot,
       wait,
-      track: aim === wait ? track : 0,
+      track: aim === wait ? f.tracking : 0,
       x,
       y,
       z,

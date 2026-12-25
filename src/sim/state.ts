@@ -140,6 +140,7 @@ export interface Fighter {
   skipsLeft: number;
   slowLeft: number;
   rounds: number;
+  timesInRow: number;
   ammo: number[];
   reload: number[];
   loading: number;

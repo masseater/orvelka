@@ -125,7 +125,6 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   if (foe && alive(foe)) aimAt(f, foe);
   for (const s of a.spawns ?? []) {
     if (f.moveFrame === s.at || (quick && f.moveFrame === s.at + 1)) {
-      if (a.rehome) f.tracking = f.redLock;
       const g = goalOf(w, f);
       if (a.face === "follow" && g.slot >= 0) f.yaw = bearing(f, g);
       fire(w, f, s, a.id, f.cancelPenalty ? SYSTEM.damage.cancelRate : 1, g);

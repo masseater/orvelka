@@ -249,12 +249,12 @@ const returns = ({ mode, reload }: Magazine): string =>
 
 function supply(machine: number, a: Arm, arms: readonly Arm[]): string {
   const c = a.cards[0]!;
-  const { ammo } = c.def as ActionDef;
+  const { ammo, inRow } = c.def as ActionDef;
   const lender = actionsOf(MACHINES[machine]!)[c.slot];
   const owner =
     lender?.ammo && lender.id !== c.id && arms.find((x) => x.cards.some((k) => k.id === lender.id));
   const stock = ammo ? `${ammo.max}発 ${returns(ammo)}` : owner ? `${button(owner.key)}と共用` : "";
-  return [stock, anywhere(machine, c)].filter(Boolean).join("　");
+  return [stock, inRow ? `${inRow}連射` : "", anywhere(machine, c)].filter(Boolean).join("　");
 }
 
 function shift(m: MachineSpec, { cards }: Arm): string {

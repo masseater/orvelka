@@ -70,6 +70,9 @@ export const missed = (f: Fighter): boolean =>
   f.hitsLanded === 0 &&
   (f.meleeKey ? f.meleePhase === 1 && f.moveFrame >= stageTiming(f).past : blowIsOver(f));
 
+export const reaimsEachShot = ({ action: a, timesInRow }: Fighter): boolean =>
+  a !== null && (a.rehome === true || (a.inRow !== undefined && timesInRow > 1));
+
 export const finalHitOf = (f: Fighter, s: MeleeStage, at: number): MeleeStage =>
   s.hits && (f.hitsLanded === s.hits - 1 || f.moveFrame + s.every! >= at + s.active)
     ? { ...s, ...s.end }

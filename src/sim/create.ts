@@ -77,6 +77,7 @@ export function createFighter(slot: number, s: Slot, stage: Stage): Fighter {
     skipsLeft: m.skip?.times ?? 0,
     slowLeft: 0,
     rounds: 0,
+    timesInRow: 0,
     ammo: [],
     reload: [],
     loading: 0,

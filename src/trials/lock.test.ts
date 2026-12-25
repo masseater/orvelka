@@ -273,3 +273,49 @@ describe("撃つ手前で狙いを固める射撃", () => {
     for (const s of relayed) expect(toward(s, -40, 0)).toBeLessThan(0.08);
   });
 });
+
+describe("撃った瞬間から押し直して続ける主射", () => {
+  const rows = [...CARDS.values()]
+    .filter((c) => (c.def as ActionDef).inRow && c.key === "main")
+    .map((c) => [c.id, c, c.def as ActionDef] as const);
+  test("続けて撃つ主射が1つはある", () => expect(rows.length).toBeGreaterThan(0));
+  test.each(rows)("%s は、決めた数まで続き、その次は撃ち終わるまで出ない", (_, c, a) => {
+    const start = a.spawns![0]!.at;
+    const born = new Map<number, number>();
+    const r = duel(c.machine, 130);
+    r.play([`${press(c.key)} 5*${start} `.repeat(a.inRow! + 1)], a.total, (w) => {
+      for (const s of mine(w)) if (!born.has(s.id)) born.set(s.id, w.frame);
+    });
+    const times = [...born.values()];
+    const gaps = times.slice(1).map((t, i) => t - times[i]!);
+    expect(gaps.slice(0, a.inRow! - 1).every((n) => n <= start + 2)).toBe(true);
+    expect(gaps[a.inRow! - 1] ?? Infinity).toBeGreaterThan(a.total - start);
+  });
+  const STEPS = [
+    ["押し直す前", 3],
+    ["押し直したあと", 12],
+  ] as const;
+  test.each(
+    rows.flatMap(([id, c, a]) => STEPS.map(([when, wait]) => [id, when, c, a, wait] as const)),
+  )("%s は、%sにステップされても、次の弾が狙い直して曲がる", (_, _when, c, a, wait) => {
+    const start = a.spawns![0]!.at;
+    const seen = new Map<number, { track: number; off: number }>();
+    const r = duel(c.machine, 160);
+    const foe = r.w.fighters.find((f) => f.slot === 2)!;
+    r.play(
+      [`${press(c.key)} 5*${start + 9} `.repeat(3), undefined, `5*${start + wait} 6 5 6 5*60`],
+      60,
+      (w) => {
+        for (const s of mine(w))
+          if (s.age <= 16)
+            seen.set(s.id, {
+              track: s.tracking,
+              off: seen.get(s.id)?.off ?? toward(s, foe.x, foe.z),
+            });
+      },
+    );
+    const shots = [...seen.values()];
+    expect(shots.map((s) => s.track)).toEqual([0, 1, 1]);
+    expect(shots.slice(1).every((s) => s.off < 0.12)).toBe(true);
+  });
+});

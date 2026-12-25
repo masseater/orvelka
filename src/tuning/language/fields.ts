@@ -484,6 +484,10 @@ const more = {
   ),
   green: opt(Green),
   rehome: flag("撃つたびに敵を狙い直す"),
+  inRow: opt(
+    int,
+    "撃った瞬間から、同じボタンを押し直して続けられる数。3 なら3連射。2発目からは、あいだにステップされても狙い直す",
+  ),
   evade: opt(Span, "敵の誘導を切るコマ"),
   armor: opt(Span, "撃たれても斬られてもよろけないコマ"),
   counter: opt(Span, "格闘を受けると返し技を出すコマ"),

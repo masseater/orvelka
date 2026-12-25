@@ -179,6 +179,7 @@ const weights = {
     followsUpAtOpening: 0.35,
     followsUpWhileWatched: 0.08,
     followsUp: 0.1,
+    pressesAgain: 0.8,
     cancelsRecovery: 0.4,
     autofiresFor: 26,
     autofiresForSpread: 46,
