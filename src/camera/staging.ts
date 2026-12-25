@@ -72,7 +72,7 @@ const SHOWN = 18;
 const LEAP = 50;
 const REST = 60;
 const CRASH = 129;
-const STAGE = 170;
+export const VERDICT = 170;
 const SETTLED = 66;
 const HOLD = 90;
 const FALL = 18;
@@ -326,7 +326,7 @@ export class Staging {
       return this.ruins.length
         ? this.last(i, time, (f) => fit(f, 0.5))
         : this.halt(i, time, (f) => fit(f, 0.5));
-    return this.phase === "tableau" ? this.podium(i, time - STAGE, aspect) : null;
+    return this.phase === "tableau" ? this.podium(i, time - VERDICT, aspect) : null;
   }
 
   dispose(): void {
@@ -341,12 +341,12 @@ export class Staging {
       this.cues = [{ name: "ready", k: 1 }];
       return;
     }
-    if (this.t >= STAGE + SETTLED) {
+    if (this.t >= VERDICT + SETTLED) {
       this.t = CLOSING - 1;
       return this.beat();
     }
     if (this.phase === "blow") this.gather();
-    this.t = STAGE + SETTLED - 1;
+    this.t = VERDICT + SETTLED - 1;
     this.beat();
     this.wipe = true;
     this.cues = [...new Set(this.outcome)].map((name) => ({ name, k: 1 }));
@@ -602,7 +602,7 @@ export class Staging {
   private blow(): void {
     if (this.t === REST && this.ruins.length)
       for (const r of this.ruins) this.cues.push({ name: "fall", slot: r.slot, k: 1 });
-    if (this.t >= STAGE) {
+    if (this.t >= VERDICT) {
       this.gather();
       this.pose();
     }
@@ -627,7 +627,7 @@ export class Staging {
   }
 
   private pose(): void {
-    const u = this.t - STAGE;
+    const u = this.t - VERDICT;
     this.cast.frame++;
     this.shown.clear();
     if (u === 0) for (const name of new Set(this.outcome)) this.cues.push({ name, k: 1 });
@@ -767,7 +767,7 @@ export class Staging {
     const foe = bySlot(w, f.target) ?? w.fighters.find((q) => q.team !== f.team)!;
     const back = Math.atan2(f.x - foe.x, f.z - foe.z);
     const way = (this.angle[i] ??= this.round(f, back));
-    const k = smooth(time / STAGE);
+    const k = smooth(time / VERDICT);
     const yaw = back + way.yaw * k;
     const far = mix(46, 30, k);
     const [dx, dz] = heading(yaw);
@@ -836,7 +836,7 @@ export class Staging {
     const crew = this.cast.fighters.filter((f) => f.team === team);
     const p = both ? c : this.post(c, own, "podium");
     const k = smooth(u / 62);
-    const later = this.drawsNear ? smooth((u - (CLOSING - STAGE)) / 50) : 0;
+    const later = this.drawsNear ? smooth((u - (CLOSING - VERDICT)) / 50) : 0;
     const yaw = c.yaw + mix(0.62, 0.17, k) + Math.sin(Math.max(0, u - 60) * 0.0052) * 0.13;
     const far = mix(22, 38, k) + (both ? 9 : 0);
     const [dx, dz] = heading(yaw);

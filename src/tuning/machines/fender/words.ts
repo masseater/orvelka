@@ -4,7 +4,6 @@ export default words({
   name: "FENDER",
   kana: "フェンダー",
   role: "防御・返し技",
-  creed: "ぶつかるために、やわらかくできている",
   modes: { base: "通常" },
   rally: ["浮き直し", "試合で一度だけ、落ちる代わりに倒れて踏みとどまり、耐久100で起き上がる"],
   character: {

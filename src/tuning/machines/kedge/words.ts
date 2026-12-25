@@ -4,7 +4,6 @@ export default words({
   name: "KEDGE",
   kana: "ケッジ",
   role: "支援・換装",
-  creed: "小さな錨が、大きな船を動かす",
   modes: { a: "曳航", b: "投錨" },
   character: {
     plan: "曳航で散らしながら相方を助け、投錨に替えて遠くの着地を撃つ",

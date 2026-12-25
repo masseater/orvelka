@@ -4,7 +4,6 @@ export default words({
   name: "CUTWATER",
   kana: "カットウォーター",
   role: "格闘・切り込み",
-  creed: "舳先は波を割るためにある",
   modes: { base: "通常" },
   character: {
     plan: "走る波の後ろに付いて近づき、波切りで弾を割って入り、錨で引き寄せて逃がさない",
