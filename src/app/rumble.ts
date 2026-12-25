@@ -44,6 +44,7 @@ const DEALT: Felt = {
 
 export const SAMPLE = knock(0.6, 0.5, 180);
 const RECOIL = knock(0.45, 0.25, 100);
+const RAZED = knock(0.6, 0.3, 240);
 const BEAM = knock(0.25, 0.35, 130);
 const READY = knock(0, 0.5, 80);
 const HEAVY: ReadonlySet<string> = new Set([...CARDS.values()].filter(({ key, def }) => shotsOf(def).some((s) => s.dmg >= KICK || (key === "chargeShot" && s.kind !== "laser"))).map(({ id }) => id));
@@ -51,6 +52,7 @@ const HEAVY: ReadonlySet<string> = new Set([...CARDS.values()].filter(({ key, de
 export const heft = (k: Knock): number => k.strong + k.weak * 0.5;
 
 export function knockOf(e: SimEvent, slot: number, v = e.v): Knock | null {
+  if (e.t === "crumble") return e.b === slot ? RAZED : null;
   if (e.t === "shoot") return e.a === slot && !e.v && HEAVY.has(e.s.split("|")[0]!) ? RECOIL : null;
   return (e.a === slot ? TAKEN[e.t]?.(v) : e.b === slot ? DEALT[e.t]?.(v) : null) ?? null;
 }
