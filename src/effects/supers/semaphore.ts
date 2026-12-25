@@ -11,7 +11,8 @@ import { groundAt, type SimEvent } from "#/sim/index.ts";
 import { gain, xyz } from "#/vec.ts";
 import { Cracks } from "./cracks.ts";
 import { Props, poised } from "./props.ts";
-import { POLISHED, box, joined, solid, turned } from "./shapes.ts";
+import { box, joined, solid } from "./shapes.ts";
+import { SHELL_LONG, shell } from "./shell.ts";
 import { Showpiece, type Backstage, type Round, type Scene } from "./showpiece.ts";
 import { Spouts } from "./spouts.ts";
 
@@ -120,28 +121,6 @@ const ship = (): BufferGeometry => {
   ]);
 };
 
-const shell = (): BufferGeometry =>
-  solid(
-    turned(
-      [
-        [0, 0],
-        [0.86, 0],
-        [1, 0.4],
-        [1, 0.9],
-        [1.05, 0.95],
-        [1.05, 1.3],
-        [1, 1.35],
-        [1, 3.1],
-        [0.86, 3.9],
-        [0.55, 4.7],
-        [0, 5.4],
-      ],
-      14,
-    ),
-    (_x, y) => (y > 0.93 && y < 1.33 ? COPPER : y > 3.9 ? NAVY : STEEL),
-    POLISHED,
-  );
-
 export class Semaphore extends Showpiece {
   private readonly ships: Props<"ship">;
   private readonly props: Props<"shell">;
@@ -162,7 +141,7 @@ export class Semaphore extends Showpiece {
     this.cracks = new Cracks(kit);
     this.dust = new Spouts(kit);
     this.ships = new Props(group, { ship: [ship(), FLEET.ships] }, FLEET.haze);
-    this.props = new Props(group, { shell: [shell(), 24] });
+    this.props = new Props(group, { shell: [shell(STEEL, COPPER, NAVY), 24] });
   }
 
   override open(s: Scene): void {
@@ -465,7 +444,7 @@ export class Semaphore extends Showpiece {
     const at = new Vector3().lerpVectors(prev, now, alpha).add(off);
     const size = last ? ROUND.giant : ROUND.size;
     const back = dir.clone().negate();
-    const butt = at.clone().addScaledVector(back, size * 5.4);
+    const butt = at.clone().addScaledVector(back, size * SHELL_LONG);
     this.props.put("shell", butt, poised(dir, FRONT), size);
     const long = ROUND.streak * (last ? 2.4 : 1);
     kit.beams.put(

@@ -5,6 +5,7 @@ import { SPUME, type Kit } from "#/effects/kit.ts";
 import { ARC } from "#/effects/trails.ts";
 import type { V } from "#/render/index.ts";
 import type { Stage } from "#/tuning/index.ts";
+import { gain } from "#/vec.ts";
 
 const TAU = Math.PI * 2;
 const RISE = 0.22;
@@ -76,7 +77,7 @@ export class Spouts {
         at: [at[0], at[1] + 1, at[2]],
         vel: [lean[0] * up + Math.cos(a) * 0.16 * up, up, lean[1] * up + Math.sin(a) * 0.16 * up],
         size: 0.1 + r * 0.03,
-        color: [2, 2, 1.95],
+        color: body ? [2, 2, 1.95] : gain(spray, 1.5),
         life: life * kit.r(1.2, 0.8),
         fall: 0.055,
         drag: 0.99,

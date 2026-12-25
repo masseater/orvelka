@@ -2,6 +2,7 @@ import { Vector3 } from "three/webgpu";
 import type { Volleys } from "#/effects/volleys.ts";
 import type { Actor } from "#/motion/index.ts";
 import { bySlot, type SimEvent, type World } from "#/sim/index.ts";
+import { Bollard } from "./bollard.ts";
 import { Capstan } from "./capstan.ts";
 import { Davit } from "./davit.ts";
 import { Fender } from "./fender.ts";
@@ -11,6 +12,7 @@ import { Skipjack } from "./skipjack.ts";
 import type { Backstage, Round, Scene, Showpiece } from "./showpiece.ts";
 
 const CASTS: Readonly<Record<string, new (b: Backstage, tag: string) => Showpiece>> = {
+  bollard: Bollard,
   capstan: Capstan,
   davit: Davit,
   fender: Fender,
@@ -86,16 +88,17 @@ export class Supers {
 
   private fire(w: World, e: SimEvent, act: Act, actors: readonly Actor[]): void {
     const { piece } = act;
-    const shot = w.shots.find((s) => s.id === e.b);
+    const s = this.scene(w, actors, act.slot);
+    const look = e.s.split("|")[1]!;
+    const spawns = (s.f.action?.id === piece.tag && s.f.action.spawns) || [];
+    const n = spawns.some((q) => q.shot.look === look) ? act.sent++ : -1;
+    const shot = w.shots.find((q) => q.id === e.b);
     const flight = shot && this.volleys.stage(shot.id, piece.takes(shot));
     if (!flight) return;
-    const s = this.scene(w, actors, act.slot);
-    const spawns = (s.f.action?.id === piece.tag && s.f.action.spawns) || [];
-    const n = spawns.some((q) => q.shot === shot.spec) ? act.sent++ : -1;
     const round = {
       n,
       last: n === spawns.length - 1,
-      look: shot.spec.look,
+      look,
       from: new Vector3(e.x, e.y, e.z).add(flight.off),
       flight,
     };
