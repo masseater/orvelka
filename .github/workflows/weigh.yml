@@ -11,13 +11,9 @@ defaults:
     shell: bash
 
 jobs:
-  open:
+  mac:
     runs-on: macos-15
     timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        lead: [was, now]
     steps:
       - run: |
           git init -q me
@@ -30,14 +26,39 @@ jobs:
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: |
-          echo "== 初めて ${{ matrix.lead }}"; node me/pipes.ts "$PWD/me/${{ matrix.lead }}" out/cold 1 || true
-          for k in 1 2 3; do for s in was now; do echo "== $s $k"; node me/pipes.ts "$PWD/me/$s" out/$s$k || true; done; done
-          echo "== 提出ごと"; for k in 0 1 2; do node me/load.ts "$PWD/me/named" out/gpu$k gpu || true; done
-          echo "== 押した瞬間"; node me/load.ts "$PWD/me/${{ matrix.lead == 'now' && 'named' || 'was' }}" out/key trace || true
+          for k in 0 1 2; do echo "== 段ごと $k"; node me/load.ts "$PWD/me/named" out/stamp$k stamp || true; done
         env:
           CHANNEL: chrome
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ matrix.lead }}
+          name: mac
+          path: out
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - run: |
+          git init -q me
+          git -C me fetch -q --depth 1 "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          git -C me checkout -q FETCH_HEAD
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/driver" playwright@1.63.0
+          echo "NODE_PATH=$RUNNER_TEMP/driver/node_modules" >> "$GITHUB_ENV"
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: |
+          node --version
+          echo "== 初めて"; node me/pipes.ts me/named out/cold 1 || true
+          echo "== 2回目"; node me/pipes.ts me/named out/warm || true
+        env:
+          CHANNEL: chrome
+          SIZE: 640x360
+          MORE: "0"
+          REST: "1000"
+          LIMIT: "600"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
           path: out

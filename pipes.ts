@@ -8,7 +8,7 @@ interface Row { kind: string; label: string; at: number; end: number; cost: numb
 const [site, out = "out", trace = ""] = process.argv.slice(2);
 const { CHANNEL, SIZE = "1920x1080", QUERY = "", SLOW = "1", REST = "9000", MORE = "1", ARGS = "--enable-unsafe-webgpu,--ignore-gpu-blocklist,--autoplay-policy=no-user-gesture-required" } = process.env;
 const { chromium } = createRequire("/")("playwright");
-setTimeout(() => { console.log("打ち切り"); process.exit(1); }, 170_000);
+setTimeout(() => { console.log("打ち切り"); process.exit(1); }, +(process.env.LIMIT ?? "170") * 1000);
 const KIND: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".mp3": "audio/mpeg", ".webp": "image/webp", ".jpg": "image/jpeg" };
 const server = createServer((q, r) => {
   const path = join(site!, normalize(decodeURIComponent(new URL(q.url!, "http://x").pathname)).replace(/\/$/, "/index.html"));
