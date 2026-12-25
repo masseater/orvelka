@@ -13,13 +13,13 @@ export interface Playing {
   t: number;
 }
 
-type Grasp = readonly (readonly [at: number, hold: Hold | null])[];
+type Holds = readonly (readonly [at: number, hold: Hold | null])[];
 type Poses = Record<Scene, Part>;
 
 interface Show {
   keys: readonly Key[];
-  R?: Grasp;
-  L?: Grasp;
+  R?: Holds;
+  L?: Holds;
   two?: readonly [from: number, to: number];
   step?: readonly (readonly [foot: 1 | 2, from: number, to: number])[];
   armed?: readonly [from: number, to: number];
@@ -86,7 +86,7 @@ const rouse = (p: Poses, { curl = {}, fling = {}, R, L }: Rousing = {}): Show =>
   const curled: Part = { py: -1.1, pitch: 0.06, waistX: 0.2, chestX: 0.42, headX: 0.42, ...both(-1.05, -0.1, -2.1, 0.45), ...FISTS, sail: 0.06, sailUp: -0.4, sailBack: -0.9, ...curl };
   const flung: Part = { py: -0.5, pitch: -0.02, waistX: -0.08, chestX: -0.24, headX: 0.26, ...both(0.42, 0.95, -0.75, -0.2), ...FISTS, sail: 1.15, sailUp: 0.7, sailBack: 0, ...fling };
   const bent = (part: Part, k: number): Part => ({ ...part, py: part.py! - 0.4 * k, chestX: part.chestX! + 0.12 * k, headX: part.headX! + 0.1 * k });
-  const drawn = ([a, b]: readonly [Hold, Hold]): Grasp => [[0, a], [ROUSED - 3, a], [ROUSED + 2, b]];
+  const drawn = ([a, b]: readonly [Hold, Hold]): Holds => [[0, a], [ROUSED - 3, a], [ROUSED + 2, b]];
   return {
     brisk: 58,
     firm: [ROUSED - 4, ROUSED + 6],
@@ -547,7 +547,7 @@ const showOf = (id: string, s: Style, name: ShowName): Show => {
   return set[name];
 };
 
-function graspAt(list: Grasp, t: number): Grip | null {
+function graspAt(list: Holds, t: number): Grip | null {
   let i = 0;
   while (i < list.length - 1 && t >= list[i + 1]![0]) i++;
   const a = list[i]![1];

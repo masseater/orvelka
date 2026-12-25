@@ -2,7 +2,7 @@ import { all, along, burner, burners, core, facing, facings, inset, lit, nuts, s
 import { Blueprint } from "../blueprint.ts";
 import { type Cage, carve, chamfered, cleave, dent, dye, plated, shave, swollen, tag, through, toward } from "../cage.ts";
 import { HARD, M, aim, hand, hose, hub, piston } from "../kit.ts";
-import { booster, forearm, forkedToe, hamstring, handle, heelPlates, innerThigh, instep, ridgedRump, scoped, shells, shinPlates, skirtPin, triggerGuard, upperArm, visor } from "../limbs.ts";
+import { booster, crownPlates, forearm, forkedToe, handle, heelPlates, instep, ridgedRump, scoped, shinPlates, skirtPin, thighPlates, triggerGuard, upperArm, visor } from "../limbs.ts";
 import { type Solid, type V2, type V3, add, cyl, extrude, fine, flip, move, paint, poly, sym, tube } from "../sdf.ts";
 import { abdomen, flanks, hinge, skeleton } from "../skeleton.ts";
 import { TAU, held, turnX, turned } from "../turnery.ts";
@@ -184,7 +184,7 @@ function helm(b: Blueprint): void {
   }, main), 0.026);
   const crown = shave(whole, [0.1, -0.98, -0.16, -0.62]), under = shave(whole, [-0.06, 0.98, 0.16, 0.5]);
   const [behind, before] = cleave(crown, through([0, 0.5, 1], [0, 0.9, -0.3]), 0.035), [chin, jaw] = cleave(under, through([0, 0.94, -0.34], [0, -0.14, 0.8]), 0.03);
-  b.armor("head", add(plated(facings(before, [0.4, 0.8, 0.45], 0.06, 0.022, 0.8, 0.08), 0.014), plated(dye(behind, all, coal), 0.014)), { mat: main, h: 0.016, name: "crown" });
+  crownPlates(b, [behind, before], [0.4, 0.8, 0.45], 0.08, [main, coal]);
   visor(b, whole, [0, 0, -1, -0.42], [-0.06, 0.98, 0.16, 0.58], [0.1, -0.98, -0.16, -0.52]);
   b.armor("head", add(plated([1, -1].reduce((c, k) => dent(c, toward([0.7 * k, -0.3, 0.62], 0.8, 0.05), { w: 0.06, deep: 0.06, ink: gun }), dye(jaw, all, coal)), 0.012), plated(dye(chin, all, coal), 0.012), sym(vent([0.1, 0.18, 4, frame], jaw, [0.7, -0.3, 0.62], 0, 0, -0.045))), { mat: coal, h: 0.015, name: "jaw" });
   const pod = chamfered(carve({ front: [[-0.62, 1.02], [-0.96, 0.96], [-1.0, 0.5], [-0.62, 0.42]], side: [[0.62, 0.96], [0.7, 0.72], [0.56, 0.46], [-0.4, 0.42], [-0.66, 0.74], [-0.44, 1.02]] }, orange), 0.024);
@@ -229,8 +229,7 @@ function thigh(b: Blueprint): void {
     front: [[-0.42, -0.36], [0.48, -0.3], [0.84, -1.04], [0.72, -2.6], [0.46, -3.3], [-0.28, -3.3], [-0.44, -2.6], [-0.52, -0.96]],
     side: [[-0.46, -0.36], [0.52, -0.3], [0.92, -1.14, 0.34], [0.76, -2.76, 0.34], [0.46, -3.3], [-0.34, -3.3], [-0.5, -2.6], [-0.58, -1.12]],
   }, main, [0.06, 0, 0]), 0.055);
-  const [rear, inner, outer] = shells(blank, through([0.4, 0, 1], [0.1, 0, -0.08]), 0.04), [top, long, foot] = steps(outer, 0.05, through([-0.42, 0.91, 0], [0.4, -0.98, 0]), through([-0.42, 0.91, 0], [0.4, -2.66, 0]));
-  b.armor("hip", add(hamstring(rear, coal), innerThigh(inner, coal), plated(dye(top!, all, coal), 0.028), plated(facing(long!, [0.4, 0, 1], 0.1, 0.045, 0.7, 0.3), 0.028), plated(dye(foot!, all, coal), 0.024), core(blank, 0.09)), { mat: main, name: "thigh" });
+  thighPlates(b, blank, [main, coal], 0.1, through([-0.42, 0.91, 0], [0.4, -0.98, 0]), through([-0.42, 0.91, 0], [0.4, -2.66, 0]));
 }
 
 function shin(b: Blueprint): void {

@@ -9,6 +9,8 @@ const { eye, frame, gun, rubber, trim } = M;
 
 export const visor = (b: Blueprint, whole: Cage, ...lids: readonly Cut[]): void =>
   b.frame("head", add(core(whole, 0.12), plated(dye(lids.reduce((c, q) => shave(c, q), swollen(whole, -0.05)), all, eye), 0)), { h: 0.016, name: "visor" });
+export const crownPlates = (b: Blueprint, [behind, before]: readonly [Cage, Cage], way: V3, by: number, [mat, back]: readonly [number, number]): void =>
+  b.armor("head", add(plated(facings(before, way, 0.06, 0.022, 0.8, by), 0.014), plated(dye(behind, all, back), 0.014)), { mat, h: 0.016, name: "crown" });
 
 export const ridgedRump = (b: Blueprint, c: Cage, mat: number): void => b.armor("pelvis", plated(facings(c, [0.25, 0.1, -1], 0.08, 0.045), 0.026), { mat, name: "rump" });
 export const flatRump = (b: Blueprint, c: Cage, mat: number): void => b.armor("pelvis", plated(facing(c, [0, 0.2, -1], 0.1, 0.04, 0.9, 0.4), 0.028), { mat, name: "rump" });
@@ -26,12 +28,18 @@ export const forearm = (b: Blueprint, c: Cage, [mat, ends]: readonly [number, nu
   b.armor("elbow", add(plated(dye(cuff!, all, ends), 0.026), plated(panelled, 0.028), plated(dye(elbow!, all, ends), 0.024), core(c, 0.09), vent([0.18, 0.2, 4, frame], plate!, [0, 0, -1], 0, 0, -0.02)), { mat, name: "forearm" });
 };
 
-export const shells = (c: Cage, behind: Cut, middle: number): [rear: Cage, inner: Cage, outer: Cage] => {
+const shells = (c: Cage, behind: Cut, middle: number): [rear: Cage, inner: Cage, outer: Cage] => {
   const [rear, front] = cleave(c, behind, 0.05);
   return [rear, ...cleave(front, through([1, 0, 0], [middle, 0, 0]), 0.045)];
 };
 export const hamstring = (c: Cage, ink: number): Solid => plated(facing(dye(c, all, ink), [-1, 0, -0.2], 0.1, 0.04, 0.8, 0.5), 0.028);
-export const innerThigh = (c: Cage, ink: number): Solid => plated(facing(dye(c, all, ink), [-0.4, 0, 1], 0.09, 0.04, 0.8, 0.5), 0.026);
+export const thighPlates = (b: Blueprint, c: Cage, [mat, ink]: readonly [number, number], w: number, ...cuts: readonly Cut[]): void => {
+  const [rear, inner, outer] = shells(c, through([0.4, 0, 1], [0.1, 0, -0.08]), 0.04), [top, long, ...foot] = steps(outer, 0.05, ...cuts);
+  b.armor("hip", add(
+    hamstring(rear, ink), plated(facing(dye(inner, all, ink), [-0.4, 0, 1], 0.09, 0.04, 0.8, 0.5), 0.026),
+    plated(dye(top!, all, ink), 0.028), plated(facing(long!, [0.4, 0, 1], w, 0.045, 0.7, 0.3), 0.028), ...foot.map((q) => plated(dye(q, all, ink), 0.024)), core(c, 0.09),
+  ), { mat, name: "thigh" });
+};
 
 export const shinPlates = (b: Blueprint, c: Cage, [mat, inside, hem]: readonly [number, number, number], behind: Cut, above: Cut): void => {
   const [back, inner, outer] = shells(c, behind, 0.03), [long, low] = steps(outer, 0.05, above);
