@@ -1,3 +1,5 @@
+import { lettersInUse } from "#/words.ts";
+import { BODY, FIGURE } from "./palette.ts";
 import { glyphs, type Glyph } from "./strokes.ts";
 
 const EM = 1000;
@@ -389,12 +391,19 @@ export function buildFont(weight: number): ArrayBuffer {
 }
 
 export async function loadTypeface(): Promise<void> {
-  for (const [w, t] of [
-    ["400", 88],
-    ["700", 132],
-  ] as const) {
-    const f = new FontFace("Orvelka", buildFont(t), { weight: w });
-    await f.load();
-    document.fonts.add(f);
-  }
+  const drafts = (
+    [
+      ["400", 88],
+      ["700", 132],
+    ] as const
+  ).map(async ([weight, thick]) => {
+    const face = new FontFace("Orvelka", buildFont(thick), { weight });
+    await face.load();
+    document.fonts.add(face);
+  });
+  await Promise.all([
+    ...drafts,
+    document.fonts.load(`italic 900 1em ${FIGURE}`, "0A"),
+    document.fonts.load(`800 1em ${BODY}`, `0A${lettersInUse()}`),
+  ]);
 }

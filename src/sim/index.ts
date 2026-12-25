@@ -79,6 +79,7 @@ export { climbOf, dashSpeed, glideSpeed, legsOf, type Climb } from "./legs.ts";
 export { needsLoading } from "./magazine.ts";
 export { cloneWorld, hashWorld } from "./snapshot.ts";
 export { groundAt, hillHeight, segmentHit, surfaceAt, without, type Brittle } from "./stage.ts";
+export { holdsOut } from "./respawn.ts";
 export {
   ORDER,
   ST,

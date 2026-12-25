@@ -30,7 +30,7 @@
   display: grid;
   grid-template-columns: calc(var(--u) * 51.6) calc(var(--u) * 34) 1fr;
   align-items: start;
-  gap: calc(var(--u) * 3.4);
+  gap: calc(var(--u) * 2.4);
   height: calc(var(--u) * 13.4);
 }
 .panel.dossier header b {

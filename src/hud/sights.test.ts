@@ -36,7 +36,7 @@ function look(names: Record<number, string>, height = 0): { at: (s: string) => W
   } as unknown as BattleView;
   const sights = new Sights(new Brush(g as unknown as CanvasRenderingContext2D));
   sights.tick(w, me);
-  sights.draw(w, view, 0, me, () => "#fff", names, {}, [], VW, VH, 400);
+  sights.draw(w, view, 0, me, () => "#fff", names, [], VW, VH, 400);
   return { at: (s) => written.find((t) => t.text === s)!, w };
 }
 

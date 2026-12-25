@@ -23,3 +23,4 @@ export {
   type F4,
 } from "./node.ts";
 export { createPipeline, type Quality, type ViewPipeline } from "./pipeline.ts";
+export { luma } from "./smooth.ts";

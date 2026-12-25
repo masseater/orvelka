@@ -9,6 +9,7 @@ import {
   type Lever,
   type MachineSpec,
 } from "#/tuning/index.ts";
+import { UPRIGHT } from "./told.ts";
 
 const KEYS = ["main", "sub", "spShot", "spMelee", "chargeShot", "chargeMelee"] as const;
 export type Key = (typeof KEYS)[number];
@@ -216,7 +217,7 @@ export const formsOf = (f: Fighter): Form[] => {
   if (!m.morph) return modes.length > 1 ? modes : [];
   const fly = f.state === ST.morph;
   return [
-    ...(modes.length > 1 ? modes : [{ name: "人型", on: !fly }]),
+    ...(modes.length > 1 ? modes : [{ name: UPRIGHT, on: !fly }]),
     { name: m.morph.name, on: fly, boat: true },
   ];
 };
