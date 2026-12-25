@@ -1,22 +1,19 @@
 import {
-  cameraFar,
-  cameraNear,
   clamp,
   dot,
   float,
   floor,
   fract,
-  linearDepth,
   max,
   min,
   mix,
+  positionView,
   smoothstep,
   texture,
   varying,
   vec2,
   vec3,
   vec4,
-  viewportLinearDepth,
 } from "three/tsl";
 import type { Mesh, Vector3 } from "three/webgpu";
 import {
@@ -27,6 +24,7 @@ import {
   f3,
   f4,
   flame,
+  stretchToSolid,
   type Air,
   type Batch,
   type F1,
@@ -148,10 +146,7 @@ export class Clouds {
     );
     const heat = f1(t.w.mul(t.w));
     const soft = clamp(
-      f1(viewportLinearDepth)
-        .sub(f1(linearDepth()))
-        .mul(f1(cameraFar).sub(f1(cameraNear)))
-        .div(A.w.mul(0.32).add(0.4)),
+      stretchToSolid().sub(1).mul(positionView.z.negate()).div(A.w.mul(0.32).add(0.4)),
       0,
       1,
     );

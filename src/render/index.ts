@@ -4,9 +4,11 @@ export { bake } from "./bake.ts";
 export { Batch, billboard, elapse, shining, silent } from "./batch.ts";
 export { GUEST, HIDDEN, Marks, ghostMaterial, sift, stamped, type Pen } from "./contour.ts";
 export { density, fit } from "./density.ts";
+export { stretchToSolid } from "./depth.ts";
 export { grainTexture } from "./grain.ts";
 export { HitBoxes } from "./hitboxes.ts";
 export { Insert } from "./inset.ts";
+export { Mirror, held, hidden, type Pool } from "./mirror.ts";
 export {
   either,
   either3,

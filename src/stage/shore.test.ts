@@ -1,14 +1,16 @@
 import { expect, it } from "vite-plus/test";
+import { groundAt } from "#/sim/index.ts";
 import { STAGES } from "#/tuning/index.ts";
-import { wetness } from "./shore.ts";
+import { poolsOf, wetness } from "./shore.ts";
 import { HAUL, survey } from "./site.ts";
 
 const [saltpan, drydock, whalefall] = (["saltpan", "drydock", "whalefall"] as const).map((id) =>
   STAGES.find((s) => s.id === id)!,
 ) as [(typeof STAGES)[number], (typeof STAGES)[number], (typeof STAGES)[number]];
 const hues = (count: number): number[] => Array.from({ length: count }, () => 0);
+const siteOf = (stage: typeof saltpan) => survey(stage, hues(stage.solids.length));
 const wetOn = (stage: typeof saltpan, soil: "crust" | "slab" | "silt") =>
-  wetness(survey(stage, hues(stage.solids.length)), soil);
+  wetness(siteOf(stage), soil);
 const share = (wet: ReturnType<typeof wetness>, half: number): number => {
   const spots = Array.from({ length: 80 * 80 }, (_, i) => [
     ((i % 80) / 79 - 0.5) * 2 * half,
@@ -40,4 +42,23 @@ it("鯨の丘の水は水路だけで、船渠の床はどこも水しぶきを�
   expect(creek).toBeGreaterThan(0.005);
   expect(creek).toBeLessThan(0.1);
   expect(share(wetOn(drydock, "slab"), drydock.half)).toBe(0);
+});
+
+it("塩の原の水は、どこも鏡を描く範囲に入り、範囲どうしは重ならない", () => {
+  const site = siteOf(saltpan);
+  const [wet, pools] = [wetness(site, "crust"), poolsOf(site, "crust")];
+  const holding = (x: number, z: number) =>
+    pools.filter(([left, back, right, front]) => x > left && x < right && z > back && z < front);
+  for (let x = -saltpan.half; x < saltpan.half; x += 7.3)
+    for (let z = -saltpan.half; z < saltpan.half; z += 7.3) {
+      if (groundAt(saltpan, x, z, 200) > 0) continue;
+      const held = holding(x, z).length;
+      expect(held, `${x}, ${z}`).toBeLessThanOrEqual(1);
+      if (wet(x, 0, z) > 0) expect(held, `${x}, ${z}`).toBe(1);
+    }
+});
+
+it("めったに見えない船渠の水たまりと、細い鯨の丘の水路には鏡を描かない", () => {
+  expect(poolsOf(siteOf(drydock), "slab")).toEqual([]);
+  expect(poolsOf(siteOf(whalefall), "silt")).toEqual([]);
 });

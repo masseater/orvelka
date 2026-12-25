@@ -1,8 +1,6 @@
 import {
   abs,
   atan,
-  cameraFar,
-  cameraNear,
   cameraPosition,
   clamp,
   cos,
@@ -13,7 +11,6 @@ import {
   min,
   mix,
   positionGeometry,
-  positionView,
   positionWorld,
   sin,
   smoothstep,
@@ -23,7 +20,6 @@ import {
   vec2,
   vec3,
   vec4,
-  viewportLinearDepth,
 } from "three/tsl";
 import { BackSide, GreaterEqualDepth, type Mesh } from "three/webgpu";
 import {
@@ -37,6 +33,7 @@ import {
   f4,
   grainTexture,
   power,
+  stretchToSolid,
   type Air,
   type F1,
   type F2,
@@ -132,12 +129,7 @@ export class Imprints {
     m.side = BackSide;
     m.depthFunc = GreaterEqualDepth;
     m.positionNode = A.xyz.add(positionGeometry.mul(vec3(A.w, A.w.mul(STEEPEST).add(1), A.w)));
-    const deep = f1(viewportLinearDepth)
-      .mul(f1(cameraFar).sub(f1(cameraNear)))
-      .add(f1(cameraNear));
-    const hit = f3(
-      cameraPosition.add(positionWorld.sub(cameraPosition).mul(deep.div(positionView.z.negate()))),
-    );
+    const hit = f3(cameraPosition.add(positionWorld.sub(cameraPosition).mul(stretchToSolid())));
     const from = f3(hit.sub(A.xyz));
     const [cr, sr] = [cos(C.y), sin(C.y)];
     const p = f2(

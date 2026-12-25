@@ -92,7 +92,7 @@ export async function stage(q: URLSearchParams): Promise<void> {
     arena.ruins.frame(1);
   }
   if (q.has("none")) for (const e of list) e.m.rig.mesh.visible = false;
-  const p = createPipeline(renderer, arena.scene, cam, (q.get("quality") ?? "mid") as Quality);
+  const p = createPipeline(renderer, arena, cam, (q.get("quality") ?? "mid") as Quality);
   p.render();
   p.render();
   window.benchInfo = {

@@ -24,7 +24,7 @@ interface Spot {
   yaw: number;
 }
 const SPOTS: Record<string, Spot> = {
-  saltpan: { x: 26.5, z: 51, yaw: 0.5 },
+  saltpan: { x: 198, z: 188, yaw: -1.7 },
   drydock: { x: -20, z: -90, yaw: 1.77 },
   whalefall: { x: 20, z: 100, yaw: -0.92 },
 };
@@ -166,7 +166,7 @@ export class Showroom {
       arena,
       effects: new Effects(arena, LOOKS[stage.id]!),
       quality,
-      pipe: createPipeline(this.renderer, arena.scene, this.camera, quality),
+      pipe: createPipeline(this.renderer, arena, this.camera, quality),
       stocked: false,
     };
   }
@@ -224,7 +224,7 @@ export class Showroom {
   private async tune(): Promise<void> {
     const place = this.place!;
     const { quality } = this.save.settings;
-    const pipe = createPipeline(this.renderer, place.arena.scene, this.camera, quality);
+    const pipe = createPipeline(this.renderer, place.arena, this.camera, quality);
     await prepare(place.arena.scene, [pipe]);
     place.pipe.dispose();
     Object.assign(place, { quality, pipe });

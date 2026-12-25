@@ -1,7 +1,7 @@
 import { Group, type Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { BURST_TINT, type Actor } from "#/motion/index.ts";
-import type { V } from "#/render/index.ts";
+import { hidden, type V } from "#/render/index.ts";
 import {
   ST,
   alive,
@@ -61,7 +61,7 @@ export class Effects {
   private readonly field: Arena["field"];
 
   constructor(
-    { scene, ...ground }: Ground & Pick<Arena, "scene">,
+    { scene, mirror, ...ground }: Ground & Pick<Arena, "scene" | "mirror">,
     look: StageLook,
     actors: readonly Actor[] = [],
   ) {
@@ -79,6 +79,7 @@ export class Effects {
     this.wakes = new Wakes(kit);
     this.pillars = new Pillars(kit);
     this.mantles = new Map(actors.map((a) => [a.slot, new Mantle(a.rig)]));
+    mirror.asides.push(hidden(kit.marks.mesh), () => kit.peek.whole());
     scene.add(this.group);
   }
 
