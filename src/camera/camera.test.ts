@@ -2,7 +2,7 @@ import { Vector3 } from "three/webgpu";
 import { describe, expect, it } from "vite-plus/test";
 import { NEUTRAL, fixed, stepWorld, type Fighter, type World } from "#/sim/index.ts";
 import { enter, mirrored, parse, rig } from "#/trials/index.ts";
-import { CARDS, MACHINES, isMelee, type MoveCard } from "#/tuning/index.ts";
+import { CARDS, MACHINES, isMelee, type MeleeDef, type MoveCard } from "#/tuning/index.ts";
 import { Follow, cueOf } from "./camera.ts";
 import { CUED, cuesOf } from "./cues.ts";
 
@@ -203,6 +203,29 @@ describe("FRESNEL の身代わり灯", () => {
     }
   });
 });
+
+it.each([40, 80, 120])(
+  "CUTWATER の覚醒技の最後の一太刀で、敵がカメラの目の前へ入って剣を隠さない（距離 %i）",
+  (dist) => {
+    const card = CARDS.get("cutwater.super")!;
+    const { w } = rig([card.machine, null, 0, null], { dist });
+    const [me, foe] = w.fighters as [Fighter, Fighter];
+    foe.hp = 9999;
+    const cam = new Follow();
+    const spot = sightOf(cam);
+    const last = (card.def as MeleeDef).stages.length - 1;
+    const seen = parse(`5*${HOLD} ${enter(me, card)} 5*240`).flatMap((word) => {
+      stepWorld(w, [word, NEUTRAL, NEUTRAL, NEUTRAL]);
+      film(cam, w, me, 16 / 9);
+      if (me.meleeStage !== last || me.meleePhase !== 1) return [];
+      const near = cam.camera.position.distanceTo({ x: foe.x, y: foe.y + 9, z: foe.z });
+      return [{ near, wide: [me, foe].map((f) => Math.abs(spot(f.x, f.y + 9, f.z)[0])) }];
+    });
+    expect(seen.length).toBeGreaterThan(40);
+    expect(Math.min(...seen.map((s) => s.near))).toBeGreaterThan(36);
+    expect(Math.max(...seen.flatMap((s) => s.wide))).toBeLessThan(0.8);
+  },
+);
 
 it("カメラの表に、実在しない技の行がない", () => {
   expect(CUED.filter((id) => !CARDS.has(id))).toEqual([]);
