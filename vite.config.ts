@@ -24,7 +24,14 @@ const ROCKS = "/src/stage/rocks.ts";
 export default defineConfig({
   base: "./",
   publicDir: false,
-  build: { target: "esnext", chunkSizeWarningLimit: 3000, assetsInlineLimit: 0 },
+  build: {
+    target: "esnext",
+    chunkSizeWarningLimit: 3000,
+    assetsInlineLimit: 0,
+    rolldownOptions: {
+      output: { codeSplitting: { groups: [{ name: "style", test: /\.css$/ }] } },
+    },
+  },
   worker: { format: "es" },
   plugins: [
     {

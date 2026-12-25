@@ -1,6 +1,6 @@
 import { Matrix4, Scene, Vector3, type WebGPURenderer } from "three/webgpu";
-import { refine } from "#/mech/index.ts";
-import { outlineOf, type Actor } from "#/motion/index.ts";
+import { mechOf, refine } from "#/mech/index.ts";
+import { outlineOf, turnLetters, type Actor } from "#/motion/index.ts";
 import { Marks, createCutout, type Cutout } from "#/render/index.ts";
 import { createRenderer, release } from "#/stage/index.ts";
 import { MACHINES, STAGES } from "#/tuning/index.ts";
@@ -54,8 +54,8 @@ class Sitting {
     this.cutout = createCutout(renderer, this.scene, this.finder.camera);
   }
 
-  async whole(machine: number): Promise<{ plate: Plate; brow: Brow }> {
-    const actor = await this.pose(machine, stanceOf(machine, false));
+  async whole(machine: number, turned: boolean): Promise<{ plate: Plate; brow: Brow }> {
+    const actor = await this.pose(machine, stanceOf(machine, false), turned);
     const outline = outlineOf(actor.rig);
     const [low, high] = outline.reduce(
       ([a, b], [, y]) => [Math.min(a, y), Math.max(b, y)],
@@ -105,8 +105,11 @@ class Sitting {
     });
   }
 
-  private async pose(machine: number, stance: Stance): Promise<Actor> {
-    await refine(MACHINES[machine]!.id);
+  private async pose(machine: number, stance: Stance, turned = false): Promise<Actor> {
+    const { id } = MACHINES[machine]!;
+    await refine(id);
+    const { sheet } = mechOf(id);
+    if (sheet) turnLetters(sheet, turned);
     const actor = posed(machine, stance);
     const { mesh, uniforms, sight, code } = actor.rig;
     sight.pin(FINEST);
@@ -147,10 +150,10 @@ export async function portrait(): Promise<void> {
   window.benchPicture = async (name) => {
     const stage = STAGES.findIndex((_, i) => name === `stage${i}`);
     if (stage >= 0) return { file: await print(await vista(renderer, stage), VIEW.bytes) };
-    const [id, bust] = name.split(".");
+    const [id, how] = name.split(".");
     const machine = MACHINES.findIndex((m) => m.id === id);
-    if (bust) return { file: await print(await sitting.bust(machine), BUST.bytes) };
-    const { plate, brow } = await sitting.whole(machine);
+    if (how === "bust") return { file: await print(await sitting.bust(machine), BUST.bytes) };
+    const { plate, brow } = await sitting.whole(machine, how === "turned");
     return { file: await print(plate, WHOLE.bytes), brow };
   };
 }

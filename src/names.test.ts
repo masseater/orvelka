@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vite-plus/test";
-import { CARDS, MACHINES, STAGES } from "#/tuning/index.ts";
+import { CARDS, MACHINES, REACTIONS, STAGES, type ReactionKind } from "#/tuning/index.ts";
 
 const JAPANESE = /[\u3040-\u30ff\u4e00-\u9fff]/;
 
@@ -14,10 +14,11 @@ describe("英語の名前", () => {
     vi.unstubAllGlobals();
   });
 
-  test("機体、ステージ、形、変形の名前に、日本語が残らない", () => {
+  test("機体、ステージ、形、変形、やられ方の名前に、日本語が残らない", () => {
     const told = [
       names.UPRIGHT,
       ...STAGES.map((_, i) => names.placeOf(i)),
+      ...(Object.keys(REACTIONS) as ReactionKind[]).map((kind) => names.fateOf(kind)),
       ...MACHINES.flatMap((m, i) => [
         names.nameOf(i),
         names.kindOf(i),

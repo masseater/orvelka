@@ -32,7 +32,7 @@ export const ENGLISH: Record<string, Record<string, string>> = {
     "spshot.back": "Keel Throw",
     spmelee: "Wavebreaker Charge",
     "spmelee.side": "Wave Ride",
-    cs: "Twin Palm Cannon",
+    cs: "Scatter Palm",
     cm: "Great Cleave",
     super: "Total Severance",
     n: "Keel Strike",

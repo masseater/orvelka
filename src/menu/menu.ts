@@ -75,6 +75,7 @@ export interface View {
   name: string;
   html: () => string;
   solid?: boolean;
+  hud?: boolean;
 }
 
 export interface Spec {
@@ -242,9 +243,15 @@ export class Menu {
     const f = this.stack.at(-1);
     if (!f) return;
     f.at = at ?? f.at;
+    const was = this.spec?.rows ?? [];
     this.spec = f.page.make();
-    const i = this.spec.rows.findIndex((r) => r.id === f.at);
-    this.at = i >= 0 ? i : Math.max(0, Math.min(this.at, this.spec.rows.length - 1));
+    const { rows, first } = this.spec;
+    const seek = (id?: string): number => rows.findIndex((r) => r.id === id);
+    const i = seek(f.at);
+    const near = was.some((r) => seek(r.id) >= 0)
+      ? Math.min(this.at, rows.length - 1)
+      : seek(first);
+    this.at = i >= 0 ? i : Math.max(0, near);
     if (i < 0) {
       this.cell = null;
       this.typing = null;
@@ -267,13 +274,16 @@ export class Menu {
     this.deaf = until;
   }
 
+  private follow(): void {
+    const live = this.spec?.live?.() ?? "";
+    if (live === this.seen) return;
+    this.seen = live;
+    this.refresh();
+  }
+
   feed(cues: readonly Cue[], now: number): void {
     this.now = now;
-    const live = this.spec?.live?.() ?? "";
-    if (live !== this.seen) {
-      this.seen = live;
-      this.refresh();
-    }
+    this.follow();
     for (const c of cues) {
       if (!this.spec || now < this.deaf) return;
       if (this.spec.heeds?.(c.go) === false) {
@@ -283,6 +293,7 @@ export class Menu {
       const was = this.loads;
       this.obey(c);
       if (this.loads !== was) return;
+      this.follow();
     }
   }
 

@@ -28,8 +28,11 @@ export function* rerun({ setup, words, frames, mode, drill, turns = [] }: Log): 
   for (let i = 0; i <= frames; i++) {
     for (const { at, reset, options } of turns) {
       if (at !== i) continue;
-      if (reset) restart(w);
-      if (reset) lesson?.place(w);
+      if (reset) {
+        restart(w);
+        training?.rewind();
+        lesson?.place(w);
+      }
       if (options) Object.assign(training!.options, options);
     }
     if (i === frames) return;

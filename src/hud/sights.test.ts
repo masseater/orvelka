@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { BattleView } from "#/battle/index.ts";
+import type { Scene } from "./scene.ts";
 import { Brush } from "#/lettering/index.ts";
 import { createWorld, spec } from "#/sim/index.ts";
 import { Sights } from "./sights.ts";
@@ -41,7 +41,7 @@ function look(
       y: height + y * 0.01,
       front: true,
     }),
-  } as unknown as BattleView;
+  } as unknown as Scene;
   const sights = new Sights(new Brush(g as unknown as CanvasRenderingContext2D));
   sights.tick(w, me);
   sights.draw(w, view, 0, me, () => "#fff", names, [], VW, VH, 400);

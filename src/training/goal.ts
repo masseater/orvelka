@@ -54,11 +54,13 @@ const down = (held: number, a: Action): boolean => {
   const btn = held & BTN.burst ? held | THREE : held;
   return a === "jump"
     ? (btn & BTN.jump) !== 0
-    : a === "sub" || a === "spShot" || a === "spMelee"
-      ? gripped(btn, a)
-      : a === "shot"
-        ? gripped(btn, "main")
-        : a === "melee" && gripped(btn, "melee");
+    : a === "search"
+      ? (btn & BTN.search) !== 0
+      : a === "sub" || a === "spShot" || a === "spMelee"
+        ? gripped(btn, a)
+        : a === "shot"
+          ? gripped(btn, "main")
+          : a === "melee" && gripped(btn, "melee");
 };
 const leans = (stick: Stick | undefined, x: number, y: number): boolean =>
   !stick ||
@@ -102,10 +104,11 @@ class Watch {
   met({ btn, x, y }: Pad, was: Pad, clock: number, dip: number): boolean {
     if (!this.beat) return false;
     const { stick, keys, how, hold } = this.beat;
-    if (!keys)
-      return stick === "guard"
-        ? y > 0 && clock - dip < DIP
-        : !!stick && this.twice((x !== 0 || y !== 0) && !was.x && !was.y, clock);
+    if (!keys) {
+      if (stick === "guard") return y > 0 && clock - dip < DIP;
+      const leant = !!stick && (x !== 0 || y !== 0) && !was.x && !was.y;
+      return how === "twice" ? this.twice(leant, clock) : leant;
+    }
     const on = keys.every((a) => down(btn, a));
     const before = keys.every((a) => down(was.btn, a));
     if (how === "free") return before && !on;

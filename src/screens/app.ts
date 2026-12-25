@@ -4,6 +4,7 @@ import type { Menu, Tone } from "#/menu/index.ts";
 import type { Party } from "#/online/index.ts";
 import type { Logbook } from "#/records/index.ts";
 import type { SaveData } from "#/save/index.ts";
+import type { World } from "#/sim/index.ts";
 import type { Form, Lots, MatchConfig } from "#/sortie/index.ts";
 import { words } from "#/words.ts";
 import type { Filming } from "./filming.ts";
@@ -22,7 +23,12 @@ export interface Desk {
   readonly page: string;
 }
 
-export type Pose = "title" | "home" | "setup" | "room" | "dossier";
+export type Pose = "title" | "home" | "setup" | "dossier";
+
+export interface Showing {
+  readonly world: World;
+  tick(): boolean;
+}
 
 export interface App {
   readonly save: SaveData;
@@ -47,6 +53,7 @@ export interface App {
   keep(): void;
   pose(at: Pose): void;
   show(machine: number): void;
+  perform(show: Showing): void;
   stand(stage: number): void;
   play(cfg: MatchConfig): void;
   playEndlessly(): void;
@@ -71,5 +78,3 @@ export const keyOf =
   (a: Action): string =>
     app.devices.label(app.devices.last() ?? "keysA", a);
 export const many = (n: number): string => n.toLocaleString("ja-JP");
-export const minutes = (frames: number): string =>
-  `${Math.floor(frames / 3600)}分${String(Math.floor(frames / 60) % 60).padStart(2, "0")}秒`;

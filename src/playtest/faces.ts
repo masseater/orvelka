@@ -13,7 +13,7 @@ export async function drawFaces(asked: readonly string[], out: string): Promise<
   const strange = asked.filter((name) => !known.includes(name));
   if (strange.length) throw new Error(`${strange.join()} はない。選べるのは ${known.join()}`);
   const queue = (asked.length ? asked : known).flatMap((name) =>
-    machines.includes(name) ? [name, `${name}.bust`] : [name],
+    machines.includes(name) ? [name, `${name}.turned`, `${name}.bust`] : [name],
   );
   const brows = JSON.parse(readFileSync(BROWS, "utf8")) as Record<string, readonly number[]>;
   mkdirSync(out, { recursive: true });
@@ -28,7 +28,8 @@ export async function drawFaces(asked: readonly string[], out: string): Promise<
       const { file, brow } = await page.evaluate((n) => window.benchPicture!(n), name);
       const picture = bytesOf(file);
       writeFileSync(`${out}${name}.webp`, picture);
-      if (brow) brows[name] = brow.map((part) => Math.round(part * 1000) / 1000);
+      if (machines.includes(name) && brow)
+        brows[name] = brow.map((part) => Math.round(part * 1000) / 1000);
       console.log(name, `${Math.round(picture.length / 1000)} KB`);
     }
   };

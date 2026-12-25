@@ -2,7 +2,6 @@ export {
   ACTIONS,
   ACTION_NAME,
   DEVICES,
-  DEVICE_NAME,
   Devices,
   assign,
   barred,
@@ -19,5 +18,6 @@ export {
   type Refusal,
   type Way,
 } from "./devices.ts";
-export { keyboardSvg, padSvg } from "./diagram.ts";
+export { SHORT, keyboardSvg, padSvg } from "./diagram.ts";
+export { keysAtHand } from "./hands.ts";
 export { Rumble, SAMPLE } from "./rumble.ts";

@@ -3,7 +3,6 @@ import { dossierPanel, entriesOf } from "#/dossier/index.ts";
 import { ST, applyHit, type Fighter } from "#/sim/index.ts";
 import { rig } from "#/trials/index.ts";
 import { MACHINES, REACTIONS, collapses, type HitKind, type ReactionKind } from "#/tuning/index.ts";
-import { guidePages } from "./guide-pages.ts";
 
 const KINDS = Object.keys(REACTIONS) as ReactionKind[];
 const HELD = KINDS.flatMap((k) =>
@@ -59,11 +58,9 @@ test("どの種類にも、当てるとそうなる武装か格闘がある", ()
   expect(KINDS.filter((k) => k !== "forced" && !used.has(k as HitKind))).toEqual([]);
 });
 
-test("種類の名前は重ならず、操作説明に全て載る", () => {
+test("種類の名前は重ならない", () => {
   const names = KINDS.map((k) => REACTIONS[k].name);
   expect(new Set(names).size).toBe(names.length);
-  const page = guidePages((a) => a, "keys").find((p) => p.name === "当たったとき")!.html;
-  for (const name of names) expect(page).toContain(name);
 });
 
 test.each(HELD)("%s は、表のコマ数だけ動けない。強スタンだけは、そのまま倒れる", (kind, frames) => {

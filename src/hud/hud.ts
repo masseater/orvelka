@@ -1,4 +1,3 @@
-import type { BattleView } from "#/battle/index.ts";
 import { CAMERA } from "#/camera/index.ts";
 import { Brush, INK, SALT, SEA, SIDE, alpha } from "#/lettering/index.ts";
 import { nameOf } from "#/names.ts";
@@ -9,10 +8,13 @@ import { Chart } from "./chart.ts";
 import { Ensign, REACH } from "./ensign.ts";
 import { Forces, MATE, berth } from "./forces.ts";
 import { Hull } from "./hull.ts";
+import { fixed, tag, told } from "./legend.ts";
 import { arcade, cap, capLong, type Caps } from "./keys.ts";
 import { Notices, type Notice } from "./notices.ts";
 import { proclaim } from "./proclaim.ts";
 import { Rack } from "./rack.ts";
+import type { Scene } from "./scene.ts";
+import { isSeat } from "./seat.ts";
 import { Sights } from "./sights.ts";
 import { Slate, type Box } from "./slate.ts";
 import { titles, type Billing, type Heading } from "./titles.ts";
@@ -48,6 +50,7 @@ export class Hud implements Billing {
   names: Record<number, string> = {};
   squads: readonly string[] | null = null;
   caps: Caps = arcade;
+  named = false;
 
   constructor(canvas: HTMLCanvasElement, slot: number, index: number) {
     this.canvas = canvas;
@@ -140,9 +143,10 @@ export class Hud implements Billing {
     this.notices.tick();
   }
 
-  draw(w: World, view: BattleView): void {
-    const { b } = this;
+  draw(w: World, view: Scene): void {
+    const { b, named } = this;
     const { g } = b;
+    if (named && !this.beats) this.tick(w);
     const { width, height } = this.canvas;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, width, height);
@@ -151,8 +155,8 @@ export class Hud implements Billing {
     const home = (this.home ??= me.team);
     g.textBaseline = "alphabetic";
     g.lineJoin = "miter";
-    const { hud } = view.staging;
-    const show = hud * (1 - (view.cutin.now?.open ?? 0));
+    const hud = named ? 1 : view.staging.hud;
+    const show = named ? 1 : hud * (1 - (view.cutin.now?.open ?? 0));
     const {
       rack,
       hull,
@@ -162,7 +166,7 @@ export class Hud implements Billing {
     const moved = this.beats !== this.drawn;
     this.drawn = this.beats;
     if (moved) this.turn = 1 - this.turn;
-    sights.told = this.notices.box(vh);
+    sights.told = named ? [] : this.notices.box(vh);
     if (show >= 1)
       sights.draw(
         w,
@@ -232,12 +236,21 @@ export class Hud implements Billing {
     if (show >= 1) {
       sights.chain(vw, vh);
       if (alive(me)) this.ensign.call(me, vw, vh);
-      this.notices.draw(vh);
-      if (this.hints.length) this.whisper(vw, vh);
+      if (!named) this.notices.draw(vh);
+      if (this.hints.length && !named) this.whisper(vw, vh);
       if (me.state === ST.dead && !w.over) this.redeploy(me, vw, vh);
     }
+    if (named) return this.call(w, me, vw, vh);
     proclaim(b, w, view, home, this.names, vw, vh);
     titles(b, w, view, this, vw, vh);
+  }
+
+  private call(w: World, me: Fighter, vw: number, vh: number): void {
+    const { b, rack, sights, names } = this;
+    const seated = w.fighters.some((f) => f.team !== me.team && isSeat(names[f.slot] ?? ""));
+    const [arms] = rack.boxes(vw, vh) as [Box];
+    for (const t of [...fixed(w, me, arms, seated, vw, vh), ...told(sights.seen, vw)])
+      tag(b, t, vw);
   }
 
   private redeploy(me: Fighter, vw: number, vh: number): void {

@@ -18,12 +18,12 @@ const seen = ({ r, g, b }: Color): Vector3 => {
 const SIDES = ["#1fc7ff", "#ff3f58"].map((side) => seen(new Color(side)));
 const tints = MACHINES.map(({ id }, i) => ({ id, tint: seen(new Color(tintOf(i))) }));
 
-test("全機の胸像と立ち姿、全ステージの眺めが、1枚ずつある", () => {
+test("全機の胸像と、左右それぞれを向く立ち姿、全ステージの眺めが、1枚ずつある", () => {
   const pictures = [
-    ...MACHINES.flatMap((_, i) => [bustOf(i), faceOf(i)]),
+    ...MACHINES.flatMap((_, i) => [bustOf(i), faceOf(i), faceOf(i, true)]),
     ...STAGES.map((_, i) => viewOf(i)),
   ];
-  expect(new Set(pictures).size).toBe(2 * MACHINES.length + STAGES.length);
+  expect(new Set(pictures).size).toBe(3 * MACHINES.length + STAGES.length);
 });
 
 test("地の色は #rrggbb で書く", () => {

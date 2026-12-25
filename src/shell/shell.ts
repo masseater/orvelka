@@ -1,6 +1,6 @@
 import type { CanvasTarget, WebGPURenderer } from "three/webgpu";
 import { Sound, type Mood } from "#/audio/index.ts";
-import { DEVICE_NAME, Devices } from "#/controls/index.ts";
+import { Devices, keysAtHand } from "#/controls/index.ts";
 import { PICTURES } from "#/faces/index.ts";
 import { fatal } from "#/fatal.ts";
 import { Fit, Stopwatch } from "#/frames/index.ts";
@@ -50,6 +50,7 @@ import {
   type App,
   type Desk,
   type Pose,
+  type Showing,
 } from "#/screens/index.ts";
 import {
   sortie,
@@ -72,7 +73,6 @@ const POSE: Record<Pose, Vantage> = {
   title: { shift: 0.26, near: 42, rise: -0.06 },
   home: { shift: 0.21, near: 62, rise: 0 },
   setup: { shift: 0.04, near: 68, rise: 0.085 },
-  room: { shift: 0.1, near: 74, rise: 0.085 },
   dossier: { shift: 0.21, near: 62, rise: 0, far: 88 },
 };
 const SIGN: Record<News["what"], Icon> = {
@@ -170,7 +170,7 @@ export class Shell implements App {
   readonly form: Form;
   readonly lots: Lots;
   readonly devices: Devices;
-  readonly sound = new Sound();
+  readonly sound = new Sound(true, keysAtHand());
   readonly menu: Menu;
   readonly desk: Desk = desk;
   readonly studio: Filming;
@@ -211,6 +211,7 @@ export class Shell implements App {
   private moving = 0;
   private calling = 0;
   wanted = ANY;
+  private staged: Showing | null = null;
   private canvas: CanvasTarget;
   private readonly q: URLSearchParams;
 
@@ -403,8 +404,31 @@ export class Shell implements App {
     return this.opening.own;
   }
 
+  perform(show: Showing): void {
+    this.wanted = ANY;
+    this.staged = show;
+    if (!this.room) return;
+    clearTimeout(this.calling);
+    const raise = (): void => {
+      if (this.staged === show) this.room?.perform(show);
+    };
+    const absent = crew(show.world.fighters.map((f) => f.machine)).filter(
+      (m) => !this.foundry.has(m),
+    );
+    if (!absent.length) return raise();
+    this.calling = window.setTimeout(
+      () =>
+        void Promise.all(absent.map((m) => this.foundry.make(m))).then(raise, (e: unknown) => {
+          console.warn(e);
+          this.menu.say(SAYS.absent);
+        }),
+      SETTLE,
+    );
+  }
+
   show(machine: number): void {
     this.wanted = machine;
+    this.staged = null;
     if (!this.room) return;
     clearTimeout(this.calling);
     if (machine === ANY) return this.room.show(null);
@@ -648,6 +672,7 @@ export class Shell implements App {
       this.scene,
       this.stage,
     ));
+    room.caps = (a) => this.devices.cap(this.devices.last() ?? "keysA", a);
     void room.ready.finally(() => match?.dispose());
     setTimeout(() => this.sound.prepare());
     this.show(this.own);
@@ -934,7 +959,10 @@ export class Shell implements App {
     const m = this.match;
     if (menu.spec || this.loading || !(m?.aside || this.probe)) this.booth.close();
     document.documentElement.classList.toggle("playing", !menu.spec && !!m && !this.booth.open);
-    this.stage.classList.toggle("bare", !!menu.spec && !!m && !(m.cfg.live && !m.ended));
+    const named = !!menu.spec?.view?.hud;
+    for (const h of m?.huds ?? []) h.named = named;
+    if (this.room) this.room.named = named && !m;
+    this.stage.classList.toggle("bare", !!menu.spec && !named && !!m && !(m.cfg.live && !m.ended));
     devices.writing = !!menu.typing && !!menu.row?.entry?.free;
     devices.sink = menu.typing && !devices.writing ? (letter) => menu.type(letter) : null;
     this.sheet.render();
@@ -944,8 +972,6 @@ export class Shell implements App {
     const { devices, menu } = this;
     if (this.due && (devices.cues.length || devices.struck || menu.at)) this.due = 0;
     else if (this.due && now >= this.due) return menu.row!.act!();
-    const beat = this.lots.tick(now);
-    if (beat) this.blip(beat === "land" ? "ok" : "move");
     if (menu.page !== "title") menu.feed(devices.cues, now);
     else if (devices.struck) this.start();
     devices.settle();
@@ -987,7 +1013,7 @@ export class Shell implements App {
         (h) => h.devices.includes(id) && (h.devices.length === 1 || devices.lastKind === "pad"),
       ),
     );
-    if (lost) return this.halt(SAYS.unplugged(DEVICE_NAME[lost]));
+    if (lost) return this.halt(SAYS.unplugged(devices.called(lost)));
     if (devices.hit("pause")) return this.halt();
     for (const h of m.huds)
       h.hints = m.cfg.live && !m.aside && this.autopilot?.isFlying ? [{ text: SAYS.flown }] : [];

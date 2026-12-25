@@ -21,6 +21,14 @@ export class Ahead {
     this.b = b;
   }
 
+  get sign(): { sink: number; coming: boolean; color: string } | null {
+    return this.left
+      ? { sink: 192, coming: true, color: this.hue }
+      : this.aimed
+        ? { sink: 101, coming: false, color: GOLD }
+        : null;
+  }
+
   draw(
     list: readonly Threat[],
     now: number,

@@ -5,6 +5,7 @@ import { loadTypeface } from "#/lettering/index.ts";
 import type { BenchReport } from "#/match/index.ts";
 import { BackgroundTicker } from "#/net/index.ts";
 import { hideVersionInAddress } from "#/online/index.ts";
+import { REV } from "#/replay/index.ts";
 import { Opening, Shell } from "#/shell/index.ts";
 import { createRenderer } from "#/stage/index.ts";
 import { SYSTEM } from "#/tuning/index.ts";
@@ -85,6 +86,7 @@ const handle = (shell: Shell, drive: (n: number, show?: boolean) => void) => ({
   sound: shell.sound,
   save: shell.save,
   SYSTEM,
+  REV,
   drive,
   pilot: (slot: number, level: number, seed: number) => new Cpu(slot, level, seed),
 });

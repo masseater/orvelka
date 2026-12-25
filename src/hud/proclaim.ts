@@ -1,13 +1,13 @@
-import type { BattleView } from "#/battle/index.ts";
 import { BURST, CUT, INK, SALT, SIDE, SLANT, alpha, eased, type Brush } from "#/lettering/index.ts";
 import { nameOf } from "#/names.ts";
 import { bySlot, type World } from "#/sim/index.ts";
 import { BURSTS } from "#/tuning/index.ts";
+import type { Scene } from "./scene.ts";
 
 export function proclaim(
   b: Brush,
   w: World,
-  view: BattleView,
+  view: Scene,
   team: number,
   names: Record<number, string>,
   vw: number,

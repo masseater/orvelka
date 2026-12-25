@@ -50,8 +50,3 @@ export const pathsOf = (list: readonly Stroke[]): string =>
     .join("");
 export const strokesSvg = (kind: string, list: readonly Stroke[]): string =>
   `<svg class="${kind}" viewBox="-19 -19 38 38" aria-hidden="true">${pathsOf(list)}</svg>`;
-
-export const markSvg = (m: Mark): string =>
-  m === "lock"
-    ? `<svg class="mark aim" viewBox="1 -31 40 62"><path d="${LOCK}" fill="none" stroke-width="5" /></svg>`
-    : strokesSvg("mark", MARKS[m]);

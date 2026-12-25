@@ -3,6 +3,7 @@ export { Actor, type BladeRow } from "./actor.ts";
 export { Helpers, barges } from "./assists.ts";
 export { BURST_TINT, burning, charged } from "./aura.ts";
 export { Clearance } from "./clearance.ts";
+export { turnLetters } from "./decals.ts";
 export type { Floats } from "./floats.ts";
 export { edgeOf, strikeOn, type Edge } from "./edge.ts";
 export { hullOf } from "./helm.ts";

@@ -40,6 +40,11 @@ export interface DrillSpec {
 const HOP = 130;
 const SAYS = words(
   {
+    walk: "歩く",
+    shoot: "撃つ",
+    slash: "斬る",
+    hop: "跳ぶ",
+    aim: "狙いを替える",
     dash: "ブーストダッシュ",
     land: "早めに降りる",
     glide: "慣性ジャンプ",
@@ -60,6 +65,11 @@ const SAYS = words(
     spar: "仕上げ",
   },
   {
+    walk: "Walk",
+    shoot: "Shoot",
+    slash: "Slash",
+    hop: "Jump",
+    aim: "Switch target",
     dash: "Boost dash",
     land: "Land early",
     glide: "Momentum jump",
@@ -194,6 +204,7 @@ const dropped = (
 const landed = (w: World, by = 0) => w.events.find((e) => e.t === "hit" && e.b === by);
 const blade = (w: World): string =>
   /^[a-z]+\.([a-z]+)$/.exec(landed(w)?.s.split("|")[0] ?? "")?.[1] ?? "";
+const slashed = (w: World): boolean => /^[nfsbd]$/.test(blade(w));
 const stray = (w: World, me: Fighter): Verdict => {
   const by = blade(w);
   if (by === "f" || by === "b" || by === "d") return bad(NOTE.straight);
@@ -230,6 +241,7 @@ const FALLER = machineIndex("skipjack");
 const F = 60;
 const QUICK = 45;
 const LYING = 20;
+const STROLL = 40;
 const HERE: [number, number] = [50, 150];
 const ahead = (far: number, side = 0): [number, number] => [HERE[0] + side, HERE[1] + far];
 const FAR = ahead(84);
@@ -255,6 +267,65 @@ export const flight = (machine: number): DrillSpec => ({
 });
 
 export const DRILLS: readonly DrillSpec[] = [
+  {
+    id: "walk",
+    name: SAYS.walk,
+    need: 3,
+    slots: [0, null, 1, null],
+    at: [HERE, null, FAR, null],
+    hands: [null, null, idle, null],
+    goal: [{ stick: "any" }],
+    judge: (d, _w, me) => {
+      const on = me.state === ST.ground && (me.input.x !== 0 || me.input.y !== 0);
+      d.memo.on = on ? (d.memo.on ?? 0) + 1 : 0;
+      return on && d.memo.on % STROLL === 0 ? good() : null;
+    },
+  },
+  {
+    id: "shoot",
+    name: SAYS.shoot,
+    need: 3,
+    slots: [0, null, 1, null],
+    at: [HERE, null, FAR, null],
+    hands: [null, null, idle, null],
+    goal: [{ keys: ["shot"] }],
+    judge: (_d, w) => (landed(w) ? good(NOTE.hit) : null),
+  },
+  {
+    id: "slash",
+    reseat: true,
+    name: SAYS.slash,
+    need: 3,
+    slots: [0, null, 1, null],
+    at: [HERE, null, ahead(34), null],
+    hands: [null, null, idle, null],
+    goal: [{ keys: ["melee"] }],
+    judge: (d, w) => (slashed(w) && d.fresh(2) ? good(NOTE.hit) : null),
+  },
+  {
+    id: "hop",
+    name: SAYS.hop,
+    need: 3,
+    slots: [0, null, 1, null],
+    at: [HERE, null, FAR, null],
+    hands: [null, null, idle, null],
+    goal: [{ keys: ["jump"] }],
+    judge: (_d, w) => (mine(w, "jump") ? good() : null),
+  },
+  {
+    id: "aim",
+    name: SAYS.aim,
+    need: 3,
+    slots: [0, null, 1, 2],
+    at: [HERE, null, ahead(84, -40), ahead(84, 40)],
+    hands: [null, null, idle, idle],
+    goal: [{ keys: ["search"] }],
+    judge: (d, _w, me) => {
+      const was = d.memo.eye ?? me.target;
+      d.memo.eye = me.target;
+      return was === me.target ? null : good();
+    },
+  },
   {
     id: "dash",
     name: SAYS.dash,
@@ -606,6 +677,10 @@ export class Drill {
     this.cover = 10;
     this.steps.clear();
     this.moved();
+  }
+
+  get lit(): number {
+    return this.steps.at;
   }
 
   fresh(slot: number): boolean {

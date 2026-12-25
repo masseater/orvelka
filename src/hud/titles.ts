@@ -1,4 +1,3 @@
-import type { BattleView } from "#/battle/index.ts";
 import {
   GOLD,
   INK,
@@ -14,6 +13,7 @@ import {
 } from "#/lettering/index.ts";
 import { nameOf, placeOf } from "#/names.ts";
 import { bySlot, spec, type Fighter, type World } from "#/sim/index.ts";
+import type { Scene } from "./scene.ts";
 import { TOLD } from "./told.ts";
 
 export interface Heading {
@@ -83,7 +83,7 @@ function label(b: Brush, f: Fighter, who: Billing, x: number, y: number): void {
   b.say(tag, x + 26, y + 30, 24, INK);
 }
 
-function names(b: Brush, w: World, view: BattleView, who: Billing, vw: number, vh: number): void {
+function names(b: Brush, w: World, view: Scene, who: Billing, vw: number, vh: number): void {
   const s = view.staging;
   const { u, cast, down } = s.scene;
   const own = bySlot(w, who.slot)!.team;
@@ -122,7 +122,7 @@ function names(b: Brush, w: World, view: BattleView, who: Billing, vw: number, v
   }
 }
 
-function versus(b: Brush, w: World, view: BattleView, who: Billing, vw: number, vh: number): void {
+function versus(b: Brush, w: World, view: Scene, who: Billing, vw: number, vh: number): void {
   const s = view.staging;
   const own = bySlot(w, who.slot)!.team;
   const step = PLATE.tall + SPACE.gap;
@@ -190,7 +190,7 @@ function hint(b: Brush, vw: number): void {
 export function titles(
   b: Brush,
   w: World,
-  view: BattleView,
+  view: Scene,
   who: Billing,
   vw: number,
   vh: number,

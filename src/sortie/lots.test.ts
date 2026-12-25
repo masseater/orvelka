@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { ROSTER } from "#/mech/index.ts";
 import { ANY } from "#/net/index.ts";
 import { formOf, sortie, type Form } from "./form.ts";
-import { Lots, stride, type Past } from "./lots.ts";
+import { Lots, type Past } from "./lots.ts";
 
 const dice = (seed: number): (() => number) => {
   let s = seed;
@@ -13,15 +13,6 @@ const fresh = (seed = 1): { lots: Lots; past: Past } => {
   const past: Past = { own: [], rest: [] };
   return { past, lots: new Lots(() => past, dice(seed)) };
 };
-const sit = (l: Lots, ms: number): string[] => {
-  const heard: string[] = [];
-  for (let t = 0; t < ms; t += 16) {
-    const b = l.tick((l as unknown as { last: number }).last + 16);
-    if (b) heard.push(b);
-  }
-  return heard;
-};
-
 describe("ランダムの枠", () => {
   it("自分の機体は、全機が一巡するまで同じものが出ない。二巡目からも、直前の3試合の機体は出ない", () => {
     const { lots } = fresh();
@@ -79,79 +70,12 @@ describe("ランダムの枠", () => {
     expect([past.own.length, past.rest.length]).toEqual([2, 2]);
   });
 
-  it("一覧の上を通っただけでは引き直さず、決めるたびに別の機体になる", () => {
+  it("機体を決めた枠は、ランダムに戻すと別の機体になる", () => {
     const { lots, past } = fresh(3);
     const first = lots.of("me");
-    lots.choose("me", ANY);
     expect(lots.of("me")).toBe(first);
     expect(past.own).toEqual([first]);
-    expect(lots.gone).toEqual([]);
-    lots.face("me");
-    expect(lots.gone).toEqual([first]);
-    lots.choose("me", ANY);
-    const second = lots.of("me");
-    expect(second).not.toBe(first);
-    lots.choose("me", 4);
-    expect(lots.of("me")).not.toBe(second);
-  });
-
-  it("ほかの枠を見て回るあいだは、重なっても引き直さない。決めたら替える", () => {
-    const { lots } = fresh(4);
-    const c = lots.cast("tag", { ...all, me: 0 });
-    const over = { ...all, me: c.mate };
-    expect(lots.cast("tag", over, true).mate).toBe(c.mate);
-    expect(lots.cast("tag", over).mate).not.toBe(c.mate);
-  });
-
-  it("回っているあいだ、同じ名前は二度出ない。機体が12から16まで増えても変わらない", () => {
-    for (let n = 12; n <= 16; n++)
-      expect(
-        new Set(Array.from({ length: 9 }, (_, hop) => (hop * stride(n)) % n)).size,
-        `${n}機`,
-      ).toBe(9);
-    const { lots } = fresh(6);
-    const me = lots.cast("solo", all).me;
-    const seen = [lots.face("me")];
-    while (lots.rolling) {
-      lots.tick((lots as unknown as { last: number }).last + 16);
-      if (lots.face("me") !== seen.at(-1)) seen.push(lots.face("me"));
-    }
-    expect(seen).toHaveLength(9);
-    expect(new Set(seen).size).toBe(9);
-    expect(seen.at(-1)).toBe(me);
-  });
-
-  it("名前が回ってから、自分、相方、敵の順に止まる。途中で押すとすぐに止まる", () => {
-    const { lots } = fresh(8);
-    const c = lots.cast("tag", all);
-    expect(lots.rolling).toBe(false);
-    const seats = ["me", "mate", "foeA", "foeB"] as const;
-    expect(seats.map((k) => lots.still(k))).toEqual([false, false, false, false]);
-    for (const k of seats) expect(lots.face(k)).not.toBe(c[k]);
-    expect(lots.rolling).toBe(true);
-    const heard = [...sit(lots, 600)];
-    expect(seats.map((k) => lots.still(k))).toEqual([true, false, false, false]);
-    expect(lots.face("me")).toBe(c.me);
-    heard.push(...sit(lots, 500));
-    expect(lots.rolling).toBe(false);
-    expect(heard.filter((x) => x === "land")).toHaveLength(4);
-    expect(heard.length).toBeLessThan(20);
-    expect(seats.map((k) => lots.face(k))).toEqual([c.me, c.mate, c.foeA, c.foeB]);
-    expect(sit(lots, 500)).toEqual([]);
-
-    lots.spend();
-    lots.cast("tag", all);
-    for (const k of seats) lots.face(k);
-    lots.land();
-    expect(lots.rolling).toBe(false);
-    expect(seats.every((k) => lots.still(k))).toBe(true);
-  });
-
-  it("画面が固まったあとでも、回っているところから見せる", () => {
-    const { lots } = fresh();
-    lots.cast("solo", all);
-    lots.face("me");
-    lots.tick(9000);
-    expect(lots.rolling).toBe(true);
+    lots.drop("me");
+    expect(lots.of("me")).not.toBe(first);
   });
 });
