@@ -12,6 +12,7 @@ import { Helpers } from "./helpers.ts";
 import { Insert } from "./insert.ts";
 import type { Heed } from "./motion.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "./pipeline.ts";
+import { plumes } from "./plume.ts";
 import { prepare, rehearse } from "./rehearse.ts";
 import { isClose, isSeen } from "./rig.ts";
 import { LOOKS } from "./stagebuild.ts";
@@ -120,8 +121,8 @@ export class BattleView {
     });
   }
 
-  rehearse(): Promise<void> {
-    return rehearse(this.renderer, this.arena.scene, this.viewers);
+  async rehearse(): Promise<void> {
+    await Promise.all([plumes(this.renderer), rehearse(this.renderer, this.arena.scene, this.viewers)]);
   }
 
   private face(team: number): void {

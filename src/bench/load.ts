@@ -24,7 +24,7 @@ export async function weigh(q: URLSearchParams): Promise<void> {
   document.body.append(renderer.domElement);
   const seed = num("seed", 11);
   const w = createWorld({ stage: num("s", 0), seed, slots: list.map((machine) => ({ machine, burst: 0 })) });
-  await Promise.all([stock(), plumes(), ...crew(list).map((i) => refine(MACHINES[i]!.id))]);
+  await Promise.all([stock(), plumes(renderer), ...crew(list).map((i) => refine(MACHINES[i]!.id))]);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "high") as Quality);
   await finishDraws(renderer);
   const minds = w.fighters.map((f) => new Cpu(f.slot, 2, seed));

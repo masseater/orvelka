@@ -59,7 +59,7 @@ export async function reel(q: URLSearchParams): Promise<void> {
     f.hp = Number((q.get("hp") ?? "").split(",")[f.slot] || f.hp);
     if (q.has("dry")) drain(f);
   }
-  await Promise.all([loadTypeface(), stock(), plumes(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
+  await Promise.all([loadTypeface(), stock(), plumes(renderer), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);
   const album = new Album(renderer, cw, ch, cols, Math.ceil(count / cols));
   const hud = new Hud(album.layer, 0, 0);

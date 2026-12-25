@@ -35,7 +35,7 @@ export async function arms(q: URLSearchParams): Promise<void> {
     for (const f of made.fighters) f.ex = 0;
     return made;
   };
-  await Promise.all([stock(), plumes(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
+  await Promise.all([stock(), plumes(renderer), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const w = make(false);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "low") as Quality);
   const shown = rows || cards.length;

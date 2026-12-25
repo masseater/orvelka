@@ -23,7 +23,7 @@ export async function plant(q: URLSearchParams): Promise<void> {
   const [cw, ch] = [num("cw", 640), num("ch", 360)];
   const list = [num("m", 6), null, num("foe", 4), null];
   const renderer = await screen(q, cw, ch, 1);
-  await Promise.all([stock(), plumes(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
+  await Promise.all([stock(), plumes(renderer), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const make = () => field(q, list, num("dist", 100));
   const w = make();
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);

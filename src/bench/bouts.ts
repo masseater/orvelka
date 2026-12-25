@@ -56,7 +56,7 @@ export async function bouts(q: URLSearchParams): Promise<void> {
   const films = cards.map((card) => ({ card, ...beatsOf(stand, card) })).filter((c) => c.from >= 0);
   const rows = films.map((c) => Math.ceil(c.at.length / cols));
   const renderer = await screen(q, cw, ch, 1);
-  await Promise.all([stock(), plumes(), ...crew([m, foe]).map((i) => refine(MACHINES[i]!.id))]);
+  await Promise.all([stock(), plumes(renderer), ...crew([m, foe]).map((i) => refine(MACHINES[i]!.id))]);
   const { w, me } = stand();
   const fresh = structuredClone(w.fighters);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);

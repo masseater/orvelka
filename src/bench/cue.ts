@@ -22,7 +22,7 @@ export async function cue(q: URLSearchParams): Promise<void> {
   const kind = q.get("kind") ?? "full";
   const renderer = await screen(q, cw, ch, 1);
   const w = createWorld({ stage: num("s", 0), seed: 1, slots: list.map((m) => (m === null ? null : { machine: m, burst: 0 })) });
-  await Promise.all([loadTypeface(), stock(), plumes(), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
+  await Promise.all([loadTypeface(), stock(), plumes(renderer), ...crew(list.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const slots = (q.get("me") ?? "0").split(",").map(Number);
   const born = performance.now();
   const view = new BattleView(renderer, w, slots.map((slot) => ({ slot, target: null })), (q.get("quality") ?? "mid") as Quality, { opening: kind === "end" ? null : (kind as "full" | "brief"), ends: true });

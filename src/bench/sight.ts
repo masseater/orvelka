@@ -106,7 +106,7 @@ export async function sight(q: URLSearchParams): Promise<void> {
   const seed = num("seed", 1);
   const w = createWorld({ stage: num("s", 0), seed, slots: list.map((machine) => ({ machine, burst: 0 })) });
   const minds = w.fighters.map((f) => new Cpu(f.slot, num("level", 2), seed));
-  await Promise.all([loadTypeface(), stock(), plumes(), ...crew(list).map((i) => refine(MACHINES[i]!.id))]);
+  await Promise.all([loadTypeface(), stock(), plumes(renderer), ...crew(list).map((i) => refine(MACHINES[i]!.id))]);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);
   await finishDraws(renderer);
   const board = document.createElement("canvas");

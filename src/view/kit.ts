@@ -6,7 +6,7 @@ import { Clouds } from "./clouds.ts";
 import { GLOW, Glows } from "./glows.ts";
 import type { Lamps } from "./lamps.ts";
 import { Peek } from "./peek.ts";
-import { BOOK, plumes } from "./plume.ts";
+import { BOOK } from "./plume.ts";
 import { Shards } from "./shards.ts";
 import type { StageLook } from "./stagebuild.ts";
 import { Surge } from "./surge.ts";
@@ -59,7 +59,6 @@ export class Kit {
   private beat = 0;
 
   constructor(group: Group, look: StageLook, readonly lamps: Lamps) {
-    void plumes();
     this.air = new Air(look.sky);
     this.dust = lin(look.dust);
     this.marks = new Glows(90, this.air, this.sides, 2);

@@ -18,7 +18,6 @@ import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
 import { type Take, crestOf } from "../view/camera.ts";
 import type { Quality } from "../view/pipeline.ts";
-import { plumes } from "../view/plume.ts";
 import { quarry, rockOf } from "../view/quarry.ts";
 import type { Playing } from "../view/shows.ts";
 import { LOOKS } from "../view/stagebuild.ts";
@@ -76,7 +75,7 @@ export class Reel {
     const { hero, foe, stage, quality, gl, game, size } = order;
     const cast = castOf(hero, foe, stage, game);
     const list = crew(cast.machines);
-    await Promise.all([loadTypeface(), loadFaces(hero), stock(), plumes(), quarry(STAGES[stage]!), ...list.map((i) => load(MACHINES[i]!.id, true))]);
+    await Promise.all([loadTypeface(), loadFaces(hero), stock(), quarry(STAGES[stage]!), ...list.map((i) => load(MACHINES[i]!.id, true))]);
     await Promise.all(list.map((i) => refine(MACHINES[i]!.id)));
     const renderer = await createRenderer(false, gl);
     renderer.setPixelRatio(1);

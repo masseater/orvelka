@@ -7,6 +7,7 @@ import { Actor } from "../view/actor.ts";
 import { type Arena, createArena } from "../view/arena.ts";
 import { Effects } from "../view/effects.ts";
 import { type Quality, type ViewPipeline, createPipeline } from "../view/pipeline.ts";
+import { plumes } from "../view/plume.ts";
 import { prepare, rehearse } from "../view/rehearse.ts";
 import { release } from "../view/release.ts";
 import { LOOKS } from "../view/stagebuild.ts";
@@ -151,6 +152,7 @@ export class Showroom {
       this.fill(innerWidth, innerHeight);
       await rehearse(this.renderer, place.arena.scene, [{ target: null, pipe: place.pipe }]);
       this.drop();
+      void plumes(this.renderer);
     }
     this.light(true);
   }
