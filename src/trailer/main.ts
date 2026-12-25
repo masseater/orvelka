@@ -188,7 +188,7 @@ async function shoot(): Promise<void> {
     return;
   }
   const every = FPS / Number(q.get("fps") ?? FPS);
-  const film = await openMp4(projector.picture, FPS / every, MASTER * size ** 2);
+  const film = await openMp4(projector.picture, FPS / every, Math.round(MASTER * size ** 2));
   const tape = tapeOf(sound, whole + TAIL * FPS, { sfx: 0.8, music: 0 });
   const heard = await roll(tape, whole, async (i) => {
     const cut = cuts.findLast((c) => c.at <= i)!;
