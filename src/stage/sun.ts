@@ -19,12 +19,15 @@ import {
   vec4,
 } from "three/tsl";
 import {
+  DepthTexture,
   DirectionalLight,
+  LessEqualCompare,
   Matrix4,
   Object3D,
+  RenderTarget,
   ShadowNode,
+  UnsignedShortType,
   Vector3,
-  type DepthTexture,
   type DirectionalLightShadow,
   type Node,
   type NodeBuilder,
@@ -84,11 +87,22 @@ class Caster extends Object3D {
   }
 }
 
+interface Film {
+  shadowMap: RenderTarget;
+  depthTexture: DepthTexture;
+}
+
 class Cast extends ShadowNode {
   private readonly from: Caster;
   constructor(from: Caster) {
     super(from as unknown as DirectionalLight, from.shadow);
     this.from = from;
+  }
+
+  setupRenderTarget({ mapSize: { width, height } }: DirectionalLightShadow): Film {
+    const depthTexture = new DepthTexture(width, height, UnsignedShortType);
+    depthTexture.compareFunction = LessEqualCompare;
+    return { shadowMap: new RenderTarget(width, height, { count: 0, depthTexture }), depthTexture };
   }
 
   setupShadowCoord(): F3 {
