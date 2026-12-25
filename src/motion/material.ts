@@ -270,7 +270,17 @@ export function mechMaterial(
     )
     .mul(clamp(normalWorld.y.mul(0.6).add(0.6), 0, 1))
     .mul(ao);
-  m.emissiveNode = shine.add(struck).add(blaze).add(raise).add(rim) as unknown as Node<"vec3">;
+  const sheen = vec3(0.62, 0.8, 1)
+    .mul(pow(clamp(dot(normalView, normalize(vec3(-0.45, 0.72, 0.53))), 0, 1), 2.4))
+    .mul(mix(float(0.12), float(0), max(dark, smoothstep(45, 95, away))))
+    .mul(float(1).sub(lit))
+    .mul(ao);
+  m.emissiveNode = shine
+    .add(struck)
+    .add(blaze)
+    .add(raise)
+    .add(rim)
+    .add(sheen) as unknown as Node<"vec3">;
   return {
     material: m,
     uniforms: {
