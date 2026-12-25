@@ -206,7 +206,7 @@ importers:
         version: 5.3.1
       '@r_masseater/quorvane':
         specifier: 0.1.0
-        version: 0.1.0(effect@4.2.1)
+        version: 0.1.0(effect@4.2.2)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -217,8 +217,8 @@ importers:
         specifier: ^8.18.2
         version: 8.18.2
       effect:
-        specifier: 4.2.1
-        version: 4.2.1
+        specifier: 4.2.2
+        version: 4.2.2
       fallow:
         specifier: 3.59.1
         version: 3.59.1
@@ -1294,8 +1294,8 @@ packages:
   dom-accessibility-api@0.5.16:
     resolution: {integrity: sha512-X7BJ2yElsnOJ30pZF4uIIDfBEVgF4XEBxL9Bxhy6dnrm5hkzqmsWHGTiHqRiITNhMyFLyAiWndIJP7Z1NTteDg==}
 
-  effect@4.2.1:
-    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
+  effect@4.2.2:
+    resolution: {integrity: sha512-iYBilUlMJY+NaRfUTB9XmljxG4Dm/q7NDTo6CP5qocYvB91+3XzcFtJnVxKHqU09HZ509TxPtQegXad6Uqnrpg==}
 
   es-module-lexer@2.3.2:
     resolution: {integrity: sha512-poHGpORABojJJucnV9KbOavETW8lBVnphkW77ER5/BQ5Fz7oXSoCNek7IH3vR5nRjdsEz926ibFYX8KtLQmdyw==}
@@ -1898,9 +1898,9 @@ snapshots:
 
   '@polka/url@1.0.0-next.29': {}
 
-  '@r_masseater/quorvane@0.1.0(effect@4.2.1)':
+  '@r_masseater/quorvane@0.1.0(effect@4.2.2)':
     dependencies:
-      effect: 4.2.1
+      effect: 4.2.2
       fastest-levenshtein: 1.0.16
       oxc-parser: 0.163.0
 
@@ -2266,7 +2266,7 @@ snapshots:
 
   dom-accessibility-api@0.5.16: {}
 
-  effect@4.2.1: {}
+  effect@4.2.2: {}
 
   es-module-lexer@2.3.2: {}
 
