@@ -31,9 +31,6 @@
   grid-template-columns: auto auto;
   gap: 2px 14px;
 }
-#tags:empty {
-  display: none;
-}
 #tags b {
   font-weight: 700;
   color: var(--gold);
@@ -474,13 +471,36 @@ td i {
   font-weight: 500;
   color: var(--dim);
 }
-td:last-child,
-thead th:last-child {
+td:nth-child(3) {
   color: var(--dim);
   font-weight: 500;
 }
 tr.moved td:nth-child(2) {
   color: var(--gold);
+}
+td.rank {
+  width: 104px;
+}
+.rank div {
+  position: relative;
+  height: 14px;
+  margin: 0 6px;
+  background: linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat;
+}
+.rank span {
+  position: absolute;
+  top: 1px;
+  width: 4px;
+  height: 12px;
+  margin-left: -2px;
+  background: var(--dim);
+  opacity: 0.55;
+}
+.rank .me {
+  top: -1px;
+  height: 16px;
+  background: var(--gold);
+  opacity: 1;
 }
 summary {
   min-height: 44px;
@@ -614,6 +634,9 @@ footer textarea {
   }
   #versus .versus {
     margin-left: 0;
+  }
+  td.rank {
+    width: 72px;
   }
   footer {
     padding: 10px 16px 12px;

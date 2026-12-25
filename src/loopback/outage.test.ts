@@ -1112,7 +1112,7 @@ test("部屋が分かれているあいだに見学者が見た決着が、合�
   expectSameResult(four);
 });
 
-test("名簿から外れた見学者が決着のあとに戻っても、まとめ役を名乗らず、記録の残りを3秒で受け取って同じ結果を見る", () => {
+test("名簿から外れた見学者は、見ていた試合をそのまま映し続け、決着のあとに戻っても、まとめ役を名乗らず、記録の残りを3秒で受け取って同じ結果を見る", () => {
   const match = onlineMatch(98, wifi, 5);
   match.network.run(5000);
   const late = match.players.find((p) => p.room.no === 5)!;
@@ -1121,7 +1121,7 @@ test("名簿から外れた見学者が決着のあとに戻っても、まと�
     four.forEach((other) => match.network.block(late.id, other.id, 1e9)),
   );
   match.afterStart(31000, () => {
-    expect(late.room.me).toBeUndefined();
+    expect([late.room.me, late.bouts.length]).toEqual([undefined, 1]);
     for (const other of four) match.network.dropConnection(other.id, late.id);
   });
   finish(match, four);

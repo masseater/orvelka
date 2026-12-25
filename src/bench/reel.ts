@@ -1,6 +1,6 @@
 import { beside } from "#/camera/index.ts";
 import { Hud } from "#/hud/index.ts";
-import { NEUTRAL, stepWorld } from "#/sim/index.ts";
+import { NEUTRAL, stepWorld, type Fighter } from "#/sim/index.ts";
 import { close, parse, rig } from "#/trials/index.ts";
 import { CARDS, STAGES, derived, type BurstId } from "#/tuning/index.ts";
 import { Album, battleView, loadBattle, screen } from "./album.ts";
@@ -43,8 +43,9 @@ export async function reel(q: URLSearchParams): Promise<void> {
   const side = q.get("side")?.split(",").map(Number);
   const near = q.get("near")?.split(",").map(Number);
   const { follow } = view.viewers[0]!;
+  const seen: Pick<Fighter, "x" | "y" | "z"> = q.has("guest") ? { x: me.x, y: me.y, z: me.z } : me;
   const pace = near
-    ? beside(follow, [me, me], near[1]!, near[2]!, near[0])
+    ? beside(follow, [seen, seen], near[1]!, near[2]!, near[0])
     : side && beside(follow, [me, w.fighters.find((o) => o.slot === 2)!], side[0]!, side[1] ?? 70);
   let words = parse(`5*${warm}`);
   const foe = parse(q.get("foe") ?? "5*1");
@@ -67,6 +68,8 @@ export async function reel(q: URLSearchParams): Promise<void> {
       );
     }
     view.tick();
+    if (seen !== me)
+      view.helpers.present(({ to }) => Object.assign(seen, { x: to.x, y: to.y, z: to.z }));
     pace?.();
     hud.tick(w);
     if (card && zero === 9999 && during(me, card)) zero = t;

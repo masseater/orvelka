@@ -7,7 +7,7 @@ const output = {
   chunkFileNames: "[name].js",
   assetFileNames: "[name][extname]",
 };
-export const PAGES = ["tuner", "rhythm"] as const;
+export const PAGES = ["tuner", "rhythm", "bullet"] as const;
 const HEARD = /^(sfx|more|cues)\b/;
 const ELSEWHERE = STAGES.slice(1).map(({ id }) => `${id}.`);
 

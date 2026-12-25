@@ -564,6 +564,44 @@ describe("部屋の進行", () => {
     ).toEqual(players.map(() => [players[0]!.room.host, true]));
   });
 
+  test.each([
+    ["部屋で待つあいだに5秒", 5000, false],
+    ["試合の始まりを待つあいだに1.4秒", 1400, true],
+  ])(
+    "%s固まっただけでは、切れたことにならず、まとめ役も代わらない",
+    (_, frozenMs, boutIsCalled) => {
+      const { network, players } = lobby(143, ["a", "b", "c"]);
+      const [host, ...others] = players;
+      if (boutIsCalled) {
+        for (const p of players) p.request({ do: "ready", ready: true });
+        expect(network.run(network.now + 2000, () => others.every(({ room }) => !!room.bout))).toBe(
+          true,
+        );
+      }
+      host!.frozenUntil = network.now + frozenMs;
+      network.run(network.now + frozenMs - 50);
+      expect(others.map(({ room }) => [room.isHeard(host!.room.no), room.reignCount])).toEqual([
+        [true, 1],
+        [true, 1],
+      ]);
+    },
+  );
+
+  test("合図は、戦う人どうしには1コマに1つ、見学者には1秒に20、部屋で待つあいだは1秒に5しか送らない", () => {
+    const { network, players } = lobby(156, ["a", "b", "c", "d", "e"]);
+    const expectInOneSecond = (beats: number, bytesEachAtMost: number): void => {
+      const before = { sent: network.sent, bytes: network.bytes };
+      network.run(network.now + 1000);
+      const sent = network.sent - before.sent;
+      expect(Math.abs(sent / beats - 1)).toBeLessThan(0.05);
+      expect((network.bytes - before.bytes) / sent).toBeLessThan(bytesEachAtMost);
+    };
+    expectInOneSecond(5 * 4 * 5, 70);
+    for (const p of players) p.request({ do: "ready", ready: true });
+    network.run(network.now + 6000);
+    expectInOneSecond(4 * 3 * 60 + 2 * 4 * 20, 150);
+  });
+
   test("まとめ役と1人しかつながっていなくても、頼んだことは残りの人を通って届き、部屋の中を回り続けない", () => {
     const { network, players } = lobby(142, ["a", "b", "c", "d", "e"]);
     for (const id of ["c", "d", "e"]) network.dropConnection("a", id);
@@ -573,6 +611,84 @@ describe("部屋の進行", () => {
     network.run(network.now + 250);
     expect(players[0]!.room.table!.members.find((m) => m.id === "c")!.hands[0]!.watches).toBe(true);
     expect(network.addressees.length - before).toBeLessThan(40);
+  });
+
+  test("試合中に声は届くのに何も受け取れない人へ、部屋の記録を1秒に数通しか送らない", () => {
+    const { network, players } = lobby(144);
+    const [, deaf, asker] = players;
+    for (const p of players) p.request({ do: "ready", ready: true });
+    network.run(network.now + 6000);
+    for (const p of players) if (p !== deaf) network.block(p.id, deaf!.id, network.now + 3000);
+    const before = network.addressees.length;
+    asker!.request({ do: "stop", bout: asker!.room.table!.bout!.id, on: true });
+    network.run(network.now + 3000);
+    expect(network.addressees.slice(before).filter((to) => to === deaf!.id).length).toBeLessThan(
+      40,
+    );
+  });
+
+  test("2人ずつに分かれた部屋は、端の1組しかつながらなくても、1つに戻る", () => {
+    const { network, players } = lobby(145);
+    const [a, b, c, d] = players;
+    for (const p of [a, b]) for (const q of [c, d]) network.cut(p!.id, q!.id, network.now + 8000);
+    network.run(network.now + 7900);
+    expect(players.map(({ room }) => room.reignCount)).toEqual([1, 1, 2, 2]);
+    for (const [p, q] of [
+      [a, c],
+      [a, d],
+      [b, d],
+    ])
+      network.dropConnection(p!.id, q!.id);
+    network.run(network.now + 8000);
+    expect(followOneHost(players)).toBe(true);
+  });
+
+  test("2人と3人に分かれているあいだに、両側で同じ回数だけ部屋の記録が変わっても、つながり直すと、3人の側の記録に全員がそろう", () => {
+    const { network, players } = lobby(149, ["a", "b", "c", "d", "e"]);
+    const [a, b, c, d, e] = players;
+    for (const p of [a, c])
+      for (const q of [b, d, e]) network.cut(p!.id, q!.id, network.now + 8000);
+    network.run(network.now + 7000);
+    expect(players.map(({ room }) => room.reignCount)).toEqual([1, 2, 1, 2, 2]);
+    while (b!.room.table!.revision > a!.room.table!.revision) {
+      c!.request({ do: "pick", hand: 0, pick: slot(a!.room.table!.revision) });
+      network.run(network.now + 100);
+    }
+    expect(new Set(players.map(({ room }) => room.table!.revision)).size).toBe(1);
+    const { host } = b!.room;
+    network.run(network.now + 3000);
+    expect(players.map(({ room }) => room.host)).toEqual(players.map(() => host));
+    expect(players.map(({ room }) => room.table!.members)).toEqual(
+      players.map(() => b!.room.table!.members),
+    );
+  });
+
+  test("遅れて届いた古い部屋の記録には、戻らない", () => {
+    const { network, players } = lobby(151, ["a", "b", "c"]);
+    const [a, , c] = players;
+    const stage = (): number => c!.room.table!.rule.stage;
+    network.setQuality("b", "c", { delay: 1500 });
+    network.block("a", "c", network.now + 500);
+    a!.request({ do: "rule", rule: { stage: 1 } });
+    network.run(network.now + 600);
+    a!.request({ do: "rule", rule: { stage: 2 } });
+    expect(network.run(network.now + 1000, () => stage() === 2)).toBe(true);
+    expect(network.run(network.now + 3000, () => stage() !== 2)).toBe(false);
+  });
+
+  test("遠回りして遅れて届いた頼みは、あとから頼んだことを取り消さない", () => {
+    const { network, players } = lobby(154);
+    const [host, , c] = players;
+    const { no } = c!.room;
+    network.dropConnection("a", "c");
+    network.setQuality("d", "a", { delay: 1500 });
+    network.run(network.now + 200);
+    c!.request({ do: "watch", hand: 0 });
+    network.run(network.now + 200);
+    c!.request({ do: "sit", hand: 0, seat: 1 });
+    const isSeated = (): boolean => host!.room.table!.seats.some((seat) => seat.no === no);
+    expect(network.run(network.now + 300, isSeated)).toBe(true);
+    expect(network.run(network.now + 3000, () => !isSeated())).toBe(false);
   });
 
   test("続けて頼んだことは、ページを読み直したあとでも、1つも抜けずに通る", () => {
@@ -610,6 +726,19 @@ describe("部屋の進行", () => {
     expect((network.now - calledAt) / 1000).toBeCloseTo(waitedSeconds, 0);
   });
 
+  test("読み込みのあいだにまとめ役が部屋を出ても、残りの人の読み込みが終わるまで待って始める", () => {
+    const { network, players } = lobby(155, ["a", "b", "c"], { loadingMs: 10000 });
+    const [host, next] = players;
+    const { room } = next!;
+    for (const p of players) p.request({ do: "ready", ready: true });
+    expect(network.run(network.now + 1000, () => !!room.table!.bout)).toBe(true);
+    const calledAt = network.now;
+    network.run(calledAt + 2000);
+    host!.room.leave();
+    expect(network.run(calledAt + 60000, () => room.table!.startsAt !== null)).toBe(true);
+    expect((network.now - calledAt) / 1000).toBeCloseTo(10, 0);
+  });
+
   test("試合の途中で部屋を出た人とは接続が切れ、その機体は0.5秒で CPU が動かす", () => {
     const { network, players } = lobby(141, ["a", "b", "c"]);
     const [a, , c] = players;
@@ -626,7 +755,84 @@ describe("部屋の進行", () => {
     ).toBeGreaterThanOrEqual(CPU_PLAYS);
   });
 
-  test("同じ部屋で3戦続け、勝ち数が全員の画面でそろう", () => {
+  const inBout = (seed: number, ids: string[]): { network: Network; players: Player[] } => {
+    const room = lobby(seed, ids);
+    for (const p of room.players) p.request({ do: "ready", ready: true });
+    room.network.run(room.network.now + 6000);
+    return room;
+  };
+
+  test("試合の途中でまとめ役が部屋を出たら、ページの配信元に届かない回線でも、次の人が0.1秒で代わる", () => {
+    const {
+      network,
+      players: [a, ...rest],
+    } = inBout(146, ["a", "b", "c"]);
+    network.siteUnreachable = true;
+    a!.room.leave();
+    network.run(network.now + 100);
+    expect(rest.map(({ room }) => room.reignCount)).toEqual([2, 2]);
+  });
+
+  test.each([
+    ["届く", false],
+    ["届かない", true],
+  ])(
+    "ページの配信元に%s回線で、声の出なくなったまとめ役は、代わった人の声しか聞こえなくても、0.1秒で従う",
+    (_, siteUnreachable) => {
+      const {
+        network,
+        players: [a, b, c],
+      } = inBout(150, ["a", "b", "c"]);
+      network.siteUnreachable = siteUnreachable;
+      network.block("a", "b", network.now + 5000);
+      network.cut("a", "c", network.now + 5000);
+      expect(network.run(network.now + 3000, () => b!.room.isHost || c!.room.isHost)).toBe(true);
+      network.run(network.now + 100);
+      expect(followOneHost([a!, b!, c!])).toBe(true);
+    },
+  );
+
+  test("代わったばかりのまとめ役の声が1秒途切れても、残った人は名乗らない", () => {
+    const {
+      network,
+      players: [a, b, c],
+    } = inBout(147, ["a", "b", "c"]);
+    a!.dead = true;
+    network.vanish("a");
+    expect(network.run(network.now + 3000, () => b!.room.isHost)).toBe(true);
+    network.at(network.now + 1, () => network.block("b", "c", network.now + 1000));
+    network.run(network.now + 2000);
+    expect([b!, c!].map(({ room }) => [room.host, room.reignCount])).toEqual([
+      [2, 2],
+      [2, 2],
+    ]);
+  });
+
+  test("2人ずつに分かれ、つながり直すと同時に片方の1人のページが落ちても、残った1人は2秒で相手の側に加わる", () => {
+    const { network, players } = inBout(148, ["a", "b", "c", "d"]);
+    const [a, b, c, d] = players;
+    for (const p of ["a", "d"]) for (const q of ["b", "c"]) network.cut(p, q, network.now + 2500);
+    network.run(network.now + 2500);
+    expect(players.map(({ room }) => room.reignCount)).toEqual([1, 2, 2, 1]);
+    d!.dead = true;
+    network.vanish("d");
+    network.run(network.now + 2000);
+    expect(followOneHost([a!, b!, c!])).toBe(true);
+  });
+
+  test("試合の途中から来て次の席に着いた人は、部屋が分かれたとき、見学者として数えるので、出場者の多い側へまとまる", () => {
+    const { network, players } = inBout(152, ["a", "b", "c"]);
+    const late = new Player(network, "d", { getsReady: false });
+    for (const p of players) network.connect(p.id, late.id);
+    network.run(network.now + 2000);
+    expect(players[0]!.room.table!.seats.map((seat) => seat.no)).toContain(late.room.no);
+    for (const p of ["a", "d"]) for (const q of ["b", "c"]) network.cut(p, q, network.now + 2500);
+    network.run(network.now + 4000);
+    expect(followOneHost([...players, late])).toBe(true);
+    expect(players[0]!.room.isHost).toBe(false);
+  });
+
+  test("間を空けて同じ部屋で3戦続け、勝ち数が全員の画面でそろう", () => {
     const match = onlineMatch(101, fibre, 3);
     for (let n = 1; n <= 3; n++) {
       expect(
@@ -634,7 +840,7 @@ describe("部屋の進行", () => {
           match.players.every((p) => p.endings.length === n && !p.room.table!.bout),
         ),
       ).toBe(true);
-      match.network.run(match.network.now + 1500);
+      match.network.run(match.network.now + n * 4000);
       expectSameResult(match.players);
       if (n < 3) for (const p of match.players) p.request({ do: "ready", ready: true });
     }
@@ -659,19 +865,28 @@ describe("部屋の進行", () => {
     ]);
   });
 
-  test("1対1で戦え、2人の結果がそろうと0.5秒で部屋へ戻る", () => {
+  test("1対1で戦え、2人の結果がそろうまで待ち、そろうと0.5秒で部屋へ戻る", () => {
     const match = onlineMatch(105, wifi, 2);
+    const wentBack = (): boolean => !match.players[0]!.room.table!.bout;
     match.network.at(2000, () => match.players[0]!.request({ do: "rule", rule: { duel: true } }));
-    expect(match.network.run(400000, () => match.players.every((p) => p.endings.length))).toBe(
+    expect(match.network.run(400000, () => match.players.every((p) => p.bouts[0]?.over))).toBe(
       true,
     );
-    expect(
-      match.network.run(match.network.now + 500, () => !match.players[0]!.room.table!.bout),
-    ).toBe(true);
+    expect(wentBack()).toBe(false);
+    expect(match.network.run(match.network.now + 500, wentBack)).toBe(true);
     finish(match);
     expectSameResult(match.players);
     expect(match.players[0]!.bouts[0]!.timeline.settledWorld.fighters.length).toBe(2);
     expect(match.players.map(slotOf)).toEqual([0, 2]);
+  });
+
+  test("声は届くのに何も受け取れない人が残っていても、決着から5秒で部屋へ戻る", () => {
+    const { network, players } = inBout(153, ["a", "b", "c"]);
+    const [host, other, deaf] = players;
+    for (const p of [host!, other!]) network.block(p.id, deaf!.id, 1e9);
+    expect(network.run(400000, () => host!.bouts[0]!.over)).toBe(true);
+    expect(network.run(network.now + 5100, () => !host!.room.table!.bout)).toBe(true);
+    expect(host!.room.isHeard(deaf!.room.no)).toBe(true);
   });
 
   const bareRooms = (): {
@@ -705,7 +920,7 @@ describe("部屋の進行", () => {
     };
   };
 
-  test("バージョンの違う相手と、9人目は断り、理由が伝わる。まとめ役と直接つながらない人にも伝わる", () => {
+  test("バージョンの違う相手と、9人目は断り、理由が伝わる。まとめ役と直接つながらない人にも伝わる。断られた人が待つあいだ、手紙は1秒に数通しか流れない", () => {
     const { network, enter } = bareRooms();
     const rooms = ["h", "old", "b", "c", "d", "e", "f", "g", "i", "j", "far"].map((id) =>
       enter(id, id === "old" ? 1 : 2, id === "h" ? 0 : undefined),
@@ -721,6 +936,20 @@ describe("部屋の進行", () => {
     expect([rooms[9]!.refused, rooms[10]!.refused]).toEqual(["full", "full"]);
     expect(rooms[0]!.table!.members.length).toBe(8);
     expect(rooms[8]!.no).toBeGreaterThan(0);
+    const before = network.addressees.length;
+    network.run(12000);
+    expect(network.addressees.length - before).toBeLessThan(36);
+  });
+
+  test("まだ部屋のない8人が集まっても、入りたいという手紙を回し合わず、部屋が開くと全員が入る", () => {
+    const { network, enter } = bareRooms();
+    const rooms = "abcdefgh".split("").map((id, i) => enter(id, 1, i ? undefined : 4000));
+    for (const [i, p] of rooms.entries())
+      for (const q of rooms.slice(i + 1)) network.connect(p.transport.me, q.transport.me);
+    network.run(3900);
+    expect(network.addressees.length).toBeLessThan(200);
+    network.run(5000);
+    expect(rooms.map((room) => room.table?.members.length)).toEqual(rooms.map(() => 8));
   });
 
   test("バージョンの違う部屋どうしは混ざらず、1人だけの部屋のほうが、相手に合わせる", () => {
