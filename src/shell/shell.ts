@@ -1,8 +1,9 @@
 import type { CanvasTarget, WebGPURenderer } from "three/webgpu";
 import { Sound, type Mood } from "#/audio/index.ts";
 import { DEVICE_NAME, Devices } from "#/controls/index.ts";
+import { PICTURES } from "#/faces/index.ts";
 import { Fit, Stopwatch } from "#/frames/index.ts";
-import { fatal, type Icon } from "#/lettering/index.ts";
+import { dress, fatal, type Icon } from "#/lettering/index.ts";
 import { Bench, Endless, Match } from "#/match/index.ts";
 import { crew, type Foundry } from "#/mech/index.ts";
 import { Menu, Sheet, type Frame, type Page, type Tone } from "#/menu/index.ts";
@@ -20,10 +21,12 @@ import {
 } from "#/net/index.ts";
 import { Autopilot, Party, Signals, isOutdated, openVersion, type News } from "#/online/index.ts";
 import { Logbook } from "#/records/index.ts";
+import { dye } from "#/render/index.ts";
 import { ROOM_REV, trim } from "#/replay/index.ts";
 import { store, watch, wipe, type SaveData } from "#/save/index.ts";
 import {
   Filming,
+  LOGO,
   SPEEDS,
   drilled,
   firstRow,
@@ -40,6 +43,7 @@ import {
   room,
   setup,
   title,
+  versus,
   type App,
   type Desk,
   type Pose,
@@ -102,6 +106,7 @@ const HASTE = 10;
 const JOT = 10000;
 const SHOWN = 900;
 const NEXT = 12000;
+const LIFTED = 240;
 
 export class Shell implements App {
   private renderer: WebGPURenderer;
@@ -183,7 +188,6 @@ export class Shell implements App {
     this.devices.paste = (text) => this.menu.paste(text);
     this.menu = new Menu((k) => this.blip(k));
     const page = document.createElement("div");
-    this.veil.className = "load";
     this.note.className = "note";
     ui.replaceChildren(page);
     ui.append(this.note);
@@ -194,7 +198,7 @@ export class Shell implements App {
     this.veil.remove();
     this.note.hidden = true;
     this.quick = this.q.has("short");
-    this.volume();
+    this.suit();
     this.listen();
     this.flush();
   }
@@ -265,7 +269,7 @@ export class Shell implements App {
     });
     watch(this.save, () => {
       this.devices.bindings = this.save.bindings;
-      this.volume();
+      this.suit();
       this.menu.refresh();
     });
   }
@@ -286,13 +290,15 @@ export class Shell implements App {
     this.sound.blip(tone);
   }
 
-  volume(): void {
+  suit(): void {
     const s = this.save.settings;
     this.sound.volume = { sfx: s.sfx, music: s.music };
     this.sound.apply();
     this.sound.music.choice = s.tune;
     this.devices.force = s.rumble;
-    for (const v of this.match?.view.viewers ?? []) v.follow.adopt(s);
+    dress(s);
+    dye(s.sides);
+    this.match?.suit(s);
   }
 
   sample(): void {
@@ -384,16 +390,17 @@ export class Shell implements App {
 
   private async forge<T>(
     list: readonly number[],
-    label: string,
+    cover: string,
     stage: number,
     fine: boolean,
     last: () => Promise<T>,
   ): Promise<T> {
     this.loading = true;
     const ground = quarry(STAGES[stage]!);
-    this.veil.innerHTML = `<b class="draft">${label}</b><i></i>`;
+    this.veil.className = "screen veil load";
+    this.veil.innerHTML = cover;
     this.stage.after(this.veil);
-    const bar = this.veil.querySelector("i")!;
+    const bar = this.veil.querySelector<HTMLElement>(".bar")!;
     let done = 0;
     const step = (): void =>
       bar.style.setProperty(
@@ -412,8 +419,9 @@ export class Shell implements App {
   }
 
   private unveil(): void {
-    this.veil.remove();
+    this.veil.classList.replace("load", "lifted");
     this.loading = false;
+    setTimeout(() => this.loading || this.veil.remove(), LIFTED);
   }
 
   async open(): Promise<void> {
@@ -421,7 +429,7 @@ export class Shell implements App {
     const lastTicket = kind ? null : ticketOfThisTab();
     const ticket = lastTicket?.code === codeFromHash(location.hash) ? lastTicket : null;
     if (ticket) this.reconnect(ticket);
-    await this.forge([this.own], "ORVELKA", this.scene, false, () => this.enter().ready);
+    await this.forge([this.own], LOGO, this.scene, false, () => this.enter().ready);
     this.unveil();
     if (kind) {
       this.menu.put([home(this), setup(this, kind)]);
@@ -613,6 +621,7 @@ export class Shell implements App {
   private warm(): void {
     if (this.warming) return;
     this.warming = true;
+    for (const src of PICTURES) new Image().src = src;
     const soon = (): number[] =>
       crew(
         [...this.lots.drawn, this.form.me, this.form.mate, this.form.foeA, this.form.foeB].filter(
@@ -654,12 +663,12 @@ export class Shell implements App {
     this.watchOver(this.begin(cfg));
   }
 
-  private async launch(cfg: MatchConfig, label: string): Promise<Match> {
+  private async launch(cfg: MatchConfig): Promise<Match> {
     const { room, match } = this;
     this.jot();
     const next = await this.forge(
       crew(cfg.setup.slots.flatMap((s) => (s ? [s.machine] : []))),
-      label,
+      versus(cfg),
       cfg.setup.stage,
       true,
       async () => {
@@ -692,10 +701,7 @@ export class Shell implements App {
     const { endless, match } = this;
     const mood = cfg.mode === "training" ? "menu" : (`battle${cfg.setup.stage}` as Mood);
     void this.sound.music.prepare(mood);
-    const m = await this.launch(
-      cfg,
-      cfg.clip ? "リプレイ" : endless ? `ダイ${endless.score.bouts + 1}セン` : "シュツゲキ",
-    );
+    const m = await this.launch(cfg);
     this.sound.music.play(mood);
     this.sound.blip("go");
     if (cfg.clip) m.speed = 0.5;
@@ -739,24 +745,21 @@ export class Shell implements App {
   }
 
   private async gauge(): Promise<void> {
-    await this.launch(
-      {
-        setup: {
-          stage: 0,
-          seed: 7,
-          slots: [
-            { machine: 0, burst: 0 },
-            { machine: 1, burst: 1 },
-            { machine: 2, burst: 1 },
-            { machine: 3, burst: 2 },
-          ],
-        },
-        humans: [{ slot: 0, devices: [] }],
-        levels: [3, 3, 3, 3],
-        mode: "bench",
+    await this.launch({
+      setup: {
+        stage: 0,
+        seed: 7,
+        slots: [
+          { machine: 0, burst: 0 },
+          { machine: 1, burst: 1 },
+          { machine: 2, burst: 1 },
+          { machine: 3, burst: 2 },
+        ],
       },
-      "ケイソク",
-    );
+      humans: [{ slot: 0, devices: [] }],
+      levels: [3, 3, 3, 3],
+      mode: "bench",
+    });
     this.probe = new Bench(this.renderer, this.stopwatch, this.quick ? 6 : 2400);
     this.note.hidden = false;
   }
@@ -817,7 +820,7 @@ export class Shell implements App {
       mute || this.loading || this.probe || this.studio.busy || this.save.settings.scale
         ? null
         : !match
-          ? room?.stocked
+          ? room?.stocked && !menu.spec?.view?.solid
             ? fits.room
             : null
           : menu.spec
@@ -912,7 +915,7 @@ export class Shell implements App {
       m.frame(now, mute);
       if (m.ended) this.finish(m);
     } else if (m) m.idle(now, mute);
-    else if (this.room && !mute) {
+    else if (this.room && !mute && !menu.spec?.view?.solid) {
       this.room.edge = this.sheet.edge;
       this.room.frame(now);
     }
@@ -920,7 +923,7 @@ export class Shell implements App {
 
   private abandon(): void {
     this.sound.blip("back");
-    this.leave("home", "bench");
+    this.leave("settings", "bench");
   }
 
   private measuring(b: Bench, now: number): void {

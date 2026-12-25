@@ -1,9 +1,13 @@
 export type Tongue = "ja" | "en";
 
+export const TONGUES: readonly (readonly [Tongue, string])[] = [["ja", "日本語"]];
+const KEY = "orvelka.tongue";
+
 const asked =
   typeof document === "undefined" ? "" : new URLSearchParams(location.search).get("lang");
 
 export const tongue: Tongue = asked === "en" ? "en" : "ja";
+export const choose = (to: Tongue): void => localStorage.setItem(KEY, to);
 
 const glyphs = new Set<string>();
 

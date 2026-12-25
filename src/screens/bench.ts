@@ -9,7 +9,7 @@ export const measured = (app: App, r: BenchReport): Page => ({
   make: () => ({
     title: "ケイソク",
     fine: true,
-    back: () => app.leave("home", "bench"),
+    back: () => app.leave("settings", "bench"),
     body: `<p class="fact">${r.steady ? `${icon("done")}60fps を保てている` : `${icon("warn")}60fps に届かない`}</p><table><tr><th>2560×1440 画質 高い</th><th></th></tr>${r.rows.map(([k, v]) => `<tr><td>${k}</td><td><span class="draft">${v}</span></td></tr>`).join("")}</table>`,
     rows: [
       {
@@ -30,7 +30,7 @@ export const measured = (app: App, r: BenchReport): Page => ({
             },
           ]),
       { id: "again", label: "もう一度測る", act: () => app.measure() },
-      { id: "home", label: "メニューへ", act: () => app.leave("home", "bench") },
+      { id: "home", label: "メニューへ", act: () => app.leave("settings", "bench") },
     ],
   }),
 });

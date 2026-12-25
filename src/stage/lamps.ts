@@ -56,6 +56,7 @@ Flash.registerNode(FlashNode as unknown as Parameters<typeof Flash.registerNode>
 export class Lamps {
   readonly flashes = Array.from({ length: COUNT }, () => new Flash(0xffffff, 0, REACH, 2));
   private list: Burst[] = [];
+  force = 1;
 
   constructor() {
     for (const f of this.flashes) f.position.set(0, -500, 0);
@@ -71,10 +72,10 @@ export class Lamps {
   }
 
   write(alpha: number): void {
-    const force = (b: Burst): number =>
-      b.power * Math.max(0, 1 - (b.age - 1 + alpha) / b.life) ** 1.7;
+    const power = (b: Burst): number =>
+      this.force * b.power * Math.max(0, 1 - (b.age - 1 + alpha) / b.life) ** 1.7;
     const best: { b: Burst; k: number }[] = [];
-    for (const o of this.list.map((b) => ({ b, k: force(b) })).sort((a, b) => b.k - a.k)) {
+    for (const o of this.list.map((b) => ({ b, k: power(b) })).sort((a, b) => b.k - a.k)) {
       if (best.length === COUNT) break;
       if (
         best.every(

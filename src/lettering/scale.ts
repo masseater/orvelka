@@ -6,3 +6,6 @@ export const SPACE = { gap: 6, edge: 44 } as const;
 
 export type Text = (typeof TEXT)[number];
 export type Figure = (typeof FIGURES)[number];
+
+export const LATIN = /^[ -~]+$/;
+export const lettered = (s: string): "fig" | "big" => (LATIN.test(s) ? "fig" : "big");
