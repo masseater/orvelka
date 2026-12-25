@@ -1,7 +1,7 @@
 import { ST, climbOf, type Climb, type Fighter } from "#/sim/index.ts";
 import { rig, type Rig } from "#/trials/index.ts";
 import { MACHINES, REACTIONS, SYSTEM, type BurstId } from "#/tuning/index.ts";
-import { DASH, HIGH, slip } from "./measure.ts";
+import { DASH, HIGH, slip } from "./motion/measure.ts";
 
 type Row = readonly [trait: string, known: string, got: string];
 

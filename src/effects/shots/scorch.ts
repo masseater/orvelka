@@ -66,7 +66,7 @@ export function scorch(kit: Kit, w: World, s: Shot, t: Track): void {
   );
   kit.glows.add(GLOW.star, {
     at: e,
-    size: 5 + r * 2.6,
+    size: 4.6 + r * 0.9,
     color: [6, 4.6, 2.8],
     life: 3,
     hold: 0.4,

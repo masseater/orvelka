@@ -95,7 +95,7 @@ export class Duet {
     this.live = false;
   }
 
-  tick(a: Fighter, target: Fighter | undefined): void {
+  tick(a: Fighter, target: Fighter | undefined, pace: number): void {
     this.prev = this.cur;
     const own = spot(a);
     const foe =
@@ -113,7 +113,7 @@ export class Duet {
         wide > SQUARE.most
           ? Math.min(PACE.back, (wide - SQUARE.most) * 0.1)
           : -Math.min(PACE.out, Math.max(0, SQUARE.least - wide) * 0.14);
-      c.yaw = wrap(c.yaw + (off < 0 ? -1 : 1) * turn);
+      c.yaw = wrap(c.yaw + (off < 0 ? -1 : 1) * turn * pace);
     }
     this.cur = c;
     this.fit(0);

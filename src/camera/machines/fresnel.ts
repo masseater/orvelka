@@ -15,7 +15,7 @@ export const fresnel: MachineCues = {
     super: reveal({ orbit: 26, focus: 0.4 }),
   },
   bouts: {
-    f: { last: finish({ orbit: 50, dolly: 0.84 }) },
+    f: { last: finish({ orbit: 50, dolly: 0.94 }) },
     b: { last: loft() },
   },
 };

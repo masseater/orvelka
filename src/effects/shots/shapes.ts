@@ -175,7 +175,7 @@ export function stand(
   const beat = 1 + 0.12 * Math.sin((frame + alpha) * 0.21);
   glows.add(GLOW.orb, {
     at: xyz(p),
-    size: 3.4 * k * beat,
+    size: 1.5 * k * beat,
     color: [2.4, 1.8, 1],
     life: 1,
     alpha: 0.9,
@@ -184,7 +184,7 @@ export function stand(
   });
   glows.add(GLOW.star, {
     at: xyz(p),
-    size: 6.5 * k * beat,
+    size: 3.4 * k * beat,
     color: sides.tone(t.team, 2.2, 0.55),
     life: 1,
     alpha: 0.7,
@@ -193,7 +193,7 @@ export function stand(
   });
   glows.add(GLOW.ring, {
     at: xyz(p),
-    size: 2.7 * k,
+    size: 2.1 * k,
     color: sides.tone(t.team, 1.3, 0.3),
     life: 1,
     alpha: 0.9,

@@ -1,6 +1,6 @@
 import { ST, climbOf, glideSpeed } from "#/sim/index.ts";
 import { SYSTEM } from "#/tuning/index.ts";
-import type { Grip } from "./curve.ts";
+import type { Grip } from "../curve.ts";
 import { MARKS, knobOf, shown, stopOf } from "./knobs.ts";
 import {
   DASH,
@@ -12,17 +12,17 @@ import {
   since,
   slip,
   until,
-  type Scene,
+  type Setting,
   type Slip,
   type Still,
 } from "./measure.ts";
-import type { Study } from "./panel.ts";
+import type { Study } from "../screen.ts";
 import { RIDERS, bodyOf, legs, rate } from "./riders.ts";
-import type { Values } from "./sheet.ts";
+import type { Values } from "../sheet.ts";
 
-const shoot = (r: number, script: string, hold: string, scene: Scene = {}): Still[] =>
+const shoot = (r: number, script: string, hold: string, scene: Setting = {}): Still[] =>
   film(RIDERS[r]!.machine, script, hold, { ...scene, mode: RIDERS[r]!.mode });
-const strode = (r: number, held: boolean, scene: Scene = {}): Slip =>
+const strode = (r: number, held: boolean, scene: Setting = {}): Slip =>
   slip(RIDERS[r]!.machine, held, { ...scene, mode: RIDERS[r]!.mode });
 const spaced = (r: number, script: string): number =>
   gap(RIDERS[r]!.machine, script, RIDERS[r]!.mode);
