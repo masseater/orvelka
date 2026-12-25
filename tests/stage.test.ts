@@ -88,7 +88,7 @@ describe.each(stages)("%s", (_, stage) => {
         const a = (i / 48) * Math.PI * 2;
         const [vx, vz] = [-Math.cos(a) * 2, -Math.sin(a) * 2];
         const p = { x: s.x - vx * reach / 2, y: 0, z: s.z - vz * reach / 2, vx, vy: 0, vz };
-        p.y = groundAt(stage, p.x, p.z, 0);
+        p.y = groundAt(stage, p.x, p.z, "y0" in s ? s.y0 : 0);
         for (let n = 0; n < reach; n++) {
           const from = p.y;
           Object.assign(p, { x: p.x + vx, z: p.z + vz, vx, vz });

@@ -9,6 +9,7 @@ import { resolveHits } from "./resolve.ts";
 import { muzzle, stepShots } from "./shots.ts";
 import { groundAt, pushOut } from "./stage.ts";
 import { ST, type Fighter, type World, alive, allyOf, burstReady, bySlot, emit, loadAmmo, spec, stageOf } from "./state.ts";
+import { plough } from "./walls.ts";
 
 function kill(w: World, slot: number): void {
   const f = bySlot(w, slot)!;
@@ -118,8 +119,10 @@ function haul(w: World, v: Fighter): void {
   const whirl = spinOf(w, by);
   const most = SYSTEM.melee.path.tugMax + len3(by.vx, by.vy, by.vz) + Math.abs(whirl) * len2(v.grip!.at[0], v.grip!.at[2]);
   const k = Math.min(1, most / Math.max(0.01, len3(dx, dy, dz)));
-  const at = { x: v.x + dx * k, y: v.y + dy * k, z: v.z + dz * k, vx: 0, vy: 0, vz: 0 };
+  const at = { x: v.x + dx * k, y: v.y + dy * k, z: v.z + dz * k, vx: dx * k, vy: 0, vz: dz * k };
   const [ax, az] = [at.x, at.z];
+  plough(w, at, by.slot);
+  Object.assign(at, { vx: 0, vz: 0 });
   pushOut(w.stage, at);
   const back = Math.min(1, most / Math.max(0.01, len2(at.x - ax, at.z - az)));
   const [px, pz] = [(at.x - ax) * back, (at.z - az) * back];
@@ -160,6 +163,7 @@ export function stepWorld(w: World, inputs: readonly number[]): void {
   separate(w, true);
   for (const f of w.fighters) {
     if (f.st === ST.dead) continue;
+    if (f.st === ST.knock) plough(w, f, f.lastHitBy);
     pushOut(w.stage, f, f.st === ST.dash || f.st === ST.step || f.st === ST.morph || (f.st === ST.act && (f.mk !== "" || !!f.act?.glide)));
     settle(w, f);
   }
@@ -224,6 +228,7 @@ export function hashWorld(w: World): number {
   h = mix(h, w.winner);
   h = mix(h, w.halt);
   h = mix(h, w.haltBy);
+  h = mixAny(h, w.walls);
   h = mixAny(h, w.fighters);
   h = mixAny(h, w.shots);
   h = mixAny(h, w.assists);
@@ -234,6 +239,7 @@ export function cloneWorld(w: World): World {
   return {
     ...w,
     events: [],
+    walls: w.walls.slice(),
     gauge: [w.gauge[0], w.gauge[1]],
     fighters: w.fighters.map((f) => ({ ...f, input: { ...f.input }, ammo: f.ammo.slice(), reload: f.reload.slice() })),
     shots: w.shots.map((s) => ({ ...s })),

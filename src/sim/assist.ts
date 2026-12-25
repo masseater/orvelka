@@ -4,6 +4,7 @@ import { clamp, cos, len2, len3, sin, turnTo } from "./math.ts";
 import { type Goal, bearing, fire, goalAt, launch, muzzle } from "./shots.ts";
 import { groundAt, pushOut } from "./stage.ts";
 import { type Assist, type Fighter, type World, alive, bySlot, emit, nextId } from "./state.ts";
+import { cleave } from "./walls.ts";
 
 const R = SYSTEM.assist;
 const { rush: RUSH, swing: SWING } = SYSTEM.melee;
@@ -103,6 +104,7 @@ function rush(w: World, q: Assist, f: Fighter, t: Fighter | undefined, hits: Hit
     q.vz *= SWING.drag;
   }
   if (q.af === Math.max(1, b.start - SWING.warn)) emit(w, "swing", null, b.start - q.af, q.source, q.owner, { x: q.x, y: q.y + SYSTEM.body.center, z: q.z });
+  if (q.af === b.start) cleave(w, q, b, { by: q.owner, source: q.source });
   if (!q.shots && q.af >= b.start && q.af < b.start + b.active && swingHit(w, q, f, b, hits, false, q.source, 1, true)) q.shots = 1;
   if (q.af >= b.total) dismiss(w, q, "done");
 }

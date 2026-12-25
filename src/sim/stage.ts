@@ -1,6 +1,6 @@
 import { SYSTEM } from "../tuning.ts";
 import type { Solid, Stage } from "../tuning/stages.ts";
-import { clamp, cos, len2, sin } from "./math.ts";
+import { clamp, cos, len2, len3, sin } from "./math.ts";
 
 export { STAGES, type Solid, type Stage } from "../tuning/stages.ts";
 
@@ -10,8 +10,10 @@ interface Spot {
   s: Solid;
   r: number;
 }
+export type Brittle = Extract<Solid, { hp?: number }> & { hp: number };
 interface Plan {
   all: Spot[];
+  brittle: Brittle[];
   half: number;
   n: number;
   cells: Spot[][];
@@ -35,9 +37,24 @@ function draft(stage: Stage): Plan {
     const z = Math.floor(i / n) * CELL - stage.half;
     return all.filter(({ s, r }) => len2(s.x - clamp(s.x, x, x + CELL), s.z - clamp(s.z, z, z + CELL)) <= r + MARGIN);
   });
-  const plan = { all, half: stage.half, n, cells };
+  const brittle = stage.solids.filter((s): s is Brittle => "hp" in s && s.hp !== undefined);
+  const plan = { all, brittle, half: stage.half, n, cells };
   plans.set(stage.solids, plan);
   return plan;
+}
+
+const RUINS_KEPT = 64;
+const ruins: { from: Stage; gone: Solid; left: Stage }[] = [];
+export function without(from: Stage, gone: Solid): Stage {
+  const known = ruins.find((r) => r.from === from && r.gone === gone);
+  if (known) return known.left;
+  const { all, brittle, half, n, cells } = planOf(from);
+  const stays = ({ s }: Spot): boolean => s !== gone;
+  const left = { ...from, solids: from.solids.filter((s) => s !== gone) };
+  plans.set(left.solids, { all: all.filter(stays), brittle: brittle.filter((s) => s !== gone), half, n, cells: cells.map((c) => (c.every(stays) ? c : c.filter(stays))) });
+  ruins.push({ from, gone, left });
+  if (ruins.length > RUINS_KEPT) ruins.shift();
+  return left;
 }
 
 function around(stage: Stage, x: number, z: number): Spot[] {
@@ -54,6 +71,40 @@ function local(s: { x: number; z: number; yaw: number }, x: number, z: number): 
   const dx = x - s.x;
   const dz = z - s.z;
   return [dx * c - dz * n, dx * n + dz * c];
+}
+
+export interface Point {
+  x: number;
+  y: number;
+  z: number;
+}
+
+function nearestOn(s: Brittle, p: Point): Point {
+  const y = clamp(p.y, s.y0, s.y1);
+  if (s.t === "cyl") {
+    const k = Math.min(1, s.r / Math.max(0.001, len2(p.x - s.x, p.z - s.z)));
+    return { x: s.x + (p.x - s.x) * k, y, z: s.z + (p.z - s.z) * k };
+  }
+  const [lx, lz] = local(s, p.x, p.z);
+  const [mx, mz] = [clamp(lx, -s.hx, s.hx), clamp(lz, -s.hz, s.hz)];
+  const [c, n] = [cos(s.yaw), sin(s.yaw)];
+  return { x: s.x + mx * c + mz * n, y, z: s.z - mx * n + mz * c };
+}
+
+export interface Touched {
+  solid: Brittle;
+  at: Point;
+}
+
+export function brittleNear(stage: Stage, a: Readonly<Point>, b: Readonly<Point>, reach: number): Touched[] {
+  const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z];
+  const long = dx * dx + dz * dz;
+  return planOf(stage).brittle.flatMap((solid) => {
+    const k = long > 0 ? clamp(((solid.x - a.x) * dx + (solid.z - a.z) * dz) / long, 0, 1) : 0;
+    const p = { x: a.x + dx * k, y: a.y + dy * k, z: a.z + dz * k };
+    const at = nearestOn(solid, p);
+    return len3(p.x - at.x, p.y - at.y, p.z - at.z) <= reach ? [{ solid, at }] : [];
+  });
 }
 
 export function hillHeight(s: Extract<Solid, { t: "hill" }>, x: number, z: number): number {

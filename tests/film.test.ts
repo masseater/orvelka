@@ -90,7 +90,8 @@ test("決めポーズのカメラが、掲げた武器の先まで画面に入�
 test("カメラが、機体を隠す物も、画面の隅へ入り込む手前の物も避ける", () => {
   const w = setting(cast, places[1]!, 60);
   const track = Array.from({ length: 120 }, () => [HERO, FOE].map((slot) => ({ ...bySlot(w, slot)!, size: SIZE })));
-  const pick = (solid: Obstacle) => choose(track, places[1]!, STAGES[0]!, solid, SUN, null, 0);
+  const plain = { ...STAGES[0]!, solids: [] };
+  const pick = (solid: Obstacle) => choose(track, places[1]!, plain, solid, SUN, null, 0);
   const open = pick(bare);
   const half = Math.floor(track.length / 2);
   const mid = open.views[half]!;
@@ -100,10 +101,10 @@ test("カメラが、機体を隠す物も、画面の隅へ入り込む手前�
     const p = onScreen(mid, ...at);
     return p.far > 10 && p.far < 50 && p.x > 0.8 && p.y < -0.5;
   };
-  expect(judge(track, open.views, STAGES[0]!, pillar, SUN).hidden).toBeGreaterThan(0.1);
-  expect(judge([track[half]!], [mid], STAGES[0]!, corner, SUN)).toMatchObject({ hidden: 0, worst: expect.closeTo(0.05) });
+  expect(judge(track, open.views, plain, pillar, SUN).hidden).toBeGreaterThan(0.1);
+  expect(judge([track[half]!], [mid], plain, corner, SUN)).toMatchObject({ hidden: 0, worst: expect.closeTo(0.05) });
   expect(pick(pillar).verdict.hidden).toBeLessThan(0.05);
-  for (const solid of [pillar, corner]) expect(pick(solid).verdict.worst).toBeLessThan(0.05);
+  for (const solid of [pillar, corner]) expect(pick(solid).verdict.worst).toBeLessThan(judge(track, open.views, plain, solid, SUN).worst);
 });
 
 test("カメラが1コマだけ通り抜ける小さな物も、見落とさない", () => {

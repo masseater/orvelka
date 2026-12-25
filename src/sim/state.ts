@@ -173,7 +173,7 @@ export type SimEvent = {
   t:
     | "shoot" | "hit" | "guard" | "deflect" | "blast" | "wall" | "step" | "dash" | "jump" | "land" | "swing" | "clash" | "down" | "forced"
     | "kill" | "burst" | "burstEnd" | "search" | "empty" | "counter" | "tow" | "mode" | "wake" | "spawn" | "order" | "charge" | "over" | "cut" | "super" | "fizzle" | "cancel" | "call" | "leave"
-    | "morph" | "skip" | "ukemi" | "load" | "seek" | "recall";
+    | "morph" | "skip" | "ukemi" | "load" | "seek" | "recall" | "chip" | "crumble";
   a: number;
   b: number;
   x: number; y: number; z: number;
@@ -185,6 +185,7 @@ export interface World {
   frame: number;
   seed: number;
   stage: Stage;
+  walls: number[];
   setup: MatchSetup;
   fighters: Fighter[];
   shots: Shot[];
@@ -239,7 +240,7 @@ export function createWorld(setup: MatchSetup): World {
     if (s) fighters.push(createFighter(i, s, stage));
   });
   const w: World = {
-    frame: 0, seed: setup.seed | 0, stage, setup, fighters, shots: [], assists: [], gauge: [SYSTEM.teamGauge, SYSTEM.teamGauge],
+    frame: 0, seed: setup.seed | 0, stage, walls: stage.solids.map(() => 1), setup, fighters, shots: [], assists: [], gauge: [SYSTEM.teamGauge, SYSTEM.teamGauge],
     timeLeft: setup.frames ?? SYSTEM.matchFrames, over: 0, winner: -1, halt: 0, haltBy: -1, events: [],
   };
   for (const f of fighters) f.target = pickTarget(w, f, -1);
