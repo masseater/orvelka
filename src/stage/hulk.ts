@@ -1,8 +1,9 @@
 import { MAT, hull, lathe, loft, merge, rod, slab, tube, type Poly } from "#/mech/index.ts";
 import type { V2, V3 } from "#/vec.ts";
+import { link } from "./props.ts";
 import type { StageBuilder } from "./stage-builder.ts";
 
-const { main, second, accent, frame, steel, trim, deep, mark, rubber } = MAT;
+const { main, second, accent, frame, steel, trim, deep, mark, rubber, edge: iron } = MAT;
 
 const noise = (n: number): number => {
   const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
@@ -24,6 +25,8 @@ const beam = (z: number): number => {
 };
 const sheer = (z: number): number =>
   H + 14 * Math.max(0, (z - 40) / 110) ** 1.7 + 5 * Math.max(0, (-z - 90) / 60) ** 2;
+
+const rakeAt = (z: number): number => Math.max(0, z - 110) * 0.5;
 
 const flank = (z: number): V2[] => {
   const w = beam(z);
@@ -51,13 +54,133 @@ export function wideAt(z: number, y: number): number {
 
 export const section = (z: number): V3[] => {
   const right = flank(z);
-  const rake = Math.max(0, z - 110) * 0.5;
+  const rake = rakeAt(z);
   const h = sheer(z);
   return [
     ...right.map(([x, y]): V3 => [x, y, z + rake * (y / h)]),
     ...right.toReversed().map(([x, y]): V3 => [-x, y, z + rake * (y / h)]),
   ];
 };
+
+const MOORED = -1;
+
+const hawse = (): Poly =>
+  merge(
+    lathe(
+      [
+        [2.3, -2],
+        [3.5, -2],
+        [3.7, 0.5],
+        [3.2, 1.2],
+        [2.5, 1.2],
+        [2.1, 0.5],
+        [2.1, -2],
+      ],
+      20,
+      iron,
+      "z",
+      [false, false],
+    ),
+    lathe(
+      [
+        [2.2, -0.5],
+        [2.2, -0.3],
+      ],
+      20,
+      deep,
+      "z",
+    ),
+  );
+
+function bower(): Poly {
+  const fluke = merge(
+    slab(
+      [
+        [2.2, -16.4],
+        [5.6, -16],
+        [7.4, -12.6],
+        [7, -7.4],
+        [6.2, -6.6],
+        [4.6, -10],
+        [3.6, -13],
+      ],
+      1.9,
+      iron,
+      { axis: "z", inset: 0.5, shoulder: 0.5 },
+    ),
+    slab(
+      [
+        [4.3, -14.6],
+        [5.4, -14.2],
+        [6.5, -11.8],
+        [6.5, -8.4],
+        [5.4, -11],
+      ],
+      2.7,
+      iron,
+      { axis: "z", inset: 0.3, shoulder: 0.4 },
+    ),
+  );
+  return merge(
+    hull(
+      [
+        { y: -15, w: 2.6, d: 2.2, c: 0.4 },
+        { y: -6, w: 1.9, d: 1.8, c: 0.4 },
+        { y: -1.4, w: 1.7, d: 1.6, c: 0.4 },
+        { y: 1, w: 2.3, d: 1.2, c: 0.4 },
+        { y: 2, w: 1.4, d: 1.1, c: 0.3 },
+      ],
+      iron,
+    ),
+    hull(
+      [
+        { y: -18, w: 6, d: 2.4, c: 0.8 },
+        { y: -16.8, w: 9.4, d: 4, c: 1 },
+        { y: -14.6, w: 8.2, d: 4.4, c: 1 },
+        { y: -13.4, w: 4, d: 3, c: 0.8 },
+      ],
+      iron,
+    ),
+    fluke,
+    fluke.mirror(),
+    lathe(
+      [
+        [0.8, -1.9],
+        [0.8, 1.9],
+      ],
+      10,
+      steel,
+      "z",
+    ).move(0, -15.6, 0.9),
+  )
+    .turn(-0.06, 0, 0)
+    .move(0, -1.6, 2);
+}
+
+function cable(path: readonly V3[]): Poly {
+  const runs = path.slice(1).map((to, i) => {
+    const from = path[i]!;
+    const way: V3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+    return { from, way, long: Math.hypot(...way) };
+  });
+  const list: Poly[] = [];
+  let spare = 0;
+  for (const { from, way, long } of runs) {
+    for (; spare < long; spare += 2.8) {
+      const t = spare / long;
+      list.push(
+        link(iron)
+          .scale(1.9)
+          .turn(0, 0, (list.length % 2) * 1.57)
+          .turn(-Math.asin(way[1] / long), 0, 0)
+          .turn(0, Math.atan2(way[0], way[2]), 0)
+          .move(from[0] + way[0] * t, from[1] + way[1] * t, from[2] + way[2] * t),
+      );
+    }
+    spare -= long;
+  }
+  return merge(...list);
+}
 
 export function hulk(
   b: StageBuilder,
@@ -307,36 +430,25 @@ export function hulk(
   }
   const z0 = 139;
   gear.push(rod([0, sheer(z0), z0], [0, sheer(z0) + 17, z0 + 3], 0.5, steel, 7));
-  for (const e of [-1, 1]) {
-    const x = e * beam(118) * 0.98;
-    const h = sheer(118) - 13;
+  const bow = 117;
+  const high = sheer(bow) - 11;
+  const out = wideAt(bow, high);
+  const along = bow + rakeAt(bow) * (high / sheer(bow));
+  for (const e of [-1, 1])
     gear.push(
-      rod([x, h, 122], [x + e * 1.2, h - 15, 124], 0.9, steel, 8),
-      tube(
-        [
-          [x + e * 1.2, h - 13, 117],
-          [x + e * 1.2, h - 17, 124],
-          [x + e * 1.2, h - 13, 131],
-        ],
-        0.9,
-        steel,
-        8,
-      ),
+      merge(hawse(), ...(e === MOORED ? [] : [bower()]))
+        .turn(0, e * (Math.PI / 2 - 0.32), 0)
+        .move(e * out, high, along),
     );
-    gear.push(
-      tube(
-        [
-          [x + e, h - 2, 122],
-          [x + e * 3, h - 26, 128],
-          [x + e * 9, 1, 137],
-          [x + e * 26, 0, 150],
-        ],
-        0.42,
-        frame,
-        7,
-      ),
-    );
-  }
+  gear.push(
+    cable([
+      [MOORED * (out + 1.4), high - 1.4, along + 0.4],
+      [MOORED * (out + 3), high - 20, along + 3],
+      [MOORED * (out + 9), 3, along + 14],
+      [MOORED * (out + 14), 0.4, along + 20],
+      [MOORED * (out + 28), 0, along + 28],
+    ]),
+  );
   for (let q = 0; q < 24; q++)
     gear.push(
       rod(
