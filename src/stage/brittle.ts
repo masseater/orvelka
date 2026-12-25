@@ -3,6 +3,7 @@ import { MAT, coatsOf, type Paint } from "#/mech/index.ts";
 import type { Solid, Stage } from "#/tuning/index.ts";
 import type { V3 } from "#/vec.ts";
 import type { Block } from "./block.ts";
+import { aged } from "./carcass.ts";
 import { spanOf } from "./glass.ts";
 import { coral, costa, gypsum, reef } from "./growth.ts";
 import { LOOKS, linear } from "./looks.ts";
@@ -108,7 +109,7 @@ export function buildBrittle(stage: Stage): Mosaic {
   parts.forEach(({ s, yaw, part: { poly, bevel } }, i) =>
     b.under(i + 1, () => b.place(poly, [s.x, s.y0, s.z], yaw, { bevel })),
   );
-  const baked = b.geometry();
+  const baked = aged(b.geometry(), stage);
   const [owner, order] = [baked.getAttribute("aHost").array, baked.getIndex()!.array];
   const faces = new Map(parts.map(({ part }) => [part, [] as number[]]));
   for (let i = 0; i < order.length; i++)

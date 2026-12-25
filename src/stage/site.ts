@@ -1,7 +1,8 @@
 import type { Solid, Stage } from "#/tuning/index.ts";
 import type { V2 } from "#/vec.ts";
 import { berth } from "./berth.ts";
-import { chance, ease, roll, type Plan } from "./plan.ts";
+import { chance, curved, ease, roll, type Plan } from "./plan.ts";
+import { tideway } from "./tideway.ts";
 
 export const SITE = { cells: 512, side: 1024, reach: 16, layers: 4, tall: 90, gap: 32 };
 export const KIND = { fresh: 0, briny: 0.7, crust: 0.85, raked: 1 };
@@ -15,22 +16,6 @@ const pitch = side / cells;
 const centre = (i: number): number => ((i + 0.5) / cells - 0.5) * side;
 const cellOf = (x: number): number =>
   Math.min(cells, Math.max(0, Math.round((x / side + 0.5) * cells)));
-
-const curved = (path: readonly V2[]): V2[] =>
-  path.flatMap((p, i) => {
-    const [o, q, r] = [path[i - 1] ?? p, path[i + 1], path[i + 2] ?? path[i + 1]];
-    if (!q || !r) return [p];
-    return Array.from({ length: 6 }, (_, k): V2 => {
-      const t = k / 6;
-      const along = (n: 0 | 1): number =>
-        0.5 *
-        (2 * p[n] +
-          (q[n] - o[n]) * t +
-          (2 * o[n] - 5 * p[n] + 4 * q[n] - r[n]) * t * t +
-          (3 * p[n] - o[n] - 3 * q[n] + r[n]) * t ** 3);
-      return [along(0), along(1)];
-    });
-  });
 
 const field = (): Float32Array => new Float32Array(cells * cells).fill(FAR);
 const lower =
@@ -219,7 +204,11 @@ const saltworks = (): Plan => {
   };
 };
 
-const PLANS: Record<string, () => Plan> = { saltpan: saltworks, drydock: berth };
+const PLANS: Record<string, () => Plan> = {
+  saltpan: saltworks,
+  drydock: berth,
+  whalefall: tideway,
+};
 
 const TAIL = { step: 3, paces: 13, tallest: 16, run: 2.4 };
 

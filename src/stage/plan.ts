@@ -38,3 +38,19 @@ export const roll = (x: number, z: number, size: number, salt: number): number =
   const foot = chance(i, k + 1, salt) * (1 - a) + chance(i + 1, k + 1, salt) * a;
   return (top * (1 - b) + foot * b) * 2 - 1;
 };
+
+export const curved = (path: readonly V2[]): V2[] =>
+  path.flatMap((p, i) => {
+    const [o, q, r] = [path[i - 1] ?? p, path[i + 1], path[i + 2] ?? path[i + 1]];
+    if (!q || !r) return [p];
+    return Array.from({ length: 6 }, (_, k): V2 => {
+      const t = k / 6;
+      const along = (n: 0 | 1): number =>
+        0.5 *
+        (2 * p[n] +
+          (q[n] - o[n]) * t +
+          (2 * o[n] - 5 * p[n] + 4 * q[n] - r[n]) * t * t +
+          (3 * p[n] - o[n] - 3 * q[n] + r[n]) * t ** 3);
+      return [along(0), along(1)];
+    });
+  });
