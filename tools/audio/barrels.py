@@ -46,6 +46,19 @@ def sight(i, r):
     return layer((shutter, -5), (body, 0, 4), (wire, -12, 5), (thump, -4, 3))
 
 
+@sound(-11.5, 3, 2.4, glue=1.8, drive=3)
+def snipe(i, r):
+    k, at = SHUTTER[i]
+    crack = eq(take(["g:Tikka/W_24P.wav", "g:Arisaka/E_18P.wav", "g:Tikka/W_29P.wav"][i], 0.12, semi=1, tail=0.07), ("hp", 1300), ("high", 6000, 4))
+    shot = take(["g:Arisaka/E_18P.wav", "g:Tikka/W_24P.wav", "g:Marlin 336/I_17P.wav"][i], 2.4, semi=-6 - 0.5 * i, tail=1.0)
+    deep = decay(eq(take("f:251759", 1.3, semi=-2 - 0.5 * i), ("lp", 280), ("bell", 52, 5, 1)), 1.0, 0.05)
+    beam = ray(i + 1, r, 1250 + 90 * i, 0.12, [(0, 9800), (0.012, 7200), (0.07, 2800), (0.22, 960), (0.4, 480)], 0.4)
+    wire = decay(eq(take(WIRE[i], 1.2, semi=3 + i, tail=0.6), ("hp", 1700)), 1.1)
+    roll = vol(eq(take("f:187767", 2.4, hit=i % 2, semi=-2 + i, tail=1.2), ("hp", 150), ("lp", 5200)), [(0, -30), (0.07, -12), (0.3, 0), (0.7, -1), (2.4, -20)])
+    shutter = eq(take(k, 0.16, at=at, semi=-4, tail=0.08), ("hp", 500))
+    return layer((crack, 1), (shot, 0), (deep, 0), (beam, -4, 1), (wire, -15, 8), (roll, -11, 20), (shutter, -14, 380 + 20 * i))
+
+
 @sound(-15, 3, 0.8, glue=1.6, drive=2)
 def pennant(i, r):
     k, at = CLOTH[i]

@@ -131,6 +131,7 @@ export const SOUNDS = [
   "skid",
   "skim",
   "snare",
+  "snipe",
   "solenoid",
   "spawn",
   "spear",
