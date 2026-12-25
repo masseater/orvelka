@@ -177,6 +177,7 @@ export class Volleys {
       for (const name of ROUNDS) {
         const mesh = new InstancedMesh(munition(name), material, MOST);
         mesh.count = 0;
+        mesh.visible = false;
         mesh.castShadow = true;
         mesh.layers.enable(MOVES);
         mesh.receiveShadow = true;

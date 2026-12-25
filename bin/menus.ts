@@ -1516,7 +1516,12 @@ const scenes: Scenes<Opened> = {
       ]),
     );
     await clean("フタリの試合");
-    await page.evaluate(() => window.orvelka.shell.leave("home"));
+    await page.evaluate(async () => {
+      const { shell, drive } = window.orvelka;
+      shell.leave("home");
+      await shell.room!.ready;
+      drive(2);
+    });
     await t.shown();
     await clean("メニューへ戻った所");
     return `題名、${machines.length}機の見比べ、${frames.join("、")}フレームの試合で、幕が消えたあとの準備は無い`;
