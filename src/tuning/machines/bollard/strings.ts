@@ -59,15 +59,15 @@ export default strings({
     stages: [
       {
         way: "drop",
-        start: 23,
+        start: 20,
         via: [
           [-15, 0, 17, 17],
           [-6, 0, 13, 27],
         ],
         spot: [0, 8, 3],
-        exit: [0, 22, -9],
+        exit: [0, 22, -14],
         by: 12,
-        total: 50,
+        total: 43,
         dmg: 102,
         reach: 15.5,
       },

@@ -79,7 +79,7 @@ export default strings({
     stages: [
       {
         way: "drop",
-        start: 23,
+        start: 22,
         via: [
           [-15, 0, 18, 18],
           [-6, 0, 13, 28],
@@ -87,7 +87,7 @@ export default strings({
         spot: [0, 8, 3],
         exit: [0, 10, -8],
         by: 7,
-        total: 50,
+        total: 45,
         dmg: 104,
         reach: 15.5,
       },

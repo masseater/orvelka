@@ -349,6 +349,7 @@ export const capstan: MachineMotion = {
     d: [
       on(BASE.nuki, {
         ...HEFTY,
+        hit: { ...twist(0.8, 0.36, -0.2), pitch: 0.4 },
         arc: { tilt: 0.16, hand: [-1.6, 1.2], reach: 5.7 },
         reel: [
           [0, 0, 0],

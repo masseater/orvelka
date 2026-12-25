@@ -18,7 +18,7 @@ export default strings({
     speed: 3.4,
     bend: 4,
     stages: [
-      { start: 13, dmg: 74, reach: 15.5 },
+      { start: 12, dmg: 74, reach: 15.5 },
       {
         way: "around",
         start: 18,

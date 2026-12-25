@@ -1,4 +1,4 @@
-import { both, cut, reveal, sever, volley, wide } from "#/camera/cue-kit.ts";
+import { both, cut, pass, reveal, sever, volley, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const skipjack: MachineCues = {
@@ -12,5 +12,8 @@ export const skipjack: MachineCues = {
     super: reveal({ dolly: 1.24, rise: -8 }),
     b: both(wide({ dolly: 1.06 }), cut({ orbit: 40 })),
   },
-  bouts: { f: { last: sever({ orbit: 50, dolly: 0.8 }) } },
+  bouts: {
+    f: { last: sever({ orbit: 50, dolly: 0.8 }) },
+    pass: { last: pass({ orbit: 50, dolly: 1.12 }) },
+  },
 };

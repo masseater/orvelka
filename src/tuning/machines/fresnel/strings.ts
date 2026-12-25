@@ -76,8 +76,8 @@ export default strings({
     stages: [
       {
         way: "through",
-        start: 18,
-        via: [[-9, 0, 40, 11]],
+        start: 16,
+        via: [[-8, 0, 38, 10]],
         spot: [0, 8, 2],
         exit: [0, -46, 4.5],
         by: 15,
