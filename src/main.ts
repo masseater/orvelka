@@ -1,3 +1,4 @@
+import "./style.css";
 import { Cpu } from "#/ai/index.ts";
 import { fatal, loadTypeface } from "#/lettering/index.ts";
 import type { BenchReport } from "#/match/index.ts";
@@ -6,7 +7,6 @@ import { hideVersionInAddress } from "#/online/index.ts";
 import { Opening, Shell } from "#/shell/index.ts";
 import { createRenderer } from "#/stage/index.ts";
 import { SYSTEM } from "#/tuning/index.ts";
-import "./style.css";
 
 hideVersionInAddress();
 const q = new URLSearchParams(location.search);
