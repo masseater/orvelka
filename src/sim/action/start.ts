@@ -1,10 +1,10 @@
-import { atan2, wrap } from "#/math.ts";
+import { atan2, outsideCone } from "#/math.ts";
 import { endAction, floored, setState } from "#/sim/condition.ts";
 import { startLoading } from "#/sim/magazine.ts";
 import { aimAt, aimStraight, lever, spend, toGoal } from "#/sim/move/index.ts";
 import { bearing, goalOf, lockOn } from "#/sim/shots/index.ts";
 import { ST, ammoSlot, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
-import { CARDS, SYSTEM, actionsOf, type ActionDef, type Green } from "#/tuning/index.ts";
+import { CARDS, SYSTEM, actionsOf, beamOf, type ActionDef, type Green } from "#/tuning/index.ts";
 
 export const LINK = { none: 0, route: 1, cut: 2, fork: 3 } as const;
 export type Link = (typeof LINK)[keyof typeof LINK];
@@ -30,6 +30,23 @@ export function lockIn(w: World, f: Fighter, link: Link, was: Held, green: Green
 function releaseStance(f: Fighter): void {
   setState(f, f.grounded ? ST.ground : ST.fall);
   f.vy = Math.min(f.vy, 0);
+}
+
+export function foeOutsideArc(w: World, f: Fighter, a: ActionDef): boolean {
+  if (a.move !== "free" || a.face !== "arc") return false;
+  const g = goalOf(w, f);
+  const beam = beamOf(a);
+  return outsideCone(
+    f.yaw,
+    g.x - f.x,
+    beam ? g.y + g.heart - f.y - beam.from[1] : 0,
+    g.z - f.z,
+    a.arc ?? SYSTEM.lock.sideArc,
+  );
+}
+export function stopInPlace(f: Fighter): void {
+  setState(f, ST.act);
+  f.vy *= SYSTEM.move.stopLift;
 }
 
 export function startAction(
@@ -61,10 +78,7 @@ export function startAction(
   f.cancelPenalty = penal ? 1 : 0;
   lockIn(w, f, link, was, a.green);
   const aim = bearing(f, goalOf(w, f));
-  const turned =
-    a.move === "free" &&
-    a.face === "arc" &&
-    Math.abs(wrap(aim - f.yaw)) > (a.arc ?? SYSTEM.lock.sideArc);
+  const turned = foeOutsideArc(w, f, a);
   f.turnedAround = turned ? 1 : 0;
   if (a.cost) spend(f, a.cost);
   if (f.invincibleLeft > 0 && f.state !== ST.enter)
@@ -75,8 +89,7 @@ export function startAction(
       f.dirX = lx || lz ? lx : b.fx;
       f.dirZ = lx || lz ? lz : b.fz;
     }
-    setState(f, ST.act);
-    f.vy *= SYSTEM.move.stopLift;
+    stopInPlace(f);
     if (a.face === "snap") f.yaw = aim;
     if (a.face === "lever") f.yaw = atan2(f.dirX, f.dirZ);
   } else if (f.state === ST.act) releaseStance(f);

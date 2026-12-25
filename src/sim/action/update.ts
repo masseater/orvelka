@@ -18,7 +18,7 @@ import {
   toGoal,
   toNeutral,
 } from "#/sim/move/index.ts";
-import { bearing, fire, goalOf, lockOn, relay } from "#/sim/shots/index.ts";
+import { LASER_TICK, bearing, fire, goalOf, lockOn, relay } from "#/sim/shots/index.ts";
 import { groundAt } from "#/sim/stage.ts";
 import { ST, allyOf, ammoSlot, bySlot, emit, spec, type Fighter, type World } from "#/sim/state.ts";
 import { finalHitOf, firesAt, steadiesAt } from "#/sim/timing.ts";
@@ -28,6 +28,7 @@ import {
   SLIDES,
   SYSTEM,
   actionsOf,
+  beamOf,
   formAfter,
   type ActionDef,
   type MeleeStage,
@@ -35,6 +36,7 @@ import {
   type Weapon,
 } from "#/tuning/index.ts";
 import { leap } from "./leap.ts";
+import { foeOutsideArc, stopInPlace } from "./start.ts";
 
 const firstEffectFrame = (a: ActionDef): number =>
   Math.min(a.start, a.glide?.from ?? a.start, a.evade?.from ?? a.start);
@@ -94,6 +96,11 @@ function warnOfBlow(w: World, f: Fighter, a: ActionDef, blow: MeleeStage, was: n
   emit(w, "swing", f, left, a.id);
 }
 
+function firstBeamHit(a: ActionDef): number {
+  const beam = beamOf(a);
+  return beam ? beam.at + (beam.shot.every ?? LASER_TICK) : 0;
+}
+
 export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const a = f.action!;
   const was = f.moveFrame;
@@ -110,6 +117,10 @@ export function updateAction(w: World, f: Fighter, hits: Hit[]): void {
     f.ammo[slot]!--;
   if (a.loop && f.moveFrame >= a.loop.to && was < a.loop.to && loopsAgain(w, f, a))
     f.moveFrame = a.loop.from;
+  if (was < firstBeamHit(a) && !f.turnedAround && f.state !== ST.land && foeOutsideArc(w, f, a)) {
+    f.turnedAround = 1;
+    stopInPlace(f);
+  }
   const d = a.dive;
   const diving = d !== undefined && was === d.from + 1;
   if (diving)

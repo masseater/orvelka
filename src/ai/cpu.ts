@@ -50,6 +50,7 @@ import {
   SYSTEM,
   actionsOf,
   arrival,
+  beamOf,
   formAfter,
   isMelee,
   leapFrames,
@@ -59,6 +60,7 @@ import {
   type Fork,
   type Lever,
   type MoveKey,
+  type Spawn,
   type Weights,
 } from "#/tuning/index.ts";
 import {
@@ -1861,7 +1863,7 @@ export class Cpu {
         : undefined;
     }
     const play = PLAYS.get(mind.followUp)!;
-    if (me.action && !routeOpen(me, play.key)) return undefined;
+    if (me.action && (this.keepsShining(me, scene) || !routeOpen(me, play.key))) return undefined;
     mind.followUp =
       me.action === play.def && me.timesInRow + 1 < (play.def.inRow ?? 0) ? play.def.id : "";
     if (
@@ -1966,20 +1968,26 @@ export class Cpu {
     );
   }
 
+  private beamMisses(me: Fighter, { at, shot }: Spawn, { foe, distance }: Scene): boolean {
+    return (
+      me.moveFrame >
+        at + distance / shot.speed + this.skill.noticesAfter[1] + (shot.bend ? 26 : 10) &&
+      (foe.untouchable > 0 || foe.state < ST.stagger)
+    );
+  }
+
+  private keepsShining(me: Fighter, scene: Scene): boolean {
+    const beam = me.action && beamOf(me.action);
+    return !!beam && me.moveFrame <= beam.at + beam.shot.life && !this.beamMisses(me, beam, scene);
+  }
+
   private endAction(w: Place, me: Fighter, scene: Scene, seen: Sight): number {
     const skill = this.skill;
     const mind = this.mind;
     const def = me.action!;
     const play = PLAYS.get(def.id);
-    const beam = def.spawns?.[0]?.shot.kind === "laser" ? def.spawns[0] : undefined;
-    const beamMissed =
-      beam !== undefined &&
-      me.moveFrame >
-        beam.at +
-          scene.distance / beam.shot.speed +
-          skill.noticesAfter[1] +
-          (beam.shot.bend ? 26 : 10) &&
-      (scene.foe.untouchable > 0 || scene.foe.state < ST.stagger);
+    const beam = beamOf(def);
+    const beamMissed = beam !== undefined && this.beamMisses(me, beam, scene);
     const beamLever: X = beam?.shot.bend && me.moveFrame > beam.at ? this.beamLever(me, scene) : 0;
     const wait =
       def.counter && spec(me).counterShot
@@ -2402,6 +2410,7 @@ export class Cpu {
       me.moveFrame + this.doubleTapFrames(me) <= shot.doneAt - shot.cancelsEarlyBy
     )
       return this.leverPad();
+    if (this.keepsShining(me, scene)) return this.leverPad();
     if (me.state === ST.dash) {
       if (--mind.headingLeft > 0) return this.leverPad();
       this.chooseDirection(w, me, scene, seen);

@@ -365,7 +365,7 @@ export const SYSTEM = {
     blast: 2,
     turn: 0.2,
   },
-  lock: { steep: 1.6, near: 40, sideArc: 100 * DEG },
+  lock: { steep: 1.6, near: 40, sideArc: 100 * DEG, beamOverrun: 15 * DEG },
   walls: { touch: 0.6, crash: { speed: 1, harm: 110, keep: 0.9 } },
   respawn: {
     ways: 16,

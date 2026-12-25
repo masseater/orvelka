@@ -927,6 +927,19 @@ export class Motion {
     f: Fighter,
     t: Fighter | undefined,
   ): { y: number; p: number; on: number } {
+    const beam =
+      f.action?.move === "free" && !f.turnedAround
+        ? w.shots.find(
+            (s) =>
+              s.owner === f.slot && s.source === f.action!.id && s.spec.kind === "laser" && !s.dead,
+          )
+        : undefined;
+    if (beam)
+      return {
+        y: clamp(wrap(Math.atan2(beam.vx, beam.vz) - this.yaw), -2.1, 2.1),
+        p: Math.atan2(beam.vy, Math.hypot(beam.vx, beam.vz)),
+        on: 1,
+      };
     if (!t) return { y: 0, p: 0, on: 0 };
     const dx = t.x - f.x;
     const dz = t.z - f.z;

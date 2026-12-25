@@ -15,10 +15,20 @@ import { SYSTEM, type Cling, type ShotSpec, type Spawn } from "#/tuning/index.ts
 import type { V3 } from "#/vec.ts";
 import { finalDart, headStart, isCurling, leapOver } from "./flight.ts";
 import { bearing, interceptFall, interceptPoint, limpTarget, type Goal } from "./goal.ts";
-import { muzzleOffset, spawnAt, withinNose, yawToAim } from "./muzzle.ts";
+import {
+  gunFollowsBeam,
+  muzzleOffset,
+  shinesOnTheMove,
+  spawnAt,
+  withinNose,
+  yawToAim,
+} from "./muzzle.ts";
 
 export const turnsBody = (f: Fighter, sp: Spawn): boolean =>
-  sp.shot.kind === "laser" && !!f.action?.spawns?.every((q) => q === sp || q.shot.kind !== "laser");
+  sp.shot.kind === "laser" &&
+  !shinesOnTheMove(f, sp) &&
+  !!f.action?.spawns?.every((q) => q === sp || q.shot.kind !== "laser");
+export const poseFacing = ({ x, y, z }: Pose, yaw: number): Pose => ({ x, y, z, yaw });
 
 export function fire(
   w: World,
@@ -31,9 +41,16 @@ export function fire(
 ): void {
   if (sp.over) return dropFromAbove(w, f, sp, source, rate, g);
   const side = unit ? 1 : f.side;
-  if (!unit && g.live && !sp.nose && turnsBody(f, sp))
-    f.yaw = yawToAim(f, muzzleOffset(f, sp)[0] * side, g);
-  const { at, yaw } = spawnAt(w, f, sp, unit ?? f, side, g);
+  const face = !unit && g.live && !sp.nose ? yawToAim(f, muzzleOffset(f, sp)[0] * side, g) : f.yaw;
+  if (turnsBody(f, sp) && !gunFollowsBeam(f, sp)) f.yaw = face;
+  const { at, yaw } = spawnAt(
+    w,
+    f,
+    sp,
+    unit ?? (gunFollowsBeam(f, sp) ? poseFacing(f, face) : f),
+    side,
+    g,
+  );
   const goal = sp.nose !== undefined && g.live ? withinNose(g, at, yaw, sp.nose) : g;
   const shot = launch(
     w,

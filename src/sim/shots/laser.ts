@@ -1,4 +1,4 @@
-import { atan2, cos, len2, sin } from "#/math.ts";
+import { atan2, cos, len2, outsideCone, sin, turnTo } from "#/math.ts";
 import { heartOf } from "#/sim/condition.ts";
 import type { Hit } from "#/sim/hit/index.ts";
 import { segmentHit, surfaceAt } from "#/sim/stage.ts";
@@ -7,11 +7,18 @@ import { erode } from "#/sim/walls.ts";
 import { SYSTEM } from "#/tuning/index.ts";
 import type { V3 } from "#/vec.ts";
 import { firstObstacle, segToBody, type Block } from "./collide.ts";
-import { steer } from "./flight.ts";
+import { homeIn } from "./flight.ts";
 import { aimPoint, goalOf, sway } from "./goal.ts";
 import { LASER_TICK, hitBy, hurtObstacle, wears } from "./impact.ts";
-import { turnsBody } from "./launch.ts";
-import { clearMuzzle, detachedAt, isDetached, muzzleOffset } from "./muzzle.ts";
+import { poseFacing, turnsBody } from "./launch.ts";
+import {
+  clearMuzzle,
+  detachedAt,
+  gunFollowsBeam,
+  isDetached,
+  muzzleOffset,
+  shinesOnTheMove,
+} from "./muzzle.ts";
 
 export function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void {
   const o = bySlot(w, s.owner)!;
@@ -20,19 +27,34 @@ export function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]
     return;
   }
   const sp = o.action.spawns![s.spawnIndex]!;
+  const heading = atan2(s.vx, s.vz);
+  const gunIsFree = gunFollowsBeam(o, sp);
+  if (
+    shinesOnTheMove(o, sp) &&
+    outsideCone(
+      o.yaw,
+      s.vx,
+      s.vy,
+      s.vz,
+      (o.action.arc ?? SYSTEM.lock.sideArc) + SYSTEM.lock.beamOverrun,
+    )
+  ) {
+    s.dead = 1;
+    return;
+  }
   const [right, up, front] = muzzleOffset(o, sp);
   const from: V3 = [right * o.side, up, front];
   [s.x, s.y, s.z] = isDetached(o, sp)
     ? detachedAt(w, o, from, goalOf(w, o))
-    : clearMuzzle(w, o, o, from);
+    : gunIsFree
+      ? clearMuzzle(w, o, poseFacing(o, heading), from, atan2(s.vy, len2(s.vx, s.vz)))
+      : clearMuzzle(w, o, o, from);
   const t = bySlot(w, s.target);
   if (t && s.tracking) {
     const m = aimPoint(w, lures, s, t);
-    steer(
+    homeIn(
       s,
-      m.x,
-      s.spec.mirror ? 2 * surfaceAt(w.stage, m.x, m.z) - m.y : m.y,
-      m.z,
+      { x: m.x, y: s.spec.mirror ? 2 * surfaceAt(w.stage, m.x, m.z) - m.y : m.y, z: m.z },
       s.spec.home + sway(o, s, m),
     );
   }
@@ -42,7 +64,7 @@ export function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]
     s.vx = sin(a) * flat;
     s.vz = cos(a) * flat;
   }
-  if (turnsBody(o, sp)) o.yaw = atan2(s.vx, s.vz);
+  if (turnsBody(o, sp)) o.yaw = turnTo(o.yaw, atan2(s.vx, s.vz), SYSTEM.move.stopTurn);
   const long = Math.min(SYSTEM.shot.laserLength, s.length + s.mirroredLength + s.spec.speed);
   const tick = s.age % (s.spec.every ?? LASER_TICK) === 0;
   const near = ray(w, s, { x: s.x, y: s.y, z: s.z }, s.vy, long, tick);

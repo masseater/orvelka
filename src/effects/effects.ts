@@ -35,7 +35,15 @@ import {
   type World,
 } from "#/sim/index.ts";
 import type { Arena, StageLook, Thud } from "#/stage/index.ts";
-import { CARDS, SYSTEM, actionsOf, bladed, isMelee, type Look } from "#/tuning/index.ts";
+import {
+  CARDS,
+  SYSTEM,
+  actionsOf,
+  bladed,
+  isMelee,
+  type Look,
+  type ShotSpec,
+} from "#/tuning/index.ts";
 import { SHAFT } from "./beams.ts";
 import { bite } from "./bite.ts";
 import { chain, slack, whip } from "./chains.ts";
@@ -509,24 +517,21 @@ export class Effects {
     const { kit } = this;
     const [source, look] = e.s.split("|") as [string, Look];
     const shot = w.shots.find((s) => s.id === e.b);
-    const names = muzzlesOf(source);
     const n = this.counter.get(e.a) ?? 0;
     this.counter.set(e.a, n + 1);
     const team = f?.team ?? shot?.team ?? 0;
     const at = new Vector3(e.x, e.y, e.z);
-    let pos = at.clone();
     const own = !!f && fired(e, f);
     const afar = !own && !!actor?.motion.floats?.away;
-    const holes = (own || afar) && actor ? (names ?? []).filter((q) => holed(actor, q)) : [];
-    if (f && actor && holes.length) {
-      actor.place(w, f, 1);
-      const spots = holes.map((q) => actor.point(q).clone());
-      const gaps = spots.map((q) => q.distanceTo(at));
-      const near = Math.min(...gaps);
-      const close = spots.filter((_, i) => gaps[i]! < near + 1.5);
-      if (shot && massive(shot.spec)) pos.set(...center(spots.map(xyz)));
-      else if (own || near < ASTRAY) pos = close[n % close.length]!;
-    }
+    const pos =
+      f && actor && (own || afar)
+        ? this.outlet(w, f, actor, source, {
+            at,
+            spec: shot?.spec,
+            far: own ? Infinity : ASTRAY,
+            n,
+          })
+        : at.clone();
     if (shot) this.volleys.launch(shot, pos.clone().sub(at));
     if (e.v && f && actor) {
       for (const m of ["gun", "gunL"])
@@ -684,6 +689,38 @@ export class Effects {
         life: 34,
       });
     if (big > 1.2) kit.quake(at.x, at.y, at.z, 0.35 * big, e.a);
+  }
+
+  private outlet(
+    w: World,
+    f: Fighter,
+    actor: Actor,
+    source: string,
+    { at, spec, far, n }: { at: Vector3; spec: ShotSpec | undefined; far: number; n: number },
+  ): Vector3 {
+    const holes = (muzzlesOf(source) ?? []).filter((q) => holed(actor, q));
+    if (!holes.length) return at.clone();
+    actor.place(w, f, 1);
+    const spots = holes.map((q) => actor.point(q).clone());
+    if (spec && massive(spec)) return new Vector3(...center(spots.map(xyz)));
+    const gaps = spots.map((q) => q.distanceTo(at));
+    const near = Math.min(...gaps);
+    const close = spots.filter((_, i) => gaps[i]! < near + 1.5);
+    return near < far ? close[n % close.length]! : at.clone();
+  }
+
+  private holdBeams(w: World, actors: readonly Actor[]): void {
+    for (const s of w.shots) {
+      const f = s.spec.kind === "laser" && !s.dead ? bySlot(w, s.owner) : undefined;
+      const actor =
+        f && f.action?.id === s.source ? actors.find((a) => a.slot === s.owner) : undefined;
+      if (!f || !actor) continue;
+      const at = new Vector3(s.x, s.y, s.z);
+      this.volleys.hold(
+        s.id,
+        this.outlet(w, f, actor, s.source, { at, spec: s.spec, far: ASTRAY, n: 0 }).sub(at),
+      );
+    }
   }
 
   private casing(w: World, f: Fighter, p: V, way: V): void {
@@ -1877,6 +1914,7 @@ export class Effects {
     this.rubble.landed(w, thuds);
     this.seams.tick(w);
     this.volleys.tick(w);
+    this.holdBeams(w, actors);
     for (const { image } of this.echoes.values()) image.tick();
     this.pillars = this.pillars.filter((c) => ++c.t < SHINE);
     for (const a of actors) this.around(w, bySlot(w, a.slot)!, a);

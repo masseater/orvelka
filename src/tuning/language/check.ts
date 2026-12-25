@@ -253,6 +253,7 @@ const ONLY: Readonly<Record<string, readonly string[]>> = {
   unblockable: ["wave", "pulse"],
   mirror: ["laser"],
   bend: ["laser"],
+  tilt: ["laser"],
   crawl: ["mine"],
   every: ["laser", "drone"],
   hp: ["drone", "wall"],

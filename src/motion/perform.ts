@@ -741,10 +741,12 @@ function arm(p: Pose, hands: Hands, A: Act, t: number, a: ActionDef, o: Setting,
   const shots = a.spawns ?? [];
   const last = Math.max(muzzleTime(a), a.glide ? a.glide.to : 0, a.barrier ? a.barrier.to : 0);
   const long = shots.find((x) => x.shot.kind === "laser");
-  const tail = long ? last + Math.min(40, a.total - last - 14) : last + 8;
+  const free = a.move === "free" && !f.turnedAround;
+  const tail = !long
+    ? last + 8
+    : last + (free ? long.shot.life : Math.min(40, a.total - last - 14));
   const end = Math.max(start + 4, a.total - 1);
   const release = clamp(tail, start + 5, Math.max(start + 5.5, end - 9));
-  const free = a.move === "free" && !f.turnedAround;
   const on = ease(t / (start * 0.75)) * (1 - ease((t - release) / (end - release)));
   const brace = BRACES[free ? "none" : A.legs === "none" ? "stand" : A.legs];
   const load = A.jab ? 1 - ease((t - start * 0.42) / (start * 0.44)) : 0;

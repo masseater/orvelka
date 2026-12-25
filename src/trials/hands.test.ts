@@ -57,6 +57,7 @@ const told = (t: Tale): string =>
 
 type Teller = (machine: number, late: number, p: Play) => Tale;
 const aloft: Teller = (i, late, p) => either(i, late, p, ALOFT);
+const afoot: Teller = (i, late, p) => either(i, late, p, {});
 
 function cuts(p: Play, tell: Teller = act, sight = SIGHT): string[] {
   const short = CREW.filter(([, i]) => suits(i, p))
@@ -168,10 +169,13 @@ describe("覚醒や換装をしているあいだのつなぎ", () => {
   });
   const rays = [...CARDS.values()].filter(
     (c) =>
-      !isMelee(c.def) && c.weapon !== "super" && c.def.spawns?.some((s) => s.shot.kind === "laser"),
+      !isMelee(c.def) &&
+      c.weapon !== "super" &&
+      c.def.move === "stop" &&
+      c.def.spawns?.some((s) => s.shot.kind === "laser"),
   );
   it.each(rays.map((c) => [c.id, c] as const))(
-    "%s: 使う間合いのどこから照射しても、覚醒中でも、最後まで当てれば落ちる",
+    "%s: 足を止めて照射すれば、使う間合いのどこからでも、覚醒中でも、最後まで当てれば落ちる",
     (_, c) => {
       const [near, far] = (c.def as ActionDef).use!.at;
       const left = [near, (near + far) / 2, far]
@@ -256,7 +260,7 @@ describe("武装のあとの続き", () => {
   it.each(CREW)(
     "%s: どの武装も、使う間合いで当ててから、すぐ押しても見てから押しても、落ちるまで主射が続く",
     (_, i) => {
-      const tales = follow(i, act);
+      const tales = follow(i, afoot);
       expect(broken(tales)).toEqual([]);
       const idle = tales.filter(
         ([{ def }, spots]) =>

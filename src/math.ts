@@ -73,3 +73,11 @@ export function nextRandom(state: { seed: number }): number {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+
+export const outsideCone = (
+  yaw: number,
+  dx: number,
+  dy: number,
+  dz: number,
+  arc: number,
+): boolean => dx * sin(yaw) + dz * cos(yaw) < cos(arc) * len3(dx, dy, dz);

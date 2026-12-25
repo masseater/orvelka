@@ -7,6 +7,7 @@ import {
   combo,
   dive,
   flurry,
+  laser,
   launch,
   machine,
   ram,
@@ -57,6 +58,7 @@ function newcomer(): ReturnType<typeof machine> {
       main: {
         base: beam({ ...round, ammo: { max: 8, reload: 150 } }),
         b: beam({ ...round, move: "stop" }),
+        c: laser({ ...round, tilt: 1 }),
       },
       sub: {
         base: bolt({
@@ -167,6 +169,7 @@ function newcomer(): ReturnType<typeof machine> {
       moves: {
         main: ["荷札", "荷札の説明"],
         "main.b": ["重い荷札", "重い荷札の説明"],
+        "main.c": ["荷札の束", "荷札の束の説明"],
         sub: ["縄", "縄の説明"],
         "sub.side": ["横縄", "横縄の説明"],
         "sub.back": ["引き縄", "引き縄の説明"],

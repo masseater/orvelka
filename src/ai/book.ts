@@ -3,6 +3,7 @@ import {
   CARDS,
   MACHINES,
   SYSTEM,
+  beamOf,
   fallsOf,
   isMelee,
   leapFrames,
@@ -146,7 +147,8 @@ function travelOf(a: ActionDef, limp = false): Travel {
 }
 
 function doneAtOf(a: ActionDef): number {
-  if (a.spawns?.[0]?.shot.kind === "laser") return a.total;
+  const beam = beamOf(a);
+  if (beam) return a.move === "free" ? beam.at + beam.shot.life + 1 : a.total;
   if (a.dive) return a.dive.from + 1;
   if (a.barrier) return Math.min(a.total, a.barrier.to);
   const shots = (a.spawns ?? []).reduce((n, s) => Math.max(n, s.at), a.start);
@@ -155,7 +157,8 @@ function doneAtOf(a: ActionDef): number {
 
 function powerOf(a: ActionDef): number {
   const s = a.spawns ?? [];
-  if (s[0]?.shot.kind === "laser") return s[0].shot.dmg * 5;
+  const beam = beamOf(a);
+  if (beam) return beam.shot.dmg * 5;
   if (a.loop)
     return s[0]!.shot.dmg * s.length * Math.min(a.loop.max ?? AUTOFIRE_SHOTS, AUTOFIRE_SHOTS) * 0.6;
   return Math.max(

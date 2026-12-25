@@ -204,6 +204,10 @@ export class Volleys {
     this.tracks.set(s.id, this.track(s, off));
   }
 
+  hold(id: number, off: Vector3): void {
+    this.tracks.get(id)?.off.copy(off);
+  }
+
   clear(): void {
     this.tracks.clear();
     this.pools.clear();
@@ -288,7 +292,7 @@ export class Volleys {
         dying: 0,
       });
       t.turn.set(s.prevX, s.prevY, s.prevZ);
-      if (t.off.lengthSq() > 0) t.off.multiplyScalar(s.spec.kind === "laser" ? 1 : 0.8);
+      if (s.spec.kind !== "laser") t.off.multiplyScalar(0.8);
       if (t.v.lengthSq() > 0) t.dir.copy(t.v).normalize();
       t.roll +=
         t.look === "blade"

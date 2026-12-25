@@ -4,7 +4,7 @@ import { segmentHit } from "#/sim/stage.ts";
 import { allyOf, type Fighter, type Pose, type World } from "#/sim/state.ts";
 import { SYSTEM, type Spawn } from "#/tuning/index.ts";
 import type { V3 } from "#/vec.ts";
-import { segToPole } from "./collide.ts";
+import { segToBody, segToPole } from "./collide.ts";
 import { bearing, type Goal } from "./goal.ts";
 
 export function muzzle(o: Pose, from: Readonly<V3>): V3 {
@@ -29,12 +29,18 @@ export function detachedAt(
   return t < 0 ? at : mixv(core, at, Math.max(0, t - 1 / len2(away[0], away[2])));
 }
 
-export function clearMuzzle(w: World, f: Fighter, o: Pose, from: V3): V3 {
-  const up = from[1] < SYSTEM.body.stepUp ? SYSTEM.body.center : from[1];
+export function clearMuzzle(
+  w: World,
+  f: Fighter,
+  o: Pose,
+  [right, height, front]: Readonly<V3>,
+  rise = 0,
+): V3 {
+  const up = height < SYSTEM.body.stepUp ? SYSTEM.body.center : height;
   const core: V3 = [o.x, o.y + up, o.z];
-  const root = muzzle(o, [from[0], up, 0]);
-  const tip = muzzle(o, [from[0], up, from[2]]);
-  const wide = Math.abs(from[0]);
+  const root = muzzle(o, [right, up, 0]);
+  const tip = muzzle(o, [right, up + front * sin(rise), front * cos(rise)]);
+  const wide = Math.abs(right);
   const clear = wide + SYSTEM.shot.wingGap;
   const wing =
     clear > SYSTEM.body.radius
@@ -43,8 +49,10 @@ export function clearMuzzle(w: World, f: Fighter, o: Pose, from: V3): V3 {
   let t = segmentHit(w.stage, ...root, ...tip);
   for (const v of w.fighters) {
     if (v.team === f.team || !alive(v)) continue;
-    const near = segToPole(...root, ...tip, v.x, v.z, tip[1] - 1, tip[1] + 1);
-    const touch = Math.max(0, near.t - SYSTEM.body.hurt / Math.max(0.001, Math.abs(from[2])));
+    const near = rise
+      ? segToBody(...root, ...tip, v)
+      : segToPole(...root, ...tip, v.x, v.z, tip[1] - 1, tip[1] + 1);
+    const touch = Math.max(0, near.t - SYSTEM.body.hurt / Math.max(0.001, Math.abs(front)));
     if (near.d <= SYSTEM.body.hurt + wide && (t < 0 || touch < t)) t = touch;
   }
   const at =
@@ -53,7 +61,7 @@ export function clearMuzzle(w: World, f: Fighter, o: Pose, from: V3): V3 {
       : t < 0
         ? tip
         : mixv(root, tip, t);
-  return [at[0], o.y + from[1], at[2]];
+  return [at[0], at[1] + height - up, at[2]];
 }
 
 export function spawnAt(
@@ -86,10 +94,25 @@ export function spawnAt(
     };
   }
   return {
-    at: isDetached(f, sp) ? detachedAt(w, f, from, g) : clearMuzzle(w, f, o, from),
+    at: isDetached(f, sp)
+      ? detachedAt(w, f, from, g)
+      : clearMuzzle(
+          w,
+          f,
+          o,
+          from,
+          g.live && gunFollowsBeam(f, sp)
+            ? atan2(g.y + g.heart - o.y - up, len2(g.x - o.x, g.z - o.z))
+            : 0,
+        ),
     yaw: o.yaw,
   };
 }
+
+export const gunFollowsBeam = ({ action: a }: Fighter, sp: Spawn): boolean =>
+  sp.shot.kind === "laser" && a?.move === "free";
+export const shinesOnTheMove = (f: Fighter, sp: Spawn): boolean =>
+  gunFollowsBeam(f, sp) && !f.turnedAround;
 
 export function yawToAim(o: Pose, right: number, g: Goal): number {
   const q = clamp(right / Math.max(0.001, len2(g.x - o.x, g.z - o.z)), -0.9, 0.9);

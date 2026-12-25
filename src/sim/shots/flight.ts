@@ -1,4 +1,4 @@
-import { atan2, clamp, cos, len3, sin, turnTo } from "#/math.ts";
+import { atan2, clamp, cos, len2, len3, sin, turnTo } from "#/math.ts";
 import { groundAt, segmentHit } from "#/sim/stage.ts";
 import type { Shot, World } from "#/sim/state.ts";
 import { SYSTEM, swarms, type Phase, type ShotSpec } from "#/tuning/index.ts";
@@ -119,8 +119,20 @@ export function steer(s: Flight, tx: number, ty: number, tz: number, rate: numbe
   return cx * (dx / d) + cy * (dy / d) + cz * (dz / d);
 }
 
-export const homeIn = (
+function tilt(s: Flight, at: Mark, rate: number): void {
+  const flat = len2(s.vx, s.vz);
+  const v = len2(flat, s.vy);
+  const now = atan2(s.vy, flat);
+  const rise = now + clamp(atan2(at.y - s.y, len2(at.x - s.x, at.z - s.z)) - now, -rate, rate);
+  const k = (v * cos(rise)) / Math.max(1e-6, flat);
+  [s.vx, s.vy, s.vz] = [s.vx * k, v * sin(rise), s.vz * k];
+}
+
+export function homeIn(
   s: Flight,
   at: Mark,
   rate = s.spec.kind === "fin" && !s.spec.phases ? arcRate(s, at.x, at.y, at.z) : homingRate(s),
-): number => steer(s, at.x, at.y, at.z, rate);
+): number {
+  if (s.spec.tilt) tilt(s, at, s.spec.tilt);
+  return steer(s, at.x, at.y, at.z, rate);
+}

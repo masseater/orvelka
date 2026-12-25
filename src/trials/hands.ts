@@ -121,6 +121,12 @@ export class Hand {
   get light(): boolean {
     return (this.main.spawns![0]!.shot.flinch ?? 1) < 1;
   }
+  get shining(): boolean {
+    return (
+      this.me.action === this.main &&
+      this.r.w.shots.some((s) => s.owner === this.me.slot && s.spec.kind === "laser")
+    );
+  }
   get busy(): boolean {
     return (
       this.me.meleeKey !== "" ||
@@ -249,14 +255,18 @@ export class Hand {
     for (let i = 0; i < 90 && !this.over && this.apart > d.track * 0.8; i++) this.tick(0, 0, 1);
   }
   looses(): boolean {
-    while (!this.over && this.me.action && !allReleased(this.me.action, this.me.moveFrame))
+    while (
+      !this.over &&
+      this.me.action &&
+      (this.shining || !allReleased(this.me.action, this.me.moveFrame))
+    )
       this.tick();
     this.rest(this.late);
     return !this.over;
   }
   sees(): boolean {
     for (let i = 0; i < PATIENCE && !this.over; i++) {
-      if (this.caught && this.parts.length > this.seen) {
+      if (this.caught && this.parts.length > this.seen && !this.shining) {
         this.rest(this.late, 0, this.hold);
         this.hold = 0;
         this.spray = false;

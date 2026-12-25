@@ -146,6 +146,7 @@ export interface ShotSpec {
   crawl?: number;
   grow?: number;
   bend?: number;
+  tilt?: number;
   mirror?: boolean;
   hops?: number;
   hop?: number;
@@ -455,3 +456,5 @@ export const arrival = (d: MeleeDef, far: number, rate = 1, from = d.early): num
 
 const SWARM: ReadonlySet<Look> = new Set(["missile", "flare", "torpedo"]);
 export const swarms = (s: ShotSpec): boolean => SWARM.has(s.look);
+export const beamOf = ({ spawns }: ActionDef): Spawn | undefined =>
+  spawns?.[0]?.shot.kind === "laser" ? spawns[0] : undefined;

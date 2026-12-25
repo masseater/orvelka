@@ -36,6 +36,7 @@ export const BULLET_KEYS = [
   "crawl",
   "grow",
   "bend",
+  "tilt",
   "mirror",
   "hops",
   "hop",

@@ -453,6 +453,64 @@ describe("足を止める武装が引き継ぐ慣性", () => {
   });
 });
 
+describe("動きながら照らす主射", () => {
+  const rows = [...CARDS.values()]
+    .filter(
+      (c) =>
+        (c.def as ActionDef).move === "free" &&
+        (c.def as ActionDef).spawns?.[0]?.shot.kind === "laser",
+    )
+    .map((c) => [c.id, c, c.def as ActionDef] as const);
+  const lit = (r: Rig) =>
+    r.w.shots.find((s) => s.owner === 0 && s.spec.kind === "laser" && !s.dead);
+  const run = (c: MoveCard, before: string, after: string, foe = "5", dist = 110, y = 0) => {
+    const r = rig([c.machine, null, id("halyard"), null], { dist, training: true });
+    put(r, 2, { y });
+    const [f, trail] = [at(r, 0), [] as { x: number; z: number; v: number; off: number }[]];
+    r.play([`${before} ${after[0]}${press(c.key).at(-1)} ${after}`, undefined, foe], 0, () => {
+      const s = lit(r);
+      if (s)
+        trail.push({
+          x: f.x,
+          z: f.z,
+          v: len2(f.vx, f.vz),
+          off: Math.hypot(s.x - f.x, s.y - f.y - 11, s.z - f.z),
+        });
+    });
+    return { r, trail, hits: hurt(r, 2, c.id).length };
+  };
+  const SIDE = "6C 6 6C 6*12";
+  test("動きながら照らす主射が1つはある", () => expect(rows.length).toBeGreaterThan(0));
+  test.each(rows)("%s は、横へ走る速さのまま照らし続け、光は銃口から離れない", (_, c, a) => {
+    const { trail, hits } = run(c, SIDE, "6*80");
+    const { dash } = MACHINES[c.machine]!.legs;
+    expect(trail.length).toBeGreaterThanOrEqual(a.spawns![0]!.shot.life);
+    expect(trail.every((p) => p.v > dash * 0.5 && p.off < 12)).toBe(true);
+    expect(hits).toBeGreaterThanOrEqual(4);
+  });
+  test.each(rows)("%s は、上昇、落下、着地のどの途中でも、立つ敵を照らし続ける", (_, c) => {
+    for (const before of ["5C*20 5C", "5C*30 5*16", "5C*20 5*34"])
+      expect(run(c, before, "5*70").hits, before).toBeGreaterThanOrEqual(4);
+  });
+  test.each(rows)("%s は、落ちる敵の高さに合わせて曲がり、横へ走る敵は追わない", (_, c) => {
+    expect(run(c, "2C 2 2C 2*14", "2*70", "5", 110, 110).hits).toBeGreaterThanOrEqual(4);
+    expect(run(c, "5", "5*70", "5*8 6C 6 6C 6*60", 160).hits).toBe(0);
+  });
+  const AHEAD = "8C 8 8C 8*8";
+  test.each(rows)("%s は、撃つ前か撃った瞬間に敵を追い越したら、振り向いて照らす", (_, c) => {
+    for (const dist of [24, 40, 56])
+      expect(run(c, AHEAD, "8*70", "6*100", dist).hits, `${dist}m`).toBeGreaterThanOrEqual(4);
+  });
+  test.each(rows)("%s は、照らしながら敵の真下を通り抜けても途切れない", (_, c) => {
+    expect(run(c, AHEAD, "8*70", "5C*60", 76).hits).toBeGreaterThanOrEqual(4);
+  });
+  test.each(rows)("%s は、敵が射角の外へ出るか、ダッシュし直すと途切れる", (_, c, a) => {
+    const { life } = a.spawns![0]!.shot;
+    expect(run(c, SIDE, "6*20 3*4 2*60").trail.length).toBeLessThan(life);
+    expect(run(c, SIDE, "6*22 6C 6 6C 6*40").trail.length).toBeLessThan(life - 4);
+  });
+});
+
 describe("置く技と曲げる技", () => {
   const F = id("fresnel");
   test("レンズは主射に合わせて撃ち、撃ち切ると消える", () => {

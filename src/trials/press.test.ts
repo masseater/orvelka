@@ -325,7 +325,9 @@ describe("撃つ直前に押した移動", () => {
     },
   );
   test("どの機体の主射も、ステップしながら出て、続けて押した次の主射も出る", () => {
-    for (const c of cards.filter((q) => q.key === "main" && (q.def as ActionDef).move === "free")) {
+    for (const c of cards.filter(
+      (q) => q.key === "main" && (q.def as ActionDef).move === "free" && !lasts(q),
+    )) {
       const { out } = run(c, room(c), "5*3");
       const r = solo(MACHINES[c.machine]!.id);
       const f = r.w.fighters[0]!;
