@@ -143,10 +143,9 @@ const shapes = () =>
 
 export class Bollard extends Showpiece {
   private readonly props: Props<"pile" | "collar" | "arm" | "shell" | "casing">;
-  private readonly cracks: Cracks;
-  private readonly dust: Spouts;
+  private readonly cracks = new Cracks(this.kit);
+  private readonly dust = new Spouts(this.kit);
   private readonly scraps = new Scraps<"casing">();
-  private rounds: Round[] = [];
   private readonly giants = new Map<Round, number>();
   private flashes: Flash[] = [];
   private grooves: Vector3[][] = STAKES.map(() => []);
@@ -160,9 +159,7 @@ export class Bollard extends Showpiece {
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    const { kit, group } = backstage;
-    this.cracks = new Cracks(kit);
-    this.dust = new Spouts(kit);
+    const { group } = backstage;
     this.props = new Props(group, shapes());
   }
 
@@ -171,7 +168,6 @@ export class Bollard extends Showpiece {
     this.firm = f.y - groundAt(w.stage, f.x, f.z, f.y + 4) < 2;
     this.run = 0;
     this.heat = 0;
-    this.rounds = [];
     this.flashes = [];
     this.giants.clear();
     this.grooves = STAKES.map(() => []);
@@ -179,7 +175,6 @@ export class Bollard extends Showpiece {
   }
 
   override fired(s: Scene, r: Round): void {
-    this.rounds.push(r);
     if (r.look === "missile") return this.launch(s, r);
     const { f } = s;
     const [dx, dz] = [r.from.x - f.x, r.from.z - f.z];
@@ -406,26 +401,18 @@ export class Bollard extends Showpiece {
     if (at[1] - y > 26) return;
     const ground: V = [x, y, z];
     this.cracks.add(stage, ground, 38, 2.1, 110);
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + kit.r(0.2);
-      const [c, e] = [Math.cos(a), Math.sin(a)];
-      const far = 13 + (i % 2) * 6;
-      const [px, pz] = [x + c * far + dir.x * 8, z + e * far + dir.z * 8];
-      this.dust.add(stage, {
-        at: [px, groundAt(stage, px, pz, y + 4), pz],
-        r: kit.r(3.6, 2.4),
-        tall: kit.r(34, 18),
-        life: kit.r(52, 38),
-        lean: [c * 0.4 + dir.x * 0.5, e * 0.4 + dir.z * 0.5],
-        dirt: i % 3 ? kit.dust : gain(ASH, 1.4),
-        thick: 2,
-      });
-    }
+    this.dust.crown(stage, ground, (i, c, e) => ({
+      off: [c * (13 + (i % 2) * 6) + dir.x * 8, e * (13 + (i % 2) * 6) + dir.z * 8],
+      r: kit.r(3.6, 2.4),
+      tall: kit.r(34, 18),
+      life: kit.r(52, 38),
+      lean: [c * 0.4 + dir.x * 0.5, e * 0.4 + dir.z * 0.5],
+      thick: 2,
+    }));
     kit.skirt(ground, 40, { stage, tall: 7.5, alpha: 0.85, life: 58 });
   }
 
   override spent(_s: Scene, r: Round): void {
-    this.rounds = this.rounds.filter((q) => q !== r);
     this.giants.delete(r);
   }
 
@@ -732,7 +719,6 @@ export class Bollard extends Showpiece {
   }
 
   override clear(): void {
-    this.rounds = [];
     this.flashes = [];
     this.giants.clear();
     this.grooves = STAKES.map(() => []);

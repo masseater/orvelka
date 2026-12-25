@@ -1,4 +1,3 @@
-import "@fontsource-variable/noto-sans-jp/index.css";
 import { SIDES, Sound, decode, grab, slip } from "#/audio/index.ts";
 import { fileOf } from "#/files.ts";
 import { fatal } from "#/lettering/index.ts";

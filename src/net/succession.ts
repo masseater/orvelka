@@ -68,11 +68,6 @@ function split(own: Succession, other: Succession): Split {
 export const bestSupportSinceSplit = (own: Succession, other: Succession): number =>
   Math.max(...split(own, other).own.map((r) => r.support));
 
-export function onlyRenewsReign(claim: Succession, current: Succession): boolean {
-  const { own: added, other: replaced } = split(claim, current);
-  return !replaced.length && added.every((r) => r.host === currentReign(current).host);
-}
-
 export function outranks(a: Succession, b: Succession): boolean {
   if (a.roomOpenedAt !== b.roomOpenedAt) return a.roomOpenedAt < b.roomOpenedAt;
   if (a.roomId !== b.roomId) return a.roomId < b.roomId;

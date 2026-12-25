@@ -1,7 +1,7 @@
 import { Matrix4, Vector3, type BufferGeometry } from "three/webgpu";
 import { DEG, clamp } from "#/math.ts";
 import { ease, mix } from "#/motion/index.ts";
-import { SHAFT } from "#/effects/beams.ts";
+import { WEAVE } from "#/effects/columns.ts";
 import { GLOW } from "#/effects/glows.ts";
 import type { V } from "#/render/index.ts";
 import type { SimEvent } from "#/sim/index.ts";
@@ -459,13 +459,13 @@ export class Sextant extends Showpiece {
     const head = new Vector3().lerpVectors(flight.prev, flight.now, alpha).add(flight.off);
     if (head.distanceTo(from) < 1 || head.clone().sub(from).dot(flight.dir) < 0) return;
     const left = done ? 1 - (done + alpha - 1) / (grand ? GRAND.fade : RAY.fade) : 1;
-    kit.beams.put(
+    kit.columns.put(
       xyz(from),
       xyz(head),
       grand ? GRAND.wide * (0.15 + 0.85 * left) : RAY.wide * left ** 1.4,
       kit.sides.tone(team, 1.35, grand ? 0.1 : 0.2),
-      SHAFT.pillar,
       left,
+      WEAVE.straight,
       flight.id * 0.137,
     );
   }

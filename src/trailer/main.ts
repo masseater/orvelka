@@ -1,8 +1,6 @@
-import "@fontsource-variable/noto-sans-jp/index.css";
 import { Sound, decode, grab, slip } from "#/audio/index.ts";
 import { VERDICT } from "#/camera/index.ts";
 import {
-  FACE,
   FPS,
   Sheet,
   TALL,
@@ -34,7 +32,7 @@ const HUSH = 0.12;
 const TAIL = 2;
 const MASTER = 40e6;
 const FRIENDS = { 0: "アナタ", 1: "トモダチ", 2: "トモダチ", 3: "トモダチ" };
-const STICK = { x: 1391, y: 468 };
+const STICK = { x: 1398, y: 562 };
 const NOBODY = { since: [-1, -1], gauge: [0, 0] } as const;
 
 declare global {
@@ -66,7 +64,7 @@ class Projector {
     this.brush = new Brush(this.pen);
   }
 
-  async enter({ role, act, from, go }: Cut): Promise<void> {
+  async enter({ role, act, from, go, near, signs }: Cut): Promise<void> {
     const { crew } = this;
     crew.sound.quiet();
     this.scene?.close();
@@ -79,6 +77,9 @@ class Projector {
             act,
             from,
             go,
+            near,
+            duel: role === "strike",
+            order: signs.reduce((n, s) => (s.kind === "machine" ? s.order : n), 0),
             pair: role === "pair",
             names: role === "rescue" ? FRIENDS : null,
           });
@@ -102,13 +103,6 @@ class Projector {
     if (cut.stick) stick.draw(this.brush, STICK.x, STICK.y);
     pen.restore();
   }
-}
-
-async function loadFaces(): Promise<void> {
-  const words = "ブラウザだけで動く。2対2の3D対戦アクション戦力6000を先に削りきれ";
-  await Promise.all(
-    [700, 900].map((w) => document.fonts.load(`${w} 40px ${FACE.split(",")[0]}`, words)),
-  );
 }
 
 async function score(cuts: readonly Cut[], scores: Scores, tempo: Tempo): Promise<AudioBuffer> {
@@ -153,11 +147,7 @@ async function shoot(): Promise<void> {
   const cuts = storyboard(takes, tempo);
   const save = saveOf({ settings: { ...saveOf(null).settings, quality: "high", scale: 1 } });
   const sound = new Sound();
-  const [renderer] = await Promise.all([
-    createRenderer(false, q.has("gl")),
-    loadFaces(),
-    sound.opened,
-  ]);
+  const [renderer] = await Promise.all([createRenderer(false, q.has("gl")), sound.opened]);
   renderer.frameAutoUpdate = false;
   const projector = new Projector({ renderer, sound, save }, takes, size);
   show(projector.picture);

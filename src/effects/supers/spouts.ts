@@ -1,10 +1,11 @@
 import type { Vector3 } from "three/webgpu";
 import { clamp } from "#/math.ts";
 import { GLOW } from "#/effects/glows.ts";
-import type { Kit } from "#/effects/kit.ts";
+import { ASH, type Kit } from "#/effects/kit.ts";
 import { SPUME } from "#/effects/splash.ts";
 import { ARC } from "#/effects/trails.ts";
 import type { V } from "#/render/index.ts";
+import { groundAt } from "#/sim/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { gain } from "#/vec.ts";
 
@@ -14,16 +15,22 @@ const HANG = 0.38;
 const ROWS = 15;
 const LANES = 6;
 const DRAG = 0.9;
+const CROWN = 14;
 export const BRINE: V = [0.56, 0.84, 0.8];
 
+type Flat = readonly [x: number, z: number];
 export interface Spout {
   at: V;
   tall: number;
   r: number;
   life: number;
-  lean?: readonly [x: number, z: number];
+  lean?: Flat;
   dirt?: V;
   thick?: number;
+}
+
+interface Prong extends Omit<Spout, "at" | "dirt"> {
+  off: Flat;
 }
 
 interface Column extends Required<Omit<Spout, "dirt" | "thick">> {
@@ -86,6 +93,20 @@ export class Spouts {
         stretch: 2.6,
         hold: 0.8,
         floor: at[1],
+      });
+    }
+  }
+
+  crown(stage: Stage, [x, y, z]: V, prong: (i: number, c: number, e: number) => Prong): void {
+    const { kit } = this;
+    for (let i = 0; i < CROWN; i++) {
+      const a = (i / CROWN) * TAU + kit.r(0.2);
+      const { off, ...spout } = prong(i, Math.cos(a), Math.sin(a));
+      const [px, pz] = [x + off[0], z + off[1]];
+      this.add(stage, {
+        ...spout,
+        at: [px, groundAt(stage, px, pz, y + 4), pz],
+        dirt: i % 3 ? kit.dust : gain(ASH, 1.4),
       });
     }
   }

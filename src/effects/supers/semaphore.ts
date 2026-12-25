@@ -3,7 +3,7 @@ import { DEG, clamp } from "#/math.ts";
 import { ease, mix } from "#/motion/index.ts";
 import { SHAFT } from "#/effects/beams.ts";
 import { GLOW } from "#/effects/glows.ts";
-import { ASH, SOOT, STEAM } from "#/effects/kit.ts";
+import { SOOT, STEAM } from "#/effects/kit.ts";
 import { BOOK } from "#/effects/plume.ts";
 import { ARC } from "#/effects/trails.ts";
 import { lin, type V } from "#/render/index.ts";
@@ -124,9 +124,8 @@ const ship = (): BufferGeometry => {
 export class Semaphore extends Showpiece {
   private readonly ships: Props<"ship">;
   private readonly props: Props<"shell">;
-  private readonly cracks: Cracks;
-  private readonly dust: Spouts;
-  private rounds: Round[] = [];
+  private readonly cracks = new Cracks(this.kit);
+  private readonly dust = new Spouts(this.kit);
   private arches: Arch[] = [];
   private flags: Record<"gun" | "gunL", readonly [Vector3, Vector3]>[] = [];
   private beat = 0;
@@ -137,16 +136,13 @@ export class Semaphore extends Showpiece {
 
   constructor(backstage: Backstage, tag: string) {
     super(backstage, tag);
-    const { kit, group } = backstage;
-    this.cracks = new Cracks(kit);
-    this.dust = new Spouts(kit);
+    const { group } = backstage;
     this.ships = new Props(group, { ship: [ship(), FLEET.ships] }, FLEET.haze);
     this.props = new Props(group, { shell: [shell(STEEL, COPPER, NAVY), 24] });
   }
 
   override open(s: Scene): void {
     const { f, foe } = s;
-    this.rounds = [];
     this.arches = [];
     this.flags = [];
     this.called = this.beat;
@@ -186,14 +182,6 @@ export class Semaphore extends Showpiece {
       this.sea.y + y,
       this.sea.z - Math.cos(a) * far - Math.sin(this.yaw) * x,
     );
-  }
-
-  override fired(_s: Scene, r: Round): void {
-    this.rounds.push(r);
-  }
-
-  override spent(_s: Scene, r: Round): void {
-    this.rounds = this.rounds.filter((q) => q !== r);
   }
 
   override grounded(s: Scene, e: SimEvent, r: Round): boolean {
@@ -257,21 +245,14 @@ export class Semaphore extends Showpiece {
     const [x, y, z] = at;
     this.cracks.add(stage, at, BLAST.far, 2.2, 120);
     kit.boom([x, y + 7, z], BLAST.r, { stage, long: 1.25, lumps: 18, paint: kit.dust });
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2 + kit.r(0.2);
-      const [c, e] = [Math.cos(a), Math.sin(a)];
-      const far = BLAST.ring * (i % 2 ? 1 : 1.5);
-      const [px, pz] = [x + c * far, z + e * far];
-      this.dust.add(stage, {
-        at: [px, groundAt(stage, px, pz, y + 4), pz],
-        r: kit.r(3.8, 2.6),
-        tall: BLAST.tall * kit.r(1.1, 0.62) * (i % 2 ? 1 : 0.7),
-        life: kit.r(56, 42),
-        lean: [c * 0.42, e * 0.42],
-        dirt: i % 3 ? kit.dust : gain(ASH, 1.4),
-        thick: 2.1,
-      });
-    }
+    this.dust.crown(stage, at, (i, c, e) => ({
+      off: [c * BLAST.ring * (i % 2 ? 1 : 1.5), e * BLAST.ring * (i % 2 ? 1 : 1.5)],
+      r: kit.r(3.8, 2.6),
+      tall: BLAST.tall * kit.r(1.1, 0.62) * (i % 2 ? 1 : 0.7),
+      life: kit.r(56, 42),
+      lean: [c * 0.42, e * 0.42],
+      thick: 2.1,
+    }));
     kit.skirt(at, 42, { stage, tall: 8, alpha: 0.85, life: 62 });
     kit.glows.add(GLOW.star, {
       at: [x, y + 12, z],
@@ -473,7 +454,6 @@ export class Semaphore extends Showpiece {
   }
 
   override clear(): void {
-    this.rounds = [];
     this.arches = [];
     this.flags = [];
     this.called = this.left = -999;

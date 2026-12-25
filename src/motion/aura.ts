@@ -3,7 +3,7 @@ import { ST, type Fighter } from "#/sim/index.ts";
 import { throb } from "./stagger.ts";
 
 export const BURST_TINT: readonly V[] = [
-  lin(0xff5a26),
+  lin(0xff9a14),
   lin(0x5fd0a8),
   lin(0xffb01e),
   lin(0xf2e6ff),

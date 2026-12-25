@@ -1,6 +1,7 @@
 import type { Group, Vector3 } from "three/webgpu";
 import type { Kit } from "#/effects/kit.ts";
-import type { Flight, Volleys } from "#/effects/volleys.ts";
+import type { Course } from "#/effects/shots/index.ts";
+import type { Volleys } from "#/effects/volleys.ts";
 import type { MechModel } from "#/mech/index.ts";
 import type { Actor } from "#/motion/index.ts";
 import type { Mirror } from "#/render/index.ts";
@@ -19,7 +20,7 @@ export interface Round {
   readonly last: boolean;
   readonly look: string;
   readonly from: Vector3;
-  readonly flight: Flight;
+  readonly flight: Course;
 }
 
 export interface Backstage {
@@ -34,6 +35,7 @@ export abstract class Showpiece {
   protected readonly kit: Kit;
   protected readonly volleys: Volleys;
   readonly tag: string;
+  rounds: Round[] = [];
 
   constructor({ kit, volleys }: Backstage, tag: string) {
     this.kit = kit;

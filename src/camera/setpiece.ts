@@ -50,10 +50,6 @@ export class Setpiece {
   private readonly eye = new Vector3();
   private readonly look = new Vector3();
 
-  get on(): boolean {
-    return this.cut !== null;
-  }
-
   get cue(): CameraCue | undefined {
     return this.homing > 0 ? this.home : undefined;
   }

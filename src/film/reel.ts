@@ -15,7 +15,7 @@ import { FPS, beatOf, edit, type Clip, type Score } from "./edit.ts";
 import { choose, follow, type Choice, type Size, type View } from "./lens.ts";
 import { obstaclesOf, type Obstacle } from "./obstacle.ts";
 import { placesOf, type Place } from "./place.ts";
-import { Plates, TALL, WIDE, loadFaces } from "./plates.ts";
+import { Plates, TALL, WIDE, spellMoves } from "./plates.ts";
 import {
   arrive,
   clickAt,
@@ -83,7 +83,8 @@ export class Reel {
   static async open(order: Order): Promise<Reel> {
     const { hero, foe, stage, quality, gl, game, size } = order;
     const cast = castOf(hero, foe, stage, game);
-    await Promise.all([loadFaces(hero), assemble(cast.machines, stage)]);
+    spellMoves(hero);
+    await assemble(cast.machines, stage);
     const renderer = await createRenderer(false, gl);
     renderer.setPixelRatio(1);
     renderer.setSize(WIDE * size, TALL * size, false);

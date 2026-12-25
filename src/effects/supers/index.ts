@@ -28,7 +28,6 @@ const SLACK = 6;
 interface Act {
   slot: number;
   piece: Showpiece;
-  rounds: Round[];
   sent: number;
 }
 
@@ -44,7 +43,6 @@ export class Supers {
         this.acts.push({
           slot,
           piece: new Cast({ ...backstage, model: rig.model }, `${rig.model.id}.super`),
-          rounds: [],
           sent: 0,
         });
     }
@@ -64,8 +62,8 @@ export class Supers {
 
   shows(w: World, e: SimEvent, actors: readonly Actor[]): boolean {
     if (e.t !== "wall" && e.t !== "blast") return false;
-    return this.acts.some(({ slot, piece, rounds }) => {
-      const r = e.b === slot ? nearest(rounds, e) : undefined;
+    return this.acts.some(({ slot, piece }) => {
+      const r = e.b === slot ? nearest(piece.rounds, e) : undefined;
       return (
         !!r &&
         r.look === e.s &&
@@ -80,11 +78,12 @@ export class Supers {
       const { slot, piece } = act;
       if (e.t === "super" && e.a === slot) {
         act.sent = 0;
+        piece.rounds = [];
         piece.open(this.scene(w, actors, slot));
       } else if (e.t === "shoot" && e.a === slot && e.s.split("|", 1)[0] === piece.tag)
         this.fire(w, e, act, actors);
       else if (e.t === "hit" && e.b === slot && e.s === piece.tag)
-        piece.struck(this.scene(w, actors, slot), e, nearest(act.rounds, e));
+        piece.struck(this.scene(w, actors, slot), e, nearest(piece.rounds, e));
     }
   }
 
@@ -104,16 +103,16 @@ export class Supers {
       from: new Vector3(e.x, e.y, e.z).add(flight.off),
       flight,
     };
-    act.rounds.push(round);
+    piece.rounds.push(round);
     piece.fired(s, round);
   }
 
   tick(w: World, actors: readonly Actor[]): void {
-    for (const act of this.acts) {
-      const s = this.scene(w, actors, act.slot);
-      for (const r of act.rounds) if (!r.flight.live) act.piece.spent(s, r);
-      act.rounds = act.rounds.filter((r) => r.flight.live);
-      act.piece.tick(s);
+    for (const { slot, piece } of this.acts) {
+      const s = this.scene(w, actors, slot);
+      for (const r of piece.rounds) if (!r.flight.live) piece.spent(s, r);
+      piece.rounds = piece.rounds.filter((r) => r.flight.live);
+      piece.tick(s);
     }
   }
 
@@ -122,9 +121,9 @@ export class Supers {
   }
 
   clear(): void {
-    for (const act of this.acts) {
-      act.rounds = [];
-      act.piece.clear();
+    for (const { piece } of this.acts) {
+      piece.rounds = [];
+      piece.clear();
     }
   }
 }

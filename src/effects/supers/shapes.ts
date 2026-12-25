@@ -24,6 +24,19 @@ type Finish = readonly [rough: number, metal: number, glow: number, tone: number
 const MATTE: Finish = [0.55, 0, 0, 0.5];
 export const POLISHED: Finish = [0.34, 0.85, 0, 0.5];
 
+function pick(g: BufferGeometry, kept: readonly number[]): BufferGeometry {
+  const out = new BufferGeometry();
+  for (const [name, size] of PARTS) {
+    const a = g.getAttribute(name);
+    const to = new Float32Array(kept.length * size);
+    kept.forEach((i, k) => {
+      for (let c = 0; c < size; c++) to[k * size + c] = a.getComponent(i, c);
+    });
+    out.setAttribute(name, new BufferAttribute(to, size));
+  }
+  return out;
+}
+
 const loose = (g: BufferGeometry): BufferGeometry => (g.index ? g.toNonIndexed() : g.clone());
 
 const middle = (g: BufferGeometry, i: number): V => {
@@ -41,19 +54,10 @@ export function reshape(g: BufferGeometry, move: Move): BufferGeometry {
 
 export function carve(g: BufferGeometry, keep: Face): BufferGeometry {
   const from = loose(g);
-  const out = new BufferGeometry();
   const kept: number[] = [];
   for (let i = 0; i < from.getAttribute("position").count; i += 3)
     if (keep(...middle(from, i))) kept.push(i, i + 1, i + 2);
-  for (const [name, size] of PARTS) {
-    const a = from.getAttribute(name);
-    const to = new Float32Array(kept.length * size);
-    kept.forEach((i, k) => {
-      for (let c = 0; c < size; c++) to[k * size + c] = a.getComponent(i, c);
-    });
-    out.setAttribute(name, new BufferAttribute(to, size));
-  }
-  return out;
+  return pick(from, kept);
 }
 
 export function repaint(g: BufferGeometry, tint: Tint): BufferGeometry {
@@ -196,22 +200,18 @@ export function limb(
   for (let i = 0; i < index.count; i += 3)
     if (mine.has(bones[bone.getX(index.getX(i))]!.name))
       kept.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
-  const out = new BufferGeometry();
+  const out = pick(skin, kept);
+  const [at, normal, surf] = [
+    out.getAttribute("position"),
+    out.getAttribute("normal"),
+    out.getAttribute("aSurf"),
+  ];
   const v = new Vector3();
-  for (const [name, size] of PARTS) {
-    const a = skin.getAttribute(name);
-    const to = new Float32Array(kept.length * size);
-    kept.forEach((i, k) => {
-      for (let c = 0; c < size; c++)
-        to[k * size + c] = a.getComponent(i, c) * (name === "aSurf" && c === 2 ? 2 : 1);
-      if (size !== 3) return;
-      const { bound, pose } = spots.get(bones[bone.getX(i)]!.name)!;
-      v.fromArray(to, k * size);
-      if (name === "position") v.sub(bound).applyMatrix4(pose);
-      else v.transformDirection(pose);
-      v.toArray(to, k * size);
-    });
-    out.setAttribute(name, new BufferAttribute(to, size));
-  }
+  kept.forEach((i, k) => {
+    const { bound, pose } = spots.get(bones[bone.getX(i)]!.name)!;
+    at.setXYZ(k, ...v.fromBufferAttribute(at, k).sub(bound).applyMatrix4(pose).toArray());
+    normal.setXYZ(k, ...v.fromBufferAttribute(normal, k).transformDirection(pose).toArray());
+    surf.setZ(k, surf.getZ(k) * 2);
+  });
   return out;
 }
