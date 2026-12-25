@@ -215,7 +215,7 @@ export class Sights {
     const k = f.hp / f.hpMax;
     this.called(sign, x, y - 54, align);
     const digits = b.figure(String(f.hp), x, y, 74, vigour(k), { align, bare: true });
-    if (holdsOut(f)) token(b, flip ? x - digits - 34 : x + digits + 12, y - 38);
+    if (holdsOut(w, f)) token(b, flip ? x - digits - 34 : x + digits + 12, y - 38);
     this.signs.push([flip ? x - long : x, y - 56 - tall, flip ? x : x + long, y + 24]);
     const from = flip ? x - LIFE.wide : x;
     b.slab(from - 3, y + 6, LIFE.wide + 6, LIFE.tall + 6, alpha(INK, 0.86));

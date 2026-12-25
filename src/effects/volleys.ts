@@ -41,6 +41,7 @@ import {
   trod,
   upright,
   web,
+  type Course,
   type Track,
 } from "./shots/index.ts";
 import { peal } from "./torrent.ts";
@@ -153,6 +154,12 @@ export class Volleys {
     return t;
   }
 
+  stage(id: number, staged: boolean): Course | undefined {
+    const t = this.tracks.get(id);
+    if (t) t.staged = staged;
+    return t;
+  }
+
   hold(id: number, off: Vector3): void {
     this.tracks.get(id)?.off.copy(off);
   }
@@ -176,6 +183,7 @@ export class Volleys {
       if (gear?.name === "rush" && t.gear?.name !== "rush") kindle(kit, t);
       t.gear = gear;
       trod(t, keepOf(t));
+      if (t.staged) continue;
       shed(kit, w, s, t);
       if (t.v.lengthSq() > STILL * STILL) signOf(t.source, t.look)?.leave?.(kit, t);
     }
@@ -256,7 +264,8 @@ export class Volleys {
     const counts: Record<string, number> = {};
     this.pools.frame(w.frame + alpha);
     this.shells.begin();
-    for (const t of this.tracks.values()) this.draw(w, actors, t, alpha, eye, counts);
+    for (const t of this.tracks.values())
+      if (!t.staged) this.draw(w, actors, t, alpha, eye, counts);
     for (const { name, at, q, size } of this.props) this.put(counts, name, at, q, size);
     this.props.length = 0;
     this.shells.end();

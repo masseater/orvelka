@@ -26,17 +26,15 @@ export function stepDrone(w: World, s: Shot): void {
   const own = d.around === "owner";
   const near = d.seek && s.age <= (d.park ?? d.life) ? (own ? o : bySlot(w, s.target)) : undefined;
   if (near && alive(near)) {
-    const a = near.yaw + ((serial(s.id) * 5) % 8) * 0.785398 + s.age * SYSTEM.shot.drone.spin;
-    const gx = near.x + sin(a) * d.seek! - s.x;
-    const gy =
-      near.y + SYSTEM.shot.drone.height + ((serial(s.id) * 3) % 5) * SYSTEM.shot.drone.layer - s.y;
-    const gz = near.z + cos(a) * d.seek! - s.z;
+    const { rate, grip } = d.dial === undefined ? SYSTEM.shot.drone : SYSTEM.shot.drone.dial;
+    const [x, y, z] = d.dial === undefined ? ringed(s, near) : dialed(s, o, near);
+    const [gx, gy, gz] = [x - s.x, y - s.y, z - s.z];
     const far = Math.max(0.01, len3(gx, gy, gz));
-    const v = Math.min(d.speed, far * SYSTEM.shot.drone.rate);
+    const v = Math.min(d.speed, far * rate);
     const k = own ? 1 : 0;
-    s.vx += ((gx / far) * v + o.vx * k - s.vx) * SYSTEM.shot.drone.grip;
-    s.vy += ((gy / far) * v + o.vy * k - s.vy) * SYSTEM.shot.drone.grip;
-    s.vz += ((gz / far) * v + o.vz * k - s.vz) * SYSTEM.shot.drone.grip;
+    s.vx += ((gx / far) * v + o.vx * k - s.vx) * grip;
+    s.vy += ((gy / far) * v + o.vy * k - s.vy) * grip;
+    s.vz += ((gz / far) * v + o.vz * k - s.vz) * grip;
     if (!own) s.length = atan2(near.x - s.x, near.z - s.z);
   } else if (!d.run) {
     s.vx *= SYSTEM.shot.drone.drag;
@@ -69,6 +67,27 @@ export function stepDrone(w: World, s: Shot): void {
       );
     }
   }
+}
+
+function ringed({ id, age, spec }: Shot, { x, y, z, yaw }: Fighter): [number, number, number] {
+  const { spin, height, layer } = SYSTEM.shot.drone;
+  const a = yaw + ((serial(id) * 5) % 8) * 0.785398 + age * spin;
+  return [
+    x + sin(a) * spec.seek!,
+    y + height + ((serial(id) * 3) % 5) * layer,
+    z + cos(a) * spec.seek!,
+  ];
+}
+
+function dialed({ spec }: Shot, o: Fighter, { x, y, z }: Fighter): [number, number, number] {
+  const { ahead, height } = SYSTEM.shot.drone.dial;
+  const h = atan2(x - o.x, z - o.z);
+  const side = sin(spec.dial!) * spec.seek!;
+  return [
+    x - sin(h) * ahead - cos(h) * side,
+    y + height + cos(spec.dial!) * spec.seek!,
+    z - cos(h) * ahead + sin(h) * side,
+  ];
 }
 
 export function closest(w: World, s: Shot, sight: number): Fighter | null {

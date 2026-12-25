@@ -2,11 +2,13 @@ import { Vector3 } from "three/webgpu";
 import type { Fighter } from "#/sim/index.ts";
 import type { Follow } from "./camera.ts";
 
+type Spot = Pick<Fighter, "x" | "y" | "z">;
+
 const ROOM = 36;
 
 export function beside(
   follow: Follow,
-  [a, b]: readonly [Fighter, Fighter],
+  [a, b]: readonly [Spot, Spot],
   lift: number,
   wide: number,
   from = 90,

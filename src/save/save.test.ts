@@ -79,6 +79,7 @@ describe("壊れたセーブ", () => {
         music: -3,
         tune: "polka",
         alerts: 0,
+        superCam: "off",
         fps: null,
       },
       last: { me: 40, stage: 9, meBurst: 7, level: -4, foeA: 1.5, devA: 2, devB: 2 },
@@ -96,6 +97,7 @@ describe("壊れたセーブ", () => {
       music: 0,
       tune: "",
       alerts: true,
+      superCam: true,
       fps: false,
     });
     expect(d.course).toEqual({ shoal: COURSES.find((c) => c.id === "shoal")!.legs.length });

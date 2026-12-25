@@ -44,7 +44,11 @@ export interface Track {
   boards: number[];
   keen: number;
   on: number;
+  staged: boolean;
 }
+export type Course = Readonly<
+  Pick<Track, "id" | "prev" | "now" | "off" | "dir" | "v" | "age" | "live" | "team">
+>;
 
 export function gearOf({ phases }: ShotSpec, age: number): Gear | null {
   const i = phases?.findLastIndex((p) => p.from <= age) ?? -1;
@@ -95,6 +99,7 @@ export function trackOf(s: Shot, off: Vector3, nth: number): Track {
     boards: [],
     keen: 0,
     on: s.bearer,
+    staged: false,
   };
 }
 

@@ -1,40 +1,21 @@
 import { DEG } from "#/math.ts";
 import { SLIDES, SYSTEM, type ActionDef, type Legs } from "#/tuning/index.ts";
-import type { Spread } from "./field.ts";
 import { RIDERS, bodyOf, legs, rate, riderOf } from "./riders.ts";
-
-export interface Knob {
-  id: string;
-  name: string;
-  unit: string;
-  help: string;
-  min: number;
-  max: number;
-  step: number;
-  fine?: true;
-  own?: true;
-  idle?: (rider: number) => boolean;
-  to: (raw: number, rider: number) => number;
-  from: (shown: number, rider: number) => number;
-  get: (rider: number) => number | undefined;
-  set: (raw: number | undefined, rider: number) => void;
-}
-export interface Group {
-  id: string;
-  name: string;
-  map?: { x: string; y: string; ends: Spread["ends"]; crowd?: number };
-  knobs: Knob[];
-  presets: { name: string; at: Record<string, number> }[];
-}
-export type Values = Record<string, number>;
+import {
+  fine,
+  knob,
+  same,
+  sheet,
+  times,
+  type Group,
+  type Knob,
+  type Span,
+  type Source,
+  type Way,
+} from "./sheet.ts";
 
 const { step, inertia, move, boost, landing, lift } = SYSTEM;
-type Way = Pick<Knob, "to" | "from">;
-type Spot = Pick<Knob, "get" | "set">;
-type Span = [min: number, max: number, by: number];
 
-const same: Way = { to: (v) => v, from: (v) => v };
-const times = (k: number): Way => ({ to: (v) => v * k, from: (v) => v / k });
 const speed: Way = { to: (v, r) => v * 60 * rate(r), from: (v, r) => v / (60 * rate(r)) };
 const left = (v: number, frames: number): number => (Math.max(v, 1e-6) / 100) ** (1 / frames);
 const ride = (r: number): number => legs(r).ride;
@@ -71,11 +52,11 @@ const skid: Way = {
   from: (v, r) => (1 - left(v, 30)) / (1 - stopOf(r).slip),
 };
 
-const at = <K extends string | number>(rule: { [k in K]: number }, key: K): Spot => ({
+const at = <K extends string | number>(rule: { [k in K]: number }, key: K): Source => ({
   get: () => rule[key],
   set: (v) => void (rule[key] = v!),
 });
-const leg = (key: keyof Legs): Spot => ({
+const leg = (key: keyof Legs): Source => ({
   get: (r) => (RIDERS[r]!.mode ? formOf(r)[key] : legs(r)[key]),
   set: (v, r) => {
     if (v === undefined) delete formOf(r)[key];
@@ -83,15 +64,6 @@ const leg = (key: keyof Legs): Spot => ({
   },
 });
 const formOf = (r: number): Partial<Legs> => bodyOf(r).modes[RIDERS[r]!.mode]!.legs!;
-const knob = (
-  id: string,
-  name: string,
-  unit: string,
-  [min, max, by]: Span,
-  spot: Spot,
-  way: Way,
-  help: string,
-): Knob => ({ id, name, unit, help, min, max, step: by, ...spot, ...way });
 const own = (
   key: keyof Legs,
   name: string,
@@ -100,7 +72,6 @@ const own = (
   way: Way,
   help: string,
 ): Knob => ({ ...knob(key, name, unit, span, leg(key), way, help), own: true });
-const fine = (k: Knob): Knob => ({ ...k, fine: true });
 const idle = (when: (r: number) => boolean, k: Knob): Knob => ({ ...k, idle: when });
 const crawls = (r: number): boolean => bodyOf(r).crawler;
 const poised =
@@ -108,7 +79,7 @@ const poised =
   (r: number): boolean =>
     legs(r)[key] === end;
 
-const dashes: Spot = {
+const dashes: Source = {
   get: (r) => bodyOf(r).modes[RIDERS[r]!.mode]!.dashes,
   set: (v, r) => {
     const m = bodyOf(r);
@@ -741,30 +712,12 @@ export const GROUPS: readonly Group[] = [
   },
 ];
 
-export const KNOBS: readonly Knob[] = GROUPS.flatMap((g) => g.knobs);
-const BY_ID = new Map(KNOBS.map((k) => [k.id, k]));
-const ALL = RIDERS.map((_, r) => r);
-const spots = (k: Knob): number[] => (k.own ? ALL : [0]);
-export const knobOf = (id: string): Knob => BY_ID.get(id)!;
-export const keyOf = (id: string, rider: number): string =>
-  knobOf(id).own ? `${id}@${RIDERS[rider]!.id}` : id;
-export const read = (): Values =>
-  Object.fromEntries(
-    KNOBS.flatMap((k) =>
-      spots(k).flatMap((r) => {
-        const v = k.get(r);
-        return v === undefined ? [] : [[keyOf(k.id, r), v]];
-      }),
-    ),
-  );
-export function write(v: Values): void {
-  for (const k of KNOBS) for (const r of spots(k)) k.set(v[keyOf(k.id, r)], r);
-}
-export const LIVE: Values = read();
-export const rawOf = (id: string, v: Values, rider: number): number =>
-  v[keyOf(id, rider)] ?? v[keyOf(id, riderOf(RIDERS[rider]!.machine))]!;
-export const shown = (id: string, v: Values, rider: number): number =>
-  knobOf(id).to(rawOf(id, v, rider), rider);
+export const SHEET = sheet(
+  GROUPS,
+  RIDERS.map((q) => q.id),
+  (r) => riderOf(RIDERS[r]!.machine),
+);
+export const { live: LIVE, knobOf, shown, write } = SHEET;
 const plain = (o: object): object => JSON.parse(JSON.stringify(o)) as object;
 export const raw = (): object =>
   plain({

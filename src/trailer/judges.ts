@@ -1,9 +1,13 @@
-import { ST } from "#/sim/index.ts";
-import { CARDS, MACHINES, isMelee, type Weapon } from "#/tuning/index.ts";
+import type { Choice } from "#/film/index.lens.ts";
+import { ST, groundAt } from "#/sim/index.ts";
+import { CARDS, MACHINES, SYSTEM, beamOf, isMelee, type Weapon } from "#/tuning/index.ts";
 import type { Deed, Footage } from "./footage.ts";
+import { portrait, veil, type Pose } from "./portrait.ts";
+import { LASTS, OPENER, PACE, SHOWCASES, landsOn } from "./showcase.ts";
 
 export interface Moment {
   at: number;
+  since?: number;
   score: number;
 }
 type Judge = (f: Footage, seat: number) => Moment[];
@@ -18,9 +22,12 @@ const calm = (f: Footage, seat: number, from: number, to: number): boolean =>
   !f.hurts(seat, from, to).length &&
   !f.some("burst", from - 50, to).length;
 
+const HIDES_BELOW = 3;
 function framing(f: Footage, seat: number, foe: number, at: number): number {
   const seen = [at - 20, at - 10, at];
-  const steep = Math.max(...seen.map((t) => Math.abs(f.pitch(seat, foe, t))));
+  const steep = Math.max(
+    ...seen.map((t) => f.pitch(seat, foe, t)).map((p) => (p > 0 ? HIDES_BELOW * p : -p)),
+  );
   const far = f.far(seat, foe, at);
   return (
     4 * near(steep, 0.12, 0.45) +
@@ -46,25 +53,84 @@ const FLAIR: Partial<Record<Weapon, number>> = {
 const flair = (id: string): number =>
   FLAIR[CARDS.get(id)?.weapon as Weapon] ?? (bladed(id) ? 1 : 0);
 
-export const debut: Judge = (f, seat) =>
-  f.hits(seat, 100, f.frames - 100).flatMap((e) => {
-    if (!calm(f, seat, e.at - 40, e.at + 40)) return [];
-    const kill = f.kills(seat, e.at, e.at + 2).some((k) => k.a === e.a);
-    const cause = f.some("charge", e.at - 40, e.at - 4).some((c) => c.a === seat && c.s === e.s);
-    const run = f.hits(seat, e.at - 50, e.at).filter((h) => h.a === e.a);
+const SETUP = { least: 20, most: 118, ideal: 70 } as const;
+const BEAT = 23;
+const HEIGHT = 18;
+const SKY = 999;
+const OVERHEAD = [0, 1, 0] as const;
+
+const THICK = 5;
+const thick = (id: string): boolean => {
+  const card = CARDS.get(id.split("|")[0]!);
+  return !!card && !isMelee(card.def) && (beamOf(card.def)?.shot.radius ?? 0) > THICK;
+};
+const drowned = (f: Footage, seat: number, from: number, to: number): boolean =>
+  f.some("shoot", from, to).some((e) => e.a !== seat && thick(e.s));
+
+function framed(
+  f: Footage,
+  pose: Omit<Pose, "steps" | "order">,
+  from: number,
+  beats: number,
+): Choice {
+  const { stage } = f;
+  const inside = (x: number, y: number, z: number): boolean => groundAt(stage, x, z, SKY) > y;
+  const steps = f.steps(from, beats * BEAT);
+  return portrait({ ...pose, steps, order: 0 }, () => HEIGHT, stage, inside, OVERHEAD);
+}
+
+function posing(f: Footage, seat: number, from: number): number {
+  const { verdict, views, yaw } = framed(f, { seat, rival: null }, from, PACE.near);
+  const times = Array.from({ length: (PACE.near * BEAT) / 8 }, (_, i) => from + i * 8);
+  const bodies = times.map((t) => f.body(seat, t));
+  const share = (of: (body: (typeof bodies)[number]) => number): number =>
+    bodies.reduce((n, body) => n + of(body), 0) / bodies.length;
+  const veiled = Math.max(
+    ...views.map((view, i) => veil(view, f.body(seat, from + i), f.others(seat, from + i))),
+  );
+  return (
+    5 * near(-verdict.tall, -0.75, -0.45) -
+    6 * (verdict.hidden + verdict.clutter + verdict.worst) -
+    4 * near(Math.min(...times.map((t) => f.alone(seat, t, seat))), 12, 28) +
+    2 * share((body) => Math.cos(yaw - body.yaw)) -
+    8 * share((body) => Number(body.reacts)) -
+    8 * near(-veiled, -0.3, -0.05)
+  );
+}
+
+export const debut: Judge = (f, seat) => {
+  const { id, setup, payoff, more, proves } = SHOWCASES.find((s) => s.id === f.idOf(seat))!;
+  const names = payoff.map((move) => `${id}.${move}`);
+  const blows = f.hits(seat, 0, f.frames).filter((e) => names.includes(e.s));
+  return blows.flatMap((e, i) => {
+    const { at } = e;
+    if (at - (blows[i - 1]?.at ?? 0) < SETUP.least) return [];
+    const since = f.cues(seat, setup, at - SETUP.most, at - SETUP.least)[0]?.at;
+    if (!since || (proves && !proves(f, e, since))) return [];
+    const from = at - landsOn(since, at) * BEAT;
+    if (!calm(f, seat, from, at + LASTS)) return [];
+    const run = f.hits(seat, at, at + LASTS).filter((h) => h.a === e.a);
+    const [own, other] = [true, false].map((q) => run.filter((h) => names.includes(h.s) === q));
+    const kill = f.kills(seat, at, at + LASTS).find((k) => k.a === e.a);
     return [
       {
-        at: e.at,
+        at,
+        since,
         score:
-          (kill ? 5 : 0) +
-          Math.min(5, sum(run) / 40) +
-          flair(e.s) +
-          (cause ? 1.5 : 0) -
-          (f.body(seat, e.at).roused ? 5 : 0) +
-          framing(f, seat, e.a, e.at),
+          (kill ? (own!.some((h) => h.at === kill.at) ? 4 : 2) : 0) * near(-sum(run), -60, 0) +
+          Math.min(4, sum(own!) / 40) +
+          Math.min(2, sum(other!) / 60) +
+          1.5 * Math.min(3, more ? f.cues(seat, more, since, at + LASTS).length : 0) +
+          2 * near(Math.abs(at - since - SETUP.ideal), 10, 50) -
+          (f.body(seat, at).roused ? 5 : 0) -
+          2 * near(f.body(seat, at).hp, 60, 120) -
+          (drowned(f, seat, at - SETUP.most, at + LASTS) ? 4 : 0) +
+          framing(f, seat, e.a, at) +
+          posing(f, seat, from),
       },
     ];
   });
+};
 
 const landing: Judge = (f, seat) =>
   f.landings
@@ -198,12 +264,13 @@ const comeback: Judge = (f, seat) => {
   const gives = f.hits(seat, rouse.at, f.frames);
   const marks = [rouse.at, ...gives.map((e) => e.at), ...since("hit").map((e) => e.at), f.frames];
   const lull = Math.max(...marks.sort((a, b) => a - b).map((v, i) => v - (marks[i - 1] ?? v)));
-  const behind = f.some("kill", rouse.at, f.frames).filter((e) => f.foes(seat).includes(e.a));
+  const lead =
+    SYSTEM.teamGauge - sum(f.some("kill", 0, rouse.at).filter((e) => f.foes(seat).includes(e.a)));
   return [
     {
       at: f.frames,
       score:
-        2 * Math.min(4, sum(behind) / 1500) +
+        2 * Math.min(4, lead / 1000) +
         near(own, 500, 1500) * 2 +
         Math.min(4, sum(gives) / 150) +
         (since("super").some((e) => e.a === seat) ? 2 : 0) +
@@ -217,6 +284,28 @@ const comeback: Judge = (f, seat) => {
   ];
 };
 
+const strike: Judge = (f, seat) =>
+  f.kills(seat, 160, f.frames - 100).flatMap(({ a, at }) => {
+    const run = f.hits(seat, at - 80, at).filter((h) => h.a === a);
+    const cuts = run.filter((h) => bladed(h.s));
+    if (cuts.length < 3 || cuts.at(-1)!.at !== at || !calm(f, seat, at - 100, at + 60)) return [];
+    const others = [at - 60, at - 30, at].map((t) => f.alone(seat, t, a));
+    const from = at - OPENER.lands * BEAT;
+    return [
+      {
+        at,
+        score:
+          10 +
+          Math.min(5, cuts.length) +
+          new Set(cuts.map((h) => h.s)).size +
+          Math.min(4, sum(run) / 60) -
+          6 * near(Math.min(...others), 30, 70) -
+          (f.body(seat, at).roused ? 3 : 0) +
+          framed(f, { seat, rival: a }, from, OPENER.beats).verdict.score,
+      },
+    ];
+  });
+
 const hook: Judge = (f, seat) =>
   dodge(f, seat).map((m) => ({
     ...m,
@@ -224,6 +313,7 @@ const hook: Judge = (f, seat) =>
   }));
 
 export const JUDGES: Partial<Record<string, Judge>> = {
+  strike,
   hook,
   landing,
   dodge,

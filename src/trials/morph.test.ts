@@ -586,8 +586,9 @@ describe("地面で跳ね返る光と石", () => {
         `${far}m ${up}m`,
       ).toBeCloseTo(up);
     }
-    expect(leap("skipjack.super", 260, 30)).toBe(hop);
-    expect(leap("skipjack.super", 90, SYSTEM.body.center)).toBe(hop);
+    const low = stone("skipjack.super").hop;
+    expect(leap("skipjack.super", 260, 30)).toBe(low);
+    expect(leap("skipjack.super", 90, SYSTEM.body.center)).toBe(low);
     expect(leap("skipjack.sub", 90, 30)).toBe(hop);
   });
   test("潮だまりに近づかれた敵は足が鈍り、離れれば戻る。味方は鈍らない", () => {

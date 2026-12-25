@@ -190,8 +190,8 @@ function lettersTo(room: Room): unknown[] {
       asked: [{ n: 100 + i, request }],
     })),
     { k: "claim", id: "them", hops: 0, claim: stronger },
-    { k: "no", id: "me", hops: 0, why: { rev: 2 } },
-    { k: "no", id: "far", hops: 0, why: "full" },
+    { k: "full", id: "me" },
+    { k: "full", id: "far" },
     { k: "table", rev: REV, succession, table },
     { k: "table", rev: REV, succession: stronger, table },
     { k: "bye" },
@@ -217,6 +217,14 @@ describe("化けて届いた手紙", () => {
 
   test("まとめ役の交代の記録は、どこか1か所でも形が違えば受け取らない", () => {
     expect(acceptedInsteadOf(succession, isSuccession)).toEqual({});
+  });
+
+  test("交代の番号が0になって届いた記録でも、部屋に入っていない人は止まらずに席を受け取る", () => {
+    const { room, receive } = roomOf("まだ部屋に入っていない人");
+    const reigns = succession.reigns.map((r) => ({ ...r, id: 0 }));
+    const table = tableInSecondBout("them", "me");
+    receive({ k: "table", rev: REV, succession: { ...succession, reigns }, table });
+    expect(room.me?.id).toBe("me");
   });
 
   test.each(ROLES)(
