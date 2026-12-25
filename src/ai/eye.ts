@@ -42,6 +42,7 @@ export interface Shape {
   state: Fighter["state"];
   stateFrame: number;
   move: string;
+  moveAge: number;
   busyFor: number;
   swinging: number;
   untouchable: number;
@@ -60,6 +61,7 @@ export interface Shape {
 }
 export interface Foe extends Shape {
   since: number;
+  began: number;
   boostLeft: number;
 }
 export interface Threat {
@@ -176,6 +178,9 @@ function busyFor(f: Fighter): number {
         )) - f.moveFrame
   );
 }
+
+const moveAge = ({ action: a, moveFrame, rounds, stateFrame }: Fighter): number =>
+  a ? moveFrame + (a.loop ? rounds * (a.loop.to - a.loop.from) : 0) : stateFrame;
 
 const framesToReach = (
   a: { x: number; z: number },
@@ -392,6 +397,7 @@ export function look(w: World, me: Fighter): View {
       state: f.state,
       stateFrame: f.stateFrame,
       move,
+      moveAge: moveAge(f),
       busyFor: busyFor(f),
       swinging: swinging ? 1 : 0,
       untouchable:

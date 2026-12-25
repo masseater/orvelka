@@ -72,6 +72,30 @@ function tame(b: AudioBuffer): AudioBuffer {
   return b;
 }
 
+async function master(
+  duration: number,
+  wire: (c: OfflineAudioContext, out: AudioNode) => void,
+): Promise<AudioBuffer> {
+  const mix = (k: number): Promise<AudioBuffer> =>
+    render(duration, (c) => {
+      const out = c.createGain();
+      out.gain.setValueAtTime(0, 0);
+      out.gain.linearRampToValueAtTime(k, FADE.head);
+      out.gain.setValueAtTime(k, duration - FADE.tail);
+      out.gain.linearRampToValueAtTime(0, duration);
+      out.connect(c.destination);
+      wire(c, out);
+    });
+  return tame(await mix(gainFor(LEVEL.whole, await loudness(await mix(1)))));
+}
+
+export const trim = (voice: AudioBuffer, seconds: number): Promise<AudioBuffer> =>
+  master(seconds, (c, out) => {
+    const src = play(c, voice);
+    src.connect(out);
+    src.start();
+  });
+
 export async function blend(
   voice: AudioBuffer,
   tune: AudioBuffer,
@@ -84,26 +108,16 @@ export async function blend(
     src.start(0, from);
   });
   const [music, shots] = [await loudness(part), await loudness(voice)];
-  const both =
-    (k: number) =>
-    (c: OfflineAudioContext): void => {
-      const out = c.createGain();
-      out.gain.setValueAtTime(0, 0);
-      out.gain.linearRampToValueAtTime(k, FADE.head);
-      out.gain.setValueAtTime(k, duration - FADE.tail);
-      out.gain.linearRampToValueAtTime(0, duration);
-      out.connect(c.destination);
-      for (const [b, g] of [
-        [part, gainFor(LEVEL.music, music)],
-        [voice, Math.min(MOST, gainFor(LEVEL.voice, shots))],
-      ] as const) {
-        const src = play(c, b);
-        const gain = c.createGain();
-        gain.gain.value = g;
-        src.connect(gain).connect(out);
-        src.start();
-      }
-    };
-  const draft = await render(duration, both(1));
-  return tame(await render(duration, both(gainFor(LEVEL.whole, await loudness(draft)))));
+  return master(duration, (c, out) => {
+    for (const [b, g] of [
+      [part, gainFor(LEVEL.music, music)],
+      [voice, Math.min(MOST, gainFor(LEVEL.voice, shots))],
+    ] as const) {
+      const src = play(c, b);
+      const gain = c.createGain();
+      gain.gain.value = g;
+      src.connect(gain).connect(out);
+      src.start();
+    }
+  });
 }

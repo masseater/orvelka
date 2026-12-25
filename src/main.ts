@@ -121,10 +121,13 @@ if (shell) {
     turn(now);
   };
   const pulse = new BackgroundTicker(() => {
-    if (keep()) turn(performance.now(), true);
+    turn(performance.now(), true);
+    keep();
   });
-  const keep = (): boolean =>
-    (pulse.running = document.hidden && shell.party !== null && failed < GIVE_UP);
+  const keep = (): void => {
+    pulse.running =
+      document.hidden && (shell.party !== null || shell.studio.busy) && failed < GIVE_UP;
+  };
   document.addEventListener("visibilitychange", keep);
   let fake = 0;
   const drive = (n: number, show = true): void => {

@@ -15,7 +15,7 @@ import type { World } from "#/sim/index.ts";
 import { COURSES, SQUADS, sortie, type MatchConfig } from "#/sortie/index.ts";
 import { MACHINES } from "#/tuning/index.ts";
 import { minutes, type App } from "./app.ts";
-import { retain } from "./replays.ts";
+import { filmed, retain } from "./replays.ts";
 import { launch, setup } from "./setup.ts";
 
 const LAST = 3;
@@ -125,6 +125,7 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
       if (full) app.menu.say(full);
     },
   };
+  const shot = filmed(app, r.replay);
   const home: Row = { id: "home", label: "メニューへ", act: () => app.leave("home") };
   const refit: Row = { id: "setup", label: "編成を変える", act: () => app.leave("setup") };
   const rerun = (): void =>
@@ -147,6 +148,7 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
         refit,
         ...scenes,
         saved,
+        shot,
         home,
       ];
     if (cfg.live) return [...cfg.live.rows(), ...scenes, saved, cfg.live.leave()];
@@ -171,6 +173,7 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
           { id: "retry", label: "同じ機体で挑む", act: rerun },
           ...scenes,
           saved,
+          shot,
           home,
         ];
       const first: Row = !won
@@ -183,12 +186,13 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
               act: go(leg + 1),
             }
           : { id: "end", label: "コースを終える", act: () => app.leave("courses") };
-      return [first, refit, ...scenes, saved, home];
+      return [first, refit, ...scenes, saved, shot, home];
     }
     if (watching) {
       return [
         { id: "again", label: "もう一度見る", act: () => app.play(cfg) },
         ...scenes,
+        shot,
         { id: "list", label: "リプレイの一覧へ", act: () => app.leave("replays") },
         home,
       ];
@@ -200,6 +204,7 @@ export function result(app: App, { cfg, ended: r, seats, ledger, world }: Outcom
         : [again, refit]),
       ...scenes,
       saved,
+      shot,
       home,
     ];
   };

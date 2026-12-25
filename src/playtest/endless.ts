@@ -4,14 +4,7 @@ import { unpacked, type Drawing, type PackedTable } from "#/frames/index.server.
 import { UNFINISHED, boutSetup, type Series } from "#/records/index.server.ts";
 import { must, type Tab } from "./driver.ts";
 
-type Tester = Tab & { settle: () => Promise<void> };
-
-interface Kit {
-  audit: () => string[];
-  sizes: readonly (readonly [number, number])[];
-  broad: string;
-  textOf: (page: Page, act: () => Promise<unknown>) => Promise<string>;
-}
+type Tester = Tab & { fits: (where: string) => Promise<void> };
 
 const NIGHT = 1000;
 
@@ -26,7 +19,10 @@ function lookAway(): boolean {
   return !match!.paused && !shell.menu.spec;
 }
 
-export async function endless(t: Tester, { audit, sizes, broad, textOf }: Kit): Promise<string> {
+export async function endless(
+  t: Tester,
+  textOf: (page: Page, act: () => Promise<unknown>) => Promise<string>,
+): Promise<string> {
   const { page } = t;
   const watch = async (): Promise<[number, number]> => {
     await t.inMatch("battle");
@@ -101,23 +97,7 @@ export async function endless(t: Tester, { audit, sizes, broad, textOf }: Kit): 
     },
     [machines, NIGHT] as const,
   );
-  const bad: string[] = [];
-  for (const [width, height] of sizes) {
-    await page.setViewportSize({ width, height });
-    for (const font of [broad, ""]) {
-      await page.evaluate(
-        (name: string) => document.documentElement.style.setProperty("--body", name),
-        font,
-      );
-      await t.settle();
-      bad.push(
-        ...(await page.evaluate(audit)).map(
-          (b) => `${width}x${height}${font && "（全角幅の字）"}: ${b}`,
-        ),
-      );
-    }
-  }
-  must(!bad.length, bad.slice(0, 12).join("\n"));
+  await t.fits("ポーズ");
   await page.evaluate(
     (score) => void Object.assign(window.orvelka.shell.endless!, { score }),
     real,
@@ -126,8 +106,7 @@ export async function endless(t: Tester, { audit, sizes, broad, textOf }: Kit): 
   await t.choose("やめて");
   await t.arrive("メニュー");
   await page.waitForFunction(() => !window.orvelka.shell.endless);
-  await page.reload();
-  await t.until(() => window.orvelka);
+  await t.reload();
   await t.press("KeyZ");
   await t.choose("リプレイ");
   const pages = JSON.parse(await textOf(page, () => t.choose("対戦ログを書き出す"))) as (

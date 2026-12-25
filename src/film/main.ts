@@ -1,26 +1,19 @@
 import "@fontsource-variable/noto-sans-jp/index.css";
-import {
-  AudioBufferSource,
-  BufferTarget,
-  CanvasSource,
-  Mp4OutputFormat,
-  Output,
-  Quality,
-  getFirstEncodableAudioCodec,
-} from "mediabunny";
 import { SIDES, Sound, decode, grab, slip } from "#/audio/index.ts";
 import { fileOf } from "#/files.ts";
 import { fatal } from "#/lettering/index.ts";
+import type { Studio } from "#/screens/index.ts";
 import { dice } from "#/stage/index.ts";
 import { MACHINES, STAGES, machineIndex } from "#/tuning/index.ts";
 import { FPS, cueIn, type Score } from "./edit.ts";
 import { blend } from "./mix.ts";
+import { openMp4 } from "./mp4.ts";
 import { Reel } from "./reel.ts";
+import { filmReplay } from "./replay.ts";
 import { Sheet } from "./sheet.ts";
+import { show } from "./show.ts";
 import { roll, tapeOf } from "./tape.ts";
 
-const PICTURE = new Quality({ bitrate: 14e6, bitrateMode: "variable" });
-const VOICE = new Quality({ bitrate: 192e3 });
 const LOOK = 30;
 
 const q = new URLSearchParams(location.search);
@@ -38,12 +31,6 @@ function hand(blob: Blob, name: string): string {
   return href;
 }
 
-function show(it: HTMLElement): void {
-  document.querySelector("#boot")?.remove();
-  Object.assign(it.style, { width: "100%", height: "100%", objectFit: "contain" });
-  document.querySelector("#stage")!.replaceChildren(it);
-}
-
 async function record(
   reel: Reel,
   tune: string,
@@ -51,22 +38,9 @@ async function record(
   each: (i: number) => void,
 ): Promise<Blob> {
   const every = FPS / Number(q.get("fps") ?? FPS);
-  const film = new Output({
-    format: new Mp4OutputFormat({ fastStart: "in-memory" }),
-    target: new BufferTarget(),
-  });
-  const lens = new CanvasSource(reel.picture, {
-    codec: "avc",
-    quality: PICTURE,
-    keyFrameInterval: 2,
-  });
-  const codec = await getFirstEncodableAudioCodec(["aac", "opus"], { quality: VOICE });
-  const voice = new AudioBufferSource({ codec: codec!, quality: VOICE });
-  film.addVideoTrack(lens, { frameRate: FPS / every });
-  film.addAudioTrack(voice);
-  await film.start();
+  const film = await openMp4(reel.picture, FPS / every);
   const sound = new Sound();
-  const tape = tapeOf(sound, reel.length);
+  const tape = tapeOf(sound, reel.length, { sfx: 0.8, music: 0 });
   const [music] = await Promise.all([
     grab(fileOf(`audio/${tune}.mp3`), (r) => r.arrayBuffer()).then(decode),
     sound.opened,
@@ -76,14 +50,10 @@ async function record(
     if (i % every) return;
     reel.draw(i);
     each(i);
-    await lens.add(i / FPS, every / FPS);
+    await film.add(i / every);
   });
-  lens.close();
   const score = scores[tune]!;
-  await voice.add(await blend(heard, music, cueIn(reel.clips, score) + slip(music, score.mark)));
-  voice.close();
-  await film.finalize();
-  return new Blob([film.target.buffer!], { type: film.format.mimeType });
+  return film.finish(await blend(heard, music, cueIn(reel.clips, score) + slip(music, score.mark)));
 }
 
 async function shoot(): Promise<void> {
@@ -143,11 +113,13 @@ async function shoot(): Promise<void> {
 }
 
 export const film = (): Promise<void> =>
-  shoot().catch((e: unknown) => {
-    fatal(
-      "トレナイ",
-      e instanceof RangeError ? [] : ["新しい Chrome か Edge で開く"],
-      e instanceof Error ? e.message : String(e),
-    );
-    throw e;
-  });
+  window.frameElement
+    ? filmReplay(window.frameElement as Studio)
+    : shoot().catch((e: unknown) => {
+        fatal(
+          "トレナイ",
+          e instanceof RangeError ? [] : ["新しい Chrome か Edge で開く"],
+          e instanceof Error ? e.message : String(e),
+        );
+        throw e;
+      });

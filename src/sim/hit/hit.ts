@@ -45,9 +45,12 @@ export interface Hit {
   z: number;
 }
 
-export function gainEx(f: Fighter, amount: number): void {
+export const onLastStand = (w: World, f: Fighter): boolean =>
+  w.gauge[f.team as 0 | 1] <= spec(f).cost;
+
+export function gainEx(w: World, f: Fighter, amount: number): void {
   if (f.burstLeft > 0) return;
-  f.ex = clamp(f.ex + amount, 0, 100);
+  f.ex = clamp(f.ex + amount * (onLastStand(w, f) ? SYSTEM.ex.lastStandRate : 1), 0, 100);
 }
 
 export function pile(down: number, add: number, fells: Fells = "always"): number {
@@ -127,7 +130,7 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
     v.guardCooldown = SYSTEM.react.guardCooldown;
     if (!v.guardGain) {
       v.guardGain = 1;
-      gainEx(v, SYSTEM.ex.guard);
+      gainEx(w, v, SYSTEM.ex.guard);
       if (!strong) v.boost = Math.min(SYSTEM.boostMax, v.boost + SYSTEM.boost.guardReward);
     }
     if (v.correction === 0) v.guardBuff = SYSTEM.damage.guardBuffFrames;
@@ -179,9 +182,9 @@ export function applyHit(w: World, h: Hit): "miss" | "hit" | "guard" | "deflect"
         v.caughtOnLanding++;
       }
     }
-    gainEx(h.attacker, (dmg / 100) * SYSTEM.ex.dealtPer100);
+    gainEx(w, h.attacker, (dmg / 100) * SYSTEM.ex.dealtPer100);
   }
-  gainEx(v, (dmg / v.hpMax) * 100 * SYSTEM.ex.hurtPerPercent[spec(v).cost]!);
+  gainEx(w, v, (dmg / v.hpMax) * 100 * SYSTEM.ex.hurtPerPercent);
 
   const forced = v.downValue >= SYSTEM.damage.downLimit - 1e-9;
   emit(w, "hit", v, dmg, h.source, h.attacker.slot, h);

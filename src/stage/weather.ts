@@ -9,6 +9,8 @@ import { Errands } from "#/errand.ts";
 import { fileOf } from "#/files.ts";
 import { parted } from "./parted.ts";
 
+const PATIENCE = 5000;
+
 const errands = new Errands(
   () => new Worker(new URL("./weather.worker.ts", import.meta.url), { type: "module" }),
 );
@@ -52,5 +54,5 @@ export async function gather(id: string): Promise<void> {
       .finally(() => coming.delete(id));
     coming.set(id, p);
   }
-  return p;
+  return Promise.race([p, new Promise<void>((go) => setTimeout(go, PATIENCE))]);
 }

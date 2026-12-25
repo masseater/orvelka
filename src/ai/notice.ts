@@ -17,6 +17,7 @@ export type Skill = (typeof CPU.levels)[number];
 
 interface Pose extends Shape {
   since: number;
+  began: number;
 }
 interface Gaze {
   actual: Pose;
@@ -32,6 +33,7 @@ interface Spotted {
 
 const EXPECTED_SHOT_DELAY = { least: 2, more: 7 };
 const AUTOFIRE_WAVE = 24;
+const FORESEEN_WINDUP = 24;
 const OVERLOOKED_SLOWER_BY = 2;
 const SAME_TRAP_WITHIN = 12;
 const FORGETS_BEYOND = 99;
@@ -47,8 +49,9 @@ export function misjudgment(u: number): number {
   return 2.2 * v * Math.abs(v);
 }
 
+const startedMove = (a: Shape, b: Shape): boolean => a.move !== b.move || a.moveAge < b.moveAge;
 const changedPose = (a: Shape, b: Shape): boolean =>
-  a.state !== b.state || a.move !== b.move || a.stateFrame < b.stateFrame;
+  a.state !== b.state || a.stateFrame < b.stateFrame || startedMove(a, b);
 
 export class Eyes {
   private readonly seed: number;
@@ -84,7 +87,11 @@ export class Eyes {
   private trackPose(now: number, f: Shape, skill: Skill, pace: number): Pose {
     const gaze = this.foesSeen.get(f.slot);
     const changed = !gaze || changedPose(f, gaze.actual);
-    const actual = { ...f, since: changed ? now : gaze.actual.since };
+    const actual = {
+      ...f,
+      since: changed ? now : gaze.actual.since,
+      began: !gaze || startedMove(f, gaze.actual) ? now : gaze.actual.began,
+    };
     if (!gaze) {
       this.foesSeen.set(f.slot, { actual, noticed: actual, pending: [], boostLeft: 1 });
       return actual;
@@ -133,13 +140,13 @@ export class Eyes {
         ? Math.floor(
             Math.max(
               0,
-              now - shooter.since - (PLAYS.get(threat.source)?.def.spawns?.[0]?.at ?? 0),
+              now - shooter.began - (PLAYS.get(threat.source)?.def.spawns?.[0]?.at ?? 0),
             ) / AUTOFIRE_WAVE,
           )
         : 0;
     this.shotsSpotted.set(threat.id, {
       noticedAt: now + Math.min(expected, this.noticeDelay(skill, this.dice(threat.id, 5), slower)),
-      since: shooter?.move === threat.source ? shooter.since + wave * AUTOFIRE_WAVE : now,
+      since: shooter?.move === threat.source ? shooter.began + wave * AUTOFIRE_WAVE : now,
     });
   }
 
@@ -157,7 +164,7 @@ export class Eyes {
     };
     const volley =
       spawn.shot.kind === "drone" && foe.target === me.slot
-        ? turretVolley(spawn.shot, foe.stateFrame - spawn.at)
+        ? turretVolley(spawn.shot, foe.moveAge - spawn.at)
         : undefined;
     if (volley)
       return {
@@ -171,11 +178,11 @@ export class Eyes {
         vy: 0,
         vz: 0,
         homing: 0,
-        since: foe.since,
+        since: foe.began,
       };
     if (PLACED_KINDS.has(spawn.shot.kind) && !(spawn.shot.run && spawn.shot.dmg)) return undefined;
     if (spreads(spawn.shot)) {
-      const past = spawn.at + spawn.shot.life - foe.stateFrame;
+      const past = spawn.at + spawn.shot.life - foe.moveAge;
       return past > 0
         ? {
             ...flat,
@@ -188,17 +195,18 @@ export class Eyes {
             vz: 0,
             radius: widest(spawn.shot),
             homing: 0,
-            hitsIn: spawn.at - foe.stateFrame,
+            hitsIn: spawn.at - foe.moveAge,
             endsIn: past,
-            since: foe.since,
+            since: foe.began,
           }
         : undefined;
     }
     if (foe.target !== me.slot) return undefined;
-    const wave = def.loop ? Math.floor(Math.max(0, foe.stateFrame - spawn.at) / AUTOFIRE_WAVE) : 0;
-    const since = foe.since + wave * AUTOFIRE_WAVE;
-    const flown = foe.stateFrame - spawn.at - wave * AUTOFIRE_WAVE;
+    const wave = def.loop ? Math.floor(Math.max(0, foe.moveAge - spawn.at) / AUTOFIRE_WAVE) : 0;
+    const since = foe.began + wave * AUTOFIRE_WAVE;
+    const flown = foe.moveAge - spawn.at - wave * AUTOFIRE_WAVE;
     const beam = spawn.shot.kind === "laser";
+    const foreseen = beam && spawn.at > FORESEEN_WINDUP;
     const [earliest, latest] = dodgesFramesBeforeHit
       ? [-dodgesFramesBeforeHit, -1]
       : [
@@ -206,7 +214,7 @@ export class Eyes {
             Math.floor(this.dice(since, foe.slot + 16) * EXPECTED_SHOT_DELAY.more),
           AUTOFIRE_WAVE,
         ];
-    if ((!beam && flown < earliest) || flown > latest) return undefined;
+    if ((!foreseen && flown < earliest) || flown > latest) return undefined;
     const [dx, dy, dz] = [me.x - foe.x, me.y - foe.y, me.z - foe.z];
     const rate = (spawn.shot.run ?? spawn.shot.speed) / Math.max(1, len3(dx, dy, dz));
     const travelled = beam ? 0 : rate * flown;
@@ -286,7 +294,9 @@ export class Eyes {
         state: noticed.state,
         stateFrame: elapsed,
         move: noticed.move,
+        moveAge: now - noticed.began,
         since: noticed.since,
+        began: noticed.began,
         busyFor:
           Math.round(
             noticed.busyFor *

@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { ALL_FORMATS, BufferSource, Input } from "mediabunny";
 import type { Locator, Page } from "playwright-core";
 import type { Action, DeviceId } from "#/controls/index.ts";
 import {
@@ -41,12 +42,18 @@ const KEY = "orvelka.save.v1";
 const BROAD = '"IPAGothic"';
 const MECH = /\.bin$/;
 const browser = await launch();
-const textOf = async (page: Page, act: () => Promise<unknown>): Promise<string> => {
-  const [file] = await Promise.all([page.waitForEvent("download"), act()]);
+const fileFrom = async (
+  page: Page,
+  act: () => Promise<unknown>,
+  timeout = 240000,
+): Promise<{ name: string; bytes: Buffer }> => {
+  const [file] = await Promise.all([page.waitForEvent("download", { timeout }), act()]);
   const chunks: Buffer[] = [];
   for await (const c of await file.createReadStream()) chunks.push(c as Buffer);
-  return Buffer.concat(chunks).toString();
+  return { name: file.suggestedFilename(), bytes: Buffer.concat(chunks) };
 };
+const textOf = async (page: Page, act: () => Promise<unknown>): Promise<string> =>
+  String((await fileFrom(page, act)).bytes);
 
 const PADS = `(() => {
   const list = [null, null, null, null];
@@ -92,16 +99,39 @@ const LATE = `(() => {
   };
 })()`;
 
+const DARKROOM = `(() => {
+  if (window.top === window || !window.GPUQueue) return;
+  const { submit } = GPUQueue.prototype;
+  GPUQueue.prototype.submit = function () { submit.call(this, []); };
+})()`;
+
 async function begin(opened: Opened[], more: Opening = {}) {
   const t = await open(browser, { size: [1280, 720], ...more });
   opened.push(t);
+  const settle = () =>
+    t.page.evaluate(() => {
+      window.orvelka.drive(2, false);
+      for (const a of document.getAnimations()) a.finish();
+      window.orvelka.drive(1, false);
+    });
   return Object.assign(t, {
-    settle: () =>
-      t.page.evaluate(() => {
-        window.orvelka.drive(2, false);
-        for (const a of document.getAnimations()) a.finish();
-        window.orvelka.drive(1, false);
-      }),
+    settle,
+    fits: async (where: string) => {
+      const bad: string[] = [];
+      for (const [width, height] of SIZES) {
+        await t.page.setViewportSize({ width, height });
+        for (const font of [BROAD, ""]) {
+          await t.page.evaluate(
+            (name) => document.documentElement.style.setProperty("--body", name),
+            font,
+          );
+          await settle();
+          for (const b of await t.page.evaluate(audit))
+            bad.push(`${where} ${width}x${height}${font && "（全角幅の字）"}: ${b}`);
+        }
+      }
+      must(!bad.length, bad.slice(0, 12).join("\n"));
+    },
     tap: async (i: number, b: number) => {
       await t.page.evaluate(([p, n]) => window.padPress(p, n, true), [i, b] as const);
       await t.drive(2);
@@ -440,8 +470,7 @@ const scenes: Scenes<Opened> = {
     const t = await begin(opened);
     const { page } = t;
     const again = async () => {
-      await page.reload();
-      await t.until(() => window.orvelka);
+      await t.reload();
       await t.press("KeyZ");
     };
     await t.press("KeyZ");
@@ -489,8 +518,7 @@ const scenes: Scenes<Opened> = {
         },
         [KEY, raw] as const,
       );
-      await page.reload();
-      await t.until(() => window.orvelka);
+      await t.reload();
       await t.press("KeyZ");
       await t.expect("メニュー", `保存が「${raw.slice(0, 24)}」のとき`);
       await t.choose("2×2 タッグ");
@@ -694,6 +722,7 @@ const scenes: Scenes<Opened> = {
     await t.inMatch("battle");
     for (let k = 0; k < 40 && !(await t.title()); k++) await t.drive(600);
     await t.drive(45);
+    await t.fits("試合の結果");
     await t.choose("メニューへ");
     await t.arrive("メニュー");
     await t.choose("リプレイ");
@@ -765,6 +794,82 @@ const scenes: Scenes<Opened> = {
     await t.choose("リプレイの一覧へ");
     await t.arrive("リプレイ");
     return `書き出し(${(text.length / 1024).toFixed(1)}KB)、消す、違うファイル5通り、前のバージョン、二重、再生を止めてコマ送り、押し続けて連続`;
+  },
+
+  async film(opened) {
+    const BOUT = 30;
+    const t = await begin(opened, { init: DARKROOM });
+    const { page } = t;
+    const kept = () => page.evaluate((key) => localStorage.getItem(key), KEY);
+    const rolling = () => t.until(() => window.orvelka.shell.studio.part > 0);
+    await page.evaluate((frames) => {
+      const { shell } = window.orvelka;
+      const play = shell.play.bind(shell);
+      shell.play = (cfg) => play({ ...cfg, setup: { ...cfg.setup, frames } });
+    }, BOUT);
+    await t.press("KeyZ");
+    await t.choose("2×2 タッグ");
+    await t.choose("シュツゲキ");
+    await t.inMatch("battle");
+    while (!(await t.title())) await t.drive(60);
+    await t.choose("動画で保存");
+    await t.arrive("ドウガ");
+    await t.fits("ドウガ");
+    const before = await kept();
+
+    await t.choose("保存する");
+    await rolling();
+    await t.setHidden(true);
+    await t.until(() => {
+      const { part } = window.orvelka.shell.studio;
+      return part > 0.02 && document.title === `${Math.floor(part * 100)}% ORVELKA`;
+    });
+    await t.setHidden(false);
+    await t.fits("録画中");
+    await t.press("Escape");
+    await t.expect("ドウガ", "録っている間に戻る");
+    await t.choose("録画をやめる");
+    await t.drive(2);
+    must(
+      (await t.row())!.id === "shoot" &&
+        (await page.evaluate(
+          () => !window.orvelka.shell.studio.busy && !document.querySelector("iframe"),
+        )),
+      "録画をやめられない",
+    );
+
+    await t.pick("視点");
+    await t.press("ArrowRight");
+    must((await t.row())!.value.startsWith("相方"), `視点が「${(await t.row())!.value}」`);
+    const { name, bytes } = await fileFrom(page, () => t.choose("保存する"), 720000);
+    await t.drive(2);
+    must((await t.said())!.includes("書き出した"), `知らせが「${await t.said()}」`);
+    must((await kept()) === before, "録画が、遊ぶ人の設定を書き換えた");
+    const film = new Input({ formats: ALL_FORMATS, source: new BufferSource(bytes) });
+    const [picture, voice] = await Promise.all([
+      film.getPrimaryVideoTrack(),
+      film.getPrimaryAudioTrack(),
+    ]);
+    const [size, shots, heard, length] = await Promise.all([
+      Promise.all([picture!.getDisplayWidth(), picture!.getDisplayHeight()]),
+      picture!.computePacketStats(),
+      voice!.computePacketStats(),
+      voice!.computeDuration(),
+    ]);
+    must(
+      /^orvelka-\d{8}-\d{4}\.mp4$/.test(name) &&
+        size.join("x") === "1920x1080" &&
+        shots.packetCount > BOUT + 300 &&
+        Math.abs(shots.averagePacketRate - 60) < 0.1 &&
+        Math.abs(shots.packetCount / 60 - length) < 0.1 &&
+        heard.averageBitrate > 50_000,
+      `${name} ${size.join("x")} ${JSON.stringify(shots)} 音 ${length}秒 ${JSON.stringify(heard)}`,
+    );
+    const again = await fileFrom(page, () => t.choose("保存する"));
+    must(again.bytes.equals(bytes), "録ってある動画を、もう一度保存できない");
+    await t.press("Escape");
+    must(/カチ|マケ|ヒキワケ/.test((await t.title())!), "試合の結果へ戻らない");
+    return `試合の結果から、途中でやめ、相方の視点で録り直して${shots.packetCount}コマの mp4 を保存。音も同じ長さで入る`;
   },
 
   async watch(opened) {
@@ -870,12 +975,7 @@ const scenes: Scenes<Opened> = {
   },
 
   endless: async (opened) =>
-    endless(await begin(opened, { init: COUNT, query: "?manual&short&seed=11&warp=30" }), {
-      audit,
-      sizes: SIZES,
-      broad: BROAD,
-      textOf,
-    }),
+    endless(await begin(opened, { init: COUNT, query: "?manual&short&seed=11&warp=30" }), textOf),
 
   async log(opened) {
     const past = {
@@ -1028,11 +1128,8 @@ const scenes: Scenes<Opened> = {
     };
     await page.evaluate(() => dispatchEvent(new Event("blur")));
     await paused("別の窓へ移る");
-    await page.evaluate(() => {
-      Object.defineProperty(document, "hidden", { value: true, configurable: true });
-      document.dispatchEvent(new Event("visibilitychange"));
-      Reflect.deleteProperty(document, "hidden");
-    });
+    await t.setHidden(true);
+    await t.setHidden(false);
     await paused("タブを隠す");
     await page.evaluate(() => document.dispatchEvent(new Event("fullscreenchange")));
     await paused("全画面を抜ける");
@@ -1239,8 +1336,7 @@ const scenes: Scenes<Opened> = {
     await t.press("Escape");
     await t.choose("編成を変える");
     await t.arrive("2×2 タッグ");
-    await page.reload();
-    await t.until(() => window.orvelka);
+    await t.reload();
     await t.press("KeyZ");
     await t.choose("2×2 タッグ");
     await t.drive(90);
@@ -1380,6 +1476,7 @@ const scenes: Scenes<Opened> = {
         const { drive, match } = window.orvelka;
         window.blank = true;
         for (let i = 0; i < 400 && !match!.ended; i++) {
+          for (const { pipe } of match!.view.viewers) pipe.scale = i % 40 < 20 ? 1 : 0.7;
           drive(8);
           if (i % 10 === 9) await new Promise((r) => setTimeout(r));
         }
@@ -1540,8 +1637,8 @@ const scenes: Scenes<Opened> = {
     await t.until(() => window.orvelka.shell.menu.page === "title");
     await page.keyboard.press("KeyZ");
     await t.until(() => window.orvelka.shell.menu.page === "home");
-    await page.reload();
-    await t.until(() => window.orvelka?.shell.menu.page === "title");
+    await t.reload();
+    await t.until(() => window.orvelka.shell.menu.page === "title");
     await page.goBack();
     await page.waitForURL("about:blank", { timeout: 240000 });
     return "起動、押し続け、ブラウザの戻る(題名からは1回でページを出る)";
