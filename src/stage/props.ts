@@ -41,7 +41,7 @@ export function crib(b: StageBuilder, s: Extract<Solid, { t: "box" }>): void {
       { y: s.y1 - cap, w: s.hx * 2, d: s.hz * 2, c: 0.4 },
       { y: s.y1, w: s.hx * 2, d: s.hz * 2, c: 0.4 },
     ],
-    accent,
+    second,
   );
   for (const q of top.strips(top.pick([0, 1, 0]), [0, 0, 1], 5)) top.panel(q, 0.3, 0.12, 0.05);
   for (const d of [

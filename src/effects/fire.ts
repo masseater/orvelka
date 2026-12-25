@@ -3,7 +3,6 @@ import type { V } from "#/render/index.ts";
 import { groundAt, type Shot } from "#/sim/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { SHAFT } from "./beams.ts";
-import { GLOW } from "./glows.ts";
 import { ASH, SOOT, type Kit } from "./kit.ts";
 
 const FLAME: V = [0.78, 0.17, 0.012];
@@ -90,13 +89,12 @@ export function smoulder(kit: Kit, stage: Stage, s: Shot, k: number): void {
       fall: -0.004,
     });
   if (s.age === 1)
-    kit.marks.add(GLOW.scar, {
-      at: [s.x, groundAt(stage, s.x, s.z, s.y + 4) + 0.24, s.z],
+    kit.marks.scar({
+      at: [s.x, groundAt(stage, s.x, s.z, s.y + 4), s.z],
       size: r * 1.05,
       color: [0.03, 0.024, 0.022],
       alpha: 0.75,
       life: s.spec.life,
-      spin: 0,
     });
   kit.lamps.flash([s.x, s.y + 5, s.z], [1, 0.52, 0.2], 620 * k, 2);
 }
@@ -191,13 +189,12 @@ export function singe(
       fall: -0.005,
     });
   if (t === 6 && y - floor < 14)
-    kit.marks.add(GLOW.scar, {
-      at: [x, groundAt(stage, x, z, y) + 0.24, z],
+    kit.marks.scar({
+      at: [x, groundAt(stage, x, z, y), z],
       size: 6,
       color: [0.03, 0.024, 0.022],
       alpha: 0.6,
       life: 260,
-      spin: 0,
     });
   kit.lamps.flash([x, y + 2, z], [1, 0.52, 0.2], (700 + 160 * Math.sin(t * 0.9)) * k, 2);
 }

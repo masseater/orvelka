@@ -6,6 +6,7 @@ import type { Stage } from "#/tuning/index.ts";
 import { Beams } from "./beams.ts";
 import { Clouds } from "./clouds.ts";
 import { GLOW, Glows } from "./glows.ts";
+import { Imprints } from "./imprints.ts";
 import { Peek } from "./peek.ts";
 import { BOOK } from "./plume.ts";
 import { Shards } from "./shards.ts";
@@ -50,7 +51,7 @@ export class Kit {
   readonly peek = new Peek();
   readonly clouds: Clouds;
   readonly glows: Glows;
-  readonly marks: Glows;
+  readonly marks: Imprints;
   readonly beams: Beams;
   readonly trails: Trails;
   readonly arcs: Arcs;
@@ -63,11 +64,11 @@ export class Kit {
   private seed = 7;
   private beat = 0;
 
-  constructor(group: Group, look: StageLook, lamps: Lamps) {
+  constructor(group: Group, look: StageLook, lamps: Lamps, field: Stage) {
     this.lamps = lamps;
     this.air = new Air(look.sky);
     this.dust = lin(look.dust);
-    this.marks = new Glows(90, this.air, this.sides, 2);
+    this.marks = new Imprints(90, this.air, this.sides, field, 2);
     this.trails = new Trails(9000, this.air, this.sides, 4);
     this.clouds = new Clouds(760, this.air, this.peek, 5);
     this.glows = new Glows(900, this.air, this.sides, 6);
@@ -144,7 +145,7 @@ export class Kit {
   eye(alpha: number, eye: Vector3): void {
     this.clouds.write(alpha, eye);
     this.glows.write(alpha, eye);
-    this.marks.write(alpha, eye);
+    this.marks.write(alpha);
     this.shards.write(alpha);
     this.lamps.write(alpha);
   }
@@ -507,24 +508,22 @@ export class Kit {
       alpha: 0.72,
       life: 40 + R,
     });
-    this.marks.add(GLOW.disc, {
-      at: [x, floor + 0.35, z],
+    this.marks.ring({
+      at: [x, floor, z],
       size: R * 0.8,
       grow: 0.42 * R,
       color: [1.5, 1.35, 1.1],
       alpha: 0.4,
       life: 10,
-      spin: 0,
       hold: 0.2,
     });
     if (o.scar ?? true)
-      this.marks.add(GLOW.scar, {
-        at: [x, floor + 0.24, z],
+      this.marks.scar({
+        at: [x, floor, z],
         size: R * 1.05,
         color: [0.03, 0.024, 0.022],
         alpha: 0.85,
         life: 620,
-        spin: 0,
       });
   }
 }
