@@ -39,6 +39,7 @@ import {
   f2,
   f3,
   f4,
+  sunward,
   type F1,
   type F2,
   type F3,
@@ -95,7 +96,8 @@ export function skyDome(
   const blown = uniform(new Vector2(1, 0));
   const h = d.y;
   const near = f1(clamp(dot(d, s), 0, 1));
-  const deep = mix(rgb(look.haze), rgb(look.mid), smoothstep(0.0, 0.22, h));
+  const low = mix(rgb(look.lee ?? look.haze), rgb(look.haze), sunward(f1(dot(d, s))));
+  const deep = mix(low, rgb(look.mid), smoothstep(0.0, 0.22, h));
   const bare = f3(mix(deep, rgb(look.zenith), smoothstep(0.16, 0.85, h)));
   const { sky, open } =
     sheet && look.clouds

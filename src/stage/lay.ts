@@ -47,6 +47,7 @@ export interface Field {
   shape: F4;
   lie: F4;
   shore: F1;
+  ripples(wet: F1, gust: F1): F2;
 }
 export interface Lay {
   color: F3;
@@ -55,7 +56,10 @@ export interface Lay {
   lean?: F2;
   mirror?: F1;
   sway?: F1;
+  ripple?: F2;
 }
+
+export const SPARKLE = 3;
 
 export const tint = (hex: number): F3 => f3(vec3(...lin(hex)));
 export const bell = (d: unknown, wide: number): F1 =>

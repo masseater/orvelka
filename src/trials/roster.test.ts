@@ -395,7 +395,9 @@ describe("チャージショットで打ち切る", () => {
     const rule = { ...SYSTEM.charge.cuts, ...MACHINES[m]!.actions.chargeShot.cuts };
     for (const key of ["main", "sub", "spShot", "spMelee", "melee.n"]) {
       const banned =
-        rule[key as MoveKey] === "never" || rule[key.split(".")[0] as MoveKey] === "never";
+        rule[key as MoveKey] === "never" ||
+        rule[key.split(".")[0] as MoveKey] === "never" ||
+        own(m).find((q) => q.key === key)!.def.noDash === true;
       expect(cut(m, key, 3), key).toBe(!banned);
     }
   });

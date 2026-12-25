@@ -153,22 +153,30 @@ export function windpump(s: Pillar): Block[] {
   );
 }
 
-const EAVES = 0.58;
+const SHED = { eaves: 0.91, bays: 4, plinth: 0.13, rail: 0.56, spill: 1.9 };
 
 export function salthouse(s: Boxy): Block[] {
   seeded(s);
   const { hx, hz } = s;
-  const [ridge, eaves] = [s.y1, s.y1 * EAVES];
+  const { bays } = SHED;
+  const [ridge, eaves] = [s.y1, s.y1 * SHED.eaves];
+  const [plinth, rail] = [eaves * SHED.plinth, eaves * SHED.rail];
   const roofAt = (z: number): number => ridge - (Math.abs(z) / hz) * (ridge - eaves);
-  const planks = (from: number, to: number, top: (u: number) => number, gap = 0): Poly => {
+  const planks = (
+    from: number,
+    to: number,
+    low: number,
+    top: (u: number) => number,
+    worn = 0.12,
+  ): Poly => {
     const n = Math.max(2, Math.round((to - from) / 0.95));
     const w = (to - from) / n;
     return merge(
       ...Array.from({ length: n }, (_, i) => {
         const u = from + (i + 0.5) * w;
         const [foot, high] = [
-          rnd() < 0.14 ? span(0.3, 1.6) : gap - 0.4,
-          top(u) - (rnd() < 0.12 ? span(0.4, 1.8) : 0.05),
+          low + (rnd() < worn ? span(0.3, 1.6) : -0.2),
+          top(u) - (rnd() < worn ? span(0.4, 1.8) : 0.05),
         ];
         return box(
           w * span(0.86, 0.95),
@@ -181,22 +189,51 @@ export function salthouse(s: Boxy): Block[] {
       }),
     );
   };
+  const beam = (a: number, b: number, y: number, out = 0.16): Poly =>
+    box(b - a, 0.3, 0.24, YARD.weathered).move((a + b) / 2, y, out);
+  const shore = (u: number): Poly =>
+    merge(
+      bar([u, rail, 0.2], [u, -0.4, SHED.spill], 0.2, YARD.weathered),
+      bar([u, rail * 0.42, 0.1], [u, rail * 0.42, SHED.spill * 0.55], 0.11, YARD.timber),
+    );
+  const louvre = (a: number, b: number): Poly =>
+    merge(
+      ...[0, 1, 2].map((k) =>
+        box(b - a - 0.5, 0.5, 0.08, YARD.weathered)
+          .turn(0.7, 0, 0)
+          .move((a + b) / 2, eaves - 0.55 - k * 0.5, 0.06),
+      ),
+    );
   const parts: Draft[] = [];
-  const bays = 4;
   for (const e of [1, -1]) {
     for (let i = 0; i < bays; i++) {
       const [a, b] = [-hx + (i * 2 * hx) / bays, -hx + ((i + 1) * 2 * hx) / bays];
       const open = e > 0 && i === 1;
-      const wall = open ? planks(a, b, () => eaves, eaves * 0.72) : planks(a, b, () => eaves);
-      const rails = [0.3, 0.72]
-        .filter((t) => !open || t > 0.7)
-        .map((t) => box(b - a, 0.22, 0.16, YARD.weathered).move((a + b) / 2, eaves * t, 0.16));
+      const vented = !open && (i + (e > 0 ? 0 : 1)) % 2 === 1;
+      const lintel = eaves * 0.72;
+      const head = vented ? eaves - 1.75 : eaves;
+      const wall = merge(
+        planks(a, b, open ? lintel : rail, () => head),
+        ...(open ? [] : [planks(a, b, plinth, () => rail).move(0, 0, 0.12)]),
+        ...(vented ? [louvre(a, b)] : []),
+      );
+      const rails = [
+        ...(open ? [beam(a, b, lintel)] : [beam(a, b, rail, 0.26)]),
+        beam(a, b, head - 0.1),
+        ...(open
+          ? []
+          : [box(b - a, plinth + 0.7, 0.5, mark).move((a + b) / 2, plinth / 2 - 0.35, 0.1)]),
+      ];
       const door = open
-        ? [planks(b - 0.4, b + (b - a) * 0.7, () => eaves * 0.74).move(0, 0, 0.42)]
+        ? [
+            planks(b - 0.4, b + (b - a) * 0.7, 0.2, () => lintel + 0.2, 0).move(0, 0, 0.5),
+            beam(b - 0.4, b + (b - a) * 0.7, lintel * 0.2, 0.62),
+            beam(b - 0.4, b + (b - a) * 0.7, lintel * 0.8, 0.62),
+          ]
         : [];
       parts.push({
         parts: whole(
-          merge(wall, ...rails, ...door)
+          merge(wall, ...rails, ...door, ...(open ? [] : [shore(b - 0.1)]))
             .move(0, 0, hz - 0.2)
             .turn(0, e > 0 ? 0 : Math.PI, 0),
         ),
@@ -205,35 +242,40 @@ export function salthouse(s: Boxy): Block[] {
     for (const half of [-1, 1]) {
       const [a, b] = half < 0 ? [-hz, 0] : [0, hz];
       const gable = merge(
-        planks(a, b, roofAt),
-        box(b - a, 0.22, 0.16, YARD.weathered).move((a + b) / 2, eaves, 0.16),
-        ...(half > 0 && e > 0 ? [flat("SALT", 2, mark).move(hz * 0.02, eaves * 0.74, 0.3)] : []),
+        planks(a, b, rail, roofAt),
+        planks(a, b, plinth, () => rail).move(0, 0, 0.12),
+        beam(a, b, rail, 0.26),
+        box(b - a, plinth + 0.7, 0.5, mark).move((a + b) / 2, plinth / 2 - 0.35, 0.1),
+        ...(half > 0 && e > 0
+          ? [flat("SALT", 3, mark).move(0, (rail + eaves) / 2 + 0.2, 0.22)]
+          : []),
       );
       parts.push({
         yaw: Math.PI / 2,
         parts: whole(gable.move(0, 0, hx - 0.15).turn(0, e * (Math.PI / 2), 0)),
       });
     }
-    const [slope, long] = [Math.atan2(ridge - eaves, hz), Math.hypot(ridge - eaves, hz) + 1];
-    for (let i = 0; i < bays; i++) {
-      const w = (2 * hx + 1.2) / bays;
-      const lost = rnd() < 0.2 ? span(0.5, 0.7) : 1;
-      const tin = twofold(
-        fluted(w - 0.05, long * lost, 0.9, 0.07, rnd() < 0.3 ? YARD.tin : main),
-      ).turn(-Math.PI / 2 + slope, 0, 0);
-      const drop = (long * (1 - lost)) / 2;
-      const middle: V3 = [
-        -hx - 0.6 + (i + 0.5) * w,
-        (ridge + eaves) / 2 - 0.1 + Math.sin(slope) * (drop - 0.4),
-        hz / 2 + 0.4 - Math.cos(slope) * drop,
-      ];
-      const purlin = [0.2, 0.5, 0.8].map((t) =>
-        box(w, 0.2, 0.2, YARD.weathered).move(middle[0], ridge - (ridge - eaves) * t - 0.3, hz * t),
-      );
-      parts.push({
-        parts: whole(merge(tin.move(...middle), ...purlin).turn(0, e > 0 ? 0 : Math.PI, 0)),
-      });
-    }
+  }
+  const [slope, long] = [Math.atan2(ridge - eaves, hz), Math.hypot(ridge - eaves, hz) + 1];
+  const w = (2 * hx + 1.2) / bays;
+  const torn = Math.floor(rnd() * bays * 2);
+  for (let i = 0; i < bays * 2; i++) {
+    const lost = i === torn ? span(0.55, 0.7) : 1;
+    const tin = twofold(
+      fluted(w - 0.05, long * lost, 0.9, 0.07, rnd() < 0.3 ? YARD.tin : main),
+    ).turn(-Math.PI / 2 + slope, 0, 0);
+    const drop = (long * (1 - lost)) / 2;
+    const middle: V3 = [
+      -hx - 0.6 + ((i % bays) + 0.5) * w,
+      (ridge + eaves) / 2 - 0.1 + Math.sin(slope) * (drop - 0.4),
+      hz / 2 + 0.4 - Math.cos(slope) * drop,
+    ];
+    const purlin = [0.12, 0.4, 0.68, 0.96].map((t) =>
+      box(w, 0.24, 0.24, YARD.weathered).move(middle[0], ridge - (ridge - eaves) * t - 0.3, hz * t),
+    );
+    parts.push({
+      parts: whole(merge(tin.move(...middle), ...purlin).turn(0, i < bays ? 0 : Math.PI, 0)),
+    });
   }
   const posts = [-1, -0.5, 0, 0.5, 1].flatMap((u) =>
     [1, -1].map((e) =>
@@ -314,19 +356,20 @@ export function scaffold(s: Boxy): Block[] {
       }
       for (let i = first + side; i <= last; i++)
         list.push(bar([x(i), y1 - 0.12, -deepness], [x(i), y1 - 0.12, deepness], 0.1, steel));
-      const boards = k === nh - 1 ? 5 : 3;
+      const summit = k === nh - 1;
+      const [boards, brim] = summit ? [5, 0.4] : [3, 0];
       for (let q = 0; q < boards; q++) {
-        const w = (deepness * 2) / boards;
+        const w = ((deepness + brim) * 2) / boards;
         if (k < nh - 1 && rnd() < 0.3) continue;
         list.push(
           box(
-            x(last) - x(first) + span(-0.4, 0.5),
+            x(last) - x(first) + (summit ? span(0.6, 1) : span(-0.4, 0.5)),
             0.14,
-            w * 0.9,
+            w * (summit ? 0.96 : 0.9),
             q % 2 ? YARD.timber : YARD.weathered,
           )
             .turn(0, span(-0.01, 0.01), 0)
-            .move((x(first) + x(last)) / 2, y1 - 0.07, -deepness + (q + 0.5) * w),
+            .move((x(first) + x(last)) / 2, y1 - 0.07, -deepness - brim + (q + 0.5) * w),
         );
       }
       out.push({
@@ -335,6 +378,25 @@ export function scaffold(s: Boxy): Block[] {
       });
     }
   return numbered(out, (i) => i % 2);
+}
+
+function catwalk(r: number, top: number): Poly[] {
+  const ring = (wide: number, y: number): V3[] =>
+    Array.from({ length: 12 }, (_, i): V3 => {
+      const u = ((i + 0.5) / 12) * Math.PI * 2;
+      return [Math.cos(u) * wide, y, Math.sin(u) * wide];
+    });
+  const [edge, rail] = [ring(r, top), ring(r * 0.96, top + 0.9)];
+  return [
+    loft([ring(r, top - 0.3), edge], YARD.weathered),
+    ...CORNERS.map(([x, z]) =>
+      bar([x * 1.5, 3.6, z * 0.4], [x * 1.7, top - 0.2, z * 1.7], 0.1, frame),
+    ),
+    ...edge.flatMap((foot, i) => [
+      ...(i % 3 ? [] : [bar(foot, rail[i]!, 0.06, steel)]),
+      bar(rail[i]!, rail[(i + 1) % 12]!, 0.05, steel),
+    ]),
+  ];
 }
 
 export function floodlight(s: Pillar): Block[] {
@@ -409,7 +471,7 @@ export function floodlight(s: Pillar): Block[] {
     ...[-0.2, 1.75, 3.6].map((y) => bar([-3.6, y, 0], [3.6, y, 0], 0.13, frame)),
     ...[-3.6, -1.2, 1.2, 3.6].map((x) => bar([x, 0, 0], [x, 3.7, 0], 0.13, frame)),
     ...lamps,
-    bar([0, 0, -0.8], [0, 5.6, -0.8], 0.08, steel),
+    ...catwalk(s.r, tall - from),
   );
   const foot = loft(
     [

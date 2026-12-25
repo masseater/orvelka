@@ -1,4 +1,4 @@
-import { beam, burst, finish, loft, reveal, snipe, wide } from "#/camera/cue-kit.ts";
+import { beam, burst, loft, reveal, snipe, wide } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const sextant: MachineCues = {
@@ -11,8 +11,5 @@ export const sextant: MachineCues = {
     cs: beam({ orbit: 15 }),
     super: reveal({ dolly: 1.22 }),
   },
-  bouts: {
-    f: { last: finish({ orbit: 48, dolly: 0.8, fov: -6 }) },
-    b: { last: loft() },
-  },
+  bouts: { b: { last: loft() } },
 };

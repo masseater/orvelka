@@ -30,6 +30,7 @@ import {
   varying,
   vec2,
   vec3,
+  vec4,
 } from "three/tsl";
 import { NodeMaterial, Vector3, Vector4, type Node } from "three/webgpu";
 import {
@@ -48,6 +49,8 @@ import {
   type F4,
   type V,
 } from "#/render/index.ts";
+import { bone, boneness } from "./bone.ts";
+import { crystal, latticed, paintOf } from "./crystal.ts";
 import type { Daylight } from "./daylight.ts";
 import { KEEPS, PARTING } from "./glass.ts";
 import type { Poses } from "./poses.ts";
@@ -209,34 +212,6 @@ export function castMaterial(poses: Poses, loose: boolean): NodeMaterial {
   return m;
 }
 
-const DEPTHS = { clear: vec3(0.5, 0.74, 0.76), tinged: vec3(0.88, 0.74, 0.6) };
-
-function crystal(
-  base: F3,
-  normal: F3,
-  grooves: F1,
-  veils: F1,
-  edge: F1,
-  day: Daylight,
-): { color: F3; normal: F3; glow: F3 } {
-  const ridged = grooves.sub(0.5);
-  const side = normalize(vec3(normal.z, 0, normal.x.negate().add(1e-4)));
-  const lean = f3(normalize(normal.add(side.mul(ridged).mul(0.55))));
-  const veil = smoothstep(0.42, 0.62, veils);
-  const depth = mix(DEPTHS.clear, DEPTHS.tinged, smoothstep(0.05, 0.2, base.x.sub(base.z)));
-  const inner = f3(
-    mix(base.mul(depth), base, veil.mul(0.5).add(ridged.mul(0.8)).add(edge.mul(0.7)).add(0.3)),
-  );
-  const through = smoothstep(0.5, -0.7, dot(lean, day.way));
-  return {
-    color: inner,
-    normal: lean,
-    glow: f3(
-      inner.mul(through.mul(veil.mul(0.2).add(edge.mul(0.5)).add(0.26)).add(edge.mul(0.12))),
-    ),
-  };
-}
-
 function propSurface(
   dust: V,
   shade: V,
@@ -244,9 +219,15 @@ function propSurface(
   moving?: { poses: Poses; flash: F1 },
 ): NodeMaterial {
   const m = new Sewn(moving?.poses);
-  const base = attribute("aColor", "vec3") as unknown as F3;
-  const surf = attribute("aSurf", "vec4") as unknown as F4;
+  const paint = attribute("aColor", "vec3") as unknown as F3;
+  const seat = attribute("aSurf", "vec4") as unknown as F4;
   const wear = attribute("aWear", "vec4") as unknown as F4;
+  const bony = boneness(f1(wear.w));
+  const icy = latticed(f1(wear.w));
+  const base = moving ? f3(mix(paint, paintOf(paint), icy)) : paint;
+  const plain = f1(bony.add(icy).oneMinus());
+  const surf = f4(mix(vec4(0.86, 0, 0, 0.5), seat, plain));
+  const rust = f1(wear.z.mul(plain));
   const [p, faces] = moving
     ? [f3(varying(positionGeometry)), f3(varying(normalGeometry))]
     : [f3(positionWorld), f3(normalWorldGeometry)];
@@ -288,8 +269,8 @@ function propSurface(
     .add(near.x.mul(0.4))
     .add(wear.x.mul(0.06))
     .add(run.sub(0.5).mul(up.oneMinus()).mul(0.22))
-    .sub(wear.z.oneMinus().mul(0.12));
-  const rusts = step(0.01, wear.z);
+    .sub(rust.oneMinus().mul(0.12));
+  const rusts = step(0.01, rust);
   const bare = smoothstep(0.55, 0.585, eaten).mul(rusts);
   const pale = smoothstep(0.5, 0.55, eaten).mul(bare.oneMinus()).mul(rusts);
   c = f3(
@@ -312,31 +293,47 @@ function propSurface(
     0.9,
   );
   c = f3(mix(vec3(dot(c, vec3(...LUMA))), c, 0.88));
-  const body = f3(mix(c, vec3(...dust), settle.mul(0.94).add(0.06)));
-  const rims = f1(wear.x.mul(smoothstep(0.32, 0.12, length(lie.gx).add(length(lie.gy)))));
-  const ice = crystal(
+  const old = bone({
     base,
+    seat,
+    wear,
+    body: f3(mix(c, vec3(...dust), settle.mul(0.94).add(0.06))),
     normal,
-    f1(abs(fract(run.mul(6)).sub(0.5)).mul(2)),
-    f1(near.z),
-    rims,
-    day,
-  );
-  const clear = f1(wear.w.mul(settle.mul(0.8).oneMinus()));
-  const glow = f3(
-    base
-      .mul(clamp(surf.z, 0, 1).mul(2))
-      .add(body.mul(vec3(...shade)).mul(0.12))
-      .add(ice.glow.mul(clear)),
-  );
+    faces,
+    lie,
+    sun: day.way,
+    dust,
+  });
+  const body = old.color;
+  const matte = {
+    color: body,
+    normal: old.normal,
+    rough: f1(mix(clamp(surf.x.add(settle.mul(0.4)), 0.35, 1), old.rough, bony)),
+    glow: f3(base.mul(clamp(surf.z, 0, 1).mul(2)).add(body.mul(vec3(...shade)).mul(0.12))),
+  };
+  const iced = ({ poses, flash }: { poses: Poses; flash: F1 }): typeof matte => {
+    const ice = crystal({
+      stance: paint,
+      seat,
+      wear,
+      normal,
+      etched: f1(near.w),
+      day,
+      swing: (...ways) => poses.swing(...ways),
+    });
+    const clear = f1(icy.mul(settle.mul(0.8).oneMinus()));
+    return {
+      color: f3(mix(body, ice.color, clear)),
+      normal: old.normal,
+      rough: f1(mix(matte.rough, ice.rough, clear)),
+      glow: f3(matte.glow.add(ice.glow.mul(clear)).add(body.add(0.1).mul(flash))),
+    };
+  };
   return worn(
     m,
     day.on({
-      color: f3(mix(body, ice.color, clear)),
-      normal: f3(mix(normal, ice.normal, clear)),
-      rough: f1(mix(clamp(surf.x.add(settle.mul(0.4)), 0.35, 1), surf.x, clear)),
+      ...(moving ? iced(moving) : matte),
       metal: f1(surf.y.mul(float(1).sub(settle)).mul(0.7)),
-      glow: moving ? f3(glow.add(body.add(0.1).mul(moving.flash))) : glow,
     }),
     normal,
   );

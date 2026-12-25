@@ -49,7 +49,7 @@ import {
 
 export type Soil = "crust" | "slab" | "silt";
 
-const SIZE = 2048;
+export const SIZE = 2048;
 const CALM = 1024;
 export const TILE: Record<Soil, number> = { crust: 512, slab: 504, silt: 512 };
 

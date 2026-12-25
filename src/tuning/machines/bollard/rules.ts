@@ -124,7 +124,7 @@ export default rules({
   spMelee: wall({
     start: 12,
     total: 32,
-    ammo: { max: 1, reload: 960 },
+    ammo: { max: 1, reload: 720 },
     hp: 200,
     life: 420,
     cling: "owner",

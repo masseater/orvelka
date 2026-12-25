@@ -1,17 +1,20 @@
 import { chain, circle, launch, strings, through, thrust } from "#/tuning/language/index.ts";
 
 export default strings({
+  heft: 0.9,
   n: chain({
     hold: 11.5,
     stages: [
+      { start: 12, dmg: 50 },
       {
         way: "back",
-        start: 13,
+        start: 23,
+        via: [[-12, 14, 17, 2]],
         spot: [0, 8, 1],
         exit: [0, 41, 17],
         by: 17,
-        total: 46,
-        dmg: 88,
+        total: 52,
+        dmg: 98,
         reach: 15.5,
       },
     ],
@@ -35,15 +38,19 @@ export default strings({
     stretch: 62,
     bend: 4,
     stages: [
+      { start: 13, dmg: 48, reach: 15.5, arc: 115 },
       {
         way: "around",
-        start: 14,
-        via: [[-6, 24, 20, 1]],
-        spot: [58, 8, 1],
+        start: 23,
+        via: [
+          [-12, 36, 22, 7],
+          [-5, 50, 17, 6],
+        ],
+        spot: [66, 8, 2],
         exit: [148, 35, 11],
         by: 16,
-        total: 46,
-        dmg: 84,
+        total: 52,
+        dmg: 96,
         reach: 15.5,
         arc: 115,
       },
@@ -70,10 +77,13 @@ export default strings({
       {
         way: "through",
         start: 16,
-        spot: [0, 8, 0],
-        exit: [0, -42, 4.5],
-        by: 14,
-        dmg: 78,
+        via: [[-8, 0, 38, 10]],
+        spot: [0, 8, 2],
+        exit: [0, -46, 4.5],
+        by: 15,
+        total: 44,
+        dmg: 84,
+        freeze: 8,
         reach: 15.5,
       },
     ],

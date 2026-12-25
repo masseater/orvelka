@@ -27,6 +27,7 @@ import {
   Insert,
   Marks,
   createPipeline,
+  hidden,
   type Pen,
   type Quality,
   type ViewPipeline,
@@ -161,7 +162,12 @@ export class BattleView {
       return { slot, mesh, k };
     });
     this.effects = new Effects(this.arena, LOOKS[world.stage.id]!, this.actors);
+    const { asides } = this.arena.mirror;
+    asides.push(...this.spots.map((s) => hidden(s.mesh)));
+    for (const { rig } of this.actors) asides.push(() => rig.whole());
+    this.helpers.each(({ rig }) => asides.push(() => rig.whole()));
     this.verge = new Verge(world.stage, this.effects.kit.air);
+    asides.push(hidden(this.verge.margin));
     this.arena.scene.add(this.verge.group);
     this.viewers = slots.map(({ slot, target }) => {
       const follow = new Follow();
@@ -173,7 +179,7 @@ export class BattleView {
         follow,
         marks,
         insert,
-        pipe: createPipeline(renderer, this.arena.scene, follow.camera, quality, marks, insert),
+        pipe: createPipeline(renderer, this.arena, follow.camera, quality, marks, insert),
         hurt: 0,
         held: 0,
         into: new Matrix4(),
@@ -463,14 +469,7 @@ export class BattleView {
     const turn = ++this.graded;
     const fresh = this.viewers.map((v) =>
       Object.assign(
-        createPipeline(
-          this.renderer,
-          this.arena.scene,
-          v.follow.camera,
-          quality,
-          v.marks,
-          v.insert,
-        ),
+        createPipeline(this.renderer, this.arena, v.follow.camera, quality, v.marks, v.insert),
         { scale: v.pipe.scale },
       ),
     );

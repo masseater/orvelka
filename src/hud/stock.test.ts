@@ -83,6 +83,7 @@ describe.each(MACHINES.map((m, i) => [m.name, i] as const))("%s の武装欄", (
       const script = ready(f, c);
       f.ammo = actionsOf(m).map((q) => q?.ammo?.max ?? 0);
       r.play([script], l.act.start + 20);
+      f.mode = 0;
       const now = stockOf(r.w, f).find((q) => q.line.key === l.key)!;
       expect(now.load!.count, l.act.id).toBeLessThan(l.act.ammo!.max);
       expect(now.load!.part, l.act.id).toBeLessThan(1);

@@ -31,6 +31,16 @@ export class Peek {
     this.veiled[slot + 1] = k;
   }
 
+  whole(): () => void {
+    const [open, veiled] = [this.open.value, [...this.veiled]];
+    this.open.value = 0;
+    this.veiled.fill(0);
+    return () => {
+      this.open.value = open;
+      veiled.forEach((k, i) => (this.veiled[i] = k));
+    };
+  }
+
   kept(member: F1): F1 {
     return f1(power(float(1).sub(this.veils.element(int(member))), 2));
   }

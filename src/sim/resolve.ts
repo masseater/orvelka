@@ -1,9 +1,10 @@
+import { wrap } from "#/math.ts";
 import { rebound } from "#/sim/action/index.ts";
 import { applyHit, braced, suffer, type Hit } from "#/sim/hit/index.ts";
 import { bearing, goalAt, inbound, launch } from "#/sim/shots/index.ts";
 import { SYSTEM, type ActionDef, type MoveKey } from "#/tuning/index.ts";
 import { moveKey } from "./cancel.ts";
-import { endAction, setState, usesSuper } from "./condition.ts";
+import { alive, endAction, setState, usesSuper } from "./condition.ts";
 import { regainAmmo } from "./magazine.ts";
 import { ST, emit, meleeOf, spec, stageOf, type Fighter, type World } from "./state.ts";
 
@@ -37,8 +38,10 @@ function splitWave(w: World, h: Hit): void {
   const wave = v.action?.barrier?.split;
   if (!wave || v.rounds >= SYSTEM.shot.split.most) return;
   v.rounds++;
-  for (const side of [-1, 1])
-    launch(
+  const other = w.fighters.find((o) => o.team !== v.team && o.slot !== v.moveTarget && alive(o));
+  const to = other && (wrap(bearing(v, other) - v.yaw) < 0 ? -1 : 1);
+  for (const side of [-1, 1]) {
+    const half = launch(
       w,
       v,
       wave,
@@ -50,6 +53,8 @@ function splitWave(w: World, h: Hit): void {
       1,
       goalAt(-1, undefined, false),
     );
+    if (side === to) Object.assign(half, { target: other!.slot, tracking: 1 });
+  }
 }
 
 function fired(a: Fighter): string | undefined {

@@ -69,7 +69,7 @@ export function pour(kit: Kit, stage: Stage, s: Beam, from: V, dir: V): void {
       size: kit.r(5.6, 3.4),
       grow: 0.17,
       life: kit.r(50, 36),
-      tint: kit.dust,
+      tint: kit.soil([x, g, z]),
       alpha: 0.5 * power,
       drag: 0.92,
       from: 6,
@@ -79,7 +79,7 @@ export function pour(kit: Kit, stage: Stage, s: Beam, from: V, dir: V): void {
     });
     if (i === 0)
       kit.debris([x, g + 0.5, z], 1, 1, g, {
-        paint: kit.dust,
+        clod: 1,
         size: 0.5,
         way: [side[0] * edge, 0.8, side[2] * edge],
       });

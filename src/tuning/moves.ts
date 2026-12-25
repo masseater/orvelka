@@ -420,6 +420,7 @@ export interface MachineSpec {
   dashes: number;
   lock: number;
   crawler: boolean;
+  treads: boolean;
   legs: Legs;
   morph?: Morph;
   skip?: Skip;

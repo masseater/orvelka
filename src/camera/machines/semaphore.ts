@@ -15,8 +15,7 @@ export const semaphore: MachineCues = {
     again: wide({ dolly: 1.2 }),
   },
   bouts: {
-    f: { last: finish({ orbit: 50, dolly: 0.74, fov: -5 }) },
-    s: { last: finish({ dolly: 0.84, fov: 0 }) },
+    n: { last: finish({ orbit: 40, dolly: 1.04, rise: -10, fov: 4 }) },
     b: { last: loft() },
   },
 };

@@ -31,6 +31,7 @@ import {
   type MoveKey,
   type Weapon,
 } from "./moves.ts";
+import { SYSTEM } from "./rules.ts";
 
 export const MACHINES: readonly MachineSpec[] = [
   halyard,
@@ -293,8 +294,14 @@ export const stays = (
   if (!midway(d, stage)) return false;
   return to === from || (d.stages.length > 1 && (to === "n" || (from === "d" && to === "f")));
 };
+const fells = (d: MeleeDef | undefined, stage: number): boolean =>
+  d !== undefined &&
+  stage + 1 === d.stages.length &&
+  d.stages[stage]!.down >= SYSTEM.damage.downLimit;
+
 export function turnsOf(machine: number, mode: number, key: string, stage: number): MeleeKey[] {
   const d = MELEES[machine]!.get(tip(key));
+  if (fells(d, stage)) return [];
   const own = <T extends { mode?: number }>({ mode: only }: T): boolean =>
     only === undefined || only === mode;
   const taken = forksOf(machine, key).filter(

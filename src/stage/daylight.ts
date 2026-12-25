@@ -62,7 +62,7 @@ export class Daylight {
   private readonly flashes: readonly Flash[];
   private readonly shade: V;
   readonly way: F3;
-  private readonly rays: F3;
+  readonly rays: F3;
   private readonly above: F3;
   private readonly below: F3;
   private readonly deepest: number;
@@ -85,6 +85,10 @@ export class Daylight {
     this.above = scaled(lin(look.mid), look.ambient / Math.PI);
     this.below = scaled(lin(look.ground), look.ambient / Math.PI);
     this.deepest = sky.mipmaps.length - 1;
+  }
+
+  beyond(way: F3, rough: F1): F3 {
+    return f3(this.seen(way, rough).mul(this.power));
   }
 
   private seen(way: F3, rough: F1): F3 {

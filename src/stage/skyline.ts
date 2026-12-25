@@ -1,10 +1,10 @@
 import { MAT, REEF, hull, lathe, loft, merge, rod, slab, type Poly } from "#/mech/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import type { V2, V3 } from "#/vec.ts";
-import { vertebra } from "./carcass.ts";
+import { vertebra, type Fate } from "./carcass.ts";
 import { rib } from "./growth.ts";
 import { hulk, section, shed } from "./hulk.ts";
-import { roll } from "./plan.ts";
+import { curved, roll } from "./plan.ts";
 import { accent, frame, main, mark, second, span, trim } from "./props.ts";
 import type { StageBuilder } from "./stage-builder.ts";
 
@@ -331,15 +331,74 @@ function scarp({ from, to, far, tall, seed }: Scarp): Poly {
   return p;
 }
 
+const BACKBONE = {
+  way: [
+    [-262, -592],
+    [-150, -566],
+    [-20, -598],
+    [96, -628],
+    [206, -590],
+    [270, -540],
+  ] as readonly V2[],
+  head: { hx: 15, hz: 14, h: 32 },
+  tail: 0.36,
+  slack: 5,
+};
+const FATES: readonly (Fate | null)[] = [
+  { spine: 1, wings: [1, 1], lean: [0.05, 0.04, 0.06] },
+  { spine: 1, wings: [1, 0.4], lean: [-0.03, -0.09, 0.12] },
+  { spine: 0.5, wings: [1, 1], lean: [0.1, 0.12, -0.1] },
+  { spine: 1, wings: [0.3, 1], lean: [-0.08, -0.05, 0.2] },
+  null,
+  { spine: 0.2, wings: [0.5, 0], lean: [0.3, 0.7, 0.5] },
+  { spine: 1, wings: [1, 1], lean: [0.04, 0.02, -0.14] },
+  { spine: 1, wings: [0, 1], lean: [-0.06, 0.16, -0.22] },
+  { toppled: true, spine: 0, wings: [0.4, 1], lean: [0.22, 0.4, 0.1] },
+  { spine: 0.8, wings: [1, 0.5], lean: [0.08, -0.1, 0.05] },
+  { spine: 0.35, wings: [0, 0], lean: [-0.1, 0.2, 0.16] },
+  { spine: 0.8, wings: [0.4, 0], lean: [0.06, -0.12, -0.3] },
+  { spine: 0, wings: [0, 0], lean: [0.16, 0.24, 0.1] },
+  { spine: 0.3, wings: [0, 0], lean: [-0.12, -0.3, 0.2] },
+];
+
+function backbone(b: StageBuilder, stage: Stage): void {
+  const { head, tail, slack } = BACKBONE;
+  const way = curved(BACKBONE.way);
+  const spot = (far: number): { at: V2; yaw: number } => {
+    let left = far;
+    for (let i = 1; i < way.length; i++) {
+      const [[x, z], [u, w]] = [way[i - 1]!, way[i]!];
+      const long = Math.hypot(u - x, w - z);
+      if (left <= long || i === way.length - 1) {
+        const t = left / long;
+        return { at: [x + (u - x) * t, z + (w - z) * t], yaw: Math.atan2(u - x, w - z) };
+      }
+      left -= long;
+    }
+    return { at: way[0]!, yaw: 0 };
+  };
+  let far = 0;
+  FATES.forEach((fate, i) => {
+    const k = 1 - (1 - tail) * (i / (FATES.length - 1)) ** 0.9;
+    const [hx, hz, h] = [head.hx * k, head.hz * k, head.h * k];
+    far += hz;
+    if (fate) {
+      const { at, yaw } = spot(far);
+      const aside = roll(i * 3.1, 0.5, 1, 77) * 5 * k;
+      const [x, z] = [at[0] + Math.cos(yaw) * aside, at[1] - Math.sin(yaw) * aside];
+      const buried = h * (0.14 + 0.3 * Math.abs(roll(i * 1.7, 4.5, 1, 78)));
+      vertebra(b, [x, rim(stage, x, z) - buried, z], yaw, hx, hz, h, { ...fate, afar: true });
+    }
+    far += hz + slack * (0.4 + Math.abs(roll(i * 2.3, 8.5, 1, 79)));
+  });
+}
+
 function escarpments(b: StageBuilder, stage: Stage): void {
   const far = stage.half;
   const k = far / 225;
   hulk(b, [-520 * k, -18, -250 * k], 0.5, 0.26, 21, MAT.heat);
   hulk(b, [120 * k, -16, 470 * k], 1.9, -0.3, 4, MAT.heat);
-  for (let i = 0; i < 6; i++) {
-    const [x, z] = [-150 + i * 52, -far - 110 - i * 9];
-    vertebra(b, [x, rim(stage, x, z) - 3, z], 1.4 + i * 0.05, 12, 12, 26);
-  }
+  backbone(b, stage);
   for (let i = 0; i < 11; i++) {
     const t = i / 10;
     for (const e of [-1, 1]) {

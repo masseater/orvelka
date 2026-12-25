@@ -33,10 +33,7 @@ export function stageTiming(f: Fighter): { at: number; link: number; past: numbe
   const past = at + (s.leave === undefined ? s.active : Math.round(s.leave * tempo));
   return {
     at,
-    link: Math.min(
-      past,
-      at + (onLastStage(f) ? s.active : Math.min(s.active, SYSTEM.melee.linkAfter)),
-    ),
+    link: onLastStage(f) ? past : Math.min(past, at + Math.min(s.active, SYSTEM.melee.linkAfter)),
     past,
     end: Math.round(s.total * tempo),
   };
@@ -44,6 +41,8 @@ export function stageTiming(f: Fighter): { at: number; link: number; past: numbe
 
 export const onLastStage = (f: Fighter): boolean =>
   !f.meleeKey || f.meleeStage === meleeOf(f)!.stages.length - 1;
+export const closes = (f: Fighter): boolean =>
+  onLastStage(f) || (f.foeFell > 0 && !meleeOf(f)!.auto);
 export const isHeavyStage = (f: Fighter): boolean =>
   untechable(stageOf(f)!.hit) || (f.meleeStage > 0 && onLastStage(f));
 
@@ -54,7 +53,7 @@ export function reached(f: Fighter, when: When): boolean {
     if (f.meleePhase !== 1) return false;
     const b = stageTiming(f);
     if (when === "hit") return f.hitsLanded > 0 && f.moveFrame >= b.link;
-    if (when === "last") return f.hitsLanded > 0 && onLastStage(f) && f.moveFrame >= b.past;
+    if (when === "last") return f.hitsLanded > 0 && closes(f) && f.moveFrame >= b.past;
     return f.moveFrame >= (when === "fire" ? b.at : when);
   }
   if (!f.action) return true;
