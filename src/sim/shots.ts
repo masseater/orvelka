@@ -4,6 +4,7 @@ import { hurtAssist, hurtShot, launches, type Hit, type Pose } from "./hit.ts";
 import { flung, limp } from "./rouse.ts";
 import { groundAt, segmentHit, surfaceAt } from "./stage.ts";
 import { ST, type Assist, type Fighter, type Shot, type World, alive, allyOf, burstOf, bySlot, emit, heartOf, nextId, serial, spec } from "./state.ts";
+import { erode } from "./walls.ts";
 
 const { drone: DRONE, mine: MINE, boomerang: BOOMERANG, skim: SKIM, pool: POOL, roll: WALL } = SYSTEM.shot;
 export const LASER_TICK = 3;
@@ -547,12 +548,15 @@ function obstacle(w: World, s: Shot, ax: number, ay: number, az: number, bx: num
   return best;
 }
 
+const wears = ({ spec: { dmg }, owner, source }: Shot): { harm: number; by: number; source: string } => ({ harm: dmg, by: owner, source });
+
 export const armourOf = (w: World, v: Fighter): Shot | undefined => w.shots.find((q) => q.on === v.slot && q.spec.kind === "wall" && q.team === v.team && !q.dead);
 
 function blast(w: World, s: Shot, hits: Hit[]): void {
   emit(w, "blast", null, s.spec.blast ?? 0, s.spec.look, s.owner, s);
   const r = s.spec.blast ?? 0;
   if (!r) return;
+  erode(w, s, s, r, wears(s));
   for (const v of w.fighters) {
     if (v.slot === s.owner || s.hitMask & (1 << v.slot)) continue;
     const cy = clamp(s.y, v.y + 1, v.y + SYSTEM.body.height);
@@ -619,6 +623,8 @@ function stepLaser(w: World, s: Shot, hits: Hit[], lures: readonly Shot[]): void
     s.after = far.long;
   }
   if (!tick) return;
+  erode(w, s, near, s.spec.radius, wears(s));
+  if (far) erode(w, near, far, s.spec.radius, wears(s));
   for (const v of w.fighters) {
     if (v.slot === s.owner) continue;
     const reach = s.spec.radius + BODY;
@@ -738,7 +744,9 @@ function wet(w: World, s: Shot): void {
 function roll(w: World, s: Shot, hits: Hit[]): void {
   const { radius, run = 0 } = s.spec;
   const [x, z] = [s.x + s.vx, s.z + s.vz];
-  if (s.age > s.spec.life || (run && segmentHit(w.stage, s.x, s.y + WALL.eye, s.z, x, s.y + WALL.eye, z) >= 0)) {
+  const blocked = run > 0 && segmentHit(w.stage, s.x, s.y + WALL.eye, s.z, x, s.y + WALL.eye, z) >= 0;
+  if (blocked) erode(w, { x: s.x, y: s.y + WALL.eye, z: s.z }, { x, y: s.y + WALL.eye, z }, 0, wears(s));
+  if (s.age > s.spec.life || blocked) {
     s.dead = 1;
     emit(w, "fizzle", null, 0, "wall", s.owner, s);
     return;
@@ -933,6 +941,7 @@ export function stepShots(w: World): Hit[] {
       s.x = s.px + s.vx * stopAt; s.y = s.py + s.vy * stopAt; s.z = s.pz + s.vz * stopAt;
       if (d.kind === "boomerang") {
         s.age = BOOMERANG.turn - 1;
+        if (!stop) erode(w, s, s, reachOf(s), wears(s));
         continue;
       }
       if (d.kind === "skim" && !stop && s.vy < 0 && s.hits < (d.hops ?? 0) && s.y - groundAt(w.stage, s.x, s.z, s.y + 1) < 0.5) {
@@ -947,6 +956,7 @@ export function stepShots(w: World): Hit[] {
       }
       s.dead = 1;
       if (stop) struck(w, s, stop, s);
+      else if (!d.blast) erode(w, s, s, reachOf(s), wears(s));
       if (stop?.dome || (stop?.wall?.on ?? -1) >= 0) {
         remain(w, s);
         continue;

@@ -20,7 +20,7 @@ const WAITS_FOR: Record<SimEvent["t"], "settled" | "input" | "nothing"> = {
   kill: "settled", spawn: "settled", over: "settled",
   jump: "input", land: "input", charge: "input", mode: "input", swing: "input", cancel: "input", wake: "input", empty: "input", call: "input", morph: "input", skip: "input", ukemi: "input", load: "input",
   shoot: "nothing", seek: "nothing", hit: "nothing", guard: "nothing", deflect: "nothing", blast: "nothing", wall: "nothing", step: "nothing", dash: "nothing", clash: "nothing", down: "nothing", forced: "nothing", burst: "nothing", burstEnd: "nothing", search: "nothing",
-  counter: "nothing", tow: "nothing", order: "nothing", cut: "nothing", super: "nothing", fizzle: "nothing", leave: "nothing", recall: "nothing",
+  counter: "nothing", tow: "nothing", order: "nothing", cut: "nothing", super: "nothing", fizzle: "nothing", leave: "nothing", recall: "nothing", chip: "nothing", crumble: "nothing",
 };
 
 interface Offset {

@@ -21,6 +21,11 @@ const heading = (yaw: number): [number, number] => [Math.sin(yaw), Math.cos(yaw)
 function bumps(stage: Stage, { x, z, yaw }: Spot): number {
   const [s, k] = heading(yaw);
   const floor = groundAt(stage, x, z, 200);
+  const poles = stage.solids.some((o) => {
+    const [u, v] = [(o.x - x) * s + (o.z - z) * k, (o.x - x) * k - (o.z - z) * s];
+    return o.t === "cyl" && u > AHEAD[0] - o.r && u < AHEAD[1] + o.r && Math.abs(v) < ASIDE + o.r;
+  });
+  if (poles) return Infinity;
   let worst = 0;
   for (let u = AHEAD[0]; u <= AHEAD[1]; u += CELL) {
     for (let v = -ASIDE; v <= ASIDE; v += CELL) {

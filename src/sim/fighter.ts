@@ -12,6 +12,7 @@ import { flail, floored, helpless, limp, limpOrLying, rouseIn } from "./rouse.ts
 import { bearing, drop, fire, goalOf, lockOn, relay } from "./shots.ts";
 import { groundAt } from "./stage.ts";
 import { ORDER, ST, UKEMI, type Fighter, type World, actionsOf, alive, allyOf, ammoSlot, burstOf, bySlot, emit, fixed, isFree, isReacting, meleeOf, noCmd, pickTarget, spec, stepLeft } from "./state.ts";
+import { cleave } from "./walls.ts";
 
 const M = SYSTEM.move;
 const B = SYSTEM.boost;
@@ -850,6 +851,7 @@ function updateMelee(w: World, f: Fighter, hits: Hit[]): void {
   for (const q of s.spawns ?? []) if (f.af === at + q.at) fire(w, f, q, d.id, 1, goalOf(w, f));
   if (s.reach > 0 && f.af >= at && f.af < at + s.active && (s.hits ? (f.af - at) % (s.every ?? 99) === 0 && f.mHits < s.hits : f.mHits === 0)) {
     const from = s.far ? { x: f.aimX, y: f.aimY, z: f.aimZ, yaw: atan2(f.aimX - f.x, f.aimZ - f.z) } : f;
+    if (f.af === at || s.hits) cleave(w, from, s, { by: f.slot, source: d.id }, scale);
     if (swingHit(w, from, f, tail(f, s, at), hits, hefty(f), d.id, scale, s.far)) f.mHits++;
   }
   if (f.af >= past && (d.auto || f.next === CHAIN) && f.mHits > 0 && f.mStage + 1 < d.stages.length && !beaten(w, f)) {
@@ -1040,6 +1042,7 @@ function updateAction(w: World, f: Fighter, hits: Hit[]): void {
   const slam = d !== undefined && f.grounded === 1 && (diving || (was > d.from + 1 && len2(f.vx, f.vz) > DIVE.slamSpeed));
   if (blow && f.mHits < most) sweep(w, f, a, blow, was);
   if (blow && f.mHits < most && (slam || (f.af >= blow.start && f.af < blow.start + blow.active && (!blow.hits || (f.af - blow.start) % (blow.every ?? 99) === 0)))) {
+    if ((slam && diving) || blow.hits || was < blow.start) cleave(w, f, blow, { by: f.slot, source: a.id });
     if (swingHit(w, f, f, tail(f, blow, blow.start), hits, true, a.id)) {
       f.mHits++;
       if (blow.hits) f.actTrack = 1;

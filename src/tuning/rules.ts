@@ -236,6 +236,7 @@ export const SYSTEM = {
     turn: 0.2,
   },
   lock: { steep: 1.6, near: 40, sideArc: 100 * DEG },
+  walls: { touch: 0.6, crash: { speed: 1, harm: 110, keep: 0.9 } },
   respawn: { ways: 16, apart: 120, alone: 240, safe: 260, center: 0.08, edge: 50, roof: 30, height: 95, fall: 1.4 },
   body: { radius: 3.6, hurt: 2.7, height: 17.5, center: 9.5, lying: 3, stepUp: 2.6, vault: 14, vaultRise: 1.9 },
 };

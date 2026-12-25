@@ -1,8 +1,8 @@
 import { PI, atan2, len2 } from "../sim/math.ts";
 
 export type Solid =
-  | { t: "box"; x: number; z: number; hx: number; hz: number; yaw: number; y0: number; y1: number; tag: string }
-  | { t: "cyl"; x: number; z: number; r: number; y0: number; y1: number; tag: string }
+  | { t: "box"; x: number; z: number; hx: number; hz: number; yaw: number; y0: number; y1: number; tag: string; hp?: number }
+  | { t: "cyl"; x: number; z: number; r: number; y0: number; y1: number; tag: string; hp?: number }
   | { t: "ramp"; x: number; z: number; hx: number; hz: number; yaw: number; h0: number; h1: number; tag: string }
   | { t: "hill"; x: number; z: number; r: number; h: number; tag: string };
 
@@ -17,8 +17,20 @@ export interface Stage {
 
 export const FIELD = { half: 440, apart: 26, back: 170 };
 
-const box = (tag: string, x: number, z: number, hx: number, hz: number, y1: number, yaw = 0, y0 = 0): Solid => ({ t: "box", tag, x, z, hx, hz, y1, yaw, y0 });
-const cyl = (tag: string, x: number, z: number, r: number, y1: number, y0 = 0): Solid => ({ t: "cyl", tag, x, z, r, y1, y0 });
+const BREAKS_AT: Readonly<Record<string, number>> = {
+  saltstack: 180,
+  container: 260,
+  rib: 110,
+  reef: 150,
+  windpump: 90,
+  salthouse: 150,
+  scaffold: 100,
+  floodlight: 90,
+  coral: 60,
+};
+const strength = (tag: string): { hp?: number } => (tag in BREAKS_AT ? { hp: BREAKS_AT[tag]! } : {});
+const box = (tag: string, x: number, z: number, hx: number, hz: number, y1: number, yaw = 0, y0 = 0): Solid => ({ t: "box", tag, x, z, hx, hz, y1, yaw, y0, ...strength(tag) });
+const cyl = (tag: string, x: number, z: number, r: number, y1: number, y0 = 0): Solid => ({ t: "cyl", tag, x, z, r, y1, y0, ...strength(tag) });
 const ramp = (tag: string, x: number, z: number, hx: number, hz: number, h0: number, h1: number, yaw = 0): Solid => ({ t: "ramp", tag, x, z, hx, hz, h0, h1, yaw });
 const hill = (tag: string, x: number, z: number, r: number, h: number): Solid => ({ t: "hill", tag, x, z, r, h });
 
@@ -59,6 +71,11 @@ export const STAGES: readonly Stage[] = [
       cyl("saltstack", 62, 264, 10, 28),
       cyl("saltstack", 304, 236, 12, 34),
       cyl("saltstack", 338, 86, 10, 30),
+      cyl("windpump", -30, 92, 3.4, 42),
+      cyl("windpump", 134, 168, 3.4, 42),
+      cyl("windpump", -226, 38, 3.4, 42),
+      box("salthouse", 34, 52, 10, 7, 13, 0.4),
+      box("salthouse", -152, 226, 10, 7, 13, -0.5),
       hill("dune", -350, 220, 96, 16),
       hill("dune", -56, 304, 100, 15),
       hill("dune", 176, 336, 92, 14),
@@ -88,6 +105,11 @@ export const STAGES: readonly Stage[] = [
       box("container", 190, 340, 22, 9, 13, -0.24),
       box("container", 318, 262, 9, 22, 26, -0.1),
       box("container", -394, 44, 8, 20, 26, 0.06),
+      box("scaffold", -98, -84, 3.5, 10, 27, 0.12),
+      box("scaffold", 66, 198, 10, 3.5, 27, 0.35),
+      box("scaffold", 46, 52, 3.5, 10, 27, -0.5),
+      cyl("floodlight", -58, 116, 2.6, 54),
+      cyl("floodlight", -198, 98, 2.6, 66, 15),
     ]),
   ]),
   field("whalefall", "WHALEFALL", "鯨の丘", [
@@ -115,6 +137,12 @@ export const STAGES: readonly Stage[] = [
       cyl("reef", 262, 74, 9, 28),
       cyl("reef", 236, 262, 11, 32),
       cyl("reef", -388, 176, 10, 28),
+      cyl("coral", -120, 60, 2.8, 32),
+      cyl("coral", -136, 72, 3.2, 38),
+      cyl("coral", -118, 82, 2.6, 28),
+      cyl("coral", 128, 62, 3, 36),
+      cyl("coral", 142, 76, 3.4, 42),
+      cyl("coral", 124, 84, 2.8, 34),
     ]),
   ]),
 ];
