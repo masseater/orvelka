@@ -67,7 +67,7 @@ const shield = (q: number, c: number, s: number): number => {
   const side = Math.min(1, Math.abs(c) * 1.6);
   return (
     0.03 * lump(q, 0.95, 0.06) -
-    0.13 * lump(q, 0.68, 0.19) * side +
+    0.07 * lump(q, 0.66, 0.24) * side +
     0.12 * lump(c, 0, 0.12) * Math.max(0, s) * lump(q, 0.66, 0.34) +
     0.13 * lump(q, 0.3, 0.09) * side * lump(s, -0.5, 0.6) -
     (q < 0.17 ? 0.24 : 0)
@@ -254,15 +254,19 @@ export function vertebra(
       ),
     );
   const arch = (e: number): Poly =>
-    strut(6, 10, bone, (t) => ({
-      spot: [
-        e * hx * lerp(0.4, 0.06, t ** 1.6),
-        lerp(r * 1.8, h * 1.12, t),
-        -hz * 0.1 - t * hz * 0.12,
-      ],
-      wide: lerp(1.9, 1.5, t),
-      thick: hz * 0.4,
-    }));
+    softly(
+      loft(
+        Array.from({ length: 7 }, (_, k): V3[] => {
+          const t = k / 6;
+          return around(12, (c, s) => [
+            e * hx * lerp(0.4, 0.06, t ** 1.6) + blunt(c, 0.8) * lerp(2.5, 1.7, t),
+            lerp(r * 1.72, h * 1.16, t),
+            -blunt(s, 0.8) * hz * lerp(0.34, 0.46, t) - hz * (0.1 + t * 0.1),
+          ]);
+        }),
+        bone,
+      ),
+    );
   const spine = softly(
     loft(
       Array.from({ length: 12 }, (_, k): V3[] => {
