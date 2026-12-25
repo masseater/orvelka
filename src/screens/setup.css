@@ -3,6 +3,8 @@
   --head: 0.96rem;
   --news: 0rem;
   --crews: 4.04rem;
+  --mid: 1.16rem;
+  --dock: 2.3rem;
   background: color-mix(in srgb, var(--salt) 4%, var(--ink));
 }
 
@@ -38,6 +40,27 @@
 }
 .setup .segment[aria-selected="true"] {
   box-shadow: 0 0 0 0.08rem var(--gold);
+}
+.setup .tool {
+  flex: none;
+  height: 0.56rem;
+  padding: 0 0.2rem;
+  background: color-mix(in srgb, var(--salt) 14%, transparent);
+  white-space: nowrap;
+}
+.setup .tool span {
+  display: flex;
+  align-items: center;
+  gap: 0.12rem;
+  height: 100%;
+}
+.setup .tool .icon {
+  width: 0.32rem;
+  height: 0.32rem;
+}
+.setup .tool[aria-selected="true"] {
+  background: var(--gold);
+  color: var(--ink);
 }
 .setup .site {
   position: relative;
@@ -231,8 +254,8 @@
   height: var(--crews);
   display: grid;
   grid-template-columns:
-    repeat(var(--n), minmax(0, 1fr)) 1.16rem repeat(var(--n), minmax(0, 1fr))
-    2.3rem;
+    repeat(var(--n), minmax(0, 1fr)) var(--mid) repeat(var(--n), minmax(0, 1fr))
+    var(--dock);
   gap: 0.2rem;
   align-items: end;
   padding: 0 0 0.48rem 0.38rem;
@@ -303,6 +326,18 @@
 .setup .slot .chip {
   height: 0.46rem;
   font-size: 0.42rem;
+}
+.setup .user {
+  max-width: calc(100cqw - 0.1rem);
+  padding: 0.06rem 0.16rem;
+  overflow: hidden;
+  background: var(--side);
+  color: var(--ink);
+  font-size: 0.28rem;
+  white-space: nowrap;
+}
+.setup .user b {
+  display: block;
 }
 .setup .pips {
   transform-origin: 0 50%;
@@ -376,7 +411,7 @@
   white-space: nowrap;
 }
 .setup .slot footer > b {
-  font-size: min(0.36rem, (100cqw - 1rem) / 6.6);
+  font-size: min(0.36rem, (100cqw - 1.06rem) / var(--long));
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -443,6 +478,44 @@
   width: 0.5em;
   height: 0.8em;
 }
+.setup .helm {
+  z-index: 2;
+  grid-area: 1 / -2;
+  display: grid;
+  gap: 0.08rem;
+  margin: 0 0.6rem 1.4rem 0.4rem;
+  transform-origin: 0 100%;
+}
+.setup .helm nav {
+  position: relative;
+  display: grid;
+  gap: 0.08rem;
+}
+.setup .helm nav > b {
+  display: grid;
+  place-items: center;
+  height: 0.48rem;
+  background: var(--ink);
+}
+.setup .helm .icon {
+  display: block;
+  width: 0.3rem;
+  height: 0.3rem;
+}
+.setup .helm em {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  padding: 0.08rem 0.2rem;
+  background: var(--gold);
+  color: var(--ink);
+  font-style: normal;
+  white-space: nowrap;
+}
+.setup .helm [aria-selected="true"] {
+  background: var(--gold);
+  color: var(--ink);
+}
 .setup .go {
   grid-area: 1 / -2;
   align-self: center;
@@ -476,7 +549,15 @@
     bottom: 0.84rem;
   }
   .setup .slot footer > b {
-    font-size: min(0.36rem, (100cqw - 0.1rem) / 7.2);
+    font-size: min(0.36rem, (100cqw - 0.24rem) / var(--long));
+  }
+}
+@media (max-aspect-ratio: 3/2) {
+  .setup .tool:not([aria-selected="true"]) b {
+    display: none;
+  }
+  .setup .tool {
+    padding: 0 0.13rem;
   }
 }
 @media (1/1 < aspect-ratio <= 3/2) {

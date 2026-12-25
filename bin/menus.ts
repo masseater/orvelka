@@ -17,7 +17,7 @@ import {
 import type { LogEntry } from "#/records/index.ts";
 import { packWords, type SavedReplay } from "#/replay/index.server.ts";
 import type { MatchConfig } from "#/sortie/index.ts";
-import { MACHINES, type BurstId } from "#/tuning/index.ts";
+import { BURSTS, MACHINES, STAGES, type BurstId } from "#/tuning/index.ts";
 
 declare global {
   interface Window {
@@ -105,6 +105,29 @@ const DARKROOM = `(() => {
   const { submit } = GPUQueue.prototype;
   GPUQueue.prototype.submit = function () { submit.call(this, []); };
 })()`;
+
+const played = (count: number, rev: number): SavedReplay[] =>
+  Array.from({ length: count }, (_, i) => ({
+    name: "",
+    at: Date.UTC(2026, 10, 30) - i * 4e7,
+    setup: {
+      stage: i % STAGES.length,
+      seed: 1,
+      slots: [0, 1, 2, 3].map((k) =>
+        i % 4 === 3 && k % 2
+          ? null
+          : { machine: (i * 5 + k) % MACHINES.length, burst: ((i + k) % BURSTS.length) as BurstId },
+      ),
+    },
+    words: packWords([[5], [5], [5], [5]]),
+    frames: 7200,
+    hash: i,
+    winner: i % 3,
+    seat: i % 5 ? 0 : 2,
+    rev: i === 2 ? 0 : rev,
+    kept: i > 8 || i % 3 === 0,
+    names: { 0: "ガギグゲゴザジズ", 3: "WWWWWWWW" },
+  }));
 
 async function begin(opened: Opened[], more: Opening = {}) {
   const t = await open(browser, { size: [1280, 720], ...more });
@@ -823,7 +846,6 @@ const scenes: Scenes<Opened> = {
     await t.choose("home");
     await t.arrive("home");
     await t.choose("replays");
-    await t.press("Enter");
     const text = await textOf(page, () => t.choose("write"));
     const replay = JSON.parse(text) as SavedReplay;
     await t.choose("drop");
@@ -832,7 +854,7 @@ const scenes: Scenes<Opened> = {
       (await page.evaluate(() => window.orvelka.save.replays.length)) === 0,
       "リプレイを消せない",
     );
-    const give = async (body: string) => {
+    const hand = async (body: string) => {
       const [chooser] = await Promise.all([page.waitForEvent("filechooser"), t.choose("file")]);
       await page.evaluate(() => (window.orvelka.shell.menu.word = ""));
       await chooser.setFiles({
@@ -840,6 +862,9 @@ const scenes: Scenes<Opened> = {
         mimeType: "application/json",
         buffer: Buffer.from(body),
       });
+    };
+    const give = async (body: string) => {
+      await hand(body);
       await t.until(() => window.orvelka.shell.menu.word);
       await t.drive(3);
       return t.said();
@@ -859,10 +884,18 @@ const scenes: Scenes<Opened> = {
       (await give(JSON.stringify({ ...replay, rev: 0 }))).includes("前のバージョン"),
       "前のバージョンのファイルの説明が無い",
     );
-    must((await give(text)).includes("読み込んだ"), "書き出したファイルを読めない");
-    await t.press("Escape");
-    must((await give(text)).includes("もうあった"), "同じファイルが二重に入る");
-    must((await page.evaluate(() => window.orvelka.save.replays.length)) === 1, "件数が合わない");
+    for (const time of ["1", "2"]) {
+      await hand(text);
+      await t.until(
+        (n) =>
+          document.querySelector('.tile[aria-selected="true"]')?.getAttribute("data-now") === n,
+        time,
+      );
+      must(
+        (await page.evaluate(() => window.orvelka.save.replays.length)) === 1,
+        `${time}回目に読んだあとの件数が合わない`,
+      );
+    }
     await t.choose("see");
     await t.inMatch("replay");
     await t.press("Enter");
@@ -911,7 +944,7 @@ const scenes: Scenes<Opened> = {
     await t.fits("動画");
     const before = await kept();
 
-    await t.choose("shoot");
+    await t.choose("view:0");
     await rolling();
     await t.setHidden(true);
     await t.until(() => {
@@ -925,17 +958,14 @@ const scenes: Scenes<Opened> = {
     await t.choose("stop");
     await t.drive(2);
     must(
-      (await t.row())!.id === "shoot" &&
+      (await t.row())!.id === "view:0" &&
         (await page.evaluate(
           () => !window.orvelka.shell.studio.busy && !document.querySelector("iframe"),
         )),
       "録画をやめられない",
     );
 
-    await t.pick("view");
-    await t.press("ArrowRight");
-    must((await t.row())!.value.startsWith("相方"), `視点が「${(await t.row())!.value}」`);
-    const { name, bytes } = await fileFrom(page, () => t.choose("shoot"), 720000);
+    const { name, bytes } = await fileFrom(page, () => t.choose("view:1"), 720000);
     await t.drive(2);
     must((await t.said())!.includes("書き出した"), `知らせが「${await t.said()}」`);
     must((await kept()) === before, "録画が、遊ぶ人の設定を書き換えた");
@@ -959,7 +989,7 @@ const scenes: Scenes<Opened> = {
         heard.averageBitrate > 50_000,
       `${name} ${size.join("x")} ${JSON.stringify(shots)} 音 ${length}秒 ${JSON.stringify(heard)}`,
     );
-    const again = await fileFrom(page, () => t.choose("shoot"));
+    const again = await fileFrom(page, () => t.choose("view:1"));
     must(again.bytes.equals(bytes), "録ってある動画を、もう一度保存できない");
     await t.press("Escape");
     await t.expect("result", "動画の画面から戻る");
@@ -1803,7 +1833,7 @@ const scenes: Scenes<Opened> = {
     must((await name()) === "" && (await field()) === null, "Esc で打つ前に戻らない");
     await t.press("Enter");
     await convert("しお", "塩");
-    await page.locator(".rows input").click();
+    await page.locator("input.field").click();
     await t.drive(2);
     must((await field())?.[1], "欄をクリックすると閉じる");
     await page.evaluate(() => window.padOn(0));
@@ -1812,7 +1842,10 @@ const scenes: Scenes<Opened> = {
       (await name()) === "塩アイ" && (await field())![2] === "イ",
       `パッドで足すと ${await name()} ${await field()}`,
     );
-    must(!(await page.locator(".help").innerText()).includes("Enter"), "パッドの案内にならない");
+    must(
+      !(await page.locator('[data-key="back"]').innerText()).includes("Esc"),
+      "パッドの案内にならない",
+    );
     await t.tap(0, 0);
     must((await field()) === null && (await t.row())!.id === "name", "パッドの決めるで閉じない");
     await t.press("ArrowDown", "ArrowUp", "Enter", "Enter");
@@ -1995,6 +2028,16 @@ for (const size of SIZES)
       await walk(page);
       await home();
     }
+    for (const count of [4, 60]) {
+      const list = played(count, await t.page.evaluate(() => window.orvelka.REV));
+      await t.page.evaluate((all) => void (window.orvelka.save.replays = all), list);
+      await t.choose("replays");
+      await walk(`リプレイ ${count}試合`);
+      await t.pick(await t.page.evaluate(() => window.orvelka.sheet!.spec!.rows[0]!.id));
+      await t.choose("film");
+      await walk("動画の視点");
+      await home();
+    }
     await t.choose("settings");
     for (const tab of ["video", "sound", "hands", "looks", "data"]) {
       await t.choose(`tab:${tab}`);
@@ -2034,9 +2077,8 @@ for (const size of SIZES)
       "モズ",
       "シジュウカラ",
     ]);
+    await t.drive(2);
     await walk("部屋 満員");
-    await t.choose("rules");
-    await walk("試合の決まり");
     const told = [...found].map(
       ([fault, [first, ...more]]) =>
         `${first}${more.length ? ` ほか${more.length}か所` : ""}${fault}`,

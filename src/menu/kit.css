@@ -204,6 +204,34 @@ html {
   color: var(--ink);
   font-size: 0.66rem;
 }
+.strips footer {
+  --pad: 0.3rem;
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.24rem 0.3rem 0.4rem var(--pad);
+  background: var(--ink);
+  font-size: 0.56rem;
+}
+.strips li:first-child footer {
+  --pad: calc(100vh * var(--lean) + 0.44rem);
+}
+.strips footer > b {
+  justify-self: start;
+}
+.strips footer > header {
+  position: absolute;
+  left: calc(var(--pad) - 0.3rem);
+  bottom: 100%;
+  display: flex;
+  align-items: end;
+  font-size: 0.42rem;
+}
+.strips [aria-selected="true"] footer {
+  background: var(--gold);
+  color: var(--ink);
+}
 .strips > kbd {
   position: absolute;
   left: 0.44rem;
@@ -223,6 +251,9 @@ html {
     padding: 0.14rem 0.3rem;
     font-size: 0.48rem;
   }
+  .strips footer {
+    font-size: 0.46rem;
+  }
 }
 @media (max-aspect-ratio: 1/1) {
   .strips {
@@ -239,6 +270,9 @@ html {
   }
   .strips .wild {
     padding: 0 0 0.4rem;
+  }
+  .strips footer {
+    right: 54%;
   }
 }
 

@@ -1,6 +1,6 @@
 import { esc } from "#/html.ts";
+import { icon } from "#/lettering/index.ts";
 import { words } from "#/words.ts";
-import { icon } from "./icons.ts";
 import "./fatal.css";
 
 const RELOAD = words("読み込み直す", "Reload");

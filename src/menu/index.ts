@@ -9,14 +9,5 @@ export {
   type Spec,
   type Tone,
 } from "./menu.ts";
-export {
-  PUSH,
-  WAY,
-  lineupPanel,
-  meters,
-  spacing,
-  type Chair,
-  type KeyOf,
-  type Press,
-} from "./panels.ts";
+export { PUSH, WAY, meters, spacing, type KeyOf, type Press } from "./panels.ts";
 export { Sheet, type Clear } from "./sheet.ts";

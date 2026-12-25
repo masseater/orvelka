@@ -16,6 +16,8 @@ export interface Order extends Request {
 
 export type Studio = HTMLIFrameElement & { order: Order };
 
+export class EditionGone extends Error {}
+
 export class Filming {
   private readonly beside: Element;
   private readonly q: URLSearchParams;
@@ -59,7 +61,7 @@ export class Filming {
         finished: (film) => done(new Blob([film], { type: film.type })),
         failed: fail,
       };
-      const gone = (): void => fail(new Error("ページを読み直す"));
+      const gone = (): void => fail(new EditionGone(studio.src));
       studio.addEventListener(
         "load",
         () => studio.contentDocument?.querySelector("#stage") ?? gone(),

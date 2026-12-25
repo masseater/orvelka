@@ -18,10 +18,10 @@ const CRAFT: Record<string, string> = {
 
 const KINDS: Record<keyof typeof KIND, string> = {
   melee: "MELEE",
-  duelist: "MELEE ALL-ROUND",
+  duelist: "DUELIST",
   allround: "ALL-ROUND",
-  gunner: "RANGED ALL-ROUND",
-  artillery: "RANGED",
+  gunner: "GUNNER",
+  artillery: "ARTILLERY",
 };
 
 const NAMES = words(

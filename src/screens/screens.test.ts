@@ -110,7 +110,7 @@ class Stage implements App {
   readonly menu = new Menu(() => undefined);
   readonly devices: Devices;
   readonly desk: Desk;
-  readonly studio = {
+  readonly studio: App["studio"] = {
     able: true,
     busy: false,
     part: 0,
@@ -468,7 +468,6 @@ describe("全ての画面", () => {
       "home",
       "online",
       "pause",
-      "replay",
       "replays",
       "result",
       "review",
@@ -1318,6 +1317,94 @@ describe("部屋でのランダム", () => {
   });
 });
 
+describe("リプレイ", () => {
+  const rack = (count: number, change: (i: number) => Partial<SavedReplay> = () => ({})): Stage => {
+    const s = new Stage(shows, () => 0.5);
+    s.save.replays = Array.from({ length: count }, (_, i) => ({
+      ...outcomes[0]!.ended.replay,
+      at: count - i,
+      ...change(i),
+    }));
+    s.menu.put([home(s)]);
+    s.menu.open(replays(s));
+    return s;
+  };
+  const idOf = (s: Stage, i: number): string => replayId(s.save.replays[i]!);
+  const go = (s: Stage, id: string): void =>
+    s.menu.hover(s.menu.spec!.rows.findIndex((r) => r.id === id));
+  const click = (s: Stage, id: string): void =>
+    s.menu.press(
+      s.menu.spec!.rows.findIndex((r) => r.id === id),
+      "row",
+    );
+  const chosen = (s: Stage): string =>
+    /class="tile on[^"]*" data-id="([^"]+)"/.exec(s.menu.spec!.view!.html())![1]!;
+
+  it("選んでいる試合は決定で再生し、別の試合はクリックで選んでから再生する", () => {
+    const s = rack(3);
+    click(s, idOf(s, 2));
+    expect([chosen(s), s.bouts.length]).toEqual([idOf(s, 2), 0]);
+    click(s, idOf(s, 2));
+    expect(s.bouts.map((b) => b.replay)).toEqual([s.save.replays[2]]);
+  });
+
+  it("矢印で動くと、選ぶ試合も一緒に動く", () => {
+    const s = rack(3);
+    press(s, "right");
+    expect([s.menu.row!.id, chosen(s)]).toEqual([idOf(s, 1), idOf(s, 1)]);
+    press(s, "start");
+    expect(s.bouts.map((b) => b.replay)).toEqual([s.save.replays[1]]);
+  });
+
+  it("消すと隣の試合へ移り、最後の1件を消してもどこかを選んでいる", () => {
+    const s = rack(2);
+    const [first, last] = [idOf(s, 0), idOf(s, 1)];
+    click(s, last);
+    go(s, "drop");
+    press(s, "ok");
+    expect(s.save.replays.length).toBe(2);
+    press(s, "ok");
+    expect([s.save.replays.map(replayId), s.menu.row!.id]).toEqual([[first], first]);
+    go(s, "drop");
+    press(s, "ok", "ok");
+    expect([s.save.replays.length, s.menu.row!.id]).toEqual([0, "file"]);
+  });
+
+  it("残す試合が50件あると、51件目は残せない", () => {
+    const s = rack(51, (i) => ({ kept: i > 0 }));
+    press(s, "more");
+    expect([s.save.replays[0]!.kept, s.menu.word]).toEqual([false, "残せるのは50件まで"]);
+    click(s, idOf(s, 1));
+    press(s, "more");
+    click(s, idOf(s, 0));
+    press(s, "more");
+    expect(s.save.replays.slice(0, 2).map((r) => r.kept)).toEqual([true, false]);
+  });
+
+  it("前のバージョンの試合は、再生も動画の保存もできず、消すことはできる", () => {
+    const s = rack(1, () => ({ rev: 0 }));
+    press(s, "ok", "start");
+    for (const id of ["see", "film"]) click(s, id);
+    expect([s.bouts.length, s.menu.page]).toEqual([0, "replays"]);
+    go(s, "drop");
+    press(s, "ok", "ok");
+    expect(s.save.replays).toEqual([]);
+  });
+
+  it("動画は、押した機体の視点で録り、おまかせなら試合ごとに視点を選ぶ", () => {
+    const s = rack(1);
+    const seats: (number | null)[] = [];
+    s.studio.start = ({ seat }) => {
+      seats.push(seat);
+      return Promise.resolve(null);
+    };
+    click(s, "film");
+    expect(s.menu.page).toBe("film");
+    for (const id of ["view:0", "view:1", "view:2", "view:3", "view:auto"]) click(s, id);
+    expect(seats).toEqual([0, 1, 2, 3, null]);
+  });
+});
+
 describe("止めない試合", () => {
   const rig = () => {
     const s = new Stage(shows, () => 0.5);
@@ -1384,7 +1471,7 @@ describe("止めない試合", () => {
     s.save.replays = [r];
     s.menu.put([replays(s)]);
     s.menu.to("replays", replayId(r));
-    for (const name of said) expect(s.menu.row!.panel!()!.html).toContain(name);
+    for (const name of said) expect(s.menu.spec!.view!.html()).toContain(name);
     s.menu.put([result(s, { ...o, cfg: toReplay(r) })]);
     for (const name of said) expect(s.menu.spec!.view!.html()).toContain(name);
   });

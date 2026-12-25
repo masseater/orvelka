@@ -71,5 +71,3 @@ export const keyOf =
   (a: Action): string =>
     app.devices.label(app.devices.last() ?? "keysA", a);
 export const many = (n: number): string => n.toLocaleString("ja-JP");
-export const minutes = (frames: number): string =>
-  `${Math.floor(frames / 3600)}分${String(Math.floor(frames / 60) % 60).padStart(2, "0")}秒`;

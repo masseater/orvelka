@@ -1,6 +1,6 @@
 import { SIDES, Sound, decode, grab, slip } from "#/audio/index.ts";
+import { fatal } from "#/fatal.ts";
 import { fileOf } from "#/files.ts";
-import { fatal } from "#/lettering/index.ts";
 import type { Studio } from "#/screens/index.ts";
 import { dice } from "#/stage/index.ts";
 import { MACHINES, STAGES, machineIndex } from "#/tuning/index.ts";

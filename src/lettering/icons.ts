@@ -20,6 +20,11 @@ const DRAWN = {
   dials:
     '<path d="M5 3V21M12 3V21M19 3V21" /><path class="solid" d="M1.8 13H8.2V17.4H1.8ZM8.8 5.6H15.2V10H8.8ZM15.8 11.4H22.2V15.8H15.8Z" />',
   swap: '<path d="M2.6 8.2H18.6M21.4 16H5.4" /><path class="solid" d="M16.4 3.4L22.4 8.2L16.4 13ZM7.6 11.2L1.6 16L7.6 20.8Z" />',
+  film: '<path class="solid" d="M1.8 5.6H15.4V18.4H1.8ZM17 10.6L22.4 6.6V17.4L17 13.4Z" />',
+  pin: '<path class="solid" d="M7.4 2.2H16.6V5L15 6.2V11.2L18.6 14.4V16.6H5.4V14.4L9 11.2V6.2L7.4 5Z" /><path d="M12 16V22.4" />',
+  out: '<path d="M3.4 13.6V20.8H20.6V13.6M12 16.2V7" /><path class="solid" d="M6.6 8.8L12 1.8L17.4 8.8Z" />',
+  load: '<path d="M3.4 13.6V20.8H20.6V13.6M12 2.2V10" /><path class="solid" d="M6.6 9L12 16L17.4 9Z" />',
+  drop: '<path d="M3 6.2H21M8.8 6V2.8H15.2V6M5.2 6.2L6.4 21H17.6L18.8 6.2M10 10.2V17M14 10.2V17" />',
 } as const;
 
 export type Icon = keyof typeof DRAWN;

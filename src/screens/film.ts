@@ -1,77 +1,148 @@
-import type { Page, Panel } from "#/menu/index.ts";
+import { tintOf, viewOf } from "#/faces/index.ts";
+import { esc } from "#/html.ts";
+import { icon } from "#/lettering/index.ts";
+import { rowHtml, type Page, type Row } from "#/menu/index.ts";
+import { clock } from "#/records/index.ts";
 import type { SavedReplay } from "#/replay/index.ts";
-import { MACHINES } from "#/tuning/index.ts";
-import { SAVED, minutes, type App } from "./app.ts";
+import { words } from "#/words.ts";
+import { SAVED, type App } from "./app.ts";
+import type { Billed, billing } from "./billing.ts";
+import { EditionGone } from "./filming.ts";
+import { cameo, machineName, strips, titleHtml } from "./names.ts";
+import "./film.css";
 
-export function film(app: App, r: SavedReplay, name: string, sheet: () => Panel): Page {
+const SAYS = words(
+  {
+    title: "動画の視点",
+    auto: "おまかせ",
+    stop: "録画をやめる",
+    lose: "録った分を捨てる",
+    failed: "録れなかった",
+    reload: "ページを読み直す",
+  },
+  {
+    title: "VIDEO ANGLE",
+    auto: "AUTO",
+    stop: "Stop recording",
+    lose: "Discards the recording",
+    failed: "Couldn't record the video",
+    reload: "Reload page",
+  },
+);
+
+interface Angle {
+  id: string;
+  seat: number | null;
+  name: string;
+  picture: string;
+  tint: string;
+  tag: string;
+}
+
+const angleOf = (o: Billed, foe: boolean): Angle => ({
+  id: `view:${o.slot}`,
+  seat: o.slot,
+  name: machineName(o.machine),
+  picture: cameo(o.machine, foe),
+  tint: `--tint:${tintOf(o.machine)}`,
+  tag: `<header class="${foe ? "foe" : "own"}"><b class="chip"><span class="flat${o.user ? "" : " fig"}">${esc(o.user || o.chip)}</span></b></header>`,
+});
+
+export function film(
+  app: App,
+  r: SavedReplay,
+  name: string,
+  [own, foes]: ReturnType<typeof billing>,
+): Page {
   const { studio, menu, desk, save } = app;
-  const { slots } = r.setup;
-  const seats: (number | null)[] = [...slots.flatMap((s, i) => (s ? [i] : [])), null];
-  const from = seats.indexOf(r.seat);
-  const views = [...seats.slice(from), ...seats.slice(0, from)];
-  let seat: number | null = r.seat;
-  let made: { seat: number | null; film: Blob } | null = null;
+  const angles: readonly Angle[] = [
+    ...own.map((o) => angleOf(o, false)),
+    ...foes.map((o) => angleOf(o, true)),
+    {
+      id: "view:auto",
+      seat: null,
+      name: SAYS.auto,
+      picture: `<img class="flat view" src="${viewOf(r.setup.stage)}" alt="" decoding="sync">`,
+      tint: "",
+      tag: "",
+    },
+  ];
+  let at = angles[0]!;
+  let made: { by: Angle; film: Blob } | null = null;
+  let gone = false;
 
-  const view = (): string =>
-    seat === null
-      ? "おまかせ"
-      : `${seat === r.seat ? "自分" : seat >> 1 === r.seat >> 1 ? "相方" : "敵"}　${MACHINES[slots[seat]!.machine]!.kana}`;
   const done = (): number => Math.floor(studio.part * 100);
-  const left = (): string => (studio.left < Infinity ? `あと${minutes(studio.left * 60)}` : "");
+  const left = (): string => (studio.left < Infinity ? clock(studio.left * 60) : "");
   const keep = (film: Blob): void => {
     desk.download(name, film);
     menu.say(SAVED, true);
   };
-  const shoot = async (): Promise<void> => {
-    if (made?.seat === seat) return keep(made.film);
+  const shoot = async (by: Angle): Promise<void> => {
+    if (made?.by === by) return keep(made.film);
+    at = by;
     made = null;
     try {
-      const taken = await studio.start({ replay: r, seat, settings: save.settings });
+      const taken = await studio.start({ replay: r, seat: by.seat, settings: save.settings });
       if (!taken) return;
-      made = { seat, film: taken };
+      made = { by, film: taken };
       app.blip("ready");
       keep(taken);
     } catch (e) {
       console.warn(e);
+      gone = e instanceof EditionGone;
       app.blip("no");
-      menu.say(`録れなかった　${e instanceof Error ? e.message : String(e)}`);
+      menu.refresh(gone ? "reload" : by.id);
+      menu.say(SAYS.failed);
     }
   };
+  const live = (): string => (studio.busy ? `${done()} ${left()}` : "");
+  const reload: Row = { id: "reload", label: SAYS.reload, act: () => desk.reload() };
+  const stop: Row = { id: "stop", label: SAYS.stop, sure: SAYS.lose, act: () => studio.stop() };
 
   return {
     id: "film",
-    make: () => ({
-      title: "ドウガ",
-      fine: true,
-      live: () => (studio.busy ? `${done()}${left()}` : ""),
-      ...(studio.busy
+    make: () =>
+      studio.busy
         ? {
+            title: SAYS.title,
+            rows: [stop],
             back: null,
-            body: `<p class="reel"><b class="draft">${done()}%</b><span>${left()}</span><i style="--v:${done()}%"></i></p>`,
-            rows: [
-              {
-                id: "stop",
-                label: "録画をやめる",
-                sure: "録った分を捨てる",
-                act: () => studio.stop(),
-              },
-            ],
+            live,
+            view: {
+              name: "reel",
+              solid: true,
+              html: () =>
+                `<div class="frame lean" style="${at.tint}"><span class="cut">${at.picture}</span></div><div class="desk lean"><b class="fig flat">${done()}<small>%</small></b><i class="bar" style="--v:${done()}%"></i><p class="fig flat">${left()}</p><ul class="list">${rowHtml(stop, menu)}</ul></div>`,
+            },
           }
         : {
-            panel: sheet,
+            title: SAYS.title,
             rows: [
-              { id: "shoot", label: "保存する", act: () => void shoot() },
-              {
-                id: "view",
-                label: "視点",
-                value: view,
-                change: (d: 1 | -1) => {
-                  seat = views.at((views.indexOf(seat) + d) % views.length)!;
-                  if (seat !== null) app.show(slots[seat]!.machine);
-                },
-              },
+              ...(gone ? [reload] : []),
+              ...angles.map((v) => ({ id: v.id, label: v.name, act: () => void shoot(v) })),
             ],
-          }),
-    }),
+            first: at.id,
+            live,
+            lines: () => [
+              ...(gone ? [[reload.id]] : []),
+              ...strips(
+                app,
+                angles.map((v) => v.id),
+              ),
+            ],
+            view: {
+              name: "strips film",
+              solid: true,
+              html: () =>
+                `<ol class="lean">${angles
+                  .map(
+                    (v) =>
+                      `<li data-id="${v.id}" style="${v.tint}"><span class="cut">${v.picture}</span><footer>${v.tag}<b class="big flat">${esc(v.name)}</b>${made?.by === v ? icon("done") : ""}</footer></li>`,
+                  )
+                  .join(
+                    "",
+                  )}</ol>${titleHtml(SAYS.title)}${gone ? `<ul class="list lean">${rowHtml(reload, menu)}</ul>` : ""}`,
+            },
+          },
   };
 }

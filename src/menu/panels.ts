@@ -1,7 +1,5 @@
-import { esc } from "#/html.ts";
 import { MACHINES, type Button, type Lever, type MachineSpec } from "#/tuning/index.ts";
 import { REACH, aheadOf, footworkSvg } from "./footwork.ts";
-import type { Panel } from "./menu.ts";
 
 export type Press = "shot" | "melee" | "jump" | "sub" | "spShot" | "spMelee" | "burst";
 export type KeyOf = (a: Press) => string;
@@ -44,26 +42,4 @@ export function spacing(i: number): string {
   const [near, far] = character.range;
   const at = (v: number): string => `${((v / REACH) * 100).toFixed(1)}%`;
   return `<div class="spacing" style="--from:${at(near)};--to:${at(far)};--lock:${at(lock)}">${footworkSvg(i, "turn")}<small>旋回</small><strong>得意な距離 ${near}〜${far}</strong><i>赤ロック ${lock}</i>${footworkSvg(i, "leap")}</div>`;
-}
-
-export interface Chair {
-  who: string;
-  machine: string;
-  cost: number | null;
-  burst: string;
-  mind: string;
-}
-
-export function lineupPanel(
-  own: readonly Chair[],
-  foes: readonly Chair[],
-  place: string,
-  [ours, theirs]: readonly [string, string] = ["自軍", "敵軍"],
-): Panel {
-  const side = (name: string, kind: string, list: readonly Chair[]): string =>
-    `<section class="${kind}"><h2>${name}</h2>${list.map((s) => `<div><b>${esc(s.machine)}</b><span class="draft">${s.cost ?? "?"}</span><small>${esc([s.who, s.mind, s.burst].filter(Boolean).join("  "))}</small></div>`).join("")}</section>`;
-  return {
-    kind: "spec lineup",
-    html: `${side(ours, "own", own)}${side(theirs, "foe", foes)}<p>${place}</p>`,
-  };
 }

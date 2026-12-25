@@ -159,5 +159,10 @@ export const burstsHtml = (seat: string, at: number): string =>
   `<div class="bursts"><ol>${BURSTS.map((b, k) => `<li class="b${k}" data-id="burst:${seat}:${k}">${labelHtml(b.name)}</li>`).join("")}</ol><p>${PERKS[at]}</p></div>`;
 export const sealHtml = (n: number, seat = ""): string =>
   `<b class="burst b${n}"${seat ? ` data-id="burst:${seat}:${n}"` : ""}><span class="flat">${BURSTS[n]!.name}</span></b>`;
-export const plateHtml = (v: number): string =>
-  `<footer>${v === ANY ? "" : `<p><i class="fig flat">${MACHINES[v]!.cost}</i><small>${labelHtml(kindOf(v))}</small></p>`}${labelHtml(machineName(v))}</footer>`;
+const SHORT = 6;
+const LETTER = words("1", "0.6");
+export const plateHtml = (v: number): string => {
+  const name = machineName(v);
+  const long = Math.max(SHORT, name.length * Number(LETTER));
+  return `<footer>${v === ANY ? "" : `<p><i class="fig flat">${MACHINES[v]!.cost}</i><small>${labelHtml(kindOf(v))}</small></p>`}<b class="flat" style="--long:${long}">${esc(name)}</b></footer>`;
+};

@@ -7,27 +7,8 @@
   font-size: 0.8rem;
   letter-spacing: 0.04em;
 }
-.room .tool {
-  height: 0.56rem;
-  padding: 0 0.2rem;
-  background: color-mix(in srgb, var(--salt) 14%, transparent);
-}
-.room .tool span {
-  display: flex;
-  align-items: center;
-  gap: 0.12rem;
-  height: 100%;
-}
-.room .tool .icon {
-  width: 0.32rem;
-  height: 0.32rem;
-}
 .room .invite {
   background: var(--salt);
-  color: var(--ink);
-}
-.room .tool[aria-selected="true"] {
-  background: var(--gold);
   color: var(--ink);
 }
 .room .invite.done {
@@ -82,18 +63,6 @@
   display: grid;
   justify-items: start;
 }
-.room .user {
-  max-width: calc(100cqw - 0.1rem);
-  padding: 0.06rem 0.16rem;
-  overflow: hidden;
-  background: var(--side);
-  color: var(--ink);
-  font-size: 0.28rem;
-  white-space: nowrap;
-}
-.room .user b {
-  display: block;
-}
 .room .person p {
   display: flex;
   align-items: center;
@@ -142,63 +111,26 @@
   padding: 0.04rem 0.12rem;
 }
 
-.room .helm {
-  z-index: 2;
-  grid-area: 1 / -2;
-  display: grid;
-  gap: 0.08rem;
-  margin: 0 0.6rem 1.4rem 0.4rem;
-  transform-origin: 0 100%;
-}
 .room .helm nav {
-  position: relative;
-  display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.08rem;
-}
-.room .helm b {
-  display: grid;
-  align-items: center;
-}
-.room .helm :is(nav > b, .aloof) {
-  height: 0.48rem;
-  background: var(--ink);
-}
-.room .helm nav > b {
-  justify-items: center;
 }
 .room .helm nav .fig {
   font-size: 0.36rem;
 }
-.room .helm .icon {
-  display: block;
-  width: 0.3rem;
-  height: 0.3rem;
-}
-.room .helm em {
-  position: absolute;
-  right: 0;
-  bottom: 100%;
-  padding: 0.08rem 0.2rem;
-  background: var(--gold);
-  color: var(--ink);
-  font-style: normal;
-  white-space: nowrap;
-}
-.room .helm .aloof {
+.room .aloof {
+  display: grid;
+  align-items: center;
+  height: 0.48rem;
   padding: 0 0.14rem;
+  background: var(--ink);
 }
 .room .aloof span {
   display: flex;
   align-items: center;
   gap: 0.12rem;
 }
-.room .aloof.on {
+.room .aloof.on:not([aria-selected="true"]) {
   background: var(--salt);
-  color: var(--ink);
-}
-.room .helm [aria-selected="true"] {
-  background: var(--gold);
   color: var(--ink);
 }
 .room .helm ul {
@@ -248,12 +180,6 @@
   .room h1 {
     margin: 0;
     font-size: 0.66rem;
-  }
-  .room .tool:not([aria-selected="true"]) b {
-    display: none;
-  }
-  .room .tool {
-    padding: 0 0.13rem;
   }
   .room .rules {
     gap: 0.14rem;

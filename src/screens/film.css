@@ -1,0 +1,94 @@
+.film ol > :first-child {
+  flex-grow: 1.7;
+}
+.film li {
+  container-type: inline-size;
+}
+.film footer {
+  font-size: min(0.52rem, (100cqw - var(--pad) - 0.2rem) / 8);
+  white-space: nowrap;
+}
+.film footer > header {
+  max-width: 100cqw;
+  overflow: hidden;
+}
+.film .cut [style*="--grown"] {
+  --axis: 54%;
+  --eyes: 34%;
+  --stature: 10rem;
+}
+.film > :is(kbd, h1) {
+  z-index: 2;
+}
+.film > h1 {
+  position: absolute;
+  left: 1.2rem;
+  top: 0.26rem;
+  padding: 0.12rem 0.3rem;
+  background: var(--ink);
+  font-size: 0.48rem;
+}
+.film > .list {
+  position: absolute;
+  z-index: 2;
+  left: 0.44rem;
+  top: 1.3rem;
+  width: 5.4rem;
+}
+
+.reel {
+  background: color-mix(in srgb, var(--salt) 4%, var(--ink));
+}
+.reel .frame {
+  position: absolute;
+  inset: 0 auto 0 -2.4rem;
+  width: 10.4rem;
+  transform-origin: 0 100%;
+}
+.reel .frame .cut [style*="--grown"] {
+  --axis: 62%;
+  --eyes: 30%;
+  --stature: 13rem;
+}
+.reel .desk {
+  position: absolute;
+  right: 2rem;
+  bottom: 0.7rem;
+  width: 6.6rem;
+  display: grid;
+  gap: 0.3rem;
+  transform-origin: 0 100%;
+}
+.reel .desk > b {
+  justify-self: end;
+  font-size: 3.3rem;
+}
+.reel small {
+  font-size: 1.28rem;
+}
+.reel .bar {
+  height: 0.3rem;
+  background: color-mix(in srgb, var(--salt) 20%, var(--ink));
+}
+.reel .bar::before {
+  content: "";
+  display: block;
+  width: var(--v);
+  height: 100%;
+  background: var(--salt);
+}
+.reel p {
+  justify-self: end;
+  min-height: 0.8em;
+  font-size: 0.74rem;
+}
+@media (max-aspect-ratio: 1/1) {
+  .reel .frame {
+    inset: -1rem -4rem 8rem;
+    width: auto;
+  }
+  .reel .desk {
+    right: 2.4rem;
+    width: 9rem;
+  }
+}

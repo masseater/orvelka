@@ -9,30 +9,6 @@
   --eyes: 19%;
   --stature: 8rem;
 }
-.courses footer {
-  --pad: 0.3rem;
-  position: absolute;
-  inset: auto 0 0;
-  display: grid;
-  gap: 0.2rem;
-  padding: 0.24rem 0.3rem 0.4rem var(--pad);
-  background: var(--ink);
-  font-size: 0.56rem;
-}
-.courses li:first-child footer {
-  --pad: calc(100vh * var(--lean) + 0.44rem);
-}
-.courses footer > b {
-  justify-self: start;
-}
-.courses header {
-  position: absolute;
-  left: calc(var(--pad) - 0.3rem);
-  bottom: 100%;
-  display: flex;
-  align-items: end;
-  font-size: 0.42rem;
-}
 .courses .steps {
   display: flex;
   gap: 0.07rem;
@@ -45,11 +21,6 @@
 .courses .steps .on {
   background: var(--salt);
 }
-@media (1/1 < aspect-ratio <= 3/2) {
-  .courses footer {
-    font-size: 0.46rem;
-  }
-}
 @media (max-aspect-ratio: 1/1) {
   .courses .cut > :nth-child(2) {
     --axis: 60%;
@@ -59,13 +30,6 @@
     --axis: 84%;
     --eyes: 1.2rem;
   }
-  .courses footer {
-    right: 54%;
-  }
-}
-.courses [aria-selected="true"] footer {
-  background: var(--gold);
-  color: var(--ink);
 }
 .courses [aria-selected="true"] .steps li {
   background: color-mix(in srgb, var(--ink) 50%, transparent);

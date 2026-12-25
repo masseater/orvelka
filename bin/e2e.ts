@@ -100,7 +100,6 @@ const scenes: Scenes<Awaited<ReturnType<typeof boot>>> = {
     await t.choose("home");
     await t.arrive("home");
     await t.choose("replays");
-    await t.press("Enter");
     await t.choose("see");
     await t.inMatch("replay");
     await t.fight(false);

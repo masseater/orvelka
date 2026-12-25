@@ -748,88 +748,6 @@ li[aria-selected="true"] .value i {
 .panel.spec ul.flow li.gone {
   color: color-mix(in srgb, var(--salt) 40%, var(--ink));
 }
-.goal header b {
-  font-size: calc(var(--u) * 3.2);
-}
-.goal p {
-  margin-top: calc(var(--u) * 2);
-  font-size: calc(var(--u) * 2.5);
-}
-.goal .gain {
-  margin-top: calc(var(--u) * 1.4);
-  font-size: calc(var(--u) * 2);
-  color: var(--dim);
-}
-.legs ol {
-  list-style: none;
-  padding: 0;
-  margin-top: calc(var(--u) * 1.6);
-}
-.legs li {
-  display: grid;
-  grid-template-columns: calc(var(--u) * 4) 1fr;
-  align-items: baseline;
-  padding: calc(var(--u) * 0.7) 0;
-  border-bottom: 2px solid var(--line);
-  line-height: 1.45;
-  color: var(--dim);
-}
-.legs li small {
-  grid-column: 2;
-  font-size: 0.88em;
-}
-.legs li .draft {
-  font-size: calc(var(--u) * 2.6);
-}
-.legs li.won .draft {
-  color: var(--sea);
-}
-.legs li.won b,
-.legs li.next b {
-  color: var(--salt);
-}
-.legs li.next .draft {
-  color: var(--gold);
-}
-.lineup section {
-  margin-top: calc(var(--u) * 2.4);
-}
-.lineup section:first-child {
-  margin-top: 0;
-}
-.lineup h2 {
-  font-size: calc(var(--u) * 2);
-}
-.lineup .own h2,
-.lineup .own .draft {
-  color: var(--own);
-}
-.lineup .foe h2,
-.lineup .foe .draft {
-  color: var(--foe);
-}
-.lineup section div {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  padding: calc(var(--u) * 0.8) 0;
-  border-bottom: 2px solid var(--line);
-}
-.lineup section div b {
-  font-size: calc(var(--u) * 2.4);
-}
-.lineup section div .draft {
-  font-size: calc(var(--u) * 2.6);
-}
-.lineup section div small {
-  grid-column: 1 / -1;
-  color: var(--dim);
-  font-size: 0.9em;
-}
-.lineup > p {
-  margin-top: calc(var(--u) * 1.8);
-}
-
 .chart {
   display: block;
   width: 100%;
@@ -1045,25 +963,6 @@ li[aria-selected="true"] .value i {
   width: 0;
 }
 
-.reel {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
-  gap: calc(var(--u) * 0.6) calc(var(--u) * 1.6);
-  margin-top: calc(var(--u) * 1.2);
-}
-.reel b {
-  font-size: calc(var(--u) * 4.6);
-}
-.reel i {
-  grid-column: 1 / -1;
-  height: calc(var(--u) * 1);
-  background: linear-gradient(
-    to right,
-    var(--gold) var(--v),
-    color-mix(in srgb, var(--salt) 20%, transparent) 0
-  );
-}
 .studio {
   position: fixed;
   inset: 0;
