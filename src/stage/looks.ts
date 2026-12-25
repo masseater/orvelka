@@ -52,7 +52,7 @@ export const LOOKS: Record<string, StageLook> = {
       high: 0xc9c2b8,
       patch: 0xb39a8a,
       relief: 1.05,
-      brine: [0x1f949c, 0xcc9a52, 0xd97a90],
+      brine: [0x1f949c, 0xcc9a52, 0xeec0e0],
       salt: 0xe4dcd0,
       road: 0x8f8274,
       rust: 0xb0664a,
