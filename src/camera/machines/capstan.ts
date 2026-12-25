@@ -21,5 +21,9 @@ export const capstan: MachineCues = {
   bouts: {
     f: { last: duet({ hit: false, ease: 14, dolly: 0.88, rise: 3, fov: -2, roll: -3 }) },
     s: { last: bore({ orbit: 76, dolly: 0.66 }) },
+    d: {
+      each: duet({ hit: false, ease: 12, back: 30 }),
+      last: duet({ hit: false, ease: 10, dolly: 0.78, rise: -6, fov: -4, roll: -7 }),
+    },
   },
 };

@@ -1,5 +1,5 @@
 import { beyond, stance, under } from "#/camera/board-kit.ts";
-import { beam, burst, loft, snipe, wide, scope } from "#/camera/cue-kit.ts";
+import { beam, burst, loft, snipe, wide, scope, pass, crow } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const sextant: MachineCues = {
@@ -42,5 +42,12 @@ export const sextant: MachineCues = {
       back: 52,
     }),
   },
-  bouts: { n: { last: scope() }, b: { last: loft() } },
+  bouts: {
+    n: { last: scope() },
+    b: { last: loft() },
+    d: {
+      each: pass({ hit: false, ease: 14, orbit: 74, dolly: 1.14, rise: -4 }),
+      last: crow({ orbit: 60, dolly: 1.3, rise: 34 }),
+    },
+  },
 };

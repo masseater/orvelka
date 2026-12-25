@@ -46,7 +46,7 @@ export interface Strike {
   flip?: number;
   two?: boolean;
   swing?: number;
-  drill?: "bore" | "stab" | "stride";
+  drill?: "bore" | "stab" | "stride" | "ride";
   twirl?: number;
   slow?: boolean;
   about?: boolean;

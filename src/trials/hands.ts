@@ -298,7 +298,8 @@ export class Hand {
         this.rest(this.late);
         return !this.over;
       }
-      this.tick(end && i % BEAT < TAP ? BTN.melee : 0, (x * this.way) as Way, y);
+      const more = end > 0 || this.me.meleeKey !== key;
+      this.tick(more && i % BEAT < TAP ? BTN.melee : 0, (x * this.way) as Way, y);
     }
     return false;
   }

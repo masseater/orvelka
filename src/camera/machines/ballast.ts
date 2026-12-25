@@ -11,6 +11,7 @@ import {
   tilt,
   afar,
   ABOVE,
+  crush,
 } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
@@ -50,5 +51,6 @@ export const ballast: MachineCues = {
   bouts: {
     n: { each: cut({ hit: false, ease: 14, orbit: 36 }), last: afar() },
     s: { last: tilt({ ...ABOVE, roll: 10 }) },
+    d: { last: crush({ orbit: 64, dolly: 0.78, rise: -20, roll: 6 }) },
   },
 };

@@ -1,10 +1,48 @@
 import { FREE, REFILL, SUPPORT, arms, jab, lean } from "#/motion/action-kit.ts";
 import { ease } from "#/motion/keyframes.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
-import { COIL, FIST, LOOSE, air, lunge, on, twist } from "#/motion/melee-kit.ts";
+import { COIL, FIST, LOOSE, air, lunge, on, twist, type Strike } from "#/motion/melee-kit.ts";
 import { armL, armR, feet, legs } from "#/motion/pose.ts";
 import { DART, scenes } from "#/motion/scenes.ts";
 import { at } from "#/motion/show-kit.ts";
+
+const THROW: Strike = {
+  tool: "fistL",
+  lead: "L",
+  moor: ["L"],
+  apart: true,
+  poise: true,
+  trick: "none",
+  swing: 6,
+  wind: {
+    ...twist(0.95, 0.1),
+    ...COIL("L"),
+    pz: -1.0,
+    ...armL([0.9, 0.35, -1.7]),
+    ...armR([-1.2, 0.3, -0.8]),
+    lg: 1.2,
+  },
+  hit: {
+    ...twist(-0.8, 0.45),
+    pitch: 0.42,
+    headX: 0.15,
+    ...lunge("L", 3.2, 3.0, 2.4, 1.2),
+    ...air("L", [1.7, 1.9, 0.3, 0.14], [0.35, 1.5, 0.8, 0.2]),
+    ...armL([-1.2, 0.05, -0.04, 0.3]),
+    ...armR([0.7, 0.6, -0.7]),
+    lg: 1.2,
+  },
+  after: {
+    ...twist(0.55, -0.4, 0.1),
+    pitch: 0.12,
+    headX: 0.4,
+    headY: 0.4,
+    ...legs([-0.35, 0.5, 1.0, 0.16], [0.2, 1.1, 0.9, 0.24]),
+    ...armL([0.95, 0.45, -0.06]),
+    ...armR([-1.7, 0.7, -0.4]),
+    lg: 1.2,
+  },
+};
 
 export const kedge: MachineMotion = {
   style: {
@@ -201,45 +239,7 @@ export const kedge: MachineMotion = {
         },
       }),
     ],
-    f: [
-      {
-        tool: "fistL",
-        lead: "L",
-        moor: ["L"],
-        apart: true,
-        poise: true,
-        trick: "none",
-        swing: 6,
-        wind: {
-          ...twist(0.95, 0.1),
-          ...COIL("L"),
-          pz: -1.0,
-          ...armL([0.9, 0.35, -1.7]),
-          ...armR([-1.2, 0.3, -0.8]),
-          lg: 1.2,
-        },
-        hit: {
-          ...twist(-0.8, 0.45),
-          pitch: 0.42,
-          headX: 0.15,
-          ...lunge("L", 3.2, 3.0, 2.4, 1.2),
-          ...air("L", [1.7, 1.9, 0.3, 0.14], [0.35, 1.5, 0.8, 0.2]),
-          ...armL([-1.2, 0.05, -0.04, 0.3]),
-          ...armR([0.7, 0.6, -0.7]),
-          lg: 1.2,
-        },
-        after: {
-          ...twist(0.55, -0.4, 0.1),
-          pitch: 0.12,
-          headX: 0.4,
-          headY: 0.4,
-          ...legs([-0.35, 0.5, 1.0, 0.16], [0.2, 1.1, 0.9, 0.24]),
-          ...armL([0.95, 0.45, -0.06]),
-          ...armR([-1.7, 0.7, -0.4]),
-          lg: 1.2,
-        },
-      },
-    ],
+    f: [THROW],
     s: [
       {
         tool: "fistR",
@@ -280,7 +280,30 @@ export const kedge: MachineMotion = {
       },
     ],
     b: [FIST.high],
-    d: [FIST.flying],
+    d: [
+      on(THROW, { swing: 5, after: { ...armL([-1.3, 0.1, -0.5]), py: -2.6 } }),
+      on(FIST.flying, {
+        moor: ["L"],
+        trick: "backflip",
+        swing: 5,
+        wind: {
+          ...twist(0.1, 0.5),
+          pitch: 0.3,
+          py: -0.4,
+          ...legs([1.8, 2.05, 0.1, 0.1], [1.8, 2.05, 0.1, 0.1]),
+          ...armL([-1.4, 0.2, -1.7]),
+          lg: 1.2,
+        },
+        hit: {
+          ...twist(0.1, -0.4),
+          pitch: -0.95,
+          headX: 0.7,
+          ...legs([1.5, 0.08, 0.1, 0.06], [1.5, 0.08, 0.1, 0.06]),
+          ...armL([0.6, 0.9, -0.4]),
+          lg: 1.2,
+        },
+      }),
+    ],
   },
   shows: (p) => ({
     enter: {

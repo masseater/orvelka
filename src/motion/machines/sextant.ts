@@ -206,7 +206,18 @@ export const sextant: MachineMotion = {
       }),
     ],
     b: [on(BASE.age, { both: BACK })],
-    d: [on(BASE.nuki, { both: BACK })],
+    d: [
+      on(BASE.nuki, { both: BACK, swing: 4.5, trick: "barrel", ...linger(1, BACK) }),
+      on(BASE.nuki, {
+        both: BACK,
+        swing: 4,
+        reap: true,
+        arc: { tilt: 1.0, hand: [-1.4, 1.5], edge: [-2.5, 2.0] },
+        wind: { ...twist(-1.0, -0.2), pitch: 0.3, headX: -0.35, py: -1.8 },
+        hit: { pitch: 0.56, py: -3.6 },
+        ...linger(1, BACK),
+      }),
+    ],
     lift: [
       on(BASE.tsuki, {
         both: BACK,

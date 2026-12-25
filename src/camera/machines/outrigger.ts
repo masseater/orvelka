@@ -1,5 +1,5 @@
 import { finale, stance, under } from "#/camera/board-kit.ts";
-import { beam, burst, crush, facing, finish, wide, worm } from "#/camera/cue-kit.ts";
+import { beam, burst, crush, facing, finish, wide, worm, chase, afar } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const outrigger: MachineCues = {
@@ -45,5 +45,12 @@ export const outrigger: MachineCues = {
     f: { last: finish({ orbit: 48 }) },
     s: { last: crush({ orbit: 48, dolly: 0.84 }) },
     b: { last: worm({ dolly: 0.95 }) },
+    d: {
+      each: chase(
+        { orbit: 50, dolly: 1, rise: -24, fov: 6 },
+        { orbit: 58, dolly: 1.06, rise: -22 },
+      ),
+      last: afar({ orbit: 62, dolly: 1.06, rise: 0 }),
+    },
   },
 };

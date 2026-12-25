@@ -1,6 +1,6 @@
 import { arms, jab, lean } from "#/motion/action-kit.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
-import { BASE, HEFTY, linger, on, twist } from "#/motion/melee-kit.ts";
+import { BASE, HEFTY, linger, lunge, on, twist, wide } from "#/motion/melee-kit.ts";
 import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
 import { over } from "#/motion/posing.ts";
 import { KNIGHT, scenes } from "#/motion/scenes.ts";
@@ -383,14 +383,66 @@ export const capstan: MachineMotion = {
     d: [
       on(BASE.nuki, {
         ...HEFTY,
+        moor: ["L"],
+        ...linger(1),
         hit: { ...twist(0.8, 0.36, -0.2), pitch: 0.4 },
         arc: { tilt: 0.16, hand: [-1.6, 1.2], reach: 5.7 },
         reel: [
           [0, 0, 0],
           [8, 0.2, 0.8],
-          [18, -1.2, 1],
+          [17, 0.4, 1],
+          [30, -2, 1],
+        ],
+      }),
+      {
+        tool: "fistL",
+        lead: "L",
+        moor: ["L"],
+        arc: { tilt: 0.9, hand: [1.2, -1.4], edge: [2.1, -2.4], reach: 5.4 },
+        apart: true,
+        poise: true,
+        trick: "none",
+        swing: 4,
+        wind: {
+          ...twist(0.8, 0.5),
+          pitch: 0.16,
+          headX: -0.35,
+          ...wide,
+          ...lunge("L", 3.4, 3.0, 3.6, 1.0),
+          ...armL([-1.35, 0.1, -0.1]),
+          lg: 1.2,
+          rg: 1.2,
+        },
+        hit: {
+          ...twist(-0.7, -0.6),
+          pitch: -0.24,
+          headX: 0.25,
+          ...wide,
+          ...lunge("R", 3.4, 3.2, 3.8, -1.4),
+          ...armL([0.5, 0.35, -2.0]),
+          lg: 1.2,
+          rg: 1.2,
+        },
+        reel: [
+          [0, 0, 1],
+          [10, 0.3, 1],
+          [22, -3.2, 1],
+          [30, -4, 1],
+        ],
+      },
+      on(BASE.dou, {
+        ...HEFTY,
+        ...linger(1),
+        swing: 4.5,
+        reap: true,
+        wind: { ...twist(-1.25, 0.1, 0.1), py: -3.0, pz: -1.0 },
+        hit: { ...twist(1.05, 0.34, -0.24), py: -3.2 },
+        arc: { tilt: 0.24, reach: 5.8 },
+        reel: [
+          [0, 0, 0.6],
+          [16, -0.4, 0.8],
           [30, -2, 0.4],
-          [38, -2, 0],
+          [42, -2, 0],
         ],
       }),
     ],

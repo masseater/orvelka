@@ -367,8 +367,10 @@ const KEEP: Record<PathKind, number> = {
 };
 const POISED = 0.16;
 const SPRUNG = 1.5;
+const EASES = 5;
 const FLUNG = 6;
 const PAIR = ["L", "R"] as const;
+const CARVE: Part = { roll: -0.3, yaw: 0.22, py: -0.7, chestZ: 0.16, rz: 0.3, lz: -0.2 };
 const WHIRLED = 10;
 const JABBED = 4;
 const ROLL = 3.5;
@@ -502,6 +504,7 @@ function strike(
   const after = S.after ? stretch(short(S.after, o.scale, sole), more, sole) : settled(hit);
   const kept = T.grip ? T.start + (T.leave ?? 0) : 0;
   const hold = T.stay ?? Math.max(s1 + 3, kept, Math.min(s1 + (S.poise ? 24 : 11), T.total - 12));
+  const spent = over(hit, 1.06);
   const keys: Key[] = [
     [0, o.flow ? (S.rise ?? wind) : from],
     ...(S.rise
@@ -513,9 +516,9 @@ function strike(
       [T.start + every * (i + 0.6), { ...o, py: (o.py ?? 0) + SPRUNG }],
     ]),
     [s1, hit],
-    [s1 + 2.6, over(hit, 1.06)],
+    [s1 + 2.6, spent],
     ...(hold > s1 + 9 ? [[s1 + 7.6, after] as const] : []),
-    [hold, after],
+    [hold, blend(spent, after, clamp((hold - s1 - 2.6) / EASES, 0, 1))],
     [Math.max(hold + 6, T.total - 1), {}],
   ];
   const lead = (c: Channel): number => (kick && HEEL[c] !== undefined ? HEEL[c]! : (LEAD[c] ?? 0));
@@ -552,6 +555,10 @@ function strike(
     const u = clamp((t - a) / (b - a), 0, 1);
     p.tumble -= TAU * S.flip * ease(u);
     if (g) p.py += 3.2 * Math.sin(u * Math.PI);
+  }
+  if (S.drill === "ride") {
+    const carve = Math.sin(clamp((t - T.start) / T.active, 0, 1) * Math.PI);
+    add(p, CARVE, carve * (g ? 0.6 : 1));
   }
   if (S.drill === "bore" && t > T.start - 1 && t < T.start + T.active + 1) {
     const beat = ((t - T.start) % every) / every;
