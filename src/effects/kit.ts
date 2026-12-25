@@ -5,6 +5,7 @@ import type { Lamps, StageLook } from "#/stage/index.ts";
 import type { Stage } from "#/tuning/index.ts";
 import { Beams } from "./beams.ts";
 import { Clouds } from "./clouds.ts";
+import { Columns } from "./columns.ts";
 import { GLOW, Glows } from "./glows.ts";
 import { Peek } from "./peek.ts";
 import { BOOK } from "./plume.ts";
@@ -54,6 +55,7 @@ export class Kit {
   readonly glows: Glows;
   readonly marks: Glows;
   readonly beams: Beams;
+  readonly columns: Columns;
   readonly trails: Trails;
   readonly arcs: Arcs;
   readonly strokes: Strokes;
@@ -75,6 +77,7 @@ export class Kit {
     this.clouds = new Clouds(760, this.air, this.peek, 5);
     this.glows = new Glows(900, this.air, this.sides, 6);
     this.beams = new Beams(420, this.air, this.sides, this.peek, 7);
+    this.columns = new Columns(16, this.air, this.sides, this.beams.clock, 7);
     this.arcs = new Arcs(9000, this.air, this.sides, 6, this.beams.clock);
     this.strokes = new Strokes(9000, this.air, this.sides, this.peek, 7);
     group.add(
@@ -83,6 +86,7 @@ export class Kit {
       this.clouds.mesh,
       this.glows.mesh,
       this.beams.mesh,
+      this.columns.mesh,
       this.arcs.mesh,
       this.strokes.mesh,
       ...this.shards.meshes,
@@ -135,6 +139,7 @@ export class Kit {
 
   open(alpha: number): void {
     this.beams.begin((this.beat + alpha) / 60);
+    this.columns.begin();
     this.trails.begin();
     this.arcs.begin();
     this.strokes.begin();
@@ -143,6 +148,7 @@ export class Kit {
 
   close(): void {
     this.beams.end();
+    this.columns.end();
     this.trails.end();
     this.arcs.end();
     this.strokes.end();

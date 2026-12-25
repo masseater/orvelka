@@ -30,7 +30,9 @@ import {
   shone,
   sideOf,
   signOf,
+  smoulders,
   stand,
+  steam,
   swell,
   swelling,
   thump,
@@ -238,13 +240,14 @@ export class Volleys {
     if (t.live && t.look === "ray") reach(w, t);
     t.live = false;
     t.dying++;
+    steam(this.kit, w.stage, t);
     t.pts.shift();
     const spent =
       t.look === "ray"
         ? !lingers(t)
         : t.look === "pulse"
           ? !swelling(t)
-          : t.dying > 6 && t.pts.length < 2;
+          : t.dying > 6 && t.pts.length < 2 && !smoulders(t);
     if (spent) this.tracks.delete(t.id);
   }
 
@@ -293,8 +296,8 @@ export class Volleys {
         (t.live ? 1 : Math.max(0, 1 - t.dying / 7)) * Math.min(1, (spec.life - t.age) / 10),
         floor,
       );
+    if (look === "laser") return shaft(kit, w.stage, t, p, alpha, eye);
     if (!t.live) return;
-    if (look === "laser") return shaft(kit, t, p, alpha, eye);
     if (look === "surf") return breaker(kit, w.stage, t, p, alpha, eye);
     if (look === "star")
       return orrery(kit, t.team, p, spec.radius, shone(t), w.frame + alpha + t.id, eye, fresh);

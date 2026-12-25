@@ -54,6 +54,7 @@ export const LINE = {
   rope: 7,
   smoke: 8,
   pair: 9,
+  furrow: 22,
 } as const;
 export const HEAD = {
   sail: 10,
@@ -108,7 +109,11 @@ export class Strokes {
     const to = f3(cameraPosition.sub(A.xyz));
     const far = f1(max(length(to), 0.01));
     const view = f3(to.div(far));
-    const side = f3(normalize(cross(B.xyz, view).add(vec3(0.00001, 0.00002, 0))));
+    const form = f1(floor(D.z));
+    const lying = form.equal(LINE.furrow);
+    const side = f3(
+      normalize(cross(B.xyz, either3(lying, vec3(0, 1, 0), view)).add(vec3(0.00001, 0.00002, 0))),
+    );
     const rise = f3(cross(view, side));
     const at = f3(A.xyz.add(side.mul(A.w.mul(B.w))).add(rise.mul(D.y)));
     const m = w.material;
@@ -120,7 +125,6 @@ export class Strokes {
         "vStrokeAir",
       ),
     );
-    const form = f1(floor(D.z));
     const seed = f1(D.z.sub(form));
     const is = (n: number): unknown => form.equal(n);
     const [a, x, wide, heat] = [f1(B.w), f1(D.x), f1(A.w), f1(abs(D.w))];
@@ -253,6 +257,27 @@ export class Strokes {
         .mul(smoothstep(1, 0.25, reach).mul(0.62).add(0.38))
         .add(GLOWING.mul(heat.mul(heat)).mul(float(1).sub(reach)).mul(lump.add(0.3)))
         .mul(smokeA),
+    );
+
+    const grit = f1(
+      texture(grainTexture(), vec2(x.mul(0.019).add(seed.mul(5.3)), a.mul(0.24).add(seed))).w,
+    );
+    const crumb = f1(
+      texture(grainTexture(), vec2(x.mul(0.071).add(seed.mul(2.7)), a.mul(0.62).add(seed.mul(9))))
+        .x,
+    );
+    const torn = f1(flank.add(grit.sub(0.5).mul(0.7)).add(crumb.sub(0.5).mul(0.42)));
+    const crust = f1(smoothstep(0.42, 0.62, torn).mul(smoothstep(1, 0.76, torn)));
+    const bed = f1(smoothstep(0.62, 0.4, torn));
+    const molten = f1(smoothstep(0.3, 0.02, torn).mul(heat));
+    const furrowA = f1(clamp(crust.mul(0.86).add(bed.mul(0.58)).add(molten), 0, 1).mul(tone.w));
+    const furrowC = f3(
+      tone.xyz
+        .mul(air.sky.mul(0.8).add(air.light.mul(0.72)))
+        .mul(crust.mul(0.9))
+        .add(GLOWING.mul(molten))
+        .add(WHITE_HOT.mul(molten.mul(molten)))
+        .mul(tone.w),
     );
 
     const [u, v] = [a, x];
@@ -397,7 +422,11 @@ export class Strokes {
         either3(
           is(LINE.rule),
           ruleC.mul(tone.w),
-          either3(is(LINE.rope), ropeC, either3(form.lessThan(9.5), smokeC, headC.mul(tone.w))),
+          either3(
+            is(LINE.rope),
+            ropeC,
+            either3(form.lessThan(9.5), smokeC, either3(lying, furrowC, headC.mul(tone.w))),
+          ),
         ),
       ),
     );
@@ -407,7 +436,11 @@ export class Strokes {
       either(
         is(LINE.rule),
         ruleA.mul(tone.w),
-        either(is(LINE.rope), ropeA, either(form.lessThan(9.5), smokeA, headA.mul(tone.w))),
+        either(
+          is(LINE.rope),
+          ropeA,
+          either(form.lessThan(9.5), smokeA, either(lying, furrowA, headA.mul(tone.w))),
+        ),
       ),
     );
     const force = f1(air4.x.mul(air4.y));

@@ -1,13 +1,15 @@
-import { Vector3 } from "three/webgpu";
+import type { Vector3 } from "three/webgpu";
+import { clamp } from "#/math.ts";
 import type { V } from "#/render/index.ts";
 import { groundAt, type Shot, type World } from "#/sim/index.ts";
 import { xyz } from "#/vec.ts";
-import { SHAFT } from "../beams.ts";
+import type { Stage } from "#/tuning/index.ts";
 import { GLOW } from "../glows.ts";
 import type { Kit } from "../kit.ts";
 import { massive } from "../omen.ts";
 import { BOOK } from "../plume.ts";
-import { loops, pour } from "../torrent.ts";
+import { pour } from "./pour.ts";
+import { furrow, ploughs, rigOf, smoulders } from "./rigs.ts";
 import type { Track } from "./track.ts";
 
 const ASHEN: V = [0.12, 0.1, 0.09];
@@ -17,7 +19,7 @@ export function scorch(kit: Kit, w: World, s: Shot, t: Track): void {
   const from = t.now.clone().add(t.off);
   const face = kit.sides.rgb(s.team);
   const power = Math.min(1, s.age / 4) * Math.min(1, (s.spec.life - s.age) / 8 + 0.15);
-  if (massive(s.spec)) pour(kit, w.stage, s, xyz(from), xyz(t.dir));
+  if (massive(s.spec)) pour(kit, w.stage, s, t, xyz(from), xyz(t.dir), power);
   else if (s.age % 2 === 0) {
     const mouth: V = [
       from.x + t.dir.x * r * 0.6,
@@ -26,15 +28,15 @@ export function scorch(kit: Kit, w: World, s: Shot, t: Track): void {
     ];
     kit.glows.add(GLOW.orb, {
       at: mouth,
-      size: (3 + r * 2.6) * power,
-      color: kit.sides.tone(s.team, 3.4, 0.35),
+      size: (1.5 + r * 1.2) * power,
+      color: kit.sides.tone(s.team, 3.2, 0.3),
       life: 5,
-      alpha: 0.9,
+      alpha: 0.8,
       hold: 0.5,
     });
     kit.glows.add(GLOW.star, {
       at: mouth,
-      size: (2.4 + r * 1.7) * power,
+      size: (2 + r * 1.1) * power,
       color: kit.sides.tone(s.team, 4.6, 0.5),
       life: 3,
       alpha: 0.8,
@@ -101,26 +103,33 @@ export function scorch(kit: Kit, w: World, s: Shot, t: Track): void {
     });
 }
 
-export function shaft(kit: Kit, t: Track, p: Vector3, alpha: number, eye: Vector3): void {
-  const { spec } = t;
-  const k = Math.min(1, t.age / 4) * Math.min(1, (spec.life - t.age) / 8 + 0.12);
-  const e = new Vector3().copy(t.now).addScaledVector(t.v, t.length);
-  const beam = (a: V, b: V): void =>
-    kit.beams.put(
-      a,
-      b,
+export function shaft(
+  kit: Kit,
+  stage: Stage,
+  t: Track,
+  p: Vector3,
+  alpha: number,
+  eye: Vector3,
+): void {
+  const { spec, dir } = t;
+  if (ploughs(t) && (t.live || smoulders(t)))
+    furrow(kit, stage, t, xyz(p), xyz(dir), t.length, alpha);
+  if (!t.live) return;
+  const age = t.age + alpha;
+  const k = Math.min(1, age / 4) * clamp((spec.life - age) / 8 + 0.12, 0, 1);
+  const rig = rigOf(t.source);
+  const cast = (from: V, way: V, long: number): void => {
+    kit.columns.put(
+      from,
+      [from[0] + way[0] * long, from[1] + way[1] * long, from[2] + way[2] * long],
       (spec.radius * 1.12 + 0.25) * (0.3 + 0.7 * k),
       kit.sides.tone(t.team, 1.2),
-      SHAFT.pillar,
-      0.4 + 0.75 * k,
+      0.2 + 0.8 * k,
+      rig.weave,
       t.id * 0.137,
     );
-  beam(xyz(p), xyz(e));
-  if (massive(spec)) loops(kit, t, xyz(p), xyz(t.dir), alpha, eye);
-  if (t.after > 0)
-    beam(xyz(t.turn), [
-      t.turn.x + t.v.x * t.after,
-      t.turn.y - t.v.y * t.after,
-      t.turn.z + t.v.z * t.after,
-    ]);
+    rig.draw?.({ kit, stage, t, from, dir: way, long, age, power: k, eye });
+  };
+  cast(xyz(p), xyz(dir), t.length);
+  if (t.after > 0) cast(xyz(t.turn), [dir.x, -dir.y, dir.z], t.after);
 }
