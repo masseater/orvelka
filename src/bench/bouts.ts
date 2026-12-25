@@ -1,10 +1,10 @@
+import { beside } from "#/camera/index.ts";
 import { NEUTRAL, stepWorld, type Fighter, type World } from "#/sim/index.ts";
 import { close, parse } from "#/trials/index.ts";
 import { CARDS, MACHINES, isMelee, trunk, type MoveCard } from "#/tuning/index.ts";
 import { Album, battleView, field, loadBattle, screen } from "./album.ts";
 import { during, open } from "./pick.ts";
 import { numbers } from "./query.ts";
-import { beside } from "./reel.ts";
 
 const REST = 40;
 const TAIL = 200;
