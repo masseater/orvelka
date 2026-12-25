@@ -5,7 +5,7 @@ import { type F3, type F4, f3, f4 } from "./node.ts";
 export const silent = () => mrt({ normal: vec4(0, 0, 0, 0) });
 
 export function shining(): MeshBasicNodeMaterial {
-  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, fog: false });
+  const m = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true, fog: false });
   m.blending = CustomBlending;
   m.blendEquation = AddEquation;
   m.blendSrc = OneFactor;

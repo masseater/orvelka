@@ -1,4 +1,5 @@
-import { type CanvasTarget, type Group, InstancedMesh, type Light, type Mesh, type Object3D, type WebGPURenderer } from "three/webgpu";
+import { type CanvasTarget, type DirectionalLight, type Group, InstancedMesh, type Light, type Mesh, type Object3D, type WebGPURenderer } from "three/webgpu";
+import { drawAhead, finishDraws } from "./ahead.ts";
 import type { ViewPipeline } from "./pipeline.ts";
 import { RANKS, Sight } from "./rig.ts";
 
@@ -66,11 +67,14 @@ export async function prepare(scene: Object3D, pipes: readonly ViewPipeline[]): 
 }
 
 export async function rehearse(renderer: WebGPURenderer, scene: Object3D, angles: readonly Angle[]): Promise<void> {
-  await prepare(scene, angles.map((a) => a.pipe));
-  bare(scene, () => angles.forEach(({ target, pipe }) => {
-    if (target) renderer.setCanvasTarget(target);
-    pipe.warm();
-  }));
+  drawAhead(renderer, () => {
+    for (const { shadow } of scene.children as DirectionalLight[]) if (shadow) shadow.needsUpdate = true;
+    bare(scene, () => angles.forEach(({ target, pipe }) => {
+      if (target) renderer.setCanvasTarget(target);
+      pipe.warm();
+    }));
+  });
+  await finishDraws(renderer);
   parade(scene, () => angles[0]!.pipe.glance());
   const { device, gl } = renderer.backend as { device?: GPUDevice; gl?: WebGL2RenderingContext };
   gl?.finish();

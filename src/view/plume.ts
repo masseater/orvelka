@@ -13,7 +13,7 @@ async function fetched(name: string): Promise<Blob> {
 }
 
 function sheet(): DataArrayTexture {
-  const t = new DataArrayTexture(new Uint8Array(RES * RES * 4 * FRAMES * NAMES.length), RES, RES, FRAMES * NAMES.length);
+  const t = new DataArrayTexture(null, RES, RES, FRAMES * NAMES.length);
   t.format = RGBAFormat;
   t.type = UnsignedByteType;
   t.colorSpace = NoColorSpace;
@@ -21,8 +21,14 @@ function sheet(): DataArrayTexture {
   t.minFilter = LinearMipmapLinearFilter;
   t.generateMipmaps = true;
   t.anisotropy = 1;
-  t.needsUpdate = true;
+  print(t, null);
   return t;
+}
+
+function print(t: DataArrayTexture, drawn: Uint8Array | null): void {
+  t.image.data = drawn;
+  t.source.dataReady = t.mipmapsAutoUpdate = !!drawn;
+  t.needsUpdate = true;
 }
 
 let sheets: [DataArrayTexture, DataArrayTexture] | null = null;
@@ -32,10 +38,7 @@ export function plumes(): Promise<void> {
   const into = plumeSheets();
   coming ??= Promise.all(NAMES.map(fetched)).then(async (books) => {
     const drawn = await errand<Uint8Array[], Uint8Array[]>(() => new Worker(new URL("./plume.worker.ts", import.meta.url), { type: "module" }), books, (sent) => sent, () => unroll(books));
-    for (const [i, t] of into.entries()) {
-      t.image.data = drawn[i]!;
-      t.needsUpdate = true;
-    }
+    for (const [i, t] of into.entries()) print(t, drawn[i]!);
   });
   return coming;
 }

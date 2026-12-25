@@ -9,6 +9,7 @@ import { type BurstId, MACHINES } from "../tuning.ts";
 import { BattleView } from "../view/battle.ts";
 import { Hud } from "../ui/hud.ts";
 import { loadTypeface } from "../ui/typeface.ts";
+import { finishDraws } from "../view/ahead.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { screen } from "./album.ts";
 
@@ -23,6 +24,7 @@ export async function duel(q: URLSearchParams): Promise<void> {
   const until = Number(q.get("t") ?? 60);
   await Promise.all([loadTypeface(), stock(), ...crew(pick.filter((i) => i !== null)).map((i) => refine(MACHINES[i]!.id))]);
   const view = new BattleView(renderer, w, [{ slot: Number(q.get("me") ?? 0), target: null }], (q.get("quality") ?? "mid") as Quality);
+  await finishDraws(renderer);
   const board = document.createElement("canvas");
   board.width = innerWidth * devicePixelRatio;
   board.height = innerHeight * devicePixelRatio;

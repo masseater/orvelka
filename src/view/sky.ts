@@ -1,6 +1,7 @@
-import { BackSide, Color, DirectionalLight, HemisphereLight, Mesh, MeshBasicNodeMaterial, type Node, PMREMGenerator, RedFormat, RenderTarget, Scene, SphereGeometry, type Texture, UnsignedByteType, Vector3, type WebGPURenderer } from "three/webgpu";
+import { BackSide, Color, type CubeRenderTarget, DirectionalLight, HemisphereLight, Mesh, MeshBasicNodeMaterial, type Node, PMREMGenerator, RedFormat, RenderTarget, Scene, SphereGeometry, type Texture, UnsignedByteType, Vector3, type WebGPURenderer } from "three/webgpu";
 import { clamp, dot, float, mix, modelViewProjection, mx_fractal_noise_float, normalize, positionLocal, pow, screenCoordinate, smoothstep, texture, uniform, vec2, vec3, vec4 } from "three/tsl";
 import { bake } from "./bake.ts";
+import { drawAhead } from "./ahead.ts";
 import { f4 } from "./node.ts";
 import { release } from "./release.ts";
 
@@ -63,8 +64,7 @@ export function environment(renderer: WebGPURenderer, look: SkyLook): { texture:
   const s = new Scene();
   s.add(skyDome(renderer, look, 50, false));
   const g = new PMREMGenerator(renderer);
-  const target = g.fromScene(s, 0.02, 0.1, 100);
-  release(s);
+  const target = drawAhead<CubeRenderTarget>(renderer, (renderTarget) => g.fromScene(s, 0.02, 0.1, 100, { renderTarget }), () => release(s));
   return { texture: target.texture, dispose: () => { target.dispose(); g.dispose(); } };
 }
 

@@ -4,6 +4,7 @@ import { STAGES } from "../sim/stage.ts";
 import type { World } from "../sim/state.ts";
 import type { BurstId } from "../tuning.ts";
 import { createRenderer } from "../view/arena.ts";
+import { finishDraws } from "../view/ahead.ts";
 import { STUDIO, environment } from "../view/sky.ts";
 
 export async function screen(q: URLSearchParams, w = innerWidth, h = innerHeight, ratio = devicePixelRatio): Promise<WebGPURenderer> {
@@ -26,6 +27,7 @@ export async function studio(w: number, h: number, wall: number, { antialias = t
   const scene = new Scene();
   scene.background = new Color(wall);
   scene.environment = environment(renderer, STUDIO).texture;
+  await finishDraws(renderer);
   scene.environmentIntensity = 0.75;
   return { renderer, scene };
 }
@@ -56,6 +58,7 @@ export class Album {
   }
 
   async shoot(col: number, row: number, frame: () => void, note: string, { over, corner, px = 13, at = [6, 14] }: { over?: (() => void) | undefined; corner?: (() => readonly [number, number]) | undefined; px?: number; at?: readonly [number, number] } = {}): Promise<void> {
+    await finishDraws(this.renderer);
     for (let k = this.warm ? 1 : 0; k < 2; k++) {
       await new Promise(requestAnimationFrame);
       frame();

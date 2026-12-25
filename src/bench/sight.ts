@@ -11,6 +11,7 @@ import { Hud } from "../ui/hud.ts";
 import { loadTypeface } from "../ui/typeface.ts";
 import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
+import { finishDraws } from "../view/ahead.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { plumes } from "../view/plume.ts";
 
@@ -107,6 +108,7 @@ export async function sight(q: URLSearchParams): Promise<void> {
   const minds = w.fighters.map((f) => new Cpu(f.slot, num("level", 2), seed));
   await Promise.all([loadTypeface(), stock(), plumes(), ...crew(list).map((i) => refine(MACHINES[i]!.id))]);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "mid") as Quality);
+  await finishDraws(renderer);
   const board = document.createElement("canvas");
   const tile = num("tile", 0.5);
   board.width = cw * cols * tile;

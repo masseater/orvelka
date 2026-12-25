@@ -124,8 +124,7 @@ export function loam(renderer: WebGPURenderer, soil: Soil): Texture {
   const step = (2 * TILE[soil]) / SIZE;
   const here = read(0, 0);
   const slope = vec2(read(-1, 0).x.sub(read(1, 0).x), read(0, -1).x.sub(read(0, 1).x)).div(step);
-  bake(renderer, map, vec4(slope.div(length(vec3(slope, 1))).mul(0.5).add(0.5), here.y.clamp(0, 1), here.z.clamp(0, 1)) as unknown as Node<"vec4">);
-  rough.dispose();
+  bake(renderer, map, vec4(slope.div(length(vec3(slope, 1))).mul(0.5).add(0.5), here.y.clamp(0, 1), here.z.clamp(0, 1)) as unknown as Node<"vec4">, () => rough.dispose());
   had.set(soil, map.texture);
   return map.texture;
 }

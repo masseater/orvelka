@@ -8,6 +8,7 @@ import { stepWorld } from "../sim/world.ts";
 import { MACHINES } from "../tuning.ts";
 import { createRenderer } from "../view/arena.ts";
 import { BattleView } from "../view/battle.ts";
+import { finishDraws } from "../view/ahead.ts";
 import type { Quality } from "../view/pipeline.ts";
 import { plumes } from "../view/plume.ts";
 
@@ -25,6 +26,7 @@ export async function weigh(q: URLSearchParams): Promise<void> {
   const w = createWorld({ stage: num("s", 0), seed, slots: list.map((machine) => ({ machine, burst: 0 })) });
   await Promise.all([stock(), plumes(), ...crew(list).map((i) => refine(MACHINES[i]!.id))]);
   const view = new BattleView(renderer, w, [{ slot: 0, target: null }], (q.get("quality") ?? "high") as Quality);
+  await finishDraws(renderer);
   const minds = w.fighters.map((f) => new Cpu(f.slot, 2, seed));
   const { queue } = (renderer.backend as unknown as { device: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device;
   const [tick, frame, draw]: number[][] = [[], [], []];

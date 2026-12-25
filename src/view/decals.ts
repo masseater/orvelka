@@ -17,7 +17,7 @@ export function decalTexture(wanted: Sheet | null): Texture {
   let t = made.get(sheet);
   if (!t) {
     const c = new OffscreenCanvas(sheet.size, sheet.size);
-    draw(sheet, c.getContext("2d")!);
+    draw(sheet, c.getContext("2d", { willReadFrequently: true })!);
     t = new CanvasTexture(c);
     t.flipY = false;
     t.premultiplyAlpha = true;

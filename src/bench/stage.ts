@@ -5,6 +5,7 @@ import { STAGES, groundAt } from "../sim/stage.ts";
 import { stepWorld } from "../sim/world.ts";
 import { MACHINES } from "../tuning.ts";
 import { createArena } from "../view/arena.ts";
+import { finishDraws } from "../view/ahead.ts";
 import { Motion } from "../view/motion.ts";
 import { createPipeline, type Quality } from "../view/pipeline.ts";
 import { createRig } from "../view/rig.ts";
@@ -18,6 +19,7 @@ export async function stage(q: URLSearchParams): Promise<void> {
   const s = STAGES[Number(q.get("s") ?? 0)]!;
   const t0 = performance.now();
   const arena = createArena(renderer, s);
+  await finishDraws(renderer);
   const t1 = performance.now();
   const cam = new PerspectiveCamera(Number(q.get("fov") ?? 52), innerWidth / innerHeight, 0.5, 6000);
   const from = (q.get("from") ?? "0,22,120").split(",").map(Number);
