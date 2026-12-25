@@ -1,5 +1,5 @@
 import { beyond, stance, under } from "#/camera/board-kit.ts";
-import { both, charge, duet, finish, loft, pose, wide } from "#/camera/cue-kit.ts";
+import { both, charge, duet, finish, pose, wide, facing } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const semaphore: MachineCues = {
@@ -59,6 +59,6 @@ export const semaphore: MachineCues = {
       each: duet({ hit: false, ease: 12 }),
       last: finish({ orbit: 40, dolly: 1.04, rise: -10, fov: 4 }),
     },
-    b: { last: loft() },
+    b: { last: facing() },
   },
 };

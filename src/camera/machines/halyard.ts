@@ -25,6 +25,7 @@ export const halyard: MachineCues = {
     super: reveal({ orbit: 28, focus: 0.4 }),
   },
   bouts: {
+    n: { each: cut({ hit: false, ease: 12, orbit: 46 }) },
     f: { each: cut({ orbit: 47, dolly: 0.84 }) },
     s: { last: crush({ ...ABOVE, orbit: 50 }) },
   },

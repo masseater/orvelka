@@ -63,15 +63,15 @@ export default strings({
   b: smash({
     stages: [
       {
-        way: "drop",
+        way: "over",
         start: 21,
         via: [
-          [-13, 0, 15, 20],
-          [-6, 0, 11, 27],
+          [-13, 0, 17, 19],
+          [-5, 0, 11, 29],
         ],
-        spot: [0, 7, 5],
-        exit: [0, 9, -12],
-        by: 8,
+        spot: [0, 7, 10],
+        exit: [0, -22, 0],
+        by: 13,
         total: 48,
         dmg: 84,
         reach: 15.5,

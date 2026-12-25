@@ -200,6 +200,7 @@ export interface Style {
   prop?: number;
   stoop?: number;
   bounce?: number;
+  squat?: number;
   cant?: number;
   grasp?: number;
   sling?: { at: readonly [number, number, number]; turn: readonly [number, number, number] };
