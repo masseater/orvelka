@@ -8,19 +8,15 @@ import {
   type SimEvent,
   type World,
 } from "#/sim/index.ts";
-import { STAGES } from "#/tuning/index.ts";
-import { LEVEL } from "./take.ts";
+import { MACHINES, STAGES, type Stage } from "#/tuning/index.ts";
+import type { Cue } from "./showcase.ts";
+import { LEVEL, stepOf, type Step } from "./take.ts";
 
 const CHEST = 9;
 const NOBODY = 999;
 
-interface Body {
-  x: number;
-  y: number;
-  z: number;
-  hp: number;
+interface Body extends Step {
   state: number;
-  target: number;
   reacts: boolean;
   swings: boolean;
   roused: boolean;
@@ -61,15 +57,11 @@ export class Footage {
     const at = w.frame;
     const before = this.bodies[at - 1];
     this.bodies[at] = w.fighters.map((f) => ({
-      x: f.x,
-      y: f.y,
-      z: f.z,
-      hp: f.hp,
+      ...stepOf(f),
       state: f.state,
-      target: f.target,
       reacts: isReacting(f),
       swings: f.meleeKey !== "",
-      roused: f.burstLeft > 0,
+      roused: f.burstLeft > 0 || f.standLeft > 0,
     }));
     for (const f of w.fighters)
       if (f.state === ST.land && before?.[f.slot]!.state !== ST.land) this.landed[f.slot] = at;
@@ -97,6 +89,14 @@ export class Footage {
     return this.bodies[Math.min(this.frames, Math.max(1, at))]![slot]!;
   }
 
+  get stage(): Stage {
+    return STAGES[this.setup.stage]!;
+  }
+
+  steps(from: number, frames: number): readonly (readonly Step[])[] {
+    return this.bodies.slice(from, from + frames);
+  }
+
   foes(slot: number): readonly number[] {
     return slot < 2 ? [2, 3] : [0, 1];
   }
@@ -116,8 +116,7 @@ export class Footage {
 
   clear(a: number, b: number, at: number): boolean {
     const [p, q] = [this.body(a, at), this.body(b, at)];
-    const stage = STAGES[this.setup.stage]!;
-    return segmentHit(stage, p.x, p.y + CHEST, p.z, q.x, q.y + CHEST, q.z) < 0;
+    return segmentHit(this.stage, p.x, p.y + CHEST, p.z, q.x, q.y + CHEST, q.z) < 0;
   }
 
   alone(slot: number, at: number, but: number): number {
@@ -128,6 +127,17 @@ export class Footage {
 
   some(t: SimEvent["t"], from: number, to: number): Deed[] {
     return this.deeds.filter((e) => e.t === t && e.at >= from && e.at <= to);
+  }
+
+  idOf(slot: number): string {
+    return MACHINES[this.setup.slots[slot]!.machine]!.id;
+  }
+
+  cues(slot: number, [t, move]: Cue, from: number, to: number): Deed[] {
+    const name = `${this.idOf(slot)}.${move}`;
+    return this.some(t, from, to).filter(
+      ({ a, s }) => a === slot && (!move || s === name || s.startsWith(`${name}|`)),
+    );
   }
 
   hits(by: number, from: number, to: number): Deed[] {

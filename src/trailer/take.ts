@@ -12,6 +12,7 @@ export interface Take {
   frames: number;
   seat: number;
   at: number;
+  since?: number;
 }
 
 export const setupOf = ({ slots, stage, seed }: Take): MatchSetup => ({
@@ -20,10 +21,23 @@ export const setupOf = ({ slots, stage, seed }: Take): MatchSetup => ({
   seed,
 });
 
-export function playTake(take: Take): Tally & { words: number[][] } {
+export interface Step {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  hp: number;
+  target: number;
+}
+
+export const stepOf = ({ x, y, z, yaw, hp, target }: Step): Step => ({ x, y, z, yaw, hp, target });
+
+export function playTake(take: Take): Tally & { words: number[][]; steps: Step[][] } {
   const words: number[][] = [[], [], [], []];
-  const tally = playMatch(setupOf(take), LEVEL, (_, pads) =>
-    pads.forEach((pad, i) => words[i]!.push(pad)),
-  );
-  return { ...tally, words };
+  const steps: Step[][] = [];
+  const tally = playMatch(setupOf(take), LEVEL, (w, pads) => {
+    pads.forEach((pad, i) => words[i]!.push(pad));
+    steps[w.frame] = w.fighters.map(stepOf);
+  });
+  return { ...tally, words, steps };
 }

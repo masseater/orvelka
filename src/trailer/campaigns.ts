@@ -1,15 +1,11 @@
-import { MACHINES } from "#/tuning/index.ts";
+import { SHOWCASES } from "./showcase.ts";
 
 export const HERO = "halyard";
+const STRIKER = "fid";
 const STORY = ["hook", "landing", "dodge", "chain", "comeback"] as const;
-export const TOGETHER = { pair: "whalefall", rescue: "drydock" } as const;
+export const TOGETHER = { pair: "saltpan", rescue: "drydock" } as const;
 
 const TOUR = ["drydock", "whalefall", "saltpan"] as const;
-export const ROSTER: readonly { id: string; stage: string }[] = MACHINES.filter(
-  (m) => m.id !== HERO,
-)
-  .toSorted((a, b) => b.cost - a.cost)
-  .map(({ id }, i) => ({ id, stage: TOUR[i % TOUR.length]! }));
 
 export interface Campaign {
   stage: string;
@@ -19,18 +15,15 @@ export interface Campaign {
   roles: readonly string[];
 }
 
+const EVERYONE = SHOWCASES.map((s) => s.id);
+
 export const CAMPAIGNS: readonly Campaign[] = [
-  {
-    stage: "saltpan",
-    hero: HERO,
-    crew: ROSTER.map((r) => r.id),
-    matches: 6000,
-    roles: STORY,
-  },
+  { stage: "drydock", hero: STRIKER, crew: EVERYONE, matches: 600, roles: ["strike"] },
+  { stage: "saltpan", hero: HERO, crew: EVERYONE, matches: 6000, roles: STORY },
   ...TOUR.map((stage) => {
-    const crew = ROSTER.filter((r) => r.stage === stage).map((r) => r.id);
+    const crew = SHOWCASES.filter((s) => s.stage === stage).map((s) => s.id);
     const joint = Object.entries(TOGETHER).flatMap(([role, at]) => (at === stage ? [role] : []));
-    return { stage, hero: null, crew, matches: 400, roles: [...crew, ...joint] };
+    return { stage, hero: null, crew, matches: 800, roles: [...crew, ...joint] };
   }),
 ];
 

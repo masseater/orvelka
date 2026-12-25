@@ -1,4 +1,4 @@
-import { FACE, TALL, WIDE, out, plate, ribbon } from "#/film/index.ts";
+import { FACE, WIDE, out, plate, ribbon } from "#/film/index.ts";
 import { Brush, GOLD, INK, SALT, SIDE, alpha } from "#/lettering/index.ts";
 import { MACHINES, machineIndex } from "#/tuning/index.ts";
 import type { Sign } from "./story.ts";
@@ -7,7 +7,13 @@ const SOLID = alpha(INK, 0.95);
 const LEFT = 62;
 const UNDER_NOTICE = 306;
 const FOOT = 950;
+const TITLE = { y: 748, tall: 178, size: 142, wide: 660 } as const;
+const TRAIT = { name: 42, line: 50, tall: 84, pad: 30 } as const;
 const HOME = "masseater.github.io/orvelka";
+const CREDITS = [
+  "音源  CrocellKit: DrumGizmo.org / epic-choir: thepok (VocalSet)",
+  "Sonic Palimpsest: University of Kent ― CC BY 4.0",
+] as const;
 
 export class Signs {
   private readonly b: Brush;
@@ -24,6 +30,7 @@ export class Signs {
     if (sign.kind === "line") this.line(sign.text, sign.split ? UNDER_NOTICE : FOOT, t);
     if (sign.kind === "gauge") this.gauge(gauge, sign.side, t);
     if (sign.kind === "machine") this.machine(sign.id, sign.order, t);
+    if (sign.kind === "trait") this.trait(sign.id, sign.text, t);
     if (sign.kind === "card") this.card(t);
     b.g.restore();
   }
@@ -69,43 +76,61 @@ export class Signs {
 
   private machine(id: string, order: number, t: number): void {
     const { b } = this;
-    const { kana, cost, role } = MACHINES[machineIndex(id)]!;
+    const { kana, cost } = MACHINES[machineIndex(id)]!;
+    if (!order)
+      ribbon(
+        b,
+        `全${MACHINES.length}機`,
+        LEFT + 14,
+        TITLE.y - 72,
+        40,
+        64,
+        30,
+        INK,
+        SALT,
+        out((t - 6) / 8),
+      );
+    const e = out((t + 2) / 6);
+    const { y, size, tall, wide } = TITLE;
     ribbon(
       b,
-      `全${MACHINES.length}機`,
-      LEFT + 10,
-      UNDER_NOTICE - 64,
-      34,
-      56,
-      28,
-      INK,
-      SALT,
-      order ? 1 : out(t / 6),
-    );
-    const e = out((t + 2) / 5);
-    const size = Math.min(116, (116 * 620) / b.wide(kana, 116));
-    const w = ribbon(
-      b,
       kana,
-      LEFT - 26 * (1 - e),
-      UNDER_NOTICE,
-      size,
-      150,
-      40,
+      LEFT - 40 * (1 - e),
+      y,
+      Math.min(size, (size * wide) / b.wide(kana, size)),
+      tall,
+      46,
       SALT,
       SOLID,
       e,
       "Orvelka",
     );
-    const y = UNDER_NOTICE + 158;
-    const cw = b.wide(String(cost), 46);
-    const long = Math.max(w * 0.62, cw + b.wide(role, 32, FACE, 900) + 84);
-    b.g.save();
-    plate(b, LEFT - 6, y, long, 60, GOLD, e);
-    b.g.clip();
-    b.text(String(cost), LEFT + 30, y + 46, 46, INK);
-    b.text(role, LEFT + 50 + cw, y + 42, 32, INK, "left", 900, FACE);
-    b.g.restore();
+    ribbon(
+      b,
+      String(cost),
+      LEFT - 10,
+      y + tall + 8,
+      56,
+      70,
+      34,
+      INK,
+      GOLD,
+      out((t - 4) / 7),
+      "Orvelka",
+    );
+  }
+
+  private trait(id: string, text: string, t: number): void {
+    const { b } = this;
+    const { kana } = MACHINES[machineIndex(id)]!;
+    const { name, line, tall, pad } = TRAIT;
+    const [w, long] = [
+      b.wide(kana, name, "Orvelka", 900) + pad * 2,
+      b.wide(text, line, FACE, 900) + pad * 2,
+    ];
+    const x = (WIDE - w - long) / 2;
+    ribbon(b, text, x + w, FOOT, line, tall, pad, SALT, SOLID, out((t - 3) / 8));
+    ribbon(b, kana, x, FOOT, name, tall, pad, INK, GOLD, out(t / 6), "Orvelka");
   }
 
   private card(t: number): void {
@@ -132,16 +157,8 @@ export class Signs {
     );
     ribbon(b, HOME, 97, 752, 58, 98, 38, INK, GOLD, out((t - 16) / 9));
     ribbon(b, "キーボード / ゲームパッド", 97, 872, 30, 54, 28, SALT, SOLID, out((t - 24) / 9));
-    if (t < 30) return;
-    b.text(
-      "音源  CrocellKit: DrumGizmo.org / epic-choir: thepok (VocalSet) / Sonic Palimpsest: University of Kent ― CC BY 4.0",
-      WIDE - 40,
-      TALL - 30,
-      17,
-      alpha(SALT, 0.85),
-      "right",
-      700,
-      FACE,
+    CREDITS.forEach((text, i) =>
+      ribbon(b, text, 97, 958 + i * 46, 27, 46, 22, SALT, SOLID, out((t - 30) / 9)),
     );
   }
 }

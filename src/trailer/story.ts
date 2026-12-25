@@ -1,7 +1,7 @@
 import { OPENING, VERDICT } from "#/camera/index.ts";
 import { FPS } from "#/film/index.ts";
-import { MACHINES, machineIndex } from "#/tuning/index.ts";
-import { ROSTER, TOGETHER } from "./campaigns.ts";
+import { TOGETHER } from "./campaigns.ts";
+import { OPENER, PACE, SHOWCASES, landsOn } from "./showcase.ts";
 import type { Take } from "./take.ts";
 
 export type Sign = { from: number; until: number } & (
@@ -9,6 +9,7 @@ export type Sign = { from: number; until: number } & (
   | { kind: "line"; text: string; split: boolean }
   | { kind: "gauge"; side: 0 | 1 }
   | { kind: "machine"; id: string; order: number }
+  | { kind: "trait"; id: string; text: string }
   | { kind: "card" }
 );
 
@@ -19,6 +20,7 @@ export interface Cut {
   frames: number;
   from: number;
   go: number;
+  near: number;
   stick: boolean;
   signs: readonly Sign[];
 }
@@ -42,13 +44,9 @@ const COMPANY = {
   rescue: "部屋をつくって通信対戦",
 } as const satisfies Record<keyof typeof TOGETHER, string>;
 const LEAD = 12;
-const paceOf = (id: string, order: number): number => {
-  const { cost } = MACHINES[machineIndex(id)]!;
-  return cost < 2000 ? 1.5 : cost < 3000 || order > 1 ? 2 : 3;
-};
-
 export const beatOf = ({ bar }: Tempo): number => (bar * FPS) / 4;
-export const musicFrom = (tempo: Tempo): number => Math.round(HOOK * beatOf(tempo));
+export const musicFrom = (tempo: Tempo): number =>
+  Math.round((OPENER.beats + HOOK) * beatOf(tempo));
 
 export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo): Cut[] {
   const beat = beatOf(tempo);
@@ -61,25 +59,26 @@ export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo):
     many: number,
     from: (frames: number) => number,
     signs: (frames: number) => readonly Sign[],
-    stick = false,
+    { stick = false, near = 0 } = {},
   ): void => {
     const at = Math.round(beats * beat);
     beats += many;
     const frames = Math.round(beats * beat) - at;
-    cuts.push({ role, act, at, frames, from: from(frames), go, stick, signs: signs(frames) });
+    cuts.push({ role, act, at, frames, from: from(frames), go, near, stick, signs: signs(frames) });
   };
   const clip = (
     role: string,
     many: number,
     hit: number,
     signs: (frames: number) => readonly Sign[],
-    stick = false,
-  ): void => add(role, "clip", many, () => takes[role]!.at - Math.round(hit * beat), signs, stick);
+    how?: { stick?: boolean; near?: number },
+  ): void => add(role, "clip", many, () => takes[role]!.at - Math.round(hit * beat), signs, how);
   const line =
     (text: string, { from = LEAD, split = false } = {}) =>
     (until: number): Sign[] => [{ kind: "line", text, split, from, until }];
 
-  clip("hook", HOOK, 2, () => [], true);
+  clip("strike", OPENER.beats, OPENER.lands, () => [], { near: Math.round(OPENER.beats * beat) });
+  clip("hook", HOOK, 2, () => [], { stick: true });
   add(
     "comeback",
     "opening",
@@ -90,12 +89,20 @@ export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo):
       ...line("戦力6000を先に削りきれ", { from: go + 44 })(frames),
     ],
   );
-  for (const { role, hit, text } of LESSONS) clip(role, 8, hit, line(text), true);
-  ROSTER.forEach(({ id }, order) => {
-    const many = paceOf(id, order);
-    clip(id, many, many > 2 ? 2 : many / 2, (until) => [
-      { kind: "machine", id, order, from: 0, until },
-    ]);
+  for (const { role, hit, text } of LESSONS) clip(role, 8, hit, line(text), { stick: true });
+  SHOWCASES.forEach(({ id, line }, order) => {
+    const { at, since = at } = takes[id]!;
+    const near = Math.round(PACE.near * beat);
+    clip(
+      id,
+      PACE.beats,
+      landsOn(since, at),
+      (until) => [
+        { kind: "machine", id, order, from: 0, until: near },
+        { kind: "trait", id, text: line, from: near + 2, until },
+      ],
+      { near },
+    );
   });
   for (const [role, text] of Object.entries(COMPANY))
     clip(role, 8, 5, line(text, { split: role === "pair" }));
@@ -118,6 +125,7 @@ export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo):
     frames: LINGER,
     from: 0,
     go: 0,
+    near: 0,
     stick: false,
     signs: [{ kind: "card", from: 0, until: LINGER }],
   });

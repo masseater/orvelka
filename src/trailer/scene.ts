@@ -1,6 +1,6 @@
 import type { WebGPURenderer } from "three/webgpu";
 import type { Sound } from "#/audio/index.ts";
-import { OPENING } from "#/camera/index.ts";
+import { OPENING, crestOf, type Take as Look } from "#/camera/index.ts";
 import { Devices } from "#/controls/index.ts";
 import { FPS, assemble } from "#/film/index.ts";
 import { Fit } from "#/frames/index.ts";
@@ -10,6 +10,8 @@ import { REV, packWords } from "#/replay/index.ts";
 import type { SaveData } from "#/save/index.ts";
 import { NEUTRAL } from "#/sim/index.ts";
 import { SETS, type StageSet } from "#/stage/index.ts";
+import { STAGES } from "#/tuning/index.ts";
+import { closeup } from "./closeup.ts";
 import { playTake, setupOf, type Take } from "./take.ts";
 
 const LEAD = 90;
@@ -26,6 +28,9 @@ export interface Casting {
   act: "opening" | "clip" | "finale";
   from: number;
   go: number;
+  near: number;
+  duel: boolean;
+  order: number;
   pair: boolean;
   names: Record<number, string> | null;
 }
@@ -45,25 +50,29 @@ export class Scene {
   private readonly words: readonly (readonly number[])[];
   private readonly end: number;
   private readonly leave: () => void;
+  private readonly near: readonly Look[];
   private clock = 0;
+  private shown = -1;
   readonly since: [number, number] = [-1, -1];
 
   private constructor(
     match: Match,
     take: Take,
     { words, gauge }: ReturnType<typeof playTake>,
+    near: readonly Look[],
     leave: () => void,
   ) {
     this.match = match;
     this.take = take;
     this.words = words;
     this.end = gauge[0];
+    this.near = near;
     this.leave = leave;
   }
 
   static async open(
     { renderer, save, sound: speaker }: Crew,
-    { take, act, from, go, pair, names }: Casting,
+    { take, act, from, go, near, duel, order, pair, names }: Casting,
   ): Promise<Scene> {
     const setup = setupOf(take);
     const played = playTake(take);
@@ -117,7 +126,21 @@ export class Scene {
     const { staging } = match.view;
     Object.defineProperty(staging, "skippable", { value: false });
     staging.drawsNear = false;
-    const scene = new Scene(match, take, played, () => {
+    const { seat, at } = take;
+    const { steps } = played;
+    const looks = near
+      ? closeup(
+          {
+            steps: steps.slice(from, from + near),
+            seat,
+            rival: duel ? steps[at - 1]![seat]!.target : null,
+            order,
+          },
+          (slot) => crestOf(match.view.actors.find((a) => a.slot === slot)!.rig.model),
+          STAGES[setup.stage]!,
+        )
+      : [];
+    const scene = new Scene(match, take, played, looks, () => {
       gate.open = false;
       match.dispose();
       renderer.setCanvasTarget(home);
@@ -128,10 +151,25 @@ export class Scene {
       while (match.world.frame < from - 1) scene.tick(true);
     }
     gate.open = true;
+    scene.shown = 0;
     return scene;
   }
 
+  private get closeup(): Look | null {
+    return this.near[this.shown - 1] ?? null;
+  }
+
+  private aim(): void {
+    if (this.shown < 0 || this.shown > this.near.length) return;
+    this.shown++;
+    const { staging } = this.match.view;
+    const look = this.closeup;
+    if (look) Object.assign(staging, { take: () => look, focus: () => look.look });
+    else for (const own of ["take", "focus"]) Reflect.deleteProperty(staging, own);
+  }
+
   tick(mute: boolean): void {
+    this.aim();
     const { match, since } = this;
     const now = (++this.clock * 1000) / FPS;
     const [own, foe] = this.gauge;
@@ -157,7 +195,7 @@ export class Scene {
       if (world.style.display === "none") return;
       const w = Number.parseInt(world.style.width);
       const x = Number.parseInt(world.style.left);
-      for (const layer of view.staging.wide ? [world] : [world, canvas])
+      for (const layer of view.staging.wide || this.closeup ? [world] : [world, canvas])
         pen.drawImage(layer, x, 0, w, tall);
     });
   }

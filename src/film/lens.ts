@@ -16,6 +16,7 @@ const RAD = Math.PI / 180;
 const ASPECT = 16 / 9;
 const SAFE = { left: -0.88, right: 0.88, low: -0.6, high: 0.66, tall: 0.62 } as const;
 const SOLO = { ...SAFE, low: -0.84, high: 0.84, tall: 0.8 } as const;
+export type Room = Partial<Record<keyof typeof SAFE, number>>;
 const HOLD = 9;
 const EVERY = 5;
 const ANGLES = [26, 38, 52, 66, 80, 94, 108, 122, 138] as const;
@@ -118,10 +119,10 @@ function soften(list: readonly number[], n: number): number[] {
 const calm = (list: readonly number[], pick: (...v: number[]) => number): number[] =>
   soften(soften(spread(list, HOLD * 2, pick), HOLD), HOLD);
 
-export function shootAll(track: Track, { yaw, pitch, fov, sweep }: Aim): View[] {
+export function shootAll(track: Track, { yaw, pitch, fov, sweep }: Aim, room: Room = {}): View[] {
   const ty = Math.tan((fov * RAD) / 2);
   const tx = ty * ASPECT;
-  const { left, right, low, high, tall } = track[0]!.length > 1 ? SAFE : SOLO;
+  const { left, right, low, high, tall } = { ...(track[0]!.length > 1 ? SAFE : SOLO), ...room };
   const last = Math.max(1, track.length - 1);
   const mid = (["x", "y", "z"] as const).map((k) =>
     soften(
@@ -402,10 +403,11 @@ export function choose(
   sun: readonly [number, number, number],
   past: Choice | null,
   order: number,
+  room: Room = {},
 ): Choice {
   const framed = lowered(track);
   const weigh = (aim: Aim): Choice => {
-    const views = shootAll(framed, aim);
+    const views = shootAll(framed, aim, room);
     const verdict = judge(track, views, stage, solid, sun);
     const same = past
       ? Math.max(0, 1 - Math.abs(past.yaw - aim.yaw) / (24 * RAD)) * 0.7 +

@@ -66,7 +66,7 @@ class Projector {
     this.brush = new Brush(this.pen);
   }
 
-  async enter({ role, act, from, go }: Cut): Promise<void> {
+  async enter({ role, act, from, go, near, signs }: Cut): Promise<void> {
     const { crew } = this;
     crew.sound.quiet();
     this.scene?.close();
@@ -79,6 +79,9 @@ class Projector {
             act,
             from,
             go,
+            near,
+            duel: role === "strike",
+            order: signs.reduce((n, s) => (s.kind === "machine" ? s.order : n), 0),
             pair: role === "pair",
             names: role === "rescue" ? FRIENDS : null,
           });
