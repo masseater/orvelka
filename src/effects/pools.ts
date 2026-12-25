@@ -37,6 +37,8 @@ import {
 } from "#/render/index.ts";
 import { groundAt, type Shot, type World } from "#/sim/index.ts";
 import type { Stage } from "#/tuning/index.ts";
+import { GLOW } from "./glows.ts";
+import type { Kit } from "./kit.ts";
 
 const MOST = 16;
 const RINGS = [0, 0.3, 0.55, 0.75, 0.88, 0.95, 1.01];
@@ -234,4 +236,53 @@ export class Pools {
     this.span.needsUpdate = true;
     this.mesh.visible = false;
   }
+}
+
+export function splash(
+  kit: Kit,
+  w: World,
+  x: number,
+  z: number,
+  y: number,
+  k: number,
+  team: number,
+): void {
+  const { stage } = w;
+  const c = kit.sides.tone(team, 1.3, 0.6);
+  kit.marks.add(GLOW.disc, {
+    at: [x, y + 0.5, z],
+    size: 5 * k,
+    grow: 1.5 * k,
+    color: c,
+    alpha: 0.95,
+    life: 15,
+    spin: 0,
+    hold: 0.95,
+  });
+  kit.skirt([x, y, z], 15 * k, {
+    stage,
+    from: 3 * k,
+    tall: 3.4 * k,
+    alpha: 0.6,
+    life: 32,
+    tint: [0.74, 0.8, 0.82],
+  });
+  for (let ring = 0; ring < 2; ring++)
+    for (let i = 0; i < 20; i++) {
+      const a = ((i + kit.r(0.5)) / 20) * Math.PI * 2;
+      const v = kit.r(1.25, 0.8) * (ring ? 1.25 : 0.8);
+      const out = ring ? 0.35 : 0.8;
+      kit.glows.add(GLOW.streak, {
+        at: [x + Math.cos(a) * 3 * k, y + 0.5, z + Math.sin(a) * 3 * k],
+        vel: [Math.cos(a) * v * out, v, Math.sin(a) * v * out],
+        size: kit.r(0.34, 0.18),
+        color: i % 3 ? c : [2.4, 2.5, 2.4],
+        life: 34,
+        fall: 0.055,
+        drag: 0.98,
+        stretch: 2.6,
+        hold: 0.95,
+        floor: y,
+      });
+    }
 }

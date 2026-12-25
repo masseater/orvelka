@@ -1,12 +1,18 @@
 import { TAU, clamp, wrap } from "#/math.ts";
 import { helpless, plunge, rouseIn, type Fighter } from "#/sim/index.ts";
 import { ARCH, OPEN, TUCK, WHEEL } from "./downed.ts";
-import { ease, mix } from "./keyframes.ts";
+import { ease, mix, sample } from "./keyframes.ts";
 import { armL, armR, legs, type Part, type Pose } from "./pose.ts";
 import { add, blend, put, type Blow, type Ctx, type Fate, type Plan } from "./posing.ts";
 
 const LAID = 1.54;
 const PACE = { wheel: 0.25, disc: 0.27, drill: 0.36 } as const;
+const TIPS_OVER = 26;
+
+type Loose = Extract<Fate, "blown" | "afloat" | "over">;
+const FALLS: Partial<Record<Fighter["reaction"], Loose>> = { float: "afloat", flip: "over" };
+const isLoose = (fate: Fate): fate is Loose =>
+  fate === "blown" || fate === "afloat" || fate === "over";
 
 const FOLDED: Part = {
   waistX: 0.42,
@@ -29,6 +35,28 @@ const BOWED: Part = {
   sail: 0.7,
   sailUp: 0.2,
   sailBack: 0.5,
+};
+const DANGLED: Part = {
+  waistX: -0.32,
+  chestX: -0.44,
+  headX: -0.62,
+  ...armR([1.05, 0.8, -0.25]),
+  ...armL([0.92, 0.95, -0.35]),
+  ...legs([-0.36, 0.85, 1.0, 0.2], [-0.18, 1.2, 1.0, 0.26]),
+  sail: 0.75,
+  sailUp: -0.3,
+  sailBack: 0.7,
+};
+const INVERTED: Part = {
+  waistX: -0.14,
+  chestX: -0.2,
+  headX: -0.36,
+  ...armR([-2.75, 0.6, -0.35]),
+  ...armL([-2.5, 0.8, -0.5]),
+  ...legs([0.55, 0.95, 0.7, 0.4, 0.2], [-0.16, 1.2, 0.9, 0.44, 0.2]),
+  sail: 0.95,
+  sailUp: 0.8,
+  sailBack: 0.2,
 };
 const BRACED: Part = {
   waistX: -0.16,
@@ -63,7 +91,7 @@ const SPLAYED: Part = {
 };
 
 export const fateOf = (f: Fighter, blow: Blow): Fate => {
-  if (!helpless(f)) return "blown";
+  if (!helpless(f)) return FALLS[f.reaction] ?? "blown";
   if (f.vy < -1.5 && f.vy < -1.2 * Math.hypot(f.vx, f.vz)) return "spike";
   if (f.yellowLock > 0) return "drill";
   if (f.reaction === "slam" || f.reaction === "bounce") return "spike";
@@ -122,7 +150,7 @@ function spun(p: Pose, c: Ctx, n: number, near: number): void {
       put(p, dir > 0 ? ARCH : OVER);
       break;
     case "disc":
-      p.tumble = dir * (LAID - lie * (1 - ease(n / 11)) - 0.16 * (1 - near) * ease(n / 11));
+      p.tumble = dir * (LAID - lie * (1 - ease(n / 11)) - 0.3 * (1 - near) * ease(n / 11));
       p.spin = from.spin + (Math.sign(blow.across) || 1) * PACE.disc * n;
       p.cart = 0.12 * Math.sin(n * 0.17) * (1 - near);
       put(p, dir > 0 ? SPLAYED : BRACED);
@@ -147,24 +175,72 @@ function spun(p: Pose, c: Ctx, n: number, near: number): void {
   flail(p, n, 0.8);
 }
 
-function blown(p: Pose, c: Ctx, n: number, near: number): void {
+interface Toss {
+  tumble: number;
+  spin: number;
+  part: Part;
+  over?: boolean;
+  wakes: number;
+}
+
+const tosses: Record<Loose, (n: number, start: number, dir: 1 | -1, c: Ctx) => Toss> = {
+  blown: (n, start, dir, { blow }) => ({
+    tumble: mix(start, 1.08, ease(n / 26)),
+    spin: -blow.across * 0.5 * ease(n / 34),
+    part: dir > 0 ? FOLDED : BOWED,
+    wakes: 5,
+  }),
+  afloat: (n, start, dir, { blow }) => ({
+    tumble: mix(start, 1.42 + 0.08 * Math.sin(n * 0.09), ease(n / 22)),
+    spin: (blow.across > 0 ? -1 : 1) * 0.95 * ease(n / 28),
+    part: dir > 0 ? DANGLED : FOLDED,
+    wakes: 6,
+  }),
+  over: (n, start, dir, { from }) => {
+    const past = (at: number): number => Math.max(start, at);
+    const keys = [
+      [0, start, 0],
+      [7, past(0.9), 0.3],
+      [30, past(Math.PI - 0.12), 1],
+      [56, past(Math.PI + 0.35), 1],
+      [80, past(4.2), 0.5],
+    ] as const;
+    return {
+      tumble: sample(keys, 1, n),
+      spin: 0,
+      part: blend(dir > 0 ? BOWED : FOLDED, INVERTED, sample(keys, 2, n)),
+      over: from.air > TIPS_OVER,
+      wakes: 12,
+    };
+  },
+};
+
+function blown(p: Pose, c: Ctx, fate: Loose, n: number, near: number): void {
   const { from, blow, awake } = c;
   const dir = facing(c);
   const first = dir * from.tumble;
-  const start = first < -1.6 ? first + TAU : first;
-  const wake = ease(awake / 5);
+  const { tumble, spin, part, over, wakes } = tosses[fate](
+    n,
+    first < -1.6 ? first + TAU : first,
+    dir,
+    c,
+  );
+  const wake = ease(awake / wakes);
   const gather = ease(1 - rouseIn(c.f) / 9) * (1 - wake);
-  const upright = mix(LAID, 0.35, ease((c.air - 3) / 22));
-  p.tumble = dir * mix(mix(mix(start, 1.08, ease(n / 26)), LAID, near), upright, wake);
-  p.spin = from.spin - blow.across * 0.5 * ease(n / 34) * (1 - wake);
-  p.cart = -blow.across * 0.45 * Math.sin(Math.min(1, n / 34) * Math.PI) * (1 - wake);
-  const loose = dir > 0 ? FOLDED : BOWED;
+  const righted = mix(LAID, 0.35, ease((c.air - 3) / 22));
+  const [lies, stands] = over ? [TAU - LAID, TAU - righted] : [LAID, righted];
+  p.tumble = dir * mix(mix(tumble, lies, near), stands, wake);
+  p.spin = from.spin + spin * (fate === "blown" ? 1 - wake : 1);
+  p.cart =
+    fate === "over"
+      ? 0
+      : -blow.across * 0.45 * Math.sin(Math.min(1, n / 34) * Math.PI) * (1 - wake);
   const open = blend(
     dir > 0 ? OPEN : BRACED,
     dir > 0 ? BOWED : FOLDED,
     0.16 * Math.sin(Math.min(1, awake / 10) * Math.PI),
   );
-  put(p, blend(blend(loose, TUCK, gather), open, wake));
+  put(p, blend(blend(part, TUCK, gather), open, wake));
   const swept = 0.55 * Math.sin(Math.min(1, n / 16) * Math.PI);
   add(
     p,
@@ -194,11 +270,13 @@ function blown(p: Pose, c: Ctx, n: number, near: number): void {
 export function fling(p: Pose, c: Ctx): Plan {
   const n = Math.max(0, c.stateFrame - c.from.at);
   const near = ease(1 - c.air / 13);
+  const { fate } = c.from;
+  const loose = isLoose(fate);
   put(p, { pitch: 0, roll: 0, yaw: 0, py: 0, heat: 0 });
-  if (c.from.fate === "blown") blown(p, c, n, near);
+  if (loose) blown(p, c, fate, n, near);
   else spun(p, c, n, near);
   p.sink = near;
-  const k = c.from.fate === "blown" ? ease(c.awake / 5) : 0;
+  const k = loose ? ease(c.awake / 5) : 0;
   return {
     foot: "free",
     stiff: k > 0 ? 36 : n < 6 ? 34 : 20,

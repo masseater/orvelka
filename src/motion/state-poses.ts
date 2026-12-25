@@ -15,6 +15,7 @@ import {
   type Style,
 } from "./pose.ts";
 import { add, blend, drift, over, put, skid, type Ctx, type Plan, type Way } from "./posing.ts";
+import { stagger } from "./stagger.ts";
 import { fling } from "./thrown.ts";
 
 const FEET: readonly Channel[] = ["Lx", "Lz", "Lp", "Lk", "Rx", "Rz", "Rp", "Rk"];
@@ -563,174 +564,6 @@ const shield = (p: Pose, c: Ctx): Plan => {
   };
 };
 
-const LOFTED: Part = {
-  pitch: -0.34,
-  waistX: -0.3,
-  chestX: -0.5,
-  headX: -0.8,
-  ...armR([0.45, 0.75, -0.45]),
-  ...armL([0.3, 0.9, -0.55]),
-  ...legs([0.8, 0.55, 0.6, 0.18], [0.15, 0.95, 0.9, 0.22]),
-  sail: 0.5,
-  sailUp: -0.3,
-};
-
-const hurt = (p: Pose, c: Ctx): Plan => {
-  const { stateFrame, blow: z } = c;
-  const g = c.f.grounded === 1;
-  const sd = Math.max(12, c.f.stateLength);
-  const back = 1 - ease((stateFrame - sd * 0.42) / (sd * 0.58));
-  const snap = Math.sin(Math.min(1, stateFrame / 5) * 1.57);
-  const q = snap * back * mix(1, 0.72, ease((stateFrame - 6) / 12)) * z.k;
-  const late = Math.sin(Math.min(1, Math.max(0, stateFrame - 2.5) / 6) * 1.57) * back * z.k;
-  const reel = Math.sin(stateFrame * 0.3) * Math.exp(-stateFrame / 26) * z.k;
-  const { stand: rest, float } = c.s.poses;
-  put(p, rest);
-  if (!g) put(p, float, 0.8);
-  put(p, { yaw: 0, waistY: 0, chestY: 0 }, back);
-  add(p, {
-    pitch: 0.4 * q * z.ahead,
-    pz: 1.2 * q * z.ahead,
-    px: 1.0 * q * z.across,
-    roll: -0.3 * q * z.across,
-    yaw: -0.24 * q * z.across,
-    py: -1.5 * q,
-    waistX: 0.38 * q * z.ahead + 0.12 * late,
-    chestX: 0.5 * q * z.ahead + 0.1 * late,
-    waistY: -0.52 * q * z.across,
-    chestY: -0.7 * q * z.across + 0.12 * reel,
-    chestZ: -0.34 * q * z.across + 0.08 * reel,
-    headX: -0.75 * (q - late * 0.8) * z.ahead + 0.2 * late,
-    headY: 0.7 * (q - late * 0.6) * z.across,
-    headZ: 0.3 * q * z.across,
-    rx: (1.0 * late - 0.4 * q) * z.ahead,
-    rz: 0.75 * late + 0.1,
-    ry: -0.3 * late * z.across,
-    re: -0.25 * late,
-    lx: (1.15 * late - 0.4 * q) * z.ahead,
-    lz: 0.85 * late + 0.1,
-    ly: -0.3 * late * z.across,
-    le: -0.2 * late,
-    sail: 0.4 * late,
-    sailUp: 0.3 * late,
-    sailBack: -0.4 * q * z.ahead,
-  });
-  if (g)
-    put(
-      p,
-      {
-        ...feet(
-          1.0 + 0.5 * z.across,
-          1.5 + 1.2 * z.ahead,
-          1.0 - 0.5 * z.across,
-          -1.7 + 1.0 * z.ahead,
-          0.2,
-          0.4,
-          0.35,
-        ),
-        py: Math.min(p.py, -1.5 - 0.9 * back),
-      },
-      back * 0.9,
-    );
-  else
-    put(
-      p,
-      legs([0.55 - 0.5 * z.ahead, 0.9, 0.4, 0.3], [0.15 - 0.5 * z.ahead, 1.2, 0.5, 0.34]),
-      back * 0.9,
-    );
-  if (!g && z.up > 0.3) put(p, LOFTED, snap * back * ease((z.up - 0.3) / 0.5));
-  return {
-    foot: g ? (c.speed > 0.34 ? "ride" : "plant") : "free",
-    stiff: stateFrame < 5 ? 46 : 15,
-    arms: stateFrame < 7 ? 28 : 11,
-    pace: 7,
-    slack: 1.6,
-    look: 1 - back,
-    limp: 0.6 * back,
-  };
-};
-
-const STUN = { first: 26, every: 22, fade: 0.78 } as const;
-
-const numb = (p: Pose, c: Ctx): Plan => {
-  const { stateFrame } = c;
-  const g = c.f.grounded === 1;
-  const shock = ease(stateFrame / 3.5) * (1 - ease((stateFrame - 6) / 12));
-  const droop = ease((stateFrame - 4) / 16);
-  const turn = Math.floor((stateFrame - STUN.first) / STUN.every);
-  const beat = stateFrame - STUN.first - turn * STUN.every;
-  const jerk = turn < 0 ? 0 : ease(beat / 3.5) * (1 - ease((beat - 4) / 13)) * STUN.fade ** turn;
-  const [r, l] = turn % 2 ? [jerk, 0] : [0, jerk];
-  put(p, {
-    ...legs([0.5, 0.95, 0.35, 0.02, -0.1], [0.05, 0.85, 0.5, 0.04, -0.1]),
-    ...feet(0.35, 0.9, 0.4, -1.1, -0.1, 0.1, 0.4),
-  });
-  put(
-    p,
-    {
-      py: g ? -2.2 : 0,
-      waistX: 0.2,
-      chestX: 0.42,
-      headX: 0.5,
-      ...armR([-0.12, 0.42, -0.7]),
-      ...armL([-0.05, 0.4, -0.8]),
-    },
-    droop,
-  );
-  add(
-    p,
-    {
-      waistX: -0.16,
-      chestX: -0.4,
-      headX: -0.55,
-      rz: 0.7,
-      lz: 0.75,
-      rx: 0.3,
-      lx: 0.3,
-      re: -0.5,
-      le: -0.5,
-      py: 0.5,
-      sail: 0.5,
-      sailUp: 0.3,
-    },
-    shock,
-  );
-  add(p, {
-    chestX: -0.12 * jerk,
-    chestZ: 0.12 * (r - l),
-    chestY: 0.14 * (l - r),
-    headX: -0.2 * jerk,
-    headZ: 0.22 * (r - l),
-    rx: -0.3 * r,
-    rz: 0.28 * r,
-    re: -0.45 * r,
-    lx: -0.3 * l,
-    lz: 0.28 * l,
-    le: -0.45 * l,
-    py: 0.35 * jerk,
-  });
-  add(
-    p,
-    { chestZ: 0.03 * Math.sin(stateFrame * 0.08), headZ: 0.05 * Math.sin(stateFrame * 0.08 - 0.7) },
-    droop,
-  );
-  if (g && c.f.reaction === "kneel")
-    put(
-      p,
-      { ...c.s.poses.kneel, headX: 0.35 },
-      ease(stateFrame / 9) * (1 - ease((stateFrame - c.f.stateLength + 11) / 11)),
-    );
-  return {
-    foot: g ? (c.speed > 0.34 ? "ride" : "plant") : "free",
-    stiff: 34,
-    arms: 30,
-    pace: 6,
-    slack: 1.6,
-    look: 0,
-    limp: 1,
-  };
-};
-
 const DOUBLED: Part = {
   pitch: 0.24,
   waistX: 0.46,
@@ -999,9 +832,8 @@ export function stance(p: Pose, c: Ctx): Plan {
       return shield(p, c);
     case ST.stagger:
     case ST.recoil:
-      return hurt(p, c);
     case ST.stun:
-      return numb(p, c);
+      return stagger(p, c);
     case ST.knock:
       return fling(p, c);
     case ST.down:

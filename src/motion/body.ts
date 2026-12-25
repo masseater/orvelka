@@ -110,6 +110,11 @@ export class Body {
     this.butt = this.span.R[0];
   }
 
+  local(v: Vector3): Vector3 {
+    const root = this.rig.bones["root"]!;
+    return v.clone().sub(root.position).applyQuaternion(root.quaternion.clone().invert());
+  }
+
   private along(bone: string): [number, number] {
     const { model } = this.rig;
     let root = 0;
