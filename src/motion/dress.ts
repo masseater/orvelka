@@ -307,6 +307,9 @@ export class Dress {
       const lift = clamp(-aim.p * this.horn - tilt * 0.7, -0.45, 0.4);
       body.set("bugle", lift - jolt * 0.5, clamp(aim.y * this.horn, -0.35, 0.35), 0);
       body.set("piper", lift * 0.5 + sz * 0.1, 0, sx * 0.1);
+      const blare = Math.min(1, Math.abs(jolt) * 3) * Math.sin(t * 150) * 0.08;
+      bones["bugle"]!.scale.setScalar(1 + blare);
+      bones["piper"]!.scale.setScalar(1 - blare);
     }
   }
 

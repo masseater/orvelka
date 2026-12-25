@@ -31,6 +31,10 @@ export class Peek {
     this.veiled[slot + 1] = k;
   }
 
+  shown(slot: number): number {
+    return (1 - this.veiled[slot + 1]!) ** 2;
+  }
+
   whole(): () => void {
     const [open, veiled] = [this.open.value, [...this.veiled]];
     this.open.value = 0;

@@ -15,6 +15,8 @@ export default rules({
   kind: "allround",
   hp: 720,
   gun: [2.6, 13, 8],
+  jet: { form: "cone", tone: 0xff8625 },
+  foot: "sole",
   charge: { shot: 105, melee: 100 },
   legs: {
     dash: 3.62,

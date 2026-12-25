@@ -21,6 +21,7 @@ import {
   plated,
   ribbed3,
   shave,
+  swollen,
   tag,
   through,
   toward,
@@ -40,9 +41,9 @@ export const LIMPET = {
   ...HARD,
   [main]: { color: 0x5c5f3a, rough: 0.4, metal: 0.08 },
   [coal]: { color: 0x23271f, rough: 0.45, metal: 0.15 },
-  [pink]: { color: 0xf0467a, rough: 0.36, metal: 0 },
+  [pink]: { color: 0xff70b0, rough: 0.4, metal: 0 },
   [sand]: { color: 0xbdb48f, rough: 0.42, metal: 0.05 },
-  [eye]: { color: 0xff5f93, rough: 0.15, metal: 0, glow: 1 },
+  [eye]: { color: 0xff7ab8, rough: 0.15, metal: 0, glow: 1 },
 };
 
 const AXIS = unit([0, 0.77, -0.64]),
@@ -643,8 +644,7 @@ function shield(b: Blueprint, s: Scute): void {
   const { l, w, lean, neck, tip: end0 } = s,
     t = frameAt(...s.open, [0, 0, 0]),
     dark = { w: 0.13, deep: 0.05, ink: gun };
-  const c = chamfered(
-    ribbed3(
+  const blank = ribbed3(
       [
         ringOf(-0.1, w * 0.52, 0, 0.2),
         ringOf(1.2, w, 0, 0.36),
@@ -654,13 +654,17 @@ function shield(b: Blueprint, s: Scute): void {
       "y",
       main,
     ),
-    0.055,
-  );
+    c = chamfered(blank, 0.055),
+    lip = [
+      [0, 0, 1, 0.12],
+      [0, 0, -1, 0.06],
+      [0, -1, 0, -0.9],
+    ].reduce((q, [x, y, z, d]) => shave(q, [x!, y!, z!, d!]), dye(swollen(blank, 0.3), all, pink));
   const cut = (y: number): ReturnType<typeof through> =>
     through([lean < 0 ? 0.7 : -0.7, 1, 0], [lean, y, 0]);
   const [low, rest] = cleave(c, through([0.3, 1, 0], [0, 0.7, 0]), 0.05),
     [body, end] = cleave(rest, cut(l * 0.66), 0.045),
-    [band, tip] = cleave(end, cut(l * 0.66 + 0.17), 0.04);
+    [band, tip] = cleave(end, cut(l * 0.66 + 0.42), 0.04);
   const plate = (q: Cage, k: number): Solid =>
     plated(dent(dent(q, [0, 0, 1], inset(k, 0.045)), [0, 0, -1], dark), 0.032);
   b.armor(
@@ -671,6 +675,7 @@ function shield(b: Blueprint, s: Scute): void {
         plate(dye(low, all, coal), 0.1),
         plated(dye(band, all, pink), 0.016),
         plate(dye(tip, all, coal), 0.1),
+        plated(lip, 0.03),
         move(mine(0.6), 0, 1.42, 0.3),
       ),
       t,
