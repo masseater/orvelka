@@ -8,7 +8,7 @@ const partsOf = (command: string): string[] =>
     (found) => found[1]!,
   );
 
-it("bin の道具が使う部品は、どれも画面のない Node で読み込める", async () => {
+it("bin の道具が使う部品は、画面もブラウザもない Node で読み込める", async () => {
   const parts = new Set(
     readdirSync("bin")
       .filter((name) => name.endsWith(".ts"))
@@ -16,5 +16,7 @@ it("bin の道具が使う部品は、どれも画面のない Node で読み込
   );
   expect(parts).toContain("#/trailer/index.server.ts");
   const load = `for (const part of ${JSON.stringify([...parts])}) await import(part); process.exit();`;
-  await promisify(execFile)(process.execPath, ["--input-type=module", "-e", load]);
+  await promisify(execFile)(process.execPath, ["--input-type=module", "-e", load], {
+    env: { ...process.env, NODE_PATH: "" },
+  });
 });
