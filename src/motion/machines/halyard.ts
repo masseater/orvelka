@@ -206,7 +206,7 @@ export const halyard: MachineMotion = {
       legs: "stand",
       late: 6,
     },
-    spmelee: {
+    cm: {
       ready: {
         ...lean(0.55, -0.75),
         headX: -0.2,
@@ -247,7 +247,7 @@ export const halyard: MachineMotion = {
       hand: true,
     },
     cs: { ready: { ...SUPPORT, sail: 0.35 }, aim: "R", two: true, kick: 2.4, legs: "brace" },
-    cm: {
+    spmelee: {
       ready: {
         ...lean(0.75),
         headX: 0.2,

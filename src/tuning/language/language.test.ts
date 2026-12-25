@@ -97,7 +97,7 @@ describe("機体の定義の書き方", () => {
       (s) => (s.rules.main.base.ammo.regain = { spShott: 1 }),
       "rules main.base.ammo.regain.spShott",
     ],
-    ["ない形態", (s) => (s.rules.chargeMelee.mode.set = "sale"), "rules chargeMelee.mode.set"],
+    ["ない形態", (s) => (s.rules.spMelee.base.mode.set = "sale"), "rules spMelee.base.mode.set"],
     [
       "形態と順の違う主射",
       (s) => (s.rules.main = { sail: s.rules.main.sail, base: s.rules.main.base }),

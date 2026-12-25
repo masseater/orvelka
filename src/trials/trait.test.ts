@@ -41,7 +41,7 @@ describe("狙いを外す技", () => {
 describe("帆を張っているあいだ", () => {
   const sail = (): Rig => {
     const r = solo("halyard", 110);
-    r.play([`${start(r, "halyard.cm")} 5*30`]);
+    r.play([`${start(r, "halyard.spmelee")} 5*30`]);
     return r;
   };
   test("主射とサブが変わり、畳むと元へ戻る。弾倉は主射だけ共通", () => {
@@ -52,7 +52,7 @@ describe("帆を張っているあいだ", () => {
     expect(at(r).ammo[0]).toBeLessThan(before!);
     r.play(["S 5*3"]);
     expect(at(r).action?.id).toBe("halyard.sub.sail");
-    r.play(["5*600 S 5*3"]);
+    r.play(["5*660 S 5*3"]);
     expect(at(r).mode).toBe(0);
     expect(at(r).action?.id).toBe("halyard.sub");
   });
@@ -474,7 +474,7 @@ describe("前へ進む大波", () => {
 describe("弾が残す物", () => {
   const blazes = (r: Rig): Shot[] => r.w.shots.filter((s) => s.spec.look === "blaze" && !s.dead);
   test("火船は、当たった所でも止まった所でも地面を燃やし、火は消えるまで踏んだ機体を焼く。味方は10分の1だけ減る", () => {
-    const BOAT = "halyard.spmelee";
+    const BOAT = "halyard.cm";
     const near = solo("halyard", 70);
     near.play([`${start(near, BOAT)} 5*60`]);
     expect(hurt(near, 2, BOAT).length).toBeGreaterThan(1);

@@ -15,7 +15,7 @@ export default rules({
   kind: "allround",
   hp: 720,
   gun: [2.6, 13, 8],
-  charge: { shot: 105, melee: 110 },
+  charge: { shot: 105, melee: 100 },
   legs: {
     dash: 3.62,
     cruise: 2,
@@ -41,8 +41,8 @@ export default rules({
     base: beam({
       start: 16,
       total: 34,
-      dmg: 72,
-      ammo: { max: 7, reload: 155 },
+      dmg: 75,
+      ammo: { max: 7, reload: 150 },
       speed: 7.2,
       home: 0.56,
       radius: 1.2,
@@ -51,7 +51,7 @@ export default rules({
     sail: beam({
       start: 13,
       total: 30,
-      dmg: 76,
+      dmg: 82,
       speed: 8.4,
       home: 0.6,
       radius: 1.6,
@@ -69,7 +69,7 @@ export default rules({
       swap: true,
       from: [6, 15, 1],
       yaw: -62,
-      use: { for: "poke", at: [30, 152], weight: 12 },
+      use: { for: "poke", at: [30, 152], weight: 7 },
       side: fin({
         start: 10,
         total: 34,
@@ -91,7 +91,7 @@ export default rules({
     sail: fin({
       start: 12,
       total: 38,
-      dmg: 46,
+      dmg: 54,
       n: 5,
       ammo: { max: 2, reload: 300 },
       speed: 5.8,
@@ -148,21 +148,17 @@ export default rules({
     }),
   }),
   spMelee: {
-    base: boat({
-      start: 22,
-      total: 50,
-      dmg: 84,
-      ammo: { max: 1, reload: 660 },
-      from: [0, 4, 9],
-      leave: { shot: "blaze", dmg: 22 },
-      weapon: "shot",
-      use: { for: "poke", at: [40, 170], weight: 2.6 },
-      slip: "skid",
+    base: shift({
+      start: 8,
+      total: 22,
+      ammo: { max: 1, reload: 1140, start: 0 },
+      use: { for: "power", at: [60, 400], weight: 1.6 },
+      mode: { set: "sail", frames: 660 },
     }),
     sail: slide({
       start: 4,
       total: 27,
-      cost: 900,
+      cost: 700,
       use: { for: "enter", at: [20, 200], weight: 2.4 },
       evade: { from: 1, to: 9 },
       glide: { from: 2, to: 18, speed: 4.2, toward: "lever", lift: 0.15 },
@@ -181,12 +177,16 @@ export default rules({
     from: [2.6, 13, 10],
     use: { for: "punish", at: [70, 200], weight: 1.2 },
   }),
-  chargeMelee: shift({
-    start: 14,
-    total: 26,
-    ammo: { max: 1, reload: 1140, start: 0 },
-    use: { for: "power", at: [60, 400], weight: 1.6 },
-    mode: { set: "sail", frames: 600 },
+  chargeMelee: boat({
+    start: 16,
+    total: 44,
+    dmg: 96,
+    from: [0, 4, 9],
+    leave: { shot: "blaze", dmg: 22 },
+    weapon: "shot",
+    use: { for: "poke", at: [40, 170], weight: 2.6 },
+    slip: "skid",
+    face: "follow",
   }),
   super: laser({
     start: 38,

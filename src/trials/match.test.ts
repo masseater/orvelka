@@ -353,7 +353,7 @@ describe("CPU", () => {
     "燃え残る炎は回り込んで避け、構えの長い照射は、放たれる前に線から外れる",
     { timeout: 60000 },
     () => {
-      const blaze = PLAYS.get("halyard.spmelee")!.def.spawns![0]!.shot.leave!;
+      const blaze = PLAYS.get("halyard.cm")!.def.spawns![0]!.shot.leave!;
       const runs = [4, 5].flatMap((level) =>
         [...MACHINES.keys()].flatMap((machine) =>
           [1, 2, 3].map((seed) => {
@@ -368,7 +368,7 @@ describe("CPU", () => {
                 0,
                 0,
                 0,
-                "halyard.spmelee",
+                "halyard.cm",
                 1,
                 { ...goalAt(2, undefined, false), x, z },
               );
