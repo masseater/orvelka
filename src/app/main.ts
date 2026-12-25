@@ -6,6 +6,7 @@ import { loadTypeface } from "../ui/typeface.ts";
 import "../ui/style.css";
 import { createRenderer } from "../view/arena.ts";
 import { hideVersionInAddress } from "./edition.ts";
+import { Opening } from "./opening.ts";
 import { Shell } from "./shell.ts";
 
 hideVersionInAddress();
@@ -15,14 +16,16 @@ const filming = q.has("film");
 const GIVE_UP = 40;
 
 async function boot(): Promise<Shell | null> {
-  await loadTypeface();
+  const opening = new Opening(q);
+  const [made] = await Promise.allSettled([createRenderer(false, q.has("gl")), loadTypeface()]);
   try {
-    const renderer = await createRenderer(false, q.has("gl"));
+    if (made.status === "rejected") throw made.reason;
+    const renderer = made.value;
     renderer.domElement.className = "world";
     renderer.onDeviceLost = (info) => {
       if (info.reason !== "destroyed") fatal("ビョウガ テイシ", ["GPU との接続が切れた"], String(info.message ?? ""));
     };
-    return new Shell(renderer, document.querySelector<HTMLElement>("#stage")!, document.querySelector<HTMLElement>("#ui")!, q);
+    return new Shell(renderer, document.querySelector<HTMLElement>("#stage")!, document.querySelector<HTMLElement>("#ui")!, opening);
   } catch (e) {
     console.warn(e);
     fatal("エガケナイ", ["新しい Chrome、Edge、Firefox、Safari で開く", "ブラウザの設定で、アクセラレーションを有効にする"], e instanceof Error ? e.message : String(e));

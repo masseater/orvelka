@@ -19,15 +19,16 @@ import { desk } from "./desk.ts";
 import { DEVICE_NAME, Devices } from "./devices.ts";
 import { isOutdated, openVersion } from "./edition.ts";
 import { Fit } from "./fit.ts";
-import { ANY, type Form, type Kind, formOf, sortie } from "./form.ts";
-import { Foundry, crew } from "./foundry.ts";
+import { ANY, type Form, type Kind, sortie } from "./form.ts";
+import { type Foundry, crew } from "./foundry.ts";
 import { Logbook } from "./logbook.ts";
-import { Lots } from "./lots.ts";
+import type { Lots } from "./lots.ts";
 import { Match, type MatchConfig, type Mode } from "./match.ts";
 import { type Frame, Menu, type Page, type Tone } from "./menu.ts";
+import type { Opening } from "./opening.ts";
 import { type News, Party } from "./party.ts";
 import { ROOM_REV } from "./rev.ts";
-import { type SaveData, load, store, trim, watch, wipe } from "./save.ts";
+import { type SaveData, store, trim, watch, wipe } from "./save.ts";
 import type { App, Desk, Pose } from "./screens/app.ts";
 import { keyOf } from "./screens/app.ts";
 import { measured } from "./screens/bench.ts";
@@ -57,20 +58,9 @@ const JOT = 10000;
 const SHOWN = 900;
 const NEXT = 12000;
 
-function dice(seed: string | null): () => number {
-  if (seed === null) return Math.random;
-  let s = Number(seed) | 0;
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    const t = Math.imul(s ^ (s >>> 15), 1 | s);
-    const u = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((u ^ (u >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
-
 export class Shell implements App {
-  readonly save: SaveData = load();
-  readonly logbook = new Logbook(this.save.replays);
+  readonly save: SaveData;
+  readonly logbook: Logbook;
   readonly form: Form;
   readonly lots: Lots;
   readonly devices: Devices;
@@ -78,7 +68,7 @@ export class Shell implements App {
   readonly menu: Menu;
   readonly desk: Desk = desk;
   readonly sheet: Sheet;
-  private readonly fits = { battle: new Fit(this.save.fits.battle), room: new Fit(this.save.fits.room) };
+  private readonly fits: Record<"battle" | "room", Fit>;
   private fit: Fit | null = null;
   private readonly stopwatch: Stopwatch;
   private drawn = 0;
@@ -95,7 +85,7 @@ export class Shell implements App {
   private loading = false;
   private lobby: Frame[] = [];
   private report: Frame[] | null = null;
-  private foundry = new Foundry();
+  private readonly foundry: Foundry;
   private wakeLock = new ScreenWakeLock();
   private veil = document.createElement("div");
   private note = document.createElement("p");
@@ -110,20 +100,28 @@ export class Shell implements App {
   private begun = false;
   private quick = false;
   private warming = false;
-  private scene = 0;
+  private scene: number;
   private moving = 0;
   private calling = 0;
   private wanted = ANY;
   private canvas: CanvasTarget;
+  private readonly q: URLSearchParams;
 
-  constructor(private renderer: WebGPURenderer, private stage: HTMLElement, ui: HTMLElement, private q: URLSearchParams) {
+  constructor(private renderer: WebGPURenderer, private stage: HTMLElement, ui: HTMLElement, private readonly opening: Opening) {
+    const { save } = opening;
+    this.q = opening.q;
+    this.save = save;
+    this.form = opening.form;
+    this.lots = opening.lots;
+    this.foundry = opening.foundry;
+    this.scene = opening.scene;
+    this.logbook = new Logbook(save.replays);
+    this.fits = { battle: new Fit(save.fits.battle), room: new Fit(save.fits.room) };
     this.canvas = renderer.getCanvasTarget();
     this.emulated = isEmulated(renderer);
     this.stopwatch = new Stopwatch(renderer);
     for (const f of Object.values(this.fits)) f.blind = !this.stopwatch.able;
-    this.form = formOf({ ...this.save.last, ...Object.fromEntries([...q].map(([k, v]) => [k, Number(v)])) });
-    this.lots = new Lots(() => this.save.lots, dice(q.get("seed")));
-    this.devices = new Devices(this.save.bindings);
+    this.devices = new Devices(save.bindings);
     this.devices.touch = () => {
       this.sound.start();
       this.wakeLock.touch(this.now);
@@ -141,8 +139,7 @@ export class Shell implements App {
     this.booth = new Booth(ui);
     this.veil.remove();
     this.note.hidden = true;
-    this.quick = q.has("short");
-    this.scene = Math.max(0, this.form.stage);
+    this.quick = this.q.has("short");
     this.volume();
     this.listen();
     this.flush();
@@ -269,7 +266,7 @@ export class Shell implements App {
   }
 
   private get own(): number {
-    return this.form.me === ANY ? this.lots.of("me") : this.form.me;
+    return this.opening.own;
   }
 
   show(machine: number): void {
