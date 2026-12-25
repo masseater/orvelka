@@ -24,7 +24,7 @@ interface Spot {
   yaw: number;
 }
 const SPOTS: Record<string, Spot> = {
-  saltpan: { x: 24, z: 48, yaw: 0.5 },
+  saltpan: { x: 26.5, z: 51, yaw: 0.5 },
   drydock: { x: -20, z: -90, yaw: 1.77 },
   whalefall: { x: 20, z: 100, yaw: -0.92 },
 };

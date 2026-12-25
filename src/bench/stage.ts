@@ -35,11 +35,13 @@ export async function stage(q: URLSearchParams): Promise<void> {
     stepWorld(w, [words[i]!, words[i]!, words[i]!, words[i]!]);
     for (const e of list) e.m.tick(w, e.f);
   }
-  for (const e of list) {
-    e.m.apply(1);
-    e.m.rig.mesh.position.set(e.f.x, groundAt(s, e.f.x, e.f.z, 60), e.f.z);
-    e.m.rig.mesh.rotation.y = e.f.yaw;
-    arena.scene.add(e.m.rig.mesh);
+  const stands = q.getAll("on").map((spot) => spot.split(",").map(Number));
+  for (const [i, { f, m }] of list.entries()) {
+    m.apply(1);
+    const [x = f.x, z = f.z, yaw = f.yaw] = stands[i] ?? [];
+    m.rig.mesh.position.set(x, groundAt(s, x, z, 200), z);
+    m.rig.mesh.rotation.y = yaw;
+    arena.scene.add(m.rig.mesh);
   }
   if (q.has("sign")) {
     const [word, tall, deep, x, y, z, yaw, mount, face, side, back] = q.get("sign")!.split(",");

@@ -1,7 +1,7 @@
 import type { BufferGeometry } from "three/webgpu";
 import { MAT, REEF, lathe, loft, merge, type Poly } from "#/mech/index.ts";
 import { surfaceAt } from "#/sim/index.ts";
-import type { Solid, Stage } from "#/tuning/index.ts";
+import { STAGES, type Solid, type Stage } from "#/tuning/index.ts";
 import type { V2, V3 } from "#/vec.ts";
 import { dice } from "./dice.ts";
 import { LOOKS, linear } from "./looks.ts";
@@ -35,71 +35,138 @@ const softly = (p: Poly): Poly => {
 };
 const blunt = (v: number, k: number): number => Math.sign(v) * Math.abs(v) ** k;
 
-const WIDTH: readonly V2[] = [
+const ROOF: readonly V2[] = [
+  [0, 0.64],
+  [0.09, 0.9],
+  [0.26, 1.04],
+  [0.46, 1.06],
+  [0.64, 1],
+  [0.8, 1.04],
+  [0.9, 0.98],
+  [1, 0.8],
+];
+const TEMPLE: readonly V2[] = [
+  [0, 0.6],
+  [0.24, 0.92],
+  [0.47, 0.88],
+  [0.63, 0.66],
+  [0.78, 1.04],
+  [0.88, 1.1],
+  [1, 0.96],
+];
+const CHEEK: readonly V2[] = [
   [0, 0.5],
-  [0.24, 0.66],
-  [0.42, 1.04],
-  [0.56, 0.94],
-  [0.7, 0.82],
-  [0.86, 1.04],
-  [1, 0.94],
+  [0.34, 0.92],
+  [0.5, 0.9],
+  [0.64, 0.86],
+  [0.82, 1.14],
+  [1, 0.98],
 ];
 const CROWN: readonly V2[] = [
-  [0, 0.52],
-  [0.26, 0.66],
-  [0.5, 0.84],
-  [0.76, 1],
-  [0.9, 0.9],
-  [1, 0.66],
+  [0, 0.9],
+  [0.12, 0.98],
+  [0.3, 1],
+  [0.8, 1],
+  [0.94, 0.99],
+  [1, 0.95],
 ];
 const CHIN: readonly V2[] = [
-  [0, 0.3],
-  [0.3, 0.16],
-  [0.6, 0],
+  [0, 0.5],
+  [0.3, 0.26],
+  [0.6, 0.02],
   [1, -0.06],
 ];
-const CRANIUM = { rows: 27, sides: 44, front: -1.08, back: 0.96 };
-const ORBIT = { at: 0.47, up: -0.04 };
-const FOSSA = { at: 0.69, up: 0.3 };
-const NAPE = { up: 0.33, rings: [0.95, 0.86, 0.74, 0.62, 0.5, 0.4, 0.31, 0.24, 0.18, 0.16] };
+const CRANIUM = { rows: 28, sides: 40, front: -1.14, back: 0.99 };
+const ORBIT = { at: 0.47, up: 0.52 };
+const FOSSA = { at: 0.64, up: 0.62 };
+const NARES = { at: 0.23, off: 0.15 };
+const NAPE = {
+  up: 0.4,
+  bulge: 0.15,
+  rings: [0.965, 0.91, 0.84, 0.75, 0.65, 0.55, 0.45, 0.36, 0.28, 0.21, 0.17],
+};
+const VERTEX = { at: 0.56, back: 0.96 };
 
 const shield = (q: number, c: number, s: number): number => {
-  const side = Math.min(1, Math.abs(c) * 1.6);
+  const [side, upper] = [Math.min(1, Math.abs(c) * 1.6), Math.max(0, s) ** 0.6];
   return (
-    0.03 * lump(q, 0.95, 0.06) -
-    0.07 * lump(q, 0.66, 0.24) * side +
-    0.12 * lump(c, 0, 0.12) * Math.max(0, s) * lump(q, 0.66, 0.34) +
-    0.13 * lump(q, 0.3, 0.09) * side * lump(s, -0.5, 0.6) -
-    (q < 0.17 ? 0.24 : 0)
+    NAPE.bulge * Math.sqrt(Math.max(0, 1 - q * q)) -
+    0.17 * lump(q, 0.78, 0.17) * upper * (1 - 0.7 * lump(c, 0, 0.13)) +
+    0.05 * lump(q, 0.99, 0.04) * upper +
+    0.09 * lump(q, 0.74, 0.17) * side * lump(s, -0.75, 0.4) +
+    0.15 * lump(q, 0.36, 0.1) * lump(Math.abs(c), 0.86, 0.3) * lump(s, -0.35, 0.5) -
+    (q < 0.19 ? 0.34 : 0)
   );
 };
 
+const relief = (t: number, off: number): number => {
+  const spread = (t - VERTEX.at) / (VERTEX.back - VERTEX.at);
+  const seam = spread > 0 ? 0.95 * spread ** 0.8 : 0;
+  return (
+    0.95 * lump(off, seam, 0.075) * ease(-0.06, 0.1, spread) +
+    0.6 * lump(off, 0, 0.09) * ease(0.3, 0.42, t) * (1 - ease(0.52, 0.62, t)) +
+    0.55 * lump(t, 0.45 + off * 0.03, 0.035) * ease(0.2, 0.5, off) -
+    0.6 * lump(off, 0.42, 0.2) * lump(t, 0.36, 0.09) -
+    0.75 * lump(off, 0.3, 0.2) * lump(spread, 0.75, 0.3)
+  );
+};
+
+function threaded(points: readonly V2[], n: number): V2[] {
+  const spot = (i: number): V2 => points[Math.min(points.length - 1, Math.max(0, i))]!;
+  return Array.from({ length: n + 1 }, (_, k): V2 => {
+    const at = (k / n) * (points.length - 1);
+    const i = Math.min(points.length - 2, Math.floor(at));
+    const [t, a, b, c, d] = [at - i, spot(i - 1), spot(i), spot(i + 1), spot(i + 2)];
+    return [0, 1].map(
+      (q) =>
+        b[q]! +
+        0.5 *
+          t *
+          (c[q]! -
+            a[q]! +
+            t *
+              (2 * a[q]! -
+                5 * b[q]! +
+                4 * c[q]! -
+                d[q]! +
+                t * (3 * (b[q]! - c[q]!) + d[q]! - a[q]!))),
+    ) as unknown as V2;
+  });
+}
+
 function cranium(hx: number, hz: number, h: number): Poly {
   const { rows, sides, front, back } = CRANIUM;
+  const half = sides / 2;
   const section = (t: number): V3[] => {
-    const [w, top, low] = [along(t, WIDTH) * hx, along(t, CROWN) * h, along(t, CHIN) * h];
-    const [mid, tall] = [(top + low) / 2, (top - low) / 2];
-    const square = ease(0.5, 0.8, t);
-    return around(sides, (c, s) => {
-      const [side, roof] = [Math.min(1, Math.abs(c) * 1.5), Math.max(0, s)];
-      const out =
-        1 -
-        side * 0.5 * lump(t, ORBIT.at, 0.075) * lump(s, ORBIT.up, 0.3) -
-        side * 0.44 * lump(t, FOSSA.at, 0.065) * lump(s, FOSSA.up, 0.34) +
-        side * 0.2 * lump(t, 0.46, 0.12) * lump(s, 0.46, 0.2) +
-        side * 0.12 * lump(t, 0.87, 0.09) * lump(s, -0.3, 0.4) +
-        side * 0.1 * lump(t, 0.6, 0.2) * lump(s, -0.42, 0.18);
-      const narrow = 1 - lerp(0.44, 0.34, square) * roof ** 2.4;
-      const lift =
-        roof *
-        (0.04 * lump(t, 0.77, 0.08) +
-          0.05 * lump(c, 0, 0.1) * lump(t, 0.6, 0.16) -
-          0.09 * lump(Math.abs(c), 0.36, 0.2) * lump(t, 0.93, 0.08));
-      return [
-        blunt(c, lerp(0.78, 0.62, square)) * w * out * narrow,
-        mid + blunt(s, lerp(0.88, 0.66, square)) * tall + lift * h,
-        lerp(hz * front, hz * back, t),
-      ];
+    const wide = (keys: readonly V2[]): number => along(t, keys) * hx;
+    const [roof, temple, cheek] = [wide(ROOF), wide(TEMPLE), wide(CHEEK)];
+    const [top, low] = [along(t, CROWN) * h, along(t, CHIN) * h];
+    const socket = 0.34 * lump(t, ORBIT.at, 0.07);
+    const line = threaded(
+      [
+        [0, top],
+        [roof * 0.36, top - 0.004 * h],
+        [roof * 0.7, top - 0.016 * h],
+        [roof * 0.93, top - 0.05 * h],
+        [roof * 1.04, lerp(top, low, 0.15)],
+        [lerp(roof, temple, 0.6), lerp(top, low, 0.29)],
+        [temple * (1 - socket), lerp(top, low, 0.44)],
+        [cheek * (1 - socket * 0.4), lerp(top, low, 0.62)],
+        [cheek * 0.96, lerp(top, low, 0.8)],
+        [cheek * 0.72, lerp(top, low, 0.96)],
+        [cheek * 0.34, low],
+        [0, low],
+      ],
+      half,
+    );
+    const z = lerp(hz * front, hz * back, t);
+    const bowed = z + hz * 0.05 * ease(0.7, 1, t);
+    return around(sides, (_, __, i) => {
+      const k = (i + sides - half / 2) % sides;
+      const [x, y] = line[k <= half ? k : sides - k]!;
+      const off = Math.min(1, x / (hx || 1));
+      const worn = ease(0.8, 0.94, y / top) * relief(t, off) * (h / 31) ** 0.5;
+      return [k <= half ? -x : x, y + worn, lerp(bowed, z, off)];
     });
   };
   const rear = section(1);
@@ -144,10 +211,11 @@ function beak(hx: number, hz: number, h: number, k: number): Poly {
     loft(
       Array.from({ length: 21 }, (_, n): V3[] => {
         const t = n / 20;
-        const w = lerp(hx * 0.8, 3.6 * k, t ** 0.72) * (n === 20 ? 0.6 : 1);
-        const crown = lerp(h * 0.56, 2.6 * k, t ** 1.55) + Math.sin(t * Math.PI) * h * 0.09;
-        const thick = lerp(3.4, 1.3, t) * k;
-        return around(40, (c, s) => {
+        const root = ease(-0.02, 0.12, t);
+        const w = lerp(hx * 0.78, 3.6 * k, t ** 0.72) * (n === 20 ? 0.6 : 1) * lerp(0.7, 1, root);
+        const crown = lerp(h * 0.9, 2.6 * k, t ** 1.7) + Math.sin(t * Math.PI) * h * 0.05;
+        const thick = lerp(5.2, 1.3, t ** 0.7) * k * lerp(0.4, 1, root);
+        return around(32, (c, s) => {
           const [x, across] = [blunt(c, 0.8), Math.abs(blunt(c, 0.8))];
           const slit = lump(across, 0, 0.07) * lerp(1.5, 0.5, t) + 0.55 * lump(across, 0.42, 0.06);
           return [
@@ -192,8 +260,26 @@ export function skull(b: StageBuilder, s: Boxy): void {
   const list = [beak(hx, hz, h, k)];
   for (const e of [-1, 1])
     list.push(
-      pebble([e * hx * 0.47, h * 0.42, deep(ORBIT.at)], [hx * 0.24, h * 0.15, hz * 0.17], hollow),
-      pebble([e * hx * 0.4, h * 0.6, deep(FOSSA.at)], [hx * 0.2, h * 0.17, hz * 0.12], hollow),
+      pebble(
+        [e * hx * 0.42, h * ORBIT.up, deep(ORBIT.at)],
+        [hx * 0.24, h * 0.15, hz * 0.15],
+        hollow,
+      ),
+      pebble(
+        [e * hx * 0.34, h * FOSSA.up, deep(FOSSA.at)],
+        [hx * 0.22, h * 0.17, hz * 0.13],
+        hollow,
+      ),
+      strut(9, 10, bone, (t) => ({
+        spot: [
+          e * hx * (1.04 + 0.05 * Math.sin(t * Math.PI)),
+          h * lerp(0.36, 0.47, t),
+          deep(lerp(0.8, 0.55, t)),
+        ],
+        wide: hx * lerp(0.13, 0.045, t),
+        thick: h * lerp(0.13, 0.05, t),
+      })),
+      pebble([e * hx * NARES.off, h * 0.97, deep(NARES.at)], [hx * 0.055, 1.2, hz * 0.14], hollow),
       strut(20, 12, marrow, (t) => ({
         spot: [
           e * (hx * 0.98 + Math.sin(Math.PI * t ** 0.86) * hx * 0.36 - t ** 2.4 * hx * 0.84),
@@ -209,6 +295,144 @@ export function skull(b: StageBuilder, s: Boxy): void {
   for (const p of list) b.place(p, at, s.yaw, { bevel: 0.08 });
 }
 
+interface Root {
+  back: number;
+  wide: number;
+}
+const ROOTS = { cleared: { back: 1.18, wide: 0.27 }, upright: { back: 0.3, wide: 0.5 } };
+interface Joint {
+  hx: number;
+  hz: number;
+  h: number;
+  worn: boolean;
+  kept: number;
+  own: number;
+  root: Root;
+}
+const DRUM = {
+  rows: [0, 0.05, 0.14, 0.3, 0.5, 0.7, 0.86, 0.95, 1],
+  sides: 30,
+  toppled: { wide: 1.08, waist: 0.18, upper: 0.66, lower: 0.66 },
+  lying: { wide: 1.13, waist: 0.17, upper: 0.5, lower: 0.92 },
+};
+const PLATE: readonly V2[] = [
+  [0.4, 0.05],
+  [0.44, 0.016],
+  [0.64, 0.044],
+  [0.86, 0.034],
+  [0.9, -0.012],
+];
+const DORSAL = { full: 19, bare: 9, toppled: 0.55 };
+
+function drum({ hx, hz, h, worn, own }: Joint): Poly {
+  const { rows, sides } = DRUM;
+  const { wide, waist, upper: over, lower: under } = DRUM[worn ? "lying" : "toppled"];
+  const r = h / 2;
+  const body = (t: number, scale: number, sunk: number): V3[] => {
+    const pinch = Math.sin(t * Math.PI) ** 1.4;
+    const lip = 0.05 * (lump(t, 0.045, 0.045) + lump(t, 0.955, 0.045)) - (t % 1 ? 0 : 0.045);
+    return around(sides, (c, s, i) => {
+      const upper = worn && s > 0;
+      const bent = s > 0 ? over : under;
+      const rough = 1 + 0.012 * Math.sin(i * 1.05 + t * 7 + own * 9);
+      const [u, v] = [blunt(c, bent), blunt(s, bent)];
+      const across = wide + lip - waist * pinch * (upper ? lerp(1, 0.6, s) : 1);
+      const tall = (upper ? 1.035 : 1) + lip - waist * pinch * (upper ? 0.22 : 0.9);
+      const canal = upper
+        ? ease(0.6, 0.95, s) * (0.1 * lump(c, 0, 0.17) - 0.07 * lump(Math.abs(c), 0.36, 0.1))
+        : 0;
+      return [
+        u * hx * across * rough * scale,
+        r + v * r * (tall - canal * scale) * scale,
+        lerp(-hz, hz, t) + (t < 0.5 ? 1 : -1) * sunk * hz,
+      ];
+    });
+  };
+  const p = softly(
+    loft(
+      [
+        ...PLATE.map(([scale, sunk]) => body(0, scale, sunk)),
+        ...rows.map((t) => body(t, 1, 0)),
+        ...PLATE.toReversed().map(([scale, sunk]) => body(1, scale, sunk)),
+      ],
+      bone,
+    ),
+  );
+  const last = PLATE.length * 2 + rows.length - 2;
+  const flat = new Set(PLATE.flatMap((_, i) => [`r${i}`, `r${last - i}`]));
+  for (const f of p.faces) if (flat.has(f.tag)) f.soft = false;
+  return p;
+}
+
+function processes({ hx, hz, h, kept, own, root }: Joint): Poly[] {
+  const r = h / 2;
+  const blade = kept > 0.75;
+  const paddle = (e: number): Poly => {
+    const snapped = e * (own - 0.5) > 0.12;
+    const reach = hx * (snapped ? 0.42 : 0.95);
+    return softly(
+      loft(
+        Array.from({ length: 8 }, (_, k): V3[] => {
+          const t = k / 7;
+          const last = k === 7;
+          const w =
+            hz * (0.6 - 0.16 * Math.sin(t * Math.PI) + (snapped ? 0 : 0.12 * ease(0.5, 0.9, t)));
+          const d = lerp(r * 0.2, 0.6, t ** 0.6) * (last && !snapped ? 0.4 : 1);
+          return around(14, (c, s, i) => [
+            e *
+              (hx * 0.78 +
+                t * reach +
+                (last && snapped ? 0.12 * hx * Math.sin(i * 2.3 + own * 9) : 0) -
+                (snapped ? 0 : t ** 3 * c * c * hx * 0.18)),
+            r * 1.04 - t * t * r * 0.3 * (reach / hx) + blunt(s, 0.7) * d * e,
+            blunt(c, 0.8) * w * (last && !snapped ? 0.86 : 1) - t * hz * 0.34,
+          ]);
+        }),
+        bone,
+      ),
+    );
+  };
+  const arch = (e: number): Poly =>
+    softly(
+      loft(
+        Array.from({ length: 5 }, (_, k): V3[] => {
+          const t = k / 4;
+          return around(10, (c, s) => [
+            e * hx * lerp(0.44, 0.07, t ** 1.4) + blunt(c, 0.8) * lerp(0.17, 0.11, t) * hx,
+            lerp(h * 0.88, h * (1.03 + 0.2 * kept), t),
+            -blunt(s, 0.8) * hz * root.wide * lerp(0.48, 0.96, t) -
+              hz * (root.back - 0.2 + t * 0.2),
+          ]);
+        }),
+        bone,
+      ),
+    );
+  const spine = softly(
+    loft(
+      Array.from({ length: 9 }, (_, k): V3[] => {
+        const t = k / 8;
+        const w =
+          hz *
+          (root.wide * (1 - 0.11 * Math.sin(t * Math.PI)) + (blade ? 0.2 * ease(0.6, 1, t) : 0));
+        const d = lerp(0.17, 0.08, t) * hx * (k === 8 && blade ? 0.6 : 1);
+        const torn = k === 8 && !blade ? 1 : 0;
+        return around(12, (c, s, i) => [
+          blunt(c, 0.7) * d,
+          h * (1 + 0.18 * kept) +
+            t * h * 0.62 * kept +
+            torn * h * 0.05 * Math.sin(i * 1.9 + own * 7),
+          -blunt(s, 0.8) * w - hz * root.back - t ** 1.5 * hz * 0.7 * kept,
+        ]);
+      }),
+      bone,
+    ),
+  );
+  return [paddle(1), paddle(-1), arch(1), arch(-1), spine];
+}
+
+const standsAt = ([x, , z]: V3): boolean =>
+  STAGES.some(({ solids }) => solids.some((s) => s.tag === "vertebra" && s.x === x && s.z === z));
+
 export function vertebra(
   b: StageBuilder,
   at: V3,
@@ -217,73 +441,15 @@ export function vertebra(
   hz: number,
   h: number,
 ): void {
-  const r = h * 0.42;
-  const drum = softly(
-    loft(
-      Array.from({ length: 13 }, (_, k): V3[] => {
-        const t = k / 12;
-        const w = 1.08 - 0.27 * Math.sin(t * Math.PI) ** 0.7 - (k === 0 || k === 12 ? 0.07 : 0);
-        return around(30, (c, s, i) => [
-          c * hx * 0.98 * w * (1 + 0.025 * Math.sin(i * 1.05 + k * 0.4)),
-          r + s * r * w * (s > 0 ? 0.92 : 1),
-          -hz + 2 * hz * t,
-        ]);
-      }),
-      bone,
-    ),
-  );
-  for (const f of drum.faces.slice())
-    if (f.tag === "cap0" || f.tag === "cap1") {
-      drum.inset(f, hx * 0.13);
-      drum.recess(f, hx * 0.07, 0.24, bone);
-    }
-  const paddle = (e: number): Poly =>
-    softly(
-      loft(
-        Array.from({ length: 10 }, (_, k): V3[] => {
-          const t = k / 9;
-          const w = hz * (0.52 - 0.2 * Math.sin(t * Math.PI) + 0.24 * ease(0.55, 0.95, t));
-          const d = lerp(2.2, 0.75, t ** 0.7) * (k === 9 ? 0.5 : 1);
-          return around(16, (c, s) => [
-            e * (hx * 0.7 + t * hx * 1.6),
-            r * 1.12 + t * t * h * 0.2 - t * h * 0.1 + blunt(s, 0.7) * d * e,
-            blunt(c, 0.8) * w - t * hz * 0.45,
-          ]);
-        }),
-        bone,
-      ),
-    );
-  const arch = (e: number): Poly =>
-    softly(
-      loft(
-        Array.from({ length: 7 }, (_, k): V3[] => {
-          const t = k / 6;
-          return around(12, (c, s) => [
-            e * hx * lerp(0.4, 0.06, t ** 1.6) + blunt(c, 0.8) * lerp(2.5, 1.7, t),
-            lerp(r * 1.72, h * 1.16, t),
-            -blunt(s, 0.8) * hz * lerp(0.34, 0.46, t) - hz * (0.1 + t * 0.1),
-          ]);
-        }),
-        bone,
-      ),
-    );
-  const spine = softly(
-    loft(
-      Array.from({ length: 12 }, (_, k): V3[] => {
-        const t = k / 11;
-        const w = hz * (0.56 - 0.18 * Math.sin(t * Math.PI) + 0.2 * ease(0.7, 1, t));
-        const d = lerp(2.1, 1, t) * (k === 11 ? 0.6 : 1);
-        return around(16, (c, s) => [
-          blunt(c, 0.7) * d,
-          h * 1.04 + t * h * 0.66,
-          -blunt(s, 0.8) * w - hz * 0.2 - t * t * hz * 0.8,
-        ]);
-      }),
-      bone,
-    ),
-  );
-  for (const p of [drum, paddle(1), paddle(-1), arch(1), arch(-1), spine])
-    b.place(p, at, yaw, { bevel: 0.1 });
+  const own = Math.abs(Math.sin(at[0] * 3.7 + at[2] * 1.3));
+  const climbed = standsAt(at);
+  const toppled = climbed && at[2] !== 0 && h < DORSAL.full;
+  const root = ROOTS[climbed ? "cleared" : "upright"];
+  const joint = toppled
+    ? { hx, hz: h / 2, h: hz * 2, worn: false, kept: DORSAL.toppled, own, root }
+    : { hx, hz, h, worn: climbed, kept: ease(DORSAL.bare, DORSAL.full, h), own, root };
+  for (const p of [drum(joint), ...processes(joint)])
+    b.place(toppled ? p.turn(-Math.PI / 2, 0, 0).move(0, h / 2, hz) : p, at, yaw, { bevel: 0.1 });
 }
 
 const plume = (): Poly =>
