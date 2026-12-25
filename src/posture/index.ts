@@ -1,1 +1,1 @@
-export type { Tremor, tremors } from "./tremor.ts";
+export { reportTremors } from "./report.ts";

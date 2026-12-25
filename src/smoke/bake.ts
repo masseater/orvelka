@@ -1,4 +1,3 @@
-import { parentPort } from "node:worker_threads";
 import { Fluid } from "./fluid.ts";
 import { picture } from "./light.ts";
 import { DOMAIN, PLUMES, dice } from "./plumes.ts";
@@ -9,7 +8,7 @@ export interface Job {
   res: number;
 }
 
-function bake({ name, n, res }: Job): Uint8Array[][] {
+export function bake({ name, n, res }: Job): Uint8Array[][] {
   const p = PLUMES[name]!;
   const s = n / DOMAIN;
   const f = new Fluid(n, {
@@ -29,14 +28,3 @@ function bake({ name, n, res }: Job): Uint8Array[][] {
     return picture(n, f.dust, f.heat, res, { ...p.gaze, thick: p.gaze.thick / s });
   });
 }
-
-parentPort?.on("message", (m: { id: number; job: Job }) => {
-  try {
-    parentPort!.postMessage({ id: m.id, value: bake(m.job) });
-  } catch (e) {
-    parentPort!.postMessage({
-      id: m.id,
-      error: e instanceof Error ? (e.stack ?? e.message) : String(e),
-    });
-  }
-});

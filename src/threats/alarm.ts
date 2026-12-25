@@ -50,7 +50,22 @@ export interface Hearing {
 
 const FLYING = MACHINES.flatMap((m, i) => (m.draft ? [] : [i]));
 
-function match(seed: number, level: number, all: Hearing): void {
+export interface Game {
+  seed: number;
+  level: number;
+}
+
+export function hear({ seed, level }: Game): Hearing {
+  const all: Hearing = {
+    frames: 0,
+    shown: 0,
+    stuck: 0,
+    hits: 0,
+    fair: 0,
+    told: 0,
+    calls: 0,
+    late: {},
+  };
   let r = seed * 7919 + 13;
   const roll = (n: number): number => (r = (r * 48271) % 2147483647) % n;
   const w = createWorld({
@@ -103,20 +118,6 @@ function match(seed: number, level: number, all: Hearing): void {
       else all.late[e.s] = (all.late[e.s] ?? 0) + 1;
     }
   }
-}
-
-export function listen(seeds: readonly number[], level: number): Hearing {
-  const all: Hearing = {
-    frames: 0,
-    shown: 0,
-    stuck: 0,
-    hits: 0,
-    fair: 0,
-    told: 0,
-    calls: 0,
-    late: {},
-  };
-  for (const seed of seeds) match(seed, level, all);
   return all;
 }
 

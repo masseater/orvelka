@@ -1,1 +1,2 @@
-export { DASH, HIGH, slip } from "./measure.ts";
+export { reportFeel } from "./feel.ts";
+export { publish } from "./publish.ts";

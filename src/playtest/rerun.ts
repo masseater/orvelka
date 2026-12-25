@@ -4,7 +4,7 @@ import { hashWorld, type World } from "#/sim/index.ts";
 
 export async function differs(log: Log): Promise<boolean> {
   const { rerun } = await throughVite<typeof import("#/records/index.ts")>(
-    new URL("../records/rerun.ts", import.meta.url).pathname,
+    new URL("../records/index.ts", import.meta.url).pathname,
   );
   let end: World | undefined;
   for (const w of rerun(log)) end = w;

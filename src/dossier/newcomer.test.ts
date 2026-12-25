@@ -19,6 +19,7 @@ import {
   thrust,
   words,
 } from "#/tuning/index.ts";
+import { enlist } from "#/tuning/index.testing.ts";
 import type { Chip } from "./plan.ts";
 
 function newcomer(): ReturnType<typeof machine> {
@@ -198,8 +199,7 @@ function newcomer(): ReturnType<typeof machine> {
   );
 }
 
-vi.resetModules();
-vi.doMock("#/tuning/machines/capstan/index.ts", () => ({ capstan: newcomer() }));
+enlist(newcomer());
 vi.doMock("./follows.ts", async () => {
   const { searchFollows } = await import("./combos.ts");
   const list = searchFollows(machineIndex("newcomer"));

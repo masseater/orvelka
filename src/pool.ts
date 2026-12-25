@@ -1,46 +1,76 @@
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
 
-export class Pool {
-  private idle: Worker[] = [];
-  private all: Worker[] = [];
-  private queue: { id: number; job: unknown }[] = [];
-  private wait = new Map<number, { ok: (v: unknown) => void; no: (e: Error) => void }>();
-  private next = 0;
+type Work<Job, Made> = (job: Job) => Made | Promise<Made>;
 
-  constructor(url: URL, size = availableParallelism()) {
-    for (let i = 0; i < size; i++) {
-      const w = new Worker(url);
-      w.on("message", (m: { id: number; value?: unknown; error?: string }) => {
-        const p = this.wait.get(m.id)!;
-        this.wait.delete(m.id);
-        this.idle.push(w);
-        if (m.error) p.no(new Error(m.error));
-        else p.ok(m.value);
-        this.pump();
-      });
-      w.on("error", (e) => {
-        for (const p of this.wait.values()) p.no(e as Error);
-      });
-      this.idle.push(w);
-      this.all.push(w);
-    }
+export interface Order {
+  id: number;
+  file: string;
+  work: string;
+  job: unknown;
+}
+
+export interface Answer {
+  id: number;
+  made?: unknown;
+  error?: string;
+}
+
+export class Pool {
+  private readonly hands: Worker[];
+  private readonly idle: Worker[];
+  private readonly queue: Order[] = [];
+  private readonly waiting = new Map<number, (answer: Answer) => void>();
+  private orders = 0;
+
+  constructor(size = availableParallelism()) {
+    this.hands = Array.from({ length: size }, () => this.hire());
+    this.idle = [...this.hands];
   }
 
-  run<T>(job: unknown): Promise<T> {
-    return new Promise((ok, no) => {
-      const id = this.next++;
-      this.wait.set(id, { ok: ok as (v: unknown) => void, no });
-      this.queue.push({ id, job });
-      this.pump();
+  run<Job, Made>(file: string, work: Work<Job, Made>, job: Job): Promise<Made> {
+    return new Promise((done, fail) => {
+      const id = this.orders++;
+      this.waiting.set(id, ({ made, error }) =>
+        error ? fail(new Error(error)) : done(made as Made),
+      );
+      this.queue.push({ id, file, work: work.name, job });
+      this.pass();
     });
   }
 
-  private pump(): void {
-    while (this.idle.length && this.queue.length) this.idle.pop()!.postMessage(this.queue.shift());
+  async [Symbol.asyncDispose](): Promise<void> {
+    await Promise.all(this.hands.map((hand) => hand.terminate()));
   }
 
-  async close(): Promise<void> {
-    await Promise.all(this.all.map((w) => w.terminate()));
+  private hire(): Worker {
+    const hand = new Worker(new URL("./hand.ts", import.meta.url));
+    hand.on("message", (answer: Answer) => {
+      this.idle.push(hand);
+      this.settle(answer);
+      this.pass();
+    });
+    hand.on("error", (e) => {
+      for (const id of this.waiting.keys()) this.settle({ id, error: String(e) });
+    });
+    return hand;
   }
+
+  private settle(answer: Answer): void {
+    this.waiting.get(answer.id)!(answer);
+    this.waiting.delete(answer.id);
+  }
+
+  private pass(): void {
+    while (this.idle.length && this.queue.length) this.idle.pop()!.postMessage(this.queue.shift());
+  }
+}
+
+export async function share<Job, Made>(
+  file: string,
+  work: Work<Job, Made>,
+  jobs: readonly Job[],
+): Promise<Made[]> {
+  await using pool = new Pool(Math.min(jobs.length, availableParallelism()));
+  return await Promise.all(jobs.map((job) => pool.run(file, work, job)));
 }

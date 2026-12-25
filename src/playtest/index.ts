@@ -1,4 +1,6 @@
+export { recordBout } from "./bout.ts";
 export { launch } from "./browser.ts";
+export { measureCost } from "./cost.ts";
 export {
   URL,
   must,
@@ -11,8 +13,14 @@ export {
   type Tab,
 } from "./driver.ts";
 export { endless } from "./endless.ts";
+export { compareEngines } from "./engines.ts";
+export { measureLatency } from "./latency.ts";
+export { measureLoad } from "./load.ts";
 export { LocalRelays } from "./localrelays.ts";
+export { shootReel } from "./reel.ts";
+export { checkRelays } from "./relays.ts";
 export { differs } from "./rerun.ts";
-export { portOf, serve, site } from "./serve.ts";
-export { glowing, steady, taped } from "./tape.ts";
-export { weightsOf, type Tried } from "./weights.ts";
+export { serve, site } from "./serve.ts";
+export { drawShareCard } from "./share-card.ts";
+export { shootBench } from "./shoot.ts";
+export { soak } from "./soak.ts";

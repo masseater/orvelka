@@ -13,6 +13,6 @@ export {
   struck,
   type Rig,
 } from "./drive.ts";
-export { PLAYS, act, armsOf, openings, slackOf, suits, type Play } from "./hands.ts";
+export { reportHands } from "./hands-report.ts";
 export { Masher } from "./masher.ts";
-export { SCENES, faultsOf, perform, plansOf } from "./strings.ts";
+export { reportStrings } from "./strings-report.ts";

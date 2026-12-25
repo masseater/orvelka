@@ -10,7 +10,7 @@ function markOf(...parts: string[]): number {
     n.replaceAll("\\", "/"),
   );
   for (const name of names
-    .filter((n) => /(?<!\.test)\.ts$/.test(n) && parts.includes(n.split("/")[0]!))
+    .filter((n) => /(?<!\.test(ing)?)\.ts$/.test(n) && parts.includes(n.split("/")[0]!))
     .sort())
     code.update(name).update(readFileSync(`${SRC}/${name}`));
   return code.digest().readUInt32BE();

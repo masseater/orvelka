@@ -1,4 +1,3 @@
-import { parentPort } from "node:worker_threads";
 import { hash, kept } from "#/cache.ts";
 import { contour, type Raw } from "./contour.ts";
 import { blueprintOf } from "./drafts.ts";
@@ -19,7 +18,6 @@ import { compile, compilePins } from "./sdf.ts";
 import { attach, print, sort } from "./trim.ts";
 
 export interface CarveJob {
-  kind: "carve";
   mech: string;
   part: number;
   errors: number[];
@@ -31,14 +29,13 @@ export interface Carved {
   solid: { pos: Float32Array; idx: Uint32Array };
 }
 export interface LightJob {
-  kind: "light";
   key: string;
   parts: { skin: Skin; seed: number }[];
   wall: { pos: Float32Array; idx: Uint32Array };
   options: RefineOptions;
 }
 
-async function carve(job: CarveJob): Promise<Carved> {
+export async function carve(job: CarveJob): Promise<Carved> {
   const b = await blueprintOf(job.mech),
     p = b.parts[job.part]!;
   const { soft, trims } = sort(
@@ -106,21 +103,9 @@ function join(list: { skin: Skin; seed: number }[]): Shaded[] {
   return list.map(({ skin, seed }) => shade(compact(skin), seed));
 }
 
-async function light(job: LightJob): Promise<Lit[]> {
+export async function light(job: LightJob): Promise<Lit[]> {
   return kept(job.key, () => {
     const tree = plant(job.wall.pos, job.wall.idx);
     return join(job.parts).map((s) => refine(s, tree, job.options));
   });
 }
-
-parentPort?.on("message", (m: { id: number; job: CarveJob | LightJob }) => {
-  const run = m.job.kind === "carve" ? carve(m.job) : light(m.job);
-  run.then(
-    (value) => parentPort!.postMessage({ id: m.id, value }),
-    (e: unknown) =>
-      parentPort!.postMessage({
-        id: m.id,
-        error: e instanceof Error ? (e.stack ?? e.message) : String(e),
-      }),
-  );
-});

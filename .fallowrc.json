@@ -1,10 +1,33 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
+  "minimumVersion": "3.34.0",
   "entry": ["*.html", "bin/*.ts"],
   "includeEntryExports": true,
   "ignoreExportsUsedInFile": true,
   "failOnParseError": true,
   "typeAware": { "enabled": true },
   "rules": { "private-type-leak": "off" },
-  "duplication": { "threshold": 1 }
+  "duplication": { "threshold": 1 },
+  "boundaries": {
+    "zones": [
+      { "name": "module", "autoDiscover": ["src"], "publicFiles": ["index.ts", "index.*.ts"] },
+      { "name": "math", "patterns": ["src/math.ts"] },
+      { "name": "shared", "patterns": ["src/*.ts"] },
+      { "name": "command", "patterns": ["bin/*.ts", "vite.config.ts"] }
+    ],
+    "rules": [
+      { "from": "module/tuning", "allow": ["math"], "allowTypeOnly": ["shared"] },
+      { "from": "module/sim", "allow": ["math", "module/tuning"], "allowTypeOnly": ["shared"] },
+      {
+        "from": "module/ai",
+        "allow": ["math", "module/tuning", "module/sim"],
+        "allowTypeOnly": ["shared"]
+      },
+      {
+        "from": "module/net",
+        "allow": ["math", "module/tuning", "module/sim", "module/ai"],
+        "allowTypeOnly": ["shared"]
+      }
+    ]
+  }
 }
