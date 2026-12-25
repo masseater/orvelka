@@ -175,10 +175,11 @@ describe("編成から試合を作る", () => {
     expect(places.size).toBe(3);
   });
 
-  it("コースの全ての戦いが、いまいる機体で組める", () => {
+  it("コースの全ての戦いが、いまいる機体で組めて、相方は敵より弱くない", () => {
     for (const c of COURSES) c.legs.forEach((_, leg) => {
       const cfg = sortie("course", fixed(formOf({})), { seed: 1, course: { id: c.id, leg } });
       for (const s of cfg.setup.slots) expect(ROSTER).toContain(s!.machine);
+      expect(cfg.levels[1]).toBeGreaterThanOrEqual(Math.max(cfg.levels[2]!, cfg.levels[3]!));
     });
   });
 });

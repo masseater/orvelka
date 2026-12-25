@@ -89,7 +89,7 @@ export function sortie(kind: Exclude<Kind, "endless">, f: Cast, o: Order): Match
   if (kind === "course") {
     const { id, leg } = o.course!;
     const to = COURSES.find((c) => c.id === id)!.legs[leg]!;
-    return { setup: { stage: to.stage, seed: o.seed, slots: [me, ally, slot(to.foes[0], 0), slot(to.foes[1], 1)] }, humans: [{ slot: 0, devices: EVERY }], levels: [2, Math.max(3, to.level - 1), to.level, to.level], mode: "course", title: COURSES.find((c) => c.id === id)!.name, course: o.course!, ...lots };
+    return { setup: { stage: to.stage, seed: o.seed, slots: [me, ally, slot(to.foes[0], 0), slot(to.foes[1], 1)] }, humans: [{ slot: 0, devices: EVERY }], levels: [2, Math.max(3, to.level), to.level, to.level], mode: "course", title: COURSES.find((c) => c.id === id)!.name, course: o.course!, ...lots };
   }
   if (kind === "pair") {
     const versus = f.two === 1;
