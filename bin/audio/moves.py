@@ -5,7 +5,7 @@ from arms import PUFF, WIRE
 from bank import sound
 from dsp import eq, rms
 from fx import bend, decay, layer, loop, take, unit, vol
-from hits import GOOD, STOMP, debris, iron
+from hits import GOOD, SIZZLE, STOMP, debris, iron
 from stock import SR, reach
 
 FIRE, SPIN, ROAR, HUM = "f:387924", "f:386088", "f:162439", "f:394731"
@@ -279,3 +279,12 @@ def sear(i, r):
     fire = eq(bend(take(FIRE, 1.4, at=1.2 + 0.8 * i, tail=0.02), drop, 0.6), ("hp", 70), ("lp", 2600))
     arc = eq(bend(take(SPIN, 1.2, at=0.1 + 0.14 * i, semi=2, tail=0.02), drop, 0.55), ("hp", 500), ("lp", 9000))
     return layer((vol(unit(gas), shape), 0), (vol(unit(fire), shape), -1), (vol(unit(arc), shape), -7))
+
+
+@sound(-18, 5, 0.5, glue=1.5, drive=2)
+def singe(i, r):
+    k, at = SIZZLE[i]
+    grain = [(0, -9), (0.012, 0), (0.06, -2), (0.12, -13), (0.24, -40)]
+    arc = vol(eq(take("f:396240", 0.24, at=1.62 + 0.23 * i, semi=-3 + 0.8 * (i % 3)), ("hp", 420), ("lp", 9000)), grain)
+    fizz = vol(eq(take(k, 0.24, at=at + 0.06 + 0.05 * i, semi=-4 + 0.6 * i), ("hp", 900), ("lp", 10000)), grain)
+    return layer((eq(sear(i, r)[int(0.03 * SR) :], ("hp", 120)), 0), (arc, -4), (fizz, -9))

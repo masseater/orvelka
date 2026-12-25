@@ -2,7 +2,7 @@ from arms import HEAVY, PUFF, RIFLE, WIRE, hiss, launch, pew
 from bank import sound
 from craft import CLICK, SPLASH
 from dsp import eq
-from fx import back, bend, decay, layer, swell, take, vol
+from fx import back, bend, decay, layer, swell, take, unit, vol
 from hits import GOOD, STOMP, iron
 from stock import SR, reach
 
@@ -34,6 +34,20 @@ def prism(i, r):
     thump = decay(eq(take("f:162258", 0.34, at=0.02, semi=-5 - 0.5 * i), ("lp", 240), ("bell", 78, 4, 1)), 0.26, 0.02)
     air = decay(eq(take("f:189778", 0.75, hit=i % 3, semi=-2), ("hp", 400), ("lp", 7000)), 0.8)
     return layer((body, 0), (bell, -9, 3), (shine, -16, 5), (thump, -1), (air, -13, 6))
+
+
+@sound(-15.5, 3, 0.7, glue=1.5, drive=2)
+def shine(i, r):
+    lit = [(0, -10), (0.02, 0), (0.29, -1.5), (0.35, -14), (0.5, -50)]
+    k = [2, 1, 4][i]
+    head = ray(k, r, 1000 + 60 * i, 0.12, [(0, 7600), (0.02, 5200), (0.09, 2400), (0.2, 1300), (0.36, 700)], 0.36)
+    beat = 0.012
+    train = [(pew(k + n % 3, r, 0.05, (1500 + 90 * i) * 2 ** (-5 * n * beat / 12)), -1.2 * (n % 2), 1000 * n * beat) for n in range(31)]
+    buzz = vol(eq(unit(layer(*train)), ("hp", 420), ("lp", 9000)), lit)
+    glass = vol(eq(take("f:256222", 0.6, at=0.3 + 0.5 * i, semi=6), ("hp", 200)), lit)
+    torch = vol(eq(take("f:187708", 0.6, at=4.6 + 0.8 * i, semi=7), ("hp", 1400), ("lp", 11000)), lit)
+    thump = decay(eq(take("f:162258", 0.34, at=0.02, semi=-4 - 0.5 * i), ("lp", 240), ("bell", 78, 4, 1)), 0.26, 0.02)
+    return layer((head, 0), (buzz, -9, 12), (glass, -11, 8), (torch, -18, 6), (thump, 0))
 
 
 @sound(-15.5, 3, 0.7, glue=1.6, drive=2)

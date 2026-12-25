@@ -34,7 +34,7 @@ def decode(path):
 DESK = ["move", "ok", "leave", "no", "join", "muster", "adrift", "depart"]
 BOTH = ["count", "gauge"]
 MORE = [
-    "alertMissile", "alertShot", "anchor", "blaze", "boat", "boneChip", "boneFall", "boulder", "brace", "breech", "brim", "coralChip", "coralFall", "dock", "erupt", "fling", "gather", "hoist", "ironChip", "ironFall", "kindle", "links", "moor", "net", "plunge", "pound", "pulse", "ram", "rouse", "saltChip", "saltFall", "seek", "shock", "snare", "snipe", "solenoid", "star", "stick", "torrent", "unleash", "woodChip", "woodFall",
+    "alertMissile", "alertShot", "anchor", "blaze", "boat", "boneChip", "boneFall", "boulder", "brace", "breech", "brim", "coralChip", "coralFall", "dock", "erupt", "fling", "gather", "hoist", "ironChip", "ironFall", "kindle", "links", "moor", "net", "plunge", "pound", "pulse", "ram", "rouse", "saltChip", "saltFall", "seek", "shine", "shock", "singe", "snare", "snipe", "solenoid", "star", "stick", "torrent", "unleash", "woodChip", "woodFall",
 ]
 
 

@@ -3,10 +3,10 @@ import { describe, expect, it } from "vite-plus/test";
 import { massive } from "#/effects/index.ts";
 import { shotsOf, worstOf } from "#/sim/index.ts";
 import { parse, rig, struck } from "#/trials/index.ts";
-import { CARDS, HIT_KINDS, STAGES, SYSTEM, type HitKind } from "#/tuning/index.ts";
+import { CARDS, HIT_KINDS, STAGES, SYSTEM, machineIndex, type HitKind } from "#/tuning/index.ts";
 import { Ails, slammed } from "./ails.ts";
 import { BLIPS } from "./blips.ts";
-import { GUNS, giant, isSound, sprung } from "./guns.ts";
+import { GUNS, barrel, giant, isFlash, isSound, pitchInRow, sprung } from "./guns.ts";
 import { armOf, impactOf } from "./impact.ts";
 import { SIDES, TUNES } from "./music.ts";
 import { SOUNDS } from "./names.ts";
@@ -111,6 +111,33 @@ describe("音", () => {
     expect(new Set(beams.map((s) => giant(s) === "unleash"))).toEqual(new Set([true, false]));
     expect(beams.map((s) => giant(s) === "unleash")).toEqual(beams.map(massive));
   });
+  it("1回の音だけで済ませる照射は、光が消えるころに音も終わる(照射を長くしたら、音の担当へ伝える)", () => {
+    const flashes = [...CARDS.values()].flatMap(({ id, def }) =>
+      shotsOf(def)
+        .filter((s) => isFlash(id, s))
+        .map((s) => ({ id, life: s.life / 60, name: barrel(id, s.look, s) })),
+    );
+    expect(flashes.map((f) => f.id)).toEqual(["fresnel.main"]);
+    for (const { life, name } of flashes)
+      for (const [, seconds] of (more[name] ?? fight[name])!) {
+        expect(seconds).toBeGreaterThan(life);
+        expect(seconds).toBeLessThan(life + 0.25);
+      }
+  });
+
+  it("続けて撃てる主射は、2発目、3発目と音が高くなり、撃ち直すと元の高さに戻る", () => {
+    const r = rig([machineIndex("skipjack"), null, 0, null]);
+    const me = r.w.fighters[0]!;
+    const words = parse("5*20 5A 5*14 5A 5*14 5A 5*90 5A 5*40");
+    const pitches = words.flatMap((word) => {
+      r.step(r.w.fighters.map((f) => (f === me ? word : parse("5")[0]!)));
+      return r.w.events
+        .filter((e) => e.t === "shoot" && e.a === me.slot)
+        .map((e) => +pitchInRow(me, e.s.split("|")[0]!).toFixed(2));
+    });
+    expect(pitches).toEqual([1, 1.08, 1.17, 1]);
+  });
+
   it("壊れる障害物には、どれも材質の音がある(無ければ src/audio/rubble.ts の STUFF に行を足す)", () => {
     expect(
       new Set(STAGES.flatMap((s) => s.solids.filter((q) => "hp" in q && q.hp).map((q) => q.tag))),

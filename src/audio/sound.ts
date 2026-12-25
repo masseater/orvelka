@@ -42,7 +42,7 @@ import {
 import { Ails, slammed } from "./ails.ts";
 import { Bank, RATE, type Cue, type Lane, type Voice } from "./bank.ts";
 import { BLIPS, type Blip } from "./blips.ts";
-import { LOAD, barrel, giant, sprung } from "./guns.ts";
+import { LOAD, barrel, giant, isFlash, pitchInRow, sprung } from "./guns.ts";
 import { burning, clutches, impactOf, lapped, moored, whirled } from "./impact.ts";
 import { Music } from "./music.ts";
 import type { SoundName } from "./names.ts";
@@ -453,6 +453,13 @@ export class Sound {
     return true;
   }
 
+  private lasts(key: string, gap: number): boolean {
+    const t = this.ctx!.currentTime;
+    const since = t - (this.recent.get(key) ?? -9);
+    this.recent.set(key, t);
+    return since < gap;
+  }
+
   private crowded(): boolean {
     const now = performance.now();
     this.run = now - this.heard < RUSH.gap ? this.run + 1 : 0;
@@ -605,10 +612,11 @@ export class Sound {
               : deed;
         const size = bulk(shot?.spec);
         if (vast) say(vast, e, own ? "own" : "near");
-        else if (look === "laser") say("laserOn", e, rank);
+        else if (look === "laser")
+          this.follow(actor, say(barrel(source, look), e, rank), (shot?.spec.life ?? 0) / 60);
         else if (this.once(`sh${look}${size}${e.a}`, HOLD[look] ?? 0.045))
           say(barrel(source, look, shot?.spec), e, rank, {
-            rate: heft * (LOAD[source] ?? 1) * size,
+            rate: heft * (LOAD[source] ?? 1) * size * pitchInRow(actor, source),
           });
         break;
       }
@@ -636,6 +644,8 @@ export class Sound {
         ];
         if (!fresh && !louder) break;
         const kind = impactOf(e.s, bySlot(w, e.b)?.meleeStage ?? 0, shot);
+        const burnt =
+          shot?.kind === "laser" && kind === "scorch" && this.lasts(`burn${e.a}`, 0.15) && !heavy;
         const edge = !shot && (kind === "cut" || kind === "bash");
         const mass = heavy
           ? 1
@@ -649,11 +659,12 @@ export class Sound {
           this.makeWay(heavy ? 0.3 : light ? 0.62 : 0.45, light ? 0.06 : 0.12);
           if (heavy) this.dip(this.veil.frequency, 900, 0.2, 0.18);
           this.music.dip(heavy ? 0.4 : light ? 0.8 : 0.65, light ? 0.1 : 0.18);
-          say(heavy ? "maul" : "hurt", e, "key", {
-            gain: dull * (light ? 0.55 : clamp(0.7 + might / 150, 0.75, 1.15)),
-          });
+          if (!burnt)
+            say(heavy ? "maul" : "hurt", e, "key", {
+              gain: dull * (light ? 0.55 : clamp(0.7 + might / 150, 0.75, 1.15)),
+            });
           if (kind !== "hit" && kind !== "bash")
-            say(kind, e, "key", {
+            say(burnt ? "singe" : kind, e, "key", {
               rate,
               gain: dull * (kind === "snare" ? 1 : light ? 0.8 : BLOW.accent),
             });
@@ -663,7 +674,7 @@ export class Sound {
             this.makeWay(heavy ? 0.35 : 0.5, heavy ? 0.12 : 0.07);
             this.music.dip(heavy ? 0.6 : 0.8, 0.1);
           }
-          say(deep ? (kind === "scorch" ? "melt" : "crush") : kind, e, blow, {
+          say(deep ? (kind === "scorch" ? "melt" : "crush") : burnt ? "singe" : kind, e, blow, {
             rate,
             gain: dull * (how === "swing" ? REEL.jolt : 1) * clamp(0.72 + might / 200, 0.72, 1.15),
           });
@@ -1161,7 +1172,7 @@ export class Sound {
     const c = this.ctx!;
     const t = c.currentTime;
     for (const s of w.shots) {
-      if (s.spec.kind !== "laser" || s.dead) continue;
+      if (s.spec.kind !== "laser" || s.dead || isFlash(s.source, s.spec)) continue;
       const lit = this.lasers.get(s.id);
       if (lit) {
         lit.seen = t;
