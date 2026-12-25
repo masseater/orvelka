@@ -257,7 +257,7 @@ const hauled = (p: Pose, c: Ctx): Plan => {
   };
 };
 
-const JOLT = { first: 24, every: 21, fade: 0.88 } as const;
+const JOLT = { first: 24, every: 21, fade: 0.88, rest: 0.5 } as const;
 const WRENCH = { first: 10, every: 16 } as const;
 const FALLING = 26;
 const joltAt = (sf: number): number =>
@@ -274,7 +274,7 @@ export const throb = ({
   grounded,
 }: Pick<Fighter, "reaction" | "stateFrame" | "stateLength" | "grounded">): number => {
   const first = bell(stateFrame, 2, 4, 14);
-  if (reaction !== "hardStun") return Math.max(first, joltAt(stateFrame));
+  if (reaction !== "hardStun") return Math.max(first, joltAt(stateFrame), JOLT.rest);
   return (
     Math.max(first, 0.45 + 0.55 * wrenchAt(stateFrame)) *
     (grounded ? 1 - ease((stateFrame - stateLength + FALLING) / (FALLING * 0.4)) : 1)
