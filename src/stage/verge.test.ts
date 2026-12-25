@@ -21,12 +21,12 @@ function field(): { w: World; verge: Verge; swelling: () => boolean } {
   for (const f of w.fighters)
     Object.assign(f, { x: 0, y: 0, z: 0, vx: 0, vz: 0, state: ST.ground });
   const verge = new Verge(stage, new Air(LOOKS[stage.id]!.sky));
-  return { w, verge, swelling: () => verge.group.children.every((m) => m.visible) };
+  return { w, verge, swelling: () => verge.cordon.children.every((m) => m.visible) };
 }
 
 const partsOf = (s: Stage): { swell: Mesh; string: Mesh } => {
-  const { children } = new Verge(s, new Air(LOOKS[s.id]!.sky)).group;
-  const [, swell, string] = children as [Mesh, Mesh, Mesh];
+  const { children } = new Verge(s, new Air(LOOKS[s.id]!.sky)).cordon;
+  const [swell, string] = children as [Mesh, Mesh];
   return { swell, string };
 };
 

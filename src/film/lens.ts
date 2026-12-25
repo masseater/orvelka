@@ -8,8 +8,8 @@ import {
   type World,
 } from "#/sim/index.ts";
 import { FOE, HERO, MATE, type Bout } from "#/sparring/index.ts";
+import { clutter, reach, type Obstacle } from "#/stage/index.glance.ts";
 import type { Stage } from "#/tuning/index.ts";
-import type { Obstacle } from "./obstacle.ts";
 import type { Place } from "./place.ts";
 
 const RAD = Math.PI / 180;
@@ -32,12 +32,7 @@ const PUSH = 0.05;
 const AIM = { pair: 0.46, solo: 0.72 } as const;
 const LESSER = 0.85;
 const GIRTH = 0.62;
-const SIGHT = 2;
 const TIERS = [0.25, 0.55, 0.9] as const;
-const GRID = [-0.92, -0.5, 0, 0.5, 0.92].flatMap((x) =>
-  [-0.6, -0.1, 0.4, 0.85].map((y) => [x, y] as const),
-);
-
 export type Vec = readonly [number, number, number];
 export interface View {
   eye: Vec;
@@ -231,35 +226,6 @@ export interface Verdict {
   score: number;
 }
 
-function blocked(solid: Obstacle, [x, y, z]: Vec, [dx, dy, dz]: Vec, far: number): boolean {
-  const long = Math.hypot(dx, dy, dz);
-  for (let d = 0; d < far; d += SIGHT)
-    if (solid(x + (dx / long) * d, y + (dy / long) * d, z + (dz / long) * d)) return true;
-  return false;
-}
-
-function clutter({ eye, look, fov }: View, solid: Obstacle, far: number): number {
-  const [dx, dy, dz] = [look[0] - eye[0], look[1] - eye[1], look[2] - eye[2]];
-  const flat = Math.hypot(dx, dz) || 1e-6;
-  const long = Math.hypot(flat, dy);
-  const ty = Math.tan((fov * RAD) / 2) * long;
-  const [rx, rz] = [(-dz / flat) * ty * ASPECT, (dx / flat) * ty * ASPECT];
-  return (
-    GRID.filter(([x, y]) =>
-      blocked(
-        solid,
-        eye,
-        [
-          dx + rx * x - (dx / flat) * (dy / long) * ty * y,
-          dy + (flat / long) * ty * y,
-          dz + rz * x - (dz / flat) * (dy / long) * ty * y,
-        ],
-        far,
-      ),
-    ).length / GRID.length
-  );
-}
-
 interface Frame {
   x: number;
   low: number;
@@ -324,13 +290,15 @@ export function judge(
       const veiled =
         hit >= 0 && hit < 0.97
           ? 1
-          : TIERS.filter((k) =>
-              blocked(
-                solid,
-                eye,
-                [b.x - eye[0], b.y + b.size.tall * k - eye[1], b.z - eye[2]],
+          : TIERS.filter(
+              (k) =>
+                reach(
+                  solid,
+                  eye,
+                  [b.x - eye[0], b.y + b.size.tall * k - eye[1], b.z - eye[2]],
+                  f.far - b.size.wide,
+                ) <
                 f.far - b.size.wide,
-              ),
             ).length / TIERS.length;
       n.hidden += veiled / pair.length;
       unseen[i] =
@@ -346,7 +314,7 @@ export function judge(
       Math.max(Math.abs(eye[0]), Math.abs(eye[2])) > stage.half + 60
     )
       n.buried++;
-    const mess = clutter(view, solid, hero.far * 0.75);
+    const mess = clutter(solid, view, ASPECT, hero.far * 0.75);
     n.clutter += mess;
     n.worst = Math.max(n.worst, mess);
     if (foe) {

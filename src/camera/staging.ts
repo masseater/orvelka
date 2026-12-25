@@ -7,30 +7,30 @@ import {
   bySlot,
   cloneWorld,
   groundAt,
-  segmentHit,
   spec,
   stepWorld,
   surfaceAt,
   type Fighter,
   type World,
 } from "#/sim/index.ts";
-import type { Stage } from "#/tuning/index.ts";
 import {
   LOOKS,
   SETS,
   hoist,
-  sighted,
+  obstaclesIn,
   type Arena,
   type Camp,
+  type Obstacle,
   type Sight,
   type Spot,
   type StageSet,
 } from "#/stage/index.ts";
 import type { Take } from "./camera.ts";
 import type { CameraCue } from "./cue-kit.ts";
-import { GRAZE, corners, openness, roomy, seatFor, veiled, type Mass, type Moment } from "./duo.ts";
+import { GRAZE, corners, seatFor, veiled, type Moment } from "./duo.ts";
 import { aim, fitted, shoot, widened, type Fit, type Lens, type Pane, type Path } from "./frame.ts";
 import { Doll } from "./outline.ts";
+import { crowded, free, openness, roomy, type Mass, type Scenery } from "./sight.ts";
 import { Verdict, descent, type Outcome } from "./verdict.ts";
 import { lain, ruinOf, sink, told, type Ruin } from "./wreck.ts";
 
@@ -58,6 +58,11 @@ interface Seat {
   take: Take;
   near: number;
   held: readonly Vector3[] | null;
+}
+
+interface Bearing {
+  yaw: number;
+  lift: number;
 }
 
 interface Scene {
@@ -98,6 +103,7 @@ const KNEEL = 12;
 const SHOWN = 18;
 const LEAP = 50;
 const REST = 44;
+const DAZZLED = 12;
 const CRASH = 96;
 export const VERDICT = 150;
 const SETTLED = 66;
@@ -110,6 +116,8 @@ const GLIMPSE = 9;
 const BLAST = { tall: 27, half: 15 };
 const SHOVED = { back: 22, up: 3, over: 26 };
 const LYING = 13;
+const LIFTS = [0, 7, 16];
+const TOLL = { hidden: 6, crowd: 5, cramped: 2, veil: 4, lift: 0.04 };
 
 const smooth = (x: number): number => ease(clamp(x, 0, 1));
 const between = (a: Mass, b: Mass, k: number): Mass => ({
@@ -119,6 +127,7 @@ const between = (a: Mass, b: Mass, k: number): Mass => ({
 });
 const out = (x: number): number => 1 - (1 - clamp(x, 0, 1)) ** 3;
 const heading = (yaw: number): [number, number] => [Math.sin(yaw), Math.cos(yaw)];
+const chestOf = ({ x, y, z }: Fighter): Vector3 => new Vector3(x, y + 10, z);
 
 const POSTS = {
   rival: { lead: [-9.5, 7], mate: [11, -11] },
@@ -165,8 +174,9 @@ export class Staging {
   private ruins: Ruin[] = [];
   private mixed: World | null = null;
   private angle: number[] = [];
+  private bearings: Bearing[] = [];
   private readonly seats = new Map<string, Seat | null>();
-  private scenery: Stage | null = null;
+  private known: Scenery | null = null;
   private readonly tracks = new Map<number, { was: Mass; now: Mass }>();
   private outcome: Outcome[] = [];
   private ready = false;
@@ -177,6 +187,7 @@ export class Staging {
   readonly ends: boolean;
   private readonly fixed: boolean;
   drawsNear = true;
+  piled: Obstacle = () => false;
   vacant: ((aspect: number) => Pane) | null = null;
 
   constructor(
@@ -228,6 +239,10 @@ export class Staging {
 
   get idle(): boolean {
     return !this.ruins.length;
+  }
+
+  get dim(): number {
+    return this.phase === "blow" && !this.idle && this.t < REST ? smooth(this.t / DAZZLED) : 0;
   }
 
   get bared(): number | null {
@@ -350,7 +365,8 @@ export class Staging {
       .sort((a, b) => Math.sign(b.by) - Math.sign(a.by));
     for (const { slot } of w.fighters) this.outlines.delete(`podium${slot}`);
     this.angle = [];
-    this.scenery = null;
+    this.bearings = [];
+    this.known = null;
     this.seats.clear();
     this.tracks.clear();
     this.wreck(w);
@@ -742,8 +758,11 @@ export class Staging {
     return this.film("duel", 0, { path, pane: FOUR, lens: ASIDE }, u, aspect);
   }
 
-  private get sights(): Stage {
-    return (this.scenery ??= sighted(this.real.stage));
+  private get scenery(): Scenery {
+    if (this.known) return this.known;
+    const still = obstaclesIn(this.real);
+    const solid: Obstacle = (x, y, z) => still(x, y, z) || this.piled(x, y, z);
+    return (this.known = { stage: this.real.stage, solid });
   }
 
   private get lit(): number {
@@ -778,7 +797,7 @@ export class Staging {
     );
     if (moments.length < seen.length) return null;
     const take = seatFor({
-      stage: this.sights,
+      scenery: this.scenery,
       moments,
       pane: crash ? BOOM : BLOW,
       lens: { ...LONG, most: widened(LONG.most, aspect) },
@@ -798,20 +817,20 @@ export class Staging {
 
   private last(i: number, time: number, alpha: number, aspect: number): Take {
     const r = this.ruins[0]!;
-    const yaw = (this.angle[i] ??= this.seat(r, i, aspect));
-    return this.over(this.mass(r.slot, alpha, 8), yaw, time, aspect);
+    const from = (this.bearings[i] ??= this.seat(r, i, aspect));
+    return this.over(this.mass(r.slot, alpha, 8), from, time, aspect);
   }
 
-  private over(body: Mass, side: number, time: number, aspect: number): Take {
+  private over(body: Mass, { yaw, lift }: Bearing, time: number, aspect: number): Take {
     const low = time >= REST;
     const k = low ? out((time - REST) / 70) : time / REST;
     const blown = out((time - CRASH) / SHOVED.over);
-    const [dx, dz] = heading(side + (low ? LOW : 0) + 0.12 * k);
+    const [dx, dz] = heading(yaw + (low ? LOW : 0) + 0.12 * k);
     const far = (low ? 30 - 3 * k : 38 - 6 * k) + SHOVED.back * blown;
     const eye = new Vector3(body.at.x + dx * far, 0, body.at.z + dz * far);
     eye.y = Math.max(
       surfaceAt(this.real.stage, eye.x, eye.z) + 2,
-      body.at.y + (low ? 2.4 : 6 - 2 * k) + SHOVED.up * blown,
+      body.at.y + (low ? 2.4 : 6 - 2 * k) + SHOVED.up * blown + lift,
     );
     const fov = widened(low ? 48 : 44, aspect, 0.5);
     const { tall, half } = body;
@@ -843,8 +862,8 @@ export class Staging {
     const far = mix(46, 30, k);
     const [dx, dz] = heading(yaw);
     const eye = new Vector3(f.x + dx * far, 0, f.z + dz * far);
-    const free = segmentHit(w.stage, f.x, f.y + 10, f.z, eye.x, f.y + 8, eye.z);
-    if (free >= 0) eye.set(f.x + dx * far * free * 0.9, 0, f.z + dz * far * free * 0.9);
+    const open = free(this.scenery, chestOf(f), eye.clone().setY(f.y + 8));
+    if (open < 1) eye.set(f.x + dx * far * open * 0.9, 0, f.z + dz * far * open * 0.9);
     eye.y = Math.max(surfaceAt(w.stage, eye.x, eye.z) + 2, f.y + mix(15, 4, k));
     return {
       eye,
@@ -858,34 +877,28 @@ export class Staging {
     const open = (side: number): number =>
       [0.6, 1.2, 1.8, 2.4].reduce((sum, a) => {
         const [dx, dz] = heading(back + a * side);
-        const hit = segmentHit(
-          this.real.stage,
-          f.x,
-          f.y + 10,
-          f.z,
-          f.x + dx * 38,
-          f.y + 8,
-          f.z + dz * 38,
-        );
-        return sum + (hit < 0 ? 1 : hit);
+        const to = new Vector3(f.x + dx * 38, f.y + 8, f.z + dz * 38);
+        return sum + free(this.scenery, chestOf(f), to);
       }, 0);
     return open(1) >= open(-1) ? 2.5 : -2.5;
   }
 
-  private seat(r: Ruin, i: number, aspect: number): number {
-    const { lit, sights: stage } = this;
+  private seat(r: Ruin, i: number, aspect: number): Bearing {
+    const { lit, scenery } = this;
+    const { half } = this.real.stage;
     const own = bySlot(this.real, this.slots[i]!)!;
     const back = Math.atan2(own.x - r.x, own.z - r.z);
     const seen = this.ahead(VERDICT, [r.slot]);
-    const flaw = (yaw: number, { t, body, others }: Ahead): number => {
-      const take = this.over(body, yaw, t, aspect);
+    const flaw = (way: Bearing, { t, body, others }: Ahead): number => {
+      const take = this.over(body, way, t, aspect);
       const { eye } = take;
       return (
-        (1 - openness(stage, eye, body)) * 6 +
-        (Math.max(Math.abs(eye.x), Math.abs(eye.z)) < stage.half ? 0 : 2) +
-        (roomy(stage, eye) ? 0 : 2) +
-        (others.some((o) => o.at.distanceTo(eye) < APART) ? 2 : 0) +
-        Math.max(0, veiled(take, body, others, aspect) - GRAZE) * 4
+        (1 - openness(scenery, eye, body)) * TOLL.hidden +
+        crowded(scenery, take, body, aspect) * TOLL.crowd +
+        (Math.max(Math.abs(eye.x), Math.abs(eye.z)) < half ? 0 : TOLL.cramped) +
+        (roomy(scenery, eye) ? 0 : TOLL.cramped) +
+        (others.some((o) => o.at.distanceTo(eye) < APART) ? TOLL.cramped : 0) +
+        Math.max(0, veiled(take, body, others, aspect) - GRAZE) * TOLL.veil
       );
     };
     const charm = (yaw: number): number => {
@@ -897,16 +910,16 @@ export class Staging {
       );
     };
     const ways = Array.from({ length: 24 }, (_, n) => (n / 24) * Math.PI * 2)
-      .map((yaw) => ({ yaw, charm: charm(yaw) }))
+      .flatMap((yaw) => LIFTS.map((lift) => ({ yaw, lift, charm: charm(yaw) - lift * TOLL.lift })))
       .sort((a, b) => b.charm - a.charm);
-    const best = { yaw: 0, worth: -Infinity };
+    let best = { yaw: 0, lift: 0, worth: -Infinity };
     for (const way of ways) {
       if (way.charm <= best.worth) break;
-      const flaws = seen.reduce((sum, a) => sum + flaw(way.yaw, a), 0) / seen.length;
-      if (way.charm - flaws > best.worth)
-        Object.assign(best, { yaw: way.yaw, worth: way.charm - flaws });
+      const flaws = seen.reduce((sum, a) => sum + flaw(way, a), 0) / seen.length;
+      const worth = way.charm - flaws;
+      if (worth > best.worth) best = { ...way, worth };
     }
-    return best.yaw;
+    return best;
   }
 
   private verdict(i: number, u: number, aspect: number): Take {

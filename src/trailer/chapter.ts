@@ -6,7 +6,7 @@ import type { Match } from "#/match/index.ts";
 import { hoist, spanOf } from "#/stage/index.ts";
 
 const PLATE = { deep: 1.8, face: MAT.trim, side: MAT.frame, back: MAT.frame };
-const FRAME = { tall: 0.5, left: 0.03, middle: 0.4, back: 26, at: 90 } as const;
+const FRAME = { tall: 0.44, left: 0.03, middle: 0.4, back: 26, at: 90 } as const;
 
 export function raise({ view, world }: Match, slot: number, word: string): void {
   const { arena } = view;

@@ -67,5 +67,9 @@ export abstract class Showpiece {
 
   draw(_s: Scene, _alpha: number, _eye: Vector3): void {}
 
+  solid(_x: number, _y: number, _z: number): boolean {
+    return false;
+  }
+
   clear(): void {}
 }

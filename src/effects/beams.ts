@@ -178,7 +178,14 @@ export class Beams {
       ),
     );
     const kept = f1(
-      varying(either(kind.equal(SHAFT.flame), peek.kept(f1(seed.mul(CREW))), 1), "vShaftKept"),
+      varying(
+        either(
+          kind.equal(SHAFT.flame),
+          peek.kept(f1(seed.mul(CREW))),
+          either(isFire, peek.offLens(away), 1),
+        ),
+        "vShaftKept",
+      ),
     );
     const force = f1(
       life

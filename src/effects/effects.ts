@@ -107,6 +107,14 @@ export class Effects {
     this.kit.peek.veil(slot, k);
   }
 
+  dim(k: number): void {
+    this.kit.dim = k;
+  }
+
+  solid(x: number, y: number, z: number): boolean {
+    return this.supers.solid(x, y, z);
+  }
+
   present(run: (at: Vector3, r: number, team: number) => void): void {
     this.volleys.present(run);
   }

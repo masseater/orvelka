@@ -1,9 +1,12 @@
 import { Vector3 } from "three/webgpu";
 import { describe, expect, it } from "vite-plus/test";
 import { segmentHit, surfaceAt } from "#/sim/index.ts";
+import { reach, type Obstacle } from "#/stage/index.glance.ts";
 import { STAGES, type Stage } from "#/tuning/index.ts";
-import { corners, seatFor, veiled, type Mass, type Moment, type Pairing } from "./duo.ts";
+import { xyz } from "#/vec.ts";
+import { corners, seatFor, veiled, type Moment, type Pairing } from "./duo.ts";
 import { aim } from "./frame.ts";
+import type { Mass } from "./sight.ts";
 
 const ASPECT = 1.78;
 const PANE = { left: 0.05, right: 0.95, top: 0.08, bottom: 0.92 };
@@ -14,7 +17,7 @@ const mass = (stage: Stage, x: number, z: number): Mass => ({
   half: 7,
 });
 const pairing = (stage: Stage, moments: readonly Moment[]): Pairing => ({
-  stage,
+  scenery: { stage, solid: () => false },
   moments,
   pane: PANE,
   lens: { least: 14, most: 50 },
@@ -35,6 +38,25 @@ describe.each(STAGES.map((s) => [s.kana, s] as const))("%s の決着のカメラ
         for (const shown of [front, back])
           expect(veiled(seat, shown, others, ASPECT), `${between}`).toBeLessThan(0.12);
       }
+  });
+
+  it("2機のあいだに柱が立って見える席を避ける", () => {
+    const [front, back] = [mass(stage, 130, 200), mass(stage, 130, 170)];
+    const open = seatFor(pairing(stage, [{ front, back, others: [] }]))!;
+    const middle = front.at.clone().lerp(back.at, 0.5);
+    for (const between of [0.4, 0.6]) {
+      const { x, z } = open.eye.clone().lerp(middle, between);
+      const solid: Obstacle = (px, py, pz) => py < 40 && Math.hypot(px - x, pz - z) < 5;
+      const seat = seatFor({
+        ...pairing(stage, [{ front, back, others: [] }]),
+        scenery: { stage, solid },
+      })!;
+      for (const at of [front.at, middle, back.at]) {
+        const way = at.clone().setY(9).sub(seat.eye);
+        const far = way.length();
+        expect(reach(solid, xyz(seat.eye), xyz(way), far), `${between}`).toBe(far);
+      }
+    }
   });
 
   it("決めた機体がどちらへ飛んでも、近付かれず、大きく首を振らずに2機を収める席を選ぶ", () => {

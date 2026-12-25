@@ -15,6 +15,7 @@ import { Vector3 } from "three/webgpu";
 import { f1, f3, power, type F1, type F3 } from "#/render/index.ts";
 
 export const CREW = 17;
+const LENS = { gone: 16, whole: 44 };
 
 type Place = { x: number; y: number; z: number } | null;
 const spot = () => ({ at: uniform(new Vector3()), open: uniform(0) });
@@ -67,6 +68,10 @@ export class Peek {
 
   beforeInPlay(world: F3): F1 {
     return f1(this.before(world).mul(this.played));
+  }
+
+  offLens(away: F1): F1 {
+    return f1(max(smoothstep(LENS.gone, LENS.whole, away), this.played));
   }
 
   through(world: F3, { at, open } = this.mark): F1 {

@@ -29,7 +29,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "halyard",
     stage: "whalefall",
-    line: words("帆を開いて撃ちまくる", "Opens its sails and pours fire"),
+    line: words("帆を開いて撃ちまくる", "Sails open, guns blazing"),
     setup: ["charge", "spmelee"],
     payoff: ["main.sail"],
     more: ["shoot", "main.sail"],
@@ -37,7 +37,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "fresnel",
     stage: "drydock",
-    line: words("三方向から同時に撃つ", "Fires from three sides at once"),
+    line: words("三方向から同時に撃つ", "Fires from three sides"),
     setup: ["charge", "sub"],
     payoff: ["main"],
     proves: (f, e) => count(f, e, ["shoot", "sub"], e.at - 30, e.at) > 1,
@@ -78,7 +78,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "harpoon",
     stage: "whalefall",
-    line: words("銛を投げて飛び込む", "Throws its harpoon and dives in"),
+    line: words("銛を投げて飛び込む", "Throws its spear, dives in"),
     setup: ["charge", "spshot"],
     payoff: STRIKES,
     proves: (f, e, since) =>
@@ -97,7 +97,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "davit",
     stage: "saltpan",
-    line: words("両腕を飛ばして挟み取る", "Both arms fly out and clamp"),
+    line: words("両腕を飛ばして挟み取る", "Arms fly out and clamp"),
     setup: ["charge", "sub"],
     payoff: ["sub"],
     proves: (f, e) => blowsAfter(f, e) > 1,
@@ -105,21 +105,21 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "bollard",
     stage: "whalefall",
-    line: words("極太の照射で焼き払う", "Burns through with a wide beam"),
+    line: words("極太の照射で焼き払う", "Burns all in one beam"),
     setup: ["charge", "spshot"],
     payoff: ["spshot"],
   },
   {
     id: "fender",
     stage: "saltpan",
-    line: words("受け止めて殴り返す", "Takes the hit and strikes back"),
+    line: words("受け止めて殴り返す", "Takes the hit, hits back"),
     setup: ["charge", "spmelee"],
     payoff: ["bound", "back"],
   },
   {
     id: "outrigger",
     stage: "drydock",
-    line: words("左右の砲で挟み撃つ", "Cannons close in from both sides"),
+    line: words("左右の砲で挟み撃つ", "Cannons on both sides"),
     setup: ["charge", "spshot"],
     payoff: ["spshot.fore"],
   },
@@ -149,7 +149,7 @@ export const SHOWCASES: readonly Showcase[] = [
   {
     id: "limpet",
     stage: "drydock",
-    line: words("弾を弾いて撃ち返す", "Deflects shots and fires back"),
+    line: words("弾を弾いて撃ち返す", "Deflects, then fires back"),
     setup: ["charge", "spmelee"],
     payoff: ["mouth"],
     more: ["deflect"],

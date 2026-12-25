@@ -15,7 +15,7 @@ beforeAll(() => Promise.all(openers.map(({ id }) => load(id))));
 
 describe("コストの数字", () => {
   it.each(openers)(
-    "$id が構える間、数字は画面の半分ほどの高さで左と上から切れず、機体は前の2文字より右に立つ",
+    "$id が構える間、数字は画面の4割ほどの高さで上と左右から切れず、機体は前の2文字より右に立つ",
     ({ id, stage }) => {
       const raised: Mesh[] = [];
       const arena = {
@@ -55,8 +55,9 @@ describe("コストの数字", () => {
         const [left, right] = [Math.min, Math.max].map((f) => f(...spots.map((p) => p.x)));
         const [low, high] = [Math.min, Math.max].map((f) => f(...spots.map((p) => p.y)));
         expect(left, `${t}`).toBeGreaterThan(-1);
+        expect(right, `${t}`).toBeLessThan(1);
         expect(high, `${t}`).toBeLessThan(1);
-        expect((high! - low!) / 2, `${t}`).toBeGreaterThan(0.4);
+        expect((high! - low!) / 2, `${t}`).toBeGreaterThan(0.36);
         const { x, y, z } = bySlot(staging.world, slot)!;
         expect(seen(new Vector3(x, y + 10, z)).x, `${t}`).toBeGreaterThan((left! + right!) / 2);
       }

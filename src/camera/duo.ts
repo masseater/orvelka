@@ -1,14 +1,8 @@
 import { Vector3 } from "three/webgpu";
-import { segmentHit, surfaceAt } from "#/sim/index.ts";
-import type { Stage } from "#/tuning/index.ts";
+import { surfaceAt } from "#/sim/index.ts";
 import type { Take } from "./camera.ts";
 import { aim, placed, zoom, type Lens, type Pane } from "./frame.ts";
-
-export interface Mass {
-  at: Vector3;
-  tall: number;
-  half: number;
-}
+import { crowded, openness, roomy, sees, type Mass, type Scenery } from "./sight.ts";
 
 export interface Moment {
   front: Mass;
@@ -17,7 +11,7 @@ export interface Moment {
 }
 
 export interface Pairing {
-  stage: Stage;
+  scenery: Scenery;
   moments: readonly Moment[];
   pane: Pane;
   lens: Lens;
@@ -31,12 +25,13 @@ const ASIDE = [9, 16, 25, 37, 52, 70, 88].map((a) => a * RAD);
 const BEHIND = [21, 29, 40, 56, 78, 108];
 const HIGH = [2.4, 8.5];
 const RIM = 6;
-const BERTH = { far: 6, ways: 8 } as const;
-const BREADTH = [-0.45, 0, 0.45];
 const NEAR = 17;
 const CALM = 9 * RAD;
 const LEAST = { own: 0.3, hit: 0.2, blast: 0.5 };
 const PASSING = -0.2;
+const CROWD = { most: 0.25, toll: 5 };
+const SEEN = 0.8;
+const MIDWAY = [0.25, 0.5, 0.75];
 const SCREEN: Pane = { left: 0, right: 1, top: 0, bottom: 1 };
 export const GRAZE = 0.1;
 
@@ -66,37 +61,6 @@ function covered(front: Pane, back: Pane): number {
   );
 }
 
-const RAYS = BREADTH.flatMap((wide) => [0.25, 0.6, 0.95].map((k) => [wide, k] as const));
-
-const reaches =
-  (stage: Stage, eye: Vector3, { at, tall, half }: Mass) =>
-  ([wide, k]: (typeof RAYS)[number]): boolean => {
-    const off = (wide * half) / (Math.hypot(at.x - eye.x, at.z - eye.z) || 1);
-    const [x, z] = [(eye.z - at.z) * off, (at.x - eye.x) * off];
-    const hit = segmentHit(stage, eye.x, eye.y, eye.z, at.x + x, at.y + tall * k, at.z + z);
-    return hit < 0 || hit > 0.97;
-  };
-
-export const openness = (stage: Stage, eye: Vector3, m: Mass): number =>
-  RAYS.filter(reaches(stage, eye, m)).length / RAYS.length;
-
-const clear = (stage: Stage, eye: Vector3, m: Mass): boolean => RAYS.every(reaches(stage, eye, m));
-
-export const roomy = (stage: Stage, { x, y, z }: Vector3): boolean =>
-  Array.from({ length: BERTH.ways }, (_, i) => (i / BERTH.ways) * Math.PI * 2).every(
-    (a) =>
-      segmentHit(
-        stage,
-        x,
-        y,
-        z,
-        x + Math.sin(a) * BERTH.far,
-        y,
-        z + Math.cos(a) * BERTH.far,
-        true,
-      ) < 0,
-  );
-
 export function veiled(take: Take, subject: Mass, others: readonly Mass[], aspect: number): number {
   const far = take.eye.distanceTo(subject.at);
   const pane = placed(take, corners(subject), aspect);
@@ -115,7 +79,8 @@ const bearing = ({ eye, look }: Take): Vector3 => look.clone().sub(eye).normaliz
 const pointsOf = ({ front, back }: Moment): Vector3[] => [...corners(front), ...corners(back)];
 
 export function seatFor(q: Pairing): Take | null {
-  const { stage, moments, pane, lens, lit, aspect, backlit } = q;
+  const { scenery, moments, pane, lens, lit, aspect, backlit } = q;
+  const { stage } = scenery;
   const last = moments.at(-1)!;
   const framed = backlit ? [last] : [moments[0]!, last];
   const views = framed.map((m) => ({ ...m, points: pointsOf(m) }));
@@ -183,20 +148,29 @@ export function seatFor(q: Pairing): Take | null {
       }),
     ),
   );
-  return (
-    eyes
-      .filter(
-        ({ eye }) =>
-          Math.max(Math.abs(eye.x), Math.abs(eye.z)) <= stage.half - RIM &&
-          spots.every((s) => s.distanceTo(eye) >= NEAR),
-      )
-      .map(({ eye, yaw }) => judged(eye, yaw))
-      .filter(({ score }) => score > PASSING)
-      .sort((a, b) => b.score - a.score)
-      .find(
-        ({ take: { eye } }) =>
-          roomy(stage, eye) &&
-          views.every(({ front, back }) => clear(stage, eye, front) && clear(stage, eye, back)),
-      )?.take ?? null
+  const between = moments.flatMap(({ front, back }) =>
+    MIDWAY.map((k) => middleOf(front).lerp(middleOf(back), k)),
   );
+  const plain = (eye: Vector3): boolean =>
+    roomy(scenery, eye) &&
+    sees(scenery, eye, between) &&
+    moments.every(({ front, back }) =>
+      [front, back].every((m) => openness(scenery, eye, m) > SEEN),
+    );
+  const ranked = eyes
+    .filter(
+      ({ eye }) =>
+        Math.max(Math.abs(eye.x), Math.abs(eye.z)) <= stage.half - RIM &&
+        spots.every((s) => s.distanceTo(eye) >= NEAR),
+    )
+    .map(({ eye, yaw }) => judged(eye, yaw))
+    .sort((a, b) => b.score - a.score);
+  let best = { take: null as Take | null, score: PASSING };
+  for (const { take, score } of ranked) {
+    if (score <= best.score) break;
+    const crowd = crowded(scenery, take, last.front, aspect);
+    const worth = score - crowd * CROWD.toll;
+    if (crowd < CROWD.most && worth > best.score && plain(take.eye)) best = { take, score: worth };
+  }
+  return best.take;
 }

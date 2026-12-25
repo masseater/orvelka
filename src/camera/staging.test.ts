@@ -16,11 +16,14 @@ import {
   type World,
 } from "#/sim/index.ts";
 import type { Arena } from "#/stage/index.ts";
+import { facesAround } from "#/stage/index.testing.ts";
 import { parse } from "#/trials/index.ts";
 import { MACHINES, STAGES } from "#/tuning/index.ts";
+import type { V2 } from "#/vec.ts";
 import type { Take } from "./camera.ts";
-import { corners, veiled, type Mass } from "./duo.ts";
+import { corners, veiled } from "./duo.ts";
 import { placed, type Pane } from "./frame.ts";
+import type { Mass } from "./sight.ts";
 import { CLOSING, OPENING, Staging, VERDICT, WING } from "./staging.ts";
 
 const arena = { stand: () => new Mesh() } as unknown as Arena;
@@ -40,10 +43,15 @@ const world = (stage: number, slots: (number | null)[] = [0, 1, 2, 3]): World =>
     slots: slots.map((machine) => (machine === null ? null : { machine, burst: 0 })),
   });
 
-function finish(w: World, how: "melee" | "time" | "even"): void {
+function finish(
+  w: World,
+  how: "melee" | "time" | "even",
+  [x, z]: V2 = [130, 180],
+  [mx, mz]: V2 = [130, 220],
+): void {
   const [me, , foe] = w.fighters;
-  Object.assign(foe!, { x: 130, z: 180, hp: 1, target: 0, stood: 1 });
-  Object.assign(me!, { x: 130, z: 220, yaw: Math.PI, target: 2 });
+  Object.assign(foe!, { x, z, hp: 1, target: 0, stood: 1 });
+  Object.assign(me!, { x: mx, z: mz, yaw: Math.atan2(x - mx, z - mz), target: 2 });
   w.gauge[1] = how === "even" ? w.gauge[0] : spec(foe!).cost;
   if (how !== "melee") {
     foe!.hp = 500;
@@ -51,8 +59,8 @@ function finish(w: World, how: "melee" | "time" | "even"): void {
   }
 }
 
-function toEnd(w: World, s: Staging): void {
-  const words = parse("5*4 5B 5*300");
+function toEnd(w: World, s: Staging, by: "A" | "B" = "B"): void {
+  const words = parse(`5*4 5${by} 5*300`);
   for (let t = 0; s.phase === "play" && t < 400; t++) {
     stepWorld(w, [words[t] ?? NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
     s.watch(w);
@@ -642,6 +650,80 @@ describe("倒れる機体を映すカメラ", () => {
       }
     },
   );
+});
+
+describe("決着のカメラと、実際に描く景色", () => {
+  it.each([
+    ["塩の原の船の切り口", 0, [-245, -54]],
+    ["塩の原の結晶", 0, [-193, -154]],
+    ["船渠の岸壁ぎわ", 1, [-128, 150]],
+    ["鯨の丘の筒虫", 2, [250, -326]],
+    ["鯨の頭骨の中", 2, [170, 3]],
+  ] as const)("%s で、どこから撃たれても、倒れる機体が景色の裏に回らない", (_, stage, at) => {
+    const pierced = facesAround(world(stage), new Vector3(at[0], 10, at[1]), 130);
+    let ends = 0;
+    for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
+      const w = world(stage);
+      const s = new Staging(arena, w, [0], { opening: null, ends: true });
+      finish(w, "melee", at, [at[0] + Math.sin(a) * 40, at[1] + Math.cos(a) * 40]);
+      toEnd(w, s, "A");
+      if (s.phase !== "blow") continue;
+      ends++;
+      let [shown, hidden, flow] = [0, 0, 0];
+      for (s.beat(); s.t < 96; s.beat()) {
+        if ((flow += s.pace) >= 1) {
+          flow -= 1;
+          stepWorld(w, IDLE);
+          s.watch(w);
+        }
+        if (s.t % 24 !== 8) continue;
+        const { eye } = s.take(0, 1, 1.78)!;
+        const f = bySlot(s.world, 2)!;
+        for (const y of [3, 9, 15])
+          if (pierced(eye, new Vector3(f.x, f.y + y, f.z))) hidden++;
+          else shown++;
+      }
+      expect.soft(hidden / (shown + hidden), a.toFixed(1)).toBeLessThan(0.35);
+    }
+    expect(ends).toBeGreaterThan(2);
+  });
+});
+
+describe("決めた瞬間の光と、技が残した物", () => {
+  const REST = 44;
+  const play = (beats: number, piled?: Staging["piled"]) => {
+    const w = world(0);
+    const s = new Staging(arena, w, [0], { opening: null, ends: true });
+    if (piled) s.piled = piled;
+    finish(w, "melee");
+    toEnd(w, s);
+    close(w, s, undefined, beats);
+    return { s, body: bySlot(s.world, 2)! };
+  };
+
+  it("光は、止まっているあいだに弱まり、倒れる場面で元に戻る", () => {
+    const dims = [1, 6, 12, REST - 1, REST].map((t) => play(t).s.dim);
+    expect(dims[0]).toBeLessThan(0.1);
+    expect(dims[1]).toBeCloseTo(0.5);
+    expect(dims.slice(2)).toEqual([1, 1, 0]);
+  });
+
+  it.each([
+    ["決めた一撃", 4],
+    ["倒れる場面", REST + 16],
+    ["爆発", 100],
+  ] as const)("%s のカメラは、覚醒技が残した大きな物を避ける", (_, beats) => {
+    const line = (piled?: Staging["piled"]) => {
+      const { s, body } = play(beats, piled);
+      const { eye } = s.take(0, 1, 1.78)!;
+      const chest = new Vector3(body.x, body.y + 8, body.z);
+      return Array.from({ length: 40 }, (__, i) => eye.clone().lerp(chest, i / 48));
+    };
+    const { x, z } = line()[24]!;
+    const pillar: Staging["piled"] = (px, py, pz) => py < 50 && Math.hypot(px - x, pz - z) < 7;
+    expect(line().some((p) => pillar(...p.toArray()))).toBe(true);
+    expect(line(pillar).some((p) => pillar(...p.toArray()))).toBe(false);
+  });
 });
 
 describe("決着の姿勢の幅", () => {
