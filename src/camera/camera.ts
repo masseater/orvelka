@@ -34,6 +34,7 @@ export const CAMERA = {
   clash: 0.46,
   gap: 0.06,
   sole: 1,
+  beside: 0.95,
 };
 
 const CORE = 9.5;
@@ -51,6 +52,7 @@ const EASE = 10;
 const BACK = 24;
 const SWEEP = 8.5 * RAD;
 const LEAN = 0.16;
+const HUGGING = { from: 40, full: 22, level: 14, lag: 0.03 };
 const FOUND = 12 * RAD;
 const PASSED = 100 * RAD;
 const ASIDE = 20;
@@ -294,6 +296,7 @@ export class Follow {
     let yaw = f.yaw;
     let near = 0;
     let far = 0;
+    let hugging = 0;
     let foe = [Math.sin(c.yaw) * 60, 0, Math.cos(c.yaw) * 60];
     let rise = low;
     if (t) {
@@ -306,6 +309,8 @@ export class Follow {
       const over = t.y - f.y - c.oy;
       near = clamp((46 - d) / 26, 0, 1) * (Math.abs(over) < 30 ? 1 : 0);
       far = clamp((d - 70) / 90, 0, 1);
+      if (Math.abs(over) < HUGGING.level)
+        hugging = CAMERA.beside * clamp((HUGGING.from - d) / (HUGGING.from - HUGGING.full), 0, 1);
       foe = [dx, over, dz];
       if (t.slot !== this.watched || !alive(t)) this.seeking = true;
       this.watched = t.slot;
@@ -347,7 +352,7 @@ export class Follow {
     const fov = CAMERA.fov - c.far * 10 + widening(f) - strike * 2;
     c.fov += (fov - c.fov) * (fov > c.fov ? 0.2 : 0.07);
     c.lift += (clamp(-f.vy * 0.5, -0.9, 0.9) - c.lift) * (f.grounded ? 0.1 : 0.3);
-    const brawl = near * (f.meleeKey !== "" || (t && t.meleeKey) ? 1 : 0);
+    const brawl = Math.max(hugging, near * (f.meleeKey !== "" || (t && t.meleeKey) ? 1 : 0));
     const swift = this.seeking ? 0 : clamp(this.dial.hang, 0, 1);
     for (const [k, v, rate] of [
       ["tx", foe[0]!, 0.2],
@@ -356,8 +361,13 @@ export class Follow {
     ] as const)
       c[k] += (v - c[k]) * mix(rate, 1, swift);
     c.near += (brawl - c.near) * (brawl > c.near ? 0.15 : 0.045) * poised(f);
-    if (f.meleeKey)
-      c.lean += clamp(openSide(f, c.lean < 0 ? -1 : 1) - c.lean, -LEAN, LEAN) * poised(f);
+    const held = c.lean < 0 ? -1 : 1;
+    const side = f.meleeKey
+      ? openSide(f, held)
+      : c.near < HUGGING.lag && Math.abs(gap) > HUGGING.lag
+        ? -Math.sign(gap)
+        : held;
+    c.lean += clamp(side - c.lean, -LEAN, LEAN) * poised(f);
     c.far += (far - c.far) * 0.05;
     const ebb = Math.hypot(f.vx, f.vz) < Math.hypot(c.vx, c.vz) ? 0.2 : 1;
     c.vx += (f.vx - c.vx) * ebb;

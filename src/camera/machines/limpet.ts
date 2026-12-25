@@ -1,4 +1,4 @@
-import { finish, RAM, reveal, snipe, wide } from "#/camera/cue-kit.ts";
+import { finish, RAM, reveal, snipe, wide, duet } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const limpet: MachineCues = {
@@ -14,7 +14,7 @@ export const limpet: MachineCues = {
   bouts: {
     n: { last: finish({ rise: -8 }) },
     s: { last: finish({ orbit: 52 }) },
-    b: { last: finish({ orbit: 40, dolly: 0.84, rise: -12 }) },
+    b: { last: duet({ hit: false, ease: 10, dolly: 0.92, rise: -4 }) },
     d: RAM,
   },
 };

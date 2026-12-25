@@ -1,6 +1,6 @@
 import { arms, jab, lean } from "#/motion/action-kit.ts";
 import type { MachineMotion } from "#/motion/machine-motion.ts";
-import { BASE, HEFTY, on, twist } from "#/motion/melee-kit.ts";
+import { BASE, HEFTY, linger, on, twist } from "#/motion/melee-kit.ts";
 import { armL, armR, feet, legs, type Part } from "#/motion/pose.ts";
 import { over } from "#/motion/posing.ts";
 import { KNIGHT, scenes } from "#/motion/scenes.ts";
@@ -344,6 +344,14 @@ export const capstan: MachineMotion = {
         wind: { ...twist(-0.2, -1.0), py: 0.3 },
         hit: { ...twist(0.14, 1.2), py: -4.8, pz: 1.7 },
         arc: { tilt: 1.46, edge: [-2.7, 1.45], reach: 5.8 },
+      }),
+      on(BASE.nuki, {
+        ...HEFTY,
+        ...linger(1),
+        swing: 5,
+        wind: { ...twist(-1.05, 0.4), py: -3.6 },
+        hit: { ...twist(0.95, 0.4, -0.2), pitch: 0.4, py: -3.2 },
+        arc: { tilt: 0.34, hand: [-1.6, 1.2], reach: 5.8 },
       }),
     ],
     d: [

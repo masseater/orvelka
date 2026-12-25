@@ -19,6 +19,7 @@ export default strings({
         by: 16,
         total: 52,
         dmg: 98,
+        launch: [2.8, 1.5],
         reach: 16.5,
       },
     ],

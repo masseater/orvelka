@@ -179,6 +179,8 @@ export const SYSTEM = {
       least: 2,
       most: 26,
       rate: { many: 0.3, rapid: 0.55, first: 0.8, middle: 0.85, last: 1.1 },
+      near: 60,
+      afar: 0.5,
     },
     guardLock: 26,
     guardBreak: 60,

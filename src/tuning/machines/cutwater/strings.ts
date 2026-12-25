@@ -110,6 +110,7 @@ export default strings({
         by: 14,
         total: 52,
         dmg: 112,
+        launch: [2.6, 1.1],
         freeze: 8,
         reach: 15.5,
         arc: 115,

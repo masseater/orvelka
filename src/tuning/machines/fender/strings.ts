@@ -37,6 +37,7 @@ export default strings({
         by: 8,
         total: 54,
         dmg: 124,
+        launch: [2.4, 1.6],
         freeze: 10,
       },
     ],

@@ -1,5 +1,5 @@
 import { beyond, lands, stance, under } from "#/camera/board-kit.ts";
-import { beam, burst, crush, cut, finish, HEAVY, RAM, wide } from "#/camera/cue-kit.ts";
+import { beam, burst, cut, finish, RAM, wide, worm, crow } from "#/camera/cue-kit.ts";
 import type { MachineCues } from "#/camera/machine-cues.ts";
 
 export const foghorn: MachineCues = {
@@ -44,10 +44,10 @@ export const foghorn: MachineCues = {
     }),
   },
   bouts: {
-    n: { each: cut({ rise: -5 }), last: crush({ dolly: 0.72, rise: -17 }) },
+    n: { each: cut({ rise: -5 }), last: worm({ rise: -40, fov: 12 }) },
     f: { last: finish({ orbit: 46, dolly: 0.74, rise: -8 }) },
     s: { each: cut({ rise: -6 }) },
-    b: HEAVY,
+    b: { last: crow() },
     d: RAM,
   },
 };
