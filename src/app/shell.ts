@@ -545,7 +545,7 @@ export class Shell implements App {
     this.sound.blip("go");
     if (cfg.clip) m.speed = 0.5;
     else if (endless && match) m.speed = match.speed;
-    if (this.playing && !cfg.live && !document.hasFocus()) this.halt();
+    if (!document.hasFocus()) this.distract();
   }
 
   again(): void {

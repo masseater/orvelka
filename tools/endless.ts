@@ -16,6 +16,7 @@ interface Kit {
 const NIGHT = 1000;
 
 function lookAway(): boolean {
+  document.hasFocus = () => false;
   dispatchEvent(new Event("blur"));
   for (const value of [true, false]) {
     Object.defineProperty(document, "hidden", { configurable: true, value });
