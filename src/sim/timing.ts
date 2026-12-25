@@ -33,7 +33,10 @@ export function stageTiming(f: Fighter): { at: number; link: number; past: numbe
   const past = at + (s.leave === undefined ? s.active : Math.round(s.leave * tempo));
   return {
     at,
-    link: onLastStage(f) ? past : Math.min(past, at + Math.min(s.active, SYSTEM.melee.linkAfter)),
+    link: Math.min(
+      past,
+      at + (onLastStage(f) ? s.active : Math.min(s.active, SYSTEM.melee.linkAfter)),
+    ),
     past,
     end: Math.round(s.total * tempo),
   };

@@ -35,8 +35,8 @@ const BOULDER: Strike = on(FIST.hammer, {
     lg: 1.2,
   },
   hit: {
-    ...twist(0, 0.75),
-    pitch: 0.6,
+    ...twist(0, 0.62),
+    pitch: 0.7,
     headX: -0.85,
     ...legs([1.1, 1.5, 0.3, 0.26], [0.7, 1.4, 0.6, 0.22]),
     py: -3.6,
@@ -48,9 +48,9 @@ const BOULDER: Strike = on(FIST.hammer, {
   },
   after: {
     ...feet(1.9, 1.4, 1.9, -1.2, 0.3, 0.45, 0.2),
-    ...twist(0, 0.7),
+    ...twist(0, 0.6),
     py: -4.4,
-    pitch: 0.42,
+    pitch: 0.5,
     headX: -0.85,
     ...armR([-0.75, 0.35, -0.2]),
     ...armL([-0.75, 0.35, -0.2]),

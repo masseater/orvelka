@@ -1,5 +1,5 @@
 import { ST, limp, type Fighter, type World } from "#/sim/index.ts";
-import type { ReactionKind } from "#/tuning/index.ts";
+import { SYSTEM, type ReactionKind } from "#/tuning/index.ts";
 import type { Cue } from "./bank.ts";
 import type { SoundName } from "./names.ts";
 
@@ -10,7 +10,7 @@ export interface Cry {
 }
 
 const AGAIN = 30;
-const FADED = { after: 75, left: 20 };
+const FADED = { after: 75, left: 20 + SYSTEM.react.stop.most };
 const CRIES: Partial<Record<ReactionKind, readonly Cry[]>> = {
   kneel: [{ name: "kneel", cue: { at: 0.13 } }],
   stun: [{ name: "shock", cue: { gain: 1.35 } }],

@@ -3,6 +3,7 @@ import { KIND, type Kind } from "#/tuning/kinds.ts";
 import {
   LEVERS,
   SHAPED,
+  leaveOf,
   shapesOf,
   trunk,
   type ActionDef,
@@ -14,6 +15,7 @@ import {
   type MeleeStage,
   type MoveKey,
   type Path,
+  type PathKind,
   type Phase,
   type Route,
   type ShotSpec,
@@ -29,7 +31,9 @@ import {
   EXTRA_BULLET,
   FORK_BULLET,
   LEAP_BLOW,
+  LINKS_FOR,
   MOVING_STAGE,
+  PARTS_AFTER,
   RAM_BLOW,
   ROUTES_BY_KIND,
   ROUTES_FOR_ALL,
@@ -73,6 +77,7 @@ const FROM = ["n", "s"];
 const SWINGS = ["n", "f", "s", "b"],
   STRINGS = new Set([...SWINGS, "d", "fly"]);
 const NEAR = 8;
+const ONWARD: ReadonlySet<PathKind> = new Set<PathKind>(["through", "over"]);
 const idOf = (machine: string, name: string): string =>
   [machine, ...(name === "fly" ? ["fly", "melee"] : name.split(".").map((k) => IDS[k] ?? k))].join(
     ".",
@@ -450,6 +455,12 @@ const stageOf = (
     ...(fire ? { spawns: roundsOf(m, fire, 0) } : {}),
   };
 };
+const linking = (s: MeleeStage): MeleeStage => ({
+  ...s,
+  total: Math.max(s.total, s.start + leaveOf(s) + LINKS_FOR),
+});
+const parting = (s: MeleeStage): MeleeStage =>
+  s.path && ONWARD.has(s.path.way) ? { ...s, leave: Math.max(leaveOf(s), PARTS_AFTER) } : s;
 const per = (total: number, hits = 1): number => Math.ceil((total / hits) * 100 - 1e-6) / 100;
 function stagesOf(
   m: Told,
@@ -485,7 +496,7 @@ function stagesOf(
         last ? undefined : STRINGS.has(name) && !i ? "late" : "never",
       );
     left -= made.down * ((made.hits ?? 1) - 1) + (made.end?.down ?? made.down);
-    return made;
+    return last ? parting(made) : linking(made);
   });
 }
 function swingOf(m: Told, { _tag, stages, ...own }: Bag, name: string): MeleeDef {

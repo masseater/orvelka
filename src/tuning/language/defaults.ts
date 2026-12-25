@@ -461,6 +461,8 @@ export const RUN_IN = {
   hold: 13.5,
   green: "keep",
 } as const;
+export const LINKS_FOR = 10;
+export const PARTS_AFTER = 13;
 export const STAGE_SPEED = { timesDash: 1.9, atLeast: 5 } as const;
 export const STANDING_STAGE = {
   active: 4,
