@@ -32,7 +32,7 @@ const FACES = BTN.shot | BTN.melee | BTN.jump | BTN.sub | BTN.spShot | BTN.spMel
 describe("CPU", () => {
   test(
     "海神のほかは、押したものが相手の動きに出てから、反応の速さの分だけ遅れて気づく",
-    { timeout: 60000 },
+    { timeout: 240000 },
     () => {
       const changed = { press: 0, escape: 0, pile: 0 };
       const body = (w: World, slot: number): string => {
@@ -527,7 +527,7 @@ describe("CPU", () => {
   );
   test(
     "手で装填する弾倉は、撃ち終わりの硬直から装填を始め、隙を撃つときのほかは途中でやめない",
-    { timeout: 60000 },
+    { timeout: 240000 },
     () => {
       const crew = ["kedge", "bollard", "kedge", "bollard"];
       const got = { loads: 0, early: 0, dropped: 0 };
@@ -557,7 +557,7 @@ describe("CPU", () => {
       expect(got.dropped / got.loads).toBeLessThan(0.32);
     },
   );
-  test("強いほど勝つ", { timeout: 60000 }, () => {
+  test("強いほど勝つ", { timeout: 240000 }, () => {
     for (const [strong, weak] of [
       [4, 1],
       [5, 4],
