@@ -13,6 +13,7 @@ import {
   smoothstep,
   texture,
   uniform,
+  vec2,
   vec3,
 } from "three/tsl";
 import {
@@ -25,13 +26,24 @@ import {
   PMREMGenerator,
   Scene,
   SphereGeometry,
+  Vector2,
   Vector3,
   type CubeRenderTarget,
   type Node,
   type Texture,
   type WebGPURenderer,
 } from "three/webgpu";
-import { drawAhead, f1, f3, f4, type F1, type F3, type SkyLook } from "#/render/index.ts";
+import {
+  drawAhead,
+  f1,
+  f2,
+  f3,
+  f4,
+  type F1,
+  type F2,
+  type F3,
+  type SkyLook,
+} from "#/render/index.ts";
 import { release } from "./release.ts";
 
 const rgb = (hex: number): Node<"vec3"> => {
@@ -40,11 +52,29 @@ const rgb = (hex: number): Node<"vec3"> => {
 };
 
 const GLARE = [1, 0.82, 0.55] as const;
+const DRIFT = { most: 0.245, pace: 0.0036 };
 
-function clouded(sky: F3, look: SkyLook, sheet: Texture, d: F3, near: F1): { sky: F3; open: F1 } {
+export interface Dome {
+  mesh: Mesh;
+  drift(seconds: number): void;
+}
+
+function clouded(
+  sky: F3,
+  look: SkyLook,
+  sheet: Texture,
+  d: F3,
+  near: F1,
+  blown: F2,
+): { sky: F3; open: F1 } {
   const { lit, shade, under } = look.clouds!;
   const from = f1(acos(clamp(d.y, 0, 1)).div(PI));
-  const at = d.xz.div(length(d.xz).max(1e-4)).mul(from).add(0.5);
+  const way = d.xz.div(length(d.xz).max(1e-4));
+  const turned = vec2(
+    way.x.mul(blown.x).sub(way.y.mul(blown.y)),
+    way.x.mul(blown.y).add(way.y.mul(blown.x)),
+  );
+  const at = turned.mul(from).add(0.5);
   const seen = texture(sheet, at).rg.toVar();
   const light = seen.x.div(seen.y.max(0.004));
   const dim = mix(rgb(under), rgb(shade), smoothstep(0.02, 0.3, light));
@@ -58,16 +88,19 @@ export function skyDome(
   sheet: Texture | undefined,
   radius: number,
   sunDisc: boolean,
-): Mesh {
+): Dome {
   const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
   const d = f3(normalize(positionLocal));
   const s = uniform(new Vector3(...look.sunDir).normalize());
+  const blown = uniform(new Vector2(1, 0));
   const h = d.y;
   const near = f1(clamp(dot(d, s), 0, 1));
   const deep = mix(rgb(look.haze), rgb(look.mid), smoothstep(0.0, 0.22, h));
   const bare = f3(mix(deep, rgb(look.zenith), smoothstep(0.16, 0.85, h)));
   const { sky, open } =
-    sheet && look.clouds ? clouded(bare, look, sheet, d, near) : { sky: bare, open: f1(float(1)) };
+    sheet && look.clouds
+      ? clouded(bare, look, sheet, d, near, f2(blown))
+      : { sky: bare, open: f1(float(1)) };
   const glow = pow(near, float(7))
     .mul(0.28)
     .add(pow(near, float(90)).mul(0.6));
@@ -84,7 +117,13 @@ export function skyDome(
   const mesh = new Mesh(new SphereGeometry(radius, 48, 24), m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 10;
-  return mesh;
+  return {
+    mesh,
+    drift(seconds) {
+      const turn = DRIFT.most * Math.sin(seconds * DRIFT.pace);
+      blown.value.set(Math.cos(turn), Math.sin(turn));
+    },
+  };
 }
 
 export function environment(
@@ -93,7 +132,7 @@ export function environment(
   sheet?: Texture,
 ): { texture: Texture; dispose(): void } {
   const s = new Scene();
-  s.add(skyDome(look, sheet, 50, false));
+  s.add(skyDome(look, sheet, 50, false).mesh);
   const g = new PMREMGenerator(renderer);
   const target = drawAhead<CubeRenderTarget>(
     renderer,

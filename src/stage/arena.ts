@@ -72,6 +72,7 @@ export interface Arena {
   ruins: Ruins;
   focus(i: number, eye: Vector3, at: Vector3 | null): void;
   shade(size: number): void;
+  drift(seconds: number): void;
   tighten(x: number, z: number, r: number): void;
   aim(x: number, y: number, z: number, r: number): void;
   dispose(): void;
@@ -81,7 +82,8 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
   const look = LOOKS[stage.id]!;
   const scene = new Scene();
   const weather = weatherOf(stage.id);
-  scene.add(skyDome(look.sky, weather, 3200, true));
+  const sky = skyDome(look.sky, weather, 3200, true);
+  scene.add(sky.mesh);
   const env = environment(renderer, look.sky, weather);
   scene.environment = env.texture;
   scene.environmentIntensity = AMBIENCE;
@@ -171,6 +173,7 @@ export function createArena(renderer: WebGPURenderer, stage: Stage, shadow = 409
       glass.show(i, eye, at);
     },
     shade: (size) => sun.size(size),
+    drift: (seconds) => sky.drift(seconds),
     tighten: (x, z, r) => sun.aim(x, 8, z, r),
     aim: (x, y, z, r) => sun.aim(x, y, z, r),
     dispose() {
