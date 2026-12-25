@@ -886,11 +886,11 @@ const scenes: Scenes<Opened> = {
     );
     for (const time of ["1", "2"]) {
       await hand(text);
-      await t.until(
-        (n) =>
-          document.querySelector('.tile[aria-selected="true"]')?.getAttribute("data-now") === n,
-        time,
-      );
+      await t.until((n) => {
+        window.orvelka.drive(1);
+        const tile = document.querySelector('.tile[aria-selected="true"]');
+        return tile?.getAttribute("data-now") === n;
+      }, time);
       must(
         (await page.evaluate(() => window.orvelka.save.replays.length)) === 1,
         `${time}回目に読んだあとの件数が合わない`,

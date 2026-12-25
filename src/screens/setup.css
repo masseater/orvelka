@@ -578,6 +578,18 @@
     font-size: min(0.36rem, (100cqw - 0.24rem) / var(--long));
   }
 }
+@container (max-width: 2.2rem) {
+  .setup .slot header {
+    flex-direction: column;
+    gap: 0.04rem;
+  }
+  .setup .slot .chip + :is(*, * *) {
+    --beside: 0.46rem;
+  }
+  .setup .slot footer small {
+    display: none;
+  }
+}
 @media (max-aspect-ratio: 3/2) {
   .setup .tool:not([aria-selected="true"]) b {
     display: none;
