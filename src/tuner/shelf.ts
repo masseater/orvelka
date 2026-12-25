@@ -59,6 +59,7 @@ export class Shelf {
     const at = this.rows.find((r) => r.target === mine);
     if (!at || at.entry.group === this.near) return;
     this.near = at.entry.group;
-    at.b.parentElement!.scrollIntoView({ block: "start" });
+    this.box.scrollTop +=
+      at.b.parentElement!.getBoundingClientRect().top - this.box.getBoundingClientRect().top;
   }
 }
