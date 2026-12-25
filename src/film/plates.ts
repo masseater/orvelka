@@ -25,7 +25,7 @@ export const LEFT = 72;
 export const BLEED = 120;
 export const SOLID = alpha(INK, 0.92);
 
-interface Row {
+export interface Row {
   tall: number;
   size: Text;
   foot: number;
@@ -92,8 +92,13 @@ export function band(
   b.say(text, x + LEFT, y + foot, size, SALT, { lean: true });
 }
 
-export function chip(b: Brush, text: string, y: number, t: number): void {
-  const { tall, size, foot } = CHIP;
+export function chip(
+  b: Brush,
+  text: string,
+  y: number,
+  t: number,
+  { tall, size, foot }: Row = CHIP,
+): void {
   const long = LEFT + b.sayLong(text, size) + 30;
   const x = (entered(t) - 1) * (long + BLEED);
   b.slab(x - BLEED, y, long + BLEED, tall, SALT);

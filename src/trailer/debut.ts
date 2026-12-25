@@ -1,7 +1,8 @@
 import { FPS } from "#/film/index.ts";
 import { STAGES, machineIndex } from "#/tuning/index.ts";
 import { hold, type Bout, type Crew } from "./bout.ts";
-import { campOf, showcaseOf } from "./showcase.ts";
+import { raise } from "./chapter.ts";
+import { campOf, costOf, opensCost, showcaseOf } from "./showcase.ts";
 
 export class Debut {
   private readonly bout: Bout;
@@ -13,6 +14,7 @@ export class Debut {
 
   static async open(crew: Crew, id: string): Promise<Debut> {
     const { stage } = showcaseOf(id);
+    const camp = campOf(id);
     const machine = { machine: machineIndex(id), burst: 0 as const };
     const bout = await hold(crew, {
       setup: {
@@ -20,11 +22,12 @@ export class Debut {
         slots: [machine, null, machine, null],
         seed: 1,
       },
-      humans: [{ slot: 2 * campOf(id), devices: [] }],
+      humans: [{ slot: 2 * camp, devices: [] }],
       levels: [],
       mode: "battle",
       opening: "solo",
     });
+    if (opensCost(id)) raise(bout.match, 2 * camp, String(costOf(id)));
     bout.listen();
     return new Debut(bout);
   }

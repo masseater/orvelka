@@ -1,7 +1,6 @@
 import {
   BLEED,
   CAPTION,
-  CHIP,
   HEADLINE,
   LEFT,
   SOLID,
@@ -10,6 +9,7 @@ import {
   band,
   chip,
   nameplate,
+  type Row,
 } from "#/film/index.ts";
 import { Brush, GOLD, INK, LEAN, SALT, SIDE, SPACE, alpha, entered } from "#/lettering/index.ts";
 import { nameOf } from "#/names.ts";
@@ -19,7 +19,9 @@ import type { Sign } from "./story.ts";
 
 const HOME = "masseater.github.io/orvelka";
 const Y = { headline: 890, caption: 662, shared: 520, gauge: 628 } as const;
-const OVER = SPACE.gap + CHIP.tall;
+const SAID = words(HEADLINE, CAPTION);
+const TAG: Row = { tall: 58, size: 38, foot: 43 };
+const OVER = SPACE.gap + TAG.tall;
 
 const TOLD = words(
   {
@@ -70,22 +72,29 @@ export class Signs {
     b.g.save();
     b.g.textBaseline = "alphabetic";
     if (sign.kind === "tagline") {
-      chip(b, TOLD.where, Y.headline - OVER, t - 5);
+      chip(b, TOLD.where, Y.headline - OVER, t - 5, TAG);
       band(b, TOLD.game, Y.headline, HEADLINE, t);
     }
     if (sign.kind === "line") {
       if (sign.split) this.middle(sign.text, t);
-      else band(b, sign.text, Y.caption, CAPTION, t);
+      else band(b, sign.text, Y.caption, SAID, t);
     }
-    if (sign.kind === "gauge" && gauge[1]) this.gauge(gauge, t);
+    if (sign.kind === "aim") {
+      band(b, sign.text, Y.gauge - SPACE.gap - SAID.tall, SAID, t);
+      this.forces(gauge, t - 6);
+    }
+    if (sign.kind === "gauge" && gauge[1]) {
+      chip(b, TOLD.left, Y.gauge - OVER, t, TAG);
+      this.forces(gauge, t);
+    }
     if (sign.kind === "machine") {
       const machine = MACHINES[machineIndex(sign.id)]!;
       nameplate(b, machine, Y.headline, t + 2);
-      chip(b, TOLD.role[machine.kind], Y.headline - OVER, t - 6);
+      chip(b, TOLD.role[machine.kind], Y.headline - OVER, t - 6, TAG);
     }
     if (sign.kind === "trait") {
-      chip(b, nameOf(machineIndex(sign.id)), Y.caption - OVER, t);
-      band(b, sign.text, Y.caption, CAPTION, t - 3);
+      chip(b, nameOf(machineIndex(sign.id)), Y.caption - OVER, t, TAG);
+      band(b, sign.text, Y.caption, SAID, t - 3);
     }
     if (sign.kind === "card") this.card(t);
     b.g.restore();
@@ -93,20 +102,21 @@ export class Signs {
 
   private middle(text: string, t: number): void {
     const { b } = this;
-    const { tall, size, foot } = CAPTION;
+    const { tall, size, foot } = SAID;
     const long = b.sayLong(text, size) + 104;
     b.g.globalAlpha = entered(t);
     b.slab((WIDE - long) / 2, Y.shared, long, tall, SOLID);
     b.say(text, WIDE / 2, Y.shared + foot, size, SALT, { align: "center", lean: true });
   }
 
-  private gauge(sides: readonly [number, number], t: number): void {
+  private forces(sides: readonly [number, number], t: number): void {
     const { b } = this;
     const [long, tall] = [250, 118];
-    chip(b, TOLD.left, Y.gauge - OVER, t);
+    const away = (entered(t) - 1) * (LEFT + BLEED + 2 * long);
     sides.forEach((left, i) => {
-      const x = LEFT - 32 + i * (long + SPACE.gap);
-      b.slab(i ? x : -BLEED, Y.gauge, i ? long : x + long + BLEED, tall, SIDE[i]!);
+      const x = LEFT - 32 + i * (long + SPACE.gap) + away;
+      const from = i ? x : away - BLEED;
+      b.slab(from, Y.gauge, x + long - from, tall, SIDE[i]!);
       b.figure(String(left), x + long / 2 + 12, Y.gauge + 101, 128, INK, {
         align: "center",
         grow: 1.3 - 0.3 * entered(t),

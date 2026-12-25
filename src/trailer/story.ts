@@ -8,6 +8,7 @@ import type { Take } from "./take.ts";
 export type Sign = { from: number; until: number } & (
   | { kind: "tagline" }
   | { kind: "line"; text: string; split: boolean }
+  | { kind: "aim"; text: string }
   | { kind: "gauge"; side: 0 | 1 }
   | { kind: "machine"; id: string }
   | { kind: "trait"; id: string; text: string }
@@ -47,7 +48,7 @@ const HOOK = 6;
 const OPEN = 16;
 const LINEUP = 4;
 const FINALE = 64;
-const LINGER = 186;
+const CARD = { early: 90, stays: 276 } as const;
 const LESSONS = [
   { role: "landing", hit: 4, text: words("着地を取る", "Punish the landing") },
   { role: "dodge", hit: 2, text: words("ステップで誘導を切る", "Step to break homing") },
@@ -60,6 +61,8 @@ const COMPANY: Record<keyof typeof TOGETHER, string> = {
 const AIM = words("戦力6000を先に削りきれ", "Drain 6000 first to win");
 const LEAD = 12;
 export const beatOf = ({ bar }: Tempo): number => (bar * FPS) / 4;
+export const verdictAt = (cuts: readonly Cut[], { chord }: Tempo): number =>
+  cuts.at(-1)!.at + CARD.early - Math.round(chord * FPS);
 export const musicFrom = (tempo: Tempo): number =>
   Math.round((OPENER.beats + HOOK) * beatOf(tempo));
 
@@ -98,16 +101,16 @@ export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo):
     how?: { stick?: boolean; near?: number },
   ): void => add(role, "clip", many, () => takes[role]!.at - Math.round(hit * beat), signs, how);
   const line =
-    (text: string, { from = LEAD, split = false } = {}) =>
-    (until: number): Sign[] => [{ kind: "line", text, split, from, until }];
+    (text: string, split = false) =>
+    (until: number): Sign[] => [{ kind: "line", text, split, from: LEAD, until }];
 
   const still = (): number => 0;
 
   clip("strike", OPENER.beats, OPENER.lands, () => [], { near: Math.round(OPENER.beats * beat) });
   clip("hook", HOOK, 2, () => [], { stick: true });
-  add("comeback", "opening", OPEN + 8, still, (frames) => [
+  add("comeback", "opening", OPEN + 8, still, (until) => [
     { kind: "tagline", from: LEAD, until: Math.round((go * SIGN) / OPENING.full) },
-    ...line(AIM, { from: go + 44 })(frames),
+    { kind: "aim", text: AIM, from: go + 44, until },
   ]);
   for (const { role, hit, text } of LESSONS) clip(role, 8, hit, line(text), { stick: true });
   add("roster", "roster", LINEUP, still, () => []);
@@ -117,8 +120,7 @@ export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo):
       { kind: "trait", id, text: line, from: 2, until },
     ]);
   });
-  for (const [role, text] of Object.entries(COMPANY))
-    clip(role, 8, 5, line(text, { split: role === "pair" }));
+  for (const [role, text] of Object.entries(COMPANY)) clip(role, 8, 5, line(text, role === "pair"));
   add(
     "comeback",
     "finale",
@@ -130,17 +132,17 @@ export function storyboard(takes: Readonly<Record<string, Take>>, tempo: Tempo):
     ],
   );
   const last = cuts.at(-1)!;
-  last.frames += Math.round(tempo.chord * FPS);
+  last.frames += Math.round(tempo.chord * FPS) - CARD.early;
   cuts.push({
     role: "card",
     act: "card",
     at: last.at + last.frames,
-    frames: LINGER,
+    frames: CARD.stays,
     from: 0,
     go: 0,
     near: 0,
     stick: false,
-    signs: [{ kind: "card", from: 0, until: LINGER }],
+    signs: [{ kind: "card", from: 0, until: CARD.stays }],
   });
   return cuts;
 }
