@@ -2,7 +2,7 @@ import { Vector3, Vector4, type Material } from "three/webgpu";
 import { describe, expect, test } from "vite-plus/test";
 import { STAGES } from "#/tuning/index.ts";
 import { buildBrittle } from "./brittle.ts";
-import { Glass, hostsOf } from "./glass.ts";
+import { Glass, KEEPS, hostsOf } from "./glass.ts";
 import { buildStage } from "./scenery.ts";
 
 const plain = {} as Material;
@@ -11,7 +11,12 @@ const made = STAGES.map((stage) => ({
   whole: buildStage(stage),
   brittle: buildBrittle(stage),
 }));
-const [saltpan, drydock] = made as [(typeof made)[number], (typeof made)[number]];
+const [saltpan, drydock, whalefall] = made as [
+  (typeof made)[number],
+  (typeof made)[number],
+  (typeof made)[number],
+];
+const keeps = (state: Vector4, kept: number): boolean => Math.floor(state.y / kept) % 2 === 1;
 
 const open = ({
   stage,
@@ -91,10 +96,24 @@ describe("自機の前の物を、薄いガラスのように透かす", () => {
   test("岸壁と大きな船は、自機のまわりだけを透かす", () => {
     const a = open(saltpan);
     const b = open(drydock);
-    expect(a.state[a.of("ship.stern")]!.y).toBe(1);
-    expect(a.state[a.of("hull")]!.y).toBe(0);
-    expect(b.state[b.of("quay")]!.y).toBe(1);
-    expect(b.state[b.of("container")]!.y).toBe(0);
+    expect(keeps(a.state[a.of("ship.stern")]!, KEEPS.vast)).toBe(true);
+    expect(keeps(a.state[a.of("hull")]!, KEEPS.vast)).toBe(false);
+    expect(keeps(b.state[b.of("quay")]!, KEEPS.vast)).toBe(true);
+    expect(keeps(b.state[b.of("container")]!, KEEPS.vast)).toBe(false);
+  });
+
+  test("船、クレーン、肋骨は、向きを確かめる目印として霞に沈ませない", () => {
+    const [a, b, c] = [open(saltpan), open(drydock), open(whalefall)];
+    const seen = ({ state, of }: ReturnType<typeof open>, tag: string): boolean =>
+      keeps(state[of(tag)]!, KEEPS.landmark);
+    expect([seen(a, "ship.stern"), seen(a, "ship.bow"), seen(b, "gantry"), seen(c, "rib")]).toEqual(
+      [true, true, true, true],
+    );
+    expect([seen(a, "saltstack"), seen(b, "quay"), seen(b, "container")]).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 
   test("演出のカメラでは何も透かさず、板も描かない", () => {
