@@ -109,7 +109,11 @@ export function buildBrittle(stage: Stage): Mosaic {
   parts.forEach(({ s, yaw, part: { poly, bevel } }, i) =>
     b.under(i + 1, () => b.place(poly, [s.x, s.y0, s.z], yaw, { bevel })),
   );
-  const baked = aged(b.geometry(), stage);
+  const baked = aged(
+    b.geometry(),
+    stage,
+    parts.map(({ s }) => s),
+  );
   const [owner, order] = [baked.getAttribute("aHost").array, baked.getIndex()!.array];
   const faces = new Map(parts.map(({ part }) => [part, [] as number[]]));
   for (let i = 0; i < order.length; i++)

@@ -3,6 +3,8 @@ import type { Solid } from "#/tuning/index.ts";
 import { cross, sub, unit, type V2, type V3 } from "#/vec.ts";
 import type { Block } from "./block.ts";
 import { dice } from "./dice.ts";
+import type { Weave } from "./fibre.ts";
+import { ease } from "./plan.ts";
 import { layers, type Split } from "./shatter.ts";
 
 type Pillar = Extract<Solid, { t: "cyl" }>;
@@ -200,15 +202,25 @@ const smoothed = (p: Poly): Poly => {
   return p;
 };
 
-export function rib(s: Pillar, side: number): { poly: Poly; axis: (t: number) => V3 } {
-  const [h, own] = [s.y1, Math.abs(Math.sin(s.x * 12.7 + s.z * 4.31))];
+const ownOf = (s: Pillar): number => Math.abs(Math.sin(s.x * 12.7 + s.z * 4.31));
+const overhang = (h: number, y: number): number => Math.max(0, y - h * 0.5) / (h * 0.5 + 14);
+const leaning = (s: Pillar, side: number): { top: number; axis: (t: number) => V3 } => {
+  const [h, own] = [s.y1, ownOf(s)];
   const top = h + 4 + own * 13;
-  const over = (y: number): number => Math.max(0, y - h * 0.5) / (h * 0.5 + 14);
-  const axis = (t: number): V3 => [
-    side * (over(t * top) ** 1.8 * 27 - 1.4 * Math.sin(t * 3)) + Math.sin(t * 5 + own * 6) * 0.35,
-    t * top,
-    Math.sin(t * 2.2 + own * 4) * 1.5 * t,
-  ];
+  return {
+    top,
+    axis: (t) => [
+      side * (overhang(h, t * top) ** 1.8 * 27 - 1.4 * Math.sin(t * 3)) +
+        Math.sin(t * 5 + own * 6) * 0.35,
+      t * top,
+      Math.sin(t * 2.2 + own * 4) * 1.5 * t,
+    ],
+  };
+};
+
+export function rib(s: Pillar, side: number): { poly: Poly; axis: (t: number) => V3 } {
+  const own = ownOf(s);
+  const { axis } = leaning(s, side);
   const rings = Array.from({ length: SPINE.rows + 1 }, (_, k): V3[] => {
     const t = k / SPINE.rows;
     const [cx, at, cz] = axis(t);
@@ -224,7 +236,7 @@ export function rib(s: Pillar, side: number): { poly: Poly; axis: (t: number) =>
       const split = tip * (Math.sin(u * 2.5 + own * 20) * 0.8 + Math.sin(u * 5 + own * 7) * 0.5);
       return [
         cx + c * r * 0.62 * groove * rough,
-        y - c * r * over(y) * side + split,
+        y - c * r * overhang(s.y1, y) * side + split,
         cz + Math.sin(u) * r * rough,
       ];
     });
@@ -237,15 +249,32 @@ export function rib(s: Pillar, side: number): { poly: Poly; axis: (t: number) =>
   return { poly, axis };
 }
 
+const inward = (s: Pillar): { yaw: number; turned: (p: V3) => V3 } => {
+  const yaw = s.z < 0 ? -Math.PI / 2 : Math.PI / 2;
+  const [c, n] = [Math.cos(yaw), Math.sin(yaw)];
+  return { yaw, turned: ([x, y, z]) => [x * c + z * n, y, z * c - x * n] };
+};
+
+export const costaWeave = (s: Pillar): Weave => {
+  const { turned } = inward(s);
+  const { top, axis } = leaning(s, 1);
+  return () =>
+    ([x, y, z]) => {
+      const t = Math.min(1, Math.max(0, (y - s.y0) / top));
+      const [cx, , cz] = turned(axis(t));
+      return {
+        lie: "upright",
+        off: [x - s.x - cx, z - s.z - cz],
+        along: t * top,
+        bared: Math.max(1 - ease(0, 0.08, t), ease(0.84, 1, t), 0.12),
+      };
+    };
+};
+
 export function costa(s: Pillar): Block[] {
   reseed(Math.round(s.x * 131 + s.z * 17 + s.r * 1009));
-  const yaw = s.z < 0 ? -Math.PI / 2 : Math.PI / 2;
+  const { yaw, turned } = inward(s);
   const { poly, axis } = rib(s, 1);
-  const turned = ([x, y, z]: V3): V3 => [
-    x * Math.cos(yaw) + z * Math.sin(yaw),
-    y,
-    z * Math.cos(yaw) - x * Math.sin(yaw),
-  ];
   const cuts = [0.13, 0.27, 0.41, 0.55, 0.69, 0.84].map((t): Split => {
     const at = t + span(-0.03, 0.03);
     const along = unit(sub(axis(at + 0.02), axis(at - 0.02)));

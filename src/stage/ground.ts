@@ -30,6 +30,7 @@ import {
   varying,
   vec2,
   vec3,
+  vec4,
 } from "three/tsl";
 import { NodeMaterial, Vector3, Vector4, type Node } from "three/webgpu";
 import {
@@ -48,6 +49,7 @@ import {
   type F4,
   type V,
 } from "#/render/index.ts";
+import { bone, boneness } from "./bone.ts";
 import type { Daylight } from "./daylight.ts";
 import { KEEPS, PARTING } from "./glass.ts";
 import type { Poses } from "./poses.ts";
@@ -245,8 +247,11 @@ function propSurface(
 ): NodeMaterial {
   const m = new Sewn(moving?.poses);
   const base = attribute("aColor", "vec3") as unknown as F3;
-  const surf = attribute("aSurf", "vec4") as unknown as F4;
+  const seat = attribute("aSurf", "vec4") as unknown as F4;
   const wear = attribute("aWear", "vec4") as unknown as F4;
+  const bony = boneness(f1(wear.w));
+  const surf = f4(mix(seat, vec4(0.86, 0, 0, 0.5), bony));
+  const rust = f1(wear.z.mul(bony.oneMinus()));
   const [p, faces] = moving
     ? [f3(varying(positionGeometry)), f3(varying(normalGeometry))]
     : [f3(positionWorld), f3(normalWorldGeometry)];
@@ -288,8 +293,8 @@ function propSurface(
     .add(near.x.mul(0.4))
     .add(wear.x.mul(0.06))
     .add(run.sub(0.5).mul(up.oneMinus()).mul(0.22))
-    .sub(wear.z.oneMinus().mul(0.12));
-  const rusts = step(0.01, wear.z);
+    .sub(rust.oneMinus().mul(0.12));
+  const rusts = step(0.01, rust);
   const bare = smoothstep(0.55, 0.585, eaten).mul(rusts);
   const pale = smoothstep(0.5, 0.55, eaten).mul(bare.oneMinus()).mul(rusts);
   c = f3(
@@ -312,7 +317,18 @@ function propSurface(
     0.9,
   );
   c = f3(mix(vec3(dot(c, vec3(...LUMA))), c, 0.88));
-  const body = f3(mix(c, vec3(...dust), settle.mul(0.94).add(0.06)));
+  const old = bone({
+    base,
+    seat,
+    wear,
+    body: f3(mix(c, vec3(...dust), settle.mul(0.94).add(0.06))),
+    normal,
+    faces,
+    lie,
+    sun: day.way,
+    dust,
+  });
+  const body = old.color;
   const rims = f1(wear.x.mul(smoothstep(0.32, 0.12, length(lie.gx).add(length(lie.gy)))));
   const ice = crystal(
     base,
@@ -322,7 +338,7 @@ function propSurface(
     rims,
     day,
   );
-  const clear = f1(wear.w.mul(settle.mul(0.8).oneMinus()));
+  const clear = f1(wear.w.mul(bony.oneMinus()).mul(settle.mul(0.8).oneMinus()));
   const glow = f3(
     base
       .mul(clamp(surf.z, 0, 1).mul(2))
@@ -333,8 +349,10 @@ function propSurface(
     m,
     day.on({
       color: f3(mix(body, ice.color, clear)),
-      normal: f3(mix(normal, ice.normal, clear)),
-      rough: f1(mix(clamp(surf.x.add(settle.mul(0.4)), 0.35, 1), surf.x, clear)),
+      normal: f3(mix(old.normal, ice.normal, clear)),
+      rough: f1(
+        mix(mix(clamp(surf.x.add(settle.mul(0.4)), 0.35, 1), old.rough, bony), surf.x, clear),
+      ),
       metal: f1(surf.y.mul(float(1).sub(settle)).mul(0.7)),
       glow: moving ? f3(glow.add(body.add(0.1).mul(moving.flash))) : glow,
     }),
